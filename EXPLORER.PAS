@@ -15,9 +15,19 @@
       Pasdows 95) ou Details (nom, taille, type, date de modification) ;
     - en bas, la barre d'etat en deux parties (objets ou objet choisi,
       espace disque libre).
+  En haut, sous les menus, la barre "Adresse" (zone de saisie) montre le
+  chemin complet du dossier courant ; on y tape un emplacement (absolu,
+  relatif au dossier courant, \ = racine du lecteur, .., / accepte) puis
+  Entree : le dossier s'affiche (casse reelle du disque, l'arbre suit) ou
+  le fichier s'ouvre avec son application ; Echap ou Tab remet le chemin
+  courant. F4, Ctrl+L, Alt+D ou Aller a -> Adresse... y donnent le
+  clavier. CH est la hauteur sous la barre (AdrH points) : tout le dessin
+  en coordonnees "du haut" se fait sous elle, la bande est peinte en Y
+  negatifs.
   Double clic ou Entree : ouvre un dossier ou un lecteur, lance un
   programme (.EXE, .COM ; .CMD et .BAT par CMD.EXE), ouvre un document
-  avec son application (texte et sources : Pascal Developer ; .WAV : Audio
+  avec son application (.TXT : Bloc-notes ; autres textes et sources :
+  Pascal Developer ; .WAV : Audio
   numerique ; .HTM : Navigateur Web). Retour arriere : dossier parent ; F5 :
   actualiser ; Tab : passe de l'arbre au contenu ; fleches, Debut, Fin,
   Pg.prec., Pg.suiv. ; bouton 2 : menu contextuel (Ouvrir, Proprietes).
@@ -64,7 +74,7 @@ Const
   KC_CHAR = 1; KC_VIRTUALKEY = 2; KC_SHIFT = 8; KC_CTRL = $10; KC_ALT = $20; KC_KEYUP = $40;
   VK_BACKSPACE = $05; VK_TAB = $06; VK_BACKTAB = $07; VK_NEWLINE = $08; VK_ESC = $0F;
   VK_PAGEUP = $11; VK_PAGEDOWN = $12; VK_END = $13; VK_HOME = $14; VK_LEFT = $15; VK_UP = $16;
-  VK_RIGHT = $17; VK_DOWN = $18; VK_ENTER = $1E; VK_F5 = $24;
+  VK_RIGHT = $17; VK_DOWN = $18; VK_ENTER = $1E; VK_F4 = $23; VK_F5 = $24;
   VK_SHIFTK = $09; VK_CTRLK = $0A; VK_DELETE = $1B; VK_F2 = $21;
   { couleurs (palette de PM ; equivalents de Windows 95) }
   cBlue = 1; cRed = 2; cLime = 4; cAqua = 5; cYellow = 6; cGray = 8; cNavy = 9;
@@ -79,7 +89,10 @@ Const
   { commandes }
   cmOpen = 101; cmProps = 102; cmClose = 103;
   cmIcons = 111; cmDetails = 112; cmRefresh = 113;
-  cmUp = 121; cmComputer = 122;
+  cmUp = 121; cmComputer = 122; cmAddress = 123;
+  { hauteur de la barre d'adresse (en haut de la zone client) }
+  AdrH = 28;
+  AdrLabW = 82;
   cmAbout = 131;
   cmMapNet = 141; cmUnmapNet = 142; cmDisconnect = 143;
   cmCut = 151; cmCopy = 152; cmPaste = 153; cmDelete = 154; cmRename = 155; cmSelAll = 156;
@@ -232,6 +245,8 @@ Var
   IcX, IcY, IcS : LongInt;
   { menu contextuel }
   CtxMenu : LongInt;
+  { barre d'adresse : zone de saisie de l'emplacement }
+  AdrEf : LongInt;
   FpuCw : Word;
   DirNames : Array[0..127] Of String[40];
 
@@ -1229,9 +1244,18 @@ Begin
   Else PathTitle := BaseName(P);
 End;
 
+{ texte de la barre d'adresse : chemin complet du dossier courant }
+Function AdrText(P : String) : String;
+Begin
+  If (P = '') Or (P = '*') Then AdrText := PathTitle(P)
+  Else If Length(P) = 2 Then AdrText := P + '\'
+  Else AdrText := P;
+End;
+
 Procedure SetTitle;
 Begin
   Dummy := WinSetWindowText(Frame, Z(AppName + ' - ' + PathTitle(CurPath)));
+  If AdrEf <> 0 Then Dummy := WinSetWindowText(AdrEf, Z(AdrText(CurPath)));
 End;
 
 Procedure NodeCopy(Dst, Src : LongInt);
@@ -1695,6 +1719,11 @@ Begin
   Hps := WinBeginPaint(H, 0, 0);
   Geometry;
   Tw := TX2;
+  { barre d'adresse : bande grise au-dessus des en-tetes (Y negatifs,
+    CH est la hauteur sous la bande) ; la zone de saisie AdrEf s'y place }
+  FBar(0, -AdrH, CW - 1, -1, cSilver);
+  OutTxt(6, -AdrH + 6, L('Adresse', 'Address', 'Adresse', 'Indirizzo', 'Direcci'#162'n'), cBlack, cSilver);
+  HLine(0, CW - 1, -1, cGray);
   { en-tetes "Tous les dossiers" et "Contenu de" }
   FBar(0, 0, CW - 1, 21, cSilver);
   Raised(0, 1, Tw, 20, False);
@@ -2014,6 +2043,9 @@ Begin
       A := AppPath('EXCELSIO.EXE');
       SetDir(CurPath);
     End
+    { texte (.TXT) : le Bloc-notes (onglets : le fichier s'ajoute a la
+      fenetre deja ouverte) ; Pascal Developer s'il est absent }
+    Else If (X = 'TXT') And (AppPath('NOTEPAD.EXE') <> '') Then A := AppPath('NOTEPAD.EXE')
     Else If (X = 'TXT') Or (X = 'PAS') Or (X = 'INI') Or (X = 'SYS') Or (X = 'LOG') Or (X = 'CFG') Or (X = 'ME') Or
        (X = 'INC') Or (X = 'ASM') Or (X = 'DOC') Or (X = '') Then A := AppPath('PASDEV.EXE')
     Else If X = 'WAV' Then A := AppPath('DIGAUDIO.EXE')
@@ -4980,7 +5012,10 @@ Begin
   MItem(MIS_TEXT, 0, cmUp, L('~Dossier parent', '~Up One Level', '~Eine Ebene h'#148'her', '~Livello superiore',
         '~Subir un nivel') + Chr(9) + L('Retour', 'Backspace', 'R'#129'cktaste', 'Backspace', 'Retroceso'));
   MItem(MIS_TEXT, 0, cmComputer, PathTitle(''));
-  MenuClose(H1, 2);
+  MItem(MIS_SEPARATOR, 0, 0, '');
+  MItem(MIS_TEXT, 0, cmAddress, L('~Adresse...', '~Address...', '~Adresse...', '~Indirizzo...', '~Direcci'#162'n...') +
+        Chr(9) + 'F4');
+  MenuClose(H1, 4);
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 125, L('~Outils', '~Tools', '~Extras', '~Strumenti', '~Herramientas'));
   H1 := MenuOpen;
   MapItems;
@@ -5253,6 +5288,180 @@ Begin
   Dummy := WinStartTimer(Hab, Client, 11, 1000);
 End;
 
+{ ==================================================================== }
+{ Barre d'adresse                                                       }
+{ ==================================================================== }
+
+{ donne le clavier a la barre d'adresse et selectionne tout son texte }
+Procedure AdrFocus;
+Begin
+  If AdrEf = 0 Then Exit;
+  Dummy := WinSetFocus(HWND_DESKTOP, AdrEf);
+  Dummy := WinSendMsg(AdrEf, EM_SETSEL, 0 Or (250 Shl 16), 0);
+End;
+
+{ rend le clavier a la fenetre et remet le chemin du dossier courant }
+Procedure AdrLeave;
+Begin
+  If AdrEf = 0 Then Exit;
+  Dummy := WinSetWindowText(AdrEf, Z(AdrText(CurPath)));
+  Dummy := WinSetFocus(HWND_DESKTOP, Client);
+End;
+
+{ nom reel (casse du disque) d'un element P\N ; A recoit ses attributs }
+Function AdrFind(P, N : String; Var A : LongInt) : String;
+Var H, C, Rc, K : LongInt; S : String;
+Begin
+  AdrFind := '';
+  A := 0;
+  H := -1; C := 1;
+  Rc := DosFindFirst(Z(P + '\' + N), LongInt(@H), $37, LongInt(@FindBuf), 4096, LongInt(@C), 1);
+  If H <> -1 Then Dummy := DosFindClose(H);
+  If (Rc <> 0) Or (C < 1) Then Exit;
+  S := '';
+  For K := 0 To RdB(LongInt(@FindBuf) + 28) - 1 Do S := S + Chr(RdB(LongInt(@FindBuf) + 29 + K));
+  A := RdL(LongInt(@FindBuf) + 24);
+  AdrFind := S;
+End;
+
+{ Entree dans la barre d'adresse : va au dossier tape (absolu, relatif au
+  dossier courant, \ = racine du lecteur, .. = dossier parent, / accepte),
+  ouvre un fichier avec son application, ou "Poste de travail" }
+Procedure GoTyped;
+Var S, Cur, Rest, C, Nm, Err : String; K, A : LongInt; Last : Boolean;
+Begin
+  If AdrEf = 0 Then Exit;
+  Dummy := WinQueryWindowText(AdrEf, 250, LongInt(@TxtBuf));
+  S := GetZ(LongInt(@TxtBuf));
+  For K := 1 To Length(S) Do If S[K] = '/' Then S[K] := '\';
+  While (S <> '') And ((S[1] = ' ') Or (S[1] = '"')) Do Delete(S, 1, 1);
+  While (S <> '') And ((S[Length(S)] = ' ') Or (S[Length(S)] = '"')) Do Delete(S, Length(S), 1);
+  If S = '' Then
+  Begin
+    AdrLeave;
+    Exit;
+  End;
+  If (UpStr(S) = UpStr(PathTitle(''))) Or (UpStr(S) = 'POSTE DE TRAVAIL') Or (UpStr(S) = 'MY COMPUTER') Then
+  Begin
+    Navigate('');
+    AdrLeave;
+    Exit;
+  End;
+  Err := L('Impossible de trouver ''', 'Cannot find ''', 'Nicht gefunden: ''', 'Impossibile trovare ''',
+           'No se encuentra ''') + S + '''.';
+  If (Pos('*', S) > 0) Or (Pos('?', S) > 0) Then
+  Begin
+    Msg(Err, MB_OK Or MB_ERROR);
+    AdrFocus;
+    Exit;
+  End;
+  { chemin reseau \\serveur\partage : tel quel }
+  If Copy(S, 1, 2) = '\\' Then
+  Begin
+    While (Length(S) > 2) And (S[Length(S)] = '\') Do Delete(S, Length(S), 1);
+    If IsDirP(S) Then
+    Begin
+      Navigate(S);
+      AdrLeave;
+    End
+    Else If PathExists(S) Then
+    Begin
+      AdrLeave;
+      OpenFile(S);
+    End
+    Else
+    Begin
+      Msg(Err, MB_OK Or MB_ERROR);
+      AdrFocus;
+    End;
+    Exit;
+  End;
+  { chemin relatif : partir du dossier courant }
+  If (Length(S) < 2) Or (S[2] <> ':') Then
+  Begin
+    If (CurPath = '') Or (CurPath = '*') Then
+    Begin
+      Msg(Err, MB_OK Or MB_ERROR);
+      AdrFocus;
+      Exit;
+    End;
+    If S[1] = '\' Then S := Copy(CurPath, 1, 2) + S
+    Else S := CurPath + '\' + S;
+  End;
+  S[1] := UpCase(S[1]);
+  If (S[1] < 'A') Or (S[1] > 'Z') Or ((DrvMap And (1 Shl (Ord(S[1]) - 65))) = 0) Then
+  Begin
+    Msg(Err, MB_OK Or MB_ERROR);
+    AdrFocus;
+    Exit;
+  End;
+  { parcours des composants : casse reelle du disque, . et .. }
+  Cur := Copy(S, 1, 2);
+  Rest := Copy(S, 3, 255);
+  While Rest <> '' Do
+  Begin
+    While (Rest <> '') And (Rest[1] = '\') Do Delete(Rest, 1, 1);
+    If Rest = '' Then Break;
+    K := Pos('\', Rest);
+    If K = 0 Then K := Length(Rest) + 1;
+    C := Copy(Rest, 1, K - 1);
+    Rest := Copy(Rest, K + 1, 255);
+    While (Rest <> '') And (Rest[1] = '\') Do Delete(Rest, 1, 1);
+    Last := Rest = '';
+    If C = '.' Then Continue;
+    If C = '..' Then
+    Begin
+      K := Length(Cur);
+      While (K > 2) And (Cur[K] <> '\') Do Dec(K);
+      Cur := Copy(Cur, 1, K - 1);
+      If Length(Cur) < 2 Then Cur := Copy(S, 1, 2);
+      Continue;
+    End;
+    Nm := AdrFind(Cur, C, A);
+    If Nm = '' Then
+    Begin
+      Msg(Err, MB_OK Or MB_ERROR);
+      AdrFocus;
+      Exit;
+    End;
+    If (A And $10) = 0 Then
+    Begin
+      { un fichier : seulement en dernier, il s'ouvre dans son dossier }
+      If Not Last Then
+      Begin
+        Msg(Err, MB_OK Or MB_ERROR);
+        AdrFocus;
+        Exit;
+      End;
+      Navigate(Cur);
+      AdrLeave;
+      OpenFile(Cur + '\' + Nm);
+      Exit;
+    End;
+    Cur := Cur + '\' + Nm;
+  End;
+  Navigate(Cur);
+  AdrLeave;
+End;
+
+{ touche dans la barre d'adresse (WM_CHAR renvoye au proprietaire) }
+Function AdrKey(Mp1, Mp2 : LongInt) : Boolean;
+Var Fl, Vk : LongInt;
+Begin
+  AdrKey := False;
+  Fl := Lo16(Mp1); Vk := Hi16(Mp2);
+  If ((Fl And KC_KEYUP) <> 0) Or ((Fl And KC_VIRTUALKEY) = 0) Then Exit;
+  AdrKey := True;
+  Case Vk Of
+    VK_ENTER, VK_NEWLINE : GoTyped;
+    VK_ESC : AdrLeave;
+    VK_TAB, VK_BACKTAB : AdrLeave;
+    VK_F5 : Refresh;
+  Else
+    AdrKey := False;
+  End;
+End;
+
 Procedure Command(Id : LongInt);
 Begin
   Case Id Of
@@ -5270,6 +5479,7 @@ Begin
     cmRefresh : Refresh;
     cmUp : GoUp;
     cmComputer : Navigate('');
+    cmAddress : AdrFocus;
     cmAbout : About;
     cmCut : If Focus = 0 Then ClipPut(2);
     cmCopy : If Focus = 0 Then ClipPut(1);
@@ -5536,6 +5746,11 @@ Begin
         Refresh;
         Exit;
       End;
+      VK_F4 :
+      Begin
+        AdrFocus;
+        Exit;
+      End;
       VK_DELETE :
       Begin
         If Focus = 0 Then DoDelete;
@@ -5559,6 +5774,14 @@ Begin
         Exit;
       End;
     End;
+  End;
+  { Ctrl+L et Alt+D : barre d'adresse (comme l'Explorateur de Windows) }
+  If (Ch > 0) And (Ch < 256) And
+     ((((Fl And KC_CTRL) <> 0) And ((Ch = 12) Or (UpCase(Chr(Ch)) = 'L'))) Or
+      (((Fl And KC_ALT) <> 0) And (UpCase(Chr(Ch)) = 'D'))) Then
+  Begin
+    AdrFocus;
+    Exit;
   End;
   { Ctrl+A, Ctrl+X, Ctrl+C, Ctrl+V }
   If ((Fl And KC_CTRL) <> 0) And ((Fl And KC_ALT) = 0) And (Ch > 0) And (Ch < 256) Then
@@ -5598,7 +5821,11 @@ Begin
     WM_SIZE :
     Begin
       Dummy := WinQueryWindowRect(H, LongInt(@Rc));
-      CW := Rc[2]; CH := Rc[3];
+      CW := Rc[2]; CH := MaxI(Rc[3] - AdrH, 60);
+      { la barre d'adresse occupe la bande du haut (AdrH points) }
+      If AdrEf <> 0 Then
+        Dummy := WinSetWindowPos(AdrEf, 0, AdrLabW, CH + 4, MaxI(CW - AdrLabW - 6, 40), AdrH - 8,
+                                 SWP_MOVE Or SWP_SIZE);
       Geometry;
       ShowSel;
     End;
@@ -5632,7 +5859,14 @@ Begin
       ClientProc := 1;
     End;
     WM_CHAR :
-      If KeyChar(Mp1, Mp2) Then ClientProc := 1
+      If (AdrEf <> 0) And (WinQueryFocus(HWND_DESKTOP) = AdrEf) Then
+      Begin
+        { la zone d'adresse a le clavier : Entree, Echap et Tab arrivent
+          ici (le proprietaire) ; les autres touches restent a la saisie }
+        If AdrKey(Mp1, Mp2) Then ClientProc := 1
+        Else ClientProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
+      End
+      Else If KeyChar(Mp1, Mp2) Then ClientProc := 1
       Else ClientProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
     WM_COMMAND : Command(Lo16(Mp1));
     WM_CLOSE : Dummy := WinPostMsg(H, WM_QUIT, 0, 0);
@@ -5656,7 +5890,7 @@ BEGIN
   If DosAllocMem(LongInt(@EntBase), MaxE * SizeOf(TEnt), $13) <> 0 Then EntBase := 0;
   If EntBase = 0 Then Halt(8);
   NEnt := 0; Sel := -1; Top := 0; View := 0; Focus := 1; CtxMenu := 0;
-  NdFr := 0; NdRegDone := False;
+  NdFr := 0; NdRegDone := False; AdrEf := 0;
   CW := 620; CH := 400;
   ScanDrives;
   { dossier de depart : parametre, sinon C: }
@@ -5703,6 +5937,10 @@ BEGIN
   Frame := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('OS2EXPLORER'), Z2(AppName), 0, 0, 0,
                               LongInt(@Client));
   BuildMenu;
+  { barre d'adresse (repositionnee par WM_SIZE) }
+  AdrEf := WinCreateWindow(Client, WC_ENTRYFIELD, 0, WS_VISIBLE Or WS_TABSTOP Or ES_AUTOSCROLL Or ES_MARGIN,
+                           AdrLabW, CH + 4, MaxI(CW - AdrLabW - 6, 40), AdrH - 8, Client, HWND_TOP, 900, 0, 0);
+  If AdrEf <> 0 Then Dummy := WinSendMsg(AdrEf, EM_SETTEXTLIMIT, 250, 0);
   TreeInit;
   CurPath := Start;
   ListDir(CurPath, False);

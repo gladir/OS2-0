@@ -323,6 +323,23 @@ Const
   { Developer Kit : Zero Node.js Developer (APPS/NODEDEV.PAS, EDI de
     NODE.EXE, NPM.EXE et NPX.EXE) : hexagone vert portant JS en blanc }
   IC_NODEDEV = 200;
+  { Systeme OS2-Zero : Cleorium (CLEORIUM.PAS, gestionnaire de mots de
+    passe, bases KeePass) : cadenas jaune ; Emulateur NES (NES.PAS) :
+    manette grise a croix noire et boutons rouges }
+  IC_CLEORIUM = 201; IC_NES = 202;
+  { Systeme OS2-Zero : DOS a partir de A: (DOS_STARTUP_DRIVE=A:, un vrai
+    DOS demarre de la disquette dans la machine virtuelle) : disquette
+    3,5 pouces bleue (volet metallique, etiquette) devant une invite A> }
+  OB_DOSA = 60; IC_DOSBOOT = 230;
+  { Multimedia : Graveur CD/DVD (GRAVEUR.PAS, images ISO et BIN/CUE,
+    gravure par KrnDiskCtl 23/24) : disque argente aux reflets colores
+    et flamme orange }
+  IC_GRAVEUR = 250;
+  { Systeme OS2-Zero : WIN-OS/2 plein ecran et WIN-OS/2 en fenetre
+    (WINOS2.EXE, programmes Windows 3.x au format NE, sessions isolees) :
+    petite fenetre de style Windows 3.1 (titre bleu fonce, barre de
+    menus, icones de groupe) ; plein ecran : la meme dans un moniteur }
+  OB_WINOS2FS = 61; OB_WINOS2WIN = 62; IC_WINOS2FS = 231; IC_WINOS2WIN = 232;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4; CBS_OWNERDRAW = $0100;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -9972,7 +9989,10 @@ Begin
     OB_CMDWIN : Icon := IC_CMD;
     OB_DOSFS : Icon := IC_CMD;
     OB_DOSWIN : Icon := IC_CMD;
+    OB_DOSA : Icon := IC_DOSBOOT;
     OB_BASHFS, OB_BASHWIN : Icon := IC_BASH;
+    OB_WINOS2FS : Icon := IC_WINOS2FS;
+    OB_WINOS2WIN : Icon := IC_WINOS2WIN;
     OB_SHUTDOWN : Icon := IC_SHUTDOWN;
     OB_WINLIST : Icon := IC_WINLIST;
     OB_INFO : Icon := IC_INFO;
@@ -10449,17 +10469,36 @@ Begin
           tester, copier, deplacer, supprimer }
         If FileExists('C:\ARCHIVE.EXE') Then
           Dummy := NewItem(V, IC_ARCHIVE, OB_GAME, 'Archive compress'#130, 'C:\ARCHIVE.EXE');
+        { Cleorium : gestionnaire de mots de passe (bases KeePass .KDBX
+          et .KDB, exemple C:\CLEORIUM\EXEMPLE.KDB) }
+        If FileExists('C:\CLEORIUM.EXE') Then
+          Dummy := NewItem(V, IC_CLEORIUM, OB_GAME, 'Cl'#130'orium', 'C:\CLEORIUM.EXE');
+        { Emulateur NES : console NES (ROM .NES, manette, son ;
+          demonstration C:\NES\OS2DEMO.NES) }
+        If FileExists('C:\NES.EXE') Then
+          Dummy := NewItem(V, IC_NES, OB_GAME, #144'mulateur NES', 'C:\NES.EXE');
         Dummy := NewItem(V, IC_HELP, OB_HELP, 'Aide du bureau', '');
         Dummy := NewItem(V, IC_SHUTDOWN, OB_SHUTDOWN, 'Arr'#136't', '');
         Dummy := NewItem(V, IC_CMD, OB_CMDWIN, 'Fen'#136'tre OS/2', '');
         Dummy := NewItem(V, IC_CMD, OB_DOSWIN, 'Fen'#136'tre DOS', '');
         Dummy := NewItem(V, IC_CMD, OB_DOSFS, 'DOS plein '#130'cran', '');
+        { DOS a partir de A: (Warp 3, dossier Command Prompts) : la
+          machine virtuelle demarre le DOS de la disquette A: }
+        Dummy := NewItem(V, IC_DOSBOOT, OB_DOSA, 'DOS '#133' partir de A:', '');
         { Bash (BASH.PAS) : interpreteur bash plein ecran ou dans une
           fenetre de PM (PMVIOP.DLL) }
         If FileExists('C:\BASH.EXE') Then
         Begin
           Dummy := NewItem(V, IC_BASH, OB_BASHFS, 'Bash plein '#130'cran', '');
           Dummy := NewItem(V, IC_BASH, OB_BASHWIN, 'Bash en fen'#136'tre', '');
+        End;
+        { WIN-OS/2 (APPS/WINOS2.PAS) : Windows 3.1 ecrit en Pascal pour les
+          programmes Windows 16 bits (NE), plein ecran (sa propre session)
+          ou dans une fenetre de PM (session commune) }
+        If FileExists('C:\WINOS2.EXE') Then
+        Begin
+          Dummy := NewItem(V, IC_WINOS2FS, OB_WINOS2FS, 'WIN-OS/2 plein '#130'cran', '');
+          Dummy := NewItem(V, IC_WINOS2WIN, OB_WINOS2WIN, 'WIN-OS/2 en fen'#136'tre', '');
         End;
       End;
     VK_MM :
@@ -10499,6 +10538,11 @@ Begin
           estimation dB SPL et tableau de comparaison de 0 a 180 dB }
         If FileExists('C:\DBMETER.EXE') Then
           Dummy := NewItem(V, IC_DBMETER, OB_GAME, 'Compteur de d'#130'cibels', 'C:\DBMETER.EXE');
+        { Graveur CD/DVD : projets de donnees (ISO 9660, Joliet, El Torito)
+          et CD audio (WAV), images ISO et BIN/CUE, gravure, copie et
+          effacement de disques par les commandes MMC du lecteur }
+        If FileExists('C:\GRAVEUR.EXE') Then
+          Dummy := NewItem(V, IC_GRAVEUR, OB_GAME, 'Graveur CD/DVD', 'C:\GRAVEUR.EXE');
         If FileExists('C:\DEMARRE.WAV') Then Dummy := NewItem(V, IC_WAVE, OB_SOUND, 'DEMARRE.WAV', 'C:\DEMARRE.WAV');
         If FileExists('C:\CLOCHE.WAV') Then Dummy := NewItem(V, IC_WAVE, OB_SOUND, 'CLOCHE.WAV', 'C:\CLOCHE.WAV');
       End;
@@ -11114,6 +11158,19 @@ Begin
       Begin
         FBox(Hps, X + 1, Y + 4, X + 30, Y + 28, CLR_BLACK, CLR_PALEGRAY);
         GText(Hps, X + 4, Y + 10, 'C:>', CLR_WHITE, CLR_BLACK);
+      End;
+    IC_DOSBOOT :
+      Begin
+        { disquette 3,5 pouces : corps bleu, volet metallique en haut
+          (fente), etiquette blanche ; devant, l'invite A> }
+        FBox(Hps, X + 2, Y + 8, X + 24, Y + 30, CLR_DARKBLUE, CLR_BLACK);
+        FBox(Hps, X + 8, Y + 22, X + 19, Y + 30, CLR_PALEGRAY, CLR_BLACK);
+        GBox(Hps, X + 15, Y + 24, X + 17, Y + 29, CLR_DARKBLUE, DRO_FILL);
+        FBox(Hps, X + 5, Y + 12, X + 21, Y + 19, CLR_WHITE, CLR_BLACK);
+        GLn(Hps, X + 7, Y + 16, X + 19, Y + 16, CLR_BLUE);
+        GLn(Hps, X + 7, Y + 14, X + 16, Y + 14, CLR_BLUE);
+        FBox(Hps, X + 12, Y + 1, X + 31, Y + 11, CLR_BLACK, CLR_PALEGRAY);
+        GText(Hps, X + 14, Y - 3, 'A>', CLR_WHITE, CLR_BLACK);
       End;
     IC_BATCH :
       Begin
@@ -14064,6 +14121,24 @@ Begin
         GBox(Hps, X + 10, Y + 4, X + 13, Y + 6, CLR_PALEGRAY, DRO_FILL);
         GBox(Hps, X + 19, Y + 4, X + 22, Y + 6, CLR_RED, DRO_FILL);
       End;
+    IC_GRAVEUR :
+      Begin
+        { disque argente (bord noir, anneaux cyan et magenta, trou
+          central) et flamme orange et jaune en bas a droite }
+        GDisc(Hps, X + 13, Y + 18, 12, CLR_BLACK);
+        GDisc(Hps, X + 13, Y + 18, 11, CLR_PALEGRAY);
+        GDisc(Hps, X + 13, Y + 18, 9, CLR_CYAN);
+        GDisc(Hps, X + 13, Y + 18, 7, CLR_PALEGRAY);
+        GDisc(Hps, X + 13, Y + 18, 5, CLR_PINK);
+        GDisc(Hps, X + 13, Y + 18, 3, CLR_WHITE);
+        GDisc(Hps, X + 13, Y + 18, 1, CLR_BLACK);
+        GDisc(Hps, X + 24, Y + 6, 6, CLR_RED);
+        GDisc(Hps, X + 24, Y + 6, 4, CLR_YELLOW);
+        GLn(Hps, X + 24, Y + 12, X + 24, Y + 15, CLR_RED);
+        GLn(Hps, X + 21, Y + 11, X + 20, Y + 13, CLR_RED);
+        GLn(Hps, X + 27, Y + 11, X + 28, Y + 13, CLR_RED);
+        GDisc(Hps, X + 24, Y + 5, 2, CLR_WHITE);
+      End;
     IC_CAMERA :
       Begin
         { camera USB : pied gris, boitier noir arrondi, objectif bleu
@@ -14181,6 +14256,33 @@ Begin
         GLn(Hps, X + 16, Y + 16, X + 19, Y + 7, CLR_RED);
         GDisc(Hps, X + 16, Y + 16, 1, CLR_RED);
       End;
+    IC_WINOS2WIN, IC_WINOS2FS :
+      Begin
+        If Icon = IC_WINOS2FS Then
+        Begin
+          { moniteur : bord noir, ecran noir, pied gris ; la petite
+            fenetre de WIN-OS/2 occupe l'ecran }
+          FBox(Hps, X + 1, Y + 6, X + 30, Y + 30, CLR_BLACK, CLR_DARKGRAY);
+          GBox(Hps, X + 12, Y + 3, X + 19, Y + 5, CLR_PALEGRAY, DRO_FILL);
+          GBox(Hps, X + 7, Y + 1, X + 24, Y + 2, CLR_PALEGRAY, DRO_FILL);
+          R := 3;
+        End
+        Else R := 0;
+        { fenetre blanche a bord noir, titre bleu fonce avec deux cases
+          grises, barre de menus grise, deux icones de groupe }
+        FBox(Hps, X + 2 + R, Y + 3 + R * 2, X + 29 - R, Y + 28, CLR_WHITE, CLR_BLACK);
+        GBox(Hps, X + 3 + R, Y + 24, X + 28 - R, Y + 27 - R Div 3, CLR_DARKBLUE, DRO_FILL);
+        GBox(Hps, X + 4 + R, Y + 25, X + 6 + R, Y + 26 - R Div 3, CLR_PALEGRAY, DRO_FILL);
+        GBox(Hps, X + 25 - R, Y + 25, X + 27 - R, Y + 26 - R Div 3, CLR_PALEGRAY, DRO_FILL);
+        GBox(Hps, X + 3 + R, Y + 20, X + 28 - R, Y + 23, CLR_PALEGRAY, DRO_FILL);
+        GLn(Hps, X + 3 + R, Y + 20, X + 28 - R, Y + 20, CLR_BLACK);
+        GLn(Hps, X + 5 + R, Y + 22, X + 9 + R, Y + 22, CLR_BLACK);
+        GLn(Hps, X + 12 + R, Y + 22, X + 16 + R, Y + 22, CLR_BLACK);
+        FBox(Hps, X + 6 + R, Y + 9 + R, X + 12 + R, Y + 15 + R Div 2, CLR_YELLOW, CLR_BLACK);
+        FBox(Hps, X + 17, Y + 9 + R, X + 23, Y + 15 + R Div 2, CLR_CYAN, CLR_BLACK);
+        GLn(Hps, X + 6 + R, Y + 6 + R, X + 12 + R, Y + 6 + R, CLR_DARKGRAY);
+        GLn(Hps, X + 17, Y + 6 + R, X + 23, Y + 6 + R, CLR_DARKGRAY);
+      End;
     IC_BASH :
       Begin
         { ecran de terminal : cadre gris, ecran noir, invite verte $_ }
@@ -14227,6 +14329,32 @@ Begin
         GLn(Hps, X + 13, Y + 5, X + 18, Y + 5, CLR_GREEN);
         GLn(Hps, X + 14, Y + 4, X + 17, Y + 4, CLR_DARKGREEN);
         FBox(Hps, X + 2, Y + 0, X + 29, Y + 3, CLR_PALEGRAY, CLR_BLACK);
+      End;
+    IC_CLEORIUM :
+      Begin
+        { cadenas : anse grise, corps jaune, trou de serrure noir }
+        GBox(Hps, X + 9, Y + 16, X + 23, Y + 29, CLR_DARKGRAY, DRO_OUTLINE);
+        GBox(Hps, X + 10, Y + 17, X + 22, Y + 28, CLR_DARKGRAY, DRO_OUTLINE);
+        GBox(Hps, X + 11, Y + 18, X + 21, Y + 27, CLR_PALEGRAY, DRO_OUTLINE);
+        FBox(Hps, X + 5, Y + 2, X + 27, Y + 18, CLR_YELLOW, CLR_BLACK);
+        GLn(Hps, X + 6, Y + 16, X + 26, Y + 16, CLR_WHITE);
+        GLn(Hps, X + 6, Y + 3, X + 26, Y + 3, CLR_BROWN);
+        GDisc(Hps, X + 16, Y + 12, 2, CLR_BLACK);
+        GBox(Hps, X + 15, Y + 6, X + 17, Y + 11, CLR_BLACK, DRO_FILL);
+      End;
+    IC_NES :
+      Begin
+        { manette grise : croix noire, Select et Start, deux boutons
+          rouges, cordon }
+        GLn(Hps, X + 16, Y + 22, X + 16, Y + 30, CLR_BLACK);
+        FBox(Hps, X + 1, Y + 8, X + 30, Y + 22, CLR_PALEGRAY, CLR_BLACK);
+        GLn(Hps, X + 2, Y + 21, X + 29, Y + 21, CLR_WHITE);
+        GBox(Hps, X + 4, Y + 14, X + 12, Y + 16, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 7, Y + 11, X + 9, Y + 19, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 13, Y + 13, X + 15, Y + 14, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 17, Y + 13, X + 19, Y + 14, CLR_DARKGRAY, DRO_FILL);
+        GDisc(Hps, X + 22, Y + 13, 2, CLR_RED);
+        GDisc(Hps, X + 27, Y + 16, 2, CLR_RED);
       End;
     IC_ARCHIVE :
       Begin
@@ -15410,12 +15538,13 @@ Begin
       PutZ(LongInt(@B), Vw(K)^.Title);
       Dummy := WinSendMsg(Vw(V)^.List, LM_INSERTITEM, -1, LongInt(@B));
     End;
-  { sessions en mode texte (programmes lances, plein ecran) }
+  { sessions plein ecran (programmes lances, mode texte ou graphique) }
   WlViews := WinSendMsg(Vw(V)^.List, LM_QUERYITEMCOUNT, 0, 0);
   WlNS := 0;
   For K := 0 To 15 Do
     If (WlNS < 32) And (KSes(7, K, LongInt(@Info)) = 1) Then
-      If (Info[3] > 0) And (Info[2] = 0) And (K <> KSes(10, 0, 0)) Then
+      { (les sessions graphiques plein ecran, comme WIN-OS/2, y sont aussi) }
+      If (Info[3] > 0) And (K <> KSes(10, 0, 0)) Then
       Begin
         PutZ(LongInt(@B), GetZ(LongInt(@Info) + 16) + ' (plein '#130'cran)');
         Dummy := WinSendMsg(Vw(V)^.List, LM_INSERTITEM, -1, LongInt(@B));
@@ -15659,6 +15788,14 @@ Begin
 End;
 
 
+{ lancement d'un objet programme (RunPgmObj) : bloc d'environnement des
+  parametres DOS (passe a DosExecPgm), parametres d'une fenetre (RunWindowOf)
+  et titre de la session }
+Var
+  RunEnv : LongInt;
+  RunArgs, RunTitle : String;
+  RunEnvBuf : Array[0..8191] Of Byte;
+
 Procedure RunProgram(Prog, Params, Dir : String; Pause : Boolean);
 Var Res : Array[0..1] Of LongInt; Rc, Act, K, S : LongInt; D, T : String;
 Begin
@@ -15677,7 +15814,8 @@ Begin
   WrB(LongInt(@ArgBuf) + K + Length(Params) + 1, 0);
   { nouvelle session plein ecran (un programme de PM la quitte pour la
     session de Presentation Manager) ; le bureau continue de s'executer }
-  If (Params = '') And (Prog = Comspec) Then T := 'Invite de commandes OS/2'
+  If RunTitle <> '' Then T := RunTitle
+  Else If (Params = '') And (Prog = Comspec) Then T := 'Invite de commandes OS/2'
   Else If (Params = '') And (UpStr(Prog) = 'C:\BASH.EXE') Then T := 'Bash'
   Else T := UpStr(BaseName(Prog));
   S := KSes(4, Z(T), 0);
@@ -15690,7 +15828,7 @@ Begin
   Dummy := KSes(12, S, 0);
   PutZ(LongInt(@NameZ2), Prog);
   Res[0] := 0; Res[1] := 0;
-  Rc := DosExecPgm(LongInt(@FailBuf), 64, 4, LongInt(@ArgBuf), 0, LongInt(@Res), LongInt(@NameZ2));
+  Rc := DosExecPgm(LongInt(@FailBuf), 64, 4, LongInt(@ArgBuf), RunEnv, LongInt(@Res), LongInt(@NameZ2));
   If Rc <> 0 Then
   Begin
     Dummy := KSes(12, -1, 0);
@@ -15715,7 +15853,9 @@ Begin
   End;
   PutZ(LongInt(@ArgBuf), Prog);
   K := Length(Prog) + 1;
-  WrB(LongInt(@ArgBuf) + K, 0); WrB(LongInt(@ArgBuf) + K + 1, 0);
+  { parametres de l'objet programme (RunArgs, vide sinon) }
+  PutZ(LongInt(@ArgBuf) + K, RunArgs);
+  WrB(LongInt(@ArgBuf) + K + Length(RunArgs) + 1, 0);
   S := KSes(4, Z(Title), 0);
   If S < 0 Then
   Begin
@@ -15725,7 +15865,7 @@ Begin
   Dummy := KSes(12, S, 0);
   PutZ(LongInt(@NameZ2), Prog);
   Res[0] := 0; Res[1] := 0;
-  Rc := DosExecPgm(LongInt(@FailBuf), 64, 4, LongInt(@ArgBuf), 0, LongInt(@Res), LongInt(@NameZ2));
+  Rc := DosExecPgm(LongInt(@FailBuf), 64, 4, LongInt(@ArgBuf), RunEnv, LongInt(@Res), LongInt(@NameZ2));
   If Rc <> 0 Then
   Begin
     Dummy := KSes(12, -1, 0);
@@ -16072,8 +16212,11 @@ Begin
     OB_CMDWIN : T := T + ' : ' + Comspec + ' dans une fen'#136'tre de PM (PMVIOP.DLL).';
     OB_DOSFS : T := T + ' : session DOS plein '#130'cran (machine virtuelle 8086, COMMAND.COM int'#130'gr'#130').';
     OB_DOSWIN : T := T + ' : session DOS dans une fen'#136'tre de PM (machine virtuelle 8086 ; plein '#130'cran pour les modes graphiques).';
+    OB_DOSA : T := T + ' : session DOS plein '#130'cran qui d'#130'marre le DOS de la disquette A: (DOS_STARTUP_DRIVE).';
     OB_BASHFS : T := T + ' : interpr'#130'teur bash C:\BASH.EXE (plein '#130'cran).';
     OB_BASHWIN : T := T + ' : interpr'#130'teur bash C:\BASH.EXE dans une fen'#136'tre de PM (PMVIOP.DLL).';
+    OB_WINOS2FS : T := T + ' : Windows 3.1 (programmes Windows 16 bits) dans sa propre session plein '#130'cran.';
+    OB_WINOS2WIN : T := T + ' : Windows 3.1 (programmes Windows 16 bits) dans une fen'#136'tre de PM (session commune).';
   Else
     T := T + ' : objet du syst'#138'me.';
   End;
@@ -16256,6 +16399,600 @@ End;
 Procedure OpenNotebook(Tab : LongInt); Forward;
 Procedure OpenNb(Kind, Tab : LongInt); Forward;
 
+{ ==================================================================== }
+{ Parametres d'un objet programme et parametres DOS                     }
+{ ==================================================================== }
+{ Comme le Workplace Shell d'OS/2 Warp 3, un objet programme (un .EXE ou
+  un .COM d'un dossier ou du bureau, DOS plein ecran, Fenetre DOS) a un
+  carnet Parametres (menu contextuel -> Proprietes) :
+    Programme : chemin, parametres et repertoire de travail ;
+    Session   : OS/2 plein ecran ou fenetre, DOS plein ecran ou fenetre,
+                Presentation Manager (choisis selon le genre du programme),
+                fermeture de la fenetre a la fin et bouton Parametres DOS
+                (programmes DOS seulement) ;
+    General   : titre de l'objet (titre de la session).
+  Parametres DOS : boite des categories (Clavier, Memoire, Souris et ecran
+  tactile, Imprimante, Affichage, Autres, Tous), puis boite des
+  parametres (liste a gauche, valeur et description a droite ; boutons
+  Enregistrer, Par defaut, Annuler, Imprimer, Charger, Aide). La table
+  DsT donne les 52 parametres DOS de Warp 3 (sans les WIN_*) : genre
+  (booleen, nombre, choix, texte, liste de lignes), defaut et bornes de
+  Warp, description, et ce qu'OS2-Zero en fait (D2).
+  Memorisation : OS2.INI, application PMSHELL_PGM, cles "<objet> <nom>"
+  (objet : chemin en majuscules, *DOSFS ou *DOSWIN ; nom : DOS_RMSIZE...
+  ou *EXE, *PARAMS, *DIR, *TYPE, *CLOSE, *TITLE) ; seules les valeurs
+  differentes du defaut sont ecrites ("" : texte vide).
+  Lancement : RunPgmObj lit ces valeurs ; pour un programme DOS, les
+  parametres differents du defaut forment un bloc d'environnement
+  (NOM=VALEUR, zero, ..., zero) passe a DosExecPgm (RunEnv) : le noyau
+  (CreateProcessA -> VsTake, LoadDosProgram -> VsLoad) les applique a la
+  machine virtuelle DOS, apres les SET DOS_... du systeme. }
+
+Const
+  PgApp = 'PMSHELL_PGM';
+  DsMax = 64;
+
+Type
+  TDsPar = Record
+    Cat, Kind, Lo, Hi, Step, App : LongInt;
+    Name : String[24];
+    Un : String[8];
+    Def, Ch, D1, D2 : String;
+  End;
+
+Var
+  DsT : Array[0..DsMax - 1] Of TDsPar;
+  DsN : LongInt;
+  DsVal, DsOld, DsUndo : Array[0..DsMax - 1] Of String;
+  DsActive : Boolean;
+  PgKey : String[160];
+  PgName : String[47];
+  PgPath, PgSrcPath, PgExe, PgPrm, PgDir, PgTitle, PgVDir, PgDirDef : String;
+  PgOldExe, PgOldPrm, PgOldDir, PgOldTitle : String;
+  PgObj, PgType, PgTypeDef, PgOldType, PgShown : LongInt;
+  PgClose, PgCloseDef, PgOldClose, PgDos, PgPm : Boolean;
+  PgTxt : Array[0..299] Of Byte;
+
+Function DsTrim(S : String) : String;
+Begin
+  While (Length(S) > 0) And (S[1] <= ' ') Do Delete(S, 1, 1);
+  While (Length(S) > 0) And (S[Length(S)] <= ' ') Do Delete(S, Length(S), 1);
+  DsTrim := S;
+End;
+
+Procedure DsAdd(Nm : String; Ct, Kd : LongInt; Df : String; L, H, St : LongInt; U, Chs : String; Ap : LongInt;
+                A, B : String);
+Begin
+  If DsN >= DsMax Then Exit;
+  DsT[DsN].Name := Nm; DsT[DsN].Cat := Ct; DsT[DsN].Kind := Kd; DsT[DsN].Def := Df;
+  DsT[DsN].Lo := L; DsT[DsN].Hi := H; DsT[DsN].Step := St; DsT[DsN].Un := U; DsT[DsN].Ch := Chs;
+  DsT[DsN].App := Ap; DsT[DsN].D1 := A; DsT[DsN].D2 := B;
+  DsVal[DsN] := Df; DsOld[DsN] := Df;
+  Inc(DsN);
+End;
+
+Procedure DsInit;
+Begin
+  If DsN > 0 Then Exit;
+  DsAdd('KBD_ALTHOME_BYPASS', 1, 0, 'OFF', 0, 0, 0, '', '', 0,
+        'Laisse la combinaison Alt+Origine au programme DOS au lieu de faire passer la session du plein '#130'cran '#133' la fen'#136'tre (et inversement).',
+        'Pas encore appliqu'#130' par OS2-Zero : la valeur est gard'#130'e avec l''objet et transmise '#133' la session DOS, mais la machine virtuelle ne s''en sert pas encore.');
+  DsAdd('KBD_BUFFER_EXTEND', 1, 0, 'ON', 0, 0, 0, '', '', 0,
+        'Agrandit la m'#130'moire tampon du clavier de la session (16 frappes en DOS) pour qu''aucune frappe ne se perde quand le programme est occup'#130'.',
+        'Pas encore appliqu'#130' par OS2-Zero : la valeur est gard'#130'e avec l''objet et transmise '#133' la session DOS, mais la machine virtuelle ne s''en sert pas encore.');
+  DsAdd('KBD_CTRL_BYPASS', 1, 2, 'NONE', 0, 0, 0, '', 'NONE|ALT_ESC|CTRL_ESC', 1,
+        'Laisse au programme DOS une combinaison r'#130'serv'#130'e au syst'#138'me. ALT_ESC : Alt+'#144'chap ne change plus de session ; CTRL_ESC : Ctrl+'#144'chap n''affiche plus la liste des fen'#136'tres. NONE : les deux restent au syst'#138'me.',
+        'Appliqu'#130' par OS2-Zero : tant que la session DOS est au premier plan, le noyau envoie la combinaison choisie au programme au lieu de changer de session.');
+  DsAdd('KBD_RATE_LOCK', 1, 0, 'OFF', 0, 0, 0, '', '', 0,
+        'Emp'#136'che le programme DOS de changer la vitesse de r'#130'p'#130'tition du clavier (INT 16h, fonction 03h), qui vaut pour tout le syst'#138'me.',
+        'Pas encore appliqu'#130' par OS2-Zero : la valeur est gard'#130'e avec l''objet et transmise '#133' la session DOS, mais la machine virtuelle ne s''en sert pas encore.');
+  DsAdd('DOS_HIGH', 2, 0, 'OFF', 0, 0, 0, '', '', 2,
+        'Charge DOS dans la zone de m'#130'moire haute (HMA, les 64 Ko au-dessus de 1 Mo), comme DOS=HIGH, pour laisser plus de m'#130'moire conventionnelle aux programmes.',
+        'Appliqu'#130' en partie par OS2-Zero : INT 21h 3306h signale DOS en HMA et le pilote XMS refuse alors la HMA au programme ; le DOS int'#130'gr'#130' reste dans le noyau.');
+  DsAdd('DOS_RMSIZE', 2, 1, '640', 128, 640, 16, 'Ko', '', 1,
+        'M'#130'moire conventionnelle (sous 640 Ko) donn'#130'e '#133' la session DOS. Une valeur plus petite simule une machine moins '#130'quip'#130'e ou laisse de la place '#133' la fen'#136'tre EMS.',
+        'Appliqu'#130' par OS2-Zero : INT 12h, le mot 40h:13h du BIOS et le dernier bloc de m'#130'moire (MCB) suivent cette valeur.');
+  DsAdd('DOS_UMB', 2, 0, 'OFF', 0, 0, 0, '', '', 0,
+        'Laisse DOS g'#130'rer les blocs de m'#130'moire sup'#130'rieure (UMB, entre 640 Ko et 1 Mo), comme DOS=UMB : DEVICEHIGH et LOADHIGH peuvent alors s''en servir.',
+        'Pas encore appliqu'#130' par OS2-Zero : la machine virtuelle n''offre pas encore d''UMB ; la valeur est gard'#130'e et transmise '#133' la session.');
+  DsAdd('DPMI_DOS_API', 2, 2, 'AUTO', 0, 0, 0, '', 'AUTO|ENABLED|DISABLED', 0,
+        'Traduction des appels DOS (INT 21h) faits en mode prot'#130'g'#130' par un programme DPMI. AUTO : selon le programme ; ENABLED : toujours ; DISABLED : jamais (le programme a son propre extenseur).',
+        'Pas encore appliqu'#130' par OS2-Zero : le serveur DPMI traduit toujours les appels DOS du mode prot'#130'g'#130' (comme ENABLED).');
+  DsAdd('DPMI_MEMORY_LIMIT', 2, 1, '64', 0, 512, 1, 'Mo', '', 1,
+        'M'#130'moire en mode prot'#130'g'#130' (DPMI 0.9) offerte aux programmes DOS '#133' extenseur (DOS4GW, Borland...). 0 : pas de serveur DPMI. Warp 3 donne 2 Mo par d'#130'faut ; OS2-Zero 64 Mo, comme Warp 4.',
+        'Appliqu'#130' par OS2-Zero : les blocs DPMI (INT 31h 0501h) et l''information 0500h sont limit'#130's '#133' cette taille ; '#133' 0, INT 2Fh 1687h ne signale plus de serveur DPMI.');
+  DsAdd('DPMI_NETWORK_BUFF_SIZE', 2, 1, '8', 1, 64, 1, 'Ko', '', 0,
+        'Taille de la m'#130'moire tampon pour les appels r'#130'seau (NetBIOS, IPX) faits en mode prot'#130'g'#130' par un programme DPMI.',
+        'Pas encore appliqu'#130' par OS2-Zero : la valeur est gard'#130'e avec l''objet et transmise '#133' la session DOS, mais la machine virtuelle ne s''en sert pas encore.');
+  DsAdd('EMS_FRAME_LOCATION', 2, 2, 'AUTO', 0, 0, 0, '', 'AUTO|NONE|C000|C400|C800|CC00|D000|D400|D800|DC00|8000|8400|8800|8C00|9000', 1,
+        'Segment de la fen'#136'tre EMS (64 Ko, quatre pages de 16 Ko) dans le premier m'#130'gaoctet. NONE : pas de fen'#136'tre. Une fen'#136'tre entre 8000h et 9000h r'#130'duit la m'#130'moire conventionnelle.',
+        'Appliqu'#130' par OS2-Zero : AUTO place la fen'#136'tre en E000h ; INT 67h 41h rend ce segment (erreur 80h avec NONE).');
+  DsAdd('EMS_HIGH_OS_MAP_REGION', 2, 1, '32', 0, 96, 16, 'Ko', '', 0,
+        'Taille de la r'#130'gion au-dessus de 640 Ko que le syst'#138'me peut projeter en plus de la fen'#136'tre EMS (gestionnaires de t'#131'ches, environnements DOS).',
+        'Pas encore appliqu'#130' par OS2-Zero : la valeur est gard'#130'e avec l''objet et transmise '#133' la session DOS, mais la machine virtuelle ne s''en sert pas encore.');
+  DsAdd('EMS_LOW_OS_MAP_REGION', 2, 1, '384', 0, 576, 16, 'Ko', '', 0,
+        'Taille de la m'#130'moire conventionnelle que les programmes EMS 4.0 peuvent projeter (programmes qui permutent des t'#131'ches, comme DESQview).',
+        'Pas encore appliqu'#130' par OS2-Zero : la valeur est gard'#130'e avec l''objet et transmise '#133' la session DOS, mais la machine virtuelle ne s''en sert pas encore.');
+  DsAdd('EMS_MEMORY_LIMIT', 2, 1, '2048', 0, 32768, 16, 'Ko', '', 1,
+        'M'#130'moire pagin'#130'e EMS (LIM 4.0, INT 67h) offerte au programme. 0 : pas de gestionnaire EMS.',
+        'Appliqu'#130' par OS2-Zero : nombre de pages de 16 Ko de INT 67h 42h ; '#133' 0, le pilote EMMXXXX0 n''existe pas et INT 67h ne r'#130'pond plus.');
+  DsAdd('MEM_EXCLUDE_REGIONS', 2, 3, '', 0, 0, 0, '', '', 0,
+        'Zones de la m'#130'moire sup'#130'rieure que la session ne doit pas utiliser pour les EMS ni les UMB (m'#130'moire d''une carte), ex. C8000-CBFFF. Plusieurs zones : s'#130'par'#130'es par des virgules.',
+        'Pas encore appliqu'#130' par OS2-Zero : la valeur est gard'#130'e avec l''objet et transmise '#133' la session DOS, mais la machine virtuelle ne s''en sert pas encore.');
+  DsAdd('MEM_INCLUDE_REGIONS', 2, 3, '', 0, 0, 0, '', '', 0,
+        'Zones de la m'#130'moire sup'#130'rieure '#133' utiliser pour les EMS ou les UMB m'#136'me si elles semblent occup'#130'es, ex. B0000-B7FFF (carte monochrome absente).',
+        'Pas encore appliqu'#130' par OS2-Zero : la valeur est gard'#130'e avec l''objet et transmise '#133' la session DOS, mais la machine virtuelle ne s''en sert pas encore.');
+  DsAdd('XMS_HANDLES', 2, 1, '32', 0, 128, 1, '', '', 1,
+        'Nombre de poign'#130'es XMS, c''est-'#133'-dire de blocs de m'#130'moire '#130'tendue que le programme peut garder en m'#136'me temps.',
+        'Appliqu'#130' par OS2-Zero : le pilote XMS refuse un bloc de plus (erreur A1h) et la fonction 0Eh rend les poign'#130'es libres.');
+  DsAdd('XMS_MEMORY_LIMIT', 2, 1, '2048', 0, 16384, 4, 'Ko', '', 1,
+        'M'#130'moire '#130'tendue XMS (HIMEM, INT 2Fh 4310h) offerte au programme. 0 : pas de pilote XMS.',
+        'Appliqu'#130' par OS2-Zero : la fonction 08h rend cette taille libre ; '#133' 0, INT 2Fh 4300h ne signale plus de pilote XMS.');
+  DsAdd('XMS_MINIMUM_HMA', 2, 1, '0', 0, 63, 1, 'Ko', '', 1,
+        'Taille minimale qu''un programme doit demander pour obtenir la zone de m'#130'moire haute (HMA) par XMS ; une demande plus petite est refus'#130'e.',
+        'Appliqu'#130' par OS2-Zero : la fonction 01h du pilote XMS rend l''erreur 92h pour une demande plus petite.');
+  DsAdd('MOUSE_EXCLUSIVE_ACCESS', 3, 0, 'OFF', 0, 0, 0, '', '', 0,
+        'R'#130'serve la souris au programme DOS dans une fen'#136'tre : le pointeur de Presentation Manager dispara'#140't (utile quand deux pointeurs apparaissent).',
+        'Pas encore appliqu'#130' par OS2-Zero : la valeur est gard'#130'e avec l''objet et transmise '#133' la session DOS, mais la machine virtuelle ne s''en sert pas encore.');
+  DsAdd('TOUCH_EXCLUSIVE_ACCESS', 3, 0, 'OFF', 0, 0, 0, '', '', 0,
+        'R'#130'serve l'''#130'cran tactile au programme DOS de la session.',
+        'Sans effet dans OS2-Zero, qui n''a pas de pilote d'''#130'cran tactile ; la valeur est gard'#130'e et transmise '#133' la session.');
+  DsAdd('PRINT_SEPARATE_OUTPUT', 4, 0, 'ON', 0, 0, 0, '', '', 0,
+        'Chaque programme DOS imprime dans un travail s'#130'par'#130' du tampon d''impression, m'#136'me si la session en lance plusieurs.',
+        'Pas encore appliqu'#130' par OS2-Zero : la valeur est gard'#130'e avec l''objet et transmise '#133' la session DOS, mais la machine virtuelle ne s''en sert pas encore.');
+  DsAdd('PRINT_TIMEOUT', 4, 1, '15', 0, 3600, 1, 's', '', 0,
+        'D'#130'lai apr'#138's la derni'#138're '#130'criture vers l''imprimante (INT 17h, LPT1) au bout duquel le travail est remis au tampon d''impression.',
+        'Pas encore appliqu'#130' par OS2-Zero : la valeur est gard'#130'e avec l''objet et transmise '#133' la session DOS, mais la machine virtuelle ne s''en sert pas encore.');
+  DsAdd('VIDEO_8514A_XGA_IOTRAP', 5, 0, 'ON', 0, 0, 0, '', '', 0,
+        'Intercepte les ports d''entr'#130'e-sortie des cartes 8514/A et XGA pour qu''un programme DOS puisse s''en servir sans g'#136'ner le syst'#138'me.',
+        'Sans effet dans OS2-Zero, qui ne g'#138're pas les cartes 8514/A ni XGA ; la valeur est gard'#130'e et transmise '#133' la session.');
+  DsAdd('VIDEO_FASTPASTE', 5, 0, 'OFF', 0, 0, 0, '', '', 0,
+        'Colle plus vite le texte du presse-papiers dans le programme DOS (les frappes sont envoy'#130'es sans attendre que le programme les lise).',
+        'Pas encore appliqu'#130' par OS2-Zero : la valeur est gard'#130'e avec l''objet et transmise '#133' la session DOS, mais la machine virtuelle ne s''en sert pas encore.');
+  DsAdd('VIDEO_MODE_RESTRICTION', 5, 2, 'NONE', 0, 0, 0, '', 'NONE|CGA|MONO', 2,
+        'Limite la session '#133' l''affichage CGA ou monochrome pour lib'#130'rer la m'#130'moire vid'#130'o au-dessus de 640 Ko et l''ajouter '#133' la m'#130'moire conventionnelle.',
+        'Appliqu'#130' en partie par OS2-Zero : CGA n''accepte que les modes 0 '#133' 6, MONO que le mode 7 (INT 10h 00h) ; la m'#130'moire vid'#130'o n''est pas encore ajout'#130'e '#133' la session.');
+  DsAdd('VIDEO_ONDEMAND_MEMORY', 5, 0, 'ON', 0, 0, 0, '', '', 0,
+        'R'#130'serve la m'#130'moire de sauvegarde de l'''#130'cran au moment du changement de session plut'#147't qu'''#133' son ouverture.',
+        'Pas encore appliqu'#130' par OS2-Zero : la valeur est gard'#130'e avec l''objet et transmise '#133' la session DOS, mais la machine virtuelle ne s''en sert pas encore.');
+  DsAdd('VIDEO_RETRACE_EMULATION', 5, 0, 'ON', 0, 0, 0, '', '', 0,
+        'Simule le retour du balayage vertical (port 3DAh) pour les programmes qui l''attendent avant d'''#130'crire '#133' l'''#130'cran.',
+        'Pas encore appliqu'#130' par OS2-Zero : la valeur est gard'#130'e avec l''objet et transmise '#133' la session DOS, mais la machine virtuelle ne s''en sert pas encore.');
+  DsAdd('VIDEO_ROM_EMULATION', 5, 0, 'ON', 0, 0, 0, '', '', 0,
+        'Les fonctions texte du BIOS vid'#130'o (INT 10h) sont faites par le syst'#138'me plut'#147't que par la m'#130'moire morte de la carte, ce qui est plus rapide.',
+        'Pas encore appliqu'#130' par OS2-Zero : la valeur est gard'#130'e avec l''objet et transmise '#133' la session DOS, mais la machine virtuelle ne s''en sert pas encore.');
+  DsAdd('VIDEO_SWITCH_NOTIFICATION', 5, 0, 'OFF', 0, 0, 0, '', '', 0,
+        'Avertit le programme DOS quand sa session passe '#133' l''arri'#138're-plan ou revient au premier plan, pour qu''il redessine lui-m'#136'me son '#130'cran.',
+        'Pas encore appliqu'#130' par OS2-Zero : la valeur est gard'#130'e avec l''objet et transmise '#133' la session DOS, mais la machine virtuelle ne s''en sert pas encore.');
+  DsAdd('VIDEO_WINDOW_REFRESH', 5, 1, '1', 1, 600, 1, '1/10 s', '', 0,
+        'D'#130'lai entre deux mises '#133' jour de la fen'#136'tre d''une session DOS, en dixi'#138'mes de seconde.',
+        'Pas encore appliqu'#130' par OS2-Zero : la valeur est gard'#130'e avec l''objet et transmise '#133' la session DOS, mais la machine virtuelle ne s''en sert pas encore.');
+  DsAdd('COM_DIRECT_ACCESS', 6, 0, 'OFF', 0, 0, 0, '', '', 0,
+        'Donne au programme DOS l''acc'#138's direct aux ports s'#130'rie (COM1 '#133' COM4), sans passer par le pilote de communication du syst'#138'me.',
+        'Pas encore appliqu'#130' par OS2-Zero : la valeur est gard'#130'e avec l''objet et transmise '#133' la session DOS, mais la machine virtuelle ne s''en sert pas encore.');
+  DsAdd('COM_HOLD', 6, 0, 'OFF', 0, 0, 0, '', '', 0,
+        'Garde le port s'#130'rie de la session tant qu''elle reste ouverte, m'#136'me entre deux programmes, pour qu''aucune autre session ne le prenne.',
+        'Pas encore appliqu'#130' par OS2-Zero : la valeur est gard'#130'e avec l''objet et transmise '#133' la session DOS, mais la machine virtuelle ne s''en sert pas encore.');
+  DsAdd('COM_RECEIVE_BUFFER_FLUSH', 6, 2, 'NONE', 0, 0, 0, '', 'NONE|ALL|RECEIVE DATA INTERRUPT ENABLE|SWITCH TO FOREGROUND', 0,
+        'Moment o'#151' les donn'#130'es re'#135'ues par le port s'#130'rie et pas encore lues sont jet'#130'es : jamais, toujours, '#133' l''activation de l''interruption de r'#130'ception ou au passage au premier plan.',
+        'Pas encore appliqu'#130' par OS2-Zero : la valeur est gard'#130'e avec l''objet et transmise '#133' la session DOS, mais la machine virtuelle ne s''en sert pas encore.');
+  DsAdd('COM_SELECT', 6, 2, 'ALL', 0, 0, 0, '', 'ALL|COM1|COM2|COM3|COM4|NONE', 0,
+        'Ports s'#130'rie que le programme DOS peut voir et utiliser (ALL : tous ; NONE : aucun).',
+        'Pas encore appliqu'#130' par OS2-Zero : la valeur est gard'#130'e avec l''objet et transmise '#133' la session DOS, mais la machine virtuelle ne s''en sert pas encore.');
+  DsAdd('DOS_AUTOEXEC', 6, 3, '', 0, 0, 0, '', '', 1,
+        'Fichier de commandes ex'#130'cut'#130' au d'#130'but de la session, comme AUTOEXEC.BAT (vide : aucun). Les lignes ECHO, REM, @ et les '#130'tiquettes sont reconnues.',
+        'Appliqu'#130' par OS2-Zero : l''interpr'#130'teur int'#130'gr'#130' (COMMAND.COM) ex'#130'cute le fichier avant son invite ; un autre programme est lanc'#130' apr'#138's le fichier, puis la session se ferme.');
+  DsAdd('DOS_BACKGROUND_EXECUTION', 6, 0, 'ON', 0, 0, 0, '', '', 1,
+        'Laisse le programme DOS s''ex'#130'cuter quand sa session est '#133' l''arri'#138're-plan. OFF : il est suspendu jusqu'''#133' son retour au premier plan.',
+        'Appliqu'#130' par OS2-Zero : avec OFF, la machine virtuelle attend le retour au premier plan (sauf dans une fen'#136'tre de PM).');
+  DsAdd('DOS_BREAK', 6, 0, 'OFF', 0, 0, 0, '', '', 1,
+        'V'#130'rification de Ctrl+Pause (Ctrl+C) '#133' chaque appel DOS et non seulement aux entr'#130'es et sorties, comme BREAK=ON.',
+        'Appliqu'#130' par OS2-Zero : l''indicateur BREAK (INT 21h 3300h) part de cette valeur.');
+  DsAdd('DOS_DEVICE', 6, 4, '', 0, 0, 0, '', '', 0,
+        'Pilotes de p'#130'riph'#130'riques DOS charg'#130's au d'#130'but de la session, une ligne par pilote, comme DEVICE= dans CONFIG.SYS (ex. C:\OS2\MDOS\ANSI.SYS).',
+        'Pas encore appliqu'#130' par OS2-Zero : la machine virtuelle ne charge pas encore de pilotes DOS ; la liste est gard'#130'e et transmise '#133' la session.');
+  DsAdd('DOS_FCBS', 6, 1, '16', 0, 255, 1, '', '', 0,
+        'Nombre de blocs de contr'#147'le de fichier (FCB) que les programmes DOS peuvent ouvrir en m'#136'me temps, comme FCBS= dans CONFIG.SYS.',
+        'Pas encore appliqu'#130' par OS2-Zero : la valeur est gard'#130'e avec l''objet et transmise '#133' la session DOS, mais la machine virtuelle ne s''en sert pas encore.');
+  DsAdd('DOS_FCBS_KEEP', 6, 1, '8', 0, 255, 1, '', '', 0,
+        'Nombre de FCB prot'#130'g'#130's : ils ne sont pas ferm'#130's automatiquement quand un programme en ouvre plus que DOS_FCBS.',
+        'Pas encore appliqu'#130' par OS2-Zero : la valeur est gard'#130'e avec l''objet et transmise '#133' la session DOS, mais la machine virtuelle ne s''en sert pas encore.');
+  DsAdd('DOS_FILES', 6, 1, '20', 20, 255, 1, '', '', 1,
+        'Nombre de fichiers que la session DOS peut ouvrir en m'#136'me temps, comme FILES= dans CONFIG.SYS.',
+        'Appliqu'#130' par OS2-Zero : taille de la table des fichiers du DOS int'#130'gr'#130' (un programme peut agrandir sa table de poign'#130'es par INT 21h 67h).');
+  DsAdd('DOS_LASTDRIVE', 6, 2, 'Z', 0, 0, 0, '', 'C|D|E|F|G|H|I|J|K|L|M|N|O|P|Q|R|S|T|U|V|W|X|Y|Z', 1,
+        'Derni'#138're lettre d''unit'#130' que voit le programme DOS, comme LASTDRIVE= dans CONFIG.SYS.',
+        'Appliqu'#130' par OS2-Zero : les unit'#130's au-del'#133' de cette lettre n''existent pas pour la session (liste des listes, changement d''unit'#130').');
+  DsAdd('DOS_SHELL', 6, 3, 'C:\COMMAND.COM', 0, 0, 0, '', '', 1,
+        'Interpr'#130'teur de commandes de la session et ses param'#138'tres, comme SHELL= dans CONFIG.SYS.',
+        'Appliqu'#130' par OS2-Zero : un autre programme DOS remplace l''interpr'#130'teur int'#130'gr'#130' quand l''objet lance COMMAND.COM.');
+  DsAdd('DOS_STARTUP_DRIVE', 6, 3, '', 0, 0, 0, '', '', 1,
+        'D'#130'marre une version particuli'#138're de DOS depuis une disquette ou une image de disquette (ex. A: ou C:\DOS\DOS622.IMG) au lieu du DOS int'#130'gr'#130'.',
+        'Appliqu'#130' par OS2-Zero : la machine d'#130'marre le secteur d''amorce de A: (ou de l''image : disquette, ou disque dur au-del'#133' de 2,88 Mo) ; INT 13h lit et '#130'crit ce disque ; vide : DOS int'#130'gr'#130'.');
+  DsAdd('DOS_VERSION', 6, 4, 'DCJSS02.EXE,3,40,255;DFIA0MOD.SYS,3,40,255;DXMA0MOD.SYS,3,40,255;FD16-700.SYS,3,40,255;LANMSGDD.SYS,3,40,255;NET3.COM,3,40,255;NETWKSTA.EXE,3,40,255;PSCPG.COM,3,40,255;SAF.EXE,3,40,255', 0, 0, 0, '', '', 1,
+        'Version de DOS annonc'#130'e '#133' certains programmes : une ligne NOM,majeur,mineur,fois par programme (fois : nombre d''appels, 255 : toujours ; NOM * : tous les programmes).',
+        'Appliqu'#130' par OS2-Zero : INT 21h 30h rend cette version au programme nomm'#130'. Par d'#130'faut : la liste de Warp, sans les lignes propres '#133' WIN-OS/2.');
+  DsAdd('HW_NOSOUND', 6, 0, 'OFF', 0, 0, 0, '', '', 1,
+        'Coupe le haut-parleur du PC pour le programme DOS (utile pour un jeu bruyant).',
+        'Appliqu'#130' par OS2-Zero : les '#130'critures aux ports 42h, 43h et 61h (minuterie 2 et haut-parleur) sont ignor'#130'es.');
+  DsAdd('HW_ROM_TO_RAM', 6, 0, 'OFF', 0, 0, 0, '', '', 0,
+        'Copie la m'#130'moire morte (BIOS) en m'#130'moire vive pour l''ex'#130'cuter plus vite.',
+        'Pas encore appliqu'#130' par OS2-Zero : la valeur est gard'#130'e avec l''objet et transmise '#133' la session DOS, mais la machine virtuelle ne s''en sert pas encore.');
+  DsAdd('HW_TIMER', 6, 0, 'OFF', 0, 0, 0, '', '', 0,
+        'Donne au programme DOS l''acc'#138's direct aux ports de la minuterie (40h '#133' 43h), pour les programmes qui mesurent le temps de fa'#135'on tr'#138's pr'#130'cise.',
+        'Pas encore appliqu'#130' par OS2-Zero : la valeur est gard'#130'e avec l''objet et transmise '#133' la session DOS, mais la machine virtuelle ne s''en sert pas encore.');
+  DsAdd('IDLE_SECONDS', 6, 1, '0', 0, 60, 1, 's', '', 1,
+        'D'#130'lai apr'#138's la derni'#138're frappe pendant lequel le syst'#138'me ne ralentit pas un programme qui semble attendre (utile pour un jeu qui lit le clavier sans arr'#136't).',
+        'Appliqu'#130' par OS2-Zero : la d'#130'tection d''inactivit'#130' de la machine virtuelle ne commence qu''apr'#138's ce d'#130'lai.');
+  DsAdd('IDLE_SENSITIVITY', 6, 1, '75', 1, 100, 1, '%', '', 1,
+        'Seuil de d'#130'tection d''un programme inactif qui lit le clavier sans arr'#136't : plus la valeur est petite, plus vite il est ralenti ; 100 : jamais.',
+        'Appliqu'#130' par OS2-Zero : nombre de lectures du clavier sans frappe avant que la machine virtuelle c'#138'de le processeur (100 : jamais).');
+  DsAdd('INT_DURING_IO', 6, 0, 'OFF', 0, 0, 0, '', '', 0,
+        'Laisse arriver les interruptions pendant les lectures et '#130'critures de disque du programme DOS (utile pour la musique ou les communications).',
+        'Pas encore appliqu'#130' par OS2-Zero : la valeur est gard'#130'e avec l''objet et transmise '#133' la session DOS, mais la machine virtuelle ne s''en sert pas encore.');
+End;
+
+Function DsFind(N : String) : LongInt;
+Var K, R : LongInt;
+Begin
+  R := -1;
+  N := UpStr(DsTrim(N));
+  For K := 0 To DsN - 1 Do
+    If DsT[K].Name = N Then R := K;
+  DsFind := R;
+End;
+
+{ choix I (a partir de 0) d'un parametre de genre 2 (liste separee par |) }
+Function DsChoice(K, I : LongInt) : String;
+Var S : String; P : LongInt;
+Begin
+  S := DsT[K].Ch + '|';
+  While I > 0 Do
+  Begin
+    P := Pos('|', S);
+    Delete(S, 1, P);
+    Dec(I);
+  End;
+  P := Pos('|', S);
+  If P > 0 Then DsChoice := Copy(S, 1, P - 1) Else DsChoice := '';
+End;
+
+Function DsChoiceN(K : LongInt) : LongInt;
+Var N, I : LongInt; S : String;
+Begin
+  S := DsT[K].Ch;
+  N := 0;
+  If S <> '' Then N := 1;
+  For I := 1 To Length(S) Do
+    If S[I] = '|' Then Inc(N);
+  DsChoiceN := N;
+End;
+
+{ valeur V mise en forme pour le parametre K ; Ok faux si elle n'est pas
+  valable }
+Function DsNorm(K : LongInt; V : String; Var Ok : Boolean) : String;
+Var N, E, I : LongInt; S : String;
+Begin
+  Ok := True;
+  V := DsTrim(V);
+  DsNorm := V;
+  Case DsT[K].Kind Of
+    0 :
+      Begin
+        S := UpStr(V);
+        If (S = 'ON') Or (S = 'YES') Or (S = '1') Or (S = 'TRUE') Then DsNorm := 'ON'
+        Else If (S = 'OFF') Or (S = 'NO') Or (S = '0') Or (S = 'FALSE') Then DsNorm := 'OFF'
+        Else Ok := False;
+      End;
+    1 :
+      Begin
+        Val(V, N, E);
+        If (E <> 0) Or (V = '') Then Ok := False
+        Else
+        Begin
+          If N < DsT[K].Lo Then N := DsT[K].Lo;
+          If N > DsT[K].Hi Then N := DsT[K].Hi;
+          DsNorm := IStr(N);
+        End;
+      End;
+    2 :
+      Begin
+        S := UpStr(V);
+        If (Length(S) = 2) And (S[2] = ':') Then S := Copy(S, 1, 1);
+        Ok := False;
+        For I := 0 To DsChoiceN(K) - 1 Do
+          If UpStr(DsChoice(K, I)) = S Then
+          Begin
+            DsNorm := DsChoice(K, I);
+            Ok := True;
+          End;
+      End;
+  Else
+    If Length(V) > 250 Then DsNorm := Copy(V, 1, 250);
+  End;
+End;
+
+{ valeur d'une cle de l'objet courant ('' : absente, defaut Def ; "" :
+  texte vide) }
+Function PgGet(Sub, Def : String) : String;
+Var S : String;
+Begin
+  S := PrfStr(PgApp, PgKey + ' ' + Sub);
+  If S = '' Then PgGet := Def
+  Else If S = '""' Then PgGet := ''
+  Else PgGet := S;
+End;
+
+{ ecrire une cle seulement si la valeur a change (PMMERGE ecrit OS2.INI a
+  chaque ecriture) ; la valeur par defaut supprime la cle }
+Procedure PgPut(Sub, V, Def, Old : String);
+Begin
+  If V = Old Then Exit;
+  If V = Def Then PrfSet(PgApp, PgKey + ' ' + Sub, '')
+  Else If V = '' Then PrfSet(PgApp, PgKey + ' ' + Sub, '""')
+  Else PrfSet(PgApp, PgKey + ' ' + Sub, V);
+End;
+
+Function BStr(B : Boolean) : String;
+Begin
+  If B Then BStr := '1' Else BStr := '0';
+End;
+
+{ programme MS-DOS (comme IsDosFile du noyau) : .COM, ou en-tete MZ sans
+  en-tete PE, LX, LE ou NE d'OS/2 (un NE de Borland Pascal, RTM, est un
+  programme DOS en mode protege) }
+Function IsDosProgram(Path : String) : Boolean;
+Var A, L : LongInt; R : Boolean; E : String;
+Begin
+  IsDosProgram := False;
+  E := ExtOf(Path);
+  If UpStr(BaseName(Path)) = 'COMMAND.COM' Then
+  Begin
+    IsDosProgram := True;
+    Exit;
+  End;
+  If (E <> 'EXE') And (E <> 'COM') Then Exit;
+  PmH := 0; A := 0; PmZip := False;
+  If DosOpen(Z(Path), LongInt(@PmH), LongInt(@A), 0, 0, 1, $40, 0) <> 0 Then Exit;
+  R := E = 'COM';
+  If PmReadAt(0, 64) And (((PmB[0] = Ord('M')) And (PmB[1] = Ord('Z'))) Or ((PmB[0] = Ord('Z')) And (PmB[1] = Ord('M')))) Then
+  Begin
+    R := True;
+    L := PmD($3C);
+    If PmD($1C) = $5A32534F Then R := False
+    Else If (L >= 64) And PmReadAt(L, 4) Then
+    Begin
+      If (PmB[0] = Ord('P')) And (PmB[1] = Ord('E')) Then R := False;
+      If (PmB[0] = Ord('L')) And ((PmB[1] = Ord('X')) Or (PmB[1] = Ord('E'))) Then R := False;
+      If (PmB[0] = Ord('N')) And (PmB[1] = Ord('E')) Then
+        If Not PmReadAt(L, 64) Then R := False
+        Else If PmB[$36] <> 1 Then R := False;
+    End;
+  End;
+  Dummy := DosClose(PmH);
+  IsDosProgram := R;
+End;
+
+{ reglages de l'objet Obj (Path : son programme ; Name : son titre ;
+  VDir : repertoire de sa vue, pour DOS plein ecran et Fenetre DOS) }
+Procedure PgLoad(Obj : LongInt; Path, Name, VDir : String);
+Var K, V, E : LongInt;
+Begin
+  DsInit;
+  PgObj := Obj; PgName := Name; PgVDir := VDir; PgSrcPath := Path;
+  { DOS_STARTUP_DRIVE : A: par defaut pour DOS a partir de A:, vide (DOS
+    integre) pour les autres objets ; la table est commune aux objets }
+  K := DsFind('DOS_STARTUP_DRIVE');
+  If K >= 0 Then
+    If Obj = OB_DOSA Then DsT[K].Def := 'A:' Else DsT[K].Def := '';
+  If Obj = OB_DOSFS Then
+  Begin
+    PgKey := '*DOSFS'; PgPath := 'C:\COMMAND.COM';
+  End
+  Else If Obj = OB_DOSWIN Then
+  Begin
+    PgKey := '*DOSWIN'; PgPath := 'C:\COMMAND.COM';
+  End
+  Else If Obj = OB_DOSA Then
+  Begin
+    PgKey := '*DOSA'; PgPath := 'C:\COMMAND.COM';
+  End
+  Else
+  Begin
+    PgKey := UpStr(Path); PgPath := Path;
+  End;
+  PgExe := PgGet('*EXE', PgPath);
+  PgPm := False; PgDos := False;
+  If UpStr(BaseName(PgExe)) = 'COMMAND.COM' Then PgDos := True
+  Else If IsPmProgram(PgExe) Then PgPm := True
+  Else PgDos := IsDosProgram(PgExe);
+  If PgPm Then PgTypeDef := 5
+  Else If PgDos Then
+  Begin
+    If Obj = OB_DOSWIN Then PgTypeDef := 4 Else PgTypeDef := 3;
+  End
+  Else PgTypeDef := 1;
+  Val(PgGet('*TYPE', ''), V, E);
+  If E <> 0 Then V := PgTypeDef;
+  If PgPm Then V := 5
+  Else If PgDos And (V <> 3) And (V <> 4) Then V := PgTypeDef
+  Else If Not PgDos And (V <> 1) And (V <> 2) Then V := PgTypeDef;
+  PgType := V;
+  { DOS plein ecran et Fenetre DOS se ferment a la fin ; un programme
+    attend une touche (comme avant ce carnet) }
+  PgCloseDef := (Obj = OB_DOSFS) Or (Obj = OB_DOSWIN) Or (Obj = OB_DOSA);
+  PgClose := PgGet('*CLOSE', BStr(PgCloseDef)) = '1';
+  PgPrm := PgGet('*PARAMS', '');
+  If (Obj = OB_DOSFS) Or (Obj = OB_DOSWIN) Or (Obj = OB_DOSA) Then PgDirDef := VDir Else PgDirDef := DirOf(PgPath);
+  PgDir := PgGet('*DIR', PgDirDef);
+  PgTitle := PgGet('*TITLE', Name);
+  For K := 0 To DsN - 1 Do
+  Begin
+    If PgDos Then DsVal[K] := PgGet(DsT[K].Name, DsT[K].Def) Else DsVal[K] := DsT[K].Def;
+    DsOld[K] := DsVal[K];
+  End;
+  PgOldExe := PgExe; PgOldPrm := PgPrm; PgOldDir := PgDir; PgOldTitle := PgTitle;
+  PgOldType := PgType; PgOldClose := PgClose;
+End;
+
+Procedure PgSave;
+Var Re : Boolean;
+Begin
+  Re := UpStr(PgExe) <> UpStr(PgOldExe);
+  PgPut('*EXE', PgExe, PgPath, PgOldExe);
+  PgPut('*PARAMS', PgPrm, '', PgOldPrm);
+  PgPut('*DIR', PgDir, PgDirDef, PgOldDir);
+  PgPut('*TITLE', PgTitle, PgName, PgOldTitle);
+  PgPut('*TYPE', IStr(PgType), IStr(PgTypeDef), IStr(PgOldType));
+  PgPut('*CLOSE', BStr(PgClose), BStr(PgCloseDef), BStr(PgOldClose));
+  PgOldExe := PgExe; PgOldPrm := PgPrm; PgOldDir := PgDir; PgOldTitle := PgTitle;
+  PgOldType := PgType; PgOldClose := PgClose;
+  { autre programme : genre de session recalcule }
+  If Re Then PgLoad(PgObj, PgSrcPath, PgName, PgVDir);
+End;
+
+Procedure PgSaveDos;
+Var K : LongInt;
+Begin
+  For K := 0 To DsN - 1 Do
+  Begin
+    PgPut(DsT[K].Name, DsVal[K], DsT[K].Def, DsOld[K]);
+    DsOld[K] := DsVal[K];
+  End;
+End;
+
+Function PgEntryText(Id : LongInt) : String;
+Begin
+  PgTxt[0] := 0;
+  Dummy := WinQueryWindowText(WinWindowFromID(NbClient, Id), 256, LongInt(@PgTxt));
+  PgEntryText := GetZ(LongInt(@PgTxt));
+End;
+
+{ valeurs des zones de saisie de la page affichee du carnet }
+Procedure PgReadPage;
+Begin
+  If (NbKind <> 3) Or (NbClient = 0) Or (PgShown = 0) Then Exit;
+  If PgShown = 1 Then
+  Begin
+    If WinWindowFromID(NbClient, 800) = 0 Then Exit;
+    PgExe := DsTrim(PgEntryText(800));
+    If PgExe = '' Then PgExe := PgPath;
+    PgPrm := DsTrim(PgEntryText(801));
+    PgDir := DsTrim(PgEntryText(802));
+  End
+  Else If PgShown = 3 Then
+  Begin
+    If WinWindowFromID(NbClient, 820) = 0 Then Exit;
+    PgTitle := DsTrim(PgEntryText(820));
+    If PgTitle = '' Then PgTitle := PgName;
+  End;
+End;
+
+Procedure PgFlush;
+Begin
+  If NbKind <> 3 Then Exit;
+  PgReadPage;
+  PgSave;
+End;
+
+{ bloc d'environnement des parametres DOS differents du defaut }
+Procedure PgEnv;
+Var K, P : LongInt; S : String;
+Begin
+  P := 0;
+  For K := 0 To DsN - 1 Do
+    { DOS_STARTUP_DRIVE : toujours transmis (son defaut vaut A: pour
+      l'objet DOS a partir de A:) }
+    If (DsVal[K] <> DsT[K].Def) Or ((DsT[K].Name = 'DOS_STARTUP_DRIVE') And (DsVal[K] <> '')) Then
+    Begin
+      S := DsT[K].Name + '=' + DsVal[K];
+      If P + Length(S) + 2 < SizeOf(RunEnvBuf) Then
+      Begin
+        PutZ(LongInt(@RunEnvBuf) + P, S);
+        P := P + Length(S) + 1;
+      End;
+    End;
+  RunEnvBuf[P] := 0; RunEnvBuf[P + 1] := 0;
+  If P > 0 Then RunEnv := LongInt(@RunEnvBuf) Else RunEnv := 0;
+End;
+
+{ lancer l'objet courant selon ses reglages }
+Procedure PgRun;
+Var D : String;
+Begin
+  RunEnv := 0;
+  If PgDos Then PgEnv;
+  RunTitle := PgTitle;
+  If PgType = 5 Then
+  Begin
+    D := PgDir;
+    If (Length(D) >= 2) And (D[2] = ':') Then Dummy := DosSetDefaultDisk(Ord(UpCase(D[1])) - 64);
+    If (Length(D) > 3) And (D[Length(D)] = '\') Then D := Copy(D, 1, Length(D) - 1);
+    If D <> '' Then Dummy := DosSetCurrentDir(Z(D));
+    RunPm(PgExe, PgPrm);
+  End
+  Else If (PgType = 2) Or (PgType = 4) Then
+  Begin
+    RunArgs := PgPrm;
+    RunWindowOf(PgExe, PgTitle, PgDir);
+    RunArgs := '';
+  End
+  Else RunProgram(PgExe, PgPrm, PgDir, Not PgClose);
+  RunEnv := 0; RunTitle := '';
+End;
+
+Procedure PgFromItem(K : LongInt);
+Var VP : String;
+Begin
+  VP := '';
+  If Vw(It(K)^.View)^.Kind = VK_DIR Then VP := Vw(It(K)^.View)^.Path;
+  PgLoad(It(K)^.Obj, It(K)^.Path, It(K)^.Name, VP);
+End;
+
+{ ouvrir un objet programme (.EXE, .COM, DOS plein ecran, Fenetre DOS) ;
+  le carnet ouvert pour un autre objet garde ses valeurs }
+Procedure RunPgmObj(K : LongInt);
+Var Open : Boolean; SObj : LongInt; SPath, SName, SDir : String;
+Begin
+  If DsActive Then
+  Begin
+    ShowMsg('Fermez d''abord la bo'#140'te Param'#138'tres DOS.', 'Bureau', MB_OK Or MB_WARNING);
+    Exit;
+  End;
+  Open := (NbKind = 3) And (FindView(VK_NOTE, 'PGM') >= 0);
+  SObj := 0; SPath := ''; SName := ''; SDir := '';
+  If Open Then
+  Begin
+    PgFlush;
+    SObj := PgObj; SPath := PgSrcPath; SName := PgName; SDir := PgVDir;
+  End;
+  PgFromItem(K);
+  PgRun;
+  If Open Then PgLoad(SObj, SPath, SName, SDir);
+End;
+
+{ objet programme : carnet Parametres }
+Function PgIsObj(K : LongInt) : Boolean;
+Begin
+  PgIsObj := (It(K)^.Obj = OB_EXE) Or (It(K)^.Obj = OB_DOSFS) Or (It(K)^.Obj = OB_DOSWIN) Or
+             (It(K)^.Obj = OB_DOSA);
+End;
+
+Procedure PgProps(K : LongInt);
+Var W : LongInt;
+Begin
+  If DsActive Then Exit;
+  W := FindView(VK_NOTE, 'PGM');
+  If W >= 0 Then
+  Begin
+    PgFlush;
+    PgShown := 0;
+    CloseView(W);
+  End;
+  PgFromItem(K);
+  OpenNb(3, 0);
+End;
+
 Procedure OpenItem(K : LongInt);
 Var V : LongInt; P : String;
 Begin
@@ -16278,15 +17015,20 @@ Begin
       Begin
         { session DOS plein ecran : l'interpreteur de commandes integre
           de la machine virtuelle DOS (COMMAND.COM) }
-        If Vw(V)^.Kind = VK_DIR Then P := Vw(V)^.Path Else P := '';
-        RunProgram('C:\COMMAND.COM', '', P, False);
+        RunPgmObj(K);
       End;
     OB_DOSWIN :
       Begin
         { session DOS dans une fenetre de PM (PMVIOP.DLL) : COMMAND.COM de
           la machine virtuelle ; un mode graphique passe en plein ecran }
-        If Vw(V)^.Kind = VK_DIR Then P := Vw(V)^.Path Else P := '';
-        RunWindowOf('C:\COMMAND.COM', 'Fen'#136'tre DOS', P);
+        RunPgmObj(K);
+      End;
+    OB_DOSA :
+      Begin
+        { DOS a partir de A: : session plein ecran dont la machine
+          virtuelle demarre le DOS de la disquette (DOS_STARTUP_DRIVE) ;
+          sans disquette, la session le dit et attend une touche }
+        RunPgmObj(K);
       End;
     OB_BASHFS :
       Begin
@@ -16299,6 +17041,20 @@ Begin
         { Bash en fenetre : BASH.EXE dans une fenetre de PM (PMVIOP.DLL) }
         If Vw(V)^.Kind = VK_DIR Then P := Vw(V)^.Path Else P := '';
         RunWindowOf('C:\BASH.EXE', 'Bash', P);
+      End;
+    OB_WINOS2FS :
+      Begin
+        { WIN-OS/2 plein ecran : WINOS2.EXE /FS dans sa propre session
+          (VGA 640 x 480 ; Ctrl+Echap revient au bureau) }
+        If Vw(V)^.Kind = VK_DIR Then P := Vw(V)^.Path Else P := '';
+        RunTitle := 'WIN-OS/2';
+        RunProgram('C:\WINOS2.EXE', '/FS', P, False);
+        RunTitle := '';
+      End;
+    OB_WINOS2WIN :
+      Begin
+        { WIN-OS/2 en fenetre : programme de PM, session WIN-OS/2 commune }
+        RunPm('C:\WINOS2.EXE', '');
       End;
     OB_SHUTDOWN : Shutdown;
     OB_WINLIST : OpenWinList;
@@ -16315,7 +17071,8 @@ Begin
         Dummy := DosSetCurrentDir(Z(P));
         RunPm(It(K)^.Path, '');
       End
-      Else RunProgram(It(K)^.Path, '', DirOf(It(K)^.Path), True);
+      { reglages du carnet Parametres de l'objet (session, parametres DOS) }
+      Else RunPgmObj(K);
     OB_BATCH : RunProgram(Comspec, '/C ' + It(K)^.Path, DirOf(It(K)^.Path), True);
     OB_DATA : OpenViewer(It(K)^.Path);
     OB_TEMPLATES : OpenFolder(VK_TEMPL, '', 'Mod'#138'les');
@@ -16936,6 +17693,12 @@ Begin
     Exit;
   End;
   GatherSel(V, K);
+  { objet programme : carnet Parametres (Programme, Session, General) }
+  If (SelN = 1) And PgIsObj(K) Then
+  Begin
+    PgProps(K);
+    Exit;
+  End;
   AllFile := ExplorerPath <> '';
   For I := 0 To SelN - 1 Do
     If Not IsFileItem(SelK[I]) Or (It(SelK[I])^.Shadow <> 0) Or (Length(NoSlash(It(SelK[I])^.Path)) <= 3) Then
@@ -18094,12 +18857,18 @@ End;
 { onglets du carnet courant }
 Function TabCnt : LongInt;
 Begin
-  If NbKind = 1 Then TabCnt := 6 Else If NbKind = 2 Then TabCnt := 5 Else TabCnt := NbTabs;
+  If NbKind = 1 Then TabCnt := 6 Else If NbKind = 2 Then TabCnt := 5 Else If NbKind = 3 Then TabCnt := 3
+  Else TabCnt := NbTabs;
 End;
 
 Function TabName(K : LongInt) : String;
 Begin
   If NbKind = 1 Then TabName := Tr(MouTabName[K]) Else If NbKind = 2 Then TabName := Tr(CtyTabName[K])
+  Else If NbKind = 3 Then
+  Begin
+    If K = 0 Then TabName := Tr('Programme') Else If K = 1 Then TabName := Tr('Session')
+    Else TabName := Tr('G'#130'n'#130'ral');
+  End
   Else TabName := Tr(NbTabName[K]);
 End;
 
@@ -18320,6 +19089,88 @@ Begin
 End;
 
 { selection courante de la liste des resolutions }
+{ --- carnet Parametres d'un objet programme (NbKind = 3) --- }
+Procedure PgEntry(X, YTop, W, Id : LongInt; S : String);
+Var H : LongInt;
+Begin
+  H := NbEntry(X, YTop, W, Id, '');
+  Dummy := WinSendMsg(H, EM_SETTEXTLIMIT, 250, 0);
+  Dummy := WinSetWindowText(H, Z(S));
+End;
+
+Procedure PgEnable(H : LongInt; On : Boolean);
+Begin
+  If Not On Then Dummy := WinEnableWindow(H, 0);
+End;
+
+Function PgKindText : String;
+Begin
+  If PgPm Then PgKindText := 'Programme de Presentation Manager'
+  Else If PgDos And (PgObj = OB_DOSA) Then PgKindText := 'DOS d'#130'marr'#130' de A: (DOS_STARTUP_DRIVE)'
+  Else If PgDos Then PgKindText := 'Programme DOS (machine virtuelle DOS)'
+  Else PgKindText := 'Programme OS/2 en mode texte';
+End;
+
+Procedure PgBuild;
+Var H : LongInt;
+Begin
+  NbBusy := 1;
+  Case NbTab Of
+    0 :
+      Begin
+        NbText(0, 0, 330, 'Chemin et nom du fichier :');
+        PgEntry(0, 20, 330, 800, PgExe);
+        NbText(0, 52, 330, 'Param'#138'tres :');
+        PgEntry(0, 72, 330, 801, PgPrm);
+        NbText(0, 104, 330, 'R'#130'pertoire de travail :');
+        PgEntry(0, 124, 330, 802, PgDir);
+        NbText(0, 160, 330, PgKindText);
+        NbText(0, 184, 330, 'Les param'#138'tres suivent le nom du');
+        NbText(0, 202, 330, 'programme au lancement de l''objet.');
+        Dummy := NbButton(0, 236, 100, 806, 'Par d'#130'faut');
+        Dummy := NbButton(106, 236, 80, 807, 'Aide');
+      End;
+    1 :
+      Begin
+        NbText(0, 0, 330, 'Genre de session :');
+        H := NbCheck(10, 22, 320, 810, 'OS/2 plein '#130'cran', PgType = 1, BS_AUTORADIOBUTTON Or WS_GROUP);
+        PgEnable(H, Not PgDos And Not PgPm);
+        H := NbCheck(10, 46, 320, 811, 'Fen'#136'tre OS/2', PgType = 2, BS_AUTORADIOBUTTON);
+        PgEnable(H, Not PgDos And Not PgPm);
+        H := NbCheck(10, 70, 320, 812, 'DOS plein '#130'cran', PgType = 3, BS_AUTORADIOBUTTON);
+        PgEnable(H, PgDos);
+        H := NbCheck(10, 94, 320, 813, 'Fen'#136'tre DOS', PgType = 4, BS_AUTORADIOBUTTON);
+        PgEnable(H, PgDos);
+        H := NbCheck(10, 118, 320, 814, 'Presentation Manager', PgType = 5, BS_AUTORADIOBUTTON);
+        PgEnable(H, PgPm);
+        H := NbButton(10, 152, 170, 815, 'Param'#138'tres DOS...');
+        PgEnable(H, PgDos);
+        H := NbCheck(10, 192, 320, 816, 'Fermer la fen'#136'tre '#133' la fin', PgClose, BS_AUTOCHECKBOX Or WS_GROUP);
+        PgEnable(H, (PgType = 1) Or (PgType = 3));
+        If PgDos Then
+        Begin
+          NbText(0, 226, 330, 'Param'#138'tres DOS : m'#130'moire, EMS, XMS,');
+          NbText(0, 244, 330, 'DPMI... de la machine virtuelle DOS,');
+          NbText(0, 262, 330, 'appliqu'#130's au lancement de l''objet.');
+        End;
+      End;
+    2 :
+      Begin
+        NbText(0, 0, 330, 'Titre :');
+        PgEntry(0, 20, 330, 820, PgTitle);
+        NbText(0, 56, 330, PgKindText);
+        NbText(0, 76, 330, Copy(PgPath, 1, 40));
+        H := NbButton(0, 108, 110, 821, 'Fichier...');
+        PgEnable(H, (PgObj = OB_EXE) And (ExplorerPath <> ''));
+        NbText(0, 144, 330, 'Fichier : propri'#130't'#130's du fichier du');
+        NbText(0, 162, 330, 'programme (dates, taille, attributs).');
+        NbText(0, 192, 330, 'Le titre est celui de la session.');
+      End;
+  End;
+  PgShown := NbTab + 1;
+  NbBusy := 0;
+End;
+
 Procedure NbSelectMode(W, H, B : LongInt);
 Var K, Lb : LongInt;
 Begin
@@ -18331,6 +19182,8 @@ End;
 Procedure NbBuild;
 Var Lb, K, Sel : LongInt; M : Array[0..3] Of LongInt; Vb : Array[0..31] Of LongInt; S : String;
 Begin
+  { carnet d'un objet programme : valeurs de la page quittee }
+  If NbKind = 3 Then PgFlush;
   NbClear;
   NbLblN := 0; SlN := 0; GbN := 0; SlDrag := -1;
   If NbKind = 1 Then
@@ -18342,6 +19195,12 @@ Begin
   If NbKind = 2 Then
   Begin
     CountryBuild;
+    Dummy := WinInvalidateRect(NbClient, 0, 1);
+    Exit;
+  End;
+  If NbKind = 3 Then
+  Begin
+    PgBuild;
     Dummy := WinInvalidateRect(NbClient, 0, 1);
     Exit;
   End;
@@ -18602,12 +19461,789 @@ Begin
   End;
 End;
 
+{ --- boites Parametres DOS (modeles de dialogue en memoire, comme
+  HORLOGE.PAS : unites de 2 pels, cadre FCF_DLGBORDER ; WinDefDlgProc
+  ferme la boite sur WM_COMMAND, les boutons qui ne la ferment pas sont
+  traites ici) --- }
+Function WinCreateDlg(HPar, HOwn, Proc, T, PCreate : LongInt) : LongInt; External 'PMWIN';
+Function WinProcessDlg(H : LongInt) : LongInt; External 'PMWIN';
+Function WinDismissDlg(H, R : LongInt) : LongInt; External 'PMWIN';
+Function WinDefDlgProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt; External 'PMWIN';
+Function WinSendDlgItemMsg(H, Id, Msg, Mp1, Mp2 : LongInt) : LongInt; External 'PMWIN';
+Function WinSetDlgItemText(H, Id, P : LongInt) : LongInt; External 'PMWIN';
+Function WinQueryDlgItemText(H, Id, Cch, P : LongInt) : LongInt; External 'PMWIN';
+
+Const
+  DG_INITDLG = $003B; DG_WORDBREAK = $4000; DG_DLGBORDER = $80;
+  DG_FRAME = 1; DG_BUTTON = 3; DG_STATIC = 5; DG_ENTRY = 6; DG_LIST = 7;
+  DsW = 620; DsH = 408;
+
+Var
+  DgN, DgFoc : LongInt;
+  DgCls, DgSt, DgX, DgY, DgW, DgH, DgId, DgLim : Array[0..47] Of LongInt;
+  DgTxt : Array[0..47] Of String[100];
+  DgTpl : Array[0..4095] Of Byte;
+  DgTpl2 : Array[0..2047] Of Byte;
+  DsHw, DsBusy, DsCur, DsLN, DsCatSel, DsLastCat : LongInt;
+  DsIdx : Array[0..DsMax - 1] Of LongInt;
+  DsAskS : String;
+  DsBig : Array[0..599] Of Byte;
+  DsFileB : Array[0..16383] Of Byte;
+
+Procedure DgNew(T : String; W, H : LongInt);
+Begin
+  DgN := 1; DgFoc := 0;
+  DgCls[0] := DG_FRAME; DgTxt[0] := T; DgW[0] := W; DgH[0] := H; DgId[0] := 100;
+  DgSt[0] := WS_VISIBLE Or DG_DLGBORDER; DgLim[0] := 0; DgX[0] := 0; DgY[0] := 0;
+End;
+
+Procedure DgAdd(Cls : LongInt; T : String; St, X, Y, W, H, Id : LongInt);
+Begin
+  If DgN >= 48 Then Exit;
+  DgCls[DgN] := Cls; DgTxt[DgN] := T; DgSt[DgN] := St Or WS_VISIBLE;
+  DgX[DgN] := X; DgY[DgN] := Y; DgW[DgN] := W; DgH[DgN] := H; DgId[DgN] := Id; DgLim[DgN] := 0;
+  Inc(DgN);
+End;
+
+Procedure DgItem(B, K, NCh, Cls, St, X, Y, Cx, Cy, Id, Ctl : LongInt);
+Var A : LongInt;
+Begin
+  A := B + 14 + K * 30;
+  WrW(A, 0); WrW(A + 2, NCh); WrW(A + 4, 0); WrW(A + 6, Cls); WrW(A + 8, 0); WrW(A + 10, 0);
+  WrL(A + 12, St); WrW(A + 16, X); WrW(A + 18, Y); WrW(A + 20, Cx); WrW(A + 22, Cy); WrW(A + 24, Id);
+  WrW(A + 26, $FFFF); WrW(A + 28, Ctl);
+End;
+
+{ modele (DLGTEMPLATE) dans B : boite centree sur l'ecran }
+Procedure DgBuild(B, Sz : LongInt);
+Var A, K, Off, FcOff, L, Wt, Ht, Fx, Fy : LongInt; S : String;
+Begin
+  For K := 0 To Sz - 1 Do WrB(B + K, 0);
+  Off := 14 + DgN * 30;
+  FcOff := Off;
+  WrW(B + Off, 10); WrL(B + Off + 2, FCF_TITLEBAR Or FCF_SYSMENU Or FCF_DLGBORDER);
+  Off := Off + 10;
+  Wt := DgW[0] + 6; Ht := DgH[0] + 26;
+  Fx := MaxI(0, (ScrW - Wt) Div 2); Fy := MaxI(0, (ScrH - Ht) Div 2);
+  DgItem(B, 0, DgN - 1, DG_FRAME, DgSt[0], Fx Div 2, Fy Div 2, Wt Div 2, Ht Div 2, DgId[0], FcOff);
+  For K := 1 To DgN - 1 Do
+  Begin
+    L := $FFFF;
+    If DgCls[K] = DG_ENTRY Then
+    Begin
+      L := Off;
+      WrW(B + Off, 8); WrW(B + Off + 2, MaxI(DgLim[K], 1));
+      Off := Off + 8;
+    End;
+    DgItem(B, K, 0, DgCls[K], DgSt[K], (3 + DgX[K]) Div 2, (3 + DgH[0] - DgY[K] - DgH[K]) Div 2, DgW[K] Div 2,
+           DgH[K] Div 2, DgId[K], L);
+  End;
+  For K := 0 To DgN - 1 Do
+  Begin
+    S := DgTxt[K];
+    A := B + 14 + K * 30;
+    WrW(A + 8, Length(S)); WrW(A + 10, Off);
+    PutZ(B + Off, S);
+    Off := Off + Length(S) + 1;
+  End;
+  WrW(B, Off); WrW(B + 2, 0); WrW(B + 4, 850); WrW(B + 6, 14);
+  L := $FFFF;
+  For K := DgN - 1 DownTo 1 Do
+    If (DgCls[K] = DG_BUTTON) And ((DgSt[K] And BS_DEFAULT) <> 0) Then L := K;
+  If DgFoc > 0 Then L := DgFoc;
+  WrW(B + 8, 1); WrW(B + 10, L); WrW(B + 12, 0);
+End;
+
+Function DgRun(Proc, B, Sz, Own : LongInt) : LongInt;
+Var H, R : LongInt;
+Begin
+  DgBuild(B, Sz);
+  H := WinCreateDlg(HWND_DESKTOP, Own, Proc, B, 0);
+  If H = 0 Then
+  Begin
+    DgRun := 2;
+    Exit;
+  End;
+  R := WinProcessDlg(H);
+  Dummy := WinDestroyWindow(H);
+  DgRun := R;
+End;
+
+Procedure DsSetTxt(Id : LongInt; S : String);
+Begin
+  PutZ(LongInt(@DsBig), S);
+  Dummy := WinSetDlgItemText(DsHw, Id, LongInt(@DsBig));
+End;
+
+Function DsGetTxt(Id : LongInt) : String;
+Begin
+  DsBig[0] := 0;
+  Dummy := WinQueryDlgItemText(DsHw, Id, 256, LongInt(@DsBig));
+  DsGetTxt := GetZ(LongInt(@DsBig));
+End;
+
+Procedure DsShowId(Id : LongInt; On : Boolean);
+Begin
+  Dummy := WinShowWindow(WinWindowFromID(DsHw, Id), Ord(On));
+End;
+
+Procedure DsLbAdd(Id : LongInt; S : String);
+Begin
+  PutZ(LongInt(@DsBig), S);
+  Dummy := WinSendDlgItemMsg(DsHw, Id, LM_INSERTITEM, -1, LongInt(@DsBig));
+End;
+
+Procedure DsMsg(Text, Cap : String; Fl : LongInt);
+Begin
+  PutZ(LongInt(@DsBig), Text);
+  Dummy := WinMessageBox(HWND_DESKTOP, DsHw, LongInt(@DsBig), Z2(Cap), 0, Fl Or MB_MOVEABLE);
+End;
+
+Function DsCatName(C : LongInt) : String;
+Begin
+  Case C Of
+    1 : DsCatName := 'Clavier';
+    2 : DsCatName := 'M'#130'moire';
+    3 : DsCatName := 'Souris et '#130'cran tactile';
+    4 : DsCatName := 'Imprimante';
+    5 : DsCatName := 'Affichage';
+    6 : DsCatName := 'Autres param'#138'tres DOS';
+  Else
+    DsCatName := 'Tous les param'#138'tres DOS';
+  End;
+End;
+
+{ une ligne de S tenant en W caracteres (coupure aux espaces, comme le
+  texte DT_WORDBREAK de PMWIN) ; S perd cette ligne }
+Function DsCut(Var S : String; W : LongInt) : String;
+Var J, N, Sp, E, Nx : LongInt;
+Begin
+  N := 0; Sp := 0; E := Length(S); Nx := Length(S) + 1;
+  J := 1;
+  While J <= Length(S) Do
+  Begin
+    If S[J] = ' ' Then Sp := J;
+    Inc(N);
+    If N > W Then
+    Begin
+      If Sp > 1 Then
+      Begin
+        E := Sp - 1; Nx := Sp + 1;
+      End
+      Else
+      Begin
+        E := J - 1; Nx := J;
+      End;
+      J := Length(S);
+    End;
+    Inc(J);
+  End;
+  DsCut := Copy(S, 1, E);
+  If Nx > Length(S) Then S := '' Else S := Copy(S, Nx, 255);
+End;
+
+Function DsLines(S : String; W : LongInt) : LongInt;
+Var N : LongInt; L : String;
+Begin
+  N := 0;
+  While S <> '' Do
+  Begin
+    L := DsCut(S, W);
+    Inc(N);
+  End;
+  DsLines := N;
+End;
+
+{ lignes d'une valeur de genre 4 (separees par ;) }
+Function DsLineN(S : String) : LongInt;
+Var N, I : LongInt;
+Begin
+  N := 0;
+  If S <> '' Then N := 1;
+  For I := 1 To Length(S) Do
+    If S[I] = ';' Then Inc(N);
+  DsLineN := N;
+End;
+
+Function DsLine(S : String; I : LongInt) : String;
+Var P : LongInt;
+Begin
+  S := S + ';';
+  While I > 0 Do
+  Begin
+    P := Pos(';', S);
+    Delete(S, 1, P);
+    Dec(I);
+  End;
+  P := Pos(';', S);
+  If P > 0 Then DsLine := Copy(S, 1, P - 1) Else DsLine := '';
+End;
+
+Function DsShort(S : String) : String;
+Begin
+  If S = '' Then S := '(vide)';
+  If Length(S) > 18 Then S := Copy(S, 1, 15) + '...';
+  DsShort := S;
+End;
+
+{ etat sous la liste : application par OS2-Zero, valeur modifiee }
+Procedure DsStatus;
+Var K, N : LongInt; S : String;
+Begin
+  If DsCur < 0 Then Exit;
+  Case DsT[DsCur].App Of
+    1 : S := 'OS2-Zero : appliqu'#130;
+    2 : S := 'OS2-Zero : appliqu'#130' en partie';
+  Else
+    S := 'OS2-Zero : pas encore appliqu'#130;
+  End;
+  If DsVal[DsCur] = DsT[DsCur].Def Then S := S + #13#10 + 'Valeur par d'#130'faut'
+  Else S := S + #13#10 + 'Valeur modifi'#130'e';
+  N := 0;
+  For K := 0 To DsN - 1 Do
+    If DsVal[K] <> DsT[K].Def Then Inc(N);
+  S := S + #13#10 + 'Diff'#130'rents du d'#130'faut : ' + IStr(N);
+  DsSetTxt(704, S);
+End;
+
+{ deplacer le controle Id (coordonnees du modele, depuis le haut) }
+Procedure DsPlace(Id, X, Y, W, Hh : LongInt);
+Begin
+  Dummy := WinSetWindowPos(WinWindowFromID(DsHw, Id), 0, 3 + X, 3 + DsH - Y - Hh, W, Hh, SWP_MOVE Or SWP_SIZE);
+End;
+
+Procedure DsFillLines;
+Var I : LongInt;
+Begin
+  Dummy := WinSendDlgItemMsg(DsHw, 731, LM_DELETEALL, 0, 0);
+  For I := 0 To DsLineN(DsVal[DsCur]) - 1 Do DsLbAdd(731, DsLine(DsVal[DsCur], I));
+End;
+
+{ afficher le parametre K a droite de la liste }
+Procedure DsShow(K : LongInt);
+Var I, N, Sel, Y : LongInt; S : String;
+Begin
+  DsBusy := 1;
+  DsCur := K;
+  For I := 720 To 731 Do DsShowId(I, False);
+  S := DsT[K].Def;
+  If DsT[K].Kind = 4 Then
+  Begin
+    If S = '' Then S := '(vide)' Else S := IStr(DsLineN(S)) + ' ligne(s)';
+  End;
+  { titre du cadre complete d'espaces : efface un titre plus long }
+  S := 'Valeur (d'#130'faut : ' + DsShort(S) + ')';
+  While Length(S) < 38 Do S := S + ' ';
+  DsSetTxt(701, S);
+  Case DsT[K].Kind Of
+    0 :
+      Begin
+        Dummy := WinSendDlgItemMsg(DsHw, 720, BM_SETCHECK, Ord(DsVal[K] = 'ON'), 0);
+        Dummy := WinSendDlgItemMsg(DsHw, 721, BM_SETCHECK, Ord(DsVal[K] <> 'ON'), 0);
+        DsShowId(720, True); DsShowId(721, True);
+      End;
+    1 :
+      Begin
+        DsSetTxt(722, DsVal[K]);
+        S := 'Valeurs de ' + IStr(DsT[K].Lo) + ' '#133' ' + IStr(DsT[K].Hi);
+        If DsT[K].Un <> '' Then S := S + ' ' + DsT[K].Un;
+        If DsT[K].Step > 1 Then S := S + ', par pas de ' + IStr(DsT[K].Step);
+        DsSetTxt(725, S + '. Boutons + et - : valeur suivante.');
+        DsShowId(722, True); DsShowId(723, True); DsShowId(724, True); DsShowId(725, True);
+      End;
+    2 :
+      Begin
+        Dummy := WinSendDlgItemMsg(DsHw, 726, LM_DELETEALL, 0, 0);
+        Sel := 0;
+        N := DsChoiceN(K);
+        For I := 0 To N - 1 Do
+        Begin
+          DsLbAdd(726, DsChoice(K, I));
+          If DsChoice(K, I) = DsVal[K] Then Sel := I;
+        End;
+        Dummy := WinSendDlgItemMsg(DsHw, 726, LM_SELECTITEM, Sel, 1);
+        DsShowId(726, True);
+      End;
+    3 :
+      Begin
+        DsSetTxt(727, DsVal[K]);
+        DsShowId(727, True);
+      End;
+    4 :
+      Begin
+        DsFillLines;
+        DsSetTxt(728, '');
+        DsShowId(731, True); DsShowId(728, True); DsShowId(729, True); DsShowId(730, True);
+      End;
+  End;
+  { description, puis ce qu'OS2-Zero fait du parametre juste dessous }
+  N := MaxI(1, DsLines(DsT[K].D1, 40));
+  DsPlace(703, 280, 154, 324, N * 16);
+  DsSetTxt(703, DsT[K].D1);
+  Y := 154 + N * 16 + 10;
+  DsPlace(706, 280, Y, 324, MaxI(16, 358 - Y));
+  DsSetTxt(706, DsT[K].D2);
+  DsStatus;
+  DsBusy := 0;
+End;
+
+{ valeur des zones de saisie du parametre affiche }
+Procedure DsCommit;
+Var S : String; Ok : Boolean;
+Begin
+  If DsCur < 0 Then Exit;
+  If DsT[DsCur].Kind = 1 Then
+  Begin
+    S := DsNorm(DsCur, DsGetTxt(722), Ok);
+    If Ok Then DsVal[DsCur] := S;
+  End
+  Else If DsT[DsCur].Kind = 3 Then DsVal[DsCur] := DsNorm(DsCur, DsGetTxt(727), Ok);
+End;
+
+Procedure DsStep(Up : Boolean);
+Var V, E : LongInt;
+Begin
+  If (DsCur < 0) Or (DsT[DsCur].Kind <> 1) Then Exit;
+  DsCommit;
+  Val(DsVal[DsCur], V, E);
+  If E <> 0 Then V := DsT[DsCur].Lo;
+  If Up Then V := V + MaxI(1, DsT[DsCur].Step) Else V := V - MaxI(1, DsT[DsCur].Step);
+  If V < DsT[DsCur].Lo Then V := DsT[DsCur].Lo;
+  If V > DsT[DsCur].Hi Then V := DsT[DsCur].Hi;
+  DsVal[DsCur] := IStr(V);
+  DsBusy := 1;
+  DsSetTxt(722, DsVal[DsCur]);
+  DsBusy := 0;
+  DsStatus;
+End;
+
+Procedure DsLineAdd;
+Var L : String; I : LongInt;
+Begin
+  If (DsCur < 0) Or (DsT[DsCur].Kind <> 4) Then Exit;
+  L := DsTrim(DsGetTxt(728));
+  For I := 1 To Length(L) Do
+    If L[I] = ';' Then L[I] := ',';
+  If L = '' Then Exit;
+  If Length(DsVal[DsCur]) + Length(L) + 1 > 250 Then
+  Begin
+    DsMsg('La liste est pleine (250 caract'#138'res au plus) : retirez d''abord une ligne.', 'Param'#138'tres DOS',
+          MB_OK Or MB_WARNING);
+    Exit;
+  End;
+  If DsVal[DsCur] = '' Then DsVal[DsCur] := L Else DsVal[DsCur] := DsVal[DsCur] + ';' + L;
+  DsBusy := 1;
+  DsFillLines;
+  DsSetTxt(728, '');
+  DsBusy := 0;
+  DsStatus;
+End;
+
+Procedure DsLineDel;
+Var K, I : LongInt; S : String;
+Begin
+  If (DsCur < 0) Or (DsT[DsCur].Kind <> 4) Then Exit;
+  K := WinSendDlgItemMsg(DsHw, 731, LM_QUERYSELECTION, -1, 0);
+  If K < 0 Then Exit;
+  S := '';
+  For I := 0 To DsLineN(DsVal[DsCur]) - 1 Do
+    If I <> K Then
+    Begin
+      If S = '' Then S := DsLine(DsVal[DsCur], I) Else S := S + ';' + DsLine(DsVal[DsCur], I);
+    End;
+  DsVal[DsCur] := S;
+  DsBusy := 1;
+  DsFillLines;
+  DsBusy := 0;
+  DsStatus;
+End;
+
+{ petite boite : nom de fichier }
+Function DsAskProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
+Begin
+  DsAskProc := 0;
+  If Msg = DG_INITDLG Then
+  Begin
+    PutZ(LongInt(@DsBig), DsAskS);
+    Dummy := WinSetDlgItemText(H, 750, LongInt(@DsBig));
+    Exit;
+  End;
+  If (Msg = WM_COMMAND) And (Lo16(Mp1) = 1) Then
+  Begin
+    DsBig[0] := 0;
+    Dummy := WinQueryDlgItemText(H, 750, 256, LongInt(@DsBig));
+    DsAskS := GetZ(LongInt(@DsBig));
+  End;
+  DsAskProc := WinDefDlgProc(H, Msg, Mp1, Mp2);
+End;
+
+Function DsAsk(T, P, D : String) : String;
+Begin
+  DsAskS := D;
+  DgNew(T, 420, 112);
+  DgAdd(DG_STATIC, P, SS_TEXT, 12, 10, 396, 18, 99);
+  DgFoc := DgN;
+  DgAdd(DG_ENTRY, '', WS_TABSTOP Or ES_MARGIN Or ES_AUTOSCROLL, 12, 34, 396, 20, 750);
+  DgLim[DgN - 1] := 200;
+  DgAdd(DG_BUTTON, 'OK', BS_PUSHBUTTON Or BS_DEFAULT Or WS_TABSTOP Or WS_GROUP, 12, 76, 90, 26, 1);
+  DgAdd(DG_BUTTON, 'Annuler', BS_PUSHBUTTON Or WS_TABSTOP, 110, 76, 90, 26, 2);
+  If DgRun(LongInt(@DsAskProc), LongInt(@DgTpl2), SizeOf(DgTpl2), DsHw) = 1 Then DsAsk := DsTrim(DsAskS)
+  Else DsAsk := '';
+End;
+
+Procedure DsWr(H : LongInt; S : String);
+Var A : LongInt;
+Begin
+  S := Copy(S, 1, 253) + #13#10;
+  PutZ(LongInt(@DsBig), S);
+  A := 0;
+  Dummy := DosWrite(H, LongInt(@DsBig), Length(S), LongInt(@A));
+End;
+
+Procedure DsWrWrap(H : LongInt; S : String);
+Begin
+  While S <> '' Do DsWr(H, ';   ' + DsCut(S, 70));
+End;
+
+{ Imprimer : la liste affichee dans un fichier texte (lignes NOM=VALEUR,
+  relues par Charger ; descriptions en commentaires ;) }
+Procedure DsPrint;
+Var F : String; H, A, I, K : LongInt;
+Begin
+  DsCommit;
+  F := DsAsk('Imprimer les param'#138'tres DOS', #144'crire la liste dans le fichier texte :', DeskDir + 'PARAMDOS.TXT');
+  If F = '' Then Exit;
+  H := 0; A := 0;
+  If DosOpen(Z(F), LongInt(@H), LongInt(@A), 0, 0, $12, $41, 0) <> 0 Then
+  Begin
+    DsMsg('Impossible d'''#130'crire ' + F + '.', 'Param'#138'tres DOS', MB_OK Or MB_ERROR);
+    Exit;
+  End;
+  DsWr(H, '; Param'#138'tres DOS de l''objet ' + PgTitle + ' (' + PgPath + ')');
+  DsWr(H, '; Cat'#130'gorie : ' + DsCatName(DsCatSel));
+  DsWr(H, '; '#144'crit par le bureau d''OS2-Zero ; Charger relit les lignes NOM=VALEUR.');
+  DsWr(H, '');
+  For I := 0 To DsLN - 1 Do
+  Begin
+    K := DsIdx[I];
+    DsWr(H, DsT[K].Name + '=' + DsVal[K]);
+    DsWr(H, ';   d'#130'faut : ' + DsT[K].Def);
+    DsWrWrap(H, DsT[K].D1);
+    DsWrWrap(H, DsT[K].D2);
+    DsWr(H, '');
+  End;
+  Dummy := DosClose(H);
+  DsMsg(IStr(DsLN) + ' param'#138'tre(s) '#130'crit(s) dans ' + F + '.', 'Param'#138'tres DOS', MB_OK Or MB_INFORMATION);
+End;
+
+{ Charger : lignes NOM=VALEUR d'un fichier texte (; : commentaire) }
+Procedure DsLoadFile;
+Var F, L, V : String; H, A, Got, P, K, N, Bad : LongInt; Ok : Boolean;
+  { Q : position du signe = (P est l'indice de la boucle de lecture) }
+  Procedure Line;
+  Var Q : LongInt;
+  Begin
+    L := DsTrim(L);
+    If (L <> '') And (L[1] <> ';') Then
+    Begin
+      Q := Pos('=', L);
+      K := -1;
+      If Q > 1 Then K := DsFind(Copy(L, 1, Q - 1));
+      If K < 0 Then Inc(Bad)
+      Else
+      Begin
+        V := DsNorm(K, Copy(L, Q + 1, 255), Ok);
+        If Ok Then
+        Begin
+          DsVal[K] := V;
+          Inc(N);
+        End
+        Else Inc(Bad);
+      End;
+    End;
+    L := '';
+  End;
+Begin
+  F := DsAsk('Charger des param'#138'tres DOS', 'Lire les lignes NOM=VALEUR du fichier :', DeskDir + 'PARAMDOS.TXT');
+  If F = '' Then Exit;
+  H := 0; A := 0; Got := 0;
+  If DosOpen(Z(F), LongInt(@H), LongInt(@A), 0, 0, 1, $40, 0) <> 0 Then
+  Begin
+    DsMsg('Fichier introuvable : ' + F + '.', 'Param'#138'tres DOS', MB_OK Or MB_ERROR);
+    Exit;
+  End;
+  Dummy := DosRead(H, LongInt(@DsFileB), SizeOf(DsFileB), LongInt(@Got));
+  Dummy := DosClose(H);
+  If (Got < 0) Or (Got > SizeOf(DsFileB)) Then Got := 0;
+  N := 0; Bad := 0; L := '';
+  For P := 0 To Got - 1 Do
+    If (DsFileB[P] = 13) Or (DsFileB[P] = 10) Then Line
+    Else If Length(L) < 255 Then L := L + Chr(DsFileB[P]);
+  Line;
+  If DsCur >= 0 Then DsShow(DsCur);
+  V := IStr(N) + ' param'#138'tre(s) lu(s) dans ' + F + '.';
+  If Bad > 0 Then V := V + ' ' + IStr(Bad) + ' ligne(s) ignor'#130'e(s).';
+  DsMsg(V + ' Enregistrer les garde avec l''objet.', 'Param'#138'tres DOS', MB_OK Or MB_INFORMATION);
+End;
+
+Function DsParProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
+Var Id, Cd, K : LongInt;
+Begin
+  DsParProc := 0;
+  DsHw := H;
+  If Msg = DG_INITDLG Then
+  Begin
+    DsBusy := 1;
+    DsCur := -1;
+    For K := 720 To 731 Do DsShowId(K, False);
+    For K := 0 To DsLN - 1 Do DsLbAdd(700, DsT[DsIdx[K]].Name);
+    If DsLN > 0 Then
+    Begin
+      Dummy := WinSendDlgItemMsg(H, 700, LM_SELECTITEM, 0, 1);
+      DsShow(DsIdx[0]);
+    End;
+    DsBusy := 0;
+    Exit;
+  End;
+  If Msg = WM_CONTROL Then
+  Begin
+    Id := Lo16(Mp1); Cd := Hi16(Mp1);
+    If DsBusy = 0 Then
+      Case Id Of
+        700 : If Cd = LN_SELECT Then
+              Begin
+                K := WinSendDlgItemMsg(H, 700, LM_QUERYSELECTION, -1, 0);
+                If (K >= 0) And (K < DsLN) And (DsIdx[K] <> DsCur) Then
+                Begin
+                  DsCommit;
+                  DsShow(DsIdx[K]);
+                End;
+              End;
+        720, 721 : If (Cd = BN_CLICKED) And (DsCur >= 0) Then
+                   Begin
+                     If WinSendDlgItemMsg(H, 720, BM_QUERYCHECK, 0, 0) <> 0 Then DsVal[DsCur] := 'ON'
+                     Else DsVal[DsCur] := 'OFF';
+                     DsStatus;
+                   End;
+        726 : If (Cd = LN_SELECT) And (DsCur >= 0) Then
+              Begin
+                K := WinSendDlgItemMsg(H, 726, LM_QUERYSELECTION, -1, 0);
+                If K >= 0 Then DsVal[DsCur] := DsChoice(DsCur, K);
+                DsStatus;
+              End;
+        722, 727 : If Cd = 4 Then
+                   Begin
+                     DsCommit;
+                     DsStatus;
+                   End;
+        731 : If (Cd = LN_SELECT) And (DsCur >= 0) Then
+              Begin
+                K := WinSendDlgItemMsg(H, 731, LM_QUERYSELECTION, -1, 0);
+                If K >= 0 Then DsSetTxt(728, DsLine(DsVal[DsCur], K));
+              End;
+      End;
+    Exit;
+  End;
+  If Msg = WM_COMMAND Then
+  Begin
+    Id := Lo16(Mp1);
+    Case Id Of
+      723 : DsStep(True);
+      724 : DsStep(False);
+      729 : DsLineAdd;
+      730 : DsLineDel;
+      711 :
+        Begin
+          For K := 0 To DsLN - 1 Do DsVal[DsIdx[K]] := DsT[DsIdx[K]].Def;
+          If DsCur >= 0 Then DsShow(DsCur);
+        End;
+      713 : DsPrint;
+      714 : DsLoadFile;
+      715 : DsMsg('Choisissez un param'#138'tre dans la liste et changez sa valeur '#133' droite. Enregistrer : garde les valeurs ' +
+                  'avec l''objet (OS2.INI), appliqu'#130'es au prochain lancement. Par d'#130'faut : valeurs d''origine de la liste. ' +
+                  'Imprimer et Charger : fichier texte NOM=VALEUR.', 'Aide - Param'#138'tres DOS', MB_OK Or MB_INFORMATION);
+      710 :
+        Begin
+          DsCommit;
+          PgSaveDos;
+          Dummy := WinDismissDlg(H, 710);
+        End;
+    Else
+      DsParProc := WinDefDlgProc(H, Msg, Mp1, Mp2);
+    End;
+    Exit;
+  End;
+  DsParProc := WinDefDlgProc(H, Msg, Mp1, Mp2);
+End;
+
+Function DsCatProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
+Var K : LongInt;
+Begin
+  DsCatProc := 0;
+  If Msg = DG_INITDLG Then
+  Begin
+    If (DsLastCat < 1) Or (DsLastCat > 7) Then DsLastCat := 7;
+    Dummy := WinSendDlgItemMsg(H, 600 + DsLastCat, BM_SETCHECK, 1, 0);
+    Exit;
+  End;
+  If Msg = WM_COMMAND Then
+  Begin
+    If Lo16(Mp1) = 609 Then
+    Begin
+      DsHw := H;
+      DsMsg('Les param'#138'tres DOS sont class'#130's comme dans OS/2 Warp : clavier, m'#130'moire (DOS_RMSIZE, EMS, XMS, ' +
+            'DPMI...), souris, imprimante, affichage et autres. Choisissez une cat'#130'gorie, ou Tous les param'#138'tres DOS.',
+            'Aide - Cat'#130'gories', MB_OK Or MB_INFORMATION);
+      Exit;
+    End;
+    If Lo16(Mp1) = 1 Then
+    Begin
+      DsCatSel := 7;
+      For K := 1 To 7 Do
+        If WinSendDlgItemMsg(H, 600 + K, BM_QUERYCHECK, 0, 0) <> 0 Then DsCatSel := K;
+      DsLastCat := DsCatSel;
+    End;
+  End;
+  DsCatProc := WinDefDlgProc(H, Msg, Mp1, Mp2);
+End;
+
+Function DsCatDlg(Own : LongInt) : LongInt;
+Var K, St : LongInt;
+Begin
+  DgNew('Param'#138'tres DOS - Cat'#130'gories', 320, 268);
+  DgAdd(DG_STATIC, 'Param'#138'tres DOS '#133' afficher :', SS_TEXT, 12, 8, 296, 18, 99);
+  For K := 1 To 7 Do
+  Begin
+    St := BS_AUTORADIOBUTTON Or WS_TABSTOP;
+    If K = 1 Then St := St Or WS_GROUP;
+    DgAdd(DG_BUTTON, DsCatName(K), St, 22, 30 + K * 24, 280, 20, 600 + K);
+  End;
+  DgAdd(DG_BUTTON, 'OK', BS_PUSHBUTTON Or BS_DEFAULT Or WS_TABSTOP Or WS_GROUP, 12, 234, 90, 26, 1);
+  DgAdd(DG_BUTTON, 'Annuler', BS_PUSHBUTTON Or WS_TABSTOP, 110, 234, 90, 26, 2);
+  DgAdd(DG_BUTTON, 'Aide', BS_PUSHBUTTON Or WS_TABSTOP, 208, 234, 90, 26, 609);
+  { cadres en dernier : sous les boutons (sinon ils prennent les clics) }
+  DgAdd(DG_STATIC, 'Cat'#130'gories', SS_GROUPBOX, 8, 30, 304, 192, 98);
+  DsCatSel := 0;
+  If DgRun(LongInt(@DsCatProc), LongInt(@DgTpl), SizeOf(DgTpl), Own) = 1 Then DsCatDlg := DsCatSel
+  Else DsCatDlg := 0;
+End;
+
+Function DsParDlg(C, Own : LongInt) : LongInt;
+Var K, Lb : LongInt;
+Begin
+  DsLN := 0;
+  For K := 0 To DsN - 1 Do
+    If (C = 7) Or (DsT[K].Cat = C) Then
+    Begin
+      DsIdx[DsLN] := K;
+      Inc(DsLN);
+    End;
+  DgNew(Copy('Param'#138'tres DOS - ' + DsCatName(C) + ' - ' + PgTitle, 1, 90), DsW, DsH);
+  DgAdd(DG_STATIC, 'Param'#138'tre :', SS_TEXT, 8, 4, 240, 16, 99);
+  DgFoc := DgN;
+  DgAdd(DG_LIST, '', WS_TABSTOP Or WS_GROUP, 8, 22, 250, 282, 700);
+  DgAdd(DG_STATIC, '', SS_TEXT Or DG_WORDBREAK, 8, 312, 250, 54, 704);
+  DgAdd(DG_BUTTON, 'Activ'#130' (ON)', BS_AUTORADIOBUTTON Or WS_GROUP Or WS_TABSTOP, 284, 28, 180, 20, 720);
+  DgAdd(DG_BUTTON, 'D'#130'sactiv'#130' (OFF)', BS_AUTORADIOBUTTON, 284, 52, 180, 20, 721);
+  DgAdd(DG_ENTRY, '', WS_TABSTOP Or WS_GROUP Or ES_MARGIN Or ES_AUTOSCROLL, 284, 30, 110, 20, 722);
+  DgLim[DgN - 1] := 12;
+  DgAdd(DG_BUTTON, '+', BS_PUSHBUTTON, 400, 27, 32, 26, 723);
+  DgAdd(DG_BUTTON, '-', BS_PUSHBUTTON, 436, 27, 32, 26, 724);
+  DgAdd(DG_STATIC, '', SS_TEXT Or DG_WORDBREAK, 284, 62, 320, 54, 725);
+  DgAdd(DG_LIST, '', WS_TABSTOP Or WS_GROUP, 284, 24, 320, 96, 726);
+  DgAdd(DG_ENTRY, '', WS_TABSTOP Or WS_GROUP Or ES_MARGIN Or ES_AUTOSCROLL, 284, 30, 320, 20, 727);
+  DgLim[DgN - 1] := 250;
+  DgAdd(DG_ENTRY, '', WS_TABSTOP Or WS_GROUP Or ES_MARGIN Or ES_AUTOSCROLL, 284, 100, 184, 20, 728);
+  DgLim[DgN - 1] := 120;
+  DgAdd(DG_BUTTON, 'Ajouter', BS_PUSHBUTTON Or WS_TABSTOP, 474, 97, 64, 26, 729);
+  DgAdd(DG_BUTTON, 'Retirer', BS_PUSHBUTTON Or WS_TABSTOP, 542, 97, 64, 26, 730);
+  DgAdd(DG_LIST, '', WS_TABSTOP Or WS_GROUP, 284, 22, 320, 72, 731);
+  DgAdd(DG_STATIC, '', SS_TEXT Or DG_WORDBREAK, 280, 154, 324, 104, 703);
+  DgAdd(DG_STATIC, '', SS_TEXT Or DG_WORDBREAK, 280, 262, 324, 96, 706);
+  DgAdd(DG_BUTTON, 'Enregistrer', BS_PUSHBUTTON Or BS_DEFAULT Or WS_TABSTOP Or WS_GROUP, 8, 376, 100, 26, 710);
+  DgAdd(DG_BUTTON, 'Par d'#130'faut', BS_PUSHBUTTON Or WS_TABSTOP, 114, 376, 100, 26, 711);
+  DgAdd(DG_BUTTON, 'Annuler', BS_PUSHBUTTON Or WS_TABSTOP, 220, 376, 88, 26, 2);
+  DgAdd(DG_BUTTON, 'Imprimer...', BS_PUSHBUTTON Or WS_TABSTOP, 314, 376, 100, 26, 713);
+  DgAdd(DG_BUTTON, 'Charger...', BS_PUSHBUTTON Or WS_TABSTOP, 420, 376, 96, 26, 714);
+  DgAdd(DG_BUTTON, 'Aide', BS_PUSHBUTTON Or WS_TABSTOP, 522, 376, 90, 26, 715);
+  { cadres en dernier : sous les controles (sinon ils prennent les clics) }
+  DgAdd(DG_STATIC, 'Valeur', SS_GROUPBOX, 268, 2, 344, 128, 701);
+  DgAdd(DG_STATIC, 'Description', SS_GROUPBOX, 268, 134, 344, 232, 702);
+  Lb := DgRun(LongInt(@DsParProc), LongInt(@DgTpl), SizeOf(DgTpl), Own);
+  DsHw := 0;
+  DsParDlg := Lb;
+End;
+
+{ bouton Parametres DOS... du carnet : categories puis parametres ;
+  Annuler rend les valeurs d'avant la boite }
+Procedure DsOpen;
+Var C, R, K, Own : LongInt;
+Begin
+  If DsActive Then Exit;
+  PgFlush;
+  If Not PgDos Then Exit;
+  Own := HWND_DESKTOP;
+  If NbClient <> 0 Then Own := WinQueryWindow(NbClient, QW_PARENT);
+  DsActive := True;
+  C := DsCatDlg(Own);
+  If C > 0 Then
+  Begin
+    For K := 0 To DsN - 1 Do DsUndo[K] := DsVal[K];
+    R := DsParDlg(C, Own);
+    If R <> 710 Then
+      For K := 0 To DsN - 1 Do DsVal[K] := DsUndo[K];
+  End;
+  DsActive := False;
+End;
+
+Procedure PgControl(Id, Code : LongInt);
+Begin
+  If NbBusy <> 0 Then Exit;
+  Case Id Of
+    810, 811, 812, 813, 814 :
+      If NbChecked(Id) And (PgType <> Id - 809) Then
+      Begin
+        PgType := Id - 809;
+        PgSave;
+        Dummy := WinEnableWindow(WinWindowFromID(NbClient, 816), Ord((PgType = 1) Or (PgType = 3)));
+      End;
+    816 :
+      Begin
+        PgClose := NbChecked(816);
+        PgSave;
+      End;
+  End;
+End;
+
+Procedure PgCommand(Id : LongInt);
+Begin
+  Case Id Of
+    806 :
+      Begin
+        Dummy := WinSetWindowText(WinWindowFromID(NbClient, 800), Z(PgPath));
+        Dummy := WinSetWindowText(WinWindowFromID(NbClient, 801), Z(''));
+        Dummy := WinSetWindowText(WinWindowFromID(NbClient, 802), Z(PgDirDef));
+        PgFlush;
+      End;
+    807 : ShowMsg('Programme : fichier lanc'#130' par l''objet, param'#138'tres ajout'#130's apr'#138's son nom et r'#130'pertoire courant ' +
+                  'au lancement. Session : plein '#130'cran ou fen'#136'tre ; Param'#138'tres DOS pour un programme DOS. Les ' +
+                  'valeurs sont gard'#130'es dans OS2.INI.', 'Aide - Param'#138'tres du programme', MB_OK Or MB_INFORMATION);
+    815 : DsOpen;
+    821 : If ExplorerPath <> '' Then RunPm(ExplorerPath, '/FPROPS ' + QArg(NoSlash(PgPath)));
+  End;
+End;
+
 Procedure NbControl(Id, Code : LongInt);
 Var Sel : LongInt;
 Begin
   If NbKind = 2 Then
   Begin
     CountryControl(Id, Code);
+    Exit;
+  End;
+  If NbKind = 3 Then
+  Begin
+    PgControl(Id, Code);
     Exit;
   End;
   Case Id Of
@@ -18706,6 +20342,11 @@ Begin
   If NbKind = 2 Then
   Begin
     CountryCommand(Id);
+    Exit;
+  End;
+  If NbKind = 3 Then
+  Begin
+    PgCommand(Id);
     Exit;
   End;
   Case Id Of
@@ -18915,17 +20556,23 @@ Begin
         Else If ((Fs And KC_KEYUP) = 0) And ((Fs And KC_VIRTUALKEY) <> 0) And (Vk = VK_PAGEUP) Then
           NbSelect((NbTab + TabCnt - 1) Mod TabCnt)
         Else If ((Fs And KC_KEYUP) = 0) And ((Fs And KC_VIRTUALKEY) <> 0) And (Vk = VK_ESC) And (V >= 0) Then
-          CloseView(V)
+        Begin
+          PgFlush;
+          CloseView(V);
+        End
         Else NotebookProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
       End;
     WM_CLOSE :
       If V >= 0 Then
       Begin
+        PgFlush;
+        PgShown := 0;
         NbN := 0; NbClient := 0;
         CloseView(V);
       End;
     WM_DESTROY :
       Begin
+        PgShown := 0;
         NbN := 0; NbClient := 0;
       End;
   Else
@@ -18933,12 +20580,12 @@ Begin
   End;
 End;
 
-{ carnet Kind (0 : Systeme, 1 : Souris, 2 : Pays) ; un seul carnet ouvert
-  a la fois }
+{ carnet Kind (0 : Systeme, 1 : Souris, 2 : Pays, 3 : objet programme,
+  reglages dans Pg*) ; un seul carnet ouvert a la fois }
 Procedure OpenNb(Kind, Tab : LongInt);
 Var V, K : LongInt; P, T : String;
 Begin
-  If Kind = 1 Then P := 'SOURIS' Else If Kind = 2 Then P := 'PAYS' Else P := '';
+  If Kind = 1 Then P := 'SOURIS' Else If Kind = 2 Then P := 'PAYS' Else If Kind = 3 Then P := 'PGM' Else P := '';
   V := FindView(VK_NOTE, P);
   If V >= 0 Then
   Begin
@@ -18946,16 +20593,26 @@ Begin
     NbSelect(Tab);
     Exit;
   End;
-  For K := 0 To 2 Do
+  For K := 0 To 3 Do
   Begin
-    If K = 0 Then T := '' Else If K = 1 Then T := 'SOURIS' Else T := 'PAYS';
+    If K = 0 Then T := '' Else If K = 1 Then T := 'SOURIS' Else If K = 2 Then T := 'PAYS' Else T := 'PGM';
     If T <> P Then
     Begin
       V := FindView(VK_NOTE, T);
-      If V >= 0 Then CloseView(V);
+      If V >= 0 Then
+      Begin
+        { carnet d'un objet programme : ses valeurs sont gardees }
+        If K = 3 Then
+        Begin
+          PgFlush;
+          PgShown := 0;
+        End;
+        CloseView(V);
+      End;
     End;
   End;
   If Kind = 1 Then T := MouseTitle + ' - Param'#138'tres' Else If Kind = 2 Then T := CountryTitle + ' - Param'#138'tres'
+  Else If Kind = 3 Then T := Copy(PgTitle, 1, 100) + ' - Param'#138'tres'
   Else T := 'Syst'#138'me - Param'#138'tres';
   V := NewView(VK_NOTE, P, T);
   If V < 0 Then Exit;

@@ -202,6 +202,7 @@ Function KrnMouInfo(P : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnMouInfo
 Function KSleep(Ms : LongInt) : LongInt; External 'DOSCALLS' Name 'Sleep';
 Function KGetCurrentProcessId : LongInt; External 'DOSCALLS' Name 'GetCurrentProcessId';
 Function KrnMonIo(Dev, Op, P : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnMonIo';
+Function KrnSesCtl(Op, P1, P2 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnSesCtl';
 Function DosLoadModule(PFail, CbFail, PName, PHmod : LongInt) : LongInt; External 'DOSCALLS';
 Function DosQueryProcAddr(H, Ord, PName, PPfn : LongInt) : LongInt; External 'DOSCALLS';
 Function VioGetMode(PMode, Hvio : LongInt) : LongInt; External 'VIOCALLS';
@@ -552,6 +553,11 @@ Begin
   { souris arrivee depuis (souris rendue par le Serveur Bureau a distance) }
   If Not Present Then Present := KrnMouInfo(LongInt(@InfoK)) <> 0;
   If Not Present Then Exit;
+  { la file du noyau est commune a toutes les sessions : un programme de
+    la session de PM ne la vide pas quand une session plein ecran
+    (WIN-OS/2, OS/2, DOS) a l'ecran, sinon les deplacements de la souris
+    se partageraient entre PM et le programme au premier plan }
+  If (KrnSesCtl(9, 0, 0) = 0) And (KrnSesCtl(1, 0, 0) = KrnSesCtl(10, 0, 0)) Then Exit;
   ModeCheck;
   OldR := CurRow; OldC := CurCol;
   While KrnMouRead(LongInt(@Pk)) <> 0 Do

@@ -33,7 +33,7 @@ OS2-Zero suit l'organisation d'OS/2 Warp : un noyau 32 bits, des bibliothèques 
 - **Anneau 0 et appels directs.** Les programmes et les DLL s'exécutent en anneau 0 ; il n'y a pas d'interruption pour les appels système : le chargeur écrit dans la table d'importation (IAT) l'adresse des fonctions exportées. Le noyau exporte ses fonctions (noms Win32, `Krn*` et `FSH_*`) sous le nom `DOSCALLS.DLL` ; les fonctions `Dos*` d'OS/2 sont dans `DLL/DOSCALLS.PAS`.
 - **Mémoire.** Les exécutables sont des PE produits par OS2PC, liés à `00400000h` (fenêtre de 4 Mo par processus, PDE 1) ; les DLL sont placées entre `00800000h` et `00FFFFFFh` (base préférée par `{$IMAGEBASE}`, sinon relogées).
 - **Tâches.** Préemption à 100 Hz, tranches de 30 ms, jusqu'à 64 processus, 128 tâches (fils d'exécution) et 16 sessions (écran et clavier). Les programmes de Presentation Manager, eux, partagent la session PM de façon coopérative.
-- **Formats de programmes.** Le noyau charge les PE d'OS2PC, les LX d'OS/2 2.x et Warp, les NE 16 bits d'OS/2 1.x (par `API16.DLL`), les programmes MS-DOS (machine virtuelle 8086) et les programmes compressés OS2Z.
+- **Formats de programmes.** Le noyau charge les PE d'OS2PC, les LX d'OS/2 2.x et Warp, les NE 16 bits d'OS/2 1.x (par `API16.DLL`), les NE de Windows 3.x (confiés à `WINOS2.EXE`, WIN-OS/2), les programmes MS-DOS (machine virtuelle 8086) et les programmes compressés OS2Z.
 - **Fichiers.** Un routeur IFS dans le noyau et jusqu'à 8 FSD chargés par `IFS=` dans `CONFIG.SYS` : HPFS (par défaut), NTFS, FAT12/16/32, SMB (lecteurs réseau), VBOXSF (dossiers partagés de VirtualBox) ; ISO 9660 et la disquette sont lus par le noyau.
 - **Réseau.** `TCPIP32.DLL` (TCP, UDP, DHCP, DNS, sockets) ; les pilotes de cartes réseau sont **scrutés** (sans IRQ) par une seule entrée `NETREQUEST` ; `TLS32.DLL` pour TLS 1.3.
 
@@ -49,7 +49,7 @@ Le noyau (`KERNEL/OS2KRNL.PAS`, un seul fichier de près de 28 000 lignes) est d
 | 9 à 10b | Pilote ATAPI, disques durs IDE et disque virtuel, ISO 9660, lecteur de disquettes |
 | 11 et 11b | Handles, chemins, répertoire courant ; routeur des systèmes de fichiers installables (IFS) |
 | 12 | Couche API exportée sous le nom DOSCALLS.DLL |
-| 13 à 13f | Chargeur PE et processus ; machine virtuelle DOS ; chargeur LX ; programmes NE 16 bits ; virtualisation matérielle ; programmes compressés |
+| 13 à 13g | Chargeur PE et processus ; machine virtuelle DOS ; chargeur LX ; programmes NE 16 bits ; virtualisation matérielle ; programmes compressés ; hôtes 16 bits de WIN-OS/2 (programmes Windows 3.x) |
 | 14 | Démarrage du système (lecture de CONFIG.SYS, pages de codes, pilotes, IFS, lancement du shell) |
 | 25 | Écran de démarrage graphique |
 
@@ -64,18 +64,18 @@ Le noyau (`KERNEL/OS2KRNL.PAS`, un seul fichier de près de 28 000 lignes) est d
 - [Matériel et multimédia](Matériel-et-multimédia)
 - [Compatibilité et virtualisation](Compatibilité-et-virtualisation)
 
-L'application **Architecture** (`APPS/ARCHITEC.PAS`, dossier Système OS2-Zero) dessine 25 schémas relevés dans le code source ; elle est décrite ci-dessous.
+L'application **Architecture** (`APPS/ARCHITEC.PAS`, dossier Système OS2-Zero) dessine 26 schémas relevés dans le code source ; elle est décrite ci-dessous.
 
 ## Système OS2-Zero : Architecture (APPS/ARCHITEC.PAS)
 
 
 Le dossier du bureau autrefois appelé « Système OS/2 » s'appelle maintenant <b>Système OS2-Zero</b> (icône du bureau, titre du dossier, LaunchPad, objet <code>&lt;WP_OS2SYS&gt;</code> de PMWP.DLL). Il contient <b>Architecture</b> (ARCHITEC.EXE, icône d'un plan bleu à quatre couches), une application Presentation Manager écrite dans un seul fichier Pascal qui explique comment OS2-Zero est construit et par où passent les données. Les faits des schémas sont relevés dans le code source (noyau, DLL, INSTALL.PAS, OS2PC) : numéros d'interruption, adresses, structures sur disque, noms de fonctions, limites.
 <ul>
-	<li><b>Fenêtre</b> à menus déroulants d'OS/2, avec une coche devant le schéma montré et une ligne d'état (menu, nom du schéma, numéro sur 25). Au démarrage, la <b>vue d'ensemble</b> : programmes, DLL partagées (00800000h à 00FFFFFFh), noyau OS2KRNL en anneau 0 (chargeurs, tâches, mémoire, disques et IFS, VDM), amorçage et matériel.</li>
+	<li><b>Fenêtre</b> à menus déroulants d'OS/2, avec une coche devant le schéma montré et une ligne d'état (menu, nom du schéma, numéro sur 26). Au démarrage, la <b>vue d'ensemble</b> : programmes, DLL partagées (00800000h à 00FFFFFFh), noyau OS2KRNL en anneau 0 (chargeurs, tâches, mémoire, disques et IFS, VDM), amorçage et matériel.</li>
 	<li><b>Noyau</b> : Amorçage (BIOS, OS2BOOT ou MBR HDBOOT, OS2LDR, puis l'initialisation du noyau en treize étapes, dans l'ordre du code) ; Mémoire et protection (carte de la mémoire, GDT, IDT, pagination PSE, PDE 0 et PDE 1, allocateurs) ; Tâches et sessions (limites, préemption à 100 Hz, CtxSwitch, sessions, sémaphores) ; Appels système (liens directs de l'IAT sans interruption, KrnTaskCtl, KrnSesCtl, KrnDiskCtl, KrnVideo...) ; Pilotes et BIOS (IRQ, stockage, BIOSCALL en mode réel, VBE) ; Exceptions et SYS3175.</li>
 	<li><b>DLL</b> : Couches des DLL (bases, nombres d'exportations, dépendances) ; Chargement d'un module (LoadModule en treize étapes, talons d'OS2PC) ; Presentation Manager (de l'IRQ du clavier ou de la souris au WM_CHAR, de WinBeginPaint à l'écran).</li>
 	<li><b>Systèmes de fichiers</b> : FAT16 (la FAT12/FAT16 de la disquette A:, lue par le noyau seulement, sans écriture ; les partitions FAT du disque dur passent par FAT32.IFS), HPFS (secteurs 0 à 52+, fnode, dnode, chemin d'une lecture jusqu'à FSH_DoVolIO), NTFS (secteur d'amorce, enregistrements FILE, listes de segments, formatage NTFS 3.1), Routeur IFS (IFS= de CONFIG.SYS, tables du noyau, FSD locaux et distants).</li>
-	<li><b>Applications</b> : Application DOS (machine virtuelle 8086, moniteur V86, BIOS, DOS, XMS, EMS, DPMI) ; Application OS/2 32 bits (de DosExecPgm à la boucle de messages) ; Application OS/2 1.x (NE 16 bits, porte d'appel LDT, API16.DLL) ; Programmes compressés (format OS2Z de MKZEXE, décompression par le noyau, voir plus bas).</li>
+	<li><b>Applications</b> : Application DOS (machine virtuelle 8086, moniteur V86, BIOS, DOS, XMS, EMS, DPMI) ; Application OS/2 32 bits (de DosExecPgm à la boucle de messages) ; Application OS/2 1.x (NE 16 bits, porte d'appel LDT, API16.DLL) ; Programmes compressés (format OS2Z de MKZEXE, décompression par le noyau, voir plus bas) ; Application Windows 3.x (WIN-OS/2, schéma 26).</li>
 	<li><b>Serveur</b> : Pile TCP/IP (TCPIP32.DLL, sockets, TCP, pilotes réseau scrutés) et Services réseau (WEBSRV, SSHSRV, RDPSRV vus par le système : RUN=, mémoire partagée, pseudo-terminaux, capture de l'écran). Les protocoles de ces trois serveurs restent dans leur propre menu Aide → Architecture.</li>
 	<li><b>Jeux</b> : Architecture d'un jeu (minuterie, double tampon GpiDrawBits, sons par MDM.DLL) et Catalogue des 58 jeux avec leur origine ; <b>Aide</b> : Légende des schémas, À propos.</li>
 	<li><b>Touches</b> : Pg préc et Pg suiv (ou les flèches gauche et droite) pour le schéma voisin, Début pour la vue d'ensemble, Fin pour le dernier schéma, F3 pour quitter. <code>ARCHITEC /VUE:n</code> ouvre directement le schéma n.</li>
@@ -83,6 +83,10 @@ Le dossier du bureau autrefois appelé « Système OS/2 » s'appelle maintenant 
 </ul>
 
 Essai dans QEMU (disque construit par MIGTOOLS) : les 22 vues affichées l'une après l'autre (Pg suiv), les touches Début, Fin et flèches, <code>ARCHITEC /VUE:12</code> et <code>/VUE:15</code>, les menus avec la coche.
+
+<b>Nouveau (schéma 26).</b> Menu Applications → <b>Application Windows 3.x</b> : un programme Windows (NE, système cible 2) lancé de CMD, du bureau ou de l'Explorateur passe par <code>LoadProgram</code> → <code>W16IsWin</code> → <code>W16Launch</code> (partie 13g) vers <code>WINOS2.EXE</code> ; une session WIN-OS/2 est un processus (fenêtre 00400000h) qui contient les modules KERNEL, USER, GDI... en Pascal, une tâche Windows par fil avec un verrou (multitâche coopératif de Windows 3.1), l'affichage en fenêtre (GpiDrawBits) ou plein écran (VGA 12h) ; le code 16 bits à l'anneau 3 appelle les API par une porte d'appel de la LDT, et une faute n'arrête que la tâche fautive (<code>KrnTaskCtl</code> 220 à 227). Dans le schéma des appels système, la ligne KrnTaskCtl indique aussi « 220-227 WIN-OS/2 ».
+
+<img width="640" height="480" alt="OS2-Zero : Architecture, Applications → Application Windows 3.x (schéma 26)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_ARCHITEC.png" />
 
 <img width="640" height="480" alt="OS2-Zero : le dossier Système OS2-Zero avec l'objet Architecture" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITECTURE_DOSSIER.png" />
 <img width="640" height="480" alt="OS2-Zero : Architecture, vue d'ensemble (programmes, DLL, noyau, amorçage, matériel)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITECTURE.png" />

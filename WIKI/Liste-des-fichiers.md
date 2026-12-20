@@ -75,6 +75,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande permet de préparer une disquette de vidage (<code>CREATEDD A:</code>) : étiquette DUMP DISK 1 et fichier DUMPDATA.001 qui occupe tout l'espace libre en amas consécutifs, avec un en-tête signé 'OS2ZDUMP'.</td>
 		</tr>
 		<tr>
+			<td><b>GIT.PAS</b></td>
+			<td>Zero Git (nouveau) : la commande <code>git</code> d'OS2-Zero, compatible avec git 2.47 (init, clone, add, commit, branch, merge, rebase, log, diff, blame, bisect, stash, tag, worktree, submodule, fetch, pull, push en HTTP et HTTPS, archive, format-patch, am, gc, fsck et la plomberie) ; même dépôt <code>.git</code> que le git d'origine ; aide en français ; <code>git gui</code> ouvre le Client GitHub. Moteur repris de APPS/GITCLI.PAS.</td>
+		</tr>
+		<tr>
 			<td><b>CURL.PAS</b></td>
 			<td>Cette commande transfère une URL (<b>http://</b> et <b>https://</b>), comme la commande curl de Windows 10 : -o, -O, -I, -i, -X, -d, -H, -A, -L, -s, -v, -f, -x (proxy, ou <code>SET HTTPS_PROXY</code>/<code>HTTP_PROXY</code>). Elle est portée de Pasdows 95 : WININET y est remplacé par TCPIP32.DLL et TLS32.DLL (HTTP/1.1, corps « chunked », tunnel CONNECT).</td>
 		</tr>
@@ -121,6 +125,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>APPS/ARCHIVE.PAS</b></td>
 			<td>Archive compressé (dossier Système OS2-Zero du bureau) : gestionnaire d'archives dans le genre de WinZip ou 7-Zip, avec les menus d'OS/2 Warp 3 ; lit et écrit ZIP, ARJ, LZH, ARC, ZOO, GZIP, TAR, TAR.GZ, TAR.BZ2, BZIP2, COMPRESS (.Z), XZ et PAK, lit CPIO et LZMA ; ouvre une archive comme un dossier, ajoute, extrait, teste, supprime, dans un fil de travail avec une boîte de progression ; menu contextuel des archives dans l'Explorateur OS2-Zero (Visualiser, Décompresser ici, Décompresser..., Tester, Ajouter à l'archive) ; ligne de commande <code>/L /X /T /A /D</code> et essai automatique <code>/TEST</code>. Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
+		</tr>
+		<tr>
+			<td><b>CLEORIUM.PAS</b></td>
+			<td>Cléorium (dossier Système OS2-Zero du bureau) : gestionnaire de mots de passe dans le genre de KeePass, avec les menus d'OS/2 ; lit et écrit les bases KeePass KDBX 4.x et 3.1, lit KeePass 1.x (.kdb) ; AES-256, ChaCha20, Twofish, Argon2d/id, AES-KDF, fichiers clés ; groupes, entrées, historique, pièces jointes, générateur de mots de passe, verrouillage, import et export CSV ; exemple <code>C:\CLEORIUM\EXEMPLE.KDB</code> (données fictives, mot de passe demo, IMAGE/CLEORIUM). Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
+		</tr>
+		<tr>
+			<td><b>NES.PAS</b></td>
+			<td>Émulateur NES (dossier Système OS2-Zero du bureau) : portage pour Presentation Manager du NES.PAS de DEV-COOLS ; 6502, PPU, APU, mappers 0, 1, 2, 3, 4, 7, 11, 34, 66 et 71, sauvegardes rapides, manette de jeu et son, menus d'OS/2 ; ROM de démonstration originale <code>C:\NES\OS2DEMO.NES</code> (IMAGE/NES) ; <code>/TEST</code> sur COM1.</td>
 		</tr>
 		<tr>
 			<td><b>FDISK.PAS</b></td>
@@ -209,6 +221,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>DBMETER.PAS</b></td>
 			<td>Cette application, Compteur de décibels (dossier Multimédia, DBMETER.EXE), montre tout de suite le niveau sonore reçu au micro ou à l'entrée ligne de la carte son, ou contenu dans un fichier son (WAV, AIFF, AU, VOC, FLAC, MP3, RAW), et le situe dans un tableau de comparaison de 0 à 180 dB illustré à gauche ; crête, RMS, crête vraie, sonie LUFS (EBU R128), plage LRA, pondérations A, C et Z, temps Rapide, Lent et Impulsion, dB SPL estimé avec étalonnage, historique, calculateur de décibels, signaux d'essai, rapport.</td>
+		</tr>
+		<tr>
+			<td><b>GRAVEUR.PAS</b></td>
+			<td>Cette application, Graveur CD/DVD (dossier Multimédia, GRAVEUR.EXE), fabrique des disques de données (ISO 9660 niveau 1, noms longs Joliet, amorçables El Torito) et des CD audio à partir de fichiers WAV, crée et grave des images ISO et BIN/CUE, copie et efface des disques, et décrit le disque et le graveur ; commandes MMC envoyées au lecteur ATAPI (IDE ou SATA AHCI) par KrnDiskCtl 23 et 24 du noyau.</td>
 		</tr>
 		<tr>
 			<td><b>GLOBULE.PAS</b></td>
@@ -443,8 +459,12 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>North Commander (dossier Système OS2-Zero du bureau) : gestionnaire de fichiers à deux panneaux d'après NC.PAS du dépôt NORTONCOMMANDER-0, avec les menus et l'apparence d'OS/2 ; panneaux bref, complet, info, arbre et vue rapide, tris, filtres, sélection par groupe ; barre des touches de fonction en bas (F1 à F10, avec Maj, Ctrl et Alt) ; visualiseur ASCII et hexadécimal, éditeur interne, ligne de commande avec historique et écran de sortie, menu utilisateur NC.MNU, extensions NC.EXT, recherche de fichiers, arbre NCD, comparaison des répertoires, configuration NC.INI.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/WINOS2.PAS</b></td>
+			<td>WIN-OS/2 (dossier Système OS2-Zero du bureau, objets « WIN-OS/2 plein écran » et « WIN-OS/2 en fenêtre ») : Windows 3.1 écrit en Pascal pour les programmes Windows 16 bits (NE) ; modules KERNEL, USER, GDI, KEYBOARD, COMMDLG, SHELL, TOOLHELP, MMSYSTEM... en Pascal ; sessions isolées (un processus par session) en fenêtre de PM ou plein écran, session commune ou distincte (<code>/SEP</code>) ; Gestionnaire de programmes, Bloc-notes, Horloge, Calculatrice, Taquin, Gestionnaire de fichiers, Liste des tâches ; aucun fichier de Microsoft. Le noyau (partie 13g) lui confie les programmes Windows lancés de CMD ou du bureau.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/ARCHITEC.PAS</b></td>
-			<td>Architecture (dossier Système OS2-Zero du bureau) : schémas techniques de l'architecture d'OS2-Zero dans une fenêtre à menus déroulants d'OS/2 ; vue d'ensemble au démarrage, puis 24 schémas choisis par les menus Noyau, DLL, Systèmes de fichiers (FAT16, HPFS, NTFS, FAT32, routeur IFS), Applications (DOS, OS/2 32 bits, OS/2 1.x, programmes compressés), Serveur et Jeux ; dessin dans une image en mémoire recopiée par GpiDrawBits ; ARCHITEC /VUE:n</td>
+			<td>Architecture (dossier Système OS2-Zero du bureau) : schémas techniques de l'architecture d'OS2-Zero dans une fenêtre à menus déroulants d'OS/2 ; vue d'ensemble au démarrage, puis 25 schémas choisis par les menus Noyau, DLL, Systèmes de fichiers (FAT16, HPFS, NTFS, FAT32, routeur IFS), Applications (DOS, OS/2 32 bits, OS/2 1.x, programmes compressés, Windows 3.x), Serveur et Jeux ; dessin dans une image en mémoire recopiée par GpiDrawBits ; ARCHITEC /VUE:n</td>
 		</tr>
 		<tr>
 			<td><b>APPS/TRANSLAT.PAS</b></td>
@@ -544,7 +564,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/MIGTOOLS.PAS</b></td>
-			<td>Outil de migration (dossier Système OS2-Zero du bureau) : assistant de sept étapes (destination, taille du disque, contenu, Bureau à distance, Serveur SSH, connexion au nuage, fabrication et téléversement) dans une fenêtre de Presentation Manager à menus déroulants ; images de disque RAW/IMG, VHD fixe ou dynamique, VDI, VMDK et QCOW2 ; contenu : tout le disque, le système et les composants de base, ou le Serveur Web seulement (disque neuf construit avec son volume HPFS) ; Amazon Web Services (instantané EBS direct puis AMI) et Oracle Cloud Infrastructure (Object Storage puis image personnalisée en mode émulé) en HTTPS avec vérification des certificats ; clé USB amorçable (écrite par l'INT 13h du BIOS). Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
+			<td>Outil de migration (dossier Système OS2-Zero du bureau) : assistant de sept étapes (destination, taille du disque, contenu, Bureau à distance, Serveur SSH, connexion au nuage, fabrication et téléversement) dans une fenêtre de Presentation Manager à menus déroulants ; images de disque RAW/IMG, VHD fixe ou dynamique, VDI, VMDK et QCOW2 ; contenu : tout le disque, le système et les composants de base, ou le Serveur Web seulement (disque neuf construit avec son volume HPFS) ; Amazon Web Services (instantané EBS direct puis AMI) et Oracle Cloud Infrastructure (Object Storage puis image personnalisée en mode émulé), Alibaba Cloud (QCOW2 dans OSS puis ImportImage d'ECS, nouveau) en HTTPS avec vérification des certificats ; clé USB amorçable (écrite par l'INT 13h du BIOS). Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/RDPSRV.PAS</b></td>

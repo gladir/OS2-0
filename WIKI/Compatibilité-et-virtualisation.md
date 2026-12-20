@@ -8,7 +8,10 @@ OS2-Zero exécute d'autres programmes que les siens : les programmes **MS-DOS** 
 - [Presse-papiers du système : plein écran, Fenêtre OS/2, bash, Bloc-notes](#presse-papiers-du-système--plein-écran-fenêtre-os2-bash-bloc-notes)
 - [VMware Workstation : VMware Tools d'OS/2-0](#vmware-workstation--vmware-tools-dos2-0)
 - [Sessions DOS : machine virtuelle 8086 (Turbo Pascal, DPMI, EMS, XMS)](#sessions-dos--machine-virtuelle-8086-turbo-pascal-dpmi-ems-xms)
+- [Paramètres DOS d'un objet programme (comme OS/2 Warp 3)](#paramètres-dos-dun-objet-programme-comme-os2-warp-3)
+- [DOS à partir de A: (DOS_STARTUP_DRIVE)](#dos-à-partir-de-a-dos_startup_drive)
 - [Programmes d'OS/2 2.x (LX) et d'OS/2 1.x (NE 16 bits)](#programmes-dos2-2x-lx-et-dos2-1x-ne-16-bits)
+- [Programmes Windows 3.x (NE) : WIN-OS/2](#programmes-windows-3x-ne--win-os2)
 - [IBM Works sous OS/2-0](#ibm-works-sous-os2-0)
 - [Virtualisation (APPS/VIRTUAL.PAS) : machines de VirtualBox par AMD-V, Intel VT-x ou mode V86](#virtualisation-appsvirtualpas--machines-de-virtualbox-par-amd-v-intel-vt-x-ou-mode-v86)
 
@@ -122,11 +125,18 @@ Essais : QEMU n'a pas de VMMDev. Avec <code>SET VBOXSIM=COM2</code> dans CONFIG.
 <table>
 	<tr><th>Élément</th><th>Rôle</th></tr>
 	<tr><td><b>VBOXGST.DLL</b></td><td>Annonce la possibilité <code>VMMDEV_GUEST_SUPPORTS_SEAMLESS</code> (SetGuestCapabilities, avec le graphisme) et la facilité 1000 « Seamless » active (ReportGuestStatus) : l'hôte rend le menu disponible. Il écoute l'événement <code>SEAMLESS_MODE_CHANGE_REQUEST</code> (8) et lit le mode demandé par <code>GetSeamlessChangeRequest</code> (requête 73 : 0 arrêt, 1 région visible, 2 fenêtres de l'hôte, ce dernier non géré). Commande 8 de <code>VBOXGUESTREQUEST</code> : le mode ; commande 9 : envoi de la région visible par <code>VideoSetVisibleRegion</code> (requête 71 : en-tête, nombre de rectangles, puis <code>RTRECT</code> xLeft, yTop, xRight, yBottom, origine en haut à gauche ; 128 rectangles au plus).</td></tr>
-	<tr><td><b>PMWIN.DLL</b></td><td>Tant que l'hôte demande le mode 1 : les rectangles des fenêtres de premier niveau visibles (enfants du bureau de PM, limités à l'écran), sans le fond du bureau du Workplace Shell (classe <code>WPDesktop</code>). La région n'est renvoyée que si elle a changé (fenêtre ouverte, fermée, déplacée, redimensionnée, réduite, menu ouvert, taille de l'écran) ; elle est vérifiée toutes les 100 ms en mode intégré (300 ms sinon).</td></tr>
+	<tr><td><b>PMWIN.DLL</b></td><td>Tant que l'hôte demande le mode 1 : les rectangles des fenêtres de premier niveau visibles (enfants du bureau de PM, limités à l'écran), sans le fond du bureau du Workplace Shell (classe <code>WPDesktop</code>). La région est renvoyée dès qu'elle change (fenêtre ouverte, fermée, déplacée, redimensionnée, réduite, menu ouvert, taille de l'écran), et aussi toutes les secondes sans changement (corrigé, voir plus bas) ; elle est vérifiée toutes les 100 ms en mode intégré (300 ms sinon).</td></tr>
 	<tr><td>Écran</td><td>En mode intégré, VirtualBox demande la taille du bureau de l'hôte : PMWIN y passe l'écran comme pour « Ajuster automatiquement la taille de l'écran ». Les icônes du bureau d'OS2-Zero ne se voient plus (elles sont sur le fond) : le LaunchPad, la Liste des fenêtres et les dossiers déjà ouverts restent accessibles.</td></tr>
 </table>
 
 Essais : QEMU n'a pas de VMMDev. Le calcul de la région a été vérifié dans QEMU avec une copie d'essai de VBOXGST.DLL (non livrée) qui, en mode simulateur (<code>SET VBOXSIM=COM2</code>), se met d'elle-même en mode intégré et écrit les rectangles reçus sur le port COM2 : au démarrage, un seul rectangle, celui du LaunchPad (194,407 – 446,472), le fond du bureau étant exclu ; après l'ouverture du dossier Loisirs, un deuxième rectangle (154,54 – 574,354), exactement celui de sa fenêtre ; rien n'est renvoyé tant que rien ne bouge. Les requêtes au vrai VMMDev (capacités, événement 8, requêtes 71 et 73) suivent les définitions de <code>VMMDev.h</code> ; <b>le mode intégré n'a pas encore été essayé dans VirtualBox</b>.
+
+<b>Corrigé : rien ne s'affichait en mode intégré.</b> En passant en mode intégré, le fond du bureau disparaissait comme prévu, mais on ne voyait plus aucune fenêtre, pas même celle du programme actif. La lecture du code de VirtualBox (<code>DisplayImpl.cpp</code>, <code>UIFrameBuffer.cpp</code>) explique pourquoi : l'interface de VirtualBox refuse la région visible (<code>SetVisibleRegion</code> rend E_FAIL sans la garder) pendant qu'elle remplace sa fenêtre normale par la fenêtre du mode intégré, et cette fenêtre commence avec une région vide. Le module Display ne renvoie la dernière région qu'au prochain changement de taille de l'écran. OS2-Zero, lui, ne renvoyait la région que lorsqu'elle changeait. Si elle arrivait pendant la bascule, elle était perdue, et rien ne la renvoyait tant qu'aucune fenêtre ne bougeait. Or, sans rien à l'écran, on ne peut rien déplacer. Maintenant :
+<ul>
+	<li><b>PMWIN.DLL</b> renvoie la région toutes les secondes en mode intégré, même sans changement, et aussitôt après un changement de mode de l'écran demandé par l'hôte (nouvelle taille) ;</li>
+	<li><b>VBOXGST.DLL</b> tient un diagnostic, montré dans le Gestionnaire de périphériques (description du « VirtualBox Guest Service ») : <code>mode integre : actif (N envoi(s), R refus, K rect.)</code>, avec le code d'erreur de la dernière requête si l'hôte l'a refusée. Si le mode intégré reste vide, ces nombres disent si la région part (N augmente chaque seconde), si l'hôte la refuse (R) ou si elle est vide (0 rect.).</li>
+</ul>
+Essai : dans QEMU (sans VMMDev), le bureau démarre normalement avec ces DLL. <b>Pas encore essayé dans VirtualBox</b> : c'est l'essai qui dira si la correction suffit.
 
 ## Presse-papiers du système : plein écran, Fenêtre OS/2, bash, Bloc-notes
 
@@ -231,6 +241,63 @@ Limites : une seule session DOS à la fois ; les modes graphiques s'affichent en
 
 <b>.EXE sans en-tête MZ et clavier après une bascule.</b> Comme MS-DOS, la machine charge comme un .COM un fichier .EXE qui ne commence pas par <b>MZ</b> : des jeux des années 1980 sont des images .COM renommées en .EXE (un module OS/2 nu, LX, LE, NE ou PE, n'en est pas un ; <b>DosQueryAppType</b> rend alors « programme DOS »). Les jeux CGA de cette époque (mode 4, 320 x 200 en 4 couleurs, palette par le port 3D9h, haut-parleur par les ports 42h, 43h et 61h, cadence par INT 1Ah) fonctionnent dans la session plein écran. Le noyau vide en outre le contrôleur 8042 après chaque appel du BIOS en mode réel : KERNEL/BIOSCALL.ASM réinitialise les 8259 autour de l'appel, et une touche relâchée pendant ce temps (Alt+Échap vers une session DOS graphique, dont le mode est remis par le BIOS) perdait son interruption, ce qui bloquait le clavier et la souris.
 
+## Paramètres DOS d'un objet programme (comme OS/2 Warp 3)
+
+
+<b>Nouveau.</b> Comme sous OS/2 Warp 3, un objet programme du bureau (un .EXE ou un .COM d'un dossier, <b>Fenêtre DOS</b>, <b>DOS plein écran</b>, <b>DOS à partir de A:</b>) a un carnet <b>Paramètres</b> (menu contextuel -&gt; <b>Propriétés</b>) avec trois onglets :
+
+<ul>
+<li><b>Programme</b> : chemin et nom du fichier, paramètres, répertoire de travail ;</li>
+<li><b>Session</b> : OS/2 plein écran, Fenêtre OS/2, DOS plein écran, Fenêtre DOS ou Presentation Manager (selon le genre du programme), « Fermer la fenêtre à la fin » et, pour un programme DOS, le bouton <b>Paramètres DOS...</b> ;</li>
+<li><b>Général</b> : titre de l'objet (et de sa session).</li>
+</ul>
+
+<b>Paramètres DOS...</b> ouvre d'abord, comme Warp 3, la boîte des <b>catégories</b> (Clavier, Mémoire, Souris et écran tactile, Imprimante, Affichage, Autres paramètres DOS, Tous les paramètres DOS), puis la boîte des paramètres : la liste à gauche, la valeur (Activé/Désactivé, nombre avec + et -, liste de choix, texte ou liste de lignes) et une description à droite, qui dit aussi ce qu'OS2-Zero fait du paramètre (« appliqué » ou « pas encore appliqué »). Les boutons : <b>Enregistrer</b>, <b>Par défaut</b>, <b>Annuler</b>, <b>Imprimer...</b> (la liste dans un fichier texte NOM=VALEUR, par défaut PARAMDOS.TXT), <b>Charger...</b> (relit un tel fichier) et <b>Aide</b>. La boîte connaît les <b>52 paramètres DOS de Warp 3</b> (sans les WIN_* de WIN-OS/2), avec leurs valeurs par défaut et leurs bornes.
+
+Les valeurs différentes du défaut sont gardées dans <b>OS2.INI</b> (application PMSHELL_PGM, clé « objet nom »). Au lancement, le bureau les passe dans le bloc d'environnement de <b>DosExecPgm</b> (lignes NOM=VALEUR) ; le noyau les retire de l'environnement (CreateProcessA, VsTake) et les applique à la machine virtuelle DOS (LoadDosProgram, VsLoad), après les <code>SET DOS_RMSIZE=...</code> du système (CONFIG.SYS ou invite de commandes), qui valent pour toutes les sessions DOS.
+
+<table>
+	<tr><th>Appliqués par la machine virtuelle (19)</th><td>KBD_CTRL_BYPASS, DOS_RMSIZE, DPMI_MEMORY_LIMIT, EMS_FRAME_LOCATION, EMS_MEMORY_LIMIT, XMS_HANDLES, XMS_MEMORY_LIMIT, XMS_MINIMUM_HMA, DOS_AUTOEXEC, DOS_BACKGROUND_EXECUTION, DOS_BREAK, DOS_FILES, DOS_LASTDRIVE, DOS_SHELL, DOS_STARTUP_DRIVE, DOS_VERSION, HW_NOSOUND, IDLE_SECONDS, IDLE_SENSITIVITY</td></tr>
+	<tr><th>Gardés avec l'objet, pas encore appliqués (33)</th><td>KBD_ALTHOME_BYPASS, KBD_BUFFER_EXTEND, KBD_RATE_LOCK, DOS_HIGH, DOS_UMB, DPMI_DOS_API, DPMI_NETWORK_BUFF_SIZE, EMS_HIGH_OS_MAP_REGION, EMS_LOW_OS_MAP_REGION, MEM_EXCLUDE_REGIONS, MEM_INCLUDE_REGIONS, MOUSE_EXCLUSIVE_ACCESS, TOUCH_EXCLUSIVE_ACCESS, PRINT_SEPARATE_OUTPUT, PRINT_TIMEOUT, VIDEO_8514A_XGA_IOTRAP, VIDEO_FASTPASTE, VIDEO_MODE_RESTRICTION, VIDEO_ONDEMAND_MEMORY, VIDEO_RETRACE_EMULATION, VIDEO_ROM_EMULATION, VIDEO_SWITCH_NOTIFICATION, VIDEO_WINDOW_REFRESH, COM_DIRECT_ACCESS, COM_HOLD, COM_RECEIVE_BUFFER_FLUSH, COM_SELECT, DOS_DEVICE, DOS_FCBS, DOS_FCBS_KEEP, HW_ROM_TO_RAM, HW_TIMER, INT_DURING_IO</td></tr>
+</table>
+
+Essai dans QEMU : DOS_RMSIZE ramené de 640 à 512 Ko (bouton - huit fois, Enregistrer), puis DOS plein écran et <b>MEM</b> : 524 288 octets de mémoire conventionnelle et 517 472 disponibles (655 360 et 648 544 avec la valeur par défaut). La commande MEM de l'interpréteur intégré affiche maintenant la vraie taille de la mémoire conventionnelle (DOS_RMSIZE) au lieu d'un 655 360 fixe.
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOSSET_PROGRAMME.png" width="400" alt="Carnet Paramètres, onglet Programme"><br><i>Paramètres de « DOS plein écran » : onglet Programme</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOSSET_SESSION.png" width="400" alt="Onglet Session"><br><i>Onglet Session et bouton Paramètres DOS...</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOSSET_CATEGORIES.png" width="400" alt="Catégories des paramètres DOS"><br><i>Les catégories, comme dans OS/2 Warp 3</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOSSET_TOUS.png" width="400" alt="Tous les paramètres DOS"><br><i>Tous les paramètres DOS : valeur et description</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOSSET_RMSIZE.png" width="400" alt="DOS_RMSIZE à 512"><br><i>DOS_RMSIZE ramené à 512 Ko (valeur modifiée)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOSSET_MEM.png" width="400" alt="MEM dans la session DOS"><br><i>MEM dans la session lancée ensuite : 524 288 octets</i></td>
+	</tr>
+</table>
+
+Limites : DOS_HIGH, DOS_UMB, DPMI_DOS_API et les autres paramètres de la seconde ligne du tableau sont gardés et transmis à la session, mais la machine virtuelle ne s'en sert pas encore (elle n'a ni zone haute HMA ni blocs UMB) ; la conservation des valeurs après un redémarrage n'a pas encore été vérifiée.
+
+## DOS à partir de A: (DOS_STARTUP_DRIVE)
+
+
+<b>Nouveau.</b> Le dossier Système OS2-Zero a l'objet <b>DOS à partir de A:</b> (une disquette devant une invite A&gt;), comme OS/2 Warp 3 : une session DOS plein écran dont le paramètre <b>DOS_STARTUP_DRIVE</b> vaut <b>A:</b>. Au lieu du DOS intégré, la machine virtuelle lit le secteur d'amorce de la disquette, le place en 0000:7C00 et l'exécute : un vrai DOS (MS-DOS, PC DOS, FreeDOS...) démarre dans la session, à côté d'OS/2. L'INT 13h de la machine lit et écrit la disquette ; l'INT 21h n'est plus servie par le noyau mais par le DOS démarré ; un redémarrage (INT 19h) termine la session. DOS_STARTUP_DRIVE peut aussi nommer une <b>image</b> (ex. <code>C:\DOS\DOS622.IMG</code>) : jusqu'à 2,88 Mo une disquette (unité 00h), au-delà un disque dur (unité 80h). Sans disquette ou sans secteur d'amorce, la session l'indique et attend une touche.
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOSA_OBJET.png" width="400" alt="Objet DOS à partir de A:"><br><i>L'objet « DOS à partir de A: » dans Système OS2-Zero</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOSA_PARAM.png" width="400" alt="DOS_STARTUP_DRIVE"><br><i>Le paramètre DOS_STARTUP_DRIVE de l'objet (A:)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOSA_DISQUETTE.png" width="400" alt="DOS démarré de la disquette"><br><i>Une disquette de démarrage DOS (essai) : invite A:\&gt;, VER et DIR</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOSA_SANS.png" width="400" alt="Sans disquette"><br><i>Sans disquette dans A: : message de la session</i></td>
+	</tr>
+</table>
+
+Limites : une seule machine DOS à la fois (fermer la session DOS de A: avant d'ouvrir Fenêtre DOS ou DOS plein écran : l'objet ne s'ouvre pas tant qu'elle tourne) ; la souris et DPMI sous un DOS démarré de A:, les images de disque dur, DOS_AUTOEXEC et KBD_CTRL_BYPASS dans cette session n'ont pas encore été essayés.
+
 ## Programmes d'OS/2 2.x (LX) et d'OS/2 1.x (NE 16 bits)
 
 
@@ -241,6 +308,16 @@ Pour exécuter les vrais programmes d'OS/2 (pas seulement ceux compilés par OS2
 	<tr><td><b>LX</b> (OS/2 2.x, 32 bits ; partie 13c du noyau)</td><td>Objets et pages (normales, itérées EXEPACK 1 et EXEPACK 2), corrections internes et importations (par ordinal ou par nom), table des points d'entrée, ressources ; programme dans la fenêtre du processus (00400000h), DLL dans la région des DLL (_DLL_InitTerm appelée). Le HMODULE est un en-tête PE synthétique (exportations et ressources), si bien que DosQueryProcAddr, DosGetResource et WinLoadString fonctionnent tels quels ; TIB et PIB par FS, convention _System. Une importation inconnue reçoit une souche qui l'écrit dans le journal du noyau.</td></tr>
 	<tr><td><b>NE</b> (OS/2 1.x, 16 bits ; partie 13d du noyau et <b>DLL/API16.PAS</b>)</td><td>Comme OS/2 2.x, OS/2-0 exécute les programmes 16 bits d'OS/2 1.x : segments (normaux et itérés) dans la fenêtre du processus, un sélecteur de la LDT (16 bits, anneau 3) par segment, corrections internes et importations (DOSHUGEINCR et DOSHUGESHIFT sont des constantes). Le programme s'exécute à l'<b>anneau 3</b> (pile de l'anneau 0 par fil dans la TSS) ; chaque fonction du système qu'il importe reçoit une souche 16 bits (<code>mov ax,n ; call far porte:0 ; retf taille</code>) et une <b>porte d'appel</b> de la LDT mène au noyau, qui appelle la fonction de <b>API16.DLL</b> : arguments lus sur la pile 16 bits (convention Pascal), pointeurs 16:16 convertis (KrnTaskCtl 30), structures de 16 bits traduites (FILESTATUS, FILEFINDBUF...), puis appel des fonctions 32 bits de DOSCALLS, VIOCALLS, KBDCALLS, NLS et MSG. DosAllocSeg, DosReallocSeg, DosFreeSeg, DosCreateThread (fils 16 bits, DS et ES du créateur) et DosExit sont faits par le noyau ; sémaphores en mémoire (DosSemSet, DosSemClear, DosSemWait), fichiers (DosOpen2, DosRead, DosWrite, DosChgFilePtr, DosFindFirst2, DosQPathInfo, DosSetFileInfo...), messages liés au programme (DosGetMessage avec segment de messages), écran et clavier VIO. Environ 50 fonctions sont fournies ; une fonction absente est signalée dans le journal du noyau.</td></tr>
 </table>
+
+## Programmes Windows 3.x (NE) : WIN-OS/2
+
+<b>Nouveau.</b> Les programmes écrits pour <b>Windows 3.0 et 3.1</b> (exécutables NE dont le système cible est Windows) s'exécutent dans <b>WIN-OS/2</b> (<code>APPS/WINOS2.PAS</code>, objets « WIN-OS/2 plein écran » et « WIN-OS/2 en fenêtre » du dossier Système OS2-Zero, décrits dans [Programmes du dossier Système](Programmes-Système#système-os2-zero--win-os2-appswinos2pas)). Comme sous Windows 3.0 et 3.1 dans OS/2 Warp, chaque session WIN-OS/2 est isolée : c'est un processus <code>WINOS2.EXE</code>, avec sa fenêtre de mémoire et ses sélecteurs.
+
+<ul>
+	<li><b>Chargement</b> : <code>LoadProgram</code> reconnaît un NE de Windows (<code>W16IsWin</code>) et le confie à <code>WINOS2.EXE</code> (<code>W16Launch</code>, partie 13g du noyau) : à la session commune si elle est ouverte, sinon à une nouvelle session. Un NE d'OS/2 1.x continue d'aller à API16.DLL (section précédente).</li>
+	<li><b>Mécanisme du noyau</b> (<code>KrnTaskCtl</code> 220 à 227) : 220 portes d'appel et souches de la LDT, 221 à 223 sélecteurs (allouer, libérer, régler la base et la limite), 224 appel de code 16 bits à l'anneau 3, 225 et 226 marque et déroulement pour les rappels imbriqués, 227 session commune (inscrire, confier, prendre). Les appels du programme Windows passent par une porte d'appel vers les modules KERNEL, USER, GDI... écrits en Pascal dans <code>WINOS2.EXE</code> ; une faute de l'anneau 3 est renvoyée à WINOS2, qui n'arrête que la tâche fautive.</li>
+	<li><b>Plein écran</b> : la session a l'écran VGA (mode 12h), la souris (<code>KrnMouRead</code>) et le clavier (<code>KrnKbdRead</code>) du noyau. <b>Corrigé</b> (<code>DLL/MOUCALLS.PAS</code>) : la file de la souris du noyau est commune à toutes les sessions et Presentation Manager la lisait encore en arrière-plan, ce qui faisait perdre des déplacements au programme plein écran ; un programme de la session de PM ne la lit plus quand une autre session a l'écran.</li>
+</ul>
 
 ## IBM Works sous OS/2-0
 

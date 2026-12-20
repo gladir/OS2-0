@@ -1339,6 +1339,13 @@ redemarrage), SetEnvironmentVariableA.
 pilote IDE du noyau n'attendait pas assez la fin du vidage du cache du
 disque (CACHE FLUSH, apres chaque ecriture) ; il attend maintenant a la
 minuterie, jusqu'a 30 s. Le pilote AHCI a la meme garde.)
+(Nouveau : dans la Configuration du systeme, le clavier suit le pays
+choisi. Canada en francais : clavier Canadien francais (058, CF) ;
+Canada dans une autre langue : US English. Le clavier peut toujours
+etre change ensuite ; il n'est remplace que si le pays change.)
+(Nouveau : la liste des pays de la Configuration du systeme montre un
+petit drapeau devant chaque pays, liste dessinee par INSTALL avec
+LS_OWNERDRAW et WM_DRAWITEM.)
 
 Langue (variable LANGUAGE de CONFIG.SYS)
 ----------------------------------------
@@ -1457,6 +1464,8 @@ par rapport a l'original (npm help et --zero-version le disent).
     Exemples dans C:\NODEJS.
 Les liens symboliques n'existant pas, node_modules\.bin contient des
 lanceurs .cmd ; les modules natifs (node-gyp) ne se construisent pas.
+(Nouveau : npm /? affiche l'aide, comme npm -h ou npm --help ; npm
+install /? donne l'aide de la commande install.)
 
 OS2PC : constante chaine indexee (corrige)
 ------------------------------------------
@@ -2869,6 +2878,22 @@ remet dans son etat d'origine (pour un OS/2 d'origine).
   MKZEXE [/SEUIL:n] [/D] [/Q] dossier|fichier
 Architecture : schema 25, Applications -> Programmes compresses.
 
+Graveur CD/DVD (GRAVEUR.EXE, dossier Multimedia)
+------------------------------------------------
+Le Graveur CD/DVD fabrique des disques de donnees (ISO 9660 niveau 1,
+noms longs Joliet, CD amorcable El Torito sans emulation ou en
+emulation de disquette) et des CD audio a partir de fichiers WAV PCM
+(convertis au format du CD au besoin). Il cree des images ISO et
+BIN/CUE, grave un projet ou une image ISO, copie un disque (dans un
+fichier .ISO ou vers un graveur), efface les disques reinscriptibles et
+decrit le disque et le graveur (lecteurs ATAPI IDE ou SATA AHCI).
+Menus Fichier, Projet, Graveur, Options et Aide ; projets .GRV ;
+options simulation, verification, finalisation, ejection, methode
+Auto/DAO/TAO, vitesse. Le noyau passe les commandes MMC au lecteur
+(KrnDiskCtl 23 et 24). La gravure reelle n'a pas encore ete essayee sur
+un vrai graveur (QEMU n'en emule pas) : la creation et la copie
+d'images ont ete verifiees.
+
 Compteur de decibels (DBMETER.EXE, dossier Multimedia)
 ------------------------------------------------------
 Le Compteur de decibels montre tout de suite le niveau sonore recu au
@@ -3522,6 +3547,21 @@ console), a l'endroit choisi ; une boite donne la marche a suivre.
 AWS : les blocs de l'instantane (PutSnapshotBlock) sont signes avec
 UNSIGNED-PAYLOAD (corps non signe, comme les kits d'AWS) ; avant, AWS
 repondait InvalidSignatureException au premier bloc.
+Alibaba Cloud (ECS) (nouveau) : 6e destination de l'etape 1. Image QCOW2
+en flux envoyee dans OSS (parties de 8 Mo, MD5 et CRC-64 controles, seau
+cree s'il manque), role AliyunECSImageImportDefaultRole cree s'il manque,
+puis ImportImage d'ECS (suivi par DescribeImages) et, si un type
+d'instance est donne, RunInstances. Etape 6 : region, fichier .csv des
+cles, AccessKey ID et Secret, seau, nom de l'image, type d'instance,
+x86_64 ou i386 ; Tester la connexion ; Droits RAM.... Signatures
+ACS3-HMAC-SHA256 et OSS4-HMAC-SHA256 ; jeton STS accepte. Fichier -
+Ecrire la strategie RAM d'Alibaba Cloud... ; Aide - Droits Alibaba Cloud
+(RAM).... Ligne de commande : MIGTOOLS /DEST:ALIBABA /REGION:us-east-1
+/BUCKET:seau /ALIKEYS:cles.csv [/ARCH:I386] [/NOROLE] [/INSTANCE:type]
+[/VSWITCH:] [/SECGROUP:] [/DISKCAT:] ; secret de preference par SET
+ALIBABA_CLOUD_ACCESS_KEY_SECRET (jamais ecrit dans MIGTOOLS.INI ni dans
+le journal). ECS n'a que des cartes virtio : console VNC d'ECS. Essaye
+devant un simulateur seulement (pas encore sur un vrai compte).
 
 UniPascal (UNIPASCL.PAK) et UniPascal Administration (UPADMIN.EXE)
 -----------------------------------------------------------------
@@ -4103,10 +4143,18 @@ l'hote (evenement 8, requete GetSeamlessChangeRequest). En mode integre,
 PMWIN.DLL envoie a l'hote (requete VideoSetVisibleRegion) les rectangles
 des fenetres de premier niveau visibles, sans le fond du bureau
 (WPDesktop) : les fenetres d'OS2-Zero s'affichent sur le bureau de
-l'hote. La region est verifiee toutes les 100 ms et renvoyee seulement
-si elle a change. Le mode "fenetres de l'hote" (2) n'est pas gere.
+l'hote. La region est verifiee toutes les 100 ms et renvoyee des
+qu'elle change, et aussi toutes les secondes (corrige, ci-dessous). Le
+mode "fenetres de l'hote" (2) n'est pas gere.
 Calcul de la region verifie dans QEMU par une copie d'essai de
 VBOXGST.DLL ; pas encore essaye dans VirtualBox.
+Corrige : en mode integre, plus rien ne s'affichait, pas meme la fenetre
+active. VirtualBox refuse la region pendant qu'il bascule vers sa fenetre
+du mode integre ; OS2-Zero ne la renvoyait que si elle changeait. PMWIN
+la renvoie maintenant toutes les secondes et apres un changement de
+taille de l'ecran. Le Gestionnaire de peripheriques (VirtualBox Guest
+Service) montre les envois, les refus et le nombre de rectangles. Pas
+encore essaye dans VirtualBox.
 
 Presse-papiers du systeme : plein ecran, Fenetre OS/2, bash
 ----------------------------------------------------------
@@ -4175,6 +4223,38 @@ par INT 1Ah) fonctionnent en plein ecran. Apres chaque appel du BIOS en
 mode reel, le noyau vide le controleur 8042 : une touche relachee
 pendant l'appel (Alt+Echap vers une session DOS graphique) ne bloque
 plus le clavier ni la souris.
+
+Parametres DOS d'un objet programme (comme OS/2 Warp 3)
+--------------------------------------------------------
+Menu contextuel -> Proprietes d'un programme, de Fenetre DOS, DOS plein
+ecran ou DOS a partir de A: : carnet Parametres a trois onglets
+(Programme : chemin, parametres, repertoire de travail ; Session : genre
+de session, fermeture de la fenetre a la fin, bouton Parametres DOS... ;
+General : titre). Parametres DOS... ouvre la boite des categories
+(Clavier, Memoire, Souris et ecran tactile, Imprimante, Affichage,
+Autres, Tous), puis la liste des 52 parametres DOS de Warp 3 avec leur
+valeur et leur description (boutons Enregistrer, Par defaut, Annuler,
+Imprimer..., Charger..., Aide). Les valeurs sont gardees dans OS2.INI
+(PMSHELL_PGM) et passees a la machine virtuelle DOS au lancement (bloc
+d'environnement de DosExecPgm), apres les SET DOS_...= du systeme.
+Appliques par la machine : DOS_RMSIZE, DOS_FILES, DOS_LASTDRIVE,
+DOS_BREAK, DOS_VERSION, DOS_AUTOEXEC, DOS_SHELL, DOS_STARTUP_DRIVE,
+DOS_BACKGROUND_EXECUTION, EMS_MEMORY_LIMIT, EMS_FRAME_LOCATION,
+XMS_MEMORY_LIMIT, XMS_HANDLES, XMS_MINIMUM_HMA, DPMI_MEMORY_LIMIT,
+HW_NOSOUND, IDLE_SECONDS, IDLE_SENSITIVITY, KBD_CTRL_BYPASS. Les autres
+(DOS_HIGH, DOS_UMB, DPMI_DOS_API, COM_*, VIDEO_*...) sont gardes mais pas
+encore appliques. MEM affiche la vraie memoire conventionnelle
+(DOS_RMSIZE).
+
+DOS a partir de A: (DOS_STARTUP_DRIVE)
+--------------------------------------
+L'objet DOS a partir de A: du dossier Systeme OS2-Zero ouvre une session
+DOS plein ecran qui demarre le DOS de la disquette A: (secteur d'amorce
+en 0000:7C00, INT 13h sur la disquette, INT 19h termine la session) au
+lieu du DOS integre. DOS_STARTUP_DRIVE peut aussi nommer une image de
+disquette (jusqu'a 2,88 Mo) ou de disque dur. Une seule machine DOS a la
+fois : fermer cette session avant d'ouvrir Fenetre DOS ou DOS plein
+ecran.
 
 Programmes d'OS/2 2.x (LX) et d'OS/2 1.x (NE 16 bits)
 ------------------------------------------------------
@@ -4310,6 +4390,18 @@ ou .SYS.
     modifie ;
   - texte jusqu'a 256 Ko ; CR LF dans les fichiers (LF seul et Ctrl+Z
     acceptes a la lecture).
+  - Nouveau : ONGLETS. Plusieurs documents dans une fenetre, un onglet
+    chacun (nom, * si modifie, case de fermeture, fleches de defilement,
+    glisser pour changer l'ordre, menu de l'onglet au bouton 2). Ctrl+T
+    (ou Ctrl+N) nouvel onglet, Ctrl+W ou Ctrl+F4 fermer, Ctrl+Tab et
+    Ctrl+Pg.Suiv. suivant, Ctrl+Maj+Tab et Ctrl+Pg.Prec. precedent,
+    Alt+1 a Alt+9, Ctrl+Maj+S enregistrer tout, Ctrl+Maj+N nouvelle
+    fenetre. Menus Affichage (onglets ou fenetres, reprise de la
+    session, barre d'etat) et Fenetre (liste des documents) ; Fichier,
+    Encodage (850, UTF-8, UTF-8 avec BOM) et Fin de ligne (CR LF, LF,
+    CR), gardes par onglet. NOTEPAD fichier ajoute un onglet a la
+    fenetre deja ouverte ; NOTEPAD /N ouvre une nouvelle fenetre.
+    Reglages dans OS2.INI (OS2NOTEPAD). PMWIN : Ctrl+Tab donne VK_TAB.
 
 Bureau : menu Nouveau et fenetres redimensionnables
 ---------------------------------------------------
@@ -4398,10 +4490,15 @@ EXPLORER [dossier] a l'invite.
   - "Contenu de" : Grandes icones ou Details (nom, taille, type, date) ;
   - barre d'etat : objets ou objet choisi, espace disque libre ;
   - double clic ou Entree : ouvre un dossier, lance .EXE/.COM (.CMD, .BAT
-    par CMD.EXE), textes et sources dans Pascal Developer, .WAV dans Audio
-    numerique, .HTM dans le Navigateur Web ;
+    par CMD.EXE), .TXT dans le Bloc-notes (nouveau), autres textes et
+    sources dans Pascal Developer, .WAV dans Audio numerique, .HTM dans
+    le Navigateur Web ;
   - Retour arriere : dossier parent ; F5 : actualiser ; Tab : arbre ou
     contenu ; Alt+Entree : Proprietes ; bouton 2 : Ouvrir, Proprietes ;
+  - barre "Adresse" (nouveau), sous les menus : montre le chemin complet
+    du dossier courant ; on y tape un emplacement (C:\NODEJS, c:/nodejs,
+    ..\MATH, \, un fichier, \\serveur\partage) puis Entree ; Echap remet
+    le chemin courant ; F4, Ctrl+L, Alt+D ou Aller a - Adresse... ;
   - menus Fichier (Ouvrir, Nouveau dossier, Supprimer, Renommer,
     Proprietes, Fermer), Edition (Couper, Copier, Coller, Selectionner
     tout, Inverser la selection), Affichage, Aller a, Outils (Connecter
@@ -4509,6 +4606,43 @@ s'ouvre comme un dossier.
     /T (essai), /A (ajout, /F:format /N:niveau /P:mot de passe),
     /D (suppression) ; sortie sur COM1 et dans C:\ARCHIVE.LOG ;
   - options dans C:\ARCHIVE.INI ; ARCHIVE /TEST : 137 etapes sur COM1.
+
+Cleorium (CLEORIUM.EXE, dossier Systeme OS2-Zero)
+--------------------------------------------------
+Gestionnaire de mots de passe dans le genre de KeePass, avec les menus
+d'OS/2. Lit et ecrit les bases KeePass KDBX 4.x et 3.1, lit KeePass 1.x
+(.kdb, enregistree ensuite en KDBX 4). AES-256, ChaCha20, Twofish ;
+AES-KDF, Argon2d, Argon2id (calcul dans un fil, avec progression) ;
+mot de passe et/ou fichier cle. Groupes, entrees, champs personnalises,
+pieces jointes, historique, corbeille ; generateur de mots de passe ;
+presse-papiers efface apres 12 s ; verrouillage ; import et export CSV.
+Exemple : C:\CLEORIUM\EXEMPLE.KDB, mot de passe demo (donnees fictives).
+CLEORIUM /? : /TEST, /DUMP, /NEW, /CONVERT, /KEYFILE.
+
+Emulateur NES (NES.EXE, dossier Systeme OS2-Zero)
+-------------------------------------------------
+Emulateur de la console NES, portage pour Presentation Manager du NES.PAS
+de DEV-COOLS : 6502, PPU, APU (son), mappers 0, 1, 2, 3, 4 (MMC3), 7, 11,
+34, 66 et 71, iNES et NES 2.0, .SAV des cartouches a pile, sauvegardes
+rapides F5/F7 (10 emplacements), manettes de jeu USB et clavier
+redefinissable, plein ecran (Alt+Entree). Fichier - Ouvrir une ROM ;
+demonstration originale C:\NES\OS2DEMO.NES (aucune ROM commerciale).
+NES /? ; NES /TEST rom [journal] : essai sans fenetre sur COM1.
+
+WIN-OS/2 (WINOS2.EXE, dossier Systeme OS2-Zero)
+-----------------------------------------------
+Windows 3.1 ecrit en Pascal : execute les programmes Windows 3.0 et 3.1
+(16 bits, format NE) dans des sessions isolees. WIN-OS/2 en fenetre ouvre
+le bureau Windows dans une fenetre de PM ; WIN-OS/2 plein ecran l'ouvre
+dans sa propre session (Ctrl+Echap revient au bureau, la Liste des
+fenetres y ramene). Un programme Windows lance de CMD ou du bureau va
+dans la session commune ; WINOS2 /SEP PROG.EXE ouvre une session
+distincte ; WINOS2 /FS : plein ecran ; /TEST : journal sur COM1. Un
+programme qui plante ne ferme que sa tache (boite Erreur d'application).
+Gestionnaire de programmes, Bloc-notes, Horloge, Calculatrice, Taquin,
+Gestionnaire de fichiers, Liste des taches (double clic sur le fond).
+Aucun fichier de Microsoft n'est fourni. Pas encore : WinHelp,
+impression, son.
 
 Calendrier (CALENDAR.EXE, dossier Productivite)
 -----------------------------------------------
@@ -5291,6 +5425,22 @@ de l'utilisateur n'est jamais efface ; s'il manque, CMD affiche
 "Fichier introuvable" et ne lance pas la commande. < NUL donne une
 entree vide, < CON le clavier ; un nom avec des espaces s'ecrit entre
 guillemets.
+
+Commande GIT (Zero Git, GIT.EXE)
+--------------------------------
+Commande git d'OS2-Zero, compatible avec git 2.47 : memes commandes,
+options principales, sorties et format de depot .git (lisible par le git
+d'origine et inversement). init, clone, add, mv, rm, restore, status,
+clean, log, show, diff, shortlog, blame, grep, describe, range-diff,
+bisect, branch, tag, commit, merge, rebase (-i), cherry-pick, revert,
+reset, switch, checkout, stash, notes, worktree, submodule, fetch, pull,
+push, remote, ls-remote, bundle, format-patch, am, apply, archive, gc,
+fsck, reflog, config et la plomberie. Depots locaux, http:// et https://
+(mandataire : http.proxy ou HTTPS_PROXY ; identifiants : URL,
+GIT_USERNAME/GIT_PASSWORD, GITHUB_TOKEN, .git-credentials ou question a
+la console). git help (en francais), git help -a, git <commande> -h ;
+git gui ouvre le Client GitHub. Pas de ssh://, pas de GPG ; les paquets
+ecrits n'ont pas de deltas.
 
 Commande GREP
 -------------

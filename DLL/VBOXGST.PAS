@@ -162,7 +162,7 @@ Var
   U16 : LongInt;
   NameZ : Array[0..63] Of Byte;
   { mode integre }
-  SeamMode, SeamNew, SeamSent : LongInt;
+  SeamMode, SeamNew, SeamSent, SeamBad, SeamLastN, SeamLastRc : LongInt;
   RegMem : Array[0..28 + SeamMax * 16 + 15] Of Byte;
 
 { ==================================================================== }
@@ -450,6 +450,11 @@ Begin
   OutL(IoPort, R);
   SendRegion := RdL(R + 12) >= 0;
   Inc(SeamSent);
+  { diagnostic (gestionnaire de peripheriques) : regions refusees par
+    l'hote, nombre de rectangles et code de la derniere }
+  SeamLastN := N;
+  SeamLastRc := RdL(R + 12);
+  If SeamLastRc < 0 Then Inc(SeamBad);
 End;
 
 Function Init : Boolean;
@@ -976,7 +981,14 @@ Begin
         If MouseAbs <> 0 Then S := S + 'integree (absolue)' Else S := S + 'relative';
         S := S + ' ; taille de l''ecran par l''hote ; mode integre : ';
         Case SeamMode Of
-          1 : S := S + 'actif (' + IStr(SeamSent) + ' region(s) envoyee(s))';
+          1 :
+            Begin
+              { chaine courte (255) : texte bref }
+              S := S + 'actif (' + IStr(SeamSent) + ' envoi(s), ' + IStr(SeamBad) + ' refus, ' + IStr(SeamLastN) +
+                   ' rect.';
+              If SeamLastRc < 0 Then S := S + ', rc ' + IStr(SeamLastRc);
+              S := S + ')';
+            End;
           2 : S := S + 'fenetres de l''hote (non gere)';
         Else
           S := S + 'disponible (Host+L)';
@@ -1035,5 +1047,5 @@ BEGIN
   HostMajor := 0; HostMinor := 0; HostBuild := 0; HostRev := 0;
   ClState := 0; ClClient := 0; ClWait := 0; ClSim := 0; ClTries := 0; ClNextTry := 0;
   ClHostNew := 0; ClGuestLen := -1; ClHostLen := 0; ClToHost := 0; ClFromHost := 0;
-  SeamMode := 0; SeamNew := 0; SeamSent := 0;
+  SeamMode := 0; SeamNew := 0; SeamSent := 0; SeamBad := 0; SeamLastN := 0; SeamLastRc := 0;
 END.

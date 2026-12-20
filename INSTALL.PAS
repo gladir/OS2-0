@@ -79,7 +79,7 @@ Const
   { messages }
   WM_CREATE = $0001; WM_SIZE = $0007; WM_COMMAND = $0020; WM_PAINT = $0023; WM_TIMER = $0024;
   WM_CLOSE = $0029; WM_CONTROL = $0030; WM_ACTIVATE = $000D; WM_BUTTON1DOWN = $0071; WM_CHAR = $007A; WM_USER = $1000;
-  WM_DOFORMAT = $1001; WM_DOAUTO = $1002; WM_OPENCHOICE = $1003;
+  WM_DOFORMAT = $1001; WM_DOAUTO = $1002; WM_OPENCHOICE = $1003; WM_DRAWITEM = $0037; LS_OWNERDRAW = 2;
   { styles et fenetres }
   WS_VISIBLE = $80000000; WS_GROUP = $00010000; WS_TABSTOP = $00020000;
   FCF_TITLEBAR = 1; FCF_SYSMENU = 2; FCF_DLGBORDER = $200;
@@ -2701,6 +2701,30 @@ Const
   KbdLayout : Array[0..NCountry - 1] Of String[4] = ('189', '103', '129', '172', '141', '452', '058', '120',
     '150f', '166', '163', '153', '159', '106', '103', '103', '103', '103', '103');
   DefCountry : Array[0..NLang - 1] Of LongInt = (0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18);
+  { drapeaux des pays de la liste (16 x 11 points, une ligne par chaine,
+    meme ordre que CountryName ; dessins de PMSHELL, carnet Pays) : K noir,
+    W blanc, R rouge fonce, B bleu, b bleu fonce, Y jaune, G vert, g vert
+    fonce, - transparent }
+  FlagPix : Array[0..NCountry * 11 - 1] Of String[16] = (
+    { FR } 'bbbbbWWWWWWRRRRR', 'bbbbbWWWWWWRRRRR', 'bbbbbWWWWWWRRRRR', 'bbbbbWWWWWWRRRRR', 'bbbbbWWWWWWRRRRR', 'bbbbbWWWWWWRRRRR', 'bbbbbWWWWWWRRRRR', 'bbbbbWWWWWWRRRRR', 'bbbbbWWWWWWRRRRR', 'bbbbbWWWWWWRRRRR', 'bbbbbWWWWWWRRRRR',
+    { US } 'bbbbbbbRRRRRRRRR', 'bWbWbWbWWWWWWWWW', 'bbWbWbbRRRRRRRRR', 'bWbWbWbWWWWWWWWW', 'bbWbWbbRRRRRRRRR', 'bbbbbbbWWWWWWWWW', 'RRRRRRRRRRRRRRRR', 'WWWWWWWWWWWWWWWW', 'RRRRRRRRRRRRRRRR', 'WWWWWWWWWWWWWWWW', 'RRRRRRRRRRRRRRRR',
+    { DE } 'KKKKKKKKKKKKKKKK', 'KKKKKKKKKKKKKKKK', 'KKKKKKKKKKKKKKKK', 'KKKKKKKKKKKKKKKK', 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR', 'YYYYYYYYYYYYYYYY', 'YYYYYYYYYYYYYYYY', 'YYYYYYYYYYYYYYYY', 'YYYYYYYYYYYYYYYY',
+    { ES } 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR', 'YYYYYYYYYYYYYYYY', 'YYYYYYYYYYYYYYYY', 'YYYYYYYYYYYYYYYY', 'YYYYYYYYYYYYYYYY', 'YYYYYYYYYYYYYYYY', 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR',
+    { IT } 'gggggWWWWWWRRRRR', 'gggggWWWWWWRRRRR', 'gggggWWWWWWRRRRR', 'gggggWWWWWWRRRRR', 'gggggWWWWWWRRRRR', 'gggggWWWWWWRRRRR', 'gggggWWWWWWRRRRR', 'gggggWWWWWWRRRRR', 'gggggWWWWWWRRRRR', 'gggggWWWWWWRRRRR', 'gggggWWWWWWRRRRR',
+    { AL } 'RRRRRRRRRRRRRRRR', 'RRRRRKRRRRKRRRRR', 'RRRRKKRRRRKKRRRR', 'RKRRRKKKKKKRRRKR', 'RKKRKKKKKKKKRKKR', 'RRKKKKKKKKKKKKRR', 'RRRKKKKKKKKKKRRR', 'RRRRRKKKKKKRRRRR', 'RRRRRRKKKKRRRRRR', 'RRRRRKKRRKKRRRRR', 'RRRRRRRRRRRRRRRR',
+    { CA } 'RRRRWWWWWWWWRRRR', 'RRRRWWWRRWWWRRRR', 'RRRRWRWRRWRWRRRR', 'RRRRWRRRRRRWRRRR', 'RRRRRRRRRRRRRRRR', 'RRRRWRRRRRRWRRRR', 'RRRRWWRRRRWWRRRR', 'RRRRWRRRRRRWRRRR', 'RRRRWWWRRWWWRRRR', 'RRRRWWWRRWWWRRRR', 'RRRRWWWWWWWWRRRR',
+    { BE } 'KKKKKYYYYYYRRRRR', 'KKKKKYYYYYYRRRRR', 'KKKKKYYYYYYRRRRR', 'KKKKKYYYYYYRRRRR', 'KKKKKYYYYYYRRRRR', 'KKKKKYYYYYYRRRRR', 'KKKKKYYYYYYRRRRR', 'KKKKKYYYYYYRRRRR', 'KKKKKYYYYYYRRRRR', 'KKKKKYYYYYYRRRRR', 'KKKKKYYYYYYRRRRR',
+    { CH } 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR', 'RRRRRRWWWWRRRRRR', 'RRRRRRWWWWRRRRRR', 'RRRWWWWWWWWWWRRR', 'RRRWWWWWWWWWWRRR', 'RRRWWWWWWWWWWRRR', 'RRRRRRWWWWRRRRRR', 'RRRRRRWWWWRRRRRR', 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR',
+    { UK } 'WWbbbbWRRWbbbbWW', 'bWWbbbWRRWbbbWWb', 'bbWWbbWRRWbbWWbb', 'bbbWWbWRRWbWWbbb', 'WWWWWWWRRWWWWWWW', 'RRRRRRRRRRRRRRRR', 'WWWWWWWRRWWWWWWW', 'bbbWWbWRRWbWWbbb', 'bbWWbbWRRWbbWWbb', 'bWWbbbWRRWbbbWWb', 'WWbbbbWRRWbbbbWW',
+    { PT } 'ggggggRRRRRRRRRR', 'ggggggRRRRRRRRRR', 'ggggggRRRRRRRRRR', 'ggggYYYYYRRRRRRR', 'ggggYWWWYRRRRRRR', 'ggggYWBWYRRRRRRR', 'ggggYWWWYRRRRRRR', 'ggggYYYYYRRRRRRR', 'ggggggRRRRRRRRRR', 'ggggggRRRRRRRRRR', 'ggggggRRRRRRRRRR',
+    { SE } 'BBBBYYYBBBBBBBBB', 'BBBBYYYBBBBBBBBB', 'BBBBYYYBBBBBBBBB', 'BBBBYYYBBBBBBBBB', 'YYYYYYYYYYYYYYYY', 'YYYYYYYYYYYYYYYY', 'YYYYYYYYYYYYYYYY', 'BBBBYYYBBBBBBBBB', 'BBBBYYYBBBBBBBBB', 'BBBBYYYBBBBBBBBB', 'BBBBYYYBBBBBBBBB',
+    { DK } 'RRRRWWWRRRRRRRRR', 'RRRRWWWRRRRRRRRR', 'RRRRWWWRRRRRRRRR', 'RRRRWWWRRRRRRRRR', 'WWWWWWWWWWWWWWWW', 'WWWWWWWWWWWWWWWW', 'WWWWWWWWWWWWWWWW', 'RRRRWWWRRRRRRRRR', 'RRRRWWWRRRRRRRRR', 'RRRRWWWRRRRRRRRR', 'RRRRWWWRRRRRRRRR',
+    { JP } 'WWWWWWWWWWWWWWWW', 'WWWWWWWWWWWWWWWW', 'WWWWWWRRRRWWWWWW', 'WWWWWRRRRRRWWWWW', 'WWWWRRRRRRRRWWWW', 'WWWWRRRRRRRRWWWW', 'WWWWRRRRRRRRWWWW', 'WWWWWRRRRRRWWWWW', 'WWWWWWRRRRWWWWWW', 'WWWWWWWWWWWWWWWW', 'WWWWWWWWWWWWWWWW',
+    { CN } 'RRRRRRRRRRRRRRRR', 'RRYRRYRRRRRRRRRR', 'RYYYRRRRRRRRRRRR', 'RRYRRRYRRRRRRRRR', 'RRRRRYRRRRRRRRRR', 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR',
+    { KR } 'WWWWWWWWWWWWWWWW', 'WKWWWWWWWWWWWKWW', 'WWKWWWRRRRWWKWWW', 'WWWWWRRRRRRWWWWW', 'WWWWWRRRRRRWWWWW', 'WWWWWRRRBBBWWWWW', 'WWWWWBBBBBBWWWWW', 'WWWWWBBBBBBWWWWW', 'WWKWWWBBBBWWKWWW', 'WKWWWWWWWWWWWKWW', 'WWWWWWWWWWWWWWWW',
+    { RU } 'WWWWWWWWWWWWWWWW', 'WWWWWWWWWWWWWWWW', 'WWWWWWWWWWWWWWWW', 'WWWWWWWWWWWWWWWW', 'BBBBBBBBBBBBBBBB', 'BBBBBBBBBBBBBBBB', 'BBBBBBBBBBBBBBBB', 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR',
+    { AR } 'gggggggggggggggg', 'gggggggggggggggg', 'ggggggWWWWgggggg', 'gggggWWggggggggg', 'ggggWWgggWgggggg', 'ggggWWggWWWggggg', 'ggggWWgggWgggggg', 'gggggWWggggggggg', 'ggggggWWWWgggggg', 'gggggggggggggggg', 'gggggggggggggggg',
+    { RO } 'bbbbbYYYYYYRRRRR', 'bbbbbYYYYYYRRRRR', 'bbbbbYYYYYYRRRRR', 'bbbbbYYYYYYRRRRR', 'bbbbbYYYYYYRRRRR', 'bbbbbYYYYYYRRRRR', 'bbbbbYYYYYYRRRRR', 'bbbbbYYYYYYRRRRR', 'bbbbbYYYYYYRRRRR', 'bbbbbYYYYYYRRRRR', 'bbbbbYYYYYYRRRRR');
 
 Function CfgTitle(I : LongInt) : String;
 Begin
@@ -3327,6 +3351,20 @@ Begin
   Dummy := KSetEnv(Z2('LANGUAGE'), LongInt(@TxtBuf));
 End;
 
+{ Pays choisi : le clavier suit (meme indice dans KbdName). Canada (6) :
+  clavier Canadien francais quand la langue est le francais, US English
+  pour les autres langues. L'utilisateur peut ensuite changer le clavier
+  (ligne Clavier), ce choix n'est pas modifie tant que le pays ne change
+  pas. }
+Procedure CountryKbd;
+Var C : LongInt;
+Begin
+  C := CfgVal[CF_COUNTRY];
+  If (C < 0) Or (C >= NCountry) Then Exit;
+  If (C = 6) And (Lang <> 0) Then CfgVal[CF_KBD] := 1
+  Else CfgVal[CF_KBD] := C;
+End;
+
 Procedure BuildPage; Forward;
 
 Procedure CloseChoice;
@@ -3346,11 +3384,52 @@ Begin
     If (V >= 0) And (V < CfgCnt[ChItem]) Then
     Begin
       If ChItem = CF_LANG Then ApplyLang(V) Else CfgVal[ChItem] := V;
+      If ChItem = CF_COUNTRY Then CountryKbd;
     End;
   End;
   CloseChoice;
   { nouvelle langue : boutons et titre recrees }
   If It = CF_LANG Then BuildPage Else Dummy := WinInvalidateRect(Client, 0, 1);
+End;
+
+Function FlagClr(Ch : Char) : LongInt;
+Begin
+  Case Ch Of
+    'K' : FlagClr := CLR_BLACK;
+    'W' : FlagClr := CLR_WHITE;
+    'R' : FlagClr := CLR_DARKRED;
+    'B' : FlagClr := CLR_BLUE;
+    'b' : FlagClr := CLR_DARKBLUE;
+    'Y' : FlagClr := CLR_YELLOW;
+    'G' : FlagClr := CLR_GREEN;
+    'g' : FlagClr := CLR_DARKGREEN;
+  Else
+    FlagClr := -99;
+  End;
+End;
+
+{ drapeau du pays C (18 x 13 points avec le cadre) en X, Y (coin bas gauche) }
+Procedure DrawFlag(Hps, X, Y, C : LongInt);
+Var R, Col, Run, Cur, Cl, Yy : LongInt; S : String[16];
+Begin
+  If (C < 0) Or (C >= NCountry) Then Exit;
+  S := FlagPix[C * 11];
+  If S[1] <> '-' Then GBox(Hps, X, Y, X + 17, Y + 12, CLR_DARKGRAY, DRO_OUTLINE, 0);
+  For R := 0 To 10 Do
+  Begin
+    S := FlagPix[C * 11 + R];
+    Yy := Y + 11 - R;
+    Cur := -99; Run := 0;
+    For Col := 0 To 16 Do
+    Begin
+      If Col < 16 Then Cl := FlagClr(S[Col + 1]) Else Cl := -99;
+      If Cl <> Cur Then
+      Begin
+        If Cur <> -99 Then GLn(Hps, X + 1 + Run, Yy, X + Col, Yy, Cur);
+        Cur := Cl; Run := Col;
+      End;
+    End;
+  End;
 End;
 
 Function ChoiceProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
@@ -3370,6 +3449,15 @@ Begin
     WM_CONTROL :
       If (Lo16(Mp1) = ID_CHLIST) And (Hi16(Mp1) = LN_ENTER) Then ChoiceDone;
     WM_CLOSE : CloseChoice;
+    WM_DRAWITEM :
+      { liste des pays : drapeau devant le nom (OWNERITEM : hps en +4,
+        rclItem en +24, idItem en +40) ; PMWIN ecrit le texte apres le
+        drapeau (xLeft avance) parce qu'on rend FALSE }
+      If (Lo16(Mp1) = ID_CHLIST) And (ChItem = CF_COUNTRY) Then
+      Begin
+        DrawFlag(RdL(Mp2 + 4), RdL(Mp2 + 24) + 4, RdL(Mp2 + 28) + 2, RdL(Mp2 + 40));
+        WrL(Mp2 + 24, RdL(Mp2 + 24) + 28);
+      End;
   Else
     ChoiceProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
   End;
@@ -3389,8 +3477,11 @@ Begin
   W := 360; Hh := 270;
   Dummy := WinSetWindowPos(ChFrame, HWND_TOP, (ScrW - W) Div 2, (ScrH - Hh) Div 2, W, Hh,
                            SWP_SIZE Or SWP_MOVE Or SWP_ZORDER Or SWP_SHOW Or SWP_ACTIVATE);
-  ChList := WinCreateWindow(ChClient, WC_LISTBOX, Z(''), WS_VISIBLE Or WS_TABSTOP, 10, 44, W - 28, Hh - 84, ChClient,
-                            HWND_BOTTOM, ID_CHLIST, 0, 0);
+  { pays : liste dessinee par son proprietaire (un drapeau devant chaque
+    pays, WM_DRAWITEM de ChoiceProc) }
+  If I = CF_COUNTRY Then K := LS_OWNERDRAW Else K := 0;
+  ChList := WinCreateWindow(ChClient, WC_LISTBOX, Z(''), WS_VISIBLE Or WS_TABSTOP Or K, 10, 44, W - 28, Hh - 84,
+                            ChClient, HWND_BOTTOM, ID_CHLIST, 0, 0);
   For K := 0 To CfgCnt[I] - 1 Do Dummy := WinSendMsg(ChList, LM_INSERTITEM, -1, Z(CfgNames(I, K)));
   Dummy := WinSendMsg(ChList, LM_SELECTITEM, CfgVal[I], 1);
   Hw := WinCreateWindow(ChClient, WC_BUTTON, Z('OK'), WS_VISIBLE Or WS_TABSTOP Or BS_DEFAULT, 10, 8, 90, 26,
@@ -3491,6 +3582,8 @@ Begin
           { Compteur de decibels (DBMETER.PAS) : micro, entree ligne et
             fichiers son }
           (U = 'DBMETER.EXE') Or
+          { Graveur CD/DVD (GRAVEUR.PAS) : images ISO, BIN/CUE et gravure }
+          (U = 'GRAVEUR.EXE') Or
           { Visionneuse video (VIDPLAY.PAS) ; ses exemples sont dans C:\VIDPLAY }
           (U = 'VIDPLAY.EXE') Or
           (Pos('.MP3', U) > 0) Then Wanted := OptMM <> 0
@@ -3615,6 +3708,16 @@ Begin
             commande LINK (editeur de liens de DEV-COOLS, objets de MASM) }
           (U = 'CALENDAR.EXE') Or (U = 'HORLOGE.EXE') Or (U = 'HEXEDIT.EXE') Or (U = 'LINK.EXE') Or
           (U = 'ARCHIVE.EXE') Or
+          { dossier Systeme OS2-Zero : Cleorium (gestionnaire de mots de
+            passe, bases KeePass ; exemple C:\CLEORIUM\EXEMPLE.KDB) et
+            Emulateur NES (ROM de demonstration C:\NES\OS2DEMO.NES ; les
+            fichiers des sous-repertoires sont toujours copies) }
+          (U = 'CLEORIUM.EXE') Or (U = 'NES.EXE') Or
+          { commande git (Zero Git, GIT.PAS) }
+          (U = 'GIT.EXE') Or
+          { dossier Systeme OS2-Zero : WIN-OS/2 plein ecran et en fenetre
+            (WINOS2.EXE, programmes Windows 3.x) }
+          (U = 'WINOS2.EXE') Or
           (U = 'VP.EXE') Then Wanted := True
   Else If (Pos('.EXE', U) > 0) And (U <> 'CMD.EXE') Then Wanted := OptUtil <> 0;
 End;
@@ -4177,6 +4280,7 @@ Begin
     Begin
       If T < CfgY[I] + 25 Then CfgVal[I] := (CfgVal[I] + 1) Mod CfgCnt[I]
       Else CfgVal[I] := (CfgVal[I] + CfgCnt[I] - 1) Mod CfgCnt[I];
+      If I = CF_COUNTRY Then CountryKbd;
       Dummy := WinInvalidateRect(Client, 0, 1);
       Exit;
     End;

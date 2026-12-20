@@ -1,4 +1,4 @@
-Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Architecture, Outil de migration, Virtualisation, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement des disques, Grep pour OS2Zero, Éditeur Hex, Archive compressé et Bash. Bash est décrit avec les [Commandes](Commandes), Virtualisation dans [Compatibilité et virtualisation](Compatibilité-et-virtualisation) et Architecture dans [Architecture](Architecture).
+Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Architecture, Outil de migration, Virtualisation, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement des disques, Grep pour OS2Zero, Éditeur Hex, Archive compressé, Cléorium, Émulateur NES, Bash et WIN-OS/2 (plein écran et en fenêtre). Bash est décrit avec les [Commandes](Commandes), Virtualisation dans [Compatibilité et virtualisation](Compatibilité-et-virtualisation) et Architecture dans [Architecture](Architecture).
 
 **Sur cette page :**
 
@@ -8,10 +8,14 @@ Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Arc
 - [Menus contextuels des lecteurs : Analyser/Réparer, Formater, Copier le disque](#menus-contextuels-des-lecteurs--analyserréparer-formater-copier-le-disque)
 - [Partitionnement des disques (FDISKPM.PAS)](#partitionnement-des-disques-fdiskpmpas)
 - [Système OS2-Zero : Outil de migration (APPS/MIGTOOLS.PAS)](#système-os2-zero--outil-de-migration-appsmigtoolspas)
+- [Alibaba Cloud (ECS) (nouveau)](#alibaba-cloud-ecs-nouveau)
 - [North Commander (APPS/NC.PAS) : gestionnaire de fichiers à deux panneaux](#north-commander-appsncpas--gestionnaire-de-fichiers-à-deux-panneaux)
 - [Grep pour OS2Zero (APPS/ZGREP.PAS)](#grep-pour-os2zero-appszgreppas)
 - [Éditeur Hex (APPS/HEXEDIT.PAS)](#éditeur-hex-appshexeditpas)
 - [Archive compressé (APPS/ARCHIVE.PAS)](#archive-compressé-appsarchivepas)
+- [Cléorium (CLEORIUM.PAS) : gestionnaire de mots de passe](#cléorium-cleoriumpas--gestionnaire-de-mots-de-passe)
+- [Émulateur NES (NES.PAS)](#émulateur-nes-nespas)
+- [Système OS2-Zero : WIN-OS/2 (APPS/WINOS2.PAS)](#système-os2-zero--win-os2-appswinos2pas)
 
 ## Système OS2-Zero : ScanDisk (SCANDISK.PAS)
 
@@ -116,7 +120,7 @@ Essais dans QEMU (disque de 200 Mo en second disque, avec une partition FAT32, u
 ## Système OS2-Zero : Outil de migration (APPS/MIGTOOLS.PAS)
 
 
-<b>MIGTOOLS.EXE</b> (dossier <b>Système OS2-Zero</b> du bureau, objet « Outil de migration ») copie OS/2-0 dans un <b>fichier d'image de disque</b> ou dans le <b>nuage</b> (Amazon Web Services, Oracle Cloud Infrastructure). Tout le code est dans <code>APPS/MIGTOOLS.PAS</code> (environ 9 000 lignes, compilé par OS2PC) : construction du disque, formats d'image, TLS, HTTP, signatures AWS et OCI et la fenêtre de Presentation Manager.
+<b>MIGTOOLS.EXE</b> (dossier <b>Système OS2-Zero</b> du bureau, objet « Outil de migration ») copie OS/2-0 dans un <b>fichier d'image de disque</b> ou dans le <b>nuage</b> (Amazon Web Services, Oracle Cloud Infrastructure, Alibaba Cloud). Tout le code est dans <code>APPS/MIGTOOLS.PAS</code> (environ 9 000 lignes, compilé par OS2PC) : construction du disque, formats d'image, TLS, HTTP, signatures AWS et OCI et la fenêtre de Presentation Manager.
 <ul>
 	<li><b>Fenêtre</b> à menus déroulants d'OS/2 : Fichier (journal, Quitter), Migration (Assistant de migration, Démarrer avec les derniers réglages, Annuler, Tester la connexion au nuage), Options (vérifier les algorithmes de chiffrement), Aide ; état du système, progression et journal.</li>
 	<li><b>Assistant</b> en sept étapes (colonne des étapes à gauche, comme l'installation) : 1. destination : fichier (RAW/IMG, VHD fixe, VHD dynamique, VDI de VirtualBox, VMDK de VMware, QCOW2 de QEMU), AWS ou Oracle OCI ; 2. taille du disque dur à créer (64 Mo à 64 Go) ; 3. contenu : a) tout le disque, secteur par secteur, sans exception, b) le système et les composants de base comme l'installation (noyau, pilotes, bibliothèques, bureau, utilitaires, réseau ; ni jeux, ni multimédia, ni documents), c) le Serveur Web seulement (système minimal sans bureau, réseau, <code>WEBSRV.EXE</code>, <code>C:\WWW</code> et les dossiers des sites, démarré par <code>RUN=C:\WEBSRV.EXE /SERVICE</code>) ; 4. <b>Bureau à distance</b> (RDPSRV) : activé, nom d'utilisateur, mot de passe et port ; 5. <b>Serveur SSH</b> (SSHSRV) : activé, nom d'utilisateur, mot de passe et port ; 6. identifiants du nuage et informations de connexion, avec un bouton <b>Tester la connexion</b> ; 7. fabrication de l'image et téléversement, avec progression, journal et annulation.</li>
@@ -162,6 +166,35 @@ Essais dans QEMU (disque de 200 Mo en second disque, avec une partition FAT32, u
 
 <img width="640" height="480" alt="OS/2-0 : Outil de migration, menu contextuel du journal (Copier la ligne, Copier tout le journal, Enregistrer le journal sous...)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MIGTOOLS_JOURNAL.png" />
 <img width="640" height="480" alt="OS/2-0 : Outil de migration, page Fabrication de l'assistant pendant l'écriture d'une clé USB : barre de progression, état, boutons Copier le journal et Enregistrer le journal, liste du journal" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MIGTOOLS_JOURNAL2.png" />
+
+### Alibaba Cloud (ECS) (nouveau)
+
+<b>Nouveau : Alibaba Cloud.</b> L'étape 1 « Où migrer OS2-Zero ? » a une sixième destination, <b>Alibaba Cloud (ECS)</b>, entre Oracle Cloud et Virtualisation. La migration se fait en trois temps, comme pour OCI :
+
+<ul>
+	<li><b>Image QCOW2 en flux</b> : seules les grappes non vides partent (environ 61 Mo pour un disque de 1 Go), produites à la volée sans fichier temporaire (pas de limite de 2 Go).</li>
+	<li><b>Envoi dans OSS</b> (Object Storage Service) : le seau est vérifié (<code>GET ?bucketInfo</code> : région et point d'accès) et créé s'il manque (PutBucket, classe Standard ; un nom déjà pris donne un message clair) ; envoi en plusieurs parties de 8 Mo (InitiateMultipartUpload, UploadPart, CompleteMultipartUpload) avec Content-MD5, ETag et <b>CRC-64</b> (<code>x-oss-hash-crc64ecma</code>) contrôlés pour chaque partie et pour l'objet entier, quatre essais par partie, AbortMultipartUpload en cas d'échec.</li>
+	<li><b>Rôle de service</b> <code>AliyunECSImageImportDefaultRole</code> : vérifié par RAM GetRole et, si la case « Créer ... s'il manque » est cochée (ou sans <code>/NOROLE</code>), créé (confiance <code>ecs.aliyuncs.com</code>) avec la stratégie système <code>AliyunECSImageImportRolePolicy</code>.</li>
+	<li><b>Import ECS</b> : ImportImage (Others Linux, amorce BIOS, x86_64 ou i386, format QCOW2), puis suivi par DescribeImages toutes les 10 secondes (état et pourcentage dans la barre de progression) ; en cas d'échec, DescribeTasks donne la raison. Le nom de l'image est corrigé pour suivre les règles d'Alibaba (lettre en tête, 2 à 128 caractères, <code>[A-Za-z0-9._:-]</code>).</li>
+	<li><b>Instance facultative</b> : si un type d'instance est donné (ex. <code>ecs.t6-c1m1.large</code>), RunInstances la crée (groupe de sécurité et vSwitch trouvés d'eux-mêmes s'ils ne sont pas donnés ; disque système d'au moins 20 Go, paiement à l'usage).</li>
+</ul>
+
+<b>Étape 6</b> : région (26 régions), fichier <code>.csv</code> des clés d'accès (bouton « ... »), AccessKey ID, AccessKey Secret (masqué), seau OSS, nom de l'image, type d'instance, architecture et case du rôle ; boutons <b>Tester la connexion</b> (STS GetCallerIdentity, DescribeRegions, seau, rôle) et <b>Droits RAM...</b>. Les requêtes sont signées en <b>ACS3-HMAC-SHA256</b> (ECS, RAM, STS, VPC) et <b>OSS4-HMAC-SHA256</b> (OSS) ; un jeton STS est accepté ; si l'horloge est décalée, la requête est refaite une fois à l'heure donnée par le serveur. Trois racines GlobalSign (R3, R46, R6) s'ajoutent aux autorités incluses (8 en tout). ECS n'offre que des cartes virtio, que OS2-Zero ne connaît pas encore : le Bureau à distance et SSH ne sont donc pas cochés par défaut, et la console VNC d'ECS sert à voir le système.
+
+<b>Droits</b> : menu Fichier → « Écrire la stratégie RAM d'Alibaba Cloud... » (avec les commandes de la CLI <code>aliyun</code>) et Aide → « Droits Alibaba Cloud (RAM)... » (droits manquants, stratégie minimale, rôle de service ; écrit aussi <code>ALIBABA-RAM.JSON</code>) ; ces boîtes s'ouvrent d'elles-mêmes si RAM refuse une action. Stratégie minimale : <code>oss:GetBucketInfo</code>, <code>oss:PutBucket</code>, <code>oss:PutObject</code>, <code>oss:GetObject</code>, <code>oss:AbortMultipartUpload</code>, <code>oss:ListParts</code>, les actions <code>ecs:</code> utilisées, <code>vpc:DescribeVSwitches</code>, <code>ram:GetRole</code>, <code>ram:ListPoliciesForRole</code>, <code>ram:CreateRole</code>, <code>ram:AttachPolicyToRole</code>, <code>ram:PassRole</code>.
+
+<b>Ligne de commande</b> : <code>/DEST:ALIBABA</code> (ou <code>ALIYUN</code>, <code>ALI</code>), <code>/FORCLOUD:ALIBABA</code>, <code>/ALIKEYS:fichier.csv</code>, <code>/ARCH:X86_64|I386</code>, <code>/NOROLE</code>, <code>/INSTANCE:</code>, <code>/VSWITCH:</code>, <code>/SECGROUP:</code>, <code>/DISKCAT:</code>, avec <code>/KEY:</code>, <code>/REGION:</code>, <code>/BUCKET:</code>, <code>/NAME:</code> ; le secret se donne de préférence par <code>SET ALIBABA_CLOUD_ACCESS_KEY_SECRET</code> (et <code>ALIBABA_CLOUD_ACCESS_KEY_ID</code>, <code>ALIBABA_CLOUD_SECURITY_TOKEN</code>). Le secret et le jeton ne sont jamais écrits dans <code>MIGTOOLS.INI</code> ni dans le journal (l'ID y est masqué : <code>LTAI...ck01</code>) et sont effacés de la mémoire après le travail.
+
+<img width="640" height="480" alt="OS2-Zero : Outil de migration, étape 1 avec la destination Alibaba Cloud (ECS)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MIGTOOLS_ALIBABA.png" />
+<img width="640" height="480" alt="OS2-Zero : étape 6 Alibaba Cloud, Tester la connexion réussi" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MIGTOOLS_ALIBABA_CONNEXION.png" />
+<img width="640" height="480" alt="OS2-Zero : stratégie RAM minimale d Alibaba Cloud" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MIGTOOLS_ALIBABA_RAM.png" />
+<img width="640" height="480" alt="OS2-Zero : explication du rôle de service AliyunECSImageImportDefaultRole" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MIGTOOLS_ALIBABA_ROLE.png" />
+<img width="640" height="480" alt="OS2-Zero : importation de l image dans ECS (Creating 60 %)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MIGTOOLS_ALIBABA_IMPORT.png" />
+<img width="640" height="480" alt="OS2-Zero : fin de la migration vers Alibaba Cloud et journal" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MIGTOOLS_ALIBABA_FIN.png" />
+<img width="640" height="480" alt="OS2-Zero : menu Fichier de l Outil de migration (stratégie RAM d Alibaba Cloud)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MIGTOOLS_ALIBABA_MENU.png" />
+<img width="640" height="480" alt="OS2-Zero : l image QCOW2 reçue par le simulateur OSS démarre OS2-Zero dans QEMU" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MIGTOOLS_ALIBABA_BOOT.png" />
+
+<b>Essais</b> (aucun compte Alibaba Cloud réel, et les hôtes d'Alibaba ne sont pas joignables depuis l'environnement d'essai) : un simulateur d'Alibaba Cloud écrit à part en Python, en TLS avec une autorité d'essai, recalcule chaque signature avec les kits officiels (<code>alibabacloud_openapi_util</code> pour ACS3, <code>oss2</code> pour OSS4) et refuse toute requête mal signée. Sous Linux (Free Pascal) : <code>/SELFTEST</code> 15/15 (dont l'exemple officiel ACS3, un vecteur OSS4 calculé par <code>oss2</code> et le CRC-64 de « 123456789 ») ; migration complète avec une partie en panne et un CRC faux simulés (rattrapés au nouvel essai), clés lues dans le .csv, jeton STS, mandataire CONNECT ; aucune signature refusée ; mauvais secret, seau déjà pris, seau d'une autre région et refus RAM donnent un message clair ; <code>qemu-img check</code> sans erreur sur l'objet reçu. Dans OS2-Zero (QEMU, carte e1000) : assistant parcouru, Tester la connexion, migration réelle par le réseau (8 parties, import à 15 %, 60 %, terminé) ; l'image reçue démarre OS2-Zero jusqu'au bureau. Pas encore vérifiés : l'import réel par ECS d'un système « Others Linux », l'amorce sur une vraie instance (disque lu par l'INT 13h du BIOS) et la chaîne réelle des certificats d'Alibaba.
 
 ### Bureau à distance : étape 4 de l'assistant
 
@@ -388,3 +421,85 @@ ARCHIVE /TEST                                essai automatique de tous les forma
 Origine du code : la lecture des ZIP (Shrink, Reduce, Implode) vient d'UNZIP.PAS d'OS2-Zero, la compression Deflate de la zlib portée en Pascal de TOOLS/MKZEXE.PAS, les méthodes ARJ d'ARJ.PAS, lh1 de LHICE.PAS ; GZIP, TAR, BZIP2, XZ et CPIO suivent GZIP.PAS, TAR.PAS, BZIP2.PAS, XZ.PAS et CPIO.PAS du dépôt LINUX-0 de l'auteur ; ZOO, ARC, COMPRESS et lh4 à lh7 sont écrits d'après les descriptions publiques des formats. Le moteur et la ligne de commande se compilent aussi avec Free Pascal (<code>fpc -Mtp -O1 APPS/ARCHIVE.PAS</code>) pour les essais sous Linux.
 
 Essais : <code>ARCHIVE /TEST</code> (137 étapes : création, ouverture, essai des CRC, extraction et comparaison, ajout à une archive existante et suppression dans chaque format, puis les niveaux, les méthodes et les mots de passe bons ou mauvais) réussit dans OS2-Zero (QEMU) en 19 s ; 98 essais d'interopérabilité sous Linux avec zip, 7z, arj, jlha, arc, zoo, gzip, tar, bzip2, compress et xz (archives faites par ces outils lues par ARCHIVE, et l'inverse) ; 25 archives faites sous Linux testées sans erreur dans OS2-Zero ; environ 1 300 archives abîmées au hasard ouvertes sans plantage. Dans QEMU : ouverture et parcours de ZIP, LZH et TGZ, extraction avec progression, Décompresser ici, Tester l'archive et Ajouter à l'archive (en ARJ) depuis l'Explorateur, lancement depuis le dossier Système OS2-Zero. Non vérifié : Ctrl+clic (le moniteur de QEMU n'envoie pas une touche tenue pendant un clic).
+
+## Cléorium (CLEORIUM.PAS) : gestionnaire de mots de passe
+
+<b>Cléorium</b> (objet « Cléorium » du dossier <b>Système OS2-Zero</b>, <code>CLEORIUM.EXE</code>) est un gestionnaire de mots de passe dans le genre de KeePass, avec les menus et l'apparence d'OS/2 Warp 3. Il <b>lit et écrit les bases de KeePass</b> : tout le code (cryptographie, XML, interface) est dans le seul fichier <code>CLEORIUM.PAS</code>, compilé par OS2PC.
+
+<img width="640" height="480" alt="OS2-Zero : objets Cléorium et Émulateur NES dans le dossier Système OS2-Zero" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SYSTEME_CLEORIUM_NES.png" />
+
+<ul>
+	<li><b>Formats</b> : KDBX 4.x (lecture et écriture, format par défaut), KDBX 3.1 (lecture et écriture), KeePass 1.x <code>.kdb</code> (lecture, AES ou Twofish ; enregistrée ensuite en KDBX 4, avec un message).</li>
+	<li><b>Cryptographie écrite en Pascal</b> : AES-256-CBC, ChaCha20, Twofish-256-CBC ; dérivation de la clé AES-KDF, Argon2d et Argon2id ; SHA-256, SHA-512, HMAC-SHA-256, BLAKE2b ; blocs HMAC (KDBX 4) ou hachés (KDBX 3.1) ; valeurs protégées par ChaCha20 ou Salsa20 ; compression gzip. Argon2 se calcule dans un fil séparé avec une boîte de progression (le bureau reste vivant) ; une base qui demande trop de mémoire est refusée proprement.</li>
+	<li><b>Clé composée</b> : mot de passe et/ou fichier clé (XML 1.0 et 2.0, 32 octets, 64 chiffres hexadécimaux, ou tout fichier) ; <code>CLEORIUM /KEYFILE</code> crée un fichier clé <code>.keyx</code>.</li>
+	<li><b>Contenu</b> : groupes (arbre), entrées (titre, utilisateur, mot de passe, URL, notes, champs personnalisés, pièces jointes, étiquettes, expiration, icône parmi les 69 icônes standard redessinées), historique des versions, corbeille ; les éléments XML inconnus sont gardés, un aller-retour ne perd rien.</li>
+	<li><b>Fenêtre</b> : menus Fichier, Groupe, Entrée, Rechercher, Affichage, Outils, Aide ; barre d'outils et recherche (Ctrl+F) ; arbre des groupes, liste triable (mots de passe masqués), volet des détails, barre d'état. Le carnet d'une entrée a quatre onglets (Entrée, Avancé, Propriétés, Historique).</li>
+	<li><b>Outils</b> : générateur de mots de passe et de phrases de passe (256 mots français) avec la qualité en bits ; copie dans le presse-papiers effacée après 12 secondes ; verrouillage manuel ou après inactivité ; glisser une entrée sur un groupe ; import et export CSV (l'export avertit que les mots de passe sont en clair) ; Paramètres de la base (chiffrement, dérivation, mémoire, itérations) ; options dans <code>CLEORIUM.INI</code>.</li>
+	<li><b>Ligne de commande</b> : <code>CLEORIUM [base]</code>, <code>/TEST</code> (essais des algorithmes), <code>/DUMP</code>, <code>/NEW</code>, <code>/CONVERT</code>, <code>/KEYFILE</code> (voir <code>CLEORIUM /?</code>).</li>
+	<li><b>Exemple</b> : <code>C:\CLEORIUM\EXEMPLE.KDB</code> (KDBX 4, AES-256, Argon2d), mot de passe <code>demo</code>, données entièrement fictives (domaines <code>exemple.test</code>, adresse de documentation 192.0.2.1).</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Cléorium, base d exemple ouverte (groupes, entrées, détails)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLEORIUM.png" />
+<img width="640" height="480" alt="OS2-Zero : Cléorium, boîte de la clé maître" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLEORIUM_CLE.png" />
+<img width="640" height="480" alt="OS2-Zero : Cléorium, carnet d une entrée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLEORIUM_ENTREE.png" />
+<img width="640" height="480" alt="OS2-Zero : Cléorium, générateur de mots de passe" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLEORIUM_GENERATEUR.png" />
+<img width="640" height="480" alt="OS2-Zero : Cléorium, base verrouillée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLEORIUM_VERROU.png" />
+<img width="640" height="480" alt="OS2-Zero : Cléorium, À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLEORIUM_APROPOS.png" />
+
+<b>Limites</b> : pas d'écriture au format <code>.kdb</code> 1.x ; les champs de saisie de PM s'arrêtent à 255 caractères (des notes plus longues sont gardées intactes mais en lecture seule dans le carnet) ; une base verrouillée reste déchiffrée en mémoire (seuls l'affichage et l'accès sont bloqués) ; la saisie automatique (AutoType) et les icônes personnalisées sont gardées dans la base mais pas utilisées.
+
+<b>Essais</b> : <code>CLEORIUM /TEST</code> dans QEMU : 18 réussis sur 18 (vecteurs officiels SHA-256, SHA-512, HMAC, AES, Twofish, ChaCha20, Salsa20, Argon2d/i/id, inflate/deflate, Base64 ; base d'exemple ouverte, enregistrée et relue en KDBX 4 et 3.1). Sous Linux (même source compilé par Free Pascal), les bases d'essai de pykeepass et de KeePassXC s'ouvrent ; après <code>/CONVERT</code>, pykeepass retrouve un contenu identique, et keepassxc-cli lit les bases écrites par Cléorium. Dans QEMU, la base d'exemple s'ouvre par l'objet du bureau avec le mot de passe <code>demo</code>.
+
+## Émulateur NES (NES.PAS)
+
+<b>Émulateur NES</b> (objet du dossier <b>Système OS2-Zero</b>, <code>NES.EXE</code>) émule la console NES. C'est le portage pour Presentation Manager de l'émulateur <code>NES.PAS</code> du dépôt DEV-COOLS, en un seul fichier, avec les menus et l'apparence d'OS/2 Warp 3, la <b>manette de jeu</b> et le <b>son</b>.
+
+<ul>
+	<li><b>Émulation</b> : processeur 6502 complet (instructions non officielles comprises) ; PPU ligne par ligne (NMI, sprite 0, dépassement de sprites, défilement, palette de 64 couleurs et accentuation) ; APU (deux carrés, triangle, bruit, DMC, compteur de trames et IRQ) ; mappers 0, 1, 2, 3, 4 (MMC3 avec IRQ), 7, 11, 34, 66 et 71 ; formats iNES et NES 2.0 ; la mémoire sauvegardée par pile de la cartouche va dans un <code>.SAV</code> à côté de la ROM.</li>
+	<li><b>Sauvegardes rapides</b> : F5 (sauver) et F7 (charger), dix emplacements (<code>.SS0</code> à <code>.SS9</code>, contrôlés par CRC).</li>
+	<li><b>Fenêtre</b> : menus Fichier (Ouvrir une ROM, ROM récentes), Émulation (Pause, Réinitialiser, Mise sous tension, Vitesse, sauvegardes), Affichage (taille, plein écran par Alt+Entrée), Options (Manettes et clavier, Son, Répertoire des ROM), Aide ; ligne d'état (marche, ROM et mapper, son). L'image passe par <code>GpiDrawBits</code> en 24 bits, 8 bits ou tramée pour 16 couleurs.</li>
+	<li><b>Manettes</b> : clavier redéfinissable pour les joueurs 1 et 2, et manettes de jeu USB (pilote GAMEPAD.DLL d'OS2-Zero).</li>
+	<li><b>Son</b> : les canaux de l'APU (chacun peut être coupé) et le volume, joués par la carte son d'OS2-Zero.</li>
+	<li><b>Démonstration</b> : <code>C:\NES\OS2DEMO.NES</code>, une ROM originale écrite pour OS2-Zero (logo, défilement scindé, vaisseau piloté à la manette, tir sonore, musique) ; aucune ROM commerciale n'est fournie.</li>
+	<li><b>Ligne de commande</b> : <code>NES [rom.nes]</code>, <code>NES /?</code>, <code>NES /TEST rom [journal]</code> (essai sans fenêtre, sur COM1).</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Émulateur NES, ROM de démonstration OS2DEMO.NES" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NES_DEMO.png" />
+<img width="640" height="480" alt="OS2-Zero : Émulateur NES, menu Émulation" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NES_MENU.png" />
+<img width="640" height="480" alt="OS2-Zero : Émulateur NES, menu Options" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NES_MENU_OPTIONS.png" />
+<img width="640" height="480" alt="OS2-Zero : Émulateur NES, Manettes et clavier" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NES_MANETTES.png" />
+<img width="640" height="480" alt="OS2-Zero : Émulateur NES, réglages du son" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NES_SON.png" />
+<img width="640" height="480" alt="OS2-Zero : Émulateur NES, ouvrir une ROM" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NES_OUVRIR.png" />
+<img width="640" height="480" alt="OS2-Zero : Émulateur NES, À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NES_APROPOS.png" />
+
+<b>Essais</b> : dans QEMU, <code>NES /TEST</code> donne 0 différence sur les 8 991 lignes du journal de référence nestest, « All 16 tests passed » pour les instructions officielles et « Passed » pour un essai du MMC3 ; sans affichage, environ 101 images par seconde ; dans la fenêtre, 59 images par seconde. Clavier, manette (essayée avec une tablette USB de QEMU) et son (Sound Blaster 16, enregistré par QEMU) vérifiés. Restent imparfaits : trois essais de précision (minutage des lignes du MMC3, cadences du DMC, instant exact du vblank) et de petits trous dans le son quand l'émulation tombe sous 60 images par seconde.
+
+## Système OS2-Zero : WIN-OS/2 (APPS/WINOS2.PAS)
+
+<b>Nouveau.</b> Comme dans OS/2 Warp 3, le dossier <b>Système OS2-Zero</b> a deux objets <b>WIN-OS/2 plein écran</b> et <b>WIN-OS/2 en fenêtre</b> (<code>C:\WINOS2.EXE</code>). WIN-OS/2 est un Windows 3.1 écrit entièrement en Pascal, en un seul fichier : il exécute les programmes écrits pour <b>Windows 3.0 et 3.1</b> (exécutables 16 bits au format NE, système cible 2, et leurs DLL NE) dans des <b>sessions isolées</b>. Aucun fichier, aucune ressource ni aucun logo de Microsoft n'est fourni : les modules du système Windows sont des fonctions Pascal 32 bits de <code>WINOS2.EXE</code>.
+
+<ul>
+	<li><b>WIN-OS/2 en fenêtre</b> : le bureau Windows s'ouvre dans une fenêtre de Presentation Manager (image 8 bits recopiée par <code>GpiDrawBits</code>) ; c'est la <b>session commune</b>, qui reçoit les programmes Windows lancés ensuite. Le menu système de la fenêtre de PM ferme la session, après une confirmation ; <b>Alt+F4</b> est rendu au programme Windows actif.</li>
+	<li><b>WIN-OS/2 plein écran</b> : <code>WINOS2 /FS</code> dans sa propre session du noyau, en VGA 640 × 480 (16 couleurs), avec la souris et le clavier de la session. <b>Ctrl+Échap</b> revient au bureau ; la session paraît dans la <b>Liste des fenêtres</b> sous le nom « WIN-OS/2 (plein écran) » (<b>Corrigé</b> : la liste ne montrait que les sessions plein écran en mode texte), et <b>Alt+Échap</b> fait le tour des sessions.</li>
+	<li><b>Sessions isolées</b> : une session WIN-OS/2 est un processus <code>WINOS2.EXE</code>. Ses programmes partagent sa mémoire, comme sous Windows 3.1 (une tâche Windows est un fil, un verrou donne le multitâche coopératif de Windows 3.1), mais une autre session est un autre processus. Le code 16 bits tourne à l'anneau 3 ; une faute y fait paraître la boîte <b>Erreur d'application</b> et n'arrête que la tâche fautive : la session, les autres sessions et le bureau continuent.</li>
+	<li><b>Lancement</b> : un programme Windows (un <code>.EXE</code> au format NE de Windows) lancé de CMD.EXE, de l'Explorateur ou du bureau est confié par le noyau à <code>WINOS2.EXE</code> (partie 13g). Ligne de commande : <code>WINOS2 [/FS] [/SEP] [/TEST] [PROG.EXE [arguments]]</code> ; sans <b>/SEP</b>, le programme va dans la session commune si elle existe ; <b>/SEP</b> ouvre toujours une <b>session distincte</b> (titre « WIN-OS/2 (session distincte) ») ; <b>/TEST</b> écrit un journal sur COM1.</li>
+	<li><b>Fonctions de Windows</b> : modules KERNEL (≈ 157 fonctions), USER (≈ 297), GDI (≈ 169), KEYBOARD, SOUND, SYSTEM, WIN87EM, COMMDLG, SHELL, TOOLHELP, VER, LZEXPAND et MMSYSTEM (surtout des souches), appelés par module et ordinal : ressources NE, tas global et local, sélecteurs, rappels, messages, minuteries, presse-papiers, fichiers (INT 21h, DOS3Call), fichiers INI, MDI, boîtes de dialogue et contrôles BUTTON, EDIT, LISTBOX, COMBOBOX, STATIC et SCROLLBAR.</li>
+	<li><b>Gestionnaire de programmes</b> (menus Fichier, Options, Fenêtre, Aide) : groupes <b>Principal</b> (Gestionnaire de fichiers, Liste des tâches, Exécuter..., Lisez-moi WIN-OS/2), <b>Accessoires</b> (Bloc-notes, Horloge, Calculatrice), <b>Jeux</b> (Taquin) et <b>Applications</b> (programmes NE trouvés dans <code>C:\WINOS2</code> et <code>C:\</code>) ; les éléments ajoutés sont gardés dans <code>C:\WINOS2\PROGMAN.INI</code>. Ces programmes sont des fenêtres écrites en Pascal, à l'apparence de Windows 3.1 et en français.</li>
+	<li><b>Liste des tâches</b> (double clic sur le fond du bureau Windows) : Basculer vers, Fin de tâche, Cascade, Mosaïque, Réorganiser.</li>
+	<li><b>Limites</b> : pas d'aide WinHelp ni d'impression ; MMSYSTEM et le son sont surtout des souches ; pas d'OLE ni de DDE avancé ; 16 couleurs en plein écran ; une tâche 16 bits bloquée qui garde le verrou fige sa session (pas les autres) ; sur le CD en direct, C: n'a pas de place libre et l'enregistrement d'un fichier échoue (WIN-OS/2 le signale par une boîte de message).</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : objets WIN-OS/2 plein écran et WIN-OS/2 en fenêtre dans le dossier Système OS2-Zero" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_OBJETS.png" />
+<img width="640" height="480" alt="OS2-Zero : WIN-OS/2 en fenêtre : Gestionnaire de programmes, groupe Accessoires et Horloge" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_FENETRE.png" />
+<img width="640" height="480" alt="OS2-Zero : un programme Windows 3.x (NE) dans la session WIN-OS/2 en fenêtre" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_DEMO.png" />
+<img width="640" height="480" alt="OS2-Zero : boîte Erreur d'application de WIN-OS/2 : seule la tâche fautive est arrêtée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_ERREUR.png" />
+<img width="640" height="480" alt="OS2-Zero : Liste des tâches de WIN-OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_TACHES.png" />
+<img width="640" height="480" alt="OS2-Zero : Lisez-moi WIN-OS/2 dans le Bloc-notes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_LISEZMOI.png" />
+<img width="640" height="480" alt="OS2-Zero : Gestionnaire de fichiers de WIN-OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_FICHIERS.png" />
+<img width="640" height="480" alt="OS2-Zero : boîte Quitter Windows de WIN-OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_QUITTER.png" />
+<img width="640" height="480" alt="OS2-Zero : session WIN-OS/2 distincte (WINOS2 /SEP)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_DISTINCTE.png" />
+<img width="640" height="480" alt="OS2-Zero : WIN-OS/2 plein écran : Calculatrice" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_PLEINECRAN.png" />
+<img width="640" height="480" alt="OS2-Zero : WIN-OS/2 plein écran : programme Windows 3.x" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_PLEINECRAN_DEMO.png" />
+<img width="640" height="480" alt="OS2-Zero : Liste des fenêtres du bureau avec la session WIN-OS/2 plein écran" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_LISTE.png" />
+
+<b>Essais</b> (QEMU, 128 Mo) : les deux objets du dossier ouvrent WIN-OS/2 en fenêtre et en plein écran, en même temps ; Ctrl+Échap, puis la Liste des fenêtres, ramène à la session plein écran. Un programme Windows d'essai, compilé pour Windows 3.1 et non livré, a été lancé en fenêtre, en plein écran, par la boîte Exécuter et depuis CMD (deux fois de suite, confié à la session commune) : fenêtre, menus, dessin GDI, minuterie ; sa faute volontaire (faute de page) donne la boîte Erreur d'application et la session continue. Liste des tâches (Fin de tâche), Bloc-notes, Horloge, Calculatrice (1/7 et 12*12 au clavier en plein écran), Gestionnaire de fichiers (394 fichiers de C:\), session distincte fermée sans toucher la session commune, Quitter Windows. Pas encore essayé : un disque dur installé (enregistrement de fichiers).

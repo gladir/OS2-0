@@ -4,6 +4,7 @@ Le dossier **Productivité** du bureau regroupe les applications de bureautique 
 
 - [Productivité : Maximilien CRM, Sample Accounting, Acrodoc, News Master et PresentPoint (APPS)](#productivité--maximilien-crm-sample-accounting-acrodoc-news-master-et-presentpoint-apps)
 - [Bloc-notes (APPS/NOTEPAD.PAS)](#bloc-notes-appsnotepadpas)
+  - [Onglets du Bloc-notes (nouveau)](#onglets-du-bloc-notes-nouveau)
 - [Traducteur de langue (APPS/TRANSLAT.PAS) : ARGOS-TRANSLATE pour le Presentation Manager](#traducteur-de-langue-appstranslatpas--argos-translate-pour-le-presentation-manager)
 - [CorailDRAW (APPS/CORELDRW.PAS) : dessin vectoriel de CloneDRAW pour le Presentation Manager](#coraildraw-appscoreldrwpas--dessin-vectoriel-de-clonedraw-pour-le-presentation-manager)
 - [PhotoEditor (APPS/PSP.PAS) : retouche d'images de CloneDRAW pour le Presentation Manager](#photoeditor-appspsppas--retouche-dimages-de-clonedraw-pour-le-presentation-manager)
@@ -75,6 +76,31 @@ Texte jusqu'à 256 Ko, sélection à la souris ou avec Maj et les flèches, Annu
 <b>Nouveau.</b> Les touches CUA d'OS/2 s'ajoutent à Ctrl+X, Ctrl+C et Ctrl+V : <b>Maj+Suppr</b> coupe, <b>Ctrl+Inser</b> copie, <b>Maj+Inser</b> colle. Le texte copié sur l'hôte VirtualBox, dans une session plein écran ou par <code>xclip</code> de bash se colle dans le Bloc-notes (voir [Presse-papiers du système](Compatibilité-et-virtualisation#presse-papiers-du-système--plein-écran-fenêtre-os2-bash-bloc-notes)).
 
 <img width="640" height="480" alt="OS2-Zero : texte de l'hôte collé dans le Bloc-notes par Maj+Inser" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BLOCNOTES_MAJINSER.png" />
+
+### Onglets du Bloc-notes (nouveau)
+
+Le Bloc-notes ouvre maintenant plusieurs documents dans une même fenêtre, chacun dans son **onglet**. La barre d'onglets est dessinée comme les onglets d'un carnet d'OS/2 (relief gris, coins en biais) ; l'onglet actif est blanc et relié à la page. Chaque onglet montre le nom du fichier (« Sans titre », « Sans titre 2 »... pour un nouveau texte), une `*` si le texte est modifié et une case de fermeture ; des flèches font défiler la barre quand les onglets ne tiennent pas.
+
+<img width="640" height="480" alt="OS2-Zero : Bloc-notes avec quatre onglets et la barre d'état" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NOTEPAD_ONGLETS.png" />
+
+<ul>
+	<li><b>Souris</b> : clic sur un onglet pour l'activer, glisser pour changer l'ordre, case de fermeture (avec la question d'enregistrement si le texte est modifié), double clic dans la zone vide pour un nouvel onglet, bouton 2 pour le menu de l'onglet (Fermer, Fermer les autres, Fermer les onglets à droite, Enregistrer, Copier le chemin, Nouvel onglet).</li>
+	<li><b>Clavier</b> : Ctrl+T (ou Ctrl+N) nouvel onglet, Ctrl+Maj+N nouvelle fenêtre, Ctrl+W ou Ctrl+F4 fermer l'onglet, Ctrl+Tab et Ctrl+Pg.Suiv. onglet suivant, Ctrl+Maj+Tab et Ctrl+Pg.Préc. onglet précédent, Alt+1 à Alt+8 tel onglet, Alt+9 le dernier, Ctrl+Maj+S enregistrer tout.</li>
+	<li><b>Menus</b> : Fichier (Nouvel onglet, Nouvelle fenêtre, Ouvrir, Enregistrer, Enregistrer sous, Enregistrer tout, Fermer l'onglet, sous-menus <b>Encodage</b> : page de codes 850, UTF-8, UTF-8 avec BOM, et <b>Fin de ligne</b> : CR LF, LF (Unix), CR, Quitter) ; nouveau menu <b>Affichage</b> (ouvrir les fichiers dans des onglets ou dans une nouvelle fenêtre, rouvrir les onglets de la session précédente, barre d'état) ; nouveau menu <b>Fenêtre</b> (onglet suivant, précédent, liste numérotée des documents, l'actif coché).</li>
+	<li><b>Chaque onglet garde son état</b> : texte, fichier, encodage, fin de ligne, position du curseur, défilement, annulation, marque de modification. À l'ouverture, l'encodage est reconnu (BOM, UTF-8 valide, sinon page 850) ainsi que la fin de ligne ; un fichier UTF-8 est affiché en page 850 (les guillemets et tirets typographiques deviennent leurs équivalents ASCII, un caractère absent de la page 850 devient « ? », avec un avertissement) et réenregistré dans son encodage.</li>
+	<li><b>Barre d'état</b> (nouvelle) : ligne et colonne, « Onglet n/N », encodage, fin de ligne ; la barre de titre suit l'onglet actif.</li>
+	<li><b>Une seule fenêtre</b> : <code>NOTEPAD fichier</code> (invite de commandes, double clic sur un .TXT du bureau) ajoute le fichier dans un onglet de la fenêtre déjà ouverte (mémoire partagée <code>\SHAREMEM\NOTEPAD.OPN</code> et message à la fenêtre), la remet à l'écran et l'active ; un fichier déjà ouvert active simplement son onglet. <code>NOTEPAD /N</code> force une nouvelle fenêtre. Fermer le dernier onglet laisse un onglet vide « Sans titre » ; Quitter demande l'enregistrement de chaque document modifié.</li>
+	<li><b>Réglages</b> gardés dans OS2.INI (application <code>OS2NOTEPAD</code>) : mode d'ouverture, reprise de la session, barre d'état et liste des onglets.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Bloc-notes, menu de l'onglet (bouton 2)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NOTEPAD_ONGLETS_MENU.png" />
+<img width="640" height="480" alt="OS2-Zero : Bloc-notes, treize onglets et flèches de défilement" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NOTEPAD_ONGLETS_DEFIL.png" />
+<img width="640" height="480" alt="OS2-Zero : Bloc-notes, menu Fenêtre avec la liste des documents" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NOTEPAD_ONGLETS_FENETRE.png" />
+<img width="640" height="480" alt="OS2-Zero : Bloc-notes, sous-menu Encodage" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NOTEPAD_ONGLETS_ENCODAGE.png" />
+
+**Corrigé** dans PMWIN.DLL au passage : Ctrl+Tab arrivait sans touche virtuelle (code étendu 94h) ; il donne maintenant `VK_TAB`, comme Tab, à tous les programmes de PM.
+
+Essais (QEMU) : fichiers en page 850 / CR LF, UTF-8 / LF et UTF-8 avec BOM ouverts et réenregistrés dans leur encodage (tailles vérifiées) ; 13 fichiers envoyés par <code>DETACH NOTEPAD fichier</code> ouverts dans la même fenêtre ; ouverture depuis le bureau avec le Bloc-notes réduit ; Ctrl+Tab, Ctrl+Maj+Tab, Ctrl+Pg.Préc., Alt+2, menu Fenêtre ; Fermer les onglets à droite, case de fermeture d'un onglet modifié, Ctrl+W jusqu'au dernier onglet ; glisser d'un onglet ; reprise des onglets au lancement suivant ; Ctrl+Maj+N. Limite : le noyau ne transmet pas Ctrl+1 à Ctrl+9 (sauf Ctrl+2) à PM, d'où Alt+chiffre.
 
 ## Traducteur de langue (APPS/TRANSLAT.PAS) : ARGOS-TRANSLATE pour le Presentation Manager
 

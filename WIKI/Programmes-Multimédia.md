@@ -7,6 +7,7 @@ Le dossier **Multimédia** regroupe les applications du son et de la vidéo. Les
 - [Convertisseur de format vidéo (APPS/ANYMP4.PAS)](#convertisseur-de-format-vidéo-appsanymp4pas)
 - [Visionneuse vidéo (APPS/VIDPLAY.PAS)](#visionneuse-vidéo-appsvidplaypas)
 - [Compteur de décibels (DBMETER.PAS)](#compteur-de-décibels-dbmeterpas)
+- [Graveur CD/DVD (GRAVEUR.PAS)](#graveur-cddvd-graveurpas)
 
 ## Lecteur MP3 (MP3PLAY.PAS)
 
@@ -248,3 +249,63 @@ Essais dans QEMU :
 	<li>Fichiers du CD-ROM, comparés à ffmpeg (filtre ebur128) : AURORE.MP3 -17,8 LUFS, crête -1,46 dBFS, LRA 1,1 LU (ffmpeg : les mêmes valeurs) ; DEMARRE.WAV -19,6 LUFS (ffmpeg : -19,6), LRA 3,3 LU (ffmpeg : 3,6) ; CLOCHE.WAV, un son de 2 s, -15,2 LUFS (ffmpeg : -17,0 ; une reprise du calcul hors d'OS2-Zero donne -15,24 : l'écart tient sans doute à la façon de compter les blocs incomplets d'un fichier aussi court).</li>
 	<li>Mesure en direct avec la carte AC'97 de QEMU : enregistrement, silence affiché sous -120 dBFS, passage du micro à l'entrée ligne par le menu Mesure. Un sinus de 1 kHz envoyé à l'entrée de la carte émulée est bien mesuré (crête -6,0 dBFS), mais QEMU ne fournit dans cet environnement qu'une partie des échantillons : la justesse du niveau en direct reste à vérifier sur une vraie carte son. <code>MDMINPUT</code> a été essayé sur l'AC'97 et l'ES1370 de QEMU (l'enregistrement avance avec le micro et avec l'entrée ligne).</li>
 </ul>
+
+## Graveur CD/DVD (GRAVEUR.PAS)
+
+
+<b>Nouveau.</b> Le <b>Graveur CD/DVD</b> du dossier <b>Multimédia</b> (icône d'un disque argenté et d'une flamme) fabrique des disques de données et des CD audio, crée et grave des images, copie et efface des disques. Il a l'allure d'OS/2 Warp 3 : menus <b>Fichier</b>, <b>Projet</b>, <b>Graveur</b>, <b>Options</b> et <b>Aide</b> (mnémoniques et raccourcis), boîtes grises, arbre du projet avec ses colonnes, jauge du support (CD 650/700 Mo, DVD 4,7/8,5 Go ou le disque inséré). Tout le programme est dans un seul fichier, <b>GRAVEUR.PAS</b>, compilé par OS2PC. Syntaxe : <code>GRAVEUR [projet.GRV | image.ISO]</code>.
+
+<img width="640" height="480" alt="Graveur CD/DVD : projet de données" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GRAVEUR_DONNEES.png" />
+
+<table>
+	<tr><th>Fonction</th><th>Détails</th></tr>
+	<tr><td>Disque de données</td><td>Image <b>ISO 9660</b> niveau 1 (noms 8.3 calculés et rendus uniques) avec un second arbre <b>Joliet</b> (noms longs de 64 caractères) ; disque amorçable <b>El Torito</b> sans émulation (comme le CD d'OS2-Zero) ou en émulation de disquette 1,2, 1,44 ou 2,88 Mo ; nom du volume, éditeur, préparateur (Projet - Propriétés). Projets enregistrés dans des fichiers texte <b>.GRV</b>.</td></tr>
+	<tr><td>CD audio</td><td>Pistes <b>WAV</b> PCM : le format du CD (44,1 kHz, 16 bits, stéréo) est copié tel quel, les autres WAV PCM sont convertis à la volée (marqués *) ; les WAV compressés sont refusés avec la raison. Ordre des pistes (Monter, Descendre), pauses de 2 s, image <b>BIN/CUE</b>.</td></tr>
+	<tr><td>Travaux</td><td>Créer une image ISO ou BIN/CUE, graver le projet (l'image est fabriquée en flux, sans fichier temporaire) ou une image ISO, copier un disque (dans un .ISO, puis le graver si demandé, ou directement d'un lecteur à un autre), effacer un disque réinscriptible (rapide ou complet), informations sur le disque et le graveur, éjecter ou recharger. Options : simulation, vérification après gravure, finalisation, éjection, méthode Auto/DAO/TAO, vitesse.</td></tr>
+	<tr><td>Fenêtre de progression</td><td>Étapes cochées, barres de l'étape et de l'ensemble, débit, temps écoulé et restant, tampon du graveur, journal, bouton Annuler (le fichier partiel est supprimé). Le travail se fait dans un fil (<code>DosCreateThread</code>) : le bureau reste libre.</td></tr>
+	<tr><td>Lecteurs</td><td>Lecteurs ATAPI en IDE (PIO) et en SATA AHCI. Les erreurs du lecteur (clé, ASC, ASCQ) sont traduites en français. Le lecteur qui porte le CD du système n'est pas pris comme graveur.</td></tr>
+</table>
+
+<b>Noyau.</b> Le Graveur parle au lecteur en commandes <b>MMC</b> (READ DISC INFORMATION, READ TOC, GET CONFIGURATION, WRITE, SEND CUE SHEET, BLANK, CLOSE SESSION...) par deux nouvelles opérations de <code>KrnDiskCtl</code> : <b>23</b> (liste et description des lecteurs ATAPI : <code>p1 = -1</code> rend 4D4D4300h + leur nombre) et <b>24</b> (une commande ATAPI de 12 octets au lecteur <code>p1</code>, avec ses données, son sens et l'état de détection du lecteur). Sans ces opérations (noyau plus ancien), le programme le dit et garde la création des images.
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MULTIMEDIA_GRAVEUR.png" width="400" alt="Dossier Multimédia"><br><i>L'objet Graveur CD/DVD dans le dossier Multimédia</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GRAVEUR.png" width="400" alt="Graveur CD/DVD"><br><i>Au démarrage : nouveau disque de données</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GRAVEUR_PROPRIETES.png" width="400" alt="Propriétés du disque"><br><i>Propriétés du disque : Joliet, El Torito</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GRAVEUR_IMAGE.png" width="400" alt="Création de l'image ISO"><br><i>Création de l'image ISO : fenêtre de progression</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GRAVEUR_AUDIO.png" width="400" alt="CD audio"><br><i>CD audio : pistes WAV (piste convertie marquée *)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GRAVEUR_BINCUE.png" width="400" alt="Image BIN/CUE"><br><i>Image BIN/CUE du CD audio</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GRAVEUR_GRAVER.png" width="400" alt="Boîte Graver"><br><i>Boîte Graver : graveur, vitesse, méthode, options</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GRAVEUR_SIMULATION.png" width="400" alt="Simulation refusée"><br><i>Simulation dans QEMU : le CD-ROM n'est pas inscriptible</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GRAVEUR_INFOS.png" width="400" alt="Informations"><br><i>Informations sur le disque et le graveur (IDE)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GRAVEUR_INFOS_SATA.png" width="400" alt="Informations SATA"><br><i>Le même lecteur en SATA AHCI</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GRAVEUR_COPIE.png" width="400" alt="Copier un disque"><br><i>Copier un disque : dans un fichier .ISO ou vers un graveur</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GRAVEUR_COPIE_SATA.png" width="400" alt="Copie en cours"><br><i>Copie d'un disque (lecteur SATA) vers COPIE.ISO</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GRAVEUR_EFFACER.png" width="400" alt="Effacer un disque"><br><i>Effacer un disque réinscriptible</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GRAVEUR_MENU_GRAVEUR.png" width="400" alt="Menu Graveur"><br><i>Le menu Graveur</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GRAVEUR_OPTIONS.png" width="400" alt="Menu Options"><br><i>Le menu Options</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GRAVEUR_AIDE.png" width="400" alt="Aide"><br><i>Aide générale</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GRAVEUR_APROPOS.png" width="400" alt="Informations sur le produit"><br><i>Informations sur le produit</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITEC_VUE6_MMC.png" width="400" alt="Architecture, schéma 6"><br><i>Application Architecture : commandes MMC 23/24 du noyau</i></td>
+	</tr>
+</table>
+
+Essais faits dans QEMU : les images ISO produites sont lues par <code>isoinfo</code> et <code>xorriso</code> (ISO 9660 et Joliet corrects, « good »), les fichiers extraits sont identiques aux sources (dont un fichier de 60 Mo et un nom long) ; une ISO de tout C:\ avec OS2BOOT démarre OS2-Zero ; les images BIN/CUE ont les bonnes pistes (conversion 22,05 kHz 8 bits mono vérifiée) ; la copie d'un disque (lecteur IDE maître, IDE esclave, SATA AHCI) donne une image identique à l'original ; projets .GRV enregistrés et rouverts (1 053 fichiers). Limites : <b>aucune gravure réelle n'a été essayée</b> — QEMU n'émule pas de graveur (il refuse WRITE, BLANK, SEND CUE SHEET, CLOSE SESSION) ; les chemins de gravure, d'effacement et des DVD inscriptibles sont écrits d'après la norme MMC mais restent à essayer sur un vrai graveur (VirtualBox en mode passthrough ou un PC). Le texte de la fenêtre de progression est parfois rogné un instant (il se répare en 2 s au plus).
+
