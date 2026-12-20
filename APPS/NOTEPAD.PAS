@@ -79,6 +79,57 @@
   l'enregistrement. La fin de ligne (CR LF, LF ou CR) est reconnue a
   l'ouverture et gardee a l'enregistrement. Fichier - Encodage et
   Fichier - Fin de ligne les changent.
+  Page de codes 437 (Fichier - Encodage - Page de codes 437, barre
+  d'etat "Page 437") : le jeu de l'IBM PC d'origine. A la lecture,
+  chaque octet passe par Unicode (table Cp437U) vers la page 850 ; ce
+  qui n'existe pas dans la page 850 (lettres grecques, traits mixtes
+  simple/double comme les coins B5-B8 et C6-D8) devient ? avec
+  l'avertissement habituel. A l'enregistrement, la page 850 est
+  reconvertie (table To437 calculee au demarrage), ? pour ce qui manque
+  a la page 437 (avec un avertissement). Reconnaissance : un fichier qui
+  n'est pas UTF-8 est lu en page 437 si ses octets B5-B8, BD, BE, C6,
+  C7, CF-D8 (traits dans la page 437, lettres dans la page 850) touchent
+  plus souvent un trait (B0-DF) qu'une lettre ASCII. Fichier -
+  Encodage - Relire avec (page 850, page 437, UTF-8) relit le fichier
+  en imposant l'encodage (ForceEnc), quand la reconnaissance se trompe ;
+  les autres choix du menu Encodage changent seulement l'encodage de
+  l'enregistrement, comme avant.
+  Menu Edition (sous-menus en cascade, comme le menu Edition de
+  Notepad++) et menu contextuel de la zone d'edition (bouton 2 :
+  Annuler, Couper, Copier, Coller, Supprimer, Selectionner tout,
+  MAJUSCULE/minuscule, Ligne, Indentation ; sans selection sous le
+  pointeur, le curseur va d'abord au point du clic) :
+   - Indentation : Augmenter (Tab sur une selection de plusieurs lignes)
+     et Diminuer (Maj+Tab) ; l'unite est une tabulation si le document
+     indente deja ainsi, sinon TabSz (4) espaces ; Diminuer enleve une
+     tabulation ou jusqu'a 4 espaces ;
+   - MAJUSCULE/minuscule : MAJUSCULES (Ctrl+Maj+U), minuscules
+     (Ctrl+U), Premiere Lettre En Majuscule, Premiere lettre de la
+     phrase, Inverser la casse, Casse aleatoire ; sur la selection, ou
+     sur le mot sous le curseur ; lettres accentuees de la page 850
+     comprises (tables Up850 / Lo850 tirees de Cp850U) ;
+   - Ligne : Dupliquer (Ctrl+D), Supprimer les lignes en double (table
+     de hachage, la premiere reste), les doubles consecutifs, Separer
+     (coupe aux blancs a la largeur de la fenetre), Joindre (Ctrl+J ;
+     sans selection : la ligne et la suivante), Deplacer vers le haut
+     ou le bas (Ctrl+Maj+Haut/Bas), Enlever les lignes vides (avec ou
+     sans blancs), Inserer une ligne vide avant ou apres, Inverser
+     l'ordre, Trier aleatoirement, et Trier les lignes : ordre
+     lexicographique (avec ou sans la casse), d'entier, decimal (virgule
+     ou point), croissant ou decroissant. Tri stable par fusion ; les
+     nombres sont compares chiffre par chiffre (pas de virgule
+     flottante), les lignes sans nombre viennent en tete ;
+   - Commentaire : Commenter/Decommenter (Ctrl+Q), Commenter,
+     Decommenter ; le prefixe suit l'extension (// pour .PAS, .C...,
+     REM pour .CMD, .BAT, .SYS, ; pour .INI, .ASM, # par defaut...) ;
+   - Traitement des espacements : blancs en fin, en debut, aux deux ;
+     tabulations en espaces, espaces en tabulations (debut ou tout).
+  Les operations de lignes et d'espacements portent sur les lignes de
+  la selection, ou sur tout le document sans selection (la ligne
+  courante pour Dupliquer, Deplacer, Indentation, Commentaire). Le
+  resultat est construit dans WorkB puis remplace la region d'un coup
+  (ToolStore, apres Snap) : Annuler (Ctrl+Z) defait chaque operation.
+  Les fins de ligne se convertissent par Fichier - Fin de ligne.
   Instance unique : NOTEPAD fichier lance pendant qu'un Bloc-notes est
   ouvert (Explorateur, bureau, ligne de commande) cherche la fenetre
   cliente de classe OS2NOTEPAD (WinBeginEnumWindows, WinWindowFromID
@@ -98,7 +149,8 @@
   Raccourcis : Ctrl+N, Ctrl+T, Ctrl+O, Ctrl+S, Ctrl+Maj+S, Ctrl+W,
   Ctrl+F4, Ctrl+Tab, Ctrl+PgDn, Ctrl+PgUp, Alt+1..9, Ctrl+Z, Ctrl+X,
   Ctrl+C, Ctrl+V (et Maj+Suppr, Ctrl+Inser, Maj+Inser, les touches CUA
-  d'OS/2), Ctrl+A, Ctrl+F, F3, F5, Suppr ; NOTEPAD fichier ouvre un
+  d'OS/2), Ctrl+A, Ctrl+F, F3, F5, Suppr, Ctrl+D, Ctrl+J, Ctrl+U,
+  Ctrl+Maj+U, Ctrl+Q, Ctrl+Maj+Haut/Bas, Tab/Maj+Tab ; NOTEPAD fichier ouvre un
   fichier, NOTEPAD /N fichier dans une nouvelle fenetre.
   L'interface suit la variable LANGUAGE de CONFIG.SYS (FR, EN, GR, IT,
   SP). }
@@ -153,6 +205,19 @@ Const
   idWindow = 160; idNextTab = 161; idPrevTab = 162;
   idCtxClose = 170; idCtxOthers = 171; idCtxRight = 172; idCtxSave = 173; idCtxPath = 174;
   idWin0 = 200;
+  { menu Edition : Indentation, MAJUSCULE/minuscule, Ligne, Trier,
+    Commentaire, Traitement des espacements (sous-menus en cascade, aussi
+    dans le menu contextuel de la zone d'edition) }
+  idEnc3 = 144;
+  idRelM = 179; idRel0 = 180;            { Relire avec : 180 + ENC_* }
+  idIndM = 300; idIndInc = 301; idIndDec = 302;
+  idCaseM = 310; idUpper = 311; idLower = 312; idTitle = 313; idSentence = 314; idInvCase = 315; idRndCase = 316;
+  idLineM = 320; idDupLine = 321; idDelDup = 322; idDelDupC = 323; idSplit = 324; idJoin = 325;
+  idMoveUp = 326; idMoveDn = 327; idDelEmpty = 328; idDelBlank = 329; idInsAbove = 330; idInsBelow = 331;
+  idReverse = 332; idShuffle = 333;
+  idSortM = 340; idSort0 = 341;          { 341-345 croissant, 346-350 decroissant }
+  idComM = 360; idComTog = 361; idComAdd = 362; idComDel = 363;
+  idBlankM = 370; idTrimR = 371; idTrimL = 372; idTrimB = 373; idTab2Sp = 374; idSp2TabL = 375; idSp2TabA = 376;
   { boites de dialogue }
   ID_OK = 1; ID_CANCEL = 2; ID_EF = 20; ID_LIST = 21; ID_CASE = 22;
   NoteMax = 262144;
@@ -165,7 +230,8 @@ Const
   ShName = '\SHAREMEM\NOTEPAD.OPN';
   CfgApp = 'OS2NOTEPAD';
   { encodages et fins de ligne }
-  ENC_850 = 0; ENC_UTF8 = 1; ENC_BOM = 2;
+  ENC_850 = 0; ENC_UTF8 = 1; ENC_BOM = 2; ENC_437 = 3;
+  TabSz = 4;               { largeur d'une tabulation (conversions, indentation) }
   EOL_CRLF = 0; EOL_LF = 1; EOL_CR = 2;
   { page de codes 850 -> Unicode (80h a FFh) }
   Cp850U : Array[0..127] Of LongInt = (
@@ -177,12 +243,24 @@ Const
     $00F0, $00D0, $00CA, $00CB, $00C8, $0131, $00CD, $00CE, $00CF, $2518, $250C, $2588, $2584, $00A6, $00CC, $2580,
     $00D3, $00DF, $00D4, $00D2, $00F5, $00D5, $00B5, $00FE, $00DE, $00DA, $00DB, $00D9, $00FD, $00DD, $00AF, $00B4,
     $00AD, $00B1, $2017, $00BE, $00B6, $00A7, $00F7, $00B8, $00B0, $00A8, $00B7, $00B9, $00B3, $00B2, $25A0, $00A0);
+  { page de codes 437 (IBM PC d'origine) -> Unicode (80h a FFh) }
+  Cp437U : Array[0..127] Of LongInt = (
+    $00C7, $00FC, $00E9, $00E2, $00E4, $00E0, $00E5, $00E7, $00EA, $00EB, $00E8, $00EF, $00EE, $00EC, $00C4, $00C5,
+    $00C9, $00E6, $00C6, $00F4, $00F6, $00F2, $00FB, $00F9, $00FF, $00D6, $00DC, $00A2, $00A3, $00A5, $20A7, $0192,
+    $00E1, $00ED, $00F3, $00FA, $00F1, $00D1, $00AA, $00BA, $00BF, $2310, $00AC, $00BD, $00BC, $00A1, $00AB, $00BB,
+    $2591, $2592, $2593, $2502, $2524, $2561, $2562, $2556, $2555, $2563, $2551, $2557, $255D, $255C, $255B, $2510,
+    $2514, $2534, $252C, $251C, $2500, $253C, $255E, $255F, $255A, $2554, $2569, $2566, $2560, $2550, $256C, $2567,
+    $2568, $2564, $2565, $2559, $2558, $2552, $2553, $256B, $256A, $2518, $250C, $2588, $2584, $258C, $2590, $2580,
+    $03B1, $00DF, $0393, $03C0, $03A3, $03C3, $00B5, $03C4, $03A6, $0398, $03A9, $03B4, $221E, $03C6, $03B5, $2229,
+    $2261, $00B1, $2265, $2264, $2320, $2321, $00F7, $2248, $00B0, $2219, $00B7, $221A, $207F, $00B2, $25A0, $00A0);
 
 Type
   PByte = ^Byte;
   PLong = ^LongInt;
   TBytes = Array[0..NoteMax + 15] Of Byte;
   PBytes = ^TBytes;
+  TLongs = Array[0..NoteMax + 1] Of LongInt;
+  PLongs = ^TLongs;
   { etat d'un onglet ; pour l'onglet actif, le texte et l'etat d'edition
     sont dans les variables globales (Buf, Len, Cur...), seuls Enc, Eol
     et UNum servent }
@@ -263,7 +341,7 @@ Function DosExecPgm(PObj, CbObj, Flags, PArg, PEnv, PRes, PName : LongInt) : Lon
 Var
   Hab, Hmq, Frame, Client, MenuHw, Lang, Dummy : LongInt;
   NameZ, NameZ2, NameZ3, TxtBuf : Array[0..511] Of Byte;
-  MenuT : Array[0..4095] Of Byte;
+  MenuT : Array[0..16383] Of Byte;
   MenuLen : LongInt;
   Qmsg : Array[0..7] Of LongInt;
   { texte : Buf[0..Len-1], CR seul ; Cur curseur ; Sel ancre (-1 : aucune) ;
@@ -305,6 +383,18 @@ Var
   NPend, ModalDepth : LongInt;
   { lecture des fichiers }
   LdCR, LdLossy : Boolean;
+  ForceEnc : LongInt;      { Relire avec : encodage impose (-1 : reconnu) }
+  { outils du menu Edition : WorkB recoit le texte transforme ; LS
+    debut de chaque ligne de la region (dans Buf), LIx et LTm listes de
+    lignes (ordre de sortie, tri) ; ON longueur ecrite dans WorkB }
+  WorkB : PBytes;
+  LS, LIx, LTm : PLongs;
+  LN, LCap, ON : LongInt;
+  SortMode : LongInt;
+  SortDesc : Boolean;
+  { casse de la page 850, page 850 -> page 437 (0 : absent) }
+  Up850, Lo850 : Array[0..255] Of Byte;
+  To437 : Array[0..127] Of Byte;
 
 { ------------------------------------------------------- utilitaires }
 
@@ -653,6 +743,7 @@ Function EncName(E : LongInt) : String;
 Begin
   Case E Of
     ENC_UTF8 : EncName := 'UTF-8';
+    ENC_437 : EncName := L('Page 437', 'Code page 437', 'Codepage 437', 'Codici 437', 'P'#160'gina 437');
     ENC_BOM : EncName := L('UTF-8 avec BOM', 'UTF-8 with BOM', 'UTF-8 mit BOM', 'UTF-8 con BOM', 'UTF-8 con BOM');
   Else
     EncName := L('Page 850', 'Code page 850', 'Codepage 850', 'Codici 850', 'P'#160'gina 850');
@@ -864,6 +955,843 @@ Begin
   Dummy := WinCloseClipbrd(Hab);
 End;
 
+{ ------------------------------------------- outils du menu Edition }
+
+{ Indentation, MAJUSCULE/minuscule, Ligne (et Trier), Commentaire et
+  Traitement des espacements, comme le menu Edition de Notepad++. Les
+  operations de lignes portent sur les lignes touchees par la selection,
+  ou sur tout le document sans selection ; la casse porte sur la
+  selection, ou sur le mot sous le curseur. Le texte transforme est
+  ecrit dans WorkB puis remplace la region de Buf en une fois
+  (ToolStore) : Snap le garde pour Annuler, qui defait donc chaque
+  operation d'un coup. }
+
+Function HasSel : Boolean;
+Begin
+  HasSel := (Sel >= 0) And (Sel <> Cur);
+End;
+
+{ casse de la page 850 : tables tirees de Cp850U (minuscule latine
+  U+00E0..U+00FE <-> majuscule U+00C0..U+00DE) }
+Procedure CaseInit;
+Var K, J, U : LongInt;
+Begin
+  For K := 0 To 255 Do Begin Up850[K] := K; Lo850[K] := K; End;
+  For K := Ord('a') To Ord('z') Do Begin Up850[K] := K - 32; Lo850[K - 32] := K; End;
+  For K := 0 To 127 Do
+  Begin
+    U := Cp850U[K];
+    If (U >= $E0) And (U <= $FE) And (U <> $F7) Then
+      For J := 0 To 127 Do
+        If Cp850U[J] = U - $20 Then
+        Begin
+          Up850[K + 128] := J + 128;
+          Lo850[J + 128] := K + 128;
+        End;
+  End;
+  { page 850 -> page 437 }
+  For K := 0 To 127 Do
+  Begin
+    To437[K] := 0;
+    For J := 127 DownTo 0 Do
+      If Cp437U[J] = Cp850U[K] Then To437[K] := J + 128;
+  End;
+End;
+
+Function IsLetter(C : LongInt) : Boolean;
+Begin
+  IsLetter := (Up850[C] <> C) Or (Lo850[C] <> C) Or (C = $E1) Or (C = $98);
+End;
+
+Function IsDigit(C : LongInt) : Boolean;
+Begin
+  IsDigit := (C >= 48) And (C <= 57);
+End;
+
+Function IsBlank(C : LongInt) : Boolean;
+Begin
+  IsBlank := (C = 32) Or (C = 9);
+End;
+
+Procedure ToolFree;
+Begin
+  If LS <> Nil Then FreeMem(LS, LCap * 4);
+  If LIx <> Nil Then FreeMem(LIx, LCap * 4);
+  If LTm <> Nil Then FreeMem(LTm, LCap * 4);
+  LS := Nil; LIx := Nil; LTm := Nil; LCap := 0; LN := 0;
+End;
+
+{ lignes de Buf[A..E) : LS^[I] debut de la ligne I, LS^[LN] = E + 1 }
+Function ToolLoad(A, E : LongInt) : Boolean;
+Var I, N : LongInt;
+Begin
+  ToolFree;
+  ToolLoad := False;
+  N := 1;
+  For I := A To E - 1 Do If Buf^[I] = 13 Then Inc(N);
+  LCap := N + 2;
+  GetMem(LS, LCap * 4); GetMem(LIx, LCap * 4); GetMem(LTm, LCap * 4);
+  If (LS = Nil) Or (LIx = Nil) Or (LTm = Nil) Then
+  Begin
+    If LS <> Nil Then FreeMem(LS, LCap * 4);
+    If LIx <> Nil Then FreeMem(LIx, LCap * 4);
+    If LTm <> Nil Then FreeMem(LTm, LCap * 4);
+    LS := Nil; LIx := Nil; LTm := Nil; LCap := 0;
+    Dummy := WinAlarm(HWND_DESKTOP, 2);
+    Exit;
+  End;
+  LN := 0; LS^[0] := A;
+  For I := A To E - 1 Do
+    If Buf^[I] = 13 Then
+    Begin
+      Inc(LN); LS^[LN] := I + 1;
+    End;
+  Inc(LN); LS^[LN] := E + 1;
+  For I := 0 To LN - 1 Do LIx^[I] := I;
+  ON := 0;
+  ToolLoad := True;
+End;
+
+Function LLen(I : LongInt) : LongInt;
+Begin
+  LLen := LS^[I + 1] - LS^[I] - 1;
+End;
+
+Procedure OB(C : LongInt);
+Begin
+  If ON < NoteMax Then WorkB^[ON] := C;
+  Inc(ON);
+End;
+
+{ morceau Buf[P..P+N) }
+Procedure OSpan(P, N : LongInt);
+Begin
+  If N <= 0 Then Exit;
+  If ON + N <= NoteMax Then Move(Buf^[P], WorkB^[ON], N);
+  ON := ON + N;
+End;
+
+Procedure OLine(I : LongInt);
+Begin
+  OSpan(LS^[I], LLen(I));
+End;
+
+{ les Cnt lignes de LIx, separees par CR }
+Procedure OList(Cnt : LongInt);
+Var K : LongInt;
+Begin
+  For K := 0 To Cnt - 1 Do
+  Begin
+    If K > 0 Then OB(13);
+    OLine(LIx^[K]);
+  End;
+End;
+
+{ Buf[A..E) devient WorkB[0..ON) ; False si rien ne change ou si le
+  texte deborderait (bip) }
+Function ToolStore(A, E : LongInt) : Boolean;
+Var I : LongInt; Same : Boolean;
+Begin
+  ToolStore := False;
+  If (ON > NoteMax) Or (Len - (E - A) + ON > NoteMax) Then
+  Begin
+    Dummy := WinAlarm(HWND_DESKTOP, 2);
+    Exit;
+  End;
+  If ON = E - A Then
+  Begin
+    Same := True;
+    For I := 0 To ON - 1 Do
+      If WorkB^[I] <> Buf^[A + I] Then Begin Same := False; Break; End;
+    If Same Then Exit;
+  End;
+  Group := False; Snap;
+  If ON <> E - A Then Move(Buf^[E], Buf^[A + ON], Len - E);
+  Len := Len + ON - (E - A);
+  If ON > 0 Then Move(WorkB^, Buf^[A], ON);
+  Dirty := True; Group := False;
+  ToolStore := True;
+End;
+
+{ lignes touchees par la selection : Buf[A..E) (une selection qui finit
+  au debut d'une ligne ne prend pas cette ligne) }
+Procedure SelLines(Var A, E : LongInt);
+Var SA, SB : LongInt;
+Begin
+  SelRange(SA, SB);
+  A := LineStart(SA);
+  If (SB > SA) And (Buf^[SB - 1] = 13) Then E := SB - 1 Else E := LineEnd(SB);
+  If E < A Then E := A;
+End;
+
+{ region d'une operation : la selection, sinon tout le document (sans
+  la ligne vide qui suit un CR final), ou la ligne courante (Doc faux) }
+Procedure Region(Doc : Boolean; Var A, E : LongInt);
+Begin
+  If HasSel Then SelLines(A, E)
+  Else If Doc Then
+  Begin
+    A := 0; E := Len;
+    If (Len > 0) And (Buf^[Len - 1] = 13) Then E := Len - 1;
+  End
+  Else
+  Begin
+    A := LineStart(Cur); E := LineEnd(Cur);
+  End;
+End;
+
+{ fin de l'operation : la region transformee reste selectionnee s'il y
+  avait une selection, sinon le curseur va en NewCur }
+Procedure ToolDone(WasSel : Boolean; A, NewCur : LongInt);
+Begin
+  If WasSel Then
+  Begin
+    Sel := A; Cur := A + ON;
+    If Cur = Sel Then Sel := -1;
+  End
+  Else
+  Begin
+    Sel := -1;
+    Cur := MaxL(0, MinL(NewCur, Len));
+  End;
+End;
+
+{ ----- comparaison des lignes (tri, doublons) }
+
+Function LineEq(I, J : LongInt) : Boolean;
+Var K, N, P, Q : LongInt;
+Begin
+  LineEq := False;
+  N := LLen(I);
+  If N <> LLen(J) Then Exit;
+  P := LS^[I]; Q := LS^[J];
+  For K := 0 To N - 1 Do If Buf^[P + K] <> Buf^[Q + K] Then Exit;
+  LineEq := True;
+End;
+
+Function LineHash(I : LongInt) : LongInt;
+Var K, H : LongInt;
+Begin
+  H := 5381;
+  For K := LS^[I] To LS^[I + 1] - 2 Do
+    H := ((H Shl 5) Xor ((H Shr 26) And 31) Xor Buf^[K]) And $7FFFFFFF;
+  LineHash := H;
+End;
+
+{ nombre en tete de la ligne I (blancs, signe, chiffres, separateur
+  decimal Dec, 0 : entier) ; IP/IL partie entiere sans les zeros de
+  tete, FP/FL decimales sans les zeros de fin ; False : pas de nombre }
+Function NumOf(I, Dec : LongInt; Var Neg : Boolean; Var IP, IL, FP, FL : LongInt) : Boolean;
+Var P, E : LongInt; Ok : Boolean;
+Begin
+  P := LS^[I]; E := LS^[I + 1] - 1;
+  While (P < E) And IsBlank(Buf^[P]) Do Inc(P);
+  Neg := False;
+  If (P < E) And ((Buf^[P] = Ord('-')) Or (Buf^[P] = Ord('+'))) Then
+  Begin
+    Neg := Buf^[P] = Ord('-');
+    Inc(P);
+  End;
+  Ok := False;
+  While (P < E) And (Buf^[P] = Ord('0')) Do Begin Inc(P); Ok := True; End;
+  IP := P;
+  While (P < E) And IsDigit(Buf^[P]) Do Begin Inc(P); Ok := True; End;
+  IL := P - IP;
+  FP := P; FL := 0;
+  If (Dec <> 0) And (P + 1 < E) And (Buf^[P] = Dec) And IsDigit(Buf^[P + 1]) Then
+  Begin
+    Inc(P); FP := P;
+    While (P < E) And IsDigit(Buf^[P]) Do Inc(P);
+    FL := P - FP;
+    While (FL > 0) And (Buf^[FP + FL - 1] = Ord('0')) Do Dec(FL);
+    Ok := True;
+  End;
+  If (IL = 0) And (FL = 0) Then Neg := False;
+  NumOf := Ok;
+End;
+
+Function NumCmp(I, J, Dec : LongInt) : LongInt;
+Var NI, NJ, OI, OJ : Boolean; IPi, ILi, FPi, FLi, IPj, ILj, FPj, FLj, K, R, A, B : LongInt;
+Begin
+  OI := NumOf(I, Dec, NI, IPi, ILi, FPi, FLi);
+  OJ := NumOf(J, Dec, NJ, IPj, ILj, FPj, FLj);
+  NumCmp := 0;
+  If Not OI Or Not OJ Then
+  Begin
+    { lignes sans nombre : avant les nombres }
+    If OI Then NumCmp := 1 Else If OJ Then NumCmp := -1;
+    Exit;
+  End;
+  If NI <> NJ Then
+  Begin
+    If NI Then NumCmp := -1 Else NumCmp := 1;
+    Exit;
+  End;
+  R := 0;
+  If ILi <> ILj Then
+  Begin
+    If ILi < ILj Then R := -1 Else R := 1;
+  End
+  Else
+  Begin
+    For K := 0 To ILi - 1 Do
+      If Buf^[IPi + K] <> Buf^[IPj + K] Then
+      Begin
+        If Buf^[IPi + K] < Buf^[IPj + K] Then R := -1 Else R := 1;
+        Break;
+      End;
+    If R = 0 Then
+      For K := 0 To MaxL(FLi, FLj) - 1 Do
+      Begin
+        If K < FLi Then A := Buf^[FPi + K] Else A := 48;
+        If K < FLj Then B := Buf^[FPj + K] Else B := 48;
+        If A <> B Then
+        Begin
+          If A < B Then R := -1 Else R := 1;
+          Break;
+        End;
+      End;
+  End;
+  If NI Then R := -R;
+  NumCmp := R;
+End;
+
+Function LineCmp(I, J : LongInt) : LongInt;
+Var K, N, NI, NJ, A, B, R : LongInt;
+Begin
+  Case SortMode Of
+    2 : R := NumCmp(I, J, 0);
+    3 : R := NumCmp(I, J, Ord(','));
+    4 : R := NumCmp(I, J, Ord('.'));
+  Else
+    NI := LLen(I); NJ := LLen(J);
+    N := MinL(NI, NJ);
+    R := 0;
+    For K := 0 To N - 1 Do
+    Begin
+      A := Buf^[LS^[I] + K]; B := Buf^[LS^[J] + K];
+      If SortMode = 1 Then Begin A := Lo850[A]; B := Lo850[B]; End;
+      If A <> B Then
+      Begin
+        If A < B Then R := -1 Else R := 1;
+        Break;
+      End;
+    End;
+    If R = 0 Then
+      If NI < NJ Then R := -1 Else If NI > NJ Then R := 1;
+  End;
+  If SortDesc Then R := -R;
+  LineCmp := R;
+End;
+
+{ tri stable (fusion de bas en haut) de LIx^[0..N) }
+Procedure SortIx(N : LongInt);
+Var W, Lo, Mi, Hi, I, J, K : LongInt; T : PLongs;
+Begin
+  W := 1;
+  While W < N Do
+  Begin
+    Lo := 0;
+    While Lo < N Do
+    Begin
+      Mi := MinL(Lo + W, N); Hi := MinL(Lo + 2 * W, N);
+      I := Lo; J := Mi; K := Lo;
+      While (I < Mi) And (J < Hi) Do
+      Begin
+        If LineCmp(LIx^[I], LIx^[J]) <= 0 Then Begin LTm^[K] := LIx^[I]; Inc(I); End
+        Else Begin LTm^[K] := LIx^[J]; Inc(J); End;
+        Inc(K);
+      End;
+      While I < Mi Do Begin LTm^[K] := LIx^[I]; Inc(I); Inc(K); End;
+      While J < Hi Do Begin LTm^[K] := LIx^[J]; Inc(J); Inc(K); End;
+      Lo := Hi;
+    End;
+    T := LIx; LIx := LTm; LTm := T;
+    W := W * 2;
+  End;
+End;
+
+{ ----- operations sur les lignes de la region (selection ou document) }
+
+{ idDelDup, idDelDupC, idDelEmpty, idDelBlank, idReverse, idShuffle,
+  idSort0.. : liste de lignes a ecrire }
+Procedure LinesOp(Op : LongInt);
+Var A, E, OldCur, Cnt, I, J, K, T, HSz, H : LongInt; WasSel, Keep : Boolean; Ht : PLongs;
+Begin
+  WasSel := HasSel; OldCur := Cur;
+  Region(True, A, E);
+  If Not ToolLoad(A, E) Then Exit;
+  Cnt := 0;
+  Case Op Of
+    idDelDup :
+    Begin
+      { table de hachage (adressage ouvert) : la premiere ligne reste }
+      HSz := 16;
+      While HSz < LN * 2 Do HSz := HSz * 2;
+      GetMem(Ht, HSz * 4);
+      If Ht = Nil Then Begin ToolFree; Dummy := WinAlarm(HWND_DESKTOP, 2); Exit; End;
+      For K := 0 To HSz - 1 Do Ht^[K] := -1;
+      For I := 0 To LN - 1 Do
+      Begin
+        H := LineHash(I) And (HSz - 1);
+        Keep := True;
+        While Ht^[H] >= 0 Do
+        Begin
+          If LineEq(Ht^[H], I) Then Begin Keep := False; Break; End;
+          H := (H + 1) And (HSz - 1);
+        End;
+        If Keep Then
+        Begin
+          Ht^[H] := I;
+          LIx^[Cnt] := I; Inc(Cnt);
+        End;
+      End;
+      FreeMem(Ht, HSz * 4);
+    End;
+    idDelDupC :
+      For I := 0 To LN - 1 Do
+        If (I = 0) Or Not LineEq(I - 1, I) Then Begin LIx^[Cnt] := I; Inc(Cnt); End;
+    idDelEmpty :
+      For I := 0 To LN - 1 Do
+        If LLen(I) > 0 Then Begin LIx^[Cnt] := I; Inc(Cnt); End;
+    idDelBlank :
+      For I := 0 To LN - 1 Do
+      Begin
+        Keep := False;
+        For J := LS^[I] To LS^[I + 1] - 2 Do
+          If Not IsBlank(Buf^[J]) Then Begin Keep := True; Break; End;
+        If Keep Then Begin LIx^[Cnt] := I; Inc(Cnt); End;
+      End;
+    idReverse :
+    Begin
+      For I := 0 To LN - 1 Do LIx^[I] := LN - 1 - I;
+      Cnt := LN;
+    End;
+    idShuffle :
+    Begin
+      Cnt := LN;
+      For I := LN - 1 DownTo 1 Do
+      Begin
+        J := Random(I + 1);
+        T := LIx^[I]; LIx^[I] := LIx^[J]; LIx^[J] := T;
+      End;
+    End;
+  Else
+    { tris : idSort0 + 0..4 croissant, + 5..9 decroissant }
+    SortMode := (Op - idSort0) Mod 5;
+    SortDesc := Op - idSort0 >= 5;
+    Cnt := LN;
+    SortIx(LN);
+  End;
+  { toutes les lignes enlevees : le saut de ligne qui les suivait aussi }
+  If (Cnt = 0) And (LN > 0) Then
+  Begin
+    If E < Len Then Inc(E) Else If A > 0 Then Dec(A);
+  End;
+  OList(Cnt);
+  If ToolStore(A, E) Then ToolDone(WasSel, A, LineStart(MinL(OldCur, A + ON)))
+  Else If Cnt < LN Then Dummy := WinAlarm(HWND_DESKTOP, 2);
+  ToolFree;
+End;
+
+{ Dupliquer : la ligne courante (ou les lignes de la selection) est
+  recopiee en dessous ; le curseur reste sur l'original }
+Procedure DupLines;
+Var A, E, OS, OC : LongInt;
+Begin
+  OS := Sel; OC := Cur;
+  Region(False, A, E);
+  ON := 0;
+  OSpan(A, E - A); OB(13); OSpan(A, E - A);
+  If ToolStore(A, E) Then Begin Sel := OS; Cur := OC; End;
+End;
+
+{ Deplacer la ligne (ou les lignes de la selection) d'un cran }
+Procedure MoveLines(Down : Boolean);
+Var A, E, A2, E2, D, OS, OC : LongInt; WasSel : Boolean;
+Begin
+  WasSel := HasSel; OS := Sel; OC := Cur;
+  Region(False, A, E);
+  ON := 0;
+  If Not Down Then
+  Begin
+    If A = 0 Then Begin Dummy := WinAlarm(HWND_DESKTOP, 2); Exit; End;
+    A2 := LineStart(A - 1);
+    OSpan(A, E - A); OB(13); OSpan(A2, A - 1 - A2);
+    D := -(A - A2);
+    If Not ToolStore(A2, E) Then Exit;
+  End
+  Else
+  Begin
+    If E >= Len Then Begin Dummy := WinAlarm(HWND_DESKTOP, 2); Exit; End;
+    E2 := LineEnd(E + 1);
+    OSpan(E + 1, E2 - E - 1); OB(13); OSpan(A, E - A);
+    D := E2 - E;
+    If Not ToolStore(A, E2) Then Exit;
+  End;
+  Cur := OC + D;
+  If WasSel Then Sel := OS + D Else Sel := -1;
+End;
+
+{ Inserer une ligne vide avant ou apres la ligne courante }
+Procedure InsBlankLine(After : Boolean);
+Var P : LongInt;
+Begin
+  If Len >= NoteMax Then Begin Dummy := WinAlarm(HWND_DESKTOP, 2); Exit; End;
+  If After Then P := LineEnd(Cur) Else P := LineStart(Cur);
+  Group := False; Snap;
+  Sel := -1; Cur := P;
+  InsertStr(Chr(13));
+  If Not After Then Cur := P;
+  Group := False;
+End;
+
+{ Joindre : les lignes de la selection (sans selection : la ligne
+  courante et la suivante) ; un espace entre deux lignes, les blancs de
+  tete des lignes jointes enleves }
+Procedure JoinLines;
+Var A, E, I, P, Q, J0 : LongInt; WasSel : Boolean;
+Begin
+  WasSel := HasSel;
+  If WasSel Then SelLines(A, E)
+  Else
+  Begin
+    A := LineStart(Cur); E := LineEnd(Cur);
+    If E >= Len Then Begin Dummy := WinAlarm(HWND_DESKTOP, 2); Exit; End;
+    E := LineEnd(E + 1);
+  End;
+  If Not ToolLoad(A, E) Then Exit;
+  OLine(0); J0 := ON;
+  For I := 1 To LN - 1 Do
+  Begin
+    P := LS^[I]; Q := LS^[I + 1] - 1;
+    While (P < Q) And IsBlank(Buf^[P]) Do Inc(P);
+    If P < Q Then
+    Begin
+      If (ON > 0) And Not IsBlank(WorkB^[ON - 1]) Then OB(32);
+      OSpan(P, Q - P);
+    End;
+  End;
+  If ToolStore(A, E) Then ToolDone(WasSel, A, A + J0);
+  ToolFree;
+End;
+
+{ Separer : les lignes plus longues que la largeur de la fenetre sont
+  coupees aux blancs }
+Procedure SplitLines;
+Var A, E, I, P, Q, W, K, B, OldCur : LongInt; WasSel : Boolean;
+Begin
+  WasSel := HasSel; OldCur := Cur;
+  Region(True, A, E);
+  If Not ToolLoad(A, E) Then Exit;
+  W := MaxL(8, Cols - 1);
+  For I := 0 To LN - 1 Do
+  Begin
+    If I > 0 Then OB(13);
+    P := LS^[I]; Q := LS^[I + 1] - 1;
+    While Q - P > W Do
+    Begin
+      { dernier blanc avant la limite, sinon premier apres }
+      B := -1;
+      For K := P + W DownTo P + 1 Do
+        If IsBlank(Buf^[K]) Then Begin B := K; Break; End;
+      If B < 0 Then
+        For K := P + W + 1 To Q - 1 Do
+          If IsBlank(Buf^[K]) Then Begin B := K; Break; End;
+      If B < 0 Then Break;
+      K := B;
+      While (K > P) And IsBlank(Buf^[K - 1]) Do Dec(K);
+      OSpan(P, K - P); OB(13);
+      P := B;
+      While (P < Q) And IsBlank(Buf^[P]) Do Inc(P);
+    End;
+    OSpan(P, Q - P);
+  End;
+  If ToolStore(A, E) Then ToolDone(WasSel, A, LineStart(MinL(OldCur, A + ON)));
+  ToolFree;
+End;
+
+{ ----- indentation }
+
+{ unite d'indentation : une tabulation si le document indente deja par
+  tabulations, sinon TabSz espaces }
+Function IndUnit : String;
+Var P : LongInt; S : String;
+Begin
+  P := 0;
+  While P < Len Do
+  Begin
+    If Buf^[P] = 9 Then Begin IndUnit := Chr(9); Exit; End;
+    If Buf^[P] = 32 Then Break;
+    P := LineEnd(P) + 1;
+  End;
+  S := '';
+  For P := 1 To TabSz Do S := S + ' ';
+  IndUnit := S;
+End;
+
+Procedure Indent(More : Boolean);
+Var A, E, I, P, Q, K, D, OldCur : LongInt; WasSel : Boolean; U : String;
+Begin
+  WasSel := HasSel; OldCur := Cur;
+  Region(False, A, E);
+  If Not ToolLoad(A, E) Then Exit;
+  U := IndUnit; D := 0;
+  For I := 0 To LN - 1 Do
+  Begin
+    If I > 0 Then OB(13);
+    P := LS^[I]; Q := LS^[I + 1] - 1;
+    If More Then
+    Begin
+      If (Q > P) Or (LN = 1) Then
+      Begin
+        For K := 1 To Length(U) Do OB(Ord(U[K]));
+        If I = 0 Then D := Length(U);
+      End;
+    End
+    Else
+    Begin
+      K := 0;
+      If (P < Q) And (Buf^[P] = 9) Then K := 1
+      Else
+        While (K < TabSz) And (P + K < Q) And (Buf^[P + K] = 32) Do Inc(K);
+      P := P + K;
+      If I = 0 Then D := -K;
+    End;
+    OSpan(P, Q - P);
+  End;
+  If ToolStore(A, E) Then ToolDone(WasSel, A, MaxL(A, OldCur + D));
+  ToolFree;
+End;
+
+{ ----- MAJUSCULE/minuscule }
+
+Procedure ChangeCase(Op : LongInt);
+Var A, B, I, C, Prev : LongInt; InWord, Start, WasSel : Boolean;
+Begin
+  WasSel := HasSel;
+  If WasSel Then SelRange(A, B)
+  Else
+  Begin
+    { le mot sous le curseur }
+    A := Cur; B := Cur;
+    While (A > 0) And (IsLetter(Buf^[A - 1]) Or IsDigit(Buf^[A - 1])) Do Dec(A);
+    While (B < Len) And (IsLetter(Buf^[B]) Or IsDigit(Buf^[B])) Do Inc(B);
+  End;
+  If A >= B Then Begin Dummy := WinAlarm(HWND_DESKTOP, 2); Exit; End;
+  ON := 0; InWord := False; Start := True; Prev := 0;
+  If A > 0 Then Prev := Buf^[A - 1];
+  If (Op = idTitle) And (A > 0) Then InWord := IsLetter(Prev) Or IsDigit(Prev);
+  For I := A To B - 1 Do
+  Begin
+    C := Buf^[I];
+    Case Op Of
+      idUpper : C := Up850[C];
+      idLower : C := Lo850[C];
+      idInvCase : If Up850[C] <> C Then C := Up850[C] Else C := Lo850[C];
+      idRndCase : If Random(2) = 0 Then C := Up850[C] Else C := Lo850[C];
+      idTitle :
+        If IsLetter(C) Then
+        Begin
+          If InWord Then C := Lo850[C] Else C := Up850[C];
+          InWord := True;
+        End
+        Else If IsDigit(C) Then InWord := True
+        Else If (C = 39) And InWord And (I + 1 < B) And IsLetter(Buf^[I + 1]) Then InWord := True
+        Else InWord := False;
+      idSentence :
+        If IsLetter(C) Then
+        Begin
+          If Start Then C := Up850[C] Else C := Lo850[C];
+          Start := False;
+        End
+        Else If (C = Ord('.')) Or (C = Ord('!')) Or (C = Ord('?')) Then Start := True
+        Else If IsDigit(C) Then Start := False;
+    End;
+    OB(C);
+  End;
+  If ToolStore(A, B) And Not WasSel Then Sel := -1;
+End;
+
+{ ----- commentaire d'une ligne (selon l'extension du fichier) }
+
+Function ComPrefix : String;
+Var X : String; K : LongInt;
+Begin
+  X := UpStr(NotePath);
+  K := Length(X);
+  While (K > 0) And (X[K] <> '.') And (X[K] <> '\') Do Dec(K);
+  If (K > 0) And (X[K] = '.') Then X := Copy(X, K + 1, 8) Else X := '';
+  If (X = 'CMD') Or (X = 'BAT') Or (X = 'SYS') Then ComPrefix := 'REM'
+  Else If (X = 'INI') Or (X = 'ASM') Or (X = 'INF') Or (X = 'LSP') Or (X = 'SCM') Or (X = 'CLJ') Then ComPrefix := ';'
+  Else If (X = 'SQL') Or (X = 'ADA') Or (X = 'ADB') Or (X = 'LUA') Or (X = 'HS') Then ComPrefix := '--'
+  Else If (X = 'BAS') Or (X = 'VB') Or (X = 'FRM') Then ComPrefix := ''''
+  Else If (X = 'TEX') Or (X = 'STY') Then ComPrefix := '%'
+  Else If (X = 'PY') Or (X = 'SH') Or (X = 'PL') Or (X = 'RB') Or (X = 'MAK') Or (X = 'CONF') Or (X = 'CFG') Or
+          (X = 'YML') Or (X = 'YAML') Or (X = 'TCL') Or (X = 'PS1') Or (X = 'R') Or (X = 'TXT') Or (X = '') Then
+    ComPrefix := '#'
+  Else ComPrefix := '//';
+End;
+
+{ Op : idComTog, idComAdd, idComDel }
+Procedure Comment(Op : LongInt);
+Var A, E, I, P, Q, K, D, OldCur : LongInt; WasSel, All, Add, Has : Boolean; Pf : String;
+
+  Function HasPf(P, Q : LongInt) : Boolean;
+  Var J : LongInt;
+  Begin
+    HasPf := False;
+    If Q - P < Length(Pf) Then Exit;
+    For J := 1 To Length(Pf) Do If Up850[Buf^[P + J - 1]] <> Ord(Pf[J]) Then Exit;
+    HasPf := True;
+  End;
+
+Begin
+  WasSel := HasSel; OldCur := Cur;
+  Region(False, A, E);
+  If Not ToolLoad(A, E) Then Exit;
+  Pf := ComPrefix;
+  All := True; Has := False;
+  For I := 0 To LN - 1 Do
+  Begin
+    P := LS^[I]; Q := LS^[I + 1] - 1;
+    While (P < Q) And IsBlank(Buf^[P]) Do Inc(P);
+    If P < Q Then
+    Begin
+      Has := True;
+      If Not HasPf(P, Q) Then All := False;
+    End;
+  End;
+  Case Op Of
+    idComAdd : Add := True;
+    idComDel : Add := False;
+  Else
+    Add := Not (All And Has);
+  End;
+  D := 0;
+  For I := 0 To LN - 1 Do
+  Begin
+    If I > 0 Then OB(13);
+    P := LS^[I]; Q := LS^[I + 1] - 1;
+    K := P;
+    While (K < Q) And IsBlank(Buf^[K]) Do Inc(K);
+    OSpan(P, K - P);
+    If Add And ((K < Q) Or (LN = 1)) Then
+    Begin
+      For P := 1 To Length(Pf) Do OB(Ord(Pf[P]));
+      OB(32);
+      If I = 0 Then D := Length(Pf) + 1;
+    End
+    Else If Not Add And HasPf(K, Q) Then
+    Begin
+      P := K;
+      K := K + Length(Pf);
+      If (K < Q) And (Buf^[K] = 32) Then Inc(K);
+      If I = 0 Then D := -(K - P);
+    End;
+    OSpan(K, Q - K);
+  End;
+  If ToolStore(A, E) Then ToolDone(WasSel, A, MaxL(A, OldCur + D));
+  ToolFree;
+End;
+
+{ ----- traitement des espacements (region : selection ou document) }
+
+Procedure Blanks(Op : LongInt);
+Var A, E, I, P, Q, K, Col, W, Sp, OldCur : LongInt; WasSel : Boolean;
+Begin
+  WasSel := HasSel; OldCur := Cur;
+  Region(True, A, E);
+  If Not ToolLoad(A, E) Then Exit;
+  For I := 0 To LN - 1 Do
+  Begin
+    If I > 0 Then OB(13);
+    P := LS^[I]; Q := LS^[I + 1] - 1;
+    Case Op Of
+      idTrimR, idTrimL, idTrimB :
+      Begin
+        If Op <> idTrimR Then While (P < Q) And IsBlank(Buf^[P]) Do Inc(P);
+        If Op <> idTrimL Then While (Q > P) And IsBlank(Buf^[Q - 1]) Do Dec(Q);
+        OSpan(P, Q - P);
+      End;
+      idTab2Sp :
+      Begin
+        Col := 0;
+        For K := P To Q - 1 Do
+          If Buf^[K] = 9 Then
+            Repeat OB(32); Inc(Col); Until Col Mod TabSz = 0
+          Else Begin OB(Buf^[K]); Inc(Col); End;
+      End;
+      idSp2TabL :
+      Begin
+        { blancs de tete : largeur W -> W div TabSz tabulations + reste }
+        W := 0; K := P;
+        While (K < Q) And IsBlank(Buf^[K]) Do
+        Begin
+          If Buf^[K] = 9 Then W := (W Div TabSz + 1) * TabSz Else Inc(W);
+          Inc(K);
+        End;
+        For Col := 1 To W Div TabSz Do OB(9);
+        For Col := 1 To W Mod TabSz Do OB(32);
+        OSpan(K, Q - K);
+      End;
+      idSp2TabA :
+      Begin
+        { au moins deux espaces qui finissent sur un taquet -> tabulation }
+        Col := 0; Sp := 0;
+        For K := P To Q - 1 Do
+        Begin
+          If Buf^[K] = 32 Then
+          Begin
+            Inc(Sp); Inc(Col);
+            If Col Mod TabSz = 0 Then
+            Begin
+              If Sp >= 2 Then OB(9) Else OB(32);
+              Sp := 0;
+            End;
+          End
+          Else If Buf^[K] = 9 Then
+          Begin
+            Sp := 0; OB(9);
+            Col := (Col Div TabSz + 1) * TabSz;
+          End
+          Else
+          Begin
+            While Sp > 0 Do Begin OB(32); Dec(Sp); End;
+            OB(Buf^[K]); Inc(Col);
+          End;
+        End;
+        While Sp > 0 Do Begin OB(32); Dec(Sp); End;
+      End;
+    End;
+  End;
+  If ToolStore(A, E) Then ToolDone(WasSel, A, LineStart(MinL(OldCur, A + ON)));
+  ToolFree;
+End;
+
+{ commandes de ce menu ; False : pas une commande d'edition }
+Function EditTool(Id : LongInt) : Boolean;
+Begin
+  EditTool := True;
+  Case Id Of
+    idIndInc : Indent(True);
+    idIndDec : Indent(False);
+    idUpper, idLower, idTitle, idSentence, idInvCase, idRndCase : ChangeCase(Id);
+    idDupLine : DupLines;
+    idDelDup, idDelDupC, idDelEmpty, idDelBlank, idReverse, idShuffle : LinesOp(Id);
+    idSplit : SplitLines;
+    idJoin : JoinLines;
+    idMoveUp : MoveLines(False);
+    idMoveDn : MoveLines(True);
+    idInsAbove : InsBlankLine(False);
+    idInsBelow : InsBlankLine(True);
+    idComTog, idComAdd, idComDel : Comment(Id);
+    idTrimR, idTrimL, idTrimB, idTab2Sp, idSp2TabL, idSp2TabA : Blanks(Id);
+  Else
+    If (Id >= idSort0) And (Id < idSort0 + 10) Then LinesOp(Id) Else EditTool := False;
+  End;
+End;
+
 { ---------------------------------------------------------- fichiers }
 
 { caractere Unicode -> page de codes 850 (-1 : absent) }
@@ -912,7 +1840,7 @@ Begin
     $201C, $201D, $201E, $201F, $2033 : LdByte(34);
     $2010, $2011, $2012, $2013, $2014, $2015, $2212 : LdByte(45);
     $2026 : Begin LdByte(46); LdByte(46); LdByte(46); End;
-    $2022 : LdByte(250);
+    $2022, $2219 : LdByte(250);
     $20AC : LdByte(Ord('E'));
   Else
     LdByte(Ord('?'));
@@ -937,7 +1865,26 @@ End;
   seconde convertit le texte en page 850 }
 Function LoadFile(Path : String) : Boolean;
 Var H, A, N, I, C, Pass, Pos0, Need, Cp, NCrLf, NLf, NCr, Enc : LongInt;
-    Bom, Multi, Bad, PrevCR : Boolean;
+    Bom, Multi, Bad, PrevCR : Boolean; P1, P2, B437, L850 : LongInt;
+
+  { 437 : lettre de la page 850 qui est un trait double/simple de la
+    page 437 (B5-B8, BD, BE, C6, C7, CF-D8) }
+  Function Box437(C : LongInt) : Boolean;
+  Begin
+    Box437 := ((C >= $B5) And (C <= $B8)) Or (C = $BD) Or (C = $BE) Or (C = $C6) Or (C = $C7) Or
+              ((C >= $CF) And (C <= $D8));
+  End;
+
+  Function BoxB(C : LongInt) : Boolean;
+  Begin
+    BoxB := (C >= $B0) And (C <= $DF);
+  End;
+
+  Function AscL(C : LongInt) : Boolean;
+  Begin
+    AscL := ((C >= 65) And (C <= 90)) Or ((C >= 97) And (C <= 122));
+  End;
+
 Begin
   ResetDoc;
   LoadFile := Path = '';
@@ -948,6 +1895,7 @@ Begin
     Begin
       Dummy := DosClose(H);
       Bom := False; Multi := False; Bad := False; NCrLf := 0; NLf := 0; NCr := 0;
+      P1 := 0; P2 := 0; B437 := 0; L850 := 0;
       Enc := ENC_850;
       LdCR := False; LdLossy := False;
       For Pass := 1 To 2 Do
@@ -980,6 +1928,15 @@ Begin
                 Else If PrevCR Then Inc(NCr);
                 PrevCR := False;
               End;
+              { page 437 ou 850 : un octet B5-D8 qui est un trait dans la
+                page 437 et une lettre dans la page 850, voisin d'un trait
+                (437) ou d'une lettre ASCII (850) }
+              If Box437(P1) Then
+              Begin
+                If BoxB(P2) Or BoxB(C) Then Inc(B437)
+                Else If AscL(P2) Or AscL(C) Then Inc(L850);
+              End;
+              P2 := P1; P1 := C;
               { suites UTF-8 }
               If Need > 0 Then
               Begin
@@ -1002,6 +1959,10 @@ Begin
               End;
             End
             Else If Enc = ENC_850 Then LdByte(C)
+            Else If Enc = ENC_437 Then
+            Begin
+              If C < $80 Then LdByte(C) Else LdUni(Cp437U[C - 128]);
+            End
             Else
             Begin
               { decodage UTF-8 }
@@ -1030,7 +1991,9 @@ Begin
         Begin
           If PrevCR Then Inc(NCr);
           If Bom Then Enc := ENC_BOM
-          Else If Multi And Not Bad Then Enc := ENC_UTF8;
+          Else If Multi And Not Bad Then Enc := ENC_UTF8
+          Else If (B437 > 0) And (B437 > L850) Then Enc := ENC_437;
+          If ForceEnc >= 0 Then Enc := ForceEnc;
           Tabs[CurTab].Enc := Enc;
           If (NLf > NCrLf) And (NLf >= NCr) Then Tabs[CurTab].Eol := EOL_LF
           Else If (NCr > NCrLf) And (NCr > NLf) Then Tabs[CurTab].Eol := EOL_CR
@@ -1061,7 +2024,7 @@ End;
 { ecrire le texte dans Path (encodage et fin de ligne de l'onglet) ;
   False si impossible }
 Function WriteFile(Path : String) : Boolean;
-Var H, A, W, I, K, C, U, Enc, Eol : LongInt; Ok : Boolean;
+Var H, A, W, I, K, C, U, Enc, Eol : LongInt; Ok, Lossy : Boolean;
 
   Procedure Flush;
   Begin
@@ -1084,7 +2047,7 @@ Begin
   H := 0; A := 0;
   If DosOpen(Z(Path), LongInt(@H), LongInt(@A), 0, 0, $12, $41, 0) = 0 Then
   Begin
-    Ok := True; K := 0;
+    Ok := True; K := 0; Lossy := False;
     If Enc = ENC_BOM Then Begin Put($EF); Put($BB); Put($BF); End;
     For I := 0 To Len - 1 Do
     Begin
@@ -1093,6 +2056,12 @@ Begin
       Begin
         If Eol <> EOL_LF Then Put(13);
         If Eol <> EOL_CR Then Put(10);
+      End
+      Else If (C >= $80) And (Enc = ENC_437) Then
+      Begin
+        { page 850 -> page 437 ; absent : ? }
+        If To437[C - 128] <> 0 Then Put(To437[C - 128])
+        Else Begin Put(Ord('?')); Lossy := True; End;
       End
       Else If (C >= $80) And (Enc <> ENC_850) Then
       Begin
@@ -1118,6 +2087,13 @@ Begin
     NotePath := Path;
     Dirty := False;
     SetTitle;
+    If Lossy Then
+      Dummy := MsgBox(L('Certains caract'#138'res n''existent pas dans la page de codes 437 : ils ont '#130't'#130' '#130'crits ?.',
+                        'Some characters do not exist in code page 437: they were written as ?.',
+                        'Einige Zeichen fehlen in Codepage 437: sie wurden als ? geschrieben.',
+                        'Alcuni caratteri non esistono nella tabella codici 437: scritti come ?.',
+                        'Algunos caracteres no existen en la p'#160'gina 437: se escribieron como ?.'),
+                      MB_OK Or MB_INFORMATION);
   End
   Else
     Dummy := MsgBox(L('Impossible d''enregistrer ', 'Cannot save ', 'Kann nicht speichern: ',
@@ -2349,8 +3325,142 @@ Begin
   End;
 End;
 
+{ sous-menus en cascade du menu Edition (repris par le menu contextuel
+  de la zone d'edition) }
+Procedure MSubIndent;
+Var H : LongInt;
+Begin
+  MItem(MIS_TEXT Or MIS_SUBMENU, 0, idIndM, L('~Indentation', '~Indent', '~Einzug', '~Rientro', '~Sangr'#161'a'));
+  H := MenuOpen;
+  MItem(MIS_TEXT, 0, idIndInc, L('~Augmenter l''indentation', '~Increase indent', 'Einzug ~vergr'#148#225'ern',
+        '~Aumenta rientro', '~Aumentar sangr'#161'a') + Chr(9) + 'Tab');
+  MItem(MIS_TEXT, 0, idIndDec, L('~Diminuer l''indentation', '~Decrease indent', 'Einzug ~verkleinern',
+        '~Diminuisci rientro', '~Disminuir sangr'#161'a') + Chr(9) + 'Maj+Tab');
+  MenuClose(H, 2);
+End;
+
+Procedure MSubCase;
+Var H : LongInt;
+Begin
+  MItem(MIS_TEXT Or MIS_SUBMENU, 0, idCaseM, L('~MAJUSCULE/minuscule', 'UPPER/lower ~case', '~GROSS/klein',
+        '~MAIUSCOLE/minuscole', '~MAY'#233'SCULAS/min'#163'sculas'));
+  H := MenuOpen;
+  MItem(MIS_TEXT, 0, idUpper, L('~MAJUSCULES', '~UPPERCASE', '~GROSSBUCHSTABEN', '~MAIUSCOLE', '~MAY'#233'SCULAS') +
+        Chr(9) + 'Ctrl+Maj+U');
+  MItem(MIS_TEXT, 0, idLower, L('m~inuscules', '~lowercase', '~kleinbuchstaben', 'm~inuscole', 'm~in'#163'sculas') +
+        Chr(9) + 'Ctrl+U');
+  MItem(MIS_TEXT, 0, idTitle, L('~Premi'#138're Lettre En Majuscule', '~Proper Case', '~Erster Buchstabe Gross',
+        '~Prima Lettera Maiuscola', '~Primera Letra En May'#163'scula'));
+  MItem(MIS_TEXT, 0, idSentence, L('Premi'#138're lettre de la ~phrase', '~Sentence case', '~Satzanfang gross',
+        'Prima lettera della ~frase', 'Primera letra de la ~frase'));
+  MItem(MIS_TEXT, 0, idInvCase, L('In~verser la casse', 'In~vert case', 'Gross/klein ~umkehren',
+        '~Inverti maiuscole', '~Invertir may'#163'sculas'));
+  MItem(MIS_TEXT, 0, idRndCase, L('Casse ~al'#130'atoire', '~Random case', '~Zuf'#132'llig gross/klein',
+        'Maiuscole ~casuali', 'May'#163'sculas ~aleatorias'));
+  MenuClose(H, 6);
+End;
+
+Procedure MSubLine;
+Var H, H2 : LongInt;
+Begin
+  MItem(MIS_TEXT Or MIS_SUBMENU, 0, idLineM, L('~Ligne', '~Line operations', '~Zeilen', '~Righe', '~L'#161'neas'));
+  H := MenuOpen;
+  MItem(MIS_TEXT, 0, idDupLine, L('~Dupliquer la ligne actuelle', '~Duplicate current line', 'Zeile ~duplizieren',
+        '~Duplica riga corrente', '~Duplicar l'#161'nea actual') + Chr(9) + 'Ctrl+D');
+  MItem(MIS_TEXT, 0, idDelDup, L('~Supprimer les lignes en double', 'Remove duplicate ~lines', 'Doppelte Zeilen ~entfernen',
+        '~Rimuovi righe duplicate', '~Quitar l'#161'neas duplicadas'));
+  MItem(MIS_TEXT, 0, idDelDupC, L('Supprimer les doubles ~cons'#130'cutifs', 'Remove ~consecutive duplicates',
+        'Aufeinanderfolgende ~Doppelte entfernen', 'Rimuovi duplicati ~consecutivi', 'Quitar duplicados ~consecutivos'));
+  MItem(MIS_TEXT, 0, idSplit, L('S'#130'~parer en plusieurs lignes', 'S~plit lines', 'Zeilen ~teilen', 'Di~vidi righe',
+        'Di~vidir l'#161'neas'));
+  MItem(MIS_TEXT, 0, idJoin, L('~Joindre plusieurs lignes', '~Join lines', 'Zeilen ~verbinden', '~Unisci righe',
+        '~Unir l'#161'neas') + Chr(9) + 'Ctrl+J');
+  MItem(MIS_TEXT, 0, idMoveUp, L('D'#130'placer vers le ~haut', 'Move line ~up', 'Nach ~oben verschieben',
+        'Sposta in ~alto', 'Mover ~arriba') + Chr(9) + 'Ctrl+Maj+Haut');
+  MItem(MIS_TEXT, 0, idMoveDn, L('D'#130'placer vers le ~bas', 'Move line do~wn', 'Nach ~unten verschieben',
+        'Sposta in ~basso', 'Mover a~bajo') + Chr(9) + 'Ctrl+Maj+Bas');
+  MItem(MIS_SEPARATOR, 0, 0, '');
+  MItem(MIS_TEXT, 0, idDelEmpty, L('~Enlever les lignes vides', 'Remove ~empty lines', '~Leere Zeilen entfernen',
+        'Rimuovi righe ~vuote', 'Quitar l'#161'neas ~vac'#161'as'));
+  MItem(MIS_TEXT, 0, idDelBlank, L('Enlever les lignes vides (~avec blancs)', 'Remove empty lines (with ~blanks)',
+        'Leere Zeilen (mit ~Leerzeichen)', 'Rimuovi righe vuote (con ~spazi)', 'Quitar l'#161'neas vac'#161'as (con ~blancos)'));
+  MItem(MIS_TEXT, 0, idInsAbove, L('~Ins'#130'rer une ligne vide avant', '~Insert blank line above',
+        'Leerzeile dar'#129'ber ~einf'#129'gen', '~Inserisci riga vuota sopra', '~Insertar l'#161'nea vac'#161'a encima'));
+  MItem(MIS_TEXT, 0, idInsBelow, L('Ins'#130'rer une ligne vide ap~r'#138's', 'Insert blank line belo~w',
+        'Leerzeile da~runter einf'#129'gen', 'Inserisci riga vuota so~tto', 'Insertar l'#161'nea vac'#161'a de~bajo'));
+  MItem(MIS_SEPARATOR, 0, 0, '');
+  MItem(MIS_TEXT, 0, idReverse, L('In~verser l''ordre des lignes', '~Reverse line order', 'Reihenfolge ~umkehren',
+        'Inverti ~ordine righe', 'Invertir ~orden'));
+  MItem(MIS_TEXT, 0, idShuffle, L('Trier a~l'#130'atoirement', '~Randomize line order', '~Zuf'#132'llig sortieren',
+        'Ordina a ~caso', 'Ordenar al ~azar'));
+  MItem(MIS_TEXT Or MIS_SUBMENU, 0, idSortM, L('~Trier les lignes', 'S~ort lines', 'Zeilen ~sortieren',
+        'Or~dina righe', 'Or~denar l'#161'neas'));
+  H2 := MenuOpen;
+  MItem(MIS_TEXT, 0, idSort0, L('~Lexicographique croissant', '~Lexicographic ascending', '~Lexikografisch aufsteigend',
+        '~Lessicografico crescente', '~Lexicogr'#160'fico ascendente'));
+  MItem(MIS_TEXT, 0, idSort0 + 1, L('Lexicographique sans ~casse croissant', 'Lexicographic, ignore ~case, ascending',
+        'Lexikografisch ohne ~Gross/klein auf.', 'Lessicografico senza ~maiuscole cresc.',
+        'Lexicogr'#160'fico sin ~may'#163'sculas asc.'));
+  MItem(MIS_TEXT, 0, idSort0 + 2, L('Ordre d''~entier croissant', '~Integer ascending', '~Ganzzahl aufsteigend',
+        '~Intero crescente', '~Entero ascendente'));
+  MItem(MIS_TEXT, 0, idSort0 + 3, L('~D'#130'cimal (virgule) croissant', '~Decimal (comma) ascending',
+        '~Dezimal (Komma) aufsteigend', '~Decimale (virgola) crescente', '~Decimal (coma) ascendente'));
+  MItem(MIS_TEXT, 0, idSort0 + 4, L('D'#130'cimal (~point) croissant', 'Decimal (~dot) ascending',
+        'Dezimal (~Punkt) aufsteigend', 'Decimale (~punto) crescente', 'Decimal (~punto) ascendente'));
+  MItem(MIS_SEPARATOR, 0, 0, '');
+  MItem(MIS_TEXT, 0, idSort0 + 5, L('Le~xicographique d'#130'croissant', 'Le~xicographic descending',
+        'Le~xikografisch absteigend', 'Le~ssicografico decrescente', 'Le~xicogr'#160'fico descendente'));
+  MItem(MIS_TEXT, 0, idSort0 + 6, L('Lexicographique sans casse d'#130'croissa~nt', 'Lexicographic, ignore case, desce~nding',
+        'Lexikografisch ohne Gross/klein ab~st.', 'Lessicografico senza maiuscole decresce~nte',
+        'Lexicogr'#160'fico sin may'#163'sculas desce~nd.'));
+  MItem(MIS_TEXT, 0, idSort0 + 7, L('Ordre d''en~tier d'#130'croissant', 'In~teger descending', 'Gan~zzahl absteigend',
+        'In~tero decrescente', 'En~tero descendente'));
+  MItem(MIS_TEXT, 0, idSort0 + 8, L('D'#130'cimal (vi~rgule) d'#130'croissant', 'Decimal (co~mma) descending',
+        'Dezimal (Ko~mma) absteigend', 'Decimale (vi~rgola) decrescente', 'Decimal (co~ma) descendente'));
+  MItem(MIS_TEXT, 0, idSort0 + 9, L('D'#130'cimal (p~oint) d'#130'croissant', 'Decimal (d~ot) descending',
+        'Dezimal (P~unkt) absteigend', 'Decimale (p~unto) decrescente', 'Decimal (p~unto) descendente'));
+  MenuClose(H2, 11);
+  MenuClose(H, 16);
+End;
+
+Procedure MSubCom;
+Var H : LongInt;
+Begin
+  MItem(MIS_TEXT Or MIS_SUBMENU, 0, idComM, L('Comme~ntaire', 'Comme~nt', '~Kommentar', 'Comme~nto', 'Comenta~rio'));
+  H := MenuOpen;
+  MItem(MIS_TEXT, 0, idComTog, L('~Commenter/D'#130'commenter', '~Toggle comment', 'Kommentar ~umschalten',
+        '~Commenta/Decommenta', '~Comentar/Descomentar') + Chr(9) + 'Ctrl+Q');
+  MItem(MIS_TEXT, 0, idComAdd, L('Commenter les ~lignes', 'Comment ~lines', 'Zeilen ~auskommentieren',
+        'Commenta ~righe', 'Comentar ~l'#161'neas'));
+  MItem(MIS_TEXT, 0, idComDel, L('~D'#130'commenter les lignes', '~Uncomment lines', 'Kommentar ~entfernen',
+        '~Decommenta righe', '~Descomentar l'#161'neas'));
+  MenuClose(H, 3);
+End;
+
+Procedure MSubBlank;
+Var H : LongInt;
+Begin
+  MItem(MIS_TEXT Or MIS_SUBMENU, 0, idBlankM, L('Traitement des ~espacements', '~Blank operations', '~Leerraum',
+        'Gestione ~spazi', 'Tratamiento de ~espacios'));
+  H := MenuOpen;
+  MItem(MIS_TEXT, 0, idTrimR, L('Supprimer les blancs en ~fin de ligne', 'Trim ~trailing space', 'Leerzeichen am ~Ende entfernen',
+        'Rimuovi spazi a ~fine riga', 'Quitar blancos al ~final'));
+  MItem(MIS_TEXT, 0, idTrimL, L('Supprimer les blancs en ~d'#130'but de ligne', 'Trim ~leading space',
+        'Leerzeichen am ~Anfang entfernen', 'Rimuovi spazi a ~inizio riga', 'Quitar blancos al ~principio'));
+  MItem(MIS_TEXT, 0, idTrimB, L('Supprimer les blancs au d'#130'but ~et '#133' la fin', 'Trim leading ~and trailing',
+        'Leerzeichen ~vorn und hinten entfernen', 'Rimuovi spazi ~iniziali e finali', 'Quitar blancos ~al principio y final'));
+  MItem(MIS_SEPARATOR, 0, 0, '');
+  MItem(MIS_TEXT, 0, idTab2Sp, L('Tabulations en e~spaces', 'TAB to ~space', '~Tabulatoren in Leerzeichen',
+        'Tabulazioni in ~spazi', 'Tabulaciones a e~spacios'));
+  MItem(MIS_TEXT, 0, idSp2TabL, L('Espaces en tabulations (d'#130'~but)', 'Space to TAB (le~ading)',
+        'Leerzeichen in Tabs (A~nfang)', 'Spazi in tabulazioni (i~nizio)', 'Espacios a tabulaciones (i~nicio)'));
+  MItem(MIS_TEXT, 0, idSp2TabA, L('Espaces en tabulations (~tout)', 'Space to TAB (a~ll)', 'Leerzeichen in Tabs (~alle)',
+        'Spazi in tabulazioni (~tutto)', 'Espacios a tabulaciones (~todo)'));
+  MenuClose(H, 7);
+End;
+
 Procedure BuildMenu;
-Var H0, H1, H2 : LongInt;
+Var H0, H1, H2, H3 : LongInt;
 Begin
   MenuLen := 0;
   H0 := MenuOpen;
@@ -2371,10 +3481,22 @@ Begin
   H2 := MenuOpen;
   MItem(MIS_TEXT, 0, idEnc0, L('~Page de codes 850', 'Code ~page 850', '~Codepage 850', 'Tabella codici ~850',
         '~P'#160'gina de c'#162'digos 850'));
+  MItem(MIS_TEXT, 0, idEnc3, L('Page de codes ~437', 'Code page ~437', 'Codepage ~437', 'Tabella codici ~437',
+        'P'#160'gina de c'#162'digos ~437'));
   MItem(MIS_TEXT, 0, idEnc0 + 1, '~UTF-8');
   MItem(MIS_TEXT, 0, idEnc0 + 2, L('UTF-8 avec ~BOM', 'UTF-8 with ~BOM', 'UTF-8 mit ~BOM', 'UTF-8 con ~BOM',
         'UTF-8 con ~BOM'));
-  MenuClose(H2, 3);
+  MItem(MIS_SEPARATOR, 0, 0, '');
+  MItem(MIS_TEXT Or MIS_SUBMENU, 0, idRelM, L('~Relire avec', '~Reopen with', '~Neu laden mit', '~Riapri con',
+        '~Reabrir con'));
+  H3 := MenuOpen;
+  MItem(MIS_TEXT, 0, idRel0, L('~Page de codes 850', 'Code ~page 850', '~Codepage 850', 'Tabella codici ~850',
+        '~P'#160'gina de c'#162'digos 850'));
+  MItem(MIS_TEXT, 0, idRel0 + ENC_437, L('Page de codes ~437', 'Code page ~437', 'Codepage ~437', 'Tabella codici ~437',
+        'P'#160'gina de c'#162'digos ~437'));
+  MItem(MIS_TEXT, 0, idRel0 + ENC_UTF8, '~UTF-8');
+  MenuClose(H3, 3);
+  MenuClose(H2, 6);
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, idEolM, L('Fin de ~ligne', '~Line endings', '~Zeilenende', 'Fine ~riga',
         'Fin de ~l'#161'nea'));
   H2 := MenuOpen;
@@ -2399,7 +3521,13 @@ Begin
   MItem(MIS_TEXT, 0, idSelAll, L('S'#130'lectionner ~tout', 'Select ~All', 'Alles ~markieren', 'Seleziona ~tutto',
         'Seleccionar ~todo') + Chr(9) + 'Ctrl+A');
   MItem(MIS_TEXT, 0, idTime, L('~Heure/Date', 'Time/~Date', '~Uhrzeit/Datum', 'Ora/~Data', '~Hora y fecha') + Chr(9) + 'F5');
-  MenuClose(H1, 9);
+  MItem(MIS_SEPARATOR, 0, 0, '');
+  MSubIndent;
+  MSubCase;
+  MSubLine;
+  MSubCom;
+  MSubBlank;
+  MenuClose(H1, 15);
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, idSearch, L('~Recherche', '~Search', '~Suchen', '~Cerca', '~Buscar'));
   H1 := MenuOpen;
   MItem(MIS_TEXT, 0, idFind, L('~Rechercher...', '~Find...', '~Suchen...', '~Trova...', '~Buscar...') + Chr(9) + 'Ctrl+F');
@@ -2489,6 +3617,48 @@ Begin
   If PopH <> 0 Then Dummy := WinPopupMenu(HWND_DESKTOP, Client, PopH, P[0], P[1], 0, 0);
 End;
 
+{ menu contextuel de la zone d'edition (bouton 2) : sans selection sous
+  le pointeur, le curseur va d'abord au point du clic }
+Procedure EditPopup(X, Y : LongInt);
+Var H0, A, B, N : LongInt; P : Array[0..1] Of LongInt;
+Begin
+  N := Hit(X, Y);
+  If HasSel Then
+  Begin
+    SelRange(A, B);
+    If (N < A) Or (N > B) Then Begin Sel := -1; Cur := N; End;
+  End
+  Else
+  Begin
+    Sel := -1; Cur := N;
+  End;
+  Group := False;
+  ShowCaret; UpdateBars; Redraw;
+  MenuLen := 0;
+  H0 := MenuOpen;
+  MItem(MIS_TEXT, Dis(Not UndoOk), idUndo, L('~Annuler', '~Undo', '~R'#129'ckg'#132'ngig', '~Annulla', '~Deshacer') +
+        Chr(9) + 'Ctrl+Z');
+  MItem(MIS_SEPARATOR, 0, 0, '');
+  MItem(MIS_TEXT, Dis(Not HasSel), idCut, L('Co~uper', 'Cu~t', '~Ausschneiden', '~Taglia', 'Cor~tar') + Chr(9) + 'Ctrl+X');
+  MItem(MIS_TEXT, Dis(Not HasSel), idCopy, L('~Copier', '~Copy', '~Kopieren', '~Copia', '~Copiar') + Chr(9) + 'Ctrl+C');
+  MItem(MIS_TEXT, 0, idPaste, L('C~oller', '~Paste', '~Einf'#129'gen', '~Incolla', '~Pegar') + Chr(9) + 'Ctrl+V');
+  MItem(MIS_TEXT, Dis(Not HasSel And (Cur >= Len)), idDel, L('~Supprimer', 'De~lete', '~L'#148'schen', '~Elimina',
+        '~Eliminar') + Chr(9) + 'Suppr');
+  MItem(MIS_SEPARATOR, 0, 0, '');
+  MItem(MIS_TEXT, 0, idSelAll, L('S'#130'lectionner ~tout', 'Select ~All', 'Alles ~markieren', 'Seleziona ~tutto',
+        'Seleccionar ~todo') + Chr(9) + 'Ctrl+A');
+  MItem(MIS_SEPARATOR, 0, 0, '');
+  MSubCase;
+  MSubLine;
+  MSubIndent;
+  MenuClose(H0, 12);
+  If PopH <> 0 Then Dummy := WinDestroyWindow(PopH);
+  PopH := WinCreateMenu(HWND_DESKTOP, LongInt(@MenuT));
+  P[0] := X; P[1] := Y;
+  Dummy := WinMapWindowPoints(Client, HWND_DESKTOP, LongInt(@P), 1);
+  If PopH <> 0 Then Dummy := WinPopupMenu(HWND_DESKTOP, Client, PopH, P[0], P[1], 0, 0);
+End;
+
 { ------------------------------------------------------ commandes }
 
 Procedure Command(Id : LongInt);
@@ -2518,7 +3688,23 @@ Begin
     idFind : FindDialog;
     idFindNext : If FindStr = '' Then FindDialog Else FindNext(False);
     idAbout : About;
-    idEnc0, idEnc1, idEnc2 :
+    idRel0, idRel0 + ENC_UTF8, idRel0 + ENC_437 :
+      { relire le fichier en imposant l'encodage (le texte en memoire
+        est remplace) }
+      If NotePath <> '' Then
+        If Not Dirty Or (MsgBox(L('Les modifications seront perdues. Relire le fichier ?',
+                                  'Changes will be lost. Reopen the file?', 'Die '#142'nderungen gehen verloren. Neu laden?',
+                                  'Le modifiche andranno perse. Riaprire il file?',
+                                  'Se perder'#160'n los cambios. '#168'Reabrir el archivo?'),
+                                MB_YESNOCANCEL Or MB_ICONQUESTION) = MBID_YES) Then
+        Begin
+          K := Cur;
+          ForceEnc := Id - idRel0;
+          Dummy := Ord(LoadFile(NotePath));
+          ForceEnc := -1;
+          Cur := MinL(K, Len);
+        End;
+    idEnc0, idEnc1, idEnc2, idEnc3 :
       If Tabs[CurTab].Enc <> Id - idEnc0 Then
       Begin
         Tabs[CurTab].Enc := Id - idEnc0;
@@ -2563,7 +3749,8 @@ Begin
         ClipPut(LongInt(@FindBuf), Length(S));
       End;
   Else
-    If (Id >= idWin0) And (Id < idWin0 + MaxTabs) Then
+    If EditTool(Id) Then
+    Else If (Id >= idWin0) And (Id < idWin0 + MaxTabs) Then
     Begin
       K := Id - idWin0;
       If K < NTabs Then SwitchTo(K);
@@ -2605,6 +3792,9 @@ Begin
     If Vk = VK_PAGEDOWN Then Begin Command(idNextTab); Exit; End;
     If Vk = VK_PAGEUP Then Begin Command(idPrevTab); Exit; End;
     If Vk = VK_F4 Then Begin Command(idCloseTab); Exit; End;
+    { Ctrl+Maj+Haut / Bas : deplacer la ligne }
+    If Sh And (Vk = VK_UP) Then Begin Command(idMoveUp); Exit; End;
+    If Sh And (Vk = VK_DOWN) Then Begin Command(idMoveDn); Exit; End;
   End;
   If Ctrl And ((Fl And KC_CHAR) <> 0) Or Ctrl And (Ch > 0) And ((Fl And KC_VIRTUALKEY) = 0) Then
   Begin
@@ -2622,6 +3812,10 @@ Begin
       'O' : Command(idOpen);
       'S' : If Sh Then Command(idSaveAll) Else Command(idSave);
       'F' : Command(idFind);
+      'D' : Command(idDupLine);
+      'J' : Command(idJoin);
+      'U' : If Sh Then Command(idUpper) Else Command(idLower);
+      'Q' : Command(idComTog);
     End;
     Exit;
   End;
@@ -2634,6 +3828,10 @@ Begin
     If (Vk = VK_DELETE) And Sh And Not Ctrl Then Begin Command(idCut); Exit; End;
     If Vk = VK_F3 Then Begin Command(idFindNext); Exit; End;
     If Vk = VK_F5 Then Begin Command(idTime); Exit; End;
+    { Tab sur une selection de plusieurs lignes : indenter ; Maj+Tab :
+      desindenter }
+    If (Vk = VK_BACKTAB) Or ((Vk = VK_TAB) And Sh) Then Begin Command(idIndDec); Exit; End;
+    If (Vk = VK_TAB) And HasSel And (LineStart(Sel) <> LineStart(Cur)) Then Begin Command(idIndInc); Exit; End;
     Old := Cur;
     Case Vk Of
       VK_LEFT, VK_RIGHT, VK_HOME, VK_END, VK_UP, VK_DOWN, VK_PAGEUP, VK_PAGEDOWN :
@@ -2781,6 +3979,12 @@ Begin
         If Not (ArrowsOn And (X >= ArrowX)) Then TabPopup(TabAt(X), X, Y);
         ClientProc := 1;
       End
+      Else If (Msg = WM_BUTTON2DOWN) And (Y >= StatH) And Not MouseDown And (DragTab < 0) Then
+      Begin
+        Dummy := WinSetFocus(HWND_DESKTOP, H);
+        EditPopup(X, Y);
+        ClientProc := 1;
+      End
       Else ClientProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
     End;
     WM_MOUSEMOVE :
@@ -2896,11 +4100,8 @@ Begin
       Case Lo16(Mp1) Of
         idFile, idEncM, idEolM :
         Begin
-          For K := 0 To 2 Do
-          Begin
-            MenuCheck(idEnc0 + K, Tabs[CurTab].Enc = K);
-            MenuCheck(idEol0 + K, Tabs[CurTab].Eol = K);
-          End;
+          For K := 0 To 3 Do MenuCheck(idEnc0 + K, Tabs[CurTab].Enc = K);
+          For K := 0 To 2 Do MenuCheck(idEol0 + K, Tabs[CurTab].Eol = K);
         End;
         idEdit :
         Begin
@@ -2983,6 +4184,10 @@ BEGIN
   Other := FindOther;
   GetMem(Buf, SizeOf(TBytes));
   GetMem(UndoB, SizeOf(TBytes));
+  GetMem(WorkB, SizeOf(TBytes));
+  LS := Nil; LIx := Nil; LTm := Nil; LCap := 0; LN := 0; ON := 0; ForceEnc := -1;
+  CaseInit;
+  Randomize;
   SetGeom(480, 320 + TabH);
   { memoire partagee de l'instance unique (gardee par le systeme) }
   Rc := DosAllocSharedMem(LongInt(@ShMem), Z(ShName), 4096, $13);

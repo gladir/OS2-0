@@ -4491,6 +4491,20 @@ Demarrage du disque dur : C: est la partition d'OS/2-0 et le CD-ROM
 recoit la premiere lettre libre apres les partitions (D: le plus
 souvent) ; au demarrage du CD-ROM, C: est le CD-ROM.
 
+Bloc-notes : menu Edition et page de codes 437
+----------------------------------------------
+Le menu Edition du Bloc-notes a des sous-menus comme Notepad++ :
+Indentation (Tab, Maj+Tab), MAJUSCULE/minuscule (Ctrl+Maj+U, Ctrl+U,
+premiere lettre en majuscule, phrase, inverser, aleatoire), Ligne
+(dupliquer Ctrl+D, doublons, separer, joindre Ctrl+J, deplacer
+Ctrl+Maj+Haut/Bas, lignes vides, inverser, melanger, trier par ordre
+lexicographique, entier ou decimal, croissant ou decroissant),
+Commentaire (Ctrl+Q) et Traitement des espacements. Sans selection, les
+operations de lignes portent sur tout le document ; Ctrl+Z les annule.
+Le bouton 2 dans le texte ouvre un menu contextuel. Fichier - Encodage
+propose aussi la page de codes 437 (lecture, ecriture, reconnaissance) et
+Relire avec (page 850, page 437, UTF-8).
+
 Calculatrice (CALC.EXE, dossier Productivite)
 ---------------------------------------------
 OS/2 Warp 3 n'avait pas de calculatrice : celle de Pasdows 95 (source
