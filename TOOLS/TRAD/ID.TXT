@@ -474,6 +474,8 @@ F35553	WIN-OS/2 layar penuh
 CE79F9	Zero PowerSheller layar penuh
 B0CF5B	Jendela Zero PowerSheller
 355AD3	DOS dari A:
+84E2FE	Atari ST layar penuh
+4C3B6C	Jendela Atari ST
 [LAUNCHPAD]
 247EAE	Segarkan
 FFE849	Tambahkan ke LaunchPad

@@ -5774,3 +5774,19 @@ TOOLS/MKLANGS.PY qui ne concordaient plus). Les objets Bash, WIN-OS/2
 et Zero PowerSheller (plein ecran et en fenetre) sont traduits dans ces
 langues, et "DOS a partir de A:" dans les 47 langues (il restait en
 francais, avec un caractere faux en page 852).
+
+Atari ST (ATARIST.EXE)
+----------------------
+
+ATARIST.EXE emule un Atari ST (68000, 512 Ko a 4 Mo, basse, moyenne et
+haute resolution, MFP, clavier IKBD, son YM2149) sans aucune ROM d'Atari :
+le TOS et le GEM (AES, VDI, bureau) sont reecrits en Pascal. Il lance les
+programmes du ST (.PRG, .TOS, .TTP, .ACC). Le disque C: est C:\ATARIST ;
+A: et B: recoivent des images .ST ou .MSA (menu Fichier). Objets
+"Fenetre Atari ST" et "Atari ST plein ecran" du dossier Systeme
+OS2-Zero (ATARIST /FS, Ctrl+Echap revient au bureau). C:\PASCAL.PRG
+ouvre OSS Personal Pascal (compilateur d'OSSPAS de DEV-COOLS) : editer,
+compiler, lier et executer des programmes GEM et TOS. Accessoires
+(Panneau de controle, Horloge, Imprimante, RS232, Terminal VT52),
+demonstrations et jeu SERPENT (manette) livres avec leurs sources ;
+ATARIST /COMPILE source destination les recompile.

@@ -477,6 +477,8 @@ F35553	WIN-OS/2 teljes képernyőn
 CE79F9	Zero PowerSheller teljes képernyőn
 B0CF5B	Zero PowerSheller-ablak
 355AD3	DOS az A: meghajtóról
+84E2FE	Atari ST teljes képernyőn
+4C3B6C	Atari ST-ablak
 [LAUNCHPAD]
 247EAE	Frissítés
 FFE849	Hozzáadás a LaunchPadhez

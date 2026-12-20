@@ -474,6 +474,8 @@ F35553	WIN-OS/2 a pantalla completa
 CE79F9	Zero PowerSheller a pantalla completa
 B0CF5B	Finestra Zero PowerSheller
 355AD3	DOS des d'A:
+84E2FE	Atari ST a pantalla completa
+4C3B6C	Finestra Atari ST
 [LAUNCHPAD]
 247EAE	Actualitza
 FFE849	Afegeix al LaunchPad

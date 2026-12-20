@@ -477,6 +477,8 @@ F35553	ପୂର୍ଣ୍ଣ ପରଦା WIN-OS/2
 CE79F9	ପୂର୍ଣ୍ଣ ପରଦା Zero PowerSheller
 B0CF5B	Zero PowerSheller ୱିଣ୍ଡୋ
 355AD3	A: ରୁ DOS
+84E2FE	ପୂର୍ଣ୍ଣ ପରଦା Atari ST
+4C3B6C	Atari ST ୱିଣ୍ଡୋ
 [LAUNCHPAD]
 247EAE	ସତେଜ
 FFE849	LaunchPad ରେ ଯୋଡ଼ନ୍ତୁ

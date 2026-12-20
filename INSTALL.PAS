@@ -8885,6 +8885,9 @@ Begin
           { dossier Systeme OS2-Zero : Zero PowerSheller plein ecran et en
             fenetre (ZPSHELL.PAS, interpreteur de commandes a objets) }
           (U = 'ZPSHELL.EXE') Or
+          { dossier Systeme OS2-Zero : Fenetre Atari ST et Atari ST plein
+            ecran (APPS/ATARIST.PAS ; programmes du ST dans C:\ATARIST) }
+          (U = 'ATARIST.EXE') Or
           { dossier Systeme OS2-Zero : Grep pour OS2Zero (recherche de texte
             dans les fichiers, ouvert aussi par l'Explorateur) }
           (U = 'ZGREP.EXE') Or

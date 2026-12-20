@@ -477,6 +477,8 @@ F35553	ਪੂਰੀ ਸਕਰੀਨ WIN-OS/2
 CE79F9	ਪੂਰੀ ਸਕਰੀਨ Zero PowerSheller
 B0CF5B	Zero PowerSheller ਵਿੰਡੋ
 355AD3	A: ਤੋਂ DOS
+84E2FE	ਪੂਰੀ ਸਕਰੀਨ Atari ST
+4C3B6C	Atari ST ਵਿੰਡੋ
 [LAUNCHPAD]
 247EAE	ਤਾਜ਼ਾ ਕਰੋ
 FFE849	LaunchPad ਵਿੱਚ ਜੋੜੋ

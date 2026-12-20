@@ -479,6 +479,8 @@ F35553	WIN-OS/2 koko näytössä
 CE79F9	Zero PowerSheller koko näytössä
 B0CF5B	Zero PowerSheller-ikkuna
 355AD3	DOS levykkeeltä A:
+84E2FE	Atari ST koko näytössä
+4C3B6C	Atari ST-ikkuna
 [LAUNCHPAD]
 247EAE	Päivitä
 FFE849	Lisää LaunchPadiin

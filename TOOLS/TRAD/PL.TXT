@@ -477,6 +477,8 @@ F35553	WIN-OS/2 na pełnym ekranie
 CE79F9	Zero PowerSheller na pełnym ekranie
 B0CF5B	Okno Zero PowerSheller
 355AD3	DOS z dyskietki A:
+84E2FE	Atari ST na pełnym ekranie
+4C3B6C	Okno Atari ST
 [LAUNCHPAD]
 247EAE	Odśwież
 FFE849	Dodaj do LaunchPada

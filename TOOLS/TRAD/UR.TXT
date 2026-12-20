@@ -477,6 +477,8 @@ F35553	پوری اسکرین پر WIN-OS/2
 CE79F9	پوری اسکرین پر Zero PowerSheller
 B0CF5B	Zero PowerSheller ونڈو
 355AD3	A: سے DOS
+84E2FE	پوری اسکرین پر Atari ST
+4C3B6C	Atari ST ونڈو
 [LAUNCHPAD]
 247EAE	تازه کریں
 FFE849	LaunchPad میں شامل کریں

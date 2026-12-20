@@ -477,6 +477,8 @@ F35553	முழுத்திரை WIN-OS/2
 CE79F9	முழுத்திரை Zero PowerSheller
 B0CF5B	Zero PowerSheller சாளரம்
 355AD3	A: இலிருந்து DOS
+84E2FE	முழுத்திரை Atari ST
+4C3B6C	Atari ST சாளரம்
 [LAUNCHPAD]
 247EAE	புதுப்பி
 FFE849	LaunchPad இல் சேர்

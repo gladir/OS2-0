@@ -479,6 +479,8 @@ F35553	WIN-OS/2 เต็มจอ
 CE79F9	Zero PowerSheller เต็มจอ
 B0CF5B	หน้าต่าง Zero PowerSheller
 355AD3	DOS จาก A:
+84E2FE	Atari ST เต็มจอ
+4C3B6C	หน้าต่าง Atari ST
 [LAUNCHPAD]
 247EAE	รีเฟรช
 FFE849	เพิ่มลงใน LaunchPad

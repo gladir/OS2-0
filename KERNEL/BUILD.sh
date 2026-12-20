@@ -770,6 +770,18 @@ Exemples FLIGHT "$ROOT"/IMAGE/FLIGHT/*.FLT
 # confie a WINOS2.EXE un programme Windows lance de CMD ou du bureau
 echo "== WIN-OS/2 (OS2PC : APPS/WINOS2.PAS)"
 "$W/os2pc" -Q "$ROOT/APPS/WINOS2.PAS" "$W/cd/WINOS2.EXE" > "$W/WINOS2.log" 2>&1 || { cat "$W/WINOS2.log"; exit 1; }
+# Atari ST (dossier Systeme OS2-Zero : Fenetre Atari ST et Atari ST plein
+# ecran) : un seul source, APPS/ATARIST.PAS ; processeur 68000, Shifter,
+# MFP, IKBD, YM2149, et a la place de la ROM d'Atari, TOS (GEMDOS, BIOS,
+# XBIOS, Line-A), GEM (AES, VDI, bureau) et OSS Personal Pascal (compilateur
+# d'OSSPAS.PAS de DEV-COOLS) recrits en Pascal. Les programmes du ST livres
+# (accessoires, demonstrations, jeu SERPENT, lanceur PASCAL.PRG) sont ecrits
+# en Personal Pascal ; IMAGE/ATARIST (sources et binaires, que
+# "ATARIST /COMPILE source destination" reproduit a l'identique) va dans
+# C:\ATARIST, le disque C: du ST
+echo "== Atari ST (OS2PC : APPS/ATARIST.PAS)"
+"$W/os2pc" -Q "$ROOT/APPS/ATARIST.PAS" "$W/cd/ATARIST.EXE" > "$W/ATARIST.log" 2>&1 || { cat "$W/ATARIST.log"; exit 1; }
+Exemples ATARIST "$ROOT"/IMAGE/ATARIST/*.*
 echo "== Session DOS : TESTVDM.EXE (programme MS-DOS 16 bits, OS2PC -CD)"
 "$W/os2pc" -Q -CD "$ROOT/DLL/TESTVDM.PAS" "$W/cd/TESTVDM.EXE"
 cp "$ROOT"/IMAGE/SONS/*.WAV "$W/cd/"

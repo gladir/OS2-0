@@ -1,4 +1,4 @@
-Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Architecture, Outil de migration, Virtualisation, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement des disques, Grep pour OS2Zero, Éditeur Hex, Archive compressé, Cléorium, Émulateur NES, Émulateur PS1, Bash, WIN-OS/2 et Zero PowerSheller (plein écran et en fenêtre). Bash est décrit avec les [Commandes](Commandes), Virtualisation dans [Compatibilité et virtualisation](Compatibilité-et-virtualisation) et Architecture dans [Architecture](Architecture).
+Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Architecture, Outil de migration, Virtualisation, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement des disques, Grep pour OS2Zero, Éditeur Hex, Archive compressé, Cléorium, Émulateur NES, Émulateur PS1, Bash, WIN-OS/2, Zero PowerSheller et Atari ST (plein écran et en fenêtre). Bash est décrit avec les [Commandes](Commandes), Virtualisation dans [Compatibilité et virtualisation](Compatibilité-et-virtualisation) et Architecture dans [Architecture](Architecture).
 
 **Sur cette page :**
 
@@ -18,6 +18,7 @@ Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Arc
 - [Émulateur PS1 (PS1.PAS)](#émulateur-ps1-ps1pas)
 - [Système OS2-Zero : WIN-OS/2 (APPS/WINOS2.PAS)](#système-os2-zero--win-os2-appswinos2pas)
 - [Zero PowerSheller (ZPSHELL.PAS)](#zero-powersheller-zpshellpas)
+- [Atari ST (APPS/ATARIST.PAS)](#atari-st-appsataristpas)
 
 ## Système OS2-Zero : ScanDisk (SCANDISK.PAS)
 
@@ -709,4 +710,120 @@ Options : `ZPSHELL [-NoLogo] [-NoProfile] [-NoExit] [-Command texte] [-File scri
 <li>Les nombres s'affichent à la façon invariante (<code>3.14</code>).</li>
 <li>TLS32.DLL ne vérifie pas encore les certificats des serveurs.</li>
 <li>Non essayés sur OS2-Zero : Test-Connection (ping ICMP), Resolve-DnsName vers un vrai serveur DNS, et le presse-papiers.</li>
+</ul>
+
+## Atari ST (APPS/ATARIST.PAS)
+
+<img width="640" height="480" alt="OS2-Zero : bureau GEM de l'Atari ST en basse résolution (disquettes A et B, disque C, corbeille)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_BUREAU.png" />
+
+**ATARIST.EXE** (source [`APPS/ATARIST.PAS`](https://github.com/gladir/OS2-0/blob/main/APPS/ATARIST.PAS), un seul fichier) émule un Atari ST. Il ne sert qu'à lancer les programmes de l'Atari ST (.PRG, .TOS, .TTP et accessoires .ACC). Il émule l'électronique du ST :
+<ul>
+<li>le processeur 68000 complet ;</li>
+<li>la mémoire, de 512 Ko à 4 Mo, et les variables système ;</li>
+<li>le Shifter : basse résolution (320 × 200 en 16 couleurs), moyenne (640 × 200 en 4 couleurs) et haute (640 × 400 monochrome), avec la palette ;</li>
+<li>le MFP 68901 (minuteries, interruptions) ;</li>
+<li>l'ACIA et le clavier IKBD (souris, manette, horloge) ;</li>
+<li>le son YM2149, synthétisé et joué par MDM.DLL.</li>
+</ul>
+
+Il n'utilise **aucune ROM d'Atari**. Le TOS (GEMDOS, BIOS, XBIOS, Line-A) et le GEM (AES, VDI et bureau, en français) sont réécrits en Pascal, avec des polices dessinées pour OS2-Zero. Il ne contient ni logo ni mention de droits d'Atari, de Digital Research ou d'OSS.
+
+**Disques :**
+<ul>
+<li>le disque C: du ST est le répertoire <code>C:\ATARIST</code> d'OS2-Zero (noms 8.3) ;</li>
+<li>A: et B: reçoivent des images de disquette .ST ou .MSA (menu Fichier : insérer, éjecter, nouvelle disquette vierge).</li>
+</ul>
+
+Le dossier **Système OS2-Zero** a deux objets :
+<ul>
+<li><b>Fenêtre Atari ST</b> : une fenêtre de Presentation Manager, avec les menus Fichier, Machine (réinitialiser, pause, résolution, mémoire, vitesse), Options (manette, pavé numérique comme manette, son) et Aide.</li>
+<li><b>Atari ST plein écran</b> (<code>ATARIST /FS</code>) : sa propre session, en VESA 640 × 480 en 256 couleurs, ou en VGA avec <code>/VGA</code>. Ctrl+Échap revient au bureau d'OS2-Zero.</li>
+</ul>
+Un programme du ST lancé du bureau GEM s'exécute dans la même fenêtre ou le même écran.
+
+<img width="640" height="480" alt="OS2-Zero : objets Fenêtre Atari ST et Atari ST plein écran du dossier Système OS2-Zero" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_DOSSIER.png" />
+<img width="640" height="480" alt="OS2-Zero : Fenêtre Atari ST : BONJOUR.PRG, programme GEM écrit en Personal Pascal, lancé depuis le disque C:" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_FENETRE.png" />
+
+**Le bureau GEM** reprend les fonctions du bureau d'origine :
+<ul>
+<li>fenêtres de répertoires et copie par glisser-déposer ;</li>
+<li>Nouveau dossier, Montrer infos (renommer, lecture seule), Formater ;</li>
+<li>Installer une application, Installer un lecteur ;</li>
+<li>Préférences (dont la résolution) et Masque des fichiers ;</li>
+<li>Enregistrer le Bureau (<code>DESKTOP.INF</code>) ;</li>
+<li>la corbeille, et les accessoires du menu Bureau.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : bureau GEM : copie par glisser-déposer" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_COPIE.png" />
+<img width="640" height="480" alt="OS2-Zero : bureau GEM : Montrer infos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_INFOS.png" />
+<img width="640" height="480" alt="OS2-Zero : bureau GEM : Installer une application" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_INSTALL.png" />
+<img width="640" height="480" alt="OS2-Zero : bureau GEM : Préférences" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_PREFS.png" />
+<img width="640" height="480" alt="OS2-Zero : bureau GEM : Supprimer les éléments (corbeille)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_CORBEIL.png" />
+<img width="640" height="480" alt="OS2-Zero : bureau GEM : nouvelle disquette vierge dans A: avec un fichier copié" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_DISQUETTE.png" />
+<img width="640" height="480" alt="OS2-Zero : menu Machine -> Résolution de la Fenêtre Atari ST" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_MENU.png" />
+<img width="640" height="480" alt="OS2-Zero : fenêtre du disque C: en moyenne résolution" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_MOYENNE.png" />
+<img width="640" height="480" alt="OS2-Zero : fenêtre du disque C: en haute résolution" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_HAUTE.png" />
+<img width="640" height="480" alt="OS2-Zero : Atari ST plein écran (VESA), Horloge ouverte" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_PLEIN.png" />
+
+### OSS Personal Pascal
+
+Le compilateur de Personal Pascal d'`OSSPAS.PAS` (dépôt DEV-COOLS) est intégré à ATARIST, avec son éditeur de liens, sa bibliothèque d'exécution et GEMSUBS. **C:\PASCAL.PRG** ouvre l'environnement intégré :
+<ul>
+<li>édition ;</li>
+<li>Compiler (F9), Compiler et lier (F10), Exécuter (F8), Tout faire et exécuter (Ctrl+R) ;</li>
+<li>messages du compilateur ;</li>
+<li>le type de programme (GEM, TOS ou accessoire) se choisit dans le menu Options.</li>
+</ul>
+L'environnement demande la moyenne ou la haute résolution, car son éditeur a 80 colonnes.
+
+<img width="640" height="480" alt="OS2-Zero : OSS Personal Pascal : menu Compilateur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_PASCAL.png" />
+<img width="640" height="480" alt="OS2-Zero : programme GEM compilé dans Personal Pascal, puis exécuté" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_GEM.png" />
+<img width="640" height="480" alt="OS2-Zero : programme TOS compilé et lancé depuis Personal Pascal" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_TOS.png" />
+
+Les programmes livrés dans `C:\ATARIST` sont écrits en Personal Pascal et compilés par ce compilateur ; leurs sources sont à côté. `ATARIST /COMPILE source destination` les reproduit à l'identique.
+<ul>
+<li><b>Accessoires</b> : Panneau de contrôle (heure, date, clic, sonnerie, répétition, palette), Horloge, Imprimante, Port série RS232, Terminal VT52.</li>
+<li><b>Programmes</b> :
+<ul>
+<li>BONJOUR : premier programme GEM ;</li>
+<li>DEMOGEM : lignes, Lissajous, cercles, motifs, texte, palette ;</li>
+<li>DEMOTOS : console VT52, Mandelbrot, crible ;</li>
+<li>SERPENT : jeu à la manette d'OS2-Zero ou au clavier.</li>
+</ul></li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : accessoire Panneau de contrôle" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_CONTROLE.png" />
+<img width="640" height="480" alt="OS2-Zero : accessoire Horloge" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_HORLOGE.png" />
+<img width="640" height="480" alt="OS2-Zero : jeu SERPENT (manette ou pavé numérique)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_SERPENT.png" />
+<img width="640" height="480" alt="OS2-Zero : DEMOGEM en moyenne résolution" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_DEMOGEM.png" />
+
+**Essais (QEMU).**
+<ul>
+<li>Les trois résolutions et le changement de résolution.</li>
+<li>Le bureau GEM :
+<ul>
+<li>ouverture de C:, masque <code>*.PRG</code>, Nouveau dossier ;</li>
+<li>copie par glisser-déposer vers un dossier et vers la disquette A: ;</li>
+<li>Montrer infos avec renommage, corbeille ;</li>
+<li>Installer une application, Préférences, Enregistrer le Bureau ;</li>
+<li>nouvelle disquette vierge, puis lancement de BONJOUR depuis A:.</li>
+</ul></li>
+<li>Les accessoires.</li>
+<li>SERPENT au pavé numérique, et DEMOGEM.</li>
+<li>Dans Personal Pascal, un programme TOS et un programme GEM écrits, compilés, liés et lancés.</li>
+<li><code>ATARIST /COMPILE</code> des neuf programmes : <code>COMP</code> ne trouve aucune différence avec les binaires livrés.</li>
+<li>Plein écran en VESA : souris, menus, Ctrl+Échap et retour.</li>
+<li>Lancement par les deux objets du dossier : en fenêtre, ouverture de C: et de BONJOUR.PRG ; en plein écran, Ctrl+Échap revient au bureau d'OS2-Zero.</li>
+</ul>
+Non essayés : le son, une vraie manette, <code>/FS /VGA</code>, la souris absolue de VirtualBox et VMware, un disque dur installé.
+
+**Limites :**
+<ul>
+<li>Les disquettes sont lues et écrites par l'hôte (FAT12) : le contrôleur WD1772 et le DMA ne sont pas émulés, et un programme qui pilote lui-même le lecteur ne fonctionne pas.</li>
+<li>L'imprimante est recopiée dans <code>C:\ATARIST\IMPRIM.TXT</code>.</li>
+<li>Le son n'est joué qu'à la vitesse normale.</li>
+<li>Le pointeur du GEM est dessiné par l'hôte.</li>
+<li>Sur le CD en direct, un fichier livré dans <code>C:\ATARIST</code> ne peut pas être remplacé : un source modifié s'enregistre sous un autre nom.</li>
+<li>En moyenne résolution, le texte des menus déroulants touche le bord droit ; en basse résolution, la ligne d'information des fenêtres étroites est coupée.</li>
+<li>Deux défauts d'OS2PC sont contournés dans le source (<code>Round</code> et <code>Trunc</code> vers Int64 au-delà de 2<sup>31</sup>, et une fonction à résultat String suivie d'<code>Exit</code>).</li>
 </ul>

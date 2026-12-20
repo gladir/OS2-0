@@ -477,6 +477,8 @@ F35553	WIN-OS/2 preko cijelog zaslona
 CE79F9	Zero PowerSheller preko cijelog zaslona
 B0CF5B	Zero PowerSheller prozor
 355AD3	DOS s A:
+84E2FE	Atari ST preko cijelog zaslona
+4C3B6C	Atari ST prozor
 [LAUNCHPAD]
 247EAE	Osvježi
 FFE849	Dodaj u LaunchPad

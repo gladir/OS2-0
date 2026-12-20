@@ -477,6 +477,8 @@ F35553	Tam ekran WIN-OS/2
 CE79F9	Tam ekran Zero PowerSheller
 B0CF5B	Zero PowerSheller penceresi
 355AD3	A: sürücüsünden DOS
+84E2FE	Tam ekran Atari ST
+4C3B6C	Atari ST penceresi
 [LAUNCHPAD]
 247EAE	Yenile
 FFE849	LaunchPad'e ekle
