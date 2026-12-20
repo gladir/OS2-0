@@ -3426,7 +3426,9 @@ Begin
     End
     Else If Kd = 1 Then
     Begin
-      If SbZwMap[C - 128] = 0 Then Break;
+      { thai : ni avant un signe sans largeur, ni apres une voyelle
+        ecrite avant sa consonne (E0h-E4h) }
+      If (SbZwMap[C - 128] = 0) And Not ((Ord(S[J]) >= $E0) And (Ord(S[J]) <= $E4)) Then Break;
     End
     Else If SbZwMap[C] = 0 Then Break;
     Dec(J);
@@ -14595,6 +14597,60 @@ Begin
   End;
 End;
 
+{ Ecritures complexes (thai, vietnamien, ISCII) pour un programme qui
+  coupe lui-meme ses textes (etiquettes des icones de PMSHELL) :
+  WinCxWidth(Cp, PS) : largeur en pels de la chaine Pascal en PS dans la
+  page Cp (0 : page de la file courante), -1 si la page est simple (un
+  octet = une cellule de 8 pels) ;
+  WinCxCut(Cp, PS, W, PNx) : nombre d'octets de la premiere ligne d'au
+  plus W cellules, sans couper un groupe (consonne et ses signes) et de
+  preference a un espace ; ecrit en PNx le debut de la ligne suivante ;
+  -1 si la page est simple. }
+{ chaine Pascal (octet de longueur, puis les octets) a l'adresse P }
+Function CxStrAt(P : LongInt) : String;
+Var S : String; J : LongInt;
+Begin
+  S := '';
+  For J := 1 To RdB(P) Do S := S + Chr(RdB(P + J));
+  CxStrAt := S;
+End;
+
+Function WinCxWidth(Cp, PS : LongInt) : LongInt;
+Var S : String;
+Begin
+  If Cp = 0 Then Cp := CurCp;
+  If (PS = 0) Or (CxKind(Cp) = 0) Then
+  Begin
+    WinCxWidth := -1;
+    Exit;
+  End;
+  S := CxStrAt(PS);
+  WinCxWidth := CxWidth(S, Cp, False);
+End;
+
+Function WinCxCut(Cp, PS, W, PNx : LongInt) : LongInt;
+Var S : String; E, Nx, Q, Old : LongInt;
+Begin
+  If Cp = 0 Then Cp := CurCp;
+  If (PS = 0) Or (CxKind(Cp) = 0) Then
+  Begin
+    WinCxCut := -1;
+    Exit;
+  End;
+  S := CxStrAt(PS);
+  { CxCut lit la page de la file courante : la page Cp y est mise le
+    temps de l'appel (le code des DLL n'est pas preempte) }
+  Q := CurQ; Old := 0;
+  If Q >= 0 Then
+  Begin
+    Old := QCp[Q]; QCp[Q] := Cp;
+  End;
+  CxCut(S, W, E, Nx);
+  If Q >= 0 Then QCp[Q] := Old;
+  If PNx <> 0 Then WrL(PNx, Nx);
+  WinCxCut := E;
+End;
+
 Function WinQueryProcessCP(Hmq : LongInt) : LongInt;
 Begin
   WinQueryProcessCP := CurCp;
@@ -18256,7 +18312,9 @@ exports
   WinSetPointerStyle Index 1009 Name 'WINSETPOINTERSTYLE',
   WinQueryShadow Index 1010 Name 'WINQUERYSHADOW',
   WinQueryObscuring Index 1011 Name 'WINQUERYOBSCURING',
-  WinQueryFramebuffer Index 1012 Name 'WINQUERYFRAMEBUFFER';
+  WinQueryFramebuffer Index 1012 Name 'WINQUERYFRAMEBUFFER',
+  WinCxWidth Index 1013 Name 'WINCXWIDTH',
+  WinCxCut Index 1014 Name 'WINCXCUT';
 
 Var
   InitI : LongInt;
