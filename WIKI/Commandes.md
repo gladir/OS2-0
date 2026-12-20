@@ -61,6 +61,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 	<tr><td><b>SORT</b></td><td>Cette commande permet de trier une fichier texte ASCII et de retourner le résultat. Cette commande est un équivalent de la commande du DOS.</td></tr>
 	<tr><td><b>SQLCMD</b></td><td>SQLCMD : clone de SQL Server en ligne de commande (copie de SQLCMD.PAS de DEV-COOLS) qui lit et écrit directement les fichiers .MDF ; programme séparé, lancé par SQL Developer pour les bases .MDF.</td></tr>
 	<tr><td><b>SUBST</b></td><td>Cette commande permet d'associer une lettre d'unité à un répertoire : <code>SUBST X: C:\CHEMIN</code>, <code>SUBST X: /D</code> pour l'enlever, <code>SUBST</code> seul pour la liste (même table du noyau que JOIN), d'après SUBST.PAS de MSDOS-0.</td></tr>
+	<tr><td><b>SVN</b></td><td>Client Subversion (nouveau) : clone de la commande <code>svn</code> de Subversion 1.14 (checkout, update, commit, status, diff, log, blame, merge, propriétés...) en svn:// et http:// ; messages en français ; voir <a href="#commande-svn--client-subversion-svnpas">Commande SVN</a>.</td></tr>
 	<tr><td><b>SYS</b></td><td>Transférer les fichiers système sur un disque ou une image de disque, et en vérifier l'état.</td></tr>
 	<tr><td><b>TREE</b></td><td>Cette commande permet d'afficher un arbre de répertoire.</td></tr>
 	<tr><td><b>UNDELETE</b></td><td>Cette commande permet de récupérer les fichiers effacés gardés dans le répertoire de DELDIR (<code>SET DELDIR=C:\DELETE,512;</code>) : <code>UNDELETE [[unité:]chemin]nomfich [/L] [/S] [/A] [/F]</code> (/L liste, /S sous-répertoires, /A sans question, /F efface définitivement).</td></tr>
@@ -90,6 +91,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 - [Redirection d'entrée de CMD.EXE (&lt; fichier)](#redirection-dentrée-de-cmdexe--fichier)
 - [Bash (BASH.PAS)](#bash-bashpas)
 - [Commande GIT : Zero Git (GIT.PAS)](#commande-git--zero-git-gitpas)
+- [Commande SVN : client Subversion (SVN.PAS)](#commande-svn--client-subversion-svnpas)
 - [Commande GREP (GREP.PAS)](#commande-grep-greppas)
 - [Corrections : fenêtres OS/2, clavier, SORT, FIND et OS2PC](#corrections--fenêtres-os2-clavier-sort-find-et-os2pc)
 - [Commande HELP de CMD.EXE : toutes les commandes](#commande-help-de-cmdexe--toutes-les-commandes)
@@ -975,6 +977,36 @@ Limites connues, par famille :
 <b>Différences avec git</b> : les paquets écrits (push, gc, bundle) n'ont pas de deltas (git les lit sans difficulté ; les paquets avec deltas sont lus) ; pas de <code>ssh://</code>, pas de signature GPG, pas de pagineur ; <code>gc</code> ne supprime les objets inaccessibles qu'avec <code>--prune=now</code> ; pendant un conflit, <code>git diff</code> n'affiche pas le diff combiné. Le clonage de <code>https://github.com</code> n'a pas pu être essayé dans l'environnement de construction (son mandataire demande un échange de clés que TLS32.DLL ne fait pas encore) ; HTTPS a été vérifié contre un serveur git local.
 
 <b>Essais</b> (QEMU, console série et fenêtre OS/2, exécutable compressé) : init, add, commit, branches, fusions avec et sans conflit, rebase, cherry-pick, revert, stash, reset, tag, describe, notes, bisect, worktree, submodule, bundle, format-patch, am, apply, gc, fsck, blame, range-diff ; clone, fetch, pull et push vers un dépôt local et vers <code>git http-backend</code> en HTTP et HTTPS (authentification, refus d'un push en retard). Sur l'hôte, le vrai git trouve les dépôts poussés depuis OS2-Zero sans erreur (<code>git fsck --full --strict</code>), <code>git archive</code> en tar est identique octet pour octet, et les correctifs de <code>format-patch</code> passent dans les deux sens par <code>git am</code>.
+
+## Commande SVN : client Subversion (SVN.PAS)
+
+`SVN.EXE` (source [`SVN.PAS`](https://github.com/gladir/OS2-0/blob/main/SVN.PAS), un seul fichier) est un clone de la commande `svn` de Subversion 1.14. Il parle les protocoles **svn://** (svnserve, authentification CRAM-MD5) et **http://** (WebDAV d'Apache/mod_dav_svn), sans aucune bibliothèque externe, et reprend les mots-clés et les options de svn (`svn up`, `svn ci -m`, `svn st -u`, `svn log -v -l 5`...).
+
+<ul>
+<li>Copie de travail : <code>checkout</code> (<code>co</code>), <code>update</code> (<code>up</code>), <code>switch</code>, <code>relocate</code>, <code>status</code> (<code>st</code>, avec <code>-u</code> et <code>-v</code>), <code>info</code>, <code>cleanup</code>, <code>revert</code>, <code>resolve</code>, <code>resolved</code>, <code>changelist</code>, <code>upgrade</code> ;</li>
+<li>Modifications : <code>add</code>, <code>delete</code> (<code>rm</code>), <code>copy</code> (<code>cp</code>), <code>move</code> (<code>mv</code>), <code>mkdir</code> (sur la copie de travail ou directement sur une URL), <code>commit</code> (<code>ci</code>), <code>import</code>, <code>export</code>, <code>lock</code>, <code>unlock</code> ;</li>
+<li>Consultation : <code>log</code> (<code>-v</code>, <code>-q</code>, <code>--xml</code>), <code>diff</code> (<code>-r</code>, <code>-c</code>, <code>--summarize</code>), <code>blame</code>, <code>cat</code>, <code>list</code> (<code>ls -v</code>), <code>mergeinfo</code> (avec son graphe), propriétés (<code>propset</code>, <code>propget</code>, <code>proplist</code>, <code>propdel</code>, <code>propedit</code>) ;</li>
+<li>Branches : <code>merge</code> automatique ou par révisions (<code>-c</code>, <code>-r</code>, <code>--dry-run</code>), avec svn:mergeinfo ;</li>
+<li>Conflits : fichiers <code>.mine</code>/<code>.rN</code>, <code>resolve --accept</code> (working, base, mine-full, theirs-full, mine-conflict, theirs-conflict).</li>
+</ul>
+
+Les messages sont en français (traduction officielle de Subversion) et suivent la mise en page de svn, ce qui permet de comparer la sortie avec un vrai svn. Sous OS/2, les noms de fichiers ne tiennent pas compte de la casse : `svn diff src\bonjour.pas` trouve `src\BONJOUR.PAS`. La copie de travail se range dans un dossier `.svn` d'un format propre à OS2-Zero (fichier texte `entries`, pas de base SQLite) : elle n'est pas lisible par un svn d'origine.
+
+Limites : pas d'accès `file://` ni `https://`, pas de svn:externals, pas de `svn patch` ni de fusion entre deux URL ; la résolution interactive des conflits se limite aux choix p, mf, tf et r.
+
+<img width="640" height="480" alt="SVN : checkout dans une fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SVN_CHECKOUT.png" />
+
+<img width="640" height="480" alt="SVN : info en français" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SVN_INFO.png" />
+
+<img width="640" height="480" alt="SVN : status et diff" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SVN_DIFF.png" />
+
+<img width="640" height="480" alt="SVN : commit, update et blame" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SVN_COMMIT.png" />
+
+<img width="640" height="480" alt="SVN : update et log -v" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SVN_UPDATE_LOG.png" />
+
+Essai de contrôle (QEMU, carte e1000, svnserve sur l'ordinateur hôte) : <code>SVN co svn://10.0.2.2/repo/trunk T</code>, <code>ECHO ... >> LISEZ.TXT</code>, <code>SVN st</code>, <code>SVN diff</code>, <code>SVN ci -m ... --username ... --password ...</code> (révision 2 propagée, contenu vérifié sur l'hôte par <code>svn cat</code>), <code>SVN up</code> et <code>SVN log -v</code>. L'agent qui l'a écrit a comparé la sortie à celle du vrai svn 1.14.3, en svn:// et en http://, pour toutes les commandes de la liste.
+
+<b>Défauts d'OS2PC</b> trouvés en l'écrivant et contournés dans SVN.PAS : une fonction qui renvoie un <code>Char</code>, concaténée à une chaîne (<code>'[' + F(x) + ']'</code>), donne un octet faux ; une AnsiString renvoyée à travers plusieurs fonctions puis rangée dans un tableau d'enregistrements peut être libérée trop tôt (compteur de références trop bas d'une unité).
 
 ## Commande GREP (GREP.PAS)
 

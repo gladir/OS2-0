@@ -5536,6 +5536,24 @@ la console). git help (en francais), git help -a, git <commande> -h ;
 git gui ouvre le Client GitHub. Pas de ssh://, pas de GPG ; les paquets
 ecrits n'ont pas de deltas.
 
+Commande SVN (client Subversion)
+-------------------------------
+SVN.EXE est un clone de la commande svn de Subversion 1.14 pour CMD.EXE.
+Il travaille avec un serveur svnserve (svn://) ou Apache/mod_dav_svn
+(http://) : checkout (co), update (up), commit (ci), status (st), diff,
+log, blame, cat, list, info, add, delete, copy, move, mkdir, import,
+export, lock, unlock, switch, relocate, revert, resolve, merge,
+mergeinfo et les commandes de proprietes. Les messages sont en francais.
+Exemple :
+  SVN checkout svn://serveur/depot/trunk PROJET
+  CD PROJET
+  SVN status
+  SVN commit -m "Message" --username nom --password motdepasse
+  SVN up
+Les noms de fichiers ne tiennent pas compte de la casse. La copie de
+travail (.svn) a un format propre a OS2-Zero. Pas d'acces file:// ni
+https://, pas de svn:externals.
+
 Commande GREP
 -------------
 GREP [options] motif [fichier...] cherche des motifs (expressions
