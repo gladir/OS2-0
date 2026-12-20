@@ -18,10 +18,10 @@
 # Les 15 premieres langues (0 a 14) sont celles d'avant 2026-12 ; leurs
 # textes restent dans MKCJKTX.PY et MKSHELTX.PY. Les 32 suivantes (15 a
 # 46) ont leurs traductions dans TOOLS/TRAD/<code>.TXT (UTF-8) : une ligne
-# par texte, "cle<TAB>traduction", ou la cle est le hachage (5 chiffres
+# par texte, "cle<TAB>traduction", ou la cle est le hachage (6 chiffres
 # hexadecimaux, voir cle()) du texte d'origine : texte anglais pour
 # l'installation ([INSTALL]), texte francais pour le bureau ([BUREAU]) et
-# le LaunchPad ([LAUNCHPAD]). "python3 TOOLS/MKSHELTX.PY --ref" ecrit la
+# le LaunchPad ([LAUNCHPAD]). "python3 TOOLS/MKLANGS.PY --ref" ecrit la
 # liste des textes a traduire avec leur cle.
 import os, unicodedata, zlib, importlib.machinery
 
@@ -97,13 +97,6 @@ def by_code(code):
         if l['code'] == code:
             return l
     raise KeyError(code)
-
-# ---------------------------------------------------------------------
-# Pays ajoutes (programme d'installation, DOSCALLS) : code, nom (page
-# 850, lettres sans accent si besoin), clavier, disposition (KEYB /ID),
-# drapeau 16 x 11 (K noir, W blanc, R rouge fonce, B bleu, b bleu fonce,
-# Y jaune, G vert, g vert fonce, O orange (brun du VGA))
-# ---------------------------------------------------------------------
 
 # ---------------------------------------------------------------------
 # Pages de codes ISCII (une par ecriture de l'Inde) : numeros des pages
@@ -234,7 +227,10 @@ UR_RJOIN = set('\u0622\u0623\u0624\u0625\u0627\u0629\u062F\u0630\u0631\u0632\u06
 UR_NJOIN = set('\u0621')
 # lettres de l'ourdou remplacees par leur forme de la page 1006
 UR_SUBST = {'\u06A9': '\u0643', '\u06CC': '\u064A', '\u0649': '\u064A', '\u06BE': '\u06BE',
-            '\u06C3': '\u0629', '\u06C2': '\u06C1'}
+            '\u06C3': '\u0629', '\u06C2': '\u06C1',
+            # ddal : la page 1006 le code par la forme de dahal (U+FB84) ;
+            # heh arabe : heh goal de l'ourdou
+            '\u0688': '\u068C', '\u0647': '\u06C1'}
 ENC1006 = {}
 for _b in range(0xA0, 0x100):
     try:
@@ -402,9 +398,10 @@ def enc(txt, n):
 # Traductions (TOOLS/TRAD/<code>.TXT)
 # ---------------------------------------------------------------------
 def cle(s):
-    """cle d'un texte d'origine : 5 chiffres hexadecimaux (CRC-32 de son
-    UTF-8, 20 bits de poids faible)"""
-    return '%05X' % (zlib.crc32(s.encode('utf-8')) & 0xFFFFF)
+    """cle d'un texte d'origine : 6 chiffres hexadecimaux (CRC-32 de son
+    UTF-8, 24 bits de poids faible ; MKLANGS.PY refuse deux textes de meme
+    cle)"""
+    return '%06X' % (zlib.crc32(s.encode('utf-8')) & 0xFFFFFF)
 
 
 def trad(n):
@@ -461,15 +458,17 @@ def lit(b, sep='\n        + '):
     return sep.join(parts)
 
 
-def blob(texts, name, width=255):
+def blob(texts, name, width=254):
     """lignes Pascal d'un bloc de textes : une constante Name (tableau de
-    chaines de 255 octets, les textes mis bout a bout, chacun precede de
-    sa longueur) ; rend (lignes, decalages)"""
+    chaines de 254 octets, les textes mis bout a bout, chacun precede de
+    sa longueur) ; rend (lignes, decalages). 254 et non 255 : le runtime
+    d'OS2PC copie une chaine en 254 caracteres au plus (octet de longueur,
+    254 caracteres et NUL), le 255e caractere d'un morceau se perdait."""
     data = bytearray()
     ofs = []
     for b in texts:
-        if len(b) > 255:
-            raise ValueError('texte de plus de 255 octets : %r' % b[:40])
+        if len(b) > 254:
+            raise ValueError('texte de plus de 254 octets : %r' % b[:40])
         ofs.append(len(data))
         data.append(len(b))
         data += b

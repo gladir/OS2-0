@@ -1,0 +1,500 @@
+# Bahasa Melayu (MS) - page de codes 850 - TOOLS/MKLANGS.PY
+[INSTALL]
+CEF0FA	Negara
+02E2C3	Papan kekunci
+AD13E3	Bahasa
+F499E9	Tetikus
+663A16	Dukungan peranti serial
+40B2A9	Skrin utama
+A10C39	Skrin kedua
+631851	Manajemen daya lanjutan
+74D2F0	Dukungan PCMCIA
+2EB59D	Dukungan peranti CD-ROM
+F14071	Pencetak
+FEA79B	Dukungan peranti multimedia
+E69434	Dukungan adaptor SCSI
+0CCA61	Tiada dukungan terpasang
+4A6FDC	Peranti penunjuk PS/2
+B15878	Tanpa tetikus
+BEC39F	warna
+A2AFF1	Tiada
+63FFE2	Dukungan terpasang
+991A24	Lainnya
+00F3F3	Tiada pencetak terhubung
+645C0B	Deteksi otomatis
+9317C9	Pemasangan OS/2-0
+FC6E09	Kembali
+B5F392	Bantuan
+CBE329	Diperluas
+020A4E	Ruang kosong
+1DE714	boleh dijalankan
+BAC044	Batal
+76582F	Selamat datang
+39F60F	Konfigurasi sistem
+28342F	Partisyen cakera keras
+E9056A	Pemformatan
+B916F5	Pilih komponen
+A077FE	Menyalin fail
+26646A	Pemasangan selesai
+16A4D0	Pemasangan mudah
+FD9550	Pemasangan lanjutan
+3B2B30	Keluar
+7AE5CD	Cipta
+BE79B1	Padam
+215BAD	Pasang di partisyen ini
+979E65	Cakera berikutnya
+C58ED1	HPFS - sistem fail berkinerja tinggi (disarankan)
+647288	NTFS - dipakai bersama Windows dan Linux (NTFS.IFS)
+4A3738	FAT32 - terbaca di mana saja: DOS, Windows, Linux (FAT32.IFS)
+C88F9E	Jangan format: simpan fail yang ada (HPFS, NTFS, FAT32)
+1677E9	Format
+9227FF	Sistem dasar dan Presentation Manager
+C22C2D	Desktop (Workplace Shell) dan LaunchPad
+8E746F	Utilitas (ATTRIB, XCOPY, EDLIN...)
+026021	Program uji pustaka (TEST*.EXE)
+DB984E	Cakera virtual di memori (4 MB)
+D16575	Permainan dan hiburan (Klondike, Catur, Astromancie, Onirologie...)
+9F4E7B	Multimedia (Audio digital, Pemain MP3, Notator, kartu suara)
+95C331	Rangkaian TCP/IP (PRO/1000, PCnet ; Outlink, pemacu rangkaian SMB, PING)
+7784E5	Pasang
+441B9B	Mulakan semula
+6CCC19	Selamat datang ke OS/2-0
+F645B9	Program ini memasang OS/2-0 pada cakera keras komputer anda. Selepas itu OS/2-0 akan dijalankan dari cakera keras, tanpa CD-ROM.
+B0B470	Pemasangan mudah: OS/2-0 menggunakan cakera keras pertama (partisyen HPFS yang ada atau semua ruang kosong) dan pilihan lalai. Pemasangan lanjutan: anda membahagikan cakera serta memilih format dan komponen.
+E9F7B6	Tidak dijumpai cakera keras IDE atau SATA.
+363CAA	Jika pilihan peranti keras dan negara berikut sudah benar, pilih OK. Untuk mengubah pilihan, pilih ikon di sebelahnya.
+2CC3AE	Lokal
+E114BD	Sistem
+EA28CE	Peranti yang terpasang semasa ini
+332130	Pilih partisyen tempat OS/2-0 akan dipasang. Untuk mencipta partisyen HPFS, pilih ruang kosong, ketik ukurannya dalam MB, lalu pilih Cipta.
+C795DB	Tiada cakera keras IDE atau SATA.
+AFF5B0	Cakera
+49CD06	Partisyen / jenis / pemacu / ukuran
+40723C	Ukuran (MB):
+AD2973	Partisyen terpilih:
+6EDAB4	cakera
+8AC079	Sistem fail:
+FABC42	Label volume:
+FD60B0	Peringatan: pemformatan memadam semua data pada partisyen.
+422BA5	Pilih komponen OS/2-0 yang akan dipasang pada pemacu
+5E721F	Ruang diperlukan:
+469037	Ruang tersedia:
+6822F1	Menyalin fail ke cakera keras anda.
+B4649D	Sila tunggu...
+E0158C	Fail semasa ini:
+6B1FD5	Pemasangan gagal.
+E0A7EF	Pemasangan OS/2-0 selesai.
+B6E5A7	 fail disalin (
+F12C1C	Cakera keras kini menjalankan OS/2-0: partisyen % akan menjadi pemacu C:.
+35ED7C	Keluarkan CD-ROM dari pemacu, lalu pilih Mulakan semula. Bahasa (%) dan tetapan lain boleh diubah kemudian di Tetapan sistem.
+5926EA	Tabel partisyen penuh.
+D04699	Partisyen memerlukan sekurang-kurangnya 16 MB.
+FF09A5	Ralat menulis cakera.
+E09D83	Pilih ruang kosong dahulu.
+3354CB	Padam partisyen
+0C3B2B	Semua datanya akan hilang.
+20182E	Awal cakera harus kosong (2 MB) untuk area boot OS/2-0: padam dan cipta semula partisyen.
+2B776D	Pilih partisyen HPFS (07h), atau cipta satu di ruang kosong.
+2378B7	Pemformatan gagal (ralat
+A197F0	Tiada ruang kosong pada cakera keras pertama: gunakan Pemasangan lanjutan.
+F565A5	 tidak dijumpai di CD-ROM.
+9129B5	Area boot (awal cakera) terlalu kecil.
+48AAFD	 tidak boleh dibaca.
+08A794	Tidak boleh menyalin
+B26B28	Cakera penuh atau tidak boleh ditulisi:
+30BE2D	Tidak boleh menulis CONFIG.SYS.
+B635AD	Area boot cakera
+E9A753	Pilih ikon atau judul suatu pilihan untuk melihat nilainya; kolom berpanah berubah dengan butang panah. Bahasa menjadi SET LANGUAGE= di CONFIG.SYS.
+CFBF7B	OS/2-0 dipasang pada partisyen primer HPFS (07h). 4 MB pertama cakera dibiarkan kosong untuk area boot (OS2LDR, OS2KRNL, HPFS.IFS).
+287B91	HPFS, sistem fail OS/2, adalah lalai. NTFS memudahkan berbagi fail dengan Windows dan Linux; OS/2-0 boleh dijalankan dari keduanya. Jangan format: pasang semula dan simpan fail.
+A698FC	Gunakan tetikus, atau Tab dan Enter.
+B4084A	Keluar dari pemasangan dan memulakan semula komputer?
+AFF6BD	Format partisyen? Semua datanya akan hilang.
+5C0AA1	Memformat, sila tunggu...
+[BUREAU]
+446D9C	(CMD.EXE dan perintah-perintahnya).
+04CC1F	(VirtualBox: Ctrl kanan+Del)
+718B5D	12 jam
+93BE1F	24 jam
+4DE71F	3 detik
+539758	5 detik
+114AFC	Pemetaan
+A44A1C	Agen percakapan
+A32B9F	Bantuan
+906AF2	Bantuan - Negara
+B7383E	Bantuan - Tetikus
+CED88C	Bantuan desktop
+B94043	~Bantuan
+E079CA	Albania
+8D23A7	Jerman
+EEDC4B	Pendaratan di Bulan
+CF8FFC	Amerika Latin
+BD3257	Anagram
+C970CD	Anatomi 3D sistem peredaran darah
+7565B3	Imperial
+5128AB	Tahun, bulan, hari (TTTT/BB/HH)
+41EBAD	Batal
+6FB9EE	Pratonton:
+F47AFC	Guna
+FC1AB5	Tekan Ctrl+Alt+Del untuk
+FB1D04	Siang (PM):
+A88502	Arsitektur
+D1269C	Arsip terkompresi
+2FFEB8	Perak
+8B6A8D	Tutup sistem
+0FB535	Tutup sistem...
+4C8369	Astromansi
+3C2B2C	Astronomi
+B63715	Audio digital
+C14DCB	Australia
+8A5D4D	Pagi (AM):
+DA1ECE	Penerbangan 1942
+A5F8AF	~Tutup sistem...
+C97733	Perang
+12F1FE	Pertempuran tank
+18E76D	Perang kapal
+BDBF4D	Belgium
+F22869	Biliar
+316353	Putih
+7167BF	Biru
+FBF1EC	Biru tua
+0C6E4D	Notepad
+0A4D4F	Tebak kata
+8C75E3	Butang 1: pilih, buka
+4F5EBF	Butang 2: menu, seret
+48F8F4	Brazil
+44BCBF	Perunggu
+188C06	Pencincang
+6E3278	Coklat
+C3DBF2	Desktop
+23A596	Kalkulator
+283F69	Kalender
+68B224	Kamera
+B1C7CF	Keupayaan
+6B97D8	Keupayaan skrin
+4C67DD	Pemecah bata
+EBC640	Teka-teki panah
+B59DE7	Komputer ini sedang dipakai
+9AB137	Tukar
+4FC17A	Klien FTP
+6548BB	Klien GitHub
+7F6E99	Klien Gopher
+F7601F	Klien IRC
+8FAE70	Klien SSH
+9BFF00	Klien SVN
+5331B3	Klien Torrent
+58C9A0	Klien Usenet
+D0CCF0	Tampal
+D2C540	Tampal ~pintasan
+97DAFC	Komet
+E20C8A	Pertahanan rudal
+85C743	Pengukur desibel
+9CEE22	Tetapan
+03F3AF	Tetapan butang:
+AF5DEE	Tetapan sistem
+57C56B	Konfirmasi
+82089B	Koneksi desktop jarak jauh
+BC24C7	Pengonversi format video
+9A3061	Salin cakera
+4DC39E	Warna latar desktop:
+79919D	Warna:
+E58BA1	Warna desktop
+DB5D6D	Pemburu urat bijih
+73FC48	Pendek
+011673	~Salin cakera...
+45E91A	Cipta ~lagi
+6763BD	Cipta ~pintasan
+A42411	Pemakan permen
+CF18F1	Sian tua
+847939	DOS skrin penuh
+427EE5	Dam
+28EF55	Denmark
+AC9844	Tarikh
+3060C5	Desimal:
+3A02F5	Minta konfirmasi sebelum:
+A4C7B3	Gambar kimia
+D9D240	Dokumen ~HTML
+AEB3DB	Dokumen ~teks
+26892A	Domino
+F5D9AB	Folder
+34B8F9	Dwiklik
+7BDB7D	Dwiklik: geser penggeser, lalu dwiklik di area uji (warnanya berubah jika dwiklik dikenali). Kelajuan: jarak yang ditempuh penunjuk untuk gerakan tetikus yang sama.
+E6DC20	Catur
+42ED30	Skrin
+09923F	Penyunting heksa
+317FFC	Input
+9F843D	Sepanyol
+957619	Uji OpenGL
+5379E9	Uji di sini
+BB629A	Amerika Syarikat
+EC36D4	Ekskavator
+B1D88A	Peneroka OS2-Zero
+EA3C2E	Tetingkap
+DC6766	Tetingkap DOS
+1E4DE8	Tetingkap OS/2
+DCC2FC	Log keluar...
+D2BA7E	Fail perintah
+D44451	Fail data
+58A46B	Finland
+0D229C	Format masa:
+A9A124	Pemformatan
+0A2082	Perancis
+948196	Kelajuan penyegaran:
+5FCD0C	Umum
+BECA62	Pengurus peranti
+9C00E6	Pengurus tugas
+0C4D76	Seret dan lepas:
+8AC485	Seret objek ke pencincang (butang tetikus 2) untuk menghapusnya.
+6CA81B	Sel darah putih
+D8EF1A	Katak
+604CEC	Grep untuk OS2Zero
+72CF23	Kelabu muda
+901666	Kelabu tua
+6B0BC3	Pembuat fraktal
+45FC3F	Pembuat Sudoku
+0B6D6C	Pembuat labirin
+F2ECA2	Pembuat teka-teki silang
+B2C7BC	Masa
+02AF3E	Sejarah
+A64380	Kisah peternakan kecil
+B0CDE4	Hoki - Liga nasional Arktik
+274651	Jam
+86FEA8	Objek tidak boleh dilepaskan di sini.
+0EA2EF	Informasi sistem
+BD3FEE	Invasi luar angkasa
+F805DA	Prompt perintah OS/2
+775B13	Itali
+6574F4	Jepun
+675ED6	Kuning
+671A33	Permainan
+C705F2	Hari, bulan, tahun (HH/BB/TTTT)
+F3D005	Kiamat para Smilings
+48892E	Bahasa disimpan di CONFIG.SYS
+FB70B8	Bahasa
+A63D9C	Bahasa program (SET LANGUAGE=):
+382DC5	Pengurus tugas (TASKMGR.EXE) tidak dijumpai.
+72ECA2	Si Tukang Ledeng
+5012C4	Pemacu A
+87168B	Pemain MP3
+6BC60A	Pemacu
+8CC25E	Lambat
+9624C7	Para Smilings
+B6FA92	Gelembung si Mars
+64F95D	Permainan musim dingin
+3D2E43	Daftar tetingkap
+D3E3DB	Daftar tetingkap:
+9B9A76	Logo semasa desktop dimulai:
+CEACEF	Rekreasi
+CBCED9	Panjang
+7FE620	Panjang jejak
+331BBB	Magenta tua
+7FF225	Shift + klik butang 1
+06164A	Stik permainan
+15AB73	Matematika
+EE8096	Ahli kata
+5D3DD0	Ahli kod
+CA757B	Menu konteks:
+233BD8	Pesan Telegram
+E99CC5	Satuan ukuran
+E27865	Metrik
+3EA31E	Lipan
+74FE9D	Pemasaan
+0057D4	Templat
+D58D52	Bulan, hari, tahun (BB/HH/TTTT)
+61B09D	Zoo saya
+B075E8	Multimedia
+AF0542	Pelayar web
+30BCF1	Hitam
+84E3FB	Nombor
+44AF98	Norway
+092AB4	Baru
+CD4CBC	Debugger OS2-Zero
+934CF5	Tafsiran mimpi
+335125	Emas
+661A41	Komputer terkunci
+141008	Susunan tarikh:
+210EE8	Alat migrasi
+2BBBB2	Alat AI
+B817CA	Alat rangkaian
+CFA91F	Log masuk sebagai: Pengguna
+1A1B2B	Saat membuka objek yang sudah terbuka:
+8D0354	Buka di ~Peneroka
+BBAB13	Melukis
+F542D6	Lalai
+1AA670	Susunan ~abjad
+A42789	Menurut ~kategori
+52A33E	Partisyen cakera
+F7C821	Tanpa tetikus.
+ED7DBD	Kesabaran
+AD9390	Negara
+AB63BB	Negara: kod dan format negara (baris COUNTRY= di CONFIG.SYS). Masa, Tarikh, Nombor: format program Presentation Manager (OS2.INI, PM_National). Batal: nilai semasa buku dibuka; Lalai: nilai negara.
+36F9C5	Belanda
+29C264	Penunjuk komet (jejak penunjuk)
+D550A4	Penunjuk
+D900F8	Portugal
+D4907A	Posisi simbol:
+BAD1AF	Produktivitas
+C2DDAB	Properti
+D3DDCC	Empat sebaris
+1A7274	Jika ada objek dengan nama yang sama:
+A63DE5	Cepat
+AB5A03	Referensi perintah
+F13E79	Namakan semula
+091653	Resolusi skrin:
+47C373	Berhasil
+EA4EEF	Merah
+1733A3	Merah tua
+79FF78	Rolet
+2F4007	United Kingdom
+07BDB0	Ringkasan otomatis (Sumy)
+AA0834	Sains
+A6F4B9	Pemisah:
+53657A	Pemisah daftar:
+17C5C5	Pemisah desimal:
+9023ED	Pemisah ribuan:
+A37F73	Server desktop jarak jauh
+5502C4	Server SSH
+FBF2BB	Server web
+46CF9A	Server permainan
+F4C5CF	Simulator planet
+399900	Bola sepak
+6CCEF9	Solitaire - Klondike
+A0755E	Terowongan angin
+4989B0	Tetikus - jeda dwiklik:
+012AC6	Tetikus: klik untuk memilih, dwiklik untuk membuka, butang 2 untuk menu. Papan kekunci: panah, Enter, Shift+F10 (menu), Ctrl+Esc (tetingkap), F5, Del, Backspace, Alt+F4.
+2B6B9E	Statistik
+4EDAE3	Statistik permainan
+50AC22	Statistik permainan tidak tersedia (GAMERS.DLL tiada)
+B415D8	Statistik suhu
+30C201	Sweden
+B96527	Switzerland
+9EF7A4	Padam
+AED420	Simbol mata uang:
+874AD9	Sistem
+FE0408	Sistem OS2-Zero
+0322D6	Keamanan OS/2
+D319EE	Tabel periodik
+1F7BCA	Ukuran penunjuk:
+EBDB68	Penyangga jejak
+1DB9A3	Teknologi
+2267D5	Uji beban
+906A50	Uji mengemudi
+7FF5E0	Tiga sebaris
+45D61B	Tiga sebaris 3D
+B668B0	Judul
+FD968B	Judul:
+E569CC	Judul objek:
+E4F979	Menara Hanoi
+3D4B16	Penerjemah bahasa
+F1CAEE	Perangkap tikus
+0ABAF4	Terlalu banyak tetingkap terbuka. Tutup satu.
+99361B	Terlalu banyak sesi: tutup sebuah program.
+1D24E3	Trofi untuk
+4D7C76	Folder tidak boleh dilepaskan ke dalam dirinya sendiri.
+F8999A	Pemacu tidak boleh dipindahkan atau disalin; Ctrl+Shift mencipta pintasan.
+E73590	Administrasi UniPascal
+1B6DB8	Gunakan Pengurus tugas untuk menutup
+40AE63	VCCTL - Semen dan beton
+1CEB72	Kunci komputer
+5F28F8	Hijau
+CA4249	Hijau tua
+5CAD78	Virtualisasi
+B6ADA7	Pemapar gambar
+805F12	Pemapar video
+121D3C	Kelajuan penunjuk
+8008C6	Nol di depan (0,5)
+B2FB42	tampilkan tetingkap yang ada
+A3B80A	tambahkan nomor pada nama
+AAF376	aplikasi yang tidak merespons.
+424DDB	tiada
+5C361E	peringatkan dan jangan cipta objek
+0A6393	putih, tepi hitam
+7F3406	hanya butang 1
+DB6A08	butang 2 (dan butang 1)
+EF1C2C	butang ditukar (kidal)
+349F09	klik butang 2
+6F0453	klik butang 3 (tengah)
+6BC7F3	dwiklik butang 1 di desktop
+2E500F	tangan kanan
+F03C5E	terperinci...
+3704B3	membuka kuncinya.
+2DC28B	dan telah dikunci.
+4D7BCA	dan dipakai oleh program yang dijalankan kemudian
+34E4CF	frekuensi vertikal dalam Hz
+3153D2	kidal
+D0D57A	besar (32 x 32)
+5F26E9	sampai ada klik
+98A28C	mematikan sistem
+3750A1	memadam folder
+5F8A2B	memadam fail atau pintasan
+FDE5B8	lebar x tinggi x jumlah warna
+70CC50	hitam, tepi putih
+5D5FA7	normal (16 x 16)
+E714E9	buka tetingkap baru
+5AA565	versi 0.1
+4DC5AB	~Analisis/perbaiki cakera...
+615A1E	~Folder
+FC5485	Folder ~induk
+62F0F9	~Peneroka OS2-Zero
+7DE11E	~Ekspor statistik
+50DAD2	~Tutup
+01920D	Fail ~perintah
+A99ABA	~Format cakera...
+56C913	Pengurus ~tugas
+D28B87	Gambar ~bitmap
+EB3054	~Impor statistik...
+B75141	~Informasi sistem
+030353	Balik ~pilihan
+C551C8	Prompt ~perintah di sini
+DA6CFE	~Daftar tetingkap
+7CCCBA	~Sunting (Notepad)
+E8BDBB	Pelayar ~web
+0BC427	~Tidak diurutkan
+9DA901	~Baru
+12208E	~Buka
+F3B83B	~Tetapan sistem...
+712D72	P~roperti
+2CC71D	~Atur ulang
+B45354	Statistik ~terperinci...
+C8B353	~Urutkan
+ECE909	Tetapan
+4995E8	Halaman 1 dari 1
+8873B5	Bahasa desktop langsung berubah.
+5EE4B7	~Potong
+2D3397	~Salin
+79C9BA	~Tampal
+DA5AF8	Pilih ~semua
+7DDEC1	~Segar semula
+CB7ACA	~Padam...
+11AB0E	Namakan ~semula...
+[LAUNCHPAD]
+247EAE	Segar semula
+FFE849	Tambahkan ke LaunchPad
+259B8F	Tambahkan ke laci
+9B6D59	Tambahkan ke laci...
+134F5F	Tambahkan program atau folder...
+B8B92C	Batalkan pekerjaan
+CA6F9C	Tiada pekerjaan menunggu.
+93042D	Enter: buka kunci
+E20B29	Tutup LaunchPad
+B05F62	Tutup LaunchPad? (akan muncul lagi semasa dinyalakan berikutnya)
+B72B2C	Fail yang dicetak:
+AFC07A	Pencetak
+9A3696	Pencetak - antrean
+A64FFA	Cetak fail
+EFA6EF	Cetak...
+D818CD	Desktop (PMSHELL) tidak merespons.
+983FE6	Masker: * dan ? (contoh: *.CMD)
+F2423D	Kata laluan (kosong: tiada):
+9078EC	Kata laluan kunci disimpan.
+C2FC80	Kata laluan kunci...
+4A4298	Kata laluan salah
+D9CD48	Kata laluan, lalu Enter:
+235303	Nama:
+8EAE91	OS/2 - sistem terkunci
+D5E52D	Program, fail, atau folder (jalur lengkap):
+5F3FF3	Cari
+627FD8	Cari objek
+BC6164	Padam objek ini
+DAB551	Kunci
+A73119	Kunci tanpa kata laluan.

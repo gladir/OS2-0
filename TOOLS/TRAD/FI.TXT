@@ -1,0 +1,505 @@
+# Suomi (FI) - page de codes 850 - TOOLS/MKLANGS.PY
+[INSTALL]
+CEF0FA	Maa
+02E2C3	Näppäimistö
+AD13E3	Kieli
+F499E9	Hiiri
+663A16	Sarjalaitteiden tuki
+40B2A9	Ensisijainen näyttö
+A10C39	Toissijainen näyttö
+631851	Edistynyt virranhallinta
+74D2F0	PCMCIA-tuki
+2EB59D	CD-ROM-laitteiden tuki
+F14071	Tulostin
+FEA79B	Multimedialaitteiden tuki
+E69434	SCSI-sovittimien tuki
+0CCA61	Ei asennettua tukea
+4A6FDC	PS/2-osoitinlaite
+B15878	Ei hiirtä
+BEC39F	väriä
+A2AFF1	Ei mitään
+63FFE2	Tuki asennettu
+991A24	Muu
+00F3F3	Ei liitettyjä tulostimia
+645C0B	Automaattinen tunnistus
+9317C9	OS/2-0:n asennus
+FC6E09	Edellinen
+B5F392	Ohje
+CBE329	Laajennettu
+020A4E	Vapaa tila
+1DE714	käynnistettävä
+BAC044	Peruuta
+76582F	Tervetuloa
+39F60F	Järjestelmän kokoonpano
+28342F	Kiintolevyn osiointi
+E9056A	Alustus
+B916F5	Osien valinta
+A077FE	Tiedostojen siirto
+26646A	Asennus valmis
+16A4D0	Helppo asennus
+FD9550	Edistynyt asennus
+3B2B30	Lopeta
+7AE5CD	Luo
+BE79B1	Poista
+215BAD	Asenna tähän osioon
+979E65	Seuraava levy
+C58ED1	HPFS - tehokas tiedostojärjestelmä (suositus)
+647288	NTFS - yhteinen Windowsin ja Linuxin kanssa (NTFS.IFS)
+4A3738	FAT32 - luettavissa kaikkialla: DOS, Windows, Linux (FAT32.IFS)
+C88F9E	Älä alusta: säilytä olemassa olevat tiedostot (HPFS, NTFS, FAT32)
+1677E9	Alusta
+9227FF	Perusjärjestelmä ja Presentation Manager
+C22C2D	Työpöytä (Workplace Shell) ja LaunchPad
+8E746F	Apuohjelmat (ATTRIB, XCOPY, EDLIN...)
+026021	Kirjastojen testiohjelmat (TEST*.EXE)
+DB984E	Virtuaalilevy muistissa (4 Mt)
+D16575	Pelit ja vapaa-aika (Klondike, Shakki, Astromancie, Onirologie...)
+9F4E7B	Multimedia (Digitaalinen ääni, MP3-soitin, Notator, äänikortit)
+95C331	TCP/IP-verkko (PRO/1000, PCnet ; Outlink, SMB-verkkoasemat, PING)
+7784E5	Asenna
+441B9B	Käynnistä uudelleen
+6CCC19	Tervetuloa OS/2-0:aan
+F645B9	Tämä ohjelma asentaa OS/2-0:n tietokoneen kiintolevylle. Sen jälkeen OS/2-0 käynnistyy kiintolevyltä ilman CD-ROM-levyä.
+B0B470	Helppo asennus: OS/2-0 käyttää ensimmäistä kiintolevyä (olemassa oleva HPFS-osio tai koko vapaa tila) ja oletusvalintoja. Edistynyt asennus: osioit levyn ja valitset alustuksen ja osat itse.
+E9F7B6	IDE- tai SATA-kiintolevyä ei löytynyt.
+363CAA	Jos seuraavat laitteisto- ja maavalinnat ovat oikein, valitse OK. Voit muuttaa valintaa valitsemalla sen vieressä olevan kuvakkeen.
+2CC3AE	Alue
+E114BD	Järjestelmä
+EA28CE	Asennetut oheislaitteet
+332130	Valitse osio, johon OS/2-0 asennetaan. Voit luoda HPFS-osion valitsemalla vapaan tilan, kirjoittamalla koon megatavuina ja valitsemalla Luo.
+C795DB	Ei IDE- tai SATA-kiintolevyä.
+AFF5B0	Levy
+49CD06	Osio / tyyppi / asema / koko
+40723C	Koko (Mt):
+AD2973	Valittu osio:
+6EDAB4	levy
+8AC079	Tiedostojärjestelmä:
+FABC42	Taltion nimi:
+FD60B0	Varoitus: alustus poistaa kaikki osion tiedot.
+422BA5	Valitse asemalle asennettavat OS/2-0:n osat:
+5E721F	Tarvittava tila:
+469037	Käytettävissä:
+6822F1	Tiedostoja siirretään kiintolevylle.
+B4649D	Odota...
+E0158C	Nykyinen tiedosto:
+6B1FD5	Asennus epäonnistui.
+E0A7EF	OS/2-0:n asennus on valmis.
+B6E5A7	 tiedostoa kopioitu (
+F12C1C	Kiintolevy käynnistää nyt OS/2-0:n: osio % on asema C:.
+35ED7C	Poista CD-ROM-levy asemasta ja valitse Käynnistä uudelleen. Kielen (%) ja muut asetukset voi muuttaa myöhemmin Järjestelmän asetuksissa.
+5926EA	Osiotaulu on täynnä.
+D04699	Osio tarvitsee vähintään 16 Mt.
+FF09A5	Levyn kirjoitusvirhe.
+E09D83	Valitse ensin vapaa tila.
+3354CB	Poistetaanko osio
+0C3B2B	Kaikki sen tiedot menetetään.
+20182E	Levyn alun on oltava vapaa (2 Mt) OS/2-0:n käynnistysaluetta varten: poista osiot ja luo ne uudelleen.
+2B776D	Valitse HPFS-osio (07h) tai luo sellainen vapaaseen tilaan.
+2378B7	Alustus epäonnistui (virhe
+A197F0	Ensimmäisellä kiintolevyllä ei ole vapaata tilaa: käytä edistynyttä asennusta.
+F565A5	 ei löydy CD-ROM-levyltä.
+9129B5	Käynnistysalue (levyn alku) on liian pieni.
+48AAFD	 ei voi lukea.
+08A794	Ei voi kopioida:
+B26B28	Levy on täynnä tai siihen ei voi kirjoittaa:
+30BE2D	CONFIG.SYS-tiedostoa ei voi kirjoittaa.
+B635AD	Levyn käynnistysalue
+E9A753	Valitse valinnan kuvake tai otsikko nähdäksesi sen arvot; nuolilla varustetut kentät vaihtuvat nuolilla. Kielestä tulee SET LANGUAGE= CONFIG.SYS-tiedostoon.
+CFBF7B	OS/2-0 asennetaan HPFS-ensisijaisosioon (07h). Levyn ensimmäiset 4 Mt jäävät vapaiksi käynnistysalueelle (OS2LDR, OS2KRNL, HPFS.IFS).
+287B91	HPFS, OS/2:n tiedostojärjestelmä, on oletus. NTFS helpottaa tiedostojen jakamista Windowsin ja Linuxin kanssa; OS/2-0 käynnistyy kummasta tahansa. Älä alusta: asenna uudelleen ja säilytä tiedostot.
+A698FC	Käytä hiirtä tai Sarkainta ja Enteriä.
+B4084A	Lopetetaanko asennus ja käynnistetäänkö tietokone uudelleen?
+AFF6BD	Alustetaanko osio? Kaikki sen tiedot menetetään.
+5C0AA1	Alustetaan, odota...
+[BUREAU]
+446D9C	(CMD.EXE ja komennot).
+04CC1F	(VirtualBox: oikea Ctrl+Del)
+718B5D	12 tuntia
+93BE1F	24 tuntia
+4DE71F	3 sekuntia
+539758	5 sekuntia
+114AFC	Määritykset
+A44A1C	Keskusteluagentti
+A32B9F	Ohje
+906AF2	Ohje - Maa
+B7383E	Ohje - Hiiri
+CED88C	Työpöydän ohje
+B94043	~Ohje
+E079CA	Albania
+8D23A7	Saksa
+EEDC4B	Kuulaskeutuminen
+CF8FFC	Latinalainen Amerikka
+BD3257	Anagrammi
+C970CD	Verenkiertoelimistön 3D-anatomia
+7565B3	Brittiläiset
+5128AB	Vuosi, kuukausi, päivä (VVVV/KK/PP)
+41EBAD	Peruuta
+6FB9EE	Esikatselu:
+F47AFC	Käytä
+FC1AB5	Paina Ctrl+Alt+Del
+FB1D04	Iltapäivä (PM):
+A88502	Arkkitehtuuri
+D1269C	Pakattu arkisto
+2FFEB8	Hopea
+8B6A8D	Sammuta
+0FB535	Sammuta...
+4C8369	Astromantia
+3C2B2C	Tähtitiede
+B63715	Digitaalinen ääni
+C14DCB	Australia
+8A5D4D	Aamupäivä (AM):
+DA1ECE	Ilmailu 1942
+A5F8AF	~Sammuta...
+C97733	Sota
+12F1FE	Panssaritaistelu
+18E76D	Laivanupotus
+BDBF4D	Belgia
+F22869	Biljardi
+316353	Valkoinen
+7167BF	Sininen
+FBF1EC	Tummansininen
+0C6E4D	Muistio
+0A4D4F	Hirsipuu
+8C75E3	Painike 1: valitse, avaa
+4F5EBF	Painike 2: valikot, vedä
+48F8F4	Brasilia
+44BCBF	Pronssi
+188C06	Silppuri
+6E3278	Ruskea
+C3DBF2	Työpöytä
+23A596	Laskin
+283F69	Kalenteri
+68B224	Kamera
+9459D6	Kanada
+B1C7CF	Ominaisuudet
+6B97D8	Näytön ominaisuudet
+4C67DD	Tiilenrikkoja
+EBC640	Nuolipulma
+B59DE7	Tämä tietokone on käytössä
+9AB137	Muuta
+4FC17A	FTP-asiakas
+6548BB	GitHub-asiakas
+7F6E99	Gopher-asiakas
+F7601F	IRC-asiakas
+8FAE70	SSH-asiakas
+9BFF00	SVN-asiakas
+5331B3	Torrent-asiakas
+58C9A0	Usenet-asiakas
+D0CCF0	Liitä
+D2C540	Liitä ~pikakuvake
+97DAFC	Komeetta
+E20C8A	Ohjuspuolustus
+85C743	Desibelimittari
+9CEE22	Asetukset
+03F3AF	Painikkeiden asetukset:
+AF5DEE	Järjestelmän asetukset
+57C56B	Vahvistukset
+82089B	Etätyöpöytäyhteys
+BC24C7	Videomuotojen muunnin
+9A3061	Levyn kopiointi
+4DC39E	Työpöydän taustaväri:
+79919D	Värit:
+E58BA1	Työpöydän värit
+DB5D6D	Suonien jäljittäjä
+73FC48	Lyhyt
+011673	~Kopioi levy...
+45E91A	Luo ~toinen
+6763BD	Luo ~pikakuvake
+A42411	Karkkisyöppö
+296DA9	Syaani
+CF18F1	Tumma syaani
+847939	DOS koko näytössä
+427EE5	Tammi
+28EF55	Tanska
+AC9844	Päivämäärä
+3060C5	Desimaalit:
+3A02F5	Kysy vahvistus ennen:
+A4C7B3	Kemian piirros
+D9D240	~HTML-asiakirja
+AEB3DB	~Tekstiasiakirja
+26892A	Domino
+F5D9AB	Kansio
+34B8F9	Kaksoisnapsautus
+7BDB7D	Kaksoisnapsautus: vedä liukusäädintä ja kaksoisnapsauta testialuetta (se vaihtaa väriä, jos kaksoisnapsautus tunnistetaan). Nopeus: matka, jonka osoitin kulkee samalla hiiren liikkeellä.
+E6DC20	Shakki
+42ED30	Näyttö
+09923F	Heksaeditori
+317FFC	Syöte
+9F843D	Espanja
+957619	OpenGL-testi
+5379E9	Testaa tässä
+BB629A	Yhdysvallat
+EC36D4	Kaivinkone
+B1D88A	OS2-Zero-resurssienhallinta
+EA3C2E	Ikkuna
+DC6766	DOS-ikkuna
+1E4DE8	OS/2-ikkuna
+DCC2FC	Kirjaudu ulos...
+D2BA7E	Komentotiedosto
+D44451	Datatiedosto
+58A46B	Suomi
+0D229C	Ajan muoto:
+A9A124	Alustus
+0A2082	Ranska
+948196	Virkistystaajuus:
+5FCD0C	Yleiset
+BECA62	Laitehallinta
+9C00E6	Tehtävienhallinta
+0C4D76	Vedä ja pudota:
+8AC485	Vedä objekti silppuriin (hiiren painike 2) poistaaksesi sen.
+6CA81B	Valkosolu
+D8EF1A	Sammakko
+604CEC	Grep OS2Zerolle
+72CF23	Vaaleanharmaa
+901666	Tummanharmaa
+6B0BC3	Fraktaaligeneraattori
+45FC3F	Sudokugeneraattori
+0B6D6C	Sokkelogeneraattori
+F2ECA2	Ristikkogeneraattori
+B2C7BC	Aika
+02AF3E	Historia
+A64380	Pienen maatilan tarina
+B0CDE4	Jääkiekko - Arktinen kansallinen liiga
+274651	Kello
+86FEA8	Objektia ei voi pudottaa tähän.
+0EA2EF	Järjestelmätiedot
+BD3FEE	Avaruuden valloitus
+F805DA	OS/2-komentokehote
+775B13	Italia
+6574F4	Japani
+675ED6	Keltainen
+671A33	Pelit
+C705F2	Päivä, kuukausi, vuosi (PP/KK/VVVV)
+F3D005	Smilingien maailmanloppu
+48892E	Kieli tallennetaan CONFIG.SYS-tiedostoon
+FB70B8	Kieli
+A63D9C	Ohjelmien kieli (SET LANGUAGE=):
+382DC5	Tehtävienhallintaa (TASKMGR.EXE) ei löydy.
+72ECA2	Putkimies
+5012C4	Asema A
+87168B	MP3-soitin
+6BC60A	Asemat
+8CC25E	Hidas
+9624C7	Smilingit
+B6FA92	Marsilaisen kuplat
+64F95D	Talvipelit
+3D2E43	Ikkunaluettelo
+D3E3DB	Ikkunaluettelo:
+BC352D	Logo
+9B9A76	Työpöydän käynnistyksessä näytettävä logo:
+CEACEF	Vapaa-aika
+CBCED9	Pitkä
+7FE620	Jäljen pituus
+331BBB	Tumma magenta
+7FF225	Vaihto + painikkeen 1 napsautus
+06164A	Peliohjain
+15AB73	Matematiikka
+EE8096	Sanamestari
+5D3DD0	Koodimestari
+CA757B	Pikavalikot:
+233BD8	Telegram-viestin
+E99CC5	Mittayksiköt
+E27865	Metrinen
+3EA31E	Tuhatjalkainen
+74FE9D	Ajoitus
+0057D4	Mallit
+D58D52	Kuukausi, päivä, vuosi (KK/PP/VVVV)
+61B09D	Oma eläintarha
+B075E8	Multimedia
+AF0542	Verkkoselain
+30BCF1	Musta
+84E3FB	Luvut
+44AF98	Norja
+092AB4	Uusi
+CD4CBC	OS2-Zero-virheenjäljitin
+934CF5	Unien tulkinta
+335125	Kulta
+661A41	Tietokone lukittu
+141008	Päivämäärän järjestys:
+210EE8	Siirtotyökalu
+2BBBB2	Tekoälytyökalut
+B817CA	Verkkotyökalut
+CFA91F	Kirjautunut: Käyttäjä
+1A1B2B	Jo avoinna olevaa objektia avattaessa:
+8D0354	Avaa ~resurssienhallinnassa
+BBAB13	Piirto
+F542D6	Oletus
+1AA670	~Aakkosjärjestys
+A42789	~Luokittain
+52A33E	Levyn osiointi
+F7C821	Ei hiirtä.
+ED7DBD	Pasianssi
+AD9390	Maa
+AB63BB	Maa: maakoodit ja -muodot (CONFIG.SYS-tiedoston COUNTRY=-rivi). Aika, Päivämäärä, Luvut: Presentation Managerin ohjelmien muodot (OS2.INI, PM_National). Peruuta: arvot avattaessa; Oletus: maan arvot.
+36F9C5	Alankomaat
+29C264	Komeettaosoitin (osoittimen jälki)
+D550A4	Osoittimet
+7774B0	Pokeri
+D900F8	Portugali
+D4907A	Symbolin paikka:
+BAD1AF	Tuottavuus
+C2DDAB	Ominaisuudet
+D3DDCC	Neljän suora
+1A7274	Kun samanniminen objekti on olemassa:
+B871A8	Keilailu
+A63DE5	Nopea
+AB5A03	Komentohakemisto
+F13E79	Nimeä uudelleen
+091653	Näytön tarkkuus:
+47C373	Onnistui
+EA4EEF	Punainen
+1733A3	Tummanpunainen
+79FF78	Ruletti
+2F4007	Yhdistynyt kuningaskunta
+07BDB0	Automaattinen tiivistelmä (Sumy)
+AA0834	Tiede
+A6F4B9	Erotin:
+53657A	Luettelon erotin:
+17C5C5	Desimaalierotin:
+9023ED	Tuhaterotin:
+A37F73	Etätyöpöytäpalvelin
+5502C4	SSH-palvelin
+FBF2BB	Verkkopalvelin
+46CF9A	Pelipalvelin
+F4C5CF	Planeettasimulaattori
+399900	Jalkapallo
+6CCEF9	Pasianssi - Klondike
+A0755E	Tuulitunneli
+4989B0	Hiiri - kaksoisnapsautuksen viive:
+012AC6	Hiiri: napsauta valitaksesi, kaksoisnapsauta avataksesi, painike 2 valikkoon. Näppäimistö: nuolet, Enter, Vaihto+F10 (valikko), Ctrl+Esc (ikkunat), F5, Del, Askelpalautin, Alt+F4.
+2B6B9E	Tilastot
+4EDAE3	Pelitilastot
+50AC22	Pelitilastoja ei ole saatavilla (GAMERS.DLL puuttuu)
+B415D8	Lämpötilatilastot
+30C201	Ruotsi
+B96527	Sveitsi
+9EF7A4	Poista
+AED420	Valuuttasymboli:
+874AD9	Järjestelmä
+FE0408	OS2-Zero-järjestelmä
+0322D6	OS/2:n suojaus
+D319EE	Jaksollinen järjestelmä
+1F7BCA	Osoittimen koko:
+EBDB68	Jäljityspuskuri
+1DB9A3	Tekniikka
+2267D5	Kuormitustesti
+906A50	Ajokoe
+7FF5E0	Ristinolla
+45D61B	Ristinolla 3D
+B668B0	Otsikko
+FD968B	Otsikko:
+E569CC	Objektin otsikko:
+E4F979	Hanoin tornit
+3D4B16	Kielenkääntäjä
+F1CAEE	Hiirenloukku
+0ABAF4	Liian monta ikkunaa auki. Sulje yksi.
+99361B	Liian monta istuntoa: sulje ohjelma.
+1D24E3	Palkinnot:
+4D7C76	Kansiota ei voi pudottaa itseensä.
+F8999A	Asemaa ei voi siirtää eikä kopioida; Ctrl+Vaihto luo pikakuvakkeen.
+E73590	UniPascal-hallinta
+1B6DB8	Sulje Tehtävienhallinnalla
+40AE63	VCCTL - Sementti ja betoni
+1CEB72	Lukitse tietokone
+5F28F8	Vihreä
+CA4249	Tummanvihreä
+5CAD78	Virtualisointi
+B6ADA7	Kuvankatselin
+805F12	Videokatselin
+121D3C	Osoittimen nopeus
+8008C6	Etunolla (0,5)
+B2FB42	näytä olemassa oleva ikkuna
+A3B80A	lisää nimeen numero
+AAF376	sovellus, joka ei vastaa.
+424DDB	ei mitään
+5C361E	varoita äläkä luo objektia
+0A6393	valkoinen, musta reuna
+7F3406	vain painike 1
+DB6A08	painike 2 (ja painike 1)
+EF1C2C	vaihdetut painikkeet (vasenkätinen)
+349F09	painikkeen 2 napsautus
+6F0453	painikkeen 3 napsautus (keski)
+6BC7F3	painikkeen 1 kaksoisnapsautus työpöydällä
+2E500F	oikeakätinen
+F03C5E	tarkemmin...
+3704B3	avataksesi lukituksen.
+2DC28B	ja on lukittu.
+4D7BCA	ja myöhemmin käynnistettävät ohjelmat käyttävät sitä
+34E4CF	pystytaajuus hertseinä
+3153D2	vasenkätinen
+D0D57A	suuri (32 x 32)
+5F26E9	napsautukseen asti
+98A28C	järjestelmän sammuttaminen
+3750A1	kansion poistaminen
+5F8A2B	tiedoston tai pikakuvakkeen poistaminen
+FDE5B8	leveys x korkeus x värien määrä
+70CC50	musta, valkoinen reuna
+5D5FA7	normaali (16 x 16)
+E714E9	avaa uusi ikkuna
+5AA565	versio 0.1
+4DC5AB	~Analysoi/korjaa levy...
+615A1E	~Kansio
+FC5485	~Yläkansio
+62F0F9	OS2-Zero-~resurssienhallinta
+7DE11E	~Vie tilastot
+50DAD2	~Sulje
+01920D	~Komentotiedosto
+A99ABA	~Alusta levy...
+56C913	~Tehtävienhallinta
+D28B87	~Bittikarttakuva
+EB3054	~Tuo tilastot...
+B75141	Järjestelmä~tiedot
+030353	~Käänteinen valinta
+C551C8	Komento~kehote tähän
+DA6CFE	~Ikkunaluettelo
+7CCCBA	~Muokkaa (Muistio)
+E8BDBB	~Verkkoselain
+0BC427	~Lajittelematon
+9DA901	~Uusi
+12208E	~Avaa
+F3B83B	Järjestelmän ~asetukset...
+712D72	~Ominaisuudet
+2CC71D	~Järjestä
+B45354	~Yksityiskohtaiset tilastot...
+C8B353	~Lajittele
+ECE909	Asetukset
+4995E8	Sivu 1/1
+8873B5	Työpöydän kieli vaihtuu heti.
+5EE4B7	~Leikkaa
+2D3397	~Kopioi
+79C9BA	L~iitä
+DA5AF8	Valitse ~kaikki
+7DDEC1	~Päivitä
+CB7ACA	~Poista...
+11AB0E	~Nimeä uudelleen...
+[LAUNCHPAD]
+247EAE	Päivitä
+FFE849	Lisää LaunchPadiin
+259B8F	Lisää laatikkoon
+9B6D59	Lisää laatikkoon...
+134F5F	Lisää ohjelma tai kansio...
+B8B92C	Peruuta työ
+CA6F9C	Ei odottavia töitä.
+93042D	Enter: avaa lukitus
+E20B29	Sulje LaunchPad
+B05F62	Suljetaanko LaunchPad? (palaa seuraavassa käynnistyksessä)
+B72B2C	Tulostettava tiedosto:
+AFC07A	Tulostin
+9A3696	Tulostin - työjono
+A64FFA	Tulosta tiedosto
+EFA6EF	Tulosta...
+D818CD	Työpöytä (PMSHELL) ei vastaa.
+983FE6	Peite: * ja ? (esimerkki: *.CMD)
+F2423D	Salasana (tyhjä: ei mitään):
+9078EC	Lukitussalasana tallennettu.
+C2FC80	Lukitussalasana...
+4A4298	Väärä salasana
+D9CD48	Salasana, sitten Enter:
+235303	Nimi:
+8EAE91	OS/2 - järjestelmä lukittu
+D5E52D	Ohjelma, tiedosto tai kansio (koko polku):
+5F3FF3	Etsi
+627FD8	Etsi objekteja
+BC6164	Poista tämä objekti
+DAB551	Lukitus
+A73119	Lukitus ilman salasanaa.

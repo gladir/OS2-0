@@ -1,0 +1,500 @@
+# Norsk (NO, bokmal) - page de codes 850 - TOOLS/MKLANGS.PY
+[INSTALL]
+CEF0FA	Land
+02E2C3	Tastatur
+AD13E3	Språk
+F499E9	Mus
+663A16	Støtte for serielle enheter
+40B2A9	Primær skjerm
+A10C39	Sekundær skjerm
+631851	Avansert strømstyring
+74D2F0	PCMCIA-støtte
+2EB59D	Støtte for CD-ROM
+F14071	Skriver
+FEA79B	Støtte for multimedia
+E69434	Støtte for SCSI-kort
+0CCA61	Ingen støtte installert
+4A6FDC	PS/2-pekeenhet
+B15878	Ingen mus
+BEC39F	farger
+A2AFF1	Ingen
+63FFE2	Støtte installert
+991A24	Annet
+00F3F3	Ingen skrivere tilkoblet
+645C0B	Automatisk gjenkjenning
+9317C9	Installasjon av OS/2-0
+FC6E09	Tilbake
+B5F392	Hjelp
+CBE329	Utvidet
+020A4E	Ledig plass
+1DE714	oppstartbar
+BAC044	Avbryt
+76582F	Velkommen
+39F60F	Systemkonfigurasjon
+28342F	Partisjonering av harddisken
+E9056A	Formatering
+B916F5	Velg komponenter
+A077FE	Overfører filer
+26646A	Installasjonen er fullført
+16A4D0	Enkel installasjon
+FD9550	Avansert installasjon
+3B2B30	Avslutt
+7AE5CD	Opprett
+BE79B1	Slett
+215BAD	Installer på denne partisjonen
+979E65	Neste disk
+C58ED1	HPFS - High Performance File System (anbefalt)
+647288	NTFS - delt med Windows og Linux (NTFS.IFS)
+4A3738	FAT32 - lesbart overalt: DOS, Windows, Linux (FAT32.IFS)
+C88F9E	Ikke formater: behold eksisterende filer (HPFS, NTFS, FAT32)
+1677E9	Formater
+9227FF	Grunnsystem og Presentation Manager
+C22C2D	Skrivebord (Workplace Shell) og LaunchPad
+8E746F	Verktøy (ATTRIB, XCOPY, EDLIN...)
+026021	Testprogrammer for bibliotekene (TEST*.EXE)
+DB984E	Virtuell disk i minnet (4 MB)
+D16575	Spill og fritid (Klondike, Sjakk, Astromancie, Onirologie...)
+9F4E7B	Multimedia (Digital lyd, MP3-spiller, Notator, lydkort)
+95C331	TCP/IP-nettverk (PRO/1000, PCnet ; Outlink, SMB-nettverksstasjoner, PING)
+7784E5	Installer
+441B9B	Start på nytt
+6CCC19	Velkommen til OS/2-0
+F645B9	Dette programmet installerer OS/2-0 på en harddisk i datamaskinen. OS/2-0 starter deretter fra harddisken, uten CD-ROM.
+B0B470	Enkel installasjon: OS/2-0 bruker den første harddisken (eksisterende HPFS-partisjon eller all ledig plass) og standardvalgene. Avansert installasjon: du partisjonerer disken og velger formatering og komponenter.
+E9F7B6	Fant ingen IDE- eller SATA-harddisk.
+363CAA	Hvis følgende valg for maskinvare og land er riktige, velger du OK. Velg ikonet ved siden av et valg for å endre det.
+2CC3AE	Nasjonale innstillinger
+E114BD	System
+EA28CE	Installerte enheter
+332130	Velg partisjonen der OS/2-0 skal installeres. For å opprette en HPFS-partisjon velger du ledig plass, skriver størrelsen i MB og velger Opprett.
+C795DB	Ingen IDE- eller SATA-harddisk.
+AFF5B0	Disk
+49CD06	Partisjon / type / stasjon / størrelse
+40723C	Størrelse (MB):
+AD2973	Valgt partisjon:
+6EDAB4	disk
+8AC079	Filsystem:
+FABC42	Volumnavn:
+FD60B0	Advarsel: formatering sletter alle data på partisjonen.
+422BA5	Velg OS/2-0-komponentene som skal installeres på stasjon
+5E721F	Nødvendig plass:
+469037	Tilgjengelig plass:
+6822F1	Overfører filer til harddisken.
+B4649D	Vent litt...
+E0158C	Gjeldende fil:
+6B1FD5	Installasjonen mislyktes.
+E0A7EF	Installasjonen av OS/2-0 er fullført.
+B6E5A7	 filer kopiert (
+F12C1C	Harddisken starter nå OS/2-0: partisjonen % blir stasjon C:.
+35ED7C	Ta CD-ROM-en ut av stasjonen, og velg Start på nytt. Språket (%) og de andre innstillingene kan endres senere i Systemoppsett.
+5926EA	Partisjonstabellen er full.
+D04699	En partisjon trenger minst 16 MB.
+FF09A5	Skrivefeil på disken.
+E09D83	Velg ledig plass først.
+3354CB	Slette partisjon
+0C3B2B	Alle data på den går tapt.
+20182E	Starten av disken må være ledig (2 MB) for oppstartsområdet til OS/2-0: slett partisjonene og opprett dem på nytt.
+2B776D	Velg en HPFS-partisjon (07h), eller opprett en på ledig plass.
+2378B7	Formateringen mislyktes (feil
+A197F0	Ingen ledig plass på den første harddisken: bruk avansert installasjon.
+F565A5	 finnes ikke på CD-ROM-en.
+9129B5	Oppstartsområdet (starten av disken) er for lite.
+48AAFD	 kan ikke leses.
+08A794	Kan ikke kopiere
+B26B28	Disken er full eller kan ikke skrives til:
+30BE2D	Kan ikke skrive CONFIG.SYS.
+B635AD	Oppstartsområde på disken
+E9A753	Velg ikonet eller tittelen til et valg for å se verdiene; feltene med piler endres med pilene. Språket blir SET LANGUAGE= i CONFIG.SYS.
+CFBF7B	OS/2-0 installeres på en primær HPFS-partisjon (07h). De første 4 MB av disken holdes ledige for oppstartsområdet (OS2LDR, OS2KRNL, HPFS.IFS).
+287B91	HPFS, filsystemet til OS/2, er standard. NTFS gjør det lettere å dele filer med Windows og Linux; OS/2-0 starter fra begge. Ikke formater: installer på nytt og behold filene.
+A698FC	Bruk musen, eller Tab og Enter.
+B4084A	Avslutte installasjonen og starte datamaskinen på nytt?
+AFF6BD	Formatere partisjonen? Alle data på den går tapt.
+5C0AA1	Formaterer, vent litt...
+[BUREAU]
+446D9C	(CMD.EXE og kommandoene).
+04CC1F	(VirtualBox: høyre Ctrl+Del)
+718B5D	12 timer
+93BE1F	24 timer
+4DE71F	3 sekunder
+539758	5 sekunder
+114AFC	Tilordninger
+A44A1C	Samtaleagent
+A32B9F	Hjelp
+906AF2	Hjelp - Land
+B7383E	Hjelp - Mus
+CED88C	Hjelp for skrivebordet
+B94043	~Hjelp
+E079CA	Albania
+8D23A7	Tyskland
+EEDC4B	Månelanding
+CF8FFC	Latin-Amerika
+BD3257	Anagram
+C970CD	3D-anatomi av blodomløpet
+7565B3	Britiske mål
+5128AB	År, måned, dag (ÅÅÅÅ/MM/DD)
+41EBAD	Avbryt
+6FB9EE	Forhåndsvisning:
+F47AFC	Bruk
+FC1AB5	Trykk Ctrl+Alt+Del for å
+FB1D04	Ettermiddag (PM):
+A88502	Arkitektur
+D1269C	Komprimert arkiv
+2FFEB8	Sølv
+8B6A8D	Slå av
+0FB535	Slå av...
+4C8369	Astromanti
+3C2B2C	Astronomi
+B63715	Digital lyd
+C14DCB	Australia
+8A5D4D	Formiddag (AM):
+DA1ECE	Luftfart 1942
+A5F8AF	~Slå av...
+C97733	Krig
+12F1FE	Stridsvognslag
+18E76D	Slagskip
+BDBF4D	Belgia
+F22869	Biljard
+316353	Hvit
+7167BF	Blå
+FBF1EC	Mørkeblå
+0C6E4D	Notisblokk
+0A4D4F	Hengt mann
+8C75E3	Knapp 1: velg, åpne
+4F5EBF	Knapp 2: menyer, dra
+48F8F4	Brasil
+188C06	Makulator
+6E3278	Brun
+C3DBF2	Skrivebord
+23A596	Kalkulator
+283F69	Kalender
+68B224	Kamera
+B1C7CF	Egenskaper
+6B97D8	Skjermegenskaper
+4C67DD	Murknuser
+EBC640	Pilpuslespill
+B59DE7	Denne datamaskinen er i bruk
+9AB137	Endre
+4FC17A	FTP-klient
+6548BB	GitHub-klient
+7F6E99	Gopher-klient
+F7601F	IRC-klient
+8FAE70	SSH-klient
+9BFF00	SVN-klient
+5331B3	Torrent-klient
+58C9A0	Usenet-klient
+D0CCF0	Lim inn
+D2C540	Lim inn ~snarvei
+97DAFC	Komet
+E20C8A	Missilforsvar
+85C743	Desibelmåler
+9CEE22	Oppsett
+03F3AF	Knappeoppsett:
+AF5DEE	Systemoppsett
+57C56B	Bekreftelser
+82089B	Tilkobling til eksternt skrivebord
+BC24C7	Videoformatkonverterer
+9A3061	Diskkopiering
+4DC39E	Bakgrunnsfarge på skrivebordet:
+79919D	Farger:
+E58BA1	Skrivebordsfarger
+DB5D6D	Malmjeger
+73FC48	Kort
+011673	~Kopier disk...
+45E91A	Opprett en ~til
+6763BD	Opprett ~snarvei
+A42411	Godterispiser
+CF18F1	Mørk cyan
+847939	DOS fullskjerm
+427EE5	Dam
+28EF55	Danmark
+AC9844	Dato
+3060C5	Desimaler:
+3A02F5	Be om bekreftelse før:
+A4C7B3	Kjemitegning
+D9D240	~HTML-dokument
+AEB3DB	~Tekstdokument
+26892A	Domino
+F5D9AB	Mappe
+34B8F9	Dobbeltklikk
+7BDB7D	Dobbeltklikk: dra glidebryteren, og dobbeltklikk i testområdet (det skifter farge når dobbeltklikket gjenkjennes). Hastighet: avstanden pekeren flytter seg for samme musebevegelse.
+E6DC20	Sjakk
+42ED30	Skjerm
+09923F	Heksredigerer
+317FFC	Inndata
+9F843D	Spania
+957619	OpenGL-test
+5379E9	Test her
+BB629A	USA
+EC36D4	Gravemaskin
+B1D88A	OS2-Zero Utforsker
+EA3C2E	Vindu
+DC6766	DOS-vindu
+1E4DE8	OS/2-vindu
+DCC2FC	Logg av...
+D2BA7E	Kommandofil
+D44451	Datafil
+58A46B	Finland
+0D229C	Tidsformat:
+A9A124	Formatering
+0A2082	Frankrike
+948196	Oppdateringsfrekvens:
+5FCD0C	Generelt
+BECA62	Enhetsbehandling
+9C00E6	Oppgavebehandling
+0C4D76	Dra og slipp:
+8AC485	Dra et objekt til makulatoren (museknapp 2) for å slette det.
+6CA81B	Hvitt blodlegeme
+D8EF1A	Frosk
+604CEC	Grep for OS2Zero
+72CF23	Lysegrå
+901666	Mørkegrå
+6B0BC3	Fraktalgenerator
+45FC3F	Sudokugenerator
+0B6D6C	Labyrintgenerator
+F2ECA2	Kryssordgenerator
+B2C7BC	Klokkeslett
+02AF3E	Historie
+A64380	Historien om en liten gård
+B0CDE4	Hockey - Den arktiske nasjonale ligaen
+274651	Klokke
+86FEA8	Et objekt kan ikke slippes her.
+0EA2EF	Systeminformasjon
+BD3FEE	Romangrep
+F805DA	OS/2-ledetekst
+775B13	Italia
+6574F4	Japan
+675ED6	Gul
+671A33	Spill
+C705F2	Dag, måned, år (DD/MM/ÅÅÅÅ)
+F3D005	Smilings-apokalypsen
+48892E	Språket lagres i CONFIG.SYS
+FB70B8	Språk
+A63D9C	Programspråk (SET LANGUAGE=):
+382DC5	Finner ikke Oppgavebehandling (TASKMGR.EXE).
+72ECA2	Rørleggeren
+5012C4	Stasjon A
+87168B	MP3-spiller
+6BC60A	Stasjoner
+8CC25E	Langsom
+9624C7	Smilingene
+B6FA92	Marsboerens bobler
+64F95D	Vinterleker
+3D2E43	Vindusliste
+D3E3DB	Vindusliste:
+9B9A76	Logo ved oppstart av skrivebordet:
+CEACEF	Fritid
+CBCED9	Lang
+7FE620	Sporlengde
+331BBB	Mørk magenta
+7FF225	Skift + klikk med knapp 1
+06164A	Styrespak
+15AB73	Matematikk
+EE8096	Ordmester
+5D3DD0	Kodemester
+CA757B	Hurtigmenyer:
+233BD8	Telegram Messenger
+E99CC5	Målesystem
+E27865	Metrisk
+3EA31E	Tusenbein
+74FE9D	Tidsinnstilling
+0057D4	Maler
+D58D52	Måned, dag, år (MM/DD/ÅÅÅÅ)
+61B09D	Min dyrehage
+B075E8	Multimedia
+AF0542	Nettleser
+30BCF1	Svart
+84E3FB	Tall
+44AF98	Norge
+092AB4	Ny
+CD4CBC	OS2-Zero feilsøker
+934CF5	Drømmetydning
+335125	Gull
+661A41	Datamaskinen er låst
+141008	Datorekkefølge:
+210EE8	Migreringsverktøy
+2BBBB2	KI-verktøy
+B817CA	Nettverksverktøy
+CFA91F	Logget på som: Bruker
+1A1B2B	Når et objekt som allerede er åpent, åpnes:
+8D0354	Åpne i ~Utforsker
+BBAB13	Tegning
+F542D6	Standard
+1AA670	~Alfabetisk rekkefølge
+A42789	Etter ~kategori
+52A33E	Diskpartisjonering
+F7C821	Ingen mus.
+ED7DBD	Kabal
+AD9390	Land
+AB63BB	Land: landkoder og formater (linjen COUNTRY= i CONFIG.SYS). Klokkeslett, Dato, Tall: formater for Presentation Manager-programmer (OS2.INI, PM_National). Avbryt: verdier ved åpning; Standard: landets verdier.
+36F9C5	Nederland
+29C264	Kometpeker (pekerspor)
+D550A4	Pekere
+D900F8	Portugal
+D4907A	Symbolets plassering:
+BAD1AF	Produktivitet
+C2DDAB	Egenskaper
+D3DDCC	Fire på rad
+1A7274	Når et objekt med samme navn finnes:
+B871A8	Bowling
+A63DE5	Rask
+AB5A03	Kommandooversikt
+F13E79	Gi nytt navn
+091653	Skjermoppløsning:
+47C373	Vellykket
+EA4EEF	Rød
+1733A3	Mørkerød
+79FF78	Rulett
+2F4007	Storbritannia
+07BDB0	Automatisk sammendrag (Sumy)
+AA0834	Vitenskap
+A6F4B9	Skilletegn:
+53657A	Listeskilletegn:
+17C5C5	Desimaltegn:
+9023ED	Tusenskilletegn:
+A37F73	Server for eksternt skrivebord
+5502C4	SSH-server
+FBF2BB	Webserver
+46CF9A	Spillserver
+F4C5CF	Planetsimulator
+399900	Fotball
+6CCEF9	Kabal - Klondike
+A0755E	Vindtunnel
+4989B0	Mus - forsinkelse for dobbeltklikk:
+012AC6	Mus: klikk for å velge, dobbeltklikk for å åpne, knapp 2 for menyen. Tastatur: piler, Enter, Skift+F10 (meny), Ctrl+Esc (vinduer), F5, Del, Tilbake, Alt+F4.
+2B6B9E	Statistikk
+4EDAE3	Spillstatistikk
+50AC22	Spillstatistikk er ikke tilgjengelig (GAMERS.DLL mangler)
+B415D8	Temperaturstatistikk
+30C201	Sverige
+B96527	Sveits
+9EF7A4	Slett
+AED420	Valutasymbol:
+874AD9	System
+FE0408	OS2-Zero-system
+0322D6	OS/2-sikkerhet
+D319EE	Periodesystemet
+1F7BCA	Pekerstørrelse:
+EBDB68	Sporingsbuffer
+1DB9A3	Teknologi
+2267D5	Belastningstest
+906A50	Kjøretest
+7FF5E0	Bondesjakk
+45D61B	Bondesjakk 3D
+B668B0	Tittel
+FD968B	Tittel:
+E569CC	Objekttittel:
+E4F979	Hanois tårn
+3D4B16	Språkoversetter
+F1CAEE	Musefelle
+0ABAF4	For mange åpne vinduer. Lukk ett.
+99361B	For mange økter: lukk et program.
+1D24E3	Trofeer for
+4D7C76	En mappe kan ikke slippes i seg selv.
+F8999A	En stasjon kan verken flyttes eller kopieres; Ctrl+Skift oppretter en snarvei.
+E73590	UniPascal-administrasjon
+1B6DB8	Bruk Oppgavebehandling for å lukke en
+40AE63	VCCTL - Sement og betong
+1CEB72	Lås datamaskinen
+5F28F8	Grønn
+CA4249	Mørkegrønn
+5CAD78	Virtualisering
+B6ADA7	Bildeviser
+805F12	Videoviser
+121D3C	Pekerhastighet
+8008C6	Innledende null (0,5)
+B2FB42	vis det eksisterende vinduet
+A3B80A	legg til et tall i navnet
+AAF376	applikasjon som ikke svarer.
+424DDB	ingen
+5C361E	advar og ikke opprett objektet
+0A6393	hvit, svart kant
+7F3406	bare knapp 1
+DB6A08	knapp 2 (og knapp 1)
+EF1C2C	byttede knapper (venstrehendt)
+349F09	klikk med knapp 2
+6F0453	klikk med knapp 3 (midten)
+6BC7F3	dobbeltklikk med knapp 1 på skrivebordet
+2E500F	høyrehendt
+F03C5E	i detalj...
+3704B3	låse den opp.
+2DC28B	og er låst.
+4D7BCA	og brukes av programmer som startes senere
+34E4CF	vertikal frekvens i Hz
+3153D2	venstrehendt
+D0D57A	stor (32 x 32)
+5F26E9	til et klikk
+98A28C	avslutning av systemet
+3750A1	sletting av en mappe
+5F8A2B	sletting av en fil eller snarvei
+FDE5B8	bredde x høyde x antall farger
+70CC50	svart, hvit kant
+5D5FA7	normal (16 x 16)
+E714E9	åpne et nytt vindu
+5AA565	versjon 0.1
+4DC5AB	~Analyser/reparer disk...
+615A1E	~Mappe
+FC5485	~Overordnet mappe
+62F0F9	OS2-Zero ~Utforsker
+7DE11E	~Eksporter statistikk
+50DAD2	~Lukk
+01920D	~Kommandofil
+A99ABA	~Formater disk...
+56C913	~Oppgavebehandling
+D28B87	~Punktgrafikkbilde
+EB3054	~Importer statistikk...
+B75141	System~informasjon
+030353	~Inverter merking
+C551C8	~Ledetekst her
+DA6CFE	~Vindusliste
+7CCCBA	~Rediger (Notisblokk)
+E8BDBB	~Nettleser
+0BC427	~Usortert
+9DA901	~Ny
+12208E	Å~pne
+F3B83B	System~innstillinger...
+712D72	~Egenskaper
+2CC71D	~Ordne
+B45354	~Detaljert statistikk...
+C8B353	~Sorter
+ECE909	Innstillinger
+4995E8	Side 1 av 1
+8873B5	Skrivebordet bytter språk med en gang.
+5EE4B7	K~lipp ut
+2D3397	~Kopier
+79C9BA	~Lim inn
+DA5AF8	Merk ~alt
+7DDEC1	O~ppdater
+CB7ACA	~Slett...
+11AB0E	Gi ~nytt navn...
+[LAUNCHPAD]
+247EAE	Oppdater
+FFE849	Legg til i LaunchPad
+259B8F	Legg til i skuffen
+9B6D59	Legg til i skuffen...
+134F5F	Legg til et program eller en mappe...
+B8B92C	Avbryt jobb
+CA6F9C	Ingen ventende jobber.
+93042D	Enter: lås opp
+E20B29	Lukk LaunchPad
+B05F62	Lukke LaunchPad? (den kommer tilbake ved neste oppstart)
+B72B2C	Fil som skal skrives ut:
+AFC07A	Skriver
+9A3696	Skriver - utskriftskø
+A64FFA	Skriv ut en fil
+EFA6EF	Skriv ut...
+D818CD	Skrivebordet (PMSHELL) svarer ikke.
+983FE6	Maske: * og ? (eksempel: *.CMD)
+F2423D	Passord (tomt: ingen):
+9078EC	Låsepassordet er lagret.
+C2FC80	Låsepassord...
+4A4298	Feil passord
+D9CD48	Passord, deretter Enter:
+235303	Navn:
+8EAE91	OS/2 - systemet er låst
+D5E52D	Program, fil eller mappe (full bane):
+5F3FF3	Søk
+627FD8	Søk etter objekter
+BC6164	Fjern dette objektet
+DAB551	Lås
+A73119	Lås uten passord.

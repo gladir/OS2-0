@@ -1,0 +1,503 @@
+# Cestina (CS) - page de codes 852 - TOOLS/MKLANGS.PY
+[INSTALL]
+CEF0FA	Země
+02E2C3	Klávesnice
+AD13E3	Jazyk
+F499E9	Myš
+663A16	Podpora sériových zařízení
+40B2A9	Hlavní obrazovka
+A10C39	Vedlejší obrazovka
+631851	Pokročilá správa napájení
+74D2F0	Podpora PCMCIA
+2EB59D	Podpora CD-ROM
+F14071	Tiskárna
+FEA79B	Podpora multimediálních zařízení
+E69434	Podpora adaptérů SCSI
+0CCA61	Podpora není nainstalována
+4A6FDC	Polohovací zařízení PS/2
+B15878	Bez myši
+BEC39F	barva
+A2AFF1	Žádná
+63FFE2	Podpora nainstalována
+991A24	Jiné
+00F3F3	Žádná připojená tiskárna
+645C0B	Automatické zjištění
+9317C9	Instalace systému OS/2-0
+FC6E09	Zpět
+B5F392	Nápověda
+CBE329	Rozšířený
+020A4E	Volné místo
+1DE714	spustitelný
+BAC044	Storno
+76582F	Vítejte
+39F60F	Konfigurace systému
+28342F	Rozdělení pevného disku
+E9056A	Formátování
+B916F5	Výběr součástí
+A077FE	Přenos souborů
+26646A	Instalace dokončena
+16A4D0	Snadná instalace
+FD9550	Pokročilá instalace
+3B2B30	Konec
+7AE5CD	Vytvořit
+BE79B1	Odstranit
+215BAD	Instalovat do tohoto oddílu
+979E65	Další disk
+C58ED1	HPFS - vysoce výkonný systém souborů (doporučeno)
+647288	NTFS - sdílený s Windows a Linuxem (NTFS.IFS)
+4A3738	FAT32 - čitelný všude: DOS, Windows, Linux (FAT32.IFS)
+C88F9E	Neformátovat: zachovat stávající soubory (HPFS, NTFS, FAT32)
+1677E9	Formátovat
+9227FF	Základní systém a Presentation Manager
+C22C2D	Plocha (Workplace Shell) a LaunchPad
+8E746F	Nástroje (ATTRIB, XCOPY, EDLIN...)
+026021	Testovací programy knihoven (TEST*.EXE)
+DB984E	Virtuální disk v paměti (4 MB)
+D16575	Hry a zábava (Klondike, Šachy, Astromancie, Onirologie...)
+9F4E7B	Multimédia (Digitální zvuk, přehrávač MP3, Notator, zvukové karty)
+95C331	Síť TCP/IP (PRO/1000, PCnet ; Outlink, síťové jednotky SMB, PING)
+7784E5	Instalovat
+441B9B	Restartovat
+6CCC19	Vítejte v OS/2-0
+F645B9	Tento program nainstaluje OS/2-0 na pevný disk počítače. OS/2-0 se pak bude spouštět z pevného disku, bez CD-ROM.
+B0B470	Snadná instalace: OS/2-0 použije první pevný disk (stávající oddíl HPFS nebo všechno volné místo) a výchozí volby. Pokročilá instalace: disk rozdělíte sami a zvolíte formátování a součásti.
+E9F7B6	Nebyl nalezen žádný pevný disk IDE ani SATA.
+363CAA	Pokud jsou následující volby hardwaru a země správné, zvolte OK. Chcete-li volbu změnit, zvolte ikonu vedle ní.
+2CC3AE	Místní nastavení
+E114BD	Systém
+EA28CE	Aktuálně nainstalovaná zařízení
+332130	Vyberte oddíl, do kterého se OS/2-0 nainstaluje. Chcete-li vytvořit oddíl HPFS, vyberte volné místo, zadejte velikost v MB a zvolte Vytvořit.
+C795DB	Žádný pevný disk IDE ani SATA.
+AFF5B0	Disk
+49CD06	Oddíl / typ / jednotka / velikost
+40723C	Velikost (MB):
+AD2973	Vybraný oddíl:
+6EDAB4	disk
+8AC079	Systém souborů:
+FABC42	Jmenovka svazku:
+FD60B0	Upozornění: formátování vymaže všechna data v oddílu.
+422BA5	Vyberte součásti OS/2-0 k instalaci na jednotku
+5E721F	Potřebné místo:
+469037	Dostupné místo:
+6822F1	Přenos souborů na pevný disk.
+B4649D	Čekejte prosím...
+E0158C	Aktuální soubor:
+6B1FD5	Instalace se nezdařila.
+E0A7EF	Instalace systému OS/2-0 je dokončena.
+B6E5A7	 souborů zkopírováno (
+F12C1C	Pevný disk nyní spouští OS/2-0: oddíl % bude jednotkou C:.
+35ED7C	Vyjměte CD-ROM z mechaniky a zvolte Restartovat. Jazyk (%) a další nastavení lze později změnit v Nastavení systému.
+5926EA	Tabulka oddílů je plná.
+D04699	Oddíl potřebuje alespoň 16 MB.
+FF09A5	Chyba zápisu na disk.
+E09D83	Nejprve vyberte volné místo.
+3354CB	Odstranit oddíl
+0C3B2B	Všechna jeho data budou ztracena.
+20182E	Začátek disku musí být volný (2 MB) pro zaváděcí oblast OS/2-0: odstraňte a znovu vytvořte oddíly.
+2B776D	Vyberte oddíl HPFS (07h) nebo jej vytvořte ve volném místě.
+2378B7	Formátování se nezdařilo (chyba
+A197F0	Na prvním pevném disku není volné místo: použijte pokročilou instalaci.
+F565A5	 nebyl nalezen na CD-ROM.
+9129B5	Zaváděcí oblast (začátek disku) je příliš malá.
+48AAFD	 nelze přečíst.
+08A794	Nelze zkopírovat
+B26B28	Disk je plný nebo chráněný proti zápisu:
+30BE2D	Nelze zapsat CONFIG.SYS.
+B635AD	Zaváděcí oblast disku
+E9A753	Zvolte ikonu nebo název volby, abyste viděli hodnoty; pole se šipkami se mění šipkami. Jazyk se stane řádkem SET LANGUAGE= v souboru CONFIG.SYS.
+CFBF7B	OS/2-0 se instaluje do primárního oddílu HPFS (07h). První 4 MB disku zůstávají volné pro zaváděcí oblast (OS2LDR, OS2KRNL, HPFS.IFS).
+287B91	HPFS, systém souborů OS/2, je výchozí. NTFS usnadňuje sdílení souborů s Windows a Linuxem; OS/2-0 se spouští z obou. Neformátovat: přeinstalace se zachováním souborů.
+A698FC	Použijte myš nebo klávesy Tab a Enter.
+B4084A	Ukončit instalaci a restartovat počítač?
+AFF6BD	Naformátovat oddíl? Všechna jeho data budou ztracena.
+5C0AA1	Formátování, čekejte prosím...
+[BUREAU]
+446D9C	(CMD.EXE a příkazy).
+04CC1F	(VirtualBox: pravý Ctrl+Del)
+718B5D	12 hodin
+93BE1F	24 hodin
+4DE71F	3 sekundy
+539758	5 sekund
+114AFC	Přidělení
+A44A1C	Konverzační agent
+A32B9F	Nápověda
+906AF2	Nápověda - Země
+B7383E	Nápověda - Myš
+CED88C	Nápověda k ploše
+B94043	~Nápověda
+E079CA	Albánie
+8D23A7	Německo
+EEDC4B	Přistání na Měsíci
+CF8FFC	Latinská Amerika
+BD3257	Přesmyčka
+C970CD	3D anatomie oběhové soustavy
+7565B3	Anglosaské
+5128AB	Rok, měsíc, den (RRRR/MM/DD)
+41EBAD	Storno
+6FB9EE	Náhled:
+F47AFC	Použít
+FC1AB5	Stiskněte Ctrl+Alt+Del pro
+FB1D04	Odpoledne (PM):
+A88502	Architektura
+D1269C	Komprimovaný archiv
+2FFEB8	Stříbro
+8B6A8D	Vypnutí
+0FB535	Vypnout...
+4C8369	Astromancie
+3C2B2C	Astronomie
+B63715	Digitální zvuk
+C14DCB	Austrálie
+8A5D4D	Dopoledne (AM):
+DA1ECE	Letectví 1942
+A5F8AF	~Vypnout...
+C97733	Válka
+12F1FE	Bitva tanků
+18E76D	Lodě
+BDBF4D	Belgie
+F22869	Kulečník
+316353	Bílá
+7167BF	Modrá
+FBF1EC	Tmavomodrá
+0C6E4D	Poznámkový blok
+0A4D4F	Šibenice
+8C75E3	Tlačítko 1: výběr, otevření
+4F5EBF	Tlačítko 2: nabídky, tažení
+48F8F4	Brazílie
+44BCBF	Bronz
+188C06	Skartovačka
+6E3278	Hnědá
+C3DBF2	Plocha
+23A596	Kalkulačka
+283F69	Kalendář
+68B224	Kamera
+9459D6	Kanada
+B1C7CF	Schopnosti
+6B97D8	Schopnosti obrazovky
+4C67DD	Rozbíječ cihel
+EBC640	Hlavolam se šipkami
+B59DE7	Tento počítač se používá
+9AB137	Změnit
+4FC17A	Klient FTP
+6548BB	Klient GitHub
+7F6E99	Klient Gopher
+F7601F	Klient IRC
+8FAE70	Klient SSH
+9BFF00	Klient SVN
+5331B3	Klient Torrent
+58C9A0	Klient Usenet
+D0CCF0	Vložit
+D2C540	Vložit ~zástupce
+97DAFC	Kometa
+E20C8A	Protiraketová obrana
+85C743	Měřič decibelů
+9CEE22	Konfigurace
+03F3AF	Nastavení tlačítek:
+AF5DEE	Konfigurace systému
+57C56B	Potvrzení
+82089B	Připojení ke vzdálené ploše
+BC24C7	Převodník video formátů
+9A3061	Kopie diskety
+4DC39E	Barva pozadí plochy:
+79919D	Barvy:
+E58BA1	Barvy plochy
+DB5D6D	Lovec žil
+73FC48	Krátká
+011673	~Kopírovat disketu...
+45E91A	Vytvořit ~další
+6763BD	Vytvořit ~zástupce
+A42411	Pojídač bonbonů
+296DA9	Azurová
+CF18F1	Tmavě azurová
+847939	DOS na celou obrazovku
+427EE5	Dáma
+28EF55	Dánsko
+AC9844	Datum
+3060C5	Desetinná místa:
+3A02F5	Žádat potvrzení před:
+A4C7B3	Chemický nákres
+D9D240	Dokument ~HTML
+AEB3DB	~Textový dokument
+26892A	Domino
+F5D9AB	Složka
+34B8F9	Poklepání
+7BDB7D	Poklepání: posuňte jezdec a poklepejte do zkušební oblasti (změní barvu, když je poklepání rozpoznáno). Rychlost: dráha ukazatele při stejném pohybu myši.
+E6DC20	Šachy
+42ED30	Obrazovka
+09923F	Hexadecimální editor
+317FFC	Vstup
+9F843D	Španělsko
+957619	Test OpenGL
+5379E9	Vyzkoušejte zde
+BB629A	Spojené státy
+EC36D4	Bagr
+B1D88A	Průzkumník OS2-Zero
+EA3C2E	Okno
+DC6766	Okno DOS
+1E4DE8	Okno OS/2
+DCC2FC	Odhlásit...
+D2BA7E	Dávkový soubor
+D44451	Datový soubor
+58A46B	Finsko
+0D229C	Formát času:
+A9A124	Formátování
+0A2082	Francie
+948196	Obnovovací frekvence:
+5FCD0C	Obecné
+BECA62	Správce zařízení
+9C00E6	Správce úloh
+0C4D76	Přetažení:
+8AC485	Přetáhněte objekt na skartovačku (tlačítko myši 2), abyste jej odstranili.
+6CA81B	Bílá krvinka
+D8EF1A	Žába
+604CEC	Grep pro OS2Zero
+72CF23	Světle šedá
+901666	Tmavě šedá
+6B0BC3	Generátor fraktálů
+45FC3F	Generátor sudoku
+0B6D6C	Generátor bludišť
+F2ECA2	Generátor křížovek
+B2C7BC	Čas
+02AF3E	Historie
+A64380	Příběh malé farmy
+B0CDE4	Hokej - Arktická národní liga
+274651	Hodiny
+86FEA8	Sem nelze objekt pustit.
+0EA2EF	Informace o systému
+BD3FEE	Vesmírná invaze
+F805DA	Příkazový řádek OS/2
+775B13	Itálie
+6574F4	Japonsko
+675ED6	Žlutá
+671A33	Hry
+C705F2	Den, měsíc, rok (DD/MM/RRRR)
+F3D005	Apokalypsa Smilingsů
+48892E	Jazyk se ukládá do CONFIG.SYS
+FB70B8	Jazyk
+A63D9C	Jazyk programů (SET LANGUAGE=):
+382DC5	Správce úloh (TASKMGR.EXE) nebyl nalezen.
+72ECA2	Instalatér
+5012C4	Jednotka A
+87168B	Přehrávač MP3
+6BC60A	Jednotky
+8CC25E	Pomalu
+9624C7	Smilingsové
+B6FA92	Bubliny Marťana
+64F95D	Zimní hry
+3D2E43	Seznam oken
+D3E3DB	Seznam oken:
+9B9A76	Logo při spuštění plochy:
+CEACEF	Volný čas
+CBCED9	Dlouhá
+7FE620	Délka stopy
+331BBB	Tmavě purpurová
+7FF225	Shift + klepnutí tlačítkem 1
+06164A	Joystick
+15AB73	Matematika
+EE8096	Mistr slov
+5D3DD0	Mistr kódu
+CA757B	Místní nabídky:
+233BD8	Zprávy Telegram
+E99CC5	Míry
+E27865	Metrické
+3EA31E	Stonožka
+74FE9D	Počasí
+0057D4	Šablony
+D58D52	Měsíc, den, rok (MM/DD/RRRR)
+61B09D	Moje zoo
+B075E8	Multimédia
+AF0542	Webový prohlížeč
+30BCF1	Černá
+84E3FB	Čísla
+44AF98	Norsko
+092AB4	Nový
+CD4CBC	Ladicí program OS2-Zero
+934CF5	Výklad snů
+335125	Zlato
+661A41	Počítač zamčen
+141008	Pořadí data:
+210EE8	Nástroj pro migraci
+2BBBB2	Nástroje AI
+B817CA	Síťové nástroje
+CFA91F	Přihlášen jako: Uživatel
+1A1B2B	Při otevření již otevřeného objektu:
+8D0354	Otevřít v ~Průzkumníku
+BBAB13	Malování
+F542D6	Výchozí
+1AA670	~Abecední pořadí
+A42789	Podle ~kategorie
+52A33E	Rozdělení disku
+F7C821	Žádná myš.
+ED7DBD	Solitér
+AD9390	Země
+AB63BB	Země: kódy a formáty země (řádek COUNTRY= v CONFIG.SYS). Čas, Datum, Čísla: formáty programů Presentation Manageru (OS2.INI, PM_National). Storno: hodnoty při otevření; Výchozí: hodnoty země.
+36F9C5	Nizozemsko
+29C264	Ukazatel kometa (stopa ukazatele)
+D550A4	Ukazatele
+D900F8	Portugalsko
+D4907A	Umístění symbolu:
+BAD1AF	Produktivita
+C2DDAB	Vlastnosti
+D3DDCC	Čtyři v řadě
+1A7274	Pokud existuje objekt se stejným názvem:
+B871A8	Kuželky
+A63DE5	Rychle
+AB5A03	Příručka příkazů
+F13E79	Přejmenovat
+091653	Rozlišení obrazovky:
+47C373	Úspěch
+EA4EEF	Červená
+1733A3	Tmavě červená
+79FF78	Ruleta
+2F4007	Spojené království
+07BDB0	Automatické shrnutí (Sumy)
+AA0834	Věda
+A6F4B9	Oddělovač:
+53657A	Oddělovač seznamu:
+17C5C5	Desetinný oddělovač:
+9023ED	Oddělovač tisíců:
+A37F73	Server vzdálené plochy
+5502C4	Server SSH
+FBF2BB	Webový server
+46CF9A	Herní server
+F4C5CF	Simulátor planet
+399900	Fotbal
+6CCEF9	Solitér - Klondike
+A0755E	Aerodynamický tunel
+4989B0	Myš - prodleva poklepání:
+012AC6	Myš: klepnutí vybírá, poklepání otevírá, tlačítko 2 otevírá nabídku. Klávesnice: šipky, Enter, Shift+F10 (nabídka), Ctrl+Esc (okna), F5, Del, Backspace, Alt+F4.
+2B6B9E	Statistika
+4EDAE3	Statistiky her
+50AC22	Statistiky her nejsou dostupné (chybí GAMERS.DLL)
+B415D8	Statistiky teploty
+30C201	Švédsko
+B96527	Švýcarsko
+9EF7A4	Odstranit
+AED420	Symbol měny:
+874AD9	Systém
+FE0408	Systém OS2-Zero
+0322D6	Zabezpečení OS/2
+D319EE	Periodická tabulka
+1F7BCA	Velikost ukazatele:
+EBDB68	Trasovací vyrovnávací paměť
+1DB9A3	Technologie
+2267D5	Zátěžový test
+906A50	Autoškola
+7FF5E0	Piškvorky
+45D61B	Piškvorky 3D
+B668B0	Název
+FD968B	Název:
+E569CC	Název objektu:
+E4F979	Hanojské věže
+3D4B16	Překladač
+F1CAEE	Past na myši
+0ABAF4	Příliš mnoho otevřených oken. Jedno zavřete.
+99361B	Příliš mnoho relací: zavřete program.
+1D24E3	Trofeje pro
+4D7C76	Složku nelze pustit do ní samé.
+F8999A	Jednotku nelze přesunout ani zkopírovat; Ctrl+Shift vytvoří zástupce.
+E73590	Správa UniPascalu
+1B6DB8	Správcem úloh zavřete
+40AE63	VCCTL - Cement a beton
+1CEB72	Zamknout počítač
+5F28F8	Zelená
+CA4249	Tmavě zelená
+5CAD78	Virtualizace
+B6ADA7	Prohlížeč obrázků
+805F12	Prohlížeč videa
+121D3C	Rychlost ukazatele
+8008C6	Úvodní nula (0,5)
+B2FB42	zobrazit existující okno
+A3B80A	přidat k názvu číslo
+AAF376	aplikaci, která neodpovídá.
+424DDB	žádné
+5C361E	upozornit a nevytvářet objekt
+0A6393	bílý, černý okraj
+7F3406	jen tlačítko 1
+DB6A08	tlačítko 2 (a tlačítko 1)
+EF1C2C	prohozená tlačítka (levák)
+349F09	klepnutí tlačítkem 2
+6F0453	klepnutí tlačítkem 3 (prostředním)
+6BC7F3	poklepání tlačítkem 1 na ploše
+2E500F	pravák
+F03C5E	podrobnosti...
+3704B3	odemknutí.
+2DC28B	a je zamčen.
+4D7BCA	a používají jej později spuštěné programy
+34E4CF	svislá frekvence v Hz
+3153D2	levák
+D0D57A	velký (32 x 32)
+5F26E9	do klepnutí
+98A28C	vypnutím systému
+3750A1	odstraněním složky
+5F8A2B	odstraněním souboru nebo zástupce
+FDE5B8	šířka x výška x počet barev
+70CC50	černý, bílý okraj
+5D5FA7	normální (16 x 16)
+E714E9	otevřít nové okno
+5AA565	verze 0.1
+4DC5AB	~Kontrola/oprava disku...
+615A1E	~Složka
+FC5485	~Nadřazená složka
+62F0F9	~Průzkumník OS2-Zero
+7DE11E	~Exportovat statistiky
+50DAD2	~Zavřít
+01920D	~Dávkový soubor
+A99ABA	~Formátovat disk...
+56C913	Správce ú~loh
+D28B87	~Rastrový obrázek
+EB3054	~Importovat statistiky...
+B75141	~Informace o systému
+030353	~Obrátit výběr
+C551C8	Příkazový řá~dek zde
+DA6CFE	~Seznam oken
+7CCCBA	~Upravit (Poznámkový blok)
+E8BDBB	~Webový prohlížeč
+0BC427	~Neseřazeno
+9DA901	~Nový
+12208E	~Otevřít
+F3B83B	~Nastavení systému...
+712D72	~Vlastnosti
+2CC71D	~Uspořádat
+B45354	Podrobné ~statistiky...
+C8B353	Se~řadit
+ECE909	Nastavení
+4995E8	Strana 1 z 1
+8873B5	Plocha okamžitě změní jazyk.
+5EE4B7	Vyj~mout
+2D3397	~Kopírovat
+79C9BA	V~ložit
+DA5AF8	Vybrat ~vše
+7DDEC1	~Aktualizovat
+CB7ACA	Odst~ranit...
+11AB0E	Př~ejmenovat...
+[LAUNCHPAD]
+247EAE	Aktualizovat
+FFE849	Přidat do LaunchPadu
+259B8F	Přidat do zásuvky
+9B6D59	Přidat do zásuvky...
+134F5F	Přidat program nebo složku...
+B8B92C	Zrušit úlohu
+CA6F9C	Žádné úlohy ve frontě.
+93042D	Enter: odemknout
+E20B29	Zavřít LaunchPad
+B05F62	Zavřít LaunchPad? (vrátí se při příštím spuštění)
+B72B2C	Soubor k tisku:
+AFC07A	Tiskárna
+9A3696	Tiskárna - fronta
+A64FFA	Tisk souboru
+EFA6EF	Tisk...
+D818CD	Plocha (PMSHELL) neodpovídá.
+983FE6	Maska: * a ? (příklad: *.CMD)
+F2423D	Heslo (prázdné: žádné):
+9078EC	Heslo zámku uloženo.
+C2FC80	Heslo zámku...
+4A4298	Nesprávné heslo
+D9CD48	Heslo, potom Enter:
+235303	Název:
+8EAE91	OS/2 - systém zamčen
+D5E52D	Program, soubor nebo složka (úplná cesta):
+5F3FF3	Hledat
+627FD8	Hledat objekty
+BC6164	Odebrat tento objekt
+DAB551	Zámek
+A73119	Zámek bez hesla.

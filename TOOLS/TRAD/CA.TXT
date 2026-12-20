@@ -1,0 +1,500 @@
+# Catala (CA) - page de codes 850 - TOOLS/MKLANGS.PY
+[INSTALL]
+CEF0FA	País
+02E2C3	Teclat
+AD13E3	Idioma
+F499E9	Ratolí
+663A16	Suport de dispositius sèrie
+40B2A9	Pantalla principal
+A10C39	Pantalla secundària
+631851	Gestió avançada d'energia
+74D2F0	Suport PCMCIA
+2EB59D	Suport de CD-ROM
+F14071	Impressora
+FEA79B	Suport multimèdia
+E69434	Suport d'adaptadors SCSI
+0CCA61	Sense controlador instal·lat
+4A6FDC	Ratolí PS/2
+B15878	Sense ratolí
+BEC39F	colors
+A2AFF1	Cap
+63FFE2	Suport instal·lat
+991A24	Altres
+00F3F3	Cap impressora connectada
+645C0B	Detecció automàtica
+9317C9	Instal·lació d'OS/2-0
+FC6E09	Enrere
+B5F392	Ajuda
+CBE329	Estesa
+020A4E	Espai lliure
+1DE714	arrencable
+BAC044	Cancel·la
+76582F	Benvinguda
+39F60F	Configuració del sistema
+28342F	Particions del disc dur
+E9056A	Formatació
+B916F5	Selecció de components
+A077FE	Transferència de fitxers
+26646A	Instal·lació acabada
+16A4D0	Instal·lació fàcil
+FD9550	Instal·lació avançada
+3B2B30	Surt
+7AE5CD	Crea
+BE79B1	Suprimeix
+215BAD	Instal·la en aquesta partició
+979E65	Disc següent
+C58ED1	HPFS - sistema de fitxers d'alt rendiment (recomanat)
+647288	NTFS - compartit amb Windows i Linux (NTFS.IFS)
+4A3738	FAT32 - llegible arreu: DOS, Windows, Linux (FAT32.IFS)
+C88F9E	No formatis: conserva els fitxers existents (HPFS, NTFS, FAT32)
+1677E9	Formata
+9227FF	Sistema de base i Presentation Manager
+C22C2D	Escriptori (Workplace Shell) i LaunchPad
+8E746F	Utilitats (ATTRIB, XCOPY, EDLIN...)
+026021	Programes de prova de les biblioteques (TEST*.EXE)
+DB984E	Disc virtual en memòria (4 MB)
+D16575	Jocs i lleure (Klondike, Escacs, Astromancie, Onirologie...)
+9F4E7B	Multimèdia (Àudio digital, Reproductor MP3, Notator, targetes de so)
+95C331	Xarxa TCP/IP (PRO/1000, PCnet ; Outlink, unitats de xarxa SMB, PING)
+7784E5	Instal·la
+441B9B	Reinicia
+6CCC19	Benvingut a OS/2-0
+F645B9	Aquest programa instal·la OS/2-0 en un disc dur de l'ordinador. Després, OS/2-0 arrencarà des del disc dur, sense el CD-ROM.
+B0B470	Instal·lació fàcil: OS/2-0 fa servir el primer disc dur (partició HPFS existent o tot l'espai lliure) i les opcions per defecte. Instal·lació avançada: vós feu les particions i trieu el format i els components.
+E9F7B6	No s'ha trobat cap disc dur IDE ni SATA.
+363CAA	Si les opcions de maquinari i de país següents són correctes, seleccioneu D'acord. Per canviar una opció, seleccioneu la icona del costat.
+2CC3AE	Configuració regional
+E114BD	Sistema
+EA28CE	Perifèrics instal·lats actualment
+332130	Seleccioneu la partició on s'instal·larà OS/2-0. Per crear una partició HPFS, seleccioneu un espai lliure, escriviu-ne la mida en MB i seleccioneu Crea.
+C795DB	Cap disc dur IDE ni SATA.
+AFF5B0	Disc
+49CD06	Partició / tipus / unitat / mida
+40723C	Mida (MB):
+AD2973	Partició seleccionada:
+6EDAB4	disc
+8AC079	Sistema de fitxers:
+FABC42	Etiqueta del volum:
+FD60B0	Atenció: la formatació esborra totes les dades de la partició.
+422BA5	Seleccioneu els components d'OS/2-0 que s'instal·laran a la unitat
+5E721F	Espai necessari:
+469037	Espai disponible:
+6822F1	S'estan transferint els fitxers al disc dur.
+B4649D	Espereu...
+E0158C	Fitxer actual:
+6B1FD5	La instal·lació ha fallat.
+E0A7EF	La instal·lació d'OS/2-0 ha acabat.
+B6E5A7	 fitxers copiats (
+F12C1C	Ara el disc dur arrenca OS/2-0: la partició % serà la unitat C:.
+35ED7C	Traieu el CD-ROM de la unitat i seleccioneu Reinicia. L'idioma (%) i els altres paràmetres es poden canviar després a Configuració del sistema.
+5926EA	La taula de particions és plena.
+D04699	Una partició necessita almenys 16 MB.
+FF09A5	Error d'escriptura al disc.
+E09D83	Primer seleccioneu un espai lliure.
+3354CB	Suprimir la partició
+0C3B2B	Se'n perdran totes les dades.
+20182E	L'inici del disc ha de quedar lliure (2 MB) per a l'àrea d'arrencada d'OS/2-0: suprimiu i torneu a crear les particions.
+2B776D	Seleccioneu una partició HPFS (07h) o creeu-ne una en un espai lliure.
+2378B7	La formatació ha fallat (error
+A197F0	No hi ha espai lliure al primer disc dur: feu servir la Instal·lació avançada.
+F565A5	 no és al CD-ROM.
+9129B5	L'àrea d'arrencada (inici del disc) és massa petita.
+48AAFD	 no es pot llegir.
+08A794	No es pot copiar
+B26B28	El disc és ple o no s'hi pot escriure:
+30BE2D	No es pot escriure CONFIG.SYS.
+B635AD	Àrea d'arrencada del disc
+E9A753	Seleccioneu la icona o el títol d'una opció per veure'n els valors; els camps amb fletxes canvien amb les fletxes. L'idioma esdevé SET LANGUAGE= a CONFIG.SYS.
+CFBF7B	OS/2-0 s'instal·la en una partició primària HPFS (07h). Els primers 4 MB del disc queden lliures per a l'àrea d'arrencada (OS2LDR, OS2KRNL, HPFS.IFS).
+287B91	HPFS, el sistema de fitxers d'OS/2, és el predeterminat. NTFS facilita compartir fitxers amb Windows i Linux; OS/2-0 arrenca des de tots dos. No formatis: reinstal·la i conserva els fitxers.
+A698FC	Feu servir el ratolí, o Tab i Retorn.
+B4084A	Voleu sortir de la instal·lació i reiniciar l'ordinador?
+AFF6BD	Voleu formatar la partició? Se'n perdran totes les dades.
+5C0AA1	S'està formatant, espereu...
+[BUREAU]
+446D9C	(CMD.EXE i les ordres).
+04CC1F	(VirtualBox: Ctrl dret+Supr)
+718B5D	12 hores
+93BE1F	24 hores
+4DE71F	3 segons
+539758	5 segons
+114AFC	Assignacions
+A44A1C	Agent conversacional
+A32B9F	Ajuda
+906AF2	Ajuda - País
+B7383E	Ajuda - Ratolí
+CED88C	Ajuda de l'escriptori
+B94043	A~juda
+E079CA	Albània
+8D23A7	Alemanya
+EEDC4B	Allunatge
+CF8FFC	Amèrica Llatina
+BD3257	Anagrama
+C970CD	Anatomia 3D del sistema circulatori
+7565B3	Anglosaxones
+5128AB	Any, mes, dia (AAAA/MM/DD)
+41EBAD	Cancel·la
+6FB9EE	Visualització prèvia:
+F47AFC	Aplica
+FC1AB5	Premeu Ctrl+Alt+Supr per
+FB1D04	Tarda (PM):
+A88502	Arquitectura
+D1269C	Arxiu comprimit
+2FFEB8	Plata
+8B6A8D	Atura
+0FB535	Atura...
+4C8369	Astromància
+3C2B2C	Astronomia
+B63715	Àudio digital
+C14DCB	Austràlia
+8A5D4D	Matí (AM):
+DA1ECE	Aviació de 1942
+A5F8AF	A~tura...
+C97733	Batalla
+12F1FE	Batalla de tancs
+18E76D	Batalla naval
+BDBF4D	Bèlgica
+F22869	Billar
+316353	Blanc
+7167BF	Blau
+FBF1EC	Blau fosc
+0C6E4D	Bloc de notes
+0A4D4F	Penjat
+8C75E3	Botó 1: tria, obre
+4F5EBF	Botó 2: menús, arrossega
+48F8F4	Brasil
+188C06	Trituradora
+6E3278	Marró
+C3DBF2	Escriptori
+23A596	Calculadora
+283F69	Calendari
+68B224	Càmera
+B1C7CF	Capacitats
+6B97D8	Capacitats de la pantalla
+4C67DD	Trencamurs
+EBC640	Trencaclosques de fletxes
+B59DE7	Aquest ordinador està en ús
+9AB137	Canvia
+4FC17A	Client FTP
+6548BB	Client GitHub
+7F6E99	Client Gopher
+F7601F	Client IRC
+8FAE70	Client SSH
+9BFF00	Client SVN
+5331B3	Client Torrent
+58C9A0	Client Usenet
+D0CCF0	Enganxa
+D2C540	Enganxa la ~drecera
+97DAFC	Cometa
+E20C8A	Defensa antimíssils
+85C743	Mesurador de decibels
+9CEE22	Configuració
+03F3AF	Configuració dels botons:
+AF5DEE	Configuració del sistema
+57C56B	Confirmacions
+82089B	Connexió d'escriptori remot
+BC24C7	Convertidor de format de vídeo
+9A3061	Còpia de disc
+4DC39E	Color del fons de l'escriptori:
+79919D	Colors:
+E58BA1	Colors de l'escriptori
+DB5D6D	Caçador de filons
+73FC48	Curta
+011673	Co~pia el disc...
+45E91A	Crea'n un ~altre
+6763BD	Crea una ~drecera
+A42411	Menjallaminadures
+CF18F1	Cian fosc
+847939	DOS a pantalla completa
+427EE5	Dames
+28EF55	Dinamarca
+AC9844	Data
+3060C5	Decimals:
+3A02F5	Demana confirmació abans de:
+A4C7B3	Dibuix de química
+D9D240	Document ~HTML
+AEB3DB	Document de ~text
+26892A	Dòmino
+F5D9AB	Carpeta
+34B8F9	Doble clic
+7BDB7D	Doble clic: arrossegueu el cursor i feu doble clic a la zona de prova (canvia de color si es reconeix). Velocitat: distància que recorre el punter per a un mateix moviment del ratolí.
+E6DC20	Escacs
+42ED30	Pantalla
+09923F	Editor hexadecimal
+317FFC	Entrada
+9F843D	Espanya
+957619	Prova d'OpenGL
+5379E9	Proveu aquí
+BB629A	Estats Units
+EC36D4	Excavadora
+B1D88A	Explorador d'OS2-Zero
+EA3C2E	Finestra
+DC6766	Finestra DOS
+1E4DE8	Finestra OS/2
+DCC2FC	Tanca la sessió...
+D2BA7E	Fitxer d'ordres
+D44451	Fitxer de dades
+58A46B	Finlàndia
+0D229C	Format de l'hora:
+A9A124	Formatació
+0A2082	França
+948196	Freqüència de refresc:
+5FCD0C	General
+BECA62	Gestor de dispositius
+9C00E6	Gestor de tasques
+0C4D76	Arrossega i deixa anar:
+8AC485	Arrossegueu un objecte a la trituradora (botó 2 del ratolí) per suprimir-lo.
+6CA81B	Glòbul blanc
+D8EF1A	Granota
+604CEC	Grep per a OS2Zero
+72CF23	Gris clar
+901666	Gris fosc
+6B0BC3	Generador de fractals
+45FC3F	Generador de sudokus
+0B6D6C	Generador de laberints
+F2ECA2	Generador de mots encreuats
+B2C7BC	Hora
+02AF3E	Història
+A64380	Història d'una petita granja
+B0CDE4	Hoquei - La lliga nacional de l'Àrtic
+274651	Rellotge
+86FEA8	Aquí no es pot deixar anar cap objecte.
+0EA2EF	Informació del sistema
+BD3FEE	Invasió de l'espai
+F805DA	Indicador d'ordres OS/2
+775B13	Itàlia
+6574F4	Japó
+675ED6	Groc
+671A33	Jocs
+C705F2	Dia, mes, any (DD/MM/AAAA)
+F3D005	L'Apocalipsi dels Smilings
+48892E	L'idioma es desa a CONFIG.SYS
+FB70B8	Idioma
+A63D9C	Idioma dels programes (SET LANGUAGE=):
+382DC5	No es troba el Gestor de tasques (TASKMGR.EXE).
+72ECA2	El lampista
+5012C4	Unitat A
+87168B	Reproductor MP3
+6BC60A	Unitats
+8CC25E	Lenta
+9624C7	Els Smilings
+B6FA92	Les bombolles del marcià
+64F95D	Jocs d'hivern
+3D2E43	Llista de finestres
+D3E3DB	Llista de finestres:
+9B9A76	Logotip a l'inici de l'escriptori:
+CEACEF	Lleure
+CBCED9	Llarga
+7FE620	Llargada del rastre
+331BBB	Magenta fosc
+7FF225	Maj + clic del botó 1
+06164A	Comandament de joc
+15AB73	Matemàtiques
+EE8096	Mestre de les paraules
+5D3DD0	Mestre del codi
+CA757B	Menús contextuals:
+233BD8	Missatgeria Telegram
+E99CC5	Mesures
+E27865	Mètriques
+3EA31E	Centpeus
+74FE9D	Temps
+0057D4	Plantilles
+D58D52	Mes, dia, any (MM/DD/AAAA)
+61B09D	El meu zoo
+B075E8	Multimèdia
+AF0542	Navegador web
+30BCF1	Negre
+84E3FB	Nombres
+44AF98	Noruega
+092AB4	Nou
+CD4CBC	Depurador d'OS2-Zero
+934CF5	Oneirologia
+335125	Or
+661A41	Ordinador bloquejat
+141008	Ordre de la data:
+210EE8	Eina de migració
+2BBBB2	Eines d'IA
+B817CA	Eines de xarxa
+CFA91F	Sessió oberta com a: Usuari
+1A1B2B	En obrir un objecte ja obert:
+8D0354	Obre a l'~Explorador
+BBAB13	Pintura
+F542D6	Per defecte
+1AA670	Ordre ~alfabètic
+A42789	Per ~categoria
+52A33E	Particions del disc
+F7C821	Sense ratolí.
+ED7DBD	Solitari
+AD9390	País
+AB63BB	País: codis i formats del país (línia COUNTRY= de CONFIG.SYS). Hora, Data, Nombres: formats dels programes de Presentation Manager (OS2.INI, PM_National). Cancel·la: valors en obrir la llibreta; Per defecte: valors del país.
+36F9C5	Països Baixos
+29C264	Cursor cometa (rastre del punter)
+D550A4	Punters
+D900F8	Portugal
+D4907A	Posició del símbol:
+BAD1AF	Productivitat
+C2DDAB	Propietats
+D3DDCC	Quatre en ratlla
+1A7274	Quan existeix un objecte amb el mateix nom:
+B871A8	Bitlles
+A63DE5	Ràpida
+AB5A03	Referència d'ordres
+F13E79	Canvia el nom
+091653	Resolució de pantalla:
+47C373	Èxit
+EA4EEF	Vermell
+1733A3	Vermell fosc
+79FF78	Ruleta
+2F4007	Regne Unit
+07BDB0	Resum automàtic (Sumy)
+AA0834	Ciència
+A6F4B9	Separador:
+53657A	Separador de llista:
+17C5C5	Separador decimal:
+9023ED	Separador de milers:
+A37F73	Servidor d'escriptori remot
+5502C4	Servidor SSH
+FBF2BB	Servidor web
+46CF9A	Servidor de jocs
+F4C5CF	Simulador planetari
+399900	Futbol
+6CCEF9	Solitari - Klondike
+A0755E	Túnel de vent
+4989B0	Ratolí - temps del doble clic:
+012AC6	Ratolí: clic per triar, doble clic per obrir, botó 2 per al menú. Teclat: fletxes, Retorn, Maj+F10 (menú), Ctrl+Esc (finestres), F5, Supr, Retrocés, Alt+F4.
+2B6B9E	Estadístiques
+4EDAE3	Estadístiques de joc
+50AC22	Estadístiques de joc no disponibles (falta GAMERS.DLL)
+B415D8	Estadístiques de temperatura
+30C201	Suècia
+B96527	Suïssa
+9EF7A4	Suprimeix
+AED420	Símbol monetari:
+874AD9	Sistema
+FE0408	Sistema OS2-Zero
+0322D6	Seguretat d'OS/2
+D319EE	Taula periòdica
+1F7BCA	Mida del punter:
+EBDB68	Memòria de traça
+1DB9A3	Tecnologia
+2267D5	Prova de càrrega
+906A50	Prova de conducció
+7FF5E0	Tres en ratlla
+45D61B	Tres en ratlla 3D
+B668B0	Títol
+FD968B	Títol:
+E569CC	Títol de l'objecte:
+E4F979	Torres de Hanoi
+3D4B16	Traductor d'idiomes
+F1CAEE	Trampa per a ratolins
+0ABAF4	Massa finestres obertes. Tanqueu-ne una.
+99361B	Massa sessions: tanqueu un programa.
+1D24E3	Trofeus de
+4D7C76	Una carpeta no es pot deixar anar dins de si mateixa.
+F8999A	Una unitat no es pot moure ni copiar; Ctrl+Maj crea una drecera.
+E73590	Administració d'UniPascal
+1B6DB8	Feu servir el Gestor de tasques per tancar una
+40AE63	VCCTL - Ciment i formigó
+1CEB72	Bloqueja l'ordinador
+5F28F8	Verd
+CA4249	Verd fosc
+5CAD78	Virtualització
+B6ADA7	Visor d'imatges
+805F12	Visor de vídeo
+121D3C	Velocitat del punter
+8008C6	Zero inicial (0,5)
+B2FB42	mostra la finestra existent
+A3B80A	afegeix un número al nom
+AAF376	aplicació que no respon.
+424DDB	cap
+5C361E	avisa i no creïs l'objecte
+0A6393	blanc, vora negra
+7F3406	només botó 1
+DB6A08	botó 2 (i botó 1)
+EF1C2C	botons intercanviats (esquerrà)
+349F09	clic del botó 2
+6F0453	clic del botó 3 (central)
+6BC7F3	doble clic del botó 1 a l'escriptori
+2E500F	dretà
+F03C5E	en detall...
+3704B3	desbloquejar-lo.
+2DC28B	i s'ha bloquejat.
+4D7BCA	i la fan servir els programes iniciats després
+34E4CF	freqüència vertical en Hz
+3153D2	esquerrà
+D0D57A	gran (32 x 32)
+5F26E9	fins a un clic
+98A28C	aturar el sistema
+3750A1	suprimir una carpeta
+5F8A2B	suprimir un fitxer o una drecera
+FDE5B8	amplada x alçada x nombre de colors
+70CC50	negre, vora blanca
+5D5FA7	normal (16 x 16)
+E714E9	obre una finestra nova
+5AA565	versió 0.1
+4DC5AB	~Analitza/repara el disc...
+615A1E	~Carpeta
+FC5485	Carpeta ~pare
+62F0F9	~Explorador d'OS2-Zero
+7DE11E	~Exporta les estadístiques
+50DAD2	~Tanca
+01920D	Fitxer d'~ordres
+A99ABA	~Formata el disc...
+56C913	~Gestor de tasques
+D28B87	~Imatge de mapa de bits
+EB3054	~Importa les estadístiques...
+B75141	~Informació del sistema
+030353	~Inverteix la selecció
+C551C8	~Indicador d'ordres aquí
+DA6CFE	~Llista de finestres
+7CCCBA	~Edita (Bloc de notes)
+E8BDBB	~Navegador web
+0BC427	~Sense ordenar
+9DA901	~Nou
+12208E	~Obre
+F3B83B	~Paràmetres del sistema...
+712D72	~Propietats
+2CC71D	~Reorganitza
+B45354	Estadístiques ~detallades...
+C8B353	~Ordena
+ECE909	Paràmetres
+4995E8	Pàgina 1 de 1
+8873B5	L'escriptori canvia d'idioma de seguida.
+5EE4B7	~Retalla
+2D3397	~Copia
+79C9BA	~Enganxa
+DA5AF8	Selecciona-ho ~tot
+7DDEC1	~Actualitza
+CB7ACA	~Suprimeix...
+11AB0E	Canvia el ~nom...
+[LAUNCHPAD]
+247EAE	Actualitza
+FFE849	Afegeix al LaunchPad
+259B8F	Afegeix al calaix
+9B6D59	Afegeix al calaix...
+134F5F	Afegeix un programa o una carpeta...
+B8B92C	Cancel·la el treball
+CA6F9C	No hi ha cap treball en espera.
+93042D	Retorn: desbloqueja
+E20B29	Tanca el LaunchPad
+B05F62	Tancar el LaunchPad? (torna en el proper inici)
+B72B2C	Fitxer per imprimir:
+AFC07A	Impressora
+9A3696	Impressora - cua de treballs
+A64FFA	Imprimeix un fitxer
+EFA6EF	Imprimeix...
+D818CD	L'escriptori (PMSHELL) no respon.
+983FE6	Màscara: * i ? (exemple: *.CMD)
+F2423D	Contrasenya (buida: cap):
+9078EC	S'ha desat la contrasenya de bloqueig.
+C2FC80	Contrasenya de bloqueig...
+4A4298	Contrasenya incorrecta
+D9CD48	Contrasenya i després Retorn:
+235303	Nom:
+8EAE91	OS/2 - sistema bloquejat
+D5E52D	Programa, fitxer o carpeta (camí complet):
+5F3FF3	Cerca
+627FD8	Cerca objectes
+BC6164	Treu aquest objecte
+DAB551	Bloqueig
+A73119	Bloqueig sense contrasenya.

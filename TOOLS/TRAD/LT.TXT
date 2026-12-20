@@ -1,0 +1,503 @@
+# Lietuviu (LT) - page de codes 921 - TOOLS/MKLANGS.PY
+[INSTALL]
+CEF0FA	Šalis
+02E2C3	Klaviatūra
+AD13E3	Kalba
+F499E9	Pelė
+663A16	Nuosekliųjų įrenginių palaikymas
+40B2A9	Pagrindinis ekranas
+A10C39	Antrinis ekranas
+631851	Išplėstinis energijos valdymas
+74D2F0	PCMCIA palaikymas
+2EB59D	CD-ROM palaikymas
+F14071	Spausdintuvas
+FEA79B	Daugialypės terpės įrenginių palaikymas
+E69434	SCSI adapterių palaikymas
+0CCA61	Palaikymas neįdiegtas
+4A6FDC	PS/2 žymiklio įrenginys
+B15878	Be pelės
+BEC39F	spalvotas
+A2AFF1	Nėra
+63FFE2	Palaikymas įdiegtas
+991A24	Kita
+00F3F3	Prijungtų spausdintuvų nėra
+645C0B	Automatinis aptikimas
+9317C9	OS/2-0 diegimas
+FC6E09	Atgal
+B5F392	Žinynas
+CBE329	Išplėstinis
+020A4E	Laisva vieta
+1DE714	paleidžiamasis
+BAC044	Atšaukti
+76582F	Sveiki
+39F60F	Sistemos konfigūracija
+28342F	Standžiojo disko skaidymas
+E9056A	Formatavimas
+B916F5	Komponentų pasirinkimas
+A077FE	Failų perkėlimas
+26646A	Diegimas baigtas
+16A4D0	Paprastas diegimas
+FD9550	Išplėstinis diegimas
+3B2B30	Išeiti
+7AE5CD	Sukurti
+BE79B1	Ištrinti
+215BAD	Diegti į šį skaidinį
+979E65	Kitas diskas
+C58ED1	HPFS - našioji failų sistema (rekomenduojama)
+647288	NTFS - bendra su Windows ir Linux (NTFS.IFS)
+4A3738	FAT32 - skaitoma visur: DOS, Windows, Linux (FAT32.IFS)
+C88F9E	Neformatuoti: palikti esamus failus (HPFS, NTFS, FAT32)
+1677E9	Formatuoti
+9227FF	Bazinė sistema ir Presentation Manager
+C22C2D	Darbalaukis (Workplace Shell) ir LaunchPad
+8E746F	Paslaugų programos (ATTRIB, XCOPY, EDLIN...)
+026021	Bibliotekų bandymo programos (TEST*.EXE)
+DB984E	Virtualusis diskas atmintyje (4 MB)
+D16575	Žaidimai ir pramogos (Klondike, Šachmatai, Astromancie, Onirologie...)
+9F4E7B	Daugialypė terpė (Skaitmeninis garsas, MP3 grotuvas, Notator, garso plokštės)
+95C331	TCP/IP tinklas (PRO/1000, PCnet ; Outlink, SMB tinklo diskai, PING)
+7784E5	Diegti
+441B9B	Paleisti iš naujo
+6CCC19	Sveiki atvykę į OS/2-0
+F645B9	Ši programa įdiegia OS/2-0 į kompiuterio standųjį diską. Vėliau OS/2-0 bus paleidžiama iš standžiojo disko, be CD-ROM.
+B0B470	Paprastas diegimas: OS/2-0 naudoja pirmąjį standųjį diską (esamą HPFS skaidinį arba visą laisvą vietą) ir numatytuosius pasirinkimus. Išplėstinis diegimas: jūs patys skaidote diską ir pasirenkate formatavimą bei komponentus.
+E9F7B6	Nerastas IDE ar SATA standusis diskas.
+363CAA	Jei toliau nurodyti aparatinės įrangos ir šalies pasirinkimai teisingi, pasirinkite Gerai. Norėdami pakeisti pasirinkimą, pasirinkite šalia esančią piktogramą.
+2CC3AE	Regioniniai nustatymai
+E114BD	Sistema
+EA28CE	Šiuo metu įdiegti įrenginiai
+332130	Pasirinkite skaidinį, į kurį bus diegiama OS/2-0. Norėdami sukurti HPFS skaidinį, pasirinkite laisvą vietą, įveskite dydį MB ir pasirinkite Sukurti.
+C795DB	Nėra IDE ar SATA standžiojo disko.
+AFF5B0	Diskas
+49CD06	Skaidinys / tipas / diskas / dydis
+40723C	Dydis (MB):
+AD2973	Pasirinktas skaidinys:
+6EDAB4	diskas
+8AC079	Failų sistema:
+FABC42	Tomo žymė:
+FD60B0	Įspėjimas: formatuojant ištrinami visi skaidinio duomenys.
+422BA5	Pasirinkite OS/2-0 komponentus, diegiamus į diską
+5E721F	Reikia vietos:
+469037	Laisvos vietos:
+6822F1	Failai perkeliami į standųjį diską.
+B4649D	Palaukite...
+E0158C	Dabartinis failas:
+6B1FD5	Diegimas nepavyko.
+E0A7EF	OS/2-0 diegimas baigtas.
+B6E5A7	 failų nukopijuota (
+F12C1C	Standusis diskas dabar paleidžia OS/2-0: skaidinys % bus diskas C:.
+35ED7C	Išimkite CD-ROM iš įrenginio ir pasirinkite Paleisti iš naujo. Kalbą (%) ir kitus nustatymus vėliau galima keisti Sistemos nustatymuose.
+5926EA	Skaidinių lentelė pilna.
+D04699	Skaidiniui reikia bent 16 MB.
+FF09A5	Disko rašymo klaida.
+E09D83	Pirmiausia pasirinkite laisvą vietą.
+3354CB	Ištrinti skaidinį
+0C3B2B	Visi jo duomenys bus prarasti.
+20182E	Disko pradžia (2 MB) turi būti laisva OS/2-0 paleidimo sričiai: ištrinkite ir iš naujo sukurkite skaidinius.
+2B776D	Pasirinkite HPFS skaidinį (07h) arba sukurkite jį laisvoje vietoje.
+2378B7	Formatuoti nepavyko (klaida
+A197F0	Pirmajame standžiajame diske nėra laisvos vietos: naudokite išplėstinį diegimą.
+F565A5	 nerastas CD-ROM diske.
+9129B5	Paleidimo sritis (disko pradžia) per maža.
+48AAFD	 neįmanoma perskaityti.
+08A794	Neįmanoma nukopijuoti
+B26B28	Diskas pilnas arba apsaugotas nuo rašymo:
+30BE2D	Neįmanoma įrašyti CONFIG.SYS.
+B635AD	Disko paleidimo sritis
+E9A753	Pasirinkite piktogramą arba pasirinkimo pavadinimą, kad pamatytumėte reikšmes; laukai su rodyklėmis keičiami rodyklėmis. Kalba tampa SET LANGUAGE= faile CONFIG.SYS.
+CFBF7B	OS/2-0 diegiama į pirminį HPFS skaidinį (07h). Pirmi 4 MB disko lieka laisvi paleidimo sričiai (OS2LDR, OS2KRNL, HPFS.IFS).
+287B91	Numatytoji yra HPFS, OS/2 failų sistema. NTFS palengvina keitimąsi failais su Windows ir Linux; OS/2-0 pasileidžia iš abiejų. Neformatuoti: pakartotinis diegimas paliekant failus.
+A698FC	Naudokite pelę arba Tab ir Enter klavišus.
+B4084A	Baigti diegimą ir paleisti kompiuterį iš naujo?
+AFF6BD	Formatuoti skaidinį? Visi jo duomenys bus prarasti.
+5C0AA1	Formatuojama, palaukite...
+[BUREAU]
+446D9C	(CMD.EXE ir komandos).
+04CC1F	(VirtualBox: dešinysis Ctrl+Del)
+718B5D	12 valandų
+93BE1F	24 valandos
+4DE71F	3 sekundės
+539758	5 sekundės
+114AFC	Priskyrimai
+A44A1C	Pokalbių agentas
+A32B9F	Žinynas
+906AF2	Žinynas - Šalis
+B7383E	Žinynas - Pelė
+CED88C	Darbalaukio žinynas
+B94043	Ž~inynas
+E079CA	Albanija
+8D23A7	Vokietija
+EEDC4B	Nusileidimas Mėnulyje
+CF8FFC	Lotynų Amerika
+BD3257	Anagrama
+C970CD	Kraujotakos sistemos 3D anatomija
+7565B3	Anglosaksiški
+5128AB	Metai, mėnuo, diena (MMMM/MM/DD)
+41EBAD	Atšaukti
+6FB9EE	Peržiūra:
+F47AFC	Taikyti
+FC1AB5	Paspauskite Ctrl+Alt+Del, kad
+FB1D04	Po pietų (PM):
+A88502	Architektūra
+D1269C	Suglaudintas archyvas
+2FFEB8	Sidabras
+8B6A8D	Išjungimas
+0FB535	Išjungti...
+4C8369	Astromantija
+3C2B2C	Astronomija
+B63715	Skaitmeninis garsas
+C14DCB	Australija
+8A5D4D	Prieš pietus (AM):
+DA1ECE	Aviacija 1942
+A5F8AF	~Išjungti...
+C97733	Karas
+12F1FE	Tankų mūšis
+18E76D	Laivų mūšis
+BDBF4D	Belgija
+F22869	Biliardas
+316353	Balta
+7167BF	Mėlyna
+FBF1EC	Tamsiai mėlyna
+0C6E4D	Užrašinė
+0A4D4F	Kartuvės
+8C75E3	1 mygtukas: žymėti, atverti
+4F5EBF	2 mygtukas: meniu, vilkimas
+48F8F4	Brazilija
+44BCBF	Bronza
+188C06	Smulkintuvas
+6E3278	Ruda
+C3DBF2	Darbalaukis
+23A596	Skaičiuotuvas
+283F69	Kalendorius
+68B224	Kamera
+9459D6	Kanada
+B1C7CF	Galimybės
+6B97D8	Ekrano galimybės
+4C67DD	Plytų daužytojas
+EBC640	Rodyklių galvosūkis
+B59DE7	Šis kompiuteris naudojamas
+9AB137	Keisti
+4FC17A	FTP klientas
+6548BB	GitHub klientas
+7F6E99	Gopher klientas
+F7601F	IRC klientas
+8FAE70	SSH klientas
+9BFF00	SVN klientas
+5331B3	Torrent klientas
+58C9A0	Usenet klientas
+D0CCF0	Įklijuoti
+D2C540	Įklijuoti ~nuorodą
+97DAFC	Kometa
+E20C8A	Priešraketinė gynyba
+85C743	Decibelų matuoklis
+9CEE22	Konfigūracija
+03F3AF	Mygtukų konfigūracija:
+AF5DEE	Sistemos konfigūracija
+57C56B	Patvirtinimai
+82089B	Nuotolinio darbalaukio ryšys
+BC24C7	Vaizdo formatų keitiklis
+9A3061	Diskelio kopija
+4DC39E	Darbalaukio fono spalva:
+79919D	Spalvos:
+E58BA1	Darbalaukio spalvos
+DB5D6D	Gyslų medžiotojas
+73FC48	Trumpas
+011673	~Kopijuoti diskelį...
+45E91A	Sukurti ~dar vieną
+6763BD	Sukurti ~nuorodą
+A42411	Saldainių rijikas
+296DA9	Žydra
+CF18F1	Tamsiai žydra
+847939	DOS visame ekrane
+427EE5	Šaškės
+28EF55	Danija
+AC9844	Data
+3060C5	Dešimtainės vietos:
+3A02F5	Prašyti patvirtinimo prieš:
+A4C7B3	Cheminis brėžinys
+D9D240	~HTML dokumentas
+AEB3DB	~Tekstinis dokumentas
+26892A	Domino
+F5D9AB	Aplankas
+34B8F9	Dvigubas spustelėjimas
+7BDB7D	Dvigubas spustelėjimas: pastumkite slankiklį, tada dukart spustelėkite bandymo srityje (pakeičia spalvą, kai atpažįstamas dvigubas spustelėjimas). Greitis: žymiklio kelias tam pačiam pelės judesiui.
+E6DC20	Šachmatai
+42ED30	Ekranas
+09923F	Šešioliktainis redaktorius
+317FFC	Įvestis
+9F843D	Ispanija
+957619	OpenGL bandymas
+5379E9	Išbandykite čia
+BB629A	Jungtinės Valstijos
+EC36D4	Ekskavatorius
+B1D88A	OS2-Zero naršyklė
+EA3C2E	Langas
+DC6766	DOS langas
+1E4DE8	OS/2 langas
+DCC2FC	Atsijungti...
+D2BA7E	Komandų failas
+D44451	Duomenų failas
+58A46B	Suomija
+0D229C	Laiko formatas:
+A9A124	Formatavimas
+0A2082	Prancūzija
+948196	Atnaujinimo dažnis:
+5FCD0C	Bendra
+BECA62	Įrenginių tvarkytuvė
+9C00E6	Užduočių tvarkytuvė
+0C4D76	Vilkti ir numesti:
+8AC485	Nuvilkite objektą ant smulkintuvo (2 pelės mygtukas), kad jį ištrintumėte.
+6CA81B	Baltasis kraujo kūnelis
+D8EF1A	Varlė
+604CEC	Grep skirta OS2Zero
+72CF23	Šviesiai pilka
+901666	Tamsiai pilka
+6B0BC3	Fraktalų generatorius
+45FC3F	Sudoku generatorius
+0B6D6C	Labirintų generatorius
+F2ECA2	Kryžiažodžių generatorius
+B2C7BC	Laikas
+02AF3E	Istorija
+A64380	Mažo ūkio istorija
+B0CDE4	Ledo ritulys - Arkties nacionalinė lyga
+274651	Laikrodis
+86FEA8	Čia objekto numesti negalima.
+0EA2EF	Sistemos informacija
+BD3FEE	Kosminė invazija
+F805DA	OS/2 komandų eilutė
+775B13	Italija
+6574F4	Japonija
+675ED6	Geltona
+671A33	Žaidimai
+C705F2	Diena, mėnuo, metai (DD/MM/MMMM)
+F3D005	Smilingsų apokalipsė
+48892E	Kalba saugoma CONFIG.SYS
+FB70B8	Kalba
+A63D9C	Programų kalba (SET LANGUAGE=):
+382DC5	Užduočių tvarkytuvė (TASKMGR.EXE) nerasta.
+72ECA2	Santechnikas
+5012C4	Diskas A
+87168B	MP3 grotuvas
+6BC60A	Diskai
+8CC25E	Lėtai
+9624C7	Smilingsai
+B6FA92	Marsiečio burbulai
+64F95D	Žiemos žaidynės
+3D2E43	Langų sąrašas
+D3E3DB	Langų sąrašas:
+9B9A76	Logotipas paleidžiant darbalaukį:
+CEACEF	Laisvalaikis
+CBCED9	Ilgas
+7FE620	Pėdsako ilgis
+331BBB	Tamsiai purpurinė
+7FF225	Shift + spustelėjimas 1 mygtuku
+06164A	Vairalazdė
+15AB73	Matematika
+EE8096	Žodžių meistras
+5D3DD0	Kodo meistras
+CA757B	Kontekstiniai meniu:
+233BD8	Telegram žinutės
+E99CC5	Matai
+E27865	Metriniai
+3EA31E	Šimtakojis
+74FE9D	Orai
+0057D4	Šablonai
+D58D52	Mėnuo, diena, metai (MM/DD/MMMM)
+61B09D	Mano zoologijos sodas
+B075E8	Daugialypė terpė
+AF0542	Žiniatinklio naršyklė
+30BCF1	Juoda
+84E3FB	Skaičiai
+44AF98	Norvegija
+092AB4	Naujas
+CD4CBC	OS2-Zero derintuvė
+934CF5	Sapnininkai
+335125	Auksas
+661A41	Kompiuteris užrakintas
+141008	Datos tvarka:
+210EE8	Perkėlimo įrankis
+2BBBB2	DI įrankiai
+B817CA	Tinklo įrankiai
+CFA91F	Prisijungęs kaip: Naudotojas
+1A1B2B	Atveriant jau atvertą objektą:
+8D0354	Atverti ~naršyklėje
+BBAB13	Piešimas
+F542D6	Numatytasis
+1AA670	~Abėcėlės tvarka
+A42789	Pagal ~kategoriją
+52A33E	Disko skaidymas
+F7C821	Pelės nėra.
+ED7DBD	Pasjansas
+AD9390	Šalis
+AB63BB	Šalis: šalies kodai ir formatai (eilutė COUNTRY= faile CONFIG.SYS). Laikas, Data, Skaičiai: Presentation Manager programų formatai (OS2.INI, PM_National). Atšaukti: reikšmės atvėrus; Numatytasis: šalies reikšmės.
+36F9C5	Nyderlandai
+29C264	Kometos žymiklis (žymiklio pėdsakas)
+D550A4	Žymikliai
+D900F8	Portugalija
+D4907A	Simbolio vieta:
+BAD1AF	Produktyvumas
+C2DDAB	Ypatybės
+D3DDCC	Keturi eilėje
+1A7274	Kai yra objektas tuo pačiu pavadinimu:
+B871A8	Boulingas
+A63DE5	Greitai
+AB5A03	Komandų vadovas
+F13E79	Pervardyti
+091653	Ekrano skyra:
+47C373	Pasiekimas
+EA4EEF	Raudona
+1733A3	Tamsiai raudona
+79FF78	Ruletė
+2F4007	Jungtinė Karalystė
+07BDB0	Automatinė santrauka (Sumy)
+AA0834	Mokslas
+A6F4B9	Skyriklis:
+53657A	Sąrašo skyriklis:
+17C5C5	Dešimtainis skyriklis:
+9023ED	Tūkstančių skyriklis:
+A37F73	Nuotolinio darbalaukio serveris
+5502C4	SSH serveris
+FBF2BB	Žiniatinklio serveris
+46CF9A	Žaidimų serveris
+F4C5CF	Planetų imitatorius
+399900	Futbolas
+6CCEF9	Pasjansas - Klondike
+A0755E	Aerodinaminis tunelis
+4989B0	Pelė - dvigubo spustelėjimo delsa:
+012AC6	Pelė: spustelėjimas žymi, dvigubas spustelėjimas atveria, 2 mygtukas atveria meniu. Klaviatūra: rodyklės, Enter, Shift+F10 (meniu), Ctrl+Esc (langai), F5, Del, Backspace, Alt+F4.
+2B6B9E	Statistika
+4EDAE3	Žaidimų statistika
+50AC22	Žaidimų statistika neprieinama (trūksta GAMERS.DLL)
+B415D8	Temperatūros statistika
+30C201	Švedija
+B96527	Šveicarija
+9EF7A4	Ištrinti
+AED420	Valiutos simbolis:
+874AD9	Sistema
+FE0408	OS2-Zero sistema
+0322D6	OS/2 sauga
+D319EE	Periodinė lentelė
+1F7BCA	Žymiklio dydis:
+EBDB68	Sekimo buferis
+1DB9A3	Technologijos
+2267D5	Apkrovos bandymas
+906A50	Vairavimo egzaminas
+7FF5E0	Kryžiukai nuliukai
+45D61B	Kryžiukai nuliukai 3D
+B668B0	Pavadinimas
+FD968B	Pavadinimas:
+E569CC	Objekto pavadinimas:
+E4F979	Hanojaus bokštai
+3D4B16	Vertėjas
+F1CAEE	Pelėkautai
+0ABAF4	Per daug atvertų langų. Užverkite vieną.
+99361B	Per daug seansų: užverkite programą.
+1D24E3	Trofėjai:
+4D7C76	Aplanko negalima numesti į jį patį.
+F8999A	Disko negalima perkelti ar kopijuoti; Ctrl+Shift sukuria nuorodą.
+E73590	UniPascal administravimas
+1B6DB8	Užduočių tvarkytuve užverkite
+40AE63	VCCTL - Cementas ir betonas
+1CEB72	Užrakinti kompiuterį
+5F28F8	Žalia
+CA4249	Tamsiai žalia
+5CAD78	Virtualizacija
+B6ADA7	Vaizdų peržiūra
+805F12	Vaizdo įrašų peržiūra
+121D3C	Žymiklio greitis
+8008C6	Pradinis nulis (0,5)
+B2FB42	rodyti esamą langą
+A3B80A	pridėti numerį prie pavadinimo
+AAF376	neatsakančią programą.
+424DDB	nieko
+5C361E	įspėti ir nekurti objekto
+0A6393	baltas, juodas kraštas
+7F3406	tik 1 mygtukas
+DB6A08	2 mygtukas (ir 1 mygtukas)
+EF1C2C	sukeisti mygtukai (kairiarankiui)
+349F09	spustelėjimas 2 mygtuku
+6F0453	spustelėjimas 3 (viduriniu) mygtuku
+6BC7F3	dvigubas spustelėjimas 1 mygtuku darbalaukyje
+2E500F	dešiniarankis
+F03C5E	išsamiai...
+3704B3	atrakintumėte.
+2DC28B	ir yra užrakintas.
+4D7BCA	ir naudojamas vėliau paleidžiamų programų
+34E4CF	vertikalusis dažnis Hz
+3153D2	kairiarankis
+D0D57A	didelis (32 x 32)
+5F26E9	iki spustelėjimo
+98A28C	sistemos išjungimą
+3750A1	aplanko trynimą
+5F8A2B	failo ar nuorodos trynimą
+FDE5B8	plotis x aukštis x spalvų skaičius
+70CC50	juodas, baltas kraštas
+5D5FA7	įprastas (16 x 16)
+E714E9	atverti naują langą
+5AA565	versija 0.1
+4DC5AB	~Tikrinti/taisyti diską...
+615A1E	~Aplankas
+FC5485	~Tėvinis aplankas
+62F0F9	OS2-Zero ~naršyklė
+7DE11E	~Eksportuoti statistiką
+50DAD2	~Užverti
+01920D	~Komandų failas
+A99ABA	~Formatuoti diską...
+56C913	~Užduočių tvarkytuvė
+D28B87	~Rastrinis vaizdas
+EB3054	~Importuoti statistiką...
+B75141	~Sistemos informacija
+030353	~Apversti žymėjimą
+C551C8	Komandų ~eilutė čia
+DA6CFE	~Langų sąrašas
+7CCCBA	~Redaguoti (Užrašinė)
+E8BDBB	~Žiniatinklio naršyklė
+0BC427	~Nerikiuota
+9DA901	~Naujas
+12208E	~Atverti
+F3B83B	~Sistemos nustatymai...
+712D72	~Ypatybės
+2CC71D	~Išdėstyti
+B45354	Išsami ~statistika...
+C8B353	~Rikiuoti
+ECE909	Nustatymai
+4995E8	Puslapis 1 iš 1
+8873B5	Darbalaukis iškart pakeičia kalbą.
+5EE4B7	Iš~kirpti
+2D3397	~Kopijuoti
+79C9BA	Į~klijuoti
+DA5AF8	Žymėti ~viską
+7DDEC1	Atn~aujinti
+CB7ACA	Iš~trinti...
+11AB0E	~Pervardyti...
+[LAUNCHPAD]
+247EAE	Atnaujinti
+FFE849	Įtraukti į LaunchPad
+259B8F	Įtraukti į stalčių
+9B6D59	Įtraukti į stalčių...
+134F5F	Įtraukti programą ar aplanką...
+B8B92C	Atšaukti užduotį
+CA6F9C	Eilėje užduočių nėra.
+93042D	Enter: atrakinti
+E20B29	Užverti LaunchPad
+B05F62	Užverti LaunchPad? (grįš kito paleidimo metu)
+B72B2C	Spausdinamas failas:
+AFC07A	Spausdintuvas
+9A3696	Spausdintuvas - eilė
+A64FFA	Spausdinti failą
+EFA6EF	Spausdinti...
+D818CD	Darbalaukis (PMSHELL) neatsako.
+983FE6	Kaukė: * ir ? (pavyzdys: *.CMD)
+F2423D	Slaptažodis (tuščias: nėra):
+9078EC	Užrakto slaptažodis įrašytas.
+C2FC80	Užrakto slaptažodis...
+4A4298	Neteisingas slaptažodis
+D9CD48	Slaptažodis, tada Enter:
+235303	Pavadinimas:
+8EAE91	OS/2 - sistema užrakinta
+D5E52D	Programa, failas ar aplankas (visas kelias):
+5F3FF3	Ieškoti
+627FD8	Ieškoti objektų
+BC6164	Pašalinti šį objektą
+DAB551	Užraktas
+A73119	Užraktas be slaptažodžio.
