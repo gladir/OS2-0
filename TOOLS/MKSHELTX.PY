@@ -129,6 +129,7 @@ T = [ ('(CMD.EXE et les commandes).', '(CMD.EXE and the commands).', '(CMD.EXE u
  ('COMSOL', 'COMSOL', 'COMSOL', 'COMSOL', 'COMSOL', 'COMSOL', 'COMSOL', 'COMSOL', 'COMSOL', 'COMSOL', 'COMSOL', 'COMSOL', 'COMSOL', 'COMSOL', 'COMSOL'),
  ('Calculatrice', 'Calculator', 'Rechner', 'Calculadora', 'Calcolatrice', 'Makinë llogaritëse', 'Calculadora', 'Kalkylator', 'Lommeregner', '電卓', '计算器', '계산기', 'Калькулятор', 'الآلة الحاسبة', 'Calculator'),
  ('Calendrier', 'Calendar', 'Kalender', 'Calendario', 'Calendario', 'Kalendari', 'Calendário', 'Kalender', 'Kalender', 'カレンダー', '日历', '달력', 'Календарь', 'التقويم', 'Calendar'),
+ ('Carnet d\'adresses', 'Address Book', 'Adressbuch', 'Libreta de direcciones', 'Rubrica', 'Libri i adresave', 'Livro de endereços', 'Adressbok', 'Adressebog', 'アドレス帳', '通讯录', '주소록', 'Адресная книга', 'دفتر العناوين', 'Agendă'),
  ('Caméra', 'Camera', 'Kamera', 'Cámara', 'Fotocamera', 'Kamera', 'Câmara', 'Kamera', 'Kamera', 'カメラ', '相机', '카메라', 'Камера', 'الكاميرا', 'Cameră'),
  ('Canada', 'Canada', 'Kanada', 'Canadá', 'Canada', 'Kanadaja', 'Canadá', 'Kanada', 'Canada', 'カナダ', '加拿大', '캐나다', 'Канада', 'كندا', 'Canada'),
  ('Cannonball', 'Cannonball', 'Cannonball', 'Cannonball', 'Cannonball', 'Cannonball', 'Cannonball', 'Cannonball', 'Cannonball', '人間大砲', '人体炮弹', '인간 대포', 'Пушечное ядро', 'قذيفة المدفع', 'Cannonball'),

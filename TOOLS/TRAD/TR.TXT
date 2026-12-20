@@ -169,6 +169,7 @@ FBF1EC	Koyu mavi
 C3DBF2	Masaüstü
 23A596	Hesap makinesi
 283F69	Takvim
+2D8F05	Adres Defteri
 68B224	Kamera
 9459D6	Kanada
 B1C7CF	Yetenekler

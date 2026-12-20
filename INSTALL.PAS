@@ -8894,7 +8894,7 @@ Begin
           { dossier Productivite : Calendrier et Horloge ; dossier Systeme
             OS2-Zero : Editeur Hex (ouvert aussi par l'Explorateur) ;
             commande LINK (editeur de liens de DEV-COOLS, objets de MASM) }
-          (U = 'CALENDAR.EXE') Or (U = 'HORLOGE.EXE') Or (U = 'HEXEDIT.EXE') Or (U = 'LINK.EXE') Or
+          (U = 'CALENDAR.EXE') Or (U = 'CARNET.EXE') Or (U = 'HORLOGE.EXE') Or (U = 'HEXEDIT.EXE') Or (U = 'LINK.EXE') Or
           (U = 'ARCHIVE.EXE') Or
           { dossier Systeme OS2-Zero : Cleorium (gestionnaire de mots de
             passe, bases KeePass ; exemple C:\CLEORIUM\EXEMPLE.KDB) et

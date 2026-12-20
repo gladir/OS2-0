@@ -169,6 +169,7 @@ FBF1EC	Tummansininen
 C3DBF2	Työpöytä
 23A596	Laskin
 283F69	Kalenteri
+2D8F05	Osoitekirja
 68B224	Kamera
 9459D6	Kanada
 B1C7CF	Ominaisuudet

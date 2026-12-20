@@ -4712,6 +4712,20 @@ julien, lune, ecart avec aujourd'hui).
     C:\CALENDAR.DAT ; export de l'annee en texte ;
   - CALENDAR /TEST : 75 verifications sur COM1.
 
+Carnet d'adresses (CARNET.EXE, dossier Productivite)
+----------------------------------------------------
+Portage du Carnet d'adresses de Pasdows 95 pour Presentation Manager,
+dans le dossier Productivite. Liste des contacts (nom, adresse de
+messagerie, telephones) triee par colonne ; fiche du contact (prenom,
+nom, messagerie, telephones du domicile, du bureau et mobile, societe,
+adresse, ville, code postal, pays, fonction, remarques) ; zone "Tapez
+le nom", Rechercher (Ctrl+F) et Rechercher le suivant (Ctrl+G) ;
+importation et exportation CSV et vCard (.VCF) ; menu du bouton 2 ;
+impression sur PRN. Le carnet est enregistre a chaque changement dans
+CARNET.WAB (%HOME%\CARNET.WAB, sinon C:\CARNET.WAB), au format du
+Carnet d'adresses de Pasdows 95 (une ligne par contact, champs separes
+par des tabulations). Autre carnet : CARNET D:\AMIS.WAB.
+
 Paint (PAINT.EXE, dossier Productivite)
 ---------------------------------------
 Programme de dessin bitmap porte de Pasdows 95 (source APPS\PAINT.PAS,

@@ -168,6 +168,7 @@ FBF1EC	Blau fosc
 C3DBF2	Escriptori
 23A596	Calculadora
 283F69	Calendari
+2D8F05	Llibreta d'adreces
 68B224	Càmera
 B1C7CF	Capacitats
 6B97D8	Capacitats de la pantalla

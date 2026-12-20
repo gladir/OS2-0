@@ -169,6 +169,7 @@ FBF1EC	Ciemnoniebieski
 C3DBF2	Pulpit
 23A596	Kalkulator
 283F69	Kalendarz
+2D8F05	Książka adresowa
 68B224	Kamera
 9459D6	Kanada
 B1C7CF	Możliwości

@@ -169,6 +169,7 @@ FBF1EC	Donkerblauw
 C3DBF2	Bureaublad
 23A596	Rekenmachine
 283F69	Kalender
+2D8F05	Adresboek
 68B224	Camera
 B1C7CF	Mogelijkheden
 6B97D8	Mogelijkheden van het scherm

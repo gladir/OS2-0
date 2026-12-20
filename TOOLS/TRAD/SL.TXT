@@ -169,6 +169,7 @@ FBF1EC	Temnomodra
 C3DBF2	Namizje
 23A596	Kalkulator
 283F69	Koledar
+2D8F05	Imenik
 68B224	Kamera
 9459D6	Kanada
 B1C7CF	Zmožnosti

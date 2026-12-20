@@ -169,6 +169,7 @@ FBF1EC	Tamsiai mėlyna
 C3DBF2	Darbalaukis
 23A596	Skaičiuotuvas
 283F69	Kalendorius
+2D8F05	Adresų knygelė
 68B224	Kamera
 9459D6	Kanada
 B1C7CF	Galimybės

@@ -169,6 +169,7 @@ FBF1EC	Xanh đậm
 C3DBF2	Màn hình nền
 23A596	Máy tính
 283F69	Lịch
+2D8F05	Sổ địa chỉ
 68B224	Máy ảnh
 9459D6	Canada
 B1C7CF	Khả năng

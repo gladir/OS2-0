@@ -169,6 +169,7 @@ FBF1EC	Sötétkék
 C3DBF2	Asztal
 23A596	Számológép
 283F69	Naptár
+2D8F05	Címjegyzék
 68B224	Kamera
 9459D6	Kanada
 B1C7CF	Képességek

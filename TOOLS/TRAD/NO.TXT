@@ -168,6 +168,7 @@ FBF1EC	Mørkeblå
 C3DBF2	Skrivebord
 23A596	Kalkulator
 283F69	Kalender
+2D8F05	Adressebok
 68B224	Kamera
 B1C7CF	Egenskaper
 6B97D8	Skjermegenskaper

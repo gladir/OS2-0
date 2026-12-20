@@ -782,6 +782,12 @@ echo "== WIN-OS/2 (OS2PC : APPS/WINOS2.PAS)"
 echo "== Atari ST (OS2PC : APPS/ATARIST.PAS)"
 "$W/os2pc" -Q "$ROOT/APPS/ATARIST.PAS" "$W/cd/ATARIST.EXE" > "$W/ATARIST.log" 2>&1 || { cat "$W/ATARIST.log"; exit 1; }
 Exemples ATARIST "$ROOT"/IMAGE/ATARIST/*.*
+# Carnet d'adresses (dossier Productivite) : portage de WAB.PAS du depot
+# Pasdows95 pour Presentation Manager (liste des contacts, fiche a onglets,
+# recherche, importation/exportation CSV et vCard, impression) ; les contacts
+# vont dans %HOME%\CARNET.WAB (sinon C:\CARNET.WAB), au format de Pasdows95
+echo "== Carnet d'adresses (OS2PC : APPS/CARNET.PAS, d'apres WAB.PAS du depot Pasdows95)"
+"$W/os2pc" -Q "$ROOT/APPS/CARNET.PAS" "$W/cd/CARNET.EXE"
 echo "== Session DOS : TESTVDM.EXE (programme MS-DOS 16 bits, OS2PC -CD)"
 "$W/os2pc" -Q -CD "$ROOT/DLL/TESTVDM.PAS" "$W/cd/TESTVDM.EXE"
 cp "$ROOT"/IMAGE/SONS/*.WAV "$W/cd/"

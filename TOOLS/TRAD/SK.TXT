@@ -169,6 +169,7 @@ FBF1EC	Tmavomodrá
 C3DBF2	Pracovná plocha
 23A596	Kalkulačka
 283F69	Kalendár
+2D8F05	Adresár
 68B224	Kamera
 9459D6	Kanada
 B1C7CF	Schopnosti
