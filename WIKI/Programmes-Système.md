@@ -10,6 +10,7 @@ Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Arc
 - [Système OS2-Zero : Outil de migration (APPS/MIGTOOLS.PAS)](#système-os2-zero--outil-de-migration-appsmigtoolspas)
 - [Alibaba Cloud (ECS) (nouveau)](#alibaba-cloud-ecs-nouveau)
 - [North Commander (APPS/NC.PAS) : gestionnaire de fichiers à deux panneaux](#north-commander-appsncpas--gestionnaire-de-fichiers-à-deux-panneaux)
+- [North Commander : associations des extensions (nouveau)](#north-commander--associations-des-extensions-nouveau)
 - [Grep pour OS2Zero (APPS/ZGREP.PAS)](#grep-pour-os2zero-appszgreppas)
 - [Éditeur Hex (APPS/HEXEDIT.PAS)](#éditeur-hex-appshexeditpas)
 - [Archive compressé (APPS/ARCHIVE.PAS)](#archive-compressé-appsarchivepas)
@@ -265,7 +266,7 @@ Le dossier <b>Système OS2-Zero</b> contient <b>North Commander</b> (NC.EXE, ic�
 	<li><b>Panneaux</b> : bref (trois colonnes), complet (nom, taille, date, heure ; un clic sur l'en-tête trie), <b>Info</b> (mémoire, disque et volume avec la barre d'occupation, statistiques du répertoire, fichier DIRINFO), <b>Arbre</b> (l'autre panneau suit le curseur), <b>Vue rapide</b> du fichier sous le curseur, désactivé ; tri par nom, extension, heure, taille ou non trié, répertoires d'abord ; filtre (tous, programmes, masques) ; mini-statut ; choix du lecteur (Alt+F1, Alt+F2).</li>
 	<li><b>Fichiers</b> : copie et déplacement de fichiers et de répertoires entiers (boîte de confirmation de l'écrasement : Écraser, Tous, Sauter, Annuler), suppression (répertoires non vides et fichiers en lecture seule confirmés), création de répertoires imbriqués, attributs, taille des répertoires ; sélection par Ins, bouton 2 de la souris, <b>Gris +</b>, <b>Gris -</b>, <b>Gris *</b> et restauration de la sélection ; comparaison des répertoires ; recherche rapide (Ctrl+S, Alt+lettre).</li>
 	<li><b>Visualiseur (F3)</b> en <b>ASCII</b> ou en <b>hexadécimal (F4)</b> : coupure des lignes (F2), atteindre une ligne, une position $hexa ou un pourcentage (F5), recherche de texte ou d'octets en hexadécimal (F7, Maj+F7), fichiers jusqu'à 16 Mo. <b>Éditeur interne (F4)</b> : insertion ou remplacement, retrait automatique, recherche, suppression de ligne (Ctrl+Y), enregistrement (F2) ; éditeur et visualiseur externes au choix.</li>
-	<li><b>Ligne de commande</b> sous les panneaux (horloge à droite) : commandes internes CD, lecteur:, CLS et EXIT ; les commandes de CMD.EXE (DIR, TYPE, COPY…) affichent leur sortie dans l'<b>écran de sortie</b> (Ctrl+O, comme l'écran sous les panneaux de NC) ; les programmes de PM sont lancés directement, les programmes en mode texte dans une <b>fenêtre OS/2</b> (Maj+Entrée pour toute commande) ; historique (Ctrl+E, Ctrl+X, Alt+F8), Ctrl+Entrée et Ctrl+[ ] copient le nom ou le chemin. Entrée sur un fichier lance le programme ou l'application associée à son extension (<b>NC.EXT</b>).</li>
+	<li><b>Ligne de commande</b> sous les panneaux (horloge à droite) : commandes internes CD, lecteur:, CLS et EXIT ; les commandes de CMD.EXE (DIR, TYPE, COPY…) affichent leur sortie dans l'<b>écran de sortie</b> (Ctrl+O, comme l'écran sous les panneaux de NC) ; les programmes de PM sont lancés directement, les programmes en mode texte dans une <b>fenêtre OS/2</b> (Maj+Entrée pour toute commande) ; historique (Ctrl+E, Ctrl+X, Alt+F8), Ctrl+Entrée et Ctrl+[ ] copient le nom ou le chemin. Entrée sur un fichier lance le programme ou l'application associée à son extension (<b>NC.EXT</b>, sinon les <a href="#north-commander--associations-des-extensions-nouveau">associations intégrées</a>).</li>
 	<li><b>Commandes</b> : menu utilisateur <b>NC.MNU</b> (touche, titre et commandes avec les substitutions !.!, !, !: et !\ de Norton Commander ; un menu d'exemple est proposé), recherche de fichiers (Alt+F7 : masques, texte contenu, casse, disque, répertoire ou tous les disques ; la liste mène au fichier ou au visualiseur), <b>arbre NCD</b> (Alt+F10, recherche rapide, F7 crée un répertoire), permutation des panneaux (Ctrl+U), disquettes (DISKCOPY, FORMAT dans une fenêtre OS/2), nom du volume.</li>
 	<li><b>Options</b> : configuration (fichiers cachés, confirmations, Ins qui descend, barre des touches, mini-statut, horloge, exécution dans une fenêtre OS/2, menu au démarrage), trois jeux de couleurs (Norton bleu, OS/2 à listes blanches, noir et blanc) ; tout est enregistré dans <b>NC.INI</b> avec les répertoires, modes, tris, filtres et l'historique. Paramètres : <code>NC [répertoire_gauche] [répertoire_droit]</code>.</li>
 </ul>
@@ -291,6 +292,93 @@ Le dossier <b>Système OS2-Zero</b> contient <b>North Commander</b> (NC.EXE, ic�
 		<td align="center" colspan="2"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NC_DOSSIER.png" width="400" alt="Le dossier Système OS2-Zero avec North Commander"><br><i>Le dossier Système OS2-Zero du bureau, avec North Commander</i></td>
 	</tr>
 </table>
+
+### North Commander : associations des extensions (nouveau)
+
+<b>Nouveau : associations intégrées (NC.EXT complété).</b> Jusqu'ici, Entrée sur un fichier ne connaissait que les neuf lignes de NC.EXT par défaut (texte, Pascal, BMP, HTML, MP3, WAV, PDF, XLC, SON/MID) : un <code>.NES</code>, un <code>.MOV</code>, un <code>.SVR</code>, un <code>.P4</code> ou un <code>.M</code> donnait « Aucune association ». North Commander a maintenant une table d'<b>associations intégrées</b> (procédure <code>BuiltinExt</code> de <code>APPS/NC.PAS</code>) : chaque programme d'OS2-Zero avec les extensions qu'il ouvre <b>vraiment</b> quand on lui passe le fichier (relevé dans l'analyse de sa ligne de commande et dans ses fonctions de chargement). Fonctionnement :
+
+<ul>
+	<li><b>NC.EXT garde la priorité</b> : ses lignes sont lues d'abord. Une extension <b>absente</b> de NC.EXT prend l'association intégrée. Un NC.EXT écrit par une version précédente (les neuf lignes) n'empêche donc plus les nouvelles associations : il suffit de ne pas y mettre l'extension.</li>
+	<li><b>Seulement les programmes présents</b> : une association intégrée n'est prise que si son programme existe dans <code>C:\</code> (installation sans le composant Jeux ou Multimédia, par exemple). Une extension peut avoir plusieurs lignes : la première dont le programme est présent est prise (Paint, puis PhotoEditor pour les images ; Bloc-notes, puis Pascal Developer pour le texte ; Zero QBasic, puis GW-BASIC ; Acrodoc, puis WorDium pour le PDF). Sans association, le message reste « Aucune association pour .X (NC.EXT) : F3 pour voir ».</li>
+	<li>Le fichier est passé par son <b>chemin complet entre guillemets</b> (<code>"!:!\!.!"</code>) : plusieurs programmes ne cherchent pas un nom sans chemin dans le répertoire courant (le Lecteur MP3 le cherche à côté de MP3PLAY.EXE, Math et StormView dans leur dossier d'exemples), et les noms longs avec des espaces passent.</li>
+	<li><b>Commandes &gt; Éditer le fichier des extensions (NC.EXT)</b>, quand NC.EXT n'existe pas, l'écrit avec les associations intégrées des programmes présents (avec un en-tête qui rappelle les substitutions et le repli) ; on le modifie ensuite à la main. L'aide (F1) le rappelle aussi.</li>
+</ul>
+
+<table>
+	<tr><th>Extensions</th><th>Programme</th><th>Preuve dans le source</th></tr>
+	<tr><td>TXT INI LOG ME 1ST CFG DIZ MD XML JSON</td><td>Bloc-notes (NOTEPAD.EXE), sinon Pascal Developer</td><td>APPS/NOTEPAD.PAS : « [/N] fichier »</td></tr>
+	<tr><td>PAS INC PP ASM</td><td>Pascal Developer (PASDEV.EXE)</td><td>PASDEV.PAS : OpenDoc de chaque paramètre</td></tr>
+	<tr><td>P4 ABP ABAP</td><td>Pascal/4 Developer (P4DEV.EXE)</td><td>APPS/P4DEV.PAS : OpenDoc, ImportAbap pour .ABP/.ABAP</td></tr>
+	<tr><td>MOD DEF M2P</td><td>Modula-2 Developer (M2DEV.EXE)</td><td>APPS/M2DEV.PAS : OpenAny, projet .M2P</td></tr>
+	<tr><td>ADB ADS ADA ADP</td><td>Ada Developer (ADADEV.EXE)</td><td>APPS/ADADEV.PAS : OpenAny, projet .ADP</td></tr>
+	<tr><td>CS ZCP</td><td>Zero C# Developer (CSDEV.EXE)</td><td>APPS/CSDEV.PAS : OpenAny, projet .ZCP</td></tr>
+	<tr><td>JS</td><td>Zero Node.js Developer (NODEDEV.EXE)</td><td>APPS/NODEDEV.PAS : OpenAny</td></tr>
+	<tr><td>BAS</td><td>Zero QBasic (QBASIC.EXE), sinon GW-BASIC</td><td>APPS/QBASIC.PAS : « [[/RUN]fichier] » ; APPS/GWBASIC.PAS : « [fichier[.BAS]] »</td></tr>
+	<tr><td>PY</td><td>Python 3 (PYTHON3.EXE, fenêtre OS/2)</td><td>APPS/PYTHON3.PAS : « [file] »</td></tr>
+	<tr><td>PS1</td><td>Zero PowerSheller (ZPSHELL.EXE, fenêtre OS/2)</td><td>ZPSHELL.PAS : premier paramètre = script (-File)</td></tr>
+	<tr><td>VPP</td><td>Visual Pascal (VP.EXE)</td><td>VP.PAS : « un fichier .VPP »</td></tr>
+	<tr><td>PHP ASP PSP CSS</td><td>Web Developer (WEBDEV.EXE)</td><td>APPS/WEBDEV.PAS : OpenFile de chaque paramètre</td></tr>
+	<tr><td>SQL DBF CSV MYD MDF</td><td>SQL Developer (SQLDEV.EXE)</td><td>APPS/SQLDEV.PAS : FmtOfExt, base .MDF, sinon fichier .SQL</td></tr>
+	<tr><td>DOC DOCX WPD GAT GPX</td><td>WorDium (WORDIUM.EXE)</td><td>WORDIUM.PAS : LoadAnyDocument</td></tr>
+	<tr><td>XLC XLS XLSX</td><td>Excelsior (EXCELSIO.EXE)</td><td>EXCELSIO.PAS : IsXLSXExt, IsXLSExt, sinon XLC</td></tr>
+	<tr><td>PPT PPTX</td><td>PowerPoint (POWERPNT.EXE)</td><td>APPS/POWERPNT.PAS : LoadPPTX, LoadPresentationFile</td></tr>
+	<tr><td>PDF</td><td>Acrodoc (ACROBAT.EXE), sinon WorDium</td><td>APPS/ACROBAT.PAS : « [fichier.pdf] »</td></tr>
+	<tr><td>HTM HTML</td><td>Navigateur Web (BROWSER.EXE)</td><td>BROWSER.PAS : un chemin C:\ devient file:///</td></tr>
+	<tr><td>INF HLP</td><td>VIEW, livres d'aide (VIEW.EXE)</td><td>APPS/VIEW.PAS : « VIEW [unité:][chemin]nomfich »</td></tr>
+	<tr><td>WAB</td><td>Carnet d'adresses (CARNET.EXE)</td><td>APPS/CARNET.PAS : « CARNET D:\AMIS.WAB »</td></tr>
+	<tr><td>SDB</td><td>Simply (SIMPLY.EXE)</td><td>APPS/SIMPLY.PAS : AddExt(ParamStr(1), 'SDB')</td></tr>
+	<tr><td>KDBX KDB</td><td>Cléorium (CLEORIUM.EXE)</td><td>CLEORIUM.PAS : « CLEORIUM [base.kdbx] »</td></tr>
+	<tr><td>BMP DIB GIF PNG JPG JPEG APNG PCX TIF TIFF TGA TARGA ICO CUR XBM LBM ILBM HDR RGBE FAX EXR DNG BGX DDS DCM ARW CR2 PPM MSP MAC PNTG</td><td>Paint (PAINT.EXE)</td><td>APPS/PAINT.PAS : liste des extensions de LoadImage</td></tr>
+	<tr><td>PSD (et les images, sans Paint)</td><td>PhotoEditor (PSP.EXE)</td><td>APPS/PSP.PAS : LoadFileByExt</td></tr>
+	<tr><td>MET PIF SPL</td><td>Visionneuse d'images (PICVIEW.EXE)</td><td>PICVIEW.PAS : KindOf</td></tr>
+	<tr><td>CDR WPG</td><td>CorailDRAW (CORELDRW.EXE)</td><td>APPS/CORELDRW.PAS : LoadAny</td></tr>
+	<tr><td>CDT MOL SDF SMI</td><td>ChemDraw (CHEMDRAW.EXE)</td><td>APPS/CHEMDRAW.PAS : LoadAnyFile</td></tr>
+	<tr><td>MP3 M3U</td><td>Lecteur MP3 (MP3PLAY.EXE)</td><td>MP3PLAY.PAS : AddPath (liste .M3U)</td></tr>
+	<tr><td>WAV</td><td>Audio numérique (DIGAUDIO.EXE)</td><td>DIGAUDIO.PAS : LoadWav</td></tr>
+	<tr><td>MID SON</td><td>Notator (NOTATOR.EXE)</td><td>NOTATOR.PAS : LoadCommandLine</td></tr>
+	<tr><td>MP4 M4V MOV 3GP 3G2 F4V FLV AVI DIVX WMV ASF MKV WEBM</td><td>Visionneuse vidéo (VIDPLAY.EXE)</td><td>APPS/VIDPLAY.PAS : DoOpen (conteneur reconnu par le contenu)</td></tr>
+	<tr><td>TS</td><td>Téléviseur (TV.EXE)</td><td>TV.PAS : « [fichier.TS] »</td></tr>
+	<tr><td>NES</td><td>Émulateur NES (NES.EXE)</td><td>NES.PAS : « NES [unité:][chemin]jeu.nes »</td></tr>
+	<tr><td>CUE</td><td>Émulateur PS1 (PS1.EXE)</td><td>PS1.PAS : images .CUE</td></tr>
+	<tr><td>ADF</td><td>Amiga (AMIGA.EXE)</td><td>APPS/AMIGA.PAS : disquette .ADF</td></tr>
+	<tr><td>ST MSA</td><td>Atari ST (ATARIST.EXE)</td><td>APPS/ATARIST.PAS : disquette .ST ou .MSA</td></tr>
+	<tr><td>ZIP ARJ LZH LHA ARC ZOO GZ TGZ TAR BZ2 TBZ Z XZ LZM PAK CPI CPIO</td><td>Archive compressé (ARCHIVE.EXE)</td><td>APPS/ARCHIVE.PAS : « ARCHIVE [nom] » (IsArcExt de l'Explorateur)</td></tr>
+	<tr><td>ISO GRV</td><td>Graveur CD/DVD (GRAVEUR.EXE)</td><td>GRAVEUR.PAS : « [projet.GRV | image.ISO] »</td></tr>
+	<tr><td>TORRENT TOR</td><td>Client Torrent (TORRENT.EXE)</td><td>APPS/TORRENT.PAS : « TORRENT fichier.torrent »</td></tr>
+	<tr><td>BIN</td><td>Éditeur Hex (HEXEDIT.EXE)</td><td>APPS/HEXEDIT.PAS : « HEXEDIT [fichier] »</td></tr>
+	<tr><td>M NB WL MX CDF WXF NBP WDX</td><td>Math (MATH.EXE)</td><td>APPS/MATH.PAS : LoadNotebook</td></tr>
+	<tr><td>SVR</td><td>StormView (STORMVW.EXE)</td><td>APPS/STORMVW.PAS : LoadAny (ParseSVR)</td></tr>
+	<tr><td>VSP</td><td>OpenVSP (OPENVSP.EXE)</td><td>APPS/OPENVSP.PAS : « OPENVSP [fichier.VSP] »</td></tr>
+	<tr><td>PRO</td><td>Soufflerie (SOUFFLE.EXE)</td><td>APPS/SOUFFLE.PAS : « SOUFFLE [fichier.PRO] »</td></tr>
+	<tr><td>VCT</td><td>VCCTL (VCCTL.EXE)</td><td>APPS/VCCTL.PAS : « VCCTL [projet.VCT] »</td></tr>
+	<tr><td>CGM</td><td>CEMGEMS (CEMGEMS.EXE)</td><td>APPS/CEMGEMS.PAS : « CEMGEMS [recette.CGM] »</td></tr>
+	<tr><td>CSM</td><td>COMSOL (COMSOL.EXE <code>-inputfile … -graphics -nosave</code>)</td><td>APPS/COMSOL.PAS : exemple de la ligne de commande</td></tr>
+	<tr><td>SRD DFD</td><td>SolderRun-BPM (SOLDERUN.EXE)</td><td>APPS/SOLDERUN.PAS : « SOLDERUN [fichier.SRD|fichier.DFD] »</td></tr>
+	<tr><td>FRC</td><td>Générateur de Fractal (FRACTAL.EXE)</td><td>APPS/FRACTAL.PAS : « [fichier.FRC] »</td></tr>
+	<tr><td>SDK</td><td>Générateur de Sodoku (GSODOKU.EXE)</td><td>APPS/GSODOKU.PAS : « [fichier.SDK] »</td></tr>
+	<tr><td>GGUF</td><td>Agent conversationnel (AGENTIA.EXE)</td><td>APPS/AGENTIA.PAS : « AGENTIA fichier.gguf »</td></tr>
+</table>
+
+Les fichiers .EXE, .COM, .CMD et .BAT restent lancés directement, comme avant. Les programmes en mode texte (Python 3, Zero PowerSheller) s'ouvrent dans une fenêtre OS/2, comme les autres commandes de North Commander.
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NC_EXT_ANCIEN.png" width="400" alt="North Commander : un ancien NC.EXT de neuf lignes"><br><i>Un NC.EXT ancien (les neuf lignes par défaut) dans l'éditeur de North Commander</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NC_EXT_SVR.png" width="400" alt="North Commander : Entrée sur FLORIDE.SVR ouvre StormView"><br><i>Avec cet ancien NC.EXT, Entrée sur C:\STORMVW\FLORIDE.SVR ouvre StormView (association intégrée)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NC_EXT_P4.png" width="400" alt="North Commander : Entrée sur BONJOUR.P4 ouvre Pascal/4 Developer"><br><i>Entrée sur C:\PASCAL4\BONJOUR.P4 : Pascal/4 Developer</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NC_EXT_MOV.png" width="400" alt="North Commander : Entrée sur BARRES.MOV ouvre la Visionneuse vidéo"><br><i>Entrée sur C:\VIDPLAY\BARRES.MOV : la Visionneuse vidéo</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NC_EXT_NES.png" width="400" alt="North Commander : Entrée sur OS2DEMO.NES ouvre l'Émulateur NES"><br><i>Entrée sur C:\NES\OS2DEMO.NES : l'Émulateur NES</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NC_EXT_MATH.png" width="400" alt="North Commander : Entrée sur ALGEBRE.M ouvre Math"><br><i>Entrée sur C:\MATH\ALGEBRE.M : Math</i></td>
+	</tr>
+	<tr>
+		<td align="center" colspan="2"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NC_EXT_DEFAUT.png" width="400" alt="North Commander : NC.EXT écrit avec les associations intégrées"><br><i>Sans NC.EXT, Commandes &gt; Éditer le fichier des extensions l'écrit avec les associations intégrées (59 lignes)</i></td>
+	</tr>
+</table>
+
 
 ## Grep pour OS2Zero (APPS/ZGREP.PAS)
 

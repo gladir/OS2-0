@@ -3821,6 +3821,33 @@ texte dans une fenetre OS/2 (Maj+Entree pour toute commande).
 NC.MNU (menu utilisateur), NC.EXT (extensions), NC.INI (configuration)
 dans C:\ (ou D:\). Substitutions : !.! fichier, ! sans extension,
 !: lecteur, !\ repertoire. Parametres : NC [gauche] [droite].
+Nouveau : associations integrees. Entree sur un fichier lit NC.EXT
+d'abord (il garde la priorite) ; une extension absente de NC.EXT prend
+l'association integree de North Commander, si son programme est dans
+C:\ (sinon : "Aucune association pour .X (NC.EXT) : F3 pour voir").
+Un NC.EXT ancien (neuf lignes) n'empeche donc plus les nouvelles
+associations. Le fichier est passe en chemin complet entre guillemets
+("!:!\!.!"). Associations : NES -> NES ; MP4 M4V MOV 3GP 3G2 F4V FLV
+AVI DIVX WMV ASF MKV WEBM -> VIDPLAY ; TS -> TV ; MP3 M3U -> MP3PLAY ;
+WAV -> DIGAUDIO ; MID SON -> NOTATOR ; SVR -> STORMVW ; P4 ABP ABAP ->
+P4DEV ; M NB WL MX CDF WXF NBP WDX -> MATH ; PAS INC PP ASM -> PASDEV ;
+MOD DEF M2P -> M2DEV ; ADB ADS ADA ADP -> ADADEV ; CS ZCP -> CSDEV ;
+JS -> NODEDEV ; BAS -> QBASIC (sinon GWBASIC) ; PY -> PYTHON3 ; PS1 ->
+ZPSHELL ; VPP -> VP ; PHP ASP PSP CSS -> WEBDEV ; SQL DBF CSV MYD MDF ->
+SQLDEV ; DOC DOCX WPD GAT GPX -> WORDIUM ; XLC XLS XLSX -> EXCELSIO ;
+PPT PPTX -> POWERPNT ; PDF -> ACROBAT (sinon WORDIUM) ; HTM HTML ->
+BROWSER ; INF HLP -> VIEW ; WAB -> CARNET ; SDB -> SIMPLY ; KDBX KDB ->
+CLEORIUM ; images (BMP, GIF, PNG, JPG, PCX, TIF, TGA, ICO, LBM...) ->
+PAINT (sinon PSP) ; PSD -> PSP ; MET PIF SPL -> PICVIEW ; CDR WPG ->
+CORELDRW ; CDT MOL SDF SMI -> CHEMDRAW ; CUE -> PS1 ; ADF -> AMIGA ;
+ST MSA -> ATARIST ; ZIP ARJ LZH LHA ARC ZOO GZ TGZ TAR BZ2 TBZ Z XZ
+LZM PAK CPI CPIO -> ARCHIVE ; ISO GRV -> GRAVEUR ; TORRENT TOR ->
+TORRENT ; BIN -> HEXEDIT ; VSP -> OPENVSP ; PRO -> SOUFFLE ; VCT ->
+VCCTL ; CGM -> CEMGEMS ; CSM -> COMSOL (-inputfile ... -graphics
+-nosave) ; SRD DFD -> SOLDERUN ; FRC -> FRACTAL ; SDK -> GSODOKU ;
+GGUF -> AGENTIA ; texte (TXT INI LOG ME 1ST CFG DIZ MD XML JSON) ->
+NOTEPAD (sinon PASDEV). Sans NC.EXT, Commandes -> Editer le fichier
+des extensions l'ecrit avec ces associations (programmes presents).
   OS2PC APPS\NC.PAS                         -> NC.EXE
 
 Traducteur de langue (TRANSLAT.EXE, dossier Productivite)

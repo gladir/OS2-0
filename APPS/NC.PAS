@@ -31,6 +31,16 @@ Program NorthCommander;
       repertoires, attributs, selection par groupe (Gris+, Gris-, Gris*),
       configuration enregistree dans NC.INI.
 
+  Entree sur un fichier : NC.EXT d'abord (lignes "ext: commande", il garde
+  la priorite), puis les associations integrees (BuiltinExt) : chaque
+  programme d'OS2-Zero avec les extensions qu'il ouvre vraiment (NES,
+  VIDPLAY, MP3PLAY, MATH, STORMVW, P4DEV, ARCHIVE, PAINT...), seulement si
+  son EXE est dans C:\ ; plusieurs lignes pour une extension : la premiere
+  dont le programme existe. Ainsi un NC.EXT ancien (neuf lignes) n'empeche
+  pas les nouvelles associations. Sans NC.EXT, Commandes -> Editer le
+  fichier des extensions l'ecrit avec les associations integrees des
+  programmes presents.
+
   Parametres : [repertoire_gauche] [repertoire_droit] *)
 
 Const
@@ -4383,50 +4393,140 @@ End;
 { --- Entree sur un element --- }
 
 Var
-  ExtL : Array[0..99] Of String;           { NC.EXT : 'EXT' ou 'EXT1 EXT2' }
-  ExtC : Array[0..99] Of String;
+  ExtL : Array[0..199] Of String;          { NC.EXT : 'EXT' ou 'EXT1 EXT2' }
+  ExtC : Array[0..199] Of String;
   NExt : LongInt;
+  DefL : Array[0..79] Of String;           { associations integrees (repli) }
+  DefC : Array[0..79] Of String;
+  NDef : LongInt;
 
 Function ExtFileName : String;
 Begin
   ExtFileName := JoinPath(WorkDir, 'NC.EXT');
 End;
 
+Procedure DefAdd(L, C : String);
+Begin
+  If NDef > 79 Then Exit;
+  DefL[NDef] := L;
+  DefC[NDef] := C;
+  Inc(NDef);
+End;
+
+{ Associations integrees : chaque programme d'OS2-Zero avec les extensions
+  qu'il ouvre reellement quand on lui passe le fichier (voir l'analyse de
+  sa ligne de commande dans son source). "!:!\!.!" donne le chemin complet
+  entre guillemets : plusieurs programmes (MP3PLAY, MATH, STORMVW...) ne
+  cherchent pas un nom sans chemin dans le repertoire courant. Une
+  extension peut avoir plusieurs lignes : la premiere dont le programme
+  existe dans C:\ est prise (ex. PAINT puis PSP pour les images). Elles
+  servent quand NC.EXT est absent, ou quand il ne parle pas de
+  l'extension (un NC.EXT ecrit par une version precedente). }
+Procedure BuiltinExt;
+Const F = ' "!:!\!.!"';
+Begin
+  NDef := 0;
+  { texte }
+  DefAdd('TXT INI LOG ME 1ST CFG DIZ MD XML JSON', 'C:\NOTEPAD.EXE' + F);
+  DefAdd('TXT INI LOG ME 1ST CFG DIZ MD XML JSON', 'C:\PASDEV.EXE' + F);
+  { langages : les EDI du dossier Developer Kit }
+  DefAdd('PAS INC PP ASM', 'C:\PASDEV.EXE' + F);
+  DefAdd('P4 ABP ABAP', 'C:\P4DEV.EXE' + F);
+  DefAdd('MOD DEF M2P', 'C:\M2DEV.EXE' + F);
+  DefAdd('ADB ADS ADA ADP', 'C:\ADADEV.EXE' + F);
+  DefAdd('CS ZCP', 'C:\CSDEV.EXE' + F);
+  DefAdd('JS', 'C:\NODEDEV.EXE' + F);
+  DefAdd('BAS', 'C:\QBASIC.EXE' + F);
+  DefAdd('BAS', 'C:\GWBASIC.EXE' + F);
+  DefAdd('PY', 'C:\PYTHON3.EXE' + F);
+  DefAdd('PS1', 'C:\ZPSHELL.EXE' + F);
+  DefAdd('VPP', 'C:\VP.EXE' + F);
+  DefAdd('PHP ASP PSP CSS', 'C:\WEBDEV.EXE' + F);
+  DefAdd('SQL DBF CSV MYD MDF', 'C:\SQLDEV.EXE' + F);
+  { documents }
+  DefAdd('DOC DOCX WPD GAT GPX', 'C:\WORDIUM.EXE' + F);
+  DefAdd('XLC XLS XLSX', 'C:\EXCELSIO.EXE' + F);
+  DefAdd('PPT PPTX', 'C:\POWERPNT.EXE' + F);
+  DefAdd('PDF', 'C:\ACROBAT.EXE' + F);
+  DefAdd('PDF', 'C:\WORDIUM.EXE' + F);
+  DefAdd('HTM HTML', 'C:\BROWSER.EXE' + F);
+  DefAdd('INF HLP', 'C:\VIEW.EXE' + F);
+  DefAdd('WAB', 'C:\CARNET.EXE' + F);
+  DefAdd('SDB', 'C:\SIMPLY.EXE' + F);
+  DefAdd('KDBX KDB', 'C:\CLEORIUM.EXE' + F);
+  { images et dessin }
+  DefAdd('BMP DIB GIF PNG JPG JPEG APNG PCX TIF TIFF TGA TARGA ICO CUR', 'C:\PAINT.EXE' + F);
+  DefAdd('XBM LBM ILBM HDR RGBE FAX EXR DNG BGX DDS DCM ARW CR2 PPM MSP MAC PNTG', 'C:\PAINT.EXE' + F);
+  DefAdd('PSD BMP DIB GIF PNG JPG JPEG APNG PCX CUR BGX ARW CR2', 'C:\PSP.EXE' + F);
+  DefAdd('MET PIF SPL', 'C:\PICVIEW.EXE' + F);
+  DefAdd('CDR WPG', 'C:\CORELDRW.EXE' + F);
+  DefAdd('CDT MOL SDF SMI', 'C:\CHEMDRAW.EXE' + F);
+  { son, musique et video }
+  DefAdd('MP3 M3U', 'C:\MP3PLAY.EXE' + F);
+  DefAdd('WAV', 'C:\DIGAUDIO.EXE' + F);
+  DefAdd('MID SON', 'C:\NOTATOR.EXE' + F);
+  DefAdd('MP4 M4V MOV 3GP 3G2 F4V FLV AVI DIVX WMV ASF MKV WEBM', 'C:\VIDPLAY.EXE' + F);
+  DefAdd('TS', 'C:\TV.EXE' + F);
+  { emulateurs }
+  DefAdd('NES', 'C:\NES.EXE' + F);
+  DefAdd('CUE', 'C:\PS1.EXE' + F);
+  DefAdd('ADF', 'C:\AMIGA.EXE' + F);
+  DefAdd('ST MSA', 'C:\ATARIST.EXE' + F);
+  { archives, images de disque, telechargement }
+  DefAdd('ZIP ARJ LZH LHA ARC ZOO GZ TGZ TAR BZ2 TBZ Z XZ LZM PAK CPI CPIO', 'C:\ARCHIVE.EXE' + F);
+  DefAdd('ISO GRV', 'C:\GRAVEUR.EXE' + F);
+  DefAdd('TORRENT TOR', 'C:\TORRENT.EXE' + F);
+  DefAdd('BIN', 'C:\HEXEDIT.EXE' + F);
+  { science }
+  DefAdd('M NB WL MX CDF WXF NBP WDX', 'C:\MATH.EXE' + F);
+  DefAdd('SVR', 'C:\STORMVW.EXE' + F);
+  DefAdd('VSP', 'C:\OPENVSP.EXE' + F);
+  DefAdd('PRO', 'C:\SOUFFLE.EXE' + F);
+  DefAdd('VCT', 'C:\VCCTL.EXE' + F);
+  DefAdd('CGM', 'C:\CEMGEMS.EXE' + F);
+  DefAdd('CSM', 'C:\COMSOL.EXE -inputfile' + F + ' -graphics -nosave');
+  DefAdd('SRD DFD', 'C:\SOLDERUN.EXE' + F);
+  DefAdd('FRC', 'C:\FRACTAL.EXE' + F);
+  DefAdd('SDK', 'C:\GSODOKU.EXE' + F);
+  DefAdd('GGUF', 'C:\AGENTIA.EXE' + F);
+End;
+
+{ programme d'une association integree present sur le disque ? }
+Function DefExeOk(C : String) : Boolean;
+Var Prog, Rest : String;
+Begin
+  SplitCmd(C, Prog, Rest);
+  DefExeOk := (Prog <> '') And FExists(Prog);
+End;
+
+{ NC.EXT absent : ses lignes par defaut, celles des associations integrees
+  dont le programme est present }
 Procedure ExtDefaults;
 Var K : LongInt;
 Begin
+  BuiltinExt;
   NExt := 0;
-  For K := 0 To 8 Do
-  Begin
-    Case K Of
-      0 : Begin ExtL[NExt] := 'TXT INI LOG DOC ME 1ST'; ExtC[NExt] := 'C:\NOTEPAD.EXE !.!'; End;
-      1 : Begin ExtL[NExt] := 'PAS INC'; ExtC[NExt] := 'C:\PASDEV.EXE !.!'; End;
-      2 : Begin ExtL[NExt] := 'BMP'; ExtC[NExt] := 'C:\PAINT.EXE !.!'; End;
-      3 : Begin ExtL[NExt] := 'HTM HTML'; ExtC[NExt] := 'C:\BROWSER.EXE !.!'; End;
-      4 : Begin ExtL[NExt] := 'MP3'; ExtC[NExt] := 'C:\MP3PLAY.EXE !.!'; End;
-      5 : Begin ExtL[NExt] := 'WAV'; ExtC[NExt] := 'C:\DIGAUDIO.EXE !.!'; End;
-      6 : Begin ExtL[NExt] := 'PDF'; ExtC[NExt] := 'C:\ACROBAT.EXE !.!'; End;
-      7 : Begin ExtL[NExt] := 'XLC'; ExtC[NExt] := 'C:\EXCELSIO.EXE !.!'; End;
-      8 : Begin ExtL[NExt] := 'SON MID'; ExtC[NExt] := 'C:\NOTATOR.EXE !.!'; End;
+  For K := 0 To NDef - 1 Do
+    If (NExt < 200) And DefExeOk(DefC[K]) Then
+    Begin
+      ExtL[NExt] := DefL[K];
+      ExtC[NExt] := DefC[K];
+      Inc(NExt);
     End;
-    Inc(NExt);
-  End;
 End;
 
-{ NC.EXT : lignes "ext: commande" (plusieurs extensions separees par des espaces) }
+{ NC.EXT : lignes "ext: commande" (plusieurs extensions separees par des
+  espaces) ; sans NC.EXT, la liste est vide (les associations integrees
+  font le reste) }
 Procedure LoadExt;
 Var H, N, I, P : LongInt; Bf : Array[0..8191] Of Byte; S : String;
 Begin
-  If Not FOpenRead(ExtFileName, H) Then
-  Begin
-    ExtDefaults;
-    Exit;
-  End;
+  NExt := 0;
+  If Not FOpenRead(ExtFileName, H) Then Exit;
   N := FRead(H, @Bf, SizeOf(Bf));
   DosClose(H);
-  NExt := 0;
   I := 0;
-  While (I < N) And (NExt < 100) Do
+  While (I < N) And (NExt < 200) Do
   Begin
     S := '';
     While (I < N) And (Bf[I] <> 10) Do
@@ -4445,18 +4545,31 @@ Begin
   End;
 End;
 
+Function ExtMatch(L, X : String) : Boolean;
+Begin
+  L := ' ' + UpStr(L) + ' ';
+  ExtMatch := (Pos(' ' + X + ' ', L) > 0) Or (Pos(' *.' + X + ' ', L) > 0);
+End;
+
+{ commande d'un fichier : NC.EXT d'abord (il garde la priorite), puis les
+  associations integrees dont le programme existe }
 Function ExtCommand(Nm : String) : String;
-Var K : LongInt; X, L, R : String;
+Var K : LongInt; X, R : String;
 Begin
   R := '';
-  LoadExt;
   X := ExtName(Nm);
   If X <> '' Then
+  Begin
+    LoadExt;
     For K := 0 To NExt - 1 Do
+      If (R = '') And ExtMatch(ExtL[K], X) Then R := ExtC[K];
+    If R = '' Then
     Begin
-      L := ' ' + ExtL[K] + ' ';
-      If (R = '') And ((Pos(' ' + X + ' ', L) > 0) Or (Pos(' *.' + X + ' ', L) > 0)) Then R := ExtC[K];
+      BuiltinExt;
+      For K := 0 To NDef - 1 Do
+        If (R = '') And ExtMatch(DefL[K], X) And DefExeOk(DefC[K]) Then R := DefC[K];
     End;
+  End;
   ExtCommand := R;
 End;
 
@@ -5087,6 +5200,8 @@ Begin
   HL(VBuf, '  MENU UTILISATEUR (NC.MNU) : une ligne "touche: titre", puis les commandes en retrait.');
   HL(VBuf, '  EXTENSIONS (NC.EXT) : une ligne par association, par exemple "txt: notepad !.!".');
   HL(VBuf, '  Dans les commandes : !.! nom du fichier, ! nom sans extension, !: lecteur, !\ r'#130'pertoire.');
+  HL(VBuf, '  Une extension absente de NC.EXT prend l''association int'#130'gr'#130'e (NES, AVI, MOV, SVR, P4, M, ZIP...),');
+  HL(VBuf, '  si son programme est dans C:\ ; NC.EXT garde la priorit'#130'.');
   HL(VBuf, '');
   HL(VBuf, '  SOURIS : clic = curseur, double clic = Entr'#130'e, bouton 2 = s'#130'lectionner,');
   HL(VBuf, '  clic sur l''en-t'#136'te des colonnes = tri, clic sur la barre du bas = touche de fonction.');
@@ -5747,6 +5862,9 @@ Begin
     ExtDefaults;
     BufInit(B);
     BufAdd(B, '; Extensions de North Commander (NC.EXT) : "ext: commande" ; !.! fichier'#13#10);
+    BufAdd(B, '; !: unite, !\ repertoire, !:!\!.! chemin complet, ! nom sans extension'#13#10);
+    BufAdd(B, '; Ce fichier a la priorite ; une extension qui n''y est pas prend'#13#10);
+    BufAdd(B, '; l''association integree de North Commander (programme present dans C:\).'#13#10);
     For K := 0 To NExt - 1 Do BufAdd(B, LoStr(ExtL[K]) + ': ' + ExtC[K] + #13#10);
     Dummy := LongInt(WriteAll(ExtFileName, B.P, B.Len));
     BufFree(B);
