@@ -483,6 +483,7 @@ B0CF5B	Zero PowerSheller penceresi
 4C3B6C	Atari ST penceresi
 86A3D4	Amiga penceresi
 38EA10	PC öykünücüsü
+6F0855	Televizyon
 [LAUNCHPAD]
 247EAE	Yenile
 FFE849	LaunchPad'e ekle

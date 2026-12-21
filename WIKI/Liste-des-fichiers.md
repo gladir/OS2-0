@@ -231,6 +231,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette application, Graveur CD/DVD (dossier Multimédia, GRAVEUR.EXE), fabrique des disques de données (ISO 9660 niveau 1, noms longs Joliet, amorçables El Torito) et des CD audio à partir de fichiers WAV, crée et grave des images ISO et BIN/CUE, copie et efface des disques, et décrit le disque et le graveur ; commandes MMC envoyées au lecteur ATAPI (IDE ou SATA AHCI) par KrnDiskCtl 23 et 24 du noyau.</td>
 		</tr>
 		<tr>
+			<td><b>TV.PAS</b></td>
+			<td>Cette application, Téléviseur (dossier Multimédia, TV.EXE), est un syntoniseur TV aux menus d'OS/2 : modes Antenne (ATSC), Air (NTSC) et Câble (QAM et NTSC), recherche et changement de canal, horaire télé (tables PSIP), enregistrement en .TS maintenant ou programmé, relecture ; pilote de la clé USB Mygica A681B (MaxLinear MxL692) par GAMEPAD.DLL, démultiplexeur MPEG-TS, décodeurs MPEG-2 et AC-3 ; démonstration avec IMAGE/TV/DEMO.TS (C:\TV) sans clé ; mode <code>/TEST</code> sur COM1.</td>
+		</tr>
+		<tr>
 			<td><b>GLOBULE.PAS</b></td>
 			<td>Ce jeu, Globule blanc (dossier Jeux), est un jeu de poursuite original : un globule blanc qui mange les virus et les méchantes bactéries dans les vaisseaux sanguins (roses, aux parois courbes) du corps humain. Le globule reste au centre de la fenêtre et le corps défile sous lui ; à droite, le corps humain complet avec un rectangle qui montre la partie affichée. Le plomb est mortel, les globules rouges et les bonnes bactéries font perdre des points, le sel, les minéraux et le sucre n'ont presque pas d'effet ; indicateur de contamination (0 % : partie gagnée) ; trophées et pointages inscrits dans GAMERS.DLL ; manette de jeu (GAMEPAD.DLL).</td>
 		</tr>

@@ -483,6 +483,7 @@ B0CF5B	Zero PowerSheller-ablak
 4C3B6C	Atari ST-ablak
 86A3D4	Amiga-ablak
 38EA10	PC-emulátor
+6F0855	Televízió
 [LAUNCHPAD]
 247EAE	Frissítés
 FFE849	Hozzáadás a LaunchPadhez

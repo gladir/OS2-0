@@ -483,6 +483,7 @@ B0CF5B	Παράθυρο Zero PowerSheller
 4C3B6C	Παράθυρο Atari ST
 86A3D4	Παράθυρο Amiga
 38EA10	Εξομοιωτής PC
+6F0855	Τηλεόραση
 [LAUNCHPAD]
 247EAE	Ανανέωση
 FFE849	Προσθήκη στο LaunchPad

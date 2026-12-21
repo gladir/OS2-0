@@ -483,6 +483,7 @@ B0CF5B	חלון Zero PowerSheller
 4C3B6C	חלון Atari ST
 86A3D4	חלון Amiga
 38EA10	אמולטור PC
+6F0855	טלוויזיה
 [LAUNCHPAD]
 247EAE	רענון
 FFE849	הוספה ל-LaunchPad

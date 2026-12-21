@@ -743,6 +743,10 @@ Exemples ADA "$ROOT"/IMAGE/ADA/*.AD?
 echo "== Modula-2 Developer (OS2PC : APPS/M2DEV.PAS, EDI de MODULA2C.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/M2DEV.PAS" "$W/cd/M2DEV.EXE" > "$W/M2DEV.log" 2>&1 || { cat "$W/M2DEV.log"; exit 1; }
 Exemples MODULA2 "$ROOT"/IMAGE/MODULA2/*.MOD "$ROOT"/IMAGE/MODULA2/*.DEF
+# Dossier Multimedia : Televiseur (TV.PAS de la racine, compile par la boucle
+# des commandes), syntoniseur TV de la cle USB Mygica A681B (par GAMEPAD.DLL) ;
+# sans cle, demonstration : flux ATSC IMAGE/TV/DEMO.TS dans C:\TV
+Exemples TV "$ROOT"/IMAGE/TV/*.TS
 # Dossier Developer Kit : SolderRun-BPM (APPS/SOLDERUN.PAS), editeur de
 # diagrammes de flux de donnees (DFD) hierarchiques, portage de SR.PAS du depot
 # CloneDRAW : barre de menus et menus surgissants de PM, fenetres de diagramme

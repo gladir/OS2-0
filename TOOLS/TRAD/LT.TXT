@@ -483,6 +483,7 @@ B0CF5B	Zero PowerSheller langas
 4C3B6C	Atari ST langas
 86A3D4	Amiga langas
 38EA10	PC emuliatorius
+6F0855	Televizorius
 [LAUNCHPAD]
 247EAE	Atnaujinti
 FFE849	Įtraukti į LaunchPad

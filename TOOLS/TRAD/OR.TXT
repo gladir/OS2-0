@@ -483,6 +483,7 @@ B0CF5B	Zero PowerSheller ୱିଣ୍ଡୋ
 4C3B6C	Atari ST ୱିଣ୍ଡୋ
 86A3D4	Amiga ୱିଣ୍ଡୋ
 38EA10	ପିସି ଏମୁଲେଟର
+6F0855	ଟେଲିଭିଜନ
 [LAUNCHPAD]
 247EAE	ସତେଜ
 FFE849	LaunchPad ରେ ଯୋଡ଼ନ୍ତୁ

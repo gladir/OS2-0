@@ -483,6 +483,7 @@ B0CF5B	Zero PowerSheller ಕಿಟಕಿ
 4C3B6C	Atari ST ಕಿಟಕಿ
 86A3D4	Amiga ಕಿಟಕಿ
 38EA10	ಪಿಸಿ ಎಮ್ಯುಲೇಟರ್
+6F0855	ದೂರದರ್ಶನ
 [LAUNCHPAD]
 247EAE	ನವೀಕರಿಸು
 FFE849	LaunchPad ಗೆ ಸೇರಿಸು

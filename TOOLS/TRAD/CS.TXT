@@ -483,6 +483,7 @@ B0CF5B	Okno Zero PowerSheller
 4C3B6C	Okno Atari ST
 86A3D4	Okno Amiga
 38EA10	Emulátor PC
+6F0855	Televizor
 [LAUNCHPAD]
 247EAE	Aktualizovat
 FFE849	Přidat do LaunchPadu

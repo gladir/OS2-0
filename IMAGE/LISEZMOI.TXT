@@ -5977,3 +5977,16 @@ laser ; B : bouclier ; Entree ou P : pause ; F2 : nouvelle partie ;
 F1 : regles. Manette de jeu par GAMEPAD.DLL. Energie a zero : fin de
 la mission. Scores et options dans ZEROXDER.INI. Parametres : /REGION:n,
 /DEMO, /NOSOUND, /TEST.
+
+Televiseur (TV.EXE, dossier Multimedia)
+---------------------------------------
+Syntoniseur TV aux menus d'OS/2 : modes Antenne (ATSC), Air (NTSC) et
+Cable (QAM et NTSC), recherche et changement de canal, horaire tele
+(tables PSIP), enregistrement en .TS, maintenant ou programme, et
+relecture. Pilote la cle USB Mygica A681B (MaxLinear MxL692, ATSC et QAM
+seulement : pas de NTSC analogique) par GAMEPAD.DLL (EHCI ou xHCI, flux
+en bloc en sortie UsbStrWrite). Le micrologiciel dvb-demod-mxl692.fw
+n'est pas livre : le copier en C:\TV\MXL692.FW (ou copier le pilote
+Windows cyDtv.sys en C:\TV\CYDTV.SYS). Le pilote n'a pas encore ete
+essaye avec une vraie cle. Sans cle, demonstration : C:\TV\DEMO.TS et
+des mires. TV /TEST fait un essai sans fenetre (sortie sur COM1).

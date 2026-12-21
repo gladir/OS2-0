@@ -483,6 +483,7 @@ B0CF5B	Zero PowerSheller खिडकी
 4C3B6C	Atari ST खिडकी
 86A3D4	Amiga खिडकी
 38EA10	पीसी एम्युलेटर
+6F0855	दूरचित्रवाणी
 [LAUNCHPAD]
 247EAE	रिफ्रेश करा
 FFE849	LaunchPad मध्ये जोडा

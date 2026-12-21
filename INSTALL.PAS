@@ -8768,6 +8768,8 @@ Begin
           (U = 'GRAVEUR.EXE') Or
           { Visionneuse video (VIDPLAY.PAS) ; ses exemples sont dans C:\VIDPLAY }
           (U = 'VIDPLAY.EXE') Or
+          { Televiseur (TV.PAS) : syntoniseur TV USB ; demonstration C:\TV\DEMO.TS }
+          (U = 'TV.EXE') Or
           (Pos('.MP3', U) > 0) Then Wanted := OptMM <> 0
   Else If (U = 'TCPIP32.DLL') Or (U = 'E1000.DLL') Or (U = 'PCNET.DLL') Or (U = 'ENA.DLL') Or (U = 'XENNET.DLL') Or (U = 'IFCONFIG.EXE') Or (U = 'PING.EXE') Or
           (U = 'HOST.EXE') Or (U = 'WGET.EXE') Or (U = 'IPCONFIG.EXE') Or (U = 'CURL.EXE') Or (U = 'OUTLINK.EXE') Or (U = 'SMB.IFS') Or (U = 'NET.EXE') Or

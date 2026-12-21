@@ -483,6 +483,7 @@ B0CF5B	Zero PowerSheller विंडो
 4C3B6C	Atari ST विंडो
 86A3D4	Amiga विंडो
 38EA10	पीसी एमुलेटर
+6F0855	टेलीविज़न
 [LAUNCHPAD]
 247EAE	ताज़ा करें
 FFE849	LaunchPad में जोड़ें
