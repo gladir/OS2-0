@@ -44,6 +44,10 @@ Program SqlDev;
       UPDATE, INSERT et DELETE y sont executes par le moteur SQL local de
       SQL Developer, et les cellules se modifient dans la grille (DBF, CSV,
       Clarion, Btrieve).
+    - Supprimer l'enregistrement (menu contextuel de la grille, touche
+      Suppr) : la ligne choisie d'un SELECT d'une seule table est
+      supprimee sur le serveur par un DELETE qui ne touche qu'une ligne
+      (voir DelRow), ou marquee supprimee dans une table dBASE.
   Les echanges avec les serveurs sont non bloquants : la minuterie de la
   fenetre les fait avancer, l'interface reste vivante pendant une longue
   requete (bouton Arreter).
@@ -7713,6 +7717,7 @@ Const
   MaxRes = 8;                   { jeux de resultats d'une requete }
   MaxJob = 64;
   jbQuery = 1; jbTree = 2;
+  jbDelRow = 3;                 { Supprimer l'enregistrement (DELETE d'une ligne de la grille) }
   SepCh = 31;                   { separateur des colonnes demande a SQLCMD (-s 0x1F) }
 
 Type
@@ -10947,6 +10952,7 @@ Const
   cmConnDel = 176; cmConnMenu = 177; cmConnExport = 178; cmConnImport = 179;
   cmTop1000 = 180; cmEditRows = 181; cmScrCreate = 182; cmScrSelect = 183; cmScrInsert = 184; cmScrUpdate = 185;
   cmScrDelete = 186; cmNewTable = 187; cmCopyName = 188; cmCollapseAll = 189;
+  cmDelRow = 193;               { grille : Supprimer l'enregistrement }
   cmHelp = 190; cmAbout = 191; cmKeys = 192;
   cmDocFirst = 400;
   cmDbFirst = 500;              { 500 + base de donnees (menu Base) }
@@ -10981,6 +10987,9 @@ Var
   DNoName : Array[0..MaxDoc - 1] Of Boolean;
   DRs, DRsT, DRsMapN : Array[0..MaxDoc * MaxRes - 1] Of LongInt;
   DRsMap, DRsCM, DColW : Array[0..MaxDoc * MaxRes - 1] Of PLongs;
+  { table d'origine d'un resultat de serveur (SELECT d'une seule table) :
+    parties du nom separees par #1 ; '' : la ligne ne peut pas etre supprimee }
+  DRsTb : Array[0..MaxDoc * MaxRes - 1] Of String[127];
 
 Procedure PutZ(S : String);
 Var K : LongInt;
@@ -13437,6 +13446,7 @@ Begin
     If DRsCM[X] <> Nil Then FreeMem(DRsCM[X], MaxRsCol * 4);
     If DColW[X] <> Nil Then FreeMem(DColW[X], MaxRsCol * 4);
     DRsMap[X] := Nil; DRsCM[X] := Nil; DColW[X] := Nil; DRs[X] := -1; DRsT[X] := -1; DRsMapN[X] := 0;
+    DRsTb[X] := '';
   End;
   DRsN[D] := 0; DTab[D] := 0; DGTop[D] := 0; DGLeft[D] := 0; DGSelR[D] := 0; DGSelC[D] := 0;
   DErrN[D] := 0; DRowsT[D] := 0; DMsgTop[D] := 0;
@@ -13454,7 +13464,7 @@ Begin
     Exit;
   End;
   X := D * MaxRes + DRsN[D];
-  DRs[X] := Rs; DRsT[X] := -1;
+  DRs[X] := Rs; DRsT[X] := -1; DRsTb[X] := '';
   If (EditT >= 0) And (LocRowCap > 0) Then
   Begin
     DRsT[X] := EditT;
@@ -13466,6 +13476,111 @@ Begin
   End;
   If DRsN[D] = 0 Then DTab[D] := 0;
   Inc(DRsN[D]);
+End;
+
+{ retirer la ligne R d'un jeu d'enregistrements (les valeurs restent
+  dans Data ; seul l'index des cellules est decale) }
+Procedure RsDelRow(Rs, R : LongInt);
+Var W, A, N : LongInt;
+Begin
+  If (Rs < 0) Or (Rs >= MaxRs) Or Not Rss[Rs].Used Then Exit;
+  If (R < 0) Or (R >= Rss[Rs].NRow) Then Exit;
+  W := Rss[Rs].NCol * 8;
+  A := (R + 1) * W;
+  N := Rss[Rs].NRow * W - A;
+  If N > 0 Then Move(Rss[Rs].Idx.P^[A], Rss[Rs].Idx.P^[A - W], N);
+  Dec(Rss[Rs].NRow);
+  Rss[Rs].Idx.Len := Rss[Rs].NRow * W;
+End;
+
+{ retirer la ligne R du resultat X affiche (grille, correspondance avec
+  le fichier, selection) }
+Procedure ResDelRow(X, R : LongInt);
+Var D, K, Rs : LongInt;
+Begin
+  Rs := DRs[X];
+  If (Rs < 0) Or (R < 0) Or (R >= Rss[Rs].NRow) Then Exit;
+  If DRsMap[X] <> Nil Then
+    For K := R To MinI(Rss[Rs].NRow, DRsMapN[X]) - 2 Do DRsMap[X]^[K] := DRsMap[X]^[K + 1];
+  RsDelRow(Rs, R);
+  D := X Div MaxRes;
+  If DRowsT[D] > 0 Then Dec(DRowsT[D]);
+  If CurRes(D) = X Then
+  Begin
+    If DGSelR[D] >= Rss[Rs].NRow Then DGSelR[D] := MaxI(0, Rss[Rs].NRow - 1);
+    If DGTop[D] > DGSelR[D] Then DGTop[D] := DGSelR[D];
+  End;
+End;
+
+{ table d'un SELECT simple (une seule table ; liste de colonnes nommees
+  ou * ; WHERE, ORDER BY, LIMIT permis ; pas de jointure, de regroupement
+  ni d'union) : parties du nom separees par #1, '' sinon. Le resultat
+  montre alors des lignes de la table : chacune peut etre supprimee. }
+Function ResTableOf(Var B : TBuf) : String;
+Var T, U : String; K : LongInt;
+Begin
+  ResTableOf := '';
+  LexSql(B, 0, B.Len);
+  If TkN >= MaxTk - 2 Then Exit;
+  If Not Accept('SELECT') Then Exit;
+  If Accept('TOP') Then
+  Begin
+    If Accept('(') Then
+    Begin
+      If TkK[TkI] <> tkNum Then Exit;
+      Inc(TkI);
+      If Not Accept(')') Then Exit;
+    End
+    Else If TkK[TkI] = tkNum Then Inc(TkI)
+    Else Exit;
+  End;
+  { liste : *, colonne, table.colonne, table.* }
+  Repeat
+    If Not Accept('*') Then
+    Begin
+      If (TkK[TkI] <> tkId) Or IsTk('FROM') Then Exit;
+      Inc(TkI);
+      While Accept('.') Do
+        If Not Accept('*') Then
+        Begin
+          If TkK[TkI] <> tkId Then Exit;
+          Inc(TkI);
+        End;
+    End;
+  Until Not Accept(',');
+  If Not Accept('FROM') Then Exit;
+  If TkK[TkI] <> tkId Then Exit;
+  T := TkS(TkI);
+  Inc(TkI);
+  While Accept('.') Do
+  Begin
+    If TkK[TkI] <> tkId Then Exit;
+    If Length(T) + Length(TkS(TkI)) > 120 Then Exit;
+    T := T + #1 + TkS(TkI);
+    Inc(TkI);
+  End;
+  If Length(T) > 120 Then Exit;
+  { alias facultatif }
+  If Accept('AS') Then
+  Begin
+    If TkK[TkI] <> tkId Then Exit;
+    Inc(TkI);
+  End
+  Else If (TkK[TkI] = tkId) And Not (IsTk('WHERE') Or IsTk('ORDER') Or IsTk('LIMIT') Or IsTk('OFFSET') Or
+          IsTk('FETCH') Or IsTk('FOR') Or IsTk('GROUP') Or IsTk('HAVING') Or IsTk('UNION') Or IsTk('JOIN') Or
+          IsTk('INNER') Or IsTk('LEFT') Or IsTk('RIGHT') Or IsTk('FULL') Or IsTk('CROSS') Or IsTk('NATURAL') Or
+          IsTk('INTERSECT') Or IsTk('EXCEPT') Or IsTk('WINDOW') Or IsTk('INTO')) Then Inc(TkI);
+  If Not ((TkK[TkI] = tkEnd) Or IsTk(';') Or IsTk('WHERE') Or IsTk('ORDER') Or IsTk('LIMIT') Or IsTk('OFFSET') Or
+          IsTk('FETCH') Or IsTk('FOR')) Then Exit;
+  { le reste ne doit pas regrouper ni ajouter d'autres lignes }
+  For K := TkI To TkN - 1 Do
+    If TkK[K] = tkId Then
+    Begin
+      U := UpStr(TkS(K));
+      If (U = 'UNION') Or (U = 'INTERSECT') Or (U = 'EXCEPT') Or (U = 'GROUP') Or (U = 'HAVING') Or
+         (U = 'INTO') Then Exit;
+    End;
+  ResTableOf := T;
 End;
 
 Function FindDoc(Name : String) : LongInt;
@@ -13776,7 +13891,10 @@ Begin
               End;
               If DbC[K].St <> dsReady Then Exit;
               BufInit(U);
-              C850ToUtf8(JSql[0], U);
+              { Supprimer l'enregistrement : texte deja en UTF-8 (valeurs
+                recues du serveur, telles quelles) }
+              If JKind[0] = jbDelRow Then BufAddB(U, JSql[0].P, JSql[0].Len)
+              Else C850ToUtf8(JSql[0], U);
               If Not ConnQuery(K, U, Err) Then
               Begin
                 BufFree(U);
@@ -13838,7 +13956,7 @@ End;
 
 { fin de la tache en tete }
 Procedure JobDone(Rs : LongInt; Err : String; Rows : LongInt);
-Var D, Id, Kind, J, Ln : LongInt; S : String; Txt : TBuf;
+Var D, Id, Kind, J, Ln : LongInt; S : String; Txt : TBuf; Ok : Boolean;
 Begin
   If NJob = 0 Then Exit;
   Kind := JKind[0]; D := JDoc[0]; Id := JNode[0];
@@ -13848,6 +13966,42 @@ Begin
     If Rs >= 0 Then RsFree(Rs);
     JobPop;
     InvalTree;
+  End
+  Else If Kind = jbDelRow Then
+  Begin
+    { Supprimer l'enregistrement : JStmt = resultat, JNode = ligne,
+      JFirst = jeu d'enregistrements (le resultat est-il toujours la ?) }
+    If Rs >= 0 Then RsFree(Rs);
+    J := JStmt[0];
+    Ok := (D >= 0) And DUsed[D] And (J >= D * MaxRes) And (J < D * MaxRes + DRsN[D]) And (DRs[J] = JFirst[0]);
+    JobPop;
+    If Err <> '' Then
+    Begin
+      S := Utf8To850(Err);
+      If Ok Then MsgAdd(D, 'E', 'Supprimer l''enregistrement : ' + S);
+      StatusMsg := 'Enregistrement non supprim'#130'.';
+      InvalStatus;
+      MsgErr('L''enregistrement n''a pas '#130't'#130' supprim'#130'.' + #13#10#13#10 + S);
+    End
+    Else If Rows = 0 Then
+    Begin
+      If Ok Then MsgAdd(D, 'I', '(0 ligne(s) supprim'#130'e(s))');
+      StatusMsg := 'Aucune ligne supprim'#130'e.';
+      InvalStatus;
+      MsgErr('Aucune ligne n''a '#130't'#130' supprim'#130'e : l''enregistrement a peut-'#136'tre d'#130'j'#133' '#130't'#130' ' +
+             'modifi'#130' ou supprim'#130' par ailleurs (ex'#130'cutez de nouveau la requ'#136'te).');
+    End
+    Else
+    Begin
+      If Ok Then
+      Begin
+        ResDelRow(J, Id);
+        If Rows > 0 Then MsgAdd(D, 'I', '(' + IStr(Rows) + ' ligne(s) supprim'#130'e(s))')
+        Else MsgAdd(D, 'I', 'Commande(s) r'#130'ussie(s) (enregistrement supprim'#130').');
+      End;
+      StatusMsg := 'Enregistrement supprim'#130'.';
+      If Ok And (D = Cur) Then Redraw Else InvalStatus;
+    End;
   End
   Else If Kind = jbQuery Then
   Begin
@@ -13879,7 +14033,10 @@ Begin
         End;
         If Rs >= 0 Then
         Begin
+          J := DRsN[D];
           ResAdd(D, Rs, LocEditT * Ord(SKind[JSrv[0]] = skDir) - Ord(SKind[JSrv[0]] <> skDir));
+          { table d'origine (Supprimer l'enregistrement) }
+          If (DRsN[D] > J) And (SKind[JSrv[0]] <> skDir) Then DRsTb[D * MaxRes + J] := ResTableOf(JSql[0]);
           If Rows >= 0 Then MsgAdd(D, 'I', '(' + IStr(Rows) + ' ligne(s) affect'#130'e(s))');
           If Rows > 0 Then DRowsT[D] := DRowsT[D] + Rows;
         End
@@ -14673,6 +14830,252 @@ Begin
   Redraw;
 End;
 
+{ --- Supprimer l'enregistrement (menu contextuel de la grille, Suppr) ---
+  Table en fichier (dBASE) : l'enregistrement est marque supprime, comme
+  par DELETE. Serveur : une instruction DELETE est construite d'apres les
+  valeurs de la ligne (toutes les colonnes : NULL -> IS NULL) et ne
+  supprime qu'une ligne :
+    MySQL/MariaDB : DELETE FROM t WHERE CAST(c AS CHAR) = BINARY 'v' ...
+                    LIMIT 1 (comparaison du texte recu, octet par octet)
+    PostgreSQL    : DELETE FROM t WHERE ctid = (SELECT ctid FROM t WHERE
+                    c = E'v' ... LIMIT 1) AND c = E'v' ...
+    .MDF (SQLCMD) : DELETE TOP (1) FROM t WHERE [c] = 'v' ...
+  Les valeurs sont recopiees telles que le serveur les a envoyees (UTF-8)
+  et le DELETE part sans conversion (tache jbDelRow). La ligne ne quitte
+  la grille que si le serveur confirme la suppression. }
+
+{ nom cite pour le serveur S (colonne ou partie du nom d'une table) }
+Function DelQId(S : LongInt; N : String) : String;
+Var K : LongInt; R : String;
+Begin
+  Case SKind[S] Of
+    skMy :
+      Begin
+        R := '`';
+        For K := 1 To Length(N) Do
+        Begin
+          If N[K] = '`' Then R := R + '`';
+          R := R + N[K];
+        End;
+        DelQId := R + '`';
+      End;
+    skPg :
+      Begin
+        R := '"';
+        For K := 1 To Length(N) Do
+        Begin
+          If N[K] = '"' Then R := R + '"';
+          R := R + N[K];
+        End;
+        DelQId := R + '"';
+      End;
+  Else
+    Begin
+      R := '[';
+      For K := 1 To Length(N) Do
+      Begin
+        If N[K] = ']' Then R := R + ']';
+        R := R + N[K];
+      End;
+      DelQId := R + ']';
+    End;
+  End;
+End;
+
+{ ajouter S (page 850) a B, en UTF-8 si U8 }
+Procedure BufAddCv(Var B : TBuf; S : String; U8 : Boolean);
+Var T, U : TBuf;
+Begin
+  If Not U8 Then
+  Begin
+    BufAdd(B, S);
+    Exit;
+  End;
+  BufInit(T); BufInit(U);
+  BufAdd(T, S);
+  C850ToUtf8(T, U);
+  If U.Len > 0 Then BufAddB(B, U.P, U.Len);
+  BufFree(T); BufFree(U);
+End;
+
+Procedure DelRow;
+Var X, Rs, R, S, C, N, Ofs, P, K, T, Fr, Nc, Bt : LongInt; Tb, Pv, Nm, V : String; Null, U8 : Boolean;
+    W, Sq, Tq : TBuf;
+Begin
+  If Cur < 0 Then Exit;
+  If EdWin <> 0 Then CellEditEnd(False);
+  X := CurRes(Cur);
+  If X < 0 Then
+  Begin
+    StatusMsg := 'Choisissez une ligne dans la grille des r'#130'sultats.';
+    InvalStatus;
+    Exit;
+  End;
+  Rs := DRs[X]; R := DGSelR[Cur];
+  If (R < 0) Or (R >= Rss[Rs].NRow) Then Exit;
+  If DRun[Cur] <> 0 Then
+  Begin
+    StatusMsg := 'Une ex'#130'cution est en cours : attendez la fin pour supprimer un enregistrement.';
+    InvalStatus;
+    Exit;
+  End;
+  For K := 0 To NJob - 1 Do
+    If JKind[K] = jbDelRow Then
+    Begin
+      StatusMsg := 'Une suppression est d'#130'j'#133' en cours.';
+      InvalStatus;
+      Exit;
+    End;
+  S := DSrv[Cur];
+  { table en fichier (Dossier de tables) }
+  If (DRsT[X] >= 0) And (DRsMap[X] <> Nil) And (R < DRsMapN[X]) Then
+  Begin
+    T := DRsT[X];
+    If FT[T].Fmt <> ftDbf Then
+    Begin
+      MsgErr('Supprimer l''enregistrement : tables dBASE (.DBF) seulement' + #13#10 +
+             '(' + NameOf(FT[T].Name) + ' est une table ' + FmtName(FT[T].Fmt) + ').');
+      Exit;
+    End;
+    If Not FT[T].Writable Then
+    Begin
+      MsgErr(NameOf(FT[T].Name) + ' : table en lecture seule.');
+      Exit;
+    End;
+    Fr := DRsMap[X]^[R];
+    If Not Ask('Supprimer l''enregistrement ' + IStr(Fr + 1) + ' de ' + NameOf(FT[T].Name) + ' ?' + #13#10#13#10 +
+               'L''enregistrement est marqu'#130' supprim'#130' (dBASE).') Then Exit;
+    If Not FtMarkDeleted(T, Fr, True) Then
+    Begin
+      MsgErr(NameOf(FT[T].Name) + ' : l''enregistrement ' + IStr(Fr + 1) + ' n''a pas pu '#136'tre supprim'#130'.');
+      Exit;
+    End;
+    ResDelRow(X, R);
+    StatusMsg := NameOf(FT[T].Name) + ' : enregistrement ' + IStr(Fr + 1) + ' supprim'#130'.';
+    MsgAdd(Cur, 'I', StatusMsg);
+    Redraw;
+    Exit;
+  End;
+  If (S < 0) Or Not SUsed[S] Or (SKind[S] = skDir) Or (DRsTb[X] = '') Then
+  Begin
+    If (S >= 0) And SUsed[S] And (SKind[S] = skDir) Then
+      MsgErr('Supprimer l''enregistrement : le r'#130'sultat doit venir d''une seule table dBASE (.DBF) modifiable' +
+             #13#10 + '(SELECT * FROM table ...).')
+    Else
+      MsgErr('Cet enregistrement ne peut pas '#136'tre supprim'#130' depuis la grille : le r'#130'sultat doit venir ' +
+             'd''une seule table, sans jointure ni regroupement' + #13#10 +
+             '(SELECT * FROM table ... ou SELECT col1, col2 FROM table ...).' + #13#10#13#10 +
+             'Utilisez sinon une instruction DELETE.');
+    Exit;
+  End;
+  U8 := SKind[S] <> skMdf;
+  { nom de la table }
+  BufInit(Tq);
+  Tb := '';
+  V := DRsTb[X];
+  Repeat
+    K := Pos(#1, V);
+    If K = 0 Then K := Length(V) + 1;
+    If Tq.Len > 0 Then BufAddC(Tq, 46);
+    BufAddCv(Tq, DelQId(S, Copy(V, 1, K - 1)), U8);
+    If Tb <> '' Then Tb := Tb + '.';
+    Tb := Tb + Copy(V, 1, K - 1);
+    Delete(V, 1, K);
+  Until V = '';
+  { conditions : toutes les colonnes de la ligne }
+  BufInit(W);
+  Pv := '';
+  Nc := Rss[Rs].NCol;
+  For C := 0 To Nc - 1 Do
+  Begin
+    P := (R * Nc + C) * 8;
+    Ofs := RsIdx(Rs, P); N := RsIdx(Rs, P + 4);
+    If N > 60000 Then Continue;
+    Nm := RsColName(Rs, C);
+    If Nm = '' Then Continue;
+    If W.Len > 0 Then BufAdd(W, ' AND ');
+    If N < 0 Then
+    Begin
+      BufAdd(W, DelQId(S, Nm));
+      BufAdd(W, ' IS NULL');
+    End
+    Else
+    Begin
+      Case SKind[S] Of
+        skMy : BufAdd(W, 'CAST(' + DelQId(S, Nm) + ' AS CHAR) = BINARY ''');
+        skPg : BufAdd(W, DelQId(S, Nm) + ' = E''');
+      Else
+        BufAdd(W, DelQId(S, Nm) + ' = ''');
+      End;
+      For K := 0 To N - 1 Do
+      Begin
+        Bt := Rss[Rs].Data.P^[Ofs + K];
+        If Bt = 39 Then BufAddC(W, 39)
+        Else If (Bt = 92) And (SKind[S] <> skMdf) Then BufAddC(W, 92);
+        BufAddC(W, Bt);
+      End;
+      BufAddC(W, 39);
+    End;
+    If C < 4 Then
+    Begin
+      If N < 0 Then V := 'NULL'
+      Else
+      Begin
+        V := Utf8To850(RsCell(Rs, R, C, Null));
+        If Length(V) > 40 Then V := Copy(V, 1, 37) + '...';
+      End;
+      Pv := Pv + #13#10 + '   ' + Copy(Utf8To850(Nm), 1, 30) + ' = ' + V;
+    End
+    Else If C = 4 Then Pv := Pv + #13#10 + '   ...';
+  End;
+  If W.Len = 0 Then
+  Begin
+    BufFree(W); BufFree(Tq);
+    MsgErr('Cet enregistrement ne peut pas '#136'tre d'#130'sign'#130' (aucune colonne utilisable).');
+    Exit;
+  End;
+  If Not Ask('Supprimer cet enregistrement de la table ' + Tb + ' ?' + #13#10 + Pv + #13#10#13#10 +
+             'La suppression est d'#130'finitive.') Then
+  Begin
+    BufFree(W); BufFree(Tq);
+    Exit;
+  End;
+  BufInit(Sq);
+  Case SKind[S] Of
+    skMy :
+      Begin
+        BufAdd(Sq, 'DELETE FROM '); BufAddB(Sq, Tq.P, Tq.Len);
+        BufAdd(Sq, ' WHERE '); BufAddB(Sq, W.P, W.Len);
+        BufAdd(Sq, ' LIMIT 1');
+      End;
+    skPg :
+      Begin
+        BufAdd(Sq, 'DELETE FROM '); BufAddB(Sq, Tq.P, Tq.Len);
+        BufAdd(Sq, ' WHERE ctid = (SELECT ctid FROM '); BufAddB(Sq, Tq.P, Tq.Len);
+        BufAdd(Sq, ' WHERE '); BufAddB(Sq, W.P, W.Len);
+        BufAdd(Sq, ' LIMIT 1) AND '); BufAddB(Sq, W.P, W.Len);
+      End;
+  Else
+    Begin
+      BufAdd(Sq, 'DELETE TOP (1) FROM '); BufAddB(Sq, Tq.P, Tq.Len);
+      BufAdd(Sq, ' WHERE '); BufAddB(Sq, W.P, W.Len);
+    End;
+  End;
+  BufFree(W); BufFree(Tq);
+  K := JobAdd(jbDelRow, S, DDb[Cur], '', Cur, R);
+  If K < 0 Then
+  Begin
+    BufFree(Sq);
+    MsgErr('Trop de t'#130'ches en attente : r'#130'essayez dans un instant.');
+    Exit;
+  End;
+  BufAddB(JSql[K], Sq.P, Sq.Len);
+  JStmt[K] := X; JFirst[K] := Rs;
+  BufFree(Sq);
+  StatusMsg := 'Suppression de l''enregistrement...';
+  InvalStatus;
+End;
+
 { copier la cellule choisie, ou tout le resultat (Tout) }
 Procedure GridCopy(Tout : Boolean);
 Var X, Rs, R, C, N : LongInt; B : TBuf; S : String; Null : Boolean; T : PBytes;
@@ -15089,6 +15492,11 @@ Begin
           CtxSep;
           CtxIt(cmEditRows + 1000, '~Modifier la cellule' + #9 + 'F2');
         End;
+        If (CurRes(Cur) >= 0) And (DGSelR[Cur] < Rss[DRs[CurRes(Cur)]].NRow) Then
+        Begin
+          If DRsT[CurRes(Cur)] < 0 Then CtxSep;
+          CtxIt(cmDelRow, '~Supprimer l''enregistrement' + #9 + 'Suppr');
+        End;
       End;
     3 :
       Begin
@@ -15178,7 +15586,7 @@ Begin
     HelpBox('F8 Explorateur d''objets, Ctrl+R volet des r'#130'sultats, Tab passe de l'''#130'diteur '#133' la grille et '#133' ');
     HelpBox('l''arbre.' + #13#10);
     HelpBox('Arbre : fl'#138'ches, + et - d'#130'plier, Entr'#130'e ouvrir, F5 actualiser. Grille : fl'#138'ches, Pg pr'#130'c/suiv, ');
-    HelpBox('F2 modifier, Ctrl+C copier.');
+    HelpBox('F2 modifier, Ctrl+C copier, Suppr supprimer l''enregistrement.');
   End;
   BufAddC(HelpBuf, 0);
   Dummy := WinMessageBox(HWND_DESKTOP, Frame, LongInt(HelpBuf.P), Z2('SQL Developer - Aide'), 0,
@@ -15487,6 +15895,7 @@ Begin
       End;
     cmTop1000, cmEditRows : SelectTop(NSel);
     cmEditRows + 1000 : CellEditBegin;
+    cmDelRow : DelRow;
     cmScrCreate, cmScrSelect, cmScrInsert, cmScrUpdate, cmScrDelete : Script(NSel, C);
     cmNewTable :
       Begin
@@ -16094,6 +16503,7 @@ Begin
           If Ctrl Then DGSelR[Cur] := MaxI(0, NR - 1);
         End;
       VK_ENTER, VK_NEWLINE, VK_F2 : CellEditBegin;
+      VK_DELETE : DelRow;
     Else
       Begin
         GridKey := False;
@@ -16450,6 +16860,7 @@ Begin
   For K := 0 To MaxDoc * MaxRes - 1 Do
   Begin
     DRs[K] := -1; DRsT[K] := -1; DRsMap[K] := Nil; DRsCM[K] := Nil; DColW[K] := Nil; DRsMapN[K] := 0;
+    DRsTb[K] := '';
   End;
   For K := 0 To MaxSrv - 1 Do SUsed[K] := False;
   For K := 0 To MaxDbConn - 1 Do CSrv[K] := -1;
