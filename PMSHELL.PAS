@@ -25199,9 +25199,18 @@ End;
 { Actions                                                               }
 { ==================================================================== }
 
+Procedure RunPm(P, Params : String); Forward;
+
 Procedure SysInfo;
 Var Q : Array[0..31] Of LongInt; T : String;
 Begin
+  { Informations systeme : la fenetre SYSINFO.EXE (8 categories, rapport)
+    quand elle est installee ; sinon, l'ancienne boite d'une ligne }
+  If FileExists('C:\SYSINFO.EXE') Then
+  Begin
+    RunPm('C:\SYSINFO.EXE', '');
+    Exit;
+  End;
   Q[0] := 0;
   Dummy := DosQuerySysInfo(1, 26, LongInt(@Q), 104);
   T := 'OS/2-0, clone d''OS/2 (version ' + IStr(Q[10]) + '.' + IStr(Q[11]) + '). M'#130'moire : ' +
@@ -25255,7 +25264,6 @@ Begin
   If (Pos(' ', S) > 0) And (Copy(S, 1, 1) <> '"') Then QArg := '"' + S + '"' Else QArg := S;
 End;
 
-Procedure RunPm(P, Params : String); Forward;
 
 { ==================================================================== }
 { Securite d'OS/2 (Ctrl+Alt+Suppr), comme Windows NT et Pasdows 95 : le  }

@@ -976,6 +976,8 @@ Limites connues : sur un bureau de 640 × 480, la fenêtre montre l'image un peu
 
 <b>Nouveau.</b> L'objet <b>Informations système</b> du dossier <b>Système OS2-Zero</b> n'affichait qu'une boîte de message d'une ligne (version, mémoire, secondes depuis le démarrage). Il ouvre maintenant un vrai programme de Presentation Manager, <code>C:\SYSINFO.EXE</code> (<code>SYSINFO.PAS</code>, un seul fichier Pascal compilé par OS2PC), à l'apparence d'OS/2 Warp 3 : menus <b>Fichier</b> (Enregistrer le rapport..., Quitter), <b>Affichage</b> (Actualiser F5, puis les huit catégories, celle qui est affichée cochée) et <b>Aide</b> (Utilisation F1, À propos) ; à gauche la liste des catégories avec leur icône dessinée, à droite un bandeau en relief (icône, nom, description) et le panneau de détails (titres de section soulignés, propriété en gris et valeur en noir, barres d'occupation), une barre de défilement et une barre d'état (version, mémoire disponible, lignes affichées). La fenêtre fait 620 × 450 points et reste lisible en 16 couleurs.
 
+Raccordement au bureau : <code>PMSHELL.EXE</code> lance <code>C:\SYSINFO.EXE</code> quand on ouvre l'objet (double clic, Entrée, menu du bureau) ; sans SYSINFO.EXE, il garde l'ancienne boîte d'une ligne. Vérifié dans QEMU : double clic sur l'objet du dossier Système OS2-Zero, la fenêtre s'ouvre sur la catégorie Système.
+
 Seules des valeurs lues dans le système sont affichées ; « (inconnu) » sinon.
 
 <ul>

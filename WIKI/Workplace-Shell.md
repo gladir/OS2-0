@@ -42,6 +42,8 @@ Pour cela, PMWIN.DLL a trois points d'entrée internes : WINSUSPENDSCREEN (1004)
 
 Quand un programme s'arrête sur une exception (TRAP) ou, s'il est de Presentation Manager, sur une erreur d'exécution Pascal (Runtime error 200 à 217), le noyau garde le détail (KrnTaskCtl 21) et le bureau l'affiche dans une boîte <b>SYS3175</b>, comme OS/2 : programme, numéro et nom de l'exception, adresse (EIP, CR2). Sans elle, un programme de PM disparaissait sans message : l'écran texte du noyau est caché par PM, et la sortie standard d'un programme de PM n'est vue de personne.
 
+<b>Nouveau : Informations système.</b> L'objet <b>Informations système</b> du dossier Système OS2-Zero (et l'article Informations système du menu du bureau) lance maintenant <code>C:\SYSINFO.EXE</code>, une fenêtre à huit catégories (système, processeur, mémoire, disques, affichage, périphériques, pilotes, réseau) décrite dans [Programmes Système](Programmes-Système#informations-système-sysinfopas). Si SYSINFO.EXE est absent, l'ancienne boîte d'une ligne s'affiche encore.
+
 ## Modes VESA et carnet « Système - Paramètres »
 
 
