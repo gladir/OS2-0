@@ -16,9 +16,11 @@
 # <pages>  : repertoire des pages HTML (ISO-8859-1) : index.htm,
 #            recettes.htm, sauce-spaghetti.htm, sauce-aux-champignons.htm,
 #            ingredients.htm, les cinq pages ingredients-*.htm et les six
-#            pages de l'annexe ;
+#            pages de l'annexe ; la page du pate a la viande (recette de
+#            l'auteur, absente du site) est ecrite plus bas (EXTRA) ;
 # <photos> : repertoire des photos des pages (brochettes-aux-boeufs1.jpeg,
-#            sauce-spaghetti-etape-1.png...).
+#            sauce-spaghetti-etape-1.png...) et des six photos brutes du
+#            pate a la viande (pate-a-la-viande-1.jpg a -6.jpg, voir PREP).
 #
 # Ce qui est ecrit dans CUISINE.PAS :
 # - TXP : le texte (page de codes 850) dans des reservoirs de 254
@@ -29,7 +31,8 @@
 #   donne le debut de chaque page, IngOff celui de chaque ingredient
 #   (francais, anglais, espagnol, latin, description, categories) ;
 # - les vignettes des photos (96 x 72 pour les repas, 72 x 96 pour les
-#   etapes de la sauce a spaghetti, 96 x 128 pour sa photo principale),
+#   etapes de la sauce a spaghetti et du pate a la viande, 96 x 128 pour
+#   leur photo principale),
 #   recadrees, reduites et tramees (Floyd-Steinberg) dans une palette
 #   commune de 92 couleurs : un caractere imprimable par point (code 32 a
 #   126 sans l'apostrophe et les accolades) dans les reservoirs PXP.
@@ -39,7 +42,7 @@
 # resultat : la construction (BUILD.sh, BUILD.BAT) n'a pas besoin de Python.
 import sys, os, re, unicodedata
 from html.parser import HTMLParser
-from PIL import Image, ImageOps, ImageFilter
+from PIL import Image, ImageOps, ImageFilter, ImageEnhance
 
 PAGES, PHOTOS, DST = sys.argv[1], sys.argv[2], sys.argv[3]
 BEGIN = '{ --- Donnees : debut (bloc ecrit par TOOLS/MKCUISIN.PY, ne pas modifier a la main) --- }'
@@ -204,9 +207,84 @@ class Article(HTMLParser):
             self.cur += d
 
 
+# Page ajoutee a l'application (elle n'est pas sur le site) : la recette
+# du pate a la viande de l'auteur, avec ses photos d'etapes. Texte en HTML
+# (entites pour les accents) decoupe comme les pages du site.
+EXTRA = {'pate-a-la-viande.htm': """<article>
+<img src="pate-a-la-viande.png" />
+<h3>P&acirc;t&eacute; &agrave; la viande</h3>
+<p>Les p&acirc;t&eacute;s &agrave; la viande maison sont un d&eacute;licieux mets traditionnel qu&eacute;b&eacute;cois,
+particuli&egrave;rement appr&eacute;ci&eacute; durant le temps des F&ecirc;tes. Compos&eacute;s d'une p&acirc;te tendre et
+feuillet&eacute;e et d'une garniture de porc hach&eacute; assaisonn&eacute;e &agrave; la soupe &agrave; l'oignon, ils peuvent
+&ecirc;tre servis en repas principal ou accompagn&eacute;s de l&eacute;gumes et de marinades.</p>
+<h4>Cuisson</h4>
+<ul>
+<li>Temps de cuisson : 45 minutes</li>
+<li>Temp&eacute;rature du four : 400 &deg;F (205 &deg;C)</li>
+</ul>
+<h4>Ingr&eacute;dients de la p&acirc;te</h4>
+<ul>
+<li>6 tasses de farine tout usage</li>
+<li>1 livre de graisse v&eacute;g&eacute;tale ou de saindoux (454 g la livre)</li>
+<li>2 tasses d'eau froide</li>
+<li>1 cuill&egrave;re &agrave; soupe de poudre &agrave; p&acirc;te</li>
+<li>&frac14; de cuill&egrave;re &agrave; th&eacute; de sel</li>
+</ul>
+<h4>Ingr&eacute;dients de la garniture</h4>
+<ul>
+<li>Porc hach&eacute;</li>
+<li>1 sachet de pr&eacute;paration pour soupe &agrave; l'oignon</li>
+</ul>
+<img src="pate-a-la-viande-etape-1.png" />
+<h4>Pr&eacute;paration de la p&acirc;te</h4>
+<p>Dans un grand bol, m&eacute;langer la farine, la poudre &agrave; p&acirc;te et le sel. Incorporer progressivement la graisse
+&agrave; la farine &agrave; l'aide d'un coupe-p&acirc;te ou d'une fourchette, jusqu'&agrave; l'obtention d'une texture granuleuse.
+Ajouter graduellement l'eau froide tout en m&eacute;langeant jusqu'&agrave; ce que la p&acirc;te forme une boule homog&egrave;ne.
+&Eacute;viter de trop travailler la p&acirc;te afin de conserver sa tendret&eacute;. Sur une surface l&eacute;g&egrave;rement
+enfarin&eacute;e, abaisser la p&acirc;te &agrave; l'aide d'un rouleau &agrave; p&acirc;tisserie.</p>
+<img src="pate-a-la-viande-etape-2.png" />
+<h4>Pr&eacute;paration de la garniture</h4>
+<p>Dans une grande po&ecirc;le, faire cuire le porc hach&eacute; &agrave; feu moyen en remuant r&eacute;guli&egrave;rement afin de bien
+&eacute;mietter la viande. Ajouter le contenu du sachet de pr&eacute;paration pour soupe &agrave; l'oignon et m&eacute;langer
+soigneusement afin de r&eacute;partir les assaisonnements. Poursuivre la cuisson jusqu'&agrave; ce que le porc soit
+enti&egrave;rement cuit. Retirer du feu et laisser ti&eacute;dir la pr&eacute;paration avant de garnir les p&acirc;t&eacute;s.</p>
+<img src="pate-a-la-viande-etape-3.png" />
+<img src="pate-a-la-viande-etape-4.png" />
+<h4>Assemblage et cuisson des p&acirc;t&eacute;s</h4>
+<p>Pr&eacute;chauffer le four &agrave; 400 &deg;F (205 &deg;C). D&eacute;couper des portions de p&acirc;te et les d&eacute;poser dans de
+petits moules &agrave; tarte en aluminium. Remplir chaque moule avec la pr&eacute;paration de porc, puis recouvrir d'une
+seconde abaisse de p&acirc;te. Presser les contours &agrave; l'aide d'une fourchette afin de bien sceller les deux abaisses.
+Retirer l'exc&eacute;dent de p&acirc;te et pratiquer deux petites incisions sur le dessus de chaque p&acirc;t&eacute; pour permettre
+&agrave; la vapeur de s'&eacute;chapper pendant la cuisson. Enfourner pendant environ 45 minutes, ou jusqu'&agrave; ce que la
+cro&ucirc;te soit bien dor&eacute;e. Laisser reposer quelques minutes avant de servir.</p>
+<img src="pate-a-la-viande-etape-5.png" />
+<img src="pate-a-la-viande-etape-6.png" />
+<h4>Conservation</h4>
+<p>Les p&acirc;t&eacute;s &agrave; la viande se conservent au r&eacute;frig&eacute;rateur pendant 3 &agrave; 4 jours ou au cong&eacute;lateur
+pendant environ 2 &agrave; 3 mois. Leur format individuel permet de les r&eacute;chauffer facilement selon les besoins.</p>
+<div class="datePublished">Derni&egrave;re mise &agrave; jour : Lundi, le 21 d&eacute;cembre 2026</div>
+</article>
+"""}
+
+# Photos brutes de cette recette (pate-a-la-viande-1.jpg a -6.jpg, 1500 x 2000)
+# : vignette -> (photo, rectangle a garder). Les photos sont recadrees sur
+# le sujet, puis le contraste et les couleurs sont un peu releves.
+PREP = {'pate-a-la-viande.png': ('pate-a-la-viande-5.jpg', (112, 200, 1387, 1900)),
+        'pate-a-la-viande-etape-1.png': ('pate-a-la-viande-1.jpg', (0, 0, 1125, 1500)),
+        'pate-a-la-viande-etape-2.png': ('pate-a-la-viande-2.jpg', (250, 150, 1500, 1817)),
+        'pate-a-la-viande-etape-3.png': ('pate-a-la-viande-4.jpg', (150, 200, 1500, 2000)),
+        'pate-a-la-viande-etape-4.png': ('pate-a-la-viande-6.jpg', (300, 400, 1500, 2000)),
+        'pate-a-la-viande-etape-5.png': ('pate-a-la-viande-5.jpg', (300, 733, 1250, 2000)),
+        'pate-a-la-viande-etape-6.png': ('pate-a-la-viande-3.jpg', (100, 0, 1500, 1867))}
+BIG = ('sauce-spaghetti.png', 'pate-a-la-viande.png')    # photos principales (96 x 128)
+
+
 def article(name):
     p = Article()
-    p.feed(open(os.path.join(PAGES, name), encoding='latin-1').read())
+    if name in EXTRA:
+        p.feed(EXTRA[name])
+    else:
+        p.feed(open(os.path.join(PAGES, name), encoding='latin-1').read())
     return p
 
 
@@ -258,7 +336,8 @@ def enc_blocks(blocks):
 DOCNAMES = ['recettes.htm', 'sauce-spaghetti.htm', 'sauce-aux-champignons.htm',
             'utilisation-des-herbes.htm', 'confitures-gelees-marinades.htm',
             'conseils-generaux-sur-les-marinades.htm', 'conseils-generaux-de-confitures.htm',
-            'conseils-generaux-de-gelees.htm', 'la-congelation-des-aliments.htm']
+            'conseils-generaux-de-gelees.htm', 'la-congelation-des-aliments.htm',
+            'pate-a-la-viande.htm']
 
 docs_txt = []
 for dn in DOCNAMES:
@@ -289,7 +368,7 @@ for dn in DOCNAMES:
                 blocks.append(('I', ''.join(chr(48 + i) for i in imgrow)))
                 imgrow = []
             if k == 'I':
-                if t == 'sauce-spaghetti.png':
+                if t in BIG:
                     imgrow.append(addimg(t, 96, 128))
                 else:
                     imgrow.append(addimg(t, 72, 96))
@@ -402,6 +481,12 @@ def chunks(bs, n=POOL):
 
 # ---------------------------------------------------------------- vignettes
 def thumb(name, w, h):
+    if name in PREP:
+        raw, box = PREP[name]
+        im = ImageOps.exif_transpose(Image.open(os.path.join(PHOTOS, raw))).convert('RGB').crop(box)
+        im = ImageOps.autocontrast(im, cutoff=1)
+        im = ImageEnhance.Color(im).enhance(1.15)
+        return im.resize((w, h), Image.LANCZOS).filter(ImageFilter.UnsharpMask(radius=1, percent=60, threshold=2))
     im = Image.open(os.path.join(PHOTOS, name))
     im = ImageOps.exif_transpose(im)
     if im.mode in ('RGBA', 'LA', 'P'):
