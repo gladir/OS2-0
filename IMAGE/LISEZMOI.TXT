@@ -5911,3 +5911,9 @@ sortie de la commande sur COM1.
 
 Limites : sur un bureau de 640 x 480, la fenetre reduit un peu l'image
 en hauteur (le plein ecran ne la reduit pas) ; ARexx n'est pas fourni.
+
+Corrige (Amiga) : le plein ecran ne pouvait pas etre quitte (il fallait
+Ctrl+Alt+Suppr). Workbench -> Quitter..., la commande Quit tapee dans
+l'AmigaShell et Alt+F4 terminent maintenant l'Amiga, en fenetre comme en
+plein ecran (retour au bureau d'OS2-Zero). Dans un script, Quit termine
+seulement le script, comme sous AmigaDOS.
