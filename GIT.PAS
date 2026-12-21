@@ -50,7 +50,8 @@ Program Git;
     update-ref, symbolic-ref, show-ref, for-each-ref, write-tree,
     read-tree, commit-tree, merge-base, name-rev, check-ignore,
     update-index, var, stripspace, cherry, reflog, config, help, version.
-  - ajouts de Zero Git : git help (et git <cmd> -h) en francais ; git
+  - ajouts de Zero Git : git help (et git <cmd> -h) en francais ; git /?
+    et git <cmd> /? donnent la meme aide (comme les autres commandes) ; git
     citool et git gui lancent C:\GITCLI.EXE (client graphique) sur le
     depot courant, ou disent qu'il n'est pas installe.
 
@@ -28873,7 +28874,8 @@ Begin
     Begin
       VersionOut; Quit(0);
     End
-    Else If (GA = '--help') Or (GA = '-h') Then
+    { /? : aide, comme les autres commandes d'OS2-Zero (git /? = git help) }
+    Else If (GA = '--help') Or (GA = '-h') Or (GA = '/?') Then
     Begin
       ArgDel(GI);
       CmdName := 'help';
@@ -28956,7 +28958,8 @@ Begin
   Begin
     ShortUsage(CmdName); Quit(129);
   End;
-  If (NArg >= 2) And (Arg[1] = '--help') Then
+  { git <commande> /? = git help <commande> (comme --help) }
+  If (NArg >= 2) And ((Arg[1] = '--help') Or (Arg[1] = '/?')) Then
   Begin
     Arg[1] := CmdName; Arg[0] := 'help'; CmdName := 'help'; NArg := 2;
   End;
