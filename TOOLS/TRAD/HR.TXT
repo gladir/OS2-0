@@ -484,6 +484,7 @@ B0CF5B	Zero PowerSheller prozor
 86A3D4	Amiga prozor
 38EA10	PC emulator
 6F0855	Televizor
+259069	SourceForge klijent
 [LAUNCHPAD]
 247EAE	Osvježi
 FFE849	Dodaj u LaunchPad

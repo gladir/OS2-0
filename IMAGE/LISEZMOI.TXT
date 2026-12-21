@@ -3206,6 +3206,25 @@ seule). TORRENT [fichier | "magnet:?..."] /DIR: /PORT: /SEED ;
 MSE ; 2 Go par torrent.
   OS2PC APPS\TORRENT.PAS                    -> TORRENT.EXE
 
+Client SourceForge (SFCLIENT.EXE, dossier Outils reseau)
+--------------------------------------------------------
+Gere les projets Subversion heberges par SourceForge dans le style d'un
+client SVN (source APPS\SFCLIENT.PAS, un seul fichier ; moteur de la
+commande SVN) : arbre des projets et de leur depot, extraction, mise a
+jour, etat avec cases a cocher, differences en couleurs, validation,
+ajout, suppression, renommage, annulation, proprietes, branches et
+etiquettes, changement de branche, exportation, importation, historique,
+annotation. Onglet Projet : informations publiques de l'API REST de
+SourceForge et derniers fichiers publies. Adresses
+https://svn.code.sf.net/p/NOM/code (ecriture avec le compte) et svn://
+(lecture). Operations reseau dans un fil de travail, bouton Arreter
+(Echap). Le mot de passe reste en memoire : jamais enregistre ni ecrit
+dans le journal. Reglages dans C:\SFORGE\SFCLIENT.INI (D:\SFORGE si C:
+n'est pas inscriptible) ; serveur, protocole, API et mandataire HTTP
+modifiables dans Options. Essaye avec des serveurs Subversion d'essai,
+pas encore avec SourceForge lui-meme.
+  OS2PC APPS\SFCLIENT.PAS                   -> SFCLIENT.EXE
+
 Configuration TCP/IP (TCPCFG.EXE, dossier Outils reseau)
 --------------------------------------------------------
 Dans le dossier Outils reseau, l'icone TCP/IP ouvre le carnet

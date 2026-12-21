@@ -481,6 +481,7 @@ B0CF5B	Jendela Zero PowerSheller
 86A3D4	Jendela Amiga
 38EA10	Emulator PC
 6F0855	Televisi
+259069	Klien SourceForge
 [LAUNCHPAD]
 247EAE	Segarkan
 FFE849	Tambahkan ke LaunchPad

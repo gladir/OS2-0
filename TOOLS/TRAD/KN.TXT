@@ -484,6 +484,7 @@ B0CF5B	Zero PowerSheller ಕಿಟಕಿ
 86A3D4	Amiga ಕಿಟಕಿ
 38EA10	ಪಿಸಿ ಎಮ್ಯುಲೇಟರ್
 6F0855	ದೂರದರ್ಶನ
+259069	SourceForge ಕ್ಲೈಂಟ್
 [LAUNCHPAD]
 247EAE	ನವೀಕರಿಸು
 FFE849	LaunchPad ಗೆ ಸೇರಿಸು

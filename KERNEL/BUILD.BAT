@@ -287,6 +287,10 @@ REM Client Torrent (Outils reseau) : BitTorrent en Pascal, .torrent et liens mag
 ECHO == Client Torrent (OS2PC : APPS\TORRENT.PAS, BitTorrent, magnet, trackers)
 ..\BUILD\OS2PC -Q ..\APPS\TORRENT.PAS ..\BUILD\CD\TORRENT.EXE
 IF NOT EXIST ..\BUILD\CD\TORRENT.EXE GOTO ERREUR
+REM Client SourceForge (dossier Outils reseau) : projets Subversion de SourceForge
+ECHO == Client SourceForge (OS2PC : APPS\SFCLIENT.PAS, projets Subversion de SourceForge)
+..\BUILD\OS2PC -Q ..\APPS\SFCLIENT.PAS ..\BUILD\CD\SFCLIENT.EXE
+IF NOT EXIST ..\BUILD\CD\SFCLIENT.EXE GOTO ERREUR
 REM Serveur Web : aussi les bases Btrieve locales (Database.Connect('FOLDER=dossier'), ADODB, PDO btrieve:)
 ECHO == Serveur Web (OS2PC : APPS\WEBSRV.PAS, HTTP/HTTPS, PSP, ASP, PHP, console dans le style d'IIS)
 ..\BUILD\OS2PC -Q ..\APPS\WEBSRV.PAS ..\BUILD\CD\WEBSRV.EXE

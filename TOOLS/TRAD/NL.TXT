@@ -473,6 +473,7 @@ B0CF5B	Zero PowerSheller-venster
 86A3D4	Amiga-venster
 38EA10	PC-emulator
 6F0855	Televisie
+259069	SourceForge-client
 [LAUNCHPAD]
 247EAE	Vernieuwen
 FFE849	Toevoegen aan LaunchPad

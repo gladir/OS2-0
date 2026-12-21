@@ -484,6 +484,7 @@ B0CF5B	Zero PowerSheller-ablak
 86A3D4	Amiga-ablak
 38EA10	PC-emulátor
 6F0855	Televízió
+259069	SourceForge-ügyfél
 [LAUNCHPAD]
 247EAE	Frissítés
 FFE849	Hozzáadás a LaunchPadhez

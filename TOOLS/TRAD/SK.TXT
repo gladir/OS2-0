@@ -484,6 +484,7 @@ B0CF5B	Okno Zero PowerSheller
 86A3D4	Okno Amiga
 38EA10	Emulátor PC
 6F0855	Televízor
+259069	Klient SourceForge
 [LAUNCHPAD]
 247EAE	Obnoviť
 FFE849	Pridať do LaunchPadu

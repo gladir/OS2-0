@@ -484,6 +484,7 @@ B0CF5B	Zero PowerSheller విండో
 86A3D4	Amiga విండో
 38EA10	పీసీ ఎమ్యులేటర్
 6F0855	టెలివిజన్
+259069	SourceForge క్లయింట్
 [LAUNCHPAD]
 247EAE	రిఫ్రెష్
 FFE849	LaunchPad కు జోడించు

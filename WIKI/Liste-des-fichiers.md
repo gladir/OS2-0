@@ -603,6 +603,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Client Torrent (dossier Outils réseau) : client <b>BitTorrent</b> en un seul fichier source (PMWIN, PMGPI, DOSCALLS, TCPIP32, TLS32) : fichiers .torrent et liens magnet (ut_metadata), trackers HTTP, HTTPS et UDP, protocole entre pairs avec contrôle SHA-1 des pièces, partage et ratio, limites de débit, reprise, création de torrents ; un fil réseau à part (le bureau n'est jamais bloqué) ; aussi compilable avec Free Pascal pour des essais sous Linux.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/SFCLIENT.PAS</b></td>
+			<td>Client SourceForge (dossier Outils réseau, SFCLIENT.EXE) : gère dans le style d'un client SVN les projets Subversion hébergés par SourceForge (arbre des projets et du dépôt, copie de travail à cases à cocher, différences en couleurs, validation, branches, historique, annotation, API REST du site et fichiers publiés), avec le moteur de la commande SVN dans un fil de travail ; mot de passe gardé en mémoire seulement ; réglages dans C:\SFORGE\SFCLIENT.INI.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/WEBSRV.PAS</b></td>
 			<td>Serveur Web (dossier Outils réseau du bureau) : un seul fichier source pour le serveur (<code>WEBSRV /SERVICE</code> : HTTP/1.1, HTTPS en TLS 1.3, hôtes virtuels, pages <b>.psp</b> (Pascal Server Pages), <b>.asp</b> (VBScript) et <b>.php</b> (PHP) compilées et exécutées dans le serveur) et sa console de Presentation Manager dans le style d'IIS (arbre des sites et des fonctionnalités, panneau qui suit l'arbre, volet Actions, menus déroulants) ; démarrage avec OS/2 par une ligne <code>RUN=</code> de CONFIG.SYS, désactivé par défaut.</td>
 		</tr>

@@ -484,6 +484,7 @@ B0CF5B	Παράθυρο Zero PowerSheller
 86A3D4	Παράθυρο Amiga
 38EA10	Εξομοιωτής PC
 6F0855	Τηλεόραση
+259069	Πρόγραμμα-πελάτης SourceForge
 [LAUNCHPAD]
 247EAE	Ανανέωση
 FFE849	Προσθήκη στο LaunchPad

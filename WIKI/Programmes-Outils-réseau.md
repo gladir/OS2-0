@@ -12,6 +12,7 @@ Le dossier **Outils réseau** du bureau regroupe les clients réseau. Ils utilis
 - [Outils réseau : Client Gopher (APPS/GOPHERCL.PAS)](#outils-réseau--client-gopher-appsgopherclpas)
 - [Outils réseau : Messagerie Telegram (APPS/TELEGRAM.PAS)](#outils-réseau--messagerie-telegram-appstelegrampas)
 - [Outils réseau : Client Torrent (APPS/TORRENT.PAS) (nouveau)](#outils-réseau--client-torrent-appstorrentpas-nouveau)
+- [Outils réseau : Client SourceForge (APPS/SFCLIENT.PAS) (nouveau)](#outils-réseau--client-sourceforge-appssfclientpas-nouveau)
 
 ## Outils réseau : Client FTP (APPS/FTPCLI.PAS)
 
@@ -253,3 +254,43 @@ Le dossier <b>Outils réseau</b> contient le <b>Client Torrent</b> (TORRENT.EXE,
 <img width="640" height="480" alt="OS2-Zero : Client Torrent, onglet Journal (tracker et pair aria2)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TORRENT_JOURNAL.png" />
 <img width="640" height="480" alt="OS2-Zero : Client Torrent, boîte Créer un torrent" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TORRENT_CREER.png" />
 <img width="640" height="480" alt="OS2-Zero : Client Torrent, torrent créé et partagé" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TORRENT_CREE.png" />
+
+## Outils réseau : Client SourceForge (APPS/SFCLIENT.PAS) (nouveau)
+
+
+Le dossier <b>Outils réseau</b> contient le <b>Client SourceForge</b> (SFCLIENT.EXE, source [APPS/SFCLIENT.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/SFCLIENT.PAS), icône d'un dépôt de trois disques et d'une enclume de forge) : il gère, dans le style d'un client SVN, les projets Subversion hébergés par SourceForge (<code>https://svn.code.sf.net/p/NOM/code</code>, ou <code>svn://…</code> en lecture seule), avec les menus et l'apparence d'OS/2 (Fichier, Projet, Dépôt, Copie de travail, Affichage, Aide ; barre d'outils, arbre des projets, carnet à six onglets : Dépôt, Copie, Historique, Différences, Projet, Journal). Le programme est écrit en un seul fichier source compilé par OS2PC (plus de 755 000 octets : compressé par MKZEXE) ; son moteur Subversion est celui de la commande <a href="Commandes">SVN</a>, ce qui permet d'utiliser une même copie de travail avec la commande <code>svn</code> et avec le Client SourceForge.
+
+<ul>
+	<li><b>Projets</b> : un arbre à gauche (projets et dossiers de leur dépôt) ; Ajouter un projet d'après son nom court (<code>sourceforge.net/p/NOM</code>), Modifier, Retirer, Créer la structure trunk/branches/tags, Importer un dossier. TortoiseSVN et Code::Blocks sont proposés au premier démarrage.</li>
+	<li><b>Dépôt</b> : contenu d'un dossier (révision, auteur, taille, date), révision affichée, afficher un fichier, annoter (blame), historique, informations, propriétés, exporter, nouveau dossier, branche ou étiquette, renommer ou déplacer, supprimer.</li>
+	<li><b>Copie de travail</b> : extraire (checkout), mettre à jour (aussi à une révision donnée), état avec les lettres de Subversion (M, A, D, ?, !, C) et des <b>cases à cocher</b> pour la validation (les fichiers <code>?</code> cochés sont ajoutés, les <code>!</code> supprimés), différences <b>en couleurs</b>, valider (commit), ajouter, supprimer, renommer, annuler, résoudre, propriétés (afficher, définir, supprimer), changer de branche (switch), nettoyer, informations, modifier un fichier avec le bloc-notes.</li>
+	<li><b>Historique</b> : révisions (auteur, date, message), puis le détail et les chemins changés de celle qui est choisie.</li>
+	<li><b>Projet</b> : les informations publiques de l'API REST de SourceForge (résumé, adresse, date de création, développeurs, langages, licence, outils, description, nombre de révisions) et les derniers fichiers publiés (section Files), rangés par dossier.</li>
+	<li><b>Journal</b> : chaque commande et son résultat ; le mot de passe y paraît sous la forme <code>********</code>.</li>
+	<li>Les opérations réseau se font dans un fil de travail : la barre d'état suit la progression et <b>Arrêter</b> (Échap) les interrompt sans bloquer le bureau.</li>
+	<li><b>Compte</b> : la lecture est anonyme ; quand le serveur demande un compte, la boîte <i>Compte SourceForge</i> s'ouvre et l'opération reprend. Le mot de passe reste en mémoire seulement : il n'est jamais enregistré, ni écrit dans le journal, ni gardé dans un cache d'authentification.</li>
+	<li><b>Options</b> : le serveur (<code>svn.code.sf.net</code>), le protocole (https, http ou svn), l'adresse de l'API et un mandataire HTTP peuvent être changés, par exemple pour un serveur Subversion d'essai organisé de la même façon (<code>/p/NOM/code</code>). Les réglages sont dans <code>C:\SFORGE\SFCLIENT.INI</code> (<code>D:\SFORGE</code> si C: n'est pas inscriptible) ; les copies de travail se placent par défaut sous <code>C:\SFORGE\NOM</code>.</li>
+</ul>
+
+Essais dans QEMU avec des serveurs svnserve et Apache (mod_dav_svn) organisés comme ceux de SourceForge : lecture du dépôt, historique, différences, extraction, état, validation (refus en anonyme, boîte Compte, puis révision validée), branche, nouveau dossier, renommer, importer, supprimer, mise à jour, annuler, propriétés, changer de branche, exporter, Arrêter sur un serveur qui ne répond pas. Le programme <b>n'a pas encore été essayé avec SourceForge lui-même</b> (ni Subversion ni l'API REST), ni avec un mandataire HTTP. Les messages d'erreur du moteur Subversion sont parfois en anglais, comme ceux de la commande SVN.
+
+<img width="640" height="480" alt="OS2-Zero : Client SourceForge, l'objet Client SourceForge dans le dossier Outils réseau" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SFCLIENT_DOSSIER.png" />
+<img width="640" height="480" alt="OS2-Zero : Client SourceForge, contenu du dépôt" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SFCLIENT_DEPOT.png" />
+<img width="640" height="480" alt="OS2-Zero : Client SourceForge, état de la copie de travail et cases à cocher" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SFCLIENT_COPIE.png" />
+<img width="640" height="480" alt="OS2-Zero : Client SourceForge, historique et chemins changés" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SFCLIENT_HISTORIQUE.png" />
+<img width="640" height="480" alt="OS2-Zero : Client SourceForge, différences en couleurs" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SFCLIENT_DIFF.png" />
+<img width="640" height="480" alt="OS2-Zero : Client SourceForge, extraire (checkout)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SFCLIENT_EXTRAIRE.png" />
+<img width="640" height="480" alt="OS2-Zero : Client SourceForge, validation (commit)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SFCLIENT_VALIDER.png" />
+<img width="640" height="480" alt="OS2-Zero : Client SourceForge, boîte Compte SourceForge" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SFCLIENT_COMPTE.png" />
+<img width="640" height="480" alt="OS2-Zero : Client SourceForge, journal (mot de passe masqué)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SFCLIENT_JOURNAL_MDP.png" />
+<img width="640" height="480" alt="OS2-Zero : Client SourceForge, informations publiques du projet (API REST)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SFCLIENT_PROJET.png" />
+<img width="640" height="480" alt="OS2-Zero : Client SourceForge, nouveau projet SourceForge" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SFCLIENT_NOUVEAU_PROJET.png" />
+<img width="640" height="480" alt="OS2-Zero : Client SourceForge, options (serveur, protocole, API, mandataire)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SFCLIENT_OPTIONS.png" />
+<img width="640" height="480" alt="OS2-Zero : Client SourceForge, menu Fichier" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SFCLIENT_MENU_FICHIER.png" />
+<img width="640" height="480" alt="OS2-Zero : Client SourceForge, menu Projet" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SFCLIENT_MENU_PROJET.png" />
+<img width="640" height="480" alt="OS2-Zero : Client SourceForge, menu Dépôt" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SFCLIENT_MENU_DEPOT.png" />
+<img width="640" height="480" alt="OS2-Zero : Client SourceForge, menu Copie de travail" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SFCLIENT_MENU_COPIE.png" />
+<img width="640" height="480" alt="OS2-Zero : Client SourceForge, menu Aide" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SFCLIENT_MENU_AIDE.png" />
+<img width="640" height="480" alt="OS2-Zero : Client SourceForge, aide" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SFCLIENT_AIDE.png" />
+<img width="640" height="480" alt="OS2-Zero : Client SourceForge, À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SFCLIENT_A_PROPOS.png" />
+<img width="640" height="480" alt="OS2-Zero : Client SourceForge, svn.code.sf.net inaccessible (QEMU sans réseau)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SFCLIENT_ERREUR.png" />

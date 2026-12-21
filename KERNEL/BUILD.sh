@@ -421,6 +421,13 @@ echo "== Messagerie Telegram (OS2PC : APPS/TELEGRAM.PAS, MTProto 2.0, camera)"
 # Le meme source se compile aussi avec Free Pascal pour des essais sous Linux.
 echo "== Client Torrent (OS2PC : APPS/TORRENT.PAS, BitTorrent, magnet, trackers)"
 "$W/os2pc" -Q "$ROOT/APPS/TORRENT.PAS" "$W/cd/TORRENT.EXE"
+# Client SourceForge (dossier Outils reseau) : un seul source, APPS/SFCLIENT.PAS ;
+# projets Subversion de SourceForge (https://svn.code.sf.net/p/NOM/code) avec le
+# moteur de la commande SVN dans un fil de travail, copie de travail a cases a
+# cocher, differences en couleurs, API REST du site ; mot de passe jamais
+# enregistre. Plus de 755000 octets : compresse par MKZEXE (OS2Z)
+echo "== Client SourceForge (OS2PC : APPS/SFCLIENT.PAS, projets Subversion de SourceForge)"
+"$W/os2pc" -Q "$ROOT/APPS/SFCLIENT.PAS" "$W/cd/SFCLIENT.EXE"
 # Serveur Web (dossier Outils reseau) : un seul source, APPS/WEBSRV.PAS, pour
 # le serveur (WEBSRV /SERVICE : HTTP/1.1, HTTPS TLS 1.3, hotes virtuels,
 # moteurs PSP, ASP et PHP integres) et sa console de Presentation Manager dans le

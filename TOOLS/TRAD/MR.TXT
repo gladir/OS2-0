@@ -484,6 +484,7 @@ B0CF5B	Zero PowerSheller खिडकी
 86A3D4	Amiga खिडकी
 38EA10	पीसी एम्युलेटर
 6F0855	दूरचित्रवाणी
+259069	SourceForge क्लायंट
 [LAUNCHPAD]
 247EAE	रिफ्रेश करा
 FFE849	LaunchPad मध्ये जोडा

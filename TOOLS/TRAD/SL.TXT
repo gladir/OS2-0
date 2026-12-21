@@ -484,6 +484,7 @@ B0CF5B	Okno Zero PowerSheller
 86A3D4	Okno Amiga
 38EA10	Emulator PC
 6F0855	Televizor
+259069	Odjemalec SourceForge
 [LAUNCHPAD]
 247EAE	Osveži
 FFE849	Dodaj v LaunchPad

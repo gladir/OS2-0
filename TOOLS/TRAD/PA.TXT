@@ -484,6 +484,7 @@ B0CF5B	Zero PowerSheller ਵਿੰਡੋ
 86A3D4	Amiga ਵਿੰਡੋ
 38EA10	ਪੀਸੀ ਇਮੂਲੇਟਰ
 6F0855	ਟੈਲੀਵਿਜ਼ਨ
+259069	SourceForge ਕਲਾਇੰਟ
 [LAUNCHPAD]
 247EAE	ਤਾਜ਼ਾ ਕਰੋ
 FFE849	LaunchPad ਵਿੱਚ ਜੋੜੋ
