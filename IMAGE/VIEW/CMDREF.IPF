@@ -669,7 +669,46 @@ VOL [unit&ea.&colon.]
 :h1 res=142 id=EXTERNES.Commandes externes
 :i1.commandes externes
 :p.Les commandes externes sont des programmes (.EXE) plac&ea.s dans C&colon.\. Elles se lancent &ag. l'invite de CMD.EXE ; la plupart acceptent /? pour leur aide.
-:h2 res=143 id=C_APPEND.APPEND
+:h2 res=143 id=C_ADAC.ADAC
+:i1.ADAC
+:i1.Ada
+:i1.compilateur Ada
+:p.:hp2.ADAC:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+ADAC [options] fichier.adb [autres.adb/.ads ...]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2./T&colon.OS2:ehp2.
+:pd.ex&ea.cutable LX 32 bits pour OS/2 et OS2-Zero (d&ea.faut)
+:pt.:hp2./T&colon.WIN:ehp2.
+:pd.ex&ea.cutable PE 32 bits pour Windows (console) et OS2-Zero
+:pt.:hp2./T&colon.DOS:ehp2.
+:pd.ex&ea.cutable MZ 8086 pour MS-DOS
+:pt.:hp2./O&colon.fichier:ehp2.
+:pd.nom de l'ex&ea.cutable (d&ea.faut &colon. nom du premier source)
+:pt.:hp2./I&colon.r&ea.p:ehp2.
+:pd.r&ea.pertoire des unit&ea.s (with) ; r&ea.p&ea.table, ou /I&colon.A;B
+:pt.:hp2./SYNTAX:ehp2.
+:pd.analyse seulement, sans ex&ea.cutable
+:pt.:hp2./NOCHECKS:ehp2.
+:pd.sans contr&oc.les &ag. l'ex&ea.cution (pragma Suppress)
+:pt.:hp2./STACK&colon.octets:ehp2.
+:pd.taille de la pile (d&ea.faut 1 Mo)
+:pt.:hp2./V, /TIME:ehp2.
+:pd.d&ea.tails des &ea.tapes, dur&ea.e de chaque &ea.tape
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur Ada pour OS/2, Windows et DOS. Les unit&ea.s sont cherch&ea.es dans le r&ea.pertoire du source, puis dans les r&ea.pertoires de /I&colon. (A.B donne a-b.ads et a-b.adb). La biblioth&eg.que int&ea.gr&ea.e comprend Ada.Text_IO, Ada.Strings, Ada.Numerics, Ada.Command_Line, Ada.Calendar, Ada.Containers.Vectors... Codes de sortie &colon. 0 r&ea.ussite, 1 erreurs, 2 usage. Les options s'&ea.crivent avec / ou -.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+ADAC BONJOUR.ADB
+ADAC /T&colon.DOS /O&colon.JEU.EXE JEU.ADB
+:exmp.
+:p.Tapez :hp2.ADAC /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_MODULA2C.MODULA2C:elink., :link reftype=hd refid=C_CSC.CSC:elink..
+:h2 res=144 id=C_APPEND.APPEND
 :i1.APPEND
 :p.:hp2.APPEND:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -693,7 +732,77 @@ APPEND [[unit&ea.&colon.]chemin[;...]] [/X[&colon.ON | &colon.OFF]] [/PATH&colon
 :xmp.
 APPEND C&colon.\DONNEES
 :exmp.
-:h2 res=144 id=C_ATTRIB.ATTRIB
+:h2 res=145 id=C_ARJ.ARJ
+:i1.ARJ
+:i1.archives ARJ
+:p.:hp2.ARJ:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+ARJ commande [-options] archive.arj [fichiers...]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.a:ehp2.
+:pd.ajoute des fichiers &ag. l'archive
+:pt.:hp2.d:ehp2.
+:pd.supprime des fichiers de l'archive
+:pt.:hp2.e:ehp2.
+:pd.extrait les fichiers (sans le chemin)
+:pt.:hp2.x:ehp2.
+:pd.extrait avec le chemin enregistr&ea.
+:pt.:hp2.f, u:ehp2.
+:pd.rafra&ic.chit les fichiers existants ; met &ag. jour (nouveaux et plus r&ea.cents)
+:pt.:hp2.m:ehp2.
+:pd.ajoute puis supprime les fichiers sources
+:pt.:hp2.l, v:ehp2.
+:pd.liste le contenu (v &colon. avec d&ea.tails)
+:pt.:hp2.t:ehp2.
+:pd.teste l'int&ea.grit&ea. de l'archive
+:pt.:hp2.-r:ehp2.
+:pd.parcourt les sous-r&ea.pertoires
+:pt.:hp2.-m<N>:ehp2.
+:pd.m&ea.thode de compression (0 &ag. 4)
+:pt.:hp2.-x<patron>:ehp2.
+:pd.exclut les fichiers de ce patron
+:pt.:hp2.-y:ehp2.
+:pd.r&ea.pond Oui &ag. toutes les questions
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Cr&ea.e, lit, teste et extrait les archives ARJ.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+ARJ a -r SAUVE.ARJ C&colon.\TRAVAIL\*.*
+ARJ x SAUVE.ARJ
+:exmp.
+:p.Tapez :hp2.ARJ /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_LHICE.LHICE:elink., :link reftype=hd refid=C_UNZIP.UNZIP:elink..
+:h2 res=146 id=C_ASSIGN.ASSIGN
+:i1.ASSIGN
+:p.:hp2.ASSIGN:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+ASSIGN [x=y [...]]
+ASSIGN /STATUS
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.x:ehp2.
+:pd.unit&ea. de disque virtuelle
+:pt.:hp2.y:ehp2.
+:pd.unit&ea. de disque r&ea.elle
+:pt.:hp2./STATUS:ehp2.
+:pd.affiche la liste des affectations d'unit&ea.s
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Redirige les acc&eg.s &ag. une lettre d'unit&ea. vers une autre unit&ea..
+:p.:hp7.Exemple:ehp7.
+:xmp.
+ASSIGN A=C
+ASSIGN /STATUS
+:exmp.
+:p.Tapez :hp2.ASSIGN /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_SUBST.SUBST:elink., :link reftype=hd refid=C_JOIN.JOIN:elink..
+:h2 res=147 id=C_ATTRIB.ATTRIB
 :i1.ATTRIB
 :p.:hp2.ATTRIB:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -717,7 +826,7 @@ ATTRIB nomfich [+R | -R] [+A | -A] [+S | -S] [+H | -H]
 :xmp.
 ATTRIB +R C&colon.\CONFIG.SYS
 :exmp.
-:h2 res=145 id=C_BACKUP.BACKUP
+:h2 res=148 id=C_BACKUP.BACKUP
 :i1.BACKUP
 :p.:hp2.BACKUP:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -740,7 +849,40 @@ BACKUP [[unit&ea._source&colon.]chemin]nomfich [unit&ea._cible&colon.] [/S] [/M]
 BACKUP C&colon.\TRAVAIL\*.* A&colon. /S
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_RESTORE.RESTORE:elink., :link reftype=hd refid=C_XCOPY.XCOPY:elink..
-:h2 res=146 id=C_CACHE.CACHE
+:h2 res=149 id=C_BASH.BASH
+:i1.BASH
+:i1.interpr&ea.teur bash
+:i1.Unix
+:p.:hp2.BASH:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+BASH [-ceilnsuvx] [-c commande [nom [arguments]]]
+BASH [options] script.sh [arguments]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.-c commande:ehp2.
+:pd.ex&ea.cute la commande puis termine
+:pt.:hp2.-l:ehp2.
+:pd.interpr&ea.teur de connexion &colon. lit d'abord C&colon.\PROFILE.SH
+:pt.:hp2.-i:ehp2.
+:pd.interactif
+:pt.:hp2.-n:ehp2.
+:pd.lit les commandes sans les ex&ea.cuter
+:pt.:hp2.-e, -u, -v, -x:ehp2.
+:pd.comme set -e, -u, -v, -x
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Interpr&ea.teur de commandes bash d'Unix. Sans argument, il est interactif &colon. il lit C&colon.\BASHRC.SH, puis montre l'invite [bash C&colon.\]$. Le langage est celui de bash &colon. variables, tubes, redirections, if, while, for, case, fonctions, [[ ]], (( )), tableaux, printf, read... EXIT ou Ctrl+D quitte BASH.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+BASH
+BASH -c "ls -l | wc -l"
+BASH SCRIPT.SH
+:exmp.
+:p.Tapez :hp2.BASH --help:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_CMD.CMD:elink..
+:h2 res=150 id=C_CACHE.CACHE
 :i1.CACHE
 :p.:hp2.CACHE:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -763,7 +905,7 @@ CACHE [/LAZY&colon.ON | OFF] [/MAXAGE&colon.temps] [/DISKIDLE&colon.temps]
 CACHE /LAZY&colon.ON /MAXAGE&colon.5000
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_IFS.IFS=:elink..
-:h2 res=147 id=C_CHKDSK.CHKDSK
+:h2 res=151 id=C_CHKDSK.CHKDSK
 :i1.CHKDSK
 :p.:hp2.CHKDSK:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -783,7 +925,50 @@ CHKDSK [unit&ea.&colon.] [/F] [/V]
 :xmp.
 CHKDSK C&colon. /F
 :exmp.
-:h2 res=148 id=C_COMP.COMP
+:h2 res=152 id=C_CMD.CMD
+:i1.CMD
+:i1.interpr&ea.teur de commandes
+:p.:hp2.CMD:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+CMD [/C commande]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2./C commande:ehp2.
+:pd.ex&ea.cute la commande (tout ce qui suit /C) puis termine
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Lance un autre interpr&ea.teur de commandes OS/2 (CMD.EXE). Sans param&eg.tre, l'interpr&ea.teur est interactif ; EXIT le termine. Les commandes internes sont d&ea.crites dans la partie Commandes de CMD.EXE.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+CMD /C DIR C&colon.\ /W
+:exmp.
+:p.Tapez :hp2.CMD /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_COMMAND.COMMAND:elink., :link reftype=hd refid=C_BASH.BASH:elink., :link reftype=hd refid=C_ZPSHELL.ZPSHELL:elink..
+:h2 res=153 id=C_COMMAND.COMMAND
+:i1.COMMAND
+:i1.COMMAND.COM
+:i1.DOS
+:p.:hp2.COMMAND:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+COMMAND [/C commande]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2./C commande:ehp2.
+:pd.ex&ea.cute la commande puis termine
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Interpr&ea.teur de commandes de DOS (COMMAND.COM), avec ses commandes internes de DOS.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+COMMAND /C VER
+:exmp.
+:p.Tapez :hp2.COMMAND /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_CMD.CMD:elink..
+:h2 res=154 id=C_COMP.COMP
 :i1.COMP
 :p.:hp2.COMP:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -792,7 +977,7 @@ COMP fichier1 fichier2 [/A] [/C] [/D] [/L] [/M]
 :exmp.
 :p.:hp7.Description:ehp7.
 :p.Compare deux fichiers et affiche leurs diff&ea.rences.
-:h2 res=149 id=C_CREATEDD.CREATEDD
+:h2 res=155 id=C_CREATEDD.CREATEDD
 :i1.CREATEDD
 :p.:hp2.CREATEDD:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -802,7 +987,124 @@ CREATEDD [unit&ea.&colon.] [/F&colon.taille] [/Y]
 :p.:hp7.Description:ehp7.
 :p.Pr&ea.pare une disquette ou une unit&ea. pour recevoir le vidage de la m&ea.moire (TRAPDUMP, DUMPPROCESS).
 :p.Voir aussi : :link reftype=hd refid=C_TRAPDUMP.TRAPDUMP=:elink..
-:h2 res=150 id=C_DISKCOPY.DISKCOPY
+:h2 res=156 id=C_CSC.CSC
+:i1.CSC
+:i1.C#
+:i1.Zero C#
+:i1.compilateur C#
+:p.:hp2.CSC:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+CSC [options] fichier.cs ... (jokers *.cs, @fichier.rsp)
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=18 break=fit compact.
+:pt.:hp2./out&colon.fichier:ehp2.
+:pd.nom de l'ex&ea.cutable (d&ea.faut &colon. premier source .EXE)
+:pt.:hp2./platform&colon.os2:ehp2.
+:pd.LX 32 bits pour OS/2 et OS2-Zero (d&ea.faut)
+:pt.:hp2./platform&colon.win32:ehp2.
+:pd.PE 32 bits pour Windows et OS2-Zero
+:pt.:hp2./platform&colon.dos:ehp2.
+:pd.MZ 8086 pour MS-DOS
+:pt.:hp2./main&colon.type:ehp2.
+:pd.classe qui contient le Main &ag. utiliser
+:pt.:hp2./define&colon.A;B:ehp2.
+:pd.symboles du pr&ea.processeur
+:pt.:hp2./optimize[+|-]:ehp2.
+:pd.optimisations
+:pt.:hp2./warn&colon.0..4:ehp2.
+:pd.niveau des avertissements (d&ea.faut 4)
+:pt.:hp2./listing, /asm, /map:ehp2.
+:pd.fichiers .LST, .ASM et .MAP
+:pt.:hp2./syntaxonly:ehp2.
+:pd.analyse seulement, sans ex&ea.cutable
+:pt.:hp2./help&colon.sujet:ehp2.
+:pd.aide sur options, langage, extensions, bibliotheques ou dos
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Zero C# &colon. compilateur C# pour OS/2 (LX), Windows (PE) et MS-DOS (MZ). Les options commencent par / ou -, sans distinction de casse.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+CSC BONJOUR.CS
+CSC /platform&colon.dos /out&colon.JEU.EXE *.CS
+:exmp.
+:p.Tapez :hp2.CSC /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_ADAC.ADAC:elink., :link reftype=hd refid=C_MODULA2C.MODULA2C:elink..
+:h2 res=157 id=C_CURL.CURL
+:i1.CURL
+:i1.HTTP
+:i1.HTTPS
+:i1.URL
+:p.:hp2.CURL:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+CURL [options...] url
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.-o fichier:ehp2.
+:pd.&ea.crit le contenu dans un fichier
+:pt.:hp2.-O:ehp2.
+:pd.&ea.crit dans un fichier au nom du fichier distant
+:pt.:hp2.-L:ehp2.
+:pd.suit les redirections
+:pt.:hp2.-i, -I:ehp2.
+:pd.affiche les en-t&ec.tes de la r&ea.ponse ; en-t&ec.tes seulement (HEAD)
+:pt.:hp2.-X m&ea.thode:ehp2.
+:pd.m&ea.thode HTTP (GET, POST, PUT, DELETE...)
+:pt.:hp2.-d donn&ea.es:ehp2.
+:pd.envoie des donn&ea.es (POST)
+:pt.:hp2.-H en-t&ec.te:ehp2.
+:pd.ajoute un en-t&ec.te &ag. la requ&ec.te
+:pt.:hp2.-x h&oc.te&colon.port:ehp2.
+:pd.proxy HTTP (sinon SET HTTPS_PROXY ou HTTP_PROXY)
+:pt.:hp2.-s, -v:ehp2.
+:pd.silencieux ; d&ea.tails de la requ&ec.te
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Transf&eg.re une adresse URL par HTTP ou HTTPS (TCPIP32.DLL et TLS32.DLL), comme la commande curl. Le certificat du serveur n'est jamais v&ea.rifi&ea..
+:p.:hp7.Exemple:ehp7.
+:xmp.
+CURL -L -o PAGE.HTM https&colon.//www.gladir.com/
+:exmp.
+:p.Tapez :hp2.CURL /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_WGET.WGET:elink..
+:h2 res=158 id=C_DEBUG.DEBUG
+:i1.DEBUG
+:i1.d&ea.bogueur
+:p.:hp2.DEBUG:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+DEBUG
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.D&ea.bogueur en ligne de commande, &ag. la mani&eg.re de DEBUG de DOS &colon. afficher et modifier la m&ea.moire et les registres, assembler, d&ea.sassembler, ex&ea.cuter pas &ag. pas. Q quitte, ? liste les commandes.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+DEBUG
+:exmp.
+:p.Tapez :hp2.DEBUG /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_EXE2BIN.EXE2BIN:elink..
+:h2 res=159 id=C_DISKCOMP.DISKCOMP
+:i1.DISKCOMP
+:i1.comparer des disquettes
+:p.:hp2.DISKCOMP:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+DISKCOMP unit&ea.&colon. fichier
+DISKCOMP fichier fichier
+DISKCOMP fichier unit&ea.&colon.
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.Compare deux disquettes, ou une disquette et une image de disquette, ou deux images, secteur par secteur.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+DISKCOMP A&colon. C&colon.\DOS.IMG
+:exmp.
+:p.Tapez :hp2.DISKCOMP /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_DISKCOPY.DISKCOPY:elink., :link reftype=hd refid=C_COMP.COMP:elink..
+:h2 res=160 id=C_DISKCOPY.DISKCOPY
 :i1.DISKCOPY
 :p.:hp2.DISKCOPY:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -816,7 +1118,74 @@ DISKCOPY unit&ea.&colon. fichier
 DISKCOPY A&colon. C&colon.\DISQUE.IMG
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_VMDISK.VMDISK:elink., :link reftype=hd refid=C_XDFCOPY.XDFCOPY:elink..
-:h2 res=151 id=C_FDISK.FDISK
+:h2 res=161 id=C_DISKPC.DISKPC
+:i1.DISKPC
+:i1.image de disque FAT
+:p.:hp2.DISKPC:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+DISKPC image.img fichier1 [fichier2 ...] [/SYS&colon.fichier]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2./SYS&colon.fichier:ehp2.
+:pd.place un fichier syst&eg.me au d&ea.but de la zone de donn&ea.es (FAT12/FAT16), en d&ea.pla&cc.ant les unit&ea.s d'allocation au besoin
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Copie des fichiers dans la racine de la premi&eg.re partition FAT (FAT12, FAT16 ou FAT32) d'une image de disque PC. Les noms longs VFAT ne sont pas cr&ea.&ea.s.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+DISKPC DOS.IMG AUTOEXEC.BAT CONFIG.SYS
+:exmp.
+:p.Tapez :hp2.DISKPC /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_UNDISKPC.UNDISKPC:elink., :link reftype=hd refid=C_SYS.SYS:elink..
+:h2 res=162 id=C_DOSKEY.DOSKEY
+:i1.DOSKEY
+:p.:hp2.DOSKEY:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+DOSKEY /SHELL
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2./SHELL:ehp2.
+:pd.lance l'interpr&ea.teur de commandes avec le rappel des commandes
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Rappel et &ea.dition des commandes tap&ea.es. Le mode r&ea.sident de DOS n'existe pas sous OS2-Zero &colon. seul DOSKEY /SHELL est gard&ea..
+:p.Tapez :hp2.DOSKEY /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_KEYS.KEYS:elink..
+:h2 res=163 id=C_EDLIN.EDLIN
+:i1.EDLIN
+:i1.&ea.diteur de lignes
+:p.:hp2.EDLIN:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+EDLIN [nomfich]
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.&Ea.diteur de texte en ligne de commande (fichiers texte ASCII), &ag. la mani&eg.re d'EDLIN de DOS &colon. L liste, I ins&eg.re, D supprime, E enregistre et quitte, Q quitte sans enregistrer.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+EDLIN AUTOEXEC.BAT
+:exmp.
+:p.Tapez :hp2.EDLIN /?:ehp2. pour l'aide compl&eg.te.
+:h2 res=164 id=C_EXE2BIN.EXE2BIN
+:i1.EXE2BIN
+:p.:hp2.EXE2BIN:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+EXE2BIN fichier.exe [fichier.bin]
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.Convertit un programme .EXE de DOS en fichier binaire (.COM ou .BIN). Sans second nom, l'extension devient .BIN.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+EXE2BIN PROG.EXE PROG.COM
+:exmp.
+:p.Tapez :hp2.EXE2BIN /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_LINK.LINK:elink., :link reftype=hd refid=C_MASM.MASM:elink..
+:h2 res=165 id=C_FDISK.FDISK
 :i1.FDISK
 :p.:hp2.FDISK:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -825,7 +1194,7 @@ FDISK [/DISK&colon.n] [fichier] [commande [arguments...]]
 :exmp.
 :p.:hp7.Description:ehp7.
 :p.Affiche et modifie les partitions des disques durs. L'application FDISKPM fait la m&ec.me chose dans une fen&ec.tre.
-:h2 res=152 id=C_FIND.FIND
+:h2 res=166 id=C_FIND.FIND
 :i1.FIND
 :p.:hp2.FIND:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -848,7 +1217,7 @@ FIND "cha&ic.ne" [fichier] [/I] [/N] [/V]
 TYPE C&colon.\CONFIG.SYS | FIND "IFS"
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_SORT.SORT:elink., :link reftype=hd refid=C_MORE.MORE:elink..
-:h2 res=153 id=C_FORMAT.FORMAT
+:h2 res=167 id=C_FORMAT.FORMAT
 :i1.FORMAT
 :p.:hp2.FORMAT:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -873,7 +1242,7 @@ FORMAT unit&ea.&colon. [/FS&colon.syst&eg.me] [/V&colon.nom] [/Q] [/F&colon.tail
 FORMAT D&colon. /FS&colon.HPFS /V&colon.DONNEES
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_LABEL.LABEL:elink., :link reftype=hd refid=C_CHKDSK.CHKDSK:elink..
-:h2 res=154 id=C_FSACCESS.FSACCESS
+:h2 res=168 id=C_FSACCESS.FSACCESS
 :i1.FSACCESS
 :p.:hp2.FSACCESS:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -882,7 +1251,153 @@ FSACCESS [!] lettre
 :exmp.
 :p.:hp7.Description:ehp7.
 :p.Donne (ou retire avec !) aux sessions DOS l'acc&eg.s &ag. une unit&ea. d'OS2-Zero.
-:h2 res=155 id=C_JOIN.JOIN
+:h2 res=169 id=C_GIT.GIT
+:i1.GIT
+:i1.Zero Git
+:i1.gestion de versions
+:p.:hp2.GIT:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+GIT [-C dossier] [-c nom=valeur] commande [arguments]
+GIT help [commande]
+GIT /?
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=24 break=fit compact.
+:pt.:hp2.init, clone:ehp2.
+:pd.cr&ea.e un d&ea.p&oc.t ; copie un d&ea.p&oc.t distant (http, https, git&colon.//)
+:pt.:hp2.add, rm, mv, status:ehp2.
+:pd.zone de travail
+:pt.:hp2.commit, log, diff, show:ehp2.
+:pd.historique
+:pt.:hp2.branch, switch, merge, rebase:ehp2.
+:pd.branches et fusions
+:pt.:hp2.fetch, pull, push, remote:ehp2.
+:pd.collaboration
+:pt.:hp2.help:ehp2.
+:pd.aide en fran&cc.ais (git commande -h &colon. aide d'une commande)
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Zero Git &colon. la commande git d'OS2-Zero, compatible avec git (d&ea.p&oc.ts .git lus et &ea.crits par le git d'origine, m&ec.mes options, m&ec.mes sorties, m&ec.mes codes de retour). git citool et git gui lancent le Client GitHub (GITCLI.EXE). GIT /? donne la m&ec.me aide que GIT help.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+GIT clone https&colon.//github.com/gladir/OS2-0
+GIT status
+GIT commit -a -m "Correction"
+:exmp.
+:p.Tapez :hp2.GIT /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_SVN.SVN:elink..
+:h2 res=170 id=C_GRAFTABL.GRAFTABL
+:i1.GRAFTABL
+:p.:hp2.GRAFTABL:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+GRAFTABL [/STA | /STATUS]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2./STATUS:ehp2.
+:pd.indique si une table est d&ea.j&ag. charg&ea.e
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Charge en m&ea.moire la table des caract&eg.res 128 &ag. 255 des modes graphiques (sessions DOS).
+:p.Tapez :hp2.GRAFTABL /?:ehp2. pour l'aide compl&eg.te.
+:h2 res=171 id=C_GREP.GREP
+:i1.GREP
+:i1.expressions r&ea.guli&eg.res
+:i1.chercher
+:p.:hp2.GREP:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+GREP [options] motif [fichier...]
+GREP [options] -e motif [-e motif...] [-f fichier] [fichier...]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.-E, -F:ehp2.
+:pd.expression &ea.tendue ; cha&ic.ne fixe
+:pt.:hp2.-i:ehp2.
+:pd.sans distinction des majuscules
+:pt.:hp2.-v:ehp2.
+:pd.lignes sans le motif
+:pt.:hp2.-w, -x:ehp2.
+:pd.mot entier ; ligne enti&eg.re
+:pt.:hp2.-n, -c:ehp2.
+:pd.num&ea.ros de ligne ; nombre de lignes
+:pt.:hp2.-l, -L:ehp2.
+:pd.fichiers avec ou sans le motif
+:pt.:hp2.-A N, -B N, -C N:ehp2.
+:pd.lignes de contexte apr&eg.s, avant, les deux
+:pt.:hp2.-r:ehp2.
+:pd.dossier et sous-dossiers
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Cherche des motifs (expressions r&ea.guli&eg.res) dans des fichiers. Sans fichier, GREP lit l'entr&ea.e standard (DIR | GREP -i ".exe$"). Les jokers sont accept&ea.s.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+GREP -n Begin *.PAS
+GREP -r -i "OS2-Zero" C&colon.\DOCS
+:exmp.
+:p.Tapez :hp2.GREP /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_FIND.FIND:elink., :link reftype=hd refid=C_WC.WC:elink..
+:h2 res=172 id=C_HOST.HOST
+:i1.HOST
+:i1.DNS
+:p.:hp2.HOST:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+HOST nom
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.Affiche l'adresse IP d'un nom (serveur DNS de la configuration DHCP ou IP_DNS de CONFIG.SYS).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+HOST www.gladir.com
+:exmp.
+:p.Tapez :hp2.HOST (sans param&eg.tre):ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_PING.PING:elink., :link reftype=hd refid=C_IPCONFIG.IPCONFIG:elink..
+:h2 res=173 id=C_IFCONFIG.IFCONFIG
+:i1.IFCONFIG
+:i1.interface r&ea.seau
+:p.:hp2.IFCONFIG:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+IFCONFIG [lan0] [/RENEW]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2./RENEW:ehp2.
+:pd.nouvelle demande d'adresse (DHCP)
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Affiche l'&ea.tat et la configuration de l'interface r&ea.seau lan0 (carte, lien, adresses).
+:p.Tapez :hp2.IFCONFIG /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_IPCONFIG.IPCONFIG:elink..
+:h2 res=174 id=C_IPCONFIG.IPCONFIG
+:i1.IPCONFIG
+:i1.adresse IP
+:i1.DHCP
+:p.:hp2.IPCONFIG:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+IPCONFIG [/ALL] [/RENEW]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2./ALL:ehp2.
+:pd.affiche tous les d&ea.tails de la configuration
+:pt.:hp2./RENEW:ehp2.
+:pd.renouvelle l'adresse IP (nouvelle demande DHCP)
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Affiche la configuration IP de l'ordinateur.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+IPCONFIG /ALL
+:exmp.
+:p.Tapez :hp2.IPCONFIG /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_IFCONFIG.IFCONFIG:elink., :link reftype=hd refid=C_PING.PING:elink..
+:h2 res=175 id=C_JOIN.JOIN
 :i1.JOIN
 :p.:hp2.JOIN:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -893,7 +1408,7 @@ JOIN unit&ea.&colon. /D
 :p.:hp7.Description:ehp7.
 :p.Joint une unit&ea. &ag. un r&ea.pertoire d'une autre unit&ea. &colon. le r&ea.pertoire donne acc&eg.s au contenu de l'unit&ea..
 :p.Voir aussi : :link reftype=hd refid=C_SUBST.SUBST:elink., :link reftype=hd refid=C_TRUENAME.TRUENAME:elink..
-:h2 res=156 id=C_KEYB.KEYB
+:h2 res=176 id=C_KEYB.KEYB
 :i1.KEYB
 :p.:hp2.KEYB:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -914,7 +1429,7 @@ KEYB [xx[,[yyy][,[unit&ea.&colon.][chemin]fichier]]] [/E] [/ID&colon.nnn]
 KEYB CF
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_CHCP.CHCP:elink..
-:h2 res=157 id=C_KEYS.KEYS
+:h2 res=177 id=C_KEYS.KEYS
 :i1.KEYS
 :p.:hp2.KEYS:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -923,7 +1438,7 @@ KEYS [ON | OFF | LIST]
 :exmp.
 :p.:hp7.Description:ehp7.
 :p.Active la m&ea.moire des commandes de CMD.EXE (fl&eg.ches haut et bas) ou affiche les commandes gard&ea.es.
-:h2 res=158 id=C_LABEL.LABEL
+:h2 res=178 id=C_LABEL.LABEL
 :i1.LABEL
 :p.:hp2.LABEL:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -933,7 +1448,80 @@ LABEL [unit&ea.&colon.][nom]
 :p.:hp7.Description:ehp7.
 :p.Affiche ou change le nom de volume d'une unit&ea..
 :p.Voir aussi : :link reftype=hd refid=C_VOL.VOL:elink., :link reftype=hd refid=C_FORMAT.FORMAT:elink..
-:h2 res=159 id=C_MAKEINI.MAKEINI
+:h2 res=179 id=C_LHICE.LHICE
+:i1.LHICE
+:i1.archives ICE
+:i1.LHarc
+:p.:hp2.LHICE:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+LHICE commande [/options...] archive[.ICE] [fichiers...]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.a, u, m, f:ehp2.
+:pd.ajoute ; met &ag. jour ; d&ea.place ; rafra&ic.chit
+:pt.:hp2.d:ehp2.
+:pd.supprime des fichiers de l'archive
+:pt.:hp2.e, x:ehp2.
+:pd.extrait des fichiers
+:pt.:hp2.p:ehp2.
+:pd.affiche sur la sortie standard
+:pt.:hp2.l, v:ehp2.
+:pd.liste les fichiers (v &colon. d&ea.taill&ea.e)
+:pt.:hp2.t:ehp2.
+:pd.teste l'int&ea.grit&ea. (CRC)
+:pt.:hp2./m:ehp2.
+:pd.pas de confirmation (oui &ag. tout)
+:pt.:hp2./x:ehp2.
+:pd.noms avec r&ea.pertoire
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Cr&ea.e, lit et extrait les archives LHarc/ICE (m&ea.thode -lh1-).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+LHICE a SAUVE *.TXT
+LHICE x SAUVE
+:exmp.
+:p.Tapez :hp2.LHICE /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_ARJ.ARJ:elink., :link reftype=hd refid=C_UNZIP.UNZIP:elink..
+:h2 res=180 id=C_LINK.LINK
+:i1.LINK
+:i1.&ea.diteur de liens
+:p.:hp2.LINK:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+LINK objets[+objets...] [,ex&ea.cutable [,carte [,biblioth&eg.ques [,fichier.DEF]]]] [;]
+LINK @fichier_r&ea.ponse
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2./FORMAT&colon.DOS:ehp2.
+:pd.MS-DOS .EXE (MZ) ; /FORMAT&colon.COM &colon. .COM
+:pt.:hp2./FORMAT&colon.NE:ehp2.
+:pd.OS/2 1.x 16 bits
+:pt.:hp2./FORMAT&colon.LX:ehp2.
+:pd.OS/2 2.x et Warp 32 bits
+:pt.:hp2./FORMAT&colon.PE:ehp2.
+:pd.Windows 32 bits
+:pt.:hp2./MAP[&colon.fichier]:ehp2.
+:pd.carte avec les symboles publics
+:pt.:hp2./STACK&colon.n:ehp2.
+:pd.taille de la pile
+:pt.:hp2./DEF&colon.fichier:ehp2.
+:pd.fichier de d&ea.finitions (.DEF)
+:pt.:hp2./PMTYPE&colon.PM|VIO|NOVIO:ehp2.
+:pd.type d'application OS/2
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.&Ea.diteur de liens OMF (syntaxe de LINK de Microsoft et de LINK386 d'OS/2) &colon. programmes MS-DOS, OS/2 1.x et 2.x, Windows. Sans option, le format est choisi par le .DEF, sinon par les objets (segments USE32 &colon. LX, USE16 &colon. MS-DOS).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+LINK PROG.OBJ,PROG.EXE;
+:exmp.
+:p.Tapez :hp2.LINK /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_MASM.MASM:elink., :link reftype=hd refid=C_EXE2BIN.EXE2BIN:elink..
+:h2 res=181 id=C_MAKEINI.MAKEINI
 :i1.MAKEINI
 :p.:hp2.MAKEINI:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -946,7 +1534,39 @@ MAKEINI fichier.INI fichier.RC
 :xmp.
 MAKEINI OS2.INI INI.RC
 :exmp.
-:h2 res=160 id=C_MEM.MEM
+:h2 res=182 id=C_MASM.MASM
+:i1.MASM
+:i1.assembleur
+:p.:hp2.MASM:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+MASM [options] source[.ASM] [obj[.OBJ] [lst[.LST] [crf]]]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2./L:ehp2.
+:pd.produit le listing .LST
+:pt.:hp2./ML, /MX:ehp2.
+:pd.labels ; publics et externes sensibles &ag. la casse
+:pt.:hp2./W0 /W1 /W2:ehp2.
+:pd.niveau des avertissements
+:pt.:hp2./I chemin:ehp2.
+:pd.r&ea.pertoire de recherche des INCLUDE
+:pt.:hp2./Dsym[=val]:ehp2.
+:pd.d&ea.finit un symbole
+:pt.:hp2./Z:ehp2.
+:pd.affiche la ligne source de chaque erreur
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Macro-assembleur 8086 compatible MASM 5.x &colon. produit un objet OMF (.OBJ) pour LINK.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+MASM PROG.ASM;
+LINK PROG;
+:exmp.
+:p.Tapez :hp2.MASM /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_LINK.LINK:elink., :link reftype=hd refid=C_EXE2BIN.EXE2BIN:elink..
+:h2 res=183 id=C_MEM.MEM
 :i1.MEM
 :p.:hp2.MEM:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -959,7 +1579,7 @@ MEM [/CLASSIFY | /DEBUG | /FREE | /MODULE programme] [/PAGE]
 :xmp.
 MEM /FREE
 :exmp.
-:h2 res=161 id=C_MODE.MODE
+:h2 res=184 id=C_MODE.MODE
 :i1.MODE
 :p.:hp2.MODE:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -981,7 +1601,44 @@ MODE LPT1=COM2
 MODE CON RATE=20 DELAY=2
 :exmp.
 :p.L'&ea.cran texte reste en 80 colonnes et 25 lignes &colon. 40 colonnes, 43 et 50 lignes sont refus&ea.s.
-:h2 res=162 id=C_MORE.MORE
+:h2 res=185 id=C_MODULA2C.MODULA2C
+:i1.MODULA2C
+:i1.Modula-2
+:i1.compilateur Modula-2
+:p.:hp2.MODULA2C:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+MODULA2C [options] fichier.mod [autres .def/.mod]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2./T&colon.OS2:ehp2.
+:pd.ex&ea.cutable LX 32 bits pour OS/2 et OS2-Zero (d&ea.faut)
+:pt.:hp2./T&colon.WIN:ehp2.
+:pd.ex&ea.cutable PE 32 bits pour Windows (console) et OS2-Zero
+:pt.:hp2./T&colon.DOS:ehp2.
+:pd.ex&ea.cutable MZ 8086 pour MS-DOS
+:pt.:hp2./O&colon.fichier:ehp2.
+:pd.nom de l'ex&ea.cutable
+:pt.:hp2./I&colon.r&ea.p:ehp2.
+:pd.r&ea.pertoire des modules import&ea.s
+:pt.:hp2./SYNTAX:ehp2.
+:pd.analyse seulement, sans ex&ea.cutable
+:pt.:hp2./NOCHECKS:ehp2.
+:pd.sans contr&oc.les &ag. l'ex&ea.cution (indices, intervalles, NIL...)
+:pt.:hp2./V, /TIME:ehp2.
+:pd.d&ea.tails des &ea.tapes, dur&ea.e de chaque &ea.tape
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur Modula-2 pour OS/2, Windows et DOS. Les modules sont cherch&ea.s dans le r&ea.pertoire du source, puis dans ceux de /I&colon. (Nom.DEF et Nom.MOD). Biblioth&eg.que int&ea.gr&ea.e &colon. InOut, RealInOut, Terminal, Strings, MathLib, FileSystem... et les modules ISO (STextIO, SWholeIO...).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+MODULA2C HELLO.MOD
+MODULA2C /T&colon.WIN /O&colon.CALC.EXE CALC.MOD
+:exmp.
+:p.Tapez :hp2.MODULA2C /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_ADAC.ADAC:elink., :link reftype=hd refid=C_CSC.CSC:elink..
+:h2 res=186 id=C_MORE.MORE
 :i1.MORE
 :p.:hp2.MORE:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -996,7 +1653,185 @@ commande | MORE
 DIR C&colon.\OS2 | MORE
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_TYPE.TYPE:elink., :link reftype=hd refid=C_SORT.SORT:elink., :link reftype=hd refid=C_FIND.FIND:elink..
-:h2 res=163 id=C_PATCH.PATCH
+:h2 res=187 id=C_MOVE.MOVE
+:i1.MOVE
+:p.:hp2.MOVE:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+MOVE source destination
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.D&ea.place un fichier, ou renomme un fichier ou un r&ea.pertoire.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+MOVE C&colon.\LETTRE.TXT C&colon.\DOCS
+:exmp.
+:p.Tapez :hp2.MOVE /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_COPY.COPY:elink., :link reftype=hd refid=C_REN.REN:elink..
+:h2 res=188 id=C_NET.NET
+:i1.NET
+:i1.lecteurs r&ea.seau
+:i1.NET USE
+:p.:hp2.NET:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+NET USE
+NET USE lettre&colon. \\serveur\partage [motdepasse | *] [/USER&colon.[domaine\]nom]
+NET USE * \\serveur\partage ...
+NET USE lettre&colon. /DELETE
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.G&eg.re les lecteurs r&ea.seau (SMB.IFS, VBOXSF.IFS). Sans param&eg.tre apr&eg.s USE, liste les lecteurs ; * prend la premi&eg.re lettre libre ; \\VBOXSVR\partage donne un dossier partag&ea. de VirtualBox.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+NET USE Z&colon. \\SERVEUR\PUBLIC /USER&colon.INVITE
+NET USE Z&colon. /DELETE
+:exmp.
+:p.Tapez :hp2.NET (sans param&eg.tre):ehp2. pour l'aide compl&eg.te.
+:h2 res=189 id=C_NODE.NODE
+:i1.NODE
+:i1.JavaScript
+:i1.Zero Node.js
+:p.:hp2.NODE:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+NODE [options] [script.js] [arguments]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.-e script:ehp2.
+:pd.&ea.value le script
+:pt.:hp2.-p script:ehp2.
+:pd.&ea.value et affiche le r&ea.sultat
+:pt.:hp2.-c:ehp2.
+:pd.v&ea.rifie la syntaxe sans ex&ea.cuter
+:pt.:hp2.-i:ehp2.
+:pd.entre toujours dans la boucle interactive (REPL)
+:pt.:hp2.-v:ehp2.
+:pd.version de Node.js ; --zero-version &colon. version de Zero Node.js
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Zero Node.js &colon. moteur JavaScript (ECMAScript 2023) et environnement compatible Node.js v22. Sans script, NODE ouvre la boucle interactive.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+NODE APP.JS
+NODE -p "1+2"
+:exmp.
+:p.Tapez :hp2.NODE --help:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_NPM.NPM:elink., :link reftype=hd refid=C_NPX.NPX:elink..
+:h2 res=190 id=C_NPM.NPM
+:i1.NPM
+:i1.paquets Node.js
+:p.:hp2.NPM:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+NPM commande [arguments]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.install [paquet]:ehp2.
+:pd.installe les d&ea.pendances du projet, ou un paquet
+:pt.:hp2.test:ehp2.
+:pd.lance les essais du projet
+:pt.:hp2.run nom:ehp2.
+:pd.lance le script nom de package.json
+:pt.:hp2.commande -h:ehp2.
+:pd.aide d'une commande ; -l &colon. toutes les commandes
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Gestionnaire de paquets de Zero Node.js, compatible npm 10.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+NPM init -y
+NPM install lodash
+:exmp.
+:p.Tapez :hp2.NPM /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_NODE.NODE:elink., :link reftype=hd refid=C_NPX.NPX:elink..
+:h2 res=191 id=C_NPX.NPX
+:i1.NPX
+:p.:hp2.NPX:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+NPX [options] paquet[@version] [arguments]
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.Ex&ea.cute la commande d'un paquet npm (compatible npx de npm 10) &colon. les arguments sont traduits comme par npx, puis NPM.EXE est lanc&ea. avec exec.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+NPX cowsay Bonjour
+:exmp.
+:p.Tapez :hp2.NPX -h:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_NPM.NPM:elink., :link reftype=hd refid=C_NODE.NODE:elink..
+:h2 res=192 id=C_OS2PC.OS2PC
+:i1.OS2PC
+:i1.compilateur Pascal
+:p.:hp2.OS2PC:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+OS2PC [options] source.pas [sortie.EXE] [options]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=12 break=fit compact.
+:pt.:hp2.-COS2:ehp2.
+:pd.programme OS2-Zero 32 bits (d&ea.faut)
+:pt.:hp2.-COS2LX:ehp2.
+:pd.programme LX pour OS/2 (Warp 3/4) et OS2-Zero
+:pt.:hp2.-CD:ehp2.
+:pd.programme MS-DOS 16 bits
+:pt.:hp2.-CW32:ehp2.
+:pd.programme Windows 32 bits
+:pt.:hp2.-obj, -asm:ehp2.
+:pd.objet COFF seulement ; liste .ASM en plus
+:pt.:hp2.-tp1 ... -tp8:ehp2.
+:pd.version de Turbo Pascal vis&ea.e (d&ea.faut -tp7)
+:pt.:hp2.-D<syms>:ehp2.
+:pd.symboles conditionnels
+:pt.:hp2.-Q:ehp2.
+:pd.silencieux
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur Pascal d'OS2-Zero (d&ea.riv&ea. de TPCW32), celui qui compile tout le syst&eg.me &colon. noyau, DLL, programmes OS/2, et aussi des programmes MS-DOS, Windows et de plusieurs ordinateurs 8 bits et 68000.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+OS2PC -Q BONJOUR.PAS BONJOUR.EXE
+:exmp.
+:p.Tapez :hp2.OS2PC /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_PASCAL4.PASCAL4:elink..
+:h2 res=193 id=C_PASCAL4.PASCAL4
+:i1.PASCAL4
+:i1.Pascal/4
+:i1.ABAP/4
+:p.:hp2.PASCAL4:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+PASCAL4 [options] source[.P4] [sortie.EXE]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=12 break=fit compact.
+:pt.:hp2./P:ehp2.
+:pd.traduit seulement (programme Pascal source.PAS)
+:pt.:hp2./K:ehp2.
+:pd.garde le programme Pascal traduit
+:pt.:hp2./S:ehp2.
+:pd.v&ea.rifie la syntaxe seulement
+:pt.:hp2./C&colon.chemin:ehp2.
+:pd.compilateur OS2PC &ag. utiliser
+:pt.:hp2./LX:ehp2.
+:pd.ex&ea.cutable LX (OS/2 d'origine) au lieu de PE
+:pt.:hp2./D&colon.sym:ehp2.
+:pd.d&ea.finit un symbole de compilation
+:pt.:hp2./Q, /V:ehp2.
+:pd.silencieux ; d&ea.tails
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur Pascal/4 &colon. Pascal &ea.tendu aux instructions de gestion d'ABAP/4. Le source est traduit en Pascal, puis compil&ea. par OS2PC.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+PASCAL4 RAPPORT.P4
+:exmp.
+:p.Tapez :hp2.PASCAL4 /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_OS2PC.OS2PC:elink..
+:h2 res=194 id=C_PATCH.PATCH
 :i1.PATCH
 :p.:hp2.PATCH:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -1010,7 +1845,53 @@ PATCH [unit&ea.&colon.][chemin]nomfich.suf [/A]
 :eparml.
 :p.:hp7.Description:ehp7.
 :p.Applique les corrections d'un fichier de correctifs &ag. des programmes.
-:h2 res=164 id=C_QBASIC.QBASIC
+:h2 res=195 id=C_PING.PING
+:i1.PING
+:i1.ICMP
+:p.:hp2.PING:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+PING h&oc.te [nombre]
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.Envoie des demandes d'&ea.cho ICMP (56 octets, une par seconde, 4 par d&ea.faut) &ag. un h&oc.te (nom ou adresse a.b.c.d) et affiche les r&ea.ponses (temps aller-retour, TTL) et le bilan.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+PING 10.0.2.2
+PING www.gladir.com 10
+:exmp.
+:p.Tapez :hp2.PING (sans param&eg.tre):ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_HOST.HOST:elink., :link reftype=hd refid=C_IPCONFIG.IPCONFIG:elink..
+:h2 res=196 id=C_PYTHON3.PYTHON3
+:i1.PYTHON3
+:i1.Python
+:p.:hp2.PYTHON3:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+PYTHON3 [option] ... [-c cmd | -m module | fichier | -] [arguments]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.-c cmd:ehp2.
+:pd.programme pass&ea. en cha&ic.ne
+:pt.:hp2.-m module:ehp2.
+:pd.ex&ea.cute un module de la biblioth&eg.que comme un script
+:pt.:hp2.-i:ehp2.
+:pd.interactif apr&eg.s l'ex&ea.cution du script
+:pt.:hp2.-q:ehp2.
+:pd.sans les messages de version au d&ea.marrage
+:pt.:hp2.-V:ehp2.
+:pd.version
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Interpr&ea.teur Python 3. Sans fichier, PYTHON3 ouvre la boucle interactive (>>>).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+PYTHON3 SCRIPT.PY
+PYTHON3 -c "print(2**100)"
+:exmp.
+:p.Tapez :hp2.PYTHON3 /?:ehp2. pour l'aide compl&eg.te.
+:h2 res=197 id=C_QBASIC.QBASIC
 :i1.QBASIC
 :p.:hp2.QBASIC:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -1040,7 +1921,27 @@ QBASIC [/B] [/EDITOR] [/G] [/H] [/MBF] [/NOHI] [[/RUN] [unit&ea.&colon.][chemin]
 :xmp.
 QBASIC /RUN JEU.BAS
 :exmp.
-:h2 res=165 id=C_RESTORE.RESTORE
+:h2 res=198 id=C_REPLACE.REPLACE
+:i1.REPLACE
+:p.:hp2.REPLACE:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+REPLACE source destination [/P]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2./P:ehp2.
+:pd.demande une confirmation avant de remplacer
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Remplace les fichiers du r&ea.pertoire de destination par ceux de la source.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+REPLACE A&colon.\*.DOC C&colon.\DOCS
+:exmp.
+:p.Tapez :hp2.REPLACE /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_COPY.COPY:elink., :link reftype=hd refid=C_XCOPY.XCOPY:elink..
+:h2 res=199 id=C_RESTORE.RESTORE
 :i1.RESTORE
 :p.:hp2.RESTORE:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -1050,7 +1951,7 @@ RESTORE unit&ea._source&colon. [unit&ea._cible&colon.][chemin]nomfich [/S] [/P] 
 :p.:hp7.Description:ehp7.
 :p.R&ea.tablit des fichiers sauvegard&ea.s par BACKUP.
 :p.Voir aussi : :link reftype=hd refid=C_BACKUP.BACKUP:elink..
-:h2 res=166 id=C_SETVER.SETVER
+:h2 res=200 id=C_SETVER.SETVER
 :i1.SETVER
 :p.:hp2.SETVER:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -1075,7 +1976,7 @@ SETVER [unit&ea.&colon.chemin] fichier /DELETE [/QUIET]
 SETVER ANCIEN.EXE 5.00
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_SHARE.SHARE:elink..
-:h2 res=167 id=C_SHARE.SHARE
+:h2 res=201 id=C_SHARE.SHARE
 :i1.SHARE
 :p.:hp2.SHARE:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -1091,7 +1992,7 @@ SHARE [/F&colon.espace] [/L&colon.verrous]
 :eparml.
 :p.:hp7.Description:ehp7.
 :p.Active le contr&oc.le du partage des fichiers dans le noyau &colon. modes de partage d'OS/2 pour tous les syst&eg.mes de fichiers (et les sessions DOS), espace des noms et nombre de r&ea.gions verrouill&ea.es limit&ea.s. Sans param&eg.tre, affiche l'&ea.tat et les fichiers ouverts.
-:h2 res=168 id=C_SORT.SORT
+:h2 res=202 id=C_SORT.SORT
 :i1.SORT
 :p.:hp2.SORT:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -1111,7 +2012,41 @@ commande | SORT [/R]
 DIR /B | SORT
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_FIND.FIND:elink., :link reftype=hd refid=C_MORE.MORE:elink..
-:h2 res=169 id=C_SUBST.SUBST
+:h2 res=203 id=C_SQLCMD.SQLCMD
+:i1.SQLCMD
+:i1.SQL Server
+:i1.MDF
+:p.:hp2.SQLCMD:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+SQLCMD [-S fichier.mdf] [options]
+SQLCMD --createmdf[=fichier.mdf]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2.-S fichier.mdf:ehp2.
+:pd.fichier MDF &ag. ouvrir (d&ea.faut &colon. master.mdf)
+:pt.:hp2.-d base:ehp2.
+:pd.nom de la base de donn&ea.es
+:pt.:hp2.-q "requ&ec.te":ehp2.
+:pd.ex&ea.cute une requ&ec.te et quitte
+:pt.:hp2.-i script.sql:ehp2.
+:pd.ex&ea.cute un script SQL et quitte
+:pt.:hp2.-o sortie.txt:ehp2.
+:pd.redirige la sortie vers un fichier
+:pt.:hp2.--vertical:ehp2.
+:pd.une colonne par ligne
+:pt.:hp2.--createmdf:ehp2.
+:pd.cr&ea.e un fichier master.mdf vide
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.SQL Server en ligne de commande, sur des fichiers .MDF. Sans -q ni -i, SQLCMD est interactif.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+SQLCMD -S VENTES.MDF -q "SELECT * FROM CLIENTS"
+:exmp.
+:p.Tapez :hp2.SQLCMD /?:ehp2. pour l'aide compl&eg.te.
+:h2 res=204 id=C_SUBST.SUBST
 :i1.SUBST
 :p.:hp2.SUBST:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -1135,7 +2070,106 @@ SUBST unit&ea.1&colon. /D
 SUBST X&colon. C&colon.\TRAVAIL\PROJET
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_JOIN.JOIN:elink., :link reftype=hd refid=C_TRUENAME.TRUENAME:elink..
-:h2 res=170 id=C_TRACEFMT.TRACEFMT
+:h2 res=205 id=C_SVN.SVN
+:i1.SVN
+:i1.Subversion
+:i1.Zero SVN
+:p.:hp2.SVN:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+SVN sous-commande [options] [param&eg.tres]
+SVN help [sous-commande]
+SVN /?
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=24 break=fit compact.
+:pt.:hp2.checkout (co):ehp2.
+:pd.extrait une copie de travail
+:pt.:hp2.update (up):ehp2.
+:pd.met &ag. jour la copie de travail
+:pt.:hp2.commit (ci):ehp2.
+:pd.envoie les modifications
+:pt.:hp2.add, delete, move, copy:ehp2.
+:pd.ajoute, supprime, d&ea.place, copie
+:pt.:hp2.status, diff, log, info:ehp2.
+:pd.&ea.tat, diff&ea.rences, historique, informations
+:pt.:hp2.help:ehp2.
+:pd.aide en fran&cc.ais (help sous-commande)
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Zero SVN &colon. client Subversion 1.14 en ligne de commande (svn&colon.//, http&colon.//, https&colon.//), avec les m&ec.mes options et les m&ec.mes sorties que svn. SVN /? donne la m&ec.me aide que SVN help.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+SVN checkout svn&colon.//serveur/projet/trunk PROJET
+SVN commit -m "Correction"
+:exmp.
+:p.Tapez :hp2.SVN /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_GIT.GIT:elink..
+:h2 res=206 id=C_SYS.SYS
+:i1.SYS
+:i1.fichiers syst&eg.me
+:i1.image de disque
+:i1.amorce
+:p.:hp2.SYS:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+SYS [source&colon.] [destination&colon.] [/IMG&colon.fichier]
+    [/FORMAT&colon.FAT12|FAT16] [/DOS&colon.famille]
+    [/NOBOOT] [/ACTIVE[&colon.N]] [/INFO]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2.source&colon.:ehp2.
+:pd.unit&ea. source des fichiers syst&eg.me (d&ea.faut &colon. r&ea.pertoire courant)
+:pt.:hp2.destination&colon.:ehp2.
+:pd.unit&ea. cible (omise si /IMG&colon. est donn&ea.)
+:pt.:hp2./IMG&colon.fichier:ehp2.
+:pd.&ea.crit les fichiers syst&eg.me dans une image de disque au lieu d'une unit&ea. r&ea.elle &colon. image brute .IMG ou VHD fixe (VirtualBox). TeleDisk (.TD0), VHD dynamique et VMDK sparse ne sont lus que par UNDISKPC &colon. les convertir d'abord en .IMG brute
+:pt.:hp2./FORMAT&colon.FAT12:ehp2.
+:pd.formate la partition cible en FAT12 avant le transfert
+:pt.:hp2./FORMAT&colon.FAT16:ehp2.
+:pd.formate la partition cible en FAT16 avant le transfert ; si l'image n'a pas de MBR, un MBR avec une seule partition couvrant toute l'image est cr&ea.&ea.
+:pt.:hp2./DOS&colon.famille:ehp2.
+:pd.famille de DOS (d&ea.faut &colon. MS-DOS), voir la Description
+:pt.:hp2./NOBOOT:ehp2.
+:pd.ne r&ea.&ea.crit pas le secteur d'amorce de l'image apr&eg.s le transfert (/FORMAT en cr&ea.e d&ea.j&ag. un correct)
+:pt.:hp2./ACTIVE[&colon.N]:ehp2.
+:pd.marque la partition N (1 &ag. 4, d&ea.faut 1) active (amor&cc.able) dans le MBR et d&ea.sactive les autres ; utile pour les images de disque dur &ag. plusieurs partitions
+:pt.:hp2./INFO:ehp2.
+:pd.analyse l'image et affiche le type de partition, le secteur d'amorce, le BPB, le type de FAT et le DOS install&ea., sans rien &ea.crire
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Transf&eg.re les fichiers syst&eg.me sur un disque ou dans une image de disque, pour le rendre amor&cc.able. Familles reconnues par /DOS&colon. (fichiers transf&ea.r&ea.s) &colon.
+:dl tsize=10 break=fit compact.
+:dt.MS-DOS
+:dd.IO.SYS, MSDOS.SYS, COMMAND.COM
+:dt.PC-DOS
+:dd.IBMBIO.COM, IBMDOS.COM, COMMAND.COM
+:dt.DR-DOS
+:dd.IBMBIO.COM, IBMDOS.COM, COMMAND.COM
+:dt.FreeDOS
+:dd.KERNEL.SYS, COMMAND.COM
+:dt.RxDOS
+:dd.RXDOSBIO.SYS, RXDOS.SYS, COMMAND.COM
+:dt.Win95
+:dd.IO.SYS, MSDOS.SYS, COMMAND.COM (MS-DOS 7)
+:dt.PTS-DOS
+:dd.PTSBIO.SYS, PTSDOS.SYS, COMMAND.COM
+:dt.OS/2
+:dd.OS2BOOT, OS2LDR, OS2KRNL
+:dt.WinNT
+:dd.NTLDR, NTDETECT.COM, BOOT.INI (NT, 2000, XP)
+:edl.
+:p.Avec /IMG&colon., les fichiers syst&eg.me sont lus dans le r&ea.pertoire courant (ou dans source&colon.), puis &ea.crits dans le r&ea.pertoire racine FAT12 ou FAT16 de l'image, avec l'allocation des unit&ea.s et la mise &ag. jour de toutes les copies de la FAT. FAT32 n'est pas accept&ea. par SYS.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+SYS /IMG&colon.DOS.IMG /FORMAT&colon.FAT12
+SYS /IMG&colon.DISQUE.IMG /DOS&colon.FreeDOS /ACTIVE&colon.1
+SYS /IMG&colon.DOS.IMG /INFO
+:exmp.
+:p.Tapez :hp2.SYS /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_FORMAT.FORMAT:elink., :link reftype=hd refid=C_DISKPC.DISKPC:elink., :link reftype=hd refid=C_UNDISKPC.UNDISKPC:elink., :link reftype=hd refid=C_FDISK.FDISK:elink..
+:h2 res=207 id=C_TRACEFMT.TRACEFMT
 :i1.TRACEFMT
 :p.:hp2.TRACEFMT:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -1145,7 +2179,7 @@ TRACEFMT [/F&colon.fichier]
 :p.:hp7.Description:ehp7.
 :p.Affiche le contenu de la m&ea.moire tampon de tra&cc.age (TRACE, TRACEBUF=), dans l'ordre inverse chronologique (le plus r&ea.cent d'abord).
 :p.Voir aussi : :link reftype=hd refid=C_TRACE.TRACE:elink., :link reftype=hd refid=C_TRACEBUF.TRACEBUF=:elink..
-:h2 res=171 id=C_TREE.TREE
+:h2 res=208 id=C_TREE.TREE
 :i1.TREE
 :p.:hp2.TREE:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -1158,7 +2192,7 @@ TREE [r&ea.pertoire]
 :xmp.
 TREE C&colon.\
 :exmp.
-:h2 res=172 id=C_UNDELETE.UNDELETE
+:h2 res=209 id=C_UNDELETE.UNDELETE
 :i1.UNDELETE
 :p.:hp2.UNDELETE:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -1183,7 +2217,32 @@ UNDELETE [[unit&ea.&colon.]chemin]nomfich [/L] [/S] [/A] [/F]
 UNDELETE C&colon.\TRAVAIL\*.TXT /L
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_DEL.DEL:elink..
-:h2 res=173 id=C_UNPACK.UNPACK
+:h2 res=210 id=C_UNDISKPC.UNDISKPC
+:i1.UNDISKPC
+:i1.extraire une image de disque
+:p.:hp2.UNDISKPC:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+UNDISKPC image.img [destination] [/V]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.image.img:ehp2.
+:pd.image de disque &colon. brute (IMG), TeleDisk (TD0), VirtualBox (VDI, VHD) ou VMware (VMDK)
+:pt.:hp2.destination:ehp2.
+:pd.r&ea.pertoire cible
+:pt.:hp2./V:ehp2.
+:pd.affiche chaque fichier extrait, le format, les partitions et le BPB
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Extrait les fichiers d'une image de disque PC (FAT12, FAT16, FAT32, et HPFS en lecture). Les noms longs VFAT sont ignor&ea.s &colon. les noms 8.3 sont utilis&ea.s.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+UNDISKPC DOS.IMG C&colon.\DOS
+:exmp.
+:p.Tapez :hp2.UNDISKPC /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_DISKPC.DISKPC:elink., :link reftype=hd refid=C_SYS.SYS:elink..
+:h2 res=211 id=C_UNPACK.UNPACK
 :i1.UNPACK
 :p.:hp2.UNPACK:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -1208,7 +2267,42 @@ UNPACK nomfich /SHOW
 :xmp.
 UNPACK A&colon.\PMWIN.DL@ C&colon.\OS2\DLL
 :exmp.
-:h2 res=174 id=C_VIEW.VIEW
+:h2 res=212 id=C_UNZIP.UNZIP
+:i1.UNZIP
+:i1.archives ZIP
+:i1.ZIP
+:p.:hp2.UNZIP:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+UNZIP [options] archive.ZIP
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.-l, -v:ehp2.
+:pd.liste les fichiers (v &colon. d&ea.taill&ea.e)
+:pt.:hp2.-t:ehp2.
+:pd.teste les fichiers
+:pt.:hp2.-d r&ea.p:ehp2.
+:pd.r&ea.pertoire de destination
+:pt.:hp2.-x motif:ehp2.
+:pd.exclut des fichiers
+:pt.:hp2.-o, -n:ehp2.
+:pd.&ea.crase toujours ; n'&ea.crase jamais
+:pt.:hp2.-j:ehp2.
+:pd.ignore les chemins
+:pt.:hp2.-P mot:ehp2.
+:pd.mot de passe (ZipCrypto)
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Liste, teste et extrait les archives ZIP &colon. m&ea.thodes store, shrink, reduce, implode, deflate, Deflate64, BZIP2, LZMA, Zstandard...
+:p.:hp7.Exemple:ehp7.
+:xmp.
+UNZIP -d C&colon.\JEUX JEUX.ZIP
+UNZIP -l JEUX.ZIP
+:exmp.
+:p.Tapez :hp2.UNZIP /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_ARJ.ARJ:elink., :link reftype=hd refid=C_LHICE.LHICE:elink., :link reftype=hd refid=C_UNPACK.UNPACK:elink..
+:h2 res=213 id=C_VIEW.VIEW
 :i1.VIEW
 :p.:hp2.VIEW:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -1234,7 +2328,7 @@ VIEW CMDREF COPY
 VIEW /MEM
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_SET.SET:elink..
-:h2 res=175 id=C_VMDISK.VMDISK
+:h2 res=214 id=C_VMDISK.VMDISK
 :i1.VMDISK
 :p.:hp2.VMDISK:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -1249,7 +2343,53 @@ VMDISK unit&ea._source unit&ea._cible chemin nomfich
 VMDISK A&colon. C&colon.\DOS.IMG
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_DISKCOPY.DISKCOPY:elink., :link reftype=hd refid=C_XDFCOPY.XDFCOPY:elink..
-:h2 res=176 id=C_XCOPY.XCOPY
+:h2 res=215 id=C_WC.WC
+:i1.WC
+:i1.compter les lignes
+:p.:hp2.WC:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+WC [-l] [-w] [-c] [-m] [-L] [fichier(s)]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.-l:ehp2.
+:pd.compte les lignes
+:pt.:hp2.-w:ehp2.
+:pd.compte les mots
+:pt.:hp2.-c:ehp2.
+:pd.compte les octets
+:pt.:hp2.-m:ehp2.
+:pd.compte les caract&eg.res (sans les CR des fins de ligne)
+:pt.:hp2.-L:ehp2.
+:pd.longueur de la plus longue ligne
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compte les lignes, les mots et les octets de fichiers (jokers accept&ea.s) ou de l'entr&ea.e standard. Sans option &colon. lignes, mots et octets. Les options s'&ea.crivent aussi avec /.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+WC -l *.PAS
+DIR | WC -l
+:exmp.
+:p.Tapez :hp2.WC /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_GREP.GREP:elink., :link reftype=hd refid=C_FIND.FIND:elink..
+:h2 res=216 id=C_WGET.WGET
+:i1.WGET
+:i1.t&ea.l&ea.charger
+:p.:hp2.WGET:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+WGET http[s]&colon.//h&oc.te[&colon.port]/chemin [fichier]
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.T&ea.l&ea.charge une page ou un fichier par HTTP ou HTTPS (TLS 1.3 ou 1.2, certificat non v&ea.rifi&ea.). La r&ea.ponse (ligne d'&ea.tat et en-t&ec.tes) est affich&ea.e ; le contenu est &ea.crit dans le fichier donn&ea., sinon dans le nom du chemin.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+WGET http&colon.//10.0.2.2&colon.8000/PROG.ZIP
+:exmp.
+:p.Tapez :hp2.WGET (sans param&eg.tre):ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_CURL.CURL:elink..
+:h2 res=217 id=C_XCOPY.XCOPY
 :i1.XCOPY
 :p.:hp2.XCOPY:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -1263,7 +2403,7 @@ XCOPY source destination [/S] [/E] [/A] [/P] [/W]
 XCOPY C&colon.\TRAVAIL D&colon.\COPIE /S
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_COPY.COPY:elink..
-:h2 res=177 id=C_XDFCOPY.XDFCOPY
+:h2 res=218 id=C_XDFCOPY.XDFCOPY
 :i1.XDFCOPY
 :p.:hp2.XDFCOPY:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
@@ -1279,10 +2419,39 @@ XDFCOPY fichier_image unit&ea._cible
 XDFCOPY A&colon. C&colon.\VMB\X.IMG A&colon.
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_DISKCOPY.DISKCOPY:elink., :link reftype=hd refid=C_VMDISK.VMDISK:elink..
-:h1 res=178 id=CONFIG.Instructions de CONFIG.SYS
+:h2 res=219 id=C_ZPSHELL.ZPSHELL
+:i1.ZPSHELL
+:i1.Zero PowerSheller
+:i1.PowerShell
+:p.:hp2.ZPSHELL:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+ZPSHELL [-NoLogo] [-NoProfile] [-NoExit] [-Command texte] [-File script.ps1 [arguments]]
+ZPSHELL script.ps1 [arguments]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.-Command texte:ehp2.
+:pd.ex&ea.cute la commande puis termine (sauf -NoExit)
+:pt.:hp2.-File script:ehp2.
+:pd.ex&ea.cute un script .PS1
+:pt.:hp2.-NoLogo:ehp2.
+:pd.sans le titre
+:pt.:hp2.-NoProfile:ehp2.
+:pd.sans le profil
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Zero PowerSheller &colon. interpr&ea.teur de commandes &ag. objets (langage et applets &ag. la PowerShell). Les applets produisent des objets que le tube (|) passe &ag. la suivante. Dans l'interpr&ea.teur, Get-Help et Get-Command donnent l'aide.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+ZPSHELL -Command "Get-ChildItem C&colon.\ | Sort-Object Length"
+:exmp.
+:p.Tapez :hp2.ZPSHELL /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_CMD.CMD:elink., :link reftype=hd refid=C_BASH.BASH:elink..
+:h1 res=220 id=CONFIG.Instructions de CONFIG.SYS
 :i1.CONFIG.SYS
 :p.Le fichier C&colon.\CONFIG.SYS est lu au d&ea.marrage par le noyau. Chaque ligne est une instruction de la forme MOT=valeur. Les changements valent au prochain d&ea.marrage.
-:h2 res=179 id=C_CODEPAGE.CODEPAGE=
+:h2 res=221 id=C_CODEPAGE.CODEPAGE=
 :i1.CODEPAGE=
 :p.:hp2.CODEPAGE=:ehp2. (instruction de CONFIG.SYS)
 :p.:hp7.Syntaxe:ehp7.
@@ -1296,7 +2465,7 @@ CODEPAGE=principale[,secondaire]
 CODEPAGE=850,863
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_CHCP.CHCP:elink., :link reftype=hd refid=C_COUNTRY.COUNTRY=:elink..
-:h2 res=180 id=C_COUNTRY.COUNTRY=
+:h2 res=222 id=C_COUNTRY.COUNTRY=
 :i1.COUNTRY=
 :p.:hp2.COUNTRY=:ehp2. (instruction de CONFIG.SYS)
 :p.:hp7.Syntaxe:ehp7.
@@ -1309,7 +2478,7 @@ COUNTRY=code[,[unit&ea.&colon.][chemin]COUNTRY.SYS]
 :xmp.
 COUNTRY=002
 :exmp.
-:h2 res=181 id=C_DUMPPROCESS.DUMPPROCESS=
+:h2 res=223 id=C_DUMPPROCESS.DUMPPROCESS=
 :i1.DUMPPROCESS=
 :p.:hp2.DUMPPROCESS=:ehp2. (instruction de CONFIG.SYS)
 :p.:hp7.Syntaxe:ehp7.
@@ -1319,7 +2488,7 @@ DUMPPROCESS=unit&ea.
 :p.:hp7.Description:ehp7.
 :p.&Ea.crit un vidage du processus sur l'unit&ea. donn&ea.e lorsqu'un programme est arr&ec.t&ea. par une erreur (TRAP).
 :p.Voir aussi : :link reftype=hd refid=C_TRAPDUMP.TRAPDUMP=:elink., :link reftype=hd refid=C_CREATEDD.CREATEDD:elink..
-:h2 res=182 id=C_IFS.IFS=
+:h2 res=224 id=C_IFS.IFS=
 :i1.IFS=
 :p.:hp2.IFS=:ehp2. (instruction de CONFIG.SYS)
 :p.:hp7.Syntaxe:ehp7.
@@ -1333,7 +2502,7 @@ IFS=[unit&ea.&colon.][chemin]fichier.IFS [param&eg.tres]
 IFS=C&colon.\HPFS.IFS /CACHE&colon.2048
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_CACHE.CACHE:elink., :link reftype=hd refid=C_FORMAT.FORMAT:elink..
-:h2 res=183 id=C_LIBPATH.LIBPATH=
+:h2 res=225 id=C_LIBPATH.LIBPATH=
 :i1.LIBPATH=
 :p.:hp2.LIBPATH=:ehp2. (instruction de CONFIG.SYS)
 :p.:hp7.Syntaxe:ehp7.
@@ -1347,7 +2516,7 @@ LIBPATH=[unit&ea.&colon.]chemin[;...]
 LIBPATH=.;C&colon.\;C&colon.\DLL
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_LIBPATH.LIBPATH:elink..
-:h2 res=184 id=C_MAXWAIT.MAXWAIT=
+:h2 res=226 id=C_MAXWAIT.MAXWAIT=
 :i1.MAXWAIT=
 :p.:hp2.MAXWAIT=:ehp2. (instruction de CONFIG.SYS)
 :p.:hp7.Syntaxe:ehp7.
@@ -1361,7 +2530,7 @@ MAXWAIT=x
 MAXWAIT=3
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_TIMESLICE.TIMESLICE=:elink..
-:h2 res=185 id=C_MEMMAN.MEMMAN=
+:h2 res=227 id=C_MEMMAN.MEMMAN=
 :i1.MEMMAN=
 :p.:hp2.MEMMAN=:ehp2. (instruction de CONFIG.SYS)
 :p.:hp7.Syntaxe:ehp7.
@@ -1370,7 +2539,7 @@ MEMMAN=SWAP | NOSWAP[,PROTECT]
 :exmp.
 :p.:hp7.Description:ehp7.
 :p.R&eg.gle la gestion de la m&ea.moire virtuelle (fichier d'&ea.change).
-:h2 res=186 id=C_PROTSHELL.PROTSHELL=
+:h2 res=228 id=C_PROTSHELL.PROTSHELL=
 :i1.PROTSHELL=
 :p.:hp2.PROTSHELL=:ehp2. (instruction de CONFIG.SYS)
 :p.:hp7.Syntaxe:ehp7.
@@ -1383,7 +2552,7 @@ PROTSHELL=[unit&ea.&colon.][chemin]programme
 :xmp.
 PROTSHELL=C&colon.\PMSHELL.EXE
 :exmp.
-:h2 res=187 id=C_RUN.RUN=
+:h2 res=229 id=C_RUN.RUN=
 :i1.RUN=
 :p.:hp2.RUN=:ehp2. (instruction de CONFIG.SYS)
 :p.:hp7.Syntaxe:ehp7.
@@ -1393,7 +2562,7 @@ RUN=[unit&ea.&colon.][chemin]programme [param&eg.tres]
 :p.:hp7.Description:ehp7.
 :p.Lance un programme en arri&eg.re-plan pendant le d&ea.marrage.
 :p.Voir aussi : :link reftype=hd refid=C_DETACH.DETACH:elink..
-:h2 res=188 id=C_SET.SET
+:h2 res=230 id=C_SET.SET
 :i1.SET
 :i1.BOOKSHELF
 :p.:hp2.SET:ehp2. (instruction de CONFIG.SYS)
@@ -1408,7 +2577,7 @@ SET variable=valeur
 SET BOOKSHELF=C&colon.\;C&colon.\BOOK
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_PATH.PATH:elink., :link reftype=hd refid=C_SETLOCAL.SETLOCAL:elink..
-:h2 res=189 id=C_THREADS.THREADS=
+:h2 res=231 id=C_THREADS.THREADS=
 :i1.THREADS=
 :p.:hp2.THREADS=:ehp2. (instruction de CONFIG.SYS)
 :p.:hp7.Syntaxe:ehp7.
@@ -1422,7 +2591,7 @@ THREADS=x
 THREADS=128
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_TIMESLICE.TIMESLICE=:elink., :link reftype=hd refid=C_MAXWAIT.MAXWAIT=:elink..
-:h2 res=190 id=C_TIMESLICE.TIMESLICE=
+:h2 res=232 id=C_TIMESLICE.TIMESLICE=
 :i1.TIMESLICE=
 :p.:hp2.TIMESLICE=:ehp2. (instruction de CONFIG.SYS)
 :p.:hp7.Syntaxe:ehp7.
@@ -1443,7 +2612,7 @@ TIMESLICE=x[,y]
 TIMESLICE=32,64
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_MAXWAIT.MAXWAIT=:elink., :link reftype=hd refid=C_THREADS.THREADS=:elink..
-:h2 res=191 id=C_TRACEBUF.TRACEBUF=
+:h2 res=233 id=C_TRACEBUF.TRACEBUF=
 :i1.TRACEBUF=
 :p.:hp2.TRACEBUF=:ehp2. (instruction de CONFIG.SYS)
 :p.:hp7.Syntaxe:ehp7.
@@ -1457,7 +2626,7 @@ TRACEBUF=x
 TRACEBUF=63
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_TRACE.TRACE:elink., :link reftype=hd refid=C_TRACEFMT.TRACEFMT:elink..
-:h2 res=192 id=C_TRAPDUMP.TRAPDUMP=
+:h2 res=234 id=C_TRAPDUMP.TRAPDUMP=
 :i1.TRAPDUMP=
 :p.:hp2.TRAPDUMP=:ehp2. (instruction de CONFIG.SYS)
 :p.:hp7.Syntaxe:ehp7.

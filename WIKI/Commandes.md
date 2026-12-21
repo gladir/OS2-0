@@ -645,6 +645,10 @@ VIEW avec la Référence des commandes (CMDREF.INF) :
 
 <img width="640" height="480" alt="OS2-Zero : l'objet Référence des commandes ouvre directement CMDREF.INF" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIEW_CMDREF_DOSSIER.png" />
 
+<b>Nouveau.</b> La partie « Commandes externes » de la Référence des commandes décrit maintenant toutes les commandes en mode texte livrées avec OS2-Zero : la commande <b>SYS</b> manquait dans la table des matières alors que <code>SYS /?</code> donnait bien son aide à l'invite. Sa page reprend le texte de <code>SYS /?</code> : syntaxe, unités source et destination, <code>/IMG:fichier</code> (image brute .IMG ou VHD fixe), <code>/FORMAT:FAT12|FAT16</code>, <code>/DOS:famille</code> et les fichiers transférés pour chaque famille (MS-DOS, PC-DOS, DR-DOS, FreeDOS, RxDOS, Win95, PTS-DOS, OS/2, WinNT), <code>/NOBOOT</code>, <code>/ACTIVE[:N]</code> et <code>/INFO</code>. Quarante et une autres commandes externes qui manquaient ont aussi leur page (description, syntaxe, options principales tirées de leur aide, exemple et renvoi à <code>commande /?</code>) : ADAC, ARJ, ASSIGN, BASH, CMD, COMMAND, CSC, CURL, DEBUG, DISKCOMP, DISKPC, DOSKEY, EDLIN, EXE2BIN, GIT, GRAFTABL, GREP, HOST, IFCONFIG, IPCONFIG, LHICE, LINK, MASM, MODULA2C, MOVE, NET, NODE, NPM, NPX, OS2PC, PASCAL4, PING, PYTHON3, REPLACE, SQLCMD, SVN, UNDISKPC, UNZIP, WC, WGET et ZPSHELL. Les pages de GIT et de SVN indiquent que <code>GIT /?</code> et <code>SVN /?</code> donnent la même aide que <code>git help</code> et <code>svn help</code>. Le livre compte maintenant 134 sujets (196 entrées d'index) ; la table des matières reste en ordre alphabétique et <code>VIEW CMDREF SYS</code> ouvre directement la page de SYS. Essai (QEMU) : dossier Système OS2-Zero → Référence des commandes, « Commandes externes » développé, SYS choisi dans la table des matières.
+
+<img width="640" height="480" alt="OS2-Zero : la page de la commande SYS dans la Référence des commandes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIEW_CMDREF_SYS.png" />
+
 ## Commandes du dépôt corail : ARJ, LHICE, UNZIP, DISKPC, UNDISKPC et WC
 
 

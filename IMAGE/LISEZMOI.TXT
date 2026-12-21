@@ -6038,3 +6038,18 @@ GIT et SVN : parametre /? (nouveau)
 git /? et svn /? affichent l'aide generale ; git clone /?, svn
 checkout /? (et les autres sous-commandes) l'aide de la sous-commande,
 comme --help et svn help.
+
+Reference des commandes : SYS et les autres commandes externes
+--------------------------------------------------------------
+
+La commande SYS manquait dans la table des matieres de la Reference des
+commandes (VIEW CMDREF), alors que SYS /? donnait son aide a l'invite.
+Sa page reprend maintenant le texte de SYS /? (/IMG:fichier,
+/FORMAT:FAT12|FAT16, /DOS:famille et les fichiers de chaque famille,
+/NOBOOT, /ACTIVE[:N], /INFO). Les autres commandes externes livrees qui
+manquaient ont aussi leur page : ADAC, ARJ, ASSIGN, BASH, CMD, COMMAND,
+CSC, CURL, DEBUG, DISKCOMP, DISKPC, DOSKEY, EDLIN, EXE2BIN, GIT,
+GRAFTABL, GREP, HOST, IFCONFIG, IPCONFIG, LHICE, LINK, MASM, MODULA2C,
+MOVE, NET, NODE, NPM, NPX, OS2PC, PASCAL4, PING, PYTHON3, REPLACE,
+SQLCMD, SVN, UNDISKPC, UNZIP, WC, WGET et ZPSHELL (134 sujets en tout).
+VIEW CMDREF SYS ouvre directement la page de SYS.
