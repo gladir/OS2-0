@@ -487,6 +487,11 @@ echo "== SQL Developer (OS2PC : APPS/SQLDEV.PAS, PostgreSQL, MariaDB/MySQL, .MDF
 "$W/os2pc" -Q "$ROOT/APPS/SQLDEV.PAS" "$W/cd/SQLDEV.EXE"
 echo "== Virtualisation (OS2PC : APPS/VIRTUAL.PAS, machines de VirtualBox par AMD-V, Intel VT-x ou mode V86, KrnVirt du noyau)"
 "$W/os2pc" -Q "$ROOT/APPS/VIRTUAL.PAS" "$W/cd/VIRTUAL.EXE"
+# Emulateur PC (dossier Systeme OS2-Zero) : Virtualisation dont le processeur
+# (8086, 80386, Pentium Pro) est emule en Pascal (moteur de Pasdows95) au lieu
+# d'etre virtualise par KrnVirt : ni AMD-V ni VT-x, machines dans C:\EMULPC
+echo "== Emulateur PC (OS2PC : APPS/EMULPC.PAS, processeur 8086/80386 emule en Pascal)"
+"$W/os2pc" -Q "$ROOT/APPS/EMULPC.PAS" "$W/cd/EMULPC.EXE"
 # North Commander (dossier Systeme OS2-Zero) : gestionnaire de fichiers a deux
 # panneaux d'apres NC.PAS du depot NORTONCOMMANDER-0 ; touches de fonction en
 # bas, visualiseur ASCII et hexadecimal, editeur, menu utilisateur, NCD

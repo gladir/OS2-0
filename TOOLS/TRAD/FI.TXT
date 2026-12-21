@@ -484,6 +484,7 @@ B0CF5B	Zero PowerSheller-ikkuna
 218498	Amiga koko näytössä
 4C3B6C	Atari ST-ikkuna
 86A3D4	Amiga-ikkuna
+38EA10	PC-emulaattori
 [LAUNCHPAD]
 247EAE	Päivitä
 FFE849	Lisää LaunchPadiin

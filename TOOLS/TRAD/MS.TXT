@@ -479,6 +479,7 @@ B0CF5B	Tetingkap Zero PowerSheller
 218498	Amiga skrin penuh
 4C3B6C	Tetingkap Atari ST
 86A3D4	Tetingkap Amiga
+38EA10	Emulator PC
 [LAUNCHPAD]
 247EAE	Segar semula
 FFE849	Tambahkan ke LaunchPad

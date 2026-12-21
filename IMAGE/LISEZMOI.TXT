@@ -41,7 +41,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               PING.EXE, HOST.EXE, WGET.EXE, CURL.EXE, NET.EXE, SMB.IFS, OPENGL.DLL,
               GLTEST.EXE, FTPCLI.EXE, SSHCLI.EXE, MSTSC.EXE, GITCLI.EXE, SVNCLI.EXE, IRCCLI.EXE, NNTPCLI.EXE, GOPHERCL.EXE, TELEGRAM.EXE, TORRENT.EXE, TCPCFG.EXE,
               GAMESRV.EXE, GAMENET.DLL,
-              VIRTUAL.EXE,
+              VIRTUAL.EXE, EMULPC.EXE,
               SQLDEV.EXE, SQLCMD.EXE, PF.EXE, VP.EXE, DEMARRE.WAV,
               CLOCHE.WAV,
               TESTDOS.EXE, TESTFKA.EXE, TESTHPFS.EXE, TESTVIO.EXE (et
@@ -3737,6 +3737,25 @@ la disquette) : choisir ou ejecter l'image du CD-ROM ou de la disquette,
 informations sur les disques. INT 15h APM 1.2 : POWER ADV:OFF de MSDOS-0
 eteint la machine et ferme sa fenetre.
   OS2PC APPS\VIRTUAL.PAS                    -> VIRTUAL.EXE
+
+Emulateur PC (EMULPC.EXE, dossier Systeme OS2-Zero)
+---------------------------------------------------
+Identique a Virtualisation (memes menus, gestionnaire de machines,
+fichiers .vbox, disques, CD-ROM, BIOS et telechargement des images
+MSDOS-0, UNIX-0, OS2-Zero et Pasdows95), mais le processeur de la
+machine est emule en Pascal au lieu d'etre virtualise : il ne demande
+ni AMD-V ni VT-x, mais il est plus lent. L'emulateur vient de la
+Virtualisation de Pasdows95. Le processeur se choisit pour chaque
+machine (Nouvelle machine ou Configuration, groupe Systeme) : Intel
+8086 (1 Mo, pas de mode protege, codes du 80186 et suivants traites
+comme sur le vrai 8086), Intel 80386 (mode reel, protege 16/32 bits,
+V86, pagination ; les instructions du 486 et suivants donnent
+l'interruption 6) ou Intel Pentium Pro (pour OS2-Zero et Pasdows95,
+qui demandent les pages de 4 Mo de CR4). Le choix est garde dans le
+.vbox (attribut emulateur de Description). Les machines sont dans
+C:\EMULPC. EMULPC /TEST : 6 essais sur COM1 ; /CPU:8086, /CPU:80386
+ou /CPU:686 avec /BOOTTEST.
+  OS2PC APPS\EMULPC.PAS                     -> EMULPC.EXE
 
 Architecture (ARCHITEC.EXE, dossier Systeme OS2-Zero)
 -----------------------------------------------------

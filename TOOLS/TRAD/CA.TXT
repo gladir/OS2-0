@@ -479,6 +479,7 @@ B0CF5B	Finestra Zero PowerSheller
 218498	Amiga a pantalla completa
 4C3B6C	Finestra Atari ST
 86A3D4	Finestra Amiga
+38EA10	Emulador de PC
 [LAUNCHPAD]
 247EAE	Actualitza
 FFE849	Afegeix al LaunchPad

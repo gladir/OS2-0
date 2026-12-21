@@ -482,6 +482,7 @@ B0CF5B	Zero PowerSheller சாளரம்
 218498	முழுத்திரை Amiga
 4C3B6C	Atari ST சாளரம்
 86A3D4	Amiga சாளரம்
+38EA10	பிசி எமுலேட்டர்
 [LAUNCHPAD]
 247EAE	புதுப்பி
 FFE849	LaunchPad இல் சேர்

@@ -482,6 +482,7 @@ B0CF5B	Zero PowerSheller penceresi
 218498	Tam ekran Amiga
 4C3B6C	Atari ST penceresi
 86A3D4	Amiga penceresi
+38EA10	PC öykünücüsü
 [LAUNCHPAD]
 247EAE	Yenile
 FFE849	LaunchPad'e ekle

@@ -482,6 +482,7 @@ B0CF5B	Zero PowerSheller విండో
 218498	పూర్తి తెర Amiga
 4C3B6C	Atari ST విండో
 86A3D4	Amiga విండో
+38EA10	పీసీ ఎమ్యులేటర్
 [LAUNCHPAD]
 247EAE	రిఫ్రెష్
 FFE849	LaunchPad కు జోడించు

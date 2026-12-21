@@ -197,6 +197,7 @@ T = [ ('(CMD.EXE et les commandes).', '(CMD.EXE and the commands).', '(CMD.EXE u
  ('Espagne', 'Spain', 'Spanien', 'España', 'Spagna', 'Spanja', 'Espanha', 'Spanien', 'Spanien', 'スペイン', '西班牙', '스페인', 'Испания', 'إسبانيا', 'Spania'),
  ('Essai OpenGL', 'OpenGL Test', 'OpenGL-Test', 'Prueba OpenGL', 'Test OpenGL', 'Provë OpenGL', 'Teste OpenGL', 'OpenGL-test', 'OpenGL-test', 'OpenGL テスト', 'OpenGL 测试', 'OpenGL 테스트', 'Тест OpenGL', 'اختبار OpenGL', 'Test OpenGL'),
  ('Essai ici', 'Test here', 'Hier testen', 'Probar aquí', 'Prova qui', 'Provoni këtu', 'Teste aqui', 'Testa här', 'Test her', 'ここでテスト', '在此测试', '여기서 테스트', 'Проба здесь', 'اختبر هنا', 'Test aici'),
+ ('Émulateur PC', 'PC Emulator', 'PC-Emulator', 'Emulador de PC', 'Emulatore PC', 'Emulator PC', 'Emulador de PC', 'PC-emulator', 'PC-emulator', 'PCエミュレーター', 'PC 模拟器', 'PC 에뮬레이터', 'Эмулятор ПК', 'محاكي الحاسوب الشخصي', 'Emulator PC'),
  ('États-Unis', 'United States', 'Vereinigte Staaten', 'Estados Unidos', 'Stati Uniti', 'Shtetet e Bashkuara', 'Estados Unidos', 'USA', 'USA', 'アメリカ合衆国', '美国', '미국', 'США', 'الولايات المتحدة', 'Statele Unite'),
  ('Excavateur', 'Excavator', 'Bagger', 'Excavadora', 'Escavatore', 'Ekskavatori', 'Escavadora', 'Grävmaskin', 'Gravemaskine', '掘削機', '挖掘机', '굴착기', 'Экскаватор', 'الحفار', 'Excavator'),
  ('Excelsior', 'Excelsior', 'Excelsior', 'Excelsior', 'Excelsior', 'Excelsior', 'Excelsior', 'Excelsior', 'Excelsior', 'Excelsior', 'Excelsior', 'Excelsior', 'Excelsior', 'Excelsior', 'Excelsior'),

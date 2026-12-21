@@ -482,6 +482,7 @@ B0CF5B	Вікно Zero PowerSheller
 218498	Amiga на весь екран
 4C3B6C	Вікно Atari ST
 86A3D4	Вікно Amiga
+38EA10	Емулятор ПК
 [LAUNCHPAD]
 247EAE	Оновити
 FFE849	Додати до LaunchPad

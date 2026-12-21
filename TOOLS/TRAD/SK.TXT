@@ -482,6 +482,7 @@ B0CF5B	Okno Zero PowerSheller
 218498	Amiga na celú obrazovku
 4C3B6C	Okno Atari ST
 86A3D4	Okno Amiga
+38EA10	Emulátor PC
 [LAUNCHPAD]
 247EAE	Obnoviť
 FFE849	Pridať do LaunchPadu

@@ -471,6 +471,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Virtualisation (dossier Système OS2-Zero du bureau) : gestionnaire de machines virtuelles à la façon de VirtualBox, avec les menus et l'apparence d'OS/2 ; machines au format de VirtualBox (.vbox, disques VHD, VDI, IMG) exécutées directement sur le processeur par AMD-V, Intel VT-x ou le mode virtuel 8086 du 80386 (KrnVirt du noyau), menu Information de virtualisation ; type de système en liste déroulante, image ISO d'installation de MSDOS-0, UNIX-0, OS2-Zero ou Pasdows95 téléchargée de GitHub puis installée, CD-ROM El Torito, contrôleurs IDE ATA/ATAPI, modes VGA planaires émulés.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/EMULPC.PAS</b></td>
+			<td>Émulateur PC (dossier Système OS2-Zero du bureau, EMULPC.EXE) : identique à Virtualisation (menus OS/2, gestionnaire de machines, .vbox, disques VHD/VDI/IMG, CD-ROM ISO, BIOS, téléchargement des images MSDOS-0, UNIX-0, OS2-Zero et Pasdows95), mais le processeur de la machine est <b>émulé</b> en Pascal (moteur de la Virtualisation de Pasdows95) au lieu d'être virtualisé : Intel 8086 (1 Mo, codes du 80186 traités comme sur le vrai 8086), Intel 80386 (mode protégé, V86, pagination, x87) ou Intel Pentium Pro, choisi pour chaque machine ; ni AMD-V ni VT-x ; machines dans C:\EMULPC ; <code>/TEST</code> (6 essais sur COM1), <code>/CPU:8086|80386|686</code>.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/NC.PAS</b></td>
 			<td>North Commander (dossier Système OS2-Zero du bureau) : gestionnaire de fichiers à deux panneaux d'après NC.PAS du dépôt NORTONCOMMANDER-0, avec les menus et l'apparence d'OS/2 ; panneaux bref, complet, info, arbre et vue rapide, tris, filtres, sélection par groupe ; barre des touches de fonction en bas (F1 à F10, avec Maj, Ctrl et Alt) ; visualiseur ASCII et hexadécimal, éditeur interne, ligne de commande avec historique et écran de sortie, menu utilisateur NC.MNU, extensions NC.EXT, recherche de fichiers, arbre NCD, comparaison des répertoires, configuration NC.INI.</td>
 		</tr>

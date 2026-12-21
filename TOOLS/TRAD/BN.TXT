@@ -482,6 +482,7 @@ B0CF5B	Zero PowerSheller উইন্ডো
 218498	পূর্ণ পর্দায় Amiga
 4C3B6C	Atari ST উইন্ডো
 86A3D4	Amiga উইন্ডো
+38EA10	পিসি এমুলেটর
 [LAUNCHPAD]
 247EAE	রিফ্রেশ
 FFE849	LaunchPad এ যোগ করুন

@@ -482,6 +482,7 @@ B0CF5B	חלון Zero PowerSheller
 218498	Amiga במסך מלא
 4C3B6C	חלון Atari ST
 86A3D4	חלון Amiga
+38EA10	אמולטור PC
 [LAUNCHPAD]
 247EAE	רענון
 FFE849	הוספה ל-LaunchPad
