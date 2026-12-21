@@ -231,6 +231,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette application, Graveur CD/DVD (dossier Multimédia, GRAVEUR.EXE), fabrique des disques de données (ISO 9660 niveau 1, noms longs Joliet, amorçables El Torito) et des CD audio à partir de fichiers WAV, crée et grave des images ISO et BIN/CUE, copie et efface des disques, et décrit le disque et le graveur ; commandes MMC envoyées au lecteur ATAPI (IDE ou SATA AHCI) par KrnDiskCtl 23 et 24 du noyau.</td>
 		</tr>
 		<tr>
+			<td><b>TV.PAS</b></td>
+			<td>Cette application, Téléviseur (dossier Multimédia, TV.EXE), est un syntoniseur TV aux menus d'OS/2 : modes Antenne (ATSC), Air (NTSC) et Câble (QAM et NTSC), recherche et changement de canal, horaire télé (tables PSIP), enregistrement en .TS maintenant ou programmé, relecture ; pilote de la clé USB Mygica A681B (MaxLinear MxL692) par GAMEPAD.DLL, démultiplexeur MPEG-TS, décodeurs MPEG-2 et AC-3 ; démonstration avec IMAGE/TV/DEMO.TS (C:\TV) sans clé ; mode <code>/TEST</code> sur COM1.</td>
+		</tr>
+		<tr>
 			<td><b>GLOBULE.PAS</b></td>
 			<td>Ce jeu, Globule blanc (dossier Jeux), est un jeu de poursuite original : un globule blanc qui mange les virus et les méchantes bactéries dans les vaisseaux sanguins (roses, aux parois courbes) du corps humain. Le globule reste au centre de la fenêtre et le corps défile sous lui ; à droite, le corps humain complet avec un rectangle qui montre la partie affichée. Le plomb est mortel, les globules rouges et les bonnes bactéries font perdre des points, le sel, les minéraux et le sucre n'ont presque pas d'effet ; indicateur de contamination (0 % : partie gagnée) ; trophées et pointages inscrits dans GAMERS.DLL ; manette de jeu (GAMEPAD.DLL).</td>
 		</tr>
@@ -305,6 +309,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>APOCAL.PAS</b></td>
 			<td>Ce jeu, L'Apocalypse des Smilings (dossier Jeux, APOCAL.EXE), est un jeu de tir à la première personne dans la tradition des années 1990 : le père Noël bleu, armé de jouets à peinture, affronte les Smilings dans 27 niveaux répartis en 3 épisodes, jusqu'au Roi des Smilings et à sa machine à sourires. Moteur par lancer de rayons, 7 armes à peinture, 6 sortes de Smilings plus le Roi et deux chefs, clés, portes, interrupteurs, secrets et ascenseurs, 4 modes, 5 difficultés, sauvegardes, musique de Noël, manette par GAMEPAD.DLL, mode <code>/TEST</code> (139 essais sur COM1).</td>
+		</tr>
+		<tr>
+			<td><b>ZEROXDER.PAS</b></td>
+			<td>Ce jeu, Zeroxder (dossier Jeux, ZEROXDER.EXE), est un jeu d'action à défilement : le véhicule d'assaut ZX-1, robot qui se transforme en avion à réaction, explore les 16 régions du Monde interdit (cavernes, cales de chargement, fonderie, réacteur... jusqu'au Noyau et son Gardien). Laser à recherche de chaleur, énergie, bouclier, ENMAX, une seule vie ; dessins, police « ordinateur », ennemis et régions originaux ; manette par GAMEPAD.DLL, meilleurs scores dans ZEROXDER.INI, mode <code>/TEST</code> (16 régions traversées par le pilote automatique, sur COM1).</td>
 		</tr>
 		<tr>
 			<td><b>HOCKEY.PAS</b></td>
@@ -431,6 +439,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Ada Developer (dossier Developer Kit du bureau) : EDI multifenêtre d'Ada (coloration Ada 2012, spécification/corps par F12, modèles, projets .ADP) aux menus d'OS/2, qui appelle ADAC.EXE sans bloquer le bureau.</td>
 		</tr>
 		<tr>
+			<td><b>MODULA2C.PAS</b></td>
+			<td>MODULA2C (commande MODULA2C, dossier Developer Kit) : compilateur Modula-2 (PIM3/PIM4, apports d'ISO) écrit en un seul fichier Pascal, compilé par OS2PC, d'après les compilateurs Modula-2 du dépôt DEV-COOLS ; il produit lui-même des exécutables LX 32 bits pour OS/2 (par défaut), PE 32 bits pour Windows et MZ 8086 pour MS-DOS ; bibliothèques PIM et ISO intégrées ; appelé par Modula-2 Developer (APPS/M2DEV.PAS) ; exemples dans IMAGE/MODULA2 (C:\MODULA2).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/M2DEV.PAS</b></td>
+			<td>Modula-2 Developer (dossier Developer Kit du bureau) : EDI multifenêtre du Modula-2 (coloration sensible à la casse, commentaires imbriqués, retrait automatique, F12 de la définition à l'implémentation et création de celle-ci, projets .M2P, modèles, aide) ; compile par MODULA2C.EXE en arrière-plan (cibles OS/2, Windows, DOS), erreurs dans la fenêtre Messages, Ctrl+F9 exécute ; mode <code>/TEST</code> (57 essais sur COM1).</td>
+		</tr>
+		<tr>
 			<td><b>NODE.PAS</b></td>
 			<td>Zero Node.js (commande NODE, dossier Developer Kit) : clone de la commande node, écrit en un seul fichier Pascal (environ 40 600 lignes) : moteur JavaScript ES2023 (lexeur, analyseur, bytecode, machine virtuelle à pile, ramasse-miettes) et environnement de Node.js v22 (boucle d'événements, CommonJS et modules ES, node_modules, modules de Node écrits en JavaScript et rangés en constantes dans le source, REPL, node:test) ; se compile aussi avec Free Pascal pour la comparaison avec le vrai Node sous Linux.</td>
 		</tr>
@@ -465,6 +481,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>APPS/VIRTUAL.PAS</b></td>
 			<td>Virtualisation (dossier Système OS2-Zero du bureau) : gestionnaire de machines virtuelles à la façon de VirtualBox, avec les menus et l'apparence d'OS/2 ; machines au format de VirtualBox (.vbox, disques VHD, VDI, IMG) exécutées directement sur le processeur par AMD-V, Intel VT-x ou le mode virtuel 8086 du 80386 (KrnVirt du noyau), menu Information de virtualisation ; type de système en liste déroulante, image ISO d'installation de MSDOS-0, UNIX-0, OS2-Zero ou Pasdows95 téléchargée de GitHub puis installée, CD-ROM El Torito, contrôleurs IDE ATA/ATAPI, modes VGA planaires émulés.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/EMULPC.PAS</b></td>
+			<td>Émulateur PC (dossier Système OS2-Zero du bureau, EMULPC.EXE) : identique à Virtualisation (menus OS/2, gestionnaire de machines, .vbox, disques VHD/VDI/IMG, CD-ROM ISO, BIOS, téléchargement des images MSDOS-0, UNIX-0, OS2-Zero et Pasdows95), mais le processeur de la machine est <b>émulé</b> en Pascal (moteur de la Virtualisation de Pasdows95) au lieu d'être virtualisé : Intel 8086 (1 Mo, codes du 80186 traités comme sur le vrai 8086), Intel 80386 (mode protégé, V86, pagination, x87) ou Intel Pentium Pro, choisi pour chaque machine ; ni AMD-V ni VT-x ; machines dans C:\EMULPC ; <code>/TEST</code> (6 essais sur COM1), <code>/CPU:8086|80386|686</code>.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/NC.PAS</b></td>
@@ -581,6 +601,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>APPS/TORRENT.PAS</b></td>
 			<td>Client Torrent (dossier Outils réseau) : client <b>BitTorrent</b> en un seul fichier source (PMWIN, PMGPI, DOSCALLS, TCPIP32, TLS32) : fichiers .torrent et liens magnet (ut_metadata), trackers HTTP, HTTPS et UDP, protocole entre pairs avec contrôle SHA-1 des pièces, partage et ratio, limites de débit, reprise, création de torrents ; un fil réseau à part (le bureau n'est jamais bloqué) ; aussi compilable avec Free Pascal pour des essais sous Linux.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/SFCLIENT.PAS</b></td>
+			<td>Client SourceForge (dossier Outils réseau, SFCLIENT.EXE) : gère dans le style d'un client SVN les projets Subversion hébergés par SourceForge (arbre des projets et du dépôt, copie de travail à cases à cocher, différences en couleurs, validation, branches, historique, annotation, API REST du site et fichiers publiés), avec le moteur de la commande SVN dans un fil de travail ; mot de passe gardé en mémoire seulement ; réglages dans C:\SFORGE\SFCLIENT.INI.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/WEBSRV.PAS</b></td>

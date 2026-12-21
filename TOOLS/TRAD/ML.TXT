@@ -482,6 +482,9 @@ B0CF5B	Zero PowerSheller ജാലകം
 218498	പൂർണ്ണ സ്ക്രീൻ Amiga
 4C3B6C	Atari ST ജാലകം
 86A3D4	Amiga ജാലകം
+38EA10	പിസി എമുലേറ്റർ
+6F0855	ടെലിവിഷൻ
+259069	SourceForge ക്ലയന്റ്
 [LAUNCHPAD]
 247EAE	പുതുക്കുക
 FFE849	LaunchPad ൽ ചേർക്കുക

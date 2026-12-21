@@ -8,6 +8,7 @@ Le dossier **Multimédia** regroupe les applications du son et de la vidéo. Les
 - [Visionneuse vidéo (APPS/VIDPLAY.PAS)](#visionneuse-vidéo-appsvidplaypas)
 - [Compteur de décibels (DBMETER.PAS)](#compteur-de-décibels-dbmeterpas)
 - [Graveur CD/DVD (GRAVEUR.PAS)](#graveur-cddvd-graveurpas)
+- [Téléviseur (TV.PAS)](#téléviseur-tvpas)
 
 ## Lecteur MP3 (MP3PLAY.PAS)
 
@@ -309,3 +310,37 @@ Essais dans QEMU :
 
 Essais faits dans QEMU : les images ISO produites sont lues par <code>isoinfo</code> et <code>xorriso</code> (ISO 9660 et Joliet corrects, « good »), les fichiers extraits sont identiques aux sources (dont un fichier de 60 Mo et un nom long) ; une ISO de tout C:\ avec OS2BOOT démarre OS2-Zero ; les images BIN/CUE ont les bonnes pistes (conversion 22,05 kHz 8 bits mono vérifiée) ; la copie d'un disque (lecteur IDE maître, IDE esclave, SATA AHCI) donne une image identique à l'original ; projets .GRV enregistrés et rouverts (1 053 fichiers). Limites : <b>aucune gravure réelle n'a été essayée</b> — QEMU n'émule pas de graveur (il refuse WRITE, BLANK, SEND CUE SHEET, CLOSE SESSION) ; les chemins de gravure, d'effacement et des DVD inscriptibles sont écrits d'après la norme MMC mais restent à essayer sur un vrai graveur (VirtualBox en mode passthrough ou un PC). Le texte de la fenêtre de progression est parfois rogné un instant (il se répare en 2 s au plus).
 
+## Téléviseur (TV.PAS)
+
+Le <b>Téléviseur</b> (TV.EXE, source [TV.PAS](https://github.com/gladir/OS2-0/blob/main/TV.PAS)) du dossier <b>Multimédia</b> est un syntoniseur TV dans l'apparence d'OS/2 Warp : menus Fichier, Canal, Source, Affichage, Enregistrement, Horaire et Aide, et un carnet à cinq onglets (<b>Télévision</b>, <b>Canaux</b>, <b>Horaire</b>, <b>Enregistrements</b>, <b>Syntoniseur</b>). Il choisit entre les modes <b>Antenne</b> (ATSC numérique 8VSB, canaux 2 à 36), <b>Air</b> (NTSC analogique, canaux 2 à 69) et <b>Câble</b> (QAM 64/256 et NTSC, canaux 1 à 135). Il cherche les canaux, change de canal (boutons, + et −, chiffres, « Aller au canal »), enregistre, programme des enregistrements et montre l'horaire télé tiré des tables PSIP (EIT et ETT). Tout est dans un seul fichier, <b>TV.PAS</b> : le pilote de la clé USB, le démultiplexeur MPEG-TS, le décodeur d'image MPEG-2 (repris d'ANYMP4) et le décodeur de son AC-3 (repris de VIDPLAY), joué par MDM.DLL.
+
+<img width="640" height="480" alt="Téléviseur : canal 2.1 de démonstration" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TV_TELE.png" />
+
+<b>Clé USB Mygica A681B.</b> Le Téléviseur pilote la clé Mygica (Geniatech) A681B (USB 1F4D:692F, ainsi que 1F4D:E691 PT682C et 1F4D:692A) par la pile USB de GAMEPAD.DLL (EHCI ou xHCI), qui a reçu pour cela un flux en bloc en sortie (<code>UsbStrWrite</code>, export n° 20 ; <code>UsbStrOpen</code> accepte un point de sortie ; genre de périphérique 12, « Syntoniseur TV USB »). Le pilote est écrit d'après les pilotes Linux mxl692 et dvbsky : commandes du pont sur le point 01h, réponses sur 81h, flux TS sur 82h. La puce MaxLinear MxL692 ne reçoit que l'ATSC (8VSB) et le QAM : <b>la clé ne capte pas le NTSC analogique</b>, malgré ce qu'en dit son annonce. Son micrologiciel (<code>dvb-demod-mxl692.fw</code>, propriétaire) n'est pas livré avec OS2-Zero : on le copie en <code>C:\TV\MXL692.FW</code> (ou <code>C:\TV\DVB-DEMOD-MXL692.FW</code>), ou on dépose le pilote Windows <code>cyDtv.sys</code> en <code>C:\TV\CYDTV.SYS</code>, où le Téléviseur retrouve et vérifie le micrologiciel. <b>Le pilote n'a pas encore été essayé avec une vraie clé</b> : les flux en bloc de GAMEPAD.DLL ont été vérifiés sur EHCI et xHCI avec une clé de stockage USB de QEMU (<code>TV /USBTEST</code>).
+
+<b>Démonstration.</b> Sans clé (dans QEMU, par exemple), la barre d'état indique « Aucun syntoniseur Mygica A681B détecté » et tout ce qui est montré porte la mention DÉMONSTRATION. En Antenne, le canal RF 7 joue <code>C:\TV\DEMO.TS</code> (canaux 2.1 et 2.2 : mires MPEG-2 352×240 avec son AC-3 et vraies tables PSIP recalées sur l'heure actuelle ; les émissions sont fictives) et le canal RF 22 une mire numérique. En Air, les canaux 3, 9 et 12 sont des mires NTSC plus ou moins enneigées, avec une tonalité de 1 kHz. En Câble, 78-1 et 78-2 viennent de DEMO.TS et le canal 3 est une mire analogique.
+
+<img width="640" height="480" alt="Téléviseur : grille horaire" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TV_HORAIRE.png" />
+
+<table>
+	<tr><th>Fonction</th><th>Détails</th></tr>
+	<tr><td>Canaux</td><td>Recherche (F5) canal RF par canal RF, avec une barre de progression ; liste par mode (numéro, nom et nom long de la TVCT ou de la CVCT, RF, fréquence, modulation, programme), gardée dans <code>C:\TV\CANAUX.DAT</code>.</td></tr>
+	<tr><td>Horaire</td><td>Grille de 3 heures par canal (EIT-0 à EIT-3) et descriptions (ETT) ; Horaire → Actualiser parcourt tous les canaux RF ; heure locale tirée de la STT ; gardé dans <code>C:\TV\HORAIRE.DAT</code>.</td></tr>
+	<tr><td>Enregistrement</td><td>Enregistrer maintenant (R), arrêter (S), Enregistrer pendant…, programmer (canal, date, heure, durée, titre) ou Entrée sur une émission de la grille. Fichiers <code>C:\TV\MMJJHHMM.TS</code> (paquets du programme et ses tables PSIP), relus par Fichier → Ouvrir. Les enregistrements programmés (<code>C:\TV\PROGRAM.DAT</code>) se font tant que le Téléviseur est ouvert. Les mires de démonstration ne s'enregistrent pas.</td></tr>
+	<tr><td>Autres</td><td>Image en BMP (<code>C:\TV\IMAGEnnn.BMP</code>), son coupé (M), retour au canal d'avant (Retour arr.), onglet Syntoniseur : état de la clé, compteurs du flux, journal du pilote.</td></tr>
+	<tr><td>Ligne de commande</td><td><code>TV [/DEMO] [/TEST [/CON]] [/USBTEST] [fichier.TS]</code> : <code>/DEMO</code> force la démonstration, <code>/TEST</code> fait un essai sans fenêtre (sortie sur COM1 : recherche dans les trois modes, décodage de 2.1, tables PSIP, enregistrement et relecture), <code>/USBTEST</code> essaie les flux en bloc sur une clé de stockage USB.</td></tr>
+</table>
+
+Limites connues : les textes PSIP compressés par Huffman (A/65 annexe C) ne sont pas décodés ; la relecture d'un fichier n'affiche pas son horaire ; sous QEMU sans accélération, une partie des images B est sautée.
+
+<img width="640" height="480" alt="L'objet Téléviseur dans le dossier Multimédia" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TV_DOSSIER.png" />
+<img width="640" height="480" alt="Téléviseur : menu Source (Antenne, Air, Câble)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TV_MENU.png" />
+<img width="640" height="480" alt="Téléviseur : recherche des canaux en mode Air" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TV_RECHERCHE.png" />
+<img width="640" height="480" alt="Téléviseur : mire NTSC du canal 9 en mode Air (démonstration)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TV_AIR.png" />
+<img width="640" height="480" alt="Téléviseur : mire numérique du canal 22.1" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TV_MIRE.png" />
+<img width="640" height="480" alt="Téléviseur : liste des canaux" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TV_CANAUX.png" />
+<img width="640" height="480" alt="Téléviseur : Aller au canal" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TV_ALLER.png" />
+<img width="640" height="480" alt="Téléviseur : enregistrements" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TV_ENREG.png" />
+<img width="640" height="480" alt="Téléviseur : programmer un enregistrement" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TV_PROG.png" />
+<img width="640" height="480" alt="Téléviseur : ouvrir un enregistrement .TS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TV_OUVRIR.png" />
+<img width="640" height="480" alt="Téléviseur : onglet Syntoniseur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TV_SYNTO.png" />

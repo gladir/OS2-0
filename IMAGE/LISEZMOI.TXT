@@ -41,7 +41,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               PING.EXE, HOST.EXE, WGET.EXE, CURL.EXE, NET.EXE, SMB.IFS, OPENGL.DLL,
               GLTEST.EXE, FTPCLI.EXE, SSHCLI.EXE, MSTSC.EXE, GITCLI.EXE, SVNCLI.EXE, IRCCLI.EXE, NNTPCLI.EXE, GOPHERCL.EXE, TELEGRAM.EXE, TORRENT.EXE, TCPCFG.EXE,
               GAMESRV.EXE, GAMENET.DLL,
-              VIRTUAL.EXE,
+              VIRTUAL.EXE, EMULPC.EXE,
               SQLDEV.EXE, SQLCMD.EXE, PF.EXE, VP.EXE, DEMARRE.WAV,
               CLOCHE.WAV,
               TESTDOS.EXE, TESTFKA.EXE, TESTHPFS.EXE, TESTVIO.EXE (et
@@ -3206,6 +3206,25 @@ seule). TORRENT [fichier | "magnet:?..."] /DIR: /PORT: /SEED ;
 MSE ; 2 Go par torrent.
   OS2PC APPS\TORRENT.PAS                    -> TORRENT.EXE
 
+Client SourceForge (SFCLIENT.EXE, dossier Outils reseau)
+--------------------------------------------------------
+Gere les projets Subversion heberges par SourceForge dans le style d'un
+client SVN (source APPS\SFCLIENT.PAS, un seul fichier ; moteur de la
+commande SVN) : arbre des projets et de leur depot, extraction, mise a
+jour, etat avec cases a cocher, differences en couleurs, validation,
+ajout, suppression, renommage, annulation, proprietes, branches et
+etiquettes, changement de branche, exportation, importation, historique,
+annotation. Onglet Projet : informations publiques de l'API REST de
+SourceForge et derniers fichiers publies. Adresses
+https://svn.code.sf.net/p/NOM/code (ecriture avec le compte) et svn://
+(lecture). Operations reseau dans un fil de travail, bouton Arreter
+(Echap). Le mot de passe reste en memoire : jamais enregistre ni ecrit
+dans le journal. Reglages dans C:\SFORGE\SFCLIENT.INI (D:\SFORGE si C:
+n'est pas inscriptible) ; serveur, protocole, API et mandataire HTTP
+modifiables dans Options. Essaye avec des serveurs Subversion d'essai,
+pas encore avec SourceForge lui-meme.
+  OS2PC APPS\SFCLIENT.PAS                   -> SFCLIENT.EXE
+
 Configuration TCP/IP (TCPCFG.EXE, dossier Outils reseau)
 --------------------------------------------------------
 Dans le dossier Outils reseau, l'icone TCP/IP ouvre le carnet
@@ -3737,6 +3756,25 @@ la disquette) : choisir ou ejecter l'image du CD-ROM ou de la disquette,
 informations sur les disques. INT 15h APM 1.2 : POWER ADV:OFF de MSDOS-0
 eteint la machine et ferme sa fenetre.
   OS2PC APPS\VIRTUAL.PAS                    -> VIRTUAL.EXE
+
+Emulateur PC (EMULPC.EXE, dossier Systeme OS2-Zero)
+---------------------------------------------------
+Identique a Virtualisation (memes menus, gestionnaire de machines,
+fichiers .vbox, disques, CD-ROM, BIOS et telechargement des images
+MSDOS-0, UNIX-0, OS2-Zero et Pasdows95), mais le processeur de la
+machine est emule en Pascal au lieu d'etre virtualise : il ne demande
+ni AMD-V ni VT-x, mais il est plus lent. L'emulateur vient de la
+Virtualisation de Pasdows95. Le processeur se choisit pour chaque
+machine (Nouvelle machine ou Configuration, groupe Systeme) : Intel
+8086 (1 Mo, pas de mode protege, codes du 80186 et suivants traites
+comme sur le vrai 8086), Intel 80386 (mode reel, protege 16/32 bits,
+V86, pagination ; les instructions du 486 et suivants donnent
+l'interruption 6) ou Intel Pentium Pro (pour OS2-Zero et Pasdows95,
+qui demandent les pages de 4 Mo de CR4). Le choix est garde dans le
+.vbox (attribut emulateur de Description). Les machines sont dans
+C:\EMULPC. EMULPC /TEST : 6 essais sur COM1 ; /CPU:8086, /CPU:80386
+ou /CPU:686 avec /BOOTTEST.
+  OS2PC APPS\EMULPC.PAS                     -> EMULPC.EXE
 
 Architecture (ARCHITEC.EXE, dossier Systeme OS2-Zero)
 -----------------------------------------------------
@@ -5358,6 +5396,34 @@ avec ADAC.EXE (cible OS/2, Windows ou DOS) sans bloquer le bureau ; les
 erreurs vont dans la fenetre Messages (double clic : aller a la ligne).
 Ctrl+F9 execute le programme dans une fenetre. Exemples dans C:\ADA.
 
+MODULA2C (MODULA2C.EXE, compilateur Modula-2, dossier Developer Kit)
+--------------------------------------------------------------------
+MODULA2C [options] fichier.mod compile un programme Modula-2 (PIM3/PIM4,
+avec des apports d'ISO) et ecrit lui-meme l'executable : /T:OS2 (LX, par
+defaut), /T:WIN (PE Win32) ou /T:DOS (MZ 8086). Les modules importes
+(Nom.DEF et Nom.MOD) sont cherches dans le repertoire du source puis dans
+les repertoires /I:. Bibliotheque integree : InOut, RealInOut, Terminal,
+Strings, Storage, MathLib0, MathLib, NumberIO, Conversions, FileSystem,
+Args, SysClock et les modules ISO (STextIO, SWholeIO, SRealIO, SLongIO,
+WholeStr, RealStr, LongStr, RealMath, LongMath). Controles a l'execution
+(indices, intervalles, NIL, debordements) avec le fichier et la ligne.
+Exemples dans C:\MODULA2. MODULA2C /H donne l'aide. Porte des
+compilateurs Modula-2 du depot DEV-COOLS ; Modula-2 Developer l'utilise
+pour compiler.
+
+Modula-2 Developer (M2DEV.EXE, dossier Developer Kit)
+-----------------------------------------------------
+Environnement de developpement du Modula-2, aux menus d'OS/2 : fenetres
+multiples (MDI), coloration du Modula-2 (mots reserves en MAJUSCULES,
+commentaires (* *) imbriques), retrait automatique, modeles, projets
+(.M2P). F12 passe du module de definition (.DEF) au module
+d'implementation (.MOD) et cree celui-ci a partir de la definition. F9
+compile avec MODULA2C.EXE (cibles OS/2, Windows et DOS) sans bloquer le
+bureau, Maj+F9 verifie la syntaxe, Compiler tout compile tous les modules
+ouverts ; les erreurs vont dans la fenetre Messages (double clic : aller a
+la ligne). Ctrl+F9 execute le programme dans une fenetre. Exemples dans
+C:\MODULA2.
+
 SolderRun-BPM (SOLDERUN.EXE, dossier Developer Kit)
 ---------------------------------------------------
 Editeur de diagrammes de flux de donnees (DFD) hierarchiques, portage de
@@ -5911,3 +5977,35 @@ sortie de la commande sur COM1.
 
 Limites : sur un bureau de 640 x 480, la fenetre reduit un peu l'image
 en hauteur (le plein ecran ne la reduit pas) ; ARexx n'est pas fourni.
+
+Corrige (Amiga) : le plein ecran ne pouvait pas etre quitte (il fallait
+Ctrl+Alt+Suppr). Workbench -> Quitter..., la commande Quit tapee dans
+l'AmigaShell et Alt+F4 terminent maintenant l'Amiga, en fenetre comme en
+plein ecran (retour au bureau d'OS2-Zero). Dans un script, Quit termine
+seulement le script, comme sous AmigaDOS.
+
+Zeroxder
+--------
+ZEROXDER.EXE (dossier Jeux) est un jeu d'action a defilement dans le
+Monde interdit : 16 regions, des cavernes de basalte aux cales de
+chargement, jusqu'au Noyau et son Gardien. Le Zeroxder ZX-1 est un
+robot qui se transforme en avion. Le robot marche, saute et tire un
+laser a recherche de chaleur ; l'avion vole dans les huit directions.
+Fleches : se deplacer ; Espace ou T : transformation ; Ctrl ou Maj :
+laser ; B : bouclier ; Entree ou P : pause ; F2 : nouvelle partie ;
+F1 : regles. Manette de jeu par GAMEPAD.DLL. Energie a zero : fin de
+la mission. Scores et options dans ZEROXDER.INI. Parametres : /REGION:n,
+/DEMO, /NOSOUND, /TEST.
+
+Televiseur (TV.EXE, dossier Multimedia)
+---------------------------------------
+Syntoniseur TV aux menus d'OS/2 : modes Antenne (ATSC), Air (NTSC) et
+Cable (QAM et NTSC), recherche et changement de canal, horaire tele
+(tables PSIP), enregistrement en .TS, maintenant ou programme, et
+relecture. Pilote la cle USB Mygica A681B (MaxLinear MxL692, ATSC et QAM
+seulement : pas de NTSC analogique) par GAMEPAD.DLL (EHCI ou xHCI, flux
+en bloc en sortie UsbStrWrite). Le micrologiciel dvb-demod-mxl692.fw
+n'est pas livre : le copier en C:\TV\MXL692.FW (ou copier le pilote
+Windows cyDtv.sys en C:\TV\CYDTV.SYS). Le pilote n'a pas encore ete
+essaye avec une vraie cle. Sans cle, demonstration : C:\TV\DEMO.TS et
+des mires. TV /TEST fait un essai sans fenetre (sortie sur COM1).

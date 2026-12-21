@@ -482,6 +482,9 @@ B0CF5B	Zero PowerSheller વિન્ડો
 218498	પૂર્ણ સ્ક્રીન Amiga
 4C3B6C	Atari ST વિન્ડો
 86A3D4	Amiga વિન્ડો
+38EA10	પીસી ઇમ્યુલેટર
+6F0855	ટેલિવિઝન
+259069	SourceForge ક્લાયન્ટ
 [LAUNCHPAD]
 247EAE	તાજું કરો
 FFE849	LaunchPad માં ઉમેરો

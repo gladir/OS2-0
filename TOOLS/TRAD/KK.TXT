@@ -482,6 +482,9 @@ B0CF5B	Zero PowerSheller терезесі
 218498	Толық экранды Amiga
 4C3B6C	Atari ST терезесі
 86A3D4	Amiga терезесі
+38EA10	ДК эмуляторы
+6F0855	Теледидар
+259069	SourceForge клиенті
 [LAUNCHPAD]
 247EAE	Жаңарту
 FFE849	LaunchPad-қа қосу

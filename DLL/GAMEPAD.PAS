@@ -140,11 +140,23 @@ Library GAMEPAD;
               en bloc et 32 qTD de 16 Ko en anneau ; xHCI : Configure
               Endpoint, anneau de 384 a 512 TRB isochrones (SIA) ou de 64
               TRB normaux, anneau d'evenements agrandi a 1024 TRB ;
+       UsbStrOpen en Type 2 sur un point de sortie (bit 7 de Point a 0)
+              ouvre un flux en bloc en SORTIE ; UsbStrWrite(Flux, PTampon,
+              Longueur) y envoie un transfert (16 Ko au plus) et attend
+              qu'il soit fait (1 s au plus) : rend la longueur ou une
+              erreur. EHCI : un QH et deux qTD alternes (le basculement
+              DATA0/DATA1 reste dans le QH) ; xHCI : Configure Endpoint
+              (type 2, Bulk OUT) et un anneau de 16 TRB normaux. Sert au
+              pilote du syntoniseur TV Mygica A681B de TV.EXE (pont DVBSky :
+              commandes en bloc sur les points 01h et 81h) ;
        UsbPoll : sert le pilote (branchements, evenements).
      Une poignee de peripherique porte un numero de branchement : apres un
      debranchement, elle ne vaut plus rien (E_GONE) ; ses flux s'arretent.
      Genres : une interface video (classe 0Eh) donne "Camera USB (UVC)"
-     (K_VIDEO), une interface audio (01h) "Audio USB" (K_AUDIO). }
+     (K_VIDEO), une interface audio (01h) "Audio USB" (K_AUDIO) ; les
+     syntoniseurs Geniatech/Mygica a MxL69x (VID 1F4Dh, PID 692Fh A681B,
+     E691h PT682C, 692Ah) donnent "Syntoniseur TV USB" (K_TVTUNER, pilote
+     dans TV.EXE). }
 
 { ==================================================================== }
 { PROTOCOLE : debut                                                     }
@@ -167,6 +179,7 @@ Const
   K_KBD = 5; K_MOUSE = 6; K_HUB = 7; K_STORAGE = 8; K_OTHER = 9;
   K_VIDEO = 10;         { camera USB (classe video 0Eh, pilotee par CAMERA.DLL) }
   K_AUDIO = 11;         { peripherique audio USB (classe 01h) }
+  K_TVTUNER = 12;       { syntoniseur TV Mygica A681B / PT682C (pilote dans TV.EXE) }
 
   { TGpState : LongInt d'indice }
   ST_CONN = 0; ST_BTN = 1; ST_LX = 2; ST_LY = 3; ST_RX = 4; ST_RY = 5;
@@ -1186,7 +1199,8 @@ End;
     +4000h   descripteurs (iTD EHCI, QH et qTD EHCI, anneau de TRB xHCI)
     +10000h  donnees (1,5 Mo) }
 Const
-  MaxStr = 2;
+  MaxStr = 4;           { 2 pour une camera, 3 pour le syntoniseur TV }
+  NBulkO = 16;          { flux en bloc en sortie : qTD (EHCI, 2 servent) ou TRB (xHCI) }
   STR_BLK = $210000;
   STR_DESC = $4000;
   STR_DATA = $10000;
@@ -3264,7 +3278,12 @@ Begin
   Q := Sx[S].Desc;
   Sx[S].Qh := Q;
   EQhInit(Q, Dv[D].Addr, Sx[S].Ep And 15, Sx[S].Mps, 0, 0, 0, EBlkTd(S, 0));
-  EBlkRing(S);
+  If (Sx[S].Ep And $80) = 0 Then
+  Begin
+    { sortie : le qTD factice 0 (inactif) attend le premier envoi }
+    Sx[S].NT := 2; Sx[S].Head := 0;
+  End
+  Else EBlkRing(S);
   WrL(Q, RdL(Hs[H].Mem + E_A0Q));
   WrL(Hs[H].Mem + E_A0Q, Q Or 2);
   EBlkOpen := 0;
@@ -3340,7 +3359,8 @@ Function XStrOpen(S, D, BInt : LongInt) : LongInt;
 Var H, M, E, Sc, Cc, Iv, MaxDci, SMult : LongInt;
 Begin
   H := Dv[D].Host; M := Dv[D].Mem;
-  Sx[S].Dci := (Sx[S].Ep And 15) * 2 + 1;
+  If (Sx[S].Ep And $80) = 0 Then Sx[S].Dci := (Sx[S].Ep And 15) * 2
+  Else Sx[S].Dci := (Sx[S].Ep And 15) * 2 + 1;
   If Sx[S].Typ = 1 Then
   Begin
     Sx[S].SlotSz := 1024;
@@ -3348,8 +3368,16 @@ Begin
     Sx[S].NT := STR_DSZ Div Sx[S].SlotSz;
     If Sx[S].NT > 512 Then Sx[S].NT := 512;
   End
+  Else If (Sx[S].Ep And $80) = 0 Then Sx[S].NT := NBulkO
   Else Sx[S].NT := NBulkX;
-  XStrRing(S);
+  If (Sx[S].Ep And $80) = 0 Then
+  Begin
+    { sortie : anneau vide, les TRB sont poses par UsbStrWrite }
+    XRingInit(Sx[S].Desc, Sx[S].NT + 1);
+    FillL(Sx[S].Blk, Sx[S].NT * 16);
+    Sx[S].RIdx := 0; Sx[S].RCyc := 1; Sx[S].Head := 0;
+  End
+  Else XStrRing(S);
   FillL(M + DM_ICTX, 33 * 64);
   WrL(M + DM_ICTX + 4, 1 Or (1 Shl Sx[S].Dci));
   E := XInCtx(D, Sx[S].Dci);
@@ -3363,6 +3391,12 @@ Begin
     WrL(E, (Iv Shl 16) Or ((SMult And 3) Shl 8));
     WrL(E + 4, (5 Shl 3) Or (Sx[S].Burst Shl 8) Or (Sx[S].Mps Shl 16));
     WrL(E + 16, (Sx[S].PktSz And $FFFF) Or ((Sx[S].PktSz And $FFFF) Shl 16));
+  End
+  Else If (Sx[S].Ep And $80) = 0 Then
+  Begin
+    WrL(E, 0);
+    WrL(E + 4, (3 Shl 1) Or (2 Shl 3) Or (Sx[S].Burst Shl 8) Or (Sx[S].Mps Shl 16));
+    WrL(E + 16, 1024);
   End
   Else
   Begin
@@ -3385,7 +3419,7 @@ Begin
     Exit;
   End;
   Dv[D].XMaxDci := MaxDci;
-  WrL(Hs[H].Db + Dv[D].Slot * 4, Sx[S].Dci);
+  If (Sx[S].Ep And $80) <> 0 Then WrL(Hs[H].Db + Dv[D].Slot * 4, Sx[S].Dci);
   XStrOpen := 0;
 End;
 
@@ -3522,6 +3556,7 @@ Begin
     K_STORAGE : KindName := 'Stockage de masse USB';
     K_VIDEO : KindName := 'Cam'#130'ra USB (UVC)';
     K_AUDIO : KindName := 'Audio USB';
+    K_TVTUNER : KindName := 'Syntoniseur TV USB (Mygica A681B)';
   Else
     KindName := 'P'#130'riph'#130'rique USB (classe ' + HexN(Dv[D].Cls, 2) + 'h)';
   End;
@@ -3993,6 +4028,9 @@ Begin
     Else BKind := K_OTHER;
   End;
   If BKind = K_NONE Then BKind := K_OTHER;
+  { syntoniseurs TV Geniatech/Mygica (MxL69x, pont DVBSky) : classe FFh }
+  If (Best < 0) And (Dv[D].Vid = $1F4D) And
+     ((Dv[D].Pid = $692F) Or (Dv[D].Pid = $E691) Or (Dv[D].Pid = $692A)) Then BKind := K_TVTUNER;
   Dv[D].Kind := BKind;
   If Best >= 0 Then
   Begin
@@ -4671,7 +4709,7 @@ Begin
     Exit;
   End;
   H := Dv[D].Host;
-  If ((EpAddr And $80) = 0) Or ((Typ <> 1) And (Typ <> 2)) Or ((WMax And $7FF) = 0) Then
+  If (((EpAddr And $80) = 0) And (Typ <> 2)) Or ((Typ <> 1) And (Typ <> 2)) Or ((WMax And $7FF) = 0) Then
   Begin
     UsbStrOpen := E_BADARG;
     Exit;
@@ -4782,7 +4820,7 @@ Begin
     Exit;
   End;
   UsbStrRead := 0;
-  If (Busy <> 0) Or (PBuf = 0) Then Exit;
+  If (Busy <> 0) Or (PBuf = 0) Or ((Sx[S].Ep And $80) = 0) Then Exit;
   Busy := 1;
   P := PBuf;
   Inc(Sx[S].Reads);
@@ -4793,6 +4831,103 @@ Begin
   Else XStrRead(S, P, PBuf + Size);
   Busy := 0;
   UsbStrRead := P - PBuf;
+End;
+
+{ flux en bloc en sortie : un transfert de Len octets (16 Ko au plus), attendu
+  1 s au plus ; rend Len, ou une erreur (E_GONE debranche, E_TIMEOUT, E_XACT) }
+Function UsbStrWrite(Sh, PBuf, Len : LongInt) : LongInt;
+Var S, D, H, T, Tn, Tok, T0, K, Q, Cc : LongInt;
+Begin
+  UsbStrWrite := E_BADARG;
+  S := Sh - 1;
+  If (S < 0) Or (S >= MaxStr) Then Exit;
+  If Sx[S].Used = 0 Then Exit;
+  If ((Sx[S].Ep And $80) <> 0) Or (Len < 0) Or (Len > BulkSz) Or ((Len > 0) And (PBuf = 0)) Then Exit;
+  If Sx[S].Used = 2 Then
+  Begin
+    UsbStrWrite := E_GONE;
+    Exit;
+  End;
+  D := Sx[S].Dev;
+  If (Dv[D].Used = 0) Or (Dv[D].Gen <> Sx[S].Gen) Then
+  Begin
+    UsbStrWrite := E_GONE;
+    Exit;
+  End;
+  If Busy <> 0 Then
+  Begin
+    UsbStrWrite := E_BUSY;
+    Exit;
+  End;
+  Busy := 1;
+  H := Dv[D].Host;
+  If Len > 0 Then MoveB(PBuf, Sx[S].Data, Len);
+  Inc(Sx[S].Reads);
+  If Hs[H].Typ = HT_EHCI Then
+  Begin
+    { qTD courant (factice inactif) rempli et active ; l'autre devient le factice }
+    T := EBlkTd(S, Sx[S].Head);
+    Tn := EBlkTd(S, 1 - Sx[S].Head);
+    FillL(Tn, 64);
+    WrL(Tn, 1); WrL(Tn + 4, 1); WrL(Tn + 8, $40);
+    ETd(T, Tn, 1, 0, 0, Sx[S].Data, Len, False);
+    WrL(T + 8, RdL(T + 8) Or $80);
+    Sx[S].Head := 1 - Sx[S].Head;
+    T0 := Ticks;
+    Repeat
+      Tok := RdL(T + 8);
+    Until ((Tok And $80) = 0) Or TimeOut(T0, 1000);
+    If (Tok And $C0) = 0 Then
+    Begin
+      Inc(Sx[S].Pkts); Sx[S].Bytes := Sx[S].Bytes + Len;
+      UsbStrWrite := Len;
+    End
+    Else
+    Begin
+      { arret ou delai : le QH repart sur le nouveau factice }
+      Inc(Sx[S].Errs); Inc(Sx[S].Resets);
+      WrL(T + 8, Tok And Not $80);
+      WaitIo(200);
+      Q := Sx[S].Qh;
+      WrL(Q + 16, Tn);
+      WrL(Q + 20, 1);
+      WrL(Q + 24, 0);
+      If (Tok And $80) <> 0 Then UsbStrWrite := E_TIMEOUT Else UsbStrWrite := E_XACT;
+    End;
+  End
+  Else
+  Begin
+    K := Sx[S].RIdx;
+    WrL(Sx[S].Blk + K * 16, 0);
+    T := XPut(Sx[S].Desc, Sx[S].NT + 1, Sx[S].RIdx, Sx[S].RCyc, Sx[S].Data, 0, Len,
+              (1 Shl 10) Or (1 Shl 5));
+    WrL(Hs[H].Db + Dv[D].Slot * 4, Sx[S].Dci);
+    T0 := Ticks;
+    Repeat
+      XEvents(H);
+    Until (RdL(Sx[S].Blk + K * 16) <> 0) Or TimeOut(T0, 1000);
+    Cc := RdL(Sx[S].Blk + K * 16 + 4);
+    If (RdL(Sx[S].Blk + K * 16) <> 0) And ((Cc = 1) Or (Cc = 13)) Then
+    Begin
+      Inc(Sx[S].Pkts); Sx[S].Bytes := Sx[S].Bytes + Len;
+      UsbStrWrite := Len;
+    End
+    Else
+    Begin
+      Inc(Sx[S].Errs); Inc(Sx[S].Resets);
+      { arret (ou delai) : Stop Endpoint si besoin, Reset Endpoint, anneau vide }
+      If RdL(Sx[S].Blk + K * 16) = 0 Then
+        Cc := XCmd(H, 0, 0, 0, (15 Shl 10) Or (Sx[S].Dci Shl 16) Or (Dv[D].Slot Shl 24))
+      Else
+        Cc := XCmd(H, 0, 0, 0, (14 Shl 10) Or (Sx[S].Dci Shl 16) Or (Dv[D].Slot Shl 24));
+      XRingInit(Sx[S].Desc, Sx[S].NT + 1);
+      FillL(Sx[S].Blk, Sx[S].NT * 16);
+      Sx[S].RIdx := 0; Sx[S].RCyc := 1;
+      Cc := XCmd(H, Sx[S].Desc Or 1, 0, 0, (16 Shl 10) Or (Sx[S].Dci Shl 16) Or (Dv[D].Slot Shl 24));
+      If RdL(Sx[S].Blk + K * 16) = 0 Then UsbStrWrite := E_TIMEOUT Else UsbStrWrite := E_XACT;
+    End;
+  End;
+  Busy := 0;
 End;
 
 { compteurs d'un flux (64 octets) }
@@ -4875,7 +5010,8 @@ Exports
   UsbStrRead Index 16 Name 'USBSTRREAD',
   UsbStrInfo Index 17 Name 'USBSTRINFO',
   UsbStrClose Index 18 Name 'USBSTRCLOSE',
-  UsbPoll Index 19 Name 'USBPOLL';
+  UsbPoll Index 19 Name 'USBPOLL',
+  UsbStrWrite Index 20 Name 'USBSTRWRITE';
 
 BEGIN
   NHost := 0; NPads := 0; OpenCnt := 0; Busy := 0; Opened := 0; BiosOwns := 0; TestMode := 0;

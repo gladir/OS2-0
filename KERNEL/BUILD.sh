@@ -421,6 +421,13 @@ echo "== Messagerie Telegram (OS2PC : APPS/TELEGRAM.PAS, MTProto 2.0, camera)"
 # Le meme source se compile aussi avec Free Pascal pour des essais sous Linux.
 echo "== Client Torrent (OS2PC : APPS/TORRENT.PAS, BitTorrent, magnet, trackers)"
 "$W/os2pc" -Q "$ROOT/APPS/TORRENT.PAS" "$W/cd/TORRENT.EXE"
+# Client SourceForge (dossier Outils reseau) : un seul source, APPS/SFCLIENT.PAS ;
+# projets Subversion de SourceForge (https://svn.code.sf.net/p/NOM/code) avec le
+# moteur de la commande SVN dans un fil de travail, copie de travail a cases a
+# cocher, differences en couleurs, API REST du site ; mot de passe jamais
+# enregistre. Plus de 755000 octets : compresse par MKZEXE (OS2Z)
+echo "== Client SourceForge (OS2PC : APPS/SFCLIENT.PAS, projets Subversion de SourceForge)"
+"$W/os2pc" -Q "$ROOT/APPS/SFCLIENT.PAS" "$W/cd/SFCLIENT.EXE"
 # Serveur Web (dossier Outils reseau) : un seul source, APPS/WEBSRV.PAS, pour
 # le serveur (WEBSRV /SERVICE : HTTP/1.1, HTTPS TLS 1.3, hotes virtuels,
 # moteurs PSP, ASP et PHP integres) et sa console de Presentation Manager dans le
@@ -487,6 +494,11 @@ echo "== SQL Developer (OS2PC : APPS/SQLDEV.PAS, PostgreSQL, MariaDB/MySQL, .MDF
 "$W/os2pc" -Q "$ROOT/APPS/SQLDEV.PAS" "$W/cd/SQLDEV.EXE"
 echo "== Virtualisation (OS2PC : APPS/VIRTUAL.PAS, machines de VirtualBox par AMD-V, Intel VT-x ou mode V86, KrnVirt du noyau)"
 "$W/os2pc" -Q "$ROOT/APPS/VIRTUAL.PAS" "$W/cd/VIRTUAL.EXE"
+# Emulateur PC (dossier Systeme OS2-Zero) : Virtualisation dont le processeur
+# (8086, 80386, Pentium Pro) est emule en Pascal (moteur de Pasdows95) au lieu
+# d'etre virtualise par KrnVirt : ni AMD-V ni VT-x, machines dans C:\EMULPC
+echo "== Emulateur PC (OS2PC : APPS/EMULPC.PAS, processeur 8086/80386 emule en Pascal)"
+"$W/os2pc" -Q "$ROOT/APPS/EMULPC.PAS" "$W/cd/EMULPC.EXE"
 # North Commander (dossier Systeme OS2-Zero) : gestionnaire de fichiers a deux
 # panneaux d'apres NC.PAS du depot NORTONCOMMANDER-0 ; touches de fonction en
 # bas, visualiseur ASCII et hexadecimal, editeur, menu utilisateur, NCD
@@ -726,6 +738,22 @@ Exemples CSHARP "$ROOT"/IMAGE/CSHARP/*.CS
 echo "== Ada Developer (OS2PC : APPS/ADADEV.PAS, EDI de ADAC.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/ADADEV.PAS" "$W/cd/ADADEV.EXE" > "$W/ADADEV.log" 2>&1 || { cat "$W/ADADEV.log"; exit 1; }
 Exemples ADA "$ROOT"/IMAGE/ADA/*.AD?
+# Dossier Developer Kit : MODULA2C (MODULA2C.PAS de la racine, compile par la
+# boucle des commandes), compilateur Modula-2 (PIM3/PIM4 et apports d'ISO) en un
+# seul fichier, d'apres les compilateurs Modula-2 du depot DEV-COOLS : il ecrit
+# lui-meme des executables LX pour OS/2 (cible par defaut), PE pour Windows et
+# MZ pour DOS, bibliotheques PIM et ISO integrees. Modula-2 Developer
+# (APPS/M2DEV.PAS) est son EDI : fenetres multiples (MDI), coloration Modula-2,
+# menus OS/2 ; il ne lance que MODULA2C.EXE (en asynchrone, progression par
+# memoire partagee \SHAREMEM\ZM2C.PRG). Exemples IMAGE/MODULA2 (.MOD, .DEF)
+# dans C:\MODULA2
+echo "== Modula-2 Developer (OS2PC : APPS/M2DEV.PAS, EDI de MODULA2C.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/M2DEV.PAS" "$W/cd/M2DEV.EXE" > "$W/M2DEV.log" 2>&1 || { cat "$W/M2DEV.log"; exit 1; }
+Exemples MODULA2 "$ROOT"/IMAGE/MODULA2/*.MOD "$ROOT"/IMAGE/MODULA2/*.DEF
+# Dossier Multimedia : Televiseur (TV.PAS de la racine, compile par la boucle
+# des commandes), syntoniseur TV de la cle USB Mygica A681B (par GAMEPAD.DLL) ;
+# sans cle, demonstration : flux ATSC IMAGE/TV/DEMO.TS dans C:\TV
+Exemples TV "$ROOT"/IMAGE/TV/*.TS
 # Dossier Developer Kit : SolderRun-BPM (APPS/SOLDERUN.PAS), editeur de
 # diagrammes de flux de donnees (DFD) hierarchiques, portage de SR.PAS du depot
 # CloneDRAW : barre de menus et menus surgissants de PM, fenetres de diagramme

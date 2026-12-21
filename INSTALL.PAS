@@ -8741,7 +8741,7 @@ Begin
           { Croque-Bonbons (labyrinthe), Dominos, Quilles, Maitre du code,
             Trappe de souris et Immopolis (proprietes immobilieres) }
           (U = 'PCMAN.EXE') Or (U = 'DOMINO.EXE') Or (U = 'BOWLING.EXE') Or (U = 'MASTERMD.EXE') Or
-          (U = 'MOUSETRP.EXE') Or (U = 'MONOPOLY.EXE') Or (U = 'FERME.EXE') Or (U = 'ZOO.EXE') Or (U = 'SMILINGS.EXE') Or (U = 'IMPERIUM.EXE') Or (U = 'WINTER.EXE') Or (U = 'VIVEO.EXE') Or (U = 'LORENZO.EXE') Or (U = 'SPACE.EXE') Or (U = 'APOCAL.EXE') Or
+          (U = 'MOUSETRP.EXE') Or (U = 'MONOPOLY.EXE') Or (U = 'FERME.EXE') Or (U = 'ZOO.EXE') Or (U = 'SMILINGS.EXE') Or (U = 'IMPERIUM.EXE') Or (U = 'WINTER.EXE') Or (U = 'VIVEO.EXE') Or (U = 'LORENZO.EXE') Or (U = 'SPACE.EXE') Or (U = 'APOCAL.EXE') Or (U = 'ZEROXDER.EXE') Or
           (U = 'ASTROMAN.EXE') Or (U = 'REVES.EXE') Or (U = 'CROSSGEN.EXE') Or (U = 'GSODOKU.EXE') Or (U = 'MAKEMAZE.EXE') Or (U = 'FRACTAL.EXE') Or
           { Test de conduite (simulateur de conduite, dossier Loisirs) }
           (U = 'VOITURE.EXE') Or
@@ -8768,6 +8768,8 @@ Begin
           (U = 'GRAVEUR.EXE') Or
           { Visionneuse video (VIDPLAY.PAS) ; ses exemples sont dans C:\VIDPLAY }
           (U = 'VIDPLAY.EXE') Or
+          { Televiseur (TV.PAS) : syntoniseur TV USB ; demonstration C:\TV\DEMO.TS }
+          (U = 'TV.EXE') Or
           (Pos('.MP3', U) > 0) Then Wanted := OptMM <> 0
   Else If (U = 'TCPIP32.DLL') Or (U = 'E1000.DLL') Or (U = 'PCNET.DLL') Or (U = 'ENA.DLL') Or (U = 'XENNET.DLL') Or (U = 'IFCONFIG.EXE') Or (U = 'PING.EXE') Or
           (U = 'HOST.EXE') Or (U = 'WGET.EXE') Or (U = 'IPCONFIG.EXE') Or (U = 'CURL.EXE') Or (U = 'OUTLINK.EXE') Or (U = 'SMB.IFS') Or (U = 'NET.EXE') Or
@@ -8783,12 +8785,16 @@ Begin
           (U = 'GOPHERCL.EXE') Or
           { Client Torrent (BitTorrent) }
           (U = 'TORRENT.EXE') Or
+          { Client SourceForge (APPS/SFCLIENT.PAS) : projets Subversion de SourceForge }
+          (U = 'SFCLIENT.EXE') Or
           { Messagerie Telegram (MTProto 2.0) et Configuration TCP/IP }
           (U = 'TELEGRAM.EXE') Or (U = 'TCPCFG.EXE') Or
           { Serveur de jeux (GNP/1) et GAMENET.DLL, son client pour les jeux en ligne }
           (U = 'GAMESRV.EXE') Or (U = 'GAMENET.DLL') Then
     Wanted := OptNet <> 0
   Else If (U = 'DEVMGR.EXE') Or (U = 'TASKMGR.EXE') Or (U = 'BROWSER.EXE') Or (U = 'VIRTUAL.EXE') Or (U = 'NC.EXE') Or
+          { dossier Systeme OS2-Zero : Emulateur PC (processeur 8086/80386 emule) }
+          (U = 'EMULPC.EXE') Or
           { dossier Systeme OS2-Zero : Outil de migration (image de disque, AWS, OCI) }
           (U = 'MIGTOOLS.EXE') Or
           { dossier Systeme OS2-Zero : Architecture (schemas techniques) }
@@ -8876,6 +8882,10 @@ Begin
             Developer (ADADEV) et les exemples .ADB/.ADS (C:\ADA) }
           (U = 'ADAC.EXE') Or (U = 'ADADEV.EXE') Or (Copy(U, Length(U) - 3, 4) = '.ADB') Or
           (Copy(U, Length(U) - 3, 4) = '.ADS') Or
+          { dossier Developer Kit : compilateur Modula-2 (MODULA2C), son EDI
+            Modula-2 Developer (M2DEV) et les exemples .MOD/.DEF (C:\MODULA2) }
+          (U = 'MODULA2C.EXE') Or (U = 'M2DEV.EXE') Or (Copy(U, Length(U) - 3, 4) = '.MOD') Or
+          (Copy(U, Length(U) - 3, 4) = '.DEF') Or
           { commandes du systeme de base portees du depot corail : archives
             (ARJ, LHICE, UNZIP), images de disquette (DISKPC, UNDISKPC), WC }
           (U = 'ARJ.EXE') Or (U = 'LHICE.EXE') Or (U = 'UNZIP.EXE') Or (U = 'DISKPC.EXE') Or

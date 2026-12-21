@@ -68,7 +68,8 @@
     l'image est reduite en hauteur pour que la barre de titre reste
     visible, sans perdre de ligne en PAL), plein ecran AMIGA /FS (VESA
     640 x 480 x 8, sinon VGA 16 couleurs ; Ctrl+Echap revient au
-    bureau), son par MDM.DLL (flux sans attente), manette par
+    bureau ; Workbench -> Quitter..., la commande Quit tapee dans
+    l'AmigaShell ou Alt+F4 terminent l'Amiga et sa session), son par MDM.DLL (flux sans attente), manette par
     GAMEPAD.DLL (port 2 de l'Amiga) ou pave numerique, mode /TEST
     (sortie sur COM1). L'emulation tourne dans un fil a part, cadencee
     a 50 ou 60 images par seconde.
@@ -21115,6 +21116,11 @@ Var
   WbEnts : PEntArr;
   WbAskOp, WbAskIc : LongInt;
   WbReqOp, WbReqIc : LongInt;
+  { demande de fin de l'Amiga (Workbench -> Quitter..., commande Quit tapee
+    dans l'AmigaShell, Alt+F4 en plein ecran) : le fil de l'emulateur la
+    voit apres l'instruction en cours et ferme la fenetre de PM ou termine
+    la session plein ecran (retour au bureau d'OS2-Zero) }
+  UserQuit : Boolean;
 
 Procedure ShellCmdWindow(Cmd : String; Wait : Boolean); Forward;
 Procedure PrefsLoad; Forward;
@@ -21918,7 +21924,7 @@ Begin
                 'M'#233'moire Fast libre : ' + IStr(AvailMemX(MEMF_FAST) Div 1024) + ' Ko');
           6 : Begin
                 WbReqOp := 1;
-                R0 := EasyOpen(WbScr, 'Workbench', 'Voulez-vous vraiment' + Chr(10) + 'quitter le Workbench ?', 'Oui|Non', WbApp, -1);
+                R0 := EasyOpen(WbScr, 'Workbench', 'Voulez-vous vraiment' + Chr(10) + 'quitter l''Amiga ?', 'Oui|Non', WbApp, -1);
               End;
         End;
     1 : Case It Of
@@ -22115,10 +22121,7 @@ Begin
       Begin
         R0 := Code;
         Case WbReqOp Of
-          1 : If R0 = 1 Then
-              Begin
-                If WbCloseReq Then ToolRun(40, '', '');
-              End;
+          1 : If R0 = 1 Then UserQuit := True;
           2 : If (R0 = 1) And (WbReqIc >= 0) And Ic[WbReqIc].Used Then WbDoDelete(WbReqIc);
         End;
         WbReqOp := 0;
@@ -22950,6 +22953,15 @@ Begin
            Exit;
          End;
     36 : Begin                                          { Quit }
+           { tapee dans le Shell (hors d'un script) : quitte l'Amiga ;
+             dans un script : fin du script avec son code de retour }
+           If (SkN[A] = 0) And (ShMode[A] = SM_CON) Then
+           Begin
+             ShellPut(A, 'Fin de l''Amiga...' + Chr(10));
+             UserQuit := True;
+             ShRc[A] := 0;
+             Exit;
+           End;
            Tokenize(Args);
            Rc := 0;
            If TokN > 0 Then Rc := SVal(Tok[0], 0);
@@ -29216,9 +29228,10 @@ Begin
   If Ch = $E0 Then Ch := 0;
   Ext := (Xt And $10000) <> 0;
   Down := ((Xt And $20000) = 0) And ((Xt And $60000) <> $60000);
-  If Down And Not FsMode And (Sc = $3E) And ((Xt And 8) <> 0) Then
+  If Down And (Sc = $3E) And ((Xt And 8) <> 0) Then
   Begin
-    PostQuit;
+    { Alt+F4 : ferme la fenetre ; en plein ecran, termine la session }
+    If FsMode Then UserQuit := True Else PostQuit;
     Exit;
   End;
   Am := PcToAmiga(Sc, Ext);
@@ -29401,7 +29414,17 @@ Begin
     Begin
       If DfInsert(DiskPath) Then DosListBuild Else DiskPath := '';
     End;
-    While Not EmuQuit And Not ResetWanted Do RunLine;
+    While Not EmuQuit And Not ResetWanted Do
+    Begin
+      RunLine;
+      If UserQuit Then
+      Begin
+        { Quitter : en plein ecran, la fin du fil termine FsRun (retour
+          au bureau) ; en fenetre, WM_CLOSE passe par PmShutdown }
+        UserQuit := False;
+        If FsMode Then EmuQuit := True Else PostQuit;
+      End;
+    End;
   End;
   If DfIn And DfDirty Then If DfSave Then ;
   SndStop;
@@ -29990,7 +30013,9 @@ Begin
   LAdd('programmes 68000 du tiroir Demos aussi). Le bouton droit de la souris ouvre les menus ');
   LAdd('de l''Amiga (Workbench, Fen'#136'tre, Ic'#147'nes, Outils).||');
   LAdd('System -> Shell ouvre l''AmigaShell (dir, list, cd, copy, type, info, version, asm...).||');
-  LAdd('AMIGA /FS : plein '#130'cran (Ctrl+Echap revient au bureau d''OS2-Zero).');
+  LAdd('AMIGA /FS : plein '#130'cran (Ctrl+Echap revient au bureau d''OS2-Zero).||');
+  LAdd('Quitter l''Amiga : Workbench -> Quitter..., la commande Quit tap'#130'e dans l''AmigaShell, ');
+  LAdd('ou Alt+F4 (en fen'#136'tre et en plein '#130'cran).');
   Dummy := LMsgBox('Utilisation', MB_OK Or MB_INFORMATION);
 End;
 
@@ -30951,6 +30976,7 @@ Begin
   Begin
     RunLine;
     If ResetWanted Then MachineBoot;
+    If UserQuit Then Begin ComOut('banc : Quitter demande'); BenchQuit := True; End;
   End;
   ComOut('fin du banc, trames ' + IStr(FrameNo));
 End.

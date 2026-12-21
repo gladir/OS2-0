@@ -482,6 +482,9 @@ B0CF5B	Прозорец Zero PowerSheller
 218498	Amiga на цял екран
 4C3B6C	Прозорец Atari ST
 86A3D4	Прозорец Amiga
+38EA10	Емулатор на PC
+6F0855	Телевизор
+259069	SourceForge клиент
 [LAUNCHPAD]
 247EAE	Обнови
 FFE849	Добави в LaunchPad

@@ -482,6 +482,9 @@ B0CF5B	Zero PowerSheller ونڈو
 218498	پوری اسکرین پر Amiga
 4C3B6C	Atari ST ونڈو
 86A3D4	Amiga ونڈو
+38EA10	پی سی ایمولیٹر
+6F0855	ٹیلی وژن
+259069	SourceForge کلائنٹ
 [LAUNCHPAD]
 247EAE	تازه کریں
 FFE849	LaunchPad میں شامل کریں

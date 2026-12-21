@@ -22,6 +22,8 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Zero Node.js : NPM, NPX et Zero Node.js Developer (nouveau)](#zero-nodejs--npm-npx-et-zero-nodejs-developer-nouveau)
 - [ADAC, compilateur Ada (ADAC.PAS)](#adac-compilateur-ada-adacpas)
 - [Ada Developer (APPS/ADADEV.PAS)](#ada-developer-appsadadevpas)
+- [MODULA2C, compilateur Modula-2 (MODULA2C.PAS)](#modula2c-compilateur-modula-2-modula2cpas)
+- [Modula-2 Developer (APPS/M2DEV.PAS)](#modula-2-developer-appsm2devpas)
 
 ## Test de charge (APPS/PMETER.PAS)
 
@@ -795,3 +797,64 @@ Le dossier <b>Developer Kit</b> contient <b>Ada Developer</b> (ADADEV.EXE, icôn
 <img width="640" height="480" alt="Ada Developer : ADAC.EXE introuvable" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_SANSADAC.png" />
 
 La fenêtre Messages montre le bilan d'ADAC puis celui de l'EDI (lignes, avertissements, durée, taille de l'exécutable). Limites : le corps créé par F12 ne traite que les sous-programmes du premier niveau du paquetage (pas les tâches ni les objets protégés) ; le retrait automatique est heuristique (une ligne à la fois).
+
+## MODULA2C, compilateur Modula-2 (MODULA2C.PAS)
+
+<b>MODULA2C</b> (MODULA2C.EXE, source [MODULA2C.PAS](https://github.com/gladir/OS2-0/blob/main/MODULA2C.PAS), un seul fichier compilé par OS2PC, sans <code>{$I}</code>) est un compilateur Modula-2 complet (PIM3/PIM4, avec des apports d'ISO), porté des compilateurs Modula-2 du dépôt DEV-COOLS (MOD2CW32, MODII86, GENIM2, RELMOD). Il écrit lui-même l'exécutable, sans assembleur ni éditeur de liens, pour trois cibles :
+
+<ul>
+<li><code>/T:OS2</code> (par défaut) : exécutable <b>LX</b> 32 bits qui n'importe que DOSCALLS.DLL ;</li>
+<li><code>/T:WIN</code> : exécutable <b>PE</b> console Win32 (KERNEL32) ;</li>
+<li><code>/T:DOS</code> : exécutable <b>MZ</b> 8086 pour MS-DOS (session DOS d'OS2-Zero).</li>
+</ul>
+
+<code>MODULA2C [options] fichier.mod [autres.def/.mod]</code>. Les modules importés sont cherchés (Nom.DEF puis Nom.MOD, aussi en 8.3) dans le répertoire du source, puis dans les répertoires <code>/I:</code> (répétable, ou <code>A;B</code>), et compilés automatiquement ; un module de définition ou d'implémentation donné seul est vérifié. Options : <code>/O:</code> exécutable produit, <code>/SYNTAX</code>, <code>/ERRLIMIT:n</code>, <code>/FULLPATHS</code>, <code>/NOLOGO</code>, <code>/NOWARN</code>, <code>/NOCHECKS</code>, <code>/STACK:</code>, <code>/V</code>, <code>/TIME</code>, <code>/PRG</code> (progression dans <code>\SHAREMEM\ZM2C.PRG</code>, pour Modula-2 Developer), <code>/?</code> ou <code>/H</code>. Messages <code>fichier.mod(ligne,colonne): erreur: ...</code> (ou <code>avertissement</code>), puis le bilan « Compilation réussie / échouée » ; codes de sortie 0, 1 et 2.
+
+<ul>
+<li><b>Langage</b> : modules programme, de définition et d'implémentation, modules locaux (EXPORT [QUALIFIED]), types opaques ; tous les types de base (SHORT/LONG compris), énumérations, intervalles, ensembles jusqu'à 256 éléments, BITSET ; tableaux à plusieurs dimensions, tableaux ouverts, articles à variantes, pointeurs, types procédure ; procédures emboîtées, WITH, CASE, FOR ... BY, LOOP/EXIT ; procédures standard et SYSTEM (ADR, CAST, TSIZE, SHIFT/ROTATE, NEWPROCESS/TRANSFER) ; fonctions qui rendent un article ou un tableau (ISO) ; <code>EXTERNAL [STDCALL|CDECL] 'DLL.Fonction'</code>.</li>
+<li><b>Bibliothèques intégrées</b> (pour les trois cibles) : SYSTEM, Storage, InOut, RealInOut, Terminal, Strings, MathLib0, MathLib, NumberIO, Conversions, FileSystem, Args, SysClock, et les modules ISO STextIO, SWholeIO, SRealIO, SLongIO, SIOResult, IOConsts, ConvTypes, WholeStr, RealStr, LongStr, RealMath, LongMath.</li>
+<li><b>Contrôles à l'exécution</b> : indices, intervalles, NIL, CASE sans branche, débordements, division par zéro, fonction sans RETURN, pile ; le message donne le fichier et la ligne (<code>/NOCHECKS</code> les retire).</li>
+<li><b>Pas encore fournis</b> : IOTRANSFER et LISTEN, tableaux ouverts à plusieurs dimensions, constructeurs de tableaux et d'articles, exceptions et FINALLY d'ISO, COMPLEX, modules TextIO, StdChans et LongIO.</li>
+<li><b>Exemples</b> dans <code>C:\MODULA2</code> : BONJOUR, PILES (.DEF et .MOD, type opaque), NPI (calculatrice qui importe Piles), TRI, ENSEMBLE, REINES, HANOI, REELS, FICHIER, COROUT, ISOIO, FIGURES, ERREURS (erreurs de compilation voulues), EXECERR (erreur d'exécution voulue).</li>
+</ul>
+
+Essais dans QEMU : les 12 exemples exécutables se compilent et donnent les sorties attendues (REINES : 92 solutions ; COROUT : somme des carrés 385 ; NPI : « 3 4 + 5 * -> 35 »...), ainsi que des programmes /T:WIN et /T:DOS.
+
+<img width="640" height="480" alt="MODULA2C : aide" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MODULA2C_AIDE.png" />
+<img width="640" height="480" alt="MODULA2C : compilation et exécution de BONJOUR" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MODULA2C_BONJOUR.png" />
+<img width="640" height="480" alt="MODULA2C : erreurs de compilation" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MODULA2C_ERREURS.png" />
+<img width="640" height="480" alt="MODULA2C : erreur d'exécution avec le fichier et la ligne" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MODULA2C_EXECERR.png" />
+<img width="640" height="480" alt="MODULA2C : nombres réels" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MODULA2C_REELS.png" />
+<img width="640" height="480" alt="MODULA2C : programme Windows (/T:WIN)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MODULA2C_WIN.png" />
+<img width="640" height="480" alt="MODULA2C : programme MS-DOS (/T:DOS)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MODULA2C_DOS.png" />
+
+## Modula-2 Developer (APPS/M2DEV.PAS)
+
+Le dossier <b>Developer Kit</b> contient <b>Modula-2 Developer</b> (M2DEV.EXE, source [APPS/M2DEV.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/M2DEV.PAS), icône d'une fenêtre d'éditeur et d'une plaque vert foncé marquée « M2 »), l'environnement de développement du langage Modula-2 d'OS2-Zero, aux menus d'OS/2 (Fichier, Édition, Recherche, Projet, Compiler, Exécuter, Outils, Fenêtre, Aide). Tout l'EDI est dans ce fichier ; pour compiler, il n'appelle que <b>MODULA2C.EXE</b> (cherché dans les Options, à côté de M2DEV.EXE, dans <code>C:\</code> puis dans le PATH), lancé en arrière-plan : le bureau reste disponible, une boîte non modale montre l'étape, la ligne, les erreurs et les avertissements.
+
+<ul>
+<li><b>Fenêtres multiples (MDI)</b> à la façon d'OS/2 : Cascade, Mosaïque, Suivante (F6), Liste (Alt+0), fenêtre Messages.</li>
+<li><b>Coloration du Modula-2</b>, sensible à la casse comme le langage : mots réservés (en MAJUSCULES seulement), identificateurs standard et modules de la bibliothèque, chaînes, nombres (0FFH, 17B, 41C, réels), commentaires <code>(* ... *)</code> imbriqués et sur plusieurs lignes, pragmas <code>&lt;* ... *&gt;</code>.</li>
+<li><b>Retrait automatique</b> : un niveau de plus après THEN, DO, OF, BEGIN, LOOP, REPEAT, RECORD, VAR..., recul immédiat de END, ELSE, ELSIF, UNTIL ; tabulation de 2 espaces ; Commenter / Décommenter (Ctrl+K, Ctrl+U).</li>
+<li><b>Définition et implémentation</b> : F12 passe de X.DEF à X.MOD et inversement ; si X.MOD n'existe pas, l'EDI crée l'IMPLEMENTATION MODULE à partir du DEFINITION MODULE (importations, types opaques réalisés par un pointeur, une procédure vide par en-tête).</li>
+<li><b>Compiler</b> (F9) compile le module principal pour la cible choisie (Projet → Cible : OS/2 LX, Windows PE ou DOS MZ) ; Maj+F9 vérifie la syntaxe ; <b>Compiler tout</b> vérifie les modules de définition et d'implémentation ouverts puis compile les programmes, avec un bilan. Les erreurs vont dans la fenêtre <b>Messages</b> et les lignes fautives sont marquées en rouge ; double-clic ou Entrée sur un message : le fichier s'ouvre à la ligne et à la colonne ; F8 / Maj+F8 : erreur suivante / précédente.</li>
+<li><b>Exécuter</b> (Ctrl+F9) lance le programme produit dans une fenêtre, avec une pause à la fin.</li>
+<li>Projets <code>.M2P</code>, 8 modèles, aide du langage, de la bibliothèque (celle que fournit réellement MODULA2C), des procédures standard et des options de MODULA2C ; réglages dans <code>M2DEV.INI</code> ; <code>M2DEV /TEST</code> fait 57 essais (sortie sur COM1). Lancé sans fichier, Modula-2 Developer se place dans <code>C:\MODULA2</code>, où sont les exemples. Si MODULA2C.EXE manque, la fenêtre Messages dit où il a été cherché.</li>
+</ul>
+
+Essais dans QEMU avec le vrai MODULA2C : BONJOUR.MOD compilé (F9) puis exécuté (Ctrl+F9) ; ERREURS.MOD donne ses 5 erreurs, marquées dans l'éditeur ; Compiler tout sur PILES.DEF, BONJOUR.MOD, ERREURS.MOD et NPI.MOD (qui importe Piles) : 4 fichiers, 5 erreurs, 2,9 s.
+
+<img width="640" height="480" alt="L'objet Modula-2 Developer dans le dossier Developer Kit" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/M2DEV_DOSSIER.png" />
+<img width="640" height="480" alt="Modula-2 Developer : BONJOUR.MOD compilé par MODULA2C" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/M2DEV_COMPILATION.png" />
+<img width="640" height="480" alt="Modula-2 Developer : BONJOUR.EXE exécuté par Ctrl+F9" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/M2DEV_EXECUTER.png" />
+<img width="640" height="480" alt="Modula-2 Developer : erreurs de ERREURS.MOD dans la fenêtre Messages" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/M2DEV_ERREURS.png" />
+<img width="640" height="480" alt="Modula-2 Developer : Compiler tout" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/M2DEV_COMPILER_TOUT.png" />
+<img width="640" height="480" alt="Modula-2 Developer : implémentation PILES.MOD créée à partir de la définition (F12)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/M2DEV_IMPLEMENTATION.png" />
+<img width="640" height="480" alt="Modula-2 Developer : retrait automatique" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/M2DEV_RETRAIT.png" />
+<img width="640" height="480" alt="Modula-2 Developer : menu Fenêtre" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/M2DEV_MENU_FENETRE.png" />
+<img width="640" height="480" alt="Modula-2 Developer : boîte Ouvrir dans C:\MODULA2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/M2DEV_OUVRIR.png" />
+<img width="640" height="480" alt="Modula-2 Developer : modèles de nouveau fichier" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/M2DEV_MODELES.png" />
+<img width="640" height="480" alt="Modula-2 Developer : Options du compilateur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/M2DEV_OPTIONS.png" />
+<img width="640" height="480" alt="Modula-2 Developer : aide sur le langage" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/M2DEV_AIDE.png" />
+<img width="640" height="480" alt="Modula-2 Developer : À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/M2DEV_APROPOS.png" />
+<img width="640" height="480" alt="Modula-2 Developer : MODULA2C.EXE introuvable" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/M2DEV_SANSM2C.png" />

@@ -479,6 +479,9 @@ B0CF5B	Finestra Zero PowerSheller
 218498	Amiga a pantalla completa
 4C3B6C	Finestra Atari ST
 86A3D4	Finestra Amiga
+38EA10	Emulador de PC
+6F0855	Televisor
+259069	Client SourceForge
 [LAUNCHPAD]
 247EAE	Actualitza
 FFE849	Afegeix al LaunchPad

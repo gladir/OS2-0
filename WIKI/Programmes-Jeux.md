@@ -18,6 +18,7 @@ Le dossier **Jeux** du bureau contient les jeux d'OS2-Zero : des réalisations o
 - [ZeroSpace (SPACE.EXE)](#zerospace-spaceexe)
 - [L'Apocalypse des Smilings (APOCAL.EXE)](#lapocalypse-des-smilings-apocalexe)
 - [Hockey - La ligne nationale de l'Arctique (HOCKEY.EXE) (nouveau)](#hockey---la-ligne-nationale-de-larctique-hockeyexe-nouveau)
+- [Zeroxder (ZEROXDER.EXE)](#zeroxder-zeroxderexe)
 - [Globule blanc, GAMERS.DLL et Statistiques de jeu](#globule-blanc-gamersdll-et-statistiques-de-jeu)
 
 ## Le dossier Jeux
@@ -850,6 +851,29 @@ Les chaînes d'OS2PC font au plus 255 caractères : les règles des jeux et plus
 <img width="640" height="480" alt="OS2-Zero : Hockey, records de la ligue" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HOCKEY_RECORDS.png" />
 <img width="640" height="480" alt="OS2-Zero : Hockey en ligne, vu de l'hôte" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HOCKEY_LIGNE1.png" />
 <img width="640" height="480" alt="OS2-Zero : Hockey en ligne, vu de l'invité" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HOCKEY_LIGNE2.png" />
+
+## Zeroxder (ZEROXDER.EXE)
+
+Zeroxder (`ZEROXDER.EXE`, source [ZEROXDER.PAS](https://github.com/gladir/OS2-0/blob/main/ZEROXDER.PAS)) est un jeu d'action à défilement dans le Monde interdit : une terre enveloppée de mystère, avec 16 régions à explorer, des cavernes de basalte aux vastes cales de chargement, jusqu'au Noyau et son Gardien. On pilote le Zeroxder ZX-1, hyper transformeur Robot-Jet à double armure, armé de lasers à recherche de chaleur. Il n'en existe qu'un : si l'énergie tombe à zéro, la mission est terminée.
+
+<ul>
+<li><b>Robot</b> : marche, saute, tombe ; son laser vise seul l'ennemi le plus proche ; sans cible, il tire droit et casse les portes fragiles ; lui seul ramasse les capsules d'énergie.</li>
+<li><b>Avion</b> : vole dans les huit directions et tire devant lui ; plus fragile, il passe seul les puits trop hauts et les conduits d'une case.</li>
+<li><b>Énergie, bouclier, ENMAX</b> : le tir et le bouclier (10 unités, 9 secondes) consomment de l'énergie, les ennemis détruits en rendent ; ENMAX augmente avec chaque Sentinelle et chaque région terminée.</li>
+<li><b>Commandes</b> : flèches (marcher, sauter, diriger l'avion), Espace ou T (transformation), Ctrl ou Maj (laser), B (bouclier), Entrée ou P (pause), F2, F1 ; manette par GAMEPAD.DLL (A saut, B laser, X transformation, Y bouclier, Menu pause).</li>
+<li><b>Menus</b> : Partie, Options (son, vitesse, région de départ), Manette, Aide (règles, commandes, le Monde interdit). Meilleurs scores et options dans <code>ZEROXDER.INI</code>. Paramètres : <code>/REGION:n</code>, <code>/DEMO</code>, <code>/NOSOUND</code>, <code>/TEST</code> (le pilote automatique traverse les 16 régions, résultat sur COM1).</li>
+</ul>
+
+Les dessins, la police « ordinateur », les ennemis, les régions et les sons sont propres à Zeroxder. L'image est dessinée en 256 couleurs, convertie en 24 bits par une petite boucle en assembleur et copiée en un seul `GpiDrawBits`.
+
+<img width="640" height="480" alt="Zeroxder : écran titre" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROXDER_TITRE.png" />
+<img width="640" height="480" alt="Zeroxder : le robot et son laser à recherche de chaleur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROXDER_ROBOT.png" />
+<img width="640" height="480" alt="Zeroxder : l'avion" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROXDER_AVION.png" />
+<img width="640" height="480" alt="Zeroxder : région 6, Serres mortes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROXDER_SERRES.png" />
+<img width="640" height="480" alt="Zeroxder : région 11, La ruche" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROXDER_RUCHE.png" />
+<img width="640" height="480" alt="Zeroxder : menu Options, région de départ" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROXDER_MENU.png" />
+<img width="640" height="480" alt="Zeroxder : fin de mission" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROXDER_FIN.png" />
+<img width="640" height="480" alt="Zeroxder dans le dossier Jeux" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROXDER_DOSSIER.png" />
 
 ## Globule blanc, GAMERS.DLL et Statistiques de jeu
 

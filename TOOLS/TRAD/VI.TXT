@@ -482,6 +482,9 @@ B0CF5B	Cửa sổ Zero PowerSheller
 218498	Amiga toàn màn hình
 4C3B6C	Cửa sổ Atari ST
 86A3D4	Cửa sổ Amiga
+38EA10	Trình giả lập PC
+6F0855	Ti vi
+259069	Trình khách SourceForge
 [LAUNCHPAD]
 247EAE	Làm tươi
 FFE849	Thêm vào LaunchPad

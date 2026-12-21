@@ -484,6 +484,9 @@ B0CF5B	หน้าต่าง Zero PowerSheller
 218498	Amiga เต็มจอ
 4C3B6C	หน้าต่าง Atari ST
 86A3D4	หน้าต่าง Amiga
+38EA10	โปรแกรมจำลองพีซี
+6F0855	โทรทัศน์
+259069	ไคลเอนต์ SourceForge
 [LAUNCHPAD]
 247EAE	รีเฟรช
 FFE849	เพิ่มลงใน LaunchPad
