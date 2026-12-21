@@ -208,6 +208,7 @@ DB5D6D	Thợ săn tĩnh mạch
 6763BD	Tạo ~lối tắt
 A42411	Kẻ ăn kẹo
 0FF037	Nấu ăn
+55D5BE	Đám cưới
 296DA9	Lục lam
 CF18F1	Lục lam đậm
 847939	DOS toàn màn hình

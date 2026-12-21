@@ -1,4 +1,4 @@
-Le dossier **Loisirs** du bureau regroupe des applications de divertissement et de création : astromancie, rêves, générateurs de mots croisés, de Sodoku, de labyrinthes et de fractales, test de conduite, simulateur de vol et livre de recettes de cuisine (Cuisiner).
+Le dossier **Loisirs** du bureau regroupe des applications de divertissement et de création : astromancie, rêves, générateurs de mots croisés, de Sodoku, de labyrinthes et de fractales, test de conduite, simulateur de vol, livre de recettes de cuisine (Cuisiner) et planificateur de mariage (Mariage).
 
 **Sur cette page :**
 
@@ -11,6 +11,7 @@ Le dossier **Loisirs** du bureau regroupe des applications de divertissement et 
 - [Loisirs : Flight, simulateur de vol (APPS/FLIGHT.PAS)](#loisirs--flight-simulateur-de-vol-appsflightpas)
 - [Loisirs : Cuisiner (APPS/CUISINE.PAS)](#loisirs--cuisiner-appscuisinepas)
   - [Nouveau : la recette « Pâté à la viande »](#nouveau--la-recette--pâté-à-la-viande-)
+- [Loisirs : Mariage (APPS/MARIAGE.PAS)](#loisirs--mariage-appsmariagepas)
 
 ## Loisirs : Astromancie (APPS/ASTROMAN.PAS) et Onirologie (APPS/REVES.PAS)
 
@@ -364,3 +365,63 @@ Le pâté à la viande est aussi dans la <b>liste d'épicerie</b> (section Recet
 </table>
 
 Essai dans QEMU (640 × 480) : ouverture par <code>/PAGE:13</code>, par le sommaire, par le lien de l'accueil et par le menu Affichage (coche sur l'article), défilement de toute la page et affichage des sept vignettes, quantités x2, lien de la minuterie (45:00), durée courante de la minuterie, liste d'épicerie avec le pâté coché ; les autres pages (accueil, sauces, ingrédients) sont inchangées.
+
+## Loisirs : Mariage (APPS/MARIAGE.PAS)
+
+
+<b>Mariage</b> (MARIAGE.EXE, icône de deux alliances d'or entrelacées avec un diamant et un petit cœur) est le planificateur de mariage du dossier <b>Loisirs</b>. Il ne s'arrête pas aux noms des mariés : il suit <b>toutes les étapes</b> de la préparation d'un mariage, de l'annonce des fiançailles aux remerciements, avec le statut de chacune (<b>non commencée</b>, <b>en cours</b>, <b>complétée</b> ou sans objet), et prend en charge la cérémonie (religieuse, civile, laïque), les faire-part, les tenues, le repas et la réception, les invités, le budget, les prestataires, le jour J et la lune de miel. Tout le programme est un seul fichier source, <code>APPS/MARIAGE.PAS</code> (environ 8 000 lignes).
+
+<img width="640" height="480" alt="OS2-Zero : Mariage, le tableau de bord du plan d'exemple (compte à rebours, cérémonie, progression, prochaines échéances)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MARIAGE.png" />
+
+<ul>
+	<li><b>La fenêtre</b> a le look &amp; feel d'OS/2 Warp 3 : barre de menus avec mnémoniques (<b>Fichier</b>, <b>Édition</b>, <b>Affichage</b>, <b>Étape</b>, <b>Outils</b>, <b>Aide</b>), à gauche un <b>sommaire en arbre</b> avec une icône par section (Tableau de bord, Les mariés, Cérémonie, Étapes et ses dix périodes, Faire-part, Tenues, Repas et réception, Invités, Budget, Prestataires, Jour J, Lune de miel, Après le mariage), à droite la page avec une bande d'outils grise (boutons, listes déroulantes, zone de recherche), une fiche de l'élément choisi sous les listes et une barre d'état (élément choisi, « Progression nn % », jours restants et date, Modifié ou Enregistré).</li>
+	<li><b>Tableau de bord</b> : noms des mariés, compte à rebours en grands chiffres (jours restants d'après la date du système), date et heure, cérémonie et réception, progression des étapes (barre et nombre par statut), étapes en retard, prochaines échéances, invités et budget, avec des liens vers chaque section.</li>
+	<li><b>Étapes</b> : une liste type de plus de cent étapes réparties en dix périodes (12 mois et plus avant, 9 à 12 mois, 6 à 9 mois, 4 à 6 mois, 2 à 4 mois, 1 à 2 mois, 2 à 4 semaines, la dernière semaine, le jour J, après) et douze catégories (cérémonie, réception, repas, invités, faire-part, tenues, prestataires, budget, administratif, lune de miel...). Chaque étape a son échéance (calculée à partir de la date du mariage, ou fixée à la main), une description, une note et son <b>statut</b>, montré par une <b>pastille de couleur</b> dans la liste et dans le sommaire : gris (non commencée), jaune (en cours), vert avec crochet (complétée), cercle vide barré (sans objet) et rouge « ! » quand l'échéance est passée. Le sommaire donne la progression de chaque période (« 7/10 »).</li>
+	<li><b>Se promener dans la liste</b> : flèches, Pg. préc., Pg. suiv., Début et Fin dans la liste, Gauche et Droite pour passer à l'élément voisin du sommaire, boutons &lt; et &gt; (étape précédente et suivante), molette de la souris ; filtres par statut (dont « En retard ») et par catégorie, recherche de texte, une page par période. <b>Espace</b> (ou un clic sur la pastille) fait avancer le statut, les boutons <b>Non commencée</b>, <b>En cours</b> et <b>Complétée</b> (ou le menu Étape) le fixent, <b>Entrée</b> ou un double-clic ouvre la <b>fiche de l'étape</b> (titre, période, catégorie, échéance, statut en boutons radio, note, description) ; Inser ajoute une étape personnelle, Suppr la supprime (avec confirmation).</li>
+	<li><b>Les mariés</b> : les deux personnes (pas seulement « époux » et « épouse » : le rôle de chacun se choisit, Mariée, Marié ou Conjoint(e)), coordonnées, parents, jusqu'à quatre témoins, date et heure du mariage, thème, couleurs, nombre d'invités visé et budget total.</li>
+	<li><b>Cérémonie</b> : onze types (religieuse : église catholique, protestante, orthodoxe, synagogue, mosquée, autre ; civile : palais de justice, mairie, célébrant désigné ; laïque ; civile et religieuse), lieu, adresse, officiant, heure, durée, publication des bans, alliances, <b>documents requis</b> selon le type (cases à cocher), déroulement (entrée, lectures, vœux, échange des alliances, signature du registre, sortie), musique et lectures. Les étapes propres à un type de cérémonie ne paraissent que pour ce type (« Rencontrer le prêtre ou le ministre du culte », « Commencer la préparation au mariage », « Publier les bans à la paroisse » pour une cérémonie religieuse, « Réserver la date au palais de justice » pour une cérémonie civile...).</li>
+	<li><b>Faire-part</b> : trois cartes (faire-part, « Réservez la date », remerciements) et cinq modèles dessinés (Classique, Élégant, Champêtre, Moderne, Romantique). Le texte est <b>composé à partir du plan</b> (parents, noms des mariés, date et heure écrites en toutes lettres, lieu de la cérémonie avec la bonne préposition, réception, date limite de réponse), modifiable ligne par ligne (Texte..., « Recomposer » revient au texte automatique) ; l'aperçu est dessiné à l'écran et Outils → Exporter le faire-part écrit le texte dans un fichier. L'envoi est suivi invité par invité.</li>
+	<li><b>Tenues</b> : les articles de chacun des mariés (robe, voile, chaussures, bijoux, coiffure, maquillage, bouquet ; habit, cravate, boutonnière...) et du cortège, avec la boutique, le prix, deux essayages, les retouches, la date de cueillette et le statut (« 5 prêt(s) sur 15 article(s) »).</li>
+	<li><b>Repas et réception</b> : salle (capacité, prix), traiteur, type de service, menu en dix services (cocktail, entrée, potage, trois plats au choix dont un végétarien, dessert, gâteau de noces, vins, repas des enfants), couverts calculés depuis les invités confirmés, coût estimé, restrictions alimentaires, <b>plan de tables</b> (tables nommées, places, « Placer les invités » qui ajoute des tables au besoin).</li>
+	<li><b>Invités</b> : nom, côté, groupe, adresse, adultes et enfants, faire-part envoyés, réponse (en attente, confirmé, refusé), choix du plat, restriction, table ; sept filtres, cinq tris, recherche et totaux (invitations, personnes, confirmés).</li>
+	<li><b>Budget</b> : treize postes avec montant prévu, réel, versé et reste à payer, au cent près (« 1 234,56 $ »), barre par rapport au budget total et dépassement en rouge. <b>Prestataires</b> : photographe, vidéaste, fleuriste, DJ ou musiciens, pâtissier, coiffure et maquillage, transport... avec contact, prix, acompte, contrat et statut (non contacté, devis, réservé).</li>
+	<li><b>Jour J</b> (horaire de la journée, modifiable), <b>Lune de miel</b> (voyage et préparatifs à cocher) et <b>Après le mariage</b> (remerciements suivis, conseils).</li>
+	<li><b>Fichier</b> : le plan est un fichier texte <b>.MAR</b> (sections <code>[Mariage]</code>, <code>[Personne]</code>, <code>[Ceremonie]</code>, <code>[Etape]</code>, <code>[Invite]</code>, <code>[Depense]</code>, <code>[Prestataire]</code>, <code>[Tenue]</code>, <code>[Reception]</code>, <code>[Horaire]</code>, <code>[FairePart]</code>... de lignes <code>Cle=Valeur</code>), MARIAGE.MAR par défaut dans le répertoire du programme (D:\MARIAGE.MAR si l'écriture y est refusée). Au premier lancement, le plan est vide mais déjà rempli des étapes, des postes du budget, des tenues et de l'horaire types. Fichier → Nouveau plan, Ouvrir..., Plan d'exemple, Enregistrer, Enregistrer sous..., <b>Exporter le plan</b> (tout le plan dans un fichier texte lisible), Enregistrer la page ; l'enregistrement est proposé avant de quitter. Édition → Copier la page ; Aide → Utilisation (F1) et À propos.</li>
+</ul>
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MARIAGE_ETAPES.png" width="400" alt="Mariage : la liste des étapes par période avec les pastilles de statut"><br><i>Étapes de 6 à 9 mois avant : pastilles de statut et fiche</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MARIAGE_FICHE.png" width="400" alt="Mariage : la fiche d'une étape"><br><i>Fiche de l'étape : période, catégorie, échéance, statut, note</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MARIAGE_CEREMONIE.png" width="400" alt="Mariage : la cérémonie religieuse et ses documents requis"><br><i>Cérémonie religieuse : lieu, officiant, bans, documents</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MARIAGE_FAIREPART.png" width="400" alt="Mariage : le faire-part, modèle Champêtre"><br><i>Faire-part, modèle Champêtre (date en toutes lettres)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MARIAGE_FAIREPART2.png" width="400" alt="Mariage : le faire-part, modèle Élégant"><br><i>Le même faire-part, modèle Élégant</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MARIAGE_TENUES.png" width="400" alt="Mariage : les tenues de la mariée"><br><i>Tenues : articles, statut, prix, essayages</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MARIAGE_REPAS.png" width="400" alt="Mariage : le repas et la réception"><br><i>Repas et réception : couverts, coût estimé, menu</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MARIAGE_INVITES.png" width="400" alt="Mariage : la liste des invités"><br><i>Invités : réponses, personnes, envois, tables</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MARIAGE_BUDGET.png" width="400" alt="Mariage : le budget par poste"><br><i>Budget : prévu, réel, reste, dépassement en rouge</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MARIAGE_JOURJ.png" width="400" alt="Mariage : l'horaire du jour J"><br><i>Horaire du jour J</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MARIAGE_MENU.png" width="400" alt="Mariage : le menu Étape déroulé"><br><i>Menu Étape : statuts, navigation, filtres</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MARIAGE_NOUVEAU.png" width="400" alt="Mariage : un nouveau plan déjà rempli des étapes types"><br><i>Nouveau plan : 94 étapes types déjà prêtes</i></td>
+	</tr>
+</table>
+
+En paramètres : <code>MARIAGE [fichier.MAR] [/PAGE:n] [/EXEMPLE] [/TEST]</code>. <code>/PAGE:n</code> ouvre la page n (0 tableau de bord, 1 mariés, 2 cérémonie, 3 étapes, 4 faire-part, 5 tenues, 6 repas, 7 invités, 8 budget, 9 prestataires, 10 jour J, 11 lune de miel, 12 après) ; <code>/EXEMPLE</code> ouvre le plan d'exemple (fictif : Isabelle Tremblay et Marc-Antoine Gagnon, samedi 19 juin 2027) ; <code>/TEST</code> fait 23 essais sans fenêtre, avec le résultat sur COM1 (dates et jours de la semaine, date et heure en toutes lettres, échéances, pourcentages, montants et totaux du budget en cents, faire-part, écriture puis relecture d'un fichier .MAR identique à l'octet près).
+
+En <b>16 couleurs</b> (<code>SET PMRESOLUTION=640x480x4</code>), la fenêtre n'utilise que les couleurs du VGA :
+
+<img width="640" height="480" alt="OS2-Zero : Mariage en 16 couleurs" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MARIAGE_16COULEURS.png" />
+
+Essai dans QEMU (640 × 480, couleurs directes et 16 couleurs) : <code>/TEST</code> (23 essais réussis), toutes les pages, la promenade dans les étapes au clavier et à la souris, le changement de statut (Espace, boutons, menu Étape ; pastille du sommaire, fraction de la période et progression mises à jour), la fiche d'une étape, une étape ajoutée puis supprimée, un invité et une dépense ajoutés, les cinq modèles et les trois cartes du faire-part, le changement de type de cérémonie, le placement des invités, Enregistrer sous puis relance du programme (plan relu), Exporter le plan (D:\PLAN.TXT), la demande d'enregistrement en quittant et le lancement par l'objet du dossier Loisirs (nouveau plan de 94 étapes). Les boîtes des prestataires, de la lune de miel et de la musique, Copier la page et Exporter le faire-part n'ont pas été essayés.
+
+<img width="640" height="480" alt="Le dossier Loisirs du bureau avec Mariage (icône de deux alliances)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MARIAGE_LOISIRS.png" />
