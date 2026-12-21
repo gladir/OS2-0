@@ -169,6 +169,7 @@ FBF1EC	Koyu mavi
 C3DBF2	Masaüstü
 23A596	Hesap makinesi
 283F69	Takvim
+2D8F05	Adres Defteri
 68B224	Kamera
 9459D6	Kanada
 B1C7CF	Yetenekler
@@ -478,7 +479,9 @@ CE79F9	Tam ekran Zero PowerSheller
 B0CF5B	Zero PowerSheller penceresi
 355AD3	A: sürücüsünden DOS
 84E2FE	Tam ekran Atari ST
+218498	Tam ekran Amiga
 4C3B6C	Atari ST penceresi
+86A3D4	Amiga penceresi
 [LAUNCHPAD]
 247EAE	Yenile
 FFE849	LaunchPad'e ekle

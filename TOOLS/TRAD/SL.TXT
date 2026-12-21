@@ -169,6 +169,7 @@ FBF1EC	Temnomodra
 C3DBF2	Namizje
 23A596	Kalkulator
 283F69	Koledar
+2D8F05	Imenik
 68B224	Kamera
 9459D6	Kanada
 B1C7CF	Zmožnosti
@@ -478,7 +479,9 @@ CE79F9	Zero PowerSheller čez cel zaslon
 B0CF5B	Okno Zero PowerSheller
 355AD3	DOS z A:
 84E2FE	Atari ST čez cel zaslon
+218498	Amiga čez cel zaslon
 4C3B6C	Okno Atari ST
+86A3D4	Okno Amiga
 [LAUNCHPAD]
 247EAE	Osveži
 FFE849	Dodaj v LaunchPad

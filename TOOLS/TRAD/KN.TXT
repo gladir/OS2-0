@@ -169,6 +169,7 @@ FBF1EC	ಕಡು ನೀಲಿ
 C3DBF2	ಡೆಸ್ಕ್‌ಟಾಪ್
 23A596	ಗಣಕಯಂತ್ರ
 283F69	ಪಂಚಾಂಗ
+2D8F05	ವಿಳಾಸ ಪುಸ್ತಕ
 68B224	ಕ್ಯಾಮೆರಾ
 9459D6	ಕೆನಡಾ
 B1C7CF	ಸಾಮರ್ಥ್ಯಗಳು
@@ -478,7 +479,9 @@ CE79F9	ಪೂರ್ಣ ಪರದೆ Zero PowerSheller
 B0CF5B	Zero PowerSheller ಕಿಟಕಿ
 355AD3	A: ನಿಂದ DOS
 84E2FE	ಪೂರ್ಣ ಪರದೆ Atari ST
+218498	ಪೂರ್ಣ ಪರದೆ Amiga
 4C3B6C	Atari ST ಕಿಟಕಿ
+86A3D4	Amiga ಕಿಟಕಿ
 [LAUNCHPAD]
 247EAE	ನವೀಕರಿಸು
 FFE849	LaunchPad ಗೆ ಸೇರಿಸು

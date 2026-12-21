@@ -72,7 +72,9 @@
   Affichage, Options) : fenetres de repertoires, icones, copie et
   deplacement par glisser-deposer, Nouveau dossier, Montrer infos,
   Formater, Installer une application, Installer un lecteur, Preferences,
-  Enregistrer le Bureau (DESKTOP.INF), corbeille, imprimer l'ecran.
+  Enregistrer le Bureau (DESKTOP.INF), corbeille, imprimer l'ecran,
+  icone Personal Pascal (ouvre C:\PASCAL.PRG ; un .PAS depose dessus
+  s'ouvre dans l'IDE).
 
   OSS Personal Pascal : le compilateur de Personal Pascal d'OSSPAS.PAS
   (depot DEV-COOLS de l'auteur), adapte pour s'executer dans le ST de
@@ -15665,14 +15667,41 @@ Begin
   ObjFind := Res;
 End;
 
+{ objc_change. Comme le GEM : quand seul l'etat SELECTED change, la
+  zone de l'objet est inversee (ou exclusif) au lieu d'etre redessinee ;
+  un objet transparent (G_STRING, G_IBOX, G_IMAGE, texte sans fond) ne
+  repeint pas son fond, si bien qu'un simple redessin le laissait noir
+  quand il etait deselectionne. }
 Procedure ObjChange(T, N, Cx, Cy, Cw, Ch, NewSt : LongInt; Redraw : Boolean);
-Var X, Y : LongInt;
+Var X, Y, Old, Typ, Th, Ted : LongInt;
 Begin
+  Old := OState(T, N);
   SetOState(T, N, NewSt);
   If Redraw Then
   Begin
     ObjOffset(T, N, X, Y);
     AClip(Cx, Cy, Cw, Ch);
+    Typ := OType(T, N);
+    If ((Old Xor NewSt) And $FFFF) = OS_SELECTED Then
+      If (Typ = G_STRING) Or (Typ = G_IBOX) Or (Typ = G_IMAGE) Or (Typ = G_TEXT) Or (Typ = G_FTEXT) Then
+      Begin
+        { meme rectangle que l'inversion de DrawObj }
+        Th := 0;
+        If Typ = G_IBOX Then Th := Sx8((OSpec(T, N) Shr 16) And $FF);
+        If (Typ = G_TEXT) Or (Typ = G_FTEXT) Then
+        Begin
+          Ted := OSpec(T, N);
+          Th := SRWs(Ted + 22);
+          If (Th > 127) Or (Th < -128) Then Th := Sx8(Th And $FF);
+        End;
+        If Th > 0 Then AInvert(X + Th, Y + Th, X + OW(T, N) - 1 - Th, Y + OH(T, N) - 1 - Th)
+        Else AInvert(X, Y, X + OW(T, N) - 1, Y + OH(T, N) - 1);
+        Exit;
+      End;
+    { meme etat qu'avant pour un objet transparent selectionne : rien a
+      redessiner (un second dessin inverserait le texte deja inverse) }
+    If (Old = NewSt) And ((NewSt And OS_SELECTED) <> 0) And
+       ((Typ = G_STRING) Or (Typ = G_IBOX) Or (Typ = G_IMAGE)) Then Exit;
     DrawObj(T, N, X, Y);
   End;
 End;
@@ -16804,6 +16833,7 @@ Var T, Bar, Act, Scr, Box, Bx, By, Bw, Bh, It, NewIt, Nt, K, Px, Py, Ap, I : Lon
       If It >= 0 Then SetOState(T, It, OState(T, It) And Not OS_SELECTED);
       ScrRestore;
     End;
+    It := -1;
     SetOState(T, Ti, OState(T, Ti) And Not OS_SELECTED);
     ObjDraw(T, Ti, 0, 0, 0, ScrW, DeskY);
     Box := -1;
@@ -16812,12 +16842,16 @@ Var T, Bar, Act, Scr, Box, Bx, By, Bw, Bh, It, NewIt, Nt, K, Px, Py, Ap, I : Lon
   Procedure HiItem(N : LongInt; On : Boolean);
   Var X, Y : LongInt;
   Begin
-    If N < 0 Then Exit;
+    If (N < 0) Or (Box < 0) Then Exit;
     If On Then SetOState(T, N, OState(T, N) Or OS_SELECTED)
     Else SetOState(T, N, OState(T, N) And Not OS_SELECTED);
     ObjOffset(T, N, X, Y);
+    { un article (G_STRING) est transparent : redessiner seulement l'objet
+      laissait le fond noir de la mise en evidence quand le pointeur le
+      quittait. On redessine donc la boite du menu (son fond blanc puis
+      l'article), decoupee au rectangle de l'article. }
+    ObjDraw(T, Box, 8, X, Y, OW(T, N), OH(T, N));
     AClipFull;
-    DrawObj(T, N, X, Y);
   End;
 
 Begin
@@ -18843,6 +18877,7 @@ Const
   MaxDIc = 10;
   MaxInst = 16;
   IK_FLOPPY = 0; IK_HARD = 1; IK_TRASH = 2; IK_FOLDER = 3; IK_PROG = 4; IK_DOC = 5;
+  IK_PASCAL = 6;                       { icone Personal Pascal du bureau }
 
 Type
   TDWin = Record
@@ -18875,7 +18910,7 @@ Var
   DWn : Array[1..MaxDW] Of PDWin;
   DIc : Array[0..MaxDIc - 1] Of TDIcon;
   Inst : Array[0..MaxInst - 1] Of TInst;
-  IcData, IcMask : Array[0..5] Of LongInt;
+  IcData, IcMask : Array[0..6] Of LongInt;
   DkTree, DkMenu, DkMsg : LongInt;
   DkTreeMark : LongInt;
   ViewText : Boolean;
@@ -18916,10 +18951,27 @@ End;
 Procedure MakeIcons;
 Var K, D, M, I, Y : LongInt;
 Begin
-  For K := 0 To 5 Do
+  For K := 0 To 6 Do
   Begin
     D := AesMem(128); M := AesMem(128);
     Case K Of
+      IK_PASCAL :
+        Begin
+          { dessin d'OS2-Zero : une feuille de programme (bandeau en haut),
+            le signe d'affectation ":=" de Pascal et un crayon en travers }
+          IcFill(M, 2, 1, 29, 30);
+          IcFrame(D, 2, 1, 26, 28); IcFill(D, 3, 2, 25, 5);
+          IcFill(D, 5, 9, 7, 11); IcFill(D, 5, 15, 7, 17);
+          IcFill(D, 11, 10, 21, 11); IcFill(D, 11, 15, 21, 16);
+          For I := 0 To 12 Do
+          Begin
+            IcPix(D, 16 + I, 30 - I); IcPix(D, 17 + I, 30 - I);
+            IcPix(D, 18 + I, 30 - I); IcPix(D, 19 + I, 30 - I);
+          End;
+          For I := 0 To 3 Do IcPix(D, 15 + I, 30);
+          For Y := 20 To 26 Do For I := 4 To 12 Do
+            If (Y = 20) Or (Y = 23) Or (Y = 26) Then IcPix(D, I, Y);
+        End;
       IK_FLOPPY :
         Begin
           IcFill(M, 4, 1, 27, 30);
@@ -18997,6 +19049,7 @@ End;
 Function DIconKind(I : LongInt) : LongInt;
 Begin
   If DIc[I].Kind = 1 Then DIconKind := IK_TRASH
+  Else If DIc[I].Kind = 2 Then DIconKind := IK_PASCAL
   Else If DIc[I].Drv >= 2 Then DIconKind := IK_HARD
   Else DIconKind := IK_FLOPPY;
 End;
@@ -19011,7 +19064,7 @@ Begin
   For I := 0 To MaxDIc - 1 Do
     If DIc[I].Used Then
     Begin
-      If DIc[I].Kind = 1 Then
+      If DIc[I].Kind >= 1 Then
         TbAdd(R, G_ICON, OF_SELECTABLE, Ord(DIc[I].Sel) * OS_SELECTED, NewIconBlk(DIconKind(I), DIc[I].Lbl, 0),
           DIc[I].X, DIc[I].Y, DkCellW, 42)
       Else
@@ -19128,7 +19181,7 @@ Begin
   TView := MenuTitle('Affichage');
   TOpts := MenuTitle('Options');
   MenuScreen;
-  MenuBox(0, 24);
+  MenuBox(0, 26);
   MnAbout := MenuItem('  Infos sur le Bureau...', False);
   MenuSep;
   For I := 1 To 6 Do MenuItem('  Accessoire ' + IStr(I), False);
@@ -19143,7 +19196,7 @@ Begin
   MnFormat := MenuItem('  Formater...', False);
   MenuSep;
   MnQuit := MenuItem('  Quitter ATARIST', False);
-  MenuBox(2, 22);
+  MenuBox(2, 26);
   MnIcons := MenuItem('  Montrer en ic'#147'nes', False);
   MnText := MenuItem('  Montrer en texte', False);
   MenuSep;
@@ -19153,7 +19206,7 @@ Begin
   MnSType := MenuItem('  Trier par type', False);
   MenuSep;
   MnMask := MenuItem('  Masque des fichiers...', False);
-  MenuBox(3, 28);
+  MenuBox(3, 32);
   MnInstD := MenuItem('  Installer un lecteur...', False);
   MnInstA := MenuItem('  Installer une application...', False);
   MenuSep;
@@ -19345,21 +19398,32 @@ Var
     arbres du bureau que BuildDeskTree remet a zero }
   DwNameA, DwInfoA : Array[1..MaxDW] Of LongInt;
 
-Procedure DwTitles(K : LongInt);
-Var W : PDWin;
+{ titre et ligne d'information de la fenetre K, large de Wd points : la
+  ligne d'information se raccourcit quand la fenetre est etroite (basse
+  resolution), au lieu d'etre coupee au milieu d'un mot }
+Procedure DwTitlesW(K, Wd : LongInt);
+Var W : PDWin; S, E : String; Nc : LongInt;
 Begin
   W := DWn[K];
   DwName[K] := ' ' + DwPath(K) + FileMask + ' ';
-  If W^.N > 1 Then
-    DwInfo[K] := ' ' + IStr(W^.Bytes) + ' octets utilis'#130's dans ' + IStr(W^.N) + ' '#130'l'#130'ments.'
-  Else
-    DwInfo[K] := ' ' + IStr(W^.Bytes) + ' octets utilis'#130's dans ' + IStr(W^.N) + ' '#130'l'#130'ment.';
+  If W^.N > 1 Then E := ' '#130'l'#130'ments' Else E := ' '#130'l'#130'ment';
+  Nc := (Wd - 8) Div 8;
+  S := ' ' + IStr(W^.Bytes) + ' octets utilis'#130's dans ' + IStr(W^.N) + E + '.';
+  If Length(S) > Nc Then S := ' ' + IStr(W^.Bytes) + ' octets dans ' + IStr(W^.N) + E + '.';
+  If Length(S) > Nc Then S := ' ' + IStr(W^.Bytes) + ' octets, ' + IStr(W^.N) + E;
+  If Length(S) > Nc Then S := ' ' + IStr(W^.Bytes) + ' o, ' + IStr(W^.N) + ' '#130'l.';
+  DwInfo[K] := S;
   If DwNameA[K] = 0 Then DwNameA[K] := AesMem(112);
   If DwInfoA[K] = 0 Then DwInfoA[K] := AesMem(64);
   Win[W^.Hd].NameA := DwNameA[K];
   Win[W^.Hd].InfoA := DwInfoA[K];
   SPutZ(Win[W^.Hd].NameA, DwName[K]);
   SPutZ(Win[W^.Hd].InfoA, DwInfo[K]);
+End;
+
+Procedure DwTitles(K : LongInt);
+Begin
+  DwTitlesW(K, Win[DWn[K]^.Hd].W);
 End;
 
 { dessine le contenu de la fenetre K dans la zone (X1..Y2) }
@@ -19427,6 +19491,7 @@ Begin
     X := 8 + (K - 1) * 24; Y := DeskY + 8 + (K - 1) * 20;
     W := MinL(ScrW - X - 8, 480); H := MinL(ScrH - Y - 8, (DeskH * 2) Div 3);
   End;
+  DwTitlesW(K, W);
   If WOpen(Hd, X, Y, W, H) Then ;
   DwOpen := K;
 End;
@@ -20099,6 +20164,8 @@ Begin
     If I < 0 Then Exit;
     If DIc[I].Kind = 1 Then
       Dummy := FormAlert(1, '[1][La corbeille :|d'#130'posez-y des fichiers|ou des dossiers pour|les supprimer.][ OK ]')
+    Else If DIc[I].Kind = 2 Then
+      Dummy := FormAlert(1, '[1][Personal Pascal :|ouvrez l''ic'#147'ne pour '#130'diter,|compiler et ex'#130'cuter ;|d'#130'posez-y un fichier .PAS|pour l''ouvrir.][ OK ]')
     Else InfoDisk(DIc[I].Drv);
   End
   Else If SelWhere > 0 Then
@@ -20371,6 +20438,20 @@ Begin
   Else Begin Word1 := Copy(S, 1, P - 1); Delete(S, 1, P); End;
 End;
 
+{ icone Personal Pascal (genre 2) a la place I : sous le disque C, ou en
+  haut a droite quand la colonne de gauche n'a plus la place }
+Procedure DefaultPascalIcon(I : LongInt);
+Begin
+  FillChar(DIc[I], SizeOf(DIc[I]), 0);
+  DIc[I].Used := True; DIc[I].Kind := 2; DIc[I].Drv := 2;
+  DIc[I].Lbl := 'PERS. PASCAL';
+  DIc[I].X := 8; DIc[I].Y := 4 + 3 * DkCellH;
+  If DIc[I].Y + 44 > DeskH Then
+  Begin
+    DIc[I].X := MaxL(8, ScrW - DkCellW - 8); DIc[I].Y := 4;
+  End;
+End;
+
 Procedure DefaultDesk;
 Var I : LongInt;
 Begin
@@ -20385,6 +20466,7 @@ Begin
   { corbeille en bas a droite (en basse resolution, la colonne de gauche
     n'a pas la place de quatre icones) }
   DIc[3].X := MaxL(8, ScrW - DkCellW - 8); DIc[3].Y := DeskH - DkCellH;
+  DefaultPascalIcon(4);
   FillChar(Inst, SizeOf(Inst), 0);
   Inst[0].Used := True; Inst[0].Prog := 'C:\PASCAL.PRG'; Inst[0].Ext := 'PAS'; Inst[0].Typ := 0;
   ConfDel := True; ConfCopy := True; ViewText := False; SortMode := 0; FileMask := '*.*';
@@ -20439,6 +20521,17 @@ Begin
     Else If Buf^[I] <> 13 Then
       If Length(S) < 250 Then S := S + Chr(Buf^[I]);
   End;
+  { DESKTOP.INF d'avant l'icone Personal Pascal : on l'ajoute }
+  If Ni > 0 Then
+  Begin
+    K := -1;
+    For I := 0 To MaxDIc - 1 Do If DIc[I].Used And (DIc[I].Kind = 2) Then K := I;
+    If K < 0 Then
+    Begin
+      For I := MaxDIc - 1 DownTo 0 Do If Not DIc[I].Used Then K := I;
+      If K >= 0 Then DefaultPascalIcon(K);
+    End;
+  End;
   For I := 0 To MinL(Len, 1023) - 1 Do SWB(ShelBuf + I, Buf^[I]);
   ShelBufLen := MinL(Len, 1023);
   SWB(ShelBuf + ShelBufLen, 0);
@@ -20484,6 +20577,13 @@ Begin
   If DIc[I].Kind = 1 Then
   Begin
     Dummy := FormAlert(1, '[1][La corbeille ne s''ouvre pas :|d'#130'posez-y des fichiers|pour les supprimer.][ OK ]');
+    Exit;
+  End;
+  { Personal Pascal : comme une application (l'IDE garde son alerte en
+    basse resolution) }
+  If DIc[I].Kind = 2 Then
+  Begin
+    OpenFile('C:\PASCAL.PRG');
     Exit;
   End;
   If DwOpen(DIc[I].Drv, '', 0, 0, 0, 0) > 0 Then ;
@@ -20626,6 +20726,17 @@ Begin
       Begin
         If Src > 0 Then DoDelete
         Else Dummy := FormAlert(1, '[1][Un lecteur ne peut pas|aller '#133' la corbeille.][ OK ]');
+        Exit;
+      End
+      Else If DIc[Ix].Kind = 2 Then
+      Begin
+        { un fichier source depose sur Personal Pascal : l'IDE l'ouvre }
+        I := -1;
+        If Src > 0 Then I := FirstSel(Src);
+        If (I >= 0) And ((DWn[Src]^.Ent^[I].Attr And $10) = 0) Then
+          DeskLaunch('C:\PASCAL.PRG', DwPath(Src) + DWn[Src]^.Ent^[I].Name, 0)
+        Else
+          Dummy := FormAlert(1, '[1][D'#130'posez un fichier source|(.PAS) sur Personal Pascal|pour l''ouvrir.][ OK ]');
         Exit;
       End
       Else
@@ -20849,8 +20960,15 @@ Begin
       If K > 0 Then
       Begin
         If (Win[Hd].X = DeskX) And (Win[Hd].Y = DeskY) And (Win[Hd].W = DeskW) And (Win[Hd].H = DeskH) Then
-          WSetCurr(Hd, Win[Hd].PX, Win[Hd].PY, Win[Hd].PW, Win[Hd].PH)
-        Else WSetCurr(Hd, DeskX, DeskY, DeskW, DeskH);
+        Begin
+          DwTitlesW(K, Win[Hd].PW);
+          WSetCurr(Hd, Win[Hd].PX, Win[Hd].PY, Win[Hd].PW, Win[Hd].PH);
+        End
+        Else
+        Begin
+          DwTitlesW(K, DeskW);
+          WSetCurr(Hd, DeskX, DeskY, DeskW, DeskH);
+        End;
       End;
     WM_ARROWED :
       If K > 0 Then
@@ -21374,7 +21492,7 @@ Begin
 End;
 
 Function GsAddItem(T, Ti : LongInt; S : String) : LongInt;
-Var M, K, N, St : LongInt;
+Var M, K, N, St, L : LongInt;
 Begin
   GsAddItem := -1;
   M := GsMenuOf(T);
@@ -21389,7 +21507,11 @@ Begin
   ObjAdd(T, GsBox0 + K, N);
   Inc(GsMenus[M].NI[K]);
   SWW(OA(T, GsBox0 + K) + 22, GsMenus[M].NI[K] * GlHChar);
-  If Length(S) > GsMenus[M].BoxW[K] Then GsMenus[M].BoxW[K] := MinL(GsItemW, Length(S));
+  { une colonne blanche a droite du texte, comme le GEM (sinon le texte
+    touche le bord de la boite, surtout en moyenne resolution) }
+  L := Length(S);
+  If (St = 0) And (L > 0) And (S[L] <> ' ') Then Inc(L);
+  If L > GsMenus[M].BoxW[K] Then GsMenus[M].BoxW[K] := MinL(GsItemW, L);
   GsBoxFit(M, K);
   GsAddItem := N;
 End;
@@ -22072,6 +22194,19 @@ Begin
     2 : S := S + '  - accessoire';
   Else
     S := S + '  - programme GEM';
+  End;
+  { fenetre etroite (basse resolution) : forme courte plutot qu'une ligne
+    coupee au milieu d'un mot }
+  If Length(S) > (Win[IdeW].W - 8) Div 8 Then
+  Begin
+    S := ' Ligne ' + IStr(CurL) + '/' + IStr(EdN) + '  Col. ' + IStr(CurC);
+    If EdMod Then S := S + ' (modifi'#130')';
+    Case EdProgT Of
+      1 : S := S + '  TOS';
+      2 : S := S + '  ACC';
+    Else
+      S := S + '  GEM';
+    End;
   End;
   SPutZ(Win[IdeW].InfoA, Copy(S, 1, 80));
   If EdN > EdRows Then

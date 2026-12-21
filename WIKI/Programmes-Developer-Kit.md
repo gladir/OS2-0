@@ -20,6 +20,8 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Éditeur de liens LINK (LINK.PAS)](#éditeur-de-liens-link-linkpas)
 - [Python 3 dans le Developer Kit (nouveau)](#python-3-dans-le-developer-kit-nouveau)
 - [Zero Node.js : NPM, NPX et Zero Node.js Developer (nouveau)](#zero-nodejs--npm-npx-et-zero-nodejs-developer-nouveau)
+- [ADAC, compilateur Ada (ADAC.PAS)](#adac-compilateur-ada-adacpas)
+- [Ada Developer (APPS/ADADEV.PAS)](#ada-developer-appsadadevpas)
 
 ## Test de charge (APPS/PMETER.PAS)
 
@@ -711,3 +713,85 @@ L'objet **Zero Node.js Developer** du dossier Developer Kit (icône : hexagone v
 <b>Corrigé (OS2PC, Delete sur une AnsiString).</b> En essayant NPM, on a trouvé un défaut du runtime d'OS2PC : <code>Delete</code> sur une AnsiString recopiait la fin de la chaîne octet par octet <i>jusqu'au premier #0</i> et laissait les anciens octets derrière. Une AnsiString qui contient des données binaires (une réponse gzip, une archive .tgz) était donc corrompue par <code>Delete(S, 1, K)</code>. La fin de la chaîne est maintenant déplacée selon sa longueur (<code>REP MOVSB</code>, avec le #0 final).
 
 Essais faits dans OS2-Zero (QEMU, réseau e1000 par un mandataire de l'hôte) : <code>npm -v</code>, <code>npm init -y</code>, <code>npm i is-number</code>, <code>npm i lodash</code>, <code>npm i express@4</code> (68 paquets), <code>npm ci</code>, <code>npm ls</code>, <code>npm outdated</code>, <code>npm audit</code>, <code>npm view</code>, <code>npm pkg set</code> puis <code>npm run</code>, <code>npm cache verify</code>, <code>npx -y -p is-number -c "echo npx ok"</code> ; dans l'EDI, ouvert depuis le dossier Developer Kit : <code>npm -v</code> par la ligne Entrée. Sous Linux, NPM.PAS compilé par Free Pascal donne les mêmes sorties, octet par octet, que le vrai npm 10.9 pour la plupart des commandes (sauf le numéro de version, les horodatages et les UUID).
+
+## ADAC, compilateur Ada (ADAC.PAS)
+
+ADAC est un compilateur Ada complet écrit en un seul fichier Pascal, compilé par OS2PC. Il reprend les compilateurs Ada du dépôt DEV-COOLS (ADA86, ADACW32 et les traducteurs ADA2*) et leur dialecte, avec la sémantique complète d'Ada : résolution des surcharges, génériques, types étiquetés. Comme Zero C#, il écrit lui-même l'exécutable :
+<ul>
+<li><code>/T:OS2</code> (par défaut) : LX 32 bits qui n'importe que DOSCALLS.DLL, pour OS/2 Warp et OS2-Zero ;</li>
+<li><code>/T:WIN</code> : PE 32 bits console pour Windows ;</li>
+<li><code>/T:DOS</code> : MZ 8086 pour MS-DOS.</li>
+</ul>
+Ligne de commande : <code>ADAC [options] fichier.adb [autres.adb/.ads ...]</code>. Options :
+<ul>
+<li><code>/O:</code> nom de l'exécutable ;</li>
+<li><code>/I:</code> répertoires des unités (répétable, ou <code>/I:A;B</code>) ;</li>
+<li><code>/SYNTAX</code> analyse seulement ;</li>
+<li><code>/ERRLIMIT:n</code>, <code>/FULLPATHS</code>, <code>/NOLOGO</code>, <code>/NOWARN</code> ;</li>
+<li><code>/NOCHECKS</code> sans contrôles à l'exécution ;</li>
+<li><code>/STACK:octets</code> taille de la pile ;</li>
+<li><code>/PRG</code> progression dans <code>\SHAREMEM\ZADAC.PRG</code>, pour Ada Developer ;</li>
+<li><code>/V</code>, <code>/TIME</code> détails et durées des étapes ;</li>
+<li><code>/?</code> aide.</li>
+</ul>
+Les messages ont la forme <code>fichier.adb(ligne,colonne): erreur: message</code>. Le code de sortie vaut 0 (réussite), 1 (erreurs) ou 2 (ligne de commande).
+
+Une unité citée par <code>with</code> est cherchée dans le répertoire du source, puis dans les répertoires <code>/I:</code>, selon la convention de GNAT (Geom.Polys → GEOM-POLYS.ADS / .ADB) avec les variantes 8.3 (GEOM-POL.ADS) ; une sous-unité <code>separate</code> suit la même règle.
+
+Toute la bibliothèque de base est intégrée, écrite en Ada dans le programme ; seules les unités citées sont compilées :
+<ul>
+<li>Ada.Text_IO avec fichiers, Integer_IO, Modular_IO, Float_IO, Fixed_IO, Decimal_IO, Enumeration_IO ; Ada.Text_IO.Unbounded_IO ; Ada.Integer_Text_IO et Ada.Float_Text_IO ;</li>
+<li>Ada.Strings (Maps, Fixed, Unbounded) ; Ada.Characters (Latin_1, Handling) ;</li>
+<li>Ada.Numerics (Elementary_Functions, Float_Random, Discrete_Random) ;</li>
+<li>Ada.Command_Line, Ada.Environment_Variables, Ada.Calendar, Ada.Real_Time, Ada.Exceptions ;</li>
+<li>Ada.Unchecked_Conversion, Ada.Unchecked_Deallocation, Ada.Containers.Vectors ;</li>
+<li>Interfaces, Interfaces.C, System.</li>
+</ul>
+
+Les tâches et les objets protégés forment un sous-ensemble séquentiel. Un objet protégé devient un paquetage. Une tâche sans entrée s'exécute à son activation. Les entrées de tâche, <code>accept</code> et <code>select</code> sont refusés. Les autres limites sont :
+<ul>
+<li>pas de contrôle de discriminant sur les composants de variante ;</li>
+<li>pas de finalisation automatique ;</li>
+<li>pas de System.Machine_Code, de flux, de Sequential_IO / Direct_IO, ni de Wide_*.</li>
+</ul>
+
+Les extensions de DEV-COOLS (<code>Put (Integer)</code>, <code>Length</code>, <code>Index</code>, <code>Count</code>, <code>Trim (S, n)</code>, <code>Is_In (C, chaîne)</code>...) sont acceptées ; elles cèdent toujours devant les sous-programmes standard. Plus de 40 exemples se trouvent dans C:\ADA : BONJOUR, PILETEST (avec le paquetage PILES), GEOMTEST (unité fille et separate), FORMES, GENERIQ, EXCEPT, TEXTIO, CHAINES, VECTEURS, TACHES, ERREURS, et les essais T01 à T35 de DEV-COOLS. ADAC.EXE dépasse 755 000 octets : il est livré compressé (OS2Z).
+
+<img width="640" height="480" alt="ADAC : BONJOUR compilé pour OS/2, Windows et DOS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADAC.png" />
+<img width="640" height="480" alt="ADAC /?" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADACAIDE.png" />
+<img width="720" height="400" alt="ADAC : erreurs et unité trouvée seule" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADACERR.png" />
+<img width="720" height="400" alt="Exécutables DOS produits par ADAC" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADACDOS1.png" />
+<img width="720" height="400" alt="Exécutables DOS produits par ADAC (suite)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADACDOS2.png" />
+
+Essai de contrôle (QEMU, par COM1) : BONJOUR (cible OS/2) affiche « Bonjour, OS2-Zero ! » et « Total : 6 » ; PILETEST compilé en <code>/T:WIN</code> s'exécute dans OS2-Zero (pile, exception Pile_Vide attrapée) ; GEOMTEST trouve seul l'unité fille et la sous-unité <code>separate</code> ; ERREURS.ADB donne ses trois erreurs avec ligne et colonne ; <code>/T:DOS</code> écrit un MZ de 121 428 octets. L'agent qui l'a écrit a comparé 49 programmes à GNAT (<code>gnatmake -gnat2012</code>) : 45 donnent la même sortie, les 4 autres touchent les limites ci-dessus.
+
+## Ada Developer (APPS/ADADEV.PAS)
+
+Le dossier <b>Developer Kit</b> contient <b>Ada Developer</b> (ADADEV.EXE, icône d'une fenêtre d'éditeur marquée d'un A jaune sur une pastille bleue), l'environnement de développement du langage Ada, dans le seul fichier <code>APPS/ADADEV.PAS</code>. Le compilateur n'y est pas : l'EDI appelle <code>ADAC.EXE</code> (ADAC.PAS), sans jamais bloquer le bureau. Il a les menus et l'apparence d'OS/2 Warp : Fichier, Édition, Recherche, Projet, Compiler, Exécuter, Outils, Fenêtre et Aide, barre d'outils et barre d'état. L'éditeur a plusieurs fenêtres dans la zone de travail (cascade, mosaïque) et la <b>coloration syntaxique d'Ada 2012</b> : mots réservés, types et paquetages prédéfinis, commentaires <code>--</code>, chaînes, caractères, attributs (<code>Integer'Image</code>), nombres en base (<code>16#FF#</code>), pragmas. S'y ajoutent l'indentation automatique propre à Ada (<code>is</code>, <code>begin</code>, <code>loop</code>, <code>end</code>...), le commentaire des lignes, la recherche et le remplacement, l'annulation, et sept modèles (procédure principale, spécification et corps de paquetage, programme interactif, types et exceptions, générique, tâches).
+<ul>
+<li><b>F12</b> passe de la spécification (.ADS) au corps (.ADB) et inversement ; si le corps n'existe pas, Ada Developer le crée à partir de la spécification, avec un corps vide pour chaque sous-programme.</li>
+<li><b>F9</b> compile pour la cible choisie (OS/2 LX, Windows PE ou DOS MZ). Une boîte non modale suit la progression d'ADAC et permet de l'arrêter. Les erreurs vont dans la fenêtre <b>Messages</b> ; un double clic ou F8 va à la ligne fautive.</li>
+<li><b>Ctrl+F9</b> compile si besoin, puis exécute le programme dans une fenêtre, avec une pause à la fin.</li>
+<li>Un projet (.ADP) regroupe plusieurs unités ; la boîte <b>Options</b> règle la cible, les répertoires (/I:), l'exécutable produit et le chemin d'ADAC.</li>
+<li>Le menu Aide résume le langage, les paquetages standard, les attributs et les pragmas, et les options d'ADAC.</li>
+<li>Lancé sans fichier, Ada Developer se place dans <code>C:\ADA</code>, où se trouvent les exemples.</li>
+<li>Si ADAC.EXE manque, la fenêtre Messages l'explique.</li>
+</ul>
+
+
+
+<img width="640" height="480" alt="L'objet Ada Developer dans le dossier Developer Kit" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_DOSSIER.png" />
+<img width="640" height="480" alt="Ada Developer : trois sources Ada en mosaïque" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_MOSAIQUE.png" />
+<img width="640" height="480" alt="Ada Developer : menu Fenêtre" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_MENU_FENETRE.png" />
+<img width="640" height="480" alt="Ada Developer : BONJOUR.ADB compilé par ADAC" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_BONJOUR.png" />
+<img width="640" height="480" alt="Ada Developer : BONJOUR.EXE exécuté par Ctrl+F9" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_EXECUTER.png" />
+<img width="640" height="480" alt="Ada Developer : erreurs de ERREURS.ADB dans la fenêtre Messages" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEVC.png" />
+<img width="640" height="480" alt="Ada Developer : PILETEST exécuté" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEVX.png" />
+<img width="640" height="480" alt="Ada Developer : corps PILES.ADB créé à partir de la spécification (F12)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_CORPS.png" />
+<img width="640" height="480" alt="Ada Developer : modèles de nouveau fichier" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_MODELES.png" />
+<img width="640" height="480" alt="Ada Developer : Options" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_OPTIONS.png" />
+<img width="640" height="480" alt="Ada Developer : aide sur les paquetages standard" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_AIDE.png" />
+<img width="640" height="480" alt="Ada Developer : À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_APROPOS.png" />
+<img width="640" height="480" alt="Ada Developer : ADAC.EXE introuvable" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_SANSADAC.png" />
+
+La fenêtre Messages montre le bilan d'ADAC puis celui de l'EDI (lignes, avertissements, durée, taille de l'exécutable). Limites : le corps créé par F12 ne traite que les sous-programmes du premier niveau du paquetage (pas les tâches ni les objets protégés) ; le retrait automatique est heuristique (une ligne à la fois).

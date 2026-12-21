@@ -169,6 +169,7 @@ FBF1EC	அடர் நீலம்
 C3DBF2	மேசைத்தளம்
 23A596	கணிப்பான்
 283F69	நாட்காட்டி
+2D8F05	முகவரிப் புத்தகம்
 68B224	படக்கருவி
 9459D6	கனடா
 B1C7CF	திறன்கள்
@@ -478,7 +479,9 @@ CE79F9	முழுத்திரை Zero PowerSheller
 B0CF5B	Zero PowerSheller சாளரம்
 355AD3	A: இலிருந்து DOS
 84E2FE	முழுத்திரை Atari ST
+218498	முழுத்திரை Amiga
 4C3B6C	Atari ST சாளரம்
+86A3D4	Amiga சாளரம்
 [LAUNCHPAD]
 247EAE	புதுப்பி
 FFE849	LaunchPad இல் சேர்

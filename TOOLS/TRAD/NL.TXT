@@ -169,6 +169,7 @@ FBF1EC	Donkerblauw
 C3DBF2	Bureaublad
 23A596	Rekenmachine
 283F69	Kalender
+2D8F05	Adresboek
 68B224	Camera
 B1C7CF	Mogelijkheden
 6B97D8	Mogelijkheden van het scherm
@@ -467,7 +468,9 @@ CE79F9	Zero PowerSheller volledig scherm
 B0CF5B	Zero PowerSheller-venster
 355AD3	DOS vanaf A:
 84E2FE	Atari ST volledig scherm
+218498	Amiga volledig scherm
 4C3B6C	Atari ST-venster
+86A3D4	Amiga-venster
 [LAUNCHPAD]
 247EAE	Vernieuwen
 FFE849	Toevoegen aan LaunchPad

@@ -423,6 +423,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Zero C# Developer (dossier Developer Kit du bureau) : environnement de développement de Zero C# avec les menus et l'apparence d'OS/2 : éditeur à fenêtres multiples avec la coloration de C#, projets, modèles, choix de la cible (OS/2, Windows, DOS), compilation par CSC.EXE seulement, en arrière-plan, suivie dans une boîte de progression qui laisse la souris et le bureau libres, fenêtre Messages (double-clic : aller à l'erreur), exécution dans une fenêtre OS/2.</td>
 		</tr>
 		<tr>
+			<td><b>ADAC.PAS</b></td>
+			<td>ADAC (commande ADAC, dossier Developer Kit) : compilateur Ada écrit en un seul fichier Pascal, compilé par OS2PC ; il produit lui-même des exécutables LX 32 bits pour OS/2 (par défaut), PE 32 bits pour Windows et MZ 8086 pour MS-DOS ; bibliothèque Ada de base intégrée ; appelé par Ada Developer (APPS/ADADEV.PAS) ; exemples dans IMAGE/ADA (C:\ADA).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/ADADEV.PAS</b></td>
+			<td>Ada Developer (dossier Developer Kit du bureau) : EDI multifenêtre d'Ada (coloration Ada 2012, spécification/corps par F12, modèles, projets .ADP) aux menus d'OS/2, qui appelle ADAC.EXE sans bloquer le bureau.</td>
+		</tr>
+		<tr>
 			<td><b>NODE.PAS</b></td>
 			<td>Zero Node.js (commande NODE, dossier Developer Kit) : clone de la commande node, écrit en un seul fichier Pascal (environ 40 600 lignes) : moteur JavaScript ES2023 (lexeur, analyseur, bytecode, machine virtuelle à pile, ramasse-miettes) et environnement de Node.js v22 (boucle d'événements, CommonJS et modules ES, node_modules, modules de Node écrits en JavaScript et rangés en constantes dans le source, REPL, node:test) ; se compile aussi avec Free Pascal pour la comparaison avec le vrai Node sous Linux.</td>
 		</tr>
@@ -471,6 +479,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Atari ST (dossier Système OS2-Zero, objets « Fenêtre Atari ST » et « Atari ST plein écran ») : émulateur du 68000 et de l'électronique du ST (Shifter, MFP, IKBD, YM2149) ; TOS, GEM (AES, VDI, bureau en français) et OSS Personal Pascal (compilateur d'OSSPAS.PAS de DEV-COOLS) réécrits en Pascal, sans ROM d'Atari. Programmes du ST en Personal Pascal (sources et binaires) dans <code>C:\ATARIST</code>, le disque C: du ST.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/AMIGA.PAS</b></td>
+			<td>Amiga (dossier Système OS2-Zero, objets « Fenêtre Amiga » et « Amiga plein écran ») : émulateur du 68000/68020 et de l'électronique de l'Amiga (Agnus, Denise, Paula, CIA) ; AmigaOS, AmigaDOS, Workbench (en français) et programmes intégrés (Prefs, Shell, MultiView, NotePad, Asm...) réécrits en Pascal, sans ROM Kickstart. Programmes HUNK de démonstration, leurs sources, images et sons IFF dans <code>C:\AMIGA</code>, le disque Workbench.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/ARCHITEC.PAS</b></td>
 			<td>Architecture (dossier Système OS2-Zero du bureau) : schémas techniques de l'architecture d'OS2-Zero dans une fenêtre à menus déroulants d'OS/2 ; vue d'ensemble au démarrage, puis 25 schémas choisis par les menus Noyau, DLL, Systèmes de fichiers (FAT16, HPFS, NTFS, FAT32, routeur IFS), Applications (DOS, OS/2 32 bits, OS/2 1.x, programmes compressés, Windows 3.x), Serveur et Jeux ; dessin dans une image en mémoire recopiée par GpiDrawBits ; ARCHITEC /VUE:n</td>
 		</tr>
@@ -493,6 +505,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>APPS/SUMY.PAS</b></td>
 			<td>Résumé automatique (dossier Outils IA du bureau) : SUMY.PAS du dépôt OCR-0 (clone de la commande sumy : LexRank, TextRank, LSA, Luhn, Edmundson, SumBasic, KL-Sum, Réduction, hasard ; neuf langues) devenu une application du Presentation Manager : traitement de texte en mode Mise en page (WYSIWYG, idées de WorDium), volet du résumé, phrases retenues surlignées, export HTML ; <code>SUMY /TEST</code> donne les mêmes phrases que sumy.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/CARNET.PAS</b></td>
+			<td>Carnet d'adresses (dossier Productivité du bureau) : portage du Carnet d'adresses de Pasdows 95 (WAB.PAS) pour le Presentation Manager : liste des contacts triée par colonne, fiche du contact, recherche, importation et exportation CSV et vCard, menu contextuel, impression ; carnet <code>CARNET.WAB</code> au format de Pasdows 95 (%HOME%\CARNET.WAB, sinon C:\CARNET.WAB).</td>
 		</tr>
 		<tr>
 			<td><b>APPS/AGENTIA.PAS</b></td>

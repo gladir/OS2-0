@@ -168,6 +168,7 @@ FBF1EC	Blau fosc
 C3DBF2	Escriptori
 23A596	Calculadora
 283F69	Calendari
+2D8F05	Llibreta d'adreces
 68B224	Càmera
 B1C7CF	Capacitats
 6B97D8	Capacitats de la pantalla
@@ -475,7 +476,9 @@ CE79F9	Zero PowerSheller a pantalla completa
 B0CF5B	Finestra Zero PowerSheller
 355AD3	DOS des d'A:
 84E2FE	Atari ST a pantalla completa
+218498	Amiga a pantalla completa
 4C3B6C	Finestra Atari ST
+86A3D4	Finestra Amiga
 [LAUNCHPAD]
 247EAE	Actualitza
 FFE849	Afegeix al LaunchPad

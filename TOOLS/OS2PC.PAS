@@ -3256,6 +3256,15 @@ Var
      (message de l accolade fermante orpheline qui suit le plus souvent) *)
   LexCmtOpenLn, LexCmtInnerLn, LexCmtCloseLn : LongInt;
   ModeFpc64 : Boolean;   { $MODE OBJFPC / DELPHI : Integer = LongInt, Trunc et Round rendent un Int64 }
+  { Round / Trunc d'un reel hors $MODE OBJFPC : le resultat reste un LongInt
+    (EAX, identique a l'ancien FISTP 32 bits : 80000000h hors limites), mais
+    _TPRT_FROUND64 / _TPRT_FTRUNC64 laissent aussi la valeur 64 bits exacte
+    dans EDX:ECX. Wide64Pend reste vrai tant qu'aucune instruction qui
+    pourrait modifier EAX, ECX ou EDX n'a ete emise : GenExtend64 (affectation
+    a un Int64, transtypage Int64(...), parametre Int64, operande d'une
+    operation 64 bits, Write) prend alors ECX au lieu d'etendre EAX par CDQ
+    (12000000000.0 donnait FFFFFFFF80000000h) }
+  Wide64Pend : Boolean;
   ModeTpAt : Boolean;    { $MODE TP / DELPHI : @P (P variable procedurale) = adresse de la routine }
   AppTypeGui : Boolean;   { $APPTYPE GUI : sous-systeme Windows (pas de console) }
   LexHPlus : Boolean;
@@ -8082,6 +8091,7 @@ End;
 
 Procedure EmitLabel(Const Lbl : TString);
 Begin
+  Wide64Pend := False;
   If OutFOpen Then
     WriteLn(OutF, Lbl, ':');
   If BcActive Then
@@ -8097,10 +8107,34 @@ End;
 { EmitInstr : ecrire une instruction avec 8 espaces d indent   }
 { ------------------------------------------------------------ }
 
+{ Wide64Keeps : l'instruction S laisse EAX, ECX et EDX intacts (empilement,
+  calcul d'une adresse de destination dans EBX, ESI ou EDI) ; toute autre
+  instruction annule Wide64Pend }
+Function Wide64Keeps(Const S : TString) : Boolean;
+Var H : TString;
+Begin
+  Wide64Keeps := False;
+  If Copy(S, 1, 1) = ';' Then Begin Wide64Keeps := True; Exit; End;
+  If (Copy(S, 1, 5) = 'PUSH ') And (Copy(S, 1, 6) <> 'PUSHAD') And
+     (Copy(S, 1, 6) <> 'PUSHFD') Then Begin Wide64Keeps := True; Exit; End;
+  If (S = 'POP EBX') Or (S = 'POP ESI') Or (S = 'POP EDI') Then
+  Begin
+    Wide64Keeps := True;
+    Exit;
+  End;
+  H := Copy(S, 1, 8);
+  If (H = 'MOV EBX,') Or (H = 'MOV ESI,') Or (H = 'MOV EDI,') Or
+     (H = 'LEA EBX,') Or (H = 'LEA ESI,') Or (H = 'LEA EDI,') Or
+     (H = 'ADD EBX,') Or (H = 'ADD ESI,') Or (H = 'ADD EDI,') Then
+    Wide64Keeps := True;
+End;
+
 Procedure EmitInstr(Const S : TString);
 Var
   BcLenBefore : LongInt;
 Begin
+  If Wide64Pend Then
+    If Not Wide64Keeps(S) Then Wide64Pend := False;
   If OutFOpen Then
     WriteLn(OutF, '        ', S);
   If BcActive Then
@@ -11628,6 +11662,7 @@ Type
     ParentIdx   : LongInt;     { procedure englobante (-1 = globale)  }
     VarMask     : LongInt;     { bitmask des parametres VAR           }
     RetOffset   : LongInt;     { offset de la valeur de retour [EBP] }
+    RetBufOfs   : LongInt;     { fonction String : tampon du resultat dans le cadre [EBP] (0 : aucun) }
   End;
 
   { Tables des procedures : sans limite fixe, allouees dans le tas et
@@ -12065,6 +12100,21 @@ Begin
            TypeTab^[BT]^.FieldCount * SizeOf(TFieldRec));
   End;
   TypeCloneAs := TI;
+End;
+
+{ StrRetFrame : une fonction de resultat String (programmes 32 bits) garde
+  son resultat dans un tampon de son cadre (StrRetBufSz octets : longueur,
+  255 caracteres et NUL) ; il n'est recopie dans l'anneau STRRING qu'au
+  retour. Avant, F := X le copiait tout de suite dans l'anneau : apres 256
+  autres chaines temporaires (Exit tardif, longue liaison d'ATARIST), le
+  tampon etait reutilise et la fonction rendait une valeur abimee }
+Const
+  StrRetBufSz = 260;
+
+Function StrRetFrame(T : LongInt) : Boolean;
+Begin
+  StrRetFrame := TypeIsString(T) And (TypeTab^[TypeResolve(T)]^.Kind = TYK_STRING) And
+    Not Is68kTarget And (Opts.DestTarget <> DEST_CRAY1) And (Not Opts.Dos16Mode);
 End;
 
 Procedure ParseLocalConstType(PI : LongInt; Var I : LongInt; Var LC : LongInt);
@@ -12646,6 +12696,12 @@ Var
           Begin
             NLocalOfs := NLocalOfs + ParamStackSize(ProcTab^[NI]^.RetTypeIdx, False);
             ProcTab^[NI]^.RetOffset := -NLocalOfs;
+            ProcTab^[NI]^.RetBufOfs := 0;
+            If StrRetFrame(ProcTab^[NI]^.RetTypeIdx) Then
+            Begin
+              NLocalOfs := NLocalOfs + StrRetBufSz;
+              ProcTab^[NI]^.RetBufOfs := -NLocalOfs;
+            End;
           End;
           While (I < TokenCount) Do
           Begin
@@ -13072,6 +13128,12 @@ Begin
         Begin
           LocalOfs := LocalOfs + ParamStackSize(RetTIdx, False);
           ProcTab^[PI]^.RetOffset := -LocalOfs;
+          ProcTab^[PI]^.RetBufOfs := 0;
+          If StrRetFrame(RetTIdx) Then
+          Begin
+            LocalOfs := LocalOfs + StrRetBufSz;
+            ProcTab^[PI]^.RetBufOfs := -LocalOfs;
+          End;
         End;
 
         { Scanner les sections locales VAR/CONST/TYPE avant BEGIN }
@@ -14436,6 +14498,13 @@ End;
 Procedure GenExtend64(SrcT : LongInt);
 Begin
   If TypeIs64(SrcT) Then Exit;
+  If Wide64Pend And W32Fpu And (TypeResolve(SrcT) = TypeResolve(TY_IDX_LONGINT)) Then
+  Begin
+    { Round / Trunc qui vient d'etre calcule : EDX:ECX = valeur exacte }
+    Wide64Pend := False;
+    EmitInstr('MOV EAX,ECX');
+    Exit;
+  End;
   If TypeIsReal(SrcT) And W32Fpu Then
   Begin
     EmitInstr('SUB ESP,8');
@@ -14510,6 +14579,11 @@ Begin
     LastVarTypeIdx := T;
     Exit;
   End;
+  { LongWord := Round(x) : bas de la valeur 64 bits (3000000000 ne tient
+    pas dans le resultat LongInt) }
+  If TypeIsUns32(T) And Wide64Pend And W32Fpu And
+     (TypeResolve(LastVarTypeIdx) = TypeResolve(TY_IDX_LONGINT)) Then
+    EmitInstr('MOV EAX,ECX');
   If TypeIsManaged(T) And W32Fpu Then
   Begin
     { AnsiString / tableau dynamique : references comptees }
@@ -15004,6 +15078,11 @@ Begin
   Begin
     If TypeTab^[T]^.Kind = TYK_STRING Then
     Begin
+      { Char -> chaine Pascal d un caractere (Chr(0) donnait une chaine vide :
+        le caractere passait par une chaine ASCIIZ) }
+      If (LastVarTypeIdx = TY_IDX_CHAR) And (Not LastExprIsPascalStr) And
+         (Not Is68kTarget) And (Opts.DestTarget <> DEST_CRAY1) And (Not Opts.Dos16Mode) Then
+        CoerceCharArray;
       If LastExprIsPascalStr And (Not Is68kTarget) And (Opts.DestTarget <> DEST_CRAY1) And (Not Opts.Dos16Mode) Then
       Begin
         { source Pascal : copie selon l octet de longueur (les #0 inclus sont conserves) }
@@ -15084,6 +15163,24 @@ Begin
           selon son octet de longueur (PSTRRET) : une chaine allouee a sa
           taille exacte sur le tas n est pas suivie d un NUL }
         CoerceCharArray;
+        If ProcTab^[PI]^.RetBufOfs <> 0 Then
+        Begin
+          { tampon du resultat dans le cadre de la fonction : il ne depend
+            plus de l anneau (recopie dans l anneau au retour seulement) }
+          If LastExprIsPascalStr Then
+          Begin
+            EmitInstr('MOV ESI,EAX');
+            EmitInstr('MOV EDI,DWORD PTR ' + EBPOfs(ProcTab^[PI]^.RetOffset));
+            EmitInstr('CALL ' + TP_RT_PFX + 'PSTRASSIGN');
+          End
+          Else
+          Begin
+            GenStrSourceESI;
+            EmitInstr('MOV EDI,DWORD PTR ' + EBPOfs(ProcTab^[PI]^.RetOffset));
+            EmitInstr('CALL ' + TP_RT_PFX + 'STRASSIGN');
+          End;
+          Exit;
+        End;
         If LastExprIsPascalStr Then
         Begin
           EmitInstr('MOV ESI,EAX');
@@ -16001,8 +16098,13 @@ Var
          (Not LastExprIsPascalStr) And (Not Is68kTarget) And
          (Opts.DestTarget <> DEST_CRAY1) And (Not Opts.Dos16Mode) Then
       Begin
-        GenStrSourceESI;
-        EmitInstr('CALL ' + TP_RT_PFX + 'STRRET');
+        { Char : chaine Pascal d un caractere (Chr(0) compris) }
+        CoerceCharArray;
+        If Not LastExprIsPascalStr Then
+        Begin
+          GenStrSourceESI;
+          EmitInstr('CALL ' + TP_RT_PFX + 'STRRET');
+        End;
       End;
       { parametre chaine suivi d autres parametres : son tampon de
         l anneau est epingle jusqu a ce qu ils soient tous evalues }
@@ -17185,16 +17287,17 @@ Begin
         End
         Else If TypeIsReal(LastVarTypeIdx) And W32Fpu Then
         Begin
+          { EAX = resultat 32 bits (comme avant) ; EDX:ECX = valeur 64 bits
+            exacte, reprise par GenExtend64 si le resultat va dans un Int64 }
           If Up = 'TRUNC' Then
-            EmitInstr('CALL ' + TP_RT_PFX + 'FTRUNC')
+            EmitInstr('CALL ' + TP_RT_PFX + 'FTRUNC64')
           Else
-          Begin
-            EmitInstr('SUB ESP,4');
-            EmitInstr('FISTP DWORD PTR [ESP]');
-            EmitInstr('POP EAX');
-          End;
+            EmitInstr('CALL ' + TP_RT_PFX + 'FROUND64');
           LastVarTypeIdx := TY_IDX_LONGINT;
           LastExprIsPascalStr := False;
+          EPMatch(')');
+          Wide64Pend := True;
+          Exit;
         End;
         EPMatch(')');
       End;
@@ -25279,6 +25382,15 @@ Begin
       EmitInstr('ADC EDX,0');
       EmitInstr('NEG EDX');
     End
+    Else If Wide64Pend And W32Fpu And (TypeResolve(LastVarTypeIdx) = TypeResolve(TY_IDX_LONGINT)) Then
+    Begin
+      { -Round(x) : negation des deux resultats (32 bits et EDX:ECX) }
+      EmitInstr('NEG EAX');
+      EmitInstr('NEG ECX');
+      EmitInstr('ADC EDX,0');
+      EmitInstr('NEG EDX');
+      Wide64Pend := True;
+    End
     Else
     Begin
       EmitInstr('NEG EAX');
@@ -25575,6 +25687,7 @@ Var
   LeftReal, RightReal : Boolean;
   LeftT    : LongInt;
   Left64, Uns : Boolean;
+  LeftWide : Boolean;
   RightT   : LongInt;
 Begin
   ParseUnary(PI);
@@ -25637,32 +25750,32 @@ Begin
     If (Op = '+') And (LeftIsStr Or (LastVarTypeIdx = TY_IDX_CHAR)) And
        (Not Is68kTarget) And (Opts.DestTarget <> DEST_CRAY1) Then
     Begin
+      { gauche -> chaine Pascal (octet de longueur) dans un tampon de pile :
+        les longueurs font foi, un #0 (Chr(0), donnees binaires) est garde }
+      EmitInstr('SUB ESP,512');
       If LeftIsStr Then
       Begin
         EmitInstr('MOV ESI,EAX');        { ESI = chaine gauche  }
+        EmitInstr('MOV EDI,ESP');
         If LeftPascal Then
-          EmitInstr('INC ESI');           { sauter l octet de longueur }
+          EmitInstr('CALL ' + TP_RT_PFX + 'PSTRASSIGN')
+        Else
+          EmitInstr('CALL ' + TP_RT_PFX + 'STRASSIGN');
       End
       Else
       Begin
-        EmitInstr('MOVZX EAX,AL');       { Char -> chaine d un caractere }
-        EmitInstr('MOV [CHRBUF],EAX');
-        EmitInstr('LEA ESI,[CHRBUF]');
+        EmitInstr('MOV BYTE PTR [ESP],1');     { Char -> chaine d un caractere }
+        EmitInstr('MOV BYTE PTR [ESP+1],AL');
+        EmitInstr('MOV BYTE PTR [ESP+2],0');
       End;
-      EmitInstr('SUB ESP,512');
-      EmitInstr('MOV EDI,ESP');
-      EmitInstr('CALL ' + TP_RT_PFX + 'STRASSIGN_PCHAR');
       ParseExprPrec(PI, Prec + 1);
       CoerceCharArray;
       If TypeIsAnsi(LastVarTypeIdx) And W32Fpu Then
       Begin
-        { droite AnsiString : resultat AnsiString (gauche : tampon ASCIIZ) }
+        { droite AnsiString : resultat AnsiString (gauche : tampon Pascal) }
         GenAnsiPtrLenRight;
-        EmitInstr('MOV ESI,ESP');
-        EmitInstr('PUSH EAX');
-        EmitInstr('CALL ' + TP_RT_PFX + 'STRLEN');
-        EmitInstr('MOV ECX,EAX');
-        EmitInstr('POP EAX');
+        EmitInstr('LEA ESI,[ESP+1]');
+        EmitInstr('MOVZX ECX,BYTE PTR [ESP]');
         EmitAnsiTemp;
         EmitInstr('CALL ' + TP_RT_PFX + 'ASTRCONCAT');
         EmitInstr('ADD ESP,512');
@@ -25670,27 +25783,25 @@ Begin
         LastExprIsPascalStr := False;
         Continue;
       End;
-      If (LastVarTypeIdx = TY_IDX_CHAR) And (Not LastExprIsPascalStr) Then
+      If LastExprIsPascalStr Then
       Begin
-        EmitInstr('MOVZX EAX,AL');
-        EmitInstr('MOV [CHRBUF],EAX');
-        EmitInstr('LEA EDI,[CHRBUF]');
+        EmitInstr('LEA ESI,[EAX+1]');           { droite Pascal }
+        EmitInstr('MOVZX ECX,BYTE PTR [EAX]');
       End
       Else
       Begin
-        EmitInstr('MOV EDI,EAX');        { EDI = chaine droite  }
-        If LastExprIsPascalStr Then
-          EmitInstr('INC EDI');           { sauter l octet de longueur }
+        EmitInstr('MOV ESI,EAX');               { droite ASCIIZ }
+        EmitInstr('CALL ' + TP_RT_PFX + 'STRLEN');
+        EmitInstr('MOV ECX,EAX');
       End;
+      EmitInstr('MOV EDI,ESP');
+      EmitInstr('CALL ' + TP_RT_PFX + 'PCONCAT');
+      { resultat : chaine Pascal dans l anneau STRRING }
       EmitInstr('MOV ESI,ESP');
-      EmitInstr('CALL ' + TP_RT_PFX + 'CONCAT');
-      EmitInstr('MOV ESI,ESP');
-      EmitInstr('LEA EDI,[STRBUF1]');
-      EmitInstr('CALL ' + TP_RT_PFX + 'STRCPY255');
+      EmitInstr('CALL ' + TP_RT_PFX + 'PSTRRET');
       EmitInstr('ADD ESP,512');
-      EmitInstr('LEA EAX,[STRBUF1]');
       LastVarTypeIdx := TY_IDX_STRING;
-      LastExprIsPascalStr := False;     { STRBUF1 est ASCIIZ }
+      LastExprIsPascalStr := True;
       Continue;
     End;
 
@@ -25884,15 +25995,58 @@ Begin
     LeftT := LastVarTypeIdx;
     LeftReal := TypeIsReal(LeftT) And W32Fpu;
     Left64 := TypeIs64(LeftT) And W32Fpu;
+    { gauche = Round / Trunc d'un reel : empiler aussi sa valeur 64 bits }
+    LeftWide := Wide64Pend And W32Fpu And (Not LeftReal) And (Not Left64) And
+                (TypeResolve(LeftT) = TypeResolve(TY_IDX_LONGINT)) And
+                (Opts.DestTarget <> DEST_CRAY1);
     If Opts.DestTarget = DEST_CRAY1 Then
       EmitInstr('CRSAVE')
     Else If Not LeftReal Then
     Begin
+      If LeftWide Then
+      Begin
+        EmitInstr('PUSH EDX');
+        EmitInstr('PUSH ECX');
+      End;
       If Left64 Then EmitInstr('PUSH EDX');
       EmitInstr('PUSH EAX');
+      Wide64Pend := False;
     End;
 
     ParseExprPrec(PI, Prec + 1);
+
+    If LeftWide Then
+    Begin
+      { pile : [ESP] = resultat 32 bits, [ESP+4] = bas, [ESP+8] = haut.
+        Operation 64 bits (droite Int64) ou reelle : la gauche devient un
+        Int64 ; sinon on garde le resultat 32 bits, comme avant }
+      If (((TypeIsReal(LastVarTypeIdx) And W32Fpu) Or (Op = '/')) And
+          ((Op = '+') Or (Op = '-') Or (Op = '*') Or (Op = '/') Or (Op = '=') Or (Op = '<>') Or
+           (Op = '<') Or (Op = '>') Or (Op = '<=') Or (Op = '>='))) Or
+         (TypeIs64(LastVarTypeIdx) And Not ((Op = '+') And (W32PtrElem(LastVarTypeIdx) > 0)) And
+          ((Op = '+') Or (Op = '-') Or (Op = '*') Or (Op = 'DIV') Or (Op = 'MOD') Or
+           (Op = 'AND') Or (Op = 'OR') Or (Op = 'XOR') Or (Op = 'SHL') Or (Op = 'SHR') Or
+           (Op = '=') Or (Op = '<>') Or (Op = '<') Or (Op = '>') Or
+           (Op = '<=') Or (Op = '>='))) Or
+         { comparaison avec un entier 32 bits : en 64 bits (meme resultat
+           dans les limites, juste au-dela de 2^31 : If Round(X) > 1000) }
+         (((Op = '=') Or (Op = '<>') Or (Op = '<') Or (Op = '>') Or (Op = '<=') Or (Op = '>=')) And
+          ((LastVarTypeIdx < 0) Or TypeIsOrdinal(LastVarTypeIdx)) And
+          (Not TypeIsReal(LastVarTypeIdx)) And
+          (Not TypeIs64(LastVarTypeIdx))) Then
+      Begin
+        EmitInstr('LEA ESP,[ESP+4]');
+        Left64 := True;
+        LeftT := TyInt64;
+      End
+      Else
+      Begin
+        { droite 32 bits dans EAX : EDX est libre }
+        EmitInstr('MOV EDX,DWORD PTR [ESP]');
+        EmitInstr('MOV DWORD PTR [ESP+8],EDX');
+        EmitInstr('LEA ESP,[ESP+8]');
+      End;
+    End;
 
     { --- Reels : + - * / et comparaisons ; la division / est toujours reelle --- }
     RightReal := TypeIsReal(LastVarTypeIdx) And W32Fpu;
@@ -26538,7 +26692,7 @@ Begin
     EmitInstr('CALL ' + TP_RT_PFX + Pfx + 'PADPRINT');
     Exit;
   End;
-  If (TypeIs64(TIdx) Or TypeIsUns32(TIdx)) And W32Fpu And
+  If (TypeIs64(TIdx) Or TypeIsUns32(TIdx) Or (Wide64Pend And (TypeResolve(TIdx) = TypeResolve(TY_IDX_LONGINT)))) And W32Fpu And
      Not ((TIdx >= 0) And (TIdx < TypeCount) And (TypeTab^[TypeResolve(TIdx)]^.Kind = TYK_PCHAR)) Then
   Begin
     GenExtend64(TIdx);
@@ -28380,7 +28534,7 @@ Begin
   End
   Else
   Begin
-  If (TypeIs64(T) Or TypeIsUns32(T)) And W32Fpu Then
+  If (TypeIs64(T) Or TypeIsUns32(T) Or (Wide64Pend And (TypeResolve(T) = TypeResolve(TY_IDX_LONGINT)))) And W32Fpu Then
   Begin
     If Width = -1 Then EmitInstr('PUSH ECX');
     GenExtend64(T);
@@ -30171,7 +30325,57 @@ Begin
     Begin
       Inc(EP);
       EmitComment('insert');
-      If EPMatch('(') Then
+      If W32Fpu And EPMatch('(') Then
+      Begin
+        { Src : caracteres (ESI) et longueur (ECX) ; Char, chaine Pascal ou
+          AnsiString : la longueur fait foi (Insert(Chr(0), ...) inserait
+          une chaine vide) }
+        ParseExpr(PI);
+        CoerceCharArray;
+        If TypeIsAnsi(LastVarTypeIdx) Then
+        Begin
+          EmitInstr('MOV ESI,EAX');
+          EmitInstr('MOV ECX,DWORD PTR [EAX-4]');
+        End
+        Else If LastExprIsPascalStr Then
+        Begin
+          EmitInstr('LEA ESI,[EAX+1]');
+          EmitInstr('MOVZX ECX,BYTE PTR [EAX]');
+        End
+        Else
+        Begin
+          EmitInstr('MOV ESI,EAX');
+          EmitInstr('CALL ' + TP_RT_PFX + 'STRLEN');
+          EmitInstr('MOV ECX,EAX');
+        End;
+        EmitInstr('PUSH ESI');
+        EmitInstr('PUSH ECX');
+        EPMatch(',');
+        { Dst -> adresse de la variable (chaine Pascal ou AnsiString) }
+        If ParseLValueAddrW32(PI, TIdx) Then
+          EmitInstr('PUSH EAX')
+        Else
+        Begin
+          TIdx := -1;
+          EmitInstr('PUSH 0');
+        End;
+        EPMatch(',');
+        { Pos }
+        ParseExpr(PI);
+        EmitInstr('MOV EDX,EAX');
+        EmitInstr('POP EBX');      { Dst }
+        EmitInstr('POP ECX');      { longueur }
+        EmitInstr('POP ESI');      { Src }
+        If TypeIsAnsi(TIdx) Then
+        Begin
+          EmitInstr('CALL ' + TP_RT_PFX + 'ASTRINSERT');
+          UsedRtMgd := True;
+        End
+        Else
+          EmitInstr('CALL ' + TP_RT_PFX + 'PINSERT');
+        EPMatch(')');
+      End
+      Else If EPMatch('(') Then
       Begin
         { Src : chaine ASCIIZ }
         ParseExpr(PI);
@@ -35309,7 +35513,14 @@ Begin
     { Initialiser la valeur de retour a 0 pour les fonctions (chaine : tampon vide de l anneau) }
     If ProcTab^[FI]^.IsFunction Then
     Begin
-      If TypeIsString(ProcTab^[FI]^.RetTypeIdx) And Not Is68kTarget And
+      If ProcTab^[FI]^.RetBufOfs <> 0 Then
+      Begin
+        { resultat String : tampon du cadre, chaine vide }
+        EmitInstr('LEA EAX,' + EBPOfs(ProcTab^[FI]^.RetBufOfs));
+        EmitInstr('MOV WORD PTR [EAX],0');
+        EmitInstr('MOV DWORD PTR ' + EBPOfs(ProcTab^[FI]^.RetOffset) + ',EAX');
+      End
+      Else If TypeIsString(ProcTab^[FI]^.RetTypeIdx) And Not Is68kTarget And
          (Opts.DestTarget <> DEST_CRAY1) And (Not Opts.Dos16Mode) Then
       Begin
         EmitInstr('LEA ESI,[CRLF+2]');
@@ -35386,6 +35597,12 @@ Begin
     Begin
       If TypeIsReal(ProcTab^[FI]^.RetTypeIdx) And W32Fpu Then
         GenRealLoad(EBPOfs(ProcTab^[FI]^.RetOffset), ProcTab^[FI]^.RetTypeIdx)
+      Else If ProcTab^[FI]^.RetBufOfs <> 0 Then
+      Begin
+        { resultat String : copie du tampon du cadre dans l anneau STRRING }
+        EmitInstr('MOV ESI,DWORD PTR ' + EBPOfs(ProcTab^[FI]^.RetOffset));
+        EmitInstr('CALL ' + TP_RT_PFX + 'PSTRRET');
+      End
       Else
       Begin
         EmitInstr('MOV EAX,' + 'DWORD PTR ' +
@@ -38626,6 +38843,98 @@ Begin
   EmitInstr('INC ESI');
   EmitInstr('MOV EBX,ESI');
   EmitInstr('JMP ' + TP_RT_PFX + 'SASG_D');      { borne a 254 (voir STRASSIGN) }
+
+  { ------ _TPRT_PCONCAT : EDI = chaine Pascal (tampon), ESI/ECX = caracteres a ------ }
+  { ajouter (la longueur fait foi : les #0 sont gardes) ; 254 caracteres au plus + NUL }
+  EmitBlankLine;
+  EmitLabel(TP_RT_PFX + 'PCONCAT');
+  EmitInstr('PUSHAD');
+  EmitInstr('MOVZX EAX,BYTE PTR [EDI]');
+  EmitInstr('MOV EDX,254');
+  EmitInstr('SUB EDX,EAX');
+  EmitInstr('JLE ' + TP_RT_PFX + 'PCAT_X');
+  EmitInstr('CMP ECX,EDX');
+  EmitInstr('JLE ' + TP_RT_PFX + 'PCAT_A');
+  EmitInstr('MOV ECX,EDX');
+  EmitLabel(TP_RT_PFX + 'PCAT_A');
+  EmitInstr('TEST ECX,ECX');
+  EmitInstr('JLE ' + TP_RT_PFX + 'PCAT_X');
+  EmitInstr('LEA EBX,[EDI+EAX+1]');
+  EmitInstr('ADD EAX,ECX');
+  EmitInstr('MOV BYTE PTR [EDI],AL');
+  EmitInstr('MOV EDI,EBX');
+  EmitInstr('CLD');
+  EmitInstr('REP MOVSB');
+  EmitInstr('MOV BYTE PTR [EDI],0');
+  EmitLabel(TP_RT_PFX + 'PCAT_X');
+  EmitInstr('POPAD');
+  EmitInstr('RET');
+
+  { ------ _TPRT_PINSERT : Insert(Src, S, Pos) sur une chaine Pascal : EBX = S, ------ }
+  { ESI/ECX = caracteres inseres (la longueur fait foi), EDX = position (1..) ;      }
+  { 254 caracteres au plus + NUL (comme STRASSIGN)                                   }
+  EmitBlankLine;
+  EmitLabel(TP_RT_PFX + 'PINSERT');
+  EmitInstr('PUSHAD');
+  EmitInstr('TEST EBX,EBX');
+  EmitInstr('JZ ' + TP_RT_PFX + 'PINS_Z');
+  EmitInstr('TEST ECX,ECX');
+  EmitInstr('JLE ' + TP_RT_PFX + 'PINS_Z');
+  EmitInstr('SUB ESP,512');                 { [ESP] : fin de S ; [ESP+256] : Src }
+  EmitInstr('CMP ECX,255');
+  EmitInstr('JLE ' + TP_RT_PFX + 'PINS_A');
+  EmitInstr('MOV ECX,255');
+  EmitLabel(TP_RT_PFX + 'PINS_A');
+  EmitInstr('MOV EBP,ECX');                 { EBP = longueur inseree }
+  EmitInstr('LEA EDI,[ESP+256]');
+  EmitInstr('CLD');
+  EmitInstr('REP MOVSB');                   { Src a part (Src peut etre S) }
+  EmitInstr('MOVZX EAX,BYTE PTR [EBX]');    { EAX = longueur de S }
+  EmitInstr('DEC EDX');
+  EmitInstr('JNS ' + TP_RT_PFX + 'PINS_B');
+  EmitInstr('XOR EDX,EDX');
+  EmitLabel(TP_RT_PFX + 'PINS_B');
+  EmitInstr('CMP EDX,EAX');
+  EmitInstr('JLE ' + TP_RT_PFX + 'PINS_C');
+  EmitInstr('MOV EDX,EAX');                 { EDX = caracteres gardes devant }
+  EmitLabel(TP_RT_PFX + 'PINS_C');
+  EmitInstr('LEA ESI,[EBX+EDX+1]');
+  EmitInstr('MOV ECX,EAX');
+  EmitInstr('SUB ECX,EDX');                 { ECX = longueur de la fin }
+  EmitInstr('MOV EAX,ECX');
+  EmitInstr('MOV EDI,ESP');
+  EmitInstr('REP MOVSB');                   { fin de S a part }
+  EmitInstr('LEA EDI,[EBX+EDX+1]');
+  EmitInstr('MOV ECX,254');
+  EmitInstr('SUB ECX,EDX');
+  EmitInstr('JGE ' + TP_RT_PFX + 'PINS_D');
+  EmitInstr('XOR ECX,ECX');
+  EmitLabel(TP_RT_PFX + 'PINS_D');
+  EmitInstr('MOV EDX,ECX');                 { EDX = place restante }
+  EmitInstr('MOV ECX,EBP');
+  EmitInstr('CMP ECX,EDX');
+  EmitInstr('JLE ' + TP_RT_PFX + 'PINS_E');
+  EmitInstr('MOV ECX,EDX');
+  EmitLabel(TP_RT_PFX + 'PINS_E');
+  EmitInstr('SUB EDX,ECX');
+  EmitInstr('LEA ESI,[ESP+256]');
+  EmitInstr('REP MOVSB');                   { chaine inseree }
+  EmitInstr('MOV ECX,EAX');
+  EmitInstr('CMP ECX,EDX');
+  EmitInstr('JLE ' + TP_RT_PFX + 'PINS_F');
+  EmitInstr('MOV ECX,EDX');
+  EmitLabel(TP_RT_PFX + 'PINS_F');
+  EmitInstr('MOV ESI,ESP');
+  EmitInstr('REP MOVSB');                   { fin de S }
+  EmitInstr('MOV BYTE PTR [EDI],0');
+  EmitInstr('MOV EAX,EDI');
+  EmitInstr('SUB EAX,EBX');
+  EmitInstr('DEC EAX');
+  EmitInstr('MOV BYTE PTR [EBX],AL');
+  EmitInstr('ADD ESP,512');
+  EmitLabel(TP_RT_PFX + 'PINS_Z');
+  EmitInstr('POPAD');
+  EmitInstr('RET');
 
   { ------ _TPRT_STRASSIGN_PCHAR : copier ASCIIZ brut -------- }
   { Entree : ESI = source ASCIIZ, EDI = destination ASCIIZ     }
@@ -43586,6 +43895,39 @@ Begin
   EmitInstr('FLDCW WORD PTR [ESP]');
   EmitInstr('ADD ESP,8');
   EmitInstr('RET');
+
+  { ------ _TPRT_FROUND64 / _TPRT_FTRUNC64 : ST(0) -> EDX:ECX (entier 64 bits,
+    au plus pres ou tronque) et EAX = meme resultat que FISTP DWORD (valeur
+    32 bits, 80000000h si elle ne tient pas sur 32 bits) ------ }
+  EmitBlankLine;
+  EmitLabel(TP_RT_PFX + 'FROUND64');
+  EmitInstr('SUB ESP,8');
+  EmitInstr('FISTP QWORD PTR [ESP]');
+  EmitInstr('POP ECX');
+  EmitInstr('POP EDX');
+  EmitLabel(TP_RT_PFX + 'FR64_FIT');
+  EmitInstr('MOV EAX,ECX');
+  EmitInstr('SAR EAX,31');
+  EmitInstr('CMP EAX,EDX');
+  EmitInstr('MOV EAX,ECX');
+  EmitInstr('JE ' + TP_RT_PFX + 'FR64_OK');
+  EmitInstr('MOV EAX,80000000h');
+  EmitLabel(TP_RT_PFX + 'FR64_OK');
+  EmitInstr('RET');
+  EmitBlankLine;
+  EmitLabel(TP_RT_PFX + 'FTRUNC64');
+  EmitInstr('SUB ESP,12');
+  EmitInstr('FNSTCW WORD PTR [ESP+8]');
+  EmitInstr('MOV AX,WORD PTR [ESP+8]');
+  EmitInstr('OR AX,0C00h');
+  EmitInstr('MOV WORD PTR [ESP+10],AX');
+  EmitInstr('FLDCW WORD PTR [ESP+10]');
+  EmitInstr('FISTP QWORD PTR [ESP]');
+  EmitInstr('FLDCW WORD PTR [ESP+8]');
+  EmitInstr('POP ECX');
+  EmitInstr('POP EDX');
+  EmitInstr('ADD ESP,4');
+  EmitInstr('JMP ' + TP_RT_PFX + 'FR64_FIT');
 
   { ------ _TPRT_FTRUNC : ST(0) -> EAX (troncature vers zero) ------ }
   EmitBlankLine;
@@ -67604,6 +67946,40 @@ Begin
   L('RAM_E');
   E('POP EAX'); E('POP ECX'); E('POP ECX'); E('POP EBX');
   E('MOV DWORD PTR [EBX],EAX'); E('POPAD'); E('RET');
+  { ASTRINSERT : EBX = adresse de la variable, ESI/ECX = caracteres inseres
+    (la longueur fait foi), EDX = position (1..) ; nouvelle chaine (compteur
+    de references) : la source peut etre la variable elle-meme }
+  L('ASTRINSERT');
+  E('PUSHAD');
+  E('TEST EBX,EBX'); E('JZ ' + R('AIN_X'));
+  E('TEST ECX,ECX'); E('JLE ' + R('AIN_X'));
+  E('MOV EAX,DWORD PTR [EBX]');
+  E('XOR EDI,EDI');
+  E('TEST EAX,EAX'); E('JZ ' + R('AIN_A'));
+  E('MOV EDI,DWORD PTR [EAX-4]');           { EDI = longueur }
+  L('AIN_A');
+  E('DEC EDX'); E('JNS ' + R('AIN_B')); E('XOR EDX,EDX');
+  L('AIN_B');
+  E('CMP EDX,EDI'); E('JLE ' + R('AIN_C')); E('MOV EDX,EDI');
+  L('AIN_C');
+  { [ESP] longueur, [ESP+4] caracteres gardes devant, [ESP+8] longueur
+    inseree, [ESP+12] source, [ESP+16] ancienne chaine }
+  E('PUSH EAX'); E('PUSH ESI'); E('PUSH ECX'); E('PUSH EDX'); E('PUSH EDI');
+  E('ADD ECX,EDI');
+  E('CALL ' + R('MGALLOC'));
+  E('TEST EAX,EAX'); E('JZ ' + R('AIN_F'));
+  E('MOV DWORD PTR [EAX-4],ECX');
+  E('MOV BYTE PTR [EAX+ECX],0');
+  E('MOV EDI,EAX'); E('CLD');
+  E('MOV ESI,DWORD PTR [ESP+16]'); E('MOV ECX,DWORD PTR [ESP+4]'); E('REP MOVSB');
+  E('MOV ESI,DWORD PTR [ESP+12]'); E('MOV ECX,DWORD PTR [ESP+8]'); E('REP MOVSB');
+  E('MOV ESI,DWORD PTR [ESP+16]'); E('ADD ESI,DWORD PTR [ESP+4]');
+  E('MOV ECX,DWORD PTR [ESP]'); E('SUB ECX,DWORD PTR [ESP+4]'); E('REP MOVSB');
+  E('CALL ' + R('MGASSIGN'));
+  L('AIN_F');
+  E('ADD ESP,20');
+  L('AIN_X');
+  E('POPAD'); E('RET');
   { ASTRDELETE : EBX = adresse de la variable, EDX = index, ECX = nombre }
   L('ASTRDELETE');
   E('PUSHAD');

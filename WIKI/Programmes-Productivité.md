@@ -10,6 +10,7 @@ Le dossier **Productivité** du bureau regroupe les applications de bureautique 
 - [PhotoEditor (APPS/PSP.PAS) : retouche d'images de CloneDRAW pour le Presentation Manager](#photoeditor-appspsppas--retouche-dimages-de-clonedraw-pour-le-presentation-manager)
 - [Horloge (HORLOGE.PAS)](#horloge-horlogepas)
 - [Calendrier (CALENDAR.PAS)](#calendrier-calendarpas)
+- [Carnet d'adresses (APPS/CARNET.PAS)](#carnet-dadresses-appscarnetpas)
 
 ## Productivité : Maximilien CRM, Sample Accounting, Acrodoc, News Master et PresentPoint (APPS)
 
@@ -101,6 +102,35 @@ Le Bloc-notes ouvre maintenant plusieurs documents dans une même fenêtre, chac
 **Corrigé** dans PMWIN.DLL au passage : Ctrl+Tab arrivait sans touche virtuelle (code étendu 94h) ; il donne maintenant `VK_TAB`, comme Tab, à tous les programmes de PM.
 
 Essais (QEMU) : fichiers en page 850 / CR LF, UTF-8 / LF et UTF-8 avec BOM ouverts et réenregistrés dans leur encodage (tailles vérifiées) ; 13 fichiers envoyés par <code>DETACH NOTEPAD fichier</code> ouverts dans la même fenêtre ; ouverture depuis le bureau avec le Bloc-notes réduit ; Ctrl+Tab, Ctrl+Maj+Tab, Ctrl+Pg.Préc., Alt+2, menu Fenêtre ; Fermer les onglets à droite, case de fermeture d'un onglet modifié, Ctrl+W jusqu'au dernier onglet ; glisser d'un onglet ; reprise des onglets au lancement suivant ; Ctrl+Maj+N. Limite : le noyau ne transmet pas Ctrl+1 à Ctrl+9 (sauf Ctrl+2) à PM, d'où Alt+chiffre.
+
+### Nouveau : menu Édition à la Notepad++ et menu contextuel
+
+Le menu **Édition** reçoit des sous-menus en cascade, comme celui de Notepad++ :
+<ul>
+<li><b>Indentation</b> : Augmenter (Tab sur une sélection de plusieurs lignes), Diminuer (Maj+Tab) ; une tabulation si le document indente déjà ainsi, sinon 4 espaces.</li>
+<li><b>MAJUSCULE/minuscule</b> : MAJUSCULES (Ctrl+Maj+U), minuscules (Ctrl+U), Première Lettre En Majuscule, Première lettre de la phrase, Inverser la casse, Casse aléatoire — sur la sélection ou le mot sous le curseur, lettres accentuées comprises.</li>
+<li><b>Ligne</b> : Dupliquer (Ctrl+D), Supprimer les lignes en double, les doubles consécutifs, Séparer, Joindre (Ctrl+J), Déplacer vers le haut/bas (Ctrl+Maj+Haut/Bas), Enlever les lignes vides (avec ou sans blancs), Insérer une ligne vide avant/après, Inverser l'ordre, Trier aléatoirement, et <b>Trier les lignes</b> : lexicographique (avec ou sans la casse), entier, décimal (virgule ou point), croissant ou décroissant (tri stable).</li>
+<li><b>Commentaire</b> : Commenter/Décommenter (Ctrl+Q), selon l'extension (<code>//</code>, <code>REM</code>, <code>;</code>, <code>#</code>...).</li>
+<li><b>Traitement des espacements</b> : blancs en fin, en début, aux deux ; tabulations en espaces ; espaces en tabulations (début ou tout).</li>
+</ul>
+Les opérations portent sur les lignes de la sélection, ou sur tout le document sans sélection ; Annuler (Ctrl+Z) défait chacune d'un coup.
+Le bouton 2 dans le texte ouvre un <b>menu contextuel</b> (Annuler, Couper, Copier, Coller, Supprimer, Sélectionner tout, MAJUSCULE/minuscule, Ligne, Indentation) ; le curseur va d'abord au point du clic.
+
+<img width="640" height="480" alt="Bloc-notes : Édition - Ligne" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NOTEPAD_LIGNE.png" />
+<img width="640" height="480" alt="Bloc-notes : Trier les lignes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NOTEPAD_TRIER.png" />
+<img width="640" height="480" alt="Bloc-notes : MAJUSCULE/minuscule" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NOTEPAD_CASSE.png" />
+<img width="640" height="480" alt="Bloc-notes : menu contextuel" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NOTEPAD_CONTEXTE.png" />
+<img width="640" height="480" alt="Bloc-notes : avant le tri" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NOTEPAD_TRI_AVANT.png" />
+<img width="640" height="480" alt="Bloc-notes : après le tri par ordre d'entier" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NOTEPAD_TRI_APRES.png" />
+
+### Nouveau : page de codes 437
+
+Fichier → Encodage propose **Page de codes 437** (jeu de l'IBM PC d'origine) en plus de la page 850, d'UTF-8 et d'UTF-8 avec BOM ; la barre d'état affiche « Page 437 ». Les fichiers 437 sont convertis à la lecture et reconvertis à l'enregistrement (`?` et un avertissement pour un caractère sans équivalent). Un fichier dont les traits doubles/simples mixtes (╒ ╕ ╘ ╛...) n'existent qu'en page 437 est reconnu automatiquement ; Fichier → Encodage → **Relire avec** relit un fichier en page 850, 437 ou UTF-8 quand la reconnaissance se trompe.
+
+<img width="640" height="480" alt="Bloc-notes : Encodage, page 437" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NOTEPAD_ENCODAGE.png" />
+<img width="640" height="480" alt="Bloc-notes : fichier reconnu en page 437" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NOTEPAD_437.png" />
+
+Essais (QEMU) : tris lexicographique, sans casse, entier et décimal ; doublons ; Ctrl+Z après chaque opération ; Ctrl+D, Ctrl+J, déplacement, lignes vides, Séparer ; casse avec accents ; Tab/Maj+Tab ; Ctrl+Q ; espacements ; enregistrement en page 437 comparé octet par octet (COMP) avec une référence ; reconnaissance d'un fichier 437. Limites : une tabulation s'affiche sur une colonne (d'où l'indentation par 4 espaces) ; sur 640 × 480, les sous-menus Ligne et Trier recouvrent en partie le menu parent.
 
 ## Traducteur de langue (APPS/TRANSLAT.PAS) : ARGOS-TRANSLATE pour le Presentation Manager
 
@@ -281,3 +311,31 @@ Le <b>Calendrier</b> (objet du dossier <b>Productivité</b>, <code>CALENDAR.EXE<
 <img width="640" height="480" alt="OS2-Zero : le Calendrier, phases de la lune" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALENDAR_LUNE.png" />
 
 Limites : lune en heures UTC, à quelques minutes près ; les reports d'un jour férié tombé une fin de semaine ne sont pas gérés ; calendrier grégorien proleptique avant 1582 ; 1000 événements au plus ; pas d'impression.
+
+## Carnet d'adresses (APPS/CARNET.PAS)
+
+Le <b>Carnet d'adresses</b> (`CARNET.EXE`, source [APPS/CARNET.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/CARNET.PAS)) est le portage pour Presentation Manager du Carnet d'adresses de Pasdows 95 (`APPS/WAB.PAS` du dépôt gladir/Pasdows95). Il présente les contacts dans une liste à colonnes (Nom, Adresse de messagerie, Tél. bureau, Tél. domicile), sous une barre d'outils (Nouveau contact, Propriétés, Supprimer, Rechercher) et la zone « Tapez le nom ou sélectionnez-le dans la liste ».
+
+<img width="640" height="480" alt="Le Carnet d'adresses dans le dossier Productivité" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CARNET_DOSSIER.png" />
+
+<img width="640" height="480" alt="Carnet d'adresses" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CARNET_ADRESSES.png" />
+
+<ul>
+<li><b>Fiche du contact</b> (Nouveau contact Ctrl+N, Propriétés par Entrée ou double clic) : prénom, nom, messagerie, téléphones (domicile, bureau, mobile), société, adresse, ville, code postal, pays, fonction et remarques. Tab passe d'un champ à l'autre.</li>
+<li><b>Tri</b> par un clic sur l'en-tête d'une colonne (un second clic inverse l'ordre) ou par le menu Affichage : nom, prénom, adresse de messagerie, téléphones, société.</li>
+<li><b>Recherche</b> : la zone de saisie choisit le premier nom qui commence par le texte tapé ; Rechercher (Ctrl+F) et Rechercher le suivant (Ctrl+G) cherchent dans tous les champs, sans tenir compte des majuscules ni des accents.</li>
+<li><b>Importer et exporter</b> : fichiers CSV (virgule ou point-virgule, en-têtes de Windows, d'Outlook ou d'Outlink reconnus) et cartes de visite vCard (.VCF ; lecture des versions 2.1, 3.0 et 4.0, écriture de la 3.0 en UTF-8). Le codage du fichier importé (UTF-8, Windows-1252 ou page 850) est reconnu automatiquement.</li>
+<li><b>Menu contextuel</b> (bouton 2) sur la liste : Nouveau contact, Propriétés, Supprimer, Copier la fiche, Exporter la fiche en vCard.</li>
+<li><b>Imprimer</b> (Ctrl+P) la fiche choisie, la liste ou toutes les fiches sur l'imprimante (PRN) ; <b>Copier</b> la fiche en texte dans le presse-papiers.</li>
+<li>Le carnet est enregistré à chaque changement dans <code>CARNET.WAB</code> : <code>%HOME%\CARNET.WAB</code> si la variable HOME est définie, sinon <code>C:\CARNET.WAB</code> ; un autre carnet se donne sur la ligne de commande (<code>CARNET D:\AMIS.WAB</code>). C'est le format du Carnet d'adresses de Pasdows 95 (ligne d'en-tête <code>PASDOWS-WAB 1</code>, un contact par ligne, champs séparés par des tabulations, texte ANSI) : les deux programmes échangent leurs carnets tels quels.</li>
+</ul>
+
+<img width="640" height="480" alt="Nouveau contact" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CARNET_NOUVEAU.png" />
+<img width="640" height="480" alt="Menu contextuel du Carnet d'adresses" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CARNET_CONTEXTE.png" />
+<img width="640" height="480" alt="Carnet d'adresses : menu Fichier" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CARNET_MENU_FICHIER.png" />
+<img width="640" height="480" alt="Carnet d'adresses : menu Édition" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CARNET_MENU_EDITION.png" />
+<img width="640" height="480" alt="Carnet d'adresses : menu Affichage" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CARNET_MENU_AFFICHAGE.png" />
+<img width="640" height="480" alt="Carnet d'adresses : Imprimer" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CARNET_IMPRIMER.png" />
+<img width="640" height="480" alt="Carnet d'adresses : Aide" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CARNET_AIDE.png" />
+
+L'objet <b>Carnet d'adresses</b> est dans le dossier Productivité, après l'Horloge (icône d'un carnet bleu à anneaux et onglets de couleur), avec son nom traduit dans les 47 langues du bureau. Limites : 79 caractères par champ ; sur le CD en direct, <code>C:\CARNET.WAB</code> est perdu au redémarrage.

@@ -169,6 +169,7 @@ FBF1EC	കടും നീല
 C3DBF2	ഡെസ്ക്ടോപ്പ്
 23A596	കാൽക്കുലേറ്റർ
 283F69	കലണ്ടർ
+2D8F05	വിലാസ പുസ്തകം
 68B224	ക്യാമറ
 9459D6	കാനഡ
 B1C7CF	കഴിവുകൾ
@@ -478,7 +479,9 @@ CE79F9	പൂർണ്ണ സ്ക്രീൻ Zero PowerSheller
 B0CF5B	Zero PowerSheller ജാലകം
 355AD3	A: ൽ നിന്ന് DOS
 84E2FE	പൂർണ്ണ സ്ക്രീൻ Atari ST
+218498	പൂർണ്ണ സ്ക്രീൻ Amiga
 4C3B6C	Atari ST ജാലകം
+86A3D4	Amiga ജാലകം
 [LAUNCHPAD]
 247EAE	പുതുക്കുക
 FFE849	LaunchPad ൽ ചേർക്കുക

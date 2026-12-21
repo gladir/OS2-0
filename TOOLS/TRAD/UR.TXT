@@ -169,6 +169,7 @@ FBF1EC	گہرا نیلا
 C3DBF2	ڈیسک ٹاپ
 23A596	کیلکولیٹر
 283F69	کیلنڈر
+2D8F05	پتوں کی کتاب
 68B224	کیمرا
 9459D6	کینیڈا
 B1C7CF	صلاحیتیں
@@ -478,7 +479,9 @@ CE79F9	پوری اسکرین پر Zero PowerSheller
 B0CF5B	Zero PowerSheller ونڈو
 355AD3	A: سے DOS
 84E2FE	پوری اسکرین پر Atari ST
+218498	پوری اسکرین پر Amiga
 4C3B6C	Atari ST ونڈو
+86A3D4	Amiga ونڈو
 [LAUNCHPAD]
 247EAE	تازه کریں
 FFE849	LaunchPad میں شامل کریں

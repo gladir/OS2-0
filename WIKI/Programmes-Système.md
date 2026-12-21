@@ -1,4 +1,4 @@
-Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Architecture, Outil de migration, Virtualisation, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement des disques, Grep pour OS2Zero, Éditeur Hex, Archive compressé, Cléorium, Émulateur NES, Émulateur PS1, Bash, WIN-OS/2, Zero PowerSheller et Atari ST (plein écran et en fenêtre). Bash est décrit avec les [Commandes](Commandes), Virtualisation dans [Compatibilité et virtualisation](Compatibilité-et-virtualisation) et Architecture dans [Architecture](Architecture).
+Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Architecture, Outil de migration, Virtualisation, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement des disques, Grep pour OS2Zero, Éditeur Hex, Archive compressé, Cléorium, Émulateur NES, Émulateur PS1, Bash, WIN-OS/2, Zero PowerSheller, Atari ST et Amiga (plein écran et en fenêtre). Bash est décrit avec les [Commandes](Commandes), Virtualisation dans [Compatibilité et virtualisation](Compatibilité-et-virtualisation) et Architecture dans [Architecture](Architecture).
 
 **Sur cette page :**
 
@@ -19,6 +19,7 @@ Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Arc
 - [Système OS2-Zero : WIN-OS/2 (APPS/WINOS2.PAS)](#système-os2-zero--win-os2-appswinos2pas)
 - [Zero PowerSheller (ZPSHELL.PAS)](#zero-powersheller-zpshellpas)
 - [Atari ST (APPS/ATARIST.PAS)](#atari-st-appsataristpas)
+- [Amiga (APPS/AMIGA.PAS)](#amiga-appsamigapas)
 
 ## Système OS2-Zero : ScanDisk (SCANDISK.PAS)
 
@@ -824,6 +825,56 @@ Non essayés : le son, une vraie manette, <code>/FS /VGA</code>, la souris absol
 <li>Le son n'est joué qu'à la vitesse normale.</li>
 <li>Le pointeur du GEM est dessiné par l'hôte.</li>
 <li>Sur le CD en direct, un fichier livré dans <code>C:\ATARIST</code> ne peut pas être remplacé : un source modifié s'enregistre sous un autre nom.</li>
-<li>En moyenne résolution, le texte des menus déroulants touche le bord droit ; en basse résolution, la ligne d'information des fenêtres étroites est coupée.</li>
+<li>En moyenne résolution, le texte des menus déroulants touche le bord droit ; en basse résolution, la ligne d'information des fenêtres étroites est coupée (corrigé : voir « Corrigé (menus déroulants) » ci-dessous).</li>
 <li>Deux défauts d'OS2PC sont contournés dans le source (<code>Round</code> et <code>Trunc</code> vers Int64 au-delà de 2<sup>31</sup>, et une fonction à résultat String suivie d'<code>Exit</code>).</li>
 </ul>
+
+**Corrigé (menus déroulants)** : dans les menus du GEM (bureau, Personal Pascal, programmes GEM), un article survolé restait affiché en noir une fois que le pointeur l'avait quitté ; après un parcours du menu, tous les articles étaient des blocs noirs. Un article de menu est une chaîne transparente : l'AES le redessinait sans repeindre le fond de sa mise en évidence. L'AES redessine maintenant la boîte du menu sous l'article, et `objc_change` inverse la zone d'un objet transparent (comme le GEM) quand seul son état sélectionné change. Le texte des menus ne touche plus le bord droit de la boîte (menus du bureau et menus créés par `Add_MItem`), et la ligne d'information des fenêtres étroites (basse résolution) se raccourcit au lieu d'être coupée au milieu d'un mot.
+
+<img width="640" height="480" alt="Avant la correction : articles du menu Affichage restés noirs" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_MENU_AVANT.png" />
+<img width="640" height="480" alt="Après la correction : menu Affichage du bureau GEM après un aller-retour" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_MENU_BUREAU.png" />
+<img width="640" height="480" alt="Menu Fichier de Personal Pascal après un parcours complet" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_MENU_IDE.png" />
+<img width="640" height="480" alt="Menu Fichier du bureau GEM en plein écran" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_MENU_PLEIN_ECRAN.png" />
+
+**Nouveau (icône Personal Pascal)** : le bureau GEM porte une icône « PERS. PASCAL » (« PERSONAL PASCAL » dépasserait les 12 caractères d'un nom d'icône de DESKTOP.INF), à côté des disquettes, du disque C et de la corbeille. Un double-clic ouvre directement l'environnement de Personal Pascal (C:\PASCAL.PRG) ; un fichier source déposé sur l'icône s'ouvre dans l'éditeur. L'icône se déplace comme les autres et garde sa place dans DESKTOP.INF (Options → Enregistrer le Bureau) ; un DESKTOP.INF plus ancien la reçoit automatiquement. En basse résolution, Personal Pascal affiche toujours l'alerte qui demande la moyenne ou la haute résolution.
+
+<img width="640" height="480" alt="Bureau GEM avec l'icône Personal Pascal" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_ICONE_PASCAL.png" />
+<img width="640" height="480" alt="Personal Pascal ouvert par son icône" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_ICONE_IDE.png" />
+
+## Amiga (APPS/AMIGA.PAS)
+
+<img width="640" height="480" alt="OS2-Zero : Fenêtre Amiga, Workbench ouvert (tiroirs Prefs, Utilities, Tools, System, Demos)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_WORKBENCH.png" />
+
+**AMIGA.EXE** (source [`APPS/AMIGA.PAS`](https://github.com/gladir/OS2-0/blob/main/APPS/AMIGA.PAS), un seul fichier) fait tourner les programmes de l'Amiga (fichiers HUNK pour 68000) sans ROM Kickstart. Il émule l'électronique de l'Amiga : processeur 68000 (et les instructions du 68020 les plus courantes), Agnus (DMA, Copper, Blitter), Denise (basse et haute résolution, entrelacé, lutins, EHB, HAM), Paula (quatre voix de son, disquette) et les CIA (minuteries, horloge, clavier, manette). AmigaOS et AmigaDOS sont **réécrits en Pascal** : exec, dos, graphics, layers, intuition, gadtools, asl, icon, workbench, diskfont, utility, keymap, console, timer, audio, trackdisk... Quand un programme appelle une bibliothèque, l'appel passe à l'hôte, la fonction s'exécute en Pascal, puis le programme reprend.
+
+<ul>
+<li><b>Fenêtre Amiga</b> : une fenêtre de Presentation Manager, avec les menus Fichier (disquette DF0: : insérer une image .ADF, éjecter, nouvelle disquette vierge), Machine (réinitialiser, pause, résolution du Workbench, processeur 68000 ou 68020, mémoire Chip et Fast, PAL ou NTSC, vitesse), Options (manette, pavé numérique comme manette, son, filtre audio) et Aide. Sur un bureau de 640 × 480, l'image est réduite en hauteur pour que la barre de titre reste visible.</li>
+<li><b>Amiga plein écran</b> (<code>AMIGA /FS</code>) : sa propre session, en VESA 640 × 480 en 256 couleurs, ou en VGA avec <code>/VGA</code>. Ctrl+Échap revient au bureau d'OS2-Zero.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : objets Fenêtre Amiga et Amiga plein écran du dossier Système OS2-Zero" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_DOSSIER.png" />
+
+Le **Workbench** est en français : disques Workbench (DH0:, le répertoire <code>C:\AMIGA</code>), Ram Disk et DF0:, tiroirs, double clic, glisser-déposer, menus Workbench, Fenêtre, Icônes et Outils au bouton droit de la souris, Informations, corbeille. Un double clic sur un programme l'exécute **dans** la fenêtre ou dans le plein écran Amiga.
+
+<img width="640" height="480" alt="OS2-Zero : tiroir Demos du Workbench de l'Amiga" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_TIROIR.png" />
+<img width="640" height="480" alt="OS2-Zero : programme Bonjour (68000, assemblé par Asm) lancé par double clic" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_PROGRAMME.png" />
+
+L'**AmigaShell** (System → Shell, ou Outils → AmigaShell) offre les commandes du tiroir C : Dir, List, Copy, Delete, Rename, MakeDir, Type, Echo, Info, Version, Assign, Path, Avail, Date, Protect, Search, Sort, Eval, Format, Run, NewShell, Execute, Alias, If/Else/EndIf dans les scripts, redirections, et **Asm**, un assembleur 68000 qui écrit de vrais fichiers HUNK (les programmes du tiroir Demos en sont faits).
+
+<img width="640" height="480" alt="OS2-Zero : AmigaShell (List, Info, Version)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_SHELL.png" />
+<img width="640" height="480" alt="OS2-Zero : menu Outils du Workbench (bouton droit de la souris)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_MENU.png" />
+
+Programmes intégrés : les treize éditeurs de Prefs (Time, Palette, ScreenMode, Locale, Pointer, WBPattern, Input, Font, Sound, Serial, Printer, IControl, Overscan), Clock, Calculator, NotePad (et Ed), More, MultiView (texte, images IFF ILBM dont HAM, sons IFF 8SVX), IconEdit, Mémoire, KeyShow, Joystick, Format et DiskCopy.
+
+<img width="640" height="480" alt="OS2-Zero : tiroir Prefs du Workbench (éditeurs de préférences)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_PREFS_TIROIR.png" />
+<img width="640" height="480" alt="OS2-Zero : éditeur de préférences Heure de l'Amiga" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_PREFS.png" />
+<img width="640" height="480" alt="OS2-Zero : MultiView affiche une image IFF en HAM" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_MULTIVIEW.png" />
+
+La **manette** (GAMEPAD.DLL) sert de manette du port 2 de l'Amiga ; sans manette, le pavé numérique la remplace (Options → Pavé numérique comme manette : 8, 4, 6, 2 et 0 pour le tir). Le jeu Serpent du tiroir Demos s'y joue.
+
+<img width="640" height="480" alt="OS2-Zero : jeu Serpent (68000) joué au pavé numérique" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_SERPENT.png" />
+<img width="640" height="480" alt="OS2-Zero : Amiga plein écran (Utilities, Horloge, Calculatrice)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_PLEINECRAN.png" />
+
+Ligne de commande : <code>AMIGA</code> (fenêtre), <code>AMIGA /FS</code> (plein écran, <code>/VGA</code> pour le VGA 16 couleurs), <code>AMIGA disque.adf</code> (image dans DF0:), <code>AMIGA /TEST commande</code> (exécute une commande de l'AmigaShell et écrit sa sortie sur COM1), <code>AMIGA /ASM source destination</code> (assembleur sans interface). Les exemples (Bonjour, Dessin, Serpent et leurs sources, Paysage.ilbm, Melodie.8svx) sont dans <code>C:\AMIGA</code> ; <code>AMIGA.IDX</code> donne leurs noms longs de l'Amiga. Aucune ROM, aucun logo ni texte protégé : polices, icônes et dessins sont des réalisations propres. Le programme reprend des idées des dépôts AMIGADOS-0 et AMIGA-TOOLS de l'auteur ; son frontal est adapté de l'Atari ST.
+
+Limites connues : sur un bureau de 640 × 480, la fenêtre montre l'image un peu réduite en hauteur (environ 430 rangées au lieu de 480 ; en entrelacé et en Productivité, quelques rangées sont sautées) ; le plein écran n'est pas réduit. ARexx n'est pas fourni (RexxMast le signale). <code>If</code> / <code>EndIf</code> ne marchent que dans un script, pas tapés dans le Shell. Le pavé numérique comme manette est désactivé par défaut (menu Options).

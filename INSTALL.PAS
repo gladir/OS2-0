@@ -8872,6 +8872,10 @@ Begin
           { dossier Developer Kit : Zero Node.js (NODE, NPM, NPX) et son EDI
             Zero Node.js Developer (NODEDEV), exemples .JS dans C:\NODEJS }
           (U = 'NODE.EXE') Or (U = 'NPM.EXE') Or (U = 'NPX.EXE') Or (U = 'NODEDEV.EXE') Or
+          { dossier Developer Kit : compilateur Ada (ADAC), son EDI Ada
+            Developer (ADADEV) et les exemples .ADB/.ADS (C:\ADA) }
+          (U = 'ADAC.EXE') Or (U = 'ADADEV.EXE') Or (Copy(U, Length(U) - 3, 4) = '.ADB') Or
+          (Copy(U, Length(U) - 3, 4) = '.ADS') Or
           { commandes du systeme de base portees du depot corail : archives
             (ARJ, LHICE, UNZIP), images de disquette (DISKPC, UNDISKPC), WC }
           (U = 'ARJ.EXE') Or (U = 'LHICE.EXE') Or (U = 'UNZIP.EXE') Or (U = 'DISKPC.EXE') Or
@@ -8888,13 +8892,16 @@ Begin
           { dossier Systeme OS2-Zero : Fenetre Atari ST et Atari ST plein
             ecran (APPS/ATARIST.PAS ; programmes du ST dans C:\ATARIST) }
           (U = 'ATARIST.EXE') Or
+          { dossier Systeme OS2-Zero : Fenetre Amiga et Amiga plein ecran
+            (APPS/AMIGA.PAS ; programmes de l'Amiga dans C:\AMIGA) }
+          (U = 'AMIGA.EXE') Or
           { dossier Systeme OS2-Zero : Grep pour OS2Zero (recherche de texte
             dans les fichiers, ouvert aussi par l'Explorateur) }
           (U = 'ZGREP.EXE') Or
           { dossier Productivite : Calendrier et Horloge ; dossier Systeme
             OS2-Zero : Editeur Hex (ouvert aussi par l'Explorateur) ;
             commande LINK (editeur de liens de DEV-COOLS, objets de MASM) }
-          (U = 'CALENDAR.EXE') Or (U = 'HORLOGE.EXE') Or (U = 'HEXEDIT.EXE') Or (U = 'LINK.EXE') Or
+          (U = 'CALENDAR.EXE') Or (U = 'CARNET.EXE') Or (U = 'HORLOGE.EXE') Or (U = 'HEXEDIT.EXE') Or (U = 'LINK.EXE') Or
           (U = 'ARCHIVE.EXE') Or
           { dossier Systeme OS2-Zero : Cleorium (gestionnaire de mots de
             passe, bases KeePass ; exemple C:\CLEORIUM\EXEMPLE.KDB) et
@@ -8903,6 +8910,8 @@ Begin
           (U = 'CLEORIUM.EXE') Or (U = 'NES.EXE') Or
           { commande git (Zero Git, GIT.PAS) }
           (U = 'GIT.EXE') Or
+          { commande svn (client Subversion, SVN.PAS) }
+          (U = 'SVN.EXE') Or
           { dossier Systeme OS2-Zero : WIN-OS/2 plein ecran et en fenetre
             (WINOS2.EXE, programmes Windows 3.x) }
           (U = 'WINOS2.EXE') Or

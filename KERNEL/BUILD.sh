@@ -715,6 +715,17 @@ echo "== Archive compresse (OS2PC : APPS/ARCHIVE.PAS)"
 # exemples de Zero C# IMAGE/CSHARP (.CS) dans C:\CSHARP (BONJOUR, fonctions
 # hors des classes, LINQ, iterateurs, fichiers, jeu de devinette, Mandelbrot...)
 Exemples CSHARP "$ROOT"/IMAGE/CSHARP/*.CS
+# Dossier Developer Kit : ADAC (ADAC.PAS de la racine, compile par la boucle
+# des commandes), compilateur Ada ecrit en un seul fichier, d'apres ADA86 et
+# ADACW32 du depot DEV-COOLS : il produit lui-meme des executables LX pour
+# OS/2 (cible par defaut), PE pour Windows et MZ pour DOS, avec la bibliotheque
+# standard d'Ada integree. Ada Developer (APPS/ADADEV.PAS) est son EDI :
+# fenetres multiples (MDI), coloration Ada 2012, menus OS/2 ; il ne lance que
+# ADAC.EXE (en asynchrone, progression par memoire partagee \SHAREMEM\ZADAC.PRG).
+# Exemples IMAGE/ADA (.ADB, .ADS) dans C:\ADA
+echo "== Ada Developer (OS2PC : APPS/ADADEV.PAS, EDI de ADAC.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/ADADEV.PAS" "$W/cd/ADADEV.EXE" > "$W/ADADEV.log" 2>&1 || { cat "$W/ADADEV.log"; exit 1; }
+Exemples ADA "$ROOT"/IMAGE/ADA/*.AD?
 # Dossier Developer Kit : SolderRun-BPM (APPS/SOLDERUN.PAS), editeur de
 # diagrammes de flux de donnees (DFD) hierarchiques, portage de SR.PAS du depot
 # CloneDRAW : barre de menus et menus surgissants de PM, fenetres de diagramme
@@ -782,6 +793,23 @@ echo "== WIN-OS/2 (OS2PC : APPS/WINOS2.PAS)"
 echo "== Atari ST (OS2PC : APPS/ATARIST.PAS)"
 "$W/os2pc" -Q "$ROOT/APPS/ATARIST.PAS" "$W/cd/ATARIST.EXE" > "$W/ATARIST.log" 2>&1 || { cat "$W/ATARIST.log"; exit 1; }
 Exemples ATARIST "$ROOT"/IMAGE/ATARIST/*.*
+# Amiga (dossier Systeme OS2-Zero : Fenetre Amiga et Amiga plein ecran) :
+# un seul source, APPS/AMIGA.PAS ; processeur 68000 (et 68020 courant),
+# Agnus (DMA, Copper, Blitter), Denise, Paula et CIA, et a la place de la
+# ROM Kickstart, AmigaOS (exec, graphics, intuition...), AmigaDOS, le
+# Workbench et ses programmes recrits en Pascal. L'EXE depasse 755000
+# octets : MKZEXE le compresse plus bas. IMAGE/AMIGA (programmes HUNK
+# assembles par "AMIGA /ASM", leurs sources, images et sons IFF) va dans
+# C:\AMIGA, le disque Workbench (DH0:)
+echo "== Amiga (OS2PC : APPS/AMIGA.PAS)"
+"$W/os2pc" -Q "$ROOT/APPS/AMIGA.PAS" "$W/cd/AMIGA.EXE" > "$W/AMIGA.log" 2>&1 || { cat "$W/AMIGA.log"; exit 1; }
+Exemples AMIGA "$ROOT"/IMAGE/AMIGA/*.*
+# Carnet d'adresses (dossier Productivite) : portage de WAB.PAS du depot
+# Pasdows95 pour Presentation Manager (liste des contacts, fiche a onglets,
+# recherche, importation/exportation CSV et vCard, impression) ; les contacts
+# vont dans %HOME%\CARNET.WAB (sinon C:\CARNET.WAB), au format de Pasdows95
+echo "== Carnet d'adresses (OS2PC : APPS/CARNET.PAS, d'apres WAB.PAS du depot Pasdows95)"
+"$W/os2pc" -Q "$ROOT/APPS/CARNET.PAS" "$W/cd/CARNET.EXE"
 echo "== Session DOS : TESTVDM.EXE (programme MS-DOS 16 bits, OS2PC -CD)"
 "$W/os2pc" -Q -CD "$ROOT/DLL/TESTVDM.PAS" "$W/cd/TESTVDM.EXE"
 cp "$ROOT"/IMAGE/SONS/*.WAV "$W/cd/"

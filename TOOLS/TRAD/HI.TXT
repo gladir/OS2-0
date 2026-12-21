@@ -169,6 +169,7 @@ FBF1EC	गहरा नीला
 C3DBF2	डेस्कटॉप
 23A596	कैलकुलेटर
 283F69	कैलेंडर
+2D8F05	पता पुस्तिका
 68B224	कैमरा
 9459D6	कनाडा
 B1C7CF	क्षमताएँ
@@ -478,7 +479,9 @@ CE79F9	पूर्ण स्क्रीन Zero PowerSheller
 B0CF5B	Zero PowerSheller विंडो
 355AD3	A: से DOS
 84E2FE	पूर्ण स्क्रीन Atari ST
+218498	पूर्ण स्क्रीन Amiga
 4C3B6C	Atari ST विंडो
+86A3D4	Amiga विंडो
 [LAUNCHPAD]
 247EAE	ताज़ा करें
 FFE849	LaunchPad में जोड़ें

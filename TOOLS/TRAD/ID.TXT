@@ -169,6 +169,7 @@ FBF1EC	Biru tua
 C3DBF2	Desktop
 23A596	Kalkulator
 283F69	Kalender
+2D8F05	Buku Alamat
 68B224	Kamera
 B1C7CF	Kemampuan
 6B97D8	Kemampuan layar
@@ -475,7 +476,9 @@ CE79F9	Zero PowerSheller layar penuh
 B0CF5B	Jendela Zero PowerSheller
 355AD3	DOS dari A:
 84E2FE	Atari ST layar penuh
+218498	Amiga layar penuh
 4C3B6C	Jendela Atari ST
+86A3D4	Jendela Amiga
 [LAUNCHPAD]
 247EAE	Segarkan
 FFE849	Tambahkan ke LaunchPad

@@ -1518,6 +1518,21 @@ une plage aux bornes variables (Lo..Hi) est comparee aux deux bornes. La
 Camera (WEBCAM.EXE) est recompilee : ses touches 1 a 4 choisissent de
 nouveau la camera.
 
+OS2PC : Round/Trunc vers Int64, Exit, Chr(0) (corrige)
+------------------------------------------------------
+Round et Trunc d'un reel donnent la valeur exacte quand le resultat va
+dans un Int64 (au-dela de 2^31 : 12e9 donnait -2147483648). Une fonction
+String qui affecte son resultat puis sort par Exit plus tard ne rend plus
+une chaine abimee. Chr(0) converti en chaine donne une chaine d'un
+caractere et Insert(Chr(K), S, P) insere aussi le caractere 0.
+
+CD en direct : fichiers modifiables
+-----------------------------------
+Sur le CD en direct, les fichiers de C: venus du CD-ROM peuvent etre
+modifies, remplaces, effaces ou renommes : le noyau les recopie dans le
+disque virtuel a la premiere ecriture. Les changements sont perdus a
+l'arret. COPY signale maintenant les erreurs d'ecriture.
+
 CMD.EXE : %VARIABLE% a l'invite et avec CMD /C (nouveau)
 --------------------------------------------------------
 Les %VARIABLE% sont maintenant remplacees aussi a l'invite et dans
@@ -4491,6 +4506,20 @@ Demarrage du disque dur : C: est la partition d'OS/2-0 et le CD-ROM
 recoit la premiere lettre libre apres les partitions (D: le plus
 souvent) ; au demarrage du CD-ROM, C: est le CD-ROM.
 
+Bloc-notes : menu Edition et page de codes 437
+----------------------------------------------
+Le menu Edition du Bloc-notes a des sous-menus comme Notepad++ :
+Indentation (Tab, Maj+Tab), MAJUSCULE/minuscule (Ctrl+Maj+U, Ctrl+U,
+premiere lettre en majuscule, phrase, inverser, aleatoire), Ligne
+(dupliquer Ctrl+D, doublons, separer, joindre Ctrl+J, deplacer
+Ctrl+Maj+Haut/Bas, lignes vides, inverser, melanger, trier par ordre
+lexicographique, entier ou decimal, croissant ou decroissant),
+Commentaire (Ctrl+Q) et Traitement des espacements. Sans selection, les
+operations de lignes portent sur tout le document ; Ctrl+Z les annule.
+Le bouton 2 dans le texte ouvre un menu contextuel. Fichier - Encodage
+propose aussi la page de codes 437 (lecture, ecriture, reconnaissance) et
+Relire avec (page 850, page 437, UTF-8).
+
 Calculatrice (CALC.EXE, dossier Productivite)
 ---------------------------------------------
 OS/2 Warp 3 n'avait pas de calculatrice : celle de Pasdows 95 (source
@@ -4711,6 +4740,20 @@ julien, lune, ecart avec aujourd'hui).
   - evenements (repetes chaque semaine, mois ou annee) dans
     C:\CALENDAR.DAT ; export de l'annee en texte ;
   - CALENDAR /TEST : 75 verifications sur COM1.
+
+Carnet d'adresses (CARNET.EXE, dossier Productivite)
+----------------------------------------------------
+Portage du Carnet d'adresses de Pasdows 95 pour Presentation Manager,
+dans le dossier Productivite. Liste des contacts (nom, adresse de
+messagerie, telephones) triee par colonne ; fiche du contact (prenom,
+nom, messagerie, telephones du domicile, du bureau et mobile, societe,
+adresse, ville, code postal, pays, fonction, remarques) ; zone "Tapez
+le nom", Rechercher (Ctrl+F) et Rechercher le suivant (Ctrl+G) ;
+importation et exportation CSV et vCard (.VCF) ; menu du bouton 2 ;
+impression sur PRN. Le carnet est enregistre a chaque changement dans
+CARNET.WAB (%HOME%\CARNET.WAB, sinon C:\CARNET.WAB), au format du
+Carnet d'adresses de Pasdows 95 (une ligne par contact, champs separes
+par des tabulations). Autre carnet : CARNET D:\AMIS.WAB.
 
 Paint (PAINT.EXE, dossier Productivite)
 ---------------------------------------
@@ -5287,6 +5330,34 @@ de redirection <).
 CSC.EXE (1,4 Mo) est compresse par MKZEXE a la construction (312 Ko) :
 21 programmes compresses en tout.
 
+ADAC (ADAC.EXE, compilateur Ada, dossier Developer Kit)
+-------------------------------------------------------
+ADAC.EXE (dossier Developer Kit) compile des programmes Ada et ecrit
+lui-meme l'executable : ADAC [options] fichier.adb [autres.adb/.ads].
+/T:OS2 (defaut) produit un executable LX 32 bits pour OS/2 et OS2-Zero,
+/T:WIN un executable PE 32 bits pour Windows, /T:DOS un executable MZ
+8086 pour MS-DOS. Options : /O:fichier.exe, /I:repertoire (unites citees
+par with, aussi A-B.ADS / A-B.ADB et noms 8.3), /SYNTAX (analyse
+seulement), /ERRLIMIT:n, /NOLOGO, /NOCHECKS, /STACK:octets, /? (aide).
+Ada 83 et 95 presque complets (paquetages, unites filles, separate,
+generiques, types etiquetes, exceptions) et une bonne part d'Ada 2005 et
+2012 ; bibliotheque integree : Ada.Text_IO, Ada.Strings, Ada.Characters,
+Ada.Numerics, Ada.Command_Line, Ada.Calendar, Ada.Containers.Vectors,
+Interfaces, System... Les taches sont executees l'une apres l'autre
+(pas de rendez-vous). Exemples dans C:\ADA (essayer
+ADAC C:\ADA\BONJOUR.ADB puis BONJOUR). Ada Developer utilise ADAC pour
+compiler.
+
+Ada Developer (ADADEV.EXE, dossier Developer Kit)
+-------------------------------------------------
+Dossier Developer Kit. Environnement de developpement du langage Ada, aux
+menus d'OS/2 : plusieurs fenetres d'edition (cascade, mosaique), coloration
+d'Ada 2012, indentation automatique, modeles, projets (.ADP). F12 passe de la
+specification (.ADS) au corps (.ADB) et cree le corps s'il manque. F9 compile
+avec ADAC.EXE (cible OS/2, Windows ou DOS) sans bloquer le bureau ; les
+erreurs vont dans la fenetre Messages (double clic : aller a la ligne).
+Ctrl+F9 execute le programme dans une fenetre. Exemples dans C:\ADA.
+
 SolderRun-BPM (SOLDERUN.EXE, dossier Developer Kit)
 ---------------------------------------------------
 Editeur de diagrammes de flux de donnees (DFD) hierarchiques, portage de
@@ -5492,6 +5563,24 @@ GIT_USERNAME/GIT_PASSWORD, GITHUB_TOKEN, .git-credentials ou question a
 la console). git help (en francais), git help -a, git <commande> -h ;
 git gui ouvre le Client GitHub. Pas de ssh://, pas de GPG ; les paquets
 ecrits n'ont pas de deltas.
+
+Commande SVN (client Subversion)
+-------------------------------
+SVN.EXE est un clone de la commande svn de Subversion 1.14 pour CMD.EXE.
+Il travaille avec un serveur svnserve (svn://) ou Apache/mod_dav_svn
+(http://) : checkout (co), update (up), commit (ci), status (st), diff,
+log, blame, cat, list, info, add, delete, copy, move, mkdir, import,
+export, lock, unlock, switch, relocate, revert, resolve, merge,
+mergeinfo et les commandes de proprietes. Les messages sont en francais.
+Exemple :
+  SVN checkout svn://serveur/depot/trunk PROJET
+  CD PROJET
+  SVN status
+  SVN commit -m "Message" --username nom --password motdepasse
+  SVN up
+Les noms de fichiers ne tiennent pas compte de la casse. La copie de
+travail (.svn) a un format propre a OS2-Zero. Pas d'acces file:// ni
+https://, pas de svn:externals.
 
 Commande GREP
 -------------
@@ -5790,3 +5879,35 @@ compiler, lier et executer des programmes GEM et TOS. Accessoires
 (Panneau de controle, Horloge, Imprimante, RS232, Terminal VT52),
 demonstrations et jeu SERPENT (manette) livres avec leurs sources ;
 ATARIST /COMPILE source destination les recompile.
+
+Corrige : dans les menus deroulants du GEM, un article survole restait
+affiche en noir apres le passage du pointeur. L'AES redessine maintenant
+le fond de la boite du menu sous l'article. Le texte des menus ne touche
+plus le bord droit et la ligne d'information des fenetres etroites se
+raccourcit au lieu d'etre coupee.
+
+Nouveau : une icone PERS. PASCAL sur le bureau GEM ouvre directement
+Personal Pascal (C:\PASCAL.PRG) ; un fichier .PAS depose dessus s'ouvre
+dans l'editeur. Elle se deplace comme les autres icones et garde sa place
+dans DESKTOP.INF (Options, Enregistrer le Bureau).
+
+Amiga (AMIGA.EXE)
+-----------------
+Emulateur de l'Amiga, dossier Systeme OS2-Zero : objets "Fenetre Amiga"
+(AMIGA) et "Amiga plein ecran" (AMIGA /FS, VESA 640 x 480 ; Ctrl+Echap
+revient au bureau). Aucune ROM Kickstart : le processeur 68000/68020 et
+l'electronique (Agnus, Denise, Paula, CIA) sont emules, et AmigaOS,
+AmigaDOS, le Workbench et les programmes du systeme sont recrits en
+Pascal. Un double clic sur un programme de l'Amiga (fichier HUNK)
+l'execute dans la fenetre ou le plein ecran. AmigaShell (System ->
+Shell) : Dir, List, Copy, Type, Info, Version, Asm (assembleur 68000)...
+Programmes integres : les 13 editeurs de Prefs, Clock, Calculator,
+NotePad, More, MultiView (IFF ILBM, HAM, 8SVX), IconEdit, KeyShow,
+Joystick, Format, DiskCopy. Disque Workbench = C:\AMIGA (exemples
+Bonjour, Dessin, Serpent, Paysage.ilbm, Melodie.8svx), Ram Disk, DF0: =
+image .ADF (menu Fichier). Manette (GAMEPAD.DLL) sur le port 2, ou pave
+numerique (menu Options : 8 4 6 2, 0 = tir). AMIGA /TEST commande :
+sortie de la commande sur COM1.
+
+Limites : sur un bureau de 640 x 480, la fenetre reduit un peu l'image
+en hauteur (le plein ecran ne la reduit pas) ; ARexx n'est pas fourni.

@@ -171,6 +171,7 @@ FBF1EC	น้ำเงินเข้ม
 C3DBF2	เดสก์ท็อป
 23A596	เครื่องคิดเลข
 283F69	ปฏิทิน
+2D8F05	สมุดที่อยู่
 68B224	กล้อง
 9459D6	แคนาดา
 B1C7CF	ความสามารถ
@@ -480,7 +481,9 @@ CE79F9	Zero PowerSheller เต็มจอ
 B0CF5B	หน้าต่าง Zero PowerSheller
 355AD3	DOS จาก A:
 84E2FE	Atari ST เต็มจอ
+218498	Amiga เต็มจอ
 4C3B6C	หน้าต่าง Atari ST
+86A3D4	หน้าต่าง Amiga
 [LAUNCHPAD]
 247EAE	รีเฟรช
 FFE849	เพิ่มลงใน LaunchPad

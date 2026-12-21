@@ -169,6 +169,7 @@ FBF1EC	Қою көк
 C3DBF2	Жұмыс үстелі
 23A596	Калькулятор
 283F69	Күнтізбе
+2D8F05	Мекенжай кітабы
 68B224	Камера
 9459D6	Канада
 B1C7CF	Мүмкіндіктер
@@ -478,7 +479,9 @@ CE79F9	Толық экранды Zero PowerSheller
 B0CF5B	Zero PowerSheller терезесі
 355AD3	A: дискісінен DOS
 84E2FE	Толық экранды Atari ST
+218498	Толық экранды Amiga
 4C3B6C	Atari ST терезесі
+86A3D4	Amiga терезесі
 [LAUNCHPAD]
 247EAE	Жаңарту
 FFE849	LaunchPad-қа қосу

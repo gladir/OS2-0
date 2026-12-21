@@ -1,0 +1,27 @@
+Amiga d'OS2-Zero
+================
+
+Cette fenetre Amiga n'est pas une copie d'une ROM : AmigaOS (exec,
+dos, graphics, intuition, gadtools, icon, workbench...) et AmigaDOS
+sont recrits en Pascal dans AMIGA.EXE ; le processeur 68000 (ou
+68020) et les circuits (Agnus, Denise, Paula, CIA) sont emules.
+
+Le tiroir Demos contient de vrais programmes 68000 au format HUNK,
+assembles par la commande Asm du Shell :
+
+  Bonjour     ecrit un message (Shell) ou ouvre une fenetre CON:
+  Dessin      fenetre du Workbench dessinee par graphics.library
+  Serpent     jeu pour la manette (port 2) ou le pave numerique
+
+Leurs sources (.s) sont a cote. Pour les reassembler :
+
+  cd SYS:Demos
+  Asm Serpent.s RAM:Serpent
+  RAM:Serpent
+
+Paysage.ilbm (image IFF) et Melodie.8svx (son IFF) s'ouvrent avec
+MultiView.
+
+Touches : F11 = Amiga gauche, F12 = Amiga droite, Pg.Prec = Help.
+Les reglages de la machine (memoire, processeur, disquette DF0:)
+sont dans le menu Machine de la fenetre OS/2.

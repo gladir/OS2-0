@@ -169,6 +169,7 @@ FBF1EC	ਗੂੜ੍ਹਾ ਨੀਲਾ
 C3DBF2	ਡੈਸਕਟਾਪ
 23A596	ਕੈਲਕੁਲੇਟਰ
 283F69	ਕੈਲੰਡਰ
+2D8F05	ਪਤਾ ਕਿਤਾਬ
 68B224	ਕੈਮਰਾ
 9459D6	ਕੈਨੇਡਾ
 B1C7CF	ਸਮਰੱਥਾਵਾਂ
@@ -478,7 +479,9 @@ CE79F9	ਪੂਰੀ ਸਕਰੀਨ Zero PowerSheller
 B0CF5B	Zero PowerSheller ਵਿੰਡੋ
 355AD3	A: ਤੋਂ DOS
 84E2FE	ਪੂਰੀ ਸਕਰੀਨ Atari ST
+218498	ਪੂਰੀ ਸਕਰੀਨ Amiga
 4C3B6C	Atari ST ਵਿੰਡੋ
+86A3D4	Amiga ਵਿੰਡੋ
 [LAUNCHPAD]
 247EAE	ਤਾਜ਼ਾ ਕਰੋ
 FFE849	LaunchPad ਵਿੱਚ ਜੋੜੋ

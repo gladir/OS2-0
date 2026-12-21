@@ -169,6 +169,7 @@ FBF1EC	গাঢ় নীল
 C3DBF2	ডেস্কটপ
 23A596	ক্যালকুলেটর
 283F69	ক্যালেন্ডার
+2D8F05	ঠিকানা বই
 68B224	ক্যামেরা
 9459D6	কানাডা
 B1C7CF	সক্ষমতা
@@ -478,7 +479,9 @@ CE79F9	পূর্ণ পর্দায় Zero PowerSheller
 B0CF5B	Zero PowerSheller উইন্ডো
 355AD3	A: থেকে DOS
 84E2FE	পূর্ণ পর্দায় Atari ST
+218498	পূর্ণ পর্দায় Amiga
 4C3B6C	Atari ST উইন্ডো
+86A3D4	Amiga উইন্ডো
 [LAUNCHPAD]
 247EAE	রিফ্রেশ
 FFE849	LaunchPad এ যোগ করুন

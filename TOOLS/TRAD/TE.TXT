@@ -169,6 +169,7 @@ FBF1EC	ముదురు నీలం
 C3DBF2	డెస్క్‌టాప్
 23A596	గణన యంత్రం
 283F69	క్యాలెండర్
+2D8F05	చిరునామా పుస్తకం
 68B224	కెమెరా
 9459D6	కెనడా
 B1C7CF	సామర్థ్యాలు
@@ -478,7 +479,9 @@ CE79F9	పూర్తి తెర Zero PowerSheller
 B0CF5B	Zero PowerSheller విండో
 355AD3	A: నుండి DOS
 84E2FE	పూర్తి తెర Atari ST
+218498	పూర్తి తెర Amiga
 4C3B6C	Atari ST విండో
+86A3D4	Amiga విండో
 [LAUNCHPAD]
 247EAE	రిఫ్రెష్
 FFE849	LaunchPad కు జోడించు

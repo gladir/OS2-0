@@ -169,6 +169,7 @@ FBF1EC	Tamnoplava
 C3DBF2	Radna površina
 23A596	Kalkulator
 283F69	Kalendar
+2D8F05	Adresar
 68B224	Kamera
 9459D6	Kanada
 B1C7CF	Mogućnosti
@@ -478,7 +479,9 @@ CE79F9	Zero PowerSheller preko cijelog zaslona
 B0CF5B	Zero PowerSheller prozor
 355AD3	DOS s A:
 84E2FE	Atari ST preko cijelog zaslona
+218498	Amiga preko cijelog zaslona
 4C3B6C	Atari ST prozor
+86A3D4	Amiga prozor
 [LAUNCHPAD]
 247EAE	Osvježi
 FFE849	Dodaj u LaunchPad

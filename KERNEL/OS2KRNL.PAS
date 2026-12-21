@@ -6118,6 +6118,81 @@ Begin
   RamFiles[R].Cap := NewCap;
 End;
 
+{ CD en direct : un fichier du CD-ROM ouvert en ecriture, remplace,
+  renomme ou change d'attributs est d'abord recopie dans le disque virtuel
+  (copie sur ecriture) ; l'entree du disque virtuel masque celle du CD
+  (PathInfo, FindStep) jusqu'a l'arret. Avec Keep, le contenu du CD est
+  recopie (ouverture en ecriture sans troncature) ; sinon le fichier
+  commence vide (CREATE_ALWAYS, TRUNCATE_EXISTING). Rend l'entree, ou -1
+  (LastError : plus de memoire ou d'entrees). }
+Function RamCow(Path : String; Lba, Size, Attr, Time : LongInt; Keep : Boolean) : LongInt;
+Var R, Done, N, A : LongInt;
+Begin
+  RamCow := -1;
+  R := RamFind(Path);
+  If R < 0 Then R := RamNew(Path, FileAttrArchive);
+  If R < 0 Then
+  Begin
+    LastError := ErrTooManyOpen;
+    Exit;
+  End;
+  RamFiles[R].Deleted := False;
+  { les fichiers du CD-ROM sont marques lecture seule parce que le support
+    l'est : la copie ne l'est plus }
+  RamFiles[R].Attr := (Attr And Not (FileAttrReadOnly Or FileAttrDirectory)) Or FileAttrArchive;
+  RamFiles[R].Time := Time;
+  RamFiles[R].Size := 0;
+  If Keep And (Size > 0) Then
+  Begin
+    If Not RamReserve(R, Size) Then
+    Begin
+      RamFiles[R].Used := False;
+      LastError := ErrNotEnoughMem;
+      Exit;
+    End;
+    Done := 0;
+    While Done < Size Do
+    Begin
+      A := CdSector(Lba + Done Div 2048);
+      If A = 0 Then
+      Begin
+        If RamFiles[R].Data <> 0 Then RamFree(RamFiles[R].Data);
+        RamFiles[R].Used := False;
+        LastError := ErrNotReady;
+        Exit;
+      End;
+      N := Size - Done;
+      If N > 2048 Then N := 2048;
+      MoveMem(A, RamFiles[R].Data + Done, N);
+      Done := Done + N;
+    End;
+    RamFiles[R].Size := Size;
+  End;
+  RamCow := R;
+End;
+
+{ CD en direct : le chemin designe-t-il un fichier (pas un repertoire)
+  du CD-ROM ? (qu'il soit masque ou non par le disque virtuel) }
+Function IsoFileAt(Path : String; Var Lba, Size, Attr, Time : LongInt) : Boolean;
+Begin
+  IsoFileAt := (Length(Path) > 3) And (Copy(Path, 2, 2) = ':\') And
+    IsoLookup(Path, Lba, Size, Attr, Time) And ((Attr And FileAttrDirectory) = 0);
+End;
+
+{ Supprimer l'entree R du disque virtuel ; si elle masque un fichier du
+  CD-ROM, elle devient une entree supprimee (le fichier du CD reste cache) }
+Procedure RamDrop(R : LongInt);
+Var L, S, A, T : LongInt;
+Begin
+  If RamFiles[R].Data <> 0 Then RamFree(RamFiles[R].Data);
+  RamFiles[R].Data := 0; RamFiles[R].Size := 0; RamFiles[R].Cap := 0;
+  If ((RamFiles[R].Attr And FileAttrDirectory) = 0) And
+     IsoFileAt(RamFiles[R].Path, L, S, A, T) Then
+    RamFiles[R].Deleted := True
+  Else
+    RamFiles[R].Used := False;
+End;
+
 { ==================================================================== }
 { Partie 11 - Handles, chemins et repertoire courant                   }
 { ==================================================================== }
@@ -7453,10 +7528,32 @@ Begin
     If Exists Then LastError := 19 Else LastError := ErrFileNotFound;
     Exit;
   End;
+  If Exists And (Ram = -1) And ((Disp = 2) Or (Disp = 5)) Then
+  Begin
+    { fichier du CD-ROM remplace (CREATE_ALWAYS, TRUNCATE_EXISTING) : un
+      fichier vide du disque virtuel le masque desormais (CD en direct) }
+    R := RamCow(Path, Lba, Size, Attr, Time, False);
+    If R < 0 Then
+    Begin
+      Files[H].Used := False;
+      Exit;
+    End;
+    Ram := R;
+  End;
   If Exists And (Ram < 0) Then
   Begin
     { fichier du CD-ROM ou de la disquette : lecture seule }
     Files[H].IsFlp := Ram = -3;
+    If (Ram = -1) And Wr Then
+    Begin
+      { CD en direct : ouvert en ecriture, le fichier reste lu sur le CD ;
+        il n'est recopie dans le disque virtuel qu'a la premiere ecriture
+        (CdCowOpen), pour qu'un Reset (FileMode 2) ne copie rien }
+      Files[H].CanWrite := True;
+      Files[H].Lba := Lba; Files[H].Size := Size; Files[H].Time := Time;
+      CreateFileA := HFileBase + H;
+      Exit;
+    End;
     If Wr Or (Disp = 2) Or (Disp = 5) Then
     Begin
       Files[H].Used := False;
@@ -7810,6 +7907,39 @@ Begin
   StdOutTarget := T;
 End;
 
+{ CD en direct : premiere ecriture dans un fichier du CD-ROM ouvert en
+  ecriture : son contenu est recopie dans le disque virtuel (copie sur
+  ecriture) et la poignee y est rattachee, a la meme position. Une copie
+  deja faite par une autre poignee est reprise. Rend False si la poignee
+  n'est pas dans ce cas ou si la copie echoue (LastError). }
+Function CdCowOpen(F : LongInt) : Boolean;
+Var R, L, S, A, T : LongInt;
+Begin
+  CdCowOpen := False;
+  If Files[F].IsRam Or Files[F].IsIfs Or Files[F].IsFlp Or Files[F].IsCon Or
+     Files[F].IsNul Or Files[F].IsPrn Or (Not Files[F].CanWrite) Then Exit;
+  R := RamFind(Files[F].Name);
+  If (R >= 0) And RamFiles[R].Deleted Then
+  Begin
+    { le fichier a ete supprime pendant qu'il etait ouvert }
+    LastError := ErrAccessDenied;
+    Exit;
+  End;
+  If R < 0 Then
+  Begin
+    If Not IsoFileAt(Files[F].Name, L, S, A, T) Then
+    Begin
+      LastError := ErrAccessDenied;
+      Exit;
+    End;
+    R := RamCow(Files[F].Name, L, S, A, T, True);
+    If R < 0 Then Exit;
+  End;
+  Files[F].IsRam := True;
+  Files[F].RamIdx := R;
+  CdCowOpen := True;
+End;
+
 Function WriteFile(H, Buf, N, PWritten, Ovl : LongInt) : LongInt;
 Var F, Ram, IR, Done, Ret : LongInt;
 Begin
@@ -7864,9 +7994,9 @@ Begin
       Else
         N := Done;
     End
-    Else If Not (Files[F].IsRam And Files[F].CanWrite) Then
+    Else If (Not (Files[F].IsRam And Files[F].CanWrite)) And (Not CdCowOpen(F)) Then
     Begin
-      LastError := ErrAccessDenied;
+      If Not Files[F].CanWrite Then LastError := ErrAccessDenied;
       WriteFile := 0;
       N := 0;
     End
@@ -7985,7 +8115,9 @@ Begin
       If R = 0 Then SetEndOfFile := 1 Else LastError := R;
       Exit;
     End;
-  If (F < 0) Or Not Files[F].IsRam Then Exit;
+  If F < 0 Then Exit;
+  If Not Files[F].IsRam Then
+    If Not CdCowOpen(F) Then Exit;     { CD en direct : copie sur ecriture }
   If Files[F].Pos < RamFiles[Files[F].RamIdx].Size Then
     RamFiles[Files[F].RamIdx].Size := Files[F].Pos;
   SetEndOfFile := 1;
@@ -8061,7 +8193,7 @@ Begin
 End;
 
 Function SetFileAttributesA(PName, Attr : LongInt) : LongInt;
-Var Path : String; R, D, A : LongInt;
+Var Path : String; R, D, A, L, S, T : LongInt;
 Begin
   SetFileAttributesA := 0;
   Path := FullPath(PStr(PName));
@@ -8083,6 +8215,12 @@ Begin
     Exit;
   End;
   R := RamFind(Path);
+  If (R < 0) And DriveOk(Path) And IsoFileAt(Path, L, S, A, T) Then
+  Begin
+    { CD en direct : copie du fichier dans le disque virtuel (ATTRIB) }
+    R := RamCow(Path, L, S, A, T, True);
+    If R < 0 Then Exit;
+  End;
   If (R < 0) Or RamFiles[R].Deleted Then
   Begin
     If GetFileAttributesA(PName) <> -1 Then LastError := ErrAccessDenied;
@@ -8280,7 +8418,7 @@ Begin
 End;
 
 Function DeleteFileA(PName : LongInt) : LongInt;
-Var Path : String; R, I : LongInt;
+Var Path : String; R, I, L, S, A, T : LongInt;
 Begin
   DeleteFileA := 0;
   Path := FullPath(PStr(PName));
@@ -8301,6 +8439,26 @@ Begin
     Exit;
   End;
   R := RamFind(Path);
+  If (R < 0) And DriveOk(Path) And IsoFileAt(Path, L, S, A, T) Then
+  Begin
+    { CD en direct : fichier du CD-ROM ; une entree supprimee du disque
+      virtuel le masque jusqu'a l'arret (s'il n'est pas ouvert) }
+    For I := 0 To MaxFiles - 1 Do
+      If Files[I].Used And (Not Files[I].IsRam) And (Files[I].Name = Path) Then
+      Begin
+        LastError := 32;     { partage }
+        Exit;
+      End;
+    R := RamNew(Path, FileAttrArchive);
+    If R < 0 Then
+    Begin
+      LastError := ErrTooManyOpen;
+      Exit;
+    End;
+    RamFiles[R].Deleted := True;
+    DeleteFileA := 1;
+    Exit;
+  End;
   If (R < 0) Or RamFiles[R].Deleted Then
   Begin
     If GetFileAttributesA(PName) <> -1 Then LastError := ErrAccessDenied
@@ -8318,13 +8476,13 @@ Begin
       LastError := 32;     { partage }
       Exit;
     End;
-  If RamFiles[R].Data <> 0 Then RamFree(RamFiles[R].Data);
-  RamFiles[R].Used := False;
+  { une copie d'un fichier du CD-ROM laisse une entree supprimee }
+  RamDrop(R);
   DeleteFileA := 1;
 End;
 
 Function MoveFileA(PSrc, PDst : LongInt) : LongInt;
-Var Src, Dst : String; R, A, S, T, L, Rr : LongInt;
+Var Src, Dst : String; R, A, S, T, L, Rr, I, W, CL, CS, CA, CT : LongInt; CdSrc : Boolean;
 Begin
   MoveFileA := 0;
   Src := FullPath(PStr(PSrc));
@@ -8352,12 +8510,14 @@ Begin
     Exit;
   End;
   R := RamFind(Src);
-  If (R < 0) Or RamFiles[R].Deleted Then
+  CdSrc := (R < 0) And DriveOk(Src) And DriveOk(Dst) And IsoFileAt(Src, L, S, A, T);
+  If ((R < 0) And Not CdSrc) Or ((R >= 0) And RamFiles[R].Deleted) Then
   Begin
     If GetFileAttributesA(PSrc) <> -1 Then LastError := ErrAccessDenied
     Else LastError := ErrFileNotFound;
     Exit;
   End;
+  If CdSrc Then Begin CL := L; CS := S; CA := A; CT := T; End;
   If PathInfo(Dst, A, S, T, L, Rr) Then
   Begin
     LastError := ErrAlreadyExists;
@@ -8368,6 +8528,45 @@ Begin
     LastError := ErrPathNotFound;
     Exit;
   End;
+  If CdSrc Then
+  Begin
+    { CD en direct : copie du fichier du CD sous le nouveau nom, et une
+      entree supprimee masque l'ancien }
+    For I := 0 To MaxFiles - 1 Do
+      If Files[I].Used And (Not Files[I].IsRam) And (Files[I].Name = Src) Then
+      Begin
+        LastError := 32;
+        Exit;
+      End;
+    W := RamNew(Src, FileAttrArchive);
+    If W < 0 Then
+    Begin
+      LastError := ErrTooManyOpen;
+      Exit;
+    End;
+    RamFiles[W].Deleted := True;
+    If RamCow(Dst, CL, CS, CA, CT, True) < 0 Then
+    Begin
+      RamFiles[W].Used := False;
+      Exit;
+    End;
+    MoveFileA := 1;
+    Exit;
+  End;
+  { une copie d'un fichier du CD-ROM renommee : l'ancien nom reste masque }
+  If IsoFileAt(Src, L, S, A, T) Then
+  Begin
+    W := RamNew(Src, FileAttrArchive);
+    If W < 0 Then
+    Begin
+      LastError := ErrTooManyOpen;
+      Exit;
+    End;
+    RamFiles[W].Deleted := True;
+  End;
+  { le nouveau nom peut etre une entree supprimee (fichier du CD efface) }
+  W := RamFind(Dst);
+  If (W >= 0) And (W <> R) And RamFiles[W].Deleted Then RamFiles[W].Used := False;
   RamFiles[R].Path := Dst;
   MoveFileA := 1;
 End;
