@@ -206,6 +206,7 @@ DB5D6D	Caçador de filons
 6763BD	Crea una ~drecera
 A42411	Menjallaminadures
 0FF037	Cuinar
+55D5BE	Casament
 CF18F1	Cian fosc
 847939	DOS a pantalla completa
 427EE5	Dames

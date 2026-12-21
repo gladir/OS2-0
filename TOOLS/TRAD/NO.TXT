@@ -206,6 +206,7 @@ DB5D6D	Malmjeger
 6763BD	Opprett ~snarvei
 A42411	Godterispiser
 0FF037	Matlaging
+55D5BE	Bryllup
 CF18F1	Mørk cyan
 847939	DOS fullskjerm
 427EE5	Dam

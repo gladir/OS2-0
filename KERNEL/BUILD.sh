@@ -90,7 +90,8 @@
 #     MAKEMAZE.PAS du depot VIE) et APPS/FRACTAL.PAS (Generateur de
 #     Fractal) (dossier Loisirs du bureau) ;
 #     APPS/CUISINE.PAS (Cuisiner, recettes de cuisine, dossier Loisirs du
-#     bureau) est compile juste apres ;
+#     bureau) est compile juste apres, puis APPS/MARIAGE.PAS (Mariage,
+#     planification d'un mariage, dossier Loisirs) ;
 #  3d. compile APPS/ASTRO.PAS (Astronomie) et APPS/SIMUPLAN.PAS
 #     (Simulateur de planete) du depot Axtro, APPS/CS3DA.PAS (Anatomie 3D
 #     du systeme circulatoire, donnees APPS/HUMAN.C3D et APPS/PHYSIO.CFG)
@@ -243,6 +244,14 @@ done
 echo "== Cuisiner (OS2PC : APPS/CUISINE.PAS)"
 "$W/os2pc" -Q "$ROOT/APPS/CUISINE.PAS" "$W/cd/CUISINE.EXE" > "$W/CUISINE.log" 2>&1 || { cat "$W/CUISINE.log"; exit 1; }
 echo "   CUISINE.EXE"
+# Dossier Loisirs : Mariage (APPS/MARIAGE.PAS), planification d'un mariage :
+# liste des etapes par periode avec leur statut (non commencee, en cours,
+# completee), les maries, la ceremonie (religieuse, civile, laique), les
+# faire-part composes et dessines, les tenues, le repas et la reception,
+# les invites, le budget, les prestataires et le jour J (fichier .MAR)
+echo "== Mariage (OS2PC : APPS/MARIAGE.PAS)"
+"$W/os2pc" -Q "$ROOT/APPS/MARIAGE.PAS" "$W/cd/MARIAGE.EXE" > "$W/MARIAGE.log" 2>&1 || { cat "$W/MARIAGE.log"; exit 1; }
+echo "   MARIAGE.EXE"
 echo "== Science (OS2PC : APPS/ASTRO.PAS, SIMUPLAN.PAS, CS3DA.PAS, ELEMENTS.PAS et CHEMDRAW.PAS)"
 for B in ASTRO SIMUPLAN CS3DA ELEMENTS CHEMDRAW; do
   "$W/os2pc" -Q "$ROOT/APPS/$B.PAS" "$W/cd/$B.EXE" > "$W/$B.log" 2>&1 || { cat "$W/$B.log"; exit 1; }

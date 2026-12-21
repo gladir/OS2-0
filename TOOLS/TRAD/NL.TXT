@@ -199,6 +199,7 @@ DB5D6D	Aderjager
 6763BD	~Snelkoppeling maken
 A42411	Snoepvreter
 0FF037	Koken
+55D5BE	Bruiloft
 CF18F1	Donkercyaan
 847939	DOS volledig scherm
 427EE5	Dammen

@@ -207,6 +207,7 @@ DB5D6D	Pemburu urat bijih
 6763BD	Buat ~pintasan
 A42411	Pemakan permen
 0FF037	Memasak
+55D5BE	Pernikahan
 CF18F1	Sian tua
 847939	DOS layar penuh
 427EE5	Dam

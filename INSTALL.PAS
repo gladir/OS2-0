@@ -8745,6 +8745,8 @@ Begin
           (U = 'ASTROMAN.EXE') Or (U = 'REVES.EXE') Or (U = 'CROSSGEN.EXE') Or (U = 'GSODOKU.EXE') Or (U = 'MAKEMAZE.EXE') Or (U = 'FRACTAL.EXE') Or
           { Cuisiner (recettes de cuisine, dossier Loisirs) }
           (U = 'CUISINE.EXE') Or
+          { Mariage (planification d'un mariage, dossier Loisirs) }
+          (U = 'MARIAGE.EXE') Or
           { Test de conduite (simulateur de conduite, dossier Loisirs) }
           (U = 'VOITURE.EXE') Or
           { Flight (simulateur de vol du depot AVIONIX, dossier Loisirs) et

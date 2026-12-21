@@ -331,6 +331,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette application, Cuisiner (dossier Loisirs), est le livre de recettes de la section Cuisine de gladir.com : les 21 repas avec la vignette de leur photo, la sauce à spaghetti et la sauce aux champignons (quantités x½ à x4 recalculées, lien vers la minuterie), les 946 ingrédients (recherche en tapant, sans accents ni casse ; fiche en français, anglais, espagnol et latin), les six pages de l'annexe, la recette du pâté à la viande (recette de l'auteur, sept photos des étapes, page 13), les recettes personnelles (CUISINER.DAT : ajouter, modifier, supprimer), la liste d'épicerie (fichier .TXT), le convertisseur de mesures et la minuterie ; texte et vignettes dans le source, tramées en 16 couleurs.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/MARIAGE.PAS</b></td>
+			<td>Cette application, Mariage (dossier Loisirs), planifie un mariage : plus de cent étapes types en dix périodes, chacune avec son échéance et son statut (non commencée, en cours, complétée, sans objet ; pastilles de couleur dans la liste et le sommaire, progression, retards), les mariés et les témoins, la cérémonie (religieuse, civile, laïque ; documents requis, déroulement), les faire-part composés à partir du plan (cinq modèles dessinés, date en toutes lettres), les tenues, le repas et le plan de tables, les invités et leurs réponses, le budget au cent près, les prestataires, le jour J, la lune de miel ; fichier texte .MAR, export du plan, mode <code>/TEST</code> (23 essais sur COM1).</td>
+		</tr>
+		<tr>
 			<td><b>TCPCFG.PAS</b></td>
 			<td>Cette application, TCP/IP (dossier Outils réseau), est le carnet Configuration TCP/IP : adresse fixe ou DHCP, masque, passerelle et routes, nom d'hôte, domaine, DNS principal et secondaire, fichier HOSTS, pilote de la carte, serveurs lancés au démarrage (RUN=), état de l'interface ; Appliquer écrit CONFIG.SYS et met la configuration en service sans redémarrer.</td>
 		</tr>

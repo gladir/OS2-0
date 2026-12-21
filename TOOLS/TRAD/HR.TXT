@@ -208,6 +208,7 @@ DB5D6D	Lovac na žile
 6763BD	Stvori ~prečac
 A42411	Izjelica slatkiša
 0FF037	Kuhanje
+55D5BE	Vjenčanje
 296DA9	Cijan
 CF18F1	Tamnocijan
 847939	DOS preko cijelog zaslona

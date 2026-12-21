@@ -29,7 +29,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               VIVEO.EXE, LORENZO.EXE, SPACE.EXE, APOCAL.EXE, HOCKEY.EXE,
               ASTROMAN.EXE, REVES.EXE (et REVE.TXT), CROSSGEN.EXE, GSODOKU.EXE, MAKEMAZE.EXE,
               FRACTAL.EXE, VOITURE.EXE, FLIGHT.EXE (et FLIGHT\*.FLT),
-              CUISINE.EXE,
+              CUISINE.EXE, MARIAGE.EXE,
               ASTRO.EXE,
               SIMUPLAN.EXE,
               CS3DA.EXE (et HUMAN.C3D, PHYSIO.CFG), ELEMENTS.EXE, CHEMDRAW.EXE,
@@ -177,6 +177,7 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC VOITURE.PAS                         -> VOITURE.EXE (Test de conduite)
   OS2PC APPS\FLIGHT.PAS                     -> FLIGHT.EXE (Flight, simulateur de vol)
   OS2PC APPS\CUISINE.PAS                    -> CUISINE.EXE (Cuisiner, recettes de cuisine)
+  OS2PC APPS\MARIAGE.PAS                    -> MARIAGE.EXE (Mariage, planification d'un mariage)
   OS2PC TCPCFG.PAS                          -> TCPCFG.EXE (Configuration TCP/IP)
   OS2PC GETSRC.PAS                          -> GETSRC.EXE (Telecharger le code source)
   OS2PC APPS\ASTROMAN.PAS                   -> ASTROMAN.EXE (Astromancie)
@@ -6210,3 +6211,33 @@ par plan. Sous VirtualBox, ou chaque acces au VGA est une sortie de la
 machine virtuelle, l'installation et le bureau s'affichent plus vite
 (page Configuration du systeme de l'installation : 100 instructions au
 lieu de 4168 a 16672 ecritures). Image identique au pel pres.
+
+Mariage (MARIAGE.EXE ; source APPS\MARIAGE.PAS)
+-----------------------------------------------
+
+Mariage, dans le dossier Loisirs, planifie toutes les etapes d'un
+mariage. A gauche, un sommaire en arbre : Tableau de bord, Les maries,
+Ceremonie, Etapes (dix periodes, de "12 mois et plus" a "Apres"),
+Faire-part, Tenues, Repas et reception, Invites, Budget, Prestataires,
+Jour J, Lune de miel, Apres le mariage. Menus Fichier, Edition,
+Affichage, Etape, Outils et Aide.
+
+Plus de cent etapes types, chacune avec sa periode, sa categorie, son
+echeance (calculee depuis la date du mariage) et son statut : non
+commencee (pastille grise), en cours (jaune), completee (verte, avec un
+crochet) ou sans objet ; une etape dont l'echeance est passee est en
+rouge. Fleches, Pg. prec., Pg. suiv., Debut, Fin et la souris
+parcourent la liste ; Espace fait avancer le statut ; Entree ouvre la
+fiche de l'etape ; Inser ajoute une etape, Suppr la supprime.
+
+La ceremonie (onze types : religieuse, civile, laique, civile et
+religieuse) donne ses documents requis et son deroulement. Les
+faire-part, les cartons "Reservez la date" et les remerciements sont
+composes a partir du plan (date et heure en toutes lettres) dans cinq
+modeles dessines. Tenues, repas et plan de tables, invites et
+reponses, budget au cent pres, prestataires, horaire du jour J et
+lune de miel completent le plan, enregistre dans un fichier texte
+.MAR (MARIAGE.MAR par defaut). Fichier -> Exporter le plan ecrit un
+texte lisible.
+
+  MARIAGE [fichier.MAR] [/PAGE:n] [/EXEMPLE] [/TEST]
