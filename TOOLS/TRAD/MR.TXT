@@ -479,7 +479,9 @@ CE79F9	पूर्ण स्क्रीन Zero PowerSheller
 B0CF5B	Zero PowerSheller खिडकी
 355AD3	A: वरून DOS
 84E2FE	पूर्ण स्क्रीन Atari ST
+218498	पूर्ण स्क्रीन Amiga
 4C3B6C	Atari ST खिडकी
+86A3D4	Amiga खिडकी
 [LAUNCHPAD]
 247EAE	रिफ्रेश करा
 FFE849	LaunchPad मध्ये जोडा

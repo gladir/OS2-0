@@ -479,7 +479,9 @@ CE79F9	Zero PowerSheller toàn màn hình
 B0CF5B	Cửa sổ Zero PowerSheller
 355AD3	DOS từ A:
 84E2FE	Atari ST toàn màn hình
+218498	Amiga toàn màn hình
 4C3B6C	Cửa sổ Atari ST
+86A3D4	Cửa sổ Amiga
 [LAUNCHPAD]
 247EAE	Làm tươi
 FFE849	Thêm vào LaunchPad

@@ -479,7 +479,9 @@ CE79F9	Толық экранды Zero PowerSheller
 B0CF5B	Zero PowerSheller терезесі
 355AD3	A: дискісінен DOS
 84E2FE	Толық экранды Atari ST
+218498	Толық экранды Amiga
 4C3B6C	Atari ST терезесі
+86A3D4	Amiga терезесі
 [LAUNCHPAD]
 247EAE	Жаңарту
 FFE849	LaunchPad-қа қосу

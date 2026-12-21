@@ -479,7 +479,9 @@ CE79F9	Zero PowerSheller na celou obrazovku
 B0CF5B	Okno Zero PowerSheller
 355AD3	DOS z A:
 84E2FE	Atari ST na celou obrazovku
+218498	Amiga na celou obrazovku
 4C3B6C	Okno Atari ST
+86A3D4	Okno Amiga
 [LAUNCHPAD]
 247EAE	Aktualizovat
 FFE849	Přidat do LaunchPadu

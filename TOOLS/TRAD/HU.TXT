@@ -479,7 +479,9 @@ CE79F9	Zero PowerSheller teljes képernyőn
 B0CF5B	Zero PowerSheller-ablak
 355AD3	DOS az A: meghajtóról
 84E2FE	Atari ST teljes képernyőn
+218498	Amiga teljes képernyőn
 4C3B6C	Atari ST-ablak
+86A3D4	Amiga-ablak
 [LAUNCHPAD]
 247EAE	Frissítés
 FFE849	Hozzáadás a LaunchPadhez

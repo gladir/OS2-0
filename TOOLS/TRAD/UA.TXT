@@ -479,7 +479,9 @@ CE79F9	Zero PowerSheller на весь екран
 B0CF5B	Вікно Zero PowerSheller
 355AD3	DOS з диска A:
 84E2FE	Atari ST на весь екран
+218498	Amiga на весь екран
 4C3B6C	Вікно Atari ST
+86A3D4	Вікно Amiga
 [LAUNCHPAD]
 247EAE	Оновити
 FFE849	Додати до LaunchPad

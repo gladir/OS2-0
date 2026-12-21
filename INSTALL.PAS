@@ -8892,6 +8892,9 @@ Begin
           { dossier Systeme OS2-Zero : Fenetre Atari ST et Atari ST plein
             ecran (APPS/ATARIST.PAS ; programmes du ST dans C:\ATARIST) }
           (U = 'ATARIST.EXE') Or
+          { dossier Systeme OS2-Zero : Fenetre Amiga et Amiga plein ecran
+            (APPS/AMIGA.PAS ; programmes de l'Amiga dans C:\AMIGA) }
+          (U = 'AMIGA.EXE') Or
           { dossier Systeme OS2-Zero : Grep pour OS2Zero (recherche de texte
             dans les fichiers, ouvert aussi par l'Explorateur) }
           (U = 'ZGREP.EXE') Or

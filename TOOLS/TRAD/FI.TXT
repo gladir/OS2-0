@@ -481,7 +481,9 @@ CE79F9	Zero PowerSheller koko näytössä
 B0CF5B	Zero PowerSheller-ikkuna
 355AD3	DOS levykkeeltä A:
 84E2FE	Atari ST koko näytössä
+218498	Amiga koko näytössä
 4C3B6C	Atari ST-ikkuna
+86A3D4	Amiga-ikkuna
 [LAUNCHPAD]
 247EAE	Päivitä
 FFE849	Lisää LaunchPadiin

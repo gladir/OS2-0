@@ -793,6 +793,17 @@ echo "== WIN-OS/2 (OS2PC : APPS/WINOS2.PAS)"
 echo "== Atari ST (OS2PC : APPS/ATARIST.PAS)"
 "$W/os2pc" -Q "$ROOT/APPS/ATARIST.PAS" "$W/cd/ATARIST.EXE" > "$W/ATARIST.log" 2>&1 || { cat "$W/ATARIST.log"; exit 1; }
 Exemples ATARIST "$ROOT"/IMAGE/ATARIST/*.*
+# Amiga (dossier Systeme OS2-Zero : Fenetre Amiga et Amiga plein ecran) :
+# un seul source, APPS/AMIGA.PAS ; processeur 68000 (et 68020 courant),
+# Agnus (DMA, Copper, Blitter), Denise, Paula et CIA, et a la place de la
+# ROM Kickstart, AmigaOS (exec, graphics, intuition...), AmigaDOS, le
+# Workbench et ses programmes recrits en Pascal. L'EXE depasse 755000
+# octets : MKZEXE le compresse plus bas. IMAGE/AMIGA (programmes HUNK
+# assembles par "AMIGA /ASM", leurs sources, images et sons IFF) va dans
+# C:\AMIGA, le disque Workbench (DH0:)
+echo "== Amiga (OS2PC : APPS/AMIGA.PAS)"
+"$W/os2pc" -Q "$ROOT/APPS/AMIGA.PAS" "$W/cd/AMIGA.EXE" > "$W/AMIGA.log" 2>&1 || { cat "$W/AMIGA.log"; exit 1; }
+Exemples AMIGA "$ROOT"/IMAGE/AMIGA/*.*
 # Carnet d'adresses (dossier Productivite) : portage de WAB.PAS du depot
 # Pasdows95 pour Presentation Manager (liste des contacts, fiche a onglets,
 # recherche, importation/exportation CSV et vCard, impression) ; les contacts

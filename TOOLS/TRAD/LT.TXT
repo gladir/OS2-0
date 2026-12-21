@@ -479,7 +479,9 @@ CE79F9	Zero PowerSheller visame ekrane
 B0CF5B	Zero PowerSheller langas
 355AD3	DOS iš A:
 84E2FE	Atari ST visame ekrane
+218498	Amiga visame ekrane
 4C3B6C	Atari ST langas
+86A3D4	Amiga langas
 [LAUNCHPAD]
 247EAE	Atnaujinti
 FFE849	Įtraukti į LaunchPad

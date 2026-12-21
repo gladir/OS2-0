@@ -479,6 +479,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Atari ST (dossier Système OS2-Zero, objets « Fenêtre Atari ST » et « Atari ST plein écran ») : émulateur du 68000 et de l'électronique du ST (Shifter, MFP, IKBD, YM2149) ; TOS, GEM (AES, VDI, bureau en français) et OSS Personal Pascal (compilateur d'OSSPAS.PAS de DEV-COOLS) réécrits en Pascal, sans ROM d'Atari. Programmes du ST en Personal Pascal (sources et binaires) dans <code>C:\ATARIST</code>, le disque C: du ST.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/AMIGA.PAS</b></td>
+			<td>Amiga (dossier Système OS2-Zero, objets « Fenêtre Amiga » et « Amiga plein écran ») : émulateur du 68000/68020 et de l'électronique de l'Amiga (Agnus, Denise, Paula, CIA) ; AmigaOS, AmigaDOS, Workbench (en français) et programmes intégrés (Prefs, Shell, MultiView, NotePad, Asm...) réécrits en Pascal, sans ROM Kickstart. Programmes HUNK de démonstration, leurs sources, images et sons IFF dans <code>C:\AMIGA</code>, le disque Workbench.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/ARCHITEC.PAS</b></td>
 			<td>Architecture (dossier Système OS2-Zero du bureau) : schémas techniques de l'architecture d'OS2-Zero dans une fenêtre à menus déroulants d'OS/2 ; vue d'ensemble au démarrage, puis 25 schémas choisis par les menus Noyau, DLL, Systèmes de fichiers (FAT16, HPFS, NTFS, FAT32, routeur IFS), Applications (DOS, OS/2 32 bits, OS/2 1.x, programmes compressés, Windows 3.x), Serveur et Jeux ; dessin dans une image en mémoire recopiée par GpiDrawBits ; ARCHITEC /VUE:n</td>
 		</tr>

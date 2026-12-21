@@ -479,7 +479,9 @@ CE79F9	ಪೂರ್ಣ ಪರದೆ Zero PowerSheller
 B0CF5B	Zero PowerSheller ಕಿಟಕಿ
 355AD3	A: ನಿಂದ DOS
 84E2FE	ಪೂರ್ಣ ಪರದೆ Atari ST
+218498	ಪೂರ್ಣ ಪರದೆ Amiga
 4C3B6C	Atari ST ಕಿಟಕಿ
+86A3D4	Amiga ಕಿಟಕಿ
 [LAUNCHPAD]
 247EAE	ನವೀಕರಿಸು
 FFE849	LaunchPad ಗೆ ಸೇರಿಸು

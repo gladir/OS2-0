@@ -468,7 +468,9 @@ CE79F9	Zero PowerSheller volledig scherm
 B0CF5B	Zero PowerSheller-venster
 355AD3	DOS vanaf A:
 84E2FE	Atari ST volledig scherm
+218498	Amiga volledig scherm
 4C3B6C	Atari ST-venster
+86A3D4	Amiga-venster
 [LAUNCHPAD]
 247EAE	Vernieuwen
 FFE849	Toevoegen aan LaunchPad

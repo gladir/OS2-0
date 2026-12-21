@@ -479,7 +479,9 @@ CE79F9	Zero PowerSheller במסך מלא
 B0CF5B	חלון Zero PowerSheller
 355AD3	DOS מ-A:
 84E2FE	Atari ST במסך מלא
+218498	Amiga במסך מלא
 4C3B6C	חלון Atari ST
+86A3D4	חלון Amiga
 [LAUNCHPAD]
 247EAE	רענון
 FFE849	הוספה ל-LaunchPad

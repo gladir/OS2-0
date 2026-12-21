@@ -5890,3 +5890,24 @@ Nouveau : une icone PERS. PASCAL sur le bureau GEM ouvre directement
 Personal Pascal (C:\PASCAL.PRG) ; un fichier .PAS depose dessus s'ouvre
 dans l'editeur. Elle se deplace comme les autres icones et garde sa place
 dans DESKTOP.INF (Options, Enregistrer le Bureau).
+
+Amiga (AMIGA.EXE)
+-----------------
+Emulateur de l'Amiga, dossier Systeme OS2-Zero : objets "Fenetre Amiga"
+(AMIGA) et "Amiga plein ecran" (AMIGA /FS, VESA 640 x 480 ; Ctrl+Echap
+revient au bureau). Aucune ROM Kickstart : le processeur 68000/68020 et
+l'electronique (Agnus, Denise, Paula, CIA) sont emules, et AmigaOS,
+AmigaDOS, le Workbench et les programmes du systeme sont recrits en
+Pascal. Un double clic sur un programme de l'Amiga (fichier HUNK)
+l'execute dans la fenetre ou le plein ecran. AmigaShell (System ->
+Shell) : Dir, List, Copy, Type, Info, Version, Asm (assembleur 68000)...
+Programmes integres : les 13 editeurs de Prefs, Clock, Calculator,
+NotePad, More, MultiView (IFF ILBM, HAM, 8SVX), IconEdit, KeyShow,
+Joystick, Format, DiskCopy. Disque Workbench = C:\AMIGA (exemples
+Bonjour, Dessin, Serpent, Paysage.ilbm, Melodie.8svx), Ram Disk, DF0: =
+image .ADF (menu Fichier). Manette (GAMEPAD.DLL) sur le port 2, ou pave
+numerique (menu Options : 8 4 6 2, 0 = tir). AMIGA /TEST commande :
+sortie de la commande sur COM1.
+
+Limites : sur un bureau de 640 x 480, la fenetre reduit un peu l'image
+en hauteur (le plein ecran ne la reduit pas) ; ARexx n'est pas fourni.

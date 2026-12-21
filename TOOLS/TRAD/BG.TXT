@@ -479,7 +479,9 @@ CE79F9	Zero PowerSheller на цял екран
 B0CF5B	Прозорец Zero PowerSheller
 355AD3	DOS от A:
 84E2FE	Atari ST на цял екран
+218498	Amiga на цял екран
 4C3B6C	Прозорец Atari ST
+86A3D4	Прозорец Amiga
 [LAUNCHPAD]
 247EAE	Обнови
 FFE849	Добави в LaunchPad
