@@ -271,6 +271,7 @@ T = [ ('(CMD.EXE et les commandes).', '(CMD.EXE and the commands).', '(CMD.EXE u
  ('Longue', 'Long', 'Lang', 'Larga', 'Lunga', 'E gjatë', 'Longa', 'Lång', 'Lang', '長い', '长', '길게', 'Длинный', 'طويل', 'Lungă'),
  ('Longueur de la traînée', 'Trail length', 'Spurlänge', 'Longitud del rastro', 'Lunghezza della scia', 'Gjatësia e gjurmës', 'Comprimento do rasto', 'Spårets längd', 'Sporets længde', '軌跡の長さ', '轨迹长度', '자취 길이', 'Длина следа', 'طول الأثر', 'Lungimea urmei'),
  ('Lorenzo', 'Lorenzo', 'Lorenzo', 'Lorenzo', 'Lorenzo', 'Lorenzo', 'Lorenzo', 'Lorenzo', 'Lorenzo', 'Lorenzo', 'Lorenzo', 'Lorenzo', 'Lorenzo', 'Lorenzo', 'Lorenzo'),
+ ('Zeroxder', 'Zeroxder', 'Zeroxder', 'Zeroxder', 'Zeroxder', 'Zeroxder', 'Zeroxder', 'Zeroxder', 'Zeroxder', 'Zeroxder', 'Zeroxder', 'Zeroxder', 'Zeroxder', 'Zeroxder', 'Zeroxder'),
  ('Magenta', 'Magenta', 'Magenta', 'Magenta', 'Magenta', 'Magenta', 'Magenta', 'Magenta', 'Magenta', 'マゼンタ', '洋红色', '자홍', 'Пурпурный', 'أرجواني', 'Magenta'),
  ('Magenta foncé', 'Dark Magenta', 'Dunkelmagenta', 'Magenta oscuro', 'Magenta scuro', 'Magenta e errët', 'Magenta escuro', 'Mörk magenta', 'Mørk magenta', '濃いマゼンタ', '深洋红色', '진한 자홍', 'Темно-пурпурный', 'أرجواني داكن', 'Magenta închis'),
  ('Mahjongg Solitaire', 'Mahjongg Solitaire', 'Mahjongg-Solitär', 'Solitario Mahjongg', 'Solitario Mahjongg', 'Mahjongg Solitar', 'Mahjongg Solitário', 'Mahjongg-patiens', 'Mahjongg-kabale', '麻雀ソリティア', '麻将接龙', '마작 솔리테어', 'Пасьянс Маджонг', 'سوليتير ماجونغ', 'Mahjongg Solitaire'),

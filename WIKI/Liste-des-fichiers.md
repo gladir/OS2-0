@@ -307,6 +307,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Ce jeu, L'Apocalypse des Smilings (dossier Jeux, APOCAL.EXE), est un jeu de tir à la première personne dans la tradition des années 1990 : le père Noël bleu, armé de jouets à peinture, affronte les Smilings dans 27 niveaux répartis en 3 épisodes, jusqu'au Roi des Smilings et à sa machine à sourires. Moteur par lancer de rayons, 7 armes à peinture, 6 sortes de Smilings plus le Roi et deux chefs, clés, portes, interrupteurs, secrets et ascenseurs, 4 modes, 5 difficultés, sauvegardes, musique de Noël, manette par GAMEPAD.DLL, mode <code>/TEST</code> (139 essais sur COM1).</td>
 		</tr>
 		<tr>
+			<td><b>ZEROXDER.PAS</b></td>
+			<td>Ce jeu, Zeroxder (dossier Jeux, ZEROXDER.EXE), est un jeu d'action à défilement : le véhicule d'assaut ZX-1, robot qui se transforme en avion à réaction, explore les 16 régions du Monde interdit (cavernes, cales de chargement, fonderie, réacteur... jusqu'au Noyau et son Gardien). Laser à recherche de chaleur, énergie, bouclier, ENMAX, une seule vie ; dessins, police « ordinateur », ennemis et régions originaux ; manette par GAMEPAD.DLL, meilleurs scores dans ZEROXDER.INI, mode <code>/TEST</code> (16 régions traversées par le pilote automatique, sur COM1).</td>
+		</tr>
+		<tr>
 			<td><b>HOCKEY.PAS</b></td>
 			<td>Ce jeu, Hockey - La ligne nationale de l'Arctique (dossier Jeux, HOCKEY.EXE), est un match de hockey sur glace vu de dessus selon les règles de la LNH (un gardien et cinq joueurs, lignes bleues, hors-jeu, dégagement refusé, pénalités et avantage numérique, arbitres et juges de lignes) : dix équipes avec logo, mascotte et aréna, cérémonie d'avant-match, saison, séries de la Coupe de l'Arctique, meilleurs pointeurs et records de la ligue, manette (GAMEPAD.DLL) et jeu en ligne par le Serveur de jeux (GAMENET.DLL).</td>
 		</tr>

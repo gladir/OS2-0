@@ -5917,3 +5917,16 @@ Ctrl+Alt+Suppr). Workbench -> Quitter..., la commande Quit tapee dans
 l'AmigaShell et Alt+F4 terminent maintenant l'Amiga, en fenetre comme en
 plein ecran (retour au bureau d'OS2-Zero). Dans un script, Quit termine
 seulement le script, comme sous AmigaDOS.
+
+Zeroxder
+--------
+ZEROXDER.EXE (dossier Jeux) est un jeu d'action a defilement dans le
+Monde interdit : 16 regions, des cavernes de basalte aux cales de
+chargement, jusqu'au Noyau et son Gardien. Le Zeroxder ZX-1 est un
+robot qui se transforme en avion. Le robot marche, saute et tire un
+laser a recherche de chaleur ; l'avion vole dans les huit directions.
+Fleches : se deplacer ; Espace ou T : transformation ; Ctrl ou Maj :
+laser ; B : bouclier ; Entree ou P : pause ; F2 : nouvelle partie ;
+F1 : regles. Manette de jeu par GAMEPAD.DLL. Energie a zero : fin de
+la mission. Scores et options dans ZEROXDER.INI. Parametres : /REGION:n,
+/DEMO, /NOSOUND, /TEST.
