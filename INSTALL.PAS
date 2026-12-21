@@ -8928,6 +8928,10 @@ Begin
           { dossier Systeme OS2-Zero : Emulateur PS1 (demonstration
             C:\PS1\OS2DEMO.EXE et OS2DEMO.ISO) }
           (U = 'PS1.EXE') Or
+          { dossier Systeme OS2-Zero : Informations systeme (systeme,
+            processeur, memoire, disques, affichage, peripheriques,
+            pilotes, reseau ; rapport texte) }
+          (U = 'SYSINFO.EXE') Or
           (U = 'VP.EXE') Then Wanted := True
   Else If (Pos('.EXE', U) > 0) And (U <> 'CMD.EXE') Then Wanted := OptUtil <> 0;
 End;

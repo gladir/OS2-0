@@ -727,6 +727,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande permet d'associer une lettre d'unité à un répertoire : <code>SUBST X: C:\CHEMIN</code>, <code>SUBST X: /D</code> pour l'enlever, <code>SUBST</code> seul pour la liste (même table du noyau que JOIN), d'après SUBST.PAS de MSDOS-0.</td>
 		</tr>
 		<tr>
+			<td><b>SYSINFO.PAS</b></td>
+			<td>Ce programme Presentation Manager permet d'afficher les informations du système (objet Informations système du dossier Système OS2-Zero) : système, processeur (CPUID, fréquence estimée), mémoire, disques, affichage, périphériques, pilotes et réseau, avec des barres d'occupation ; il enregistre un rapport en texte (<code>/TEST</code> : rapport sur COM1).</td>
+		</tr>
+		<tr>
 			<td><b>TASKMGR.PAS</b></td>
 			<td>Gestionnaire des tâches de Presentation Manager : applications, processus, performances (processeur et mémoire), réseau et utilisateurs, dans le style du Gestionnaire des tâches de Windows XP avec l'apparence d'OS/2 Warp 3.</td>
 		</tr>

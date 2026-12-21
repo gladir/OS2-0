@@ -4309,6 +4309,24 @@ Multimedia : la carte son trouvee par MDM.DLL et son pilote, ou "Carte
 son : aucune detectee" (en rouge) avec la raison donnee par chaque
 pilote ; Peripheriques - Rechercher une carte son relance la detection.
 
+Informations systeme (SYSINFO.EXE)
+----------------------------------
+Systeme OS2-Zero, Informations systeme : programme Presentation Manager a
+la facon d'OS/2 Warp 3 (liste des categories a gauche, details a droite,
+barres d'occupation). Systeme (version, noyau, amorcage, langue, pays,
+page de codes, duree depuis le demarrage, processus, fils, sessions),
+Processeur (CPUID : fabricant, modele, jeux d'instructions, hyperviseur,
+frequence estimee par RDTSC), Memoire (installee, disponible, tas du
+noyau, repartition de la zone des processus), Disques (type, systeme de
+fichiers, etiquette, capacite, libre ; disques physiques et ATAPI),
+Affichage (resolution, couleurs, carte VESA, modes), Peripheriques (bus
+PCI, ports COM et LPT, carte son), Pilotes (lignes de CONFIG.SYS, modules
+charges) et Reseau (carte, MAC, IP, passerelle, DNS, DHCP). Seules des
+valeurs lues dans le systeme sont affichees. Fichier - Enregistrer le
+rapport ecrit le tout dans un fichier texte (C:\SYSINFO.TXT, ou
+D:\SYSINFO.TXT quand C: est le CD-ROM). F5 actualise. SYSINFO /TEST ecrit
+le rapport sur COM1 ; SYSINFO /CAT:n ouvre la categorie n (0 a 7).
+
 Sessions DOS (machine virtuelle 8086)
 -------------------------------------
 Les programmes MS-DOS (.COM, .EXE sans en-tete PE ni NE) s'executent
