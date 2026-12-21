@@ -207,6 +207,7 @@ DB5D6D	Gyslų medžiotojas
 45E91A	Sukurti ~dar vieną
 6763BD	Sukurti ~nuorodą
 A42411	Saldainių rijikas
+0FF037	Maisto gaminimas
 296DA9	Žydra
 CF18F1	Tamsiai žydra
 847939	DOS visame ekrane

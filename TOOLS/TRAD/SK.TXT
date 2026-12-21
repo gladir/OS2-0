@@ -207,6 +207,7 @@ DB5D6D	Lovec žíl
 45E91A	Vytvoriť ~ďalší
 6763BD	Vytvoriť ~odkaz
 A42411	Pojedač cukríkov
+0FF037	Varenie
 296DA9	Azúrová
 CF18F1	Tmavoazúrová
 847939	DOS na celú obrazovku

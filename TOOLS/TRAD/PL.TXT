@@ -207,6 +207,7 @@ DB5D6D	Łowca żył
 45E91A	Utwórz ~kolejny
 6763BD	Utwórz ~skrót
 A42411	Pożeracz cukierków
+0FF037	Gotowanie
 296DA9	Cyjan
 CF18F1	Ciemnocyjanowy
 847939	DOS na pełnym ekranie

@@ -205,6 +205,7 @@ DB5D6D	Malmjeger
 45E91A	Opprett en ~til
 6763BD	Opprett ~snarvei
 A42411	Godterispiser
+0FF037	Matlaging
 CF18F1	Mørk cyan
 847939	DOS fullskjerm
 427EE5	Dam

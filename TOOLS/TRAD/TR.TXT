@@ -207,6 +207,7 @@ DB5D6D	Damar avcısı
 45E91A	~Bir tane daha oluştur
 6763BD	~Kısayol oluştur
 A42411	Şeker yiyici
+0FF037	Yemek pişirme
 296DA9	Camgöbeği
 CF18F1	Koyu camgöbeği
 847939	Tam ekran DOS

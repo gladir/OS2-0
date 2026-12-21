@@ -89,6 +89,8 @@
 #     depot VIE), APPS/MAKEMAZE.PAS (Generateur de labyrinthe, d'apres
 #     MAKEMAZE.PAS du depot VIE) et APPS/FRACTAL.PAS (Generateur de
 #     Fractal) (dossier Loisirs du bureau) ;
+#     APPS/CUISINE.PAS (Cuisiner, recettes de cuisine, dossier Loisirs du
+#     bureau) est compile juste apres ;
 #  3d. compile APPS/ASTRO.PAS (Astronomie) et APPS/SIMUPLAN.PAS
 #     (Simulateur de planete) du depot Axtro, APPS/CS3DA.PAS (Anatomie 3D
 #     du systeme circulatoire, donnees APPS/HUMAN.C3D et APPS/PHYSIO.CFG)
@@ -233,6 +235,14 @@ for B in ASTROMAN REVES CROSSGEN GSODOKU MAKEMAZE FRACTAL; do
   "$W/os2pc" -Q "$ROOT/APPS/$B.PAS" "$W/cd/$B.EXE" > "$W/$B.log" 2>&1 || { cat "$W/$B.log"; exit 1; }
   echo "   $B.EXE"
 done
+# Dossier Loisirs : Cuisiner (APPS/CUISINE.PAS), recettes de la section
+# Cuisine de gladir.com (repas, sauces avec quantites, ingredients avec
+# recherche, annexe), recettes personnelles (CUISINER.DAT), liste
+# d'epicerie, convertisseur de mesures et minuterie ; le texte et les
+# vignettes des photos sont dans le source (ecrits par TOOLS/MKCUISIN.PY)
+echo "== Cuisiner (OS2PC : APPS/CUISINE.PAS)"
+"$W/os2pc" -Q "$ROOT/APPS/CUISINE.PAS" "$W/cd/CUISINE.EXE" > "$W/CUISINE.log" 2>&1 || { cat "$W/CUISINE.log"; exit 1; }
+echo "   CUISINE.EXE"
 echo "== Science (OS2PC : APPS/ASTRO.PAS, SIMUPLAN.PAS, CS3DA.PAS, ELEMENTS.PAS et CHEMDRAW.PAS)"
 for B in ASTRO SIMUPLAN CS3DA ELEMENTS CHEMDRAW; do
   "$W/os2pc" -Q "$ROOT/APPS/$B.PAS" "$W/cd/$B.EXE" > "$W/$B.log" 2>&1 || { cat "$W/$B.log"; exit 1; }

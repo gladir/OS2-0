@@ -327,6 +327,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette application, Flight (dossier Loisirs), est le simulateur de vol FLIGHT.PAS du dépôt AVIONIX porté sur Presentation Manager : 222 avions décrits par des fiches .FLT (C:\FLIGHT) et dessinés d'après leur modèle OpenVSP (.VSP de C:\OPENVSP), vue 3D (cockpit, extérieure, tour de contrôle, carte), tableau de bord à instruments, quatre aéroports, relief, villes, nuages, météo, vent, jour et nuit, pilote et décollage automatiques ; barre de menus d'OS/2 (Vol, Avion, Commandes, Options, Affichage, Aide), boîtes Choix de l'avion (aperçu 3D tournant et fiche technique), Pause et Commandes ; manette de jeu USB (GAMEPAD.DLL : stick = manche, gâchettes = gaz, vibrations) ; mode <code>/TEST</code> (21 essais sur COM1).</td>
 		</tr>
 		<tr>
+			<td><b>APPS/CUISINE.PAS</b></td>
+			<td>Cette application, Cuisiner (dossier Loisirs), est le livre de recettes de la section Cuisine de gladir.com : les 21 repas avec la vignette de leur photo, la sauce à spaghetti et la sauce aux champignons (quantités x½ à x4 recalculées, lien vers la minuterie), les 946 ingrédients (recherche en tapant, sans accents ni casse ; fiche en français, anglais, espagnol et latin), les six pages de l'annexe, les recettes personnelles (CUISINER.DAT : ajouter, modifier, supprimer), la liste d'épicerie (fichier .TXT), le convertisseur de mesures et la minuterie ; texte et vignettes dans le source, tramées en 16 couleurs.</td>
+		</tr>
+		<tr>
 			<td><b>TCPCFG.PAS</b></td>
 			<td>Cette application, TCP/IP (dossier Outils réseau), est le carnet Configuration TCP/IP : adresse fixe ou DHCP, masque, passerelle et routes, nom d'hôte, domaine, DNS principal et secondaire, fichier HOSTS, pilote de la carte, serveurs lancés au démarrage (RUN=), état de l'interface ; Appliquer écrit CONFIG.SYS et met la configuration en service sans redémarrer.</td>
 		</tr>
@@ -665,6 +669,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>TOOLS/MKSHELTX.PY</b></td>
 			<td>Outil hôte (nouveau) : traductions du bureau en 14 langues (anglais, allemand, espagnol, italien, albanais, portugais, suédois, danois, japonais, chinois, coréen, russe, arabe, roumain), écrites en octets de leur page de codes dans PMSHELL.PAS et LAUNCHPAD.PAS (fonctions <code>TrIdx</code> et <code>TrGet</code>) ; signale les textes affichés qui n'ont pas de traduction.</td>
+		</tr>
+		<tr>
+			<td><b>TOOLS/MKCUISIN.PY</b></td>
+			<td>Outil hôte (nouveau) : écrit dans APPS/CUISINE.PAS (entre les lignes « Données : début » et « Données : fin ») le texte des pages de la section Cuisine de gladir.com et les vignettes de leurs photos (palette commune de 92 couleurs, un caractère par point) ; Python et Pillow, pas nécessaire à la construction.</td>
 		</tr>
 		<tr>
 			<td><b>DLL/ISCII.PAS</b></td>

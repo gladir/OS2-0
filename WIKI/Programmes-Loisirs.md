@@ -1,4 +1,4 @@
-Le dossier **Loisirs** du bureau regroupe des applications de divertissement et de création : astromancie, rêves, générateurs de mots croisés, de Sodoku, de labyrinthes et de fractales, test de conduite et simulateur de vol.
+Le dossier **Loisirs** du bureau regroupe des applications de divertissement et de création : astromancie, rêves, générateurs de mots croisés, de Sodoku, de labyrinthes et de fractales, test de conduite, simulateur de vol et livre de recettes de cuisine (Cuisiner).
 
 **Sur cette page :**
 
@@ -9,6 +9,7 @@ Le dossier **Loisirs** du bureau regroupe des applications de divertissement et 
 - [Loisirs : Générateur de Fractal (APPS/FRACTAL.PAS)](#loisirs--générateur-de-fractal-appsfractalpas)
 - [Loisirs : Test de conduite (VOITURE.PAS)](#loisirs--test-de-conduite-voiturepas)
 - [Loisirs : Flight, simulateur de vol (APPS/FLIGHT.PAS)](#loisirs--flight-simulateur-de-vol-appsflightpas)
+- [Loisirs : Cuisiner (APPS/CUISINE.PAS)](#loisirs--cuisiner-appscuisinepas)
 
 ## Loisirs : Astromancie (APPS/ASTROMAN.PAS) et Onirologie (APPS/REVES.PAS)
 
@@ -283,3 +284,56 @@ En paramètres : <code>FLIGHT [/NOSOUND]</code>, <code>FLIGHT /?</code> (aide) e
 Essai de la manette dans QEMU, avec le mode d'essai de GAMEPAD.DLL (<code>SET GAMEPAD=TEST</code>, tablette USB de QEMU commandée par QMP) : choix des lignes de l'écran d'accueil au stick, décollage par A, freins relâchés par A, rotation et montée en tirant le stick, virage au stick, pilote automatique par B, débranchement en vol (pause et message) puis rebranchement à chaud (<code>device_del</code> / <code>device_add</code>). La croix, Menu, Affichage, les gâchettes, LB/RB, le stick droit et les vibrations, que la tablette ne produit pas, sont vérifiés par les essais de <code>/TEST</code> et à la lecture du code. La langue des textes du simulateur suit, comme la version DOS, la variable d'environnement LANGUAGE (français par défaut ; EN, GR, SP, IT, ALB, PT, SE, DK, JP).
 
 <img width="640" height="480" alt="Le dossier Loisirs du bureau avec Flight (icône d'un avion)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/FLIGHT8.png" />
+
+## Loisirs : Cuisiner (APPS/CUISINE.PAS)
+
+
+<b>Cuisiner</b> (CUISINE.EXE, icône d'une marmite rouge fumante avec une cuillère de bois) est le livre de recettes du dossier <b>Loisirs</b>. Le nom visible est « Cuisiner » plutôt que « Cuisine », pour ne pas le confondre avec la section du site. Son contenu est celui de la <a href="https://www.gladir.com/CUISINE/">section Cuisine de gladir.com</a> : les 21 repas, les deux recettes détaillées (sauce à spaghetti et sauce aux champignons), les 946 ingrédients et les six pages de l'annexe, repris tels quels (seules quelques coquilles évidentes sont corrigées, ex. « Steak/Frites », « sandwich », « petit pois »). S'y ajoutent les recettes personnelles et trois outils : une liste d'épicerie, un convertisseur de mesures et une minuterie. Tout le programme est un seul fichier source, <code>APPS/CUISINE.PAS</code>.
+
+<img width="640" height="480" alt="OS2-Zero : Cuisiner, la page d'accueil (sommaire à gauche, vignettes des photos, liens)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CUISINER.png" />
+
+<ul>
+	<li><b>La fenêtre</b> a le look &amp; feel d'OS/2 Warp 3 : barre de menus avec mnémoniques (<b>Fichier</b>, <b>Édition</b>, <b>Affichage</b>, <b>Recettes</b>, <b>Outils</b>, <b>Aide</b>), à gauche un <b>sommaire en arbre</b> comme celui du site (Les bases, Ingrédients, Annexe, Mes recettes, Outils ; les cases + et - replient une section), à droite la page avec son titre, une bande d'outils grise pour certaines pages (zone de saisie, boutons, choix des quantités), une barre de défilement et une barre d'état (nombre d'éléments, temps de la minuterie, lignes affichées). Les titres soulignés sont des liens ; <b>Ret. arr.</b> ou Affichage → Page précédente revient en arrière.</li>
+	<li><b>Liste des recettes</b> : les 21 repas avec la vignette de leur photo et les composantes de l'assiette ; « Sauce à Spaghetti » du Spaghetti gratiné est un lien vers sa recette.</li>
+	<li><b>Sauce à spaghetti</b> et <b>sauce aux champignons</b> : présentation, préparation (avec les huit photos des étapes de la sauce à spaghetti), ingrédients et date de mise à jour. La bande <b>Quantités</b> (ou le menu Recettes) choisit x½, x1, x2, x3 ou x4 : les quantités sont recalculées (fractions ½, ¼, 1/8..., « Une cuillère » qui devient « 2 cuillères », accord du pluriel des unités). Quand la préparation donne une durée de cuisson (« environ 2 heures »), un lien règle la minuterie.</li>
+	<li><b>Ingrédients</b> : tous les ingrédients ou ceux d'une catégorie (fruits, légumes et champignons ; herbes, épices et graines ; huiles et matières grasses ; miels et confitures, pâtisserie, condiments et conserves ; produits laitiers et fermiers). La zone <b>Rechercher</b> filtre la liste à chaque touche, en français, anglais, espagnol et latin, <b>sans tenir compte des accents ni de la casse</b> (« CREME F » trouve « Crème fleurette ») ; une lettre tapée dans la page va dans la zone (Ctrl+F y place le curseur). Sous la liste, la <b>fiche</b> de l'ingrédient choisi : nom en français, anglais, espagnol et latin, catégories et description.</li>
+	<li><b>Annexe</b> : utilisation des herbes, confitures, gelées et marinades, conseils généraux sur les marinades, les confitures et les gelées, congélation des aliments ; les tableaux du site sont montrés rangée par rangée (« colonne : valeur »).</li>
+	<li><b>Mes recettes</b> : <b>Nouvelle recette...</b>, <b>Modifier...</b> et <b>Supprimer</b> (avec confirmation ; aussi la touche Suppr). La boîte de la recette demande le nom, la catégorie et les portions, puis les ingrédients et les étapes, chacun dans une liste avec sa zone de saisie et les boutons Ajouter, Remplacer et Retirer (Entrée ajoute la ligne tapée). Une recette personnelle s'affiche comme les sauces, avec le choix des quantités et le lien vers la minuterie. Les recettes sont gardées dans <b>CUISINER.DAT</b>, un fichier texte du répertoire du programme (<code>[Recette]</code>, puis des lignes <code>Nom=</code>, <code>Categorie=</code>, <code>Portions=</code>, <code>Ingredient=</code> et <code>Etape=</code>) ; si l'écriture y est refusée, il va dans <b>D:\CUISINER.DAT</b>. Sur le CD-ROM en direct, le fichier est écrit dans le disque virtuel en mémoire superposé à C: et se perd à l'arrêt.</li>
+	<li><b>Liste d'épicerie</b> (Outils) : on coche des repas, les deux sauces et ses propres recettes ; leurs ingrédients sont regroupés sans tenir compte des accents, de la casse ni du pluriel, avec le nombre de recettes qui en demandent (« Frite (x2) »). <b>Enregistrer...</b> (ou Fichier → Enregistrer la liste d'épicerie) écrit un fichier texte, EPICERIE.TXT par défaut, avec des cases à cocher <code>[ ]</code>.</li>
+	<li><b>Convertisseur de mesures</b> : on tape une quantité (1,5 ou 3/4 ou 1 1/2) et on choisit son unité ; les équivalences s'affichent en face des autres unités de volume (tasse, cuillère à soupe, cuillère à thé, millilitre, litre, once liquide), de masse (once, livre, gramme, kilogramme) ou de température (°F, °C), avec les repères du four.</li>
+	<li><b>Minuterie</b> : grands chiffres, boutons +1 min, +5 min, -1 min, Démarrer/Arrêter et Zéro, et des durées courantes (œufs, pâtes, riz, patates, sauce). Elle tourne pendant qu'on consulte les autres pages, avec le temps restant dans la barre d'état ; à zéro, elle affiche « Terminé ! » et sonne quelques notes courtes (<code>DosBeep</code>, une note par tic de la minuterie de PM : rien ne bloque le bureau).</li>
+	<li><b>Édition → Copier la page</b> met le texte de la page dans le presse-papiers ; <b>Fichier → Enregistrer la page...</b> l'écrit dans un fichier texte (CUISINER.TXT par défaut, sur D: quand C: est le CD-ROM). Aide → Utilisation (F1) et À propos.</li>
+</ul>
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CUISINER_RECETTES.png" width="400" alt="Cuisiner : la liste des recettes"><br><i>Liste des recettes (21 repas et leur photo)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CUISINER_SAUCE.png" width="400" alt="Cuisiner : la sauce à spaghetti et les photos des étapes"><br><i>Sauce à spaghetti : préparation et photos des étapes</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CUISINER_QUANTITES.png" width="400" alt="Cuisiner : les ingrédients de la sauce à spaghetti en quantités doublées"><br><i>Quantités x2 : les ingrédients recalculés</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CUISINER_INGREDIENTS.png" width="400" alt="Cuisiner : la recherche d'ingrédients et la fiche"><br><i>Ingrédients : recherche « tomate » et fiche</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CUISINER_ANNEXE.png" width="400" alt="Cuisiner : l'annexe, utilisation des herbes"><br><i>Annexe : utilisation des herbes</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CUISINER_EPICERIE.png" width="400" alt="Cuisiner : la liste d'épicerie"><br><i>Liste d'épicerie : trois repas cochés, 19 articles</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CUISINER_CONVERT.png" width="400" alt="Cuisiner : le convertisseur de mesures"><br><i>Convertisseur : 2 1/2 livres</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CUISINER_MINUTERIE.png" width="400" alt="Cuisiner : la minuterie en marche"><br><i>Minuterie : riz blanc, 18 minutes</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CUISINER_EDITION.png" width="400" alt="Cuisiner : la boîte Nouvelle recette"><br><i>Mes recettes : la boîte Nouvelle recette</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CUISINER_MESRECETTES.png" width="400" alt="Cuisiner : une recette personnelle en quantités doublées"><br><i>La recette personnelle, quantités x2</i></td>
+	</tr>
+</table>
+
+<b>Les photos.</b> Les vignettes des photos du site (96 × 72 pour les repas, 72 × 96 pour les étapes, 96 × 128 pour la photo de la sauce à spaghetti) sont recadrées, réduites et ramenées à une palette commune de 92 couleurs par l'outil hôte <code>TOOLS/MKCUISIN.PY</code> (Python et Pillow), qui écrit aussi le texte des pages : le tout est dans <code>APPS/CUISINE.PAS</code>, entre les lignes « Données : début » et « Données : fin » (pas de fichier inclus), et la construction n'a pas besoin de Python. Le texte (page de codes 850, environ 190 Ko) et les points des vignettes (un caractère par point, environ 206 Ko) sont rangés dans des chaînes de 254 caractères mises bout à bout ; une vignette est décodée à son premier affichage dans une image de 8 bits par point, recopiée par <code>GpiDrawBits</code>. En <b>16 couleurs</b> (<code>SET PMRESOLUTION=640x480x4</code>), Cuisiner le détecte (<code>DevQueryCaps</code>) et trame les vignettes dans les 16 couleurs du VGA (Floyd-Steinberg, erreur diffusée aux trois quarts pour une trame moins bruitée) ; le reste de la fenêtre n'utilise que les couleurs du VGA.
+
+<img width="640" height="480" alt="OS2-Zero : Cuisiner en 16 couleurs, les vignettes tramées" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CUISINER_16C.png" />
+
+En paramètres : <code>CUISINE [/PAGE:n] [/ING:texte]</code>. <code>/PAGE:n</code> ouvre la page n (0 accueil, 1 liste des recettes, 2 sauce à spaghetti, 3 sauce aux champignons, 4 ingrédients, 5 annexe, 6 mes recettes, 7 liste d'épicerie, 8 convertisseur, 9 minuterie, 10 outils) ; <code>/ING:texte</code> ouvre les ingrédients avec cette recherche.
+
+Essai dans QEMU (640 × 480, couleurs directes et 16 couleurs) : toutes les pages, les liens et le retour, la recherche d'ingrédients (accents et majuscules), les quantités x½ et x2, la liste d'épicerie et son enregistrement, le convertisseur, la minuterie d'une minute arrivée à zéro pendant qu'une autre page était ouverte, Copier la page (texte collé dans une zone de saisie), la création, la modification et la suppression d'une recette personnelle, et sa relecture au lancement suivant (<code>TYPE C:\CUISINER.DAT</code> sur la console série). Le son de l'alarme n'a pas été écouté (QEMU sans sortie audio pour le haut-parleur).
+
+<img width="640" height="480" alt="Le dossier Loisirs du bureau avec Cuisiner (icône d'une marmite)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CUISINER_LOISIRS.png" />

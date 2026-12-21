@@ -29,6 +29,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               VIVEO.EXE, LORENZO.EXE, SPACE.EXE, APOCAL.EXE, HOCKEY.EXE,
               ASTROMAN.EXE, REVES.EXE (et REVE.TXT), CROSSGEN.EXE, GSODOKU.EXE, MAKEMAZE.EXE,
               FRACTAL.EXE, VOITURE.EXE, FLIGHT.EXE (et FLIGHT\*.FLT),
+              CUISINE.EXE,
               ASTRO.EXE,
               SIMUPLAN.EXE,
               CS3DA.EXE (et HUMAN.C3D, PHYSIO.CFG), ELEMENTS.EXE, CHEMDRAW.EXE,
@@ -175,6 +176,7 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC HOCKEY.PAS                          -> HOCKEY.EXE (Hockey)
   OS2PC VOITURE.PAS                         -> VOITURE.EXE (Test de conduite)
   OS2PC APPS\FLIGHT.PAS                     -> FLIGHT.EXE (Flight, simulateur de vol)
+  OS2PC APPS\CUISINE.PAS                    -> CUISINE.EXE (Cuisiner, recettes de cuisine)
   OS2PC TCPCFG.PAS                          -> TCPCFG.EXE (Configuration TCP/IP)
   OS2PC GETSRC.PAS                          -> GETSRC.EXE (Telecharger le code source)
   OS2PC APPS\ASTROMAN.PAS                   -> ASTROMAN.EXE (Astromancie)
@@ -1805,6 +1807,41 @@ monde, moteur 3D, modeles OpenVSP, instruments, carte, langues.
     des quatre vues, tableau de bord, accueil, manette, nuit et orage) ;
   - manette de jeu USB (GAMEPAD.DLL ; menu Options -> Manette de jeu et
     Vibrations de la manette) : voir "Jeux a la manette".
+
+Cuisiner (CUISINE.EXE ; source APPS\CUISINE.PAS)
+-------------------------------------------------
+Livre de recettes de cuisine avec les menus et l'apparence d'OS/2 ;
+dossier Loisirs du bureau (icone d'une marmite). Le nom visible est
+"Cuisiner" (et non "Cuisine"). Le contenu est celui de la section
+Cuisine de gladir.com (www.gladir.com/CUISINE) ; le texte et les
+vignettes des photos sont dans le source, ecrits par l'outil hote
+TOOLS\MKCUISIN.PY.
+  - sommaire en arbre a gauche (Les bases, Ingredients, Annexe, Mes
+    recettes, Outils ; + et - replient une section), page a droite,
+    liens soulignes, Ret. arr. : page precedente ;
+  - liste des 21 repas avec la vignette de leur photo ; sauce a
+    spaghetti (photos des etapes) et sauce aux champignons, avec les
+    quantites x1/2, x1, x2, x3 ou x4 recalculees et un lien vers la
+    minuterie quand la preparation donne une duree ;
+  - 946 ingredients, tous ou par categorie ; Rechercher filtre en
+    tapant (francais, anglais, espagnol, latin, sans tenir compte des
+    accents ni de la casse ; Ctrl+F) ; fiche de l'ingredient (noms en
+    quatre langues, categories, description) ;
+  - annexe : herbes, confitures, gelees, marinades, congelation ;
+  - Mes recettes : nouvelle, modifier, supprimer (boite avec le nom, la
+    categorie, les portions, la liste des ingredients et celle des
+    etapes) ; gardees dans CUISINER.DAT (fichier texte du repertoire du
+    programme, D:\CUISINER.DAT si l'ecriture y est refusee) ;
+  - outils : liste d'epicerie (cocher des recettes, ingredients
+    regroupes, Enregistrer : EPICERIE.TXT), convertisseur de mesures
+    (tasses, cuilleres, ml, l, oz, lb, g, kg, degres F et C) et
+    minuterie (alarme par DosBeep, temps restant dans la barre d'etat) ;
+  - Edition -> Copier la page (presse-papiers), Fichier -> Enregistrer
+    la page (CUISINER.TXT) ;
+  - en 16 couleurs (SET PMRESOLUTION=640x480x4), les vignettes sont
+    tramees dans les 16 couleurs du VGA ;
+  - CUISINE [/PAGE:n] [/ING:texte] : ouvrir la page n (0 accueil a
+    10 outils) ou les ingredients avec une recherche.
 
 Science (dossier Science du bureau)
 -----------------------------------
