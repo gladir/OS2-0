@@ -122,6 +122,61 @@ Essai (QEMU) : Explorateur sur D:, Entrée sur NP850.TXT -> le Bloc-notes s'ouvr
 
 Essai (QEMU) : F4, <code>c:/nodejs</code>, Entrée -> C:\NODEJS (arbre déplié) ; <code>xyz</code> -> « Impossible de trouver 'xyz'. » ; Échap -> C:\NODEJS revient ; <code>..\math</code> -> C:\MATH ; clic dans la barre, <code>\algebre.m</code> ajouté, Entrée -> le fichier est ouvert (ici « Aucune application n'est associée », .M n'ayant pas d'application).
 
+
+<b>Nouveau : Git clone... et SVN Checkout... dans le menu contextuel.</b> Comme TortoiseGit et TortoiseSVN sous Windows, le menu contextuel d'un dossier a deux éléments de plus, <b>Git clone...</b> (si <code>C:\GIT.EXE</code> est installé) et <b>SVN Checkout...</b> (si <code>C:\SVN.EXE</code> est installé). Ils apparaissent partout où l'on peut viser un dossier :
+
+<ul>
+	<li>dans le volet <b>Contenu de ...</b>, sur un dossier choisi (le dépôt est créé dans ce dossier) ;</li>
+	<li>dans le volet <b>Contenu de ...</b>, sur le fond de la liste (le dépôt est créé dans le dossier ouvert) ;</li>
+	<li>dans l'arbre <b>Tous les dossiers</b>, sur un dossier ou un lecteur ;</li>
+	<li>dans le Poste de travail, sur un lecteur.</li>
+</ul>
+
+Ils ne sont pas proposés sur un CD-ROM, que l'Explorateur traite en lecture seule. C'est le cas de C: sur le CD en direct : il faut alors viser D: (disque virtuel) ou un disque dur.
+
+La boîte <b>Git clone</b>, dans le style des boîtes d'OS/2, contient les champs suivants :
+
+<ul>
+	<li><b>URL</b> : <code>https://</code>, <code>http://</code>, <code>git://</code> ou un dossier local ;</li>
+	<li><b>Répertoire</b> : rempli d'après l'URL (dossier du menu + nom du dépôt sans <code>.git</code>) tant qu'on ne l'a pas modifié à la main ;</li>
+	<li>les options <b>Profondeur</b> N (<code>--depth</code>), <b>Récursif (sous-modules)</b> (<code>--recursive</code>), <b>Cloner en dépôt nu (--bare)</b>, <b>Sans extraction</b> (<code>--no-checkout</code>), <b>Branche</b> (<code>-b</code>) et <b>Nom de l'origine</b> (<code>-o</code>, <code>origin</code> par défaut) ;</li>
+	<li>les boutons <b>OK</b>, <b>Annuler</b> et <b>Aide</b>.</li>
+</ul>
+
+Taper dans un champ coche sa case. OK vérifie la saisie : une URL est exigée, le répertoire doit être complet et ne pas être un dossier non vide déjà présent, la profondeur doit être un nombre et la ligne de commande doit tenir. OK lance ensuite <code>GIT.EXE clone [options] URL répertoire</code>.
+
+La boîte <b>SVN Checkout</b> reprend celle de TortoiseSVN :
+
+<ul>
+	<li><b>URL du dépôt</b> ;</li>
+	<li><b>Répertoire d'extraction</b> : dossier du menu + dernier élément de l'URL, <code>trunk</code> étant sauté ;</li>
+	<li><b>Profondeur</b> : Entièrement récursif, Enfants immédiats (dossiers compris), Seulement les fichiers enfants ou Seulement cet élément, c'est-à-dire <code>--depth infinity/immediates/files/empty</code> ;</li>
+	<li><b>Ignorer les externes (svn:externals)</b> (<code>--ignore-externals</code>) ;</li>
+	<li><b>Révision</b> : HEAD, ou un numéro (<code>-r N</code>).</li>
+</ul>
+
+OK lance <code>SVN.EXE checkout [options] URL répertoire</code>.
+
+Dans les deux cas, la commande s'exécute dans une <b>fenêtre de CMD.EXE</b> ouverte sur le dossier du menu. Elle est lancée par <code>CMD /K</code>, nouveau : la fenêtre reste ouverte sur la sortie de Git ou de SVN, et <code>EXIT</code> la ferme. L'Explorateur surveille le dossier pendant deux minutes et y montre le nouveau dépôt dès qu'il apparaît.
+
+Ce qui n'est pas repris de TortoiseGit : <i>Load Putty Key</i> (pas de SSH dans <code>GIT.EXE</code>) et <i>From SVN Repository</i> (pas de <code>git svn</code>). <code>GIT.EXE</code> accepte <code>--recursive</code> mais ne récupère pas encore les sous-modules.
+
+<img width="640" height="480" alt="OS2-Zero : menu contextuel d'un dossier dans le volet Contenu de l'Explorateur, avec Git clone... et SVN Checkout..." src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EXPLORER_MENU_GIT.png" />
+<img width="640" height="480" alt="OS2-Zero : menu contextuel du fond du volet Contenu de l'Explorateur (dossier ouvert), avec Git clone... et SVN Checkout..." src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EXPLORER_MENU_FOND.png" />
+<img width="640" height="480" alt="OS2-Zero : la boîte Git clone de l'Explorateur, répertoire rempli d'après l'URL" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EXPLORER_GITCLONE.png" />
+<img width="720" height="400" alt="OS2-Zero : le clonage dans la fenêtre de CMD.EXE (Cloning into 'DEPOT'... done.)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EXPLORER_GITCLONE_FAIT.png" />
+<img width="640" height="480" alt="OS2-Zero : la boîte SVN Checkout de l'Explorateur (URL du dépôt, répertoire d'extraction, profondeur, externes, révision)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EXPLORER_SVNCO.png" />
+<img width="640" height="480" alt="OS2-Zero : l'aide de la boîte SVN Checkout" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EXPLORER_SVNCO_AIDE.png" />
+
+Essais faits dans QEMU sur le CD en direct :
+
+<ul>
+	<li>Les deux éléments sont présents dans le menu d'un dossier de la liste, dans celui du fond de la liste (D:\PROJETS) et dans celui de D: dans l'arbre. Ils sont absents sur C: (CD).</li>
+	<li>Git clone de <code>D:\DEPOT</code> (dépôt local d'un commit) dans D:\PROJETS donne <code>Cloning into 'DEPOT'... done.</code> ; le dossier cloné contient <code>lisez.txt</code>, et <code>git log</code> montre <code>HEAD -> master, origin/master</code>. Le nouveau dossier apparaît ensuite dans l'Explorateur sans F5.</li>
+	<li>Un répertoire existant et non vide est refusé par « Le répertoire ... existe déjà et n'est pas vide. ».</li>
+	<li>SVN Checkout de <code>https://svn.code.sf.net/p/tortoisesvn/code/trunk</code> remplit <code>D:\PROJETS\code</code>, et la commande s'exécute. Le banc d'essai n'ayant pas de réseau, SVN répond <code>E670002 : Nom d'hôte inconnu</code> ; l'extraction réelle d'un dépôt n'a pas été essayée.</li>
+</ul>
+
 ## Paint (APPS/PAINT.PAS) : dessin bitmap
 
 

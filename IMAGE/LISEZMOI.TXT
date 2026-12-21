@@ -6009,3 +6009,32 @@ n'est pas livre : le copier en C:\TV\MXL692.FW (ou copier le pilote
 Windows cyDtv.sys en C:\TV\CYDTV.SYS). Le pilote n'a pas encore ete
 essaye avec une vraie cle. Sans cle, demonstration : C:\TV\DEMO.TS et
 des mires. TV /TEST fait un essai sans fenetre (sortie sur COM1).
+
+Explorateur OS2-Zero : Git clone... et SVN Checkout... (nouveau)
+----------------------------------------------------------------
+Le menu contextuel d'un dossier (arbre ou volet Contenu) et celui du
+fond du volet Contenu offrent maintenant "Git clone..." (si GIT.EXE est
+present) et "SVN Checkout..." (si SVN.EXE est present). Ces articles
+n'apparaissent pas sur un lecteur en lecture seule (CD-ROM).
+  Git clone : URL, repertoire (rempli d'apres l'URL), profondeur
+  (--depth), recursif (--recursive), depot nu (--bare), sans extraction
+  (--no-checkout), branche (--branch), nom de l'origine (--origin).
+  SVN Checkout : URL du depot, repertoire d'extraction, profondeur
+  (entierement recursif, enfants immediats, fichiers seulement, cet
+  element seulement), ignorer les externes, revision HEAD ou numero.
+OK verifie les champs (URL sans espace, dossier inexistant ou vide),
+puis lance la commande dans une fenetre OS/2 (CMD /K) qui reste ouverte ;
+l'Explorateur rafraichit la vue quand le depot apparait. Le bouton Aide
+explique chaque champ.
+
+CMD.EXE : CMD /K (nouveau)
+--------------------------
+CMD /K commande execute la commande, puis laisse l'invite ouverte (EXIT
+ferme la fenetre). Corrige : "Verifier maintenant..." de l'Explorateur
+(CMD /K CHKDSK X:) etait refuse par CMD.EXE.
+
+GIT et SVN : parametre /? (nouveau)
+-----------------------------------
+git /? et svn /? affichent l'aide generale ; git clone /?, svn
+checkout /? (et les autres sous-commandes) l'aide de la sous-commande,
+comme --help et svn help.
