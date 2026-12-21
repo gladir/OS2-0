@@ -61,7 +61,8 @@ Var
  RedirLevel:Byte;      { niveau de traitement par lots de la redirection }
  RedirFile:Text;
  InCmd:Byte;
- Option:(optNone,optCommand);
+ Option:(optNone,optCommand,optKeep);
+ KeepOpen:Boolean;     { CMD /K : l'invite reste ouverte apres la commande }
  Echo:Boolean;
  CommandFound,Terminated:Boolean;
  CmdStr:String;
@@ -3473,21 +3474,35 @@ BEGIN
    _English:Begin
     WriteLn('CMD : Start a new copy of the DOS Command Interpreter.');
     WriteLn;
-    WriteLn('Syntax :  CMD [/C command]');
+    WriteLn('Syntax :  CMD [/C command] [/K command]');
+    WriteLn;
+    WriteLn('  /C  Runs the command, then ends.');
+    WriteLn('  /K  Runs the command, then keeps the prompt open (EXIT to quit).');
    End;
    Else Begin
     WriteLn('CMD : Cette commande permet de lancer l''interpreteur de commande.');
     WriteLn;
-    WriteLn('Syntaxe : CMD [/C commande]');
+    WriteLn('Syntaxe : CMD [/C commande] [/K commande]');
+    WriteLn;
+    WriteLn('  /C  Execute la commande puis se termine.');
+    WriteLn('  /K  Execute la commande puis garde l''invite ouverte (EXIT pour quitter).');
    End;
   End;
  End
   Else
+ Begin
+ KeepOpen:=False;
  If ParamCount>1Then Begin
   Option:=optNone;
   For I:=1 to ParamCount do Begin
-   If(Option=optCommand)Then Begin
-    { CMD /C commande parametres... : tout ce qui suit /C est la commande }
+   If(Option=optCommand)or(Option=optKeep)Then Begin
+    { CMD /C commande parametres... : tout ce qui suit /C est la commande ;
+      CMD /K commande... : de meme, puis l'invite reste ouverte (comme
+      CMD.EXE d'OS/2 ; l'Explorateur s'en sert pour Git clone, SVN
+      Checkout et Analyser le disque) }
+    KeepOpen:=Option=optKeep;
+    { /K : la banniere avant la commande, pour que sa sortie reste visible }
+    If KeepOpen Then HomeMessage;
     CmdStr:=ParamStr(I);
     For J:=I+1 to ParamCount do CmdStr:=CmdStr+' '+ParamStr(J);
     CmdStr:=EnvSubst(CmdStr);
@@ -3498,20 +3513,23 @@ BEGIN
     Else
    If StrToUpper(ParamStr(I))='/C'Then Option:=optCommand
     Else
+   If StrToUpper(ParamStr(I))='/K'Then Option:=optKeep
+    Else
    Begin
     WriteLn('Parametre non reconnu : ',ParamStr(I));
    End;
   End;
- End
-  Else
+ End;
+ If(ParamCount<=1)or(KeepOpen)Then
  Begin
   Terminated:=False;
-  HomeMessage;
+  If Not KeepOpen Then HomeMessage;
   Repeat
    ShowPrompt;
    ReadLn(CmdStr);
    CmdStr:=EnvSubst(CmdStr);
    RunCommand;
   Until Terminated;
+ End;
  End;
 END.

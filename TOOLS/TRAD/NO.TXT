@@ -482,6 +482,19 @@ B0CF5B	Zero PowerSheller-vindu
 38EA10	PC-emulator
 6F0855	TV-apparat
 259069	SourceForge-klient
+C126C4	Bakgrunn
+C0102A	Skrivebordets ~bakgrunn...
+C7D412	Skrivebordets bakgrunn:
+0CDCDD	Ensfarget
+FC2B5B	Bilde
+1F74B1	Bildefil (.BMP):
+0007D1	Bildevisning:
+54047B	Normal (sentrert)
+29D5FB	Flislagt
+D6B80E	Strukket
+E78579	Tilpasset
+FA59DD	Uleselig bilde
+44D58D	Farge...
 [LAUNCHPAD]
 247EAE	Oppdater
 FFE849	Legg til i LaunchPad

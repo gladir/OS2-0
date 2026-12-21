@@ -485,6 +485,19 @@ B0CF5B	Zero PowerSheller prozor
 38EA10	PC emulator
 6F0855	Televizor
 259069	SourceForge klijent
+C126C4	Pozadina
+C0102A	~Pozadina radne površine...
+C7D412	Pozadina radne površine:
+0CDCDD	Jednobojno
+FC2B5B	Slika
+1F74B1	Datoteka slike (.BMP):
+0007D1	Prikaz slike:
+54047B	Normalno (u sredini)
+29D5FB	Popločano
+D6B80E	Rastegnuto
+E78579	Prilagođeno
+FA59DD	Slika nije čitljiva
+44D58D	Boja...
 [LAUNCHPAD]
 247EAE	Osvježi
 FFE849	Dodaj u LaunchPad

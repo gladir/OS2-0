@@ -1301,8 +1301,37 @@ Onglets du carnet : Ecran (resolution appliquee tout de suite puis
 gardee si confirmee : OS2.INI, PM_Display, RESOLUTION ; Capacites),
 Confirmations, Titre (objet de meme nom), Fenetre (objet deja ouvert),
 Entree (double clic, boutons inverses), Logo, General (couleur du
-bureau), Langue (SET LANGUAGE= de CONFIG.SYS). Clic sur un onglet, ou
+bureau), Langue (SET LANGUAGE= de CONFIG.SYS), Arriere-plan (image du
+bureau, nouveau, voir ci-dessous). Clic sur un onglet, ou
 PgSuiv/PgPrec : autre onglet.
+
+Arriere-plan du bureau (nouveau)
+--------------------------------
+Le fond du bureau peut etre une image BMP, comme sous OS/2 Warp : carnet
+"Systeme - Parametres", onglet Arriere-plan, ou menu du bureau (bouton 2
+sur le fond), Arriere-plan du bureau... L'onglet propose :
+  (o) Couleur unie / (o) Image   couleur de l'onglet General (bouton
+                                 Couleur...) ou image ;
+  Fichier image (.BMP)           chemin tape, ou choisi dans la liste des
+                                 *.BMP de C:\ et du repertoire de l'image ;
+  Affichage de l'image           Normal (centree, taille d'origine),
+                                 Mosaique (repetee), Etiree (tout
+                                 l'ecran), Ajustee (tout l'ecran en
+                                 gardant les proportions) ;
+  miniature                      apercu des reglages avant Appliquer ;
+  Appliquer, Annuler, Par defaut (couleur unie).
+PMSHELL lit lui-meme les BMP (en-tetes Windows et OS/2 1.x/2.x, 1, 4, 8,
+16, 24 et 32 bits, RLE8, RLE4, champs de bits ; 4096 x 4096 au plus),
+met l'image a la taille de l'ecran et la convertit : 24 bits en 15 bits
+par pel et plus, diffusion d'erreur (Floyd-Steinberg) vers les 16
+couleurs du VGA ou vers 256 couleurs. L'image convertie est gardee en
+memoire : le bureau se redessine sans relire le fichier. Le nom des
+icones reste ecrit sur un rectangle de la couleur du bureau, lisible sur
+toute image. Reglages dans OS2.INI (application PMSHELL : FOND_IMAGE,
+FOND_FICHIER, FOND_MODE), relus au demarrage. Exemples sur le CD-ROM :
+FONDOS2.BMP (paysage, 400 x 300) et TUILE.BMP (motif 64 x 64 pour la
+mosaique). Limites : BMP seulement, pas de lissage, pas de choix garde
+sur le CD-ROM en direct (OS2.INI n'y est pas ecrit).
 
 Installation sur un disque dur (INSTALL.EXE)
 --------------------------------------------
@@ -3821,6 +3850,33 @@ texte dans une fenetre OS/2 (Maj+Entree pour toute commande).
 NC.MNU (menu utilisateur), NC.EXT (extensions), NC.INI (configuration)
 dans C:\ (ou D:\). Substitutions : !.! fichier, ! sans extension,
 !: lecteur, !\ repertoire. Parametres : NC [gauche] [droite].
+Nouveau : associations integrees. Entree sur un fichier lit NC.EXT
+d'abord (il garde la priorite) ; une extension absente de NC.EXT prend
+l'association integree de North Commander, si son programme est dans
+C:\ (sinon : "Aucune association pour .X (NC.EXT) : F3 pour voir").
+Un NC.EXT ancien (neuf lignes) n'empeche donc plus les nouvelles
+associations. Le fichier est passe en chemin complet entre guillemets
+("!:!\!.!"). Associations : NES -> NES ; MP4 M4V MOV 3GP 3G2 F4V FLV
+AVI DIVX WMV ASF MKV WEBM -> VIDPLAY ; TS -> TV ; MP3 M3U -> MP3PLAY ;
+WAV -> DIGAUDIO ; MID SON -> NOTATOR ; SVR -> STORMVW ; P4 ABP ABAP ->
+P4DEV ; M NB WL MX CDF WXF NBP WDX -> MATH ; PAS INC PP ASM -> PASDEV ;
+MOD DEF M2P -> M2DEV ; ADB ADS ADA ADP -> ADADEV ; CS ZCP -> CSDEV ;
+JS -> NODEDEV ; BAS -> QBASIC (sinon GWBASIC) ; PY -> PYTHON3 ; PS1 ->
+ZPSHELL ; VPP -> VP ; PHP ASP PSP CSS -> WEBDEV ; SQL DBF CSV MYD MDF ->
+SQLDEV ; DOC DOCX WPD GAT GPX -> WORDIUM ; XLC XLS XLSX -> EXCELSIO ;
+PPT PPTX -> POWERPNT ; PDF -> ACROBAT (sinon WORDIUM) ; HTM HTML ->
+BROWSER ; INF HLP -> VIEW ; WAB -> CARNET ; SDB -> SIMPLY ; KDBX KDB ->
+CLEORIUM ; images (BMP, GIF, PNG, JPG, PCX, TIF, TGA, ICO, LBM...) ->
+PAINT (sinon PSP) ; PSD -> PSP ; MET PIF SPL -> PICVIEW ; CDR WPG ->
+CORELDRW ; CDT MOL SDF SMI -> CHEMDRAW ; CUE -> PS1 ; ADF -> AMIGA ;
+ST MSA -> ATARIST ; ZIP ARJ LZH LHA ARC ZOO GZ TGZ TAR BZ2 TBZ Z XZ
+LZM PAK CPI CPIO -> ARCHIVE ; ISO GRV -> GRAVEUR ; TORRENT TOR ->
+TORRENT ; BIN -> HEXEDIT ; VSP -> OPENVSP ; PRO -> SOUFFLE ; VCT ->
+VCCTL ; CGM -> CEMGEMS ; CSM -> COMSOL (-inputfile ... -graphics
+-nosave) ; SRD DFD -> SOLDERUN ; FRC -> FRACTAL ; SDK -> GSODOKU ;
+GGUF -> AGENTIA ; texte (TXT INI LOG ME 1ST CFG DIZ MD XML JSON) ->
+NOTEPAD (sinon PASDEV). Sans NC.EXT, Commandes -> Editer le fichier
+des extensions l'ecrit avec ces associations (programmes presents).
   OS2PC APPS\NC.PAS                         -> NC.EXE
 
 Traducteur de langue (TRANSLAT.EXE, dossier Productivite)
@@ -4281,6 +4337,24 @@ Tools d'OS/2-0, souris VMware (vmmouse), adaptateur VMware SVGA II.
 Multimedia : la carte son trouvee par MDM.DLL et son pilote, ou "Carte
 son : aucune detectee" (en rouge) avec la raison donnee par chaque
 pilote ; Peripheriques - Rechercher une carte son relance la detection.
+
+Informations systeme (SYSINFO.EXE)
+----------------------------------
+Systeme OS2-Zero, Informations systeme : programme Presentation Manager a
+la facon d'OS/2 Warp 3 (liste des categories a gauche, details a droite,
+barres d'occupation). Systeme (version, noyau, amorcage, langue, pays,
+page de codes, duree depuis le demarrage, processus, fils, sessions),
+Processeur (CPUID : fabricant, modele, jeux d'instructions, hyperviseur,
+frequence estimee par RDTSC), Memoire (installee, disponible, tas du
+noyau, repartition de la zone des processus), Disques (type, systeme de
+fichiers, etiquette, capacite, libre ; disques physiques et ATAPI),
+Affichage (resolution, couleurs, carte VESA, modes), Peripheriques (bus
+PCI, ports COM et LPT, carte son), Pilotes (lignes de CONFIG.SYS, modules
+charges) et Reseau (carte, MAC, IP, passerelle, DNS, DHCP). Seules des
+valeurs lues dans le systeme sont affichees. Fichier - Enregistrer le
+rapport ecrit le tout dans un fichier texte (C:\SYSINFO.TXT, ou
+D:\SYSINFO.TXT quand C: est le CD-ROM). F5 actualise. SYSINFO /TEST ecrit
+le rapport sur COM1 ; SYSINFO /CAT:n ouvre la categorie n (0 a 7).
 
 Sessions DOS (machine virtuelle 8086)
 -------------------------------------
@@ -6009,3 +6083,47 @@ n'est pas livre : le copier en C:\TV\MXL692.FW (ou copier le pilote
 Windows cyDtv.sys en C:\TV\CYDTV.SYS). Le pilote n'a pas encore ete
 essaye avec une vraie cle. Sans cle, demonstration : C:\TV\DEMO.TS et
 des mires. TV /TEST fait un essai sans fenetre (sortie sur COM1).
+
+Explorateur OS2-Zero : Git clone... et SVN Checkout... (nouveau)
+----------------------------------------------------------------
+Le menu contextuel d'un dossier (arbre ou volet Contenu) et celui du
+fond du volet Contenu offrent maintenant "Git clone..." (si GIT.EXE est
+present) et "SVN Checkout..." (si SVN.EXE est present). Ces articles
+n'apparaissent pas sur un lecteur en lecture seule (CD-ROM).
+  Git clone : URL, repertoire (rempli d'apres l'URL), profondeur
+  (--depth), recursif (--recursive), depot nu (--bare), sans extraction
+  (--no-checkout), branche (--branch), nom de l'origine (--origin).
+  SVN Checkout : URL du depot, repertoire d'extraction, profondeur
+  (entierement recursif, enfants immediats, fichiers seulement, cet
+  element seulement), ignorer les externes, revision HEAD ou numero.
+OK verifie les champs (URL sans espace, dossier inexistant ou vide),
+puis lance la commande dans une fenetre OS/2 (CMD /K) qui reste ouverte ;
+l'Explorateur rafraichit la vue quand le depot apparait. Le bouton Aide
+explique chaque champ.
+
+CMD.EXE : CMD /K (nouveau)
+--------------------------
+CMD /K commande execute la commande, puis laisse l'invite ouverte (EXIT
+ferme la fenetre). Corrige : "Verifier maintenant..." de l'Explorateur
+(CMD /K CHKDSK X:) etait refuse par CMD.EXE.
+
+GIT et SVN : parametre /? (nouveau)
+-----------------------------------
+git /? et svn /? affichent l'aide generale ; git clone /?, svn
+checkout /? (et les autres sous-commandes) l'aide de la sous-commande,
+comme --help et svn help.
+
+Reference des commandes : SYS et les autres commandes externes
+--------------------------------------------------------------
+
+La commande SYS manquait dans la table des matieres de la Reference des
+commandes (VIEW CMDREF), alors que SYS /? donnait son aide a l'invite.
+Sa page reprend maintenant le texte de SYS /? (/IMG:fichier,
+/FORMAT:FAT12|FAT16, /DOS:famille et les fichiers de chaque famille,
+/NOBOOT, /ACTIVE[:N], /INFO). Les autres commandes externes livrees qui
+manquaient ont aussi leur page : ADAC, ARJ, ASSIGN, BASH, CMD, COMMAND,
+CSC, CURL, DEBUG, DISKCOMP, DISKPC, DOSKEY, EDLIN, EXE2BIN, GIT,
+GRAFTABL, GREP, HOST, IFCONFIG, IPCONFIG, LHICE, LINK, MASM, MODULA2C,
+MOVE, NET, NODE, NPM, NPX, OS2PC, PASCAL4, PING, PYTHON3, REPLACE,
+SQLCMD, SVN, UNDISKPC, UNZIP, WC, WGET et ZPSHELL (134 sujets en tout).
+VIEW CMDREF SYS ouvre directement la page de SYS.

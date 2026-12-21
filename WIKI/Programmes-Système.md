@@ -1,4 +1,4 @@
-Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Architecture, Outil de migration, Virtualisation, Émulateur PC, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement des disques, Grep pour OS2Zero, Éditeur Hex, Archive compressé, Cléorium, Émulateur NES, Émulateur PS1, Bash, WIN-OS/2, Zero PowerSheller, Atari ST et Amiga (plein écran et en fenêtre). Bash est décrit avec les [Commandes](Commandes), Virtualisation et l'Émulateur PC dans [Compatibilité et virtualisation](Compatibilité-et-virtualisation) et Architecture dans [Architecture](Architecture).
+Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Architecture, Outil de migration, Virtualisation, Émulateur PC, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement des disques, Grep pour OS2Zero, Éditeur Hex, Archive compressé, Cléorium, Émulateur NES, Émulateur PS1, Bash, WIN-OS/2, Zero PowerSheller, Atari ST et Amiga (plein écran et en fenêtre) et Informations système. Bash est décrit avec les [Commandes](Commandes), Virtualisation et l'Émulateur PC dans [Compatibilité et virtualisation](Compatibilité-et-virtualisation) et Architecture dans [Architecture](Architecture).
 
 **Sur cette page :**
 
@@ -10,6 +10,7 @@ Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Arc
 - [Système OS2-Zero : Outil de migration (APPS/MIGTOOLS.PAS)](#système-os2-zero--outil-de-migration-appsmigtoolspas)
 - [Alibaba Cloud (ECS) (nouveau)](#alibaba-cloud-ecs-nouveau)
 - [North Commander (APPS/NC.PAS) : gestionnaire de fichiers à deux panneaux](#north-commander-appsncpas--gestionnaire-de-fichiers-à-deux-panneaux)
+- [North Commander : associations des extensions (nouveau)](#north-commander--associations-des-extensions-nouveau)
 - [Grep pour OS2Zero (APPS/ZGREP.PAS)](#grep-pour-os2zero-appszgreppas)
 - [Éditeur Hex (APPS/HEXEDIT.PAS)](#éditeur-hex-appshexeditpas)
 - [Archive compressé (APPS/ARCHIVE.PAS)](#archive-compressé-appsarchivepas)
@@ -20,6 +21,7 @@ Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Arc
 - [Zero PowerSheller (ZPSHELL.PAS)](#zero-powersheller-zpshellpas)
 - [Atari ST (APPS/ATARIST.PAS)](#atari-st-appsataristpas)
 - [Amiga (APPS/AMIGA.PAS)](#amiga-appsamigapas)
+- [Informations système (SYSINFO.PAS)](#informations-système-sysinfopas)
 
 ## Système OS2-Zero : ScanDisk (SCANDISK.PAS)
 
@@ -265,7 +267,7 @@ Le dossier <b>Système OS2-Zero</b> contient <b>North Commander</b> (NC.EXE, ic�
 	<li><b>Panneaux</b> : bref (trois colonnes), complet (nom, taille, date, heure ; un clic sur l'en-tête trie), <b>Info</b> (mémoire, disque et volume avec la barre d'occupation, statistiques du répertoire, fichier DIRINFO), <b>Arbre</b> (l'autre panneau suit le curseur), <b>Vue rapide</b> du fichier sous le curseur, désactivé ; tri par nom, extension, heure, taille ou non trié, répertoires d'abord ; filtre (tous, programmes, masques) ; mini-statut ; choix du lecteur (Alt+F1, Alt+F2).</li>
 	<li><b>Fichiers</b> : copie et déplacement de fichiers et de répertoires entiers (boîte de confirmation de l'écrasement : Écraser, Tous, Sauter, Annuler), suppression (répertoires non vides et fichiers en lecture seule confirmés), création de répertoires imbriqués, attributs, taille des répertoires ; sélection par Ins, bouton 2 de la souris, <b>Gris +</b>, <b>Gris -</b>, <b>Gris *</b> et restauration de la sélection ; comparaison des répertoires ; recherche rapide (Ctrl+S, Alt+lettre).</li>
 	<li><b>Visualiseur (F3)</b> en <b>ASCII</b> ou en <b>hexadécimal (F4)</b> : coupure des lignes (F2), atteindre une ligne, une position $hexa ou un pourcentage (F5), recherche de texte ou d'octets en hexadécimal (F7, Maj+F7), fichiers jusqu'à 16 Mo. <b>Éditeur interne (F4)</b> : insertion ou remplacement, retrait automatique, recherche, suppression de ligne (Ctrl+Y), enregistrement (F2) ; éditeur et visualiseur externes au choix.</li>
-	<li><b>Ligne de commande</b> sous les panneaux (horloge à droite) : commandes internes CD, lecteur:, CLS et EXIT ; les commandes de CMD.EXE (DIR, TYPE, COPY…) affichent leur sortie dans l'<b>écran de sortie</b> (Ctrl+O, comme l'écran sous les panneaux de NC) ; les programmes de PM sont lancés directement, les programmes en mode texte dans une <b>fenêtre OS/2</b> (Maj+Entrée pour toute commande) ; historique (Ctrl+E, Ctrl+X, Alt+F8), Ctrl+Entrée et Ctrl+[ ] copient le nom ou le chemin. Entrée sur un fichier lance le programme ou l'application associée à son extension (<b>NC.EXT</b>).</li>
+	<li><b>Ligne de commande</b> sous les panneaux (horloge à droite) : commandes internes CD, lecteur:, CLS et EXIT ; les commandes de CMD.EXE (DIR, TYPE, COPY…) affichent leur sortie dans l'<b>écran de sortie</b> (Ctrl+O, comme l'écran sous les panneaux de NC) ; les programmes de PM sont lancés directement, les programmes en mode texte dans une <b>fenêtre OS/2</b> (Maj+Entrée pour toute commande) ; historique (Ctrl+E, Ctrl+X, Alt+F8), Ctrl+Entrée et Ctrl+[ ] copient le nom ou le chemin. Entrée sur un fichier lance le programme ou l'application associée à son extension (<b>NC.EXT</b>, sinon les <a href="#north-commander--associations-des-extensions-nouveau">associations intégrées</a>).</li>
 	<li><b>Commandes</b> : menu utilisateur <b>NC.MNU</b> (touche, titre et commandes avec les substitutions !.!, !, !: et !\ de Norton Commander ; un menu d'exemple est proposé), recherche de fichiers (Alt+F7 : masques, texte contenu, casse, disque, répertoire ou tous les disques ; la liste mène au fichier ou au visualiseur), <b>arbre NCD</b> (Alt+F10, recherche rapide, F7 crée un répertoire), permutation des panneaux (Ctrl+U), disquettes (DISKCOPY, FORMAT dans une fenêtre OS/2), nom du volume.</li>
 	<li><b>Options</b> : configuration (fichiers cachés, confirmations, Ins qui descend, barre des touches, mini-statut, horloge, exécution dans une fenêtre OS/2, menu au démarrage), trois jeux de couleurs (Norton bleu, OS/2 à listes blanches, noir et blanc) ; tout est enregistré dans <b>NC.INI</b> avec les répertoires, modes, tris, filtres et l'historique. Paramètres : <code>NC [répertoire_gauche] [répertoire_droit]</code>.</li>
 </ul>
@@ -291,6 +293,93 @@ Le dossier <b>Système OS2-Zero</b> contient <b>North Commander</b> (NC.EXE, ic�
 		<td align="center" colspan="2"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NC_DOSSIER.png" width="400" alt="Le dossier Système OS2-Zero avec North Commander"><br><i>Le dossier Système OS2-Zero du bureau, avec North Commander</i></td>
 	</tr>
 </table>
+
+### North Commander : associations des extensions (nouveau)
+
+<b>Nouveau : associations intégrées (NC.EXT complété).</b> Jusqu'ici, Entrée sur un fichier ne connaissait que les neuf lignes de NC.EXT par défaut (texte, Pascal, BMP, HTML, MP3, WAV, PDF, XLC, SON/MID) : un <code>.NES</code>, un <code>.MOV</code>, un <code>.SVR</code>, un <code>.P4</code> ou un <code>.M</code> donnait « Aucune association ». North Commander a maintenant une table d'<b>associations intégrées</b> (procédure <code>BuiltinExt</code> de <code>APPS/NC.PAS</code>) : chaque programme d'OS2-Zero avec les extensions qu'il ouvre <b>vraiment</b> quand on lui passe le fichier (relevé dans l'analyse de sa ligne de commande et dans ses fonctions de chargement). Fonctionnement :
+
+<ul>
+	<li><b>NC.EXT garde la priorité</b> : ses lignes sont lues d'abord. Une extension <b>absente</b> de NC.EXT prend l'association intégrée. Un NC.EXT écrit par une version précédente (les neuf lignes) n'empêche donc plus les nouvelles associations : il suffit de ne pas y mettre l'extension.</li>
+	<li><b>Seulement les programmes présents</b> : une association intégrée n'est prise que si son programme existe dans <code>C:\</code> (installation sans le composant Jeux ou Multimédia, par exemple). Une extension peut avoir plusieurs lignes : la première dont le programme est présent est prise (Paint, puis PhotoEditor pour les images ; Bloc-notes, puis Pascal Developer pour le texte ; Zero QBasic, puis GW-BASIC ; Acrodoc, puis WorDium pour le PDF). Sans association, le message reste « Aucune association pour .X (NC.EXT) : F3 pour voir ».</li>
+	<li>Le fichier est passé par son <b>chemin complet entre guillemets</b> (<code>"!:!\!.!"</code>) : plusieurs programmes ne cherchent pas un nom sans chemin dans le répertoire courant (le Lecteur MP3 le cherche à côté de MP3PLAY.EXE, Math et StormView dans leur dossier d'exemples), et les noms longs avec des espaces passent.</li>
+	<li><b>Commandes &gt; Éditer le fichier des extensions (NC.EXT)</b>, quand NC.EXT n'existe pas, l'écrit avec les associations intégrées des programmes présents (avec un en-tête qui rappelle les substitutions et le repli) ; on le modifie ensuite à la main. L'aide (F1) le rappelle aussi.</li>
+</ul>
+
+<table>
+	<tr><th>Extensions</th><th>Programme</th><th>Preuve dans le source</th></tr>
+	<tr><td>TXT INI LOG ME 1ST CFG DIZ MD XML JSON</td><td>Bloc-notes (NOTEPAD.EXE), sinon Pascal Developer</td><td>APPS/NOTEPAD.PAS : « [/N] fichier »</td></tr>
+	<tr><td>PAS INC PP ASM</td><td>Pascal Developer (PASDEV.EXE)</td><td>PASDEV.PAS : OpenDoc de chaque paramètre</td></tr>
+	<tr><td>P4 ABP ABAP</td><td>Pascal/4 Developer (P4DEV.EXE)</td><td>APPS/P4DEV.PAS : OpenDoc, ImportAbap pour .ABP/.ABAP</td></tr>
+	<tr><td>MOD DEF M2P</td><td>Modula-2 Developer (M2DEV.EXE)</td><td>APPS/M2DEV.PAS : OpenAny, projet .M2P</td></tr>
+	<tr><td>ADB ADS ADA ADP</td><td>Ada Developer (ADADEV.EXE)</td><td>APPS/ADADEV.PAS : OpenAny, projet .ADP</td></tr>
+	<tr><td>CS ZCP</td><td>Zero C# Developer (CSDEV.EXE)</td><td>APPS/CSDEV.PAS : OpenAny, projet .ZCP</td></tr>
+	<tr><td>JS</td><td>Zero Node.js Developer (NODEDEV.EXE)</td><td>APPS/NODEDEV.PAS : OpenAny</td></tr>
+	<tr><td>BAS</td><td>Zero QBasic (QBASIC.EXE), sinon GW-BASIC</td><td>APPS/QBASIC.PAS : « [[/RUN]fichier] » ; APPS/GWBASIC.PAS : « [fichier[.BAS]] »</td></tr>
+	<tr><td>PY</td><td>Python 3 (PYTHON3.EXE, fenêtre OS/2)</td><td>APPS/PYTHON3.PAS : « [file] »</td></tr>
+	<tr><td>PS1</td><td>Zero PowerSheller (ZPSHELL.EXE, fenêtre OS/2)</td><td>ZPSHELL.PAS : premier paramètre = script (-File)</td></tr>
+	<tr><td>VPP</td><td>Visual Pascal (VP.EXE)</td><td>VP.PAS : « un fichier .VPP »</td></tr>
+	<tr><td>PHP ASP PSP CSS</td><td>Web Developer (WEBDEV.EXE)</td><td>APPS/WEBDEV.PAS : OpenFile de chaque paramètre</td></tr>
+	<tr><td>SQL DBF CSV MYD MDF</td><td>SQL Developer (SQLDEV.EXE)</td><td>APPS/SQLDEV.PAS : FmtOfExt, base .MDF, sinon fichier .SQL</td></tr>
+	<tr><td>DOC DOCX WPD GAT GPX</td><td>WorDium (WORDIUM.EXE)</td><td>WORDIUM.PAS : LoadAnyDocument</td></tr>
+	<tr><td>XLC XLS XLSX</td><td>Excelsior (EXCELSIO.EXE)</td><td>EXCELSIO.PAS : IsXLSXExt, IsXLSExt, sinon XLC</td></tr>
+	<tr><td>PPT PPTX</td><td>PowerPoint (POWERPNT.EXE)</td><td>APPS/POWERPNT.PAS : LoadPPTX, LoadPresentationFile</td></tr>
+	<tr><td>PDF</td><td>Acrodoc (ACROBAT.EXE), sinon WorDium</td><td>APPS/ACROBAT.PAS : « [fichier.pdf] »</td></tr>
+	<tr><td>HTM HTML</td><td>Navigateur Web (BROWSER.EXE)</td><td>BROWSER.PAS : un chemin C:\ devient file:///</td></tr>
+	<tr><td>INF HLP</td><td>VIEW, livres d'aide (VIEW.EXE)</td><td>APPS/VIEW.PAS : « VIEW [unité:][chemin]nomfich »</td></tr>
+	<tr><td>WAB</td><td>Carnet d'adresses (CARNET.EXE)</td><td>APPS/CARNET.PAS : « CARNET D:\AMIS.WAB »</td></tr>
+	<tr><td>SDB</td><td>Simply (SIMPLY.EXE)</td><td>APPS/SIMPLY.PAS : AddExt(ParamStr(1), 'SDB')</td></tr>
+	<tr><td>KDBX KDB</td><td>Cléorium (CLEORIUM.EXE)</td><td>CLEORIUM.PAS : « CLEORIUM [base.kdbx] »</td></tr>
+	<tr><td>BMP DIB GIF PNG JPG JPEG APNG PCX TIF TIFF TGA TARGA ICO CUR XBM LBM ILBM HDR RGBE FAX EXR DNG BGX DDS DCM ARW CR2 PPM MSP MAC PNTG</td><td>Paint (PAINT.EXE)</td><td>APPS/PAINT.PAS : liste des extensions de LoadImage</td></tr>
+	<tr><td>PSD (et les images, sans Paint)</td><td>PhotoEditor (PSP.EXE)</td><td>APPS/PSP.PAS : LoadFileByExt</td></tr>
+	<tr><td>MET PIF SPL</td><td>Visionneuse d'images (PICVIEW.EXE)</td><td>PICVIEW.PAS : KindOf</td></tr>
+	<tr><td>CDR WPG</td><td>CorailDRAW (CORELDRW.EXE)</td><td>APPS/CORELDRW.PAS : LoadAny</td></tr>
+	<tr><td>CDT MOL SDF SMI</td><td>ChemDraw (CHEMDRAW.EXE)</td><td>APPS/CHEMDRAW.PAS : LoadAnyFile</td></tr>
+	<tr><td>MP3 M3U</td><td>Lecteur MP3 (MP3PLAY.EXE)</td><td>MP3PLAY.PAS : AddPath (liste .M3U)</td></tr>
+	<tr><td>WAV</td><td>Audio numérique (DIGAUDIO.EXE)</td><td>DIGAUDIO.PAS : LoadWav</td></tr>
+	<tr><td>MID SON</td><td>Notator (NOTATOR.EXE)</td><td>NOTATOR.PAS : LoadCommandLine</td></tr>
+	<tr><td>MP4 M4V MOV 3GP 3G2 F4V FLV AVI DIVX WMV ASF MKV WEBM</td><td>Visionneuse vidéo (VIDPLAY.EXE)</td><td>APPS/VIDPLAY.PAS : DoOpen (conteneur reconnu par le contenu)</td></tr>
+	<tr><td>TS</td><td>Téléviseur (TV.EXE)</td><td>TV.PAS : « [fichier.TS] »</td></tr>
+	<tr><td>NES</td><td>Émulateur NES (NES.EXE)</td><td>NES.PAS : « NES [unité:][chemin]jeu.nes »</td></tr>
+	<tr><td>CUE</td><td>Émulateur PS1 (PS1.EXE)</td><td>PS1.PAS : images .CUE</td></tr>
+	<tr><td>ADF</td><td>Amiga (AMIGA.EXE)</td><td>APPS/AMIGA.PAS : disquette .ADF</td></tr>
+	<tr><td>ST MSA</td><td>Atari ST (ATARIST.EXE)</td><td>APPS/ATARIST.PAS : disquette .ST ou .MSA</td></tr>
+	<tr><td>ZIP ARJ LZH LHA ARC ZOO GZ TGZ TAR BZ2 TBZ Z XZ LZM PAK CPI CPIO</td><td>Archive compressé (ARCHIVE.EXE)</td><td>APPS/ARCHIVE.PAS : « ARCHIVE [nom] » (IsArcExt de l'Explorateur)</td></tr>
+	<tr><td>ISO GRV</td><td>Graveur CD/DVD (GRAVEUR.EXE)</td><td>GRAVEUR.PAS : « [projet.GRV | image.ISO] »</td></tr>
+	<tr><td>TORRENT TOR</td><td>Client Torrent (TORRENT.EXE)</td><td>APPS/TORRENT.PAS : « TORRENT fichier.torrent »</td></tr>
+	<tr><td>BIN</td><td>Éditeur Hex (HEXEDIT.EXE)</td><td>APPS/HEXEDIT.PAS : « HEXEDIT [fichier] »</td></tr>
+	<tr><td>M NB WL MX CDF WXF NBP WDX</td><td>Math (MATH.EXE)</td><td>APPS/MATH.PAS : LoadNotebook</td></tr>
+	<tr><td>SVR</td><td>StormView (STORMVW.EXE)</td><td>APPS/STORMVW.PAS : LoadAny (ParseSVR)</td></tr>
+	<tr><td>VSP</td><td>OpenVSP (OPENVSP.EXE)</td><td>APPS/OPENVSP.PAS : « OPENVSP [fichier.VSP] »</td></tr>
+	<tr><td>PRO</td><td>Soufflerie (SOUFFLE.EXE)</td><td>APPS/SOUFFLE.PAS : « SOUFFLE [fichier.PRO] »</td></tr>
+	<tr><td>VCT</td><td>VCCTL (VCCTL.EXE)</td><td>APPS/VCCTL.PAS : « VCCTL [projet.VCT] »</td></tr>
+	<tr><td>CGM</td><td>CEMGEMS (CEMGEMS.EXE)</td><td>APPS/CEMGEMS.PAS : « CEMGEMS [recette.CGM] »</td></tr>
+	<tr><td>CSM</td><td>COMSOL (COMSOL.EXE <code>-inputfile … -graphics -nosave</code>)</td><td>APPS/COMSOL.PAS : exemple de la ligne de commande</td></tr>
+	<tr><td>SRD DFD</td><td>SolderRun-BPM (SOLDERUN.EXE)</td><td>APPS/SOLDERUN.PAS : « SOLDERUN [fichier.SRD|fichier.DFD] »</td></tr>
+	<tr><td>FRC</td><td>Générateur de Fractal (FRACTAL.EXE)</td><td>APPS/FRACTAL.PAS : « [fichier.FRC] »</td></tr>
+	<tr><td>SDK</td><td>Générateur de Sodoku (GSODOKU.EXE)</td><td>APPS/GSODOKU.PAS : « [fichier.SDK] »</td></tr>
+	<tr><td>GGUF</td><td>Agent conversationnel (AGENTIA.EXE)</td><td>APPS/AGENTIA.PAS : « AGENTIA fichier.gguf »</td></tr>
+</table>
+
+Les fichiers .EXE, .COM, .CMD et .BAT restent lancés directement, comme avant. Les programmes en mode texte (Python 3, Zero PowerSheller) s'ouvrent dans une fenêtre OS/2, comme les autres commandes de North Commander.
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NC_EXT_ANCIEN.png" width="400" alt="North Commander : un ancien NC.EXT de neuf lignes"><br><i>Un NC.EXT ancien (les neuf lignes par défaut) dans l'éditeur de North Commander</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NC_EXT_SVR.png" width="400" alt="North Commander : Entrée sur FLORIDE.SVR ouvre StormView"><br><i>Avec cet ancien NC.EXT, Entrée sur C:\STORMVW\FLORIDE.SVR ouvre StormView (association intégrée)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NC_EXT_P4.png" width="400" alt="North Commander : Entrée sur BONJOUR.P4 ouvre Pascal/4 Developer"><br><i>Entrée sur C:\PASCAL4\BONJOUR.P4 : Pascal/4 Developer</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NC_EXT_MOV.png" width="400" alt="North Commander : Entrée sur BARRES.MOV ouvre la Visionneuse vidéo"><br><i>Entrée sur C:\VIDPLAY\BARRES.MOV : la Visionneuse vidéo</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NC_EXT_NES.png" width="400" alt="North Commander : Entrée sur OS2DEMO.NES ouvre l'Émulateur NES"><br><i>Entrée sur C:\NES\OS2DEMO.NES : l'Émulateur NES</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NC_EXT_MATH.png" width="400" alt="North Commander : Entrée sur ALGEBRE.M ouvre Math"><br><i>Entrée sur C:\MATH\ALGEBRE.M : Math</i></td>
+	</tr>
+	<tr>
+		<td align="center" colspan="2"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NC_EXT_DEFAUT.png" width="400" alt="North Commander : NC.EXT écrit avec les associations intégrées"><br><i>Sans NC.EXT, Commandes &gt; Éditer le fichier des extensions l'écrit avec les associations intégrées (59 lignes)</i></td>
+	</tr>
+</table>
+
 
 ## Grep pour OS2Zero (APPS/ZGREP.PAS)
 
@@ -882,3 +971,39 @@ Limites connues : sur un bureau de 640 × 480, la fenêtre montre l'image un peu
 **Corrigé (quitter l'Amiga)** : en plein écran, rien ne permettait de terminer l'Amiga (il fallait Ctrl+Alt+Suppr). Maintenant, trois moyens terminent l'Amiga, en fenêtre comme en plein écran : le menu **Workbench → Quitter...** (après la question « Voulez-vous vraiment quitter l'Amiga ? »), la commande **Quit** tapée dans l'AmigaShell (dans un script, Quit garde son rôle d'AmigaDOS : il termine le script avec son code de retour) et **Alt+F4**. En plein écran, la session se ferme et le bureau d'OS2-Zero revient ; Ctrl+Échap, lui, revient au bureau sans arrêter l'Amiga.
 
 <img width="640" height="480" alt="OS2-Zero : Amiga plein écran, Workbench -> Quitter..." src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_QUITTER.png" />
+
+## Informations système (SYSINFO.PAS)
+
+<b>Nouveau.</b> L'objet <b>Informations système</b> du dossier <b>Système OS2-Zero</b> n'affichait qu'une boîte de message d'une ligne (version, mémoire, secondes depuis le démarrage). Il ouvre maintenant un vrai programme de Presentation Manager, <code>C:\SYSINFO.EXE</code> (<code>SYSINFO.PAS</code>, un seul fichier Pascal compilé par OS2PC), à l'apparence d'OS/2 Warp 3 : menus <b>Fichier</b> (Enregistrer le rapport..., Quitter), <b>Affichage</b> (Actualiser F5, puis les huit catégories, celle qui est affichée cochée) et <b>Aide</b> (Utilisation F1, À propos) ; à gauche la liste des catégories avec leur icône dessinée, à droite un bandeau en relief (icône, nom, description) et le panneau de détails (titres de section soulignés, propriété en gris et valeur en noir, barres d'occupation), une barre de défilement et une barre d'état (version, mémoire disponible, lignes affichées). La fenêtre fait 620 × 450 points et reste lisible en 16 couleurs.
+
+Raccordement au bureau : <code>PMSHELL.EXE</code> lance <code>C:\SYSINFO.EXE</code> quand on ouvre l'objet (double clic, Entrée, menu du bureau) ; sans SYSINFO.EXE, il garde l'ancienne boîte d'une ligne. Vérifié dans QEMU : double clic sur l'objet du dossier Système OS2-Zero, la fenêtre s'ouvre sur la catégorie Système.
+
+Seules des valeurs lues dans le système sont affichées ; « (inconnu) » sinon.
+
+<ul>
+	<li><b>Système</b> : nom et version (<code>DosQuerySysInfo</code>, QSV_VERSION_MAJOR, MINOR et REVISION), noyau (<code>OS2KRNL</code> de l'unité d'amorçage : taille et date du fichier), unité et support d'amorçage (CD-ROM, ou disque dur avec le secteur de la partition : <code>KrnDiskCtl</code> 10), bureau (<code>RUNWORKPLACE</code>), interpréteur (<code>COMSPEC</code>), <code>PATH</code> ; langue (<code>LANGUAGE</code>), pays et formats de date, d'heure, de nombres et de monnaie (<code>DosQueryCtryInfo</code>), page de codes active et pages préparées (<code>DosQueryCp</code>) ; date et heure, durée depuis le démarrage (jours, heures, minutes, secondes) ; processus, fils, sessions, handles, modules chargés (<code>KrnTaskCtl</code> 34 et 102, <code>KrnSesCtl</code> 7), processeurs et intervalle de la minuterie.</li>
+	<li><b>Processeur</b> : instruction <code>CPUID</code> (assembleur en ligne d'OS2PC) : fabricant, nom de marque, famille, modèle, révision, signature, feuilles disponibles ; jeux d'instructions (x87, MMX, SSE à SSE4.2, AVX, AES...), adressage (x86-64, NX, PAE...), fonctions (TSC, MSR, APIC, CMOV, FXSR...), virtualisation (VT-x, AMD-V, hyperviseur annoncé et sa signature : « QEMU (TCG) », KVM, VirtualBox, VMware, Hyper-V, Xen) et antémémoire (feuilles 80000005h et 80000006h). La <b>fréquence</b> est estimée par le compteur <code>RDTSC</code> sur 200 ms de l'horloge du système, au démarrage et à chaque Actualiser.</li>
+	<li><b>Mémoire</b> : installée, disponible, utilisée, zone des processus et son espace libre, tas du noyau (taille, utilisé, dont processus), fichiers gardés en mémoire (<code>KrnTaskCtl</code> 34), avec des barres d'occupation ; <b>répartition</b> de la zone des processus d'après ses blocs (<code>KrnTaskCtl</code> 103 : programmes, DLL, <code>DosAllocMem</code>, piles des fils, tables du noyau, machine DOS) en une barre de couleurs et sa légende ; taille de page, <code>MEMMAN=</code> (<code>KrnTaskCtl</code> 101), <code>MAXWAIT=</code> (<code>KrnTaskCtl</code> 100) et plus grands blocs.</li>
+	<li><b>Disques</b> : chaque unité logique (<code>DosQueryCurrentDisk</code>) : type (disque dur, CD-ROM, disque virtuel, unité réseau), système de fichiers (<code>DosQueryFSAttach</code>), étiquette et numéro de série, capacité, utilisé, libre, unité d'allocation (<code>DosQueryFSInfo</code>) et barre d'occupation. La disquette est décrite d'après le CMOS (<code>KrnDiskCtl</code> 20) sans lire le support ; pour le CD-ROM d'amorçage, CDFS donne l'espace gardé en mémoire pour les fichiers qu'on y écrit (tas du noyau) et non une capacité. Puis les disques physiques (<code>KrnDiskCtl</code> 0 et 1 : modèle, taille, IDE, SATA ou BIOS), les lecteurs ATAPI (<code>KrnDiskCtl</code> 23) et la lettre du CD-ROM.</li>
+	<li><b>Affichage</b> : résolution (<code>WinQuerySysValue</code>), couleurs (<code>DevQueryCaps</code>), pilotes chargés (VIOCALLS.DLL, PMWIN.DLL, PMGPI.DLL), adaptateur graphique PCI, constructeur, version VBE et mémoire de la carte (<code>KrnVideo</code> 5), modes VESA regroupés par résolution avec leurs profondeurs (<code>KrnVideo</code> 1 et 2).</li>
+	<li><b>Périphériques</b> : les appareils du bus PCI (ports CF8h/CFCh, comme le Gestionnaire de périphériques) avec leur emplacement, leur nom, leurs identificateurs et leur IRQ ; les ports série et parallèle (zone de données du BIOS) ; la carte son d'après <code>MDMAUDIOINFO</code> de MDM.DLL (chargée à la première visite), ou la raison donnée par chaque pilote quand il n'y en a pas.</li>
+	<li><b>Pilotes</b> : les lignes <code>IFS=</code>, <code>BASEDEV=</code>, <code>DEVICE=</code>, <code>PROTSHELL=</code>, <code>LIBPATH=</code>, <code>MEMMAN=</code>, <code>SET AUDIODRIVER</code>, <code>SET NETDRIVER</code>... de <code>CONFIG.SYS</code>, puis les modules (DLL et pilotes IFS) chargés par le noyau avec leur adresse, leur taille et leur chemin (<code>KrnTaskCtl</code> 102).</li>
+	<li><b>Réseau</b> : état de l'interface lan0 d'après <code>TCPIPINFO</code> de TCPIP32.DLL (chargée à la première visite) : carte, pilote et adresse MAC, liaison, trames reçues et envoyées, adresse IP, masque, passerelle, serveurs DNS, DHCP (serveur et bail), nom de l'hôte.</li>
+	<li><b>Rapport</b> : <b>Fichier → Enregistrer le rapport...</b> demande le nom du fichier (<code>C:\SYSINFO.TXT</code>, ou <code>D:\SYSINFO.TXT</code> quand C: est le CD-ROM) et y écrit les huit catégories en texte (page de codes 850), les barres en <code>[####....]</code>. <code>SYSINFO /TEST</code> écrit le même rapport sur le port série COM1 au démarrage (essais) ; <code>SYSINFO /CAT:n</code> ouvre la catégorie n (0 Système ... 7 Réseau).</li>
+	<li>Clavier : flèches haut et bas (catégorie), Pg. préc., Pg. suiv., Début et Fin (détails), F5, F1 ; souris : liste des catégories, flèches et couloir de la barre de défilement.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Informations système, catégorie Système (version, noyau, région et langue, date et durée)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SYSINFO.png" />
+<img width="640" height="480" alt="OS2-Zero : Informations système, catégorie Processeur (CPUID, fréquence estimée, jeux d'instructions)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SYSINFO_CPU.png" />
+<img width="640" height="480" alt="OS2-Zero : Informations système, catégorie Mémoire (barres d'occupation et répartition de la zone des processus)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SYSINFO_MEM.png" />
+<img width="640" height="480" alt="OS2-Zero : Informations système, catégorie Disques (disquette, CD-ROM, disque dur FAT32)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SYSINFO_DISQUES.png" />
+<img width="640" height="480" alt="OS2-Zero : Informations système, catégorie Affichage (résolution, couleurs, carte VESA, modes)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SYSINFO_AFFICHAGE.png" />
+<img width="640" height="480" alt="OS2-Zero : Informations système, catégorie Périphériques (bus PCI, ports, carte son)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SYSINFO_PERIPH.png" />
+<img width="640" height="480" alt="OS2-Zero : Informations système, catégorie Pilotes (CONFIG.SYS et modules chargés)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SYSINFO_PILOTES.png" />
+<img width="640" height="480" alt="OS2-Zero : Informations système, catégorie Réseau (interface lan0 et TCP/IP)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SYSINFO_RESEAU.png" />
+<img width="640" height="480" alt="OS2-Zero : Informations système, menu Affichage avec la catégorie cochée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SYSINFO_MENU.png" />
+<img width="640" height="480" alt="OS2-Zero : Informations système, Enregistrer le rapport" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SYSINFO_RAPPORT.png" />
+
+<b>Essais</b> (QEMU, 256 Mo, carte e1000, disque dur IDE de 300 Mo avec une partition FAT32) : les huit catégories affichées et parcourues (clavier, souris, barre de défilement) ; valeurs comparées avec le journal du noyau sur COM1 (mémoire, VBE 3.0 et 16 Mo, 67 modes VESA, unités D: FAT32 et E: RAMDISK, adresse DHCP 10.0.2.15) et avec l'image de disque (espace libre de la partition FAT32) ; rapport enregistré dans <code>D:\SYSINFO.TXT</code> (10 608 octets) puis relu sous Linux ; <code>SYSINFO /TEST</code> avec et sans carte réseau (« aucune carte réseau reconnue »).
+
+<b>Limites</b> : la fréquence est une estimation (sous QEMU sans KVM, elle suit le compteur de temps de l'hôte) ; la durée depuis le démarrage est celle de l'horloge du noyau, qui ne compte pas le temps passé avant l'activation de la minuterie ; les noms des appareils PCI viennent d'une table du programme (les autres sont nommés par leur classe et leur fabricant) ; la liste des pilotes ne décrit que ce que <code>CONFIG.SYS</code> et la table des modules du noyau contiennent ; pas de rafraîchissement automatique (F5).

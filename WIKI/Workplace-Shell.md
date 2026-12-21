@@ -13,6 +13,7 @@ Le **Workplace Shell** est le bureau d'OS/2 : des dossiers d'objets, des icônes
 - [Bureau en roumain (nouveau)](#bureau-en-roumain-nouveau)
 - [Bureau en quarante-sept langues (nouveau)](#bureau-en-quarante-sept-langues-nouveau)
 - [Accents des noms français du bureau (corrigé)](#accents-des-noms-français-du-bureau-corrigé)
+- [Nouveau : arrière-plan du bureau](#nouveau--arrière-plan-du-bureau)
 
 ## Bureau PMSHELL.EXE (Workplace Shell)
 
@@ -42,6 +43,8 @@ Pour cela, PMWIN.DLL a trois points d'entrée internes : WINSUSPENDSCREEN (1004)
 
 Quand un programme s'arrête sur une exception (TRAP) ou, s'il est de Presentation Manager, sur une erreur d'exécution Pascal (Runtime error 200 à 217), le noyau garde le détail (KrnTaskCtl 21) et le bureau l'affiche dans une boîte <b>SYS3175</b>, comme OS/2 : programme, numéro et nom de l'exception, adresse (EIP, CR2). Sans elle, un programme de PM disparaissait sans message : l'écran texte du noyau est caché par PM, et la sortie standard d'un programme de PM n'est vue de personne.
 
+<b>Nouveau : Informations système.</b> L'objet <b>Informations système</b> du dossier Système OS2-Zero (et l'article Informations système du menu du bureau) lance maintenant <code>C:\SYSINFO.EXE</code>, une fenêtre à huit catégories (système, processeur, mémoire, disques, affichage, périphériques, pilotes, réseau) décrite dans [Programmes Système](Programmes-Système#informations-système-sysinfopas). Si SYSINFO.EXE est absent, l'ancienne boîte d'une ligne s'affiche encore.
+
 ## Modes VESA et carnet « Système - Paramètres »
 
 
@@ -65,6 +68,7 @@ L'écran de Presentation Manager n'est plus limité au VGA 640 x 480 x 16 couleu
 	<tr><td>Logo</td><td>Logo au démarrage du bureau : aucun, 3 ou 5 secondes, jusqu'à un clic.</td></tr>
 	<tr><td>Général</td><td>Couleur du fond du bureau (16 couleurs).</td></tr>
 	<tr><td>Langue</td><td>Langue des programmes (<code>SET LANGUAGE=</code> de CONFIG.SYS et environnement du système) : français, anglais, allemand, espagnol, italien, albanais, portugais, suédois, danois, japonais (romaji), chinois (CN, nouveau), coréen (KR, nouveau), russe (RU, nouveau), arabe (AR, nouveau), roumain (RO, nouveau), et trente-deux langues de plus, du bengali au vietnamien (nouveau, voir <a href="#bureau-en-quarante-sept-langues-nouveau">Bureau en quarante-sept langues</a>). Le bureau et le LaunchPad changent aussitôt de langue (voir <a href="#bureau-en-quatorze-langues-nouveau">Bureau en quatorze langues</a>). Aussi par l'objet Langue de Configuration du système. Pour le japonais, le chinois et le coréen, la ligne <code>CODEPAGE=</code> de CONFIG.SYS devient <code>850,932</code>, <code>850,1381</code> ou <code>850,949</code> (page à double octet préparée, voir <a href="Presentation-Manager#caractères-à-double-octet-japonais-chinois-coréen-nouveau">Caractères à double octet</a>) ; pour le russe, l'arabe et le roumain, <code>850,866</code>, <code>850,864</code> ou <code>850,852</code> ; elle revient à <code>850,437</code> pour une langue latine ; pour les trente-deux nouvelles langues, <code>850,&lt;page de la langue&gt;</code> (<code>850,852</code>, <code>850,874</code>, <code>850,57002</code>...), ou <code>850,437</code> si la langue s'écrit en page 850 (catalan, finnois, indonésien, malais, néerlandais, norvégien).</td></tr>
+	<tr><td>Arrière-plan</td><td>Nouveau : image BMP du fond du bureau (Normal, Mosaïque, Étirée, Ajustée), avec miniature ; aussi par le menu du bureau « Arrière-plan du bureau... ». Voir <a href="#nouveau--arrière-plan-du-bureau">Nouveau : arrière-plan du bureau</a>.</td></tr>
 </table>
 
 Les réglages sont gardés dans OS2.INI (application PMSHELL). Le programme <b>DLL/TESTVIO.PAS</b> vérifie les modes VESA (800 x 600 x 256 et 1024 x 768 x 32 bits : pels de la mémoire linéaire, retour au texte) ; TESTGPI et TESTWIN passent aussi en 1024 x 768 x 32 bits. Une correction d'OS2PC a accompagné ce travail : dans les blocs asm, STOSW, MOVSW, LODSW, SCASW et CMPSW (avec ou sans REP) sont maintenant de vraies instructions sur des mots de 16 bits (préfixe 66h) au lieu de devenir STOSD, MOVSD...
@@ -278,3 +282,45 @@ Essais (QEMU) :
 </ul>
 
 <img width="640" height="480" alt="OS2-Zero : dossier Système OS2-Zero en hindi : objets DOS, Bash, WIN-OS/2 et Zero PowerSheller traduits" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SYSTEME_HI.png" />
+
+## Nouveau : arrière-plan du bureau
+
+
+Le fond du bureau n'était qu'une couleur unie (onglet Général). Comme sous OS/2 Warp, il peut maintenant être une **image** : le carnet **Système - Paramètres** a un onglet **Arrière-plan**, qu'on ouvre aussi directement par le menu du bureau (bouton 2 sur le fond) → **Arrière-plan du bureau...**.
+
+<img width="640" height="480" alt="OS2-Zero : carnet Système - Paramètres, onglet Arrière-plan (FONDOS2.BMP, Étirée) avec sa miniature" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BUREAU_ARRIEREPLAN_PAGE.png" />
+
+<table>
+	<tr><th>Réglage</th><th>Rôle</th></tr>
+	<tr><td>(o) Couleur unie / (o) Image</td><td>Fond d'une seule couleur (celle de l'onglet Général, que le bouton <b>Couleur...</b> ouvre) ou image BMP.</td></tr>
+	<tr><td>Fichier image (.BMP)</td><td>Chemin de l'image, tapé dans la zone d'entrée ou choisi dans la liste, triée, des fichiers <code>*.BMP</code> de <code>C:\</code> et du répertoire de l'image choisie. Choisir un fichier coche « Image ».</td></tr>
+	<tr><td>Affichage de l'image</td><td><b>Normal (centrée)</b> : taille d'origine, au centre, la couleur du bureau autour ; <b>Mosaïque</b> : l'image répétée à partir du coin en haut à gauche ; <b>Étirée</b> : l'image remplit tout l'écran (proportions non gardées) ; <b>Ajustée</b> : la plus grande taille qui tient dans l'écran en gardant les proportions, bandes de la couleur du bureau sur les côtés.</td></tr>
+	<tr><td>Miniature</td><td>Un petit moniteur montre le résultat avec les réglages en cours (avant Appliquer), et la taille de l'image (« 400 x 300 ») ; « Image illisible » en rouge si le fichier n'est pas un BMP reconnu.</td></tr>
+	<tr><td>Appliquer / Annuler / Par défaut</td><td><b>Appliquer</b> redessine le bureau et garde les réglages ; <b>Annuler</b> revient aux réglages en vigueur à l'ouverture du carnet ; <b>Par défaut</b> revient à la couleur unie.</td></tr>
+</table>
+
+<img width="640" height="480" alt="OS2-Zero : bureau avec FONDOS2.BMP en mode Normal (centrée)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BUREAU_ARRIEREPLAN_NORMAL.png" />
+
+<img width="640" height="480" alt="OS2-Zero : bureau avec TUILE.BMP en mode Mosaïque" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BUREAU_ARRIEREPLAN_MOSAIQUE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : bureau avec FONDOS2.BMP en mode Étirée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BUREAU_ARRIEREPLAN_ETIREE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : bureau avec PAYSAGE.BMP en mode Ajustée (proportions gardées)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BUREAU_ARRIEREPLAN_AJUSTEE.png" />
+
+**Fonctionnement.** Tout est dans `PMSHELL.PAS` (procédures `BgLoad`, `BgRender`, `BgBlit`, `BgPaintDesk`, `BgPageBuild`), sans bibliothèque :
+
+<ul>
+<li><b>Lecteur BMP</b> (<code>BgLoad</code>) : en-têtes Windows (40 à 124 octets), OS/2 1.x (12 octets) et OS/2 2.x (64 octets), tableau d'images OS/2 (« BA », première image) ; 1, 4, 8, 16, 24 et 32 bits par pel ; non compressé, RLE8, RLE4 et champs de bits (16 et 32 bits) ; images de haut en bas (hauteur négative). Limites : 4096 x 4096 et 4 millions de pels, fichier de 32 Mo au plus. Le fichier est lu en une fois dans une mémoire obtenue par <code>DosAllocMem</code>, converti en 24 bits.</li>
+<li><b>Mise à l'échelle et conversion</b> (<code>BgRender</code>) : l'image est réduite ou agrandie (plus proche voisin) à la taille de l'écran ou de la miniature, puis convertie pour l'écran : 24 bits sur un écran de 15, 16, 24 ou 32 bits par pel ; sur l'écran VGA 16 couleurs, <b>diffusion d'erreur de Floyd-Steinberg</b> vers les 16 couleurs du VGA (table de 32 x 32 x 32 couleurs les plus proches) ; en 256 couleurs, diffusion vers un cube de 6 x 6 x 6 couleurs et des gris. Le résultat est dessiné par <code>GpiDrawBits</code> (chemins rapides de PMGPI) ; seuls les bords hors de l'image sont remplis de la couleur du bureau.</li>
+<li><b>Cache</b> : l'image convertie est gardée en mémoire (une pour le bureau, une pour la miniature) avec sa clef (fichier, mode, taille, résolution et couleurs de l'écran) ; un WM_PAINT ne fait que la recopier. Un changement de résolution (onglet Écran) la refait une fois. Le fichier source est libéré après la conversion ; un fichier illisible n'est pas relu à chaque dessin.</li>
+<li><b>Texte des icônes</b> : le nom des objets du bureau est écrit sur un rectangle de la couleur du bureau (onglet Général) : il reste lisible sur n'importe quelle image.</li>
+<li><b>OS2.INI</b> (application PMSHELL) : <code>FOND_IMAGE</code> (0 couleur unie, 1 image), <code>FOND_FICHIER</code> (chemin), <code>FOND_MODE</code> (0 Normal, 1 Mosaïque, 2 Étirée, 3 Ajustée), relus au démarrage du bureau comme la couleur du fond.</li>
+<li><b>Images d'exemple</b> (originales, <code>IMAGE/EXEMPLES</code>, copiées à la racine du CD-ROM avec les autres BMP) : <b>FONDOS2.BMP</b> (paysage au crépuscule, 400 x 300, 24 bits) et <b>TUILE.BMP</b> (motif bleu de 64 x 64, 256 couleurs, qui se raccorde en mosaïque). PAYSAGE.BMP de PAINT convient aussi.</li>
+<li>Les textes de l'onglet sont traduits dans les 47 langues du bureau (<code>TOOLS/MKSHELTX.PY</code> et <code>TOOLS/TRAD/*.TXT</code>).</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : FONDOS2.BMP étirée sur l'écran VGA 640 x 480 en 16 couleurs (diffusion d'erreur)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BUREAU_ARRIEREPLAN_16COULEURS.png" />
+
+Essais (QEMU) : les quatre modes en 640 x 480 x 16 millions de couleurs (captures ci-dessus) ; FONDOS2.BMP étirée en 640 x 480 x 16 couleurs (VGA, capture ci-dessus), en 256 et en 65 536 couleurs, et en 800 x 600 x 256 couleurs ; dans la miniature, des BMP de 1, 4 (aussi RLE4), 8 (aussi RLE8 et en-tête OS/2 1.x), 16, 24 (aussi de haut en bas) et 32 bits ; Annuler, Par défaut, Couleur... ; l'onglet en anglais ; sur un disque dur, Mosaïque gardée après un arrêt et un redémarrage.
+
+Limites : seulement le format BMP (pas de JPEG, de PNG ni de GIF, pas de BMP compressé en Huffman ou RLE24) ; mise à l'échelle au plus proche voisin, sans lissage ; les noms des icônes sont sur un rectangle de couleur et non transparents ; au-delà de 2048 pels de large, le bureau reste en couleur unie ; les fenêtres des dossiers et l'écran de verrouillage gardent leur couleur ; le message d'erreur d'une image illisible reste en français ; sur le CD-ROM en direct, le choix n'est pas gardé après un redémarrage (OS2.INI n'est pas écrit sur le CD).

@@ -485,6 +485,19 @@ B0CF5B	Okno Zero PowerSheller
 38EA10	Emulator PC
 6F0855	Telewizor
 259069	Klient SourceForge
+C126C4	Tło
+C0102A	~Tło pulpitu...
+C7D412	Tło pulpitu:
+0CDCDD	Jednolity kolor
+FC2B5B	Obraz
+1F74B1	Plik obrazu (.BMP):
+0007D1	Wyświetlanie obrazu:
+54047B	Normalny (wyśrodkowany)
+29D5FB	Sąsiadująco
+D6B80E	Rozciągnięty
+E78579	Dopasowany
+FA59DD	Nieczytelny obraz
+44D58D	Kolor...
 [LAUNCHPAD]
 247EAE	Odśwież
 FFE849	Dodaj do LaunchPada

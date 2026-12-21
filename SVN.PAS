@@ -12,7 +12,9 @@
   principales, les memes lettres d'etat et les memes sorties. Les messages
   sont ceux de la traduction francaise officielle de Subversion (fr.po) ;
   un message que fr.po ne traduit pas reste en anglais, comme dans svn.
-  L'aide (svn help) est propre a Zero SVN et entierement en francais.
+  L'aide (svn help, ou svn /? comme les autres commandes d'OS2-Zero ;
+  svn checkout /? = svn help checkout) est propre a Zero SVN et
+  entierement en francais.
   Sous OS2-Zero, le francais est la langue par defaut ; LANG=C, LANG=en...
   ou LC_ALL=C donnent les messages anglais d'origine (pour les scripts).
   Sous Linux (essais), le francais demande LANG=fr..., comme svn. Les sorties lisibles par une machine (--xml, lettres
@@ -15241,6 +15243,7 @@ Begin
   HL('usage : svn <sous-commande> [options] [param'#138'tres]', 'usage: svn <subcommand> [options] [args]');
   HL('Client Subversion en ligne de commande (Zero SVN, OS2-Zero), version 1.14.3.', 'Subversion command-line client (Zero SVN, OS2-Zero), version 1.14.3.');
   HL('Taper ''svn help <sous-commande>'' pour l''aide sur une sous-commande.', 'Type ''svn help <subcommand>'' for help on a specific subcommand.');
+  HL('Sous OS2-Zero, ''svn /?'' et ''svn <sous-commande> /?'' donnent la m'#136'me aide.', 'On OS2-Zero, ''svn /?'' and ''svn <subcommand> /?'' give the same help.');
   HL('Taper ''svn --version'' pour la version du programme et les modules d''acc'#138's,', 'Type ''svn --version'' to see the program version and RA modules,');
   HL('   ''svn --version --quiet'' pour le seul num'#130'ro de version.', '     ''svn --version --quiet'' to see just the version number.');
   HL('', '');
@@ -15580,6 +15583,9 @@ Begin
         Inc(J);
       End;
     End
+    { /? : aide, comme les autres commandes d'OS2-Zero (svn /? = svn help ;
+      svn checkout /? = svn help checkout) }
+    Else If A = '/?' Then Help := True
     Else If Cmd = '' Then Cmd := A
     Else AddStr(Args, A);
     Inc(ArgPos);

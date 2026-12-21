@@ -485,6 +485,19 @@ B0CF5B	Cửa sổ Zero PowerSheller
 38EA10	Trình giả lập PC
 6F0855	Ti vi
 259069	Trình khách SourceForge
+C126C4	Nền
+C0102A	~Nền màn hình...
+C7D412	Nền màn hình:
+0CDCDD	Màu đơn
+FC2B5B	Ảnh
+1F74B1	Tệp ảnh (.BMP):
+0007D1	Cách hiển thị ảnh:
+54047B	Bình thường (giữa)
+29D5FB	Lát gạch
+D6B80E	Kéo giãn
+E78579	Vừa khít
+FA59DD	Không đọc được ảnh
+44D58D	Màu...
 [LAUNCHPAD]
 247EAE	Làm tươi
 FFE849	Thêm vào LaunchPad

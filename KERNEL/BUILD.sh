@@ -254,6 +254,8 @@ echo "   PSP.EXE"
 echo "== OS2PC.EXE (compilateur natif : OS2PC.PAS compile par OS2PC) et exemples de Pascal Developer"
 "$W/os2pc" -Q "$ROOT/TOOLS/OS2PC.PAS" "$W/cd/OS2PC.EXE"
 cp "$ROOT"/IMAGE/EXEMPLES/*.PAS "$W/cd/"
+# BMP : PAYSAGE.BMP (PAINT), FONDOS2.BMP et TUILE.BMP (arriere-plan du bureau,
+# onglet Arriere-plan de PMSHELL : image etiree ou en mosaique)
 cp "$ROOT"/IMAGE/EXEMPLES/*.BMP "$W/cd/"
 cp "$ROOT"/IMAGE/EXEMPLES/*.GAT "$ROOT"/IMAGE/EXEMPLES/*.PDF "$ROOT"/IMAGE/EXEMPLES/*.XLC "$W/cd/"
 # exemple de recit de reve pour Onirologie (REVES REVE.TXT)

@@ -13,7 +13,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 	<tr><td><b>BASH</b></td><td>Interpréteur de commandes <code>bash</code> d'Unix pour OS2-Zero (compatible avec bash 5.2) : portage de <code>/bin/sh</code> de Linux-0 (<code>KERNEL32/USR/SH.PAS</code>, mode bash) ; variables, tableaux, <code>$(( ))</code>, <code>$( )</code>, fonctions, <code>[[ ]]</code>, tubes, redirections, <code>&lt;( )</code>, éditeur de ligne avec historique et complétion ; 171 commandes de Linux intégrées (portées de LINUX-0). Objets « Bash plein écran » et « Bash en fenêtre » du dossier Système OS2-Zero.</td></tr>
 	<tr><td><b>CACHE</b></td><td>Cette commande permet de régler l'antémémoire du système de fichiers HPFS : écriture différée (<code>/LAZY:ON|OFF</code>), âge maximal des tampons (<code>/MAXAGE:</code>), délais d'inactivité du disque et des tampons (<code>/DISKIDLE:</code>, <code>/BUFFERIDLE:</code>, 500 ms par défaut) ; sans paramètre, elle affiche les réglages et les statistiques (lectures trouvées, secteurs à écrire, démon d'écriture).</td></tr>
 	<tr><td><b>CHKDSK</b></td><td>Cette commande permet de vérifier le disque : analyse des unités FAT12, FAT16, FAT32, HPFS et NTFS (moteur de ScanDisk de Pasdows 95) et correction des erreurs par le pilote du volume avec /F.</td></tr>
-	<tr><td><b>CMD</b></td><td>Cette commande permet de lancer l'interpréteur de commande OS/2. Il s'agit d'un équivalent du CMD de OS/2.</td></tr>
+	<tr><td><b>CMD</b></td><td>Cette commande permet de lancer l'interpréteur de commande OS/2. Il s'agit d'un équivalent du CMD de OS/2. Nouveau : <code>CMD /K commande</code> exécute la commande puis garde l'invite ouverte ; voir <a href="#cmd-k--la-commande-puis-linvite-nouveau">CMD /K</a>.</td></tr>
 	<tr><td><b>COMMAND</b></td><td>Logiciel clone d'un <i>COMMAND.COM</i> du système d'exploitation <a href="https://www.gladir.com/OS/DOS/intro.htm"><i>DOS</i></a>.</td></tr>
 	<tr><td><b>COMP</b></td><td>Cette commande permet de comparer deux fichiers. Cette commande est un equivalent du <a href="https://www.gladir.com/OS/PCDOS/intro.htm">PC-DOS</a> ou <a href="https://www.gladir.com/OS/MSDOS/intro.htm">MS-DOS</a>.</td></tr>
 	<tr><td><b>CREATEDD</b></td><td>Cette commande permet de préparer une disquette de vidage (<code>CREATEDD A:</code>) : étiquette DUMP DISK 1 et fichier DUMPDATA.001 qui occupe tout l'espace libre en amas consécutifs, avec un en-tête signé 'OS2ZDUMP'.</td></tr>
@@ -98,6 +98,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 - [Corrections : fenêtres OS/2, clavier, SORT, FIND et OS2PC](#corrections--fenêtres-os2-clavier-sort-find-et-os2pc)
 - [Commande HELP de CMD.EXE : toutes les commandes](#commande-help-de-cmdexe--toutes-les-commandes)
 - [%VARIABLE% à l'invite de CMD.EXE et avec CMD /C (nouveau)](#variable-à-linvite-de-cmdexe-et-avec-cmd-c-nouveau)
+- [CMD /K : la commande, puis l'invite (nouveau)](#cmd-k--la-commande-puis-linvite-nouveau)
 
 ## Commande CHKDSK : vérification et correction des disques (CHKDSK.PAS)
 
@@ -644,6 +645,10 @@ VIEW avec la Référence des commandes (CMDREF.INF) :
 
 <img width="640" height="480" alt="OS2-Zero : l'objet Référence des commandes ouvre directement CMDREF.INF" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIEW_CMDREF_DOSSIER.png" />
 
+<b>Nouveau.</b> La partie « Commandes externes » de la Référence des commandes décrit maintenant toutes les commandes en mode texte livrées avec OS2-Zero : la commande <b>SYS</b> manquait dans la table des matières alors que <code>SYS /?</code> donnait bien son aide à l'invite. Sa page reprend le texte de <code>SYS /?</code> : syntaxe, unités source et destination, <code>/IMG:fichier</code> (image brute .IMG ou VHD fixe), <code>/FORMAT:FAT12|FAT16</code>, <code>/DOS:famille</code> et les fichiers transférés pour chaque famille (MS-DOS, PC-DOS, DR-DOS, FreeDOS, RxDOS, Win95, PTS-DOS, OS/2, WinNT), <code>/NOBOOT</code>, <code>/ACTIVE[:N]</code> et <code>/INFO</code>. Quarante et une autres commandes externes qui manquaient ont aussi leur page (description, syntaxe, options principales tirées de leur aide, exemple et renvoi à <code>commande /?</code>) : ADAC, ARJ, ASSIGN, BASH, CMD, COMMAND, CSC, CURL, DEBUG, DISKCOMP, DISKPC, DOSKEY, EDLIN, EXE2BIN, GIT, GRAFTABL, GREP, HOST, IFCONFIG, IPCONFIG, LHICE, LINK, MASM, MODULA2C, MOVE, NET, NODE, NPM, NPX, OS2PC, PASCAL4, PING, PYTHON3, REPLACE, SQLCMD, SVN, UNDISKPC, UNZIP, WC, WGET et ZPSHELL. Les pages de GIT et de SVN indiquent que <code>GIT /?</code> et <code>SVN /?</code> donnent la même aide que <code>git help</code> et <code>svn help</code>. Le livre compte maintenant 134 sujets (196 entrées d'index) ; la table des matières reste en ordre alphabétique et <code>VIEW CMDREF SYS</code> ouvre directement la page de SYS. Essai (QEMU) : dossier Système OS2-Zero → Référence des commandes, « Commandes externes » développé, SYS choisi dans la table des matières.
+
+<img width="640" height="480" alt="OS2-Zero : la page de la commande SYS dans la Référence des commandes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIEW_CMDREF_SYS.png" />
+
 ## Commandes du dépôt corail : ARJ, LHICE, UNZIP, DISKPC, UNDISKPC et WC
 
 
@@ -976,6 +981,10 @@ Limites connues, par famille :
 <img width="640" height="480" alt="OS2-Zero : git help en français" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GIT_HELP.png" />
 <img width="640" height="480" alt="OS2-Zero : git gui ouvre le Client GitHub sur le dépôt courant" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GIT_GUI.png" />
 
+<b>Nouveau : <code>git /?</code>.</b> Comme les autres commandes d'OS2-Zero, GIT accepte <code>/?</code> pour son aide : <code>git /?</code> donne l'aide générale, comme <code>git help</code> ou <code>git --help</code>, et <code>git clone /?</code> donne celle de clone, comme <code>git help clone</code>. Essai dans QEMU : <code>git /? | more</code> et <code>git clone /? | more</code> affichent l'aide en français.
+
+<img width="720" height="400" alt="OS2-Zero : git /? dans une fenêtre de CMD.EXE (aide en français)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GIT_AIDE.png" />
+
 <b>Différences avec git</b> : les paquets écrits (push, gc, bundle) n'ont pas de deltas (git les lit sans difficulté ; les paquets avec deltas sont lus) ; pas de <code>ssh://</code>, pas de signature GPG, pas de pagineur ; <code>gc</code> ne supprime les objets inaccessibles qu'avec <code>--prune=now</code> ; pendant un conflit, <code>git diff</code> n'affiche pas le diff combiné. Le clonage de <code>https://github.com</code> n'a pas pu être essayé dans l'environnement de construction (son mandataire demande un échange de clés que TLS32.DLL ne fait pas encore) ; HTTPS a été vérifié contre un serveur git local.
 
 <b>Essais</b> (QEMU, console série et fenêtre OS/2, exécutable compressé) : init, add, commit, branches, fusions avec et sans conflit, rebase, cherry-pick, revert, stash, reset, tag, describe, notes, bisect, worktree, submodule, bundle, format-patch, am, apply, gc, fsck, blame, range-diff ; clone, fetch, pull et push vers un dépôt local et vers <code>git http-backend</code> en HTTP et HTTPS (authentification, refus d'un push en retard). Sur l'hôte, le vrai git trouve les dépôts poussés depuis OS2-Zero sans erreur (<code>git fsck --full --strict</code>), <code>git archive</code> en tar est identique octet pour octet, et les correctifs de <code>format-patch</code> passent dans les deux sens par <code>git am</code>.
@@ -1007,6 +1016,10 @@ Limites : pas d'accès `file://` ni `https://`, pas de svn:externals, pas de `sv
 <img width="640" height="480" alt="SVN : update et log -v" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SVN_UPDATE_LOG.png" />
 
 Essai de contrôle (QEMU, carte e1000, svnserve sur l'ordinateur hôte) : <code>SVN co svn://10.0.2.2/repo/trunk T</code>, <code>ECHO ... >> LISEZ.TXT</code>, <code>SVN st</code>, <code>SVN diff</code>, <code>SVN ci -m ... --username ... --password ...</code> (révision 2 propagée, contenu vérifié sur l'hôte par <code>svn cat</code>), <code>SVN up</code> et <code>SVN log -v</code>. L'agent qui l'a écrit a comparé la sortie à celle du vrai svn 1.14.3, en svn:// et en http://, pour toutes les commandes de la liste.
+
+<b>Nouveau : <code>svn /?</code>.</b> SVN accepte aussi <code>/?</code> pour son aide, comme les autres commandes d'OS2-Zero : <code>svn /?</code> donne l'aide générale, comme <code>svn help</code>, et <code>svn checkout /?</code> celle de checkout, comme <code>svn help checkout</code>. L'aide générale le rappelle par une ligne : « Sous OS2-Zero, 'svn /?' et 'svn &lt;sous-commande&gt; /?' donnent la même aide. » Essai dans QEMU : <code>svn /? | more</code> et <code>svn checkout /? | more</code>. Essai sous Linux (Free Pascal) : <code>svn /?</code> et <code>svn checkout /?</code>.
+
+<img width="720" height="400" alt="OS2-Zero : svn /? dans une fenêtre de CMD.EXE" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SVN_AIDE.png" />
 
 <b>Défauts d'OS2PC</b> trouvés en l'écrivant et contournés dans SVN.PAS : une fonction qui renvoie un <code>Char</code>, concaténée à une chaîne (<code>'[' + F(x) + ']'</code>), donne un octet faux ; une AnsiString renvoyée à travers plusieurs fonctions puis rangée dans un tableau d'enregistrements peut être libérée trop tôt (compteur de références trop bas d'une unité).
 
@@ -1072,3 +1085,11 @@ Essayé dans OS2-Zero (QEMU, fenêtre OS/2) : HELP montre les deux listes page p
 CMD.EXE remplace maintenant les <code>%VARIABLE%</code> d'une ligne tapée à l'invite ou donnée par <code>CMD /C</code>, comme le CMD.EXE d'OS/2 et de Windows (avant, seulement dans les fichiers de commandes). <code>ECHO %PATH%</code> ou <code>SET PATH=%PATH%;D:\OUTILS</code> marchent donc à l'invite. Une variable absente ou vide reste écrite telle quelle, et <code>%%</code> et <code>%0</code> à <code>%9</code> ne sont pas touchés (ils ne servent que dans les fichiers de commandes et dans FOR). Les scripts de npm de style Windows (<code>"hello": "echo %npm_package_name%"</code>) passent par <code>CMD /C</code> et voient ainsi leurs valeurs.
 
 HELP liste aussi les commandes <b>NODE</b>, <b>NPM</b> et <b>NPX</b> de Zero Node.js quand elles sont installées.
+
+## CMD /K : la commande, puis l'invite (nouveau)
+
+CMD.EXE reconnaît maintenant <code>/K</code>, comme le CMD.EXE d'OS/2. <code>CMD /K commande paramètres...</code> exécute la commande, puis garde l'invite ouverte dans la même fenêtre ; <code>EXIT</code> la ferme. <code>CMD /C commande</code> exécute la commande puis se termine, comme avant. Avec <code>/K</code>, la bannière « Operating System/2 Command Interpreter » s'affiche avant la commande, pour que la sortie de celle-ci reste visible. <code>CMD /?</code> décrit les deux options.
+
+<b>Corrigé</b> : jusqu'ici, CMD.EXE répondait « Parametre non reconnu : /K » puis s'arrêtait. Or l'Explorateur OS2-Zero lançait déjà <code>CMD /K CHKDSK X:</code> pour <b>Vérifier maintenant…</b> (onglet Outils des propriétés d'un lecteur) ; ce bouton fonctionne maintenant. L'Explorateur se sert aussi de <code>/K</code> pour <a href="Applications-principales#explorateur-os2-zero-explorerpas">Git clone... et SVN Checkout...</a> : la fenêtre garde la sortie de Git ou de SVN.
+
+<img width="720" height="400" alt="OS2-Zero : CMD /K lancé par l'Explorateur (git clone), l'invite reste ouverte après la commande" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EXPLORER_GITCLONE_FAIT.png" />

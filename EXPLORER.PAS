@@ -106,6 +106,9 @@ Const
     compresse) : Visualiser, Decompresser ici, Decompresser..., Tester ;
     et de toute selection : Ajouter a l'archive... }
   cmArcView = 166; cmArcHere = 167; cmArcExtract = 168; cmArcTest = 169; cmArcAdd = 170;
+  { menu contextuel d'un dossier : Git clone... (GIT.EXE clone) et SVN
+    Checkout... (SVN.EXE checkout), boites a la TortoiseGit / TortoiseSVN }
+  cmGitClone = 171; cmSvnCo = 172;
   { controles de PM (boites Connecter et Deconnecter un lecteur reseau) }
   WC_COMBOBOX = $FFFF0002; WC_BUTTON = $FFFF0003; WC_STATIC = $FFFF0005; WC_ENTRYFIELD = $FFFF0006;
   WC_LISTBOX = $FFFF0007;
@@ -2821,7 +2824,7 @@ Var
 Var
   NdFr, NdCl, NdEnd, NdCombo, NdPath, NdUser, NdPass, NdCk, NdList, NdMode : LongInt;
   NdLet : Array[0..25] Of Char;
-  NdTab : Array[0..9] Of LongInt;       { ordre de Tab }
+  NdTab : Array[0..19] Of LongInt;      { ordre de Tab }
   NdTabN : LongInt;
   NdN : LongInt;
   NdRegDone : Boolean;
@@ -2835,7 +2838,7 @@ Function NdCtl(Cls, Txt : LongInt; Style, X, Y, W, H, Id : LongInt) : LongInt;
 Var C : LongInt;
 Begin
   C := WinCreateWindow(NdCl, Cls, Txt, Style Or WS_VISIBLE, X, Y, W, H, NdCl, HWND_TOP, Id, 0, 0);
-  If ((Style And WS_TABSTOP) <> 0) And (NdTabN < 10) And (C <> 0) Then
+  If ((Style And WS_TABSTOP) <> 0) And (NdTabN < 20) And (C <> 0) Then
   Begin
     NdTab[NdTabN] := C;
     Inc(NdTabN);
@@ -3895,6 +3898,10 @@ End;
 
 Procedure RenameOk; Forward;
 Function PropsApply : Boolean; Forward;
+{ boites Git clone (NdMode 5) et SVN Checkout (NdMode 6) }
+Procedure RepoOk; Forward;
+Procedure RepoHelp; Forward;
+Procedure RepoChange(Id, Code : LongInt); Forward;
 
 { Connecter : mode Reseau (\\serveur\partage, utilisateur, mot de passe)
   ou VirtualBox (nom du dossier partage seulement) }
@@ -3963,8 +3970,10 @@ Begin
           1 : UnmapOk;
           2 : RenameOk;
           4 : If PropsApply Then NdEnd := ID_OK;
+          5, 6 : RepoOk;
         End;
       End
+      Else If (Lo16(Mp1) = 31) And (NdMode >= 5) Then RepoHelp
       Else If Lo16(Mp1) = 30 Then
       Begin
         If NdMode = 4 Then Dummy := PropsApply;
@@ -3990,6 +3999,8 @@ Begin
         NdSetMode(Lo16(Mp1) = 21);
         Dummy := WinSetFocus(HWND_DESKTOP, NdPath);
       End
+      { Git clone / SVN Checkout : URL -> repertoire, cases cochees en tapant }
+      Else If NdMode >= 5 Then RepoChange(Lo16(Mp1), Hi16(Mp1))
       Else NdProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
     WM_CLOSE : NdEnd := ID_CANCEL;
   Else
@@ -5082,6 +5093,7 @@ Var
   CtxN : LongInt;
   CtxDrv : Char;     { lecteur du menu contextuel (' ' : aucun) }
   CtxGrep : String;  { dossier pour Grep pour OS2Zero ('' : aucun) }
+  CtxRepo : String;  { dossier pour Git clone et SVN Checkout ('' : aucun) }
   CtxHex : String;   { fichier pour l'Editeur Hex ('' : aucun) }
   CtxArc : String;   { archive du menu contextuel ('' : aucune) }
   CtxAdd : String;   { parametres de ARCHIVE /ADD ('' : aucun) }
@@ -5192,6 +5204,9 @@ Begin
   End
   Else If (Length(CurPath) >= 2) And (CurPath[2] = ':') Then CtxGrep := CurPath;
   If Length(CtxGrep) = 2 Then CtxGrep := CtxGrep + '\';
+  { dossier pour Git clone / SVN Checkout (pas sur un CD-ROM) }
+  CtxRepo := CtxGrep;
+  If (CtxRepo <> '') And ReadOnlyDrv(CtxRepo) Then CtxRepo := '';
   If (CtxGrep <> '') And (AppPath('ZGREP.EXE') <> '') Then
   Begin
     It(cmGrep, L('Rechercher avec ~Grep pour OS2Zero...', 'Search with ~Grep for OS2Zero...',
@@ -5199,6 +5214,15 @@ Begin
     Sep;
   End
   Else CtxGrep := '';
+  { Git clone... et SVN Checkout... (GIT.EXE et SVN.EXE) dans ce dossier }
+  If (CtxRepo <> '') And ((AppPath('GIT.EXE') <> '') Or (AppPath('SVN.EXE') <> '')) Then
+  Begin
+    If AppPath('GIT.EXE') <> '' Then
+      It(cmGitClone, L('Git c~lone...', 'Git c~lone...', 'Git ~klonen...', 'Git c~lona...', 'Git c~lonar...'));
+    If AppPath('SVN.EXE') <> '' Then It(cmSvnCo, 'SVN Chec~kout...');
+    Sep;
+  End
+  Else CtxRepo := '';
   { fichier pour l'Editeur Hex : un seul fichier choisi dans la liste }
   CtxHex := '';
   If Item And (E(Sel)^.Kind = ekFile) And (SelCount = 1) And (AppPath('HEXEDIT.EXE') <> '') Then
@@ -5286,6 +5310,458 @@ Begin
   ArcSig := DirSig(CurPath);
   ArcWatch := 120;
   Dummy := WinStartTimer(Hab, Client, 11, 1000);
+End;
+
+{ ==================================================================== }
+{ Git clone... et SVN Checkout... (menu contextuel d'un dossier)        }
+{ ==================================================================== }
+{ Deux boites a la facon de TortoiseGit et TortoiseSVN, dessinees comme
+  les autres boites de l'Explorateur (NdOpen / NdCtl / NdRun) :
+  - Git clone (NdMode 5) : URL, repertoire (rempli d'apres l'URL : dossier
+    du menu + nom du depot sans ".git"), [x] Profondeur N, [x] Recursif,
+    [x] Depot nu, [x] Sans extraction, [x] Branche, [x] Nom de l'origine ;
+    OK lance "GIT.EXE clone [--depth N] [--recursive] [--bare]
+    [--no-checkout] [-b BRANCHE] [-o ORIGINE] URL REPERTOIRE" ;
+  - SVN Checkout (NdMode 6) : URL du depot, repertoire d'extraction (dossier
+    du menu + dernier element de l'URL, "trunk" saute), profondeur
+    (infinity, immediates, files, empty), [x] Ignorer les externes,
+    (o) HEAD ou (o) Revision N ; OK lance "SVN.EXE checkout [--depth X]
+    [--ignore-externals] [-r N] URL REPERTOIRE".
+  La commande tourne dans une fenetre de CMD.EXE (/K : la fenetre reste
+  ouverte sur le resultat, EXIT la ferme) dont le repertoire courant est le
+  dossier du menu ; l'Explorateur surveille ce dossier deux minutes
+  (ArcWatchStart) et s'actualise quand le nouveau dossier y apparait.
+  Taper dans un champ coche sa case (Profondeur, Branche, Origine, Revision) ;
+  le repertoire suit l'URL tant qu'on ne l'a pas modifie a la main. Aide
+  (bouton 31) resume les options. }
+Var
+  RpBase : String;            { dossier du menu contextuel }
+  RpCmd : String;             { parametres de CMD.EXE apres OK }
+  RpDirEd, RpSet : Boolean;   { repertoire modifie a la main ; texte pose par le programme }
+  RpUrl, RpDir, RpDepCk, RpDepEf, RpRec, RpBare, RpNoCo, RpBrCk, RpBrEf, RpOrCk, RpOrEf : LongInt;
+  RpDepth, RpIgn, RpHead, RpRevR, RpRevEf : LongInt;
+  RpCol : LongInt;            { colonne des champs (176 Git, 222 SVN) }
+
+Function RpTrim(S : String) : String;
+Begin
+  While (S <> '') And (S[Length(S)] = ' ') Do Delete(S, Length(S), 1);
+  While (S <> '') And (S[1] = ' ') Do Delete(S, 1, 1);
+  RpTrim := S;
+End;
+
+Function RpCk(H : LongInt) : Boolean;
+Begin
+  RpCk := WinSendMsg(H, BM_QUERYCHECK, 0, 0) <> 0;
+End;
+
+{ nombre entier positif ou -1 }
+Function RpNum(S : String) : LongInt;
+Var K, V : LongInt;
+Begin
+  S := RpTrim(S);
+  RpNum := -1;
+  If (S = '') Or (Length(S) > 9) Then Exit;
+  V := 0;
+  For K := 1 To Length(S) Do
+  Begin
+    If (S[K] < '0') Or (S[K] > '9') Then Exit;
+    V := V * 10 + Ord(S[K]) - 48;
+  End;
+  RpNum := V;
+End;
+
+{ nom du depot d'apres l'URL : dernier element, sans ".git" ; pour SVN,
+  "trunk" est saute (.../projet/trunk -> projet) }
+Function RepoName(U : String; Svn : Boolean) : String;
+Var S : String; K : LongInt;
+Begin
+  S := RpTrim(U);
+  K := Pos('?', S);
+  If K > 0 Then S := Copy(S, 1, K - 1);
+  While (S <> '') And ((S[Length(S)] = '/') Or (S[Length(S)] = '\')) Do Delete(S, Length(S), 1);
+  If Svn And (Length(S) > 6) And (UpStr(Copy(S, Length(S) - 5, 6)) = '/TRUNK') Then
+  Begin
+    Delete(S, Length(S) - 5, 6);
+    While (S <> '') And (S[Length(S)] = '/') Do Delete(S, Length(S), 1);
+  End;
+  K := Length(S);
+  While (K > 0) And (Pos(S[K], '/\:') = 0) Do Dec(K);
+  S := Copy(S, K + 1, 255);
+  If (Length(S) > 4) And (UpStr(Copy(S, Length(S) - 3, 4)) = '.GIT') Then Delete(S, Length(S) - 3, 4);
+  For K := 1 To Length(S) Do
+    If Pos(S[K], '*?"<>|@') > 0 Then S[K] := '_';
+  RepoName := S;
+End;
+
+{ dossier vide (ou absent) }
+Function DirEmptyP(P : String) : Boolean;
+Var H, N, Rc, K : LongInt; S : String;
+Begin
+  DirEmptyP := True;
+  H := -1; N := 1;
+  Rc := DosFindFirst(Z(JoinP(P, '*.*')), LongInt(@H), $37, LongInt(@FindBuf), 4096, LongInt(@N), 1);
+  While (Rc = 0) And (N > 0) Do
+  Begin
+    S := '';
+    For K := 0 To RdB(LongInt(@FindBuf) + 28) - 1 Do S := S + Chr(RdB(LongInt(@FindBuf) + 29 + K));
+    If (S <> '.') And (S <> '..') Then
+    Begin
+      DirEmptyP := False;
+      N := 0;
+    End
+    Else
+    Begin
+      N := 1;
+      Rc := DosFindNext(H, LongInt(@FindBuf), 4096, LongInt(@N));
+    End;
+  End;
+  If H <> -1 Then Dummy := DosFindClose(H);
+End;
+
+Procedure RpText(H : LongInt; S : String);
+Var Sv : Boolean;
+Begin
+  Sv := RpSet;
+  RpSet := True;
+  Dummy := WinSetWindowText(H, Z(S));
+  RpSet := Sv;
+End;
+
+{ notification d'un controle (WM_CONTROL) des boites 5 et 6 }
+Procedure RepoChange(Id, Code : LongInt);
+Var S : String;
+Begin
+  If RpSet Then Exit;
+  If (Id = 45) Or (Id = 46) Then
+  Begin
+    { (o) HEAD / (o) Revision (SVN) }
+    If (NdMode = 6) And (Code = 1) Then
+    Begin
+      Dummy := WinSendMsg(RpHead, BM_SETCHECK, Ord(Id = 45), 0);
+      Dummy := WinSendMsg(RpRevR, BM_SETCHECK, Ord(Id = 46), 0);
+      If Id = 46 Then Dummy := WinSetFocus(HWND_DESKTOP, RpRevEf);
+    End;
+    Exit;
+  End;
+  If Code <> 4 Then Exit;          { EN_CHANGE }
+  If Id = 40 Then
+  Begin
+    If Not RpDirEd Then
+    Begin
+      S := RepoName(NdText(RpUrl), NdMode = 6);
+      If S = '' Then RpText(RpDir, RpBase) Else RpText(RpDir, JoinP(RpBase, S));
+    End;
+  End
+  Else If Id = 41 Then RpDirEd := True
+  Else If NdMode = 5 Then
+  Begin
+    If Id = 43 Then Dummy := WinSendMsg(RpDepCk, BM_SETCHECK, 1, 0)
+    Else If Id = 48 Then Dummy := WinSendMsg(RpBrCk, BM_SETCHECK, 1, 0)
+    Else If Id = 50 Then Dummy := WinSendMsg(RpOrCk, BM_SETCHECK, 1, 0);
+  End
+  Else If Id = 47 Then
+  Begin
+    Dummy := WinSendMsg(RpHead, BM_SETCHECK, 0, 0);
+    Dummy := WinSendMsg(RpRevR, BM_SETCHECK, 1, 0);
+  End;
+End;
+
+Procedure RepoHelp;
+Begin
+  { chaque texte tient dans une chaine courte (255 caracteres) }
+  If NdMode = 5 Then
+    NdMsg(L('Copie un d'#130'p'#147't Git (https://, http://, git:// ou dossier local) dans un nouveau ' +
+            'r'#130'pertoire. Profondeur : N derniers commits. D'#130'p'#147't nu : sans copie de travail. ' +
+            'Branche : branche '#133' extraire. Origine : nom du d'#130'p'#147't distant.',
+            'Copies a Git repository (https://, http://, git:// or local folder) into a new directory. ' +
+            'Depth: last N commits. Bare: no working tree. Branch: branch to check out. Origin: name of ' +
+            'the remote.',
+            'Kopiert ein Git-Repository (https://, http://, git:// oder lokaler Ordner) in ein neues ' +
+            'Verzeichnis. Tiefe: letzte N Commits. Bare: ohne Arbeitskopie. Branch: auszucheckender ' +
+            'Branch. Origin: Name des Remotes.',
+            'Copia un repository Git (https://, http://, git:// o cartella locale) in una nuova cartella. ' +
+            'Profondit'#133': ultimi N commit. Bare: senza copia di lavoro. Ramo: ramo da estrarre. ' +
+            'Origine: nome del remoto.',
+            'Copia un repositorio Git (https://, http://, git:// o carpeta local) en un directorio nuevo. ' +
+            'Profundidad: '#163'ltimos N commits. Bare: sin copia de trabajo. Rama: rama a extraer. ' +
+            'Origen: nombre del remoto.'),
+          MB_OK Or MB_INFORMATION)
+  Else
+    NdMsg(L('Extrait une copie de travail d''un d'#130'p'#147't Subversion (https://, http://, svn://, ' +
+            'file://). Profondeur : tout, enfants imm'#130'diats, fichiers ou dossier seul. Externes : ' +
+            'svn:externals ignor'#130's. R'#130'vision : HEAD ou un num'#130'ro.',
+            'Checks out a working copy of a Subversion repository (https://, http://, svn://, file://). ' +
+            'Depth: everything, immediate children, files or the folder only. Omit externals: no ' +
+            'svn:externals. Revision: HEAD or a number.',
+            'Holt eine Arbeitskopie eines Subversion-Repositorys (https://, http://, svn://, file://). ' +
+            'Tiefe: alles, direkte Kinder, Dateien oder nur der Ordner. Externals: nicht geholt. ' +
+            'Revision: HEAD oder Nummer.',
+            'Estrae una copia di lavoro di un repository Subversion (https://, http://, svn://, ' +
+            'file://). Profondit'#133': tutto, figli diretti, file o solo la cartella. Esterni: ignorati. ' +
+            'Revisione: HEAD o numero.',
+            'Extrae una copia de trabajo de un repositorio Subversion (https://, http://, svn://, ' +
+            'file://). Profundidad: todo, hijos inmediatos, archivos o solo la carpeta. Externos: ' +
+            'omitidos. Revisi'#162'n: HEAD o n'#163'mero.'),
+          MB_OK Or MB_INFORMATION);
+End;
+
+Procedure RpErr(S : String; Foc : LongInt);
+Begin
+  NdMsg(S, MB_OK Or MB_WARNING);
+  If Foc <> 0 Then Dummy := WinSetFocus(HWND_DESKTOP, Foc);
+End;
+
+{ OK des boites 5 et 6 : verifie les champs, prepare RpCmd }
+Procedure RepoOk;
+Var U, D, DArg, Opts, Exe, S : String; N, K : LongInt;
+Begin
+  U := RpTrim(NdText(RpUrl));
+  D := RpTrim(NdText(RpDir));
+  If U = '' Then
+  Begin
+    RpErr(L('Entrez l''URL du d'#130'p'#147't.', 'Enter the URL of the repository.', 'URL des Repositorys eingeben.',
+            'Inserire l''URL del repository.', 'Escriba la URL del repositorio.'), RpUrl);
+    Exit;
+  End;
+  If Pos(' ', U) > 0 Then
+  Begin
+    RpErr(L('L''URL ne doit pas contenir d''espace (%20).', 'The URL must not contain spaces (%20).',
+            'Die URL darf keine Leerzeichen enthalten (%20).', 'L''URL non deve contenere spazi (%20).',
+            'La URL no debe contener espacios (%20).'), RpUrl);
+    Exit;
+  End;
+  If (Length(D) < 3) Or (D[2] <> ':') Then
+  Begin
+    RpErr(L('Entrez le r'#130'pertoire complet (ex. C:\PROJETS\DEPOT).', 'Enter the full directory (e.g. ' +
+            'C:\PROJECTS\REPO).', 'Vollst'#132'ndiges Verzeichnis eingeben (z. B. C:\PROJEKTE\REPO).',
+            'Inserire la cartella completa (es. C:\PROGETTI\REPO).', 'Escriba el directorio completo (p. ej. ' +
+            'C:\PROYECTOS\REPO).'), RpDir);
+    Exit;
+  End;
+  While (Length(D) > 3) And (D[Length(D)] = '\') Do Delete(D, Length(D), 1);
+  If ReadOnlyDrv(D) Then
+  Begin
+    RpErr(FileErrText(19), RpDir);
+    Exit;
+  End;
+  If PathExists(D) And ((Not IsDirP(D)) Or (Not DirEmptyP(D))) Then
+  Begin
+    RpErr(L('Le r'#130'pertoire ', 'The directory ', 'Das Verzeichnis ', 'La cartella ', 'El directorio ') + D +
+          L(' existe d'#130'j'#133' et n''est pas vide.', ' already exists and is not empty.',
+            ' existiert bereits und ist nicht leer.', ' esiste gi'#133' e non '#138' vuota.',
+            ' ya existe y no est'#160' vac'#161'o.'), RpDir);
+    Exit;
+  End;
+  { repertoire relatif au dossier du menu (ligne de commande plus courte) }
+  If UpStr(DirOfP(D)) = UpStr(DirOfP(JoinP(RpBase, 'X'))) Then DArg := BaseName(D) Else DArg := D;
+  Opts := '';
+  If NdMode = 5 Then
+  Begin
+    Exe := AppPath('GIT.EXE');
+    If RpCk(RpDepCk) Then
+    Begin
+      N := RpNum(NdText(RpDepEf));
+      If N <= 0 Then
+      Begin
+        RpErr(L('La profondeur doit '#136'tre un nombre entier positif.', 'Depth must be a positive integer.',
+                'Die Tiefe muss eine positive ganze Zahl sein.', 'La profondit'#133' deve essere un intero positivo.',
+                'La profundidad debe ser un entero positivo.'), RpDepEf);
+        Exit;
+      End;
+      Opts := Opts + ' --depth ' + IStr(N);
+    End;
+    If RpCk(RpRec) Then Opts := Opts + ' --recursive';
+    If RpCk(RpBare) Then Opts := Opts + ' --bare';
+    If RpCk(RpNoCo) Then Opts := Opts + ' --no-checkout';
+    If RpCk(RpBrCk) Then
+    Begin
+      S := RpTrim(NdText(RpBrEf));
+      If (S = '') Or (Pos(' ', S) > 0) Then
+      Begin
+        RpErr(L('Entrez le nom de la branche (sans espace).', 'Enter the branch name (no spaces).',
+                'Branch-Namen eingeben (ohne Leerzeichen).', 'Inserire il nome del ramo (senza spazi).',
+                'Escriba el nombre de la rama (sin espacios).'), RpBrEf);
+        Exit;
+      End;
+      Opts := Opts + ' -b ' + S;
+    End;
+    If RpCk(RpOrCk) Then
+    Begin
+      S := RpTrim(NdText(RpOrEf));
+      If (S = '') Or (Pos(' ', S) > 0) Then
+      Begin
+        RpErr(L('Entrez le nom de l''origine (sans espace).', 'Enter the origin name (no spaces).',
+                'Origin-Namen eingeben (ohne Leerzeichen).', 'Inserire il nome dell''origine (senza spazi).',
+                'Escriba el nombre del origen (sin espacios).'), RpOrEf);
+        Exit;
+      End;
+      Opts := Opts + ' -o ' + S;
+    End;
+    Opts := ' clone' + Opts;
+  End
+  Else
+  Begin
+    Exe := AppPath('SVN.EXE');
+    K := WinSendMsg(RpDepth, LM_QUERYSELECTION, -1, 0);
+    S := NdText(RpDepth);
+    If (K = 1) Or (Pos('mm'#130'd', S) > 0) Or (Pos('mmed', S) > 0) Or (Pos('rette', S) > 0) Then
+      Opts := Opts + ' --depth immediates'
+    Else If (K = 2) Or (Pos('ichiers', S) > 0) Or (Pos('iles', S) > 0) Or (Pos('ateien', S) > 0) Or
+            (Pos('rchivos', S) > 0) Then Opts := Opts + ' --depth files'
+    Else If (K = 3) Or (Pos('lement', S) > 0) Or (Pos('item', S) > 0) Or (Pos('Element', S) > 0) Or
+            (Pos('ement', S) > 0) Then Opts := Opts + ' --depth empty';
+    If RpCk(RpIgn) Then Opts := Opts + ' --ignore-externals';
+    If RpCk(RpRevR) Then
+    Begin
+      N := RpNum(NdText(RpRevEf));
+      If N < 0 Then
+      Begin
+        RpErr(L('Entrez un num'#130'ro de r'#130'vision.', 'Enter a revision number.', 'Revisionsnummer eingeben.',
+                'Inserire un numero di revisione.', 'Escriba un n'#163'mero de revisi'#162'n.'), RpRevEf);
+        Exit;
+      End;
+      Opts := Opts + ' -r ' + IStr(N);
+    End;
+    Opts := ' checkout' + Opts;
+  End;
+  If Length(Exe) + Length(Opts) + Length(U) + Length(DArg) + 12 > 250 Then
+  Begin
+    RpErr(L('La ligne de commande serait trop longue : raccourcissez l''URL ou le r'#130'pertoire.',
+            'The command line would be too long: shorten the URL or the directory.',
+            'Die Befehlszeile w'#132're zu lang: URL oder Verzeichnis k'#129'rzen.',
+            'La riga di comando sarebbe troppo lunga: accorciare l''URL o la cartella.',
+            'La l'#161'nea de comandos ser'#161'a demasiado larga: acorte la URL o el directorio.'), RpUrl);
+    Exit;
+  End;
+  RpCmd := '/K ' + QArg(Exe) + Opts + ' ' + U + ' ' + QArg(DArg);
+  NdEnd := ID_OK;
+End;
+
+{ controles communs : URL et repertoire }
+Procedure RepoTop(W, H : LongInt; UrlLb, DirLb : String);
+Begin
+  NdLabel(UrlLb, 12, H - 34, RpCol - 16);
+  RpUrl := NdCtl(WC_ENTRYFIELD, 0, WS_TABSTOP Or ES_AUTOSCROLL Or ES_MARGIN, RpCol, H - 34, W - RpCol - 12, 20, 40);
+  Dummy := WinSendMsg(RpUrl, EM_SETTEXTLIMIT, 200, 0);
+  NdLabel(DirLb, 12, H - 62, RpCol - 16);
+  RpDir := NdCtl(WC_ENTRYFIELD, 0, WS_TABSTOP Or ES_AUTOSCROLL Or ES_MARGIN, RpCol, H - 62, W - RpCol - 12, 20, 41);
+  Dummy := WinSendMsg(RpDir, EM_SETTEXTLIMIT, 200, 0);
+  RpText(RpDir, RpBase);
+  RpDirEd := False;
+End;
+
+Procedure RepoButtons(W : LongInt);
+Begin
+  Dummy := NdCtl(WC_BUTTON, Z('OK'), WS_TABSTOP Or BS_PUSHBUTTON Or BS_DEFAULT, W - 312, 8, 96, 26, ID_OK);
+  Dummy := NdCtl(WC_BUTTON, Z(L('Annuler', 'Cancel', 'Abbrechen', 'Annulla', 'Cancelar')), WS_TABSTOP Or BS_PUSHBUTTON,
+                 W - 208, 8, 96, 26, ID_CANCEL);
+  Dummy := NdCtl(WC_BUTTON, Z(L('Aide', 'Help', 'Hilfe', 'Aiuto', 'Ayuda')), WS_TABSTOP Or BS_PUSHBUTTON,
+                 W - 104, 8, 96, 26, 31);
+End;
+
+Function RpCheck(S : String; X, Y, W, Id : LongInt) : LongInt;
+Var C : LongInt;
+Begin
+  C := NdCtl(WC_BUTTON, Z(S), WS_TABSTOP Or BS_AUTOCHECKBOX, X, Y, W, 20, Id);
+  NdGray(C);
+  RpCheck := C;
+End;
+
+Function RpEntry(X, Y, W, Id, Lim : LongInt) : LongInt;
+Var C : LongInt;
+Begin
+  C := NdCtl(WC_ENTRYFIELD, 0, WS_TABSTOP Or ES_AUTOSCROLL Or ES_MARGIN, X, Y, W, 20, Id);
+  Dummy := WinSendMsg(C, EM_SETTEXTLIMIT, Lim, 0);
+  RpEntry := C;
+End;
+
+{ lance la commande preparee par RepoOk dans une fenetre de CMD.EXE }
+Procedure RepoRun;
+Begin
+  RunProgram(Comspec, RpCmd, RpBase);
+  ArcWatchStart;
+End;
+
+{ Git clone... sur le dossier Base }
+Procedure GitCloneDialog(Base : String);
+Var W, H : LongInt; Ok : Boolean;
+Begin
+  If (Frame = 0) Or (AppPath('GIT.EXE') = '') Then Exit;
+  RpBase := Base;
+  NdMode := 5;
+  NdTitleS := 'Git clone';
+  RpCol := 176;
+  W := 500; H := 230;
+  If Not NdOpen(W, H) Then Exit;
+  RpSet := True;
+  RepoTop(W, H, 'URL :', L('R'#130'pertoire :', 'Directory:', 'Verzeichnis:', 'Cartella:', 'Directorio:'));
+  RpDepCk := RpCheck(L('Profondeur', 'Depth', 'Tiefe', 'Profondit'#133, 'Profundidad'), 12, H - 100, 160, 42);
+  RpDepEf := RpEntry(176, H - 100, 60, 43, 9);
+  Dummy := WinSetWindowText(RpDepEf, Z('1'));
+  RpRec := RpCheck(L('R'#130'cursif (sous-modules)', 'Recursive (submodules)', 'Rekursiv (Submodule)',
+                     'Ricorsivo (sottomoduli)', 'Recursivo (subm'#162'dulos)'), 256, H - 100, W - 268, 44);
+  RpBare := RpCheck(L('Cloner en d'#130'p'#147't nu (--bare)', 'Clone into Bare Repo', 'Als Bare-Repository klonen',
+                      'Clona come repository bare', 'Clonar como repositorio bare'), 12, H - 126, 240, 45);
+  RpNoCo := RpCheck(L('Sans extraction', 'No Checkout', 'Kein Checkout', 'Senza checkout', 'Sin checkout'),
+                    256, H - 126, W - 268, 46);
+  RpBrCk := RpCheck(L('Branche :', 'Branch:', 'Branch:', 'Ramo:', 'Rama:'), 12, H - 160, 174, 47);
+  RpBrEf := RpEntry(190, H - 160, 180, 48, 100);
+  RpOrCk := RpCheck(L('Nom de l''origine :', 'Origin Name:', 'Origin-Name:', 'Nome origine:', 'Nombre de origen:'),
+                    12, H - 186, 174, 49);
+  RpOrEf := RpEntry(190, H - 186, 180, 50, 100);
+  Dummy := WinSetWindowText(RpOrEf, Z('origin'));
+  RepoButtons(W);
+  RpSet := False;
+  Ok := NdRun(RpUrl) = ID_OK;
+  NdClose;
+  If Ok Then RepoRun;
+End;
+
+{ SVN Checkout... sur le dossier Base }
+Procedure SvnCoDialog(Base : String);
+Var W, H : LongInt; Ok : Boolean;
+Begin
+  If (Frame = 0) Or (AppPath('SVN.EXE') = '') Then Exit;
+  RpBase := Base;
+  NdMode := 6;
+  NdTitleS := 'SVN Checkout';
+  RpCol := 222;
+  W := 546; H := 226;
+  If Not NdOpen(W, H) Then Exit;
+  RpSet := True;
+  RepoTop(W, H, L('URL du d'#130'p'#147't :', 'URL of repository:', 'URL des Repositorys:', 'URL del repository:',
+                  'URL del repositorio:'),
+          L('R'#130'pertoire d''extraction :', 'Checkout directory:', 'Checkout-Verzeichnis:',
+            'Cartella di checkout:', 'Directorio de checkout:'));
+  NdLabel(L('Profondeur :', 'Checkout Depth:', 'Tiefe:', 'Profondit'#133':', 'Profundidad:'), 12, H - 100, 206);
+  RpDepth := NdCtl(WC_COMBOBOX, 0, WS_TABSTOP Or CBS_DROPDOWNLIST, 222, H - 100, 300, 20, 42);
+  Dummy := WinSendMsg(RpDepth, LM_INSERTITEM, -1, Z(L('Enti'#138'rement r'#130'cursif', 'Fully recursive',
+                      'Vollst'#132'ndig rekursiv', 'Completamente ricorsivo', 'Totalmente recursivo')));
+  Dummy := WinSendMsg(RpDepth, LM_INSERTITEM, -1, Z(L('Enfants imm'#130'diats, dossiers compris',
+                      'Immediate children, including folders', 'Direkte Kinder, mit Ordnern',
+                      'Figli diretti, cartelle comprese', 'Hijos inmediatos, con carpetas')));
+  Dummy := WinSendMsg(RpDepth, LM_INSERTITEM, -1, Z(L('Seulement les fichiers enfants', 'Only file children',
+                      'Nur Dateien', 'Solo i file figli', 'Solo archivos hijos')));
+  Dummy := WinSendMsg(RpDepth, LM_INSERTITEM, -1, Z(L('Seulement cet '#130'l'#130'ment', 'Only this item',
+                      'Nur dieses Element', 'Solo questo elemento', 'Solo este elemento')));
+  Dummy := WinSendMsg(RpDepth, LM_SELECTITEM, 0, 1);
+  Dummy := WinSetWindowText(RpDepth, Z(L('Enti'#138'rement r'#130'cursif', 'Fully recursive', 'Vollst'#132'ndig rekursiv',
+                            'Completamente ricorsivo', 'Totalmente recursivo')));
+  RpIgn := RpCheck(L('Ignorer les externes (svn:externals)', 'Omit externals', 'Externals auslassen',
+                     'Ignora esterni', 'Omitir externos'), 222, H - 126, W - 234, 44);
+  NdLabel(L('R'#130'vision :', 'Revision:', 'Revision:', 'Revisione:', 'Revisi'#162'n:'), 12, H - 160, 206);
+  RpHead := NdCtl(WC_BUTTON, Z('HEAD'), WS_TABSTOP Or WS_GROUP_ND Or BS_AUTORADIOBUTTON_ND, 222, H - 160, 200, 20, 45);
+  NdGray(RpHead);
+  RpRevR := NdCtl(WC_BUTTON, Z(L('R'#130'vision', 'Revision', 'Revision', 'Revisione', 'Revisi'#162'n')),
+                  WS_TABSTOP Or WS_GROUP_ND Or BS_AUTORADIOBUTTON_ND, 222, H - 186, 100, 20, 46);
+  NdGray(RpRevR);
+  RpRevEf := RpEntry(328, H - 186, 100, 47, 9);
+  Dummy := WinSendMsg(RpHead, BM_SETCHECK, 1, 0);
+  RepoButtons(W);
+  RpSet := False;
+  Ok := NdRun(RpUrl) = ID_OK;
+  NdClose;
+  If Ok Then RepoRun;
 End;
 
 { ==================================================================== }
@@ -5507,6 +5983,8 @@ Begin
     cmFmtDisk : If CtxDrv <> ' ' Then RunPm('C:\FORMATER.EXE', CtxDrv + ':');
     cmCopyDisk : If CtxDrv <> ' ' Then RunPm('C:\COPYDISK.EXE', CtxDrv + ':');
     cmGrep : If (CtxGrep <> '') And (AppPath('ZGREP.EXE') <> '') Then RunPm(AppPath('ZGREP.EXE'), QArg(CtxGrep));
+    cmGitClone : If CtxRepo <> '' Then GitCloneDialog(CtxRepo);
+    cmSvnCo : If CtxRepo <> '' Then SvnCoDialog(CtxRepo);
     cmHexEd : If (CtxHex <> '') And (AppPath('HEXEDIT.EXE') <> '') Then RunPm(AppPath('HEXEDIT.EXE'), QArg(CtxHex));
     cmArcView : If CtxArc <> '' Then RunPm(AppPath('ARCHIVE.EXE'), QArg(CtxArc));
     cmArcHere : If CtxArc <> '' Then
