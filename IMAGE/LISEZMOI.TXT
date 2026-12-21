@@ -5190,6 +5190,22 @@ Corrige : apostrophes et guillemets typographiques, tirets longs, points
 de suspension et euro d'un texte UTF-8 s'affichaient en "?" ; ils sont
 remplaces par ' " - ... EUR.
 
+SQL Developer : Supprimer l'enregistrement (nouveau)
+----------------------------------------------------
+Bouton 2 sur une ligne de la grille des resultats - Supprimer
+l'enregistrement (ou touche Suppr dans la grille) : la ligne est
+supprimee de sa table apres confirmation, puis retiree de la grille.
+  - MariaDB/MySQL : DELETE ... WHERE CAST(col AS CHAR) = BINARY 'valeur'
+    ... LIMIT 1 (texte exact recu du serveur ; NULL -> IS NULL) ;
+  - PostgreSQL : DELETE ... WHERE ctid = (SELECT ctid ... LIMIT 1) ;
+  - base .MDF : DELETE TOP (1) ... ;
+  - table dBASE (.DBF) en fichier : enregistrement marque supprime.
+Une seule ligne est supprimee, meme parmi des lignes identiques. Seul le
+resultat d'un SELECT d'une seule table (SELECT * FROM table, ou une liste
+de colonnes) peut etre ainsi modifie ; sinon une boite le dit. Si le
+serveur ne supprime rien (ligne modifiee entre-temps) ou refuse, la
+grille ne change pas.
+
 PascalFlow (PF.EXE, dossier Developer Kit)
 -----------------------------------------
 Flux d'automatisation dans l'esprit de Power Automate, avec l'apparence

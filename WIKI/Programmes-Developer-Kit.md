@@ -252,6 +252,27 @@ Essais faits dans QEMU contre un serveur OpenSSH et MariaDB 10.11 sous Linux, Ma
 
 Essayé dans QEMU contre MariaDB d'un serveur Linux (base de 45 tables, n'écoutant que sur 127.0.0.1) par le tunnel SSH : case du tunnel (127.0.0.1, puis retour de 10.0.2.2 en décochant), défilement par les flèches, la piste et le curseur, exportation sans les mots de passe, suppression de la connexion, importation (1 importée), seconde importation (0 importée, 1 déjà présente), boîte des deux mots de passe puis requête affichant « Création » et « d’être préparée ».
 
+<b>Nouveau : Supprimer l'enregistrement.</b> Le menu contextuel de la grille des résultats (bouton 2 sur une ligne) a une nouvelle option <b>Supprimer l'enregistrement</b> (touche <b>Suppr</b> dans la grille), qui supprime la ligne choisie de sa table, après une confirmation qui montre la table et les premières valeurs de la ligne (« La suppression est définitive »). La ligne quitte la grille, le compteur de lignes de la barre d'état diminue et l'onglet <b>Messages</b> note « (1 ligne(s) supprimée(s)) ».
+<ul>
+	<li><b>MariaDB et MySQL</b> : SQL Developer envoie <code>DELETE FROM `base`.`table` WHERE CAST(`col` AS CHAR) = BINARY 'valeur' AND ... LIMIT 1</code> ; chaque colonne est comparée au texte exact que le serveur a envoyé (octet par octet, ce qui marche aussi pour les nombres à virgule flottante), une valeur NULL devient <code>IS NULL</code>, les apostrophes et barres obliques inverses sont doublées, et <code>LIMIT 1</code> ne retire qu'une ligne même si la table en contient deux identiques.</li>
+	<li><b>PostgreSQL</b> : <code>DELETE FROM "table" WHERE ctid = (SELECT ctid FROM "table" WHERE "col" = E'valeur' ... LIMIT 1) AND ...</code> (une seule ligne, même parmi des doublons).</li>
+	<li><b>Base .MDF</b> (SQLCMD) : <code>DELETE TOP (1) FROM [table] WHERE [col] = 'valeur' ...</code>.</li>
+	<li><b>Tables en fichiers</b> : un enregistrement dBASE (.DBF) d'un résultat modifiable est marqué supprimé, comme par DELETE (les autres formats, CSV, Clarion, Btrieve, ne se suppriment pas ligne à ligne).</li>
+	<li>Les valeurs repartent telles qu'elles ont été reçues (UTF-8), sans passer par la page de code 850 : les lettres accentuées et les signes absents de la page 850 sont donc comparés exactement.</li>
+	<li>La ligne ne quitte la grille que si le serveur confirme la suppression. Si aucune ligne n'a été supprimée (l'enregistrement a été modifié ou supprimé par ailleurs depuis la requête), ou si le serveur refuse (droits, clé étrangère...), une boîte le dit et la grille ne change pas.</li>
+	<li>L'option ne s'applique qu'au résultat d'un SELECT d'<b>une seule table</b> : <code>SELECT * FROM table</code> ou <code>SELECT col1, col2 FROM table</code>, avec WHERE, ORDER BY, LIMIT ou TOP au besoin, comme la requête « 1000 premières lignes » de l'Explorateur d'objets. Pour une jointure, un GROUP BY, une colonne calculée ou un alias de colonne (AS), une boîte explique qu'il faut passer par une instruction DELETE.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : SQL Developer, menu contextuel de la grille avec Supprimer l'enregistrement (table clients d'une base MariaDB)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SQLDEV_SUPPR_MENU.png" />
+
+<img width="640" height="480" alt="OS2-Zero : SQL Developer, confirmation Supprimer cet enregistrement de la table essai.clients" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SQLDEV_SUPPR_CONF.png" />
+
+<img width="640" height="480" alt="OS2-Zero : SQL Developer, ligne supprimée d'une table PostgreSQL : la grille passe à 2 lignes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SQLDEV_SUPPR_PG.png" />
+
+<img width="640" height="480" alt="OS2-Zero : SQL Developer, enregistrement 2 de CLIENTS.DBF supprimé (dBASE)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SQLDEV_SUPPR_DBF.png" />
+
+Essayé dans QEMU contre MariaDB 10.11 et PostgreSQL 16 (tables d'essai) et une table dBASE sur D: : par le menu contextuel et par la touche Suppr, lignes avec lettres accentuées, apostrophe, barre oblique inverse, nombre à virgule flottante, NULL, booléen et date ; une seule ligne retirée parmi deux identiques (MariaDB et PostgreSQL) ; refus expliqué pour un résultat avec GROUP BY ; ligne déjà supprimée par ailleurs (« Aucune ligne n'a été supprimée », la grille ne change pas) ; dBASE : enregistrements 2 puis 3 marqués supprimés, absents après une nouvelle exécution. Le cas .MDF n'a pas été essayé.
+
 ## PascalFlow (PF.PAS)
 
 
