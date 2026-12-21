@@ -12,6 +12,7 @@ OS2-Zero se livre en deux images de CD-ROM amorçables, construites par `KERNEL/
 - [Drapeaux dans la liste des pays (nouveau)](#drapeaux-dans-la-liste-des-pays-nouveau)
 - [Trente-deux nouvelles langues (nouveau)](#trente-deux-nouvelles-langues-nouveau)
 - [Fichiers des exemples au-delà de 1 024 (corrigé)](#fichiers-des-exemples-au-delà-de-1-024-corrigé)
+- [Affichage plus rapide en 16 couleurs (nouveau)](#affichage-plus-rapide-en-16-couleurs-nouveau)
 
 ## Essayer OS2-0
 
@@ -274,3 +275,9 @@ La planche ci-dessous réunit les pages Bienvenue des trente-deux nouvelles lang
 ## Fichiers des exemples au-delà de 1 024 (corrigé)
 
 <b>Corrigé.</b> L'assistant retenait au plus 1 024 fichiers du CD-ROM (racine et répertoires des exemples, comme `C:\OPENVSP` ou `C:\MATH`) ; le CD-ROM en compte maintenant plus de 1 060, et les derniers exemples n'étaient pas copiés, sans message (« 1024 fichiers copiés »). La liste en garde maintenant 2 048.
+
+## Affichage plus rapide en 16 couleurs (nouveau)
+
+<b>Nouveau.</b> En 640 x 480 x 16 couleurs (plans du VGA), les pages de l'assistant s'affichaient lentement sous VirtualBox : chaque mot écrit dans la mémoire du VGA y est une sortie de la machine virtuelle. PMWIN recopie maintenant son écran fantôme au VGA par plages, une instruction <code>REP MOVSD</code> par plage et par plan : la page Configuration du système demande 100 instructions au lieu de 4168 à 16672 écritures séparées, pour une image identique au pel près. Détails dans [Presentation Manager](Presentation-Manager#bibliothèque-pmwindll).
+
+Le choix « VGA 640 x 480 (16 couleurs) » de la ligne <b>Affichage principal</b> n'écrit pas de ligne <code>SET PMRESOLUTION=</code> dans CONFIG.SYS : le système installé prend alors, comme le CD-ROM, le mode VESA 640 x 480 à mémoire linéaire quand la carte en a un, et le VGA 16 couleurs seulement sinon.
