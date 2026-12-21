@@ -435,6 +435,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Ada Developer (dossier Developer Kit du bureau) : EDI multifenêtre d'Ada (coloration Ada 2012, spécification/corps par F12, modèles, projets .ADP) aux menus d'OS/2, qui appelle ADAC.EXE sans bloquer le bureau.</td>
 		</tr>
 		<tr>
+			<td><b>MODULA2C.PAS</b></td>
+			<td>MODULA2C (commande MODULA2C, dossier Developer Kit) : compilateur Modula-2 (PIM3/PIM4, apports d'ISO) écrit en un seul fichier Pascal, compilé par OS2PC, d'après les compilateurs Modula-2 du dépôt DEV-COOLS ; il produit lui-même des exécutables LX 32 bits pour OS/2 (par défaut), PE 32 bits pour Windows et MZ 8086 pour MS-DOS ; bibliothèques PIM et ISO intégrées ; appelé par Modula-2 Developer (APPS/M2DEV.PAS) ; exemples dans IMAGE/MODULA2 (C:\MODULA2).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/M2DEV.PAS</b></td>
+			<td>Modula-2 Developer (dossier Developer Kit du bureau) : EDI multifenêtre du Modula-2 (coloration sensible à la casse, commentaires imbriqués, retrait automatique, F12 de la définition à l'implémentation et création de celle-ci, projets .M2P, modèles, aide) ; compile par MODULA2C.EXE en arrière-plan (cibles OS/2, Windows, DOS), erreurs dans la fenêtre Messages, Ctrl+F9 exécute ; mode <code>/TEST</code> (57 essais sur COM1).</td>
+		</tr>
+		<tr>
 			<td><b>NODE.PAS</b></td>
 			<td>Zero Node.js (commande NODE, dossier Developer Kit) : clone de la commande node, écrit en un seul fichier Pascal (environ 40 600 lignes) : moteur JavaScript ES2023 (lexeur, analyseur, bytecode, machine virtuelle à pile, ramasse-miettes) et environnement de Node.js v22 (boucle d'événements, CommonJS et modules ES, node_modules, modules de Node écrits en JavaScript et rangés en constantes dans le source, REPL, node:test) ; se compile aussi avec Free Pascal pour la comparaison avec le vrai Node sous Linux.</td>
 		</tr>

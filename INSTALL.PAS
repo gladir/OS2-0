@@ -8878,6 +8878,10 @@ Begin
             Developer (ADADEV) et les exemples .ADB/.ADS (C:\ADA) }
           (U = 'ADAC.EXE') Or (U = 'ADADEV.EXE') Or (Copy(U, Length(U) - 3, 4) = '.ADB') Or
           (Copy(U, Length(U) - 3, 4) = '.ADS') Or
+          { dossier Developer Kit : compilateur Modula-2 (MODULA2C), son EDI
+            Modula-2 Developer (M2DEV) et les exemples .MOD/.DEF (C:\MODULA2) }
+          (U = 'MODULA2C.EXE') Or (U = 'M2DEV.EXE') Or (Copy(U, Length(U) - 3, 4) = '.MOD') Or
+          (Copy(U, Length(U) - 3, 4) = '.DEF') Or
           { commandes du systeme de base portees du depot corail : archives
             (ARJ, LHICE, UNZIP), images de disquette (DISKPC, UNDISKPC), WC }
           (U = 'ARJ.EXE') Or (U = 'LHICE.EXE') Or (U = 'UNZIP.EXE') Or (U = 'DISKPC.EXE') Or

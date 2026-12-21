@@ -5377,6 +5377,34 @@ avec ADAC.EXE (cible OS/2, Windows ou DOS) sans bloquer le bureau ; les
 erreurs vont dans la fenetre Messages (double clic : aller a la ligne).
 Ctrl+F9 execute le programme dans une fenetre. Exemples dans C:\ADA.
 
+MODULA2C (MODULA2C.EXE, compilateur Modula-2, dossier Developer Kit)
+--------------------------------------------------------------------
+MODULA2C [options] fichier.mod compile un programme Modula-2 (PIM3/PIM4,
+avec des apports d'ISO) et ecrit lui-meme l'executable : /T:OS2 (LX, par
+defaut), /T:WIN (PE Win32) ou /T:DOS (MZ 8086). Les modules importes
+(Nom.DEF et Nom.MOD) sont cherches dans le repertoire du source puis dans
+les repertoires /I:. Bibliotheque integree : InOut, RealInOut, Terminal,
+Strings, Storage, MathLib0, MathLib, NumberIO, Conversions, FileSystem,
+Args, SysClock et les modules ISO (STextIO, SWholeIO, SRealIO, SLongIO,
+WholeStr, RealStr, LongStr, RealMath, LongMath). Controles a l'execution
+(indices, intervalles, NIL, debordements) avec le fichier et la ligne.
+Exemples dans C:\MODULA2. MODULA2C /H donne l'aide. Porte des
+compilateurs Modula-2 du depot DEV-COOLS ; Modula-2 Developer l'utilise
+pour compiler.
+
+Modula-2 Developer (M2DEV.EXE, dossier Developer Kit)
+-----------------------------------------------------
+Environnement de developpement du Modula-2, aux menus d'OS/2 : fenetres
+multiples (MDI), coloration du Modula-2 (mots reserves en MAJUSCULES,
+commentaires (* *) imbriques), retrait automatique, modeles, projets
+(.M2P). F12 passe du module de definition (.DEF) au module
+d'implementation (.MOD) et cree celui-ci a partir de la definition. F9
+compile avec MODULA2C.EXE (cibles OS/2, Windows et DOS) sans bloquer le
+bureau, Maj+F9 verifie la syntaxe, Compiler tout compile tous les modules
+ouverts ; les erreurs vont dans la fenetre Messages (double clic : aller a
+la ligne). Ctrl+F9 execute le programme dans une fenetre. Exemples dans
+C:\MODULA2.
+
 SolderRun-BPM (SOLDERUN.EXE, dossier Developer Kit)
 ---------------------------------------------------
 Editeur de diagrammes de flux de donnees (DFD) hierarchiques, portage de

@@ -731,6 +731,18 @@ Exemples CSHARP "$ROOT"/IMAGE/CSHARP/*.CS
 echo "== Ada Developer (OS2PC : APPS/ADADEV.PAS, EDI de ADAC.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/ADADEV.PAS" "$W/cd/ADADEV.EXE" > "$W/ADADEV.log" 2>&1 || { cat "$W/ADADEV.log"; exit 1; }
 Exemples ADA "$ROOT"/IMAGE/ADA/*.AD?
+# Dossier Developer Kit : MODULA2C (MODULA2C.PAS de la racine, compile par la
+# boucle des commandes), compilateur Modula-2 (PIM3/PIM4 et apports d'ISO) en un
+# seul fichier, d'apres les compilateurs Modula-2 du depot DEV-COOLS : il ecrit
+# lui-meme des executables LX pour OS/2 (cible par defaut), PE pour Windows et
+# MZ pour DOS, bibliotheques PIM et ISO integrees. Modula-2 Developer
+# (APPS/M2DEV.PAS) est son EDI : fenetres multiples (MDI), coloration Modula-2,
+# menus OS/2 ; il ne lance que MODULA2C.EXE (en asynchrone, progression par
+# memoire partagee \SHAREMEM\ZM2C.PRG). Exemples IMAGE/MODULA2 (.MOD, .DEF)
+# dans C:\MODULA2
+echo "== Modula-2 Developer (OS2PC : APPS/M2DEV.PAS, EDI de MODULA2C.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/M2DEV.PAS" "$W/cd/M2DEV.EXE" > "$W/M2DEV.log" 2>&1 || { cat "$W/M2DEV.log"; exit 1; }
+Exemples MODULA2 "$ROOT"/IMAGE/MODULA2/*.MOD "$ROOT"/IMAGE/MODULA2/*.DEF
 # Dossier Developer Kit : SolderRun-BPM (APPS/SOLDERUN.PAS), editeur de
 # diagrammes de flux de donnees (DFD) hierarchiques, portage de SR.PAS du depot
 # CloneDRAW : barre de menus et menus surgissants de PM, fenetres de diagramme

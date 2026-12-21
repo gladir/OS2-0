@@ -1,0 +1,21 @@
+(* PILES.DEF : module de definition d'une pile d'entiers.
+   Le type Pile est opaque : sa structure n'est connue que du module
+   d'implementation (PILES.MOD). Utilise par NPI.MOD. *)
+
+DEFINITION MODULE Piles;
+
+TYPE
+  Pile;                                   (* type opaque *)
+
+VAR
+  Erreur : BOOLEAN;                       (* derniere operation impossible *)
+
+PROCEDURE Creer() : Pile;
+PROCEDURE Detruire(VAR p : Pile);
+PROCEDURE Empiler(p : Pile; x : INTEGER);
+PROCEDURE Depiler(p : Pile) : INTEGER;
+PROCEDURE Sommet(p : Pile) : INTEGER;
+PROCEDURE Vide(p : Pile) : BOOLEAN;
+PROCEDURE Hauteur(p : Pile) : CARDINAL;
+
+END Piles.
