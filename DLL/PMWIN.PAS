@@ -401,8 +401,8 @@ Var
   { tampons dans un bloc permanent du noyau (KrnTaskCtl 19, alloue une
     fois) : la zone des DLL ne peut pas les contenir }
   GScr, GFrn : PBytes;                    { 640 x 480 octets chacun }
-  GPlane : PLongs;                        { 9600 groupes x 4 plans }
-  GGrp : PLongs;                          { decalage du groupe dans A0000h }
+  GPlane : PLongs;                        { 4 plans de 38400 octets (comme le VGA) }
+  GGrp : PLongs;                          { plages changees : debut, fin (decalages dans A0000h) }
   GUni, GUniV : PLongs;                   { groupes d'une seule couleur : decalage, couleur x 01010101h }
   GShad, GDirty, GFlushT, GFlushLock, GShadBlk : LongInt;
   BrdX, BrdY, TitleH, MenuH, VsbW, HsbH, MRowH, MPad : LongInt;
@@ -1267,13 +1267,57 @@ Begin
 End;
 
 { ecran fantome -> VGA : les groupes de 32 pels changes depuis le dernier
-  vidage, plan par plan (4 ecritures de port en tout, une ecriture de 32
-  bits par groupe et par plan) ; ni lecture du VGA, ni zone redessinee a
+  vidage, plan par plan ; ni lecture du VGA, ni zone redessinee a
   l'identique. Sous VirtualBox au-dessus de Hyper-V, chaque acces au VGA
   est une sortie de la machine virtuelle : le dessin direct dans les
-  plans en faisait des centaines de milliers. }
+  plans en faisait des centaines de milliers.
+  Nouveau : les groupes changes voisins (moins de 64 octets d'ecart, donc
+  aussi les lignes successives d'une fenetre) forment des plages ; chaque
+  plage est ecrite dans chaque plan par une seule instruction REP MOVSD
+  (l'hyperviseur la traite en une fois) au lieu d'une ecriture de 32 bits
+  par groupe : un ecran entier, c'etait 38400 acces, c'est maintenant 4
+  instructions. GPlane garde les 4 plans tels que le VGA les contient
+  (plan P a l'octet P * 38400) ; 8 pels -> 1 octet d'un plan par deux
+  multiplications (bits 0, 8, 16, 24 rassembles en haut du mot). }
+Procedure GPlaneOf(O : LongInt);
+Var K, P, L0, L1, X, Bt, V, A : LongInt;
+Begin
+  A := LongInt(GScr) + O * 8;
+  For P := 0 To 3 Do
+  Begin
+    V := 0;
+    For K := 3 DownTo 0 Do
+    Begin
+      L0 := RdL(A + K * 8); L1 := RdL(A + K * 8 + 4);
+      X := (L0 Shr P) And $01010101;
+      Bt := ((X * $10080402) Shr 25) And 15;
+      X := (L1 Shr P) And $01010101;
+      Bt := (Bt Shl 4) Or (((X * $10080402) Shr 25) And 15);
+      V := (V Shl 8) Or Bt;
+    End;
+    WrL(LongInt(GPlane) + P * 38400 + O, V);
+  End;
+End;
+
+{ N mots de 32 bits de Src vers Dst (memoire du VGA) en une instruction }
+Procedure GRepMovsd(Src, Dst, N : LongInt);
+Begin
+  If N <= 0 Then Exit;
+  asm
+    push esi
+    push edi
+    mov esi,Src
+    mov edi,Dst
+    mov ecx,N
+    cld
+    rep movsd
+    pop edi
+    pop esi
+  end;
+End;
+
 Procedure GFlush;
-Var Y, G, N, NU, K, P, I, A, V, Bt, Base, Sa, Fa, C : LongInt; Uni : Boolean;
+Var Y, G, N, P, I, O, Base, Sa, Fa, S, E : LongInt;
 Begin
   If (GShad = 0) Or (GMode = 0) Or (GFlushLock <> 0) Then Exit;
   If Not GMine Then Exit;
@@ -1281,49 +1325,38 @@ Begin
   GDirty := 0;
   GFlushT := KGetTickCount;
   Sa := LongInt(GScr); Fa := LongInt(GFrn);
-  N := 0; NU := 0;
+  { plages de groupes changes : GGrp^[2k] debut, GGrp^[2k + 1] fin
+    (decalages dans A0000h, multiples de 4) }
+  N := 0;
   For Y := 0 To 479 Do
   Begin
     Base := Y * 640;
     If Not MemSame(Sa + Base, Fa + Base, 160) Then
       For G := 0 To 19 Do
-      Begin
-        A := Base + G * 32;
-        If Not MemSame(Sa + A, Fa + A, 8) Then
+        If Not MemSame(Sa + Base + G * 32, Fa + Base + G * 32, 8) Then
         Begin
-          { une seule couleur (fonds, barres) : une ecriture en mode 2 }
-          C := GScr^[A];
-          Uni := MemSame(Sa + A, Sa + A + 1, 7) And (GScr^[A + 28] = C) And (GScr^[A + 29] = C) And
-                 (GScr^[A + 30] = C) And (GScr^[A + 31] = C);
-          If Uni Then
+          O := Y * 80 + G * 4;
+          If (N > 0) And (O - GGrp^[N * 2 - 1] <= 64) Then GGrp^[N * 2 - 1] := O + 4
+          Else If N < 4000 Then
           Begin
-            GUni^[NU] := Y * 80 + G * 4;
-            GUniV^[NU] := (C And 15) * $01010101;
-            For I := 0 To 31 Do GFrn^[A + I] := C;
-            Inc(NU);
+            GGrp^[N * 2] := O; GGrp^[N * 2 + 1] := O + 4;
+            Inc(N);
           End
-          Else
-          Begin
-          For P := 0 To 3 Do
-          Begin
-            V := 0;
-            For K := 3 DownTo 0 Do
-            Begin
-              Bt := 0;
-              For I := 0 To 7 Do Bt := (Bt Shl 1) Or ((GScr^[A + K * 8 + I] Shr P) And 1);
-              V := (V Shl 8) Or Bt;
-            End;
-            GPlane^[N * 4 + P] := V;
-          End;
-          GGrp^[N] := Y * 80 + G * 4;
-          For I := 0 To 31 Do GFrn^[A + I] := GScr^[A + I];
-          Inc(N);
-          End;
+          Else GGrp^[N * 2 - 1] := O + 4;
         End;
-      End;
   End;
-  If N + NU > 0 Then
+  If N > 0 Then
   Begin
+    For I := 0 To N - 1 Do
+    Begin
+      S := GGrp^[I * 2]; E := GGrp^[I * 2 + 1];
+      O := S;
+      While O < E Do
+      Begin
+        GPlaneOf(O);
+        Inc(O, 4);
+      End;
+    End;
     { mode d'ecriture 0, remplacement, sans set/reset, tous les bits }
     GOut($3CE, 5); GOut($3CF, 0);
     GOut($3CE, 3); GOut($3CF, 0);
@@ -1332,16 +1365,18 @@ Begin
     For P := 0 To 3 Do
     Begin
       GOut($3C4, 2); GOut($3C5, 1 Shl P);
-      For I := 0 To N - 1 Do WrL($A0000 + GGrp^[I], GPlane^[I * 4 + P]);
+      For I := 0 To N - 1 Do
+      Begin
+        S := GGrp^[I * 2]; E := GGrp^[I * 2 + 1];
+        GRepMovsd(LongInt(GPlane) + P * 38400 + S, $A0000 + S, (E - S) Shr 2);
+      End;
     End;
     GOut($3C4, 2); GOut($3C5, $0F);
-    If NU > 0 Then
+    { ce que le VGA affiche maintenant }
+    For I := 0 To N - 1 Do
     Begin
-      { mode d'ecriture 2 : chaque octet ecrit donne la couleur de ses 8
-        pels dans les 4 plans }
-      GOut($3CE, 5); GOut($3CF, 2);
-      For I := 0 To NU - 1 Do WrL($A0000 + GUni^[I], GUniV^[I]);
-      GOut($3CE, 5); GOut($3CF, 0);
+      S := GGrp^[I * 2]; E := GGrp^[I * 2 + 1];
+      GRepMovsd(Sa + S * 8, Fa + S * 8, (E - S) * 2);
     End;
     GMask := $FF;
   End;

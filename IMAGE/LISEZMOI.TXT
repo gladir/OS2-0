@@ -6127,3 +6127,14 @@ GRAFTABL, GREP, HOST, IFCONFIG, IPCONFIG, LHICE, LINK, MASM, MODULA2C,
 MOVE, NET, NODE, NPM, NPX, OS2PC, PASCAL4, PING, PYTHON3, REPLACE,
 SQLCMD, SVN, UNDISKPC, UNZIP, WC, WGET et ZPSHELL (134 sujets en tout).
 VIEW CMDREF SYS ouvre directement la page de SYS.
+
+VGA 16 couleurs plus rapide (nouveau)
+-------------------------------------
+En 640 x 480 x 16 couleurs (plans du VGA), PMWIN recopie maintenant
+l'ecran fantome au VGA par plages : les groupes de 32 pels changes et
+voisins forment une plage, ecrite dans chaque plan par une seule
+instruction REP MOVSD au lieu d'une ecriture de 32 bits par groupe et
+par plan. Sous VirtualBox, ou chaque acces au VGA est une sortie de la
+machine virtuelle, l'installation et le bureau s'affichent plus vite
+(page Configuration du systeme de l'installation : 100 instructions au
+lieu de 4168 a 16672 ecritures). Image identique au pel pres.
