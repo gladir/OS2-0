@@ -84,6 +84,11 @@ IF ERRORLEVEL 1 GOTO ERREUR
 REM Generateur de Fractal, dossier Loisirs
 ..\BUILD\OS2PC -Q ..\APPS\FRACTAL.PAS ..\BUILD\CD\FRACTAL.EXE
 IF ERRORLEVEL 1 GOTO ERREUR
+REM Cuisiner (APPS\CUISINE.PAS), recettes de la section Cuisine de gladir.com,
+REM recettes personnelles, liste d'epicerie, convertisseur et minuterie ; texte
+REM et vignettes dans le source (TOOLS\MKCUISIN.PY), dossier Loisirs
+..\BUILD\OS2PC -Q ..\APPS\CUISINE.PAS ..\BUILD\CD\CUISINE.EXE
+IF ERRORLEVEL 1 GOTO ERREUR
 ECHO == Science (OS2PC : APPS\ASTRO.PAS, SIMUPLAN.PAS, CS3DA.PAS, ELEMENTS.PAS et CHEMDRAW.PAS)
 REM Astronomie et Simulateur de planete (depot Axtro), Anatomie 3D du systeme
 REM circulatoire (depot BIOLOGIE-0), Table des elements et Dessin de chimie

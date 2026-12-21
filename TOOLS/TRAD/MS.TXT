@@ -206,6 +206,7 @@ DB5D6D	Pemburu urat bijih
 45E91A	Cipta ~lagi
 6763BD	Cipta ~pintasan
 A42411	Pemakan permen
+0FF037	Memasak
 CF18F1	Sian tua
 847939	DOS skrin penuh
 427EE5	Dam

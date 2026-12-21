@@ -207,6 +207,7 @@ DB5D6D	Suonien jäljittäjä
 45E91A	Luo ~toinen
 6763BD	Luo ~pikakuvake
 A42411	Karkkisyöppö
+0FF037	Ruoanlaitto
 296DA9	Syaani
 CF18F1	Tumma syaani
 847939	DOS koko näytössä

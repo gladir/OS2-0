@@ -207,6 +207,7 @@ DB5D6D	Lovec žil
 45E91A	Vytvořit ~další
 6763BD	Vytvořit ~zástupce
 A42411	Pojídač bonbonů
+0FF037	Vaření
 296DA9	Azurová
 CF18F1	Tmavě azurová
 847939	DOS na celou obrazovku

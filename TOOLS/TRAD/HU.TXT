@@ -207,6 +207,7 @@ DB5D6D	Érvadász
 45E91A	~Még egy létrehozása
 6763BD	~Parancsikon létrehozása
 A42411	Cukorkafaló
+0FF037	Főzés
 296DA9	Ciánkék
 CF18F1	Sötét ciánkék
 847939	DOS teljes képernyőn

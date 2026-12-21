@@ -207,6 +207,7 @@ DB5D6D	Lovec na žile
 45E91A	Ustvari ~še enega
 6763BD	Ustvari ~bližnjico
 A42411	Požiralec bonbonov
+0FF037	Kuhanje
 296DA9	Cian
 CF18F1	Temni cian
 847939	DOS čez cel zaslon
