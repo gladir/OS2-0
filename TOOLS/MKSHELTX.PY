@@ -52,6 +52,7 @@ T = [ ('(CMD.EXE et les commandes).', '(CMD.EXE and the commands).', '(CMD.EXE u
  ('3 secondes', '3 seconds', '3 Sekunden', '3 segundos', '3 secondi', '3 sekonda', '3 segundos', '3 sekunder', '3 sekunder', '3 秒', '3 秒', '3초', '3 секунды', '3 ثوان', '3 secunde'),
  ('5 secondes', '5 seconds', '5 Sekunden', '5 segundos', '5 secondi', '5 sekonda', '5 segundos', '5 sekunder', '5 sekunder', '5 秒', '5 秒', '5초', '5 секунд', '5 ثوان', '5 secunde'),
  ('Acrodoc', 'Acrodoc', 'Acrodoc', 'Acrodoc', 'Acrodoc', 'Acrodoc', 'Acrodoc', 'Acrodoc', 'Acrodoc', 'Acrodoc', 'Acrodoc', 'Acrodoc', 'Acrodoc', 'Acrodoc', 'Acrodoc'),
+ ('Ada Developer', 'Ada Developer', 'Ada Developer', 'Ada Developer', 'Ada Developer', 'Ada Developer', 'Ada Developer', 'Ada Developer', 'Ada Developer', 'Ada Developer', 'Ada Developer', 'Ada Developer', 'Ada Developer', 'Ada Developer', 'Ada Developer'),
  ('Affectations', 'Mappings', 'Belegung', 'Asignación', 'Assegnazioni', 'Caktimet', 'Atribuições', 'Tilldelning', 'Tildeling', '割り当て', '按钮分配', '할당', 'Назначения', 'التعيينات', 'Asocieri'),
  ('Agent conversationnel', 'Chat Agent', 'Chat-Agent', 'Agente conversacional', 'Agente conversazionale', 'Agjent bisede', 'Agente conversacional', 'Samtalsagent', 'Samtaleagent', '対話エージェント', '对话代理', '대화 에이전트', 'Диалоговый агент', 'وكيل المحادثة', 'Agent de chat'),
  ('Aide', 'Help', 'Hilfe', 'Ayuda', 'Aiuto', 'Ndihmë', 'Ajuda', 'Hjälp', 'Hjælp', 'ヘルプ', '帮助', '도움말', 'Справка', 'تعليمات', 'Ajutor'),

@@ -423,6 +423,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Zero C# Developer (dossier Developer Kit du bureau) : environnement de développement de Zero C# avec les menus et l'apparence d'OS/2 : éditeur à fenêtres multiples avec la coloration de C#, projets, modèles, choix de la cible (OS/2, Windows, DOS), compilation par CSC.EXE seulement, en arrière-plan, suivie dans une boîte de progression qui laisse la souris et le bureau libres, fenêtre Messages (double-clic : aller à l'erreur), exécution dans une fenêtre OS/2.</td>
 		</tr>
 		<tr>
+			<td><b>ADAC.PAS</b></td>
+			<td>ADAC (commande ADAC, dossier Developer Kit) : compilateur Ada écrit en un seul fichier Pascal, compilé par OS2PC ; il produit lui-même des exécutables LX 32 bits pour OS/2 (par défaut), PE 32 bits pour Windows et MZ 8086 pour MS-DOS ; bibliothèque Ada de base intégrée ; appelé par Ada Developer (APPS/ADADEV.PAS) ; exemples dans IMAGE/ADA (C:\ADA).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/ADADEV.PAS</b></td>
+			<td>Ada Developer (dossier Developer Kit du bureau) : EDI multifenêtre d'Ada (coloration Ada 2012, spécification/corps par F12, modèles, projets .ADP) aux menus d'OS/2, qui appelle ADAC.EXE sans bloquer le bureau.</td>
+		</tr>
+		<tr>
 			<td><b>NODE.PAS</b></td>
 			<td>Zero Node.js (commande NODE, dossier Developer Kit) : clone de la commande node, écrit en un seul fichier Pascal (environ 40 600 lignes) : moteur JavaScript ES2023 (lexeur, analyseur, bytecode, machine virtuelle à pile, ramasse-miettes) et environnement de Node.js v22 (boucle d'événements, CommonJS et modules ES, node_modules, modules de Node écrits en JavaScript et rangés en constantes dans le source, REPL, node:test) ; se compile aussi avec Free Pascal pour la comparaison avec le vrai Node sous Linux.</td>
 		</tr>

@@ -715,6 +715,17 @@ echo "== Archive compresse (OS2PC : APPS/ARCHIVE.PAS)"
 # exemples de Zero C# IMAGE/CSHARP (.CS) dans C:\CSHARP (BONJOUR, fonctions
 # hors des classes, LINQ, iterateurs, fichiers, jeu de devinette, Mandelbrot...)
 Exemples CSHARP "$ROOT"/IMAGE/CSHARP/*.CS
+# Dossier Developer Kit : ADAC (ADAC.PAS de la racine, compile par la boucle
+# des commandes), compilateur Ada ecrit en un seul fichier, d'apres ADA86 et
+# ADACW32 du depot DEV-COOLS : il produit lui-meme des executables LX pour
+# OS/2 (cible par defaut), PE pour Windows et MZ pour DOS, avec la bibliotheque
+# standard d'Ada integree. Ada Developer (APPS/ADADEV.PAS) est son EDI :
+# fenetres multiples (MDI), coloration Ada 2012, menus OS/2 ; il ne lance que
+# ADAC.EXE (en asynchrone, progression par memoire partagee \SHAREMEM\ZADAC.PRG).
+# Exemples IMAGE/ADA (.ADB, .ADS) dans C:\ADA
+echo "== Ada Developer (OS2PC : APPS/ADADEV.PAS, EDI de ADAC.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/ADADEV.PAS" "$W/cd/ADADEV.EXE" > "$W/ADADEV.log" 2>&1 || { cat "$W/ADADEV.log"; exit 1; }
+Exemples ADA "$ROOT"/IMAGE/ADA/*.AD?
 # Dossier Developer Kit : SolderRun-BPM (APPS/SOLDERUN.PAS), editeur de
 # diagrammes de flux de donnees (DFD) hierarchiques, portage de SR.PAS du depot
 # CloneDRAW : barre de menus et menus surgissants de PM, fenetres de diagramme

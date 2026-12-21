@@ -8872,6 +8872,10 @@ Begin
           { dossier Developer Kit : Zero Node.js (NODE, NPM, NPX) et son EDI
             Zero Node.js Developer (NODEDEV), exemples .JS dans C:\NODEJS }
           (U = 'NODE.EXE') Or (U = 'NPM.EXE') Or (U = 'NPX.EXE') Or (U = 'NODEDEV.EXE') Or
+          { dossier Developer Kit : compilateur Ada (ADAC), son EDI Ada
+            Developer (ADADEV) et les exemples .ADB/.ADS (C:\ADA) }
+          (U = 'ADAC.EXE') Or (U = 'ADADEV.EXE') Or (Copy(U, Length(U) - 3, 4) = '.ADB') Or
+          (Copy(U, Length(U) - 3, 4) = '.ADS') Or
           { commandes du systeme de base portees du depot corail : archives
             (ARJ, LHICE, UNZIP), images de disquette (DISKPC, UNDISKPC), WC }
           (U = 'ARJ.EXE') Or (U = 'LHICE.EXE') Or (U = 'UNZIP.EXE') Or (U = 'DISKPC.EXE') Or

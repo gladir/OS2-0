@@ -5330,6 +5330,34 @@ de redirection <).
 CSC.EXE (1,4 Mo) est compresse par MKZEXE a la construction (312 Ko) :
 21 programmes compresses en tout.
 
+ADAC (ADAC.EXE, compilateur Ada, dossier Developer Kit)
+-------------------------------------------------------
+ADAC.EXE (dossier Developer Kit) compile des programmes Ada et ecrit
+lui-meme l'executable : ADAC [options] fichier.adb [autres.adb/.ads].
+/T:OS2 (defaut) produit un executable LX 32 bits pour OS/2 et OS2-Zero,
+/T:WIN un executable PE 32 bits pour Windows, /T:DOS un executable MZ
+8086 pour MS-DOS. Options : /O:fichier.exe, /I:repertoire (unites citees
+par with, aussi A-B.ADS / A-B.ADB et noms 8.3), /SYNTAX (analyse
+seulement), /ERRLIMIT:n, /NOLOGO, /NOCHECKS, /STACK:octets, /? (aide).
+Ada 83 et 95 presque complets (paquetages, unites filles, separate,
+generiques, types etiquetes, exceptions) et une bonne part d'Ada 2005 et
+2012 ; bibliotheque integree : Ada.Text_IO, Ada.Strings, Ada.Characters,
+Ada.Numerics, Ada.Command_Line, Ada.Calendar, Ada.Containers.Vectors,
+Interfaces, System... Les taches sont executees l'une apres l'autre
+(pas de rendez-vous). Exemples dans C:\ADA (essayer
+ADAC C:\ADA\BONJOUR.ADB puis BONJOUR). Ada Developer utilise ADAC pour
+compiler.
+
+Ada Developer (ADADEV.EXE, dossier Developer Kit)
+-------------------------------------------------
+Dossier Developer Kit. Environnement de developpement du langage Ada, aux
+menus d'OS/2 : plusieurs fenetres d'edition (cascade, mosaique), coloration
+d'Ada 2012, indentation automatique, modeles, projets (.ADP). F12 passe de la
+specification (.ADS) au corps (.ADB) et cree le corps s'il manque. F9 compile
+avec ADAC.EXE (cible OS/2, Windows ou DOS) sans bloquer le bureau ; les
+erreurs vont dans la fenetre Messages (double clic : aller a la ligne).
+Ctrl+F9 execute le programme dans une fenetre. Exemples dans C:\ADA.
+
 SolderRun-BPM (SOLDERUN.EXE, dossier Developer Kit)
 ---------------------------------------------------
 Editeur de diagrammes de flux de donnees (DFD) hierarchiques, portage de
