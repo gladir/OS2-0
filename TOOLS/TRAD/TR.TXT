@@ -485,6 +485,19 @@ B0CF5B	Zero PowerSheller penceresi
 38EA10	PC öykünücüsü
 6F0855	Televizyon
 259069	SourceForge istemcisi
+C126C4	Arka plan
+C0102A	Masaüstü ~arka planı...
+C7D412	Masaüstü arka planı:
+0CDCDD	Düz renk
+FC2B5B	Resim
+1F74B1	Resim dosyası (.BMP):
+0007D1	Resmin görünümü:
+54047B	Normal (ortada)
+29D5FB	Döşe
+D6B80E	Uzat
+E78579	Sığdır
+FA59DD	Resim okunamıyor
+44D58D	Renk...
 [LAUNCHPAD]
 247EAE	Yenile
 FFE849	LaunchPad'e ekle

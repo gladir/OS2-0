@@ -474,6 +474,19 @@ B0CF5B	Zero PowerSheller-venster
 38EA10	PC-emulator
 6F0855	Televisie
 259069	SourceForge-client
+C126C4	Achtergrond
+C0102A	Achtergrond van het ~bureaublad...
+C7D412	Achtergrond van het bureaublad:
+0CDCDD	Effen kleur
+FC2B5B	Afbeelding
+1F74B1	Afbeeldingsbestand (.BMP):
+0007D1	Weergave van de afbeelding:
+54047B	Normaal (gecentreerd)
+29D5FB	Naast elkaar
+D6B80E	Uitgerekt
+E78579	Passend
+FA59DD	Onleesbare afbeelding
+44D58D	Kleur...
 [LAUNCHPAD]
 247EAE	Vernieuwen
 FFE849	Toevoegen aan LaunchPad

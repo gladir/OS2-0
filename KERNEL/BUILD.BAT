@@ -116,6 +116,8 @@ ECHO == OS2PC.EXE (compilateur natif : OS2PC.PAS compile par OS2PC) et exemples 
 ..\BUILD\OS2PC -Q ..\TOOLS\OS2PC.PAS ..\BUILD\CD\OS2PC.EXE
 IF ERRORLEVEL 1 GOTO ERREUR
 COPY ..\IMAGE\EXEMPLES\*.PAS ..\BUILD\CD > NUL
+REM BMP : PAYSAGE.BMP (PAINT), FONDOS2.BMP et TUILE.BMP (arriere-plan du bureau,
+REM onglet Arriere-plan de PMSHELL : image etiree ou en mosaique)
 COPY ..\IMAGE\EXEMPLES\*.BMP ..\BUILD\CD > NUL
 COPY ..\IMAGE\EXEMPLES\*.GAT ..\BUILD\CD > NUL
 COPY ..\IMAGE\EXEMPLES\*.PDF ..\BUILD\CD > NUL

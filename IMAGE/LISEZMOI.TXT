@@ -1301,8 +1301,37 @@ Onglets du carnet : Ecran (resolution appliquee tout de suite puis
 gardee si confirmee : OS2.INI, PM_Display, RESOLUTION ; Capacites),
 Confirmations, Titre (objet de meme nom), Fenetre (objet deja ouvert),
 Entree (double clic, boutons inverses), Logo, General (couleur du
-bureau), Langue (SET LANGUAGE= de CONFIG.SYS). Clic sur un onglet, ou
+bureau), Langue (SET LANGUAGE= de CONFIG.SYS), Arriere-plan (image du
+bureau, nouveau, voir ci-dessous). Clic sur un onglet, ou
 PgSuiv/PgPrec : autre onglet.
+
+Arriere-plan du bureau (nouveau)
+--------------------------------
+Le fond du bureau peut etre une image BMP, comme sous OS/2 Warp : carnet
+"Systeme - Parametres", onglet Arriere-plan, ou menu du bureau (bouton 2
+sur le fond), Arriere-plan du bureau... L'onglet propose :
+  (o) Couleur unie / (o) Image   couleur de l'onglet General (bouton
+                                 Couleur...) ou image ;
+  Fichier image (.BMP)           chemin tape, ou choisi dans la liste des
+                                 *.BMP de C:\ et du repertoire de l'image ;
+  Affichage de l'image           Normal (centree, taille d'origine),
+                                 Mosaique (repetee), Etiree (tout
+                                 l'ecran), Ajustee (tout l'ecran en
+                                 gardant les proportions) ;
+  miniature                      apercu des reglages avant Appliquer ;
+  Appliquer, Annuler, Par defaut (couleur unie).
+PMSHELL lit lui-meme les BMP (en-tetes Windows et OS/2 1.x/2.x, 1, 4, 8,
+16, 24 et 32 bits, RLE8, RLE4, champs de bits ; 4096 x 4096 au plus),
+met l'image a la taille de l'ecran et la convertit : 24 bits en 15 bits
+par pel et plus, diffusion d'erreur (Floyd-Steinberg) vers les 16
+couleurs du VGA ou vers 256 couleurs. L'image convertie est gardee en
+memoire : le bureau se redessine sans relire le fichier. Le nom des
+icones reste ecrit sur un rectangle de la couleur du bureau, lisible sur
+toute image. Reglages dans OS2.INI (application PMSHELL : FOND_IMAGE,
+FOND_FICHIER, FOND_MODE), relus au demarrage. Exemples sur le CD-ROM :
+FONDOS2.BMP (paysage, 400 x 300) et TUILE.BMP (motif 64 x 64 pour la
+mosaique). Limites : BMP seulement, pas de lissage, pas de choix garde
+sur le CD-ROM en direct (OS2.INI n'y est pas ecrit).
 
 Installation sur un disque dur (INSTALL.EXE)
 --------------------------------------------

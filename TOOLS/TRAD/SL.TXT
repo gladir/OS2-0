@@ -485,6 +485,19 @@ B0CF5B	Okno Zero PowerSheller
 38EA10	Emulator PC
 6F0855	Televizor
 259069	Odjemalec SourceForge
+C126C4	Ozadje
+C0102A	~Ozadje namizja...
+C7D412	Ozadje namizja:
+0CDCDD	Enobarvno
+FC2B5B	Slika
+1F74B1	Datoteka slike (.BMP):
+0007D1	Prikaz slike:
+54047B	Običajno (na sredini)
+29D5FB	Tlakovano
+D6B80E	Raztegnjeno
+E78579	Prilagojeno
+FA59DD	Slike ni mogoče prebrati
+44D58D	Barva...
 [LAUNCHPAD]
 247EAE	Osveži
 FFE849	Dodaj v LaunchPad

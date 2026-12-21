@@ -495,6 +495,19 @@ T = [ ('(CMD.EXE et les commandes).', '(CMD.EXE and the commands).', '(CMD.EXE u
  ('~Actualiser', '~Refresh', '~Aktualisieren', '~Actualizar', 'A~ggiorna', '~Rifresko', '~Atualizar', '~Uppdatera', '~Opdater', '最新表示(~R)', '刷新(~R)', '새로 고침(~R)', '~Обновить', 'تحديث(~R)', '~Actualizează'),
  ('~Supprimer...', '~Delete...', '~Löschen...', '~Eliminar...', '~Elimina...', '~Fshi...', 'E~xcluir...', '~Ta bort...', '~Slet...', '削除(~D)...', '删除(~D)...', '삭제(~D)...', '~Удалить...', 'حذف(~D)...', 'Ște~rge...'),
  ('Re~nommer...', 'Re~name...', '~Umbenennen...', 'Cambiar ~nombre...', 'Ri~nomina...', 'Ri~emërto...', 'Re~nomear...', 'Byt ~namn...', 'O~mdøb...', '名前の変更(~N)...', '重命名(~N)...', '이름 바꾸기(~N)...', 'Пере~именовать...', 'إعادة تسمية(~N)...', 'Rede~numește...'),
+ ('Arrière-plan', 'Background', 'Hintergrund', 'Fondo', 'Sfondo', 'Sfondi', 'Fundo', 'Bakgrund', 'Baggrund', '背景', '背景', '배경', 'Фон', 'الخلفية', 'Fundal'),
+ ('Arrière-plan du ~bureau...', 'Desktop ~background...', 'Desktop-~Hintergrund...', 'Fondo del ~escritorio...', 'Sfondo della ~scrivania...', 'Sfondi i ~desktopit...', 'Fundo da ~área de trabalho...', 'Skrivbordets ~bakgrund...', 'Skrivebordets ~baggrund...', 'デスクトップの背景(~B)...', '桌面背景(~B)...', '바탕 화면 배경(~B)...', '~Фон рабочего стола...', 'خلفية سطح المكتب(~B)...', 'Fundalul ~desktopului...'),
+ ('Arrière-plan du bureau :', 'Desktop background:', 'Desktop-Hintergrund:', 'Fondo del escritorio:', 'Sfondo della scrivania:', 'Sfondi i desktopit:', 'Fundo da área de trabalho:', 'Skrivbordets bakgrund:', 'Skrivebordets baggrund:', 'デスクトップの背景:', '桌面背景:', '바탕 화면 배경:', 'Фон рабочего стола:', 'خلفية سطح المكتب:', 'Fundalul desktopului:'),
+ ('Couleur unie', 'Solid color', 'Einfarbig', 'Color sólido', 'Tinta unita', 'Ngjyrë e plotë', 'Cor sólida', 'Enfärgad', 'Ensfarvet', '単色', '纯色', '단색', 'Сплошной цвет', 'لون خالص', 'Culoare unică'),
+ ('Image', 'Image', 'Bild', 'Imagen', 'Immagine', 'Imazh', 'Imagem', 'Bild', 'Billede', 'イメージ', '图像', '이미지', 'Рисунок', 'صورة', 'Imagine'),
+ ('Fichier image (.BMP) :', 'Image file (.BMP):', 'Bilddatei (.BMP):', 'Archivo de imagen (.BMP):', 'File immagine (.BMP):', 'Skedari i imazhit (.BMP):', 'Ficheiro de imagem (.BMP):', 'Bildfil (.BMP):', 'Billedfil (.BMP):', 'イメージ ファイル (.BMP):', '图像文件 (.BMP):', '이미지 파일(.BMP):', 'Файл рисунка (.BMP):', 'ملف الصورة (.BMP):', 'Fișier imagine (.BMP):'),
+ ("Affichage de l'image :", 'Image display:', 'Bildanzeige:', 'Presentación de la imagen:', "Visualizzazione dell'immagine:", 'Shfaqja e imazhit:', 'Apresentação da imagem:', 'Bildvisning:', 'Billedvisning:', 'イメージの表示:', '图像显示方式:', '이미지 표시:', 'Вид рисунка:', 'عرض الصورة:', 'Afișarea imaginii:'),
+ ('Normal (centrée)', 'Normal (centered)', 'Normal (zentriert)', 'Normal (centrada)', 'Normale (centrata)', 'Normal (në qendër)', 'Normal (centrada)', 'Normal (centrerad)', 'Normal (centreret)', '標準 (中央)', '正常 (居中)', '보통(가운데)', 'Обычный (в центре)', 'عادي (في الوسط)', 'Normal (centrată)'),
+ ('Mosaïque', 'Tiled', 'Kacheln', 'Mosaico', 'Affiancata', 'Mozaik', 'Mosaico', 'Sida vid sida', 'Fliselagt', '並べて表示', '平铺', '바둑판식', 'Мозаика', 'تجانب', 'Mozaic'),
+ ('Étirée', 'Stretched', 'Gestreckt', 'Estirada', 'Estesa', 'E shtrirë', 'Esticada', 'Utsträckt', 'Strakt', '拡大して表示', '拉伸', '늘이기', 'Растянуть', 'تمديد', 'Întinsă'),
+ ('Ajustée', 'Scaled to fit', 'Eingepasst', 'Ajustada', 'Adattata', 'E përshtatur', 'Ajustada', 'Anpassad', 'Tilpasset', 'サイズに合わせる', '适应屏幕', '맞춤', 'По размеру', 'احتواء', 'Ajustată'),
+ ('Image illisible', 'Unreadable image', 'Bild nicht lesbar', 'Imagen ilegible', 'Immagine illeggibile', 'Imazh i palexueshëm', 'Imagem ilegível', 'Oläsbar bild', 'Ulæseligt billede', '読めないイメージ', '无法读取图像', '읽을 수 없는 이미지', 'Рисунок не читается', 'صورة غير مقروءة', 'Imagine ilizibilă'),
+ ('Couleur...', 'Color...', 'Farbe...', 'Color...', 'Colore...', 'Ngjyra...', 'Cor...', 'Färg...', 'Farve...', '色...', '颜色...', '색...', 'Цвет...', 'اللون...', 'Culoare...'),
 ]
 # --- fin de la table ---
 

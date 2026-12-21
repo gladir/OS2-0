@@ -482,6 +482,19 @@ B0CF5B	Finestra Zero PowerSheller
 38EA10	Emulador de PC
 6F0855	Televisor
 259069	Client SourceForge
+C126C4	Fons
+C0102A	Fons de l'~escriptori...
+C7D412	Fons de l'escriptori:
+0CDCDD	Color sòlid
+FC2B5B	Imatge
+1F74B1	Fitxer d'imatge (.BMP):
+0007D1	Visualització de la imatge:
+54047B	Normal (centrada)
+29D5FB	Mosaic
+D6B80E	Estirada
+E78579	Ajustada
+FA59DD	Imatge il·legible
+44D58D	Color...
 [LAUNCHPAD]
 247EAE	Actualitza
 FFE849	Afegeix al LaunchPad

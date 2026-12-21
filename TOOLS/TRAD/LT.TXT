@@ -485,6 +485,19 @@ B0CF5B	Zero PowerSheller langas
 38EA10	PC emuliatorius
 6F0855	Televizorius
 259069	SourceForge klientas
+C126C4	Fonas
+C0102A	Darbalaukio ~fonas...
+C7D412	Darbalaukio fonas:
+0CDCDD	Vienspalvis
+FC2B5B	Paveikslėlis
+1F74B1	Paveikslėlio failas (.BMP):
+0007D1	Paveikslėlio rodymas:
+54047B	Įprastas (centre)
+29D5FB	Išklotas
+D6B80E	Ištemptas
+E78579	Pritaikytas
+FA59DD	Paveikslėlio neįmanoma perskaityti
+44D58D	Spalva...
 [LAUNCHPAD]
 247EAE	Atnaujinti
 FFE849	Įtraukti į LaunchPad

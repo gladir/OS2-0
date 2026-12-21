@@ -482,6 +482,19 @@ B0CF5B	Tetingkap Zero PowerSheller
 38EA10	Emulator PC
 6F0855	Televisyen
 259069	Klien SourceForge
+C126C4	Latar
+C0102A	~Latar desktop...
+C7D412	Latar desktop:
+0CDCDD	Warna padu
+FC2B5B	Imej
+1F74B1	Fail imej (.BMP):
+0007D1	Paparan imej:
+54047B	Biasa (di tengah)
+29D5FB	Jubin
+D6B80E	Diregangkan
+E78579	Dimuatkan
+FA59DD	Imej tidak boleh dibaca
+44D58D	Warna...
 [LAUNCHPAD]
 247EAE	Segar semula
 FFE849	Tambahkan ke LaunchPad

@@ -485,6 +485,19 @@ B0CF5B	Okno Zero PowerSheller
 38EA10	Emulátor PC
 6F0855	Televízor
 259069	Klient SourceForge
+C126C4	Pozadie
+C0102A	~Pozadie pracovnej plochy...
+C7D412	Pozadie pracovnej plochy:
+0CDCDD	Jednofarebné
+FC2B5B	Obrázok
+1F74B1	Súbor obrázka (.BMP):
+0007D1	Zobrazenie obrázka:
+54047B	Normálne (v strede)
+29D5FB	Dlaždice
+D6B80E	Roztiahnuté
+E78579	Prispôsobené
+FA59DD	Obrázok nemožno prečítať
+44D58D	Farba...
 [LAUNCHPAD]
 247EAE	Obnoviť
 FFE849	Pridať do LaunchPadu

@@ -485,6 +485,19 @@ B0CF5B	Zero PowerSheller-ablak
 38EA10	PC-emulátor
 6F0855	Televízió
 259069	SourceForge-ügyfél
+C126C4	Háttér
+C0102A	Az asztal ~háttere...
+C7D412	Az asztal háttere:
+0CDCDD	Egyszínű
+FC2B5B	Kép
+1F74B1	Képfájl (.BMP):
+0007D1	A kép megjelenítése:
+54047B	Normál (középen)
+29D5FB	Mozaik
+D6B80E	Nyújtott
+E78579	Igazított
+FA59DD	A kép nem olvasható
+44D58D	Szín...
 [LAUNCHPAD]
 247EAE	Frissítés
 FFE849	Hozzáadás a LaunchPadhez
