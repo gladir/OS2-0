@@ -39,7 +39,15 @@ Uses Crt,DOS;
   CALL appelle un fichier de commandes comme un sous-programme (avec ses
   parametres %0 a %9 et SHIFT) ; un fichier de commandes lance sans CALL
   depuis un autre le remplace (l'appelant ne reprend pas), comme dans
-  CMD.EXE d'OS/2. }
+  CMD.EXE d'OS/2.
+  Commandes enchainees sur une ligne (comme CMD.EXE d'OS/2) : A & B
+  execute A puis B ; A && B n'execute B que si A reussit (ERRORLEVEL 0) ;
+  A || B n'execute B que si A echoue (une commande interne comme ECHO
+  reussit toujours). Les guillemets protegent & et |, et ^& donne un &
+  ecrit tel quel. Pascal Developer s'en sert pour lancer un
+  programme console puis afficher sa fin et attendre une touche.
+  %ERRORLEVEL% (s'il n'y a pas de variable de ce nom) est le code de
+  retour du dernier programme, lu au moment ou la commande s'execute. }
 Const
  CommandList:Array[0..48]of String[11]=(
   'BREAK','CALL','CD','CHCP','CHDIR','CLS','COPY','CTTY','DEL','DELETE',
@@ -88,6 +96,9 @@ Var
     (etiquette, niveau du fichier de commandes), appels imbriques de
     RunCommand (IF, FOR, LOADHIGH : pas de ligne vide en plus) }
  ErrorLevel:Word;
+  { nombre de fois ou ErrorLevel a ete fixe (&& et || : la commande
+    precedente a-t-elle fixe un code de retour ?) }
+ LevelSet:LongInt;
  PendingGoto:String;
  GotoLevel:Byte;
  Nested:Byte;
@@ -2605,6 +2616,8 @@ Begin
    While(K<=Length(L))and(L[K]<>'%')and(L[K]<>' ')do Inc(K);
    If(K<=Length(L))and(L[K]='%')Then Begin
     V:=GetEnv(Copy(L,I+1,K-I-1));
+     { %ERRORLEVEL% : code de retour du dernier programme }
+    If(V='')and(StrToUpper(Copy(L,I+1,K-I-1))='ERRORLEVEL')Then Str(ErrorLevel,V);
     If V<>''Then Begin
      R:=R+V;
      I:=K+1;
@@ -2616,6 +2629,90 @@ Begin
   Inc(I);
  End;
  EnvSubst:=R;
+End;
+
+{ Ligne de commandes enchainees : A & B (B apres A), A && B (B si A a
+  reussi, ERRORLEVEL 0), A || B (B si A a echoue) ; les guillemets
+  protegent & et |, ^& ecrit un & tel quel. && et || regardent si la
+  commande precedente a reussi : code de retour 0 pour un programme (ou
+  une commande introuvable : 1), toujours pour une commande interne qui
+  ne fixe pas de code (ECHO, CD...). Sans separateur, la
+  ligne est executee comme avant (une seule commande). Subst : remplacer
+  les %variables% de chaque commande au moment de l'executer (%ERRORLEVEL%
+  est alors celui de la commande precedente). }
+Procedure RunLine(L:String;Subst:Boolean);
+Var
+ I:Integer;
+ Q,Any:Boolean;
+ Seg:String;
+ Op,NextOp:Byte;
+ N0:LongInt;
+ LastOk:Boolean;
+Begin
+  { y a-t-il un separateur (ou un ^&) hors des guillemets ? }
+ Any:=False;Q:=False;I:=1;
+ While I<=Length(L)do Begin
+  If L[I]='"'Then Q:=Not Q Else
+  If(Not Q)and(L[I]='^')and(I<Length(L))and(L[I+1]='&')Then Begin
+    { ^& : a ecrire tel quel (sans le ^) }
+   Any:=True;
+   Inc(I);
+  End
+   Else
+  If(Not Q)and((L[I]='&')or((L[I]='|')and(I<Length(L))and(L[I+1]='|')))Then Any:=True;
+  Inc(I);
+ End;
+ If Not Any Then Begin
+  If Subst Then CmdStr:=EnvSubst(L) Else CmdStr:=L;
+  RunCommand;
+  Exit;
+ End;
+ Op:=0;Seg:='';Q:=False;I:=1;LastOk:=True;
+ While I<=Length(L)+1 do Begin
+  NextOp:=255;
+  If I>Length(L)Then NextOp:=0 Else
+  If L[I]='"'Then Begin
+   Q:=Not Q;
+   Seg:=Seg+L[I];
+  End
+   Else
+  If(Not Q)and(L[I]='^')and(I<Length(L))and(L[I+1]='&')Then Begin
+   Seg:=Seg+L[I+1];
+   Inc(I);
+  End
+   Else
+  If(Not Q)and(L[I]='&')Then Begin
+   NextOp:=0;
+   If(I<Length(L))and(L[I+1]='&')Then Begin NextOp:=1;Inc(I);End;
+  End
+   Else
+  If(Not Q)and(L[I]='|')and(I<Length(L))and(L[I+1]='|')Then Begin
+   NextOp:=2;
+   Inc(I);
+  End
+   Else
+  Seg:=Seg+L[I];
+  If NextOp<>255 Then Begin
+    { fin d'une commande : l'executer selon la condition qui la precede }
+   Seg:=TrimR(TrimL(Seg));
+   If(Seg<>'')and((Op=0)or((Op=1)and LastOk)or((Op=2)and Not LastOk))Then Begin
+    If Subst Then CmdStr:=EnvSubst(Seg) Else CmdStr:=Seg;
+    N0:=LevelSet;
+     { pas de ligne vide entre les commandes enchainees : seulement apres
+       la derniere, comme pour une commande seule }
+    If I<=Length(L)Then Inc(Nested);
+    RunCommand;
+    If I<=Length(L)Then Dec(Nested);
+     { reussite de cette commande : son code de retour si elle en a fixe
+       un (programme, commande introuvable...), sinon reussie (ECHO...) }
+    If LevelSet<>N0 Then LastOk:=ErrorLevel=0 Else LastOk:=True;
+   End;
+   If(Terminated)or(PendingGoto<>'')Then Exit;
+   Op:=NextOp;
+   Seg:='';
+  End;
+  Inc(I);
+ End;
 End;
 
 { SETLOCAL : sauver l'environnement et le repertoire courant. La copie
@@ -2838,7 +2935,7 @@ Begin
  R:=KTaskCtl(109,LongInt(@B),0,0);
  If R<>0Then Begin
   WriteLn('SYS0087: Le param'#138'tre ',S,' n''est pas valable.');
-  ErrorLevel:=1;
+  ErrorLevel:=1;Inc(LevelSet);
  End;
 End;
 
@@ -3131,7 +3228,7 @@ Var
 Begin
  Exec(CurrCommand,ParamList);
  Err:=DosError;
- If Err=0Then ErrorLevel:=DosExitCode Else ErrorLevel:=1;
+ If Err=0Then ErrorLevel:=DosExitCode Else ErrorLevel:=1;Inc(LevelSet);
  {$IFDEF OS2PC}
   TextModeBack;
  {$ENDIF}
@@ -3210,8 +3307,7 @@ Begin
   End
    Else
   If(Echo)Then WriteLn(L);
-  CmdStr:=BatSubst(L);
-  RunCommand;
+  RunLine(BatSubst(L),False);
   If(PendingGoto<>'')and(GotoLevel=InCmd)Then Begin
    { GOTO : relire le fichier depuis le debut jusqu'a :etiquette }
    U:=PendingGoto;
@@ -3302,7 +3398,7 @@ Restart:
     { la sortie > ou | est deja ouverte : le message va a l'ecran }
    If Not(WasRedir)Then StopRedir;
    WriteLn('Fichier introuvable : ',MyIn);
-   ErrorLevel:=1;
+   ErrorLevel:=1;Inc(LevelSet);
    If CurIn<>''Then StdInClose(CurIn,InF,InOpen);
    If(MyPipe)Then StdInClose(MyOut,InF,InOpen);
    Exit;
@@ -3468,7 +3564,7 @@ BEGIN
  Echo:=True;Pipe:=False;PipeToCommand:=False;RedirOn:=False;
  PipeIn:='';PipeOut:='';PipeCommand:='';InRedir:='';
  InCmd:=0;LocalN:=0;Terminated:=False;
- ErrorLevel:=0;PendingGoto:='';GotoLevel:=0;Nested:=0;ForN:=0;
+ ErrorLevel:=0;LevelSet:=0;PendingGoto:='';GotoLevel:=0;Nested:=0;ForN:=0;
  If(ParamStr(1)='/?')or(ParamStr(1)='--help')or(ParamStr(1)='-h')Then Begin
   Case Language of
    _English:Begin
@@ -3505,8 +3601,8 @@ BEGIN
     If KeepOpen Then HomeMessage;
     CmdStr:=ParamStr(I);
     For J:=I+1 to ParamCount do CmdStr:=CmdStr+' '+ParamStr(J);
-    CmdStr:=EnvSubst(CmdStr);
-    RunCommand;
+     { A & B, A && B, A || B : commandes enchainees }
+    RunLine(CmdStr,True);
     Option:=optNone;
     Break;
    End
@@ -3527,8 +3623,7 @@ BEGIN
   Repeat
    ShowPrompt;
    ReadLn(CmdStr);
-   CmdStr:=EnvSubst(CmdStr);
-   RunCommand;
+   RunLine(CmdStr,True);
   Until Terminated;
  End;
  End;

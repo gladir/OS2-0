@@ -381,6 +381,8 @@ Les fichiers .EXE, .COM, .CMD et .BAT restent lancés directement, comme avant. 
 </table>
 
 
+<b>Corrigé</b> : une commande lancée dans une fenêtre OS/2 (programme externe, ou option d'exécution en fenêtre) s'arrête maintenant sur « Presse une touche pour continuer... » avant que la fenêtre se ferme. North Commander demandait <code>CMD /C commande /C PAUSE</code>, et CMD.EXE passait « /C PAUSE » à la commande comme paramètre ; il demande maintenant <code>CMD /C commande &amp; PAUSE</code> (voir <a href="Commandes#commandes-enchaînées-de-cmdexe----et--nouveau">Commandes enchaînées de CMD.EXE</a>). Essayé dans QEMU avec <code>tree</code> : la fenêtre attend une touche.
+
 ## Grep pour OS2Zero (APPS/ZGREP.PAS)
 
 

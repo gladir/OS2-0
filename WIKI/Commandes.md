@@ -99,6 +99,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 - [Commande HELP de CMD.EXE : toutes les commandes](#commande-help-de-cmdexe--toutes-les-commandes)
 - [%VARIABLE% à l'invite de CMD.EXE et avec CMD /C (nouveau)](#variable-à-linvite-de-cmdexe-et-avec-cmd-c-nouveau)
 - [CMD /K : la commande, puis l'invite (nouveau)](#cmd-k--la-commande-puis-linvite-nouveau)
+- [Commandes enchaînées de CMD.EXE : &, && et || (nouveau)](#commandes-enchaînées-de-cmdexe----et--nouveau)
 
 ## Commande CHKDSK : vérification et correction des disques (CHKDSK.PAS)
 
@@ -486,6 +487,8 @@ PMREXX avec l'exemple CALCUL.CMD (procédures récursives, puis PULL : <code>12 
 <img width="640" height="480" alt="OS2-Zero : PMREXX exécutant CALCUL.CMD" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMREXX1.png" />
 
 <img width="640" height="480" alt="OS2-Zero : dossier Developer Kit avec PMREXX" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMREXX2.png" />
+
+<b>Corrigé</b> : la commande <code>ADDRESS CMD</code> de PMREXX (une commande lancée dans une fenêtre OS/2) faisait <code>CMD /C commande /C PAUSE</code> ; CMD.EXE prenait « /C PAUSE » comme paramètre de la commande et la fenêtre se fermait aussitôt. PMREXX lance maintenant <code>CMD /C commande &amp; PAUSE</code> (voir <a href="#commandes-enchaînées-de-cmdexe----et--nouveau">Commandes enchaînées de CMD.EXE</a>).
 
 ## Commandes PROMPT, QBASIC, SETVER, SHARE, SUBST, THREADS, TIMESLICE, TRACE, TRACEBUF, TRACEFMT, TRAPDUMP, UNDELETE, UNPACK, VIEW, VMDISK et XDFCOPY
 
@@ -1093,3 +1096,21 @@ CMD.EXE reconnaît maintenant <code>/K</code>, comme le CMD.EXE d'OS/2. <code>CM
 <b>Corrigé</b> : jusqu'ici, CMD.EXE répondait « Parametre non reconnu : /K » puis s'arrêtait. Or l'Explorateur OS2-Zero lançait déjà <code>CMD /K CHKDSK X:</code> pour <b>Vérifier maintenant…</b> (onglet Outils des propriétés d'un lecteur) ; ce bouton fonctionne maintenant. L'Explorateur se sert aussi de <code>/K</code> pour <a href="Applications-principales#explorateur-os2-zero-explorerpas">Git clone... et SVN Checkout...</a> : la fenêtre garde la sortie de Git ou de SVN.
 
 <img width="720" height="400" alt="OS2-Zero : CMD /K lancé par l'Explorateur (git clone), l'invite reste ouverte après la commande" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EXPLORER_GITCLONE_FAIT.png" />
+
+## Commandes enchaînées de CMD.EXE : &, && et || (nouveau)
+
+CMD.EXE accepte maintenant plusieurs commandes sur une même ligne, comme le CMD.EXE d'OS/2 : à l'invite, avec <code>CMD /C</code> ou <code>CMD /K</code>, et dans les fichiers de commandes (.CMD, .BAT).
+
+<table>
+	<tr><th>Ligne</th><th>Effet</th></tr>
+	<tr><td><code>A &amp; B</code></td><td>exécute A, puis B</td></tr>
+	<tr><td><code>A &amp;&amp; B</code></td><td>exécute B seulement si A a réussi (code de retour 0)</td></tr>
+	<tr><td><code>A || B</code></td><td>exécute B seulement si A a échoué (code de retour différent de 0, ou commande introuvable)</td></tr>
+	<tr><td><code>^&amp;</code></td><td>un <code>&amp;</code> écrit tel quel (<code>ECHO a ^&amp; b</code> affiche « a &amp; b ») ; entre guillemets, <code>&amp;</code> et <code>|</code> ne séparent rien</td></tr>
+</table>
+
+Une commande interne qui ne fixe pas de code de retour (ECHO, CD, SET...) compte comme réussie. Les <code>%VARIABLE%</code> de chaque commande sont remplacées au moment où elle s'exécute, et <b>%ERRORLEVEL%</b> (quand aucune variable de ce nom n'existe) donne le code de retour du dernier programme : <code>MONPROG &amp; ECHO code %ERRORLEVEL%</code> affiche celui de MONPROG. Un tube garde sa place dans une commande : <code>ECHO p | FIND "p" &amp; ECHO fin</code> fonctionne. Entre les commandes enchaînées, CMD n'ajoute pas de ligne vide ; il n'en met qu'une à la fin, comme pour une commande seule.
+
+<b>Corrigé</b> : plusieurs programmes lançaient une commande dans une fenêtre OS/2 avec <code>CMD /C commande /C PAUSE</code>, pour garder la fenêtre ouverte à la fin. Or <code>/C</code> prend tout le reste de la ligne comme une seule commande : « /C PAUSE » devenait un paramètre de la commande, il n'y avait pas de pause et la fenêtre disparaissait aussitôt. Ces programmes passent maintenant par <code>&amp; PAUSE</code> : <a href="Programmes-Developer-Kit#pascal-developer-pasdevpas-et-dossier-developer-kit">Pascal Developer</a> (Exécuter d'un programme console), <a href="Programmes-Système#north-commander-appsncpas--gestionnaire-de-fichiers-à-deux-panneaux">North Commander</a> (commande lancée dans une fenêtre), <a href="Programmes-Developer-Kit#gw-basic-appsgwbasicpas">GW-BASIC</a> et Zero QBasic (<code>SHELL "commande"</code>), et PMREXX (<code>ADDRESS CMD</code>).
+
+Essayé dans OS2-Zero (QEMU, console série) : <code>echo un &amp; echo deux</code> affiche les deux lignes ; <code>nexiste &amp;&amp; echo OK || echo ECHEC</code> affiche « ECHEC » ; <code>echo x &amp;&amp; echo y</code> affiche les deux ; <code>nexiste &amp; echo code %ERRORLEVEL%</code> affiche « code 1 » ; <code>echo a ^&amp; b</code> affiche « a &amp; b » et <code>echo "x &amp; y"</code> garde les guillemets ; <code>cmd /C echo debut &amp; echo %ERRORLEVEL% &amp; echo fin</code> affiche les trois lignes.

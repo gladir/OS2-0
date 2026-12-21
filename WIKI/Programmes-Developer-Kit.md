@@ -69,6 +69,11 @@ Le bureau a maintenant un dossier <b>Developer Kit</b> qui contient <b>Pascal De
 
 Alt+F9 (réduire) et F10 (menu) sont des touches du système d'OS/2 : la compilation est sur F9 (le « Make » de Borland). Deux exemples sont copiés sur le CD-ROM : <b>BONJOUR.PAS</b> (fenêtre de PM) et <b>HELLO.PAS</b> (console).
 
+<b>Corrigé</b> : un programme console lancé par <b>Exécuter</b> (Ctrl+F9) disparaissait si vite qu'on croyait qu'il n'avait jamais été lancé. Pascal Developer demandait <code>CMD /C HELLO.EXE /C PAUSE</code>, mais <code>/C</code> prend tout le reste de la ligne comme une seule commande : « /C PAUSE » devenait un paramètre du programme et la fenêtre se fermait dès la fin du programme. Pascal Developer enchaîne maintenant les commandes avec <code>&amp;</code>, que CMD.EXE comprend (voir <a href="Commandes#commandes-enchaînées-de-cmdexe----et--nouveau">Commandes enchaînées de CMD.EXE</a>) : à la fin du programme, la fenêtre affiche « *** HELLO.EXE : programme terminé (code de retour 0) *** » avec le vrai code de retour (<code>Halt(n)</code> donne n), puis « Appuyez sur une touche pour fermer cette fenêtre... ». Une touche ferme la fenêtre et rend la main à Pascal Developer. Les paramètres d'exécution (menu Exécuter → Paramètres...) sont toujours passés au programme.
+
+<img width="640" height="480" alt="OS2-Zero : Pascal Developer, HELLO.EXE exécuté en console ; la fenêtre affiche la fin du programme et son code de retour, puis attend une touche" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_FIN.png" />
+
+
 ## Télécharger le code source d'OS2-Zero (GETSRC.PAS)
 
 
@@ -347,6 +352,8 @@ Le dossier <b>Developer Kit</b> contient <b>GW-BASIC</b> (GWBASIC.EXE, icône d'
 <img width="640" height="480" alt="OS2-Zero : dossier Developer Kit avec l'icône de GW-BASIC" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GWBASIC_DEVKIT.png" />
 
 Porter GW-BASIC a montré un défaut d'OS2PC : dans un <code>With</code>, un champ portant le nom d'une fonction prédéfinie (<code>Pos</code>, <code>Pred</code>, <code>Sin</code>...) était lu comme la fonction et non comme le champ (<code>With ForStk[I] Do CurrPos := Pos</code> donnait l'adresse de la routine POS, si bien que NEXT finissait en « Erreur de syntaxe »). Le champ masque maintenant la fonction, comme en Pascal. La même correction répare deux programmes déjà livrés : la fiche d'un employé de Sample Accounting (le champ SIN, numéro d'assurance sociale) et l'écriture des images compressées par Acrodoc (le champ Pred, prédicteur PNG d'un flux FlateDecode).
+
+<b>Corrigé</b> : <code>SHELL "commande"</code> ouvre une fenêtre OS/2 qui attend maintenant une touche à la fin (<code>CMD /C commande &amp; PAUSE</code>) ; avant, « /C PAUSE » était passé à la commande comme paramètre et la fenêtre se fermait aussitôt. Même correction dans Zero QBasic. Voir <a href="Commandes#commandes-enchaînées-de-cmdexe----et--nouveau">Commandes enchaînées de CMD.EXE</a>.
 
 ## Macro Assembler (MASM.PAS)
 

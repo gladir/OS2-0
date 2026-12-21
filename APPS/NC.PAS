@@ -3379,7 +3379,9 @@ Begin
   RunWindow := False;
   GoDir(PPath[Side]);
   Ci := Comspec;
-  SetArgs(Ci, '/C ' + Cmd + ' /C PAUSE');
+  { & PAUSE (commandes enchainees de CMD) : un second /C PAUSE devenait
+    un parametre de la commande et la fenetre se fermait aussitot }
+  SetArgs(Ci, '/C ' + Cmd + ' & PAUSE');
   S := KSes(4, Z(UpStr(Title)), 0);
   If S < 0 Then
   Begin

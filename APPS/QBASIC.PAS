@@ -8110,7 +8110,9 @@ Begin
    puis PAUSE) ; GW-BASIC continue sans attendre }
  Cmd:=GetEnv('COMSPEC');
  If Cmd=''Then Cmd:='C:\CMD.EXE';
- If C=''Then Args:='' Else Args:='/C '+C+' /C PAUSE';
+ { & PAUSE (commandes enchainees) : un second /C PAUSE devenait un
+   parametre de la commande et la fenetre se fermait aussitot }
+ If C=''Then Args:='' Else Args:='/C '+C+' & PAUSE';
  FillChar(Arg,SizeOf(Arg),0);
  For K:=1 to Length(Cmd)do Arg[K-1]:=Ord(Cmd[K]);
  For K:=1 to Length(Args)do Arg[Length(Cmd)+K]:=Ord(Args[K]);

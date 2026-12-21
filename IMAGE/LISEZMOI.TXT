@@ -6180,6 +6180,21 @@ CMD /K commande execute la commande, puis laisse l'invite ouverte (EXIT
 ferme la fenetre). Corrige : "Verifier maintenant..." de l'Explorateur
 (CMD /K CHKDSK X:) etait refuse par CMD.EXE.
 
+CMD.EXE : commandes enchainees &, && et || (nouveau)
+----------------------------------------------------
+Comme le CMD.EXE d'OS/2 : A & B execute A puis B ; A && B n'execute B
+que si A a reussi (code de retour 0) ; A || B n'execute B que si A a
+echoue. A l'invite, avec CMD /C ou /K et dans les fichiers .CMD/.BAT.
+^& ecrit un & tel quel ; entre guillemets, & et | ne separent rien.
+%ERRORLEVEL% donne le code de retour du dernier programme.
+Corrige : Pascal Developer lancait un programme console par
+"CMD /C prog /C PAUSE" ; /C PAUSE devenait un parametre du programme et
+la fenetre disparaissait aussitot, comme si le programme n'avait pas
+ete lance. La fenetre affiche maintenant "*** HELLO.EXE : programme
+termine (code de retour 0) ***" et attend une touche. Meme correction
+(& PAUSE) dans North Commander, GW-BASIC et Zero QBasic (SHELL) et
+PMREXX (ADDRESS CMD).
+
 GIT et SVN : parametre /? (nouveau)
 -----------------------------------
 git /? et svn /? affichent l'aide generale ; git clone /?, svn
