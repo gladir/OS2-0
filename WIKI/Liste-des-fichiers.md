@@ -328,7 +328,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/CUISINE.PAS</b></td>
-			<td>Cette application, Cuisiner (dossier Loisirs), est le livre de recettes de la section Cuisine de gladir.com : les 21 repas avec la vignette de leur photo, la sauce à spaghetti et la sauce aux champignons (quantités x½ à x4 recalculées, lien vers la minuterie), les 946 ingrédients (recherche en tapant, sans accents ni casse ; fiche en français, anglais, espagnol et latin), les six pages de l'annexe, les recettes personnelles (CUISINER.DAT : ajouter, modifier, supprimer), la liste d'épicerie (fichier .TXT), le convertisseur de mesures et la minuterie ; texte et vignettes dans le source, tramées en 16 couleurs.</td>
+			<td>Cette application, Cuisiner (dossier Loisirs), est le livre de recettes de la section Cuisine de gladir.com : les 21 repas avec la vignette de leur photo, la sauce à spaghetti et la sauce aux champignons (quantités x½ à x4 recalculées, lien vers la minuterie), les 946 ingrédients (recherche en tapant, sans accents ni casse ; fiche en français, anglais, espagnol et latin), les six pages de l'annexe, la recette du pâté à la viande (recette de l'auteur, sept photos des étapes, page 13), les recettes personnelles (CUISINER.DAT : ajouter, modifier, supprimer), la liste d'épicerie (fichier .TXT), le convertisseur de mesures et la minuterie ; texte et vignettes dans le source, tramées en 16 couleurs.</td>
 		</tr>
 		<tr>
 			<td><b>TCPCFG.PAS</b></td>
@@ -672,7 +672,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>TOOLS/MKCUISIN.PY</b></td>
-			<td>Outil hôte (nouveau) : écrit dans APPS/CUISINE.PAS (entre les lignes « Données : début » et « Données : fin ») le texte des pages de la section Cuisine de gladir.com et les vignettes de leurs photos (palette commune de 92 couleurs, un caractère par point) ; Python et Pillow, pas nécessaire à la construction.</td>
+			<td>Outil hôte (nouveau) : écrit dans APPS/CUISINE.PAS (entre les lignes « Données : début » et « Données : fin ») le texte des pages de la section Cuisine de gladir.com et les vignettes de leurs photos (palette commune de 92 couleurs, un caractère par point) ; la page du pâté à la viande y est intégrée (<code>EXTRA</code>) et ses six photos brutes sont recadrées par la table <code>PREP</code> ; Python et Pillow, pas nécessaire à la construction.</td>
 		</tr>
 		<tr>
 			<td><b>DLL/ISCII.PAS</b></td>

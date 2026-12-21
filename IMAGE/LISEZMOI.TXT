@@ -1841,7 +1841,26 @@ TOOLS\MKCUISIN.PY.
   - en 16 couleurs (SET PMRESOLUTION=640x480x4), les vignettes sont
     tramees dans les 16 couleurs du VGA ;
   - CUISINE [/PAGE:n] [/ING:texte] : ouvrir la page n (0 accueil a
-    10 outils) ou les ingredients avec une recherche.
+    10 outils, 13 pate a la viande) ou les ingredients avec une
+    recherche.
+
+Cuisiner : recette "Pate a la viande" (nouveau)
+-----------------------------------------------
+Troisieme recette detaillee de Cuisiner, une recette de l'auteur (elle
+n'est pas sur le site) : le pate a la viande, mets traditionnel
+quebecois du temps des Fetes (pate tendre et feuilletee, garniture de
+porc hache assaisonnee a la soupe a l'oignon). Sommaire : Les bases ->
+Pate a la viande ; aussi par l'accueil, Affichage -> Pate a la viande
+ou CUISINE /PAGE:13.
+  - cuisson : 45 minutes, four a 400 degres F (205 degres C) ;
+  - ingredients de la pate (farine, graisse vegetale ou saindoux, eau
+    froide, poudre a pate, sel) et de la garniture (porc hache, sachet
+    de preparation pour soupe a l'oignon), recalcules par Quantites ;
+  - trois etapes (pate, garniture, assemblage et cuisson) avec sept
+    photos de l'auteur (recadrees et reduites par TOOLS\MKCUISIN.PY),
+    lien "Minuterie : 45 min", conservation ;
+  - aussi dans la liste d'epicerie (section Recettes) et dans les
+    durees courantes de la minuterie.
 
 Science (dossier Science du bureau)
 -----------------------------------
