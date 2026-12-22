@@ -4,6 +4,7 @@ Le réseau d'OS2-Zero repose sur **TCPIP32.DLL** : pile TCP/IP (IP, ARP, ICMP, U
 
 - [Pilotes réseau d'AWS EC2 : ENA (Nitro) et Xen (netfront)](#pilotes-réseau-daws-ec2--ena-nitro-et-xen-netfront)
 - [Outils réseau : Configuration TCP/IP (TCPCFG.PAS)](#outils-réseau--configuration-tcpip-tcpcfgpas)
+- [TCPIP32 : refus (RST) d'un port fermé, la carte lue pendant les attentes (corrigé)](#tcpip32--refus-rst-dun-port-fermé-la-carte-lue-pendant-les-attentes-corrigé)
 
 ## Pilotes réseau d'AWS EC2 : ENA (Nitro) et Xen (netfront)
 
@@ -45,3 +46,14 @@ Essais dans QEMU : DHCP 10.0.2.15, puis adresse fixe 10.0.2.20 et un nom dans HO
 <img width="640" height="480" alt="OS2-Zero : Configuration TCP/IP, page État" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TCPCFG2.png" />
 <img width="640" height="480" alt="OS2-Zero : IPCONFIG /ALL et PING d'un nom du fichier HOSTS après le passage en adresse fixe" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TCPCFG3.png" />
 <img width="640" height="480" alt="OS2-Zero : Configuration TCP/IP, page Routage" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TCPCFG6.png" />
+
+## TCPIP32 : refus (RST) d'un port fermé, la carte lue pendant les attentes (corrigé)
+
+
+<b>Corrigé</b> : une connexion vers un port fermé d'OS2-Zero (par exemple le port 445 après avoir quitté ZeroSMB) restait sans réponse : le client attendait jusqu'à son délai au lieu d'être refusé. TCPIP32.DLL savait répondre RST, mais les pilotes sont scrutés (sans interruption) et les trames reçues n'étaient lues que lorsqu'un programme appelait la pile (NetPoll) ; sans programme réseau en marche, personne ne les lisait.
+<ul>
+	<li><b>Noyau</b> : nouvelle opération <code>KrnTaskCtl 150</code>, qui inscrit une routine de scrutation du réseau ; la boucle d'attente du noyau (<code>Idle</code>, quand une tâche attend) l'appelle au plus toutes les 20 ms, sans y entrer deux fois (<code>NetIdle</code>).</li>
+	<li><b>TCPIP32.DLL</b> : dès que l'interface est configurée avec une carte (premier usage du réseau), la DLL y inscrit <code>NetPoll</code>. Les DLL restent chargées : la pile répond ensuite tant que le système tourne, même quand plus aucun programme réseau n'est ouvert (RST d'un port fermé, réponses ARP, accusés de réception). NetPoll n'attend jamais (garde <code>InPoll</code> : la résolution ARP ne patiente pas pendant la lecture des trames).</li>
+	<li>Juste après le démarrage, tant qu'aucun programme n'a utilisé le réseau, TCPIP32 n'est pas chargée et rien ne répond, comme sous OS/2 quand TCP/IP n'est pas démarré.</li>
+</ul>
+Essais dans QEMU (e1000, ports 445 et 139 redirigés vers l'hôte) : avant, connexion depuis l'hôte vers un port fermé : délai dépassé (8 s) ; pendant un PING seulement, le refus arrivait. Après, une fois PING terminé et aucun programme réseau ouvert : refus en 0,02 s sur les deux ports.

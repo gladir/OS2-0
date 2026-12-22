@@ -182,6 +182,8 @@ Exemples (essais sous Linux) : configuration par défaut (un site, http et https
 	<li><b>essai</b> : un programme OS2PC fait <code>Val('2e9137')</code> suivi d'un FWAIT dans QEMU : EXCEPTION 10 avec l'ancien noyau, aucune avec le nouveau (régression <code>fpu.sh</code>).</li>
 </ul>
 
+<b>Corrigé (adresse IP inversée)</b> : <code>gethostid</code> de TCPIP32.DLL rend l'adresse dans l'ordre du réseau (premier octet en premier, comme le TCP/IP d'IBM), mais le Serveur Web la lisait comme si le premier octet était dans les bits de poids fort : le journal annonçait <code>15.2.0.10</code> au lieu de <code>10.0.2.15</code>, l'adresse servait à choisir le site quand <code>getsockname</code> échouait, et le certificat fait par <b>Nouveau certificat</b> recevait l'adresse IP inversée dans son extension subjectAltName. Les octets sont maintenant remis dans l'ordre à la lecture ; essai dans QEMU : <code>WEBSRV /START</code> écrit « démarrage (10.0.2.15, C:\WWW\WEBSRV.CFG) » dans WEBSRV.LOG.
+
 ## Outils réseau : Serveur Bureau à distance (APPS/RDPSRV.PAS)
 
 
@@ -234,6 +236,8 @@ Exemples (essais sous Linux) : compte <code>Administrator</code>, réglages par 
 
 <img width="640" height="480" alt="OS/2-0 : Serveur Bureau à distance, Aide → Architecture, page 1 : pile X.224, TLS, CredSSP, MCS/GCC, RDP, chemin rapide" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RDPSRV_ARCHITECTURE.png" />
 <img width="640" height="480" alt="OS/2-0 : Serveur Bureau à distance, Aide → Architecture, page 2 : connexion pas à pas (NLA) en treize étapes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RDPSRV_ARCHITECTURE_NLA.png" />
+
+<b>Corrigé (adresse IP)</b> : comme le Serveur Web, le Serveur Bureau à distance lisait l'adresse de <code>gethostid</code> à l'envers ; elle n'était pas encore affichée ni utilisée, et elle est maintenant remise dans l'ordre (premier octet dans les bits de poids fort, comme l'attendent IpStr et les certificats). SSHSRV, GAMESRV et ZeroSMB la lisaient déjà correctement.
 
 ## Outils réseau : Serveur SSH (APPS/SSHSRV.PAS)
 

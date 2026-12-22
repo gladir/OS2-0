@@ -3512,6 +3512,13 @@ l'installation d'UniPascal sous VirtualBox. La fonction strtod du noyau
 elle masque maintenant les exceptions x87 pendant son calcul (resultat
 infini, comme Free Pascal) et le noyau active CR0.NE.
 
+
+Corrige (adresse IP inversee) : gethostid de TCPIP32.DLL rend l'adresse
+dans l'ordre du reseau (comme le TCP/IP d'IBM) ; le Serveur Web la lisait
+a l'envers (journal "15.2.0.10" au lieu de "10.0.2.15", choix du site
+quand getsockname echoue, adresse IP du certificat fait par Nouveau
+certificat). Les octets sont maintenant remis dans l'ordre.
+
 Serveur Bureau a distance (RDPSRV.EXE, dossier Outils reseau)
 -------------------------------------------------------------
 Serveur RDP (port 3389) : le bureau d'OS/2-0 dans la Connexion Bureau a
@@ -3547,6 +3554,10 @@ C:\RDPSRV\SECURITE.TXT. Ligne de commande : RDPSRV /AUDIT.
 Aide -> Architecture : schemas techniques en trois pages (1. Couches :
 X.224, TLS, CredSSP, MCS/GCC, RDP, chemin rapide ; 2. Connexion : treize
 etapes de la NLA ; 3. Ecran : tuiles, RLE, entrees).
+
+
+Corrige : l'adresse de gethostid est remise dans l'ordre, comme dans le
+Serveur Web (elle n'etait pas encore affichee).
 
 Serveur SSH (SSHSRV.EXE, dossier Outils reseau)
 -----------------------------------------------
@@ -4372,6 +4383,14 @@ gethostbyname...). Commandes :
   NET USE             lecteurs reseau (voir ci-dessous)
 QEMU : -nic user,model=e1000 (ou pcnet).
 
+
+Corrige (refus d'un port ferme) : une connexion vers un port ferme
+attendait sans fin quand aucun programme reseau ne tournait, car les
+trames n'etaient lues que lorsqu'un programme appelait TCPIP32. La DLL
+inscrit maintenant sa lecture des trames aupres du noyau (KrnTaskCtl 150),
+qui l'appelle pendant ses attentes (au plus toutes les 20 ms) : apres le
+premier usage du reseau, un port ferme est refuse (RST) tout de suite.
+
 Lecteurs reseau (SMB.IFS, NET USE, Explorateur OS2-Zero)
 --------------------------------------------------------
 Un dossier partage d'un serveur Windows (Windows Server 2019, 2016,
@@ -4534,6 +4553,15 @@ valeurs lues dans le systeme sont affichees. Fichier - Enregistrer le
 rapport ecrit le tout dans un fichier texte (C:\SYSINFO.TXT, ou
 D:\SYSINFO.TXT quand C: est le CD-ROM). F5 actualise. SYSINFO /TEST ecrit
 le rapport sur COM1 ; SYSINFO /CAT:n ouvre la categorie n (0 a 7).
+
+
+Corrige (programme PM lance d'une session plein ecran) : taper le nom
+d'un programme de Presentation Manager (ex. ARCHITEC) dans l'Invite de
+commandes OS/2 plein ecran laissait un ecran vert uni (mode texte garde
+pendant que PM dessinait) et Ctrl+Echap n'y changeait rien. PMWIN reprend
+maintenant l'ecran graphique quand le programme ramene la session de PM
+au premier plan ; le quitter ramene au bureau, et la Liste des fenetres
+ramene a l'invite plein ecran.
 
 Sessions DOS (machine virtuelle 8086)
 -------------------------------------

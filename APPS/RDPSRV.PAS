@@ -362,7 +362,12 @@ Function PNetInit : Boolean;
 Begin
   {$IFDEF OS2PC}
   PNetInit := Sock_Init = 0;
+  { gethostid rend l'adresse dans l'ordre du reseau (premier octet en
+    premier, comme le TCP/IP d'OS/2) : IpStr et les certificats veulent
+    le premier octet dans les bits 24 a 31 }
   MyIpAddr := SockHostId;
+  MyIpAddr := ((MyIpAddr And 255) Shl 24) Or (((MyIpAddr Shr 8) And 255) Shl 16) Or
+              (((MyIpAddr Shr 16) And 255) Shl 8) Or ((MyIpAddr Shr 24) And 255);
   {$ELSE}
   PNetInit := True;
   MyIpAddr := $7F000001;
