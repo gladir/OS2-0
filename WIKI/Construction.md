@@ -44,6 +44,7 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : fonction String qui sort tard par Exit (corrigé)](#os2pc--fonction-string-qui-sort-tard-par-exit-corrigé)
 - [OS2PC : Chr(0) en chaîne et Insert d'un caractère (corrigé)](#os2pc--chr0-en-chaîne-et-insert-dun-caractère-corrigé)
 - [OS2PC : fichier d'inclusion introuvable, compilation sans fin (corrigé)](#os2pc--fichier-dinclusion-introuvable-compilation-sans-fin-corrigé)
+- [OS2PC : valeur réelle perdue dans A + F(x) (corrigé)](#os2pc--valeur-réelle-perdue-dans-a--fx-corrigé)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -204,6 +205,22 @@ Maintenant :
 Essais : OS2PC hôte sous Linux (fichier absent, fichier qui s'inclut lui-même, inclusion normale dans le même répertoire et dans un sous-répertoire), puis dans OS2-Zero (QEMU) avec OS2PC.EXE recompilé : Pascal Developer, F9 sur <code>C:\ATARIST\SERPENT.PAS</code>, s'arrête aussitôt avec une seule erreur.
 
 <img width="640" height="480" alt="Pascal Developer : la compilation de SERPENT.PAS s'arrête sur le $I d'un fichier introuvable (une seule erreur)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_INCLUDE.png" />
+
+## OS2PC : valeur réelle perdue dans A + F(x) (corrigé)
+
+<b>Corrigé.</b> Dans une expression réelle comme <code>A + F(x)</code>, OS2PC gardait la valeur de gauche (<code>A</code>) dans le registre ST(0) du coprocesseur x87 pendant qu'il calculait la droite. Si la fonction <code>F</code> employait elle-même les 8 registres de la pile x87 (expression imbriquée, autre appel...), la valeur de gauche était écrasée et le résultat devenait faux, sans aucun message. Exemples : <code>L := L + EllPathLength(...)</code> donnait à Cartographium un périmètre ellipsoïdal de la Tunisie de 77,8 km au lieu de 2 357,8 km ; <code>A * Sqrt(B - N * Qq(...))</code> faussait la projection d'Albers. CARTPROC contournait ces cas par des variables intermédiaires ; d'autres programmes pouvaient avoir le même défaut.
+
+Maintenant, quand l'opérande de droite d'un opérateur réel (<code>+ - * /</code> et comparaisons) contient un appel de fonction ou de méthode, la valeur de gauche est mise de côté sur la pile du processeur, sur 80 bits (<code>FSTP TBYTE PTR</code>, donc sans perte de précision), pendant le calcul de la droite, puis rechargée sous le résultat de droite. La fonction appelée trouve une pile x87 vide. Une droite sans appel (variable, constante, fonction en ligne comme <code>Sqrt</code>, <code>Sin</code>, <code>Abs</code>, <code>Round</code>, conversion de type) ne change pas : le code produit reste le même. Le choix est prudent : un identificateur suivi d'une parenthèse qui n'est pas une fonction en ligne, une fonction sans paramètre, ou un champ qui porte le nom d'une méthode compte comme un appel (fonction <code>RightHasCall</code> de <code>TOOLS/OS2PC.PAS</code>, appelée par <code>ParseExprPrec</code>).
+
+Essais dans OS2-Zero (QEMU), avec un petit programme dont la fonction remplit les 8 registres x87 :
+<table>
+	<tr><th>Expression</th><th>Attendu</th><th>Ancien OS2PC</th><th>OS2PC corrigé</th></tr>
+	<tr><td><code>A + F(5)</code></td><td>105</td><td>35</td><td>105</td></tr>
+	<tr><td><code>2.0 * Sqrt(A - 3.0 * F(2))</code></td><td>19,391</td><td>NaN</td><td>19,391</td></tr>
+	<tr><td><code>L := L + F(i)</code> (10 tours)</td><td>55</td><td>120</td><td>55</td></tr>
+	<tr><td><code>A - F(1) * F(3) + F(4) / F(2)</code></td><td>99</td><td>11</td><td>99</td></tr>
+</table>
+Pas de recul ailleurs : la Calculatrice (<code>CALC /TEST</code>) réussit ses 101 essais, et les périmètres et superficies ellipsoïdaux des 30 polygones de <code>AFRIQU01.GJS</code> calculés par <code>CARTPROC run native:exportaddgeometrycolumns --CALC_METHOD=2</code> sont identiques avant et après. Tous les programmes d'OS2-Zero sont recompilés avec le compilateur corrigé à la construction suivante.
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 

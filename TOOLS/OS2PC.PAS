@@ -25690,6 +25690,103 @@ Begin
   End;
 End;
 
+{ ------------------------------------------------------------ }
+{ RightHasCall : l operande droit d un operateur binaire (de   }
+{ EP jusqu au prochain operateur de priorite <= Prec, au       }
+{ niveau 0 des parentheses) contient-il un appel de routine ?  }
+{ Sert a l operateur reel : la gauche reste dans ST(0) pendant }
+{ le calcul de la droite ; une fonction appelee peut employer  }
+{ les 8 registres x87 et l ecraser (A + F(x) faux : perimetre  }
+{ ellipsoidal de CARTPROC). Prudent : un identificateur suivi  }
+{ de ( (sauf les fonctions en ligne de la liste), une fonction }
+{ sans parametre, un champ ou une methode qui porte le nom     }
+{ d une routine comptent comme appel.                          }
+{ ------------------------------------------------------------ }
+
+Function RightHasCall(Prec : LongInt) : Boolean;
+Var
+  I, Depth, K, J : LongInt;
+  Up, Op : TString;
+  Operand : Boolean;
+Begin
+  RightHasCall := False;
+  I := EP; Depth := 0; Operand := False;
+  While I < EPEnd Do
+  Begin
+    If TokenPool^[I]^.Kind = TK_PUNCT Then
+    Begin
+      Up := TokenPool^[I]^.Val;
+      If (Up = '(') Or (Up = '[') Then Begin Inc(Depth); Operand := False; End
+      Else If (Up = ')') Or (Up = ']') Then
+      Begin
+        If Depth = 0 Then Exit;          { fin de l expression englobante }
+        Dec(Depth); Operand := True;
+      End
+      Else If (Up = ',') Or (Up = ';') Or (Up = '..') Then
+      Begin
+        If Depth = 0 Then Exit;
+        Operand := False;
+      End
+      Else If Up = '^' Then Operand := True
+      Else Operand := False;            { . et autres }
+    End
+    Else If (TokenPool^[I]^.Kind = TK_OP) Or (TokenPool^[I]^.Kind = TK_KEYWORD) Then
+    Begin
+      Op := StrUpperCase(TokenPool^[I]^.Val);
+      { operateur binaire de priorite <= Prec au niveau 0 : fin de la droite
+        (un + ou - qui suit un operateur est unaire) }
+      If (Depth = 0) And Operand And (BinOpPrec(Op) > 0) And (BinOpPrec(Op) <= Prec) Then Exit;
+      If (Op = 'THEN') Or (Op = 'DO') Or (Op = 'OF') Or (Op = 'TO') Or (Op = 'DOWNTO') Or
+         (Op = 'ELSE') Or (Op = 'END') Or (Op = 'UNTIL') Or (Op = ':=') Then
+        If Depth = 0 Then Exit;
+      Operand := False;
+    End
+    Else If TokenPool^[I]^.Kind = TK_IDENT Then
+    Begin
+      Up := StrUpperCase(TokenPool^[I]^.Val);
+      If (I + 1 < EPEnd) And TokIsP(I + 1, '(') Then
+      Begin
+        { fonctions en ligne qui n emploient que 2 ou 3 registres x87 }
+        If Not ((Up = 'SQRT') Or (Up = 'SQR') Or (Up = 'ABS') Or (Up = 'SIN') Or
+                (Up = 'COS') Or (Up = 'ARCTAN') Or (Up = 'LN') Or (Up = 'EXP') Or
+                (Up = 'ROUND') Or (Up = 'TRUNC') Or (Up = 'INT') Or (Up = 'FRAC') Or
+                (Up = 'ORD') Or (Up = 'CHR') Or (Up = 'ODD') Or (Up = 'HI') Or
+                (Up = 'LO') Or (Up = 'LENGTH') Or (Up = 'SIZEOF') Or (Up = 'PRED') Or
+                (Up = 'SUCC') Or (Up = 'REAL') Or (Up = 'DOUBLE') Or (Up = 'SINGLE') Or
+                (Up = 'EXTENDED') Or (Up = 'LONGINT') Or (Up = 'INTEGER') Or
+                (Up = 'WORD') Or (Up = 'BYTE') Or (Up = 'CARDINAL') Or (Up = 'INT64')) Then
+        Begin
+          RightHasCall := True; Exit;
+        End;
+      End
+      Else If (I > EP) And TokIsP(I - 1, '.') Then
+      Begin
+        { champ ou methode sans parametre : une routine de ce nom ? }
+        For J := SymCount - 1 DownTo 0 Do
+          If (SymTab^[J]^.Kind In [SK_FUNC, SK_METHOD]) And
+             ((SymTab^[J]^.Name = Up) Or
+              ((Length(SymTab^[J]^.Name) > Length(Up)) And
+               (Copy(SymTab^[J]^.Name, Length(SymTab^[J]^.Name) - Length(Up), Length(Up) + 1) = '.' + Up))) Then
+          Begin
+            RightHasCall := True; Exit;
+          End;
+      End
+      Else
+      Begin
+        K := SymFind(Up);
+        If (K >= 0) And (SymTab^[K]^.Kind In [SK_FUNC, SK_METHOD]) Then
+        Begin
+          RightHasCall := True; Exit;
+        End;
+      End;
+      Operand := True;
+    End
+    Else
+      Operand := True;                  { nombre, chaine, caractere }
+    Inc(I);
+  End;
+End;
+
 Procedure ParseExprPrec(PI : LongInt; MinPrec : LongInt);
 Var
   Op       : TString;
@@ -25704,6 +25801,7 @@ Var
   Left64, Uns : Boolean;
   LeftWide : Boolean;
   RightT   : LongInt;
+  LeftSpill : Boolean;
 Begin
   ParseUnary(PI);
 
@@ -26028,7 +26126,25 @@ Begin
       Wide64Pend := False;
     End;
 
+    { gauche reelle et droite qui appelle une routine : sauver la gauche
+      (80 bits, sans perte) sur la pile du processeur pendant l appel,
+      sinon la fonction appelee peut l ecraser dans la pile x87 }
+    LeftSpill := LeftReal And (Opts.DestTarget <> DEST_CRAY1) And RightHasCall(Prec);
+    If LeftSpill Then
+    Begin
+      EmitInstr('SUB ESP,12');
+      EmitInstr('FSTP TBYTE PTR [ESP]');
+    End;
+
     ParseExprPrec(PI, Prec + 1);
+
+    If LeftSpill Then
+    Begin
+      { recharger la gauche sous la droite : ST(0) = droite, ST(1) = gauche }
+      EmitInstr('FLD TBYTE PTR [ESP]');
+      EmitInstr('LEA ESP,[ESP+12]');    { LEA : EAX/EDX et indicateurs intacts }
+      If TypeIsReal(LastVarTypeIdx) Then EmitInstr('FXCH');
+    End;
 
     If LeftWide Then
     Begin

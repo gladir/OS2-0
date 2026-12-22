@@ -6288,6 +6288,18 @@ introuvable : GEMCONST.PAS". Une inclusion recursive (un fichier qui
 s'inclut lui-meme) et plus de 8 niveaux d'inclusion sont aussi des
 erreurs.
 
+OS2PC : valeur reelle perdue dans A + F(x) (corrige)
+----------------------------------------------------
+Dans une expression reelle comme A + F(x), OS2PC gardait A dans la pile
+du coprocesseur x87 pendant l'appel de F ; si F employait les 8
+registres, A etait ecrasee et le resultat faux sans message (perimetre
+ellipsoidal de la Tunisie de 77,8 km au lieu de 2 357,8 km dans
+Cartographium). Quand la droite d'un operateur reel contient un appel
+de fonction, la gauche est maintenant mise de cote sur 80 bits (sans
+perte) pendant l'appel, puis rechargee. Le code des expressions sans
+appel ne change pas. Essai dans OS2-Zero : A + F(5) donne 105 (35
+avec l'ancien compilateur).
+
 Cadre de Bloc (CADBLOC.EXE ; source APPS\CADBLOC.PAS)
 -----------------------------------------------------
 
