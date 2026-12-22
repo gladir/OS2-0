@@ -207,6 +207,9 @@ DB5D6D	Malmjeger
 A42411	Godterispiser
 0FF037	Matlaging
 55D5BE	Bryllup
+F8B141	Klosseramme
+F8FD71	Geigerteller
+C05251	Nødssituasjon
 CF18F1	Mørk cyan
 847939	DOS fullskjerm
 427EE5	Dam

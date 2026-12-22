@@ -1,0 +1,70 @@
+<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>
+<qgis projectname="Carte de l'océan Arctique (projection polaire stéréographique)" version="3.34.0-Pascal">
+  <title>Carte de l'océan Arctique (projection polaire stéréographique)</title>
+  <projectCrs>
+    <spatialrefsys><authid>EPSG:3995</authid></spatialrefsys>
+  </projectCrs>
+  <layer-tree-group>
+    <layer-tree-layer id="VILLES_1" name="Villes" source="./ARCTIQ06.GJS" providerKey="ogr" checked="Qt::Checked" expanded="1"/>
+    <layer-tree-layer id="GRILLE__60__70_ET_80_N__MERIDIENS_30_DEGRES__2" name="Grille (60, 70 et 80 N, meridiens 30 degres)" source="./ARCTIQ02.GJS" providerKey="ogr" checked="Qt::Checked" expanded="1"/>
+    <layer-tree-layer id="LACS_3" name="Lacs" source="./ARCTIQ03.GJS" providerKey="ogr" checked="Qt::Checked" expanded="1"/>
+    <layer-tree-layer id="PAYS_4" name="Pays" source="./ARCTIQ05.GJS" providerKey="ogr" checked="Qt::Checked" expanded="1"/>
+    <layer-tree-layer id="MERS_ET_DETROITS_5" name="Mers et detroits" source="./ARCTIQ04.GJS" providerKey="ogr" checked="Qt::Checked" expanded="1"/>
+    <layer-tree-layer id="OCEAN_ARCTIQUE_6" name="Ocean Arctique" source="./ARCTIQ01.GJS" providerKey="ogr" checked="Qt::Checked" expanded="1"/>
+  </layer-tree-group>
+  <mapcanvas name="theMapCanvas">
+    <units>0</units>
+    <extent><xmin>-4272687</xmin><ymin>-4272687</ymin><xmax>4272687</xmax><ymax>4272687</ymax></extent>
+    <destinationsrs><spatialrefsys><authid>EPSG:3995</authid></spatialrefsys></destinationsrs>
+  </mapcanvas>
+  <projectlayers>
+    <maplayer type="vector" geometry="Point">
+      <id>VILLES_1</id>
+      <datasource>./ARCTIQ06.GJS</datasource>
+      <layername>Villes</layername>
+      <srs><spatialrefsys><authid>EPSG:4326</authid></spatialrefsys></srs>
+      <provider encoding="UTF-8">ogr</provider>
+      <customproperties><Option type="Map"><Option name="pascal_color" value="12" type="QString"/></Option></customproperties>
+    </maplayer>
+    <maplayer type="vector" geometry="Line">
+      <id>GRILLE__60__70_ET_80_N__MERIDIENS_30_DEGRES__2</id>
+      <datasource>./ARCTIQ02.GJS</datasource>
+      <layername>Grille (60, 70 et 80 N, meridiens 30 degres)</layername>
+      <srs><spatialrefsys><authid>EPSG:4326</authid></spatialrefsys></srs>
+      <provider encoding="UTF-8">ogr</provider>
+      <customproperties><Option type="Map"><Option name="pascal_color" value="8" type="QString"/></Option></customproperties>
+    </maplayer>
+    <maplayer type="vector" geometry="Polygon">
+      <id>LACS_3</id>
+      <datasource>./ARCTIQ03.GJS</datasource>
+      <layername>Lacs</layername>
+      <srs><spatialrefsys><authid>EPSG:4326</authid></spatialrefsys></srs>
+      <provider encoding="UTF-8">ogr</provider>
+      <customproperties><Option type="Map"><Option name="pascal_color" value="11" type="QString"/></Option></customproperties>
+    </maplayer>
+    <maplayer type="vector" geometry="Polygon">
+      <id>PAYS_4</id>
+      <datasource>./ARCTIQ05.GJS</datasource>
+      <layername>Pays</layername>
+      <srs><spatialrefsys><authid>EPSG:4326</authid></spatialrefsys></srs>
+      <provider encoding="UTF-8">ogr</provider>
+      <customproperties><Option type="Map"><Option name="pascal_color" value="10" type="QString"/></Option></customproperties>
+    </maplayer>
+    <maplayer type="vector" geometry="Polygon">
+      <id>MERS_ET_DETROITS_5</id>
+      <datasource>./ARCTIQ04.GJS</datasource>
+      <layername>Mers et detroits</layername>
+      <srs><spatialrefsys><authid>EPSG:4326</authid></spatialrefsys></srs>
+      <provider encoding="UTF-8">ogr</provider>
+      <customproperties><Option type="Map"><Option name="pascal_color" value="11" type="QString"/></Option></customproperties>
+    </maplayer>
+    <maplayer type="vector" geometry="Polygon">
+      <id>OCEAN_ARCTIQUE_6</id>
+      <datasource>./ARCTIQ01.GJS</datasource>
+      <layername>Ocean Arctique</layername>
+      <srs><spatialrefsys><authid>EPSG:4326</authid></spatialrefsys></srs>
+      <provider encoding="UTF-8">ogr</provider>
+      <customproperties><Option type="Map"><Option name="pascal_color" value="11" type="QString"/></Option></customproperties>
+    </maplayer>
+  </projectlayers>
+</qgis>

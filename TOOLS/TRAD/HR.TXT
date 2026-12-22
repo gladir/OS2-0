@@ -209,6 +209,9 @@ DB5D6D	Lovac na žile
 A42411	Izjelica slatkiša
 0FF037	Kuhanje
 55D5BE	Vjenčanje
+F8B141	Okvir kockica
+F8FD71	Geigerov brojač
+C05251	Hitni slučajevi
 296DA9	Cijan
 CF18F1	Tamnocijan
 847939	DOS preko cijelog zaslona

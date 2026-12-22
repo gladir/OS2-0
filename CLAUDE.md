@@ -186,11 +186,11 @@ W=/chemin/de/travail bash KERNEL/BUILD.sh
    Multimédia, Réseau...).
 4. `PMSHELL.PAS` : l'objet dans le bon dossier (`VK_SYS`, `VK_GAMES`,
    `VK_PRODUCT`, `VK_NETTOOLS`, `VK_DEVKIT`, `VK_MM`, `VK_LEISURE`,
-   `VK_SCIENCE`, `VK_TECHNO`, `VK_AITOOLS`...), affiché seulement si
+   `VK_SCIENCE`, `VK_TECHNO`, `VK_AITOOLS`, `VK_URGENCE`...), affiché seulement si
    `FileExists('C:\NOM.EXE')`, avec une
    icône dessinée (constante `IC_*` + son dessin dans la procédure des icônes).
    Dossiers du bureau : Système OS2-Zero, Productivité, Jeux, Multimédia,
-   Loisirs, Science, Technologie, Developer Kit, Outils réseau, Outils IA.
+   Loisirs, Urgence, Science, Technologie, Developer Kit, Outils réseau, Outils IA.
 5. `WIKI/` : une ligne dans le tableau de `Liste-des-fichiers.md`, une section
    avec des captures dans la page du dossier du bureau (`Programmes-Jeux.md`,
    `Programmes-Productivité.md`...) ou de la partie du système concernée

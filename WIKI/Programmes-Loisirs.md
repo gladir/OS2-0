@@ -12,6 +12,7 @@ Le dossier **Loisirs** du bureau regroupe des applications de divertissement et 
 - [Loisirs : Cuisiner (APPS/CUISINE.PAS)](#loisirs--cuisiner-appscuisinepas)
   - [Nouveau : la recette « Pâté à la viande »](#nouveau--la-recette--pâté-à-la-viande-)
 - [Loisirs : Mariage (APPS/MARIAGE.PAS)](#loisirs--mariage-appsmariagepas)
+- [Loisirs : Cadre de Bloc (APPS/CADBLOC.PAS)](#loisirs--cadre-de-bloc-appscadblocpas)
 
 ## Loisirs : Astromancie (APPS/ASTROMAN.PAS) et Onirologie (APPS/REVES.PAS)
 
@@ -425,3 +426,55 @@ En <b>16 couleurs</b> (<code>SET PMRESOLUTION=640x480x4</code>), la fenêtre n'u
 Essai dans QEMU (640 × 480, couleurs directes et 16 couleurs) : <code>/TEST</code> (23 essais réussis), toutes les pages, la promenade dans les étapes au clavier et à la souris, le changement de statut (Espace, boutons, menu Étape ; pastille du sommaire, fraction de la période et progression mises à jour), la fiche d'une étape, une étape ajoutée puis supprimée, un invité et une dépense ajoutés, les cinq modèles et les trois cartes du faire-part, le changement de type de cérémonie, le placement des invités, Enregistrer sous puis relance du programme (plan relu), Exporter le plan (D:\PLAN.TXT), la demande d'enregistrement en quittant et le lancement par l'objet du dossier Loisirs (nouveau plan de 94 étapes). Les boîtes des prestataires, de la lune de miel et de la musique, Copier la page et Exporter le faire-part n'ont pas été essayés.
 
 <img width="640" height="480" alt="Le dossier Loisirs du bureau avec Mariage (icône de deux alliances)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MARIAGE_LOISIRS.png" />
+
+## Loisirs : Cadre de Bloc (APPS/CADBLOC.PAS)
+
+
+<b>Cadre de Bloc</b> (CADBLOC.EXE, icône de briques de construction) est un logiciel de conception assistée par ordinateur pour <b>assembler des briques de construction en 3D</b>. C'est le portage sur Presentation Manager de <code>LEOCAD.PAS</code> du dépôt <b>CloneDRAW</b>, renommé Cadre de Bloc et rangé dans le dossier <b>Loisirs</b>. Tout le modeleur de la version d'origine est gardé ; seule l'interface (barre de menus, boîtes de dialogue) devient celle d'OS/2 Warp 3. Le programme tient dans un seul fichier source d'environ 10 700 lignes.
+
+<img width="640" height="480" alt="OS2-Zero : Cadre de Bloc, la maison d'exemple en perspective avec le panneau des pièces et la palette de couleurs" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CADBLOC.png" />
+
+<ul>
+	<li><b>La fenêtre</b> a la barre de menus d'OS/2 : <b>Fichier</b>, <b>Édition</b>, <b>Affichage</b>, <b>Pièce</b>, <b>Transformer</b>, <b>Étapes</b>, <b>Sous-modèles</b>, <b>Caméra</b>, <b>Aide</b>, avec mnémoniques, raccourcis, coches et articles grisés. Les boîtes de dialogue sont les boîtes grises de PM : messages, saisie, listes, choix d'un fichier (répertoires, lecteurs, type), préférences, raccourcis clavier, pièces utilisées, aide, À propos. La barre d'outils, les onglets des sous-modèles, les vues 3D, le panneau de droite et la barre d'état sont dessinés dans une image en mémoire recopiée par <code>GpiDrawBits</code>.</li>
+	<li><b>Fichiers LDraw</b> : lecture et écriture des modèles <b>.LDR</b> et <b>.MPD</b> (sous-modèles <code>0 FILE</code>), lecture des pièces <b>.DAT</b> (lignes de types 1 à 5, BFC, lignes optionnelles, couleurs directes <code>0x2RRGGBB</code>, catégories et mots clefs), méta-commandes de groupes, caméras, pièces cachées et verrouillées ; couleurs de <code>LDCONFIG.LDR</code> (chrome, perle, métal, caoutchouc, translucides). Un .DAT peut s'ouvrir comme modèle.</li>
+	<li><b>Rendu 3D logiciel</b> : perspective ou orthogonal, ombrage à deux lumières, arêtes, élimination des faces cachées (BFC), grille, tenons complets, simples ou aucun, mode filaire, <b>une ou quatre vues</b> (dessus, face, côté et perspective).</li>
+	<li><b>Édition</b> : sélection (cadre, mode ajout), groupes, verrouillage, insertion avec <b>aimantation sur le réseau de tenons</b>, déplacement et rotation par poignées, alignement, répartition, miroir, tableau, transformation numérique, pivot, couper, copier, coller, annuler et rétablir (12 niveaux), <b>étapes de montage</b> (<code>0 STEP</code>), sous-modèles en onglets, plusieurs documents ouverts.</li>
+	<li><b>Panneaux</b> : <b>Pièces</b> (catégories, recherche, miniatures), <b>Propriétés</b> (position, rotation, couleur, étapes, matrice : champs modifiables), <b>Chronologie</b> (étapes et pièces de chacune), palette des couleurs LDraw.</li>
+	<li><b>Caméras</b> nommées, champ de vision, <b>animation</b> (images clefs, lecture des étapes, GIF animé).</li>
+	<li><b>Exports</b> : image PNG, BMP ou GIF (rendu de qualité : tampon de profondeur, translucidité, ombres, anticrénelage), instructions de montage en HTML par étape, POV-Ray, Wavefront OBJ, 3D Studio, XML d'inventaire BrickLink (export et import), liste des pièces.</li>
+	<li><b>Bibliothèque et exemples</b> : un sous-ensemble de pièces (index <code>PARTS.LST</code>), <code>LDCONFIG.LDR</code> et des plans de montage (maison, voiture à sous-modèles, pont, escalier, pyramide, tour...) sont dans <code>C:\CADBLOC</code> (<code>D:\CADBLOC</code> sur le CD en direct) ; lancé sans fichier, le programme s'y place. Les pièces sont aussi cherchées dans le répertoire du modèle ouvert, puis dans une bibliothèque LDraw complète désignée par la variable <code>LDRAWDIR</code>.</li>
+	<li><b>Réglages</b> : préférences (<code>CADBLOC.INI</code>), raccourcis clavier modifiables (<code>CADBLOC.KEY</code>), sauvegarde automatique avec récupération (<code>CADBLOC.AUT</code>) ; sur un CD-ROM, ces fichiers vont dans <code>D:\</code>.</li>
+	<li><b>Ligne de commande</b> : <code>CADBLOC [fichier.LDR|fichier.MPD|fichier.DAT]</code> ; <code>CADBLOC /TEST</code> fait des essais automatiques sans fenêtre (résultats sur COM1).</li>
+</ul>
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CADBLOC_MENU.png" width="400" alt="Cadre de Bloc : le menu Fichier"><br><i>Menu Fichier : ouvrir, enregistrer, exports, pièces utilisées</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CADBLOC_4VUES.png" width="400" alt="Cadre de Bloc : quatre vues"><br><i>Quatre vues : dessus, perspective, face et côté</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CADBLOC_PIECES.png" width="400" alt="Cadre de Bloc : insertion d'une pièce"><br><i>Panneau Pièces : insertion avec aimantation sur les tenons</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CADBLOC_PROPRIETES.png" width="400" alt="Cadre de Bloc : panneau Propriétés"><br><i>Panneau Propriétés : position, rotation, couleur, étapes</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CADBLOC_ETAPES.png" width="400" alt="Cadre de Bloc : chronologie des étapes"><br><i>Chronologie : les étapes de montage et leurs pièces</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CADBLOC_VOITURE.png" width="400" alt="Cadre de Bloc : voiture à sous-modèles"><br><i>Voiture (.MPD) : le modèle principal</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CADBLOC_SOUSMODELE.png" width="400" alt="Cadre de Bloc : sous-modèle roue"><br><i>Onglet du sous-modèle : la roue</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CADBLOC_PONT.png" width="400" alt="Cadre de Bloc : le pont"><br><i>Le plan du pont</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CADBLOC_OUVRIR.png" width="400" alt="Cadre de Bloc : ouvrir un modèle"><br><i>Boîte Ouvrir un modèle de PM (C:\CADBLOC)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CADBLOC_PREFERENCES.png" width="400" alt="Cadre de Bloc : préférences"><br><i>Préférences : grille, axes, tenons, fond, sauvegarde automatique</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CADBLOC_FOND.png" width="400" alt="Cadre de Bloc : fond noir"><br><i>Fond noir choisi dans les préférences</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CADBLOC_FENETRE.png" width="400" alt="Cadre de Bloc : fenêtre réduite sur le bureau"><br><i>Fenêtre redimensionnée sur le bureau</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CADBLOC_APROPOS.png" width="400" alt="Cadre de Bloc : À propos"><br><i>À propos de Cadre de Bloc</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LOISIRS_CADBLOC.png" width="400" alt="Le dossier Loisirs avec Cadre de Bloc"><br><i>Le dossier Loisirs du bureau : objet Cadre de Bloc</i></td>
+	</tr>
+</table>
+

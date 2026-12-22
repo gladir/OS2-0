@@ -139,7 +139,7 @@ Const
   MinFree = 4096;
   { etapes du transfert }
   CS_LIST = 0; CS_FILE = 1; CS_DIRS = 2; CS_BOOT = 3; CS_MBR = 4; CS_END = 5;
-  MaxFiles = 2048;            { fichiers du CD-ROM, racine et repertoires des exemples (plus de 200 depuis 2026 : WEBSRV.EXE et les suivants manquaient ; plus de 1024 ensuite : les derniers exemples manquaient) }
+  MaxFiles = 4096;            { fichiers du CD-ROM, racine et repertoires des exemples (plus de 200 depuis 2026 : WEBSRV.EXE et les suivants manquaient ; plus de 1024 ensuite : les derniers exemples manquaient ; 4096 depuis les pieces de Cadre de Bloc, C:\CADBLOC) }
   ChunkSize = 32768;
 
   { secteur d'amorce principal : code de KERNEL/HDBOOT.ASM (446 octets) }
@@ -8747,6 +8747,9 @@ Begin
           (U = 'CUISINE.EXE') Or
           { Mariage (planification d'un mariage, dossier Loisirs) }
           (U = 'MARIAGE.EXE') Or
+          { Cadre de Bloc (portage de LEOCAD.PAS du depot CloneDRAW, dossier
+            Loisirs) ; ses pieces et plans sont dans C:\CADBLOC }
+          (U = 'CADBLOC.EXE') Or
           { Test de conduite (simulateur de conduite, dossier Loisirs) }
           (U = 'VOITURE.EXE') Or
           { Flight (simulateur de vol du depot AVIONIX, dossier Loisirs) et
@@ -8824,6 +8827,10 @@ Begin
             METEOPOLIS) et ses echantillons (C:\STORMVW), Statistiques de
             temperature (TEMP.PAS, donnees dans l'executable) }
           (U = 'STORMVW.EXE') Or (U = 'TEMP.EXE') Or (U = 'QC_ASC.LST') Or
+          { dossier Science : Cartographium (QGIS.PAS de GEO-COMMANDER) et son
+            moteur de traitement (QGIS_PROCESS.PAS) ; les cartes d'exemple
+            sont dans C:\CARTOGRA (repertoire d'exemples, toujours copie) }
+          (U = 'CARTOGRA.EXE') Or (U = 'CARTPROC.EXE') Or
           ((Copy(U, 1, 3) = 'QC_') And (Copy(U, Length(U) - 3, 4) = '.ASC')) Or
           (U = 'OKLAHOMA.SVR') Or (U = 'KTLX.SVR') Or (U = 'TEXAS.SVR') Or (U = 'FLORIDE.SVR') Or
           (U = 'GRDLACS.SVR') Or (U = 'QUEBEC.SVR') Or
@@ -8936,6 +8943,9 @@ Begin
             processeur, memoire, disques, affichage, peripheriques,
             pilotes, reseau ; rapport texte) }
           (U = 'SYSINFO.EXE') Or
+          { dossier Urgence : Compteur Geiger (compteurs GQ GMC-300E, 500+,
+            600 PRO... par USB ou port serie), toujours installe }
+          (U = 'GEIGER.EXE') Or
           (U = 'VP.EXE') Then Wanted := True
   Else If (Pos('.EXE', U) > 0) And (U <> 'CMD.EXE') Then Wanted := OptUtil <> 0;
 End;
@@ -8982,7 +8992,7 @@ End;
 
 Procedure ListFiles;
 Var H, N, Rc, Off, A, K, ND : LongInt; S : String; Fb : Array[0..4095] Of Byte;
-    Dirs : Array[0..31] Of String[12];
+    Dirs : Array[0..63] Of String[12];   { 64 repertoires d'exemples (32 avant Cadre de Bloc) }
 Begin
   NFiles := 0; TotBytes := 0;
   AddFiles('');
@@ -9000,7 +9010,7 @@ Begin
       A := RdL(LongInt(@Fb) + Off + 24);
       S := '';
       For K := 0 To RdB(LongInt(@Fb) + Off + 28) - 1 Do S := S + Chr(RdB(LongInt(@Fb) + Off + 29 + K));
-      If ((A And $10) <> 0) And (S <> '.') And (S <> '..') And (Length(S) <= 12) And (ND < 32) Then
+      If ((A And $10) <> 0) And (S <> '.') And (S <> '..') And (Length(S) <= 12) And (ND < 64) Then
       Begin
         Dirs[ND] := UpStr(S);
         Inc(ND);

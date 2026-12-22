@@ -209,6 +209,9 @@ DB5D6D	Łowca żył
 A42411	Pożeracz cukierków
 0FF037	Gotowanie
 55D5BE	Ślub
+F8B141	Rama klocków
+F8FD71	Licznik Geigera
+C05251	Sytuacje awaryjne
 296DA9	Cyjan
 CF18F1	Ciemnocyjanowy
 847939	DOS na pełnym ekranie

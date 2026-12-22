@@ -7,6 +7,7 @@ Le dossier **Science** du bureau regroupe les applications scientifiques et édu
 - [Math (APPS/MATH.PAS, dossier Science)](#math-appsmathpas-dossier-science)
 - [StormView (APPS/STORMVW.PAS, dossier Science)](#stormview-appsstormvwpas-dossier-science)
 - [Statistiques de température (APPS/TEMP.PAS, dossier Science)](#statistiques-de-température-appstemppas-dossier-science)
+- [Cartographium (APPS/CARTOGRA.PAS et APPS/CARTPROC.PAS, dossier Science)](#cartographium-appscartograpas-et-appscartprocpas-dossier-science)
 
 ## Science : Astronomie, Simulateur de planète, Anatomie 3D, Table des éléments et Dessin de chimie (APPS)
 
@@ -209,3 +210,59 @@ Les données sont celles de la source, sans retouche : pour 90 mois, la moyenne 
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SCIENCE8.png" width="400" alt="Le dossier Science avec StormView et Statistiques de température"><br><i>Le dossier Science avec StormView et Statistiques de température</i></td>
 	</tr>
 </table>
+
+## Cartographium (APPS/CARTOGRA.PAS et APPS/CARTPROC.PAS, dossier Science)
+
+
+<b>Cartographium</b> est le système d'information géographique (SIG) d'OS2-Zero, rangé dans le dossier <b>Science</b>. C'est le portage des programmes <code>QGIS.PAS</code> et <code>QGIS_PROCESS.PAS</code> du dépôt <b>GEO-COMMANDER</b>, renommés : <b>CARTOGRA.EXE</b> (l'application de Presentation Manager, environ 10 200 lignes) et <b>CARTPROC.EXE</b> (« Cartographium - traitements », le moteur de traitement en mode console, environ 31 100 lignes). Toutes les fonctions d'origine sont gardées ; l'interface dessinée à la main en VGA devient celle d'OS/2 Warp 3. Les cartes d'exemple sont dans un dossier : <code>C:\CARTOGRA</code> (<code>D:\CARTOGRA</code> sur le CD en direct).
+
+<img width="640" height="480" alt="OS2-Zero : Cartographium, la carte de la province de Québec" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CARTOGRA_QUEBEC.png" />
+
+<ul>
+	<li><b>La fenêtre</b> : barre de menus d'OS/2 <b>Projet</b>, <b>Édition</b>, <b>Vue</b>, <b>Couche</b>, <b>Réglages</b>, <b>Extensions</b>, <b>Vecteur</b>, <b>Raster</b>, <b>Traitement</b>, <b>Aide</b> ; barre d'outils de 16 boutons dessinés en GPI (nouveau, ouvrir, enregistrer, déplacer, zoom avant et arrière, identifier, sélectionner, mesurer, zoom sur tout, sur la couche, sur la sélection, zoom précédent et suivant, table d'attributs, boîte à outils de traitement) ; <b>panneau des couches</b> (case de visibilité, symbole, nom ; clic = couche active, double clic = propriétés, bouton 2 = menu contextuel : zoom, table, propriétés, monter, descendre, couleur, supprimer) ; <b>canevas de la carte</b> (glisser = déplacer, molette = zoom, rectangle = zoom ou sélection ; étiquettes et barre d'échelle) ; barre d'état sur deux lignes (message, coordonnées sous la souris, échelle, SCR EPSG du projet, projet modifié, rendu en cours).</li>
+	<li><b>Sans geler le bureau</b> : un fil d'exécution fait le rendu de la carte, la lecture des projets et des couches et l'exportation d'une image ; un rendu en cours est abandonné dès que la vue change.</li>
+	<li><b>Formats lus</b> : GeoJSON (<code>.GJS</code>, <code>.GEOJSON</code>, <code>.JSON</code>), Shapefile (<code>.SHP</code> + <code>.DBF</code> + <code>.PRJ</code>), texte délimité (<code>.CSV</code>, <code>.TXT</code>, <code>.TSV</code> : colonnes X/Y, lon/lat, degrés-minutes-secondes ou WKT), grilles ESRI ASCII (<code>.ASC</code>) et projets <b>.QGS</b> (format XML de QGIS 3.34 : arbre des couches, étendue, SCR, couleurs). <b>Écrits</b> : GeoJSON, projet .QGS, DXF (R12), PNG et BMP. Les textes UTF-8 ou Latin-1 sont convertis dans la page de codes 850. Reprojection à la volée entre EPSG:4326 et EPSG:3857.</li>
+	<li><b>Outils de la carte</b> : <b>identification</b> d'une entité (attributs, géométrie, coordonnées), <b>sélection</b> (clic ou rectangle), <b>mesure</b> des distances, <b>table d'attributs</b> (filtre, tri, sélection, zoom sur la sélection), propriétés et couleur de chaque couche, signets de zoom.</li>
+	<li><b>Traitement</b> : les menus <b>Vecteur</b>, <b>Raster</b> et <b>Traitement</b> (boîte à outils avec filtre) lancent <code>CARTPROC.EXE</code> avec les mêmes arguments que qgis_process (<code>list</code>, <code>help ID</code>, <code>run ID --PARAM=valeur...</code>) ; la sortie est recueillie sans figer le bureau et les couches produites sont ajoutées au projet (historique et journal du dernier algorithme).</li>
+	<li><b>Cartes d'exemple</b> : 48 projets .QGS avec leurs couches .GJS en noms 8.3 (monde, continents, océans, Arctique en projection polaire, Canada, provinces, Québec et ses régions, Abitibi, métro de Montréal, rues du quartier Sainte-Dorothée de Laval, voies ferrées, mines...) ; <b>Projet → Cartes d'exemple</b> en donne la liste avec leur titre ; <code>SOURCES.TXT</code> indique l'origine et la licence de chaque carte. Lancé sans fichier, le programme se place dans ce dossier.</li>
+	<li><b>Ligne de commande</b> (comme QGIS) : <code>CARTOGRA [options] [fichiers]</code> avec <code>--project</code>, <code>--snapshot</code> (avec <code>--width</code>, <code>--height</code>, <code>--extent</code>) et <code>--dxf-export</code> qui travaillent sans fenêtre, <code>--code</code> et <code>--python</code> (lancent <code>C:\PYTHON3.EXE</code>), etc. ; <code>/TEST</code> : essais sans fenêtre, résultats sur COM1 (lecture de cartes, projections, écriture GeoJSON, DXF et BMP).</li>
+</ul>
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CARTOGRA.png" width="400" alt="Cartographium : la carte du monde"><br><i>Carte du monde (EPSG:4326)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CARTOGRA_MENU.png" width="400" alt="Cartographium : le menu Couche"><br><i>Menu Couche : ajouter, supprimer, ordre, couleur, propriétés</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CARTOGRA_METRO.png" width="400" alt="Cartographium : le métro de Montréal"><br><i>Le métro de Montréal : lignes et stations</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CARTOGRA_RUES.png" width="400" alt="Cartographium : rues de Sainte-Dorothée"><br><i>Rues du quartier Sainte-Dorothée (Laval) à 1:7 370</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CARTOGRA_IDENT.png" width="400" alt="Cartographium : identification d'une station"><br><i>Résultat de l'identification d'une station</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CARTOGRA_TABLE.png" width="400" alt="Cartographium : table d'attributs"><br><i>Table d'attributs des stations avec sélection</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CARTOGRA_MESURE.png" width="400" alt="Cartographium : mesure d'une distance"><br><i>Mesure d'une distance en quatre points</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CARTOGRA_TRAITEMENT.png" width="400" alt="Cartographium : résultat d'un tampon"><br><i>Traitement : tampon (Buffer) calculé par CARTPROC et ajouté au projet</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CARTOGRA_EXEMPLES.png" width="400" alt="Cartographium : cartes d'exemple"><br><i>Projet → Cartes d'exemple (48 projets de C:\CARTOGRA)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CARTOGRA_APROPOS.png" width="400" alt="Cartographium : À propos"><br><i>À propos de Cartographium</i></td>
+	</tr>
+</table>
+
+### CARTPROC.EXE : le moteur de traitement
+
+
+<b>CARTPROC.EXE</b> (« Cartographium - traitements ») est le portage de <code>QGIS_PROCESS.PAS</code> : un programme en mode console qui exécute les <b>169 algorithmes</b> natifs, GDAL et QGIS (tampons, découpages, unions, dissolutions, centroïdes, reprojections, interpolation, rasters, statistiques zonales, distances ellipsoïdales...) sur les couches GeoJSON (<code>.GJS</code>), Shapefile, GeoPackage, KML/KMZ, GML, CSV, grilles ASCII et GeoTIFF. Il se pilote comme qgis_process : <code>CARTPROC list</code>, <code>CARTPROC help native:buffer</code>, <code>CARTPROC run native:buffer --INPUT=C:\CARTOGRA\AFRIQU02.GJS --DISTANCE=0.5 --OUTPUT=C:\TAMPON.GJS</code>, avec <code>--json</code> pour une sortie JSON et <code>-</code> pour lire les paramètres en JSON sur l'entrée standard (utile au-delà des 255 caractères d'une ligne de commande : <code>CARTPROC run ALGO - &lt; PARAMS.JSN</code>). Si le dossier de sortie n'est pas inscriptible (CD-ROM), le résultat va dans le dossier courant ou dans <code>C:\</code>, avec une note. L'aide est en français (<code>CARTPROC /?</code>). Les résultats ont été comparés, sur 100 commandes, à ceux du programme d'origine compilé sous Linux : sortie et fichiers identiques, aux derniers chiffres des nombres réels près.
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CARTPROC_LIST.png" width="400" alt="CARTPROC list : liste des algorithmes"><br><i><code>CARTPROC list | MORE</code> : les algorithmes du fournisseur Cartographium (natif)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CARTPROC_RUN.png" width="400" alt="CARTPROC : distance Montréal-Paris en JSON"><br><i><code>CARTPROC --version</code>, puis la distance Montréal-Paris en JSON (5 505,6 km)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SCIENCE_CARTOGRA.png" width="400" alt="Le dossier Science avec Cartographium"><br><i>Le dossier Science du bureau : objet Cartographium</i></td>
+	</tr>
+</table>
+

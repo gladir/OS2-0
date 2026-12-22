@@ -208,6 +208,9 @@ DB5D6D	Pemburu urat bijih
 A42411	Pemakan permen
 0FF037	Memasak
 55D5BE	Perkahwinan
+F8B141	Bingkai Blok
+F8FD71	Pembilang Geiger
+C05251	Kecemasan
 CF18F1	Sian tua
 847939	DOS skrin penuh
 427EE5	Dam

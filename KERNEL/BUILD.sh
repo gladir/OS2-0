@@ -91,7 +91,9 @@
 #     Fractal) (dossier Loisirs du bureau) ;
 #     APPS/CUISINE.PAS (Cuisiner, recettes de cuisine, dossier Loisirs du
 #     bureau) est compile juste apres, puis APPS/MARIAGE.PAS (Mariage,
-#     planification d'un mariage, dossier Loisirs) ;
+#     planification d'un mariage, dossier Loisirs), APPS/CADBLOC.PAS
+#     (Cadre de Bloc, modeles de briques en 3D, dossier Loisirs) et
+#     APPS/GEIGER.PAS (Compteur Geiger, dossier Urgence) ;
 #  3d. compile APPS/ASTRO.PAS (Astronomie) et APPS/SIMUPLAN.PAS
 #     (Simulateur de planete) du depot Axtro, APPS/CS3DA.PAS (Anatomie 3D
 #     du systeme circulatoire, donnees APPS/HUMAN.C3D et APPS/PHYSIO.CFG)
@@ -252,6 +254,22 @@ echo "   CUISINE.EXE"
 echo "== Mariage (OS2PC : APPS/MARIAGE.PAS)"
 "$W/os2pc" -Q "$ROOT/APPS/MARIAGE.PAS" "$W/cd/MARIAGE.EXE" > "$W/MARIAGE.log" 2>&1 || { cat "$W/MARIAGE.log"; exit 1; }
 echo "   MARIAGE.EXE"
+# Dossier Loisirs : Cadre de Bloc (APPS/CADBLOC.PAS), portage sur Presentation
+# Manager de LEOCAD.PAS du depot CloneDRAW : modeles de briques en 3D (fichiers
+# LDraw .LDR et .MPD, pieces .DAT), rendu 3D logiciel, etapes de montage,
+# exports ; pieces et plans de montage IMAGE/CADBLOC dans C:\CADBLOC (voir
+# Exemples plus bas)
+echo "== Cadre de Bloc (OS2PC : APPS/CADBLOC.PAS, d'apres LEOCAD.PAS du depot CloneDRAW)"
+"$W/os2pc" -Q "$ROOT/APPS/CADBLOC.PAS" "$W/cd/CADBLOC.EXE" > "$W/CADBLOC.log" 2>&1 || { cat "$W/CADBLOC.log"; exit 1; }
+echo "   CADBLOC.EXE"
+# Dossier Urgence (nouveau dossier du bureau) : Compteur Geiger
+# (APPS/GEIGER.PAS) : compteurs de rayonnement GQ GMC-300E, GMC-500+,
+# GMC-600 PRO... (protocole GQ-RFC1201) par USB (convertisseur CH340, FTDI,
+# par la couche USB de GAMEPAD.DLL) ou par un port serie, et demonstration ;
+# cadran et echelle des dangers, graphe, alarmes, journal CSV
+echo "== Compteur Geiger (OS2PC : APPS/GEIGER.PAS)"
+"$W/os2pc" -Q "$ROOT/APPS/GEIGER.PAS" "$W/cd/GEIGER.EXE" > "$W/GEIGER.log" 2>&1 || { cat "$W/GEIGER.log"; exit 1; }
+echo "   GEIGER.EXE"
 echo "== Science (OS2PC : APPS/ASTRO.PAS, SIMUPLAN.PAS, CS3DA.PAS, ELEMENTS.PAS et CHEMDRAW.PAS)"
 for B in ASTRO SIMUPLAN CS3DA ELEMENTS CHEMDRAW; do
   "$W/os2pc" -Q "$ROOT/APPS/$B.PAS" "$W/cd/$B.EXE" > "$W/$B.log" 2>&1 || { cat "$W/$B.log"; exit 1; }
@@ -631,6 +649,10 @@ Exemples PS1 "$ROOT"/IMAGE/PS1/OS2DEMO.EXE "$ROOT"/IMAGE/PS1/OS2DEMO.ISO
 # programmes de la racine) ; scripts d'essai (ZPSHELL /TEST) et d'exemple
 # IMAGE/ZPSHELL/*.PS1 dans C:\ZPSHELL
 Exemples ZPSHELL "$ROOT"/IMAGE/ZPSHELL/*.PS1
+# Dossier Loisirs : Cadre de Bloc (CADBLOC.PAS) : bibliotheque de pieces
+# (.DAT, a plat, index PARTS.LST), couleurs LDCONFIG.LDR et plans de montage
+# (.LDR, .MPD) IMAGE/CADBLOC dans C:\CADBLOC
+Exemples CADBLOC "$ROOT"/IMAGE/CADBLOC/*
 # Dossier Science (suite) : Statistiques de temperature (TEMP.PAS), d'apres
 # TEMP.PAS et CONVERS.PAS du depot METEOPOLIS : 249 pays (moyennes, minimums
 # et maximums mensuels en constantes du source), graphiques en colonnes,
@@ -639,6 +661,19 @@ Exemples ZPSHELL "$ROOT"/IMAGE/ZPSHELL/*.PS1
 # de la ligne de commande d'origine (/SQL, /XML, /CONV...)
 echo "== Statistiques de temperature (OS2PC : APPS/TEMP.PAS, d'apres le depot METEOPOLIS)"
 "$W/os2pc" -Q "$ROOT/APPS/TEMP.PAS" "$W/cd/TEMP.EXE" > "$W/TEMP.log" 2>&1 || { cat "$W/TEMP.log"; exit 1; }
+# Dossier Science (suite) : Cartographium, systeme d'information geographique,
+# portage de QGIS.PAS (CARTOGRA.PAS, application Presentation Manager : couches,
+# carte, table d'attributs, identification, selection, mesure, exportations) et
+# de QGIS_PROCESS.PAS (CARTPROC.PAS, moteur de traitement en console : les
+# algorithmes des menus Vecteur, Raster et Traitement) du depot GEO-COMMANDER ;
+# cartes d'exemple IMAGE/CARTOGRA (projets .QGS et couches GeoJSON .GJS en noms
+# 8.3, SOURCES.TXT : origine et licences) dans C:\CARTOGRA
+echo "== Cartographium (OS2PC : APPS/CARTOGRA.PAS et APPS/CARTPROC.PAS, d'apres QGIS.PAS et QGIS_PROCESS.PAS du depot GEO-COMMANDER)"
+for B in CARTOGRA CARTPROC; do
+  "$W/os2pc" -Q "$ROOT/APPS/$B.PAS" "$W/cd/$B.EXE" > "$W/$B.log" 2>&1 || { cat "$W/$B.log"; exit 1; }
+  echo "   $B.EXE"
+done
+Exemples CARTOGRA "$ROOT"/IMAGE/CARTOGRA/*
 # Dossier Multimedia : Convertisseur de format video (ANYMP4.PAS), portage sur
 # Presentation Manager d'ANYMP4.PAS du depot FFMPEG-0 : onglets Convertisseur,
 # Ripper (DVD, Blu-ray), MV (diaporama), Collage et Boite a outils, menus et

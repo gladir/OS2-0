@@ -209,6 +209,9 @@ DB5D6D	Thợ săn tĩnh mạch
 A42411	Kẻ ăn kẹo
 0FF037	Nấu ăn
 55D5BE	Đám cưới
+F8B141	Khung khối
+F8FD71	Máy đếm Geiger
+C05251	Khẩn cấp
 296DA9	Lục lam
 CF18F1	Lục lam đậm
 847939	DOS toàn màn hình

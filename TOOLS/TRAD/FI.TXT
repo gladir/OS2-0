@@ -209,6 +209,9 @@ DB5D6D	Suonien jäljittäjä
 A42411	Karkkisyöppö
 0FF037	Ruoanlaitto
 55D5BE	Häät
+F8B141	Palikkakehys
+F8FD71	Geigermittari
+C05251	Hätätilanne
 296DA9	Syaani
 CF18F1	Tumma syaani
 847939	DOS koko näytössä

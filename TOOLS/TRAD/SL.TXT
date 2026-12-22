@@ -209,6 +209,9 @@ DB5D6D	Lovec na žile
 A42411	Požiralec bonbonov
 0FF037	Kuhanje
 55D5BE	Poroka
+F8B141	Okvir kock
+F8FD71	Geigerjev števec
+C05251	Nujni primeri
 296DA9	Cian
 CF18F1	Temni cian
 847939	DOS čez cel zaslon

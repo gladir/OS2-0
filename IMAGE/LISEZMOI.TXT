@@ -29,7 +29,8 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               VIVEO.EXE, LORENZO.EXE, SPACE.EXE, APOCAL.EXE, HOCKEY.EXE,
               ASTROMAN.EXE, REVES.EXE (et REVE.TXT), CROSSGEN.EXE, GSODOKU.EXE, MAKEMAZE.EXE,
               FRACTAL.EXE, VOITURE.EXE, FLIGHT.EXE (et FLIGHT\*.FLT),
-              CUISINE.EXE, MARIAGE.EXE,
+              CUISINE.EXE, MARIAGE.EXE, CADBLOC.EXE (et CADBLOC\*.*), GEIGER.EXE,
+              CARTOGRA.EXE, CARTPROC.EXE (et CARTOGRA\*.*),
               ASTRO.EXE,
               SIMUPLAN.EXE,
               CS3DA.EXE (et HUMAN.C3D, PHYSIO.CFG), ELEMENTS.EXE, CHEMDRAW.EXE,
@@ -178,6 +179,10 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC APPS\FLIGHT.PAS                     -> FLIGHT.EXE (Flight, simulateur de vol)
   OS2PC APPS\CUISINE.PAS                    -> CUISINE.EXE (Cuisiner, recettes de cuisine)
   OS2PC APPS\MARIAGE.PAS                    -> MARIAGE.EXE (Mariage, planification d'un mariage)
+  OS2PC APPS\CADBLOC.PAS                    -> CADBLOC.EXE (Cadre de Bloc, briques en 3D)
+  OS2PC APPS\GEIGER.PAS                     -> GEIGER.EXE (Compteur Geiger, dossier Urgence)
+  OS2PC APPS\CARTOGRA.PAS                   -> CARTOGRA.EXE (Cartographium, SIG)
+  OS2PC APPS\CARTPROC.PAS                   -> CARTPROC.EXE (Cartographium - traitements)
   OS2PC TCPCFG.PAS                          -> TCPCFG.EXE (Configuration TCP/IP)
   OS2PC GETSRC.PAS                          -> GETSRC.EXE (Telecharger le code source)
   OS2PC APPS\ASTROMAN.PAS                   -> ASTROMAN.EXE (Astromancie)
@@ -4139,6 +4144,8 @@ chacun est dans le repertoire de son application.
   C:\CEMGEMS    CEMGEMS     recettes .CGM
   C:\MATH       Math        CALCUL.M, ALGEBRE.M, GRAPHES.NB
   C:\STORMVW    StormView   sequences .SVR, grilles QC_*.ASC, QC_ASC.LST
+  C:\CADBLOC    Cadre de Bloc  pieces .DAT, PARTS.LST, LDCONFIG.LDR, plans .LDR .MPD
+  C:\CARTOGRA   Cartographium  48 projets .QGS, couches .GJS, SOURCES.TXT
 Lancee sans fichier (bureau ou invite), l'application se place dans son
 repertoire : sa boite Ouvrir montre tout de suite ses exemples. En ligne
 de commande (OPENVSP C172.VSP, VCCTL /B LAITIER.VCT, CEMGEMS /B CEMI.CGM,
@@ -6280,3 +6287,86 @@ erreur qui arrete la compilation a la ligne du $I : "fichier include
 introuvable : GEMCONST.PAS". Une inclusion recursive (un fichier qui
 s'inclut lui-meme) et plus de 8 niveaux d'inclusion sont aussi des
 erreurs.
+
+Cadre de Bloc (CADBLOC.EXE ; source APPS\CADBLOC.PAS)
+-----------------------------------------------------
+
+Cadre de Bloc, dans le dossier Loisirs, est un logiciel de conception
+assistee par ordinateur pour assembler des briques de construction en
+3D. C'est le portage sur Presentation Manager de LEOCAD.PAS du depot
+CloneDRAW : tout le modeleur est garde, l'interface devient celle
+d'OS/2 (menus Fichier, Edition, Affichage, Piece, Transformer, Etapes,
+Sous-modeles, Camera, Aide ; boites de dialogue grises).
+
+Fichiers LDraw : modeles .LDR et .MPD (sous-modeles), pieces .DAT,
+couleurs de LDCONFIG.LDR. Rendu 3D logiciel (perspective ou
+orthogonal, ombrage, aretes, faces cachees, tenons, filaire, une ou
+quatre vues). Edition : selection, groupes, verrouillage, insertion
+avec aimantation sur les tenons, deplacement et rotation par poignees,
+alignement, miroir, tableau, annuler/retablir, etapes de montage,
+sous-modeles en onglets, cameras, animation. Panneaux Pieces,
+Proprietes, Chronologie et palette de couleurs. Exports : PNG, BMP,
+GIF (anime), instructions HTML, POV-Ray, OBJ, 3DS, BrickLink XML, liste
+des pieces. Pieces et plans d'exemple dans C:\CADBLOC (D:\CADBLOC sur
+le CD) ; une bibliotheque LDraw complete peut etre designee par la
+variable LDRAWDIR. Reglages : CADBLOC.INI, CADBLOC.KEY, CADBLOC.AUT.
+
+  CADBLOC [fichier.LDR|fichier.MPD|fichier.DAT] [/TEST]
+
+Dossier Urgence : Compteur Geiger (GEIGER.EXE ; source APPS\GEIGER.PAS)
+-----------------------------------------------------------------------
+
+Le bureau a un nouveau dossier, Urgence (affiche si C:\GEIGER.EXE
+existe). Il contient le Compteur Geiger, qui lit un compteur de
+rayonnement GQ GMC (GMC-300E, 320, 500+, 600 PRO, 800...) et montre le
+debit de dose sur un cadran gradue en echelle des dangers : a gauche
+onze reperes (fond naturel, avion, criteres OIL1/OIL2/OIL3 de l'AIEA,
+limites annuelles, mal des rayons, DL50), au centre le cadran
+logarithmique de 0,01 uSv/h a 10 Sv/h en sept zones de couleur, a
+droite l'afficheur (debit, CPM, CPS), le niveau de danger et sa
+consigne, les moyennes 1 min, 10 min et 1 h, le maximum et la dose
+cumulee ; en bas l'historique (5 min, 1 h ou 24 h).
+
+Liaisons : USB direct (convertisseurs CH340/CH341 des GMC, FTDI FT232,
+CP210x, par la couche USB de GAMEPAD.DLL) ou port serie COM2 a COM4
+(COM1 est la console du noyau) ; protocole GQ (GETVER, GETCPM, GETCPS,
+HEARTBEAT, GETCFG, SPIR...). Appareil -> Detecter (F5) essaie l'USB
+puis les ports. Demonstration sans appareil (fond naturel, source qui
+s'approche, incident grave). Alarmes (debit et dose), journal CSV,
+export BMP, informations et historique de l'appareil, mise a l'heure.
+Un compteur Geiger donne une estimation pour le rayonnement gamma ; en
+situation reelle, suivre les consignes des autorites.
+
+  GEIGER [/DEMO] [/COM2|/COM3|/COM4|/COM1] [/USB] [/TEST]
+
+Cartographium (CARTOGRA.EXE et CARTPROC.EXE ; sources APPS\CARTOGRA.PAS
+et APPS\CARTPROC.PAS)
+-----------------------------------------------------------------------
+
+Cartographium, dans le dossier Science, est un systeme d'information
+geographique : le portage de QGIS.PAS et QGIS_PROCESS.PAS du depot
+GEO-COMMANDER. CARTOGRA.EXE est l'application de Presentation Manager
+(menus Projet, Edition, Vue, Couche, Reglages, Extensions, Vecteur,
+Raster, Traitement, Aide ; barre d'outils ; panneau des couches ;
+carte ; barre d'etat). Formats lus : GeoJSON (.GJS), Shapefile, CSV,
+grilles ESRI ASCII, projets .QGS de QGIS ; ecrits : GeoJSON, .QGS, DXF,
+PNG, BMP. Identification, selection, mesure, table d'attributs,
+reprojection EPSG:4326 / EPSG:3857. Le rendu se fait dans un fil
+d'execution : le bureau ne fige pas. Les 48 cartes d'exemple (monde,
+continents, oceans, Canada, Quebec, metro de Montreal, rues de Laval...)
+sont dans C:\CARTOGRA (D:\CARTOGRA sur le CD) ; Projet -> Cartes
+d'exemple en donne la liste ; SOURCES.TXT donne leur origine.
+
+CARTPROC.EXE (Cartographium - traitements) est le moteur de traitement
+en mode console, compatible avec qgis_process 3.34 : 169 algorithmes
+(tampons, decoupages, unions, reprojections, interpolation, rasters,
+statistiques...). Les menus Vecteur, Raster et Traitement de
+Cartographium le lancent et ajoutent les couches produites au projet.
+
+  CARTOGRA [fichier.QGS|couche] [--snapshot ...] [--dxf-export ...] [/TEST]
+  CARTPROC list
+  CARTPROC help native:buffer
+  CARTPROC run native:buffer --INPUT=C:\CARTOGRA\AFRIQU02.GJS
+           --DISTANCE=0.5 --OUTPUT=C:\TAMPON.GJS
+  CARTPROC run ALGO - < PARAMS.JSN    (parametres en JSON)
+  CARTPROC /?

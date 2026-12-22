@@ -208,6 +208,9 @@ DB5D6D	Pemburu urat bijih
 A42411	Pemakan permen
 0FF037	Memasak
 55D5BE	Pernikahan
+F8B141	Bingkai Balok
+F8FD71	Penghitung Geiger
+C05251	Darurat
 CF18F1	Sian tua
 847939	DOS layar penuh
 427EE5	Dam

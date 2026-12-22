@@ -335,6 +335,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette application, Mariage (dossier Loisirs), planifie un mariage : plus de cent étapes types en dix périodes, chacune avec son échéance et son statut (non commencée, en cours, complétée, sans objet ; pastilles de couleur dans la liste et le sommaire, progression, retards), les mariés et les témoins, la cérémonie (religieuse, civile, laïque ; documents requis, déroulement), les faire-part composés à partir du plan (cinq modèles dessinés, date en toutes lettres), les tenues, le repas et le plan de tables, les invités et leurs réponses, le budget au cent près, les prestataires, le jour J, la lune de miel ; fichier texte .MAR, export du plan, mode <code>/TEST</code> (23 essais sur COM1).</td>
 		</tr>
 		<tr>
+			<td><b>APPS/CADBLOC.PAS</b></td>
+			<td>Cette application, Cadre de Bloc (dossier Loisirs), est le portage sur Presentation Manager de LEOCAD.PAS du dépôt CloneDRAW : conception de modèles de briques de construction en 3D (fichiers LDraw .LDR, .MPD, pièces .DAT), rendu 3D logiciel en une ou quatre vues, aimantation sur les tenons, groupes, étapes de montage, sous-modèles, caméras, animation, exports (PNG, BMP, GIF, HTML, POV-Ray, OBJ, 3DS, BrickLink) ; pièces et plans d'exemple dans <code>C:\CADBLOC</code>, mode <code>/TEST</code>.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/GEIGER.PAS</b></td>
+			<td>Cette application, Compteur Geiger (dossier Urgence), lit les compteurs de rayonnement GQ GMC (300E, 320, 500+, 600 PRO, 800...) par USB (CH340, FTDI, CP210x, sur la couche USB de GAMEPAD.DLL) ou par un port série (protocole GQ-RFC1201/1801) et montre le débit de dose sur un cadran gradué en échelle des dangers, avec l'échelle des repères (fond naturel, AIEA, CIPR), les moyennes, la dose cumulée, l'historique, les alarmes, le journal CSV et une démonstration sans appareil ; mode <code>/TEST</code>.</td>
+		</tr>
+		<tr>
 			<td><b>TCPCFG.PAS</b></td>
 			<td>Cette application, TCP/IP (dossier Outils réseau), est le carnet Configuration TCP/IP : adresse fixe ou DHCP, masque, passerelle et routes, nom d'hôte, domaine, DNS principal et secondaire, fichier HOSTS, pilote de la carte, serveurs lancés au démarrage (RUN=), état de l'interface ; Appliquer écrit CONFIG.SYS et met la configuration en service sans redémarrer.</td>
 		</tr>
@@ -577,6 +585,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>APPS/STORMVW.PAS</b></td>
 			<td>StormView (dossier Science du bureau) : STORMVIEW.PAS du dépôt METEOPOLIS, visionneuse de radar météo, porté sur le Presentation Manager avec les menus et l'apparence d'OS/2 : séquences d'images radar (.SVR, grilles ESRI ASCII .ASC et listes .LST), carte, lieux, stations, foudre, alertes, cellules orageuses, suivi et trajectoire prévue, mesure, animation ; échantillons dans <code>C:\STORMVW</code> ; <code>STORMVW /TEST</code> (essais sur COM1).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/CARTOGRA.PAS</b></td>
+			<td>Cartographium (dossier Science du bureau) : QGIS.PAS du dépôt GEO-COMMANDER porté sur le Presentation Manager avec les menus et l'apparence d'OS/2 : système d'information géographique (couches GeoJSON, Shapefile, CSV, grilles ASCII, projets .QGS ; carte, table d'attributs, identification, sélection, mesure ; exports GeoJSON, QGS, DXF, PNG, BMP ; menus Vecteur, Raster et Traitement par CARTPROC.EXE) ; 48 cartes d'exemple dans <code>C:\CARTOGRA</code>, mode <code>/TEST</code>.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/CARTPROC.PAS</b></td>
+			<td>CARTPROC.EXE (« Cartographium - traitements ») : QGIS_PROCESS.PAS du dépôt GEO-COMMANDER, moteur de traitement en console compatible avec qgis_process 3.34 : 169 algorithmes natifs, GDAL et QGIS (<code>list</code>, <code>help</code>, <code>run</code>, <code>--json</code>, paramètres JSON sur l'entrée standard) ; aide en français (<code>CARTPROC /?</code>).</td>
 		</tr>
 		<tr>
 			<td><b>APPS/TEMP.PAS</b></td>

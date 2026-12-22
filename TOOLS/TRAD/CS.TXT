@@ -209,6 +209,9 @@ DB5D6D	Lovec žil
 A42411	Pojídač bonbonů
 0FF037	Vaření
 55D5BE	Svatba
+F8B141	Rám kostek
+F8FD71	Geigerův počítač
+C05251	Nouzové situace
 296DA9	Azurová
 CF18F1	Tmavě azurová
 847939	DOS na celou obrazovku
