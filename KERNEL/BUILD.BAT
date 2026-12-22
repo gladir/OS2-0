@@ -326,6 +326,11 @@ IF NOT EXIST ..\BUILD\CD\RDPSRV.EXE GOTO ERREUR
 ECHO == Serveur SSH (OS2PC : APPS\SSHSRV.PAS, SSH-2 chiffre, CMD.EXE ; SSHSRV /? pour les parametres)
 ..\BUILD\OS2PC -Q ..\APPS\SSHSRV.PAS ..\BUILD\CD\SSHSRV.EXE
 IF NOT EXIST ..\BUILD\CD\SSHSRV.EXE GOTO ERREUR
+REM ZeroSMB : serveur de fichiers SMB2/SMB3 compatible Windows (NTLMv2, signature,
+REM chiffrement ; aucun partage sans compte ; RUN=C:\ZEROSMB.EXE /START dans CONFIG.SYS)
+ECHO == ZeroSMB (OS2PC : APPS\ZEROSMB.PAS, serveur SMB2/SMB3 ; ZEROSMB /? pour les parametres)
+..\BUILD\OS2PC -Q ..\APPS\ZEROSMB.PAS ..\BUILD\CD\ZEROSMB.EXE
+IF NOT EXIST ..\BUILD\CD\ZEROSMB.EXE GOTO ERREUR
 ECHO == Serveur de jeux (OS2PC : APPS\GAMESRV.PAS, GNP/1, salons, relais, statistiques ; GAMESRV /? pour les parametres)
 ..\BUILD\OS2PC -Q ..\APPS\GAMESRV.PAS ..\BUILD\CD\GAMESRV.EXE
 IF NOT EXIST ..\BUILD\CD\GAMESRV.EXE GOTO ERREUR

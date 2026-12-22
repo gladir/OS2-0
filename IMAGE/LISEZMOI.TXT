@@ -3609,6 +3609,48 @@ la boite le dit et propose de le vider. D'autres interpreteurs
 (AmigaDOS, OS-9...) s'ajouteront par une ligne de la table ShTab du
 source. L'aide (F1), qui etait coupee a 255 caracteres, est complete.
 
+ZeroSMB (ZEROSMB.EXE, dossier Outils reseau)
+--------------------------------------------
+Serveur de fichiers SMB2/SMB3 compatible Windows : un dossier d'OS2-Zero
+devient un partage reseau, ouvert depuis l'Explorateur de Windows
+(\\adresse\PARTAGE, NET USE), smbclient ou mount.cifs sous Linux, ou le
+SMB.IFS d'un autre poste OS2-Zero. Source unique APPS\ZEROSMB.PAS.
+Le serveur est un fil du programme (16 connexions, select de TCPIP32) :
+quitter le programme (Serveur -> Quitter, F3) arrete le serveur, avec
+une confirmation s'il y a des clients. Il n'est lance au demarrage que
+si CONFIG.SYS contient RUN=C:\ZEROSMB.EXE /START ; cette ligne n'existe
+pas par defaut, Options -> Demarrer avec OS/2 l'ajoute ou la retire.
+Aucun partage sans compte : tant qu'aucun compte n'existe, la fenetre
+le dit en rouge et Demarrer est refuse ; pas d'invite ni d'anonyme.
+Protocole : SMB 2.0.2, 2.1, 3.0, 3.0.2 et 3.1.1 sur le port 445 (139 en
+option) ; SMB1 toujours refuse. NTLMv2 (SPNEGO) seulement, signature
+exigee (HMAC-SHA256, AES-CMAC), chiffrement AES-128-CCM ou GCM (permis
+par defaut, ou exige), verrouillage d'une adresse et d'un compte apres
+5 echecs pendant 15 min. IPC$ et \PIPE\srvsvc : liste des partages.
+Comptes : 8 caracteres au moins, lettres et chiffres (signale faible
+sous 12 caracteres) ; ZEROSMB.USR ne garde que le hachage NT masque par
+AES (cle ZEROSMB.KEY creee au premier demarrage) et scelle par HMAC ;
+aucun mot de passe n'est affiche ni ecrit dans le journal.
+Partages : dossier, commentaire, lecture seule pour tous, acces par
+defaut et droit de chaque compte (ecriture, lecture, aucun).
+Menus : Serveur (Demarrer, Arreter, Quitter), Partages, Comptes,
+Sessions (clients connectes, deconnecter), Options (Parametres : port,
+dialecte minimum, signature, chiffrement, verrouillage, nom, journal,
+port 139 ; Demarrer avec OS/2 ; Afficher le journal) et Aide : Aide de
+ZeroSMB (F1), Architecture (5 pages : pile reseau, echange SMB2 et
+NTLMSSP, cles, du partage au dossier, fils et fichiers), Verifier la
+securite (note sur 100, points de controle, Corriger, Enregistrer le
+rapport C:\ZEROSMB\SECURITE.TXT), A propos.
+Parametres : /? /START [/MIN] [/PORT:n] /ADDUSER:nom /PASSWORD:mot
+/DELUSER:nom /SHARE:NOM=dossier[,R|W] /UNSHARE:NOM
+/RIGHT:PARTAGE,compte,R|W|N /SET:cle=valeur /AUDIT /TEST[:COM1].
+Un serveur en marche relit ZEROSMB.INI et ZEROSMB.USR quand ils changent.
+Fichiers : C:\ZEROSMB (ou D:\ZEROSMB sur le CD) : ZEROSMB.INI, .USR,
+.KEY, .LOG (1 Mo, puis .OLD), SECURITE.TXT.
+Limites : pas de Kerberos ni de service de noms NetBIOS (on se connecte
+par \\adresse), pas d'oplocks ni de CHANGE_NOTIFY, noms en page 850,
+fichiers de 2 Go au plus.
+
 Serveur de jeux (GAMESRV.EXE et GAMENET.DLL, dossier Outils reseau)
 -------------------------------------------------------------------
 Service de jeu pour les postes OS2-Zero (sources APPS\GAMESRV.PAS et

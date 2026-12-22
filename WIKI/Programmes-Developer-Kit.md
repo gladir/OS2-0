@@ -1318,3 +1318,5 @@ Essayé dans OS2-Zero (QEMU) : l'objet Logo du Developer Kit ; l'instruction <co
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LOGO_ERREUR.png" width="400" alt="Erreur signalée avec sa ligne"><br><i>Erreur signalée avec sa ligne</i></td>
 	</tr>
 </table>
+
+<b>Corrigé (nom de l'objet).</b> Le nom de l'objet Logo du Developer Kit reste « Logo » dans toutes les langues du bureau : la traduction du mot « Logo » de l'onglet du bureau (Logotyp, Логотип...) ne lui est plus appliquée. La table des textes traduits du bureau (TOOLS/MKSHELTX.PY), qui n'avait pas été régénérée en entier à cause de ce mot en double, l'est de nouveau.

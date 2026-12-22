@@ -496,6 +496,17 @@ echo "== Serveur Bureau a distance (OS2PC : APPS/RDPSRV.PAS, RDP, TLS + NLA)"
 #   fpc -Mtp -O1 -osshsrv APPS/SSHSRV.PAS
 echo "== Serveur SSH (OS2PC : APPS/SSHSRV.PAS, SSH-2 chiffre, CMD.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/SSHSRV.PAS" "$W/cd/SSHSRV.EXE"
+# ZeroSMB (dossier Outils reseau) : un seul source, APPS/ZEROSMB.PAS (serveur de
+# fichiers SMB 2.0.2 a 3.1.1 sur TCP 445, et 139 en option ; SMB1 refuse ;
+# NTLMv2 seulement, aucun partage tant qu'aucun compte n'existe ; signature
+# exigee, chiffrement AES-128-CCM/GCM ; IPC$ et srvsvc pour la liste des
+# partages ; fenetre de PM, Aide -> Architecture et Verifier la securite ;
+# ZEROSMB /? pour les parametres ; lance avec OS/2 seulement si CONFIG.SYS
+# contient RUN=C:\ZEROSMB.EXE /START) ; il se compile aussi avec Free Pascal
+# pour les essais sous Linux :
+#   fpc -Mtp -O1 -ozerosmb APPS/ZEROSMB.PAS
+echo "== ZeroSMB (OS2PC : APPS/ZEROSMB.PAS, serveur SMB2/SMB3 compatible Windows)"
+"$W/os2pc" -Q "$ROOT/APPS/ZEROSMB.PAS" "$W/cd/ZEROSMB.EXE"
 # Serveur de jeux (dossier Outils reseau) : un seul source, APPS/GAMESRV.PAS
 # (protocole GNP/1 sur TCP 7700 : comptes avec mot de passe PBKDF2 ou clef .GSK,
 # invites, salons, partie rapide, relais en temps reel des paquets des joueurs,
