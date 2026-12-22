@@ -1825,6 +1825,18 @@ Begin
   KbdPushX(V, KbdState);
 End;
 
+{ mode du clavier (KrnKbdCtl 2) de la session au premier plan : KbdMode
+  est celui de la session de la tache courante (echange par SessSwap) ;
+  une touche qui arrive pendant qu'une tache d'une autre session tourne
+  (Presentation Manager, CMD.EXE...) doit suivre le mode de la session qui
+  la recoit, sinon ses relachements sont perdus (touches qui se repetaient
+  sans fin dans l'Atari ST et l'Amiga plein ecran) }
+Function FgKbdMode : LongInt;
+Begin
+  If (FgSess <> CurSess) And (FgSess >= 0) And (FgSess < MaxSess) Then FgKbdMode := SKbdMode[FgSess]
+  Else FgKbdMode := KbdMode;
+End;
+
 Procedure KbdSetBit(B : LongInt; On : Boolean);
 Begin
   If On Then KbdState := KbdState Or B
@@ -2443,7 +2455,7 @@ Begin
   If (Sc = 0) Or (KbdState <> Old) Or (Sc = $54) Then
   Begin
     { touche d'etat : signalee seulement en mode de rapport }
-    If (Sc <> 0) And (KbdState <> Old) And (((KbdMode And 1) <> 0) Or KbdMonOn) Then
+    If (Sc <> 0) And (KbdState <> Old) And (((FgKbdMode And 1) <> 0) Or KbdMonOn) Then
     Begin
       If Up <> 0 Then KbdPushX(Sc Shl 8, KbdState Or Ext Or $60000)
       Else KbdPushX(Sc Shl 8, KbdState Or Ext Or $40000);
@@ -2452,7 +2464,7 @@ Begin
   End
   Else If Up <> 0 Then
   Begin
-    If ((KbdMode And 2) <> 0) Or KbdMonOn Then KbdPushX(Sc Shl 8, KbdState Or Ext Or $20000);
+    If ((FgKbdMode And 2) <> 0) Or KbdMonOn Then KbdPushX(Sc Shl 8, KbdState Or Ext Or $20000);
   End
   Else
   Begin
