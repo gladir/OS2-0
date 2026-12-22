@@ -8927,6 +8927,9 @@ Begin
           { dossier Developer Kit : compilateur Fortran 77 (F77C) et son EDI
             Fortran 77 Developer (F77DEV) ; exemples .F dans C:\F77 }
           (U = 'F77C.EXE') Or (U = 'F77DEV.EXE') Or
+          { dossier Developer Kit : compilateur COBOL (COBOLC) et son EDI
+            Cobol Developer (COBOLDEV) ; exemples .CBL/.CPY dans C:\COBOL }
+          (U = 'COBOLC.EXE') Or (U = 'COBOLDEV.EXE') Or
           { commandes du systeme de base portees du depot corail : archives
             (ARJ, LHICE, UNZIP), images de disquette (DISKPC, UNDISKPC), WC }
           (U = 'ARJ.EXE') Or (U = 'LHICE.EXE') Or (U = 'UNZIP.EXE') Or (U = 'DISKPC.EXE') Or

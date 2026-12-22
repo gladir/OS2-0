@@ -30,6 +30,8 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Oberon Developer (APPS/OBERDEV.PAS)](#oberon-developer-appsoberdevpas)
 - [F77C, compilateur Fortran 77 (F77C.PAS)](#f77c-compilateur-fortran-77-f77cpas)
 - [Fortran 77 Developer (APPS/F77DEV.PAS)](#fortran-77-developer-appsf77devpas)
+- [COBOLC, compilateur COBOL (COBOLC.PAS)](#cobolc-compilateur-cobol-cobolcpas)
+- [Cobol Developer (APPS/COBOLDEV.PAS)](#cobol-developer-appscoboldevpas)
 
 ## Test de charge (APPS/PMETER.PAS)
 
@@ -1090,3 +1092,55 @@ Essais dans QEMU avec F77C : SIMPSON.F compilé (F9) et exécuté (Ctrl+F9) en c
 <img width="640" height="480" alt="Fortran 77 Developer : SIMPSON.EXE compilé et exécuté (cible OS/2)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/F77DEV_SIMPSON.png" />
 <img width="640" height="480" alt="Fortran 77 Developer : SIMPSON.EXE en cible DOS, dans la machine virtuelle DOS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/F77DEV_DOS.png" />
 <img width="640" height="480" alt="Fortran 77 Developer : À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/F77DEV_APROPOS.png" />
+
+## COBOLC, compilateur COBOL (COBOLC.PAS)
+
+<b>COBOLC</b> (COBOLC.EXE, source [COBOLC.PAS](https://github.com/gladir/OS2-0/blob/main/COBOLC.PAS), un seul fichier compilé par OS2PC, sans <code>{$I}</code>) est un compilateur <b>COBOL</b> (COBOL-85 et une bonne partie de COBOL 2002), d'après les compilateurs COBOL du dépôt DEV-COOLS. Son avant traduit le COBOL en un module intermédiaire en mémoire (avec des marques qui ramènent chaque erreur, de compilation ou d'exécution, à la ligne du source COBOL), compilé par l'arrière de MODULA2C avec la bibliothèque d'exécution <b>COBLIB</b> intégrée. Il écrit lui-même l'exécutable, sans assembleur ni éditeur de liens :
+
+<ul>
+<li><code>/T:OS2</code> (par défaut) : exécutable <b>LX</b> 32 bits qui n'importe que DOSCALLS.DLL ;</li>
+<li><code>/T:WIN</code> : exécutable <b>PE</b> console Win32 (KERNEL32) ;</li>
+<li><code>/T:DOS</code> : exécutable <b>MZ</b> 8086 pour MS-DOS.</li>
+</ul>
+
+<code>COBOLC [options] programme.cbl [sous-programmes]</code>. Les sources après le premier sont des sous-programmes ; un <code>CALL "NOM"</code> dont le programme manque fait chercher <code>NOM.CBL</code> puis <code>NOM.COB</code> dans le répertoire du programme et dans les répertoires <code>/I:</code> (aussi pour les livres de copie). Options : <code>/O:</code> exécutable produit, <code>/I:</code>, <code>/FIXED</code> ou <code>/FREE</code> (sinon le format est deviné ; <code>&gt;&gt;SOURCE FORMAT</code> est compris), <code>/SYNTAX</code>, <code>/ERRLIMIT:n</code>, <code>/FULLPATHS</code>, <code>/NOLOGO</code>, <code>/NOWARN</code>, <code>/NOCHECKS</code>, <code>/STACK:</code>, <code>/M2</code> (garde le texte intermédiaire), <code>/V</code>, <code>/TIME</code>, <code>/PRG</code> (progression dans <code>\SHAREMEM\ZCOBC.PRG</code>, pour Cobol Developer), <code>/?</code> ou <code>/H</code>. Messages <code>fichier.cbl(ligne,colonne): erreur: ...</code> (ou <code>avertissement</code>, <code>COBOLC: erreur:</code>, <code>COBLIB(l,c)</code>), puis le bilan « Compilation réussie / échouée » ; codes de sortie 0, 1 et 2. Une erreur d'exécution donne « Erreur d'exécution : message (fichier.cbl, ligne n) ».
+
+<ul>
+<li><b>Langage</b> : format fixe (colonnes 7-72, indicateurs <code>*</code>, <code>/</code>, <code>-</code>, <code>D</code>) et libre (<code>*&gt;</code>) ; COPY ... REPLACING et REPLACE ; les quatre divisions, SPECIAL-NAMES (DECIMAL-POINT IS COMMA, CURRENCY SIGN) ; FILE-CONTROL complet (LINE SEQUENTIAL, SEQUENTIAL, RELATIVE, INDEXED avec clés secondaires, FILE STATUS) ; WORKING-STORAGE, LOCAL-STORAGE, LINKAGE ; niveaux 01-49, 66, 77, 78, 88 ; PICTURE complète (insertion flottante, CR, DB, <code>*</code>) ; USAGE DISPLAY, COMP, COMP-3, COMP-5, COMP-1, COMP-2, INDEX, POINTER ; OCCURS DEPENDING ON, INDEXED BY, REDEFINES ; DECLARATIVES.</li>
+<li><b>Instructions</b> : ACCEPT, ADD, CALL (BY REFERENCE, CONTENT, VALUE, ON EXCEPTION, programmes imbriqués), CANCEL, COMPUTE, DISPLAY, DIVIDE, EVALUATE (ALSO, ANY, THRU), EXIT, GO TO, GOBACK, IF, INITIALIZE, INSPECT, MERGE, MOVE CORRESPONDING, MULTIPLY, OPEN, CLOSE, READ, WRITE, REWRITE, DELETE, START, PERFORM (THRU, TIMES, UNTIL, VARYING ... AFTER, en ligne), SEARCH et SEARCH ALL, SET, SORT (USING/GIVING, INPUT/OUTPUT PROCEDURE), STRING, UNSTRING, SUBTRACT, STOP RUN ; ROUNDED, ON SIZE ERROR, END-xxx.</li>
+<li><b>Bibliothèque intégrée</b> (COBLIB) : arithmétique décimale exacte (64 chiffres dont 32 décimales ; 40 et 24 sous MS-DOS), édition numérique, 92 fonctions intrinsèques (dates, finances, statistiques, chaînes, trigonométrie), fichiers séquentiels, relatifs et indexés (même format sur les trois cibles), SORT et MERGE en mémoire.</li>
+<li><b>Pas pris en charge</b> : SCREEN SECTION, REPORT WRITER, COMMUNICATION, COBOL objet, ALTER, EXEC SQL/CICS, verrouillage des fichiers.</li>
+<li><b>Exemples</b> dans <code>C:\COBOL</code> (17 fichiers) : les 4 exemples de DEV-COOLS (HELLO, DATATEST, ENVTEST, IDENTTST) et BONJOUR, FACTURE (images d'édition, taxes), TABLE (OCCURS, SEARCH ALL), FICHTEXT (LINE SEQUENTIAL), INDEXE (fichier indexé), TRI (SORT), CHAINES (STRING, UNSTRING, INSPECT), EVALUER, APPEL et CALCUL (sous-programme trouvé seul), COPIE et CLIENT.CPY (COPY REPLACING), FONCTION (fonctions intrinsèques).</li>
+</ul>
+
+Essais dans QEMU : les 15 programmes d'exemple se compilent et s'exécutent avec les mêmes sorties en cible OS/2 et Windows, et en cible DOS dans la machine virtuelle DOS ; erreurs de compilation et d'exécution avec le fichier et la ligne, ERRORLEVEL 1.
+
+<img width="640" height="480" alt="COBOLC : FACTURE.CBL compilé et exécuté" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/COBOLC_FACTURE.png" />
+<img width="640" height="480" alt="COBOLC : APPEL.CBL (avec CALCUL.CBL trouvé seul) en cible Windows" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/COBOLC_WIN.png" />
+
+## Cobol Developer (APPS/COBOLDEV.PAS)
+
+Le dossier <b>Developer Kit</b> contient <b>Cobol Developer</b> (COBOLDEV.EXE, source [APPS/COBOLDEV.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/COBOLDEV.PAS), icône d'une fenêtre d'éditeur et d'un listing à bandes vertes), l'environnement de développement du COBOL d'OS2-Zero, aux menus d'OS/2 (Fichier, Édition, Recherche, Projet, Compiler, Exécuter, Outils, Fenêtre, Aide). Tout l'EDI est dans ce fichier ; pour compiler, il n'appelle que <b>COBOLC.EXE</b> (cherché dans les Options, dans <code>C:\</code>, à côté de COBOLDEV.EXE puis dans le PATH), lancé en arrière-plan : le bureau reste disponible pendant la compilation, une boîte non modale en montre la progression (Échap arrête COBOLC).
+
+<ul>
+<li><b>Fenêtres multiples (MDI)</b> à la façon d'OS/2 : Cascade, Mosaïque, Suivante (F6), Liste (Alt+0), Fermer tout, fenêtre Messages.</li>
+<li><b>Format fixe</b> : règle des colonnes (repères avant les colonnes 7, 8, 12 et après 72), zone de numérotation et colonnes au-delà de 72 en gris, indicateur D et <code>-</code> en rouge ; la barre d'état donne la zone (Num, Ind, A, B, Id) ; Tab va à la colonne 8, puis 12, puis de 4 en 4 ; numéroter les lignes (000010, 000020...) ou effacer la numérotation. <b>Format libre</b> détecté (<code>&gt;&gt;SOURCE FORMAT FREE</code>, <code>$SET</code>) ou choisi (Outils → Format libre) : COBOLC reçoit alors <code>/FREE</code>.</li>
+<li><b>Coloration du COBOL</b> : mots réservés de COBOL-85 et de COBOL 2002, en-têtes de divisions, sections et paragraphes en gras, fonctions intrinsèques et registres spéciaux, littéraux (aussi <code>X"..."</code>), nombres et constantes figuratives, chaînes PICTURE, commentaires, directives. Retrait automatique (zone A, zone B, IF/ELSE/END-IF, EVALUATE/WHEN, PERFORM en ligne, niveaux de données) ; majuscules automatiques ; Mots en MAJUSCULES ; commenter / décommenter.</li>
+<li><b>Navigation</b> : Plan du programme (F11 : divisions, sections, paragraphes, FD/SD, niveaux 01/77, COPY) ; Aller à un paragraphe (Ctrl+P) ; F12 sur un paragraphe, une donnée (aussi définie dans un livre de copie), un COPY ou un <code>CALL "X"</code> ; Livre de copie (Maj+F12) ; Rechercher, Remplacer, Aller à la ligne.</li>
+<li><b>Compiler</b> (F9) pour la cible choisie (Compiler → Cible : OS/2 (LX), Windows (PE) ou DOS (MZ), cochée et rappelée dans la barre d'outils) : le programme principal est compilé avec les sous-programmes ouverts ; un sous-programme seul est vérifié ; Maj+F9 vérifie la syntaxe ; Compiler tout. Les erreurs vont dans la fenêtre <b>Messages</b> (Entrée ou double-clic : aller à la ligne et à la colonne) et la ligne fautive est marquée en rouge ; F8 / Maj+F8 : erreur suivante / précédente.</li>
+<li><b>Exécuter</b> (Ctrl+F9) compile si nécessaire puis lance le programme dans une fenêtre (machine virtuelle DOS en fenêtre pour la cible DOS), avec une pause à la fin ; paramètres d'exécution.</li>
+<li><b>Fichier → Exemples...</b> : liste triée des exemples de <code>C:\COBOL</code> avec leur description ; 6 modèles (programme principal, sous-programme, programme à fichiers, rapport, livre de copie, programme en format libre) ; projets <code>.CBP</code> ; aide du langage, des clauses et de PICTURE, des verbes, des fonctions intrinsèques et des options de COBOLC ; réglages dans <code>COBOLDEV.INI</code> ; <code>COBOLDEV /TEST</code> fait 97 essais (sortie sur COM1). Lancé sans fichier, Cobol Developer se place dans <code>C:\COBOL</code>. Si COBOLC.EXE manque, la fenêtre Messages le dit.</li>
+</ul>
+
+Essais dans QEMU avec COBOLC : BONJOUR.CBL compilé et exécuté en cible OS/2, puis en cible DOS (machine virtuelle DOS) ; erreur volontaire marquée à sa ligne et à sa colonne ; APPEL.CBL et CALCUL.CBL en cibles OS/2 et Windows ; FACTURE.CBL ; COPIE.CBL (COPY REPLACING) ; Compiler tout ; Explorateur et North Commander ouvrent les fichiers <code>.CBL</code>, <code>.COB</code>, <code>.CPY</code> et <code>.CBP</code> dans Cobol Developer.
+
+<img width="640" height="480" alt="L'objet Cobol Developer dans le dossier Developer Kit" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/COBOLDEV_DOSSIER.png" />
+<img width="640" height="480" alt="Cobol Developer : TABLE.CBL et FACTURE.CBL, coloration et règle des colonnes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/COBOLDEV.png" />
+<img width="640" height="480" alt="Cobol Developer : menu Compiler, Cible" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/COBOLDEV_CIBLE.png" />
+<img width="640" height="480" alt="Cobol Developer : erreur marquée et fenêtre Messages" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/COBOLDEV_ERREUR.png" />
+<img width="640" height="480" alt="Cobol Developer : exécution de FACTURE.EXE" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/COBOLDEV_EXECUTION.png" />
+<img width="640" height="480" alt="Cobol Developer : EVALUER.CBL compilé (F9) et exécuté (Ctrl+F9) avec le compilateur COBOLC" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/COBOLDEV_EVALUER.png" />
+<img width="640" height="480" alt="Cobol Developer : plan de FACTURE.CBL" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/COBOLDEV_PLAN.png" />
+<img width="640" height="480" alt="Cobol Developer : aller à un paragraphe de TRI.CBL" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/COBOLDEV_PARAGRAPHES.png" />
+<img width="640" height="480" alt="Cobol Developer : boîte Exemples de C:\COBOL" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/COBOLDEV_EXEMPLES.png" />
+<img width="640" height="480" alt="Cobol Developer : À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/COBOLDEV_APROPOS.png" />

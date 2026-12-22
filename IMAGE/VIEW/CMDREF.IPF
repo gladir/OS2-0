@@ -1191,6 +1191,45 @@ CMD /C DIR C&colon.\ /W
 :exmp.
 :p.Tapez :hp2.CMD /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_COMMAND.COMMAND:elink., :link reftype=hd refid=C_BASH.BASH:elink., :link reftype=hd refid=C_ZPSHELL.ZPSHELL:elink..
+:h2 res=248 id=C_COBOLC.COBOLC
+:i1.COBOLC
+:i1.COBOL
+:i1.compilateur COBOL
+:p.:hp2.COBOLC:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+COBOLC [options] programme.cbl [sous-programmes]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2./T&colon.OS2:ehp2.
+:pd.ex&ea.cutable LX 32 bits pour OS/2 et OS2-Zero (d&ea.faut)
+:pt.:hp2./T&colon.WIN:ehp2.
+:pd.ex&ea.cutable PE 32 bits pour Windows (console) et OS2-Zero
+:pt.:hp2./T&colon.DOS:ehp2.
+:pd.ex&ea.cutable MZ 8086 pour MS-DOS
+:pt.:hp2./O&colon.fichier:ehp2.
+:pd.nom de l'ex&ea.cutable
+:pt.:hp2./I&colon.r&ea.p:ehp2.
+:pd.r&ea.pertoire des livres de copie et des sous-programmes
+:pt.:hp2./FIXED, /FREE:ehp2.
+:pd.format fixe (colonnes 7-72) ou format libre
+:pt.:hp2./SYNTAX:ehp2.
+:pd.analyse seulement, sans ex&ea.cutable
+:pt.:hp2./NOCHECKS:ehp2.
+:pd.sans contr&oc.les &ag. l'ex&ea.cution
+:pt.:hp2./V, /TIME:ehp2.
+:pd.d&ea.tails des &ea.tapes, dur&ea.e de chaque &ea.tape
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur COBOL (COBOL-85 et une bonne partie de COBOL 2002) pour OS/2, Windows et DOS. Un CALL "NOM" dont le programme manque fait chercher NOM.CBL puis NOM.COB (r&ea.pertoire du programme, puis /I&colon.). Biblioth&eg.que int&ea.gr&ea.e &colon. arithm&ea.tique d&ea.cimale exacte, fichiers s&ea.quentiels, relatifs et index&ea.s, SORT et MERGE, 92 fonctions intrins&eg.ques. Exemples dans C&colon.\COBOL.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+COBOLC BONJOUR.CBL
+COBOLC /T&colon.WIN /O&colon.APPELW.EXE APPEL.CBL
+:exmp.
+:p.Tapez :hp2.COBOLC /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_F77C.F77C:elink., :link reftype=hd refid=C_MODULA2C.MODULA2C:elink..
 :h2 res=153 id=C_COMMAND.COMMAND
 :i1.COMMAND
 :i1.COMMAND.COM

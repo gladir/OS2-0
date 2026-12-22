@@ -2069,6 +2069,9 @@ Begin
     { source ou projet Fortran 77 : Fortran 77 Developer (EDI de F77C) }
     Else If ((X = 'F') Or (X = 'FOR') Or (X = 'F77') Or (X = 'F7P')) And
             (AppPath('F77DEV.EXE') <> '') Then A := AppPath('F77DEV.EXE')
+    { source, livre de copie ou projet COBOL : Cobol Developer (EDI de COBOLC) }
+    Else If ((X = 'CBL') Or (X = 'COB') Or (X = 'CPY') Or (X = 'CBP')) And
+            (AppPath('COBOLDEV.EXE') <> '') Then A := AppPath('COBOLDEV.EXE')
     { programme de l'Atari ST : l'emulateur Atari ST en fenetre ouvre le
       bureau GEM puis lance le programme }
     Else If (X = 'PRG') Or (X = 'APP') Or (X = 'TOS') Or (X = 'TTP') Then A := AppPath('ATARIST.EXE')

@@ -6583,3 +6583,32 @@ bloquer le bureau ; les erreurs vont dans la fenetre Messages. Ctrl+F9
 execute le programme dans une fenetre. Modeles, projets (.F7P).
 Fichier -> Exemples ouvre les exemples de C:\F77. F77DEV /TEST : 83
 essais sur COM1.
+
+COBOLC (COBOLC.EXE, compilateur COBOL, dossier Developer Kit)
+-------------------------------------------------------------
+COBOLC [options] programme.cbl compile un programme COBOL (COBOL-85 et
+une bonne partie de COBOL 2002) et ecrit lui-meme l'executable : /T:OS2
+(LX, par defaut), /T:WIN (PE Win32) ou /T:DOS (MZ 8086). Format fixe
+(colonnes 7-72) ou libre (/FREE, >>SOURCE FORMAT FREE). COPY ...
+REPLACING ; un CALL "NOM" dont le programme manque fait chercher NOM.CBL
+(repertoire du programme, puis /I:). Bibliotheque integree : arithmetique
+decimale exacte, edition numerique, fichiers LINE SEQUENTIAL, SEQUENTIAL,
+RELATIVE et INDEXED (cles secondaires), SORT et MERGE, STRING, UNSTRING,
+INSPECT, 92 fonctions intrinseques. Erreurs d'execution avec le fichier
+et la ligne. Dix-sept exemples dans C:\COBOL. COBOLC /H donne l'aide.
+Porte des compilateurs COBOL du depot DEV-COOLS ; Cobol Developer
+l'utilise pour compiler.
+
+Cobol Developer (COBOLDEV.EXE, dossier Developer Kit)
+-----------------------------------------------------
+Environnement de developpement du COBOL, aux menus d'OS/2 : fenetres
+multiples (MDI), regle des colonnes du format fixe (zones A et B,
+indicateur), format libre, coloration, retrait automatique, majuscules
+automatiques, numerotation des lignes. Plan du programme (F11), aller a
+un paragraphe (Ctrl+P), F12 vers une donnee ou un paragraphe (aussi dans
+un livre de copie), Maj+F12 ouvre le livre de copie. F9 compile avec
+COBOLC.EXE (cible OS/2, Windows ou DOS, menu Compiler -> Cible) sans
+bloquer le bureau ; les erreurs vont dans la fenetre Messages. Ctrl+F9
+execute le programme dans une fenetre. Modeles, projets (.CBP).
+Fichier -> Exemples ouvre les exemples de C:\COBOL. COBOLDEV /TEST : 97
+essais sur COM1.

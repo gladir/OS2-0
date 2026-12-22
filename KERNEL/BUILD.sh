@@ -860,6 +860,19 @@ Exemples OBERON "$ROOT"/IMAGE/OBERON/*.OBN
 echo "== Fortran 77 Developer (OS2PC : APPS/F77DEV.PAS, EDI de F77C.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/F77DEV.PAS" "$W/cd/F77DEV.EXE" > "$W/F77DEV.log" 2>&1 || { cat "$W/F77DEV.log"; exit 1; }
 Exemples F77 "$ROOT"/IMAGE/F77/*.F
+# Dossier Developer Kit : COBOLC (COBOLC.PAS de la racine, compile par la
+# boucle des *.PAS), compilateur COBOL (COBOL-85 et une bonne part de COBOL
+# 2002) d'apres les compilateurs COBOL du depot DEV-COOLS : le COBOL est
+# traduit en un module intermediaire compile par l'arriere de MODULA2C, avec
+# la bibliotheque COBLIB integree (decimal exact, fichiers sequentiels,
+# relatifs et indexes, SORT, 92 fonctions) ; executables LX pour OS/2 (cible
+# par defaut), PE pour Windows et MZ pour MS-DOS. Cobol Developer
+# (APPS/COBOLDEV.PAS) est son EDI MDI (regle des colonnes, plan, livres de
+# copie) : il ne lance que COBOLC.EXE (en asynchrone, progression par
+# \SHAREMEM\ZCOBC.PRG). Exemples IMAGE/COBOL (.CBL et .CPY) dans C:\COBOL
+echo "== Cobol Developer (OS2PC : APPS/COBOLDEV.PAS, EDI de COBOLC.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/COBOLDEV.PAS" "$W/cd/COBOLDEV.EXE" > "$W/COBOLDEV.log" 2>&1 || { cat "$W/COBOLDEV.log"; exit 1; }
+Exemples COBOL "$ROOT"/IMAGE/COBOL/*
 # Dossier Productivite : Davidson Project (APPS/DAVIDSON.PAS), gestion de
 # projets (Gantt, reseau PERT, ressources, calendriers, nivellement, mesures
 # COSMIC et IFPUG), portage de PROJECT.PAS du depot OFFICE-0 : barre de menus

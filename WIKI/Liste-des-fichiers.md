@@ -527,6 +527,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Fortran 77 Developer (dossier Developer Kit du bureau) : EDI multifenêtre du Fortran 77 (colonnes du format fixe, coloration, retrait automatique, renumérotation des étiquettes, unités de programme, F12, exemples, modèles, projets .F7P) aux menus d'OS/2, qui appelle F77C.EXE sans bloquer le bureau.</td>
 		</tr>
 		<tr>
+			<td><b>COBOLC.PAS</b></td>
+			<td>COBOLC (commande COBOLC, dossier Developer Kit) : compilateur COBOL (COBOL-85 et COBOL 2002 en bonne partie) écrit en un seul fichier Pascal, compilé par OS2PC, d'après les compilateurs COBOL du dépôt DEV-COOLS : le COBOL est traduit en un module intermédiaire compilé par l'arrière de MODULA2C avec la bibliothèque COBLIB intégrée ; exécutables LX (OS/2), PE (Windows) et MZ (DOS). Exemples IMAGE/COBOL (C:\COBOL).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/COBOLDEV.PAS</b></td>
+			<td>Cobol Developer (dossier Developer Kit du bureau) : EDI multifenêtre du COBOL (règle des colonnes, format fixe ou libre, coloration, retrait automatique, plan du programme, paragraphes, F12, livres de copie, numérotation, exemples, modèles, projets .CBP) aux menus d'OS/2, qui appelle COBOLC.EXE sans bloquer le bureau.</td>
+		</tr>
+		<tr>
 			<td><b>NODE.PAS</b></td>
 			<td>Zero Node.js (commande NODE, dossier Developer Kit) : clone de la commande node, écrit en un seul fichier Pascal (environ 40 600 lignes) : moteur JavaScript ES2023 (lexeur, analyseur, bytecode, machine virtuelle à pile, ramasse-miettes) et environnement de Node.js v22 (boucle d'événements, CommonJS et modules ES, node_modules, modules de Node écrits en JavaScript et rangés en constantes dans le source, REPL, node:test) ; se compile aussi avec Free Pascal pour la comparaison avec le vrai Node sous Linux.</td>
 		</tr>
