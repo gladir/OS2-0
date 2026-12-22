@@ -2944,9 +2944,9 @@ Procedure UnknownCommand;Forward;
 { Commandes externes (programmes en mode texte du CD) montrees par HELP
   quand leur fichier est present (repertoire C:\ ou celui de CMD.EXE) }
 Const
- NExtCmd=88;
+ NExtCmd=89;
  ExtCmdName:Array[1..NExtCmd]of String[8]=(
- 'ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CPPC','CREATEDD','CSC','CURL','DEBUG','DISKCOMP','DISKCOPY','DISKPC','DOSKEY','EDLIN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PING','PSCRIPT','PYTHON3','REPLACE','RESTORE','SETVER','SHARE','SORT','SQLCMD','SUBST','SYS','TREE','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
+ 'ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CPPC','CREATEDD','CSC','CSCRIPT','CURL','DEBUG','DISKCOMP','DISKCOPY','DISKPC','DOSKEY','EDLIN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PING','PSCRIPT','PYTHON3','REPLACE','RESTORE','SETVER','SHARE','SORT','SQLCMD','SUBST','SYS','TREE','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
  ExtCmdDesc:Array[1..NExtCmd]of String[80]=(
   'Compilateur Ada (OS/2, Windows et DOS)',
   'Ouvrir des fichiers de r'#130'pertoires indiqu'#130's comme s''ils '#130'taient ici',
@@ -2973,6 +2973,7 @@ Const
   'Compilateur C++ (OS/2, Windows et DOS)',
   'Pr'#130'parer une disquette de vidage du syst'#138'me',
   'Zero C# : compilateur C# (LX, PE, MS-DOS)',
+  'H'#147'te de script VBScript en mode console (fichiers .VBS)',
   'Transf'#130'rer une adresse URL (HTTP, HTTPS)',
   'D'#130'boguer un programme',
   'Comparer deux disquettes ou images de disquette',
@@ -3035,7 +3036,7 @@ Const
   'Compter les lignes, les mots et les octets',
   'T'#130'l'#130'charger un fichier par HTTP ou HTTPS',
   'Copier des fichiers et des sous-r'#130'pertoires',
-  'Copier une disquette par un fichier image');
+  'Copier une disquette par un fichier image'));
 
 Var
  HelpRows:Integer;

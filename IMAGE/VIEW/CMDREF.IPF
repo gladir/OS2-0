@@ -2320,6 +2320,35 @@ PING www.gladir.com 10
 :exmp.
 :p.Tapez :hp2.PING (sans param&eg.tre):ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_HOST.HOST:elink., :link reftype=hd refid=C_IPCONFIG.IPCONFIG:elink..
+:h2 res=251 id=C_CSCRIPT.CSCRIPT
+:i1.CSCRIPT
+:i1.VBScript
+:p.:hp2.CSCRIPT:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+CSCRIPT [options] script.vbs [arguments]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.//B:ehp2.
+:pd.mode lot : pas de messages d'erreur ni de questions
+:pt.:hp2.//Nologo:ehp2.
+:pd.n'affiche pas la banni&eg.re
+:pt.:hp2.//T&colon.n:ehp2.
+:pd.d&ea.lai maximal d'ex&ea.cution en secondes
+:pt.:hp2.arguments:ehp2.
+:pd.transmis au script (WScript.Arguments.Count et WScript.Arguments(n))
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.H&oc.te de script VBScript en mode console, compatible Windows Script Host 5.812 (portage de la commande CSCRIPT de DEV-COOLS) : Dim, ReDim, If, Select Case, For, For Each, Do, While, Sub, Function, On Error Resume Next, 67 fonctions et les objets WScript et Err.
+:p.Code de sortie : celui de WScript.Quit, 1 en cas d'erreur ou de fichier introuvable.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+CD C&colon.\CSCRIPT
+CSCRIPT //Nologo 14SELECT.VBS
+CSCRIPT 12ARGS.VBS un deux
+:exmp.
+:p.Tapez :hp2.CSCRIPT //?:ehp2. pour l'aide compl&eg.te.
 :h2 res=250 id=C_PSCRIPT.PSCRIPT
 :i1.PSCRIPT
 :i1.PascalScript
@@ -2340,7 +2369,7 @@ PSCRIPT script.psc [arguments]
 :p.Fonctions int&ea.gr&ea.es : IntToStr, FloatToStr, VarToStr, Length, Low, High, UpperCase, LowerCase, Copy, Pos, SetLength, Write, WriteLn et l'objet WScript (Echo, Arguments, ScriptName, FullName). Code de sortie 1 si le fichier est introuvable ou en cas d'erreur d'ex&ea.cution.
 :p.:hp7.Exemple:ehp7.
 :xmp.
-CD C:\PSCRIPT
+CD C&colon.\PSCRIPT
 PSCRIPT 08FONCT.PSC
 PSCRIPT 10ARGS.PSC un deux
 :exmp.

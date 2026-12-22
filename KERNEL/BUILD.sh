@@ -887,6 +887,10 @@ Exemples CPP "$ROOT"/IMAGE/CPP/*
 # interpreteur PascalScript en mode console, porte de DEV-COOLS ; ses 14
 # exemples (.PSC) vont dans C:\PSCRIPT
 Exemples PSCRIPT "$ROOT"/IMAGE/PSCRIPT/*
+# Commande CSCRIPT (CSCRIPT.PAS de la racine, compile par la boucle des *.PAS) :
+# hote de script VBScript en mode console, porte de DEV-COOLS ; ses 14
+# exemples (.VBS) vont dans C:\CSCRIPT
+Exemples CSCRIPT "$ROOT"/IMAGE/CSCRIPT/*
 # Dossier Productivite : Davidson Project (APPS/DAVIDSON.PAS), gestion de
 # projets (Gantt, reseau PERT, ressources, calendriers, nivellement, mesures
 # COSMIC et IFPUG), portage de PROJECT.PAS du depot OFFICE-0 : barre de menus

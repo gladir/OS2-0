@@ -321,6 +321,7 @@ Le dossier <b>Système OS2-Zero</b> contient <b>North Commander</b> (NC.EXE, ic�
 	<tr><td>BAS</td><td>Zero QBasic (QBASIC.EXE), sinon GW-BASIC</td><td>APPS/QBASIC.PAS : « [[/RUN]fichier] » ; APPS/GWBASIC.PAS : « [fichier[.BAS]] »</td></tr>
 	<tr><td>PY</td><td>Python 3 (PYTHON3.EXE, fenêtre OS/2)</td><td>APPS/PYTHON3.PAS : « [file] »</td></tr>
 	<tr><td>PSC</td><td>PSCRIPT (PSCRIPT.EXE, interpréteur PascalScript, fenêtre OS/2 ; nouveau)</td><td>PSCRIPT.PAS : « script.psc [arguments] »</td></tr>
+	<tr><td>VBS</td><td>CSCRIPT (CSCRIPT.EXE, hôte de script VBScript, fenêtre OS/2 ; nouveau)</td><td>CSCRIPT.PAS : « [options] script.vbs [arguments] »</td></tr>
 	<tr><td>PS1</td><td>Zero PowerSheller (ZPSHELL.EXE, fenêtre OS/2)</td><td>ZPSHELL.PAS : premier paramètre = script (-File)</td></tr>
 	<tr><td>VPP</td><td>Visual Pascal (VP.EXE)</td><td>VP.PAS : « un fichier .VPP »</td></tr>
 	<tr><td>PHP ASP PSP CSS</td><td>Web Developer (WEBDEV.EXE)</td><td>APPS/WEBDEV.PAS : OpenFile de chaque paramètre</td></tr>

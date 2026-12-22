@@ -8936,6 +8936,9 @@ Begin
           { commande PSCRIPT : interpreteur PascalScript (DEV-COOLS) ;
             exemples dans C:\PSCRIPT }
           (U = 'PSCRIPT.EXE') Or
+          { commande CSCRIPT : hote de script VBScript (DEV-COOLS) ;
+            exemples dans C:\CSCRIPT }
+          (U = 'CSCRIPT.EXE') Or
           { commandes du systeme de base portees du depot corail : archives
             (ARJ, LHICE, UNZIP), images de disquette (DISKPC, UNDISKPC), WC }
           (U = 'ARJ.EXE') Or (U = 'LHICE.EXE') Or (U = 'UNZIP.EXE') Or (U = 'DISKPC.EXE') Or

@@ -4449,6 +4449,7 @@ Begin
   DefAdd('BAS', 'C:\GWBASIC.EXE' + F);
   DefAdd('PY', 'C:\PYTHON3.EXE' + F);
   DefAdd('PSC', 'C:\PSCRIPT.EXE' + F);
+  DefAdd('VBS', 'C:\CSCRIPT.EXE' + F);
   DefAdd('PS1', 'C:\ZPSHELL.EXE' + F);
   DefAdd('VPP', 'C:\VP.EXE' + F);
   DefAdd('PHP ASP PSP CSS', 'C:\WEBDEV.EXE' + F);

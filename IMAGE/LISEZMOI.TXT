@@ -6653,3 +6653,16 @@ ScriptName). Begin a la fin d'une ligne While/For/If/Else est compris.
 Code de sortie 1 si le fichier est introuvable ou en cas d'erreur
 d'execution. PSCRIPT /? donne l'aide. Exemples dans C:\PSCRIPT
 (01HELLO.PSC a 14BLOCS.PSC).
+
+CSCRIPT (CSCRIPT.EXE, hote de script VBScript, commande)
+--------------------------------------------------------
+
+CSCRIPT [options] script.vbs [arguments] execute un script VBScript en
+mode console, comme l'hote de Windows Script Host 5.812 (portage de la
+commande CSCRIPT de DEV-COOLS) : Dim, ReDim, If, Select Case, For, For
+Each, Do, While, Sub, Function, On Error Resume Next, 67 fonctions et les
+objets WScript (Echo, Quit, Sleep, StdOut, Arguments) et Err. Options
+//B, //Nologo, //T:secondes... ; CSCRIPT //? donne l'aide. Corrige dans
+le portage : Mod, arguments de WScript.Echo, And/Or/^, Select Case,
+affichage des nombres. Exemples dans C:\CSCRIPT (01HELLO.VBS a
+14SELECT.VBS) ; North Commander execute un .VBS avec CSCRIPT.
