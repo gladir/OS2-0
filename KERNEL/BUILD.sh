@@ -836,6 +836,18 @@ Exemples ADA "$ROOT"/IMAGE/ADA/*.AD?
 echo "== Modula-2 Developer (OS2PC : APPS/M2DEV.PAS, EDI de MODULA2C.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/M2DEV.PAS" "$W/cd/M2DEV.EXE" > "$W/M2DEV.log" 2>&1 || { cat "$W/M2DEV.log"; exit 1; }
 Exemples MODULA2 "$ROOT"/IMAGE/MODULA2/*.MOD "$ROOT"/IMAGE/MODULA2/*.DEF
+# Dossier Developer Kit : OBERONC (OBERONC.PAS de la racine, compile par la
+# boucle des commandes), compilateur Oberon (Oberon, Oberon-2 et Oberon-07) en
+# un seul fichier, d'apres les compilateurs Oberon du depot DEV-COOLS (OBERCW32,
+# OBERON86, OBERON2C) : il ecrit lui-meme des executables LX pour OS/2 (cible
+# par defaut), PE pour Windows et MZ pour DOS ; modules Oakwood (Out, In, Files,
+# Math, Strings...) et de DEV-COOLS integres. Oberon Developer (APPS/OBERDEV.PAS)
+# est son EDI : fenetres multiples (MDI), coloration Oberon, menus OS/2 ; il ne
+# lance que OBERONC.EXE (en asynchrone, progression par memoire partagee
+# \SHAREMEM\ZOBC.PRG). Exemples IMAGE/OBERON (.OBN) dans C:\OBERON
+echo "== Oberon Developer (OS2PC : APPS/OBERDEV.PAS, EDI d'OBERONC.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/OBERDEV.PAS" "$W/cd/OBERDEV.EXE" > "$W/OBERDEV.log" 2>&1 || { cat "$W/OBERDEV.log"; exit 1; }
+Exemples OBERON "$ROOT"/IMAGE/OBERON/*.OBN
 # Dossier Multimedia : Televiseur (TV.PAS de la racine, compile par la boucle
 # des commandes), syntoniseur TV de la cle USB Mygica A681B (par GAMEPAD.DLL) ;
 # sans cle, demonstration : flux ATSC IMAGE/TV/DEMO.TS dans C:\TV

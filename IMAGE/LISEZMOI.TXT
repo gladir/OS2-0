@@ -6507,3 +6507,32 @@ Fichier -> Exemples montre aussi les exemples de C:\MASM ; un modele et
 l'aide decrivent le 8086.
 Corrige : "Nouveau a partir d'un modele" comptait les commentaires du
 modele ARM comme des modeles (6809 a 80386 ouvraient le mauvais).
+
+OBERONC (OBERONC.EXE, compilateur Oberon, dossier Developer Kit)
+----------------------------------------------------------------
+OBERONC [options] fichier.obn compile un programme Oberon (Oberon, avec
+les apports d'Oberon-2 et d'Oberon-07 : procedures liees a un type, WITH a
+gardes, WHILE ... ELSIF) et ecrit lui-meme l'executable : /T:OS2 (LX, par
+defaut), /T:WIN (PE Win32) ou /T:DOS (MZ 8086). Les modules importes sont
+cherches dans le repertoire du source puis dans les repertoires /I:.
+Bibliotheque integree : Out, In, Files, Math, MathL, Strings, Input
+(Oakwood) et Err, Args, Bit, Timer, Random, Conv, Heap, DynLink,
+Coroutines (DEV-COOLS). Controles a l'execution (indices, NIL, gardes de
+type, ASSERT) avec le fichier et la ligne. Cinquante exemples dans
+C:\OBERON. OBERONC /H donne l'aide. Porte des compilateurs Oberon du
+depot DEV-COOLS ; Oberon Developer l'utilise pour compiler.
+Corrige : la cible Windows (/T:WIN) refusait toute compilation ("valeur
+-2147483648 hors de l'intervalle de CARD32" dans la bibliotheque) ; un
+litteral 80000000H..0FFFFFFFFH est accepte pour une variable CARD32.
+
+Oberon Developer (OBERDEV.EXE, dossier Developer Kit)
+-----------------------------------------------------
+Environnement de developpement de l'Oberon, aux menus d'OS/2 : fenetres
+multiples (MDI), coloration de l'Oberon (commentaires (* *) imbriques,
+marques d'exportation * et - en rouge), retrait automatique, modeles,
+projets (.OBP). F12 ouvre le module importe sous le curseur, Ctrl+L
+liste les procedures. F9 compile avec OBERONC.EXE (cible OS/2, Windows ou
+DOS, menu Projet -> Cible) sans bloquer le bureau, Maj+F9 verifie la
+syntaxe ; les erreurs vont dans la fenetre Messages. Ctrl+F9 execute le
+programme dans une fenetre. Fichier -> Exemples ouvre les exemples de
+C:\OBERON. OBERDEV /TEST : 63 essais sur COM1.

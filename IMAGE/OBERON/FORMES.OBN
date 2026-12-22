@@ -1,0 +1,103 @@
+(* FORMES.OBN - module de formes geometriques pour OBERONC.
+
+   Montre l'extension d'articles (RECORD (Base)) et les procedures
+   liees a un type (methodes) : chaque forme sait calculer son aire et
+   son perimetre ; Carre reutilise Rectangle et appelle la methode de
+   son ancetre par Afficher^. Ce module est importe par DESSIN.OBN :
+     OBERONC DESSIN.OBN   (FORMES.OBN est trouve dans le meme repertoire) *)
+
+MODULE Formes;
+
+IMPORT Out, Math;
+
+TYPE
+  Forme* = POINTER TO FormeDesc;
+  FormeDesc* = RECORD
+    nom* : ARRAY 16 OF CHAR;
+    suivante* : Forme
+  END;
+
+  Cercle* = POINTER TO CercleDesc;
+  CercleDesc* = RECORD (FormeDesc)
+    rayon* : REAL
+  END;
+
+  Rectangle* = POINTER TO RectangleDesc;
+  RectangleDesc* = RECORD (FormeDesc)
+    largeur*, hauteur* : REAL
+  END;
+
+  Carre* = POINTER TO CarreDesc;
+  CarreDesc* = RECORD (RectangleDesc) END;
+
+VAR
+  nombre- : INTEGER;   (* formes creees, lecture seule hors du module *)
+
+PROCEDURE (f : Forme) Aire*() : REAL;
+BEGIN
+  RETURN 0.0
+END Aire;
+
+PROCEDURE (f : Forme) Perimetre*() : REAL;
+BEGIN
+  RETURN 0.0
+END Perimetre;
+
+PROCEDURE (f : Forme) Afficher*;
+BEGIN
+  Out.String(f.nom);
+  Out.String(" : aire "); Out.Fixed(f.Aire(), 8, 2);
+  Out.String(", perimetre "); Out.Fixed(f.Perimetre(), 7, 2);
+  Out.Ln
+END Afficher;
+
+PROCEDURE (c : Cercle) Aire*() : REAL;
+BEGIN
+  RETURN Math.pi * c.rayon * c.rayon
+END Aire;
+
+PROCEDURE (c : Cercle) Perimetre*() : REAL;
+BEGIN
+  RETURN 2.0 * Math.pi * c.rayon
+END Perimetre;
+
+PROCEDURE (r : Rectangle) Aire*() : REAL;
+BEGIN
+  RETURN r.largeur * r.hauteur
+END Aire;
+
+PROCEDURE (r : Rectangle) Perimetre*() : REAL;
+BEGIN
+  RETURN 2.0 * (r.largeur + r.hauteur)
+END Perimetre;
+
+PROCEDURE (c : Carre) Afficher*;
+BEGIN
+  Out.String("(carre) ");
+  c.Afficher^          (* methode de Rectangle, donc de Forme *)
+END Afficher;
+
+PROCEDURE NouveauCercle*(nom : ARRAY OF CHAR; r : REAL) : Cercle;
+VAR c : Cercle;
+BEGIN
+  NEW(c); COPY(nom, c.nom); c.rayon := r; INC(nombre);
+  RETURN c
+END NouveauCercle;
+
+PROCEDURE NouveauRectangle*(nom : ARRAY OF CHAR; l, h : REAL) : Rectangle;
+VAR r : Rectangle;
+BEGIN
+  NEW(r); COPY(nom, r.nom); r.largeur := l; r.hauteur := h; INC(nombre);
+  RETURN r
+END NouveauRectangle;
+
+PROCEDURE NouveauCarre*(nom : ARRAY OF CHAR; cote : REAL) : Carre;
+VAR c : Carre;
+BEGIN
+  NEW(c); COPY(nom, c.nom); c.largeur := cote; c.hauteur := cote; INC(nombre);
+  RETURN c
+END NouveauCarre;
+
+BEGIN
+  nombre := 0
+END Formes.

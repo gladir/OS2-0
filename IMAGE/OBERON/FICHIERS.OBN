@@ -1,0 +1,57 @@
+(* FICHIERS.OBN - le module Files (interface Oakwood : File et Rider).
+
+   Ecrit un petit fichier texte et des nombres binaires, puis les relit.
+   Le fichier OBERON.TXT est cree dans le repertoire courant. *)
+
+MODULE Fichiers;
+
+IMPORT Out, Files;
+
+VAR
+  f : Files.File;
+  r : Files.Rider;
+  c : CHAR;
+  i, n : INTEGER;
+  x : REAL;
+
+PROCEDURE EcrireTexte(VAR r : Files.Rider; s : ARRAY OF CHAR);
+VAR i : INTEGER;
+BEGIN
+  i := 0;
+  WHILE s[i] # 0X DO Files.Write(r, s[i]); INC(i) END;
+  Files.Write(r, 0DX); Files.Write(r, 0AX)
+END EcrireTexte;
+
+BEGIN
+  f := Files.New("OBERON.TXT");
+  IF f = NIL THEN Out.String("creation impossible"); Out.Ln; HALT(1) END;
+  Files.Set(r, f, 0);
+  EcrireTexte(r, "Bonjour d'OBERONC !");
+  EcrireTexte(r, "Deuxieme ligne.");
+  Files.Register(f);
+  Out.String("Longueur du fichier : "); Out.Int(Files.Length(f), 0); Out.Ln;
+  Files.Close(f);
+
+  f := Files.Old("OBERON.TXT");
+  Files.Set(r, f, 0);
+  Out.String("Contenu :"); Out.Ln;
+  Files.Read(r, c);
+  WHILE ~r.eof DO
+    IF c = 0AX THEN Out.Ln ELSIF c # 0DX THEN Out.Char(c) END;
+    Files.Read(r, c)
+  END;
+  Files.Close(f);
+
+  (* nombres en binaire *)
+  f := Files.New("NOMBRES.BIN");
+  Files.Set(r, f, 0);
+  FOR i := 1 TO 5 DO Files.WriteLInt(r, i * i) END;
+  Files.WriteReal(r, 2.5);
+  Files.Close(f);
+  f := Files.Old("NOMBRES.BIN");
+  Files.Set(r, f, 0);
+  Out.String("Carres relus :");
+  FOR i := 1 TO 5 DO Files.ReadLInt(r, n); Out.Int(n, 4) END;
+  Files.ReadReal(r, x); Out.String(" ; reel "); Out.Fixed(x, 0, 2); Out.Ln;
+  Files.Close(f)
+END Fichiers.

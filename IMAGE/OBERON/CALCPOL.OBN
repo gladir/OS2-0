@@ -1,0 +1,50 @@
+(* CALCPOL.OBN - calculatrice en notation polonaise inverse.
+
+   Compilation : OBERONC CALCPOL.OBN   (importe le module PILE.OBN)
+   Les expressions sont dans le programme ; chacune est evaluee avec la
+   pile du module Pile : un nombre est empile, un operateur + - * / %
+   depile deux valeurs et empile le resultat. *)
+
+MODULE CalcPol;
+
+IMPORT Out, P := Pile;
+
+PROCEDURE Evaluer(expr : ARRAY OF CHAR);
+VAR p : P.Pile; i, a, b, n : INTEGER; c : CHAR;
+BEGIN
+  P.Vider(p);
+  Out.String(expr); Out.String("  =  ");
+  i := 0;
+  WHILE (i < LEN(expr)) & (expr[i] # 0X) DO
+    c := expr[i];
+    IF (c >= "0") & (c <= "9") THEN
+      n := 0;
+      WHILE (expr[i] >= "0") & (expr[i] <= "9") DO
+        n := n * 10 + ORD(expr[i]) - ORD("0"); INC(i)
+      END;
+      P.Empiler(p, n); DEC(i)
+    ELSIF c # " " THEN
+      b := P.Depiler(p); a := P.Depiler(p);
+      CASE c OF
+        "+" : P.Empiler(p, a + b)
+      | "-" : P.Empiler(p, a - b)
+      | "*" : P.Empiler(p, a * b)
+      | "/" : P.Empiler(p, a DIV b)
+      | "%" : P.Empiler(p, a MOD b)
+      ELSE Out.String("operateur inconnu "); Out.Char(c)
+      END
+    END;
+    INC(i)
+  END;
+  Out.Int(P.Depiler(p), 0);
+  IF ~P.Vide(p) THEN Out.String("  (reste "); Out.Int(p.taille, 0); Out.String(" valeur(s))") END;
+  Out.Ln
+END Evaluer;
+
+BEGIN
+  Evaluer("3 4 +");
+  Evaluer("5 1 2 + 4 * + 3 -");
+  Evaluer("2 3 4 * 5 6 * + *");
+  Evaluer("100 7 / 100 7 % +");
+  Evaluer("1 2 3")
+END CalcPol.

@@ -2038,6 +2038,43 @@ NPX cowsay Bonjour
 :exmp.
 :p.Tapez :hp2.NPX -h:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_NPM.NPM:elink., :link reftype=hd refid=C_NODE.NODE:elink..
+:h2 res=246 id=C_OBERONC.OBERONC
+:i1.OBERONC
+:i1.Oberon
+:i1.compilateur Oberon
+:p.:hp2.OBERONC:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+OBERONC [options] fichier.obn [autres modules .obn]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2./T&colon.OS2:ehp2.
+:pd.ex&ea.cutable LX 32 bits pour OS/2 et OS2-Zero (d&ea.faut)
+:pt.:hp2./T&colon.WIN:ehp2.
+:pd.ex&ea.cutable PE 32 bits pour Windows (console) et OS2-Zero
+:pt.:hp2./T&colon.DOS:ehp2.
+:pd.ex&ea.cutable MZ 8086 pour MS-DOS
+:pt.:hp2./O&colon.fichier:ehp2.
+:pd.nom de l'ex&ea.cutable
+:pt.:hp2./I&colon.r&ea.p:ehp2.
+:pd.r&ea.pertoire des modules import&ea.s
+:pt.:hp2./SYNTAX:ehp2.
+:pd.analyse seulement, sans ex&ea.cutable
+:pt.:hp2./NOCHECKS:ehp2.
+:pd.sans contr&oc.les &ag. l'ex&ea.cution (indices, NIL, gardes de type...)
+:pt.:hp2./V, /TIME:ehp2.
+:pd.d&ea.tails des &ea.tapes, dur&ea.e de chaque &ea.tape
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur Oberon (Oberon, Oberon-2 et Oberon-07) pour OS/2, Windows et DOS. Les modules import&ea.s sont cherch&ea.s dans le r&ea.pertoire du source, puis dans ceux de /I&colon.. Biblioth&eg.que int&ea.gr&ea.e &colon. Out, In, Files, Math, MathL, Strings, Input (Oakwood), Err, Args, Bit, Timer, Random, Conv, Heap, DynLink, Coroutines. Exemples dans C&colon.\OBERON.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+OBERONC HELLO.OBN
+OBERONC /T&colon.WIN /O&colon.DESSINW.EXE DESSIN.OBN
+:exmp.
+:p.Tapez :hp2.OBERONC /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_MODULA2C.MODULA2C:elink., :link reftype=hd refid=C_ADAC.ADAC:elink..
 :h2 res=192 id=C_OS2PC.OS2PC
 :i1.OS2PC
 :i1.compilateur Pascal

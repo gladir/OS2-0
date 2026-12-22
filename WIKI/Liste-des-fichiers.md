@@ -511,6 +511,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Modula-2 Developer (dossier Developer Kit du bureau) : EDI multifenêtre du Modula-2 (coloration sensible à la casse, commentaires imbriqués, retrait automatique, F12 de la définition à l'implémentation et création de celle-ci, projets .M2P, modèles, aide) ; compile par MODULA2C.EXE en arrière-plan (cibles OS/2, Windows, DOS), erreurs dans la fenêtre Messages, Ctrl+F9 exécute ; mode <code>/TEST</code> (57 essais sur COM1).</td>
 		</tr>
 		<tr>
+			<td><b>OBERONC.PAS</b></td>
+			<td>OBERONC (commande OBERONC, dossier Developer Kit) : compilateur Oberon (Oberon, Oberon-2, Oberon-07) écrit en un seul fichier Pascal, compilé par OS2PC, d'après les compilateurs Oberon du dépôt DEV-COOLS (OBERCW32, OBERON86, OBERON2C) ; il produit lui-même des exécutables LX (OS/2), PE (Windows) et MZ (DOS), avec les modules Oakwood et de DEV-COOLS intégrés. Exemples IMAGE/OBERON (C:\OBERON).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/OBERDEV.PAS</b></td>
+			<td>Oberon Developer (dossier Developer Kit du bureau) : EDI multifenêtre de l'Oberon (coloration sensible à la casse, commentaires imbriqués, retrait automatique, F12 vers le module importé, liste des procédures, exemples, modèles, projets .OBP) aux menus d'OS/2, qui appelle OBERONC.EXE sans bloquer le bureau.</td>
+		</tr>
+		<tr>
 			<td><b>NODE.PAS</b></td>
 			<td>Zero Node.js (commande NODE, dossier Developer Kit) : clone de la commande node, écrit en un seul fichier Pascal (environ 40 600 lignes) : moteur JavaScript ES2023 (lexeur, analyseur, bytecode, machine virtuelle à pile, ramasse-miettes) et environnement de Node.js v22 (boucle d'événements, CommonJS et modules ES, node_modules, modules de Node écrits en JavaScript et rangés en constantes dans le source, REPL, node:test) ; se compile aussi avec Free Pascal pour la comparaison avec le vrai Node sous Linux.</td>
 		</tr>

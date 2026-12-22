@@ -1,0 +1,46 @@
+(* REELS.OBN - nombres reels : REAL (32 bits) et LONGREAL (64 bits).
+
+   Conversions ENTIER, FLOOR, FLT, SHORT et LONG ; division / d'entiers ;
+   formats de Out (Real, Fixed, RealSci) ; methode de Newton pour la
+   racine carree ; PACK et UNPK (mantisse et exposant). *)
+
+MODULE Reels;
+
+IMPORT Out;
+
+VAR
+  r : REAL;
+  l : LONGREAL;
+  e, i : INTEGER;
+
+PROCEDURE Racine(a : LONGREAL) : LONGREAL;
+VAR x, y : LONGREAL;
+BEGIN
+  x := a; y := 0.0;
+  WHILE ABS(x - y) > 1.0E-12 DO y := x; x := (x + a / x) / 2.0 END;
+  RETURN x
+END Racine;
+
+BEGIN
+  r := 7 / 2;
+  Out.String("7 / 2           = "); Out.Real(r, 0); Out.Ln;
+  Out.String("ENTIER(-2.5)    = "); Out.Int(ENTIER(-2.5), 0); Out.Ln;
+  Out.String("FLOOR(2.99)     = "); Out.Int(FLOOR(2.99), 0); Out.Ln;
+  Out.String("FLT(3) / 4      = "); Out.Real(FLT(3) / 4.0, 0); Out.Ln;
+  l := 1.0 / 3.0;
+  r := SHORT(l);
+  Out.String("1/3 LONGREAL    = "); Out.Fixed(l, 0, 15); Out.Ln;
+  Out.String("1/3 REAL        = "); Out.Fixed(LONG(r), 0, 15); Out.Ln;
+  Out.String("6.02E23         = "); Out.RealSci(6.02E23, 0); Out.Ln;
+  Out.String("Racine(2)       = "); Out.Fixed(Racine(2.0), 0, 12); Out.Ln;
+  Out.String("Racine(1E6)     = "); Out.Fixed(Racine(1.0E6), 0, 6); Out.Ln;
+  r := 96.0;
+  UNPK(r, e);
+  Out.String("UNPK(96)        = "); Out.Real(r, 0); Out.String(" * 2^"); Out.Int(e, 0); Out.Ln;
+  PACK(r, e);
+  Out.String("PACK            = "); Out.Real(r, 0); Out.Ln;
+  Out.String("Somme 1/i^2     = ");
+  l := 0.0;
+  FOR i := 1 TO 1000 DO l := l + 1.0 / (FLT(i) * FLT(i)) END;
+  Out.Fixed(l, 0, 6); Out.String("  (pi^2/6 = 1.644934)"); Out.Ln
+END Reels.

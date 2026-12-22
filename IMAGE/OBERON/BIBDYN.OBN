@@ -1,0 +1,33 @@
+(* BIBDYN.OBN - chargement dynamique d'une bibliotheque (module DynLink).
+
+   Sous OS/2 (cible par defaut), DynLink.Load appelle DosLoadModule :
+   on charge PMWIN et on cherche l'adresse de WinInitialize. Sous Windows
+   (/T:WIN), il appelle LoadLibraryA : KERNEL32.DLL et GetTickCount.
+   Sous MS-DOS (/T:DOS), il n'y a pas de bibliotheque dynamique : Load
+   rend 0. *)
+
+MODULE BibDyn;
+
+IMPORT Out, DynLink;
+
+PROCEDURE Essai(bib, fonction : ARRAY OF CHAR);
+VAR h, a : INTEGER;
+BEGIN
+  h := DynLink.Load(bib);
+  Out.String(bib); Out.String(" : ");
+  IF h = 0 THEN
+    Out.String("non chargee"); Out.Ln
+  ELSE
+    Out.String("numero "); Out.Int(h, 0);
+    a := DynLink.GetProc(h, fonction);
+    Out.String(", "); Out.String(fonction); Out.String(" en ");
+    IF a = 0 THEN Out.String("(absente)") ELSE Out.Hex(a); Out.Char("h") END;
+    Out.Ln;
+    DynLink.Free(h)
+  END
+END Essai;
+
+BEGIN
+  Essai("PMWIN", "WinInitialize");
+  Essai("KERNEL32.DLL", "GetTickCount")
+END BibDyn.

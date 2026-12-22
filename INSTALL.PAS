@@ -8918,6 +8918,9 @@ Begin
             Modula-2 Developer (M2DEV) et les exemples .MOD/.DEF (C:\MODULA2) }
           (U = 'MODULA2C.EXE') Or (U = 'M2DEV.EXE') Or (Copy(U, Length(U) - 3, 4) = '.MOD') Or
           (Copy(U, Length(U) - 3, 4) = '.DEF') Or
+          { dossier Developer Kit : compilateur Oberon (OBERONC), son EDI
+            Oberon Developer (OBERDEV) et les exemples .OBN (C:\OBERON) }
+          (U = 'OBERONC.EXE') Or (U = 'OBERDEV.EXE') Or (Copy(U, Length(U) - 3, 4) = '.OBN') Or
           { commandes du systeme de base portees du depot corail : archives
             (ARJ, LHICE, UNZIP), images de disquette (DISKPC, UNDISKPC), WC }
           (U = 'ARJ.EXE') Or (U = 'LHICE.EXE') Or (U = 'UNZIP.EXE') Or (U = 'DISKPC.EXE') Or

@@ -26,6 +26,8 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Modula-2 Developer (APPS/M2DEV.PAS)](#modula-2-developer-appsm2devpas)
 - [Assembleurs de DEV-COOLS (11 processeurs)](#assembleurs-de-dev-cools-11-processeurs)
 - [Assembler Developer (APPS/ASMDEV.PAS)](#assembler-developer-appsasmdevpas)
+- [OBERONC, compilateur Oberon (OBERONC.PAS)](#oberonc-compilateur-oberon-oberoncpas)
+- [Oberon Developer (APPS/OBERDEV.PAS)](#oberon-developer-appsoberdevpas)
 
 ## Test de charge (APPS/PMETER.PAS)
 
@@ -976,3 +978,60 @@ Essais dans OS2-Zero (QEMU) : <code>ASMDEV /TEST</code> réussit ses 66 essais ;
 <img width="640" height="480" alt="Assembler Developer : COMHELLO.COM, assemblé par MASM puis lié par LINK /TINY, exécuté" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ASMDEV_COM.png" />
 <img width="640" height="480" alt="Assembler Developer : menu Assembleur, douze processeurs, Intel 8086 / MS-DOS (MASM) coché" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ASMDEV_MENU86.png" />
 <img width="640" height="480" alt="Assembler Developer : Nouveau à partir d'un modèle, les douze modèles" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ASMDEV_MODELES.png" />
+
+## OBERONC, compilateur Oberon (OBERONC.PAS)
+
+<b>OBERONC</b> (OBERONC.EXE, source [OBERONC.PAS](https://github.com/gladir/OS2-0/blob/main/OBERONC.PAS), un seul fichier compilé par OS2PC, sans <code>{$I}</code>) est un compilateur Oberon (Oberon de 1990, avec les apports d'Oberon-2 et d'Oberon-07), d'après les compilateurs Oberon du dépôt DEV-COOLS (OBERCW32, OBERON86, OBERON2C). Il reprend l'infrastructure de MODULA2C (représentation intermédiaire, écriture des exécutables, bibliothèque écrite dans le langage source) avec un avant entièrement nouveau. Il écrit lui-même l'exécutable, sans assembleur ni éditeur de liens, pour trois cibles :
+
+<ul>
+<li><code>/T:OS2</code> (par défaut) : exécutable <b>LX</b> 32 bits qui n'importe que DOSCALLS.DLL ;</li>
+<li><code>/T:WIN</code> : exécutable <b>PE</b> console Win32 (KERNEL32) ;</li>
+<li><code>/T:DOS</code> : exécutable <b>MZ</b> 8086 pour MS-DOS (session DOS d'OS2-Zero).</li>
+</ul>
+
+<code>OBERONC [options] fichier.obn [autres modules .obn]</code>. Les modules importés (<code>IMPORT F := Formes</code>) sont cherchés dans le répertoire du source puis dans les répertoires <code>/I:</code>, et compilés dans le même exécutable. Options : <code>/O:</code> exécutable produit, <code>/SYNTAX</code>, <code>/ERRLIMIT:n</code>, <code>/FULLPATHS</code>, <code>/NOLOGO</code>, <code>/NOWARN</code>, <code>/NOCHECKS</code>, <code>/STACK:</code>, <code>/V</code>, <code>/TIME</code>, <code>/PRG</code> (progression dans <code>\SHAREMEM\ZOBC.PRG</code>, pour Oberon Developer), <code>/?</code> ou <code>/H</code>. Messages <code>fichier.obn(ligne,colonne): erreur: ...</code> (ou <code>avertissement</code>, <code>OBLIB(l,c)</code> pour la bibliothèque intégrée), puis le bilan « Compilation réussie / échouée » ; codes de sortie 0, 1 et 2.
+
+<ul>
+<li><b>Langage</b> : BOOLEAN, CHAR, SHORTINT, INTEGER, LONGINT, BYTE, REAL, LONGREAL, SET ; tableaux (aussi ouverts et à plusieurs dimensions, <code>LEN(a, n)</code>), articles avec extension de type, pointeurs, types procédure ; exportation <code>*</code> et <code>-</code> (lecture seule) ; procédures emboîtées, déclarations anticipées ; procédures liées à un type d'Oberon-2 (redéfinition, appel du parent <code>p.M^</code>), <code>IS</code>, gardes de type, WITH à plusieurs branches ; WHILE ... ELSIF et CASE sur le type d'Oberon-07 ; toutes les procédures standard (ABS, ASH, ENTIER, FLOOR, NEW, COPY, INC, INCL, ASSERT, PACK/UNPK...) et SYSTEM (ADR, VAL, GET, PUT, MOVE, BIT, LSH, ROT...).</li>
+<li><b>Bibliothèque intégrée</b> (pour les trois cibles ; seuls les modules importés sont compilés) : les modules Oakwood Out, In, Files (API par numéro et API Oakwood File/Rider), Math, MathL, Strings, Input, et les modules de DEV-COOLS Err, Args, Bit, Timer, Random, Conv, Heap, DynLink, Coroutines.</li>
+<li><b>Contrôles à l'exécution</b> : indices, NIL, gardes de type, WITH et CASE sans branche, ASSERT, division par zéro, pile ; le message donne le fichier et la ligne (<code>/NOCHECKS</code> les retire).</li>
+<li><b>Pas pris en charge</b> : HUGEINT (64 bits), ramasse-miettes (DISPOSE met le pointeur à NIL), SYSTEM.GETREG/PUTREG, constructeurs d'articles. En <code>/T:DOS</code>, un objet ne peut dépasser 64 Ko.</li>
+<li><b>Exemples</b> dans <code>C:\OBERON</code> (50 fichiers) : les 37 exemples de DEV-COOLS (HELLO, ARITH, CALENDAR, COLLATZ, MODFILES, MODCORO, MODIN...) et 13 nouveaux : FORMES (module de formes, méthodes), DESSIN (qui l'importe : liaison dynamique, IS, WITH), PILE et CALCPOL (calculatrice polonaise inverse), LISTES, ENSEMBLE, FICHIERS (Files Oakwood), MATHS, REELS, BIBDYN (DynLink), COROUT, ERREURS (erreurs de compilation voulues) et EXECERR (erreur d'exécution voulue).</li>
+</ul>
+
+Essais dans QEMU : les 50 exemples se compilent et s'exécutent en cible OS/2 (MODIN aussi avec <code>&lt; IN.TXT</code>) ; 14 programmes en cible Windows et 29 en cible DOS donnent les mêmes sorties ; ERREURS donne ses 5 erreurs (code de sortie 1) et EXECERR « indice hors des bornes du tableau (execerr.obn, ligne 20) ».
+
+<b>Corrigé (cible Windows).</b> Toute compilation <code>/T:WIN</code> s'arrêtait sur deux erreurs de la bibliothèque intégrée (<code>OBLIB(264,27): erreur: valeur -2147483648 hors de l'intervalle de CARD32</code>) : un littéral hexadécimal de 80000000H à 0FFFFFFFFH est lu comme un motif de 32 bits (entier négatif), et l'affecter à une variable CARD32 était refusé. Le contrôle accepte maintenant ce motif pour CARD32 ; les 49 exemples exécutables se compilent de nouveau dans les quatre cibles, et COROUT, FICHIERS et DESSIN en <code>/T:WIN</code> s'exécutent dans QEMU. L'exemple FICHIERS affiche aussi le contenu du fichier relu ligne par ligne (il n'était pas aligné dans une Fenêtre OS/2).
+
+<img width="640" height="480" alt="OBERONC : compilation de DESSIN.OBN, qui importe FORMES.OBN, et exécution" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERONC_DESSIN.png" />
+<img width="640" height="480" alt="OBERONC : calculatrice polonaise inverse CALCPOL (module PILE)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERONC_CALCPOL.png" />
+<img width="640" height="480" alt="OBERONC : erreurs de compilation, puis erreur d'exécution avec le fichier et la ligne" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERONC_ERREURS.png" />
+<img width="640" height="480" alt="OBERONC : programmes Windows (/T:WIN) FICHIERS et COROUT" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERONC_WIN.png" />
+<img width="640" height="480" alt="OBERONC : programme MS-DOS (/T:DOS) CALCPOL" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERONC_DOS.png" />
+
+## Oberon Developer (APPS/OBERDEV.PAS)
+
+Le dossier <b>Developer Kit</b> contient <b>Oberon Developer</b> (OBERDEV.EXE, source [APPS/OBERDEV.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/OBERDEV.PAS), icône d'une fenêtre d'éditeur et d'une plaque bleu nuit portant un croissant de lune et deux étoiles), l'environnement de développement du langage Oberon d'OS2-Zero, aux menus d'OS/2 (Fichier, Édition, Recherche, Projet, Compiler, Exécuter, Outils, Fenêtre, Aide). Tout l'EDI est dans ce fichier ; pour compiler, il n'appelle que <b>OBERONC.EXE</b> (cherché dans les Options, à côté d'OBERDEV.EXE, dans <code>C:\</code> puis dans le PATH), lancé en arrière-plan : le bureau reste disponible, une boîte non modale montre le fichier, la cible, l'étape, la ligne, les erreurs et les avertissements.
+
+<ul>
+<li><b>Fenêtres multiples (MDI)</b> à la façon d'OS/2 : Cascade, Mosaïque, Suivante (F6), Liste (Alt+0), Fermer tout, fenêtre Messages.</li>
+<li><b>Coloration de l'Oberon</b>, sensible à la casse : mots réservés d'Oberon, d'Oberon-2 et d'Oberon-07, identificateurs prédéfinis et modules intégrés (aussi dans un nom qualifié comme <code>Out.String</code>), chaînes, nombres (0FFH, 41X, 1.5D3), commentaires <code>(* ... *)</code> imbriqués et sur plusieurs lignes, marques d'exportation <code>*</code> et <code>-</code> en rouge.</li>
+<li><b>Retrait automatique</b> après BEGIN, THEN, DO, OF, ELSE, LOOP, REPEAT, RECORD, VAR/CONST/TYPE ; recul immédiat de END, ELSE, ELSIF, UNTIL ; Commenter / Décommenter (Ctrl+K, Ctrl+U).</li>
+<li><b>Navigation</b> : F12 sur un module importé (alias <code>F := Formes</code> compris) ouvre son source et va à la déclaration ; sur un module intégré, F12 ouvre l'aide à sa ligne ; Ctrl+L donne la liste des procédures, y compris celles liées à un type ; Rechercher, Remplacer, Aller à la ligne, parenthèse correspondante (Ctrl+B).</li>
+<li><b>Compiler</b> (F9) pour la cible choisie (Projet → Cible : OS/2 LX, Windows PE ou DOS MZ, cochée et rappelée dans la barre d'outils) ; Maj+F9 vérifie la syntaxe ; Compiler tout ; Échap arrête la compilation. Sur un module de bibliothèque, F9 compile le programme ouvert qui l'importe. Les erreurs vont dans la fenêtre <b>Messages</b> et les lignes fautives sont marquées en rouge ; F8 / Maj+F8 : erreur suivante / précédente.</li>
+<li><b>Exécuter</b> (Ctrl+F9) compile si nécessaire puis lance le programme dans une fenêtre (machine virtuelle DOS en fenêtre pour la cible DOS), avec une pause à la fin ; paramètres d'exécution.</li>
+<li><b>Fichier → Exemples...</b> : liste des exemples de <code>C:\OBERON</code> avec la description de chacun (son premier commentaire) ; 8 modèles (programme, module de bibliothèque, extension de type, programme interactif, fichiers, mathématiques, liste chaînée, nombres premiers) ; projets <code>.OBP</code> ; aide du langage, des modules intégrés, des identificateurs prédéfinis et des options d'OBERONC ; réglages dans <code>OBERDEV.INI</code> ; <code>OBERDEV /TEST</code> fait 63 essais (sortie sur COM1). Lancé sans fichier, Oberon Developer se place dans <code>C:\OBERON</code>. Si OBERONC.EXE manque, la fenêtre Messages le dit.</li>
+</ul>
+
+Essais dans QEMU avec le vrai OBERONC : ERREURS.OBN donne ses 5 erreurs, lignes 21 à 25 marquées ; DESSIN.OBN s'exécute en cible OS/2 et en cible DOS ; F12 sur l'alias ouvre FORMES.OBN ; COLLATZ.OBN compilé et exécuté en cible Windows (après la correction d'OBERONC ci-dessus) ; Explorateur et North Commander ouvrent les fichiers <code>.OBN</code>, <code>.OB</code>, <code>.OBR</code> et <code>.OBP</code> dans Oberon Developer.
+
+<img width="640" height="480" alt="L'objet Oberon Developer dans le dossier Developer Kit" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV_DOSSIER.png" />
+<img width="640" height="480" alt="Oberon Developer : DESSIN.OBN et FORMES.OBN en mosaïque, coloration" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV.png" />
+<img width="640" height="480" alt="Oberon Developer : menu Projet, Cible" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV_CIBLE.png" />
+<img width="640" height="480" alt="Oberon Developer : boîte Exemples de C:\OBERON" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV_EXEMPLES.png" />
+<img width="640" height="480" alt="Oberon Developer : liste des procédures de FORMES.OBN" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV_PROCEDURES.png" />
+<img width="640" height="480" alt="Oberon Developer : 5 erreurs dans la fenêtre Messages, lignes marquées" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV_ERREURS.png" />
+<img width="640" height="480" alt="Oberon Developer : exécution de DESSIN.EXE" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV_EXECUTION.png" />
+<img width="640" height="480" alt="Oberon Developer : boîte de progression, cible DOS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV_PROGRESSION.png" />
+<img width="640" height="480" alt="Oberon Developer : COLLATZ.EXE compilé en cible Windows et exécuté" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV_WIN.png" />
+<img width="640" height="480" alt="Oberon Developer : À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV_APROPOS.png" />

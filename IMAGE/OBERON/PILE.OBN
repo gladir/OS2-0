@@ -1,0 +1,44 @@
+(* PILE.OBN - module de pile d'entiers (liste chainee), importe par
+   CALCPOL.OBN. Seules les procedures marquees d'un * sont visibles
+   des autres modules ; le type Element reste cache. *)
+
+MODULE Pile;
+
+TYPE
+  Element = POINTER TO RECORD
+    valeur : INTEGER;
+    dessous : Element
+  END;
+  Pile* = RECORD
+    haut : Element;
+    taille- : INTEGER
+  END;
+
+PROCEDURE Vider*(VAR p : Pile);
+BEGIN
+  p.haut := NIL; p.taille := 0
+END Vider;
+
+PROCEDURE Empiler*(VAR p : Pile; v : INTEGER);
+VAR e : Element;
+BEGIN
+  NEW(e); e.valeur := v; e.dessous := p.haut;
+  p.haut := e; INC(p.taille)
+END Empiler;
+
+PROCEDURE Depiler*(VAR p : Pile) : INTEGER;
+VAR v : INTEGER;
+BEGIN
+  ASSERT(p.haut # NIL, 10);   (* pile vide : arret avec le code 10 *)
+  v := p.haut.valeur;
+  p.haut := p.haut.dessous;
+  DEC(p.taille);
+  RETURN v
+END Depiler;
+
+PROCEDURE Vide*(VAR p : Pile) : BOOLEAN;
+BEGIN
+  RETURN p.haut = NIL
+END Vide;
+
+END Pile.
