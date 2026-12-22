@@ -383,6 +383,10 @@ Les fichiers .EXE, .COM, .CMD et .BAT restent lancés directement, comme avant. 
 
 <b>Corrigé</b> : une commande lancée dans une fenêtre OS/2 (programme externe, ou option d'exécution en fenêtre) s'arrête maintenant sur « Presse une touche pour continuer... » avant que la fenêtre se ferme. North Commander demandait <code>CMD /C commande /C PAUSE</code>, et CMD.EXE passait « /C PAUSE » à la commande comme paramètre ; il demande maintenant <code>CMD /C commande &amp; PAUSE</code> (voir <a href="Commandes#commandes-enchaînées-de-cmdexe----et--nouveau">Commandes enchaînées de CMD.EXE</a>). Essayé dans QEMU avec <code>tree</code> : la fenêtre attend une touche.
 
+<b>Corrigé (programmes de l'Atari ST)</b> : Entrée sur un fichier <b>.PRG</b>, <b>.TOS</b> ou <b>.TTP</b> ne faisait rien (« Aucune association pour .PRG »). Ces extensions, avec <b>.APP</b>, sont maintenant dans les associations intégrées de North Commander, avec les images de disquette .ST et .MSA : Entrée ouvre l'émulateur <a href="#atari-st-appsataristpas">Atari ST</a> en fenêtre, qui démarre le bureau GEM puis lance le programme. Un <code>NC.EXT</code> déjà écrit n'a pas besoin d'être modifié : une extension qui n'y figure pas prend l'association intégrée, et un <code>NC.EXT</code> créé par Commandes → Éditer le fichier des extensions contient la ligne <code>st msa prg app tos ttp: C:\ATARIST.EXE "!:!\!.!"</code>. Essayé dans OS2-Zero (QEMU) : North Commander ouvert dans <code>C:\ATARIST</code>, Entrée sur BONJOUR.PRG lance le programme dans l'émulateur.
+
+<img width="640" height="480" alt="North Commander : Entrée sur BONJOUR.PRG ouvre l'émulateur Atari ST qui lance le programme" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NC_PRG.png" />
+
 ## Grep pour OS2Zero (APPS/ZGREP.PAS)
 
 
