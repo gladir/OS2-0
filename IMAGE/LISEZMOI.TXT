@@ -880,6 +880,8 @@ l'IPF : table des matieres, index, recherche, liens, historique.
 VIEW CMDREF DIR ouvre la Reference des commandes a la commande DIR ;
 VIEW /sujet cherche le sujet dans les livres de SET BOOKSHELF. IPFC
 (outil de construction) compile les sources .IPF en .INF.
+Nouveau : VIEW nomfich /INDEX ouvre le volet de gauche sur l'index au
+lieu de la table des matieres (Pascal Developer : VIEW PASCAL /INDEX).
 
 VMDISK et XDFCOPY
 -----------------
@@ -5809,6 +5811,17 @@ des DLL d'OS2-Zero (-COS2, -COS2LX) : les zeros de fin ne sont pas
 ecrits dans le fichier (le chargeur met l'image a zero). Chaque .EXE et
 chaque .DLL perd environ 80 Ko (TTT.EXE : 133 120 -> 55 808 octets) et
 chaque image ISO passe de 92,7 Mo a 71,5 Mo.
+Nouveau : menu Aide -> Index, Sommaire, Aide sur le mot (Ctrl+F1, aussi
+dans le menu contextuel) et Mots reserves. Ils ouvrent dans VIEW la
+Reference du langage Pascal d'OS2-Zero (PASCAL.INF, source
+IMAGE\VIEW\PASCAL.IPF) : 606 sujets et 925 entrees d'index. On y trouve
+chaque mot reserve et son role, les directives, les unites (System, Crt,
+Dos, Strings, Objects, Graph...) avec une page par procedure et fonction,
+les types avec leur taille, les constantes et variables predefinies,
+les directives de compilation, les erreurs et l'appel de l'API d'OS/2
+(dont un programme PM minimal). La page Particularites d'OS2PC decrit
+ce qui ne fonctionne pas encore : Exit(Valeur), routine passee en
+parametre, $H+, NewStr, SANE, Graph.
 
 LaunchPad (LAUNCHPD.EXE)
 ------------------------

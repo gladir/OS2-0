@@ -723,6 +723,10 @@ IF NOT EXIST ..\BUILD\CD\VIEW.EXE GOTO ERREUR
 IF ERRORLEVEL 1 GOTO ERREUR
 ..\BUILD\IPFC /Q ..\IMAGE\VIEW\VIEW.IPF ..\BUILD\CD\VIEW.INF
 IF ERRORLEVEL 1 GOTO ERREUR
+REM Reference du langage Pascal d'OS2-Zero (PASCAL.INF) : mots reserves, unites,
+REM routines, types, constantes ; ouverte par Pascal Developer (Aide -> Index)
+..\BUILD\IPFC /Q ..\IMAGE\VIEW\PASCAL.IPF ..\BUILD\CD\PASCAL.INF
+IF ERRORLEVEL 1 GOTO ERREUR
 REM Aide du bureau (BUREAU.INF) : livre illustre ouvert par le bouton Aide (?)
 REM du LaunchPad, F1 sur le bureau, l'article Aide du menu du bureau et l'objet
 REM Aide du bureau ; images : captures en BMP de 16 couleurs de IMAGE\VIEW\BUREAU\

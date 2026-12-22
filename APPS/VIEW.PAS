@@ -16,6 +16,7 @@
 
     VIEW [unite:][chemin]nomfich[+nomfich...] [sujet]
     VIEW /sujet
+    VIEW ... /INDEX
     VIEW ... /TEST
 
   - nomfich sans extension prend .INF (puis .HLP) ; un nom sans unite ni
@@ -30,6 +31,10 @@
     ni des accents (VIEW CMDREF DIR, VIEW CMDREF MODE).
   - /sujet : cherche le sujet dans les documents *.INF des repertoires
     de BOOKSHELF (puis C:\) et ouvre le premier qui l'a (VIEW /MEM).
+  - /INDEX : le volet de gauche s'ouvre sur l'index au lieu de la table
+    des matieres (comme Options -> Index, Ctrl+I) ; le sujet demande, ou
+    le premier, s'affiche a droite (VIEW PASCAL /INDEX : Pascal
+    Developer, Aide -> Index).
   - /TEST : sans fenetre ; ecrit sur COM1 les documents ouverts, la
     table des matieres, le sujet demande (ou le premier) mis en page sur
     76 colonnes et ses liens, puis termine.
@@ -2788,7 +2793,7 @@ End;
 Var
   MFl, MSw, MSh, MX, MY, MW0, MH0, MI, MG : LongInt;
   MArg, MP, MErr, MSuj : String;
-  MTest, MShelf : Boolean;
+  MTest, MShelf, MIndex : Boolean;
 
 BEGIN
   NDocs := 0; NTocAll := 0; DictTot := 0; NIdx := 0; NCache := 0; NImgs := 0;
@@ -2797,11 +2802,12 @@ BEGIN
   TopLine := 0; SelLink := 0; LayW := 0; FocusR := False; IdxReady := False;
   SearchPat := ''; SearchAll := True; MouseX := 0;
   CliW := 600; CliH := 400; SplitX := 200;
-  MArg := ''; MSuj := ''; MTest := False; MShelf := False;
+  MArg := ''; MSuj := ''; MTest := False; MShelf := False; MIndex := False;
   For MI := 1 To ParamCount Do
   Begin
     MP := ParamStr(MI);
     If UpStr(MP) = '/TEST' Then MTest := True
+    Else If UpStr(MP) = '/INDEX' Then MIndex := True
     Else If MArg = '' Then MArg := MP
     Else
     Begin
@@ -2817,7 +2823,7 @@ BEGIN
   MErr := '';
   MG := -1;
   If (MArg = '') Or (MArg = '/?') Then
-    MErr := 'Syntaxe :|  VIEW [unit'#130':][chemin]nomfich[+nomfich...] [sujet]|  VIEW /sujet||' +
+    MErr := 'Syntaxe :|  VIEW [unit'#130':][chemin]nomfich[+nomfich...] [sujet]|  VIEW /sujet|  VIEW nomfich /INDEX||' +
             'Le nom sans extension prend .INF ; il est cherch'#130' dans le r'#130'pertoire courant, ' +
             'puis dans BOOKSHELF, puis dans C:\.'
   Else If MShelf Then
@@ -2843,8 +2849,11 @@ BEGIN
     Halt(1);
   End;
   If (MSuj <> '') And (MG < 0) Then
-    Dummy := MsgBox('Le sujet "' + MSuj + '" est introuvable :|la table des mati'#138'res est affich'#130'e.',
-                    MB_OK Or MB_INFORMATION);
+    If MIndex And (NIdx > 0) Then
+      Dummy := MsgBox('Le sujet "' + MSuj + '" est introuvable :|l''index est affich'#130'.', MB_OK Or MB_INFORMATION)
+    Else
+      Dummy := MsgBox('Le sujet "' + MSuj + '" est introuvable :|la table des mati'#138'res est affich'#130'e.',
+                      MB_OK Or MB_INFORMATION);
   Dummy := WinRegisterClass(Hab, Z('OS2VIEW'), LongInt(@ClientProc), 0, 0);
   Dummy := WinRegisterClass(Hab, Z('VIEWDLG'), LongInt(@DlgProc), 0, 0);
   MFl := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_SIZEBORDER Or FCF_MINBUTTON Or FCF_MAXBUTTON Or FCF_TASKLIST;
@@ -2862,6 +2871,8 @@ BEGIN
   BuildToc;
   If MG < 0 Then MG := FirstTopic Else FocusR := True;
   ShowTopic(MG, False);
+  { /INDEX : volet de gauche sur l'index (Options -> Index) }
+  If MIndex And (NIdx > 0) Then SetMode(1);
   Dummy := WinSetActiveWindow(HWND_DESKTOP, Frame);
   Dummy := WinSetFocus(HWND_DESKTOP, Client);
   While WinGetMsg(Hab, LongInt(@Qmsg), 0, 0, 0) <> 0 Do Dummy := WinDispatchMsg(Hab, LongInt(@Qmsg));

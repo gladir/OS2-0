@@ -4,6 +4,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 
 - [Test de charge (APPS/PMETER.PAS)](#test-de-charge-appspmeterpas)
 - [Pascal Developer (PASDEV.PAS) et dossier Developer Kit](#pascal-developer-pasdevpas-et-dossier-developer-kit)
+- [Pascal Developer : Aide → Index, référence du langage (IMAGE/VIEW/PASCAL.IPF)](#pascal-developer--aide--index-référence-du-langage-imageviewpascalipf)
 - [Télécharger le code source d'OS2-Zero (GETSRC.PAS)](#télécharger-le-code-source-dos2-zero-getsrcpas)
 - [OS2-Zero Debugger (APPS/OS2DBG.PAS)](#os2-zero-debugger-appsos2dbgpas)
 - [Web Developer (APPS/WEBDEV.PAS)](#web-developer-appswebdevpas)
@@ -91,6 +92,29 @@ Alt+F9 (réduire) et F10 (menu) sont des touches du système d'OS/2 : la compila
 
 <img width="640" height="480" alt="Pascal Developer : fichier include introuvable, une seule erreur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_INCLUDE.png" />
 
+
+## Pascal Developer : Aide → Index, référence du langage (IMAGE/VIEW/PASCAL.IPF)
+
+<b>Nouveau.</b> Le menu <b>Aide</b> de Pascal Developer ouvre maintenant un livre complet, <b>Référence du langage Pascal d'OS2-Zero</b> (PASCAL.INF), dans le visualiseur VIEW. C'est la documentation du langage compris par OS2PC, le compilateur avec lequel tout OS2-Zero est construit : de quoi écrire un programme pour OS2-Zero sans autre document.
+
+<ul>
+	<li><b>Menu Aide</b> : <b>Index</b> (le livre s'ouvre avec l'index alphabétique dans le volet de gauche : <code>VIEW PASCAL /INDEX</code>), <b>Sommaire</b> (table des matières), <b>Aide sur le mot</b> (Ctrl+F1 : la page du mot sous le curseur, par exemple WriteLn, Crt, Begin ou le R de <code>{$R-}</code> ; un mot inconnu affiche l'index avec un message), <b>Mots réservés</b>, puis Touches (F1) et À propos. Le menu contextuel de l'éditeur propose aussi « Aide sur &lt;mot&gt; ». PASCAL.INF et VIEW.EXE sont cherchés à côté de PASDEV.EXE, puis dans C:\ ; un message clair s'affiche si l'un manque.</li>
+	<li><b>Le livre</b> (606 sujets, 925 entrées d'index) : introduction et premiers pas (structure d'un programme, compilation, Pascal Developer, particularités d'OS2PC), éléments du langage, <b>mots réservés</b> (une page-liste qui donne le rôle de chacun, puis une page par mot : rôle, syntaxe, remarques, exemple ; les 51 mots de Turbo Pascal plus Try, Except, Finally, Raise et Class), directives de déclaration (Absolute, External, Forward, Assembler...), <b>unités</b> et une page pour chacune de leurs <b>procédures et fonctions</b> (414 pages : System, Crt, Dos, Strings, Printer, Overlay, Objects, Graph, Graph3, MSGraph, SANE, Transcend ; WinDos et Turbo3 ont leur page d'unité), <b>types de données</b> (35, avec leur taille mesurée sous OS2-Zero), <b>constantes et variables</b> prédéfinies, directives de compilation, codes d'erreur, et <b>Appeler l'API d'OS/2</b> (External, paramètres 32 bits, DOSCALLS, un programme Presentation Manager minimal).</li>
+	<li><b>Exemples vérifiés</b> : 62 des 63 exemples complets du livre se compilent par OS2PC (le 63e est un fragment voulu) et 44 ont été exécutés dans OS2-Zero avec la sortie annoncée.</li>
+	<li><b>Limites d'OS2PC</b> trouvées en écrivant le livre et décrites telles quelles à la page « Particularités d'OS2PC » : <code>Exit(Valeur)</code> compile mais la fonction rend 0 ; passer une routine en paramètre d'un type procédural donne l'erreur 216 (une variable procédurale fonctionne) ; <code>{$H+}</code> ne change pas <code>String</code> en AnsiString (une AnsiString déclarée fonctionne) ; NewStr (Objects) donne l'erreur 216 ; SANE rend des résultats faux ; Graph s'arrête au chargement (Graph3 et MSGraph sont décrites comme non fonctionnelles) ; pas de méthodes d'objets, d'Overload ni d'unités écrites par l'utilisateur.</li>
+	<li><b>VIEW</b> reçoit l'option <code>/INDEX</code> (voir [Commandes](Commandes)) ; la construction compile IMAGE/VIEW/PASCAL.IPF en PASCAL.INF par TOOLS/IPFC.PAS (BUILD.sh et BUILD.BAT), et l'installation le copie avec les autres .INF.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Pascal Developer, menu Aide (Index, Sommaire, Aide sur le mot Ctrl+F1, Mots réservés)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_MENU_AIDE.png" />
+<img width="640" height="480" alt="OS2-Zero : Pascal Developer, Aide → Index : l'index alphabétique de la référence du langage" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_INDEX.png" />
+<img width="640" height="480" alt="OS2-Zero : Pascal Developer, Ctrl+F1 sur WriteLn : la page de la procédure" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_AIDE_WRITELN.png" />
+<img width="640" height="480" alt="OS2-Zero : Pascal Developer, Aide → Mots réservés : la liste des mots et leur rôle" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_MOTS_RESERVES.png" />
+<img width="640" height="480" alt="OS2-Zero : référence du langage, page du mot réservé For" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_AIDE_MOTRESERVE.png" />
+<img width="640" height="480" alt="OS2-Zero : référence du langage, page de l'unité Crt" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_AIDE_UNITE.png" />
+<img width="640" height="480" alt="OS2-Zero : référence du langage, Sommaire" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_AIDE_SOMMAIRE.png" />
+<img width="640" height="480" alt="OS2-Zero : le programme Presentation Manager minimal du livre, compilé et exécuté" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EXEMPLE_PM_MINIMAL.png" />
+
+<b>Essais dans QEMU</b> : Aide → Index puis une entrée (LongInt, Append) ; Ctrl+F1 sur WriteLn, Crt, Begin, <code>$R</code> et sur un mot inconnu (l'index s'affiche avec le message) ; Mots réservés puis le lien For ; Sommaire ; recherche Ctrl+S « DosError » ; le programme PM minimal du livre s'ouvre et se ferme par Alt+F4. Non essayé : le message « PASCAL.INF introuvable » (le CD d'essai est en lecture seule).
 
 ## Télécharger le code source d'OS2-Zero (GETSRC.PAS)
 

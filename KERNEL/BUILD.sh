@@ -987,6 +987,11 @@ echo "== VIEW (OS2PC : APPS/VIEW.PAS ; IPFC : CMDREF.INF, VIEW.INF)"
 "$W/os2pc" -Q "$ROOT/APPS/VIEW.PAS" "$W/cd/VIEW.EXE" > "$W/VIEW.log" 2>&1 || { cat "$W/VIEW.log"; exit 1; }
 "$W/ipfc" /Q "$ROOT/IMAGE/VIEW/CMDREF.IPF" "$W/cd/CMDREF.INF" || exit 1
 "$W/ipfc" /Q "$ROOT/IMAGE/VIEW/VIEW.IPF" "$W/cd/VIEW.INF" || exit 1
+# Reference du langage Pascal d'OS2-Zero (PASCAL.INF) : mots reserves,
+# unites, procedures et fonctions, types, constantes, directives, erreurs
+# et appels a l'API d'OS/2 ; ouverte par Pascal Developer (Aide -> Index,
+# Sommaire, Aide sur le mot Ctrl+F1, Mots reserves) avec VIEW /INDEX
+"$W/ipfc" /Q "$ROOT/IMAGE/VIEW/PASCAL.IPF" "$W/cd/PASCAL.INF" || exit 1
 # Aide du bureau (BUREAU.INF) : livre illustre ouvert par le bouton Aide (?)
 # du LaunchPad, F1 sur le bureau, l'article Aide du menu du bureau et l'objet
 # Aide du bureau ; images (:artwork.) : captures en BMP de 16 couleurs de
