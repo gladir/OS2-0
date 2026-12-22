@@ -883,6 +883,23 @@ Exemples COBOL "$ROOT"/IMAGE/COBOL/*
 echo "== C++ Developer (OS2PC : APPS/CPPDEV.PAS, EDI de CPPC.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/CPPDEV.PAS" "$W/cd/CPPDEV.EXE" > "$W/CPPDEV.log" 2>&1 || { cat "$W/CPPDEV.log"; exit 1; }
 Exemples CPP "$ROOT"/IMAGE/CPP/*
+# Dossier Developer Kit : Vitrine Studio (APPS/DEVENV.PAS), environnement de
+# developpement dans l'esprit de Visual Studio 2022 : solutions .SLN et projets
+# .CSPROJ/.VCXPROJ reels, editeur a onglets (coloration C#, C++, XML),
+# Explorateur de solutions, Liste d'erreurs, generation par Zero C# (CSC.EXE)
+# et CPPC.EXE, Git par GIT.EXE ; solution d'exemple IMAGE/VITRINE dans
+# C:\VITRINE
+echo "== Vitrine Studio (OS2PC : APPS/DEVENV.PAS, solutions .SLN, CSC et CPPC)"
+"$W/os2pc" -Q "$ROOT/APPS/DEVENV.PAS" "$W/cd/DEVENV.EXE" > "$W/DEVENV.log" 2>&1 || { cat "$W/DEVENV.log"; exit 1; }
+Exemples VITRINE "$ROOT"/IMAGE/VITRINE/*
+# Dossier Developer Kit : Vitrine Studio Code (APPS/CODE.PAS), editeur de code
+# dans l'esprit de VS Code : barre d'activite, Explorateur, Rechercher,
+# Controle de code source (GIT.EXE), Executer (launch.json, tasks.json),
+# terminal integre, palette de commandes ; "CODE ." ouvre le dossier courant.
+# Projet d'exemple IMAGE/VSCODE dans C:\VSCODE
+echo "== Vitrine Studio Code (OS2PC : APPS/CODE.PAS, editeur de code, CODE .)"
+"$W/os2pc" -Q "$ROOT/APPS/CODE.PAS" "$W/cd/CODE.EXE" > "$W/CODE.log" 2>&1 || { cat "$W/CODE.log"; exit 1; }
+Exemples VSCODE "$ROOT"/IMAGE/VSCODE/*
 # Commande PSCRIPT (PSCRIPT.PAS de la racine, compile par la boucle des *.PAS) :
 # interpreteur PascalScript en mode console, porte de DEV-COOLS ; ses 14
 # exemples (.PSC) vont dans C:\PSCRIPT
@@ -901,6 +918,15 @@ Exemples CSCRIPT "$ROOT"/IMAGE/CSCRIPT/*
 echo "== Davidson Project (OS2PC : APPS/DAVIDSON.PAS, gestion de projets du depot OFFICE-0)"
 "$W/os2pc" -Q "$ROOT/APPS/DAVIDSON.PAS" "$W/cd/DAVIDSON.EXE" > "$W/DAVIDSON.log" 2>&1 || { cat "$W/DAVIDSON.log"; exit 1; }
 Exemples DAVIDSON "$ROOT"/IMAGE/DAVIDSON/*
+# Dossier Productivite : Acces (APPS/ACCES.PAS), gestionnaire de bases de
+# donnees porte de ACCESS.PAS du depot OFFICE-0 : fenetre Base de donnees
+# (tables, requetes, formulaires, etats), feuille de donnees, mode Creation,
+# requetes SQL (SELECT, INSERT, UPDATE, DELETE, CREATE/DROP TABLE),
+# relations ; menus, boites de fichiers et presse-papiers de PM. Bases
+# d'exemple IMAGE/ACCES (.MDB et .SQL) dans C:\ACCES
+echo "== Acces (OS2PC : APPS/ACCES.PAS, bases de donnees du depot OFFICE-0)"
+"$W/os2pc" -Q "$ROOT/APPS/ACCES.PAS" "$W/cd/ACCES.EXE" > "$W/ACCES.log" 2>&1 || { cat "$W/ACCES.log"; exit 1; }
+Exemples ACCES "$ROOT"/IMAGE/ACCES/*
 # Dossier Multimedia : Televiseur (TV.PAS de la racine, compile par la boucle
 # des commandes), syntoniseur TV de la cle USB Mygica A681B (par GAMEPAD.DLL) ;
 # sans cle, demonstration : flux ATSC IMAGE/TV/DEMO.TS dans C:\TV

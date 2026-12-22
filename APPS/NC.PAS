@@ -4458,6 +4458,8 @@ Begin
   DefAdd('DOC DOCX WPD GAT GPX', 'C:\WORDIUM.EXE' + F);
   DefAdd('XLC XLS XLSX', 'C:\EXCELSIO.EXE' + F);
   DefAdd('MPP MPT MPX', 'C:\DAVIDSON.EXE' + F);
+  DefAdd('MDB', 'C:\ACCES.EXE' + F);
+  DefAdd('SLN CSPROJ VCXPROJ CSP VCX', 'C:\DEVENV.EXE' + F);
   DefAdd('PPT PPTX', 'C:\POWERPNT.EXE' + F);
   DefAdd('PDF', 'C:\ACROBAT.EXE' + F);
   DefAdd('PDF', 'C:\WORDIUM.EXE' + F);

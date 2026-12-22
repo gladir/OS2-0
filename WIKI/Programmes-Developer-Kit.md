@@ -34,6 +34,8 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Cobol Developer (APPS/COBOLDEV.PAS)](#cobol-developer-appscoboldevpas)
 - [CPPC, compilateur C++ (CPPC.PAS)](#cppc-compilateur-c-cppcpas)
 - [C++ Developer (APPS/CPPDEV.PAS)](#c-developer-appscppdevpas)
+- [Vitrine Studio (APPS/DEVENV.PAS)](#vitrine-studio-appsdevenvpas)
+- [Vitrine Studio Code (APPS/CODE.PAS)](#vitrine-studio-code-appscodepas)
 
 ## Test de charge (APPS/PMETER.PAS)
 
@@ -1199,3 +1201,88 @@ Essais dans QEMU avec CPPC : FORMES.CPP compilé (F9) et exécuté (Ctrl+F9) en 
 <img width="640" height="480" alt="C++ Developer : COMPTE.CPP créé depuis l'en-tête COMPTE.H" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_ENTETE.png" />
 <img width="640" height="480" alt="C++ Developer : Options du compilateur C++ (CPPC)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_OPTIONS.png" />
 <img width="640" height="480" alt="C++ Developer : aide de la bibliothèque intégrée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_AIDE.png" />
+
+## Vitrine Studio (APPS/DEVENV.PAS)
+
+Le dossier <b>Developer Kit</b> contient <b>Vitrine Studio</b> (DEVENV.EXE, source [APPS/DEVENV.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/DEVENV.PAS), un seul fichier ; icône d'une fenêtre à deux volets et d'une plaque violette marquée « &lt; &gt; »), un environnement de développement intégré dans l'esprit de Visual Studio 2022, écrit pour OS2-Zero avec les menus et l'apparence d'OS/2 Warp. Il lit les vraies solutions et les vrais projets de Visual Studio, et génère avec les compilateurs d'OS2-Zero : [Zero C#](#zero-c-cscpas-et-zero-c-developer-appscsdevpas) (CSC.EXE) pour le C# et [CPPC](#cppc-compilateur-c-cppcpas) pour le C++.
+
+<ul>
+<li><b>Fenêtre principale</b> : barre de menus OS/2 (Fichier, Édition, Affichage, Git, Projet, Générer, Déboguer, Outils, Fenêtre, Aide, avec mnémoniques ; les choix sont grisés selon l'état), barre d'outils (listes Configuration et Plateforme, bouton « Démarrer », Générer, Arrêter, Rechercher, Git) avec bulles d'aide, documents à onglets, panneau de droite (Explorateur de solutions, Modifications Git, Propriétés), panneau du bas (Liste d'erreurs avec filtres, Sortie), séparateurs déplaçables, barre d'état (Ln/Col, INS/RFP, branche Git) et fenêtre de démarrage (éléments récents, Cloner un dépôt, Ouvrir un projet ou une solution, Ouvrir un dossier local, Créer un projet).</li>
+<li><b>Solutions et projets</b> : lecture des <code>.sln</code> (dossiers de solution, configurations, dépendances), <code>.slnx</code>, <code>.csproj</code> de style SDK ou ancien (éléments par défaut, <code>Compile Include/Remove</code> avec jokers, ProjectReference, PackageReference, AssemblyName, OutputType, DefineConstants) et <code>.vcxproj</code> (ClCompile, ClInclude, filtres) ; un projet seul ou un dossier s'ouvre aussi. L'enregistrement ne réécrit que les lignes modifiées. Modèles : Application console et Bibliothèque de classes (Zero C#), Application console C++ (CPPC), Solution vide ; Ajouter un nouvel élément (classe, interface, C++, en-tête, texte, XML, JSON, Markdown).</li>
+<li><b>Éditeur</b> : numéros de ligne, coloration C#, C++, XML et Markdown, retrait automatique, annuler / rétablir, commenter / décommenter, accolade correspondante, Atteindre la ligne, Atteindre la définition (F12), Liste des membres (Ctrl+J), Rechercher / Remplacer, Rechercher dans les fichiers, soulignement rouge des erreurs.</li>
+<li><b>Générer</b> (Ctrl+Maj+B, Ctrl+B, Régénérer, Nettoyer) : projets dans l'ordre des dépendances, compilateur lancé en asynchrone (le bureau ne gèle pas, Échap annule), projet à jour non recompilé, messages de CSC et CPPC dans la Liste d'erreurs (double clic : fichier, ligne et colonne ; F8 / Maj+F8). <b>Démarrer</b> (F5 ou Ctrl+F5, sans débogueur) exécute le programme dans une session OS/2 en fenêtre.</li>
+<li><b>Git</b> (par <code>C:\GIT.EXE</code>) : créer un dépôt, cloner, état, indexer, valider, récupérer, tirer, envoyer, synchroniser, branches (créer, basculer, fusionner, supprimer), historique et comparaison colorée avec la version non modifiée.</li>
+</ul>
+
+Ligne de commande : <code>DEVENV [fichier.sln | .slnx | .csproj | .vcxproj | fichier | dossier]</code>, <code>DEVENV /?</code> (aide), <code>DEVENV /TEST</code> (174 essais internes, sortie sur COM1). Réglages dans <code>DEVENV.INI</code>. La solution d'exemple <code>C:\VITRINE\DEMO.SLN</code> contient trois projets : Bonjour (console C#), Outils (bibliothèque de classes C#) et CppDemo (console C++), et un dossier de solution Documentation. Une solution ou un projet (<code>.SLN</code>, <code>.CSPROJ</code>, <code>.VCXPROJ</code>) s'ouvre aussi par un double clic dans un dossier du bureau, dans l'Explorateur OS2-Zero ou dans North Commander.
+
+Essais dans QEMU : <code>DEVENV /TEST</code> réussit ses 174 essais ; DEMO.SLN ouverte (arbre complet), générée (« Génération : 3 a réussi, 0 a échoué ») et exécutée (Bonjour, puis CppDemo comme projet de démarrage) ; erreurs volontaires dans Program.cs (CS0103) et Main.cpp, double clic jusqu'à la ligne ; dépôt Git créé sur <code>C:\VITRINE</code>, validations, comparaison, historique, nouvelle branche ; nouveaux projets C++ et C# sur D:, rechargés. Limites : pas de débogueur (F5 = Ctrl+F5) ; Zero C# ne produit pas de DLL : une bibliothèque de classes est compilée avec chaque programme qui la référence ; les packages NuGet ne sont pas résolus ; le noyau coupe la ligne de commande d'un programme enfant à 255 caractères : Vitrine Studio écrit des chemins relatifs et passe un fichier de réponse à CSC, mais un projet C++ dont la ligne de CPPC dépasse 240 caractères s'arrête sur « Ligne de commande de CPPC trop longue ».
+
+<img width="640" height="480" alt="Vitrine Studio et Vitrine Studio Code dans le dossier Developer Kit" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVKIT_VITRINE.png" />
+<img width="640" height="480" alt="Vitrine Studio : solution DEMO ouverte, sortie de la génération" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVENV.png" />
+<img width="640" height="480" alt="Vitrine Studio : fenêtre de démarrage" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVENV_DEMARRAGE.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVENV_EXPLORATEUR.png" width="400" alt="Explorateur de solutions : Dépendances, Projets"><br><i>Explorateur de solutions : Dépendances, Projets</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVENV_GENERER.png" width="400" alt="Sortie de Ctrl+Maj+B : 3 projets générés"><br><i>Sortie de Ctrl+Maj+B : 3 projets générés</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVENV_ERREURS.png" width="400" alt="Liste d'erreurs : CS0103, double clic jusqu'à la ligne 26"><br><i>Liste d'erreurs : CS0103, double clic jusqu'à la ligne 26</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVENV_EXECUTION.png" width="400" alt="Bonjour.exe exécuté dans une session OS/2"><br><i>Bonjour.exe exécuté dans une session OS/2</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVENV_GIT.png" width="400" alt="Modifications Git : PROGRAM.CS modifié"><br><i>Modifications Git : PROGRAM.CS modifié</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVENV_DIFF.png" width="400" alt="Comparaison avec la version non modifiée"><br><i>Comparaison avec la version non modifiée</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVENV_HISTORIQUE.png" width="400" alt="Historique Git de la solution"><br><i>Historique Git de la solution</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVENV_NOUVEAU.png" width="400" alt="Créer un projet"><br><i>Créer un projet</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVENV_APROPOS.png" width="400" alt="À propos de Vitrine Studio"><br><i>À propos de Vitrine Studio</i></td>
+	</tr>
+</table>
+
+## Vitrine Studio Code (APPS/CODE.PAS)
+
+Le dossier <b>Developer Kit</b> contient aussi <b>Vitrine Studio Code</b> (CODE.EXE, source [APPS/CODE.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/CODE.PAS), un seul fichier ; icône d'une feuille de code et d'une plaque bleue portant des accolades), un éditeur de code dans l'esprit de Visual Studio Code, avec les menus et l'apparence d'OS/2 Warp, et la même ligne de commande que <code>code</code> : <code>CODE .</code> ouvre le dossier courant.
+
+<ul>
+<li><b>Barre d'activité</b> et barre latérale : <b>Explorateur</b> (éditeurs ouverts, arbre du dossier ou de l'espace de travail à plusieurs racines, lettres et couleurs Git, <code>files.exclude</code>, menu contextuel, structure du fichier), <b>Rechercher</b> (casse, mot entier, expression régulière, fichiers à inclure ou exclure, Remplacer tout), <b>Contrôle de code source</b> (message et Ctrl+Entrée, indexer, retirer, abandonner, pull, push, fetch, sync, branches, stash, log ; Initialiser le dépôt, Cloner un dépôt), <b>Exécuter et déboguer</b> (launch.json, tasks.json) et <b>Extensions</b> (14 extensions intégrées).</li>
+<li><b>Éditeur</b> : onglets, deux groupes côte à côte, onglet d'aperçu, fil d'Ariane, pliage, guides de retrait, accolades assorties, zoom, retour à la ligne (Alt+Z), Rechercher / Remplacer ; coloration de plus de vingt langages (Pascal, C, C++, C#, JavaScript, Python, JSON, Markdown, HTML, CSS, Ada, Modula-2, Oberon, Fortran, COBOL, BASIC, REXX, CMD...) ; Ctrl+D, Ctrl+/, Alt+Haut/Bas, Ctrl+Maj+K ; fichiers UTF-8 ou page 850, CRLF ou LF ; enregistrement automatique.</li>
+<li><b>Palette des commandes</b> (Ctrl+Maj+P ou F1, 156 commandes, recherche floue) et ouverture rapide (Ctrl+P : fichiers, <code>:</code> ligne, <code>@</code> symboles, <code>&gt;</code> commandes).</li>
+<li><b>Panneau</b> : PROBLÈMES (clic jusqu'à la ligne, F8), SORTIE et <b>TERMINAL</b> (vrai CMD.EXE, couleurs ANSI, plusieurs terminaux).</li>
+<li><b>Exécuter</b> (Ctrl+F5, F5) avec les outils d'OS2-Zero selon l'extension : OS2PC (.PAS), CSC (.CS), CPPC (.C, .CPP), MODULA2C, ADAC, OBERONC, F77C, COBOLC, PYTHON3 (.PY), NODE (.JS), QBASIC ou GWBASIC (.BAS), PMREXX (.REX), CMD (.CMD, .BAT) ; les messages du compilateur vont dans PROBLÈMES, puis le programme s'exécute dans une session OS/2 en fenêtre. Tâches de <code>tasks.json</code> (Ctrl+Maj+B) et configurations de <code>launch.json</code> (avec preLaunchTask).</li>
+<li><b>Paramètres</b> utilisateur et de l'espace de travail (JSON avec commentaires), boîte Paramètres en six catégories ; espaces de travail <code>.code-workspace</code> ; comparaison (<code>code -d</code>) et fusion à trois voies (<code>code -m</code>).</li>
+</ul>
+
+Ligne de commande (comme <code>code</code>) : <code>CODE .</code>, <code>CODE dossier</code>, <code>CODE fichier</code>, <code>-g fichier:ligne:col</code>, <code>-d a b</code>, <code>-m a b base résultat</code>, <code>-a</code>, <code>-n</code>, <code>-r</code>, <code>-w</code>, <code>--locale fr|en</code>, <code>-h</code>, <code>-v</code>, <code>-s</code>, <code>--list-extensions</code>, <code>-</code> (lit l'entrée standard : <code>DIR | CODE -</code>), et les options OS/2 <code>/? /H /V /W /N /R /D /M /G /A /S</code> ; <code>CODE /TEST</code> fait 199 essais internes (sortie sur COM1). Lancé depuis une fenêtre de commandes, CODE se détache et rend l'invite tout de suite (sauf <code>-w</code>) ; une fenêtre déjà ouverte reçoit les fichiers donnés avec <code>-r</code> ou <code>-a</code>. Le projet d'exemple <code>C:\VSCODE</code> contient BONJOUR en Pascal, C#, C++, JavaScript et Python, LISEZMOI.MD et les fichiers TASKS.JSN, LAUNCH.JSN et SETTINGS.JSN (noms 8.3 sur le CD).
+
+Essais dans QEMU : <code>CODE /TEST</code> réussit ses 199 essais ; <code>cd \VSCODE</code> puis <code>code .</code> ; Ctrl+F5 sur BONJOUR.PAS, .CS et .CPP (compilés et exécutés), .PY et .JS (dans le terminal) ; tâche de compilation et F5 avec preLaunchTask ; erreur volontaire dans PROBLÈMES ; dépôt Git initialisé, validé, comparé et branché depuis la vue Contrôle de code source ; recherche dans les fichiers, palette, Paramètres. Limites : pas de débogueur (F5 compile et lance) ; les extensions sont une liste fixe ; le terminal intégré émule 80 colonnes ; les messages d'erreur de Git (stderr) ne sont pas captés ; Ctrl+`, Ctrl+, et Ctrl+/ n'arrivent pas jusqu'au programme (on passe par le menu Terminal, par Fichier → Préférences → Paramètres, et Ctrl+K Ctrl+C commente).
+
+<img width="640" height="480" alt="Vitrine Studio Code : C:\VSCODE ouvert, terminal et Git" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE.png" />
+<img width="640" height="480" alt="Vitrine Studio Code : page de bienvenue" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_BIENVENUE.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_PALETTE.png" width="400" alt="Palette des commandes (Ctrl+Maj+P)"><br><i>Palette des commandes (Ctrl+Maj+P)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_RAPIDE.png" width="400" alt="Ouverture rapide (Ctrl+P)"><br><i>Ouverture rapide (Ctrl+P)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_RECHERCHE.png" width="400" alt="Rechercher dans les fichiers"><br><i>Rechercher dans les fichiers</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_GIT.png" width="400" alt="Contrôle de code source"><br><i>Contrôle de code source</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_DIFF.png" width="400" alt="Comparaison côte à côte"><br><i>Comparaison côte à côte</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_TERMINAL.png" width="400" alt="Terminal intégré (CMD.EXE)"><br><i>Terminal intégré (CMD.EXE)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_PROBLEMES.png" width="400" alt="PROBLÈMES : erreurs de compilation"><br><i>PROBLÈMES : erreurs de compilation</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_PARAMETRES.png" width="400" alt="Paramètres"><br><i>Paramètres</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_AIDE.png" width="400" alt="Aide"><br><i>Aide</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_APROPOS.png" width="400" alt="À propos de Vitrine Studio Code"><br><i>À propos de Vitrine Studio Code</i></td>
+	</tr>
+</table>

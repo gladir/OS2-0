@@ -6613,6 +6613,26 @@ par un double clic (ou Entree) dans l'Explorateur OS2-Zero, dans un
 dossier de lecteur du bureau ou dans North Commander ; l'Explorateur
 affiche son type : "Projet (Davidson Project)".
 
+Acces (ACCES.EXE, dossier Productivite)
+---------------------------------------
+Gestionnaire de bases de donnees porte de ACCESS.PAS du depot OFFICE-0
+(source APPS/ACCES.PAS, un seul fichier) avec les menus et les boites de
+dialogue d'OS/2 : fenetre Base de donnees (tables, requetes, formulaires,
+etats), feuille de donnees (saisie controlee selon le type du champ, tri,
+filtre), mode Creation (15 types, cle primaire), requetes SQL (SELECT
+DISTINCT ... WHERE ... ORDER BY, INSERT, UPDATE, DELETE, CREATE TABLE,
+DROP TABLE, LIKE), formulaires, etats et relations (integrite, cascades).
+Fichiers .MDB et .SQL, import et export .CSV. Boites de fichiers,
+messages et presse-papiers de PM ; Annuler et Retablir sur 64 niveaux.
+Lance sans fichier, il ouvre C:\ACCES\COMMERCE.MDB ; autres exemples :
+BIBLIO.MDB, INVENT.SQL, ECOLE.SQL. Une base .MDB s'ouvre aussi par un
+double clic dans un dossier du bureau, l'Explorateur ou North Commander.
+ACCES /? donne l'aide ; ACCES /TEST : 90 essais sur COM1. Corrige par
+rapport a l'original : requetes, formulaires et etats perdus a
+l'enregistrement, instructions SQL coupees a 250 caracteres, calculs
+tronques a l'entier, UPDATE ... WHERE qui modifiait toutes les lignes,
+condition incomplete qui gardait (ou supprimait) tout.
+
 F77C (F77C.EXE, compilateur Fortran 77, dossier Developer Kit)
 --------------------------------------------------------------
 F77C [options] programme.f compile un programme Fortran 77 et ecrit
@@ -6698,6 +6718,39 @@ erreurs vont dans la fenetre Messages. Ctrl+F9 execute le programme dans
 une fenetre. Sortie du preprocesseur, options du compilateur, projets
 (.CPJ), 8 modeles. Fichier -> Exemples ouvre les exemples de C:\CPP.
 CPPDEV /TEST : 76 essais sur COM1.
+
+Vitrine Studio (DEVENV.EXE, dossier Developer Kit)
+--------------------------------------------------
+Environnement de developpement dans l'esprit de Visual Studio 2022, aux
+menus d'OS/2 (source APPS/DEVENV.PAS, un seul fichier). Il lit les vraies
+solutions .SLN et les projets .CSPROJ (style SDK ou ancien) et .VCXPROJ :
+Explorateur de solutions (dossiers de solution, dependances), editeur a
+onglets (coloration C#, C++, XML, Markdown), Liste d'erreurs et Sortie,
+Proprietes. Generer (Ctrl+Maj+B) compile les projets dans l'ordre des
+dependances avec Zero C# (CSC.EXE) et CPPC.EXE, sans bloquer le bureau ;
+un double clic sur une erreur mene a la ligne. Ctrl+F5 execute le
+programme dans une session OS/2. Menu Git (GIT.EXE) : creer un depot,
+cloner, indexer, valider, tirer, envoyer, branches, historique,
+comparaison. Modeles : console et bibliotheque C#, console C++. Solution
+d'exemple C:\VITRINE\DEMO.SLN (trois projets). Une solution .SLN s'ouvre
+aussi par un double clic. DEVENV /? donne l'aide ; DEVENV /TEST : 174
+essais sur COM1. Pas de debogueur (F5 = Ctrl+F5).
+
+Vitrine Studio Code (CODE.EXE, dossier Developer Kit)
+-----------------------------------------------------
+Editeur de code dans l'esprit de Visual Studio Code, aux menus d'OS/2
+(source APPS/CODE.PAS, un seul fichier), avec la meme ligne de commande
+que "code" : CODE . ouvre le dossier courant ; aussi CODE fichier, -g
+fichier:ligne:col, -d (comparer), -m (fusionner), -r, -a, -n, -w, -v,
+-h, DIR | CODE -. Barre d'activite : Explorateur, Rechercher (casse, mot,
+expression reguliere, remplacer), Controle de code source (GIT.EXE),
+Executer (tasks.json, launch.json), Extensions. Editeur a onglets et a
+deux groupes, coloration d'une vingtaine de langages, palette des
+commandes (Ctrl+Maj+P), ouverture rapide (Ctrl+P), terminal integre
+(CMD.EXE), panneau Problemes. Ctrl+F5 compile et execute avec les outils
+d'OS2-Zero selon l'extension (OS2PC, CSC, CPPC, ADAC, MODULA2C, OBERONC,
+F77C, COBOLC, PYTHON3, NODE, QBASIC, PMREXX, CMD). Projet d'exemple
+C:\VSCODE. CODE /TEST : 199 essais sur COM1. Pas de debogueur.
 
 PSCRIPT (PSCRIPT.EXE, interpreteur PascalScript, commande)
 ----------------------------------------------------------

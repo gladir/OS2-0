@@ -551,6 +551,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>C++ Developer (dossier Developer Kit du bureau) : EDI multifenêtre du C++ (coloration, retrait automatique, classes et fonctions, aller à la déclaration, en-têtes, .CPP créé depuis l'en-tête, préprocesseur, projets .CPJ, modèles, exemples) aux menus d'OS/2, qui appelle CPPC.EXE sans bloquer le bureau.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/DEVENV.PAS</b></td>
+			<td>Vitrine Studio (dossier Developer Kit du bureau) : environnement de développement dans l'esprit de Visual Studio 2022, aux menus d'OS/2 : vraies solutions .SLN et projets .CSPROJ / .VCXPROJ, Explorateur de solutions, éditeur à onglets, Liste d'erreurs, génération par Zero C# (CSC.EXE) et CPPC.EXE sans bloquer le bureau, Git par GIT.EXE. Solution d'exemple IMAGE/VITRINE (C:\VITRINE).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/CODE.PAS</b></td>
+			<td>Vitrine Studio Code (dossier Developer Kit du bureau) : éditeur de code dans l'esprit de Visual Studio Code, aux menus d'OS/2 : Explorateur, Rechercher, Contrôle de code source (GIT.EXE), Exécuter (tasks.json, launch.json, compilateurs d'OS2-Zero), terminal intégré, palette des commandes ; même ligne de commande que <code>code</code> (<code>CODE .</code>). Projet d'exemple IMAGE/VSCODE (C:\VSCODE).</td>
+		</tr>
+		<tr>
 			<td><b>NODE.PAS</b></td>
 			<td>Zero Node.js (commande NODE, dossier Developer Kit) : clone de la commande node, écrit en un seul fichier Pascal (environ 40 600 lignes) : moteur JavaScript ES2023 (lexeur, analyseur, bytecode, machine virtuelle à pile, ramasse-miettes) et environnement de Node.js v22 (boucle d'événements, CommonJS et modules ES, node_modules, modules de Node écrits en JavaScript et rangés en constantes dans le source, REPL, node:test) ; se compile aussi avec Free Pascal pour la comparaison avec le vrai Node sous Linux.</td>
 		</tr>
@@ -637,6 +645,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>APPS/DAVIDSON.PAS</b></td>
 			<td>Davidson Project (dossier Productivité du bureau) : gestion de projets portée de PROJECT.PAS du dépôt OFFICE-0 (Gantt, réseau PERT, ressources, utilisation, calendrier, nivellement, rapports, mesures COSMIC et IFPUG ; fichiers .MPP, .MPX, .XML, .CSV, .COS) avec la barre de menus, les boîtes de dialogue, les boîtes de fichiers et le presse-papiers de PM. Projets d'exemple IMAGE/DAVIDSON (C:\DAVIDSON).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/ACCES.PAS</b></td>
+			<td>Accès (dossier Productivité du bureau) : gestionnaire de bases de données porté de ACCESS.PAS du dépôt OFFICE-0 (fenêtre Base de données, feuille de données, mode Création, requêtes SQL, formulaires, états, relations ; fichiers .MDB, .SQL et .CSV) avec la barre de menus, les boîtes de dialogue, les boîtes de fichiers et le presse-papiers de PM. Bases d'exemple IMAGE/ACCES (C:\ACCES).</td>
 		</tr>
 		<tr>
 			<td><b>APPS/AGENTIA.PAS</b></td>

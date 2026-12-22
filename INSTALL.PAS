@@ -8860,6 +8860,9 @@ Begin
           { dossier Productivite : Davidson Project (gestion de projets,
             depot OFFICE-0) ; ses projets d'exemple sont dans C:\DAVIDSON }
           (U = 'DAVIDSON.EXE') Or
+          { dossier Productivite : Acces (bases de donnees, depot OFFICE-0) ;
+            ses bases d'exemple sont dans C:\ACCES }
+          (U = 'ACCES.EXE') Or
           { dossier Outils IA : Python 3 (DEV-COOLS), Sumy (OCR-0) et
             l'Agent conversationnel (LLAMA-CLI du depot VIE) }
           (U = 'PYTHON3.EXE') Or (U = 'SUMY.EXE') Or (U = 'AGENTIA.EXE') Or
@@ -8933,6 +8936,10 @@ Begin
           { dossier Developer Kit : compilateur C++ (CPPC) et son EDI
             C++ Developer (CPPDEV) ; exemples dans C:\CPP }
           (U = 'CPPC.EXE') Or (U = 'CPPDEV.EXE') Or
+          { dossier Developer Kit : Vitrine Studio (solutions .SLN, exemple
+            dans C:\VITRINE) et Vitrine Studio Code (CODE ., exemple dans
+            C:\VSCODE) }
+          (U = 'DEVENV.EXE') Or (U = 'CODE.EXE') Or
           { commande PSCRIPT : interpreteur PascalScript (DEV-COOLS) ;
             exemples dans C:\PSCRIPT }
           (U = 'PSCRIPT.EXE') Or

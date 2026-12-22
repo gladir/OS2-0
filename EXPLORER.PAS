@@ -899,6 +899,12 @@ Begin
     Else If (X = 'MPP') Or (X = 'MPT') Or (X = 'MPX') Then
       TypeName := L('Projet (Davidson Project)', 'Project (Davidson Project)', 'Projekt (Davidson Project)',
                     'Progetto (Davidson Project)', 'Proyecto (Davidson Project)')
+    Else If X = 'MDB' Then
+      TypeName := L('Base de donn'#130'es (Acc'#138's)', 'Database (Acces)', 'Datenbank (Acces)',
+                    'Database (Acces)', 'Base de datos (Acces)')
+    Else If (X = 'SLN') Or (X = 'CSPROJ') Or (X = 'VCXPROJ') Or (X = 'CSP') Or (X = 'VCX') Then
+      TypeName := L('Solution (Vitrine Studio)', 'Solution (Vitrine Studio)', 'Projektmappe (Vitrine Studio)',
+                    'Soluzione (Vitrine Studio)', 'Soluci'#162'n (Vitrine Studio)')
     Else If X = 'HNK' Then
       TypeName := L('Programme Amiga', 'Amiga Program', 'Amiga-Programm', 'Programma Amiga', 'Programa de Amiga')
     Else If IsArcExt(X) Then TypeName := L('Archive compress'#130'e', 'Compressed Archive', 'Komprimiertes Archiv',
@@ -2059,6 +2065,20 @@ Begin
       { projet (Microsoft Project .MPP/.MPT, Project Exchange .MPX) : Davidson
         Project (ses boites Ouvrir et Enregistrer montrent ce dossier) }
       A := AppPath('DAVIDSON.EXE');
+      SetDir(CurPath);
+    End
+    Else If (X = 'MDB') And (AppPath('ACCES.EXE') <> '') Then
+    Begin
+      { base de donnees : Acces (ses boites Ouvrir et Enregistrer montrent
+        ce dossier) }
+      A := AppPath('ACCES.EXE');
+      SetDir(CurPath);
+    End
+    Else If ((X = 'SLN') Or (X = 'CSPROJ') Or (X = 'VCXPROJ') Or (X = 'CSP') Or (X = 'VCX')) And
+            (AppPath('DEVENV.EXE') <> '') Then
+    Begin
+      { solution ou projet de Visual Studio : Vitrine Studio }
+      A := AppPath('DEVENV.EXE');
       SetDir(CurPath);
     End
     { texte (.TXT) : le Bloc-notes (onglets : le fichier s'ajoute a la

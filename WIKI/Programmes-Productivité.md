@@ -12,6 +12,7 @@ Le dossier **Productivité** du bureau regroupe les applications de bureautique 
 - [Calendrier (CALENDAR.PAS)](#calendrier-calendarpas)
 - [Carnet d'adresses (APPS/CARNET.PAS)](#carnet-dadresses-appscarnetpas)
 - [Davidson Project (APPS/DAVIDSON.PAS) : gestion de projets d'OFFICE-0](#davidson-project-appsdavidsonpas--gestion-de-projets-doffice-0)
+- [Accès (APPS/ACCES.PAS) : bases de données d'OFFICE-0](#accès-appsaccespas--bases-de-données-doffice-0)
 
 ## Productivité : Maximilien CRM, Sample Accounting, Acrodoc, News Master et PresentPoint (APPS)
 
@@ -387,3 +388,52 @@ Essais dans QEMU : ouverture des quatre exemples (boîte de fichiers de PM et li
 Essayé dans OS2-Zero (QEMU) : l'Explorateur ouvert dans <code>C:\DAVIDSON</code>, Entrée sur MAISON.MPP puis sur DEMENAG.MPX : chaque projet s'ouvre dans Davidson Project avec son diagramme de Gantt. North Commander dans <code>C:\DAVIDSON</code>, Entrée sur MAISON.MPP : même résultat.
 
 <img width="640" height="480" alt="MAISON.MPP ouvert depuis l'Explorateur OS2-Zero dans Davidson Project" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DAVIDSON_EXPLORATEUR.png" />
+
+## Accès (APPS/ACCES.PAS) : bases de données d'OFFICE-0
+
+Le dossier <b>Productivité</b> contient <b>Accès</b> (ACCES.EXE, source [APPS/ACCES.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/ACCES.PAS), un seul fichier ; icône d'une grille de table et d'un cylindre bordeaux), le gestionnaire de bases de données relationnelles du dépôt <b>OFFICE-0</b> (ACCESS.PAS) porté vers Presentation Manager. Le moteur de l'original est conservé ; toutes ses vues restent :
+
+<ul>
+<li><b>Fenêtre Base de données</b> (F11) : panneau des objets et onglets Tables, Requêtes, Formulaires, États (Macros et Modules inactifs comme dans l'original) ; boutons Ouvrir, Créer et Supprimer, utilisables aussi au clavier.</li>
+<li><b>Feuille de données</b> : saisie (F2, Entrée, frappe directe, Échap), valeur contrôlée selon le type du champ (texte refusé dans un champ Monétaire ou Oui/Non ; « 29,99 » devient 29.99), colonnes redimensionnables à la souris, défilement horizontal, ligne « * (Nouvel enregistrement) », tri croissant ou décroissant, Filtre / Tri.</li>
+<li><b>Mode Création</b> : grille Nom / Type / Description, 15 types (liste par F4), propriétés (F6), ajout et suppression de champs (Inser, Suppr), clé primaire.</li>
+<li><b>Requêtes</b> : éditeur SQL et grille des résultats (F5). Le moteur SQL comprend <code>SELECT [DISTINCT] ... [AS] ... FROM ... WHERE ... ORDER BY ... ASC|DESC</code>, <code>INSERT ... VALUES</code>, <code>UPDATE ... SET ... WHERE</code>, <code>DELETE ... WHERE</code>, <code>CREATE TABLE</code> (types, PRIMARY KEY, NOT NULL), <code>DROP TABLE</code>, <code>LIKE</code>, <code>AND</code>, <code>OR</code>, <code>NOT</code>, les quatre opérations et les parenthèses.</li>
+<li><b>Formulaires</b> (un champ par ligne, case à cocher pour Oui/Non), <b>États</b> (aperçu paginé, Pg.Préc / Pg.Suiv) et <b>Relations</b> (boîtes déplaçables à la souris, jointures un-à-plusieurs, intégrité référentielle, mises à jour et suppressions en cascade).</li>
+<li><b>Fichiers</b> : bases <code>.MDB</code> (format binaire d'OFFICE-0) et scripts <code>.SQL</code> (CREATE TABLE / INSERT INTO) ; importation et exportation <code>.CSV</code> ; Imprimer écrit un fichier texte.</li>
+</ul>
+
+Pour OS/2 : vraie barre de menus de PM (Fichier, Édition, Affichage, Insérer, Format, Enregistrements, Outils, Fenêtre, Aide, avec mnémoniques, raccourcis et choix grisés ou cochés selon la vue) ; la barre d'outils de l'original est gardée, en boutons en relief à l'OS/2 ; barre d'état à deux cases ; les boîtes dessinées (À propos, Ajouter une relation, Aide) s'ouvrent dans des fenêtres de dialogue de PM ; boîtes de fichiers, messages, questions (Oui / Non / Annuler à la fermeture d'une base modifiée) et presse-papiers de PM (une cellule, un enregistrement, une table entière en colonnes séparées par des tabulations, ou le texte SQL). F10 ouvre la barre de menus, comme dans OS/2. Les choix de l'original qui affichaient « à implémenter » (Couper, Copier, Coller, Rechercher, Remplacer, Atteindre, Police, Cellules, Hauteur de ligne, Largeur de colonne...) sont tous faits ; Annuler et Rétablir gardent 64 niveaux.
+
+Lancé sans fichier, le programme se place dans <code>C:\ACCES</code> et ouvre <code>COMMERCE.MDB</code>. Ce dossier contient quatre bases d'exemple : <code>COMMERCE.MDB</code> (Clients, Produits, Commandes, Lignes : 44 enregistrements, 3 relations, 4 requêtes, 3 formulaires, 2 états), <code>BIBLIO.MDB</code> (Auteurs, Livres, Prêts), <code>INVENT.SQL</code> (Fournisseurs, Articles, Mouvements) et <code>ECOLE.SQL</code> (Classes, Élèves, Matières, Notes). Ligne de commande : <code>ACCES [/CLASSICMENU | /RUBANMENU] [base.MDB | base.SQL]</code> ; <code>ACCES /?</code> affiche l'aide ; <code>ACCES /TEST</code> fait 90 essais internes (moteur SQL, feuille de données, mode Création, fichiers, exemples, menus ; sortie sur COM1). Une base <code>.MDB</code> s'ouvre aussi par un double clic dans un dossier du bureau, dans l'Explorateur OS2-Zero (« Base de données (Accès) ») ou dans North Commander.
+
+Les requêtes, formulaires et états sont maintenant enregistrés : dans un <code>.MDB</code>, par un bloc <code>OFQ1</code> ajouté en fin de fichier, que l'original ignore (un <code>.MDB</code> de l'original se lit toujours) ; dans un <code>.SQL</code>, par des commentaires <code>--@</code> (relations, requêtes, formulaires, états) que l'original prend pour des commentaires.
+
+<b>Corrigé (défauts de l'original trouvés par les essais).</b> Le <code>.MDB</code> perdait les requêtes, formulaires et états ; le <code>.SQL</code> perdait aussi les relations et coupait toute instruction de plus de 250 caractères ; les calculs SQL étaient tronqués à l'entier (10 / 4 donnait 2) ; <code>UPDATE ... SET ... WHERE</code> modifiait toutes les lignes ; <code>WHERE Prix 20</code> (condition incomplète) gardait tout, et <code>DELETE</code> supprimait tout : c'est maintenant une erreur ; DISTINCT et AS étaient ignorés ; DROP TABLE laissait des relations, formulaires et états pointer sur une autre table ; l'export CSV et les états comptaient les enregistrements supprimés ; Ctrl+H était pris pour Retour arrière ; ouvrir un fichier introuvable vidait la base en cours ; une erreur d'E/S arrêtait le programme (« Runtime error 2 »).
+
+Essais dans QEMU : <code>ACCES /TEST</code> réussit ses 90 essais ; ouverture des exemples (au lancement, par Ctrl+O et par un double clic sur BIBLIO.MDB dans le dossier <code>C:\ACCES</code> du bureau) ; chaque type d'objet ; création d'une table (types Monétaire et Oui/Non, valeurs refusées), enregistrement en <code>.MDB</code> puis en <code>.SQL</code>, relecture identique ; menus, Rechercher, Filtre / Tri, À propos, Aide ; Alt+F4 avec la question d'enregistrement. Limites : la vue est dessinée avec la police 8 × 8 (Format → Police le signale) ; une colonne de plus de 26 caractères est coupée à l'écran (Format → Largeur de colonne ou la souris l'élargissent).
+
+<img width="640" height="480" alt="L'objet Accès dans le dossier Productivité" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ACCES_DOSSIER.png" />
+<img width="640" height="480" alt="Accès : fenêtre Base de données de COMMERCE.MDB" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ACCES.png" />
+<img width="640" height="480" alt="Accès : feuille de données Clients" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ACCES_TABLE.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ACCES_CREATION.png" width="400" alt="Mode Création d'une nouvelle table (Monétaire choisi par F4)"><br><i>Mode Création d'une nouvelle table (Monétaire choisi par F4)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ACCES_SAISIE.png" width="400" alt="Saisie : une valeur refusée dans un champ Monétaire"><br><i>Saisie : une valeur refusée dans un champ Monétaire</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ACCES_REQUETE.png" width="400" alt="Requête CommandesEnCours exécutée (F5)"><br><i>Requête CommandesEnCours exécutée (F5)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ACCES_FORMULAIRE.png" width="400" alt="Formulaire FicheProduit"><br><i>Formulaire FicheProduit</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ACCES_ETAT.png" width="400" alt="État ListeDesClients"><br><i>État ListeDesClients</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ACCES_RELATIONS.png" width="400" alt="Fenêtre Relations (boîte déplacée à la souris)"><br><i>Fenêtre Relations (boîte déplacée à la souris)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ACCES_MENU.png" width="400" alt="Menu Édition de PM"><br><i>Menu Édition de PM</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ACCES_OUVRIR.png" width="400" alt="Ouvrir une base : boîte de fichiers de PM"><br><i>Ouvrir une base : boîte de fichiers de PM</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ACCES_APROPOS.png" width="400" alt="À propos d'Accès"><br><i>À propos d'Accès</i></td>
+	</tr>
+</table>
