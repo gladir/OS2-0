@@ -37,12 +37,15 @@ Program IPFC;
     :caution. :ecaution. (etiquette en gras, retrait suspendu)
     :lm margin=n. :rm margin=n.
     :table cols='n n ...'. :row. :c. :etable. (colonnes en police fixe)
+    :artwork name='image.bmp' [align=left|center|right] [fit]. image :
+      BMP de Windows ou d'OS/2 non compresse, 1, 4 ou 8 bits par point,
+      chemin relatif au repertoire du source (voir Images plus bas)
     symboles &amp. &colon. &period. &semi. &comma. &lbrk. &rbrk. &lbrc.
     &rbrc. &vbar. &apos. &bsl. &gt. &lt. &dash. &slash. &asterisk.
     &caret. &tilde. &us. &percent. &dollar. &numsign. &atsign. &plus.
     &eq. &osq. &csq. &odq. &cdq. &bullet. &degree. &sect. &pound.
     &laquo. &raquo. &nbsp. &rbl. ...
-  Les balises inconnues (:font., :artwork., :fn., :hide., :isyn....)
+  Les balises inconnues (:font., :fn., :hide., :isyn....)
   sont ignorees avec un avertissement ; un ':' ou un '&' qui ne commence
   pas une balise ou un symbole connu reste du texte.
 
@@ -72,8 +75,21 @@ Program IPFC;
   de FC. Une cellule a au plus 240 mots differents (le texte d'un sujet
   est coupe en plusieurs cellules, jamais au milieu d'un FC mot FC).
   Comme avec l'option /S de l'IPFC d'IBM, il n'y a pas de table de
-  recherche (VIEW cherche dans le texte des sujets), ni d'images, ni de
-  bloc etendu (polices, bases externes). }
+  recherche (VIEW cherche dans le texte des sujets), ni de bloc etendu
+  (polices, bases externes).
+  Images (:artwork.) : dans le texte, la sequence FF 07 0E drapeaux
+  (B : 1 a droite, 2 a gauche, 4 centree, 8 ajustee a la fenetre) et
+  L adresse de l'image, comptee depuis le debut de la zone des images
+  (champ 78 de l'en-tete, 0 s'il n'y en a pas). Chaque image y est
+  rangee comme dans les documents d'IBM : en-tete de fichier bitmap
+  d'OS/2 ('bM', L taille, W W point chaud, L debut des points), en-tete
+  de 12 octets (L 12, W largeur, W hauteur, W plans 1, W bits par
+  point), palette (3 octets B V R par couleur), L taille des points,
+  W taille d'un bloc, puis les blocs (W longueur du bloc avec l'octet
+  qui suit, B compression : 0 aucune, les points tels quels). Les
+  rangees vont du bas vers le haut, chacune alignee sur 4 octets (comme
+  dans un fichier BMP). Une meme image citee plusieurs fois n'est
+  rangee qu'une fois. }
 
 {$IFDEF FPC}
   {$MODE TP}
@@ -92,6 +108,8 @@ Const
   MaxDepth = 12;
   SlotWords = 240;
   SlotBytes = 12000;
+  MaxImgBytes = 12000000; { zone des images }
+  MaxImages = 400;
   NlsTab : Array[0..81] Of Byte = (
     $0a, $00, $00, $00, $00, $01, $01, $00, $52, $03, $24, $00, $01, $00, $00, $00,
     $00, $00, $00, $00, $ff, $c0, $7f, $ff, $ff, $e0, $7f, $ff, $ff, $e0, $00, $00,
@@ -170,6 +188,11 @@ Var
   { sortie }
   OutB : PBytes;
   OLen : LongInt;
+  { images (:artwork.) : zone rangee a la fin du document }
+  ImgB : PBytes;
+  ImgLen, NImg : LongInt;
+  ImgName : Array[0..MaxImages - 1] Of String[80];
+  ImgOfs : Array[0..MaxImages - 1] Of LongInt;
 
 { ------------------------------------------------------------ outils }
 
@@ -868,7 +891,9 @@ Begin
         EmitWord(WordId(S));
         Advance(Length(S));
         EmitB($FC);
-        SetMargin(B + 4);
+        { liste numerotee : une colonne de plus, pour l'espace qui separe
+          le numero ("1. Texte", comme le VIEW d'OS/2) }
+        If LType[Depth] = 'O' Then SetMargin(B + 5) Else SetMargin(B + 4);
       End;
     'S' :
       If LCompact[Depth] And (LCount[Depth] > 1) Then LineBreak Else Para;
@@ -1016,6 +1041,175 @@ Begin
   Else If S = 'neutral' Then ColorCode := 7 Else ColorCode := 0;
 End;
 
+{ ------------------------------------------------------ images }
+
+Procedure IB(V : LongInt);
+Begin
+  If ImgLen >= MaxImgBytes Then Fatal('images trop grandes.');
+  ImgB^[ImgLen] := V And 255;
+  Inc(ImgLen);
+End;
+
+Procedure IW(V : LongInt);
+Begin
+  IB(V); IB(V Shr 8);
+End;
+
+Procedure IL(V : LongInt);
+Begin
+  IW(V And $FFFF); IW((V Shr 16) And $FFFF);
+End;
+
+{ repertoire du source (avec la barre finale) }
+Function SrcDir : String;
+Var K : LongInt;
+Begin
+  K := Length(SrcName);
+  While (K > 0) And (SrcName[K] <> '/') And (SrcName[K] <> '\') And (SrcName[K] <> ':') Do Dec(K);
+  SrcDir := Copy(SrcName, 1, K);
+End;
+
+{ lire le fichier BMP Name et le ranger dans la zone des images ;
+  rend son adresse dans la zone, -1 si l'image est illisible }
+Function LoadImage(Name : String) : LongInt;
+Type TBuf = Array[0..15999999] Of Byte;
+Var F : File; Buf : ^TBuf; Size, Hs, Cx, Cy, Bpp, NCol, PalAt, Bits, Stride, Data, K, Ps, Blk, Start : LongInt;
+    Path : String;
+
+  Function BW(O : LongInt) : LongInt;
+  Begin
+    BW := Buf^[O] Or (Buf^[O + 1] Shl 8);
+  End;
+
+  Function BL(O : LongInt) : LongInt;
+  Begin
+    BL := BW(O) Or (BW(O + 2) Shl 16);
+  End;
+
+Begin
+  LoadImage := -1;
+  For K := 0 To NImg - 1 Do
+    If ImgName[K] = UpS(Name) Then
+    Begin
+      LoadImage := ImgOfs[K];
+      Exit;
+    End;
+  If NImg >= MaxImages Then
+  Begin
+    Warn('trop d''images');
+    Exit;
+  End;
+  Path := Name;
+  If (Pos(':', Path) = 0) And (Copy(Path, 1, 1) <> '/') And (Copy(Path, 1, 1) <> '\') Then Path := SrcDir + Path;
+  Assign(F, Path);
+  FileMode := 0;
+  {$I-}
+  Reset(F, 1);
+  {$I+}
+  If IOResult <> 0 Then
+  Begin
+    Warn('image introuvable : ' + Path);
+    Exit;
+  End;
+  Size := FileSize(F);
+  If (Size < 30) Or (Size > 16000000) Then
+  Begin
+    Close(F);
+    Warn('image illisible : ' + Path);
+    Exit;
+  End;
+  GetMem(Buf, Size + 16);
+  BlockRead(F, Buf^, Size);
+  Close(F);
+  If (Buf^[0] <> Ord('B')) Or (Buf^[1] <> Ord('M')) Then
+  Begin
+    FreeMem(Buf, Size + 16);
+    Warn('pas une image BMP : ' + Path);
+    Exit;
+  End;
+  Bits := BL(10);
+  Hs := BL(14);
+  If Hs = 12 Then
+  Begin
+    Cx := BW(18); Cy := BW(20); Bpp := BW(24); NCol := 0; PalAt := 26;
+  End
+  Else
+  Begin
+    Cx := BL(18); Cy := BL(22); Bpp := BW(28); NCol := BL(46); PalAt := 14 + Hs;
+    If BL(30) <> 0 Then
+    Begin
+      FreeMem(Buf, Size + 16);
+      Warn('image BMP compressee (non prise en charge) : ' + Path);
+      Exit;
+    End;
+  End;
+  If (Bpp <> 1) And (Bpp <> 4) And (Bpp <> 8) Or (Cx <= 0) Or (Cy <= 0) Or (Cx > 4000) Or (Cy > 4000) Then
+  Begin
+    FreeMem(Buf, Size + 16);
+    Warn('image BMP de 1, 4 ou 8 bits par point attendue : ' + Path);
+    Exit;
+  End;
+  If (NCol <= 0) Or (NCol > (1 Shl Bpp)) Then NCol := 1 Shl Bpp;
+  Stride := ((Cx * Bpp + 31) Div 32) * 4;
+  Data := Stride * Cy;
+  If Bits + Data > Size Then
+  Begin
+    FreeMem(Buf, Size + 16);
+    Warn('image BMP tronquee : ' + Path);
+    Exit;
+  End;
+  Start := ImgLen;
+  { en-tete de fichier bitmap d'OS/2 et en-tete de 12 octets }
+  IB(Ord('b')); IB(Ord('M'));
+  IL(14 + 12 + 3 * (1 Shl Bpp) + Data);
+  IW(0); IW(0);
+  IL(14 + 12 + 3 * (1 Shl Bpp));
+  IL(12); IW(Cx); IW(Cy); IW(1); IW(Bpp);
+  { palette : 3 octets (B, V, R) par couleur }
+  For K := 0 To (1 Shl Bpp) - 1 Do
+    If K < NCol Then
+    Begin
+      If Hs = 12 Then Ps := PalAt + 3 * K Else Ps := PalAt + 4 * K;
+      IB(Buf^[Ps]); IB(Buf^[Ps + 1]); IB(Buf^[Ps + 2]);
+    End
+    Else
+    Begin
+      IB(0); IB(0); IB(0);
+    End;
+  { points en blocs non compresses }
+  IL(Data);
+  IW(32000);
+  K := 0;
+  While K < Data Do
+  Begin
+    Blk := Data - K;
+    If Blk > 32000 Then Blk := 32000;
+    IW(Blk + 1);
+    IB(0);
+    For Ps := 0 To Blk - 1 Do IB(Buf^[Bits + K + Ps]);
+    K := K + Blk;
+  End;
+  FreeMem(Buf, Size + 16);
+  ImgName[NImg] := UpS(Name);
+  ImgOfs[NImg] := Start;
+  Inc(NImg);
+  LoadImage := Start;
+End;
+
+Procedure Artwork;
+Var A, Fl : LongInt; T : String;
+Begin
+  Para;
+  A := LoadImage(Attr('name'));
+  If A < 0 Then Exit;
+  T := LowS(Attr('align'));
+  If T = 'right' Then Fl := 1 Else If T = 'center' Then Fl := 4 Else Fl := 2;
+  If HasAttr('fit') Then Fl := Fl Or 8;
+  EmitB($FF); EmitB(7); EmitB($0E); EmitB(Fl);
+  EmitB(A And 255); EmitB((A Shr 8) And 255); EmitB((A Shr 16) And 255); EmitB((A Shr 24) And 255);
+  Para;
+End;
+
 Procedure DoTag;
 Var T : String; N : LongInt;
 Begin
@@ -1109,6 +1303,7 @@ Begin
     EmitEsc($03, 1, AttrNum('margin', 1), 0);
   End
   Else If T = 'color' Then InlineEsc($13, 1, ColorCode(Attr('fc')), 0)
+  Else If T = 'artwork' Then Artwork
   Else If T = 'table' Then TableStart
   Else If T = 'row' Then TableRow
   Else If T = 'c' Then TableCell
@@ -1478,7 +1673,7 @@ Begin
 End;
 
 Procedure WriteDoc(Var Size : LongInt);
-Var K, I, T, N, L, Fl, NIdxOut, TocStr, TocArr, ResSt, IdxSt, DictSt, NlsSt, SlotArr, MaxT, NRes : LongInt;
+Var K, I, T, N, L, Fl, NIdxOut, TocStr, TocArr, ResSt, IdxSt, DictSt, NlsSt, SlotArr, MaxT, NRes, ImgSt : LongInt;
     S : String;
     TocOfs : Array[0..MaxTopics - 1] Of LongInt;
     F : File;
@@ -1546,6 +1741,13 @@ Begin
   { tableau des cellules }
   SlotArr := OLen;
   For K := 0 To NSlots - 1 Do OL(SlotOfs[K]);
+  { zone des images }
+  ImgSt := 0;
+  If ImgLen > 0 Then
+  Begin
+    ImgSt := OLen;
+    For K := 0 To ImgLen - 1 Do OB(ImgB^[K]);
+  End;
   { en-tete }
   OutB^[0] := Ord('H'); OutB^[1] := Ord('S'); OutB^[2] := Ord('P');
   If UpS(Copy(DstName, Length(DstName) - 3, 4)) = '.HLP' Then OutB^[3] := $10 Else OutB^[3] := $01;
@@ -1569,7 +1771,7 @@ Begin
   PutL(68, NlsSt - DictSt);
   PutW(72, NW);
   PutL(74, DictSt);
-  PutL(78, 0);
+  PutL(78, ImgSt);
   OutB^[82] := 245;
   PutL(83, NlsSt);
   PutL(87, 82);
@@ -1628,6 +1830,8 @@ BEGIN
   Close(F);
   For K := 0 To HashSize - 1 Do Hash[K] := -1;
   NW := 0; WCLen := 0; NTop := 0; SLen := 0; NFix := 0; NIx := 0; NWarn := 0;
+  GetMem(ImgB, MaxImgBytes + 16);
+  ImgLen := 0; NImg := 0;
   DocTitle := '';
   ResetState;
   Parse;
@@ -1649,5 +1853,5 @@ BEGIN
   WriteDoc(Size);
   If Not Quiet Then
     WriteLn(DstName, ' : ', NTop, ' sujets, ', NSlots, ' cellules, ', NW, ' mots, ', NIx, ' entrees d''index, ',
-            NFix - NUnres, ' liens, ', Size, ' octets', ' (', NWarn, ' avertissements).');
+            NFix - NUnres, ' liens, ', NImg, ' images, ', Size, ' octets', ' (', NWarn, ' avertissements).');
 END.
