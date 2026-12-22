@@ -2072,6 +2072,10 @@ Begin
     { source, livre de copie ou projet COBOL : Cobol Developer (EDI de COBOLC) }
     Else If ((X = 'CBL') Or (X = 'COB') Or (X = 'CPY') Or (X = 'CBP')) And
             (AppPath('COBOLDEV.EXE') <> '') Then A := AppPath('COBOLDEV.EXE')
+    { source, en-tete ou projet C++ (et C) : C++ Developer (EDI de CPPC) }
+    Else If ((X = 'CPP') Or (X = 'CXX') Or (X = 'CC') Or (X = 'C') Or (X = 'HPP') Or
+             (X = 'HXX') Or (X = 'HH') Or (X = 'H') Or (X = 'CPJ')) And
+            (AppPath('CPPDEV.EXE') <> '') Then A := AppPath('CPPDEV.EXE')
     { programme de l'Atari ST : l'emulateur Atari ST en fenetre ouvre le
       bureau GEM puis lance le programme }
     Else If (X = 'PRG') Or (X = 'APP') Or (X = 'TOS') Or (X = 'TTP') Then A := AppPath('ATARIST.EXE')

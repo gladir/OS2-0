@@ -1261,6 +1261,47 @@ COMP fichier1 fichier2 [/A] [/C] [/D] [/L] [/M]
 :exmp.
 :p.:hp7.Description:ehp7.
 :p.Compare deux fichiers et affiche leurs diff&ea.rences.
+:h2 res=249 id=C_CPPC.CPPC
+:i1.CPPC
+:i1.C++
+:i1.compilateur C++
+:p.:hp2.CPPC:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+CPPC [options] source.cpp [autres sources]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2./T&colon.OS2:ehp2.
+:pd.ex&ea.cutable LX 32 bits pour OS/2 et OS2-Zero (d&ea.faut)
+:pt.:hp2./T&colon.WIN:ehp2.
+:pd.ex&ea.cutable PE 32 bits pour Windows (console) et OS2-Zero
+:pt.:hp2./T&colon.DOS:ehp2.
+:pd.ex&ea.cutable MZ 8086 pour MS-DOS
+:pt.:hp2./O&colon.fichier:ehp2.
+:pd.nom de l'ex&ea.cutable
+:pt.:hp2./I&colon.r&ea.p:ehp2.
+:pd.r&ea.pertoires des en-t&ec.tes
+:pt.:hp2./D&colon.NOM[=val]:ehp2.
+:pd.d&ea.finir un symbole du pr&ea.processeur
+:pt.:hp2./E:ehp2.
+:pd.sortie du pr&ea.processeur
+:pt.:hp2./SYNTAX:ehp2.
+:pd.analyse seulement, sans ex&ea.cutable
+:pt.:hp2./NOCHECKS:ehp2.
+:pd.sans contr&oc.les &ag. l'ex&ea.cution
+:pt.:hp2./V, /TIME:ehp2.
+:pd.d&ea.tails des &ea.tapes, dur&ea.e de chaque &ea.tape
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur C++ (C++98/03 et une bonne partie de C++11 &colon. auto, lambdas, for sur un intervalle, enum class, constexpr...) pour OS/2, Windows et DOS ; il compile aussi le C. Biblioth&eg.ques C et C++ int&ea.gr&ea.es &colon. iostream, fstream, sstream, string, vector, list, map, set, algorithm... Plusieurs sources sont compil&ea.s et li&ea.s ensemble. Exemples dans C&colon.\CPP.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+CPPC BONJOUR.CPP
+CPPC /T&colon.WIN PRINCIP.CPP GEOM.CPP
+:exmp.
+:p.Tapez :hp2.CPPC /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_CSC.CSC:elink., :link reftype=hd refid=C_COBOLC.COBOLC:elink..
 :h2 res=155 id=C_CREATEDD.CREATEDD
 :i1.CREATEDD
 :p.:hp2.CREATEDD:ehp2. (commande externe)

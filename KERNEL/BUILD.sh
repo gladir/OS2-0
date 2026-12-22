@@ -873,6 +873,16 @@ Exemples F77 "$ROOT"/IMAGE/F77/*.F
 echo "== Cobol Developer (OS2PC : APPS/COBOLDEV.PAS, EDI de COBOLC.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/COBOLDEV.PAS" "$W/cd/COBOLDEV.EXE" > "$W/COBOLDEV.log" 2>&1 || { cat "$W/COBOLDEV.log"; exit 1; }
 Exemples COBOL "$ROOT"/IMAGE/COBOL/*
+# Dossier Developer Kit : CPPC (CPPC.PAS de la racine, compile par la boucle
+# des *.PAS), compilateur C++ d'apres les compilateurs C++ du depot DEV-COOLS,
+# avec la bibliotheque de base du C++ integree ; il ecrit lui-meme des
+# executables LX pour OS/2 (cible par defaut), PE pour Windows et MZ pour
+# MS-DOS. C++ Developer (APPS/CPPDEV.PAS) est son EDI MDI (coloration, classes,
+# en-tetes, projets .CPJ) : il ne lance que CPPC.EXE (en asynchrone,
+# progression par \SHAREMEM\ZCPPC.PRG). Exemples IMAGE/CPP dans C:\CPP
+echo "== C++ Developer (OS2PC : APPS/CPPDEV.PAS, EDI de CPPC.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/CPPDEV.PAS" "$W/cd/CPPDEV.EXE" > "$W/CPPDEV.log" 2>&1 || { cat "$W/CPPDEV.log"; exit 1; }
+Exemples CPP "$ROOT"/IMAGE/CPP/*
 # Dossier Productivite : Davidson Project (APPS/DAVIDSON.PAS), gestion de
 # projets (Gantt, reseau PERT, ressources, calendriers, nivellement, mesures
 # COSMIC et IFPUG), portage de PROJECT.PAS du depot OFFICE-0 : barre de menus

@@ -32,6 +32,8 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Fortran 77 Developer (APPS/F77DEV.PAS)](#fortran-77-developer-appsf77devpas)
 - [COBOLC, compilateur COBOL (COBOLC.PAS)](#cobolc-compilateur-cobol-cobolcpas)
 - [Cobol Developer (APPS/COBOLDEV.PAS)](#cobol-developer-appscoboldevpas)
+- [CPPC, compilateur C++ (CPPC.PAS)](#cppc-compilateur-c-cppcpas)
+- [C++ Developer (APPS/CPPDEV.PAS)](#c-developer-appscppdevpas)
 
 ## Test de charge (APPS/PMETER.PAS)
 
@@ -1144,3 +1146,52 @@ Essais dans QEMU avec COBOLC : BONJOUR.CBL compilé et exécuté en cible OS/2, 
 <img width="640" height="480" alt="Cobol Developer : aller à un paragraphe de TRI.CBL" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/COBOLDEV_PARAGRAPHES.png" />
 <img width="640" height="480" alt="Cobol Developer : boîte Exemples de C:\COBOL" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/COBOLDEV_EXEMPLES.png" />
 <img width="640" height="480" alt="Cobol Developer : À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/COBOLDEV_APROPOS.png" />
+
+## CPPC, compilateur C++ (CPPC.PAS)
+
+<b>CPPC</b> (CPPC.EXE, source [CPPC.PAS](https://github.com/gladir/OS2-0/blob/main/CPPC.PAS), un seul fichier d'environ 22 800 lignes compilé par OS2PC, sans <code>{$I}</code>) est un compilateur <b>C++</b> d'après les compilateurs C et C++ du dépôt DEV-COOLS (CPP86, CCW32, CC8086). Il compile aussi le C. Les bibliothèques de base du C et du C++ sont intégrées (écrites en C++ dans CPPC.PAS et compilées seulement si le programme s'en sert). Il écrit lui-même l'exécutable, sans assembleur ni éditeur de liens :
+
+<ul>
+<li><code>/T:OS2</code> (par défaut) : exécutable <b>LX</b> 32 bits qui n'importe que DOSCALLS.DLL ;</li>
+<li><code>/T:WIN</code> : exécutable <b>PE</b> console Win32 (KERNEL32) ;</li>
+<li><code>/T:DOS</code> : exécutable <b>MZ</b> 8086 pour MS-DOS.</li>
+</ul>
+
+<code>CPPC [options] source.cpp [autres sources]</code> : plusieurs unités de compilation sont compilées et liées ensemble (<code>CPPC PRINCIP.CPP GEOM.CPP</code>). Options : <code>/O:</code> exécutable produit, <code>/I:</code> répertoires des en-têtes, <code>/D:NOM[=valeur]</code>, <code>/E</code> (sortie du préprocesseur), <code>/SYNTAX</code>, <code>/ERRLIMIT:n</code>, <code>/FULLPATHS</code>, <code>/NOLOGO</code>, <code>/NOWARN</code>, <code>/NOCHECKS</code>, <code>/STACK:</code>, <code>/PRG</code> (progression dans <code>\SHAREMEM\ZCPPC.PRG</code>, pour C++ Developer), <code>/V</code>, <code>/TIME</code>, <code>/?</code> ou <code>/H</code>. Messages <code>fichier.cpp(ligne,colonne): erreur: ...</code> (ou <code>avertissement</code>, <code>CPPC: erreur:</code>, <code>CPPLIB(l,c)</code> pour la bibliothèque), puis le bilan « Compilation réussie / échouée » ; codes de sortie 0, 1 et 2. Un exécutable laissé par une compilation précédente est effacé quand la compilation échoue.
+
+<ul>
+<li><b>Langage</b> : C++98/03 complet (classes, héritage multiple, fonctions virtuelles, RTTI et <code>dynamic_cast</code>, surcharge de tous les opérateurs, templates avec spécialisation partielle et paramètres template template, SFINAE sur la signature, recherche dépendante des arguments, espaces de noms, exceptions avec remontée et destruction des objets, préprocesseur complet) et les apports de C++11 : <code>auto</code>, <code>decltype</code>, type de retour en suffixe, <code>for</code> sur un intervalle, lambdas, <code>initializer_list</code>, références rvalue, <code>std::move</code> et <code>std::forward</code>, <code>constexpr</code>, <code>enum class</code>, <code>static_assert</code>, <code>override</code> et <code>final</code>, <code>= default</code> et <code>= delete</code>, constructeurs délégués, initialiseurs de membres, chaînes brutes.</li>
+<li><b>Bibliothèque intégrée</b> : la bibliothèque C (stdio, stdlib, string, math, ctype, time, setjmp...) et les en-têtes C++ iostream, iomanip, sstream, fstream, string, vector, list, forward_list, deque, stack, queue, map, set, unordered_map et unordered_set, array, algorithm, numeric, functional, memory, limits, type_traits, iterator, stdexcept, typeinfo. Les programmes sans <code>#include</code> (style des exemples de DEV-COOLS) se compilent aussi.</li>
+<li><b>Pas pris en charge</b> : templates variadiques (la bibliothèque offre des surcharges de 0 à 4 arguments), lambdas génériques, templates de variables, pointeurs de membres, C++14 et C++17 ; le contrôle d'accès (<code>private</code>) n'est pas vérifié ; l'héritage virtuel est traité comme l'héritage ordinaire ; <code>long double</code> vaut <code>double</code> ; pas de <code>wstring</code> ni de <code>wcout</code> ; les conteneurs <code>unordered_*</code> sont des arbres (parcours dans l'ordre des clés).</li>
+<li><b>Exemples</b> dans <code>C:\CPP</code> (35 fichiers) : les 24 exemples de DEV-COOLS (ARRAYS, CLASSES, CONTROL, EXCEPT, HELLO, MATH, STRUCTS, TEMPLATS, et les essais T*.CPP) et BONJOUR, CHAINES (<code>string</code>, <code>stringstream</code>), EXCEPTIO, FICHIERS (<code>fstream</code>), FORMES (héritage et fonctions virtuelles), PILE (template de classe), STL (conteneurs et algorithmes), VECTEUR (surcharge d'opérateurs), PRINCIP avec GEOM.CPP et GEOM.H (deux unités).</li>
+</ul>
+
+Essais : les 35 programmes (33 exemples livrés et deux essais) donnent dans OS2-Zero la même sortie qu'avec g++ sous Linux, pour les trois cibles. Dans QEMU : STL.CPP en cible OS/2, PRINCIP.CPP + GEOM.CPP en cible Windows, FORMES.CPP et VECTEUR.CPP en cible DOS (machine virtuelle DOS).
+
+<img width="640" height="480" alt="CPPC : VECTEUR.CPP compilé pour DOS et exécuté dans une Fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPC_DOS.png" />
+
+## C++ Developer (APPS/CPPDEV.PAS)
+
+Le dossier <b>Developer Kit</b> contient <b>C++ Developer</b> (CPPDEV.EXE, source [APPS/CPPDEV.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/CPPDEV.PAS), icône d'une fenêtre d'éditeur et d'une plaque bleue « C++ »), l'environnement de développement du C++ d'OS2-Zero, aux menus d'OS/2 (Fichier, Édition, Recherche, Projet, Compiler, Exécuter, Outils, Fenêtre, Aide). Tout l'EDI est dans ce fichier ; pour compiler, il n'appelle que <b>CPPC.EXE</b> (cherché dans les Options, à côté de CPPDEV.EXE, dans <code>C:\</code> puis dans le PATH), lancé en arrière-plan : le bureau reste disponible pendant la compilation, une boîte non modale en montre la progression (Échap arrête CPPC).
+
+<ul>
+<li><b>Fenêtres multiples (MDI)</b> à la façon d'OS/2 : Cascade, Mosaïque, Suivante (F6), Liste (Alt+0), Fermer tout, fenêtre Messages, fenêtres de lecture (aide, sortie du préprocesseur).</li>
+<li><b>Coloration du C++</b> : mots réservés, types de base, noms de la bibliothèque (<code>std</code>, <code>cout</code>, <code>vector</code>...), chaînes et caractères avec leurs séquences d'échappement, chaînes brutes <code>R"(...)"</code>, nombres (hexadécimal, binaire, séparateurs, suffixes), commentaires <code>//</code> et <code>/* */</code> sur plusieurs lignes, directives du préprocesseur. Accolade, parenthèse ou crochet correspondant surligné ; retrait automatique (<code>{</code> <code>}</code>, <code>public:</code>, <code>case</code>) ; commenter / décommenter (Ctrl+K / Ctrl+U).</li>
+<li><b>Navigation</b> : Classes et fonctions (Ctrl+L : <code>#define</code>, espaces de noms, classes, méthodes, prototypes, membres) ; Aller à la déclaration (Ctrl+D, dans tous les fichiers ouverts) ; Ouvrir l'en-tête du <code>#include</code> (Ctrl+E ; un en-tête intégré ouvre l'aide de la bibliothèque) ; F12 passe du <code>.CPP</code> au <code>.H</code> et inversement ; <b>Créer le .CPP depuis l'en-tête</b> écrit une définition vide (avec un <code>return</code> adapté) pour chaque méthode déclarée.</li>
+<li><b>Compiler</b> (F9) pour la cible choisie (Projet → Cible : OS/2 (LX), Windows (PE) ou DOS (MZ), cochée et rappelée dans la barre d'outils) ; Maj+F9 vérifie la syntaxe ; Compiler tout ; Sortie du préprocesseur (<code>/E</code>) dans une fenêtre colorée ; Options du compilateur (répertoires <code>/I:</code>, symboles <code>/D:</code>, pile, limite d'erreurs...). Les erreurs vont dans la fenêtre <b>Messages</b> (Entrée ou double-clic : aller à la ligne et à la colonne) et la ligne fautive est marquée en rouge ; F8 / Maj+F8 : erreur suivante / précédente.</li>
+<li><b>Exécuter</b> (Ctrl+F9) recompile si un source, la cible ou les options ont changé, puis lance le programme dans une fenêtre (machine virtuelle DOS pour la cible DOS), avec une pause à la fin ; paramètres d'exécution.</li>
+<li><b>Projets</b> <code>.CPJ</code> (texte : <code>Cible=</code>, <code>Sortie=</code>, <code>Inclure=</code>, <code>Definir=</code>, <code>Fichier=</code>) : les sources du projet sont compilés et liés en un seul appel de CPPC. <b>8 modèles</b> : programme console, classe (COMPTE.H + COMPTE.CPP), template, programme avec la STL, projet à plusieurs fichiers, héritage et fonctions virtuelles, exceptions, programme C.</li>
+<li><b>Fichier → Exemples...</b> ouvre les exemples de <code>C:\CPP</code> ; aide du langage C++, de la bibliothèque intégrée, de la STL, du préprocesseur et des options de CPPC ; réglages dans <code>CPPDEV.INI</code> ; <code>CPPDEV /TEST</code> fait 76 essais (sortie sur COM1). Lancé sans fichier, C++ Developer se place dans <code>C:\CPP</code>. Si CPPC.EXE manque, la fenêtre Messages le dit.</li>
+</ul>
+
+Essais dans QEMU avec CPPC : FORMES.CPP compilé (F9) et exécuté (Ctrl+F9) en cible OS/2 ; erreur volontaire marquée à sa ligne et à sa colonne ; Explorateur et North Commander ouvrent les fichiers <code>.CPP</code>, <code>.CXX</code>, <code>.CC</code>, <code>.C</code>, <code>.HPP</code>, <code>.HXX</code>, <code>.HH</code>, <code>.H</code> et <code>.CPJ</code> dans C++ Developer.
+
+<img width="640" height="480" alt="L'objet C++ Developer dans le dossier Developer Kit" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_DOSSIER.png" />
+<img width="640" height="480" alt="C++ Developer : programme avec la STL, coloration" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV.png" />
+<img width="640" height="480" alt="C++ Developer : FORMES.CPP compilé par CPPC et exécuté (Ctrl+F9)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_EXECUTION.png" />
+<img width="640" height="480" alt="C++ Developer : erreur marquée et fenêtre Messages" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_ERREUR.png" />
+<img width="640" height="480" alt="C++ Developer : Classes et fonctions de FIGURE.H (projet FORMES.CPJ)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_CLASSES.png" />
+<img width="640" height="480" alt="C++ Developer : Aller à la déclaration de Aire" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_DECLARATION.png" />
+<img width="640" height="480" alt="C++ Developer : COMPTE.CPP créé depuis l'en-tête COMPTE.H" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_ENTETE.png" />
+<img width="640" height="480" alt="C++ Developer : Options du compilateur C++ (CPPC)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_OPTIONS.png" />
+<img width="640" height="480" alt="C++ Developer : aide de la bibliothèque intégrée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_AIDE.png" />

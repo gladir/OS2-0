@@ -535,6 +535,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cobol Developer (dossier Developer Kit du bureau) : EDI multifenêtre du COBOL (règle des colonnes, format fixe ou libre, coloration, retrait automatique, plan du programme, paragraphes, F12, livres de copie, numérotation, exemples, modèles, projets .CBP) aux menus d'OS/2, qui appelle COBOLC.EXE sans bloquer le bureau.</td>
 		</tr>
 		<tr>
+			<td><b>CPPC.PAS</b></td>
+			<td>CPPC (commande CPPC, dossier Developer Kit) : compilateur C++ (C++98/03 et une bonne partie de C++11, aussi le C) écrit en un seul fichier Pascal, compilé par OS2PC, d'après les compilateurs C et C++ du dépôt DEV-COOLS, avec les bibliothèques C et C++ intégrées ; exécutables LX (OS/2), PE (Windows) et MZ (DOS). Exemples IMAGE/CPP (C:\CPP).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/CPPDEV.PAS</b></td>
+			<td>C++ Developer (dossier Developer Kit du bureau) : EDI multifenêtre du C++ (coloration, retrait automatique, classes et fonctions, aller à la déclaration, en-têtes, .CPP créé depuis l'en-tête, préprocesseur, projets .CPJ, modèles, exemples) aux menus d'OS/2, qui appelle CPPC.EXE sans bloquer le bureau.</td>
+		</tr>
+		<tr>
 			<td><b>NODE.PAS</b></td>
 			<td>Zero Node.js (commande NODE, dossier Developer Kit) : clone de la commande node, écrit en un seul fichier Pascal (environ 40 600 lignes) : moteur JavaScript ES2023 (lexeur, analyseur, bytecode, machine virtuelle à pile, ramasse-miettes) et environnement de Node.js v22 (boucle d'événements, CommonJS et modules ES, node_modules, modules de Node écrits en JavaScript et rangés en constantes dans le source, REPL, node:test) ; se compile aussi avec Free Pascal pour la comparaison avec le vrai Node sous Linux.</td>
 		</tr>

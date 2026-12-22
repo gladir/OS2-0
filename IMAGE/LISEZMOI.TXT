@@ -6612,3 +6612,30 @@ bloquer le bureau ; les erreurs vont dans la fenetre Messages. Ctrl+F9
 execute le programme dans une fenetre. Modeles, projets (.CBP).
 Fichier -> Exemples ouvre les exemples de C:\COBOL. COBOLDEV /TEST : 97
 essais sur COM1.
+
+CPPC (CPPC.EXE, compilateur C++, dossier Developer Kit)
+-------------------------------------------------------
+CPPC [options] source.cpp [autres sources] compile un programme C++
+(C++98/03 et une bonne partie de C++11 : auto, lambdas, for sur un
+intervalle, enum class, constexpr, references rvalue) ou C, et ecrit
+lui-meme l'executable : /T:OS2 (LX, par defaut), /T:WIN (PE Win32) ou
+/T:DOS (MZ 8086). Plusieurs sources sont compiles et lies ensemble.
+Bibliotheques C et C++ integrees : stdio, stdlib, string, math,
+iostream, fstream, sstream, string, vector, list, map, set, algorithm,
+memory, stdexcept... Options /I:, /D:, /E (preprocesseur), /SYNTAX.
+Trente-cinq exemples dans C:\CPP. CPPC /H donne l'aide. Porte des
+compilateurs C et C++ du depot DEV-COOLS ; C++ Developer l'utilise pour
+compiler.
+
+C++ Developer (CPPDEV.EXE, dossier Developer Kit)
+-------------------------------------------------
+Environnement de developpement du C++, aux menus d'OS/2 : fenetres
+multiples (MDI), coloration, retrait automatique, accolade
+correspondante, Classes et fonctions (Ctrl+L), Aller a la declaration
+(Ctrl+D), ouvrir l'en-tete du #include (Ctrl+E), F12 entre le .CPP et le
+.H, creer le .CPP depuis l'en-tete. F9 compile avec CPPC.EXE (cible
+OS/2, Windows ou DOS, menu Projet -> Cible) sans bloquer le bureau ; les
+erreurs vont dans la fenetre Messages. Ctrl+F9 execute le programme dans
+une fenetre. Sortie du preprocesseur, options du compilateur, projets
+(.CPJ), 8 modeles. Fichier -> Exemples ouvre les exemples de C:\CPP.
+CPPDEV /TEST : 76 essais sur COM1.

@@ -8930,6 +8930,9 @@ Begin
           { dossier Developer Kit : compilateur COBOL (COBOLC) et son EDI
             Cobol Developer (COBOLDEV) ; exemples .CBL/.CPY dans C:\COBOL }
           (U = 'COBOLC.EXE') Or (U = 'COBOLDEV.EXE') Or
+          { dossier Developer Kit : compilateur C++ (CPPC) et son EDI
+            C++ Developer (CPPDEV) ; exemples dans C:\CPP }
+          (U = 'CPPC.EXE') Or (U = 'CPPDEV.EXE') Or
           { commandes du systeme de base portees du depot corail : archives
             (ARJ, LHICE, UNZIP), images de disquette (DISKPC, UNDISKPC), WC }
           (U = 'ARJ.EXE') Or (U = 'LHICE.EXE') Or (U = 'UNZIP.EXE') Or (U = 'DISKPC.EXE') Or

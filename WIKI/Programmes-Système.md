@@ -315,6 +315,7 @@ Le dossier <b>Système OS2-Zero</b> contient <b>North Commander</b> (NC.EXE, ic�
 	<tr><td>OBN OB OBR OBP</td><td>Oberon Developer (OBERDEV.EXE)</td><td>APPS/OBERDEV.PAS : OpenAny, projet .OBP</td></tr>
 	<tr><td>F FOR F77 F7P</td><td>Fortran 77 Developer (F77DEV.EXE)</td><td>APPS/F77DEV.PAS : OpenAny, projet .F7P</td></tr>
 	<tr><td>CBL COB CPY CBP</td><td>Cobol Developer (COBOLDEV.EXE)</td><td>APPS/COBOLDEV.PAS : OpenAny, projet .CBP</td></tr>
+	<tr><td>CPP CXX CC C HPP HXX HH H CPJ</td><td>C++ Developer (CPPDEV.EXE)</td><td>APPS/CPPDEV.PAS : OpenAny, projet .CPJ</td></tr>
 	<tr><td>CS ZCP</td><td>Zero C# Developer (CSDEV.EXE)</td><td>APPS/CSDEV.PAS : OpenAny, projet .ZCP</td></tr>
 	<tr><td>JS</td><td>Zero Node.js Developer (NODEDEV.EXE)</td><td>APPS/NODEDEV.PAS : OpenAny</td></tr>
 	<tr><td>BAS</td><td>Zero QBasic (QBASIC.EXE), sinon GW-BASIC</td><td>APPS/QBASIC.PAS : « [[/RUN]fichier] » ; APPS/GWBASIC.PAS : « [fichier[.BAS]] »</td></tr>
