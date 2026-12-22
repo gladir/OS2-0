@@ -104,6 +104,7 @@ Var
  Nested:Byte;
  ForN:Integer;
  ForList:Array[1..200]of String[79];
+ TabPrev:LongInt;      { completion par Tab : etat d'avant (KrnTaskCtl 124) }
 
 Function PadRight(S:String;Space:Byte):String;
 Var
@@ -575,30 +576,33 @@ Begin
  ParamList:='';
 End;
 
+{ Parametre numero Index de ParamList (separes par des espaces). Un texte
+  entre guillemets fait partie d'un seul parametre, espaces compris, et
+  les guillemets sont enleves : CD "Mon dossier", DIR "C:\Mes textes\*.TXT"
+  (la completion par Tab met entre guillemets les noms avec espaces). }
 Function ExtractParam(Index:Byte):String;
 Var
  Count:Word;
  LocalIndex:Word;
- l:Byte;
  Temp:String;
+ InQ:Boolean;
 Begin
- Temp:='';Count:=1;LocalIndex:=1;l:=0;
+ Temp:='';Count:=1;LocalIndex:=1;
  While Count<=Length(ParamList)do Begin
   If Not(ParamList[Count] in [' ',#9])then Begin
+   InQ:=False;
+   While(Count<=Length(ParamList))and((InQ)or Not(ParamList[Count] in[' ',#9]))do Begin
+    If ParamList[Count]='"'Then InQ:=Not(InQ)
+     Else
+    If(LocalIndex=Index)and(Length(Temp)<255)Then Temp:=Temp+ParamList[Count];
+    Inc(Count);
+   End;
    If LocalIndex=Index Then Begin
-    While (Count<=Length(ParamList)) and (Not(ParamList[count] in[' ',#9])) and (l < 256) do Begin
-     Temp:=Temp+ParamList[count];
-     Inc(l);
-     Inc(Count);
-    end;
-    Temp[0]:=Char(l);
     ExtractParam:=Temp;
     Exit;
    End;
-   While (Count<=Length(ParamList)) and (Not(ParamList[count] in [' ',#9])) do Inc(Count);
    Inc(LocalIndex);
   End;
-  If Count>=Length(ParamList)Then Break;
   Inc(Count);
  End;
  ExtractParam:=Temp;
@@ -1074,6 +1078,70 @@ Begin
  End;
 End;
 
+{ DEL et ERASE : un fichier, ou un masque avec * et ? : tous les fichiers
+  qui y correspondent (pas les repertoires), selon les regles d'OS/2 du
+  systeme de fichiers ("*." et "A*." : noms sans extension, "*.*" : tout,
+  "?" : un caractere ou aucun en fin de nom). "*.*" (ou "*") demande
+  confirmation, comme CMD.EXE d'OS/2. Les fichiers sont supprimes un par
+  un en recommencant la recherche (une suppression peut changer l'ordre
+  des entrees) ; un fichier qui ne peut pas l'etre (lecture seule) est
+  passe la fois suivante (Skip). }
+Procedure EraseParam(CurrParam:String);
+Var
+ F:File;
+ Info:SearchRec;
+ Err:Word;
+ N,Skip,K:Integer;
+ Name:String;
+ C:Char;
+ Found:Boolean;
+Begin
+ If(Pos('*',CurrParam)=0)and(Pos('?',CurrParam)=0)Then Begin
+  {$I-}Assign(F,CurrParam);
+  Erase(F);
+  {$I+}
+  Err:=IoResult;
+  If Err=0Then WriteLn('1 fichier de supprime')
+          Else WriteLn(GetErrorMessage(Err));
+  Exit;
+ End;
+ Name:=Copy(CurrParam,Length(DirPart(CurrParam))+1,255);
+ If(Name='*.*')or(Name='*')Then Begin
+  Write('Tous les fichiers du r'#130'pertoire seront supprim'#130's. Continuer (O/N) ? ');
+  C:=UpCase(ReadKey);
+  WriteLn(C);
+  If(C<>'O')and(C<>'Y')Then Exit;
+ End;
+ N:=0;Skip:=0;
+ Repeat
+  Found:=False;
+  K:=0;
+  FindFirst(CurrParam,ReadOnly+Archive+Hidden+SysFile,Info);
+  While(DosError=0)and Not(Found)do Begin
+   If(Info.Attr and(Directory or VolumeID))=0Then Begin
+    If K>=Skip Then Found:=True
+               Else Inc(K);
+   End;
+   If Not(Found)Then FindNext(Info);
+  End;
+  If(Found)Then Begin
+   Name:=DirPart(CurrParam)+Info.Name;
+   {$I-}Assign(F,Name);
+   Erase(F);
+   {$I+}
+   Err:=IoResult;
+   If Err=0Then Inc(N)
+    Else
+   Begin
+    WriteLn(Name,' : ',GetErrorMessage(Err));
+    Inc(Skip);
+   End;
+  End;
+ Until Not(Found)or(Skip>200);
+ If(N=0)and(Skip=0)Then WriteLn('Fichier introuvable : ',CurrParam)
+                   Else WriteLn(N,' fichier(s) supprim'#130'(s)');
+End;
+
 Procedure DeleteCommand;
 Var
  P:Byte;
@@ -1113,12 +1181,7 @@ Begin
     End;
    End;
   End;
-  {$I-}Assign(F,CurrParam);
-  Erase(F);
-  {$I+}
-  Err:=IoResult;
-  If Err=0Then WriteLn('1 fichier de supprime')
-          Else WriteLn(GetErrorMessage(Err));
+  EraseParam(CurrParam);
   If P>9Then Break;
  Until CurrParam='';
 End;
@@ -1368,12 +1431,7 @@ Begin
     End;
    End;
   End;
-  {$I-}Assign(F,CurrParam);
-  Erase(F);
-  {$I+}
-  Err:=IoResult;
-  If Err=0Then WriteLn('1 fichier de supprime')
-          Else WriteLn(GetErrorMessage(Err));
+  EraseParam(CurrParam);
   If P>9Then Break;
  Until CurrParam='';
 End;
@@ -3640,6 +3698,12 @@ BEGIN
  Begin
   Terminated:=False;
   If Not KeepOpen Then HomeMessage;
+   { completion des noms par Tab dans l'editeur de ligne du noyau
+     (KrnTaskCtl 124) : Tab complete le dernier mot (fichier ou
+     repertoire, chemin relatif ou absolu, avec l'unite), les Tab
+     suivants font defiler les noms (Maj+Tab : en arriere) ; seulement
+     pour l'invite de CMD, pas pour les programmes qu'il lance }
+  TabPrev:=KTaskCtl(124,1,0,0);
   Repeat
    ShowPrompt;
    ReadLn(CmdStr);

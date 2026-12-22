@@ -1262,7 +1262,10 @@ Begin
   HasWild := (Pos('*', S) > 0) Or (Pos('?', S) > 0);
 End;
 
-{ comparaison avec jokers (sans casse), *.* : tout }
+{ comparaison avec jokers (sans casse), regles d'OS/2 : *.* et * : tout ;
+  NOM.* accepte aussi NOM ; un masque termine par un point (*. ou A*.) :
+  noms sans extension seulement ; ? accepte aussi l'absence de caractere
+  en fin de nom ou devant le point du nom }
 Function MatchMask(N, M : String) : Boolean;
 Var I, J, SI, SJ : LongInt;
 Begin
@@ -1272,15 +1275,25 @@ Begin
     Exit;
   End;
   N := UpStr(N); M := UpStr(M);
+  If (Length(M) > 1) And (M[Length(M)] = '.') And (N <> '.') And (N <> '..') Then
+  Begin
+    While (M <> '') And (M[Length(M)] = '.') Do Delete(M, Length(M), 1);
+    If (M = '') Or (Pos('.', N) > 0) Then
+    Begin
+      MatchMask := False;
+      Exit;
+    End;
+  End;
   I := 1; J := 1; SI := 0; SJ := 0;
   While I <= Length(N) Do
   Begin
-    If (J <= Length(M)) And ((M[J] = '?') Or (M[J] = N[I])) Then Begin Inc(I); Inc(J); End
+    If (J < Length(M)) And (M[J] = '?') And (N[I] = '.') And ((M[J + 1] = '.') Or (M[J + 1] = '?')) Then Inc(J)
+    Else If (J <= Length(M)) And ((M[J] = '?') Or (M[J] = N[I])) Then Begin Inc(I); Inc(J); End
     Else If (J <= Length(M)) And (M[J] = '*') Then Begin SJ := J; SI := I; Inc(J); End
     Else If SJ > 0 Then Begin J := SJ + 1; Inc(SI); I := SI; End
     Else Begin MatchMask := False; Exit; End;
   End;
-  While (J <= Length(M)) And ((M[J] = '*') Or (M[J] = '.')) Do Inc(J);
+  While (J <= Length(M)) And ((M[J] = '*') Or (M[J] = '.') Or (M[J] = '?')) Do Inc(J);
   MatchMask := J > Length(M);
 End;
 

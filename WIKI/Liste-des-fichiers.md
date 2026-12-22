@@ -56,7 +56,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>		
 		<tr>
 			<td><b>CMD.PAS</b></td>
-			<td>Cette commande permet de lancer l'interpréteur de commande OS/2. Il s'agit d'un équivalent du CMD de OS/2.</td>
+			<td>Cette commande permet de lancer l'interpréteur de commande OS/2. Il s'agit d'un équivalent du CMD de OS/2. Nouveau : complétion des noms par Tab et Maj+Tab, DEL et ERASE avec masques, paramètres entre guillemets ; voir <a href="Commandes#complétion-des-noms-par-tab-dans-cmdexe-nouveau">Complétion par Tab</a>.</td>
 		</tr>  
 		<tr>
 			<td><b>COMMAND.PAS</b></td>

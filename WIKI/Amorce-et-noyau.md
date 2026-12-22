@@ -7,6 +7,7 @@ Le démarrage d'OS2-Zero se fait en trois fichiers, comme sous OS/2 : **OS2BOOT*
 - [Console série (COM1) : console série d'AWS EC2](#console-série-com1--console-série-daws-ec2)
 - [Sécurité d'OS/2 (Ctrl+Alt+Suppr)](#sécurité-dos2-ctrlaltsuppr)
 - [Écran de démarrage graphique](#écran-de-démarrage-graphique)
+- [Éditeur de ligne : complétion des noms par Tab (nouveau)](#éditeur-de-ligne--complétion-des-noms-par-tab-nouveau)
 
 ## Noyau OS/2 32 bits et CD-ROM amorçable
 
@@ -107,3 +108,9 @@ Le même script fabrique aussi le CD-ROM d'installation <b>IMAGE/OS2INST.ISO</b>
 Pour essayer HPFS sur un disque dur, ajouter une image disque dont une partition est de type 07h (<code>-hda disque.img</code>) : formatée HPFS, elle devient l'unité D: (le disque virtuel passe à E:).
 
 Voir <a href="https://github.com/gladir/OS2-0/blob/main/IMAGE/LISEZMOI.TXT">IMAGE/LISEZMOI.TXT</a> pour les détails (carte mémoire, CONFIG.SYS, limites).
+
+## Éditeur de ligne : complétion des noms par Tab (nouveau)
+
+<b>Nouveau (partie 6).</b> L'éditeur de ligne du noyau (<code>ReadLine</code>) lit les lignes tapées au clavier en plein écran, dans une fenêtre OS/2 et sur la console série. Il gère l'édition, l'historique (KEYS) et F3. Il complète maintenant les noms de fichiers et de répertoires par <b>Tab</b> et <b>Maj+Tab</b>, mais seulement pour un processus qui l'a demandé par <b>KrnTaskCtl 124</b> (P1 = 1 oui, 0 non, autre valeur : lire ; le réglage est le champ <code>TabComp</code> du processus, faux à sa création). CMD.EXE le demande pour son invite ; les autres programmes gardent l'ancien comportement (Tab ignoré).
+
+Les candidats viennent de <code>TabNext</code> (partie 11), qui passe par FindFirstFileA, FindNextFileA et FindClose ; ils viennent donc aussi bien du CD-ROM et du disque virtuel que des FSD. L'ordre est alphabétique, sans tenir compte de la casse. Le noyau ne garde pas de liste : il refait la recherche à chaque Tab et prend le nom qui suit le précédent. Maj+Tab est reconnu par le code 0Fh sans caractère (fenêtre OS/2) ou par Tab avec Maj enfoncé (plein écran : <code>KbdLastXt</code>, état des touches de la dernière frappe rendue par <code>GetKey</code>). Description complète : [Complétion des noms par Tab](Commandes#complétion-des-noms-par-tab-dans-cmdexe-nouveau).
