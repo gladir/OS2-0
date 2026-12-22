@@ -1,0 +1,26 @@
+; ETOILE.LGO - etoiles : a 5 branches (angle 144), a 7 et 9 branches,
+; puis un ciel d'etoiles placees au hasard (HASARD n rend 0 a n-1).
+
+POUR ETOILE :TAILLE :N :ANGLE
+  REPETE :N [AV :TAILLE TD :ANGLE]
+FIN
+
+POUR PETITE :X :Y
+  LC FIXEXY :X :Y BC
+  FCC 9 + HASARD 6
+  ETOILE 12 + HASARD 12 5 144
+FIN
+
+REINITIALISE CT    ; tortue, couleurs et dessin de depart
+FCF 1                       ; fond bleu : la nuit
+FCC 14 FTC 2
+LC FIXEXY -60 20 FIXECAP 72 BC
+ETOILE 120 5 144            ; la grande etoile jaune
+FTC 1
+LC FIXEXY -130 -60 FIXECAP 0 BC FCC 12
+ETOILE 50 7 3 * 360 / 7     ; etoile a 7 branches
+LC FIXEXY 80 -110 BC FCC 11
+ETOILE 50 9 160             ; etoile a 9 branches
+FIXECAP 0
+REPETE 25 [PETITE (HASARD 300) - 150 (HASARD 250) - 125]
+LC ORIGINE

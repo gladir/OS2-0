@@ -316,16 +316,20 @@ Le dossier <b>Système OS2-Zero</b> contient <b>North Commander</b> (NC.EXE, ic�
 	<tr><td>F FOR F77 F7P</td><td>Fortran 77 Developer (F77DEV.EXE)</td><td>APPS/F77DEV.PAS : OpenAny, projet .F7P</td></tr>
 	<tr><td>CBL COB CPY CBP</td><td>Cobol Developer (COBOLDEV.EXE)</td><td>APPS/COBOLDEV.PAS : OpenAny, projet .CBP</td></tr>
 	<tr><td>CPP CXX CC C HPP HXX HH H CPJ</td><td>C++ Developer (CPPDEV.EXE)</td><td>APPS/CPPDEV.PAS : OpenAny, projet .CPJ</td></tr>
+	<tr><td>RS RSP</td><td>Rust Developer (RUSTDEV.EXE)</td><td>APPS/RUSTDEV.PAS : fichier Rust, projet .RSP (un Cargo.toml s'ouvre depuis Rust Developer)</td></tr>
 	<tr><td>CS ZCP</td><td>Zero C# Developer (CSDEV.EXE)</td><td>APPS/CSDEV.PAS : OpenAny, projet .ZCP</td></tr>
 	<tr><td>JS</td><td>Zero Node.js Developer (NODEDEV.EXE)</td><td>APPS/NODEDEV.PAS : OpenAny</td></tr>
 	<tr><td>BAS</td><td>Zero QBasic (QBASIC.EXE), sinon GW-BASIC</td><td>APPS/QBASIC.PAS : « [[/RUN]fichier] » ; APPS/GWBASIC.PAS : « [fichier[.BAS]] »</td></tr>
 	<tr><td>PY</td><td>Python 3 (PYTHON3.EXE, fenêtre OS/2)</td><td>APPS/PYTHON3.PAS : « [file] »</td></tr>
+	<tr><td>PSC</td><td>PSCRIPT (PSCRIPT.EXE, interpréteur PascalScript, fenêtre OS/2 ; nouveau)</td><td>PSCRIPT.PAS : « script.psc [arguments] »</td></tr>
+	<tr><td>VBS</td><td>CSCRIPT (CSCRIPT.EXE, hôte de script VBScript, fenêtre OS/2 ; nouveau)</td><td>CSCRIPT.PAS : « [options] script.vbs [arguments] »</td></tr>
 	<tr><td>PS1</td><td>Zero PowerSheller (ZPSHELL.EXE, fenêtre OS/2)</td><td>ZPSHELL.PAS : premier paramètre = script (-File)</td></tr>
 	<tr><td>VPP</td><td>Visual Pascal (VP.EXE)</td><td>VP.PAS : « un fichier .VPP »</td></tr>
 	<tr><td>PHP ASP PSP CSS</td><td>Web Developer (WEBDEV.EXE)</td><td>APPS/WEBDEV.PAS : OpenFile de chaque paramètre</td></tr>
 	<tr><td>SQL DBF CSV MYD MDF</td><td>SQL Developer (SQLDEV.EXE)</td><td>APPS/SQLDEV.PAS : FmtOfExt, base .MDF, sinon fichier .SQL</td></tr>
 	<tr><td>DOC DOCX WPD GAT GPX</td><td>WorDium (WORDIUM.EXE)</td><td>WORDIUM.PAS : LoadAnyDocument</td></tr>
 	<tr><td>XLC XLS XLSX</td><td>Excelsior (EXCELSIO.EXE)</td><td>EXCELSIO.PAS : IsXLSXExt, IsXLSExt, sinon XLC</td></tr>
+	<tr><td>MPP MPT MPX</td><td>Davidson Project (DAVIDSON.EXE ; nouveau)</td><td>APPS/DAVIDSON.PAS : CommandLineFile, LoadProjectByExt</td></tr>
 	<tr><td>PPT PPTX</td><td>PowerPoint (POWERPNT.EXE)</td><td>APPS/POWERPNT.PAS : LoadPPTX, LoadPresentationFile</td></tr>
 	<tr><td>PDF</td><td>Acrodoc (ACROBAT.EXE), sinon WorDium</td><td>APPS/ACROBAT.PAS : « [fichier.pdf] »</td></tr>
 	<tr><td>HTM HTML</td><td>Navigateur Web (BROWSER.EXE)</td><td>BROWSER.PAS : un chemin C:\ devient file:///</td></tr>
@@ -730,6 +734,12 @@ Les statistiques des jeux sont gardées dans <code>C:\WINOS2\JEUX.INI</code>. Qu
 <img width="640" height="480" alt="OS2-Zero : WIN-OS/2 plein écran avant la correction : les menus Fichier, Edition et Recherche restaient affichés" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_MENUS_AVANT.png" />
 <img width="640" height="480" alt="OS2-Zero : WIN-OS/2 plein écran après la correction : seul le menu Aide est affiché" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_MENUS_PLEINECRAN.png" />
 
+<b>Nouveau (aide de la commande).</b> <code>WINOS2 /?</code> (aussi <code>/H</code>, <code>-h</code>, <code>/HELP</code> et <code>--help</code>) affiche la syntaxe et les paramètres dans la fenêtre de commandes, comme <code>ATARIST /?</code> et <code>AMIGA /?</code> : session en fenêtre (sans paramètre), <code>/FS</code> (plein écran) et <code>/VGA</code>, programme Windows à lancer (session commune ou nouvelle) et ses arguments, <code>/SEP</code> (session distincte), <code>/TEST</code> (journal sur COM1). Avant, <code>/?</code> était pris pour le nom d'un programme : WIN-OS/2 s'ouvrait et répondait « Impossible de trouver le programme /?. ». Placé après le nom d'un programme (<code>WINOS2 PROG.EXE /?</code>), <code>/?</code> reste un argument de ce programme.
+
+Essayé dans OS2-Zero (QEMU) : <code>winos2 /?</code> tapé dans une Fenêtre OS/2 affiche l'aide et rend l'invite, sans ouvrir de session WIN-OS/2.
+
+<img width="640" height="480" alt="OS2-Zero : WINOS2 /? dans une Fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_AIDE.png" />
+
 ## Zero PowerSheller (ZPSHELL.PAS)
 
 <img width="640" height="480" alt="OS2-Zero : Zero PowerSheller en fenêtre : Get-Command -Verb, tube Get-ChildItem | Sort-Object | Select-Object et ConvertTo-Json" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZPSHELL_FENETRE.png" />
@@ -951,6 +961,33 @@ Essayé dans OS2-Zero (QEMU) : l'Explorateur ouvert dans <code>C:\ATARIST</code>
 <img width="640" height="480" alt="Explorateur OS2-Zero : le dossier C:\ATARIST et ses programmes du ST (.PRG, .TOS)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_EXPLORER.png" />
 <img width="640" height="480" alt="BONJOUR.PRG ouvert depuis l'Explorateur : l'émulateur Atari ST démarre et lance le programme" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_PRG.png" />
 
+<b>Nouveau (ST BASIC).</b> Le bureau GEM porte une icône « ST BASIC » (dessin propre à OS2-Zero : une fenêtre de listing avec les numéros de ligne 10, 20, 30), placée sous Personal Pascal, ou en haut à droite quand la colonne de gauche n'a plus la place (basse et moyenne résolution), sans recouvrir les autres icônes ; un DESKTOP.INF plus ancien la reçoit automatiquement. Un double-clic ouvre <b>ST BASIC</b> : l'interpréteur de <code>STBASIC.PAS</code> (dépôt DEV-COOLS de l'auteur, clone d'Atari ST BASIC 1985) est intégré dans <code>APPS/ATARIST.PAS</code> (section ST BASIC, identificateurs préfixés par <code>Sb</code>), sur le modèle de Personal Pascal : <code>C:\BASIC.PRG</code>, un petit programme du ST que l'émulateur crée s'il manque, demande le service 401 du TRAP #6, et ST BASIC s'ouvre comme une application GEM de l'hôte.
+<ul>
+<li>Les quatre fenêtres de ST BASIC, <b>EDIT</b>, <b>LIST</b>, <b>OUTPUT</b> et <b>COMMAND</b>, sont de vraies fenêtres de l'AES (déplacer, agrandir, plein cadre, ascenseurs, fermeture) et ses menus (Bureau avec les accessoires, Fichier, Exécute, Edite, Debug) sont la barre de menus du GEM ; Charger, Sauver sous, Fusionner et Supprimer passent par le sélecteur de fichiers du GEM.</li>
+<li>Tout le langage de DEV-COOLS est gardé : commandes du mode direct (LOAD, SAVE, MERGE, LIST, LLIST, RUN, CONT, NEW, DIR, EDIT, TRON, TRACE, BREAK, FOLLOW, STEP...), instructions et fonctions, graphismes de la fenêtre OUTPUT (LINEF, CIRCLE, PCIRCLE, ELLIPSE, FILL, COLOR, GOTOXY, CLEARW, FULLW, OPENW, CLOSEW), VDISYS et GEMSYS.</li>
+<li>Les fichiers sont ceux du ST émulé : <code>.BAS</code> et fichiers de données (OPEN, INPUT #, PRINT #, FIELD, GET, PUT, LOF, EOF...) sur les disques A:, B: et C: (<code>C:\ATARIST</code>) ; KILL, NAME, DIR, BLOAD et BSAVE aussi. LPRINT et LLIST vont à l'imprimante de l'émulateur.</li>
+<li>PEEK, POKE, BLOAD, BSAVE, VARPTR et les tables GB, CONTRL, INTIN, PTSIN, INTOUT, PTSOUT et SYSTAB sont dans la vraie mémoire du ST (le BSS de BASIC.PRG) ; <b>CALL</b> exécute la routine sur le 68000 émulé ; <code>RUN "PROG.PRG"</code> (ou .TOS, .TTP, .APP) lance un programme du ST par Pexec puis revient à ST BASIC.</li>
+<li>SOUND et WAVE programment le YM2149 émulé ; le clavier, l'horloge (TIMER, TIME$, DATE$) et les attentes passent par la machine, ce qui laisse vivre la souris, les menus et les accessoires pendant l'exécution d'un programme.</li>
+<li>Un fichier <code>.BAS</code> déposé sur l'icône, ou ouvert dans une fenêtre du bureau GEM (application installée pour l'extension BAS), est chargé. QUIT, SYSTEM ou Fichier → Quitter revient au bureau GEM.</li>
+<li>ST BASIC demande la moyenne ou la haute résolution (une alerte le rappelle en basse résolution, comme Personal Pascal). En moyenne résolution, la fenêtre OUTPUT (640 × 400 points dans ST BASIC) est affichée à mi-hauteur, avec la police 8 × 8.</li>
+</ul>
+Exemples dans <code>C:\ATARIST</code> : DEMO.BAS (texte, cercles, motif, lignes, sinusoïde et gamme jouée), et ceux de DEV-COOLS : COLORS, COUNT, FILES, GUESS, HIRES, HOUSE, MOVPRINT et SALES.
+
+Essayé dans OS2-Zero (QEMU) : en fenêtre, en basse résolution l'icône affiche l'alerte ; en haute résolution, double-clic sur l'icône, <code>LOAD "DEMO"</code>, LIST et RUN (texte et graphismes dans OUTPUT), un programme tapé puis <code>SAVE "ESSAI"</code>, NEW, <code>LOAD "ESSAI"</code> et RUN, <code>DIR *.BAS</code>, Fichier → Charger (sélecteur de fichiers) puis RUN de HOUSE.BAS, Fichier → Quitter (retour au bureau GEM), HIRES.BAS glissé d'une fenêtre du bureau sur l'icône puis exécuté. En moyenne résolution (en fenêtre) : DEMO.BAS, et l'accessoire Horloge ouvert par le menu Bureau par-dessus les fenêtres de ST BASIC. En plein écran (haute puis moyenne résolution) : l'icône, l'ouverture de ST BASIC, HOUSE.BAS puis SALES.BAS chargés par Fichier → Charger, exécutés par Exécute → Exécuter, HOUSE.BAS listé par Edite → Liste, et Fichier → Quitter qui revient au bureau GEM. Les commandes ont été tapées dans la fenêtre ; en plein écran, les touches envoyées par le moniteur de QEMU (<code>sendkey</code>, relâchées après 100 ms) se répètent dans tous les programmes du ST (bureau GEM, Personal Pascal, ST BASIC) : le relâchement n'arrive à l'émulateur que si la touche reste enfoncée environ 400 ms ; ces essais en plein écran ont donc été faits à la souris. (Ce défaut du noyau est corrigé depuis : voir « Corrigé (touches en plein écran) » plus bas.)
+
+<img width="640" height="480" alt="Bureau GEM (haute résolution, en fenêtre) avec l'icône ST BASIC sous Personal Pascal" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_STBASIC_ICONE.png" />
+<img width="640" height="480" alt="ST BASIC dans la Fenêtre Atari ST : DEMO.BAS exécuté, texte et graphismes dans la fenêtre OUTPUT" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_STBASIC.png" />
+<img width="640" height="480" alt="ST BASIC : Fichier → Charger ouvre le sélecteur de fichiers du GEM sur les .BAS du disque C:" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_STBASIC_CHARGER.png" />
+<img width="640" height="480" alt="ST BASIC en plein écran (moyenne résolution) : SALES.BAS chargé par Fichier → Charger et exécuté dans OUTPUT" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_STBASIC_FS.png" />
+
+**Corrigé (touches en plein écran)** : en plein écran (<code>ATARIST /FS</code>), une touche pressée puis relâchée vite (une frappe ordinaire, ou une touche envoyée par le moniteur de QEMU) n'était souvent jamais relâchée pour le ST : elle se répétait sans fin dans le bureau GEM, Personal Pascal et ST BASIC. Le défaut était dans le noyau : l'interruption du clavier ne range les relâchements que pour une session qui les demande (<code>KrnKbdCtl</code> 2), mais elle lisait ce réglage dans la session de la tâche interrompue et non dans celle du premier plan. Quand la frappe tombait pendant que Presentation Manager ou une invite de commandes avait le processeur, l'appui arrivait à l'Atari ST, mais pas le relâchement. Le noyau lit maintenant le mode du clavier de la session au premier plan (<code>FgKbdMode</code>, KERNEL/OS2KRNL.PAS) : une frappe donne un appui et un relâchement. La correction vaut aussi pour l'Amiga plein écran et pour tout programme plein écran qui demande les relâchements.
+
+Essayé dans OS2-Zero (QEMU) : Atari ST plein écran ouvert depuis le dossier Système, bureau GEM affiché, puis 8 fois « hello » envoyé par le moniteur de QEMU. Une version de l'émulateur qui note chaque touche reçue sur COM1 a reçu les 80 événements attendus (40 appuis et 40 relâchements), et aucune touche n'est restée enfoncée. Avant la correction, la même suite n'en donnait que 42 : tous les appuis, mais seulement une partie des relâchements.
+
+**Nouveau (aide /?)** : <code>ATARIST /?</code> (aussi <code>/H</code>, <code>-h</code>, <code>-?</code>, <code>/HELP</code>, <code>--help</code>) affiche la syntaxe et les paramètres dans la fenêtre de commandes : <code>/FS</code>, <code>/VGA</code>, l'image de disquette (<code>.ST</code>, <code>.MSA</code>), un programme du ST (<code>.PRG</code>, <code>.APP</code>, <code>.TOS</code>, <code>.TTP</code>, copié au besoin dans <code>C:\ATARIST</code>), <code>/COMPILE source destination</code> (Personal Pascal) et <code>/TEST</code>. Avant, <code>/?</code> était ignoré et l'émulateur démarrait. Essayé dans une Fenêtre OS/2 (QEMU) :
+
+<img width="640" height="480" alt="ATARIST /? dans une Fenêtre OS/2 : syntaxe et paramètres de l'émulateur Atari ST" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_AIDE.png" />
+
 ## Amiga (APPS/AMIGA.PAS)
 
 <img width="640" height="480" alt="OS2-Zero : Fenêtre Amiga, Workbench ouvert (tiroirs Prefs, Utilities, Tools, System, Demos)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_WORKBENCH.png" />
@@ -999,6 +1036,12 @@ Essayé dans OS2-Zero (QEMU) : l'Explorateur ouvert dans <code>C:\AMIGA</code>, 
 
 <img width="640" height="480" alt="DESSIN.HNK ouvert depuis l'Explorateur : l'émulateur Amiga démarre le Workbench et lance le programme" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_HNK.png" />
 <img width="640" height="480" alt="North Commander : Entrée sur SERPENT.HNK lance le jeu dans l'émulateur Amiga" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NC_HNK.png" />
+
+**Corrigé (touches en plein écran)** : en plein écran (<code>AMIGA /FS</code>), une touche pouvait rester enfoncée pour l'Amiga, comme dans l'Atari ST, parce que son relâchement se perdait dans le noyau. Le noyau range maintenant les relâchements selon le mode du clavier de la session au premier plan. Détails et essai : [Atari ST](#atari-st-appsataristpas), « Corrigé (touches en plein écran) ».
+
+**Nouveau (aide /?)** : <code>AMIGA /?</code> (aussi <code>/H</code>, <code>-h</code>, <code>-?</code>, <code>/HELP</code>, <code>--help</code>) affiche la syntaxe et les paramètres : <code>/FS</code>, <code>/VGA</code>, l'image de disquette <code>.ADF</code> (DF0:), un programme <code>.HNK</code> (copié au besoin dans <code>C:\AMIGA</code>, le disque DH0:), <code>/ASM source destination</code> (assembleur 68000) et <code>/TEST</code>, ainsi que les trois façons de quitter. Avant, <code>/?</code> était ignoré et l'émulateur démarrait. Essayé dans une Fenêtre OS/2 (QEMU), avec <code>AMIGA -h</code> :
+
+<img width="640" height="480" alt="AMIGA -h dans une Fenêtre OS/2 : syntaxe et paramètres de l'émulateur Amiga" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_AIDE.png" />
 
 ## Informations système (SYSINFO.PAS)
 

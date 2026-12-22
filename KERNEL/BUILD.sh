@@ -496,6 +496,17 @@ echo "== Serveur Bureau a distance (OS2PC : APPS/RDPSRV.PAS, RDP, TLS + NLA)"
 #   fpc -Mtp -O1 -osshsrv APPS/SSHSRV.PAS
 echo "== Serveur SSH (OS2PC : APPS/SSHSRV.PAS, SSH-2 chiffre, CMD.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/SSHSRV.PAS" "$W/cd/SSHSRV.EXE"
+# ZeroSMB (dossier Outils reseau) : un seul source, APPS/ZEROSMB.PAS (serveur de
+# fichiers SMB 2.0.2 a 3.1.1 sur TCP 445, et 139 en option ; SMB1 refuse ;
+# NTLMv2 seulement, aucun partage tant qu'aucun compte n'existe ; signature
+# exigee, chiffrement AES-128-CCM/GCM ; IPC$ et srvsvc pour la liste des
+# partages ; fenetre de PM, Aide -> Architecture et Verifier la securite ;
+# ZEROSMB /? pour les parametres ; lance avec OS/2 seulement si CONFIG.SYS
+# contient RUN=C:\ZEROSMB.EXE /START) ; il se compile aussi avec Free Pascal
+# pour les essais sous Linux :
+#   fpc -Mtp -O1 -ozerosmb APPS/ZEROSMB.PAS
+echo "== ZeroSMB (OS2PC : APPS/ZEROSMB.PAS, serveur SMB2/SMB3 compatible Windows)"
+"$W/os2pc" -Q "$ROOT/APPS/ZEROSMB.PAS" "$W/cd/ZEROSMB.EXE"
 # Serveur de jeux (dossier Outils reseau) : un seul source, APPS/GAMESRV.PAS
 # (protocole GNP/1 sur TCP 7700 : comptes avec mot de passe PBKDF2 ou clef .GSK,
 # invites, salons, partie rapide, relais en temps reel des paquets des joueurs,
@@ -883,6 +894,52 @@ Exemples COBOL "$ROOT"/IMAGE/COBOL/*
 echo "== C++ Developer (OS2PC : APPS/CPPDEV.PAS, EDI de CPPC.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/CPPDEV.PAS" "$W/cd/CPPDEV.EXE" > "$W/CPPDEV.log" 2>&1 || { cat "$W/CPPDEV.log"; exit 1; }
 Exemples CPP "$ROOT"/IMAGE/CPP/*
+# Dossier Developer Kit : RUSTC (RUSTC.PAS de la racine, compile par la boucle
+# des *.PAS), compilateur Rust (edition 2021 : proprietaire et emprunts,
+# traits, generiques, enum et match, iterateurs, Vec, String, HashMap,
+# Option et Result, modules) d'apres les compilateurs Rust du depot
+# DEV-COOLS, avec la bibliotheque std de base integree ; il ecrit lui-meme
+# des executables LX pour OS/2 (cible par defaut), PE pour Windows et MZ
+# pour MS-DOS. Rust Developer (APPS/RUSTDEV.PAS) est son EDI MDI
+# (coloration, structure, aller a la definition, projets Cargo.toml et
+# .RSP) : il ne lance que RUSTC.EXE (en asynchrone, progression par
+# \SHAREMEM\ZRUSTC.PRG). Exemples IMAGE/RUST (.RS en UTF-8) dans C:\RUST
+echo "== Rust Developer (OS2PC : APPS/RUSTDEV.PAS, EDI de RUSTC.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/RUSTDEV.PAS" "$W/cd/RUSTDEV.EXE" > "$W/RUSTDEV.log" 2>&1 || { cat "$W/RUSTDEV.log"; exit 1; }
+Exemples RUST "$ROOT"/IMAGE/RUST/*
+# Dossier Developer Kit : Vitrine Studio (APPS/DEVENV.PAS), environnement de
+# developpement dans l'esprit de Visual Studio 2022 : solutions .SLN et projets
+# .CSPROJ/.VCXPROJ reels, editeur a onglets (coloration C#, C++, XML),
+# Explorateur de solutions, Liste d'erreurs, generation par Zero C# (CSC.EXE)
+# et CPPC.EXE, Git par GIT.EXE ; solution d'exemple IMAGE/VITRINE dans
+# C:\VITRINE
+echo "== Vitrine Studio (OS2PC : APPS/DEVENV.PAS, solutions .SLN, CSC et CPPC)"
+"$W/os2pc" -Q "$ROOT/APPS/DEVENV.PAS" "$W/cd/DEVENV.EXE" > "$W/DEVENV.log" 2>&1 || { cat "$W/DEVENV.log"; exit 1; }
+Exemples VITRINE "$ROOT"/IMAGE/VITRINE/*
+# Dossier Developer Kit : Vitrine Studio Code (APPS/CODE.PAS), editeur de code
+# dans l'esprit de VS Code : barre d'activite, Explorateur, Rechercher,
+# Controle de code source (GIT.EXE), Executer (launch.json, tasks.json),
+# terminal integre, palette de commandes ; "CODE ." ouvre le dossier courant.
+# Projet d'exemple IMAGE/VSCODE dans C:\VSCODE
+echo "== Vitrine Studio Code (OS2PC : APPS/CODE.PAS, editeur de code, CODE .)"
+"$W/os2pc" -Q "$ROOT/APPS/CODE.PAS" "$W/cd/CODE.EXE" > "$W/CODE.log" 2>&1 || { cat "$W/CODE.log"; exit 1; }
+Exemples VSCODE "$ROOT"/IMAGE/VSCODE/*
+# Dossier Developer Kit : Logo (APPS/LOGO.PAS), langage Logo a tortue porte
+# de LOGO.PAS du depot DEV-COOLS pour PM : menus d'OS/2, zone de dessin de
+# la tortue, editeur du programme, ligne de commande, primitives francaises
+# et anglaises (AVANCE/FD, REPETE/REPEAT, POUR/TO...). Exemples .LGO
+# IMAGE/LOGO dans C:\LOGO
+echo "== Logo (OS2PC : APPS/LOGO.PAS, langage a tortue du depot DEV-COOLS)"
+"$W/os2pc" -Q "$ROOT/APPS/LOGO.PAS" "$W/cd/LOGO.EXE" > "$W/LOGO.log" 2>&1 || { cat "$W/LOGO.log"; exit 1; }
+Exemples LOGO "$ROOT"/IMAGE/LOGO/*
+# Commande PSCRIPT (PSCRIPT.PAS de la racine, compile par la boucle des *.PAS) :
+# interpreteur PascalScript en mode console, porte de DEV-COOLS ; ses 14
+# exemples (.PSC) vont dans C:\PSCRIPT
+Exemples PSCRIPT "$ROOT"/IMAGE/PSCRIPT/*
+# Commande CSCRIPT (CSCRIPT.PAS de la racine, compile par la boucle des *.PAS) :
+# hote de script VBScript en mode console, porte de DEV-COOLS ; ses 14
+# exemples (.VBS) vont dans C:\CSCRIPT
+Exemples CSCRIPT "$ROOT"/IMAGE/CSCRIPT/*
 # Dossier Productivite : Davidson Project (APPS/DAVIDSON.PAS), gestion de
 # projets (Gantt, reseau PERT, ressources, calendriers, nivellement, mesures
 # COSMIC et IFPUG), portage de PROJECT.PAS du depot OFFICE-0 : barre de menus
@@ -893,6 +950,15 @@ Exemples CPP "$ROOT"/IMAGE/CPP/*
 echo "== Davidson Project (OS2PC : APPS/DAVIDSON.PAS, gestion de projets du depot OFFICE-0)"
 "$W/os2pc" -Q "$ROOT/APPS/DAVIDSON.PAS" "$W/cd/DAVIDSON.EXE" > "$W/DAVIDSON.log" 2>&1 || { cat "$W/DAVIDSON.log"; exit 1; }
 Exemples DAVIDSON "$ROOT"/IMAGE/DAVIDSON/*
+# Dossier Productivite : Acces (APPS/ACCES.PAS), gestionnaire de bases de
+# donnees porte de ACCESS.PAS du depot OFFICE-0 : fenetre Base de donnees
+# (tables, requetes, formulaires, etats), feuille de donnees, mode Creation,
+# requetes SQL (SELECT, INSERT, UPDATE, DELETE, CREATE/DROP TABLE),
+# relations ; menus, boites de fichiers et presse-papiers de PM. Bases
+# d'exemple IMAGE/ACCES (.MDB et .SQL) dans C:\ACCES
+echo "== Acces (OS2PC : APPS/ACCES.PAS, bases de donnees du depot OFFICE-0)"
+"$W/os2pc" -Q "$ROOT/APPS/ACCES.PAS" "$W/cd/ACCES.EXE" > "$W/ACCES.log" 2>&1 || { cat "$W/ACCES.log"; exit 1; }
+Exemples ACCES "$ROOT"/IMAGE/ACCES/*
 # Dossier Multimedia : Televiseur (TV.PAS de la racine, compile par la boucle
 # des commandes), syntoniseur TV de la cle USB Mygica A681B (par GAMEPAD.DLL) ;
 # sans cle, demonstration : flux ATSC IMAGE/TV/DEMO.TS dans C:\TV
@@ -934,6 +1000,16 @@ echo "== VIEW (OS2PC : APPS/VIEW.PAS ; IPFC : CMDREF.INF, VIEW.INF)"
 "$W/os2pc" -Q "$ROOT/APPS/VIEW.PAS" "$W/cd/VIEW.EXE" > "$W/VIEW.log" 2>&1 || { cat "$W/VIEW.log"; exit 1; }
 "$W/ipfc" /Q "$ROOT/IMAGE/VIEW/CMDREF.IPF" "$W/cd/CMDREF.INF" || exit 1
 "$W/ipfc" /Q "$ROOT/IMAGE/VIEW/VIEW.IPF" "$W/cd/VIEW.INF" || exit 1
+# Reference du langage Pascal d'OS2-Zero (PASCAL.INF) : mots reserves,
+# unites, procedures et fonctions, types, constantes, directives, erreurs
+# et appels a l'API d'OS/2 ; ouverte par Pascal Developer (Aide -> Index,
+# Sommaire, Aide sur le mot Ctrl+F1, Mots reserves) avec VIEW /INDEX
+"$W/ipfc" /Q "$ROOT/IMAGE/VIEW/PASCAL.IPF" "$W/cd/PASCAL.INF" || exit 1
+# Aide du bureau (BUREAU.INF) : livre illustre ouvert par le bouton Aide (?)
+# du LaunchPad, F1 sur le bureau, l'article Aide du menu du bureau et l'objet
+# Aide du bureau ; images (:artwork.) : captures en BMP de 16 couleurs de
+# IMAGE/VIEW/BUREAU/, rangees dans le .INF par IPFC
+"$W/ipfc" /Q "$ROOT/IMAGE/VIEW/BUREAU.IPF" "$W/cd/BUREAU.INF" || exit 1
 # Dossier Loisirs : Flight (APPS/FLIGHT.PAS), simulateur de vol de FLIGHT.PAS
 # du depot AVIONIX porte sur Presentation Manager : vue 3D (cockpit, exterieure,
 # tour de controle, carte), instruments, physique des fiches .FLT, pilote et

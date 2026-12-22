@@ -1,0 +1,36 @@
+; FLEUR.LGO - une fleur : douze petales faits de deux arcs, une tige
+; et deux feuilles. ARC est trace en petits pas : AV 3 TD 3 repete
+; 30 fois tourne de 90 degres.
+
+POUR ARCD :N
+  REPETE :N [AV 3 TD 3]
+FIN
+
+POUR PETALE
+  REPETE 2 [ARCD 30 TD 90]
+FIN
+
+POUR FEUILLE
+  REPETE 2 [ARCD 20 TD 120]
+FIN
+
+REINITIALISE CT    ; tortue, couleurs et dessin de depart
+; la tige
+LC FIXEXY 0 0 FIXECAP 180 BC
+FCC 2 FTC 3
+AV 135
+FTC 1
+; les feuilles
+LC FIXEXY 0 -70 FIXECAP 60 BC FCC 2 FTC 2
+FEUILLE
+LC FIXEXY 0 -95 FIXECAP 240 BC
+FEUILLE
+; les petales
+LC ORIGINE BC FTC 1
+REPETE 12 [FCC 12 + RESTE COMPTEUR 2 PETALE TD 30]
+; le coeur : des cercles de plus en plus grands
+FTC 2
+FCC 14
+REPETE 12 [CERCLE COMPTEUR]
+FCC 6 FTC 1
+CERCLE 13

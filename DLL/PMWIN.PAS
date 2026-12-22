@@ -7067,7 +7067,7 @@ Begin
 End;
 
 Function WinCreateMsgQueue(Hab, N : LongInt) : LongInt;
-Var I, F : LongInt; First : Boolean;
+Var I, F, E0 : LongInt; First : Boolean;
 Begin
   WinCreateMsgQueue := 0;
   EnsureInit;
@@ -7105,11 +7105,16 @@ Begin
     pendant que l'ecran lui est prete }
   If (Susp <> 0) And (MyPid <> SuspPid) Then SuspTook := 1;
   { le programme rejoint la session de Presentation Manager (premier plan) }
+  E0 := SesEpoch;
   Dummy := KSes(5, 0, 0);
   { un programme de PM n'est pas preempte (ses procedures de fenetre sont
     appelees depuis PMWIN) : il cede la main en attendant ses messages }
   Dummy := KTask(4, 1, 0, 0);
-  If First Or ((Susp <> 0) And (MyPid <> SuspPid)) Then ScreenStart;
+  { lance d'une session plein ecran (Invite de commandes OS/2) : KSes 5 a
+    ramene PM au premier plan ; PmEpoch est commun a tous les programmes de
+    PM, la bascule ne serait vue par personne et l'ecran resterait en mode
+    texte (ecran vert uni) : il est repris ici }
+  If First Or ((Susp <> 0) And (MyPid <> SuspPid)) Or (SesEpoch <> E0) Then ScreenStart;
   PmEpoch := SesEpoch;
   WinCreateMsgQueue := $00510001 + F;
 End;

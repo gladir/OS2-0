@@ -1,0 +1,31 @@
+{
+    // Taches du projet (equivalent de .vscode/tasks.json ; nom 8.3 sur le CD)
+    // Terminal -> Executer la tache de generation (Ctrl+Maj+B)
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Compiler BONJOUR.PAS",
+            "type": "process",
+            "command": "OS2PC",
+            "args": ["-w", "${workspaceFolder}\\BONJOUR.PAS", "${workspaceFolder}\\BONJOUR.EXE"],
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": ["$msCompile"]
+        },
+        {
+            "label": "Compiler BONJOUR.CS",
+            "type": "process",
+            "command": "CSC",
+            "args": ["/nologo", "/fullpaths", "/out:${workspaceFolder}\\BONJOURC.EXE", "${workspaceFolder}\\BONJOUR.CS"],
+            "group": "build",
+            "problemMatcher": ["$msCompile"]
+        },
+        {
+            "label": "Lister le dossier",
+            "type": "shell",
+            "command": "DIR",
+            "args": ["/W"],
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": []
+        },
+    ]
+}

@@ -1,0 +1,9 @@
+{
+    // Parametres de l'espace de travail (equivalent de .vscode/settings.json)
+    "editor.tabSize": 4,
+    "editor.insertSpaces": true,
+    "files.exclude": {
+        "**/*.EXE": true,
+        "**/*.OBJ": true
+    }
+}

@@ -27,11 +27,26 @@ Program PASDEV;
   Parametres), Compiler (Compiler, Information, Destination : OS/2
   Presentation Manager par defaut, ou OS/2 Console), Fenetre (Mosaique,
   Cascade, Suivante, Messages, Fermer tout, liste des fenetres), Aide
-  (Touches, A propos). Barre d'etat : ligne et colonne du curseur,
+  (Index, Sommaire, Aide sur le mot, Mots reserves, Touches, A propos).
+  Barre d'etat : ligne et colonne du curseur,
   Insertion ou Refrappe, fichier modifie, destination de la compilation.
   Menu contextuel de l'editeur (bouton 2 de la souris ou Maj+F10) :
   Couper, Copier, Coller, Effacer, Tout selectionner, Ouvrir le fichier
-  au curseur, Aller a la ligne, Compiler, Executer, Information.
+  au curseur, Aller a la ligne, Compiler, Executer, Information, Aide
+  sur le mot sous le curseur.
+
+  Aide : la reference du langage Pascal d'OS2-Zero est le livre
+  PASCAL.INF (source IMAGE/VIEW/PASCAL.IPF, compile par IPFC), lu par
+  VIEW.EXE : une page par mot reserve, directive, unite, procedure,
+  fonction, type, constante et directive de compilation, plus les
+  erreurs, l'appel de l'API d'OS/2 et un programme Presentation Manager
+  minimal. Menu Aide : Index (VIEW PASCAL.INF /INDEX : volet de gauche
+  sur l'index alphabetique), Sommaire (table des matieres), Aide sur le
+  mot (Ctrl+F1 : VIEW PASCAL.INF mot /INDEX, la page du mot sous le
+  curseur ; un mot precede de $ (directive de compilation) donne la page de
+  cette directive), Mots reserves (la page qui les liste avec leur role).
+  PASCAL.INF et VIEW.EXE sont cherches dans le repertoire de PASDEV.EXE,
+  puis dans C:\ ; s'il manque, un message le dit.
 
   Les fenetres d'edition sont dessinees dans la zone de travail de la
   fenetre principale : barre de titre (deplacement, double clic :
@@ -40,7 +55,7 @@ Program PASDEV;
 
   Touches (Borland et CUA) : F2 enregistrer, F3 ouvrir, Alt+F3 fermer,
   F6 fenetre suivante, F9 compiler, Ctrl+F9 executer, Alt+X
-  quitter, Ins insertion/refrappe, Maj+fleches selection, Ctrl+Ins ou
+  quitter, F1 touches, Ctrl+F1 aide sur le mot sous le curseur, Ins insertion/refrappe, Maj+fleches selection, Ctrl+Ins ou
   Ctrl+C copier, Maj+Suppr ou Ctrl+X couper, Maj+Ins ou Ctrl+V coller,
   Ctrl+Suppr effacer, Ctrl+A tout selectionner, Ctrl+Y supprimer la
   ligne, Ctrl+F rechercher, Ctrl+L occurrence suivante, Ctrl+G aller a
@@ -96,6 +111,7 @@ Const
   CM_TILE = 601; CM_CASCADE = 602; CM_NEXT = 603; CM_MESSAGES = 604; CM_CLOSEALL = 605;
   CM_WIN0 = 650;                       { 650..665 : fenetres (menu Fenetre) }
   CM_KEYS = 701; CM_ABOUT = 702;
+  CM_HINDEX = 703; CM_HTOC = 704; CM_HWORD = 705; CM_HRESERVED = 706;   { reference PASCAL.INF }
   ID_DOK = 1; ID_DCANCEL = 2; ID_DEF = 20; ID_DLIST = 21;
   { dialogues }
   DM_SAVEAS = 1; DM_FIND = 2; DM_GOTO = 3; DM_PARAMS = 4; DM_OPEN = 5;
@@ -3620,9 +3636,14 @@ Begin
   MenuClose(H1, 7);
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 700, 'A~ide');
   H1 := MenuOpen;
+  MItem(MIS_TEXT, 0, CM_HINDEX, '~Index');
+  MItem(MIS_TEXT, 0, CM_HTOC, '~Sommaire');
+  MItem(MIS_TEXT, 0, CM_HWORD, 'Aide sur le ~mot' + Chr(9) + 'Ctrl+F1');
+  MItem(MIS_TEXT, 0, CM_HRESERVED, Acc('Mots ~r^eserv^es'));
+  MSep;
   MItem(MIS_TEXT, 0, CM_KEYS, '~Touches' + Chr(9) + 'F1');
   MItem(MIS_TEXT, 0, CM_ABOUT, '~A propos de Pascal Developer...');
-  MenuClose(H1, 2);
+  MenuClose(H1, 7);
   MenuClose(H0, 7);
   MenuHw := WinCreateMenu(Frame, LongInt(@MenuT));
 End;
@@ -3644,6 +3665,70 @@ Begin
   End;
   StatusMsg := 'Destination : ' + TargetName(T);
   Redraw;
+End;
+
+{ --- aide : reference du langage (PASCAL.INF lu par VIEW.EXE) --- }
+
+{ mot du source sous le curseur, pour Ctrl+F1 ; precede de $ dans une
+  directive de compilation (R- apres un dollar : $R) }
+Function HelpWord(W : LongInt) : String;
+Var S, Wd : String; A : LongInt;
+Begin
+  HelpWord := '';
+  If W < 0 Then Exit;
+  Wd := WordAt(W, False);
+  If Wd = '' Then Exit;
+  { debut du mot (comme WordAt) : le caractere qui le precede }
+  S := GetLine(W, Wins[W].CY);
+  A := Wins[W].CX + 1;
+  If (A > Length(S)) Or Not IsIdCh(S[A]) Then Dec(A);
+  While (A > 1) And IsIdCh(S[A - 1]) Do Dec(A);
+  If (A > 1) And (S[A - 1] = '$') Then Wd := '$' + Wd;
+  HelpWord := Wd;
+End;
+
+{ lance VIEW sur PASCAL.INF : Sujet (mot ou titre) ou rien, AIndex : volet
+  de gauche sur l'index (option /INDEX de VIEW) }
+Procedure HelpView(Sujet : String; AIndex : Boolean);
+Var Inf, Vw, Args : String; Rc : LongInt; Res : Array[0..1] Of LongInt;
+Begin
+  Inf := ExeDir + 'PASCAL.INF';
+  If Not FileExists(Inf) Then Inf := 'C:\PASCAL.INF';
+  If Not FileExists(Inf) Then
+  Begin
+    ShowMsg(Acc('Le fichier d''aide PASCAL.INF (r^ef^erence du langage Pascal) est introuvable ') +
+            Acc('dans ') + ExeDir + Acc(' et dans C:\. Il est copi^e sur le disque avec le Developer Kit.'),
+            'Aide', MB_OK Or MB_WARNING);
+    Exit;
+  End;
+  Vw := ExeDir + 'VIEW.EXE';
+  If Not FileExists(Vw) Then Vw := 'C:\VIEW.EXE';
+  If Not FileExists(Vw) Then
+  Begin
+    ShowMsg(Acc('Le lecteur de documents VIEW.EXE est introuvable : l''aide ne peut pas ^etre affich^ee.'),
+            'Aide', MB_OK Or MB_WARNING);
+    Exit;
+  End;
+  Args := Inf;
+  If Sujet <> '' Then Args := Args + ' ' + Sujet;
+  If AIndex Then Args := Args + ' /INDEX';
+  SetArgs(Vw, Args);
+  Res[0] := 0; Res[1] := 0;
+  Rc := DosExecPgm(LongInt(@FailBuf), 64, 4, LongInt(@ArgBuf), 0, LongInt(@Res), Z(Vw));
+  If Rc <> 0 Then
+    ShowMsg(Acc('Impossible de lancer ') + Vw + ' (erreur ' + IStr(Rc) + ').', 'Aide', MB_OK Or MB_ERROR)
+  Else If Sujet <> '' Then StatusMsg := 'Aide : ' + Sujet
+  Else If AIndex Then StatusMsg := Acc('Aide : index de la r^ef^erence du langage')
+  Else StatusMsg := Acc('Aide : sommaire de la r^ef^erence du langage');
+  Redraw;
+End;
+
+{ Ctrl+F1 : page du mot sous le curseur (index si aucun mot) }
+Procedure HelpOnWord;
+Var Wd : String;
+Begin
+  Wd := HelpWord(ActEdit);
+  HelpView(Wd, True);
 End;
 
 { menu contextuel de l'editeur, au point (X, Y) de PM }
@@ -3670,7 +3755,11 @@ Begin
   MItem(MIS_TEXT, 0, CM_COMPILE, 'Co~mpiler' + Chr(9) + 'F9');
   MItem(MIS_TEXT, 0, CM_RUN, Acc('Ex^ecute~r') + Chr(9) + 'Ctrl+F9');
   MItem(MIS_TEXT, 0, CM_INFO, '~Information...');
-  N := 13;
+  MSep;
+  F := HelpWord(W);
+  If F <> '' Then MItem(MIS_TEXT, 0, CM_HWORD, 'Ai~de sur ' + F + Chr(9) + 'Ctrl+F1')
+  Else MItem(MIS_TEXT, 0, CM_HWORD, 'Ai~de sur le mot' + Chr(9) + 'Ctrl+F1');
+  N := 15;
   MenuClose(H0, N);
   If CtxMenu <> 0 Then Dummy := WinDestroyWindow(CtxMenu);
   CtxMenu := WinCreateMenu(HWND_DESKTOP, LongInt(@MenuT));
@@ -3716,6 +3805,8 @@ Procedure ShowKeys;
 Begin
   Begin
     LClr;
+    LAdd('' + Acc('F1 touches ; Ctrl+F1 aide sur le mot sous le curseur (r^ef^erence du langage Pascal, ') +
+         Acc('PASCAL.INF) ; menu Aide : Index, Sommaire, Mots r^eserv^es. '));
     LAdd('' + Acc('F2 enregistrer, F3 ouvrir, Alt+F3 fermer, F6 fen^etre suivante, Alt+0 liste des fen^etres, ') +
          Acc('F9 compiler, Ctrl+F9 ex^ecuter, Alt+X quitter. Ins : insertion ou refrappe. '));
     LAdd('' + Acc('Maj+fl^eches : s^election ; Ctrl+Ins/Ctrl+C copier, Maj+Suppr/Ctrl+X couper, ') +
@@ -3782,6 +3873,10 @@ Begin
     CM_CLOSEALL : If CloseAll Then ;
     CM_KEYS : ShowKeys;
     CM_ABOUT : ShowAbout;
+    CM_HINDEX : HelpView('', True);
+    CM_HTOC : HelpView('', False);
+    CM_HWORD : HelpOnWord;
+    CM_HRESERVED : HelpView(Acc('Mots r^eserv^es'), False);
   End;
   { apres un menu, le clavier revient a l'editeur (sauf dialogue ouvert) }
   If (DlgFr = 0) And (InfoFr = 0) And (AboutFr = 0) And (WinQueryActiveWindow(HWND_DESKTOP) = Frame) Then
@@ -4228,6 +4323,7 @@ Begin
   Sh := (Fl And KC_SHIFT) <> 0;
   If (Fl And KC_VIRTUALKEY) <> 0 Then
   Begin
+    If (Vk = VK_F1) And Ct Then Begin Command(CM_HWORD); Exit; End;
     If Vk = VK_F1 Then Begin Command(CM_KEYS); Exit; End;
     If (Vk = VK_F1 + 1) And Not Al Then Begin Command(CM_SAVE); Exit; End;
     If (Vk = VK_F1 + 2) And Al Then Begin Command(CM_CLOSE); Exit; End;

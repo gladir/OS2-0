@@ -16,6 +16,7 @@
 
     VIEW [unite:][chemin]nomfich[+nomfich...] [sujet]
     VIEW /sujet
+    VIEW ... /INDEX
     VIEW ... /TEST
 
   - nomfich sans extension prend .INF (puis .HLP) ; un nom sans unite ni
@@ -30,6 +31,10 @@
     ni des accents (VIEW CMDREF DIR, VIEW CMDREF MODE).
   - /sujet : cherche le sujet dans les documents *.INF des repertoires
     de BOOKSHELF (puis C:\) et ouvre le premier qui l'a (VIEW /MEM).
+  - /INDEX : le volet de gauche s'ouvre sur l'index au lieu de la table
+    des matieres (comme Options -> Index, Ctrl+I) ; le sujet demande, ou
+    le premier, s'affiche a droite (VIEW PASCAL /INDEX : Pascal
+    Developer, Aide -> Index).
   - /TEST : sans fenetre ; ecrit sur COM1 les documents ouverts, la
     table des matieres, le sujet demande (ou le premier) mis en page sur
     76 colonnes et ses liens, puis termine.
@@ -114,7 +119,17 @@
   source IPF : IMAGE\VIEW\CMDREF.IPF (Reference des commandes OS2-Zero)
   et IMAGE\VIEW\VIEW.IPF (Utilisation de VIEW).
 
-  Limites : les images (:artwork.) sont remplacees par [image], les
+  Images (:artwork.) : la zone des images (champ 78 de l'en-tete) range
+  chaque image en bitmap d'OS/2 ('bM', en-tete de 12 octets, palette de
+  3 octets par couleur) suivie de ses points par blocs (W longueur, B
+  compression 0 : non compressee). VIEW reserve dans le sujet les
+  rangees de l'image (centree, a gauche ou a droite) et la dessine par
+  GpiDrawBits ; une image plus large que le volet est reduite a sa
+  largeur. Les points sont decompresses une fois (DosAllocMem) puis
+  gardes. Sans fenetre (/TEST, Free Pascal), une image s'ecrit
+  [image largeur x hauteur].
+
+  Limites : les images compressees (LZW) sont remplacees par [image], les
   fenetres secondaires (:link. auto/split, vpx...) s'ouvrent dans la
   fenetre principale, les liens vers un programme (:link reftype=launch)
   ou un autre document ne sont pas suivis, la table de recherche du
@@ -176,6 +191,14 @@ Var
     est de 4 Mo) }
   LBuf : Array[0..3 * MaxLines * LStride - 1] Of Char;
   LinkTgt : Array[0..MaxLinks] Of LongInt;
+  { images du sujet mis en page : premiere rangee, nombre de rangees,
+    decalage en points, taille dessinee, document et adresse dans la
+    zone des images }
+  NImgs : LongInt;
+  ImgLine, ImgRows, ImgX, ImgDW, ImgDH, ImgDoc, ImgOff : Array[0..63] Of LongInt;
+  { images deja decompressees (document, adresse, memoire) }
+  NCache : LongInt;
+  CacheD, CacheOff, CacheAdr : Array[0..63] Of LongInt;
 
 Function MaxL(A, B : LongInt) : LongInt;
 Begin
@@ -289,6 +312,7 @@ Function GpiSetColor(Hps, C : LongInt) : LongInt; External 'PMGPI';
 Function GpiMove(Hps, P : LongInt) : LongInt; External 'PMGPI';
 Function GpiLine(Hps, P : LongInt) : LongInt; External 'PMGPI';
 Function GpiBox(Hps, Ctl, P, Hr, Vr : LongInt) : LongInt; External 'PMGPI';
+Function GpiDrawBits(Hps, PBits, Pbmi, N, P, Rop, Fl : LongInt) : LongInt; External 'PMGPI';
 Function DosScanEnv(PName, PPValue : LongInt) : LongInt; External 'DOSCALLS';
 Function DosOpen(PName, PHf, PAct, Cb, Attr, Fl, Mode, PEa : LongInt) : LongInt; External 'DOSCALLS';
 Function DosRead(H, B, Cb, PA : LongInt) : LongInt; External 'DOSCALLS';
@@ -550,6 +574,10 @@ End;
 Procedure UnloadAll;
 Var D : LongInt;
 Begin
+{$IFDEF OS2PC}
+  For D := 0 To NCache - 1 Do Dummy := DosFreeMem(CacheAdr[D]);
+{$ENDIF}
+  NCache := 0; NImgs := 0;
   For D := 0 To NDocs - 1 Do FreeDoc(D);
   NDocs := 0; NTocAll := 0; DictTot := 0; NIdx := 0;
 End;
@@ -818,12 +846,92 @@ Begin
   If (LyX > 0) Or (LyCur <> '') Then LyFlush;
 End;
 
+{ adresse de l'image Off du document D dans le fichier (0 : aucune) }
+Function ImgAt(D, Off : LongInt) : LongInt;
+Var B : LongInt;
+Begin
+  ImgAt := 0;
+  B := RdL(D, 78);
+  If (B <= 0) Or (Off < 0) Then Exit;
+  If (RdB(D, B + Off) <> Ord('b')) Or (RdB(D, B + Off + 1) <> Ord('M')) Or (RdL(D, B + Off + 14) <> 12) Then Exit;
+  ImgAt := B + Off;
+End;
+
+{ image dans le sujet : sa place (rangees reservees) }
+Procedure LyImage(D, Fl, Off : LongInt);
+Var A, Cx, Cy, Avail, DW, DH, K, X : LongInt;
+Begin
+  LyNewLine;
+  A := ImgAt(D, Off);
+  If (A = 0) Or (NImgs >= 64) Or LyHidden Then
+  Begin
+    If Not LyHidden Then
+    Begin
+      LyWord('[image]');
+      LyNewLine;
+    End;
+    Exit;
+  End;
+  Cx := RdW(D, A + 18); Cy := RdW(D, A + 20);
+  If (Cx <= 0) Or (Cy <= 0) Then Exit;
+  LyBlankIfNeeded;
+  Avail := (LyW - LyLM) * 8;
+  If Avail < 64 Then Avail := 64;
+  DW := Cx; DH := Cy;
+  If DW > Avail Then
+  Begin
+    DW := Avail;
+    DH := (Cy * Avail) Div Cx;
+    If DH < 1 Then DH := 1;
+  End;
+  If (Fl And 4) <> 0 Then X := (LyW * 8 - DW) Div 2
+  Else If (Fl And 1) <> 0 Then X := LyW * 8 - DW
+  Else X := LyLM * 8;
+  If X < 0 Then X := 0;
+  ImgLine[NImgs] := NLines; ImgRows[NImgs] := (DH + 15) Div 16;
+  ImgX[NImgs] := X; ImgDW[NImgs] := DW; ImgDH[NImgs] := DH;
+  ImgDoc[NImgs] := D; ImgOff[NImgs] := Off;
+  Inc(NImgs);
+  For K := 1 To (DH + 15) Div 16 Do
+  Begin
+    LyCur := ''; LyCurA := ''; LyCurL := '';
+    LyFlush;
+  End;
+  LyNeedBlank := True;
+End;
+
+{ numero de l'image qui commence a la ligne L (-1 : aucune) }
+Function ImgOfLine(L : LongInt) : LongInt;
+Var K : LongInt;
+Begin
+  ImgOfLine := -1;
+  For K := 0 To NImgs - 1 Do
+    If ImgLine[K] = L Then
+    Begin
+      ImgOfLine := K;
+      Exit;
+    End;
+End;
+
+{ texte d'une ligne pour une sortie sans fenetre (/TEST, impression) }
+Function LineText(L : LongInt) : String;
+Var K, A : LongInt;
+Begin
+  K := ImgOfLine(L);
+  If K >= 0 Then
+  Begin
+    A := ImgAt(ImgDoc[K], ImgOff[K]);
+    LineText := '[image ' + IStr(RdW(ImgDoc[K], A + 18)) + ' x ' + IStr(RdW(ImgDoc[K], A + 20)) + ']';
+  End
+  Else LineText := LGet(0, L);
+End;
+
 { mettre en page le sujet G a la largeur W (caracteres) }
 Procedure Layout(G, W : LongInt);
-Var D, Lvl, Fl, NSl, SlP, S, SO, LD, NL, NT, P, B, EL, EC, A1, T, K : LongInt;
+Var D, Lvl, Fl, NSl, SlP, S, SO, LD, NL, NT, P, B, EL, EC, A1, T, K, MinLn : LongInt;
     Title : String;
 Begin
-  NLines := 0; NLinks := 0;
+  NLines := 0; NLinks := 0; NImgs := 0;
   If (G < 0) Or (G >= NTocAll) Then Exit;
   If W < 20 Then W := 20;
   If W > MaxLW Then W := MaxLW;
@@ -939,6 +1047,8 @@ Begin
                 $13 :
                   If (A1 >= 1) And (A1 <= 7) Then LyCol := A1 Else LyCol := 0;
                 $0E :
+                  If EL >= 7 Then LyImage(D, A1, RdL(D, P + 4))
+                  Else
                   Begin
                     LyNewLine;
                     LyWord('[image]');
@@ -978,7 +1088,10 @@ Begin
     End;
   End;
   LyNewLine;
-  While (NLines > 0) And (LGet(0, NLines - 1) = '') Do Dec(NLines);
+  { les rangees d'une image en fin de sujet restent }
+  MinLn := 0;
+  For K := 0 To NImgs - 1 Do MinLn := MaxL(MinLn, ImgLine[K] + ImgRows[K]);
+  While (NLines > MinLn) And (LGet(0, NLines - 1) = '') Do Dec(NLines);
 End;
 
 { texte d'un sujet ramene en majuscules sans accents (recherche) : vrai
@@ -1248,7 +1361,7 @@ Begin
   OutLine(H, S);
   OutLine(H, '');
   Layout(G, 78);
-  For K := 0 To NLines - 1 Do OutLine(H, LGet(0, K));
+  For K := 0 To NLines - 1 Do OutLine(H, LineText(K));
   OutLine(H, '');
 End;
 
@@ -2132,6 +2245,101 @@ Begin
   End;
 End;
 
+{ points de l'image Off du document D, decompresses une fois : rend
+  l'adresse de l'en-tete de 12 octets (palette et points a la suite) }
+Function ImgBits(D, Off : LongInt) : LongInt;
+Var A, Cx, Cy, Bpp, Pal, Q, Tot, Got, L, K, M, Mem : LongInt;
+Begin
+  ImgBits := 0;
+  For K := 0 To NCache - 1 Do
+    If (CacheD[K] = D) And (CacheOff[K] = Off) Then
+    Begin
+      ImgBits := CacheAdr[K];
+      Exit;
+    End;
+  A := ImgAt(D, Off);
+  If A = 0 Then Exit;
+  Cx := RdW(D, A + 18); Cy := RdW(D, A + 20); Bpp := RdW(D, A + 24);
+  If (Bpp <> 1) And (Bpp <> 4) And (Bpp <> 8) Then Exit;
+  Pal := 3 * (1 Shl Bpp);
+  Q := A + 26 + Pal;
+  Tot := RdL(D, Q);
+  If (Tot < ((Cx * Bpp + 31) Div 32) * 4 * Cy) Or (Tot > 8000000) Then Exit;
+  Mem := 0;
+  If DosAllocMem(LongInt(@Mem), 12 + Pal + Tot + 16, $13) <> 0 Then Exit;
+  For K := 0 To 12 + Pal - 1 Do MemWrB(Mem + K, RdB(D, A + 14 + K));
+  M := Mem + 12 + Pal;
+  Q := Q + 6;
+  Got := 0;
+  While Got < Tot Do
+  Begin
+    L := RdW(D, Q) - 1;
+    If (L <= 0) Or (RdB(D, Q + 2) <> 0) Or (Got + L > Tot) Then
+    Begin
+      Dummy := DosFreeMem(Mem);
+      Exit;
+    End;
+    For K := 0 To L - 1 Do MemWrB(M + Got + K, RdB(D, Q + 3 + K));
+    Got := Got + L;
+    Q := Q + 3 + L;
+  End;
+  If NCache >= 64 Then
+  Begin
+    Dummy := DosFreeMem(CacheAdr[0]);
+    For K := 1 To 63 Do
+    Begin
+      CacheD[K - 1] := CacheD[K]; CacheOff[K - 1] := CacheOff[K]; CacheAdr[K - 1] := CacheAdr[K];
+    End;
+    NCache := 63;
+  End;
+  CacheD[NCache] := D; CacheOff[NCache] := Off; CacheAdr[NCache] := Mem;
+  Inc(NCache);
+  ImgBits := Mem;
+End;
+
+{ images du sujet dans le volet de droite (X0 : son bord gauche) :
+  seule la partie visible est dessinee }
+Procedure PaintImages(Hps, X0 : LongInt);
+Var K, Mem, Bpp, Cx, Cy, Yt, Yb, Ytop, Ybot, X, Xr, Pal : LongInt;
+    Pt : Array[0..7] Of LongInt;
+Begin
+  For K := 0 To NImgs - 1 Do
+  Begin
+    If ImgLine[K] + ImgRows[K] <= TopLine Then Continue;
+    If ImgLine[K] >= TopLine + ListRows Then Continue;
+    Yt := CliH - HdrH - (ImgLine[K] - TopLine) * RowH;
+    Yb := Yt - ImgDH[K];
+    Ytop := MinL(Yt, CliH - HdrH); Ybot := MaxL(Yb, 0);
+    If Ytop <= Ybot Then Continue;
+    X := X0 + 4 + ImgX[K];
+    Xr := MinL(X + ImgDW[K], CliW - SbW);
+    If Xr <= X Then Continue;
+    Mem := ImgBits(ImgDoc[K], ImgOff[K]);
+    If Mem = 0 Then
+    Begin
+      FillR(Hps, X, Ybot, Xr, Ytop, CLR_PALEGRAY);
+      Continue;
+    End;
+    Cx := MemRdB(Mem + 4) Or (MemRdB(Mem + 5) Shl 8);
+    Cy := MemRdB(Mem + 6) Or (MemRdB(Mem + 7) Shl 8);
+    Bpp := MemRdB(Mem + 10);
+    Pal := 3 * (1 Shl Bpp);
+    Pt[0] := X; Pt[1] := Ybot; Pt[2] := Xr; Pt[3] := Ytop;
+    If ImgDW[K] = Cx Then
+    Begin
+      Pt[4] := 0; Pt[5] := Ybot - Yb; Pt[6] := Xr - X; Pt[7] := Ytop - Yb;
+    End
+    Else
+    Begin
+      Pt[4] := 0; Pt[5] := ((Ybot - Yb) * Cy) Div ImgDH[K];
+      Pt[6] := ((Xr - X) * Cx) Div ImgDW[K]; Pt[7] := ((Ytop - Yb) * Cy) Div ImgDH[K];
+      If Pt[7] > Cy Then Pt[7] := Cy;
+      If Pt[6] > Cx Then Pt[6] := Cx;
+    End;
+    Dummy := GpiDrawBits(Hps, Mem + 12 + Pal, Mem, 4, LongInt(@Pt), $CC, 2);
+  End;
+End;
+
 Procedure PaintRight(Hps : LongInt);
 Var R, L, X0, Y, C, St, A, K, Lk, Fg, Hl, N, P : LongInt; S, U, Mk, Pat, SA, SL : String;
 Begin
@@ -2192,6 +2400,7 @@ Begin
       End;
     End;
   End;
+  PaintImages(Hps, X0);
 End;
 
 Procedure Paint(H : LongInt);
@@ -2565,7 +2774,7 @@ Begin
   If G < 0 Then G := FirstTopic;
   Log('=== ' + TrimS(TocTitle(G)));
   Layout(G, 76);
-  For K := 0 To NLines - 1 Do Log(LGet(0, K));
+  For K := 0 To NLines - 1 Do Log(LineText(K));
   S := '';
   For K := 1 To NLinks Do
     If LinkTgt[K] >= 0 Then S := S + '[' + TrimS(TocTitle(LinkTgt[K])) + '] ';
@@ -2584,20 +2793,21 @@ End;
 Var
   MFl, MSw, MSh, MX, MY, MW0, MH0, MI, MG : LongInt;
   MArg, MP, MErr, MSuj : String;
-  MTest, MShelf : Boolean;
+  MTest, MShelf, MIndex : Boolean;
 
 BEGIN
-  NDocs := 0; NTocAll := 0; DictTot := 0; NIdx := 0;
+  NDocs := 0; NTocAll := 0; DictTot := 0; NIdx := 0; NCache := 0; NImgs := 0;
   Frame := 0; Client := 0; SbL := 0; SbR := 0; DlgFr := 0; DlgEf := 0;
   Cur := -1; NHist := 0; NRes := 0; LMode := 0; LCount := 0; LTop := 0; LSel := 0;
   TopLine := 0; SelLink := 0; LayW := 0; FocusR := False; IdxReady := False;
   SearchPat := ''; SearchAll := True; MouseX := 0;
   CliW := 600; CliH := 400; SplitX := 200;
-  MArg := ''; MSuj := ''; MTest := False; MShelf := False;
+  MArg := ''; MSuj := ''; MTest := False; MShelf := False; MIndex := False;
   For MI := 1 To ParamCount Do
   Begin
     MP := ParamStr(MI);
     If UpStr(MP) = '/TEST' Then MTest := True
+    Else If UpStr(MP) = '/INDEX' Then MIndex := True
     Else If MArg = '' Then MArg := MP
     Else
     Begin
@@ -2613,7 +2823,7 @@ BEGIN
   MErr := '';
   MG := -1;
   If (MArg = '') Or (MArg = '/?') Then
-    MErr := 'Syntaxe :|  VIEW [unit'#130':][chemin]nomfich[+nomfich...] [sujet]|  VIEW /sujet||' +
+    MErr := 'Syntaxe :|  VIEW [unit'#130':][chemin]nomfich[+nomfich...] [sujet]|  VIEW /sujet|  VIEW nomfich /INDEX||' +
             'Le nom sans extension prend .INF ; il est cherch'#130' dans le r'#130'pertoire courant, ' +
             'puis dans BOOKSHELF, puis dans C:\.'
   Else If MShelf Then
@@ -2639,8 +2849,11 @@ BEGIN
     Halt(1);
   End;
   If (MSuj <> '') And (MG < 0) Then
-    Dummy := MsgBox('Le sujet "' + MSuj + '" est introuvable :|la table des mati'#138'res est affich'#130'e.',
-                    MB_OK Or MB_INFORMATION);
+    If MIndex And (NIdx > 0) Then
+      Dummy := MsgBox('Le sujet "' + MSuj + '" est introuvable :|l''index est affich'#130'.', MB_OK Or MB_INFORMATION)
+    Else
+      Dummy := MsgBox('Le sujet "' + MSuj + '" est introuvable :|la table des mati'#138'res est affich'#130'e.',
+                      MB_OK Or MB_INFORMATION);
   Dummy := WinRegisterClass(Hab, Z('OS2VIEW'), LongInt(@ClientProc), 0, 0);
   Dummy := WinRegisterClass(Hab, Z('VIEWDLG'), LongInt(@DlgProc), 0, 0);
   MFl := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_SIZEBORDER Or FCF_MINBUTTON Or FCF_MAXBUTTON Or FCF_TASKLIST;
@@ -2658,6 +2871,8 @@ BEGIN
   BuildToc;
   If MG < 0 Then MG := FirstTopic Else FocusR := True;
   ShowTopic(MG, False);
+  { /INDEX : volet de gauche sur l'index (Options -> Index) }
+  If MIndex And (NIdx > 0) Then SetMode(1);
   Dummy := WinSetActiveWindow(HWND_DESKTOP, Frame);
   Dummy := WinSetFocus(HWND_DESKTOP, Client);
   While WinGetMsg(Hab, LongInt(@Qmsg), 0, 0, 0) <> 0 Do Dummy := WinDispatchMsg(Hab, LongInt(@Qmsg));
@@ -2677,7 +2892,7 @@ Var
   CAll : Boolean;
 
 BEGIN
-  NDocs := 0; NTocAll := 0; DictTot := 0; NIdx := 0;
+  NDocs := 0; NTocAll := 0; DictTot := 0; NIdx := 0; NCache := 0; NImgs := 0;
   CArg := ''; CSuj := ''; CW := 76; CAll := False;
   For CI := 1 To ParamCount Do
   Begin

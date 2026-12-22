@@ -83,7 +83,20 @@
   Formater, Installer une application, Installer un lecteur, Preferences,
   Enregistrer le Bureau (DESKTOP.INF), corbeille, imprimer l'ecran,
   icone Personal Pascal (ouvre C:\PASCAL.PRG ; un .PAS depose dessus
-  s'ouvre dans l'IDE).
+  s'ouvre dans l'IDE), icone ST BASIC (ouvre C:\BASIC.PRG ; un .BAS
+  depose dessus ou ouvert dans une fenetre du bureau est charge).
+
+  ST BASIC : l'interpreteur de STBASIC.PAS (depot DEV-COOLS de l'auteur,
+  clone d'Atari ST BASIC 1985) integre dans l'emulateur (section ST
+  BASIC, identificateurs prefixes par Sb). C:\BASIC.PRG, cree par l'hote
+  s'il manque, demande le service 401 du TRAP #6 ; ST BASIC ouvre alors
+  ses quatre fenetres (EDIT, LIST, OUTPUT, COMMAND) comme de vraies
+  fenetres de l'AES, avec sa barre de menus GEM (Bureau, Fichier,
+  Execute, Edite, Debug ; en anglais ou en allemand selon LANGUAGE). Tout le langage de DEV-COOLS est garde ; les fichiers sont
+  ceux du ST emule (A:, B:, C:), PEEK/POKE/BLOAD/BSAVE/CALL travaillent
+  dans la memoire et sur le 68000 de la machine, SOUND et WAVE sur le
+  YM2149, RUN "X.PRG" lance un programme du ST puis revient. Exemples
+  .BAS dans C:\ATARIST.
 
   OSS Personal Pascal : le compilateur de Personal Pascal d'OSSPAS.PAS
   (depot DEV-COOLS de l'auteur), adapte pour s'executer dans le ST de
@@ -12266,6 +12279,7 @@ Const
   MaxPSlot = 10;
   MaxPFile = 16;
   S_IDE = 400;                         { PASCAL.PRG : ouvre l'environnement integre }
+  S_BASIC = 401;                       { BASIC.PRG : ouvre ST BASIC (SbMain) }
 
 Type
   TPFile = Record
@@ -12902,6 +12916,7 @@ Const
 
 Function PasGemService(Sv : LongInt) : Boolean; Forward;
 Procedure PasIde; Forward;
+Procedure SbMain; Forward;
 Procedure GsLine(X1, Y1, X2, Y2 : LongInt); Forward;
 Procedure GsRect(X, Y, W, H : LongInt; Fill : Boolean); Forward;
 Procedure GsOval(X, Y, W, H, A1, A2 : LongInt; Fill : Boolean); Forward;
@@ -13521,6 +13536,7 @@ Begin
                           End;
                         End;
     S_IDE : PasIde;
+    S_BASIC : SbMain;
   Else
     If Not PasGemService(Sv) Then RtFail(100 + Sv);
   End;
@@ -18887,6 +18903,7 @@ Const
   MaxInst = 16;
   IK_FLOPPY = 0; IK_HARD = 1; IK_TRASH = 2; IK_FOLDER = 3; IK_PROG = 4; IK_DOC = 5;
   IK_PASCAL = 6;                       { icone Personal Pascal du bureau }
+  IK_BASIC = 7;                        { icone ST BASIC du bureau }
 
 Type
   TDWin = Record
@@ -18919,7 +18936,7 @@ Var
   DWn : Array[1..MaxDW] Of PDWin;
   DIc : Array[0..MaxDIc - 1] Of TDIcon;
   Inst : Array[0..MaxInst - 1] Of TInst;
-  IcData, IcMask : Array[0..6] Of LongInt;
+  IcData, IcMask : Array[0..7] Of LongInt;
   DkTree, DkMenu, DkMsg : LongInt;
   DkTreeMark : LongInt;
   ViewText : Boolean;
@@ -18957,13 +18974,39 @@ Begin
   For Y := Y1 To Y2 Do Begin IcPix(D, X1, Y); IcPix(D, X2, Y); End;
 End;
 
+{ chiffre de 3 x 5 points (0..9) en X, Y pour l'icone ST BASIC }
+Procedure IcDigit(D, X, Y, N : LongInt);
+Const Dg : Array[0..9] Of String[15] = (
+  '111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001',
+  '111100111001111', '111100111101111', '111001001010010', '111101111101111', '111101111001111');
+Var I : LongInt;
+Begin
+  For I := 0 To 14 Do
+    If Dg[N][I + 1] = '1' Then IcPix(D, X + I Mod 3, Y + I Div 3);
+End;
+
 Procedure MakeIcons;
 Var K, D, M, I, Y : LongInt;
 Begin
-  For K := 0 To 6 Do
+  For K := 0 To 7 Do
   Begin
     D := AesMem(128); M := AesMem(128);
     Case K Of
+      IK_BASIC :
+        Begin
+          { dessin d'OS2-Zero : la fenetre d'un listing BASIC, numeros de
+            ligne 10, 20, 30 a gauche, instructions a droite et le curseur
+            du mode direct sur la derniere ligne }
+          IcFill(M, 1, 1, 30, 26);
+          IcFrame(D, 1, 1, 30, 26); IcFill(D, 2, 2, 29, 4);
+          For I := 0 To 2 Do
+          Begin
+            IcDigit(D, 4, 7 + I * 6, I + 1); IcDigit(D, 8, 7 + I * 6, 0);
+            IcFill(D, 13, 9 + I * 6, 17 + I * 2, 9 + I * 6);
+            If I < 2 Then IcFill(D, 20 + I * 2, 9 + I * 6, 27, 9 + I * 6)
+            Else IcFill(D, 24, 7 + I * 6, 26, 11 + I * 6);
+          End;
+        End;
       IK_PASCAL :
         Begin
           { dessin d'OS2-Zero : une feuille de programme (bandeau en haut),
@@ -19059,6 +19102,7 @@ Function DIconKind(I : LongInt) : LongInt;
 Begin
   If DIc[I].Kind = 1 Then DIconKind := IK_TRASH
   Else If DIc[I].Kind = 2 Then DIconKind := IK_PASCAL
+  Else If DIc[I].Kind = 3 Then DIconKind := IK_BASIC
   Else If DIc[I].Drv >= 2 Then DIconKind := IK_HARD
   Else DIconKind := IK_FLOPPY;
 End;
@@ -20175,6 +20219,8 @@ Begin
       Dummy := FormAlert(1, '[1][La corbeille :|d'#130'posez-y des fichiers|ou des dossiers pour|les supprimer.][ OK ]')
     Else If DIc[I].Kind = 2 Then
       Dummy := FormAlert(1, '[1][Personal Pascal :|ouvrez l''ic'#147'ne pour '#130'diter,|compiler et ex'#130'cuter ;|d'#130'posez-y un fichier .PAS|pour l''ouvrir.][ OK ]')
+    Else If DIc[I].Kind = 3 Then
+      Dummy := FormAlert(1, '[1][ST BASIC :|ouvrez l''ic'#147'ne pour '#130'crire|et ex'#130'cuter un programme ;|d'#130'posez-y un fichier .BAS|pour l''ouvrir.][ OK ]')
     Else InfoDisk(DIc[I].Drv);
   End
   Else If SelWhere > 0 Then
@@ -20461,6 +20507,48 @@ Begin
   End;
 End;
 
+{ icone ST BASIC (genre 3) a la place I : sous Personal Pascal, sinon en
+  haut a droite (a cote de la corbeille et de Personal Pascal, sans les
+  recouvrir) }
+Procedure DefaultBasicIcon(I : LongInt);
+Var C, J, X, Y : LongInt; Free : Boolean;
+Begin
+  FillChar(DIc[I], SizeOf(DIc[I]), 0);
+  DIc[I].Used := True; DIc[I].Kind := 3; DIc[I].Drv := 2;
+  DIc[I].Lbl := 'ST BASIC';
+  For C := 0 To 4 Do
+  Begin
+    Case C Of
+      0 : Begin X := 8; Y := 4 + 4 * DkCellH; End;
+      1 : Begin X := MaxL(8, ScrW - DkCellW - 8); Y := 4; End;
+      2 : Begin X := MaxL(8, ScrW - DkCellW - 8); Y := 4 + DkCellH; End;
+      3 : Begin X := MaxL(8, ScrW - 2 * DkCellW - 8); Y := 4; End;
+    Else
+      Begin X := MaxL(8, ScrW - 2 * DkCellW - 8); Y := 4 + DkCellH; End;
+    End;
+    Free := Y + 44 <= DeskH;
+    For J := 0 To MaxDIc - 1 Do
+      If (J <> I) And DIc[J].Used And (Abs(DIc[J].X - X) < DkCellW) And (Abs(DIc[J].Y - Y) < DkCellH) Then
+        Free := False;
+    If Free Or (C = 4) Then
+    Begin
+      DIc[I].X := X; DIc[I].Y := Y;
+      Exit;
+    End;
+  End;
+End;
+
+{ application installee pour les fichiers .BAS (ST BASIC) }
+Procedure DefaultBasicInst;
+Var I, K : LongInt;
+Begin
+  K := -1;
+  For I := 0 To MaxInst - 1 Do If Inst[I].Used And (UpStr(Inst[I].Ext) = 'BAS') Then Exit;
+  For I := MaxInst - 1 DownTo 0 Do If Not Inst[I].Used Then K := I;
+  If K < 0 Then Exit;
+  Inst[K].Used := True; Inst[K].Prog := 'C:\BASIC.PRG'; Inst[K].Ext := 'BAS'; Inst[K].Typ := 0;
+End;
+
 Procedure DefaultDesk;
 Var I : LongInt;
 Begin
@@ -20476,8 +20564,10 @@ Begin
     n'a pas la place de quatre icones) }
   DIc[3].X := MaxL(8, ScrW - DkCellW - 8); DIc[3].Y := DeskH - DkCellH;
   DefaultPascalIcon(4);
+  DefaultBasicIcon(5);
   FillChar(Inst, SizeOf(Inst), 0);
   Inst[0].Used := True; Inst[0].Prog := 'C:\PASCAL.PRG'; Inst[0].Ext := 'PAS'; Inst[0].Typ := 0;
+  Inst[1].Used := True; Inst[1].Prog := 'C:\BASIC.PRG'; Inst[1].Ext := 'BAS'; Inst[1].Typ := 0;
   ConfDel := True; ConfCopy := True; ViewText := False; SortMode := 0; FileMask := '*.*';
 End;
 
@@ -20540,7 +20630,17 @@ Begin
       For I := MaxDIc - 1 DownTo 0 Do If Not DIc[I].Used Then K := I;
       If K >= 0 Then DefaultPascalIcon(K);
     End;
+    { ... et d'avant l'icone ST BASIC }
+    K := -1;
+    For I := 0 To MaxDIc - 1 Do If DIc[I].Used And (DIc[I].Kind = 3) Then K := I;
+    If K < 0 Then
+    Begin
+      For I := MaxDIc - 1 DownTo 0 Do If Not DIc[I].Used Then K := I;
+      If K >= 0 Then DefaultBasicIcon(K);
+    End;
   End;
+  { les fichiers .BAS s'ouvrent dans ST BASIC }
+  DefaultBasicInst;
   For I := 0 To MinL(Len, 1023) - 1 Do SWB(ShelBuf + I, Buf^[I]);
   ShelBufLen := MinL(Len, 1023);
   SWB(ShelBuf + ShelBufLen, 0);
@@ -20593,6 +20693,12 @@ Begin
   If DIc[I].Kind = 2 Then
   Begin
     OpenFile('C:\PASCAL.PRG');
+    Exit;
+  End;
+  { ST BASIC : C:\BASIC.PRG (fenetres EDIT, LIST, OUTPUT et COMMAND) }
+  If DIc[I].Kind = 3 Then
+  Begin
+    OpenFile('C:\BASIC.PRG');
     Exit;
   End;
   If DwOpen(DIc[I].Drv, '', 0, 0, 0, 0) > 0 Then ;
@@ -20746,6 +20852,17 @@ Begin
           DeskLaunch('C:\PASCAL.PRG', DwPath(Src) + DWn[Src]^.Ent^[I].Name, 0)
         Else
           Dummy := FormAlert(1, '[1][D'#130'posez un fichier source|(.PAS) sur Personal Pascal|pour l''ouvrir.][ OK ]');
+        Exit;
+      End
+      Else If DIc[Ix].Kind = 3 Then
+      Begin
+        { un programme .BAS depose sur ST BASIC : il est charge }
+        I := -1;
+        If Src > 0 Then I := FirstSel(Src);
+        If (I >= 0) And ((DWn[Src]^.Ent^[I].Attr And $10) = 0) Then
+          DeskLaunch('C:\BASIC.PRG', DwPath(Src) + DWn[Src]^.Ent^[I].Name, 0)
+        Else
+          Dummy := FormAlert(1, '[1][D'#130'posez un programme|(.BAS) sur ST BASIC|pour l''ouvrir.][ OK ]');
         Exit;
       End
       Else
@@ -21071,11 +21188,13 @@ End;
 
 { programmes du dossier AUTO puis accessoires }
 Procedure MakePascalPrg; Forward;
+Procedure MakeBasicPrg; Forward;
 
 Procedure DeskBoot;
 Var I, N : LongInt; Nm : Array[0..15] Of String[12];
 Begin
   MakePascalPrg;
+  MakeBasicPrg;
   If VfsList(2, '\AUTO', '*.PRG', 0) >= 0 Then
   Begin
     N := MinL(DirTmpN, 16);
@@ -23080,6 +23199,7013 @@ Begin
   If VfsSave('C:\PASCAL.PRG', B, 70) Then Log('C:\PASCAL.PRG cree');
   BigFree(B, 80);
 End;
+
+{ BASIC.PRG : comme PASCAL.PRG, mais garde 40 Ko (pile, tables de ST
+  BASIC et tampon graphique de RESET dans son BSS) et demande le service
+  401 (ST BASIC) :
+    MOVEA.L 4(SP),A0 ; LEA $800(A0),SP ; Mshrink(A0, $A100)
+    MOVE.W #401,D0 ; TRAP #6 ; CLR.W -(SP) ; TRAP #1 }
+Procedure MakeBasicPrg;
+Var B : PBytes; I : LongInt;
+Const Code : Array[0..69] Of Byte = (
+  $60, $1A, 0, 0, 0, 38, 0, 0, 0, 0, 0, 0, $A0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  $20, $6F, $00, $04, $4F, $E8, $08, $00, $2F, $3C, $00, $00, $A1, $00, $2F, $08,
+  $42, $67, $3F, $3C, $00, $4A, $4E, $41, $4F, $EF, $00, $0C,
+  $30, $3C, $01, $91, $4E, $46, $42, $67, $4E, $41,
+  0, 0, 0, 0);
+Begin
+  If VfsExists('C:\BASIC.PRG') Then Exit;
+  B := BigMem(80);
+  For I := 0 To 69 Do B^[I] := Code[I];
+  If VfsSave('C:\BASIC.PRG', B, 70) Then Log('C:\BASIC.PRG cree');
+  BigFree(B, 80);
+End;
+
+{ >>> ST BASIC (debut de la section) >>> }
+{ ###################################################################### }
+{                                                                        }
+{                         ST BASIC (BASIC.PRG)                           }
+{                                                                        }
+{ ###################################################################### }
+{ Portage de STBASIC.PAS du depot DEV-COOLS (clone d'Atari ST BASIC 1985,
+  du meme auteur) dans l'emulateur. Comme Personal Pascal, ST BASIC est une
+  application GEM de l'hote : C:\BASIC.PRG est un petit programme du ST
+  qui demande le service 401 du TRAP #6 (SbMain). Les quatre fenetres de
+  ST BASIC (EDIT, LIST, OUTPUT, COMMAND) sont de vraies fenetres de l'AES
+  de l'emulateur et son menu (Bureau, Fichier, Execute, Edite, Debug) est la barre
+  de menus du GEM. L'interpreteur est celui de DEV-COOLS (tous les mots du
+  langage : instructions, fonctions, graphismes, son, fichiers, PEEK/POKE,
+  CALL, VDISYS/GEMSYS...), ses identificateurs prefixes par "Sb". Ce qui
+  change :
+   - les fichiers (.BAS, OPEN, BLOAD, DIR, KILL, NAME...) sont ceux du ST
+     emule (A:, B:, C: = C:\ATARIST), par le systeme de fichiers Vfs* ;
+   - PEEK, POKE, BLOAD, BSAVE, VARPTR et les tables GB/CONTRL/INTIN...
+     travaillent dans la vraie memoire du ST (le BSS de BASIC.PRG) ;
+   - CALL execute la routine sur le 68000 emule, RUN "X.PRG" la lance par
+     Pexec puis revient a ST BASIC ;
+   - SOUND et WAVE programment le YM2149 emule ;
+   - la fenetre OUTPUT garde son tampon monochrome de 640 x 400 recopie
+     dans les parties visibles de la fenetre de l'AES ;
+   - le clavier, l'horloge et l'attente passent par la machine (HostIdle),
+     ce qui laisse vivre le bureau, les accessoires et la souris. }
+
+Const
+ SbPi = 3.14159265358979;
+
+{ ====================================================================== }
+{                              CONSTANTES                                }
+{ ====================================================================== }
+
+Const
+ SbVERSION_TEXT = '1.00';
+ SbSCR_W        = 640;
+ SbSCR_H        = 480;
+ SbMENU_H       = 18;
+ SbTITLE_H      = 18;
+ SbSB           = 16;        { largeur des barres de defilement }
+ SbINK          = 0;
+ SbPAPER        = 15;
+
+ { Fenetre OUTPUT : tampon graphique monochrome (32000 octets) }
+ SbOUT_W     = 640;
+ SbOUT_H     = 400;
+ SbOUT_RB    = 80;            { octets par ligne }
+ SbOUT_BYTES = 32000;
+ SbOUT_COLS  = 80;
+ SbOUT_ROWS  = 24;
+
+ SbMAXL   = 2000;     { lignes de programme }
+ SbMAXCON = 300;      { lignes de la fenetre COMMAND }
+ SbMAXLST = 2000;     { lignes de la fenetre LIST }
+ SbMAXED  = 1000;     { lignes de la fenetre EDIT }
+
+ { Codes de touches : caractere = ord ; etendue = 256 + code }
+ SbK_ESC    = 27;
+ SbK_ENTER  = 13;
+ SbK_BKSP   = 8;
+ SbK_TAB    = 9;
+ SbK_UP     = 328;
+ SbK_DOWN   = 336;
+ SbK_LEFT   = 331;
+ SbK_RIGHT  = 333;
+ SbK_HOME   = 327;
+ SbK_END    = 335;
+ SbK_PGUP   = 329;
+ SbK_PGDN   = 337;
+ SbK_INS    = 338;
+ SbK_DEL    = 339;
+ SbK_F1     = 315;
+ SbK_F2     = 316;
+ SbK_F3     = 317;
+ SbK_F4     = 318;
+ SbK_F5     = 319;
+ SbK_F6     = 320;
+ SbK_F7     = 321;
+ SbK_F8     = 322;
+ SbK_F9     = 323;
+ SbK_F10    = 324;
+ SbK_CTRLC  = 3;
+ SbK_CTRLG  = 7;
+
+ { Fenetres }
+ SbW_EDIT = 0;
+ SbW_LIST = 1;
+ SbW_OUT  = 2;
+ SbW_CMD  = 3;
+
+{ ====================================================================== }
+{                                TYPES                                   }
+{ ====================================================================== }
+
+Type
+ SbPString = ^String;
+
+ SbTEvent = Record
+  { 0 rien, 1 touche, 2 bouton bas, 3 bouton haut, 4 mouvement }
+  Kind : Byte;
+  Key  : Word;
+  X,Y,B: LongInt;
+ End;
+
+ SbTWin = Record
+  Hd          : LongInt;        { fenetre de l'AES (0 : pas creee) }
+  X,Y,W,H     : LongInt;        { place de la fenetre (hors plein ecran) }
+  Open,Full   : Boolean;
+  Title       : String[70];
+  ScrX,ScrY   : LongInt;
+ End;
+
+ SbPByteArr = ^SbTByteArr;
+ SbTByteArr = Array[0..32000] Of Byte;
+
+{ ====================================================================== }
+{                       LANGUE / UTILITAIRES                             }
+{ ====================================================================== }
+
+Var
+ SbLang : Integer;       { 0 anglais, 1 francais, 2 allemand }
+
+Function SbT3(Const En,Fr,De: String): String;
+Begin
+ Case SbLang Of
+  0: SbT3:=En;
+  2: SbT3:=De;
+ Else SbT3:=Fr;
+ End;
+End;
+
+{ 'EN~FR~DE' : extrait la partie N }
+Function SbPart3(Const S: String; N: Integer): String;
+Var I,K: Integer; R: String;
+Begin
+ R:='';K:=0;
+ For I:=1 To Length(S) Do
+  If S[I]='~' Then Inc(K) Else If K=N Then R:=R+S[I];
+ If (R='') And (N<>0) Then SbPart3:=SbPart3(S,0) Else SbPart3:=R;
+End;
+
+Function SbIntStr(N: LongInt): String;
+Var S: String;
+Begin
+ Str(N,S);
+ SbIntStr:=S;
+End;
+
+Function SbUpper(S: String): String;
+Var I: Integer;
+Begin
+ For I:=1 To Length(S) Do S[I]:=UpCase(S[I]);
+ SbUpper:=S;
+End;
+
+Function SbLowerStr(S: String): String;
+Var I: Integer;
+Begin
+ For I:=1 To Length(S) Do
+  If (S[I]>='A') And (S[I]<='Z') Then S[I]:=Chr(Ord(S[I])+32);
+ SbLowerStr:=S;
+End;
+
+Function SbMin2(A,B: LongInt): LongInt;
+Begin
+ If A<B Then SbMin2:=A Else SbMin2:=B;
+End;
+
+Function SbMax2(A,B: LongInt): LongInt;
+Begin
+ If A>B Then SbMax2:=A Else SbMax2:=B;
+End;
+
+Function SbClamp(V,A,B: LongInt): LongInt;
+Begin
+ If V<A Then V:=A;
+ If V>B Then V:=B;
+ SbClamp:=V;
+End;
+
+Function SbTrimStr(Const S: String): String;
+Var A,B: Integer;
+Begin
+ A:=1;B:=Length(S);
+ While (A<=B) And (S[A]<=' ') Do Inc(A);
+ While (B>=A) And (S[B]<=' ') Do Dec(B);
+ SbTrimStr:=Copy(S,A,B-A+1);
+End;
+
+Function SbFileExists(Const N: String): Boolean;
+Begin
+ SbFileExists:=VfsExists(N);
+End;
+
+Function SbShortName(Const N: String): String;
+Var I: Integer;
+Begin
+ I:=Length(N);
+ While (I>0) And (N[I]<>'\') And (N[I]<>'/') And (N[I]<>':') Do Dec(I);
+ SbShortName:=Copy(N,I+1,255);
+End;
+
+Function SbAddExt(Const N,Ext: String): String;
+Var S: String;
+Begin
+ S:=N;
+ If Pos('.',SbShortName(S))=0 Then S:=S+'.'+Ext;
+ SbAddExt:=S;
+End;
+
+Function SbNowCs: LongInt;
+Begin
+ SbNowCs:=AesMs Div 10;
+End;
+
+Function SbNumStr(R: Real): String;
+{ Format ST BASIC : 6 chiffres significatifs, pas de zero devant la virgule }
+Var A: Real; E,I,SbP,Cd: Integer; L: LongInt; S,Dg,Fr: String; Neg: Boolean;
+Begin
+ If R=0 Then Begin SbNumStr:='0';Exit;End;
+ Neg:=R<0;A:=Abs(R);
+ If A>1.7E38 Then Begin SbNumStr:='Overflow';Exit;End;
+ If (A<1E7) And (A=Int(A)) Then Begin
+  Str(A:0:0,S);
+  If Neg Then S:='-'+S;
+  SbNumStr:=S;Exit;
+ End;
+ Str(A:22,S);
+ SbP:=Pos('E',S);
+ E:=0;
+ If SbP>0 Then Val(Copy(S,SbP+1,10),E,Cd) Else SbP:=Length(S)+1;
+ Dg:='';
+ For I:=1 To SbP-1 Do If (S[I]>='0') And (S[I]<='9') Then Dg:=Dg+S[I];
+ While Length(Dg)<8 Do Dg:=Dg+'0';
+ Val(Copy(Dg,1,6),L,Cd);
+ If Dg[7]>='5' Then Inc(L);
+ If L>=1000000 Then Begin L:=100000;Inc(E);End;
+ Dg:=SbIntStr(L);
+ If (E>=-3) And (E<=5) Then Begin
+  If E>=0 Then Begin
+   S:=Copy(Dg,1,E+1);
+   Fr:=Copy(Dg,E+2,6);
+  End Else Begin
+   S:='';
+   Fr:='';
+   For I:=1 To -E-1 Do Fr:=Fr+'0';
+   Fr:=Fr+Dg;
+  End;
+  While (Fr<>'') And (Fr[Length(Fr)]='0') Do Delete(Fr,Length(Fr),1);
+  If Fr<>'' Then S:=S+'.'+Fr;
+  If S='' Then S:='0';
+ End Else Begin
+  Fr:=Copy(Dg,2,5);
+  While (Fr<>'') And (Fr[Length(Fr)]='0') Do Delete(Fr,Length(Fr),1);
+  S:=Dg[1];
+  If Fr<>'' Then S:=S+'.'+Fr;
+  If E<0 Then S:=S+'E-' Else S:=S+'E+';
+  If Abs(E)<10 Then S:=S+'0';
+  S:=S+SbIntStr(Abs(E));
+ End;
+ If Neg Then S:='-'+S;
+ SbNumStr:=S;
+End;
+{ ====================================================================== }
+{          MAGASINS DE TEXTE : fenetres COMMAND et LIST                  }
+{ ====================================================================== }
+
+Var
+ SbConL  : Array[1..SbMAXCON] Of SbPString;
+ SbConN  : Integer;
+ SbLstL  : Array[1..SbMAXLST] Of SbPString;
+ SbLstN  : Integer;
+ SbLstName : String[80];
+
+Function SbNewStr(Const S: String): SbPString;
+Var SbP: SbPString;
+Begin
+ GetMem(SbP,Length(S)+1);
+ SbP^:=S;
+ SbNewStr:=SbP;
+End;
+
+Procedure SbFreeStr(Var SbP: SbPString);
+Begin
+ If SbP<>Nil Then FreeMem(SbP,Length(SbP^)+1);
+ SbP:=Nil;
+End;
+
+Procedure SbConAdd(Const S: String);
+Var I: Integer;
+Begin
+ If SbConN>=SbMAXCON Then Begin
+  SbFreeStr(SbConL[1]);
+  For I:=1 To SbConN-1 Do SbConL[I]:=SbConL[I+1];
+  SbConL[SbConN]:=Nil;
+  Dec(SbConN);
+ End;
+ Inc(SbConN);
+ SbConL[SbConN]:=SbNewStr(Copy(S,1,200));
+End;
+
+Procedure SbConClear;
+Var I: Integer;
+Begin
+ For I:=1 To SbConN Do SbFreeStr(SbConL[I]);
+ SbConN:=0;
+End;
+
+Procedure SbLstAdd(Const S: String);
+Begin
+ If SbLstN>=SbMAXLST Then Exit;
+ Inc(SbLstN);
+ SbLstL[SbLstN]:=SbNewStr(Copy(S,1,250));
+End;
+
+Procedure SbLstClear;
+Var I: Integer;
+Begin
+ For I:=1 To SbLstN Do SbFreeStr(SbLstL[I]);
+ SbLstN:=0;
+End;
+
+{ ====================================================================== }
+{      FENETRES, DIALOGUES ET MENUS : CEUX DE L'AES DE L'EMULATEUR      }
+{ ====================================================================== }
+{ Les quatre fenetres de ST BASIC (EDIT, LIST, OUTPUT, COMMAND) sont de
+  vraies fenetres de l'AES d'ATARIST : bordure, titre, ascenseurs, case
+  de fermeture, de plein ecran et de taille sont dessines et geres par
+  l'AES ; ST BASIC recoit les messages WM_REDRAW, WM_TOPPED, WM_ARROWED...
+  et dessine le contenu dans les parties visibles (liste des rectangles).
+  Les alertes passent par form_alert, les questions par des formulaires
+  de l'AES et le choix des fichiers par le selecteur (fsel_input). }
+
+Var
+ SbWin     : Array[0..3] Of SbTWin;
+ SbNeedDraw: Boolean;
+ SbEditMode: Boolean;
+ SbBufGfx  : Boolean;
+ SbUiOn    : Boolean;                 { fenetres de l'AES creees }
+ SbMsgB    : LongInt;                 { tampon des messages de l'AES }
+
+Procedure SbDrawListContent(X1,Y1,X2,Y2: LongInt); Forward;
+Procedure SbDrawOutContent(X1,Y1,X2,Y2: LongInt); Forward;
+Procedure SbDrawCmdContent(X1,Y1,X2,Y2: LongInt); Forward;
+Procedure SbDrawEditContent(X1,Y1,X2,Y2: LongInt); Forward;
+Procedure SbScrollInfo(N: Integer; Var VT,VV,VP,HT,HV,HP: LongInt); Forward;
+Procedure SbAfterDesktop; Forward;
+
+{ hauteur d'une ligne de texte dans les fenetres (8 ou 16 points) }
+Function SbLineH: LongInt;
+Begin
+ If GlHChar>=16 Then SbLineH:=16 Else SbLineH:=8;
+End;
+
+Function SbBigFont: Boolean;
+Begin
+ SbBigFont:=GlHChar>=16;
+End;
+
+{ fenetre de ST BASIC qui correspond a la fenetre Hd de l'AES (-1 : aucune) }
+Function SbWinOfHd(Hd: LongInt): Integer;
+Var N: Integer;
+Begin
+ SbWinOfHd:=-1;
+ If Hd<=0 Then Exit;
+ For N:=0 To 3 Do If SbWin[N].Hd=Hd Then SbWinOfHd:=N;
+End;
+
+Function SbTopWin: Integer;
+Begin
+ SbTopWin:=SbWinOfHd(WTop);
+End;
+
+{ zone de travail de la fenetre N (coordonnees de l'ecran) }
+Procedure SbWinClient(N: Integer; Var X1,Y1,X2,Y2: LongInt);
+Var X,Y,W,H: LongInt;
+Begin
+ If SbWin[N].Hd>0 Then WWork(SbWin[N].Hd,X,Y,W,H)
+ Else Begin X:=SbWin[N].X;Y:=SbWin[N].Y;W:=SbWin[N].W;H:=SbWin[N].H;End;
+ X1:=X;Y1:=Y;X2:=X+W-1;Y2:=Y+H-1;
+End;
+
+Function SbWinTitleStr(N: Integer): String;
+Begin
+ Case N Of
+  SbW_EDIT: SbWinTitleStr:='EDIT';
+  SbW_LIST: Begin
+   If SbLstName<>'' Then SbWinTitleStr:=SbT3('List of ','Liste de ','Liste von ')+SbLstName
+   Else SbWinTitleStr:='LIST';
+  End;
+  SbW_OUT: SbWinTitleStr:='OUTPUT';
+ Else SbWinTitleStr:='COMMAND';
+ End;
+End;
+
+{ place de depart des fenetres, a l'echelle du bureau de l'AES }
+Procedure SbSetWin(N: Integer; X,Y,W,H: LongInt);
+Begin
+ SbWin[N].X:=X;SbWin[N].Y:=Y;SbWin[N].W:=W;SbWin[N].H:=H;
+ SbWin[N].Open:=True;SbWin[N].Full:=False;
+ SbWin[N].ScrX:=0;SbWin[N].ScrY:=0;
+ SbWin[N].Title:='';
+End;
+
+Procedure SbInitWindows;
+Var Hc,Wl: LongInt;
+Begin
+ Hc:=(DeskH*36) Div 100;              { COMMAND : un gros tiers du bas }
+ Wl:=DeskW Div 2;
+ SbSetWin(SbW_EDIT,DeskX+DeskW Div 10,DeskY+DeskH Div 8,(DeskW*8) Div 10,(DeskH*7) Div 10);
+ SbSetWin(SbW_LIST,DeskX,DeskY,Wl-1,DeskH-Hc-1);
+ SbSetWin(SbW_OUT,DeskX+Wl,DeskY,DeskW-Wl,DeskH-Hc-1);
+ SbSetWin(SbW_CMD,DeskX,DeskY+DeskH-Hc,DeskW,Hc);
+ SbWin[SbW_EDIT].Open:=False;
+End;
+
+Procedure SbUpdSliders(N: Integer);
+Var VT,VV,VP,HT,HV,HP,Sz,Sl,Hs,Hl,Hd: LongInt; Ch: Boolean;
+Begin
+ Hd:=SbWin[N].Hd;
+ If (Hd<=0) Or Not Win[Hd].Open Then Exit;
+ SbScrollInfo(N,VT,VV,VP,HT,HV,HP);
+ If VT>VV Then Begin Sz:=(VV*1000) Div VT;Sl:=(VP*1000) Div (VT-VV);End Else Begin Sz:=1000;Sl:=0;End;
+ If HT>HV Then Begin Hs:=(HV*1000) Div HT;Hl:=(HP*1000) Div (HT-HV);End Else Begin Hs:=1000;Hl:=0;End;
+ Sz:=SbClamp(Sz,1,1000);Sl:=SbClamp(Sl,0,1000);Hs:=SbClamp(Hs,1,1000);Hl:=SbClamp(Hl,0,1000);
+ Ch:=(Win[Hd].VSz<>Sz) Or (Win[Hd].VSl<>Sl) Or (Win[Hd].HSz<>Hs) Or (Win[Hd].HSl<>Hl);
+ Win[Hd].VSz:=Sz;Win[Hd].VSl:=Sl;Win[Hd].HSz:=Hs;Win[Hd].HSl:=Hl;
+ If Ch Then WFrameArea(Hd,0,0,ScrW-1,ScrH-1);
+End;
+
+{ dessine le contenu de la fenetre N dans le rectangle X1..Y2 de l'ecran
+  (parties visibles seulement) }
+Procedure SbDrawWinRect(N: Integer; X1,Y1,X2,Y2: LongInt);
+Var L: TRl; I,A1,B1,A2,B2,Wx1,Wy1,Wx2,Wy2: LongInt;
+Begin
+ If (SbWin[N].Hd<=0) Or Not Win[SbWin[N].Hd].Open Then Exit;
+ SbWinClient(N,Wx1,Wy1,Wx2,Wy2);
+ If Not RIsect(X1,Y1,X2,Y2,Wx1,Wy1,Wx2,Wy2) Then Exit;
+ WVisible(SbWin[N].Hd,L);
+ For I:=0 To L.N-1 Do Begin
+  A1:=L.X1[I];B1:=L.Y1[I];A2:=L.X2[I];B2:=L.Y2[I];
+  If RIsect(A1,B1,A2,B2,X1,Y1,X2,Y2) Then
+   If RIsect(A1,B1,A2,B2,Wx1,Wy1,Wx2,Wy2) Then Begin
+    SurfScreen;
+    Case N Of
+     SbW_EDIT: SbDrawEditContent(A1,B1,A2,B2);
+     SbW_LIST: SbDrawListContent(A1,B1,A2,B2);
+     SbW_OUT:  SbDrawOutContent(A1,B1,A2,B2);
+     SbW_CMD:  SbDrawCmdContent(A1,B1,A2,B2);
+    End;
+    ClipFull;
+   End;
+ End;
+End;
+
+Procedure SbDrawWindow(N: Integer);
+Var X1,Y1,X2,Y2: LongInt;
+Begin
+ If Not SbUiOn Then Exit;
+ SbWinClient(N,X1,Y1,X2,Y2);
+ SbDrawWinRect(N,X1,Y1,X2,Y2);
+ SbUpdSliders(N);
+End;
+
+{ met le titre de la fenetre N a jour dans la memoire de l'AES }
+Procedure SbSetTitle(N: Integer);
+Var S: String;
+Begin
+ If SbWin[N].Hd<=0 Then Exit;
+ S:=Copy(' '+SbWinTitleStr(N)+' ',1,70);
+ If S=SbWin[N].Title Then Exit;
+ SbWin[N].Title:=S;
+ SPutZ(Win[SbWin[N].Hd].NameA,S);
+ If Win[SbWin[N].Hd].Open Then WFrameArea(SbWin[N].Hd,0,0,ScrW-1,ScrH-1);
+End;
+
+{ ouvre ou ferme les fenetres de l'AES selon SbWin[N].Open }
+Procedure SbSyncWins;
+Var N: Integer; Hd: LongInt;
+Begin
+ If Not SbUiOn Then Exit;
+ For N:=0 To 3 Do Begin
+  Hd:=SbWin[N].Hd;
+  If Hd>0 Then Begin
+   SbSetTitle(N);
+   If SbWin[N].Open And Not Win[Hd].Open Then Begin
+    If WOpen(Hd,Win[Hd].X,Win[Hd].Y,Win[Hd].W,Win[Hd].H) Then ;
+   End Else If (Not SbWin[N].Open) And Win[Hd].Open Then WClose(Hd);
+  End;
+ End;
+End;
+
+Procedure SbBringToFront(N: Integer);
+Begin
+ If Not SbUiOn Then Exit;
+ SbSyncWins;
+ If SbWin[N].Open And (SbWin[N].Hd>0) Then WSetTop(SbWin[N].Hd);
+End;
+
+Procedure SbToggleFull(N: Integer);
+Var Hd: LongInt;
+Begin
+ Hd:=SbWin[N].Hd;
+ If Hd<=0 Then Exit;
+ If SbWin[N].Full Then Begin
+  SbWin[N].Full:=False;
+  WSetCurr(Hd,SbWin[N].X,SbWin[N].Y,SbWin[N].W,SbWin[N].H);
+ End Else Begin
+  SbWin[N].X:=Win[Hd].X;SbWin[N].Y:=Win[Hd].Y;SbWin[N].W:=Win[Hd].W;SbWin[N].H:=Win[Hd].H;
+  SbWin[N].Full:=True;
+  WSetCurr(Hd,DeskX,DeskY,DeskW,DeskH);
+ End;
+ If Win[Hd].Open Then WSetTop(Hd);
+End;
+
+{ redessine toutes les fenetres de ST BASIC }
+Procedure SbDrawDesktop;
+Var N: Integer;
+Begin
+ If Not SbUiOn Then Exit;
+ SbSyncWins;
+ For N:=0 To 3 Do SbDrawWindow(N);
+ SbAfterDesktop;
+ SbNeedDraw:=False;
+End;
+
+Procedure SbRedrawWin(N: Integer);
+Begin
+ SbDrawWindow(N);
+End;
+
+Procedure SbRedrawContent(N: Integer);
+Begin
+ SbDrawWindow(N);
+End;
+
+{ ====================================================================== }
+{                       BOITES DE DIALOGUE (AES)                         }
+{ ====================================================================== }
+
+{ Boite d'alerte : lignes separees par '|' ; boutons separes par '|' ;
+  retourne le numero du bouton choisi (le premier est le bouton par
+  defaut). Jusqu'a 5 lignes : form_alert ; au-dela : un formulaire. }
+Function SbAlertBox(Const Txt,Btns: String): Integer;
+Var Lines: Array[1..14] Of String[70]; BT: Array[1..3] Of String[16];
+    N,NB,I,SbP,W,Mark,R,Bo1: LongInt; S: String;
+Begin
+ N:=0;S:=Txt;
+ If (S<>'') And (S[1]='~') Then Delete(S,1,1);
+ While (S<>'') And (N<14) Do Begin
+  SbP:=Pos('|',S);
+  Inc(N);
+  If SbP=0 Then Begin Lines[N]:=Copy(S,1,70);S:='';End
+  Else Begin Lines[N]:=Copy(S,1,SbP-1);Delete(S,1,SbP);End;
+ End;
+ NB:=0;S:=Btns;
+ While (S<>'') And (NB<3) Do Begin
+  SbP:=Pos('|',S);
+  Inc(NB);
+  If SbP=0 Then Begin BT[NB]:=Copy(S,1,16);S:='';End
+  Else Begin BT[NB]:=Copy(S,1,SbP-1);Delete(S,1,SbP);End;
+ End;
+ If NB=0 Then Begin NB:=1;BT[1]:='OK';End;
+ Mark:=AesMemTop;
+ MouseShape(0);
+ W:=0;
+ For I:=1 To N Do If Length(Lines[I])>W Then W:=Length(Lines[I]);
+ S:='[1][';
+ For I:=1 To N Do Begin If I>1 Then S:=S+'|';S:=S+Lines[I];End;
+ S:=S+'][';
+ For I:=1 To NB Do Begin If I>1 Then S:=S+'|';S:=S+BT[I];End;
+ S:=S+']';
+ If (N<=5) And (W<=60) And (Length(S)<250) Then R:=FormAlert(1,S)
+ Else Begin
+  { formulaire : une ligne de texte par ligne de l'alerte }
+  W:=SbMax2(W+4,NB*14+4);
+  DgBegin(W,N+5,'ST BASIC');
+  For I:=1 To N Do DgText(2,1+I,Lines[I]);
+  Bo1:=0;
+  For I:=1 To NB Do Begin
+   SbP:=DgButton(W-NB*14+(I-1)*14,N+3,12,BT[I],OF_EXIT Or Ord(I=1)*OF_DEFAULT);
+   If I=1 Then Bo1:=SbP;
+  End;
+  R:=DgRun(0)-Bo1+1;
+  If (R<1) Or (R>NB) Then R:=1;
+ End;
+ AesMemTop:=Mark;
+ SbAlertBox:=R;
+End;
+
+Procedure SbMsgBox(Const Txt: String);
+Var R: Integer;
+Begin
+ R:=SbAlertBox(Txt,'OK');
+ If R=0 Then ;
+End;
+
+{ Formulaire a N champs de saisie ; retourne True si OK }
+Var
+ SbFormLbl : Array[1..4] Of String[24];
+ SbFormVal : Array[1..4] Of String[70];
+ SbFormFW  : Integer;
+
+Function SbFormBox(Const Title: String; N: Integer; Const Info: String): Boolean;
+Var Mark,Cols,I,Bo,R,Lw: LongInt; Ted: Array[1..4] Of LongInt;
+Begin
+ Mark:=AesMemTop;
+ MouseShape(0);
+ Lw:=0;
+ For I:=1 To N Do If Length(SbFormLbl[I])>Lw Then Lw:=Length(SbFormLbl[I]);
+ Cols:=SbMax2(36,SbMax2(Length(Title)+4,Lw+SbFormFW+6));
+ If Info<>'' Then Cols:=SbMax2(Cols,Length(Info)+4);
+ If Cols>78 Then Cols:=78;
+ DgBegin(Cols,N*2+6,Copy(Title,1,Cols-2));
+ For I:=1 To N Do
+  DgField(2,1+I*2,PadR(SbFormLbl[I],Lw)+' ',SbFormVal[I],SbFormFW,'X',Ted[I]);
+ If Info<>'' Then DgText(2,N*2+2,Info);
+ Bo:=DgButton(Cols Div 2-14,N*2+4,12,'OK',OF_EXIT Or OF_DEFAULT);
+ DgButton(Cols Div 2+2,N*2+4,12,SbT3('Cancel','Annuler','Abbruch'),OF_EXIT);
+ R:=DgRun(0);
+ For I:=1 To N Do SbFormVal[I]:=Copy(TedStr(Ted[I]),1,70);
+ SbFormBox:=R=Bo;
+ AesMemTop:=Mark;
+End;
+
+{ Selecteur d'elements de l'AES : Mask = masque, Sel = nom (chemin complet
+  au retour) }
+Var
+ SbFsPath : String;
+
+Function SbFileSelect(Const Title,Mask: String; Var Sel: String): Boolean;
+Var Path,Nm: String; I,Mark: LongInt;
+Begin
+ SbFileSelect:=False;
+ Mark:=AesMemTop;
+ MouseShape(0);
+ Path:=SbFsPath;
+ If Path='' Then Path:=Chr(65+CurDrv)+':'+CurDir[CurDrv]+'\'+Mask
+ Else Begin
+  I:=Length(Path);
+  While (I>0) And (Path[I]<>'\') Do Dec(I);
+  Path:=Copy(Path,1,I)+Mask;
+ End;
+ Nm:=SbShortName(Sel);
+ If FselInput(Path,Nm,Copy(SbUpper(Title),1,30)) And (Nm<>'') Then Begin
+  SbFsPath:=Path;
+  I:=Length(Path);
+  While (I>0) And (Path[I]<>'\') Do Dec(I);
+  Sel:=Copy(Path,1,I)+Nm;
+  SbFileSelect:=True;
+ End;
+ AesMemTop:=Mark;
+End;
+
+{ ====================================================================== }
+{                MENUS DEROULANTS (barre des menus de l'AES)             }
+{ ====================================================================== }
+
+Const
+ SbNMENU = 5;
+ SbMTitle : Array[1..SbNMENU] Of String[40] =
+  ('Desk~Bureau~Desk','File~Fichier~Datei','Run~Ex'#130'cute~Start',
+   'Edit~Edite~Bearb.','Debug~Debug~Debug');
+
+Var
+ SbRunningProg,SbBrokenProg,SbCanCont : Boolean;
+ SbMouseLock : Integer;               { > 0 : un programme s'execute }
+ SbMenuT     : LongInt;               { arbre du menu dans la memoire de l'AES }
+ SbMi        : Array[1..SbNMENU,1..16] Of LongInt;
+ SbMState    : Array[1..SbNMENU,1..16] Of LongInt;
+Function SbMCount(M: Integer): Integer;
+Begin
+ Case M Of
+  1: SbMCount:=6;
+  2: SbMCount:=5;
+  3: SbMCount:=6;
+  4: SbMCount:=15;
+  5: SbMCount:=4;
+ Else SbMCount:=0;
+ End;
+End;
+
+Function SbMLabel(M,I: Integer): String;
+Begin
+ SbMLabel:='';
+ Case M Of
+  1: Case I Of
+      1: SbMLabel:=SbT3('About ST BASIC...','A propos de ST BASIC...','Ueber ST BASIC...');
+      2: SbMLabel:='-';
+      3: SbMLabel:='VT52 Emulator';
+      4: SbMLabel:='Control Panel';
+      5: SbMLabel:='Set RS232 Config.';
+      6: SbMLabel:='Install Printer';
+     End;
+  2: Case I Of
+      1: SbMLabel:=SbT3('Load','Charger','Laden');
+      2: SbMLabel:=SbT3('Save As','Sauver sous','Speichern als');
+      3: SbMLabel:=SbT3('Delete File','Supprimer fichier','Datei loeschen');
+      4: SbMLabel:=SbT3('Merge','Fusionner','Mischen');
+      5: SbMLabel:=SbT3('Quit','Quitter','Beenden');
+     End;
+  3: Case I Of
+      1: SbMLabel:=SbT3('Run','Ex'#130'cuter','Starten');
+      2: SbMLabel:=SbT3('Break','Arr'#136'ter','Unterbrechen');
+      3: SbMLabel:=SbT3('Stop','Stop','Stop');
+      4: SbMLabel:=SbT3('Continue','Continuer','Fortsetzen');
+      5: SbMLabel:=SbT3('Step','Pas '#133' pas','Einzelschritt');
+      6: SbMLabel:=SbT3('Buf Graphics','Tampon graph.','Grafikpuffer');
+     End;
+  4: Case I Of
+      1: SbMLabel:=SbT3('Start Edit','D'#130'but '#130'dition','Edit starten');
+      2: SbMLabel:=SbT3('Exit Edit','Quitter '#130'dition','Edit beenden');
+      3: SbMLabel:=SbT3('Help Edit','Aide '#130'dition','Edit-Hilfe');
+      4: SbMLabel:=SbT3('Goto Line ..','Aller '#133' ligne ..','Gehe zu Zeile ..');
+      5: SbMLabel:=SbT3('Delete Lines ..','Suppr. lignes ..','Zeilen loesch. ..');
+      6: SbMLabel:=SbT3('Insert Space','Ins'#130'rer espace','Leerzeichen einf.');
+      7: SbMLabel:=SbT3('Delete Char','Suppr. caract.','Zeichen loeschen');
+      8: SbMLabel:=SbT3('Insert Line','Ins'#130'rer ligne','Zeile einfuegen');
+      9: SbMLabel:=SbT3('Remove Line','Retirer ligne','Zeile entfernen');
+     10: SbMLabel:=SbT3('Page Up','Page pr'#130'c.','Seite hoch');
+     11: SbMLabel:=SbT3('Page Down','Page suiv.','Seite runter');
+     12: SbMLabel:=SbT3('Load Text','Charger texte','Text laden');
+     13: SbMLabel:=SbT3('Save Text','Sauver texte','Text speichern');
+     14: SbMLabel:=SbT3('New Buffer','Nouveau tampon','Neuer Puffer');
+     15: SbMLabel:=SbT3('List','Liste','Liste');
+     End;
+  5: Case I Of
+      1: SbMLabel:='Tron';
+      2: SbMLabel:='Troff';
+      3: SbMLabel:='Trace';
+      4: SbMLabel:='Untrace';
+     End;
+ End;
+End;
+
+Function SbMIsSep(M,I: Integer): Boolean;
+Begin
+ SbMIsSep:=(SbMLabel(M,I)='-');
+End;
+
+Function SbMEnabled(M,I: Integer): Boolean;
+Begin
+ SbMEnabled:=True;
+ If SbMouseLock>0 Then Begin
+  SbMEnabled:=((M=3) And ((I=2) Or (I=3))) Or ((M=2) And (I=5));
+  Exit;
+ End;
+ Case M Of
+  1: If I>=3 Then SbMEnabled:=False;
+  3: Case I Of
+      2: SbMEnabled:=SbRunningProg Or SbEditMode;
+      3: SbMEnabled:=SbBrokenProg;
+      4: SbMEnabled:=SbCanCont;
+     End;
+  4: If (I=2) Or ((I>=4) And (I<=14)) Then SbMEnabled:=SbEditMode;
+ End;
+End;
+
+Function SbMChecked(M,I: Integer): Boolean;
+Begin
+ SbMChecked:=(M=3) And (I=6) And SbBufGfx;
+End;
+
+Function SbMT(I: Integer): String;
+Begin
+ SbMT:=SbPart3(SbMTitle[I],SbLang);
+End;
+
+
+{ construit la barre des menus de ST BASIC dans la memoire de l'AES ;
+  le menu Bureau recoit, comme sur le ST, les accessoires }
+Procedure SbBuildMenu;
+Var M,I,W,K: LongInt; S: String;
+Begin
+ MenuBegin;
+ For M:=1 To SbNMENU Do MenuTitle(SbMT(M));
+ MenuScreen;
+ For M:=1 To SbNMENU Do Begin
+  W:=18;
+  For I:=1 To SbMCount(M) Do
+   If Length(SbMLabel(M,I))+4>W Then W:=Length(SbMLabel(M,I))+4;
+  MenuBox(M-1,W);
+  For I:=1 To 16 Do Begin SbMi[M,I]:=0;SbMState[M,I]:=-1;End;
+  For I:=1 To SbMCount(M) Do Begin
+   If (M=1) And (I>=3) Then Break;
+   If SbMIsSep(M,I) Then SbMi[M,I]:=MenuSep
+   Else Begin
+    S:='  '+SbMLabel(M,I);
+    SbMi[M,I]:=MenuItem(S,False);
+   End;
+  End;
+  If M=1 Then For K:=1 To 6 Do MenuItem('  Accessoire '+IStr(K),False);
+ End;
+ TbEnd;
+ SbMenuT:=MbT;
+End;
+
+{ etats des articles (grises, coches) selon l'etat de ST BASIC }
+Procedure SbMenuSync;
+Var M,I,St: LongInt;
+Begin
+ If SbMenuT=0 Then Exit;
+ For M:=1 To SbNMENU Do
+  For I:=1 To SbMCount(M) Do
+   If (SbMi[M,I]>0) And Not SbMIsSep(M,I) Then Begin
+    St:=0;
+    If Not SbMEnabled(M,I) Then St:=St Or OS_DISABLED;
+    If SbMChecked(M,I) Then St:=St Or OS_CHECKED;
+    If St<>SbMState[M,I] Then Begin
+     SbMState[M,I]:=St;
+     SetOState(SbMenuT,SbMi[M,I],St);
+    End;
+   End;
+End;
+
+Procedure SbDoMenu(M,I: Integer); Forward;
+
+{ article N du menu choisi (message MN_SELECTED) }
+Procedure SbMenuPick(Ti,N: LongInt);
+Var M,I,Fm,Fi: Integer;
+Begin
+ Fm:=0;Fi:=0;
+ For M:=1 To SbNMENU Do
+  For I:=1 To 16 Do
+   If (SbMi[M,I]=N) And (N>0) Then Begin Fm:=M;Fi:=I;End;
+ If SbMenuT<>0 Then Begin
+  SetOState(SbMenuT,Ti,OState(SbMenuT,Ti) And Not OS_SELECTED);
+  If MenuTree=SbMenuT Then MenuDrawBar;
+ End;
+ If (Fm>0) And SbMEnabled(Fm,Fi) Then SbDoMenu(Fm,Fi);
+End;
+{ ====================================================================== }
+{        FENETRE OUTPUT : TAMPON MONOCHROME ET PRIMITIVES GRAPHIQUES      }
+{ ====================================================================== }
+
+Const
+ SbBayerM : Array[0..7,0..7] Of Byte = (
+  ( 0,32, 8,40, 2,34,10,42),
+  (48,16,56,24,50,18,58,26),
+  (12,44, 4,36,14,46, 6,38),
+  (60,28,52,20,62,30,54,22),
+  ( 3,35,11,43, 1,33, 9,41),
+  (51,19,59,27,49,17,57,25),
+  (15,47, 7,39,13,45, 5,37),
+  (63,31,55,23,61,29,53,21));
+ { densite de noir (0..64) de chaque couleur de la palette ST }
+ SbColDens : Array[0..15] Of Byte =
+  (0,64,24,34,20,12,28,24,32,44,36,40,44,24,8,28);
+
+Var
+ SbOutBuf,SbOutMask : SbPByteArr;
+ SbOCX,SbOCY        : Integer;         { curseur texte : colonne, ligne }
+ SbOutWidth       : Integer;         { WIDTH : 72 par defaut }
+ SbTxtCol,SbFilCol,SbLinCol,SbFilIdx,SbFilSty : Integer;
+ SbOutLive,SbOutPending : Boolean;
+ SbOutFlushCs     : LongInt;
+ SbOGX1,SbOGY1,SbOGX2,SbOGY2 : LongInt;    { zone client ecran de la fenetre OUTPUT }
+ SbDX1,SbDY1,SbDX2,SbDY2 : LongInt;        { zone du tampon a recopier a l'ecran }
+ SbOutYS          : LongInt;               { 2 en moyenne resolution (400 lignes sur 200) }
+ SbPX,SbPY          : Array[0..800] Of Integer;
+ SbIXS            : Array[0..800] Of Integer;
+
+Procedure SbOutInitBuf;
+Begin
+ GetMem(SbOutBuf,SbOUT_BYTES);
+ GetMem(SbOutMask,SbOUT_BYTES);
+ FillChar(SbOutBuf^,SbOUT_BYTES,0);
+ FillChar(SbOutMask^,SbOUT_BYTES,0);
+ SbOCX:=0;SbOCY:=0;SbOutWidth:=72;
+ SbTxtCol:=1;SbFilCol:=0;SbLinCol:=1;SbFilIdx:=1;SbFilSty:=1;
+ SbOutLive:=False;SbOutPending:=False;
+End;
+
+Procedure SbOutGeom;
+Begin
+ SbWinClient(SbW_OUT,SbOGX1,SbOGY1,SbOGX2,SbOGY2);
+End;
+
+Procedure SbOutUpdateLive;
+Begin
+ { la fenetre OUTPUT de l'AES : on y dessine dans les parties visibles }
+ SbOutLive:=SbUiOn And SbWin[SbW_OUT].Open And (SbWin[SbW_OUT].Hd>0);
+ SbOutGeom;
+End;
+
+{ zone du tampon a recopier (coordonnees du tampon) }
+Procedure SbOutDirty(X1,Y1,X2,Y2: LongInt);
+Begin
+ If Not SbOutLive Then Exit;
+ If Not SbOutPending Then Begin
+  SbDX1:=X1;SbDY1:=Y1;SbDX2:=X2;SbDY2:=Y2;SbOutPending:=True;
+ End Else Begin
+  If X1<SbDX1 Then SbDX1:=X1;
+  If Y1<SbDY1 Then SbDY1:=Y1;
+  If X2>SbDX2 Then SbDX2:=X2;
+  If Y2>SbDY2 Then SbDY2:=Y2;
+ End;
+End;
+
+{ Recopie une zone du tampon vers l'ecran (coordonnees du tampon) }
+Procedure SbOBlitRect(BX1,BY1,BX2,BY2: LongInt);
+Begin
+ If Not SbOutLive Then Exit;
+ SbOutGeom;
+ SbDrawWinRect(SbW_OUT,SbOGX1+BX1-SbWin[SbW_OUT].ScrX,SbOGY1+(BY1-SbWin[SbW_OUT].ScrY) Div SbOutYS,
+  SbOGX1+BX2-SbWin[SbW_OUT].ScrX,SbOGY1+(BY2-SbWin[SbW_OUT].ScrY) Div SbOutYS);
+End;
+
+Procedure SbAfterDesktop;
+Begin
+ SbOutUpdateLive;
+End;
+
+Procedure SbOutFlush(Force: Boolean);
+Begin
+ If Not SbOutPending Then Exit;
+ If Force Or (SbNowCs-SbOutFlushCs>=4) Or (SbNowCs<SbOutFlushCs) Then Begin
+  SbOutPending:=False;
+  SbOutFlushCs:=SbNowCs;
+  If SbOutLive Then SbOBlitRect(SbDX1,SbDY1,SbDX2,SbDY2);
+ End;
+End;
+Procedure SbOPlot(X,Y: LongInt; C: Byte);
+Var Idx: LongInt; M: Byte; SX,SY: LongInt;
+Begin
+ If (X<0) Or (X>=SbOUT_W) Or (Y<0) Or (Y>=SbOUT_H) Then Exit;
+ Idx:=Y*SbOUT_RB+(X Shr 3);
+ M:=128 Shr (X And 7);
+ If C<>0 Then SbOutBuf^[Idx]:=SbOutBuf^[Idx] Or M
+ Else SbOutBuf^[Idx]:=SbOutBuf^[Idx] And (Not M);
+ If SbOutLive Then SbOutDirty(X,Y,X,Y);
+End;
+
+Function SbOGet(X,Y: LongInt): Byte;
+Begin
+ If (X<0) Or (X>=SbOUT_W) Or (Y<0) Or (Y>=SbOUT_H) Then Begin SbOGet:=0;Exit;End;
+ If (SbOutBuf^[Y*SbOUT_RB+(X Shr 3)] And (128 Shr (X And 7)))<>0 Then SbOGet:=1
+ Else SbOGet:=0;
+End;
+
+Procedure SbOutClear;
+Begin
+ FillChar(SbOutBuf^,SbOUT_BYTES,0);
+ SbOCX:=0;SbOCY:=0;
+ SbOutDirty(0,0,SbOUT_W-1,SbOUT_H-1);
+ SbOutFlush(True);
+End;
+
+Procedure SbOutScrollUp;
+Begin
+ Move(SbOutBuf^[16*SbOUT_RB],SbOutBuf^[0],(SbOUT_ROWS-1)*16*SbOUT_RB);
+ FillChar(SbOutBuf^[(SbOUT_ROWS-1)*16*SbOUT_RB],16*SbOUT_RB,0);
+ SbOutDirty(0,0,SbOUT_W-1,SbOUT_ROWS*16-1);
+End;
+
+Procedure SbOGlyph(Col,Row: Integer; Ch: Char);
+Var Y: Integer; B: Byte; Base: LongInt;
+Begin
+ If (Col<0) Or (Col>=SbOUT_COLS) Or (Row<0) Or (Row>=SbOUT_ROWS) Then Exit;
+ Base:=LongInt(Row)*16*SbOUT_RB+Col;
+ For Y:=0 To 15 Do Begin
+  B:=0;
+  { police 8 x 16 du ST ; en moyenne resolution (une ligne de l'ecran
+    pour deux lignes du tampon), police 8 x 8 aux lignes doublees }
+  If SbTxtCol<>0 Then Begin
+   If SbOutYS=2 Then B:=GlyphOf(Ord(Ch),Y Div 2,False) Else B:=GlyphOf(Ord(Ch),Y,True);
+  End;
+  SbOutBuf^[Base+LongInt(Y)*SbOUT_RB]:=B;
+ End;
+ SbOutDirty(Col*8,Row*16,Col*8+7,Row*16+15);
+End;
+
+Procedure SbOutNewLine;
+Begin
+ SbOCX:=0;
+ Inc(SbOCY);
+ If SbOCY>=SbOUT_ROWS Then Begin
+  SbOutScrollUp;
+  SbOCY:=SbOUT_ROWS-1;
+ End;
+End;
+
+Procedure SbOutCh(Ch: Char);
+Begin
+ Case Ch Of
+  #13: SbOCX:=0;
+  #10: SbOutNewLine;
+  #8: If SbOCX>0 Then Dec(SbOCX);
+  #7: ;
+  #9: Begin
+    Repeat SbOGlyph(SbOCX,SbOCY,' ');Inc(SbOCX);Until (SbOCX Mod 8=0) Or (SbOCX>=SbOutWidth);
+    If SbOCX>=SbOutWidth Then Begin SbOCX:=SbOutWidth-1;End;
+   End;
+ Else
+  If SbOCX>=SbOutWidth Then SbOutNewLine;
+  SbOGlyph(SbOCX,SbOCY,Ch);
+  Inc(SbOCX);
+ End;
+End;
+
+Procedure SbOutStr(Const S: String);
+Var I: Integer;
+Begin
+ For I:=1 To Length(S) Do SbOutCh(S[I]);
+End;
+
+Procedure SbOutLn(Const S: String);
+Begin
+ SbOutStr(S);
+ SbOutNewLine;
+End;
+
+Procedure SbOutGotoXY(C,R: Integer);
+Begin
+ If C<0 Then C:=0;
+ If C>=SbOUT_COLS Then C:=SbOUT_COLS-1;
+ If R<0 Then R:=0;
+ If R>=SbOUT_ROWS Then R:=SbOUT_ROWS-1;
+ SbOCX:=C;SbOCY:=R;
+End;
+
+{ ------------------------- motifs de remplissage ----------------------- }
+
+Function SbFillBit(X,Y: LongInt): Boolean;
+Var SbP,T: Integer; Bk: Boolean;
+Begin
+ SbFillBit:=False;
+ If SbFilSty=0 Then Exit;
+ If SbFilCol=0 Then Exit;
+ Case SbFilSty Of
+  1: SbFillBit:=SbBayerM[Y And 7,X And 7]<SbColDens[SbFilCol And 15];
+  3: Begin
+      If SbFilIdx<=6 Then SbP:=4 Else SbP:=8;
+      T:=(SbFilIdx-1) Mod 6;
+      Bk:=False;
+      Case T Of
+       0: Bk:=(Y Mod SbP)=0;
+       1: Bk:=(X Mod SbP)=0;
+       2: Bk:=((X+Y) Mod SbP)=0;
+       3: Bk:=((X-Y+1024) Mod SbP)=0;
+       4: Bk:=((X Mod SbP)=0) Or ((Y Mod SbP)=0);
+       5: Bk:=(((X+Y) Mod SbP)=0) Or (((X-Y+1024) Mod SbP)=0);
+      End;
+      SbFillBit:=Bk;
+     End;
+ Else
+  SbFillBit:=SbBayerM[Y And 7,X And 7]<(LongInt(SbFilIdx)*64 Div 25);
+ End;
+End;
+
+{ ------------------------- primitives graphiques ----------------------- }
+
+Function SbLineInk: Byte;
+Begin
+ If SbLinCol=0 Then SbLineInk:=0 Else SbLineInk:=1;
+End;
+
+Procedure SbOLine(X1,Y1,X2,Y2: LongInt; C: Byte);
+Var DX,DY,SX,SY,Err,E2: LongInt; Fin: Boolean;
+Begin
+ DX:=Abs(X2-X1);DY:=Abs(Y2-Y1);
+ If X1<X2 Then SX:=1 Else SX:=-1;
+ If Y1<Y2 Then SY:=1 Else SY:=-1;
+ Err:=DX-DY;
+ Fin:=False;
+ Repeat
+  SbOPlot(X1,Y1,C);
+  If (X1=X2) And (Y1=Y2) Then Fin:=True
+  Else Begin
+   E2:=2*Err;
+   If E2>-DY Then Begin Err:=Err-DY;X1:=X1+SX;End;
+   If E2<DX Then Begin Err:=Err+DX;Y1:=Y1+SY;End;
+  End;
+ Until Fin;
+End;
+
+{ Remplit PX/PY avec les points d'un arc d'ellipse (angles en 1/10 degre) }
+Function SbArcPoints(CX,CY,RX,RY,A1,A2: LongInt): Integer;
+Var N,I: Integer; A,Span: Real;
+Begin
+ If A2<=A1 Then A2:=A2+3600;
+ Span:=(A2-A1)/10;
+ N:=Trunc(Span/360*SbPi*(RX+RY)/2.2);
+ If N<12 Then N:=12;
+ If N>700 Then N:=700;
+ For I:=0 To N Do Begin
+  A:=(A1/10+Span*I/N)*SbPi/180;
+  SbPX[I]:=CX+Round(RX*Cos(A));
+  SbPY[I]:=CY-Round(RY*Sin(A));
+ End;
+ SbArcPoints:=N+1;
+End;
+
+Procedure SbOArc(CX,CY,RX,RY,A1,A2: LongInt);
+Var N,I: Integer;
+Begin
+ N:=SbArcPoints(CX,CY,RX,RY,A1,A2);
+ For I:=0 To N-2 Do SbOLine(SbPX[I],SbPY[I],SbPX[I+1],SbPY[I+1],SbLineInk);
+End;
+
+Procedure SbOFillPoly(N: Integer);
+Var YMin,YMax,Y,I,J,K,CntX,T: Integer; X1,Y1,X2,Y2: Integer; XV: Real; Xa,Xb,X: Integer;
+Begin
+ If N<3 Then Exit;
+ YMin:=SbPY[0];YMax:=SbPY[0];
+ For I:=1 To N-1 Do Begin
+  If SbPY[I]<YMin Then YMin:=SbPY[I];
+  If SbPY[I]>YMax Then YMax:=SbPY[I];
+ End;
+ If YMin<0 Then YMin:=0;
+ If YMax>SbOUT_H-1 Then YMax:=SbOUT_H-1;
+ For Y:=YMin To YMax Do Begin
+  CntX:=0;
+  For I:=0 To N-1 Do Begin
+   J:=I+1;If J>=N Then J:=0;
+   X1:=SbPX[I];Y1:=SbPY[I];X2:=SbPX[J];Y2:=SbPY[J];
+   If ((Y1<=Y) And (Y2>Y)) Or ((Y2<=Y) And (Y1>Y)) Then Begin
+    XV:=X1+(Y-Y1)*(X2-X1)/(Y2-Y1);
+    If CntX<799 Then Begin SbIXS[CntX]:=Round(XV);Inc(CntX);End;
+   End;
+  End;
+  For I:=1 To CntX-1 Do Begin
+   T:=SbIXS[I];K:=I-1;
+   While (K>=0) And (SbIXS[K]>T) Do Begin SbIXS[K+1]:=SbIXS[K];Dec(K);End;
+   SbIXS[K+1]:=T;
+  End;
+  I:=0;
+  While I+1<CntX Do Begin
+   Xa:=SbIXS[I];Xb:=SbIXS[I+1];
+   For X:=Xa To Xb Do
+    If SbFillBit(X,Y) Then SbOPlot(X,Y,1) Else SbOPlot(X,Y,0);
+   Inc(I,2);
+  End;
+ End;
+End;
+
+Procedure SbOPie(CX,CY,RX,RY,A1,A2: LongInt);
+Var N: Integer;
+Begin
+ N:=SbArcPoints(CX,CY,RX,RY,A1,A2);
+ If ((A2-A1)<3600) And ((A2-A1)>0) Then Begin
+  SbPX[N]:=CX;SbPY[N]:=CY;Inc(N);
+ End;
+ SbOFillPoly(N);
+End;
+
+Type
+ SbTSpan = Record X,Y: Integer; End;
+Var
+ SbStk : Array[1..1200] Of SbTSpan;
+
+Procedure SbOFlood(X0,Y0: LongInt);
+Var Seed: Byte; SP: Integer; X,Y,XL,XR,MinX,MaxX,MinY,MaxY,I: LongInt;
+    Add: Boolean;
+ Function Masked(X,Y: LongInt): Boolean;
+ Begin
+  Masked:=(SbOutMask^[Y*SbOUT_RB+(X Shr 3)] And (128 Shr (X And 7)))<>0;
+ End;
+ Procedure SetMask(X,Y: LongInt);
+ Begin
+  SbOutMask^[Y*SbOUT_RB+(X Shr 3)]:=SbOutMask^[Y*SbOUT_RB+(X Shr 3)] Or (128 Shr (X And 7));
+ End;
+ Procedure Push(X,Y: Integer);
+ Begin
+  If SP<1200 Then Begin Inc(SP);SbStk[SP].X:=X;SbStk[SP].Y:=Y;End;
+ End;
+Begin
+ If (X0<0) Or (X0>=SbOUT_W) Or (Y0<0) Or (Y0>=SbOUT_H) Then Exit;
+ Seed:=SbOGet(X0,Y0);
+ FillChar(SbOutMask^,SbOUT_BYTES,0);
+ SP:=0;Push(X0,Y0);
+ MinX:=X0;MaxX:=X0;MinY:=Y0;MaxY:=Y0;
+ While SP>0 Do Begin
+  X:=SbStk[SP].X;Y:=SbStk[SP].Y;Dec(SP);
+  If (Not Masked(X,Y)) And (SbOGet(X,Y)=Seed) Then Begin
+   XL:=X;
+   While (XL>0) And (SbOGet(XL-1,Y)=Seed) And (Not Masked(XL-1,Y)) Do Dec(XL);
+   XR:=X;
+   While (XR<SbOUT_W-1) And (SbOGet(XR+1,Y)=Seed) And (Not Masked(XR+1,Y)) Do Inc(XR);
+   For I:=XL To XR Do SetMask(I,Y);
+   If XL<MinX Then MinX:=XL;
+   If XR>MaxX Then MaxX:=XR;
+   If Y<MinY Then MinY:=Y;
+   If Y>MaxY Then MaxY:=Y;
+   If Y>0 Then Begin
+    Add:=True;
+    For I:=XL To XR Do Begin
+     If (SbOGet(I,Y-1)=Seed) And (Not Masked(I,Y-1)) Then Begin
+      If Add Then Begin Push(I,Y-1);Add:=False;End;
+     End Else Add:=True;
+    End;
+   End;
+   If Y<SbOUT_H-1 Then Begin
+    Add:=True;
+    For I:=XL To XR Do Begin
+     If (SbOGet(I,Y+1)=Seed) And (Not Masked(I,Y+1)) Then Begin
+      If Add Then Begin Push(I,Y+1);Add:=False;End;
+     End Else Add:=True;
+    End;
+   End;
+  End;
+ End;
+ For Y:=MinY To MaxY Do
+  For X:=MinX To MaxX Do
+   If Masked(X,Y) Then
+    If SbFillBit(X,Y) Then SbOPlot(X,Y,1) Else SbOPlot(X,Y,0);
+End;
+
+
+{ ====================================================================== }
+{          CLAVIER, ATTENTE ET HEURE (a la place de Crt et Dos)          }
+{ ====================================================================== }
+{ Pendant l'execution d'un programme BASIC, ST BASIC laisse vivre la
+  machine emulee par petites tranches (SbPump) : temps du ST, menus de
+  l'AES, accessoires, messages des fenetres et touches du clavier du ST,
+  rangees dans SbHK. SbKeyPressed et SbReadKey remplacent KeyPressed et
+  ReadKey de Crt (touche etendue : #0 puis le code de la touche). }
+
+Var
+ SbHK       : Array[0..63] Of Integer;
+ SbHKN      : Integer;
+ SbHKExt    : Integer;
+ SbLastPump : LongInt;
+ SbLastUIMs : LongInt;
+ SbMix      : LongInt;                { registre 7 du YM2149 (melangeur) }
+
+Procedure SbPump(Force: Boolean); Forward;
+
+{ code de touche de ST BASIC (caractere, ou 256 + code de la touche) a
+  partir du mot de l'AES (code de la touche shl 8 + caractere) }
+Function SbMapKey(K: LongInt): Integer;
+Var A,Sc: LongInt;
+Begin
+ A:=K And $FF;Sc:=(K Shr 8) And $FF;
+ If A=127 Then SbMapKey:=SbK_DEL
+ Else If A<>0 Then SbMapKey:=A
+ Else If Sc=$61 Then SbMapKey:=SbK_ESC          { Undo }
+ Else SbMapKey:=256+Sc;
+End;
+
+Procedure SbHKPut(K: Integer);
+Begin
+ If SbHKN<64 Then Begin SbHK[SbHKN]:=K;Inc(SbHKN);End;
+End;
+
+Function SbKeyPressed: Boolean;
+Begin
+ SbPump(False);
+ SbKeyPressed:=(SbHKN>0) Or (SbHKExt>=0);
+End;
+
+Function SbReadKey: Char;
+Var K,I: Integer;
+Begin
+ If SbHKExt>=0 Then Begin SbReadKey:=Chr(SbHKExt);SbHKExt:=-1;Exit;End;
+ While (SbHKN=0) And Not Unwinding Do SbPump(True);
+ If SbHKN=0 Then Begin SbReadKey:=#27;Exit;End;
+ K:=SbHK[0];
+ For I:=0 To SbHKN-2 Do SbHK[I]:=SbHK[I+1];
+ Dec(SbHKN);
+ If K>=256 Then Begin SbHKExt:=(K-256) And 255;SbReadKey:=#0;End
+ Else SbReadKey:=Chr(K And 255);
+End;
+
+Procedure SbDelay(Ms: LongInt);
+Var T: LongInt;
+Begin
+ { temps de la machine (compteur 200 Hz du ST) }
+ T:=AesMs+Ms;
+ Repeat
+  SbPump(True);
+ Until (AesMs-T>=0) Or Unwinding;
+End;
+
+{ heure et date de l'hote }
+Procedure SbGetTime(Var H,Mi,S,Cs: Word);
+{$IFDEF OS2PC}
+Var B: Array[0..15] Of Byte;
+Begin
+ FillChar(B,SizeOf(B),0);
+ Dummy:=DosGetDateTime(LongInt(@B));
+ H:=B[0];Mi:=B[1];S:=B[2];Cs:=B[3];
+End;
+{$ELSE}
+Begin
+ GetTime(H,Mi,S,Cs);
+End;
+{$ENDIF}
+
+Procedure SbGetDate(Var Y,Mo,D,Dw: Word);
+{$IFDEF OS2PC}
+Var B: Array[0..15] Of Byte;
+Begin
+ FillChar(B,SizeOf(B),0);
+ Dummy:=DosGetDateTime(LongInt(@B));
+ D:=B[4];Mo:=B[5];Y:=PeekW(LongInt(@B)+6);Dw:=B[10];
+End;
+{$ELSE}
+Begin
+ GetDate(Y,Mo,D,Dw);
+End;
+{$ENDIF}
+
+{ ------------------------------- son ----------------------------------- }
+{ SOUND et WAVE ecrivent dans les registres du YM2149 de la machine
+  emulee (PsgSet) : le son sort par le synthetiseur de l'emulateur. }
+
+Procedure SbYmVoice(Voice,Vol,Period: LongInt);
+Var C: LongInt;
+Begin
+ C:=(Voice-1) And 3;
+ If C>2 Then C:=2;
+ If Period>0 Then Begin
+  PsgSet(C*2,Period And $FF);
+  PsgSet(C*2+1,(Period Shr 8) And $0F);
+ End;
+ If Vol>0 Then SbMix:=SbMix And Not (1 Shl C) Else SbMix:=SbMix Or (1 Shl C);
+ PsgSet(7,SbMix Or $C0);
+ PsgSet(8+C,Vol And 15);
+End;
+
+Procedure SbNoSound;
+Begin
+ SbMix:=$3F;
+ PsgSet(8,0);PsgSet(9,0);PsgSet(10,0);
+ PsgSet(7,$FF);
+End;
+
+Procedure SbSoundNote(Voice,Vol,Note,Oct,Dur: Integer);
+Var F: Real; Pd: LongInt;
+Begin
+ If (Voice<1) Or (Voice>3) Then Voice:=1;
+ If (Vol<=0) Or (Note<=0) Then Begin
+  SbYmVoice(Voice,0,0);
+  If Dur>0 Then SbDelay(LongInt(Dur)*20);
+  Exit;
+ End;
+ F:=440*Exp(Ln(2)*(((Oct-4)*12+Note-10)/12));
+ If F<30 Then F:=30;
+ If F>10000 Then F:=10000;
+ Pd:=Round(125000/F);
+ If Pd<1 Then Pd:=1;
+ If Pd>4095 Then Pd:=4095;
+ SbYmVoice(Voice,Vol,Pd);
+ If Dur>0 Then SbDelay(LongInt(Dur)*20);
+End;
+
+{ WAVE canaux, enveloppe, forme, periode, delai : canaux = bits 0-2 son
+  des voix 1-3, bits 3-5 bruit ; enveloppe = voix (bits 0-2) qui suivent
+  le generateur d'enveloppe ; forme = registre 13 ; periode = registres
+  11 et 12 ; delai en 1/50 s }
+Procedure SbWave(En,Env,Shape,Per,Dly: LongInt; HEnv,HShape,HPer: Boolean);
+Var C: LongInt;
+Begin
+ SbMix:=(Not En) And $3F;
+ PsgSet(7,SbMix Or $C0);
+ If HEnv Then
+  For C:=0 To 2 Do
+   If (Env And (1 Shl C))<>0 Then PsgSet(8+C,16);
+ If HPer Then Begin PsgSet(11,Per And $FF);PsgSet(12,(Per Shr 8) And $FF);End;
+ If HShape Then PsgSet(13,Shape And 15);
+ If Dly>0 Then SbDelay(Dly*20);
+End;
+{ ====================================================================== }
+{             MEMOIRE DU ST (PEEK / POKE / BLOAD / BSAVE / CALL)         }
+{ ====================================================================== }
+{ Dans l'emulateur, ces instructions travaillent dans la vraie memoire de
+  la machine emulee. Les tables de ST BASIC (GB, CONTRL, INTIN, PTSIN,
+  INTOUT, PTSOUT, SYSTAB, parametres de CALL) et le tampon graphique de
+  RESET (32000 octets) sont dans le BSS de BASIC.PRG : SbInitBasMem les
+  place a partir de la page de base du programme. }
+
+Var
+ SbVMEM_SIZE  : LongInt;
+ SbBAS_BASE   : LongInt;
+ SbGB_ADDR    : LongInt;
+ SbAES_CTRL   : LongInt;
+ SbAES_GLOBAL : LongInt;
+ SbAES_GINTIN : LongInt;
+ SbAES_GINTOUT: LongInt;
+ SbAES_ADDRIN : LongInt;
+ SbAES_ADDROUT: LongInt;
+ SbVDI_CONTRL : LongInt;
+ SbVDI_INTIN  : LongInt;
+ SbVDI_PTSIN  : LongInt;
+ SbVDI_INTOUT : LongInt;
+ SbVDI_PTSOUT : LongInt;
+ SbVDI_PB     : LongInt;
+ SbSYS_ADDR   : LongInt;
+ SbCALL_ARR   : LongInt;
+ SbCALL_STR   : LongInt;
+ SbGFX_BUF    : LongInt;
+ SbDefSegV    : LongInt;
+
+Function SbVMemRead(A: LongInt): Byte;
+Begin
+ If (A>=0) And (A<RamSize) Then SbVMemRead:=SRB(A) And 255 Else SbVMemRead:=0;
+End;
+
+{ les vecteurs du 68000 (0..7) ne sont pas ecrits }
+Procedure SbVMemWrite(A: LongInt; B: Byte);
+Begin
+ If (A>=8) And (A<RamSize) Then SWB(A,B);
+End;
+
+Function SbVMemReadW(A: LongInt): LongInt;
+Var V: LongInt;
+Begin
+ V:=(LongInt(SbVMemRead(A)) Shl 8) Or SbVMemRead(A+1);
+ If V>32767 Then V:=V-65536;
+ SbVMemReadW:=V;
+End;
+
+Function SbVMemReadL(A: LongInt): LongInt;
+Begin
+ SbVMemReadL:=(LongInt(SbVMemRead(A)) Shl 24) Or (LongInt(SbVMemRead(A+1)) Shl 16) Or
+            (LongInt(SbVMemRead(A+2)) Shl 8) Or SbVMemRead(A+3);
+End;
+
+Procedure SbVMemWriteW(A,V: LongInt);
+Begin
+ SbVMemWrite(A,(V Shr 8) And 255);SbVMemWrite(A+1,V And 255);
+End;
+
+Procedure SbVMemWriteL(A,V: LongInt);
+Begin
+ SbVMemWrite(A,(V Shr 24) And 255);SbVMemWrite(A+1,(V Shr 16) And 255);
+ SbVMemWrite(A+2,(V Shr 8) And 255);SbVMemWrite(A+3,V And 255);
+End;
+
+{ Base : adresse (memoire du ST) de $A000 octets reserves par BASIC.PRG }
+Procedure SbPlaceBasMem(Base: LongInt);
+Begin
+ SbVMEM_SIZE:=RamSize;
+ SbBAS_BASE   :=Base;
+ SbGB_ADDR    :=SbBAS_BASE;
+ SbAES_CTRL   :=SbBAS_BASE+$40;
+ SbAES_GLOBAL :=SbBAS_BASE+$80;
+ SbAES_GINTIN :=SbBAS_BASE+$C0;
+ SbAES_GINTOUT:=SbBAS_BASE+$140;
+ SbAES_ADDRIN :=SbBAS_BASE+$1C0;
+ SbAES_ADDROUT:=SbBAS_BASE+$200;
+ SbVDI_CONTRL :=SbBAS_BASE+$300;
+ SbVDI_INTIN  :=SbBAS_BASE+$340;
+ SbVDI_PTSIN  :=SbBAS_BASE+$440;
+ SbVDI_INTOUT :=SbBAS_BASE+$540;
+ SbVDI_PTSOUT :=SbBAS_BASE+$640;
+ SbVDI_PB     :=SbBAS_BASE+$740;
+ SbSYS_ADDR   :=SbBAS_BASE+$780;
+ SbCALL_ARR   :=SbBAS_BASE+$800;
+ SbCALL_STR   :=SbBAS_BASE+$880;
+ SbGFX_BUF    :=SbBAS_BASE+$1000;
+End;
+
+Procedure SbInitBasMem;
+Var I: LongInt;
+Begin
+ For I:=0 To $FFF Do SbVMemWrite(SbBAS_BASE+I,0);
+ SbVMemWriteL(SbGB_ADDR,SbAES_CTRL);SbVMemWriteL(SbGB_ADDR+4,SbAES_GLOBAL);
+ SbVMemWriteL(SbGB_ADDR+8,SbAES_GINTIN);SbVMemWriteL(SbGB_ADDR+12,SbAES_GINTOUT);
+ SbVMemWriteL(SbGB_ADDR+16,SbAES_ADDRIN);SbVMemWriteL(SbGB_ADDR+20,SbAES_ADDROUT);
+ SbVMemWriteL(SbVDI_PB,SbVDI_CONTRL);SbVMemWriteL(SbVDI_PB+4,SbVDI_INTIN);
+ SbVMemWriteL(SbVDI_PB+8,SbVDI_PTSIN);SbVMemWriteL(SbVDI_PB+12,SbVDI_INTOUT);
+ SbVMemWriteL(SbVDI_PB+16,SbVDI_PTSOUT);
+ SbVMemWriteW(SbSYS_ADDR,1);
+ SbVMemWriteW(SbSYS_ADDR+2,1);
+ SbDefSegV:=0;
+End;
+{ ====================================================================== }
+{                    INTERPRETEUR : MEMOIRE PROGRAMME                    }
+{ ====================================================================== }
+
+Var
+ SbLNum  : Array[1..SbMAXL] Of LongInt;
+ SbLTxt  : Array[1..SbMAXL] Of SbPString;
+ SbLCnt  : Integer;
+ SbProgName : String[80];
+ SbLabDirty : Boolean;
+ SbOptBase  : Integer;
+
+Function SbFindLineIdx(N: LongInt): Integer;
+{ index de la premiere ligne dont le numero est >= N (LCnt+1 si aucune) }
+Var A,B,M: Integer;
+Begin
+ A:=1;B:=SbLCnt+1;
+ While A<B Do Begin
+  M:=(A+B) Div 2;
+  If SbLNum[M]<N Then A:=M+1 Else B:=M;
+ End;
+ SbFindLineIdx:=A;
+End;
+
+Function SbLineIdxExact(N: LongInt): Integer;
+Var I: Integer;
+Begin
+ I:=SbFindLineIdx(N);
+ If (I<=SbLCnt) And (SbLNum[I]=N) Then SbLineIdxExact:=I Else SbLineIdxExact:=0;
+End;
+
+Procedure SbProgChanged;
+Begin
+ SbLabDirty:=True;
+ SbCanCont:=False;
+End;
+
+Procedure SbSetProgLine(N: LongInt; Const T: String);
+Var I,K: Integer;
+Begin
+ I:=SbFindLineIdx(N);
+ If (I<=SbLCnt) And (SbLNum[I]=N) Then Begin
+  If SbTrimStr(T)='' Then Begin
+   SbFreeStr(SbLTxt[I]);
+   For K:=I To SbLCnt-1 Do Begin SbLNum[K]:=SbLNum[K+1];SbLTxt[K]:=SbLTxt[K+1];End;
+   SbLTxt[SbLCnt]:=Nil;
+   Dec(SbLCnt);
+  End Else Begin
+   SbFreeStr(SbLTxt[I]);
+   SbLTxt[I]:=SbNewStr(SbTrimStr(T));
+  End;
+ End Else If SbTrimStr(T)<>'' Then Begin
+  If SbLCnt>=SbMAXL Then Exit;
+  For K:=SbLCnt DownTo I Do Begin SbLNum[K+1]:=SbLNum[K];SbLTxt[K+1]:=SbLTxt[K];End;
+  SbLNum[I]:=N;
+  SbLTxt[I]:=SbNewStr(SbTrimStr(T));
+  Inc(SbLCnt);
+ End;
+ SbProgChanged;
+End;
+
+Procedure SbDeleteLines(A,B: LongInt);
+Var I: Integer;
+Begin
+ I:=SbLCnt;
+ While I>=1 Do Begin
+  If (SbLNum[I]>=A) And (SbLNum[I]<=B) Then SbSetProgLine(SbLNum[I],'');
+  Dec(I);
+ End;
+End;
+
+Procedure SbNewProgram;
+Var I: Integer;
+Begin
+ For I:=1 To SbLCnt Do SbFreeStr(SbLTxt[I]);
+ SbLCnt:=0;
+ SbProgName:='';
+ SbProgChanged;
+End;
+
+Function SbLineStr(I: Integer): String;
+Begin
+ SbLineStr:=SbIntStr(SbLNum[I])+' '+SbLTxt[I]^;
+End;
+
+{ ====================================================================== }
+{                              ERREURS                                   }
+{ ====================================================================== }
+
+Var
+ SbSrc : String;            { texte de l'instruction en cours d'analyse }
+ SbP   : Integer;           { position courante dans Src (base 1) }
+ SbErrCode  : Integer;      { 0 = pas d'erreur }
+ SbErrPosP  : Integer;
+ SbErrLine  : Integer;      { index de ligne ou 0 }
+ SbErrNum   : Integer;      { ERR visible par le programme }
+ SbErrLNum  : LongInt;      { ERL }
+ SbInErrH   : Boolean;
+ SbBreakReq : Boolean;      { Ctrl+G ou Ctrl+C demande }
+
+Function SbErrEN(C: Integer): String;
+Begin
+ Case C Of
+  2: SbErrEN:='Something is wrong';
+  3: SbErrEN:='RETURN statement needs matching GOSUB';
+  4: SbErrEN:='READ statement ran out of data';
+  5: SbErrEN:='Function call not allowed';
+  6: SbErrEN:='Number too large';
+  7: SbErrEN:='Not enough memory';
+  8: SbErrEN:='A statement or a command refers to a nonexistent line';
+  9: SbErrEN:='Subscript refers to element outside the array';
+  10: SbErrEN:='You defined an array more than once';
+  11: SbErrEN:='You cannot divide by zero';
+  12: SbErrEN:='Statement is illegal in direct mode';
+  13: SbErrEN:='Types of values do not match';
+  15: SbErrEN:='Strings cannot be over 255 characters long';
+  16: SbErrEN:='Expression is too long or too complex';
+  17: SbErrEN:='CONT works only in Break mode';
+  18: SbErrEN:='Function needs prior definition with DEF FN';
+  20: SbErrEN:='RESUME statement found before error routine entered';
+  22: SbErrEN:='Expression has operator with no following operand';
+  23: SbErrEN:='Program line too long';
+  30: SbErrEN:='Window number invalid';
+  31: SbErrEN:='Argument out of range';
+  32: SbErrEN:='Command cannot be executed from the editor';
+  33: SbErrEN:='Line is too complex';
+  50: SbErrEN:='FIELD statement caused overflow';
+  51: SbErrEN:='Device number invalid';
+  52: SbErrEN:='File number or filename invalid';
+  53: SbErrEN:='File not found on disk drive specified';
+  54: SbErrEN:='File mode is not valid';
+  55: SbErrEN:='You cannot OPEN or KILL a file already open';
+  57: SbErrEN:='Disk input/output error';
+  58: SbErrEN:='File exists';
+  61: SbErrEN:='Disk is full';
+  62: SbErrEN:='You have reached end-of-file';
+  63: SbErrEN:='The record number in PUT or GET is more than 32767 or zero';
+  64: SbErrEN:='Invalid filename';
+  65: SbErrEN:='Invalid character in program file';
+  66: SbErrEN:='Program file has statement with no line number';
+  99: SbErrEN:='-- Break --';
+  101: SbErrEN:='Program has too many lines';
+  102: SbErrEN:='ON statement is out of range';
+  103: SbErrEN:='Invalid line number';
+  104: SbErrEN:='A variable is required';
+  106: SbErrEN:='Line number does not exist';
+  107: SbErrEN:='Number too large for an integer';
+  108: SbErrEN:='Input data is not valid, restart input from first item';
+  109: SbErrEN:='Stop';
+  110: SbErrEN:='You have nested subroutine calls too deep';
+  111: SbErrEN:='Invalid BLOAD file';
+  202: SbErrEN:='Command not allowed here';
+  203: SbErrEN:='Line number is required';
+  204: SbErrEN:='FOR statement needs a NEXT or WHILE statement needs a WEND';
+  205: SbErrEN:='NEXT statement needs a FOR or WEND statement needs a WHILE';
+  206: SbErrEN:='A comma is expected';
+  207: SbErrEN:='A parenthesis is expected';
+  208: SbErrEN:='Option Base must be 0 or 1';
+  209: SbErrEN:='Statement end is expected';
+  210: SbErrEN:='Too many arguments in your list';
+  212: SbErrEN:='Cannot redefine variable(s)';
+  213: SbErrEN:='Function defined more than once';
+  214: SbErrEN:='You are trying to jump into a loop';
+  221: SbErrEN:='System error #X, please restart';
+  222: SbErrEN:='Program not run';
+  223: SbErrEN:='Too many FOR loops';
+ Else SbErrEN:='Undefined error';
+ End;
+End;
+
+Function SbErrFR(C: Integer): String;
+Begin
+ Case C Of
+  2: SbErrFR:='Quelque chose cloche';
+  3: SbErrFR:='RETURN n'#130'cessite un GOSUB correspondant';
+  4: SbErrFR:='READ a manqu'#130' de donn'#130'es';
+  5: SbErrFR:='Appel de fonction non permis';
+  6: SbErrFR:='Nombre trop grand';
+  7: SbErrFR:='M'#130'moire insuffisante';
+  8: SbErrFR:='Une instruction ou une commande r'#130'f'#130'rence une ligne inexistante';
+  9: SbErrFR:='L''indice d'#130'signe un '#130'l'#130'ment hors du tableau';
+  10: SbErrFR:='Vous avez d'#130'fini un tableau plus d''une fois';
+  11: SbErrFR:='Division par z'#130'ro impossible';
+  12: SbErrFR:='Instruction ill'#130'gale en mode direct';
+  13: SbErrFR:='Les types de valeurs ne correspondent pas';
+  14: SbErrFR:='Erreur ind'#130'finie';
+  15: SbErrFR:='Les cha'#140'nes ne peuvent d'#130'passer 255 caract'#138'res';
+  16: SbErrFR:='Expression trop longue ou trop complexe';
+  17: SbErrFR:='CONT ne fonctionne qu''en mode Break';
+  18: SbErrFR:='La fonction n'#130'cessite une d'#130'finition pr'#130'alable avec DEF FN';
+  19: SbErrFR:='Erreur ind'#130'finie';
+  20: SbErrFR:='RESUME trouv'#130' avant l''entr'#130'e dans la routine d''erreur';
+  21: SbErrFR:='Erreur ind'#130'finie';
+  22: SbErrFR:='L''expression a un op'#130'rateur sans op'#130'rande suivant';
+  23: SbErrFR:='Ligne de programme trop longue';
+  30: SbErrFR:='Num'#130'ro de fen'#136'tre invalide';
+  31: SbErrFR:='Argument hors limites';
+  32: SbErrFR:='Commande non ex'#130'cutable depuis l'''#130'diteur';
+  33: SbErrFR:='La ligne est trop complexe';
+  50: SbErrFR:='L''instruction FIELD a caus'#130' un d'#130'passement';
+  51: SbErrFR:='Num'#130'ro de p'#130'riph'#130'rique invalide';
+  52: SbErrFR:='Num'#130'ro de fichier ou nom de fichier invalide';
+  53: SbErrFR:='Fichier introuvable sur l''unit'#130' sp'#130'cifi'#130'e';
+  54: SbErrFR:='Mode de fichier invalide';
+  55: SbErrFR:='Vous ne pouvez pas faire OPEN ou KILL sur un fichier ouvert';
+  56: SbErrFR:='Erreur ind'#130'finie';
+  57: SbErrFR:='Erreur d''entr'#130'e/sortie disque';
+  58: SbErrFR:='Le fichier existe';
+  61: SbErrFR:='Disque plein';
+  62: SbErrFR:='Vous avez atteint la fin du fichier';
+  63: SbErrFR:='Le num'#130'ro d''enregistrement de PUT ou GET d'#130'passe 32767 ou vaut z'#130'ro';
+  64: SbErrFR:='Nom de fichier invalide';
+  65: SbErrFR:='Caract'#138're invalide dans le fichier programme';
+  66: SbErrFR:='Le fichier programme contient une instruction sans num'#130'ro de ligne';
+  99: SbErrFR:='-- Break --';
+  100: SbErrFR:='Erreur ind'#130'finie';
+  101: SbErrFR:='Le programme a trop de lignes';
+  102: SbErrFR:='L''instruction ON est hors limites';
+  103: SbErrFR:='Num'#130'ro de ligne invalide';
+  104: SbErrFR:='Une variable est requise';
+  105: SbErrFR:='Erreur ind'#130'finie';
+  106: SbErrFR:='Le num'#130'ro de ligne n''existe pas';
+  107: SbErrFR:='Nombre trop grand pour un entier';
+  108: SbErrFR:='Donn'#130'es d''entr'#130'e invalides, recommencez la saisie depuis le premier '#130'l'#130'ment';
+  109: SbErrFR:='Stop';
+  110: SbErrFR:='Appels de sous-programmes imbriqu'#130's trop profond'#130'ment';
+  111: SbErrFR:='Fichier BLOAD invalide';
+  202: SbErrFR:='Commande non permise ici';
+  203: SbErrFR:='Un num'#130'ro de ligne est requis';
+  204: SbErrFR:='FOR n'#130'cessite un NEXT ou un WHILE correspondant';
+  205: SbErrFR:='NEXT n'#130'cessite un FOR ou un WEND correspondant';
+  206: SbErrFR:='Une virgule est attendue';
+  207: SbErrFR:='Une parenth'#138'se est attendue';
+  208: SbErrFR:='Option Base doit valoir 0 ou 1';
+  209: SbErrFR:='Une fin d''instruction est attendue';
+  210: SbErrFR:='Trop d''arguments dans la liste';
+  211: SbErrFR:='Non utilis'#130;
+  212: SbErrFR:='Impossible de red'#130'finir la ou les variables';
+  213: SbErrFR:='Fonction d'#130'finie plus d''une fois';
+  214: SbErrFR:='Vous essayez de sauter dans une boucle';
+  221: SbErrFR:='Erreur syst'#138'me #X, veuillez red'#130'marrer';
+  222: SbErrFR:='Programme non lanc'#130;
+  223: SbErrFR:='Trop de boucles FOR';
+ Else SbErrFR:=SbErrEN(C);
+ End;
+End;
+
+Function SbErrDE(C: Integer): String;
+Begin
+ Case C Of
+  2: SbErrDE:='Etwas stimmt nicht';
+  3: SbErrDE:='RETURN braucht ein passendes GOSUB';
+  4: SbErrDE:='READ hat keine Daten mehr';
+  5: SbErrDE:='Funktionsaufruf nicht erlaubt';
+  6: SbErrDE:='Zahl zu gross';
+  7: SbErrDE:='Nicht genug Speicher';
+  8: SbErrDE:='Ein Befehl bezieht sich auf eine nicht vorhandene Zeile';
+  9: SbErrDE:='Index verweist auf ein Element ausserhalb des Feldes';
+  10: SbErrDE:='Ein Feld wurde mehrfach dimensioniert';
+  11: SbErrDE:='Division durch Null ist nicht moeglich';
+  12: SbErrDE:='Anweisung im Direktmodus nicht erlaubt';
+  13: SbErrDE:='Wertetypen passen nicht zusammen';
+  14: SbErrDE:='Undefinierter Fehler';
+  15: SbErrDE:='Zeichenketten duerfen nicht laenger als 255 Zeichen sein';
+  16: SbErrDE:='Ausdruck ist zu lang oder zu komplex';
+  17: SbErrDE:='CONT funktioniert nur im Break-Modus';
+  18: SbErrDE:='Funktion braucht vorher eine Definition mit DEF FN';
+  19: SbErrDE:='Undefinierter Fehler';
+  20: SbErrDE:='RESUME vor Betreten der Fehlerroutine gefunden';
+  21: SbErrDE:='Undefinierter Fehler';
+  22: SbErrDE:='Ausdruck hat einen Operator ohne folgenden Operanden';
+  23: SbErrDE:='Programmzeile ist zu lang';
+  30: SbErrDE:='Fensternummer ungueltig';
+  31: SbErrDE:='Argument ausserhalb des Bereichs';
+  32: SbErrDE:='Befehl kann nicht aus dem Editor ausgefuehrt werden';
+  33: SbErrDE:='Zeile ist zu komplex';
+  50: SbErrDE:='FIELD-Anweisung verursachte einen Ueberlauf';
+  51: SbErrDE:='Geraetenummer ungueltig';
+  52: SbErrDE:='Dateinummer oder Dateiname ungueltig';
+  53: SbErrDE:='Datei auf dem angegebenen Laufwerk nicht gefunden';
+  54: SbErrDE:='Dateimodus ist ungueltig';
+  55: SbErrDE:='Eine offene Datei kann nicht mit OPEN oder KILL bearbeitet werden';
+  56: SbErrDE:='Undefinierter Fehler';
+  57: SbErrDE:='Ein-/Ausgabefehler auf der Diskette';
+  58: SbErrDE:='Datei existiert';
+  61: SbErrDE:='Diskette ist voll';
+  62: SbErrDE:='Dateiende erreicht';
+  63: SbErrDE:='Satznummer bei PUT oder GET ist groesser als 32767 oder Null';
+  64: SbErrDE:='Ungueltiger Dateiname';
+  65: SbErrDE:='Ungueltiges Zeichen in der Programmdatei';
+  66: SbErrDE:='Programmdatei enthaelt eine Anweisung ohne Zeilennummer';
+  99: SbErrDE:='-- Break --';
+  100: SbErrDE:='Undefinierter Fehler';
+  101: SbErrDE:='Programm hat zu viele Zeilen';
+  102: SbErrDE:='ON-Anweisung ausserhalb des Bereichs';
+  103: SbErrDE:='Ungueltige Zeilennummer';
+  104: SbErrDE:='Eine Variable ist erforderlich';
+  105: SbErrDE:='Undefinierter Fehler';
+  106: SbErrDE:='Zeilennummer existiert nicht';
+  107: SbErrDE:='Zahl zu gross fuer eine Ganzzahl';
+  108: SbErrDE:='Eingabedaten ungueltig, Eingabe ab dem ersten Element wiederholen';
+  109: SbErrDE:='Stop';
+  110: SbErrDE:='Unterprogrammaufrufe sind zu tief verschachtelt';
+  111: SbErrDE:='Ungueltige BLOAD-Datei';
+  202: SbErrDE:='Befehl hier nicht erlaubt';
+  203: SbErrDE:='Zeilennummer erforderlich';
+  204: SbErrDE:='FOR braucht ein passendes NEXT oder WHILE';
+  205: SbErrDE:='NEXT braucht ein passendes FOR oder WEND';
+  206: SbErrDE:='Ein Komma wird erwartet';
+  207: SbErrDE:='Eine Klammer wird erwartet';
+  208: SbErrDE:='Option Base muss 0 oder 1 sein';
+  209: SbErrDE:='Ende der Anweisung wird erwartet';
+  210: SbErrDE:='Zu viele Argumente in der Liste';
+  211: SbErrDE:='Nicht benutzt';
+  212: SbErrDE:='Variable(n) koennen nicht neu definiert werden';
+  213: SbErrDE:='Funktion mehrfach definiert';
+  214: SbErrDE:='Sprung in eine Schleife nicht moeglich';
+  221: SbErrDE:='Systemfehler #X, bitte neu starten';
+  222: SbErrDE:='Programm nicht gestartet';
+  223: SbErrDE:='Zu viele FOR-Schleifen';
+ Else SbErrDE:=SbErrEN(C);
+ End;
+End;
+
+Function SbErrText(C: Integer): String;
+Begin
+ Case SbLang Of
+  0: SbErrText:=SbErrEN(C);
+  2: SbErrText:=SbErrDE(C);
+ Else SbErrText:=SbErrFR(C);
+ End;
+End;
+
+Procedure SbFail(C: Integer);
+Begin
+ If SbErrCode=0 Then Begin SbErrCode:=C;SbErrPosP:=SbP;End;
+End;
+
+
+Procedure SbBasicVdisys; Forward;
+Procedure SbBasicGemsys(Op: Integer); Forward;
+{ ====================================================================== }
+{ ====================================================================== }
+{                  FICHIERS DU PROGRAMME BASIC                           }
+{ ====================================================================== }
+{ Les fichiers de ST BASIC sont ceux du ST emule (lecteurs A:, B: et C:
+  de l'emulateur) : les canaux passent par le systeme de fichiers de la
+  machine (Vfs*), avec un tampon de 512 octets par canal. Fins de ligne
+  ecrites a la maniere du ST (CR LF). }
+
+Type
+ SbTFileRec = Record
+  Used   : Boolean;
+  Mode   : Char;           { I O A R }
+  Name   : String[80];
+  H      : LongInt;        { canal du systeme de fichiers du ST }
+  RecLen : Integer;
+  Buf    : SbPByteArr;
+  Rec    : LongInt;
+  Pb     : Integer;        { caractere de retour arriere (-1 : aucun) }
+  Col    : Integer;
+  RB     : Array[0..511] Of Byte;
+  RN,RP  : LongInt;        { lecture : octets dans RB, position }
+  WN     : LongInt;        { ecriture : octets en attente dans RB }
+ End;
+
+Var
+ SbFT : Array[1..15] Of SbTFileRec;
+
+Function SbFOpen(N: Integer; Const Nm: String; Mode: Char): Boolean;
+Var H: LongInt;
+Begin
+ H:=-1;
+ Case Mode Of
+  'I': H:=VfsOpen(Nm,0);
+  'O': H:=VfsCreate(Nm,0);
+  'A','R': Begin
+        If VfsExists(Nm) Then Begin
+         H:=VfsOpen(Nm,2);
+         If (H>=0) And (Mode='A') Then If VfsSeek(H,0,2)<0 Then ;
+        End Else H:=VfsCreate(Nm,0);
+       End;
+ End;
+ SbFT[N].H:=H;
+ SbFT[N].RN:=0;SbFT[N].RP:=0;SbFT[N].WN:=0;
+ SbFOpen:=H>=0;
+End;
+
+Procedure SbFFlushW(N: Integer);
+Begin
+ If SbFT[N].WN>0 Then Begin
+  If VfsWrite(SbFT[N].H,PBytes(@SbFT[N].RB),0,SbFT[N].WN)<>SbFT[N].WN Then SbFail(57);
+  SbFT[N].WN:=0;
+ End;
+End;
+
+Procedure SbFFill(N: Integer);
+Var G: LongInt;
+Begin
+ G:=VfsRead(SbFT[N].H,PBytes(@SbFT[N].RB),0,512);
+ If G<0 Then G:=0;
+ SbFT[N].RN:=G;SbFT[N].RP:=0;
+End;
+
+Function SbFEof(N: Integer): Boolean;
+Begin
+ If SbFT[N].Pb>=0 Then Begin SbFEof:=False;Exit;End;
+ If SbFT[N].RP>=SbFT[N].RN Then SbFFill(N);
+ SbFEof:=SbFT[N].RP>=SbFT[N].RN;
+End;
+
+{ caractere suivant (-1 : fin du fichier) }
+Function SbFGetCh(N: Integer): Integer;
+Begin
+ If SbFT[N].Pb>=0 Then Begin SbFGetCh:=SbFT[N].Pb;SbFT[N].Pb:=-1;Exit;End;
+ If SbFT[N].RP>=SbFT[N].RN Then SbFFill(N);
+ If SbFT[N].RP>=SbFT[N].RN Then Begin SbFGetCh:=-1;Exit;End;
+ SbFGetCh:=SbFT[N].RB[SbFT[N].RP];
+ Inc(SbFT[N].RP);
+End;
+
+Function SbFReadLn(N: Integer; Var S: String): Boolean;
+Var C: Integer;
+Begin
+ S:='';
+ SbFReadLn:=Not SbFEof(N);
+ Repeat
+  C:=SbFGetCh(N);
+  If (C>=0) And (C<>10) And (C<>13) And (Length(S)<255) Then S:=S+Chr(C);
+  If C=13 Then Begin
+   C:=SbFGetCh(N);
+   If (C<>10) And (C>=0) Then SbFT[N].Pb:=C;
+   C:=10;
+  End;
+ Until (C<0) Or (C=10);
+End;
+
+Procedure SbFPutS(N: Integer; Const S: String);
+Var I: Integer;
+Begin
+ For I:=1 To Length(S) Do Begin
+  SbFT[N].RB[SbFT[N].WN]:=Ord(S[I]);
+  Inc(SbFT[N].WN);
+  If SbFT[N].WN>=512 Then SbFFlushW(N);
+ End;
+End;
+
+Function SbFSize(N: Integer): LongInt;
+Begin
+ SbFFlushW(N);
+ If SbFT[N].H>=0 Then SbFSize:=Fo[SbFT[N].H].Size Else SbFSize:=0;
+End;
+
+Function SbFPos(N: Integer): LongInt;
+Begin
+ If SbFT[N].H<0 Then Begin SbFPos:=0;Exit;End;
+ SbFPos:=Fo[SbFT[N].H].Pos-(SbFT[N].RN-SbFT[N].RP)+SbFT[N].WN;
+End;
+
+Procedure SbFClose(N: Integer);
+Begin
+ If SbFT[N].H<0 Then Exit;
+ SbFFlushW(N);
+ VfsClose(SbFT[N].H);
+ SbFT[N].H:=-1;
+End;
+
+{ enregistrement R (1..) d'un fichier a acces direct }
+Procedure SbFRecIO(N: Integer; R: LongInt; IsPut: Boolean);
+Var Ofs,Sz,K,G: LongInt; Z: Array[0..511] Of Byte;
+Begin
+ Ofs:=(R-1)*SbFT[N].RecLen;
+ Sz:=SbFSize(N);
+ If IsPut Then Begin
+  If Ofs>Sz Then Begin
+   { le fichier grandit : zeros jusqu'a l'enregistrement }
+   FillChar(Z,SizeOf(Z),0);
+   If VfsSeek(SbFT[N].H,0,2)<0 Then Begin SbFail(57);Exit;End;
+   While Sz<Ofs Do Begin
+    K:=SbMin2(512,Ofs-Sz);
+    If VfsWrite(SbFT[N].H,PBytes(@Z),0,K)<>K Then Begin SbFail(57);Exit;End;
+    Sz:=Sz+K;
+   End;
+  End;
+  If VfsSeek(SbFT[N].H,Ofs,0)<0 Then Begin SbFail(57);Exit;End;
+  If VfsWrite(SbFT[N].H,PBytes(SbFT[N].Buf),0,SbFT[N].RecLen)<>SbFT[N].RecLen Then SbFail(57);
+ End Else Begin
+  FillChar(SbFT[N].Buf^,SbFT[N].RecLen,32);
+  If Ofs<Sz Then Begin
+   If VfsSeek(SbFT[N].H,Ofs,0)<0 Then Begin SbFail(57);Exit;End;
+   G:=VfsRead(SbFT[N].H,PBytes(SbFT[N].Buf),0,SbFT[N].RecLen);
+   If G<0 Then SbFail(57);
+  End;
+ End;
+ SbFT[N].RN:=0;SbFT[N].RP:=0;
+End;
+
+{ ====================================================================== }
+{                       ANALYSE LEXICALE                                 }
+{ ====================================================================== }
+
+Function SbCur: Char;
+Begin
+ If SbP<=Length(SbSrc) Then SbCur:=SbSrc[SbP] Else SbCur:=#0;
+End;
+
+Procedure SbSkipSp;
+Begin
+ While (SbP<=Length(SbSrc)) And ((SbSrc[SbP]=' ') Or (SbSrc[SbP]=#9)) Do Inc(SbP);
+End;
+
+Function SbIsAlpha(C: Char): Boolean;
+Begin
+ SbIsAlpha:=((C>='A') And (C<='Z')) Or ((C>='a') And (C<='z'));
+End;
+
+Function SbIsDigit(C: Char): Boolean;
+Begin
+ SbIsDigit:=(C>='0') And (C<='9');
+End;
+
+Function SbIsIdCh(C: Char): Boolean;
+Begin
+ SbIsIdCh:=SbIsAlpha(C) Or SbIsDigit(C) Or (C='.') Or (C='_');
+End;
+
+Function SbReadWord: String;
+Var S: String;
+Begin
+ SbSkipSp;
+ S:='';
+ If SbIsAlpha(SbCur) Then Begin
+  While (SbP<=Length(SbSrc)) And SbIsIdCh(SbSrc[SbP]) Do Begin
+   S:=S+UpCase(SbSrc[SbP]);Inc(SbP);
+  End;
+  If (SbCur='$') Or (SbCur='%') Or (SbCur='!') Then Begin S:=S+SbCur;Inc(SbP);End;
+ End;
+ SbReadWord:=S;
+End;
+
+Function SbPeekWord: String;
+Var S: Integer; W: String;
+Begin
+ S:=SbP;W:=SbReadWord;SbP:=S;
+ SbPeekWord:=W;
+End;
+
+Function SbAcceptWord(Const W: String): Boolean;
+Var S: Integer; X: String;
+Begin
+ S:=SbP;X:=SbReadWord;
+ If X=W Then SbAcceptWord:=True Else Begin SbP:=S;SbAcceptWord:=False;End;
+End;
+
+Function SbAccept(C: Char): Boolean;
+Begin
+ SbSkipSp;
+ If SbCur=C Then Begin Inc(SbP);SbAccept:=True;End Else SbAccept:=False;
+End;
+
+Procedure SbExpect(C: Char);
+Begin
+ If Not SbAccept(C) Then Begin
+  If C=')' Then SbFail(207) Else If C=',' Then SbFail(206) Else SbFail(2);
+ End;
+End;
+
+Function SbAtStmtEnd: Boolean;
+Begin
+ SbSkipSp;
+ SbAtStmtEnd:=(SbP>Length(SbSrc)) Or (SbCur=':') Or (SbCur='''') Or (SbPeekWord='ELSE');
+End;
+
+Function SbHexVal(C: Char): Integer;
+Begin
+ C:=UpCase(C);
+ If (C>='0') And (C<='9') Then SbHexVal:=Ord(C)-48
+ Else If (C>='A') And (C<='F') Then SbHexVal:=Ord(C)-55
+ Else SbHexVal:=-1;
+End;
+
+Function SbReadNumber: Real;
+Var S: String; V: Real; C: Integer; H: LongInt;
+Begin
+ SbReadNumber:=0;
+ If SbCur='&' Then Begin
+  Inc(SbP);
+  H:=0;
+  If UpCase(SbCur)='H' Then Begin
+   Inc(SbP);
+   While SbHexVal(SbCur)>=0 Do Begin H:=H*16+SbHexVal(SbCur);Inc(SbP);End;
+  End Else Begin
+   If UpCase(SbCur)='O' Then Inc(SbP);
+   While (SbCur>='0') And (SbCur<='7') Do Begin H:=H*8+Ord(SbCur)-48;Inc(SbP);End;
+  End;
+  If H>32767 Then If H<65536 Then H:=H-65536;
+  SbReadNumber:=H;
+  Exit;
+ End;
+ S:='';
+ While SbIsDigit(SbCur) Do Begin S:=S+SbCur;Inc(SbP);End;
+ If SbCur='.' Then Begin
+  S:=S+'.';Inc(SbP);
+  While SbIsDigit(SbCur) Do Begin S:=S+SbCur;Inc(SbP);End;
+ End;
+ If (UpCase(SbCur)='E') Or (UpCase(SbCur)='D') Then Begin
+  If SbIsDigit(SbSrc[SbP+1]) Or (((SbSrc[SbP+1]='-') Or (SbSrc[SbP+1]='+')) And SbIsDigit(SbSrc[SbP+2])) Then Begin
+   S:=S+'E';Inc(SbP);
+   If (SbCur='-') Or (SbCur='+') Then Begin S:=S+SbCur;Inc(SbP);End;
+   While SbIsDigit(SbCur) Do Begin S:=S+SbCur;Inc(SbP);End;
+  End;
+ End;
+ If (S<>'') And (S[1]='.') Then S:='0'+S;
+ If Pos('.E',S)>0 Then Insert('0',S,Pos('.E',S)+1);
+ If (S<>'') And (S[Length(S)]='.') Then S:=S+'0';
+ Val(S,V,C);
+ If C<>0 Then Begin SbFail(2);V:=0;End;
+ SbReadNumber:=V;
+End;
+
+{ ====================================================================== }
+{                     VARIABLES ET TABLEAUX                              }
+{ ====================================================================== }
+
+Type
+ SbPVar = ^SbTVar;
+ SbTIdx = Array[1..8] Of LongInt;
+ SbTVar = Record
+  Name  : String[34];
+  Next  : SbPVar;
+  Typ   : Byte;            { 0 reel, 1 entier, 2 chaine }
+  IsArr : Boolean;
+  N     : Real;
+  S     : SbPString;
+  NDim  : Byte;
+  Dim   : Array[1..8] Of Integer;
+  Cnt   : LongInt;
+  Data  : Pointer;
+  FFile,FOff,FWid : Integer;
+ End;
+ SbTRealArr = Array[0..8000] Of Real;
+ SbPRealArr = ^SbTRealArr;
+ SbTPtrArr  = Array[0..8000] Of SbPString;
+ SbPPtrArr  = ^SbTPtrArr;
+ SbTVal = Record
+  IsStr : Boolean;
+  N     : Real;
+  S     : String;
+ End;
+ SbTArgs = Array[1..5] Of SbTVal;
+
+Var
+ SbHashT  : Array[0..127] Of SbPVar;
+ SbDefTyp : Array[0..25] Of Byte;
+ SbRndLast: Real;
+
+Function SbVarTypeOf(Const Id: String): Byte;
+Var C: Char;
+Begin
+ C:=Id[Length(Id)];
+ Case C Of
+  '$': SbVarTypeOf:=2;
+  '%': SbVarTypeOf:=1;
+  '!': SbVarTypeOf:=0;
+ Else SbVarTypeOf:=SbDefTyp[Ord(Id[1])-65];
+ End;
+End;
+
+Function SbHashOf(Const S: String): Integer;
+Var I: Integer; H: LongInt;
+Begin
+ H:=0;
+ For I:=1 To Length(S) Do H:=(H*31+Ord(S[I])) And $7FFFFF;
+ SbHashOf:=H Mod 128;
+End;
+
+Function SbFindVar(Const Id: String; Make: Boolean): SbPVar;
+Var V: SbPVar; H: Integer; Key: String; L: Integer;
+Begin
+ Key:=Id;
+ L:=Length(Key);
+ If L>32 Then Begin
+  If (Key[L]='$') Or (Key[L]='%') Or (Key[L]='!') Then
+   Key:=Copy(Key,1,31)+Key[L]
+  Else Key:=Copy(Key,1,32);
+ End;
+ H:=SbHashOf(Key);
+ V:=SbHashT[H];
+ While V<>Nil Do Begin
+  If V^.Name=Key Then Begin SbFindVar:=V;Exit;End;
+  V:=V^.Next;
+ End;
+ SbFindVar:=Nil;
+ If Not Make Then Exit;
+ New(V);
+ FillChar(V^,SizeOf(SbTVar),0);
+ V^.Name:=Key;
+ V^.Typ:=SbVarTypeOf(Key);
+ V^.Next:=SbHashT[H];
+ SbHashT[H]:=V;
+ SbFindVar:=V;
+End;
+
+Procedure SbFreeVarData(V: SbPVar);
+Var I: LongInt;
+Begin
+ If V^.IsArr Then Begin
+  If V^.Data<>Nil Then Begin
+   If V^.Typ=2 Then Begin
+    For I:=0 To V^.Cnt-1 Do SbFreeStr(SbPPtrArr(V^.Data)^[I]);
+    FreeMem(V^.Data,V^.Cnt*SizeOf(SbPString));
+   End Else FreeMem(V^.Data,V^.Cnt*SizeOf(Real));
+  End;
+  V^.Data:=Nil;V^.IsArr:=False;V^.Cnt:=0;V^.NDim:=0;
+ End Else If V^.S<>Nil Then SbFreeStr(V^.S);
+End;
+
+Procedure SbClearVars;
+Var I: Integer; V,W: SbPVar;
+Begin
+ For I:=0 To 127 Do Begin
+  V:=SbHashT[I];
+  While V<>Nil Do Begin
+   W:=V^.Next;
+   SbFreeVarData(V);
+   Dispose(V);
+   V:=W;
+  End;
+  SbHashT[I]:=Nil;
+ End;
+End;
+
+Procedure SbDimArray(V: SbPVar; ND: Integer; Var B: SbTIdx);
+Var I: Integer; C: LongInt; Lo: Integer;
+Begin
+ If V^.IsArr Then Begin SbFail(10);Exit;End;
+ If V^.S<>Nil Then SbFreeStr(V^.S);
+ C:=1;
+ For I:=1 To ND Do Begin
+  Lo:=SbOptBase;
+  If B[I]<Lo Then B[I]:=Lo;
+  If B[I]>32000 Then Begin SbFail(7);Exit;End;
+  C:=C*(B[I]-Lo+1);
+  If C>8000 Then Begin SbFail(7);Exit;End;
+  V^.Dim[I]:=B[I];
+ End;
+ V^.NDim:=ND;V^.Cnt:=C;V^.IsArr:=True;
+ If V^.Typ=2 Then Begin
+  GetMem(V^.Data,C*SizeOf(SbPString));
+  FillChar(V^.Data^,C*SizeOf(SbPString),0);
+ End Else Begin
+  GetMem(V^.Data,C*SizeOf(Real));
+  FillChar(V^.Data^,C*SizeOf(Real),0);
+ End;
+End;
+
+Function SbElemIdx(V: SbPVar; Var Ix: SbTIdx; N: Integer): LongInt;
+Var I: Integer; F: LongInt; Lo: Integer;
+Begin
+ SbElemIdx:=0;
+ If Not V^.IsArr Then Begin
+  { dimensionnement automatique : 10 par dimension }
+  If N>8 Then Begin SbFail(9);Exit;End;
+  Lo:=SbOptBase;
+  F:=1;
+  For I:=1 To N Do Begin
+   V^.Dim[I]:=10;
+   F:=F*(10-Lo+1);
+  End;
+  If F>8000 Then Begin SbFail(7);Exit;End;
+  V^.NDim:=N;V^.Cnt:=F;V^.IsArr:=True;
+  If V^.Typ=2 Then Begin
+   GetMem(V^.Data,F*SizeOf(SbPString));
+   FillChar(V^.Data^,F*SizeOf(SbPString),0);
+  End Else Begin
+   GetMem(V^.Data,F*SizeOf(Real));
+   FillChar(V^.Data^,F*SizeOf(Real),0);
+  End;
+ End;
+ If N<>V^.NDim Then Begin SbFail(9);Exit;End;
+ Lo:=SbOptBase;
+ F:=0;
+ For I:=1 To N Do Begin
+  If (Ix[I]<Lo) Or (Ix[I]>V^.Dim[I]) Then Begin SbFail(9);Exit;End;
+  F:=F*(V^.Dim[I]-Lo+1)+(Ix[I]-Lo);
+ End;
+ SbElemIdx:=F;
+End;
+
+{ ====================================================================== }
+{                         EXPRESSIONS                                    }
+{ ====================================================================== }
+
+Function SbEvalExpr: SbTVal; Forward;
+Function SbEvalLevel(L: Integer): SbTVal; Forward;
+
+Function SbNumOf(Var V: SbTVal): Real;
+Begin
+ If V.IsStr Then Begin SbFail(13);SbNumOf:=0;End Else SbNumOf:=V.N;
+End;
+
+Function SbStrOf(Var V: SbTVal): String;
+Begin
+ If Not V.IsStr Then Begin SbFail(13);SbStrOf:='';End Else SbStrOf:=V.S;
+End;
+
+Function SbToLong(R: Real): LongInt;
+Begin
+ If R>2147483000.0 Then Begin SbFail(6);SbToLong:=0;Exit;End;
+ If R<-2147483000.0 Then Begin SbFail(6);SbToLong:=0;Exit;End;
+ SbToLong:=Round(R);
+End;
+
+Procedure SbMkNum(Var V: SbTVal; R: Real);
+Begin
+ V.IsStr:=False;V.N:=R;V.S:='';
+End;
+
+Procedure SbMkStr(Var V: SbTVal; Const S: String);
+Begin
+ V.IsStr:=True;V.N:=0;V.S:=S;
+End;
+
+Function SbGetVarVal(V: SbPVar; Flat: LongInt): SbTVal;
+Var R: SbTVal; I: Integer;
+Begin
+ R.IsStr:=(V^.Typ=2);R.N:=0;R.S:='';
+ If V^.IsArr Then Begin
+  If V^.Typ=2 Then Begin
+   If SbPPtrArr(V^.Data)^[Flat]<>Nil Then R.S:=SbPPtrArr(V^.Data)^[Flat]^;
+  End Else R.N:=SbPRealArr(V^.Data)^[Flat];
+ End Else If V^.Typ=2 Then Begin
+  If V^.FFile>0 Then Begin
+   If SbFT[V^.FFile].Used And (SbFT[V^.FFile].Buf<>Nil) Then Begin
+    R.S:='';
+    For I:=0 To V^.FWid-1 Do R.S:=R.S+Chr(SbFT[V^.FFile].Buf^[V^.FOff+I]);
+   End;
+  End Else If V^.S<>Nil Then R.S:=V^.S^;
+ End Else R.N:=V^.N;
+ SbGetVarVal:=R;
+End;
+
+Procedure SbFieldSet(V: SbPVar; Const S: String; Right: Boolean);
+Var I,L,Off: Integer;
+Begin
+ If (V^.FFile<=0) Or (Not SbFT[V^.FFile].Used) Or (SbFT[V^.FFile].Buf=Nil) Then Exit;
+ L:=Length(S);
+ If L>V^.FWid Then L:=V^.FWid;
+ For I:=0 To V^.FWid-1 Do SbFT[V^.FFile].Buf^[V^.FOff+I]:=32;
+ If Right Then Off:=V^.FWid-L Else Off:=0;
+ For I:=1 To L Do SbFT[V^.FFile].Buf^[V^.FOff+Off+I-1]:=Ord(S[I]);
+End;
+
+Procedure SbSetVarVal(V: SbPVar; Flat: LongInt; Var X: SbTVal);
+Var R: Real;
+Begin
+ If (V^.Typ=2) <> X.IsStr Then Begin SbFail(13);Exit;End;
+ If V^.Typ=2 Then Begin
+  If V^.IsArr Then Begin
+   SbFreeStr(SbPPtrArr(V^.Data)^[Flat]);
+   SbPPtrArr(V^.Data)^[Flat]:=SbNewStr(X.S);
+  End Else If V^.FFile>0 Then SbFieldSet(V,X.S,False)
+  Else Begin
+   If V^.S<>Nil Then SbFreeStr(V^.S);
+   V^.S:=SbNewStr(X.S);
+  End;
+  Exit;
+ End;
+ R:=X.N;
+ If V^.Typ=1 Then Begin
+  R:=Int(R+0.5*(1-2*Ord(R<0)));
+  If (R>32767) Or (R<-32768) Then Begin SbFail(107);Exit;End;
+ End;
+ If V^.IsArr Then SbPRealArr(V^.Data)^[Flat]:=R Else V^.N:=R;
+End;
+
+{ ---------------- fonctions definies par DEF FN ------------------------ }
+
+Var
+ SbFnName : Array[1..20] Of String[34];
+ SbFnPar  : Array[1..20,1..4] Of String[34];
+ SbFnNPar : Array[1..20] Of Integer;
+ SbFnBody : Array[1..20] Of SbPString;
+ SbFnLn   : Array[1..20] Of Integer;
+ SbFnCnt  : Integer;
+
+Function SbFindFn(Const W: String): Integer;
+Var I: Integer;
+Begin
+ SbFindFn:=0;
+ For I:=1 To SbFnCnt Do If SbFnName[I]=W Then SbFindFn:=I;
+End;
+
+{ ---------------------- fonctions predefinies --------------------------- }
+
+Const
+ SbNFUNC = 61;
+ SbFuncNames : Array[1..SbNFUNC] Of String[8] = (
+  'ABS','ASC','ATN','CDBL','CHR$','CINT','COS','CSNG','CVD','CVI','CVS','EOF',
+  'EXP','FIX','FLOAT','FRE','HEX$','INP','INPUT$','INSTR','INT','LEFT$','LEN',
+  'LOC','LOF','LOG','LOG10','LPOS','MID$','MKD$','MKI$','MKS$','OCT$','PEEK',
+  'POS','RIGHT$','RND','SGN','SIN','SPACE$','SPC','SQR','STR$','STRING$','TAB',
+  'TAN','VAL','VARPTR','ERR','ERL','GB','SYSTAB','INKEY$',
+  'FRE','CONTRL','INTIN','INTOUT','PTSIN','PTSOUT','VDISYS','GEMSYS');
+
+Function SbIsFunc(Const W: String): Boolean;
+Var I: Integer;
+Begin
+ SbIsFunc:=False;
+ For I:=1 To SbNFUNC Do If SbFuncNames[I]=W Then Begin SbIsFunc:=True;Exit;End;
+End;
+
+Function SbIsNoArgFunc(Const W: String): Boolean;
+Begin
+ SbIsNoArgFunc:=(W='RND') Or (W='INKEY$') Or (W='ERR') Or (W='ERL')
+  Or (W='FRE') Or (W='GB') Or (W='SYSTAB') Or (W='CONTRL') Or (W='INTIN') Or (W='INTOUT')
+  Or (W='PTSIN') Or (W='PTSOUT');
+End;
+
+Procedure SbParseArgs(Var A: SbTArgs; Var N: Integer);
+Begin
+ N:=0;
+ SbSkipSp;
+ If SbCur<>'(' Then Exit;
+ Inc(SbP);
+ SbSkipSp;
+ If SbCur=')' Then Begin Inc(SbP);Exit;End;
+ Repeat
+  SbSkipSp;
+  If SbCur='#' Then Inc(SbP);
+  Inc(N);
+  If N>5 Then Begin SbFail(2);Exit;End;
+  A[N]:=SbEvalExpr;
+ Until (SbErrCode<>0) Or (Not SbAccept(','));
+ SbExpect(')');
+End;
+
+Function SbArgIsDbl(Q: Integer): Boolean;
+{ vrai si l'argument commencant en Q est une variable de type DEFDBL }
+Var W: String;
+Begin
+ SbArgIsDbl:=False;
+ While (Q<=Length(SbSrc)) And (SbSrc[Q]=' ') Do Inc(Q);
+ If (Q>Length(SbSrc)) Or (Not SbIsAlpha(SbSrc[Q])) Then Exit;
+ W:='';
+ While (Q<=Length(SbSrc)) And SbIsIdCh(SbSrc[Q]) Do Begin W:=W+UpCase(SbSrc[Q]);Inc(Q);End;
+ If (Q<=Length(SbSrc)) And ((SbSrc[Q]='$') Or (SbSrc[Q]='%') Or (SbSrc[Q]='!')) Then Begin W:=W+SbSrc[Q];Inc(Q);End;
+ While (Q<=Length(SbSrc)) And (SbSrc[Q]=' ') Do Inc(Q);
+ If (Q<=Length(SbSrc)) And ((SbSrc[Q]=')') Or (SbSrc[Q]=',')) Then SbArgIsDbl:=(SbVarTypeOf(W)=3);
+End;
+
+Procedure SbSysTabSync;
+Var I: Integer;
+Begin
+ SbVMemWriteW(SbSYS_ADDR,1);
+ For I:=0 To 3 Do SbVMemWriteW(SbSYS_ADDR+12+I*2,Ord(SbWin[I].Open));
+ SbVMemWriteL(SbSYS_ADDR+20,SbGFX_BUF);
+End;
+
+Function SbPeekMode(L: LongInt; Dbl: Boolean): LongInt;
+Begin
+ SbSysTabSync;
+ If SbDefSegV>0 Then SbPeekMode:=SbVMemRead(SbDefSegV+L)
+ Else If Dbl Or ((L>=SbGB_ADDR) And (L<SbGB_ADDR+24)) Then SbPeekMode:=SbVMemReadL(L)
+ Else SbPeekMode:=SbVMemReadW(L);
+End;
+
+Procedure SbPokeMode(L,V: LongInt; Dbl: Boolean);
+Begin
+ If SbDefSegV>0 Then SbVMemWrite(SbDefSegV+L,V And 255)
+ Else If Dbl Then SbVMemWriteL(L,V)
+ Else SbVMemWriteW(L,V And $FFFF);
+End;
+
+Function SbHexStr(L: LongInt; Base: Integer): String;
+Var S: String; U: LongInt;
+Begin
+ If L=0 Then Begin SbHexStr:='0';Exit;End;
+ If (L<0) And (L>=-32768) Then L:=L And $FFFF;
+ S:='';U:=L;
+ If U<0 Then Begin
+  { complement a deux sur 32 bits }
+  U:=U And $7FFFFFFF;
+  While U>0 Do Begin S:=Copy('0123456789ABCDEF',(U Mod Base)+1,1)+S;U:=U Div Base;End;
+  SbHexStr:=S;Exit;
+ End;
+ While U>0 Do Begin S:=Copy('0123456789ABCDEF',(U Mod Base)+1,1)+S;U:=U Div Base;End;
+ SbHexStr:=S;
+End;
+
+Function SbValStr(Const S0: String): Real;
+Var S: String; I,K: Integer; V: Real; C: Integer; H: LongInt;
+Begin
+ S:=SbTrimStr(S0);
+ SbValStr:=0;
+ If S='' Then Exit;
+ If (S[1]='&') And (Length(S)>1) Then Begin
+  H:=0;
+  If UpCase(S[2])='H' Then Begin
+   I:=3;
+   While (I<=Length(S)) And (SbHexVal(S[I])>=0) Do Begin H:=H*16+SbHexVal(S[I]);Inc(I);End;
+  End Else Begin
+   I:=2;If UpCase(S[2])='O' Then I:=3;
+   While (I<=Length(S)) And (S[I]>='0') And (S[I]<='7') Do Begin H:=H*8+Ord(S[I])-48;Inc(I);End;
+  End;
+  SbValStr:=H;Exit;
+ End;
+ I:=1;
+ If (S[I]='-') Or (S[I]='+') Then Inc(I);
+ K:=I;
+ While (K<=Length(S)) And SbIsDigit(S[K]) Do Inc(K);
+ If (K<=Length(S)) And (S[K]='.') Then Begin
+  Inc(K);
+  While (K<=Length(S)) And SbIsDigit(S[K]) Do Inc(K);
+ End;
+ If (K<=Length(S)) And ((UpCase(S[K])='E') Or (UpCase(S[K])='D')) Then Begin
+  If (K<Length(S)) And (SbIsDigit(S[K+1]) Or (((S[K+1]='-') Or (S[K+1]='+')) And
+     (K+1<Length(S)) And SbIsDigit(S[K+2]))) Then Begin
+   S[K]:='E';
+   Inc(K,2);
+   While (K<=Length(S)) And SbIsDigit(S[K]) Do Inc(K);
+  End;
+ End;
+ S:=Copy(S,1,K-1);
+ If (S='') Or (S='-') Or (S='+') Or (S='.') Then Exit;
+ If S[Length(S)]='.' Then S:=S+'0';
+ If (S[1]='.') Then S:='0'+S;
+ If (S[1]='-') And (S[2]='.') Then Insert('0',S,2);
+ Val(S,V,C);
+ If C=0 Then Begin
+  If (V>1.7E38) Or (V<-1.7E38) Then SbFail(6) Else SbValStr:=V;
+ End;
+End;
+
+Var
+ SbKeyQ : String;     { file d'attente du clavier (touches pour INKEY$/INPUT) }
+
+Procedure SbKeyQAdd(K: Integer);
+Begin
+ If Length(SbKeyQ)<60 Then Begin
+  If K>=256 Then SbKeyQ:=SbKeyQ+#0+Chr(K-256) Else SbKeyQ:=SbKeyQ+Chr(K);
+ End;
+End;
+
+Function SbEvalFunc(Const W: String): SbTVal;
+Var A: SbTArgs; N,I,K: Integer; R: SbTVal; X,Y: Real; S,S2: String; L: LongInt; P0: Integer; Dbl0: Boolean;
+    H,Mi,Sc,Cs: Word; Yr,Mo,Dy,Dw: Word; D8: Double;
+    S4: Single;
+ Procedure Need(M: Integer);
+ Begin
+  If N<M Then SbFail(31);
+ End;
+Begin
+ P0:=SbP;
+ Dbl0:=SbArgIsDbl(P0+1);
+ SbParseArgs(A,N);
+ SbMkNum(R,0);
+ If SbErrCode<>0 Then Begin SbEvalFunc:=R;Exit;End;
+ If W='ABS' Then Begin Need(1);R.N:=Abs(SbNumOf(A[1]));End
+ Else If W='ASC' Then Begin
+  Need(1);S:=SbStrOf(A[1]);
+  If S='' Then SbFail(31) Else R.N:=Ord(S[1]);
+ End
+ Else If W='ATN' Then Begin Need(1);R.N:=ArcTan(SbNumOf(A[1]));End
+ Else If (W='CDBL') Or (W='CSNG') Or (W='FLOAT') Then Begin Need(1);R.N:=SbNumOf(A[1]);End
+ Else If W='CHR$' Then Begin
+  Need(1);L:=SbToLong(SbNumOf(A[1]));
+  SbMkStr(R,Chr(L And 255));
+ End
+ Else If W='CINT' Then Begin
+  Need(1);X:=SbNumOf(A[1]);
+  If (X>32767.5) Or (X<-32768.5) Then SbFail(107) Else R.N:=Int(X+0.5*(1-2*Ord(X<0)));
+ End
+ Else If W='COS' Then Begin Need(1);R.N:=Cos(SbNumOf(A[1]));End
+ Else If W='CVI' Then Begin
+  Need(1);S:=SbStrOf(A[1]);
+  If Length(S)<2 Then SbFail(31)
+  Else Begin
+   L:=Ord(S[1])+Ord(S[2])*256;
+   If L>32767 Then L:=L-65536;
+   R.N:=L;
+  End;
+ End
+ Else If W='CVS' Then Begin
+  Need(1);S:=SbStrOf(A[1]);
+  If Length(S)<4 Then SbFail(31)
+  Else Begin
+   Move(S[1],S4,4);
+   R.N:=S4;
+  End;
+ End
+ Else If W='CVD' Then Begin
+  Need(1);S:=SbStrOf(A[1]);
+  If Length(S)<8 Then SbFail(31)
+  Else Begin Move(S[1],D8,SizeOf(D8));R.N:=D8;End;
+ End
+ Else If W='EOF' Then Begin
+  Need(1);L:=SbToLong(SbNumOf(A[1]));
+  If (L<1) Or (L>15) Or (Not SbFT[L].Used) Then SbFail(52)
+  Else Begin
+   If SbFT[L].Mode='R' Then
+    R.N:=-Ord(LongInt(SbFT[L].Rec)*SbFT[L].RecLen>=SbFSize(L))
+   Else Begin
+    R.N:=-Ord(SbFEof(L));
+   End;
+  End;
+ End
+ Else If W='EXP' Then Begin
+  Need(1);X:=SbNumOf(A[1]);
+  If X>88 Then SbFail(6) Else If X<-88 Then R.N:=0 Else R.N:=Exp(X);
+ End
+ Else If W='FIX' Then Begin Need(1);R.N:=Int(SbNumOf(A[1]));End
+ Else If W='FRE' Then Begin
+  R.N:=400000-SbLCnt*40;
+  If SbBufGfx Then R.N:=R.N-32000;
+ End
+ Else If W='HEX$' Then Begin Need(1);SbMkStr(R,SbHexStr(SbToLong(SbNumOf(A[1])),16));End
+ Else If W='OCT$' Then Begin Need(1);SbMkStr(R,SbHexStr(SbToLong(SbNumOf(A[1])),8));End
+ Else If W='GB' Then R.N:=SbGB_ADDR
+ Else If W='SYSTAB' Then R.N:=SbSYS_ADDR
+ Else If W='CONTRL' Then R.N:=SbVDI_CONTRL
+ Else If W='INTIN' Then R.N:=SbVDI_INTIN
+ Else If W='INTOUT' Then R.N:=SbVDI_INTOUT
+ Else If W='PTSIN' Then R.N:=SbVDI_PTSIN
+ Else If W='PTSOUT' Then R.N:=SbVDI_PTSOUT
+ Else If W='VDISYS' Then Begin SbBasicVdisys;R.N:=0;End
+ Else If W='GEMSYS' Then Begin
+  Need(1);SbBasicGemsys(SbToLong(SbNumOf(A[1])));R.N:=0;
+ End
+ Else If W='LPOS' Then R.N:=0
+ Else If W='INP' Then Begin
+  Need(1);L:=SbToLong(SbNumOf(A[1]));
+  If L<0 Then Begin If SbKeyPressed Or (SbKeyQ<>'') Then R.N:=-1 Else R.N:=0;End
+  Else If L=2 Then Begin
+   I:=Ord(SbReadKey);If I=0 Then I:=Ord(SbReadKey);
+   R.N:=I;
+  End Else R.N:=0;
+ End
+ Else If W='INKEY$' Then Begin
+  S:='';
+  While SbKeyPressed And (Length(SbKeyQ)<4) Do Begin
+   I:=Ord(SbReadKey);
+   If I=0 Then SbKeyQAdd(256+Ord(SbReadKey)) Else SbKeyQAdd(I);
+  End;
+  If SbKeyQ<>'' Then Begin
+   If (SbKeyQ[1]=#0) And (Length(SbKeyQ)>1) Then Begin S:=Copy(SbKeyQ,1,2);Delete(SbKeyQ,1,2);End
+   Else Begin S:=SbKeyQ[1];Delete(SbKeyQ,1,1);End;
+  End;
+  SbMkStr(R,S);
+ End
+ Else If W='INPUT$' Then Begin
+  Need(1);L:=SbToLong(SbNumOf(A[1]));S:='';
+  If (N>=2) And (SbToLong(SbNumOf(A[2]))>=1) Then Begin
+   K:=SbToLong(SbNumOf(A[2]));
+   If (K<=15) And SbFT[K].Used And (SbFT[K].Mode<>'R') Then
+    While (L>0) And (Not SbFEof(K)) Do Begin
+     I:=SbFGetCh(K);If I>=0 Then S:=S+Chr(I);L:=L-1;
+    End;
+  End Else Begin
+   While Length(S)<L Do Begin
+    If SbKeyPressed Then Begin
+     I:=Ord(SbReadKey);If I=0 Then I:=Ord(SbReadKey);
+     If (I=3) Or (I=7) Then Begin SbBreakReq:=True;L:=Length(S);End
+     Else S:=S+Chr(I And 255);
+    End Else If Unwinding Then L:=Length(S) Else SbDelay(5);
+   End;
+  End;
+  SbMkStr(R,S);
+ End
+ Else If W='INSTR' Then Begin
+  Need(2);
+  If A[1].IsStr Then Begin
+   S:=SbStrOf(A[1]);S2:=SbStrOf(A[2]);K:=1;
+  End Else Begin
+   Need(3);K:=SbToLong(SbNumOf(A[1]));S:=SbStrOf(A[2]);S2:=SbStrOf(A[3]);
+  End;
+  If (K<1) Or (K>255) Then SbFail(31)
+  Else Begin
+   If K>Length(S) Then R.N:=0
+   Else Begin
+    I:=Pos(S2,Copy(S,K,255));
+    If I=0 Then R.N:=0 Else R.N:=I+K-1;
+    If S2='' Then R.N:=0;
+   End;
+  End;
+ End
+ Else If W='INT' Then Begin
+  Need(1);X:=SbNumOf(A[1]);Y:=Int(X);
+  If (X<0) And (Y<>X) Then Y:=Y-1;
+  R.N:=Y;
+ End
+ Else If W='LEFT$' Then Begin
+  Need(2);S:=SbStrOf(A[1]);L:=SbToLong(SbNumOf(A[2]));
+  If L<0 Then SbFail(31) Else SbMkStr(R,Copy(S,1,L));
+ End
+ Else If W='RIGHT$' Then Begin
+  Need(2);S:=SbStrOf(A[1]);L:=SbToLong(SbNumOf(A[2]));
+  If L<0 Then SbFail(31)
+  Else If L>=Length(S) Then SbMkStr(R,S)
+  Else SbMkStr(R,Copy(S,Length(S)-L+1,L));
+ End
+ Else If W='MID$' Then Begin
+  Need(2);S:=SbStrOf(A[1]);L:=SbToLong(SbNumOf(A[2]));
+  If L<1 Then SbFail(31)
+  Else If N>=3 Then Begin
+   K:=SbToLong(SbNumOf(A[3]));
+   If K<0 Then SbFail(31) Else SbMkStr(R,Copy(S,L,K));
+  End Else SbMkStr(R,Copy(S,L,255));
+ End
+ Else If W='LEN' Then Begin Need(1);R.N:=Length(SbStrOf(A[1]));End
+ Else If (W='LOC') Or (W='LOF') Then Begin
+  Need(1);L:=SbToLong(SbNumOf(A[1]));
+  If (L<1) Or (L>15) Or (Not SbFT[L].Used) Then SbFail(52)
+  Else If W='LOF' Then Begin
+   R.N:=SbFSize(L);
+  End Else Begin
+   If SbFT[L].Mode='R' Then R.N:=SbFT[L].Rec Else R.N:=SbFPos(L);
+  End;
+ End
+ Else If W='LOG' Then Begin
+  Need(1);X:=SbNumOf(A[1]);
+  If X<=0 Then SbFail(31) Else R.N:=Ln(X);
+ End
+ Else If W='LOG10' Then Begin
+  Need(1);X:=SbNumOf(A[1]);
+  If X<=0 Then SbFail(31) Else R.N:=Ln(X)/Ln(10);
+ End
+ Else If W='MKI$' Then Begin
+  Need(1);L:=SbToLong(SbNumOf(A[1]));
+  If (L>32767) Or (L<-32768) Then SbFail(107)
+  Else Begin L:=L And $FFFF;SbMkStr(R,Chr(L And 255)+Chr(L Shr 8));End;
+ End
+ Else If W='MKS$' Then Begin
+  Need(1);
+  X:=SbNumOf(A[1]);If X>3.0E38 Then X:=3.0E38;If X<-3.0E38 Then X:=-3.0E38;S4:=X;
+  S[0]:=#4;Move(S4,S[1],4);SbMkStr(R,S);
+ End
+ Else If W='MKD$' Then Begin
+  Need(1);D8:=SbNumOf(A[1]);
+  S[0]:=#8;FillChar(S[1],8,0);Move(D8,S[1],SizeOf(D8));SbMkStr(R,S);
+ End
+ Else If W='PEEK' Then Begin
+  Need(1);L:=SbToLong(SbNumOf(A[1]));
+  R.N:=SbPeekMode(L,Dbl0);
+ End
+ Else If W='POS' Then R.N:=SbOCX
+ Else If W='RND' Then Begin
+  If N>=1 Then Begin
+   X:=SbNumOf(A[1]);
+   If X<0 Then Begin RandSeed:=Round(-X*1000)+12345;SbRndLast:=Random;End
+   Else If X>0 Then SbRndLast:=Random;
+  End Else SbRndLast:=Random;
+  R.N:=SbRndLast;
+ End
+ Else If W='SGN' Then Begin
+  Need(1);X:=SbNumOf(A[1]);
+  If X>0 Then R.N:=1 Else If X<0 Then R.N:=-1 Else R.N:=0;
+ End
+ Else If W='SIN' Then Begin Need(1);R.N:=Sin(SbNumOf(A[1]));End
+ Else If W='SPACE$' Then Begin
+  Need(1);L:=SbToLong(SbNumOf(A[1]));
+  If (L<0) Or (L>255) Then SbFail(31) Else Begin S:='';For I:=1 To L Do S:=S+' ';SbMkStr(R,S);End;
+ End
+ Else If W='SPC' Then Begin
+  Need(1);L:=SbToLong(SbNumOf(A[1]));
+  If (L<0) Or (L>255) Then SbFail(31) Else Begin S:='';For I:=1 To L Do S:=S+' ';SbMkStr(R,S);End;
+ End
+ Else If W='TAB' Then Begin
+  Need(1);L:=SbToLong(SbNumOf(A[1]));
+  S:='';
+  For I:=SbOCX+1 To L-1 Do S:=S+' ';
+  SbMkStr(R,S);
+ End
+ Else If W='SQR' Then Begin
+  Need(1);X:=SbNumOf(A[1]);
+  If X<0 Then SbFail(31) Else R.N:=Sqrt(X);
+ End
+ Else If W='STR$' Then Begin
+  Need(1);X:=SbNumOf(A[1]);S:=SbNumStr(X);
+  If X>=0 Then S:=' '+S;
+  SbMkStr(R,S);
+ End
+ Else If W='STRING$' Then Begin
+  Need(2);L:=SbToLong(SbNumOf(A[1]));
+  If A[2].IsStr Then Begin
+   S:=SbStrOf(A[2]);
+   If S='' Then SbFail(31) Else S2:=S[1];
+  End Else Begin
+   K:=SbToLong(SbNumOf(A[2]));
+   S2:=Chr(K And 255);
+  End;
+  If (L<0) Or (L>255) Then SbFail(31)
+  Else Begin S:='';For I:=1 To L Do S:=S+S2;SbMkStr(R,S);End;
+ End
+ Else If W='TAN' Then Begin
+  Need(1);X:=SbNumOf(A[1]);
+  If Abs(Cos(X))<1E-12 Then SbFail(6) Else R.N:=Sin(X)/Cos(X);
+ End
+ Else If W='VAL' Then Begin Need(1);R.N:=SbValStr(SbStrOf(A[1]));End
+ Else If W='VARPTR' Then R.N:=$1000+SbHashOf(SbIntStr(N))
+ Else If W='ERR' Then R.N:=SbErrNum
+ Else If W='ERL' Then R.N:=SbErrLNum
+ Else If W='TIMER' Then Begin
+  SbGetTime(H,Mi,Sc,Cs);
+  R.N:=(LongInt(H)*60+Mi)*60+Sc+Cs/100;
+ End
+ Else If W='DATE$' Then Begin
+  SbGetDate(Yr,Mo,Dy,Dw);
+  S:=SbIntStr(Mo);If Length(S)<2 Then S:='0'+S;
+  S2:=SbIntStr(Dy);If Length(S2)<2 Then S2:='0'+S2;
+  SbMkStr(R,S+'-'+S2+'-'+SbIntStr(Yr));
+ End
+ Else If W='TIME$' Then Begin
+  SbGetTime(H,Mi,Sc,Cs);
+  S:=SbIntStr(H);If Length(S)<2 Then S:='0'+S;
+  SbMkStr(R,S);
+  S:=SbIntStr(Mi);If Length(S)<2 Then S:='0'+S;
+  R.S:=R.S+':'+S;
+  S:=SbIntStr(Sc);If Length(S)<2 Then S:='0'+S;
+  R.S:=R.S+':'+S;
+ End
+ Else SbFail(2);
+ SbEvalFunc:=R;
+End;
+
+{ ---------------------- operateurs ------------------------------------ }
+
+Function SbPowerOf(X,Y: Real): Real;
+Var I,N: Integer; R: Real;
+Begin
+ SbPowerOf:=0;
+ If Y=0 Then Begin SbPowerOf:=1;Exit;End;
+ If X=0 Then Begin
+  If Y<0 Then SbFail(11) Else SbPowerOf:=0;
+  Exit;
+ End;
+ If (Y=Int(Y)) And (Abs(Y)<=64) Then Begin
+  N:=Abs(Round(Y));R:=1;
+  For I:=1 To N Do Begin
+   If Abs(R)>1E30 Then Begin SbFail(6);Exit;End;
+   R:=R*X;
+  End;
+  If Y<0 Then Begin
+   If R=0 Then SbFail(11) Else SbPowerOf:=1/R;
+  End Else SbPowerOf:=R;
+  Exit;
+ End;
+ If X<0 Then Begin SbFail(31);Exit;End;
+ If Y*Ln(X)>87 Then Begin SbFail(6);Exit;End;
+ If Y*Ln(X)<-87 Then Begin SbPowerOf:=0;Exit;End;
+ SbPowerOf:=Exp(Y*Ln(X));
+End;
+
+Function SbCompare(Var A,B: SbTVal): Integer;
+Begin
+ SbCompare:=0;
+ If A.IsStr<>B.IsStr Then Begin SbFail(13);Exit;End;
+ If A.IsStr Then Begin
+  If A.S<B.S Then SbCompare:=-1 Else If A.S>B.S Then SbCompare:=1;
+ End Else Begin
+  If A.N<B.N Then SbCompare:=-1 Else If A.N>B.N Then SbCompare:=1;
+ End;
+End;
+
+Function SbEvalPrimary: SbTVal;
+Var R,V: SbTVal; W: String; S0,I,N,K: Integer; Q: SbPVar; Ix: SbTIdx; Flat: LongInt;
+    St: String; Sp: Integer; F: Integer; Saved: Array[1..4] Of SbTVal; PV: Array[1..4] Of SbPVar;
+    Args: SbTArgs; NA: Integer; Stop: Boolean;
+Begin
+ SbMkNum(R,0);
+ SbSkipSp;
+ If SbErrCode<>0 Then Begin SbEvalPrimary:=R;Exit;End;
+ If SbIsDigit(SbCur) Or (SbCur='.') Or (SbCur='&') Then Begin
+  SbMkNum(R,SbReadNumber);
+ End Else If SbCur='"' Then Begin
+  Inc(SbP);
+  St:='';
+  While (SbP<=Length(SbSrc)) And (SbSrc[SbP]<>'"') Do Begin St:=St+SbSrc[SbP];Inc(SbP);End;
+  If SbP<=Length(SbSrc) Then Inc(SbP);
+  SbMkStr(R,St);
+ End Else If SbCur='(' Then Begin
+  Inc(SbP);
+  R:=SbEvalExpr;
+  SbExpect(')');
+ End Else If SbIsAlpha(SbCur) Then Begin
+  S0:=SbP;
+  W:=SbReadWord;
+  SbSkipSp;
+  If (Copy(W,1,2)='FN') And (SbFindFn(W)>0) Then Begin
+   F:=SbFindFn(W);
+   NA:=0;
+   SbParseArgs(Args,NA);
+   If NA<>SbFnNPar[F] Then Begin SbFail(31);SbEvalPrimary:=R;Exit;End;
+   For I:=1 To NA Do Begin
+    PV[I]:=SbFindVar(SbFnPar[F,I],True);
+    Saved[I]:=SbGetVarVal(PV[I],0);
+   End;
+   For I:=1 To NA Do If PV[I]^.Typ=2 Then Begin
+     If Not Args[I].IsStr Then SbFail(13) Else SbSetVarVal(PV[I],0,Args[I]);
+    End Else Begin
+     If Args[I].IsStr Then SbFail(13) Else SbSetVarVal(PV[I],0,Args[I]);
+    End;
+   St:=SbSrc;Sp:=SbP;
+   SbSrc:=SbFnBody[F]^;SbP:=1;
+   R:=SbEvalExpr;
+   SbSrc:=St;SbP:=Sp;
+   For I:=1 To NA Do SbSetVarVal(PV[I],0,Saved[I]);
+  End Else If (Copy(W,1,2)='FN') And (Length(W)>2) And (SbFindFn(W)=0) And (Not SbIsFunc(W))
+     And (Not SbIsNoArgFunc(W)) And (W[3]<>'$') And (W[3]<>'%') And (W[3]<>'!') Then Begin
+   SbFail(18);
+  End Else If (SbCur='(') And SbIsFunc(W) Then Begin
+   R:=SbEvalFunc(W);
+  End Else If (SbCur<>'(') And SbIsNoArgFunc(W) Then Begin
+   R:=SbEvalFunc(W);
+  End Else Begin
+   Q:=SbFindVar(W,True);
+   If SbCur='(' Then Begin
+    Inc(SbP);N:=0;
+    Repeat
+     Inc(N);
+     If N>8 Then Begin SbFail(9);Stop:=True;End Else Begin
+      V:=SbEvalExpr;
+      Ix[N]:=SbToLong(SbNumOf(V));
+     End;
+    Until (SbErrCode<>0) Or (Not SbAccept(','));
+    SbExpect(')');
+    If SbErrCode=0 Then Begin
+     Flat:=SbElemIdx(Q,Ix,N);
+     If SbErrCode=0 Then R:=SbGetVarVal(Q,Flat);
+    End;
+   End Else Begin
+    If Q^.IsArr Then SbFail(13) Else R:=SbGetVarVal(Q,0);
+   End;
+  End;
+ End Else Begin
+  If (SbP>Length(SbSrc)) Or (SbCur=':') Or (SbCur=')') Or (SbCur=',') Or (SbCur=';') Or (SbCur='''')
+   Then SbFail(22) Else SbFail(2);
+ End;
+ SbEvalPrimary:=R;
+End;
+
+Function SbLogOp(L: Integer; Var A,B: SbTVal): SbTVal;
+Var R: SbTVal; X,Y: LongInt;
+Begin
+ SbMkNum(R,0);
+ X:=SbToLong(SbNumOf(A));Y:=SbToLong(SbNumOf(B));
+ Case L Of
+  1: R.N:=Not (X Xor Y);
+  2: R.N:=(Not X) Or Y;
+  3: R.N:=X Xor Y;
+  4: R.N:=X Or Y;
+  5: R.N:=X And Y;
+ End;
+ SbLogOp:=R;
+End;
+
+Function SbEvalLevel(L: Integer): SbTVal;
+Var A,B: SbTVal; S: Integer; W: String; Done: Boolean; Op: Integer; C,C2: Char;
+    X,Y: Real; LX,LY: LongInt; T: String;
+Begin
+ SbMkNum(A,0);
+ If SbErrCode<>0 Then Begin SbEvalLevel:=A;Exit;End;
+ Case L Of
+  1..5: Begin
+    A:=SbEvalLevel(L+1);
+    Done:=False;
+    Repeat
+     S:=SbP;W:=SbReadWord;
+     If ((L=1) And (W='EQV')) Or ((L=2) And (W='IMP')) Or ((L=3) And (W='XOR'))
+        Or ((L=4) And (W='OR')) Or ((L=5) And (W='AND')) Then Begin
+      B:=SbEvalLevel(L+1);
+      A:=SbLogOp(L,A,B);
+     End Else Begin SbP:=S;Done:=True;End;
+    Until Done Or (SbErrCode<>0);
+   End;
+  6: Begin
+    S:=SbP;W:=SbReadWord;
+    If W='NOT' Then Begin
+     A:=SbEvalLevel(6);
+     LX:=SbToLong(SbNumOf(A));
+     SbMkNum(A,Not LX);
+    End Else Begin SbP:=S;A:=SbEvalLevel(7);End;
+   End;
+  7: Begin
+    A:=SbEvalLevel(8);
+    Done:=False;
+    Repeat
+     SbSkipSp;C:=SbCur;Op:=0;
+     If (C='=') Or (C='<') Or (C='>') Then Begin
+      C2:=#0;
+      If SbP<Length(SbSrc) Then C2:=SbSrc[SbP+1];
+      If C='=' Then Begin
+       If C2='<' Then Begin Op:=4;Inc(SbP,2);End
+       Else If C2='>' Then Begin Op:=5;Inc(SbP,2);End
+       Else Begin Op:=1;Inc(SbP);End;
+      End Else If C='<' Then Begin
+       If C2='>' Then Begin Op:=2;Inc(SbP,2);End
+       Else If C2='=' Then Begin Op:=4;Inc(SbP,2);End
+       Else Begin Op:=3;Inc(SbP);End;
+      End Else Begin
+       If C2='<' Then Begin Op:=2;Inc(SbP,2);End
+       Else If C2='=' Then Begin Op:=5;Inc(SbP,2);End
+       Else Begin Op:=6;Inc(SbP);End;
+      End;
+     End;
+     If Op=0 Then Done:=True
+     Else Begin
+      B:=SbEvalLevel(8);
+      LX:=SbCompare(A,B);
+      Case Op Of
+       1: X:=-Ord(LX=0);
+       2: X:=-Ord(LX<>0);
+       3: X:=-Ord(LX<0);
+       4: X:=-Ord(LX<=0);
+       5: X:=-Ord(LX>=0);
+      Else X:=-Ord(LX>0);
+      End;
+      SbMkNum(A,X);
+     End;
+    Until Done Or (SbErrCode<>0);
+   End;
+  8: Begin
+    A:=SbEvalLevel(9);
+    Done:=False;
+    Repeat
+     SbSkipSp;C:=SbCur;
+     If (C='+') Or (C='-') Then Begin
+      Inc(SbP);
+      B:=SbEvalLevel(9);
+      If C='+' Then Begin
+       If A.IsStr And B.IsStr Then Begin
+        If Length(A.S)+Length(B.S)>255 Then Begin SbFail(15);T:=A.S;End
+        Else T:=A.S+B.S;
+        SbMkStr(A,T);
+       End Else Begin
+        X:=SbNumOf(A)+SbNumOf(B);
+        SbMkNum(A,X);
+       End;
+      End Else Begin
+       X:=SbNumOf(A)-SbNumOf(B);
+       SbMkNum(A,X);
+      End;
+     End Else Done:=True;
+    Until Done Or (SbErrCode<>0);
+   End;
+  9: Begin
+    A:=SbEvalLevel(10);
+    Done:=False;
+    Repeat
+     S:=SbP;W:=SbReadWord;
+     If W='MOD' Then Begin
+      B:=SbEvalLevel(10);
+      LX:=SbToLong(SbNumOf(A));LY:=SbToLong(SbNumOf(B));
+      If SbErrCode=0 Then Begin
+       If LY=0 Then SbFail(11) Else SbMkNum(A,LX Mod LY);
+      End;
+     End Else Begin SbP:=S;Done:=True;End;
+    Until Done Or (SbErrCode<>0);
+   End;
+  10: Begin
+    A:=SbEvalLevel(11);
+    Done:=False;
+    Repeat
+     SbSkipSp;C:=SbCur;
+     If (C='*') Or (C='/') Or (C='\') Then Begin
+      Inc(SbP);
+      B:=SbEvalLevel(11);
+      X:=SbNumOf(A);Y:=SbNumOf(B);
+      If SbErrCode=0 Then Begin
+       If C='*' Then Begin
+        If (Abs(X)>1) And (Abs(Y)>1) And (Ln(Abs(X))+Ln(Abs(Y))>87) Then SbFail(6)
+        Else SbMkNum(A,X*Y);
+       End Else If Y=0 Then SbFail(11)
+       Else If C='/' Then SbMkNum(A,X/Y)
+       Else Begin
+        LX:=SbToLong(X);LY:=SbToLong(Y);
+        If LY=0 Then SbFail(11) Else SbMkNum(A,LX Div LY);
+       End;
+      End;
+     End Else Done:=True;
+    Until Done Or (SbErrCode<>0);
+   End;
+  11: Begin
+    SbSkipSp;
+    If SbCur='-' Then Begin
+     Inc(SbP);A:=SbEvalLevel(11);X:=-SbNumOf(A);SbMkNum(A,X);
+    End Else If SbCur='+' Then Begin
+     Inc(SbP);A:=SbEvalLevel(11);
+    End Else A:=SbEvalLevel(12);
+   End;
+  12: Begin
+    A:=SbEvalLevel(13);
+    Done:=False;
+    Repeat
+     SbSkipSp;
+     If SbCur='^' Then Begin
+      Inc(SbP);
+      B:=SbEvalLevel(11);
+      X:=SbPowerOf(SbNumOf(A),SbNumOf(B));
+      SbMkNum(A,X);
+     End Else Done:=True;
+    Until Done Or (SbErrCode<>0);
+   End;
+ Else
+  A:=SbEvalPrimary;
+ End;
+ SbEvalLevel:=A;
+End;
+
+Function SbEvalExpr: SbTVal;
+Begin
+ SbEvalExpr:=SbEvalLevel(1);
+End;
+
+{ ====================================================================== }
+{                  INTERPRETEUR : ETAT D'EXECUTION                       }
+{ ====================================================================== }
+
+Const
+ SbNRES = 189;
+ SbReserved : Array[1..SbNRES] Of String[9] = (
+  'ABS','ALL','AND','AS','ASC','ATN','AUTO','BASE','BLOAD','BREAK','BSAVE','CALL',
+  'CDBL','CHAIN','CHR$','CINT','CIRCLE','CLEAR','CLEARW','CLOSE','CLOSEW','COLOR',
+  'COMMON','CONT','CONTRL','COS','CSNG','CVD','CVI','CVS','DATA','DEF','DEFDBL',
+  'DEFINT','DEFSEG','DEFSNG','DEFSTR','DELETE','DIM','DIR','DO','EDIT','ELLIPSE',
+  'ELSE','END','EOF','ERA','ERASE','ERL','ERR','ERROR','EQV','EXP','FIELD',
+  'FILL','FIX','FLOAT','FN','FOLLOW','FOR','FRE','FULLW','GB','GEMSYS','GET','GO',
+  'GOSUB','GOTO','GOTOXY','HEX$','IF','IMP','INKEY$','INP','INPUT','INPUT$','INSTR',
+  'INT','INTIN','INTOUT','KILL','LEFT$','LEN','LET','LINE','LINEF','LIST','LLIST',
+  'LOAD','LOC','LOF','LOG','LOG10','LPOS','LPRINT','LSET','MERGE','MID$','MKD$',
+  'MKI$','MKS$','MOD','NAME','NEW','NEXT','NOT','OCT$','OLD','ON','OPEN','OPENW',
+  'OPTION','OR','OUT','PCIRCLE','PEEK','PELLIPSE','POKE','POS','PRINT','PTSIN',
+  'PTSOUT','PUT','QUIT','RANDOMIZE','READ','REM','RENUM','REPLACE','RESET','RESTORE',
+  'RESUME','RETURN','RIGHT$','RND','RSET','RUN','SAVE','SEG','SGN','SIN','SOUND',
+  'SPACE$','SPC','SQR','STEP','STOP','STR$','STRING$','SWAP','SYSDBG','SYSTAB',
+  'SYSTEM','TAB','TAN','THEN','TO','TRACE','TROFF','TRON','UNBREAK','UNFOLLOW',
+  'UNTRACE','USING','VAL','VARPTR','VDISYS','WAIT','WAVE','WEND','WHILE','WIDTH',
+  'WRITE','XOR','TO','THEN','ELSE','ERASE',
+  'DIM','DEF','FN','ALL','AS','BASE','LINE','USING','STEP','SEG','DO');
+
+Type
+ SbTForRec = Record V: SbPVar; Lim,Stp: Real; Ln,Ps: Integer; End;
+ SbTPos    = Record Ln,Ps: Integer; End;
+
+Var
+ SbPrnWidth     : Integer;
+ SbPCLine,SbPCPos  : Integer;     { position d'execution (ligne 0 = direct) }
+ SbJumpF         : Boolean;
+ SbJLine,SbJPos    : Integer;
+ SbEndF          : Boolean;
+ SbRunning       : Boolean;
+ SbStmtStart     : Integer;
+ SbResLine,SbResPos: Integer;     { reprise pour CONT }
+ SbFS            : Array[1..32] Of SbTForRec;
+ SbFSP           : Integer;
+ SbGS            : Array[1..64] Of SbTPos;
+ SbGSP           : Integer;
+ SbWS            : Array[1..32] Of SbTPos;
+ SbWSP           : Integer;
+ SbDatLine,SbDatScan,SbDatPos : Integer;
+ SbOnErrLine,SbOnErrPos : Integer;
+ SbErrStmtLn,SbErrStmtPos : Integer;
+ SbStmtCount     : LongInt;
+ SbStepMode,SbTronOn,SbTraceOn : Boolean;
+ SbTrLo,SbTrHi     : LongInt;
+ SbQuitReq,SbEditReq : Boolean;
+ SbAutoOn        : Boolean;
+ SbAutoNum,SbAutoStep : LongInt;
+ SbLastRunMsg    : String;
+ SbPrnOpen       : Boolean;
+ SbPrnCol        : Integer;
+ SbChainKeep     : Array[1..20] Of String[34];
+ SbChainKeepN    : Integer;
+
+Const
+ SbMAXLAB = 300;
+Var
+ SbLabName : Array[1..SbMAXLAB] Of String[32];
+ SbLabLine,SbLabPos : Array[1..SbMAXLAB] Of Integer;
+ SbLabN    : Integer;
+
+{ ------- crochets vers l'interface (definis plus loin) ------------------ }
+Procedure SbRunPoll; Forward;
+Procedure SbStepWait(Ln: Integer; Pre: Char); Forward;
+Procedure SbShowRunError(Ln: Integer); Forward;
+Procedure SbRunFrom(Ln,Ps: Integer); Forward;
+Procedure SbExecDirect(Const S: String); Forward;
+Procedure SbEmuCallAddr(Addr: LongInt; N: Integer; Var Args: SbTArgs); Forward;
+Function SbEmuRunPRG(Const Name: String): Boolean; Forward;
+
+Function SbIsReserved(Const W: String): Boolean;
+Var I: Integer;
+Begin
+ SbIsReserved:=False;
+ For I:=1 To SbNRES Do If SbReserved[I]=W Then Begin SbIsReserved:=True;Exit;End;
+End;
+
+Procedure SbBuildLabels;
+Var I,Q: Integer; T,W: String;
+Begin
+ SbLabN:=0;
+ For I:=1 To SbLCnt Do Begin
+  T:=SbLTxt[I]^;Q:=1;
+  While (Q<=Length(T)) And (T[Q]=' ') Do Inc(Q);
+  W:='';
+  While (Q<=Length(T)) And SbIsIdCh(T[Q]) Do Begin W:=W+UpCase(T[Q]);Inc(Q);End;
+  If (W<>'') And SbIsAlpha(W[1]) And (Q<=Length(T)) And (T[Q]=':') And
+     (Not SbIsReserved(W)) And (SbLabN<SbMAXLAB) Then Begin
+   Inc(SbLabN);SbLabName[SbLabN]:=W;SbLabLine[SbLabN]:=I;SbLabPos[SbLabN]:=Q+1;
+  End;
+ End;
+ SbLabDirty:=False;
+End;
+
+Function SbFindLabel(Const W: String): Integer;
+Var I: Integer;
+Begin
+ If SbLabDirty Then SbBuildLabels;
+ SbFindLabel:=0;
+ For I:=1 To SbLabN Do If SbLabName[I]=W Then SbFindLabel:=I;
+End;
+
+{ Lit une cible de saut : numero de ligne ou etiquette }
+Function SbParseTarget(Var Ln,Ps: Integer): Boolean;
+Var W: String; N: Real; I: Integer;
+Begin
+ SbParseTarget:=False;
+ SbSkipSp;
+ If SbIsDigit(SbCur) Then Begin
+  N:=SbReadNumber;
+  I:=SbLineIdxExact(Round(N));
+  If I=0 Then Begin SbFail(8);Exit;End;
+  Ln:=I;Ps:=1;SbParseTarget:=True;
+ End Else If SbIsAlpha(SbCur) Then Begin
+  W:=SbReadWord;
+  I:=SbFindLabel(W);
+  If I=0 Then Begin SbFail(8);Exit;End;
+  Ln:=SbLabLine[I];Ps:=SbLabPos[I];SbParseTarget:=True;
+ End Else SbFail(2);
+End;
+
+Procedure SbSkipToStmtEnd;
+Var Q: Boolean;
+Begin
+ Q:=False;
+ While SbP<=Length(SbSrc) Do Begin
+  If SbSrc[SbP]='"' Then Q:=Not Q
+  Else If (Not Q) And (SbSrc[SbP]=':') Then Exit;
+  Inc(SbP);
+ End;
+End;
+
+{ position apres l'instruction commencant en S (jusqu'a ':' hors guillemets) }
+Function SbStmtEndPos(Const T: String; S: Integer): Integer;
+Var Q: Boolean;
+Begin
+ Q:=False;
+ While S<=Length(T) Do Begin
+  If T[S]='"' Then Q:=Not Q
+  Else If (Not Q) And (T[S]=':') Then Begin SbStmtEndPos:=S;Exit;End;
+  Inc(S);
+ End;
+ SbStmtEndPos:=S;
+End;
+
+{ ------------------------ sortie PRINT --------------------------------- }
+
+Function SbPrCol(Dest: Integer): Integer;
+Begin
+ If Dest=0 Then SbPrCol:=SbOCX
+ Else If Dest>0 Then SbPrCol:=SbFT[Dest].Col
+ Else SbPrCol:=SbPrnCol;
+End;
+
+Procedure SbPrStr(Dest: Integer; Const S: String);
+Var I: Integer;
+Begin
+ If Dest=0 Then Begin SbOutStr(S);Exit;End;
+ If Dest>0 Then Begin
+  SbFPutS(Dest,S);
+  For I:=1 To Length(S) Do If S[I]=#10 Then SbFT[Dest].Col:=0 Else Inc(SbFT[Dest].Col);
+  Exit;
+ End;
+ { LPRINT : l'imprimante de l'emulateur (C:\IMPRIM.TXT) }
+ SbPrnOpen:=True;
+ For I:=1 To Length(S) Do PrnOut(Ord(S[I]));
+ SbPrnCol:=SbPrnCol+Length(S);
+End;
+
+Procedure SbPrNL(Dest: Integer);
+Begin
+ If Dest=0 Then Begin SbOutNewLine;Exit;End;
+ If Dest>0 Then Begin
+  SbFPutS(Dest,#13#10);
+  SbFT[Dest].Col:=0;
+  Exit;
+ End;
+ PrnOut(13);PrnOut(10);
+ SbPrnCol:=0;
+End;
+Function SbUsingFormat(Const Fmt: String; Var V: SbTVal; Var FP: Integer): String;
+{ formate un element selon le gabarit Fmt a partir de FP ; litteraux copies }
+Var R: String; C: Char; I,Pre,Dcm,W: Integer; Pt,Comma,Plus,Trail: Boolean; S: String;
+    X: Real; Wrapped: Boolean;
+Begin
+ R:='';Wrapped:=False;
+ While (FP<=Length(Fmt)) Or (Not Wrapped) Do Begin
+  If FP>Length(Fmt) Then Begin FP:=1;Wrapped:=True;End;
+  C:=Fmt[FP];
+  If (C='!') Or (C='&') Or (C='\') Or (C='#') Or ((C='+') And (FP<Length(Fmt)) And
+     ((Fmt[FP+1]='#') Or (Fmt[FP+1]='.'))) Or (C='.') Then Begin
+   If C='!' Then Begin
+    Inc(FP);S:=SbStrOf(V);If S='' Then S:=' ';
+    SbUsingFormat:=R+S[1];Exit;
+   End;
+   If C='&' Then Begin Inc(FP);SbUsingFormat:=R+SbStrOf(V);Exit;End;
+   If C='\' Then Begin
+    W:=1;Inc(FP);
+    While (FP<=Length(Fmt)) And (Fmt[FP]<>'\') Do Begin Inc(W);Inc(FP);End;
+    Inc(FP);Inc(W);
+    S:=SbStrOf(V);
+    While Length(S)<W Do S:=S+' ';
+    SbUsingFormat:=R+Copy(S,1,W);Exit;
+   End;
+   { champ numerique }
+   Plus:=False;Pre:=0;Dcm:=0;Pt:=False;Comma:=False;Trail:=False;
+   If C='+' Then Begin Plus:=True;Inc(FP);End;
+   While (FP<=Length(Fmt)) And ((Fmt[FP]='#') Or (Fmt[FP]=',') Or ((Fmt[FP]='.') And Not Pt)) Do Begin
+    If Fmt[FP]='.' Then Pt:=True
+    Else If Fmt[FP]=',' Then Comma:=True
+    Else If Pt Then Inc(Dcm) Else Inc(Pre);
+    Inc(FP);
+   End;
+   If (FP<=Length(Fmt)) And (Fmt[FP]='-') Then Begin Trail:=True;Inc(FP);End;
+   X:=SbNumOf(V);
+   Str(Abs(X):0:Dcm,S);
+   If Comma Then Begin
+    I:=Pos('.',S);If I=0 Then I:=Length(S)+1;
+    I:=I-3;
+    While I>1 Do Begin Insert(',',S,I);I:=I-3;End;
+   End;
+   If X<0 Then Begin If Trail Then S:=S+'-' Else S:='-'+S;End
+   Else If Plus Then S:='+'+S
+   Else If Trail Then S:=S+' ';
+   W:=Pre+Dcm;If Pt Then Inc(W);
+   If Comma Then W:=W+(Pre-1) Div 3;
+   If Plus Or (X<0) Then Inc(W);
+   While Length(S)<W Do S:=' '+S;
+   If Length(S)>W Then S:='%'+S;
+   SbUsingFormat:=R+S;Exit;
+  End Else Begin
+   If (C='_') And (FP<Length(Fmt)) Then Begin Inc(FP);C:=Fmt[FP];End;
+   R:=R+C;Inc(FP);
+  End;
+ End;
+ SbUsingFormat:=R+'?';
+End;
+
+Procedure SbDoPrint(Dest: Integer);
+Var NL: Boolean; V: SbTVal; S,W: String; Col,I,Wd,N: Integer; Fmt: String; FP: Integer;
+Begin
+ NL:=True;
+ If Dest=0 Then Wd:=SbOutWidth Else If Dest<0 Then Wd:=SbPrnWidth Else Wd:=255;
+ SbSkipSp;
+ If SbAcceptWord('USING') Then Begin
+  V:=SbEvalExpr;Fmt:=SbStrOf(V);
+  SbExpect(';');
+  FP:=1;
+  While (SbErrCode=0) And (Not SbAtStmtEnd) Do Begin
+   SbSkipSp;
+   If (SbCur=';') Or (SbCur=',') Then Begin Inc(SbP);NL:=False;End
+   Else Begin
+    V:=SbEvalExpr;
+    If SbErrCode<>0 Then Exit;
+    If FP>Length(Fmt) Then FP:=1;
+    SbPrStr(Dest,SbUsingFormat(Fmt,V,FP));
+    NL:=True;
+   End;
+  End;
+  If FP<=Length(Fmt) Then Begin
+   If (Fmt[FP]<>'#') And (Fmt[FP]<>'\') And (Fmt[FP]<>'!') And (Fmt[FP]<>'&') Then
+    SbPrStr(Dest,Copy(Fmt,FP,255));
+  End;
+  If NL Then SbPrNL(Dest);
+  Exit;
+ End;
+ While (SbErrCode=0) And (Not SbAtStmtEnd) Do Begin
+  SbSkipSp;
+  If SbCur=';' Then Begin Inc(SbP);NL:=False;End
+  Else If SbCur=',' Then Begin
+   Inc(SbP);NL:=False;
+   Col:=SbPrCol(Dest);
+   I:=((Col Div 14)+1)*14-Col;
+   S:='';
+   While I>0 Do Begin S:=S+' ';Dec(I);End;
+   If Col+Length(S)>=Wd Then Begin SbPrNL(Dest);End Else SbPrStr(Dest,S);
+  End Else Begin
+   W:=SbPeekWord;
+   If (W='TAB') Or (W='SPC') Then Begin
+    SbAcceptWord(W);SbExpect('(');V:=SbEvalExpr;SbExpect(')');
+    N:=SbToLong(SbNumOf(V));
+    If SbErrCode<>0 Then Exit;
+    Col:=SbPrCol(Dest);
+    If W='SPC' Then Begin
+     If N<0 Then N:=0;
+     If N>255 Then N:=N Mod 255;
+     If (N>=Wd) And (Wd>0) Then N:=N Mod Wd;
+     S:='';
+     For I:=1 To N Do S:=S+' ';
+     SbPrStr(Dest,S);
+    End Else Begin
+     If N>255 Then N:=N Mod 256;
+     If (N>=Wd) And (Wd>0) Then N:=N Mod Wd;
+     If N<1 Then N:=1;
+     If Col+1>N Then SbPrNL(Dest);
+     Col:=SbPrCol(Dest);
+     S:='';
+     For I:=Col+1 To N-1 Do S:=S+' ';
+     SbPrStr(Dest,S);
+    End;
+    NL:=True;
+   End Else Begin
+    V:=SbEvalExpr;
+    If SbErrCode<>0 Then Exit;
+    If V.IsStr Then SbPrStr(Dest,V.S)
+    Else Begin
+     S:=SbNumStr(V.N);
+     If V.N>=0 Then S:=' '+S;
+     SbPrStr(Dest,S);
+    End;
+    NL:=True;
+   End;
+  End;
+ End;
+ If NL Then SbPrNL(Dest);
+ If Dest=0 Then SbOutFlush(False);
+End;
+
+{ ------------------------ lecture clavier ------------------------------ }
+
+Function SbGetKeyWait: Integer;
+{ retourne un code (>=256 touche etendue) ; attend }
+Var K: Integer; Ch: Char;
+Begin
+ Repeat
+  If SbKeyQ<>'' Then Begin
+   If (SbKeyQ[1]=#0) And (Length(SbKeyQ)>1) Then Begin
+    K:=256+Ord(SbKeyQ[2]);Delete(SbKeyQ,1,2);
+   End Else Begin K:=Ord(SbKeyQ[1]);Delete(SbKeyQ,1,1);End;
+   SbGetKeyWait:=K;Exit;
+  End;
+  If SbKeyPressed Then Begin
+   Ch:=SbReadKey;
+   If Ch=#0 Then SbGetKeyWait:=256+Ord(SbReadKey) Else SbGetKeyWait:=Ord(Ch);
+   Exit;
+  End;
+  SbOutFlush(False);
+  SbRunPoll;
+  SbDelay(4);
+ Until SbQuitReq;
+ SbGetKeyWait:=SbK_ESC;
+End;
+
+Procedure SbOutCursor;
+{ inverse la cellule du curseur dans le tampon OUTPUT }
+Var Y: Integer; Base: LongInt;
+Begin
+ If (SbOCX<0) Or (SbOCX>=SbOUT_COLS) Or (SbOCY<0) Or (SbOCY>=SbOUT_ROWS) Then Exit;
+ Base:=LongInt(SbOCY)*16*SbOUT_RB+SbOCX;
+ For Y:=2 To 13 Do
+  SbOutBuf^[Base+LongInt(Y)*SbOUT_RB]:=SbOutBuf^[Base+LongInt(Y)*SbOUT_RB] Xor $FF;
+ If SbOutLive And (Not SbOutPending) Then SbOBlitRect(SbOCX*8,SbOCY*16,SbOCX*8+7,SbOCY*16+15);
+End;
+
+Function SbReadOutLine(Var S: String; MaxLen: Integer; NoNL: Boolean): Boolean;
+Var K: Integer; Done: Boolean; StartX,StartY: Integer;
+Begin
+ S:='';Done:=False;SbReadOutLine:=True;
+ SbOutFlush(True);
+ StartX:=SbOCX;StartY:=SbOCY;
+ SbOutCursor;
+ Repeat
+  K:=SbGetKeyWait;
+  SbOutCursor;
+  If (K=SbK_CTRLC) Or (K=SbK_CTRLG) Or SbQuitReq Then Begin
+   SbBreakReq:=True;SbReadOutLine:=False;Done:=True;
+   If K=SbK_CTRLC Then SbLastRunMsg:='STOP';
+  End Else If K=SbK_ENTER Then Begin
+   Done:=True;
+  End Else If K=SbK_BKSP Then Begin
+   If Length(S)>0 Then Begin
+    S[0]:=Chr(Length(S)-1);
+    If SbOCX>0 Then Dec(SbOCX) Else If SbOCY>StartY Then Begin Dec(SbOCY);SbOCX:=SbOutWidth-1;End;
+    SbOGlyph(SbOCX,SbOCY,' ');
+   End;
+  End Else If (K>=32) And (K<256) And (Length(S)<MaxLen) Then Begin
+   S:=S+Chr(K);
+   SbOutCh(Chr(K));
+  End;
+  If Not Done Then SbOutCursor;
+ Until Done;
+ If Not NoNL Then SbOutNewLine;
+ SbOutFlush(True);
+End;
+
+{ ----------------------- LValue (variable ou element) ------------------- }
+
+Function SbParseLValue(Var Q: SbPVar; Var Flat: LongInt): Boolean;
+Var W: String; Ix: SbTIdx; N: Integer; V: SbTVal;
+Begin
+ SbParseLValue:=False;
+ SbSkipSp;
+ If Not SbIsAlpha(SbCur) Then Begin
+  If SbIsDigit(SbCur) Or (SbCur='"') Or (SbCur='.') Then SbFail(104) Else SbFail(2);
+  Exit;
+ End;
+ W:=SbReadWord;
+ Q:=SbFindVar(W,True);
+ Flat:=0;
+ SbSkipSp;
+ If SbCur='(' Then Begin
+  Inc(SbP);N:=0;
+  Repeat
+   Inc(N);
+   If N>8 Then Begin SbFail(9);Exit;End;
+   V:=SbEvalExpr;
+   Ix[N]:=SbToLong(SbNumOf(V));
+  Until (SbErrCode<>0) Or (Not SbAccept(','));
+  SbExpect(')');
+  If SbErrCode<>0 Then Exit;
+  Flat:=SbElemIdx(Q,Ix,N);
+ End Else If Q^.IsArr Then Begin SbFail(13);Exit;End;
+ SbParseLValue:=SbErrCode=0;
+End;
+
+Function SbReadFileToken(N: Integer; WantStr: Boolean; Var Tok: String): Boolean;
+Var C: Integer; Ch: Char; Q: Boolean;
+ Function NextCh: Integer;
+ Begin
+  NextCh:=SbFGetCh(N);
+ End;
+Begin
+ Tok:='';
+ SbReadFileToken:=True;
+ C:=NextCh;
+ While (C=32) Or (C=9) Or (C=13) Or (C=10) Or ((C=44) And Not WantStr) Do C:=NextCh;
+ If C<0 Then Begin SbReadFileToken:=False;Exit;End;
+ If C=34 Then Begin
+  C:=NextCh;
+  While (C>=0) And (C<>34) Do Begin Tok:=Tok+Chr(C);C:=NextCh;End;
+  C:=NextCh;
+  While (C=32) Do C:=NextCh;
+  If (C<>44) And (C>=0) Then SbFT[N].Pb:=C;
+  Exit;
+ End;
+ While (C>=0) And (C<>44) And (C<>13) And (C<>10) Do Begin Tok:=Tok+Chr(C);C:=NextCh;End;
+ If C=13 Then Begin
+  C:=NextCh;
+  If C<>10 Then SbFT[N].Pb:=C;
+ End;
+ Tok:=SbTrimStr(Tok);
+End;
+
+Procedure SbDoInput(LineMode: Boolean);
+Var Prompt: String; ShowQ,NoNL: Boolean; V: SbTVal; Q: Array[1..15] Of SbPVar; Fl: Array[1..15] Of LongInt;
+    NT,I,FN: Integer; Txt,Item: String; Ok,Again: Boolean; Pos1: Integer; X: SbTVal;
+    Fields: Array[1..16] Of String; NF: Integer; InQ: Boolean;
+Begin
+ FN:=0;NoNL:=False;
+ SbSkipSp;
+ If SbCur=';' Then Begin Inc(SbP);NoNL:=True;SbSkipSp;End;
+ If SbCur='#' Then Begin
+  Inc(SbP);
+  V:=SbEvalExpr;FN:=SbToLong(SbNumOf(V));
+  If (FN<1) Or (FN>15) Or (Not SbFT[FN].Used) Then Begin SbFail(52);Exit;End;
+  If SbFT[FN].Mode In ['O','A'] Then Begin SbFail(54);Exit;End;
+  SbExpect(',');
+ End;
+ Prompt:='';ShowQ:=True;
+ If (FN=0) Then Begin
+  SbSkipSp;
+  If SbCur='"' Then Begin
+   V:=SbEvalPrimary;Prompt:=V.S;
+   SbSkipSp;
+   If SbCur=';' Then Begin Inc(SbP);ShowQ:=True;End
+   Else If SbCur=',' Then Begin Inc(SbP);ShowQ:=False;End
+   Else ShowQ:=True;
+  End;
+  If LineMode Then ShowQ:=False;
+ End;
+ NT:=0;
+ Repeat
+  Inc(NT);
+  If NT>15 Then Begin SbFail(210);Exit;End;
+  If Not SbParseLValue(Q[NT],Fl[NT]) Then Exit;
+ Until (SbErrCode<>0) Or (Not SbAccept(','));
+ If SbErrCode<>0 Then Exit;
+ If FN>0 Then Begin
+  For I:=1 To NT Do Begin
+   If LineMode Then Begin
+    If Not SbFReadLn(FN,Item) Then Begin SbFail(62);Exit;End;
+   End Else Begin
+    If Not SbReadFileToken(FN,Q[I]^.Typ=2,Item) Then Begin SbFail(62);Exit;End;
+   End;
+   If Q[I]^.Typ=2 Then SbMkStr(X,Item) Else SbMkNum(X,SbValStr(Item));
+   SbSetVarVal(Q[I],Fl[I],X);
+  End;
+  Exit;
+ End;
+ SbWin[SbW_OUT].Open:=True;
+ Repeat
+  Again:=False;
+  If Prompt<>'' Then SbOutStr(Prompt);
+  If ShowQ Then SbOutStr('? ');
+  If Not SbReadOutLine(Txt,255,NoNL) Then Exit;
+  If LineMode Then Begin
+   SbMkStr(X,Txt);SbSetVarVal(Q[1],Fl[1],X);
+  End Else Begin
+   NF:=0;Item:='';Ok:=True;Pos1:=1;InQ:=False;
+   While Pos1<=Length(Txt) Do Begin
+    If Txt[Pos1]='"' Then InQ:=Not InQ;
+    If (Txt[Pos1]=',') And (Not InQ) Then Begin
+     Inc(NF);If NF<=15 Then Fields[NF]:=SbTrimStr(Item);Item:='';
+    End Else Item:=Item+Txt[Pos1];
+    Inc(Pos1);
+   End;
+   Inc(NF);If NF<=15 Then Fields[NF]:=SbTrimStr(Item);
+   If NF<>NT Then Ok:=False;
+   If Ok Then
+    For I:=1 To NT Do Begin
+     Item:=Fields[I];
+     If (Length(Item)>=2) And (Item[1]='"') And (Item[Length(Item)]='"') Then
+      Item:=Copy(Item,2,Length(Item)-2);
+     If Q[I]^.Typ=2 Then SbMkStr(X,Item)
+     Else Begin
+      If (Item='') Or ((Not SbIsDigit(Item[1])) And (Item[1]<>'-') And (Item[1]<>'+')
+         And (Item[1]<>'.') And (Item[1]<>'&')) Then Ok:=False;
+      SbMkNum(X,SbValStr(Item));
+     End;
+     If Ok Then Begin SbSetVarVal(Q[I],Fl[I],X);If SbErrCode<>0 Then Exit;End;
+    End;
+   If Not Ok Then Begin
+    SbOutLn(SbErrText(108));
+    Again:=True;
+   End;
+  End;
+ Until Not Again;
+End;
+
+{ -------------------------- DATA / READ -------------------------------- }
+
+Function SbNextData(Var Item: String): Boolean;
+Var T: String; Q,K: Integer; Quoted: Boolean; Found: Boolean; W: String;
+Begin
+ SbNextData:=False;
+ Repeat
+  If SbDatPos>0 Then Begin
+   T:=SbLTxt[SbDatLine]^;
+   Q:=SbDatPos;
+   While (Q<=Length(T)) And (T[Q]=' ') Do Inc(Q);
+   If (Q>Length(T)) Or (T[Q]=':') Then Begin
+    SbDatScan:=Q;If Q<=Length(T) Then Inc(SbDatScan);
+    SbDatPos:=0;
+   End Else Begin
+    Item:='';Quoted:=False;
+    If T[Q]='"' Then Begin
+     Quoted:=True;Inc(Q);
+     While (Q<=Length(T)) And (T[Q]<>'"') Do Begin Item:=Item+T[Q];Inc(Q);End;
+     If Q<=Length(T) Then Inc(Q);
+     While (Q<=Length(T)) And (T[Q]=' ') Do Inc(Q);
+    End Else Begin
+     While (Q<=Length(T)) And (T[Q]<>',') And (T[Q]<>':') Do Begin Item:=Item+T[Q];Inc(Q);End;
+     Item:=SbTrimStr(Item);
+    End;
+    If (Q<=Length(T)) And (T[Q]=',') Then SbDatPos:=Q+1 Else SbDatPos:=Q;
+    SbNextData:=True;Exit;
+   End;
+  End Else Begin
+   If SbDatLine>SbLCnt Then Exit;
+   T:=SbLTxt[SbDatLine]^;
+   Q:=SbDatScan;Found:=False;
+   While (Not Found) And (Q<=Length(T)) Do Begin
+    While (Q<=Length(T)) And (T[Q]=' ') Do Inc(Q);
+    If Q>Length(T) Then Q:=Length(T)+1
+    Else If T[Q]='''' Then Q:=Length(T)+1
+    Else Begin
+     W:='';K:=Q;
+     While (K<=Length(T)) And SbIsIdCh(T[K]) Do Begin W:=W+UpCase(T[K]);Inc(K);End;
+     If W='DATA' Then Begin Found:=True;SbDatPos:=K;End
+     Else If W='REM' Then Q:=Length(T)+1
+     Else Q:=SbStmtEndPos(T,Q)+1;
+    End;
+   End;
+   If Not Found Then Begin Inc(SbDatLine);SbDatScan:=1;SbDatPos:=0;End;
+  End;
+ Until False;
+End;
+
+Procedure SbDoRead;
+Var Q: SbPVar; Fl: LongInt; Item: String; X: SbTVal;
+Begin
+ Repeat
+  If Not SbParseLValue(Q,Fl) Then Exit;
+  If Not SbNextData(Item) Then Begin SbFail(4);Exit;End;
+  If Q^.Typ=2 Then SbMkStr(X,Item)
+  Else Begin
+   If (Item<>'') And (Not SbIsDigit(Item[1])) And (Item[1]<>'-') And (Item[1]<>'+')
+      And (Item[1]<>'.') And (Item[1]<>'&') Then Begin SbFail(13);Exit;End;
+   SbMkNum(X,SbValStr(Item));
+  End;
+  SbSetVarVal(Q,Fl,X);
+ Until (SbErrCode<>0) Or (Not SbAccept(','));
+End;
+
+{ -------------------------- FICHIERS ----------------------------------- }
+
+Function SbResolveFile(Const N: String): String;
+Begin
+ If SbFileExists(N) Then SbResolveFile:=N
+ Else If SbFileExists(SbUpper(N)) Then SbResolveFile:=SbUpper(N)
+ Else If SbFileExists(SbLowerStr(N)) Then SbResolveFile:=SbLowerStr(N)
+ Else SbResolveFile:=N;
+End;
+
+Procedure SbCloseFile(N: Integer);
+Begin
+ If (N<1) Or (N>15) Or (Not SbFT[N].Used) Then Exit;
+ SbFClose(N);
+ If SbFT[N].Buf<>Nil Then Begin FreeMem(SbFT[N].Buf,SbFT[N].RecLen);SbFT[N].Buf:=Nil;End;
+ SbFT[N].Used:=False;
+End;
+
+Procedure SbCloseAllFiles;
+Var I: Integer;
+Begin
+ For I:=1 To 15 Do SbCloseFile(I);
+ SbPrnOpen:=False;
+End;
+
+Procedure SbOpenFile(N: Integer; Mode: Char; Const Name: String; RecLen: Integer);
+Var Nm: String;
+Begin
+ If (N<1) Or (N>15) Then Begin SbFail(52);Exit;End;
+ If SbFT[N].Used Then Begin SbFail(55);Exit;End;
+ If Not (Mode In ['I','O','A','R']) Then Begin SbFail(54);Exit;End;
+ If Name='' Then Begin SbFail(64);Exit;End;
+ Nm:=Name;
+ If (Mode='I') Or (Mode='R') Or (Mode='A') Then Nm:=SbResolveFile(Name);
+ SbFT[N].Mode:=Mode;SbFT[N].Name:=Nm;SbFT[N].Pb:=-1;SbFT[N].Col:=0;SbFT[N].Rec:=0;
+ SbFT[N].Buf:=Nil;SbFT[N].RecLen:=128;
+ If (Mode='I') And Not SbFileExists(Nm) Then Begin SbFail(53);Exit;End;
+ If Not SbFOpen(N,Nm,Mode) Then Begin
+  If Mode='I' Then SbFail(53) Else SbFail(57);
+  Exit;
+ End;
+ If Mode='R' Then Begin
+  If RecLen>0 Then SbFT[N].RecLen:=RecLen;
+  If SbFT[N].RecLen>4096 Then SbFT[N].RecLen:=4096;
+  GetMem(SbFT[N].Buf,SbFT[N].RecLen);
+  FillChar(SbFT[N].Buf^,SbFT[N].RecLen,32);
+ End;
+ SbFT[N].Used:=True;
+End;
+Function SbFileArg: Integer;
+{ lit #n ou n }
+Var V: SbTVal; N: Integer;
+Begin
+ SbSkipSp;
+ If SbCur='#' Then Inc(SbP);
+ V:=SbEvalExpr;
+ N:=SbToLong(SbNumOf(V));
+ If (N<1) Or (N>15) Or (Not SbFT[N].Used) Then Begin SbFail(52);N:=0;End;
+ SbFileArg:=N;
+End;
+
+Procedure SbDoOpen;
+Var V,V2: SbTVal; Mode: Char; N: Integer; Nm: String; SbRL: Integer; M: String;
+Begin
+ SbSkipSp;
+ V:=SbEvalExpr;
+ If SbErrCode<>0 Then Exit;
+ V2:=V;
+ SbSkipSp;
+ If SbPeekWord='FOR' Then Begin
+  { OPEN "nom" FOR INPUT|OUTPUT|APPEND|RANDOM AS #n [LEN=n] }
+  Nm:=SbStrOf(V);
+  SbAcceptWord('FOR');
+  M:=SbReadWord;
+  If M='INPUT' Then Mode:='I' Else If M='OUTPUT' Then Mode:='O'
+  Else If M='APPEND' Then Mode:='A' Else If M='RANDOM' Then Mode:='R' Else Begin SbFail(54);Exit;End;
+  If Not SbAcceptWord('AS') Then Begin SbFail(2);Exit;End;
+  N:=0;
+  SbSkipSp;If SbCur='#' Then Inc(SbP);
+  V:=SbEvalExpr;N:=SbToLong(SbNumOf(V));
+  SbRL:=128;
+  If SbAcceptWord('LEN') Then Begin SbExpect('=');V:=SbEvalExpr;SbRL:=SbToLong(SbNumOf(V));End;
+  If SbErrCode=0 Then SbOpenFile(N,Mode,Nm,SbRL);
+  Exit;
+ End;
+ M:=SbStrOf(V);
+ If M='' Then Begin SbFail(54);Exit;End;
+ Mode:=M[1];
+ If Not (Mode In ['I','O','R']) Then Begin SbFail(54);Exit;End;
+ SbExpect(',');
+ SbSkipSp;If SbCur='#' Then Inc(SbP);
+ V:=SbEvalExpr;N:=SbToLong(SbNumOf(V));
+ SbExpect(',');
+ SbSkipSp;
+ If SbCur=',' Then Inc(SbP);
+ V:=SbEvalExpr;Nm:=SbStrOf(V);
+ SbRL:=128;
+ If SbAccept(',') Then Begin V:=SbEvalExpr;SbRL:=SbToLong(SbNumOf(V));End;
+ If SbErrCode=0 Then SbOpenFile(N,Mode,Nm,SbRL);
+End;
+
+Procedure SbDoField;
+Var N,W,Off: Integer; V: SbTVal; Q: SbPVar; Fl: LongInt;
+Begin
+ N:=SbFileArg;
+ If N=0 Then Exit;
+ If SbFT[N].Mode<>'R' Then Begin SbFail(54);Exit;End;
+ Off:=0;
+ While SbAccept(',') Do Begin
+  V:=SbEvalExpr;W:=SbToLong(SbNumOf(V));
+  If Not SbAcceptWord('AS') Then Begin SbFail(2);Exit;End;
+  If Not SbParseLValue(Q,Fl) Then Exit;
+  If (Q^.Typ<>2) Or Q^.IsArr Then Begin SbFail(13);Exit;End;
+  If Off+W>SbFT[N].RecLen Then Begin SbFail(31);Exit;End;
+  If Q^.S<>Nil Then SbFreeStr(Q^.S);
+  Q^.FFile:=N;Q^.FOff:=Off;Q^.FWid:=W;
+  Inc(Off,W);
+ End;
+End;
+
+Procedure SbDoLset(Right: Boolean);
+Var Q: SbPVar; Fl: LongInt; V: SbTVal; S: String; L: Integer;
+Begin
+ If Not SbParseLValue(Q,Fl) Then Exit;
+ If Q^.Typ<>2 Then Begin SbFail(13);Exit;End;
+ SbExpect('=');
+ V:=SbEvalExpr;S:=SbStrOf(V);
+ If SbErrCode<>0 Then Exit;
+ If (Not Q^.IsArr) And (Q^.FFile>0) Then SbFieldSet(Q,S,Right)
+ Else Begin
+  V:=SbGetVarVal(Q,Fl);L:=Length(V.S);
+  If L=0 Then L:=Length(S);
+  If Length(S)>L Then S:=Copy(S,1,L);
+  While Length(S)<L Do If Right Then S:=' '+S Else S:=S+' ';
+  SbMkStr(V,S);
+  SbSetVarVal(Q,Fl,V);
+ End;
+End;
+
+Procedure SbDoGetPut(IsPut: Boolean);
+Var N: Integer; V: SbTVal; R: LongInt;
+Begin
+ N:=SbFileArg;
+ If N=0 Then Exit;
+ If SbFT[N].Mode<>'R' Then Begin SbFail(54);Exit;End;
+ R:=SbFT[N].Rec+1;
+ If SbAccept(',') Then Begin V:=SbEvalExpr;R:=SbToLong(SbNumOf(V));End;
+ If R<1 Then Begin SbFail(63);Exit;End;
+ SbFRecIO(N,R,IsPut);
+ If SbErrCode<>0 Then Exit;
+ SbFT[N].Rec:=R;
+End;
+
+Procedure SbDoWrite;
+Var N: Integer; V: SbTVal; First: Boolean;
+Begin
+ N:=0;
+ SbSkipSp;
+ If SbCur='#' Then Begin N:=SbFileArg;If N=0 Then Exit;SbExpect(',');End;
+ First:=True;
+ While (SbErrCode=0) And (Not SbAtStmtEnd) Do Begin
+  V:=SbEvalExpr;
+  If SbErrCode<>0 Then Exit;
+  If Not First Then SbPrStr(N,',');
+  First:=False;
+  If V.IsStr Then SbPrStr(N,'"'+V.S+'"') Else SbPrStr(N,SbNumStr(V.N));
+  If Not SbAccept(',') Then Begin
+   SbSkipSp;
+   If SbCur=';' Then Inc(SbP);
+  End;
+ End;
+ SbPrNL(N);
+End;
+
+{ ====================================================================== }
+{              INTERPRETEUR : FICHIERS PROGRAMME ET COMMANDES            }
+{ ====================================================================== }
+
+Type
+ SbPVarF = SbPVar;
+ SbTLSet = Array[0..8191] Of Byte;
+Var
+ SbTronSet,SbTraceSet,SbBreakSet : SbTLSet;
+ SbBreakOn,SbStopMsg,SbGfxSaved  : Boolean;
+ SbLLA,SbLLB  : Array[1..32] Of LongInt;
+ SbLLN      : Integer;
+ SbFollowName : Array[1..8] Of String[34];
+ SbFollowVal  : Array[1..8] Of String[44];
+ SbFollowN    : Integer;
+ SbLastLn     : Integer;
+ SbEditLineReq: LongInt;
+ SbUIDirty : Boolean;     { l'affichage doit etre rafraichi }
+ SbIfCont  : Boolean;     { IF vient de positionner P sur l'instruction a executer }
+ SbGA      : Array[1..8] Of LongInt;
+ SbGH      : Array[1..8] Of Boolean;
+ SbGN      : Integer;
+
+Function SbGetFileSpec(Const Ext: String): String;
+Var V: SbTVal; S: String;
+Begin
+ SbSkipSp;
+ If SbCur='"' Then Begin V:=SbEvalPrimary;S:=V.S;End
+ Else Begin
+  S:='';
+  While (SbP<=Length(SbSrc)) And (SbSrc[SbP]<>':') And (SbSrc[SbP]<>',') Do Begin S:=S+SbSrc[SbP];Inc(SbP);End;
+  S:=SbTrimStr(S);
+ End;
+ If S='' Then Begin SbFail(64);SbGetFileSpec:='';Exit;End;
+ If Ext<>'' Then S:=SbAddExt(S,Ext);
+ SbGetFileSpec:=S;
+End;
+
+Procedure SbSetProgTitle(Const Nm: String);
+Begin
+ SbProgName:=Nm;
+ If Nm='' Then SbLstName:='' Else SbLstName:='\'+SbUpper(SbShortName(Nm));
+ SbUIDirty:=True;
+End;
+
+Function SbLoadProgFile(Const Name: String; Merge: Boolean): Boolean;
+{ Les fichiers .BAS de ST BASIC sont du texte ASCII : une ligne numerotee par
+  ligne. Erreur 65 : caractere de controle ; erreur 66 : ligne sans numero. }
+Var Buf: PBytes; Len,K: LongInt; Line: String; I: Integer; N: LongInt; Nm: String; Bad: Integer;
+Begin
+ SbLoadProgFile:=False;
+ Nm:=SbResolveFile(Name);
+ If Not SbFileExists(Nm) Then Begin SbFail(53);Exit;End;
+ If Not VfsLoad(Nm,Buf,Len) Then Begin SbFail(53);Exit;End;
+ If Not Merge Then Begin SbNewProgram;SbClearVars;SbCloseAllFiles;End;
+ Bad:=0;K:=0;
+ While (K<Len) And (Bad=0) Do Begin
+  Line:='';
+  While (K<Len) And (Buf^[K]<>10) Do Begin
+   If Length(Line)<255 Then Line:=Line+Chr(Buf^[K]);
+   Inc(K);
+  End;
+  Inc(K);
+  While (Length(Line)>0) And ((Line[Length(Line)]=#13) Or (Line[Length(Line)]=#26)) Do
+   Delete(Line,Length(Line),1);
+  If (Length(Line)=0) And (K>=Len) Then Break;
+  For I:=1 To Length(Line) Do
+   If (Line[I]<' ') And (Line[I]<>#9) And (Bad=0) Then Bad:=65;
+  If (Bad=0) And (SbTrimStr(Line)<>'') Then Begin
+   I:=1;
+   While (I<=Length(Line)) And ((Line[I]=' ') Or (Line[I]=#9)) Do Inc(I);
+   If SbIsDigit(Line[I]) Then Begin
+    N:=0;
+    While (I<=Length(Line)) And SbIsDigit(Line[I]) Do Begin
+     If N<65000 Then N:=N*10+Ord(Line[I])-48;
+     Inc(I);
+    End;
+    If SbTrimStr(Copy(Line,I,255))<>'' Then SbSetProgLine(N,Copy(Line,I,255));
+   End Else Bad:=66;
+  End;
+ End;
+ BigFree(Buf,Len+16);
+ If Bad<>0 Then Begin SbFail(Bad);Exit;End;
+ If Not Merge Then SbSetProgTitle(Nm);
+ SbLabDirty:=True;
+ SbLoadProgFile:=True;
+End;
+Function SbInLList(N: LongInt): Boolean; Forward;
+
+Function SbSaveProgFile(Const Name: String; Replace: Boolean): Boolean;
+Var Buf: PBytes; Len,Sz,J: LongInt; I: Integer; S: String;
+Begin
+ SbSaveProgFile:=False;
+ If (Not Replace) And SbFileExists(Name) Then Begin SbFail(58);Exit;End;
+ Sz:=16;
+ For I:=1 To SbLCnt Do Sz:=Sz+Length(SbLineStr(I))+2;
+ Buf:=BigMem(Sz);
+ If Buf=Nil Then Begin SbFail(7);Exit;End;
+ Len:=0;
+ For I:=1 To SbLCnt Do If SbInLList(SbLNum[I]) Then Begin
+  S:=SbLineStr(I)+#13#10;
+  For J:=1 To Length(S) Do Begin Buf^[Len]:=Ord(S[J]);Inc(Len);End;
+ End;
+ If Not VfsSave(Name,Buf,Len) Then Begin BigFree(Buf,Sz);SbFail(57);Exit;End;
+ BigFree(Buf,Sz);
+ SbSetProgTitle(Name);
+ SbSaveProgFile:=True;
+End;
+{ ------------------------- plages de lignes ---------------------------- }
+
+Procedure SbParseLList;
+{ liste de descripteurs de lignes : n, n-m, -m, n- ; separes par des virgules }
+Begin
+ SbLLN:=0;
+ SbSkipSp;
+ If SbAtStmtEnd Then Exit;
+ Repeat
+  SbSkipSp;
+  If SbLLN>=32 Then Begin SbFail(210);Exit;End;
+  Inc(SbLLN);SbLLA[SbLLN]:=0;SbLLB[SbLLN]:=65535;
+  If SbIsDigit(SbCur) Then Begin SbLLA[SbLLN]:=Round(SbReadNumber);SbLLB[SbLLN]:=SbLLA[SbLLN];End;
+  SbSkipSp;
+  If SbCur='-' Then Begin
+   Inc(SbP);SbLLB[SbLLN]:=65535;SbSkipSp;
+   If SbIsDigit(SbCur) Then SbLLB[SbLLN]:=Round(SbReadNumber);
+  End;
+ Until (SbErrCode<>0) Or (Not SbAccept(','));
+End;
+
+Function SbInLList(N: LongInt): Boolean;
+Var I: Integer;
+Begin
+ If SbLLN=0 Then Begin SbInLList:=True;Exit;End;
+ SbInLList:=False;
+ For I:=1 To SbLLN Do If (N>=SbLLA[I]) And (N<=SbLLB[I]) Then SbInLList:=True;
+End;
+
+Procedure SbLSFill(Var S: SbTLSet; A,B: LongInt; On: Boolean);
+Var I: LongInt;
+Begin
+ If A<0 Then A:=0;
+ If B>65535 Then B:=65535;
+ For I:=A To B Do
+  If On Then S[I Shr 3]:=S[I Shr 3] Or (1 Shl (I And 7))
+  Else S[I Shr 3]:=S[I Shr 3] And (Not (1 Shl (I And 7)));
+End;
+
+Function SbLSHas(Var S: SbTLSet; N: LongInt): Boolean;
+Begin
+ If (N<0) Or (N>65535) Then SbLSHas:=False
+ Else SbLSHas:=(S[N Shr 3] And (1 Shl (N And 7)))<>0;
+End;
+
+Function SbLSEmpty(Var S: SbTLSet): Boolean;
+Var I: Integer;
+Begin
+ SbLSEmpty:=True;
+ For I:=0 To 8191 Do If S[I]<>0 Then SbLSEmpty:=False;
+End;
+
+Function SbFollowRepr(Q: SbPVar): String; Forward;
+
+Procedure SbDoSetCmd(Var S: SbTLSet; Var Flag: Boolean; On: Boolean);
+Var I: Integer;
+Begin
+ SbParseLList;
+ If SbErrCode<>0 Then Exit;
+ If SbLLN=0 Then SbLSFill(S,0,65535,On)
+ Else For I:=1 To SbLLN Do SbLSFill(S,SbLLA[I],SbLLB[I],On);
+ Flag:=Not SbLSEmpty(S);
+End;
+
+Procedure SbDoList(ToPrn: Boolean);
+Var I: Integer;
+Begin
+ SbParseLList;
+ If SbErrCode<>0 Then Exit;
+ If Not ToPrn Then SbLstClear;
+ For I:=1 To SbLCnt Do
+  If SbInLList(SbLNum[I]) Then Begin
+   If ToPrn Then Begin SbPrStr(-1,SbLineStr(I));SbPrNL(-1);End
+   Else SbLstAdd(SbLineStr(I));
+  End;
+ If Not ToPrn Then Begin
+  SbWin[SbW_LIST].ScrX:=0;SbWin[SbW_LIST].ScrY:=0;
+  SbWin[SbW_LIST].Open:=True;
+  SbUIDirty:=True;
+ End;
+End;
+
+{ ------------------------------ RENUM ---------------------------------- }
+
+Var
+ SbRnMap : Array[1..SbMAXL] Of LongInt;
+
+Function SbRnLookup(N: LongInt): LongInt;
+Var I: Integer;
+Begin
+ I:=SbLineIdxExact(N);
+ If I=0 Then SbRnLookup:=N Else SbRnLookup:=SbRnMap[I];
+End;
+
+Function SbRenumText(Const T: String): String;
+Var R,W: String; I,K: Integer; N: LongInt; Q: Boolean; More: Boolean;
+Begin
+ R:='';I:=1;Q:=False;
+ While I<=Length(T) Do Begin
+  If T[I]='"' Then Begin Q:=Not Q;R:=R+T[I];Inc(I);End
+  Else If Q Then Begin R:=R+T[I];Inc(I);End
+  Else If T[I]='''' Then Begin R:=R+Copy(T,I,255);I:=Length(T)+1;End
+  Else If SbIsAlpha(T[I]) And ((I=1) Or (Not SbIsIdCh(T[I-1]))) Then Begin
+   W:='';K:=I;
+   While (K<=Length(T)) And SbIsIdCh(T[K]) Do Begin W:=W+UpCase(T[K]);Inc(K);End;
+   R:=R+Copy(T,I,K-I);I:=K;
+   If (W='REM') Then Begin R:=R+Copy(T,I,255);I:=Length(T)+1;End
+   Else If W='DATA' Then Begin
+    While (I<=Length(T)) And (T[I]<>':') Do Begin R:=R+T[I];Inc(I);End;
+   End Else If (W='GOTO') Or (W='GOSUB') Or (W='THEN') Or (W='ELSE') Or (W='RESTORE')
+      Or (W='RESUME') Or (W='RUN') Or (W='LIST') Then Begin
+    More:=True;
+    While More Do Begin
+     While (I<=Length(T)) And (T[I]=' ') Do Begin R:=R+' ';Inc(I);End;
+     If (I<=Length(T)) And SbIsDigit(T[I]) Then Begin
+      N:=0;
+      While (I<=Length(T)) And SbIsDigit(T[I]) Do Begin N:=N*10+Ord(T[I])-48;Inc(I);End;
+      R:=R+SbIntStr(SbRnLookup(N));
+      While (I<=Length(T)) And (T[I]=' ') Do Begin R:=R+' ';Inc(I);End;
+      If ((W='GOTO') Or (W='GOSUB')) And (I<=Length(T)) And (T[I]=',') Then Begin
+       R:=R+',';Inc(I);
+      End Else More:=False;
+     End Else More:=False;
+    End;
+   End;
+  End Else Begin R:=R+T[I];Inc(I);End;
+ End;
+ SbRenumText:=R;
+End;
+
+Procedure SbDoRenum;
+Var NewS,OldS,Inc2: LongInt; V: SbTVal; I,K: Integer; Cur2: LongInt; S: String;
+Begin
+ NewS:=10;OldS:=0;Inc2:=10;
+ SbSkipSp;
+ If Not SbAtStmtEnd Then Begin
+  V:=SbEvalExpr;NewS:=SbToLong(SbNumOf(V));
+  If SbAccept(',') Then Begin V:=SbEvalExpr;OldS:=SbToLong(SbNumOf(V));End;
+  If SbAccept(',') Then Begin V:=SbEvalExpr;Inc2:=SbToLong(SbNumOf(V));End;
+ End;
+ If (SbErrCode<>0) Or (Inc2<1) Or (NewS<0) Then Begin If SbErrCode=0 Then SbFail(31);Exit;End;
+ Cur2:=NewS;K:=0;
+ For I:=1 To SbLCnt Do Begin
+  If SbLNum[I]>=OldS Then Begin SbRnMap[I]:=Cur2;Inc(Cur2,Inc2);Inc(K);End
+  Else SbRnMap[I]:=SbLNum[I];
+  If SbRnMap[I]>65529 Then Begin SbFail(31);Exit;End;
+ End;
+ For I:=1 To SbLCnt Do Begin
+  S:=SbRenumText(SbLTxt[I]^);
+  SbFreeStr(SbLTxt[I]);
+  SbLTxt[I]:=SbNewStr(S);
+ End;
+ For I:=1 To SbLCnt Do SbLNum[I]:=SbRnMap[I];
+ SbProgChanged;
+ { copie du programme renumerote }
+ SbLLN:=0;
+ If Not SbSaveProgFile('BASIC.WRK',True) Then SbErrCode:=0;
+End;
+
+{ ------------------------- recherche de WEND --------------------------- }
+
+Function SbScanFwd(Ln0,Ps0: Integer; Const Open1,Close1: String; Var SbRL,RP: Integer): Boolean;
+Var L,Q,K,Depth: Integer; T,W: String; InQ: Boolean;
+Begin
+ SbScanFwd:=False;
+ Depth:=0;
+ For L:=Ln0 To SbLCnt Do Begin
+  T:=SbLTxt[L]^;
+  If L=Ln0 Then Q:=Ps0 Else Q:=1;
+  InQ:=False;
+  While Q<=Length(T) Do Begin
+   If T[Q]='"' Then Begin InQ:=Not InQ;Inc(Q);End
+   Else If InQ Then Inc(Q)
+   Else If T[Q]='''' Then Q:=Length(T)+1
+   Else If SbIsAlpha(T[Q]) And ((Q=1) Or (Not SbIsIdCh(T[Q-1]))) Then Begin
+    W:='';K:=Q;
+    While (K<=Length(T)) And SbIsIdCh(T[K]) Do Begin W:=W+UpCase(T[K]);Inc(K);End;
+    If W='REM' Then K:=Length(T)+1
+    Else If W=Open1 Then Inc(Depth)
+    Else If W=Close1 Then Begin
+     If Depth=0 Then Begin SbRL:=L;RP:=K;SbScanFwd:=True;Exit;End;
+     Dec(Depth);
+    End;
+    Q:=K;
+   End Else Inc(Q);
+  End;
+ End;
+End;
+
+Function SbFindElse: Boolean;
+{ P apres THEN : cherche le ELSE correspondant dans Src }
+Var Q,K,Depth: Integer; W: String; InQ: Boolean;
+Begin
+ SbFindElse:=False;
+ Depth:=0;InQ:=False;Q:=SbP;
+ While Q<=Length(SbSrc) Do Begin
+  If SbSrc[Q]='"' Then Begin InQ:=Not InQ;Inc(Q);End
+  Else If InQ Then Inc(Q)
+  Else If SbSrc[Q]='''' Then Q:=Length(SbSrc)+1
+  Else If SbIsAlpha(SbSrc[Q]) And ((Q=1) Or (Not SbIsIdCh(SbSrc[Q-1]))) Then Begin
+   W:='';K:=Q;
+   While (K<=Length(SbSrc)) And SbIsIdCh(SbSrc[K]) Do Begin W:=W+UpCase(SbSrc[K]);Inc(K);End;
+   If W='REM' Then K:=Length(SbSrc)+1
+   Else If W='IF' Then Inc(Depth)
+   Else If W='ELSE' Then Begin
+    If Depth=0 Then Begin SbP:=K;SbFindElse:=True;Exit;End;
+    Dec(Depth);
+   End;
+   Q:=K;
+  End Else Inc(Q);
+ End;
+ SbP:=Length(SbSrc)+1;
+End;
+
+{ cherche dans Src (a partir de P) le mot Close1 correspondant ; P est place apres }
+Function SbScanSrc(Const Open1,Close1: String): Boolean;
+Var Q,K,Depth: Integer; W: String; InQ: Boolean;
+Begin
+ SbScanSrc:=False;
+ Depth:=0;InQ:=False;Q:=SbP;
+ While Q<=Length(SbSrc) Do Begin
+  If SbSrc[Q]='"' Then Begin InQ:=Not InQ;Inc(Q);End
+  Else If InQ Then Inc(Q)
+  Else If SbIsAlpha(SbSrc[Q]) And ((Q=1) Or (Not SbIsIdCh(SbSrc[Q-1]))) Then Begin
+   W:='';K:=Q;
+   While (K<=Length(SbSrc)) And SbIsIdCh(SbSrc[K]) Do Begin W:=W+UpCase(SbSrc[K]);Inc(K);End;
+   If W=Open1 Then Inc(Depth)
+   Else If W=Close1 Then Begin
+    If Depth=0 Then Begin SbP:=K;SbScanSrc:=True;Exit;End;
+    Dec(Depth);
+   End;
+   Q:=K;
+  End Else Inc(Q);
+ End;
+End;
+
+{ ------------------------ instructions de flux ------------------------- }
+
+Procedure SbDoGoto(IsSub: Boolean);
+Var Ln,Ps: Integer;
+Begin
+ If Not SbParseTarget(Ln,Ps) Then Exit;
+ If IsSub Then Begin
+  If SbGSP>=16 Then Begin SbFail(110);Exit;End;
+  Inc(SbGSP);SbGS[SbGSP].Ln:=SbPCLine;SbGS[SbGSP].Ps:=SbP;
+ End;
+ SbJumpF:=True;SbJLine:=Ln;SbJPos:=Ps;
+End;
+
+Procedure SbDoOn;
+Var V: SbTVal; N,K,I: Integer; IsSub: Boolean; W: String; Ln,Ps,TLn,TPs: Integer; Found: Boolean;
+Begin
+ SbSkipSp;
+ If SbPeekWord='ERROR' Then Begin
+  SbAcceptWord('ERROR');
+  If Not SbAcceptWord('GOTO') Then Begin SbFail(2);Exit;End;
+  SbSkipSp;
+  If SbIsDigit(SbCur) Then Begin
+   Ps:=SbP;
+   If SbReadNumber=0 Then Begin
+    SbOnErrLine:=0;
+    If SbInErrH Then Begin SbInErrH:=False;SbErrCode:=SbErrNum;End;
+    Exit;
+   End;
+   SbP:=Ps;
+  End;
+  If SbParseTarget(Ln,Ps) Then Begin SbOnErrLine:=Ln;SbOnErrPos:=Ps;End;
+  Exit;
+ End;
+ V:=SbEvalExpr;
+ N:=SbToLong(SbNumOf(V));
+ If (SbErrCode=0) And ((N<0) Or (N>255)) Then Begin SbFail(102);Exit;End;
+ W:=SbReadWord;
+ If W='GOTO' Then IsSub:=False Else If W='GOSUB' Then IsSub:=True
+ Else Begin SbFail(2);Exit;End;
+ K:=0;Found:=False;TLn:=0;TPs:=0;
+ Repeat
+  Inc(K);
+  If Not SbParseTarget(Ln,Ps) Then Exit;
+  If K=N Then Begin Found:=True;TLn:=Ln;TPs:=Ps;End;
+ Until Not SbAccept(',');
+ If Found Then Begin
+  If IsSub Then Begin
+   If SbGSP>=16 Then Begin SbFail(110);Exit;End;
+   Inc(SbGSP);SbGS[SbGSP].Ln:=SbPCLine;SbGS[SbGSP].Ps:=SbP;
+  End;
+  SbJumpF:=True;SbJLine:=TLn;SbJPos:=TPs;
+ End;
+End;
+
+Function SbFindClosing: Boolean;
+{ P apres THEN (condition fausse, sans ELSE) : cherche le NEXT/WEND qui ferme
+  la boucle englobant le IF ; P est place sur ce mot }
+Var Q,K,DF,DW: Integer; W: String; InQ: Boolean;
+Begin
+ SbFindClosing:=False;
+ DF:=0;DW:=0;InQ:=False;Q:=SbP;
+ While Q<=Length(SbSrc) Do Begin
+  If SbSrc[Q]='"' Then Begin InQ:=Not InQ;Inc(Q);End
+  Else If InQ Then Inc(Q)
+  Else If SbSrc[Q]='''' Then Q:=Length(SbSrc)+1
+  Else If SbIsAlpha(SbSrc[Q]) And ((Q=1) Or (Not SbIsIdCh(SbSrc[Q-1]))) Then Begin
+   W:='';K:=Q;
+   While (K<=Length(SbSrc)) And SbIsIdCh(SbSrc[K]) Do Begin W:=W+UpCase(SbSrc[K]);Inc(K);End;
+   If W='REM' Then K:=Length(SbSrc)+1
+   Else If W='FOR' Then Inc(DF)
+   Else If W='WHILE' Then Inc(DW)
+   Else If W='NEXT' Then Begin
+    If DF=0 Then Begin SbP:=Q;SbFindClosing:=True;Exit;End;
+    Dec(DF);
+   End Else If W='WEND' Then Begin
+    If DW=0 Then Begin SbP:=Q;SbFindClosing:=True;Exit;End;
+    Dec(DW);
+   End;
+   Q:=K;
+  End Else Inc(Q);
+ End;
+End;
+
+Procedure SbDoIf;
+Var V: SbTVal; W: String; Ln,Ps,P0: Integer; Cond: Boolean;
+Begin
+ V:=SbEvalExpr;
+ If SbErrCode<>0 Then Exit;
+ If V.IsStr Then Begin SbFail(13);Exit;End;
+ Cond:=(V.N<>0);
+ W:=SbReadWord;
+ If (W<>'THEN') And (W<>'GOTO') Then Begin SbFail(2);Exit;End;
+ P0:=SbP;
+ If Not Cond Then Begin
+  If Not SbFindElse Then Begin
+   SbP:=P0;
+   If Not SbFindClosing Then SbP:=Length(SbSrc)+1;
+   SbIfCont:=True;
+   Exit;
+  End;
+ End;
+ SbIfCont:=True;
+ SbSkipSp;
+ If (W='GOTO') And Cond Then Begin
+  If SbParseTarget(Ln,Ps) Then Begin SbJumpF:=True;SbJLine:=Ln;SbJPos:=Ps;End;
+  Exit;
+ End;
+ If SbIsDigit(SbCur) Then Begin
+  If SbParseTarget(Ln,Ps) Then Begin SbJumpF:=True;SbJLine:=Ln;SbJPos:=Ps;End;
+ End;
+End;
+
+Procedure SbDoFor;
+Var W: String; Q: SbPVar; Start,Lim,Stp: SbTVal; I,K: Integer; X: SbTVal;
+Begin
+ W:=SbReadWord;
+ If W='' Then Begin SbFail(2);Exit;End;
+ Q:=SbFindVar(W,True);
+ If (Q^.Typ=2) Or Q^.IsArr Then Begin SbFail(13);Exit;End;
+ SbExpect('=');
+ Start:=SbEvalExpr;
+ If Not SbAcceptWord('TO') Then Begin SbFail(2);Exit;End;
+ Lim:=SbEvalExpr;
+ SbMkNum(Stp,1);
+ If SbAcceptWord('STEP') Then Stp:=SbEvalExpr;
+ If SbErrCode<>0 Then Exit;
+ SbSetVarVal(Q,0,Start);
+ If SbErrCode<>0 Then Exit;
+ K:=0;
+ For I:=1 To SbFSP Do If SbFS[I].V=Q Then K:=I;
+ If K>0 Then SbFSP:=K-1;
+ If SbFSP>=16 Then Begin SbFail(223);Exit;End;
+ Inc(SbFSP);
+ SbFS[SbFSP].V:=Q;SbFS[SbFSP].Lim:=SbNumOf(Lim);SbFS[SbFSP].Stp:=SbNumOf(Stp);
+ SbFS[SbFSP].Ln:=SbPCLine;SbFS[SbFSP].Ps:=SbP;
+End;
+
+Procedure SbDoNext;
+Var W: String; Q: SbPVar; I,K: Integer; X: SbTVal; Done,Again: Boolean; Val1: Real;
+Begin
+ Repeat
+  Done:=False;Again:=False;
+  SbSkipSp;W:='';
+  If SbIsAlpha(SbCur) And (SbPeekWord<>'ELSE') Then W:=SbReadWord;
+  If SbFSP=0 Then Begin SbFail(205);Exit;End;
+  If W<>'' Then Begin
+   Q:=SbFindVar(W,False);K:=0;
+   For I:=SbFSP DownTo 1 Do If (K=0) And (SbFS[I].V=Q) Then K:=I;
+   If K=0 Then Begin SbFail(205);Exit;End;
+   SbFSP:=K;
+  End;
+  Q:=SbFS[SbFSP].V;
+  Val1:=Q^.N+SbFS[SbFSP].Stp;
+  SbMkNum(X,Val1);
+  SbSetVarVal(Q,0,X);
+  If SbErrCode<>0 Then Exit;
+  If ((SbFS[SbFSP].Stp>=0) And (Q^.N<=SbFS[SbFSP].Lim)) Or
+     ((SbFS[SbFSP].Stp<0) And (Q^.N>=SbFS[SbFSP].Lim)) Then Begin
+   If SbFS[SbFSP].Ln=0 Then Begin SbP:=SbFS[SbFSP].Ps;SbIfCont:=True;End
+   Else Begin SbJumpF:=True;SbJLine:=SbFS[SbFSP].Ln;SbJPos:=SbFS[SbFSP].Ps;End;
+   Exit;
+  End;
+  Dec(SbFSP);
+  If SbAccept(',') Then Again:=True;
+ Until Not Again;
+End;
+
+Procedure SbDoWhile;
+Var V: SbTVal; SbRL,RP: Integer;
+Begin
+ V:=SbEvalExpr;
+ If SbErrCode<>0 Then Exit;
+ If V.IsStr Then Begin SbFail(13);Exit;End;
+ If V.N<>0 Then Begin
+  If (SbWSP>0) And (SbWS[SbWSP].Ln=SbPCLine) And (SbWS[SbWSP].Ps=SbStmtStart) Then Exit;
+  If SbWSP>=32 Then Begin SbFail(7);Exit;End;
+  Inc(SbWSP);SbWS[SbWSP].Ln:=SbPCLine;SbWS[SbWSP].Ps:=SbStmtStart;
+ End Else Begin
+  If (SbWSP>0) And (SbWS[SbWSP].Ln=SbPCLine) And (SbWS[SbWSP].Ps=SbStmtStart) Then Dec(SbWSP);
+  If SbPCLine=0 Then Begin
+   If Not SbScanSrc('WHILE','WEND') Then SbFail(204);
+   Exit;
+  End;
+  If SbScanFwd(SbPCLine,SbP,'WHILE','WEND',SbRL,RP) Then Begin
+   SbJumpF:=True;SbJLine:=SbRL;SbJPos:=RP;
+  End Else SbFail(204);
+ End;
+End;
+
+Procedure SbDoReturn;
+Begin
+ If SbGSP=0 Then Begin SbFail(3);Exit;End;
+ If SbGS[SbGSP].Ln=0 Then Begin SbEndF:=True;Dec(SbGSP);Exit;End;
+ SbJumpF:=True;SbJLine:=SbGS[SbGSP].Ln;SbJPos:=SbGS[SbGSP].Ps;
+ Dec(SbGSP);
+End;
+
+Procedure SbResetRunState;
+Begin
+ SbFSP:=0;SbGSP:=0;SbWSP:=0;
+ SbDatLine:=1;SbDatScan:=1;SbDatPos:=0;
+ SbOnErrLine:=0;SbInErrH:=False;
+End;
+
+Procedure SbDoResume;
+Var Ln,Ps: Integer; W: String;
+Begin
+ If Not SbInErrH Then Begin SbFail(20);Exit;End;
+ SbSkipSp;
+ If SbIsDigit(SbCur) Then Begin
+  If SbParseTarget(Ln,Ps) Then Begin SbJumpF:=True;SbJLine:=Ln;SbJPos:=Ps;End;
+ End Else If SbPeekWord='NEXT' Then Begin
+  SbAcceptWord('NEXT');
+  SbJumpF:=True;SbJLine:=SbErrStmtLn;
+  SbJPos:=SbStmtEndPos(SbLTxt[SbErrStmtLn]^,SbErrStmtPos);
+  If SbJPos<=Length(SbLTxt[SbErrStmtLn]^) Then Inc(SbJPos);
+ End Else Begin
+  SbJumpF:=True;SbJLine:=SbErrStmtLn;SbJPos:=SbErrStmtPos;
+ End;
+ If SbErrCode=0 Then SbInErrH:=False;
+End;
+
+{ --------------------------- instructions graphiques ------------------- }
+
+Procedure SbParseNums(Max: Integer);
+Var I: Integer; V: SbTVal;
+Begin
+ SbGN:=0;
+ For I:=1 To 8 Do SbGH[I]:=False;
+ SbSkipSp;
+ If SbAtStmtEnd Then Exit;
+ Repeat
+  Inc(SbGN);
+  If SbGN>Max Then Begin SbFail(2);Exit;End;
+  SbSkipSp;
+  If (SbCur<>',') Then Begin
+   V:=SbEvalExpr;
+   If SbErrCode<>0 Then Exit;
+   SbGA[SbGN]:=SbToLong(SbNumOf(V));SbGH[SbGN]:=True;
+  End;
+ Until (SbErrCode<>0) Or (Not SbAccept(','));
+End;
+
+Procedure SbWinRedraw;
+Begin
+ SbOutUpdateLive;
+ SbDrawDesktop;
+End;
+
+Procedure SbDoWinCmd(Const W: String);
+Var N: Integer; I: LongInt;
+Begin
+ SbParseNums(1);
+ If SbErrCode<>0 Then Exit;
+ If (SbGN<1) Or (Not SbGH[1]) Then Begin SbFail(31);Exit;End;
+ If (SbGA[1]<0) Or (SbGA[1]>3) Then Begin SbFail(30);Exit;End;
+ N:=SbGA[1];
+ If W='CLEARW' Then Begin
+  Case N Of
+   0: SbEditReq:=SbEditReq;
+   1: Begin SbLstClear;SbLstName:='';End;
+   2: SbOutClear;
+   3: SbConClear;
+  End;
+  If N=0 Then SbUIDirty:=True Else If N<>2 Then SbUIDirty:=True;
+ End Else If W='FULLW' Then Begin
+  If N=0 Then Exit;
+  SbWin[N].Open:=True;
+  If Not SbWin[N].Full Then SbToggleFull(N);
+  SbBringToFront(N);
+  SbWinRedraw;
+ End Else If W='OPENW' Then Begin
+  SbWin[N].Open:=True;
+  SbBringToFront(N);
+  If (N=SbW_OUT) And SbGfxSaved Then Begin
+   For I:=0 To SbOUT_BYTES-1 Do SbOutBuf^[I]:=SbVMemRead(SbGFX_BUF+I);
+   SbOutUpdateLive;
+   SbOutDirty(0,0,SbOUT_W-1,SbOUT_H-1);
+  End;
+  SbWinRedraw;
+ End Else Begin
+  If N<>SbW_CMD Then SbWin[N].Open:=False;
+  SbWinRedraw;
+ End;
+End;
+
+Procedure SbDoGraphics(Const W: String);
+Var I: Integer; A1,A2: LongInt;
+Begin
+ If W='COLOR' Then Begin
+  SbParseNums(5);
+  If SbErrCode<>0 Then Exit;
+  If SbGH[1] Then SbTxtCol:=SbClamp(SbGA[1],0,15);
+  If SbGH[2] Then SbFilCol:=SbClamp(SbGA[2],0,15);
+  If SbGH[3] Then SbLinCol:=SbClamp(SbGA[3],0,15);
+  If SbGH[4] Then SbFilIdx:=SbClamp(SbGA[4],1,24);
+  If SbGH[5] Then SbFilSty:=SbClamp(SbGA[5],0,4);
+ End Else If W='FILL' Then Begin
+  SbParseNums(3);
+  If SbErrCode<>0 Then Exit;
+  If SbGN<2 Then Begin SbFail(2);Exit;End;
+  SbOFlood(SbGA[1],SbGA[2]);
+ End Else If W='LINEF' Then Begin
+  SbParseNums(4);
+  If SbErrCode<>0 Then Exit;
+  If SbGN<4 Then Begin SbFail(2);Exit;End;
+  SbOLine(SbGA[1],SbGA[2],SbGA[3],SbGA[4],SbLineInk);
+ End Else If (W='CIRCLE') Or (W='PCIRCLE') Then Begin
+  SbParseNums(5);
+  If SbErrCode<>0 Then Exit;
+  If SbGN<3 Then Begin SbFail(2);Exit;End;
+  A1:=0;A2:=3600;
+  If SbGH[4] Then A1:=SbGA[4];
+  If SbGH[5] Then A2:=SbGA[5];
+  If W='CIRCLE' Then SbOArc(SbGA[1],SbGA[2],SbGA[3],SbGA[3],A1,A2)
+  Else SbOPie(SbGA[1],SbGA[2],SbGA[3],SbGA[3],A1,A2);
+ End Else Begin
+  SbParseNums(6);
+  If SbErrCode<>0 Then Exit;
+  If SbGN<4 Then Begin SbFail(2);Exit;End;
+  A1:=0;A2:=3600;
+  If SbGH[5] Then A1:=SbGA[5];
+  If SbGH[6] Then A2:=SbGA[6];
+  If W='ELLIPSE' Then SbOArc(SbGA[1],SbGA[2],SbGA[3],SbGA[4],A1,A2)
+  Else SbOPie(SbGA[1],SbGA[2],SbGA[3],SbGA[4],A1,A2);
+ End;
+ If SbOutLive Then SbOutFlush(False);
+End;
+
+{ ------------------------ declarations de type ------------------------- }
+
+Procedure SbDoDefType(T: Byte);
+Var C1,C2: Char; I: Integer;
+Begin
+ Repeat
+  SbSkipSp;
+  If Not SbIsAlpha(SbCur) Then Begin SbFail(2);Exit;End;
+  C1:=UpCase(SbCur);Inc(SbP);C2:=C1;
+  If SbAccept('-') Then Begin
+   SbSkipSp;
+   If Not SbIsAlpha(SbCur) Then Begin SbFail(2);Exit;End;
+   C2:=UpCase(SbCur);Inc(SbP);
+  End;
+  For I:=Ord(C1)-65 To Ord(C2)-65 Do SbDefTyp[I]:=T;
+ Until Not SbAccept(',');
+End;
+
+Procedure SbDoDim;
+Var W: String; Q: SbPVar; B: SbTIdx; N: Integer; V: SbTVal;
+Begin
+ Repeat
+  W:=SbReadWord;
+  If W='' Then Begin SbFail(2);Exit;End;
+  Q:=SbFindVar(W,True);
+  SbExpect('(');
+  N:=0;
+  Repeat
+   Inc(N);
+   If N>8 Then Begin SbFail(9);Exit;End;
+   V:=SbEvalExpr;B[N]:=SbToLong(SbNumOf(V));
+  Until (SbErrCode<>0) Or (Not SbAccept(','));
+  SbExpect(')');
+  If SbErrCode<>0 Then Exit;
+  SbDimArray(Q,N,B);
+ Until (SbErrCode<>0) Or (Not SbAccept(','));
+End;
+
+Procedure SbDoDefFn;
+Var W: String; I,F,E: Integer; V: SbTVal;
+Begin
+ W:=SbReadWord;
+ If W='SEG' Then Begin
+  SbSkipSp;
+  If SbAtStmtEnd Then SbDefSegV:=0
+  Else Begin SbAccept('=');V:=SbEvalExpr;SbDefSegV:=SbToLong(SbNumOf(V));End;
+  Exit;
+ End;
+ If Copy(W,1,2)<>'FN' Then Begin SbFail(2);Exit;End;
+ F:=SbFindFn(W);
+ If F=0 Then Begin
+  If SbFnCnt>=20 Then Begin SbFail(7);Exit;End;
+  Inc(SbFnCnt);F:=SbFnCnt;
+ End Else Begin
+  If (SbPCLine<>0) And (SbFnLn[F]<>SbPCLine) Then Begin SbFail(213);Exit;End;
+  SbFreeStr(SbFnBody[F]);
+ End;
+ SbFnLn[F]:=SbPCLine;
+ SbFnName[F]:=W;SbFnNPar[F]:=0;
+ SbSkipSp;
+ If SbCur='(' Then Begin
+  Inc(SbP);
+  Repeat
+   SbSkipSp;
+   If SbFnNPar[F]>=4 Then Begin SbFail(2);Exit;End;
+   Inc(SbFnNPar[F]);
+   SbFnPar[F,SbFnNPar[F]]:=SbReadWord;
+   If SbFnPar[F,SbFnNPar[F]]='' Then Begin SbFail(2);Exit;End;
+  Until Not SbAccept(',');
+  SbExpect(')');
+ End;
+ SbExpect('=');
+ If SbErrCode<>0 Then Exit;
+ E:=SbStmtEndPos(SbSrc,SbP);
+ SbFnBody[F]:=SbNewStr(Copy(SbSrc,SbP,E-SbP));
+ SbP:=E;
+End;
+
+Procedure SbDoSwap;
+Var Q1,Q2: SbPVar; F1,F2: LongInt; A,B: SbTVal;
+Begin
+ If Not SbParseLValue(Q1,F1) Then Exit;
+ SbExpect(',');
+ If Not SbParseLValue(Q2,F2) Then Exit;
+ If SbErrCode<>0 Then Exit;
+ A:=SbGetVarVal(Q1,F1);B:=SbGetVarVal(Q2,F2);
+ SbSetVarVal(Q1,F1,B);SbSetVarVal(Q2,F2,A);
+End;
+
+Procedure SbDoMidAssign;
+Var Q: SbPVar; Fl: LongInt; V,X: SbTVal; S,R: String; St,Ln: LongInt;
+Begin
+ SbExpect('(');
+ If Not SbParseLValue(Q,Fl) Then Exit;
+ If Q^.Typ<>2 Then Begin SbFail(13);Exit;End;
+ SbExpect(',');
+ V:=SbEvalExpr;St:=SbToLong(SbNumOf(V));
+ Ln:=255;
+ If SbAccept(',') Then Begin V:=SbEvalExpr;Ln:=SbToLong(SbNumOf(V));End;
+ SbExpect(')');SbExpect('=');
+ V:=SbEvalExpr;R:=SbStrOf(V);
+ If SbErrCode<>0 Then Exit;
+ X:=SbGetVarVal(Q,Fl);S:=X.S;
+ If (St<1) Or (St>Length(S)) Then Begin SbFail(31);Exit;End;
+ If Ln>Length(R) Then Ln:=Length(R);
+ If St+Ln-1>Length(S) Then Ln:=Length(S)-St+1;
+ Move(R[1],S[St],Ln);
+ SbMkStr(X,S);
+ SbSetVarVal(Q,Fl,X);
+End;
+
+Procedure SbDoChain;
+Var Merge,KeepAll: Boolean; Nm: String; V: SbTVal; Ln: LongInt; I,DN: Integer;
+    Q: SbPVar; Saved: Array[1..20] Of SbTVal; Have: Array[1..20] Of Boolean;
+    DA,DB: Array[1..32] Of LongInt;
+Begin
+ Merge:=SbAcceptWord('MERGE');
+ Nm:=SbGetFileSpec('BAS');
+ If SbErrCode<>0 Then Exit;
+ Ln:=0;KeepAll:=False;DN:=0;
+ While (SbErrCode=0) And SbAccept(',') Do Begin
+  SbSkipSp;
+  If SbAcceptWord('ALL') Then KeepAll:=True
+  Else If SbAcceptWord('DELETE') Then Begin
+   SbParseLList;
+   DN:=SbLLN;
+   For I:=1 To DN Do Begin DA[I]:=SbLLA[I];DB[I]:=SbLLB[I];End;
+  End Else If SbCur<>',' Then Begin V:=SbEvalExpr;Ln:=SbToLong(SbNumOf(V));End;
+ End;
+ If SbErrCode<>0 Then Exit;
+ For I:=1 To SbChainKeepN Do Begin
+  Q:=SbFindVar(SbChainKeep[I],False);
+  Have[I]:=(Q<>Nil) And (Not Q^.IsArr);
+  If Have[I] Then Saved[I]:=SbGetVarVal(Q,0);
+ End;
+ If Merge Then Begin
+  For I:=1 To DN Do SbDeleteLines(DA[I],DB[I]);
+  If Not SbLoadProgFile(Nm,True) Then Exit;
+ End Else Begin
+  If Not SbLoadProgFile(Nm,False) Then Exit;
+  If Not KeepAll Then SbClearVars;
+ End;
+ For I:=1 To SbChainKeepN Do If Have[I] Then Begin
+  Q:=SbFindVar(SbChainKeep[I],True);SbSetVarVal(Q,0,Saved[I]);
+ End;
+ SbFSP:=0;SbGSP:=0;SbWSP:=0;
+ SbDatLine:=1;SbDatScan:=1;SbDatPos:=0;
+ If SbLCnt=0 Then Begin SbEndF:=True;Exit;End;
+ If Ln>0 Then Begin
+  I:=SbLineIdxExact(Ln);If I=0 Then Begin SbFail(8);Exit;End;
+ End Else I:=1;
+ SbJumpF:=True;SbJLine:=I;SbJPos:=1;
+End;
+
+Procedure SbDoCall;
+Var W: String; Q: SbPVar; V: SbTVal; A: SbTArgs; N: Integer; Addr: LongInt;
+Begin
+ W:=SbReadWord;
+ Q:=SbFindVar(W,True);
+ V:=SbGetVarVal(Q,0);
+ Addr:=SbToLong(SbNumOf(V));
+ SbParseArgs(A,N);
+ If SbErrCode<>0 Then Exit;
+ SbEmuCallAddr(Addr,N,A);
+End;
+
+Procedure SbDoDir;
+Var Mask,Np: String; N,I: Integer; Dv: LongInt;
+Begin
+ SbSkipSp;
+ If SbAtStmtEnd Then Mask:='*.*' Else Mask:=SbGetFileSpec('');
+ If SbErrCode<>0 Then Exit;
+ If Mask='' Then Mask:='*.*';
+ If (Mask[Length(Mask)]='\') Or (Mask[Length(Mask)]=':') Then Mask:=Mask+'*.*';
+ Np:=StNorm(Mask,Dv);
+ N:=0;
+ If VfsList(Dv,PathDir(Np),PathName(Np),0)=0 Then
+  For I:=0 To DirTmpN-1 Do Begin
+   SbOutStr(DirTmp^[I].Name);
+   While SbOCX Mod 16<>0 Do SbOutCh(' ');
+   If SbOCX>=SbOUT_COLS-16 Then SbOutNewLine;
+   Inc(N);
+  End;
+ If SbOCX<>0 Then SbOutNewLine;
+ SbOutLn(SbIntStr(N)+SbT3(' file(s)',' fichier(s)',' Datei(en)'));End;
+
+Procedure SbDoTraceUnused;
+Begin
+End;
+
+Function SbProgRunnable: Boolean;
+Begin
+ SbProgRunnable:=SbLCnt>0;
+End;
+
+Function SbParseRunArgs(Var Ln: Integer): Boolean;
+{ [fichier] [,ligne] ; retourne True si un argument a ete donne }
+Var Nm: String; N: LongInt;
+Begin
+ SbParseRunArgs:=False;
+ Ln:=1;
+ SbSkipSp;
+ If (Not SbAtStmtEnd) And (SbCur<>',') Then Begin
+  SbParseRunArgs:=True;
+  If SbIsDigit(SbCur) Then Begin
+   Ln:=SbLineIdxExact(Round(SbReadNumber));
+   If Ln=0 Then Begin SbFail(8);Exit;End;
+   Exit;
+  End;
+  Nm:=SbGetFileSpec('BAS');
+  If SbErrCode<>0 Then Exit;
+  If (Pos('.PRG',SbUpper(Nm))>0) Or (Pos('.TOS',SbUpper(Nm))>0) Or (Pos('.TTP',SbUpper(Nm))>0) Or (Pos('.APP',SbUpper(Nm))>0) Then Begin
+   If Not SbEmuRunPRG(Nm) Then SbFail(53);
+   Ln:=0;
+   Exit;
+  End;
+  If Not SbLoadProgFile(Nm,False) Then Exit;
+ End;
+ If SbAccept(',') Then Begin
+  SbParseRunArgs:=True;
+  SbSkipSp;
+  If Not SbIsDigit(SbCur) Then Begin SbFail(203);Exit;End;
+  N:=Round(SbReadNumber);
+  Ln:=SbLineIdxExact(N);
+  If Ln=0 Then SbFail(8);
+ End;
+End;
+
+Procedure SbFollowReset;
+Var I: Integer; Q: SbPVar;
+Begin
+ For I:=1 To SbFollowN Do Begin
+  Q:=SbFindVar(SbFollowName[I],False);
+  If (Q<>Nil) And (Q^.Typ=2) Then SbFollowVal[I]:='""' Else SbFollowVal[I]:='0';
+ End;
+End;
+
+Procedure SbDoRunCmd;
+Var Ln: Integer;
+Begin
+ SbParseRunArgs(Ln);
+ If (SbErrCode<>0) Or (Ln=0) Then Exit;
+ If SbLCnt=0 Then Exit;
+ SbClearVars;SbCloseAllFiles;SbResetRunState;
+ SbFnCnt:=0;SbFollowReset;
+ SbJumpF:=True;SbJLine:=Ln;SbJPos:=1;
+End;
+
+{ ---------------------------- dispatcheur ------------------------------ }
+
+Var
+ SbFSR : SearchRec;
+
+Procedure SbExecOne;
+Var W: String; S0: Integer; V: SbTVal; Q: SbPVar; Fl: LongInt; Nm: String; N: Integer;
+    A,B: LongInt; Ix: SbTIdx; Ln,Ps: Integer; X: SbTVal; Mode: Char; Ok: Boolean;
+    Hd: Array[0..8] Of Byte; Cnt: LongInt; Have,Lp: Boolean; Txt: String; S1,I: Integer;
+    Bf: PBytes; Bl,Dv: LongInt; Np: String;
+Begin
+ SbSkipSp;
+ If SbCur='''' Then Begin SbP:=Length(SbSrc)+1;Exit;End;
+ If SbCur='?' Then Begin Inc(SbP);SbDoPrint(0);Exit;End;
+ If SbIsDigit(SbCur) Then Begin
+  If SbParseTarget(Ln,Ps) Then Begin SbJumpF:=True;SbJLine:=Ln;SbJPos:=Ps;End;
+  Exit;
+ End;
+ S0:=SbP;
+ W:=SbReadWord;
+ If W='' Then Begin SbFail(2);Exit;End;
+ { etiquette }
+ If (SbP<=Length(SbSrc)) And (SbSrc[SbP]=':') And (Not SbIsReserved(W)) Then Begin
+  Inc(SbP);SbIfCont:=True;Exit;
+ End;
+ { affectation simple }
+ If SbCur=' ' Then Begin SbSkipSp;End;
+ If (SbCur='=') And (Not SbIsReserved(W)) Then Begin
+  Q:=SbFindVar(W,True);
+  If Q^.IsArr Then Begin SbFail(13);Exit;End;
+  Inc(SbP);
+  V:=SbEvalExpr;
+  If SbErrCode=0 Then SbSetVarVal(Q,0,V);
+  Exit;
+ End;
+ If W='PRINT' Then Begin
+  SbSkipSp;
+  If SbCur='#' Then Begin
+   N:=SbFileArg;If N=0 Then Exit;
+   SbExpect(',');
+   SbDoPrint(N);
+  End Else SbDoPrint(0);
+ End
+ Else If W='IF' Then SbDoIf
+ Else If W='FOR' Then SbDoFor
+ Else If W='NEXT' Then SbDoNext
+ Else If W='GOTO' Then SbDoGoto(False)
+ Else If W='GOSUB' Then SbDoGoto(True)
+ Else If W='RETURN' Then SbDoReturn
+ Else If W='WHILE' Then SbDoWhile
+ Else If W='WEND' Then Begin
+  If SbWSP=0 Then SbFail(205)
+  Else If SbWS[SbWSP].Ln=0 Then Begin SbP:=SbWS[SbWSP].Ps;SbIfCont:=True;End
+  Else Begin SbJumpF:=True;SbJLine:=SbWS[SbWSP].Ln;SbJPos:=SbWS[SbWSP].Ps;End;
+ End
+ Else If W='LET' Then Begin
+  If Not SbParseLValue(Q,Fl) Then Exit;
+  SbExpect('=');
+  V:=SbEvalExpr;
+  If SbErrCode=0 Then SbSetVarVal(Q,Fl,V);
+ End
+ Else If W='REM' Then SbP:=Length(SbSrc)+1
+ Else If W='DATA' Then SbSkipToStmtEnd
+ Else If W='END' Then Begin
+  SbEndF:=True;SbCloseAllFiles;
+  If SbPCLine=0 Then Begin SbBrokenProg:=False;SbCanCont:=False;SbStepMode:=False;End;
+ End
+ Else If W='STOP' Then Begin
+  If SbPCLine=0 Then Begin
+   SbBrokenProg:=False;SbCanCont:=False;SbStepMode:=False;
+  End Else Begin SbBreakReq:=True;SbStopMsg:=True;End;
+ End
+ Else If W='INPUT' Then SbDoInput(False)
+ Else If W='LINE' Then Begin
+  If Not SbAcceptWord('INPUT') Then Begin SbFail(2);Exit;End;
+  SbDoInput(True);
+ End
+ Else If W='READ' Then SbDoRead
+ Else If W='RESTORE' Then Begin
+  SbDatLine:=1;SbDatScan:=1;SbDatPos:=0;
+  SbSkipSp;
+  If Not SbAtStmtEnd Then Begin
+   If SbIsDigit(SbCur) Then Begin
+    SbDatLine:=SbFindLineIdx(Round(SbReadNumber));SbDatScan:=1;
+   End Else If SbParseTarget(Ln,Ps) Then Begin SbDatLine:=Ln;SbDatScan:=1;End;
+  End;
+ End
+ Else If W='DIM' Then SbDoDim
+ Else If W='ON' Then SbDoOn
+ Else If W='DEF' Then SbDoDefFn
+ Else If W='SWAP' Then SbDoSwap
+ Else If (W='CLEARW') Or (W='FULLW') Or (W='OPENW') Or (W='CLOSEW') Then SbDoWinCmd(W)
+ Else If (W='COLOR') Or (W='FILL') Or (W='LINEF') Or (W='CIRCLE') Or (W='PCIRCLE')
+  Or (W='ELLIPSE') Or (W='PELLIPSE') Then SbDoGraphics(W)
+ Else If W='GOTOXY' Then Begin
+  SbParseNums(2);
+  If (SbErrCode=0) And (SbGN>=2) Then SbOutGotoXY(SbGA[1],SbGA[2]) Else If SbErrCode=0 Then SbFail(2);
+ End
+ Else If W='SOUND' Then Begin
+  SbParseNums(5);
+  If SbErrCode<>0 Then Exit;
+   If SbGN=2 Then SbSoundNote(SbGA[1],SbGA[2],0,4,0)
+  Else If (SbGN<2) Then SbSoundNote(1,0,0,4,0)
+  Else Begin
+   If Not SbGH[5] Then SbGA[5]:=0;
+   If Not SbGH[4] Then SbGA[4]:=4;
+   SbSoundNote(SbGA[1],SbGA[2],SbGA[3],SbGA[4],SbGA[5]);
+  End;
+ End
+ Else If W='WAVE' Then Begin
+  SbParseNums(5);
+  If SbErrCode<>0 Then Exit;
+  If (SbGN<1) Or Not SbGH[1] Then SbFail(31)
+  Else Begin
+   If (SbGN<5) Or Not SbGH[5] Then SbGA[5]:=0;
+   SbWave(SbGA[1],SbGA[2],SbGA[3],SbGA[4],SbGA[5],(SbGN>=2) And SbGH[2],(SbGN>=3) And SbGH[3],(SbGN>=4) And SbGH[4]);
+  End;
+ End
+ Else If W='DEFINT' Then SbDoDefType(1)
+ Else If W='DEFSNG' Then SbDoDefType(0)
+ Else If W='DEFDBL' Then SbDoDefType(3)
+ Else If W='DEFSTR' Then SbDoDefType(2)
+ Else If W='OPTION' Then Begin
+  If Not SbAcceptWord('BASE') Then Begin SbFail(2);Exit;End;
+  V:=SbEvalExpr;N:=SbToLong(SbNumOf(V));
+  If (N<>0) And (N<>1) Then SbFail(208) Else SbOptBase:=N;
+ End
+ Else If W='CLEAR' Then Begin SbClearVars;SbFnCnt:=0;SbResetRunState;End
+ Else If W='ERASE' Then Begin
+  Repeat
+   W:=SbReadWord;Q:=SbFindVar(W,False);
+   If (Q<>Nil) And Q^.IsArr Then SbFreeVarData(Q);
+  Until Not SbAccept(',');
+ End
+ Else If W='RANDOMIZE' Then Begin
+  SbSkipSp;
+  If SbAtStmtEnd Then Begin
+   SbWin[SbW_OUT].Open:=True;
+   SbOutStr(SbT3('Random number seed (-32768 to +32767)? ','Valeur initiale (-32768 '#133' +32767) ? ',
+             'Startwert (-32768 bis +32767) ? '));
+   If SbReadOutLine(Txt,255,False) Then RandSeed:=Round(SbValStr(Txt))*7919+1;
+  End Else Begin V:=SbEvalExpr;RandSeed:=SbToLong(SbNumOf(V))*7919+1;End;
+ End
+ Else If W='OPEN' Then SbDoOpen
+ Else If W='CLOSE' Then Begin
+  SbSkipSp;
+  If SbAtStmtEnd Then SbCloseAllFiles
+  Else Repeat
+   N:=SbFileArg;
+   If SbErrCode=0 Then SbCloseFile(N);
+  Until (SbErrCode<>0) Or (Not SbAccept(','));
+ End
+ Else If W='WRITE' Then SbDoWrite
+ Else If W='FIELD' Then SbDoField
+ Else If W='LSET' Then SbDoLset(False)
+ Else If W='RSET' Then SbDoLset(True)
+ Else If W='GET' Then SbDoGetPut(False)
+ Else If W='PUT' Then SbDoGetPut(True)
+ Else If W='LPRINT' Then SbDoPrint(-1)
+ Else If W='POKE' Then Begin
+  S1:=SbP;
+  SbParseNums(2);
+  If (SbErrCode=0) And (SbGN>=2) Then SbPokeMode(SbGA[1],SbGA[2],SbArgIsDbl(S1));
+ End
+ Else If W='CALL' Then SbDoCall
+ Else If W='BLOAD' Then Begin
+  Nm:=SbGetFileSpec('');
+  Have:=False;A:=0;
+  If SbAccept(',') Then Begin V:=SbEvalExpr;A:=SbToLong(SbNumOf(V));Have:=True;End;
+  If SbErrCode<>0 Then Exit;
+  Nm:=SbResolveFile(Nm);
+  If Not SbFileExists(Nm) Then Begin SbFail(53);Exit;End;
+  If Not VfsLoad(Nm,Bf,Bl) Then Begin SbFail(57);Exit;End;
+  If (Bl<9) Or (Bf^[0]<>$FD) Then Begin BigFree(Bf,Bl+16);SbFail(111);Exit;End;
+  B:=(LongInt(Bf^[5]) Shl 24) Or (LongInt(Bf^[6]) Shl 16) Or (LongInt(Bf^[7]) Shl 8) Or Bf^[8];
+  If Not Have Then
+   A:=(LongInt(Bf^[1]) Shl 24) Or (LongInt(Bf^[2]) Shl 16) Or (LongInt(Bf^[3]) Shl 8) Or Bf^[4];
+  If B>Bl-9 Then B:=Bl-9;
+  If (A<8) Or (B<0) Or (A+B>SbVMEM_SIZE) Then Begin BigFree(Bf,Bl+16);SbFail(111);Exit;End;
+  For Cnt:=0 To B-1 Do SbVMemWrite(A+Cnt,Bf^[9+Cnt]);
+  BigFree(Bf,Bl+16);
+  If (A<=SbGFX_BUF) And (A+B>SbGFX_BUF) Then SbGfxSaved:=True;
+ End
+ Else If W='BSAVE' Then Begin
+  Nm:=SbGetFileSpec('');
+  A:=0;B:=0;
+  If SbAccept(',') Then Begin V:=SbEvalExpr;A:=SbToLong(SbNumOf(V));End;
+  If SbAccept(',') Then Begin V:=SbEvalExpr;B:=SbToLong(SbNumOf(V));End;
+  If SbErrCode<>0 Then Exit;
+  If (A<0) Or (B<0) Or (A+B>SbVMEM_SIZE) Then Begin SbFail(31);Exit;End;
+  Bf:=BigMem(B+16);
+  If Bf=Nil Then Begin SbFail(7);Exit;End;
+  Bf^[0]:=$FD;
+  Bf^[1]:=(A Shr 24) And 255;Bf^[2]:=(A Shr 16) And 255;Bf^[3]:=(A Shr 8) And 255;Bf^[4]:=A And 255;
+  Bf^[5]:=(B Shr 24) And 255;Bf^[6]:=(B Shr 16) And 255;Bf^[7]:=(B Shr 8) And 255;Bf^[8]:=B And 255;
+  For Cnt:=0 To B-1 Do Bf^[9+Cnt]:=SbVMemRead(A+Cnt);
+  If Not VfsSave(Nm,Bf,B+9) Then SbFail(57);
+  BigFree(Bf,B+16);
+ End
+ Else If W='CHAIN' Then SbDoChain
+ Else If W='COMMON' Then Begin
+  Repeat
+   W:=SbReadWord;
+   If (W<>'') And (SbChainKeepN<20) Then Begin Inc(SbChainKeepN);SbChainKeep[SbChainKeepN]:=W;End;
+  Until Not SbAccept(',');
+ End
+ Else If W='RESUME' Then SbDoResume
+ Else If W='ERROR' Then Begin
+  V:=SbEvalExpr;N:=SbToLong(SbNumOf(V));
+  If SbErrCode=0 Then Begin
+   If (N<1) Or (N>255) Then SbFail(31) Else SbFail(N);
+  End;
+ End
+ Else If (W='KILL') Or (W='ERA') Then Begin
+  Nm:=SbGetFileSpec('');
+  If SbErrCode<>0 Then Exit;
+  If (Length(Nm)>=2) And (Nm[2]=':') Then Delete(Nm,1,2);
+  Nm:=SbResolveFile(Nm);
+  For I:=1 To 15 Do
+   If SbFT[I].Used And (SbUpper(SbFT[I].Name)=SbUpper(Nm)) Then Begin SbFail(55);Exit;End;
+  If (Pos('*',Nm)>0) Or (Pos('?',Nm)>0) Then Begin
+   Np:=StNorm(Nm,Dv);
+   Cnt:=0;
+   If VfsList(Dv,PathDir(Np),PathName(Np),0)=0 Then
+    For I:=DirTmpN-1 DownTo 0 Do
+     If VfsDelete(Chr(65+Dv)+':'+PathDir(Np)+'\'+DirTmp^[I].Name)>=0 Then Inc(Cnt);
+   If Cnt=0 Then SbFail(53);
+  End Else Begin
+   If Not SbFileExists(Nm) Then Begin SbFail(53);Exit;End;
+   If VfsDelete(Nm)<0 Then SbFail(57);
+  End;
+ End
+ Else If W='NAME' Then Begin
+  Nm:=SbGetFileSpec('');
+  If Not SbAcceptWord('AS') Then Begin SbFail(2);Exit;End;
+  If SbErrCode<>0 Then Exit;
+  V:=SbEvalExpr;
+  If SbErrCode<>0 Then Exit;
+  Nm:=SbResolveFile(Nm);
+  If Not SbFileExists(Nm) Then Begin SbFail(53);Exit;End;
+  If VfsRename(Nm,SbStrOf(V))<0 Then SbFail(57);
+ End
+ Else If W='WIDTH' Then Begin
+  Lp:=SbAcceptWord('LPRINT');
+  V:=SbEvalExpr;N:=SbToLong(SbNumOf(V));
+  If SbErrCode=0 Then Begin
+   If (N<14) Or (N>255) Then SbFail(31)
+   Else If Lp Then SbPrnWidth:=N Else SbOutWidth:=N;
+  End;
+ End
+ Else If W='FOLLOW' Then Begin
+  Repeat
+   W:=SbReadWord;
+   If W='' Then Begin SbFail(104);Exit;End;
+   Q:=SbFindVar(W,True);
+   If SbFollowN<8 Then Begin
+    Inc(SbFollowN);SbFollowName[SbFollowN]:=Q^.Name;SbFollowVal[SbFollowN]:=SbFollowRepr(Q);
+   End;
+  Until (SbErrCode<>0) Or (Not SbAccept(','));
+ End
+ Else If W='UNFOLLOW' Then Begin
+  SbSkipSp;
+  If SbAtStmtEnd Then SbFollowN:=0
+  Else Repeat
+   W:=SbReadWord;
+   Q:=SbFindVar(W,False);
+   If Q<>Nil Then
+    For I:=SbFollowN DownTo 1 Do If SbFollowName[I]=Q^.Name Then Begin
+     SbFollowName[I]:=SbFollowName[SbFollowN];SbFollowVal[I]:=SbFollowVal[SbFollowN];Dec(SbFollowN);
+    End;
+  Until (SbErrCode<>0) Or (Not SbAccept(','));
+ End
+ Else If W='BREAK' Then SbDoSetCmd(SbBreakSet,SbBreakOn,True)
+ Else If W='UNBREAK' Then SbDoSetCmd(SbBreakSet,SbBreakOn,False)
+ Else If (W='GEMSYS') Or (W='VDISYS') Then Begin
+  SbExpect('(');V:=SbEvalExpr;SbExpect(')');
+  If SbErrCode=0 Then Begin
+   If W='VDISYS' Then SbBasicVdisys Else SbBasicGemsys(SbToLong(SbNumOf(V)));
+  End;
+ End
+ Else If W='OUT' Then Begin
+  SbParseNums(2);
+  If (SbErrCode=0) And (SbGN>=2) Then Begin
+   If SbGA[1]=0 Then SbPrStr(-1,Chr(SbGA[2] And 255))
+   Else If SbGA[1]=2 Then SbOutCh(Chr(SbGA[2] And 255));
+  End;
+ End
+ Else If (W='WAIT') Or (W='SYSDBG') Or (W='SEG') Then SbSkipToStmtEnd
+ Else If W='RESET' Then Begin
+  For I:=0 To SbOUT_BYTES-1 Do SbVMemWrite(SbGFX_BUF+I,SbOutBuf^[I]);
+  SbGfxSaved:=True;
+ End
+ Else If W='TRON' Then SbDoSetCmd(SbTronSet,SbTronOn,True)
+ Else If W='TRACE' Then SbDoSetCmd(SbTraceSet,SbTraceOn,True)
+ Else If W='TROFF' Then SbDoSetCmd(SbTronSet,SbTronOn,False)
+ Else If W='UNTRACE' Then SbDoSetCmd(SbTraceSet,SbTraceOn,False)
+ Else If W='ELSE' Then SbP:=Length(SbSrc)+1
+ { --------- commandes (mode direct) --------- }
+ Else If W='RUN' Then SbDoRunCmd
+ Else If (W='LIST') Or (W='LLIST') Then SbDoList(W='LLIST')
+ Else If (W='QUIT') Or (W='SYSTEM') Then SbQuitReq:=True
+ Else If (W='EDIT') Or (W='ED') Then Begin
+  SbEditLineReq:=0;
+  SbSkipSp;
+  If SbIsDigit(SbCur) Then SbEditLineReq:=Round(SbReadNumber);
+  SbEditReq:=True;
+ End
+ Else If W='NEW' Then Begin
+  If SbPCLine<>0 Then Begin SbFail(202);Exit;End;
+  SbNewProgram;SbClearVars;SbCloseAllFiles;SbResetRunState;SbFnCnt:=0;
+  SbLstClear;SbLstName:='';SbBrokenProg:=False;SbCanCont:=False;
+  SbSkipSp;
+  If Not SbAtStmtEnd Then Begin Nm:=SbGetFileSpec('BAS');If SbErrCode=0 Then SbSetProgTitle(Nm);End;
+  SbUIDirty:=True;
+ End
+ Else If (W='LOAD') Or (W='OLD') Then Begin
+  If SbPCLine<>0 Then Begin SbFail(202);Exit;End;
+  Nm:=SbGetFileSpec('BAS');
+  If SbErrCode=0 Then Ok:=SbLoadProgFile(Nm,False);
+  SbResetRunState;SbFnCnt:=0;
+ End
+ Else If W='MERGE' Then Begin
+  If SbPCLine<>0 Then Begin SbFail(202);Exit;End;
+  Nm:=SbGetFileSpec('BAS');
+  If SbErrCode=0 Then Ok:=SbLoadProgFile(Nm,True);
+ End
+ Else If (W='SAVE') Or (W='REPLACE') Then Begin
+  If SbPCLine<>0 Then Begin SbFail(202);Exit;End;
+  SbSkipSp;
+  If SbAtStmtEnd Or (SbCur=',') Then Nm:=SbProgName Else Nm:=SbGetFileSpec('BAS');
+  If (SbErrCode=0) And (Nm='') Then SbFail(64);
+  SbLLN:=0;
+  If (SbErrCode=0) And SbAccept(',') Then SbParseLList;
+  If SbErrCode=0 Then Ok:=SbSaveProgFile(Nm,W='REPLACE');
+  SbLLN:=0;
+ End
+ Else If W='DELETE' Then Begin
+  If SbPCLine<>0 Then Begin SbFail(202);Exit;End;
+  SbParseLList;
+  If (SbErrCode=0) Then Begin
+   If SbLLN=0 Then SbFail(2)
+   Else For I:=1 To SbLLN Do SbDeleteLines(SbLLA[I],SbLLB[I]);
+   SbUIDirty:=True;
+  End;
+ End
+ Else If W='RENUM' Then Begin
+  If SbPCLine<>0 Then Begin SbFail(202);Exit;End;
+  SbDoRenum;SbUIDirty:=True;
+ End
+ Else If W='AUTO' Then Begin
+  SbAutoNum:=10;
+  SbSkipSp;
+  If (Not SbAtStmtEnd) And (SbCur<>',') Then Begin V:=SbEvalExpr;SbAutoNum:=SbToLong(SbNumOf(V));End;
+  If SbAccept(',') Then Begin V:=SbEvalExpr;SbAutoStep:=SbToLong(SbNumOf(V));End;
+  If (SbErrCode=0) And ((SbAutoStep<1) Or (SbAutoNum<0) Or (SbAutoNum>65535)) Then SbFail(31);
+  SbAutoOn:=True;
+ End
+ Else If W='CONT' Then Begin
+  If Not SbCanCont Then SbFail(17)
+  Else Begin SbJumpF:=True;SbJLine:=SbResLine;SbJPos:=SbResPos;End;
+ End
+ Else If W='STEP' Then Begin
+  SbStepMode:=True;
+  Have:=SbParseRunArgs(Ln);
+  If SbErrCode<>0 Then Exit;
+  If SbCanCont And (Not Have) Then Begin SbJumpF:=True;SbJLine:=SbResLine;SbJPos:=SbResPos;End
+  Else If SbLCnt>0 Then Begin
+   SbClearVars;SbCloseAllFiles;SbResetRunState;SbFnCnt:=0;SbFollowReset;
+   SbJumpF:=True;SbJLine:=Ln;SbJPos:=1;
+  End;
+ End
+ Else If (W='DIR') Or (W='FILES') Then SbDoDir
+ Else Begin
+  { affectation a un element de tableau / MID$ }
+  If (W='MID$') And (SbCur='(') Then Begin SbDoMidAssign;Exit;End;
+  If (Not SbIsReserved(W)) And (SbCur='(') Then Begin
+   SbP:=S0;
+   If Not SbParseLValue(Q,Fl) Then Exit;
+   SbExpect('=');
+   V:=SbEvalExpr;
+   If SbErrCode=0 Then SbSetVarVal(Q,Fl,V);
+   Exit;
+  End;
+  SbFail(2);
+ End;
+End;
+
+Procedure SbPollKeys;
+Var K: Integer;
+Begin
+ While SbKeyPressed Do Begin
+  K:=Ord(SbReadKey);
+  If K=0 Then SbKeyQAdd(256+Ord(SbReadKey))
+  Else If K=SbK_CTRLC Then Begin SbBreakReq:=True;SbLastRunMsg:='STOP';End
+  Else If K=SbK_CTRLG Then SbBreakReq:=True
+  Else SbKeyQAdd(K);
+ End;
+End;
+
+Procedure SbExecStmts;
+Var Done: Boolean;
+Begin
+ Done:=False;
+ Repeat
+  SbSkipSp;
+  While (SbP<=Length(SbSrc)) And (SbSrc[SbP]=':') Do Begin Inc(SbP);SbSkipSp;End;
+  If SbP>Length(SbSrc) Then Done:=True
+  Else Begin
+   SbStmtStart:=SbP;
+   SbExecOne;
+   Inc(SbStmtCount);
+   If (SbStmtCount And 15)=0 Then Begin SbPollKeys;SbRunPoll;End;
+   If (SbErrCode<>0) Or SbJumpF Or SbEndF Or SbBreakReq Or SbQuitReq Then Done:=True
+   Else If SbIfCont Then SbIfCont:=False
+   Else Begin
+    SbSkipSp;
+    If SbP>Length(SbSrc) Then Done:=True
+    Else If SbCur=':' Then Inc(SbP)
+    Else If SbCur='''' Then Done:=True
+    Else If SbPeekWord='ELSE' Then Begin SbP:=Length(SbSrc)+1;Done:=True;End
+    Else Begin
+     If SbIsDigit(SbCur) Or SbIsAlpha(SbCur) Or (SbCur='"') Or (SbCur='.') Then SbFail(209) Else SbFail(2);
+     Done:=True;
+    End;
+   End;
+  End;
+ Until Done;
+End;
+
+{ ---------------------- affichage des erreurs -------------------------- }
+
+Procedure SbShowRunError(Ln: Integer);
+Var M,S: String; I,C: Integer;
+Begin
+ M:=SbErrText(SbErrCode);
+ If Ln>0 Then M:=M+SbT3(' at line ',' '#133' la ligne ',' in Zeile ')+SbIntStr(SbLNum[Ln]);
+ SbConAdd(M);
+ If (SbErrCode=2) Or (SbErrCode=22) Or (SbErrCode=104) Or ((SbErrCode>=206) And (SbErrCode<=209)) Then Begin
+  If Ln>0 Then S:=SbLineStr(Ln)
+  Else S:=SbSrc;
+  If Ln>0 Then SbConAdd(S) Else SbConAdd(S);
+  C:=SbErrPosP-1;
+  If C<1 Then C:=1;
+  If Ln>0 Then C:=C+Length(SbIntStr(SbLNum[Ln]))+1;
+  M:='';
+  For I:=2 To C Do M:=M+' ';
+  SbConAdd(M+'^');
+ End;
+ SbUIDirty:=True;
+End;
+
+{ ------------------------- boucle d'execution -------------------------- }
+
+Var
+ SbTronIdx : Integer;
+
+Function SbFollowRepr(Q: SbPVar): String;
+Var V: SbTVal;
+Begin
+ V:=SbGetVarVal(Q,0);
+ If V.IsStr Then SbFollowRepr:='"'+V.S+'"' Else SbFollowRepr:=SbNumStr(V.N);
+End;
+
+Procedure SbFollowCheck(Ln: Integer);
+Var I: Integer; Q: SbPVar; R,D: String;
+Begin
+ If (Ln<1) Or (Ln>SbLCnt) Then Exit;
+ For I:=1 To SbFollowN Do Begin
+  Q:=SbFindVar(SbFollowName[I],False);
+  If (Q<>Nil) And (Not Q^.IsArr) Then Begin
+   R:=SbFollowRepr(Q);
+   If R<>SbFollowVal[I] Then Begin
+    SbFollowVal[I]:=R;
+    D:=Q^.Name;
+    If Not (D[Length(D)] In ['$','%','!']) Then Case Q^.Typ Of
+     0: D:=D+'!';
+     1: D:=D+'%';
+     2: D:=D+'$';
+    End;
+    SbConAdd(D+' = '+R+SbT3(' at line ',' ligne ',' Zeile ')+SbIntStr(SbLNum[Ln]));
+    SbUIDirty:=True;
+   End;
+  End;
+ End;
+End;
+
+Procedure SbLineStartHook(Ln: Integer);
+Var N: LongInt;
+Begin
+ If (Ln>=1) And (Ln<=SbLCnt) Then Begin
+  If SbFollowN>0 Then SbFollowCheck(SbLastLn);
+  SbLastLn:=Ln;
+  N:=SbLNum[Ln];
+  If SbTronOn And SbLSHas(SbTronSet,N) Then Begin
+   SbConAdd('['+SbIntStr(N)+']');SbUIDirty:=True;
+  End;
+  If SbTraceOn And SbLSHas(SbTraceSet,N) Then Begin
+   SbConAdd('T '+SbLineStr(Ln));SbUIDirty:=True;
+  End;
+  If SbStepMode Then SbStepWait(Ln,'S')
+  Else If SbBreakOn And SbLSHas(SbBreakSet,N) Then SbStepWait(Ln,'B');
+ End;
+End;
+
+Procedure SbRunLoop;
+Var NextLn: Integer;
+Begin
+ Repeat
+  If (SbPCLine<1) Or (SbPCLine>SbLCnt) Then SbEndF:=True
+  Else Begin
+   If SbPCPos=1 Then SbLineStartHook(SbPCLine);
+   If SbBreakReq Then Begin SbResLine:=SbPCLine;SbResPos:=SbPCPos;End
+   Else If Not SbQuitReq Then Begin
+    SbSrc:=SbLTxt[SbPCLine]^;SbP:=SbPCPos;
+    NextLn:=SbPCLine+1;
+    SbJumpF:=False;
+    SbExecStmts;
+    If SbErrCode<>0 Then Begin
+     SbErrNum:=SbErrCode;SbErrLNum:=SbLNum[SbPCLine];
+     If (SbOnErrLine>0) And (Not SbInErrH) Then Begin
+      SbInErrH:=True;SbErrStmtLn:=SbPCLine;SbErrStmtPos:=SbStmtStart;
+      SbErrCode:=0;
+      SbPCLine:=SbOnErrLine;SbPCPos:=SbOnErrPos;
+     End Else Begin
+      SbShowRunError(SbPCLine);
+      SbEndF:=True;
+     End;
+    End Else If SbJumpF Then Begin
+     SbJumpF:=False;
+     SbPCLine:=SbJLine;SbPCPos:=SbJPos;
+     If SbPCLine=0 Then SbEndF:=True;
+    End Else If SbBreakReq Then Begin
+     SbResLine:=SbPCLine;SbResPos:=SbP;
+    End Else Begin
+     SbPCLine:=NextLn;SbPCPos:=1;
+    End;
+   End;
+  End;
+ Until SbEndF Or SbBreakReq Or SbQuitReq;
+End;
+
+Procedure SbRunFrom(Ln,Ps: Integer);
+Var Msg: String;
+Begin
+ If SbLabDirty Then SbBuildLabels;
+ SbRunning:=True;SbRunningProg:=True;SbBrokenProg:=False;SbCanCont:=False;
+ SbEndF:=False;SbBreakReq:=False;SbErrCode:=0;SbJumpF:=False;SbLastRunMsg:='';
+ SbPCLine:=Ln;SbPCPos:=Ps;
+ Inc(SbMouseLock);
+ SbHKN:=0;SbHKExt:=-1;SbLastPump:=NowMs;
+ SbWin[SbW_OUT].Open:=True;
+ SbSyncWins;
+ SbOutUpdateLive;
+ SbMenuSync;
+ MouseShape(0);
+ SbStmtCount:=0;
+ SbRunLoop;
+ Dec(SbMouseLock);
+ SbMenuSync;
+ SbNoSound;
+ SbOutFlush(True);
+ SbRunning:=False;SbRunningProg:=False;
+ If SbBreakReq Then Begin
+  If SbLastRunMsg='STOP' Then Begin
+   SbCanCont:=False;
+  End Else Begin
+   SbBrokenProg:=True;SbCanCont:=True;
+   If SbStopMsg Then
+    SbConAdd(SbT3('Stop at line ','Stop '#133' la ligne ','Stop in Zeile ')+SbIntStr(SbLNum[SbPCLine]))
+   Else
+    SbConAdd(SbT3('-- Break -- at line ','-- Break -- '#133' la ligne ','-- Break -- in Zeile ')+
+           SbIntStr(SbLNum[SbPCLine]));
+  End;
+  SbStopMsg:=False;
+  SbBreakReq:=False;
+ End;
+ SbStepMode:=SbStepMode And SbBrokenProg;
+ If SbEndF Then SbStepMode:=False;
+ If SbEditMode Then SbBringToFront(SbW_EDIT) Else SbBringToFront(SbW_CMD);
+ SbUIDirty:=True;
+ SbDrawDesktop;
+End;
+
+Procedure SbExecDirect(Const S: String);
+Var T: String; I: Integer; N: LongInt;
+Begin
+ T:=SbTrimStr(S);
+ If T='' Then Exit;
+ SbErrCode:=0;
+ If SbIsDigit(T[1]) Then Begin
+  I:=1;N:=0;
+  While (I<=Length(T)) And SbIsDigit(T[I]) Do Begin
+   If N<70000 Then N:=N*10+Ord(T[I])-48;
+   Inc(I);
+  End;
+  If N>65529 Then Begin SbSrc:=T;SbP:=1;SbFail(2);SbShowRunError(0);Exit;End;
+  SbSetProgLine(N,Copy(T,I,255));
+  SbUIDirty:=True;
+  Exit;
+ End;
+ SbSrc:=T;SbP:=1;
+ SbPCLine:=0;SbPCPos:=1;SbJumpF:=False;SbEndF:=False;SbBreakReq:=False;SbLastRunMsg:='';
+ SbStmtStart:=1;
+ Inc(SbMouseLock);
+ SbMenuSync;
+ SbExecStmts;
+ Dec(SbMouseLock);
+ SbMenuSync;
+ SbOutFlush(True);
+ If SbErrCode<>0 Then Begin SbShowRunError(0);SbErrCode:=0;SbStepMode:=False;End
+ Else If SbJumpF Then Begin
+  SbJumpF:=False;
+  If SbJLine>0 Then SbRunFrom(SbJLine,SbJPos);
+ End;
+ SbUIDirty:=True;
+End;
+
+{ ====================================================================== }
+{      VDISYS, GEMSYS, CALL ET PROGRAMMES DU ST (la vraie machine)       }
+{ ====================================================================== }
+{ Le clone de DEV-COOLS avait son propre 68000 et son propre TOS : dans
+  l'emulateur, CALL execute la routine sur le 68000 de la machine, RUN
+  "PROG.PRG" (et /X) lance le programme par Pexec, comme le bureau, puis
+  revient a ST BASIC. VDISYS et GEMSYS gardent le comportement du clone :
+  le VDI dessine dans la fenetre OUTPUT, l'AES repond aux appels courants
+  (form_alert passe par la vraie alerte de l'AES). }
+
+Function SbRB(A: LongInt): Byte;
+Begin
+ SbRB:=SbVMemRead(A And $FFFFFF);
+End;
+
+Function SbRW(A: LongInt): Word;
+Begin
+ SbRW:=(Word(SbRB(A)) Shl 8) Or SbRB(A+1);
+End;
+
+Function SbRL(A: LongInt): LongInt;
+Begin
+ SbRL:=(LongInt(SbRB(A)) Shl 24) Or (LongInt(SbRB(A+1)) Shl 16) Or (LongInt(SbRB(A+2)) Shl 8) Or SbRB(A+3);
+End;
+
+Procedure SbWB(A: LongInt; V: Byte);
+Begin
+ SbVMemWrite(A And $FFFFFF,V);
+End;
+
+Procedure SbWW(A: LongInt; V: LongInt);
+Begin
+ SbWB(A,(V Shr 8) And $FF);SbWB(A+1,V And $FF);
+End;
+
+Procedure SbWL(A: LongInt; V: LongInt);
+Begin
+ SbWW(A,(V Shr 16) And $FFFF);SbWW(A+2,V And $FFFF);
+End;
+
+{ mot signe de 16 bits }
+Function SbSW(A: LongInt): LongInt;
+Var V: LongInt;
+Begin
+ V:=SbRW(A);
+ If V>32767 Then V:=V-65536;
+ SbSW:=V;
+End;
+
+Function SbEmuStr(A: LongInt): String;
+Var S: String; C: Byte;
+Begin
+ S:='';
+ Repeat
+  C:=SbRB(A);Inc(A);
+  If C<>0 Then S:=S+Chr(C);
+ Until (C=0) Or (Length(S)>=255);
+ SbEmuStr:=S;
+End;
+
+Procedure SbPutStr(A: LongInt; Const S: String);
+Var I: Integer;
+Begin
+ For I:=1 To Length(S) Do SbWB(A+I-1,Ord(S[I]));
+ SbWB(A+Length(S),0);
+End;
+
+Var
+ SbVdiTxtCol : Integer;
+ SbAesNext   : Integer;
+
+{ position de la souris dans le tampon OUTPUT }
+Procedure SbOutMouse(Var X,Y: LongInt);
+Var X1,Y1,X2,Y2: LongInt;
+Begin
+ SbWinClient(SbW_OUT,X1,Y1,X2,Y2);
+ X:=GemMx-X1+SbWin[SbW_OUT].ScrX;
+ Y:=(GemMy-Y1)*SbOutYS+SbWin[SbW_OUT].ScrY;
+End;
+
+Procedure SbVdiCall(PB: LongInt);
+Var Contrl,Intin,Ptsin,Intout,Ptsout: LongInt; Op,N,I,Sub: Integer; X1,Y1,X2,Y2: LongInt;
+    SavC,SavS: Integer; Mx,My: LongInt;
+ Procedure IO(I: Integer; V: LongInt);
+ Begin SbWW(Intout+I*2,V And $FFFF);End;
+Begin
+ Contrl:=SbRL(PB);Intin:=SbRL(PB+4);Ptsin:=SbRL(PB+8);Intout:=SbRL(PB+12);Ptsout:=SbRL(PB+16);
+ Op:=SbSW(Contrl);N:=SbSW(Contrl+2);
+ Sub:=SbSW(Contrl+10);
+ SbWW(Contrl+8,0);
+ SavC:=SbFilCol;SavS:=SbFilSty;
+ Case Op Of
+  1,100: Begin
+          For I:=0 To 44 Do IO(I,0);
+          IO(0,639);IO(1,399);IO(2,1);IO(3,372);IO(4,372);IO(13,2);IO(35,1);
+          SbWW(Contrl+12,1);
+         End;
+  2,101: ;
+  3: SbOutClear;
+  6: Begin
+      For I:=0 To N-2 Do
+       SbOLine(SbSW(Ptsin+I*4),SbSW(Ptsin+I*4+2),
+             SbSW(Ptsin+I*4+4),SbSW(Ptsin+I*4+6),SbLineInk);
+     End;
+  7: For I:=0 To N-1 Do SbOPlot(SbSW(Ptsin+I*4),SbSW(Ptsin+I*4+2),1);
+  8: Begin
+      X1:=SbSW(Ptsin);Y1:=SbSW(Ptsin+2);
+      For I:=0 To N-1 Do Begin
+       { texte graphique : police 8x8 du ST, alignee sur la ligne de base }
+       For Y2:=0 To 7 Do
+        For X2:=0 To 7 Do
+         If (GlyphOf(SbRW(Intin+I*2) And $FF,Y2,False) And (128 Shr X2))<>0 Then
+          SbOPlot(X1+I*8+X2,Y1-8+Y2+1,1);
+      End;
+     End;
+  9: Begin
+      If N>700 Then N:=700;
+      For I:=0 To N-1 Do Begin SbPX[I]:=SbSW(Ptsin+I*4);SbPY[I]:=SbSW(Ptsin+I*4+2);End;
+      SbOFillPoly(N);
+      SbFilCol:=SavC;SbFilSty:=SavS;
+     End;
+  11: Begin
+       X1:=SbSW(Ptsin);Y1:=SbSW(Ptsin+2);
+       X2:=SbSW(Ptsin+4);Y2:=SbSW(Ptsin+6);
+       Case Sub Of
+        1: Begin
+            SbPX[0]:=X1;SbPY[0]:=Y1;SbPX[1]:=X2+1;SbPY[1]:=Y1;SbPX[2]:=X2+1;SbPY[2]:=Y2+1;SbPX[3]:=X1;SbPY[3]:=Y2+1;
+            SbOFillPoly(4);
+           End;
+        4: SbOPie(X1,Y1,SbSW(Ptsin+8),SbSW(Ptsin+8),0,3600);
+        5: SbOPie(X1,Y1,SbSW(Ptsin+4),SbSW(Ptsin+6),0,3600);
+        2: SbOArc(X1,Y1,SbSW(Ptsin+12),SbSW(Ptsin+12),SbSW(Intin),SbSW(Intin+2));
+        3: SbOPie(X1,Y1,SbSW(Ptsin+12),SbSW(Ptsin+12),SbSW(Intin),SbSW(Intin+2));
+       End;
+       SbFilCol:=SavC;SbFilSty:=SavS;
+      End;
+  23: SbFilSty:=SbSW(Intin);
+  24: SbFilIdx:=SbSW(Intin);
+  25: SbFilCol:=SbSW(Intin);
+  17: SbLinCol:=SbSW(Intin);
+  22: SbVdiTxtCol:=SbSW(Intin);
+  124: Begin SbOutMouse(Mx,My);IO(0,GemMb And 3);SbWW(Ptsout,Mx And $FFFF);SbWW(Ptsout+2,My And $FFFF);End;
+ Else
+  IO(0,0);
+ End;
+ Case Op Of
+  23: IO(0,SbFilSty);
+  24: IO(0,SbFilIdx);
+  25: IO(0,SbFilCol);
+  17: IO(0,SbLinCol);
+  22: IO(0,SbVdiTxtCol);
+ End;
+End;
+
+Function SbAesAlert(Const S: String; Def: Integer): Integer;
+Var Mark: LongInt;
+Begin
+ Mark:=AesMemTop;
+ MouseShape(0);
+ SbAesAlert:=FormAlert(Def,S);
+ AesMemTop:=Mark;
+ SbNeedDraw:=True;
+End;
+
+{ attend un clic dans la fenetre OUTPUT (evnt_button) }
+Procedure SbWaitClick;
+Begin
+ While ((GemMb And 3)=0) And Not SbBreakReq And Not Unwinding Do Begin
+  SbPollKeys;
+  SbPump(True);
+ End;
+End;
+
+Procedure SbAesCall(PB: LongInt);
+Var Ctl,Glob,IntIn,IntOut,AddrIn,AddrOut: LongInt; Op: Integer; K,Mx,My,X1,Y1,X2,Y2: LongInt;
+ Procedure IO(I: Integer; V: LongInt);
+ Begin SbWW(IntOut+I*2,V And $FFFF);End;
+Begin
+ Ctl:=SbRL(PB);Glob:=SbRL(PB+4);IntIn:=SbRL(PB+8);IntOut:=SbRL(PB+12);AddrIn:=SbRL(PB+16);AddrOut:=SbRL(PB+20);
+ Op:=SbSW(Ctl);
+ IO(0,1);
+ Case Op Of
+  10: Begin
+       Inc(SbAesNext);
+       IO(0,SbAesNext);
+       SbWW(Glob,$0120);SbWW(Glob+2,1);SbWW(Glob+4,SbAesNext);
+      End;
+  19: IO(0,1);
+  77: Begin IO(0,1);IO(1,8);IO(2,16);IO(3,8);IO(4,16);End;
+  78: IO(0,1);
+  107: IO(0,1);
+  52: IO(0,SbAesAlert(SbEmuStr(SbRL(AddrIn)),SbSW(IntIn)));
+  20: Begin
+       { evnt_keybd : code de la touche shl 8 + caractere }
+       K:=SbGetKeyWait;
+       If K>=256 Then K:=(K-256) Shl 8;
+       IO(0,K);
+      End;
+  21: Begin
+       { evnt_button : attend un clic }
+       SbWaitClick;
+       SbOutMouse(Mx,My);
+       IO(0,1);IO(1,Mx);IO(2,My);IO(3,GemMb And 3);IO(4,0);
+      End;
+  23,24: Begin SbDelay(20);IO(0,1);End;
+  25: Begin
+       SbDelay(20);
+       SbOutMouse(Mx,My);
+       IO(0,32);IO(1,Mx);IO(2,My);IO(3,GemMb And 3);IO(4,0);IO(5,0);IO(6,0);
+      End;
+  30: IO(0,1);
+  100: IO(0,1);
+  101,102,103,105: IO(0,1);
+  104: Begin
+        SbWinClient(SbW_OUT,X1,Y1,X2,Y2);
+        IO(0,1);IO(1,X1);IO(2,Y1);IO(3,X2-X1+1);IO(4,Y2-Y1+1);
+       End;
+  79: Begin
+       SbOutMouse(Mx,My);
+       IO(0,1);IO(1,Mx);IO(2,My);IO(3,GemMb And 3);IO(4,SRB(M_KBSHIFT) And 15);
+      End;
+  110: IO(0,0);
+ Else IO(0,0);
+ End;
+ If AddrOut=0 Then ;
+End;
+
+Procedure SbBasicVdisys;
+Begin
+ SbVdiCall(SbVDI_PB);
+End;
+
+Procedure SbBasicGemsys(Op: Integer);
+Begin
+ SbVMemWriteW(SbAES_CTRL,Op);
+ SbAesCall(SbGB_ADDR);
+End;
+
+{ CALL : convention d'appel de ST BASIC (annexe F) : la pile contient
+  (apres l'adresse de retour) un mot = nombre de parametres, puis un
+  pointeur vers un tableau de parametres de 8 octets (pointeur pour les
+  chaines). La routine s'execute sur le 68000 de la machine et revient
+  par RTS. }
+Procedure SbEmuCallAddr(Addr: LongInt; N: Integer; Var Args: SbTArgs);
+Var I,J: Integer; Str0: LongInt; D8: Double; B8: Array[0..7] Of Byte; C: TCtx;
+Begin
+ If (Addr<=8) Or (Addr>=RamSize) Or Odd(Addr) Then Begin SbFail(31);Exit;End;
+ Str0:=SbCALL_STR;
+ For I:=1 To N Do Begin
+  For J:=0 To 7 Do SbWB(SbCALL_ARR+(I-1)*8+J,0);
+  If Args[I].IsStr Then Begin
+   SbPutStr(Str0,Args[I].S);
+   SbWL(SbCALL_ARR+(I-1)*8,Str0);
+   Str0:=Str0+Length(Args[I].S)+1;
+  End Else If (Args[I].N=Int(Args[I].N)) And (Abs(Args[I].N)<2147483000.0) Then
+   SbWL(SbCALL_ARR+(I-1)*8,Round(Args[I].N))
+  Else Begin
+   D8:=Args[I].N;
+   Move(D8,B8,8);
+   For J:=0 To 7 Do SbWB(SbCALL_ARR+(I-1)*8+J,B8[7-J]);
+  End;
+ End;
+ SbOutFlush(True);
+ CtxSave(C);
+ R[15]:=(R[15]-512) And Not 1;
+ Push32(SbCALL_ARR);
+ Push16(N);
+ Push32(RomRet);
+ PC:=Addr;
+ CpuStop:=False;
+ RunNested;
+ CtxLoad(C);
+ If Unwinding Then SbQuitReq:=True;
+ SbWin[SbW_OUT].Open:=True;
+ SbNeedDraw:=True;
+End;
+
+Procedure SbOpenUi; Forward;
+Procedure SbCloseUi; Forward;
+
+{ RUN "PROG.PRG" : lance un programme du ST (Pexec) puis revient }
+Function SbEmuRunPRG(Const Name: String): Boolean;
+Var Sv: TApp; Gem: Boolean; Rc: LongInt; Ext,P: String;
+Begin
+ SbEmuRunPRG:=False;
+ P:=Name;
+ If Not VfsExists(P) Then Exit;
+ SbEmuRunPRG:=True;
+ Ext:=ExtOf(PathName(UpStr(P)));
+ Gem:=(Ext='PRG') Or (Ext='APP');
+ SbNoSound;
+ Sv:=App[0];
+ SbCloseUi;
+ App[0].Used:=False;
+ SurfScreen;ClipFull;
+ If Gem Then Begin
+  MenuDrawBar;
+  DrawDeskRect(DeskX,DeskY,DeskX+DeskW-1,DeskY+DeskH-1);
+  MouseShape(2);
+ End Else Begin
+  MouseHide;
+  SolidRect(0,0,ScrW-1,ScrH-1,0,1);
+  ConReset;ConClear;
+  ConOut(27);ConOut(Ord('e'));
+ End;
+ SWB(M_ENV+300,0);SWB(M_ENV+301,0);
+ Log('ST BASIC : execution de '+P);
+ Rc:=DoPexec(0,P,M_ENV+300,0);
+ If AbortAll Then Begin SbQuitReq:=True;Exit;End;
+ If Not Gem Then Begin
+  ConStr(#13#10+SbT3('End of program (code ','Fin du programme (code ','Programmende (Code ')+IStr(Rc)+
+   SbT3(') : press a key.',') : appuyez sur une touche.',') : Taste druecken.'));
+  KbdFlush;
+  Dummy:=WaitKey;
+  ConOut(27);ConOut(Ord('f'));
+ End;
+ If ShiftRes<>DeskRes Then ApplyRes(DeskRes);
+ AesGeometry;
+ App[0]:=Sv;
+ App[0].Used:=True;
+ App[0].MsgN:=0;
+ If Rc<0 Then SbConAdd(SbShortName(P)+': '+SbErrText(53))
+ Else SbConAdd(SbShortName(P)+SbT3(' ended, code ',' termin'#130', code ',' beendet, Code ')+SbIntStr(Rc));
+ SbOpenUi;
+ SbBreakReq:=False;
+ SbBringToFront(SbW_CMD);
+ SbUIDirty:=True;
+End;
+{ ====================================================================== }
+{          INTERFACE : CONTENU DES FENETRES, EDITEUR, COMMANDES          }
+{ ====================================================================== }
+
+Var
+ SbInBuf     : String;
+ SbInPos     : Integer;
+ SbConPrompt : String[8];
+ SbConFollow : Boolean;
+ SbConTop    : Integer;
+ SbHistL     : Array[1..20] Of String[100];
+ SbHistN,SbHistI : Integer;
+ SbEdL       : Array[1..SbMAXED] Of SbPString;
+ SbEdSt      : Array[1..SbMAXED] Of Byte;   { 0 normal, 1 modifie, 2 retire }
+ SbEdN,SbEdRow,SbEdCol,SbEdTop : Integer;
+ SbLastUICs  : LongInt;
+ SbMenuCool  : Boolean;
+ SbLastDlgCs : LongInt;
+
+Function SbWinRows(N: Integer): Integer;
+Var X1,Y1,X2,Y2: LongInt;
+Begin
+ SbWinClient(N,X1,Y1,X2,Y2);
+ SbWinRows:=(Y2-Y1+1) Div SbLineH;
+End;
+
+Function SbWinCols(N: Integer): Integer;
+Var X1,Y1,X2,Y2: LongInt;
+Begin
+ SbWinClient(N,X1,Y1,X2,Y2);
+ SbWinCols:=(X2-X1+1) Div 8;
+End;
+
+{ fond blanc du rectangle (deja limite a la zone de travail) et decoupage }
+Procedure SbClearRect(X1,Y1,X2,Y2: LongInt);
+Begin
+ ClipSet(X1,Y1,X2,Y2);
+ SolidRect(X1,Y1,X2,Y2,0,1);
+End;
+
+{ une ligne de texte de la fenetre N : rangee R, a partir de la colonne C }
+Procedure SbRowText(N: Integer; R: LongInt; Const S: String; Light: Boolean);
+Var X1,Y1,X2,Y2,Ef: LongInt;
+Begin
+ SbWinClient(N,X1,Y1,X2,Y2);
+ If S='' Then Exit;
+ If Light Then Ef:=2 Else Ef:=0;
+ TextAt(X1+2,Y1+R*SbLineH,S,SbBigFont,PixOfVdi(1),2,Ef);
+End;
+
+{ curseur (cellule inversee) de la fenetre N }
+Procedure SbRowCursor(N: Integer; R,C: LongInt);
+Var X1,Y1,X2,Y2: LongInt;
+Begin
+ SbWinClient(N,X1,Y1,X2,Y2);
+ SolidRect(X1+2+C*8,Y1+R*SbLineH,X1+2+C*8+7,Y1+R*SbLineH+SbLineH-1,0,3);
+End;
+
+{ ----------------------------- LIST ------------------------------------ }
+
+Procedure SbDrawListContent(X1,Y1,X2,Y2: LongInt);
+Var R,Rows,Cols,Idx: Integer; S: String;
+Begin
+ SbClearRect(X1,Y1,X2,Y2);
+ Rows:=SbWinRows(SbW_LIST);Cols:=SbWinCols(SbW_LIST);
+ For R:=0 To Rows Do Begin
+  Idx:=SbWin[SbW_LIST].ScrY+R+1;
+  If (Idx>=1) And (Idx<=SbLstN) Then Begin
+   S:=Copy(SbLstL[Idx]^,SbWin[SbW_LIST].ScrX+1,Cols+1);
+   SbRowText(SbW_LIST,R,S,False);
+  End;
+ End;
+End;
+
+{ ----------------------------- OUTPUT ---------------------------------- }
+{ recopie du tampon monochrome 640 x 400 vers l'ecran du ST (noir sur
+  blanc), dans le rectangle X1..Y2 de l'ecran }
+Procedure SbDrawOutContent(X1,Y1,X2,Y2: LongInt);
+Var X,Y,Bx,By,A,P,Ink,Pap,C,Mh,Ml,Ox,Oy,Ow,Oh,Row: LongInt; On: Boolean;
+Begin
+ SbWinClient(SbW_OUT,Ox,Oy,Ow,Oh);
+ If X1<0 Then X1:=0;
+ If Y1<0 Then Y1:=0;
+ If X2>ScrW-1 Then X2:=ScrW-1;
+ If Y2>ScrH-1 Then Y2:=ScrH-1;
+ Ink:=PixOfVdi(1);Pap:=PixOfVdi(0);
+ For Y:=Y1 To Y2 Do Begin
+  By:=(Y-Oy)*SbOutYS+SbWin[SbW_OUT].ScrY;
+  Row:=By*SbOUT_RB;
+  For X:=X1 To X2 Do Begin
+   Bx:=X-Ox+SbWin[SbW_OUT].ScrX;
+   On:=False;
+   If (Bx>=0) And (Bx<SbOUT_W) And (By>=0) And (By<SbOUT_H) Then
+    On:=(SbOutBuf^[Row+(Bx Shr 3)] And ($80 Shr (Bx And 7)))<>0;
+   { moyenne resolution : deux lignes du tampon par ligne de l'ecran }
+   If (SbOutYS=2) And Not On And (By+1<SbOUT_H) Then
+    On:=(SbOutBuf^[Row+SbOUT_RB+(Bx Shr 3)] And ($80 Shr (Bx And 7)))<>0;
+   If On Then C:=Ink Else C:=Pap;
+   A:=LogBase+Y*ScrBpl+(X Shr 4)*ScrPlanes*2;
+   If (X And 15)>=8 Then Inc(A);
+   If (A>=0) And (A+ScrPlanes*2<=RamSize) Then Begin
+    Mh:=$80 Shr (X And 7);Ml:=Not Mh And $FF;
+    For P:=0 To ScrPlanes-1 Do
+     If ((C Shr P) And 1)<>0 Then Ram^[A+P*2]:=Ram^[A+P*2] Or Mh
+     Else Ram^[A+P*2]:=Ram^[A+P*2] And Ml;
+   End;
+  End;
+ End;
+End;
+
+{ ----------------------------- COMMAND --------------------------------- }
+
+Procedure SbDrawCmdContent(X1,Y1,X2,Y2: LongInt);
+Var R,Rows,Cols,Idx,Total,CC: Integer; S: String;
+Begin
+ SbClearRect(X1,Y1,X2,Y2);
+ Rows:=SbWinRows(SbW_CMD);Cols:=SbWinCols(SbW_CMD);
+ If Rows<1 Then Rows:=1;
+ Total:=SbConN+1;
+ If SbConFollow Then SbConTop:=Total-Rows+1;
+ If SbConTop>Total-Rows+1 Then SbConTop:=Total-Rows+1;
+ If SbConTop<1 Then SbConTop:=1;
+ CC:=Length(SbConPrompt)+SbInPos;
+ If SbConFollow Then Begin
+  { la ligne tient dans la fenetre : on revient a la premiere colonne }
+  If CC<Cols Then SbWin[SbW_CMD].ScrX:=0;
+  If CC-SbWin[SbW_CMD].ScrX>=Cols Then SbWin[SbW_CMD].ScrX:=CC-Cols+1;
+  If CC<SbWin[SbW_CMD].ScrX Then SbWin[SbW_CMD].ScrX:=CC;
+  If SbWin[SbW_CMD].ScrX<0 Then SbWin[SbW_CMD].ScrX:=0;
+ End;
+ For R:=0 To Rows-1 Do Begin
+  Idx:=SbConTop+R;
+  S:='';
+  If Idx<=SbConN Then S:=SbConL[Idx]^
+  Else If Idx=Total Then S:=SbConPrompt+SbInBuf;
+  If Idx<=Total Then Begin
+   SbRowText(SbW_CMD,R,Copy(S,SbWin[SbW_CMD].ScrX+1,Cols+1),False);
+   If (Idx=Total) And (Not SbEditMode) And (Not SbRunningProg) Then
+    SbRowCursor(SbW_CMD,R,CC-SbWin[SbW_CMD].ScrX);
+  End;
+ End;
+End;
+
+{ ------------------------------ EDIT ----------------------------------- }
+
+Procedure SbEdFree;
+Var I: Integer;
+Begin
+ For I:=1 To SbEdN Do SbFreeStr(SbEdL[I]);
+ SbEdN:=0;
+End;
+
+Procedure SbEdAppend(Const S: String; St: Byte);
+Begin
+ If SbEdN>=SbMAXED Then Exit;
+ Inc(SbEdN);
+ SbEdL[SbEdN]:=SbNewStr(S);
+ SbEdSt[SbEdN]:=St;
+End;
+
+Procedure SbEdSetLine(I: Integer; Const S: String);
+Begin
+ SbFreeStr(SbEdL[I]);
+ SbEdL[I]:=SbNewStr(Copy(S,1,79));
+End;
+
+Procedure SbEdKeepVisible;
+Var Rows,Cols: Integer;
+Begin
+ Rows:=SbWinRows(SbW_EDIT);Cols:=SbWinCols(SbW_EDIT);
+ If Rows<1 Then Rows:=1;
+ If Cols<1 Then Cols:=1;
+ If SbEdRow<1 Then SbEdRow:=1;
+ If SbEdRow>SbEdN Then SbEdRow:=SbEdN;
+ If SbEdRow<SbEdTop Then SbEdTop:=SbEdRow;
+ If SbEdRow>=SbEdTop+Rows Then SbEdTop:=SbEdRow-Rows+1;
+ If SbEdTop<1 Then SbEdTop:=1;
+ If SbEdCol<1 Then SbEdCol:=1;
+ If SbEdCol>79 Then SbEdCol:=79;
+ If SbEdCol-1<SbWin[SbW_EDIT].ScrX Then SbWin[SbW_EDIT].ScrX:=SbEdCol-1;
+ If SbEdCol-1>=SbWin[SbW_EDIT].ScrX+Cols Then SbWin[SbW_EDIT].ScrX:=SbEdCol-Cols;
+ If SbWin[SbW_EDIT].ScrX<0 Then SbWin[SbW_EDIT].ScrX:=0;
+End;
+
+Procedure SbDrawEditContent(X1,Y1,X2,Y2: LongInt);
+Var R,Rows,Cols,Idx: Integer; S: String;
+Begin
+ SbClearRect(X1,Y1,X2,Y2);
+ If Not SbEditMode Then Exit;
+ Rows:=SbWinRows(SbW_EDIT);Cols:=SbWinCols(SbW_EDIT);
+ For R:=0 To Rows Do Begin
+  Idx:=SbEdTop+R;
+  If Idx<=SbEdN Then Begin
+   S:=Copy(SbEdL[Idx]^,SbWin[SbW_EDIT].ScrX+1,Cols+1);
+   SbRowText(SbW_EDIT,R,S,SbEdSt[Idx]<>0);
+   If Idx=SbEdRow Then SbRowCursor(SbW_EDIT,R,SbEdCol-1-SbWin[SbW_EDIT].ScrX);
+  End;
+ End;
+End;
+
+{ ------------------------- barres de defilement ------------------------ }
+
+Procedure SbScrollInfo(N: Integer; Var VT,VV,VP,HT,HV,HP: LongInt);
+Var X1,Y1,X2,Y2: LongInt;
+Begin
+ SbWinClient(N,X1,Y1,X2,Y2);
+ VV:=(Y2-Y1+1) Div SbLineH;HV:=(X2-X1+1) Div 8;
+ Case N Of
+  SbW_LIST: Begin VT:=SbLstN;VP:=SbWin[N].ScrY;HT:=90;HP:=SbWin[N].ScrX;End;
+  SbW_OUT:  Begin
+             VV:=(Y2-Y1+1)*SbOutYS Div 16;
+             VT:=SbOUT_H Div 16;VP:=SbWin[N].ScrY Div 16;HT:=SbOUT_COLS;HP:=SbWin[N].ScrX Div 8;
+            End;
+  SbW_CMD:  Begin VT:=SbConN+1;VP:=SbConTop-1;HT:=120;HP:=SbWin[N].ScrX;End;
+ Else
+  VT:=SbEdN+VV;VP:=SbEdTop-1;HT:=90;HP:=SbWin[N].ScrX;
+ End;
+ If VV<1 Then VV:=1;
+ If HV<1 Then HV:=1;
+ If VT<VV Then VT:=VV;
+ If HT<HV Then HT:=HV;
+End;
+
+Procedure SbSetScroll(N: Integer; VP,HP: LongInt);
+Var VT,VV,VP0,HT,HV,HP0: LongInt;
+Begin
+ SbScrollInfo(N,VT,VV,VP0,HT,HV,HP0);
+ If VP>VT-VV Then VP:=VT-VV;
+ If VP<0 Then VP:=0;
+ If HP>HT-HV Then HP:=HT-HV;
+ If HP<0 Then HP:=0;
+ Case N Of
+  SbW_LIST: Begin SbWin[N].ScrY:=VP;SbWin[N].ScrX:=HP;End;
+  SbW_OUT:  Begin SbWin[N].ScrY:=VP*16;SbWin[N].ScrX:=HP*8;End;
+  SbW_CMD:  Begin SbConTop:=VP+1;SbWin[N].ScrX:=HP;SbConFollow:=(VP+VV>=VT);End;
+ Else Begin SbEdTop:=VP+1;SbWin[N].ScrX:=HP;End;
+ End;
+ If (N=SbW_OUT) Then SbOutUpdateLive;
+ SbRedrawWin(N);
+End;
+Procedure SbStartEdit; Forward;
+Procedure SbExitEdit; Forward;
+
+Procedure SbSetPrompt;
+Begin
+ If SbAutoOn Then Begin
+  If SbLineIdxExact(SbAutoNum)>0 Then SbConPrompt:='**' Else SbConPrompt:='';
+  SbInBuf:=SbIntStr(SbAutoNum)+' ';
+  SbInPos:=Length(SbInBuf);
+ End Else Begin
+  If SbBrokenProg Or SbCanCont Then SbConPrompt:='Br ' Else SbConPrompt:='Ok ';
+  SbInBuf:='';SbInPos:=0;
+ End;
+End;
+
+Procedure SbConRefresh;
+Begin
+ SbConFollow:=True;
+ If SbWin[SbW_CMD].Open Then SbRedrawContent(SbW_CMD) Else SbNeedDraw:=True;
+End;
+
+Procedure SbSubmitCommand;
+Var S: String; I,P1: Integer; Body: String;
+Begin
+ S:=SbInBuf;
+ SbConAdd(SbConPrompt+S);
+ If SbAutoOn Then Begin
+  P1:=1;
+  While (P1<=Length(S)) And SbIsDigit(S[P1]) Do Inc(P1);
+  Body:=SbTrimStr(Copy(S,P1,255));
+  If Body<>'' Then SbExecDirect(S);
+  Inc(SbAutoNum,SbAutoStep);
+  If SbAutoNum>65529 Then SbAutoOn:=False;
+  SbInBuf:='';
+ End Else Begin
+  If (SbTrimStr(S)='') And SbCanCont Then SbExecDirect('CONT')
+  Else If SbTrimStr(S)<>'' Then Begin
+   If SbHistN<20 Then Inc(SbHistN) Else For I:=1 To 19 Do SbHistL[I]:=SbHistL[I+1];
+   SbHistL[SbHistN]:=Copy(S,1,100);
+   SbExecDirect(S);
+  End;
+ End;
+ SbHistI:=SbHistN+1;
+ SbWin[SbW_CMD].ScrX:=0;
+ If SbEditReq Then Begin SbEditReq:=False;SbStartEdit;End;
+ SbSetPrompt;
+ SbConRefresh;
+ SbNeedDraw:=True;
+End;
+
+Procedure SbCmdKey(K: Word);
+Var I: Integer;
+Begin
+ Case K Of
+  SbK_ENTER: Begin SbSubmitCommand;Exit;End;
+  SbK_BKSP: If SbInPos>0 Then Begin Delete(SbInBuf,SbInPos,1);Dec(SbInPos);End;
+  SbK_DEL: If SbInPos<Length(SbInBuf) Then Delete(SbInBuf,SbInPos+1,1);
+  SbK_LEFT: If SbInPos>0 Then Dec(SbInPos);
+  SbK_RIGHT: If SbInPos<Length(SbInBuf) Then Inc(SbInPos);
+  SbK_HOME: SbInPos:=0;
+  SbK_END: SbInPos:=Length(SbInBuf);
+  SbK_UP: If (SbHistI>1) And (Not SbAutoOn) Then Begin
+         Dec(SbHistI);SbInBuf:=SbHistL[SbHistI];SbInPos:=Length(SbInBuf);
+        End;
+  SbK_DOWN: If (SbHistI<=SbHistN) And (Not SbAutoOn) Then Begin
+           Inc(SbHistI);
+           If SbHistI<=SbHistN Then SbInBuf:=SbHistL[SbHistI] Else SbInBuf:='';
+           SbInPos:=Length(SbInBuf);
+          End;
+  SbK_CTRLG,SbK_CTRLC: If SbAutoOn Then Begin
+          SbAutoOn:=False;SbConAdd(SbConPrompt+SbInBuf);SbSetPrompt;
+         End;
+  SbK_ESC: If Not SbAutoOn Then Begin SbInBuf:='';SbInPos:=0;End;
+ Else
+  If (K>=32) And (K<256) And (Length(SbInBuf)<150) Then Begin
+   Insert(Chr(K),SbInBuf,SbInPos+1);Inc(SbInPos);
+  End;
+ End;
+ SbConRefresh;
+End;
+
+{ ----------------------------------------------------------------------- }
+{                           MODE EDITION                                   }
+{ ----------------------------------------------------------------------- }
+
+Procedure SbEdNewBuffer;
+Var I: Integer;
+Begin
+ SbEdFree;
+ For I:=1 To SbLCnt Do SbEdAppend(SbLineStr(I),0);
+ SbEdAppend('',0);
+ SbEdRow:=1;SbEdCol:=1;SbEdTop:=1;
+ SbWin[SbW_EDIT].ScrX:=0;
+End;
+
+Procedure SbStartEdit;
+Var K: Integer;
+Begin
+ If SbEditMode Then Exit;
+ SbEditMode:=True;
+ SbWin[SbW_EDIT].Open:=True;
+ SbBringToFront(SbW_EDIT);
+ SbEdNewBuffer;
+ If SbEditLineReq>0 Then Begin
+  K:=1;
+  While K<=SbEdN Do Begin
+   If (SbEdL[K]^<>'') And (Round(SbValStr(SbEdL[K]^))>=SbEditLineReq) Then Begin SbEdRow:=K;K:=SbEdN;End;
+   Inc(K);
+  End;
+  SbEditLineReq:=0;
+ End;
+ SbNeedDraw:=True;
+End;
+
+Procedure SbExitEdit;
+Begin
+ If Not SbEditMode Then Exit;
+ SbEditMode:=False;
+ SbWin[SbW_EDIT].Open:=False;
+ SbBringToFront(SbW_CMD);
+ SbNeedDraw:=True;
+End;
+
+Procedure SbEdRefresh;
+Begin
+ SbEdKeepVisible;
+ SbRedrawWin(SbW_EDIT);
+End;
+
+Procedure SbEdMark(I: Integer);
+Begin
+ If SbEdSt[I]=0 Then SbEdSt[I]:=1;
+ If SbEdSt[I]=2 Then SbEdSt[I]:=1;
+End;
+
+Procedure SbEdCommit;
+Var S: String; Cmd: Boolean;
+Begin
+ S:=SbEdL[SbEdRow]^;
+ While (Length(S)>0) And (S[Length(S)]=' ') Do Delete(S,Length(S),1);
+ Cmd:=(S<>'') And (Not SbIsDigit(SbTrimStr(S)[1]));
+ SbEdSt[SbEdRow]:=0;
+ If S<>'' Then Begin
+  If Cmd Then Begin SbConAdd(SbConPrompt+S);SbEdSetLine(SbEdRow,'');End;
+  SbExecDirect(S);
+  If SbQuitReq Then Exit;
+  If SbEditReq Then SbEditReq:=False;
+  If Not SbEditMode Then Exit;
+ End;
+ If SbEdRow>=SbEdN Then SbEdAppend('',0);
+ Inc(SbEdRow);SbEdCol:=1;
+ SbNeedDraw:=True;
+End;
+
+Procedure SbEdInsSpace;
+Var S: String;
+Begin
+ S:=SbEdL[SbEdRow]^;
+ While Length(S)<SbEdCol-1 Do S:=S+' ';
+ Insert(' ',S,SbEdCol);
+ SbEdSetLine(SbEdRow,S);SbEdMark(SbEdRow);
+End;
+
+Procedure SbEdDelChar;
+Var S: String;
+Begin
+ S:=SbEdL[SbEdRow]^;
+ If SbEdCol<=Length(S) Then Begin Delete(S,SbEdCol,1);SbEdSetLine(SbEdRow,S);SbEdMark(SbEdRow);End;
+End;
+
+Procedure SbEdInsLine;
+Var I: Integer;
+Begin
+ If SbEdN>=SbMAXED Then Exit;
+ Inc(SbEdN);
+ For I:=SbEdN DownTo SbEdRow+1 Do Begin SbEdL[I]:=SbEdL[I-1];SbEdSt[I]:=SbEdSt[I-1];End;
+ SbEdL[SbEdRow]:=SbNewStr('');SbEdSt[SbEdRow]:=0;
+ SbEdCol:=1;
+End;
+
+Procedure SbEdRemLine;
+Var S: String; N: LongInt; I,K: Integer; C: Integer;
+Begin
+ If SbEdSt[SbEdRow]=2 Then Begin
+  { second appui : on supprime aussi de la fenetre }
+  SbFreeStr(SbEdL[SbEdRow]);
+  For I:=SbEdRow To SbEdN-1 Do Begin SbEdL[I]:=SbEdL[I+1];SbEdSt[I]:=SbEdSt[I+1];End;
+  SbEdL[SbEdN]:=Nil;Dec(SbEdN);
+  If SbEdN<1 Then SbEdAppend('',0);
+  Exit;
+ End;
+ S:=SbTrimStr(SbEdL[SbEdRow]^);
+ If (S<>'') And SbIsDigit(S[1]) Then Begin
+  N:=0;K:=1;
+  While (K<=Length(S)) And SbIsDigit(S[K]) Do Begin If N<70000 Then N:=N*10+Ord(S[K])-48;Inc(K);End;
+  SbSetProgLine(N,'');
+  SbEdSt[SbEdRow]:=2;
+ End Else Begin
+  SbFreeStr(SbEdL[SbEdRow]);
+  For I:=SbEdRow To SbEdN-1 Do Begin SbEdL[I]:=SbEdL[I+1];SbEdSt[I]:=SbEdSt[I+1];End;
+  SbEdL[SbEdN]:=Nil;Dec(SbEdN);
+  If SbEdN<1 Then SbEdAppend('',0);
+ End;
+End;
+
+Procedure SbEdLoadText;
+Var Buf: PBytes; Len,K: LongInt; S: String;
+Begin
+ If Not SbFileExists('BASIC.BUF') Then Begin
+  SbMsgBox(SbT3('File not found','Fichier introuvable','Datei nicht gefunden')+': BASIC.BUF');
+  Exit;
+ End;
+ If Not VfsLoad('BASIC.BUF',Buf,Len) Then Exit;
+ SbEdFree;
+ K:=0;
+ While (K<Len) And (SbEdN<SbMAXED) Do Begin
+  S:='';
+  While (K<Len) And (Buf^[K]<>10) Do Begin
+   If (Buf^[K]<>13) And (Length(S)<79) Then S:=S+Chr(Buf^[K]);
+   Inc(K);
+  End;
+  Inc(K);
+  SbEdAppend(S,1);
+ End;
+ BigFree(Buf,Len+16);
+ SbEdAppend('',0);
+ SbEdRow:=1;SbEdCol:=1;SbEdTop:=1;
+End;
+Procedure SbEdSaveText;
+Var Buf: PBytes; I,N: Integer; Len,J: LongInt; S: String;
+Begin
+ N:=SbEdN;If N>24 Then N:=24;
+ Buf:=BigMem(N*84+16);
+ Len:=0;
+ For I:=1 To N Do Begin
+  S:=SbEdL[I]^+#13#10;
+  For J:=1 To Length(S) Do Begin Buf^[Len]:=Ord(S[J]);Inc(Len);End;
+ End;
+ If Not VfsSave('BASIC.BUF',Buf,Len) Then SbMsgBox(SbErrText(57));
+ BigFree(Buf,N*84+16);
+End;
+Procedure SbEdGoto;
+Var I: Integer; N: LongInt; S: String; K: Integer;
+Begin
+ SbFormLbl[1]:=SbT3('Line','Ligne','Zeile');SbFormVal[1]:='';SbFormFW:=8;
+ If Not SbFormBox(SbT3('Display basic line number:','Afficher la ligne BASIC :','BASIC-Zeilennummer anzeigen:'),1,'') Then Exit;
+ N:=0;
+ For K:=1 To Length(SbFormVal[1]) Do If SbIsDigit(SbFormVal[1][K]) Then N:=N*10+Ord(SbFormVal[1][K])-48;
+ For I:=1 To SbEdN Do Begin
+  S:=SbTrimStr(SbEdL[I]^);
+  K:=1;
+  While (K<=Length(S)) And SbIsDigit(S[K]) Do Inc(K);
+  If (K>1) And (SbValStr(Copy(S,1,K-1))=N) Then Begin SbEdRow:=I;SbEdCol:=1;Exit;End;
+ End;
+End;
+
+Procedure SbEdDelLines;
+Var A,B: LongInt; K,I,J: Integer; S: String; N: LongInt;
+Begin
+ SbFormLbl[1]:=SbT3('From line:','De la ligne:','Ab Zeile:');SbFormVal[1]:='';
+ SbFormLbl[2]:=SbT3('To line:',''#133' la ligne:','Bis Zeile:');SbFormVal[2]:='';
+ SbFormFW:=8;
+ If Not SbFormBox(SbT3('Delete program lines','Supprimer des lignes','Programmzeilen loeschen'),2,'') Then Exit;
+ A:=Round(SbValStr(SbFormVal[1]));B:=Round(SbValStr(SbFormVal[2]));
+ If B=0 Then B:=A;
+ SbDeleteLines(A,B);
+ I:=1;
+ While I<=SbEdN Do Begin
+  S:=SbTrimStr(SbEdL[I]^);K:=1;N:=-1;
+  While (K<=Length(S)) And SbIsDigit(S[K]) Do Inc(K);
+  If K>1 Then N:=Round(SbValStr(Copy(S,1,K-1)));
+  If (N>=A) And (N<=B) And (SbEdN>1) Then Begin
+   SbFreeStr(SbEdL[I]);
+   For J:=I To SbEdN-1 Do Begin SbEdL[J]:=SbEdL[J+1];SbEdSt[J]:=SbEdSt[J+1];End;
+   SbEdL[SbEdN]:=Nil;Dec(SbEdN);
+  End Else Inc(I);
+ End;
+ If SbEdRow>SbEdN Then SbEdRow:=SbEdN;
+End;
+
+Procedure SbEdHelp;
+Begin
+ SbAlertBox('~HELP EDIT:|'+
+  SbT3('Insert Space - F1','Ins'#130'rer espace - F1','Leerzeichen    - F1')+'|'+
+  SbT3('Delete Char  - F2','Suppr. caract. - F2','Zeichen loesch. - F2')+'|'+
+  SbT3('Insert Line  - F3','Ins'#130'rer ligne  - F3','Zeile einfuegen- F3')+'|'+
+  SbT3('Delete Line  - F4','Suppr. ligne   - F4','Zeile loeschen - F4')+'|'+
+  SbT3('Page Up      - F5','Page pr'#130'c.    - F5','Seite hoch      - F5')+'|'+
+  SbT3('Page Down    - F6','Page suiv.     - F6','Seite runter    - F6')+'|'+
+  SbT3('Load Text    - F7','Charger texte  - F7','Text laden      - F7')+'|'+
+  SbT3('Save Text    - F8','Sauver texte   - F8','Text speichern  - F8')+'|'+
+  SbT3('New Buffer   - F9','Nouveau tampon - F9','Neuer Puffer    - F9')+'|'+
+  SbT3('Exit Edit    - F10','Quitter '#130'dit. - F10','Edit beenden   - F10'),'OK');
+End;
+
+Procedure SbEdKey(K: Word);
+Var S: String; Rows: Integer;
+Begin
+ Rows:=SbWinRows(SbW_EDIT);
+ If SbEdN<1 Then SbEdAppend('',0);
+ Case K Of
+  SbK_ENTER: SbEdCommit;
+  SbK_UP: If SbEdRow>1 Then Dec(SbEdRow);
+  SbK_DOWN: If SbEdRow<SbEdN Then Inc(SbEdRow);
+  SbK_LEFT: If SbEdCol>1 Then Dec(SbEdCol);
+  SbK_RIGHT: If SbEdCol<79 Then Inc(SbEdCol);
+  SbK_HOME: SbEdCol:=1;
+  SbK_END: SbEdCol:=Length(SbEdL[SbEdRow]^)+1;
+  SbK_BKSP: If SbEdCol>1 Then Begin Dec(SbEdCol);SbEdDelChar;End;
+  SbK_DEL,SbK_F2: SbEdDelChar;
+  SbK_INS,SbK_F1: SbEdInsSpace;
+  SbK_F3: SbEdInsLine;
+  SbK_F4: SbEdRemLine;
+  SbK_PGUP,SbK_F5: Begin SbEdRow:=SbEdRow-Rows;If SbEdRow<1 Then SbEdRow:=1;SbEdTop:=SbEdTop-Rows;End;
+  SbK_PGDN,SbK_F6: Begin SbEdRow:=SbEdRow+Rows;If SbEdRow>SbEdN Then SbEdRow:=SbEdN;SbEdTop:=SbEdTop+Rows;End;
+  SbK_F7: SbEdLoadText;
+  SbK_F8: SbEdSaveText;
+  SbK_F9: SbEdNewBuffer;
+  SbK_F10: Begin SbExitEdit;Exit;End;
+  SbK_CTRLC: ;
+ Else
+  If (K>=32) And (K<256) Then Begin
+   S:=SbEdL[SbEdRow]^;
+   While Length(S)<SbEdCol-1 Do S:=S+' ';
+   If SbEdCol<=Length(S) Then S[SbEdCol]:=Chr(K) Else S:=S+Chr(K);
+   SbEdSetLine(SbEdRow,S);SbEdMark(SbEdRow);
+   If SbEdCol<79 Then Inc(SbEdCol);
+  End;
+ End;
+ If SbEditMode Then SbEdRefresh;
+End;
+
+
+{ ----------------------------------------------------------------------- }
+{                    SURVEILLANCE PENDANT L'EXECUTION                      }
+{ ----------------------------------------------------------------------- }
+
+{ un message de l'AES pour les fenetres ou le menu de ST BASIC }
+Procedure SbHandleMsg(Bf: LongInt);
+Var Ty,Hd,N,Ac: LongInt; VT,VV,VP,HT,HV,HP: LongInt;
+Begin
+ Ty:=SRW(Bf);Hd:=SRW(Bf+6);
+ If Ty=MN_SELECTED Then Begin SbMenuPick(SRW(Bf+6),SRW(Bf+8));Exit;End;
+ N:=SbWinOfHd(Hd);
+ If N<0 Then Exit;
+ Case Ty Of
+  WM_REDRAW: Begin
+   SbDrawWinRect(N,SRWs(Bf+8),SRWs(Bf+10),SRWs(Bf+8)+SRWs(Bf+12)-1,SRWs(Bf+10)+SRWs(Bf+14)-1);
+   SbUpdSliders(N);
+  End;
+  WM_TOPPED: WSetTop(Hd);
+  WM_CLOSED: Begin
+   If N=SbW_EDIT Then SbExitEdit
+   Else If N<>SbW_CMD Then Begin SbWin[N].Open:=False;SbSyncWins;SbBringToFront(SbW_CMD);End;
+   If N=SbW_OUT Then SbOutUpdateLive;
+   SbNeedDraw:=True;
+  End;
+  WM_FULLED: Begin SbToggleFull(N);SbUpdSliders(N);End;
+  WM_SIZED,WM_MOVED: Begin
+   WSetCurr(Hd,SRWs(Bf+8),SRWs(Bf+10),SbMax2(120,SRWs(Bf+12)),SbMax2(60,SRWs(Bf+14)));
+   SbWin[N].Full:=False;
+   SbScrollInfo(N,VT,VV,VP,HT,HV,HP);
+   SbSetScroll(N,VP,HP);
+  End;
+  WM_ARROWED: Begin
+   SbScrollInfo(N,VT,VV,VP,HT,HV,HP);
+   Ac:=SRW(Bf+8);
+   Case Ac Of
+    0: VP:=VP-VV;
+    1: VP:=VP+VV;
+    2: VP:=VP-1;
+    3: VP:=VP+1;
+    4: HP:=HP-HV;
+    5: HP:=HP+HV;
+    6: HP:=HP-1;
+    7: HP:=HP+1;
+   End;
+   SbSetScroll(N,VP,HP);
+  End;
+  WM_VSLID: Begin
+   SbScrollInfo(N,VT,VV,VP,HT,HV,HP);
+   SbSetScroll(N,(SRW(Bf+8)*SbMax2(0,VT-VV)+500) Div 1000,HP);
+  End;
+  WM_HSLID: Begin
+   SbScrollInfo(N,VT,VV,VP,HT,HV,HP);
+   SbSetScroll(N,VP,(SRW(Bf+8)*SbMax2(0,HT-HV)+500) Div 1000);
+  End;
+ End;
+End;
+
+{ une tranche de vie de la machine : temps du ST, menus et accessoires
+  de l'AES, messages, clavier, sortie OUTPUT. Sans Force : au plus une
+  fois toutes les 20 ms. }
+Procedure SbPump(Force: Boolean);
+Var D: LongInt;
+Begin
+ D:=NowMs-SbLastPump;
+ If (Not Force) And (D>=0) And (D<20) Then Exit;
+ If (D<10) Or (D>50) Then D:=10;
+ SbLastPump:=NowMs;
+ SbOutFlush(False);
+ HostIdle(D);
+ If Unwinding Then Begin SbQuitReq:=True;SbBreakReq:=True;Exit;End;
+ SbMenuSync;
+ SmStep;
+ AccRunReady;
+ If Unwinding Then Begin SbQuitReq:=True;SbBreakReq:=True;Exit;End;
+ While PopMsg(0,SbMsgB) Do SbHandleMsg(SbMsgB);
+ If FocusApp=0 Then
+  While KbdAvail Do SbHKPut(SbMapKey(KeyWord(KbdGet)));
+ If (SbUIDirty Or SbNeedDraw) And (NowMs-SbLastUIMs>=120) Then Begin
+  SbLastUIMs:=NowMs;
+  SbUIDirty:=False;
+  SbDrawDesktop;
+ End;
+End;
+
+Procedure SbRunPoll;
+Begin
+ SbPump(False);
+End;
+
+Procedure SbStepWait(Ln: Integer; Pre: Char);
+Var K: Integer; Done: Boolean; Cmd,Old: String;
+Begin
+ SbConAdd(Pre+' '+SbLineStr(Ln));
+ SbBringToFront(SbW_CMD);
+ SbUIDirty:=False;
+ SbConFollow:=True;
+ Old:=SbConPrompt;SbConPrompt:='Br ';SbInBuf:='';SbInPos:=0;
+ SbDrawDesktop;
+ Done:=False;Cmd:='';
+ Repeat
+  K:=SbGetKeyWait;
+  If K=SbK_ENTER Then Begin
+   Cmd:=SbUpper(SbTrimStr(SbInBuf));
+   SbInBuf:='';SbInPos:=0;
+   If Cmd='' Then Done:=True
+   Else If Cmd='CONT' Then Begin SbStepMode:=False;Done:=True;End
+   Else If (Cmd='END') Or (Cmd='STOP') Then Begin SbEndF:=True;SbStepMode:=False;Done:=True;End;
+  End Else If (K=SbK_CTRLG) Or (K=SbK_CTRLC) Then Begin
+   SbBreakReq:=True;SbStepMode:=False;Done:=True;
+   If K=SbK_CTRLC Then SbLastRunMsg:='STOP';
+  End Else If K=SbK_BKSP Then Begin
+   If SbInPos>0 Then Begin Delete(SbInBuf,SbInPos,1);Dec(SbInPos);End;
+  End Else If (K>=32) And (K<256) And (Length(SbInBuf)<40) Then Begin
+   Insert(Chr(K),SbInBuf,SbInPos+1);Inc(SbInPos);
+  End;
+  If Not Done Then Begin
+   SbConFollow:=True;
+   SbRedrawContent(SbW_CMD);
+  End;
+ Until Done Or SbQuitReq;
+ SbConPrompt:=Old;SbInBuf:='';SbInPos:=0;
+End;
+Procedure SbDirectCmd(Const S: String);
+Begin
+ SbConAdd(SbConPrompt+S);
+ SbExecDirect(S);
+ If SbEditReq Then Begin SbEditReq:=False;SbStartEdit;End;
+ SbSetPrompt;
+ SbConFollow:=True;
+ SbNeedDraw:=True;
+End;
+
+Procedure SbAbout;
+Begin
+ SbAlertBox('Atari ST Basic|Version clone de 1985|'+
+  SbT3('(clone by Sylvain Maltais, 2026)',
+  '(clone de Sylvain Maltais, 2026)',
+  '(Klon von Sylvain Maltais, 2026)')+'|'+
+  SbT3('Emulator : OS2-Zero ATARIST',#144'mulateur : ATARIST d''OS2-Zero','Emulator : OS2-Zero ATARIST'),'OK');
+End;
+
+Procedure SbTraceDlg(Kind: Integer);
+{ Kind : 1 Tron, 2 Troff, 3 Trace, 4 Untrace }
+Var Cmd,Ti: String;
+Begin
+ SbFormLbl[1]:=SbT3('Lines Entered','Lignes saisies','Eingegebene Zeilen');SbFormVal[1]:='';SbFormFW:=24;
+ Case Kind Of
+  1: Begin Cmd:='TRON';Ti:='TRON:';End;
+  2: Begin Cmd:='TROFF';Ti:='TROFF:';End;
+  3: Begin Cmd:='TRACE';Ti:='TRACE:';End;
+ Else Begin Cmd:='UNTRACE';Ti:='UNTRACE:';End;
+ End;
+ If Kind In [1,3] Then
+  Ti:=Ti+SbT3('  Debugging on lines...','  D'#130'bogage sur les lignes...','  Debugging der Zeilen...')
+ Else Ti:=Ti+SbT3('  Disable on lines...','  D'#130'sactiver sur les lignes...','  Abschalten fuer Zeilen...');
+ If SbFormBox(Ti,1,'') Then SbDirectCmd(Cmd+' '+SbFormVal[1]);
+End;
+
+Procedure SbDoMenu(M,I: Integer);
+Var Sel: String; R: Integer;
+Begin
+ Case M Of
+  1: If I=1 Then SbAbout;
+  2: Case I Of
+      1: Begin
+          Sel:='';
+          If SbFileSelect('Load','*.BAS',Sel) Then SbDirectCmd('LOAD "'+Sel+'"');
+         End;
+      2: Begin
+          Sel:=SbShortName(SbProgName);
+          If SbFileSelect('Save As','*.BAS',Sel) Then SbDirectCmd('REPLACE "'+Sel+'"');
+         End;
+      3: Begin
+          Sel:='';
+          If SbFileSelect('Delete File','*.*',Sel) Then Begin
+           If SbAlertBox(Sel+'|'+SbT3('will be deleted.','sera supprim'#130'.','wird geloescht.'),
+              'OK|'+SbT3('Cancel','Annuler','Abbruch'))=1 Then SbDirectCmd('ERA "'+Sel+'"');
+          End;
+         End;
+      4: Begin
+          Sel:='';
+          If SbFileSelect('Merge','*.BAS',Sel) Then SbDirectCmd('MERGE "'+Sel+'"');
+         End;
+      5: SbQuitReq:=True;
+     End;
+  3: Case I Of
+      1: SbDirectCmd('RUN');
+      2: If SbRunningProg Then SbBreakReq:=True
+         Else If SbEditMode Then Begin SbExitEdit;SbConAdd(SbConPrompt);End;
+      3: If SbBrokenProg Then SbDirectCmd('STOP');
+      4: If SbCanCont Then SbDirectCmd('CONT');
+      5: Begin
+          R:=SbAlertBox(SbT3('Hit <RET> to Execute','Appuyez sur <RET> pour ex'#130'cuter',
+             '<RET> druecken zum Ausfuehren')+'|'+SbT3('each line.','chaque ligne.','jeder Zeile.'),'OK');
+          SbDirectCmd('STEP');
+         End;
+      6: Begin
+          If SbAlertBox(SbT3('NEW operation will','L''op'#130'ration NEW sera',
+             'Die Operation NEW wird')+'|'+
+             SbT3('be executed.','ex'#130'cut'#130'e.','ausgefuehrt.'),
+             'OK|'+SbT3('Cancel','Annuler','Abbruch'))=1 Then Begin
+           SbBufGfx:=Not SbBufGfx;
+           SbDirectCmd('NEW');
+          End;
+         End;
+     End;
+  4: Case I Of
+      1: SbStartEdit;
+      2: SbExitEdit;
+      3: SbEdHelp;
+      4: If SbEditMode Then Begin SbEdGoto;SbEdRefresh;End;
+      5: If SbEditMode Then Begin SbEdDelLines;SbEdRefresh;End;
+      6: If SbEditMode Then Begin SbEdInsSpace;SbEdRefresh;End;
+      7: If SbEditMode Then Begin SbEdDelChar;SbEdRefresh;End;
+      8: If SbEditMode Then Begin SbEdInsLine;SbEdRefresh;End;
+      9: If SbEditMode Then Begin SbEdRemLine;SbEdRefresh;End;
+      10: If SbEditMode Then Begin SbEdKey(SbK_F5);End;
+      11: If SbEditMode Then Begin SbEdKey(SbK_F6);End;
+      12: If SbEditMode Then Begin SbEdLoadText;SbEdRefresh;End;
+      13: If SbEditMode Then SbEdSaveText;
+      14: If SbEditMode Then Begin SbEdNewBuffer;SbEdRefresh;End;
+      15: SbDirectCmd('LIST');
+     End;
+  5: SbTraceDlg(I);
+ End;
+ SbNeedDraw:=True;
+End;
+
+{ ----------------------------------------------------------------------- }
+{                  VERIFICATION DE SYNTAXE ("COMPILATION")                  }
+{ ----------------------------------------------------------------------- }
+
+Const
+ SbNSTMT = 81;
+ SbStmtWords : Array[1..SbNSTMT] Of String[9] = (
+  'PRINT','IF','FOR','NEXT','GOTO','GOSUB','RETURN','WHILE','WEND','LET','REM','DATA',
+  'END','STOP','INPUT','LINE','READ','RESTORE','DIM','ON','DEF','SWAP','CLEARW','FULLW',
+  'OPENW','CLOSEW','COLOR','FILL','LINEF','CIRCLE','PCIRCLE','ELLIPSE','PELLIPSE',
+  'GOTOXY','SOUND','WAVE','DEFINT','DEFSNG','DEFDBL','DEFSTR','OPTION','CLEAR','ERASE',
+  'RANDOMIZE','OPEN','CLOSE','WRITE','FIELD','LSET','RSET','GET','PUT','LPRINT','POKE',
+  'CALL','BLOAD','BSAVE','CHAIN','COMMON','RESUME','ERROR','KILL','ERA','NAME','WIDTH',
+  'FOLLOW','UNFOLLOW','BREAK','UNBREAK','GEMSYS','VDISYS','SYSDBG','OUT','WAIT','RESET',
+  'BEEP','TRON','TROFF','TRACE','UNTRACE','ELSE');
+
+Function SbCheckProgram: Integer;
+Var I,Q,K,Errs,Depth: Integer; T,W,Prev: String; InQ: Boolean; Par: Integer;
+    Fors,Whiles: Integer; StmtStartQ: Boolean; N: Real; J: Integer; Ok: Boolean;
+    Known: Boolean;
+ Procedure Bad(Const M: String);
+ Begin
+  SbConAdd(SbT3('Line ','Ligne ','Zeile ')+SbIntStr(SbLNum[I])+': '+M);
+  Inc(Errs);
+ End;
+ Function TargetOk(Var Pos: Integer): Boolean;
+ Var W2: String; N2: LongInt; Pos0: Integer;
+ Begin
+  TargetOk:=True;
+  While (Pos<=Length(T)) And (T[Pos]=' ') Do Inc(Pos);
+  If (Pos<=Length(T)) And SbIsDigit(T[Pos]) Then Begin
+   N2:=0;
+   While (Pos<=Length(T)) And SbIsDigit(T[Pos]) Do Begin
+    If N2<70000 Then N2:=N2*10+Ord(T[Pos])-48;
+    Inc(Pos);
+   End;
+   If SbLineIdxExact(N2)=0 Then Begin TargetOk:=False;Bad(SbErrText(8)+' '+SbIntStr(N2));End;
+  End Else If (Pos<=Length(T)) And SbIsAlpha(T[Pos]) Then Begin
+   W2:='';Pos0:=Pos;
+   While (Pos<=Length(T)) And SbIsIdCh(T[Pos]) Do Begin W2:=W2+UpCase(T[Pos]);Inc(Pos);End;
+   If (Pos<=Length(T)) And ((T[Pos]='$') Or (T[Pos]='%') Or (T[Pos]='!')) Then Inc(Pos);
+   If SbIsReserved(W2) Then Pos:=Pos0
+   Else If SbFindLabel(W2)=0 Then Begin TargetOk:=False;Bad(SbErrText(8)+' '+W2);End;
+  End;
+ End;
+Begin
+ Errs:=0;FORS:=0;Whiles:=0;
+ If SbLabDirty Then SbBuildLabels;
+ For I:=1 To SbLCnt Do Begin
+  T:=SbLTxt[I]^;
+  Q:=1;InQ:=False;Par:=0;StmtStartQ:=True;
+  While Q<=Length(T) Do Begin
+   If T[Q]='"' Then Begin InQ:=Not InQ;Inc(Q);StmtStartQ:=False;End
+   Else If InQ Then Inc(Q)
+   Else If T[Q]='''' Then Q:=Length(T)+1
+   Else If T[Q]=':' Then Begin StmtStartQ:=True;Inc(Q);End
+   Else If T[Q]='(' Then Begin Inc(Par);Inc(Q);StmtStartQ:=False;End
+   Else If T[Q]=')' Then Begin Dec(Par);Inc(Q);StmtStartQ:=False;
+    If Par<0 Then Begin Bad(SbErrText(2));Par:=0;End;End
+   Else If SbIsAlpha(T[Q]) Then Begin
+    W:='';K:=Q;
+    While (K<=Length(T)) And SbIsIdCh(T[K]) Do Begin W:=W+UpCase(T[K]);Inc(K);End;
+    If (K<=Length(T)) And ((T[K]='$') Or (T[K]='%') Or (T[K]='!')) Then Begin W:=W+T[K];Inc(K);End;
+    If StmtStartQ Then Begin
+     Known:=False;
+     J:=K;
+     While (J<=Length(T)) And (T[J]=' ') Do Inc(J);
+     If (J<=Length(T)) And (T[J]=':') And (Not SbIsReserved(W)) Then Known:=True
+     Else If (J<=Length(T)) And ((T[J]='=') Or (T[J]='(')) And (Not SbIsReserved(W)) Then Known:=True
+     Else If W='MID$' Then Known:=True
+     Else Begin
+      For J:=1 To SbNSTMT Do If SbStmtWords[J]=W Then Known:=True;
+      If (W='CLEAR') Or (W='NEW') Or (W='LIST') Or (W='LLIST') Or (W='RUN') Or (W='SAVE')
+         Or (W='LOAD') Or (W='MERGE') Or (W='DIR') Or (W='FILES') Or (W='CONT') Or (W='SYSTEM')
+         Or (W='QUIT') Or (W='EDIT') Or (W='STEP') Or (W='RENUM') Or (W='DELETE') Or
+         (W='AUTO') Or (W='REPLACE') Or (W='OLD') Or (W='ED') Or (W='LLIST') Then Known:=True;
+     End;
+     If Not Known Then Bad(SbErrText(2)+': '+W);
+     StmtStartQ:=False;
+    End;
+    If W='FOR' Then Inc(FORS) Else If W='NEXT' Then Dec(FORS);
+    If W='WHILE' Then Inc(Whiles) Else If W='WEND' Then Dec(Whiles);
+    If W='REM' Then K:=Length(T)+1;
+    If (W='GOTO') Or (W='GOSUB') Or (W='THEN') Or (W='ELSE') Or (W='RESTORE') Then Begin
+     Ok:=TargetOk(K);
+     While (K<=Length(T)) And (T[K]=',') And ((W='GOTO') Or (W='GOSUB')) Do Begin
+      Inc(K);Ok:=TargetOk(K);
+     End;
+    End;
+    If W='DATA' Then Begin
+     While (K<=Length(T)) And (T[K]<>':') Do Inc(K);
+     StmtStartQ:=False;
+    End;
+    Q:=K;
+   End Else Begin
+    If T[Q]<>' ' Then StmtStartQ:=False;
+    Inc(Q);
+   End;
+  End;
+  If InQ Then Bad(SbErrText(2)+' ("")');
+  If Par<>0 Then Bad(SbErrText(2)+' ()');
+ End;
+ If FORS>0 Then Begin SbConAdd(SbErrText(204));Inc(Errs);End;
+ If FORS<0 Then Begin SbConAdd(SbErrText(205));Inc(Errs);End;
+ If Whiles>0 Then Begin SbConAdd(SbErrText(204));Inc(Errs);End;
+ If Whiles<0 Then Begin SbConAdd(SbErrText(205));Inc(Errs);End;
+ SbCheckProgram:=Errs;
+End;
+
+
+{ ----------------------------------------------------------------------- }
+{                 SOURIS ET CLAVIER (hors execution)                       }
+{ ----------------------------------------------------------------------- }
+
+{ clic dans la zone de travail d'une fenetre : la fenetre EDIT place le
+  curseur (les bordures sont gerees par l'AES) }
+Procedure SbClick(Mx,My: LongInt);
+Var N,I: Integer; X1,Y1,X2,Y2: LongInt;
+Begin
+ N:=SbWinOfHd(WFind(Mx,My));
+ If N<>SbW_EDIT Then Exit;
+ SbWinClient(N,X1,Y1,X2,Y2);
+ If (Not SbEditMode) Or (Mx<X1) Or (My<Y1) Or (Mx>X2) Or (My>Y2) Then Exit;
+ I:=SbEdTop+(My-Y1) Div SbLineH;
+ If (I>=1) And (I<=SbEdN) Then Begin
+  SbEdRow:=I;SbEdCol:=SbWin[SbW_EDIT].ScrX+SbMax2(0,Mx-X1-2) Div 8+1;
+  SbEdRefresh;
+ End;
+End;
+
+Procedure SbKeyIn(K: Integer);
+Begin
+ If SbEditMode And (SbTopWin=SbW_EDIT) Then SbEdKey(K)
+ Else Begin
+  If SbEditMode And (K<>SbK_ENTER) And (SbTopWin<>SbW_EDIT) And (K<>SbK_F10) Then Begin
+   SbBringToFront(SbW_EDIT);SbNeedDraw:=True;
+  End;
+  { une touche hors de l'edition va a COMMAND : la fenetre revient devant }
+  If (Not SbEditMode) And (SbTopWin<>SbW_CMD) And SbWin[SbW_CMD].Open Then SbBringToFront(SbW_CMD);
+  If SbEditMode Then SbEdKey(K) Else SbCmdKey(K);
+ End;
+End;
+
+{ ----------------------------------------------------------------------- }
+{                          INITIALISATION                                  }
+{ ----------------------------------------------------------------------- }
+
+Var
+ SbInited : Boolean;
+ SbUiMark : LongInt;
+
+Procedure SbFreeAll;
+Var I: Integer;
+Begin
+ SbNoSound;
+ SbCloseAllFiles;
+ SbNewProgram;
+ SbClearVars;
+ SbConClear;
+ SbLstClear;
+ SbEdFree;
+ For I:=1 To 20 Do If SbFnBody[I]<>Nil Then SbFreeStr(SbFnBody[I]);
+End;
+
+Procedure SbInitData;
+Var S: String; I: Integer;
+Begin
+ S:=SbUpper(Copy(GetEnvS('LANGUAGE'),1,2));
+ If S='EN' Then SbLang:=0
+ Else If (S='GR') Or (S='DE') Then SbLang:=2
+ Else SbLang:=1;
+ If Not SbInited Then Begin
+  FillChar(SbHashT,SizeOf(SbHashT),0);
+  For I:=1 To SbMAXCON Do SbConL[I]:=Nil;
+  For I:=1 To SbMAXLST Do SbLstL[I]:=Nil;
+  For I:=1 To SbMAXL Do SbLTxt[I]:=Nil;
+  For I:=1 To SbMAXED Do SbEdL[I]:=Nil;
+  For I:=1 To 20 Do SbFnBody[I]:=Nil;
+  SbConN:=0;SbLstN:=0;SbLCnt:=0;SbEdN:=0;SbFnCnt:=0;
+  FillChar(SbFT,SizeOf(SbFT),0);
+  SbOutBuf:=Nil;SbOutMask:=Nil;
+  SbInited:=True;
+ End Else SbFreeAll;
+ FillChar(SbDefTyp,SizeOf(SbDefTyp),0);
+ FillChar(SbFT,SizeOf(SbFT),0);
+ SbConN:=0;SbLstN:=0;SbLCnt:=0;SbEdN:=0;SbFnCnt:=0;
+ For I:=1 To 20 Do SbFnBody[I]:=Nil;
+ SbLstName:='';SbProgName:='';
+ SbOptBase:=0;
+ SbNeedDraw:=True;SbEditMode:=False;SbBufGfx:=True;
+ SbRunningProg:=False;SbBrokenProg:=False;SbCanCont:=False;
+ SbMouseLock:=0;
+ SbConPrompt:='Ok ';SbInBuf:='';SbInPos:=0;SbConFollow:=True;SbConTop:=1;
+ SbHistN:=0;SbHistI:=1;
+ SbQuitReq:=False;SbEditReq:=False;SbAutoOn:=False;
+ SbStepMode:=False;SbTronOn:=False;SbTraceOn:=False;SbTrLo:=0;SbTrHi:=65535;
+ SbAutoStep:=10;
+ SbErrCode:=0;SbErrNum:=0;SbErrLNum:=0;SbInErrH:=False;SbBreakReq:=False;
+ SbKeyQ:='';SbChainKeepN:=0;SbUIDirty:=False;SbLastUIMs:=0;
+ SbRunning:=False;SbPrnOpen:=False;
+ SbLabDirty:=True;SbLabN:=0;
+ SbResetRunState;
+ SbRndLast:=0;
+ SbPrnWidth:=72;SbEditLineReq:=0;
+ FillChar(SbTronSet,SizeOf(SbTronSet),0);
+ FillChar(SbTraceSet,SizeOf(SbTraceSet),0);
+ FillChar(SbBreakSet,SizeOf(SbBreakSet),0);
+ SbBreakOn:=False;SbStopMsg:=False;SbGfxSaved:=False;SbFollowN:=0;SbLastLn:=0;
+ SbHKN:=0;SbHKExt:=-1;SbLastPump:=NowMs;SbMix:=$3F;
+ SbFsPath:='';SbAesNext:=0;SbVdiTxtCol:=1;
+ SbInitBasMem;
+End;
+
+Var
+ SbCmdE,SbCmdR,SbCmdC,SbCmdQ : Boolean;
+ SbCmdX : String;
+ SbCmdFiles : Array[1..8] Of String[100];
+ SbCmdNF : Integer;
+
+{ ligne de commande de BASIC.PRG : [fichier.BAS ...] [/E] [/R] [/C]
+  [/X fichier.PRG] [/Q] (les noms sont separes par des espaces) }
+Procedure SbParseCommandLine(T: String);
+Var A,U: String; P: Integer;
+ Function NextArg: String;
+ Begin
+  T:=SbTrimStr(T);
+  P:=Pos(' ',T);
+  If P=0 Then Begin NextArg:=T;T:='';End
+  Else Begin NextArg:=Copy(T,1,P-1);Delete(T,1,P);End;
+ End;
+Begin
+ SbCmdE:=False;SbCmdR:=False;SbCmdC:=False;SbCmdQ:=False;SbCmdX:='';SbCmdNF:=0;
+ While SbTrimStr(T)<>'' Do Begin
+  A:=NextArg;U:=SbUpper(A);
+  If (Length(U)>=2) And ((U[1]='/') Or (U[1]='-')) And (Pos('.',U)=0) Then Begin
+   Case U[2] Of
+    'E': SbCmdE:=True;
+    'R': SbCmdR:=True;
+    'C': SbCmdC:=True;
+    'Q': SbCmdQ:=True;
+    'X': Begin
+          If Length(A)>2 Then SbCmdX:=Copy(A,3,100)
+          Else SbCmdX:=NextArg;
+         End;
+   End;
+  End Else Begin
+   Inc(SbCmdNF);
+   If SbCmdNF<=8 Then SbCmdFiles[SbCmdNF]:=A Else SbCmdNF:=8;
+  End;
+ End;
+End;
+
+Procedure SbApplyCommandLine;
+Var I: Integer; Errs: Integer;
+Begin
+ For I:=1 To SbCmdNF Do Begin
+  If Pos('.PRG',SbUpper(SbCmdFiles[I]))>0 Then SbCmdX:=SbCmdFiles[I]
+  Else Begin
+   If Not SbLoadProgFile(SbAddExt(SbCmdFiles[I],'BAS'),I>1) Then Begin
+    SbShowRunError(0);SbErrCode:=0;
+   End;
+  End;
+ End;
+ If SbCmdC Then Begin
+  Errs:=SbCheckProgram;
+  SbConAdd(SbIntStr(Errs)+SbT3(' error(s) found.',' erreur(s) trouv'#130'e(s).',' Fehler gefunden.'));
+  If (Errs>0) Then SbCmdR:=False;
+ End;
+ SbDrawDesktop;
+ If SbCmdX<>'' Then Begin
+  If Not SbEmuRunPRG(SbCmdX) Then SbConAdd(SbCmdX+': '+SbErrText(53));
+  SbDrawDesktop;
+ End;
+ If SbCmdE Then Begin SbStartEdit;SbDrawDesktop;End;
+ If SbCmdR And (SbLCnt>0) Then Begin
+  SbClearVars;SbResetRunState;
+  SbRunFrom(1,1);
+ End;
+ If SbCmdQ Then SbQuitReq:=True;
+End;
+
+{ ----------------------------------------------------------------------- }
+{                 OUVERTURE DES FENETRES DE L'AES                          }
+{ ----------------------------------------------------------------------- }
+
+Procedure SbOpenUi;
+Var N,K: Integer; Hd: LongInt;
+Const Order : Array[0..3] Of Integer = (SbW_LIST,SbW_OUT,SbW_EDIT,SbW_CMD);
+Begin
+ AesOn:=True;
+ If Not App[0].Used Then
+  If AppNew(False,CurBp,'STBASIC')=0 Then ;
+ SbUiMark:=AesMemTop;
+ CurApp:=0;
+ WKillApp(0);
+ SbBuildMenu;
+ SbMenuSync;
+ SbMsgB:=AesMem(32);
+ MenuBar(SbMenuT,1);
+ SurfScreen;ClipFull;
+ MouseShape(0);
+ MouseShow(True);
+ RedrawArea(0,DeskY,ScrW-1,ScrH-1);
+ For K:=0 To 3 Do Begin
+  N:=Order[K];
+  If SbWin[N].Full Then Hd:=WCreate(0,$FFF And Not W_INFO,DeskX,DeskY,DeskW,DeskH)
+  Else Hd:=WCreate(0,$FFF And Not W_INFO,SbWin[N].X,SbWin[N].Y,SbWin[N].W,SbWin[N].H);
+  SbWin[N].Hd:=Hd;
+  SbWin[N].Title:='';
+  If Hd>0 Then Begin
+   Win[Hd].NameA:=AesMem(84);
+   Win[Hd].InfoA:=AesMem(84);
+   SPutZ(Win[Hd].InfoA,'');
+   SPutZ(Win[Hd].NameA,'');
+  End;
+ End;
+ SbUiOn:=True;
+ For K:=0 To 3 Do SbSetTitle(Order[K]);
+ For K:=0 To 3 Do Begin
+  N:=Order[K];Hd:=SbWin[N].Hd;
+  If (Hd>0) And SbWin[N].Open Then If WOpen(Hd,Win[Hd].X,Win[Hd].Y,Win[Hd].W,Win[Hd].H) Then ;
+ End;
+ If SbEditMode Then SbBringToFront(SbW_EDIT);
+ App[0].MsgN:=0;
+ SbOutUpdateLive;
+ SbDrawDesktop;
+End;
+
+Procedure SbCloseUi;
+Var N: Integer; Hd: LongInt;
+Begin
+ For N:=0 To 3 Do Begin
+  Hd:=SbWin[N].Hd;
+  If Hd>0 Then Begin
+   If Not SbWin[N].Full Then Begin
+    SbWin[N].X:=Win[Hd].X;SbWin[N].Y:=Win[Hd].Y;SbWin[N].W:=Win[Hd].W;SbWin[N].H:=Win[Hd].H;
+   End;
+   If Win[Hd].Open Then WClose(Hd);
+   WDelete(Hd);
+  End;
+  SbWin[N].Hd:=0;
+ End;
+ SbUiOn:=False;
+ SbOutLive:=False;
+ MenuBar(0,0);
+ SbMenuT:=0;
+ AesMemTop:=SbUiMark;
+End;
+
+{ ----------------------------------------------------------------------- }
+{                        BOUCLE PRINCIPALE                                 }
+{ ----------------------------------------------------------------------- }
+
+Procedure SbMainLoop;
+Var Rs: TEvRes; M1,M2: Array[0..4] Of LongInt; I: Integer;
+Begin
+ For I:=0 To 4 Do Begin M1[I]:=0;M2[I]:=0;End;
+ Repeat
+  If (Not SbAutoOn) And (Not SbRunningProg) Then Begin
+   If SbCanCont Or SbBrokenProg Then SbConPrompt:='Br ' Else SbConPrompt:='Ok ';
+  End;
+  SbMenuSync;
+  If SbNeedDraw Or SbUIDirty Then Begin SbNeedDraw:=False;SbUIDirty:=False;SbDrawDesktop;End;
+  SbOutFlush(True);
+  EvWait(0,MU_MESAG Or MU_KEYBD Or MU_BUTTON,2,1,1,M1,M2,SbMsgB,0,Rs);
+  If Unwinding Then Break;
+  If (Rs.Which And MU_MESAG)<>0 Then SbHandleMsg(SbMsgB);
+  If (Rs.Which And MU_KEYBD)<>0 Then SbKeyIn(SbMapKey(Rs.Key));
+  If (Rs.Which And MU_BUTTON)<>0 Then SbClick(Rs.Mx,Rs.My);
+  If SbEditReq Then Begin SbEditReq:=False;SbStartEdit;End;
+ Until SbQuitReq Or Unwinding;
+End;
+
+{ Virgule flottante : le runtime d'OS2PC charge le mot de controle 1332h
+  (debordement, division par zero et operation invalide non masques).
+  L'interpreteur verifie ses calculs avant de les faire (erreur 6
+  "Nombre trop grand"...) ; par prudence, les exceptions sont masquees
+  pendant ST BASIC et le mot de controle est rendu a la sortie. }
+Var SbFpuCw : LongInt;
+
+Procedure SbFpuQuiet;
+{$IFDEF OS2PC}
+Var Sv, Mk : LongInt;
+Begin
+ Sv := 0; Mk := 0;
+ asm
+   fnstcw Sv
+   mov eax,Sv
+   or eax,3Fh
+   mov Mk,eax
+   fldcw Mk
+ end;
+ SbFpuCw := Sv And $FFFF;
+End;
+{$ELSE}
+Begin
+ SbFpuCw := 0;
+End;
+{$ENDIF}
+
+Procedure SbFpuRestore;
+{$IFDEF OS2PC}
+Var Sv : LongInt;
+Begin
+ Sv := SbFpuCw;
+ asm
+   db 0DBh,0E2h          { fnclex }
+   fldcw Sv
+ end;
+End;
+{$ELSE}
+Begin
+End;
+{$ENDIF}
+
+{ Service 401 du TRAP #6 : BASIC.PRG demande ST BASIC. La ligne de
+  commande (ShelTail) donne les fichiers .BAS et les options. }
+Procedure SbMain;
+Var SvArg,SvSv,Mark: LongInt; SvPs: PPSlot; Tail: String;
+Begin
+ SvArg:=RtArg;SvSv:=RtSv;SvPs:=PS;
+ { 80 colonnes : moyenne ou haute resolution }
+ If ScrW<640 Then Begin
+  Mark:=AesMemTop;
+  MouseShape(0);
+  Dummy:=FormAlert(1,'[3][ST BASIC demande la|moyenne ou la haute r'#130'solution|(Options -> Pr'#130'f'#130'rences).][ OK ]');
+  AesMemTop:=Mark;
+  RtArg:=SvArg;RtSv:=SvSv;PS:=SvPs;
+  Exit;
+ End;
+ SbFpuQuiet;
+ SbPlaceBasMem(CurBp+$1000);
+ If ScrH<400 Then SbOutYS:=2 Else SbOutYS:=1;
+ SbInitData;
+ If SbOutBuf=Nil Then SbOutInitBuf Else SbOutClear;
+ SbOCX:=0;SbOCY:=0;SbOutWidth:=72;
+ SbTxtCol:=1;SbFilCol:=0;SbLinCol:=1;SbFilIdx:=1;SbFilSty:=1;
+ Tail:=ShelTail;
+ ShelTail:='';
+ SbParseCommandLine(Tail);
+ SbInitWindows;
+ SbSetPrompt;
+ SbOpenUi;
+ Log('ST BASIC : ouverture ('+Tail+')');
+ If Not (SbCmdR Or SbCmdC Or (SbCmdX<>'') Or (SbCmdNF>0)) Then SbAbout;
+ SbApplyCommandLine;
+ SbSetPrompt;
+ If Not SbQuitReq And Not Unwinding Then Begin
+  SbNeedDraw:=True;
+  SbMainLoop;
+ End;
+ SbNoSound;
+ SbCloseAllFiles;
+ If Not AbortAll Then SbCloseUi;
+ SbFreeAll;
+ Log('ST BASIC : fin');
+ SbFpuRestore;
+ RtArg:=SvArg;RtSv:=SvSv;PS:=SvPs;
+End;
+{ <<< ST BASIC (fin de la section) <<< }
 { ==================================================================== }
 { Appels de l'hote (instructions Line-F de la ROM)                      }
 { ==================================================================== }
@@ -24838,6 +31964,9 @@ Begin
   LAdd('d''OS2-Zero, A: et B: sont des images de disquette (.ST ou .MSA) choisies par le menu Fichier.||');
   LAdd('Double-cliquez sur un programme (.PRG, .TOS, .TTP, .APP) pour le lancer. PASCAL.PRG ouvre ');
   LAdd('l''environnement de Personal Pascal (Fichier, Edition, Compiler...).||');
+  LAdd('L''ic'#147'ne ST BASIC (C:\BASIC.PRG) ouvre ST BASIC : fen'#136'tres EDIT, LIST, OUTPUT ');
+  LAdd('et COMMAND, commandes tap'#130'es dans COMMAND (LOAD "HOUSE", RUN, LIST, SAVE...). ');
+  LAdd('Un fichier .BAS ouvert ou d'#130'pos'#130' sur l''ic'#147'ne est charg'#130'. QUIT revient au bureau.||');
   LAdd('Les accessoires (.ACC) de C:\ sont charg'#130's au d'#130'marrage : menu Bureau du GEM.||');
   LAdd('Machine -> R'#130'solution et M'#130'moire r'#130'initialisent le ST. ');
   LAdd('ATARIST /FS : plein '#130'cran (Ctrl+Echap revient au bureau d''OS2-Zero).');
@@ -24865,6 +31994,7 @@ Begin
   LAdd('Le TOS (GEMDOS, BIOS, XBIOS, Line-A), le GEM (AES, VDI) et le bureau sont r'#130#130'crits ');
   LAdd('en Pascal : aucune ROM d''origine n''est utilis'#130'e.||');
   LAdd('Personal Pascal int'#130'gr'#130' (C:\PASCAL.PRG), d''apr'#138's OSSPAS de DEV-COOLS.||');
+  LAdd('ST BASIC int'#130'gr'#130' (C:\BASIC.PRG), d''apr'#138's STBASIC de DEV-COOLS.||');
   LAdd('Son : ');
   If FnStream <> 0 Then LAdd('MDM.DLL') Else LAdd('aucun (MDM.DLL absente)');
   LAdd(' ; manette : ');
@@ -25524,6 +32654,7 @@ Begin
          ', ' + IStr(ScrW) + ' x ' + IStr(ScrH));
   DeskInit;
   MakePascalPrg;
+  MakeBasicPrg;
   If Prog = '' Then Prog := 'C:\DEMOTOS.TOS';
   SWB(M_ENV + 100, 0);
   ShelCmd := Prog;
@@ -25588,6 +32719,31 @@ End;
 { Programme principal                                                   }
 { ==================================================================== }
 
+{ ATARIST /? : syntaxe de la commande (sur la console, avant PM) }
+Procedure ShowCmdHelp;
+Begin
+  WriteLn('ATARIST - Emulateur Atari ST (TOS, bureau GEM, Personal Pascal, ST BASIC)');
+  WriteLn;
+  WriteLn('Syntaxe : ATARIST [/FS [/VGA]] [disque.ST | disque.MSA | programme]');
+  WriteLn('          ATARIST /COMPILE source destination');
+  WriteLn('          ATARIST /TEST [programme]');
+  WriteLn;
+  WriteLn('  (rien)        Atari ST dans une fen'#136'tre de Presentation Manager.');
+  WriteLn('  /FS           Plein '#130'cran, dans sa propre session (VESA 640 x 480 en');
+  WriteLn('                256 couleurs) ; Ctrl+Echap revient au bureau d''OS2-Zero.');
+  WriteLn('  /VGA          Avec /FS : VGA 16 couleurs (plans) au lieu de VESA.');
+  WriteLn('  disque.ST     D'#130'marre avec l''image de disquette (.ST ou .MSA) dans A:.');
+  WriteLn('  programme     D'#130'marre le bureau GEM puis lance le programme du ST');
+  WriteLn('                (.PRG, .APP, .TOS ou .TTP) ; un programme d''ailleurs est');
+  WriteLn('                d''abord copi'#130' dans C:\ATARIST (le disque C: du ST).');
+  WriteLn('  /COMPILE      Compile un source de Personal Pascal (destination .PRG,');
+  WriteLn('                .TOS, .TTP ou .ACC) ; code de sortie 0 si tout r'#130'ussit.');
+  WriteLn('  /TEST         Essai sans fen'#136'tre, r'#130'sultat sur COM1.');
+  WriteLn('  /?            Affiche cette aide (aussi /H et -h).');
+  WriteLn;
+  WriteLn('Le disque C: du ST est le r'#130'pertoire C:\ATARIST d''OS2-Zero.');
+End;
+
 Var
   ArgI, Rc0 : LongInt;
   Arg, UArg, TestProg, CSrc, CDst : String;
@@ -25601,7 +32757,12 @@ Begin
   Begin
     Arg := ParamStr(ArgI);
     UArg := UpStr(Arg);
-    If (UArg = '/FS') Or (UArg = '-FS') Then FsMode := True
+    If (UArg = '/?') Or (UArg = '-?') Or (UArg = '/H') Or (UArg = '-H') Or (UArg = '/HELP') Or (UArg = '--HELP') Then
+    Begin
+      ShowCmdHelp;
+      Halt(0);
+    End
+    Else If (UArg = '/FS') Or (UArg = '-FS') Then FsMode := True
     Else If (UArg = '/VGA') Or (UArg = '-VGA') Then FsNoVbe := True
     Else If (UArg = '/TEST') Or (UArg = '-TEST') Then OptTest := True
     Else If (UArg = '/COMPILE') Or (UArg = '-COMPILE') Then
@@ -25845,13 +33006,18 @@ Begin
     Close(Tf);
     DeskInit;
     MakePascalPrg;
+    MakeBasicPrg;
     If GetEnv('STACC') <> '' Then DeskBoot;
     SurfScreen; ClipFull;
     SolidRect(0, 0, ScrW - 1, ScrH - 1, 0, 1);
     AesGeometry;
     RedrawArea(0, DeskY, ScrW - 1, ScrH - 1);
     MenuDrawBar;
-    SWB(M_ENV + 100, 0);
+    { STTAIL : ligne de commande du programme (ex. HOUSE.BAS /R) }
+    ShelTail := GetEnv('STTAIL');
+    SWB(M_ENV + 100, Length(ShelTail));
+    For I := 1 To Length(ShelTail) Do SWB(M_ENV + 100 + I, Ord(ShelTail[I]));
+    SWB(M_ENV + 101 + Length(ShelTail), 0);
     ShelCmd := ParamStr(2);
     Rc := DoPexec(0, ParamStr(2), M_ENV + 100, 0);
     ComOut('code de sortie ' + IStr(Rc) + ' trames ' + IStr(FrameNo) + ' ' + CpuMsg);

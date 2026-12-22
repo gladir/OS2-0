@@ -4,6 +4,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 
 - [Test de charge (APPS/PMETER.PAS)](#test-de-charge-appspmeterpas)
 - [Pascal Developer (PASDEV.PAS) et dossier Developer Kit](#pascal-developer-pasdevpas-et-dossier-developer-kit)
+- [Pascal Developer : Aide → Index, référence du langage (IMAGE/VIEW/PASCAL.IPF)](#pascal-developer--aide--index-référence-du-langage-imageviewpascalipf)
 - [Télécharger le code source d'OS2-Zero (GETSRC.PAS)](#télécharger-le-code-source-dos2-zero-getsrcpas)
 - [OS2-Zero Debugger (APPS/OS2DBG.PAS)](#os2-zero-debugger-appsos2dbgpas)
 - [Web Developer (APPS/WEBDEV.PAS)](#web-developer-appswebdevpas)
@@ -34,6 +35,11 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Cobol Developer (APPS/COBOLDEV.PAS)](#cobol-developer-appscoboldevpas)
 - [CPPC, compilateur C++ (CPPC.PAS)](#cppc-compilateur-c-cppcpas)
 - [C++ Developer (APPS/CPPDEV.PAS)](#c-developer-appscppdevpas)
+- [RUSTC, compilateur Rust (RUSTC.PAS)](#rustc-compilateur-rust-rustcpas)
+- [Rust Developer (APPS/RUSTDEV.PAS)](#rust-developer-appsrustdevpas)
+- [Vitrine Studio (APPS/DEVENV.PAS)](#vitrine-studio-appsdevenvpas)
+- [Vitrine Studio Code (APPS/CODE.PAS)](#vitrine-studio-code-appscodepas)
+- [Logo (APPS/LOGO.PAS)](#logo-appslogopas)
 
 ## Test de charge (APPS/PMETER.PAS)
 
@@ -88,6 +94,29 @@ Alt+F9 (réduire) et F10 (menu) sont des touches du système d'OS/2 : la compila
 
 <img width="640" height="480" alt="Pascal Developer : fichier include introuvable, une seule erreur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_INCLUDE.png" />
 
+
+## Pascal Developer : Aide → Index, référence du langage (IMAGE/VIEW/PASCAL.IPF)
+
+<b>Nouveau.</b> Le menu <b>Aide</b> de Pascal Developer ouvre maintenant un livre complet, <b>Référence du langage Pascal d'OS2-Zero</b> (PASCAL.INF), dans le visualiseur VIEW. C'est la documentation du langage compris par OS2PC, le compilateur avec lequel tout OS2-Zero est construit : de quoi écrire un programme pour OS2-Zero sans autre document.
+
+<ul>
+	<li><b>Menu Aide</b> : <b>Index</b> (le livre s'ouvre avec l'index alphabétique dans le volet de gauche : <code>VIEW PASCAL /INDEX</code>), <b>Sommaire</b> (table des matières), <b>Aide sur le mot</b> (Ctrl+F1 : la page du mot sous le curseur, par exemple WriteLn, Crt, Begin ou le R de <code>{$R-}</code> ; un mot inconnu affiche l'index avec un message), <b>Mots réservés</b>, puis Touches (F1) et À propos. Le menu contextuel de l'éditeur propose aussi « Aide sur &lt;mot&gt; ». PASCAL.INF et VIEW.EXE sont cherchés à côté de PASDEV.EXE, puis dans C:\ ; un message clair s'affiche si l'un manque.</li>
+	<li><b>Le livre</b> (606 sujets, 925 entrées d'index) : introduction et premiers pas (structure d'un programme, compilation, Pascal Developer, particularités d'OS2PC), éléments du langage, <b>mots réservés</b> (une page-liste qui donne le rôle de chacun, puis une page par mot : rôle, syntaxe, remarques, exemple ; les 51 mots de Turbo Pascal plus Try, Except, Finally, Raise et Class), directives de déclaration (Absolute, External, Forward, Assembler...), <b>unités</b> et une page pour chacune de leurs <b>procédures et fonctions</b> (414 pages : System, Crt, Dos, Strings, Printer, Overlay, Objects, Graph, Graph3, MSGraph, SANE, Transcend ; WinDos et Turbo3 ont leur page d'unité), <b>types de données</b> (35, avec leur taille mesurée sous OS2-Zero), <b>constantes et variables</b> prédéfinies, directives de compilation, codes d'erreur, et <b>Appeler l'API d'OS/2</b> (External, paramètres 32 bits, DOSCALLS, un programme Presentation Manager minimal).</li>
+	<li><b>Exemples vérifiés</b> : 62 des 63 exemples complets du livre se compilent par OS2PC (le 63e est un fragment voulu) et 44 ont été exécutés dans OS2-Zero avec la sortie annoncée.</li>
+	<li><b>Limites d'OS2PC</b> trouvées en écrivant le livre et décrites telles quelles à la page « Particularités d'OS2PC » : <code>Exit(Valeur)</code> compile mais la fonction rend 0 ; passer une routine en paramètre d'un type procédural donne l'erreur 216 (une variable procédurale fonctionne) ; <code>{$H+}</code> ne change pas <code>String</code> en AnsiString (une AnsiString déclarée fonctionne) ; NewStr (Objects) donne l'erreur 216 ; SANE rend des résultats faux ; Graph s'arrête au chargement (Graph3 et MSGraph sont décrites comme non fonctionnelles) ; pas de méthodes d'objets, d'Overload ni d'unités écrites par l'utilisateur.</li>
+	<li><b>VIEW</b> reçoit l'option <code>/INDEX</code> (voir [Commandes](Commandes)) ; la construction compile IMAGE/VIEW/PASCAL.IPF en PASCAL.INF par TOOLS/IPFC.PAS (BUILD.sh et BUILD.BAT), et l'installation le copie avec les autres .INF.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Pascal Developer, menu Aide (Index, Sommaire, Aide sur le mot Ctrl+F1, Mots réservés)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_MENU_AIDE.png" />
+<img width="640" height="480" alt="OS2-Zero : Pascal Developer, Aide → Index : l'index alphabétique de la référence du langage" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_INDEX.png" />
+<img width="640" height="480" alt="OS2-Zero : Pascal Developer, Ctrl+F1 sur WriteLn : la page de la procédure" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_AIDE_WRITELN.png" />
+<img width="640" height="480" alt="OS2-Zero : Pascal Developer, Aide → Mots réservés : la liste des mots et leur rôle" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_MOTS_RESERVES.png" />
+<img width="640" height="480" alt="OS2-Zero : référence du langage, page du mot réservé For" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_AIDE_MOTRESERVE.png" />
+<img width="640" height="480" alt="OS2-Zero : référence du langage, page de l'unité Crt" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_AIDE_UNITE.png" />
+<img width="640" height="480" alt="OS2-Zero : référence du langage, Sommaire" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_AIDE_SOMMAIRE.png" />
+<img width="640" height="480" alt="OS2-Zero : le programme Presentation Manager minimal du livre, compilé et exécuté" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EXEMPLE_PM_MINIMAL.png" />
+
+<b>Essais dans QEMU</b> : Aide → Index puis une entrée (LongInt, Append) ; Ctrl+F1 sur WriteLn, Crt, Begin, <code>$R</code> et sur un mot inconnu (l'index s'affiche avec le message) ; Mots réservés puis le lien For ; Sommaire ; recherche Ctrl+S « DosError » ; le programme PM minimal du livre s'ouvre et se ferme par Alt+F4. Non essayé : le message « PASCAL.INF introuvable » (le CD d'essai est en lecture seule).
 
 ## Télécharger le code source d'OS2-Zero (GETSRC.PAS)
 
@@ -873,6 +902,10 @@ Essais dans QEMU : les 12 exemples exécutables se compilent et donnent les sort
 <img width="640" height="480" alt="MODULA2C : programme Windows (/T:WIN)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MODULA2C_WIN.png" />
 <img width="640" height="480" alt="MODULA2C : programme MS-DOS (/T:DOS)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MODULA2C_DOS.png" />
 
+<b>Corrigé (coroutines en cible DOS).</b> Un programme MS-DOS qui crée une coroutine (<code>NEWPROCESS</code>, par exemple COROUT.MOD) s'arrêtait au premier <code>TRANSFER</code> sur « code d'opération invalide ». Le support d'exécution (M2RTS) place le cadre de départ de la coroutine (32 octets) en haut de son espace de travail. En 16 bits, il normalise l'adresse pour que ce cadre ne franchisse pas la fin d'un segment, mais il ne le faisait qu'au-delà de FFF0h : quand le haut de l'espace tombait entre FFE0h et FFEFh, la fin du cadre (adresse de la procédure, à +28) passait au-delà de FFFFh et l'adresse lue était fausse. Le seuil est maintenant FFE0h, comme dans OBERONC : COROUT.EXE pour DOS donne la même sortie qu'en OS/2 (somme des carrés 385). La même correction est faite dans les copies de ce support d'exécution que contiennent COBOLC et F77C (ces deux langages ne créent pas de coroutines).
+
+<img width="640" height="480" alt="MODULA2C : COROUT.MOD compilé pour DOS (/T:DOS) et exécuté" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MODULA2C_COROUT_DOS.png" />
+
 ## Modula-2 Developer (APPS/M2DEV.PAS)
 
 Le dossier <b>Developer Kit</b> contient <b>Modula-2 Developer</b> (M2DEV.EXE, source [APPS/M2DEV.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/M2DEV.PAS), icône d'une fenêtre d'éditeur et d'une plaque vert foncé marquée « M2 »), l'environnement de développement du langage Modula-2 d'OS2-Zero, aux menus d'OS/2 (Fichier, Édition, Recherche, Projet, Compiler, Exécuter, Outils, Fenêtre, Aide). Tout l'EDI est dans ce fichier ; pour compiler, il n'appelle que <b>MODULA2C.EXE</b> (cherché dans les Options, à côté de M2DEV.EXE, dans <code>C:\</code> puis dans le PATH), lancé en arrière-plan : le bureau reste disponible, une boîte non modale montre l'étape, la ligne, les erreurs et les avertissements.
@@ -1195,3 +1228,169 @@ Essais dans QEMU avec CPPC : FORMES.CPP compilé (F9) et exécuté (Ctrl+F9) en 
 <img width="640" height="480" alt="C++ Developer : COMPTE.CPP créé depuis l'en-tête COMPTE.H" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_ENTETE.png" />
 <img width="640" height="480" alt="C++ Developer : Options du compilateur C++ (CPPC)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_OPTIONS.png" />
 <img width="640" height="480" alt="C++ Developer : aide de la bibliothèque intégrée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_AIDE.png" />
+
+## RUSTC, compilateur Rust (RUSTC.PAS)
+
+<b>RUSTC</b> (RUSTC.EXE, source [RUSTC.PAS](https://github.com/gladir/OS2-0/blob/main/RUSTC.PAS), un seul fichier d'environ 56 000 lignes compilé par OS2PC, sans <code>{$I}</code>) est un compilateur <b>Rust</b> (édition 2021, aussi 2015 et 2018) d'après les essais Rust du dépôt DEV-COOLS. Il suit les étapes de rustc : analyse lexicale et syntaxique, macros <code>macro_rules!</code>, <code>#[derive]</code> et <code>#[cfg]</code>, résolution des noms, inférence des types et des traits, HIR, MIR par monomorphisation avec le <b>vérificateur d'emprunts</b>, une représentation intermédiaire de type LLVM, puis un générateur de code propre. La bibliothèque standard de base (core et std : <code>Option</code>, <code>Result</code>, <code>Box</code>, <code>Rc</code>, <code>RefCell</code>, <code>String</code>, <code>Vec</code>, <code>VecDeque</code>, <code>HashMap</code>, <code>HashSet</code>, <code>BTreeMap</code>, <code>BinaryHeap</code>, itérateurs et adaptateurs, <code>fmt</code> complet, <code>io</code>, <code>fs</code>, <code>env</code>, <code>process</code>, <code>time</code>, <code>Mutex</code>, <code>Arc</code>...) est écrite en Rust dans une constante du source. Trois cibles :
+
+<ul>
+<li><code>/T:OS2</code> (par défaut) : exécutable <b>LX</b> 32 bits qui n'importe que DOSCALLS.DLL ;</li>
+<li><code>/T:WIN</code> : exécutable <b>PE</b> console Win32 (KERNEL32) ;</li>
+<li><code>/T:DOS</code> : exécutable <b>MZ</b> 8086 pour MS-DOS (appels lointains, un segment par fonction, DGROUP de 64 Ko).</li>
+</ul>
+
+<code>RUSTC [options] fichier.rs</code> : <code>mod nom;</code> lit <code>nom.rs</code>, <code>nom\mod.rs</code> ou le chemin de <code>#[path]</code>. Options : <code>/O:</code> exécutable produit, <code>/I:</code> répertoires des modules, <code>/D:NOM</code> (condition <code>cfg</code>), <code>/SYNTAX</code> (vérification sans exécutable), <code>/ERRLIMIT:n</code>, <code>/FULLPATHS</code>, <code>/NOLOGO</code>, <code>/NOWARN</code>, <code>/NOCHECKS</code> (sans contrôle des débordements ni des indices), <code>/STACK:n</code>, <code>/PRG</code> (progression dans <code>\SHAREMEM\ZRUSTC.PRG</code>, pour Rust Developer), <code>/V</code>, <code>/TIME</code>, <code>/?</code> ; et les options de rustc : <code>-o</code>, <code>--out-dir</code>, <code>--edition</code>, <code>--crate-name</code>, <code>-O</code>, <code>-C opt-level=N</code>, <code>-C overflow-checks=on|off</code>, <code>--cfg</code>, <code>--target</code>, <code>-A warnings</code>, <code>-V</code> / <code>--version</code>, <code>--print cfg</code>. Messages <code>fichier.rs(ligne,colonne): erreur: texte [E0382]</code> (ou <code>avertissement</code>, suivis de <code>= aide:</code> et <code>= note:</code> comme chez rustc), puis le bilan « Compilation réussie / échouée » ; codes de sortie 0 (réussite), 1 (erreurs, l'ancien exécutable est effacé) et 2 (ligne de commande, fichier introuvable). Un programme qui panique écrit <code>thread 'main' panicked at fichier.rs:l:c:</code> et son message, et se termine avec le code 101.
+
+<ul>
+<li><b>Exemples</b> dans <code>C:\RUST</code> (36 fichiers) : les 24 exemples de DEV-COOLS (ABSCLAMP, BITOPS, COLLATZ, FACTOR, FIBONAC, PRIMES, UNSAFEPT...) et BONJOUR, TRAITS, ENUMS (<code>enum</code>, <code>match</code>), ITERAT (itérateurs et fermetures), COLLECT (collections), ERREURS (<code>Result</code> et <code>?</code>), PROPRIO (propriété et emprunts), FICHIERS, MODULES (avec GEOM.RS), FORMAT ; <b>ERREMP.RS</b> ne compile pas exprès : il montre les erreurs d'emprunt E0382, E0502 et E0384.</li>
+<li><b>Pas pris en charge</b> : crates externes et Cargo (Rust Developer lit les Cargo.toml), macros procédurales, <code>async</code>, SIMD, <code>asm!</code> ; pas de déroulement de la pile à la panique ; <code>thread::spawn</code> n'est pas concurrent ; <code>usize</code> et les pointeurs font 64 bits sur les trois cibles (comme rustc en x86_64) ; le vérificateur d'emprunts suit la portée et la dernière utilisation dans une fonction, et peut différer de rustc dans les cas limites. Sous MS-DOS, un programme fait au plus environ 576 Ko.</li>
+<li><b>Mémoire</b> : RUSTC a son propre gestionnaire de blocs (classes de taille) ; COLLECT.RS se compile avec environ 55 Mo, ce qui tient dans une machine de 128 Mo.</li>
+</ul>
+
+Essais : les 34 exemples compilables donnent dans OS2-Zero la même sortie qu'avec le vrai rustc sous Linux, en cible OS/2 et Windows, et avec RUSTC.EXE compressé par MKZEXE comme sur le CD ; un programme DOS (HashMap, tri, flottants, <code>u64</code>, <code>i128</code>, <code>fs::write</code>) écrit le même fichier dans la machine virtuelle DOS. Dans QEMU, à l'invite : <code>RUSTC BONJOUR.RS</code> puis <code>BONJOUR</code>, <code>RUSTC /T:WIN TRAITS.RS</code> puis <code>TRAITS</code>, et <code>RUSTC ERREMP.RS</code> (3 erreurs, 1 avertissement, <code>IF ERRORLEVEL 1</code> vrai). <code>HELP</code> liste RUSTC et la Référence des commandes a sa page.
+
+<b>Corrigé (chemins des messages)</b> : avec <code>/FULLPATHS</code> et un nom de fichier relatif (comme le passe Rust Developer), les messages donnaient <code>C:\RUST\C:\RUST\(12,20)</code> au lieu de <code>C:\RUST\ERREMP.RS(12,20)</code> : la copie du nom, passée en paramètre, partageait le temporaire d'AnsiString d'OS2PC avec le résultat de la fonction. Le nom passe maintenant par une variable.
+
+## Rust Developer (APPS/RUSTDEV.PAS)
+
+Le dossier <b>Developer Kit</b> contient <b>Rust Developer</b> (RUSTDEV.EXE, source [APPS/RUSTDEV.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/RUSTDEV.PAS), icône d'une fenêtre d'éditeur et d'une plaque brune à roue dentée), l'environnement de développement du Rust d'OS2-Zero, aux menus d'OS/2 (Fichier, Édition, Recherche, Projet, Compiler, Exécuter, Outils, Fenêtre, Aide). Tout l'EDI est dans ce fichier ; pour compiler, il n'appelle que <b>RUSTC.EXE</b> (cherché dans les Options, à côté de RUSTDEV.EXE, dans <code>C:\</code> puis dans le PATH), lancé en arrière-plan : le bureau reste disponible pendant la compilation, une boîte non modale en montre la progression (Échap arrête RUSTC).
+
+<ul>
+<li><b>Éditeur multifenêtre</b> (Cascade, Mosaïque, F6, Alt+0) avec la coloration du Rust : mots-clefs, types primitifs, noms de std, macros <code>nom!</code>, attributs <code>#[...]</code>, durées de vie <code>'a</code>, chaînes brutes <code>r#"..."#</code> sur plusieurs lignes, commentaires imbriqués ; accolade correspondante, retrait automatique (<code>{</code>, <code>=&gt;</code>), commenter / décommenter, Rechercher / Remplacer. Cargo.toml a sa coloration TOML.</li>
+<li><b>Navigation</b> : Structure du fichier (Ctrl+L : <code>use</code>, <code>mod</code>, <code>struct</code>, <code>enum</code>, <code>trait</code>, <code>impl</code>, méthodes, <code>fn</code>...) ; Aller à la définition (F12) dans les fichiers ouverts et les modules du projet ; F12 sur <code>mod nom;</code> ouvre <code>nom.rs</code> ; F1 sur un nom de std ou une macro ouvre l'aide à sa ligne.</li>
+<li><b>Projets</b> : un vrai <b>Cargo.toml</b> (<code>[package]</code>, <code>[[bin]]</code>, <code>src/main.rs</code>, <code>src/bin/*.rs</code> ; les <code>[dependencies]</code> sont signalées non prises en charge) est lu sans jamais être réécrit ; Nouveau projet Cargo écrit des fichiers lisibles par le vrai cargo ; format propre <code>.RSP</code>. Sortie dans <code>TARGET\DEBUG</code> (ou <code>RELEASE</code> avec <code>-O</code>).</li>
+<li><b>Compilation</b> : F9, Maj+F9 (syntaxe seulement), Compiler tout ; Cible OS/2, Windows (PE) ou DOS (MZ) dans Projet → Cible, affichée dans la barre d'outils ; Options du compilateur (édition 2015/2018/2021, débordements vérifiés, <code>-O</code>, sans avertissements, pile, modules, <code>cfg</code>, limite d'erreurs). La fenêtre <b>Messages</b> rattache les <code>= aide:</code> à leur erreur ; Entrée ou double clic va à la ligne et à la colonne, la ligne est marquée en rouge (erreur) ou en brun (avertissement) ; F8 / Maj+F8.</li>
+<li><b>Exécution</b> (Ctrl+F9) : recompile au besoin, lance le programme dans une Fenêtre OS/2 avec pause à la fin ; une panique (<code>thread 'main' panicked at f.rs:l:c:</code>) est reprise dans Messages avec sa ligne, ainsi que le code de sortie.</li>
+<li><b>Fichier → Exemples...</b> ouvre les exemples de <code>C:\RUST</code> avec la description tirée de leur premier commentaire ; 8 modèles (dont un projet Cargo à trois modules) ; aide de l'EDI, du langage, de std, des macros, de Cargo et des options de RUSTC ; réglages dans <code>RUSTDEV.INI</code> ; <code>RUSTDEV /TEST</code> fait 109 essais (sortie sur COM1). Lancé sans fichier, Rust Developer se place dans <code>C:\RUST</code> ; <code>RUSTDEV .</code> dans un dossier Cargo charge le projet. Si RUSTC.EXE manque, la fenêtre Messages le dit.</li>
+</ul>
+
+Essais dans QEMU avec RUSTC : ERREMP.RS compilé (F9) : les trois erreurs d'emprunt sont listées et le curseur va à la ligne 12, colonne 20 ; COMPARE.RS compilé et exécuté (Ctrl+F9) en cible OS/2 ; <code>RUSTDEV /TEST</code> : 109 essais sur 109. L'Explorateur et North Commander ouvrent les fichiers <code>.RS</code> et <code>.RSP</code> dans Rust Developer.
+
+<img width="640" height="480" alt="L'objet Rust Developer dans le dossier Developer Kit" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVKIT_RUSTDEV.png" />
+<img width="640" height="480" alt="Rust Developer : COMPARE.RS compilé, avertissements dans la fenêtre Messages" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV.png" />
+<img width="640" height="480" alt="Rust Developer : erreurs d'emprunt de ERREMP.RS marquées dans le source" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_ERREUR.png" />
+<img width="640" height="480" alt="Rust Developer : COMPARE.RS exécuté (Ctrl+F9)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_EXECUTION.png" />
+<img width="640" height="480" alt="Rust Developer : menu Projet, Cible" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_CIBLE.png" />
+<img width="640" height="480" alt="Rust Developer : Options du compilateur Rust" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_OPTIONS.png" />
+<img width="640" height="480" alt="Rust Developer : Structure du fichier GEOM.RS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_STRUCTURE.png" />
+<img width="640" height="480" alt="Rust Developer : projet Cargo à plusieurs modules" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_CARGO.png" />
+<img width="640" height="480" alt="Rust Developer : boîte À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_APROPOS.png" />
+<img width="640" height="480" alt="Rust Developer : aide des macros" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_AIDE.png" />
+
+## Vitrine Studio (APPS/DEVENV.PAS)
+
+Le dossier <b>Developer Kit</b> contient <b>Vitrine Studio</b> (DEVENV.EXE, source [APPS/DEVENV.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/DEVENV.PAS), un seul fichier ; icône d'une fenêtre à deux volets et d'une plaque violette marquée « &lt; &gt; »), un environnement de développement intégré dans l'esprit de Visual Studio 2022, écrit pour OS2-Zero avec les menus et l'apparence d'OS/2 Warp. Il lit les vraies solutions et les vrais projets de Visual Studio, et génère avec les compilateurs d'OS2-Zero : [Zero C#](#zero-c-cscpas-et-zero-c-developer-appscsdevpas) (CSC.EXE) pour le C# et [CPPC](#cppc-compilateur-c-cppcpas) pour le C++.
+
+<ul>
+<li><b>Fenêtre principale</b> : barre de menus OS/2 (Fichier, Édition, Affichage, Git, Projet, Générer, Déboguer, Outils, Fenêtre, Aide, avec mnémoniques ; les choix sont grisés selon l'état), barre d'outils (listes Configuration et Plateforme, bouton « Démarrer », Générer, Arrêter, Rechercher, Git) avec bulles d'aide, documents à onglets, panneau de droite (Explorateur de solutions, Modifications Git, Propriétés), panneau du bas (Liste d'erreurs avec filtres, Sortie), séparateurs déplaçables, barre d'état (Ln/Col, INS/RFP, branche Git) et fenêtre de démarrage (éléments récents, Cloner un dépôt, Ouvrir un projet ou une solution, Ouvrir un dossier local, Créer un projet).</li>
+<li><b>Solutions et projets</b> : lecture des <code>.sln</code> (dossiers de solution, configurations, dépendances), <code>.slnx</code>, <code>.csproj</code> de style SDK ou ancien (éléments par défaut, <code>Compile Include/Remove</code> avec jokers, ProjectReference, PackageReference, AssemblyName, OutputType, DefineConstants) et <code>.vcxproj</code> (ClCompile, ClInclude, filtres) ; un projet seul ou un dossier s'ouvre aussi. L'enregistrement ne réécrit que les lignes modifiées. Modèles : Application console et Bibliothèque de classes (Zero C#), Application console C++ (CPPC), Solution vide ; Ajouter un nouvel élément (classe, interface, C++, en-tête, texte, XML, JSON, Markdown).</li>
+<li><b>Éditeur</b> : numéros de ligne, coloration C#, C++, XML et Markdown, retrait automatique, annuler / rétablir, commenter / décommenter, accolade correspondante, Atteindre la ligne, Atteindre la définition (F12), Liste des membres (Ctrl+J), Rechercher / Remplacer, Rechercher dans les fichiers, soulignement rouge des erreurs.</li>
+<li><b>Générer</b> (Ctrl+Maj+B, Ctrl+B, Régénérer, Nettoyer) : projets dans l'ordre des dépendances, compilateur lancé en asynchrone (le bureau ne gèle pas, Échap annule), projet à jour non recompilé, messages de CSC et CPPC dans la Liste d'erreurs (double clic : fichier, ligne et colonne ; F8 / Maj+F8). <b>Démarrer</b> (F5 ou Ctrl+F5, sans débogueur) exécute le programme dans une session OS/2 en fenêtre.</li>
+<li><b>Git</b> (par <code>C:\GIT.EXE</code>) : créer un dépôt, cloner, état, indexer, valider, récupérer, tirer, envoyer, synchroniser, branches (créer, basculer, fusionner, supprimer), historique et comparaison colorée avec la version non modifiée.</li>
+</ul>
+
+Ligne de commande : <code>DEVENV [fichier.sln | .slnx | .csproj | .vcxproj | fichier | dossier]</code>, <code>DEVENV /?</code> (aide), <code>DEVENV /TEST</code> (174 essais internes, sortie sur COM1). Réglages dans <code>DEVENV.INI</code>. La solution d'exemple <code>C:\VITRINE\DEMO.SLN</code> contient trois projets : Bonjour (console C#), Outils (bibliothèque de classes C#) et CppDemo (console C++), et un dossier de solution Documentation. Une solution ou un projet (<code>.SLN</code>, <code>.CSPROJ</code>, <code>.VCXPROJ</code>) s'ouvre aussi par un double clic dans un dossier du bureau, dans l'Explorateur OS2-Zero ou dans North Commander.
+
+Essais dans QEMU : <code>DEVENV /TEST</code> réussit ses 174 essais ; DEMO.SLN ouverte (arbre complet), générée (« Génération : 3 a réussi, 0 a échoué ») et exécutée (Bonjour, puis CppDemo comme projet de démarrage) ; erreurs volontaires dans Program.cs (CS0103) et Main.cpp, double clic jusqu'à la ligne ; dépôt Git créé sur <code>C:\VITRINE</code>, validations, comparaison, historique, nouvelle branche ; nouveaux projets C++ et C# sur D:, rechargés. Limites : pas de débogueur (F5 = Ctrl+F5) ; Zero C# ne produit pas de DLL : une bibliothèque de classes est compilée avec chaque programme qui la référence ; les packages NuGet ne sont pas résolus ; le noyau coupe la ligne de commande d'un programme enfant à 255 caractères : Vitrine Studio écrit des chemins relatifs et passe un fichier de réponse à CSC, mais un projet C++ dont la ligne de CPPC dépasse 240 caractères s'arrête sur « Ligne de commande de CPPC trop longue ».
+
+<img width="640" height="480" alt="Vitrine Studio et Vitrine Studio Code dans le dossier Developer Kit" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVKIT_VITRINE.png" />
+<img width="640" height="480" alt="Vitrine Studio : solution DEMO ouverte, sortie de la génération" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVENV.png" />
+<img width="640" height="480" alt="Vitrine Studio : fenêtre de démarrage" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVENV_DEMARRAGE.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVENV_EXPLORATEUR.png" width="400" alt="Explorateur de solutions : Dépendances, Projets"><br><i>Explorateur de solutions : Dépendances, Projets</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVENV_GENERER.png" width="400" alt="Sortie de Ctrl+Maj+B : 3 projets générés"><br><i>Sortie de Ctrl+Maj+B : 3 projets générés</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVENV_ERREURS.png" width="400" alt="Liste d'erreurs : CS0103, double clic jusqu'à la ligne 26"><br><i>Liste d'erreurs : CS0103, double clic jusqu'à la ligne 26</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVENV_EXECUTION.png" width="400" alt="Bonjour.exe exécuté dans une session OS/2"><br><i>Bonjour.exe exécuté dans une session OS/2</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVENV_GIT.png" width="400" alt="Modifications Git : PROGRAM.CS modifié"><br><i>Modifications Git : PROGRAM.CS modifié</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVENV_DIFF.png" width="400" alt="Comparaison avec la version non modifiée"><br><i>Comparaison avec la version non modifiée</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVENV_HISTORIQUE.png" width="400" alt="Historique Git de la solution"><br><i>Historique Git de la solution</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVENV_NOUVEAU.png" width="400" alt="Créer un projet"><br><i>Créer un projet</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVENV_APROPOS.png" width="400" alt="À propos de Vitrine Studio"><br><i>À propos de Vitrine Studio</i></td>
+	</tr>
+</table>
+
+## Vitrine Studio Code (APPS/CODE.PAS)
+
+Le dossier <b>Developer Kit</b> contient aussi <b>Vitrine Studio Code</b> (CODE.EXE, source [APPS/CODE.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/CODE.PAS), un seul fichier ; icône d'une feuille de code et d'une plaque bleue portant des accolades), un éditeur de code dans l'esprit de Visual Studio Code, avec les menus et l'apparence d'OS/2 Warp, et la même ligne de commande que <code>code</code> : <code>CODE .</code> ouvre le dossier courant.
+
+<ul>
+<li><b>Barre d'activité</b> et barre latérale : <b>Explorateur</b> (éditeurs ouverts, arbre du dossier ou de l'espace de travail à plusieurs racines, lettres et couleurs Git, <code>files.exclude</code>, menu contextuel, structure du fichier), <b>Rechercher</b> (casse, mot entier, expression régulière, fichiers à inclure ou exclure, Remplacer tout), <b>Contrôle de code source</b> (message et Ctrl+Entrée, indexer, retirer, abandonner, pull, push, fetch, sync, branches, stash, log ; Initialiser le dépôt, Cloner un dépôt), <b>Exécuter et déboguer</b> (launch.json, tasks.json) et <b>Extensions</b> (14 extensions intégrées).</li>
+<li><b>Éditeur</b> : onglets, deux groupes côte à côte, onglet d'aperçu, fil d'Ariane, pliage, guides de retrait, accolades assorties, zoom, retour à la ligne (Alt+Z), Rechercher / Remplacer ; coloration de plus de vingt langages (Pascal, C, C++, C#, JavaScript, Python, JSON, Markdown, HTML, CSS, Ada, Modula-2, Oberon, Fortran, COBOL, BASIC, REXX, CMD...) ; Ctrl+D, Ctrl+/, Alt+Haut/Bas, Ctrl+Maj+K ; fichiers UTF-8 ou page 850, CRLF ou LF ; enregistrement automatique.</li>
+<li><b>Palette des commandes</b> (Ctrl+Maj+P ou F1, 156 commandes, recherche floue) et ouverture rapide (Ctrl+P : fichiers, <code>:</code> ligne, <code>@</code> symboles, <code>&gt;</code> commandes).</li>
+<li><b>Panneau</b> : PROBLÈMES (clic jusqu'à la ligne, F8), SORTIE et <b>TERMINAL</b> (vrai CMD.EXE, couleurs ANSI, plusieurs terminaux).</li>
+<li><b>Exécuter</b> (Ctrl+F5, F5) avec les outils d'OS2-Zero selon l'extension : OS2PC (.PAS), CSC (.CS), CPPC (.C, .CPP), MODULA2C, ADAC, OBERONC, F77C, COBOLC, PYTHON3 (.PY), NODE (.JS), QBASIC ou GWBASIC (.BAS), PMREXX (.REX), CMD (.CMD, .BAT) ; les messages du compilateur vont dans PROBLÈMES, puis le programme s'exécute dans une session OS/2 en fenêtre. Tâches de <code>tasks.json</code> (Ctrl+Maj+B) et configurations de <code>launch.json</code> (avec preLaunchTask).</li>
+<li><b>Paramètres</b> utilisateur et de l'espace de travail (JSON avec commentaires), boîte Paramètres en six catégories ; espaces de travail <code>.code-workspace</code> ; comparaison (<code>code -d</code>) et fusion à trois voies (<code>code -m</code>).</li>
+</ul>
+
+Ligne de commande (comme <code>code</code>) : <code>CODE .</code>, <code>CODE dossier</code>, <code>CODE fichier</code>, <code>-g fichier:ligne:col</code>, <code>-d a b</code>, <code>-m a b base résultat</code>, <code>-a</code>, <code>-n</code>, <code>-r</code>, <code>-w</code>, <code>--locale fr|en</code>, <code>-h</code>, <code>-v</code>, <code>-s</code>, <code>--list-extensions</code>, <code>-</code> (lit l'entrée standard : <code>DIR | CODE -</code>), et les options OS/2 <code>/? /H /V /W /N /R /D /M /G /A /S</code> ; <code>CODE /TEST</code> fait 199 essais internes (sortie sur COM1). Lancé depuis une fenêtre de commandes, CODE se détache et rend l'invite tout de suite (sauf <code>-w</code>) ; une fenêtre déjà ouverte reçoit les fichiers donnés avec <code>-r</code> ou <code>-a</code>. Le projet d'exemple <code>C:\VSCODE</code> contient BONJOUR en Pascal, C#, C++, JavaScript et Python, LISEZMOI.MD et les fichiers TASKS.JSN, LAUNCH.JSN et SETTINGS.JSN (noms 8.3 sur le CD).
+
+Essais dans QEMU : <code>CODE /TEST</code> réussit ses 199 essais ; <code>cd \VSCODE</code> puis <code>code .</code> ; Ctrl+F5 sur BONJOUR.PAS, .CS et .CPP (compilés et exécutés), .PY et .JS (dans le terminal) ; tâche de compilation et F5 avec preLaunchTask ; erreur volontaire dans PROBLÈMES ; dépôt Git initialisé, validé, comparé et branché depuis la vue Contrôle de code source ; recherche dans les fichiers, palette, Paramètres. Limites : pas de débogueur (F5 compile et lance) ; les extensions sont une liste fixe ; le terminal intégré émule 80 colonnes ; les messages d'erreur de Git (stderr) ne sont pas captés ; Ctrl+`, Ctrl+, et Ctrl+/ n'arrivent pas jusqu'au programme (on passe par le menu Terminal, par Fichier → Préférences → Paramètres, et Ctrl+K Ctrl+C commente).
+
+<img width="640" height="480" alt="Vitrine Studio Code : C:\VSCODE ouvert, terminal et Git" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE.png" />
+<img width="640" height="480" alt="Vitrine Studio Code : page de bienvenue" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_BIENVENUE.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_PALETTE.png" width="400" alt="Palette des commandes (Ctrl+Maj+P)"><br><i>Palette des commandes (Ctrl+Maj+P)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_RAPIDE.png" width="400" alt="Ouverture rapide (Ctrl+P)"><br><i>Ouverture rapide (Ctrl+P)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_RECHERCHE.png" width="400" alt="Rechercher dans les fichiers"><br><i>Rechercher dans les fichiers</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_GIT.png" width="400" alt="Contrôle de code source"><br><i>Contrôle de code source</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_DIFF.png" width="400" alt="Comparaison côte à côte"><br><i>Comparaison côte à côte</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_TERMINAL.png" width="400" alt="Terminal intégré (CMD.EXE)"><br><i>Terminal intégré (CMD.EXE)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_PROBLEMES.png" width="400" alt="PROBLÈMES : erreurs de compilation"><br><i>PROBLÈMES : erreurs de compilation</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_PARAMETRES.png" width="400" alt="Paramètres"><br><i>Paramètres</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_AIDE.png" width="400" alt="Aide"><br><i>Aide</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_APROPOS.png" width="400" alt="À propos de Vitrine Studio Code"><br><i>À propos de Vitrine Studio Code</i></td>
+	</tr>
+</table>
+
+## Logo (APPS/LOGO.PAS)
+
+Le dossier <b>Developer Kit</b> contient aussi <b>Logo</b> (LOGO.EXE, source [APPS/LOGO.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/LOGO.PAS), un seul fichier ; icône d'une feuille blanche avec un carré rouge et une tortue verte) : le langage Logo et sa tortue graphique, porté pour le Presentation Manager à partir de LOGO.PAS du dépôt DEV-COOLS, avec les menus et l'apparence d'OS/2 Warp 3.
+
+<ul>
+<li><b>Fenêtre</b> : en haut à gauche l'éditeur du programme (coloration : primitives en bleu, POUR/FIN et procédures en rouge foncé, <code>:variables</code> en cyan, nombres en rose, commentaires en vert ; ligne en erreur sur fond jaune) ; en haut à droite la zone de dessin de la tortue (origine au centre, 16 couleurs du VGA, grille facultative, coordonnées sous la souris) ; dessous la sortie (ECRIS, erreurs en rouge avec la ligne : double clic pour y aller), la ligne de commande <code>?</code> (Entrée exécute, flèches : historique) et les boutons Exécuter, Arrêter, Effacer ; enfin la barre d'état (position, cap, crayon, ligne et colonne).</li>
+<li><b>Menus</b> : Fichier (Nouveau, Ouvrir, Enregistrer, Enregistrer sous, Charger un dessin, Enregistrer le dessin en BMP, Quitter), Édition (Annuler, Couper, Copier, Coller, Effacer, Tout sélectionner), Exécuter (programme F5, ligne F8, Arrêter Échap, Effacer le dessin ou la sortie, Liste des procédures, Réinitialiser), Tortue (vitesse, montrer la tortue, grille, origine, couleurs du crayon et du fond, disposition), Exemples, Aide (Primitives F1, Utilisation, À propos).</li>
+<li><b>Langage</b> : Logo classique en français et en anglais (AVANCE/AV/FD, RECULE, DROITE/TD, GAUCHE/TG, ORIGINE, FIXEXY, FIXECAP, LC/BC, GOMME, VE, CERCLE, ARC, REMPLIS, ETIQUETTE...) ; procédures <code>POUR nom :a ... FIN</code> (TO ... END) avec récursivité, LOCALE, RETOURNE et STOP ; REPETE (et COMPTEUR), TOUJOURS, SI / SISINON, TANTQUE, EXECUTE ; DONNE, CHOSE ; calcul (SOMME, RACINE, SIN, COS, HASARD...) ; mots et listes (PREMIER, SAUFPREMIER, PHRASE, MOT...) ; fichiers (CHARGE, SAUVE, BSAVE/BLOAD en BMP) ; ECRIS, LIS. Tous les mots de LOGO.PAS d'origine sont gardés, avec le même sens (<code>FOR I = 1 TO 10 DO ... OD</code>, <code>X = valeur</code>, PRINT, SETPOS...) et ses défauts sont corrigés (RECULE dessinait en noir, TOURNE-GAUCHE tournait à droite, FOR ignorait la valeur de départ, priorités des opérateurs).</li>
+<li><b>Exécution sans gel du bureau</b> : le programme Logo tourne dans un fil séparé qui cède le processeur régulièrement ; le bouton Arrêter (ou Échap) interrompt une boucle infinie ; une récursivité trop profonde ou une division par zéro donnent un message d'erreur, pas un plantage.</li>
+<li><b>Exemples</b> (menu Exemples, fichiers <code>C:\LOGO\*.LGO</code>) : Carré, Polygones, Étoiles, Spirale, Fleur, Maison, Flocon de von Koch, Arbre récursif, Cercles et couleurs, Triangle de Sierpinski, Fonctions et listes, Commandes de LOGO.PAS (original). Lancé sans fichier, Logo se place dans <code>C:\LOGO</code>.</li>
+<li><b>Fichiers .LGO</b> : un double clic (ou Entrée) sur un <code>.LGO</code> dans un dossier de lecteur du bureau, dans l'Explorateur OS2-Zero (type « Programme Logo ») ou dans North Commander ouvre Logo et exécute le programme.</li>
+</ul>
+
+Ligne de commande : <code>LOGO [fichier.LGO]</code> (ouvre et exécute), <code>LOGO /E fichier.LGO</code> (ouvre sans exécuter), <code>LOGO /TEST fichier.LGO</code> (exécute sans fenêtre ; sortie, erreurs et résumé du dessin sur COM1), <code>LOGO /?</code>.
+
+Essayé dans OS2-Zero (QEMU) : l'objet Logo du Developer Kit ; l'instruction <code>FCC 4 REPETE 36 [REPETE 4 [AV 80 TD 90] TD 10]</code> tapée dans la ligne de commande ; le menu Exemples (Flocon de von Koch, Fleur) exécuté par F5 ; Aide → Primitives ; une faute de frappe signalée avec sa ligne ; ARBRE.LGO ouvert par Entrée dans le dossier <code>C:\LOGO</code> du lecteur C.
+
+<img width="640" height="480" alt="Logo : FLEUR.LGO exécuté" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LOGO.png" />
+<img width="640" height="480" alt="Logo : flocon de von Koch" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LOGO_KOCH.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVKIT_LOGO.png" width="400" alt="L'objet Logo dans le dossier Developer Kit"><br><i>L'objet Logo dans le dossier Developer Kit</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LOGO_DOSSIER.png" width="400" alt="Les exemples .LGO dans C:\LOGO"><br><i>Les exemples .LGO dans C:\LOGO</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LOGO_PRIMITIVES.png" width="400" alt="Aide : primitives"><br><i>Aide → Primitives</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LOGO_ERREUR.png" width="400" alt="Erreur signalée avec sa ligne"><br><i>Erreur signalée avec sa ligne</i></td>
+	</tr>
+</table>
+
+<b>Corrigé (nom de l'objet).</b> Le nom de l'objet Logo du Developer Kit reste « Logo » dans toutes les langues du bureau : la traduction du mot « Logo » de l'onglet du bureau (Logotyp, Логотип...) ne lui est plus appliquée. La table des textes traduits du bureau (TOOLS/MKSHELTX.PY), qui n'avait pas été régénérée en entier à cause de ce mot en double, l'est de nouveau.

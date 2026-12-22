@@ -127,5 +127,15 @@ Le document des commandes, CMDREF.INF, est construit ainsi.
 :xmp.
 IPFC CMDREF.IPF CMDREF.INF
 :exmp.
+:p.:hp7.Images:ehp7.
+:p.La balise :hp2.&colon.artwork:ehp2. place une image BMP (1, 4 ou 8
+bits par point, non compress&ea.e) dans le texte &colon.
+:xmp.
+&colon.artwork name='BUREAU/LAUNCHPD.BMP' align=center.
+:exmp.
+:p.align=left, center ou right choisit la place de l'image&semi. une
+image plus large que la fen&ec.tre est r&ea.duite. IPFC range l'image dans
+le document, qui se suffit &ag. lui-m&ec.me. L'Aide du bureau (BUREAU.INF)
+est illustr&ea.e ainsi.
 :p.Voir aussi :link reftype=hd refid=LANCER.Lancer VIEW:elink..
 :euserdoc.

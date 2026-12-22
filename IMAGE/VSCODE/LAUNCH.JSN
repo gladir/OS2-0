@@ -1,0 +1,16 @@
+{
+    // Configurations de lancement (equivalent de .vscode/launch.json)
+    // Executer -> Demarrer le debogage (F5) : la tache preLaunchTask puis le programme
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Lancer BONJOUR.EXE",
+            "type": "os2zero",
+            "request": "launch",
+            "program": "${workspaceFolder}\\BONJOUR.EXE",
+            "args": ["un", "deux"],
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "Compiler BONJOUR.PAS"
+        }
+    ]
+}

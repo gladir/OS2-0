@@ -122,6 +122,10 @@ Var
   PoolUse : Array[0..MAXS * MAXPOOL - 1] Of Byte;
   IsnGen, AccGen, LastGc, LastTmr : LongInt;
   InPoll : Boolean;
+  { NetPoll inscrite aupres du noyau (KrnTaskCtl 150) : les trames sont lues
+    pendant les attentes du systeme, meme sans programme reseau (RST d'un
+    port ferme, reponses ARP) }
+  PollHooked : Boolean;
   { boucle locale (127.x.x.x et notre propre adresse) : paquets IP en file,
     relus par NetPoll comme s'ils arrivaient de la carte }
   LbBuf : Array[0..LBCAP - 1] Of Byte;
@@ -1009,6 +1013,11 @@ Begin
     Else Ready := -1;
   End;
   NetReady := Ready = 1;
+  If (Ready = 1) And (DrvFn <> 0) And Not PollHooked Then
+  Begin
+    PollHooked := True;
+    Dummy := KTaskCtl(150, LongInt(@NetPoll), 0, 0);
+  End;
 End;
 
 { ==================================================================== }
@@ -2603,6 +2612,7 @@ BEGIN
   MyIp := 0; Mask := 0; Gw := 0; Dns := 0; Lease := 0; Dns2 := 0; IfOff := 0;
   IpId := 1; NextPort := 1100; Errno := 0; ArpNext := 0; RxPkts := 0; TxPkts := 0; RxBytes := 0; TxBytes := 0; AbortGen := 0;
   IsnGen := 0; AccGen := 0; LastGc := 0; LastTmr := 0; InPoll := False;
+  PollHooked := False;
   For InitK := 0 To MAXS - 1 Do
   Begin
     SType[InitK] := 0; SBuf[InitK] := 0; SSys[InitK] := False; STx[InitK] := 0; STxCap[InitK] := 0;

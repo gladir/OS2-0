@@ -2320,6 +2320,60 @@ PING www.gladir.com 10
 :exmp.
 :p.Tapez :hp2.PING (sans param&eg.tre):ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_HOST.HOST:elink., :link reftype=hd refid=C_IPCONFIG.IPCONFIG:elink..
+:h2 res=251 id=C_CSCRIPT.CSCRIPT
+:i1.CSCRIPT
+:i1.VBScript
+:p.:hp2.CSCRIPT:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+CSCRIPT [options] script.vbs [arguments]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.//B:ehp2.
+:pd.mode lot : pas de messages d'erreur ni de questions
+:pt.:hp2.//Nologo:ehp2.
+:pd.n'affiche pas la banni&eg.re
+:pt.:hp2.//T&colon.n:ehp2.
+:pd.d&ea.lai maximal d'ex&ea.cution en secondes
+:pt.:hp2.arguments:ehp2.
+:pd.transmis au script (WScript.Arguments.Count et WScript.Arguments(n))
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.H&oc.te de script VBScript en mode console, compatible Windows Script Host 5.812 (portage de la commande CSCRIPT de DEV-COOLS) : Dim, ReDim, If, Select Case, For, For Each, Do, While, Sub, Function, On Error Resume Next, 67 fonctions et les objets WScript et Err.
+:p.Code de sortie : celui de WScript.Quit, 1 en cas d'erreur ou de fichier introuvable.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+CD C&colon.\CSCRIPT
+CSCRIPT //Nologo 14SELECT.VBS
+CSCRIPT 12ARGS.VBS un deux
+:exmp.
+:p.Tapez :hp2.CSCRIPT //?:ehp2. pour l'aide compl&eg.te.
+:h2 res=250 id=C_PSCRIPT.PSCRIPT
+:i1.PSCRIPT
+:i1.PascalScript
+:p.:hp2.PSCRIPT:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+PSCRIPT script.psc [arguments]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.script.psc:ehp2.
+:pd.fichier PascalScript &ag. ex&ea.cuter
+:pt.:hp2.arguments:ehp2.
+:pd.transmis au script (WScript.Arguments.Count et WScript.Arguments.Item(n))
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Interpr&eg.te un script PascalScript en mode console (portage de la commande PSCRIPT de DEV-COOLS). Une instruction par ligne : affectation, If/Then/Else, For/To/DownTo, While, Repeat/Until, Case/Of, Try/Except, Exit, proc&ea.dures et fonctions (Var, Const, Result).
+:p.Fonctions int&ea.gr&ea.es : IntToStr, FloatToStr, VarToStr, Length, Low, High, UpperCase, LowerCase, Copy, Pos, SetLength, Write, WriteLn et l'objet WScript (Echo, Arguments, ScriptName, FullName). Code de sortie 1 si le fichier est introuvable ou en cas d'erreur d'ex&ea.cution.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+CD C&colon.\PSCRIPT
+PSCRIPT 08FONCT.PSC
+PSCRIPT 10ARGS.PSC un deux
+:exmp.
+:p.Tapez :hp2.PSCRIPT /?:ehp2. pour l'aide compl&eg.te.
 :h2 res=196 id=C_PYTHON3.PYTHON3
 :i1.PYTHON3
 :i1.Python
@@ -2409,6 +2463,53 @@ RESTORE unit&ea._source&colon. [unit&ea._cible&colon.][chemin]nomfich [/S] [/P] 
 :p.:hp7.Description:ehp7.
 :p.R&ea.tablit des fichiers sauvegard&ea.s par BACKUP.
 :p.Voir aussi : :link reftype=hd refid=C_BACKUP.BACKUP:elink..
+:h2 res=252 id=C_RUSTC.RUSTC
+:i1.RUSTC
+:i1.Rust
+:i1.compilateur Rust
+:p.:hp2.RUSTC:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+RUSTC [options] fichier.rs
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2./T&colon.OS2:ehp2.
+:pd.ex&ea.cutable LX 32 bits pour OS/2 et OS2-Zero (d&ea.faut)
+:pt.:hp2./T&colon.WIN:ehp2.
+:pd.ex&ea.cutable PE 32 bits pour Windows (console) et OS2-Zero
+:pt.:hp2./T&colon.DOS:ehp2.
+:pd.ex&ea.cutable MZ 8086 pour MS-DOS
+:pt.:hp2./O&colon.fichier, -o fichier:ehp2.
+:pd.nom de l'ex&ea.cutable
+:pt.:hp2./D&colon.NOM, --cfg NOM:ehp2.
+:pd.activer une condition cfg
+:pt.:hp2.--edition 2015|2018|2021:ehp2.
+:pd.&ea.dition du langage (2021 par d&ea.faut)
+:pt.:hp2.-O:ehp2.
+:pd.optimiser
+:pt.:hp2./SYNTAX:ehp2.
+:pd.analyse et v&ea.rifications seulement, sans ex&ea.cutable
+:pt.:hp2./NOWARN, -A warnings:ehp2.
+:pd.sans avertissements
+:pt.:hp2./NOCHECKS:ehp2.
+:pd.sans contr&oc.les &ag. l'ex&ea.cution (d&ea.bordements, indices)
+:pt.:hp2.--version, -V:ehp2.
+:pd.version du compilateur
+:pt.:hp2./V, /TIME:ehp2.
+:pd.d&ea.tails des &ea.tapes, dur&ea.e de chaque &ea.tape
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur Rust (&ea.dition 2021) pour OS/2, Windows et DOS &colon. propri&ea.t&ea. et emprunts (erreurs E0382, E0502, E0384...), traits et g&ea.n&ea.riques, enum et match, it&ea.rateurs et fermetures, Vec, String, HashMap, Option et Result, modules (mod nom; lu dans nom.rs). La biblioth&eg.que std de base est int&ea.gr&ea.e ; pas de crates externes. Un programme qui panique se termine avec le code 101. Exemples dans C&colon.\RUST.
+:p.:hp7.Code de sortie:ehp7.
+:p.0 compilation r&ea.ussie, 1 erreurs de compilation, 2 ligne de commande ou fichier introuvable.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+RUSTC BONJOUR.RS
+RUSTC /T&colon.WIN -o COLLECT.EXE COLLECT.RS
+:exmp.
+:p.Tapez :hp2.RUSTC /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_CPPC.CPPC:elink., :link reftype=hd refid=C_CSC.CSC:elink..
 :h2 res=200 id=C_SETVER.SETVER
 :i1.SETVER
 :p.:hp2.SETVER:ehp2. (commande externe)

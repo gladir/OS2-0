@@ -896,6 +896,17 @@ Begin
     Else If (X = 'PRG') Or (X = 'APP') Or (X = 'TOS') Or (X = 'TTP') Then
       TypeName := L('Programme Atari ST', 'Atari ST Program', 'Atari-ST-Programm', 'Programma Atari ST',
                     'Programa de Atari ST')
+    Else If (X = 'MPP') Or (X = 'MPT') Or (X = 'MPX') Then
+      TypeName := L('Projet (Davidson Project)', 'Project (Davidson Project)', 'Projekt (Davidson Project)',
+                    'Progetto (Davidson Project)', 'Proyecto (Davidson Project)')
+    Else If X = 'LGO' Then
+      TypeName := L('Programme Logo', 'Logo Program', 'Logo-Programm', 'Programma Logo', 'Programa Logo')
+    Else If X = 'MDB' Then
+      TypeName := L('Base de donn'#130'es (Acc'#138's)', 'Database (Acces)', 'Datenbank (Acces)',
+                    'Database (Acces)', 'Base de datos (Acces)')
+    Else If (X = 'SLN') Or (X = 'CSPROJ') Or (X = 'VCXPROJ') Or (X = 'CSP') Or (X = 'VCX') Then
+      TypeName := L('Solution (Vitrine Studio)', 'Solution (Vitrine Studio)', 'Projektmappe (Vitrine Studio)',
+                    'Soluzione (Vitrine Studio)', 'Soluci'#162'n (Vitrine Studio)')
     Else If X = 'HNK' Then
       TypeName := L('Programme Amiga', 'Amiga Program', 'Amiga-Programm', 'Programma Amiga', 'Programa de Amiga')
     Else If IsArcExt(X) Then TypeName := L('Archive compress'#130'e', 'Compressed Archive', 'Komprimiertes Archiv',
@@ -2051,6 +2062,27 @@ Begin
       A := AppPath('EXCELSIO.EXE');
       SetDir(CurPath);
     End
+    Else If ((X = 'MPP') Or (X = 'MPT') Or (X = 'MPX')) And (AppPath('DAVIDSON.EXE') <> '') Then
+    Begin
+      { projet (Microsoft Project .MPP/.MPT, Project Exchange .MPX) : Davidson
+        Project (ses boites Ouvrir et Enregistrer montrent ce dossier) }
+      A := AppPath('DAVIDSON.EXE');
+      SetDir(CurPath);
+    End
+    Else If (X = 'MDB') And (AppPath('ACCES.EXE') <> '') Then
+    Begin
+      { base de donnees : Acces (ses boites Ouvrir et Enregistrer montrent
+        ce dossier) }
+      A := AppPath('ACCES.EXE');
+      SetDir(CurPath);
+    End
+    Else If ((X = 'SLN') Or (X = 'CSPROJ') Or (X = 'VCXPROJ') Or (X = 'CSP') Or (X = 'VCX')) And
+            (AppPath('DEVENV.EXE') <> '') Then
+    Begin
+      { solution ou projet de Visual Studio : Vitrine Studio }
+      A := AppPath('DEVENV.EXE');
+      SetDir(CurPath);
+    End
     { texte (.TXT) : le Bloc-notes (onglets : le fichier s'ajoute a la
       fenetre deja ouverte) ; Pascal Developer s'il est absent }
     Else If (X = 'TXT') And (AppPath('NOTEPAD.EXE') <> '') Then A := AppPath('NOTEPAD.EXE')
@@ -2076,6 +2108,11 @@ Begin
     Else If ((X = 'CPP') Or (X = 'CXX') Or (X = 'CC') Or (X = 'C') Or (X = 'HPP') Or
              (X = 'HXX') Or (X = 'HH') Or (X = 'H') Or (X = 'CPJ')) And
             (AppPath('CPPDEV.EXE') <> '') Then A := AppPath('CPPDEV.EXE')
+    { source ou projet Rust : Rust Developer (EDI de RUSTC) }
+    Else If ((X = 'RS') Or (X = 'RSP')) And
+            (AppPath('RUSTDEV.EXE') <> '') Then A := AppPath('RUSTDEV.EXE')
+    { programme Logo : Logo (interpreteur a tortue de DEV-COOLS) }
+    Else If (X = 'LGO') And (AppPath('LOGO.EXE') <> '') Then A := AppPath('LOGO.EXE')
     { programme de l'Atari ST : l'emulateur Atari ST en fenetre ouvre le
       bureau GEM puis lance le programme }
     Else If (X = 'PRG') Or (X = 'APP') Or (X = 'TOS') Or (X = 'TTP') Then A := AppPath('ATARIST.EXE')

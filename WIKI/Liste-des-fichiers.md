@@ -135,6 +135,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Émulateur NES (dossier Système OS2-Zero du bureau) : portage pour Presentation Manager du NES.PAS de DEV-COOLS ; 6502, PPU, APU, mappers 0, 1, 2, 3, 4, 7, 11, 34, 66 et 71, sauvegardes rapides, manette de jeu et son, menus d'OS/2 ; ROM de démonstration originale <code>C:\NES\OS2DEMO.NES</code> (IMAGE/NES) ; <code>/TEST</code> sur COM1.</td>
 		</tr>
 		<tr>
+			<td><b>CSCRIPT.PAS</b></td>
+			<td>Commande CSCRIPT : hôte de script VBScript en mode console (compatible Windows Script Host 5.812 : scripts .VBS, objets WScript et Err), porté de DEV-COOLS ; exemples IMAGE/CSCRIPT (C:\CSCRIPT).</td>
+		</tr>
+		<tr>
+			<td><b>PSCRIPT.PAS</b></td>
+			<td>Commande PSCRIPT : interpréteur de PascalScript en mode console (scripts .PSC, objet WScript), porté de DEV-COOLS ; exemples IMAGE/PSCRIPT (C:\PSCRIPT).</td>
+		</tr>
+		<tr>
 			<td><b>PS1.PAS</b></td>
 			<td>Émulateur PS1 (dossier Système OS2-Zero du bureau, nouveau) : console PlayStation ; R3000A, GTE, GPU, SPU, CD-ROM (XA, CD audio), MDEC, manettes et cartes mémoire, BIOS simulé en Pascal ou BIOS de l'utilisateur, images .CUE/.BIN/.ISO, lecteur de CD-ROM, EXE PS-X, sauvegardes rapides, menus d'OS/2 ; démonstration originale <code>C:\PS1\OS2DEMO.EXE</code> et <code>.ISO</code> (IMAGE/PS1) ; <code>/TEST</code> sur COM1. Se compile aussi avec Free Pascal (banc d'essai sous Linux).</td>
 		</tr>
@@ -436,7 +444,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>PASDEV.PAS</b></td>
-			<td>Pascal Developer : environnement de développement intégré Pascal de Presentation Manager (dossier Developer Kit du bureau), dans l'esprit de Borland Pascal mais avec l'apparence d'OS/2 : fenêtres d'édition MDI à coloration syntaxique, compilation par OS2PC.EXE, exécution, boîte Information.</td>
+			<td>Pascal Developer : environnement de développement intégré Pascal de Presentation Manager (dossier Developer Kit du bureau), dans l'esprit de Borland Pascal mais avec l'apparence d'OS/2 : fenêtres d'édition MDI à coloration syntaxique, compilation par OS2PC.EXE, exécution, boîte Information. Menu Aide : Index, Sommaire, Aide sur le mot (Ctrl+F1) et Mots réservés ouvrent la référence du langage (PASCAL.INF) dans VIEW.</td>
 		</tr>
 		<tr>
 			<td><b>PATCH.PAS</b></td>
@@ -543,6 +551,26 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>C++ Developer (dossier Developer Kit du bureau) : EDI multifenêtre du C++ (coloration, retrait automatique, classes et fonctions, aller à la déclaration, en-têtes, .CPP créé depuis l'en-tête, préprocesseur, projets .CPJ, modèles, exemples) aux menus d'OS/2, qui appelle CPPC.EXE sans bloquer le bureau.</td>
 		</tr>
 		<tr>
+			<td><b>RUSTC.PAS</b></td>
+			<td>RUSTC (commande RUSTC, dossier Developer Kit) : compilateur Rust (édition 2021) écrit en un seul fichier Pascal, compilé par OS2PC, d'après les essais Rust du dépôt DEV-COOLS : vérificateur d'emprunts, traits et génériques, bibliothèque std de base intégrée ; exécutables LX (OS/2), PE (Windows) et MZ (DOS). Exemples IMAGE/RUST (C:\RUST).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/RUSTDEV.PAS</b></td>
+			<td>Rust Developer (dossier Developer Kit du bureau) : EDI multifenêtre du Rust (coloration, retrait automatique, structure du fichier, aller à la définition, modules, projets Cargo.toml et .RSP, modèles, exemples) aux menus d'OS/2, qui appelle RUSTC.EXE sans bloquer le bureau.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/DEVENV.PAS</b></td>
+			<td>Vitrine Studio (dossier Developer Kit du bureau) : environnement de développement dans l'esprit de Visual Studio 2022, aux menus d'OS/2 : vraies solutions .SLN et projets .CSPROJ / .VCXPROJ, Explorateur de solutions, éditeur à onglets, Liste d'erreurs, génération par Zero C# (CSC.EXE) et CPPC.EXE sans bloquer le bureau, Git par GIT.EXE. Solution d'exemple IMAGE/VITRINE (C:\VITRINE).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/CODE.PAS</b></td>
+			<td>Vitrine Studio Code (dossier Developer Kit du bureau) : éditeur de code dans l'esprit de Visual Studio Code, aux menus d'OS/2 : Explorateur, Rechercher, Contrôle de code source (GIT.EXE), Exécuter (tasks.json, launch.json, compilateurs d'OS2-Zero), terminal intégré, palette des commandes ; même ligne de commande que <code>code</code> (<code>CODE .</code>). Projet d'exemple IMAGE/VSCODE (C:\VSCODE).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/LOGO.PAS</b></td>
+			<td>Logo (dossier Developer Kit du bureau) : langage Logo et tortue graphique, porté de LOGO.PAS du dépôt DEV-COOLS, aux menus d'OS/2 : éditeur coloré, zone de dessin, ligne de commande, procédures, récursivité, primitives en français et en anglais ; fichiers .LGO ; exemples IMAGE/LOGO (C:\LOGO). Voir <a href="Programmes-Developer-Kit#logo-appslogopas">Logo</a>.</td>
+		</tr>
+		<tr>
 			<td><b>NODE.PAS</b></td>
 			<td>Zero Node.js (commande NODE, dossier Developer Kit) : clone de la commande node, écrit en un seul fichier Pascal (environ 40 600 lignes) : moteur JavaScript ES2023 (lexeur, analyseur, bytecode, machine virtuelle à pile, ramasse-miettes) et environnement de Node.js v22 (boucle d'événements, CommonJS et modules ES, node_modules, modules de Node écrits en JavaScript et rangés en constantes dans le source, REPL, node:test) ; se compile aussi avec Free Pascal pour la comparaison avec le vrai Node sous Linux.</td>
 		</tr>
@@ -592,7 +620,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/ATARIST.PAS</b></td>
-			<td>Atari ST (dossier Système OS2-Zero, objets « Fenêtre Atari ST » et « Atari ST plein écran ») : émulateur du 68000 et de l'électronique du ST (Shifter, MFP, IKBD, YM2149) ; TOS, GEM (AES, VDI, bureau en français) et OSS Personal Pascal (compilateur d'OSSPAS.PAS de DEV-COOLS) réécrits en Pascal, sans ROM d'Atari. Programmes du ST en Personal Pascal (sources et binaires) dans <code>C:\ATARIST</code>, le disque C: du ST.</td>
+			<td>Atari ST (dossier Système OS2-Zero, objets « Fenêtre Atari ST » et « Atari ST plein écran ») : émulateur du 68000 et de l'électronique du ST (Shifter, MFP, IKBD, YM2149) ; TOS, GEM (AES, VDI, bureau en français) et OSS Personal Pascal (compilateur d'OSSPAS.PAS de DEV-COOLS) réécrits en Pascal, sans ROM d'Atari. Programmes du ST en Personal Pascal (sources et binaires) dans <code>C:\ATARIST</code>, le disque C: du ST. ST BASIC intégré (interpréteur de STBASIC.PAS de DEV-COOLS, icône « ST BASIC » du bureau GEM, <code>C:\BASIC.PRG</code>, service 401 du TRAP #6) avec ses exemples <code>.BAS</code> dans <code>C:\ATARIST</code>.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/AMIGA.PAS</b></td>
@@ -629,6 +657,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>APPS/DAVIDSON.PAS</b></td>
 			<td>Davidson Project (dossier Productivité du bureau) : gestion de projets portée de PROJECT.PAS du dépôt OFFICE-0 (Gantt, réseau PERT, ressources, utilisation, calendrier, nivellement, rapports, mesures COSMIC et IFPUG ; fichiers .MPP, .MPX, .XML, .CSV, .COS) avec la barre de menus, les boîtes de dialogue, les boîtes de fichiers et le presse-papiers de PM. Projets d'exemple IMAGE/DAVIDSON (C:\DAVIDSON).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/ACCES.PAS</b></td>
+			<td>Accès (dossier Productivité du bureau) : gestionnaire de bases de données porté de ACCESS.PAS du dépôt OFFICE-0 (fenêtre Base de données, feuille de données, mode Création, requêtes SQL, formulaires, états, relations ; fichiers .MDB, .SQL et .CSV) avec la barre de menus, les boîtes de dialogue, les boîtes de fichiers et le presse-papiers de PM. Bases d'exemple IMAGE/ACCES (C:\ACCES).</td>
 		</tr>
 		<tr>
 			<td><b>APPS/AGENTIA.PAS</b></td>
@@ -729,6 +761,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>APPS/SSHSRV.PAS</b></td>
 			<td>Serveur SSH (dossier Outils réseau du bureau) : serveur SSH-2 (port 22) toujours chiffré (curve25519-sha256, clé d'hôte ecdsa-sha2-nistp256, aes128-gcm@openssh.com ou aes128-ctr avec hmac-sha2-256, échange de clés strict contre l'attaque Terrapin), compte et mot de passe obligatoires (PBKDF2-HMAC-SHA-256 salé), clés d'accès Ed25519, ECDSA P-256 et RSA (Fichier → <b>Exporter</b> une clé .pem/.ppk pour OpenSSH, PuTTY ou MobaXterm, ou <b>Importer</b> une clé .pem/.ppk/.pub existante), session CMD.EXE ou Bash (Options → Interpréteur de commandes : BASH.EXE -l) dans un pseudo-terminal du noyau (<code>ssh hôte commande</code> : CMD.EXE /C ou BASH.EXE -c), fenêtre de Presentation Manager à menus déroulants (Paramètres, Utilisateurs), paramètres <code>/?</code>, <code>/START</code>, <code>/PORT:n</code> ; démarrage avec OS/2 par une ligne <code>RUN=</code> de CONFIG.SYS. Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/ZEROSMB.PAS</b></td>
+			<td>ZeroSMB (dossier Outils réseau du bureau) : serveur de fichiers SMB2/SMB3 compatible Windows (SMB 2.0.2 à 3.1.1, TCP 445 et 139 en option, SMB1 toujours refusé), NTLMv2 dans SPNEGO seulement, signature exigée (HMAC-SHA256, AES-CMAC), chiffrement AES-128-CCM/GCM, verrouillage après échecs, IPC$ et srvsvc ; aucun partage tant qu'aucun compte n'est créé ; comptes gardés en hachage NT masqué par AES et scellé (ZEROSMB.USR, clé ZEROSMB.KEY créée au premier démarrage) ; partages en lecture seule ou lecture et écriture, droit par compte ; fenêtre de Presentation Manager à menus déroulants (Serveur, Partages, Comptes, Sessions, Options, Aide → Architecture en cinq pages, Vérifier la sécurité avec Corriger) ; paramètres <code>/?</code>, <code>/START</code>, <code>/ADDUSER</code>, <code>/SHARE</code>, <code>/RIGHT</code>, <code>/SET</code>, <code>/AUDIT</code>, <code>/TEST</code> ; démarrage avec OS/2 seulement par une ligne <code>RUN=</code> de CONFIG.SYS (absente par défaut) ; le serveur s'arrête quand on quitte le programme. Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/GAMESRV.PAS</b></td>
@@ -872,7 +908,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/VIEW.PAS</b></td>
-			<td>VIEW (Référence des commandes, dossier Système OS2-Zero) : visualiseur des documents en ligne .INF et des aides .HLP de l'IPF (table des matières, index, recherche, liens, historique) ; <code>VIEW [unité:chemin]nomfich [sujet]</code> ou <code>VIEW /sujet</code> (livres de SET BOOKSHELF). TOOLS/IPFC.PAS compile les sources IMAGE/VIEW/*.IPF en CMDREF.INF et VIEW.INF.</td>
+			<td>VIEW (Référence des commandes, dossier Système OS2-Zero) : visualiseur des documents en ligne .INF et des aides .HLP de l'IPF (table des matières, index, recherche, liens, historique) ; <code>VIEW [unité:chemin]nomfich [sujet]</code> ou <code>VIEW /sujet</code> (livres de SET BOOKSHELF). TOOLS/IPFC.PAS compile les sources IMAGE/VIEW/*.IPF en CMDREF.INF, VIEW.INF, BUREAU.INF (Aide du bureau, ouverte par le bouton ? du LaunchPad et F1, illustrée par les images BMP de IMAGE/VIEW/BUREAU/ : balise :artwork.) et PASCAL.INF (référence du langage Pascal d'OS2-Zero, ouverte par Pascal Developer : mots réservés, unités, procédures et fonctions, types, constantes, directives, erreurs, API d'OS/2). Option <code>/INDEX</code> : le volet de gauche s'ouvre sur l'index.</td>
 		</tr>
 		<tr>
 			<td><b>VMDISK.PAS</b></td>

@@ -1,0 +1,19 @@
+; CARRE.LGO - premier programme Logo : un carre, puis une rosace
+; de carres de toutes les couleurs.
+; F5 (ou Executer -> Executer le programme) lance le programme.
+; Les procedures POUR ... FIN sont connues avant l'execution des
+; autres lignes : on peut ensuite taper CARRE 50 dans la ligne "?".
+
+POUR CARRE :COTE
+  REPETE 4 [AV :COTE TD 90]
+FIN
+
+REINITIALISE       ; tortue, couleurs et dessin de depart
+FTC 2
+FCC 1
+CARRE 100          ; un carre de 100 pas
+FTC 1
+; douze carres tournes de 30 degres, couleur 1 a 12
+REPETE 12 [FCC COMPTEUR CARRE 70 TD 30]
+CT
+ECRIS [Treize carres.]

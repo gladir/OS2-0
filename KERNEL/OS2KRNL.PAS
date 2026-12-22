@@ -458,6 +458,10 @@ Var
     et par processus (PrCpuSer : PID auquel le compte appartient) }
   InHlt            : Boolean;
   IdleTicks, KrnTicks, SysTicks, TmpEip : LongInt;
+  { scrutation du reseau pendant les attentes (KrnTaskCtl 150) : routine
+    NetPoll de TCPIP32.DLL, appelee par Idle au plus toutes les 20 ms }
+  NetHook, NetHookT : LongInt;
+  NetHookBusy      : Boolean;
   PrCpu, PrCpuSer  : Array[0..MaxProcs - 1] Of LongInt;
   FsTmp            : LongInt;
   Tss              : Array[0..31] Of LongInt;            { TSS du processeur (InitTss) }
@@ -1642,10 +1646,30 @@ Begin
   Port[$40] := 11932 Shr 8;
 End;
 
+{ Reseau : les trames recues sont lues meme quand aucun programme n'appelle
+  TCPIP32 (RST d'un port ferme, ARP, ACK) ; la DLL n'attend jamais dans
+  NetPoll (garde InPoll) et le noyau n'y entre pas deux fois }
+Procedure NetIdle;
+Var H : LongInt;
+Begin
+  H := NetHook;
+  If (H = 0) Or NetHookBusy Or (Ticks - NetHookT < 2) Then Exit;
+  NetHookBusy := True;
+  NetHookT := Ticks;
+  asm
+    pushad
+    mov eax,H
+    call eax
+    popad
+  end;
+  NetHookBusy := False;
+End;
+
 { Attente : les autres taches s'executent ; quand toutes attendent depuis
   la derniere interruption, le processeur s'arrete jusqu'a la suivante }
 Procedure Idle;
 Begin
+  If NetHook <> 0 Then NetIdle;
   If NTasks > 1 Then
   Begin
     Inc(IdleStreak);
@@ -1823,6 +1847,18 @@ End;
 Procedure KbdPush(V : LongInt);
 Begin
   KbdPushX(V, KbdState);
+End;
+
+{ mode du clavier (KrnKbdCtl 2) de la session au premier plan : KbdMode
+  est celui de la session de la tache courante (echange par SessSwap) ;
+  une touche qui arrive pendant qu'une tache d'une autre session tourne
+  (Presentation Manager, CMD.EXE...) doit suivre le mode de la session qui
+  la recoit, sinon ses relachements sont perdus (touches qui se repetaient
+  sans fin dans l'Atari ST et l'Amiga plein ecran) }
+Function FgKbdMode : LongInt;
+Begin
+  If (FgSess <> CurSess) And (FgSess >= 0) And (FgSess < MaxSess) Then FgKbdMode := SKbdMode[FgSess]
+  Else FgKbdMode := KbdMode;
 End;
 
 Procedure KbdSetBit(B : LongInt; On : Boolean);
@@ -2443,7 +2479,7 @@ Begin
   If (Sc = 0) Or (KbdState <> Old) Or (Sc = $54) Then
   Begin
     { touche d'etat : signalee seulement en mode de rapport }
-    If (Sc <> 0) And (KbdState <> Old) And (((KbdMode And 1) <> 0) Or KbdMonOn) Then
+    If (Sc <> 0) And (KbdState <> Old) And (((FgKbdMode And 1) <> 0) Or KbdMonOn) Then
     Begin
       If Up <> 0 Then KbdPushX(Sc Shl 8, KbdState Or Ext Or $60000)
       Else KbdPushX(Sc Shl 8, KbdState Or Ext Or $40000);
@@ -2452,7 +2488,7 @@ Begin
   End
   Else If Up <> 0 Then
   Begin
-    If ((KbdMode And 2) <> 0) Or KbdMonOn Then KbdPushX(Sc Shl 8, KbdState Or Ext Or $20000);
+    If ((FgKbdMode And 2) <> 0) Or KbdMonOn Then KbdPushX(Sc Shl 8, KbdState Or Ext Or $20000);
   End
   Else
   Begin
@@ -11098,6 +11134,7 @@ Begin
   GfxScratch := PAlloc(65536);
   CurSess := 0; FgSess := 0; PmSess := -1; Epoch := 0; Switching := 0;
   PendSwitch := -1; NextSess := -1; SwHook := 0;
+  NetHook := 0; NetHookT := 0; NetHookBusy := False;
   PauseMsg := ' Programme termine. Appuyez sur une touche pour revenir au bureau.';
   If NewSessAt(0, 'Noyau', 0) Then
   Begin
@@ -12346,6 +12383,11 @@ Begin
   KrnTaskCtl := 0;
   Case Op Of
     0 : Yield;
+    { TCPIP32 : routine de lecture des trames appelee pendant les attentes }
+    150 : Begin
+            NetHook := P1;
+            NetHookT := Ticks;
+          End;
     1 : If CurProc >= 0 Then
         Begin
           Sz := P3;

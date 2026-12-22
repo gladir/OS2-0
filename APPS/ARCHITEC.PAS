@@ -17,13 +17,14 @@
     Applications  Application DOS, Application OS/2 32 bits, OS/2 1.x (NE),
                   Application Windows 3.x (WIN-OS/2),
                   Programmes compresses (format OS2Z de MKZEXE)
-    Serveur       Pile TCP/IP, Services reseau (WEBSRV, SSHSRV, RDPSRV)
+    Serveur       Pile TCP/IP, Services reseau (WEBSRV, SSHSRV, RDPSRV,
+                  ZEROSMB)
     Jeux          Architecture d'un jeu, Catalogue des jeux, Jeux en ligne
                   (Serveur de jeux GAMESRV et GAMENET.DLL)
     Aide          Legende, A propos
 
-  Les protocoles du Serveur Web, du Serveur SSH et du Serveur Bureau a
-  distance ne sont pas repris ici : chacun les montre dans son menu Aide ->
+  Les protocoles du Serveur Web, du Serveur SSH, du Serveur Bureau a
+  distance et de ZeroSMB ne sont pas repris ici : chacun les montre dans son menu Aide ->
   Architecture.
 
   Chaque schema est une suite de commandes texte (ArCmd, une par ligne dans
@@ -380,7 +381,7 @@ Begin
   ArCmd('Z|4|20|624|88|N|Programmes : PE '#133' 00400000h, appels directs aux DLL (IAT)');
   ArCmd('B|10|38|118|67|B|Bureau PM|PMSHELL.EXE|LAUNCHPD.EXE|OS2.INI, Prf*');
   ArCmd('B|132|38|118|67|P|Applications|Explorateur,|WorDium,Paint|Excelsior...');
-  ArCmd('B|254|38|118|67|M|Serveurs|WEBSRV SSHSRV|RDPSRV GAMESRV|RUN= d'#130'tach'#130's');
+  ArCmd('B|254|38|118|67|M|Serveurs|WEBSRV SSHSRV|RDPSRV GAMESRV|ZEROSMB (RUN=)');
   ArCmd('B|376|38|118|67|G|Jeux (50)|minuterie PM|GpiDrawBits|sons MDM.DLL');
   ArCmd('B|498|38|118|67|O|Texte et DOS|CMD.EXE (PE)|OS/2 1.x (NE)|COMMAND.COM');
   ArCmd('Z|4|114|624|88|T|DLL partag'#130'es (00800000h '#133' 00FFFFFFh) : exports, puis noyau');
@@ -953,26 +954,26 @@ End;
 { 19. Serveur : Services reseau }
 Procedure Vue19;
 Begin
-  ArCmd('H|Serveur : WEBSRV, SSHSRV et RDPSRV vus par le syst'#138'me');
+  ArCmd('H|Serveur : WEBSRV, SSHSRV, RDPSRV et ZeroSMB vus par le syst'#138'me');
   ArCmd('B|6|22|620|67|K|D'#130'marrage');
-  ArCmd('+|CONFIG.SYS RUN= (8 au plus) : programme d'#130'tach'#130' avant PROTSHELL, non attendu|MIGTOOLS : ' +
-    'RUN=WEBSRV /SERVICE, RUN=SSHSRV /START /MIN, RUN=RDPSRV /START|protocoles d'#130'taill'#130's : menu' +
-    ' Aide -> Architecture de chaque serveur');
-  ArCmd('B|6|97|200|301|B|Serveur Web (WEBSRV)');
-  ArCmd('+|console PM (style IIS)|/SERVICE : sans fen'#136'tre,|  processus d'#130'tach'#130'|\SHAREMEM\WEBSRV :| ' +
-    ' '#130'tat, compteurs,|  commandes 1 et 2|1 t'#131'che, select, 48 cnx|16 sites, 8 '#130'coutes|ports 80 ' +
-    'et 443 (TLS)|C:\WWW : CFG, ROOT, LOGS|priorit'#130' temps libre');
-  ArCmd('+|DLL : DOSCALLS, PMWIN,|  PMGPI, TCPIP32|TLS et PSP int'#130'gr'#130's|  (pas de TLS32.DLL)');
-  ArCmd('B|214|97|200|301|O|Serveur SSH (SSHSRV)');
-  ArCmd('+|fen'#136'tre PM + fil serveur|  (DosCreateThread)|/START /PORT:n /MIN|port 22 ; 1 session|att' +
-    'end le bureau|  (KrnSesCtl 10)|pseudo-terminal noyau :|  25 d'#130'marrer, 26 lire,|  27 '#130'crire' +
-    ', 28 arr'#136'ter|  (4 de 16 Ko au plus)|CMD.EXE dans sa session');
-  ArCmd('+|C:\SSHSRV : CFG, USR,|  AUT, KEY, LOG|cryptographie en Pascal');
-  ArCmd('B|422|97|204|301|M|Bureau '#133' distance');
-  ArCmd('+|RDPSRV : fen'#136'tre PM|  + fil serveur|/START /PORT:n /MIN|port 3389|'#130'cran : WinQueryFrame-' +
-    '|  Buffer (PMWIN 1012)|  tuiles 64 x 64|clavier : KrnKbdCtl 5|  (code de balayage)|verrous' +
-    ' : KrnKbdCtl 1|souris : KrnMonIo|  MOUSE$, 0 '#133' 65535');
-  ArCmd('+|C:\RDPSRV : CFG, USR,|  PEM, LOG');
+  ArCmd('+|CONFIG.SYS RUN= (8 au plus) : d'#130'tach'#130' avant PROTSHELL, non attendu|RUN=WEBSRV /SERVICE, ' +
+    'RUN=SSHSRV /START /MIN, RUN=RDPSRV /START|RUN=ZEROSMB /START ; protocoles : Aide -> Architecture de chacun');
+  ArCmd('B|6|97|150|301|B|Web (WEBSRV)');
+  ArCmd('+|console PM (IIS)|/SERVICE : sans|  fen'#136'tre,d'#130'tach'#130'|\SHAREMEM\WEBSRV|  '#130'tat, compteurs|' +
+    '1 t'#131'che, select|48 cnx, 16 sites|ports 80 et 443|C:\WWW : CFG,|  ROOT, LOGS|temps libre|TLS, PSP int'#130'gr'#130's|' +
+    'DLL : DOSCALLS,|  PMWIN, PMGPI,|  TCPIP32');
+  ArCmd('B|162|97|150|301|O|SSH (SSHSRV)');
+  ArCmd('+|fen'#136'tre PM + fil|  DosCreateThread|/START /MIN|/PORT:n ; port 22|1 session|attend le bureau|' +
+    '  (KrnSesCtl 10)|pseudo-terminal|  noyau : 25 '#133' 28|  (4 de 16 Ko)|CMD.EXE dans sa|  session|' +
+    'C:\SSHSRV : CFG,|  USR AUT KEY LOG|crypto en Pascal');
+  ArCmd('B|318|97|150|301|M|Bureau '#133' distance');
+  ArCmd('+|RDPSRV : fen'#136'tre|  PM + fil|/START /PORT:n|port 3389|'#130'cran : PMWIN|  1012, tuiles|' +
+    '  64 x 64|clavier : KrnKbd-|  Ctl 5 balayage|verrous : KrnKbd-|  Ctl 1|souris : KrnMonIo|  MOUSE$|' +
+    'C:\RDPSRV : CFG,|  USR, PEM, LOG');
+  ArCmd('B|474|97|150|301|G|Fichiers (ZeroSMB)');
+  ArCmd('+|ZEROSMB : fen'#136'tre|  PM + fil|  DosCreateThread|/START attend PM|  (KrnSesCtl 10)|' +
+    'ports 445 et 139|SMB 2.0.2 '#133' 3.1.1|NTLMv2, sign'#130',|  AES-CCM/GCM|16 cnx, select|partage : dossier|' +
+    'aucun compte :|  aucun partage|C:\ZEROSMB : INI,|  USR, KEY, LOG');
 End;
 
 { 20. Jeux : Architecture d'un jeu }
@@ -1103,9 +1104,9 @@ Begin
     ' Vue d''ensemble (D'#130'but)|Pg pr'#130'c, Pg suiv : sch'#130'ma voisin|fl'#138'ches gauche et droite : idem|F' +
     'in : dernier sch'#130'ma ; F3 : quitter');
   ArCmd('+|ARCHITEC /VUE:n : ouvre la vue n');
-  ArCmd('B|320|187|306|118|G|Hors de cette application|Serveur Web, Serveur SSH et Serveur|Bureau '#133 +
-    ' distance ont leurs propres|sch'#130'mas des protocoles : menu|Aide -> Architecture de chacun|(' +
-    'WEBSRV, SSHSRV, RDPSRV)');
+  ArCmd('B|320|187|306|118|G|Hors de cette application|Serveur Web, Serveur SSH, Serveur|Bureau '#133 +
+    ' distance et ZeroSMB ont leurs|sch'#130'mas des protocoles : menu|Aide -> Architecture de chacun|(' +
+    'WEBSRV, SSHSRV, RDPSRV, ZEROSMB)');
   ArCmd('B|320|313|306|85|O|Unit'#130's|h : hexad'#130'cimal ; o : octets|Ko, Mo : 1024 octets, 1024 Ko|exp. ' +
     ': fonctions export'#130'es');
 End;

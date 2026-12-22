@@ -2944,10 +2944,11 @@ Procedure UnknownCommand;Forward;
 { Commandes externes (programmes en mode texte du CD) montrees par HELP
   quand leur fichier est present (repertoire C:\ ou celui de CMD.EXE) }
 Const
- NExtCmd=81;
+ NExtCmd=90;
  ExtCmdName:Array[1..NExtCmd]of String[8]=(
-  'APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','CACHE','CHKDSK','CMD','COMMAND','COMP','CREATEDD','CSC','CURL','DEBUG','DISKCOMP','DISKCOPY','DISKPC','DOSKEY','EDLIN','EXE2BIN','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MAKEINI','MASM','MEM','ML','MODE','MORE','MOVE','NET','NODE','NPM','NPX','OS2PC','OS9ASM','PASCAL4','PATCH','PING','PYTHON3','REPLACE','RESTORE','SETVER','SHARE','SORT','SQLCMD','SUBST','SYS','TREE','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
+ 'ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CPPC','CREATEDD','CSC','CSCRIPT','CURL','DEBUG','DISKCOMP','DISKCOPY','DISKPC','DOSKEY','EDLIN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PING','PSCRIPT','PYTHON3','REPLACE','RESTORE','RUSTC','SETVER','SHARE','SORT','SQLCMD','SUBST','SYS','TREE','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
  ExtCmdDesc:Array[1..NExtCmd]of String[80]=(
+  'Compilateur Ada (OS/2, Windows et DOS)',
   'Ouvrir des fichiers de r'#130'pertoires indiqu'#130's comme s''ils '#130'taient ici',
   'Cr'#130'er, lire et extraire des archives ARJ',
   'Assembleur du MSP430 de Texas Instruments',
@@ -2966,10 +2967,13 @@ Const
   'R'#130'gler l''ant'#130'm'#130'moire du syst'#138'me de fichiers HPFS',
   'V'#130'rifier un disque et corriger ses erreurs (/F)',
   'Lancer un autre interpr'#130'teur de commandes OS/2',
+  'Compilateur COBOL (OS/2, Windows et DOS)',
   'Interpr'#130'teur de commandes de DOS (COMMAND.COM)',
   'Comparer deux fichiers',
+  'Compilateur C++ (OS/2, Windows et DOS)',
   'Pr'#130'parer une disquette de vidage du syst'#138'me',
   'Zero C# : compilateur C# (LX, PE, MS-DOS)',
+  'H'#147'te de script VBScript en mode console (fichiers .VBS)',
   'Transf'#130'rer une adresse URL (HTTP, HTTPS)',
   'D'#130'boguer un programme',
   'Comparer deux disquettes ou images de disquette',
@@ -2978,6 +2982,7 @@ Const
   'Rappel et '#130'dition des commandes tap'#130'es',
   #144'diteur de texte en ligne de commande',
   'Convertir un fichier EXE en binaire (COM)',
+  'Compilateur Fortran 77 (OS/2, Windows et DOS)',
   'G'#130'rer les partitions d''un disque dur ou d''une image',
   'Chercher une cha'#140'ne de caract'#138'res dans des fichiers',
   'Formater un disque (FAT12, FAT16, FAT32, HPFS, NTFS)',
@@ -2999,20 +3004,24 @@ Const
   'Afficher l''utilisation de la m'#130'moire',
   'Assembleur 80386 compatible MASM 6 (ex'#130'cutable PE32)',
   'R'#130'gler les p'#130'riph'#130'riques (COM, LPT, CON, '#130'cran)',
+  'Compilateur Modula-2 (OS/2, Windows et DOS)',
   'Afficher un '#130'cran '#133' la fois',
   'D'#130'placer des fichiers',
   'Lecteurs r'#130'seau (NET USE)',
   'Ex'#130'cuter du JavaScript (Zero Node.js, compatible Node.js)',
   'G'#130'rer les paquets Node.js (compatible npm)',
   'Ex'#130'cuter une commande d''un paquet npm (compatible npx)',
+  'Compilateur Oberon (OS/2, Windows et DOS)',
   'Compilateur Pascal d''OS2-Zero',
   'Assembleur du 6809 pour OS-9 (Microware)',
   'Pascal/4 : Pascal '#130'tendu aux instructions d''ABAP/4',
   'Appliquer des correctifs (octets) '#133' un fichier',
   #144'cho ICMP vers un h'#147'te',
+  'Interpr'#130'teur de PascalScript (fichiers .PSC)',
   'Interpr'#130'teur Python 3',
   'Remplacer des fichiers',
   'Restaurer les fichiers sauvegard'#130's par BACKUP',
+  'Compilateur Rust (OS/2, Windows et DOS)',
   'Table des versions de DOS rendues aux programmes',
   'Contr'#147'le du partage des fichiers',
   'Trier les lignes d''un fichier texte',
@@ -3028,7 +3037,7 @@ Const
   'Compter les lignes, les mots et les octets',
   'T'#130'l'#130'charger un fichier par HTTP ou HTTPS',
   'Copier des fichiers et des sous-r'#130'pertoires',
-  'Copier une disquette par un fichier image');
+  'Copier une disquette par un fichier image'));
 
 Var
  HelpRows:Integer;

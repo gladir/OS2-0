@@ -8794,7 +8794,7 @@ Begin
   Else If (U = 'TCPIP32.DLL') Or (U = 'E1000.DLL') Or (U = 'PCNET.DLL') Or (U = 'ENA.DLL') Or (U = 'XENNET.DLL') Or (U = 'IFCONFIG.EXE') Or (U = 'PING.EXE') Or
           (U = 'HOST.EXE') Or (U = 'WGET.EXE') Or (U = 'IPCONFIG.EXE') Or (U = 'CURL.EXE') Or (U = 'OUTLINK.EXE') Or (U = 'SMB.IFS') Or (U = 'NET.EXE') Or
           (U = 'FTPCLI.EXE') Or (U = 'SSHCLI.EXE') Or (U = 'MSTSC.EXE') Or (U = 'SVNCLI.EXE') Or
-          (U = 'GITCLI.EXE') Or (U = 'WEBSRV.EXE') Or (U = 'RDPSRV.EXE') Or (U = 'SSHSRV.EXE') Or
+          (U = 'GITCLI.EXE') Or (U = 'WEBSRV.EXE') Or (U = 'RDPSRV.EXE') Or (U = 'SSHSRV.EXE') Or (U = 'ZEROSMB.EXE') Or
           { UniPascal Administration et l'archive d'UniPascal (CRM en PSP) }
           (U = 'UPADMIN.EXE') Or (U = 'UNIPASCL.PAK') Or
           { Client IRC (Internet Relay Chat) }
@@ -8860,6 +8860,9 @@ Begin
           { dossier Productivite : Davidson Project (gestion de projets,
             depot OFFICE-0) ; ses projets d'exemple sont dans C:\DAVIDSON }
           (U = 'DAVIDSON.EXE') Or
+          { dossier Productivite : Acces (bases de donnees, depot OFFICE-0) ;
+            ses bases d'exemple sont dans C:\ACCES }
+          (U = 'ACCES.EXE') Or
           { dossier Outils IA : Python 3 (DEV-COOLS), Sumy (OCR-0) et
             l'Agent conversationnel (LLAMA-CLI du depot VIE) }
           (U = 'PYTHON3.EXE') Or (U = 'SUMY.EXE') Or (U = 'AGENTIA.EXE') Or
@@ -8933,6 +8936,22 @@ Begin
           { dossier Developer Kit : compilateur C++ (CPPC) et son EDI
             C++ Developer (CPPDEV) ; exemples dans C:\CPP }
           (U = 'CPPC.EXE') Or (U = 'CPPDEV.EXE') Or
+          { dossier Developer Kit : compilateur Rust (RUSTC) et son EDI
+            Rust Developer (RUSTDEV) ; exemples .RS dans C:\RUST }
+          (U = 'RUSTC.EXE') Or (U = 'RUSTDEV.EXE') Or
+          { dossier Developer Kit : Vitrine Studio (solutions .SLN, exemple
+            dans C:\VITRINE) et Vitrine Studio Code (CODE ., exemple dans
+            C:\VSCODE) }
+          (U = 'DEVENV.EXE') Or (U = 'CODE.EXE') Or
+          { dossier Developer Kit : Logo (langage a tortue de DEV-COOLS) ;
+            ses exemples .LGO sont dans C:\LOGO }
+          (U = 'LOGO.EXE') Or
+          { commande PSCRIPT : interpreteur PascalScript (DEV-COOLS) ;
+            exemples dans C:\PSCRIPT }
+          (U = 'PSCRIPT.EXE') Or
+          { commande CSCRIPT : hote de script VBScript (DEV-COOLS) ;
+            exemples dans C:\CSCRIPT }
+          (U = 'CSCRIPT.EXE') Or
           { commandes du systeme de base portees du depot corail : archives
             (ARJ, LHICE, UNZIP), images de disquette (DISKPC, UNDISKPC), WC }
           (U = 'ARJ.EXE') Or (U = 'LHICE.EXE') Or (U = 'UNZIP.EXE') Or (U = 'DISKPC.EXE') Or

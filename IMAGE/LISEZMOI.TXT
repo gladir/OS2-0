@@ -880,6 +880,8 @@ l'IPF : table des matieres, index, recherche, liens, historique.
 VIEW CMDREF DIR ouvre la Reference des commandes a la commande DIR ;
 VIEW /sujet cherche le sujet dans les livres de SET BOOKSHELF. IPFC
 (outil de construction) compile les sources .IPF en .INF.
+Nouveau : VIEW nomfich /INDEX ouvre le volet de gauche sur l'index au
+lieu de la table des matieres (Pascal Developer : VIEW PASCAL /INDEX).
 
 VMDISK et XDFCOPY
 -----------------
@@ -1302,6 +1304,24 @@ attend une touche. PMWIN.DLL : WINSUSPENDSCREEN
 DosShutdown, puis mise hors tension par l'ACPI (etat S5 : la fenetre de
 VirtualBox, VMware ou QEMU se ferme) ; sans ACPI, l'ecran indique que
 l'ordinateur peut etre eteint et Ctrl+Alt+Suppr redemarre.
+
+Nouveau : Aide du bureau. Le bouton Aide (?) du LaunchPad, F1 sur le
+bureau, l'article Aide du menu du bureau et l'objet Aide du bureau du
+dossier Systeme OS2-Zero ouvrent maintenant un vrai livre d'aide,
+C:\BUREAU.INF, dans VIEW (comme l'aide du Workplace Shell d'OS/2) :
+35 sujets (bienvenue, souris, clavier, objets, dossiers, lecteurs,
+modeles, Broyeur, menus contextuels, copier et coller, glisser-deposer,
+raccourcis, fenetres, Liste des fenetres, LaunchPad et tiroirs,
+Rechercher, lancer un programme, Fenetre OS/2, plein ecran, DOS et
+Windows, personnaliser, Parametres systeme, arret, depannage, glossaire),
+index, recherche et liens, illustres de 15 captures d'OS2-Zero avec des
+reperes numerotes. Source : IMAGE\VIEW\BUREAU.IPF et les images de
+IMAGE\VIEW\BUREAU\ (BMP de 16 couleurs), compiles par IPFC. Sans
+VIEW.EXE ou sans BUREAU.INF, l'ancien resume d'une ligne s'affiche.
+IPFC et VIEW comprennent pour cela la balise :artwork name='x.bmp'
+[align=left|center|right] (images BMP de 1, 4 ou 8 bits non
+compressees, rangees dans le .INF ; reduites a la largeur du volet).
+Les listes numerotees ont maintenant une espace apres le numero.
 
 Ecran VESA et parametres du systeme
 -----------------------------------
@@ -3492,6 +3512,13 @@ l'installation d'UniPascal sous VirtualBox. La fonction strtod du noyau
 elle masque maintenant les exceptions x87 pendant son calcul (resultat
 infini, comme Free Pascal) et le noyau active CR0.NE.
 
+
+Corrige (adresse IP inversee) : gethostid de TCPIP32.DLL rend l'adresse
+dans l'ordre du reseau (comme le TCP/IP d'IBM) ; le Serveur Web la lisait
+a l'envers (journal "15.2.0.10" au lieu de "10.0.2.15", choix du site
+quand getsockname echoue, adresse IP du certificat fait par Nouveau
+certificat). Les octets sont maintenant remis dans l'ordre.
+
 Serveur Bureau a distance (RDPSRV.EXE, dossier Outils reseau)
 -------------------------------------------------------------
 Serveur RDP (port 3389) : le bureau d'OS/2-0 dans la Connexion Bureau a
@@ -3527,6 +3554,10 @@ C:\RDPSRV\SECURITE.TXT. Ligne de commande : RDPSRV /AUDIT.
 Aide -> Architecture : schemas techniques en trois pages (1. Couches :
 X.224, TLS, CredSSP, MCS/GCC, RDP, chemin rapide ; 2. Connexion : treize
 etapes de la NLA ; 3. Ecran : tuiles, RLE, entrees).
+
+
+Corrige : l'adresse de gethostid est remise dans l'ordre, comme dans le
+Serveur Web (elle n'etait pas encore affichee).
 
 Serveur SSH (SSHSRV.EXE, dossier Outils reseau)
 -----------------------------------------------
@@ -3590,6 +3621,48 @@ affiche dans le cadre Serveur. Le champ Programme libre de Parametres
 la boite le dit et propose de le vider. D'autres interpreteurs
 (AmigaDOS, OS-9...) s'ajouteront par une ligne de la table ShTab du
 source. L'aide (F1), qui etait coupee a 255 caracteres, est complete.
+
+ZeroSMB (ZEROSMB.EXE, dossier Outils reseau)
+--------------------------------------------
+Serveur de fichiers SMB2/SMB3 compatible Windows : un dossier d'OS2-Zero
+devient un partage reseau, ouvert depuis l'Explorateur de Windows
+(\\adresse\PARTAGE, NET USE), smbclient ou mount.cifs sous Linux, ou le
+SMB.IFS d'un autre poste OS2-Zero. Source unique APPS\ZEROSMB.PAS.
+Le serveur est un fil du programme (16 connexions, select de TCPIP32) :
+quitter le programme (Serveur -> Quitter, F3) arrete le serveur, avec
+une confirmation s'il y a des clients. Il n'est lance au demarrage que
+si CONFIG.SYS contient RUN=C:\ZEROSMB.EXE /START ; cette ligne n'existe
+pas par defaut, Options -> Demarrer avec OS/2 l'ajoute ou la retire.
+Aucun partage sans compte : tant qu'aucun compte n'existe, la fenetre
+le dit en rouge et Demarrer est refuse ; pas d'invite ni d'anonyme.
+Protocole : SMB 2.0.2, 2.1, 3.0, 3.0.2 et 3.1.1 sur le port 445 (139 en
+option) ; SMB1 toujours refuse. NTLMv2 (SPNEGO) seulement, signature
+exigee (HMAC-SHA256, AES-CMAC), chiffrement AES-128-CCM ou GCM (permis
+par defaut, ou exige), verrouillage d'une adresse et d'un compte apres
+5 echecs pendant 15 min. IPC$ et \PIPE\srvsvc : liste des partages.
+Comptes : 8 caracteres au moins, lettres et chiffres (signale faible
+sous 12 caracteres) ; ZEROSMB.USR ne garde que le hachage NT masque par
+AES (cle ZEROSMB.KEY creee au premier demarrage) et scelle par HMAC ;
+aucun mot de passe n'est affiche ni ecrit dans le journal.
+Partages : dossier, commentaire, lecture seule pour tous, acces par
+defaut et droit de chaque compte (ecriture, lecture, aucun).
+Menus : Serveur (Demarrer, Arreter, Quitter), Partages, Comptes,
+Sessions (clients connectes, deconnecter), Options (Parametres : port,
+dialecte minimum, signature, chiffrement, verrouillage, nom, journal,
+port 139 ; Demarrer avec OS/2 ; Afficher le journal) et Aide : Aide de
+ZeroSMB (F1), Architecture (5 pages : pile reseau, echange SMB2 et
+NTLMSSP, cles, du partage au dossier, fils et fichiers), Verifier la
+securite (note sur 100, points de controle, Corriger, Enregistrer le
+rapport C:\ZEROSMB\SECURITE.TXT), A propos.
+Parametres : /? /START [/MIN] [/PORT:n] /ADDUSER:nom /PASSWORD:mot
+/DELUSER:nom /SHARE:NOM=dossier[,R|W] /UNSHARE:NOM
+/RIGHT:PARTAGE,compte,R|W|N /SET:cle=valeur /AUDIT /TEST[:COM1].
+Un serveur en marche relit ZEROSMB.INI et ZEROSMB.USR quand ils changent.
+Fichiers : C:\ZEROSMB (ou D:\ZEROSMB sur le CD) : ZEROSMB.INI, .USR,
+.KEY, .LOG (1 Mo, puis .OLD), SECURITE.TXT.
+Limites : pas de Kerberos ni de service de noms NetBIOS (on se connecte
+par \\adresse), pas d'oplocks ni de CHANGE_NOTIFY, noms en page 850,
+fichiers de 2 Go au plus.
 
 Serveur de jeux (GAMESRV.EXE et GAMENET.DLL, dossier Outils reseau)
 -------------------------------------------------------------------
@@ -4310,6 +4383,14 @@ gethostbyname...). Commandes :
   NET USE             lecteurs reseau (voir ci-dessous)
 QEMU : -nic user,model=e1000 (ou pcnet).
 
+
+Corrige (refus d'un port ferme) : une connexion vers un port ferme
+attendait sans fin quand aucun programme reseau ne tournait, car les
+trames n'etaient lues que lorsqu'un programme appelait TCPIP32. La DLL
+inscrit maintenant sa lecture des trames aupres du noyau (KrnTaskCtl 150),
+qui l'appelle pendant ses attentes (au plus toutes les 20 ms) : apres le
+premier usage du reseau, un port ferme est refuse (RST) tout de suite.
+
 Lecteurs reseau (SMB.IFS, NET USE, Explorateur OS2-Zero)
 --------------------------------------------------------
 Un dossier partage d'un serveur Windows (Windows Server 2019, 2016,
@@ -4472,6 +4553,15 @@ valeurs lues dans le systeme sont affichees. Fichier - Enregistrer le
 rapport ecrit le tout dans un fichier texte (C:\SYSINFO.TXT, ou
 D:\SYSINFO.TXT quand C: est le CD-ROM). F5 actualise. SYSINFO /TEST ecrit
 le rapport sur COM1 ; SYSINFO /CAT:n ouvre la categorie n (0 a 7).
+
+
+Corrige (programme PM lance d'une session plein ecran) : taper le nom
+d'un programme de Presentation Manager (ex. ARCHITEC) dans l'Invite de
+commandes OS/2 plein ecran laissait un ecran vert uni (mode texte garde
+pendant que PM dessinait) et Ctrl+Echap n'y changeait rien. PMWIN reprend
+maintenant l'ecran graphique quand le programme ramene la session de PM
+au premier plan ; le quitter ramene au bureau, et la Liste des fenetres
+ramene a l'invite plein ecran.
 
 Sessions DOS (machine virtuelle 8086)
 -------------------------------------
@@ -4952,6 +5042,12 @@ Plein ecran : mode VESA 640 x 480 x 8 a memoire lineaire s'il existe
 (rapide, notamment sous VirtualBox), sinon VGA 16 couleurs ;
 WINOS2 /FS /VGA force le VGA. Sous VirtualBox et VMware, la souris
 integree (position absolue) fonctionne aussi en plein ecran.
+
+Nouveau : WINOS2 /? (aussi /H et -h) affiche la syntaxe et les
+parametres (/FS, /VGA, programme Windows et ses arguments, /SEP, /TEST)
+dans la fenetre de commandes. Avant, /? etait pris pour le nom d'un
+programme ("Impossible de trouver le programme /?."). Apres le nom d'un
+programme, /? reste un argument de ce programme.
 
 Calendrier (CALENDAR.EXE, dossier Productivite)
 -----------------------------------------------
@@ -5743,6 +5839,17 @@ des DLL d'OS2-Zero (-COS2, -COS2LX) : les zeros de fin ne sont pas
 ecrits dans le fichier (le chargeur met l'image a zero). Chaque .EXE et
 chaque .DLL perd environ 80 Ko (TTT.EXE : 133 120 -> 55 808 octets) et
 chaque image ISO passe de 92,7 Mo a 71,5 Mo.
+Nouveau : menu Aide -> Index, Sommaire, Aide sur le mot (Ctrl+F1, aussi
+dans le menu contextuel) et Mots reserves. Ils ouvrent dans VIEW la
+Reference du langage Pascal d'OS2-Zero (PASCAL.INF, source
+IMAGE\VIEW\PASCAL.IPF) : 606 sujets et 925 entrees d'index. On y trouve
+chaque mot reserve et son role, les directives, les unites (System, Crt,
+Dos, Strings, Objects, Graph...) avec une page par procedure et fonction,
+les types avec leur taille, les constantes et variables predefinies,
+les directives de compilation, les erreurs et l'appel de l'API d'OS/2
+(dont un programme PM minimal). La page Particularites d'OS2PC decrit
+ce qui ne fonctionne pas encore : Exit(Valeur), routine passee en
+parametre, $H+, NewStr, SANE, Graph.
 
 LaunchPad (LAUNCHPD.EXE)
 ------------------------
@@ -6170,6 +6277,35 @@ Personal Pascal (C:\PASCAL.PRG) ; un fichier .PAS depose dessus s'ouvre
 dans l'editeur. Elle se deplace comme les autres icones et garde sa place
 dans DESKTOP.INF (Options, Enregistrer le Bureau).
 
+Nouveau (ST BASIC) : une icone ST BASIC sur le bureau GEM ouvre ST BASIC
+(C:\BASIC.PRG, cree par l'emulateur s'il manque), l'interpreteur de
+STBASIC.PAS (depot DEV-COOLS, clone d'Atari ST BASIC 1985) integre dans
+ATARIST. Ses quatre fenetres EDIT, LIST, OUTPUT et COMMAND sont de vraies
+fenetres du GEM, avec la barre de menus Bureau, Fichier, Execute, Edite,
+Debug. Tout le langage est garde : instructions, fonctions, graphismes
+(LINEF, CIRCLE, PCIRCLE, FILL...), son (SOUND, WAVE sur le YM2149),
+fichiers (OPEN, LOAD, SAVE, DIR, KILL, NAME...) sur les disques A:, B:
+et C: du ST, PEEK, POKE, BLOAD, BSAVE et CALL dans la memoire et sur le
+68000 de la machine, RUN "PROG.PRG" (ou .TOS) qui lance un programme du
+ST puis revient. Un fichier .BAS ouvert dans une fenetre du bureau GEM
+ou depose sur l'icone est charge. QUIT ou Fichier, Quitter revient au
+bureau. Moyenne ou haute resolution (en basse resolution, une alerte le
+demande). Exemples dans C:\ATARIST : DEMO, COLORS, COUNT, FILES, GUESS,
+HIRES, HOUSE, MOVPRINT, SALES (.BAS).
+
+Corrige (touches en plein ecran) : en plein ecran (ATARIST /FS), une
+touche pressee puis relachee vite se repetait souvent sans fin dans le
+bureau GEM, Personal Pascal et ST BASIC : son relachement se perdait
+dans le noyau. L'interruption du clavier lisait le mode du clavier
+(KrnKbdCtl 2, relachements demandes) dans la session de la tache
+interrompue au lieu de la session au premier plan. Le noyau lit
+maintenant celui de la session au premier plan : une frappe = un appui
+et un relachement (aussi pour AMIGA /FS).
+
+Nouveau : ATARIST /? (aussi /H et -h) affiche la syntaxe et les
+parametres (/FS, /VGA, disque .ST ou .MSA, programme .PRG/.APP/.TOS/
+.TTP, /COMPILE source destination, /TEST).
+
 Amiga (AMIGA.EXE)
 -----------------
 Emulateur de l'Amiga, dossier Systeme OS2-Zero : objets "Fenetre Amiga"
@@ -6203,6 +6339,13 @@ ouvre l'emulateur en fenetre : le Workbench demarre puis lance le
 programme, comme un double clic sur son icone (AMIGA programme.HNK fait
 de meme). Un programme range hors de C:\AMIGA y est d'abord copie avec
 ses fichiers de meme nom.
+
+Corrige : en plein ecran (AMIGA /FS), une touche pouvait rester
+enfoncee (relachement perdu dans le noyau, comme pour l'Atari ST).
+
+Nouveau : AMIGA /? (aussi /H et -h) affiche la syntaxe et les
+parametres (/FS, /VGA, disque .ADF, programme .HNK, /ASM source
+destination, /TEST) et les facons de quitter.
 
 Zeroxder
 --------
@@ -6554,6 +6697,31 @@ tache, ligne de modele des .MPX lue comme une tache, predecesseurs perdus
 dans les .CSV et .MPX, boutons de l'atelier COSMIC sans effet, noms
 coupes a deux caracteres dans les vues Reseau, Utilisation et Calendrier.
 
+Nouveau : un projet .MPP, .MPT ou .MPX s'ouvre dans Davidson Project
+par un double clic (ou Entree) dans l'Explorateur OS2-Zero, dans un
+dossier de lecteur du bureau ou dans North Commander ; l'Explorateur
+affiche son type : "Projet (Davidson Project)".
+
+Acces (ACCES.EXE, dossier Productivite)
+---------------------------------------
+Gestionnaire de bases de donnees porte de ACCESS.PAS du depot OFFICE-0
+(source APPS/ACCES.PAS, un seul fichier) avec les menus et les boites de
+dialogue d'OS/2 : fenetre Base de donnees (tables, requetes, formulaires,
+etats), feuille de donnees (saisie controlee selon le type du champ, tri,
+filtre), mode Creation (15 types, cle primaire), requetes SQL (SELECT
+DISTINCT ... WHERE ... ORDER BY, INSERT, UPDATE, DELETE, CREATE TABLE,
+DROP TABLE, LIKE), formulaires, etats et relations (integrite, cascades).
+Fichiers .MDB et .SQL, import et export .CSV. Boites de fichiers,
+messages et presse-papiers de PM ; Annuler et Retablir sur 64 niveaux.
+Lance sans fichier, il ouvre C:\ACCES\COMMERCE.MDB ; autres exemples :
+BIBLIO.MDB, INVENT.SQL, ECOLE.SQL. Une base .MDB s'ouvre aussi par un
+double clic dans un dossier du bureau, l'Explorateur ou North Commander.
+ACCES /? donne l'aide ; ACCES /TEST : 90 essais sur COM1. Corrige par
+rapport a l'original : requetes, formulaires et etats perdus a
+l'enregistrement, instructions SQL coupees a 250 caracteres, calculs
+tronques a l'entier, UPDATE ... WHERE qui modifiait toutes les lignes,
+condition incomplete qui gardait (ou supprimait) tout.
+
 F77C (F77C.EXE, compilateur Fortran 77, dossier Developer Kit)
 --------------------------------------------------------------
 F77C [options] programme.f compile un programme Fortran 77 et ecrit
@@ -6639,3 +6807,109 @@ erreurs vont dans la fenetre Messages. Ctrl+F9 execute le programme dans
 une fenetre. Sortie du preprocesseur, options du compilateur, projets
 (.CPJ), 8 modeles. Fichier -> Exemples ouvre les exemples de C:\CPP.
 CPPDEV /TEST : 76 essais sur COM1.
+
+RUSTC (RUSTC.EXE, compilateur Rust, dossier Developer Kit)
+---------------------------------------------------------
+RUSTC [options] fichier.rs compile un programme Rust (edition 2021,
+aussi 2015 et 2018) et ecrit lui-meme l'executable : /T:OS2 (LX, par
+defaut), /T:WIN (PE Win32) ou /T:DOS (MZ 8086). Proprietes et emprunts
+verifies (erreurs E0382, E0502, E0384...), traits, generiques, enum et
+match, iterateurs et fermetures, modules (mod nom; lit nom.rs).
+Bibliotheque std de base integree : Option, Result, Box, Rc, RefCell,
+String, Vec, HashMap, BTreeMap, fmt, io, fs, env, process... Pas de
+crates externes. Options /O:, /I:, /D:, /SYNTAX, --edition, -O, -o ;
+codes de sortie 0, 1 (erreurs) et 2 ; un programme qui panique sort avec
+le code 101. Trente-six exemples dans C:\RUST (ERREMP.RS ne compile pas
+expres : erreurs d'emprunt). RUSTC /? donne l'aide, HELP RUSTC la page
+de la Reference des commandes. Rust Developer l'utilise pour compiler.
+
+Rust Developer (RUSTDEV.EXE, dossier Developer Kit)
+---------------------------------------------------
+Environnement de developpement du Rust, aux menus d'OS/2 : fenetres
+multiples (MDI), coloration (macros, attributs, durees de vie, chaines
+brutes), retrait automatique, accolade correspondante, Structure du
+fichier (Ctrl+L), Aller a la definition (F12), F12 sur mod nom; ouvre
+nom.rs. Projets Cargo.toml (lus, jamais reecrits) et .RSP. F9 compile
+avec RUSTC.EXE (cible OS/2, Windows ou DOS, menu Projet -> Cible) sans
+bloquer le bureau ; les erreurs vont dans la fenetre Messages et menent a
+leur ligne et colonne. Ctrl+F9 execute le programme dans une fenetre ;
+une panique est reprise dans Messages. 8 modeles. Fichier -> Exemples
+ouvre les exemples de C:\RUST. RUSTDEV /TEST : 109 essais sur COM1.
+
+Vitrine Studio (DEVENV.EXE, dossier Developer Kit)
+--------------------------------------------------
+Environnement de developpement dans l'esprit de Visual Studio 2022, aux
+menus d'OS/2 (source APPS/DEVENV.PAS, un seul fichier). Il lit les vraies
+solutions .SLN et les projets .CSPROJ (style SDK ou ancien) et .VCXPROJ :
+Explorateur de solutions (dossiers de solution, dependances), editeur a
+onglets (coloration C#, C++, XML, Markdown), Liste d'erreurs et Sortie,
+Proprietes. Generer (Ctrl+Maj+B) compile les projets dans l'ordre des
+dependances avec Zero C# (CSC.EXE) et CPPC.EXE, sans bloquer le bureau ;
+un double clic sur une erreur mene a la ligne. Ctrl+F5 execute le
+programme dans une session OS/2. Menu Git (GIT.EXE) : creer un depot,
+cloner, indexer, valider, tirer, envoyer, branches, historique,
+comparaison. Modeles : console et bibliotheque C#, console C++. Solution
+d'exemple C:\VITRINE\DEMO.SLN (trois projets). Une solution .SLN s'ouvre
+aussi par un double clic. DEVENV /? donne l'aide ; DEVENV /TEST : 174
+essais sur COM1. Pas de debogueur (F5 = Ctrl+F5).
+
+Vitrine Studio Code (CODE.EXE, dossier Developer Kit)
+-----------------------------------------------------
+Editeur de code dans l'esprit de Visual Studio Code, aux menus d'OS/2
+(source APPS/CODE.PAS, un seul fichier), avec la meme ligne de commande
+que "code" : CODE . ouvre le dossier courant ; aussi CODE fichier, -g
+fichier:ligne:col, -d (comparer), -m (fusionner), -r, -a, -n, -w, -v,
+-h, DIR | CODE -. Barre d'activite : Explorateur, Rechercher (casse, mot,
+expression reguliere, remplacer), Controle de code source (GIT.EXE),
+Executer (tasks.json, launch.json), Extensions. Editeur a onglets et a
+deux groupes, coloration d'une vingtaine de langages, palette des
+commandes (Ctrl+Maj+P), ouverture rapide (Ctrl+P), terminal integre
+(CMD.EXE), panneau Problemes. Ctrl+F5 compile et execute avec les outils
+d'OS2-Zero selon l'extension (OS2PC, CSC, CPPC, ADAC, MODULA2C, OBERONC,
+F77C, COBOLC, PYTHON3, NODE, QBASIC, PMREXX, CMD). Projet d'exemple
+C:\VSCODE. CODE /TEST : 199 essais sur COM1. Pas de debogueur.
+
+Logo (LOGO.EXE, dossier Developer Kit)
+--------------------------------------
+Langage Logo et sa tortue graphique, porte pour le Presentation Manager
+a partir de LOGO.PAS du depot DEV-COOLS (source APPS/LOGO.PAS, un seul
+fichier), aux menus d'OS/2 : editeur colore du programme, zone de dessin
+de la tortue, sortie, ligne de commande "?" et boutons Executer, Arreter,
+Effacer. Primitives en francais et en anglais (AVANCE/AV/FD, DROITE/TD,
+REPETE, POUR ... FIN, SI, TANTQUE, DONNE, CERCLE, REMPLIS, ECRIS...),
+procedures recursives, mots et listes, dessins en BMP ; tous les mots
+de LOGO.PAS d'origine sont gardes et ses defauts corriges. Le programme
+tourne dans un fil separe : Arreter (ou Echap) interrompt une boucle.
+Exemples dans C:\LOGO (menu Exemples) : carre, polygones, etoiles,
+spirale, fleur, maison, flocon de von Koch, arbre, Sierpinski...
+Un fichier .LGO s'ouvre dans Logo (et s'execute) par un double clic
+dans un dossier de lecteur, l'Explorateur ou North Commander.
+LOGO fichier.LGO, LOGO /E fichier.LGO (sans executer), LOGO /TEST
+fichier.LGO (sur COM1), LOGO /?.
+
+PSCRIPT (PSCRIPT.EXE, interpreteur PascalScript, commande)
+----------------------------------------------------------
+
+PSCRIPT script.psc [arguments] execute un script PascalScript en mode
+console (portage de la commande PSCRIPT de DEV-COOLS). Une instruction
+par ligne : affectation, If/Then/Else, For/To/DownTo, While,
+Repeat/Until, Case/Of, Try/Except, Exit, procedures et fonctions (Var,
+Const, Result) ; fonctions IntToStr, FloatToStr, Length, Copy, Pos,
+UpperCase, Write, WriteLn et objet WScript (Echo, Arguments,
+ScriptName). Begin a la fin d'une ligne While/For/If/Else est compris.
+Code de sortie 1 si le fichier est introuvable ou en cas d'erreur
+d'execution. PSCRIPT /? donne l'aide. Exemples dans C:\PSCRIPT
+(01HELLO.PSC a 14BLOCS.PSC).
+
+CSCRIPT (CSCRIPT.EXE, hote de script VBScript, commande)
+--------------------------------------------------------
+
+CSCRIPT [options] script.vbs [arguments] execute un script VBScript en
+mode console, comme l'hote de Windows Script Host 5.812 (portage de la
+commande CSCRIPT de DEV-COOLS) : Dim, ReDim, If, Select Case, For, For
+Each, Do, While, Sub, Function, On Error Resume Next, 67 fonctions et les
+objets WScript (Echo, Quit, Sleep, StdOut, Arguments) et Err. Options
+//B, //Nologo, //T:secondes... ; CSCRIPT //? donne l'aide. Corrige dans
+le portage : Mod, arguments de WScript.Echo, And/Or/^, Select Case,
+affichage des nombres. Exemples dans C:\CSCRIPT (01HELLO.VBS a
+14SELECT.VBS) ; North Commander execute un .VBS avec CSCRIPT.
