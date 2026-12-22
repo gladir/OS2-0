@@ -320,6 +320,8 @@ Const
     Amiga en fenetre (AMIGA.EXE prog.HNK ouvre le Workbench puis le
     programme) }
   OB_AMIGAHNK = 71;
+  { fichier de projet (.MPP, .MPT, .MPX) : ouvert par Davidson Project }
+  OB_PROJDOC = 72;
   { Outils reseau : Client Torrent (APPS/TORRENT.PAS) : trois pairs bleus
     relies en triangle et une fleche verte qui descend vers un plateau
     (le fichier recu par morceaux) }
@@ -19775,6 +19777,11 @@ Begin
     { classeur (Excelsior, Excel) : ouvert par Excelsior }
     Icon := IC_EXCELSIOR; Obj := OB_XLSDOC;
   End
+  Else If ((E = 'MPP') Or (E = 'MPT') Or (E = 'MPX')) And FileExists('C:\DAVIDSON.EXE') Then
+  Begin
+    { projet (Microsoft Project, Project Exchange) : ouvert par Davidson Project }
+    Icon := IC_DAVIDSON; Obj := OB_PROJDOC;
+  End
   Else
   Begin
     Icon := IC_FILE; Obj := OB_DATA;
@@ -20149,7 +20156,7 @@ Begin
     OB_EXE, OB_BATCH : SortCat := 10;
     OB_TEXT, OB_DATA : SortCat := 20;
     OB_HTML : SortCat := 21;
-    OB_WORDDOC, OB_XLSDOC : SortCat := 22;
+    OB_WORDDOC, OB_XLSDOC, OB_PROJDOC : SortCat := 22;
     OB_IMAGE : SortCat := 23;
     OB_SOUND, OB_SONG, OB_MP3 : SortCat := 24;
     OB_ARCFILE : SortCat := 25;
@@ -28346,6 +28353,7 @@ Begin
     OB_IMAGE : RunPm(PaintPath, QArg(It(K)^.Path));
     OB_WORDDOC : RunPm(WordiumPath, QArg(It(K)^.Path));
     OB_XLSDOC : RunPm(ExcelsiorPath, QArg(It(K)^.Path));
+    OB_PROJDOC : RunPm('C:\DAVIDSON.EXE', QArg(It(K)^.Path));
     OB_HTML : RunPm(BrowserPath, QArg(It(K)^.Path));
     OB_TEXT : RunPm('C:\NOTEPAD.EXE', QArg(It(K)^.Path));
     OB_SHRED : ShowMsg('Glissez un objet sur le broyeur (bouton 2 de la souris) pour le supprimer.', 'Broyeur',
@@ -28386,7 +28394,7 @@ Begin
   Deletable := (It(K)^.Shadow <> 0) Or IsFileItem(K) And ((It(K)^.Obj = OB_EXE) Or (It(K)^.Obj = OB_BATCH) Or
                (It(K)^.Obj = OB_DATA) Or (It(K)^.Obj = OB_HTML) Or (It(K)^.Obj = OB_TEXT) Or
                (It(K)^.Obj = OB_IMAGE) Or (It(K)^.Obj = OB_WORDDOC) Or (It(K)^.Obj = OB_XLSDOC) Or
-               (It(K)^.Obj = OB_ARCFILE) Or
+               (It(K)^.Obj = OB_ARCFILE) Or (It(K)^.Obj = OB_PROJDOC) Or
                ((It(K)^.Obj = OB_DIR) And (Length(It(K)^.Path) > 3)));
 End;
 

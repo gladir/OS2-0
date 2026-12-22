@@ -381,3 +381,9 @@ Essais dans QEMU : ouverture des quatre exemples (boîte de fichiers de PM et li
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DAVIDSON_LOGICIEL.png" width="400" alt="LOGICIEL.XML : ruban Accueil"><br><i>LOGICIEL.XML : ruban Accueil</i></td>
 	</tr>
 </table>
+
+<b>Nouveau (fichiers de projet ouverts depuis OS2-Zero).</b> Un projet <code>.MPP</code>, <code>.MPT</code> (modèle) ou <code>.MPX</code> s'ouvre dans Davidson Project par un double clic (ou Entrée) dans l'<a href="Applications-principales#explorateur-os2-zero-explorerpas">Explorateur OS2-Zero</a>, dans un dossier de lecteur du bureau ou dans North Commander. Avant, l'Explorateur répondait « Aucune application n'est associée à ce fichier ». L'Explorateur affiche ces fichiers comme « Projet (Davidson Project) ». Le bureau leur donne l'icône de Davidson Project (seulement si C:\DAVIDSON.EXE est installé). Davidson Project charge le fichier reçu en paramètre selon son extension. Les fichiers <code>.XML</code> restent associés à leur application habituelle ; un projet XML s'ouvre par Fichier → Ouvrir.
+
+Essayé dans OS2-Zero (QEMU) : l'Explorateur ouvert dans <code>C:\DAVIDSON</code>, Entrée sur MAISON.MPP puis sur DEMENAG.MPX : chaque projet s'ouvre dans Davidson Project avec son diagramme de Gantt. North Commander dans <code>C:\DAVIDSON</code>, Entrée sur MAISON.MPP : même résultat.
+
+<img width="640" height="480" alt="MAISON.MPP ouvert depuis l'Explorateur OS2-Zero dans Davidson Project" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DAVIDSON_EXPLORATEUR.png" />

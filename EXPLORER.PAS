@@ -896,6 +896,9 @@ Begin
     Else If (X = 'PRG') Or (X = 'APP') Or (X = 'TOS') Or (X = 'TTP') Then
       TypeName := L('Programme Atari ST', 'Atari ST Program', 'Atari-ST-Programm', 'Programma Atari ST',
                     'Programa de Atari ST')
+    Else If (X = 'MPP') Or (X = 'MPT') Or (X = 'MPX') Then
+      TypeName := L('Projet (Davidson Project)', 'Project (Davidson Project)', 'Projekt (Davidson Project)',
+                    'Progetto (Davidson Project)', 'Proyecto (Davidson Project)')
     Else If X = 'HNK' Then
       TypeName := L('Programme Amiga', 'Amiga Program', 'Amiga-Programm', 'Programma Amiga', 'Programa de Amiga')
     Else If IsArcExt(X) Then TypeName := L('Archive compress'#130'e', 'Compressed Archive', 'Komprimiertes Archiv',
@@ -2049,6 +2052,13 @@ Begin
     Begin
       { classeur : Excelsior (ses boites Ouvrir et Enregistrer montrent ce dossier) }
       A := AppPath('EXCELSIO.EXE');
+      SetDir(CurPath);
+    End
+    Else If ((X = 'MPP') Or (X = 'MPT') Or (X = 'MPX')) And (AppPath('DAVIDSON.EXE') <> '') Then
+    Begin
+      { projet (Microsoft Project .MPP/.MPT, Project Exchange .MPX) : Davidson
+        Project (ses boites Ouvrir et Enregistrer montrent ce dossier) }
+      A := AppPath('DAVIDSON.EXE');
       SetDir(CurPath);
     End
     { texte (.TXT) : le Bloc-notes (onglets : le fichier s'ajoute a la
