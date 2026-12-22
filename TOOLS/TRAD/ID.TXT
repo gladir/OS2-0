@@ -500,6 +500,29 @@ D6B80E	Direntangkan
 E78579	Disesuaikan
 FA59DD	Gambar tidak terbaca
 44D58D	Warna...
+38A15B	Papan ketik
+C430B7	Tata letak
+E56CA4	Tata letak papan ketik:
+0BD4B4	Tata letak saat ini:
+72D5A6	Halaman kode:
+CAEA1A	Biru: dengan Alt Gr
+4AB8FF	Merah: tombol mati
+C704F7	Langsung diubah, disimpan di CONFIG.SYS.
+52903D	Hanya untuk sesi ini (CONFIG.SYS tidak disimpan).
+7DA8AC	Bantuan - Papan ketik
+C13E1D	Tata letak: dipilih dari daftar, langsung diberikan ke kernel (semua sesi) dan disimpan di CONFIG.SYS (DEVINFO=KBD). Gambar: Shift di atas, normal di bawah, Alt Gr biru, tombol mati merah.
+C89CDA	Jeda pengulangan
+F98784	Kecepatan pengulangan
+6F363B	Pendek
+A50656	Panjang
+A4F60B	Prancis Kanada
+9F1888	Ceko
+4BA67E	Hongaria
+A2F804	Polandia
+A02012	Prancis Swiss
+DEFF5F	Jerman Swiss
+6F69AE	Slovenia
+093A1A	Yugoslavia
 [LAUNCHPAD]
 247EAE	Segarkan
 FFE849	Tambahkan ke LaunchPad

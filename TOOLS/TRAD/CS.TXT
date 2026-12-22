@@ -306,7 +306,7 @@ CA757B	Místní nabídky:
 E99CC5	Míry
 E27865	Metrické
 3EA31E	Stonožka
-74FE9D	Počasí
+74FE9D	Časování
 0057D4	Šablony
 D58D52	Měsíc, den, rok (MM/DD/RRRR)
 61B09D	Moje zoo
@@ -503,6 +503,29 @@ D6B80E	Roztažený
 E78579	Přizpůsobený
 FA59DD	Obrázek nelze přečíst
 44D58D	Barva...
+38A15B	Klávesnice
+C430B7	Rozložení
+E56CA4	Rozložení klávesnice:
+0BD4B4	Aktuální rozložení:
+72D5A6	Kódová stránka:
+CAEA1A	Modrá: s Alt Gr
+4AB8FF	Červená: mrtvá klávesa
+C704F7	Změněno hned, uloženo v CONFIG.SYS.
+52903D	Jen pro tuto relaci (CONFIG.SYS neuloženo).
+7DA8AC	Nápověda - Klávesnice
+C13E1D	Rozložení: vybrané v seznamu jde hned do jádra (všechny relace) a zůstává v CONFIG.SYS (DEVINFO=KBD). Kresba: Shift nahoře, běžné dole, Alt Gr modře, mrtvá klávesa červeně.
+C89CDA	Prodleva opakování
+F98784	Rychlost opakování
+6F363B	Krátká
+A50656	Dlouhá
+A4F60B	Kanadská francouzština
+9F1888	Česko
+4BA67E	Maďarsko
+A2F804	Polsko
+A02012	Švýcarská francouzština
+DEFF5F	Švýcarská němčina
+6F69AE	Slovinsko
+093A1A	Jugoslávie
 [LAUNCHPAD]
 247EAE	Aktualizovat
 FFE849	Přidat do LaunchPadu

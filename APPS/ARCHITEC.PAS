@@ -675,7 +675,9 @@ End;
 Procedure Vue10;
 Begin
   ArCmd('H|DLL : Presentation Manager, de l''IRQ au WM_CHAR et au WM_PAINT');
-  ArCmd('B|6|22|196|52|R|IRQ 1 (21h)|IrqKeyboard, KbdScanIn|KbdLayChar : KEYB');
+  { disposition (KrnKbdCtl 6) : KEYB.EXE, ou l'objet Clavier du bureau
+    (PMSHELL), qui recharge aussi DEVINFO=KBD de CONFIG.SYS au demarrage }
+  ArCmd('B|6|22|196|52|R|IRQ 1 (21h)|IrqKeyboard, KbdScanIn|KbdLayChar (KEYB, WPS)');
   ArCmd('B|6|82|196|52|M|File de la session|KbdPushRaw ; moniteurs|KBD$ (KrnMonIo)');
   ArCmd('B|6|142|196|52|N|KBDCALLS|KbdCharIn -> KrnKbdRead|car. du noyau si KEYB');
   ArCmd('B|6|202|196|67|P|PMWIN : NextMsg|PollInput -> KeyInput|cible : FocusWin,|sinon ActiveWin');

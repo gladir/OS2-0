@@ -15,6 +15,7 @@ Le **Workplace Shell** est le bureau d'OS/2 : des dossiers d'objets, des icônes
 - [Accents des noms français du bureau (corrigé)](#accents-des-noms-français-du-bureau-corrigé)
 - [Nouveau : arrière-plan du bureau](#nouveau--arrière-plan-du-bureau)
 - [Nouveau : Aide du bureau (livre illustré)](#nouveau--aide-du-bureau-livre-illustré)
+- [Nouveau : objet Clavier (disposition et minutage)](#nouveau--objet-clavier-disposition-et-minutage)
 
 ## Bureau PMSHELL.EXE (Workplace Shell)
 
@@ -359,3 +360,33 @@ Les 15 illustrations sont de vraies captures d'OS2-Zero (bureau, LaunchPad, tiro
 Pour cela, <b>IPFC</b> et <b>VIEW</b> comprennent maintenant la balise <code>:artwork name='image.bmp' [align=left|center|right].</code> des documents d'IBM (voir [Commandes](Commandes#commandes-prompt-qbasic-setver-share-subst-threads-timeslice-trace-tracebuf-tracefmt-trapdump-undelete-unpack-view-vmdisk-et-xdfcopy)). Les listes numérotées (<code>:ol.</code>) ont aussi une espace entre le numéro et le texte (« 1. Verrouiller » au lieu de « 1.Verrouiller »), dans tous les documents.
 
 Essais (QEMU) : clic sur le bouton ? du LaunchPad, F1 sur le bureau et menu du bureau -&gt; Aide ouvrent le livre ; défilement d'un sujet illustré (Pg.Suiv, Ctrl+Fin), liens « Pour commencer », table des matières (branches développées), Index (Ctrl+I) et Rechercher « tiroir » (5 sujets trouvés) ; captures ci-dessus.
+
+## Nouveau : objet Clavier (disposition et minutage)
+
+Le dossier <b>Configuration du système</b> (Système OS2-Zero → Configuration du système) a maintenant un objet <b>Clavier</b>, à côté de Souris, avec son icône dessinée en GPI (un clavier gris à touches blanches et son fil). Il ouvre le carnet « Clavier - Paramètres » de Warp 3 (reliure, onglets, boutons Annuler, Par défaut et Aide), plus large que les autres carnets pour le dessin du clavier :
+
+<img width="640" height="480" alt="OS2-Zero : dossier Configuration du système avec le nouvel objet Clavier" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLAVIER_OBJET.png" />
+
+<img width="640" height="480" alt="OS2-Zero : carnet Clavier - Paramètres, page Disposition, clavier français (AZERTY) dessiné" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLAVIER_DISPOSITION.png" />
+
+<table>
+	<tr><th>Onglet</th><th>Réglages</th></tr>
+	<tr><td>Disposition</td><td>Liste des <b>23 dispositions</b> que connaît KEYB (BE Belgique, BR Brésil, CF Canada français, CZ Tchéquie, DK Danemark, FR France, GR Allemagne, HU Hongrie, IT Italie, LA Amérique latine, NL Pays-Bas, NO Norvège, PL Pologne, PO Portugal, SF Suisse romande, SG Suisse alémanique, SL Slovénie, SP Espagne, SU Finlande, SV Suède, UK Royaume-Uni, US États-Unis, YU Yougoslavie) ; disposition actuelle, sa page de codes et son identificateur ; <b>dessin du clavier</b> à 102 touches de la disposition active : chaque touche porte son caractère Maj (en haut), normal (en bas) et Alt Gr (à droite, en bleu), une lettre sa majuscule seule, une touche morte est en rouge ; Retour arrière, Tab, Verr maj, Entrée en L, Maj, Ctrl, Alt et Alt Gr sont dessinées. Annuler : la disposition à l'ouverture du carnet ; Par défaut : celle du pays (page Pays).</td></tr>
+	<tr><td>Minutage</td><td>Délai avant répétition (curseur de Court à Long : 250 à 1000 ms) et vitesse de répétition (curseur de Lent à Rapide : 2 à 30 caractères par seconde), avec une zone d'essai ; Annuler, Par défaut (500 ms, 10,9 car./s, ceux du noyau), Aide.</td></tr>
+</table>
+
+Choisir une disposition (clic ou flèches dans la liste) l'applique <b>tout de suite</b> : PMSHELL construit le même bloc que KEYB.EXE (plans normal, Maj et Alt Gr dans la page de codes du clavier, lettres pour Verr maj, touches mortes et leurs 101 combinaisons) et le donne au noyau (<code>KrnKbdCtl 6</code>), qui traduit alors les touches de toutes les sessions : Presentation Manager, fenêtres et plein écran OS/2, sessions DOS. Le dessin et la ligne « Disposition actuelle » suivent aussitôt.
+
+La disposition est aussi écrite dans <code>C:\CONFIG.SYS</code>, sur la ligne <code>DEVINFO=KBD,xx,C:\KEYBOARD.DCP</code> (celle qu'écrit l'installation) ; au démarrage, le bureau relit cette ligne et recharge la disposition (le noyau démarre avec le clavier américain). <b>Corrigé</b> du même coup : la ligne <code>DEVINFO=KBD</code> écrite par l'installation (clavier du pays choisi) n'était lue par personne et le clavier restait américain après l'installation ; elle sert maintenant. Une disposition chargée par <code>KEYB</code> (par exemple dans STARTUP.CMD) n'est pas remplacée. Le carnet dit sous le dessin ce qu'il en est : « Changée tout de suite, gardée dans CONFIG.SYS. » sur un disque dur, ou « Pour cette session seulement (CONFIG.SYS non gardé). » au démarrage du CD-ROM (le C: du CD garde ses fichiers changés en mémoire seulement) ou si CONFIG.SYS ne peut pas être écrit. Le minutage est gardé dans OS2.INI (application PMSHELL, clef <code>CLAVIER_CADENCE</code>) et remis au démarrage du bureau ; c'est le même réglage que <code>MODE CON RATE= DELAY=</code> (<code>KrnKbdCtl 9</code>).
+
+Les caractères d'une touche sont ceux que le noyau peut vraiment donner dans la page de codes du clavier (437, 850, 852, 860, 863 ou 865 ; le signe € n'existe dans aucune et n'est pas dessiné) ; ils sont dessinés avec la police de PM en page 850, ou 852 pour les lettres d'Europe centrale (ě, š, č, ř, ž, ů, ő, ł...). Les tables sont celles de KEYB : <b>TOOLS/MKKEYB.PY</b> les écrit maintenant dans <code>KEYB.PAS</code> et dans <code>PMSHELL.PAS</code> (chaque programme reste autonome). Les textes du carnet sont traduits dans les 47 langues du bureau (TOOLS/MKSHELTX.PY et TOOLS/TRAD/*.TXT) ; l'onglet Minutage, mal traduit par « météo » dans 27 des trente-deux langues ajoutées (aussi dans le carnet Souris), est corrigé.
+
+<img width="640" height="480" alt="OS2-Zero : carnet Clavier, disposition canadienne française (page 863), Alt Gr en bleu et touches mortes en rouge" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLAVIER_CANADA.png" />
+
+<img width="640" height="480" alt="OS2-Zero : carnet Clavier, disposition tchèque (page 852) avec ses lettres accentuées" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLAVIER_TCHEQUE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : carnet Clavier, page Minutage (délai et vitesse de répétition, zone d'essai)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLAVIER_MINUTAGE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Fenêtre OS/2 après le choix du clavier français : les touches q w e r t y donnent azerty, ^ puis e donne ê, Alt Gr+0 donne @" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLAVIER_CMD.png" />
+
+Essais (QEMU, CD en direct) : ouverture de Configuration du système et de l'objet Clavier ; choix du clavier français par les flèches : <code>KEYB</code> (console COM1) répond « Code du clavier actuel : FR, page 850, identificateur 189 » et la ligne <code>DEVINFO=KBD,FR,C:\KEYBOARD.DCP</code> est dans CONFIG.SYS ; dans une Fenêtre OS/2, les touches q, w, e, r, t, y donnent « azerty », ^ puis e donne « ê », 2, 7, 0, 9 donnent « éèàç », Alt Gr+0 et Alt Gr+3 donnent « @ » et « # » ; avec l'allemand, z et y sont échangés ; disposition canadienne française (863) et tchèque (852) dessinées ; Annuler rend la disposition de départ (US), Par défaut celle du pays ; un CONFIG.SYS avec <code>DEVINFO=KBD,CF,...</code> donne au démarrage « Code du clavier actuel : CF, page 863 » ; page Minutage : curseurs au plus long délai et à 15 car./s, <code>MODE CON</code> affiche « RATE = 24 (15,0 car./s) DELAY = 4 (1000 ms) » ; carnet en tchèque (Klávesnice - Nastavení, Rozložení, Časování). Pas essayé sur un disque dur installé (le redémarrage avec la ligne écrite par le carnet a été essayé avec une ligne écrite à la main dans le CONFIG.SYS du CD).

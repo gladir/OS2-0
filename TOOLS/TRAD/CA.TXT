@@ -303,7 +303,7 @@ CA757B	Menús contextuals:
 E99CC5	Mesures
 E27865	Mètriques
 3EA31E	Centpeus
-74FE9D	Temps
+74FE9D	Temporització
 0057D4	Plantilles
 D58D52	Mes, dia, any (MM/DD/AAAA)
 61B09D	El meu zoo
@@ -500,6 +500,29 @@ D6B80E	Estirada
 E78579	Ajustada
 FA59DD	Imatge il·legible
 44D58D	Color...
+38A15B	Teclat
+C430B7	Distribució
+E56CA4	Distribució del teclat:
+0BD4B4	Distribució actual:
+72D5A6	Pàgina de codis:
+CAEA1A	Blau: amb Alt Gr
+4AB8FF	Vermell: tecla morta
+C704F7	Canviada de seguida, desada a CONFIG.SYS.
+52903D	Només per a aquesta sessió (CONFIG.SYS no desat).
+7DA8AC	Ajuda - Teclat
+C13E1D	Distribució: triada a la llista, passa de seguida al nucli (totes les sessions) i es desa a CONFIG.SYS (DEVINFO=KBD). Dibuix: Maj a dalt, normal a baix, Alt Gr en blau, tecla morta en vermell.
+C89CDA	Retard de repetició
+F98784	Velocitat de repetició
+6F363B	Curt
+A50656	Llarg
+A4F60B	Canadenc francès
+9F1888	Txèquia
+4BA67E	Hongria
+A2F804	Polònia
+A02012	Suís francès
+DEFF5F	Suís alemany
+6F69AE	Eslovènia
+093A1A	Iugoslàvia
 [LAUNCHPAD]
 247EAE	Actualitza
 FFE849	Afegeix al LaunchPad
