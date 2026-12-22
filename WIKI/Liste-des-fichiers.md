@@ -444,7 +444,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>PASDEV.PAS</b></td>
-			<td>Pascal Developer : environnement de développement intégré Pascal de Presentation Manager (dossier Developer Kit du bureau), dans l'esprit de Borland Pascal mais avec l'apparence d'OS/2 : fenêtres d'édition MDI à coloration syntaxique, compilation par OS2PC.EXE, exécution, boîte Information. Menu Aide : Index, Sommaire, Aide sur le mot (Ctrl+F1) et Mots réservés ouvrent la référence du langage (PASCAL.INF) dans VIEW.</td>
+			<td>Pascal Developer : environnement de développement intégré Pascal de Presentation Manager (dossier Developer Kit du bureau), dans l'esprit de Borland Pascal mais avec l'apparence d'OS/2 : fenêtres d'édition MDI à coloration syntaxique, compilation par OS2PC.EXE, exécution, boîte Information. Menu Aide : Index, Sommaire, Aide sur le mot (Ctrl+F1) et Mots réservés ouvrent la référence du langage (PASCAL.INF) dans VIEW. Menus Exécuter (pas à pas, tracer, aller au curseur, jusqu'au retour par OS2-Zero Debugger, répertoire d'exécution, réinitialiser le programme) et Compiler (Make, Construire, fichier principal, messages du compilateur) comme l'EDI de Free Pascal.</td>
 		</tr>
 		<tr>
 			<td><b>PATCH.PAS</b></td>
@@ -464,7 +464,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/OS2DBG.PAS</b></td>
-			<td>OS2-Zero Debugger (dossier Developer Kit du bureau) : débogueur des programmes d'OS/2-0 dans l'esprit de Turbo Debugger, avec l'apparence de Presentation Manager : désassembleur x86 32 bits coloré, registres, mémoire, pile, points d'arrêt, pas à pas, exceptions.</td>
+			<td>OS2-Zero Debugger (dossier Developer Kit du bureau) : débogueur des programmes d'OS/2-0 dans l'esprit de Turbo Debugger, avec l'apparence de Presentation Manager : désassembleur x86 32 bits coloré, registres, mémoire, pile, points d'arrêt, pas à pas, exceptions. Options /ARRET:NOM et /RETOUR (utilisées par Pascal Developer).</td>
 		</tr>
 		<tr>
 			<td><b>APPS/WEBDEV.PAS</b></td>

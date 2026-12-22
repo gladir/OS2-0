@@ -6945,3 +6945,23 @@ vue Executer et deboguer a maintenant une ligne choisie (launch.json puis
 tasks.json) que les memes touches deplacent, et Entree la lance.
 L'Explorateur savait deja le faire. Dans l'editeur, les fleches
 deplacent toujours le curseur.
+
+Pascal Developer : menus Executer et Compiler, accents (nouveau, corrige)
+------------------------------------------------------------------------
+Corrige : le menu s'appelait "Fenetre" avec un accent grave ; les
+accents faux des menus et des messages de PASDEV (fenetre, arreter,
+fleches, Parametres, etre, Mosaique) sont corriges. Nouveau, comme dans
+l'EDI de Free Pascal : menu Executer avec Executer (Ctrl+F9), Pas a pas
+(F8), Tracer (F7), Aller au curseur (F4), Jusqu'au retour (Alt+F4),
+Repertoire d'execution, Parametres et Reinitialiser le programme
+(Ctrl+F2 : arrete le programme lance, sa session de console ou la
+seance de debogage) ; menu Compiler avec Compiler (Alt+F9, le source
+actif), Make (F9, seulement si le programme n'est pas a jour),
+Construire (toujours), Fichier principal, Effacer le fichier principal,
+Information, Messages du compilateur (F12) et la destination. OS2PC
+n'ecrit pas d'informations de ligne : F7, F8, F4 et Alt+F4 compilent
+avec la carte .MAP (OS2PC -GD) et ouvrent le programme dans OS2-Zero
+Debugger, ou le pas a pas se fait par instruction ; F7 et F8 s'arretent
+au debut du programme (Main), F4 a l'entree de la procedure ou de la
+fonction du curseur, Alt+F4 a son retour. OS2DBG accepte pour cela les
+options /ARRET:NOM et /RETOUR.
