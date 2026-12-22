@@ -6983,3 +6983,13 @@ vaut que pour la session (le carnet le dit). Annuler rend la disposition
 d'avant, Par defaut celle du pays. Minutage : delai avant repetition
 (250 a 1000 ms) et vitesse de repetition (2 a 30 car./s), avec une zone
 d'essai ; garde dans OS2.INI, comme MODE CON RATE= DELAY=.
+
+North Commander : double-clic sous VirtualBox (corrige)
+-------------------------------------------------------
+Un double-clic sur un fichier ouvert par un programme de PM (PASCAL.INF,
+ouvert par VIEW) gelait tout le systeme dans VirtualBox (pointeur
+disparu, Ctrl+Alt+Suppr sans effet), alors qu'Entree sur le meme
+fichier fonctionnait. North Commander lancait le programme pendant le
+message du double-clic, le bouton encore enfonce ; il attend maintenant
+le relachement du bouton (ou 600 ms au plus) avant de lancer le
+programme, d'entrer dans un dossier ou de suivre l'arbre.

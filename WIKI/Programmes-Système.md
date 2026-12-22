@@ -395,6 +395,10 @@ Les fichiers .EXE, .COM, .CMD et .BAT restent lancés directement, comme avant. 
 
 <img width="640" height="480" alt="North Commander : Entrée sur BONJOUR.PRG ouvre l'émulateur Atari ST qui lance le programme" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NC_PRG.png" />
 
+<b>Corrigé (double-clic sous VirtualBox)</b> : un double-clic sur un fichier dont le programme associé est un programme de PM (par exemple <b>PASCAL.INF</b>, ouvert par VIEW) gelait tout le système dans VirtualBox : le pointeur disparaissait et Ctrl+Alt+Suppr ne répondait plus. Entrée sur le même fichier, ou <code>VIEW PASCAL.INF</code> tapé dans une invite de commandes, fonctionnait. North Commander lançait le programme pendant le message du double-clic, bouton encore enfoncé ; avec la souris intégrée de VirtualBox, ce lancement en plein clic bloquait le système. Il attend maintenant le relâchement du bouton (message posté à la réception de WM_BUTTON1UP, ou au plus tard 600 ms après le double-clic) avant de lancer le programme, d'entrer dans un dossier ou de suivre l'arbre. Essayé dans QEMU : le bouton tenu après le double-clic, rien n'est lancé ; au relâchement, VIEW s'ouvre sur PASCAL.INF ; un double-clic sur un dossier y entre toujours. QEMU n'a jamais montré le gel : l'essai dans VirtualBox reste à faire avec les nouvelles images ISO.
+
+<img width="640" height="480" alt="North Commander : VIEW ouvert sur PASCAL.INF après un double-clic, au relâchement du bouton" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NC_DBLCLIC_INF.png" />
+
 ## Grep pour OS2Zero (APPS/ZGREP.PAS)
 
 
