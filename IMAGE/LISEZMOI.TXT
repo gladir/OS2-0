@@ -6186,6 +6186,19 @@ bureau. Moyenne ou haute resolution (en basse resolution, une alerte le
 demande). Exemples dans C:\ATARIST : DEMO, COLORS, COUNT, FILES, GUESS,
 HIRES, HOUSE, MOVPRINT, SALES (.BAS).
 
+Corrige (touches en plein ecran) : en plein ecran (ATARIST /FS), une
+touche pressee puis relachee vite se repetait souvent sans fin dans le
+bureau GEM, Personal Pascal et ST BASIC : son relachement se perdait
+dans le noyau. L'interruption du clavier lisait le mode du clavier
+(KrnKbdCtl 2, relachements demandes) dans la session de la tache
+interrompue au lieu de la session au premier plan. Le noyau lit
+maintenant celui de la session au premier plan : une frappe = un appui
+et un relachement (aussi pour AMIGA /FS).
+
+Nouveau : ATARIST /? (aussi /H et -h) affiche la syntaxe et les
+parametres (/FS, /VGA, disque .ST ou .MSA, programme .PRG/.APP/.TOS/
+.TTP, /COMPILE source destination, /TEST).
+
 Amiga (AMIGA.EXE)
 -----------------
 Emulateur de l'Amiga, dossier Systeme OS2-Zero : objets "Fenetre Amiga"
@@ -6219,6 +6232,13 @@ ouvre l'emulateur en fenetre : le Workbench demarre puis lance le
 programme, comme un double clic sur son icone (AMIGA programme.HNK fait
 de meme). Un programme range hors de C:\AMIGA y est d'abord copie avec
 ses fichiers de meme nom.
+
+Corrige : en plein ecran (AMIGA /FS), une touche pouvait rester
+enfoncee (relachement perdu dans le noyau, comme pour l'Atari ST).
+
+Nouveau : AMIGA /? (aussi /H et -h) affiche la syntaxe et les
+parametres (/FS, /VGA, disque .ADF, programme .HNK, /ASM source
+destination, /TEST) et les facons de quitter.
 
 Zeroxder
 --------
@@ -6569,6 +6589,11 @@ Corrige par rapport a l'original : lecture .XML/.MPP sans fin a la 7e
 tache, ligne de modele des .MPX lue comme une tache, predecesseurs perdus
 dans les .CSV et .MPX, boutons de l'atelier COSMIC sans effet, noms
 coupes a deux caracteres dans les vues Reseau, Utilisation et Calendrier.
+
+Nouveau : un projet .MPP, .MPT ou .MPX s'ouvre dans Davidson Project
+par un double clic (ou Entree) dans l'Explorateur OS2-Zero, dans un
+dossier de lecteur du bureau ou dans North Commander ; l'Explorateur
+affiche son type : "Projet (Davidson Project)".
 
 F77C (F77C.EXE, compilateur Fortran 77, dossier Developer Kit)
 --------------------------------------------------------------

@@ -30847,6 +30847,31 @@ End;
 { Programme principal                                                   }
 { ==================================================================== }
 
+{ AMIGA /? : syntaxe de la commande (sur la console, avant PM) }
+Procedure ShowCmdHelp;
+Begin
+  WriteLn('AMIGA - Emulateur Amiga (68000/68020, Workbench, AmigaShell)');
+  WriteLn;
+  WriteLn('Syntaxe : AMIGA [/FS [/VGA]] [disque.ADF | programme.HNK]');
+  WriteLn('          AMIGA /ASM source destination');
+  WriteLn('          AMIGA /TEST [commande]');
+  WriteLn;
+  WriteLn('  (rien)         Amiga dans une fen'#136'tre de Presentation Manager.');
+  WriteLn('  /FS            Plein '#130'cran, dans sa propre session (VESA 640 x 480 en');
+  WriteLn('                 256 couleurs) ; Ctrl+Echap revient au bureau d''OS2-Zero.');
+  WriteLn('  /VGA           Avec /FS : VGA 16 couleurs au lieu de VESA.');
+  WriteLn('  disque.ADF     D'#130'marre avec l''image de disquette dans DF0:.');
+  WriteLn('  programme.HNK  Ouvre le Workbench puis lance le programme (fichier HUNK) ;');
+  WriteLn('                 un programme d''ailleurs est d''abord copi'#130' dans C:\AMIGA.');
+  WriteLn('  /ASM           Assemble un source 68000 en programme HUNK.');
+  WriteLn('  /TEST          Essai : la commande de l''AmigaShell est ex'#130'cut'#130'e apr'#138's le');
+  WriteLn('                 d'#130'marrage, r'#130'sultat sur COM1.');
+  WriteLn('  /?             Affiche cette aide (aussi /H et -h).');
+  WriteLn;
+  WriteLn('Le disque Workbench (DH0:) est le r'#130'pertoire C:\AMIGA d''OS2-Zero.');
+  WriteLn('Quitter : Workbench -> Quitter..., la commande Quit ou Alt+F4.');
+End;
+
 Var
   ArgI : LongInt;
   Arg, UArg, ASrc, ADst : String;
@@ -30860,7 +30885,12 @@ Begin
   Begin
     Arg := ParamStr(ArgI);
     UArg := UpStr(Arg);
-    If (UArg = '/FS') Or (UArg = '-FS') Then FsMode := True
+    If (UArg = '/?') Or (UArg = '-?') Or (UArg = '/H') Or (UArg = '-H') Or (UArg = '/HELP') Or (UArg = '--HELP') Then
+    Begin
+      ShowCmdHelp;
+      Halt(0);
+    End
+    Else If (UArg = '/FS') Or (UArg = '-FS') Then FsMode := True
     Else If (UArg = '/VGA') Or (UArg = '-VGA') Then FsNoVbe := True
     Else If (UArg = '/TEST') Or (UArg = '-TEST') Then OptTest := True
     Else If (UArg = '/ASM') Or (UArg = '-ASM') Then

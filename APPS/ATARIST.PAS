@@ -32719,6 +32719,31 @@ End;
 { Programme principal                                                   }
 { ==================================================================== }
 
+{ ATARIST /? : syntaxe de la commande (sur la console, avant PM) }
+Procedure ShowCmdHelp;
+Begin
+  WriteLn('ATARIST - Emulateur Atari ST (TOS, bureau GEM, Personal Pascal, ST BASIC)');
+  WriteLn;
+  WriteLn('Syntaxe : ATARIST [/FS [/VGA]] [disque.ST | disque.MSA | programme]');
+  WriteLn('          ATARIST /COMPILE source destination');
+  WriteLn('          ATARIST /TEST [programme]');
+  WriteLn;
+  WriteLn('  (rien)        Atari ST dans une fen'#136'tre de Presentation Manager.');
+  WriteLn('  /FS           Plein '#130'cran, dans sa propre session (VESA 640 x 480 en');
+  WriteLn('                256 couleurs) ; Ctrl+Echap revient au bureau d''OS2-Zero.');
+  WriteLn('  /VGA          Avec /FS : VGA 16 couleurs (plans) au lieu de VESA.');
+  WriteLn('  disque.ST     D'#130'marre avec l''image de disquette (.ST ou .MSA) dans A:.');
+  WriteLn('  programme     D'#130'marre le bureau GEM puis lance le programme du ST');
+  WriteLn('                (.PRG, .APP, .TOS ou .TTP) ; un programme d''ailleurs est');
+  WriteLn('                d''abord copi'#130' dans C:\ATARIST (le disque C: du ST).');
+  WriteLn('  /COMPILE      Compile un source de Personal Pascal (destination .PRG,');
+  WriteLn('                .TOS, .TTP ou .ACC) ; code de sortie 0 si tout r'#130'ussit.');
+  WriteLn('  /TEST         Essai sans fen'#136'tre, r'#130'sultat sur COM1.');
+  WriteLn('  /?            Affiche cette aide (aussi /H et -h).');
+  WriteLn;
+  WriteLn('Le disque C: du ST est le r'#130'pertoire C:\ATARIST d''OS2-Zero.');
+End;
+
 Var
   ArgI, Rc0 : LongInt;
   Arg, UArg, TestProg, CSrc, CDst : String;
@@ -32732,7 +32757,12 @@ Begin
   Begin
     Arg := ParamStr(ArgI);
     UArg := UpStr(Arg);
-    If (UArg = '/FS') Or (UArg = '-FS') Then FsMode := True
+    If (UArg = '/?') Or (UArg = '-?') Or (UArg = '/H') Or (UArg = '-H') Or (UArg = '/HELP') Or (UArg = '--HELP') Then
+    Begin
+      ShowCmdHelp;
+      Halt(0);
+    End
+    Else If (UArg = '/FS') Or (UArg = '-FS') Then FsMode := True
     Else If (UArg = '/VGA') Or (UArg = '-VGA') Then FsNoVbe := True
     Else If (UArg = '/TEST') Or (UArg = '-TEST') Then OptTest := True
     Else If (UArg = '/COMPILE') Or (UArg = '-COMPILE') Then
