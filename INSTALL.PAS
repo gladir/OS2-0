@@ -8933,6 +8933,9 @@ Begin
           { dossier Developer Kit : compilateur C++ (CPPC) et son EDI
             C++ Developer (CPPDEV) ; exemples dans C:\CPP }
           (U = 'CPPC.EXE') Or (U = 'CPPDEV.EXE') Or
+          { commande PSCRIPT : interpreteur PascalScript (DEV-COOLS) ;
+            exemples dans C:\PSCRIPT }
+          (U = 'PSCRIPT.EXE') Or
           { commandes du systeme de base portees du depot corail : archives
             (ARJ, LHICE, UNZIP), images de disquette (DISKPC, UNDISKPC), WC }
           (U = 'ARJ.EXE') Or (U = 'LHICE.EXE') Or (U = 'UNZIP.EXE') Or (U = 'DISKPC.EXE') Or

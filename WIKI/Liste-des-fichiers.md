@@ -135,6 +135,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Émulateur NES (dossier Système OS2-Zero du bureau) : portage pour Presentation Manager du NES.PAS de DEV-COOLS ; 6502, PPU, APU, mappers 0, 1, 2, 3, 4, 7, 11, 34, 66 et 71, sauvegardes rapides, manette de jeu et son, menus d'OS/2 ; ROM de démonstration originale <code>C:\NES\OS2DEMO.NES</code> (IMAGE/NES) ; <code>/TEST</code> sur COM1.</td>
 		</tr>
 		<tr>
+			<td><b>PSCRIPT.PAS</b></td>
+			<td>Commande PSCRIPT : interpréteur de PascalScript en mode console (scripts .PSC, objet WScript), porté de DEV-COOLS ; exemples IMAGE/PSCRIPT (C:\PSCRIPT).</td>
+		</tr>
+		<tr>
 			<td><b>PS1.PAS</b></td>
 			<td>Émulateur PS1 (dossier Système OS2-Zero du bureau, nouveau) : console PlayStation ; R3000A, GTE, GPU, SPU, CD-ROM (XA, CD audio), MDEC, manettes et cartes mémoire, BIOS simulé en Pascal ou BIOS de l'utilisateur, images .CUE/.BIN/.ISO, lecteur de CD-ROM, EXE PS-X, sauvegardes rapides, menus d'OS/2 ; démonstration originale <code>C:\PS1\OS2DEMO.EXE</code> et <code>.ISO</code> (IMAGE/PS1) ; <code>/TEST</code> sur COM1. Se compile aussi avec Free Pascal (banc d'essai sous Linux).</td>
 		</tr>

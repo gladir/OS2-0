@@ -2320,6 +2320,31 @@ PING www.gladir.com 10
 :exmp.
 :p.Tapez :hp2.PING (sans param&eg.tre):ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_HOST.HOST:elink., :link reftype=hd refid=C_IPCONFIG.IPCONFIG:elink..
+:h2 res=250 id=C_PSCRIPT.PSCRIPT
+:i1.PSCRIPT
+:i1.PascalScript
+:p.:hp2.PSCRIPT:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+PSCRIPT script.psc [arguments]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.script.psc:ehp2.
+:pd.fichier PascalScript &ag. ex&ea.cuter
+:pt.:hp2.arguments:ehp2.
+:pd.transmis au script (WScript.Arguments.Count et WScript.Arguments.Item(n))
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Interpr&eg.te un script PascalScript en mode console (portage de la commande PSCRIPT de DEV-COOLS). Une instruction par ligne : affectation, If/Then/Else, For/To/DownTo, While, Repeat/Until, Case/Of, Try/Except, Exit, proc&ea.dures et fonctions (Var, Const, Result).
+:p.Fonctions int&ea.gr&ea.es : IntToStr, FloatToStr, VarToStr, Length, Low, High, UpperCase, LowerCase, Copy, Pos, SetLength, Write, WriteLn et l'objet WScript (Echo, Arguments, ScriptName, FullName). Code de sortie 1 si le fichier est introuvable ou en cas d'erreur d'ex&ea.cution.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+CD C:\PSCRIPT
+PSCRIPT 08FONCT.PSC
+PSCRIPT 10ARGS.PSC un deux
+:exmp.
+:p.Tapez :hp2.PSCRIPT /?:ehp2. pour l'aide compl&eg.te.
 :h2 res=196 id=C_PYTHON3.PYTHON3
 :i1.PYTHON3
 :i1.Python

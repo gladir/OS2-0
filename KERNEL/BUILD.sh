@@ -883,6 +883,10 @@ Exemples COBOL "$ROOT"/IMAGE/COBOL/*
 echo "== C++ Developer (OS2PC : APPS/CPPDEV.PAS, EDI de CPPC.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/CPPDEV.PAS" "$W/cd/CPPDEV.EXE" > "$W/CPPDEV.log" 2>&1 || { cat "$W/CPPDEV.log"; exit 1; }
 Exemples CPP "$ROOT"/IMAGE/CPP/*
+# Commande PSCRIPT (PSCRIPT.PAS de la racine, compile par la boucle des *.PAS) :
+# interpreteur PascalScript en mode console, porte de DEV-COOLS ; ses 14
+# exemples (.PSC) vont dans C:\PSCRIPT
+Exemples PSCRIPT "$ROOT"/IMAGE/PSCRIPT/*
 # Dossier Productivite : Davidson Project (APPS/DAVIDSON.PAS), gestion de
 # projets (Gantt, reseau PERT, ressources, calendriers, nivellement, mesures
 # COSMIC et IFPUG), portage de PROJECT.PAS du depot OFFICE-0 : barre de menus

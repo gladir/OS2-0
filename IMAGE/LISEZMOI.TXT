@@ -6639,3 +6639,17 @@ erreurs vont dans la fenetre Messages. Ctrl+F9 execute le programme dans
 une fenetre. Sortie du preprocesseur, options du compilateur, projets
 (.CPJ), 8 modeles. Fichier -> Exemples ouvre les exemples de C:\CPP.
 CPPDEV /TEST : 76 essais sur COM1.
+
+PSCRIPT (PSCRIPT.EXE, interpreteur PascalScript, commande)
+----------------------------------------------------------
+
+PSCRIPT script.psc [arguments] execute un script PascalScript en mode
+console (portage de la commande PSCRIPT de DEV-COOLS). Une instruction
+par ligne : affectation, If/Then/Else, For/To/DownTo, While,
+Repeat/Until, Case/Of, Try/Except, Exit, procedures et fonctions (Var,
+Const, Result) ; fonctions IntToStr, FloatToStr, Length, Copy, Pos,
+UpperCase, Write, WriteLn et objet WScript (Echo, Arguments,
+ScriptName). Begin a la fin d'une ligne While/For/If/Else est compris.
+Code de sortie 1 si le fichier est introuvable ou en cas d'erreur
+d'execution. PSCRIPT /? donne l'aide. Exemples dans C:\PSCRIPT
+(01HELLO.PSC a 14BLOCS.PSC).
