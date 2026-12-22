@@ -36,6 +36,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [C++ Developer (APPS/CPPDEV.PAS)](#c-developer-appscppdevpas)
 - [Vitrine Studio (APPS/DEVENV.PAS)](#vitrine-studio-appsdevenvpas)
 - [Vitrine Studio Code (APPS/CODE.PAS)](#vitrine-studio-code-appscodepas)
+- [Logo (APPS/LOGO.PAS)](#logo-appslogopas)
 
 ## Test de charge (APPS/PMETER.PAS)
 
@@ -1284,5 +1285,36 @@ Essais dans QEMU : <code>CODE /TEST</code> réussit ses 199 essais ; <code>cd \V
 	<tr>
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_AIDE.png" width="400" alt="Aide"><br><i>Aide</i></td>
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_APROPOS.png" width="400" alt="À propos de Vitrine Studio Code"><br><i>À propos de Vitrine Studio Code</i></td>
+	</tr>
+</table>
+
+## Logo (APPS/LOGO.PAS)
+
+Le dossier <b>Developer Kit</b> contient aussi <b>Logo</b> (LOGO.EXE, source [APPS/LOGO.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/LOGO.PAS), un seul fichier ; icône d'une feuille blanche avec un carré rouge et une tortue verte) : le langage Logo et sa tortue graphique, porté pour le Presentation Manager à partir de LOGO.PAS du dépôt DEV-COOLS, avec les menus et l'apparence d'OS/2 Warp 3.
+
+<ul>
+<li><b>Fenêtre</b> : en haut à gauche l'éditeur du programme (coloration : primitives en bleu, POUR/FIN et procédures en rouge foncé, <code>:variables</code> en cyan, nombres en rose, commentaires en vert ; ligne en erreur sur fond jaune) ; en haut à droite la zone de dessin de la tortue (origine au centre, 16 couleurs du VGA, grille facultative, coordonnées sous la souris) ; dessous la sortie (ECRIS, erreurs en rouge avec la ligne : double clic pour y aller), la ligne de commande <code>?</code> (Entrée exécute, flèches : historique) et les boutons Exécuter, Arrêter, Effacer ; enfin la barre d'état (position, cap, crayon, ligne et colonne).</li>
+<li><b>Menus</b> : Fichier (Nouveau, Ouvrir, Enregistrer, Enregistrer sous, Charger un dessin, Enregistrer le dessin en BMP, Quitter), Édition (Annuler, Couper, Copier, Coller, Effacer, Tout sélectionner), Exécuter (programme F5, ligne F8, Arrêter Échap, Effacer le dessin ou la sortie, Liste des procédures, Réinitialiser), Tortue (vitesse, montrer la tortue, grille, origine, couleurs du crayon et du fond, disposition), Exemples, Aide (Primitives F1, Utilisation, À propos).</li>
+<li><b>Langage</b> : Logo classique en français et en anglais (AVANCE/AV/FD, RECULE, DROITE/TD, GAUCHE/TG, ORIGINE, FIXEXY, FIXECAP, LC/BC, GOMME, VE, CERCLE, ARC, REMPLIS, ETIQUETTE...) ; procédures <code>POUR nom :a ... FIN</code> (TO ... END) avec récursivité, LOCALE, RETOURNE et STOP ; REPETE (et COMPTEUR), TOUJOURS, SI / SISINON, TANTQUE, EXECUTE ; DONNE, CHOSE ; calcul (SOMME, RACINE, SIN, COS, HASARD...) ; mots et listes (PREMIER, SAUFPREMIER, PHRASE, MOT...) ; fichiers (CHARGE, SAUVE, BSAVE/BLOAD en BMP) ; ECRIS, LIS. Tous les mots de LOGO.PAS d'origine sont gardés, avec le même sens (<code>FOR I = 1 TO 10 DO ... OD</code>, <code>X = valeur</code>, PRINT, SETPOS...) et ses défauts sont corrigés (RECULE dessinait en noir, TOURNE-GAUCHE tournait à droite, FOR ignorait la valeur de départ, priorités des opérateurs).</li>
+<li><b>Exécution sans gel du bureau</b> : le programme Logo tourne dans un fil séparé qui cède le processeur régulièrement ; le bouton Arrêter (ou Échap) interrompt une boucle infinie ; une récursivité trop profonde ou une division par zéro donnent un message d'erreur, pas un plantage.</li>
+<li><b>Exemples</b> (menu Exemples, fichiers <code>C:\LOGO\*.LGO</code>) : Carré, Polygones, Étoiles, Spirale, Fleur, Maison, Flocon de von Koch, Arbre récursif, Cercles et couleurs, Triangle de Sierpinski, Fonctions et listes, Commandes de LOGO.PAS (original). Lancé sans fichier, Logo se place dans <code>C:\LOGO</code>.</li>
+<li><b>Fichiers .LGO</b> : un double clic (ou Entrée) sur un <code>.LGO</code> dans un dossier de lecteur du bureau, dans l'Explorateur OS2-Zero (type « Programme Logo ») ou dans North Commander ouvre Logo et exécute le programme.</li>
+</ul>
+
+Ligne de commande : <code>LOGO [fichier.LGO]</code> (ouvre et exécute), <code>LOGO /E fichier.LGO</code> (ouvre sans exécuter), <code>LOGO /TEST fichier.LGO</code> (exécute sans fenêtre ; sortie, erreurs et résumé du dessin sur COM1), <code>LOGO /?</code>.
+
+Essayé dans OS2-Zero (QEMU) : l'objet Logo du Developer Kit ; l'instruction <code>FCC 4 REPETE 36 [REPETE 4 [AV 80 TD 90] TD 10]</code> tapée dans la ligne de commande ; le menu Exemples (Flocon de von Koch, Fleur) exécuté par F5 ; Aide → Primitives ; une faute de frappe signalée avec sa ligne ; ARBRE.LGO ouvert par Entrée dans le dossier <code>C:\LOGO</code> du lecteur C.
+
+<img width="640" height="480" alt="Logo : FLEUR.LGO exécuté" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LOGO.png" />
+<img width="640" height="480" alt="Logo : flocon de von Koch" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LOGO_KOCH.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVKIT_LOGO.png" width="400" alt="L'objet Logo dans le dossier Developer Kit"><br><i>L'objet Logo dans le dossier Developer Kit</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LOGO_DOSSIER.png" width="400" alt="Les exemples .LGO dans C:\LOGO"><br><i>Les exemples .LGO dans C:\LOGO</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LOGO_PRIMITIVES.png" width="400" alt="Aide : primitives"><br><i>Aide → Primitives</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LOGO_ERREUR.png" width="400" alt="Erreur signalée avec sa ligne"><br><i>Erreur signalée avec sa ligne</i></td>
 	</tr>
 </table>

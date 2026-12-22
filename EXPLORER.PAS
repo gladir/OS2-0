@@ -899,6 +899,8 @@ Begin
     Else If (X = 'MPP') Or (X = 'MPT') Or (X = 'MPX') Then
       TypeName := L('Projet (Davidson Project)', 'Project (Davidson Project)', 'Projekt (Davidson Project)',
                     'Progetto (Davidson Project)', 'Proyecto (Davidson Project)')
+    Else If X = 'LGO' Then
+      TypeName := L('Programme Logo', 'Logo Program', 'Logo-Programm', 'Programma Logo', 'Programa Logo')
     Else If X = 'MDB' Then
       TypeName := L('Base de donn'#130'es (Acc'#138's)', 'Database (Acces)', 'Datenbank (Acces)',
                     'Database (Acces)', 'Base de datos (Acces)')
@@ -2106,6 +2108,8 @@ Begin
     Else If ((X = 'CPP') Or (X = 'CXX') Or (X = 'CC') Or (X = 'C') Or (X = 'HPP') Or
              (X = 'HXX') Or (X = 'HH') Or (X = 'H') Or (X = 'CPJ')) And
             (AppPath('CPPDEV.EXE') <> '') Then A := AppPath('CPPDEV.EXE')
+    { programme Logo : Logo (interpreteur a tortue de DEV-COOLS) }
+    Else If (X = 'LGO') And (AppPath('LOGO.EXE') <> '') Then A := AppPath('LOGO.EXE')
     { programme de l'Atari ST : l'emulateur Atari ST en fenetre ouvre le
       bureau GEM puis lance le programme }
     Else If (X = 'PRG') Or (X = 'APP') Or (X = 'TOS') Or (X = 'TTP') Then A := AppPath('ATARIST.EXE')

@@ -900,6 +900,14 @@ Exemples VITRINE "$ROOT"/IMAGE/VITRINE/*
 echo "== Vitrine Studio Code (OS2PC : APPS/CODE.PAS, editeur de code, CODE .)"
 "$W/os2pc" -Q "$ROOT/APPS/CODE.PAS" "$W/cd/CODE.EXE" > "$W/CODE.log" 2>&1 || { cat "$W/CODE.log"; exit 1; }
 Exemples VSCODE "$ROOT"/IMAGE/VSCODE/*
+# Dossier Developer Kit : Logo (APPS/LOGO.PAS), langage Logo a tortue porte
+# de LOGO.PAS du depot DEV-COOLS pour PM : menus d'OS/2, zone de dessin de
+# la tortue, editeur du programme, ligne de commande, primitives francaises
+# et anglaises (AVANCE/FD, REPETE/REPEAT, POUR/TO...). Exemples .LGO
+# IMAGE/LOGO dans C:\LOGO
+echo "== Logo (OS2PC : APPS/LOGO.PAS, langage a tortue du depot DEV-COOLS)"
+"$W/os2pc" -Q "$ROOT/APPS/LOGO.PAS" "$W/cd/LOGO.EXE" > "$W/LOGO.log" 2>&1 || { cat "$W/LOGO.log"; exit 1; }
+Exemples LOGO "$ROOT"/IMAGE/LOGO/*
 # Commande PSCRIPT (PSCRIPT.PAS de la racine, compile par la boucle des *.PAS) :
 # interpreteur PascalScript en mode console, porte de DEV-COOLS ; ses 14
 # exemples (.PSC) vont dans C:\PSCRIPT

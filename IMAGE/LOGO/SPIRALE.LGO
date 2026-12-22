@@ -1,0 +1,15 @@
+; SPIRALE.LGO - spirale carree recursive : la procedure SPIRALE
+; s'appelle elle-meme avec un cote un peu plus long, jusqu'a STOP.
+; Essayez SPIRALE 2 89 ou SPIRALE 2 121 dans la ligne "?".
+
+POUR SPIRALE :L :A
+  SI :L > 200 [STOP]
+  FCC 1 + RESTE ENT (:L / 20) 14
+  AV :L
+  TD :A
+  SPIRALE :L + 2 :A
+FIN
+
+REINITIALISE CT    ; tortue, couleurs et dessin de depart
+FCF 0
+SPIRALE 2 91

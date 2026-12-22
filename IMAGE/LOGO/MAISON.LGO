@@ -1,0 +1,38 @@
+; MAISON.LGO - une maison : murs, toit, porte, fenetres et soleil.
+; REMPLIS colorie la zone fermee ou se trouve la tortue.
+
+POUR RECT :L :H
+  REPETE 2 [AV :H TD 90 AV :L TD 90]
+FIN
+
+POUR VA.A :X :Y
+  LC FIXEXY :X :Y FIXECAP 0 BC
+FIN
+
+REINITIALISE CT    ; tortue, couleurs et dessin de depart
+; le ciel et le sol
+FCF 11
+FCC 2 VA.A -160 -100 FIXECAP 90 FTC 3 AV 320 FTC 1
+; les murs
+FCC 0 VA.A -90 -100 RECT 180 120
+FCC 6 VA.A -85 -95 REMPLIS
+; le toit
+FCC 0 VA.A -100 20 FIXECAP 90 AV 200
+TG 150 AV 115.5 TG 60 AV 115.5
+FCC 4 VA.A 0 40 REMPLIS
+; la porte
+FCC 0 VA.A -20 -100 RECT 40 70
+FCC 14 VA.A 0 -90 REMPLIS
+; les fenetres
+POUR FENETRE :X :Y
+  FCC 0 VA.A :X :Y RECT 30 30
+  FCC 15 VA.A :X + 5 :Y + 5 REMPLIS
+  FCC 0 VA.A :X + 15 :Y AV 30
+  VA.A :X :Y + 15 FIXECAP 90 AV 30
+FIN
+FENETRE -70 -40
+FENETRE 40 -40
+; le soleil
+FCC 14 VA.A 125 95 CERCLE 18 REMPLIS
+FCC 0 LC FIXEXY -150 105
+ETIQUETTE "Maison

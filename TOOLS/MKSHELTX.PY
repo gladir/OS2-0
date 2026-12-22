@@ -280,6 +280,7 @@ T = [ ('(CMD.EXE et les commandes).', '(CMD.EXE and the commands).', '(CMD.EXE u
  ('Logo', 'Logo', 'Logo', 'Logo', 'Logo', 'Logoja', 'Logótipo', 'Logotyp', 'Logo', 'ロゴ', '徽标', '로고', 'Логотип', 'الشعار', 'Logo'),
  ('Logo affiché au démarrage du bureau :', 'Logo shown at desktop startup:', 'Logo beim Start des Desktops:', 'Logo al iniciar el escritorio:', "Logo all'avvio della scrivania:", 'Logoja në nisjen e desktopit:', 'Logótipo ao iniciar o ambiente:', 'Logotyp vid start av skrivbordet:', 'Logo ved start af skrivebordet:', 'デスクトップ起動時に表示するロゴ:', '桌面启动时显示的徽标:', '바탕 화면 시작 시 표시할 로고:', 'Логотип при запуске рабочего стола:', 'الشعار عند بدء سطح المكتب:', 'Logo afișat la pornirea desktopului:'),
  ('Loisirs', 'Leisure', 'Freizeit', 'Ocio', 'Tempo libero', 'Kohë e lirë', 'Lazer', 'Fritid', 'Fritid', '趣味', '休闲', '여가', 'Досуг', 'التسلية', 'Timp liber'),
+ ('Logo', 'Logo', 'Logo', 'Logo', 'Logo', 'Logo', 'Logo', 'Logo', 'Logo', 'Logo', 'Logo', 'Logo', 'Logo', 'Logo', 'Logo'),
  ('Longue', 'Long', 'Lang', 'Larga', 'Lunga', 'E gjatë', 'Longa', 'Lång', 'Lang', '長い', '长', '길게', 'Длинный', 'طويل', 'Lungă'),
  ('Longueur de la traînée', 'Trail length', 'Spurlänge', 'Longitud del rastro', 'Lunghezza della scia', 'Gjatësia e gjurmës', 'Comprimento do rasto', 'Spårets längd', 'Sporets længde', '軌跡の長さ', '轨迹长度', '자취 길이', 'Длина следа', 'طول الأثر', 'Lungimea urmei'),
  ('Lorenzo', 'Lorenzo', 'Lorenzo', 'Lorenzo', 'Lorenzo', 'Lorenzo', 'Lorenzo', 'Lorenzo', 'Lorenzo', 'Lorenzo', 'Lorenzo', 'Lorenzo', 'Lorenzo', 'Lorenzo', 'Lorenzo'),

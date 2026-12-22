@@ -1,0 +1,25 @@
+; KOCH.LGO - le flocon de von Koch : chaque segment est remplace par
+; quatre segments trois fois plus courts (procedure recursive).
+; Essayez FLOCON 200 2 ou KOCH 300 5 dans la ligne "?".
+
+POUR KOCH :L :N
+  SI :N = 0 [AV :L STOP]
+  KOCH :L / 3 :N - 1
+  TG 60
+  KOCH :L / 3 :N - 1
+  TD 120
+  KOCH :L / 3 :N - 1
+  TG 60
+  KOCH :L / 3 :N - 1
+FIN
+
+POUR FLOCON :L :N
+  REPETE 3 [KOCH :L :N TD 120]
+FIN
+
+REINITIALISE CT    ; tortue, couleurs et dessin de depart
+LC FIXEXY -110 63 FIXECAP 90 BC
+FCC 1
+FLOCON 220 4
+; l'interieur en bleu clair
+LC ORIGINE FCC 11 REMPLIS

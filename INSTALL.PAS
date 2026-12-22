@@ -8940,6 +8940,9 @@ Begin
             dans C:\VITRINE) et Vitrine Studio Code (CODE ., exemple dans
             C:\VSCODE) }
           (U = 'DEVENV.EXE') Or (U = 'CODE.EXE') Or
+          { dossier Developer Kit : Logo (langage a tortue de DEV-COOLS) ;
+            ses exemples .LGO sont dans C:\LOGO }
+          (U = 'LOGO.EXE') Or
           { commande PSCRIPT : interpreteur PascalScript (DEV-COOLS) ;
             exemples dans C:\PSCRIPT }
           (U = 'PSCRIPT.EXE') Or

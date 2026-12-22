@@ -6758,6 +6758,24 @@ d'OS2-Zero selon l'extension (OS2PC, CSC, CPPC, ADAC, MODULA2C, OBERONC,
 F77C, COBOLC, PYTHON3, NODE, QBASIC, PMREXX, CMD). Projet d'exemple
 C:\VSCODE. CODE /TEST : 199 essais sur COM1. Pas de debogueur.
 
+Logo (LOGO.EXE, dossier Developer Kit)
+--------------------------------------
+Langage Logo et sa tortue graphique, porte pour le Presentation Manager
+a partir de LOGO.PAS du depot DEV-COOLS (source APPS/LOGO.PAS, un seul
+fichier), aux menus d'OS/2 : editeur colore du programme, zone de dessin
+de la tortue, sortie, ligne de commande "?" et boutons Executer, Arreter,
+Effacer. Primitives en francais et en anglais (AVANCE/AV/FD, DROITE/TD,
+REPETE, POUR ... FIN, SI, TANTQUE, DONNE, CERCLE, REMPLIS, ECRIS...),
+procedures recursives, mots et listes, dessins en BMP ; tous les mots
+de LOGO.PAS d'origine sont gardes et ses defauts corriges. Le programme
+tourne dans un fil separe : Arreter (ou Echap) interrompt une boucle.
+Exemples dans C:\LOGO (menu Exemples) : carre, polygones, etoiles,
+spirale, fleur, maison, flocon de von Koch, arbre, Sierpinski...
+Un fichier .LGO s'ouvre dans Logo (et s'execute) par un double clic
+dans un dossier de lecteur, l'Explorateur ou North Commander.
+LOGO fichier.LGO, LOGO /E fichier.LGO (sans executer), LOGO /TEST
+fichier.LGO (sur COM1), LOGO /?.
+
 PSCRIPT (PSCRIPT.EXE, interpreteur PascalScript, commande)
 ----------------------------------------------------------
 

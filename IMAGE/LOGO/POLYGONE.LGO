@@ -1,0 +1,15 @@
+; POLYGONE.LGO - polygones reguliers de 3 a 10 cotes.
+; La tortue tourne en tout de 360 degres : chaque angle vaut 360 / N.
+
+POUR POLYGONE :N :COTE
+  REPETE :N [AV :COTE TD 360 / :N]
+FIN
+
+REINITIALISE CT    ; tortue, couleurs et dessin de depart
+LC FIXEXY -100 -30 BC
+FTC 2
+; boucle FOR [variable debut fin] [instructions]
+FOR [N 3 10] [FCC :N POLYGONE :N 64]
+FTC 1
+LC FIXEXY -150 110 FCC 0
+ETIQUETTE "Polygones

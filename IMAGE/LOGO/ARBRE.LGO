@@ -1,0 +1,20 @@
+; ARBRE.LGO - arbre recursif : chaque branche porte deux branches plus
+; courtes ; le trait s'amincit et devient vert au bout des branches.
+
+POUR ARBRE :L :N
+  SI :N = 0 [STOP]
+  FTC :N / 2
+  SI :N < 4 [FCC 2] [FCC 6]
+  AV :L
+  TG 25
+  ARBRE :L * 0.75 :N - 1
+  TD 50
+  ARBRE :L * 0.75 :N - 1
+  TG 25
+  LC RE :L BC
+FIN
+
+REINITIALISE CT    ; tortue, couleurs et dessin de depart
+LC FIXEXY 0 -135 BC
+ARBRE 60 9
+FTC 1

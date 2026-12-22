@@ -1,0 +1,22 @@
+; CERCLES.LGO - cercles et couleurs : cercles concentriques, disques
+; remplis et bulles placees au hasard. CERCLE r trace un cercle de
+; rayon r autour de la tortue ; REMPLIS colorie l'interieur.
+
+POUR DISQUE :X :Y :R :C
+  LC FIXEXY :X :Y BC
+  FCC :C
+  CERCLE :R
+  REMPLIS
+FIN
+
+REINITIALISE CT    ; tortue, couleurs et dessin de depart
+; cercles concentriques de couleur 1 a 15
+REPETE 15 [FCC COMPTEUR CERCLE COMPTEUR * 7]
+; quatre disques aux coins
+DISQUE -125 95 22 4
+DISQUE 125 95 22 2
+DISQUE -125 -95 22 1
+DISQUE 125 -95 22 14
+; des bulles au hasard (bord seulement)
+REPETE 20 [LC FIXEXY (HASARD 300) - 150 (HASARD 240) - 120 BC FCC 1 + HASARD 14 CERCLE 3 + HASARD 8]
+LC ORIGINE

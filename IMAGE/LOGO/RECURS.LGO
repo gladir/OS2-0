@@ -1,0 +1,35 @@
+; RECURS.LGO - fonctions et listes : RETOURNE rend une valeur, les
+; listes [ ] se manipulent avec PREMIER, ELEMENT, COMPTE...
+; Le resultat est ecrit dans la sortie, puis un histogramme est trace.
+
+POUR FACT :N
+  SI :N < 2 [RETOURNE 1]
+  RETOURNE :N * FACT :N - 1
+FIN
+
+POUR FIBO :N
+  SI :N < 2 [RETOURNE :N]
+  RETOURNE (FIBO :N - 1) + FIBO :N - 2
+FIN
+
+POUR BARRE :H
+  FCC 1 + RESTE :H 14
+  REPETE 2 [AV :H TD 90 AV 20 TD 90]
+  LC AV 2 TD 90 AV 2 REMPLIS RE 2 TG 90 RE 2 BC
+  LC TD 90 AV 26 TG 90 BC
+FIN
+
+REINITIALISE CT VT ; tortue, couleurs, dessin et sortie de depart
+ECRIS PHRASE [10 ! =] FACT 10
+DONNE "JOURS [LUNDI MARDI MERCREDI JEUDI VENDREDI]
+ECRIS PHRASE [Premier jour :] PREMIER :JOURS
+ECRIS PHRASE [Nombre de jours :] COMPTE :JOURS
+DONNE "SUITE []
+FOR [I 1 10] [DONNE "SUITE METSDERNIER FIBO :I :SUITE]
+ECRIS PHRASE [Fibonacci :] :SUITE
+; histogramme des valeurs de FIBO
+LC FIXEXY -130 -120 BC
+FOR [I 1 10] [BARRE 4 * FIBO :I]
+LC FIXEXY -130 110
+FCC 0
+ETIQUETTE [Suite de Fibonacci]

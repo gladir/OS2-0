@@ -4437,6 +4437,7 @@ Begin
   DefAdd('MOD DEF M2P', 'C:\M2DEV.EXE' + F);
   DefAdd('ADB ADS ADA ADP', 'C:\ADADEV.EXE' + F);
   DefAdd('OBN OB OBR OBP', 'C:\OBERDEV.EXE' + F);
+  DefAdd('LGO', 'C:\LOGO.EXE' + F);
   DefAdd('F FOR F77 F7P', 'C:\F77DEV.EXE' + F);
   DefAdd('CBL COB CPY CBP', 'C:\COBOLDEV.EXE' + F);
   DefAdd('CPP CXX CC C HPP HXX HH H CPJ', 'C:\CPPDEV.EXE' + F);
