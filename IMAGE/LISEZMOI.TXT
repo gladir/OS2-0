@@ -6536,3 +6536,20 @@ DOS, menu Projet -> Cible) sans bloquer le bureau, Maj+F9 verifie la
 syntaxe ; les erreurs vont dans la fenetre Messages. Ctrl+F9 execute le
 programme dans une fenetre. Fichier -> Exemples ouvre les exemples de
 C:\OBERON. OBERDEV /TEST : 63 essais sur COM1.
+
+Davidson Project (DAVIDSON.EXE, dossier Productivite)
+-----------------------------------------------------
+Gestion de projets portee de PROJECT.PAS du depot OFFICE-0 (source
+APPS/DAVIDSON.PAS, un seul fichier) avec les menus et les boites de
+dialogue d'OS/2 : diagramme de Gantt (chemin critique, jalons, liens),
+reseau PERT, ressources, utilisation, calendrier, taches resume,
+predecesseurs FD/DD/FF/DF avec decalage, nivellement, suivi, planning de
+base, rapports, atelier COSMIC et mesures IFPUG. Fichiers .MPP, .MPT,
+.MPD, .MPX, .XML, .CSV et .COS. Boites de fichiers, messages, menu
+contextuel et presse-papiers de PM ; Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+P,
+Ctrl+G. Projets d'exemple dans C:\DAVIDSON (MAISON.MPP, LOGICIEL.XML,
+LOGICIEL.COS, DEMENAG.MPX). DAVIDSON /TEST : 83 essais sur COM1.
+Corrige par rapport a l'original : lecture .XML/.MPP sans fin a la 7e
+tache, ligne de modele des .MPX lue comme une tache, predecesseurs perdus
+dans les .CSV et .MPX, boutons de l'atelier COSMIC sans effet, noms
+coupes a deux caracteres dans les vues Reseau, Utilisation et Calendrier.

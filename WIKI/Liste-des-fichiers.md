@@ -603,6 +603,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Carnet d'adresses (dossier Productivité du bureau) : portage du Carnet d'adresses de Pasdows 95 (WAB.PAS) pour le Presentation Manager : liste des contacts triée par colonne, fiche du contact, recherche, importation et exportation CSV et vCard, menu contextuel, impression ; carnet <code>CARNET.WAB</code> au format de Pasdows 95 (%HOME%\CARNET.WAB, sinon C:\CARNET.WAB).</td>
 		</tr>
 		<tr>
+			<td><b>APPS/DAVIDSON.PAS</b></td>
+			<td>Davidson Project (dossier Productivité du bureau) : gestion de projets portée de PROJECT.PAS du dépôt OFFICE-0 (Gantt, réseau PERT, ressources, utilisation, calendrier, nivellement, rapports, mesures COSMIC et IFPUG ; fichiers .MPP, .MPX, .XML, .CSV, .COS) avec la barre de menus, les boîtes de dialogue, les boîtes de fichiers et le presse-papiers de PM. Projets d'exemple IMAGE/DAVIDSON (C:\DAVIDSON).</td>
+		</tr>
+		<tr>
 			<td><b>APPS/AGENTIA.PAS</b></td>
 			<td>Agent conversationnel (dossier Outils IA du bureau) : grand modèle de langage (LLM) au format GGUF exécuté localement, avec le moteur de LLAMA-CLI.PAS du dépôt VIE (Llama, Qwen2, Phi-3, Gemma, SmolLM... ; quantifications Q4_0 à Q8_0 et K-quants) dans une fenêtre de PM aux menus d'OS/2 ; téléchargement des modèles depuis Hugging Face (liste des fichiers GGUF d'un dépôt, proxy, reprise), calcul dans un fil séparé qui laisse le bureau utilisable.</td>
 		</tr>

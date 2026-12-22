@@ -848,6 +848,16 @@ Exemples MODULA2 "$ROOT"/IMAGE/MODULA2/*.MOD "$ROOT"/IMAGE/MODULA2/*.DEF
 echo "== Oberon Developer (OS2PC : APPS/OBERDEV.PAS, EDI d'OBERONC.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/OBERDEV.PAS" "$W/cd/OBERDEV.EXE" > "$W/OBERDEV.log" 2>&1 || { cat "$W/OBERDEV.log"; exit 1; }
 Exemples OBERON "$ROOT"/IMAGE/OBERON/*.OBN
+# Dossier Productivite : Davidson Project (APPS/DAVIDSON.PAS), gestion de
+# projets (Gantt, reseau PERT, ressources, calendriers, nivellement, mesures
+# COSMIC et IFPUG), portage de PROJECT.PAS du depot OFFICE-0 : barre de menus
+# de PM, chaque boite de l'original dans sa propre fenetre de dialogue PM,
+# boites de fichiers, messages, menu surgissant et presse-papiers de PM ;
+# DAVIDSON /TEST fait les essais (sortie sur COM1). Projets d'exemple
+# IMAGE/DAVIDSON (.MPP, .XML, .COS, .MPX) dans C:\DAVIDSON
+echo "== Davidson Project (OS2PC : APPS/DAVIDSON.PAS, gestion de projets du depot OFFICE-0)"
+"$W/os2pc" -Q "$ROOT/APPS/DAVIDSON.PAS" "$W/cd/DAVIDSON.EXE" > "$W/DAVIDSON.log" 2>&1 || { cat "$W/DAVIDSON.log"; exit 1; }
+Exemples DAVIDSON "$ROOT"/IMAGE/DAVIDSON/*
 # Dossier Multimedia : Televiseur (TV.PAS de la racine, compile par la boucle
 # des commandes), syntoniseur TV de la cle USB Mygica A681B (par GAMEPAD.DLL) ;
 # sans cle, demonstration : flux ATSC IMAGE/TV/DEMO.TS dans C:\TV
