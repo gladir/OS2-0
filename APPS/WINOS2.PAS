@@ -33973,6 +33973,31 @@ Begin
   MapDirty := True;
 End;
 
+{ WINOS2 /? : syntaxe de la commande (sur la console, avant PM) }
+Procedure ShowCmdHelp;
+Begin
+  WriteLn('WINOS2 - WIN-OS/2 d''OS2-Zero (programmes Windows 3.0 et 3.1, 16 bits)');
+  WriteLn;
+  WriteLn('Syntaxe : WINOS2 [/FS [/VGA]] [/SEP] [programme.EXE [arguments]]');
+  WriteLn('          WINOS2 /TEST [programme.EXE [arguments]]');
+  WriteLn;
+  WriteLn('  (rien)         Session en fen'#136'tre de Presentation Manager, avec le');
+  WriteLn('                 Gestionnaire de programmes.');
+  WriteLn('  /FS            Session plein '#130'cran (sa propre session ; VESA 640 x 480');
+  WriteLn('                 en 256 couleurs ou VGA 16 couleurs) ; Ctrl+Echap ou');
+  WriteLn('                 Alt+Echap revient au bureau d''OS2-Zero.');
+  WriteLn('  /VGA           Avec /FS : VGA 16 couleurs m'#136'me si un mode VESA existe.');
+  WriteLn('  programme.EXE  Lance le programme Windows (format NE) dans la session');
+  WriteLn('                 WIN-OS/2 commune si elle est ouverte, sinon dans une');
+  WriteLn('                 nouvelle session ; les arguments lui sont transmis.');
+  WriteLn('  /SEP           Avec un programme : toujours dans une session distincte.');
+  WriteLn('  /TEST          Essai : journal de la session sur le port COM1.');
+  WriteLn('  /?             Affiche cette aide (aussi /H et -h).');
+  WriteLn;
+  WriteLn('Les fichiers de Windows (WIN.INI, PROGMAN.INI...) sont dans C:\WINOS2 ;');
+  WriteLn('Fichier -> Quitter Windows du Gestionnaire de programmes ferme la session.');
+End;
+
 Procedure ParseArgs;
 Var I : LongInt; S, U : String;
 Begin
@@ -33983,6 +34008,13 @@ Begin
     U := UpStr(S);
     If StartCmd = '' Then
     Begin
+      { aide de la commande ; apres le nom d'un programme, /? est un
+        argument de ce programme }
+      If (U = '/?') Or (U = '-?') Or (U = '/H') Or (U = '-H') Or (U = '/HELP') Or (U = '--HELP') Then
+      Begin
+        ShowCmdHelp;
+        Halt(0);
+      End;
       If (U = '/FS') Or (U = '-FS') Then
       Begin
         FullScr := True;

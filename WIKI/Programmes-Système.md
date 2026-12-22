@@ -733,6 +733,12 @@ Les statistiques des jeux sont gardées dans <code>C:\WINOS2\JEUX.INI</code>. Qu
 <img width="640" height="480" alt="OS2-Zero : WIN-OS/2 plein écran avant la correction : les menus Fichier, Edition et Recherche restaient affichés" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_MENUS_AVANT.png" />
 <img width="640" height="480" alt="OS2-Zero : WIN-OS/2 plein écran après la correction : seul le menu Aide est affiché" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_MENUS_PLEINECRAN.png" />
 
+<b>Nouveau (aide de la commande).</b> <code>WINOS2 /?</code> (aussi <code>/H</code>, <code>-h</code>, <code>/HELP</code> et <code>--help</code>) affiche la syntaxe et les paramètres dans la fenêtre de commandes, comme <code>ATARIST /?</code> et <code>AMIGA /?</code> : session en fenêtre (sans paramètre), <code>/FS</code> (plein écran) et <code>/VGA</code>, programme Windows à lancer (session commune ou nouvelle) et ses arguments, <code>/SEP</code> (session distincte), <code>/TEST</code> (journal sur COM1). Avant, <code>/?</code> était pris pour le nom d'un programme : WIN-OS/2 s'ouvrait et répondait « Impossible de trouver le programme /?. ». Placé après le nom d'un programme (<code>WINOS2 PROG.EXE /?</code>), <code>/?</code> reste un argument de ce programme.
+
+Essayé dans OS2-Zero (QEMU) : <code>winos2 /?</code> tapé dans une Fenêtre OS/2 affiche l'aide et rend l'invite, sans ouvrir de session WIN-OS/2.
+
+<img width="640" height="480" alt="OS2-Zero : WINOS2 /? dans une Fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_AIDE.png" />
+
 ## Zero PowerSheller (ZPSHELL.PAS)
 
 <img width="640" height="480" alt="OS2-Zero : Zero PowerSheller en fenêtre : Get-Command -Verb, tube Get-ChildItem | Sort-Object | Select-Object et ConvertTo-Json" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZPSHELL_FENETRE.png" />

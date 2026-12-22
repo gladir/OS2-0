@@ -4971,6 +4971,12 @@ Plein ecran : mode VESA 640 x 480 x 8 a memoire lineaire s'il existe
 WINOS2 /FS /VGA force le VGA. Sous VirtualBox et VMware, la souris
 integree (position absolue) fonctionne aussi en plein ecran.
 
+Nouveau : WINOS2 /? (aussi /H et -h) affiche la syntaxe et les
+parametres (/FS, /VGA, programme Windows et ses arguments, /SEP, /TEST)
+dans la fenetre de commandes. Avant, /? etait pris pour le nom d'un
+programme ("Impossible de trouver le programme /?."). Apres le nom d'un
+programme, /? reste un argument de ce programme.
+
 Calendrier (CALENDAR.EXE, dossier Productivite)
 -----------------------------------------------
 Calendrier gregorien des annees 1 a 9999 aux menus d'OS/2 : vues Mois
