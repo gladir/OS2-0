@@ -519,6 +519,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Oberon Developer (dossier Developer Kit du bureau) : EDI multifenêtre de l'Oberon (coloration sensible à la casse, commentaires imbriqués, retrait automatique, F12 vers le module importé, liste des procédures, exemples, modèles, projets .OBP) aux menus d'OS/2, qui appelle OBERONC.EXE sans bloquer le bureau.</td>
 		</tr>
 		<tr>
+			<td><b>F77C.PAS</b></td>
+			<td>F77C (commande F77C, dossier Developer Kit) : compilateur Fortran 77 écrit en un seul fichier Pascal, compilé par OS2PC, d'après F77C86 et F77CW32 du dépôt DEV-COOLS (arrière de MODULA2C, bibliothèque F77RT intégrée) ; il produit lui-même des exécutables LX (OS/2), PE (Windows) et MZ (DOS). Exemples IMAGE/F77 (C:\F77).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/F77DEV.PAS</b></td>
+			<td>Fortran 77 Developer (dossier Developer Kit du bureau) : EDI multifenêtre du Fortran 77 (colonnes du format fixe, coloration, retrait automatique, renumérotation des étiquettes, unités de programme, F12, exemples, modèles, projets .F7P) aux menus d'OS/2, qui appelle F77C.EXE sans bloquer le bureau.</td>
+		</tr>
+		<tr>
 			<td><b>NODE.PAS</b></td>
 			<td>Zero Node.js (commande NODE, dossier Developer Kit) : clone de la commande node, écrit en un seul fichier Pascal (environ 40 600 lignes) : moteur JavaScript ES2023 (lexeur, analyseur, bytecode, machine virtuelle à pile, ramasse-miettes) et environnement de Node.js v22 (boucle d'événements, CommonJS et modules ES, node_modules, modules de Node écrits en JavaScript et rangés en constantes dans le source, REPL, node:test) ; se compile aussi avec Free Pascal pour la comparaison avec le vrai Node sous Linux.</td>
 		</tr>

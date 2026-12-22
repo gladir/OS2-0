@@ -1430,6 +1430,45 @@ EXE2BIN PROG.EXE PROG.COM
 :exmp.
 :p.Tapez :hp2.EXE2BIN /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_LINK.LINK:elink., :link reftype=hd refid=C_MASM.MASM:elink..
+:h2 res=247 id=C_F77C.F77C
+:i1.F77C
+:i1.Fortran 77
+:i1.compilateur Fortran
+:p.:hp2.F77C:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+F77C [options] programme.f [autres sources]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2./T&colon.OS2:ehp2.
+:pd.ex&ea.cutable LX 32 bits pour OS/2 et OS2-Zero (d&ea.faut)
+:pt.:hp2./T&colon.WIN:ehp2.
+:pd.ex&ea.cutable PE 32 bits pour Windows (console) et OS2-Zero
+:pt.:hp2./T&colon.DOS:ehp2.
+:pd.ex&ea.cutable MZ 8086 pour MS-DOS
+:pt.:hp2./O&colon.fichier:ehp2.
+:pd.nom de l'ex&ea.cutable
+:pt.:hp2./I&colon.r&ea.p:ehp2.
+:pd.r&ea.pertoire des fichiers INCLUDE et des sous-programmes
+:pt.:hp2./FIXED, /FREE:ehp2.
+:pd.forme fixe (d&ea.faut, colonnes 1-72) ou forme libre
+:pt.:hp2./SYNTAX:ehp2.
+:pd.analyse seulement, sans ex&ea.cutable
+:pt.:hp2./NOCHECKS:ehp2.
+:pd.sans contr&oc.les &ag. l'ex&ea.cution (indices, sous-cha&ic.nes...)
+:pt.:hp2./V, /TIME:ehp2.
+:pd.d&ea.tails des &ea.tapes, dur&ea.e de chaque &ea.tape
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur Fortran 77 pour OS/2, Windows et DOS. Plusieurs sources donn&ea.s sont li&ea.s ensemble ; un sous-programme appel&ea. mais absent est cherch&ea. dans NOM.F (r&ea.pertoire du source, puis /I&colon.). Biblioth&eg.que int&ea.gr&ea.e &colon. E/S format&ea.es, fichiers s&ea.quentiels et &ag. acc&eg.s direct, 112 fonctions intrins&eg.ques. STOP n donne le code de sortie n. Exemples dans C&colon.\F77.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+F77C TRIGO.F
+F77C /T&colon.DOS /O&colon.MULTID.EXE MULTI.F MOYENNE.F
+:exmp.
+:p.Tapez :hp2.F77C /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_MODULA2C.MODULA2C:elink., :link reftype=hd refid=C_OBERONC.OBERONC:elink..
 :h2 res=165 id=C_FDISK.FDISK
 :i1.FDISK
 :p.:hp2.FDISK:ehp2. (commande externe)

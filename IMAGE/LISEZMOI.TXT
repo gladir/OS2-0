@@ -6553,3 +6553,33 @@ Corrige par rapport a l'original : lecture .XML/.MPP sans fin a la 7e
 tache, ligne de modele des .MPX lue comme une tache, predecesseurs perdus
 dans les .CSV et .MPX, boutons de l'atelier COSMIC sans effet, noms
 coupes a deux caracteres dans les vues Reseau, Utilisation et Calendrier.
+
+F77C (F77C.EXE, compilateur Fortran 77, dossier Developer Kit)
+--------------------------------------------------------------
+F77C [options] programme.f compile un programme Fortran 77 et ecrit
+lui-meme l'executable : /T:OS2 (LX, par defaut), /T:WIN (PE Win32) ou
+/T:DOS (MZ 8086). Forme fixe (colonnes 1-72, par defaut) ou libre
+(/FREE). Plusieurs sources donnes sont lies ensemble ; un sous-programme
+appele mais absent est cherche dans NOM.F (repertoire du source, puis
+/I:), comme INCLUDE. Bibliotheque integree : E/S formatees et dirigees
+par liste, fichiers sequentiels et a acces direct, fichiers internes,
+112 fonctions intrinseques, extensions (bits, GETARG, DATE, RAND,
+EXIT...). Controles a l'execution (indices, sous-chaines, division par
+zero) avec le fichier et la ligne. STOP n donne le code de sortie n.
+Seize exemples dans C:\F77. F77C /H donne l'aide. Porte des
+compilateurs F77C86 et F77CW32 du depot DEV-COOLS ; Fortran 77
+Developer l'utilise pour compiler.
+
+Fortran 77 Developer (F77DEV.EXE, dossier Developer Kit)
+--------------------------------------------------------
+Environnement de developpement du Fortran 77, aux menus d'OS/2 :
+fenetres multiples (MDI), editeur du format fixe (commentaires,
+etiquettes en colonnes 1-5, suite en colonne 6, zone 73-80 grisee,
+reperes de colonnes, Tab en colonne 7), coloration, retrait
+automatique, majuscules automatiques, renumerotation des etiquettes,
+unites de programme (Ctrl+L), F12 vers un sous-programme. F9 compile
+avec F77C.EXE (cible OS/2, Windows ou DOS, menu Compiler -> Cible) sans
+bloquer le bureau ; les erreurs vont dans la fenetre Messages. Ctrl+F9
+execute le programme dans une fenetre. Modeles, projets (.F7P).
+Fichier -> Exemples ouvre les exemples de C:\F77. F77DEV /TEST : 83
+essais sur COM1.

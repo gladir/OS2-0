@@ -28,6 +28,8 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Assembler Developer (APPS/ASMDEV.PAS)](#assembler-developer-appsasmdevpas)
 - [OBERONC, compilateur Oberon (OBERONC.PAS)](#oberonc-compilateur-oberon-oberoncpas)
 - [Oberon Developer (APPS/OBERDEV.PAS)](#oberon-developer-appsoberdevpas)
+- [F77C, compilateur Fortran 77 (F77C.PAS)](#f77c-compilateur-fortran-77-f77cpas)
+- [Fortran 77 Developer (APPS/F77DEV.PAS)](#fortran-77-developer-appsf77devpas)
 
 ## Test de charge (APPS/PMETER.PAS)
 
@@ -1035,3 +1037,56 @@ Essais dans QEMU avec le vrai OBERONC : ERREURS.OBN donne ses 5 erreurs, lignes 
 <img width="640" height="480" alt="Oberon Developer : boîte de progression, cible DOS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV_PROGRESSION.png" />
 <img width="640" height="480" alt="Oberon Developer : COLLATZ.EXE compilé en cible Windows et exécuté" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV_WIN.png" />
 <img width="640" height="480" alt="Oberon Developer : À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV_APROPOS.png" />
+
+## F77C, compilateur Fortran 77 (F77C.PAS)
+
+<b>F77C</b> (F77C.EXE, source [F77C.PAS](https://github.com/gladir/OS2-0/blob/main/F77C.PAS), un seul fichier compilé par OS2PC, sans <code>{$I}</code>) est un compilateur <b>Fortran 77</b> d'après les compilateurs F77C86 et F77CW32 du dépôt DEV-COOLS. Il reprend l'arrière de MODULA2C (code intermédiaire, générateurs 80386 et 8086, écriture des exécutables) avec un avant Fortran entièrement nouveau ; sa bibliothèque d'exécution (F77RT) est écrite en Modula-2 dans le source et compilée avec chaque programme. Il écrit lui-même l'exécutable, sans assembleur ni éditeur de liens :
+
+<ul>
+<li><code>/T:OS2</code> (par défaut) : exécutable <b>LX</b> 32 bits qui n'importe que DOSCALLS.DLL ;</li>
+<li><code>/T:WIN</code> : exécutable <b>PE</b> console Win32 (KERNEL32) ;</li>
+<li><code>/T:DOS</code> : exécutable <b>MZ</b> 8086 pour MS-DOS.</li>
+</ul>
+
+<code>F77C [options] programme.f [autres sources]</code>. Plusieurs sources donnés sont liés ensemble ; un sous-programme ou une fonction appelé mais absent est cherché tout seul dans <code>NOM.F</code> (puis <code>.FOR</code>, <code>.F77</code>) du répertoire du source puis des répertoires <code>/I:</code> ; <code>INCLUDE</code> aussi. Options : <code>/O:</code> exécutable produit, <code>/I:</code>, <code>/FIXED</code> (forme fixe, par défaut) ou <code>/FREE</code> (forme libre, <code>!</code> et <code>&amp;</code>), <code>/SYNTAX</code>, <code>/ERRLIMIT:n</code>, <code>/FULLPATHS</code>, <code>/NOLOGO</code>, <code>/NOWARN</code>, <code>/NOCHECKS</code>, <code>/STACK:</code>, <code>/V</code>, <code>/TIME</code>, <code>/PRG</code> (progression dans <code>\SHAREMEM\ZF77C.PRG</code>, pour Fortran 77 Developer), <code>/?</code> ou <code>/H</code>. Messages <code>fichier.f(ligne,colonne): erreur: ...</code> (ou <code>avertissement</code>, <code>F77C: erreur:</code>, <code>F77LIB(l,c)</code>), puis le bilan « Compilation réussie / échouée » ; codes de sortie 0, 1 et 2 ; <code>STOP n</code> et <code>CALL EXIT(n)</code> donnent le code de sortie du programme.
+
+<ul>
+<li><b>Langage</b> : forme fixe (commentaires C, c, *, étiquettes en colonnes 1-5, suite en colonne 6, texte en 7-72, blancs non significatifs, tabulations, minuscules) ; PROGRAM, SUBROUTINE, FUNCTION, BLOCK DATA, ENTRY, fonctions d'instruction, retours secondaires, procédures en argument (EXTERNAL, INTRINSIC) ; INTEGER, REAL, DOUBLE PRECISION, COMPLEX, DOUBLE COMPLEX, LOGICAL, CHARACTER*n (sous-chaînes, <code>//</code>, <code>*(*)</code>), IMPLICIT et IMPLICIT NONE ; PARAMETER, DIMENSION (7 dimensions, tableaux ajustables et de taille supposée), COMMON, EQUIVALENCE, DATA (DO implicites), SAVE ; GOTO calculé et assigné, IF arithmétique, logique et bloc, DO à étiquette, DO ... END DO, DO WHILE, STOP, PAUSE.</li>
+<li><b>Entrées-sorties</b> : READ, WRITE, PRINT dirigés par liste ou par FORMAT (I, F, E, D, G, A, L, O, Z, X, T, TL, TR, /, :, kP, S, SP, SS, BN, BZ, H, groupes et reprise) ; OPEN, CLOSE, INQUIRE, REWIND, BACKSPACE, ENDFILE ; fichiers séquentiels et à accès direct, formatés ou non ; fichiers internes ; IOSTAT=, ERR=, END=.</li>
+<li><b>Bibliothèque intégrée</b> : les 112 fonctions intrinsèques du Fortran 77 (formes génériques et spécifiques, complexes, LGE/LGT/LLE/LLT) et des extensions : opérations sur les bits (IAND, IOR, ISHFT, BTEST...), constantes B, O, Z et <code>'1A'X</code>, GETARG, IARGC, DATE, TIME, SECNDS, CPU_TIME, RAND, IRAND, SRAND, EXIT, GETENV, FLUSH, SLEEP.</li>
+<li><b>Contrôles à l'exécution</b> (retirés par <code>/NOCHECKS</code>) : indices de tableaux, sous-chaînes, division entière par zéro, arguments de SQRT, LOG, ASIN, EXP..., conversions trop grandes ; le message donne le fichier et la ligne.</li>
+<li><b>Pas pris en charge</b> : Fortran 90 et suivants, NAMELIST, POINTER, ENCODE/DECODE ; INTEGER*8 devient INTEGER*4 et REAL*16 devient DOUBLE PRECISION (avec un avertissement) ; l'appel récursif direct est refusé.</li>
+<li><b>Exemples</b> dans <code>C:\F77</code> (16 fichiers) : les 5 exemples de DEV-COOLS (HELLO, ARITH, DO_TEST, FIBO, SUB_TEST) et BONJOUR (saisie), TABLES (FORMAT), MATRICES (COMMON, tableaux ajustables), COMPLEXE, CHAINES, FICHSEQ (fichier séquentiel), DIRECT (accès direct), TRIGO, SIMPSON (Simpson et Newton en DOUBLE PRECISION), MULTI et MOYENNE (programme en deux fichiers).</li>
+</ul>
+
+Essais dans QEMU : les exemples donnent la même sortie en cible OS/2, Windows et DOS (la cible DOS s'exécute dans la machine virtuelle DOS) ; erreurs d'exécution et codes de sortie (<code>STOP 7</code> donne 7) ; recherche de MOYENNE.F, INCLUDE, <code>/FREE</code>, <code>/SYNTAX</code>, <code>/PRG</code>.
+
+<img width="640" height="480" alt="F77C : compilation et exécution de CHAINES.F (cible OS/2)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/F77C_CHAINES.png" />
+<img width="640" height="480" alt="F77C : MATRICES.F compilé en cible Windows (/T:WIN) et exécuté" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/F77C_WIN.png" />
+
+## Fortran 77 Developer (APPS/F77DEV.PAS)
+
+Le dossier <b>Developer Kit</b> contient <b>Fortran 77 Developer</b> (F77DEV.EXE, source [APPS/F77DEV.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/F77DEV.PAS), icône d'une fenêtre d'éditeur et d'une carte perforée jaune), l'environnement de développement du Fortran 77 d'OS2-Zero, aux menus d'OS/2 (Fichier, Édition, Recherche, Projet, Compiler, Exécuter, Outils, Fenêtre, Aide). Tout l'EDI est dans ce fichier ; pour compiler, il n'appelle que <b>F77C.EXE</b> (cherché dans les Options, à côté de F77DEV.EXE, dans <code>C:\</code> puis dans le PATH), lancé en arrière-plan : le bureau reste disponible pendant la compilation, une boîte non modale en montre la progression (Échap arrête F77C).
+
+<ul>
+<li><b>Fenêtres multiples (MDI)</b> à la façon d'OS/2 : Cascade, Mosaïque, Suivante (F6), Liste (Alt+0), Fermer tout, fenêtre Messages.</li>
+<li><b>Éditeur du format fixe</b> : commentaires (C, c, * en colonne 1) en vert, étiquettes (colonnes 1-5) en rouge, colonne 6 de suite mise en évidence, zone 73-80 sur fond gris, repères des colonnes 6, 7 et 72 ; la barre d'état donne la zone de la colonne (Étiq., Suite, Instr., Ignoré, Comm.). Tab va à la colonne 7 puis de 3 en 3 ; une étiquette tapée dans la zone de l'instruction est rangée en colonnes 1-5 à l'Entrée. Format libre (<code>/FREE</code>) au choix.</li>
+<li><b>Coloration du Fortran 77</b> : instructions et spécificateurs (UNIT=, FMT=, IOSTAT=...), fonctions intrinsèques, opérateurs <code>.EQ.</code>, <code>.AND.</code>, chaînes, nombres (1.5E3, 1.0D0), descripteurs de FORMAT. Retrait automatique (IF ... THEN, DO, DO WHILE, ELSE, END IF, « 10 CONTINUE » qui ferme un DO 10) ; majuscules automatiques ; Outils → Code en MAJUSCULES ; Outils → Renuméroter les étiquettes (10, 20, 30... avec mise à jour des GO TO, DO, FMT=, ERR=, END=...).</li>
+<li><b>Navigation</b> : Unités de programme (Ctrl+L) ; F12 sur un CALL ou un appel de fonction ouvre sa définition (fichiers ouverts, puis <code>NOM.F</code> du répertoire) ; F12 sur une étiquette ou un INCLUDE ; Aller à l'étiquette (Ctrl+E) ; Rechercher, Remplacer, Aller à la ligne, parenthèse correspondante.</li>
+<li><b>Compiler</b> (F9) pour la cible choisie (Compiler → Cible : OS/2 (LX), Windows (PE) ou DOS (MZ), cochée et rappelée dans la barre d'outils) : le programme principal est lié aux fichiers de sous-programmes ouverts ; Maj+F9 vérifie la syntaxe ; Compiler tout. Les erreurs vont dans la fenêtre <b>Messages</b> (Entrée ou double-clic : aller à la ligne et à la colonne) et la ligne fautive est marquée en rouge ; F8 / Maj+F8 : erreur suivante / précédente.</li>
+<li><b>Exécuter</b> (Ctrl+F9) compile si un fichier ou la cible a changé, puis lance le programme dans une fenêtre (machine virtuelle DOS en fenêtre pour la cible DOS), avec une pause à la fin ; paramètres d'exécution.</li>
+<li><b>Fichier → Exemples...</b> : liste des exemples de <code>C:\F77</code> avec leur description ; 7 modèles (programme principal, sous-programme, fonction, fichiers, calcul numérique, tableaux et tri, COMMON et BLOCK DATA) ; projets <code>.F7P</code> ; aide des instructions, du FORMAT, des fonctions intrinsèques et des options de F77C ; réglages dans <code>F77DEV.INI</code> ; <code>F77DEV /TEST</code> fait 83 essais (sortie sur COM1). Lancé sans fichier, Fortran 77 Developer se place dans <code>C:\F77</code>. Si F77C.EXE manque, la fenêtre Messages le dit.</li>
+</ul>
+
+Essais dans QEMU avec F77C : SIMPSON.F compilé (F9) et exécuté (Ctrl+F9) en cible OS/2 puis en cible DOS, avec la même sortie ; BONJOUR.F avec saisie ; erreur volontaire marquée à sa ligne et à sa colonne ; MULTI.F lié à MOYENNE.F ; Compiler tout ; Explorateur et North Commander ouvrent les fichiers <code>.F</code>, <code>.FOR</code>, <code>.F77</code> et <code>.F7P</code> dans Fortran 77 Developer.
+
+<img width="640" height="480" alt="L'objet Fortran 77 Developer dans le dossier Developer Kit" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/F77DEV_DOSSIER.png" />
+<img width="640" height="480" alt="Fortran 77 Developer : MATRICES.F et SIMPSON.F en mosaïque, coloration et colonnes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/F77DEV.png" />
+<img width="640" height="480" alt="Fortran 77 Developer : menu Compiler, Cible" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/F77DEV_CIBLE.png" />
+<img width="640" height="480" alt="Fortran 77 Developer : erreur marquée et fenêtre Messages" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/F77DEV_ERREURS.png" />
+<img width="640" height="480" alt="Fortran 77 Developer : unités de programme de SIMPSON.F" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/F77DEV_UNITES.png" />
+<img width="640" height="480" alt="Fortran 77 Developer : boîte Exemples de C:\F77" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/F77DEV_EXEMPLES.png" />
+<img width="640" height="480" alt="Fortran 77 Developer : exécution de TRIGO.EXE" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/F77DEV_EXECUTION.png" />
+<img width="640" height="480" alt="Fortran 77 Developer : SIMPSON.EXE compilé et exécuté (cible OS/2)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/F77DEV_SIMPSON.png" />
+<img width="640" height="480" alt="Fortran 77 Developer : SIMPSON.EXE en cible DOS, dans la machine virtuelle DOS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/F77DEV_DOS.png" />
+<img width="640" height="480" alt="Fortran 77 Developer : À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/F77DEV_APROPOS.png" />

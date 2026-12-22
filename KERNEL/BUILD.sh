@@ -848,6 +848,18 @@ Exemples MODULA2 "$ROOT"/IMAGE/MODULA2/*.MOD "$ROOT"/IMAGE/MODULA2/*.DEF
 echo "== Oberon Developer (OS2PC : APPS/OBERDEV.PAS, EDI d'OBERONC.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/OBERDEV.PAS" "$W/cd/OBERDEV.EXE" > "$W/OBERDEV.log" 2>&1 || { cat "$W/OBERDEV.log"; exit 1; }
 Exemples OBERON "$ROOT"/IMAGE/OBERON/*.OBN
+# Dossier Developer Kit : F77C (F77C.PAS de la racine, compile par la boucle
+# des *.PAS), compilateur Fortran 77 d'apres F77C86 et F77CW32 du depot
+# DEV-COOLS : il ecrit lui-meme des executables LX pour OS/2 (cible par
+# defaut), PE pour Windows et MZ pour MS-DOS, avec la bibliotheque de
+# Fortran 77 integree (E/S formatees, fichiers sequentiels et directs,
+# intrinseques). Fortran 77 Developer (APPS/F77DEV.PAS) est son EDI MDI
+# (colonnes du format fixe, coloration, etiquettes) : il ne lance que F77C.EXE
+# (en asynchrone, progression par \SHAREMEM\ZF77C.PRG). Exemples IMAGE/F77
+# (.F) dans C:\F77
+echo "== Fortran 77 Developer (OS2PC : APPS/F77DEV.PAS, EDI de F77C.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/F77DEV.PAS" "$W/cd/F77DEV.EXE" > "$W/F77DEV.log" 2>&1 || { cat "$W/F77DEV.log"; exit 1; }
+Exemples F77 "$ROOT"/IMAGE/F77/*.F
 # Dossier Productivite : Davidson Project (APPS/DAVIDSON.PAS), gestion de
 # projets (Gantt, reseau PERT, ressources, calendriers, nivellement, mesures
 # COSMIC et IFPUG), portage de PROJECT.PAS du depot OFFICE-0 : barre de menus

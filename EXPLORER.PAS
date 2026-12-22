@@ -2066,6 +2066,9 @@ Begin
     { source ou projet Oberon : Oberon Developer (EDI d'OBERONC) }
     Else If ((X = 'OBN') Or (X = 'OB') Or (X = 'OBR') Or (X = 'OBP')) And
             (AppPath('OBERDEV.EXE') <> '') Then A := AppPath('OBERDEV.EXE')
+    { source ou projet Fortran 77 : Fortran 77 Developer (EDI de F77C) }
+    Else If ((X = 'F') Or (X = 'FOR') Or (X = 'F77') Or (X = 'F7P')) And
+            (AppPath('F77DEV.EXE') <> '') Then A := AppPath('F77DEV.EXE')
     { programme de l'Atari ST : l'emulateur Atari ST en fenetre ouvre le
       bureau GEM puis lance le programme }
     Else If (X = 'PRG') Or (X = 'APP') Or (X = 'TOS') Or (X = 'TTP') Then A := AppPath('ATARIST.EXE')
