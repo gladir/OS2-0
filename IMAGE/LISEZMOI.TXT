@@ -6170,6 +6170,22 @@ Personal Pascal (C:\PASCAL.PRG) ; un fichier .PAS depose dessus s'ouvre
 dans l'editeur. Elle se deplace comme les autres icones et garde sa place
 dans DESKTOP.INF (Options, Enregistrer le Bureau).
 
+Nouveau (ST BASIC) : une icone ST BASIC sur le bureau GEM ouvre ST BASIC
+(C:\BASIC.PRG, cree par l'emulateur s'il manque), l'interpreteur de
+STBASIC.PAS (depot DEV-COOLS, clone d'Atari ST BASIC 1985) integre dans
+ATARIST. Ses quatre fenetres EDIT, LIST, OUTPUT et COMMAND sont de vraies
+fenetres du GEM, avec la barre de menus Bureau, Fichier, Execute, Edite,
+Debug. Tout le langage est garde : instructions, fonctions, graphismes
+(LINEF, CIRCLE, PCIRCLE, FILL...), son (SOUND, WAVE sur le YM2149),
+fichiers (OPEN, LOAD, SAVE, DIR, KILL, NAME...) sur les disques A:, B:
+et C: du ST, PEEK, POKE, BLOAD, BSAVE et CALL dans la memoire et sur le
+68000 de la machine, RUN "PROG.PRG" (ou .TOS) qui lance un programme du
+ST puis revient. Un fichier .BAS ouvert dans une fenetre du bureau GEM
+ou depose sur l'icone est charge. QUIT ou Fichier, Quitter revient au
+bureau. Moyenne ou haute resolution (en basse resolution, une alerte le
+demande). Exemples dans C:\ATARIST : DEMO, COLORS, COUNT, FILES, GUESS,
+HIRES, HOUSE, MOVPRINT, SALES (.BAS).
+
 Amiga (AMIGA.EXE)
 -----------------
 Emulateur de l'Amiga, dossier Systeme OS2-Zero : objets "Fenetre Amiga"

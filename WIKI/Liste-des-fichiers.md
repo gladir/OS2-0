@@ -600,7 +600,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/ATARIST.PAS</b></td>
-			<td>Atari ST (dossier Système OS2-Zero, objets « Fenêtre Atari ST » et « Atari ST plein écran ») : émulateur du 68000 et de l'électronique du ST (Shifter, MFP, IKBD, YM2149) ; TOS, GEM (AES, VDI, bureau en français) et OSS Personal Pascal (compilateur d'OSSPAS.PAS de DEV-COOLS) réécrits en Pascal, sans ROM d'Atari. Programmes du ST en Personal Pascal (sources et binaires) dans <code>C:\ATARIST</code>, le disque C: du ST.</td>
+			<td>Atari ST (dossier Système OS2-Zero, objets « Fenêtre Atari ST » et « Atari ST plein écran ») : émulateur du 68000 et de l'électronique du ST (Shifter, MFP, IKBD, YM2149) ; TOS, GEM (AES, VDI, bureau en français) et OSS Personal Pascal (compilateur d'OSSPAS.PAS de DEV-COOLS) réécrits en Pascal, sans ROM d'Atari. Programmes du ST en Personal Pascal (sources et binaires) dans <code>C:\ATARIST</code>, le disque C: du ST. ST BASIC intégré (interpréteur de STBASIC.PAS de DEV-COOLS, icône « ST BASIC » du bureau GEM, <code>C:\BASIC.PRG</code>, service 401 du TRAP #6) avec ses exemples <code>.BAS</code> dans <code>C:\ATARIST</code>.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/AMIGA.PAS</b></td>
