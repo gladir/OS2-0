@@ -942,6 +942,11 @@ echo "== VIEW (OS2PC : APPS/VIEW.PAS ; IPFC : CMDREF.INF, VIEW.INF)"
 "$W/os2pc" -Q "$ROOT/APPS/VIEW.PAS" "$W/cd/VIEW.EXE" > "$W/VIEW.log" 2>&1 || { cat "$W/VIEW.log"; exit 1; }
 "$W/ipfc" /Q "$ROOT/IMAGE/VIEW/CMDREF.IPF" "$W/cd/CMDREF.INF" || exit 1
 "$W/ipfc" /Q "$ROOT/IMAGE/VIEW/VIEW.IPF" "$W/cd/VIEW.INF" || exit 1
+# Aide du bureau (BUREAU.INF) : livre illustre ouvert par le bouton Aide (?)
+# du LaunchPad, F1 sur le bureau, l'article Aide du menu du bureau et l'objet
+# Aide du bureau ; images (:artwork.) : captures en BMP de 16 couleurs de
+# IMAGE/VIEW/BUREAU/, rangees dans le .INF par IPFC
+"$W/ipfc" /Q "$ROOT/IMAGE/VIEW/BUREAU.IPF" "$W/cd/BUREAU.INF" || exit 1
 # Dossier Loisirs : Flight (APPS/FLIGHT.PAS), simulateur de vol de FLIGHT.PAS
 # du depot AVIONIX porte sur Presentation Manager : vue 3D (cockpit, exterieure,
 # tour de controle, carte), instruments, physique des fiches .FLT, pilote et

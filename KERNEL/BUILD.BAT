@@ -689,6 +689,11 @@ IF NOT EXIST ..\BUILD\CD\VIEW.EXE GOTO ERREUR
 IF ERRORLEVEL 1 GOTO ERREUR
 ..\BUILD\IPFC /Q ..\IMAGE\VIEW\VIEW.IPF ..\BUILD\CD\VIEW.INF
 IF ERRORLEVEL 1 GOTO ERREUR
+REM Aide du bureau (BUREAU.INF) : livre illustre ouvert par le bouton Aide (?)
+REM du LaunchPad, F1 sur le bureau, l'article Aide du menu du bureau et l'objet
+REM Aide du bureau ; images : captures en BMP de 16 couleurs de IMAGE\VIEW\BUREAU\
+..\BUILD\IPFC /Q ..\IMAGE\VIEW\BUREAU.IPF ..\BUILD\CD\BUREAU.INF
+IF ERRORLEVEL 1 GOTO ERREUR
 REM Dossier Loisirs : Flight (APPS\FLIGHT.PAS), simulateur de vol de FLIGHT.PAS
 REM du depot AVIONIX porte sur Presentation Manager (menus et boites de dialogue
 REM d'OS/2) ; les 222 fiches IMAGE\FLIGHT (.FLT) vont dans C:\FLIGHT, les modeles

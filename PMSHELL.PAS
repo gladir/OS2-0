@@ -27091,8 +27091,16 @@ Begin
   ShowMsg(T, 'Informations syst'#138'me', MB_OK Or MB_INFORMATION);
 End;
 
+{ Aide du bureau : le livre illustre BUREAU.INF (IMAGE/VIEW/BUREAU.IPF,
+  compile par IPFC) ouvert par VIEW, comme l'aide du Workplace Shell
+  d'OS/2 ; sans VIEW ou sans le livre, l'ancien resume d'une ligne }
 Procedure Help;
 Begin
+  If FileExists('C:\VIEW.EXE') And FileExists('C:\BUREAU.INF') Then
+  Begin
+    RunPm('C:\VIEW.EXE', 'C:\BUREAU.INF');
+    Exit;
+  End;
   ShowMsg('Souris : clic pour choisir, double clic pour ouvrir, bouton 2 pour le menu. Clavier : fl'#138'ches, Entr'#130'e, ' +
       'Maj+F10 (menu), Ctrl+'#144'chap (fen'#136'tres), F5, Suppr, Retour arri'#138're, Alt+F4.', 'Aide du bureau',
       MB_OK Or MB_INFORMATION);

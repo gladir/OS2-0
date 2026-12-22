@@ -14,6 +14,7 @@ Le **Workplace Shell** est le bureau d'OS/2 : des dossiers d'objets, des icônes
 - [Bureau en quarante-sept langues (nouveau)](#bureau-en-quarante-sept-langues-nouveau)
 - [Accents des noms français du bureau (corrigé)](#accents-des-noms-français-du-bureau-corrigé)
 - [Nouveau : arrière-plan du bureau](#nouveau--arrière-plan-du-bureau)
+- [Nouveau : Aide du bureau (livre illustré)](#nouveau--aide-du-bureau-livre-illustré)
 
 ## Bureau PMSHELL.EXE (Workplace Shell)
 
@@ -324,3 +325,37 @@ Le fond du bureau n'était qu'une couleur unie (onglet Général). Comme sous OS
 Essais (QEMU) : les quatre modes en 640 x 480 x 16 millions de couleurs (captures ci-dessus) ; FONDOS2.BMP étirée en 640 x 480 x 16 couleurs (VGA, capture ci-dessus), en 256 et en 65 536 couleurs, et en 800 x 600 x 256 couleurs ; dans la miniature, des BMP de 1, 4 (aussi RLE4), 8 (aussi RLE8 et en-tête OS/2 1.x), 16, 24 (aussi de haut en bas) et 32 bits ; Annuler, Par défaut, Couleur... ; l'onglet en anglais ; sur un disque dur, Mosaïque gardée après un arrêt et un redémarrage.
 
 Limites : seulement le format BMP (pas de JPEG, de PNG ni de GIF, pas de BMP compressé en Huffman ou RLE24) ; mise à l'échelle au plus proche voisin, sans lissage ; les noms des icônes sont sur un rectangle de couleur et non transparents ; au-delà de 2048 pels de large, le bureau reste en couleur unie ; les fenêtres des dossiers et l'écran de verrouillage gardent leur couleur ; le message d'erreur d'une image illisible reste en français ; sur le CD-ROM en direct, le choix n'est pas gardé après un redémarrage (OS2.INI n'est pas écrit sur le CD).
+
+## Nouveau : Aide du bureau (livre illustré)
+
+Le grand bouton <b>Aide</b> (? blanc sur fond violet) du LaunchPad, la touche <b>F1</b> sur le bureau, l'article <b>Aide</b> du menu du bureau et l'objet <b>Aide du bureau</b> du dossier Système OS2-Zero n'affichent plus une boîte « Aide du bureau » d'une seule ligne : ils ouvrent, comme l'aide du Workplace Shell d'OS/2, un vrai livre d'aide, <code>C:\BUREAU.INF</code>, dans <a href="Commandes#commandes-prompt-qbasic-setver-share-subst-threads-timeslice-trace-tracebuf-tracefmt-trapdump-undelete-unpack-view-vmdisk-et-xdfcopy">VIEW</a> (procédure <code>Help</code> de PMSHELL.PAS : <code>VIEW C:\BUREAU.INF</code> ; sans VIEW.EXE ou sans le livre, l'ancien résumé s'affiche encore).
+
+<img width="640" height="480" alt="OS2-Zero : Aide du bureau, sujet Bienvenue avec la vue d'ensemble du bureau et ses repères numérotés" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AIDE_BUREAU.png" />
+
+Le livre a 35 sujets, rangés dans une table des matières à deux niveaux, avec un index de 88 entrées, la recherche plein texte de VIEW (Ctrl+S) et des liens entre les sujets :
+
+<table>
+	<tr><th>Chapitre</th><th>Sujets</th></tr>
+	<tr><td>Bienvenue</td><td>Vue d'ensemble du bureau (capture avec 8 repères : Système OS2-Zero, Lecteurs, Invite de commandes, Broyeur, Arrêt, dossiers d'applications, petits et grands boutons du LaunchPad) et liens « Pour commencer ».</td></tr>
+	<tr><td>Premiers pas</td><td>Utiliser la souris (tableau des gestes : clic, Ctrl+clic, double clic, bouton 2, glisser) ; Utiliser le clavier (deux tableaux : touches du bureau et des dossiers, touches de toutes les fenêtres et du système).</td></tr>
+	<tr><td>Les objets du bureau</td><td>Sortes d'objets ; Les dossiers (tableau des onze dossiers du bureau et de leur contenu) ; Lecteurs, fichiers ; Les modèles ; Le Broyeur.</td></tr>
+	<tr><td>Les menus contextuels</td><td>Le menu du bureau, Le menu Nouveau, Le menu d'un objet : chaque article expliqué, avec la capture du menu.</td></tr>
+	<tr><td>Copier et déplacer</td><td>Choisir des objets ; Copier et coller ; Glisser-déposer (tableau : dépôt sur un dossier, une autre unité, le Broyeur, le LaunchPad ; Ctrl, Ctrl+Maj) ; Les raccourcis ; Nom et propriétés.</td></tr>
+	<tr><td>Les fenêtres</td><td>Anatomie d'une fenêtre (7 repères : menu système, barre de titre, Réduire, Agrandir, barre de défilement, bord, objet choisi) ; Liste des fenêtres.</td></tr>
+	<tr><td>Le LaunchPad</td><td>Les 9 boutons et les flèches de tiroir, le clavier ; Les tiroirs ; Rechercher ; Ajouter, retirer.</td></tr>
+	<tr><td>Lancer un programme</td><td>Fenêtre du bureau, plein écran ou Fenêtre OS/2 ; Fenêtre OS/2 (HELP, /?, VIEW CMDREF) ; Plein écran (Ctrl+Échap, Alt+Échap) ; DOS et Windows.</td></tr>
+	<tr><td>Personnaliser</td><td>Configuration du système (six carnets) ; Paramètres système (anatomie d'un carnet : onglets, page, boutons, reliure ; changer la résolution).</td></tr>
+	<tr><td>Arrêter l'ordinateur, Dépannage, Pour en savoir plus, Glossaire</td><td>Arrêt et Ctrl+Alt+Suppr ; programme qui ne répond plus, SYS3175, fenêtre disparue, écran illisible, C: en lecture seule ; autres sources d'aide ; dix termes du Workplace Shell.</td></tr>
+</table>
+
+<img width="640" height="480" alt="OS2-Zero : Aide du bureau, sujet Le LaunchPad (capture du LaunchPad avec 9 repères et leur légende)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AIDE_BUREAU_LAUNCHPAD.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Aide du bureau, sujet Les fenêtres (anatomie d'une fenêtre de dossier)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AIDE_BUREAU_FENETRES.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Aide du bureau, sujet Le menu du bureau (capture du menu contextuel)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AIDE_BUREAU_MENU.png" />
+
+Les 15 illustrations sont de vraies captures d'OS2-Zero (bureau, LaunchPad, tiroir, fenêtre d'un dossier, menus du bureau et d'un objet, sous-menu Nouveau, Liste des fenêtres, Système - Paramètres, Configuration du système, Lecteurs, Modèles, Rechercher des objets, boîte Arrêt, Fenêtre OS/2), découpées, réduites à 360 points de large au plus et ramenées aux 16 couleurs de la VGA, avec des repères numérotés (cercles rouges) qui renvoient aux listes numérotées du texte. Elles sont rangées en BMP de 4 bits dans <code>IMAGE/VIEW/BUREAU/</code> ; le source du livre est <code>IMAGE/VIEW/BUREAU.IPF</code> (ASCII, accents en symboles IPF), compilé en <code>BUREAU.INF</code> (environ 520 Ko) par IPFC dans <code>KERNEL/BUILD.sh</code> et <code>BUILD.BAT</code>.
+
+Pour cela, <b>IPFC</b> et <b>VIEW</b> comprennent maintenant la balise <code>:artwork name='image.bmp' [align=left|center|right].</code> des documents d'IBM (voir [Commandes](Commandes#commandes-prompt-qbasic-setver-share-subst-threads-timeslice-trace-tracebuf-tracefmt-trapdump-undelete-unpack-view-vmdisk-et-xdfcopy)). Les listes numérotées (<code>:ol.</code>) ont aussi une espace entre le numéro et le texte (« 1. Verrouiller » au lieu de « 1.Verrouiller »), dans tous les documents.
+
+Essais (QEMU) : clic sur le bouton ? du LaunchPad, F1 sur le bureau et menu du bureau -&gt; Aide ouvrent le livre ; défilement d'un sujet illustré (Pg.Suiv, Ctrl+Fin), liens « Pour commencer », table des matières (branches développées), Index (Ctrl+I) et Rechercher « tiroir » (5 sujets trouvés) ; captures ci-dessus.
