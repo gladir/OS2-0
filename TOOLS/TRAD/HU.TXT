@@ -306,7 +306,7 @@ CA757B	Helyi menük:
 E99CC5	Mértékegységek
 E27865	Metrikus
 3EA31E	Százlábú
-74FE9D	Időjárás
+74FE9D	Időzítés
 0057D4	Sablonok
 D58D52	Hónap, nap, év (HH/NN/ÉÉÉÉ)
 61B09D	Az én állatkertem
@@ -503,6 +503,29 @@ D6B80E	Nyújtott
 E78579	Igazított
 FA59DD	A kép nem olvasható
 44D58D	Szín...
+38A15B	Billentyűzet
+C430B7	Kiosztás
+E56CA4	Billentyűzetkiosztás:
+0BD4B4	Jelenlegi kiosztás:
+72D5A6	Kódlap:
+CAEA1A	Kék: Alt Gr-rel
+4AB8FF	Piros: holt billentyű
+C704F7	Azonnal módosítva, CONFIG.SYS-ben tárolva.
+52903D	Csak erre a munkamenetre (CONFIG.SYS nincs mentve).
+7DA8AC	Súgó - Billentyűzet
+C13E1D	Kiosztás: a listából választva azonnal a kernelhez kerül (minden munkamenet), és a CONFIG.SYS-ben marad (DEVINFO=KBD). Rajz: fent Shift, lent normál, kék Alt Gr, piros holt billentyű.
+C89CDA	Ismétlési késleltetés
+F98784	Ismétlési sebesség
+6F363B	Rövid
+A50656	Hosszú
+A4F60B	Kanadai francia
+9F1888	Csehország
+4BA67E	Magyarország
+A2F804	Lengyelország
+A02012	Svájci francia
+DEFF5F	Svájci német
+6F69AE	Szlovénia
+093A1A	Jugoszlávia
 [LAUNCHPAD]
 247EAE	Frissítés
 FFE849	Hozzáadás a LaunchPadhez

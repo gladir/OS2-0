@@ -6945,3 +6945,21 @@ vue Executer et deboguer a maintenant une ligne choisie (launch.json puis
 tasks.json) que les memes touches deplacent, et Entree la lance.
 L'Explorateur savait deja le faire. Dans l'editeur, les fleches
 deplacent toujours le curseur.
+
+Configuration du systeme : objet Clavier (nouveau)
+--------------------------------------------------
+
+Le dossier Configuration du systeme (Systeme OS2-Zero) a un objet
+Clavier, a cote de Souris. Son carnet a deux onglets. Disposition : la
+liste des 23 dispositions de KEYB (BE BR CF CZ DK FR GR HU IT LA NL NO
+PL PO SF SG SL SP SU SV UK US YU) et le dessin du clavier a 102 touches
+de la disposition active : caractere avec Maj en haut, normal en bas,
+Alt Gr en bleu, touche morte en rouge. Choisir une disposition (clic ou
+fleches) l'applique tout de suite a toutes les sessions (PM, OS/2, DOS)
+et l'ecrit dans CONFIG.SYS (DEVINFO=KBD,xx,C:\KEYBOARD.DCP) ; le bureau
+la recharge a chaque demarrage, ce qui fait aussi servir la ligne
+DEVINFO=KBD ecrite par l'installation. Sur le CD-ROM, le changement ne
+vaut que pour la session (le carnet le dit). Annuler rend la disposition
+d'avant, Par defaut celle du pays. Minutage : delai avant repetition
+(250 a 1000 ms) et vitesse de repetition (2 a 30 car./s), avec une zone
+d'essai ; garde dans OS2.INI, comme MODE CON RATE= DELAY=.

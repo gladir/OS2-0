@@ -688,6 +688,10 @@ OS2-Zero) contient les carnets de r&ea.glage &colon.
 logo, langue, arri&eg.re-plan.
 :dt.Souris
 :dd.vitesse, double clic, boutons pour gaucher.
+:dt.Clavier
+:dd.disposition du clavier (23 pays, dessin des touches, aussit&oc.t
+appliqu&ea.e et gard&ea.e dans CONFIG.SYS), d&ea.lai et vitesse de
+r&ea.p&ea.tition.
 :dt.Couleurs du bureau
 :dd.couleurs des fen&ec.tres et du fond.
 :dt.Langue
