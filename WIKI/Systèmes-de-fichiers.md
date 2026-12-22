@@ -11,6 +11,7 @@ Les commandes qui préparent les disques (FDISK, FORMAT, CHKDSK) sont décrites 
 - [Lecteurs réseau : Connecter un lecteur réseau (SMB.IFS, Windows Server, Samba)](#lecteurs-réseau--connecter-un-lecteur-réseau-smbifs-windows-server-samba)
 - [Dossiers partagés de VirtualBox (VBOXSF.IFS)](#dossiers-partagés-de-virtualbox-vboxsfifs)
 - [CD en direct : fichiers du CD modifiables (copie sur écriture)](#cd-en-direct--fichiers-du-cd-modifiables-copie-sur-écriture)
+- [Masques de recherche des FSD : règles d'OS/2 (corrigé)](#masques-de-recherche-des-fsd--règles-dos2-corrigé)
 
 ## CD-ROM après un démarrage du disque dur
 
@@ -165,3 +166,14 @@ Essais : QEMU n'a pas de VMMDev ; un transport d'essai de VBOXSF.IFS (<code>VBOX
 Limites : une autre poignée déjà ouverte en lecture continue de lire le CD ; les répertoires du CD ne se suppriment ni ne se renomment ; chaque copie, masque ou fichier en mémoire prend une des 128 entrées du disque virtuel. Le schéma 14 de l'application Architecture (Systèmes de fichiers → Routeur IFS) le mentionne dans la boîte « Lecteurs spéciaux ».
 
 <img width="640" height="480" alt="Architecture : routeur IFS, C: du CD en copie sur écriture" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITEC_VUE14_IFS.png" />
+
+## Masques de recherche des FSD : règles d'OS/2 (corrigé)
+
+<b>Corrigé.</b> HPFS.IFS, FAT32.IFS et NTFS.IFS comparaient le nom entier au masque de FS_FINDFIRST. Un masque terminé par un point ne trouvait donc rien : <code>DIR A*.</code> ne donnait pas le répertoire ADA, alors que sous OS/2 ce masque désigne les noms sans extension. SMB.IFS et VBOXSF.IFS, eux, rendaient au contraire tous les noms en A, extensions comprises. Les cinq FSD (<code>MatchMask</code>, et <code>Glob</code> pour les trois premiers) suivent maintenant les règles d'OS/2, qui sont aussi celles du noyau pour le CD-ROM et le disque virtuel :
+<ul>
+<li><code>*</code> et <code>*.*</code> : tout ;</li>
+<li><code>*.</code> et <code>A*.</code> : seulement les noms sans point ;</li>
+<li><code>NOM.*</code> : accepte aussi <code>NOM</code> ;</li>
+<li><code>?</code> : un caractère, ou aucun en fin de nom ou devant le point (<code>A?.TXT</code> trouve <code>A.TXT</code>).</li>
+</ul>
+Le même <code>MatchMask</code> sert aux notifications de changement (DosFindNotify). FAT32.IFS compare toujours aussi le nom court 8.3. Détails et essais : [Masques sans extension](Commandes#masques-sans-extension--dir-a-et-dir--corrigé).

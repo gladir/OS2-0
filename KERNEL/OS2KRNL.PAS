@@ -271,6 +271,8 @@ Type
     MemLive   : Boolean;     { memoire physique pas encore rendue }
     HandleOpen : Boolean;    { handle du processus ouvert (code de sortie) }
     NoPreempt : Boolean;     { pas de preemption (programme de PM) }
+    TabComp   : Boolean;     { completion des noms par Tab dans ReadLine
+                               (CMD.EXE, KrnTaskCtl 124) }
     PrioCls   : LongInt;     { classe de priorite (DosSetPriority) : 1 temps
                                libre (tranche de 10 ms au lieu de 30) }
     NextTid   : LongInt;     { prochain identificateur de fil }
@@ -336,6 +338,8 @@ Var
   HistCount        : LongInt;
   HistOn           : Boolean;       { KEYS ON : rappel par les fleches }
   HistLast         : String[127];   { derniere ligne (F3, meme KEYS OFF) }
+  KbdLastXt        : LongInt;       { etat des touches de la derniere touche
+                                      rendue par GetKey (Maj+Tab) }
   LineBuf          : String;
   LinePos          : LongInt;       { prochain caractere a rendre par ReadFile }
   LineReady        : Boolean;
@@ -2587,19 +2591,37 @@ Begin
       sti
     end;
   Until (X And $60000) = 0;     { relachements et changements d'etat ignores }
+  KbdLastXt := X;
   { touche traduite par un moniteur : E0h (touche grise) -> 00h }
   If ((X And $80000) <> 0) And ((V And $FF) = $E0) And (((V Shr 8) And $FF) <> $E0) Then
     V := V And $FF00;
   GetKey := V;
 End;
 
+{ Completion par Tab : partie 11 (apres FindClose) }
+Function TabNext(Dir, Pfx, Cur : String; Back : Boolean; Var IsD : Boolean; Var N : LongInt) : String; Forward;
+
 { Editeur de ligne : saisie avec echo, retour arriere, fleches gauche et
   droite, Debut, Fin, Suppr, Echap, historique (fleches haut et bas, avec
-  KEYS ON : KrnTaskCtl 98/99), F3 (derniere ligne) }
+  KEYS ON : KrnTaskCtl 98/99), F3 (derniere ligne).
+  Completion des noms par Tab, pour un processus qui l'a demandee
+  (CMD.EXE : KrnTaskCtl 124) : le mot qui finit au curseur (depuis le
+  dernier espace, < > ou | hors guillemets ; guillemets enleves) est
+  coupe en repertoire tape (jusqu'au dernier \ ou :) et debut du nom ;
+  Tab le remplace par le premier nom du repertoire qui commence ainsi
+  (ordre alphabetique, sans tenir compte de la casse), les Tab suivants
+  par les noms suivants (Maj+Tab : precedents), en boucle. Un
+  repertoire recoit \ a la fin, un nom avec espaces est mis entre
+  guillemets. Quand il n'y a qu'un nom, le Tab suivant repart du mot
+  (un repertoire complete : son contenu). Toute autre touche arrete le
+  defilement. Le texte apres le curseur est garde. Sans KrnTaskCtl 124,
+  Tab est ignore comme avant. }
 Procedure ReadLine(Var S : String);
 Var
   K, Ch, Sc, Pos, I, StartRow, StartCol, HistIdx, OldLen, EPos : LongInt;
   Echo, ET : String; SerEcho : Boolean;
+  TabOk, TabOn, IsTab, Back, InQ, IsD : Boolean; TabW, TabN : LongInt;
+  TabDir, TabPfx, TabCur, W : String;
 
   { terminal de la console serie : seule la partie changee de la ligne est
     renvoyee (retour arriere jusqu'au premier caractere different, la fin
@@ -2664,12 +2686,62 @@ Begin
   SerEcho := (SerConOn And (CurSess = SerSess) And SerialOk) Or (PtyCur >= 0);
   StartRow := CurRow; StartCol := CurCol;
   HistIdx := HistCount;
+  TabOk := False;
+  If CurProc >= 0 Then TabOk := Procs[CurProc].TabComp;
+  TabOn := False; TabW := 1; TabDir := ''; TabPfx := ''; TabCur := '';
   Repeat
     K := GetKey;
     Ch := K And $FF;
     Sc := (K Shr 8) And $FF;
     If Ch = 13 Then Break;
-    If Ch = 8 Then
+    { Tab (09h) ; Maj+Tab : 0Fh sans caractere (BIOS, fenetre OS/2) ou
+      Tab avec Maj enfoncee (plein ecran) }
+    IsTab := (Ch = 9) Or ((Ch = 0) And (Sc = $0F));
+    If Not IsTab Then TabOn := False;
+    If IsTab Then
+    Begin
+      If TabOk Then
+      Begin
+        Back := (Ch = 0) Or ((KbdLastXt And 3) <> 0);
+        If Not TabOn Then
+        Begin
+          { mot a completer : du dernier separateur hors guillemets au curseur }
+          InQ := False; TabW := 1;
+          For I := 1 To Pos Do
+            If S[I] = '"' Then InQ := Not InQ
+            Else If (Not InQ) And (S[I] In [' ', #9, '<', '>', '|']) Then TabW := I + 1;
+          W := '';
+          For I := TabW To Pos Do
+            If S[I] <> '"' Then W := W + S[I];
+          I := Length(W);
+          While (I > 0) And Not (W[I] In ['\', ':']) Do Dec(I);
+          TabDir := Copy(W, 1, I);
+          TabPfx := Copy(W, I + 1, 255);
+          TabCur := '';
+          TabOn := True;
+        End;
+        W := TabNext(TabDir, TabPfx, TabCur, Back, IsD, TabN);
+        If W <> '' Then
+        Begin
+          TabCur := W;
+          W := TabDir + W;
+          If IsD Then W := W + '\';
+          InQ := False;
+          For I := 1 To Length(W) Do
+            If W[I] = ' ' Then InQ := True;
+          If InQ Then W := '"' + W + '"';
+          If TabW - 1 + Length(W) + Length(S) - Pos <= 250 Then
+          Begin
+            S := Copy(S, 1, TabW - 1) + W + Copy(S, Pos + 1, 255);
+            Pos := TabW - 1 + Length(W);
+            Redraw;
+          End;
+          { un seul nom : le Tab suivant repart du mot (contenu du repertoire) }
+          If TabN <= 1 Then TabOn := False;
+        End;
+      End;
+    End
+    Else If Ch = 8 Then
     Begin
       If Pos > 0 Then
       Begin
@@ -6060,7 +6132,8 @@ Begin
   IsDir := PathInfo(Path, A, S, T, L, R) And ((A And FileAttrDirectory) <> 0);
 End;
 
-{ Comparaison avec un masque DOS (* et ?) }
+{ Comparaison avec un masque DOS (* et ?) : nom et extension compares
+  separement ; "A*." et "*." : noms sans extension ; "*" et "*.*" : tout }
 Function MatchMask(Name, Mask : String) : Boolean;
 Var N, M : String; PN, PM : LongInt;
 
@@ -6088,7 +6161,9 @@ Var N, M : String; PN, PM : LongInt;
         Exit;
       End;
     End;
-    While (J <= Length(P)) And (P[J] = '*') Do Inc(J);
+    { "?" accepte aussi l'absence de caractere en fin de nom ou d'extension
+      (A?.TXT : A.TXT et AB.TXT), comme DOS et OS/2 }
+    While (J <= Length(P)) And ((P[J] = '*') Or (P[J] = '?')) Do Inc(J);
     Glob := J > Length(P);
   End;
 
@@ -9026,6 +9101,69 @@ Begin
   FindClose := 1;
 End;
 
+{ Completion par Tab (ReadLine, processus qui l'a demandee par KrnTaskCtl
+  124) : nom suivant Cur ('' : le premier ; Back : le precedent, '' : le
+  dernier), dans l'ordre alphabetique sans tenir compte de la casse, des
+  entrees du repertoire Dir (tel que tape : relatif, absolu, avec ou sans
+  unite ; '' : repertoire courant) qui commencent par Pfx ; apres le
+  dernier, on revient au premier. IsD : c'est un repertoire ; N : nombre
+  de noms qui conviennent. '' : aucun. Pas de liste gardee : la recherche
+  est refaite a chaque Tab (le noyau peut changer de tache pendant
+  l'attente du clavier). }
+Function TabNext(Dir, Pfx, Cur : String; Back : Boolean; Var IsD : Boolean; Var N : LongInt) : String;
+Var
+  Z : Array[0..259] Of Byte;
+  Fd : Array[0..319] Of Byte;
+  H, A, BestA, WrapA : LongInt;
+  Nm, U, UP, UC, Best, UBest, Wrap, UWrap : String;
+Begin
+  TabNext := ''; IsD := False; N := 0;
+  If Length(Dir) > 250 Then Exit;
+  PutPStr(LongInt(@Z), Dir + '*', 260);
+  H := FindFirstFileA(LongInt(@Z), LongInt(@Fd));
+  If H = -1 Then Exit;
+  UP := UpStr(Pfx); UC := UpStr(Cur);
+  Best := ''; UBest := ''; Wrap := ''; UWrap := ''; BestA := 0; WrapA := 0;
+  Repeat
+    Nm := PStr(LongInt(@Fd) + 44);
+    A := MemL[0:LongInt(@Fd)];
+    U := UpStr(Nm);
+    If (Nm <> '') And (Nm <> '.') And (Nm <> '..') And (Copy(U, 1, Length(UP)) = UP) Then
+    Begin
+      Inc(N);
+      If Back Then
+      Begin
+        If ((UC = '') Or (U < UC)) And ((Best = '') Or (U > UBest)) Then
+        Begin
+          Best := Nm; UBest := U; BestA := A;
+        End;
+        If (Wrap = '') Or (U > UWrap) Then
+        Begin
+          Wrap := Nm; UWrap := U; WrapA := A;
+        End;
+      End
+      Else
+      Begin
+        If ((UC = '') Or (U > UC)) And ((Best = '') Or (U < UBest)) Then
+        Begin
+          Best := Nm; UBest := U; BestA := A;
+        End;
+        If (Wrap = '') Or (U < UWrap) Then
+        Begin
+          Wrap := Nm; UWrap := U; WrapA := A;
+        End;
+      End;
+    End;
+  Until FindNextFileA(H, LongInt(@Fd)) = 0;
+  FindClose(H);
+  If Best = '' Then
+  Begin
+    Best := Wrap; BestA := WrapA;
+  End;
+  IsD := (BestA And FileAttrDirectory) <> 0;
+  TabNext := Best;
+End;
+
 { --- Chaines (unite Strings) --- }
 
 Function lstrlenA(P : LongInt) : LongInt;
@@ -10667,6 +10805,7 @@ Begin
   Procs[Pid].MemLive := True;
   Procs[Pid].HandleOpen := False;
   Procs[Pid].NoPreempt := False;
+  Procs[Pid].TabComp := False;
   Procs[Pid].PrioCls := 2;
   Procs[Pid].NextTid := 2;
   Procs[Pid].Sess := 0;
@@ -12868,6 +13007,15 @@ Begin
             PutPStr(P2, History[P1], P3);
           KrnTaskCtl := HistCount;
         End;
+   { 124 : completion des noms par Tab dans l'editeur de ligne (ReadLine)
+           pour le processus courant : P1 = 0 non, 1 oui, autre : lire ;
+           rend l'etat d'avant (1 oui). CMD.EXE la demande pour son
+           invite ; un programme lance par CMD ne l'a pas. }
+   124 : If CurProc >= 0 Then
+         Begin
+           KrnTaskCtl := Ord(Procs[CurProc].TabComp);
+           If (P1 = 0) Or (P1 = 1) Then Procs[CurProc].TabComp := P1 = 1;
+         End;
    { 99 : KEYS : P1 = 0 OFF (l'historique est vide), 1 ON, autre :
           lire ; rend l'etat d'avant (1 ON) }
    99 : Begin
@@ -24469,6 +24617,7 @@ Begin
   Procs[Pid].MemLive := True;
   Procs[Pid].HandleOpen := False;
   Procs[Pid].NoPreempt := False;
+  Procs[Pid].TabComp := False;
   Procs[Pid].PrioCls := 2;
   Procs[Pid].NextTid := 2;
   Procs[Pid].Sess := 0;
@@ -25645,6 +25794,7 @@ Begin
   Procs[Pid].CurDir := CurDir;
   Procs[Pid].HandleOpen := False;
   Procs[Pid].NoPreempt := False;
+  Procs[Pid].TabComp := False;
   Procs[Pid].PrioCls := 2;
   Procs[Pid].NextTid := 2;
   Procs[Pid].Sess := 0;
@@ -26521,6 +26671,7 @@ Begin
   Procs[Pid].CurDir := CurDir;
   Procs[Pid].HandleOpen := False;
   Procs[Pid].NoPreempt := False;
+  Procs[Pid].TabComp := False;
   Procs[Pid].PrioCls := 2;
   Procs[Pid].NextTid := 2;
   Procs[Pid].Sess := 0;

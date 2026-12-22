@@ -6945,3 +6945,28 @@ vue Executer et deboguer a maintenant une ligne choisie (launch.json puis
 tasks.json) que les memes touches deplacent, et Entree la lance.
 L'Explorateur savait deja le faire. Dans l'editeur, les fleches
 deplacent toujours le curseur.
+
+CMD.EXE : masques sans extension (corrige) et completion par Tab (nouveau)
+--------------------------------------------------------------------------
+Corrige : DIR a*. ne trouvait rien sur un disque dur ou sur le disque
+virtuel D:, alors que DIR ADA.* trouvait le repertoire ADA. Les pilotes
+de systemes de fichiers (HPFS.IFS, FAT32.IFS, NTFS.IFS, SMB.IFS et
+VBOXSF.IFS) suivent maintenant les regles d'OS/2, comme le noyau pour le
+CD-ROM : * et *.* donnent tout ; un masque termine par un point (*. ou
+A*.) ne donne que les noms sans extension ; NOM.* donne aussi NOM ; ?
+remplace un caractere, ou aucun en fin de nom ou devant le point
+(A?.TXT donne A.TXT et AB.TXT). DIR, COPY, FOR et IF EXIST en profitent.
+DEL et ERASE acceptent maintenant les masques (DEL A*., DEL *.TMP ;
+DEL *.* demande une confirmation) et ne suppriment jamais les
+repertoires. Les parametres de CMD peuvent etre entre guillemets
+(MD "Mon dossier", CD "Mon dossier").
+
+Nouveau : a l'invite de CMD.EXE, Tab complete le dernier mot de la ligne
+avec un nom de fichier ou de repertoire (chemin relatif ou absolu, avec
+l'unite) : CD \AT puis Tab donne CD \ATARIST\. Les Tab suivants font
+defiler les autres noms dans l'ordre alphabetique, Maj+Tab en arriere.
+Un repertoire recoit \ a la fin ; un nom avec des espaces est mis entre
+guillemets. La completion est faite par l'editeur de ligne du noyau
+(KrnTaskCtl 124) : elle marche en plein ecran, dans une fenetre OS/2 et
+sur la console serie COM1 (sans Maj+Tab). Les programmes lances par CMD
+ne l'ont pas.

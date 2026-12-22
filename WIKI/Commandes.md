@@ -22,7 +22,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 	<tr><td><b>BASH</b></td><td>Interpréteur de commandes <code>bash</code> d'Unix pour OS2-Zero (compatible avec bash 5.2) : portage de <code>/bin/sh</code> de Linux-0 (<code>KERNEL32/USR/SH.PAS</code>, mode bash) ; variables, tableaux, <code>$(( ))</code>, <code>$( )</code>, fonctions, <code>[[ ]]</code>, tubes, redirections, <code>&lt;( )</code>, éditeur de ligne avec historique et complétion ; 171 commandes de Linux intégrées (portées de LINUX-0). Objets « Bash plein écran » et « Bash en fenêtre » du dossier Système OS2-Zero.</td></tr>
 	<tr><td><b>CACHE</b></td><td>Cette commande permet de régler l'antémémoire du système de fichiers HPFS : écriture différée (<code>/LAZY:ON|OFF</code>), âge maximal des tampons (<code>/MAXAGE:</code>), délais d'inactivité du disque et des tampons (<code>/DISKIDLE:</code>, <code>/BUFFERIDLE:</code>, 500 ms par défaut) ; sans paramètre, elle affiche les réglages et les statistiques (lectures trouvées, secteurs à écrire, démon d'écriture).</td></tr>
 	<tr><td><b>CHKDSK</b></td><td>Cette commande permet de vérifier le disque : analyse des unités FAT12, FAT16, FAT32, HPFS et NTFS (moteur de ScanDisk de Pasdows 95) et correction des erreurs par le pilote du volume avec /F.</td></tr>
-	<tr><td><b>CMD</b></td><td>Cette commande permet de lancer l'interpréteur de commande OS/2. Il s'agit d'un équivalent du CMD de OS/2. Nouveau : <code>CMD /K commande</code> exécute la commande puis garde l'invite ouverte ; voir <a href="#cmd-k--la-commande-puis-linvite-nouveau">CMD /K</a>.</td></tr>
+	<tr><td><b>CMD</b></td><td>Cette commande permet de lancer l'interpréteur de commande OS/2. Il s'agit d'un équivalent du CMD de OS/2. Nouveau : <code>CMD /K commande</code> exécute la commande puis garde l'invite ouverte ; voir <a href="#cmd-k--la-commande-puis-linvite-nouveau">CMD /K</a>. Nouveau : <b>Tab</b> complète les noms de fichiers et de répertoires ; voir <a href="#complétion-des-noms-par-tab-dans-cmdexe-nouveau">Complétion par Tab</a>.</td></tr>
 	<tr><td><b>COBOLC</b></td><td>Compilateur COBOL (commande COBOLC, dossier Developer Kit) écrit en un seul fichier Pascal (COBOLC.PAS, compilé par OS2PC), d'après les compilateurs COBOL du dépôt DEV-COOLS : COBOL-85 et une bonne partie de COBOL 2002, format fixe ou libre, fichiers séquentiels, relatifs et indexés, SORT, arithmétique décimale exacte, 92 fonctions intrinsèques ; il produit lui-même des exécutables LX pour OS/2 (<code>/T:OS2</code>, par défaut), PE pour Windows (<code>/T:WIN</code>) et MZ pour MS-DOS (<code>/T:DOS</code>) ; exemples dans <code>C:\COBOL</code>. Voir <a href="Programmes-Developer-Kit#cobolc-compilateur-cobol-cobolcpas">COBOLC</a>.</td></tr>
 	<tr><td><b>COMMAND</b></td><td>Logiciel clone d'un <i>COMMAND.COM</i> du système d'exploitation <a href="https://www.gladir.com/OS/DOS/intro.htm"><i>DOS</i></a>.</td></tr>
 	<tr><td><b>COMP</b></td><td>Cette commande permet de comparer deux fichiers. Cette commande est un equivalent du <a href="https://www.gladir.com/OS/PCDOS/intro.htm">PC-DOS</a> ou <a href="https://www.gladir.com/OS/MSDOS/intro.htm">MS-DOS</a>.</td></tr>
@@ -118,6 +118,8 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 - [%VARIABLE% à l'invite de CMD.EXE et avec CMD /C (nouveau)](#variable-à-linvite-de-cmdexe-et-avec-cmd-c-nouveau)
 - [CMD /K : la commande, puis l'invite (nouveau)](#cmd-k--la-commande-puis-linvite-nouveau)
 - [Commandes enchaînées de CMD.EXE : &, && et || (nouveau)](#commandes-enchaînées-de-cmdexe----et--nouveau)
+- [Masques sans extension : DIR A*. et DIR *. (corrigé)](#masques-sans-extension--dir-a-et-dir--corrigé)
+- [Complétion des noms par Tab dans CMD.EXE (nouveau)](#complétion-des-noms-par-tab-dans-cmdexe-nouveau)
 
 ## Commande CHKDSK : vérification et correction des disques (CHKDSK.PAS)
 
@@ -1183,3 +1185,48 @@ Essayé dans OS2-Zero (QEMU) : les 14 exemples s'exécutent ; 02CALCUL donne <co
 <img width="640" height="480" alt="CSCRIPT : HELP CSCRIPT" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CSCRIPT_AIDE.png" />
 
 <b>Nouveau (HELP).</b> La liste « Commandes externes » de <code>HELP</code> montre aussi le compilateur Rust RUSTC (90 commandes), et la Référence des commandes (<code>HELP RUSTC</code>, CMDREF.INF) a sa page : syntaxe, cibles, options et codes de sortie.
+
+## Masques sans extension : DIR A*. et DIR *. (corrigé)
+
+<b>Corrigé.</b> <code>DIR a*.</code> ne trouvait rien (« Les 0 fichier(s) ») sur un disque dur ou sur le disque virtuel D:, alors que <code>DIR ADA.*</code> trouvait le répertoire ADA. Sous OS/2 et MS-DOS, un masque terminé par un point désigne les noms <b>sans extension</b>. La cause n'était ni dans CMD.EXE ni dans DosFindFirst : CMD passe le masque tel quel, et le noyau le confie au système de fichiers de l'unité. La comparaison du CD-ROM et du disque virtuel du noyau (<code>MatchMask</code>, partie 11 de <code>OS2KRNL.PAS</code>) séparait déjà le nom et l'extension. En revanche, les FSD comparaient le nom entier au masque : « ADA » ne contient pas de point, donc <code>A*.</code> ne pouvait pas lui correspondre. Les FSD concernés sont HPFS.IFS, FAT32.IFS et NTFS.IFS (<code>Glob</code> et <code>MatchMask</code>). SMB.IFS et VBOXSF.IFS, eux, acceptaient au contraire tous les noms en A, extensions comprises.
+
+Les cinq FSD suivent maintenant les mêmes règles que le noyau, celles d'OS/2 :
+<ul>
+<li><code>*</code> et <code>*.*</code> : tous les noms, avec ou sans extension ;</li>
+<li>un masque terminé par un point (<code>*.</code>, <code>A*.</code>, <code>A?.</code>) : seulement les noms sans point (<code>.</code> et <code>..</code> restent listés par <code>DIR *.</code>, comme sous OS/2) ;</li>
+<li><code>NOM.*</code> accepte aussi <code>NOM</code> (extension vide) ;</li>
+<li><code>?</code> remplace un caractère, ou aucun en fin de nom ou devant le point : <code>A?.TXT</code> trouve <code>A.TXT</code> et <code>AB.TXT</code> (aussi dans le noyau, pour le CD-ROM).</li>
+</ul>
+
+Toutes les commandes qui cherchent des fichiers profitent de ces règles : <code>DIR</code>, <code>COPY</code> (<code>COPY *. \ADA</code>), <code>FOR</code>, <code>IF EXIST</code>, les programmes qui appellent DosFindFirst. <b>Nouveau en même temps</b> : <code>DEL</code> et <code>ERASE</code> acceptent les masques (<code>DEL A*.</code>, <code>DEL ADA\*.TMP</code>). Ils suppriment les fichiers qui conviennent, jamais les répertoires, et affichent « N fichier(s) supprimé(s) ». Comme sous OS/2, <code>DEL *.*</code> demande d'abord une confirmation (O/N). Les paramètres de CMD peuvent aussi être <b>entre guillemets</b> : <code>MD "Mon dossier"</code>, <code>CD "Mon dossier"</code>, <code>DIR "C:\Mes textes\*.TXT"</code>. Les guillemets sont enlevés et les espaces entre guillemets ne séparent plus les paramètres.
+
+Essais faits dans OS2-Zero (QEMU, console série et fenêtre OS/2). Sur le CD-ROM, <code>DIR A*.</code> donne les 6 répertoires ACCES, ADA, AMIGA, ANYMP4, ASMDEV et ATARIST. Sur D: (HPFS) avec ADA, ABC.D, AB, AC.TXT, A.TXT et B :
+<ul>
+<li><code>DIR A*.</code> : AB et ADA ; <code>DIR *.</code> : AB, ADA et B ; <code>DIR A?.</code> : AB ; <code>DIR A?.TXT</code> : A.TXT et AC.TXT ;</li>
+<li><code>DIR *</code>, <code>DIR *.*</code> et <code>DIR A*</code> : les 6 noms ; <code>DIR ADA</code> et <code>DIR \ADA\*.*</code> : le contenu de ADA ; <code>DIR *.TXT</code> : A.TXT et AC.TXT ; <code>DIR *.EXE</code> sur C: : inchangé ;</li>
+<li><code>COPY *. \ADA</code> : AB et B copiés ; <code>DEL A*.</code> : 1 fichier supprimé (AB, le répertoire ADA reste) ; <code>DEL ADA\*.</code> : 2 fichiers supprimés.</li>
+</ul>
+
+<img width="640" height="480" alt="DIR A*. (noms sans extension) puis DIR A*.* sur le disque virtuel HPFS, dans une fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMD_DIR_SANS_EXT.png" />
+
+## Complétion des noms par Tab dans CMD.EXE (nouveau)
+
+<b>Nouveau.</b> À l'invite de CMD.EXE, <b>Tab</b> complète le dernier mot de la ligne avec un nom de fichier ou de répertoire, comme dans les invites modernes : <code>CD \AT</code> puis Tab donne <code>CD \ATARIST\</code>.
+<ul>
+<li>Le mot est pris du dernier espace (ou <code>&lt;</code>, <code>&gt;</code>, <code>|</code>), hors guillemets, jusqu'au curseur. Sa partie jusqu'au dernier <code>\</code> ou <code>:</code> est le répertoire où chercher : chemin relatif (<code>ADA\B</code>), absolu (<code>\AT</code>) ou avec l'unité (<code>C:\CONF</code>, <code>D:Mo</code>). Le reste est le début du nom ; majuscules et minuscules sont confondues.</li>
+<li>S'il y a plusieurs noms, les <b>Tab</b> suivants les font défiler dans l'ordre alphabétique et reviennent au premier après le dernier ; <b>Maj+Tab</b> les fait défiler en arrière. C'est le comportement de cmd.exe de Windows. Tab sur un mot vide propose tous les noms du répertoire courant.</li>
+<li>Un répertoire reçoit <code>\</code> à la fin. S'il est le seul nom possible, le Tab suivant continue dans ce répertoire.</li>
+<li>Un nom avec des espaces est mis entre guillemets : <code>CD Mo</code> puis Tab donne <code>CD "Mon dossier\"</code>. CMD enlève les guillemets des paramètres.</li>
+<li>Le texte après le curseur est gardé. Toute autre touche arrête le défilement. Les flèches, l'historique (KEYS), F3 et Échap ne changent pas.</li>
+</ul>
+
+La complétion est faite par l'éditeur de ligne du noyau (<code>ReadLine</code>, partie 6 de <code>OS2KRNL.PAS</code>), celui qui gère déjà les flèches et l'historique. Elle marche donc de la même façon en plein écran, dans une fenêtre OS/2 (PMVIOP) et sur la console série COM1. CMD.EXE la demande pour son invite par <code>KrnTaskCtl 124</code> (P1 = 1 oui, 0 non, autre valeur : lire l'état), réglage propre à chaque processus. Les programmes que CMD lance (SORT, FIND, un programme qui lit une ligne) ne l'ont pas : chez eux, Tab reste ignoré comme avant. À chaque Tab, le noyau relit le répertoire (<code>TabNext</code> : FindFirstFileA, FindNextFileA et FindClose, sur le CD-ROM comme sur les FSD) et retient le nom qui suit le précédent dans l'ordre alphabétique. Il ne garde aucune liste, parce qu'une autre session peut lire une ligne pendant l'attente du clavier. Sur la console série, Maj+Tab n'existe pas, mais Tab marche.
+
+Essais faits dans OS2-Zero (QEMU) :
+<ul>
+<li>En plein écran (« Invite de commandes OS/2 ») : <code>CD \AT</code>, puis Tab, Tab et Maj+Tab donnent <code>\ATARIST\</code>, <code>\ATARIST.EXE</code> et de nouveau <code>\ATARIST\</code> ; Entrée change de répertoire.</li>
+<li>Dans une « Fenêtre OS/2 » : les mêmes essais, plus les suivants. <code>CD Mo</code> puis Tab, sur D:, donne <code>CD "Mon dossier\"</code> et entre dans le répertoire. <code>DIR A</code> puis Tab, Tab, Tab donne AB, <code>ADA\</code> puis <code>ADA.TXT</code>. <code>DIR ADA\B</code> puis Tab donne <code>ADA\BONJOUR.ADB</code>, et <code>TYPE C:\CONF</code> puis Tab donne <code>C:\CONFIG.SYS</code>. Haut et Gauche rappellent et corrigent toujours une ligne.</li>
+<li>Sur la console série COM1 : les mêmes complétions, avec l'écho corrigé par le terminal. Dans <code>SORT</code> lancé par CMD, Tab ne complète rien.</li>
+</ul>
+
+<img width="640" height="480" alt="Complétion par Tab dans une fenêtre OS/2 : CD \ATARIST\, CD &quot;Mon dossier\&quot;, DIR ADA.TXT, TYPE C:\CONFIG.SYS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMD_TAB.png" />

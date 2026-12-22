@@ -828,8 +828,11 @@ Begin
   IsDosName := R;
 End;
 
-{ Comparaison avec un masque * et ? (sans tenir compte de la casse) ;
-  "NOM.*" accepte aussi "NOM", "*.*" accepte tout }
+{ Comparaison avec un masque * et ? (sans tenir compte de la casse), selon
+  les regles d'OS/2 : "*" et "*.*" acceptent tout ; "NOM.*" accepte aussi
+  "NOM" ; un masque termine par un point ("*.", "A*.") ne designe que les
+  noms sans extension (sans point) ; "?" accepte aussi l'absence de
+  caractere en fin de nom ou devant le point du nom (A?.TXT : A.TXT) }
 Function Glob(S, P : String) : Boolean;
 Var I, J, StarI, StarJ : LongInt; R, Done : Boolean;
 Begin
@@ -837,7 +840,10 @@ Begin
   R := True; Done := False;
   While (I <= Length(S)) And Not Done Do
   Begin
-    If (J <= Length(P)) And ((P[J] = '?') Or (P[J] = S[I])) Then
+    If (J < Length(P)) And (P[J] = '?') And (S[I] = '.') And
+       ((P[J + 1] = '.') Or (P[J + 1] = '?')) Then
+      Inc(J)                       { "?" sans caractere devant le point }
+    Else If (J <= Length(P)) And ((P[J] = '?') Or (P[J] = S[I])) Then
     Begin
       Inc(I); Inc(J);
     End
@@ -857,7 +863,7 @@ Begin
   End;
   If R Then
   Begin
-    While (J <= Length(P)) And (P[J] = '*') Do Inc(J);
+    While (J <= Length(P)) And ((P[J] = '*') Or (P[J] = '?')) Do Inc(J);
     R := J > Length(P);
   End;
   Glob := R;
@@ -868,6 +874,12 @@ Var N, M : String; R : Boolean;
 Begin
   N := UpStr(Name); M := UpStr(Mask);
   If (M = '*.*') Or (M = '*') Or (M = '') Then R := True
+  Else If (Length(M) > 1) And (M[Length(M)] = '.') And (N <> '.') And (N <> '..') Then
+  Begin
+    { "*.", "A*." : noms sans extension (OS/2 et DOS) }
+    While (M <> '') And (M[Length(M)] = '.') Do Delete(M, Length(M), 1);
+    R := (M <> '') And (Pos('.', N) = 0) And Glob(N, M);
+  End
   Else
   Begin
     R := Glob(N, M);
