@@ -3049,7 +3049,7 @@ remet dans son etat d'origine (pour un OS/2 d'origine).
 Architecture : schema 25, Applications -> Programmes compresses.
 Nouveau : le seuil passe de 755000 a 300000 octets (MKZEXE /SEUIL:300000
 /SAUF:SQLCMD.EXE) ; SQLCMD.EXE reste non compresse. 95 programmes passent
-de 97627624 a 24924398 octets (72,7 Mo de moins sur chaque CD-ROM).
+de 97650664 a 24928599 octets (72,7 Mo de moins sur chaque CD-ROM).
 
 Archives compressees (MKPAK /Z, CARTOGRA.PAK)
 ---------------------------------------------

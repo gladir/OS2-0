@@ -131,7 +131,7 @@ Essais dans QEMU, sur un CD-ROM aux programmes compressés :
 	<li>Construction complète : les 20 programmes compressés, remis dans leur état d'origine par <code>MKZEXE /D</code>, sont identiques octet pour octet à ceux de la construction précédente.</li>
 </ul>
 
-<b>Nouveau (seuil de 300 000 octets, SQLCMD.EXE excepté).</b> KERNEL/BUILD.sh et KERNEL/BUILD.BAT lancent maintenant <code>MKZEXE /SEUIL:300000 /SAUF:SQLCMD.EXE</code> : tout programme de plus de 300 000 octets est compressé (755 000 auparavant). La nouvelle option <code>/SAUF:NOM.EXE</code> (répétable) laisse un programme tel quel : <code>SQLCMD.EXE</code> (environ 750 Ko), l'outil en ligne de commande de SQL Developer, reste non compressé. Construction complète : <b>95 programmes</b> compressés, <b>97 627 624 → 24 924 398 octets</b> (72,7 Mo de moins sur chaque CD-ROM). Le schéma 25 de l'Architecture (Programmes compressés) donne ces chiffres.
+<b>Nouveau (seuil de 300 000 octets, SQLCMD.EXE excepté).</b> KERNEL/BUILD.sh et KERNEL/BUILD.BAT lancent maintenant <code>MKZEXE /SEUIL:300000 /SAUF:SQLCMD.EXE</code> : tout programme de plus de 300 000 octets est compressé (755 000 auparavant). La nouvelle option <code>/SAUF:NOM.EXE</code> (répétable) laisse un programme tel quel : <code>SQLCMD.EXE</code> (environ 750 Ko), l'outil en ligne de commande de SQL Developer, reste non compressé. Construction complète : <b>95 programmes</b> compressés, <b>97 650 664 → 24 928 599 octets</b> (72,7 Mo de moins sur chaque CD-ROM) ; <b>IMAGE/OS2CD.ISO</b> fait 64 940 032 octets et <b>IMAGE/OS2INST.ISO</b> 67 577 856 (94 337 024 chacun avant la demande 64). Le schéma 25 de l'Architecture (Programmes compressés) donne ces chiffres. Essais dans QEMU sur les ISO reconstruites : le bureau (PMSHELL compressé), Pascal Developer, Assembler Developer (<code>ASMDEV /TEST</code> : 66 essais réussis), ML, OS9ASM et MASM fonctionnent ; <code>SQLCMD.EXE</code> garde ses 748 544 octets.
 
 ## Archives compressées : MKPAK /Z et CARTOGRA.PAK (nouveau)
 
@@ -153,6 +153,8 @@ Essais dans QEMU, sur un CD-ROM aux programmes compressés :
 <img width="640" height="480" alt="OS2-Zero : Archive compressé ouvre CARTOGRA.PAK (entrées Deflate)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHIVE_CARTOPAK.png" />
 
 Essais dans QEMU (CD-ROM d'installation d'essai) : <code>ARCHIVE /T D:\CARTOGRA.PAK</code> : « 255 fichier(s) essayé(s), 0 erreur(s) » ; <code>UNPACK D:\CARTOGRA.PAK C:\TESTPAK /V</code> : « 255 fichier(s) extrait(s), 10886511 octets » ; Archive compressé ouvre l'archive (capture ci-dessus). Sous Linux, une copie d'UNPACK adaptée aux chemins de Linux et compilée par Free Pascal extrait les 255 fichiers identiques aux originaux et signale un flux abîmé (« données compressées endommagées (deflate ou Adler-32) »).
+
+Essai complet de l'installation (QEMU, IMAGE/OS2INST.ISO reconstruite, disque vierge de 600 Mo, « Installation facile ») : 2005 fichiers copiés ; après le démarrage du disque dur, <code>C:\CARTOGRA</code> contient les 255 cartes (10 886 511 octets, dépliées de CARTOGRA.PAK) et <code>CARTOGRA.PAK</code> n'est pas recopié sur <code>C:</code>. IMAGE/OS2CD.ISO ne contient ni les cartes ni CARTOGRA.PAK.
 
 ## OS2PC : types et constantes locales d'une procédure (portée)
 
