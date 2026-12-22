@@ -312,6 +312,10 @@ Le dossier <b>Système OS2-Zero</b> contient <b>North Commander</b> (NC.EXE, ic�
 	<tr><td>P4 ABP ABAP</td><td>Pascal/4 Developer (P4DEV.EXE)</td><td>APPS/P4DEV.PAS : OpenDoc, ImportAbap pour .ABP/.ABAP</td></tr>
 	<tr><td>MOD DEF M2P</td><td>Modula-2 Developer (M2DEV.EXE)</td><td>APPS/M2DEV.PAS : OpenAny, projet .M2P</td></tr>
 	<tr><td>ADB ADS ADA ADP</td><td>Ada Developer (ADADEV.EXE)</td><td>APPS/ADADEV.PAS : OpenAny, projet .ADP</td></tr>
+	<tr><td>OBN OB OBR OBP</td><td>Oberon Developer (OBERDEV.EXE)</td><td>APPS/OBERDEV.PAS : OpenAny, projet .OBP</td></tr>
+	<tr><td>F FOR F77 F7P</td><td>Fortran 77 Developer (F77DEV.EXE)</td><td>APPS/F77DEV.PAS : OpenAny, projet .F7P</td></tr>
+	<tr><td>CBL COB CPY CBP</td><td>Cobol Developer (COBOLDEV.EXE)</td><td>APPS/COBOLDEV.PAS : OpenAny, projet .CBP</td></tr>
+	<tr><td>CPP CXX CC C HPP HXX HH H CPJ</td><td>C++ Developer (CPPDEV.EXE)</td><td>APPS/CPPDEV.PAS : OpenAny, projet .CPJ</td></tr>
 	<tr><td>CS ZCP</td><td>Zero C# Developer (CSDEV.EXE)</td><td>APPS/CSDEV.PAS : OpenAny, projet .ZCP</td></tr>
 	<tr><td>JS</td><td>Zero Node.js Developer (NODEDEV.EXE)</td><td>APPS/NODEDEV.PAS : OpenAny</td></tr>
 	<tr><td>BAS</td><td>Zero QBasic (QBASIC.EXE), sinon GW-BASIC</td><td>APPS/QBASIC.PAS : « [[/RUN]fichier] » ; APPS/GWBASIC.PAS : « [fichier[.BAS]] »</td></tr>

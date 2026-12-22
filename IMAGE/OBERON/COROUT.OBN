@@ -1,0 +1,36 @@
+(* COROUT.OBN - coroutines (module Coroutines).
+
+   Un producteur calcule les carres de 1 a 10 et rend la main au
+   programme principal apres chaque valeur ; le principal les additionne.
+   Les coroutines fonctionnent sur les trois cibles (OS/2, Windows, DOS). *)
+
+MODULE Corout;
+
+IMPORT Out, Coroutines, SYSTEM;
+
+VAR
+  principal, producteur : INTEGER;
+  valeur, somme, k : INTEGER;
+
+PROCEDURE Produire(retour : INTEGER);
+VAR i : INTEGER;
+BEGIN
+  FOR i := 1 TO 10 DO
+    valeur := i * i;
+    Coroutines.Switch(retour)
+  END
+END Produire;
+
+BEGIN
+  principal := Coroutines.Init();
+  producteur := Coroutines.New(SYSTEM.VAL(INTEGER, SYSTEM.ADR(Produire)), principal);
+  somme := 0;
+  FOR k := 1 TO 10 DO
+    Coroutines.Switch(producteur);
+    Out.Int(valeur, 4);
+    somme := somme + valeur
+  END;
+  Out.Ln;
+  Out.String("Somme des carres de 1 a 10 : "); Out.Int(somme, 0); Out.Ln;
+  Coroutines.Delete(producteur)
+END Corout.

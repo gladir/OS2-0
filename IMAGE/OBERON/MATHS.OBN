@@ -1,0 +1,36 @@
+(* MATHS.OBN - les modules Math (REAL) et MathL (LONGREAL).
+
+   Table des fonctions trigonometriques de 0 a 90 degres, puis quelques
+   valeurs en double precision : racines, logarithmes, puissances. *)
+
+MODULE Maths;
+
+IMPORT Out, Math, MathL;
+
+VAR
+  deg : INTEGER;
+  rad : REAL;
+  x : LONGREAL;
+
+BEGIN
+  Out.String(" degres     sin       cos       tan"); Out.Ln;
+  deg := 0;
+  WHILE deg <= 90 DO
+    rad := deg * Math.pi / 180.0;
+    Out.Int(deg, 6);
+    Out.Fixed(Math.sin(rad), 10, 4);
+    Out.Fixed(Math.cos(rad), 10, 4);
+    IF deg < 90 THEN Out.Fixed(Math.tan(rad), 10, 4) ELSE Out.String("    infini") END;
+    Out.Ln;
+    INC(deg, 15)
+  END;
+  Out.Ln;
+  x := 2.0;
+  Out.String("sqrt(2)        = "); Out.Fixed(MathL.sqrt(x), 0, 12); Out.Ln;
+  Out.String("ln(10)         = "); Out.Fixed(MathL.ln(10.0), 0, 12); Out.Ln;
+  Out.String("exp(1)         = "); Out.Fixed(MathL.exp(1.0), 0, 12); Out.Ln;
+  Out.String("2 ^ 0.5        = "); Out.Fixed(MathL.power(2.0, 0.5), 0, 12); Out.Ln;
+  Out.String("4 * arctan(1)  = "); Out.Fixed(4.0 * MathL.arctan(1.0), 0, 12); Out.Ln;
+  Out.String("arcsin(0.5)    = "); Out.Fixed(MathL.arcsin(0.5) * 180.0 / MathL.pi, 0, 6);
+  Out.String(" degres"); Out.Ln
+END Maths.

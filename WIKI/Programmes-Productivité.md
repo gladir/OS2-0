@@ -11,6 +11,7 @@ Le dossier **Productivité** du bureau regroupe les applications de bureautique 
 - [Horloge (HORLOGE.PAS)](#horloge-horlogepas)
 - [Calendrier (CALENDAR.PAS)](#calendrier-calendarpas)
 - [Carnet d'adresses (APPS/CARNET.PAS)](#carnet-dadresses-appscarnetpas)
+- [Davidson Project (APPS/DAVIDSON.PAS) : gestion de projets d'OFFICE-0](#davidson-project-appsdavidsonpas--gestion-de-projets-doffice-0)
 
 ## Productivité : Maximilien CRM, Sample Accounting, Acrodoc, News Master et PresentPoint (APPS)
 
@@ -339,3 +340,44 @@ Le <b>Carnet d'adresses</b> (`CARNET.EXE`, source [APPS/CARNET.PAS](https://gith
 <img width="640" height="480" alt="Carnet d'adresses : Aide" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CARNET_AIDE.png" />
 
 L'objet <b>Carnet d'adresses</b> est dans le dossier Productivité, après l'Horloge (icône d'un carnet bleu à anneaux et onglets de couleur), avec son nom traduit dans les 47 langues du bureau. Limites : 79 caractères par champ ; sur le CD en direct, <code>C:\CARNET.WAB</code> est perdu au redémarrage.
+
+## Davidson Project (APPS/DAVIDSON.PAS) : gestion de projets d'OFFICE-0
+
+Le dossier <b>Productivité</b> contient <b>Davidson Project</b> (DAVIDSON.EXE, source [APPS/DAVIDSON.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/DAVIDSON.PAS), un seul fichier ; icône d'un diagramme de Gantt), le logiciel de gestion de projets du dépôt <b>OFFICE-0</b> (PROJECT.PAS) porté vers Presentation Manager. Le corps de l'original est conservé en entier ; toutes ses fonctions restent :
+
+<ul>
+<li><b>Vues</b> : diagramme de <b>Gantt</b> (tableau des tâches, barres, chemin critique en rouge, jalons, liens), <b>réseau PERT</b>, feuille des <b>ressources</b>, <b>utilisation</b> (heures par jour, par tâche ou par ressource), <b>calendrier</b> ; zoom avant, arrière, ajuster.</li>
+<li><b>Tâches</b> : tâches résumé (abaisser, relever), jalons, prédécesseurs (FD, DD, FF, DF avec décalage), pourcentage d'achèvement, priorité, marges totale et libre, colonnes et champs personnalisés, notes, images BMP, PCX et GIF ; annuler et rétablir ; couper, copier, coller.</li>
+<li><b>Outils</b> : tableau des ressources, nivellement, suivi, planning de base, calendriers du projet, statistiques, rapports avec aperçu, impression et exportation.</li>
+<li><b>Mesure du logiciel</b> : atelier <b>COSMIC</b> (processus fonctionnels, mouvements de données E/X/R/W, CFP, analyse des exigences, estimation) et mesures <b>IFPUG</b> (UFP, VAF, AFP).</li>
+<li><b>Fichiers</b> : projets <code>.MPP</code>, <code>.MPT</code>, <code>.MPD</code>, <code>.MPX</code>, <code>.XML</code> (Microsoft Project), <code>.CSV</code> et <code>.COS</code> (COSMIC).</li>
+</ul>
+
+Pour OS/2 : fenêtre de PM de 640 × 430 points dont la barre de titre donne le nom du projet ; vraie barre de menus de PM (Fichier, Édition, Affichage, Insertion, Format, Outils, Projet, COSMIC, Fenêtre, Aide, avec mnémoniques, raccourcis et choix grisés) ; chaque boîte de l'original (Infos projet, Propriétés, Infos tâche, Suivi, Rapports, IFPUG, COSMIC, Formats, Colonnes, Calendriers...) s'ouvre dans sa propre fenêtre de dialogue de PM, modale ; boîtes de fichiers, messages (Oui/Non/Annuler), saisie, menu contextuel surgissant et presse-papiers de PM. Quitter avec un projet modifié propose de l'enregistrer ; Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+P et Ctrl+G fonctionnent. Lancé sans fichier, le programme se place dans <code>C:\DAVIDSON</code>, qui contient quatre projets d'exemple : <code>MAISON.MPP</code> (construction d'une maison, 30 tâches, 7 ressources), <code>LOGICIEL.XML</code> et <code>LOGICIEL.COS</code> (projet logiciel mesuré en COSMIC : 4 processus, 11 CFP), <code>DEMENAG.MPX</code> (déménagement de bureaux). <code>DAVIDSON fichier</code> ouvre un projet ; <code>DAVIDSON /TEST</code> fait les essais des calculs et des fichiers (sortie sur COM1).
+
+<b>Corrigé (défauts de l'original trouvés par les essais).</b> La lecture d'un <code>.XML</code> (et donc d'un <code>.MPP</code>) bouclait sans fin dès la 7<sup>e</sup> tâche ; la lecture d'un <code>.MPX</code> prenait la ligne de modèle pour une tâche ; les <code>.CSV</code> et <code>.MPX</code> enregistrés perdaient les prédécesseurs (ils sont maintenant écrits et relus, par exemple <code>3;5DD+2</code>) ; les boutons Paramètres et Fermer de l'atelier COSMIC ne répondaient pas à la souris ; dans les vues Réseau, Utilisation et Calendrier, les noms des tâches et des ressources étaient coupés à deux ou trois caractères (largeur donnée en caractères au lieu de points).
+
+Essais dans QEMU : ouverture des quatre exemples (boîte de fichiers de PM et ligne de commande), les cinq vues, Informations sur la tâche, menu contextuel, copier-coller d'une tâche par le presse-papiers de PM, rapport et aperçu, atelier COSMIC, enregistrement, Alt+F4 avec la question d'enregistrement ; <code>DAVIDSON /TEST</code> réussit ses 83 essais.
+
+<img width="640" height="480" alt="L'objet Davidson Project dans le dossier Productivité" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DAVIDSON_DOSSIER.png" />
+<img width="640" height="480" alt="Davidson Project : DEMENAG.MPX, diagramme de Gantt" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DAVIDSON_DEMENAG.png" />
+<img width="640" height="480" alt="Davidson Project : réseau PERT de DEMENAG.MPX" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DAVIDSON_PERT.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DAVIDSON_ACCUEIL.png" width="400" alt="Écran d'accueil"><br><i>Écran d'accueil</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DAVIDSON_OUVRIR.png" width="400" alt="Ouvrir : boîte de fichiers de PM, C:\DAVIDSON"><br><i>Ouvrir : boîte de fichiers de PM, C:\DAVIDSON</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DAVIDSON_GANTT.png" width="400" alt="MAISON.MPP : tableau des tâches et diagramme de Gantt"><br><i>MAISON.MPP : tableau des tâches et diagramme de Gantt</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DAVIDSON_MENU.png" width="400" alt="Menu contextuel de PM (Liens)"><br><i>Menu contextuel de PM (Liens)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DAVIDSON_TACHE.png" width="400" alt="Informations sur la tâche (Maj+F2)"><br><i>Informations sur la tâche (Maj+F2)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DAVIDSON_RAPPORT.png" width="400" alt="Rapport : liste des tâches"><br><i>Rapport : liste des tâches</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DAVIDSON_COSMIC.png" width="400" alt="Atelier COSMIC : processus fonctionnels"><br><i>Atelier COSMIC : processus fonctionnels</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DAVIDSON_LOGICIEL.png" width="400" alt="LOGICIEL.XML : ruban Accueil"><br><i>LOGICIEL.XML : ruban Accueil</i></td>
+	</tr>
+</table>

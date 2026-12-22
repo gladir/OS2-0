@@ -1191,6 +1191,45 @@ CMD /C DIR C&colon.\ /W
 :exmp.
 :p.Tapez :hp2.CMD /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_COMMAND.COMMAND:elink., :link reftype=hd refid=C_BASH.BASH:elink., :link reftype=hd refid=C_ZPSHELL.ZPSHELL:elink..
+:h2 res=248 id=C_COBOLC.COBOLC
+:i1.COBOLC
+:i1.COBOL
+:i1.compilateur COBOL
+:p.:hp2.COBOLC:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+COBOLC [options] programme.cbl [sous-programmes]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2./T&colon.OS2:ehp2.
+:pd.ex&ea.cutable LX 32 bits pour OS/2 et OS2-Zero (d&ea.faut)
+:pt.:hp2./T&colon.WIN:ehp2.
+:pd.ex&ea.cutable PE 32 bits pour Windows (console) et OS2-Zero
+:pt.:hp2./T&colon.DOS:ehp2.
+:pd.ex&ea.cutable MZ 8086 pour MS-DOS
+:pt.:hp2./O&colon.fichier:ehp2.
+:pd.nom de l'ex&ea.cutable
+:pt.:hp2./I&colon.r&ea.p:ehp2.
+:pd.r&ea.pertoire des livres de copie et des sous-programmes
+:pt.:hp2./FIXED, /FREE:ehp2.
+:pd.format fixe (colonnes 7-72) ou format libre
+:pt.:hp2./SYNTAX:ehp2.
+:pd.analyse seulement, sans ex&ea.cutable
+:pt.:hp2./NOCHECKS:ehp2.
+:pd.sans contr&oc.les &ag. l'ex&ea.cution
+:pt.:hp2./V, /TIME:ehp2.
+:pd.d&ea.tails des &ea.tapes, dur&ea.e de chaque &ea.tape
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur COBOL (COBOL-85 et une bonne partie de COBOL 2002) pour OS/2, Windows et DOS. Un CALL "NOM" dont le programme manque fait chercher NOM.CBL puis NOM.COB (r&ea.pertoire du programme, puis /I&colon.). Biblioth&eg.que int&ea.gr&ea.e &colon. arithm&ea.tique d&ea.cimale exacte, fichiers s&ea.quentiels, relatifs et index&ea.s, SORT et MERGE, 92 fonctions intrins&eg.ques. Exemples dans C&colon.\COBOL.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+COBOLC BONJOUR.CBL
+COBOLC /T&colon.WIN /O&colon.APPELW.EXE APPEL.CBL
+:exmp.
+:p.Tapez :hp2.COBOLC /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_F77C.F77C:elink., :link reftype=hd refid=C_MODULA2C.MODULA2C:elink..
 :h2 res=153 id=C_COMMAND.COMMAND
 :i1.COMMAND
 :i1.COMMAND.COM
@@ -1222,6 +1261,47 @@ COMP fichier1 fichier2 [/A] [/C] [/D] [/L] [/M]
 :exmp.
 :p.:hp7.Description:ehp7.
 :p.Compare deux fichiers et affiche leurs diff&ea.rences.
+:h2 res=249 id=C_CPPC.CPPC
+:i1.CPPC
+:i1.C++
+:i1.compilateur C++
+:p.:hp2.CPPC:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+CPPC [options] source.cpp [autres sources]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2./T&colon.OS2:ehp2.
+:pd.ex&ea.cutable LX 32 bits pour OS/2 et OS2-Zero (d&ea.faut)
+:pt.:hp2./T&colon.WIN:ehp2.
+:pd.ex&ea.cutable PE 32 bits pour Windows (console) et OS2-Zero
+:pt.:hp2./T&colon.DOS:ehp2.
+:pd.ex&ea.cutable MZ 8086 pour MS-DOS
+:pt.:hp2./O&colon.fichier:ehp2.
+:pd.nom de l'ex&ea.cutable
+:pt.:hp2./I&colon.r&ea.p:ehp2.
+:pd.r&ea.pertoires des en-t&ec.tes
+:pt.:hp2./D&colon.NOM[=val]:ehp2.
+:pd.d&ea.finir un symbole du pr&ea.processeur
+:pt.:hp2./E:ehp2.
+:pd.sortie du pr&ea.processeur
+:pt.:hp2./SYNTAX:ehp2.
+:pd.analyse seulement, sans ex&ea.cutable
+:pt.:hp2./NOCHECKS:ehp2.
+:pd.sans contr&oc.les &ag. l'ex&ea.cution
+:pt.:hp2./V, /TIME:ehp2.
+:pd.d&ea.tails des &ea.tapes, dur&ea.e de chaque &ea.tape
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur C++ (C++98/03 et une bonne partie de C++11 &colon. auto, lambdas, for sur un intervalle, enum class, constexpr...) pour OS/2, Windows et DOS ; il compile aussi le C. Biblioth&eg.ques C et C++ int&ea.gr&ea.es &colon. iostream, fstream, sstream, string, vector, list, map, set, algorithm... Plusieurs sources sont compil&ea.s et li&ea.s ensemble. Exemples dans C&colon.\CPP.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+CPPC BONJOUR.CPP
+CPPC /T&colon.WIN PRINCIP.CPP GEOM.CPP
+:exmp.
+:p.Tapez :hp2.CPPC /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_CSC.CSC:elink., :link reftype=hd refid=C_COBOLC.COBOLC:elink..
 :h2 res=155 id=C_CREATEDD.CREATEDD
 :i1.CREATEDD
 :p.:hp2.CREATEDD:ehp2. (commande externe)
@@ -1430,6 +1510,45 @@ EXE2BIN PROG.EXE PROG.COM
 :exmp.
 :p.Tapez :hp2.EXE2BIN /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_LINK.LINK:elink., :link reftype=hd refid=C_MASM.MASM:elink..
+:h2 res=247 id=C_F77C.F77C
+:i1.F77C
+:i1.Fortran 77
+:i1.compilateur Fortran
+:p.:hp2.F77C:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+F77C [options] programme.f [autres sources]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2./T&colon.OS2:ehp2.
+:pd.ex&ea.cutable LX 32 bits pour OS/2 et OS2-Zero (d&ea.faut)
+:pt.:hp2./T&colon.WIN:ehp2.
+:pd.ex&ea.cutable PE 32 bits pour Windows (console) et OS2-Zero
+:pt.:hp2./T&colon.DOS:ehp2.
+:pd.ex&ea.cutable MZ 8086 pour MS-DOS
+:pt.:hp2./O&colon.fichier:ehp2.
+:pd.nom de l'ex&ea.cutable
+:pt.:hp2./I&colon.r&ea.p:ehp2.
+:pd.r&ea.pertoire des fichiers INCLUDE et des sous-programmes
+:pt.:hp2./FIXED, /FREE:ehp2.
+:pd.forme fixe (d&ea.faut, colonnes 1-72) ou forme libre
+:pt.:hp2./SYNTAX:ehp2.
+:pd.analyse seulement, sans ex&ea.cutable
+:pt.:hp2./NOCHECKS:ehp2.
+:pd.sans contr&oc.les &ag. l'ex&ea.cution (indices, sous-cha&ic.nes...)
+:pt.:hp2./V, /TIME:ehp2.
+:pd.d&ea.tails des &ea.tapes, dur&ea.e de chaque &ea.tape
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur Fortran 77 pour OS/2, Windows et DOS. Plusieurs sources donn&ea.s sont li&ea.s ensemble ; un sous-programme appel&ea. mais absent est cherch&ea. dans NOM.F (r&ea.pertoire du source, puis /I&colon.). Biblioth&eg.que int&ea.gr&ea.e &colon. E/S format&ea.es, fichiers s&ea.quentiels et &ag. acc&eg.s direct, 112 fonctions intrins&eg.ques. STOP n donne le code de sortie n. Exemples dans C&colon.\F77.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+F77C TRIGO.F
+F77C /T&colon.DOS /O&colon.MULTID.EXE MULTI.F MOYENNE.F
+:exmp.
+:p.Tapez :hp2.F77C /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_MODULA2C.MODULA2C:elink., :link reftype=hd refid=C_OBERONC.OBERONC:elink..
 :h2 res=165 id=C_FDISK.FDISK
 :i1.FDISK
 :p.:hp2.FDISK:ehp2. (commande externe)
@@ -2038,6 +2157,43 @@ NPX cowsay Bonjour
 :exmp.
 :p.Tapez :hp2.NPX -h:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_NPM.NPM:elink., :link reftype=hd refid=C_NODE.NODE:elink..
+:h2 res=246 id=C_OBERONC.OBERONC
+:i1.OBERONC
+:i1.Oberon
+:i1.compilateur Oberon
+:p.:hp2.OBERONC:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+OBERONC [options] fichier.obn [autres modules .obn]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2./T&colon.OS2:ehp2.
+:pd.ex&ea.cutable LX 32 bits pour OS/2 et OS2-Zero (d&ea.faut)
+:pt.:hp2./T&colon.WIN:ehp2.
+:pd.ex&ea.cutable PE 32 bits pour Windows (console) et OS2-Zero
+:pt.:hp2./T&colon.DOS:ehp2.
+:pd.ex&ea.cutable MZ 8086 pour MS-DOS
+:pt.:hp2./O&colon.fichier:ehp2.
+:pd.nom de l'ex&ea.cutable
+:pt.:hp2./I&colon.r&ea.p:ehp2.
+:pd.r&ea.pertoire des modules import&ea.s
+:pt.:hp2./SYNTAX:ehp2.
+:pd.analyse seulement, sans ex&ea.cutable
+:pt.:hp2./NOCHECKS:ehp2.
+:pd.sans contr&oc.les &ag. l'ex&ea.cution (indices, NIL, gardes de type...)
+:pt.:hp2./V, /TIME:ehp2.
+:pd.d&ea.tails des &ea.tapes, dur&ea.e de chaque &ea.tape
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur Oberon (Oberon, Oberon-2 et Oberon-07) pour OS/2, Windows et DOS. Les modules import&ea.s sont cherch&ea.s dans le r&ea.pertoire du source, puis dans ceux de /I&colon.. Biblioth&eg.que int&ea.gr&ea.e &colon. Out, In, Files, Math, MathL, Strings, Input (Oakwood), Err, Args, Bit, Timer, Random, Conv, Heap, DynLink, Coroutines. Exemples dans C&colon.\OBERON.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+OBERONC HELLO.OBN
+OBERONC /T&colon.WIN /O&colon.DESSINW.EXE DESSIN.OBN
+:exmp.
+:p.Tapez :hp2.OBERONC /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_MODULA2C.MODULA2C:elink., :link reftype=hd refid=C_ADAC.ADAC:elink..
 :h2 res=192 id=C_OS2PC.OS2PC
 :i1.OS2PC
 :i1.compilateur Pascal

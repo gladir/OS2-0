@@ -4436,6 +4436,10 @@ Begin
   DefAdd('P4 ABP ABAP', 'C:\P4DEV.EXE' + F);
   DefAdd('MOD DEF M2P', 'C:\M2DEV.EXE' + F);
   DefAdd('ADB ADS ADA ADP', 'C:\ADADEV.EXE' + F);
+  DefAdd('OBN OB OBR OBP', 'C:\OBERDEV.EXE' + F);
+  DefAdd('F FOR F77 F7P', 'C:\F77DEV.EXE' + F);
+  DefAdd('CBL COB CPY CBP', 'C:\COBOLDEV.EXE' + F);
+  DefAdd('CPP CXX CC C HPP HXX HH H CPJ', 'C:\CPPDEV.EXE' + F);
   { sources des assembleurs de DEV-COOLS (Z80, 8080, 6502, 68000, ARM,
     MSP430, 6809, Z8000, p-code, 8089 ; .ASM du 80386 en second choix) }
   DefAdd('A65 A69 A80 A89 ARM S43 PCA X68 Z80 Z8K ASM', 'C:\ASMDEV.EXE' + F);

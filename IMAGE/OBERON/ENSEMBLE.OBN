@@ -1,0 +1,36 @@
+(* ENSEMBLE.OBN - le type SET d'Oberon (ensembles de 0 a 31).
+
+   Union +, intersection *, difference -, difference symetrique /,
+   appartenance IN, INCL et EXCL ; crible d'Eratosthene sur un SET. *)
+
+MODULE Ensemble;
+
+IMPORT Out;
+
+VAR
+  a, b, premiers : SET;
+  i, j : INTEGER;
+
+BEGIN
+  a := {1, 2, 3, 5, 8, 13, 21};
+  b := {0..10};
+  Out.String("a       = "); Out.Set(a); Out.Ln;
+  Out.String("b       = "); Out.Set(b); Out.Ln;
+  Out.String("a + b   = "); Out.Set(a + b); Out.Ln;
+  Out.String("a * b   = "); Out.Set(a * b); Out.Ln;
+  Out.String("a - b   = "); Out.Set(a - b); Out.Ln;
+  Out.String("a / b   = "); Out.Set(a / b); Out.Ln;
+  INCL(a, 30); EXCL(a, 1);
+  Out.String("INCL(a, 30), EXCL(a, 1) : "); Out.Set(a); Out.Ln;
+  IF 13 IN a THEN Out.String("13 est dans a") END; Out.Ln;
+
+  (* crible : premiers < 32 *)
+  premiers := {2..31};
+  FOR i := 2 TO 5 DO
+    IF i IN premiers THEN
+      j := i * i;
+      WHILE j <= 31 DO EXCL(premiers, j); INC(j, i) END
+    END
+  END;
+  Out.String("premiers < 32 : "); Out.Set(premiers); Out.Ln
+END Ensemble.

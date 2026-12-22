@@ -1,0 +1,71 @@
+(* LISTES.OBN - pointeurs et listes chainees en Oberon.
+
+   Construit une liste triee de mots, l'inverse, la parcourt et compte
+   ses elements ; montre NEW, NIL, les pointeurs vers des articles,
+   les parametres VAR de type pointeur et la recursivite. La memoire
+   n'est pas liberee explicitement (pas de DISPOSE en Oberon). *)
+
+MODULE Listes;
+
+IMPORT Out;
+
+TYPE
+  Mot = ARRAY 16 OF CHAR;
+  Noeud = POINTER TO NoeudDesc;
+  NoeudDesc = RECORD
+    mot : Mot;
+    suivant : Noeud
+  END;
+
+VAR
+  liste : Noeud;
+
+(* insertion a sa place (ordre alphabetique) *)
+PROCEDURE Inserer(VAR l : Noeud; m : ARRAY OF CHAR);
+VAR n : Noeud;
+BEGIN
+  IF (l = NIL) OR (m < l.mot) THEN
+    NEW(n); COPY(m, n.mot); n.suivant := l; l := n
+  ELSE
+    Inserer(l.suivant, m)
+  END
+END Inserer;
+
+PROCEDURE Afficher(l : Noeud);
+BEGIN
+  WHILE l # NIL DO
+    Out.String(l.mot);
+    IF l.suivant # NIL THEN Out.String(" -> ") END;
+    l := l.suivant
+  END;
+  Out.Ln
+END Afficher;
+
+PROCEDURE Longueur(l : Noeud) : INTEGER;
+BEGIN
+  IF l = NIL THEN RETURN 0 END;
+  RETURN 1 + Longueur(l.suivant)
+END Longueur;
+
+PROCEDURE Inverser(l : Noeud) : Noeud;
+VAR r, s : Noeud;
+BEGIN
+  r := NIL;
+  WHILE l # NIL DO
+    s := l.suivant; l.suivant := r; r := l; l := s
+  END;
+  RETURN r
+END Inverser;
+
+BEGIN
+  liste := NIL;
+  Inserer(liste, "oberon");
+  Inserer(liste, "modula");
+  Inserer(liste, "pascal");
+  Inserer(liste, "algol");
+  Inserer(liste, "euler");
+  Out.String("Liste triee  : "); Afficher(liste);
+  Out.String("Longueur     : "); Out.Int(Longueur(liste), 0); Out.Ln;
+  liste := Inverser(liste);
+  Out.String("Liste inverse: "); Afficher(liste)
+END Listes.

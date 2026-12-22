@@ -6507,3 +6507,135 @@ Fichier -> Exemples montre aussi les exemples de C:\MASM ; un modele et
 l'aide decrivent le 8086.
 Corrige : "Nouveau a partir d'un modele" comptait les commentaires du
 modele ARM comme des modeles (6809 a 80386 ouvraient le mauvais).
+
+OBERONC (OBERONC.EXE, compilateur Oberon, dossier Developer Kit)
+----------------------------------------------------------------
+OBERONC [options] fichier.obn compile un programme Oberon (Oberon, avec
+les apports d'Oberon-2 et d'Oberon-07 : procedures liees a un type, WITH a
+gardes, WHILE ... ELSIF) et ecrit lui-meme l'executable : /T:OS2 (LX, par
+defaut), /T:WIN (PE Win32) ou /T:DOS (MZ 8086). Les modules importes sont
+cherches dans le repertoire du source puis dans les repertoires /I:.
+Bibliotheque integree : Out, In, Files, Math, MathL, Strings, Input
+(Oakwood) et Err, Args, Bit, Timer, Random, Conv, Heap, DynLink,
+Coroutines (DEV-COOLS). Controles a l'execution (indices, NIL, gardes de
+type, ASSERT) avec le fichier et la ligne. Cinquante exemples dans
+C:\OBERON. OBERONC /H donne l'aide. Porte des compilateurs Oberon du
+depot DEV-COOLS ; Oberon Developer l'utilise pour compiler.
+Corrige : la cible Windows (/T:WIN) refusait toute compilation ("valeur
+-2147483648 hors de l'intervalle de CARD32" dans la bibliotheque) ; un
+litteral 80000000H..0FFFFFFFFH est accepte pour une variable CARD32.
+
+Oberon Developer (OBERDEV.EXE, dossier Developer Kit)
+-----------------------------------------------------
+Environnement de developpement de l'Oberon, aux menus d'OS/2 : fenetres
+multiples (MDI), coloration de l'Oberon (commentaires (* *) imbriques,
+marques d'exportation * et - en rouge), retrait automatique, modeles,
+projets (.OBP). F12 ouvre le module importe sous le curseur, Ctrl+L
+liste les procedures. F9 compile avec OBERONC.EXE (cible OS/2, Windows ou
+DOS, menu Projet -> Cible) sans bloquer le bureau, Maj+F9 verifie la
+syntaxe ; les erreurs vont dans la fenetre Messages. Ctrl+F9 execute le
+programme dans une fenetre. Fichier -> Exemples ouvre les exemples de
+C:\OBERON. OBERDEV /TEST : 63 essais sur COM1.
+
+Davidson Project (DAVIDSON.EXE, dossier Productivite)
+-----------------------------------------------------
+Gestion de projets portee de PROJECT.PAS du depot OFFICE-0 (source
+APPS/DAVIDSON.PAS, un seul fichier) avec les menus et les boites de
+dialogue d'OS/2 : diagramme de Gantt (chemin critique, jalons, liens),
+reseau PERT, ressources, utilisation, calendrier, taches resume,
+predecesseurs FD/DD/FF/DF avec decalage, nivellement, suivi, planning de
+base, rapports, atelier COSMIC et mesures IFPUG. Fichiers .MPP, .MPT,
+.MPD, .MPX, .XML, .CSV et .COS. Boites de fichiers, messages, menu
+contextuel et presse-papiers de PM ; Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+P,
+Ctrl+G. Projets d'exemple dans C:\DAVIDSON (MAISON.MPP, LOGICIEL.XML,
+LOGICIEL.COS, DEMENAG.MPX). DAVIDSON /TEST : 83 essais sur COM1.
+Corrige par rapport a l'original : lecture .XML/.MPP sans fin a la 7e
+tache, ligne de modele des .MPX lue comme une tache, predecesseurs perdus
+dans les .CSV et .MPX, boutons de l'atelier COSMIC sans effet, noms
+coupes a deux caracteres dans les vues Reseau, Utilisation et Calendrier.
+
+F77C (F77C.EXE, compilateur Fortran 77, dossier Developer Kit)
+--------------------------------------------------------------
+F77C [options] programme.f compile un programme Fortran 77 et ecrit
+lui-meme l'executable : /T:OS2 (LX, par defaut), /T:WIN (PE Win32) ou
+/T:DOS (MZ 8086). Forme fixe (colonnes 1-72, par defaut) ou libre
+(/FREE). Plusieurs sources donnes sont lies ensemble ; un sous-programme
+appele mais absent est cherche dans NOM.F (repertoire du source, puis
+/I:), comme INCLUDE. Bibliotheque integree : E/S formatees et dirigees
+par liste, fichiers sequentiels et a acces direct, fichiers internes,
+112 fonctions intrinseques, extensions (bits, GETARG, DATE, RAND,
+EXIT...). Controles a l'execution (indices, sous-chaines, division par
+zero) avec le fichier et la ligne. STOP n donne le code de sortie n.
+Seize exemples dans C:\F77. F77C /H donne l'aide. Porte des
+compilateurs F77C86 et F77CW32 du depot DEV-COOLS ; Fortran 77
+Developer l'utilise pour compiler.
+
+Fortran 77 Developer (F77DEV.EXE, dossier Developer Kit)
+--------------------------------------------------------
+Environnement de developpement du Fortran 77, aux menus d'OS/2 :
+fenetres multiples (MDI), editeur du format fixe (commentaires,
+etiquettes en colonnes 1-5, suite en colonne 6, zone 73-80 grisee,
+reperes de colonnes, Tab en colonne 7), coloration, retrait
+automatique, majuscules automatiques, renumerotation des etiquettes,
+unites de programme (Ctrl+L), F12 vers un sous-programme. F9 compile
+avec F77C.EXE (cible OS/2, Windows ou DOS, menu Compiler -> Cible) sans
+bloquer le bureau ; les erreurs vont dans la fenetre Messages. Ctrl+F9
+execute le programme dans une fenetre. Modeles, projets (.F7P).
+Fichier -> Exemples ouvre les exemples de C:\F77. F77DEV /TEST : 83
+essais sur COM1.
+
+COBOLC (COBOLC.EXE, compilateur COBOL, dossier Developer Kit)
+-------------------------------------------------------------
+COBOLC [options] programme.cbl compile un programme COBOL (COBOL-85 et
+une bonne partie de COBOL 2002) et ecrit lui-meme l'executable : /T:OS2
+(LX, par defaut), /T:WIN (PE Win32) ou /T:DOS (MZ 8086). Format fixe
+(colonnes 7-72) ou libre (/FREE, >>SOURCE FORMAT FREE). COPY ...
+REPLACING ; un CALL "NOM" dont le programme manque fait chercher NOM.CBL
+(repertoire du programme, puis /I:). Bibliotheque integree : arithmetique
+decimale exacte, edition numerique, fichiers LINE SEQUENTIAL, SEQUENTIAL,
+RELATIVE et INDEXED (cles secondaires), SORT et MERGE, STRING, UNSTRING,
+INSPECT, 92 fonctions intrinseques. Erreurs d'execution avec le fichier
+et la ligne. Dix-sept exemples dans C:\COBOL. COBOLC /H donne l'aide.
+Porte des compilateurs COBOL du depot DEV-COOLS ; Cobol Developer
+l'utilise pour compiler.
+
+Cobol Developer (COBOLDEV.EXE, dossier Developer Kit)
+-----------------------------------------------------
+Environnement de developpement du COBOL, aux menus d'OS/2 : fenetres
+multiples (MDI), regle des colonnes du format fixe (zones A et B,
+indicateur), format libre, coloration, retrait automatique, majuscules
+automatiques, numerotation des lignes. Plan du programme (F11), aller a
+un paragraphe (Ctrl+P), F12 vers une donnee ou un paragraphe (aussi dans
+un livre de copie), Maj+F12 ouvre le livre de copie. F9 compile avec
+COBOLC.EXE (cible OS/2, Windows ou DOS, menu Compiler -> Cible) sans
+bloquer le bureau ; les erreurs vont dans la fenetre Messages. Ctrl+F9
+execute le programme dans une fenetre. Modeles, projets (.CBP).
+Fichier -> Exemples ouvre les exemples de C:\COBOL. COBOLDEV /TEST : 97
+essais sur COM1.
+
+CPPC (CPPC.EXE, compilateur C++, dossier Developer Kit)
+-------------------------------------------------------
+CPPC [options] source.cpp [autres sources] compile un programme C++
+(C++98/03 et une bonne partie de C++11 : auto, lambdas, for sur un
+intervalle, enum class, constexpr, references rvalue) ou C, et ecrit
+lui-meme l'executable : /T:OS2 (LX, par defaut), /T:WIN (PE Win32) ou
+/T:DOS (MZ 8086). Plusieurs sources sont compiles et lies ensemble.
+Bibliotheques C et C++ integrees : stdio, stdlib, string, math,
+iostream, fstream, sstream, string, vector, list, map, set, algorithm,
+memory, stdexcept... Options /I:, /D:, /E (preprocesseur), /SYNTAX.
+Trente-cinq exemples dans C:\CPP. CPPC /H donne l'aide. Porte des
+compilateurs C et C++ du depot DEV-COOLS ; C++ Developer l'utilise pour
+compiler.
+
+C++ Developer (CPPDEV.EXE, dossier Developer Kit)
+-------------------------------------------------
+Environnement de developpement du C++, aux menus d'OS/2 : fenetres
+multiples (MDI), coloration, retrait automatique, accolade
+correspondante, Classes et fonctions (Ctrl+L), Aller a la declaration
+(Ctrl+D), ouvrir l'en-tete du #include (Ctrl+E), F12 entre le .CPP et le
+.H, creer le .CPP depuis l'en-tete. F9 compile avec CPPC.EXE (cible
+OS/2, Windows ou DOS, menu Projet -> Cible) sans bloquer le bureau ; les
+erreurs vont dans la fenetre Messages. Ctrl+F9 execute le programme dans
+une fenetre. Sortie du preprocesseur, options du compilateur, projets
+(.CPJ), 8 modeles. Fichier -> Exemples ouvre les exemples de C:\CPP.
+CPPDEV /TEST : 76 essais sur COM1.

@@ -1,0 +1,27 @@
+(* ERREURS.OBN - erreurs de compilation voulues.
+
+   OBERONC ERREURS.OBN affiche une ligne par erreur, sous la forme
+   fichier(ligne,colonne): erreur: message, puis le bilan ; le code de
+   sortie est 1. Oberon Developer place le curseur sur chaque erreur. *)
+
+MODULE Erreurs;
+
+IMPORT Out;
+
+TYPE
+  Point = RECORD x, y : INTEGER END;
+
+VAR
+  p : Point;
+  i : INTEGER;
+  b : BOOLEAN;
+  s : ARRAY 4 OF CHAR;
+
+BEGIN
+  i := inconnu + 1;          (* identificateur non declare *)
+  b := 3.5;                  (* types incompatibles *)
+  s := "beaucoup trop long"; (* chaine trop longue *)
+  p.z := 0;                  (* champ inexistant *)
+  IF i THEN END;             (* condition non booleenne *)
+  Out.Int(i, 0)
+END Erreurs.

@@ -1,0 +1,25 @@
+COSMIC1
+P	80	1	Estimer l'effort de realisation	Logiciel de commandes
+R	6	80	1	Le commis saisit une commande du client. Le systeme enregistre la commande et affiche un message de confirmation.
+R	7	100	1	Le systeme calcule la facture de la commande et imprime la facture du client.
+R	8	80	1	Le gerant consulte la liste des commandes du mois.
+C	Saisir commande	6	Demande de Client	Client	1	1
+C	Enregistrer commande	6	Demande de ?	?	1	1
+C	Calculer facture	7	Demande de Client	Client	1	2
+C	Consulter commandes	8	Demande de ?	?	1	3
+M	1	1	0	Commande
+M	1	2	0	Message erreur/confirmation
+M	2	1	0	Requete
+M	2	4	0	Commande
+M	2	2	0	Message
+M	3	1	0	Requete
+M	3	3	0	Facture
+M	3	2	0	Facture
+M	4	1	0	Requete
+M	4	3	0	Commandes
+M	4	2	0	Commandes
+G	80	0	3	3	3	3	3	3	3	3	3	3	3	3	3	3
+F	Commande	4	12	2	6	0
+F	Saisie de commande	1	8	2	6	0
+F	Facture	2	10	2	7	0
+F	Liste des commandes	3	6	1	8	0

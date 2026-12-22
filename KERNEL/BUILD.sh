@@ -836,6 +836,63 @@ Exemples ADA "$ROOT"/IMAGE/ADA/*.AD?
 echo "== Modula-2 Developer (OS2PC : APPS/M2DEV.PAS, EDI de MODULA2C.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/M2DEV.PAS" "$W/cd/M2DEV.EXE" > "$W/M2DEV.log" 2>&1 || { cat "$W/M2DEV.log"; exit 1; }
 Exemples MODULA2 "$ROOT"/IMAGE/MODULA2/*.MOD "$ROOT"/IMAGE/MODULA2/*.DEF
+# Dossier Developer Kit : OBERONC (OBERONC.PAS de la racine, compile par la
+# boucle des commandes), compilateur Oberon (Oberon, Oberon-2 et Oberon-07) en
+# un seul fichier, d'apres les compilateurs Oberon du depot DEV-COOLS (OBERCW32,
+# OBERON86, OBERON2C) : il ecrit lui-meme des executables LX pour OS/2 (cible
+# par defaut), PE pour Windows et MZ pour DOS ; modules Oakwood (Out, In, Files,
+# Math, Strings...) et de DEV-COOLS integres. Oberon Developer (APPS/OBERDEV.PAS)
+# est son EDI : fenetres multiples (MDI), coloration Oberon, menus OS/2 ; il ne
+# lance que OBERONC.EXE (en asynchrone, progression par memoire partagee
+# \SHAREMEM\ZOBC.PRG). Exemples IMAGE/OBERON (.OBN) dans C:\OBERON
+echo "== Oberon Developer (OS2PC : APPS/OBERDEV.PAS, EDI d'OBERONC.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/OBERDEV.PAS" "$W/cd/OBERDEV.EXE" > "$W/OBERDEV.log" 2>&1 || { cat "$W/OBERDEV.log"; exit 1; }
+Exemples OBERON "$ROOT"/IMAGE/OBERON/*.OBN
+# Dossier Developer Kit : F77C (F77C.PAS de la racine, compile par la boucle
+# des *.PAS), compilateur Fortran 77 d'apres F77C86 et F77CW32 du depot
+# DEV-COOLS : il ecrit lui-meme des executables LX pour OS/2 (cible par
+# defaut), PE pour Windows et MZ pour MS-DOS, avec la bibliotheque de
+# Fortran 77 integree (E/S formatees, fichiers sequentiels et directs,
+# intrinseques). Fortran 77 Developer (APPS/F77DEV.PAS) est son EDI MDI
+# (colonnes du format fixe, coloration, etiquettes) : il ne lance que F77C.EXE
+# (en asynchrone, progression par \SHAREMEM\ZF77C.PRG). Exemples IMAGE/F77
+# (.F) dans C:\F77
+echo "== Fortran 77 Developer (OS2PC : APPS/F77DEV.PAS, EDI de F77C.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/F77DEV.PAS" "$W/cd/F77DEV.EXE" > "$W/F77DEV.log" 2>&1 || { cat "$W/F77DEV.log"; exit 1; }
+Exemples F77 "$ROOT"/IMAGE/F77/*.F
+# Dossier Developer Kit : COBOLC (COBOLC.PAS de la racine, compile par la
+# boucle des *.PAS), compilateur COBOL (COBOL-85 et une bonne part de COBOL
+# 2002) d'apres les compilateurs COBOL du depot DEV-COOLS : le COBOL est
+# traduit en un module intermediaire compile par l'arriere de MODULA2C, avec
+# la bibliotheque COBLIB integree (decimal exact, fichiers sequentiels,
+# relatifs et indexes, SORT, 92 fonctions) ; executables LX pour OS/2 (cible
+# par defaut), PE pour Windows et MZ pour MS-DOS. Cobol Developer
+# (APPS/COBOLDEV.PAS) est son EDI MDI (regle des colonnes, plan, livres de
+# copie) : il ne lance que COBOLC.EXE (en asynchrone, progression par
+# \SHAREMEM\ZCOBC.PRG). Exemples IMAGE/COBOL (.CBL et .CPY) dans C:\COBOL
+echo "== Cobol Developer (OS2PC : APPS/COBOLDEV.PAS, EDI de COBOLC.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/COBOLDEV.PAS" "$W/cd/COBOLDEV.EXE" > "$W/COBOLDEV.log" 2>&1 || { cat "$W/COBOLDEV.log"; exit 1; }
+Exemples COBOL "$ROOT"/IMAGE/COBOL/*
+# Dossier Developer Kit : CPPC (CPPC.PAS de la racine, compile par la boucle
+# des *.PAS), compilateur C++ d'apres les compilateurs C++ du depot DEV-COOLS,
+# avec la bibliotheque de base du C++ integree ; il ecrit lui-meme des
+# executables LX pour OS/2 (cible par defaut), PE pour Windows et MZ pour
+# MS-DOS. C++ Developer (APPS/CPPDEV.PAS) est son EDI MDI (coloration, classes,
+# en-tetes, projets .CPJ) : il ne lance que CPPC.EXE (en asynchrone,
+# progression par \SHAREMEM\ZCPPC.PRG). Exemples IMAGE/CPP dans C:\CPP
+echo "== C++ Developer (OS2PC : APPS/CPPDEV.PAS, EDI de CPPC.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/CPPDEV.PAS" "$W/cd/CPPDEV.EXE" > "$W/CPPDEV.log" 2>&1 || { cat "$W/CPPDEV.log"; exit 1; }
+Exemples CPP "$ROOT"/IMAGE/CPP/*
+# Dossier Productivite : Davidson Project (APPS/DAVIDSON.PAS), gestion de
+# projets (Gantt, reseau PERT, ressources, calendriers, nivellement, mesures
+# COSMIC et IFPUG), portage de PROJECT.PAS du depot OFFICE-0 : barre de menus
+# de PM, chaque boite de l'original dans sa propre fenetre de dialogue PM,
+# boites de fichiers, messages, menu surgissant et presse-papiers de PM ;
+# DAVIDSON /TEST fait les essais (sortie sur COM1). Projets d'exemple
+# IMAGE/DAVIDSON (.MPP, .XML, .COS, .MPX) dans C:\DAVIDSON
+echo "== Davidson Project (OS2PC : APPS/DAVIDSON.PAS, gestion de projets du depot OFFICE-0)"
+"$W/os2pc" -Q "$ROOT/APPS/DAVIDSON.PAS" "$W/cd/DAVIDSON.EXE" > "$W/DAVIDSON.log" 2>&1 || { cat "$W/DAVIDSON.log"; exit 1; }
+Exemples DAVIDSON "$ROOT"/IMAGE/DAVIDSON/*
 # Dossier Multimedia : Televiseur (TV.PAS de la racine, compile par la boucle
 # des commandes), syntoniseur TV de la cle USB Mygica A681B (par GAMEPAD.DLL) ;
 # sans cle, demonstration : flux ATSC IMAGE/TV/DEMO.TS dans C:\TV

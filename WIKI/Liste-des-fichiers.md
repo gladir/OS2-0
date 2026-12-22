@@ -511,6 +511,38 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Modula-2 Developer (dossier Developer Kit du bureau) : EDI multifenêtre du Modula-2 (coloration sensible à la casse, commentaires imbriqués, retrait automatique, F12 de la définition à l'implémentation et création de celle-ci, projets .M2P, modèles, aide) ; compile par MODULA2C.EXE en arrière-plan (cibles OS/2, Windows, DOS), erreurs dans la fenêtre Messages, Ctrl+F9 exécute ; mode <code>/TEST</code> (57 essais sur COM1).</td>
 		</tr>
 		<tr>
+			<td><b>OBERONC.PAS</b></td>
+			<td>OBERONC (commande OBERONC, dossier Developer Kit) : compilateur Oberon (Oberon, Oberon-2, Oberon-07) écrit en un seul fichier Pascal, compilé par OS2PC, d'après les compilateurs Oberon du dépôt DEV-COOLS (OBERCW32, OBERON86, OBERON2C) ; il produit lui-même des exécutables LX (OS/2), PE (Windows) et MZ (DOS), avec les modules Oakwood et de DEV-COOLS intégrés. Exemples IMAGE/OBERON (C:\OBERON).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/OBERDEV.PAS</b></td>
+			<td>Oberon Developer (dossier Developer Kit du bureau) : EDI multifenêtre de l'Oberon (coloration sensible à la casse, commentaires imbriqués, retrait automatique, F12 vers le module importé, liste des procédures, exemples, modèles, projets .OBP) aux menus d'OS/2, qui appelle OBERONC.EXE sans bloquer le bureau.</td>
+		</tr>
+		<tr>
+			<td><b>F77C.PAS</b></td>
+			<td>F77C (commande F77C, dossier Developer Kit) : compilateur Fortran 77 écrit en un seul fichier Pascal, compilé par OS2PC, d'après F77C86 et F77CW32 du dépôt DEV-COOLS (arrière de MODULA2C, bibliothèque F77RT intégrée) ; il produit lui-même des exécutables LX (OS/2), PE (Windows) et MZ (DOS). Exemples IMAGE/F77 (C:\F77).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/F77DEV.PAS</b></td>
+			<td>Fortran 77 Developer (dossier Developer Kit du bureau) : EDI multifenêtre du Fortran 77 (colonnes du format fixe, coloration, retrait automatique, renumérotation des étiquettes, unités de programme, F12, exemples, modèles, projets .F7P) aux menus d'OS/2, qui appelle F77C.EXE sans bloquer le bureau.</td>
+		</tr>
+		<tr>
+			<td><b>COBOLC.PAS</b></td>
+			<td>COBOLC (commande COBOLC, dossier Developer Kit) : compilateur COBOL (COBOL-85 et COBOL 2002 en bonne partie) écrit en un seul fichier Pascal, compilé par OS2PC, d'après les compilateurs COBOL du dépôt DEV-COOLS : le COBOL est traduit en un module intermédiaire compilé par l'arrière de MODULA2C avec la bibliothèque COBLIB intégrée ; exécutables LX (OS/2), PE (Windows) et MZ (DOS). Exemples IMAGE/COBOL (C:\COBOL).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/COBOLDEV.PAS</b></td>
+			<td>Cobol Developer (dossier Developer Kit du bureau) : EDI multifenêtre du COBOL (règle des colonnes, format fixe ou libre, coloration, retrait automatique, plan du programme, paragraphes, F12, livres de copie, numérotation, exemples, modèles, projets .CBP) aux menus d'OS/2, qui appelle COBOLC.EXE sans bloquer le bureau.</td>
+		</tr>
+		<tr>
+			<td><b>CPPC.PAS</b></td>
+			<td>CPPC (commande CPPC, dossier Developer Kit) : compilateur C++ (C++98/03 et une bonne partie de C++11, aussi le C) écrit en un seul fichier Pascal, compilé par OS2PC, d'après les compilateurs C et C++ du dépôt DEV-COOLS, avec les bibliothèques C et C++ intégrées ; exécutables LX (OS/2), PE (Windows) et MZ (DOS). Exemples IMAGE/CPP (C:\CPP).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/CPPDEV.PAS</b></td>
+			<td>C++ Developer (dossier Developer Kit du bureau) : EDI multifenêtre du C++ (coloration, retrait automatique, classes et fonctions, aller à la déclaration, en-têtes, .CPP créé depuis l'en-tête, préprocesseur, projets .CPJ, modèles, exemples) aux menus d'OS/2, qui appelle CPPC.EXE sans bloquer le bureau.</td>
+		</tr>
+		<tr>
 			<td><b>NODE.PAS</b></td>
 			<td>Zero Node.js (commande NODE, dossier Developer Kit) : clone de la commande node, écrit en un seul fichier Pascal (environ 40 600 lignes) : moteur JavaScript ES2023 (lexeur, analyseur, bytecode, machine virtuelle à pile, ramasse-miettes) et environnement de Node.js v22 (boucle d'événements, CommonJS et modules ES, node_modules, modules de Node écrits en JavaScript et rangés en constantes dans le source, REPL, node:test) ; se compile aussi avec Free Pascal pour la comparaison avec le vrai Node sous Linux.</td>
 		</tr>
@@ -593,6 +625,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>APPS/CARNET.PAS</b></td>
 			<td>Carnet d'adresses (dossier Productivité du bureau) : portage du Carnet d'adresses de Pasdows 95 (WAB.PAS) pour le Presentation Manager : liste des contacts triée par colonne, fiche du contact, recherche, importation et exportation CSV et vCard, menu contextuel, impression ; carnet <code>CARNET.WAB</code> au format de Pasdows 95 (%HOME%\CARNET.WAB, sinon C:\CARNET.WAB).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/DAVIDSON.PAS</b></td>
+			<td>Davidson Project (dossier Productivité du bureau) : gestion de projets portée de PROJECT.PAS du dépôt OFFICE-0 (Gantt, réseau PERT, ressources, utilisation, calendrier, nivellement, rapports, mesures COSMIC et IFPUG ; fichiers .MPP, .MPX, .XML, .CSV, .COS) avec la barre de menus, les boîtes de dialogue, les boîtes de fichiers et le presse-papiers de PM. Projets d'exemple IMAGE/DAVIDSON (C:\DAVIDSON).</td>
 		</tr>
 		<tr>
 			<td><b>APPS/AGENTIA.PAS</b></td>

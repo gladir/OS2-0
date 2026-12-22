@@ -2063,6 +2063,19 @@ Begin
     Else If ((X = 'A65') Or (X = 'A69') Or (X = 'A80') Or (X = 'A89') Or (X = 'ARM') Or
             (X = 'S43') Or (X = 'PCA') Or (X = 'X68') Or (X = 'Z80') Or (X = 'Z8K')) And
             (AppPath('ASMDEV.EXE') <> '') Then A := AppPath('ASMDEV.EXE')
+    { source ou projet Oberon : Oberon Developer (EDI d'OBERONC) }
+    Else If ((X = 'OBN') Or (X = 'OB') Or (X = 'OBR') Or (X = 'OBP')) And
+            (AppPath('OBERDEV.EXE') <> '') Then A := AppPath('OBERDEV.EXE')
+    { source ou projet Fortran 77 : Fortran 77 Developer (EDI de F77C) }
+    Else If ((X = 'F') Or (X = 'FOR') Or (X = 'F77') Or (X = 'F7P')) And
+            (AppPath('F77DEV.EXE') <> '') Then A := AppPath('F77DEV.EXE')
+    { source, livre de copie ou projet COBOL : Cobol Developer (EDI de COBOLC) }
+    Else If ((X = 'CBL') Or (X = 'COB') Or (X = 'CPY') Or (X = 'CBP')) And
+            (AppPath('COBOLDEV.EXE') <> '') Then A := AppPath('COBOLDEV.EXE')
+    { source, en-tete ou projet C++ (et C) : C++ Developer (EDI de CPPC) }
+    Else If ((X = 'CPP') Or (X = 'CXX') Or (X = 'CC') Or (X = 'C') Or (X = 'HPP') Or
+             (X = 'HXX') Or (X = 'HH') Or (X = 'H') Or (X = 'CPJ')) And
+            (AppPath('CPPDEV.EXE') <> '') Then A := AppPath('CPPDEV.EXE')
     { programme de l'Atari ST : l'emulateur Atari ST en fenetre ouvre le
       bureau GEM puis lance le programme }
     Else If (X = 'PRG') Or (X = 'APP') Or (X = 'TOS') Or (X = 'TTP') Then A := AppPath('ATARIST.EXE')

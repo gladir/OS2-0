@@ -1,0 +1,59 @@
+(* DESSIN.OBN - programme qui importe le module FORMES.OBN.
+
+   Compilation : OBERONC DESSIN.OBN
+   OBERONC trouve FORMES.OBN dans le repertoire du programme, le traduit
+   et le lie dans le meme executable. On y voit :
+   - une liste de formes de types differents (pointeurs de base) ;
+   - l'appel dynamique des methodes (Aire, Afficher) ;
+   - le test de type IS et le WITH a gardes de type ;
+   - une variable exportee en lecture seule (Formes.nombre). *)
+
+MODULE Dessin;
+
+IMPORT Out, F := Formes;
+
+VAR
+  liste, f : F.Forme;
+  total : REAL;
+
+PROCEDURE Ajouter(f : F.Forme);
+BEGIN
+  f.suivante := liste;
+  liste := f
+END Ajouter;
+
+BEGIN
+  liste := NIL;
+  Ajouter(F.NouveauCercle("roue", 1.5));
+  Ajouter(F.NouveauRectangle("porte", 0.9, 2.1));
+  Ajouter(F.NouveauCarre("dalle", 0.5));
+  Ajouter(F.NouveauCercle("assiette", 0.12));
+
+  Out.String("Formes creees : "); Out.Int(F.nombre, 0); Out.Ln; Out.Ln;
+  total := 0.0;
+  f := liste;
+  WHILE f # NIL DO
+    f.Afficher;
+    total := total + f.Aire();
+    f := f.suivante
+  END;
+  Out.Ln;
+  Out.String("Aire totale : "); Out.Fixed(total, 0, 3); Out.Ln; Out.Ln;
+
+  f := liste;
+  WHILE f # NIL DO
+    Out.String(f.nom); Out.String(" est ");
+    IF f IS F.Carre THEN Out.String("un carre, donc aussi un rectangle")
+    ELSIF f IS F.Rectangle THEN Out.String("un rectangle")
+    ELSE Out.String("un cercle")
+    END;
+    WITH f : F.Cercle DO
+      Out.String(" (diametre "); Out.Fixed(2.0 * f.rayon, 0, 2); Out.Char(")")
+    | f : F.Rectangle DO
+      Out.String(" ("); Out.Fixed(f.largeur, 0, 2); Out.String(" x ");
+      Out.Fixed(f.hauteur, 0, 2); Out.Char(")")
+    END;
+    Out.Ln;
+    f := f.suivante
+  END
+END Dessin.
