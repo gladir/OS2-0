@@ -266,3 +266,22 @@ Les données sont celles de la source, sans retouche : pour 90 mois, la moyenne 
 	</tr>
 </table>
 
+### Cartes d'exemple : CD d'installation seulement (nouveau)
+
+<b>Nouveau.</b> Les cartes d'exemple (48 projets .QGS, 205 couches .GJS, <code>SEPTILES.CSV</code>, <code>SOURCES.TXT</code> : 11 Mo) ne sont plus sur le CD-ROM en direct. Elles sont emballées dans <b>CARTOGRA.PAK</b> (2,6 Mo, archive PAK compressée par <code>MKPAK /Z</code>), placé seulement sur le <b>CD-ROM d'installation</b> : l'installation le déplie dans <b>C:\CARTOGRA</b> du disque dur (voir [Installation](Installation#cartes-de-cartographium-dans-cartograpak-nouveau)). Le CD-ROM en direct est plus léger de 11,2 Mo et le CD-ROM d'installation de 8,5 Mo.
+
+<ul>
+	<li><b>Système installé</b> : rien ne change ; lancé sans fichier, Cartographium se place dans <code>C:\CARTOGRA</code>, et <b>Projet → Cartes d'exemple</b> donne les 48 projets.</li>
+	<li><b>CD-ROM en direct</b> (pas de répertoire CARTOGRA) : Cartographium démarre sur une carte vide, la barre d'état dit « Prêt - cartes d'exemple absentes (CD en direct) », la boîte <b>Ouvrir</b> part du répertoire de travail, et <b>Projet → Cartes d'exemple</b> explique, au lieu de « Le dossier des cartes ... est introuvable » : « Les cartes d'exemple ne sont pas sur le CD en direct : elles sont installées avec OS2-Zero (CD-ROM d'installation) dans C:\CARTOGRA. Projet → Ouvrir lit vos propres projets .QGS et couches GeoJSON. » L'aide (F1) le rappelle aussi. Cartographium ne parle que le français : le message n'existe qu'en français.</li>
+	<li><b>CARTPROC</b> : son aide dit maintenant que les cartes sont installées dans <code>C:\CARTOGRA</code> (CARTOGRA.PAK du CD-ROM d'installation), et non plus dans le dossier <code>\CARTOGRA</code> du CD-ROM.</li>
+</ul>
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CARTOGRA_SANSCARTES.png" width="400" alt="Cartographium sur le CD en direct : Projet → Cartes d'exemple explique où sont les cartes"><br><i>CD-ROM en direct : Projet → Cartes d'exemple</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CARTOGRA_INSTALLE.png" width="400" alt="Cartographium sur le disque dur installé : C:\CARTOGRA\CANADA.QGS"><br><i>Disque dur installé : <code>C:\CARTOGRA\CANADA.QGS</code>, déplié de CARTOGRA.PAK</i></td>
+	</tr>
+</table>
+
+Essais dans QEMU : sur un CD-ROM en direct d'essai sans répertoire CARTOGRA, Cartographium démarre, Projet → Cartes d'exemple affiche le message ci-dessus et la boîte Ouvrir s'ouvre sur <code>C:\</code> ; après une installation faite à partir d'un CD-ROM d'installation d'essai avec CARTOGRA.PAK, <code>C:\CARTOGRA</code> contient les 255 fichiers identiques aux originaux et <code>CARTOGRA.EXE C:\CARTOGRA\CANADA.QGS</code> ouvre la carte du Canada.
+

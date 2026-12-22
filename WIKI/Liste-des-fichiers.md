@@ -124,7 +124,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/ARCHIVE.PAS</b></td>
-			<td>Archive compressé (dossier Système OS2-Zero du bureau) : gestionnaire d'archives dans le genre de WinZip ou 7-Zip, avec les menus d'OS/2 Warp 3 ; lit et écrit ZIP, ARJ, LZH, ARC, ZOO, GZIP, TAR, TAR.GZ, TAR.BZ2, BZIP2, COMPRESS (.Z), XZ et PAK, lit CPIO et LZMA ; ouvre une archive comme un dossier, ajoute, extrait, teste, supprime, dans un fil de travail avec une boîte de progression ; menu contextuel des archives dans l'Explorateur OS2-Zero (Visualiser, Décompresser ici, Décompresser..., Tester, Ajouter à l'archive) ; ligne de commande <code>/L /X /T /A /D</code> et essai automatique <code>/TEST</code>. Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
+			<td>Archive compressé (dossier Système OS2-Zero du bureau) : gestionnaire d'archives dans le genre de WinZip ou 7-Zip, avec les menus d'OS/2 Warp 3 ; lit et écrit ZIP, ARJ, LZH, ARC, ZOO, GZIP, TAR, TAR.GZ, TAR.BZ2, BZIP2, COMPRESS (.Z), XZ et PAK, lit CPIO et LZMA ; ouvre une archive comme un dossier, ajoute, extrait, teste, supprime, dans un fil de travail avec une boîte de progression ; menu contextuel des archives dans l'Explorateur OS2-Zero (Visualiser, Décompresser ici, Décompresser..., Tester, Ajouter à l'archive) ; ligne de commande <code>/L /X /T /A /D</code> et essai automatique <code>/TEST</code>. Se compile aussi avec Free Pascal pour les essais sous Linux. Nouveau : lit les PAK compressés (version 2, entrées « Deflate », comme CARTOGRA.PAK).</td>
 		</tr>
 		<tr>
 			<td><b>CLEORIUM.PAS</b></td>
@@ -201,6 +201,54 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>LINK.PAS</b></td>
 			<td>Éditeur de liens OMF, porté de LINK.PAS du dépôt DEV-COOLS (commande de CMD.EXE) : lie les .OBJ de MASM et les bibliothèques .LIB en programme <b>MS-DOS</b> (MZ ou .COM avec /TINY), <b>OS/2 1.x</b> (NE 16 bits), <b>OS/2 2.x/Warp</b> (LX 32 bits) ou <b>Windows</b> (PE 32 bits, console ou fenêtre) ; syntaxe de LINK de Microsoft et de LINK386 (<code>LINK objs,exe,map,libs,def;</code>), fichier .DEF (NAME, EXETYPE, IMPORTS, STACKSIZE...), /FORMAT, /MAP, /API, fichiers de réponse.</td>
+		</tr>
+		<tr>
+			<td><b>ML.PAS</b></td>
+			<td>Assembleur 80386 (Win32), compatible MASM 6, porté de ML.PAS du dépôt DEV-COOLS (commande de CMD.EXE) : .386, .MODEL FLAT, PROC USES, LOCAL, INVOKE ; exécutable <b>PE32</b> console (qui s'exécute dans OS2-Zero), objet COFF (/c), listing (/Fl) ; erreurs <code>FICHIER(ligne) : erreur : texte</code>, code de retour 0, 1 ou 2 ; exemples dans <code>C:\ASMDEV</code>. Voir <a href="Programmes-Developer-Kit#assembleurs-de-dev-cools-11-processeurs">Assembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>ASM68.PAS</b></td>
+			<td>Assembleur Motorola 68000, porté de ASM68.PAS du dépôt DEV-COOLS (commande de CMD.EXE) : macros, étiquettes locales ; S-Record (.S68) et listing paginé ; erreurs <code>FICHIER(ligne) : erreur : texte</code>, code de retour 0, 1 ou 2 ; exemples dans <code>C:\ASMDEV</code>. Voir <a href="Programmes-Developer-Kit#assembleurs-de-dev-cools-11-processeurs">Assembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>ASM8080.PAS</b></td>
+			<td>Assembleur Intel 8080, porté de ASM8080.PAS du dépôt DEV-COOLS (commande de CMD.EXE) : binaire .BIN, listing .LIS, objet texte .DAT ; exemples CP/M (.COM en 0100h, BDOS) ; erreurs <code>FICHIER(ligne) : erreur : texte</code>, code de retour 0, 1 ou 2 ; exemples dans <code>C:\ASMDEV</code>. Voir <a href="Programmes-Developer-Kit#assembleurs-de-dev-cools-11-processeurs">Assembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>ASMZ80.PAS</b></td>
+			<td>Assembleur Zilog Z80, porté de ASMZ80.PAS du dépôt DEV-COOLS (commande de CMD.EXE) : comme ASM8080, jeu complet du Z80 (IX, IY, DJNZ...) ; erreurs <code>FICHIER(ligne) : erreur : texte</code>, code de retour 0, 1 ou 2 ; exemples dans <code>C:\ASMDEV</code>. Voir <a href="Programmes-Developer-Kit#assembleurs-de-dev-cools-11-processeurs">Assembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>ASM6502.PAS</b></td>
+			<td>Assembleur MOS 6502, porté de ASM6502.PAS du dépôt DEV-COOLS (commande de CMD.EXE) : macros, page zéro ; binaire avec -B, listing ; erreurs <code>FICHIER(ligne) : erreur : texte</code>, code de retour 0, 1 ou 2 ; exemples dans <code>C:\ASMDEV</code>. Voir <a href="Programmes-Developer-Kit#assembleurs-de-dev-cools-11-processeurs">Assembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>ASMZ8000.PAS</b></td>
+			<td>Assembleur Zilog Z8000 (Z8002), porté de ASMZ8000.PAS du dépôt DEV-COOLS (commande de CMD.EXE) : binaire et listing ; IN/OUT ajoutés ; erreurs <code>FICHIER(ligne) : erreur : texte</code>, code de retour 0, 1 ou 2 ; exemples dans <code>C:\ASMDEV</code>. Voir <a href="Programmes-Developer-Kit#assembleurs-de-dev-cools-11-processeurs">Assembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>OS9ASM.PAS</b></td>
+			<td>Assembleur Motorola 6809, OS-9 de Microware, porté de ASM.PAS du dépôt DEV-COOLS (commande de CMD.EXE) : module OS-9 (.obj), listing sur la sortie standard ; appels F$Exit et I$WritLn ; erreurs <code>FICHIER(ligne) : erreur : texte</code>, code de retour 0, 1 ou 2 ; exemples dans <code>C:\ASMDEV</code>. Voir <a href="Programmes-Developer-Kit#assembleurs-de-dev-cools-11-processeurs">Assembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>ASM430.PAS</b></td>
+			<td>Assembleur TI MSP430, porté de ASM430.PAS du dépôt DEV-COOLS (commande de CMD.EXE) : image de 2 Ko (F800h à FFFFh, vecteur de reset) et listing ; erreurs <code>FICHIER(ligne) : erreur : texte</code>, code de retour 0, 1 ou 2 ; exemples dans <code>C:\ASMDEV</code>. Voir <a href="Programmes-Developer-Kit#assembleurs-de-dev-cools-11-processeurs">Assembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>ASM89.PAS</b></td>
+			<td>Assembleur Intel 8089 (processeur d'entrées-sorties), porté de ASM89.PAS du dépôt DEV-COOLS (commande de CMD.EXE) : binaire et listing ; erreurs <code>FICHIER(ligne) : erreur : texte</code>, code de retour 0, 1 ou 2 ; exemples dans <code>C:\ASMDEV</code>. Voir <a href="Programmes-Developer-Kit#assembleurs-de-dev-cools-11-processeurs">Assembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>ASMPCODE.PAS</b></td>
+			<td>Assembleur p-code UCSD Pascal, porté de ASMPCODE.PAS du dépôt DEV-COOLS (commande de CMD.EXE) : p-code brut (.COD) ; erreurs <code>FICHIER(ligne) : erreur : texte</code>, code de retour 0, 1 ou 2 ; exemples dans <code>C:\ASMDEV</code>. Voir <a href="Programmes-Developer-Kit#assembleurs-de-dev-cools-11-processeurs">Assembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>ASMARM.PAS</b></td>
+			<td>Assembleur ARM 32 bits (ARMv4T, ARMv5TE) et Thumb, nouveau (commande de CMD.EXE) : syntaxe GNU as et armasm, LDR Rx,=valeur, ADR, étiquettes locales 1b/1f, .include ; binaire (8000h), exécutable <b>ELF32</b>, listing ; <code>/TEST</code> : 102 encodages vérifiés ; erreurs <code>FICHIER(ligne) : erreur : texte</code>, code de retour 0, 1 ou 2 ; exemples dans <code>C:\ASMDEV</code>. Voir <a href="Programmes-Developer-Kit#assembleurs-de-dev-cools-11-processeurs">Assembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/ASMDEV.PAS</b></td>
+			<td>Assembler Developer (dossier Developer Kit du bureau) : EDI multifenêtre des onze assembleurs de DEV-COOLS, aux menus d'OS/2 ; choix du processeur dans le menu Assembleur (ligne <code>; ASMDEV:</code>, ASMDEV.INI, contenu, extension), coloration propre à chaque processeur, F9 assemble sans bloquer le bureau (erreurs dans la fenêtre Messages), Ctrl+F9 exécute dans un simulateur intégré (Z80, 8080, 6502, 68000, ARM, MSP430, 6809/OS-9, Z8000, p-code, 8089 ; 80386 dans une fenêtre OS/2) ; mode <code>/TEST</code> (59 essais sur COM1). Voir <a href="Programmes-Developer-Kit#assembler-developer-appsasmdevpas">Assembler Developer</a>.</td>
 		</tr>
 		<tr>
 			<td><b>MAKEINI.PAS</b></td>
@@ -588,7 +636,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/CARTOGRA.PAS</b></td>
-			<td>Cartographium (dossier Science du bureau) : QGIS.PAS du dépôt GEO-COMMANDER porté sur le Presentation Manager avec les menus et l'apparence d'OS/2 : système d'information géographique (couches GeoJSON, Shapefile, CSV, grilles ASCII, projets .QGS ; carte, table d'attributs, identification, sélection, mesure ; exports GeoJSON, QGS, DXF, PNG, BMP ; menus Vecteur, Raster et Traitement par CARTPROC.EXE) ; 48 cartes d'exemple dans <code>C:\CARTOGRA</code>, mode <code>/TEST</code>.</td>
+			<td>Cartographium (dossier Science du bureau) : QGIS.PAS du dépôt GEO-COMMANDER porté sur le Presentation Manager avec les menus et l'apparence d'OS/2 : système d'information géographique (couches GeoJSON, Shapefile, CSV, grilles ASCII, projets .QGS ; carte, table d'attributs, identification, sélection, mesure ; exports GeoJSON, QGS, DXF, PNG, BMP ; menus Vecteur, Raster et Traitement par CARTPROC.EXE) ; 48 cartes d'exemple dans <code>C:\CARTOGRA</code>, mode <code>/TEST</code>. Nouveau : les cartes sont dans CARTOGRA.PAK, sur le CD d'installation seulement, déplié par INSTALL dans <code>C:\CARTOGRA</code> ; sur le CD en direct, Projet → Cartes d'exemple explique où les trouver.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/CARTPROC.PAS</b></td>
@@ -780,7 +828,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>UNPACK.PAS</b></td>
-			<td>Cette commande permet d'extraire les fichiers d'une archive PAK d'OS2-Zero (comme UNIPASCL.PAK) : <code>UNPACK [unité:[chemin]]nomfich [unité:[chemin]] [/V] [/F] [/N:nomfich]</code> ou <code>UNPACK nomfich /SHOW</code> pour lister le contenu.</td>
+			<td>Cette commande permet d'extraire les fichiers d'une archive PAK d'OS2-Zero (comme UNIPASCL.PAK) : <code>UNPACK [unité:[chemin]]nomfich [unité:[chemin]] [/V] [/F] [/N:nomfich]</code> ou <code>UNPACK nomfich /SHOW</code> pour lister le contenu. Nouveau : lit aussi les archives compressées (version 2 de MKPAK <code>/Z</code>, comme CARTOGRA.PAK du CD d'installation : inflate et Adler-32).</td>
 		</tr>
 		<tr>
 			<td><b>UNZIP.PAS</b></td>

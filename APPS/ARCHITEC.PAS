@@ -1167,8 +1167,8 @@ End;
   de KERNEL/OS2KRNL.PAS : ExeUnpack, ZxInflate, KrnTaskCtl 130 a 132) }
 Procedure Vue25;
 Begin
-  ArCmd('H|Programmes compress'#130's : EXE > 755000 octets (format OS2Z)');
-  ArCmd('B|6|22|306|97|K|Construction (KERNEL/BUILD.sh)|OS2PC produit les EXE dans $W/cd|MKZEXE /SEUIL:755000 $W/cd' +
+  ArCmd('H|Programmes compress'#130's : EXE > 300000 octets (format OS2Z)');
+  ArCmd('B|6|22|306|97|K|Construction (KERNEL/BUILD.sh)|OS2PC produit les EXE dans $W/cd|MKZEXE /SEUIL:300000 /SAUF:SQLCMD.EXE' +
     '|deflate niveau 9 (zlib d''ANYMP4)|v'#130'rifi'#130' : inflate puis comparaison|jamais : DLL, noyau, OS2LDR, OS2BOOT');
   ArCmd('B|6|127|306|113|N|Fichier OS2Z (ex. PAINT.EXE)|4096 o en clair : talon MZ, PE/LX|1Ch ''OS2Z'', 20h taille d''origine' +
     '|24h t'#136'te, 28h zones, 2Ch nombre|30h flux, 34h longueur, 38h Adler|zones claires : .idata, .edata|flux zlib du fichier entier');

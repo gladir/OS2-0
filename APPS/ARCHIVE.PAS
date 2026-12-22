@@ -6986,10 +6986,15 @@ End;
 
 { ---------------------------------------------------------------------
   PAK (UPAK d'OS2-Zero : TOOLS/MKPAK.PAS, UNPACK.PAS)
+  Version 1 : entrees 'D' (dossier), 'F' (fichier stocke), 'E' (fin).
+  Version 2 (MKPAK /Z, ex. CARTOGRA.PAK du CD d'installation) : de plus
+  'Z' longueur nom, taille d'origine(4), taille compressee(4), flux zlib
+  (en-tete de 2 octets, deflate, Adler-32) : lu par MtInflate, comme une
+  entree Deflate d'un ZIP.
   --------------------------------------------------------------------- }
 
 Procedure MtReadPak;
-Var Pos, C, L, Sz, T, K : LongInt; Name : String; E : PArcEnt;
+Var Pos, C, L, Sz, T, K, CSz, DPos : LongInt; Name : String; E : PArcEnt;
 Begin
   MtInStart(MtArcH, 0, -1);
   If MtGetStr(4) <> 'UPAK' Then Begin MtErr := AE_FORMAT; Exit; End;
@@ -7000,26 +7005,43 @@ Begin
     Pos := MtInTell;
     C := MtGetB;
     If (C = Ord('E')) Or (C < 0) Then Break;
-    If (C <> Ord('D')) And (C <> Ord('F')) Then Begin MtErr := AE_FORMAT; Break; End;
+    If (C <> Ord('D')) And (C <> Ord('F')) And (C <> Ord('Z')) Then Begin MtErr := AE_FORMAT; Break; End;
     L := MtGetB;
     Name := MtGetStr(L);
-    Sz := 0;
-    If C = Ord('F') Then Sz := MtGet32;
+    Sz := 0; CSz := 0;
+    If C = Ord('F') Then
+    Begin
+      Sz := MtGet32;
+      CSz := Sz;
+    End
+    Else If C = Ord('Z') Then
+    Begin
+      Sz := MtGet32;
+      CSz := MtGet32;
+      If CSz < 6 Then Begin MtErr := AE_FORMAT; Break; End;
+    End;
     If MtInEnd Then Begin MtErr := AE_FORMAT; Break; End;
     E := MtNewEnt(Name);
     If E = Nil Then Break;
+    DPos := MtInTell;
     E^.DosTime := T;
-    E^.P1 := Pos; E^.P2 := MtInTell; E^.P3 := MM_STORE;
+    E^.P1 := Pos; E^.P2 := DPos; E^.P3 := MM_STORE;
     If C = Ord('D') Then
     Begin
       E^.IsDir := True; E^.Attr := $10; E^.Method := MtDirMethod;
+    End
+    Else If C = Ord('Z') Then
+    Begin
+      { le flux deflate commence apres l'en-tete zlib (2 octets) }
+      E^.Size := Sz; E^.&Packed := CSz; E^.Method := 'Deflate';
+      E^.P2 := DPos + 2; E^.P3 := MM_DEFLATE;
     End
     Else
     Begin
       E^.Size := Sz; E^.&Packed := Sz; E^.Method := 'Stock'#130;
     End;
-    MtXC^[ArcCount - 1] := E^.P2 + Sz;
-    If C = Ord('F') Then MtInGoto(E^.P2 + Sz);
+    MtXC^[ArcCount - 1] := DPos + CSz;
+    If C <> Ord('D') Then MtInGoto(DPos + CSz);
   End;
 End;
 
@@ -7290,6 +7312,8 @@ Begin
       If MtOutCrcVal <> (E^.Crc And $FFFF) Then MtErr := AE_CRC;
   End;
   If (MtErr = 0) And (ArcFormat = AF_ZIP) And (M = MM_STORE) And (E^.Size = 0) Then MtErr := 0;
+  { PAK version 2 (entree 'Z') : la taille d'origine est verifiee }
+  If (MtErr = 0) And (ArcFormat = AF_PAK) And (M = MM_DEFLATE) And (MtOutN <> E^.Size) Then MtErr := AE_CRC;
   Inc(ArcProgFiles);
   MtExtractEnt := MtErr;
 End;
@@ -8631,7 +8655,15 @@ Begin
         MtAwBlk(@MtHdr, HL);
       End;
     AF_ZOO : MtZooBegin;
-    AF_PAK : Begin MtAwStr('UPAK'); MtAwB(1); End;
+    AF_PAK :
+      Begin
+        { version 2 si une entree compressee ('Z', MKPAK /Z) est gardee }
+        K := 1;
+        If ArcFormat = AF_PAK Then
+          For I := 0 To ArcCount - 1 Do
+            If (MtEff^[I] <> 0) And (ArcEnt[I]^.P1 >= 0) And (ArcEnt[I]^.P3 = MM_DEFLATE) Then K := 2;
+        MtAwStr('UPAK'); MtAwB(K);
+      End;
   End;
   { entrees gardees : copie brute }
   For I := 0 To ArcCount - 1 Do

@@ -17,6 +17,8 @@ Sous Windows, `KERNEL\BUILD.BAT` fait la même construction. Le répertoire de t
 
 Un programme de la racine qui ne se compile pas est signalé (« NOM : echec ») sans arrêter la construction ; une DLL qui ne se compile pas l'arrête.
 
+<b>Nouveau (cartes de Cartographium).</b> Les cartes d'exemple de Cartographium (`IMAGE/CARTOGRA`) ne sont plus copiées dans un répertoire de `$W/cd` : `mkpak /Z` les emballe dans `$W/CARTOGRA.PAK`, copié seulement dans `$W/cdinst`, le contenu du CD-ROM d'installation (voir [Archives compressées : MKPAK /Z et CARTOGRA.PAK](#archives-compressées--mkpak-z-et-cartograpak-nouveau)).
+
 <b>Corrigé (MAKEISO, 2048 fichiers).</b> Le CD-ROM compte maintenant plus de 1000 fichiers (programmes, DLL, polices à double octet, exemples rangés dans leurs répertoires). La limite de `TOOLS/MAKEISO.PAS` passe de 1024 à 2048 fichiers ; au-delà, MAKEISO s'arrête avec le message « MAKEISO: plus de 2048 fichiers. » au lieu de perdre des fichiers en silence.
 
 ## Compiler un seul programme
@@ -37,6 +39,7 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : identificateurs non déclarés et lignes de plus de 255 caractères](#os2pc--identificateurs-non-déclarés-et-lignes-de-plus-de-255-caractères)
 - [OS2PC : des exécutables plus petits (ISO de 92,7 Mo à 71,5 Mo)](#os2pc--des-exécutables-plus-petits-iso-de-927-mo-à-715-mo)
 - [Programmes compressés (TOOLS/MKZEXE.PAS et noyau)](#programmes-compressés-toolsmkzexepas-et-noyau)
+- [Archives compressées : MKPAK /Z et CARTOGRA.PAK (nouveau)](#archives-compressées--mkpak-z-et-cartograpak-nouveau)
 - [OS2PC : Delete sur une AnsiString qui contient des #0 (corrigé)](#os2pc--delete-sur-une-ansistring-qui-contient-des-0-corrigé)
 - [OS2PC : constante chaîne indexée, NOM[i] (corrigé)](#os2pc--constante-chaîne-indexée-nomi-corrigé)
 - [OS2PC : plage de Case calculée, Ord('0')..Ord('9') (corrigé)](#os2pc--plage-de-case-calculée-ord0ord9-corrigé)
@@ -45,6 +48,7 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : Chr(0) en chaîne et Insert d'un caractère (corrigé)](#os2pc--chr0-en-chaîne-et-insert-dun-caractère-corrigé)
 - [OS2PC : fichier d'inclusion introuvable, compilation sans fin (corrigé)](#os2pc--fichier-dinclusion-introuvable-compilation-sans-fin-corrigé)
 - [OS2PC : valeur réelle perdue dans A + F(x) (corrigé)](#os2pc--valeur-réelle-perdue-dans-a--fx-corrigé)
+- [OS2PC : constante qui porte le nom d'une routine prédéfinie, ImageSize (corrigé)](#os2pc--constante-qui-porte-le-nom-dune-routine-prédéfinie-imagesize-corrigé)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -126,6 +130,27 @@ Essais dans QEMU, sur un CD-ROM aux programmes compressés :
 	<li>Disque dur HPFS fait par MIGTOOLS à partir du CD-ROM d'installation : les programmes y sont copiés compressés (PAINT.EXE 464 767 octets, PYTHON3.EXE 2 910 944) ; <code>PYTHON3 -c print(6*7)</code> affiche 42, OS2PC.EXE y compile un programme qui s'exécute, et WorDium s'ouvre du dossier Productivité comme programme de Presentation Manager (lecture par HPFS.IFS).</li>
 	<li>Construction complète : les 20 programmes compressés, remis dans leur état d'origine par <code>MKZEXE /D</code>, sont identiques octet pour octet à ceux de la construction précédente.</li>
 </ul>
+
+## Archives compressées : MKPAK /Z et CARTOGRA.PAK (nouveau)
+
+<b>Nouveau.</b> <b>TOOLS/MKPAK.PAS</b> (outil hôte, Free Pascal) fabriquait les archives <b>PAK</b> d'OS2-Zero (format UPAK, comme <code>UNIPASCL.PAK</code>), sans compression. Il a maintenant l'option <b>/Z</b>, qui écrit une archive <b>compressée</b> : <code>MKPAK [/Z] archive.pak dossier [dossier_vide ...]</code>. Elle sert aux cartes d'exemple de Cartographium : <b>CARTOGRA.PAK</b>, présent seulement sur le CD-ROM d'installation et déplié par INSTALL dans <code>C:\CARTOGRA</code> (voir [Installation](Installation#cartes-de-cartographium-dans-cartograpak-nouveau)) ; le CD-ROM en direct n'a plus du tout ces cartes.
+
+<table>
+	<tr><th>Version</th><th>Format (entiers petit-boutistes)</th></tr>
+	<tr><td>1 (sans /Z)</td><td><code>'UPAK'</code>, octet de version <b>1</b>, puis des entrées <code>'D'</code> longueur nom (répertoire), <code>'F'</code> longueur nom taille(4) données (fichier stocké), <code>'E'</code> (fin). Noms relatifs, séparés par <code>\</code>, en majuscules. La sortie est inchangée : <code>UNIPASCL.PAK</code> refait par le nouveau MKPAK est identique octet pour octet à l'ancien.</td></tr>
+	<tr><td>2 (/Z)</td><td><code>'UPAK'</code>, octet de version <b>2</b>, les mêmes entrées <code>'D'</code>, <code>'F'</code> et <code>'E'</code>, et une de plus : <code>'Z'</code> longueur nom, <b>taille d'origine</b>(4), <b>taille compressée</b>(4), puis le <b>flux zlib</b> complet (RFC 1950 : en-tête de 2 octets <code>78h DAh</code>, flux <i>deflate</i> RFC 1951, somme <b>Adler-32</b> du fichier d'origine sur 4 octets gros-boutistes). Un fichier que la compression n'allège pas reste une entrée <code>'F'</code>. Les noms d'un répertoire sont triés : l'archive est la même d'une construction à l'autre.</td></tr>
+</table>
+
+<ul>
+	<li><b>Compresseur</b> : le <i>deflate</i> de zlib de niveau 9 déjà porté en Pascal dans TOOLS/MKZEXE.PAS (repris de l'écriture des PNG du Convertisseur de format vidéo), recopié dans MKPAK, qui reste un seul fichier autonome (passé en <code>{$MODE OBJFPC}</code>). Chaque fichier est aussitôt décompressé par l'<i>inflate</i> de MKZEXE (le même algorithme que le noyau) et comparé à l'original, somme Adler-32 comprise, avant d'être écrit. La limite de 64 entrées par répertoire passe à 1 024, avec un message d'erreur au-delà (elle tronquait la liste sans rien dire).</li>
+	<li><b>CARTOGRA.PAK</b> : 255 fichiers (254 compressés), <b>10 886 511 → 2 636 440 octets</b> (24 %), en 1,9 s. Une lecture indépendante (module zlib de Python) redonne les 255 fichiers identiques aux originaux.</li>
+	<li><b>Lecteurs de la version 2</b> : INSTALL.EXE (déplie CARTOGRA.PAK), <b>UNPACK</b> (inflate ajouté : <code>UNPACK CARTOGRA.PAK C:\CARTES /V</code>, <code>/SHOW</code> donne aussi la taille compressée), <b>Archive compressé</b> (méthode « Deflate », lue comme une entrée Deflate d'un ZIP ; une archive modifiée qui garde des entrées compressées reste en version 2). UniPascal Administration ne lit que la version 1 (<code>UNIPASCL.PAK</code>, qui n'est pas compressé). MIGTOOLS <code>/CONTENT:SYSTEM</code> ne copie pas CARTOGRA.PAK (les exemples n'en font pas partie).</li>
+	<li><b>KERNEL/BUILD.sh</b> et <b>KERNEL/BUILD.BAT</b> : <code>mkpak /Z $W/CARTOGRA.PAK IMAGE/CARTOGRA</code> à la place de la copie du répertoire ; le répertoire <code>CARTOGRA</code> laissé dans <code>$W/cd</code> par une construction précédente est retiré ; <code>CARTOGRA.PAK</code> est copié à la racine de <code>$W/cdinst</code> (nom 8.3, ISO 9660 niveau 1).</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Archive compressé ouvre CARTOGRA.PAK (entrées Deflate)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHIVE_CARTOPAK.png" />
+
+Essais dans QEMU (CD-ROM d'installation d'essai) : <code>ARCHIVE /T D:\CARTOGRA.PAK</code> : « 255 fichier(s) essayé(s), 0 erreur(s) » ; <code>UNPACK D:\CARTOGRA.PAK C:\TESTPAK /V</code> : « 255 fichier(s) extrait(s), 10886511 octets » ; Archive compressé ouvre l'archive (capture ci-dessus). Sous Linux, une copie d'UNPACK adaptée aux chemins de Linux et compilée par Free Pascal extrait les 255 fichiers identiques aux originaux et signale un flux abîmé (« données compressées endommagées (deflate ou Adler-32) »).
 
 ## OS2PC : types et constantes locales d'une procédure (portée)
 
@@ -221,6 +246,14 @@ Essais dans OS2-Zero (QEMU), avec un petit programme dont la fonction remplit le
 	<tr><td><code>A - F(1) * F(3) + F(4) / F(2)</code></td><td>99</td><td>11</td><td>99</td></tr>
 </table>
 Pas de recul ailleurs : la Calculatrice (<code>CALC /TEST</code>) réussit ses 101 essais, et les périmètres et superficies ellipsoïdaux des 30 polygones de <code>AFRIQU01.GJS</code> calculés par <code>CARTPROC run native:exportaddgeometrycolumns --CALC_METHOD=2</code> sont identiques avant et après. Tous les programmes d'OS2-Zero sont recompilés avec le compilateur corrigé à la construction suivante.
+
+## OS2PC : constante qui porte le nom d'une routine prédéfinie, ImageSize (corrigé)
+
+<b>Corrigé.</b> Un programme qui déclarait une constante du même nom qu'une routine prédéfinie d'OS2PC (par exemple <code>Const ImageSize = 65535;</code>, alors que <code>ImageSize</code> est aussi la fonction de l'unité Graph) recevait l'avertissement « symbole déjà défini », et la constante était ignorée : là où elle servait dans un type (<code>Array[0..ImageSize] Of Byte</code>), sa valeur devenait 0, et ailleurs le nom désignait la routine. Pour OS9ASM, l'assembleur 6809 de DEV-COOLS, <code>SizeOf(TBytes)</code> valait 1 au lieu de 65536 : <code>GetMem</code> ne réservait qu'un octet, la deuxième passe écrivait le code assemblé par-dessus le tas du noyau, et l'écriture du module échouait ensuite (« WRITE ERROR », erreur 8 du noyau, ou module vide).
+
+Maintenant, une constante du programme remplace une routine prédéfinie du même nom (et seulement une routine prédéfinie : un sous-programme du programme lui-même reste une erreur). Trois endroits de <code>TOOLS/OS2PC.PAS</code> changent : <code>SymAdd</code> (la constante prend la place du symbole prédéfini), <code>ConstTokAtomAt</code> (une constante lue dans un type avant l'analyse des constantes reprend la valeur déclarée), <code>IsShadowGlobal</code> (une expression charge la constante).
+
+Essais : un petit programme donne <code>SizeOf(Array[0..ImageSize] Of Byte)</code> = 65536 (1 avant) et <code>ImageSize + 1</code> = 65536 ; dans OS2-Zero (QEMU), <code>OS9ASM C:\ASMDEV\69HELLO.A69</code> écrit un module de 73 octets dans <code>C:\ASMDEV</code>, identique à celui de la version Free Pascal, et Assembler Developer l'exécute. Les 368 sources du dépôt (racine, APPS, DLL, KERNEL, UNIPASCAL, TOOLS) ont été compilés avec un OS2PC qui signale chaque constante concernée : seul OS9ASM est touché, les autres programmes ne changent pas.
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 

@@ -24,6 +24,8 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Ada Developer (APPS/ADADEV.PAS)](#ada-developer-appsadadevpas)
 - [MODULA2C, compilateur Modula-2 (MODULA2C.PAS)](#modula2c-compilateur-modula-2-modula2cpas)
 - [Modula-2 Developer (APPS/M2DEV.PAS)](#modula-2-developer-appsm2devpas)
+- [Assembleurs de DEV-COOLS (11 processeurs)](#assembleurs-de-dev-cools-11-processeurs)
+- [Assembler Developer (APPS/ASMDEV.PAS)](#assembler-developer-appsasmdevpas)
 
 ## Test de charge (APPS/PMETER.PAS)
 
@@ -891,3 +893,64 @@ Essais dans QEMU avec le vrai MODULA2C : BONJOUR.MOD compilé (F9) puis exécut�
 <img width="640" height="480" alt="Modula-2 Developer : aide sur le langage" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/M2DEV_AIDE.png" />
 <img width="640" height="480" alt="Modula-2 Developer : À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/M2DEV_APROPOS.png" />
 <img width="640" height="480" alt="Modula-2 Developer : MODULA2C.EXE introuvable" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/M2DEV_SANSM2C.png" />
+
+## Assembleurs de DEV-COOLS (11 processeurs)
+
+
+Onze assembleurs en ligne de commande s'ajoutent au Developer Kit. Dix sont portés du dépôt <a href="https://github.com/gladir/DEV-COOLS">DEV-COOLS</a> ; le onzième, <b>ASMARM</b>, est un assembleur ARM écrit pour OS2-Zero, car DEV-COOLS n'en avait pas (il n'y a qu'un émulateur ARM64 dans DEVENV.PAS et un désassembleur dans OBJDUMP.PAS). Chacun est un seul fichier Pascal à la racine du dépôt, compilé par OS2PC (et aussi par Free Pascal, pour les essais sous Linux). Ce sont des commandes de CMD.EXE (fenêtre OS/2 ou plein écran), décrites dans la <a href="Commandes">Référence des commandes</a> (<code>VIEW CMDREF</code>) et dans <code>HELP</code> ; <b>Assembler Developer</b> (plus bas) les pilote depuis Presentation Manager.
+
+<table>
+	<tr><th>Commande</th><th>Source</th><th>Processeur</th><th>Ce qu'elle produit</th><th>Exemples (C:\ASMDEV)</th></tr>
+	<tr><td><b>ML</b></td><td><code>ML.PAS</code></td><td>80386 (Win32), compatible MASM 6</td><td>.386, .MODEL FLAT, PROC USES, LOCAL, INVOKE ; exécutable <b>PE32</b> console (qui s'exécute dans OS2-Zero), objet COFF (/c), listing (/Fl)</td><td>386HELLO, 386FIBO, 386FACT (.ASM)</td></tr>
+	<tr><td><b>ASM68</b></td><td><code>ASM68.PAS</code></td><td>Motorola 68000</td><td>macros, étiquettes locales ; S-Record (.S68) et listing paginé</td><td>68KHELLO, 68KFIBO, 68KFACT (.X68)</td></tr>
+	<tr><td><b>ASM8080</b></td><td><code>ASM8080.PAS</code></td><td>Intel 8080</td><td>binaire .BIN, listing .LIS, objet texte .DAT ; exemples CP/M (.COM en 0100h, BDOS)</td><td>85HELLO, 85FIBO, 85MAJ (.A80)</td></tr>
+	<tr><td><b>ASMZ80</b></td><td><code>ASMZ80.PAS</code></td><td>Zilog Z80</td><td>comme ASM8080, jeu complet du Z80 (IX, IY, DJNZ...)</td><td>Z80HELLO, Z80FIBO (.Z80)</td></tr>
+	<tr><td><b>ASM6502</b></td><td><code>ASM6502.PAS</code></td><td>MOS 6502</td><td>macros, page zéro ; binaire avec -B, listing</td><td>65HELLO, 65FIBO, 65MAJ (.A65)</td></tr>
+	<tr><td><b>ASMZ8000</b></td><td><code>ASMZ8000.PAS</code></td><td>Zilog Z8000 (Z8002)</td><td>binaire et listing ; IN/OUT ajoutés</td><td>Z8KHELLO, Z8KFIBO (.Z8K)</td></tr>
+	<tr><td><b>OS9ASM</b></td><td><code>OS9ASM.PAS (ASM.PAS de DEV-COOLS)</code></td><td>Motorola 6809, OS-9 de Microware</td><td>module OS-9 (.obj), listing sur la sortie standard ; appels F$Exit et I$WritLn</td><td>69HELLO, 69FIBO (.A69)</td></tr>
+	<tr><td><b>ASM430</b></td><td><code>ASM430.PAS</code></td><td>TI MSP430</td><td>image de 2 Ko (F800h à FFFFh, vecteur de reset) et listing</td><td>430HELLO, 430FIBO, 430FACT (.S43)</td></tr>
+	<tr><td><b>ASM89</b></td><td><code>ASM89.PAS</code></td><td>Intel 8089 (processeur d'entrées-sorties)</td><td>binaire et listing</td><td>89HELLO, 89COMPT, 89COPIE (.A89)</td></tr>
+	<tr><td><b>ASMPCODE</b></td><td><code>ASMPCODE.PAS</code></td><td>p-code UCSD Pascal</td><td>p-code brut (.COD)</td><td>PCHELLO, PCFIBO, PCFACT (.PCA)</td></tr>
+	<tr><td><b>ASMARM</b></td><td><code>ASMARM.PAS (nouveau)</code></td><td>ARM 32 bits (ARMv4T, ARMv5TE) et Thumb</td><td>syntaxe GNU as et armasm, LDR Rx,=valeur, ADR, étiquettes locales 1b/1f, .include ; binaire (8000h), exécutable <b>ELF32</b>, listing ; <code>/TEST</code> : 102 encodages vérifiés</td><td>ARMHELLO, ARMFIBO, ARMTHUMB (.ARM)</td></tr>
+</table>
+
+<ul>
+	<li><b>Messages et codes de retour communs</b> : les erreurs ont la forme <code>FICHIER(ligne) : erreur : texte</code> (<code>error A2nnn:</code> pour ML, forme d'origine <code>CHEMIN(ligne): texte</code> pour OS9ASM) ; le code de retour est 0 (succès), 1 (erreurs d'assemblage) ou 2 (ligne de commande fausse, source absent, sortie impossible) ; <code>/?</code> affiche l'aide.</li>
+	<li><b>CD-ROM</b> : si le fichier de sortie ne peut pas être créé (répertoire en lecture seule), il est écrit dans le répertoire courant, puis dans <code>D:\</code>, puis dans <code>C:\</code>, avec une note qui donne le nom retenu.</li>
+	<li><b>Exemples</b> : 30 programmes (Bonjour, Fibonacci, factorielles, majuscules) dans <code>C:\ASMDEV</code>, préfixés par le processeur (<code>386</code>, <code>68K</code>, <code>85</code>, <code>Z80</code>, <code>65</code>, <code>Z8K</code>, <code>69</code>, <code>430</code>, <code>89</code>, <code>PC</code>, <code>ARM</code>). Chacun suit la convention d'entrées-sorties de son processeur (BDOS de CP/M pour le 8080 et le Z80, TRAP #15 à la façon d'Easy68K pour le 68000, semihosting pour l'ARM, appels d'OS-9 pour le 6809, ports de sortie pour le 6502, le MSP430, le Z8000 et le 8089), celle que suit le simulateur d'Assembler Developer.</li>
+	<li><b>Défauts de l'original corrigés</b> au passage : ML (<code>$</code> seul, ordre <code>SUB ESP</code> / <code>PUSH</code> de PROC USES LOCAL, qui écrasait un registre sauvé) ; ASM68 (étiquettes locales assemblées fausses sans erreur, erreurs affichées deux fois, symbole indéfini accepté) ; ASM8080 et ASMZ80 (boucle sans fin après END) ; ASMZ8000 (immédiats octet, chaînes) ; ASM430 et ASM89 (mnémonique inconnu en retrait, symboles définis deux fois) ; ASMPCODE (<code>DB</code> ignoré).</li>
+	<li><b>Vérifié</b> : dans OS2-Zero (QEMU), les exemples s'assemblent sans erreur et les fichiers produits (BIN, LIS, S68, COD, ELF, exe, obj...) sont identiques octet pour octet à ceux des mêmes sources compilées par Free Pascal sous Linux ; les programmes PE32 de ML s'exécutent (<code>386FACT</code> rend le code 12). Sous Linux, les binaires des exemples ont été exécutés dans des simulateurs (CP/M 8080 et Z80, 6502, 6809/OS-9, ARM, MSP430, p-code, 68000) ; les encodages d'ASMARM ont été comparés à ceux de llvm-mc (416 instructions ARM et 81 Thumb identiques). Le 8089 n'a pas de simulateur : ses encodages ont été relus à la main.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : ASMARM assemble ARMTHUMB.ARM (BIN, ELF, LST), ASMARM /TEST, erreurs, OS9ASM" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ASMARM.png" />
+
+<img width="640" height="480" alt="OS2-Zero : ASMZ80 et ASM6502 assemblent leurs exemples, puis ASMZ80 signale deux erreurs" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ASMZ80.png" />
+
+<b>Corrigé (OS9ASM sur C:).</b> Compilé par l'ancien OS2PC, OS9ASM écrivait un module vide, ou « WRITE ERROR », sur <code>C:</code> : sa constante <code>ImageSize</code> portait le nom d'une fonction de Graph et était ignorée, si bien que son tampon de code ne faisait qu'un octet. OS2PC est corrigé (voir [Construction](Construction#os2pc--constante-qui-porte-le-nom-dune-routine-prédéfinie-imagesize-corrigé)) ; <code>OS9ASM C:\ASMDEV\69HELLO.A69</code> écrit maintenant <code>69HELLO.OBJ</code> (73 octets) dans <code>C:\ASMDEV</code>.
+
+## Assembler Developer (APPS/ASMDEV.PAS)
+
+
+**Assembler Developer** (ASMDEV.EXE, dossier Developer Kit) est l'environnement de développement des onze assembleurs de DEV-COOLS (section précédente) : Z80, 8080, 6502, 68000, ARM, MSP430, 6809/OS-9, Z8000, p-code UCSD, 8089 et 80386 (ML). C'est une application Presentation Manager aux menus d'OS/2 (Fichier, Edition, Recherche, Assembleur, Exécuter, Outils, Fenêtre, Aide), à fenêtres multiples (MDI), avec barre d'outils et barre d'état. Le source est un seul fichier Pascal (environ 16 800 lignes) qui part de la charpente de Modula-2 Developer.
+
+<ul>
+	<li><b>Menu Assembleur</b> : les onze processeurs, celui de la fenêtre active coché. L'extension ne suffit pas toujours (un <code>.ASM</code> ou un <code>.S</code> peut être écrit pour n'importe quel processeur) : le choix se fait d'abord par une ligne <code>; ASMDEV: Z80</code> dans le source (« Écrire la ligne ASMDEV: » l'ajoute), puis par le choix gardé dans <code>ASMDEV.INI</code>, puis par le contenu (« Détecter le processeur » : directives et mnémoniques caractéristiques, <code>LD A,(HL)</code>, <code>MOVE.L</code>, <code>LDA #$</code>, <code>.386</code>, <code>MOV.W</code>...), enfin par l'extension. Le processeur s'affiche dans le titre (<code>[Z80]</code>), la barre d'outils et la barre d'état.</li>
+	<li><b>Coloration syntaxique propre à chaque processeur</b> : mnémoniques, registres, directives, nombres (<code>$FF</code>, <code>0FFh</code>, <code>0xFF</code>, <code>%1010</code>), chaînes, étiquettes et commentaires (<code>;</code>, <code>*</code> en colonne 1 pour le 68000 et le 6809, <code>@</code> et <code>//</code> pour l'ARM).</li>
+	<li><b>F9 Assembler</b> : l'assembleur choisi tourne sans bloquer le bureau ; sa sortie va dans la fenêtre <b>Messages</b>, dont les lignes d'erreur (toutes les formes des onze assembleurs) mènent à la ligne fautive, marquée en rouge ; Alt+F8 / Alt+F7 : erreur suivante / précédente. Les commandes se règlent dans Outils → Options.</li>
+	<li><b>Ctrl+F9 Exécuter</b> : un <b>simulateur intégré</b> exécute le programme dans une fenêtre MDI « Exécution » : console, registres, drapeaux, octets du PC, mémoire ; F7 pas à pas, F8 pas principal, F4 jusqu'au curseur, F5 point d'arrêt (clic dans la gouttière), Échap pour interrompre, limite d'instructions (1 000 000). Il charge les S-records, Intel HEX, objets DEV-COOLS, ELF32, modules OS-9 et <code>.COD</code>, et suit la convention d'entrées-sorties de chaque exemple : BDOS de CP/M (Z80, 8080), sorties en <code>$F001</code> (6502), <code>TRAP #15</code> à la façon d'Easy68K et <code>TRAP #1</code> du GEMDOS (68000), semihosting (ARM, A32 et Thumb), appels d'OS-9 (6809), ports de sortie (MSP430, Z8000, 8089), interprète du p-code. Pour le 80386, l'exécutable PE32 produit par ML se lance dans une fenêtre OS/2, avec une pause à la fin ; un programme 68000 peut aussi être lancé dans l'émulateur Atari ST (un <code>.PRG</code> est fabriqué à partir des S-records).</li>
+	<li><b>Fichier → Exemples</b> : les 31 exemples de <code>C:\ASMDEV</code>, avec le processeur et la description de chacun ; lancé sans fichier, Assembler Developer se place dans ce répertoire. « Nouveau à partir d'un modèle » donne un squelette par processeur.</li>
+	<li>Ligne de commande : <code>ASMDEV [fichiers] [/CPU:Z80] [/TEST]</code> ; <code>/TEST</code> : 59 essais sur COM1 (les onze simulateurs, les chargeurs, la détection du processeur, l'analyse des messages, la coloration).</li>
+	<li>Le Gestionnaire de fichiers (Explorateur) et North Commander ouvrent les sources <code>.Z80 .A80 .A65 .X68 .ARM .S43 .A69 .Z8K .A89 .PCA</code> dans Assembler Developer.</li>
+</ul>
+
+Essais dans OS2-Zero (QEMU) : <code>ASMDEV /TEST</code> réussit ses 59 essais ; les exemples de chaque processeur s'assemblent avec l'assembleur du dépôt puis s'exécutent dans le simulateur (« Bonjour depuis le Z80 ! », Fibonacci du Z8000 jusqu'à 28657, 69HELLO depuis <code>C:\ASMDEV</code>...) ; 386HELLO s'exécute dans une fenêtre OS/2. Non vérifié : le programme 68000 lancé dans l'émulateur Atari ST (le bureau GEM s'ouvre, mais l'exécution du <code>.PRG</code> n'a pas été vue).
+
+<img width="640" height="480" alt="Assembler Developer dans le dossier Developer Kit" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ASMDEV_DEVKIT.png" />
+<img width="640" height="480" alt="Assembler Developer : quatre sources (Z80, 6502, 68000, ARM) en mosaïque, colorés" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ASMDEV.png" />
+<img width="640" height="480" alt="Assembler Developer : menu Assembleur, Zilog Z80 coché" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ASMDEV_MENU.png" />
+<img width="640" height="480" alt="Assembler Developer : erreur d'assemblage dans la fenêtre Messages, ligne marquée en rouge" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ASMDEV_ERREUR.png" />
+<img width="640" height="480" alt="Assembler Developer : Z80HELLO exécuté dans le simulateur (registres, mémoire, console)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ASMDEV_EXEC.png" />
+<img width="640" height="480" alt="Assembler Developer : pas à pas" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ASMDEV_PAS.png" />
+<img width="640" height="480" alt="Assembler Developer : 69HELLO assemblé par OS9ASM dans C:\ASMDEV et exécuté (6809, OS-9)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ASMDEV_6809.png" />
+<img width="640" height="480" alt="Assembler Developer : boîte Exemples" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ASMDEV_EXEMPLES.png" />
+<img width="640" height="480" alt="Assembler Developer : À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ASMDEV_APROPOS.png" />

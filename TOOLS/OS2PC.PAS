@@ -6277,6 +6277,28 @@ Begin
             (Dup < PredefSymEnd) Then
     Begin
     End
+    { constante du programme du nom d un sous-programme predefini
+      (Const ImageSize = 65535 ; IMAGESIZE est la fonction de Graph) : la
+      constante le remplace. Avant, la declaration etait ignoree (symbole
+      deja defini) : le nom restait la fonction, valait 0 dans les bornes
+      d un tableau (Array[0..ImageSize] Of Byte : 1 octet, GetMem trop
+      petit, tas du noyau ecrase) et ne chargeait rien dans une expression
+      (PC > ImageSize comparait PC a lui-meme) ; OS9ASM }
+    Else If (Kind = SK_CONST) And (SymTab^[Dup]^.Kind In [SK_PROC, SK_FUNC]) And
+            SymTab^[Dup]^.IsExternal And (Dup < PredefSymEnd) Then
+    Begin
+      SymTab^[Dup]^.MangledName := SymMangle(Up, Kind);
+      SymTab^[Dup]^.Kind        := Kind;
+      SymTab^[Dup]^.TypeIdx     := TIdx;
+      SymTab^[Dup]^.Offset      := 0;
+      SymTab^[Dup]^.ParamCount  := 0;
+      SymTab^[Dup]^.IsExternal  := False;
+      SymTab^[Dup]^.IsGlobal    := (CurScopeLevel = 0);
+      SymTab^[Dup]^.UnitName    := 'SYSTEM';   { marque : masque un nom predefini }
+      SymTab^[Dup]^.ImmVal      := 0; SymTab^[Dup]^.Imm64 := False; SymTab^[Dup]^.ImmHi := 0;
+      SymAdd := Dup;
+      Exit;
+    End
     { sous-programme imbrique dans un autre : il n est visible que dans la
       routine englobante ; un symbole du meme nom declare ailleurs (variable
       globale, autre routine, autre sous-programme imbrique) en est un
@@ -9380,6 +9402,13 @@ Begin
         Begin
           SI := SymFind(Up);
           If (SI >= 0) And (SymTab^[SI]^.Kind = SK_CONST) Then V := SymTab^[SI]^.ImmVal
+          { nom d un sous-programme predefini (IMAGESIZE de Graph) que le
+            programme declare comme constante (Const ImageSize = 65535) :
+            les types sont analyses avant les constantes, on prend donc la
+            declaration du source }
+          Else If (SI >= 0) And (SymTab^[SI]^.Kind In [SK_PROC, SK_FUNC]) And
+                  SymTab^[SI]^.IsExternal And (SI < PredefSymEnd) Then
+            V := FwdConstValue(Up, Found)
           Else If SI < 0 Then
           Begin
             V := FwdConstValue(Up, Found);
@@ -14060,11 +14089,13 @@ End;
 
 { IsShadowGlobal : Up est une variable globale declaree sous le nom d un sous-     }
 { programme predefini (Var Pos : Word ; Var Line : String) : la variable l emporte  }
+{ Aussi une constante globale (Const ImageSize = 65535, IMAGESIZE de Graph) : dans }
+{ une expression, son nom chargeait rien (PC > ImageSize comparait PC a lui-meme)   }
 Function IsShadowGlobal(Const Up : TString) : Boolean;
 Var SI : LongInt;
 Begin
   SI := SymFind(Up);
-  IsShadowGlobal := (SI >= 0) And (SymTab^[SI]^.Kind = SK_VAR) And SymTab^[SI]^.IsGlobal And
+  IsShadowGlobal := (SI >= 0) And (SymTab^[SI]^.Kind In [SK_VAR, SK_CONST]) And SymTab^[SI]^.IsGlobal And
                     (Not SymTab^[SI]^.IsExternal) And (SymTab^[SI]^.UnitName = 'SYSTEM');
 End;
 

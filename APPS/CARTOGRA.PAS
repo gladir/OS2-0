@@ -83,9 +83,14 @@
   Cartes
   ------
   Les cartes d'exemple (48 projets .QGS et leurs couches .GJS) sont dans
-  C:\CARTOGRA (systeme installe) ou D:\CARTOGRA (CD en direct) ; lance
-  sans fichier, le programme s'y place, et Projet -> Cartes d'exemple
-  donne la liste des projets avec leur titre.
+  C:\CARTOGRA (systeme installe) ; lance sans fichier, le programme s'y
+  place, et Projet -> Cartes d'exemple donne la liste des projets avec
+  leur titre. Elles ne sont plus sur le CD en direct : KERNEL/BUILD.sh
+  les emballe dans CARTOGRA.PAK (TOOLS/MKPAK.PAS /Z), present seulement
+  sur le CD d'installation, et INSTALL.EXE le deplie dans C:\CARTOGRA.
+  Sans ce dossier (CD en direct), le programme demarre sur la carte vide,
+  la boite Ouvrir part du repertoire de travail et Projet -> Cartes
+  d'exemple explique ou les trouver (MapsOk, MsgNoMaps).
   Les fichiers ecrits (reglages CARTOGRA.INI, exportations, resultats
   des traitements) vont dans un repertoire ou l'on peut ecrire : C:\
   sur un disque dur, D:\ (disque virtuel) sur le CD en direct.
@@ -347,6 +352,9 @@ Var
  NRecent:Integer;
  Background:Byte;
  ExeDir,MapsDir,WorkDir:String;
+ { dossier des cartes d'exemple present ? (le CD en direct ne les a
+   plus : CARTOGRA.PAK du CD d'installation, deplie dans C:\CARTOGRA) }
+ MapsOk:Boolean;
 
  { Projet }
  Lay:PLayArr;
@@ -6209,6 +6217,8 @@ Begin
  AddLine(P,N,'');
  AddLine(P,N,'Ouvrir une carte : Projet -> Cartes d''exemple (48 projets du dossier');
  AddLine(P,N,MapsDir+'), Projet -> Ouvrir (Ctrl+O) pour un projet .qgs,');
+ If Not MapsOk Then
+  AddLine(P,N,'(cartes d''exemple absentes du CD en direct : install'#130'es dans C:\CARTOGRA)');
  AddLine(P,N,'Couche -> Ajouter (Ctrl+V, Ctrl+T, Ctrl+R) pour une couche GeoJSON,');
  AddLine(P,N,'Shapefile, texte d'#130'limit'#130' (CSV) ou une grille ESRI ASCII.');
  AddLine(P,N,'');
@@ -7630,6 +7640,15 @@ End;
 
 Procedure OpenProjectFile(Const FN:String); Forward;
 
+{ cartes d'exemple absentes (CD en direct) : ou les trouver }
+Procedure MsgNoMaps;
+Begin
+ MsgBox('Cartes d''exemple',
+  'Les cartes d''exemple ne sont pas sur le CD en direct : elles sont install'#130'es avec OS2-Zero '+
+  '(CD-ROM d''installation) dans C:\CARTOGRA. Projet -> Ouvrir lit vos propres projets .QGS et '+
+  'couches GeoJSON.');
+End;
+
 Procedure SamplesDlg;
 Var
  P:PLineList;
@@ -7641,7 +7660,7 @@ Var
  S,T:String;
 Begin
  If Not DirExist(MapsDir)Then Begin
-  MsgErr('Cartes d''exemple','Le dossier des cartes '+MapsDir+' est introuvable.');
+  MsgNoMaps;
   Exit;
  End;
  NN:=0;
@@ -10078,13 +10097,16 @@ Begin
  Else If DirExist('C:\CARTOGRA')Then MapsDir:='C:\CARTOGRA'
  Else If DirExist('D:\CARTOGRA')Then MapsDir:='D:\CARTOGRA'
  Else MapsDir:='C:\CARTOGRA';
+ MapsOk:=DirExist(MapsDir);
  If CanWrite('C:\')Then WorkDir:='C:\' Else
  If CanWrite('D:\')Then WorkDir:='D:\' Else
  Begin
   GetDir(0,S);
   WorkDir:=S;
  End;
- LastDir:=MapsDir;
+ { sans les cartes (CD en direct) : la boite Ouvrir part du repertoire
+   de travail }
+ If MapsOk Then LastDir:=MapsDir Else LastDir:=WorkDir;
 End;
 
 Procedure RunGui;
@@ -10128,7 +10150,8 @@ Begin
  SetTitle;
  WinStartTimer(Hab,Client,TID_MAIN,50);
  WinSetFocus(HWND_DESKTOP,Client);
- SetMsg('Pr'#136't - Projet -> Cartes d''exemple pour ouvrir une carte, F1 = utilisation');
+ If MapsOk Then SetMsg('Pr'#136't - Projet -> Cartes d''exemple pour ouvrir une carte, F1 = utilisation')
+ Else SetMsg('Pr'#136't - cartes d''exemple absentes (CD en direct), F1 = utilisation');
  If(OptProject<>'')or(OptNFiles>0)Then Begin
   SetMsg('Chargement...');
   StartJob(jkStartup);
@@ -10166,7 +10189,8 @@ BEGIN
  SetupDirs;
  SetupProfile;
  LoadSettings;
- If LastDir='' Then LastDir:=MapsDir;
+ If LastDir='' Then
+  If MapsOk Then LastDir:=MapsDir Else LastDir:=WorkDir;
  QPath:=FindCartProc;
  If OptProject<>'' Then OptProject:=SmpFile(OptProject);
  For I:=1 to OptNFiles do OptFiles[I]:=SmpFile(OptFiles[I]);

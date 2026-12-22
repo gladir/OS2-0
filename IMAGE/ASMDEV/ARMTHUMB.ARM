@@ -1,0 +1,110 @@
+; ARMTHUMB.ARM - factorielles en Thumb, appelees depuis du code ARM
+; Syntaxe armasm (AREA, CODE32/CODE16, DCB, EQU, END).
+; Assembler : ASMARM ARMTHUMB.ARM -L -ELF
+; Execution : binaire charge en 0x8000 (mode ARM) ; sortie par
+; semihosting : SVC 0x123456 en ARM, SVC 0xAB en Thumb
+; (R0=3 SYS_WRITEC, R0=4 SYS_WRITE0, R0=0x18 SYS_EXIT).
+
+SYS_WRITEC EQU 3
+SYS_WRITE0 EQU 4
+SYS_EXIT   EQU &18
+
+        AREA    Factorielles, CODE, READONLY
+        ENTRY
+        CODE32
+debut
+        LDR     sp, =&10000
+        MOV     r0, #SYS_WRITE0
+        ADR     r1, titre
+        SWI     &123456
+        BLX     facto            ; passe en Thumb (ARMv5T)
+        MOV     r0, #SYS_EXIT
+        LDR     r1, =&20026
+        SWI     &123456
+        B       .
+
+titre   DCB     "Factorielles calculees en Thumb :", 10, 0
+        ALIGN
+
+        CODE16
+; facto : affiche n! pour n = 1..12 (Thumb)
+facto
+        PUSH    {r4-r7, lr}
+        MOVS    r4, #1           ; n
+        MOVS    r5, #1           ; n!
+encore
+        MULS    r5, r4           ; n! = (n-1)! * n
+        MOV     r0, r4
+        BL      ecrit
+        ADR     r0, egale
+        BL      chaine
+        MOV     r0, r5
+        BL      ecrit
+        MOVS    r0, #10
+        BL      carac
+        ADDS    r4, #1
+        CMP     r4, #12
+        BLS     encore
+        POP     {r4-r7}
+        POP     {r0}
+        BX      r0               ; retour en mode ARM
+
+; carac : affiche le caractere R0 (SYS_WRITEC prend son adresse)
+carac
+        PUSH    {r0, r1, lr}
+        MOV     r1, sp           ; R0 est en haut de la pile
+        MOVS    r0, #SYS_WRITEC
+        SVC     0xAB
+        POP     {r0, r1, pc}
+
+; chaine : affiche la chaine R0 (SYS_WRITE0)
+chaine
+        PUSH    {r0, r1, lr}
+        MOV     r1, r0
+        MOVS    r0, #SYS_WRITE0
+        SVC     0xAB
+        POP     {r0, r1, pc}
+
+; ecrit : affiche R0 en decimal, par soustraction de puissances de 10
+ecrit
+        PUSH    {r4-r7, lr}
+        ADR     r4, puiss
+        MOVS    r6, #0           ; 1 quand un chiffre a ete affiche
+ecr1
+        LDR     r7, [r4]
+        CMP     r7, #0
+        BEQ     ecr4
+        MOVS    r1, #'0'
+ecr2
+        CMP     r0, r7
+        BLO     ecr3
+        SUBS    r0, r0, r7
+        ADDS    r1, #1
+        B       ecr2
+ecr3
+        ADDS    r4, #4
+        CMP     r1, #'0'
+        BNE     ecr5
+        CMP     r6, #0
+        BEQ     ecr1             ; zero de tete : on le saute
+ecr5
+        MOVS    r6, #1
+        PUSH    {r0}
+        MOV     r0, r1
+        BL      carac
+        POP     {r0}
+        B       ecr1
+ecr4
+        CMP     r6, #0
+        BNE     ecr6
+        MOVS    r0, #'0'
+        BL      carac
+ecr6
+        POP     {r4-r7, pc}
+
+        ALIGN   4
+egale   DCB     "! = ", 0
+        ALIGN   4
+puiss   DCD     1000000000, 100000000, 10000000, 1000000, 100000
+        DCD     10000, 1000, 100, 10, 1, 0
+        END

@@ -13,6 +13,7 @@ OS2-Zero se livre en deux images de CD-ROM amorçables, construites par `KERNEL/
 - [Trente-deux nouvelles langues (nouveau)](#trente-deux-nouvelles-langues-nouveau)
 - [Fichiers des exemples au-delà de 1 024 (corrigé)](#fichiers-des-exemples-au-delà-de-1-024-corrigé)
 - [Affichage plus rapide en 16 couleurs (nouveau)](#affichage-plus-rapide-en-16-couleurs-nouveau)
+- [Cartes de Cartographium dans CARTOGRA.PAK (nouveau)](#cartes-de-cartographium-dans-cartograpak-nouveau)
 
 ## Essayer OS2-0
 
@@ -35,7 +36,7 @@ Les conventions du projet (langue, un programme par fichier Pascal, OS2PC, inté
 ## Installation sur un disque dur (INSTALL.PAS, CD-ROM IMAGE/OS2INST.ISO)
 
 
-Le fichier <b>INSTALL.PAS</b> est le programme OS/2 <b>INSTALL.EXE</b>, le programme d'installation graphique d'OS/2-0, à l'apparence de l'installation d'OS/2 Warp 3 (fenêtres de Presentation Manager sur fond turquoise). Le nouveau CD-ROM <b>IMAGE/OS2INST.ISO</b> contient les mêmes fichiers que <b>IMAGE/OS2CD.ISO</b>, avec le CONFIG.SYS de <b>IMAGE/INSTALL</b> (<code>PROTSHELL=C:\INSTALL.EXE</code>) : il démarre directement dans l'installation. Une fois OS/2-0 installé, l'ordinateur démarre du disque dur, sans CD-ROM, et la partition HPFS devient l'unité C:.
+Le fichier <b>INSTALL.PAS</b> est le programme OS/2 <b>INSTALL.EXE</b>, le programme d'installation graphique d'OS/2-0, à l'apparence de l'installation d'OS/2 Warp 3 (fenêtres de Presentation Manager sur fond turquoise). Le nouveau CD-ROM <b>IMAGE/OS2INST.ISO</b> contient les mêmes fichiers que <b>IMAGE/OS2CD.ISO</b>, avec le CONFIG.SYS de <b>IMAGE/INSTALL</b> (<code>PROTSHELL=C:\INSTALL.EXE</code>) : il démarre directement dans l'installation. Il a en plus <b>CARTOGRA.PAK</b>, les cartes d'exemple de Cartographium, que seul ce CD contient (voir [Cartes de Cartographium dans CARTOGRA.PAK](#cartes-de-cartographium-dans-cartograpak-nouveau)). Une fois OS/2-0 installé, l'ordinateur démarre du disque dur, sans CD-ROM, et la partition HPFS devient l'unité C:.
 
 <img width="640" height="480" alt="OS/2-0 : installation, page Bienvenue" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/INSTALL_BIENVENUE.png" />
 <img width="640" height="480" alt="OS/2-0 : installation, page Configuration du système (avec le choix de la langue)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/INSTALL_CONFIG.png" />
@@ -281,3 +282,19 @@ La planche ci-dessous réunit les pages Bienvenue des trente-deux nouvelles lang
 <b>Nouveau.</b> En 640 x 480 x 16 couleurs (plans du VGA), les pages de l'assistant s'affichaient lentement sous VirtualBox : chaque mot écrit dans la mémoire du VGA y est une sortie de la machine virtuelle. PMWIN recopie maintenant son écran fantôme au VGA par plages, une instruction <code>REP MOVSD</code> par plage et par plan : la page Configuration du système demande 100 instructions au lieu de 4168 à 16672 écritures séparées, pour une image identique au pel près. Essayé sous VirtualBox : les pages s'affichent plus vite. Détails dans [Presentation Manager](Presentation-Manager#bibliothèque-pmwindll).
 
 Le choix « VGA 640 x 480 (16 couleurs) » de la ligne <b>Affichage principal</b> n'écrit pas de ligne <code>SET PMRESOLUTION=</code> dans CONFIG.SYS : le système installé prend alors, comme le CD-ROM, le mode VESA 640 x 480 à mémoire linéaire quand la carte en a un, et le VGA 16 couleurs seulement sinon.
+
+## Cartes de Cartographium dans CARTOGRA.PAK (nouveau)
+
+<b>Nouveau.</b> Les cartes d'exemple de <a href="Programmes-Science#cartographium-appscartograpas-et-appscartprocpas-dossier-science">Cartographium</a> (205 couches GeoJSON <code>.GJS</code>, 48 projets <code>.QGS</code>, <code>SEPTILES.CSV</code> et <code>SOURCES.TXT</code> : 255 fichiers, 10 886 511 octets) ne sont plus un répertoire <code>CARTOGRA</code> des CD-ROM. La construction les emballe dans une archive compressée, <b>CARTOGRA.PAK</b> (2 636 440 octets, 24 % de la taille d'origine ; <code>MKPAK /Z</code>, voir [Construction](Construction#archives-compressées--mkpak-z-et-cartograpak-nouveau)), placée à la racine du <b>CD-ROM d'installation seulement</b> (IMAGE/OS2INST.ISO). Le CD-ROM en direct (IMAGE/OS2CD.ISO) ne contient plus du tout ces cartes.
+
+<ul>
+	<li><b>Pendant le transfert des fichiers</b>, après les autres fichiers, INSTALL.EXE ouvre <code>C:\CARTOGRA.PAK</code> et le <b>déplie dans le répertoire CARTOGRA</b> de la partition cible (<code>C:\CARTOGRA</code> une fois le disque démarré) : un fichier à chaque tic de la minuterie, avec le nom courant (« C:\CARTOGRA.PAK -&gt; E:\CARTOGRA\METROM06.GJS ») et la barre de progression qui avance avec la taille dépliée. L'archive elle-même n'est pas recopiée sur le disque dur.</li>
+	<li>L'<b>espace nécessaire</b> de la page Composants compte la taille dépliée des cartes (lue dans l'archive sans la décompresser) ; le nombre de fichiers copiés de la page de fin les compte aussi.</li>
+	<li>Chaque fichier est déplié par l'<i>inflate</i> du noyau (ZxInflate, partie 13f de KERNEL/OS2KRNL.PAS, recopié dans INSTALL.PAS) et sa <b>somme Adler-32</b> est vérifiée avant l'écriture. Une archive tronquée ou endommagée arrête l'installation avec un message clair (« CARTOGRA.PAK est endommagé (archive tronquée ou entrée inconnue). », « NOM : données endommagées dans CARTOGRA.PAK (deflate, Adler-32) »), comme une copie qui échoue.</li>
+	<li>Un CD-ROM qui n'a pas CARTOGRA.PAK s'installe comme avant, sans les cartes.</li>
+	<li>Gain (même contenu, MAKEISO) : IMAGE/OS2CD.ISO perd <b>11 173 888 octets</b> (94 337 024 → 83 163 136) ; IMAGE/OS2INST.ISO perd <b>8 536 064 octets</b> (94 337 024 → 85 800 960).</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : installation, CARTOGRA.PAK déplié dans le répertoire CARTOGRA du disque dur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/INSTALL_CARTOPAK.png" />
+
+Essai dans QEMU : installation facile sur un disque vierge de 600 Mo (HPFS) à partir d'un CD-ROM d'installation sans répertoire CARTOGRA, avec CARTOGRA.PAK : « 1962 fichiers copiés (89834 Ko) ». Démarré du disque dur, <code>C:\CARTOGRA</code> contient les <b>255 fichiers</b>, identiques aux originaux (taille et somme Adler-32 de chacun, calculées dans OS2-Zero par un petit programme d'essai et comparées à celles de <code>IMAGE/CARTOGRA</code>) ; <code>C:\CARTOGRA.PAK</code> n'existe pas ; <code>CARTOGRA.EXE C:\CARTOGRA\CANADA.QGS</code> ouvre la carte du Canada (4 couches).

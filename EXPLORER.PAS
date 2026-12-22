@@ -2057,6 +2057,12 @@ Begin
     Else If (X = 'TXT') Or (X = 'PAS') Or (X = 'INI') Or (X = 'SYS') Or (X = 'LOG') Or (X = 'CFG') Or (X = 'ME') Or
        (X = 'INC') Or (X = 'ASM') Or (X = 'DOC') Or (X = '') Then A := AppPath('PASDEV.EXE')
     Else If X = 'WAV' Then A := AppPath('DIGAUDIO.EXE')
+    { source d'un des assembleurs de DEV-COOLS (Z80, 8080, 6502, 68000, ARM,
+      MSP430, 6809, Z8000, p-code, 8089) : Assembler Developer, qui choisit
+      le processeur d'apres l'extension et le contenu }
+    Else If ((X = 'A65') Or (X = 'A69') Or (X = 'A80') Or (X = 'A89') Or (X = 'ARM') Or
+            (X = 'S43') Or (X = 'PCA') Or (X = 'X68') Or (X = 'Z80') Or (X = 'Z8K')) And
+            (AppPath('ASMDEV.EXE') <> '') Then A := AppPath('ASMDEV.EXE')
     { programme de l'Atari ST : l'emulateur Atari ST en fenetre ouvre le
       bureau GEM puis lance le programme }
     Else If (X = 'PRG') Or (X = 'APP') Or (X = 'TOS') Or (X = 'TTP') Then A := AppPath('ATARIST.EXE')

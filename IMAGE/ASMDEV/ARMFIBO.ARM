@@ -1,0 +1,84 @@
+@ ARMFIBO.ARM - Suite de Fibonacci sur 32 bits en assembleur ARM
+@ Assembler : ASMARM ARMFIBO.ARM -L
+@ Execution : binaire charge en 0x8000 ; sortie par SVC 0x123456
+@ (semihosting : R0=4 SYS_WRITE0, R0=0x18 SYS_EXIT).
+@ Montre : conditions, decalages, LDM/STM, BL, pseudo LDR =,
+@ etiquettes locales et une division par 10 par soustractions.
+
+        .equ    SYS_WRITE0, 4
+        .equ    SYS_EXIT,   0x18
+        .equ    SEMI,       0x123456
+
+        .text
+        .global _start
+_start:
+        ldr     sp, =0x10000
+        ldr     r0, =titre
+        bl      puts
+        mov     r4, #0                  @ F(n)
+        mov     r5, #1                  @ F(n+1)
+        mov     r6, #0                  @ n
+boucle:
+        mov     r0, r6
+        bl      putnum
+        ldr     r0, =egal
+        bl      puts
+        mov     r0, r4
+        bl      putnum
+        ldr     r0, =nl
+        bl      puts
+        add     r7, r4, r5              @ F(n+2)
+        mov     r4, r5
+        movs    r5, r7
+        add     r6, r6, #1
+        cmp     r6, #47                 @ F(47) depasse 32 bits
+        blo     boucle
+
+        mov     r0, #SYS_EXIT
+        ldr     r1, =0x20026
+        svc     #SEMI
+        b       .
+
+@ puts : affiche la chaine R0 (finie par 0)
+puts:
+        stmfd   sp!, {r0, r1, lr}
+        mov     r1, r0
+        mov     r0, #SYS_WRITE0
+        svc     #SEMI
+        ldmfd   sp!, {r0, r1, pc}
+
+@ putnum : affiche R0 en decimal (non signe)
+putnum:
+        stmfd   sp!, {r0-r4, lr}
+        ldr     r3, =tampon+11          @ fin du tampon
+        mov     r1, #0
+        strb    r1, [r3]                @ zero final
+1:      @ r0 / 10 -> r2 quotient, r0 reste (soustractions de 10*2^k)
+        mov     r2, #0
+        mov     r4, #10
+        mov     r1, #1
+2:      cmp     r4, r0                  @ aligne 10*2^k sous r0
+        movls   r4, r4, lsl #1
+        movls   r1, r1, lsl #1
+        bls     2b
+3:      cmp     r0, r4
+        subhs   r0, r0, r4
+        addhs   r2, r2, r1
+        movs    r1, r1, lsr #1
+        mov     r4, r4, lsr #1
+        bne     3b
+        add     r0, r0, #'0'
+        strb    r0, [r3, #-1]!          @ chiffre, de droite a gauche
+        movs    r0, r2
+        bne     1b
+        mov     r0, r3
+        bl      puts
+        ldmfd   sp!, {r0-r4, pc}
+
+        .ltorg
+titre:  .asciz  "Suite de Fibonacci (ARM, 32 bits) :\n"
+egal:   .asciz  " : "
+nl:     .asciz  "\n"
+        .data
+        .align  2
+tampon: .space  12

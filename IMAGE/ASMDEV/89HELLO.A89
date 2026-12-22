@@ -1,0 +1,22 @@
+; 89HELLO.A89 - Bonjour, monde ! sur le processeur d'E/S Intel 8089
+;
+; Assembler : ASM89 89HELLO.A89  -> 89HELLO.BIN (charge en 0000H)
+;
+; Convention d'E/S du simulateur d'Assembler Developer :
+;   - un octet ecrit a l'adresse 0FF00H (port de sortie) est affiche ;
+;   - le programme de canal demarre a l'adresse 0 ; fin par HLT.
+
+SORTIE  EQU     0FF00H          ; port de sortie simule
+
+        ORG     0
+debut:  MOVI    GA,SORTIE       ; GA -> port de sortie
+        MOVI    GB,msg          ; GB -> chaine
+boucle: MOVB    GC,[GB]         ; GC = caractere
+        JZ      GC,fin          ; zero final ?
+        MOVB    [GA],GC         ; l'afficher
+        INC     GB
+        JMP     boucle
+fin:    HLT
+
+msg:    DB      'Bonjour, monde ! (Intel 8089)',13,10,0
+        END

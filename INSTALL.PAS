@@ -138,7 +138,9 @@ Const
   FirstLba = 8192;
   MinFree = 4096;
   { etapes du transfert }
-  CS_LIST = 0; CS_FILE = 1; CS_DIRS = 2; CS_BOOT = 3; CS_MBR = 4; CS_END = 5;
+  { CS_PAK : depliage de CARTOGRA.PAK (cartes de Cartographium) dans
+    C:\CARTOGRA de la cible, apres la copie des fichiers }
+  CS_LIST = 0; CS_FILE = 1; CS_PAK = 2; CS_DIRS = 3; CS_BOOT = 4; CS_MBR = 5; CS_END = 6;
   MaxFiles = 4096;            { fichiers du CD-ROM, racine et repertoires des exemples (plus de 200 depuis 2026 : WEBSRV.EXE et les suivants manquaient ; plus de 1024 ensuite : les derniers exemples manquaient ; 4096 depuis les pieces de Cadre de Bloc, C:\CADBLOC) }
   ChunkSize = 32768;
 
@@ -209,6 +211,12 @@ Var
   TgtNtfs : Boolean;             { partition cible en NTFS (sinon HPFS) }
   TgtFat : Boolean;              { partition cible en FAT32 (FAT32.IFS) }
   BootLbaT, BootSizeT : Array[0..2] Of LongInt;
+  { CARTOGRA.PAK (cartes de Cartographium, CD d'installation seulement) :
+    PakState 0 pas encore cherche, 1 present, 2 absent ; PakTotal octets
+    une fois deplie ; PakH fichier ouvert ; tampons DosAllocMem des
+    donnees compressees (PakCBuf) et depliees (PakOBuf) }
+  PakState, PakTotal, PakFiles, PakH : LongInt;
+  PakCBuf, PakCCap, PakOBuf, PakOCap : LongInt;
 
 { --- DOSCALLS.DLL et noyau --- }
 Function DosFindFirst(PSpec, PHDir, Attr, PBuf, CbBuf, PCount, Level : LongInt) : LongInt; External 'DOSCALLS';
@@ -219,6 +227,9 @@ Function DosRead(H, B, Cb, PA : LongInt) : LongInt; External 'DOSCALLS';
 Function DosWrite(H, B, Cb, PA : LongInt) : LongInt; External 'DOSCALLS';
 Function DosClose(H : LongInt) : LongInt; External 'DOSCALLS';
 Function DosCreateDir(PName, PEa : LongInt) : LongInt; External 'DOSCALLS';
+Function DosSetFilePtr(H, Ib, Method, PActual : LongInt) : LongInt; External 'DOSCALLS';
+Function DosAllocMem(PPb, Cb, Flag : LongInt) : LongInt; External 'DOSCALLS';
+Function DosFreeMem(P : LongInt) : LongInt; External 'DOSCALLS';
 Function DosQueryFSInfo(Disk, Level, PBuf, Cb : LongInt) : LongInt; External 'DOSCALLS';
 Function DosScanEnv(PName, PPValue : LongInt) : LongInt; External 'DOSCALLS';
 Function KDisk(Op, P1, P2 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnDiskCtl';
@@ -8714,7 +8725,9 @@ Var U : String;
 Begin
   U := UpStr(N);
   Wanted := True;
-  If (U = 'CONFIG.SYS') Or (U = 'OS2BOOT') Or (U = 'INSTALL.EXE') Then Wanted := False
+  { CARTOGRA.PAK (cartes de Cartographium) n'est pas recopie : il est
+    deplie dans C:\CARTOGRA (etape CS_PAK, PakStep) }
+  If (U = 'CONFIG.SYS') Or (U = 'OS2BOOT') Or (U = 'INSTALL.EXE') Or (U = 'CARTOGRA.PAK') Then Wanted := False
   Else If Copy(U, 1, 4) = 'TEST' Then Wanted := OptTest <> 0
   Else If (U = 'PMSHELL.EXE') Or (U = 'LAUNCHPD.EXE') Then Wanted := OptDesk <> 0
   Else If (U = 'KLONDIKE.EXE') Or (U = 'ECHECS.EXE') Or (U = 'MAHJONGG.EXE') Or (U = 'SUDOKU.EXE') Or
@@ -8829,7 +8842,8 @@ Begin
           (U = 'STORMVW.EXE') Or (U = 'TEMP.EXE') Or (U = 'QC_ASC.LST') Or
           { dossier Science : Cartographium (QGIS.PAS de GEO-COMMANDER) et son
             moteur de traitement (QGIS_PROCESS.PAS) ; les cartes d'exemple
-            sont dans C:\CARTOGRA (repertoire d'exemples, toujours copie) }
+            sont dans CARTOGRA.PAK (CD d'installation seulement), deplie
+            dans C:\CARTOGRA (PakStep) }
           (U = 'CARTOGRA.EXE') Or (U = 'CARTPROC.EXE') Or
           ((Copy(U, 1, 3) = 'QC_') And (Copy(U, Length(U) - 3, 4) = '.ASC')) Or
           (U = 'OKLAHOMA.SVR') Or (U = 'KTLX.SVR') Or (U = 'TEXAS.SVR') Or (U = 'FLORIDE.SVR') Or
@@ -8861,6 +8875,13 @@ Begin
           { dossier Developer Kit : MASM (DEV-COOLS) et ses exemples .ASM
             (C:\MASM) }
           (U = 'MASM.EXE') Or (Copy(U, Length(U) - 3, 4) = '.ASM') Or
+          { dossier Developer Kit : assembleurs de DEV-COOLS (ML 80386,
+            ASM68, ASM8080, ASMZ80, ASM6502, ASMZ8000, OS9ASM, ASM430, ASM89,
+            ASMPCODE) et ASMARM, et Assembler Developer qui les pilote ;
+            exemples dans C:\ASMDEV (repertoire d'exemples, toujours copie) }
+          (U = 'ML.EXE') Or (U = 'ASM68.EXE') Or (U = 'ASM8080.EXE') Or (U = 'ASMZ80.EXE') Or
+          (U = 'ASM6502.EXE') Or (U = 'ASMZ8000.EXE') Or (U = 'OS9ASM.EXE') Or (U = 'ASM430.EXE') Or
+          (U = 'ASM89.EXE') Or (U = 'ASMPCODE.EXE') Or (U = 'ASMARM.EXE') Or (U = 'ASMDEV.EXE') Or
           { dossier Developer Kit : compilateur Pascal/4, ses exemples .P4 et
             ODBC.INI (C:\PASCAL4) }
           (U = 'PASCAL4.EXE') Or (Copy(U, Length(U) - 2, 3) = '.P4') Or (U = 'ODBC.INI') Or
@@ -8956,6 +8977,8 @@ Begin
   If TgtFat Then FsTxt := 'FAT32' Else If TgtNtfs Then FsTxt := 'NTFS' Else FsTxt := 'HPFS';
 End;
 
+Procedure PakScan; Forward;
+
 { fichiers de C:\Pfx (Pfx = '' pour la racine du CD-ROM, ou 'NOM\' pour un
   sous-repertoire) ; les fichiers de la racine passent par Wanted (composants),
   ceux d'un sous-repertoire sont les exemples d'une application et sont
@@ -9023,6 +9046,10 @@ Begin
   End;
   If H <> -1 Then Dummy := DosFindClose(H);
   For K := 0 To ND - 1 Do AddFiles(Dirs[K] + '\');
+  { cartes de Cartographium : CARTOGRA.PAK, deplie dans C:\CARTOGRA (sa
+    taille une fois deplie compte dans l'espace necessaire) }
+  PakScan;
+  If PakState = 1 Then TotBytes := TotBytes + PakTotal;
 End;
 
 Function FreeKb(D : LongInt) : LongInt;
@@ -9993,6 +10020,550 @@ Begin
   WriteMbr := WriteTable(DiskCur, True);
 End;
 
+{ ==================================================================== }
+{ Cartes de Cartographium : CARTOGRA.PAK du CD-ROM d'installation      }
+{ ==================================================================== }
+
+{ Les cartes d'exemple de Cartographium (205 couches GeoJSON .GJS, 48
+  projets .QGS, SOURCES.TXT : 11 Mo) ne sont plus un repertoire du CD :
+  KERNEL/BUILD.sh les emballe dans CARTOGRA.PAK (TOOLS/MKPAK.PAS /Z,
+  2,6 Mo), place a la racine du CD d'installation seulement (le CD en
+  direct ne les a plus). INSTALL ne recopie pas l'archive : apres les
+  autres fichiers (etape CS_PAK), il la deplie dans C:\CARTOGRA de la
+  cible, un fichier par tic de la minuterie.
+  Format UPAK version 2 (petit-boutiste) : 'UPAK', version (1 ou 2),
+  puis des entrees 'D' longueur nom (repertoire), 'F' longueur nom
+  taille(4) donnees (fichier stocke), 'Z' longueur nom taille
+  d'origine(4) taille compressee(4) flux zlib (RFC 1950 : en-tete de 2
+  octets, deflate RFC 1951, Adler-32 gros-boutiste), 'E' (fin).
+  L'inflate est celui du noyau (ZxInflate, partie 13f de
+  KERNEL/OS2KRNL.PAS : tables de decodage de 10 bits, puis lecture bit a
+  bit des codes plus longs), ici sur des tampons indexes ; la somme
+  Adler-32 de chaque fichier deplie est verifiee. }
+Const
+  PakFile = 'CARTOGRA.PAK';
+  PakDir = 'CARTOGRA';
+  PkLBase : Array[0..28] Of LongInt = (3, 4, 5, 6, 7, 8, 9, 10, 11, 13,
+    15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163,
+    195, 227, 258);
+  PkLExt : Array[0..28] Of LongInt = (0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1,
+    2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0);
+  PkDBase : Array[0..29] Of LongInt = (1, 2, 3, 4, 5, 7, 9, 13, 17, 25,
+    33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073,
+    4097, 6145, 8193, 12289, 16385, 24577);
+  PkDExt : Array[0..29] Of LongInt = (0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4,
+    5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13);
+  PkClOrd : Array[0..18] Of LongInt = (16, 17, 18, 0, 8, 7, 9, 6, 10, 5,
+    11, 4, 12, 3, 13, 2, 14, 1, 15);
+
+Type
+  TPkBytes = Array[0..$7FFFFFF] Of Byte;
+  PPkBytes = ^TPkBytes;
+
+Var
+  PkSrc, PkDst : PPkBytes;
+  PkIn, PkInEnd, PkBuf, PkCnt, PkOut, PkOutEnd : LongInt;
+  { deux arbres de Huffman (0 : litteraux et longueurs, ou codes des
+    longueurs ; 1 : distances), comme ZxTCnt... du noyau }
+  PkTCnt : Array[0..31] Of LongInt;
+  PkTSym : Array[0..639] Of LongInt;
+  PkFast : Array[0..2047] Of LongInt;
+  PkLens : Array[0..319] Of LongInt;
+  PkTmp : Array[0..319] Of LongInt;
+  PkNm : Array[0..255] Of Byte;
+
+{ au moins 24 bits dans le tampon (des zeros apres la fin du flux) }
+Procedure PkFill;
+Begin
+  While PkCnt <= 23 Do
+  Begin
+    If PkIn < PkInEnd Then
+    Begin
+      PkBuf := PkBuf Or (LongInt(PkSrc^[PkIn]) Shl PkCnt);
+      Inc(PkIn);
+    End;
+    PkCnt := PkCnt + 8;
+  End;
+End;
+
+Function PkBits(N : LongInt) : LongInt;
+Begin
+  PkFill;
+  PkBits := PkBuf And ((1 Shl N) - 1);
+  PkBuf := PkBuf Shr N;
+  PkCnt := PkCnt - N;
+End;
+
+{ arbre T a partir des longueurs PkLens[0..N-1] ; Faux si les longueurs
+  decrivent trop de codes }
+Function PkBuild(T, N : LongInt) : Boolean;
+Var L, S, C, R, J, Left : LongInt; Offs, Next : Array[0..16] Of LongInt;
+Begin
+  PkBuild := False;
+  For L := 0 To 15 Do PkTCnt[T * 16 + L] := 0;
+  For S := 0 To N - 1 Do Inc(PkTCnt[T * 16 + PkLens[S]]);
+  PkTCnt[T * 16] := 0;
+  Left := 1;
+  For L := 1 To 15 Do
+  Begin
+    Left := Left * 2 - PkTCnt[T * 16 + L];
+    If Left < 0 Then Exit;
+  End;
+  Offs[1] := 0;
+  For L := 1 To 14 Do Offs[L + 1] := Offs[L] + PkTCnt[T * 16 + L];
+  C := 0;
+  Next[0] := 0;
+  For L := 1 To 15 Do
+  Begin
+    C := (C + PkTCnt[T * 16 + L - 1]) Shl 1;
+    Next[L] := C;
+  End;
+  For J := 0 To 1023 Do PkFast[T * 1024 + J] := 0;
+  For S := 0 To N - 1 Do
+  Begin
+    L := PkLens[S];
+    If L > 0 Then
+    Begin
+      PkTSym[T * 320 + Offs[L]] := S;
+      Inc(Offs[L]);
+      C := Next[L];
+      Inc(Next[L]);
+      If L <= 10 Then
+      Begin
+        { codes ecrits du bit de poids fort au plus faible : inverser }
+        R := 0;
+        For J := 1 To L Do
+        Begin
+          R := (R Shl 1) Or (C And 1);
+          C := C Shr 1;
+        End;
+        J := R;
+        While J < 1024 Do
+        Begin
+          PkFast[T * 1024 + J] := S * 16 + L;
+          J := J + (1 Shl L);
+        End;
+      End;
+    End;
+  End;
+  PkBuild := True;
+End;
+
+{ symbole suivant de l'arbre T, -1 si le code n'existe pas }
+Function PkDecode(T : LongInt) : LongInt;
+Var E, Code, First, Index, Count, L, B : LongInt;
+Begin
+  PkFill;
+  E := PkFast[T * 1024 + (PkBuf And 1023)];
+  If E <> 0 Then
+  Begin
+    L := E And 15;
+    PkBuf := PkBuf Shr L;
+    PkCnt := PkCnt - L;
+    PkDecode := E Shr 4;
+    Exit;
+  End;
+  Code := 0; First := 0; Index := 0; B := PkBuf;
+  For L := 1 To 15 Do
+  Begin
+    Code := Code Or (B And 1);
+    B := B Shr 1;
+    Count := PkTCnt[T * 16 + L];
+    If (Code >= First) And (Code - First < Count) Then
+    Begin
+      PkBuf := PkBuf Shr L;
+      PkCnt := PkCnt - L;
+      PkDecode := PkTSym[T * 320 + Index + Code - First];
+      Exit;
+    End;
+    Index := Index + Count;
+    First := (First + Count) Shl 1;
+    Code := Code Shl 1;
+  End;
+  PkDecode := -1;
+End;
+
+{ inflate : flux deflate brut PkSrc^[Src..Src+SLen-1] -> PkDst^[0..DCap-1] ;
+  rend le nombre d'octets produits, -1 si le flux est invalide }
+Function PkInflate(Src, SLen, DCap : LongInt) : LongInt;
+Var Last, Typ, N, I, Sym, Len, Dist, HLit, HDist, HCLen, P, Rep, V : LongInt;
+Begin
+  PkInflate := -1;
+  PkIn := Src; PkInEnd := Src + SLen; PkBuf := 0; PkCnt := 0;
+  PkOut := 0; PkOutEnd := DCap;
+  Repeat
+    Last := PkBits(1);
+    Typ := PkBits(2);
+    If Typ = 0 Then
+    Begin
+      { bloc stocke : aligne sur l'octet, longueur et son complement }
+      I := PkCnt And 7;
+      PkBuf := PkBuf Shr I;
+      PkCnt := PkCnt - I;
+      N := PkBits(16);
+      If (N Xor PkBits(16)) <> $FFFF Then Exit;
+      If PkOut + N > PkOutEnd Then Exit;
+      For I := 1 To N Do
+      Begin
+        PkDst^[PkOut] := PkBits(8);
+        Inc(PkOut);
+      End;
+    End
+    Else If Typ = 1 Then
+    Begin
+      { codes fixes }
+      For I := 0 To 143 Do PkLens[I] := 8;
+      For I := 144 To 255 Do PkLens[I] := 9;
+      For I := 256 To 279 Do PkLens[I] := 7;
+      For I := 280 To 287 Do PkLens[I] := 8;
+      If Not PkBuild(0, 288) Then Exit;
+      For I := 0 To 29 Do PkLens[I] := 5;
+      If Not PkBuild(1, 30) Then Exit;
+    End
+    Else If Typ = 2 Then
+    Begin
+      { codes dynamiques : longueurs codees par un premier arbre }
+      HLit := PkBits(5) + 257;
+      HDist := PkBits(5) + 1;
+      HCLen := PkBits(4) + 4;
+      If (HLit > 286) Or (HDist > 30) Then Exit;
+      For I := 0 To 18 Do PkLens[I] := 0;
+      For I := 0 To HCLen - 1 Do PkLens[PkClOrd[I]] := PkBits(3);
+      If Not PkBuild(0, 19) Then Exit;
+      P := 0;
+      While P < HLit + HDist Do
+      Begin
+        Sym := PkDecode(0);
+        If Sym < 0 Then Exit;
+        If Sym < 16 Then
+        Begin
+          PkTmp[P] := Sym;
+          Inc(P);
+        End
+        Else
+        Begin
+          If Sym = 16 Then
+          Begin
+            If P = 0 Then Exit;
+            V := PkTmp[P - 1];
+            Rep := 3 + PkBits(2);
+          End
+          Else If Sym = 17 Then
+          Begin
+            V := 0;
+            Rep := 3 + PkBits(3);
+          End
+          Else
+          Begin
+            V := 0;
+            Rep := 11 + PkBits(7);
+          End;
+          If P + Rep > HLit + HDist Then Exit;
+          While Rep > 0 Do
+          Begin
+            PkTmp[P] := V;
+            Inc(P);
+            Dec(Rep);
+          End;
+        End;
+      End;
+      For I := 0 To HLit - 1 Do PkLens[I] := PkTmp[I];
+      If Not PkBuild(0, HLit) Then Exit;
+      For I := 0 To HDist - 1 Do PkLens[I] := PkTmp[HLit + I];
+      If Not PkBuild(1, HDist) Then Exit;
+    End
+    Else Exit;
+    If Typ <> 0 Then
+      Repeat
+        Sym := PkDecode(0);
+        If Sym < 256 Then
+        Begin
+          If (Sym < 0) Or (PkOut >= PkOutEnd) Then Exit;
+          PkDst^[PkOut] := Sym;
+          Inc(PkOut);
+        End
+        Else If Sym > 256 Then
+        Begin
+          Sym := Sym - 257;
+          If Sym > 28 Then Exit;
+          Len := PkLBase[Sym] + PkBits(PkLExt[Sym]);
+          Sym := PkDecode(1);
+          If (Sym < 0) Or (Sym > 29) Then Exit;
+          Dist := PkDBase[Sym] + PkBits(PkDExt[Sym]);
+          If (Dist > PkOut) Or (PkOut + Len > PkOutEnd) Then Exit;
+          For I := 0 To Len - 1 Do PkDst^[PkOut + I] := PkDst^[PkOut + I - Dist];
+          PkOut := PkOut + Len;
+        End;
+      Until Sym = 256;
+    If PkIn > PkInEnd Then Exit;
+  Until Last = 1;
+  PkInflate := PkOut;
+End;
+
+{ somme Adler-32 (RFC 1950) de PkDst^[0..N-1] ; des tranches de 3800
+  octets gardent les sommes sous 2^31 }
+Function PkAdler(N : LongInt) : LongInt;
+Var S1, S2, K, P : LongInt;
+Begin
+  S1 := 1; S2 := 0; P := 0;
+  While N > 0 Do
+  Begin
+    K := N;
+    If K > 3800 Then K := 3800;
+    N := N - K;
+    While K > 0 Do
+    Begin
+      S1 := S1 + PkDst^[P];
+      S2 := S2 + S1;
+      Inc(P);
+      Dec(K);
+    End;
+    S1 := S1 Mod 65521;
+    S2 := S2 Mod 65521;
+  End;
+  PkAdler := (S2 Shl 16) Or S1;
+End;
+
+{ lire N octets de l'archive en A ; Faux si elle est tronquee }
+Function PakRead(A, N : LongInt) : Boolean;
+Var Got : LongInt;
+Begin
+  Got := 0;
+  If N <= 0 Then PakRead := True
+  Else PakRead := (DosRead(PakH, A, N, LongInt(@Got)) = 0) And (Got = N);
+End;
+
+{ ouvrir C:\CARTOGRA.PAK et lire son en-tete ('UPAK', version 1 ou 2) }
+Function PakOpen : Boolean;
+Var Hd : Array[0..7] Of Byte;
+Begin
+  PakOpen := False;
+  PakH := OpenRead('C:\' + PakFile);
+  If PakH = 0 Then Exit;
+  If PakRead(LongInt(@Hd), 5) Then
+    If (Hd[0] = 85) And (Hd[1] = 80) And (Hd[2] = 65) And (Hd[3] = 75) And (Hd[4] >= 1) And (Hd[4] <= 2) Then
+    Begin
+      PakOpen := True;
+      Exit;
+    End;
+  Dummy := DosClose(PakH);
+  PakH := 0;
+End;
+
+{ en-tete de l'entree suivante : Kind ('D', 'F', 'Z' ou 'E'), nom, taille
+  d'origine OSz et taille dans l'archive CSz ; Faux si l'archive est
+  tronquee ou si l'entree est inconnue }
+Function PakEntry(Var Kind : LongInt; Var Nm : String; Var OSz, CSz : LongInt) : Boolean;
+Var B : Array[0..7] Of Byte; K, N : LongInt;
+Begin
+  PakEntry := False;
+  Nm := ''; OSz := 0; CSz := 0;
+  If Not PakRead(LongInt(@B), 1) Then Exit;
+  Kind := B[0];
+  If Kind = Ord('E') Then
+  Begin
+    PakEntry := True;
+    Exit;
+  End;
+  If (Kind <> Ord('D')) And (Kind <> Ord('F')) And (Kind <> Ord('Z')) Then Exit;
+  If Not PakRead(LongInt(@B), 1) Then Exit;
+  N := B[0];
+  If (N = 0) Or Not PakRead(LongInt(@PkNm), N) Then Exit;
+  For K := 0 To N - 1 Do Nm := Nm + Chr(PkNm[K]);
+  { noms relatifs seulement (ni unite, ni racine, ni ..) }
+  If (Pos(':', Nm) > 0) Or (Nm[1] = '\') Or (Pos('..', Nm) > 0) Then Exit;
+  If Kind = Ord('F') Then
+  Begin
+    If Not PakRead(LongInt(@B), 4) Then Exit;
+    OSz := RdL(LongInt(@B));
+    CSz := OSz;
+  End
+  Else If Kind = Ord('Z') Then
+  Begin
+    If Not PakRead(LongInt(@B), 8) Then Exit;
+    OSz := RdL(LongInt(@B));
+    CSz := RdL(LongInt(@B) + 4);
+    If CSz < 6 Then Exit;
+  End;
+  If (OSz < 0) Or (CSz < 0) Or (OSz > $4000000) Or (CSz > $4000000) Then Exit;
+  PakEntry := True;
+End;
+
+{ CARTOGRA.PAK est-il a la racine du CD-ROM ? taille une fois deplie
+  (ListFiles : espace necessaire et barre de progression) ; lu une fois }
+Procedure PakScan;
+Var Kind, OSz, CSz, A : LongInt; Nm : String;
+Begin
+  If PakState <> 0 Then Exit;
+  PakState := 2; PakTotal := 0; PakFiles := 0;
+  If Not PakOpen Then
+  Begin
+    { present mais illisible : l'etape CS_PAK le signalera }
+    PakH := OpenRead('C:\' + PakFile);
+    If PakH <> 0 Then
+    Begin
+      Dummy := DosClose(PakH);
+      PakH := 0;
+      PakState := 1;
+    End;
+    Exit;
+  End;
+  PakState := 1;
+  While PakEntry(Kind, Nm, OSz, CSz) Do
+  Begin
+    If Kind = Ord('E') Then Break;
+    If Kind <> Ord('D') Then
+    Begin
+      PakTotal := PakTotal + OSz;
+      Inc(PakFiles);
+      A := 0;
+      If DosSetFilePtr(PakH, CSz, 1, LongInt(@A)) <> 0 Then Break;
+    End;
+  End;
+  Dummy := DosClose(PakH);
+  PakH := 0;
+End;
+
+{ tampon d'au moins N octets (DosAllocMem, agrandi au besoin) }
+Function PakGrow(Var Buf, Cap : LongInt; N : LongInt) : Boolean;
+Var P : LongInt;
+Begin
+  PakGrow := True;
+  If (Buf <> 0) And (Cap >= N + 16) Then Exit;
+  If Buf <> 0 Then Dummy := DosFreeMem(Buf);
+  Buf := 0; Cap := 0;
+  P := 0;
+  If DosAllocMem(LongInt(@P), MaxI(N + 16, 65536), $13) <> 0 Then P := 0;
+  If P = 0 Then
+  Begin
+    PakGrow := False;
+    Exit;
+  End;
+  Buf := P;
+  Cap := MaxI(N + 16, 65536);
+End;
+
+{ fermer l'archive et rendre les tampons (fin ou erreur du transfert) }
+Procedure PakClose;
+Begin
+  If PakH <> 0 Then Dummy := DosClose(PakH);
+  PakH := 0;
+  If PakCBuf <> 0 Then Dummy := DosFreeMem(PakCBuf);
+  If PakOBuf <> 0 Then Dummy := DosFreeMem(PakOBuf);
+  PakCBuf := 0; PakCCap := 0; PakOBuf := 0; PakOCap := 0;
+End;
+
+Procedure PakBad;
+Begin
+  Fail(PakFile + L(' est endommag'#130' (archive tronqu'#130'e ou entr'#130'e inconnue).',
+                   ' is damaged (truncated archive or unknown entry).',
+                   ' ist besch'#132'digt (Archiv abgeschnitten).',
+                   ' est'#160' da'#164'ado (archivo truncado).',
+                   ' '#138' danneggiato (archivio troncato).',
+                   ' '#137'sht'#137' i d'#137'mtuar (arkiv i cunguar).'));
+End;
+
+{ une etape de CS_PAK : l'entree suivante de CARTOGRA.PAK (repertoire,
+  ou fichier deplie, verifie et ecrit dans C:\CARTOGRA de la cible) }
+Procedure PakStep;
+Var Kind, OSz, CSz, N, H, W, B0, B1, Ad, Data, K : LongInt; Nm, Out : String;
+Begin
+  If PakH = 0 Then
+  Begin
+    If Not PakOpen Then
+    Begin
+      Fail(L('Impossible de lire ', 'Cannot read ', 'Nicht lesbar: ', 'No se puede leer ', 'Impossibile leggere ',
+             'Nuk lexohet ') + 'C:\' + PakFile + '.');
+      Exit;
+    End;
+    Dummy := DosCreateDir(Z(Dst(PakDir)), 0);
+  End;
+  If Not PakEntry(Kind, Nm, OSz, CSz) Then
+  Begin
+    PakBad;
+    Exit;
+  End;
+  If Kind = Ord('E') Then
+  Begin
+    PakClose;
+    CopyStep := CS_DIRS;
+    Exit;
+  End;
+  Out := Dst(PakDir + '\' + Nm);
+  CurName := 'C:\' + PakFile + ' -> ' + Out;
+  If Kind = Ord('D') Then
+  Begin
+    Dummy := DosCreateDir(Z(Out), 0);
+    Exit;
+  End;
+  { donnees de l'entree, depliees si elles sont compressees }
+  If Not PakGrow(PakCBuf, PakCCap, CSz) Then
+  Begin
+    Fail(L('M'#130'moire insuffisante pour ', 'Not enough memory for ', 'Zu wenig Speicher f'#129'r ',
+           'Memoria insuficiente para ', 'Memoria insufficiente per ', 'Kujtes'#137' e pamjaftueshme p'#137'r ') + PakFile + '.');
+    Exit;
+  End;
+  If Not PakRead(PakCBuf, CSz) Then
+  Begin
+    PakBad;
+    Exit;
+  End;
+  Data := PakCBuf;
+  If Kind = Ord('Z') Then
+  Begin
+    If Not PakGrow(PakOBuf, PakOCap, OSz) Then
+    Begin
+      Fail(L('M'#130'moire insuffisante pour ', 'Not enough memory for ', 'Zu wenig Speicher f'#129'r ',
+             'Memoria insuficiente para ', 'Memoria insufficiente per ', 'Kujtes'#137' e pamjaftueshme p'#137'r ') + PakFile + '.');
+      Exit;
+    End;
+    PkSrc := Pointer(PakCBuf);
+    PkDst := Pointer(PakOBuf);
+    N := -1;
+    { en-tete zlib : methode 8 (deflate), multiple de 31 }
+    B0 := PkSrc^[0];
+    B1 := PkSrc^[1];
+    If ((B0 And 15) = 8) And (((B0 Shl 8) + B1) Mod 31 = 0) Then N := PkInflate(2, CSz - 6, OSz);
+    Ad := (LongInt(PkSrc^[CSz - 4]) Shl 24) Or (LongInt(PkSrc^[CSz - 3]) Shl 16) Or
+          (LongInt(PkSrc^[CSz - 2]) Shl 8) Or LongInt(PkSrc^[CSz - 1]);
+    If (N <> OSz) Or (PkAdler(OSz) <> Ad) Then
+    Begin
+      Fail(Nm + L(' : donn'#130'es endommag'#130'es dans ', ': damaged data in ', ': besch'#132'digte Daten in ',
+                  ': datos da'#164'ados en ', ': dati danneggiati in ', ': t'#137' dh'#137'na t'#137' d'#137'mtuara n'#137' ') +
+           PakFile + ' (deflate, Adler-32).');
+      Exit;
+    End;
+    Data := PakOBuf;
+  End;
+  H := OpenWrite(Out);
+  If H = 0 Then
+  Begin
+    Fail(L('Impossible de copier ', 'Cannot copy ', 'Kopieren unm'#148'glich: ', 'No se puede copiar ',
+           'Impossibile copiare ', 'Nuk kopjohet ') + PakDir + '\' + Nm + '.');
+    Exit;
+  End;
+  { ecriture par morceaux de 32 Ko, comme les autres fichiers }
+  K := 0;
+  While K < OSz Do
+  Begin
+    N := OSz - K;
+    If N > ChunkSize Then N := ChunkSize;
+    W := 0;
+    If (DosWrite(H, Data + K, N, LongInt(@W)) <> 0) Or (W <> N) Then
+    Begin
+      Dummy := DosClose(H);
+      Fail(L('Le disque est plein ou illisible : ', 'The disk is full or cannot be written: ',
+             'Platte voll oder nicht beschreibbar: ', 'Disco lleno o ilegible: ', 'Disco pieno o non scrivibile: ',
+             'Disku '#137'sht'#137' plot ose nuk shkruhet: ') + PakDir + '\' + Nm);
+      Exit;
+    End;
+    K := K + N;
+  End;
+  Dummy := DosClose(H);
+  DoneBytes := DoneBytes + OSz;
+  Inc(CopiedFiles);
+End;
+
 Procedure StartCopy;
 Begin
   CopyErr := ''; CurName := ''; DoneBytes := 0; CopiedFiles := 0; CurF := 0; HSrc := 0; HDst := 0;
@@ -10017,7 +10588,11 @@ Begin
           If NFiles = 0 Then Fail('Aucun fichier sur le CD-ROM.') Else CopyStep := CS_FILE;
         End;
       CS_FILE :
-        If CurF >= NFiles Then CopyStep := CS_DIRS
+        If CurF >= NFiles Then
+        Begin
+          { puis les cartes de Cartographium (CARTOGRA.PAK) s'il y en a }
+          If PakState = 1 Then CopyStep := CS_PAK Else CopyStep := CS_DIRS;
+        End
         Else
         Begin
           If HSrc = 0 Then
@@ -10068,6 +10643,12 @@ Begin
             End;
           End;
         End;
+      CS_PAK :
+        Begin
+          { un fichier de CARTOGRA.PAK par etape (la barre avance) }
+          PakStep;
+          Budget := 0;
+        End;
       CS_DIRS :
         Begin
           Dummy := DosCreateDir(Z(Dst('DESKTOP')), 0);
@@ -10113,6 +10694,7 @@ Begin
     If HSrc <> 0 Then Dummy := DosClose(HSrc);
     If HDst <> 0 Then Dummy := DosClose(HDst);
     HSrc := 0; HDst := 0;
+    PakClose;
     Dummy := KDisk(8, 0, 0);
     GoPage(PG_DONE);
   End;
@@ -10369,6 +10951,7 @@ BEGIN
   DiskCur := 0; SelRow := 0; TgtDrive := -1; Formatted := 0;
   OptDesk := 1; OptUtil := 1; OptTest := 0; OptRam := 0; OptGames := 1; OptMM := 1; OptNet := 1;
   CopyErr := ''; StatusMsg := ''; CurName := ''; CopyStep := CS_LIST; TotBytes := 0; DoneBytes := 0;
+  PakState := 0; PakTotal := 0; PakFiles := 0; PakH := 0; PakCBuf := 0; PakCCap := 0; PakOBuf := 0; PakOCap := 0;
   { langue de l'environnement (CONFIG.SYS du CD-ROM), puis parametres }
   I := 0;
   If DosScanEnv(Z('LANGUAGE'), LongInt(@I)) = 0 Then Lang := LangOfCode(GetZ(I));

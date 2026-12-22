@@ -1,0 +1,38 @@
+; PCFACT.PCA - Factorielles 1! a 7! en p-Code UCSD (assembleur ASMPCODE)
+;
+; Variables globales (mots) : 1 = n, 2 = n!.
+; Assembler : ASMPCODE PCFACT.PCA  -> PCFACT.COD (p-Code brut)
+; E/S : CXP 0,13 entier, CXP 0,17 caractere, CXP 0,22 fin de ligne.
+
+        SLDC    1
+        SRO     1               ; n := 1
+        SLDC    1
+        SRO     2               ; f := 1
+; boucle (deplacement 0)
+        SLDO2
+        SLDO1
+        MPI                     ; f * n                     +3
+        SRO     2               ; f := f * n                +5
+        SLDO1
+        CXP     0,13            ; WRITE(n)                  +9
+        SLDC    33
+        CXP     0,17            ; '!'                       +13
+        SLDC    32
+        CXP     0,17            ; ' '                       +17
+        SLDC    61
+        CXP     0,17            ; '='                       +21
+        SLDC    32
+        CXP     0,17            ; ' '                       +25
+        SLDO2
+        CXP     0,13            ; WRITE(f)                  +29
+        CXP     0,22            ; WRITELN                   +32
+        SLDO1
+        SLDC    1
+        ADI
+        SRO     1               ; n := n + 1                +37
+        SLDO1
+        SLDC    8
+        EQUI                    ; n = 8 ?                   +40
+        FJP     -42             ; non : retour a la boucle  +42
+        SLDC    0
+        CSP     4               ; EXIT(0)

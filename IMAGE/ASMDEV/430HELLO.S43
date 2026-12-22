@@ -1,0 +1,27 @@
+; 430HELLO.S43 - Bonjour, monde ! sur MSP430 (assembleur ASM430)
+;
+; Assembler : ASM430 430HELLO.S43  -> 430HELLO.BIN (image $F800-$FFFF)
+;
+; Convention d'E/S du simulateur d'Assembler Developer :
+;   - un octet ecrit a l'adresse $00FF est affiche (port de sortie) ;
+;   - le programme demarre au vecteur de reset ($FFFE) ;
+;   - fin : BIS #$0010,SR (CPUOFF) puis JMP $.
+
+SORTIE  EQU     $00FF           ; port de sortie simule
+
+        ORG     $F800
+start:  MOV     #$0400,SP       ; pile en haut de la RAM
+        MOV     #msg,R15        ; R15 -> chaine
+boucle: MOV.B   @R15+,R12       ; caractere suivant
+        TST.B   R12             ; zero final ?
+        JZ      fin
+        MOV.B   R12,&SORTIE     ; l'afficher
+        JMP     boucle
+fin:    BIS     #$0010,SR       ; CPUOFF : arret du processeur
+        JMP     $
+
+msg:    DB      'Bonjour, monde ! (MSP430)',13,10,0
+
+        ORG     $FFFE           ; vecteur de reset
+        DW      start
+        END

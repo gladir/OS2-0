@@ -81,7 +81,7 @@ W=/chemin/de/travail bash KERNEL/BUILD.sh
   `APPS/` et `DLL/` ont **chacun une ligne explicite** dans `BUILD.sh` **et**
   dans `BUILD.BAT` (les deux scripts sont tenus en parallèle).
 - Avant MAKEISO, `TOOLS/MKZEXE.PAS` compresse les `.EXE` de plus de
-  755000 octets de `$W/cd` (format **OS2Z**, décompressé par le noyau au
+  300000 octets de `$W/cd` (sauf `SQLCMD.EXE`, option `/SAUF:`) (format **OS2Z**, décompressé par le noyau au
   chargement, partie 13f) ; jamais les DLL, le noyau, OS2LDR ni OS2BOOT.
   Pour comparer ou essayer un tel programme hors d'OS2-Zero :
   `mkzexe /D fichier` le remet dans son état d'origine.

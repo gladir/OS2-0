@@ -1,0 +1,29 @@
+; 89COPIE.A89 - Copie d'un bloc de memoire par le processeur d'E/S 8089
+;
+; Copie une chaine octet par octet (MOVB memoire -> memoire avec le
+; registre d'index IX post-incremente), puis affiche la copie.
+; Assembler : ASM89 89COPIE.A89  -> 89COPIE.BIN (charge en 0000H)
+; Sortie : un octet ecrit en 0FF00H est affiche ; fin par HLT.
+
+SORTIE  EQU     0FF00H
+
+        ORG     0
+debut:  MOVI    GA,SORTIE       ; GA -> port de sortie
+        MOVI    GB,source       ; GB -> source
+        MOVI    GC,dest         ; GC -> destination
+        MOVI    IX,0
+        MOVI    BC,LONG         ; nombre d'octets
+copie:  MOVB    [GC+IX+],[GB+IX] ; dest[IX] := source[IX], IX := IX + 1
+        DEC     BC
+        JNZ     BC,copie
+        MOVI    IX,0            ; afficher la copie
+        MOVI    BC,LONG
+aff:    MOVB    [GA],[GC+IX+]
+        DEC     BC
+        JNZ     BC,aff
+        HLT
+
+source: DB      'Bloc copie par le canal du 8089.',13,10
+LONG    EQU     $-source
+dest:   DS      40
+        END

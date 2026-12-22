@@ -776,6 +776,251 @@ ARJ x SAUVE.ARJ
 :exmp.
 :p.Tapez :hp2.ARJ /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_LHICE.LHICE:elink., :link reftype=hd refid=C_UNZIP.UNZIP:elink..
+:h2 res=235 id=C_ASM430.ASM430
+:i1.ASM430
+:i1.assembleur
+:p.:hp2.ASM430:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+ASM430 source [-B=sortie.BIN] [-L=listing.LIS] [-E]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2.-B=fichier:ehp2.
+:pd.image binaire (2048 octets, de F800h &ag. FFFFh)
+:pt.:hp2.-L=fichier:ehp2.
+:pd.listing
+:pt.:hp2.-E:ehp2.
+:pd.affiche les erreurs (toujours affich&ea.es)
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Assembleur du microcontr&oc.leur TI MSP430, port&ea. du d&ea.p&oc.t DEV-COOLS. Exemples 430HELLO.S43, 430FIBO.S43 et 430FACT.S43 dans C&colon.\ASMDEV.
+:p.Code de retour 0 (succ&eg.s), 1 (erreurs d'assemblage) ou 2 (ligne de commande ou fichier). Les erreurs ont la forme FICHIER(ligne) &colon. erreur &colon. texte, que lit Assembler Developer.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+ASM430 C&colon.\ASMDEV\430HELLO.S43
+:exmp.
+:p.Tapez :hp2.ASM430 /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_MASM.MASM:elink., :link reftype=hd refid=C_LINK.LINK:elink..
+:h2 res=236 id=C_ASM6502.ASM6502
+:i1.ASM6502
+:i1.assembleur
+:p.:hp2.ASM6502:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+ASM6502 [-L] [-B[=nom]] [-O] [-E] source
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2.-L:ehp2.
+:pd.listing .LIS
+:pt.:hp2.-B[=nom]:ehp2.
+:pd.binaire (produit seulement avec -B)
+:pt.:hp2.-O:ehp2.
+:pd.objet texte
+:pt.:hp2.-E:ehp2.
+:pd.affiche les erreurs
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Assembleur du MOS 6502 (macros, page z&ea.ro), port&ea. du d&ea.p&oc.t DEV-COOLS. Exemples 65HELLO.A65, 65FIBO.A65 et 65MAJ.A65 dans C&colon.\ASMDEV.
+:p.Code de retour 0 (succ&eg.s), 1 (erreurs d'assemblage) ou 2 (ligne de commande ou fichier). Les erreurs ont la forme FICHIER(ligne) &colon. erreur &colon. texte, que lit Assembler Developer.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+ASM6502 -L -B 65FIBO.A65
+:exmp.
+:p.Tapez :hp2.ASM6502 /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_MASM.MASM:elink., :link reftype=hd refid=C_LINK.LINK:elink..
+:h2 res=237 id=C_ASM68.ASM68
+:i1.ASM68
+:i1.assembleur
+:p.:hp2.ASM68:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+ASM68 fichier [-o obj] [-l lst] [-d sym] [-i r&ea.p] [-e] [-w] [-s] [-n] [-x] [-v]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2.-o fichier:ehp2.
+:pd.S-Record (.S68)
+:pt.:hp2.-l fichier:ehp2.
+:pd.listing pagin&ea.
+:pt.:hp2.-d sym:ehp2.
+:pd.d&ea.finit un symbole
+:pt.:hp2.-i r&ea.p:ehp2.
+:pd.r&ea.pertoire des INCLUDE
+:pt.:hp2.-x:ehp2.
+:pd.macros d&ea.velopp&ea.es dans le listing
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Assembleur du Motorola 68000 (macros, &ea.tiquettes locales), port&ea. du d&ea.p&oc.t DEV-COOLS ; produit des S-Records. Exemples 68KHELLO.X68, 68KFIBO.X68 et 68KFACT.X68 dans C&colon.\ASMDEV.
+:p.Code de retour 0 (succ&eg.s), 1 (erreurs d'assemblage) ou 2 (ligne de commande ou fichier). Les erreurs ont la forme FICHIER(ligne) &colon. erreur &colon. texte, que lit Assembler Developer.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+ASM68 68KFIBO.X68 -l 68KFIBO.LST
+:exmp.
+:p.Tapez :hp2.ASM68 /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_MASM.MASM:elink., :link reftype=hd refid=C_LINK.LINK:elink..
+:h2 res=238 id=C_ASM8080.ASM8080
+:i1.ASM8080
+:i1.assembleur
+:p.:hp2.ASM8080:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+ASM8080 [-L[=nom]] [-B[=nom]] [-O[=nom]] [-E] source
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2.-L[=nom]:ehp2.
+:pd.listing .LIS
+:pt.:hp2.-B[=nom]:ehp2.
+:pd.binaire .BIN (toujours produit)
+:pt.:hp2.-O[=nom]:ehp2.
+:pd.objet texte .DAT
+:pt.:hp2.-E:ehp2.
+:pd.affiche les erreurs
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Assembleur de l'Intel 8080, port&ea. du d&ea.p&oc.t DEV-COOLS ; les exemples sont des programmes CP/M (.COM charg&ea.s en 0100h). Exemples 85HELLO.A80, 85FIBO.A80 et 85MAJ.A80 dans C&colon.\ASMDEV.
+:p.Code de retour 0 (succ&eg.s), 1 (erreurs d'assemblage) ou 2 (ligne de commande ou fichier). Les erreurs ont la forme FICHIER(ligne) &colon. erreur &colon. texte, que lit Assembler Developer.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+ASM8080 -L 85HELLO.A80
+:exmp.
+:p.Tapez :hp2.ASM8080 /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_MASM.MASM:elink., :link reftype=hd refid=C_LINK.LINK:elink..
+:h2 res=239 id=C_ASM89.ASM89
+:i1.ASM89
+:i1.assembleur
+:p.:hp2.ASM89:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+ASM89 source [-B=sortie.BIN] [-L=listing.LIS] [-E]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2.-B=fichier:ehp2.
+:pd.binaire
+:pt.:hp2.-L=fichier:ehp2.
+:pd.listing
+:pt.:hp2.-E:ehp2.
+:pd.affiche les erreurs (toujours affich&ea.es)
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Assembleur du processeur d'entr&ea.es-sorties Intel 8089, port&ea. du d&ea.p&oc.t DEV-COOLS. Exemples 89HELLO.A89, 89COMPT.A89 et 89COPIE.A89 dans C&colon.\ASMDEV.
+:p.Code de retour 0 (succ&eg.s), 1 (erreurs d'assemblage) ou 2 (ligne de commande ou fichier). Les erreurs ont la forme FICHIER(ligne) &colon. erreur &colon. texte, que lit Assembler Developer.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+ASM89 89HELLO.A89 -L=89HELLO.LIS
+:exmp.
+:p.Tapez :hp2.ASM89 /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_MASM.MASM:elink., :link reftype=hd refid=C_LINK.LINK:elink..
+:h2 res=240 id=C_ASMARM.ASMARM
+:i1.ASMARM
+:i1.assembleur
+:p.:hp2.ASMARM:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+ASMARM [-L[=nom]] [-B=nom] [-ELF[=nom]] [-ORG=adr] [-E] source[.S|.ARM]
+ASMARM /TEST
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2.-L[=nom]:ehp2.
+:pd.listing .LST et table des symboles
+:pt.:hp2.-B=nom:ehp2.
+:pd.binaire (charg&ea. en 8000h)
+:pt.:hp2.-ELF[=nom]:ehp2.
+:pd.ex&ea.cutable ELF32 ARM (EABI 5)
+:pt.:hp2.-ORG=adr:ehp2.
+:pd.adresse de chargement
+:pt.:hp2./TEST:ehp2.
+:pd.table d'essais des encodages
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Assembleur ARM 32 bits (ARMv4T et ARMv5TE, Thumb), syntaxe de GNU as ou d'armasm &colon. LDR Rx,=valeur, ADR, &ea.tiquettes locales, .include. Exemples ARMHELLO.ARM, ARMFIBO.ARM et ARMTHUMB.ARM dans C&colon.\ASMDEV.
+:p.Code de retour 0 (succ&eg.s), 1 (erreurs d'assemblage) ou 2 (ligne de commande ou fichier). Les erreurs ont la forme FICHIER(ligne) &colon. erreur &colon. texte, que lit Assembler Developer.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+ASMARM -L -ELF ARMTHUMB.ARM
+:exmp.
+:p.Tapez :hp2.ASMARM /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_MASM.MASM:elink., :link reftype=hd refid=C_LINK.LINK:elink..
+:h2 res=241 id=C_ASMPCODE.ASMPCODE
+:i1.ASMPCODE
+:i1.assembleur
+:p.:hp2.ASMPCODE:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+ASMPCODE source [destination]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2.destination:ehp2.
+:pd.fichier de p-code (par d&ea.faut source.COD)
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Assembleur du p-code UCSD Pascal, port&ea. du d&ea.p&oc.t DEV-COOLS. Exemples PCHELLO.PCA, PCFIBO.PCA et PCFACT.PCA dans C&colon.\ASMDEV.
+:p.Code de retour 0 (succ&eg.s), 1 (erreurs d'assemblage) ou 2 (ligne de commande ou fichier). Les erreurs ont la forme FICHIER(ligne) &colon. erreur &colon. texte, que lit Assembler Developer.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+ASMPCODE PCFIBO.PCA
+:exmp.
+:p.Tapez :hp2.ASMPCODE /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_MASM.MASM:elink., :link reftype=hd refid=C_LINK.LINK:elink..
+:h2 res=242 id=C_ASMZ80.ASMZ80
+:i1.ASMZ80
+:i1.assembleur
+:p.:hp2.ASMZ80:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+ASMZ80 [-L[=nom]] [-B[=nom]] [-O[=nom]] [-E] [-W] source
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2.-L[=nom]:ehp2.
+:pd.listing .LIS
+:pt.:hp2.-B[=nom]:ehp2.
+:pd.binaire .BIN
+:pt.:hp2.-O[=nom]:ehp2.
+:pd.objet texte .DAT
+:pt.:hp2.-W:ehp2.
+:pd.avertissements
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Assembleur du Zilog Z80, port&ea. du d&ea.p&oc.t DEV-COOLS ; les exemples sont des programmes CP/M. Exemples Z80HELLO.Z80 et Z80FIBO.Z80 dans C&colon.\ASMDEV.
+:p.Code de retour 0 (succ&eg.s), 1 (erreurs d'assemblage) ou 2 (ligne de commande ou fichier). Les erreurs ont la forme FICHIER(ligne) &colon. erreur &colon. texte, que lit Assembler Developer.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+ASMZ80 -L -B Z80FIBO.Z80
+:exmp.
+:p.Tapez :hp2.ASMZ80 /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_MASM.MASM:elink., :link reftype=hd refid=C_LINK.LINK:elink..
+:h2 res=243 id=C_ASMZ8000.ASMZ8000
+:i1.ASMZ8000
+:i1.assembleur
+:p.:hp2.ASMZ8000:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+ASMZ8000 source [-B=x.BIN] [-L=x.LIS] [-E]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2.-B=fichier:ehp2.
+:pd.binaire
+:pt.:hp2.-L=fichier:ehp2.
+:pd.listing
+:pt.:hp2.-E:ehp2.
+:pd.affiche les erreurs
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Assembleur du Zilog Z8000 (Z8002, non segment&ea.), port&ea. du d&ea.p&oc.t DEV-COOLS. Exemples Z8KHELLO.Z8K et Z8KFIBO.Z8K dans C&colon.\ASMDEV.
+:p.Code de retour 0 (succ&eg.s), 1 (erreurs d'assemblage) ou 2 (ligne de commande ou fichier). Les erreurs ont la forme FICHIER(ligne) &colon. erreur &colon. texte, que lit Assembler Developer.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+ASMZ8000 Z8KFIBO.Z8K -L=Z8KFIBO.LIS
+:exmp.
+:p.Tapez :hp2.ASMZ8000 /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_MASM.MASM:elink., :link reftype=hd refid=C_LINK.LINK:elink..
 :h2 res=146 id=C_ASSIGN.ASSIGN
 :i1.ASSIGN
 :p.:hp2.ASSIGN:ehp2. (commande externe)
@@ -1579,6 +1824,37 @@ MEM [/CLASSIFY | /DEBUG | /FREE | /MODULE programme] [/PAGE]
 :xmp.
 MEM /FREE
 :exmp.
+:h2 res=244 id=C_ML.ML
+:i1.ML
+:i1.assembleur
+:p.:hp2.ML:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+ML [options] fichier.asm ... [/link options]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2./c:ehp2.
+:pd.assemble seulement (objet COFF)
+:pt.:hp2./Fo fichier:ehp2.
+:pd.nom de l'objet
+:pt.:hp2./Fl[fichier]:ehp2.
+:pd.listing
+:pt.:hp2./I chemin:ehp2.
+:pd.r&ea.pertoire des INCLUDE
+:pt.:hp2./link /OUT&colon.fichier:ehp2.
+:pd.nom de l'ex&ea.cutable (aussi /SUBSYSTEM&colon., /ENTRY&colon., /STACK&colon.)
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Assembleur 80386 compatible avec MASM 6 (ML.EXE), port&ea. du d&ea.p&oc.t DEV-COOLS &colon. .386, .MODEL FLAT, PROC USES, LOCAL, INVOKE ; produit directement un ex&ea.cutable PE32 console qui s'ex&ea.cute dans OS2-Zero. Exemples 386HELLO.ASM, 386FIBO.ASM et 386FACT.ASM dans C&colon.\ASMDEV.
+:p.Code de retour 0 (succ&eg.s), 1 (erreurs d'assemblage) ou 2 (ligne de commande ou fichier). Les erreurs ont la forme FICHIER(ligne) &colon. erreur &colon. texte, que lit Assembler Developer.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+ML 386HELLO.ASM
+386HELLO
+:exmp.
+:p.Tapez :hp2.ML /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_MASM.MASM:elink., :link reftype=hd refid=C_LINK.LINK:elink..
 :h2 res=184 id=C_MODE.MODE
 :i1.MODE
 :p.:hp2.MODE:ehp2. (commande externe)
@@ -1797,6 +2073,32 @@ OS2PC -Q BONJOUR.PAS BONJOUR.EXE
 :exmp.
 :p.Tapez :hp2.OS2PC /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_PASCAL4.PASCAL4:elink..
+:h2 res=245 id=C_OS9ASM.OS9ASM
+:i1.OS9ASM
+:i1.assembleur
+:p.:hp2.OS9ASM:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+OS9ASM fichier [O[=nom]] [L] [S] [C] [Dnn] [Wnn] [#nK]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2.O[=nom]:ehp2.
+:pd.module OS-9 (.obj)
+:pt.:hp2.L:ehp2.
+:pd.listing sur la sortie standard
+:pt.:hp2.S:ehp2.
+:pd.table des symboles
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Assembleur du Motorola 6809 compatible avec l'assembleur Microware d'OS-9 (ASM.PAS du d&ea.p&oc.t DEV-COOLS) ; produit des modules OS-9. Exemples 69HELLO.A69 et 69FIBO.A69 dans C&colon.\ASMDEV.
+:p.Code de retour 0 (succ&eg.s), 1 (erreurs d'assemblage) ou 2 (ligne de commande ou fichier). Les erreurs ont la forme FICHIER(ligne) &colon. erreur &colon. texte, que lit Assembler Developer.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+OS9ASM 69HELLO.A69 O
+:exmp.
+:p.Tapez :hp2.OS9ASM /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_MASM.MASM:elink., :link reftype=hd refid=C_LINK.LINK:elink..
 :h2 res=193 id=C_PASCAL4.PASCAL4
 :i1.PASCAL4
 :i1.Pascal/4

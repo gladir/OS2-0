@@ -1,0 +1,56 @@
+; 430FIBO.S43 - Suite de Fibonacci sur MSP430 (assembleur ASM430)
+;
+; Affiche les 24 premiers termes (0 1 1 2 3 5 ... 28657), en decimal.
+; Assembler : ASM430 430FIBO.S43  -> 430FIBO.BIN (image $F800-$FFFF)
+; Sortie : un octet ecrit en $00FF est affiche ; fin par CPUOFF.
+
+SORTIE  EQU     $00FF
+
+        ORG     $F800
+start:  MOV     #$0400,SP
+        CLR     R4              ; a = 0
+        MOV     #1,R5           ; b = 1
+        MOV     #24,R6          ; nombre de termes
+suite:  MOV     R4,R12
+        CALL    #affdec         ; afficher a
+        MOV.B   #32,&SORTIE     ; espace
+        MOV     R4,R7
+        ADD     R5,R7           ; R7 = a + b
+        MOV     R5,R4           ; a = b
+        MOV     R7,R5           ; b = a + b
+        DEC     R6
+        JNZ     suite
+        MOV.B   #13,&SORTIE
+        MOV.B   #10,&SORTIE
+        BIS     #$0010,SR       ; CPUOFF
+        JMP     $
+
+; affdec : affiche R12 (16 bits non signe) en decimal, sans zero de tete
+;          (detruit R11, R12, R13, R14, R15)
+affdec: MOV     #puiss,R13      ; table des puissances de 10
+        CLR     R15             ; R15 = 1 des le premier chiffre affiche
+ad_pui: MOV     @R13+,R14       ; puissance courante
+        TST     R14
+        JZ      ad_fin
+        MOV     #48,R11         ; '0'
+ad_sub: CMP     R14,R12         ; R12 - R14
+        JLO     ad_chf          ; R12 < R14 : chiffre trouve
+        SUB     R14,R12
+        INC     R11
+        JMP     ad_sub
+ad_chf: CMP     #1,R14          ; les unites sont toujours affichees
+        JEQ     ad_aff
+        CMP     #48,R11
+        JNE     ad_aff
+        TST     R15
+        JZ      ad_pui          ; zero de tete : rien
+ad_aff: MOV.B   R11,&SORTIE
+        MOV     #1,R15
+        JMP     ad_pui
+ad_fin: RET
+
+puiss:  DW      10000,1000,100,10,1,0
+
+        ORG     $FFFE
+        DW      start
+        END

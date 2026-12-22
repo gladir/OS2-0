@@ -30,7 +30,10 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               ASTROMAN.EXE, REVES.EXE (et REVE.TXT), CROSSGEN.EXE, GSODOKU.EXE, MAKEMAZE.EXE,
               FRACTAL.EXE, VOITURE.EXE, FLIGHT.EXE (et FLIGHT\*.FLT),
               CUISINE.EXE, MARIAGE.EXE, CADBLOC.EXE (et CADBLOC\*.*), GEIGER.EXE,
-              CARTOGRA.EXE, CARTPROC.EXE (et CARTOGRA\*.*),
+              CARTOGRA.EXE, CARTPROC.EXE (cartes : CARTOGRA.PAK, sur
+              OS2INST.ISO seulement),
+              ML.EXE, ASM68.EXE, ASM8080.EXE, ASMZ80.EXE, ASM6502.EXE, ASMZ8000.EXE,
+              OS9ASM.EXE, ASM430.EXE, ASM89.EXE, ASMPCODE.EXE, ASMARM.EXE (et ASMDEV\*.*),
               ASTRO.EXE,
               SIMUPLAN.EXE,
               CS3DA.EXE (et HUMAN.C3D, PHYSIO.CFG), ELEMENTS.EXE, CHEMDRAW.EXE,
@@ -60,6 +63,8 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
 OS2INST.ISO   CD-ROM d'installation : memes fichiers, CONFIG.SYS de
               INSTALL\ (PROTSHELL=C:\INSTALL.EXE) ; installe OS/2-0
               sur un disque dur (partition HPFS, qui devient C:).
+              En plus : CARTOGRA.PAK (cartes de Cartographium,
+              depliees par INSTALL dans C:\CARTOGRA).
 INSTALL\      CONFIG.SYS du CD-ROM d'installation.
 SONS\         Sons du systeme (DEMARRE.WAV, CLOCHE.WAV), copies sur le
               CD-ROM par KERNEL\BUILD.sh.
@@ -183,6 +188,17 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC APPS\GEIGER.PAS                     -> GEIGER.EXE (Compteur Geiger, dossier Urgence)
   OS2PC APPS\CARTOGRA.PAS                   -> CARTOGRA.EXE (Cartographium, SIG)
   OS2PC APPS\CARTPROC.PAS                   -> CARTPROC.EXE (Cartographium - traitements)
+  OS2PC ML.PAS                              -> ML.EXE (assembleur 80386, MASM 6)
+  OS2PC ASM68.PAS                           -> ASM68.EXE (assembleur 68000)
+  OS2PC ASM8080.PAS                         -> ASM8080.EXE (assembleur 8080)
+  OS2PC ASMZ80.PAS                          -> ASMZ80.EXE (assembleur Z80)
+  OS2PC ASM6502.PAS                         -> ASM6502.EXE (assembleur 6502)
+  OS2PC ASMZ8000.PAS                        -> ASMZ8000.EXE (assembleur Z8000)
+  OS2PC OS9ASM.PAS                          -> OS9ASM.EXE (assembleur 6809 OS-9)
+  OS2PC ASM430.PAS                          -> ASM430.EXE (assembleur MSP430)
+  OS2PC ASM89.PAS                           -> ASM89.EXE (assembleur 8089)
+  OS2PC ASMPCODE.PAS                        -> ASMPCODE.EXE (assembleur p-code UCSD)
+  OS2PC ASMARM.PAS                          -> ASMARM.EXE (assembleur ARM et Thumb)
   OS2PC TCPCFG.PAS                          -> TCPCFG.EXE (Configuration TCP/IP)
   OS2PC GETSRC.PAS                          -> GETSRC.EXE (Telecharger le code source)
   OS2PC APPS\ASTROMAN.PAS                   -> ASTROMAN.EXE (Astromancie)
@@ -851,6 +867,10 @@ UNIPASCL.PAK) : /V verifie apres l'ecriture, /N: n'extrait que les
 noms correspondants (jokers * et ?). UNPACK nomfich /SHOW liste le
 contenu. /F est accepte mais n'a pas d'effet ; les archives PACK
 d'IBM (disquettes d'installation d'OS/2) ne sont pas lues.
+(Nouveau : UNPACK lit aussi les archives compressees de MKPAK /Z
+(version 2, entrees 'Z' : flux zlib), comme CARTOGRA.PAK du CD-ROM
+d'installation : chaque fichier est decompresse en memoire et sa somme
+Adler-32 verifiee ; /SHOW donne aussi la taille compressee.)
 
 VIEW
 ----
@@ -1383,6 +1403,17 @@ etre change ensuite ; il n'est remplace que si le pays change.)
 (Nouveau : la liste des pays de la Configuration du systeme montre un
 petit drapeau devant chaque pays, liste dessinee par INSTALL avec
 LS_OWNERDRAW et WM_DRAWITEM.)
+(Nouveau : les cartes d'exemple de Cartographium ne sont plus un
+repertoire du CD-ROM. Elles sont dans CARTOGRA.PAK (archive PAK
+compressee par MKPAK /Z : 255 fichiers, 10886511 -> 2636440 octets), a
+la racine du CD-ROM d'installation seulement. Pendant le transfert,
+apres les autres fichiers, INSTALL deplie l'archive dans le repertoire
+CARTOGRA de la partition cible (C:\CARTOGRA une fois demarre), un
+fichier par tic de la minuterie, sans recopier l'archive ; chaque
+fichier est decompresse par l'inflate du noyau et sa somme Adler-32
+est verifiee. L'espace necessaire compte la taille depliee. Le CD-ROM
+en direct n'a plus du tout ces cartes : OS2CD.ISO perd 11,2 Mo et
+OS2INST.ISO 8,5 Mo.)
 
 Langue (variable LANGUAGE de CONFIG.SYS)
 ----------------------------------------
@@ -3017,6 +3048,23 @@ remet dans son etat d'origine (pour un OS/2 d'origine).
   MKZEXE [/SEUIL:n] [/D] [/Q] dossier|fichier
 Architecture : schema 25, Applications -> Programmes compresses.
 
+Archives compressees (MKPAK /Z, CARTOGRA.PAK)
+---------------------------------------------
+Nouveau : TOOLS\MKPAK.PAS (outil hote) a l'option /Z, qui ecrit une
+archive PAK compressee :
+  MKPAK [/Z] archive.pak dossier [dossier_vide ...]
+Sans /Z, le format ne change pas (version 1 : 'UPAK', 1, entrees 'D'
+dossier, 'F' fichier stocke, 'E' fin ; UNIPASCL.PAK reste identique).
+Avec /Z : 'UPAK', version 2, et des entrees 'Z' : longueur nom,
+taille d'origine (4), taille compressee (4), flux zlib (RFC 1950 :
+en-tete de 2 octets, deflate de niveau 9 repris de MKZEXE, Adler-32).
+Chaque fichier est verifie par decompression avant d'etre ecrit.
+CARTOGRA.PAK (cartes de Cartographium : 255 fichiers, 10886511 ->
+2636440 octets) n'est que sur le CD-ROM d'installation ; INSTALL le
+deplie dans C:\CARTOGRA. Le lisent aussi : UNPACK, Archive compresse
+(methode Deflate) ; UniPascal Administration ne lit que la version 1 ;
+MIGTOOLS /CONTENT:SYSTEM ne le copie pas.
+
 Graveur CD/DVD (GRAVEUR.EXE, dossier Multimedia)
 ------------------------------------------------
 Le Graveur CD/DVD fabrique des disques de donnees (ISO 9660 niveau 1,
@@ -4146,6 +4194,8 @@ chacun est dans le repertoire de son application.
   C:\STORMVW    StormView   sequences .SVR, grilles QC_*.ASC, QC_ASC.LST
   C:\CADBLOC    Cadre de Bloc  pieces .DAT, PARTS.LST, LDCONFIG.LDR, plans .LDR .MPD
   C:\CARTOGRA   Cartographium  48 projets .QGS, couches .GJS, SOURCES.TXT
+                (CARTOGRA.PAK du CD-ROM d'installation, deplie par INSTALL)
+  C:\ASMDEV     Assembler Developer  30 exemples (11 processeurs)
 Lancee sans fichier (bureau ou invite), l'application se place dans son
 repertoire : sa boite Ouvrir montre tout de suite ses exemples. En ligne
 de commande (OPENVSP C172.VSP, VCCTL /B LAITIER.VCT, CEMGEMS /B CEMI.CGM,
@@ -6300,6 +6350,15 @@ perte) pendant l'appel, puis rechargee. Le code des expressions sans
 appel ne change pas. Essai dans OS2-Zero : A + F(5) donne 105 (35
 avec l'ancien compilateur).
 
+OS2PC : constante du nom d'une routine predefinie (corrige)
+-----------------------------------------------------------
+Une constante du programme qui portait le nom d'une routine predefinie
+d'OS2PC (Const ImageSize = 65535, ImageSize etant aussi une fonction de
+Graph) etait ignoree avec l'avertissement "symbole deja defini". OS9ASM
+ne reservait ainsi qu'un octet pour son code et ecrasait le tas du noyau
+("WRITE ERROR" sur C:). La constante remplace maintenant la routine
+predefinie. Seul OS9ASM etait touche parmi les sources du depot.
+
 Cadre de Bloc (CADBLOC.EXE ; source APPS\CADBLOC.PAS)
 -----------------------------------------------------
 
@@ -6366,8 +6425,14 @@ PNG, BMP. Identification, selection, mesure, table d'attributs,
 reprojection EPSG:4326 / EPSG:3857. Le rendu se fait dans un fil
 d'execution : le bureau ne fige pas. Les 48 cartes d'exemple (monde,
 continents, oceans, Canada, Quebec, metro de Montreal, rues de Laval...)
-sont dans C:\CARTOGRA (D:\CARTOGRA sur le CD) ; Projet -> Cartes
+sont dans C:\CARTOGRA (systeme installe) ; Projet -> Cartes
 d'exemple en donne la liste ; SOURCES.TXT donne leur origine.
+(Nouveau : les cartes ne sont plus sur le CD-ROM en direct. Elles sont
+dans CARTOGRA.PAK, sur le CD-ROM d'installation seulement, et INSTALL
+les deplie dans C:\CARTOGRA. Sur le CD-ROM en direct, Cartographium
+demarre sur une carte vide, la boite Ouvrir part du repertoire de
+travail et Projet -> Cartes d'exemple explique que les cartes sont
+installees avec OS2-Zero (CD-ROM d'installation) dans C:\CARTOGRA.)
 
 CARTPROC.EXE (Cartographium - traitements) est le moteur de traitement
 en mode console, compatible avec qgis_process 3.34 : 169 algorithmes
@@ -6382,3 +6447,50 @@ Cartographium le lancent et ajoutent les couches produites au projet.
            --DISTANCE=0.5 --OUTPUT=C:\TAMPON.GJS
   CARTPROC run ALGO - < PARAMS.JSN    (parametres en JSON)
   CARTPROC /?
+
+Assembleurs de DEV-COOLS (commandes de CMD.EXE, Developer Kit)
+---------------------------------------------------------------
+
+Onze assembleurs en ligne de commande, chacun un seul fichier Pascal a
+la racine du depot. Dix viennent du depot DEV-COOLS ; ASMARM est
+nouveau (DEV-COOLS n'avait pas d'assembleur ARM).
+
+  ML        80386 (Win32), compatible MASM 6 : executable PE32 console,
+            objet COFF (/c), listing (/Fl) ; ML 386HELLO.ASM puis 386HELLO
+  ASM68     Motorola 68000 : S-Record (.S68), listing
+  ASM8080   Intel 8080 : .BIN, .LIS, .DAT (exemples CP/M)
+  ASMZ80    Zilog Z80 : .BIN, .LIS, .DAT (exemples CP/M)
+  ASM6502   MOS 6502 : binaire (-B), listing
+  ASMZ8000  Zilog Z8000 (Z8002) : binaire, listing
+  OS9ASM    Motorola 6809, OS-9 de Microware (ancien ASM.PAS) : module
+            OS-9 (.obj), listing sur la sortie standard
+  ASM430    TI MSP430 : image de 2 Ko (F800h-FFFFh), listing
+  ASM89     Intel 8089 : binaire, listing
+  ASMPCODE  p-code UCSD Pascal : .COD
+  ASMARM    ARM 32 bits (ARMv4T, ARMv5TE) et Thumb, syntaxe GNU as ou
+            armasm : binaire, executable ELF32, listing ; ASMARM /TEST
+
+Les erreurs ont la forme FICHIER(ligne) : erreur : texte ; le code de
+retour est 0 (succes), 1 (erreurs d'assemblage) ou 2 (ligne de commande
+ou fichier). /? donne l'aide de chacun ; HELP et VIEW CMDREF les
+decrivent. Si la sortie ne peut pas etre ecrite (CD-ROM), elle va dans
+le repertoire courant, puis D:\, puis C:\. Trente exemples (Bonjour,
+Fibonacci, factorielles...) sont dans C:\ASMDEV, prefixes par le
+processeur (386, 68K, 85, Z80, 65, Z8K, 69, 430, 89, PC, ARM).
+
+OS9ASM ecrit maintenant son module sur C: (C:\ASMDEV\69HELLO.OBJ, 73
+octets) : le defaut venait d'OS2PC (voir plus haut).
+
+Assembler Developer (ASMDEV.EXE, dossier Developer Kit)
+-------------------------------------------------------
+Environnement de developpement des onze assembleurs de DEV-COOLS, aux
+menus d'OS/2 : fenetres multiples (MDI), coloration propre a chaque
+processeur. Le menu Assembleur choisit le processeur (coche) ; il est
+aussi trouve par une ligne "; ASMDEV: Z80" dans le source, par
+ASMDEV.INI, par le contenu ou par l'extension. F9 assemble sans bloquer
+le bureau, les erreurs vont dans la fenetre Messages. Ctrl+F9 execute
+le programme dans un simulateur integre (console, registres, memoire,
+pas a pas F7/F8, points d'arret F5) : Z80, 8080, 6502, 68000, ARM,
+MSP430, 6809/OS-9, Z8000, p-code, 8089 ; le 80386 (ML) s'execute dans
+une fenetre OS/2. Fichier -> Exemples ouvre les exemples de C:\ASMDEV.
+ASMDEV /TEST : 59 essais sur COM1.

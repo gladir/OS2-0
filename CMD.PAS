@@ -2944,12 +2944,21 @@ Procedure UnknownCommand;Forward;
 { Commandes externes (programmes en mode texte du CD) montrees par HELP
   quand leur fichier est present (repertoire C:\ ou celui de CMD.EXE) }
 Const
- NExtCmd=70;
+ NExtCmd=81;
  ExtCmdName:Array[1..NExtCmd]of String[8]=(
-  'APPEND','ARJ','ASSIGN','ATTRIB','BACKUP','BASH','CACHE','CHKDSK','CMD','COMMAND','COMP','CREATEDD','CSC','CURL','DEBUG','DISKCOMP','DISKCOPY','DISKPC','DOSKEY','EDLIN','EXE2BIN','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MAKEINI','MASM','MEM','MODE','MORE','MOVE','NET','NODE','NPM','NPX','OS2PC','PASCAL4','PATCH','PING','PYTHON3','REPLACE','RESTORE','SETVER','SHARE','SORT','SQLCMD','SUBST','SYS','TREE','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
+  'APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','CACHE','CHKDSK','CMD','COMMAND','COMP','CREATEDD','CSC','CURL','DEBUG','DISKCOMP','DISKCOPY','DISKPC','DOSKEY','EDLIN','EXE2BIN','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MAKEINI','MASM','MEM','ML','MODE','MORE','MOVE','NET','NODE','NPM','NPX','OS2PC','OS9ASM','PASCAL4','PATCH','PING','PYTHON3','REPLACE','RESTORE','SETVER','SHARE','SORT','SQLCMD','SUBST','SYS','TREE','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
  ExtCmdDesc:Array[1..NExtCmd]of String[80]=(
   'Ouvrir des fichiers de r'#130'pertoires indiqu'#130's comme s''ils '#130'taient ici',
   'Cr'#130'er, lire et extraire des archives ARJ',
+  'Assembleur du MSP430 de Texas Instruments',
+  'Assembleur du MOS 6502',
+  'Assembleur du Motorola 68000 (S-Record)',
+  'Assembleur de l''Intel 8080 (programmes CP/M)',
+  'Assembleur de l''Intel 8089',
+  'Assembleur ARM 32 bits et Thumb (BIN, ELF)',
+  'Assembleur du p-code UCSD Pascal',
+  'Assembleur du Zilog Z80 (programmes CP/M)',
+  'Assembleur du Zilog Z8000',
   'Rediriger une lettre d''unit'#130' vers une autre',
   'Afficher ou changer les attributs des fichiers',
   'Sauvegarder des fichiers sur disquettes ou disque dur',
@@ -2988,6 +2997,7 @@ Const
   'Recr'#130'er OS2.INI et OS2SYS.INI',
   'Macro assembleur 8086 (compatible MASM 5.x)',
   'Afficher l''utilisation de la m'#130'moire',
+  'Assembleur 80386 compatible MASM 6 (ex'#130'cutable PE32)',
   'R'#130'gler les p'#130'riph'#130'riques (COM, LPT, CON, '#130'cran)',
   'Afficher un '#130'cran '#133' la fois',
   'D'#130'placer des fichiers',
@@ -2996,6 +3006,7 @@ Const
   'G'#130'rer les paquets Node.js (compatible npm)',
   'Ex'#130'cuter une commande d''un paquet npm (compatible npx)',
   'Compilateur Pascal d''OS2-Zero',
+  'Assembleur du 6809 pour OS-9 (Microware)',
   'Pascal/4 : Pascal '#130'tendu aux instructions d''ABAP/4',
   'Appliquer des correctifs (octets) '#133' un fichier',
   #144'cho ICMP vers un h'#147'te',

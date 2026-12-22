@@ -87,8 +87,10 @@
      restent ceux de qgis_process (en anglais), car Cartographium et les
      scripts les reconnaissent.
    - Extension .GJS : le CD est en ISO 9660 niveau 1 (noms 8.3), les
-     couches GeoJSON des cartes (dossier \CARTOGRA du CD-ROM, C:\CARTOGRA
-     une fois installe) portent l'extension .GJS.
+     couches GeoJSON des cartes (C:\CARTOGRA une fois installe ; sur le
+     CD d'installation, elles sont emballees dans CARTOGRA.PAK, que
+     INSTALL deplie dans C:\CARTOGRA ; le CD en direct ne les a plus)
+     portent l'extension .GJS.
      Elle est lue et ecrite comme .GEOJSON et .JSON ; un fichier d'une
      extension inconnue qui commence par une accolade ouvrante est lu
      comme du GeoJSON.
@@ -19627,8 +19629,8 @@ Procedure ShowGeneralHelp;Begin
  WriteLn;
  WriteLn('Formats vectoriels : GeoJSON (.geojson, .json, .gjs), Shapefile, GeoPackage,');
  WriteLn('CSV, GML, KML et KMZ. Rasters : GeoTIFF et ESRI ASCII Grid (.asc).');
- WriteLn('Les cartes de Cartographium sont dans le dossier \CARTOGRA du CD-ROM');
- WriteLn('(C:\CARTOGRA une fois install'#130'). Une sortie demand'#130'e sur un disque');
+ WriteLn('Les cartes de Cartographium sont install'#130'es dans C:\CARTOGRA (CARTOGRA.PAK');
+ WriteLn('du CD-ROM d''installation). Une sortie demand'#130'e sur un disque');
  WriteLn('en lecture seule va dans le r'#130'pertoire courant ou dans C:\.');
  WriteLn;
  WriteLn('Exemples :');

@@ -1,0 +1,38 @@
+* 69HELLO.A69 - Bonjour : module OS-9 pour Motorola 6809
+*
+* Assemblage : OS9ASM 69HELLO.A69 O L S   (module 69HELLO.obj, listing
+*              avec la table des symboles sur la sortie standard)
+* Execution  : Assembler Developer, menu Executer (simulateur OS-9) :
+*              I$WritLn (OS9 $8C) ecrit la ligne pointee par X sur le
+*              chemin A (1 = sortie standard) ; F$Exit (OS9 $06) rend
+*              la main avec le code d'erreur dans B.
+
+         NAM    Hello
+         TTL    Bonjour depuis OS-9
+
+* Appels systeme et constantes d'OS-9 (normalement dans OS9Defs)
+F$Exit   EQU    $06
+I$WritLn EQU    $8C
+Prgrm    EQU    $10        type : programme
+Objct    EQU    $01        langage : code objet 6809
+ReEnt    EQU    $80        attribut : reentrant
+
+         MOD    LONGUEUR,NOM,Prgrm+Objct,ReEnt+1,DEBUT,256
+
+NOM      FCS    "Hello"     nom du module (dernier octet + $80)
+
+DEBUT    LEAX   MESSAGE,PCR adresse du message (code relogeable)
+         LDY    #MSGLEN     longueur maximale
+         LDA    #1          chemin 1 : sortie standard
+         OS9    I$WritLn
+         BCS    ERREUR
+         CLRB               code de retour 0
+ERREUR   OS9    F$Exit
+
+MESSAGE  FCC    "Bonjour depuis OS-9 et le 6809 !"
+         FCB    $0D         fin de ligne pour I$WritLn
+MSGLEN   EQU    *-MESSAGE
+
+         EMOD               CRC du module
+LONGUEUR EQU    *
+         END
