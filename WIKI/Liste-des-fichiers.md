@@ -775,6 +775,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>GAMENET.DLL : API cliente du Serveur de jeux pour les jeux (boîte « Jouer en ligne », connexion par mot de passe, clef ou en invité, salons, envoi et réception des paquets de jeu sans jamais bloquer la minuterie du jeu, résultats, classement, envoi des statistiques de GAMERS.DLL). Facultative : sans elle, les jeux se jouent seuls comme avant.</td>
 		</tr>
 		<tr>
+			<td><b>DLL/W32GUI.PAS</b></td>
+			<td>W32GUI.DLL (nouveau) : les fonctions graphiques de Win32 (RegisterClassA, CreateWindowExA, GetDC, MoveToEx, LineTo, Rectangle, Ellipse, Arc, Pie, FloodFill, TextOutA, PeekMessageA...) dont a besoin le runtime d'OS2PC pour les unités <b>Graph</b>, <b>Graph3</b>, <b>MSGraph</b> et WinGraph : une fenêtre de Presentation Manager de 640 x 480 en 16 couleurs, dessinée dans une image en mémoire recopiée par GpiDrawBits, avec son clavier pour ReadKey. Voir <a href="Bibliothèques-du-système#bibliothèque-w32guidll">Bibliothèques du système</a>.</td>
+		</tr>
+		<tr>
 			<td><b>DLL/DBCSJPN.PAS</b></td>
 			<td>DBCSJPN.DLL (nouveau) : police à double octet du japonais, page de codes 932 (Shift-JIS, JIS X 0208) : 6 962 glyphes de 16 x 16 et les katakana à demi-chasse, de GNU Unifont (OFL 1.1), chargée par PMWIN et PMGPI (voir <a href="Presentation-Manager#caractères-à-double-octet-japonais-chinois-coréen-nouveau">Caractères à double octet</a>). Écrite par TOOLS/MKDBCS.PY.</td>
 		</tr>

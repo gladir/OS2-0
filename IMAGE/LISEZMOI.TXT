@@ -6505,6 +6505,22 @@ ne reservait ainsi qu'un octet pour son code et ecrasait le tas du noyau
 ("WRITE ERROR" sur C:). La constante remplace maintenant la routine
 predefinie. Seul OS9ASM etait touche parmi les sources du depot.
 
+OS2PC : SANE, Exit(Valeur), {$H+}, NewStr, Graph (corrige)
+-----------------------------------------------------------
+L'unite SANE rend des resultats justes (calcul par le coprocesseur
+x87). Exit(Valeur) rend la valeur. Une routine se passe en parametre
+d'un type procedural. {$H+} fait de String une AnsiString. NewStr
+(Objects) fonctionne et PString est predefini.
+
+Les unites Graph, Graph3 et MSGraph fonctionnent : le programme ouvre
+une fenetre de Presentation Manager de 640 x 480 en 16 couleurs
+("NOM.EXE - Graph"), ReadKey y lit le clavier et CloseGraph (ou
+TextMode pour Graph3) la ferme. Les fonctions graphiques sont dans la
+nouvelle bibliotheque W32GUI.DLL (source DLL\W32GUI.PAS). Corriges au
+passage : GetPixel, Arc, PieSlice, Sector, FloodFill et OutText de
+Graph ; GraphColorMode, GraphMode, HiRes et HiResColor de Graph3 ;
+_OutText, _SetTextPosition et _SetTextColor de MSGraph.
+
 Cadre de Bloc (CADBLOC.EXE ; source APPS\CADBLOC.PAS)
 -----------------------------------------------------
 

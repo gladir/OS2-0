@@ -311,7 +311,7 @@ OS2PC -DDEBUG PROG.PAS
 :li.:hp2.Toute String occupe 256 octets:ehp2., m&ec.me String[10].
 :li.Une constante cha&ic.ne de plus de 255 caract&eg.res n'est pas signal&ea.e mais ab&ic.me les donn&ea.es &colon. d&ea.coupez.
 :li.Une fonction qui rend une String doit affecter son r&ea.sultat &ag. la fin (les cha&ic.nes temporaires sont r&ea.utilis&ea.es).
-:li.{$H+} ne fait pas de String une AnsiString (String reste la cha&ic.ne courte) &colon. d&ea.clarez AnsiString pour une cha&ic.ne de plus de 255 caract&eg.res.
+:li.Sans {$H+}, String est la cha&ic.ne courte (255 caract&eg.res au plus) &colon. d&ea.clarez AnsiString, ou mettez {$H+}, pour une cha&ic.ne plus longue.
 :eul.
 :p.:hp7.Identificateurs:ehp7.
 :ul compact.
@@ -324,12 +324,14 @@ OS2PC -DDEBUG PROG.PAS
 :li.Les :hp2.m&ea.thodes d'objets et de classes:ehp2. (Procedure TObj.Methode) &colon. utilisez des Record et des proc&ea.dures.
 :li.La :hp2.surcharge:ehp2. (Overload) &colon. deux routines ne peuvent pas avoir le m&ec.me nom.
 :li.Les :hp2.unit&ea.s &ea.crites par l'utilisateur:ehp2. &colon. un programme = un fichier.
-:li.L'unit&ea. :hp2.Graph:ehp2. (et Graph3, MSGraph) &colon. compile, mais s'arr&ec.te sous OS2-Zero (SYS1804) ; dessinez avec GPI.
-:li.Les variables Input et Output (sauf comme premier param&eg.tre de Write/Read), Lst (unit&ea. Printer), ExitCode, ExitProc, les types TextRec, FileRec, TObject, PString, TSearchRec, la fonction IntToStr (utilisez Str).
+:li.Les variables Input et Output (sauf comme premier param&eg.tre de Write/Read), Lst (unit&ea. Printer), ExitCode, ExitProc, les types TextRec, FileRec, TObject, TSearchRec, la fonction IntToStr (utilisez Str).
 :li.La forme On E &colon. Classe Do des exceptions.
-:li.Exit(Valeur) &colon. accept&ea., mais la valeur n'est pas rendue (la fonction rend 0) ; affectez le r&ea.sultat puis Exit.
-:li.Passer une routine en param&eg.tre d'un type proc&ea.dural (Table(MaFonction)) &colon. Runtime error 216 &ag. l'ex&ea.cution ; une variable proc&ea.durale fonctionne.
-:li.Les unit&ea.s Objects (NewStr) et SANE &colon. accept&ea.es, mais non fonctionnelles.
+:li.L'unit&ea. Objects &colon. seules NewStr, DisposeStr et le type PString fonctionnent (pas de m&ea.thodes d'objets, donc ni TObject ni TCollection).
+:eul.
+:p.:hp7.Corrig&ea.:ehp7.
+:ul compact.
+:li.:hp2.Exit(Valeur):ehp2. rend la valeur ; une routine se passe en param&eg.tre d'un type proc&ea.dural ; {$H+} fait de String une AnsiString ; NewStr fonctionne et PString est pr&ea.d&ea.fini ; SANE calcule juste (coprocesseur x87).
+:li.Les unit&ea.s :hp2.Graph:ehp2., Graph3 et MSGraph ouvrent une fen&ec.tre de Presentation Manager de 640 x 480 en 16 couleurs (biblioth&eg.que W32GUI.DLL) ; pour une vraie application, dessinez avec GPI.
 :eul.
 :p.:hp7.M&ea.moire:ehp7.
 :ul compact.
@@ -346,7 +348,7 @@ OS2PC -DDEBUG PROG.PAS
 :dt.(par d&ea.faut)
 :dd.Turbo Pascal 7 &colon. Integer = 16 bits, String = cha&ic.ne courte, @P donne l'adresse de la routine P.
 :dt.{$MODE OBJFPC}
-:dd.Free Pascal objet &colon. Integer = 32 bits ; Try, Except, Finally, Raise deviennent des mots r&ea.serv&ea.s ; commentaires { } imbriqu&ea.s. {$H+} est accept&ea., mais String reste la cha&ic.ne courte &colon. d&ea.clarez AnsiString pour les cha&ic.nes longues.
+:dd.Free Pascal objet &colon. Integer = 32 bits ; Try, Except, Finally, Raise deviennent des mots r&ea.serv&ea.s ; commentaires { } imbriqu&ea.s. {$H+} fait de String une AnsiString (cha&ic.ne longue).
 :dt.{$MODE DELPHI}
 :dd.comme OBJFPC pour Integer et les exceptions.
 :dt.{$MODE FPC}
@@ -2018,7 +2020,7 @@ Procedure Dessiner; Virtual;
 :li.:link reftype=hd refid=U_SANE.SANE:elink.
 :li.:link reftype=hd refid=U_TRANSCEND.Transcend:elink.
 :eul.
-:p.Les unit&ea.s utilisables dans un programme OS2-Zero sont :hp2.System, Crt, Dos, Strings et Printer:ehp2. ; Overlay, WinDos et Turbo3 sont accept&ea.es pour compiler d'anciens sources (sans routines utiles) ; Objects, Graph, Graph3 et MSGraph se compilent mais ne fonctionnent pas sous OS2-Zero ; SANE et TRANSCEND sont celles du mode Apple Pascal (SANE rend des r&ea.sultats faux).
+:p.Les unit&ea.s utilisables dans un programme OS2-Zero sont :hp2.System, Crt, Dos, Strings et Printer:ehp2. ; Overlay, WinDos et Turbo3 sont accept&ea.es pour compiler d'anciens sources (sans routines utiles) ; Graph, Graph3 et MSGraph ouvrent une fen&ec.tre graphique de Presentation Manager (W32GUI.DLL) ; d'Objects, seules NewStr et DisposeStr sont utiles ; SANE et TRANSCEND viennent d'Apple Pascal (SANE calcule au coprocesseur x87).
 :p.Un programme ne peut pas utiliser une unit&ea. &ea.crite par vous &colon. voir :link reftype=hd refid=I_STRUCTURE_D_UNE_UNIT_.Structure d'une unit&ea.:elink..
 :h2 res=1098 id=U_SYSTEM.Unit&ea. System
 :i1.System
@@ -2636,7 +2638,7 @@ Procedure Exit;
 :p.:hp7.Description:ehp7.
 :p.Quitte tout de suite la proc&ea.dure ou la fonction en cours (le programme si elle est appel&ea.e dans le corps principal). Dans une fonction, affectez d'abord le r&ea.sultat (au nom de la fonction ou &ag. Result), puis appelez Exit.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.OS2PC accepte la forme Exit(Valeur) de Free Pascal, mais :hp2.la valeur n'est pas rendue:ehp2. (la fonction rend 0 &colon. v&ea.rifi&ea. sous OS2-Zero). &Ea.crivez Cherche &colon.= I; Exit; ou Result &colon.= I; Exit;.
+:p.OS2PC accepte la forme :hp2.Exit(Valeur):ehp2. de Free Pascal et de Delphi &colon. elle affecte la valeur au r&ea.sultat de la fonction puis sort (Exit(I) &ea.quivaut &ag. Cherche &colon.= I; Exit;). V&ea.rifi&ea. sous OS2-Zero.
 :p.:hp7.Exemple:ehp7.
 :xmp.
 Function Cherche(X &colon. LongInt) &colon. LongInt;
@@ -5821,14 +5823,14 @@ Procedure OvrSetRetry(Taille &colon. LongInt);
 :h2 res=1288 id=U_OBJECTS.Unit&ea. Objects
 :i1.Objects
 :i1.Unit&ea. Objects
-:p.L'unit&ea. :hp2.Objects:ehp2. de Turbo Vision (TObject, TCollection, TStream...). La cible OS/2 d'OS2PC ne prend pas en charge les m&ea.thodes d'objets &colon. les types TObject, TCollection, PString ne sont pas pr&ea.d&ea.finis. :link reftype=hd refid=R_NEWSTR.NewStr:elink., :link reftype=hd refid=R_DISPOSESTR.DisposeStr:elink. et :link reftype=hd refid=R_REGISTERTYPE.RegisterType:elink. sont accept&ea.es, mais NewStr s'arr&ec.te &ag. l'ex&ea.cution (Runtime error 216) &colon. l'unit&ea. Objects n'est pas utilisable sous OS2-Zero.
+:p.L'unit&ea. :hp2.Objects:ehp2. de Turbo Vision (TObject, TCollection, TStream...). La cible OS/2 d'OS2PC ne prend pas en charge les m&ea.thodes d'objets &colon. les types TObject et TCollection ne sont pas pr&ea.d&ea.finis. Le type PString (^String) l'est, et :link reftype=hd refid=R_NEWSTR.NewStr:elink. et :link reftype=hd refid=R_DISPOSESTR.DisposeStr:elink. fonctionnent ; :link reftype=hd refid=R_REGISTERTYPE.RegisterType:elink. est accept&ea.e sans effet.
 :p.OS2PC conna&ic.t aussi les noms internes TObject_Init, TObject_Done, TObject_Free, TStream_Get, TStream_GetPos, TStream_GetSize, TStream_Read, TStream_Write, TStream_Seek, TStream_Reset, TStream_Flush, TStream_Truncate, TDosStream_Init, TDosStream_Done, TBufStream_Init, TBufStream_Done, TBufStream_Flush, TCollection_Init, TCollection_Done, TCollection_Insert, TCollection_Delete, TCollection_At, TCollection_Count et TCollection_IndexOf &colon. ce sont les points d'entr&ea.e du runtime pr&ea.vus pour les m&ea.thodes de Turbo Vision ; sans m&ea.thodes d'objets, ils ne s'emploient pas dans un programme.
 :p.:hp7.Proc&ea.dures et fonctions (3):ehp7.
 :p.:link reftype=hd refid=R_DISPOSESTR.DisposeStr:elink., :link reftype=hd refid=R_NEWSTR.NewStr:elink., :link reftype=hd refid=R_REGISTERTYPE.RegisterType:elink..
 :h3 res=1289 id=R_DISPOSESTR.DisposeStr
 :i1.DisposeStr
 :p.:hp2.DisposeStr:ehp2. (proc&ea.dure de l'unit&ea. Objects)
-:p.:hp8.Comme NewStr &colon. non fonctionnel sous OS2-Zero.:ehp8.
+:p.:hp8.Fonctionne sous OS2-Zero &colon. lib&eg.re la copie faite par NewStr (Nil est accept&ea.).:ehp8.
 :p.:hp7.Syntaxe:ehp7.
 :xmp.
 Procedure DisposeStr(P &colon. PString);
@@ -5845,7 +5847,7 @@ Procedure DisposeStr(P &colon. PString);
 :h3 res=1290 id=R_NEWSTR.NewStr
 :i1.NewStr
 :p.:hp2.NewStr:ehp2. (fonction de l'unit&ea. Objects)
-:p.:hp8.Accept&ea. par OS2PC mais non fonctionnel sous OS2-Zero &colon. l'appel s'arr&ec.te (Runtime error 216, v&ea.rifi&ea.). Allouez la copie vous-m&ec.me avec GetMem et Move (voir l'exemple).:ehp8.
+:p.:hp8.Fonctionne sous OS2-Zero (corrig&ea. &colon. l'appel s'arr&ec.tait autrefois par l'erreur 216). L'exemple montre aussi comment faire la copie soi-m&ec.me avec GetMem et Move.:ehp8.
 :p.:hp7.Syntaxe:ehp7.
 :xmp.
 Function NewStr(S &colon. String) &colon. PString;
@@ -5897,7 +5899,7 @@ Procedure RegisterType(Var S &colon. TStreamRec);
 :i1.Graph
 :i1.Unit&ea. Graph
 :p.L'unit&ea. :hp2.Graph:ehp2. (BGI) de Turbo Pascal &colon. graphisme en mode VGA (lignes, cercles, remplissage, texte).
-:p.:hp2.Elle n'est pas utilisable sous OS2-Zero:ehp2. &colon. un programme qui l'utilise se compile, mais s'arr&ec.te au chargement (&laquo. SYS1804 &colon. La fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph d'OS2PC repose sur des fonctions graphiques de Windows. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink. et :link reftype=hd refid=A_PMGPI.Fonctions Gpi* de PMGPI.DLL:elink..
+:p.:hp2.Sous OS2-Zero:ehp2., InitGraph ouvre une fen&ec.tre de Presentation Manager de 640 x 480 points en 16 couleurs (palette EGA), titr&ea.e &laquo. NOM.EXE - Graph &raquo.. Les fonctions graphiques viennent de la biblioth&eg.que W32GUI.DLL, qu'OS2PC importe d&eg.s qu'un programme utilise Graph. ReadKey et KeyPressed (Crt) lisent le clavier de cette fen&ec.tre ; CloseGraph la ferme et le programme continue dans sa console. Pour une vraie application, &ea.crivez plut&oc.t un programme Presentation Manager et dessinez avec GPI &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink. et :link reftype=hd refid=A_PMGPI.Fonctions Gpi* de PMGPI.DLL:elink..
 :p.Les pages qui suivent d&ea.crivent les routines reconnues par OS2PC (pour comprendre et porter d'anciens sources). Constantes &colon. :link reftype=hd refid=C_CONSTANTES_DE_GRAPH.Constantes de Graph:elink.. Les types ViewPortType, FillSettingsType, LineSettingsType, TextSettingsType, PaletteType, ArcCoordsType et FillPatternType ne sont pas pr&ea.d&ea.finis.
 :p.:hp7.Proc&ea.dures et fonctions (79):ehp7.
 :p.:link reftype=hd refid=R_ARC.Arc:elink., :link reftype=hd refid=R_BAR.Bar:elink., :link reftype=hd refid=R_BAR3D.Bar3D:elink., :link reftype=hd refid=R_CIRCLE.Circle:elink., :link reftype=hd refid=R_CLEARDEVICE.ClearDevice:elink., :link reftype=hd refid=R_CLEARVIEWPORT.ClearViewPort:elink., :link reftype=hd refid=R_CLOSEGRAPH.CloseGraph:elink., :link reftype=hd refid=R_DETECTGRAPH.DetectGraph:elink., :link reftype=hd refid=R_DRAWPOLY.DrawPoly:elink., :link reftype=hd refid=R_ELLIPSE.Ellipse:elink., :link reftype=hd refid=R_FILLELLIPSE.FillEllipse:elink., :link reftype=hd refid=R_FILLPOLY.FillPoly:elink., :link reftype=hd refid=R_FLOODFILL.FloodFill:elink., :link reftype=hd refid=R_GETARCCOORDS.GetArcCoords:elink., :link reftype=hd refid=R_GETASPECTRATIO.GetAspectRatio:elink., :link reftype=hd refid=R_GETBKCOLOR.GetBkColor:elink., :link reftype=hd refid=R_GETCOLOR.GetColor:elink., :link reftype=hd refid=R_GETDEFAULTPALETTE.GetDefaultPalette:elink., :link reftype=hd refid=R_GETDRIVERNAME.GetDriverName:elink., :link reftype=hd refid=R_GETFILLPATTERN.GetFillPattern:elink., :link reftype=hd refid=R_GETFILLSETTINGS.GetFillSettings:elink., :link reftype=hd refid=R_GETGRAPHMODE.GetGraphMode:elink., :link reftype=hd refid=R_GETIMAGE.GetImage:elink., :link reftype=hd refid=R_GETLINESETTINGS.GetLineSettings:elink., :link reftype=hd refid=R_GETMAXCOLOR.GetMaxColor:elink., :link reftype=hd refid=R_GETMAXMODE.GetMaxMode:elink., :link reftype=hd refid=R_GETMAXX.GetMaxX:elink., :link reftype=hd refid=R_GETMAXY.GetMaxY:elink., :link reftype=hd refid=R_GETMODENAME.GetModeName:elink., :link reftype=hd refid=R_GETMODERANGE.GetModeRange:elink., :link reftype=hd refid=R_GETPALETTE.GetPalette:elink., :link reftype=hd refid=R_GETPALETTESIZE.GetPaletteSize:elink., :link reftype=hd refid=R_GETPIXEL.GetPixel:elink., :link reftype=hd refid=R_GETTEXTSETTINGS.GetTextSettings:elink., :link reftype=hd refid=R_GETVIEWSETTINGS.GetViewSettings:elink., :link reftype=hd refid=R_GETX.GetX:elink., :link reftype=hd refid=R_GETY.GetY:elink., :link reftype=hd refid=R_GRAPHDEFAULTS.GraphDefaults:elink., :link reftype=hd refid=R_GRAPHERRORMSG.GraphErrorMsg:elink., :link reftype=hd refid=R_GRAPHRESULT.GraphResult:elink., :link reftype=hd refid=R_IMAGESIZE.ImageSize:elink., :link reftype=hd refid=R_INITGRAPH.InitGraph:elink., :link reftype=hd refid=R_INSTALLUSERDRIVER.InstallUserDriver:elink., :link reftype=hd refid=R_INSTALLUSERFONT.InstallUserFont:elink., :link reftype=hd refid=R_LINE.Line:elink., :link reftype=hd refid=R_LINEREL.LineRel:elink., :link reftype=hd refid=R_LINETO.LineTo:elink., :link reftype=hd refid=R_MOVEREL.MoveRel:elink., :link reftype=hd refid=R_MOVETO.MoveTo:elink., :link reftype=hd refid=R_OUTTEXT.OutText:elink., :link reftype=hd refid=R_OUTTEXTXY.OutTextXY:elink., :link reftype=hd refid=R_PIESLICE.PieSlice:elink., :link reftype=hd refid=R_PUTIMAGE.PutImage:elink., :link reftype=hd refid=R_PUTPIXEL.PutPixel:elink., :link reftype=hd refid=R_RECTANGLE.Rectangle:elink., :link reftype=hd refid=R_REGISTERBGIDRIVER.RegisterBGIDriver:elink., :link reftype=hd refid=R_REGISTERBGIFONT.RegisterBGIFont:elink., :link reftype=hd refid=R_RESTORECRTMODE.RestoreCrtMode:elink., :link reftype=hd refid=R_SECTOR.Sector:elink., :link reftype=hd refid=R_SETACTIVEPAGE.SetActivePage:elink., :link reftype=hd refid=R_SETALLPALETTE.SetAllPalette:elink., :link reftype=hd refid=R_SETASPECTRATIO.SetAspectRatio:elink., :link reftype=hd refid=R_SETBKCOLOR.SetBkColor:elink., :link reftype=hd refid=R_SETCOLOR.SetColor:elink., :link reftype=hd refid=R_SETFILLPATTERN.SetFillPattern:elink., :link reftype=hd refid=R_SETFILLSTYLE.SetFillStyle:elink., :link reftype=hd refid=R_SETGRAPHBUFSIZE.SetGraphBufSize:elink., :link reftype=hd refid=R_SETGRAPHMODE.SetGraphMode:elink., :link reftype=hd refid=R_SETLINESTYLE.SetLineStyle:elink., :link reftype=hd refid=R_SETPALETTE.SetPalette:elink., :link reftype=hd refid=R_SETRGBPALETTE.SetRGBPalette:elink., :link reftype=hd refid=R_SETTEXTJUSTIFY.SetTextJustify:elink., :link reftype=hd refid=R_SETTEXTSTYLE.SetTextStyle:elink., :link reftype=hd refid=R_SETUSERCHARSIZE.SetUserCharSize:elink., :link reftype=hd refid=R_SETVIEWPORT.SetViewPort:elink., :link reftype=hd refid=R_SETVISUALPAGE.SetVisualPage:elink., :link reftype=hd refid=R_SETWRITEMODE.SetWriteMode:elink., :link reftype=hd refid=R_TEXTHEIGHT.TextHeight:elink., :link reftype=hd refid=R_TEXTWIDTH.TextWidth:elink..
@@ -5911,7 +5913,7 @@ Procedure Arc(X, Y &colon. Integer; AngleDebut, AngleFin, Rayon &colon. Word);
 :p.:hp7.Description:ehp7.
 :p.Trace un arc de cercle (angles en degr&ea.s, sens trigonom&ea.trique).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_CIRCLE.Circle:elink., :link reftype=hd refid=R_GETARCCOORDS.GetArcCoords:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1294 id=R_BAR.Bar
@@ -5924,7 +5926,7 @@ Procedure Bar(X1, Y1, X2, Y2 &colon. Integer);
 :p.:hp7.Description:ehp7.
 :p.Remplit un rectangle avec le motif et la couleur de remplissage courants (sans contour).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_BAR3D.Bar3D:elink., :link reftype=hd refid=R_SETFILLSTYLE.SetFillStyle:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1295 id=R_BAR3D.Bar3D
@@ -5937,7 +5939,7 @@ Procedure Bar3D(X1, Y1, X2, Y2 &colon. Integer; Profondeur &colon. Word; Dessus 
 :p.:hp7.Description:ehp7.
 :p.Trace une barre en relief (histogrammes).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_BAR.Bar:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1296 id=R_CIRCLE.Circle
@@ -5950,7 +5952,7 @@ Procedure Circle(X, Y &colon. Integer; Rayon &colon. Word);
 :p.:hp7.Description:ehp7.
 :p.Trace un cercle.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_ELLIPSE.Ellipse:elink., :link reftype=hd refid=R_ARC.Arc:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1297 id=R_CLEARDEVICE.ClearDevice
@@ -5963,7 +5965,7 @@ Procedure ClearDevice;
 :p.:hp7.Description:ehp7.
 :p.Efface tout l'&ea.cran graphique.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_CLEARVIEWPORT.ClearViewPort:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1298 id=R_CLEARVIEWPORT.ClearViewPort
@@ -5976,7 +5978,7 @@ Procedure ClearViewPort;
 :p.:hp7.Description:ehp7.
 :p.Efface la fen&ec.tre graphique courante.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_SETVIEWPORT.SetViewPort:elink., :link reftype=hd refid=R_CLEARDEVICE.ClearDevice:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1299 id=R_CLOSEGRAPH.CloseGraph
@@ -5989,7 +5991,7 @@ Procedure CloseGraph;
 :p.:hp7.Description:ehp7.
 :p.Ferme le mode graphique et revient au mode texte.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_INITGRAPH.InitGraph:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1300 id=R_DETECTGRAPH.DetectGraph
@@ -6002,7 +6004,7 @@ Procedure DetectGraph(Var Pilote, Mode &colon. Integer);
 :p.:hp7.Description:ehp7.
 :p.D&ea.tecte la carte graphique et le meilleur mode.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_INITGRAPH.InitGraph:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1301 id=R_DRAWPOLY.DrawPoly
@@ -6015,7 +6017,7 @@ Procedure DrawPoly(N &colon. Word; Var Points);
 :p.:hp7.Description:ehp7.
 :p.Trace le contour d'un polygone de N sommets (tableau de couples X, Y).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_FILLPOLY.FillPoly:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1302 id=R_ELLIPSE.Ellipse
@@ -6028,7 +6030,7 @@ Procedure Ellipse(X, Y &colon. Integer; AngleDebut, AngleFin &colon. Word; Rayon
 :p.:hp7.Description:ehp7.
 :p.Trace un arc d'ellipse.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_FILLELLIPSE.FillEllipse:elink., :link reftype=hd refid=R_CIRCLE.Circle:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1303 id=R_FILLELLIPSE.FillEllipse
@@ -6041,7 +6043,7 @@ Procedure FillEllipse(X, Y &colon. Integer; RayonX, RayonY &colon. Word);
 :p.:hp7.Description:ehp7.
 :p.Trace une ellipse pleine.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_ELLIPSE.Ellipse:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1304 id=R_FILLPOLY.FillPoly
@@ -6054,7 +6056,7 @@ Procedure FillPoly(N &colon. Word; Var Points);
 :p.:hp7.Description:ehp7.
 :p.Trace un polygone plein.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_DRAWPOLY.DrawPoly:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1305 id=R_FLOODFILL.FloodFill
@@ -6067,7 +6069,7 @@ Procedure FloodFill(X, Y &colon. Integer; Bordure &colon. Word);
 :p.:hp7.Description:ehp7.
 :p.Remplit la zone qui contient (X, Y), limit&ea.e par la couleur Bordure.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_SETFILLSTYLE.SetFillStyle:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1306 id=R_GETARCCOORDS.GetArcCoords
@@ -6080,7 +6082,7 @@ Procedure GetArcCoords(Var Info &colon. ArcCoordsType);
 :p.:hp7.Description:ehp7.
 :p.Lit le centre et les extr&ea.mit&ea.s du dernier arc trac&ea..
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_ARC.Arc:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1307 id=R_GETASPECTRATIO.GetAspectRatio
@@ -6093,7 +6095,7 @@ Procedure GetAspectRatio(Var XAsp, YAsp &colon. Word);
 :p.:hp7.Description:ehp7.
 :p.Lit le rapport d'aspect de l'&ea.cran.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_SETASPECTRATIO.SetAspectRatio:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1308 id=R_GETBKCOLOR.GetBkColor
@@ -6106,7 +6108,7 @@ Function GetBkColor &colon. Word;
 :p.:hp7.Description:ehp7.
 :p.Rend la couleur du fond.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_SETBKCOLOR.SetBkColor:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1309 id=R_GETCOLOR.GetColor
@@ -6119,7 +6121,7 @@ Function GetColor &colon. Word;
 :p.:hp7.Description:ehp7.
 :p.Rend la couleur du trait.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_SETCOLOR.SetColor:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1310 id=R_GETDEFAULTPALETTE.GetDefaultPalette
@@ -6132,7 +6134,7 @@ Procedure GetDefaultPalette(Var Palette &colon. PaletteType);
 :p.:hp7.Description:ehp7.
 :p.Lit la palette par d&ea.faut du pilote.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_GETPALETTE.GetPalette:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1311 id=R_GETDRIVERNAME.GetDriverName
@@ -6145,7 +6147,7 @@ Function GetDriverName &colon. String;
 :p.:hp7.Description:ehp7.
 :p.Rend le nom du pilote graphique courant.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_GETMODENAME.GetModeName:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1312 id=R_GETFILLPATTERN.GetFillPattern
@@ -6158,7 +6160,7 @@ Procedure GetFillPattern(Var Motif &colon. FillPatternType);
 :p.:hp7.Description:ehp7.
 :p.Lit le motif de remplissage d&ea.fini par l'utilisateur.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_SETFILLPATTERN.SetFillPattern:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1313 id=R_GETFILLSETTINGS.GetFillSettings
@@ -6171,7 +6173,7 @@ Procedure GetFillSettings(Var Info &colon. FillSettingsType);
 :p.:hp7.Description:ehp7.
 :p.Lit le motif et la couleur de remplissage.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_SETFILLSTYLE.SetFillStyle:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1314 id=R_GETGRAPHMODE.GetGraphMode
@@ -6184,7 +6186,7 @@ Function GetGraphMode &colon. Integer;
 :p.:hp7.Description:ehp7.
 :p.Rend le mode graphique courant.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_SETGRAPHMODE.SetGraphMode:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1315 id=R_GETIMAGE.GetImage
@@ -6197,7 +6199,7 @@ Procedure GetImage(X1, Y1, X2, Y2 &colon. Integer; Var Tampon);
 :p.:hp7.Description:ehp7.
 :p.Copie un rectangle de l'&ea.cran dans un tampon.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_PUTIMAGE.PutImage:elink., :link reftype=hd refid=R_IMAGESIZE.ImageSize:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1316 id=R_GETLINESETTINGS.GetLineSettings
@@ -6210,7 +6212,7 @@ Procedure GetLineSettings(Var Info &colon. LineSettingsType);
 :p.:hp7.Description:ehp7.
 :p.Lit le style du trait.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_SETLINESTYLE.SetLineStyle:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1317 id=R_GETMAXCOLOR.GetMaxColor
@@ -6223,7 +6225,7 @@ Function GetMaxColor &colon. Word;
 :p.:hp7.Description:ehp7.
 :p.Rend le plus grand num&ea.ro de couleur (15 en 16 couleurs).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_SETCOLOR.SetColor:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1318 id=R_GETMAXMODE.GetMaxMode
@@ -6236,7 +6238,7 @@ Function GetMaxMode &colon. Integer;
 :p.:hp7.Description:ehp7.
 :p.Rend le plus grand num&ea.ro de mode du pilote.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_GETMODERANGE.GetModeRange:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1319 id=R_GETMAXX.GetMaxX
@@ -6249,7 +6251,7 @@ Function GetMaxX &colon. Integer;
 :p.:hp7.Description:ehp7.
 :p.Rend la plus grande abscisse de l'&ea.cran graphique (639 en VGA).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_GETMAXY.GetMaxY:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1320 id=R_GETMAXY.GetMaxY
@@ -6262,7 +6264,7 @@ Function GetMaxY &colon. Integer;
 :p.:hp7.Description:ehp7.
 :p.Rend la plus grande ordonn&ea.e de l'&ea.cran graphique (479 en VGA).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_GETMAXX.GetMaxX:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1321 id=R_GETMODENAME.GetModeName
@@ -6275,7 +6277,7 @@ Function GetModeName(Mode &colon. Integer) &colon. String;
 :p.:hp7.Description:ehp7.
 :p.Rend le nom d'un mode graphique.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_GETMAXMODE.GetMaxMode:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1322 id=R_GETMODERANGE.GetModeRange
@@ -6288,7 +6290,7 @@ Procedure GetModeRange(Pilote &colon. Integer; Var Bas, Haut &colon. Integer);
 :p.:hp7.Description:ehp7.
 :p.Rend les modes extr&ec.mes d'un pilote.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_GETMAXMODE.GetMaxMode:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1323 id=R_GETPALETTE.GetPalette
@@ -6301,7 +6303,7 @@ Procedure GetPalette(Var Palette &colon. PaletteType);
 :p.:hp7.Description:ehp7.
 :p.Lit la palette courante.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_SETPALETTE.SetPalette:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1324 id=R_GETPALETTESIZE.GetPaletteSize
@@ -6314,7 +6316,7 @@ Function GetPaletteSize &colon. Integer;
 :p.:hp7.Description:ehp7.
 :p.Rend le nombre d'entr&ea.es de la palette.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_GETPALETTE.GetPalette:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1325 id=R_GETPIXEL.GetPixel
@@ -6327,7 +6329,7 @@ Function GetPixel(X, Y &colon. Integer) &colon. Word;
 :p.:hp7.Description:ehp7.
 :p.Rend la couleur du point (X, Y).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_PUTPIXEL.PutPixel:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1326 id=R_GETTEXTSETTINGS.GetTextSettings
@@ -6340,7 +6342,7 @@ Procedure GetTextSettings(Var Info &colon. TextSettingsType);
 :p.:hp7.Description:ehp7.
 :p.Lit la police, la direction, la taille et le cadrage du texte.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_SETTEXTSTYLE.SetTextStyle:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1327 id=R_GETVIEWSETTINGS.GetViewSettings
@@ -6353,7 +6355,7 @@ Procedure GetViewSettings(Var Info &colon. ViewPortType);
 :p.:hp7.Description:ehp7.
 :p.Lit la fen&ec.tre graphique courante.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_SETVIEWPORT.SetViewPort:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1328 id=R_GETX.GetX
@@ -6366,7 +6368,7 @@ Function GetX &colon. Integer;
 :p.:hp7.Description:ehp7.
 :p.Rend l'abscisse de la position courante.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_GETY.GetY:elink., :link reftype=hd refid=R_MOVETO.MoveTo:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1329 id=R_GETY.GetY
@@ -6379,7 +6381,7 @@ Function GetY &colon. Integer;
 :p.:hp7.Description:ehp7.
 :p.Rend l'ordonn&ea.e de la position courante.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_GETX.GetX:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1330 id=R_GRAPHDEFAULTS.GraphDefaults
@@ -6392,7 +6394,7 @@ Procedure GraphDefaults;
 :p.:hp7.Description:ehp7.
 :p.Remet les r&ea.glages graphiques par d&ea.faut (couleurs, styles, fen&ec.tre).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_INITGRAPH.InitGraph:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1331 id=R_GRAPHERRORMSG.GraphErrorMsg
@@ -6405,7 +6407,7 @@ Function GraphErrorMsg(Code &colon. Integer) &colon. String;
 :p.:hp7.Description:ehp7.
 :p.Rend le texte d'un code d'erreur de GraphResult.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_GRAPHRESULT.GraphResult:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1332 id=R_GRAPHRESULT.GraphResult
@@ -6418,7 +6420,7 @@ Function GraphResult &colon. Integer;
 :p.:hp7.Description:ehp7.
 :p.Rend le code de la derni&eg.re op&ea.ration graphique (grOk = 0, grNotDetected, grFileNotFound...) et le remet &ag. 0.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_GRAPHERRORMSG.GraphErrorMsg:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1333 id=R_IMAGESIZE.ImageSize
@@ -6431,7 +6433,7 @@ Function ImageSize(X1, Y1, X2, Y2 &colon. Integer) &colon. Word;
 :p.:hp7.Description:ehp7.
 :p.Rend la taille du tampon n&ea.cessaire &ag. GetImage pour ce rectangle.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_GETIMAGE.GetImage:elink., :link reftype=hd refid=R_PUTIMAGE.PutImage:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1334 id=R_INITGRAPH.InitGraph
@@ -6444,7 +6446,7 @@ Procedure InitGraph(Var Pilote, Mode &colon. Integer; Chemin &colon. String);
 :p.:hp7.Description:ehp7.
 :p.Ouvre le mode graphique. Pilote &colon.= Detect choisit le pilote et le mode ; GraphResult donne le r&ea.sultat.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_CLOSEGRAPH.CloseGraph:elink., :link reftype=hd refid=R_DETECTGRAPH.DetectGraph:elink., :link reftype=hd refid=R_GRAPHRESULT.GraphResult:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1335 id=R_INSTALLUSERDRIVER.InstallUserDriver
@@ -6457,7 +6459,7 @@ Function InstallUserDriver(Nom &colon. String; Detection &colon. Pointer) &colon
 :p.:hp7.Description:ehp7.
 :p.Ajoute un pilote .BGI.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_REGISTERBGIDRIVER.RegisterBGIDriver:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1336 id=R_INSTALLUSERFONT.InstallUserFont
@@ -6470,7 +6472,7 @@ Function InstallUserFont(Nom &colon. String) &colon. Integer;
 :p.:hp7.Description:ehp7.
 :p.Ajoute une police .CHR.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_REGISTERBGIFONT.RegisterBGIFont:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1337 id=R_LINE.Line
@@ -6483,7 +6485,7 @@ Procedure Line(X1, Y1, X2, Y2 &colon. Integer);
 :p.:hp7.Description:ehp7.
 :p.Trace un segment dans la couleur et le style de trait courants.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_LINETO.LineTo:elink., :link reftype=hd refid=R_SETLINESTYLE.SetLineStyle:elink., :link reftype=hd refid=R_SETCOLOR.SetColor:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1338 id=R_LINEREL.LineRel
@@ -6496,7 +6498,7 @@ Procedure LineRel(Dx, Dy &colon. Integer);
 :p.:hp7.Description:ehp7.
 :p.Trace un segment relatif &ag. la position courante.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_LINETO.LineTo:elink., :link reftype=hd refid=R_MOVEREL.MoveRel:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1339 id=R_LINETO.LineTo
@@ -6509,7 +6511,7 @@ Procedure LineTo(X, Y &colon. Integer);
 :p.:hp7.Description:ehp7.
 :p.Trace un segment de la position courante jusqu'&ag. (X, Y), qui devient la position courante.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_LINEREL.LineRel:elink., :link reftype=hd refid=R_MOVETO.MoveTo:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1340 id=R_MOVEREL.MoveRel
@@ -6522,7 +6524,7 @@ Procedure MoveRel(Dx, Dy &colon. Integer);
 :p.:hp7.Description:ehp7.
 :p.D&ea.place la position courante d'un vecteur.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_MOVETO.MoveTo:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1341 id=R_MOVETO.MoveTo
@@ -6535,7 +6537,7 @@ Procedure MoveTo(X, Y &colon. Integer);
 :p.:hp7.Description:ehp7.
 :p.D&ea.place la position courante.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_MOVEREL.MoveRel:elink., :link reftype=hd refid=R_LINETO.LineTo:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1342 id=R_OUTTEXT.OutText
@@ -6548,7 +6550,7 @@ Procedure OutText(S &colon. String);
 :p.:hp7.Description:ehp7.
 :p.&Ea.crit un texte &ag. la position courante.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_OUTTEXTXY.OutTextXY:elink., :link reftype=hd refid=R_SETTEXTSTYLE.SetTextStyle:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1343 id=R_OUTTEXTXY.OutTextXY
@@ -6561,7 +6563,7 @@ Procedure OutTextXY(X, Y &colon. Integer; S &colon. String);
 :p.:hp7.Description:ehp7.
 :p.&Ea.crit un texte &ag. la position (X, Y).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_OUTTEXT.OutText:elink., :link reftype=hd refid=R_SETTEXTJUSTIFY.SetTextJustify:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1344 id=R_PIESLICE.PieSlice
@@ -6574,7 +6576,7 @@ Procedure PieSlice(X, Y &colon. Integer; AngleDebut, AngleFin, Rayon &colon. Wor
 :p.:hp7.Description:ehp7.
 :p.Trace un secteur de cercle plein (camembert).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_SECTOR.Sector:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1345 id=R_PUTIMAGE.PutImage
@@ -6587,7 +6589,7 @@ Procedure PutImage(X, Y &colon. Integer; Var Tampon; Mode &colon. Word);
 :p.:hp7.Description:ehp7.
 :p.Affiche une image copi&ea.e par GetImage (CopyPut, XorPut, OrPut, AndPut, NotPut).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_GETIMAGE.GetImage:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1346 id=R_PUTPIXEL.PutPixel
@@ -6600,7 +6602,7 @@ Procedure PutPixel(X, Y &colon. Integer; Couleur &colon. Word);
 :p.:hp7.Description:ehp7.
 :p.Allume le point (X, Y) dans la couleur donn&ea.e.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_GETPIXEL.GetPixel:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1347 id=R_RECTANGLE.Rectangle
@@ -6613,7 +6615,7 @@ Procedure Rectangle(X1, Y1, X2, Y2 &colon. Integer);
 :p.:hp7.Description:ehp7.
 :p.Trace le contour d'un rectangle.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_BAR.Bar:elink., :link reftype=hd refid=R_BAR3D.Bar3D:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1348 id=R_REGISTERBGIDRIVER.RegisterBGIDriver
@@ -6626,7 +6628,7 @@ Function RegisterBGIDriver(Pilote &colon. Pointer) &colon. Integer;
 :p.:hp7.Description:ehp7.
 :p.Enregistre un pilote li&ea. au programme.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_INSTALLUSERDRIVER.InstallUserDriver:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1349 id=R_REGISTERBGIFONT.RegisterBGIFont
@@ -6639,7 +6641,7 @@ Function RegisterBGIFont(Police &colon. Pointer) &colon. Integer;
 :p.:hp7.Description:ehp7.
 :p.Enregistre une police li&ea.e au programme.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_INSTALLUSERFONT.InstallUserFont:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1350 id=R_RESTORECRTMODE.RestoreCrtMode
@@ -6652,7 +6654,7 @@ Procedure RestoreCrtMode;
 :p.:hp7.Description:ehp7.
 :p.Revient provisoirement au mode texte.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_SETGRAPHMODE.SetGraphMode:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1351 id=R_SECTOR.Sector
@@ -6665,7 +6667,7 @@ Procedure Sector(X, Y &colon. Integer; AngleDebut, AngleFin, RayonX, RayonY &col
 :p.:hp7.Description:ehp7.
 :p.Trace un secteur d'ellipse plein.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_PIESLICE.PieSlice:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1352 id=R_SETACTIVEPAGE.SetActivePage
@@ -6678,7 +6680,7 @@ Procedure SetActivePage(Page &colon. Word);
 :p.:hp7.Description:ehp7.
 :p.Choisit la page graphique o&ug. l'on dessine.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_SETVISUALPAGE.SetVisualPage:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1353 id=R_SETALLPALETTE.SetAllPalette
@@ -6691,7 +6693,7 @@ Procedure SetAllPalette(Var Palette);
 :p.:hp7.Description:ehp7.
 :p.Change toute la palette.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_SETPALETTE.SetPalette:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1354 id=R_SETASPECTRATIO.SetAspectRatio
@@ -6704,7 +6706,7 @@ Procedure SetAspectRatio(XAsp, YAsp &colon. Word);
 :p.:hp7.Description:ehp7.
 :p.Change le rapport d'aspect utilis&ea. pour les cercles.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_GETASPECTRATIO.GetAspectRatio:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1355 id=R_SETBKCOLOR.SetBkColor
@@ -6717,7 +6719,7 @@ Procedure SetBkColor(Couleur &colon. Word);
 :p.:hp7.Description:ehp7.
 :p.Choisit la couleur du fond.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_GETBKCOLOR.GetBkColor:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1356 id=R_SETCOLOR.SetColor
@@ -6730,7 +6732,7 @@ Procedure SetColor(Couleur &colon. Word);
 :p.:hp7.Description:ehp7.
 :p.Choisit la couleur du trait.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_GETCOLOR.GetColor:elink., :link reftype=hd refid=R_SETBKCOLOR.SetBkColor:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1357 id=R_SETFILLPATTERN.SetFillPattern
@@ -6743,7 +6745,7 @@ Procedure SetFillPattern(Motif &colon. FillPatternType; Couleur &colon. Word);
 :p.:hp7.Description:ehp7.
 :p.D&ea.finit un motif de remplissage de 8 x 8 points.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_SETFILLSTYLE.SetFillStyle:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1358 id=R_SETFILLSTYLE.SetFillStyle
@@ -6756,7 +6758,7 @@ Procedure SetFillStyle(Motif &colon. Word; Couleur &colon. Word);
 :p.:hp7.Description:ehp7.
 :p.Choisit le motif (SolidFill, HatchFill...) et la couleur de remplissage.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_SETFILLPATTERN.SetFillPattern:elink., :link reftype=hd refid=R_BAR.Bar:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1359 id=R_SETGRAPHBUFSIZE.SetGraphBufSize
@@ -6769,7 +6771,7 @@ Procedure SetGraphBufSize(Taille &colon. Word);
 :p.:hp7.Description:ehp7.
 :p.Fixe la taille du tampon de FloodFill.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_FLOODFILL.FloodFill:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1360 id=R_SETGRAPHMODE.SetGraphMode
@@ -6782,7 +6784,7 @@ Procedure SetGraphMode(Mode &colon. Integer);
 :p.:hp7.Description:ehp7.
 :p.Passe dans un autre mode graphique du m&ec.me pilote.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_GETGRAPHMODE.GetGraphMode:elink., :link reftype=hd refid=R_RESTORECRTMODE.RestoreCrtMode:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1361 id=R_SETLINESTYLE.SetLineStyle
@@ -6795,7 +6797,7 @@ Procedure SetLineStyle(Style, Motif, Epaisseur &colon. Word);
 :p.:hp7.Description:ehp7.
 :p.Choisit le style du trait (SolidLn, DottedLn...) et son &ea.paisseur (NormWidth, ThickWidth).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_GETLINESETTINGS.GetLineSettings:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1362 id=R_SETPALETTE.SetPalette
@@ -6808,7 +6810,7 @@ Procedure SetPalette(N &colon. Word; Couleur &colon. ShortInt);
 :p.:hp7.Description:ehp7.
 :p.Change une entr&ea.e de la palette.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_SETALLPALETTE.SetAllPalette:elink., :link reftype=hd refid=R_SETRGBPALETTE.SetRGBPalette:elink., :link reftype=hd refid=R_GETPALETTE.GetPalette:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1363 id=R_SETRGBPALETTE.SetRGBPalette
@@ -6821,7 +6823,7 @@ Procedure SetRGBPalette(N, R, V, B &colon. Integer);
 :p.:hp7.Description:ehp7.
 :p.Change une couleur de la palette VGA en rouge, vert, bleu.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_SETPALETTE.SetPalette:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1364 id=R_SETTEXTJUSTIFY.SetTextJustify
@@ -6834,7 +6836,7 @@ Procedure SetTextJustify(Horiz, Vert &colon. Word);
 :p.:hp7.Description:ehp7.
 :p.Choisit le cadrage du texte (LeftText, CenterText, RightText ; BottomText, TopText).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_OUTTEXTXY.OutTextXY:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1365 id=R_SETTEXTSTYLE.SetTextStyle
@@ -6847,7 +6849,7 @@ Procedure SetTextStyle(Police, Direction &colon. Word; Taille &colon. Word);
 :p.:hp7.Description:ehp7.
 :p.Choisit la police (DefaultFont, TriplexFont...), la direction et la taille du texte.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_OUTTEXT.OutText:elink., :link reftype=hd refid=R_GETTEXTSETTINGS.GetTextSettings:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1366 id=R_SETUSERCHARSIZE.SetUserCharSize
@@ -6860,7 +6862,7 @@ Procedure SetUserCharSize(MultX, DivX, MultY, DivY &colon. Word);
 :p.:hp7.Description:ehp7.
 :p.Fixe l'&ea.chelle des polices vectorielles.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_SETTEXTSTYLE.SetTextStyle:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1367 id=R_SETVIEWPORT.SetViewPort
@@ -6873,7 +6875,7 @@ Procedure SetViewPort(X1, Y1, X2, Y2 &colon. Integer; Decoupe &colon. Boolean);
 :p.:hp7.Description:ehp7.
 :p.D&ea.finit la fen&ec.tre graphique (cl&oc.ture) ; les coordonn&ea.es deviennent relatives &ag. son coin.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_GETVIEWSETTINGS.GetViewSettings:elink., :link reftype=hd refid=R_CLEARVIEWPORT.ClearViewPort:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1368 id=R_SETVISUALPAGE.SetVisualPage
@@ -6886,7 +6888,7 @@ Procedure SetVisualPage(Page &colon. Word);
 :p.:hp7.Description:ehp7.
 :p.Choisit la page graphique affich&ea.e.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_SETACTIVEPAGE.SetActivePage:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1369 id=R_SETWRITEMODE.SetWriteMode
@@ -6899,7 +6901,7 @@ Procedure SetWriteMode(Mode &colon. Integer);
 :p.:hp7.Description:ehp7.
 :p.Choisit le mode d'&ea.criture des traits (CopyPut ou XorPut).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_SETLINESTYLE.SetLineStyle:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1370 id=R_TEXTHEIGHT.TextHeight
@@ -6912,7 +6914,7 @@ Function TextHeight(S &colon. String) &colon. Word;
 :p.:hp7.Description:ehp7.
 :p.Rend la hauteur en points du texte S.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_TEXTWIDTH.TextWidth:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h3 res=1371 id=R_TEXTWIDTH.TextWidth
@@ -6925,13 +6927,13 @@ Function TextWidth(S &colon. String) &colon. Word;
 :p.:hp7.Description:ehp7.
 :p.Rend la largeur en points du texte S.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Sous OS2-Zero, l'unit&ea. Graph n'est pas utilisable &colon. le programme se compile, mais InitGraph s'arr&ec.te au chargement (&laquo. SYS1804 &colon. la fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible &raquo.), car le runtime de Graph repose sur des fonctions graphiques de Windows qu'OS2-Zero ne fournit pas. Pour dessiner, &ea.crivez un programme Presentation Manager et utilisez GPI (GpiLine, GpiBox, GpiCharStringAt...) &colon. voir :link reftype=hd refid=A_PROGRAMME_PRESENTATION_MANAGER.Programme Presentation Manager minimal:elink..
+:p.Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par InitGraph (640 x 480, 16 couleurs, biblioth&eg.que W32GUI.DLL) ; ReadKey y lit le clavier et CloseGraph la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=R_TEXTHEIGHT.TextHeight:elink., :link reftype=hd refid=U_GRAPH.Graph:elink..
 :h2 res=1372 id=U_GRAPH3.Unit&ea. Graph3
 :i1.Graph3
 :i1.Unit&ea. Graph3
-:p.L'unit&ea. :hp2.Graph3:ehp2. reprend le graphisme CGA de Turbo Pascal 3. Comme :link reftype=hd refid=U_GRAPH.Graph:elink., elle n'est pas utilisable sous OS2-Zero.
+:p.L'unit&ea. :hp2.Graph3:ehp2. reprend le graphisme CGA de Turbo Pascal 3. Sous OS2-Zero, GraphColorMode, GraphMode et HiRes ouvrent, comme :link reftype=hd refid=U_GRAPH.Graph:elink., une fen&ec.tre graphique de Presentation Manager de 640 x 480 en 16 couleurs (W32GUI.DLL) ; HiResColor choisit la couleur du trac&ea. et TextMode ferme la fen&ec.tre.
 :p.:hp7.Proc&ea.dures et fonctions (10):ehp7.
 :p.:link reftype=hd refid=R_COLORTABLE.ColorTable:elink., :link reftype=hd refid=R_DRAW.Draw:elink., :link reftype=hd refid=R_GRAPHBACKGROUND.GraphBackground:elink., :link reftype=hd refid=R_GRAPHCOLORMODE.GraphColorMode:elink., :link reftype=hd refid=R_GRAPHMODE.GraphMode:elink., :link reftype=hd refid=R_GRAPHWINDOW.GraphWindow:elink., :link reftype=hd refid=R_HIRES.HiRes:elink., :link reftype=hd refid=R_HIRESCOLOR.HiResColor:elink., :link reftype=hd refid=R_PALETTE.Palette:elink., :link reftype=hd refid=R_PLOT.Plot:elink..
 :h3 res=1373 id=R_COLORTABLE.ColorTable
@@ -6944,7 +6946,7 @@ Procedure ColorTable(C1, C2, C3, C4 &colon. Integer);
 :p.:hp7.Description:ehp7.
 :p.D&ea.finit la table de traduction des couleurs.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. de compatibilit&ea. Turbo Pascal 3 (graphisme CGA). Comme l'unit&ea. Graph, elle n'est pas utilisable sous OS2-Zero &colon. un programme -COS2 qui ouvre le mode graphique s'arr&ec.te (SYS1804). Dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. de compatibilit&ea. Turbo Pascal 3 (graphisme CGA). Sous OS2-Zero, GraphColorMode, GraphMode ou HiRes ouvre une fen&ec.tre graphique de Presentation Manager de 640 x 480 en 16 couleurs (W32GUI.DLL) et TextMode la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_GRAPH3.Graph3:elink..
 :h3 res=1374 id=R_DRAW.Draw
@@ -6957,7 +6959,7 @@ Procedure Draw(X1, Y1, X2, Y2, Couleur &colon. Integer);
 :p.:hp7.Description:ehp7.
 :p.Trace un segment.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. de compatibilit&ea. Turbo Pascal 3 (graphisme CGA). Comme l'unit&ea. Graph, elle n'est pas utilisable sous OS2-Zero &colon. un programme -COS2 qui ouvre le mode graphique s'arr&ec.te (SYS1804). Dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. de compatibilit&ea. Turbo Pascal 3 (graphisme CGA). Sous OS2-Zero, GraphColorMode, GraphMode ou HiRes ouvre une fen&ec.tre graphique de Presentation Manager de 640 x 480 en 16 couleurs (W32GUI.DLL) et TextMode la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_GRAPH3.Graph3:elink..
 :h3 res=1375 id=R_GRAPHBACKGROUND.GraphBackground
@@ -6970,7 +6972,7 @@ Procedure GraphBackground(Couleur &colon. Integer);
 :p.:hp7.Description:ehp7.
 :p.Choisit la couleur du fond.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. de compatibilit&ea. Turbo Pascal 3 (graphisme CGA). Comme l'unit&ea. Graph, elle n'est pas utilisable sous OS2-Zero &colon. un programme -COS2 qui ouvre le mode graphique s'arr&ec.te (SYS1804). Dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. de compatibilit&ea. Turbo Pascal 3 (graphisme CGA). Sous OS2-Zero, GraphColorMode, GraphMode ou HiRes ouvre une fen&ec.tre graphique de Presentation Manager de 640 x 480 en 16 couleurs (W32GUI.DLL) et TextMode la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_GRAPH3.Graph3:elink..
 :h3 res=1376 id=R_GRAPHCOLORMODE.GraphColorMode
@@ -6983,7 +6985,7 @@ Procedure GraphColorMode;
 :p.:hp7.Description:ehp7.
 :p.Passe en mode graphique CGA 320 x 200, 4 couleurs.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. de compatibilit&ea. Turbo Pascal 3 (graphisme CGA). Comme l'unit&ea. Graph, elle n'est pas utilisable sous OS2-Zero &colon. un programme -COS2 qui ouvre le mode graphique s'arr&ec.te (SYS1804). Dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. de compatibilit&ea. Turbo Pascal 3 (graphisme CGA). Sous OS2-Zero, GraphColorMode, GraphMode ou HiRes ouvre une fen&ec.tre graphique de Presentation Manager de 640 x 480 en 16 couleurs (W32GUI.DLL) et TextMode la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_GRAPH3.Graph3:elink..
 :h3 res=1377 id=R_GRAPHMODE.GraphMode
@@ -6996,7 +6998,7 @@ Procedure GraphMode;
 :p.:hp7.Description:ehp7.
 :p.Passe en mode graphique CGA 320 x 200 monochrome.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. de compatibilit&ea. Turbo Pascal 3 (graphisme CGA). Comme l'unit&ea. Graph, elle n'est pas utilisable sous OS2-Zero &colon. un programme -COS2 qui ouvre le mode graphique s'arr&ec.te (SYS1804). Dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. de compatibilit&ea. Turbo Pascal 3 (graphisme CGA). Sous OS2-Zero, GraphColorMode, GraphMode ou HiRes ouvre une fen&ec.tre graphique de Presentation Manager de 640 x 480 en 16 couleurs (W32GUI.DLL) et TextMode la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_GRAPH3.Graph3:elink..
 :h3 res=1378 id=R_GRAPHWINDOW.GraphWindow
@@ -7009,7 +7011,7 @@ Procedure GraphWindow(X1, Y1, X2, Y2 &colon. Integer);
 :p.:hp7.Description:ehp7.
 :p.D&ea.finit la fen&ec.tre graphique.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. de compatibilit&ea. Turbo Pascal 3 (graphisme CGA). Comme l'unit&ea. Graph, elle n'est pas utilisable sous OS2-Zero &colon. un programme -COS2 qui ouvre le mode graphique s'arr&ec.te (SYS1804). Dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. de compatibilit&ea. Turbo Pascal 3 (graphisme CGA). Sous OS2-Zero, GraphColorMode, GraphMode ou HiRes ouvre une fen&ec.tre graphique de Presentation Manager de 640 x 480 en 16 couleurs (W32GUI.DLL) et TextMode la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_GRAPH3.Graph3:elink..
 :h3 res=1379 id=R_HIRES.HiRes
@@ -7022,7 +7024,7 @@ Procedure HiRes;
 :p.:hp7.Description:ehp7.
 :p.Passe en mode graphique CGA 640 x 200, 2 couleurs.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. de compatibilit&ea. Turbo Pascal 3 (graphisme CGA). Comme l'unit&ea. Graph, elle n'est pas utilisable sous OS2-Zero &colon. un programme -COS2 qui ouvre le mode graphique s'arr&ec.te (SYS1804). Dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. de compatibilit&ea. Turbo Pascal 3 (graphisme CGA). Sous OS2-Zero, GraphColorMode, GraphMode ou HiRes ouvre une fen&ec.tre graphique de Presentation Manager de 640 x 480 en 16 couleurs (W32GUI.DLL) et TextMode la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_GRAPH3.Graph3:elink..
 :h3 res=1380 id=R_HIRESCOLOR.HiResColor
@@ -7035,7 +7037,7 @@ Procedure HiResColor(Couleur &colon. Integer);
 :p.:hp7.Description:ehp7.
 :p.Choisit la couleur des points en haute r&ea.solution.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. de compatibilit&ea. Turbo Pascal 3 (graphisme CGA). Comme l'unit&ea. Graph, elle n'est pas utilisable sous OS2-Zero &colon. un programme -COS2 qui ouvre le mode graphique s'arr&ec.te (SYS1804). Dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. de compatibilit&ea. Turbo Pascal 3 (graphisme CGA). Sous OS2-Zero, GraphColorMode, GraphMode ou HiRes ouvre une fen&ec.tre graphique de Presentation Manager de 640 x 480 en 16 couleurs (W32GUI.DLL) et TextMode la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_GRAPH3.Graph3:elink..
 :h3 res=1381 id=R_PALETTE.Palette
@@ -7048,7 +7050,7 @@ Procedure Palette(N &colon. Integer);
 :p.:hp7.Description:ehp7.
 :p.Choisit une des palettes CGA (0 &ag. 3).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. de compatibilit&ea. Turbo Pascal 3 (graphisme CGA). Comme l'unit&ea. Graph, elle n'est pas utilisable sous OS2-Zero &colon. un programme -COS2 qui ouvre le mode graphique s'arr&ec.te (SYS1804). Dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. de compatibilit&ea. Turbo Pascal 3 (graphisme CGA). Sous OS2-Zero, GraphColorMode, GraphMode ou HiRes ouvre une fen&ec.tre graphique de Presentation Manager de 640 x 480 en 16 couleurs (W32GUI.DLL) et TextMode la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_GRAPH3.Graph3:elink..
 :h3 res=1382 id=R_PLOT.Plot
@@ -7061,7 +7063,7 @@ Procedure Plot(X, Y, Couleur &colon. Integer);
 :p.:hp7.Description:ehp7.
 :p.Allume un point.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. de compatibilit&ea. Turbo Pascal 3 (graphisme CGA). Comme l'unit&ea. Graph, elle n'est pas utilisable sous OS2-Zero &colon. un programme -COS2 qui ouvre le mode graphique s'arr&ec.te (SYS1804). Dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. de compatibilit&ea. Turbo Pascal 3 (graphisme CGA). Sous OS2-Zero, GraphColorMode, GraphMode ou HiRes ouvre une fen&ec.tre graphique de Presentation Manager de 640 x 480 en 16 couleurs (W32GUI.DLL) et TextMode la ferme.
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_GRAPH3.Graph3:elink..
 :h2 res=1383 id=U_TURBO3.Unit&ea. Turbo3
@@ -7071,7 +7073,7 @@ Procedure Plot(X, Y, Couleur &colon. Integer);
 :h2 res=1384 id=U_MSGRAPH.Unit&ea. MSGraph
 :i1.MSGraph
 :i1.Unit&ea. MSGraph
-:p.L'unit&ea. :hp2.MSGraph:ehp2. de Microsoft QuickPascal (graphisme &colon. _SetVideoMode, _Rectangle, _OutGText...). Elle n'est reconnue qu'avec l'option :hp2.--quickpascal:ehp2. d'OS2PC ; :hp2.MSGrUtil:ehp2. est accept&ea. dans Uses. Elle sert &ag. compiler les anciens sources de QuickPascal ; sous OS2-Zero, dessinez avec GPI. Type &colon. :link reftype=hd refid=T__VIDEOCONFIG._VideoConfig:elink..
+:p.L'unit&ea. :hp2.MSGraph:ehp2. de Microsoft QuickPascal (graphisme &colon. _SetVideoMode, _Rectangle, _OutGText...). Elle n'est reconnue qu'avec l'option :hp2.--quickpascal:ehp2. d'OS2PC ; :hp2.MSGrUtil:ehp2. est accept&ea. dans Uses. Sous OS2-Zero, _SetVideoMode ouvre une fen&ec.tre graphique de Presentation Manager de 640 x 480 en 16 couleurs (W32GUI.DLL) et _SetVideoMode(_DefaultMode) la ferme ; _OutText &ea.crit &ag. la position de _SetTextPosition (cellules de 8 x 16) dans la couleur de _SetTextColor. Type &colon. :link reftype=hd refid=T__VIDEOCONFIG._VideoConfig:elink..
 :p.:hp7.Proc&ea.dures et fonctions (84):ehp7.
 :p.:link reftype=hd refid=R__ARC._Arc:elink., :link reftype=hd refid=R__ARC_WXY._Arc_WXY:elink., :link reftype=hd refid=R__CLEARSCREEN._ClearScreen:elink., :link reftype=hd refid=R__DISPLAYCURSOR._DisplayCursor:elink., :link reftype=hd refid=R__ELLIPSE._Ellipse:elink., :link reftype=hd refid=R__ELLIPSE_W._Ellipse_W:elink., :link reftype=hd refid=R__ELLIPSE_WXY._Ellipse_WXY:elink., :link reftype=hd refid=R__FLOODFILL._FloodFill:elink., :link reftype=hd refid=R__FLOODFILL_W._FloodFill_W:elink., :link reftype=hd refid=R__GETACTIVEPAGE._GetActivePage:elink., :link reftype=hd refid=R__GETARCINFO._GetArcInfo:elink., :link reftype=hd refid=R__GETBKCOLOR._GetBkColor:elink., :link reftype=hd refid=R__GETCOLOR._GetColor:elink., :link reftype=hd refid=R__GETCURRENTPOSITION._GetCurrentPosition:elink., :link reftype=hd refid=R__GETCURRENTPOSITION_WXY._GetCurrentPosition_WXY:elink., :link reftype=hd refid=R__GETFILLMASK._GetFillMask:elink., :link reftype=hd refid=R__GETFONTINFO._GetFontInfo:elink., :link reftype=hd refid=R__GETGTEXTEXTENT._GetGTextExtent:elink., :link reftype=hd refid=R__GETGTEXTVECTOR._GetGTextVector:elink., :link reftype=hd refid=R__GETIMAGE._GetImage:elink., :link reftype=hd refid=R__GETIMAGE_W._GetImage_W:elink., :link reftype=hd refid=R__GETIMAGE_WXY._GetImage_WXY:elink., :link reftype=hd refid=R__GETLINESTYLE._GetLineStyle:elink., :link reftype=hd refid=R__GETPHYSCOORD._GetPhysCoord:elink., :link reftype=hd refid=R__GETPIXEL._GetPixel:elink., :link reftype=hd refid=R__GETPIXEL_W._GetPixel_W:elink., :link reftype=hd refid=R__GETTEXTCOLOR._GetTextColor:elink., :link reftype=hd refid=R__GETTEXTCURSOR._GetTextCursor:elink., :link reftype=hd refid=R__GETTEXTPOSITION._GetTextPosition:elink., :link reftype=hd refid=R__GETTEXTWINDOW._GetTextWindow:elink., :link reftype=hd refid=R__GETVIDEOCONFIG._GetVideoConfig:elink., :link reftype=hd refid=R__GETVIEWCOORD._GetViewCoord:elink., :link reftype=hd refid=R__GETVIEWCOORD_W._GetViewCoord_W:elink., :link reftype=hd refid=R__GETVIEWCOORD_WXY._GetViewCoord_WXY:elink., :link reftype=hd refid=R__GETVISUALPAGE._GetVisualPage:elink., :link reftype=hd refid=R__GETWINDOWCOORD._GetWindowCoord:elink., :link reftype=hd refid=R__GETWRITEMODE._GetWriteMode:elink., :link reftype=hd refid=R__GRSTATUS._GrStatus:elink., :link reftype=hd refid=R__IMAGESIZE._ImageSize:elink., :link reftype=hd refid=R__IMAGESIZE_W._ImageSize_W:elink., :link reftype=hd refid=R__IMAGESIZE_WXY._ImageSize_WXY:elink., :link reftype=hd refid=R__LINETO._LineTo:elink., :link reftype=hd refid=R__LINETO_W._LineTo_W:elink., :link reftype=hd refid=R__MOVETO._MoveTo:elink., :link reftype=hd refid=R__MOVETO_W._MoveTo_W:elink., :link reftype=hd refid=R__OUTGTEXT._OutGText:elink., :link reftype=hd refid=R__OUTMEM._OutMem:elink., :link reftype=hd refid=R__OUTTEXT._OutText:elink., :link reftype=hd refid=R__PIE._Pie:elink., :link reftype=hd refid=R__PIE_WXY._Pie_WXY:elink., :link reftype=hd refid=R__PUTIMAGE._PutImage:elink., :link reftype=hd refid=R__PUTIMAGE_W._PutImage_W:elink., :link reftype=hd refid=R__RECTANGLE._Rectangle:elink., :link reftype=hd refid=R__RECTANGLE_W._Rectangle_W:elink., :link reftype=hd refid=R__RECTANGLE_WXY._Rectangle_WXY:elink., :link reftype=hd refid=R__REGISTERFONTS._RegisterFonts:elink., :link reftype=hd refid=R__REMAPALLPALETTE._RemapAllPalette:elink., :link reftype=hd refid=R__REMAPPALETTE._RemapPalette:elink., :link reftype=hd refid=R__SCROLLTEXTWINDOW._ScrollTextWindow:elink., :link reftype=hd refid=R__SELECTPALETTE._SelectPalette:elink., :link reftype=hd refid=R__SETACTIVEPAGE._SetActivePage:elink., :link reftype=hd refid=R__SETBKCOLOR._SetBkColor:elink., :link reftype=hd refid=R__SETCLIPRGN._SetClipRgn:elink., :link reftype=hd refid=R__SETCOLOR._SetColor:elink., :link reftype=hd refid=R__SETFILLMASK._SetFillMask:elink., :link reftype=hd refid=R__SETFONT._SetFont:elink., :link reftype=hd refid=R__SETGTEXTVECTOR._SetGTextVector:elink., :link reftype=hd refid=R__SETLINESTYLE._SetLineStyle:elink., :link reftype=hd refid=R__SETPIXEL._SetPixel:elink., :link reftype=hd refid=R__SETPIXEL_W._SetPixel_W:elink., :link reftype=hd refid=R__SETTEXTCOLOR._SetTextColor:elink., :link reftype=hd refid=R__SETTEXTCURSOR._SetTextCursor:elink., :link reftype=hd refid=R__SETTEXTPOSITION._SetTextPosition:elink., :link reftype=hd refid=R__SETTEXTROWS._SetTextRows:elink., :link reftype=hd refid=R__SETTEXTWINDOW._SetTextWindow:elink., :link reftype=hd refid=R__SETVIDEOMODE._SetVideoMode:elink., :link reftype=hd refid=R__SETVIDEOMODEROWS._SetVideoModeRows:elink., :link reftype=hd refid=R__SETVIEWORG._SetViewOrg:elink., :link reftype=hd refid=R__SETVIEWPORT._SetViewport:elink., :link reftype=hd refid=R__SETVISUALPAGE._SetVisualPage:elink., :link reftype=hd refid=R__SETWINDOW._SetWindow:elink., :link reftype=hd refid=R__SETWRITEMODE._SetWriteMode:elink., :link reftype=hd refid=R__UNREGISTERFONTS._UnRegisterFonts:elink., :link reftype=hd refid=R__WRAPON._WrapOn:elink..
 :h3 res=1385 id=R__ARC._Arc
@@ -7084,7 +7086,7 @@ _Arc(X1, Y1, X2, Y2, X3, Y3, X4, Y4)
 :p.:hp7.Description:ehp7.
 :p.Trace un arc d'ellipse entre deux rayons.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1386 id=R__ARC_WXY._Arc_WXY
@@ -7097,7 +7099,7 @@ _Arc_WXY(Var WXY1, Var WXY2, Var WXY3, Var WXY4)
 :p.:hp7.Description:ehp7.
 :p.Idem en coordonn&ea.es de fen&ec.tre.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1387 id=R__CLEARSCREEN._ClearScreen
@@ -7110,7 +7112,7 @@ _ClearScreen(Zone)
 :p.:hp7.Description:ehp7.
 :p.Efface l'&ea.cran (_GCLEARSCREEN), la cl&oc.ture (_GVIEWPORT) ou la fen&ec.tre de texte (_GWINDOW).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1388 id=R__DISPLAYCURSOR._DisplayCursor
@@ -7123,7 +7125,7 @@ _DisplayCursor(Afficher)
 :p.:hp7.Description:ehp7.
 :p.Montre ou cache le curseur en mode graphique.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1389 id=R__ELLIPSE._Ellipse
@@ -7136,7 +7138,7 @@ _Ellipse(Controle, X1, Y1, X2, Y2)
 :p.:hp7.Description:ehp7.
 :p.Trace l'ellipse inscrite dans un rectangle.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1390 id=R__ELLIPSE_W._Ellipse_W
@@ -7149,7 +7151,7 @@ _Ellipse_W(Controle, Wx1, Wy1, Wx2, Wy2)
 :p.:hp7.Description:ehp7.
 :p.Idem en coordonn&ea.es de fen&ec.tre.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1391 id=R__ELLIPSE_WXY._Ellipse_WXY
@@ -7162,7 +7164,7 @@ _Ellipse_WXY(Controle, Var WXY1, Var WXY2)
 :p.:hp7.Description:ehp7.
 :p.Idem avec des enregistrements.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1392 id=R__FLOODFILL._FloodFill
@@ -7175,7 +7177,7 @@ _FloodFill(X, Y, Bordure)
 :p.:hp7.Description:ehp7.
 :p.Remplit une zone limit&ea.e par la couleur Bordure.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1393 id=R__FLOODFILL_W._FloodFill_W
@@ -7188,7 +7190,7 @@ _FloodFill_W(Wx, Wy, Bordure)
 :p.:hp7.Description:ehp7.
 :p.Idem en coordonn&ea.es de fen&ec.tre.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1394 id=R__GETACTIVEPAGE._GetActivePage
@@ -7201,7 +7203,7 @@ _GetActivePage
 :p.:hp7.Description:ehp7.
 :p.Rend la page active.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1395 id=R__GETARCINFO._GetArcInfo
@@ -7214,7 +7216,7 @@ _GetArcInfo(Var Debut, Fin, Remplissage)
 :p.:hp7.Description:ehp7.
 :p.Rend les extr&ea.mit&ea.s du dernier arc ou secteur.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1396 id=R__GETBKCOLOR._GetBkColor
@@ -7227,7 +7229,7 @@ _GetBkColor
 :p.:hp7.Description:ehp7.
 :p.Rend la couleur du fond.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1397 id=R__GETCOLOR._GetColor
@@ -7240,7 +7242,7 @@ _GetColor
 :p.:hp7.Description:ehp7.
 :p.Rend la couleur de dessin.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1398 id=R__GETCURRENTPOSITION._GetCurrentPosition
@@ -7253,7 +7255,7 @@ _GetCurrentPosition(Var XY)
 :p.:hp7.Description:ehp7.
 :p.Rend la position courante.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1399 id=R__GETCURRENTPOSITION_WXY._GetCurrentPosition_WXY
@@ -7266,7 +7268,7 @@ _GetCurrentPosition_WXY(Var WXY)
 :p.:hp7.Description:ehp7.
 :p.Rend la position courante en coordonn&ea.es de fen&ec.tre.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1400 id=R__GETFILLMASK._GetFillMask
@@ -7279,7 +7281,7 @@ _GetFillMask(Var Masque)
 :p.:hp7.Description:ehp7.
 :p.Lit le motif de remplissage.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1401 id=R__GETFONTINFO._GetFontInfo
@@ -7292,7 +7294,7 @@ _GetFontInfo(Var Info)
 :p.:hp7.Description:ehp7.
 :p.Lit les caract&ea.ristiques de la police courante.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1402 id=R__GETGTEXTEXTENT._GetGTextExtent
@@ -7305,7 +7307,7 @@ _GetGTextExtent(S)
 :p.:hp7.Description:ehp7.
 :p.Rend la largeur en points d'un texte graphique.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1403 id=R__GETGTEXTVECTOR._GetGTextVector
@@ -7318,7 +7320,7 @@ _GetGTextVector(Var X, Y)
 :p.:hp7.Description:ehp7.
 :p.Lit l'orientation du texte graphique.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1404 id=R__GETIMAGE._GetImage
@@ -7331,7 +7333,7 @@ _GetImage(X1, Y1, X2, Y2, Var Tampon)
 :p.:hp7.Description:ehp7.
 :p.Copie un rectangle de l'&ea.cran.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1405 id=R__GETIMAGE_W._GetImage_W
@@ -7344,7 +7346,7 @@ _GetImage_W(Wx1, Wy1, Wx2, Wy2, Var Tampon)
 :p.:hp7.Description:ehp7.
 :p.Idem en coordonn&ea.es de fen&ec.tre.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1406 id=R__GETIMAGE_WXY._GetImage_WXY
@@ -7357,7 +7359,7 @@ _GetImage_WXY(Var WXY1, Var WXY2, Var Tampon)
 :p.:hp7.Description:ehp7.
 :p.Idem avec des enregistrements.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1407 id=R__GETLINESTYLE._GetLineStyle
@@ -7370,7 +7372,7 @@ _GetLineStyle
 :p.:hp7.Description:ehp7.
 :p.Rend le motif du trait.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1408 id=R__GETPHYSCOORD._GetPhysCoord
@@ -7383,7 +7385,7 @@ _GetPhysCoord(X, Y, Var XY)
 :p.:hp7.Description:ehp7.
 :p.Convertit des coordonn&ea.es de la cl&oc.ture en coordonn&ea.es physiques.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1409 id=R__GETPIXEL._GetPixel
@@ -7396,7 +7398,7 @@ _GetPixel(X, Y)
 :p.:hp7.Description:ehp7.
 :p.Rend la couleur d'un point.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1410 id=R__GETPIXEL_W._GetPixel_W
@@ -7409,7 +7411,7 @@ _GetPixel_W(Wx, Wy)
 :p.:hp7.Description:ehp7.
 :p.Idem en coordonn&ea.es de fen&ec.tre.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1411 id=R__GETTEXTCOLOR._GetTextColor
@@ -7422,7 +7424,7 @@ _GetTextColor
 :p.:hp7.Description:ehp7.
 :p.Rend la couleur du texte.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1412 id=R__GETTEXTCURSOR._GetTextCursor
@@ -7435,7 +7437,7 @@ _GetTextCursor
 :p.:hp7.Description:ehp7.
 :p.Rend la forme du curseur texte.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1413 id=R__GETTEXTPOSITION._GetTextPosition
@@ -7448,7 +7450,7 @@ _GetTextPosition(Var Ligne, Colonne)
 :p.:hp7.Description:ehp7.
 :p.Lit la position de texte.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1414 id=R__GETTEXTWINDOW._GetTextWindow
@@ -7461,7 +7463,7 @@ _GetTextWindow(Var L1, C1, L2, C2)
 :p.:hp7.Description:ehp7.
 :p.Lit la fen&ec.tre de texte.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1415 id=R__GETVIDEOCONFIG._GetVideoConfig
@@ -7474,7 +7476,7 @@ _GetVideoConfig(Var Config &colon. _VideoConfig)
 :p.:hp7.Description:ehp7.
 :p.Remplit un enregistrement _VideoConfig (r&ea.solution, couleurs, pages, adaptateur, moniteur).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1416 id=R__GETVIEWCOORD._GetViewCoord
@@ -7487,7 +7489,7 @@ _GetViewCoord(X, Y, Var XY)
 :p.:hp7.Description:ehp7.
 :p.Convertit des coordonn&ea.es physiques en coordonn&ea.es de la cl&oc.ture.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1417 id=R__GETVIEWCOORD_W._GetViewCoord_W
@@ -7500,7 +7502,7 @@ _GetViewCoord_W(Wx, Wy, Var XY)
 :p.:hp7.Description:ehp7.
 :p.Convertit des coordonn&ea.es de fen&ec.tre en coordonn&ea.es de la cl&oc.ture.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1418 id=R__GETVIEWCOORD_WXY._GetViewCoord_WXY
@@ -7513,7 +7515,7 @@ _GetViewCoord_WXY(Var WXY, Var XY)
 :p.:hp7.Description:ehp7.
 :p.Idem, avec un enregistrement de coordonn&ea.es r&ea.elles.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1419 id=R__GETVISUALPAGE._GetVisualPage
@@ -7526,7 +7528,7 @@ _GetVisualPage
 :p.:hp7.Description:ehp7.
 :p.Rend la page affich&ea.e.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1420 id=R__GETWINDOWCOORD._GetWindowCoord
@@ -7539,7 +7541,7 @@ _GetWindowCoord(X, Y, Var WXY)
 :p.:hp7.Description:ehp7.
 :p.Convertit des coordonn&ea.es de la cl&oc.ture en coordonn&ea.es de fen&ec.tre.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1421 id=R__GETWRITEMODE._GetWriteMode
@@ -7552,7 +7554,7 @@ _GetWriteMode
 :p.:hp7.Description:ehp7.
 :p.Rend le mode d'&ea.criture.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1422 id=R__GRSTATUS._GrStatus
@@ -7565,7 +7567,7 @@ _GrStatus
 :p.:hp7.Description:ehp7.
 :p.Rend l'&ea.tat de la derni&eg.re op&ea.ration graphique (_GROK, _GRERROR...).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1423 id=R__IMAGESIZE._ImageSize
@@ -7578,7 +7580,7 @@ _ImageSize(X1, Y1, X2, Y2)
 :p.:hp7.Description:ehp7.
 :p.Rend la taille du tampon d'une image.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1424 id=R__IMAGESIZE_W._ImageSize_W
@@ -7591,7 +7593,7 @@ _ImageSize_W(Wx1, Wy1, Wx2, Wy2)
 :p.:hp7.Description:ehp7.
 :p.Idem en coordonn&ea.es de fen&ec.tre.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1425 id=R__IMAGESIZE_WXY._ImageSize_WXY
@@ -7604,7 +7606,7 @@ _ImageSize_WXY(Var WXY1, Var WXY2)
 :p.:hp7.Description:ehp7.
 :p.Idem avec des enregistrements.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1426 id=R__LINETO._LineTo
@@ -7617,7 +7619,7 @@ _LineTo(X, Y)
 :p.:hp7.Description:ehp7.
 :p.Trace un segment depuis la position courante.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1427 id=R__LINETO_W._LineTo_W
@@ -7630,7 +7632,7 @@ _LineTo_W(Wx, Wy)
 :p.:hp7.Description:ehp7.
 :p.Idem en coordonn&ea.es de fen&ec.tre.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1428 id=R__MOVETO._MoveTo
@@ -7643,7 +7645,7 @@ _MoveTo(X, Y)
 :p.:hp7.Description:ehp7.
 :p.D&ea.place la position courante.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1429 id=R__MOVETO_W._MoveTo_W
@@ -7656,7 +7658,7 @@ _MoveTo_W(Wx, Wy)
 :p.:hp7.Description:ehp7.
 :p.Idem en coordonn&ea.es de fen&ec.tre.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1430 id=R__OUTGTEXT._OutGText
@@ -7669,7 +7671,7 @@ _OutGText(S)
 :p.:hp7.Description:ehp7.
 :p.&Ea.crit un texte avec la police graphique courante.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1431 id=R__OUTMEM._OutMem
@@ -7682,7 +7684,7 @@ _OutMem(Var Texte, Longueur)
 :p.:hp7.Description:ehp7.
 :p.&Ea.crit un texte d'une longueur donn&ea.e.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1432 id=R__OUTTEXT._OutText
@@ -7695,7 +7697,7 @@ _OutText(S)
 :p.:hp7.Description:ehp7.
 :p.&Ea.crit un texte &ag. la position de texte courante.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1433 id=R__PIE._Pie
@@ -7708,7 +7710,7 @@ _Pie(Controle, X1, Y1, X2, Y2, X3, Y3, X4, Y4)
 :p.:hp7.Description:ehp7.
 :p.Trace un secteur d'ellipse.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1434 id=R__PIE_WXY._Pie_WXY
@@ -7721,7 +7723,7 @@ _Pie_WXY(Controle, Var WXY1, Var WXY2, Var WXY3, Var WXY4)
 :p.:hp7.Description:ehp7.
 :p.Idem en coordonn&ea.es de fen&ec.tre.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1435 id=R__PUTIMAGE._PutImage
@@ -7734,7 +7736,7 @@ _PutImage(X, Y, Var Tampon, Action)
 :p.:hp7.Description:ehp7.
 :p.Affiche une image (_GPSET, _GPRESET, _GAND, _GOR, _GXOR).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1436 id=R__PUTIMAGE_W._PutImage_W
@@ -7747,7 +7749,7 @@ _PutImage_W(Wx, Wy, Var Tampon, Action)
 :p.:hp7.Description:ehp7.
 :p.Idem en coordonn&ea.es de fen&ec.tre.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1437 id=R__RECTANGLE._Rectangle
@@ -7760,7 +7762,7 @@ _Rectangle(Controle, X1, Y1, X2, Y2)
 :p.:hp7.Description:ehp7.
 :p.Trace un rectangle &colon. contour (_GBORDER) ou plein (_GFILLINTERIOR).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1438 id=R__RECTANGLE_W._Rectangle_W
@@ -7773,7 +7775,7 @@ _Rectangle_W(Controle, Wx1, Wy1, Wx2, Wy2)
 :p.:hp7.Description:ehp7.
 :p.Idem en coordonn&ea.es de fen&ec.tre.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1439 id=R__RECTANGLE_WXY._Rectangle_WXY
@@ -7786,7 +7788,7 @@ _Rectangle_WXY(Controle, Var WXY1, Var WXY2)
 :p.:hp7.Description:ehp7.
 :p.Idem avec des enregistrements de coordonn&ea.es.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1440 id=R__REGISTERFONTS._RegisterFonts
@@ -7799,7 +7801,7 @@ _RegisterFonts(Chemin)
 :p.:hp7.Description:ehp7.
 :p.Charge les polices graphiques (.FON).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1441 id=R__REMAPALLPALETTE._RemapAllPalette
@@ -7812,7 +7814,7 @@ _RemapAllPalette(Var Couleurs)
 :p.:hp7.Description:ehp7.
 :p.Change toute la palette.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1442 id=R__REMAPPALETTE._RemapPalette
@@ -7825,7 +7827,7 @@ _RemapPalette(Index, Couleur)
 :p.:hp7.Description:ehp7.
 :p.Change une entr&ea.e de la palette.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1443 id=R__SCROLLTEXTWINDOW._ScrollTextWindow
@@ -7838,7 +7840,7 @@ _ScrollTextWindow(Lignes)
 :p.:hp7.Description:ehp7.
 :p.Fait d&ea.filer la fen&ec.tre de texte.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1444 id=R__SELECTPALETTE._SelectPalette
@@ -7851,7 +7853,7 @@ _SelectPalette(N)
 :p.:hp7.Description:ehp7.
 :p.Choisit une palette CGA.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1445 id=R__SETACTIVEPAGE._SetActivePage
@@ -7864,7 +7866,7 @@ _SetActivePage(Page)
 :p.:hp7.Description:ehp7.
 :p.Choisit la page o&ug. l'on dessine.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1446 id=R__SETBKCOLOR._SetBkColor
@@ -7877,7 +7879,7 @@ _SetBkColor(Couleur)
 :p.:hp7.Description:ehp7.
 :p.Choisit la couleur du fond.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1447 id=R__SETCLIPRGN._SetClipRgn
@@ -7890,7 +7892,7 @@ _SetClipRgn(X1, Y1, X2, Y2)
 :p.:hp7.Description:ehp7.
 :p.D&ea.finit la zone de d&ea.coupage.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1448 id=R__SETCOLOR._SetColor
@@ -7903,7 +7905,7 @@ _SetColor(Couleur)
 :p.:hp7.Description:ehp7.
 :p.Choisit la couleur de dessin.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1449 id=R__SETFILLMASK._SetFillMask
@@ -7916,7 +7918,7 @@ _SetFillMask(Var Masque)
 :p.:hp7.Description:ehp7.
 :p.D&ea.finit le motif de remplissage de 8 x 8.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1450 id=R__SETFONT._SetFont
@@ -7929,7 +7931,7 @@ _SetFont(Options)
 :p.:hp7.Description:ehp7.
 :p.Choisit une police ('t''helv''h12w8' ...).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1451 id=R__SETGTEXTVECTOR._SetGTextVector
@@ -7942,7 +7944,7 @@ _SetGTextVector(X, Y)
 :p.:hp7.Description:ehp7.
 :p.Choisit l'orientation du texte graphique.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1452 id=R__SETLINESTYLE._SetLineStyle
@@ -7955,7 +7957,7 @@ _SetLineStyle(Masque)
 :p.:hp7.Description:ehp7.
 :p.Choisit le motif du trait (16 bits).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1453 id=R__SETPIXEL._SetPixel
@@ -7968,7 +7970,7 @@ _SetPixel(X, Y)
 :p.:hp7.Description:ehp7.
 :p.Allume un point dans la couleur courante.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1454 id=R__SETPIXEL_W._SetPixel_W
@@ -7981,7 +7983,7 @@ _SetPixel_W(Wx, Wy)
 :p.:hp7.Description:ehp7.
 :p.Idem en coordonn&ea.es de fen&ec.tre.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1455 id=R__SETTEXTCOLOR._SetTextColor
@@ -7994,7 +7996,7 @@ _SetTextColor(Couleur)
 :p.:hp7.Description:ehp7.
 :p.Choisit la couleur du texte.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1456 id=R__SETTEXTCURSOR._SetTextCursor
@@ -8007,7 +8009,7 @@ _SetTextCursor(Forme)
 :p.:hp7.Description:ehp7.
 :p.Change la forme du curseur texte.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1457 id=R__SETTEXTPOSITION._SetTextPosition
@@ -8020,7 +8022,7 @@ _SetTextPosition(Ligne, Colonne)
 :p.:hp7.Description:ehp7.
 :p.Place la position de texte.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1458 id=R__SETTEXTROWS._SetTextRows
@@ -8033,7 +8035,7 @@ _SetTextRows(Lignes)
 :p.:hp7.Description:ehp7.
 :p.Choisit le nombre de lignes de texte.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1459 id=R__SETTEXTWINDOW._SetTextWindow
@@ -8046,7 +8048,7 @@ _SetTextWindow(L1, C1, L2, C2)
 :p.:hp7.Description:ehp7.
 :p.D&ea.finit la fen&ec.tre de texte.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1460 id=R__SETVIDEOMODE._SetVideoMode
@@ -8059,7 +8061,7 @@ _SetVideoMode(Mode)
 :p.:hp7.Description:ehp7.
 :p.Choisit le mode vid&ea.o (_VRES16COLOR, _DEFAULTMODE...) ; rend le nombre de lignes de texte, 0 en cas d'&ea.chec.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1461 id=R__SETVIDEOMODEROWS._SetVideoModeRows
@@ -8072,7 +8074,7 @@ _SetVideoModeRows(Mode, Lignes)
 :p.:hp7.Description:ehp7.
 :p.Choisit le mode vid&ea.o et le nombre de lignes de texte.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1462 id=R__SETVIEWORG._SetViewOrg
@@ -8085,7 +8087,7 @@ _SetViewOrg(X, Y)
 :p.:hp7.Description:ehp7.
 :p.D&ea.place l'origine des coordonn&ea.es.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1463 id=R__SETVIEWPORT._SetViewport
@@ -8098,7 +8100,7 @@ _SetViewport(X1, Y1, X2, Y2)
 :p.:hp7.Description:ehp7.
 :p.D&ea.finit la cl&oc.ture et l'origine.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1464 id=R__SETVISUALPAGE._SetVisualPage
@@ -8111,7 +8113,7 @@ _SetVisualPage(Page)
 :p.:hp7.Description:ehp7.
 :p.Choisit la page affich&ea.e.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1465 id=R__SETWINDOW._SetWindow
@@ -8124,7 +8126,7 @@ _SetWindow(Inverser, X1, Y1, X2, Y2)
 :p.:hp7.Description:ehp7.
 :p.D&ea.finit un rep&eg.re r&ea.el (coordonn&ea.es de fen&ec.tre).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1466 id=R__SETWRITEMODE._SetWriteMode
@@ -8137,7 +8139,7 @@ _SetWriteMode(Mode)
 :p.:hp7.Description:ehp7.
 :p.Choisit le mode d'&ea.criture (_GPSET, _GXOR...).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1467 id=R__UNREGISTERFONTS._UnRegisterFonts
@@ -8150,7 +8152,7 @@ _UnRegisterFonts
 :p.:hp7.Description:ehp7.
 :p.Lib&eg.re les polices graphiques.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h3 res=1468 id=R__WRAPON._WrapOn
@@ -8163,13 +8165,13 @@ _WrapOn(Option)
 :p.:hp7.Description:ehp7.
 :p.Active ou coupe le retour &ag. la ligne automatique.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Comme Graph, elle sert les destinations DOS et Windows de TPCW32 ; sous OS2-Zero, dessinez avec GPI dans une fen&ec.tre Presentation Manager.
+:p.Unit&ea. MSGraph de QuickPascal, reconnue seulement avec l'option --quickpascal d'OS2PC (ou {$DEFINE QUICKPASCAL}). Sous OS2-Zero, le dessin se fait dans la fen&ec.tre graphique ouverte par _SetVideoMode (640 x 480, 16 couleurs, W32GUI.DLL).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_MSGRAPH.MSGraph:elink..
 :h2 res=1469 id=U_SANE.Unit&ea. SANE
 :i1.SANE
 :i1.Unit&ea. SANE
-:p.L'unit&ea. :hp2.SANE:ehp2. d'Apple Pascal (Standard Apple Numerics Environment) &colon. conversions d&ea.cimales, fonctions math&ea.matiques, environnement IEEE (arrondis, exceptions). Reconnue seulement avec l'option :hp2.--applepascal:ehp2. ou :hp2.--sane:ehp2. d'OS2PC. :hp2.Essay&ea.e sous OS2-Zero, elle rend des r&ea.sultats faux:ehp2. (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. utilisez les fonctions de System. Constantes &colon. :link reftype=hd refid=C_CONSTANTES_DE_SANE.Constantes de SANE:elink..
+:p.L'unit&ea. :hp2.SANE:ehp2. d'Apple Pascal (Standard Apple Numerics Environment) &colon. conversions d&ea.cimales, fonctions math&ea.matiques, environnement IEEE (arrondis, exceptions). Elle est reconnue par Uses SANE, ou avec l'option :hp2.--applepascal:ehp2. ou :hp2.--sane:ehp2. d'OS2PC. Ses fonctions sont calcul&ea.es par le coprocesseur x87 (corrig&ea. &colon. elles rendaient autrefois des r&ea.sultats faux) &colon. sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024. Constantes &colon. :link reftype=hd refid=C_CONSTANTES_DE_SANE.Constantes de SANE:elink..
 :p.:hp7.Proc&ea.dures et fonctions (52):ehp7.
 :p.:link reftype=hd refid=R_ANNUITY.Annuity:elink., :link reftype=hd refid=R_CLASSCOMP.ClassComp:elink., :link reftype=hd refid=R_CLASSDOUBLE.ClassDouble:elink., :link reftype=hd refid=R_CLASSEXTENDED.ClassExtended:elink., :link reftype=hd refid=R_CLASSREAL.ClassReal:elink., :link reftype=hd refid=R_COMPOUND.Compound:elink., :link reftype=hd refid=R_COPYSIGN.CopySign:elink., :link reftype=hd refid=R_CSTR2DEC.CStr2Dec:elink., :link reftype=hd refid=R_DEC2NUM.Dec2Num:elink., :link reftype=hd refid=R_DEC2STR.Dec2Str:elink., :link reftype=hd refid=R_EXP1.Exp1:elink., :link reftype=hd refid=R_EXP2.Exp2:elink., :link reftype=hd refid=R_GETENVIRONMENT.GetEnvironment:elink., :link reftype=hd refid=R_GETHALTVECTOR.GetHaltVector:elink., :link reftype=hd refid=R_GETPRECISION.GetPrecision:elink., :link reftype=hd refid=R_GETROUND.GetRound:elink., :link reftype=hd refid=R_LN1.Ln1:elink., :link reftype=hd refid=R_LOG2.Log2:elink., :link reftype=hd refid=R_LOGB.Logb:elink., :link reftype=hd refid=R_NAN.NaN:elink., :link reftype=hd refid=R_NEXTDOUBLE.NextDouble:elink., :link reftype=hd refid=R_NEXTEXTENDED.NextExtended:elink., :link reftype=hd refid=R_NEXTREAL.NextReal:elink., :link reftype=hd refid=R_NUM2COMP.Num2Comp:elink., :link reftype=hd refid=R_NUM2DEC.Num2Dec:elink., :link reftype=hd refid=R_NUM2DOUBLE.Num2Double:elink., :link reftype=hd refid=R_NUM2EXTENDED.Num2Extended:elink., :link reftype=hd refid=R_NUM2INTEGER.Num2Integer:elink., :link reftype=hd refid=R_NUM2LONGINT.Num2LongInt:elink., :link reftype=hd refid=R_NUM2REAL.Num2Real:elink., :link reftype=hd refid=R_NUM2STR.Num2Str:elink., :link reftype=hd refid=R_PROCENTRY.ProcEntry:elink., :link reftype=hd refid=R_PROCEXIT.ProcExit:elink., :link reftype=hd refid=R_RANDOMX.RandomX:elink., :link reftype=hd refid=R_RELATION.Relation:elink., :link reftype=hd refid=R_REMAINDER.Remainder:elink., :link reftype=hd refid=R_RINT.Rint:elink., :link reftype=hd refid=R_SCALB.Scalb:elink., :link reftype=hd refid=R_SETENVIRONMENT.SetEnvironment:elink., :link reftype=hd refid=R_SETEXCEPTION.SetException:elink., :link reftype=hd refid=R_SETHALT.SetHalt:elink., :link reftype=hd refid=R_SETHALTVECTOR.SetHaltVector:elink., :link reftype=hd refid=R_SETPRECISION.SetPrecision:elink., :link reftype=hd refid=R_SETROUND.SetRound:elink., :link reftype=hd refid=R_SIGNNUM.SignNum:elink., :link reftype=hd refid=R_STR2DEC.Str2Dec:elink., :link reftype=hd refid=R_STR2NUM.Str2Num:elink., :link reftype=hd refid=R_TAN.Tan:elink., :link reftype=hd refid=R_TESTEXCEPTION.TestException:elink., :link reftype=hd refid=R_TESTHALT.TestHalt:elink., :link reftype=hd refid=R_XPWRI.XPwrI:elink., :link reftype=hd refid=R_XPWRY.XPwrY:elink..
 :h3 res=1470 id=R_ANNUITY.Annuity
@@ -8182,7 +8184,7 @@ Annuity(Taux, N)
 :p.:hp7.Description:ehp7.
 :p.Facteur d'annuit&ea..
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1471 id=R_CLASSCOMP.ClassComp
@@ -8195,7 +8197,7 @@ ClassComp(X)
 :p.:hp7.Description:ehp7.
 :p.Classe d'un Comp.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1472 id=R_CLASSDOUBLE.ClassDouble
@@ -8208,7 +8210,7 @@ ClassDouble(X)
 :p.:hp7.Description:ehp7.
 :p.Classe d'un Double.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1473 id=R_CLASSEXTENDED.ClassExtended
@@ -8221,7 +8223,7 @@ ClassExtended(X)
 :p.:hp7.Description:ehp7.
 :p.Classe d'un Extended.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1474 id=R_CLASSREAL.ClassReal
@@ -8234,7 +8236,7 @@ ClassReal(X)
 :p.:hp7.Description:ehp7.
 :p.Classe d'un Real (z&ea.ro, normal, infini, NaN...).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1475 id=R_COMPOUND.Compound
@@ -8247,7 +8249,7 @@ Compound(Taux, N)
 :p.:hp7.Description:ehp7.
 :p.Int&ea.r&ec.t compos&ea. &colon. (1 + Taux) puissance N.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1476 id=R_COPYSIGN.CopySign
@@ -8260,7 +8262,7 @@ CopySign(X, Y)
 :p.:hp7.Description:ehp7.
 :p.Y avec le signe de X.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1477 id=R_CSTR2DEC.CStr2Dec
@@ -8273,7 +8275,7 @@ CStr2Dec(S, Var Index, Var D, Var Valide)
 :p.:hp7.Description:ehp7.
 :p.Idem pour une cha&ic.ne &ag. z&ea.ro terminal.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1478 id=R_DEC2NUM.Dec2Num
@@ -8286,7 +8288,7 @@ Dec2Num(D)
 :p.:hp7.Description:ehp7.
 :p.Convertit un enregistrement d&ea.cimal en nombre.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1479 id=R_DEC2STR.Dec2Str
@@ -8299,7 +8301,7 @@ Dec2Str(Format, D, Var S)
 :p.:hp7.Description:ehp7.
 :p.Convertit un enregistrement d&ea.cimal en cha&ic.ne.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1480 id=R_EXP1.Exp1
@@ -8312,7 +8314,7 @@ Exp1(X)
 :p.:hp7.Description:ehp7.
 :p.e puissance X moins 1.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1481 id=R_EXP2.Exp2
@@ -8325,7 +8327,7 @@ Exp2(X)
 :p.:hp7.Description:ehp7.
 :p.2 puissance X.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1482 id=R_GETENVIRONMENT.GetEnvironment
@@ -8338,7 +8340,7 @@ GetEnvironment(Var E)
 :p.:hp7.Description:ehp7.
 :p.Sauve l'environnement num&ea.rique.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1483 id=R_GETHALTVECTOR.GetHaltVector
@@ -8351,7 +8353,7 @@ GetHaltVector
 :p.:hp7.Description:ehp7.
 :p.Rend l'adresse de la routine d'arr&ec.t.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1484 id=R_GETPRECISION.GetPrecision
@@ -8364,7 +8366,7 @@ GetPrecision
 :p.:hp7.Description:ehp7.
 :p.Rend la pr&ea.cision des calculs.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1485 id=R_GETROUND.GetRound
@@ -8377,7 +8379,7 @@ GetRound
 :p.:hp7.Description:ehp7.
 :p.Rend le mode d'arrondi.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1486 id=R_LN1.Ln1
@@ -8390,7 +8392,7 @@ Ln1(X)
 :p.:hp7.Description:ehp7.
 :p.ln(1 + X), pr&ea.cis pour X petit.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1487 id=R_LOG2.Log2
@@ -8403,7 +8405,7 @@ Log2(X)
 :p.:hp7.Description:ehp7.
 :p.Logarithme en base 2.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1488 id=R_LOGB.Logb
@@ -8416,7 +8418,7 @@ Logb(X)
 :p.:hp7.Description:ehp7.
 :p.Exposant binaire de X.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1489 id=R_NAN.NaN
@@ -8429,7 +8431,7 @@ NaN(Code)
 :p.:hp7.Description:ehp7.
 :p.Rend un NaN de code donn&ea..
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1490 id=R_NEXTDOUBLE.NextDouble
@@ -8442,7 +8444,7 @@ NextDouble(X, Y)
 :p.:hp7.Description:ehp7.
 :p.Double suivant X vers Y.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1491 id=R_NEXTEXTENDED.NextExtended
@@ -8455,7 +8457,7 @@ NextExtended(X, Y)
 :p.:hp7.Description:ehp7.
 :p.Extended suivant X vers Y.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1492 id=R_NEXTREAL.NextReal
@@ -8468,7 +8470,7 @@ NextReal(X, Y)
 :p.:hp7.Description:ehp7.
 :p.R&ea.el suivant X dans la direction de Y.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1493 id=R_NUM2COMP.Num2Comp
@@ -8481,7 +8483,7 @@ Num2Comp(X)
 :p.:hp7.Description:ehp7.
 :p.Convertit en Comp.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1494 id=R_NUM2DEC.Num2Dec
@@ -8494,7 +8496,7 @@ Num2Dec(Format, X, Var D)
 :p.:hp7.Description:ehp7.
 :p.Convertit un nombre en enregistrement d&ea.cimal.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1495 id=R_NUM2DOUBLE.Num2Double
@@ -8507,7 +8509,7 @@ Num2Double(X)
 :p.:hp7.Description:ehp7.
 :p.Convertit en Double.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1496 id=R_NUM2EXTENDED.Num2Extended
@@ -8520,7 +8522,7 @@ Num2Extended(X)
 :p.:hp7.Description:ehp7.
 :p.Convertit en Extended.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1497 id=R_NUM2INTEGER.Num2Integer
@@ -8533,7 +8535,7 @@ Num2Integer(X)
 :p.:hp7.Description:ehp7.
 :p.Convertit un r&ea.el en Integer.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1498 id=R_NUM2LONGINT.Num2LongInt
@@ -8546,7 +8548,7 @@ Num2LongInt(X)
 :p.:hp7.Description:ehp7.
 :p.Convertit un r&ea.el en LongInt.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1499 id=R_NUM2REAL.Num2Real
@@ -8559,7 +8561,7 @@ Num2Real(X)
 :p.:hp7.Description:ehp7.
 :p.Convertit en Real.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1500 id=R_NUM2STR.Num2Str
@@ -8572,7 +8574,7 @@ Num2Str(Format, X, Var S)
 :p.:hp7.Description:ehp7.
 :p.Convertit un nombre en cha&ic.ne d&ea.cimale.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1501 id=R_PROCENTRY.ProcEntry
@@ -8585,7 +8587,7 @@ ProcEntry(Var E)
 :p.:hp7.Description:ehp7.
 :p.Sauve l'environnement et le remet par d&ea.faut.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1502 id=R_PROCEXIT.ProcExit
@@ -8598,7 +8600,7 @@ ProcExit(E)
 :p.:hp7.Description:ehp7.
 :p.Restaure l'environnement et l&eg.ve les exceptions en attente.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1503 id=R_RANDOMX.RandomX
@@ -8611,7 +8613,7 @@ RandomX(Var Graine)
 :p.:hp7.Description:ehp7.
 :p.Nombre pseudo-al&ea.atoire de SANE.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1504 id=R_RELATION.Relation
@@ -8624,7 +8626,7 @@ Relation(X, Y)
 :p.:hp7.Description:ehp7.
 :p.Relation entre deux r&ea.els (GreaterThan, LessThan, EqualTo, Unordered).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1505 id=R_REMAINDER.Remainder
@@ -8637,7 +8639,7 @@ Remainder(X, Y, Var Quotient)
 :p.:hp7.Description:ehp7.
 :p.Reste IEEE de X / Y.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1506 id=R_RINT.Rint
@@ -8650,7 +8652,7 @@ Rint(X)
 :p.:hp7.Description:ehp7.
 :p.Arrondit &ag. l'entier selon le mode d'arrondi.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1507 id=R_SCALB.Scalb
@@ -8663,7 +8665,7 @@ Scalb(N, X)
 :p.:hp7.Description:ehp7.
 :p.X multipli&ea. par 2 puissance N.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1508 id=R_SETENVIRONMENT.SetEnvironment
@@ -8676,7 +8678,7 @@ SetEnvironment(E)
 :p.:hp7.Description:ehp7.
 :p.Restaure l'environnement num&ea.rique.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1509 id=R_SETEXCEPTION.SetException
@@ -8689,7 +8691,7 @@ SetException(E, Etat)
 :p.:hp7.Description:ehp7.
 :p.L&eg.ve ou efface une exception (Invalid, Underflow, Overflow, DivByZero, Inexact).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1510 id=R_SETHALT.SetHalt
@@ -8702,7 +8704,7 @@ SetHalt(E, Etat)
 :p.:hp7.Description:ehp7.
 :p.Arr&ec.te ou non le programme sur une exception.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1511 id=R_SETHALTVECTOR.SetHaltVector
@@ -8715,7 +8717,7 @@ SetHaltVector(P)
 :p.:hp7.Description:ehp7.
 :p.Change la routine d'arr&ec.t.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1512 id=R_SETPRECISION.SetPrecision
@@ -8728,7 +8730,7 @@ SetPrecision(P)
 :p.:hp7.Description:ehp7.
 :p.Choisit la pr&ea.cision des calculs.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1513 id=R_SETROUND.SetRound
@@ -8741,7 +8743,7 @@ SetRound(Mode)
 :p.:hp7.Description:ehp7.
 :p.Choisit le mode d'arrondi.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1514 id=R_SIGNNUM.SignNum
@@ -8754,7 +8756,7 @@ SignNum(X)
 :p.:hp7.Description:ehp7.
 :p.0 si X est positif, 1 s'il est n&ea.gatif.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1515 id=R_STR2DEC.Str2Dec
@@ -8767,7 +8769,7 @@ Str2Dec(S, Var Index, Var D, Var Valide)
 :p.:hp7.Description:ehp7.
 :p.Analyse une cha&ic.ne d&ea.cimale.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1516 id=R_STR2NUM.Str2Num
@@ -8780,7 +8782,7 @@ Str2Num(S)
 :p.:hp7.Description:ehp7.
 :p.Convertit une cha&ic.ne d&ea.cimale en nombre.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1517 id=R_TAN.Tan
@@ -8793,7 +8795,7 @@ Tan(X)
 :p.:hp7.Description:ehp7.
 :p.Tangente de X (radians).
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1518 id=R_TESTEXCEPTION.TestException
@@ -8806,7 +8808,7 @@ TestException(E)
 :p.:hp7.Description:ehp7.
 :p.Rend l'&ea.tat d'une exception.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1519 id=R_TESTHALT.TestHalt
@@ -8819,7 +8821,7 @@ TestHalt(E)
 :p.:hp7.Description:ehp7.
 :p.Rend l'&ea.tat d'arr&ec.t d'une exception.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1520 id=R_XPWRI.XPwrI
@@ -8832,7 +8834,7 @@ XPwrI(X, I)
 :p.:hp7.Description:ehp7.
 :p.X puissance enti&eg.re I.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h3 res=1521 id=R_XPWRY.XPwrY
@@ -8845,7 +8847,7 @@ XPwrY(X, Y)
 :p.:hp7.Description:ehp7.
 :p.X puissance Y.
 :p.:hp7.Sous OS2-Zero:ehp7.
-:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue seulement avec les options --applepascal ou --sane d'OS2PC. Elle sert aux sources d'Apple Pascal ; un programme &ea.crit pour OS2-Zero utilise les fonctions de System (Sqrt, Exp, Ln...) et les types Single, Double, Extended. Attention &colon. essay&ea.es sous OS2-Zero, ces fonctions rendent des r&ea.sultats faux (Log2(8.0) = 8, Tan(0.5) = 0.5, XPwrY(2.0, 10.0) = 10) &colon. ne vous y fiez pas.
+:p.Unit&ea. SANE d'Apple Pascal (arithm&ea.tique num&ea.rique standard d'Apple), reconnue par Uses SANE ou avec les options --applepascal ou --sane d'OS2PC. Elle sert surtout aux sources d'Apple Pascal ; ses fonctions sont calcul&ea.es par le coprocesseur x87 (sous OS2-Zero, Log2(8.0) = 3, Tan(0.5) = 0.5463, XPwrY(2.0, 10.0) = 1024).
 :p.:hp7.Voir aussi:ehp7.
 :p.:link reftype=hd refid=U_SANE.SANE:elink..
 :h2 res=1522 id=U_TRANSCEND.Unit&ea. Transcend
@@ -9349,7 +9351,7 @@ End.
 :dd.+ (concat&ea.nation), comparaisons (ordre des codes), S[I] (I-&eg.me caract&eg.re)
 :edl.
 :p.String[N] limite la longueur &ag. N caract&eg.res (les caract&eg.res en trop sont coup&ea.s &ag. l'affectation), mais occupe 256 octets sous OS2-Zero &colon. un tableau de 1000 String[10] occupe 256 000 octets.
-:p.Une constante cha&ic.ne fait au plus 255 caract&eg.res &colon. au-del&ag., OS2PC ne signale rien mais les donn&ea.es suivantes sont ab&ic.m&ea.es ; d&ea.coupez les longs textes. M&ec.me avec {$H+}, String reste la cha&ic.ne courte sous OS2PC ; pour une cha&ic.ne longue, d&ea.clarez :link reftype=hd refid=T_ANSISTRING.AnsiString:elink.. :hp2.ShortString:ehp2. est un synonyme de la cha&ic.ne courte.
+:p.Une constante cha&ic.ne fait au plus 255 caract&eg.res &colon. au-del&ag., OS2PC ne signale rien mais les donn&ea.es suivantes sont ab&ic.m&ea.es ; d&ea.coupez les longs textes. Pour une cha&ic.ne longue, d&ea.clarez :link reftype=hd refid=T_ANSISTRING.AnsiString:elink., ou mettez {$H+} &colon. String devient alors une AnsiString. :hp2.ShortString:ehp2. est un synonyme de la cha&ic.ne courte.
 :p.Une fonction qui rend une String et appelle d'autres fonctions de cha&ic.ne doit calculer son r&ea.sultat dans une variable locale et l'affecter &ag. la fin (les cha&ic.nes temporaires peuvent &ec.tre r&ea.utilis&ea.es).
 :p.Les cha&ic.nes de l'API d'OS/2 sont termin&ea.es par #0 (ASCIIZ) &colon. convertissez-les par StrPCopy et StrPas (unit&ea. Strings), ou copiez les caract&eg.res vous-m&ec.me.
 :p.:hp7.Exemple:ehp7.
@@ -9376,7 +9378,7 @@ End.
 :dt.Longueur
 :dd.jusqu'&ag. la m&ea.moire disponible
 :dt.Disponible
-:dd.dans tous les modes, en d&ea.clarant le type AnsiString (avec OS2PC, {$H+} ne change pas String)
+:dd.dans tous les modes, en d&ea.clarant le type AnsiString, ou par {$H+}, qui fait de String une AnsiString
 :edl.
 :p.SetLength(S, N) fixe la longueur ; S[I] donne le I-&eg.me caract&eg.re ; PChar(S) donne l'adresse des caract&eg.res (termin&ea.s par #0). Synonymes &colon. :hp2.RawByteString:ehp2., :hp2.UTF8String:ehp2..
 :p.Les cha&ic.nes temporaires d'AnsiString du runtime sont communes au programme &colon. dans un programme Presentation Manager &ag. deux fils, un seul fil doit utiliser les AnsiString.
@@ -9667,7 +9669,7 @@ End.
 :edl.
 :p.Les proc&ea.dures de fen&ec.tre de Presentation Manager sont pass&ea.es &ag. l'API par leur adresse &colon. LongInt(@ProcFenetre).
 :p.:hp7.Attention sous OS2-Zero:ehp7.
-:p.Une variable de type proc&ea.dural fonctionne (affectation, puis appel). En revanche, :hp2.passer une routine en param&eg.tre:ehp2. d'un type proc&ea.dural (Table(Doubler) avec Procedure Table(F &colon. TFonc)) se compile mais s'arr&ec.te &ag. l'ex&ea.cution (Runtime error 216) &colon. passez plut&oc.t une variable proc&ea.durale globale, ou l'adresse en LongInt. Ne donnez pas &ag. une fonction le nom d'un type (Double, Single...).
+:p.Une variable de type proc&ea.dural fonctionne (affectation, puis appel). On peut aussi :hp2.passer une routine en param&eg.tre:ehp2. d'un type proc&ea.dural (Table(Doubler) avec Procedure Table(F &colon. TFonc)) &colon. OS2PC passe l'adresse de la routine (corrig&ea. &colon. l'appel s'arr&ec.tait autrefois par l'erreur 216). Ne donnez pas &ag. une fonction le nom d'un type (Double, Single...).
 :p.:hp7.Exemple:ehp7.
 :xmp.
 Type TFonc = Function(X &colon. LongInt) &colon. LongInt;
@@ -10206,7 +10208,7 @@ If (P <> Nil) And (P^.Valeur > 0) Then ...   { sur grace a B- }
 :i1.$PUSH
 :i1.$POP
 :p.:hp2.{$H+}:ehp2. / :hp2.{$H-}:ehp2. &colon. dans Free Pascal, String d&ea.signe AnsiString ({$H+}) ou la cha&ic.ne courte de 255 caract&eg.res ({$H-}).
-:p.:hp2.Sous OS2PC, la directive est accept&ea.e mais String reste la cha&ic.ne courte:ehp2. &colon. en {$MODE OBJFPC}{$H+}, SizeOf(String) = 256 et une concat&ea.nation s'arr&ec.te &ag. 254 caract&eg.res (v&ea.rifi&ea. sous OS2-Zero). Pour une cha&ic.ne longue, d&ea.clarez explicitement la variable :hp2.AnsiString:ehp2.. {$PUSH} et {$POP} sauvent et r&ea.tablissent ce r&ea.glage.
+:p.:hp2.Sous OS2PC, {$H+} fait de String une AnsiString:ehp2. (variables globales et locales, r&ea.sultats de fonctions, champs, param&eg.tres), comme Free Pascal et Delphi &colon. en {$MODE OBJFPC}{$H+}, une concat&ea.nation d&ea.passe 255 caract&eg.res (300 caract&eg.res v&ea.rifi&ea.s sous OS2-Zero). {$H-} revient &ag. la cha&ic.ne courte. {$PUSH} et {$POP} sauvent et r&ea.tablissent ce r&ea.glage.
 :h2 res=1588 id=D__Q___S___A___N___G___X.$Q, $S, $A, $N, $G, $X
 :i1.$Q
 :i1.$S

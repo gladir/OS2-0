@@ -619,7 +619,7 @@ Begin
     'LS : sans importation|  souris, '#130'cran, dossiers, presse-papiers|  charg'#130's par MOUCALLS et PMWIN');
   ArCmd('B|6|290|620|108|R|OS2KRNL : exports PE sous le nom DOSCALLS.DLL');
   ArCmd('+|144 noms Win32 (CreateFileA, ReadFile, CreateProcessA...), les Krn* et FSH_*|ResolveImpo' +
-    'rt : exports du noyau d''abord, puis la DLL nomm'#130'e (LoadModule)|r'#130'gion 00800000h-00FFFFFFh ' +
+    'rt : noyau, puis la DLL nomm'#130'e ; W32GUI.DLL (Graph) : DLL d''abord|r'#130'gion 00800000h-00FFFFFFh ' +
     ': base pr'#130'f'#130'r'#130'e, sinon 64 Ko libres + .reloc');
   ArCmd('+|pleine : PAlloc au-dessus de 16 Mo ; recherche LIBPATH, C:\, C:\DLL, PATH|une seule copi' +
     'e par DLL : donn'#130'es globales partag'#130'es par tous les processus');

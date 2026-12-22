@@ -18,6 +18,7 @@ L'API d'OS/2 est offerte par des bibliothèques dynamiques (DLL), écrites chacu
 - [Bibliothèque OS2SM.DLL](#bibliothèque-os2smdll)
 - [Bibliothèque HELPMGR.DLL](#bibliothèque-helpmgrdll)
 - [Bibliothèque LIBUNI.DLL](#bibliothèque-libunidll)
+- [Bibliothèque W32GUI.DLL](#bibliothèque-w32guidll)
 
 ## Bibliothèque DOSCALLS.DLL
 
@@ -300,3 +301,20 @@ Le fichier <b>DLL/LIBUNI.PAS</b> est la bibliothèque OS/2 <b>LIBUNI.DLL</b> (li
 </table>
 
 UniMakeKey, UniGetColval, UniGetOverride, UniProcessUconv et Locale ne sont pas documentées par IBM : leur rôle est décrit dans le source. Le programme <b>DLL/TESTUNI.PAS</b> vérifie ces fonctions (107 vérifications).
+
+## Bibliothèque W32GUI.DLL
+
+<b>Nouveau.</b> Le fichier <b>DLL/W32GUI.PAS</b> est la bibliothèque <b>W32GUI.DLL</b> (base préférée 00800000h, relogée au besoin), qui donne aux programmes compilés par OS2PC les fonctions graphiques de Win32 qu'appelle le runtime des unités <b>Graph</b> (Turbo Pascal), <b>Graph3</b> (Turbo Pascal 3), <b>MSGraph</b> (QuickPascal) et WinGraph. Autrefois ces fonctions étaient demandées à DOSCALLS.DLL, où elles n'existaient pas : le programme s'arrêtait au chargement (SYS1804, LoadCursorA). OS2PC importe maintenant ces 40 fonctions de W32GUI.DLL quand le programme utilise une unité graphique (<code>ProgUsesGraph</code>), et le noyau cherche une importation de W32GUI.DLL dans la DLL avant ses propres exportations (<code>ResolveImport</code>, partie 13).
+
+<table>
+	<tr><th>Fonctions</th><th>Rôle</th></tr>
+	<tr><td>RegisterClassA, CreateWindowExA, DestroyWindow, ShowWindow, UpdateWindow, DefWindowProcA, GetClientRect, InvalidateRect, LoadCursorA</td><td>La fenêtre graphique : une fenêtre de Presentation Manager centrée, titrée « NOM.EXE - Graph », zone client de 640 × 480.</td></tr>
+	<tr><td>PeekMessageA, GetMessageA, DispatchMessageA, TranslateMessage, PostQuitMessage</td><td>Les messages : touches frappées dans la fenêtre (touches spéciales en 0 puis code, comme ReadKey de Turbo Pascal), fermeture.</td></tr>
+	<tr><td>GetDC, ReleaseDC, SelectObject, DeleteObject, GetStockObject, CreatePen, CreateSolidBrush, CreateFontA, SetBkMode, SetTextColor, SetBkColor</td><td>Contexte de dessin, stylos, brosses, couleurs.</td></tr>
+	<tr><td>SetPixel, GetPixel, MoveToEx, LineTo, Polyline, Polygon, Rectangle, FillRect, PatBlt, Ellipse, Arc, Pie, FloodFill</td><td>Le dessin, dans une image de 640 × 480 octets (palette de 16 couleurs commune).</td></tr>
+	<tr><td>TextOutA, GetTextExtentPoint32A</td><td>Le texte (police 8 × 8 dans l'image).</td></tr>
+</table>
+
+Le dessin se fait dans une image en mémoire (DosAllocMem) ; un fil de Presentation Manager crée la fenêtre et, toutes les 30 ms, recopie par GpiDrawBits la partie modifiée. Le fil du programme, qui dessine, est rendu préemptible (<code>KrnTaskCtl 37</code>) pour ne pas bloquer le bureau. Huit programmes graphiques peuvent être ouverts à la fois ; un programme peut fermer sa fenêtre (CloseGraph) puis en ouvrir une autre. Essai : voir [Construction](Construction#os2pc--sane-exitvaleur-routines-en-paramètre-h-newstr-et-unités-graphiques-corrigé).
+
+<img width="640" height="480" alt="OS2-Zero : programme Uses Graph dans sa fenêtre W32GUI.DLL" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS2PC_GRAPH.png" />

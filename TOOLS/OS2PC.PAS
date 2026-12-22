@@ -7287,6 +7287,8 @@ Begin
     TypeAdd(TYK_BOOLEAN, 'WORDBOOL', 2, 2, True, TY_UNKNOWN);
     TypeAdd(TYK_BOOLEAN, 'LONGBOOL', 4, 4, True, TY_UNKNOWN);
     TypeAdd(TYK_POINTER, 'PBYTE', 4, 4, False, TY_IDX_BYTE);
+    { PString : unite Objects de Turbo Pascal (NewStr, DisposeStr) et Free Pascal }
+    TypeAdd(TYK_POINTER, 'PSTRING', 4, 4, False, TY_IDX_STRING);
     TypeAdd(TYK_POINTER, 'PSHORTINT', 4, 4, False, TY_IDX_SHORTINT);
     TypeAdd(TYK_POINTER, 'PWORD', 4, 4, False, TY_IDX_WORD);
     TypeAdd(TYK_POINTER, 'PSMALLINT', 4, 4, False, TY_IDX_INTEGER);
@@ -8582,6 +8584,9 @@ Begin
   EmitRaw('GR_TXDIR    DD 0');            { direction texte (HorizDir=0)           }
   EmitRaw('GR_TXSIZE   DD 1');            { taille texte (1=normal)                }
   EmitRaw('GR_ACTIVE   DD 0');            { 1 si mode graphique actif              }
+  EmitRaw('GR_TROW     DD 1');            { MSGraph : ligne de _OutText (1..30)    }
+  EmitRaw('GR_TCOL     DD 1');            { MSGraph : colonne de _OutText (1..80)  }
+  EmitRaw('GR_TCOLOR   DD 15');           { MSGraph : couleur de _SetTextColor     }
   EmitRaw('GR_MAXCOLOR DD 15');           { nombre max de couleurs                 }
   EmitRaw('GR_WNDCLASS DB ''TPGraphWnd'',0');  { nom classe fenetre               }
   EmitRaw('GR_WNDTITLE DB ''Turbo Pascal Graphics'',0'); { titre fenetre          }
@@ -11036,6 +11041,10 @@ Begin
           Begin
             TName := StrUpperCase(TokenPool^[I]^.Val);
             Inc(I);
+            { String sans longueur sous $H+ : AnsiString (comme ParseTypeExprAt) }
+            If (TName = 'STRING') And TokHPlus^[I - 1] And (TyAnsi > 0) And
+               Not TokIsPunct(I, '[') Then
+              TName := 'ANSISTRING';
           End;
           { File Of T : type fichier anonyme dont la base donne la taille d enregistrement }
           If (TName = 'FILE') And (I < TokenCount) And (TokenPool^[I]^.Kind = TK_KEYWORD) And
@@ -11743,6 +11752,7 @@ Var
   UsedRtExc     : Boolean;                              { runtime des exceptions }
   CurEmitPI     : LongInt;                              { procedure en cours d emission }
   ProgUsesMgd   : Boolean;                              { le programme utilise des types geres }
+  ProgUsesGraph : Boolean;                              { Uses Graph/Graph3/MSGraph : -COS2 importe W32GUI.DLL }
   ProcWithSlots : ^TProcIntArr;
   { OS/2 : procedure External 'DLL' [Name 'nom'] : importation d une DLL }
   ProcExtDll  : ^TProcStrArr;
@@ -16106,7 +16116,27 @@ Var
       End;
       WantCharLit := (PT = TY_IDX_CHAR);
       AS0 := EP;
-      ParseExpr(PI);
+      { parametre de type procedure/fonction et argument = nom d une
+        fonction du programme, seul : son adresse (comme pour une
+        procedure), et non un appel de la fonction }
+      FP := -1;
+      If W32Fpu And (PT >= 0) And (TypeTab^[TypeResolve(PT)]^.Kind = TYK_PROCVAR) And
+         (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_IDENT) And
+         (TokIsPunct(EP + 1, ',') Or TokIsPunct(EP + 1, ')')) And
+         ((PI < 0) Or ((FindLocal(PI, StrUpperCase(TokenPool^[EP]^.Val)) < 0) And
+                       (FindParam(PI, StrUpperCase(TokenPool^[EP]^.Val)) < 0))) Then
+      Begin
+        FP := W32FindProc(PI, StrUpperCase(TokenPool^[EP]^.Val));
+        If (FP >= 0) And ((Not ProcTab^[FP]^.IsFunction) Or ProcTab^[FP]^.IsExternal) Then FP := -1;
+      End;
+      If FP >= 0 Then
+      Begin
+        EmitInstr('LEA EAX,[' + ProcTab^[FP]^.MangledName + ']');
+        LastVarTypeIdx := TY_IDX_POINTER;
+        Inc(EP);
+      End
+      Else
+        ParseExpr(PI);
       WantCharLit := False;
       If AggVal Then
       Begin
@@ -16478,6 +16508,255 @@ Begin
     EmitInstr('MOV EAX,DWORD PTR ' + EDXOfs(ProcTab^[OPI]^.Params^[OParI].Offset + 4));
     W32OpenHighEAX := True;
   End;
+End;
+
+{ SANE (Apple, --sane ou $DEFINE SANE) en virgule flottante x87 : vrais
+  calculs (les anciens bouchons de ParsePrimaryInner, en mode entier,
+  rendaient 0 ou l argument pour Tan, Ln1, Exp1...). EP est sur le nom.
+  Rend False si la fonction n est pas traitee ici. Resultat dans ST(0)
+  (Extended) ou dans EAX (Num2Integer, Num2Longint, SignNum). }
+Function GenSaneFloat(PI : LongInt; Const Up : TString) : Boolean;
+Var L1, L2, L3 : TString; Two : Boolean;
+
+  Procedure ArgReal;
+  Begin
+    ParseExpr(PI);
+    GenEnsureReal;
+  End;
+
+  Procedure ArgInt;
+  Begin
+    ParseExpr(PI);
+    If TypeIsReal(LastVarTypeIdx) Then
+    Begin
+      EmitInstr('SUB ESP,4');
+      EmitInstr('FISTP DWORD PTR [ESP]');
+      EmitInstr('POP EAX');
+    End;
+  End;
+
+Begin
+  GenSaneFloat := False;
+  If Not ((Opts.ApplePascal Or Opts.Sane) And W32Fpu) Then Exit;
+  If Not ((Up = 'LOG2') Or (Up = 'LOGB') Or (Up = 'LN1') Or (Up = 'EXP2') Or
+          (Up = 'EXP1') Or (Up = 'TAN') Or (Up = 'RINT') Or (Up = 'NUM2REAL') Or
+          (Up = 'NUM2DOUBLE') Or (Up = 'NUM2EXTENDED') Or (Up = 'NUM2INTEGER') Or
+          (Up = 'NUM2LONGINT') Or (Up = 'SIGNNUM') Or (Up = 'XPWRY') Or
+          (Up = 'XPWRI') Or (Up = 'SCALB') Or (Up = 'COMPOUND') Or
+          (Up = 'ANNUITY') Or (Up = 'COPYSIGN')) Then Exit;
+  If Not TokIsPunct(EP + 1, '(') Then Exit;
+  GenSaneFloat := True;
+  Inc(EP); EPMatch('(');
+  Two := (Up = 'XPWRY') Or (Up = 'XPWRI') Or (Up = 'COMPOUND') Or
+         (Up = 'ANNUITY') Or (Up = 'COPYSIGN');
+  LastExprIsPascalStr := False;
+  If Up = 'SCALB' Then
+  Begin
+    { Scalb(n, x) = x * 2^n }
+    ArgInt;
+    EmitInstr('PUSH EAX');
+    EPMatch(',');
+    ArgReal;
+    EmitInstr('FILD DWORD PTR [ESP]');
+    EmitInstr('FXCH');
+    EmitInstr('FSCALE');
+    EmitInstr('FSTP ST(1)');
+    EmitInstr('ADD ESP,4');
+    EPMatch(')');
+    LastVarTypeIdx := TY_IDX_EXTENDED;
+    Exit;
+  End;
+  ArgReal;
+  If Two Then
+  Begin
+    { premier argument dans [ESP] (double) le temps de lire le second }
+    EmitInstr('SUB ESP,16');
+    EmitInstr('FSTP QWORD PTR [ESP]');
+    EPMatch(',');
+    If Up = 'XPWRI' Then ArgInt Else ArgReal;
+  End;
+  EPMatch(')');
+  LastVarTypeIdx := TY_IDX_EXTENDED;
+  If Up = 'LOG2' Then
+  Begin
+    EmitInstr('FLD1'); EmitInstr('FXCH'); EmitInstr('FYL2X');
+  End
+  Else If Up = 'LOGB' Then
+  Begin
+    { exposant binaire de x }
+    EmitInstr('FXTRACT'); EmitInstr('FSTP ST(0)');
+  End
+  Else If Up = 'LN1' Then
+  Begin
+    { ln(1 + x) }
+    EmitInstr('FLD1'); EmitInstr('FADDP ST(1),ST');
+    EmitInstr('FLDLN2'); EmitInstr('FXCH'); EmitInstr('FYL2X');
+  End
+  Else If Up = 'EXP2' Then
+  Begin
+    { 2^x = e^(x ln 2) }
+    EmitInstr('FLDLN2'); EmitInstr('FMULP ST(1),ST');
+    EmitInstr('CALL ' + TP_RT_PFX + 'FEXP');
+  End
+  Else If Up = 'EXP1' Then
+  Begin
+    { e^x - 1 }
+    EmitInstr('CALL ' + TP_RT_PFX + 'FEXP');
+    EmitInstr('FLD1'); EmitInstr('FSUBP ST(1),ST');
+  End
+  Else If Up = 'TAN' Then
+  Begin
+    EmitInstr('FPTAN'); EmitInstr('FSTP ST(0)');
+  End
+  Else If Up = 'RINT' Then
+    EmitInstr('FRNDINT')
+  Else If (Up = 'NUM2INTEGER') Or (Up = 'NUM2LONGINT') Then
+  Begin
+    { arrondi au plus pres (mode d arrondi courant) }
+    EmitInstr('SUB ESP,4');
+    EmitInstr('FISTP DWORD PTR [ESP]');
+    EmitInstr('POP EAX');
+    LastVarTypeIdx := TY_IDX_LONGINT;
+  End
+  Else If Up = 'SIGNNUM' Then
+  Begin
+    { 1 si le bit de signe de x est mis, 0 sinon }
+    EmitInstr('SUB ESP,8');
+    EmitInstr('FSTP QWORD PTR [ESP]');
+    EmitInstr('MOV EAX,DWORD PTR [ESP+4]');
+    EmitInstr('ADD ESP,8');
+    EmitInstr('SHR EAX,31');
+    LastVarTypeIdx := TY_IDX_LONGINT;
+  End
+  Else If Up = 'COPYSIGN' Then
+  Begin
+    { CopySign(x, y) : y avec le signe de x }
+    L1 := LabelGen;
+    EmitInstr('FABS');
+    EmitInstr('TEST BYTE PTR [ESP+7],80h');
+    EmitInstr('JZ ' + L1);
+    EmitInstr('FCHS');
+    EmitLabel(L1);
+    EmitInstr('ADD ESP,16');
+  End
+  Else If Up = 'XPWRI' Then
+  Begin
+    { x^i par carres successifs (i entier dans EAX, x dans [ESP]) }
+    L1 := LabelGen; L2 := LabelGen; L3 := LabelGen;
+    EmitInstr('MOV ECX,EAX');
+    EmitInstr('FLD1');
+    EmitInstr('FLD QWORD PTR [ESP]');      { base, resultat }
+    EmitInstr('TEST ECX,ECX');
+    EmitInstr('JGE ' + L1);
+    EmitInstr('NEG ECX');
+    EmitLabel(L1);
+    EmitInstr('TEST ECX,ECX');
+    EmitInstr('JZ ' + L3);
+    EmitInstr('TEST ECX,1');
+    EmitInstr('JZ ' + L2);
+    EmitInstr('FXCH');
+    EmitInstr('FMUL ST,ST(1)');            { resultat := resultat * base }
+    EmitInstr('FXCH');
+    EmitLabel(L2);
+    EmitInstr('FMUL ST,ST(0)');            { base := base * base }
+    EmitInstr('SHR ECX,1');
+    EmitInstr('JMP ' + L1);
+    EmitLabel(L3);
+    EmitInstr('FSTP ST(0)');
+    L1 := LabelGen;
+    EmitInstr('TEST EAX,EAX');
+    EmitInstr('JGE ' + L1);
+    EmitInstr('FLD1');
+    EmitInstr('FDIVRP ST(1),ST');          { 1 / resultat }
+    EmitLabel(L1);
+    EmitInstr('ADD ESP,16');
+  End
+  Else If Up = 'XPWRY' Then
+  Begin
+    { x^y = e^(y ln|x|) ; x = 0 -> 0 (1 si y = 0) ; x < 0 et y entier
+      impair -> resultat negatif }
+    L1 := LabelGen; L2 := LabelGen; L3 := LabelGen;
+    EmitInstr('FST QWORD PTR [ESP+8]');      { y }
+    EmitInstr('FLD QWORD PTR [ESP]');        { x, y }
+    EmitInstr('FTST');
+    EmitInstr('FNSTSW AX');
+    EmitInstr('SAHF');
+    EmitInstr('JNE ' + L1);
+    { x = 0 }
+    EmitInstr('FSTP ST(0)');
+    EmitInstr('FTST');
+    EmitInstr('FNSTSW AX');
+    EmitInstr('FSTP ST(0)');
+    EmitInstr('SAHF');
+    EmitInstr('FLDZ');
+    EmitInstr('JNE ' + L3);
+    EmitInstr('FSTP ST(0)');
+    EmitInstr('FLD1');
+    EmitInstr('JMP ' + L3);
+    EmitLabel(L1);
+    EmitInstr('FABS');
+    EmitInstr('FLDLN2'); EmitInstr('FXCH'); EmitInstr('FYL2X');   { ln|x|, y }
+    EmitInstr('FMULP ST(1),ST');
+    EmitInstr('CALL ' + TP_RT_PFX + 'FEXP');                     { |x|^y }
+    EmitInstr('TEST BYTE PTR [ESP+7],80h');
+    EmitInstr('JZ ' + L3);
+    { x < 0 : y entier impair -> signe moins }
+    EmitInstr('FLD QWORD PTR [ESP+8]');
+    EmitInstr('FLD ST(0)');
+    EmitInstr('FRNDINT');
+    EmitInstr('FCOMPP');
+    EmitInstr('FNSTSW AX');
+    EmitInstr('SAHF');
+    EmitInstr('JNE ' + L3);
+    EmitInstr('FLD QWORD PTR [ESP+8]');
+    EmitInstr('FABS');
+    EmitInstr('FLD QWORD PTR [ESP+8]');
+    EmitInstr('FSTP ST(0)');
+    EmitInstr('FLD1');
+    EmitInstr('FADD ST,ST(0)');              { 2, |y| }
+    EmitInstr('FXCH');
+    EmitInstr('FPREM');                      { |y| mod 2, 2 }
+    EmitInstr('FSTP ST(1)');
+    EmitInstr('FTST');
+    EmitInstr('FNSTSW AX');
+    EmitInstr('FSTP ST(0)');
+    EmitInstr('SAHF');
+    EmitInstr('JE ' + L3);
+    EmitInstr('FCHS');
+    EmitLabel(L3);
+    EmitInstr('ADD ESP,16');
+  End
+  Else If (Up = 'COMPOUND') Or (Up = 'ANNUITY') Then
+  Begin
+    { Compound(r, n) = (1 + r)^n ; Annuity(r, n) = (1 - (1 + r)^-n) / r
+      (n si r = 0) }
+    L1 := LabelGen;
+    If Up = 'ANNUITY' Then
+    Begin
+      EmitInstr('FLD QWORD PTR [ESP]');
+      EmitInstr('FTST');
+      EmitInstr('FNSTSW AX');
+      EmitInstr('FSTP ST(0)');
+      EmitInstr('SAHF');
+      EmitInstr('JE ' + L1);                 { r = 0 : n }
+    End;
+    EmitInstr('FLD QWORD PTR [ESP]');
+    EmitInstr('FLD1');
+    EmitInstr('FADDP ST(1),ST');             { 1 + r, n }
+    EmitInstr('FLDLN2'); EmitInstr('FXCH'); EmitInstr('FYL2X');
+    EmitInstr('FMULP ST(1),ST');             { n ln(1 + r) }
+    If Up = 'ANNUITY' Then EmitInstr('FCHS');
+    EmitInstr('CALL ' + TP_RT_PFX + 'FEXP');
+    If Up = 'ANNUITY' Then
+    Begin
+      EmitInstr('FLD1');
+      EmitInstr('FSUBRP ST(1),ST');          { 1 - (1 + r)^-n }
+      EmitInstr('FDIV QWORD PTR [ESP]');
+    End;
+    EmitLabel(L1);
+    EmitInstr('ADD ESP,16');
+  End;
+  { Num2Real, Num2Double, Num2Extended : la valeur reelle telle quelle }
 End;
 
 Procedure ParsePrimaryInner(PI : LongInt);
@@ -17361,6 +17640,9 @@ Begin
     End;
 
     { --- SANE identity functions (single arg, result = arg) --- }
+    { SANE en virgule flottante (x87) : vrais calculs }
+    If GenSaneFloat(PI, Up) Then Exit;
+
     If Opts.ApplePascal Or Opts.Sane Then
     If (Up = 'NUM2INTEGER') Or (Up = 'NUM2LONGINT') Or (Up = 'NUM2REAL') Or
        (Up = 'NUM2DOUBLE') Or (Up = 'NUM2EXTENDED') Or (Up = 'NUM2COMP') Or
@@ -24257,9 +24539,35 @@ Begin
         End;
         Else
         Begin
+          { le runtime attend une chaine Pascal (octet de longueur) : une
+            constante (ASCIIZ), une AnsiString ou un Char y est convertie
+            dans un tampon de l anneau STRRING }
+          If Not (Is68kTarget Or (Opts.DestTarget = DEST_CRAY1) Or Opts.Dos16Mode) Then
+          Begin
+            CoerceCharArray;
+            If Not LastExprIsPascalStr Then
+            Begin
+              Lbl := LabelGen;
+              EmitInstr('MOV ESI,EAX');
+              EmitInstr('XOR ECX,ECX');
+              EmitInstr('TEST EAX,EAX');
+              EmitInstr('JZ ' + Lbl);
+              If TypeIsAnsi(LastVarTypeIdx) Then
+                EmitInstr('MOV ECX,DWORD PTR [EAX-4]')
+              Else
+              Begin
+                EmitInstr('CALL ' + TP_RT_PFX + 'STRLEN');
+                EmitInstr('MOV ECX,EAX');
+              End;
+              EmitLabel(Lbl);
+              EmitInstr('CALL ' + TP_RT_PFX + 'CARR2STR');
+            End;
+          End;
           EmitInstr('PUSH EAX');
           EmitInstr('CALL ' + TP_RT_PFX + 'NEWSTR');
           EmitInstr('ADD ESP,4');
+          LastExprIsPascalStr := False;
+          LastVarTypeIdx := TY_IDX_POINTER;
         End;
       End;
       Exit;
@@ -29668,6 +29976,49 @@ Begin
   If TokIsPunct(EP, ';') Then Inc(EP);
 End;
 
+{ Exit(Valeur) de Free Pascal / Delphi : EP est sur la parenthese
+  qui suit EXIT. Dans une fonction, la valeur est affectee au resultat
+  comme par "Nom := Valeur" (les jetons EXIT, ( et ) sont remplaces le
+  temps de compiler l'affectation, puis retablis) ; ailleurs, les
+  parentheses sont sautees. Au retour, EP suit la parenthese fermante. }
+Procedure ParseExitValue(PI : LongInt);
+Var
+  M, D, E0 : LongInt;
+  T0, T1, TM : TToken;
+Begin
+  M := EP; D := 0;
+  While M < TokenCount Do
+  Begin
+    If TokenPool^[M]^.Kind = TK_PUNCT Then
+    Begin
+      If TokenPool^[M]^.Val = '(' Then Inc(D)
+      Else If TokenPool^[M]^.Val = ')' Then
+      Begin
+        Dec(D);
+        If D = 0 Then Break;
+      End;
+    End;
+    Inc(M);
+  End;
+  If M >= TokenCount Then Exit;
+  If (PI < 0) Or (Not ProcTab^[PI]^.IsFunction) Or (M = EP + 1) Or (EP < 1) Then
+  Begin
+    EP := M + 1;
+    Exit;
+  End;
+  E0 := EP - 1;
+  T0 := TokenPool^[E0]^; T1 := TokenPool^[EP]^; TM := TokenPool^[M]^;
+  TokenPool^[E0]^.Kind := TK_IDENT;
+  TokenPool^[E0]^.Val := ProcTab^[PI]^.Name;
+  TokenPool^[EP]^.Kind := TK_OP;
+  TokenPool^[EP]^.Val := ':=';
+  TokenPool^[M]^.Val := ';';
+  EP := E0;
+  ParseStmt(PI);
+  TokenPool^[E0]^ := T0; TokenPool^[E0 + 1]^ := T1; TokenPool^[M]^ := TM;
+  EP := M + 1;
+End;
+
 Procedure ParseStmtCore(PI : LongInt);
 Var
   Up    : TString;
@@ -29906,6 +30257,7 @@ Begin
     If Up = 'EXIT' Then
     Begin
       Inc(EP);
+      If (Not EPAtEnd) And TokIsP(EP, '(') Then ParseExitValue(PI);
       EmitInstr('JMP ' + RetLbl);
       If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_PUNCT) And
          (TokIsP(EP, ';')) Then
@@ -30183,6 +30535,7 @@ Begin
     If Up = 'EXIT' Then
     Begin
       Inc(EP);
+      If (Not EPAtEnd) And TokIsP(EP, '(') Then ParseExitValue(PI);
       EmitInstr('JMP ' + RetLbl);
       If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_PUNCT) And
          (TokIsP(EP, ';')) Then
@@ -30805,6 +31158,15 @@ Begin
       EmitInstr('PUSH EAX');
       EmitInstr('CALL ' + TP_RT_PFX + 'TEXTMODE');
       EmitInstr('ADD ESP,4');
+      { Graph3 : TextMode quitte le mode graphique (ferme la fenetre) }
+      If ((Opts.DestTarget = DEST_WIN32) Or (Opts.DestTarget = DEST_W32) Or (Opts.DestTarget = DEST_OS2)) Then
+      Begin
+        Lbl := LabelGen;
+        EmitInstr('CMP DWORD PTR [GR_ACTIVE],0');
+        EmitInstr('JZ ' + Lbl);
+        EmitInstr('CALL ' + TP_RT_PFX + 'CLOSEGRAPH');
+        EmitLabel(Lbl);
+      End;
       If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_PUNCT) And
          (TokIsP(EP, ';')) Then
         Inc(EP);
@@ -32881,14 +33243,20 @@ Begin
         End;
         EPMatch(')');
       End;
-      EmitInstr('PUSH EAX');
-      EmitInstr('PUSH DWORD PTR [GR_CPY]');
+      { OutTextXY attend X, Y puis le texte ([EBP+8]) : autrefois le
+        texte etait empile en premier (adresse prise pour CPX, arret du
+        programme). Comme Turbo Pascal, OutText avance ensuite CPX de la
+        largeur du texte (8 points par caractere) ; OUTTEXTXY garde ECX
+        (PUSHAD/POPAD). }
       EmitInstr('PUSH DWORD PTR [GR_CPX]');
-      { Utiliser OutTextXY avec CPX, CPY }
-      { On empile Text, Y, X -> la routine attend X, Y, Text }
+      EmitInstr('PUSH DWORD PTR [GR_CPY]');
+      EmitInstr('PUSH EAX');
+      EmitInstr('MOVZX ECX,BYTE PTR [EAX]');
+      EmitInstr('SHL ECX,3');
       EmitComment('OutText via OutTextXY(CPX, CPY, Text)');
       EmitInstr('CALL ' + TP_RT_PFX + 'OUTTEXTXY');
       EmitInstr('ADD ESP,12');
+      EmitInstr('ADD DWORD PTR [GR_CPX],ECX');
       If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_PUNCT) And
          (TokIsP(EP, ';')) Then Inc(EP);
       Exit;
@@ -33924,7 +34292,7 @@ Begin
         ParseExpr(PI); EmitInstr('PUSH EAX'); { y4 }
         EPMatch(')');
       End;
-      EmitInstr('CALL ' + TP_RT_PFX + 'ARC');
+      EmitInstr('CALL ' + TP_RT_PFX + 'ARCW');
       EmitInstr('ADD ESP,32');
       If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_PUNCT) And
          (TokIsP(EP, ';')) Then Inc(EP);
@@ -34162,8 +34530,49 @@ Begin
     If Up = '_OUTTEXT' Then
     Begin
       Inc(EP);
-      If EPMatch('(') Then Begin ParseExpr(PI); EPMatch(')'); End;
-      EmitComment('_OutText (stub)');
+      { autrefois une ebauche vide : ecrit le texte a la position de
+        _SetTextPosition (cellules de 8 x 16), dans la couleur de
+        _SetTextColor, puis avance la colonne }
+      If EPMatch('(') Then
+      Begin
+        ParseExpr(PI);
+        If (Not LastExprIsPascalStr) Then
+        Begin
+          GenStrSourceESI;
+          EmitInstr('CALL ' + TP_RT_PFX + 'STRRET');
+        End;
+        EPMatch(')');
+        If ((Opts.DestTarget = DEST_WIN32) Or (Opts.DestTarget = DEST_W32) Or (Opts.DestTarget = DEST_OS2)) Then
+        Begin
+        EmitInstr('MOVZX ECX,BYTE PTR [EAX]');
+        EmitInstr('PUSH ECX');
+        EmitInstr('PUSH EAX');
+        EmitInstr('MOV EAX,DWORD PTR [GR_TCOLOR]');
+        EmitInstr('AND EAX,0Fh');
+        EmitInstr('PUSH DWORD PTR [GR_PALETTE+EAX*4]');
+        EmitInstr('PUSH DWORD PTR [GR_HDC]');
+        EmitInstr('CALL SetTextColor');
+        EmitInstr('POP EAX');
+        EmitInstr('MOV ECX,DWORD PTR [GR_TCOL]');
+        EmitInstr('DEC ECX');
+        EmitInstr('SHL ECX,3');
+        EmitInstr('PUSH ECX');                   { X }
+        EmitInstr('MOV ECX,DWORD PTR [GR_TROW]');
+        EmitInstr('DEC ECX');
+        EmitInstr('SHL ECX,4');
+        EmitInstr('PUSH ECX');                   { Y }
+        EmitInstr('PUSH EAX');                   { texte }
+        EmitInstr('CALL ' + TP_RT_PFX + 'OUTTEXTXY');
+        EmitInstr('ADD ESP,12');
+        EmitInstr('MOV EAX,DWORD PTR [GR_COLOR]');
+        EmitInstr('AND EAX,0Fh');
+        EmitInstr('PUSH DWORD PTR [GR_PALETTE+EAX*4]');
+        EmitInstr('PUSH DWORD PTR [GR_HDC]');
+        EmitInstr('CALL SetTextColor');
+        EmitInstr('POP ECX');
+        EmitInstr('ADD DWORD PTR [GR_TCOL],ECX');
+        End;
+      End;
       If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_PUNCT) And
          (TokIsP(EP, ';')) Then Inc(EP);
       Exit;
@@ -34185,8 +34594,21 @@ Begin
     Begin
       Inc(EP);
       If EPMatch('(') Then
-      Begin ParseExpr(PI); EPMatch(','); ParseExpr(PI); EPMatch(')'); End;
-      EmitComment('_SetTextPosition (stub)');
+      Begin
+        If ((Opts.DestTarget = DEST_WIN32) Or (Opts.DestTarget = DEST_W32) Or (Opts.DestTarget = DEST_OS2)) Then
+        Begin
+          ParseExpr(PI); EmitInstr('PUSH EAX'); EPMatch(',');
+          ParseExpr(PI); EPMatch(')');
+          EmitInstr('MOV DWORD PTR [GR_TCOL],EAX');
+          EmitInstr('POP EAX');
+          EmitInstr('MOV DWORD PTR [GR_TROW],EAX');
+        End
+        Else
+        Begin
+          ParseExpr(PI); EPMatch(','); ParseExpr(PI); EPMatch(')');
+        End;
+      End;
+      EmitComment('_SetTextPosition (ligne, colonne de _OutText)');
       If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_PUNCT) And
          (TokIsP(EP, ';')) Then Inc(EP);
       Exit;
@@ -34209,7 +34631,9 @@ Begin
     Begin
       Inc(EP);
       If EPMatch('(') Then Begin ParseExpr(PI); EPMatch(')'); End;
-      EmitComment('_SetTextColor (stub)');
+      If ((Opts.DestTarget = DEST_WIN32) Or (Opts.DestTarget = DEST_W32) Or (Opts.DestTarget = DEST_OS2)) Then
+        EmitInstr('MOV DWORD PTR [GR_TCOLOR],EAX');
+      EmitComment('_SetTextColor (couleur de _OutText)');
       If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_PUNCT) And
          (TokIsP(EP, ';')) Then Inc(EP);
       Exit;
@@ -34334,7 +34758,15 @@ Begin
     If Up = 'GRAPHCOLORMODE' Then
     Begin
       Inc(EP);
-      EmitComment('GraphColorMode (Graph3 compat - stub InitGraph)');
+      { autrefois une ebauche : ouvre la fenetre graphique 640 x 480
+        (W32GUI.DLL), comme _SetVideoMode de MSGraph }
+      If ((Opts.DestTarget = DEST_WIN32) Or (Opts.DestTarget = DEST_W32) Or (Opts.DestTarget = DEST_OS2)) Then
+      Begin
+        EmitInstr('PUSH 18');
+        EmitInstr('CALL ' + TP_RT_PFX + 'SETVIDEOMODE');
+        EmitInstr('ADD ESP,4');
+      End;
+      EmitComment('GraphColorMode (Graph3 : fenetre graphique)');
       If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_PUNCT) And
          (TokIsP(EP, ';')) Then Inc(EP);
       Exit;
@@ -34344,7 +34776,15 @@ Begin
     If Up = 'GRAPHMODE' Then
     Begin
       Inc(EP);
-      EmitComment('GraphMode (Graph3 compat - stub)');
+      { autrefois une ebauche : ouvre la fenetre graphique 640 x 480
+        (W32GUI.DLL), comme _SetVideoMode de MSGraph }
+      If ((Opts.DestTarget = DEST_WIN32) Or (Opts.DestTarget = DEST_W32) Or (Opts.DestTarget = DEST_OS2)) Then
+      Begin
+        EmitInstr('PUSH 18');
+        EmitInstr('CALL ' + TP_RT_PFX + 'SETVIDEOMODE');
+        EmitInstr('ADD ESP,4');
+      End;
+      EmitComment('GraphMode (Graph3 : fenetre graphique)');
       If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_PUNCT) And
          (TokIsP(EP, ';')) Then Inc(EP);
       Exit;
@@ -34354,7 +34794,15 @@ Begin
     If Up = 'HIRES' Then
     Begin
       Inc(EP);
-      EmitComment('HiRes (Graph3 compat - stub)');
+      { autrefois une ebauche : ouvre la fenetre graphique 640 x 480
+        (W32GUI.DLL), comme _SetVideoMode de MSGraph }
+      If ((Opts.DestTarget = DEST_WIN32) Or (Opts.DestTarget = DEST_W32) Or (Opts.DestTarget = DEST_OS2)) Then
+      Begin
+        EmitInstr('PUSH 18');
+        EmitInstr('CALL ' + TP_RT_PFX + 'SETVIDEOMODE');
+        EmitInstr('ADD ESP,4');
+      End;
+      EmitComment('HiRes (Graph3 : fenetre graphique)');
       If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_PUNCT) And
          (TokIsP(EP, ';')) Then Inc(EP);
       Exit;
@@ -34364,7 +34812,19 @@ Begin
     If Up = 'HIRESCOLOR' Then
     Begin
       Inc(EP);
-      EmitComment('HiResColor (Graph3 compat - stub)');
+      { HiResColor(C) : couleur du trace en haute resolution }
+      If EPMatch('(') Then
+      Begin
+        ParseExpr(PI);
+        EPMatch(')');
+        If ((Opts.DestTarget = DEST_WIN32) Or (Opts.DestTarget = DEST_W32) Or (Opts.DestTarget = DEST_OS2)) Then
+        Begin
+          EmitInstr('PUSH EAX');
+          EmitInstr('CALL ' + TP_RT_PFX + 'SETCOLOR');
+          EmitInstr('ADD ESP,4');
+        End;
+      End;
+      EmitComment('HiResColor (Graph3 : SetColor)');
       If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_PUNCT) And
          (TokIsP(EP, ';')) Then Inc(EP);
       Exit;
@@ -42763,7 +43223,10 @@ Begin
   { ------ _TPR_GETPIXEL : lire couleur d un pixel ------------- }
   { La pile contient (du parseur) : x, y, GR_HDC (inutilise)     }
   { [EBP+8]=GR_HDC(ignore), [EBP+12]=y, [EBP+16]=x              }
-  { Retourne COLORREF dans EAX                                    }
+  { Retourne, comme Turbo Pascal, l indice de la couleur (0..15)  }
+  { dans EAX : le COLORREF rendu par GetPixel est cherche dans    }
+  { GR_PALETTE (autrefois rendu tel quel : 00AA0000h pour le bleu, }
+  { erreur 201 en l affectant a un Integer) ; absent : 0.         }
   EmitBlankLine;
   EmitLabel(TP_RT_PFX + 'GETPIXEL');
   EmitInstr('PUSH EBP');
@@ -42772,6 +43235,19 @@ Begin
   EmitInstr('PUSH DWORD PTR [EBP+16]');    { X }
   EmitInstr('PUSH DWORD PTR [GR_HDC]');
   EmitInstr('CALL GetPixel');
+  EmitInstr('AND EAX,00FFFFFFh');
+  EmitInstr('PUSH ECX');
+  EmitInstr('XOR ECX,ECX');
+  EmitLabel(TP_RT_PFX + 'GETPIXEL_L1');
+  EmitInstr('CMP EAX,DWORD PTR [GR_PALETTE+ECX*4]');
+  EmitInstr('JE ' + TP_RT_PFX + 'GETPIXEL_L2');
+  EmitInstr('INC ECX');
+  EmitInstr('CMP ECX,16');
+  EmitInstr('JB ' + TP_RT_PFX + 'GETPIXEL_L1');
+  EmitInstr('XOR ECX,ECX');
+  EmitLabel(TP_RT_PFX + 'GETPIXEL_L2');
+  EmitInstr('MOV EAX,ECX');
+  EmitInstr('POP ECX');
   EmitInstr('POP EBP');
   EmitInstr('RET');
 
@@ -42978,13 +43454,15 @@ Begin
   EmitInstr('POP EBP');
   EmitInstr('RET');
 
-  { ------ _TPR_ARC : dessiner un arc -------------------------- }
+  { ------ _TPR_ARCW : arc de MSGraph (_arc, 8 valeurs) -------- }
   { Parametres (push L-to-R) :                                     }
   {   x1=[EBP+36], y1=[EBP+32], x2=[EBP+28], y2=[EBP+24]         }
   {   x3=[EBP+20], y3=[EBP+16], x4=[EBP+12], y4=[EBP+8]          }
   { Appelle Win32 Arc(hdc, x1, y1, x2, y2, x3, y3, x4, y4)       }
+  { (Autrefois aussi appele par Arc de Graph, qui n empile que 5  }
+  { valeurs : l arc etait trace avec des valeurs de la pile.)     }
   EmitBlankLine;
-  EmitLabel(TP_RT_PFX + 'ARC');
+  EmitLabel(TP_RT_PFX + 'ARCW');
   EmitInstr('PUSH EBP');
   EmitInstr('MOV EBP,ESP');
   { Arc stdcall : push R-to-L = y4, x4, y3, x3, y2, x2, y1, x1, hdc }
@@ -42998,6 +43476,137 @@ Begin
   EmitInstr('PUSH DWORD PTR [EBP+36]');    { x1 - nLeftRect }
   EmitInstr('PUSH DWORD PTR [GR_HDC]');    { hdc }
   EmitInstr('CALL Arc');
+  EmitInstr('POP EBP');
+  EmitInstr('RET');
+
+  { ------ _TPR_GRARC : arc ou secteur de Graph ---------------- }
+  { Push L-to-R : X, Y, StAngle, EndAngle, XR, YR, Mode           }
+  { -> [EBP+32]=X [EBP+28]=Y [EBP+24]=StAngle [EBP+20]=EndAngle   }
+  {    [EBP+16]=XR [EBP+12]=YR [EBP+8]=Mode (0 Arc, 1 secteur)    }
+  { Angles en degres, sens trigonometrique, 0 = 3 heures (comme   }
+  { Turbo Pascal) : points de depart et d arrivee calcules en x87 }
+  { (X + XR cos a, Y - YR sin a), puis Win32 Arc ou Pie (secteur  }
+  { rempli avec la couleur de SetFillStyle, bord du stylo).       }
+  EmitBlankLine;
+  EmitLabel(TP_RT_PFX + 'GRARC');
+  EmitInstr('PUSH EBP');
+  EmitInstr('MOV EBP,ESP');
+  EmitInstr('SUB ESP,20');
+  EmitInstr('MOV DWORD PTR [EBP-4],180');
+  EmitInstr('FILD DWORD PTR [EBP+24]');
+  EmitInstr('FLDPI');
+  EmitInstr('FMULP ST(1),ST');
+  EmitInstr('FILD DWORD PTR [EBP-4]');
+  EmitInstr('FDIVP ST(1),ST');
+  EmitInstr('FLD ST(0)');
+  EmitInstr('FCOS');
+  EmitInstr('FILD DWORD PTR [EBP+16]');
+  EmitInstr('FMULP ST(1),ST');
+  EmitInstr('FILD DWORD PTR [EBP+32]');
+  EmitInstr('FADDP ST(1),ST');
+  EmitInstr('FISTP DWORD PTR [EBP-8]');
+  EmitInstr('FSIN');
+  EmitInstr('FILD DWORD PTR [EBP+12]');
+  EmitInstr('FMULP ST(1),ST');
+  EmitInstr('FCHS');
+  EmitInstr('FILD DWORD PTR [EBP+28]');
+  EmitInstr('FADDP ST(1),ST');
+  EmitInstr('FISTP DWORD PTR [EBP-12]');
+  EmitInstr('FILD DWORD PTR [EBP+20]');
+  EmitInstr('FLDPI');
+  EmitInstr('FMULP ST(1),ST');
+  EmitInstr('FILD DWORD PTR [EBP-4]');
+  EmitInstr('FDIVP ST(1),ST');
+  EmitInstr('FLD ST(0)');
+  EmitInstr('FCOS');
+  EmitInstr('FILD DWORD PTR [EBP+16]');
+  EmitInstr('FMULP ST(1),ST');
+  EmitInstr('FILD DWORD PTR [EBP+32]');
+  EmitInstr('FADDP ST(1),ST');
+  EmitInstr('FISTP DWORD PTR [EBP-16]');
+  EmitInstr('FSIN');
+  EmitInstr('FILD DWORD PTR [EBP+12]');
+  EmitInstr('FMULP ST(1),ST');
+  EmitInstr('FCHS');
+  EmitInstr('FILD DWORD PTR [EBP+28]');
+  EmitInstr('FADDP ST(1),ST');
+  EmitInstr('FISTP DWORD PTR [EBP-20]');
+  EmitInstr('CMP DWORD PTR [EBP+8],0');
+  EmitInstr('JE ' + TP_RT_PFX + 'GRARC_A');
+  EmitInstr('MOV EAX,DWORD PTR [GR_FILLCOLOR]');
+  EmitInstr('AND EAX,0Fh');
+  EmitInstr('MOV EAX,DWORD PTR [GR_PALETTE+EAX*4]');
+  EmitInstr('PUSH EAX');
+  EmitInstr('CALL CreateSolidBrush');
+  EmitInstr('MOV DWORD PTR [EBP-4],EAX');
+  EmitInstr('PUSH EAX');
+  EmitInstr('PUSH DWORD PTR [GR_HDC]');
+  EmitInstr('CALL SelectObject');
+  EmitInstr('PUSH EAX');
+  EmitInstr('PUSH DWORD PTR [EBP-20]');
+  EmitInstr('PUSH DWORD PTR [EBP-16]');
+  EmitInstr('PUSH DWORD PTR [EBP-12]');
+  EmitInstr('PUSH DWORD PTR [EBP-8]');
+  EmitInstr('MOV EAX,DWORD PTR [EBP+28]');
+  EmitInstr('ADD EAX,DWORD PTR [EBP+12]');
+  EmitInstr('PUSH EAX');
+  EmitInstr('MOV EAX,DWORD PTR [EBP+32]');
+  EmitInstr('ADD EAX,DWORD PTR [EBP+16]');
+  EmitInstr('PUSH EAX');
+  EmitInstr('MOV EAX,DWORD PTR [EBP+28]');
+  EmitInstr('SUB EAX,DWORD PTR [EBP+12]');
+  EmitInstr('PUSH EAX');
+  EmitInstr('MOV EAX,DWORD PTR [EBP+32]');
+  EmitInstr('SUB EAX,DWORD PTR [EBP+16]');
+  EmitInstr('PUSH EAX');
+  EmitInstr('PUSH DWORD PTR [GR_HDC]');
+  EmitInstr('CALL Pie');
+  EmitInstr('POP EAX');
+  EmitInstr('PUSH EAX');
+  EmitInstr('PUSH DWORD PTR [GR_HDC]');
+  EmitInstr('CALL SelectObject');
+  EmitInstr('PUSH DWORD PTR [EBP-4]');
+  EmitInstr('CALL DeleteObject');
+  EmitInstr('JMP ' + TP_RT_PFX + 'GRARC_E');
+  EmitLabel(TP_RT_PFX + 'GRARC_A');
+  EmitInstr('PUSH DWORD PTR [EBP-20]');
+  EmitInstr('PUSH DWORD PTR [EBP-16]');
+  EmitInstr('PUSH DWORD PTR [EBP-12]');
+  EmitInstr('PUSH DWORD PTR [EBP-8]');
+  EmitInstr('MOV EAX,DWORD PTR [EBP+28]');
+  EmitInstr('ADD EAX,DWORD PTR [EBP+12]');
+  EmitInstr('PUSH EAX');
+  EmitInstr('MOV EAX,DWORD PTR [EBP+32]');
+  EmitInstr('ADD EAX,DWORD PTR [EBP+16]');
+  EmitInstr('PUSH EAX');
+  EmitInstr('MOV EAX,DWORD PTR [EBP+28]');
+  EmitInstr('SUB EAX,DWORD PTR [EBP+12]');
+  EmitInstr('PUSH EAX');
+  EmitInstr('MOV EAX,DWORD PTR [EBP+32]');
+  EmitInstr('SUB EAX,DWORD PTR [EBP+16]');
+  EmitInstr('PUSH EAX');
+  EmitInstr('PUSH DWORD PTR [GR_HDC]');
+  EmitInstr('CALL Arc');
+  EmitLabel(TP_RT_PFX + 'GRARC_E');
+  EmitInstr('MOV ESP,EBP');
+  EmitInstr('POP EBP');
+  EmitInstr('RET');
+
+  { ------ _TPR_ARC : Arc(X, Y, StAngle, EndAngle, Radius) ------ }
+  { -> [EBP+24]=X [EBP+20]=Y [EBP+16]=StAngle [EBP+12]=EndAngle [EBP+8]=Radius }
+  EmitBlankLine;
+  EmitLabel(TP_RT_PFX + 'ARC');
+  EmitInstr('PUSH EBP');
+  EmitInstr('MOV EBP,ESP');
+  EmitInstr('PUSH DWORD PTR [EBP+24]');
+  EmitInstr('PUSH DWORD PTR [EBP+20]');
+  EmitInstr('PUSH DWORD PTR [EBP+16]');
+  EmitInstr('PUSH DWORD PTR [EBP+12]');
+  EmitInstr('PUSH DWORD PTR [EBP+8]');
+  EmitInstr('PUSH DWORD PTR [EBP+8]');
+  EmitInstr('PUSH 0');
+  EmitInstr('CALL ' + TP_RT_PFX + 'GRARC');
+  EmitInstr('ADD ESP,28');
   EmitInstr('POP EBP');
   EmitInstr('RET');
 
@@ -43093,17 +43702,20 @@ Begin
   { ------ _TPR_PIESLICE : secteur circulaire rempli ----------- }
   { Push L-to-R: X,Y,StAngle,EndAngle,Radius                     }
   { -> [EBP+24]=X [EBP+20]=Y [EBP+16]=StAngle [EBP+12]=EndAngle [EBP+8]=Radius }
-  { Simplifie : on appelle CIRCLE comme stub                      }
+  { Secteur rempli (autrefois un simple cercle) : _TPR_GRARC      }
   EmitBlankLine;
   EmitLabel(TP_RT_PFX + 'PIESLICE');
   EmitInstr('PUSH EBP');
   EmitInstr('MOV EBP,ESP');
-  EmitComment('PieSlice simplifie -> cercle (stub)');
   EmitInstr('PUSH DWORD PTR [EBP+24]');    { X }
   EmitInstr('PUSH DWORD PTR [EBP+20]');    { Y }
-  EmitInstr('PUSH DWORD PTR [EBP+8]');     { Radius }
-  EmitInstr('CALL ' + TP_RT_PFX + 'CIRCLE');
-  EmitInstr('ADD ESP,12');
+  EmitInstr('PUSH DWORD PTR [EBP+16]');    { StAngle }
+  EmitInstr('PUSH DWORD PTR [EBP+12]');    { EndAngle }
+  EmitInstr('PUSH DWORD PTR [EBP+8]');     { XR = Radius }
+  EmitInstr('PUSH DWORD PTR [EBP+8]');     { YR = Radius }
+  EmitInstr('PUSH 1');
+  EmitInstr('CALL ' + TP_RT_PFX + 'GRARC');
+  EmitInstr('ADD ESP,28');
   EmitInstr('POP EBP');
   EmitInstr('RET');
 
@@ -43115,13 +43727,16 @@ Begin
   EmitLabel(TP_RT_PFX + 'SECTOR');
   EmitInstr('PUSH EBP');
   EmitInstr('MOV EBP,ESP');
-  EmitComment('Sector simplifie -> ellipse remplie (stub)');
+  { secteur elliptique rempli (autrefois une ellipse pleine) }
   EmitInstr('PUSH DWORD PTR [EBP+28]');    { X }
   EmitInstr('PUSH DWORD PTR [EBP+24]');    { Y }
+  EmitInstr('PUSH DWORD PTR [EBP+20]');    { StAngle }
+  EmitInstr('PUSH DWORD PTR [EBP+16]');    { EndAngle }
   EmitInstr('PUSH DWORD PTR [EBP+12]');    { XR }
   EmitInstr('PUSH DWORD PTR [EBP+8]');     { YR }
-  EmitInstr('CALL ' + TP_RT_PFX + 'FILLELLIPSE');
-  EmitInstr('ADD ESP,16');
+  EmitInstr('PUSH 1');
+  EmitInstr('CALL ' + TP_RT_PFX + 'GRARC');
+  EmitInstr('ADD ESP,28');
   EmitInstr('POP EBP');
   EmitInstr('RET');
 
@@ -43131,6 +43746,18 @@ Begin
   EmitLabel(TP_RT_PFX + 'FLOODFILL');
   EmitInstr('PUSH EBP');
   EmitInstr('MOV EBP,ESP');
+  { brosse de la couleur de SetFillStyle (autrefois : la brosse     }
+  { courante du contexte, blanche par defaut)                        }
+  EmitInstr('MOV EAX,DWORD PTR [GR_FILLCOLOR]');
+  EmitInstr('AND EAX,0Fh');
+  EmitInstr('MOV EAX,DWORD PTR [GR_PALETTE+EAX*4]');
+  EmitInstr('PUSH EAX');
+  EmitInstr('CALL CreateSolidBrush');
+  EmitInstr('PUSH EAX');                     { brosse, pour DeleteObject }
+  EmitInstr('PUSH EAX');
+  EmitInstr('PUSH DWORD PTR [GR_HDC]');
+  EmitInstr('CALL SelectObject');
+  EmitInstr('PUSH EAX');                     { ancienne brosse }
   EmitInstr('MOV EAX,DWORD PTR [EBP+8]');   { Border color index }
   EmitInstr('AND EAX,0Fh');
   EmitInstr('MOV EAX,DWORD PTR [GR_PALETTE+EAX*4]');
@@ -43139,6 +43766,11 @@ Begin
   EmitInstr('PUSH DWORD PTR [EBP+16]');     { X }
   EmitInstr('PUSH DWORD PTR [GR_HDC]');
   EmitInstr('CALL FloodFill');
+  EmitInstr('POP EAX');
+  EmitInstr('PUSH EAX');
+  EmitInstr('PUSH DWORD PTR [GR_HDC]');
+  EmitInstr('CALL SelectObject');
+  EmitInstr('CALL DeleteObject');            { brosse empilee plus haut }
   EmitInstr('POP EBP');
   EmitInstr('RET');
 
@@ -44380,8 +45012,7 @@ Begin
   EmitInstr('PUSH ECX');
   EmitInstr('PUSH 8');                       { HEAP_ZERO_MEMORY }
   EmitInstr('PUSH DWORD PTR [HHEAP]');
-  EmitInstr('CALL _HeapAlloc@12');
-  EmitInstr('POP ECX');
+  EmitInstr('CALL _HeapAlloc@12');           { stdcall : depile ses 3 arguments }
   EmitInstr('TEST EAX,EAX');
   EmitInstr('JZ ' + TP_RT_PFX + 'NEWSTR_NIL');
   { Copier la chaine }
@@ -45923,6 +46554,25 @@ Begin
     End;
 End;
 
+{ API Win32 de fenetre et de dessin employees par le runtime Graph : }
+{ sous OS2-Zero, W32GUI.DLL les fournit (U en majuscules)            }
+Function BcIsW32GuiApi(Const U: TString): Boolean;
+Begin
+  BcIsW32GuiApi :=
+    (U = 'REGISTERCLASSA') Or (U = 'CREATEWINDOWEXA') Or (U = 'DESTROYWINDOW') Or
+    (U = 'SHOWWINDOW') Or (U = 'UPDATEWINDOW') Or (U = 'GETDC') Or (U = 'RELEASEDC') Or
+    (U = 'DEFWINDOWPROCA') Or (U = 'GETCLIENTRECT') Or (U = 'INVALIDATERECT') Or
+    (U = 'PEEKMESSAGEA') Or (U = 'GETMESSAGEA') Or (U = 'DISPATCHMESSAGEA') Or
+    (U = 'TRANSLATEMESSAGE') Or (U = 'POSTQUITMESSAGE') Or (U = 'LOADCURSORA') Or
+    (U = 'FILLRECT') Or (U = 'SETPIXEL') Or (U = 'GETPIXEL') Or (U = 'MOVETOEX') Or
+    (U = 'LINETO') Or (U = 'RECTANGLE') Or (U = 'ELLIPSE') Or (U = 'ARC') Or (U = 'PIE') Or
+    (U = 'CREATEPEN') Or (U = 'CREATESOLIDBRUSH') Or (U = 'SELECTOBJECT') Or
+    (U = 'DELETEOBJECT') Or (U = 'TEXTOUTA') Or (U = 'CREATEFONTA') Or (U = 'SETBKMODE') Or
+    (U = 'SETTEXTCOLOR') Or (U = 'SETBKCOLOR') Or (U = 'GETTEXTEXTENTPOINT32A') Or
+    (U = 'FLOODFILL') Or (U = 'GETSTOCKOBJECT') Or (U = 'PATBLT') Or (U = 'POLYLINE') Or
+    (U = 'POLYGON');
+End;
+
 Function BcApiToDll(Const Api: TString): TString;
 Var U: TString; DI: LongInt;
 Begin
@@ -45934,6 +46584,14 @@ Begin
       BcApiToDll := DllImpDll^[DI];
       Exit;
     End;
+  { OS2-Zero, programme qui utilise Graph (Uses Graph, Graph3, MSGraph) :
+    les API Win32 de fenetre et de dessin du runtime Graph sont fournies
+    par W32GUI.DLL (fenetre de Presentation Manager, image en memoire) }
+  If (Opts.DestTarget = DEST_OS2) And ProgUsesGraph And BcIsW32GuiApi(U) Then
+  Begin
+    BcApiToDll := 'W32GUI.DLL';
+    Exit;
+  End;
   { OS/2-0 : toutes les API sont fournies par le noyau (DOSCALLS.DLL) }
   If (Opts.DestTarget = DEST_OS2) Or (Opts.DestTarget = DEST_OS2KRNL) Then
   Begin
@@ -47424,7 +48082,9 @@ Begin { BcAssemble }
       Begin
         If AluOp >= 0 Then BcEmitB($80)
         Else BcEmitB($F6);
-        BcEmitMemRM(Tmp, AluOp And 7, DataLbl, DataAdd);
+        { TEST BYTE PTR [mem],imm8 = F6 /0 (AluOp = -1 donnait /7 = IDIV) }
+        If AluOp >= 0 Then BcEmitMemRM(Tmp, AluOp And 7, DataLbl, DataAdd)
+        Else BcEmitMemRM(Tmp, 0, DataLbl, DataAdd);
         If BcParseImm(Op2, ImmVal) Then BcEmitB(Byte(ImmVal));
       End;
       Exit;
@@ -47445,7 +48105,8 @@ Begin { BcAssemble }
           Else
           Begin
             If AluOp >= 0 Then BcEmitB($81) Else BcEmitB($F7);
-            BcEmitMemRM(Tmp, AluOp And 7, DataLbl, DataAdd);
+            If AluOp >= 0 Then BcEmitMemRM(Tmp, AluOp And 7, DataLbl, DataAdd)
+            Else BcEmitMemRM(Tmp, 0, DataLbl, DataAdd);   { TEST = F7 /0 }
             BcEmitD(ImmVal);
           End;
         End;
@@ -50577,6 +51238,9 @@ Begin
   BcDefineDataLabel('GR_TXSIZE');   BcDataD(1);
   BcDefineDataLabel('GR_ACTIVE');   BcDataD(0);
   BcDefineDataLabel('GR_MAXCOLOR'); BcDataD(15);
+  BcDefineDataLabel('GR_TROW');     BcDataD(1);   { MSGraph : _SetTextPosition }
+  BcDefineDataLabel('GR_TCOL');     BcDataD(1);
+  BcDefineDataLabel('GR_TCOLOR');   BcDataD(15);  { MSGraph : _SetTextColor }
   BcDefineDataLabel('GR_WNDCLASS'); BcDataStr('TPGraphWnd');
   BcDefineDataLabel('GR_WNDTITLE'); BcDataStr('Turbo Pascal Graphics');
   BcZeroLabel('GR_CLSREC',   40);
@@ -55085,6 +55749,7 @@ Var
   QPUDeps    : Word;                 { nombre de dependances QPU       }
 Begin
   UsesCount := 0;
+  ProgUsesGraph := False;
   IsUnitSource := False;
   UnitSourceName := '';
   For I := 0 To MAX_USES_UNITS - 1 Do
@@ -55149,6 +55814,12 @@ Begin
           If SI >= 0 Then
           Begin SymTab^[SI]^.IsGlobal := True; SymTab^[SI]^.IsExternal := True; SymTab^[SI]^.UnitName := UName End;
           If UsesUnits[UsesCount].IsKnown Then MarkUnitSymbols(UName);
+          { Uses SANE : le mode SANE (comme --sane ou $DEFINE SANE) }
+          If StrUpperCase(UName) = 'SANE' Then Opts.Sane := True;
+          { Uses Graph : sous OS2-Zero, les API Win32 de fenetre et de dessin
+            du runtime Graph viennent de W32GUI.DLL (voir BcApiToDll) }
+          If (UName = 'GRAPH') Or (UName = 'GRAPH3') Or (UName = 'MSGRAPH') Or (UName = 'WINGRAPH') Then
+            ProgUsesGraph := True;
           If Opts.Dos16Mode Then
           Begin
             TPUPath := TPUSearchFile(UName);
@@ -68253,6 +68924,14 @@ Begin
       Continue;
     End;
     PI := ExpProcs^[E];
+    { procedure Stdcall ou CDecl (W32GUI.DLL : API de style Win32) : elle
+      suit deja la convention de l appelant, simple saut }
+    If ProcCC^[PI] <> 0 Then
+    Begin
+      EmitLabel('_TPE_' + ExpNames^[E]);
+      EmitInstr('JMP ' + ProcTab^[PI]^.MangledName);
+      Continue;
+    End;
     N := ProcTab^[PI]^.ParamCount;
     For K := 0 To N - 1 Do
       If ProcTab^[PI]^.Params^[K].Offset <> 8 + 4 * (N - 1 - K) Then

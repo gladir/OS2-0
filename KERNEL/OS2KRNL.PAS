@@ -10170,11 +10170,25 @@ End;
 
 Function LoadModule(Name : String) : LongInt; Forward;
 
-{ Adresse d'une importation : couche de base du noyau, puis DLL nommee }
+{ Adresse d'une importation : couche de base du noyau, puis DLL nommee.
+  W32GUI.DLL (fenetre et dessin Win32 de l'unite Graph d'OS2PC) passe
+  avant le noyau : celui-ci exporte aussi RegisterClassA, LineTo... mais
+  ce ne sont que des renvois vers ApiMissing. }
 Function ResolveImport(ADll, ANm : String) : LongInt;
 Var A, M : LongInt; Dll, Nm : String;
 Begin
   Dll := ADll; Nm := ANm;
+  A := 0;
+  If UpStr(BaseName(Dll)) = 'W32GUI.DLL' Then
+  Begin
+    M := LoadModule(Dll);
+    If M >= 0 Then A := ModuleExport(M, Nm, 0);
+    If A <> 0 Then
+    Begin
+      ResolveImport := A;
+      Exit;
+    End;
+  End;
   A := KernelExport(Nm);
   If A = 0 Then
   Begin

@@ -49,6 +49,7 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : fichier d'inclusion introuvable, compilation sans fin (corrigé)](#os2pc--fichier-dinclusion-introuvable-compilation-sans-fin-corrigé)
 - [OS2PC : valeur réelle perdue dans A + F(x) (corrigé)](#os2pc--valeur-réelle-perdue-dans-a--fx-corrigé)
 - [OS2PC : constante qui porte le nom d'une routine prédéfinie, ImageSize (corrigé)](#os2pc--constante-qui-porte-le-nom-dune-routine-prédéfinie-imagesize-corrigé)
+- [OS2PC : SANE, Exit(Valeur), routines en paramètre, {$H+}, NewStr et unités graphiques (corrigé)](#os2pc--sane-exitvaleur-routines-en-paramètre-h-newstr-et-unités-graphiques-corrigé)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -258,6 +259,36 @@ Pas de recul ailleurs : la Calculatrice (<code>CALC /TEST</code>) réussit ses 1
 Maintenant, une constante du programme remplace une routine prédéfinie du même nom (et seulement une routine prédéfinie : un sous-programme du programme lui-même reste une erreur). Trois endroits de <code>TOOLS/OS2PC.PAS</code> changent : <code>SymAdd</code> (la constante prend la place du symbole prédéfini), <code>ConstTokAtomAt</code> (une constante lue dans un type avant l'analyse des constantes reprend la valeur déclarée), <code>IsShadowGlobal</code> (une expression charge la constante).
 
 Essais : un petit programme donne <code>SizeOf(Array[0..ImageSize] Of Byte)</code> = 65536 (1 avant) et <code>ImageSize + 1</code> = 65536 ; dans OS2-Zero (QEMU), <code>OS9ASM C:\ASMDEV\69HELLO.A69</code> écrit un module de 73 octets dans <code>C:\ASMDEV</code>, identique à celui de la version Free Pascal, et Assembler Developer l'exécute. Les 368 sources du dépôt (racine, APPS, DLL, KERNEL, UNIPASCAL, TOOLS) ont été compilés avec un OS2PC qui signale chaque constante concernée : seul OS9ASM est touché, les autres programmes ne changent pas.
+
+## OS2PC : SANE, Exit(Valeur), routines en paramètre, {$H+}, NewStr et unités graphiques (corrigé)
+
+<b>Corrigé.</b> En écrivant la référence du langage de Pascal Developer (PASCAL.INF), plusieurs limites d'OS2PC avaient été relevées et décrites telles quelles. Elles sont corrigées dans <code>TOOLS/OS2PC.PAS</code> :
+
+<ul>
+	<li><b>SANE</b> rendait des résultats faux : les fonctions de l'unité (Log2, Exp2, Tan, XpwrY, XpwrI, Compound, Annuity, Scalb, Logb, CopySign, ClassReal...) sont maintenant calculées par le coprocesseur x87 (<code>GenSaneFloat</code>) ; <code>Uses SANE</code> les active. Essais : <code>Log2(8)</code> = 3, <code>Tan(0.5)</code> = 0.5463, <code>XpwrY(2, 10)</code> = 1024.</li>
+	<li><b><code>Exit(Valeur)</code></b> compilait, mais la fonction rendait 0 : c'est maintenant <code>Nom := Valeur; Exit</code>, comme en Free Pascal et en Delphi.</li>
+	<li><b>Routine passée en paramètre</b> d'un type procédural (<code>Applique(@Double)</code> ou <code>Applique(Double)</code>) : l'adresse de la routine est passée (autrefois l'erreur 216).</li>
+	<li><b><code>{$H+}</code></b> change <code>String</code> en AnsiString partout (variables globales et locales, résultats, champs, paramètres), comme en Free Pascal et en Delphi.</li>
+	<li><b>NewStr</b> (Objects) convertit son argument et ne déséquilibre plus la pile (autrefois l'erreur 216) ; le type <b>PString</b> est prédéfini.</li>
+	<li>L'assembleur intégré encode <code>TEST mémoire,valeur</code> (F6/F7 /0) ; une procédure <code>Stdcall</code> d'une <code>Library</code> est exportée par un renvoi.</li>
+</ul>
+
+<b>Unités graphiques.</b> Un programme <code>Uses Graph</code> s'arrêtait au chargement (« SYS1804: La fonction LoadCursorA de DOSCALLS.DLL n'est pas disponible ») : les fonctions graphiques de Win32 que le runtime d'OS2PC appelle n'existaient pas sous OS2-Zero. Elles sont maintenant dans une nouvelle bibliothèque, <b>W32GUI.DLL</b> (<code>DLL/W32GUI.PAS</code>, voir [Bibliothèques du système](Bibliothèques-du-système#bibliothèque-w32guidll)) : un programme qui utilise Graph, Graph3, MSGraph ou WinGraph (fonction <code>ProgUsesGraph</code> d'OS2PC) importe ces fonctions de W32GUI.DLL au lieu de DOSCALLS, et le noyau (<code>ResolveImport</code>) cherche une importation de W32GUI.DLL dans la DLL avant ses propres exportations. La fenêtre graphique de 640 × 480 en 16 couleurs est une fenêtre de Presentation Manager titrée « NOM.EXE - Graph », dessinée dans une image en mémoire ; ReadKey et KeyPressed lisent le clavier de cette fenêtre, CloseGraph la ferme et la console reprend. Défauts du runtime corrigés au passage :
+
+<ul>
+	<li><b>GetPixel</b> rendait la couleur RVB (d'où l'erreur 201 dans une variable Word) : il rend l'indice de la palette (0 à 15).</li>
+	<li><b>Arc</b> lisait 8 valeurs alors que 5 sont empilées et ne dessinait rien ; <b>PieSlice</b> dessinait un cercle et <b>Sector</b> une ellipse pleine : les trois suivent maintenant Turbo Pascal (angles en degrés, sens trigonométrique, 0 à 3 heures), dans une nouvelle routine <code>GRARC</code> calculée au x87.</li>
+	<li><b>FloodFill</b> remplissait en blanc : il prend la couleur de SetFillStyle.</li>
+	<li><b>OutText</b> empilait le texte avant les coordonnées (le programme s'arrêtait) : il écrit à la position courante et l'avance, comme Turbo Pascal.</li>
+	<li><b>Graph3</b> (Turbo Pascal 3) : GraphColorMode, GraphMode et HiRes ouvrent la fenêtre graphique (autrefois des ébauches vides), HiResColor choisit la couleur, TextMode revient au mode texte et ferme la fenêtre.</li>
+	<li><b>MSGraph</b> (QuickPascal) : <code>_OutText</code>, <code>_SetTextPosition</code> et <code>_SetTextColor</code> n'étaient que des ébauches ; le texte s'écrit maintenant à la ligne et à la colonne demandées (cellules de 8 × 16), dans sa couleur. Les variables du runtime ajoutées pour cela sont aussi déclarées à l'assembleur binaire (<code>BcDefineDataLabel</code>) : une étiquette absente de cette liste y prend l'adresse 0 du segment de données, sans message.</li>
+</ul>
+
+Essais dans OS2-Zero (QEMU) : GRDEMO (Uses Graph, Crt) dessine les 16 couleurs de la palette EGA, Line, Circle, Ellipse, Arc, FillEllipse, FloodFill dans un rectangle, PieSlice, Sector, OutTextXY, OutText et PutPixel ; <code>GetPixel</code> rend 4 (rouge) dans la zone remplie, ReadKey rend la touche frappée dans la fenêtre et CloseGraph revient à CMD.EXE ; deux lancements de suite fonctionnent. Un programme MSGraph (compilé avec <code>--quickpascal</code>) dessine rectangles, lignes et texte (<code>_GetPixel</code> rend 14 et 12) ; un programme Graph3 dessine ses traits par Draw et Plot et TextMode rend la console. Les 390 sources du dépôt (racine, APPS, DLL, KERNEL) se compilent avec le compilateur corrigé.
+
+<img width="640" height="480" alt="OS2-Zero : programme Uses Graph compilé par OS2PC, fenêtre W32GUI.DLL (palette, cercle, ellipse, arc, secteurs, FloodFill, OutText)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS2PC_GRAPH.png" />
+<img width="640" height="480" alt="OS2-Zero : programme MSGraph (QuickPascal) : rectangles, ligne et _OutText" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS2PC_MSGRAPH.png" />
+<img width="640" height="480" alt="OS2-Zero : programme Graph3 (Turbo Pascal 3) : GraphColorMode, Draw et Plot" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS2PC_GRAPH3.png" />
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 
