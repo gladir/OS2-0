@@ -6929,3 +6929,19 @@ objets WScript (Echo, Quit, Sleep, StdOut, Arguments) et Err. Options
 le portage : Mod, arguments de WScript.Echo, And/Or/^, Select Case,
 affichage des nombres. Exemples dans C:\CSCRIPT (01HELLO.VBS a
 14SELECT.VBS) ; North Commander execute un .VBS avec CSCRIPT.
+
+Vitrine Studio Code : listes de la barre laterale au clavier (corrige)
+----------------------------------------------------------------------
+Dans la vue Extensions de Vitrine Studio Code (CODE.EXE), les fleches
+Haut et Bas ne deplacaient pas la selection et la liste ne defilait pas
+(les dernieres extensions restaient cachees en 640 x 480). Quand la liste
+a le focus (vue ouverte, ou clic dans la liste), Haut et Bas deplacent
+la selection, Page prec. et Page suiv. avancent d'une page, Debut et Fin
+vont a la premiere et a la derniere extension, et Entree affiche le
+detail dans la barre d'etat comme le clic ; la liste defile pour garder
+la ligne visible. Les resultats de Rechercher et la liste du Controle de
+code source recoivent aussi Page prec., Page suiv., Debut et Fin ; la
+vue Executer et deboguer a maintenant une ligne choisie (launch.json puis
+tasks.json) que les memes touches deplacent, et Entree la lance.
+L'Explorateur savait deja le faire. Dans l'editeur, les fleches
+deplacent toujours le curseur.

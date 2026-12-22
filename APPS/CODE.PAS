@@ -7055,6 +7055,7 @@ Var
   SScanned : LongInt;
   STrunc : Boolean;
   SSel, STop : LongInt;                { ligne selectionnee de l'arbre des resultats }
+  SVisR : LongInt;                     { lignes de resultats visibles (Page prec. / suiv.) }
   SFieldFocus : LongInt;               { 0 rechercher 1 remplacer 2 inclure 3 exclure }
   SRow : Array[0..MAXRES + MAXRESF - 1] Of LongInt;   { arbre : >= 0 resultat, < 0 : -(fichier+1) }
   NSRow : LongInt;
@@ -8007,6 +8008,7 @@ Var
   ScmNoGit, ScmNoRepo, ScmChecked : Boolean;
   ScmMsg : TField;
   ScmSel, ScmTop : LongInt;
+  ScmVisR : LongInt;                   { lignes visibles de la liste (Page prec. / suiv.) }
   ScmRows : Array[0..MAXSCM * 2 + 3] Of LongInt;   { -1 titre Indexees, -2 titre Modifications ; >=0 : Scm[i] (+10000 : indexe) }
   NScmRows : LongInt;
   ScmStagedOpen, ScmChangesOpen : Boolean;
@@ -9909,6 +9911,7 @@ Var
   ScmMsgY, ScmBtnY, ScmListY, ScmEmptyY : LongInt;
   ExplY0, OutlY0, ExplEmptyY : LongInt;
   RunBtnY, RunCfgY, RunLaunchY0, RunTaskY0, RunTaskBtnY : LongInt;
+  RunSel : LongInt;                    { ligne choisie au clavier : lancements puis taches (-1 aucune) }
   SecY : Array[0..3] Of LongInt;       { y des en-tetes de l'explorateur (editeurs ouverts, dossier, structure) }
   SecEnd : Array[0..3] Of LongInt;
   ExplRows, OutlRows : LongInt;
@@ -10151,6 +10154,7 @@ Begin
   SResY := Y;
   FillR(Hps, SideX1, Y, SideX2, StatY, CLR_WHITE);
   R := MaxI(1, (StatY - Y) Div 18);
+  SVisR := R;
   If SSel >= 0 Then
   Begin
     If SSel < STop Then STop := SSel;
@@ -10247,6 +10251,7 @@ Begin
   ScmListY := Y;
   FillR(Hps, SideX1, Y, SideX2, StatY, CLR_WHITE);
   R := MaxI(1, (StatY - Y) Div 18);
+  ScmVisR := R;
   If ScmSel >= 0 Then
   Begin
     If ScmSel < ScmTop Then ScmTop := ScmSel;
@@ -10329,8 +10334,9 @@ Begin
 End;
 
 Procedure PaintRunView(Hps, Y0 : LongInt);
-Var Y, K : LongInt;
+Var Y, K, Fg, Bg : LongInt;
 Begin
+  If RunSel >= NLaunches + NTasks Then RunSel := NLaunches + NTasks - 1;
   FillR(Hps, SideX1, Y0, SideX2, StatY, CLR_PALEGRAY);
   Y := Y0 + 8;
   RunBtnY := Y; RunCfgY := -1; RunTaskBtnY := -1;
@@ -10357,7 +10363,12 @@ Begin
   Else
     For K := 0 To NLaunches - 1 Do
     Begin
-      TextAt(Hps, SideX1 + 16, Y, SideX2 - 4, #16' ' + Launches[K].Name, CLR_BLACK, CLR_PALEGRAY);
+      If K = RunSel Then
+      Begin
+        FillR(Hps, SideX1 + 4, Y, SideX2 - 4, Y + 18, CLR_DARKBLUE);
+        TextAt(Hps, SideX1 + 16, Y, SideX2 - 4, #16' ' + Launches[K].Name, CLR_WHITE, CLR_DARKBLUE);
+      End
+      Else TextAt(Hps, SideX1 + 16, Y, SideX2 - 4, #16' ' + Launches[K].Name, CLR_BLACK, CLR_PALEGRAY);
       Y := Y + 18;
     End;
   Y := Y + 6;
@@ -10376,35 +10387,59 @@ Begin
   Else
     For K := 0 To NTasks - 1 Do
     Begin
-      If Tasks[K].IsDef Then TextAt(Hps, SideX1 + 16, Y, SideX2 - 4, #16' ' + Tasks[K].Lbl + ' (build)', CLR_BLACK, CLR_PALEGRAY)
-      Else TextAt(Hps, SideX1 + 16, Y, SideX2 - 4, #16' ' + Tasks[K].Lbl, CLR_BLACK, CLR_PALEGRAY);
+      If NLaunches + K = RunSel Then Begin Fg := CLR_WHITE; Bg := CLR_DARKBLUE; FillR(Hps, SideX1 + 4, Y, SideX2 - 4, Y + 18, Bg); End
+      Else Begin Fg := CLR_BLACK; Bg := CLR_PALEGRAY; End;
+      If Tasks[K].IsDef Then TextAt(Hps, SideX1 + 16, Y, SideX2 - 4, #16' ' + Tasks[K].Lbl + ' (build)', Fg, Bg)
+      Else TextAt(Hps, SideX1 + 16, Y, SideX2 - 4, #16' ' + Tasks[K].Lbl, Fg, Bg);
       Y := Y + 18;
       If Y > StatY - 20 Then Break;
     End;
   If TaskErr <> '' Then TextAt(Hps, SideX1 + 8, StatY - 20, SideX2 - 4, TaskErr, CLR_RED, CLR_PALEGRAY);
 End;
 
-Var ExtSel : LongInt;
+Var
+  ExtSel, ExtTop : LongInt;            { extension choisie, premiere ligne affichee }
+  ExtY0, ExtVisR : LongInt;            { haut de la liste, nombre de lignes visibles }
 
 Procedure PaintExtView(Hps, Y0 : LongInt);
-Var Y, K, Fg, Bg : LongInt;
+Var Y, K, I, Fg, Bg : LongInt;
 Begin
   FillR(Hps, SideX1, Y0, SideX2, StatY, CLR_WHITE);
   Y := Y0 + 4;
   TextAt(Hps, SideX1 + 8, Y, SideX2 - 4, L2('INSTALLEES (int'#130'gr'#130'es)', 'INSTALLED (built-in)'), CLR_DARKBLUE, CLR_WHITE);
   Y := Y + 20;
-  For K := 0 To NEXT - 1 Do
+  { liste defilante : la ligne choisie reste visible (fleches, Page, Debut, Fin) }
+  ExtY0 := Y;
+  ExtVisR := MaxI(1, (StatY - Y + 2) Div 38);
+  If ExtSel < 0 Then ExtSel := 0;
+  If ExtSel > NEXT - 1 Then ExtSel := NEXT - 1;
+  If ExtSel < ExtTop Then ExtTop := ExtSel;
+  If ExtSel >= ExtTop + ExtVisR Then ExtTop := ExtSel - ExtVisR + 1;
+  If ExtTop > MaxI(0, NEXT - ExtVisR) Then ExtTop := MaxI(0, NEXT - ExtVisR);
+  If ExtTop < 0 Then ExtTop := 0;
+  For K := 0 To ExtVisR - 1 Do
   Begin
-    If K = ExtSel Then Begin Fg := CLR_WHITE; Bg := CLR_DARKBLUE; End Else Begin Fg := CLR_BLACK; Bg := CLR_WHITE; End;
+    I := ExtTop + K;
+    If I >= NEXT Then Break;
+    If I = ExtSel Then Begin Fg := CLR_WHITE; Bg := CLR_DARKBLUE; End Else Begin Fg := CLR_BLACK; Bg := CLR_WHITE; End;
     FillR(Hps, SideX1, Y, SideX2, Y + 36, Bg);
     DrawIconBg(Hps, IC_EXT, SideX1 + 6, Y + 2, $FFFFFF * Ord(Bg = CLR_WHITE) + $000080 * Ord(Bg <> CLR_WHITE));
-    TextAt(Hps, SideX1 + 28, Y + 1, SideX2 - 4, Acc(ExtNames[K]), Fg, Bg);
+    TextAt(Hps, SideX1 + 28, Y + 1, SideX2 - 16, Acc(ExtNames[I]), Fg, Bg);
     If ExtDisabled Then
-      TextAt(Hps, SideX1 + 28, Y + 18, SideX2 - 4, ExtIds[K] + L2(' (d'#130'sactiv'#130'e)', ' (disabled)'), CLR_DARKGRAY * Ord(Bg = CLR_WHITE) + CLR_PALEGRAY * Ord(Bg <> CLR_WHITE), Bg)
+      TextAt(Hps, SideX1 + 28, Y + 18, SideX2 - 4, ExtIds[I] + L2(' (d'#130'sactiv'#130'e)', ' (disabled)'), CLR_DARKGRAY * Ord(Bg = CLR_WHITE) + CLR_PALEGRAY * Ord(Bg <> CLR_WHITE), Bg)
     Else
-      TextAt(Hps, SideX1 + 28, Y + 18, SideX2 - 4, ExtIds[K] + ' ' + VERSION, CLR_DARKGRAY * Ord(Bg = CLR_WHITE) + CLR_PALEGRAY * Ord(Bg <> CLR_WHITE), Bg);
+      TextAt(Hps, SideX1 + 28, Y + 18, SideX2 - 4, ExtIds[I] + ' ' + VERSION, CLR_DARKGRAY * Ord(Bg = CLR_WHITE) + CLR_PALEGRAY * Ord(Bg <> CLR_WHITE), Bg);
     Y := Y + 38;
-    If Y > StatY - 36 Then Break;
+  End;
+  { d'autres extensions au-dessus ou au-dessous : petites fleches a droite }
+  If ExtTop > 0 Then
+    If ExtSel = ExtTop Then Arrow(Hps, SideX2 - 14, ExtY0 + 1, SideX2 - 2, ExtY0 + 15, 0, CLR_WHITE)
+    Else Arrow(Hps, SideX2 - 14, ExtY0 + 1, SideX2 - 2, ExtY0 + 15, 0, CLR_DARKGRAY);
+  If ExtTop + ExtVisR < NEXT Then
+  Begin
+    Y := ExtY0 + (ExtVisR - 1) * 38;
+    If ExtSel = ExtTop + ExtVisR - 1 Then Arrow(Hps, SideX2 - 14, Y + 1, SideX2 - 2, Y + 15, 1, CLR_WHITE)
+    Else Arrow(Hps, SideX2 - 14, Y + 1, SideX2 - 2, Y + 15, 1, CLR_DARKGRAY);
   End;
 End;
 
@@ -15611,6 +15646,48 @@ Begin
   ScmRefresh;
 End;
 
+{ Executer : lancement (0..NLaunches-1) ou tache (NLaunches..) choisi a la souris ou par Entree }
+Procedure RunPick(I : LongInt);
+Begin
+  If (I < 0) Or (I >= NLaunches + NTasks) Then Exit;
+  If I < NLaunches Then
+  Begin
+    If I > 0 Then
+    Begin
+      Launches[MAXLAUNCH - 1] := Launches[0];
+      Launches[0] := Launches[I];
+      Launches[I] := Launches[MAXLAUNCH - 1];
+    End;
+    RunSel := 0;                       { la configuration lancee passe en tete }
+    RunActive(True);
+  End
+  Else
+  Begin
+    RunSel := I;
+    RunTask(I - NLaunches);
+    PanelOn := True; PanTab := PN_TERMINAL;
+  End;
+End;
+
+{ Extensions : detail de l'extension choisie (clic ou Entree) }
+Procedure ExtPick(I : LongInt);
+Begin
+  If (I < 0) Or (I >= NEXT) Then Exit;
+  ExtSel := I;
+  StatusMsg := ExtIds[I] + ' : ' + Acc(ExtNames[I]) + L2(' (int'#130'gr'#130'e)', ' (built-in)');
+End;
+
+{ deplace une selection de liste : D lignes (Page : +-Rows, Debut/Fin : +-N) dans 0..N-1 }
+Function ListMove(Sel, D, N : LongInt) : LongInt;
+Begin
+  If N <= 0 Then Begin ListMove := -1; Exit; End;
+  If Sel < 0 Then
+  Begin
+    If D > 0 Then Sel := -1 Else Sel := N;
+  End;
+  ListMove := MaxI(0, MinI(N - 1, Sel + D));
+End;
+
 Procedure ClickSide(X, Y : LongInt; Dbl : Boolean);
 Var I, K, G, T, Yy : LongInt;
 Begin
@@ -15797,31 +15874,12 @@ Begin
         Else If (RunCfgY >= 0) And (Y >= RunCfgY) And (Y < RunCfgY + 24) Then DoCmd(CM_ADDCONFIG)
         Else If (RunTaskBtnY >= 0) And (Y >= RunTaskBtnY) And (Y < RunTaskBtnY + 24) Then DoCmd(CM_CONFBUILD)
         Else If (NLaunches > 0) And (Y >= RunLaunchY0) And (Y < RunLaunchY0 + NLaunches * 18) Then
-        Begin
-          I := (Y - RunLaunchY0) Div 18;
-          If I > 0 Then
-          Begin
-            Launches[MAXLAUNCH - 1] := Launches[0];
-            Launches[0] := Launches[I];
-            Launches[I] := Launches[MAXLAUNCH - 1];
-          End;
-          RunActive(True);
-        End
+          RunPick((Y - RunLaunchY0) Div 18)
         Else If (NTasks > 0) And (Y >= RunTaskY0) And (Y < RunTaskY0 + NTasks * 18) Then
-        Begin
-          RunTask((Y - RunTaskY0) Div 18);
-          PanelOn := True; PanTab := PN_TERMINAL;
-        End;
+          RunPick(NLaunches + (Y - RunTaskY0) Div 18);
       End;
     VW_EXT :
-      Begin
-        I := (Y - 48) Div 38;
-        If (I >= 0) And (I < NEXT) Then
-        Begin
-          ExtSel := I;
-          StatusMsg := ExtIds[I] + ' : ' + Acc(ExtNames[I]) + L2(' (int'#130'gr'#130'e)', ' (built-in)');
-        End;
-      End;
+      If Y >= ExtY0 Then ExtPick(ExtTop + (Y - ExtY0) Div 38);
   End;
 End;
 
@@ -16864,6 +16922,10 @@ Begin
             Case Vk Of
               VK_UP : If SSel > 0 Then Dec(SSel) Else SFieldFocus := 0;
               VK_DOWN : If SSel < NSRow - 1 Then Inc(SSel);
+              VK_PAGEUP : SSel := ListMove(SSel, -MaxI(1, SVisR - 1), NSRow);
+              VK_PAGEDOWN : SSel := ListMove(SSel, MaxI(1, SVisR - 1), NSRow);
+              VK_HOME : SSel := ListMove(SSel, -NSRow, NSRow);
+              VK_END : SSel := ListMove(SSel, NSRow, NSRow);
               VK_ENTER, VK_NEWLINE : OpenSearchRow(SSel, True);
               VK_SPACE : OpenSearchRow(SSel, False);
               VK_LEFT, VK_RIGHT :
@@ -16964,6 +17026,10 @@ Begin
             Case Vk Of
               VK_UP : If ScmSel > 0 Then Dec(ScmSel) Else ScmSel := -1;
               VK_DOWN : If ScmSel < NScmRows - 1 Then Inc(ScmSel);
+              VK_PAGEUP : ScmSel := ListMove(ScmSel, -MaxI(1, ScmVisR - 1), NScmRows);
+              VK_PAGEDOWN : ScmSel := ListMove(ScmSel, MaxI(1, ScmVisR - 1), NScmRows);
+              VK_HOME : ScmSel := ListMove(ScmSel, -NScmRows, NScmRows);
+              VK_END : ScmSel := ListMove(ScmSel, NScmRows, NScmRows);
               VK_ENTER, VK_NEWLINE, VK_SPACE :
                 If K = -1 Then Begin ScmStagedOpen := Not ScmStagedOpen; ScmRowsBuild; End
                 Else If K = -2 Then Begin ScmChangesOpen := Not ScmChangesOpen; ScmRowsBuild; End
@@ -17001,6 +17067,50 @@ Begin
         Chg := FieldKey(ScmMsg, Fl, Vk, KCh);
         If Not Chg And ((Fl And KC_CTRL) <> 0) Then KeySide := False;
         RedrawSide;
+      End;
+    VW_RUN :
+      Begin
+        { lancements (launch.json) puis taches (tasks.json) : fleches, Page, Debut, Fin, Entree }
+        If (Fl And KC_VIRTUALKEY) = 0 Then Begin KeySide := False; Exit; End;
+        N := NLaunches + NTasks;
+        Case Vk Of
+          VK_UP : RunSel := ListMove(RunSel, -1, N);
+          VK_DOWN : RunSel := ListMove(RunSel, 1, N);
+          VK_PAGEUP : RunSel := ListMove(RunSel, -8, N);
+          VK_PAGEDOWN : RunSel := ListMove(RunSel, 8, N);
+          VK_HOME : RunSel := ListMove(RunSel, -N, N);
+          VK_END : RunSel := ListMove(RunSel, N, N);
+          VK_ENTER, VK_NEWLINE, VK_SPACE :
+            If RunSel >= 0 Then RunPick(RunSel) Else RunActive(False);
+          VK_ESC : Focus := FA_EDITOR;
+        Else
+          Begin
+            KeySide := False;
+            Exit;
+          End;
+        End;
+        Redraw;
+      End;
+    VW_EXT :
+      Begin
+        { extensions installees : fleches, Page, Debut, Fin ; Entree = detail (comme le clic) }
+        If (Fl And KC_VIRTUALKEY) = 0 Then Begin KeySide := False; Exit; End;
+        Case Vk Of
+          VK_UP : ExtSel := ListMove(ExtSel, -1, NEXT);
+          VK_DOWN : ExtSel := ListMove(ExtSel, 1, NEXT);
+          VK_PAGEUP : ExtSel := ListMove(ExtSel, -MaxI(1, ExtVisR - 1), NEXT);
+          VK_PAGEDOWN : ExtSel := ListMove(ExtSel, MaxI(1, ExtVisR - 1), NEXT);
+          VK_HOME : ExtSel := ListMove(ExtSel, -NEXT, NEXT);
+          VK_END : ExtSel := ListMove(ExtSel, NEXT, NEXT);
+          VK_ENTER, VK_NEWLINE, VK_SPACE : ExtPick(ExtSel);
+          VK_ESC : Focus := FA_EDITOR;
+        Else
+          Begin
+            KeySide := False;
+            Exit;
+          End;
+        End;
+        Redraw;
       End;
   Else
     If ((Fl And KC_VIRTUALKEY) <> 0) And (Vk = VK_ESC) Then Begin Focus := FA_EDITOR; Redraw; End
