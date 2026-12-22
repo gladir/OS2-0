@@ -26,6 +26,15 @@
                                 (Ctrl+Echap revient au bureau d'OS2-Zero)
     ATARIST /FS /VGA            plein ecran en VGA 16 couleurs (plans)
     ATARIST disque.ST           demarre avec l'image dans le lecteur A:
+    ATARIST prog.PRG            demarre le bureau GEM puis lance le
+                                programme (.PRG, .APP, .TOS ou .TTP : les
+                                parametres d'un .TTP sont demandes) ; c'est
+                                ce que font l'Explorateur, le bureau et
+                                North Commander au double clic. Un programme
+                                de C:\ATARIST est lance sur place ; un
+                                programme d'ailleurs est d'abord copie dans
+                                C:\ATARIST avec les fichiers de meme nom
+                                (.RSC, .INF...), le disque C: du ST
     ATARIST /COMPILE src dest   compile un programme de Personal Pascal
                                 (dest : .PRG programme GEM, .TOS ou .TTP
                                 programme TOS, .ACC accessoire) ; rend 0
@@ -21117,12 +21126,28 @@ Begin
   AesGeometry;
 End;
 
+{ programme a lancer des que le bureau est pret (ATARIST prog.PRG : double
+  clic sur un .PRG, .APP, .TOS ou .TTP dans l'Explorateur, le bureau ou
+  North Commander) ; chemin du ST (C:\...), vide apres le lancement }
+Var StartPrg : String;
+
 Procedure DeskMain;
-Var Rs : TEvRes; M1, M2 : Array[0..4] Of LongInt; I, K, Sc, C : LongInt;
+Var Rs : TEvRes; M1, M2 : Array[0..4] Of LongInt; I, K, Sc, C : LongInt; S0 : String;
 Begin
   DeskBoot;
   If AbortAll Then Exit;
   DeskStartUi;
+  If StartPrg <> '' Then
+  Begin
+    { programme demande sur la ligne de commande : comme un double clic
+      sur son icone (parametres demandes pour un .TTP) ; au retour, le
+      bureau GEM reste ouvert }
+    S0 := StartPrg;
+    StartPrg := '';
+    Log('Lancement : ' + S0);
+    OpenFile(S0);
+    If AbortAll Then Exit;
+  End;
   For I := 0 To 4 Do Begin M1[I] := 0; M2[I] := 0; End;
   DkQuit := False;
   While Not DkQuit And Not AbortAll Do
@@ -25506,6 +25531,59 @@ Begin
   ComOut('ATARIST /TEST : ' + Prog + ' -> code ' + IStr(Rc) + ', trames ' + IStr(EmuFrames) + ' ' + CpuMsg);
 End;
 
+{ ATARIST prog.PRG : chemin du programme pour le ST. Le disque C: du ST
+  est le repertoire C:\ATARIST : un programme qui s'y trouve (ou dans un
+  de ses sous-repertoires) est lance sur place ; un programme d'ailleurs
+  y est copie, avec les fichiers de meme nom (ressource .RSC, .INF,
+  .DAT...), car le ST ne voit pas les autres disques d'OS2-Zero. Rend ''
+  si la copie echoue. }
+Function StartPrgPath(Host : String) : String;
+Var U, Dir, Base, Nm : String; I, Hs, Hd, N, K : LongInt; F : THFind; Ok : Boolean;
+  Buf : Array[0..4095] Of Byte;
+Begin
+  StartPrgPath := '';
+  U := UpStr(Host);
+  For I := 1 To Length(U) Do If U[I] = '/' Then U[I] := '\';
+  { (un chemin relatif part du repertoire courant d'OS2-Zero : copie) }
+  If Copy(U, 1, 11) = 'C:\ATARIST\' Then
+  Begin
+    StartPrgPath := 'C:\' + Copy(U, 12, 255);
+    Exit;
+  End;
+  I := Length(U);
+  While (I > 0) And (U[I] <> '\') Do Dec(I);
+  Dir := Copy(U, 1, I);
+  Nm := Copy(U, I + 1, 255);
+  Base := Nm;
+  K := Pos('.', Base);
+  If K > 0 Then Base := Copy(Base, 1, K - 1);
+  Ok := False;
+  If HFindFirst(Dir + Base + '.*', 0, F) Then
+  Begin
+    Repeat
+      { copie du programme et de ses fichiers de meme nom }
+      Hs := HOpen(Dir + F.Name, 0);
+      If Hs >= 0 Then
+      Begin
+        HostWritable('C:\ATARIST\' + UpStr(F.Name));
+        Hd := HCreate('C:\ATARIST\' + UpStr(F.Name));
+        If Hd >= 0 Then
+        Begin
+          Repeat
+            N := HRead(Hs, Buf, SizeOf(Buf));
+            If N > 0 Then K := HWrite(Hd, Buf, N);
+          Until N <= 0;
+          HClose(Hd);
+          If UpStr(F.Name) = Nm Then Ok := True;
+        End;
+        HClose(Hs);
+      End;
+    Until Not HFindNext(F);
+    HFindClose(F);
+  End;
+  If Ok Then StartPrgPath := 'C:\' + Nm;
+End;
+
 { ==================================================================== }
 { Programme principal                                                   }
 { ==================================================================== }
@@ -25559,6 +25637,15 @@ Begin
   LoadSettings;
   If (StartArg <> '') And ((UpStr(ExtOf(StartArg)) = 'ST') Or (UpStr(ExtOf(StartArg)) = 'MSA')) Then
     DiskPath[0] := StartArg;
+  { programme du ST (double clic sur un .PRG, .APP, .TOS ou .TTP) : lance
+    des que le bureau GEM est pret }
+  StartPrg := '';
+  UArg := UpStr(ExtOf(PathName(StartArg)));
+  If (StartArg <> '') And ((UArg = 'PRG') Or (UArg = 'APP') Or (UArg = 'TOS') Or (UArg = 'TTP')) Then
+  Begin
+    StartPrg := StartPrgPath(StartArg);
+    If StartPrg = '' Then ComOut('ATARIST : impossible de copier ' + StartArg + ' dans C:\ATARIST');
+  End;
   RenderInit;
   If OptTest Then
   Begin

@@ -932,6 +932,13 @@ Non essayés : le son, une vraie manette, <code>/FS /VGA</code>, la souris absol
 <img width="640" height="480" alt="Bureau GEM avec l'icône Personal Pascal" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_ICONE_PASCAL.png" />
 <img width="640" height="480" alt="Personal Pascal ouvert par son icône" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_ICONE_IDE.png" />
 
+**Nouveau (programmes du ST ouverts depuis OS2-Zero)** : un double clic sur un programme de l'Atari ST (<b>.PRG</b>, <b>.APP</b>, <b>.TOS</b> ou <b>.TTP</b>) dans l'<a href="Applications-principales#explorateur-os2-zero-explorerpas">Explorateur OS2-Zero</a>, dans un dossier de lecteur du bureau ou dans North Commander (Entrée) ouvre l'émulateur Atari ST en fenêtre : le bureau GEM démarre, puis le programme se lance tout seul, comme après un double clic sur son icône dans le bureau GEM (les paramètres d'un .TTP sont demandés). Quand le programme se termine, le bureau GEM reste ouvert. La commande <code>ATARIST programme.PRG</code> fait la même chose. Le disque C: du ST est le répertoire <code>C:\ATARIST</code> : un programme qui s'y trouve (ou dans un de ses sous-répertoires) est lancé sur place ; un programme rangé ailleurs y est d'abord copié, avec les fichiers de même nom (ressource .RSC, .INF...), car le ST ne voit pas les autres disques d'OS2-Zero. L'Explorateur affiche ces fichiers comme « Programme Atari ST ».
+
+Essayé dans OS2-Zero (QEMU) : l'Explorateur ouvert dans <code>C:\ATARIST</code>, BONJOUR.PRG choisi puis ouvert (touche Entrée, qui suit le même chemin que le double clic) : l'émulateur démarre et affiche la fenêtre et l'alerte du programme ; <code>ATARIST C:\ATARIST\SERPENT.PRG</code> lance le jeu du serpent ; <code>ATARIST C:\SNAKE.PRG</code> (programme rangé hors de <code>C:\ATARIST</code>) le copie puis le lance. Le double clic n'a pas pu être essayé tel quel : les clics envoyés par le moniteur de QEMU arrivent trop espacés pour que PM les compte comme un double clic.
+
+<img width="640" height="480" alt="Explorateur OS2-Zero : le dossier C:\ATARIST et ses programmes du ST (.PRG, .TOS)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_EXPLORER.png" />
+<img width="640" height="480" alt="BONJOUR.PRG ouvert depuis l'Explorateur : l'émulateur Atari ST démarre et lance le programme" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_PRG.png" />
+
 ## Amiga (APPS/AMIGA.PAS)
 
 <img width="640" height="480" alt="OS2-Zero : Fenêtre Amiga, Workbench ouvert (tiroirs Prefs, Utilities, Tools, System, Demos)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_WORKBENCH.png" />

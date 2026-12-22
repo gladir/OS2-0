@@ -312,6 +312,10 @@ Const
     en sortent ; OB_ARCFILE : un fichier d'archive (.ZIP, .ARJ, .LZH...)
     d'un dossier, ouvert par ARCHIVE.EXE }
   IC_ARCHIVE = 197; OB_ARCFILE = 46;
+  { programme de l'Atari ST (.PRG, .APP, .TOS, .TTP) : ouvert par l'emulateur
+    Atari ST en fenetre (ATARIST.EXE prog.PRG lance le bureau GEM puis le
+    programme) }
+  OB_ATARIPRG = 70;
   { Outils reseau : Client Torrent (APPS/TORRENT.PAS) : trois pairs bleus
     relies en triangle et une fleche verte qui descend vers un plateau
     (le fichier recu par morceaux) }
@@ -19466,6 +19470,11 @@ Begin
     { archive compressee : ouverte par Archive compresse }
     Icon := IC_ARCHIVE; Obj := OB_ARCFILE;
   End
+  Else If ((E = 'PRG') Or (E = 'APP') Or (E = 'TOS') Or (E = 'TTP')) And FileExists('C:\ATARIST.EXE') Then
+  Begin
+    { programme de l'Atari ST : lance dans l'emulateur Atari ST en fenetre }
+    Icon := IC_ATARIST; Obj := OB_ATARIPRG;
+  End
   Else If ((E = 'XLC') Or (E = 'XLS') Or (E = 'XLSX')) And (ExcelsiorPath <> '') Then
   Begin
     { classeur (Excelsior, Excel) : ouvert par Excelsior }
@@ -19849,6 +19858,7 @@ Begin
     OB_IMAGE : SortCat := 23;
     OB_SOUND, OB_SONG, OB_MP3 : SortCat := 24;
     OB_ARCFILE : SortCat := 25;
+    OB_ATARIPRG : SortCat := 10;
   Else
     SortCat := 10;
   End;
@@ -27772,6 +27782,7 @@ Begin
     OB_SONG : RunPm('C:\NOTATOR.EXE', QArg(It(K)^.Path));
     OB_MP3 : RunPm('C:\MP3PLAY.EXE', QArg(It(K)^.Path));
     OB_ARCFILE : RunPm('C:\ARCHIVE.EXE', QArg(It(K)^.Path));
+    OB_ATARIPRG : RunPm('C:\ATARIST.EXE', QArg(It(K)^.Path));
     OB_IMAGE : RunPm(PaintPath, QArg(It(K)^.Path));
     OB_WORDDOC : RunPm(WordiumPath, QArg(It(K)^.Path));
     OB_XLSDOC : RunPm(ExcelsiorPath, QArg(It(K)^.Path));

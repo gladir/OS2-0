@@ -893,6 +893,9 @@ Begin
     Else If (X = 'HTM') Or (X = 'HTML') Then TypeName := L('Document HTML', 'HTML Document', 'HTML-Dokument',
                                                           'Documento HTML', 'Documento HTML')
     Else If X = 'WAV' Then TypeName := L('Son Wave', 'Wave Sound', 'Wave-Klang', 'Suono Wave', 'Sonido Wave')
+    Else If (X = 'PRG') Or (X = 'APP') Or (X = 'TOS') Or (X = 'TTP') Then
+      TypeName := L('Programme Atari ST', 'Atari ST Program', 'Atari-ST-Programm', 'Programma Atari ST',
+                    'Programa de Atari ST')
     Else If IsArcExt(X) Then TypeName := L('Archive compress'#130'e', 'Compressed Archive', 'Komprimiertes Archiv',
                                            'Archivio compresso', 'Archivo comprimido')
     Else If (X = 'BMP') Or (X = 'DIB') Then TypeName := L('Image bitmap', 'Bitmap Image', 'Bitmap-Bild', 'Immagine bitmap',
@@ -2052,6 +2055,9 @@ Begin
     Else If (X = 'TXT') Or (X = 'PAS') Or (X = 'INI') Or (X = 'SYS') Or (X = 'LOG') Or (X = 'CFG') Or (X = 'ME') Or
        (X = 'INC') Or (X = 'ASM') Or (X = 'DOC') Or (X = '') Then A := AppPath('PASDEV.EXE')
     Else If X = 'WAV' Then A := AppPath('DIGAUDIO.EXE')
+    { programme de l'Atari ST : l'emulateur Atari ST en fenetre ouvre le
+      bureau GEM puis lance le programme }
+    Else If (X = 'PRG') Or (X = 'APP') Or (X = 'TOS') Or (X = 'TTP') Then A := AppPath('ATARIST.EXE')
     Else If IsArcExt(X) Then A := AppPath('ARCHIVE.EXE')
     Else If (X = 'MP3') Or (X = 'M3U') Or (X = 'PLS') Then
     Begin

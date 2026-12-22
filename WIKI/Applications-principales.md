@@ -177,6 +177,8 @@ Essais faits dans QEMU sur le CD en direct :
 	<li>SVN Checkout de <code>https://svn.code.sf.net/p/tortoisesvn/code/trunk</code> remplit <code>D:\PROJETS\code</code>, et la commande s'exécute. Le banc d'essai n'ayant pas de réseau, SVN répond <code>E670002 : Nom d'hôte inconnu</code> ; l'extraction réelle d'un dépôt n'a pas été essayée.</li>
 </ul>
 
+<b>Nouveau</b> : un double clic (ou Entrée) sur un programme de l'Atari ST (<b>.PRG</b>, <b>.APP</b>, <b>.TOS</b>, <b>.TTP</b>, type « Programme Atari ST ») ouvre l'émulateur Atari ST en fenêtre, qui démarre le bureau GEM puis lance le programme (voir <a href="Programmes-Système#atari-st-appsataristpas">Atari ST</a>). Le bureau (dossiers des lecteurs) et North Commander font de même.
+
 ## Paint (APPS/PAINT.PAS) : dessin bitmap
 
 

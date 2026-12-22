@@ -4473,7 +4473,9 @@ Begin
   DefAdd('NES', 'C:\NES.EXE' + F);
   DefAdd('CUE', 'C:\PS1.EXE' + F);
   DefAdd('ADF', 'C:\AMIGA.EXE' + F);
-  DefAdd('ST MSA', 'C:\ATARIST.EXE' + F);
+  { images de disquette et programmes de l'Atari ST (.PRG, .APP, .TOS,
+    .TTP : l'emulateur ouvre le bureau GEM puis lance le programme) }
+  DefAdd('ST MSA PRG APP TOS TTP', 'C:\ATARIST.EXE' + F);
   { archives, images de disque, telechargement }
   DefAdd('ZIP ARJ LZH LHA ARC ZOO GZ TGZ TAR BZ2 TBZ Z XZ LZM PAK CPI CPIO', 'C:\ARCHIVE.EXE' + F);
   DefAdd('ISO GRV', 'C:\GRAVEUR.EXE' + F);

@@ -3926,7 +3926,7 @@ BROWSER ; INF HLP -> VIEW ; WAB -> CARNET ; SDB -> SIMPLY ; KDBX KDB ->
 CLEORIUM ; images (BMP, GIF, PNG, JPG, PCX, TIF, TGA, ICO, LBM...) ->
 PAINT (sinon PSP) ; PSD -> PSP ; MET PIF SPL -> PICVIEW ; CDR WPG ->
 CORELDRW ; CDT MOL SDF SMI -> CHEMDRAW ; CUE -> PS1 ; ADF -> AMIGA ;
-ST MSA -> ATARIST ; ZIP ARJ LZH LHA ARC ZOO GZ TGZ TAR BZ2 TBZ Z XZ
+ST MSA PRG APP TOS TTP -> ATARIST ; ZIP ARJ LZH LHA ARC ZOO GZ TGZ TAR BZ2 TBZ Z XZ
 LZM PAK CPI CPIO -> ARCHIVE ; ISO GRV -> GRAVEUR ; TORRENT TOR ->
 TORRENT ; BIN -> HEXEDIT ; VSP -> OPENVSP ; PRO -> SOUFFLE ; VCT ->
 VCCTL ; CGM -> CEMGEMS ; CSM -> COMSOL (-inputfile ... -graphics
@@ -6092,6 +6092,12 @@ compiler, lier et executer des programmes GEM et TOS. Accessoires
 (Panneau de controle, Horloge, Imprimante, RS232, Terminal VT52),
 demonstrations et jeu SERPENT (manette) livres avec leurs sources ;
 ATARIST /COMPILE source destination les recompile.
+
+Nouveau : un double clic sur un programme du ST (.PRG, .APP, .TOS, .TTP)
+dans l'Explorateur, un dossier de lecteur du bureau ou North Commander
+ouvre l'emulateur en fenetre : le bureau GEM demarre puis lance le
+programme (ATARIST programme.PRG fait de meme). Un programme range hors
+de C:\ATARIST y est d'abord copie avec ses fichiers de meme nom (.RSC...).
 
 Corrige : dans les menus deroulants du GEM, un article survole restait
 affiche en noir apres le passage du pointeur. L'AES redessine maintenant
