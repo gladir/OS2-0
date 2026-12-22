@@ -12,7 +12,7 @@ Sous Windows, `KERNEL\BUILD.BAT` fait la même construction. Le répertoire de t
 
 1. compile les outils hôtes avec Free Pascal (OS2PC, MAKEISO, MKPAK, IPFC, MKZEXE) ;
 2. compile par OS2PC l'amorce, le chargeur, le noyau, chaque DLL et chaque programme (chaque `*.PAS` de la racine automatiquement ; ceux de `APPS/` et `DLL/` ont chacun leur ligne dans `BUILD.sh` et `BUILD.BAT`) ;
-3. compresse les `.EXE` de plus de 755 000 octets (format OS2Z, voir plus bas) ;
+3. compresse les `.EXE` de plus de 300 000 octets, sauf `SQLCMD.EXE` (format OS2Z, voir plus bas) ;
 4. écrit `IMAGE/OS2CD.ISO` (système en direct), `IMAGE/OS2INST.ISO` (installation) et la copie des fichiers système dans `IMAGE/SYSTEM/`.
 
 Un programme de la racine qui ne se compile pas est signalé (« NOM : echec ») sans arrêter la construction ; une DLL qui ne se compile pas l'arrête.
@@ -105,7 +105,7 @@ Essais dans QEMU avec le CD-ROM reconstruit : démarrage du bureau, <code>WEBCAM
 ## Programmes compressés (TOOLS/MKZEXE.PAS et noyau)
 
 
-Pour alléger le CD-ROM, les <b>programmes .EXE de plus de 755 000 octets</b> sont maintenant compressés à la construction, et le <b>noyau les décompresse au chargement</b>, avec un décompresseur écrit en Pascal. Le noyau (OS2KRNL), son chargeur (OS2LDR), l'amorce (OS2BOOT), toutes les DLL et les petits programmes restent tels quels. Rien ne change pour l'utilisateur : on lance PAINT.EXE ou PYTHON3.EXE comme avant, du bureau, de CMD.EXE, de North Commander ou du débogueur.
+Pour alléger le CD-ROM, les <b>programmes .EXE de plus de 300 000 octets</b> (755 000 à l'origine, voir « Nouveau (seuil de 300 000 octets) » plus bas ; <code>SQLCMD.EXE</code> excepté) sont maintenant compressés à la construction, et le <b>noyau les décompresse au chargement</b>, avec un décompresseur écrit en Pascal. Le noyau (OS2KRNL), son chargeur (OS2LDR), l'amorce (OS2BOOT), toutes les DLL et les petits programmes restent tels quels. Rien ne change pour l'utilisateur : on lance PAINT.EXE ou PYTHON3.EXE comme avant, du bureau, de CMD.EXE, de North Commander ou du débogueur.
 
 <ul>
 	<li><b>Gain</b> : 20 programmes sont compressés (ACROBAT, ANYMP4, ASTRO, ASTROMAN, BROWSER, CHEMDRAW, HISTORY, IMPERIUM, OS2PC, OUTLINK, PAINT, PASCAL4, PSP, PYTHON3, REVES, TRANSLAT, VIDPLAY, VIVEO, WEBSRV, WORDIUM) : <b>47 358 425 → 11 582 679 octets</b>, soit 35,8 Mo de moins sur chaque CD-ROM (de 13 % à 31 % de la taille d'origine selon le programme). <b>IMAGE/OS2CD.ISO</b> et <b>IMAGE/OS2INST.ISO</b> passent chacun de 97,1 Mo (97 142 784 octets) à <b>61,4 Mo</b> (61 374 464 octets).</li>
@@ -130,6 +130,8 @@ Essais dans QEMU, sur un CD-ROM aux programmes compressés :
 	<li>Disque dur HPFS fait par MIGTOOLS à partir du CD-ROM d'installation : les programmes y sont copiés compressés (PAINT.EXE 464 767 octets, PYTHON3.EXE 2 910 944) ; <code>PYTHON3 -c print(6*7)</code> affiche 42, OS2PC.EXE y compile un programme qui s'exécute, et WorDium s'ouvre du dossier Productivité comme programme de Presentation Manager (lecture par HPFS.IFS).</li>
 	<li>Construction complète : les 20 programmes compressés, remis dans leur état d'origine par <code>MKZEXE /D</code>, sont identiques octet pour octet à ceux de la construction précédente.</li>
 </ul>
+
+<b>Nouveau (seuil de 300 000 octets, SQLCMD.EXE excepté).</b> KERNEL/BUILD.sh et KERNEL/BUILD.BAT lancent maintenant <code>MKZEXE /SEUIL:300000 /SAUF:SQLCMD.EXE</code> : tout programme de plus de 300 000 octets est compressé (755 000 auparavant). La nouvelle option <code>/SAUF:NOM.EXE</code> (répétable) laisse un programme tel quel : <code>SQLCMD.EXE</code> (environ 750 Ko), l'outil en ligne de commande de SQL Developer, reste non compressé. Construction complète : <b>95 programmes</b> compressés, <b>97 627 624 → 24 924 398 octets</b> (72,7 Mo de moins sur chaque CD-ROM). Le schéma 25 de l'Architecture (Programmes compressés) donne ces chiffres.
 
 ## Archives compressées : MKPAK /Z et CARTOGRA.PAK (nouveau)
 

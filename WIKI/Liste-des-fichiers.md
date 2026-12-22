@@ -248,7 +248,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/ASMDEV.PAS</b></td>
-			<td>Assembler Developer (dossier Developer Kit du bureau) : EDI multifenêtre des onze assembleurs de DEV-COOLS, aux menus d'OS/2 ; choix du processeur dans le menu Assembleur (ligne <code>; ASMDEV:</code>, ASMDEV.INI, contenu, extension), coloration propre à chaque processeur, F9 assemble sans bloquer le bureau (erreurs dans la fenêtre Messages), Ctrl+F9 exécute dans un simulateur intégré (Z80, 8080, 6502, 68000, ARM, MSP430, 6809/OS-9, Z8000, p-code, 8089 ; 80386 dans une fenêtre OS/2) ; mode <code>/TEST</code> (59 essais sur COM1). Voir <a href="Programmes-Developer-Kit#assembler-developer-appsasmdevpas">Assembler Developer</a>.</td>
+			<td>Assembler Developer (dossier Developer Kit du bureau) : EDI multifenêtre des onze assembleurs de DEV-COOLS et de MASM (8086, MS-DOS), aux menus d'OS/2 ; choix du processeur dans le menu Assembleur (ligne <code>; ASMDEV:</code>, ASMDEV.INI, contenu, extension), coloration propre à chaque processeur, F9 assemble sans bloquer le bureau (erreurs dans la fenêtre Messages), Ctrl+F9 exécute dans un simulateur intégré (Z80, 8080, 6502, 68000, ARM, MSP430, 6809/OS-9, Z8000, p-code, 8089 ; 80386 et 8086 de MASM dans une fenêtre OS/2) ; mode <code>/TEST</code> (66 essais sur COM1). Voir <a href="Programmes-Developer-Kit#assembler-developer-appsasmdevpas">Assembler Developer</a>.</td>
 		</tr>
 		<tr>
 			<td><b>MAKEINI.PAS</b></td>

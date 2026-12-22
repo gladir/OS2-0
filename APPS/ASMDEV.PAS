@@ -13,7 +13,7 @@ Program ASMDEV;
 
   Assembler Developer est l'environnement de developpement (EDI) des
   assembleurs d'OS2-Zero pour le Presentation Manager (dossier Developer
-  Kit). Il edite, assemble et execute des programmes pour onze
+  Kit). Il edite, assemble et execute des programmes pour douze
   processeurs, avec les assembleurs portes du depot DEV-COOLS (et
   l'assembleur ARM ecrit pour OS2-Zero) :
 
@@ -22,7 +22,19 @@ Program ASMDEV;
     ARM (A32 et Thumb) ... ASMARM.EXE     TI MSP430 ........... ASM430.EXE
     Motorola 6809 (OS-9)   OS9ASM.EXE     Zilog Z8000 ......... ASMZ8000.EXE
     p-code UCSD .......... ASMPCODE.EXE   Intel 8089 .......... ASM89.EXE
-    Intel 80386 (Win32) .. ML.EXE
+    Intel 80386 (Win32) .. ML.EXE         Intel 8086 (MS-DOS) . MASM.EXE
+
+  Intel 8086 (MS-DOS) : MASM, le macro assembleur 8086 compatible MASM
+  5.x deja present dans le Developer Kit (MASM.PAS de la racine, porte de
+  DEV-COOLS). F9 lance "MASM /EXE source" (executable MZ d'un seul
+  module) ; un source au modele TINY (.MODEL TINY ou ORG 100h) passe par
+  "MASM source & LINK /TINY nom;" et donne un .COM. Un gabarit de ligne
+  de commande peut ainsi enchainer deux programmes par " & " : le second
+  ne part que si le premier a reussi, et leurs messages vont ensemble
+  dans la fenetre Messages. Ctrl+F9 lance le programme MS-DOS dans une
+  fenetre OS/2 (machine virtuelle DOS du noyau), avec une pause a la fin,
+  comme le 80386. Le 8086 n'a pas de simulateur integre. Les exemples de
+  C:\MASM s'ajoutent a ceux de C:\ASMDEV dans Fichier, Exemples.
 
   La charpente (editeur a fenetres multiples dessinees dans la fenetre
   principale, fenetre Messages, annuler/retablir, recherche, fichiers
@@ -209,7 +221,7 @@ Const
   { --- commandes (menus, barre d'outils, touches) --- }
   CM_NEW = 101; CM_OPEN = 102; CM_SAVE = 103; CM_SAVEAS = 104; CM_SAVEALL = 105;
   CM_CLOSE = 106; CM_EXIT = 107; CM_EXAMPLES = 108;
-  CM_TPLMENU = 110; CM_TPL0 = 111;     { 111..121 : modeles (un par processeur) }
+  CM_TPLMENU = 110; CM_TPL0 = 111;     { 111..122 : modeles (un par processeur) }
   CM_RECMENU = 130; CM_REC0 = 131;     { 131..138 : fichiers recents ; 139 : (aucun) }
   CM_RECNONE = 139;
   CM_UNDO = 201; CM_REDO = 202; CM_CUT = 203; CM_COPY = 204; CM_PASTE = 205; CM_CLEAR = 206;
@@ -217,7 +229,7 @@ Const
   CM_COMMENT = 212; CM_UNCOMMENT = 213; CM_INDENT = 214; CM_UNINDENT = 215; CM_MATCH = 216;
   CM_VMSG = 301; CM_VTOOL = 302; CM_VSTATUS = 303; CM_VLINES = 304; CM_VRUN = 305;
   CM_OPTIONS = 404; CM_PARAMS = 405;
-  CM_CPU0 = 410;                       { 410..420 : processeur de la fenetre active }
+  CM_CPU0 = 410;                       { 410..421 : processeur de la fenetre active }
   CM_CPUAUTO = 425; CM_CPUTAG = 426;
   CM_COMPILE = 501; CM_RUN = 503; CM_STOP = 505;
   CM_NEXTERR = 506; CM_PREVERR = 507; CM_INFO = 508; CM_LISTING = 509;
@@ -268,21 +280,21 @@ Const
   RK_NONE = 0; RK_COMPILE = 1;
 
   { --- processeurs --- }
-  NCPU = 11;
+  NCPU = 12;
   CPU_Z80 = 0; CPU_8080 = 1; CPU_6502 = 2; CPU_68K = 3; CPU_ARM = 4; CPU_430 = 5;
-  CPU_6809 = 6; CPU_Z8K = 7; CPU_PCODE = 8; CPU_8089 = 9; CPU_386 = 10;
+  CPU_6809 = 6; CPU_Z8K = 7; CPU_PCODE = 8; CPU_8089 = 9; CPU_386 = 10; CPU_8086 = 11;
   CpuNames : Array[0..NCPU - 1] Of String[24] = ('Zilog Z80', 'Intel 8080', 'MOS 6502', 'Motorola 68000',
     'ARM (A32/Thumb)', 'TI MSP430', 'Motorola 6809 (OS-9)', 'Zilog Z8000', 'p-code UCSD', 'Intel 8089',
-    'Intel 80386 (Win32)');
+    'Intel 80386 (Win32)', 'Intel 8086 (MS-DOS)');
   CpuIds : Array[0..NCPU - 1] Of String[8] = ('Z80', '8080', '6502', '68000', 'ARM', 'MSP430', '6809',
-    'Z8000', 'PCODE', '8089', '386');
+    'Z8000', 'PCODE', '8089', '386', '8086');
   CpuAsm : Array[0..NCPU - 1] Of String[8] = ('ASMZ80', 'ASM8080', 'ASM6502', 'ASM68', 'ASMARM', 'ASM430',
-    'OS9ASM', 'ASMZ8000', 'ASMPCODE', 'ASM89', 'ML');
+    'OS9ASM', 'ASMZ8000', 'ASMPCODE', 'ASM89', 'ML', 'MASM');
   { mnemoniques des menus (~) }
   CpuMenu : Array[0..NCPU - 1] Of String[40] = ('~Zilog Z80 (ASMZ80)', 'Intel ~8080 (ASM8080)',
     'MOS ~6502 (ASM6502)', 'Motorola 6~8000 (ASM68)', '~ARM (ASMARM)', 'TI ~MSP430 (ASM430)',
     'Motorola 6~809 / OS-9 (OS9ASM)', 'Zilog Z8~000 (ASMZ8000)', '~p-code UCSD (ASMPCODE)',
-    'Intel 808~9 (ASM89)', 'Intel 80~386 / Win32 (ML)');
+    'Intel 808~9 (ASM89)', 'Intel 80~386 / Win32 (ML)', 'Intel 8086 / MS-DOS (MA~SM)');
   { gabarits par defaut de la ligne de commande (voir l'en-tete) }
   CpuCmdDef : Array[0..NCPU - 1] Of String[60] = (
     'ASMZ80 %S -L=%L -O=%O -B=%B',
@@ -295,18 +307,21 @@ Const
     'ASMZ8000 %S -B=%B -L=%L',
     'ASMPCODE %S %N.COD',
     'ASM89 %S -B=%B -L=%L',
-    'ML /nologo %S');
+    'ML /nologo %S',
+    'MASM /EXE %S');
   { adresse de chargement habituelle d'un binaire brut }
   CpuOrg : Array[0..NCPU - 1] Of LongInt = ($0100, $0100, $0200, $1000, $8000, $F800, $1000, $0000, $0000,
-    $0000, 0);
+    $0000, 0, 0);
   { taille de l'espace d'adresses simule (masque) }
   CpuMask : Array[0..NCPU - 1] Of LongInt = ($FFFF, $FFFF, $FFFF, $FFFFF, $FFFFF, $FFFF, $FFFF, $FFFF,
-    $FFFF, $FFFFF, 0);
+    $FFFF, $FFFFF, 0, 0);
   { extension d'un nouveau source }
   CpuExt : Array[0..NCPU - 1] Of String[4] = ('.Z80', '.A80', '.A65', '.X68', '.ARM', '.S43', '.A69', '.Z8K', '.PCA',
-    '.A89', '.ASM');
+    '.A89', '.ASM', '.ASM');
   { commentaire de ligne (Ctrl+K) }
-  CpuCmt : Array[0..NCPU - 1] Of String[2] = (';', ';', ';', ';', '@', ';', '*', ';', ';', ';', ';');
+  CpuCmt : Array[0..NCPU - 1] Of String[2] = (';', ';', ';', ';', '@', ';', '*', ';', ';', ';', ';', ';');
+  { 8086 : un source au modele TINY (.COM) passe par LINK /TINY }
+  CMD_TINY86 = 'MASM %S & LINK /TINY %N;';
 
   { etats du simulateur }
   SS_NONE = 0; SS_PAUSE = 1; SS_RUN = 2; SS_INPUT = 3; SS_HALT = 4; SS_ERROR = 5;
@@ -375,6 +390,7 @@ Var
   Drag, DragWin, DragDX, DragDY : LongInt;
   { repertoires }
   ExeDir, WorkDir, IniPath, StartDir, SmpDir : String;
+  MasmDir : String;                    { exemples de MASM (C:\MASM), 8086 }
   { options }
   OptPause : Boolean;                  { pause a la fin d'un programme lance (80386) }
   OptMaxIns : LongInt;                 { limite d'instructions du simulateur }
@@ -1294,7 +1310,7 @@ End;
   commentaire sur plusieurs lignes : l'etat rendu est toujours 0 (il est
   garde pour la charpente commune, voir StateAt). Les listes de mots sont
   dans AsmWords : chaque ligne commence par le processeur ('0' + CPU_*,
-  'A' pour le 80386) et le genre (M mnemonique, R registre, D
+  'A' pour le 80386, 'B' pour le 8086, qui prend aussi les listes 'A') et le genre (M mnemonique, R registre, D
   directive), puis les mots en majuscules separes par des blancs. }
 
 Const
@@ -1405,7 +1421,7 @@ Const
     '*D INCLUDE END ',
     '*D EQU ORG ',
     '*D ',
-    '*D ');
+    'BD .8086 .8087 .186 .286 DOSSEG GROUP STRUC TINY SMALL COMPACT MEDIUM LARGE HUGE @DATA @CODE IRPC ');
 
 Var
   Col : Array[0..257] Of LongInt;      { couleurs des caracteres de la ligne analysee }
@@ -1443,7 +1459,8 @@ Begin
   T := ' ' + Wd + ' ';
   C := CpuTag(Cpu);
   For K := 1 To NASMW Do
-    If ((AsmWords[K][1] = C) Or (AsmWords[K][1] = '*')) And (AsmWords[K][2] = Kind) Then
+    If ((AsmWords[K][1] = C) Or (AsmWords[K][1] = '*') Or ((Cpu = CPU_8086) And (AsmWords[K][1] = 'A'))) And
+       (AsmWords[K][2] = Kind) Then
       If Pos(T, AsmWords[K]) > 0 Then
       Begin
         InWords := True;
@@ -1587,7 +1604,7 @@ Begin
       K := J + 1;
       Field := 1;
     End
-    Else If IsMnem(LexCpu, Wd) And ((LexCpu = CPU_ARM) Or (LexCpu = CPU_386) Or (LexCpu = CPU_430)) Then
+    Else If IsMnem(LexCpu, Wd) And ((LexCpu = CPU_ARM) Or (LexCpu = CPU_386) Or (LexCpu = CPU_8086) Or (LexCpu = CPU_430)) Then
       Field := 1
     Else If IsDirective(LexCpu, Wd) And (Wd[1] = '.') Then Field := 1
     Else
@@ -1750,7 +1767,28 @@ Begin
   J := 1;
   While (J <= Length(T)) And Not (T[J] In [' ', #9, ':']) Do Inc(J);
   T := ' ' + Copy(T, 1, J - 1) + ' ';
-  If Pos(T, ' .386 .386P .486 .586 .MODEL .CODE .DATA .DATA? .CONST .STACK EXTERN EXTRN INCLUDELIB PUBLIC OPTION ') > 0 Then
+  { 8086 (MASM 5) ou 80386 (ML) : .MODEL dit lequel ; .CODE, .DATA... sont
+    communs aux deux }
+  If Pos(T, ' .8086 .186 .286 DOSSEG ') > 0 Then
+  Begin
+    DetAdd(CPU_8086, 8);
+    Exit;
+  End;
+  If T = ' .MODEL ' Then
+  Begin
+    If Pos('FLAT', U) > 0 Then DetAdd(CPU_386, 8)
+    Else If (Pos('TINY', U) > 0) Or (Pos('SMALL', U) > 0) Or (Pos('COMPACT', U) > 0) Or (Pos('MEDIUM', U) > 0) Or
+            (Pos('LARGE', U) > 0) Or (Pos('HUGE', U) > 0) Then DetAdd(CPU_8086, 8)
+    Else DetAdd(CPU_386, 4);
+    Exit;
+  End;
+  If Pos(T, ' .CODE .DATA .DATA? .CONST .STACK EXTRN PUBLIC ') > 0 Then
+  Begin
+    DetAdd(CPU_386, 3);
+    DetAdd(CPU_8086, 3);
+    Exit;
+  End;
+  If Pos(T, ' .386 .386P .486 .586 EXTERN INCLUDELIB OPTION ') > 0 Then
   Begin
     DetAdd(CPU_386, 6);
     Exit;
@@ -1834,9 +1872,30 @@ Begin
   If (Pos('GA', Op) > 0) Or (Pos('GB', Op) > 0) Or (Pos('GC', Op) > 0) Or (Pos('[GA', Op) > 0) Then DetAdd(CPU_8089, 2);
   { 80386 }
   If (Pos('EAX', Op) > 0) Or (Pos('EBX', Op) > 0) Or (Pos('ECX', Op) > 0) Or (Pos('EDX', Op) > 0) Or (Pos('ESI', Op) > 0) Or
-     (Pos('DWORD PTR', Op) > 0) Or (Pos('OFFSET ', Op) > 0) Then DetAdd(CPU_386, 5);
-  If Pos(T, ' .386 .486 .MODEL .CODE .DATA .STACK INVOKE PROC ENDP INCLUDELIB EXTERN PROTO ') > 0 Then DetAdd(CPU_386, 6);
-  If (Mn = 'PROC') Or (Mn = 'ENDP') Or (Pos(' PROC', U) > 0) Then DetAdd(CPU_386, 4);
+     (Pos('DWORD PTR', Op) > 0) Then DetAdd(CPU_386, 5);
+  If Pos('OFFSET ', Op) > 0 Then
+  Begin
+    DetAdd(CPU_386, 3);
+    DetAdd(CPU_8086, 3);
+  End;
+  If Pos(T, ' .386 .486 INVOKE INCLUDELIB EXTERN PROTO ') > 0 Then DetAdd(CPU_386, 6);
+  If (Mn = 'PROC') Or (Mn = 'ENDP') Or (Pos(' PROC', U) > 0) Then
+  Begin
+    DetAdd(CPU_386, 4);
+    DetAdd(CPU_8086, 4);
+  End;
+  { 8086 sous MS-DOS : INT 21h, segments, @DATA, registres de 8 bits }
+  If (Mn = 'INT') And ((Op = '21H') Or (Op = '10H') Or (Op = '16H') Or (Op = '20H') Or (Op = '33H')) Then DetAdd(CPU_8086, 6);
+  If Pos('@DATA', Op) > 0 Then DetAdd(CPU_8086, 6);
+  If (Mn = 'SEGMENT') Or (Mn = 'ASSUME') Or (Mn = 'ENDS') Or (Pos(' SEGMENT', U) > 0) Then DetAdd(CPU_8086, 4);
+  If (Mn = 'MOV') And ((Copy(Op, 1, 3) = 'AH,') Or (Copy(Op, 1, 3) = 'DS,') Or (Copy(Op, 1, 3) = 'ES,')) Then DetAdd(CPU_8086, 3);
+End;
+
+{ processeur sans simulateur : le programme produit s'execute dans une
+  fenetre OS/2 (80386 : PE32 de ML ; 8086 : programme MS-DOS de MASM) }
+Function NativeCpu(C : LongInt) : Boolean;
+Begin
+  NativeCpu := (C = CPU_386) Or (C = CPU_8086);
 End;
 
 { processeur d'apres l'extension (-1 : inconnue) }
@@ -1854,7 +1913,8 @@ Begin
   Else If (E = '.Z8K') Or (E = '.Z8') Or (E = '.Z8000') Then CpuOfExt := CPU_Z8K
   Else If (E = '.PCA') Or (E = '.PCD') Or (E = '.PCO') Or (E = '.UCS') Then CpuOfExt := CPU_PCODE
   Else If (E = '.A89') Or (E = '.89') Or (E = '.8089') Then CpuOfExt := CPU_8089
-  Else If (E = '.ASM') Or (E = '.INC') Or (E = '.386') Then CpuOfExt := CPU_386;
+  Else If (E = '.ASM') Or (E = '.INC') Or (E = '.386') Then CpuOfExt := CPU_386
+  Else If (E = '.A86') Or (E = '.86') Or (E = '.8086') Or (E = '.COM') Then CpuOfExt := CPU_8086;
 End;
 
 { processeur d'un identificateur (Z80, 6502, 68000, MSP430...) ; -1 : inconnu }
@@ -1875,6 +1935,7 @@ Begin
   Else If (S = 'Z8K') Or (S = 'Z8002') Then CpuOfId := CPU_Z8K
   Else If (S = 'P-CODE') Or (S = 'UCSD') Then CpuOfId := CPU_PCODE
   Else If (S = '80386') Or (S = 'I386') Or (S = 'X86') Or (S = 'ML') Or (S = 'WIN32') Then CpuOfId := CPU_386
+  Else If (S = '8088') Or (S = 'I86') Or (S = 'MASM') Or (S = 'DOS') Or (S = 'MS-DOS') Then CpuOfId := CPU_8086
   Else If (S = 'I8080') Or (S = '8085') Then CpuOfId := CPU_8080
   Else If (S = 'THUMB') Or (S = 'ARM7') Then CpuOfId := CPU_ARM;
 End;
@@ -4774,6 +4835,10 @@ Var
   CompPid, CompT0, CompKillT : LongInt;
   CompCancel, CompKilled, PendRun, PendStep : Boolean;
   CompOutN : String;                   { sortie de l'assembleur (ASMDEVOU.TXT) }
+  CompOut2N : String;                  { sortie du second programme (ASMDEVO2.TXT) }
+  CompNext : String;                   { second programme du gabarit ("A & B") }
+  CompHas2 : Boolean;                  { le second programme a tourne }
+  CompMissing : String;                { second programme introuvable }
   CompOutF, CompLstF : File;
   CompLstOn : Boolean;                 { sortie standard -> listing (">%L") }
   CompSrc : String;                    { source assemble (chemin d'origine) }
@@ -4963,9 +5028,45 @@ Begin
 End;
 
 { assembler le source de la fenetre W (enregistre ou copie au besoin) }
+{ gabarit "A & B" : A d'abord, puis B si A a reussi }
+Procedure SplitChain(T : String; Var First, Next : String);
+Var K : LongInt;
+Begin
+  K := Pos(' & ', T);
+  If K > 0 Then
+  Begin
+    First := Trim(Copy(T, 1, K - 1));
+    Next := Trim(Copy(T, K + 3, 255));
+  End
+  Else
+  Begin
+    First := Trim(T);
+    Next := '';
+  End;
+End;
+
+{ source 8086 au modele TINY (.MODEL TINY ou ORG 100h) : un .COM, que
+  seul LINK /TINY produit }
+Function IsTinySrc(W : LongInt) : Boolean;
+Var K : LongInt; U, T : String;
+Begin
+  IsTinySrc := False;
+  For K := 0 To MinI(Wins[W].NLines, 400) - 1 Do
+  Begin
+    U := UpStr(StripCmt(GetLine(W, K)));
+    T := Trim(U);
+    If ((Copy(T, 1, 6) = '.MODEL') And (Pos('TINY', T) > 0)) Or
+       ((Copy(T, 1, 4) = 'ORG ') And (Trim(Copy(T, 5, 255)) = '100H')) Then
+    Begin
+      IsTinySrc := True;
+      Exit;
+    End;
+  End;
+End;
+
 Function CompileStart : Boolean;
 Var W, R, K, H : LongInt; Res : Array[0..1] Of LongInt; PL : PLong;
-    Prog, Rest, Exe, D, Src, Base, Args, LstN : String;
+    Prog, Rest, Exe, D, Src, Base, Args, LstN, T : String;
 Begin
   CompileStart := False;
   If CompBusy Then
@@ -4996,7 +5097,11 @@ Begin
   CompWin := W;
   CompCpu := Wins[W].Cpu;
   CompSrc := Wins[W].FileName;
-  SplitCmd(CpuCmd[CompCpu], Prog, Rest);
+  T := CpuCmd[CompCpu];
+  If (CompCpu = CPU_8086) And IsTinySrc(W) Then T := CMD_TINY86;
+  SplitChain(T, T, CompNext);
+  CompHas2 := False; CompMissing := '';
+  SplitCmd(T, Prog, Rest);
   Exe := FindTool(Prog);
   If Exe = '' Then
   Begin
@@ -5026,7 +5131,8 @@ Begin
   LastExe := D + Base + '.EXE';
   If Not CanReplace(LastObj) Or Not CanReplace(LastBin) Or Not CanReplace(LastLst) Then ;
   If (CompCpu = CPU_PCODE) And Not CanReplace(D + Base + '.COD') Then ;
-  If (CompCpu = CPU_386) And Not CanReplace(LastExe) Then
+  If (CompCpu = CPU_8086) And Not CanReplace(D + Base + '.COM') Then ;
+  If NativeCpu(CompCpu) And Not CanReplace(LastExe) Then
   Begin
     ShowMsg(LastExe + Acc(' est utilis^e (programme en cours d''ex^ecution ?).'), 'Assembler', MB_OK Or MB_WARNING);
     Exit;
@@ -5145,8 +5251,11 @@ Procedure RunProgram; Forward;
 Function BuiltFile : String;
 Begin
   BuiltFile := '';
-  If LastCpu = CPU_386 Then
+  If NativeCpu(LastCpu) Then
   Begin
+    { 8086 au modele TINY : LINK /TINY ecrit un .COM }
+    If (LastCpu = CPU_8086) And Not FileExists(LastExe) And FileExists(ChangeExt(LastExe, '.COM')) Then
+      LastExe := ChangeExt(LastExe, '.COM');
     If FileExists(LastExe) Then BuiltFile := LastExe;
     Exit;
   End;
@@ -5156,10 +5265,78 @@ Begin
   Else If FileExists(LastExe) Then BuiltFile := LastExe;
 End;
 
+{ gabarit "A & B" : A a reussi, lancer B (par exemple LINK /TINY apres
+  MASM) ; sa sortie va dans ASMDEVO2.TXT, lue apres celle de A }
+Function CompileChain : Boolean;
+Var Prog, Rest, Exe, Base, Args : String; R, H : LongInt; Res : Array[0..1] Of LongInt; PL : PLong;
+Begin
+  CompileChain := False;
+  SplitCmd(CompNext, Prog, Rest);
+  CompNext := '';
+  Exe := FindTool(Prog);
+  If Exe = '' Then
+  Begin
+    CompMissing := UpStr(Prog);
+    Exit;
+  End;
+  Close(CompOutF);
+  If IOResult <> 0 Then ;
+  If CompLstOn Then
+  Begin
+    Close(CompLstF);
+    If IOResult <> 0 Then ;
+    CompLstOn := False;
+  End;
+  Base := ChangeExt(NameOf(CompSrc), '');
+  Args := ExpandArgs(Rest, NameOf(CompSrc), Base);
+  ArgBegin(Exe);
+  ArgAdd(Args);
+  LastCmd := LastCmd + ' & ' + Prog + ' ' + Args;
+  CompOut2N := WorkDir + 'ASMDEVO2.TXT';
+  Assign(CompOutF, CompOut2N);
+  {$I-} Rewrite(CompOutF, 1); {$I+}
+  If IOResult <> 0 Then
+  Begin
+    { rouvrir la premiere sortie pour que CompileDone la ferme }
+    Assign(CompOutF, CompOutN);
+    {$I-} Reset(CompOutF, 1); {$I+}
+    If IOResult <> 0 Then ;
+    CompMissing := UpStr(Prog);
+    Exit;
+  End;
+  CompHas2 := True;
+  GoDir(CompDir);
+  PL := @CompOutF;
+  H := PL^;
+  Dummy := SetStdHandle(-11, H);
+  Dummy := SetStdHandle(-12, H);
+  Res[0] := 0; Res[1] := 0;
+  R := DosExecPgm(LongInt(@FailBuf), 64, 2, LongInt(@ArgBuf), 0, LongInt(@Res), Z(Exe));
+  Dummy := SetStdHandle(-11, 0);
+  Dummy := SetStdHandle(-12, 0);
+  GoDir(WorkDir);
+  If R <> 0 Then
+  Begin
+    CompMissing := UpStr(Prog);
+    Exit;
+  End;
+  CompPid := Res[0];
+  CompBusy := True;
+  RunKind := RK_COMPILE;
+  StatusMsg := UpStr(Prog) + ' : ' + NameOf(CompSrc) + '...';
+  If Not TestMode Then Dummy := WinStartTimer(Hab, Client, 7, 100);
+  RedrawStatus;
+  CompileChain := True;
+End;
+
 { fin de l'assembleur : sa sortie va dans la fenetre Messages }
 Procedure CompileDone(Code, Term : LongInt);
 Var K, E, Wn : LongInt; S : String; Ok : Boolean;
 Begin
+  { second programme du gabarit ("MASM %S & LINK /TINY %N;") }
+  If (CompNext <> '') And Not CompCancel And (Code = 0) And (Term = 0) Then
+    If CompileChain Then Exit;
+  CompNext := '';
   LastTime := KTicks - CompT0;
   LastCode := Code;
   RunKind := RK_NONE;
@@ -5193,7 +5370,21 @@ Begin
     End;
     RClose;
   End;
+  If CompHas2 And ROpen(CompOut2N) Then
+  Begin
+    While RLine(S) Do
+    Begin
+      K := AddCompilerLine(S);
+      If (K = MK_OK) Or (K = MK_FAIL) Then LastBilan := Trim(S);
+    End;
+    RClose;
+  End;
+  If CompMissing <> '' Then
+    MsgAdd(CompMissing + Acc(' est introuvable ou n''a pas pu ^xtre lanc^e (second programme du gabarit).'),
+           MK_FAIL, -1, -1, 0);
   Dummy := MsgCounts(E, Wn);
+  If CompMissing <> '' Then Inc(E);
+  CompMissing := '';
   LastErrs := E; LastWarns := Wn;
   If Term <> 0 Then
   Begin
@@ -5250,7 +5441,7 @@ Begin
   Redraw;
   If (PendRun Or PendStep) And Ok Then
   Begin
-    If CompCpu = CPU_386 Then
+    If NativeCpu(CompCpu) Then
     Begin
       PendRun := False; PendStep := False;
       RunProgram;
@@ -13250,7 +13441,7 @@ End;
   section de l'aide (accents : notation de Acc) }
 
 Const
-  TPL_LINES = 353;
+  TPL_LINES = 380;
   TplText : Array[1..TPL_LINES] Of String[100] = (
     '@~Z80 : programme CP/M (BDOS)',
     '; Z80HELLO.Z80 - Bonjour en assembleur Zilog Z80 (programme CP/M .COM)',
@@ -13604,10 +13795,37 @@ Const
     '        PUSH 0                  ; code de retour 0',
     '        CALL ExitProcess',
     '',
-    'END start');
+    'END start',
+    '@808~6 : programme MS-DOS (MASM)',
+    '; HELLO86.ASM - Bonjour en assembleur 8086 (MASM, programme MS-DOS .EXE)',
+    ';',
+    '; Assembler : MASM /EXE HELLO86     -> HELLO86.EXE (MZ, un seul module)',
+    '; Executer  : HELLO86               (machine virtuelle DOS d''OS2-Zero)',
+    '; Un programme .COM s''ecrit au modele TINY avec ORG 100h : Assembler',
+    '; Developer le lie alors par LINK /TINY.',
+    '',
+    '        .MODEL  SMALL',
+    '        .STACK  256',
+    '',
+    '        .DATA',
+    'msg     DB      ''Bonjour depuis le 8086 et MS-DOS !'', 0Dh, 0Ah, ''$''',
+    '',
+    '        .CODE',
+    'start:',
+    '        MOV     AX, @DATA',
+    '        MOV     DS, AX',
+    '',
+    '        MOV     AH, 09h         ; afficher la chaine DS:DX finie par $',
+    '        MOV     DX, OFFSET msg',
+    '        INT     21h',
+    '',
+    '        MOV     AX, 4C00h       ; fin du programme, code de retour 0',
+    '        INT     21h',
+    '',
+    '        END     start');
 
 Const
-  HLP_LINES = 143;
+  HLP_LINES = 150;
   HlpText : Array[1..HLP_LINES] Of String[100] = (
     '@AIDE',
     'Assembler Developer - aide',
@@ -13712,6 +13930,10 @@ Const
     'Intel 80386 - ML (.ASM)',
     '  Syntaxe MASM, mod^gle FLAT : .386  .MODEL FLAT  EXTERN WriteFile:PROC ;',
     '  ML assemble et lie un .EXE PE32 console.',
+    'Intel 8086 / MS-DOS - MASM (.ASM)',
+    '  Macro assembleur 8086 compatible MASM 5.x : .MODEL SMALL  MOV AX,@DATA',
+    '  INT 21h ; MASM /EXE ^ecrit un .EXE MZ ; mod^gle TINY + ORG 100h : MASM',
+    '  puis LINK /TINY (un .COM). Exemples aussi dans C:\MASM.',
     '',
     'Les gabarits des lignes de commande se changent dans Options.',
     '@ES',
@@ -13751,15 +13973,24 @@ Const
     '  Programme de canal en 0 ; un octet ^ecrit en 0FF00h est affich^e ; HLT.',
     '80386',
     '  Le .EXE Win32 de ML s''ex^ecute dans une fen^xtre OS/2 (KERNEL32 :',
-    '  GetStdHandle, WriteFile, ReadFile, ExitProcess).');
+    '  GetStdHandle, WriteFile, ReadFile, ExitProcess).',
+    '8086 (MS-DOS)',
+    '  Le .EXE (ou .COM) de MASM s''ex^ecute dans une fen^xtre OS/2, dans la',
+    '  machine virtuelle DOS du noyau (INT 21h : 02h, 09h, 01h, 4Ch...).');
 
+
+{ debut d'un modele : '@' suivi du nom ('@ ' est un commentaire de l'ARM) }
+Function IsTplHead(Const S : String) : Boolean;
+Begin
+  IsTplHead := (Length(S) > 1) And (S[1] = '@') And (S[2] <> ' ');
+End;
 
 Function TplCount : LongInt;
 Var K, N : LongInt;
 Begin
   N := 0;
   For K := 1 To TPL_LINES Do
-    If (Length(TplText[K]) > 0) And (TplText[K][1] = '@') Then Inc(N);
+    If IsTplHead(TplText[K]) Then Inc(N);
   TplCount := N;
 End;
 
@@ -13769,7 +14000,7 @@ Begin
   TplName := '';
   N := 0;
   For K := 1 To TPL_LINES Do
-    If (Length(TplText[K]) > 0) And (TplText[K][1] = '@') Then
+    If IsTplHead(TplText[K]) Then
     Begin
       Inc(N);
       If N = I Then
@@ -13790,7 +14021,7 @@ Begin
   UndoOff := True;
   For K := 1 To TPL_LINES Do
   Begin
-    If (Length(TplText[K]) > 0) And (TplText[K][1] = '@') Then
+    If IsTplHead(TplText[K]) Then
     Begin
       Inc(N);
       On := N = I;
@@ -14063,7 +14294,8 @@ End;
 { Fichier, Exemples : les programmes du repertoire des exemples avec le
   processeur de chacun }
 Procedure ExamplesDlg;
-Var Cl, K, C, N : LongInt; SR : SearchRec; E, Ds, S : String; Nm : Array[0..127] Of String[12];
+Var Cl, K, C, N, N0, Pass : LongInt; SR : SearchRec; E, Ds, S, Dir, Ti : String; Nm : Array[0..127] Of String[12];
+    NmD : Array[0..127] Of Byte;
 Begin
   CloseDlg;
   If (SmpDir = '') Or Not IsDir(SmpDir) Then
@@ -14071,47 +14303,59 @@ Begin
     ShowMsg(Acc('Le r^epertoire des exemples (C:\ASMDEV) est introuvable.'), 'Exemples', MB_OK Or MB_INFORMATION);
     Exit;
   End;
-  { noms tries }
+  { noms tries : C:\ASMDEV, puis les exemples 8086 de MASM (C:\MASM) }
   N := 0;
-  FindFirst(SmpDir + '*.*', AnyFile, SR);
-  While (DosError = 0) And (N < 128) Do
+  For Pass := 0 To 1 Do
   Begin
-    If (SR.Attr And Directory) = 0 Then
+    If Pass = 0 Then Dir := SmpDir Else Dir := MasmDir;
+    If (Dir = '') Or ((Pass = 1) And (UpStr(Dir) = UpStr(SmpDir))) Then Continue;
+    N0 := N;
+    FindFirst(Dir + '*.*', AnyFile, SR);
+    While (DosError = 0) And (N < 128) Do
     Begin
-      E := UpStr(ExtOf(SR.Name));
-      If (CpuOfExt(E) >= 0) And (E <> '.INC') Then
+      If (SR.Attr And Directory) = 0 Then
       Begin
-        K := N;
-        While (K > 0) And (Nm[K - 1] > UpStr(SR.Name)) Do
+        E := UpStr(ExtOf(SR.Name));
+        If (CpuOfExt(E) >= 0) And (E <> '.INC') And (E <> '.COM') Then
         Begin
-          Nm[K] := Nm[K - 1];
-          Dec(K);
+          K := N;
+          While (K > N0) And (Nm[K - 1] > UpStr(SR.Name)) Do
+          Begin
+            Nm[K] := Nm[K - 1];
+            NmD[K] := NmD[K - 1];
+            Dec(K);
+          End;
+          Nm[K] := UpStr(SR.Name);
+          NmD[K] := Pass;
+          Inc(N);
         End;
-        Nm[K] := UpStr(SR.Name);
-        Inc(N);
       End;
+      FindNext(SR);
     End;
-    FindNext(SR);
   End;
   DlgMode := DM_EXAMPLES;
-  DlgFr := OpenBox('ASMLIST', Acc('Exemples - ') + SmpDir, 620, 380, Cl);
+  Ti := SmpDir;
+  If (MasmDir <> '') And (UpStr(MasmDir) <> UpStr(SmpDir)) Then Ti := Ti + ' et ' + MasmDir;
+  DlgFr := OpenBox('ASMLIST', Acc('Exemples - ') + Ti, 620, 380, Cl);
   If DlgFr = 0 Then Exit;
   DlgNItems := 0;
   For K := 0 To N - 1 Do
   Begin
-    C := FileCpu(SmpDir + Nm[K], Ds);
+    If NmD[K] = 1 Then Dir := MasmDir Else Dir := SmpDir;
+    C := FileCpu(Dir + Nm[K], Ds);
     S := Nm[K];
-    While Length(S) < 14 Do S := S + ' ';
+    If NmD[K] = 1 Then S := 'MASM\' + S;
+    While Length(S) < 19 Do S := S + ' ';
     If C >= 0 Then S := S + CpuIds[C];
-    While Length(S) < 22 Do S := S + ' ';
+    While Length(S) < 27 Do S := S + ' ';
     ListAdd(Copy(S + Ds, 1, 74));
-    DlgItems[DlgNItems - 1] := SmpDir + Nm[K];
+    DlgItems[DlgNItems - 1] := Dir + Nm[K];
   End;
   If N = 0 Then ListAdd('(aucun exemple)');
   Dummy := WinSetWindowText(WinWindowFromID(Cl, ID_DOK), Z('Ouvrir'));
   Dummy := WinSendMsg(DlgLb, LM_SELECTITEM, 0, 1);
   Dummy := WinSetFocus(HWND_DESKTOP, DlgLb);
-  StatusMsg := IStr(N) + Acc(' exemple(s) dans ') + SmpDir;
+  StatusMsg := IStr(N) + Acc(' exemple(s) dans ') + Ti;
   RedrawStatus;
 End;
 
@@ -14681,9 +14925,9 @@ Begin
       Begin
         OptCl := H;
         Dummy := WinCreateWindow(H, WC_STATIC, Z(Acc('Lignes de commande des assembleurs')), WS_VISIBLE Or SS_GROUPBOX,
-                                 8, 82, 584, 296, H, HWND_TOP, ID_OGRP, 0, 0);
-        For K := 0 To NCPU - 1 Do Dummy := MkEntry(H, ID_OCMD + K, 96, 344 - K * 24, 486, CpuCmd[K]);
-        Dummy := MkCheck(H, ID_OPAUSE, 12, 50, 300, Acc('Pause ^a la fin d''un programme 80386'), OptPause);
+                                 8, 82, 584, 320, H, HWND_TOP, ID_OGRP, 0, 0);
+        For K := 0 To NCPU - 1 Do Dummy := MkEntry(H, ID_OCMD + K, 96, 368 - K * 24, 486, CpuCmd[K]);
+        Dummy := MkCheck(H, ID_OPAUSE, 12, 50, 300, Acc('Pause ^a la fin d''un programme 80386 ou 8086'), OptPause);
         Dummy := MkEntry(H, ID_OLIM, 486, 51, 96, IStr(OptMaxIns));
         Dummy := MkButton(H, ID_DOK, 12, 10, 84, 'OK', True);
         Dummy := MkButton(H, ID_DCANCEL, 102, 10, 84, 'Annuler', False);
@@ -14697,7 +14941,7 @@ Begin
         Dummy := WinFillRect(Hps, LongInt(@Rc), CLR_PALEGRAY);
         Hh := Rc[3];
         For K := 0 To NCPU - 1 Do
-          DlgText(Hps, Hh, 18, Hh - (344 - K * 24) - 17, CpuIds[K] + ' :', CLR_BLACK);
+          DlgText(Hps, Hh, 18, Hh - (368 - K * 24) - 17, CpuIds[K] + ' :', CLR_BLACK);
         DlgText(Hps, Hh, 18, Hh - 100 - 4, Acc('%S source, %L listing, %O objet, %B binaire, %E ex^ecutable, %N nom'),
                 CLR_DARKGRAY);
         DlgText(Hps, Hh, 318, Hh - 51 - 17, Acc('Limite (instructions) :'), CLR_BLACK);
@@ -14729,7 +14973,7 @@ Begin
     Dummy := WinSetActiveWindow(HWND_DESKTOP, OptFr);
     Exit;
   End;
-  OptFr := OpenBox('ASMOPTS', 'Options d''Assembler Developer', 612, 438, Cl);
+  OptFr := OpenBox('ASMOPTS', 'Options d''Assembler Developer', 612, 462, Cl);
   If OptCl <> 0 Then Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(OptCl, ID_OCMD + CurCpu));
 End;
 
@@ -14861,7 +15105,7 @@ Begin
   MenuAttr(CM_PAUSE, MIA_CHECKED, OptPause);
   For K := 0 To NCPU - 1 Do MenuAttr(CM_CPU0 + K, MIA_CHECKED, K = C);
   MenuAttr(CM_RUNATARI, MIA_DISABLED, C <> CPU_68K);
-  MenuAttr(CM_PARAMS, MIA_DISABLED, C <> CPU_386);
+  MenuAttr(CM_PARAMS, MIA_DISABLED, Not NativeCpu(C));
   MenuAttr(CM_SIMSTOP, MIA_DISABLED, SimState <> SS_RUN);
 End;
 
@@ -15370,7 +15614,7 @@ Begin
     Exit;
   End;
   If CompBusy Then Exit;
-  If Wins[W].Cpu = CPU_386 Then
+  If NativeCpu(Wins[W].Cpu) Then
   Begin
     If NeedCompile(W) Then
     Begin
@@ -15516,8 +15760,8 @@ Begin
       Begin
         OptPause := Not OptPause;
         IniSave;
-        If OptPause Then StatusMsg := Acc('Pause ^a la fin d''un programme 80386 : oui')
-        Else StatusMsg := Acc('Pause ^a la fin d''un programme 80386 : non');
+        If OptPause Then StatusMsg := Acc('Pause ^a la fin d''un programme 80386 ou 8086 : oui')
+        Else StatusMsg := Acc('Pause ^a la fin d''un programme 80386 ou 8086 : non');
         RedrawStatus;
       End;
     CM_ABOUT : ShowAbout;
@@ -16636,17 +16880,31 @@ Begin
   TDet('8089', '  MOVI GA,0FF00H|  MOVB [GA],GC|  JZ GC,FIN|  HLT', '', CPU_8089, 1);
   TDet('80386', '.386|.MODEL FLAT|  PUSH EAX|  CALL WriteFile|  MOV EAX,[EBX+4]', '.ASM', CPU_386, -1);
   TDet('80386 (directives en colonne 1, PUSH)', 'EXTERN GetStdHandle:PROC|.CODE|start:|  PUSH -11|  CALL GetStdHandle|  PUSH 0|  PUSH OFFSET ecrit|  PUSH EAX', '.ASM', CPU_386, -1);
+  TDet('8086 (MASM, .MODEL SMALL)', '        .MODEL  SMALL|        .STACK  256|        .DATA|msg     DB      ''Bonjour$''|' +
+       '        .CODE|start:  MOV     AX, @DATA|        MOV     DS, AX|        MOV     AH, 09h|        INT     21h', '.ASM', CPU_8086, 1);
+  TDet('8086 (.COM, ORG 100h)', '        .MODEL  TINY|        .CODE|        ORG     100h|start:  MOV DX, OFFSET msg|' +
+       '        MOV AH, 9|        INT 21h|        RET', '.ASM', CPU_8086, 1);
+  TDet('8086 (SEGMENT, ASSUME)', 'CODE    SEGMENT|        ASSUME CS:CODE, DS:CODE|debut:  MOV AH, 2|        MOV DL, 41h|' +
+       '        INT 21h|CODE    ENDS|        END debut', '.ASM', CPU_8086, 1);
+  T := '';
+  SplitChain(CMD_TINY86, S, T);
+  TCheck('gabarit MASM & LINK', (S = 'MASM %S') And (T = 'LINK /TINY %N;'), S + ' | ' + T);
+  SplitChain('MASM /EXE %S', S, T);
+  TCheck('gabarit sans &', (S = 'MASM /EXE %S') And (T = ''), S + ' | ' + T);
+  TCheck('modeles : un par processeur', TplCount = NCPU, IStr(TplCount));
   TDet('ARM (push {...})', '.text|.global _start|_start:|  push {r4, lr}|  pop {r4, pc}', '', CPU_ARM, 1);
   TDet('ligne ASMDEV:', '; ASMDEV: 6502|  LD A,(HL)|  DJNZ X', '.Z80', CPU_6502, 3);
   TDet('extension .Z8K', '; vide', '.Z8K', CPU_Z8K, 0);
   TDet('extension .PCA', '; vide', '.PCA', CPU_PCODE, 0);
   TCheck('identificateur /CPU:', (CpuOfId('Z80') = CPU_Z80) And (CpuOfId('68000') = CPU_68K) And (CpuOfId('ARM') = CPU_ARM) And
-         (CpuOfId('386') = CPU_386), IStr(CpuOfId('68000')));
+         (CpuOfId('386') = CPU_386) And (CpuOfId('8086') = CPU_8086) And (CpuOfId('MASM') = CPU_8086), IStr(CpuOfId('68000')));
   { 4. messages des assembleurs }
   TDiag('Z80HELLO.Z80(12) : erreur : instruction inconnue : LDX', MK_ERR, 'Z80HELLO.Z80', 12, 0, '');
   TDiag('68KHELLO.X68(14) : erreur : instruction ou directive inconnue: MOVX (colonne 5)', MK_ERR, '68KHELLO.X68', 14, 5, '');
   TDiag('386HELLO.ASM(7) : error A2008: syntax error', MK_ERR, '386HELLO.ASM', 7, 0, 'A2008');
   TDiag('386HELLO.ASM(9) : warning A4001: x', MK_WARN, '386HELLO.ASM', 9, 0, 'A4001');
+  { MASM ecrit le numero sur 3 colonnes (A2  1) : fichier et ligne seulement }
+  TDiag('HELLO.ASM(12) : error A2  1: Symbole non defini : MSGX', MK_ERR, 'HELLO.ASM', 12, 0, '');
   TDiag('69HELLO.A69(12): symbole non defini: MSG', MK_ERR, '69HELLO.A69', 12, 0, '');
   TDiag('A.S43(3) : avertissement : valeur tronquee', MK_WARN, 'A.S43', 3, 0, '');
   { 5. coloration }
@@ -16736,6 +16994,10 @@ BEGIN
   If (Length(Dr) = 2) And (Dr[2] = ':') And IsDir(Dr + '\ASMDEV') Then SmpDir := Dr + '\ASMDEV\'
   Else If IsDir('C:\ASMDEV') Then SmpDir := 'C:\ASMDEV\'
   Else If IsDir('D:\ASMDEV') Then SmpDir := 'D:\ASMDEV\';
+  MasmDir := '';
+  If (Length(Dr) = 2) And (Dr[2] = ':') And IsDir(Dr + '\MASM') Then MasmDir := Dr + '\MASM\'
+  Else If IsDir('C:\MASM') Then MasmDir := 'C:\MASM\'
+  Else If IsDir('D:\MASM') Then MasmDir := 'D:\MASM\';
   { lance sans fichier : dans le repertoire des exemples }
   If Not HasFile And Not TestMode And (SmpDir <> '') Then
   Begin

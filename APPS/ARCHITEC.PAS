@@ -1180,7 +1180,7 @@ Begin
   ArCmd('B|320|127|306|113|G|KrnTaskCtl 130 '#133' 132|130 : lire le fichier d''origine|  t'#136'te, zones : sans d'#130'compresser' +
     '|  ailleurs : copie d'#130'compress'#130'e|  (une seule, rendue au chargement)|131 : compress'#130' ? tailles|132 : rendre la copie');
   ArCmd('B|320|248|306|113|O|Rien '#133' changer|copie : INSTALL, MIGTOOLS, XCOPY|OS2DBG : image en m'#130'moire, .MAP' +
-    '|Developer Kit : DosExecPgm|  (OS2PC, PASCAL4, CSC.EXE)|21 EXE : 48,8 Mo -> 11,9 Mo|PYTHON3 : OS2-Zero seulement');
+    '|Developer Kit : DosExecPgm|  (OS2PC, PASCAL4, CSC.EXE)|95 EXE : 97,6 Mo -> 24,9 Mo|PYTHON3 : OS2-Zero seulement');
   ArCmd('A|K|158|119|158|127');
   ArCmd('A|K|158|240|158|248');
   ArCmd('A|B|472|119|472|127');
