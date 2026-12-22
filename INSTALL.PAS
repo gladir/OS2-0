@@ -8936,6 +8936,9 @@ Begin
           { dossier Developer Kit : compilateur C++ (CPPC) et son EDI
             C++ Developer (CPPDEV) ; exemples dans C:\CPP }
           (U = 'CPPC.EXE') Or (U = 'CPPDEV.EXE') Or
+          { dossier Developer Kit : compilateur Rust (RUSTC) et son EDI
+            Rust Developer (RUSTDEV) ; exemples .RS dans C:\RUST }
+          (U = 'RUSTC.EXE') Or (U = 'RUSTDEV.EXE') Or
           { dossier Developer Kit : Vitrine Studio (solutions .SLN, exemple
             dans C:\VITRINE) et Vitrine Studio Code (CODE ., exemple dans
             C:\VSCODE) }

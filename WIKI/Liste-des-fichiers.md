@@ -551,6 +551,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>C++ Developer (dossier Developer Kit du bureau) : EDI multifenêtre du C++ (coloration, retrait automatique, classes et fonctions, aller à la déclaration, en-têtes, .CPP créé depuis l'en-tête, préprocesseur, projets .CPJ, modèles, exemples) aux menus d'OS/2, qui appelle CPPC.EXE sans bloquer le bureau.</td>
 		</tr>
 		<tr>
+			<td><b>RUSTC.PAS</b></td>
+			<td>RUSTC (commande RUSTC, dossier Developer Kit) : compilateur Rust (édition 2021) écrit en un seul fichier Pascal, compilé par OS2PC, d'après les essais Rust du dépôt DEV-COOLS : vérificateur d'emprunts, traits et génériques, bibliothèque std de base intégrée ; exécutables LX (OS/2), PE (Windows) et MZ (DOS). Exemples IMAGE/RUST (C:\RUST).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/RUSTDEV.PAS</b></td>
+			<td>Rust Developer (dossier Developer Kit du bureau) : EDI multifenêtre du Rust (coloration, retrait automatique, structure du fichier, aller à la définition, modules, projets Cargo.toml et .RSP, modèles, exemples) aux menus d'OS/2, qui appelle RUSTC.EXE sans bloquer le bureau.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/DEVENV.PAS</b></td>
 			<td>Vitrine Studio (dossier Developer Kit du bureau) : environnement de développement dans l'esprit de Visual Studio 2022, aux menus d'OS/2 : vraies solutions .SLN et projets .CSPROJ / .VCXPROJ, Explorateur de solutions, éditeur à onglets, Liste d'erreurs, génération par Zero C# (CSC.EXE) et CPPC.EXE sans bloquer le bureau, Git par GIT.EXE. Solution d'exemple IMAGE/VITRINE (C:\VITRINE).</td>
 		</tr>

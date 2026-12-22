@@ -894,6 +894,19 @@ Exemples COBOL "$ROOT"/IMAGE/COBOL/*
 echo "== C++ Developer (OS2PC : APPS/CPPDEV.PAS, EDI de CPPC.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/CPPDEV.PAS" "$W/cd/CPPDEV.EXE" > "$W/CPPDEV.log" 2>&1 || { cat "$W/CPPDEV.log"; exit 1; }
 Exemples CPP "$ROOT"/IMAGE/CPP/*
+# Dossier Developer Kit : RUSTC (RUSTC.PAS de la racine, compile par la boucle
+# des *.PAS), compilateur Rust (edition 2021 : proprietaire et emprunts,
+# traits, generiques, enum et match, iterateurs, Vec, String, HashMap,
+# Option et Result, modules) d'apres les compilateurs Rust du depot
+# DEV-COOLS, avec la bibliotheque std de base integree ; il ecrit lui-meme
+# des executables LX pour OS/2 (cible par defaut), PE pour Windows et MZ
+# pour MS-DOS. Rust Developer (APPS/RUSTDEV.PAS) est son EDI MDI
+# (coloration, structure, aller a la definition, projets Cargo.toml et
+# .RSP) : il ne lance que RUSTC.EXE (en asynchrone, progression par
+# \SHAREMEM\ZRUSTC.PRG). Exemples IMAGE/RUST (.RS en UTF-8) dans C:\RUST
+echo "== Rust Developer (OS2PC : APPS/RUSTDEV.PAS, EDI de RUSTC.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/RUSTDEV.PAS" "$W/cd/RUSTDEV.EXE" > "$W/RUSTDEV.log" 2>&1 || { cat "$W/RUSTDEV.log"; exit 1; }
+Exemples RUST "$ROOT"/IMAGE/RUST/*
 # Dossier Developer Kit : Vitrine Studio (APPS/DEVENV.PAS), environnement de
 # developpement dans l'esprit de Visual Studio 2022 : solutions .SLN et projets
 # .CSPROJ/.VCXPROJ reels, editeur a onglets (coloration C#, C++, XML),

@@ -2463,6 +2463,53 @@ RESTORE unit&ea._source&colon. [unit&ea._cible&colon.][chemin]nomfich [/S] [/P] 
 :p.:hp7.Description:ehp7.
 :p.R&ea.tablit des fichiers sauvegard&ea.s par BACKUP.
 :p.Voir aussi : :link reftype=hd refid=C_BACKUP.BACKUP:elink..
+:h2 res=252 id=C_RUSTC.RUSTC
+:i1.RUSTC
+:i1.Rust
+:i1.compilateur Rust
+:p.:hp2.RUSTC:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+RUSTC [options] fichier.rs
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2./T&colon.OS2:ehp2.
+:pd.ex&ea.cutable LX 32 bits pour OS/2 et OS2-Zero (d&ea.faut)
+:pt.:hp2./T&colon.WIN:ehp2.
+:pd.ex&ea.cutable PE 32 bits pour Windows (console) et OS2-Zero
+:pt.:hp2./T&colon.DOS:ehp2.
+:pd.ex&ea.cutable MZ 8086 pour MS-DOS
+:pt.:hp2./O&colon.fichier, -o fichier:ehp2.
+:pd.nom de l'ex&ea.cutable
+:pt.:hp2./D&colon.NOM, --cfg NOM:ehp2.
+:pd.activer une condition cfg
+:pt.:hp2.--edition 2015|2018|2021:ehp2.
+:pd.&ea.dition du langage (2021 par d&ea.faut)
+:pt.:hp2.-O:ehp2.
+:pd.optimiser
+:pt.:hp2./SYNTAX:ehp2.
+:pd.analyse et v&ea.rifications seulement, sans ex&ea.cutable
+:pt.:hp2./NOWARN, -A warnings:ehp2.
+:pd.sans avertissements
+:pt.:hp2./NOCHECKS:ehp2.
+:pd.sans contr&oc.les &ag. l'ex&ea.cution (d&ea.bordements, indices)
+:pt.:hp2.--version, -V:ehp2.
+:pd.version du compilateur
+:pt.:hp2./V, /TIME:ehp2.
+:pd.d&ea.tails des &ea.tapes, dur&ea.e de chaque &ea.tape
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur Rust (&ea.dition 2021) pour OS/2, Windows et DOS &colon. propri&ea.t&ea. et emprunts (erreurs E0382, E0502, E0384...), traits et g&ea.n&ea.riques, enum et match, it&ea.rateurs et fermetures, Vec, String, HashMap, Option et Result, modules (mod nom; lu dans nom.rs). La biblioth&eg.que std de base est int&ea.gr&ea.e ; pas de crates externes. Un programme qui panique se termine avec le code 101. Exemples dans C&colon.\RUST.
+:p.:hp7.Code de sortie:ehp7.
+:p.0 compilation r&ea.ussie, 1 erreurs de compilation, 2 ligne de commande ou fichier introuvable.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+RUSTC BONJOUR.RS
+RUSTC /T&colon.WIN -o COLLECT.EXE COLLECT.RS
+:exmp.
+:p.Tapez :hp2.RUSTC /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_CPPC.CPPC:elink., :link reftype=hd refid=C_CSC.CSC:elink..
 :h2 res=200 id=C_SETVER.SETVER
 :i1.SETVER
 :p.:hp2.SETVER:ehp2. (commande externe)

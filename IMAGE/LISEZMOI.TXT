@@ -6808,6 +6808,34 @@ une fenetre. Sortie du preprocesseur, options du compilateur, projets
 (.CPJ), 8 modeles. Fichier -> Exemples ouvre les exemples de C:\CPP.
 CPPDEV /TEST : 76 essais sur COM1.
 
+RUSTC (RUSTC.EXE, compilateur Rust, dossier Developer Kit)
+---------------------------------------------------------
+RUSTC [options] fichier.rs compile un programme Rust (edition 2021,
+aussi 2015 et 2018) et ecrit lui-meme l'executable : /T:OS2 (LX, par
+defaut), /T:WIN (PE Win32) ou /T:DOS (MZ 8086). Proprietes et emprunts
+verifies (erreurs E0382, E0502, E0384...), traits, generiques, enum et
+match, iterateurs et fermetures, modules (mod nom; lit nom.rs).
+Bibliotheque std de base integree : Option, Result, Box, Rc, RefCell,
+String, Vec, HashMap, BTreeMap, fmt, io, fs, env, process... Pas de
+crates externes. Options /O:, /I:, /D:, /SYNTAX, --edition, -O, -o ;
+codes de sortie 0, 1 (erreurs) et 2 ; un programme qui panique sort avec
+le code 101. Trente-six exemples dans C:\RUST (ERREMP.RS ne compile pas
+expres : erreurs d'emprunt). RUSTC /? donne l'aide, HELP RUSTC la page
+de la Reference des commandes. Rust Developer l'utilise pour compiler.
+
+Rust Developer (RUSTDEV.EXE, dossier Developer Kit)
+---------------------------------------------------
+Environnement de developpement du Rust, aux menus d'OS/2 : fenetres
+multiples (MDI), coloration (macros, attributs, durees de vie, chaines
+brutes), retrait automatique, accolade correspondante, Structure du
+fichier (Ctrl+L), Aller a la definition (F12), F12 sur mod nom; ouvre
+nom.rs. Projets Cargo.toml (lus, jamais reecrits) et .RSP. F9 compile
+avec RUSTC.EXE (cible OS/2, Windows ou DOS, menu Projet -> Cible) sans
+bloquer le bureau ; les erreurs vont dans la fenetre Messages et menent a
+leur ligne et colonne. Ctrl+F9 execute le programme dans une fenetre ;
+une panique est reprise dans Messages. 8 modeles. Fichier -> Exemples
+ouvre les exemples de C:\RUST. RUSTDEV /TEST : 109 essais sur COM1.
+
 Vitrine Studio (DEVENV.EXE, dossier Developer Kit)
 --------------------------------------------------
 Environnement de developpement dans l'esprit de Visual Studio 2022, aux

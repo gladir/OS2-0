@@ -35,6 +35,8 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Cobol Developer (APPS/COBOLDEV.PAS)](#cobol-developer-appscoboldevpas)
 - [CPPC, compilateur C++ (CPPC.PAS)](#cppc-compilateur-c-cppcpas)
 - [C++ Developer (APPS/CPPDEV.PAS)](#c-developer-appscppdevpas)
+- [RUSTC, compilateur Rust (RUSTC.PAS)](#rustc-compilateur-rust-rustcpas)
+- [Rust Developer (APPS/RUSTDEV.PAS)](#rust-developer-appsrustdevpas)
 - [Vitrine Studio (APPS/DEVENV.PAS)](#vitrine-studio-appsdevenvpas)
 - [Vitrine Studio Code (APPS/CODE.PAS)](#vitrine-studio-code-appscodepas)
 - [Logo (APPS/LOGO.PAS)](#logo-appslogopas)
@@ -1226,6 +1228,54 @@ Essais dans QEMU avec CPPC : FORMES.CPP compilé (F9) et exécuté (Ctrl+F9) en 
 <img width="640" height="480" alt="C++ Developer : COMPTE.CPP créé depuis l'en-tête COMPTE.H" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_ENTETE.png" />
 <img width="640" height="480" alt="C++ Developer : Options du compilateur C++ (CPPC)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_OPTIONS.png" />
 <img width="640" height="480" alt="C++ Developer : aide de la bibliothèque intégrée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_AIDE.png" />
+
+## RUSTC, compilateur Rust (RUSTC.PAS)
+
+<b>RUSTC</b> (RUSTC.EXE, source [RUSTC.PAS](https://github.com/gladir/OS2-0/blob/main/RUSTC.PAS), un seul fichier d'environ 56 000 lignes compilé par OS2PC, sans <code>{$I}</code>) est un compilateur <b>Rust</b> (édition 2021, aussi 2015 et 2018) d'après les essais Rust du dépôt DEV-COOLS. Il suit les étapes de rustc : analyse lexicale et syntaxique, macros <code>macro_rules!</code>, <code>#[derive]</code> et <code>#[cfg]</code>, résolution des noms, inférence des types et des traits, HIR, MIR par monomorphisation avec le <b>vérificateur d'emprunts</b>, une représentation intermédiaire de type LLVM, puis un générateur de code propre. La bibliothèque standard de base (core et std : <code>Option</code>, <code>Result</code>, <code>Box</code>, <code>Rc</code>, <code>RefCell</code>, <code>String</code>, <code>Vec</code>, <code>VecDeque</code>, <code>HashMap</code>, <code>HashSet</code>, <code>BTreeMap</code>, <code>BinaryHeap</code>, itérateurs et adaptateurs, <code>fmt</code> complet, <code>io</code>, <code>fs</code>, <code>env</code>, <code>process</code>, <code>time</code>, <code>Mutex</code>, <code>Arc</code>...) est écrite en Rust dans une constante du source. Trois cibles :
+
+<ul>
+<li><code>/T:OS2</code> (par défaut) : exécutable <b>LX</b> 32 bits qui n'importe que DOSCALLS.DLL ;</li>
+<li><code>/T:WIN</code> : exécutable <b>PE</b> console Win32 (KERNEL32) ;</li>
+<li><code>/T:DOS</code> : exécutable <b>MZ</b> 8086 pour MS-DOS (appels lointains, un segment par fonction, DGROUP de 64 Ko).</li>
+</ul>
+
+<code>RUSTC [options] fichier.rs</code> : <code>mod nom;</code> lit <code>nom.rs</code>, <code>nom\mod.rs</code> ou le chemin de <code>#[path]</code>. Options : <code>/O:</code> exécutable produit, <code>/I:</code> répertoires des modules, <code>/D:NOM</code> (condition <code>cfg</code>), <code>/SYNTAX</code> (vérification sans exécutable), <code>/ERRLIMIT:n</code>, <code>/FULLPATHS</code>, <code>/NOLOGO</code>, <code>/NOWARN</code>, <code>/NOCHECKS</code> (sans contrôle des débordements ni des indices), <code>/STACK:n</code>, <code>/PRG</code> (progression dans <code>\SHAREMEM\ZRUSTC.PRG</code>, pour Rust Developer), <code>/V</code>, <code>/TIME</code>, <code>/?</code> ; et les options de rustc : <code>-o</code>, <code>--out-dir</code>, <code>--edition</code>, <code>--crate-name</code>, <code>-O</code>, <code>-C opt-level=N</code>, <code>-C overflow-checks=on|off</code>, <code>--cfg</code>, <code>--target</code>, <code>-A warnings</code>, <code>-V</code> / <code>--version</code>, <code>--print cfg</code>. Messages <code>fichier.rs(ligne,colonne): erreur: texte [E0382]</code> (ou <code>avertissement</code>, suivis de <code>= aide:</code> et <code>= note:</code> comme chez rustc), puis le bilan « Compilation réussie / échouée » ; codes de sortie 0 (réussite), 1 (erreurs, l'ancien exécutable est effacé) et 2 (ligne de commande, fichier introuvable). Un programme qui panique écrit <code>thread 'main' panicked at fichier.rs:l:c:</code> et son message, et se termine avec le code 101.
+
+<ul>
+<li><b>Exemples</b> dans <code>C:\RUST</code> (36 fichiers) : les 24 exemples de DEV-COOLS (ABSCLAMP, BITOPS, COLLATZ, FACTOR, FIBONAC, PRIMES, UNSAFEPT...) et BONJOUR, TRAITS, ENUMS (<code>enum</code>, <code>match</code>), ITERAT (itérateurs et fermetures), COLLECT (collections), ERREURS (<code>Result</code> et <code>?</code>), PROPRIO (propriété et emprunts), FICHIERS, MODULES (avec GEOM.RS), FORMAT ; <b>ERREMP.RS</b> ne compile pas exprès : il montre les erreurs d'emprunt E0382, E0502 et E0384.</li>
+<li><b>Pas pris en charge</b> : crates externes et Cargo (Rust Developer lit les Cargo.toml), macros procédurales, <code>async</code>, SIMD, <code>asm!</code> ; pas de déroulement de la pile à la panique ; <code>thread::spawn</code> n'est pas concurrent ; <code>usize</code> et les pointeurs font 64 bits sur les trois cibles (comme rustc en x86_64) ; le vérificateur d'emprunts suit la portée et la dernière utilisation dans une fonction, et peut différer de rustc dans les cas limites. Sous MS-DOS, un programme fait au plus environ 576 Ko.</li>
+<li><b>Mémoire</b> : RUSTC a son propre gestionnaire de blocs (classes de taille) ; COLLECT.RS se compile avec environ 55 Mo, ce qui tient dans une machine de 128 Mo.</li>
+</ul>
+
+Essais : les 34 exemples compilables donnent dans OS2-Zero la même sortie qu'avec le vrai rustc sous Linux, en cible OS/2 et Windows, et avec RUSTC.EXE compressé par MKZEXE comme sur le CD ; un programme DOS (HashMap, tri, flottants, <code>u64</code>, <code>i128</code>, <code>fs::write</code>) écrit le même fichier dans la machine virtuelle DOS. Dans QEMU, à l'invite : <code>RUSTC BONJOUR.RS</code> puis <code>BONJOUR</code>, <code>RUSTC /T:WIN TRAITS.RS</code> puis <code>TRAITS</code>, et <code>RUSTC ERREMP.RS</code> (3 erreurs, 1 avertissement, <code>IF ERRORLEVEL 1</code> vrai). <code>HELP</code> liste RUSTC et la Référence des commandes a sa page.
+
+<b>Corrigé (chemins des messages)</b> : avec <code>/FULLPATHS</code> et un nom de fichier relatif (comme le passe Rust Developer), les messages donnaient <code>C:\RUST\C:\RUST\(12,20)</code> au lieu de <code>C:\RUST\ERREMP.RS(12,20)</code> : la copie du nom, passée en paramètre, partageait le temporaire d'AnsiString d'OS2PC avec le résultat de la fonction. Le nom passe maintenant par une variable.
+
+## Rust Developer (APPS/RUSTDEV.PAS)
+
+Le dossier <b>Developer Kit</b> contient <b>Rust Developer</b> (RUSTDEV.EXE, source [APPS/RUSTDEV.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/RUSTDEV.PAS), icône d'une fenêtre d'éditeur et d'une plaque brune à roue dentée), l'environnement de développement du Rust d'OS2-Zero, aux menus d'OS/2 (Fichier, Édition, Recherche, Projet, Compiler, Exécuter, Outils, Fenêtre, Aide). Tout l'EDI est dans ce fichier ; pour compiler, il n'appelle que <b>RUSTC.EXE</b> (cherché dans les Options, à côté de RUSTDEV.EXE, dans <code>C:\</code> puis dans le PATH), lancé en arrière-plan : le bureau reste disponible pendant la compilation, une boîte non modale en montre la progression (Échap arrête RUSTC).
+
+<ul>
+<li><b>Éditeur multifenêtre</b> (Cascade, Mosaïque, F6, Alt+0) avec la coloration du Rust : mots-clefs, types primitifs, noms de std, macros <code>nom!</code>, attributs <code>#[...]</code>, durées de vie <code>'a</code>, chaînes brutes <code>r#"..."#</code> sur plusieurs lignes, commentaires imbriqués ; accolade correspondante, retrait automatique (<code>{</code>, <code>=&gt;</code>), commenter / décommenter, Rechercher / Remplacer. Cargo.toml a sa coloration TOML.</li>
+<li><b>Navigation</b> : Structure du fichier (Ctrl+L : <code>use</code>, <code>mod</code>, <code>struct</code>, <code>enum</code>, <code>trait</code>, <code>impl</code>, méthodes, <code>fn</code>...) ; Aller à la définition (F12) dans les fichiers ouverts et les modules du projet ; F12 sur <code>mod nom;</code> ouvre <code>nom.rs</code> ; F1 sur un nom de std ou une macro ouvre l'aide à sa ligne.</li>
+<li><b>Projets</b> : un vrai <b>Cargo.toml</b> (<code>[package]</code>, <code>[[bin]]</code>, <code>src/main.rs</code>, <code>src/bin/*.rs</code> ; les <code>[dependencies]</code> sont signalées non prises en charge) est lu sans jamais être réécrit ; Nouveau projet Cargo écrit des fichiers lisibles par le vrai cargo ; format propre <code>.RSP</code>. Sortie dans <code>TARGET\DEBUG</code> (ou <code>RELEASE</code> avec <code>-O</code>).</li>
+<li><b>Compilation</b> : F9, Maj+F9 (syntaxe seulement), Compiler tout ; Cible OS/2, Windows (PE) ou DOS (MZ) dans Projet → Cible, affichée dans la barre d'outils ; Options du compilateur (édition 2015/2018/2021, débordements vérifiés, <code>-O</code>, sans avertissements, pile, modules, <code>cfg</code>, limite d'erreurs). La fenêtre <b>Messages</b> rattache les <code>= aide:</code> à leur erreur ; Entrée ou double clic va à la ligne et à la colonne, la ligne est marquée en rouge (erreur) ou en brun (avertissement) ; F8 / Maj+F8.</li>
+<li><b>Exécution</b> (Ctrl+F9) : recompile au besoin, lance le programme dans une Fenêtre OS/2 avec pause à la fin ; une panique (<code>thread 'main' panicked at f.rs:l:c:</code>) est reprise dans Messages avec sa ligne, ainsi que le code de sortie.</li>
+<li><b>Fichier → Exemples...</b> ouvre les exemples de <code>C:\RUST</code> avec la description tirée de leur premier commentaire ; 8 modèles (dont un projet Cargo à trois modules) ; aide de l'EDI, du langage, de std, des macros, de Cargo et des options de RUSTC ; réglages dans <code>RUSTDEV.INI</code> ; <code>RUSTDEV /TEST</code> fait 109 essais (sortie sur COM1). Lancé sans fichier, Rust Developer se place dans <code>C:\RUST</code> ; <code>RUSTDEV .</code> dans un dossier Cargo charge le projet. Si RUSTC.EXE manque, la fenêtre Messages le dit.</li>
+</ul>
+
+Essais dans QEMU avec RUSTC : ERREMP.RS compilé (F9) : les trois erreurs d'emprunt sont listées et le curseur va à la ligne 12, colonne 20 ; COMPARE.RS compilé et exécuté (Ctrl+F9) en cible OS/2 ; <code>RUSTDEV /TEST</code> : 109 essais sur 109. L'Explorateur et North Commander ouvrent les fichiers <code>.RS</code> et <code>.RSP</code> dans Rust Developer.
+
+<img width="640" height="480" alt="L'objet Rust Developer dans le dossier Developer Kit" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVKIT_RUSTDEV.png" />
+<img width="640" height="480" alt="Rust Developer : COMPARE.RS compilé, avertissements dans la fenêtre Messages" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV.png" />
+<img width="640" height="480" alt="Rust Developer : erreurs d'emprunt de ERREMP.RS marquées dans le source" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_ERREUR.png" />
+<img width="640" height="480" alt="Rust Developer : COMPARE.RS exécuté (Ctrl+F9)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_EXECUTION.png" />
+<img width="640" height="480" alt="Rust Developer : menu Projet, Cible" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_CIBLE.png" />
+<img width="640" height="480" alt="Rust Developer : Options du compilateur Rust" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_OPTIONS.png" />
+<img width="640" height="480" alt="Rust Developer : Structure du fichier GEOM.RS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_STRUCTURE.png" />
+<img width="640" height="480" alt="Rust Developer : projet Cargo à plusieurs modules" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_CARGO.png" />
+<img width="640" height="480" alt="Rust Developer : boîte À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_APROPOS.png" />
+<img width="640" height="480" alt="Rust Developer : aide des macros" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_AIDE.png" />
 
 ## Vitrine Studio (APPS/DEVENV.PAS)
 

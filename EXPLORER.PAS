@@ -2108,6 +2108,9 @@ Begin
     Else If ((X = 'CPP') Or (X = 'CXX') Or (X = 'CC') Or (X = 'C') Or (X = 'HPP') Or
              (X = 'HXX') Or (X = 'HH') Or (X = 'H') Or (X = 'CPJ')) And
             (AppPath('CPPDEV.EXE') <> '') Then A := AppPath('CPPDEV.EXE')
+    { source ou projet Rust : Rust Developer (EDI de RUSTC) }
+    Else If ((X = 'RS') Or (X = 'RSP')) And
+            (AppPath('RUSTDEV.EXE') <> '') Then A := AppPath('RUSTDEV.EXE')
     { programme Logo : Logo (interpreteur a tortue de DEV-COOLS) }
     Else If (X = 'LGO') And (AppPath('LOGO.EXE') <> '') Then A := AppPath('LOGO.EXE')
     { programme de l'Atari ST : l'emulateur Atari ST en fenetre ouvre le
