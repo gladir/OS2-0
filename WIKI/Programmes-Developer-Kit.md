@@ -74,6 +74,11 @@ Alt+F9 (réduire) et F10 (menu) sont des touches du système d'OS/2 : la compila
 <img width="640" height="480" alt="OS2-Zero : Pascal Developer, HELLO.EXE exécuté en console ; la fenêtre affiche la fin du programme et son code de retour, puis attend une touche" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_FIN.png" />
 
 
+<b>Corrigé</b> : la compilation d'un source qui inclut un fichier absent (<code>{$I GEMCONST.PAS}</code>) ne finissait jamais (des milliers d'avertissements). Elle s'arrête maintenant sur une erreur « fichier include introuvable », à la ligne du <code>$I</code> (voir [OS2PC : fichier d'inclusion introuvable](Construction#os2pc--fichier-dinclusion-introuvable-compilation-sans-fin-corrigé)).
+
+<img width="640" height="480" alt="Pascal Developer : fichier include introuvable, une seule erreur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_INCLUDE.png" />
+
+
 ## Télécharger le code source d'OS2-Zero (GETSRC.PAS)
 
 

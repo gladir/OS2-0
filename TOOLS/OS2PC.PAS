@@ -3056,6 +3056,7 @@ Type
 Var
   { Lexeur }
   LexSrcF   : Text;          { handle du fichier source           }
+  IncTryF   : Text;          { essai d ouverture d un $I          }
   LexOpened : Boolean;        { fichier ouvert ?                   }
   { ligne courante : AnsiString pour le compilateur hote (Free Pascal) ; une
     ligne de plus de 255 caracteres etait tronquee sans message par ReadLn
@@ -4668,32 +4669,33 @@ Begin
 End;
 
 { ---- IncludePush : empiler le fichier courant et ouvrir un include ---- }
+{ Un fichier d'inclusion introuvable, une inclusion recursive (le fichier
+  est deja en cours de lecture) ou trop profonde sont des erreurs fatales :
+  la compilation s'arrete sur la ligne du $I. Autrefois ce n'etait qu'un
+  avertissement, et le fichier source etait rouvert a son debut (Reset)
+  au lieu de la ligne du $I : le lexeur relisait tout le source, retombait
+  sur le meme $I et la compilation ne finissait jamais (des milliers
+  d'avertissements, numeros de ligne sans fin). Le fichier est cherche tel
+  quel, puis dans le repertoire du fichier qui l'inclut. }
 Procedure IncludePush(Const FileName : TString);
 Var
   FullPath : TString;
   SrcDir   : TString;
+  Res, I   : LongInt;
+  Busy     : Boolean;
 Begin
   If IncTop >= MAX_INCLUDE - 1 Then
-  Begin
-    WarnMsg('profondeur d''inclusion maximale atteinte');
-    Exit;
-  End;
-  { Sauvegarder l etat du lexeur }
-  Inc(IncTop);
-  IncSavedFName[IncTop]  := LexSrcFName;
-  IncSavedLine[IncTop]   := LexLine;
-  IncSavedLineNo[IncTop] := LexLineNo;
-  IncSavedColNo[IncTop]  := LexColNo;
-  IncSavedEOF[IncTop]    := LexEOF;
-  { Fermer le fichier courant }
-  Close(LexSrcF);
-  { Tenter d ouvrir le fichier inclus (chemin direct) }
+    FatalError('inclusion trop profonde (' + IntToStr_(MAX_INCLUDE) +
+               ' niveaux au plus, inclusion recursive ?) : ' + FileName);
+  { Ouvrir d abord le fichier inclus dans une autre variable : le fichier
+    courant reste ouvert et a sa place si l inclusion echoue }
   FullPath := FileName;
   {$I-}
-  Assign(LexSrcF, FullPath);
-  Reset(LexSrcF);
+  Assign(IncTryF, FullPath);
+  Reset(IncTryF);
   {$I+}
-  If IOResult <> 0 Then
+  Res := IOResult;
+  If Res <> 0 Then
   Begin
     { Tenter dans le repertoire du fichier source }
     SrcDir := ExtractDir(LexSrcFName);
@@ -4701,20 +4703,33 @@ Begin
     Begin
       FullPath := SrcDir + FileName;
       {$I-}
-      Assign(LexSrcF, FullPath);
-      Reset(LexSrcF);
+      Assign(IncTryF, FullPath);
+      Reset(IncTryF);
       {$I+}
-    End;
-    If IOResult <> 0 Then
-    Begin
-      WarnMsg('impossible d''ouvrir le fichier include: ' + FileName);
-      { Rouvrir le fichier precedent }
-      Assign(LexSrcF, IncSavedFName[IncTop]);
-      Reset(LexSrcF);
-      Dec(IncTop);
-      Exit;
+      Res := IOResult;
     End;
   End;
+  If Res <> 0 Then
+    FatalError('fichier include introuvable : ' + FileName);
+  Close(IncTryF);
+  { Le meme fichier deja en cours de lecture : inclusion recursive }
+  Busy := StrUpperCase(FullPath) = StrUpperCase(LexSrcFName);
+  For I := 0 To IncTop Do
+    If StrUpperCase(FullPath) = StrUpperCase(IncSavedFName[I]) Then Busy := True;
+  If Busy Then
+    FatalError('inclusion recursive : ' + FileName +
+               ' est deja en cours de lecture');
+  { Sauvegarder l etat du lexeur }
+  Inc(IncTop);
+  IncSavedFName[IncTop]  := LexSrcFName;
+  IncSavedLine[IncTop]   := LexLine;
+  IncSavedLineNo[IncTop] := LexLineNo;
+  IncSavedColNo[IncTop]  := LexColNo;
+  IncSavedEOF[IncTop]    := LexEOF;
+  { Fermer le fichier courant et ouvrir le fichier inclus }
+  Close(LexSrcF);
+  Assign(LexSrcF, FullPath);
+  Reset(LexSrcF);
   LexSrcFName := FullPath;
   LexOpened := True;
   LexLine   := '';

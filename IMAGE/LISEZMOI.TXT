@@ -6262,3 +6262,14 @@ lune de miel completent le plan, enregistre dans un fichier texte
 texte lisible.
 
   MARIAGE [fichier.MAR] [/PAGE:n] [/EXEMPLE] [/TEST]
+
+OS2PC : fichier d'inclusion introuvable (corrige)
+-------------------------------------------------
+Un {$I fichier} dont le fichier n'existe pas faisait tourner la
+compilation sans fin dans Pascal Developer (des milliers d'avertissements
+"impossible d'ouvrir le fichier include") : OS2PC rouvrait le source a
+son debut et retombait toujours sur le meme $I. C'est maintenant une
+erreur qui arrete la compilation a la ligne du $I : "fichier include
+introuvable : GEMCONST.PAS". Une inclusion recursive (un fichier qui
+s'inclut lui-meme) et plus de 8 niveaux d'inclusion sont aussi des
+erreurs.

@@ -43,6 +43,7 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : Round et Trunc vers un Int64 (corrigé)](#os2pc--round-et-trunc-vers-un-int64-corrigé)
 - [OS2PC : fonction String qui sort tard par Exit (corrigé)](#os2pc--fonction-string-qui-sort-tard-par-exit-corrigé)
 - [OS2PC : Chr(0) en chaîne et Insert d'un caractère (corrigé)](#os2pc--chr0-en-chaîne-et-insert-dun-caractère-corrigé)
+- [OS2PC : fichier d'inclusion introuvable, compilation sans fin (corrigé)](#os2pc--fichier-dinclusion-introuvable-compilation-sans-fin-corrigé)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -187,6 +188,22 @@ Les ensembles (<code>B In [Ord('A')..Ord('Z')]</code>, utilisés par Paint) n'av
 <b>Corrigé.</b> Un Char devenait une chaîne en passant par un tampon terminé par #0 : <code>S := Chr(0)</code>, <code>S + Chr(0)</code>, un Char #0 passé à un paramètre String donnaient une chaîne vide ou tronquée, et <code>Insert(Chr(K), S, P)</code> n'insérait rien pour K = 0. La conversion fait maintenant une chaîne Pascal d'un caractère, la concaténation de ShortString suit les longueurs (<code>PCONCAT</code>) et <code>Insert</code> a ses routines <code>PINSERT</code> (ShortString) et <code>ASTRINSERT</code> (AnsiString). Essais en <code>{$H-}</code> et en <code>{$MODE OBJFPC}</code> : mêmes résultats que Free Pascal. <code>Copy</code> et <code>Delete</code> d'une ShortString s'arrêtent encore au premier #0.
 
 Essai de contrôle refait par le coordinateur dans QEMU (même programme compilé par l'ancien et le nouvel OS2PC) : <code>Round(12e9)</code> → −2147483648 / 12000000000, <code>Trunc(−12e9−0,75)</code> → −2147483648 / −12000000000, <code>Length(Chr(0))</code> → 0 / 1, <code>Insert(Chr(0), 'ab', 2)</code> → longueur 2 / 3, fonction String qui sort par <code>Exit</code> après 400 chaînes temporaires → <code>[W]</code> / <code>[Message initial]</code>. Les 342 sources du dépôt ont été recompilés avec l'ancien et le nouvel OS2PC : mêmes codes de retour ; le bureau, Bash, GIT, Soko-Ban, ZPSHELL <code>/TEST</code> (42 réussis) et <code>ATARIST /COMPILE</code> (sorties identiques) fonctionnent avec le nouveau compilateur. Les contournements déjà écrits dans ATARIST.PAS (<code>Round64</code>) et ZPSHELL.PAS (<code>ChrS</code>) restent en place, sans effet sur le fonctionnement.
+
+## OS2PC : fichier d'inclusion introuvable, compilation sans fin (corrigé)
+
+<b>Corrigé.</b> Un <code>{$I fichier}</code> (ou <code>{$INCLUDE fichier}</code>) dont le fichier n'existe pas faisait tourner la compilation sans fin : dans Pascal Developer, des milliers d'avertissements « impossible d'ouvrir le fichier include » et un numéro de ligne qui grandissait toujours (par exemple en compilant <code>C:\ATARIST\SERPENT.PAS</code>, un source de Personal Pascal pour l'Atari ST qui inclut <code>GEMCONST.PAS</code>). Après l'échec, <code>IncludePush</code> (dans <code>TOOLS/OS2PC.PAS</code>) rouvrait le fichier source à son début (<code>Reset</code>) au lieu de la ligne du <code>$I</code> : le lexeur relisait tout le source, retombait sur le même <code>$I</code>, et ainsi de suite. Sous Linux, OS2PC hôte s'arrêtait plutôt sur une erreur d'exécution 103 (fichier non ouvert), car <code>IOResult</code> était lu deux fois.
+
+Maintenant :
+<ul>
+	<li>le fichier inclus est cherché tel quel, puis dans le répertoire du fichier qui l'inclut, sans fermer le fichier courant ;</li>
+	<li>un fichier introuvable est une <b>erreur</b> qui arrête la compilation sur la ligne du <code>$I</code> : <code>OS2PC: FATAL: ligne 12 : fichier include introuvable : GEMCONST.PAS</code> (dans Pascal Developer : « SERPENT.PAS(12) Erreur : fichier include introuvable : GEMCONST.PAS », le curseur est placé sur la ligne) ;</li>
+	<li>un fichier qui s'inclut lui-même, directement ou par un autre, donne « inclusion recursive : X est deja en cours de lecture » ;</li>
+	<li>plus de 8 niveaux d'inclusion donnent aussi une erreur (« inclusion trop profonde ») au lieu d'un avertissement.</li>
+</ul>
+
+Essais : OS2PC hôte sous Linux (fichier absent, fichier qui s'inclut lui-même, inclusion normale dans le même répertoire et dans un sous-répertoire), puis dans OS2-Zero (QEMU) avec OS2PC.EXE recompilé : Pascal Developer, F9 sur <code>C:\ATARIST\SERPENT.PAS</code>, s'arrête aussitôt avec une seule erreur.
+
+<img width="640" height="480" alt="Pascal Developer : la compilation de SERPENT.PAS s'arrête sur le $I d'un fichier introuvable (une seule erreur)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_INCLUDE.png" />
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 
