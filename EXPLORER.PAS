@@ -896,6 +896,8 @@ Begin
     Else If (X = 'PRG') Or (X = 'APP') Or (X = 'TOS') Or (X = 'TTP') Then
       TypeName := L('Programme Atari ST', 'Atari ST Program', 'Atari-ST-Programm', 'Programma Atari ST',
                     'Programa de Atari ST')
+    Else If X = 'HNK' Then
+      TypeName := L('Programme Amiga', 'Amiga Program', 'Amiga-Programm', 'Programma Amiga', 'Programa de Amiga')
     Else If IsArcExt(X) Then TypeName := L('Archive compress'#130'e', 'Compressed Archive', 'Komprimiertes Archiv',
                                            'Archivio compresso', 'Archivo comprimido')
     Else If (X = 'BMP') Or (X = 'DIB') Then TypeName := L('Image bitmap', 'Bitmap Image', 'Bitmap-Bild', 'Immagine bitmap',
@@ -2058,6 +2060,9 @@ Begin
     { programme de l'Atari ST : l'emulateur Atari ST en fenetre ouvre le
       bureau GEM puis lance le programme }
     Else If (X = 'PRG') Or (X = 'APP') Or (X = 'TOS') Or (X = 'TTP') Then A := AppPath('ATARIST.EXE')
+    { programme de l'Amiga (executable hunk) : l'emulateur Amiga en fenetre
+      ouvre le Workbench puis lance le programme }
+    Else If X = 'HNK' Then A := AppPath('AMIGA.EXE')
     Else If IsArcExt(X) Then A := AppPath('ARCHIVE.EXE')
     Else If (X = 'MP3') Or (X = 'M3U') Or (X = 'PLS') Then
     Begin

@@ -29349,6 +29349,29 @@ Begin
   End;
 End;
 
+{ Programme de l'Amiga a lancer apres le demarrage (AMIGA prog.HNK, double
+  clic sur un .HNK dans l'Explorateur, le bureau ou North Commander) :
+  chemin de l'hote relatif a HostRoot ("BONJOUR.HNK", "DEMOS\X.HNK").
+  Quand le Workbench est ouvert, il est lance comme par un double clic
+  sur son icone (WbRunPath), sous son nom long d'AMIGA.IDX s'il en a un. }
+Var StartHnk : String;
+
+Procedure StartHnkRun;
+Var I : LongInt; Rs, P : String;
+Begin
+  Rs := StartHnk; StartHnk := '';
+  P := '';
+  For I := 0 To IdxN - 1 Do
+    If (P = '') And (UpStr(IdxH[I]) = UpStr(Rs)) Then P := 'WB:' + IdxV[I];
+  If P = '' Then
+  Begin
+    For I := 1 To Length(Rs) Do If Rs[I] = '\' Then Rs[I] := '/';
+    P := 'WB:' + Rs;
+  End;
+  Log('Lancement : ' + AmigaPath(P));
+  WbRunPath(P, '');
+End;
+
 Procedure FrontFrame;
 Var FrUs, Spd, Now, Due : LongInt;
 Begin
@@ -29356,6 +29379,7 @@ Begin
   HostRequests;
   JoySet(PadByte(0) Or JoyKeys);
   If TestMode Then TestFrame;
+  If (StartHnk <> '') And (WbScr <> 0) And (EmuFrames > 100) Then StartHnkRun;
   { image : rangees changees remises au fil de la fenetre }
   If DirtyY2 >= DirtyY1 Then
   Begin
@@ -30767,6 +30791,58 @@ Begin
   Dummy := KVideo(4, 3, 0);
 End;
 
+{ AMIGA prog.HNK : chemin relatif a C:\AMIGA du programme a lancer. Un
+  programme range hors de C:\AMIGA (le disque Workbench de l'Amiga, seul
+  repertoire d'OS2-Zero qu'il voit) y est d'abord copie, avec ses fichiers
+  de meme nom (.info, .s...). '' si la copie echoue. }
+Function StartHnkPath(Host : String) : String;
+Var U, Dir, Base, Nm, Dst : String; I, Hs, Hd, N, K, At : LongInt; F : THFind; Ok : Boolean;
+  Buf : Array[0..4095] Of Byte;
+Begin
+  StartHnkPath := '';
+  U := UpStr(Host);
+  For I := 1 To Length(U) Do If U[I] = '/' Then U[I] := '\';
+  If Copy(U, 1, 9) = 'C:\AMIGA\' Then
+  Begin
+    StartHnkPath := Copy(U, 10, 255);
+    Exit;
+  End;
+  I := Length(U);
+  While (I > 0) And (U[I] <> '\') Do Dec(I);
+  Dir := Copy(U, 1, I);
+  Nm := Copy(U, I + 1, 255);
+  Base := Nm;
+  K := Pos('.', Base);
+  If K > 0 Then Base := Copy(Base, 1, K - 1);
+  Ok := False;
+  If HFindFirst(Dir + Base + '.*', 0, F) Then
+  Begin
+    Repeat
+      Hs := HOpen(Dir + F.Name, 0);
+      If Hs >= 0 Then
+      Begin
+        Dst := 'C:\AMIGA\' + UpStr(F.Name);
+        { une copie precedente venue du CD peut etre en lecture seule }
+        At := HGetAttr(Dst);
+        If (At >= 0) And ((At And 1) <> 0) And ((At And $10) = 0) Then HSetAttr(Dst, At And Not 1);
+        Hd := HCreate(Dst);
+        If Hd >= 0 Then
+        Begin
+          Repeat
+            N := HRead(Hs, Buf, SizeOf(Buf));
+            If N > 0 Then K := HWrite(Hd, Buf, N);
+          Until N <= 0;
+          HClose(Hd);
+          If UpStr(F.Name) = Nm Then Ok := True;
+        End;
+        HClose(Hs);
+      End;
+    Until Not HFindNext(F);
+    HFindClose(F);
+  End;
+  If Ok Then StartHnkPath := Nm;
+End;
+
 { ==================================================================== }
 { Programme principal                                                   }
 { ==================================================================== }
@@ -30811,6 +30887,13 @@ Begin
   LoadSettings;
   ResReq := -1; ReqOp := 0;
   If (StartArg <> '') And (Pos('.ADF', UpStr(StartArg)) > 0) Then DiskPath := StartArg;
+  { programme de l'Amiga (executable hunk) : lance apres le demarrage }
+  StartHnk := '';
+  If (StartArg <> '') And (UpStr(Copy(StartArg, Length(StartArg) - 3, 4)) = '.HNK') Then
+  Begin
+    StartHnk := StartHnkPath(StartArg);
+    If StartHnk = '' Then ComOut('AMIGA : impossible de copier ' + StartArg + ' dans C:\AMIGA');
+  End;
   If OptTest Then
   Begin
     TestMode := True;

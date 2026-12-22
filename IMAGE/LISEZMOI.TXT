@@ -3925,7 +3925,7 @@ PPT PPTX -> POWERPNT ; PDF -> ACROBAT (sinon WORDIUM) ; HTM HTML ->
 BROWSER ; INF HLP -> VIEW ; WAB -> CARNET ; SDB -> SIMPLY ; KDBX KDB ->
 CLEORIUM ; images (BMP, GIF, PNG, JPG, PCX, TIF, TGA, ICO, LBM...) ->
 PAINT (sinon PSP) ; PSD -> PSP ; MET PIF SPL -> PICVIEW ; CDR WPG ->
-CORELDRW ; CDT MOL SDF SMI -> CHEMDRAW ; CUE -> PS1 ; ADF -> AMIGA ;
+CORELDRW ; CDT MOL SDF SMI -> CHEMDRAW ; CUE -> PS1 ; ADF HNK -> AMIGA ;
 ST MSA PRG APP TOS TTP -> ATARIST ; ZIP ARJ LZH LHA ARC ZOO GZ TGZ TAR BZ2 TBZ Z XZ
 LZM PAK CPI CPIO -> ARCHIVE ; ISO GRV -> GRAVEUR ; TORRENT TOR ->
 TORRENT ; BIN -> HEXEDIT ; VSP -> OPENVSP ; PRO -> SOUFFLE ; VCT ->
@@ -6136,6 +6136,13 @@ Ctrl+Alt+Suppr). Workbench -> Quitter..., la commande Quit tapee dans
 l'AmigaShell et Alt+F4 terminent maintenant l'Amiga, en fenetre comme en
 plein ecran (retour au bureau d'OS2-Zero). Dans un script, Quit termine
 seulement le script, comme sous AmigaDOS.
+
+Nouveau : un double clic sur un programme de l'Amiga (.HNK) dans
+l'Explorateur, un dossier de lecteur du bureau ou North Commander
+ouvre l'emulateur en fenetre : le Workbench demarre puis lance le
+programme, comme un double clic sur son icone (AMIGA programme.HNK fait
+de meme). Un programme range hors de C:\AMIGA y est d'abord copie avec
+ses fichiers de meme nom.
 
 Zeroxder
 --------

@@ -4472,7 +4472,9 @@ Begin
   { emulateurs }
   DefAdd('NES', 'C:\NES.EXE' + F);
   DefAdd('CUE', 'C:\PS1.EXE' + F);
-  DefAdd('ADF', 'C:\AMIGA.EXE' + F);
+  { images de disquette et programmes de l'Amiga (.HNK : l'emulateur ouvre
+    le Workbench puis lance le programme) }
+  DefAdd('ADF HNK', 'C:\AMIGA.EXE' + F);
   { images de disquette et programmes de l'Atari ST (.PRG, .APP, .TOS,
     .TTP : l'emulateur ouvre le bureau GEM puis lance le programme) }
   DefAdd('ST MSA PRG APP TOS TTP', 'C:\ATARIST.EXE' + F);

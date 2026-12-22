@@ -316,6 +316,10 @@ Const
     Atari ST en fenetre (ATARIST.EXE prog.PRG lance le bureau GEM puis le
     programme) }
   OB_ATARIPRG = 70;
+  { programme de l'Amiga (.HNK, executable hunk) : ouvert par l'emulateur
+    Amiga en fenetre (AMIGA.EXE prog.HNK ouvre le Workbench puis le
+    programme) }
+  OB_AMIGAHNK = 71;
   { Outils reseau : Client Torrent (APPS/TORRENT.PAS) : trois pairs bleus
     relies en triangle et une fleche verte qui descend vers un plateau
     (le fichier recu par morceaux) }
@@ -19475,6 +19479,11 @@ Begin
     { programme de l'Atari ST : lance dans l'emulateur Atari ST en fenetre }
     Icon := IC_ATARIST; Obj := OB_ATARIPRG;
   End
+  Else If (E = 'HNK') And FileExists('C:\AMIGA.EXE') Then
+  Begin
+    { programme de l'Amiga : lance dans l'emulateur Amiga en fenetre }
+    Icon := IC_AMIGA; Obj := OB_AMIGAHNK;
+  End
   Else If ((E = 'XLC') Or (E = 'XLS') Or (E = 'XLSX')) And (ExcelsiorPath <> '') Then
   Begin
     { classeur (Excelsior, Excel) : ouvert par Excelsior }
@@ -19858,7 +19867,7 @@ Begin
     OB_IMAGE : SortCat := 23;
     OB_SOUND, OB_SONG, OB_MP3 : SortCat := 24;
     OB_ARCFILE : SortCat := 25;
-    OB_ATARIPRG : SortCat := 10;
+    OB_ATARIPRG, OB_AMIGAHNK : SortCat := 10;
   Else
     SortCat := 10;
   End;
@@ -27783,6 +27792,7 @@ Begin
     OB_MP3 : RunPm('C:\MP3PLAY.EXE', QArg(It(K)^.Path));
     OB_ARCFILE : RunPm('C:\ARCHIVE.EXE', QArg(It(K)^.Path));
     OB_ATARIPRG : RunPm('C:\ATARIST.EXE', QArg(It(K)^.Path));
+    OB_AMIGAHNK : RunPm('C:\AMIGA.EXE', QArg(It(K)^.Path));
     OB_IMAGE : RunPm(PaintPath, QArg(It(K)^.Path));
     OB_WORDDOC : RunPm(WordiumPath, QArg(It(K)^.Path));
     OB_XLSDOC : RunPm(ExcelsiorPath, QArg(It(K)^.Path));

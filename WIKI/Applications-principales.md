@@ -179,6 +179,8 @@ Essais faits dans QEMU sur le CD en direct :
 
 <b>Nouveau</b> : un double clic (ou Entrée) sur un programme de l'Atari ST (<b>.PRG</b>, <b>.APP</b>, <b>.TOS</b>, <b>.TTP</b>, type « Programme Atari ST ») ouvre l'émulateur Atari ST en fenêtre, qui démarre le bureau GEM puis lance le programme (voir <a href="Programmes-Système#atari-st-appsataristpas">Atari ST</a>). Le bureau (dossiers des lecteurs) et North Commander font de même.
 
+<b>Nouveau</b> : de même, un programme de l'Amiga (<b>.HNK</b>, type « Programme Amiga ») ouvre l'émulateur Amiga en fenêtre, qui démarre le Workbench puis lance le programme (voir <a href="Programmes-Système#amiga-appsamigapas">Amiga</a>).
+
 ## Paint (APPS/PAINT.PAS) : dessin bitmap
 
 
