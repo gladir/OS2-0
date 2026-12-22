@@ -1,0 +1,34 @@
+; 85HELLO.A80 - Bonjour en assembleur Intel 8080 (programme CP/M .COM)
+;
+; Assemblage : ASM8080 -L 85HELLO.A80   (produit 85HELLO.BIN et 85HELLO.LIS)
+; Execution  : Assembler Developer, menu Executer (simulateur CP/M) :
+;              le programme est charge en 0100H, le BDOS est appele par
+;              CALL 0005H avec la fonction dans C (9 = chaine DE terminee
+;              par '$', 2 = caractere dans E) ; JMP 0 rend la main.
+
+BDOS    EQU     0005H           ; point d'entree du BDOS de CP/M
+PRTSTR  EQU     9               ; fonction 9 : afficher une chaine
+CONOUT  EQU     2               ; fonction 2 : afficher un caractere
+
+        ORG     0100H           ; un .COM de CP/M commence en 0100H
+
+START:  MVI     C,PRTSTR        ; C = numero de fonction
+        LXI     D,MSG           ; DE = adresse du message
+        CALL    BDOS
+        MVI     B,3             ; trois etoiles, caractere par caractere
+ETOILE: MVI     C,CONOUT
+        MVI     E,'*'
+        PUSH    B               ; le BDOS peut modifier B
+        CALL    BDOS
+        POP     B
+        DCR     B
+        JNZ     ETOILE
+        MVI     C,PRTSTR
+        LXI     D,FIN
+        CALL    BDOS
+        JMP     0               ; retour a CP/M
+
+MSG:    DB      'Bonjour depuis le 8080 !',13,10,'$'
+FIN:    DB      13,10,'$'
+
+        END     START

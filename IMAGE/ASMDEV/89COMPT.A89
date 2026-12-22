@@ -1,0 +1,23 @@
+; 89COMPT.A89 - Compteur de 0 a 9 sur le processeur d'E/S Intel 8089
+;
+; Boucle sur le registre BC (compteur d'octets du canal), affiche les
+; chiffres 0 a 9 puis une fin de ligne.
+; Assembler : ASM89 89COMPT.A89  -> 89COMPT.BIN (charge en 0000H)
+; Sortie : un octet ecrit en 0FF00H est affiche ; fin par HLT.
+
+SORTIE  EQU     0FF00H
+
+        ORG     0
+debut:  MOVI    GA,SORTIE       ; GA -> port de sortie
+        MOVBI   GC,'0'          ; premier chiffre
+        MOVI    BC,10           ; dix chiffres
+boucle: MOVB    [GA],GC         ; afficher le chiffre
+        INC     GC
+        DEC     BC
+        JNZ     BC,boucle
+        MOVBI   GC,13           ; fin de ligne
+        MOVB    [GA],GC
+        MOVBI   GC,10
+        MOVB    [GA],GC
+        HLT
+        END

@@ -91,7 +91,9 @@
 #     Fractal) (dossier Loisirs du bureau) ;
 #     APPS/CUISINE.PAS (Cuisiner, recettes de cuisine, dossier Loisirs du
 #     bureau) est compile juste apres, puis APPS/MARIAGE.PAS (Mariage,
-#     planification d'un mariage, dossier Loisirs) ;
+#     planification d'un mariage, dossier Loisirs), APPS/CADBLOC.PAS
+#     (Cadre de Bloc, modeles de briques en 3D, dossier Loisirs) et
+#     APPS/GEIGER.PAS (Compteur Geiger, dossier Urgence) ;
 #  3d. compile APPS/ASTRO.PAS (Astronomie) et APPS/SIMUPLAN.PAS
 #     (Simulateur de planete) du depot Axtro, APPS/CS3DA.PAS (Anatomie 3D
 #     du systeme circulatoire, donnees APPS/HUMAN.C3D et APPS/PHYSIO.CFG)
@@ -196,11 +198,15 @@ echo "== Outils (Free Pascal)"
 "$FPC" -FU"$W/obj" -o"$W/makeiso" "$ROOT/TOOLS/MAKEISO.PAS" > "$W/makeiso.log" || { cat "$W/makeiso.log"; exit 1; }
 # MKPAK : archive UNIPASCL.PAK (dossier UNIPASCAL et ses sous-dossiers ; MAKEISO ne
 # place des fichiers qu'a la racine du CD-ROM), extraite par UniPascal Administration
+# MKPAK /Z : archive compressee (format UPAK version 2, entrees 'Z' : flux zlib,
+# deflate de niveau 9 repris de MKZEXE) ; CARTOGRA.PAK, cartes de Cartographium
+# du CD d'installation, depliees par INSTALL dans C:\CARTOGRA
 "$FPC" -FU"$W/obj" -o"$W/mkpak" "$ROOT/TOOLS/MKPAK.PAS" > "$W/mkpak.log" || { cat "$W/mkpak.log"; exit 1; }
 # IPFC : compilateur IPF -> .INF (documents en ligne lus par VIEW : Reference
 # des commandes CMDREF.INF, Utilisation de VIEW VIEW.INF)
 "$FPC" -FU"$W/obj" -o"$W/ipfc" "$ROOT/TOOLS/IPFC.PAS" > "$W/ipfc.log" || { cat "$W/ipfc.log"; exit 1; }
-# MKZEXE : compresse les programmes .EXE de plus de 755000 octets du CD-ROM
+# MKZEXE : compresse les programmes .EXE de plus de 300000 octets du CD-ROM
+# (755000 avant la demande 64), sauf SQLCMD.EXE
 # (format OS2Z : deflate de zlib, en-tete et table d'importation gardes en
 # clair) ; le noyau les decompresse au chargement. Jamais les DLL
 "$FPC" -O1 -FU"$W/obj" -o"$W/mkzexe" "$ROOT/TOOLS/MKZEXE.PAS" > "$W/mkzexe.log" || { cat "$W/mkzexe.log"; exit 1; }
@@ -252,6 +258,22 @@ echo "   CUISINE.EXE"
 echo "== Mariage (OS2PC : APPS/MARIAGE.PAS)"
 "$W/os2pc" -Q "$ROOT/APPS/MARIAGE.PAS" "$W/cd/MARIAGE.EXE" > "$W/MARIAGE.log" 2>&1 || { cat "$W/MARIAGE.log"; exit 1; }
 echo "   MARIAGE.EXE"
+# Dossier Loisirs : Cadre de Bloc (APPS/CADBLOC.PAS), portage sur Presentation
+# Manager de LEOCAD.PAS du depot CloneDRAW : modeles de briques en 3D (fichiers
+# LDraw .LDR et .MPD, pieces .DAT), rendu 3D logiciel, etapes de montage,
+# exports ; pieces et plans de montage IMAGE/CADBLOC dans C:\CADBLOC (voir
+# Exemples plus bas)
+echo "== Cadre de Bloc (OS2PC : APPS/CADBLOC.PAS, d'apres LEOCAD.PAS du depot CloneDRAW)"
+"$W/os2pc" -Q "$ROOT/APPS/CADBLOC.PAS" "$W/cd/CADBLOC.EXE" > "$W/CADBLOC.log" 2>&1 || { cat "$W/CADBLOC.log"; exit 1; }
+echo "   CADBLOC.EXE"
+# Dossier Urgence (nouveau dossier du bureau) : Compteur Geiger
+# (APPS/GEIGER.PAS) : compteurs de rayonnement GQ GMC-300E, GMC-500+,
+# GMC-600 PRO... (protocole GQ-RFC1201) par USB (convertisseur CH340, FTDI,
+# par la couche USB de GAMEPAD.DLL) ou par un port serie, et demonstration ;
+# cadran et echelle des dangers, graphe, alarmes, journal CSV
+echo "== Compteur Geiger (OS2PC : APPS/GEIGER.PAS)"
+"$W/os2pc" -Q "$ROOT/APPS/GEIGER.PAS" "$W/cd/GEIGER.EXE" > "$W/GEIGER.log" 2>&1 || { cat "$W/GEIGER.log"; exit 1; }
+echo "   GEIGER.EXE"
 echo "== Science (OS2PC : APPS/ASTRO.PAS, SIMUPLAN.PAS, CS3DA.PAS, ELEMENTS.PAS et CHEMDRAW.PAS)"
 for B in ASTRO SIMUPLAN CS3DA ELEMENTS CHEMDRAW; do
   "$W/os2pc" -Q "$ROOT/APPS/$B.PAS" "$W/cd/$B.EXE" > "$W/$B.log" 2>&1 || { cat "$W/$B.log"; exit 1; }
@@ -446,7 +468,7 @@ echo "== Client Torrent (OS2PC : APPS/TORRENT.PAS, BitTorrent, magnet, trackers)
 # projets Subversion de SourceForge (https://svn.code.sf.net/p/NOM/code) avec le
 # moteur de la commande SVN dans un fil de travail, copie de travail a cases a
 # cocher, differences en couleurs, API REST du site ; mot de passe jamais
-# enregistre. Plus de 755000 octets : compresse par MKZEXE (OS2Z)
+# enregistre. Plus de 300000 octets : compresse par MKZEXE (OS2Z)
 echo "== Client SourceForge (OS2PC : APPS/SFCLIENT.PAS, projets Subversion de SourceForge)"
 "$W/os2pc" -Q "$ROOT/APPS/SFCLIENT.PAS" "$W/cd/SFCLIENT.EXE"
 # Serveur Web (dossier Outils reseau) : un seul source, APPS/WEBSRV.PAS, pour
@@ -631,6 +653,10 @@ Exemples PS1 "$ROOT"/IMAGE/PS1/OS2DEMO.EXE "$ROOT"/IMAGE/PS1/OS2DEMO.ISO
 # programmes de la racine) ; scripts d'essai (ZPSHELL /TEST) et d'exemple
 # IMAGE/ZPSHELL/*.PS1 dans C:\ZPSHELL
 Exemples ZPSHELL "$ROOT"/IMAGE/ZPSHELL/*.PS1
+# Dossier Loisirs : Cadre de Bloc (CADBLOC.PAS) : bibliotheque de pieces
+# (.DAT, a plat, index PARTS.LST), couleurs LDCONFIG.LDR et plans de montage
+# (.LDR, .MPD) IMAGE/CADBLOC dans C:\CADBLOC
+Exemples CADBLOC "$ROOT"/IMAGE/CADBLOC/*
 # Dossier Science (suite) : Statistiques de temperature (TEMP.PAS), d'apres
 # TEMP.PAS et CONVERS.PAS du depot METEOPOLIS : 249 pays (moyennes, minimums
 # et maximums mensuels en constantes du source), graphiques en colonnes,
@@ -639,6 +665,27 @@ Exemples ZPSHELL "$ROOT"/IMAGE/ZPSHELL/*.PS1
 # de la ligne de commande d'origine (/SQL, /XML, /CONV...)
 echo "== Statistiques de temperature (OS2PC : APPS/TEMP.PAS, d'apres le depot METEOPOLIS)"
 "$W/os2pc" -Q "$ROOT/APPS/TEMP.PAS" "$W/cd/TEMP.EXE" > "$W/TEMP.log" 2>&1 || { cat "$W/TEMP.log"; exit 1; }
+# Dossier Science (suite) : Cartographium, systeme d'information geographique,
+# portage de QGIS.PAS (CARTOGRA.PAS, application Presentation Manager : couches,
+# carte, table d'attributs, identification, selection, mesure, exportations) et
+# de QGIS_PROCESS.PAS (CARTPROC.PAS, moteur de traitement en console : les
+# algorithmes des menus Vecteur, Raster et Traitement) du depot GEO-COMMANDER ;
+# cartes d'exemple IMAGE/CARTOGRA (projets .QGS et couches GeoJSON .GJS en noms
+# 8.3, SOURCES.TXT : origine et licences) dans C:\CARTOGRA
+# Demande 65 : les cartes (255 fichiers, 11 Mo) ne sont plus un repertoire du
+# CD. MKPAK /Z les emballe dans CARTOGRA.PAK (environ 2,6 Mo, deflate), copie
+# seulement sur le CD d'installation (cdinst, plus bas) : INSTALL le deplie dans
+# C:\CARTOGRA du disque dur sans recopier l'archive. Le CD en direct n'a plus du
+# tout les cartes (Cartographium y demarre sans elles et Projet -> Cartes
+# d'exemple dit ou les trouver). Le repertoire CARTOGRA laisse dans $W/cd par
+# une construction precedente est retire.
+echo "== Cartographium (OS2PC : APPS/CARTOGRA.PAS et APPS/CARTPROC.PAS, d'apres QGIS.PAS et QGIS_PROCESS.PAS du depot GEO-COMMANDER)"
+for B in CARTOGRA CARTPROC; do
+  "$W/os2pc" -Q "$ROOT/APPS/$B.PAS" "$W/cd/$B.EXE" > "$W/$B.log" 2>&1 || { cat "$W/$B.log"; exit 1; }
+  echo "   $B.EXE"
+done
+rm -rf "$W/cd/CARTOGRA" "$W/cd/CARTOGRA.PAK"
+"$W/mkpak" /Z "$W/CARTOGRA.PAK" "$ROOT/IMAGE/CARTOGRA" || exit 1
 # Dossier Multimedia : Convertisseur de format video (ANYMP4.PAS), portage sur
 # Presentation Manager d'ANYMP4.PAS du depot FFMPEG-0 : onglets Convertisseur,
 # Ripper (DVD, Blu-ray), MV (diaporama), Collage et Boite a outils, menus et
@@ -683,6 +730,24 @@ Exemples QBASIC "$ROOT"/IMAGE/QBASIC/*.BAS
 # DEV-COOLS ; MASM /EXE ecrit un executable MS-DOS lance par la machine
 # virtuelle DOS ; exemples IMAGE/MASM (.ASM) dans C:\MASM
 Exemples MASM "$ROOT"/IMAGE/MASM/*.ASM
+# Dossier Developer Kit : assembleurs de DEV-COOLS a la racine (compiles par la
+# boucle des commandes) : ML (80386, MASM 6, executable PE32), ASM68 (68000),
+# ASM8080, ASMZ80, ASM6502, ASMZ8000, OS9ASM (6809, ancien ASM.PAS), ASM430
+# (MSP430), ASM89 (8089), ASMPCODE (p-code UCSD) et ASMARM (ARM et Thumb,
+# nouveau) ; exemples de chaque processeur IMAGE/ASMDEV dans C:\ASMDEV, ouverts
+# par Assembler Developer (APPS/ASMDEV.PAS)
+Exemples ASMDEV "$ROOT"/IMAGE/ASMDEV/*
+# Dossier Developer Kit : Assembler Developer (APPS/ASMDEV.PAS), EDI des onze
+# assembleurs ci-dessus : fenetres multiples (MDI), menus OS/2, coloration
+# propre a chaque processeur ; le processeur se choisit dans le menu
+# Assembleur (aussi ligne "; ASMDEV: xxx", contenu ou extension). F9 lance
+# l'assembleur en asynchrone (erreurs dans la fenetre Messages), Ctrl+F9
+# execute le programme dans un simulateur integre (Z80/8080, 6502, 68000,
+# ARM, MSP430, 6809 OS-9, Z8000, p-code, 8089 ; pas a pas, points d'arret),
+# ou dans une session OS/2 pour le 80386 (ML) ; un programme 68000 peut aussi
+# partir dans l'emulateur Atari ST (.PRG). Exemples : C:\ASMDEV
+echo "== Assembler Developer (OS2PC : APPS/ASMDEV.PAS, EDI des assembleurs de DEV-COOLS)"
+"$W/os2pc" -Q "$ROOT/APPS/ASMDEV.PAS" "$W/cd/ASMDEV.EXE" > "$W/ASMDEV.log" 2>&1 || { cat "$W/ASMDEV.log"; exit 1; }
 # Dossier Developer Kit : Pascal/4 (PASCAL4.PAS de la racine, compile par la
 # boucle des commandes), compilateur Pascal/4 : Pascal etendu des apports de
 # gestion d'ABAP/4 (tables internes, SQL integre pour SQLite, PostgreSQL,
@@ -866,13 +931,17 @@ cp "$ROOT"/IMAGE/MUSIQUE/*.MP3 "$W/cd/"
 cp "$ROOT"/IMAGE/NOTATOR/*.SON "$ROOT"/IMAGE/NOTATOR/*.MID "$ROOT"/IMAGE/NOTATOR/NOTATOR.TXT "$W/cd/"
 cp "$ROOT/IMAGE/SYSTEM/CONFIG.SYS" "$W/cd/CONFIG.SYS"
 
-# Programmes compresses : les .EXE de plus de 755000 octets (PYTHON3, ANYMP4,
+# Programmes compresses : les .EXE de plus de 300000 octets (PYTHON3, ANYMP4,
 # VIDPLAY, OS2PC, TRANSLAT...) au format OS2Z ; le noyau les decompresse au
 # chargement (partie 13f de OS2KRNL.PAS). Le noyau, OS2LDR, OS2BOOT, les DLL
 # et les petits programmes restent tels quels. MKZEXE /D les remet dans leur
 # etat d'origine (ex. pour lancer PYTHON3.EXE sur un OS/2 d'origine)
-echo "== Programmes compresses (MKZEXE, .EXE de plus de 755000 octets)"
-"$W/mkzexe" /Q /SEUIL:755000 "$W/cd" || exit 1
+# Seuil abaisse de 755000 a 300000 octets (demande 64) : les programmes de
+# taille moyenne (CALC, EXCELSIO, CARTOGRA...) sont compresses aussi.
+# /SAUF:SQLCMD.EXE : SQLCMD (clone de SQL Server pour les .MDF, lance par SQL
+# Developer) reste tel quel, a la demande de l'auteur
+echo "== Programmes compresses (MKZEXE, .EXE de plus de 300000 octets, sauf SQLCMD.EXE)"
+"$W/mkzexe" /Q /SEUIL:300000 /SAUF:SQLCMD.EXE "$W/cd" || exit 1
 
 echo "== CD-ROM amorcable"
 "$W/makeiso" "$ROOT/IMAGE/OS2CD.ISO" /BOOT:"$W/cd/OS2BOOT" /LABEL:OS2_0 "$W/cd/*"
@@ -882,5 +951,9 @@ rm -rf "$W/cdinst"; mkdir -p "$W/cdinst"
 # -r : avec les repertoires des exemples (OPENVSP, SOUFFLE...)
 cp -r "$W/cd/"* "$W/cdinst/"
 cp "$ROOT/IMAGE/INSTALL/CONFIG.SYS" "$W/cdinst/CONFIG.SYS"
+# cartes de Cartographium : CARTOGRA.PAK (MKPAK /Z, plus haut) a la racine du
+# CD d'installation seulement (ISO 9660 niveau 1 : nom 8.3) ; INSTALL le deplie
+# dans C:\CARTOGRA
+cp "$W/CARTOGRA.PAK" "$W/cdinst/CARTOGRA.PAK"
 "$W/makeiso" "$ROOT/IMAGE/OS2INST.ISO" /BOOT:"$W/cdinst/OS2BOOT" /LABEL:OS2_0_INSTALL "$W/cdinst/*"
 echo "Termine : $ROOT/IMAGE/OS2CD.ISO et $ROOT/IMAGE/OS2INST.ISO"

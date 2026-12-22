@@ -1,0 +1,39 @@
+; 65MAJ.A65 - Echo du clavier en majuscules (MOS 6502)
+;
+; Lit les touches en $F004 (0 = pas de touche) et les renvoie en
+; majuscules en $F001 ; Entree (13) termine le programme.
+;
+; Assemblage : ASM6502 -L -B 65MAJ.A65
+; Execution  : charge en $0200, entree en $F004, sortie en $F001, BRK.
+
+SORTIE  EQU     $F001
+ENTREE  EQU     $F004
+
+        ORG     $0200
+
+DEBUT   LDX     #0
+INVITE  LDA     MSG,X
+        BEQ     LIRE
+        STA     SORTIE
+        INX
+        BNE     INVITE
+LIRE    LDA     ENTREE          ; attend une touche
+        BEQ     LIRE
+        CMP     #13             ; Entree : fin
+        BEQ     FIN
+        CMP     #'a'
+        BCC     ECRIT           ; < 'a'
+        CMP     #'z'+1
+        BCS     ECRIT           ; > 'z'
+        AND     #%11011111      ; 'a'..'z' -> 'A'..'Z'
+ECRIT   STA     SORTIE
+        JMP     LIRE
+FIN     LDA     #13
+        STA     SORTIE
+        LDA     #10
+        STA     SORTIE
+        BRK
+
+MSG     DB      'Tapez du texte (Entree pour finir) : ',0
+
+        END     DEBUT

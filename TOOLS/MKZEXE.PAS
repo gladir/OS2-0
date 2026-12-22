@@ -9,15 +9,18 @@
 Program MKZEXE;
 
 { Syntaxe :
-    MKZEXE [/SEUIL:n] [/D] [/Q] dossier|fichier ...
+    MKZEXE [/SEUIL:n] [/SAUF:NOM.EXE[,NOM.EXE...]] [/D] [/Q] dossier|fichier ...
 
-  - Sans /D : chaque programme .EXE de plus de n octets (755000 par
-    defaut) est remplace par sa version compressee (format OS2Z). Les
+  - Sans /D : chaque programme .EXE de plus de n octets (300000 par
+    defaut ; 755000 auparavant) est remplace par sa version compressee (format OS2Z). Les
     DLL et les autres fichiers ne sont jamais touches, ni un .EXE deja
     compresse, ni un .EXE que le format ne peut pas decrire (en-tete MZ
     sans en-tete PE ou LX, zone reservee 1Ch-3Bh de l'en-tete MZ non
     nulle), ni un .EXE que la compression n'allege pas.
   - /D : remet les .EXE compresses dans leur etat d'origine.
+  - /SAUF:NOM.EXE,... : programmes laisses tels quels quelle que soit
+    leur taille (KERNEL/BUILD.sh : /SAUF:SQLCMD.EXE) ; l'option peut
+    etre repetee.
   - /Q : n'affiche que le bilan.
 
   Format OS2Z (petit-boutiste, lu par la partie 13f de KERNEL/OS2KRNL.PAS) :
@@ -1180,6 +1183,7 @@ Const
  Sig = $5A32534F;   { 'OS2Z' }
 Var
  Seuil : LongInt;
+ Sauf : String;     { ,NOM.EXE,NOM.EXE, : programmes exclus par /SAUF: }
  Decomp, Quiet : Boolean;
  NDone, NSkip, NErr : LongInt;
  TotBefore, TotAfter : Int64;
@@ -1387,6 +1391,12 @@ Begin
  { seulement les programmes .EXE : jamais les DLL, IFS, le noyau
    (OS2KRNL), son chargeur (OS2LDR) ni l'amorce (OS2BOOT) }
  If UpperCase(ExtractFileExt(Nm)) <> '.EXE' Then Exit;
+ { programmes exclus par /SAUF: (ex. SQLCMD.EXE) : laisses tels quels }
+ If Pos(',' + UpperCase(ExtractFileName(Nm)) + ',', Sauf) > 0 Then
+ Begin
+  If Not Quiet Then WriteLn('MKZEXE : ', ExtractFileName(Nm), ' exclu (/SAUF:)');
+  Exit;
+ End;
  If Decomp Then Unpack(Nm) Else Pack(Nm);
 End;
 
@@ -1411,26 +1421,28 @@ End;
 Function IsOpt(S : String) : Boolean;
 Begin
  S := UpperCase(S);
- IsOpt := (Copy(S, 1, 7) = '/SEUIL:') Or (S = '/D') Or (S = '/Q');
+ IsOpt := (Copy(S, 1, 7) = '/SEUIL:') Or (Copy(S, 1, 6) = '/SAUF:') Or (S = '/D') Or (S = '/Q');
 End;
 
 Var
  I, NArg : LongInt;
  S : String;
 Begin
- Seuil := 755000; Decomp := False; Quiet := False;
+ Seuil := 300000; Decomp := False; Quiet := False; Sauf := ',';
  NDone := 0; NSkip := 0; NErr := 0; TotBefore := 0; TotAfter := 0;
  NArg := 0;
  For I := 1 To ParamCount Do Begin
   S := UpperCase(ParamStr(I));
-  If Copy(S, 1, 7) = '/SEUIL:' Then Seuil := StrToIntDef(Copy(S, 8, 20), 755000)
+  If Copy(S, 1, 7) = '/SEUIL:' Then Seuil := StrToIntDef(Copy(S, 8, 20), 300000)
+  Else If Copy(S, 1, 6) = '/SAUF:' Then Sauf := Sauf + Copy(S, 7, 200) + ','
   Else If S = '/D' Then Decomp := True
   Else If S = '/Q' Then Quiet := True
   Else Inc(NArg);
  End;
  If NArg = 0 Then Begin
-  WriteLn('MKZEXE [/SEUIL:n] [/D] [/Q] dossier|fichier ...');
-  WriteLn('  compresse les programmes .EXE de plus de n octets (755000 par defaut)');
+  WriteLn('MKZEXE [/SEUIL:n] [/SAUF:NOM.EXE[,NOM.EXE...]] [/D] [/Q] dossier|fichier ...');
+  WriteLn('  compresse les programmes .EXE de plus de n octets (300000 par defaut)');
+  WriteLn('  sauf ceux de /SAUF: (laisses tels quels)');
   WriteLn('  au format OS2Z, decompresse par le noyau d''OS2-Zero au chargement ;');
   WriteLn('  /D : remet les programmes compresses dans leur etat d''origine');
   Halt(1);

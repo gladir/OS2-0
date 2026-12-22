@@ -200,6 +200,9 @@ DB5D6D	Aderjager
 A42411	Snoepvreter
 0FF037	Koken
 55D5BE	Bruiloft
+F8B141	Blokkenframe
+F8FD71	Geigerteller
+C05251	Noodgevallen
 CF18F1	Donkercyaan
 847939	DOS volledig scherm
 427EE5	Dammen

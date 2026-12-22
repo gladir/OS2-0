@@ -1,0 +1,31 @@
+; Z8KHELLO.Z8K - Bonjour en assembleur Zilog Z8000 (Z8002, non segmente)
+;
+; Assemblage : ASMZ8000 Z8KHELLO.Z8K   (produit Z8KHELLO.BIN et .LIS)
+; Execution  : Assembler Developer, menu Executer (simulateur Z8000) :
+;              le binaire est charge en 0000h ; un octet envoye au port
+;              d'E/S 00FFh (OUTB) s'affiche ; HALT termine le programme.
+
+SORTIE  EQU     0FFH            ; port d'E/S de la console
+
+        ORG     0
+
+DEBUT:  LD      R1,#MESSAGE     ; R1 pointe sur la chaine (finie par 0)
+BOUCLE: LDB     RL0,@R1         ; caractere suivant
+        CPB     RL0,#0
+        JR      Z,FINI
+        OUTB    SORTIE,RL0      ; affichage
+        INC     R1
+        JR      BOUCLE
+FINI:   LD      R2,#5           ; cinq etoiles avec DJNZ
+        LDB     RL0,#'*'
+ETOILE: OUTB    SORTIE,RL0
+        DJNZ    R2,ETOILE
+        LDB     RL0,#13
+        OUTB    SORTIE,RL0
+        LDB     RL0,#10
+        OUTB    SORTIE,RL0
+        HALT                    ; fin du programme
+
+MESSAGE: DB     'Bonjour depuis le Z8000 !',13,10,0
+
+        END

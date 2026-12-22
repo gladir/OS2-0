@@ -1,4 +1,4 @@
-Le **Workplace Shell** est le bureau d'OS/2 : des dossiers d'objets, des icônes, des menus contextuels et des carnets de paramètres. Dans OS2-Zero, c'est le programme `PMSHELL.EXE` (`PMSHELL.PAS`), lancé par `PROTSHELL=C:\PMSHELL.EXE` dans `CONFIG.SYS`, avec le **LaunchPad** (`LAUNCHPD.EXE`). Les dossiers du bureau sont : Système OS2-Zero, Productivité, Jeux, Multimédia, Loisirs, Science, Technologie, Developer Kit, Outils réseau et Outils IA ; leur contenu est décrit dans [Programmes](Programmes).
+Le **Workplace Shell** est le bureau d'OS/2 : des dossiers d'objets, des icônes, des menus contextuels et des carnets de paramètres. Dans OS2-Zero, c'est le programme `PMSHELL.EXE` (`PMSHELL.PAS`), lancé par `PROTSHELL=C:\PMSHELL.EXE` dans `CONFIG.SYS`, avec le **LaunchPad** (`LAUNCHPD.EXE`). Les dossiers du bureau sont : Système OS2-Zero, Productivité, Jeux, Multimédia, Loisirs, Urgence, Science, Technologie, Developer Kit, Outils réseau et Outils IA ; leur contenu est décrit dans [Programmes](Programmes).
 
 **Sur cette page :**
 

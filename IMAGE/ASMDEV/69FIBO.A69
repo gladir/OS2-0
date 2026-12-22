@@ -1,0 +1,94 @@
+* 69FIBO.A69 - Suite de Fibonacci : module OS-9 pour Motorola 6809
+*
+* Construit sur la pile une ligne avec les 24 premiers termes (0 1 1
+* 2 ... 28657) en decimal, puis l'ecrit par I$WritLn. Montre l'adressage
+* indexe (,X+ ,Y++ ,-S n,S), les branches et un sous-programme (BSR).
+*
+* Assemblage : OS9ASM 69FIBO.A69 O L
+* Execution  : simulateur OS-9 d'Assembler Developer (I$WritLn, F$Exit).
+
+         NAM    Fibo
+         TTL    Suite de Fibonacci
+
+F$Exit   EQU    $06
+I$WritLn EQU    $8C
+Prgrm    EQU    $10
+Objct    EQU    $01
+ReEnt    EQU    $80
+NBTERMES EQU    24
+TAILLE   EQU    160        taille du tampon de la ligne
+
+         MOD    LONGUEUR,NOM,Prgrm+Objct,ReEnt+1,DEBUT,512
+
+NOM      FCS    "Fibo"
+
+DEBUT    LEAX   TITRE,PCR
+         LDY    #80
+         LDA    #1
+         OS9    I$WritLn
+         BCS    ERREUR
+         LDB    #NBTERMES
+         PSHS   B          compteur des termes
+         LEAS   -TAILLE,S  tampon de la ligne sur la pile
+         LEAX   ,S         X = position d'ecriture
+         LDY    #0         Y = F(n)
+         LDU    #1         U = F(n+1)
+BOUCLE   TFR    Y,D
+         BSR    PRNUM      ecrit D en decimal en ,X+
+         LDA    #$20
+         STA    ,X+
+         TFR    U,D
+         PSHS   Y
+         ADDD   ,S++       D = F(n) + F(n+1)
+         TFR    U,Y
+         TFR    D,U
+         DEC    TAILLE,S
+         BNE    BOUCLE
+         LDA    #$0D
+         STA    ,X
+         LEAX   ,S
+         LDY    #TAILLE
+         LDA    #1
+         OS9    I$WritLn
+         BCS    ERREUR
+         LEAS   TAILLE+1,S
+         CLRB
+ERREUR   OS9    F$Exit
+
+* PRNUM : ecrit D (0 a 65535) en decimal a l'adresse X, sans zeros
+* de tete ; X avance. Soustractions de 10000, 1000, 100, 10 et 1.
+PRNUM    PSHS   U,Y
+         LEAY   PUISS,PCR
+         LDU    #0         U <> 0 apres le premier chiffre ecrit
+PRN1     CLR    ,-S        chiffre courant sur la pile
+PRN2     SUBD   ,Y
+         BCS    PRN3       emprunt : trop soustrait
+         INC    ,S
+         BRA    PRN2
+PRN3     ADDD   ,Y++       annule et passe a la puissance suivante
+         PSHS   D          reste
+         LDA    2,S
+         BNE    PRN4       chiffre non nul
+         CMPU   #0
+         BNE    PRN4       chiffre zero apres un autre chiffre
+         LDD    -2,Y
+         CMPD   #1
+         BNE    PRN5       zero de tete : saute (sauf les unites)
+PRN4     LDA    2,S
+         ADDA   #'0
+         STA    ,X+
+         LDU    #1
+PRN5     LDD    -2,Y
+         CMPD   #1         puissance 1 : dernier chiffre
+         PULS   D          (PULS ne change pas les drapeaux)
+         LEAS   1,S
+         BNE    PRN1
+         PULS   U,Y,PC
+
+PUISS    FDB    10000,1000,100,10,1
+TITRE    FCC    "Suite de Fibonacci (6809) :"
+         FCB    $0D
+
+         EMOD
+LONGUEUR EQU    *
+         END

@@ -1,0 +1,15 @@
+; PCHELLO.PCA - Bonjour, monde ! en p-Code UCSD (assembleur ASMPCODE)
+;
+; Assembler : ASMPCODE PCHELLO.PCA  -> PCHELLO.COD (p-Code brut)
+;
+; Convention d'E/S (runtime SYSTEM, segment 0, comme PSYSTEM) :
+;   CXP 0,19  ecrire la chaine (adresse poussee par LSA, longueur)
+;   CXP 0,22  fin de ligne
+;   CSP 4     fin du programme (code de retour depile)
+
+        LSA     30,"Bonjour, monde ! (p-Code UCSD)"
+        SLDC    30              ; longueur
+        CXP     0,19            ; WRITE(chaine)
+        CXP     0,22            ; WRITELN
+        SLDC    0
+        CSP     4               ; EXIT(0)

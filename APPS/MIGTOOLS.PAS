@@ -4278,7 +4278,12 @@ Begin
   U := UpStr(N);
   E := ExtOf(U);
   WantSystem := False;
-  If (U = 'CONFIG.SYS') Or (U = 'OS2BOOT') Or (U = 'INSTALL.EXE') Then Exit;
+  { CARTOGRA.PAK (cartes d'exemple de Cartographium, CD d'installation
+    seulement, deplie par INSTALL dans C:\CARTOGRA) : un exemple, comme
+    les autres repertoires d'exemples que /CONTENT:SYSTEM ne copie pas ;
+    il n'est ni recopie ni deplie (/CONTENT:ALL copie C:\CARTOGRA d'un
+    systeme installe) }
+  If (U = 'CONFIG.SYS') Or (U = 'OS2BOOT') Or (U = 'INSTALL.EXE') Or (U = 'CARTOGRA.PAK') Then Exit;
   If (U = 'OS2LDR') Or (U = 'OS2KRNL') Then
   Begin
     WantSystem := True;

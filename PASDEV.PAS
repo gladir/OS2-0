@@ -2594,7 +2594,7 @@ Begin
 End;
 
 Procedure RunProgram;
-Var W, Rc, S, Hc : LongInt; Res : Array[0..1] Of LongInt; Exe, Cmd, Note : String;
+Var W, Rc, S, Hc : LongInt; Res : Array[0..1] Of LongInt; Exe, Cmd, Note, Note2 : String;
 Begin
   W := SrcWin;
   If W < 0 Then Exit;
@@ -2626,12 +2626,20 @@ Begin
   Else
   Begin
     { console : nouvelle session dans une fenetre OS/2 ; l'interpreteur de
-      commandes lance le programme puis PAUSE (la fenetre reste ouverte) }
+      commandes lance le programme, puis (commandes enchainees par &)
+      ecrit une ligne vide et le message de fin avec le code de retour
+      (%ERRORLEVEL%), et attend une touche avant de fermer la fenetre.
+      Autrefois "CMD /C prog /C PAUSE" : CMD prend tout ce qui suit /C
+      comme une seule commande, "/C PAUSE" devenait un parametre du
+      programme et la fenetre se fermait aussitot. }
     Cmd := GetEnv('COMSPEC');
     If (Cmd = '') Or Not FileExists(Cmd) Then Cmd := ExeDir + 'CMD.EXE';
     If Not FileExists(Cmd) Then Cmd := 'C:\CMD.EXE';
-    If RunParams = '' Then SetArgs(Cmd, '/C ' + Exe + ' /C PAUSE')
-    Else SetArgs(Cmd, '/C "' + Exe + ' ' + RunParams + '" /C PAUSE');
+    Note2 := Exe;
+    If RunParams <> '' Then Note2 := Note2 + ' ' + RunParams;
+    SetArgs(Cmd, '/C ' + Note2 + ' & ECHO. & ECHO ' +
+      Acc('*** ') + NameOf(Exe) + Acc(' : programme termin^e (code de retour %ERRORLEVEL%) ***') +
+      Acc(' & PAUSE Appuyez sur une touche pour fermer cette fen^xtre...'));
     S := KSes(4, Z(NameOf(Exe)), 0);
     If S < 0 Then
     Begin

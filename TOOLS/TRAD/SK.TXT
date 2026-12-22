@@ -209,6 +209,9 @@ DB5D6D	Lovec žíl
 A42411	Pojedač cukríkov
 0FF037	Varenie
 55D5BE	Svadba
+F8B141	Rám kociek
+F8FD71	Geigerov počítač
+C05251	Núdzové situácie
 296DA9	Azúrová
 CF18F1	Tmavoazúrová
 847939	DOS na celú obrazovku

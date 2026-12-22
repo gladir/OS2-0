@@ -893,6 +893,11 @@ Begin
     Else If (X = 'HTM') Or (X = 'HTML') Then TypeName := L('Document HTML', 'HTML Document', 'HTML-Dokument',
                                                           'Documento HTML', 'Documento HTML')
     Else If X = 'WAV' Then TypeName := L('Son Wave', 'Wave Sound', 'Wave-Klang', 'Suono Wave', 'Sonido Wave')
+    Else If (X = 'PRG') Or (X = 'APP') Or (X = 'TOS') Or (X = 'TTP') Then
+      TypeName := L('Programme Atari ST', 'Atari ST Program', 'Atari-ST-Programm', 'Programma Atari ST',
+                    'Programa de Atari ST')
+    Else If X = 'HNK' Then
+      TypeName := L('Programme Amiga', 'Amiga Program', 'Amiga-Programm', 'Programma Amiga', 'Programa de Amiga')
     Else If IsArcExt(X) Then TypeName := L('Archive compress'#130'e', 'Compressed Archive', 'Komprimiertes Archiv',
                                            'Archivio compresso', 'Archivo comprimido')
     Else If (X = 'BMP') Or (X = 'DIB') Then TypeName := L('Image bitmap', 'Bitmap Image', 'Bitmap-Bild', 'Immagine bitmap',
@@ -2052,6 +2057,18 @@ Begin
     Else If (X = 'TXT') Or (X = 'PAS') Or (X = 'INI') Or (X = 'SYS') Or (X = 'LOG') Or (X = 'CFG') Or (X = 'ME') Or
        (X = 'INC') Or (X = 'ASM') Or (X = 'DOC') Or (X = '') Then A := AppPath('PASDEV.EXE')
     Else If X = 'WAV' Then A := AppPath('DIGAUDIO.EXE')
+    { source d'un des assembleurs de DEV-COOLS (Z80, 8080, 6502, 68000, ARM,
+      MSP430, 6809, Z8000, p-code, 8089) : Assembler Developer, qui choisit
+      le processeur d'apres l'extension et le contenu }
+    Else If ((X = 'A65') Or (X = 'A69') Or (X = 'A80') Or (X = 'A89') Or (X = 'ARM') Or
+            (X = 'S43') Or (X = 'PCA') Or (X = 'X68') Or (X = 'Z80') Or (X = 'Z8K')) And
+            (AppPath('ASMDEV.EXE') <> '') Then A := AppPath('ASMDEV.EXE')
+    { programme de l'Atari ST : l'emulateur Atari ST en fenetre ouvre le
+      bureau GEM puis lance le programme }
+    Else If (X = 'PRG') Or (X = 'APP') Or (X = 'TOS') Or (X = 'TTP') Then A := AppPath('ATARIST.EXE')
+    { programme de l'Amiga (executable hunk) : l'emulateur Amiga en fenetre
+      ouvre le Workbench puis lance le programme }
+    Else If X = 'HNK' Then A := AppPath('AMIGA.EXE')
     Else If IsArcExt(X) Then A := AppPath('ARCHIVE.EXE')
     Else If (X = 'MP3') Or (X = 'M3U') Or (X = 'PLS') Then
     Begin

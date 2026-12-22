@@ -381,6 +381,12 @@ Les fichiers .EXE, .COM, .CMD et .BAT restent lancés directement, comme avant. 
 </table>
 
 
+<b>Corrigé</b> : une commande lancée dans une fenêtre OS/2 (programme externe, ou option d'exécution en fenêtre) s'arrête maintenant sur « Presse une touche pour continuer... » avant que la fenêtre se ferme. North Commander demandait <code>CMD /C commande /C PAUSE</code>, et CMD.EXE passait « /C PAUSE » à la commande comme paramètre ; il demande maintenant <code>CMD /C commande &amp; PAUSE</code> (voir <a href="Commandes#commandes-enchaînées-de-cmdexe----et--nouveau">Commandes enchaînées de CMD.EXE</a>). Essayé dans QEMU avec <code>tree</code> : la fenêtre attend une touche.
+
+<b>Corrigé (programmes de l'Atari ST)</b> : Entrée sur un fichier <b>.PRG</b>, <b>.TOS</b> ou <b>.TTP</b> ne faisait rien (« Aucune association pour .PRG »). Ces extensions, avec <b>.APP</b>, sont maintenant dans les associations intégrées de North Commander, avec les images de disquette .ST et .MSA : Entrée ouvre l'émulateur <a href="#atari-st-appsataristpas">Atari ST</a> en fenêtre, qui démarre le bureau GEM puis lance le programme. Un <code>NC.EXT</code> déjà écrit n'a pas besoin d'être modifié : une extension qui n'y figure pas prend l'association intégrée, et un <code>NC.EXT</code> créé par Commandes → Éditer le fichier des extensions contient la ligne <code>st msa prg app tos ttp: C:\ATARIST.EXE "!:!\!.!"</code>. Essayé dans OS2-Zero (QEMU) : North Commander ouvert dans <code>C:\ATARIST</code>, Entrée sur BONJOUR.PRG lance le programme dans l'émulateur.
+
+<img width="640" height="480" alt="North Commander : Entrée sur BONJOUR.PRG ouvre l'émulateur Atari ST qui lance le programme" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NC_PRG.png" />
+
 ## Grep pour OS2Zero (APPS/ZGREP.PAS)
 
 
@@ -514,6 +520,10 @@ ARCHIVE /TEST                                essai automatique de tous les forma
 Origine du code : la lecture des ZIP (Shrink, Reduce, Implode) vient d'UNZIP.PAS d'OS2-Zero, la compression Deflate de la zlib portée en Pascal de TOOLS/MKZEXE.PAS, les méthodes ARJ d'ARJ.PAS, lh1 de LHICE.PAS ; GZIP, TAR, BZIP2, XZ et CPIO suivent GZIP.PAS, TAR.PAS, BZIP2.PAS, XZ.PAS et CPIO.PAS du dépôt LINUX-0 de l'auteur ; ZOO, ARC, COMPRESS et lh4 à lh7 sont écrits d'après les descriptions publiques des formats. Le moteur et la ligne de commande se compilent aussi avec Free Pascal (<code>fpc -Mtp -O1 APPS/ARCHIVE.PAS</code>) pour les essais sous Linux.
 
 Essais : <code>ARCHIVE /TEST</code> (137 étapes : création, ouverture, essai des CRC, extraction et comparaison, ajout à une archive existante et suppression dans chaque format, puis les niveaux, les méthodes et les mots de passe bons ou mauvais) réussit dans OS2-Zero (QEMU) en 19 s ; 98 essais d'interopérabilité sous Linux avec zip, 7z, arj, jlha, arc, zoo, gzip, tar, bzip2, compress et xz (archives faites par ces outils lues par ARCHIVE, et l'inverse) ; 25 archives faites sous Linux testées sans erreur dans OS2-Zero ; environ 1 300 archives abîmées au hasard ouvertes sans plantage. Dans QEMU : ouverture et parcours de ZIP, LZH et TGZ, extraction avec progression, Décompresser ici, Tester l'archive et Ajouter à l'archive (en ARJ) depuis l'Explorateur, lancement depuis le dossier Système OS2-Zero. Non vérifié : Ctrl+clic (le moniteur de QEMU n'envoie pas une touche tenue pendant un clic).
+
+<b>Nouveau (PAK compressés).</b> L'Archive compressé lit maintenant les archives PAK <b>compressées</b> de <code>MKPAK /Z</code> (version 2 du format, entrées <code>'Z'</code> : flux zlib), comme <b>CARTOGRA.PAK</b>, les cartes de Cartographium du CD-ROM d'installation (voir [Construction](Construction#archives-compressées--mkpak-z-et-cartograpak-nouveau)). Ces entrées sont décompressées comme une entrée Deflate d'un ZIP (colonne Méthode : « Deflate ») et leur taille d'origine est vérifiée ; une archive modifiée (ajout, suppression) qui garde des entrées compressées reste en version 2, une archive PAK ordinaire reste en version 1. Essais : <code>ARCHIVE /T D:\CARTOGRA.PAK</code> dans QEMU, « 255 fichier(s) essayé(s), 0 erreur(s) » ; sous Linux (Free Pascal), <code>/X</code> extrait les 255 fichiers identiques aux originaux, <code>/D</code> retire une entrée et l'archive reste lisible.
+
+<img width="640" height="480" alt="OS2-Zero : l'Archive compressé ouvre CARTOGRA.PAK (entrées Deflate)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHIVE_CARTOPAK.png" />
 
 ## Cléorium (CLEORIUM.PAS) : gestionnaire de mots de passe
 
@@ -930,6 +940,13 @@ Non essayés : le son, une vraie manette, <code>/FS /VGA</code>, la souris absol
 <img width="640" height="480" alt="Bureau GEM avec l'icône Personal Pascal" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_ICONE_PASCAL.png" />
 <img width="640" height="480" alt="Personal Pascal ouvert par son icône" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_ICONE_IDE.png" />
 
+**Nouveau (programmes du ST ouverts depuis OS2-Zero)** : un double clic sur un programme de l'Atari ST (<b>.PRG</b>, <b>.APP</b>, <b>.TOS</b> ou <b>.TTP</b>) dans l'<a href="Applications-principales#explorateur-os2-zero-explorerpas">Explorateur OS2-Zero</a>, dans un dossier de lecteur du bureau ou dans North Commander (Entrée) ouvre l'émulateur Atari ST en fenêtre : le bureau GEM démarre, puis le programme se lance tout seul, comme après un double clic sur son icône dans le bureau GEM (les paramètres d'un .TTP sont demandés). Quand le programme se termine, le bureau GEM reste ouvert. La commande <code>ATARIST programme.PRG</code> fait la même chose. Le disque C: du ST est le répertoire <code>C:\ATARIST</code> : un programme qui s'y trouve (ou dans un de ses sous-répertoires) est lancé sur place ; un programme rangé ailleurs y est d'abord copié, avec les fichiers de même nom (ressource .RSC, .INF...), car le ST ne voit pas les autres disques d'OS2-Zero. L'Explorateur affiche ces fichiers comme « Programme Atari ST ».
+
+Essayé dans OS2-Zero (QEMU) : l'Explorateur ouvert dans <code>C:\ATARIST</code>, BONJOUR.PRG choisi puis ouvert (touche Entrée, qui suit le même chemin que le double clic) : l'émulateur démarre et affiche la fenêtre et l'alerte du programme ; <code>ATARIST C:\ATARIST\SERPENT.PRG</code> lance le jeu du serpent ; <code>ATARIST C:\SNAKE.PRG</code> (programme rangé hors de <code>C:\ATARIST</code>) le copie puis le lance. Le double clic n'a pas pu être essayé tel quel : les clics envoyés par le moniteur de QEMU arrivent trop espacés pour que PM les compte comme un double clic.
+
+<img width="640" height="480" alt="Explorateur OS2-Zero : le dossier C:\ATARIST et ses programmes du ST (.PRG, .TOS)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_EXPLORER.png" />
+<img width="640" height="480" alt="BONJOUR.PRG ouvert depuis l'Explorateur : l'émulateur Atari ST démarre et lance le programme" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_PRG.png" />
+
 ## Amiga (APPS/AMIGA.PAS)
 
 <img width="640" height="480" alt="OS2-Zero : Fenêtre Amiga, Workbench ouvert (tiroirs Prefs, Utilities, Tools, System, Demos)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_WORKBENCH.png" />
@@ -971,6 +988,13 @@ Limites connues : sur un bureau de 640 × 480, la fenêtre montre l'image un peu
 **Corrigé (quitter l'Amiga)** : en plein écran, rien ne permettait de terminer l'Amiga (il fallait Ctrl+Alt+Suppr). Maintenant, trois moyens terminent l'Amiga, en fenêtre comme en plein écran : le menu **Workbench → Quitter...** (après la question « Voulez-vous vraiment quitter l'Amiga ? »), la commande **Quit** tapée dans l'AmigaShell (dans un script, Quit garde son rôle d'AmigaDOS : il termine le script avec son code de retour) et **Alt+F4**. En plein écran, la session se ferme et le bureau d'OS2-Zero revient ; Ctrl+Échap, lui, revient au bureau sans arrêter l'Amiga.
 
 <img width="640" height="480" alt="OS2-Zero : Amiga plein écran, Workbench -> Quitter..." src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_QUITTER.png" />
+
+**Nouveau (programmes de l'Amiga ouverts depuis OS2-Zero)** : un double clic sur un programme de l'Amiga (<b>.HNK</b>, exécutable « hunk ») dans l'<a href="Applications-principales#explorateur-os2-zero-explorerpas">Explorateur OS2-Zero</a>, dans un dossier de lecteur du bureau ou dans North Commander (Entrée) ouvre l'émulateur Amiga en fenêtre : le Workbench démarre, puis le programme se lance tout seul, comme après un double clic sur son icône dans le Workbench. Avant, l'Explorateur répondait « Aucune application n'est associée à ce fichier ». La commande <code>AMIGA programme.HNK</code> fait la même chose. Le disque Workbench est le répertoire <code>C:\AMIGA</code> : un programme qui s'y trouve est lancé sous son nom de l'Amiga (AMIGA.IDX : BONJOUR.HNK devient <code>Workbench:Demos/Bonjour</code>) ; un programme rangé ailleurs y est d'abord copié, avec les fichiers de même nom, car l'Amiga ne voit pas les autres disques d'OS2-Zero. L'Explorateur affiche ces fichiers comme « Programme Amiga ». Lancé du Workbench, Bonjour ouvre sa fenêtre CON: pendant trois secondes puis la referme, comme il le ferait sur un vrai Amiga ; Dessin et Serpent restent ouverts.
+
+Essayé dans OS2-Zero (QEMU) : l'Explorateur ouvert dans <code>C:\AMIGA</code>, DESSIN.HNK choisi puis ouvert (Entrée, le même chemin que le double clic) : l'émulateur démarre et ouvre la fenêtre Dessin ; North Commander dans <code>C:\AMIGA</code>, Entrée sur SERPENT.HNK : le jeu du serpent démarre ; <code>AMIGA C:\AMIGA\BONJOUR.HNK</code> lance <code>Workbench:Demos/Bonjour</code> (trace sur la console série).
+
+<img width="640" height="480" alt="DESSIN.HNK ouvert depuis l'Explorateur : l'émulateur Amiga démarre le Workbench et lance le programme" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_HNK.png" />
+<img width="640" height="480" alt="North Commander : Entrée sur SERPENT.HNK lance le jeu dans l'émulateur Amiga" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NC_HNK.png" />
 
 ## Informations système (SYSINFO.PAS)
 

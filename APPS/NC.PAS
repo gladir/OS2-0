@@ -3379,7 +3379,9 @@ Begin
   RunWindow := False;
   GoDir(PPath[Side]);
   Ci := Comspec;
-  SetArgs(Ci, '/C ' + Cmd + ' /C PAUSE');
+  { & PAUSE (commandes enchainees de CMD) : un second /C PAUSE devenait
+    un parametre de la commande et la fenetre se fermait aussitot }
+  SetArgs(Ci, '/C ' + Cmd + ' & PAUSE');
   S := KSes(4, Z(UpStr(Title)), 0);
   If S < 0 Then
   Begin
@@ -4434,6 +4436,9 @@ Begin
   DefAdd('P4 ABP ABAP', 'C:\P4DEV.EXE' + F);
   DefAdd('MOD DEF M2P', 'C:\M2DEV.EXE' + F);
   DefAdd('ADB ADS ADA ADP', 'C:\ADADEV.EXE' + F);
+  { sources des assembleurs de DEV-COOLS (Z80, 8080, 6502, 68000, ARM,
+    MSP430, 6809, Z8000, p-code, 8089 ; .ASM du 80386 en second choix) }
+  DefAdd('A65 A69 A80 A89 ARM S43 PCA X68 Z80 Z8K ASM', 'C:\ASMDEV.EXE' + F);
   DefAdd('CS ZCP', 'C:\CSDEV.EXE' + F);
   DefAdd('JS', 'C:\NODEDEV.EXE' + F);
   DefAdd('BAS', 'C:\QBASIC.EXE' + F);
@@ -4470,8 +4475,12 @@ Begin
   { emulateurs }
   DefAdd('NES', 'C:\NES.EXE' + F);
   DefAdd('CUE', 'C:\PS1.EXE' + F);
-  DefAdd('ADF', 'C:\AMIGA.EXE' + F);
-  DefAdd('ST MSA', 'C:\ATARIST.EXE' + F);
+  { images de disquette et programmes de l'Amiga (.HNK : l'emulateur ouvre
+    le Workbench puis lance le programme) }
+  DefAdd('ADF HNK', 'C:\AMIGA.EXE' + F);
+  { images de disquette et programmes de l'Atari ST (.PRG, .APP, .TOS,
+    .TTP : l'emulateur ouvre le bureau GEM puis lance le programme) }
+  DefAdd('ST MSA PRG APP TOS TTP', 'C:\ATARIST.EXE' + F);
   { archives, images de disque, telechargement }
   DefAdd('ZIP ARJ LZH LHA ARC ZOO GZ TGZ TAR BZ2 TBZ Z XZ LZM PAK CPI CPIO', 'C:\ARCHIVE.EXE' + F);
   DefAdd('ISO GRV', 'C:\GRAVEUR.EXE' + F);

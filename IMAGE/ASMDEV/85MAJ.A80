@@ -1,0 +1,64 @@
+; 85MAJ.A80 - Lecture au clavier et conversion en majuscules (Intel 8080)
+;
+; Lit une ligne au clavier (BDOS fonction 1, un caractere dans A, avec
+; echo) jusqu'a Entree, puis la reaffiche en majuscules (fonction 9).
+; Programme CP/M .COM : charge en 0100H ; fin par JMP 0.
+;
+; Assemblage : ASM8080 -L 85MAJ.A80
+
+BDOS    EQU     5
+CONIN   EQU     1
+PRTSTR  EQU     9
+MAXCAR  EQU     70              ; taille du tampon
+
+        ORG     100H
+
+START:  LXI     D,INVITE
+        MVI     C,PRTSTR
+        CALL    BDOS
+        LXI     H,TAMPON
+        MVI     B,MAXCAR
+LIRE:   PUSH    H
+        PUSH    B
+        MVI     C,CONIN         ; A = caractere lu
+        CALL    BDOS
+        POP     B
+        POP     H
+        CPI     13              ; Entree (CR) ou LF : fin de la ligne
+        JZ      FINI
+        CPI     10
+        JZ      FINI
+        MOV     M,A
+        INX     H
+        DCR     B
+        JNZ     LIRE
+FINI:   MVI     M,'$'           ; fin de chaine pour la fonction 9
+        LXI     H,TAMPON        ; conversion en majuscules
+CONV:   MOV     A,M
+        CPI     '$'
+        JZ      AFFICHE
+        CPI     'a'
+        JC      SUIV
+        CPI     'z'+1
+        JNC     SUIV
+        SUI     32              ; 'a'..'z' -> 'A'..'Z'
+        MOV     M,A
+SUIV:   INX     H
+        JMP     CONV
+AFFICHE:LXI     D,RESULT
+        MVI     C,PRTSTR
+        CALL    BDOS
+        LXI     D,TAMPON
+        MVI     C,PRTSTR
+        CALL    BDOS
+        LXI     D,CRLF
+        MVI     C,PRTSTR
+        CALL    BDOS
+        JMP     0
+
+INVITE: DB      'Tapez une ligne : $'
+RESULT: DB      13,10,'En majuscules : $'
+CRLF:   DB      13,10,'$'
+TAMPON: DS      MAXCAR+1
+
+        END     START

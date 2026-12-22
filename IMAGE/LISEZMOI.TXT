@@ -29,7 +29,11 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               VIVEO.EXE, LORENZO.EXE, SPACE.EXE, APOCAL.EXE, HOCKEY.EXE,
               ASTROMAN.EXE, REVES.EXE (et REVE.TXT), CROSSGEN.EXE, GSODOKU.EXE, MAKEMAZE.EXE,
               FRACTAL.EXE, VOITURE.EXE, FLIGHT.EXE (et FLIGHT\*.FLT),
-              CUISINE.EXE, MARIAGE.EXE,
+              CUISINE.EXE, MARIAGE.EXE, CADBLOC.EXE (et CADBLOC\*.*), GEIGER.EXE,
+              CARTOGRA.EXE, CARTPROC.EXE (cartes : CARTOGRA.PAK, sur
+              OS2INST.ISO seulement),
+              ML.EXE, ASM68.EXE, ASM8080.EXE, ASMZ80.EXE, ASM6502.EXE, ASMZ8000.EXE,
+              OS9ASM.EXE, ASM430.EXE, ASM89.EXE, ASMPCODE.EXE, ASMARM.EXE (et ASMDEV\*.*),
               ASTRO.EXE,
               SIMUPLAN.EXE,
               CS3DA.EXE (et HUMAN.C3D, PHYSIO.CFG), ELEMENTS.EXE, CHEMDRAW.EXE,
@@ -59,6 +63,8 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
 OS2INST.ISO   CD-ROM d'installation : memes fichiers, CONFIG.SYS de
               INSTALL\ (PROTSHELL=C:\INSTALL.EXE) ; installe OS/2-0
               sur un disque dur (partition HPFS, qui devient C:).
+              En plus : CARTOGRA.PAK (cartes de Cartographium,
+              depliees par INSTALL dans C:\CARTOGRA).
 INSTALL\      CONFIG.SYS du CD-ROM d'installation.
 SONS\         Sons du systeme (DEMARRE.WAV, CLOCHE.WAV), copies sur le
               CD-ROM par KERNEL\BUILD.sh.
@@ -178,6 +184,21 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC APPS\FLIGHT.PAS                     -> FLIGHT.EXE (Flight, simulateur de vol)
   OS2PC APPS\CUISINE.PAS                    -> CUISINE.EXE (Cuisiner, recettes de cuisine)
   OS2PC APPS\MARIAGE.PAS                    -> MARIAGE.EXE (Mariage, planification d'un mariage)
+  OS2PC APPS\CADBLOC.PAS                    -> CADBLOC.EXE (Cadre de Bloc, briques en 3D)
+  OS2PC APPS\GEIGER.PAS                     -> GEIGER.EXE (Compteur Geiger, dossier Urgence)
+  OS2PC APPS\CARTOGRA.PAS                   -> CARTOGRA.EXE (Cartographium, SIG)
+  OS2PC APPS\CARTPROC.PAS                   -> CARTPROC.EXE (Cartographium - traitements)
+  OS2PC ML.PAS                              -> ML.EXE (assembleur 80386, MASM 6)
+  OS2PC ASM68.PAS                           -> ASM68.EXE (assembleur 68000)
+  OS2PC ASM8080.PAS                         -> ASM8080.EXE (assembleur 8080)
+  OS2PC ASMZ80.PAS                          -> ASMZ80.EXE (assembleur Z80)
+  OS2PC ASM6502.PAS                         -> ASM6502.EXE (assembleur 6502)
+  OS2PC ASMZ8000.PAS                        -> ASMZ8000.EXE (assembleur Z8000)
+  OS2PC OS9ASM.PAS                          -> OS9ASM.EXE (assembleur 6809 OS-9)
+  OS2PC ASM430.PAS                          -> ASM430.EXE (assembleur MSP430)
+  OS2PC ASM89.PAS                           -> ASM89.EXE (assembleur 8089)
+  OS2PC ASMPCODE.PAS                        -> ASMPCODE.EXE (assembleur p-code UCSD)
+  OS2PC ASMARM.PAS                          -> ASMARM.EXE (assembleur ARM et Thumb)
   OS2PC TCPCFG.PAS                          -> TCPCFG.EXE (Configuration TCP/IP)
   OS2PC GETSRC.PAS                          -> GETSRC.EXE (Telecharger le code source)
   OS2PC APPS\ASTROMAN.PAS                   -> ASTROMAN.EXE (Astromancie)
@@ -846,6 +867,10 @@ UNIPASCL.PAK) : /V verifie apres l'ecriture, /N: n'extrait que les
 noms correspondants (jokers * et ?). UNPACK nomfich /SHOW liste le
 contenu. /F est accepte mais n'a pas d'effet ; les archives PACK
 d'IBM (disquettes d'installation d'OS/2) ne sont pas lues.
+(Nouveau : UNPACK lit aussi les archives compressees de MKPAK /Z
+(version 2, entrees 'Z' : flux zlib), comme CARTOGRA.PAK du CD-ROM
+d'installation : chaque fichier est decompresse en memoire et sa somme
+Adler-32 verifiee ; /SHOW donne aussi la taille compressee.)
 
 VIEW
 ----
@@ -1378,6 +1403,17 @@ etre change ensuite ; il n'est remplace que si le pays change.)
 (Nouveau : la liste des pays de la Configuration du systeme montre un
 petit drapeau devant chaque pays, liste dessinee par INSTALL avec
 LS_OWNERDRAW et WM_DRAWITEM.)
+(Nouveau : les cartes d'exemple de Cartographium ne sont plus un
+repertoire du CD-ROM. Elles sont dans CARTOGRA.PAK (archive PAK
+compressee par MKPAK /Z : 255 fichiers, 10886511 -> 2636440 octets), a
+la racine du CD-ROM d'installation seulement. Pendant le transfert,
+apres les autres fichiers, INSTALL deplie l'archive dans le repertoire
+CARTOGRA de la partition cible (C:\CARTOGRA une fois demarre), un
+fichier par tic de la minuterie, sans recopier l'archive ; chaque
+fichier est decompresse par l'inflate du noyau et sa somme Adler-32
+est verifiee. L'espace necessaire compte la taille depliee. Le CD-ROM
+en direct n'a plus du tout ces cartes : OS2CD.ISO perd 11,2 Mo et
+OS2INST.ISO 8,5 Mo.)
 
 Langue (variable LANGUAGE de CONFIG.SYS)
 ----------------------------------------
@@ -2985,7 +3021,7 @@ fenetre deja agrandie la restaure.
 
 Programmes compresses (MKZEXE, decompression par le noyau)
 ----------------------------------------------------------
-Les programmes .EXE de plus de 755000 octets du CD-ROM sont compresses
+Les programmes .EXE de plus de 300000 octets du CD-ROM sont compresses
 a la construction par TOOLS\MKZEXE.PAS (deflate de zlib, niveau 9) et
 decompresses par le noyau au chargement (partie 13f de OS2KRNL.PAS,
 decompresseur ecrit en Pascal, somme Adler-32 verifiee). Le noyau,
@@ -3011,6 +3047,26 @@ PYTHON3.EXE compresse ne se lance plus que sur OS2-Zero ; MKZEXE /D le
 remet dans son etat d'origine (pour un OS/2 d'origine).
   MKZEXE [/SEUIL:n] [/D] [/Q] dossier|fichier
 Architecture : schema 25, Applications -> Programmes compresses.
+Nouveau : le seuil passe de 755000 a 300000 octets (MKZEXE /SEUIL:300000
+/SAUF:SQLCMD.EXE) ; SQLCMD.EXE reste non compresse. 95 programmes passent
+de 97650664 a 24928599 octets (72,7 Mo de moins sur chaque CD-ROM).
+
+Archives compressees (MKPAK /Z, CARTOGRA.PAK)
+---------------------------------------------
+Nouveau : TOOLS\MKPAK.PAS (outil hote) a l'option /Z, qui ecrit une
+archive PAK compressee :
+  MKPAK [/Z] archive.pak dossier [dossier_vide ...]
+Sans /Z, le format ne change pas (version 1 : 'UPAK', 1, entrees 'D'
+dossier, 'F' fichier stocke, 'E' fin ; UNIPASCL.PAK reste identique).
+Avec /Z : 'UPAK', version 2, et des entrees 'Z' : longueur nom,
+taille d'origine (4), taille compressee (4), flux zlib (RFC 1950 :
+en-tete de 2 octets, deflate de niveau 9 repris de MKZEXE, Adler-32).
+Chaque fichier est verifie par decompression avant d'etre ecrit.
+CARTOGRA.PAK (cartes de Cartographium : 255 fichiers, 10886511 ->
+2636440 octets) n'est que sur le CD-ROM d'installation ; INSTALL le
+deplie dans C:\CARTOGRA. Le lisent aussi : UNPACK, Archive compresse
+(methode Deflate) ; UniPascal Administration ne lit que la version 1 ;
+MIGTOOLS /CONTENT:SYSTEM ne le copie pas.
 
 Graveur CD/DVD (GRAVEUR.EXE, dossier Multimedia)
 ------------------------------------------------
@@ -3925,8 +3981,8 @@ PPT PPTX -> POWERPNT ; PDF -> ACROBAT (sinon WORDIUM) ; HTM HTML ->
 BROWSER ; INF HLP -> VIEW ; WAB -> CARNET ; SDB -> SIMPLY ; KDBX KDB ->
 CLEORIUM ; images (BMP, GIF, PNG, JPG, PCX, TIF, TGA, ICO, LBM...) ->
 PAINT (sinon PSP) ; PSD -> PSP ; MET PIF SPL -> PICVIEW ; CDR WPG ->
-CORELDRW ; CDT MOL SDF SMI -> CHEMDRAW ; CUE -> PS1 ; ADF -> AMIGA ;
-ST MSA -> ATARIST ; ZIP ARJ LZH LHA ARC ZOO GZ TGZ TAR BZ2 TBZ Z XZ
+CORELDRW ; CDT MOL SDF SMI -> CHEMDRAW ; CUE -> PS1 ; ADF HNK -> AMIGA ;
+ST MSA PRG APP TOS TTP -> ATARIST ; ZIP ARJ LZH LHA ARC ZOO GZ TGZ TAR BZ2 TBZ Z XZ
 LZM PAK CPI CPIO -> ARCHIVE ; ISO GRV -> GRAVEUR ; TORRENT TOR ->
 TORRENT ; BIN -> HEXEDIT ; VSP -> OPENVSP ; PRO -> SOUFFLE ; VCT ->
 VCCTL ; CGM -> CEMGEMS ; CSM -> COMSOL (-inputfile ... -graphics
@@ -4139,6 +4195,10 @@ chacun est dans le repertoire de son application.
   C:\CEMGEMS    CEMGEMS     recettes .CGM
   C:\MATH       Math        CALCUL.M, ALGEBRE.M, GRAPHES.NB
   C:\STORMVW    StormView   sequences .SVR, grilles QC_*.ASC, QC_ASC.LST
+  C:\CADBLOC    Cadre de Bloc  pieces .DAT, PARTS.LST, LDCONFIG.LDR, plans .LDR .MPD
+  C:\CARTOGRA   Cartographium  48 projets .QGS, couches .GJS, SOURCES.TXT
+                (CARTOGRA.PAK du CD-ROM d'installation, deplie par INSTALL)
+  C:\ASMDEV     Assembler Developer  30 exemples (11 processeurs)
 Lancee sans fichier (bureau ou invite), l'application se place dans son
 repertoire : sa boite Ouvrir montre tout de suite ses exemples. En ligne
 de commande (OPENVSP C172.VSP, VCCTL /B LAITIER.VCT, CEMGEMS /B CEMI.CGM,
@@ -6093,6 +6153,12 @@ compiler, lier et executer des programmes GEM et TOS. Accessoires
 demonstrations et jeu SERPENT (manette) livres avec leurs sources ;
 ATARIST /COMPILE source destination les recompile.
 
+Nouveau : un double clic sur un programme du ST (.PRG, .APP, .TOS, .TTP)
+dans l'Explorateur, un dossier de lecteur du bureau ou North Commander
+ouvre l'emulateur en fenetre : le bureau GEM demarre puis lance le
+programme (ATARIST programme.PRG fait de meme). Un programme range hors
+de C:\ATARIST y est d'abord copie avec ses fichiers de meme nom (.RSC...).
+
 Corrige : dans les menus deroulants du GEM, un article survole restait
 affiche en noir apres le passage du pointeur. L'AES redessine maintenant
 le fond de la boite du menu sous l'article. Le texte des menus ne touche
@@ -6130,6 +6196,13 @@ Ctrl+Alt+Suppr). Workbench -> Quitter..., la commande Quit tapee dans
 l'AmigaShell et Alt+F4 terminent maintenant l'Amiga, en fenetre comme en
 plein ecran (retour au bureau d'OS2-Zero). Dans un script, Quit termine
 seulement le script, comme sous AmigaDOS.
+
+Nouveau : un double clic sur un programme de l'Amiga (.HNK) dans
+l'Explorateur, un dossier de lecteur du bureau ou North Commander
+ouvre l'emulateur en fenetre : le Workbench demarre puis lance le
+programme, comme un double clic sur son icone (AMIGA programme.HNK fait
+de meme). Un programme range hors de C:\AMIGA y est d'abord copie avec
+ses fichiers de meme nom.
 
 Zeroxder
 --------
@@ -6179,6 +6252,21 @@ CMD.EXE : CMD /K (nouveau)
 CMD /K commande execute la commande, puis laisse l'invite ouverte (EXIT
 ferme la fenetre). Corrige : "Verifier maintenant..." de l'Explorateur
 (CMD /K CHKDSK X:) etait refuse par CMD.EXE.
+
+CMD.EXE : commandes enchainees &, && et || (nouveau)
+----------------------------------------------------
+Comme le CMD.EXE d'OS/2 : A & B execute A puis B ; A && B n'execute B
+que si A a reussi (code de retour 0) ; A || B n'execute B que si A a
+echoue. A l'invite, avec CMD /C ou /K et dans les fichiers .CMD/.BAT.
+^& ecrit un & tel quel ; entre guillemets, & et | ne separent rien.
+%ERRORLEVEL% donne le code de retour du dernier programme.
+Corrige : Pascal Developer lancait un programme console par
+"CMD /C prog /C PAUSE" ; /C PAUSE devenait un parametre du programme et
+la fenetre disparaissait aussitot, comme si le programme n'avait pas
+ete lance. La fenetre affiche maintenant "*** HELLO.EXE : programme
+termine (code de retour 0) ***" et attend une touche. Meme correction
+(& PAUSE) dans North Commander, GW-BASIC et Zero QBasic (SHELL) et
+PMREXX (ADDRESS CMD).
 
 GIT et SVN : parametre /? (nouveau)
 -----------------------------------
@@ -6241,3 +6329,181 @@ lune de miel completent le plan, enregistre dans un fichier texte
 texte lisible.
 
   MARIAGE [fichier.MAR] [/PAGE:n] [/EXEMPLE] [/TEST]
+
+OS2PC : fichier d'inclusion introuvable (corrige)
+-------------------------------------------------
+Un {$I fichier} dont le fichier n'existe pas faisait tourner la
+compilation sans fin dans Pascal Developer (des milliers d'avertissements
+"impossible d'ouvrir le fichier include") : OS2PC rouvrait le source a
+son debut et retombait toujours sur le meme $I. C'est maintenant une
+erreur qui arrete la compilation a la ligne du $I : "fichier include
+introuvable : GEMCONST.PAS". Une inclusion recursive (un fichier qui
+s'inclut lui-meme) et plus de 8 niveaux d'inclusion sont aussi des
+erreurs.
+
+OS2PC : valeur reelle perdue dans A + F(x) (corrige)
+----------------------------------------------------
+Dans une expression reelle comme A + F(x), OS2PC gardait A dans la pile
+du coprocesseur x87 pendant l'appel de F ; si F employait les 8
+registres, A etait ecrasee et le resultat faux sans message (perimetre
+ellipsoidal de la Tunisie de 77,8 km au lieu de 2 357,8 km dans
+Cartographium). Quand la droite d'un operateur reel contient un appel
+de fonction, la gauche est maintenant mise de cote sur 80 bits (sans
+perte) pendant l'appel, puis rechargee. Le code des expressions sans
+appel ne change pas. Essai dans OS2-Zero : A + F(5) donne 105 (35
+avec l'ancien compilateur).
+
+OS2PC : constante du nom d'une routine predefinie (corrige)
+-----------------------------------------------------------
+Une constante du programme qui portait le nom d'une routine predefinie
+d'OS2PC (Const ImageSize = 65535, ImageSize etant aussi une fonction de
+Graph) etait ignoree avec l'avertissement "symbole deja defini". OS9ASM
+ne reservait ainsi qu'un octet pour son code et ecrasait le tas du noyau
+("WRITE ERROR" sur C:). La constante remplace maintenant la routine
+predefinie. Seul OS9ASM etait touche parmi les sources du depot.
+
+Cadre de Bloc (CADBLOC.EXE ; source APPS\CADBLOC.PAS)
+-----------------------------------------------------
+
+Cadre de Bloc, dans le dossier Loisirs, est un logiciel de conception
+assistee par ordinateur pour assembler des briques de construction en
+3D. C'est le portage sur Presentation Manager de LEOCAD.PAS du depot
+CloneDRAW : tout le modeleur est garde, l'interface devient celle
+d'OS/2 (menus Fichier, Edition, Affichage, Piece, Transformer, Etapes,
+Sous-modeles, Camera, Aide ; boites de dialogue grises).
+
+Fichiers LDraw : modeles .LDR et .MPD (sous-modeles), pieces .DAT,
+couleurs de LDCONFIG.LDR. Rendu 3D logiciel (perspective ou
+orthogonal, ombrage, aretes, faces cachees, tenons, filaire, une ou
+quatre vues). Edition : selection, groupes, verrouillage, insertion
+avec aimantation sur les tenons, deplacement et rotation par poignees,
+alignement, miroir, tableau, annuler/retablir, etapes de montage,
+sous-modeles en onglets, cameras, animation. Panneaux Pieces,
+Proprietes, Chronologie et palette de couleurs. Exports : PNG, BMP,
+GIF (anime), instructions HTML, POV-Ray, OBJ, 3DS, BrickLink XML, liste
+des pieces. Pieces et plans d'exemple dans C:\CADBLOC (D:\CADBLOC sur
+le CD) ; une bibliotheque LDraw complete peut etre designee par la
+variable LDRAWDIR. Reglages : CADBLOC.INI, CADBLOC.KEY, CADBLOC.AUT.
+
+  CADBLOC [fichier.LDR|fichier.MPD|fichier.DAT] [/TEST]
+
+Dossier Urgence : Compteur Geiger (GEIGER.EXE ; source APPS\GEIGER.PAS)
+-----------------------------------------------------------------------
+
+Le bureau a un nouveau dossier, Urgence (affiche si C:\GEIGER.EXE
+existe). Il contient le Compteur Geiger, qui lit un compteur de
+rayonnement GQ GMC (GMC-300E, 320, 500+, 600 PRO, 800...) et montre le
+debit de dose sur un cadran gradue en echelle des dangers : a gauche
+onze reperes (fond naturel, avion, criteres OIL1/OIL2/OIL3 de l'AIEA,
+limites annuelles, mal des rayons, DL50), au centre le cadran
+logarithmique de 0,01 uSv/h a 10 Sv/h en sept zones de couleur, a
+droite l'afficheur (debit, CPM, CPS), le niveau de danger et sa
+consigne, les moyennes 1 min, 10 min et 1 h, le maximum et la dose
+cumulee ; en bas l'historique (5 min, 1 h ou 24 h).
+
+Liaisons : USB direct (convertisseurs CH340/CH341 des GMC, FTDI FT232,
+CP210x, par la couche USB de GAMEPAD.DLL) ou port serie COM2 a COM4
+(COM1 est la console du noyau) ; protocole GQ (GETVER, GETCPM, GETCPS,
+HEARTBEAT, GETCFG, SPIR...). Appareil -> Detecter (F5) essaie l'USB
+puis les ports. Demonstration sans appareil (fond naturel, source qui
+s'approche, incident grave). Alarmes (debit et dose), journal CSV,
+export BMP, informations et historique de l'appareil, mise a l'heure.
+Un compteur Geiger donne une estimation pour le rayonnement gamma ; en
+situation reelle, suivre les consignes des autorites.
+
+  GEIGER [/DEMO] [/COM2|/COM3|/COM4|/COM1] [/USB] [/TEST]
+
+Cartographium (CARTOGRA.EXE et CARTPROC.EXE ; sources APPS\CARTOGRA.PAS
+et APPS\CARTPROC.PAS)
+-----------------------------------------------------------------------
+
+Cartographium, dans le dossier Science, est un systeme d'information
+geographique : le portage de QGIS.PAS et QGIS_PROCESS.PAS du depot
+GEO-COMMANDER. CARTOGRA.EXE est l'application de Presentation Manager
+(menus Projet, Edition, Vue, Couche, Reglages, Extensions, Vecteur,
+Raster, Traitement, Aide ; barre d'outils ; panneau des couches ;
+carte ; barre d'etat). Formats lus : GeoJSON (.GJS), Shapefile, CSV,
+grilles ESRI ASCII, projets .QGS de QGIS ; ecrits : GeoJSON, .QGS, DXF,
+PNG, BMP. Identification, selection, mesure, table d'attributs,
+reprojection EPSG:4326 / EPSG:3857. Le rendu se fait dans un fil
+d'execution : le bureau ne fige pas. Les 48 cartes d'exemple (monde,
+continents, oceans, Canada, Quebec, metro de Montreal, rues de Laval...)
+sont dans C:\CARTOGRA (systeme installe) ; Projet -> Cartes
+d'exemple en donne la liste ; SOURCES.TXT donne leur origine.
+(Nouveau : les cartes ne sont plus sur le CD-ROM en direct. Elles sont
+dans CARTOGRA.PAK, sur le CD-ROM d'installation seulement, et INSTALL
+les deplie dans C:\CARTOGRA. Sur le CD-ROM en direct, Cartographium
+demarre sur une carte vide, la boite Ouvrir part du repertoire de
+travail et Projet -> Cartes d'exemple explique que les cartes sont
+installees avec OS2-Zero (CD-ROM d'installation) dans C:\CARTOGRA.)
+
+CARTPROC.EXE (Cartographium - traitements) est le moteur de traitement
+en mode console, compatible avec qgis_process 3.34 : 169 algorithmes
+(tampons, decoupages, unions, reprojections, interpolation, rasters,
+statistiques...). Les menus Vecteur, Raster et Traitement de
+Cartographium le lancent et ajoutent les couches produites au projet.
+
+  CARTOGRA [fichier.QGS|couche] [--snapshot ...] [--dxf-export ...] [/TEST]
+  CARTPROC list
+  CARTPROC help native:buffer
+  CARTPROC run native:buffer --INPUT=C:\CARTOGRA\AFRIQU02.GJS
+           --DISTANCE=0.5 --OUTPUT=C:\TAMPON.GJS
+  CARTPROC run ALGO - < PARAMS.JSN    (parametres en JSON)
+  CARTPROC /?
+
+Assembleurs de DEV-COOLS (commandes de CMD.EXE, Developer Kit)
+---------------------------------------------------------------
+
+Onze assembleurs en ligne de commande, chacun un seul fichier Pascal a
+la racine du depot. Dix viennent du depot DEV-COOLS ; ASMARM est
+nouveau (DEV-COOLS n'avait pas d'assembleur ARM).
+
+  ML        80386 (Win32), compatible MASM 6 : executable PE32 console,
+            objet COFF (/c), listing (/Fl) ; ML 386HELLO.ASM puis 386HELLO
+  ASM68     Motorola 68000 : S-Record (.S68), listing
+  ASM8080   Intel 8080 : .BIN, .LIS, .DAT (exemples CP/M)
+  ASMZ80    Zilog Z80 : .BIN, .LIS, .DAT (exemples CP/M)
+  ASM6502   MOS 6502 : binaire (-B), listing
+  ASMZ8000  Zilog Z8000 (Z8002) : binaire, listing
+  OS9ASM    Motorola 6809, OS-9 de Microware (ancien ASM.PAS) : module
+            OS-9 (.obj), listing sur la sortie standard
+  ASM430    TI MSP430 : image de 2 Ko (F800h-FFFFh), listing
+  ASM89     Intel 8089 : binaire, listing
+  ASMPCODE  p-code UCSD Pascal : .COD
+  ASMARM    ARM 32 bits (ARMv4T, ARMv5TE) et Thumb, syntaxe GNU as ou
+            armasm : binaire, executable ELF32, listing ; ASMARM /TEST
+
+Les erreurs ont la forme FICHIER(ligne) : erreur : texte ; le code de
+retour est 0 (succes), 1 (erreurs d'assemblage) ou 2 (ligne de commande
+ou fichier). /? donne l'aide de chacun ; HELP et VIEW CMDREF les
+decrivent. Si la sortie ne peut pas etre ecrite (CD-ROM), elle va dans
+le repertoire courant, puis D:\, puis C:\. Trente exemples (Bonjour,
+Fibonacci, factorielles...) sont dans C:\ASMDEV, prefixes par le
+processeur (386, 68K, 85, Z80, 65, Z8K, 69, 430, 89, PC, ARM).
+
+OS9ASM ecrit maintenant son module sur C: (C:\ASMDEV\69HELLO.OBJ, 73
+octets) : le defaut venait d'OS2PC (voir plus haut).
+
+Assembler Developer (ASMDEV.EXE, dossier Developer Kit)
+-------------------------------------------------------
+Environnement de developpement des onze assembleurs de DEV-COOLS, aux
+menus d'OS/2 : fenetres multiples (MDI), coloration propre a chaque
+processeur. Le menu Assembleur choisit le processeur (coche) ; il est
+aussi trouve par une ligne "; ASMDEV: Z80" dans le source, par
+ASMDEV.INI, par le contenu ou par l'extension. F9 assemble sans bloquer
+le bureau, les erreurs vont dans la fenetre Messages. Ctrl+F9 execute
+le programme dans un simulateur integre (console, registres, memoire,
+pas a pas F7/F8, points d'arret F5) : Z80, 8080, 6502, 68000, ARM,
+MSP430, 6809/OS-9, Z8000, p-code, 8089 ; le 80386 (ML) s'execute dans
+une fenetre OS/2. Fichier -> Exemples ouvre les exemples de C:\ASMDEV.
+ASMDEV /TEST : 66 essais sur COM1.
+Nouveau (MASM, Intel 8086) : douzieme entree du menu Assembleur, "Intel
+8086 / MS-DOS (MASM)". Un .ASM est reconnu comme du 8086 par son contenu
+(.MODEL SMALL, @DATA, INT 21h, SEGMENT/ASSUME...) ou comme du 80386
+(.386, .MODEL FLAT, INVOKE...). F9 lance MASM /EXE source ; un source au
+modele TINY (ORG 100h) passe par MASM puis LINK /TINY (un .COM). Ctrl+F9
+execute le programme dans une fenetre OS/2 (machine virtuelle DOS).
+Fichier -> Exemples montre aussi les exemples de C:\MASM ; un modele et
+l'aide decrivent le 8086.
+Corrige : "Nouveau a partir d'un modele" comptait les commentaires du
+modele ARM comme des modeles (6809 a 80386 ouvraient le mauvais).

@@ -1,0 +1,74 @@
+; 430FACT.S43 - Factorielles 1! a 8! sur MSP430 (assembleur ASM430)
+;
+; Le MSP430 de base n'a pas d'instruction de multiplication : le
+; sous-programme mult multiplie par decalages et additions.
+; Assembler : ASM430 430FACT.S43  -> 430FACT.BIN (image $F800-$FFFF)
+; Sortie : un octet ecrit en $00FF est affiche ; fin par CPUOFF.
+
+SORTIE  EQU     $00FF
+
+        ORG     $F800
+start:  MOV     #$0400,SP
+        MOV     #1,R8           ; n
+        MOV     #1,R9           ; n!
+encore: MOV     R9,R12
+        MOV     R8,R13
+        CALL    #mult           ; R14 = (n-1)! * n
+        MOV     R14,R9
+        MOV     R8,R12
+        CALL    #affdec         ; n
+        MOV.B   #33,&SORTIE     ; '!'
+        MOV.B   #32,&SORTIE
+        MOV.B   #61,&SORTIE     ; '='
+        MOV.B   #32,&SORTIE
+        MOV     R9,R12
+        CALL    #affdec         ; n!
+        MOV.B   #13,&SORTIE
+        MOV.B   #10,&SORTIE
+        INC     R8
+        CMP     #9,R8
+        JNE     encore
+        BIS     #$0010,SR       ; CPUOFF
+        JMP     $
+
+; mult : R14 = R12 * R13 (16 bits) ; detruit R12, R13
+mult:   CLR     R14
+mu_bcl: TST     R13
+        JZ      mu_fin
+        BIT     #1,R13
+        JZ      mu_dec
+        ADD     R12,R14
+mu_dec: RLA     R12             ; R12 = R12 * 2
+        CLRC
+        RRC     R13             ; R13 = R13 / 2
+        JMP     mu_bcl
+mu_fin: RET
+
+; affdec : affiche R12 (16 bits non signe) en decimal, sans zero de tete
+affdec: MOV     #puiss,R13
+        CLR     R15
+ad_pui: MOV     @R13+,R14
+        TST     R14
+        JZ      ad_fin
+        MOV     #48,R11
+ad_sub: CMP     R14,R12
+        JLO     ad_chf
+        SUB     R14,R12
+        INC     R11
+        JMP     ad_sub
+ad_chf: CMP     #1,R14
+        JEQ     ad_aff
+        CMP     #48,R11
+        JNE     ad_aff
+        TST     R15
+        JZ      ad_pui
+ad_aff: MOV.B   R11,&SORTIE
+        MOV     #1,R15
+        JMP     ad_pui
+ad_fin: RET
+
+puiss:  DW      10000,1000,100,10,1,0
+
+        ORG     $FFFE
+        DW      start
+        END

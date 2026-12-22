@@ -1167,8 +1167,8 @@ End;
   de KERNEL/OS2KRNL.PAS : ExeUnpack, ZxInflate, KrnTaskCtl 130 a 132) }
 Procedure Vue25;
 Begin
-  ArCmd('H|Programmes compress'#130's : EXE > 755000 octets (format OS2Z)');
-  ArCmd('B|6|22|306|97|K|Construction (KERNEL/BUILD.sh)|OS2PC produit les EXE dans $W/cd|MKZEXE /SEUIL:755000 $W/cd' +
+  ArCmd('H|Programmes compress'#130's : EXE > 300000 octets (format OS2Z)');
+  ArCmd('B|6|22|306|97|K|Construction (KERNEL/BUILD.sh)|OS2PC produit les EXE dans $W/cd|MKZEXE /SEUIL:300000 /SAUF:SQLCMD.EXE' +
     '|deflate niveau 9 (zlib d''ANYMP4)|v'#130'rifi'#130' : inflate puis comparaison|jamais : DLL, noyau, OS2LDR, OS2BOOT');
   ArCmd('B|6|127|306|113|N|Fichier OS2Z (ex. PAINT.EXE)|4096 o en clair : talon MZ, PE/LX|1Ch ''OS2Z'', 20h taille d''origine' +
     '|24h t'#136'te, 28h zones, 2Ch nombre|30h flux, 34h longueur, 38h Adler|zones claires : .idata, .edata|flux zlib du fichier entier');
@@ -1180,7 +1180,7 @@ Begin
   ArCmd('B|320|127|306|113|G|KrnTaskCtl 130 '#133' 132|130 : lire le fichier d''origine|  t'#136'te, zones : sans d'#130'compresser' +
     '|  ailleurs : copie d'#130'compress'#130'e|  (une seule, rendue au chargement)|131 : compress'#130' ? tailles|132 : rendre la copie');
   ArCmd('B|320|248|306|113|O|Rien '#133' changer|copie : INSTALL, MIGTOOLS, XCOPY|OS2DBG : image en m'#130'moire, .MAP' +
-    '|Developer Kit : DosExecPgm|  (OS2PC, PASCAL4, CSC.EXE)|21 EXE : 48,8 Mo -> 11,9 Mo|PYTHON3 : OS2-Zero seulement');
+    '|Developer Kit : DosExecPgm|  (OS2PC, PASCAL4, CSC.EXE)|95 EXE : 97,6 Mo -> 24,9 Mo|PYTHON3 : OS2-Zero seulement');
   ArCmd('A|K|158|119|158|127');
   ArCmd('A|K|158|240|158|248');
   ArCmd('A|B|472|119|472|127');

@@ -1,0 +1,44 @@
+; Z80HELLO.Z80 - Bonjour en assembleur Zilog Z80 (programme CP/M .COM)
+;
+; Assemblage : ASMZ80 -L Z80HELLO.Z80   (produit Z80HELLO.BIN et .LIS)
+; Execution  : Assembler Developer, menu Executer (simulateur CP/M) :
+;              charge en 0100H ; BDOS par CALL 0005H (C=9 : chaine DE
+;              terminee par '$', C=2 : caractere dans E) ; JP 0 pour finir.
+
+BDOS    EQU     0005H
+CONOUT  EQU     2
+PRTSTR  EQU     9
+
+        ORG     0100H
+
+START:  LD      DE,MSG          ; message complet par la fonction 9
+        LD      C,PRTSTR
+        CALL    BDOS
+        LD      HL,TEXTE        ; puis une chaine terminee par 0,
+BOUCLE: LD      A,(HL)          ; caractere par caractere (fonction 2)
+        OR      A
+        JR      Z,FINI
+        PUSH    HL
+        LD      E,A
+        LD      C,CONOUT
+        CALL    BDOS
+        POP     HL
+        INC     HL
+        JR      BOUCLE
+FINI:   LD      B,5             ; et cinq etoiles avec DJNZ
+ETOILE: PUSH    BC
+        LD      E,'*'
+        LD      C,CONOUT
+        CALL    BDOS
+        POP     BC
+        DJNZ    ETOILE
+        LD      DE,CRLF
+        LD      C,PRTSTR
+        CALL    BDOS
+        JP      0               ; retour a CP/M
+
+MSG:    DB      'Bonjour depuis le Z80 !',13,10,'$'
+TEXTE:  DB      'Caractere par caractere : ',0
+CRLF:   DB      13,10,'$'
+
+        END     START

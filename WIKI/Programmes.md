@@ -7,8 +7,9 @@ Les programmes d'OS2-Zero sont rangés dans les dossiers du bureau (Workplace Sh
 | [Productivité](Programmes-Productivité) | Maximilien CRM, Sample Accounting, Acrodoc, News Master, PresentPoint, Bloc-notes, Traducteur, CorailDRAW, PhotoEditor, Calendrier, Horloge |
 | [Jeux](Programmes-Jeux) | 76 jeux de Presentation Manager : cartes, plateau, arcade, réflexion, simulation, et les Statistiques de jeu |
 | [Multimédia](Programmes-Multimédia) | Audio numérique, Lecteur MP3, Notator, Essai OpenGL, Manette, Caméra, Convertisseur et Visionneuse vidéo, Compteur de décibels |
-| [Loisirs](Programmes-Loisirs) | Astromancie, Onirologie, Mots croisés, Sodoku, Labyrinthe, Fractal, Test de conduite, Flight, Cuisiner, Mariage |
-| [Science](Programmes-Science) | Astronomie, Simulateur de planète, Anatomie 3D, Table des éléments, Dessin de chimie, Histoire, Math, StormView, Températures |
+| [Loisirs](Programmes-Loisirs) | Astromancie, Onirologie, Mots croisés, Sodoku, Labyrinthe, Fractal, Test de conduite, Flight, Cuisiner, Mariage, Cadre de Bloc |
+| [Urgence](Programmes-Urgence) | Compteur Geiger (compteurs GQ GMC par USB ou port série, échelle des dangers) |
+| [Science](Programmes-Science) | Astronomie, Simulateur de planète, Anatomie 3D, Table des éléments, Dessin de chimie, Histoire, Math, StormView, Températures, Cartographium |
 | [Technologie](Programmes-Technologie) | Soufflerie, VCCTL, CHAIRGUN, COMSOL, OpenVSP, CEMGEMS |
 | [Developer Kit](Programmes-Developer-Kit) | Pascal Developer, Web Developer, SQL Developer, PascalFlow, Visual Pascal, Debugger, GW-BASIC, Zero QBasic, Pascal/4, Zero C#, SolderRun-BPM, Test de charge |
 | [Outils réseau](Programmes-Outils-réseau) | Clients FTP, SSH, Bureau à distance, GitHub, SVN, IRC, Usenet, Gopher, Telegram ; Configuration TCP/IP |

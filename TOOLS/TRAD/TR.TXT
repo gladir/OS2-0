@@ -209,6 +209,9 @@ DB5D6D	Damar avcısı
 A42411	Şeker yiyici
 0FF037	Yemek pişirme
 55D5BE	Düğün
+F8B141	Blok Çerçevesi
+F8FD71	Geiger Sayacı
+C05251	Acil Durum
 296DA9	Camgöbeği
 CF18F1	Koyu camgöbeği
 847939	Tam ekran DOS

@@ -1,0 +1,109 @@
+; 65FIBO.A65 - Suite de Fibonacci sur 16 bits en assembleur MOS 6502
+;
+; Affiche les 24 premiers termes (0 1 1 2 ... 28657) en decimal ;
+; montre la page zero, l'addition 16 bits avec retenue (ADC), une
+; macro et un sous-programme (JSR/RTS).
+;
+; Assemblage : ASM6502 -L -B 65FIBO.A65
+; Execution  : charge en $0200, sortie par ecriture en $F001, fin par BRK.
+
+SORTIE  EQU     $F001
+
+A1      EQU     $10             ; F(n)   sur 16 bits (page zero)
+B1      EQU     $12             ; F(n+1)
+T1      EQU     $14             ; temporaire
+NB      EQU     $16             ; compteur de termes
+ZERO    EQU     $17             ; 0 = pas encore de chiffre affiche
+PTR     EQU     $18             ; index dans la table des puissances
+
+; PUTC : envoie l'accumulateur a la sortie
+PUTC    MACRO
+        STA     SORTIE
+        ENDM
+
+        ORG     $0200
+
+DEBUT   LDX     #0
+TITRE   LDA     TEXTE,X
+        BEQ     INIT
+        PUTC
+        INX
+        BNE     TITRE
+INIT    LDA     #0
+        STA     A1
+        STA     A1+1
+        STA     B1+1
+        LDA     #1
+        STA     B1
+        LDA     #24
+        STA     NB
+SUITE   LDA     A1              ; affiche F(n)
+        STA     T1
+        LDA     A1+1
+        STA     T1+1
+        JSR     PRNUM
+        LDA     #' '
+        PUTC
+        CLC                     ; T1 = A1 + B1
+        LDA     A1
+        ADC     B1
+        STA     T1
+        LDA     A1+1
+        ADC     B1+1
+        STA     T1+1
+        LDA     B1              ; A1 = B1
+        STA     A1
+        LDA     B1+1
+        STA     A1+1
+        LDA     T1              ; B1 = T1
+        STA     B1
+        LDA     T1+1
+        STA     B1+1
+        DEC     NB
+        BNE     SUITE
+        LDA     #13
+        PUTC
+        LDA     #10
+        PUTC
+        BRK
+
+; PRNUM : affiche T1 (16 bits) en decimal sans zeros de tete
+PRNUM   LDA     #0
+        STA     ZERO
+        STA     PTR
+CHIFFRE LDX     PTR
+        LDY     #'0'            ; Y = chiffre en ASCII
+SOUSTR  SEC                     ; T1 - puissance de 10
+        LDA     T1
+        SBC     PUISBAS,X
+        PHA
+        LDA     T1+1
+        SBC     PUISHAU,X
+        BCC     TROP            ; resultat negatif : chiffre trouve
+        STA     T1+1
+        PLA
+        STA     T1
+        INY
+        BNE     SOUSTR
+TROP    PLA
+        CPY     #'0'
+        BNE     AFFICHE
+        LDA     ZERO            ; zero de tete : on le saute,
+        BNE     AFFICHE
+        CPX     #4              ; sauf pour le chiffre des unites
+        BNE     SUIVANT
+AFFICHE TYA
+        PUTC
+        LDA     #1
+        STA     ZERO
+SUIVANT INC     PTR
+        LDA     PTR
+        CMP     #5
+        BNE     CHIFFRE
+        RTS
+
+PUISBAS DB      <10000,<1000,<100,<10,<1
+PUISHAU DB      >10000,>1000,>100,>10,>1
+TEXTE   DB      'Fibonacci (6502) :',13,10,0
+
+        END     DEBUT

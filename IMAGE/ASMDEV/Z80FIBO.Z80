@@ -1,0 +1,106 @@
+; Z80FIBO.Z80 - Suite de Fibonacci et factorielles en assembleur Z80
+;
+; Affiche les 24 premiers termes de la suite de Fibonacci, puis les
+; factorielles de 1 a 8, en decimal (nombres de 16 bits).
+; Programme CP/M .COM : charge en 0100H, sortie par le BDOS (CALL 0005H,
+; C=2 : caractere dans E, C=9 : chaine DE terminee par '$'), fin par RET.
+;
+; Assemblage : ASMZ80 -L Z80FIBO.Z80
+
+BDOS    EQU     0005H
+CONOUT  EQU     2
+PRTSTR  EQU     9
+
+        ORG     0100H
+
+START:  LD      DE,TFIBO
+        CALL    PRSTR
+        LD      HL,0            ; HL = F(n), DE = F(n+1)
+        LD      DE,1
+        LD      B,24
+FIBO:   PUSH    BC
+        PUSH    DE
+        PUSH    HL
+        CALL    PRNUM           ; affiche HL
+        CALL    ESPACE
+        POP     HL
+        POP     DE
+        ADD     HL,DE           ; (HL,DE) <- (DE,HL+DE)
+        EX      DE,HL
+        POP     BC
+        DJNZ    FIBO
+        LD      DE,TFACT
+        CALL    PRSTR
+        LD      HL,1            ; HL = n!
+        LD      C,1             ; C = n
+FACT:   LD      B,C             ; HL = HL * C par additions successives
+        LD      DE,0
+        EX      DE,HL           ; DE = (n-1)!, HL = 0
+MULT:   ADD     HL,DE
+        DJNZ    MULT
+        PUSH    BC
+        PUSH    HL
+        CALL    PRNUM
+        CALL    ESPACE
+        POP     HL
+        POP     BC
+        INC     C
+        LD      A,C
+        CP      9
+        JR      C,FACT
+        LD      DE,CRLF
+        CALL    PRSTR
+        RET
+
+; PRNUM : affiche HL en decimal (0 a 65535) sans zeros de tete
+PRNUM:  LD      IX,PUISS
+        LD      A,0
+        LD      (ZERO),A
+PRN1:   LD      E,(IX+0)        ; DE = puissance de 10
+        LD      D,(IX+1)
+        INC     IX
+        INC     IX
+        LD      A,D
+        OR      E
+        JR      Z,PRNF
+        LD      B,'0'-1
+PRN2:   INC     B               ; B = chiffre (en ASCII)
+        OR      A               ; CF = 0
+        SBC     HL,DE
+        JR      NC,PRN2
+        ADD     HL,DE           ; annule la derniere soustraction
+        LD      A,B
+        CP      '0'
+        JR      NZ,PRN3
+        LD      A,(ZERO)        ; zero de tete : on le saute
+        OR      A
+        JR      Z,PRN1
+PRN3:   LD      A,1
+        LD      (ZERO),A
+        PUSH    HL
+        LD      E,B
+        LD      C,CONOUT
+        CALL    BDOS
+        POP     HL
+        JR      PRN1
+PRNF:   LD      A,(ZERO)        ; le nombre 0 s'affiche "0"
+        OR      A
+        RET     NZ
+        LD      E,'0'
+        LD      C,CONOUT
+        JP      BDOS
+
+ESPACE: LD      E,' '
+        LD      C,CONOUT
+        JP      BDOS
+
+PRSTR:  LD      C,PRTSTR
+        JP      BDOS
+
+TFIBO:  DB      'Fibonacci : $'
+TFACT:  DB      13,10,'Factorielles : $'
+CRLF:   DB      13,10,'$'
+PUISS:  DW      10000,1000,100,10,1,0
+ZERO:   DS      1
+
+        END     START

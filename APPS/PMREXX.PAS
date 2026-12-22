@@ -4783,7 +4783,9 @@ Var
 Begin
   Ci := RxGetEnv('COMSPEC');
   If Ci = '' Then Ci := 'C:\CMD.EXE';
-  Args := '/C ' + C + ' /C PAUSE';
+  { & PAUSE : CMD prend tout ce qui suit /C comme une seule commande, un
+    second /C PAUSE devenait un parametre et la fenetre se fermait }
+  Args := '/C ' + C + ' & PAUSE';
   For K := 1 To Length(Ci) Do ArgBuf[K - 1] := Ord(Ci[K]);
   ArgBuf[Length(Ci)] := 0;
   J := Length(Ci) + 1;

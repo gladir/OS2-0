@@ -9,12 +9,15 @@ IF ERRORLEVEL 1 GOTO ERREUR
 fpc -FE..\BUILD ..\TOOLS\MAKEISO.PAS
 IF ERRORLEVEL 1 GOTO ERREUR
 REM MKPAK : archive UNIPASCL.PAK du dossier UNIPASCAL (UniPascal Administration l'extrait)
+REM MKPAK /Z : archive compressee (UPAK version 2, flux zlib) : CARTOGRA.PAK,
+REM cartes de Cartographium du CD d'installation, depliees par INSTALL
 fpc -FE..\BUILD ..\TOOLS\MKPAK.PAS
 IF ERRORLEVEL 1 GOTO ERREUR
 REM IPFC : compilateur IPF -> .INF (documents en ligne lus par VIEW)
 fpc -FE..\BUILD ..\TOOLS\IPFC.PAS
 IF ERRORLEVEL 1 GOTO ERREUR
-REM MKZEXE : compresse les programmes .EXE de plus de 755000 octets du CD-ROM
+REM MKZEXE : compresse les programmes .EXE de plus de 300000 octets du CD-ROM
+REM (755000 avant la demande 64), sauf SQLCMD.EXE
 REM (format OS2Z, decompresse par le noyau au chargement ; jamais les DLL)
 fpc -FE..\BUILD ..\TOOLS\MKZEXE.PAS
 IF ERRORLEVEL 1 GOTO ERREUR
@@ -93,6 +96,16 @@ REM Mariage (APPS\MARIAGE.PAS), planification d'un mariage : etapes et leur
 REM statut, ceremonie, faire-part, tenues, repas, invites, budget,
 REM prestataires et jour J (fichier .MAR), dossier Loisirs
 ..\BUILD\OS2PC -Q ..\APPS\MARIAGE.PAS ..\BUILD\CD\MARIAGE.EXE
+IF ERRORLEVEL 1 GOTO ERREUR
+REM Cadre de Bloc (APPS\CADBLOC.PAS), portage de LEOCAD.PAS du depot
+REM CloneDRAW : modeles de briques en 3D (LDraw .LDR, .MPD, pieces .DAT),
+REM dossier Loisirs ; pieces et plans IMAGE\CADBLOC dans C:\CADBLOC (plus bas)
+..\BUILD\OS2PC -Q ..\APPS\CADBLOC.PAS ..\BUILD\CD\CADBLOC.EXE
+IF ERRORLEVEL 1 GOTO ERREUR
+REM Compteur Geiger (APPS\GEIGER.PAS), dossier Urgence : compteurs GQ
+REM GMC-300E, GMC-500+, GMC-600 PRO... par USB (CH340, FTDI) ou port serie,
+REM cadran et echelle des dangers, graphe, alarmes, journal CSV
+..\BUILD\OS2PC -Q ..\APPS\GEIGER.PAS ..\BUILD\CD\GEIGER.EXE
 IF ERRORLEVEL 1 GOTO ERREUR
 ECHO == Science (OS2PC : APPS\ASTRO.PAS, SIMUPLAN.PAS, CS3DA.PAS, ELEMENTS.PAS et CHEMDRAW.PAS)
 REM Astronomie et Simulateur de planete (depot Axtro), Anatomie 3D du systeme
@@ -429,12 +442,32 @@ REM les programmes de la racine) ; scripts d'essai (ZPSHELL /TEST) et
 REM d'exemple IMAGE\ZPSHELL\*.PS1 dans C:\ZPSHELL
 IF NOT EXIST ..\BUILD\CD\ZPSHELL\NUL MD ..\BUILD\CD\ZPSHELL
 COPY ..\IMAGE\ZPSHELL\*.PS1 ..\BUILD\CD\ZPSHELL > NUL
+REM Dossier Loisirs : Cadre de Bloc (CADBLOC.PAS) : pieces (.DAT, PARTS.LST),
+REM couleurs LDCONFIG.LDR et plans de montage IMAGE\CADBLOC dans C:\CADBLOC
+IF NOT EXIST ..\BUILD\CD\CADBLOC\NUL MD ..\BUILD\CD\CADBLOC
+COPY ..\IMAGE\CADBLOC\*.* ..\BUILD\CD\CADBLOC > NUL
 REM Dossier Science (suite) : Statistiques de temperature (TEMP.PAS, d'apres
 REM TEMP.PAS et CONVERS.PAS du depot METEOPOLIS) : 249 pays, graphiques en
 REM colonnes, exportations, menu Outils (conversions de temperatures)
 ECHO == Statistiques de temperature (OS2PC : APPS\TEMP.PAS, d'apres le depot METEOPOLIS)
 ..\BUILD\OS2PC -Q ..\APPS\TEMP.PAS ..\BUILD\CD\TEMP.EXE
 IF NOT EXIST ..\BUILD\CD\TEMP.EXE GOTO ERREUR
+REM Dossier Science (suite) : Cartographium, systeme d'information geographique,
+REM portage de QGIS.PAS (CARTOGRA.PAS, Presentation Manager) et de QGIS_PROCESS.PAS
+REM (CARTPROC.PAS, moteur de traitement en console) du depot GEO-COMMANDER ;
+REM cartes d'exemple IMAGE\CARTOGRA (.QGS, .GJS, SOURCES.TXT) dans C:\CARTOGRA
+REM Demande 65 : les cartes (11 Mo) ne sont plus un repertoire du CD ; MKPAK /Z
+REM les emballe dans CARTOGRA.PAK (environ 2,6 Mo), copie seulement sur le CD
+REM d'installation (CDINST, plus bas) et deplie par INSTALL dans C:\CARTOGRA ;
+REM le CD en direct ne les a plus du tout
+ECHO == Cartographium (OS2PC : APPS\CARTOGRA.PAS et APPS\CARTPROC.PAS, d'apres le depot GEO-COMMANDER)
+..\BUILD\OS2PC -Q ..\APPS\CARTOGRA.PAS ..\BUILD\CD\CARTOGRA.EXE
+IF NOT EXIST ..\BUILD\CD\CARTOGRA.EXE GOTO ERREUR
+..\BUILD\OS2PC -Q ..\APPS\CARTPROC.PAS ..\BUILD\CD\CARTPROC.EXE
+IF NOT EXIST ..\BUILD\CD\CARTPROC.EXE GOTO ERREUR
+IF EXIST ..\BUILD\CD\CARTOGRA\NUL RD /S /Q ..\BUILD\CD\CARTOGRA
+..\BUILD\MKPAK /Z ..\BUILD\CARTOGRA.PAK ..\IMAGE\CARTOGRA
+IF ERRORLEVEL 1 GOTO ERREUR
 REM Dossier Multimedia : Convertisseur de format video (ANYMP4.PAS, d'apres
 REM ANYMP4.PAS du depot FFMPEG-0) : conversions audio et video, Ripper, MV,
 REM Collage, Boite a outils ; plus de 4 Mo en memoire (section .reloc, chargee
@@ -474,6 +507,19 @@ REM commandes), macro assembleur 8086 du depot DEV-COOLS ; exemples
 REM IMAGE\MASM (.ASM) dans C:\MASM
 IF NOT EXIST ..\BUILD\CD\MASM\NUL MD ..\BUILD\CD\MASM
 COPY ..\IMAGE\MASM\*.ASM ..\BUILD\CD\MASM > NUL
+REM Dossier Developer Kit : assembleurs de DEV-COOLS a la racine (compiles
+REM avec les commandes) : ML, ASM68, ASM8080, ASMZ80, ASM6502, ASMZ8000,
+REM OS9ASM, ASM430, ASM89, ASMPCODE et ASMARM ; exemples IMAGE\ASMDEV dans
+REM C:\ASMDEV, ouverts par Assembler Developer (APPS\ASMDEV.PAS)
+IF NOT EXIST ..\BUILD\CD\ASMDEV\NUL MD ..\BUILD\CD\ASMDEV
+COPY ..\IMAGE\ASMDEV\*.* ..\BUILD\CD\ASMDEV > NUL
+REM Dossier Developer Kit : Assembler Developer (APPS\ASMDEV.PAS), EDI MDI des
+REM onze assembleurs : coloration par processeur, choix du processeur dans le
+REM menu Assembleur, F9 assembler, Ctrl+F9 executer (simulateur integre, ou
+REM session OS/2 pour le 80386, emulateur Atari ST pour un .PRG 68000)
+ECHO == Assembler Developer (OS2PC : APPS\ASMDEV.PAS, EDI des assembleurs de DEV-COOLS)
+..\BUILD\OS2PC -Q ..\APPS\ASMDEV.PAS ..\BUILD\CD\ASMDEV.EXE
+IF NOT EXIST ..\BUILD\CD\ASMDEV.EXE GOTO ERREUR
 REM Dossier Developer Kit : Pascal/4 (PASCAL4.PAS de la racine, compile avec
 REM les commandes), compilateur Pascal/4 (Pascal + apports de gestion
 REM d'ABAP/4, SQL integre, rapports, ecrans, RFC) qui fait compiler par
@@ -642,12 +688,14 @@ COPY ..\IMAGE\NOTATOR\*.SON ..\BUILD\CD > NUL
 COPY ..\IMAGE\NOTATOR\*.MID ..\BUILD\CD > NUL
 COPY ..\IMAGE\NOTATOR\NOTATOR.TXT ..\BUILD\CD > NUL
 COPY ..\IMAGE\SYSTEM\CONFIG.SYS ..\BUILD\CD\CONFIG.SYS > NUL
-REM Programmes compresses : les .EXE de plus de 755000 octets (PYTHON3, ANYMP4,
+REM Programmes compresses : les .EXE de plus de 300000 octets (PYTHON3, ANYMP4,
 REM VIDPLAY, OS2PC, TRANSLAT...) au format OS2Z (deflate) ; le noyau les
 REM decompresse au chargement (partie 13f de OS2KRNL.PAS). Le noyau, OS2LDR,
 REM OS2BOOT, les DLL et les petits programmes restent tels quels
-ECHO == Programmes compresses (MKZEXE, .EXE de plus de 755000 octets)
-..\BUILD\MKZEXE /Q /SEUIL:755000 ..\BUILD\CD
+REM Seuil abaisse de 755000 a 300000 octets (demande 64) ; SQLCMD.EXE reste
+REM tel quel (/SAUF:SQLCMD.EXE), a la demande de l'auteur
+ECHO == Programmes compresses (MKZEXE, .EXE de plus de 300000 octets, sauf SQLCMD.EXE)
+..\BUILD\MKZEXE /Q /SEUIL:300000 /SAUF:SQLCMD.EXE ..\BUILD\CD
 IF ERRORLEVEL 1 GOTO ERREUR
 ECHO == CD-ROM amorcable
 ..\BUILD\MAKEISO ..\IMAGE\OS2CD.ISO /BOOT:..\BUILD\CD\OS2BOOT /LABEL:OS2_0 ..\BUILD\CD\*.*
@@ -659,8 +707,8 @@ COPY ..\BUILD\CD\*.* ..\BUILD\CDINST > NUL
 REM avec les repertoires des exemples (OPENVSP, SOUFFLE...)
 FOR %%E IN (PRO VCT CHG CSM VSP CGM M NB) DO IF EXIST ..\BUILD\CDINST\*.%%E DEL ..\BUILD\CDINST\*.%%E
 IF EXIST ..\BUILD\CDINST\PARAMS.TXT DEL ..\BUILD\CDINST\PARAMS.TXT
-FOR %%D IN (SOUFFLE VCCTL CHAIRGUN COMSOL OPENVSP CEMGEMS MATH GWBASIC MASM PASCAL4 STORMVW CLEORIUM NES PS1 ZPSHELL ATARIST ADA AMIGA MODULA2 TV) DO IF NOT EXIST ..\BUILD\CDINST\%%D\NUL MD ..\BUILD\CDINST\%%D
-FOR %%D IN (SOUFFLE VCCTL CHAIRGUN COMSOL OPENVSP CEMGEMS MATH GWBASIC MASM PASCAL4 STORMVW CLEORIUM NES PS1 ZPSHELL ATARIST ADA AMIGA MODULA2 TV) DO COPY ..\BUILD\CD\%%D\*.* ..\BUILD\CDINST\%%D > NUL
+FOR %%D IN (SOUFFLE VCCTL CHAIRGUN COMSOL OPENVSP CEMGEMS MATH GWBASIC MASM PASCAL4 STORMVW CLEORIUM NES PS1 ZPSHELL ATARIST ADA AMIGA MODULA2 TV CADBLOC ASMDEV) DO IF NOT EXIST ..\BUILD\CDINST\%%D\NUL MD ..\BUILD\CDINST\%%D
+FOR %%D IN (SOUFFLE VCCTL CHAIRGUN COMSOL OPENVSP CEMGEMS MATH GWBASIC MASM PASCAL4 STORMVW CLEORIUM NES PS1 ZPSHELL ATARIST ADA AMIGA MODULA2 TV CADBLOC ASMDEV) DO COPY ..\BUILD\CD\%%D\*.* ..\BUILD\CDINST\%%D > NUL
 REM exemples du Convertisseur de format video (C:\ANYMP4)
 IF NOT EXIST ..\BUILD\CDINST\ANYMP4\NUL MD ..\BUILD\CDINST\ANYMP4
 COPY ..\BUILD\CD\ANYMP4\*.* ..\BUILD\CDINST\ANYMP4 > NUL
@@ -668,6 +716,11 @@ REM exemples de la Visionneuse video (C:\VIDPLAY)
 IF NOT EXIST ..\BUILD\CDINST\VIDPLAY\NUL MD ..\BUILD\CDINST\VIDPLAY
 COPY ..\BUILD\CD\VIDPLAY\*.* ..\BUILD\CDINST\VIDPLAY > NUL
 COPY ..\IMAGE\INSTALL\CONFIG.SYS ..\BUILD\CDINST\CONFIG.SYS > NUL
+REM cartes de Cartographium : CARTOGRA.PAK (MKPAK /Z) a la racine du CD
+REM d'installation seulement (plus de repertoire CARTOGRA) ; INSTALL le deplie
+REM dans C:\CARTOGRA
+IF EXIST ..\BUILD\CDINST\CARTOGRA\NUL RD /S /Q ..\BUILD\CDINST\CARTOGRA
+COPY ..\BUILD\CARTOGRA.PAK ..\BUILD\CDINST > NUL
 ..\BUILD\MAKEISO ..\IMAGE\OS2INST.ISO /BOOT:..\BUILD\CDINST\OS2BOOT /LABEL:OS2_0_INSTALL ..\BUILD\CDINST\*.*
 IF ERRORLEVEL 1 GOTO ERREUR
 ECHO Termine : ..\IMAGE\OS2CD.ISO et ..\IMAGE\OS2INST.ISO

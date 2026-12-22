@@ -3056,6 +3056,7 @@ Type
 Var
   { Lexeur }
   LexSrcF   : Text;          { handle du fichier source           }
+  IncTryF   : Text;          { essai d ouverture d un $I          }
   LexOpened : Boolean;        { fichier ouvert ?                   }
   { ligne courante : AnsiString pour le compilateur hote (Free Pascal) ; une
     ligne de plus de 255 caracteres etait tronquee sans message par ReadLn
@@ -4668,32 +4669,33 @@ Begin
 End;
 
 { ---- IncludePush : empiler le fichier courant et ouvrir un include ---- }
+{ Un fichier d'inclusion introuvable, une inclusion recursive (le fichier
+  est deja en cours de lecture) ou trop profonde sont des erreurs fatales :
+  la compilation s'arrete sur la ligne du $I. Autrefois ce n'etait qu'un
+  avertissement, et le fichier source etait rouvert a son debut (Reset)
+  au lieu de la ligne du $I : le lexeur relisait tout le source, retombait
+  sur le meme $I et la compilation ne finissait jamais (des milliers
+  d'avertissements, numeros de ligne sans fin). Le fichier est cherche tel
+  quel, puis dans le repertoire du fichier qui l'inclut. }
 Procedure IncludePush(Const FileName : TString);
 Var
   FullPath : TString;
   SrcDir   : TString;
+  Res, I   : LongInt;
+  Busy     : Boolean;
 Begin
   If IncTop >= MAX_INCLUDE - 1 Then
-  Begin
-    WarnMsg('profondeur d''inclusion maximale atteinte');
-    Exit;
-  End;
-  { Sauvegarder l etat du lexeur }
-  Inc(IncTop);
-  IncSavedFName[IncTop]  := LexSrcFName;
-  IncSavedLine[IncTop]   := LexLine;
-  IncSavedLineNo[IncTop] := LexLineNo;
-  IncSavedColNo[IncTop]  := LexColNo;
-  IncSavedEOF[IncTop]    := LexEOF;
-  { Fermer le fichier courant }
-  Close(LexSrcF);
-  { Tenter d ouvrir le fichier inclus (chemin direct) }
+    FatalError('inclusion trop profonde (' + IntToStr_(MAX_INCLUDE) +
+               ' niveaux au plus, inclusion recursive ?) : ' + FileName);
+  { Ouvrir d abord le fichier inclus dans une autre variable : le fichier
+    courant reste ouvert et a sa place si l inclusion echoue }
   FullPath := FileName;
   {$I-}
-  Assign(LexSrcF, FullPath);
-  Reset(LexSrcF);
+  Assign(IncTryF, FullPath);
+  Reset(IncTryF);
   {$I+}
-  If IOResult <> 0 Then
+  Res := IOResult;
+  If Res <> 0 Then
   Begin
     { Tenter dans le repertoire du fichier source }
     SrcDir := ExtractDir(LexSrcFName);
@@ -4701,20 +4703,33 @@ Begin
     Begin
       FullPath := SrcDir + FileName;
       {$I-}
-      Assign(LexSrcF, FullPath);
-      Reset(LexSrcF);
+      Assign(IncTryF, FullPath);
+      Reset(IncTryF);
       {$I+}
-    End;
-    If IOResult <> 0 Then
-    Begin
-      WarnMsg('impossible d''ouvrir le fichier include: ' + FileName);
-      { Rouvrir le fichier precedent }
-      Assign(LexSrcF, IncSavedFName[IncTop]);
-      Reset(LexSrcF);
-      Dec(IncTop);
-      Exit;
+      Res := IOResult;
     End;
   End;
+  If Res <> 0 Then
+    FatalError('fichier include introuvable : ' + FileName);
+  Close(IncTryF);
+  { Le meme fichier deja en cours de lecture : inclusion recursive }
+  Busy := StrUpperCase(FullPath) = StrUpperCase(LexSrcFName);
+  For I := 0 To IncTop Do
+    If StrUpperCase(FullPath) = StrUpperCase(IncSavedFName[I]) Then Busy := True;
+  If Busy Then
+    FatalError('inclusion recursive : ' + FileName +
+               ' est deja en cours de lecture');
+  { Sauvegarder l etat du lexeur }
+  Inc(IncTop);
+  IncSavedFName[IncTop]  := LexSrcFName;
+  IncSavedLine[IncTop]   := LexLine;
+  IncSavedLineNo[IncTop] := LexLineNo;
+  IncSavedColNo[IncTop]  := LexColNo;
+  IncSavedEOF[IncTop]    := LexEOF;
+  { Fermer le fichier courant et ouvrir le fichier inclus }
+  Close(LexSrcF);
+  Assign(LexSrcF, FullPath);
+  Reset(LexSrcF);
   LexSrcFName := FullPath;
   LexOpened := True;
   LexLine   := '';
@@ -6261,6 +6276,28 @@ Begin
     Else If (Kind = SK_CONST) And (SymTab^[Dup]^.Kind = SK_TYPE) And
             (Dup < PredefSymEnd) Then
     Begin
+    End
+    { constante du programme du nom d un sous-programme predefini
+      (Const ImageSize = 65535 ; IMAGESIZE est la fonction de Graph) : la
+      constante le remplace. Avant, la declaration etait ignoree (symbole
+      deja defini) : le nom restait la fonction, valait 0 dans les bornes
+      d un tableau (Array[0..ImageSize] Of Byte : 1 octet, GetMem trop
+      petit, tas du noyau ecrase) et ne chargeait rien dans une expression
+      (PC > ImageSize comparait PC a lui-meme) ; OS9ASM }
+    Else If (Kind = SK_CONST) And (SymTab^[Dup]^.Kind In [SK_PROC, SK_FUNC]) And
+            SymTab^[Dup]^.IsExternal And (Dup < PredefSymEnd) Then
+    Begin
+      SymTab^[Dup]^.MangledName := SymMangle(Up, Kind);
+      SymTab^[Dup]^.Kind        := Kind;
+      SymTab^[Dup]^.TypeIdx     := TIdx;
+      SymTab^[Dup]^.Offset      := 0;
+      SymTab^[Dup]^.ParamCount  := 0;
+      SymTab^[Dup]^.IsExternal  := False;
+      SymTab^[Dup]^.IsGlobal    := (CurScopeLevel = 0);
+      SymTab^[Dup]^.UnitName    := 'SYSTEM';   { marque : masque un nom predefini }
+      SymTab^[Dup]^.ImmVal      := 0; SymTab^[Dup]^.Imm64 := False; SymTab^[Dup]^.ImmHi := 0;
+      SymAdd := Dup;
+      Exit;
     End
     { sous-programme imbrique dans un autre : il n est visible que dans la
       routine englobante ; un symbole du meme nom declare ailleurs (variable
@@ -9365,6 +9402,13 @@ Begin
         Begin
           SI := SymFind(Up);
           If (SI >= 0) And (SymTab^[SI]^.Kind = SK_CONST) Then V := SymTab^[SI]^.ImmVal
+          { nom d un sous-programme predefini (IMAGESIZE de Graph) que le
+            programme declare comme constante (Const ImageSize = 65535) :
+            les types sont analyses avant les constantes, on prend donc la
+            declaration du source }
+          Else If (SI >= 0) And (SymTab^[SI]^.Kind In [SK_PROC, SK_FUNC]) And
+                  SymTab^[SI]^.IsExternal And (SI < PredefSymEnd) Then
+            V := FwdConstValue(Up, Found)
           Else If SI < 0 Then
           Begin
             V := FwdConstValue(Up, Found);
@@ -14045,11 +14089,13 @@ End;
 
 { IsShadowGlobal : Up est une variable globale declaree sous le nom d un sous-     }
 { programme predefini (Var Pos : Word ; Var Line : String) : la variable l emporte  }
+{ Aussi une constante globale (Const ImageSize = 65535, IMAGESIZE de Graph) : dans }
+{ une expression, son nom chargeait rien (PC > ImageSize comparait PC a lui-meme)   }
 Function IsShadowGlobal(Const Up : TString) : Boolean;
 Var SI : LongInt;
 Begin
   SI := SymFind(Up);
-  IsShadowGlobal := (SI >= 0) And (SymTab^[SI]^.Kind = SK_VAR) And SymTab^[SI]^.IsGlobal And
+  IsShadowGlobal := (SI >= 0) And (SymTab^[SI]^.Kind In [SK_VAR, SK_CONST]) And SymTab^[SI]^.IsGlobal And
                     (Not SymTab^[SI]^.IsExternal) And (SymTab^[SI]^.UnitName = 'SYSTEM');
 End;
 
@@ -25675,6 +25721,103 @@ Begin
   End;
 End;
 
+{ ------------------------------------------------------------ }
+{ RightHasCall : l operande droit d un operateur binaire (de   }
+{ EP jusqu au prochain operateur de priorite <= Prec, au       }
+{ niveau 0 des parentheses) contient-il un appel de routine ?  }
+{ Sert a l operateur reel : la gauche reste dans ST(0) pendant }
+{ le calcul de la droite ; une fonction appelee peut employer  }
+{ les 8 registres x87 et l ecraser (A + F(x) faux : perimetre  }
+{ ellipsoidal de CARTPROC). Prudent : un identificateur suivi  }
+{ de ( (sauf les fonctions en ligne de la liste), une fonction }
+{ sans parametre, un champ ou une methode qui porte le nom     }
+{ d une routine comptent comme appel.                          }
+{ ------------------------------------------------------------ }
+
+Function RightHasCall(Prec : LongInt) : Boolean;
+Var
+  I, Depth, K, J : LongInt;
+  Up, Op : TString;
+  Operand : Boolean;
+Begin
+  RightHasCall := False;
+  I := EP; Depth := 0; Operand := False;
+  While I < EPEnd Do
+  Begin
+    If TokenPool^[I]^.Kind = TK_PUNCT Then
+    Begin
+      Up := TokenPool^[I]^.Val;
+      If (Up = '(') Or (Up = '[') Then Begin Inc(Depth); Operand := False; End
+      Else If (Up = ')') Or (Up = ']') Then
+      Begin
+        If Depth = 0 Then Exit;          { fin de l expression englobante }
+        Dec(Depth); Operand := True;
+      End
+      Else If (Up = ',') Or (Up = ';') Or (Up = '..') Then
+      Begin
+        If Depth = 0 Then Exit;
+        Operand := False;
+      End
+      Else If Up = '^' Then Operand := True
+      Else Operand := False;            { . et autres }
+    End
+    Else If (TokenPool^[I]^.Kind = TK_OP) Or (TokenPool^[I]^.Kind = TK_KEYWORD) Then
+    Begin
+      Op := StrUpperCase(TokenPool^[I]^.Val);
+      { operateur binaire de priorite <= Prec au niveau 0 : fin de la droite
+        (un + ou - qui suit un operateur est unaire) }
+      If (Depth = 0) And Operand And (BinOpPrec(Op) > 0) And (BinOpPrec(Op) <= Prec) Then Exit;
+      If (Op = 'THEN') Or (Op = 'DO') Or (Op = 'OF') Or (Op = 'TO') Or (Op = 'DOWNTO') Or
+         (Op = 'ELSE') Or (Op = 'END') Or (Op = 'UNTIL') Or (Op = ':=') Then
+        If Depth = 0 Then Exit;
+      Operand := False;
+    End
+    Else If TokenPool^[I]^.Kind = TK_IDENT Then
+    Begin
+      Up := StrUpperCase(TokenPool^[I]^.Val);
+      If (I + 1 < EPEnd) And TokIsP(I + 1, '(') Then
+      Begin
+        { fonctions en ligne qui n emploient que 2 ou 3 registres x87 }
+        If Not ((Up = 'SQRT') Or (Up = 'SQR') Or (Up = 'ABS') Or (Up = 'SIN') Or
+                (Up = 'COS') Or (Up = 'ARCTAN') Or (Up = 'LN') Or (Up = 'EXP') Or
+                (Up = 'ROUND') Or (Up = 'TRUNC') Or (Up = 'INT') Or (Up = 'FRAC') Or
+                (Up = 'ORD') Or (Up = 'CHR') Or (Up = 'ODD') Or (Up = 'HI') Or
+                (Up = 'LO') Or (Up = 'LENGTH') Or (Up = 'SIZEOF') Or (Up = 'PRED') Or
+                (Up = 'SUCC') Or (Up = 'REAL') Or (Up = 'DOUBLE') Or (Up = 'SINGLE') Or
+                (Up = 'EXTENDED') Or (Up = 'LONGINT') Or (Up = 'INTEGER') Or
+                (Up = 'WORD') Or (Up = 'BYTE') Or (Up = 'CARDINAL') Or (Up = 'INT64')) Then
+        Begin
+          RightHasCall := True; Exit;
+        End;
+      End
+      Else If (I > EP) And TokIsP(I - 1, '.') Then
+      Begin
+        { champ ou methode sans parametre : une routine de ce nom ? }
+        For J := SymCount - 1 DownTo 0 Do
+          If (SymTab^[J]^.Kind In [SK_FUNC, SK_METHOD]) And
+             ((SymTab^[J]^.Name = Up) Or
+              ((Length(SymTab^[J]^.Name) > Length(Up)) And
+               (Copy(SymTab^[J]^.Name, Length(SymTab^[J]^.Name) - Length(Up), Length(Up) + 1) = '.' + Up))) Then
+          Begin
+            RightHasCall := True; Exit;
+          End;
+      End
+      Else
+      Begin
+        K := SymFind(Up);
+        If (K >= 0) And (SymTab^[K]^.Kind In [SK_FUNC, SK_METHOD]) Then
+        Begin
+          RightHasCall := True; Exit;
+        End;
+      End;
+      Operand := True;
+    End
+    Else
+      Operand := True;                  { nombre, chaine, caractere }
+    Inc(I);
+  End;
+End;
+
 Procedure ParseExprPrec(PI : LongInt; MinPrec : LongInt);
 Var
   Op       : TString;
@@ -25689,6 +25832,7 @@ Var
   Left64, Uns : Boolean;
   LeftWide : Boolean;
   RightT   : LongInt;
+  LeftSpill : Boolean;
 Begin
   ParseUnary(PI);
 
@@ -26013,7 +26157,25 @@ Begin
       Wide64Pend := False;
     End;
 
+    { gauche reelle et droite qui appelle une routine : sauver la gauche
+      (80 bits, sans perte) sur la pile du processeur pendant l appel,
+      sinon la fonction appelee peut l ecraser dans la pile x87 }
+    LeftSpill := LeftReal And (Opts.DestTarget <> DEST_CRAY1) And RightHasCall(Prec);
+    If LeftSpill Then
+    Begin
+      EmitInstr('SUB ESP,12');
+      EmitInstr('FSTP TBYTE PTR [ESP]');
+    End;
+
     ParseExprPrec(PI, Prec + 1);
+
+    If LeftSpill Then
+    Begin
+      { recharger la gauche sous la droite : ST(0) = droite, ST(1) = gauche }
+      EmitInstr('FLD TBYTE PTR [ESP]');
+      EmitInstr('LEA ESP,[ESP+12]');    { LEA : EAX/EDX et indicateurs intacts }
+      If TypeIsReal(LastVarTypeIdx) Then EmitInstr('FXCH');
+    End;
 
     If LeftWide Then
     Begin

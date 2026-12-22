@@ -209,6 +209,9 @@ DB5D6D	Gyslų medžiotojas
 A42411	Saldainių rijikas
 0FF037	Maisto gaminimas
 55D5BE	Vestuvės
+F8B141	Kaladėlių rėmas
+F8FD71	Geigerio skaitiklis
+C05251	Nelaimės atvejai
 296DA9	Žydra
 CF18F1	Tamsiai žydra
 847939	DOS visame ekrane

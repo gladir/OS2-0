@@ -1,0 +1,31 @@
+; 65HELLO.A65 - Bonjour en assembleur MOS 6502
+;
+; Assemblage : ASM6502 -L -B 65HELLO.A65   (produit 65HELLO.BIN et .LIS)
+; Execution  : Assembler Developer, menu Executer (simulateur 6502) :
+;              le binaire est charge a son origine ($0200) ; un octet
+;              ecrit en $F001 s'affiche ; BRK termine le programme.
+
+SORTIE  EQU     $F001           ; port de sortie d'un caractere
+
+        ORG     $0200
+
+DEBUT   LDX     #0
+BOUCLE  LDA     MESSAGE,X       ; caractere suivant (la chaine finit par 0)
+        BEQ     FINI
+        STA     SORTIE
+        INX
+        BNE     BOUCLE
+FINI    LDY     #5              ; cinq etoiles
+        LDA     #'*'
+ETOILE  STA     SORTIE
+        DEY
+        BNE     ETOILE
+        LDA     #13
+        STA     SORTIE
+        LDA     #10
+        STA     SORTIE
+        BRK                     ; fin du programme
+
+MESSAGE DB      'Bonjour depuis le 6502 !',13,10,0
+
+        END     DEBUT

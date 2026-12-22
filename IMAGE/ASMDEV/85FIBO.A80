@@ -1,0 +1,108 @@
+; 85FIBO.A80 - Suite de Fibonacci sur 16 bits en assembleur Intel 8080
+;
+; Affiche les 24 premiers termes (0 1 1 2 3 5 ... 28657) en decimal.
+; Programme CP/M .COM : charge en 0100H, sortie par le BDOS (CALL 0005H,
+; C=2 : caractere dans E, C=9 : chaine DE terminee par '$'), fin par RET.
+;
+; Assemblage : ASM8080 -L 85FIBO.A80
+
+BDOS    EQU     0005H
+CONOUT  EQU     2
+PRTSTR  EQU     9
+NBTERM  EQU     24              ; nombre de termes affiches
+
+        ORG     0100H
+
+START:  LXI     D,TITRE
+        MVI     C,PRTSTR
+        CALL    BDOS
+        LXI     H,0             ; A1 = F(0) = 0
+        SHLD    A1
+        LXI     H,1             ; B1 = F(1) = 1
+        SHLD    B1
+        MVI     A,NBTERM
+        STA     CPT
+BOUCLE: LHLD    A1
+        CALL    PRNUM           ; affiche HL en decimal
+        MVI     E,' '
+        MVI     C,CONOUT
+        CALL    BDOS
+        LHLD    A1              ; terme suivant : (A1,B1) <- (B1,A1+B1)
+        XCHG                    ; DE = A1
+        LHLD    B1              ; HL = B1
+        SHLD    A1
+        DAD     D               ; HL = A1 + B1
+        SHLD    B1
+        LDA     CPT
+        DCR     A
+        STA     CPT
+        JNZ     BOUCLE
+        LXI     D,CRLF
+        MVI     C,PRTSTR
+        CALL    BDOS
+        RET                     ; retour a CP/M
+
+; PRNUM : affiche HL (0 a 65535) en decimal, sans zeros de tete.
+; Soustractions successives de 10000, 1000, 100, 10 et 1.
+PRNUM:  LXI     B,PUISS         ; BC parcourt la table des puissances de 10
+        XRA     A
+        STA     ZERO            ; 0 = aucun chiffre encore affiche
+PRN1:   LDAX    B               ; DE = puissance de 10 courante
+        MOV     E,A
+        INX     B
+        LDAX    B
+        MOV     D,A
+        INX     B
+        MOV     A,D
+        ORA     E
+        JZ      PRNF            ; fin de la table
+        XRA     A
+        STA     DIG
+PRN2:   MOV     A,L             ; HL = HL - DE
+        SUB     E
+        MOV     L,A
+        MOV     A,H
+        SBB     D
+        MOV     H,A
+        JC      PRN3            ; emprunt : trop soustrait
+        LDA     DIG
+        INR     A
+        STA     DIG
+        JMP     PRN2
+PRN3:   DAD     D               ; annule la derniere soustraction
+        LDA     DIG
+        ORA     A
+        JNZ     PRN4            ; chiffre non nul : on l'affiche
+        LDA     ZERO
+        ORA     A
+        JZ      PRN1            ; zero de tete : on le saute
+PRN4:   MVI     A,1
+        STA     ZERO
+        LDA     DIG
+        ADI     '0'
+        PUSH    H               ; BC (table) et HL (reste) sont gardes
+        PUSH    B
+        MOV     E,A
+        MVI     C,CONOUT
+        CALL    BDOS
+        POP     B
+        POP     H
+        JMP     PRN1
+PRNF:   LDA     ZERO            ; le nombre 0 s'affiche "0"
+        ORA     A
+        RNZ
+        MVI     E,'0'
+        MVI     C,CONOUT
+        JMP     BDOS            ; le RET du BDOS revient a l'appelant
+
+TITRE:  DB      'Suite de Fibonacci (8080) :',13,10,'$'
+CRLF:   DB      13,10,'$'
+PUISS:  DW      10000,1000,100,10,1,0
+
+A1:     DS      2               ; variables (apres le code : pas d'octets
+B1:     DS      2               ; dans le .COM)
+CPT:    DS      1
+DIG:    DS      1
+ZERO:   DS      1
+
+        END     START

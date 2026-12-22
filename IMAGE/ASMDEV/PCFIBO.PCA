@@ -1,0 +1,36 @@
+; PCFIBO.PCA - Suite de Fibonacci en p-Code UCSD (assembleur ASMPCODE)
+;
+; Variables globales (mots) : 1 = a, 2 = b, 3 = compteur.
+; ASMPCODE n'a pas d'etiquettes : le saut de fin de boucle FJP prend
+; un deplacement en octets, compte depuis l'instruction suivante.
+; Assembler : ASMPCODE PCFIBO.PCA  -> PCFIBO.COD (p-Code brut)
+; E/S : CXP 0,13 entier, CXP 0,17 caractere, CXP 0,22 fin de ligne.
+
+        SLDC    0
+        SRO     1               ; a := 0
+        SLDC    1
+        SRO     2               ; b := 1
+        SLDC    20
+        SRO     3               ; n := 20
+; boucle (deplacement 0)
+        SLDO1                   ; a                         +1
+        CXP     0,13            ; WRITE(a)                  +4
+        SLDC    32
+        CXP     0,17            ; WRITE(' ')                +8
+        SLDO1
+        SLDO2
+        ADI                     ; a + b                     +11
+        SLDO2
+        SRO     1               ; a := b                    +14
+        SRO     2               ; b := a + b                +16
+        SLDO3
+        SLDC    1
+        SBI
+        SRO     3               ; n := n - 1                +21
+        SLDO3
+        SLDC    0
+        EQUI                    ; n = 0 ?                   +24
+        FJP     -26             ; non : retour a la boucle  +26
+        CXP     0,22            ; WRITELN
+        SLDC    0
+        CSP     4               ; EXIT(0)

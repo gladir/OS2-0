@@ -37,7 +37,7 @@ Uses Dos;
 
 Const
   SECT       = 2048;
-  MAX_FILES  = 2048;          { 128, puis 1024 (le CD en compte plus de 1000 depuis 2026) : au-dela, MAKEISO s'arrete }
+  MAX_FILES  = 4096;          { 128, puis 1024 (le CD en compte plus de 1000 depuis 2026), puis 2048 ; 4096 depuis les pieces de Cadre de Bloc (C:\CADBLOC) et les cartes de Cartographium (C:\CARTOGRA) : au-dela, MAKEISO s'arrete }
   MAX_DIRS   = 64;            { sous-repertoires de la racine }
 
 Type
