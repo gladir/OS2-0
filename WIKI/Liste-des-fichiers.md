@@ -799,6 +799,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>GAMENET.DLL : API cliente du Serveur de jeux pour les jeux (boîte « Jouer en ligne », connexion par mot de passe, clef ou en invité, salons, envoi et réception des paquets de jeu sans jamais bloquer la minuterie du jeu, résultats, classement, envoi des statistiques de GAMERS.DLL). Facultative : sans elle, les jeux se jouent seuls comme avant.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/GOPHSRV.PAS</b></td>
+			<td>Serveur Gopher (dossier Outils réseau du bureau) : Gopher (RFC 1436) sur TCP 70, menus par fichier gophermap à la manière de Gophernicus et de Bucktooth ou listes automatiques, textes (page 850 envoyée en UTF-8), binaires, liens Web (URL:), recherche plein texte de type 7, Gopher+ minimal ; sélecteurs confinés au dossier publié C:\GOPHER, créé avec un site d'exemple ; fenêtre de Presentation Manager à l'arbre (aperçu du menu comme dans le Client Gopher, dossiers publiés, éditeur de gophermap, connexions, statistiques, journal, paramètres) ; démarrage avec OS2-Zero par une ligne <code>RUN=</code> de CONFIG.SYS ; le serveur s'arrête quand on ferme l'application. Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
+		</tr>
+		<tr>
 			<td><b>DLL/W32GUI.PAS</b></td>
 			<td>W32GUI.DLL (nouveau) : les fonctions graphiques de Win32 (RegisterClassA, CreateWindowExA, GetDC, MoveToEx, LineTo, Rectangle, Ellipse, Arc, Pie, FloodFill, TextOutA, PeekMessageA...) dont a besoin le runtime d'OS2PC pour les unités <b>Graph</b>, <b>Graph3</b>, <b>MSGraph</b> et WinGraph : une fenêtre de Presentation Manager de 640 x 480 en 16 couleurs, dessinée dans une image en mémoire recopiée par GpiDrawBits, avec son clavier pour ReadKey. Voir <a href="Bibliothèques-du-système#bibliothèque-w32guidll">Bibliothèques du système</a>.</td>
 		</tr>

@@ -45,7 +45,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               BONJOUR.PAS, HELLO.PAS, IFCONFIG.EXE, IPCONFIG.EXE,
               PING.EXE, HOST.EXE, WGET.EXE, CURL.EXE, NET.EXE, SMB.IFS, OPENGL.DLL,
               GLTEST.EXE, FTPCLI.EXE, SSHCLI.EXE, MSTSC.EXE, GITCLI.EXE, SVNCLI.EXE, IRCCLI.EXE, NNTPCLI.EXE, GOPHERCL.EXE, TELEGRAM.EXE, TORRENT.EXE, TCPCFG.EXE,
-              GAMESRV.EXE, GAMENET.DLL,
+              GAMESRV.EXE, GAMENET.DLL, GOPHSRV.EXE,
               VIRTUAL.EXE, EMULPC.EXE,
               SQLDEV.EXE, SQLCMD.EXE, PF.EXE, VP.EXE, DEMARRE.WAV,
               CLOCHE.WAV,
@@ -3718,6 +3718,32 @@ Hockey (HOCKEY) se joue aussi en ligne a deux (treize jeux connus du
 serveur) ; l'hote simule le match et l'invite envoie ses commandes.
   OS2PC APPS\GAMESRV.PAS                    -> GAMESRV.EXE
   OS2PC DLL\GAMENET.PAS                     -> GAMENET.DLL
+
+Serveur Gopher (GOPHSRV.EXE, dossier Outils reseau)
+---------------------------------------------------
+Serveur Gopher (RFC 1436, TCP 70 ; source APPS\GOPHSRV.PAS) qui n'existe
+que tant que le programme est charge : le serveur est une tache de
+l'application, fermer la fenetre l'arrete. Options -> Demarrer avec
+OS2-Zero ajoute (ou enleve) la ligne RUN=C:\GOPHSRV.EXE /START /MIN dans
+CONFIG.SYS pour qu'il soit la au demarrage.
+Dossier publie : C:\GOPHER (D:\GOPHER sur le CD), cree au premier
+demarrage avec un site d'exemple (accueil, docs, fichiers, liens).
+Chaque dossier est un menu : fichier gophermap (ou GOPHMAP.TXT) a la
+maniere de Gophernicus et Bucktooth (ligne avec tabulations = lien
+Tnom<TAB>selecteur<TAB>hote<TAB>port, ligne sans tabulation = texte,
+# commentaire, * liste du dossier, . fin), sinon liste automatique.
+Types 0, 1, 7, 5, 9, g, I, s, d, h (URL:), i, 3 ; textes en page 850
+envoyes en UTF-8 ; recherche plein texte (type 7) dans les noms et les
+textes ; Gopher+ minimal (+, !, $). Selecteurs confines au dossier
+publie (.., lettre de lecteur, \ refuses) ; 32 connexions au plus.
+Fenetre : menus Fichier, Serveur, Site, Affichage, Options, Aide ;
+arbre : Serveur Gopher, Apercu (le menu comme dans le Client Gopher),
+Dossiers, Gophermap (editeur ; Bloc-notes), Connexions, Statistiques,
+Journal, Parametres (port, dossier, nom d'hote annonce...).
+Parametres : /START, /MIN, /PORT:n, /ROOT:dossier, /SAMPLE, /?.
+Fichiers : C:\GOPHSRV (ou D:\GOPHSRV) : GOPHSRV.CFG, GOPHSRV.LOG.
+Essai : curl gopher://adresse/ ou le Client Gopher (GOPHERCL.EXE).
+  OS2PC APPS\GOPHSRV.PAS                    -> GOPHSRV.EXE
 
 Outil de migration (MIGTOOLS.EXE, dossier Systeme OS2-Zero)
 -------------------------------------------------------

@@ -13,7 +13,7 @@ Les programmes d'OS2-Zero sont rangés dans les dossiers du bureau (Workplace Sh
 | [Technologie](Programmes-Technologie) | Soufflerie, VCCTL, CHAIRGUN, COMSOL, OpenVSP, CEMGEMS |
 | [Developer Kit](Programmes-Developer-Kit) | Pascal Developer, Web Developer, SQL Developer, PascalFlow, Visual Pascal, Debugger, GW-BASIC, Zero QBasic, Pascal/4, Zero C#, SolderRun-BPM, Test de charge |
 | [Outils réseau](Programmes-Outils-réseau) | Clients FTP, SSH, Bureau à distance, GitHub, SVN, IRC, Usenet, Gopher, Telegram ; Configuration TCP/IP |
-| [Serveurs](Serveurs) | Serveur Web, Serveur Bureau à distance, Serveur SSH, Serveur de jeux, UniPascal |
+| [Serveurs](Serveurs) | Serveur Web, Serveur Bureau à distance, Serveur SSH, Serveur de jeux, Serveur Gopher, UniPascal |
 | [Outils IA](Programmes-Outils-IA) | Python 3, Résumé automatique, Agent conversationnel |
 
 Les commandes en ligne (CMD.EXE et les programmes `.EXE` sans fenêtre) sont dans [Commandes](Commandes).

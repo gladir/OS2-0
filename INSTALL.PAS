@@ -8821,7 +8821,9 @@ Begin
           { Messagerie Telegram (MTProto 2.0) et Configuration TCP/IP }
           (U = 'TELEGRAM.EXE') Or (U = 'TCPCFG.EXE') Or
           { Serveur de jeux (GNP/1) et GAMENET.DLL, son client pour les jeux en ligne }
-          (U = 'GAMESRV.EXE') Or (U = 'GAMENET.DLL') Then
+          (U = 'GAMESRV.EXE') Or (U = 'GAMENET.DLL') Or
+          { Serveur Gopher (RFC 1436, port 70 ; APPS/GOPHSRV.PAS) }
+          (U = 'GOPHSRV.EXE') Then
     Wanted := OptNet <> 0
   Else If (U = 'DEVMGR.EXE') Or (U = 'TASKMGR.EXE') Or (U = 'BROWSER.EXE') Or (U = 'VIRTUAL.EXE') Or (U = 'NC.EXE') Or
           { dossier Systeme OS2-Zero : Emulateur PC (processeur 8086/80386 emule) }
