@@ -44,7 +44,21 @@
   presse-papiers (copier l'ecran, coller du texte), SHELL dans une
   fenetre OS/2, LPRINT et LLIST dans le fichier GWBASIC.PRN.
 
-  Parametres : [fichier[.BAS]]   (le programme est charge et execute) *)
+  Plein ecran : lance depuis la ligne de commande d'une session OS/2 plein
+  ecran (CMD.EXE), GW-BASIC reste dans cette session, sans fenetre ni
+  menus de PM, comme le GW-BASIC du DOS : l'ecran texte de 80 x 25 est
+  ecrit dans le vrai mode texte (VioWrtCellStr, curseur materiel,
+  attribut de clignotement), SCREEN 1, 2, 7, 8, 9 et WIDTH 40 passent en
+  VGA 640 x 480 x 16 (VioSetMode ; l'image de 640 x 400 est centree et
+  recopiee par plans, seules les rangees changees), clavier par KbdCharIn
+  (Ctrl+Break : KrnKbdCtl 11), SHELL execute CMD.EXE dans la meme session
+  et attend sa fin, SYSTEM rend la main a CMD.EXE. Le choix se fait au
+  demarrage (FsDetect) : session de l'appelant au premier plan et
+  differente de celle de Presentation Manager. Lance depuis le bureau
+  (dossier Developer Kit) ou depuis une fenetre OS/2, GW-BASIC garde sa
+  fenetre de PM et ses menus. /PM force la fenetre de PM.
+
+  Parametres : [fichier[.BAS]] [/PM]   (le programme est charge et execute) *)
 
 {$R-,B-,V-,S-,I-}
 
@@ -404,6 +418,14 @@ Function WinInitShield(Hab,Hmq:LongInt):LongInt;External 'PMVIOP' Name 'WININITS
 Function WinCreateConsole(Own,PTitle,Fl,PH:LongInt):LongInt;External 'PMVIOP' Name 'WINCREATECONSOLE';
 Function MdmPlay(PData,Bytes,Rate,Bits,Ch:LongInt):LongInt;External 'MDM' Name 'MDMPLAY';
 Function MdmStop:LongInt;External 'MDM' Name 'MDMSTOP';
+Function VioWrtCellStr(PCells,Cb,Row,Col,H:LongInt):LongInt;External 'VIOCALLS' Name 'VioWrtCellStr';
+Function VioReadCellStr(PBuf,PCb,Row,Col,H:LongInt):LongInt;External 'VIOCALLS' Name 'VioReadCellStr';
+Function VioSetCurPos(Row,Col,H:LongInt):LongInt;External 'VIOCALLS' Name 'VioSetCurPos';
+Function VioGetCurPos(PRow,PCol,H:LongInt):LongInt;External 'VIOCALLS' Name 'VioGetCurPos';
+Function VioSetCurType(P,H:LongInt):LongInt;External 'VIOCALLS' Name 'VioSetCurType';
+Function VioSetMode(P,H:LongInt):LongInt;External 'VIOCALLS' Name 'VioSetMode';
+Function KbdCharIn(P,Wait,H:LongInt):LongInt;External 'KBDCALLS' Name 'KbdCharIn';
+Function KKbdCtl(Op,V:LongInt):LongInt;External 'DOSCALLS' Name 'KrnKbdCtl';
 
 Var
  OsHab,OsHmq,OsFrame,OsClient,OsMenu,Dummy:LongInt;
@@ -441,6 +463,13 @@ Var
  SndOk:LongInt;                            { 0 inconnu, 1 carte son, 2 haut-parleur }
  LstOpen,ShieldOk:Boolean;
  Lst:Text;                                 { imprimante (LPRINT, LLIST) : GWBASIC.PRN }
+ { plein ecran (session texte de CMD.EXE, sans PM) }
+ FsOn,FsMine,FsGfx,FsShadOk,FsPalReq,FsCurWant,FsCurShown:Boolean;
+ FsEp,FsMask,FsCx,FsCy:LongInt;
+ FsShCh,FsShAt:Array[0..TxRows-1,0..79]of Byte;   { ce qui est a l'ecran }
+ FsTab:Array[0..255]of LongInt;
+ FsShad:Array[0..3,0..9599]of LongInt;
+ FsPl:Array[0..3,0..19]of LongInt;
 
 { --- utilitaires --- }
 
@@ -556,6 +585,7 @@ Begin
  A:=LongInt(@Bmi)+16+I*4;
  WrB(A,B);WrB(A+1,G);WrB(A+2,R);WrB(A+3,0);
  GTouch(0,0,FbW-1,FbH-1);
+ FsPalReq:=True;
 End;
 
 Procedure DefaultPal;
@@ -992,6 +1022,220 @@ Begin
  Dummy:=GpiDrawBits(Hps,LongInt(@Fb),LongInt(@Bmi),4,LongInt(@P),$CC,0);
 End;
 
+
+{ ====================================================================== }
+{ OS2-Zero : PLEIN ECRAN (lance depuis CMD.EXE d'une session plein ecran) }
+{ ====================================================================== }
+{ Pas de fenetre de PM : l'ecran texte (TxCh, TxAt) va au mode texte de  }
+{ la session par VioWrtCellStr (une rangee n'est reecrite que si elle a  }
+{ change : copie FsShCh/FsShAt) ; en graphique (SCREEN 1 a 9) ou en 40   }
+{ colonnes, l'image Fb est montree en VGA 640 x 480 x 16 (mode 12h par    }
+{ VioSetMode, 40 lignes noires en haut et en bas), ecrite par plans de   }
+{ 32 bits compares a une copie (methode d'OS9.PAS /L2 /PLEIN). Apres une  }
+{ bascule de session (Alt+Echap, Ctrl+Echap), le compteur KrnSesCtl 2    }
+{ change : le mode est remis et tout est redessine.                       }
+
+Procedure FsOutB(P,V:LongInt);
+Begin
+ asm
+  mov edx,P
+  mov eax,V
+  out dx,al
+ end;
+End;
+
+Procedure FsPokeL(A,V:LongInt);
+Type PL=^LongInt;
+Var Q:PL;
+Begin
+ Q:=Pointer(A);
+ Q^:=V;
+End;
+
+{ lance depuis une session plein ecran (et non depuis le bureau, ni
+  depuis une fenetre OS/2, dont la session n'est jamais au premier plan) }
+Function FsDetect:Boolean;
+Var I:Integer;S:String;
+Begin
+ FsDetect:=False;
+ For I:=1 to ParamCount do Begin
+  S:=ParamStr(I);
+  If(S='/PM')or(S='/pm')Then Exit;
+ End;
+ If(KSes(9,0,0)=1)and(KSes(1,0,0)<>KSes(10,0,0))Then FsDetect:=True;
+End;
+
+Procedure FsInitTab;
+Var C:LongInt;
+Begin
+ For C:=0 to 255 do Begin
+  FsTab[C]:=0;
+  If(C And 1)<>0 Then FsTab[C]:=FsTab[C]Or $00000001;
+  If(C And 2)<>0 Then FsTab[C]:=FsTab[C]Or $00000100;
+  If(C And 4)<>0 Then FsTab[C]:=FsTab[C]Or $00010000;
+  If(C And 8)<>0 Then FsTab[C]:=FsTab[C]Or $01000000;
+ End;
+End;
+
+{ les 16 entrees de la palette (Bmi) dans le DAC du mode 12h }
+Procedure FsPalette;
+Const AttrMap:Array[0..15]of Byte=(0,1,2,3,4,5,$14,7,$38,$39,$3A,$3B,$3C,$3D,$3E,$3F);
+Var I,A:LongInt;
+Begin
+ For I:=0 to 15 do Begin
+  A:=LongInt(@Bmi)+16+I*4;
+  FsOutB($3C8,AttrMap[I]);
+  FsOutB($3C9,RdB(A+2)Shr 2);
+  FsOutB($3C9,RdB(A+1)Shr 2);
+  FsOutB($3C9,RdB(A)Shr 2);
+ End;
+End;
+
+{ mode texte de 80 x 25 (police et palette rechargees) ou VGA 12h }
+Procedure FsSetMode(Gfx:Boolean);
+Var M:Array[0..5]of Word;
+Begin
+ FillChar(M,SizeOf(M),0);
+ M[0]:=12;
+ If(Gfx)Then Begin
+  M[1]:=3+(4 Shl 8);       { fbType : couleur, graphique ; 4 bits par pel }
+  M[2]:=80;M[3]:=30;M[4]:=640;M[5]:=480;
+  Dummy:=KSes(8,1,0);
+  Dummy:=VioSetMode(LongInt(@M),0);
+  FsShadOk:=False;
+  FsMask:=-1;
+  FsPalette;
+  FsPalReq:=False;
+  GTouch(0,0,FbW-1,FbH-1);
+ End
+  Else
+ Begin
+  M[1]:=1;                 { texte couleur, 80 x 25 }
+  M[2]:=80;M[3]:=25;
+  Dummy:=VioSetMode(LongInt(@M),0);
+  Dummy:=KSes(8,0,0);
+  FillChar(FsShCh,SizeOf(FsShCh),0);
+  FillChar(FsShAt,SizeOf(FsShAt),$FF);
+  FsCx:=-1;FsCy:=-1;FsCurShown:=Not FsCurWant;
+ End;
+End;
+
+{ rangees R1 a R2 de l'image (de haut en bas) vers l'ecran, ligne 40 + R }
+Procedure FsFlush(R1,R2:LongInt);
+Var R,Y,A,S,X,D,G,K,P,Acc,W:LongInt;Dif:Boolean;
+Begin
+ If R1<0 Then R1:=0;
+ If R2>FbH-1 Then R2:=FbH-1;
+ FsOutB($3CE,5);FsOutB($3CF,0);
+ FsOutB($3CE,1);FsOutB($3CF,0);
+ FsOutB($3CE,3);FsOutB($3CF,0);
+ FsOutB($3CE,8);FsOutB($3CF,$FF);
+ For R:=R1 to R2 do Begin
+  Y:=40+R;
+  S:=(FbH-1-R)*FbW;
+  For D:=0 to 19 do Begin
+   For P:=0 to 3 do FsPl[P,D]:=0;
+   For G:=0 to 3 do Begin
+    Acc:=0;
+    X:=S+D*32+G*8;
+    For K:=0 to 7 do Acc:=(Acc Shl 1)Or FsTab[Fb[X+K]];
+    For P:=0 to 3 do
+     FsPl[P,D]:=FsPl[P,D]Or(((Acc Shr(P*8))And $FF)Shl(G*8));
+   End;
+  End;
+  A:=$A0000+Y*80;
+  W:=Y*20;
+  For P:=0 to 3 do
+   For D:=0 to 19 do Begin
+    If Not(FsShadOk)Then Dif:=True Else Dif:=FsShad[P,W+D]<>FsPl[P,D];
+    If(Dif)Then Begin
+     If FsMask<>P Then Begin
+      FsOutB($3C4,2);FsOutB($3C5,1 Shl P);
+      FsMask:=P;
+     End;
+     FsPokeL(A+D*4,FsPl[P,D]);
+     FsShad[P,W+D]:=FsPl[P,D];
+    End;
+   End;
+ End;
+ If(R1=0)and(R2=FbH-1)Then FsShadOk:=True;
+End;
+
+{ curseur materiel du mode texte : souligne pendant l'attente d'une
+  touche, cache pendant l'execution }
+Procedure FsCursor;
+Var T:Array[0..3]of Word;X:LongInt;
+Begin
+ If(FsCurWant<>FsCurShown)Then Begin
+  T[0]:=14;T[1]:=15;T[2]:=1;
+  If(FsCurWant)Then T[3]:=0 Else T[3]:=$FFFF;
+  Dummy:=VioSetCurType(LongInt(@T),0);
+  FsCurShown:=FsCurWant;
+ End;
+ X:=TxX;
+ If X>79 Then X:=79;
+ If(X<>FsCx)or(TxY<>FsCy)Then Begin
+  Dummy:=VioSetCurPos(TxY,X,0);
+  FsCx:=X;FsCy:=TxY;
+ End;
+End;
+
+Procedure FsFlushScreen;
+Var Want,Same:Boolean;E,R,C:LongInt;Cells:Array[0..159]of Byte;
+Begin
+ If KSes(9,0,0)<>1 Then Begin
+  FsMine:=False;
+  Exit;
+ End;
+ Want:=(GxGraph)or(TxCols<>80);
+ E:=KSes(2,0,0);
+ If Not(FsMine)or(E<>FsEp)or(Want<>FsGfx)Then Begin
+  { retour dans la session, ou changement de mode }
+  If(Want)or(FsGfx)Then FsSetMode(Want)
+   Else
+  Begin
+   FillChar(FsShAt,SizeOf(FsShAt),$FF);
+   FsCx:=-1;FsCy:=-1;FsCurShown:=Not FsCurWant;
+  End;
+  FsMine:=True;FsGfx:=Want;FsEp:=E;
+ End;
+ If(FsGfx)Then Begin
+  If(FsPalReq)Then Begin
+   FsPalette;
+   FsPalReq:=False;
+  End;
+  If DirtyX1>=0 Then FsFlush(DirtyY1,DirtyY2);
+  DirtyX1:=-1;
+  Exit;
+ End;
+ DirtyX1:=-1;
+ For R:=0 to TxRows-1 do Begin
+  Same:=True;
+  For C:=0 to 79 do
+   If(TxCh[R,C]<>FsShCh[R,C])or(TxAt[R,C]<>FsShAt[R,C])Then Same:=False;
+  If Not(Same)Then Begin
+   For C:=0 to 79 do Begin
+    Cells[C*2]:=TxCh[R,C];
+    Cells[C*2+1]:=TxAt[R,C];
+   End;
+   Dummy:=VioWrtCellStr(LongInt(@Cells),160,R,0,0);
+   Move(TxCh[R],FsShCh[R],80);
+   Move(TxAt[R],FsShAt[R],80);
+  End;
+ End;
+ FsCursor;
+End;
+
+{ texte d'aide (/? et --version) sur la console : #13 = fin de ligne }
+Procedure FsText(S:String);
+Var I:Integer;
+Begin
+ For I:=1 to Length(S)do
+  If S[I]=#13 Then WriteLn
+              Else Write(S[I]);
+ WriteLn;
+End;
+
 { envoyer a l'ecran ce qui a change depuis le dernier appel ; rien n'est
   montre hors de WM_PAINT quand un menu est ouvert ou que la fenetre
   n'est pas active (PM ne decoupe pas le dessin par les fenetres qui la
@@ -999,6 +1243,10 @@ End;
 Procedure FlushScreen;
 Var Hps,Cap:LongInt;
 Begin
+ If(FsOn)Then Begin
+  FsFlushScreen;
+  Exit;
+ End;
  If OsClient=0 Then Exit;
  Cap:=WinQueryCapture(HWND_DESKTOP);
  If(MenuUp<>0)and(Cap=0)Then Begin
@@ -1164,7 +1412,39 @@ End;
 
 Procedure PmCommands;Forward;
 
+{ plein ecran : touches de KbdCharIn (sans attente) -> codes du BIOS ;
+  Ctrl+Break (Ctrl+Pause), que KBDCALLS ne rend pas, est lu dans
+  l'indicateur du noyau (KrnKbdCtl 11) et donne Ctrl+C }
+Procedure FsPoll;
+Var Ki:Array[0..15]of Byte;Ch,Sc:LongInt;Got3:Boolean;
+Begin
+ Got3:=False;
+ Repeat
+  FillChar(Ki,SizeOf(Ki),0);
+  Dummy:=KbdCharIn(LongInt(@Ki),1,0);
+  If(Ki[2]And $40)<>0 Then Begin
+   Ch:=Ki[0];Sc:=Ki[1];
+   If((Ch=0)or((Ch=$E0)and(Sc>=$47)and(Sc<=$53)))and(Sc<>0)Then Begin
+    If Sc<>$46 Then KeyPush(256+Sc);
+   End
+    Else
+   If Ch<>0 Then Begin
+    If Ch=3 Then Got3:=True;
+    KeyPush(Ch);
+   End;
+  End;
+ Until(Ki[2]And $40)=0;
+ If(Got3)Then Dummy:=KKbdCtl(11,1)
+  Else
+ If KKbdCtl(11,0)<>0 Then KeyPush(3);
+End;
+
 Procedure PumpMessages;Begin
+ If(FsOn)Then Begin
+  FsPoll;
+  LastPump:=MsNow;
+  Exit;
+ End;
  While WinPeekMsg(OsHab,LongInt(@Qmsg),0,0,0,PM_REMOVE)<>0 do Begin
   If Qmsg[1]=WM_QUIT Then CmdPush(CM_EXIT)
                      Else Dummy:=WinDispatchMsg(OsHab,LongInt(@Qmsg));
@@ -1202,6 +1482,7 @@ Begin
  End;
  CurOn:=0;
  T0:=MsNow-1000;
+ FsCurWant:=True;
  While KeyH=KeyT do Begin
   T:=MsNow;
   If(T-T0>=300)or(T<T0)Then Begin
@@ -1213,6 +1494,7 @@ Begin
   If KeyH=KeyT Then Dummy:=DosSleep(20);
  End;
  If CurOn<>0 Then ToggleCursor;
+ FsCurWant:=False;
  K:=KeyQ[KeyH];
  KeyH:=(KeyH+1)And 255;
  If K>=256 Then Begin
@@ -6587,6 +6869,66 @@ Begin
  If E<>0 Then Err(IOErr(E));
 End;
 
+{ plein ecran : SHELL execute CMD.EXE dans la session de GW-BASIC et en
+  attend la fin (comme sous le DOS) ; l'ecran laisse par la commande est
+  relu (VioReadCellStr) et GW-BASIC continue dessous }
+Procedure FsShell(Cmd,C:String);
+Var Rc,K,R,Cb:LongInt;
+ Res:Array[0..1]of LongInt;
+ Fail:Array[0..63]of Byte;
+ Arg:Array[0..523]of Byte;
+ Cells:Array[0..159]of Byte;
+ Row,Col:Word;
+Begin
+ FlushScreen;
+ If(FsGfx)Then Begin
+  FsSetMode(False);
+  FsGfx:=False;
+ End;
+ FsCurWant:=True;
+ FsCursor;
+ FillChar(Arg,SizeOf(Arg),0);
+ For K:=1 to Length(Cmd)do Arg[K-1]:=Ord(Cmd[K]);
+ If C<>''Then Begin
+  C:='/C '+C;
+  For K:=1 to Length(C)do Arg[Length(Cmd)+K]:=Ord(C[K]);
+ End;
+ Res[0]:=0;Res[1]:=0;
+ Rc:=DosExecPgm(LongInt(@Fail),64,0,LongInt(@Arg),0,LongInt(@Res),OsZ2(Cmd));
+ Dummy:=KKbdCtl(11,1);
+ FsCurWant:=False;
+ If Rc<>0 Then Begin
+  FsMine:=False;
+  Err(53);
+  Exit;
+ End;
+ If(InGraph)or(TxCols<>80)Then Begin
+  FsMine:=False;
+  Exit;
+ End;
+ { l'ecran de la commande devient celui de GW-BASIC }
+ For R:=0 to TxRows-1 do Begin
+  Cb:=160;
+  FillChar(Cells,SizeOf(Cells),0);
+  Dummy:=VioReadCellStr(LongInt(@Cells),LongInt(@Cb),R,0,0);
+  For K:=0 to 79 do Begin
+   TxCh[R,K]:=Cells[K*2];
+   TxAt[R,K]:=Cells[K*2+1];
+  End;
+  Move(TxCh[R],FsShCh[R],80);
+  Move(TxAt[R],FsShAt[R],80);
+ End;
+ RedrawText;
+ Row:=0;Col:=0;
+ Dummy:=VioGetCurPos(LongInt(@Row),LongInt(@Col),0);
+ TxX:=WinX1-1;
+ If Row>WinY2-1 Then Row:=WinY2-1;
+ If Row<WinY1-1 Then Row:=WinY1-1;
+ TxY:=Row;
+ If Col>WinX1-1 Then CrtLF;
+ FsCx:=-1;
+End;
+
 Procedure DoShell;
 Var
  C,Cmd,Args:String;
@@ -6611,6 +6953,10 @@ Begin
  FillChar(Arg,SizeOf(Arg),0);
  For K:=1 to Length(Cmd)do Arg[K-1]:=Ord(Cmd[K]);
  For K:=1 to Length(Args)do Arg[Length(Cmd)+K]:=Ord(Args[K]);
+ If(FsOn)Then Begin
+  FsShell(Cmd,C);
+  Exit;
+ End;
  Ses:=KSes(4,OsZ('GW-BASIC - SHELL'),0);
  If Ses<0 Then Begin
   Err(67);
@@ -8118,17 +8464,33 @@ Var
  Ok0:Boolean;
 
 BEGIN
+ FsOn:=FsDetect;
+ FsMine:=False;FsGfx:=False;FsPalReq:=False;FsCurWant:=False;FsCurShown:=True;
+ OsFrame:=0;OsClient:=0;
+ If(FsOn)Then Begin
+  FsInitTab;
+  Dummy:=KKbdCtl(11,1);
+ End
+  Else
  OpenWindow;
  InitBmi;
  LoadFont;
  TextMode(C80);
  KeyH:=0;KeyT:=0;PendScan:=-1;CmdH:=0;CmdT:=0;
  If(ParamStr(1)='/?')or(ParamStr(1)='--help')or(ParamStr(1)='-h')Then Begin
+  If(FsOn)Then Begin
+   FsText(MsgHelp1+#13#13+MsgSyntax+#13#13+MsgHelp2);
+   Halt;
+  End;
   Dummy:=PmBox('GW-BASIC',MsgHelp1+#13#13+MsgSyntax+#13#13+MsgHelp2,MB_OK Or MB_INFORMATION);
   Dummy:=WinDestroyWindow(OsFrame);
   Halt;
  End;
  If ParamStr(1)='--version'Then Begin
+  If(FsOn)Then Begin
+   FsText('GWBASIC '+Version+MsgClone+#13'Licence MIT'#13#13+MsgAuthor);
+   Halt;
+  End;
   Dummy:=PmBox('GW-BASIC','GWBASIC '+Version+MsgClone+#13'Licence MIT'#13#13+MsgAuthor,
                MB_OK Or MB_INFORMATION);
   Dummy:=WinDestroyWindow(OsFrame);
@@ -8180,7 +8542,8 @@ BEGIN
  ProgDirty:=False;
  HomeMessage;
  FlushScreen;
- For I0:=1 to ParamCount do FileName:=ParamStr(I0);
+ For I0:=1 to ParamCount do
+  If(ParamStr(I0)<>'/PM')and(ParamStr(I0)<>'/pm')Then FileName:=ParamStr(I0);
   { OS2-Zero : lance sans programme, GW-BASIC se place dans C:\GWBASIC,
     ou sont ranges les exemples (LOAD"TABLE", FILES, RUN"DEMOEGA") }
  If FileName=''Then Begin
@@ -8234,5 +8597,25 @@ BEGIN
  End;
  CloseAll;
  If(LstOpen)Then Close(Lst);
+ If(FsOn)Then Begin
+  { retour a CMD.EXE : mode texte, curseur visible sous la derniere ligne }
+  FlushScreen;
+  If(FsGfx)Then FsSetMode(False)
+   Else
+  Begin
+   { la ligne des touches de fonction (KEY ON) n'appartient pas a CMD.EXE }
+   For I0:=0 to 79 do Begin
+    TxtBuf[I0*2]:=32;
+    TxtBuf[I0*2+1]:=7;
+   End;
+   Dummy:=VioWrtCellStr(LongInt(@TxtBuf),160,TxRows-1,0,0);
+   If TxY>=TxRows-1 Then TxY:=TxRows-2;
+   FsCx:=-1;
+  End;
+  FsCurWant:=True;
+  FsCursor;
+  If FsGfx Then Dummy:=VioSetCurPos(0,0,0);
+ End
+  Else
  Dummy:=WinDestroyWindow(OsFrame);
 END.

@@ -534,6 +534,28 @@ Porter GW-BASIC a montré un défaut d'OS2PC : dans un <code>With</code>, un cha
 
 <b>Corrigé</b> : <code>SHELL "commande"</code> ouvre une fenêtre OS/2 qui attend maintenant une touche à la fin (<code>CMD /C commande &amp; PAUSE</code>) ; avant, « /C PAUSE » était passé à la commande comme paramètre et la fenêtre se fermait aussitôt. Même correction dans Zero QBasic. Voir <a href="Commandes#commandes-enchaînées-de-cmdexe----et--nouveau">Commandes enchaînées de CMD.EXE</a>.
 
+<b>Nouveau (plein écran).</b> Tapé à l'invite d'une session OS/2 <b>plein écran</b> (<code>gwbasic</code> ou <code>gwbasic PROG.BAS</code>), GW-BASIC reste maintenant dans cette session, comme le GW-BASIC du DOS : pas de fenêtre de Presentation Manager ni de menus OS/2. Avant, il ouvrait sa fenêtre sur le bureau, qui passait au premier plan. Lancé depuis le dossier Developer Kit, ou depuis une fenêtre OS/2 du bureau, il garde sa fenêtre et ses menus ; <code>gwbasic /PM</code> force la fenêtre. Au démarrage, GW-BASIC regarde si la session qui le lance est au premier plan et n'est pas celle de Presentation Manager (<code>KrnSesCtl</code> 1, 9 et 10). Dans ce cas, il n'appelle pas <code>WinInitialize</code>, qui l'aurait fait passer dans la session de PM. En plein écran :
+<ul>
+	<li><b>Texte</b> : le vrai mode texte de 80 × 25 de la session (<code>VioWrtCellStr</code>, seules les lignes changées sont réécrites), avec les 16 couleurs, le clignotement de <code>COLOR</code> et le curseur matériel : souligné quand GW-BASIC attend une touche, caché quand un programme s'exécute.</li>
+	<li><b>Graphiques</b> : <code>SCREEN 1, 2, 7, 8, 9</code> et <code>WIDTH 40</code> passent en VGA 640 × 480 en 16 couleurs (<code>VioSetMode</code>). L'image de 640 × 400 est centrée et écrite par plans de 32 bits ; seuls les mots qui ont changé sont envoyés. <code>PALETTE</code> va au DAC. <code>SCREEN 0</code> revient au mode texte. Après Alt+Échap ou Ctrl+Échap, le mode est remis et l'écran redessiné au retour dans la session.</li>
+	<li><b>Clavier</b> : <code>KbdCharIn</code>, qui gère les touches de fonction, les flèches, Alt + lettre et la disposition du clavier. <b>Ctrl+Break</b> (Ctrl+Pause) et Ctrl+C interrompent un programme (« Interrompu à la ligne n »). KBDCALLS ne rend pas Ctrl+Break : GW-BASIC lit l'indicateur que le noyau tient pour la session (<code>KrnKbdCtl 11</code>, voir <a href="Commandes#cmdexe-en-plein-écran--défilement-scintillement-et-ctrlc-corrigé">CMD.EXE</a>).</li>
+	<li><b>SHELL</b> : la commande (<code>SHELL "DIR"</code>) ou CMD.EXE (<code>SHELL</code> seul, retour par EXIT) s'exécute dans la même session, et GW-BASIC attend qu'elle se termine, comme sous le DOS. Ce que la commande a écrit reste à l'écran (relu par <code>VioReadCellStr</code>), et l'invite Ok suit dessous.</li>
+	<li><b>SYSTEM</b> rend la main à CMD.EXE dans la même session : l'écran reste tel quel, sauf la ligne des touches de fonction, qui est effacée, et l'invite <code>[C:\]</code> revient sous la dernière ligne. <code>gwbasic /?</code> affiche l'aide sur la console.</li>
+</ul>
+
+Essais dans QEMU, depuis une session plein écran :
+<ul>
+	<li>Un programme <code>FOR</code> / <code>COLOR</code> / <code>PRINT</code> affiche ses lignes en couleurs et défile en mode texte.</li>
+	<li>Une boucle sans fin (<code>10 PRINT "BOUCLE";: GOTO 10</code>) s'arrête par Ctrl+Pause.</li>
+	<li><code>SCREEN 9</code> avec <code>CIRCLE</code> et <code>LINE ... BF</code> s'affiche en VGA, puis <code>SCREEN 0</code> revient au texte.</li>
+	<li><code>SHELL "VER"</code> laisse sa sortie à l'écran, puis <code>SYSTEM</code> rend la main à CMD.EXE, où <code>VER</code> répond normalement.</li>
+	<li><code>gwbasic /PM</code>, tapé dans la même session, ouvre toujours la fenêtre de PM avec ses menus. Le lancement depuis l'icône du dossier Developer Kit suit ce même chemin : le programme y est déjà dans la session de PM. Il n'a pas été refait dans cet essai.</li>
+</ul>
+
+<img width="640" height="480" alt="GW-BASIC en plein écran : programme en couleurs dans le mode texte de la session" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GWBASIC_PLEIN.png" />
+<img width="640" height="480" alt="GW-BASIC en plein écran : SCREEN 9 en VGA 640 x 480" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GWBASIC_PLEIN9.png" />
+<img width="640" height="480" alt="GW-BASIC en plein écran : SCREEN 0, SHELL &quot;VER&quot; dans la même session" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GWBASIC_SHELL.png" />
+
 ## Macro Assembler (MASM.PAS)
 
 

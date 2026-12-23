@@ -488,7 +488,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/GWBASIC.PAS</b></td>
-			<td>GW-BASIC (dossier Developer Kit du bureau) : interpréteur GW-BASIC porté du dépôt GWBASIC-0 sur Presentation Manager : écran texte de 80 ou 40 colonnes et graphiques SCREEN 1, 2, 7, 8 et 9 dans une image en mémoire, menus d'OS/2 (Fichier, Édition, Programme, Options, Aide), boîtes Ouvrir et Enregistrer, SOUND et PLAY par MDM.DLL, SHELL dans une session OS/2 ; programmes d'exemple dans C:\GWBASIC.</td>
+			<td>GW-BASIC (dossier Developer Kit du bureau) : interpréteur GW-BASIC porté du dépôt GWBASIC-0 sur Presentation Manager : écran texte de 80 ou 40 colonnes et graphiques SCREEN 1, 2, 7, 8 et 9 dans une image en mémoire, menus d'OS/2 (Fichier, Édition, Programme, Options, Aide), boîtes Ouvrir et Enregistrer, SOUND et PLAY par MDM.DLL, SHELL dans une session OS/2 ; programmes d'exemple dans C:\GWBASIC.<br><b>Nouveau</b> : lancé depuis une session OS/2 plein écran, il reste dans cette session (mode texte 80 × 25, graphiques en VGA, SHELL dans la même session) ; <code>/PM</code> force la fenêtre.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/QBASIC.PAS</b></td>

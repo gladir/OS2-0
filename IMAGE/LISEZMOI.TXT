@@ -5577,6 +5577,17 @@ GWBASIC fichier.BAS (execute le programme).
     fichier) : TABLE.BAS, DEVINE.BAS, FONCTION.BAS, DEMOEGA.BAS,
     SPIRALE.BAS, MUSIQUE.BAS.
 
+GW-BASIC en plein ecran (nouveau)
+---------------------------------
+Tape a l'invite d'une session OS/2 plein ecran (gwbasic [PROG.BAS]),
+GW-BASIC reste dans cette session, sans fenetre ni menus de PM : texte
+dans le vrai mode texte 80 x 25 (couleurs, clignotement, curseur),
+SCREEN 1, 2, 7, 8, 9 et WIDTH 40 en VGA 640 x 480 x 16, Ctrl+Break ou
+Ctrl+C arrete un programme, SHELL execute la commande dans la meme
+session et attend sa fin, SYSTEM rend la main a CMD.EXE. Lance depuis le
+dossier Developer Kit ou une fenetre OS/2, il garde sa fenetre de PM et
+ses menus ; gwbasic /PM force la fenetre.
+
 Macro Assembler (MASM.EXE, commande de CMD.EXE)
 -----------------------------------------------
 Macro assembleur 8086 compatible MASM 5.x, porte de MASM.PAS du depot
