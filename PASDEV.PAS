@@ -20,8 +20,8 @@ Program PASDEV;
   fichier : ses messages s'affichent dans la fenetre Messages (double
   clic ou Entree : la ligne en cause).
 
-  Menus : Fichier (Nouveau, Ouvrir, Enregistrer, Enregistrer sous,
-  Enregistrer tout, Fermer, Quitter), Edition (Couper, Copier, Coller,
+  Menus : Fichier (Nouveau, Ouvrir, Exemples, Enregistrer, Enregistrer
+  sous, Enregistrer tout, Fermer, Quitter), Edition (Couper, Copier, Coller,
   Effacer, Tout selectionner), Recherche (Rechercher, Occurrence suivante,
   Aller a la ligne, Ouvrir le fichier au curseur), Executer (Executer,
   Pas a pas, Tracer, Aller au curseur, Jusqu'au retour, Repertoire
@@ -30,7 +30,8 @@ Program PASDEV;
   principal, Information, Messages du compilateur, Destination : OS/2
   Presentation Manager par defaut, ou OS/2 Console), Fenetre (Mosaique,
   Cascade, Suivante, Messages, Fermer tout, liste des fenetres), Aide
-  (Index, Sommaire, Aide sur le mot, Mots reserves, Touches, A propos).
+  (Index, Sommaire, Aide sur le mot, Mots reserves, Exemples de
+  programmes, Touches, A propos).
   Barre d'etat : ligne et colonne du curseur,
   Insertion ou Refrappe, fichier modifie, destination de la compilation.
   Menu contextuel de l'editeur (bouton 2 de la souris ou Maj+F10) :
@@ -83,6 +84,23 @@ Program PASDEV;
   la ligne, Ctrl+Entree ouvrir le fichier au curseur, Ctrl+fleches mot
   par mot, Ctrl+Origine/Fin debut/fin du fichier.
 
+  Exemples : 55 programmes Pascal (IMAGE/PASCAL du depot), copies sur le
+  CD-ROM et sur le disque dur dans C:\PASCAL, pour se familiariser avec
+  OS2PC : du premier WriteLn aux pointeurs, fichiers, tris, unites Dos,
+  Crt, Strings, SANE et Graph, et programmes Presentation Manager et
+  DOSCALLS. Fichier, Exemples (ou Aide, Exemples de programmes) les
+  liste, tries par nom, avec la premiere ligne du commentaire de tete de
+  chacun (SampleDesc) ; Entree, double clic ou Ouvrir ouvre l'exemple.
+  Lance sans fichier, Pascal Developer se place dans C:\PASCAL (sinon
+  D:\PASCAL, ou PASCAL a cote de PASDEV.EXE) : la boite Ouvrir y part,
+  et elle y revient tant qu'aucun fichier nomme n'est ouvert ; ailleurs,
+  sa liste commence par <Exemples : C:\PASCAL\>. Un document sans nom,
+  vide et non modifie (NONAME1.PAS) cede la place au fichier ouvert.
+  Le programme compile d'un exemple s'ecrit a cote du source (essais :
+  C:\PASCAL\07BOUCLE.EXE) ; si ce repertoire refuse l'ecriture, lui et
+  PASDEV.ERR vont dans le repertoire de travail inscriptible (D:, sinon
+  C:), comme CompileFile le fait pour tout source en lecture seule.
+
   Parametres : fichiers sources a ouvrir. }
 
 Uses Dos;
@@ -125,6 +143,7 @@ Const
   { --- commandes --- }
   CM_NEW = 101; CM_OPEN = 102; CM_SAVE = 103; CM_SAVEAS = 104; CM_SAVEALL = 105;
   CM_CLOSE = 106; CM_EXIT = 107;
+  CM_SAMPLES = 108;                    { Fichier (et Aide), Exemples : C:\PASCAL }
   CM_CUT = 201; CM_COPY = 202; CM_PASTE = 203; CM_CLEAR = 204; CM_SELALL = 205;
   CM_FIND = 301; CM_FINDNEXT = 302; CM_GOTO = 303; CM_OPENCUR = 304;
   CM_RUN = 401; CM_PARAMS = 402;
@@ -143,7 +162,7 @@ Const
   ID_DOK = 1; ID_DCANCEL = 2; ID_DEF = 20; ID_DLIST = 21;
   { dialogues }
   DM_SAVEAS = 1; DM_FIND = 2; DM_GOTO = 3; DM_PARAMS = 4; DM_OPEN = 5;
-  DM_PRIMARY = 6; DM_RUNDIR = 7;
+  DM_PRIMARY = 6; DM_RUNDIR = 7; DM_SAMPLES = 8;
   { cadre : accelerateurs du systeme (Alt+F4 fermer, Alt+F9 reduire) }
   WM_SYSCOMMAND = $0021; SC_MINIMIZE = $8002; SC_CLOSE = $8004; CMDSRC_ACCELERATOR = 3;
   { programme lance par l'EDI (Reinitialiser le programme) }
@@ -230,6 +249,8 @@ Var
   { dialogue courant (non modal) }
   DlgFr, DlgCl, DlgEf, DlgLb, DlgMode : LongInt;
   DlgPrompt, DlgDir : String;
+  SmpDir : String;                     { repertoire des exemples (C:\PASCAL\ ; '' : aucun) }
+  SmpSel : LongInt;                    { exemple choisi dans la boite Exemples }
   { boites Information et A propos }
   InfoFr, AboutFr : LongInt;
   CompFr, CompCl, PrgMem, CompLastLine, CompLastPh : LongInt;   { boite de compilation, progression d'OS2PC }
@@ -1626,6 +1647,8 @@ Begin
     End;
 End;
 
+Procedure CloseWinNow(W : LongInt); Forward;
+
 { ouvrir N (deja ouvert : l'activer) ; Quiet : sans message d'erreur }
 Function OpenDoc(N : String; Quiet : Boolean) : LongInt;
 Var W, C, Sz : LongInt;
@@ -1647,6 +1670,16 @@ Begin
     If Not Quiet Then ShowMsg(Acc('Fichier introuvable : ') + N, 'Pascal Developer', MB_OK Or MB_ERROR);
     Exit;
   End;
+  { comme Borland Pascal : un document sans nom, vide et non modifie
+    (NONAME1.PAS du lancement) cede la place au fichier ouvert }
+  For W := 0 To MAXWIN - 1 Do
+    If Wins[W].Used And (Wins[W].Kind = WK_EDIT) And (Wins[W].FileName = '') And
+       Not Wins[W].Modified And (Wins[W].NLines <= 1) Then
+      If LineLen(W, 0) = 0 Then
+      Begin
+        CloseWinNow(W);
+        Break;
+      End;
   W := NewWin(WK_EDIT);
   If W < 0 Then Exit;
   { capacite : environ une ligne par 20 octets du fichier }
@@ -3722,12 +3755,75 @@ Begin
   Dummy := WinSendMsg(DlgLb, LM_INSERTITEM, -1, Z(S));
 End;
 
-{ repertoires puis sources (*.PAS, *.INC) de DlgDir }
+{ ==================================================================== }
+{ Exemples (C:\PASCAL)                                                  }
+{ ==================================================================== }
+
+{ un repertoire existe-t-il ? (P sans \ final) }
+Function DirThere(P : String) : Boolean;
+Var SR : SearchRec;
+Begin
+  FindFirst(P, Directory, SR);
+  DirThere := (DosError = 0) And ((SR.Attr And Directory) <> 0);
+End;
+
+{ repertoire des exemples : C:\PASCAL (CD-ROM ou disque dur installe),
+  sinon D:\PASCAL, sinon le sous-repertoire PASCAL de PASDEV.EXE ; '' :
+  aucun }
+Function FindSampleDir : String;
+Begin
+  If DirThere('C:\PASCAL') Then FindSampleDir := 'C:\PASCAL\'
+  Else If DirThere('D:\PASCAL') Then FindSampleDir := 'D:\PASCAL\'
+  Else If DirThere(ExeDir + 'PASCAL') Then FindSampleDir := UpStr(ExeDir) + 'PASCAL\'
+  Else FindSampleDir := '';
+End;
+
+{ description d'un exemple : la premiere ligne de son commentaire de tete
+  ("{ Bonjour le monde : le premier programme Pascal (WriteLn)") }
+Function SampleDesc(N : String) : String;
+Var F : Text; S : String; K, P : LongInt;
+Begin
+  SampleDesc := '';
+  Assign(F, N);
+  {$I-} Reset(F); {$I+}
+  If IOResult <> 0 Then Exit;
+  K := 0;
+  While (K < 20) And Not Eof(F) Do
+  Begin
+    ReadLn(F, S);
+    Inc(K);
+    S := Trim(S);
+    P := Pos('{', S);
+    If (P = 1) And (Copy(S, 1, 2) <> '{$') Then
+    Begin
+      S := Trim(Copy(S, 2, 255));
+      If (S <> '') And (S[Length(S)] = '}') Then S := Trim(Copy(S, 1, Length(S) - 1));
+      While (S <> '') And ((S[Length(S)] = '.') Or (S[Length(S)] = ':') Or (S[Length(S)] = ' ')) Do
+        Delete(S, Length(S), 1);
+      If S <> '' Then
+      Begin
+        SampleDesc := S;
+        Break;
+      End;
+    End;
+  End;
+  Close(F);
+End;
+
+{ element de la liste Ouvrir qui mene aux exemples (C:\PASCAL) }
+Function SmpItem : String;
+Begin
+  SmpItem := '<Exemples : ' + SmpDir + '>';
+End;
+
+{ repertoires puis sources (*.PAS, *.INC) de DlgDir ; en tete, le
+  dossier des exemples quand on est ailleurs }
 Procedure FillOpenList;
 Var SR : SearchRec; N, E : String; K : LongInt;
 Begin
   Dummy := WinSendMsg(DlgLb, LM_DELETEALL, 0, 0);
   DlgNItems := 0;
+  If (SmpDir <> '') And (UpStr(DlgDir) <> SmpDir) Then ListAdd(SmpItem);
   If Length(DlgDir) > 3 Then ListAdd('[..]');
   FindFirst(DlgDir + '*.*', Directory, SR);
   While DosError = 0 Do
@@ -3757,6 +3853,10 @@ Begin
   CloseDlg;
   DlgMode := DM_OPEN;
   If DlgDir = '' Then DlgDir := WorkDir;
+  { aucun fichier nomme ouvert : la boite part des exemples (C:\PASCAL) }
+  If (SmpDir <> '') And (SrcWin >= 0) Then
+    If Wins[SrcWin].FileName = '' Then DlgDir := SmpDir;
+  If (SmpDir <> '') And (SrcWin < 0) Then DlgDir := SmpDir;
   DlgFr := OpenBox('PDOPEN', 'Ouvrir un fichier', 470, 360, Cl);
   If DlgFr = 0 Then Exit;
   FillOpenList;
@@ -3777,6 +3877,69 @@ Begin
     W := ZOrd[K];
     ListAdd(IStr(Wins[W].Num) + ' - ' + WinTitle(W));
     DlgItems[DlgNItems - 1] := IStr(W);
+  End;
+  Dummy := WinSendMsg(DlgLb, LM_SELECTITEM, 0, 1);
+  Dummy := WinSetFocus(HWND_DESKTOP, DlgLb);
+End;
+
+Var
+  SmpDescs : Array[0..127] Of String[80];   { descriptions de la boite Exemples }
+
+{ Fichier, Exemples (et Aide, Exemples) : les programmes de C:\PASCAL,
+  tries par nom, avec la premiere ligne de commentaire de chacun ;
+  Entree, double clic ou Ouvrir ouvre l'exemple dans l'editeur }
+Procedure SamplesDlg;
+Var Cl, NN, J : LongInt; N, S, E : String; SR : SearchRec; Names : Array[1..128] Of String[12];
+Begin
+  If SmpDir = '' Then SmpDir := FindSampleDir;
+  If SmpDir = '' Then
+  Begin
+    ShowMsg(Acc('Le r^epertoire des exemples (C:\PASCAL) est introuvable.'), 'Exemples',
+            MB_OK Or MB_INFORMATION);
+    Exit;
+  End;
+  CloseDlg;
+  DlgMode := DM_SAMPLES;
+  SmpSel := 0;
+  DlgFr := OpenBox('PDSAMPLES', 'Exemples de Pascal Developer - ' + SmpDir, 600, 400, Cl);
+  If DlgFr = 0 Then Exit;
+  DlgNItems := 0;
+  { noms tries (l'ordre du repertoire change quand un exemple est
+    enregistre) }
+  NN := 0;
+  FindFirst(SmpDir + '*.PAS', AnyFile, SR);
+  While (DosError = 0) And (NN < 128) Do
+  Begin
+    N := UpStr(SR.Name);
+    E := Copy(N, Length(N) - 3, 4);
+    If ((SR.Attr And Directory) = 0) And (E = '.PAS') Then
+    Begin
+      J := NN;
+      While (J > 0) And (Names[J] > N) Do
+      Begin
+        Names[J + 1] := Names[J];
+        Dec(J);
+      End;
+      Names[J + 1] := N;
+      Inc(NN);
+    End;
+    FindNext(SR);
+  End;
+  For J := 1 To NN Do
+  Begin
+    N := Names[J];
+    S := SampleDesc(SmpDir + N);
+    SmpDescs[J - 1] := Copy(S, 1, 80);
+    { une ligne de liste de PM fait au plus 63 caracteres }
+    If Length(S) > 50 Then S := Copy(S, 1, 47) + '...';
+    ListAdd(Copy(N + '            ', 1, 13) + S);
+    DlgItems[DlgNItems - 1] := SmpDir + N;
+  End;
+  If DlgNItems = 0 Then
+  Begin
+    ListAdd(Acc('(aucun exemple)'));
+    DlgItems[0] := '';
+    SmpDescs[0] := '';
   End;
   Dummy := WinSendMsg(DlgLb, LM_SELECTITEM, 0, 1);
   Dummy := WinSetFocus(HWND_DESKTOP, DlgLb);
@@ -3804,6 +3967,12 @@ Var P : String;
 Begin
   S := Trim(S);
   If S = '' Then Exit;
+  If (S[1] = '<') And (SmpDir <> '') Then
+  Begin
+    DlgDir := SmpDir;
+    FillOpenList;
+    Exit;
+  End;
   If S = '[..]' Then
   Begin
     P := Copy(DlgDir, 1, Length(DlgDir) - 1);
@@ -3929,6 +4098,18 @@ Begin
         If (S = '') And (I >= 0) And (I < DlgNItems) Then S := DlgItems[I];
         OpenChoice(S);
       End;
+    DM_SAMPLES :
+      Begin
+        I := WinSendMsg(DlgLb, LM_QUERYSELECTION, -1, 0);
+        CloseDlg;
+        If (I >= 0) And (I < DlgNItems) And (DlgItems[I] <> '') Then
+          If OpenDoc(DlgItems[I], False) >= 0 Then
+          Begin
+            StatusMsg := Acc('Exemple ') + NameOf(DlgItems[I]) +
+                         Acc(' : Alt+F9 compile, Ctrl+F9 compile et ex^ecute');
+            Redraw;
+          End;
+      End;
   Else
     Begin
       { liste des fenetres }
@@ -4024,7 +4205,7 @@ Begin
             OpenChoice(DlgItems[I]);
           End
           Else If Hi16(Mp1) = LN_SELECT Then
-            If DlgItems[I][1] <> '[' Then Dummy := WinSetWindowText(DlgEf, Z(DlgItems[I]));
+            If (DlgItems[I][1] <> '[') And (DlgItems[I][1] <> '<') Then Dummy := WinSetWindowText(DlgEf, Z(DlgItems[I]));
         End;
       End;
     WM_COMMAND :
@@ -4033,6 +4214,59 @@ Begin
     WM_CLOSE : CloseDlg;
   Else
     OpenProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
+  End;
+End;
+
+{ boite Exemples : liste des exemples, description complete de celui qui
+  est choisi ; Entree, double clic ou Ouvrir : l'ouvrir }
+Function SamplesProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
+Var Hps, I : LongInt; Rc : Array[0..3] Of LongInt;
+Begin
+  SamplesProc := 0;
+  Case Msg Of
+    WM_CREATE :
+      Begin
+        DlgCl := H;
+        DlgEf := 0;
+        DlgLb := WinCreateWindow(H, WC_LISTBOX, 0, WS_VISIBLE Or WS_TABSTOP, 8, 72, 578, 244, H, HWND_TOP, ID_DLIST, 0, 0);
+        Dummy := WinCreateWindow(H, WC_BUTTON, Z('Ouvrir'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON Or BS_DEFAULT,
+                                 410, 8, 84, 26, H, HWND_TOP, ID_DOK, 0, 0);
+        Dummy := WinCreateWindow(H, WC_BUTTON, Z('Annuler'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
+                                 502, 8, 84, 26, H, HWND_TOP, ID_DCANCEL, 0, 0);
+      End;
+    WM_PAINT :
+      Begin
+        Hps := WinBeginPaint(H, 0, 0);
+        Dummy := WinQueryWindowRect(H, LongInt(@Rc));
+        Dummy := WinFillRect(Hps, LongInt(@Rc), CLR_PALEGRAY);
+        DlgText(Hps, Rc[3], 8, Rc[3] - 316 - 46, Acc('Programmes Pascal ^a ouvrir, compiler (Alt+F9) et ex^ecuter (Ctrl+F9).'),
+                CLR_BLACK);
+        DlgText(Hps, Rc[3], 8, Rc[3] - 316 - 26, Acc('Entr^ee, double clic ou Ouvrir : ouvrir l''exemple dans l''^editeur.'),
+                CLR_DARKBLUE);
+        If (SmpSel >= 0) And (SmpSel < DlgNItems) And (SmpSel <= 127) Then
+          DlgText(Hps, Rc[3], 8, Rc[3] - 66, Copy(SmpDescs[SmpSel], 1, 72), CLR_DARKBLUE);
+        Dummy := WinEndPaint(Hps);
+      End;
+    WM_CONTROL :
+      If Lo16(Mp1) = ID_DLIST Then
+      Begin
+        If Hi16(Mp1) = LN_ENTER Then DlgDone
+        Else If Hi16(Mp1) = LN_SELECT Then
+        Begin
+          I := WinSendMsg(DlgLb, LM_QUERYSELECTION, -1, 0);
+          If (I >= 0) And (I <> SmpSel) Then
+          Begin
+            SmpSel := I;
+            Dummy := WinInvalidateRect(H, 0, 0);
+          End;
+        End;
+      End;
+    WM_COMMAND :
+      If Lo16(Mp1) = ID_DOK Then DlgDone Else If Lo16(Mp1) = ID_DCANCEL Then CloseDlg;
+    WM_CHAR : SamplesProc := DlgCharKey(H, Msg, Mp1, Mp2);
+    WM_CLOSE : CloseDlg;
+  Else
+    SamplesProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
   End;
 End;
 
@@ -4121,6 +4355,7 @@ Begin
   H1 := MenuOpen;
   MItem(MIS_TEXT, 0, CM_NEW, '~Nouveau' + Chr(9) + 'Ctrl+N');
   MItem(MIS_TEXT, 0, CM_OPEN, '~Ouvrir...' + Chr(9) + 'F3');
+  MItem(MIS_TEXT, 0, CM_SAMPLES, 'E~xemples...');
   MItem(MIS_TEXT, 0, CM_SAVE, '~Enregistrer' + Chr(9) + 'F2');
   MItem(MIS_TEXT, 0, CM_SAVEAS, 'Enregistrer ~sous...');
   MItem(MIS_TEXT, 0, CM_SAVEALL, 'Enregistrer ~tout');
@@ -4128,7 +4363,7 @@ Begin
   MItem(MIS_TEXT, 0, CM_CLOSE, '~Fermer' + Chr(9) + 'Alt+F3');
   MSep;
   MItem(MIS_TEXT, 0, CM_EXIT, '~Quitter' + Chr(9) + 'Alt+X');
-  MenuClose(H1, 9);
+  MenuClose(H1, 10);
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 200, '~Edition');
   H1 := MenuOpen;
   MItem(MIS_TEXT, 0, CM_CUT, '~Couper' + Chr(9) + 'Maj+Suppr');
@@ -4190,10 +4425,11 @@ Begin
   MItem(MIS_TEXT, 0, CM_HTOC, '~Sommaire');
   MItem(MIS_TEXT, 0, CM_HWORD, 'Aide sur le ~mot' + Chr(9) + 'Ctrl+F1');
   MItem(MIS_TEXT, 0, CM_HRESERVED, Acc('Mots ~r^eserv^es'));
+  MItem(MIS_TEXT, 0, CM_SAMPLES, '~Exemples de programmes...');
   MSep;
   MItem(MIS_TEXT, 0, CM_KEYS, '~Touches' + Chr(9) + 'F1');
   MItem(MIS_TEXT, 0, CM_ABOUT, '~A propos de Pascal Developer...');
-  MenuClose(H1, 7);
+  MenuClose(H1, 8);
   MenuClose(H0, 7);
   MenuHw := WinCreateMenu(Frame, LongInt(@MenuT));
 End;
@@ -4385,6 +4621,7 @@ Begin
   Case Id Of
     CM_NEW : If NewDoc >= 0 Then ;
     CM_OPEN : OpenFileDlg;
+    CM_SAMPLES : SamplesDlg;
     CM_SAVE : If SrcWin >= 0 Then If SaveDoc(SrcWin) Then ;
     CM_SAVEAS :
       If SrcWin >= 0 Then
@@ -5097,6 +5334,7 @@ End;
 Var
   Fl, Sw, Sh, K : LongInt;
   S : String;
+  HasFile : Boolean;
 
 BEGIN
   FileMode := 0;
@@ -5113,19 +5351,38 @@ BEGIN
   CompilerPath := ExeDir + 'OS2PC.EXE';
   If Not FileExists(CompilerPath) Then CompilerPath := 'C:\OS2PC.EXE';
   If Not FileExists(CompilerPath) Then CompilerPath := ExeDir + 'OS2PC.EXE';
+  { exemples (C:\PASCAL) : lance sans fichier, Pascal Developer s'y place
+    (boite Ouvrir, programmes lances) }
+  SmpDir := FindSampleDir;
+  SmpSel := 0;
+  HasFile := False;
+  For K := 1 To ParamCount Do
+  Begin
+    S := ParamStr(K);
+    If (S <> '') And (S[1] <> '/') Then HasFile := True;
+  End;
+  If Not HasFile And (SmpDir <> '') Then
+  Begin
+    {$I-} ChDir(Copy(SmpDir, 1, Length(SmpDir) - 1)); {$I+}
+    If IOResult <> 0 Then ;
+  End;
   GetDir(0, WorkDir);
   If (WorkDir <> '') And (WorkDir[Length(WorkDir)] <> '\') Then WorkDir := WorkDir + '\';
   WorkDir := UpStr(WorkDir);
-  { CD-ROM (lecture seule) : le disque virtuel D: pour les nouveaux fichiers }
+  { CD-ROM (lecture seule) : le disque virtuel D: pour les nouveaux fichiers
+    (sources sans nom, programmes compiles des exemples) }
   If Not CanWrite(WorkDir) Then
-    If CanWrite('D:\') Then WorkDir := 'D:\';
+    If CanWrite('D:\') Then WorkDir := 'D:\'
+    Else If CanWrite('C:\') Then WorkDir := 'C:\';
   DlgDir := WorkDir;
+  If Not HasFile And (SmpDir <> '') Then DlgDir := SmpDir;
   Hab := WinInitialize(0);
   Hmq := WinCreateMsgQueue(Hab, 64);
   Dummy := WinRegisterClass(Hab, Z('PASDEV'), LongInt(@MainProc), 0, 0);
   Dummy := WinRegisterClass(Hab, Z('PDINPUT'), LongInt(@InputProc), 0, 0);
   Dummy := WinRegisterClass(Hab, Z('PDOPEN'), LongInt(@OpenProc), 0, 0);
   Dummy := WinRegisterClass(Hab, Z('PDWINLIST'), LongInt(@WinListProc), 0, 0);
+  Dummy := WinRegisterClass(Hab, Z('PDSAMPLES'), LongInt(@SamplesProc), 0, 0);
   Dummy := WinRegisterClass(Hab, Z('PDINFO'), LongInt(@InfoProc), 0, 0);
   Dummy := WinRegisterClass(Hab, Z('PDCOMP'), LongInt(@CompProc), 0, 0);
   { memoire partagee de la progression d'OS2PC (-PRG) }
@@ -5152,7 +5409,9 @@ BEGIN
   End;
   If NZ = 0 Then If NewDoc >= 0 Then ;
   If Not FileExists(CompilerPath) Then
-    StatusMsg := Acc('Attention : OS2PC.EXE introuvable (compilation impossible)');
+    StatusMsg := Acc('Attention : OS2PC.EXE introuvable (compilation impossible)')
+  Else If Not HasFile And (SmpDir <> '') Then
+    StatusMsg := Acc('Exemples ^a essayer : menu Fichier, Exemples (') + SmpDir + ')';
   Dummy := WinSetFocus(HWND_DESKTOP, Client);
   While WinGetMsg(Hab, LongInt(@Qmsg), 0, 0, 0) <> 0 Do Dummy := WinDispatchMsg(Hab, LongInt(@Qmsg));
   Dummy := WinDestroyWindow(Frame);
