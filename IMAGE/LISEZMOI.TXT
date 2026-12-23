@@ -6641,6 +6641,16 @@ ou fermer une fenetre ne redessine dessous que la partie decouverte.
 Les eclairs (fenetre du dessous affichee un instant par-dessus les
 autres) ont disparu.
 
+Dossiers plus rapides (corrige)
+-------------------------------
+Les dossiers pleins d'icones etaient lents a dessiner : chaque trait
+d'une icone faisait recalculer par PMWIN tout l'ordre des fenetres.
+Le releve des fenetres du dessus est fait une fois par dessin, l'ordre
+des fenetres est construit par un tri, le bureau n'est plus redessine
+quand un dossier s'ouvre, et changer la selection ne redessine que les
+deux objets concernes. Dans QEMU : ouverture du dossier Developer Kit
+1,01 s -> 0,45 s, defilement 0,44 s -> 0,14 s.
+
 Mariage (MARIAGE.EXE ; source APPS\MARIAGE.PAS)
 -----------------------------------------------
 

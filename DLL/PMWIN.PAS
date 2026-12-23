@@ -422,6 +422,15 @@ Var
   HwBit : LongInt;
   POrd : Array[0..MaxWin - 1] Of LongInt;
   PCnt : LongInt;
+  { BuildPOrd : fenetres en usage triees par (parent, Z, numero), et pour
+    chaque parent la premiere et le nombre de ses enfants dans ce tri }
+  PSrt : Array[0..MaxWin - 1] Of LongInt;
+  PChF, PChN : Array[0..MaxWin - 1] Of LongInt;
+  { fenetres du dessus d'un espace de WinBeginPaint ou du bureau (PsEx),
+    relevees une fois au debut du dessin : PsObN[K] rectangles (-1 : pas
+    releves), 16 au plus, 4 LongInt chacun dans PsOb[K * 64...] }
+  PsObN : Array[0..MaxPS - 1] Of LongInt;
+  PsOb : Array[0..MaxPS * 64 - 1] Of LongInt;
   VkXlate, ChXlate : LongInt;
   HelpMod : LongInt;
   HelpFn : Array[1..6] Of LongInt;
@@ -5202,26 +5211,80 @@ End;
 { --- ordre de dessin : bureau, puis fenetres de bas en haut et en
   profondeur --- }
 
-Procedure POrdAdd(P : LongInt);
-Var J, N : LongInt;
+{ Les enfants de P, du dessous vers le dessus : comme ChildBottom puis
+  SibNext (un frere de meme Z que le precedent est saute, le plus petit
+  numero passe en premier), mais lus dans le tri de BuildPOrd au lieu de
+  deux balayages des MaxWin fenetres par enfant. }
+Procedure POrdAdd(P, D : LongInt);
+Var Q, J, LastZ : LongInt; First : Boolean;
 Begin
-  If PCnt >= MaxWin Then Exit;
+  If (PCnt >= MaxWin) Or (D > 64) Then Exit;
   POrd[PCnt] := P;
   Inc(PCnt);
-  J := ChildBottom(P);
-  N := 0;
-  While (J > 1) And (N < MaxWin) Do
+  If PChN[P] = 0 Then Exit;
+  First := True; LastZ := 0;
+  For Q := PChF[P] To PChF[P] + PChN[P] - 1 Do
   Begin
-    If (WStyle[J] And WS_VISIBLE) <> 0 Then POrdAdd(J);
-    J := SibNext(J, False);
-    Inc(N);
+    J := PSrt[Q];
+    If First Or (WZ[J] > LastZ) Then
+    Begin
+      First := False; LastZ := WZ[J];
+      If (WStyle[J] And WS_VISIBLE) <> 0 Then POrdAdd(J, D + 1);
+    End;
   End;
 End;
 
-Procedure BuildPOrd;
+{ (parent, Z, numero) de A avant celui de B }
+Function PLess(A, B : LongInt) : Boolean;
 Begin
+  If WPar[A] <> WPar[B] Then PLess := WPar[A] < WPar[B]
+  Else If WZ[A] <> WZ[B] Then PLess := WZ[A] < WZ[B]
+  Else PLess := A < B;
+End;
+
+{ Ordre de dessin. Avant (demande 122) : ChildBottom et SibNext
+  balayaient les 1024 fenetres pour chaque enfant ; BuildPOrd, appele par
+  le decoupage de chaque primitive de dessin (WinQueryObscuring), coutait
+  des centaines de milliers de tours et ralentissait les dossiers pleins
+  d'icones. Maintenant : un balayage, un tri de Shell, une descente. }
+Procedure BuildPOrd;
+Var I, N, G, K, J, T, P : LongInt;
+Begin
+  N := 0;
+  For I := 2 To MaxWin - 1 Do
+  Begin
+    PChN[I] := 0;
+    If (WUse[I] <> 0) And (WPar[I] >= 0) And (WPar[I] < MaxWin) And (WPar[I] <> I) Then
+    Begin
+      PSrt[N] := I;
+      Inc(N);
+    End;
+  End;
+  PChN[0] := 0; PChN[1] := 0;
+  G := N Div 2;
+  While G > 0 Do
+  Begin
+    For K := G To N - 1 Do
+    Begin
+      T := PSrt[K];
+      J := K;
+      While (J >= G) And PLess(T, PSrt[J - G]) Do
+      Begin
+        PSrt[J] := PSrt[J - G];
+        J := J - G;
+      End;
+      PSrt[J] := T;
+    End;
+    G := G Div 2;
+  End;
+  For K := 0 To N - 1 Do
+  Begin
+    P := WPar[PSrt[K]];
+    If PChN[P] = 0 Then PChF[P] := K;
+    Inc(PChN[P]);
+  End;
   PCnt := 0;
-  POrdAdd(0);
+  POrdAdd(0, 0);
 End;
 
 { Ajouter un rectangle ecran a la zone a mettre a jour de I }
@@ -5406,11 +5469,17 @@ Procedure InvalActFrame(I : LongInt);
 Var X1, Y1, X2, Y2, T : LongInt;
 Begin
   If (I < 2) Or (WUse[I] = 0) Then Exit;
-  If (GMode = 0) Or (KindOf(I) <> CK_FRAME) Then
+  If GMode = 0 Then
   Begin
     InvalWin(I);
     Exit;
   End;
+  { fenetre sans cadre (le bureau de PMSHELL, une fenetre cliente de
+    premier niveau) : rien de son dessin ne depend de l'activation ; elle
+    recoit WM_ACTIVATE et s'invalide elle-meme si elle le veut. Avant
+    (demande 122) : tout le bureau, toutes ses icones, etait redessine a
+    chaque ouverture ou activation d'un dossier. }
+  If KindOf(I) <> CK_FRAME Then Exit;
   If Not VisRect(I, X1, Y1, X2, Y2) Then Exit;
   UpdAct := True;
   AddUpd(I, X1, Y1, X2, Y2);
@@ -5472,6 +5541,7 @@ Begin
   PsWin[F] := I;
   PsKind[F] := Kind;
   PsEx[F] := 0;
+  PsObN[F] := -1;
   If (I = 0) Or (Kind = 2) Then
   Begin
     X1 := 0; Y1 := 0; X2 := ScrCX; Y2 := ScrCY;
@@ -5696,7 +5766,10 @@ Begin
     Begin
       X2 := X1; Y2 := Y1;
     End;
-    Ex := (GMode <> 0) And (ObscRects(I, X1, Y1, X2, Y2, 0, 16) >= 0);
+    { releve des fenetres du dessus, une fois pour tout le dessin }
+    PsObN[K] := -1;
+    If GMode <> 0 Then PsObN[K] := ObscRects(I, X1, Y1, X2, Y2, LongInt(@PsOb[K * 64]), 16);
+    Ex := PsObN[K] >= 0;
     If Ex Then
     Begin
       { les descendantes sont redessinees la ou la fenetre efface ; un
@@ -5714,7 +5787,10 @@ Begin
     Begin
       X2 := X1; Y2 := Y1;
     End;
-    Ex := (GMode <> 0) And (ObscRects(I, X1, Y1, X2, Y2, 0, 16) >= 0);
+    { releve des fenetres du dessus, une fois pour tout le dessin }
+    PsObN[K] := -1;
+    If GMode <> 0 Then PsObN[K] := ObscRects(I, X1, Y1, X2, Y2, LongInt(@PsOb[K * 64]), 16);
+    Ex := PsObN[K] >= 0;
     If Ex Then InvalDesc(I, X1, Y1, X2, Y2, True)
     Else InvalAboveOthers(I, X1, Y1, X2, Y2);
   End;
@@ -5736,6 +5812,8 @@ Begin
   Else
   Begin
     If PsKind[K] = 3 Then PsUse[K] := 0;
+    { espace garde (WinGetPS) : le releve ne vaut plus apres le dessin }
+    PsObN[K] := -1;
     WinEndPaint := 1;
   End;
 End;
@@ -5900,15 +5978,20 @@ End;
 
 { Dessiner le bureau (zone a mettre a jour) }
 Procedure PaintDesktop;
-Var K : LongInt; Ex : Boolean;
+Var K, N : LongInt; Ex : Boolean;
 Begin
   If WUpd[0] = 0 Then Exit;
-  Ex := (GMode <> 0) And (ObscRects(0, WUx1[0], WUy1[0], WUx2[0], WUy2[0], 0, 16) >= 0);
   K := NewPS(0, 2);
+  If K >= 0 Then N := ObscRects(0, WUx1[0], WUy1[0], WUx2[0], WUy2[0], LongInt(@PsOb[K * 64]), 16)
+  Else N := ObscRects(0, WUx1[0], WUy1[0], WUx2[0], WUy2[0], 0, 16);
+  Ex := (GMode <> 0) And (N >= 0);
   If K >= 0 Then
   Begin
     PsX1[K] := WUx1[0]; PsY1[K] := WUy1[0]; PsX2[K] := WUx2[0]; PsY2[K] := WUy2[0];
-    If Ex Then PsEx[K] := 1;
+    If Ex Then
+    Begin
+      PsEx[K] := 1; PsObN[K] := N;
+    End;
     FillPS(K, WUx1[0], WUy1[0], WUx2[0], WUy2[0], 32, Attr(-2, -24));
     PsUse[K] := 0;
   End;
@@ -16177,6 +16260,16 @@ Begin
     I := PsWin[K];
     X1 := PsX1[K]; Y1 := PsY1[K]; X2 := PsX2[K]; Y2 := PsY2[K];
     If (I <= 1) And (PsEx[K] = 0) Then Exit;
+    { espace de WinBeginPaint ou du bureau : le releve fait au debut du
+      dessin (demande 122 : avant, chaque trait, chaque case et chaque
+      texte d'une icone refaisait tout le calcul) }
+    If (PsEx[K] <> 0) And (PsObN[K] >= 0) Then
+    Begin
+      N := MinI(PsObN[K], Max);
+      For I := 0 To N * 4 - 1 Do WrL(P + I * 4, PsOb[K * 64 + I]);
+      WinQueryObscuring := N;
+      Exit;
+    End;
   End
   Else
   Begin

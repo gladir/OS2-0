@@ -91,6 +91,25 @@ Essai dans QEMU : une Fenêtre OS/2 posée sur l'Horloge (qui se redessine chaqu
 
 <img width="640" height="480" alt="OS2-Zero : Fenêtre OS/2 posée sur l'Horloge, qui se redessine dessous sans éclair" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PM_SUPERPOS.png" />
 
+<b>Corrigé (dossiers lents à dessiner, demande 122).</b> Le découpage par les fenêtres du dessus (paragraphe précédent) avait ralenti les dossiers pleins d'icônes. Chaque primitive dessinée pendant un WM_PAINT (un trait, une case, un texte d'icône) demandait à PMWIN la liste des fenêtres placées au-dessus (<code>WinQueryObscuring</code>, appelé par PMGPI). Pour cela, PMWIN reconstruisait tout l'ordre de superposition (<code>BuildPOrd</code>) en balayant ses 1024 fenêtres deux fois pour chaque fenêtre ouverte, soit des centaines de milliers de tours par primitive. Maintenant :
+
+<ul>
+	<li><code>WinBeginPaint</code> et le dessin du bureau relèvent une seule fois, au début du dessin, les fenêtres qui recouvrent la zone ; <code>WinQueryObscuring</code> rend ce relevé jusqu'à <code>WinEndPaint</code>.</li>
+	<li><code>BuildPOrd</code> trie une fois les fenêtres par parent et par ordre de superposition (tri de Shell) puis descend l'arbre ; l'ordre obtenu est le même qu'avant.</li>
+	<li>Une fenêtre <b>sans cadre</b> (le bureau de PMSHELL) n'est plus redessinée quand elle perd ou reprend l'activation : rien de son dessin n'en dépend, et elle reçoit <code>WM_ACTIVATE</code> si elle veut se redessiner. Avant, ouvrir un dossier redessinait tout le bureau et toutes ses icônes.</li>
+	<li>PMSHELL redessine tout de suite l'objet qui perd la sélection, puis celui qui la reçoit. PMWIN ne garde qu'un rectangle à mettre à jour par fenêtre : invalider les deux ensemble redessinait toutes les cellules entre les deux, souvent tout le dossier.</li>
+</ul>
+
+Mesures dans QEMU (dossier Developer Kit, même image du CD, seul PMWIN.DLL ou PMSHELL.EXE change ; temps jusqu'à ce que l'écran ne change plus) :
+
+<table>
+	<tr><th>Action</th><th>Avant</th><th>Après</th></tr>
+	<tr><td>Ouvrir le dossier (double-clic sur le bureau)</td><td>1,01 s</td><td>0,43 à 0,50 s</td></tr>
+	<tr><td>Faire défiler tout le dossier (Fin, Début)</td><td>0,44 s</td><td>0,14 s</td></tr>
+	<tr><td>Changer la sélection (clic sur un autre objet)</td><td>le rectangle qui englobe les deux objets</td><td>les deux cellules seulement</td></tr>
+	<tr><td>Bureau redessiné à l'ouverture d'un dossier</td><td>tout l'écran (640 × 480) et la zone entre les deux objets choisis</td><td>les deux icônes dont la sélection change</td></tr>
+</table>
+
 ## Bibliothèque PMGPI.DLL
 
  <b>Découpage par les fenêtres placées au-dessus</b> : un espace de présentation obtenu hors de WM_PAINT (<code>WinGetPS</code>, <code>WinGetClipPS</code>, contexte de fenêtre), celui des animations comme l'Essai OpenGL, ne dessine pas sur les menus et les fenêtres qui le recouvrent : PMWIN donne leurs rectangles (point d'entrée interne WINQUERYOBSCURING, ordinal 1011) et PMGPI les retire de sa liste de rectangles de découpage. Un menu système ouvert sur une animation reste donc visible et utilisable.

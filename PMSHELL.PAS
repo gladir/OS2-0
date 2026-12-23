@@ -729,6 +729,7 @@ Function WinEndPaint(Hps : LongInt) : LongInt; External 'PMWIN';
 Function WinFillRect(Hps, P, C : LongInt) : LongInt; External 'PMWIN';
 Function WinDrawText(Hps, Cch, P, PR, Fg, Bg, Fl : LongInt) : LongInt; External 'PMWIN';
 Function WinInvalidateRect(H, P, Inc : LongInt) : LongInt; External 'PMWIN';
+Function WinUpdateWindow(H : LongInt) : LongInt; External 'PMWIN';
 Function WinQueryWindowRect(H, P : LongInt) : LongInt; External 'PMWIN';
 Function WinSetWindowPos(H, HB, X, Y, Cx, Cy, Fl : LongInt) : LongInt; External 'PMWIN';
 Function WinShowWindow(H, Show : LongInt) : LongInt; External 'PMWIN';
@@ -21110,12 +21111,25 @@ Begin
     End;
 End;
 
+{ l'objet choisi de V perd la selection (Sel := -1, l'appelant choisit
+  ensuite le nouveau) : sa cellule est redessinee tout de suite. PMWIN garde une seule zone a mettre a jour par fenetre (le
+  rectangle qui englobe tout) : invalider l'ancien et le nouvel objet
+  ensemble redessinait toutes les cellules entre les deux, souvent tout
+  le dossier (demande 122) }
+Procedure UnselNow(V : LongInt);
+Begin
+  If (Vw(V)^.Sel < 0) Or (It(Vw(V)^.Sel)^.Use = 0) Then Exit;
+  InvalItem(Vw(V)^.Sel);
+  Vw(V)^.Sel := -1;
+  Dummy := WinUpdateWindow(Vw(V)^.Client);
+End;
+
 { un seul objet choisi : K (ou aucun, -1) }
 Procedure SelectItem(V, K : LongInt);
 Begin
   ClearMarks(V);
   If Vw(V)^.Sel = K Then Exit;
-  InvalItem(Vw(V)^.Sel);
+  UnselNow(V);
   Vw(V)^.Sel := K;
   InvalItem(K);
 End;
@@ -35474,7 +35488,7 @@ Begin
         Else If (K < 0) Or Not IsSel(K) Then SelectItem(V, K)
         Else
         Begin
-          InvalItem(Vw(V)^.Sel);
+          If Vw(V)^.Sel <> K Then UnselNow(V);
           Vw(V)^.Sel := K;
           InvalItem(K);
           PendSingle := K;
