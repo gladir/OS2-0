@@ -486,6 +486,10 @@ Const
     peripheriques Bluetooth : rune bleue stylisee dans une capsule bleue,
     ondes radio a droite }
   IC_BLUETOOTH = 300;
+  { Outils reseau : WiFi (APPS/WIFI.PAS), adaptateurs sans fil, connexion
+    actuelle et mode demonstration : symbole WiFi (point et trois arcs
+    bleus en eventail, ombre bleu fonce) }
+  IC_WIFI = 301;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4; CBS_OWNERDRAW = $0100;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -22218,6 +22222,11 @@ Begin
           classes, force du signal en graphique (APPS/BLUETOOT.PAS) }
         If FileExists('C:\BLUETOOT.EXE') Then
           Dummy := NewItem(V, IC_BLUETOOTH, OB_GAME, 'Bluetooth', 'C:\BLUETOOT.EXE');
+        { WiFi : adaptateurs sans fil du bus PCI et cles USB (puce,
+          micrologiciel exige), connexion filaire actuelle (TCPIP32) et mode
+          demonstration a reseaux simules (APPS/WIFI.PAS) }
+        If FileExists('C:\WIFI.EXE') Then
+          Dummy := NewItem(V, IC_WIFI, OB_GAME, 'WiFi', 'C:\WIFI.EXE');
         { Configuration TCP/IP (carnet a la Warp 4 : adresse fixe ou DHCP,
           routage, DNS, HOSTS, pilote, serveurs au demarrage, TCPCFG.PAS) }
         If FileExists('C:\TCPCFG.EXE') Then
@@ -22554,6 +22563,37 @@ Begin
     If A < D1 Then A := D1;
     If B > D2 Then B := D2;
     If A <= B Then GLn(Hps, X + A, Y + Dy, X + B, Y + Dy, C);
+  End;
+End;
+
+{ symbole WiFi de l'icone IC_WIFI : point de rayon 2 en (X, Y) et trois
+  arcs de 3 points d'epaisseur (rayons 9, 15 et 21) limites a l'eventail
+  |dx| <= dy, tourne vers le haut (Y croit vers le haut dans PM) }
+Procedure GFan(Hps, X, Y, C : LongInt);
+Var Dy, K, R, W, Wi, A, B : LongInt;
+Begin
+  GDisc(Hps, X, Y, 2, C);
+  For K := 1 To 3 Do
+  Begin
+    R := K * 6 + 3;
+    For Dy := 1 To R Do
+    Begin
+      W := 0;
+      While (W + 1) * (W + 1) + Dy * Dy <= R * R + R Do Inc(W);
+      Wi := -1;
+      If Dy < R - 3 Then
+      Begin
+        Wi := 0;
+        While (Wi + 1) * (Wi + 1) + Dy * Dy <= (R - 3) * (R - 3) Do Inc(Wi);
+      End;
+      A := Wi + 1; B := W;
+      If B > Dy Then B := Dy;
+      If A <= B Then
+      Begin
+        GLn(Hps, X + A, Y + Dy, X + B, Y + Dy, C);
+        GLn(Hps, X - B, Y + Dy, X - A, Y + Dy, C);
+      End;
+    End;
   End;
 End;
 
@@ -24297,6 +24337,13 @@ Begin
         GLn(Hps, X + 26, Y + 16, X + 25, Y + 19, CLR_DARKCYAN);
         GLn(Hps, X + 28, Y + 10, X + 29, Y + 15, CLR_DARKCYAN);
         GLn(Hps, X + 29, Y + 16, X + 28, Y + 21, CLR_DARKCYAN);
+      End;
+    IC_WIFI :
+      Begin
+        { symbole WiFi : point et trois arcs en eventail (quart de cercle
+          tourne vers le haut), ombre bleu fonce decalee d'un point }
+        GFan(Hps, X + 16, Y + 4, CLR_DARKBLUE);
+        GFan(Hps, X + 15, Y + 5, CLR_BLUE);
       End;
     IC_SFCLIENT :
       Begin

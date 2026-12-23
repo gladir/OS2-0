@@ -8810,6 +8810,9 @@ Begin
           { Bluetooth (APPS/BLUETOOT.PAS) : peripheriques Bluetooth par un
             adaptateur USB ou une carte PCIe combinee (HCI par GAMEPAD.DLL) }
           (U = 'BLUETOOT.EXE') Or
+          { WiFi (APPS/WIFI.PAS) : adaptateurs sans fil (PCI et USB), connexion
+            actuelle (TCPIP32) et mode demonstration a reseaux simules }
+          (U = 'WIFI.EXE') Or
           { Messagerie Telegram (MTProto 2.0) et Configuration TCP/IP }
           (U = 'TELEGRAM.EXE') Or (U = 'TCPCFG.EXE') Or
           { Serveur de jeux (GNP/1) et GAMENET.DLL, son client pour les jeux en ligne }
