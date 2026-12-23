@@ -403,6 +403,10 @@ F1CAEE	Fare kapanı
 F8999A	Sürücü taşınamaz veya kopyalanamaz; Ctrl+Shift kısayol oluşturur.
 E73590	UniPascal yönetimi
 BEEAA6	CMS yönetimi
+9CF076	Gopher sunucusu
+BCAB96	Git sunucusu
+956DCE	FTP sunucusu
+FDE22F	JURON yönetimi
 1B6DB8	Görev yöneticisiyle kapatın:
 40AE63	VCCTL - Çimento ve beton
 1CEB72	Bilgisayarı kilitle

@@ -403,6 +403,10 @@ F1CAEE	Bẫy chuột
 F8999A	Không thể di chuyển hay chép ổ đĩa; Ctrl+Shift tạo lối tắt.
 E73590	Quản trị UniPascal
 BEEAA6	Quản trị CMS
+9CF076	Máy chủ Gopher
+BCAB96	Máy chủ Git
+956DCE	Máy chủ FTP
+FDE22F	Quản trị JURON
 1B6DB8	Dùng Trình quản lý tác vụ để đóng
 40AE63	VCCTL - Xi măng và bê tông
 1CEB72	Khóa máy tính

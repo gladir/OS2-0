@@ -553,6 +553,10 @@ T = [ ('(CMD.EXE et les commandes).', '(CMD.EXE and the commands).', '(CMD.EXE u
  ('Slovénie', 'Slovenia', 'Slowenien', 'Eslovenia', 'Slovenia', 'Sllovenia', 'Eslovénia', 'Slovenien', 'Slovenien', 'スロベニア', '斯洛文尼亚', '슬로베니아', 'Словения', 'سلوفينيا', 'Slovenia'),
  ('Yougoslavie', 'Yugoslavia', 'Jugoslawien', 'Yugoslavia', 'Jugoslavia', 'Jugosllavia', 'Jugoslávia', 'Jugoslavien', 'Jugoslavien', 'ユーゴスラビア', '南斯拉夫', '유고슬라비아', 'Югославия', 'يوغوسلافيا', 'Iugoslavia'),
  ('CMS Administration', 'CMS Administration', 'CMS-Verwaltung', 'Administración del CMS', 'Amministrazione CMS', 'Administrimi i CMS', 'Administração do CMS', 'CMS-administration', 'CMS-administration', 'CMS 管理', 'CMS 管理', 'CMS 관리', 'Администрирование CMS', 'إدارة CMS', 'Administrare CMS'),
+ ('Serveur Gopher', 'Gopher Server', 'Gopher-Server', 'Servidor Gopher', 'Server Gopher', 'Server Gopher', 'Servidor Gopher', 'Gopher-server', 'Gopher-server', 'Gopher サーバー', 'Gopher 服务器', 'Gopher 서버', 'Сервер Gopher', 'خادم Gopher', 'Server Gopher'),
+ ('Serveur Git', 'Git Server', 'Git-Server', 'Servidor Git', 'Server Git', 'Server Git', 'Servidor Git', 'Git-server', 'Git-server', 'Git サーバー', 'Git 服务器', 'Git 서버', 'Сервер Git', 'خادم Git', 'Server Git'),
+ ('Serveur FTP', 'FTP Server', 'FTP-Server', 'Servidor FTP', 'Server FTP', 'Server FTP', 'Servidor FTP', 'FTP-server', 'FTP-server', 'FTP サーバー', 'FTP 服务器', 'FTP 서버', 'Сервер FTP', 'خادم FTP', 'Server FTP'),
+ ('JURON Administration', 'JURON Administration', 'JURON-Verwaltung', 'Administración del JURON', 'Amministrazione JURON', 'Administrimi i JURON', 'Administração do JURON', 'JURON-administration', 'JURON-administration', 'JURON 管理', 'JURON 管理', 'JURON 관리', 'Администрирование JURON', 'إدارة JURON', 'Administrare JURON'),
 ]
 # --- fin de la table ---
 

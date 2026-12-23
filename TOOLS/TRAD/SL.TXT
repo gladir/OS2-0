@@ -403,6 +403,10 @@ F1CAEE	Mišolovka
 F8999A	Pogona ni mogoče premakniti ali kopirati; Ctrl+Shift ustvari bližnjico.
 E73590	Skrbništvo UniPascala
 BEEAA6	Skrbništvo CMS
+9CF076	Strežnik Gopher
+BCAB96	Strežnik Git
+956DCE	Strežnik FTP
+FDE22F	Skrbništvo JURON
 1B6DB8	Z upraviteljem opravil zaprite
 40AE63	VCCTL - Cement in beton
 1CEB72	Zakleni računalnik

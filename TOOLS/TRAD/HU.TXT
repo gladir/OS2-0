@@ -403,6 +403,10 @@ F1CAEE	Egérfogó
 F8999A	Meghajtó nem helyezhető át és nem másolható; a Ctrl+Shift parancsikont hoz létre.
 E73590	UniPascal-adminisztráció
 BEEAA6	CMS-adminisztráció
+9CF076	Gopher-kiszolgáló
+BCAB96	Git-kiszolgáló
+956DCE	FTP-kiszolgáló
+FDE22F	JURON-adminisztráció
 1B6DB8	A Feladatkezelővel zárja be
 40AE63	VCCTL - Cement és beton
 1CEB72	Számítógép zárolása

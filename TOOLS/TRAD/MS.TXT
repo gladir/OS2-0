@@ -400,6 +400,10 @@ F1CAEE	Perangkap tikus
 F8999A	Pemacu tidak boleh dipindahkan atau disalin; Ctrl+Shift mencipta pintasan.
 E73590	Administrasi UniPascal
 BEEAA6	Administrasi CMS
+9CF076	Server Gopher
+BCAB96	Server Git
+956DCE	Server FTP
+FDE22F	Administrasi JURON
 1B6DB8	Gunakan Pengurus tugas untuk menutup
 40AE63	VCCTL - Semen dan beton
 1CEB72	Kunci komputer
