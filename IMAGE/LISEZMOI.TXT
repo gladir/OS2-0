@@ -7083,6 +7083,21 @@ Nouveaux parametres de ZeroCode : /LISTE /JSON (evenement "sessions"),
 /MODELES /JSON (evenement "models") et /SESSION:id /REJOUER (relit une
 conversation en evenements JSON). CODE /TEST : 222 essais sur COM1.
 
+ZeroCode : telechargement d'un modele local (corrige)
+-----------------------------------------------------
+Corrige : ZeroCode s'arretait sur SYS3175 TRAP 0010 (virgule flottante)
+au premier acces au reseau, sur un vrai processeur ou sous VirtualBox.
+Le noyau appelait l'initialisation du pilote reseau (E1000.DLL,
+PCNET.DLL...) dans le fil de travail de ZeroCode, dont les calculs
+avaient laisse des exceptions x87 en attente ; le code d'entree de la
+DLL (mot de controle 1332h) les demasquait. CallEntry garde maintenant
+l'etat x87 du fil (FNSTENV), l'efface pendant l'initialisation (FNCLEX)
+et le rend ensuite (FLDENV). Corrige aussi : la fenetre restait figee
+sur "Connexion a us.aws.cdn.hf.co..." pendant le telechargement (le fil
+rend maintenant la main toutes les 20 ms : progression en Mo et en %),
+et un petit modele (contexte de 2048 jetons) refusait le premier
+message ; la reponse est alors limitee a la place qui reste.
+
 Pascal Developer : menus Executer et Compiler, accents (nouveau, corrige)
 ------------------------------------------------------------------------
 Corrige : le menu s'appelait "Fenetre" avec un accent grave ; les

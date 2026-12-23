@@ -9599,9 +9599,10 @@ Var
    faux si le flux s'arrete avant }
  Function CopyBody(Cnt:Int64):Boolean;
  Var
-  Av:LongInt;
+  Av,T,TYield:LongInt;
  Begin
   CopyBody:=True;
+  TYield:=MsCount;
   While Ok and((Cnt<0)or(Cnt>0))do Begin
    If NRPos>=NRLen Then Begin
     If not NFill Then Begin CopyBody:=Cnt<0;Exit;End;
@@ -9611,6 +9612,12 @@ Var
    Sink(NRPos,Av);
    Inc(NRPos,Av);
    If Cnt>0 Then Dec(Cnt,Av);
+   { le fil de PM n'est pas preempte : quand les donnees arrivent sans
+     arret (reseau rapide), TlsRecv rend toujours un bloc et la fenetre
+     ne se redessinait plus (ligne d'etat figee sur "Connexion a...",
+     bouton Arreter sans effet) ; rendre la main toutes les 20 ms }
+   T:=MsCount;
+   If(T-TYield>=20)or(T<TYield)Then Begin DosSleep(0);TYield:=MsCount;End;
    If EngStop<>0 Then Begin Ok:=False;Err:='t'+#130+'l'+#130+
      'chargement interrompu';End;
   End;
@@ -12784,6 +12791,14 @@ Begin
   If Length(T)+MaxGen<EngNCtx Then Break;
   Inc(Skip);
   While(Skip<CvN)and(CvMsg[Skip].Role<>MR_USER)do Inc(Skip);
+  { plus rien a omettre : un petit modele (contexte de 2048 jetons quand la
+    memoire est comptee) recoit deja ~1600 jetons de consignes et d'outils ;
+    on reduit alors la reponse a la place qui reste (256 jetons au moins)
+    au lieu de refuser le premier message }
+  If(Skip>=CvN)and(Length(T)+256<EngNCtx)Then Begin
+   MaxGen:=EngNCtx-Length(T)-1;
+   Break;
+  End;
   If Skip>=CvN Then Begin
    StErr:='la conversation est trop longue pour le contexte du mod'+#138+'le ('+IStr(Length(T))+
     ' jetons sur '+IStr(EngNCtx)+') : nouvelle session conseill'+#130+'e';

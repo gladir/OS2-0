@@ -8,6 +8,7 @@ Le démarrage d'OS2-Zero se fait en trois fichiers, comme sous OS/2 : **OS2BOOT*
 - [Sécurité d'OS/2 (Ctrl+Alt+Suppr)](#sécurité-dos2-ctrlaltsuppr)
 - [Écran de démarrage graphique](#écran-de-démarrage-graphique)
 - [Éditeur de ligne : complétion des noms par Tab (nouveau)](#éditeur-de-ligne--complétion-des-noms-par-tab-nouveau)
+- [Initialisation des DLL et virgule flottante (corrigé)](#initialisation-des-dll-et-virgule-flottante-corrigé)
 
 ## Noyau OS/2 32 bits et CD-ROM amorçable
 
@@ -114,3 +115,13 @@ Voir <a href="https://github.com/gladir/OS2-0/blob/main/IMAGE/LISEZMOI.TXT">IMAG
 <b>Nouveau (partie 6).</b> L'éditeur de ligne du noyau (<code>ReadLine</code>) lit les lignes tapées au clavier en plein écran, dans une fenêtre OS/2 et sur la console série. Il gère l'édition, l'historique (KEYS) et F3. Il complète maintenant les noms de fichiers et de répertoires par <b>Tab</b> et <b>Maj+Tab</b>, mais seulement pour un processus qui l'a demandé par <b>KrnTaskCtl 124</b> (P1 = 1 oui, 0 non, autre valeur : lire ; le réglage est le champ <code>TabComp</code> du processus, faux à sa création). CMD.EXE le demande pour son invite ; les autres programmes gardent l'ancien comportement (Tab ignoré).
 
 Les candidats viennent de <code>TabNext</code> (partie 11), qui passe par FindFirstFileA, FindNextFileA et FindClose ; ils viennent donc aussi bien du CD-ROM et du disque virtuel que des FSD. L'ordre est alphabétique, sans tenir compte de la casse. Le noyau ne garde pas de liste : il refait la recherche à chaque Tab et prend le nom qui suit le précédent. Maj+Tab est reconnu par le code 0Fh sans caractère (fenêtre OS/2) ou par Tab avec Maj enfoncé (plein écran : <code>KbdLastXt</code>, état des touches de la dernière frappe rendue par <code>GetKey</code>). Description complète : [Complétion des noms par Tab](Commandes#complétion-des-noms-par-tab-dans-cmdexe-nouveau).
+
+## Initialisation des DLL et virgule flottante (corrigé)
+
+<b>Corrigé (partie 13, <code>CallEntry</code>).</b> ZeroCode s'arrêtait sur <b>SYS3175 ... TRAP 0010</b> (erreur de virgule flottante, EIP dans la zone des DLL) quand on téléchargeait un modèle local, sur un vrai processeur ou sous VirtualBox. La pile d'appels (<code>_TPF_CALLENTRY</code>, puis <code>_TPF_LOADMODULE</code> juste après l'appel de <code>CallEntry</code>) montrait que la faute se produisait dans le <b>code d'initialisation d'une DLL</b> : celle du pilote réseau (E1000.DLL, PCNET.DLL...), chargée au premier accès au réseau par le fil de travail de ZeroCode.
+
+Cause : un fil créé par <code>DosCreateThread</code> commence avec l'état x87 de <code>FNINIT</code> (mot de contrôle 037Fh, toutes les exceptions masquées). Ses calculs laissent donc des indicateurs d'exception <b>en attente</b> sans faute (division par zéro, débordement...). Or le code d'entrée d'une DLL produite par OS2PC charge le mot de contrôle 1332h, qui démasque les exceptions IE, ZE et OE. L'indicateur en attente devient alors une faute #MF à l'instruction x87 suivante, dans la DLL. De plus, le fil gardait ensuite ce mot de contrôle.
+
+Correction : <code>CallEntry</code> garde l'environnement x87 du fil (<code>FNSTENV</code>, sur la pile), efface les indicateurs (<code>FNCLEX</code>) avant d'appeler l'entrée de la DLL, puis rend l'environnement (<code>FNCLEX</code>, <code>FLDENV</code>). L'initialisation d'une DLL ne dépend plus des calculs du fil qui la charge, et elle ne change plus son mot de contrôle. Cela vaut pour les DLL importées au chargement d'un programme comme pour <code>DosLoadModule</code>.
+
+Essais : QEMU sans KVM ne lève pas ces exceptions x87 ; la faute ne s'y reproduit donc pas. Le mécanisme a été vérifié sur le processeur de la machine de construction, avec un petit programme de Free Pascal qui fait la même suite d'instructions : sans la correction, erreur 208 ; avec la correction (FNSTENV, FNCLEX, FLDENV), pas de faute et le mot de contrôle du fil est rendu. Avec le noyau corrigé, OS2-Zero démarre dans QEMU, et ZeroCode charge E1000.DLL, liste les fichiers d'un dépôt Hugging Face, télécharge le modèle de 100 Mo et le charge (voir [ZeroCode](Programmes-Developer-Kit#zerocode-appszerocodepas)).
