@@ -6622,6 +6622,18 @@ machine virtuelle, l'installation et le bureau s'affichent plus vite
 (page Configuration du systeme de l'installation : 100 instructions au
 lieu de 4168 a 16672 ecritures). Image identique au pel pres.
 
+Fenetres superposees sans eclairs (corrige)
+-------------------------------------------
+Quand plusieurs fenetres se recouvrent (dossiers, Fenetre OS/2,
+Horloge, GW-BASIC...), PMWIN ne redessine plus les fenetres du dessus
+chaque fois qu'une fenetre du dessous se redessine : le dessin de
+celle-ci est decoupe par les fenetres qui la recouvrent (WinBeginPaint,
+WinGetPS, WinQueryObscuring). Activer une fenetre ne redessine que son
+cadre, sa barre de titre et les parties qui etaient cachees ; deplacer
+ou fermer une fenetre ne redessine dessous que la partie decouverte.
+Les eclairs (fenetre du dessous affichee un instant par-dessus les
+autres) ont disparu.
+
 Mariage (MARIAGE.EXE ; source APPS\MARIAGE.PAS)
 -----------------------------------------------
 
