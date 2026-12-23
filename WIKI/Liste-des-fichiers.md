@@ -759,6 +759,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Client SourceForge (dossier Outils réseau, SFCLIENT.EXE) : gère dans le style d'un client SVN les projets Subversion hébergés par SourceForge (arbre des projets et du dépôt, copie de travail à cases à cocher, différences en couleurs, validation, branches, historique, annotation, API REST du site et fichiers publiés), avec le moteur de la commande SVN dans un fil de travail ; mot de passe gardé en mémoire seulement ; réglages dans C:\SFORGE\SFCLIENT.INI.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/BLUETOOT.PAS</b></td>
+			<td>Cette application, Bluetooth (dossier Outils réseau, BLUETOOT.EXE), détecte les périphériques Bluetooth classiques (BR/EDR) et basse consommation (LE) par un adaptateur USB (classe E0h/01h/01h) ou la partie Bluetooth d'une carte PCIe combinée Wi-Fi + Bluetooth (USB interne) : commandes HCI par la couche USB de GAMEPAD.DLL (Inquiry avec RSSI et EIR, Remote_Name_Request, balayage LE), liste (nom, adresse, type, genre, signal), détails (classe décodée, apparence, fabricant, données EIR), graphique de la force du signal sur 60 s ou 5 min, page Adaptateur et journal HCI, enregistrement de la liste dans C:\BLUETOOT.TXT, mode démonstration (données simulées, indiqué dans le titre), <code>/TEST</code> sur COM1.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/WEBSRV.PAS</b></td>
 			<td>Serveur Web (dossier Outils réseau du bureau) : un seul fichier source pour le serveur (<code>WEBSRV /SERVICE</code> : HTTP/1.1, HTTPS en TLS 1.3, hôtes virtuels, pages <b>.psp</b> (Pascal Server Pages), <b>.asp</b> (VBScript) et <b>.php</b> (PHP) compilées et exécutées dans le serveur) et sa console de Presentation Manager dans le style d'IIS (arbre des sites et des fonctionnalités, panneau qui suit l'arbre, volet Actions, menus déroulants) ; démarrage avec OS/2 par une ligne <code>RUN=</code> de CONFIG.SYS, désactivé par défaut.</td>
 		</tr>

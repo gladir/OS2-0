@@ -397,6 +397,9 @@ echo "== Manettes de jeu USB : GAMEPAD.DLL"
 # de la classe video (UVC 1.0/1.1/1.5 : Anker PowerConf C200, Logitech...), formats MJPEG,
 # YUY2 et NV12, commandes de l'image (luminosite, contraste...). Servi a WEBCAM.EXE (Camera,
 # dossier Multimedia) et au Gestionnaire de peripheriques (DEVMGR.EXE, categorie Cameras)
+# GAMEPAD.DLL lit aussi un point d'interruption generique (UsbIntOpen, UsbIntRead,
+# UsbIntClose : file de 4 Ko) et reconnait les adaptateurs Bluetooth (classe
+# E0h/01h/01h) : les evenements HCI de BLUETOOT.EXE (Bluetooth, Outils reseau)
 echo "== Cameras USB (UVC) : CAMERA.DLL"
 "$W/os2pc" -Q "$ROOT/DLL/CAMERA.PAS" "$W/cd/CAMERA.DLL" > "$W/CAMERA.log" 2>&1 || { cat "$W/CAMERA.log"; exit 1; }
 # W32GUI.DLL (DLL/W32GUI.PAS) : fenetre et dessin Win32 (RegisterClassA, CreateWindowExA,
@@ -479,6 +482,15 @@ echo "== Client Torrent (OS2PC : APPS/TORRENT.PAS, BitTorrent, magnet, trackers)
 # enregistre. Plus de 300000 octets : compresse par MKZEXE (OS2Z)
 echo "== Client SourceForge (OS2PC : APPS/SFCLIENT.PAS, projets Subversion de SourceForge)"
 "$W/os2pc" -Q "$ROOT/APPS/SFCLIENT.PAS" "$W/cd/SFCLIENT.EXE"
+# Bluetooth (dossier Outils reseau) : un seul source, APPS/BLUETOOT.PAS ; detecte
+# les peripheriques Bluetooth (classiques BR/EDR et basse consommation LE) par un
+# adaptateur USB (classe E0h/01h/01h, aussi la partie Bluetooth des cartes PCIe
+# combinees Wi-Fi + Bluetooth, branchee en USB interne) ; commandes HCI par la
+# couche USB generique de GAMEPAD.DLL (UsbCtl, UsbIntOpen/UsbIntRead) : Inquiry
+# avec RSSI et EIR, Remote Name Request, balayage LE ; liste, details, graphique
+# de la force du signal, mode demonstration (donnees simulees, ainsi nomme)
+echo "== Bluetooth (OS2PC : APPS/BLUETOOT.PAS, peripheriques Bluetooth par USB)"
+"$W/os2pc" -Q "$ROOT/APPS/BLUETOOT.PAS" "$W/cd/BLUETOOT.EXE"
 # Serveur Web (dossier Outils reseau) : un seul source, APPS/WEBSRV.PAS, pour
 # le serveur (WEBSRV /SERVICE : HTTP/1.1, HTTPS TLS 1.3, hotes virtuels,
 # moteurs PSP, ASP et PHP integres) et sa console de Presentation Manager dans le

@@ -482,6 +482,10 @@ Const
     de SourceForge : depot (trois disques bleus empiles) et enclume grise de
     la forge avec des etincelles (dessin original, sans le logo du site) }
   IC_SFCLIENT = 244;
+  { Outils reseau : Bluetooth (APPS/BLUETOOT.PAS), detection des
+    peripheriques Bluetooth : rune bleue stylisee dans une capsule bleue,
+    ondes radio a droite }
+  IC_BLUETOOTH = 300;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4; CBS_OWNERDRAW = $0100;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -22209,6 +22213,11 @@ Begin
           de travail, historique, validations, API REST, APPS/SFCLIENT.PAS) }
         If FileExists('C:\SFCLIENT.EXE') Then
           Dummy := NewItem(V, IC_SFCLIENT, OB_GAME, 'Client SourceForge', 'C:\SFCLIENT.EXE');
+        { Bluetooth : detection des peripheriques Bluetooth (classiques et
+          LE) par un adaptateur USB ou une carte PCIe combinee, noms,
+          classes, force du signal en graphique (APPS/BLUETOOT.PAS) }
+        If FileExists('C:\BLUETOOT.EXE') Then
+          Dummy := NewItem(V, IC_BLUETOOTH, OB_GAME, 'Bluetooth', 'C:\BLUETOOT.EXE');
         { Configuration TCP/IP (carnet a la Warp 4 : adresse fixe ou DHCP,
           routage, DNS, HOSTS, pilote, serveurs au demarrage, TCPCFG.PAS) }
         If FileExists('C:\TCPCFG.EXE') Then
@@ -24269,6 +24278,25 @@ Begin
         GBox(Hps, X + 15, Y + 4, X + 19, Y + 6, CLR_DARKCYAN, DRO_FILL);
         GBox(Hps, X + 21, Y + 4, X + 25, Y + 6, CLR_DARKCYAN, DRO_FILL);
         GBox(Hps, X + 27, Y + 4, X + 28, Y + 6, CLR_DARKCYAN, DRO_FILL);
+      End;
+    IC_BLUETOOTH :
+      Begin
+        { capsule bleue, rune Bluetooth blanche, ondes radio a droite }
+        GDisc(Hps, X + 14, Y + 22, 7, CLR_BLUE);
+        GDisc(Hps, X + 14, Y + 9, 7, CLR_BLUE);
+        GBox(Hps, X + 7, Y + 9, X + 21, Y + 22, CLR_BLUE, DRO_FILL);
+        For K := 0 To 1 Do
+        Begin
+          GLn(Hps, X + 14 + K, Y + 4, X + 14 + K, Y + 27, CLR_WHITE);
+          GLn(Hps, X + 14 + K, Y + 27, X + 19 + K, Y + 22, CLR_WHITE);
+          GLn(Hps, X + 19 + K, Y + 22, X + 9 + K, Y + 12, CLR_WHITE);
+          GLn(Hps, X + 14 + K, Y + 4, X + 19 + K, Y + 9, CLR_WHITE);
+          GLn(Hps, X + 19 + K, Y + 9, X + 9 + K, Y + 19, CLR_WHITE);
+        End;
+        GLn(Hps, X + 25, Y + 12, X + 26, Y + 15, CLR_DARKCYAN);
+        GLn(Hps, X + 26, Y + 16, X + 25, Y + 19, CLR_DARKCYAN);
+        GLn(Hps, X + 28, Y + 10, X + 29, Y + 15, CLR_DARKCYAN);
+        GLn(Hps, X + 29, Y + 16, X + 28, Y + 21, CLR_DARKCYAN);
       End;
     IC_SFCLIENT :
       Begin

@@ -7146,3 +7146,28 @@ clic ou Ouvrir ouvre l'exemple, Ctrl+F9 le compile et l'execute. Lance
 sans fichier, Pascal Developer se place dans C:\PASCAL et la boite
 Ouvrir (F3) y commence. Les 55 exemples se compilent par OS2PC et
 s'executent dans OS2-Zero.
+
+Bluetooth (nouveau)
+-------------------
+Le dossier Outils reseau contient l'application Bluetooth (BLUETOOT.EXE) :
+elle detecte les peripheriques Bluetooth a portee, classiques (BR/EDR :
+telephones, casques, claviers...) et basse consommation (LE : montres,
+capteurs, balises...). Il faut un adaptateur Bluetooth USB (classe
+E0h/01h/01h, comme presque toutes les cles) ou une carte PCI/PCIe ou M.2
+combinee Wi-Fi + Bluetooth, dont la partie Bluetooth est branchee sur un
+port USB interne. Les commandes HCI passent par la couche USB de
+GAMEPAD.DLL (UHCI, OHCI, EHCI, xHCI ; ports racine seulement) : Inquiry
+avec RSSI et EIR, Remote_Name_Request et balayage LE. La fenetre montre la
+liste (nom, adresse, type, genre, signal en dBm), les details d'un
+appareil (Entree ou double clic : classe decodee, services, apparence,
+fabricant, donnees EIR), un graphique de la force du signal sur 60 s ou
+5 min et la page Adaptateur (puce, versions HCI et LMP, controleurs USB,
+cartes PCI sans fil, journal HCI). Recherche -> Rechercher (F5) lance la
+recherche, Echap l'arrete ; Fichier -> Enregistrer la liste ecrit
+C:\BLUETOOT.TXT. Sans adaptateur, l'application le dit et montre les
+controleurs USB vus. Recherche -> Mode demonstration (ou BLUETOOT /DEMO)
+montre des appareils simules, marques "(demo)" ; le titre de la fenetre
+l'indique. BLUETOOT /TEST ecrit l'etat et une recherche de 12 s sur COM1.
+Comme la Manette de jeu, l'application prend les controleurs USB au BIOS :
+le clavier et la souris USB emules par le BIOS ne repondent plus ensuite
+(le clavier et la souris PS/2 restent).
