@@ -351,14 +351,28 @@ IF NOT EXIST ..\BUILD\CD\RDPSRV.EXE GOTO ERREUR
 ECHO == Serveur SSH (OS2PC : APPS\SSHSRV.PAS, SSH-2 chiffre, CMD.EXE ; SSHSRV /? pour les parametres)
 ..\BUILD\OS2PC -Q ..\APPS\SSHSRV.PAS ..\BUILD\CD\SSHSRV.EXE
 IF NOT EXIST ..\BUILD\CD\SSHSRV.EXE GOTO ERREUR
+ECHO == Serveur FTP (OS2PC : APPS\FTPSRV.PAS, RFC 959, mode passif, comptes ; FTPSRV /? pour les parametres)
+..\BUILD\OS2PC -Q ..\APPS\FTPSRV.PAS ..\BUILD\CD\FTPSRV.EXE
+IF NOT EXIST ..\BUILD\CD\FTPSRV.EXE GOTO ERREUR
 REM ZeroSMB : serveur de fichiers SMB2/SMB3 compatible Windows (NTLMv2, signature,
 REM chiffrement ; aucun partage sans compte ; RUN=C:\ZEROSMB.EXE /START dans CONFIG.SYS)
 ECHO == ZeroSMB (OS2PC : APPS\ZEROSMB.PAS, serveur SMB2/SMB3 ; ZEROSMB /? pour les parametres)
 ..\BUILD\OS2PC -Q ..\APPS\ZEROSMB.PAS ..\BUILD\CD\ZEROSMB.EXE
 IF NOT EXIST ..\BUILD\CD\ZEROSMB.EXE GOTO ERREUR
+REM Serveur Git : depots nus dans C:\GIT, git:// (9418) et smart HTTP (8080) ;
+REM clone, fetch, push avec un compte ; RUN=C:\GITSRV.EXE /START /MIN dans CONFIG.SYS
+ECHO == Serveur Git (OS2PC : APPS\GITSRV.PAS, git:// et smart HTTP ; GITSRV /? pour les parametres)
+..\BUILD\OS2PC -Q ..\APPS\GITSRV.PAS ..\BUILD\CD\GITSRV.EXE
+IF NOT EXIST ..\BUILD\CD\GITSRV.EXE GOTO ERREUR
 ECHO == Serveur de jeux (OS2PC : APPS\GAMESRV.PAS, GNP/1, salons, relais, statistiques ; GAMESRV /? pour les parametres)
 ..\BUILD\OS2PC -Q ..\APPS\GAMESRV.PAS ..\BUILD\CD\GAMESRV.EXE
 IF NOT EXIST ..\BUILD\CD\GAMESRV.EXE GOTO ERREUR
+REM Serveur Gopher (Outils reseau) : Gopher RFC 1436 sur TCP 70, gophermap, listes,
+REM recherche plein texte (type 7), Gopher+ minimal ; dossier publie C:\GOPHER ;
+REM plus de serveur quand la fenetre est fermee ; RUN=C:\GOPHSRV.EXE /START dans CONFIG.SYS
+ECHO == Serveur Gopher (OS2PC : APPS\GOPHSRV.PAS, RFC 1436, gophermap, recherche ; GOPHSRV /? pour les parametres)
+..\BUILD\OS2PC -Q ..\APPS\GOPHSRV.PAS ..\BUILD\CD\GOPHSRV.EXE
+IF NOT EXIST ..\BUILD\CD\GOPHSRV.EXE GOTO ERREUR
 ECHO == Outil de migration (OS2PC : APPS\MIGTOOLS.PAS, images de disque, AWS, OCI ; MIGTOOLS /? pour les parametres)
 ..\BUILD\OS2PC -Q ..\APPS\MIGTOOLS.PAS ..\BUILD\CD\MIGTOOLS.EXE
 IF NOT EXIST ..\BUILD\CD\MIGTOOLS.EXE GOTO ERREUR
@@ -376,6 +390,14 @@ ECHO == CMS (MKPAK : CMS -> CMS.PAK ; OS2PC : APPS\CMSADMIN.PAS, CMS Administrat
 IF NOT EXIST ..\BUILD\CD\CMS.PAK GOTO ERREUR
 ..\BUILD\OS2PC -Q ..\APPS\CMSADMIN.PAS ..\BUILD\CD\CMSADMIN.EXE
 IF NOT EXIST ..\BUILD\CD\CMSADMIN.EXE GOTO ERREUR
+REM JURON : gestion de projets agile en PSP (backlog, sprints, taches, sous-taches,
+REM tableau, utilisateurs et roles ; WEB, UNIT, base Btrieve) dans JURON.PAK, et
+REM JURON Administration (Outils reseau) qui l'installe, le configure et le gere
+ECHO == JURON (MKPAK : JURON -> JURON.PAK ; OS2PC : APPS\JURADMIN.PAS, JURON Administration)
+..\BUILD\MKPAK ..\BUILD\CD\JURON.PAK ..\JURON LOG TEMP BACKUP CONFIG
+IF NOT EXIST ..\BUILD\CD\JURON.PAK GOTO ERREUR
+..\BUILD\OS2PC -Q ..\APPS\JURADMIN.PAS ..\BUILD\CD\JURADMIN.EXE
+IF NOT EXIST ..\BUILD\CD\JURADMIN.EXE GOTO ERREUR
 ECHO == Web Developer (OS2PC : APPS\WEBDEV.PAS, editeur de pages Web dans le genre de HomeSite)
 ..\BUILD\OS2PC -Q ..\APPS\WEBDEV.PAS ..\BUILD\CD\WEBDEV.EXE
 IF NOT EXIST ..\BUILD\CD\WEBDEV.EXE GOTO ERREUR

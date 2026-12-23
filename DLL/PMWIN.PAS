@@ -257,6 +257,7 @@ Const
 Type
   PLong = ^LongInt;
   PWord = ^Word;
+  TZMark = Array[0..1023] Of Byte;          { une marque par fenetre (MaxWin) }
   PByte = ^Byte;
   TBytes = Array[0..307199] Of Byte;
   PBytes = ^TBytes;
@@ -304,6 +305,16 @@ Var
   MouseX, MouseY, MouseBtn, LastMsgTime, TrackShown : LongInt;
   { --- espaces de presentation --- }
   PsUse, PsWin, PsX1, PsY1, PsX2, PsY2, PsOrgX, PsOrgY, PsKind : Array[0..MaxPS - 1] Of LongInt;
+  { 1 : les fenetres placees au-dessus sont exclues du dessin de l'espace
+    (WinBeginPaint, bureau : voir ObscRects) }
+  PsEx : Array[0..MaxPS - 1] Of LongInt;
+  { partie "reelle" de la zone a mettre a jour (WRv = 1) : ce qui a ete
+    invalide autrement que par un changement d'activation (UpdAct,
+    InvalActFrame) ; FramePaint ne remplit l'interieur du cadre que la ;
+    WRv = 0 : bordure seulement }
+  WRx1, WRy1, WRx2, WRy2 : Array[0..MaxWin - 1] Of LongInt;
+  WRv : Array[0..MaxWin - 1] Of Byte;
+  UpdAct : Boolean;
   { --- elements (listes, menus) --- }
   ItWin, ItPos, ItId, ItStyle, ItAttr, ItSub, ItHandle : Array[0..MaxItem - 1] Of LongInt;
   ItText : Array[0..MaxItem * ItemSlot - 1] Of Byte;
@@ -4356,15 +4367,58 @@ Function WinGetMinPosition(H, P, PPtl : LongInt) : LongInt; Forward;
 Procedure VisNotify(I : LongInt); Forward;
 
 { WinSetWindowPos(hwnd, hwndInsertBehind, x, y, cx, cy, fl) : BOOL }
+{ Fenetres placees au-dessus de I (hors de ses descendantes) : Z[J] = 1 }
+Procedure MarkAbove(I : LongInt; Var Z : TZMark);
+Var Q, J : LongInt; Found : Boolean;
+Begin
+  FillChar(Z, SizeOf(Z), 0);
+  BuildPOrd;
+  Found := False;
+  For Q := 0 To PCnt - 1 Do
+  Begin
+    J := POrd[Q];
+    If Found And (J > 1) And Not IsChildOf(J, I) Then Z[J] := 1;
+    If J = I Then Found := True;
+  End;
+End;
+
+{ Apres un changement de la fenetre I (deplacement, taille, ordre,
+  masquee) : dans son ancien rectangle, seules les fenetres qui ne sont
+  pas restees au-dessus d'elle sont a redessiner (celles qui etaient et
+  restent au-dessus n'ont pas change) ; leur dessin est decoupe par les
+  fenetres du dessus. Avant : tout l'ancien rectangle de toutes les
+  fenetres (InvalScreen), d'ou les eclairs a chaque activation. }
+Procedure InvalExposed(I, X1, Y1, X2, Y2 : LongInt; Var ZOld : TZMark);
+Var Q, J : LongInt; Found, Here : Boolean; ZNew : TZMark;
+Begin
+  If VisLock > 0 Then Exit;
+  MarkAbove(I, ZNew);
+  BuildPOrd;
+  Here := False;
+  For Q := 0 To PCnt - 1 Do
+    If POrd[Q] = I Then Here := True;
+  For Q := 0 To PCnt - 1 Do
+  Begin
+    J := POrd[Q];
+    If (J <> I) And ((J <= 1) Or Not IsChildOf(J, I)) Then
+    Begin
+      { fenetre masquee : l'ordre des autres est inchange }
+      If Not Here Then ZNew[J] := ZOld[J];
+      If (J = 0) Or Not ((ZOld[J] <> 0) And (ZNew[J] <> 0)) Then AddUpd(J, X1, Y1, X2, Y2);
+    End;
+  End;
+End;
+
 Function WinSetWindowPos(H, HBehind, X, Y, Cx, Cy, Fl : LongInt) : LongInt;
-Var I, B, OX1, OY1, OX2, OY2, OCx, OCy, Swp, K : LongInt; Was, Changed : Boolean;
+Var I, B, OX1, OY1, OX2, OY2, OCx, OCy, Swp, K : LongInt; Was, Changed, Geom : Boolean; ZOld : TZMark;
 Begin
   WinSetWindowPos := 0;
   I := WChk(H);
   If I < 2 Then Exit;
   Was := VisRect(I, OX1, OY1, OX2, OY2);
+  If GMode <> 0 Then MarkAbove(I, ZOld);
   OCx := WCX[I]; OCy := WCY[I];
-  Changed := False;
+  Changed := False; Geom := False;
   { WM_ADJUSTWINDOWPOS : la fenetre peut corriger le SWP }
   If (Fl And SWP_NOADJUST) = 0 Then
   Begin
@@ -4410,14 +4464,14 @@ Begin
     If (X <> WX[I]) Or (Y <> WY[I]) Then
     Begin
       WX[I] := X; WY[I] := Y;
-      Changed := True;
+      Changed := True; Geom := True;
       Dummy := SendM(H, WM_MOVE, 0, 0);
     End;
   If (Fl And SWP_SIZE) <> 0 Then
     If (Cx <> WCX[I]) Or (Cy <> WCY[I]) Then
     Begin
       WCX[I] := MaxI(Cx, 0); WCY[I] := MaxI(Cy, 0);
-      Changed := True;
+      Changed := True; Geom := True;
       Dummy := SendM(H, WM_SIZE, Mk2(OCx, OCy), Mk2(WCX[I], WCY[I]));
     End;
   If (Fl And SWP_ZORDER) <> 0 Then
@@ -4431,13 +4485,13 @@ Begin
   If ((Fl And SWP_SHOW) <> 0) And ((WStyle[I] And WS_VISIBLE) = 0) Then
   Begin
     WStyle[I] := WStyle[I] Or WS_VISIBLE;
-    Changed := True;
+    Changed := True; Geom := True;
     Dummy := SendM(H, WM_SHOW, 1, 0);
   End;
   If ((Fl And SWP_HIDE) <> 0) And ((WStyle[I] And WS_VISIBLE) <> 0) Then
   Begin
     WStyle[I] := WStyle[I] And Not WS_VISIBLE;
-    Changed := True;
+    Changed := True; Geom := True;
     Dummy := SendM(H, WM_SHOW, 0, 0);
     If (FocusWin = I) Or ((FocusWin > 1) And IsChildOf(FocusWin, I)) Then FocusTo(0);
     { fenetre active cachee (boite de dialogue fermee par
@@ -4446,8 +4500,23 @@ Begin
   End;
   If Changed And ((Fl And SWP_NOREDRAW) = 0) Then
   Begin
-    If Was Then InvalScreen(OX1, OY1, OX2, OY2);
-    InvalWin(I);
+    If Was Then
+    Begin
+      If GMode <> 0 Then InvalExposed(I, OX1, OY1, OX2, OY2, ZOld)
+      Else InvalScreen(OX1, OY1, OX2, OY2);
+    End;
+    { ordre seulement (ecran graphique) : les parties decouvertes }
+    If (GMode <> 0) And Was And Not Geom Then InvalUncovered(I, ZOld)
+    Else
+    Begin
+      { deplacee ou redimensionnee : les zones en attente de I et de ses
+        descendantes (coordonnees de l'ecran) ne valent plus ; toute la
+        fenetre est redessinee a sa nouvelle place }
+      If Geom Then
+        For K := 2 To MaxWin - 1 Do
+          If (WUse[K] <> 0) And (WUpd[K] <> 0) And ((K = I) Or IsChildOf(K, I)) Then WUpd[K] := 0;
+      InvalWin(I);
+    End;
   End;
   If Changed Then
   Begin
@@ -5166,6 +5235,20 @@ Begin
   Else If Not VisRect(I, A1, B1, A2, B2) Then Exit;
   A1 := MaxI(A1, X1); B1 := MaxI(B1, Y1); A2 := MinI(A2, X2); B2 := MinI(B2, Y2);
   If (A1 >= A2) Or (B1 >= B2) Then Exit;
+  If WUpd[I] = 0 Then WRv[I] := 0;
+  If Not UpdAct Then
+  Begin
+    If WRv[I] = 0 Then
+    Begin
+      WRx1[I] := A1; WRy1[I] := B1; WRx2[I] := A2; WRy2[I] := B2;
+      WRv[I] := 1;
+    End
+    Else
+    Begin
+      WRx1[I] := MinI(WRx1[I], A1); WRy1[I] := MinI(WRy1[I], B1);
+      WRx2[I] := MaxI(WRx2[I], A2); WRy2[I] := MaxI(WRy2[I], B2);
+    End;
+  End;
   If WUpd[I] = 0 Then
   Begin
     WUx1[I] := A1; WUy1[I] := B1; WUx2[I] := A2; WUy2[I] := B2;
@@ -5178,6 +5261,68 @@ Begin
   End;
 End;
 
+{ Fenetres qui recouvrent I dans le rectangle ecran : dessinees apres
+  elle et qui ne sont pas ses descendantes (pour le bureau, I = 0 : les
+  fenetres de premier niveau). Leurs rectangles visibles vont en P (16
+  octets chacun, Max au plus) si P <> 0 ; rend leur nombre, ou -1 s'il y
+  en a plus de Max (le decoupage serait incomplet).
+  Decoupage par les fenetres du dessus (demande 119) : avant, le dessin
+  d'une fenetre n'etait limite qu'a son rectangle ; toutes les fenetres
+  placees au-dessus etaient donc invalidees a leur tour et se
+  redessinaient apres elle (methode du peintre). Elles s'effacaient et se
+  repeignaient a chaque mise a jour d'une fenetre du dessous : des
+  eclairs sur un bureau charge. Maintenant (ecran graphique), le dessin
+  de la fenetre exclut les rectangles des fenetres du dessus, et seules
+  la fenetre et ses descendantes sont invalidees. }
+Function ObscRects(I, X1, Y1, X2, Y2, P, Max : LongInt) : LongInt;
+Var Q, J, N, A1, B1, A2, B2 : LongInt; Found : Boolean;
+Begin
+  ObscRects := 0;
+  If (X1 >= X2) Or (Y1 >= Y2) Then Exit;
+  BuildPOrd;
+  Found := I = 0; N := 0;
+  For Q := 0 To PCnt - 1 Do
+  Begin
+    J := POrd[Q];
+    { seules comptent les soeurs de I et de ses ancetres (les enfants
+      d'une fenetre sont dans son rectangle) }
+    If Found And (J > 1) And (J <> I) Then
+      If ((I = 0) And (WPar[J] = 0)) Or ((I > 0) And Not IsChildOf(J, I) And IsChildOf(I, WPar[J])) Then
+        If VisRect(J, A1, B1, A2, B2) Then
+          If (A1 < X2) And (A2 > X1) And (B1 < Y2) And (B2 > Y1) Then
+          Begin
+            If N >= Max Then
+            Begin
+              ObscRects := -1;
+              Exit;
+            End;
+            If P <> 0 Then
+            Begin
+              WrL(P + N * 16, A1); WrL(P + N * 16 + 4, B1); WrL(P + N * 16 + 8, A2); WrL(P + N * 16 + 12, B2);
+            End;
+            Inc(N);
+          End;
+    If J = I Then Found := True;
+  End;
+  ObscRects := N;
+End;
+
+{ Invalider les descendantes de I (rectangle ecran) ; Others : seulement
+  celles des autres processus }
+Procedure InvalDesc(I, X1, Y1, X2, Y2 : LongInt; Others : Boolean);
+Var K, J : LongInt; Found : Boolean;
+Begin
+  If (X1 >= X2) Or (Y1 >= Y2) Then Exit;
+  BuildPOrd;
+  Found := False;
+  For K := 0 To PCnt - 1 Do
+  Begin
+    J := POrd[K];
+    If Found And (J > 1) And IsChildOf(J, I) And (Not Others Or (WPid[J] <> MyPid)) Then AddUpd(J, X1, Y1, X2, Y2);
+    If J = I Then Found := True;
+  End;
+End;
+
 Procedure InvalScreen(X1, Y1, X2, Y2 : LongInt);
 Var K : LongInt;
 Begin
@@ -5186,10 +5331,19 @@ Begin
   For K := 0 To PCnt - 1 Do AddUpd(POrd[K], X1, Y1, X2, Y2);
 End;
 
-{ Invalider la fenetre I (rectangle ecran) et ce qui est dessine apres }
+{ Invalider la fenetre I (rectangle ecran) et ce qui est dessine apres ;
+  sur l'ecran graphique, la fenetre I et ses descendantes seulement : leur
+  dessin exclut les fenetres du dessus (WinBeginPaint revient a l'ancienne
+  methode si elles sont trop nombreuses) }
 Procedure InvalFrom(I, X1, Y1, X2, Y2 : LongInt);
 Var K : LongInt; Found : Boolean;
 Begin
+  If (GMode <> 0) And (I > 1) Then
+  Begin
+    AddUpd(I, X1, Y1, X2, Y2);
+    InvalDesc(I, X1, Y1, X2, Y2, False);
+    Exit;
+  End;
   BuildPOrd;
   Found := False;
   For K := 0 To PCnt - 1 Do
@@ -5244,6 +5398,48 @@ Begin
   Else If VisRect(I, X1, Y1, X2, Y2) Then InvalFrom(I, X1, Y1, X2, Y2);
 End;
 
+{ Cadre I active ou desactive : sur l'ecran graphique, seules sa bordure
+  (couleur de l'activation) et sa barre de titre sont redessinees ; le
+  client et les autres controles ne changent pas. Avant : toute la fenetre
+  etait effacee puis redessinee a chaque clic (eclair du contenu). }
+Procedure InvalActFrame(I : LongInt);
+Var X1, Y1, X2, Y2, T : LongInt;
+Begin
+  If (I < 2) Or (WUse[I] = 0) Then Exit;
+  If (GMode = 0) Or (KindOf(I) <> CK_FRAME) Then
+  Begin
+    InvalWin(I);
+    Exit;
+  End;
+  If Not VisRect(I, X1, Y1, X2, Y2) Then Exit;
+  UpdAct := True;
+  AddUpd(I, X1, Y1, X2, Y2);
+  UpdAct := False;
+  T := ChildId(I, FID_TITLEBAR);
+  If (T > 1) And VisRect(T, X1, Y1, X2, Y2) Then InvalFrom(T, X1, Y1, X2, Y2);
+End;
+
+{ Cadre F place au-dessus des autres (Z : fenetres qui etaient au-dessus
+  de lui, MarkAbove) : seules les parties que ces fenetres cachaient sont
+  redessinees }
+Procedure InvalUncovered(F : LongInt; Var Z : TZMark);
+Var Q, J, X1, Y1, X2, Y2, A1, B1, A2, B2 : LongInt; ZN : TZMark;
+Begin
+  If Not VisRect(F, X1, Y1, X2, Y2) Then Exit;
+  MarkAbove(F, ZN);
+  BuildPOrd;
+  For Q := 0 To PCnt - 1 Do
+  Begin
+    J := POrd[Q];
+    If (J > 1) And (Z[J] <> 0) And (ZN[J] = 0) Then
+      If VisRect(J, A1, B1, A2, B2) Then
+      Begin
+        A1 := MaxI(A1, X1); B1 := MaxI(B1, Y1); A2 := MinI(A2, X2); B2 := MinI(B2, Y2);
+        If (A1 < A2) And (B1 < B2) Then InvalFrom(F, A1, B1, A2, B2);
+      End;
+  End;
+End;
+
 { --- espaces de presentation --- }
 Function PsIdx(H : LongInt) : LongInt;
 Var I : LongInt;
@@ -5275,6 +5471,7 @@ Begin
   PsUse[F] := MyPid;
   PsWin[F] := I;
   PsKind[F] := Kind;
+  PsEx[F] := 0;
   If (I = 0) Or (Kind = 2) Then
   Begin
     X1 := 0; Y1 := 0; X2 := ScrCX; Y2 := ScrCY;
@@ -5321,7 +5518,7 @@ Begin
     au-dessus (menus ouverts, autres fenetres) sont exclues du dessin,
     comme dans PMGPI (WinFillRect, WinDrawText d'une animation ne passent
     plus par-dessus une liste ou un dialogue) }
-  If (PsKind[K] = 1) And (PsWin[K] > 1) And (GCx1 < GCx2) And (GCy1 < GCy2) Then
+  If (((PsKind[K] = 1) And (PsWin[K] > 1)) Or (PsEx[K] <> 0)) And (GCx1 < GCx2) And (GCy1 < GCy2) Then
   Begin
     N := WinQueryObscuring($50530001 + K, LongInt(@GExR), 16, 0);
     If N > 0 Then
@@ -5468,7 +5665,7 @@ End;
 { WinBeginPaint(hwnd, hps, prclPaint) : espace limite a la zone a mettre
   a jour (validee) }
 Function WinBeginPaint(H, Hps, PRcl : LongInt) : LongInt;
-Var I, K, X1, Y1, X2, Y2 : LongInt;
+Var I, K, X1, Y1, X2, Y2, A1, B1, A2, B2 : LongInt; Ex : Boolean;
 Begin
   WinBeginPaint := 0;
   I := WChk(H);
@@ -5483,11 +5680,33 @@ Begin
     K := NewPS(I, 3);
     If K < 0 Then Exit;
   End;
+  { ecran graphique : le dessin exclut les fenetres du dessus (au plus
+    16) ; sinon (mode texte, trop de fenetres) elles sont redessinees
+    apres celle-ci (methode du peintre) }
   If WUpd[I] <> 0 Then
   Begin
     X1 := WUx1[I]; Y1 := WUy1[I]; X2 := WUx2[I]; Y2 := WUy2[I];
     WUpd[I] := 0;
-    InvalAboveAll(I, X1, Y1, X2, Y2);
+    { zone notee avant un deplacement : limitee a la place actuelle }
+    If VisRect(I, A1, B1, A2, B2) Then
+    Begin
+      X1 := MaxI(X1, A1); Y1 := MaxI(Y1, B1); X2 := MinI(X2, A2); Y2 := MinI(Y2, B2);
+    End;
+    If (X1 >= X2) Or (Y1 >= Y2) Then
+    Begin
+      X2 := X1; Y2 := Y1;
+    End;
+    Ex := (GMode <> 0) And (ObscRects(I, X1, Y1, X2, Y2, 0, 16) >= 0);
+    If Ex Then
+    Begin
+      { les descendantes sont redessinees la ou la fenetre efface ; un
+        cadre n'efface que la partie "reelle" de sa zone (rien si seule
+        l'activation a change : voir FramePaint) }
+      If KindOf(I) <> CK_FRAME Then InvalDesc(I, X1, Y1, X2, Y2, False)
+      Else If WRv[I] <> 0 Then
+        InvalDesc(I, MaxI(X1, WRx1[I]), MaxI(Y1, WRy1[I]), MinI(X2, WRx2[I]), MinI(Y2, WRy2[I]), False);
+    End
+    Else InvalAboveAll(I, X1, Y1, X2, Y2);
   End
   Else
   Begin
@@ -5495,8 +5714,11 @@ Begin
     Begin
       X2 := X1; Y2 := Y1;
     End;
-    InvalAboveOthers(I, X1, Y1, X2, Y2);
+    Ex := (GMode <> 0) And (ObscRects(I, X1, Y1, X2, Y2, 0, 16) >= 0);
+    If Ex Then InvalDesc(I, X1, Y1, X2, Y2, True)
+    Else InvalAboveOthers(I, X1, Y1, X2, Y2);
   End;
+  If Ex Then PsEx[K] := 1 Else PsEx[K] := 0;
   PsX1[K] := X1; PsY1[K] := Y1; PsX2[K] := X2; PsY2[K] := Y2;
   If PRcl <> 0 Then
   Begin
@@ -5678,18 +5900,20 @@ End;
 
 { Dessiner le bureau (zone a mettre a jour) }
 Procedure PaintDesktop;
-Var K : LongInt;
+Var K : LongInt; Ex : Boolean;
 Begin
   If WUpd[0] = 0 Then Exit;
+  Ex := (GMode <> 0) And (ObscRects(0, WUx1[0], WUy1[0], WUx2[0], WUy2[0], 0, 16) >= 0);
   K := NewPS(0, 2);
   If K >= 0 Then
   Begin
     PsX1[K] := WUx1[0]; PsY1[K] := WUy1[0]; PsX2[K] := WUx2[0]; PsY2[K] := WUy2[0];
+    If Ex Then PsEx[K] := 1;
     FillPS(K, WUx1[0], WUy1[0], WUx2[0], WUy2[0], 32, Attr(-2, -24));
     PsUse[K] := 0;
   End;
   WUpd[0] := 0;
-  InvalAboveOthers(0, WUx1[0], WUy1[0], WUx2[0], WUy2[0]);
+  If Not Ex Then InvalAboveOthers(0, WUx1[0], WUy1[0], WUx2[0], WUy2[0]);
 End;
 
 { Premiere fenetre a dessiner de la file Q (-1 : aucune) }
@@ -5757,7 +5981,9 @@ Begin
       alignes : a redessiner) }
     If (X1 < X2) And (Y1 < Y2) Then
     Begin
-      If (Dx Mod 8) = 0 Then
+      { une fenetre au-dessus dans la zone : GScroll deplacerait aussi
+        ses pels ; la zone est redessinee (decoupee) }
+      If ((Dx Mod 8) = 0) And (ObscRects(I, X1, Y1, X2, Y2, 0, 16) = 0) Then
       Begin
         GScroll(X1, Y1, X2, Y2, Dx, Dy);
         If (X1 And 7) <> 0 Then InvalFrom(I, X1, Y1, MinI(X2, (X1 + 7) And Not 7), Y2);
@@ -7468,7 +7694,7 @@ Begin
 End;
 
 Procedure Activate(F : LongInt);
-Var Old : LongInt;
+Var Old : LongInt; ZAct : TZMark;
 Begin
   If (F < 2) Or (WUse[F] = 0) Then Exit;
   F := ModalOf(F);
@@ -7478,11 +7704,19 @@ Begin
   If (Old > 1) And (WUse[Old] <> 0) Then
   Begin
     Dummy := SendM(HwOf(Old), WM_ACTIVATE, 0, HwOf(F));
-    InvalWin(Old);
+    If GMode <> 0 Then InvalActFrame(Old) Else InvalWin(Old);
   End;
+  { ecran graphique : seules les parties de F que d'autres fenetres
+    cachaient, sa bordure et sa barre de titre sont redessinees }
+  If GMode <> 0 Then MarkAbove(F, ZAct);
   ZTop(F);
   Dummy := SendM(HwOf(F), WM_ACTIVATE, 1, HwOf(Old));
-  InvalWin(F);
+  If GMode <> 0 Then
+  Begin
+    InvalUncovered(F, ZAct);
+    InvalActFrame(F);
+  End
+  Else InvalWin(F);
 End;
 
 Procedure FocusTo(I : LongInt);
@@ -9860,8 +10094,16 @@ Begin
 End;
 
 Procedure FramePaint(I : LongInt);
-Var K, A, Bg, Bw, Bc : LongInt; Act : Boolean;
+Var K, A, Bg, Bw, Bc, R1, S1, R2, S2 : LongInt; Act, Part : Boolean;
 Begin
+  { interieur rempli seulement dans la partie "reelle" de la zone a mettre
+    a jour (rien si seule l'activation a change : InvalActFrame) }
+  Part := WUpd[I] <> 0;
+  R1 := 0; S1 := 0; R2 := 0; S2 := 0;
+  If Part And (WRv[I] <> 0) Then
+  Begin
+    R1 := WRx1[I]; S1 := WRy1[I]; R2 := WRx2[I]; S2 := WRy2[I];
+  End;
   K := BeginP(I);
   If K < 0 Then Exit;
   Act := (ActiveWin = I);
@@ -9870,7 +10112,10 @@ Begin
   If GMode <> 0 Then
   Begin
     Bw := GBorderW(I);
-    GFillPS(K, Bw, Bw, WCX[I] - Bw, WCY[I] - Bw, GCol(Bg));
+    If Not Part Then GFillPS(K, Bw, Bw, WCX[I] - Bw, WCY[I] - Bw, GCol(Bg))
+    Else If (R1 < R2) And (S1 < S2) Then
+      GFillPS(K, MaxI(Bw, R1 - PsOrgX[K]), MaxI(Bw, S1 - PsOrgY[K]),
+              MinI(WCX[I] - Bw, R2 - PsOrgX[K]), MinI(WCY[I] - Bw, S2 - PsOrgY[K]), GCol(Bg));
     If Bw = 1 Then GFramePS(K, 0, 0, WCX[I], WCY[I], 0)
     Else If Bw > 1 Then
     Begin
@@ -10005,7 +10250,7 @@ Begin
       Begin
         Ti := ChildId(I, FID_TITLEBAR);
         If Ti > 1 Then Dummy := SendM(HwOf(Ti), TBM_SETHILITE, Lo16(Mp1), 0);
-        InvalWin(I);
+        If GMode <> 0 Then InvalActFrame(I) Else InvalWin(I);
       End;
     WM_SETWINDOWPARAMS :
       Begin
@@ -15919,40 +16164,30 @@ End;
   de WinBeginPaint restent dessines par-dessous puis recouverts (les
   fenetres placees au-dessus sont redessinees apres). }
 Function WinQueryObscuring(H, P, Max, Rsv : LongInt) : LongInt;
-Var K, I, J, N, Q, X1, Y1, X2, Y2, A1, B1, A2, B2 : LongInt; Found : Boolean;
+Var K, I, N, X1, Y1, X2, Y2 : LongInt;
 Begin
   WinQueryObscuring := 0;
   If (P = 0) Or (Max <= 0) Then Exit;
   If (H And $FFFF0000) = $50530000 Then
   Begin
+    { espace de WinGetPS (PsKind 1), de WinBeginPaint ou du bureau (PsEx) }
     K := H - $50530001;
     If (K < 0) Or (K >= MaxPS) Then Exit;
-    If (PsUse[K] = 0) Or (PsKind[K] <> 1) Then Exit;
+    If (PsUse[K] = 0) Or ((PsKind[K] <> 1) And (PsEx[K] = 0)) Then Exit;
     I := PsWin[K];
     X1 := PsX1[K]; Y1 := PsY1[K]; X2 := PsX2[K]; Y2 := PsY2[K];
+    If (I <= 1) And (PsEx[K] = 0) Then Exit;
   End
   Else
   Begin
     I := WIdx(H);
-    If I < 0 Then Exit;
+    If I <= 1 Then Exit;
     If Not VisRect(I, X1, Y1, X2, Y2) Then Exit;
   End;
-  If (I <= 1) Or (X1 >= X2) Or (Y1 >= Y2) Then Exit;
-  BuildPOrd;
-  Found := False; N := 0;
-  For Q := 0 To PCnt - 1 Do
-  Begin
-    J := POrd[Q];
-    If Found And (J > 1) And (N < Max) Then
-      If Not IsChildOf(J, I) Then
-        If VisRect(J, A1, B1, A2, B2) Then
-          If (A1 < X2) And (A2 > X1) And (B1 < Y2) And (B2 > Y1) Then
-          Begin
-            WrL(P + N * 16, A1); WrL(P + N * 16 + 4, B1); WrL(P + N * 16 + 8, A2); WrL(P + N * 16 + 12, B2);
-            Inc(N);
-          End;
-    If J = I Then Found := True;
-  End;
+  { fenetres au-dessus (voir ObscRects) ; trop nombreuses : les Max
+    premieres }
+  N := ObscRects(I, X1, Y1, X2, Y2, P, Max);
+  If N < 0 Then N := Max;
   WinQueryObscuring := N;
 End;
 

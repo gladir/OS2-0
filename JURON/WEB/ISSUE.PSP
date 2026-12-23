@@ -1,0 +1,336 @@
+<%
+{ JURON - un ticket (ISSUE.PSP?key=DEMO-12, ou /browse/DEMO-12) :
+  chemin (projet, epopee, parent), resume, boutons du flux de travail
+  (Commencer, Soumettre en revue, Terminer avec sa resolution, Arreter,
+  Renvoyer, Rouvrir), Modifier, M'assigner, Creer une sous-tache,
+  Supprimer ; description, sous-taches et leur avancement, tickets de
+  l'epopee, liens (bloque, est lie a, duplique), commentaires (ajout,
+  modification par l'auteur, suppression), historique des changements ;
+  a droite les details : type, etat, resolution, priorite, responsable
+  (changeable), rapporteur, sprint (changeable), epopee, points,
+  etiquettes, echeance, dates. }
+Uses JrCore, JrDb, JrSec, JrText, JrUser, JrProj, JrIssue, JrCmt, JrSprint, JrLay;
+
+Var
+  Rs : RecordSet;
+  Id, P, N, Dn, C, Other, Ec, DCnt : Integer;
+  Act, Err, Key, Desc, T, W, Back, Url : String;
+  Work, Mov, Late : Boolean;
+
+{ une case des details : deux par ligne }
+Procedure DCell(L, V : String);
+Begin
+  If DCnt Mod 2 = 0 Then Write('<tr>');
+  Write('<th>' + L + '</th><td>' + V + '</td>');
+  DCnt := DCnt + 1;
+  If DCnt Mod 2 = 0 Then WriteLn('</tr>');
+End;
+
+Procedure TransBtn(To_ : String);
+Begin
+  If Not CanTransition(IStatus, To_) Then Exit;
+  Write('<td><form method="post" action="' + Url + '">' + CsrfField +
+        '<input type="hidden" name="action" value="transition"><input type="hidden" name="to" value="' + To_ + '">');
+  If To_ = 'done' Then Write(SelectBox('res', 'fait=Fait|abandon=Abandonné|double=En double', 'fait') + ' ');
+  Write('<button type="submit" class="button' + IfS(To_ = NextStatus(IStatus), ' primary', '') + '">' + TransitionLabel(IStatus, To_) +
+        '</button></form></td>');
+End;
+
+Begin
+  If Not DbInstalled Then Response.Redirect('/ADMIN/SETUP.PSP');
+  RequireLogin;
+  Key := UpperCase(Param('key'));
+  Id := IssueIdByKey(Key);
+  If Id = 0 Then Id := ParamInt('id', 0);
+  If Not IssueLoad(Id) Then
+  Begin
+    Response.Status := '404 Not Found';
+    PageOpen('Ticket introuvable', 'search', 0);
+    WriteLn('<p>Le ticket <b>' + H(Key) + '</b> n''existe pas (ou plus).</p>');
+    PageClose;
+    Response.End;
+  End;
+  P := IProj;
+  If Not ProjLoad(P) Then Deny('Projet introuvable.');
+  If Not CanBrowse(P) Then Deny('Vous n''êtes pas membre du projet ' + CurPKey + '.');
+  Work := CanWork(P);
+  Url := '/ISSUE.PSP?key=' + IKey;
+  Err := '';
+  If IsPost Then
+  Begin
+    Act := Param('action');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'comment' Then
+    Begin
+      If Not Can('comment') Then Err := 'Votre rôle ne permet pas de commenter.'
+      Else If CmtAdd(Id, ParamRaw('body'), Err) Then
+      Begin
+        Flash('Commentaire ajouté.');
+        Response.Redirect(Url + '#comments');
+      End;
+    End
+    Else If Act = 'editc' Then
+    Begin
+      If CmtEdit(ParamInt('cid', 0), ParamRaw('body'), Err) Then
+      Begin
+        Flash('Commentaire modifié.');
+        Response.Redirect(Url + '#comments');
+      End;
+    End
+    Else If Act = 'delc' Then
+    Begin
+      If CmtDelete(ParamInt('cid', 0), Err) Then
+      Begin
+        Flash('Commentaire supprimé.');
+        Response.Redirect(Url + '#comments');
+      End;
+    End
+    Else If Not Work Then Err := 'Votre rôle ne permet pas de modifier ce ticket.'
+    Else If Act = 'transition' Then
+    Begin
+      If Not Can('transition') Then Err := 'Votre rôle ne permet pas de faire avancer les tickets.'
+      Else If IssueTransition(Id, Param('to'), Param('res'), Err) Then
+      Begin
+        Flash(IKey + ' : ' + StatusLabel(Param('to')) + '.');
+        Response.Redirect(Url);
+      End;
+    End
+    Else If Act = 'assign' Then
+    Begin
+      If Not Can('assign') Then Err := 'Votre rôle ne permet pas d''assigner.'
+      Else If IssueAssign(Id, ParamInt('user', 0), Err) Then
+      Begin
+        Flash(IKey + ' : ' + IfS(ParamInt('user', 0) > 0, 'assigné à ' + UName(ParamInt('user', 0)), 'non assigné') + '.');
+        Response.Redirect(Url);
+      End;
+    End
+    Else If Act = 'sprint' Then
+    Begin
+      If IssueToSprint(Id, ParamInt('sprint', 0), Err) Then
+      Begin
+        Flash(IKey + ' : ' + SprintName(ParamInt('sprint', 0)) + '.');
+        Response.Redirect(Url);
+      End;
+    End
+    Else If Act = 'link' Then
+    Begin
+      If LinkAdd(Id, Param('tokey'), Param('ltype'), Err) Then
+      Begin
+        Flash('Lien ajouté.');
+        Response.Redirect(Url);
+      End;
+    End
+    Else If Act = 'unlink' Then
+    Begin
+      If DbCount('JrLink', 'Id = ' + IntToStr(ParamInt('lid', 0)) + ' AND (FromId = ' + IntToStr(Id) + ' OR ToId = ' + IntToStr(Id) + ')') > 0 Then
+      Begin
+        LinkDel(ParamInt('lid', 0));
+        Flash('Lien retiré.');
+      End;
+      Response.Redirect(Url);
+    End
+    Else If Act = 'delete' Then
+    Begin
+      If Not Can('delete_issue') Then Err := 'Seuls les chefs de projet et les administrateurs suppriment un ticket.'
+      Else If Not ParamOn('sure') Then Err := 'Cochez « Je confirme » pour supprimer le ticket.'
+      Else
+      Begin
+        If CurPBoard = 'scrum' Then Back := '/BACKLOG.PSP?p=' + IntToStr(P) Else Back := '/BOARD.PSP?p=' + IntToStr(P);
+        If IssueDelete(Id, Err) Then
+        Begin
+          Flash(Key + ' supprimé.');
+          Response.Redirect(Back);
+        End;
+      End;
+    End;
+    If IssueLoad(Id) Then ;
+  End;
+  PageOpen(IKey + ' ' + ISummary, 'issues', P);
+  ShowErr(Err);
+  { chemin }
+  Write('<p class="hint"><a href="/projects/' + CurPKey + '">' + H(CurPName) + '</a>');
+  If IEpic > 0 Then Write(' / ' + TypeIcon('epic') + ' ' + IssueLink(IEpic));
+  If IParent > 0 Then Write(' / ' + IssueLink(IParent) + ' ' + H(Clip(IssueSummaryOf(IParent), 40)));
+  WriteLn(' / ' + TypeIcon(IType) + ' <b>' + IKey + '</b></p>');
+  { actions }
+  WriteLn('<table cellspacing="0" cellpadding="2"><tr>');
+  If Work Then
+  Begin
+    Write('<td><form method="get" action="/EDIT.PSP"><input type="hidden" name="key" value="' + IKey + '">' + Btn('Modifier') +
+          '</form></td>');
+    If (IAssignee <> UserId) And Can('assign') And IsMember(P, UserId) Then
+      Write('<td><form method="post" action="' + Url + '">' + CsrfField + '<input type="hidden" name="action" ' +
+            'value="assign"><input type="hidden" name="user" value="' + IntToStr(UserId) + '">' + Btn('M''assigner') + '</form></td>');
+    If Can('transition') Then
+    Begin
+      TransBtn('progress');
+      TransBtn('review');
+      TransBtn('done');
+      TransBtn('todo');
+    End;
+  End;
+  WriteLn('</tr></table>');
+  { details }
+  WriteLn('<div class="box"><h2>Détails</h2><table class="side" width="100%">');
+  DCnt := 0;
+  DCell('Type', TypeIcon(IType) + ' ' + TypeLabel(IType));
+  DCell('État', Lozenge(IStatus));
+  DCell('Résolution', ResolutionLabel(IResolution));
+  DCell('Priorité', PrioIcon(IPrio) + ' ' + PrioLabel(IPrio));
+  DCell('Responsable', UserLink(IAssignee));
+  DCell('Rapporteur', UserLink(IReporter));
+  If (IType <> 'epic') And (CurPBoard = 'scrum') Then
+    DCell('Sprint', IfS(ISprint > 0, H(SprintName(ISprint)), 'Backlog'));
+  If IType <> 'subtask' Then DCell('Points', IfS(IPoints > 0, '<span class="pts">' + IntToStr(IPoints) + '</span>', '-'));
+  If IEpic > 0 Then DCell('Épopée', IssueLink(IEpic));
+  If ILabels <> '' Then
+  Begin
+    T := '';
+    N := 1;
+    W := Field(ILabels, ',', N);
+    While W <> '' Do
+    Begin
+      T := T + '<a class="lbl" href="/SEARCH.PSP?lb=' + UrlE(W) + '">' + H(W) + '</a> ';
+      N := N + 1;
+      W := Field(ILabels, ',', N);
+    End;
+    DCell('Étiquettes', T);
+  End;
+  Late := (IDue <> '') And (IStatus <> 'done') And (IDue < TodayIso);
+  If IDue <> '' Then DCell('Échéance', IfS(Late, '<b style="color: #c00000">', '') + DateFmt(IDue) + IfS(Late, ' (dépassée)</b>', ''));
+  DCell('Créé', DateFmt(ICreated));
+  DCell('Mis à jour', Ago(IUpdated));
+  If IResolved <> '' Then DCell('Résolu', DateFmt(IResolved));
+  If DCnt Mod 2 = 1 Then WriteLn('<td></td><td></td></tr>');
+  WriteLn('</table></div>');
+  { description }
+  Desc := TextGet('I', Id);
+  WriteLn('<h3>Description</h3><div class="desc">' + IfS(Desc = '', '<span class="hint">Aucune description.</span>', HBr(Desc)) + '</div>');
+  { sous-taches }
+  If (IType <> 'subtask') And (IType <> 'epic') Then
+  Begin
+    N := DbCount('JrIssue', 'ParentId = ' + IntToStr(Id));
+    Dn := DbCount('JrIssue', 'ParentId = ' + IntToStr(Id) + ' AND Status = ''done''');
+    WriteLn('<h3>Sous-tâches' + IfS(N > 0, ' (' + IntToStr(Dn) + ' / ' + IntToStr(N) + ' terminées)', '') + '</h3>');
+    If N > 0 Then
+    Begin
+      WriteLn('<p><img src="/SHARED/B_GREEN.GIF" width="' + IntToStr(1 + (Dn * 200) Div N) + '" height="6" alt="">' +
+              '<img src="/SHARED/B_GRAY.GIF" width="' + IntToStr(1 + ((N - Dn) * 200) Div N) + '" height="6" alt=""></p>');
+      WriteLn('<table class="list">');
+      Rs := Db.Query('SELECT IKey, IType, Summary, Status, AssigneeId, Priority FROM JrIssue WHERE ParentId = ' + IntToStr(Id) + ' ORDER BY Num');
+      While Not Rs.Eof Do
+      Begin
+        WriteLn('<tr' + IfS(Rs['Status'] = 'done', ' class="done"', '') + '><td>' + TypeIcon('subtask') + '</td><td class="key">' +
+                '<a href="/browse/' + Rs['IKey'] + '">' + Rs['IKey'] + '</a></td><td>' + H(Rs['Summary']) + '</td><td>' +
+                PrioIcon(Rs['Priority']) + '</td><td>' + Lozenge(Rs['Status']) + '</td><td>' + Avatar(Rs['AssigneeId']) + '</td></tr>');
+        Rs.Next;
+      End;
+      Rs.Close;
+      WriteLn('</table>');
+    End;
+    If Work And Can('create_issue') Then WriteLn('<p><a href="/CREATE.PSP?p=' + IntToStr(P) + '&amp;parent=' + IntToStr(Id) + '">+ Créer une sous-tâche</a></p>');
+  End;
+  { tickets de l'epopee }
+  If IType = 'epic' Then
+  Begin
+    N := DbCount('JrIssue', 'EpicId = ' + IntToStr(Id));
+    Dn := DbCount('JrIssue', 'EpicId = ' + IntToStr(Id) + ' AND Status = ''done''');
+    WriteLn('<h3>Tickets de l''épopée (' + IntToStr(Dn) + ' / ' + IntToStr(N) + ' terminés)</h3>');
+    If N > 0 Then
+    Begin
+      WriteLn('<table class="list">');
+      Rs := Db.Query('SELECT IKey, IType, Summary, Status, AssigneeId, Points FROM JrIssue WHERE EpicId = ' + IntToStr(Id) + ' ORDER BY Rank');
+      While Not Rs.Eof Do
+      Begin
+        WriteLn('<tr' + IfS(Rs['Status'] = 'done', ' class="done"', '') + '><td>' + TypeIcon(Rs['IType']) + '</td><td class="key">' +
+                '<a href="/browse/' + Rs['IKey'] + '">' + Rs['IKey'] + '</a></td><td>' + H(Rs['Summary']) + '</td><td>' +
+                Lozenge(Rs['Status']) + '</td><td>' + Avatar(Rs['AssigneeId']) + '</td><td class="num">' + IntToStr(Rs['Points']) +
+                '</td></tr>');
+        Rs.Next;
+      End;
+      Rs.Close;
+      WriteLn('</table>');
+    End;
+    If Work Then WriteLn('<p><a href="/CREATE.PSP?p=' + IntToStr(P) + '&amp;epic=' + IntToStr(Id) + '">+ Créer un ticket dans l''épopée</a></p>');
+  End;
+  { liens }
+  N := DbCount('JrLink', 'FromId = ' + IntToStr(Id) + ' OR ToId = ' + IntToStr(Id));
+  WriteLn('<h3>Liens</h3>');
+  If N > 0 Then
+  Begin
+    WriteLn('<table class="list small">');
+    Rs := Db.Query('SELECT Id, FromId, ToId, LType FROM JrLink WHERE FromId = ' + IntToStr(Id) + ' OR ToId = ' + IntToStr(Id));
+    While Not Rs.Eof Do
+    Begin
+      If Rs['FromId'] = Id Then Other := Rs['ToId'] Else Other := Rs['FromId'];
+      Write('<tr><td>' + LinkLabel(Rs['LType'], Rs['FromId'] = Id) + '</td><td class="key">' + IssueLink(Other) + '</td><td>' +
+            H(Clip(IssueSummaryOf(Other), 50)) + '</td><td>' + Lozenge(DbScalar('SELECT Status FROM JrIssue WHERE Id = ' +
+            IntToStr(Other))) + '</td><td>');
+      If Work Then Write('<form method="post" action="' + Url + '">' + CsrfField + '<input type="hidden" name="action" value="unlink">' +
+                         '<input type="hidden" name="lid" value="' + IntToStr(Rs['Id']) + '"><button type="submit" class="small">Retirer</button></form>');
+      WriteLn('</td></tr>');
+      Rs.Next;
+    End;
+    Rs.Close;
+    WriteLn('</table>');
+  End;
+  If Work Then
+    WriteLn('<form method="post" action="' + Url + '">' + CsrfField + '<input type="hidden" name="action" value="link">Ce ticket ' +
+            SelectBox('ltype', 'bloque=bloque|relie=est lié à|double=duplique', 'bloque') + ' <input type="text" name="tokey" size="10" ' +
+            'maxlength="20"> ' + Btn('Lier') + ' <span class="hint">(clé, ex. DEMO-3)</span></form>');
+  { commentaires }
+  C := DbCount('JrComment', 'IssueId = ' + IntToStr(Id));
+  Ec := ParamInt('editc', 0);
+  WriteLn('<h3><a name="comments"></a>Commentaires (' + IntToStr(C) + ')</h3>');
+  Rs := Db.Query('SELECT Id, AuthorId, CDate, Edited FROM JrComment WHERE IssueId = ' + IntToStr(Id) + ' ORDER BY Id');
+  While Not Rs.Eof Do
+  Begin
+    WriteLn('<div class="cmt"><div class="who">' + Avatar(Rs['AuthorId']) + ' <b>' + H(UName(Rs['AuthorId'])) + '</b> &middot; ' +
+            Ago(Rs['CDate']) + IfS(Rs['Edited'] <> '', ' (modifié)', ''));
+    If Rs['AuthorId'] = UserId Then Write(' &middot; <a href="' + Url + '&amp;editc=' + IntToStr(Rs['Id']) + '#comments">Modifier</a>');
+    If (Rs['AuthorId'] = UserId) Or CanManage(P) Then
+      Write(' <form method="post" action="' + Url + '" style="display: inline">' + CsrfField + '<input type="hidden" name="action" ' +
+            'value="delc"><input type="hidden" name="cid" value="' + IntToStr(Rs['Id']) + '"><button type="submit" class="small">' +
+            'Supprimer</button></form>');
+    WriteLn('</div>');
+    If (Ec = Rs['Id']) And (Rs['AuthorId'] = UserId) Then
+      WriteLn('<form method="post" action="' + Url + '">' + CsrfField + '<input type="hidden" name="action" value="editc">' +
+              '<input type="hidden" name="cid" value="' + IntToStr(Ec) + '"><textarea name="body" rows="4" cols="56">' +
+              H(TextGet('C', Ec)) + '</textarea><br>' + Btn('Enregistrer') + ' <a href="' + Url + '">Annuler</a></form>')
+    Else WriteLn(CmtRender(TextGet('C', Rs['Id'])));
+    WriteLn('</div>');
+    Rs.Next;
+  End;
+  Rs.Close;
+  If Can('comment') Then
+    WriteLn('<form method="post" action="' + Url + '">' + CsrfField + '<input type="hidden" name="action" value="comment">' +
+            '<textarea name="body" rows="3" cols="56"></textarea><br>' + Btn('Commenter') + ' <span class="hint">@identifiant ' +
+            'pour mentionner quelqu''un</span></form>');
+  { historique }
+  WriteLn('<h3>Historique</h3><table class="list small hist">');
+  Rs := Db.Query('SELECT TOP 25 At, UserId, FieldName, OldVal, NewVal FROM JrHistory WHERE IssueId = ' + IntToStr(Id) + ' ORDER BY Id DESC');
+  While Not Rs.Eof Do
+  Begin
+    WriteLn('<tr><td nowrap>' + DateShort(Rs['At']) + ' ' + TimeFmt(Rs['At']) + '</td><td>' + H(UName(Rs['UserId'])) + '</td><td>' +
+            H(Rs['FieldName']) + '</td><td>' + IfS(Rs['OldVal'] <> '', H(Rs['OldVal']) + ' &rarr; ', '') + H(Rs['NewVal']) + '</td></tr>');
+    Rs.Next;
+  End;
+  Rs.Close;
+  WriteLn('</table>');
+  If Work And Can('assign') Then
+    WriteLn('<div class="box"><h2>Assigner</h2><form method="post" action="' + Url + '">' + CsrfField +
+            '<input type="hidden" name="action" value="assign">' + SelectBox('user', '0=Non assigné|' + UserOptions(MemberIds(P)),
+            IntToStr(IAssignee)) + ' ' + Btn('Assigner') + '</form></div>');
+  Mov := Work And (CurPBoard = 'scrum') And (IType <> 'epic') And (IType <> 'subtask') And Can('rank');
+  If Mov Then
+    WriteLn('<div class="box"><h2>Sprint</h2><form method="post" action="' + Url + '">' + CsrfField +
+            '<input type="hidden" name="action" value="sprint">' + SelectBox('sprint', SprintOptions(P), IntToStr(ISprint)) + ' ' +
+            Btn('Déplacer') + '</form></div>');
+  If Work And Can('delete_issue') Then
+    WriteLn('<div class="box"><h2>Supprimer</h2><form method="post" action="' + Url + '">' + CsrfField +
+            '<input type="hidden" name="action" value="delete"><span class="hint">Le ticket' +
+            IfS(DbCount('JrIssue', 'ParentId = ' + IntToStr(Id)) > 0, ', ses sous-tâches', '') + ' et ses commentaires seront ' +
+            'effacés.</span><br>' + CheckBox('sure', 'Je confirme', False) + '<br>' + Btn('Supprimer ' + IKey) + '</form></div>');
+  PageClose;
+End.
+%>

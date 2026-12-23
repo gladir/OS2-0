@@ -328,6 +328,8 @@ Var
   KbdXt, KbdTm     : Array[0..63] Of LongInt;   { etat et heure (ms) }
   KbdState         : LongInt;       { etat des touches (fsState d'OS/2) }
   KbdMode          : LongInt;       { 1 changements d'etat, 2 relachements }
+  KbdDown          : Array[0..127] Of Byte;   { touches physiquement enfoncees (codes de balayage sans E0h) }
+  KbdBrk           : Array[0..15] Of Byte;    { Ctrl+C ou Ctrl+Break recu par la session (KrnKbdCtl 11) }
   KbdE1            : LongInt;
   KbdMonOn         : Boolean;       { moniteurs KBD$ actifs (MONCALLS.DLL) }
   KbdMonPid        : LongInt;
@@ -2365,6 +2367,12 @@ Begin
   Sc := Sc And $7F;
   Ext := 0;
   If KbdE0 Then Ext := $10000;
+  { touches enfoncees (KrnKbdCtl 10 : essai du clavier dans Configuration
+    du systeme -> Clavier, qui ne recoit pas les relachements) }
+  If Not KbdE0 Then
+  Begin
+    If Up = 0 Then KbdDown[Sc] := 1 Else KbdDown[Sc] := 0;
+  End;
   Old := KbdState;
   Toggle := False;
   B := 0;
@@ -2404,6 +2412,15 @@ Begin
       KbdState := KbdState And Not (B Shl 8);
   End;
   KbdSyncFlags;
+  { Ctrl+C ou Ctrl+Break (Ctrl+Pause : E0h 46h) sans Alt : note pour la
+    session au premier plan ; CMD.EXE le lit par KrnKbdCtl 11 pendant DIR,
+    TYPE, HELP... sans consommer les touches tapees d'avance. La touche
+    suit ensuite son chemin habituel (Ctrl+C reste disponible aux
+    programmes). }
+  If (Up = 0) And ((KbdState And $000C) = $0004) And
+     (((Sc = $2E) And Not KbdE0) Or ((Sc = $46) And KbdE0)) And
+     (FgSess >= 0) And (FgSess < MaxSess) Then
+    KbdBrk[FgSess] := 1;
   { Ctrl+Alt+Suppr : comme sous Windows NT, le bureau (PMSHELL, KrnSesCtl
     24) ouvre la boite Securite d'OS/2 (Presentation Manager revient au
     premier plan) ; sans lui (demarrage, installation, bureau termine), ou
@@ -3064,7 +3081,10 @@ End;
   octets), +380 N fois (morte, base, resultat) ; 7 disposition courante dans V (24 octets : nom ASCIIZ en
   +0, page de codes en +16, identificateur en +20) ; rend 1 si une
   disposition de KEYB est chargee ; 8 caractere (plan normal) du code de
-  balayage V (lettres des mnemoniques Alt+lettre de PM) }
+  balayage V (lettres des mnemoniques Alt+lettre de PM) ; 9 cadence de
+  repetition ; 10 touche V enfoncee (1) ou non (0) ; 11 Ctrl+C ou
+  Ctrl+Break recu par la session de l'appelant depuis le dernier appel
+  (1, remis a 0 ; V = 1 : remettre a 0 seulement) }
 Function KrnKbdCtl(Op, V : LongInt) : LongInt;
 Var R, I : LongInt;
 Begin
@@ -3170,6 +3190,14 @@ Begin
           End;
           R := KbdTypematic;
         End;
+    { 10 : la touche de code de balayage V (jeu 1, sans E0h) est-elle
+           enfoncee ? 1 oui, 0 non (essai du clavier de PMSHELL) }
+    10 : If (V > 0) And (V < 128) Then R := KbdDown[V];
+    11 : If (CurSess >= 0) And (CurSess < MaxSess) Then
+         Begin
+           If V <> 1 Then R := KbdBrk[CurSess];
+           KbdBrk[CurSess] := 0;
+         End;
   End;
   KrnKbdCtl := R;
 End;
@@ -7411,21 +7439,37 @@ Begin
   If Tmp = 0 Then Exit;
   For Y := 0 To Hh - 1 Do
     MoveMem(VideoBase + ((T + Y) * ScrCols + L) * 2, Tmp + Y * W * 2, W * 2);
-  { liberer la source }
+  { liberer la source : seulement les cellules que la destination ne
+    recouvre pas. Effacer tout le rectangle puis le recopier montrait un
+    ecran vide a chaque ligne qui defile (CMD.EXE en plein ecran : DIR
+    clignotait, surtout sous VirtualBox ou chaque ecriture en memoire
+    video coute cher) }
   For Y := T To B Do
-    For X := L To R Do
-      MemW[0:VideoBase + (Y * ScrCols + X) * 2] := FillCell;
-  { recopier a la destination }
+    If (Y < DY) Or (Y >= DY + Hh) Then
+    Begin
+      For X := L To R Do
+        MemW[0:VideoBase + (Y * ScrCols + X) * 2] := FillCell;
+    End
+    Else
+      For X := L To R Do
+        If (X < DX) Or (X >= DX + W) Then
+          MemW[0:VideoBase + (Y * ScrCols + X) * 2] := FillCell;
+  { recopier a la destination, une ligne d'un coup quand elle est entiere }
   For Y := 0 To Hh - 1 Do
   Begin
     SY := DY + Y;
     If (SY >= 0) And (SY < ScrRows) Then
-      For X := 0 To W - 1 Do
-      Begin
-        SX := DX + X;
-        If (SX >= 0) And (SX < ScrCols) Then
-          MemW[0:VideoBase + (SY * ScrCols + SX) * 2] := MemW[0:Tmp + (Y * W + X) * 2];
-      End;
+    Begin
+      If (DX >= 0) And (DX + W <= ScrCols) Then
+        MoveMem(Tmp + Y * W * 2, VideoBase + (SY * ScrCols + DX) * 2, W * 2)
+      Else
+        For X := 0 To W - 1 Do
+        Begin
+          SX := DX + X;
+          If (SX >= 0) And (SX < ScrCols) Then
+            MemW[0:VideoBase + (SY * ScrCols + SX) * 2] := MemW[0:Tmp + (Y * W + X) * 2];
+        End;
+    End;
   End;
   KFree(Tmp);
 End;

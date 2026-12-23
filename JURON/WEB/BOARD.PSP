@@ -1,0 +1,149 @@
+<%
+{ JURON - tableau du projet : quatre colonnes (A faire, En cours, En
+  revue, Termine), une carte par ticket (type, cle, resume, priorite,
+  points, responsable ; sous-taches avec la cle de leur parent).
+  - projet Scrum : les tickets du sprint actif ; en-tete avec l'objectif,
+    les jours restants et le bouton Terminer le sprint ;
+  - projet Kanban : tous les tickets (sans les epopees) ; la colonne
+    Termine ne garde que les 14 derniers jours ; les limites d'encours
+    du projet colorent en rouge une colonne trop chargee.
+  Les fleches d'une carte la font passer a la colonne voisine en suivant
+  le flux de travail (JrIssue.IssueTransition : un parent ne se termine
+  pas avant ses sous-taches ; la carte terminee se rouvre vers A faire).
+  Filtres rapides : mes tickets, sans responsable, texte. }
+Uses JrCore, JrDb, JrSec, JrUser, JrProj, JrIssue, JrSprint, JrLay;
+
+Var
+  Rs : RecordSet;
+  P, S, Id, K, N, Lim, D : Integer;
+  Err, Base, St, Url, Q, Who, Nx, Pv : String;
+  Work : Boolean;
+
+Function Col(K : Integer) : String;
+Begin
+  Case K Of
+    1 : Col := 'todo';
+    2 : Col := 'progress';
+    3 : Col := 'review';
+  Else
+    Col := 'done';
+  End;
+End;
+
+Function ColHead(K : Integer) : String;
+Begin
+  Case K Of
+    1 : ColHead := 'À FAIRE';
+    2 : ColHead := 'EN COURS';
+    3 : ColHead := 'EN REVUE';
+  Else
+    ColHead := 'TERMINÉ';
+  End;
+End;
+
+Begin
+  If Not DbInstalled Then Response.Redirect('/ADMIN/SETUP.PSP');
+  RequireLogin;
+  P := ProjParam;
+  Work := CanWork(P) And Can('transition');
+  Q := Param('q');
+  Who := Param('who');
+  Url := '/BOARD.PSP?p=' + IntToStr(P) + IfS(Who <> '', '&amp;who=' + UrlE(Who), '') + IfS(Q <> '', '&amp;q=' + UrlE(Q), '');
+  Err := '';
+  { carte deplacee : lien avec jeton }
+  If ParamInt('move', 0) > 0 Then
+  Begin
+    Id := ParamInt('move', 0);
+    If Not Work Then FlashErr('Votre rôle ne permet pas de faire avancer les tickets.')
+    Else If Not CsrfGetOk Then FlashErr('Lien expiré : recommencez.')
+    Else If DbCount('JrIssue', 'Id = ' + IntToStr(Id) + ' AND ProjectId = ' + IntToStr(P)) = 0 Then FlashErr('Ticket introuvable.')
+    Else If IssueTransition(Id, Param('to'), 'fait', Err) Then Flash(IssueKeyOf(Id) + ' : ' + StatusLabel(Param('to')) + '.')
+    Else FlashErr(Err);
+    Response.Redirect(StrReplace(Url, '&amp;', '&'));
+  End;
+  S := 0;
+  If CurPBoard = 'scrum' Then S := ActiveSprintId(P);
+  PageOpen(IfS(CurPBoard = 'scrum', 'Sprint actif', 'Tableau Kanban') + ' - ' + CurPName, 'board', P);
+  If (CurPBoard = 'scrum') And (S = 0) Then
+  Begin
+    WriteLn('<h1>Aucun sprint actif</h1><p>Planifiez un sprint dans le <a href="/BACKLOG.PSP?p=' + IntToStr(P) + '">backlog</a> ' +
+            'puis démarrez-le : son tableau s''affichera ici.</p>');
+    PageClose;
+    Response.End;
+  End;
+  If S > 0 Then
+  Begin
+    If SprintLoad(S) Then ;
+    D := DaysLeft(SEnd);
+    WriteLn('<table width="100%" cellspacing="0" cellpadding="0"><tr><td><b>' + H(SName) + '</b> <span class="hint">du ' +
+            DateFmt(SStart) + ' au ' + DateFmt(SEnd) + ' &middot; ' + IfS(D >= 0, IntToStr(D) + ' jour(s) restant(s)',
+            'échu depuis ' + IntToStr(-D) + ' jour(s)') + ' &middot; ' + IntToStr(SprintPoints(S, True)) + ' / ' +
+            IntToStr(SprintPoints(S, False)) + ' points terminés</span>' + IfS(SGoal <> '', '<br><span class="goal">Objectif : ' +
+            H(SGoal) + '</span>', '') + '</td><td align="right">' + IfS(CanSprint(P), '<a class="button" href="/SPRINT.PSP?id=' +
+            IntToStr(S) + '&amp;action=complete">Terminer le sprint</a>', '') + '</td></tr></table>');
+  End;
+  WriteLn('<form method="get" action="/BOARD.PSP"><input type="hidden" name="p" value="' + IntToStr(P) + '">' +
+          '<input type="text" name="q" size="14" value="' + H(Q) + '"> ' + SelectBox('who', '=Tout le monde|me=Mes tickets|none=Sans responsable', Who) +
+          ' ' + Btn('Filtrer') + '</form>');
+  If S > 0 Then Base := 'SprintId = ' + IntToStr(S) Else Base := 'ProjectId = ' + IntToStr(P);
+  Base := Base + ' AND IType <> ''epic''';
+  If Who = 'me' Then Base := Base + ' AND AssigneeId = ' + IntToStr(UserId)
+  Else If Who = 'none' Then Base := Base + ' AND AssigneeId = 0';
+  If Q <> '' Then Base := Base + ' AND (UPPER(Summary) LIKE ' + SqlS('%' + UpperCase(Clip(Q, 60)) + '%') + ' OR IKey = ' +
+                         SqlS(UpperCase(Q)) + ')';
+  WriteLn('<table class="board" cellspacing="3"><tr>');
+  For K := 1 To 4 Do
+  Begin
+    St := Col(K);
+    If (S = 0) And (St = 'done') Then
+      N := DbCount('JrIssue', Base + ' AND Status = ''done'' AND Resolved >= ' + SqlS(DayAdd(TodayIso, -14)))
+    Else N := DbCount('JrIssue', Base + ' AND Status = ' + SqlS(St));
+    Lim := 0;
+    If CurPBoard = 'kanban' Then
+    Begin
+      If St = 'progress' Then Lim := CurPWipProg Else If St = 'review' Then Lim := CurPWipRev;
+    End;
+    WriteLn('<th width="25%"' + IfS((Lim > 0) And (N > Lim), ' class="over"', '') + '>' + ColHead(K) + ' (' +
+            IntToStr(N) + IfS(Lim > 0, ' / max ' + IntToStr(Lim), '') + ')</th>');
+  End;
+  WriteLn('</tr><tr valign="top">');
+  For K := 1 To 4 Do
+  Begin
+    St := Col(K);
+    Nx := NextStatus(St); Pv := PrevStatus(St);
+    WriteLn('<td class="col" valign="top" width="25%">');
+    If (S = 0) And (St = 'done') Then
+      Rs := Db.Query('SELECT * FROM JrIssue WHERE ' + Base + ' AND Status = ''done'' AND Resolved >= ' + SqlS(DayAdd(TodayIso, -14)) +
+                     ' ORDER BY Resolved DESC')
+    Else Rs := Db.Query('SELECT * FROM JrIssue WHERE ' + Base + ' AND Status = ' + SqlS(St) + ' ORDER BY Rank');
+    N := 0;
+    While Not Rs.Eof Do
+    Begin
+      Id := Rs['Id'];
+      N := N + 1;
+      WriteLn('<table class="card' + IfS(Rs['IType'] = 'subtask', ' sub', '') + '" cellspacing="0"><tr><td class="sum" colspan="2">' +
+              '<a href="/browse/' + Rs['IKey'] + '">' + H(Clip(Rs['Summary'], 60)) + '</a>' +
+              IfS(Rs['ParentId'] > 0, '<br><span class="hint">de ' + IssueKeyOf(Rs['ParentId']) + '</span>', '') +
+              IfS(Rs['EpicId'] > 0, '<br><span class="epic">' + H(Clip(IssueSummaryOf(Rs['EpicId']), 22)) + '</span>', '') +
+              '</td></tr><tr><td>' + TypeIcon(Rs['IType']) + PrioIcon(Rs['Priority']) + ' <a href="/browse/' + Rs['IKey'] + '">' +
+              Rs['IKey'] + '</a></td><td align="right">' + IfS(Rs['Points'] > 0, '<span class="pts">' + IntToStr(Rs['Points']) +
+              '</span> ', '') + Avatar(Rs['AssigneeId']) + '</td></tr>');
+      If Work Then
+        WriteLn('<tr><td>' + IfS(Pv <> '', ActLink(Url + '&amp;move=' + IntToStr(Id) + '&amp;to=' + Pv, '<img src="/SHARED/A_LEFT.GIF" ' +
+                'width="9" height="9" alt="' + TransitionLabel(St, Pv) + '" title="' + TransitionLabel(St, Pv) + '">'), '') +
+                '</td><td align="right">' + IfS(Nx <> '', ActLink(Url + '&amp;move=' + IntToStr(Id) + '&amp;to=' + Nx,
+                '<img src="/SHARED/A_RIGHT.GIF" width="9" height="9" alt="' + TransitionLabel(St, Nx) + '" title="' +
+                TransitionLabel(St, Nx) + '">'), '') + '</td></tr>');
+      WriteLn('</table>');
+      Rs.Next;
+    End;
+    Rs.Close;
+    If N = 0 Then WriteLn('<span class="hint">&nbsp;</span>');
+    WriteLn('</td>');
+  End;
+  WriteLn('</tr></table>');
+  If Work Then WriteLn('<p class="hint">Flèches : faire passer la carte à la colonne voisine (Commencer, Soumettre en revue, ' +
+                       'Terminer ; Rouvrir depuis Terminé).</p>');
+  PageClose;
+End.
+%>

@@ -40,11 +40,11 @@ Ce wiki reprend la documentation du dépôt, partie par partie, avec les capture
 
 **Utiliser OS2-Zero**
 
-- [Commandes](Commandes) : CMD.EXE, tubes et redirections, Bash et ses 171 commandes Linux intégrées, la liste des commandes et leurs options.
+- [Commandes](Commandes) : CMD.EXE, tubes et redirections, Bash et ses 172 commandes Linux intégrées, la liste des commandes et leurs options.
 - [Programmes](Programmes) : les applications, rangées comme les dossiers du bureau.
   - [Applications principales](Applications-principales) : Explorateur, Calculatrice, Navigateur Web, WorDium, Excelsior, Outlink, Paint, Gestionnaire des tâches.
   - [Système OS2-Zero](Programmes-Système) · [Productivité](Programmes-Productivité) · [Jeux](Programmes-Jeux) · [Multimédia](Programmes-Multimédia) · [Loisirs](Programmes-Loisirs) · [Urgence](Programmes-Urgence) · [Science](Programmes-Science) · [Technologie](Programmes-Technologie) · [Developer Kit](Programmes-Developer-Kit) · [Outils réseau](Programmes-Outils-réseau) · [Outils IA](Programmes-Outils-IA)
-  - [Serveurs](Serveurs) : Serveur Web, Bureau à distance, SSH, ZeroSMB (SMB2/SMB3), Serveur de jeux, UniPascal, CMS d'OS2-Zero (blogue en pages PSP, CMS Administration).
+  - [Serveurs](Serveurs) : Serveur Web, Bureau à distance, SSH, Serveur FTP, Serveur Git, ZeroSMB (SMB2/SMB3), Serveur de jeux, Serveur Gopher, UniPascal, CMS d'OS2-Zero (blogue en pages PSP, CMS Administration), JURON (gestion de projets agile en pages PSP, JURON Administration).
 
 **Référence**
 

@@ -403,6 +403,10 @@ F1CAEE	מלכודת עכברים
 F8999A	לא ניתן להעביר או להעתיק כונן; Ctrl+Shift יוצר קיצור דרך.
 E73590	ניהול UniPascal
 BEEAA6	ניהול CMS
+9CF076	שרת Gopher
+BCAB96	שרת Git
+956DCE	שרת FTP
+FDE22F	ניהול JURON
 1B6DB8	סגרו במנהל המשימות
 40AE63	VCCTL - מלט ובטון
 1CEB72	נעילת המחשב

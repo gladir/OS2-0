@@ -16,6 +16,8 @@ Le dossier **Outils réseau** du bureau regroupe les clients réseau. Ils utilis
 - [Outils réseau : Bluetooth (APPS/BLUETOOT.PAS) (nouveau)](#outils-réseau--bluetooth-appsbluetootpas-nouveau)
 - [Outils réseau : WiFi (APPS/WIFI.PAS) (nouveau)](#outils-réseau--wifi-appswifipas-nouveau)
 - [Outils réseau : CMS Administration (APPS/CMSADMIN.PAS) (nouveau)](#outils-réseau--cms-administration-appscmsadminpas-nouveau)
+- [Outils réseau : JURON Administration (APPS/JURADMIN.PAS) (nouveau)](#outils-réseau--juron-administration-appsjuradminpas-nouveau)
+- [Outils réseau : Serveur Git (APPS/GITSRV.PAS) (nouveau)](#outils-réseau--serveur-git-appsgitsrvpas-nouveau)
 
 ## Outils réseau : Client FTP (APPS/FTPCLI.PAS)
 
@@ -39,6 +41,10 @@ Le dossier <b>Outils réseau</b> du bureau contient le <b>Client FTP</b> (FTPCLI
 <img width="640" height="480" alt="OS/2-0 : Client FTP, menu contextuel du site distant" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLIENT_FTP_MENU.png" />
 
 Écarts avec l'original : <i>Importer</i> et <i>Exporter</i> du Gestionnaire de sites demandent le chemin dans une boîte de saisie (la boîte standard de fichiers n'existe pas encore) ; <i>Ouvrir</i> un fichier local choisit l'application d'après l'extension, comme l'Explorateur OS2-Zero.
+
+<b>Nouveau (Serveur FTP)</b> : le Client FTP se connecte aussi au <a href="Serveurs#outils-réseau--serveur-ftp-appsftpsrvpas">Serveur FTP d'OS2-Zero</a> (FTPSRV), y compris sur le même ordinateur par <code>127.0.0.1</code> : essayé dans QEMU, liste MLSD, téléchargement de 1,5 Mo (même MD5) et envoi d'un fichier.
+
+<img width="640" height="480" alt="OS2-Zero : le Client FTP connecté au Serveur FTP du même ordinateur (127.0.0.1)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/FTPSRV_FTPCLI.png" />
 
 ## Outils réseau : Client SSH (APPS/SSHCLI.PAS)
 
@@ -200,6 +206,8 @@ Essais dans QEMU contre un serveur Gopher d'essai (menus en UTF-8, document text
 <img width="640" height="480" alt="OS2-Zero : Client Gopher, document texte" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GOPHER2.png" />
 <img width="640" height="480" alt="OS2-Zero : Client Gopher, résultats d'une recherche" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GOPHER3.png" />
 <img width="640" height="480" alt="OS2-Zero : Client Gopher, logithèque (fichiers à télécharger)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GOPHER4.png" />
+
+<b>Nouveau</b> : OS2-Zero a aussi son propre <b>Serveur Gopher</b> (GOPHSRV.EXE, même dossier ; voir [Serveurs](Serveurs#outils-réseau--serveur-gopher-appsgophsrvpas-nouveau)). Son bouton <b>Client Gopher</b> ouvre le Client Gopher sur le serveur du poste (<code>gopher://adresse/</code>), qui en affiche les menus, enregistre ses fichiers et y fait des recherches.
 
 ## Outils réseau : Messagerie Telegram (APPS/TELEGRAM.PAS)
 
@@ -444,3 +452,18 @@ Profils enregistrés (sans mot de passe) et Aide → À propos :
 
 <img width="640" height="480" alt="OS2-Zero : CMS Administration après l'installation" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMS_ADMIN.png" />
 <img width="640" height="480" alt="OS2-Zero : tableau de bord de l'administration du CMS dans le Navigateur Web" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMS_TABLEAU.png" />
+
+## Outils réseau : JURON Administration (APPS/JURADMIN.PAS) (nouveau)
+
+
+<b>JURON Administration</b> (icône d'un tableau blanc à trois colonnes de cartes, après CMS Administration) installe et gère <b>JURON</b>, la gestion de projets agile d'OS2-Zero, dans l'esprit de Jira : projets, <b>backlog</b>, <b>sprints</b>, tableau Scrum ou Kanban, <b>tâches</b> et <b>sous-tâches</b>, récits, anomalies, épopées, commentaires, rapports (avancement du sprint, vélocité), <b>plusieurs utilisateurs</b> et rôles (administrateur, chef de projet, membre, lecteur). JURON est écrit en pages PSP pour le Serveur Web avec ses règles dans des unités Pascal (<code>\SERVER\JURON\UNIT</code>) et ses données dans une base Btrieve, installé dans <code>\SERVER\JURON</code> sur le port 8082. Menus d'OS/2 <i>Fichier</i>, <i>Serveur</i>, <i>Base</i> et <i>Aide</i> : <i>Tout installer</i> (port, nom de l'instance, administrateur avec mot de passe masqué, projet de démonstration), mise à jour, désinstallation (en gardant ou non la base), démarrage et arrêt du Serveur Web, ouverture de JURON dans le Navigateur Web, sauvegarde et restauration de la base, chiffres, journaux, SQL Developer, aide et diagramme de l'architecture. Description complète, essais et captures : [Serveurs → JURON](Serveurs#juron--gestion-de-projets-agile-en-pascal-server-pages-juron-appsjuradminpas).
+
+<img width="640" height="480" alt="OS2-Zero : JURON Administration après l'installation" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/JURON_ADMIN.png" />
+<img width="640" height="480" alt="OS2-Zero : JURON, tableau du sprint actif dans le Navigateur Web" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/JURON_BOARD.png" />
+
+## Outils réseau : Serveur Git (APPS/GITSRV.PAS) (nouveau)
+
+
+<b>Serveur Git</b> (icône d'une tour de serveur et d'un graphe de commits, après ZeroSMB) héberge des dépôts Git sur OS2-Zero : depuis un autre ordinateur, <code>git clone http://adresse:8080/nom.git</code> ou <code>git clone git://adresse/nom.git</code>, puis <code>git fetch</code>, <code>git pull</code> et <code>git push</code> (l'envoi demande un compte du serveur). Menus d'OS/2 <i>Fichier</i> (Nouveau dépôt, Gérer les dépôts, Informations de connexion), <i>Serveur</i> (Démarrer, Arrêter, Paramètres), <i>Utilisateurs</i>, <i>Options</i> (Démarrer avec OS/2, Lecture anonyme, Envoi anonyme par git://, Afficher le journal) et <i>Aide</i> (Utilisation, Protocole Git, Architecture). Le serveur n'existe que pendant que le programme est chargé ; Options → Démarrer avec OS/2 ajoute la ligne <code>RUN=C:\GITSRV.EXE /START /MIN</code> à CONFIG.SYS. Description complète, essais et captures : [Serveurs → Serveur Git](Serveurs#outils-réseau--serveur-git-appsgitsrvpas).
+
+<img width="640" height="480" alt="OS2-Zero : Serveur Git en marche" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GITSRV.png" />

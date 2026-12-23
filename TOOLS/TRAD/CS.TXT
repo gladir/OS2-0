@@ -403,6 +403,10 @@ F1CAEE	Past na myši
 F8999A	Jednotku nelze přesunout ani zkopírovat; Ctrl+Shift vytvoří zástupce.
 E73590	Správa UniPascalu
 BEEAA6	Správa CMS
+9CF076	Server Gopher
+BCAB96	Server Git
+956DCE	Server FTP
+FDE22F	Správa JURON
 1B6DB8	Správcem úloh zavřete
 40AE63	VCCTL - Cement a beton
 1CEB72	Zamknout počítač

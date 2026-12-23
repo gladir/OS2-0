@@ -5630,9 +5630,14 @@ Begin
   TreeW := 180;
   { le serveur demarre avec la fenetre (et s'arrete avec elle) }
   DoStart;
-  Fl := SWP_SIZE Or SWP_MOVE Or SWP_ZORDER Or SWP_SHOW Or SWP_ACTIVATE;
-  If OptMin Then Fl := Fl Or SWP_MINIMIZE;
+  { /MIN (ligne RUN= de CONFIG.SYS) : placer d'abord la fenetre a sa vraie
+    taille (PMWIN retient cette position pour Restaurer), puis la reduire ;
+    reduite dans le meme appel, elle n'avait pas de taille et disparaissait
+    a Restaurer }
+  If OptMin Then Fl := SWP_SIZE Or SWP_MOVE
+  Else Fl := SWP_SIZE Or SWP_MOVE Or SWP_ZORDER Or SWP_SHOW Or SWP_ACTIVATE;
   Dummy := WinSetWindowPos(Frame, HWND_TOP, MaxI(0, (Sw - Fw) Div 2), MaxI(0, (Sh - Fh) Div 2), Fw, Fh, Fl);
+  If OptMin Then Dummy := WinSetWindowPos(Frame, HWND_TOP, 0, 0, 0, 0, SWP_MINIMIZE Or SWP_SHOW);
   BuildTree;
   Select(0);
   MenuState;

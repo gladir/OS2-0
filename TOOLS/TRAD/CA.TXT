@@ -400,6 +400,10 @@ F1CAEE	Trampa per a ratolins
 F8999A	Una unitat no es pot moure ni copiar; Ctrl+Maj crea una drecera.
 E73590	Administració d'UniPascal
 BEEAA6	Administració del CMS
+9CF076	Servidor Gopher
+BCAB96	Servidor Git
+956DCE	Servidor FTP
+FDE22F	Administració del JURON
 1B6DB8	Feu servir el Gestor de tasques per tancar una
 40AE63	VCCTL - Ciment i formigó
 1CEB72	Bloqueja l'ordinador

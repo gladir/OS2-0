@@ -92,6 +92,11 @@ Essai dans QEMU (disque construit par MIGTOOLS) : les 22 vues affichées l'une a
 
 <img width="640" height="480" alt="OS2-Zero : Architecture, Serveur → Services réseau (schéma 19) : WEBSRV, SSHSRV, RDPSRV et ZeroSMB" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITEC_ZEROSMB.png" />
 
+<b>Nouveau (schémas 1 et 19, serveurs FTP, Git et Gopher).</b> Dans la vue d'ensemble, la case <b>Serveurs</b> énumère maintenant Web, SSH, Bureau à distance (RDP), SMB, FTP, Git, Gopher et le Serveur de jeux. Dans Serveur → <b>Services réseau</b>, la case Démarrage rappelle que FTPSRV, GITSRV et GOPHSRV se lancent comme ZeroSMB par une ligne <code>RUN=... /START /MIN</code> de CONFIG.SYS ; leurs protocoles sont décrits dans leur menu Aide → Architecture. JURON Administration et ses pages PSP passent par le Serveur Web, déjà dans le schéma.
+
+<img width="640" height="480" alt="OS2-Zero : Architecture, vue d'ensemble avec la case Serveurs (Web, SSH, RDP, SMB, FTP, Git, Gopher, jeux)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITEC_SERVEURS.png" />
+<img width="640" height="480" alt="OS2-Zero : Architecture, Serveur → Services réseau (schéma 19), démarrage de FTPSRV, GITSRV et GOPHSRV" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITEC_SERVEURS19.png" />
+
 <img width="640" height="480" alt="OS2-Zero : le dossier Système OS2-Zero avec l'objet Architecture" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITECTURE_DOSSIER.png" />
 <img width="640" height="480" alt="OS2-Zero : Architecture, vue d'ensemble (programmes, DLL, noyau, amorçage, matériel)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITECTURE.png" />
 <img width="640" height="480" alt="OS2-Zero : Architecture, Noyau → Mémoire et protection" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITECTURE_MEMOIRE.png" />

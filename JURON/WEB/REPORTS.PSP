@@ -1,0 +1,65 @@
+<%
+{ JURON - rapports d'un projet : graphique d'avancement (burndown) du
+  sprint choisi (le sprint actif par defaut, ou un sprint termine), avec
+  le detail des tickets ; velocite des sprints termines ; repartition
+  des tickets par etat, par type et par responsable. }
+Uses JrCore, JrDb, JrSec, JrUser, JrProj, JrIssue, JrSprint, JrReport, JrLay;
+
+Var
+  Rs : RecordSet;
+  P, S : Integer;
+  Opts : String;
+
+Begin
+  If Not DbInstalled Then Response.Redirect('/ADMIN/SETUP.PSP');
+  RequireLogin;
+  P := ProjParam;
+  PageOpen('Rapports - ' + CurPName, 'reports', P);
+  If CurPBoard = 'scrum' Then
+  Begin
+    S := ParamInt('s', 0);
+    If S = 0 Then S := ActiveSprintId(P);
+    If S = 0 Then S := StrToIntDef(DbScalar('SELECT Id FROM JrSprint WHERE ProjectId = ' + IntToStr(P) + ' AND State = ''closed'' ' +
+                                            'ORDER BY Completed DESC'), 0);
+    If DbCount('JrSprint', 'Id = ' + IntToStr(S) + ' AND ProjectId = ' + IntToStr(P)) = 0 Then S := 0;
+    Opts := '';
+    Rs := Db.Query('SELECT Id, Name, State FROM JrSprint WHERE ProjectId = ' + IntToStr(P) + ' AND State <> ''future'' ORDER BY Position DESC');
+    While Not Rs.Eof Do
+    Begin
+      Opts := Opts + IfS(Opts <> '', '|', '') + IntToStr(Rs['Id']) + '=' + StrReplace(Rs['Name'], '|', '/') + ' (' +
+              LowerCase(SprintStateLabel(Rs['State'])) + ')';
+      Rs.Next;
+    End;
+    Rs.Close;
+    WriteLn('<div class="box"><h2>Graphique d''avancement du sprint</h2>');
+    If S = 0 Then WriteLn('<p>Aucun sprint démarré pour l''instant.</p>')
+    Else
+    Begin
+      WriteLn('<form method="get" action="/REPORTS.PSP"><input type="hidden" name="p" value="' + IntToStr(P) + '">' +
+              SelectBox('s', Opts, IntToStr(S)) + ' ' + Btn('Afficher') + '</form>');
+      Burndown(S);
+      WriteLn('<table class="list small"><tr><th>Ticket</th><th>Résumé</th><th>État</th><th>Pts</th><th>Résolu</th></tr>');
+      Rs := Db.Query('SELECT IKey, IType, Summary, Status, Points, Resolved FROM JrIssue WHERE SprintId = ' + IntToStr(S) +
+                     ' AND IType <> ''subtask'' ORDER BY Rank');
+      While Not Rs.Eof Do
+      Begin
+        WriteLn('<tr><td class="key">' + TypeIcon(Rs['IType']) + ' <a href="/browse/' + Rs['IKey'] + '">' + Rs['IKey'] + '</a></td><td>' +
+                H(Clip(Rs['Summary'], 50)) + '</td><td>' + Lozenge(Rs['Status']) + '</td><td class="num">' + IntToStr(Rs['Points']) +
+                '</td><td>' + IfS(Rs['Resolved'] <> '', DateShort(Rs['Resolved']), '') + '</td></tr>');
+        Rs.Next;
+      End;
+      Rs.Close;
+      WriteLn('</table>');
+    End;
+    WriteLn('</div><div class="box"><h2>Vélocité</h2>');
+    Velocity(P);
+    WriteLn('</div>');
+  End;
+  WriteLn('<div class="box"><h2>Répartition des tickets</h2>');
+  Breakdown(P, 'Status', 'Par état');
+  Breakdown(P, 'IType', 'Par type');
+  Breakdown(P, 'AssigneeId', 'Par responsable');
+  WriteLn('</div>');
+  PageClose;
+End.
+%>

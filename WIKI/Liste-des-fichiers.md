@@ -32,7 +32,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>BASH.PAS</b></td>
-			<td>Interpréteur de commandes <code>bash</code> d'Unix pour OS2-Zero (compatible avec bash 5.2) : portage de <code>/bin/sh</code> de Linux-0 (<code>KERNEL32/USR/SH.PAS</code>, mode bash) ; variables, tableaux, <code>$(( ))</code>, <code>$( )</code>, fonctions, <code>[[ ]]</code>, tubes, redirections, <code>&lt;( )</code>, éditeur de ligne avec historique et complétion ; 171 commandes de Linux intégrées, portées des programmes de LINUX-0 (<code>ls</code>, <code>cat</code>, <code>sort</code>, <code>grep</code>, <code>sed</code>, <code>awk</code>, <code>vi</code>, <code>nano</code>, <code>make</code>, <code>perl</code>, <code>gzip</code>, <code>dd</code>, <code>ifconfig</code>...). Objets « Bash plein écran » et « Bash en fenêtre » du dossier Système OS2-Zero.</td>
+			<td>Interpréteur de commandes <code>bash</code> d'Unix pour OS2-Zero (compatible avec bash 5.2) : portage de <code>/bin/sh</code> de Linux-0 (<code>KERNEL32/USR/SH.PAS</code>, mode bash) ; variables, tableaux, <code>$(( ))</code>, <code>$( )</code>, fonctions, <code>[[ ]]</code>, tubes, redirections, <code>&lt;( )</code>, éditeur de ligne avec historique et complétion ; 172 commandes de Linux intégrées, portées des programmes de LINUX-0 (<code>ls</code>, <code>cat</code>, <code>sort</code>, <code>grep</code>, <code>sed</code>, <code>awk</code>, <code>vi</code>, <code>nano</code>, <code>make</code>, <code>perl</code>, <code>gzip</code>, <code>dd</code>, <code>ifconfig</code>...). Objets « Bash plein écran » et « Bash en fenêtre » du dossier Système OS2-Zero.</td>
 		</tr>
 		<tr>
 			<td><b>BROWSER.PAS</b></td>
@@ -488,7 +488,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/GWBASIC.PAS</b></td>
-			<td>GW-BASIC (dossier Developer Kit du bureau) : interpréteur GW-BASIC porté du dépôt GWBASIC-0 sur Presentation Manager : écran texte de 80 ou 40 colonnes et graphiques SCREEN 1, 2, 7, 8 et 9 dans une image en mémoire, menus d'OS/2 (Fichier, Édition, Programme, Options, Aide), boîtes Ouvrir et Enregistrer, SOUND et PLAY par MDM.DLL, SHELL dans une session OS/2 ; programmes d'exemple dans C:\GWBASIC.</td>
+			<td>GW-BASIC (dossier Developer Kit du bureau) : interpréteur GW-BASIC porté du dépôt GWBASIC-0 sur Presentation Manager : écran texte de 80 ou 40 colonnes et graphiques SCREEN 1, 2, 7, 8 et 9 dans une image en mémoire, menus d'OS/2 (Fichier, Édition, Programme, Options, Aide), boîtes Ouvrir et Enregistrer, SOUND et PLAY par MDM.DLL, SHELL dans une session OS/2 ; programmes d'exemple dans C:\GWBASIC.<br><b>Nouveau</b> : lancé depuis une session OS/2 plein écran, il reste dans cette session (mode texte 80 × 25, graphiques en VGA, SHELL dans la même session) ; <code>/PM</code> force la fenêtre.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/QBASIC.PAS</b></td>
@@ -787,6 +787,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Serveur SSH (dossier Outils réseau du bureau) : serveur SSH-2 (port 22) toujours chiffré (curve25519-sha256, clé d'hôte ecdsa-sha2-nistp256, aes128-gcm@openssh.com ou aes128-ctr avec hmac-sha2-256, échange de clés strict contre l'attaque Terrapin), compte et mot de passe obligatoires (PBKDF2-HMAC-SHA-256 salé), clés d'accès Ed25519, ECDSA P-256 et RSA (Fichier → <b>Exporter</b> une clé .pem/.ppk pour OpenSSH, PuTTY ou MobaXterm, ou <b>Importer</b> une clé .pem/.ppk/.pub existante), session CMD.EXE ou Bash (Options → Interpréteur de commandes : BASH.EXE -l) dans un pseudo-terminal du noyau (<code>ssh hôte commande</code> : CMD.EXE /C ou BASH.EXE -c), fenêtre de Presentation Manager à menus déroulants (Paramètres, Utilisateurs), paramètres <code>/?</code>, <code>/START</code>, <code>/PORT:n</code> ; démarrage avec OS/2 par une ligne <code>RUN=</code> de CONFIG.SYS. Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/FTPSRV.PAS</b></td>
+			<td>Serveur FTP (dossier Outils réseau du bureau) : serveur FTP (RFC 959, port 21) avec FEAT, OPTS UTF8, MLSD, MLST, SIZE, MDTM et REST STREAM (RFC 2389, 2640, 3659), modes passif (PASV, EPSV, plage de ports réglable) et actif (PORT, EPRT, vers l'adresse du client seulement), plusieurs clients à la fois (un fil d'exécution, sockets non bloquants) ; comptes avec dossier racine en lecture seule ou en lecture et écriture, mots de passe en PBKDF2-HMAC-SHA-256 salé (FTPSRV.USR), chemins confinés à la racine, verrouillage après échecs ; accès anonyme en lecture seule désactivé par défaut ; AUTH TLS refusé (FTP non chiffré) ; fenêtre de Presentation Manager à menus déroulants (Serveur, Comptes, Affichage : connexions, transferts, journal, statistiques ; Options ; Aide → Protocole FTP et Architecture en trois pages) ; paramètres <code>/?</code>, <code>/START</code>, <code>/MIN</code>, <code>/PORT:n</code>, <code>/ADDUSER</code>, <code>/DELUSER</code>, <code>/ANONYMOUS</code>, <code>/PASV</code>, <code>/SELFTEST</code> ; le serveur n'existe que tant que le programme tourne, ligne <code>RUN=</code> de CONFIG.SYS pour l'avoir au démarrage. Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/ZEROSMB.PAS</b></td>
 			<td>ZeroSMB (dossier Outils réseau du bureau) : serveur de fichiers SMB2/SMB3 compatible Windows (SMB 2.0.2 à 3.1.1, TCP 445 et 139 en option, SMB1 toujours refusé), NTLMv2 dans SPNEGO seulement, signature exigée (HMAC-SHA256, AES-CMAC), chiffrement AES-128-CCM/GCM, verrouillage après échecs, IPC$ et srvsvc ; aucun partage tant qu'aucun compte n'est créé ; comptes gardés en hachage NT masqué par AES et scellé (ZEROSMB.USR, clé ZEROSMB.KEY créée au premier démarrage) ; partages en lecture seule ou lecture et écriture, droit par compte ; fenêtre de Presentation Manager à menus déroulants (Serveur, Partages, Comptes, Sessions, Options, Aide → Architecture en cinq pages, Vérifier la sécurité avec Corriger) ; paramètres <code>/?</code>, <code>/START</code>, <code>/ADDUSER</code>, <code>/SHARE</code>, <code>/RIGHT</code>, <code>/SET</code>, <code>/AUDIT</code>, <code>/TEST</code> ; démarrage avec OS/2 seulement par une ligne <code>RUN=</code> de CONFIG.SYS (absente par défaut) ; le serveur s'arrête quand on quitte le programme. Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
 		</tr>
@@ -797,6 +801,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>DLL/GAMENET.PAS</b></td>
 			<td>GAMENET.DLL : API cliente du Serveur de jeux pour les jeux (boîte « Jouer en ligne », connexion par mot de passe, clef ou en invité, salons, envoi et réception des paquets de jeu sans jamais bloquer la minuterie du jeu, résultats, classement, envoi des statistiques de GAMERS.DLL). Facultative : sans elle, les jeux se jouent seuls comme avant.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/GOPHSRV.PAS</b></td>
+			<td>Serveur Gopher (dossier Outils réseau du bureau) : Gopher (RFC 1436) sur TCP 70, menus par fichier gophermap à la manière de Gophernicus et de Bucktooth ou listes automatiques, textes (page 850 envoyée en UTF-8), binaires, liens Web (URL:), recherche plein texte de type 7, Gopher+ minimal ; sélecteurs confinés au dossier publié C:\GOPHER, créé avec un site d'exemple ; fenêtre de Presentation Manager à l'arbre (aperçu du menu comme dans le Client Gopher, dossiers publiés, éditeur de gophermap, connexions, statistiques, journal, paramètres) ; démarrage avec OS2-Zero par une ligne <code>RUN=</code> de CONFIG.SYS ; le serveur s'arrête quand on ferme l'application. Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/GITSRV.PAS</b></td>
+			<td>Serveur Git (dossier Outils réseau du bureau, nouveau) : héberge des dépôts Git nus dans <code>C:\GIT</code> pour n'importe quel client <code>git</code> (clone, fetch, pull, ls-remote, push) par le protocole git:// (TCP 9418, lecture) et le « smart HTTP » de Git (TCP 8080, lecture et envoi) ; négociation multi_ack_detailed, packs faits à la volée (zlib, side-band-64k), packs reçus vérifiés (deltas OFS/REF, index v2, report-status) ; envoi avec compte et mot de passe (PBKDF2-HMAC-SHA-256 salé, jamais enregistré en clair, verrouillage après 5 échecs) ; lecture anonyme réglable ; fenêtre de Presentation Manager à menus déroulants (Fichier, Serveur, Utilisateurs, Options, Aide → Architecture en trois schémas) ; paramètres <code>/?</code>, <code>/START</code>, <code>/MIN</code>, <code>/NEWREPO</code>, <code>/ADDUSER</code>, <code>/LIST</code>, <code>/SELFTEST</code>... ; le serveur n'existe que pendant que le programme est chargé ; démarrage avec OS/2 par la ligne <code>RUN=C:\GITSRV.EXE /START /MIN</code> de CONFIG.SYS (Options → Démarrer avec OS/2). Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
 		</tr>
 		<tr>
 			<td><b>DLL/W32GUI.PAS</b></td>
@@ -879,6 +891,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>CMS d'OS2-Zero (nouveau) : blogue et site Web à la manière de WordPress, en pages PSP (<code>WEB/</code> : site public, contrôleur frontal <code>INDEX.PSP</code>, flux RSS, plan du site ; <code>WEB/ADMIN/</code> : tableau de bord, articles, pages, éditeur, catégories, étiquettes, médiathèque, commentaires, thèmes, menus, widgets, extensions, utilisateurs, réglages, outils ; thèmes Aurore, Océan et Warp ; extension Annonce) dont les règles sont dans des unités Pascal (<code>UNIT/</code> : CMSCORE, CMSDB, CMSSCHEM, CMSSEC, CMSPOST, CMSTHEME, CMSPLUG...), sur une base Btrieve (<code>DB/</code>, 12 tables). Documentation : <code>CMS/LISEZMOI.TXT</code>. Empaqueté par <b>TOOLS/MKPAK.PAS</b> en CMS.PAK.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/JURADMIN.PAS</b></td>
+			<td>JURON Administration (nouveau, dossier Outils réseau du bureau) : installe JURON (archive JURON.PAK) dans <code>C:\SERVER\JURON</code> (<code>D:\SERVER\JURON</code> depuis le CD-ROM), ajoute son site au Serveur Web (port 8082, page 404 <code>/INDEX.PSP</code> : <code>/browse/CLE-12</code>, <code>/projects/CLE</code>), crée sa base Btrieve, son administrateur et le projet DEMO, démarre et arrête le serveur, ouvre JURON dans le Navigateur Web, sauvegarde et restaure la base, montre les chiffres (projets, tickets, sprints), aide et diagramme de l'architecture ; menus et apparence d'OS/2.</td>
+		</tr>
+		<tr>
+			<td><b>JURON/</b></td>
+			<td>JURON (nouveau) : gestion de projets agile dans l'esprit de Jira, en pages PSP (<code>WEB/</code> : contrôleur frontal <code>INDEX.PSP</code>, tableau de bord, projets, backlog, sprints, tableau Scrum ou Kanban, tickets et sous-tâches, recherche et filtres, rapports, profil ; <code>WEB/ADMIN/</code> : utilisateurs, réglages et outils, <code>SETUP.PSP</code>, <code>STATS.PSP</code>) dont les règles sont dans des unités Pascal (<code>UNIT/</code> : JRCORE, JRDB, JRSCHEM, JRSEC, JRUSER, JRPROJ, JRISSUE, JRCMT, JRSPRINT, JRFILTER, JRREPORT, JRBACK, JRLAY...), sur une base Btrieve (<code>DB/</code>, 12 tables). Documentation : <code>JURON/LISEZMOI.TXT</code>. Empaqueté par <b>TOOLS/MKPAK.PAS</b> en JURON.PAK.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/NOTEPAD.PAS</b></td>
 			<td>Bloc-notes (dossier Productivité du bureau) : le Bloc-notes de Pasdows 95 porté de l'API Win32 vers celle d'OS/2 (PMWIN, DOSCALLS).</td>
 		</tr>
@@ -944,7 +964,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/VIEW.PAS</b></td>
-			<td>VIEW (Référence des commandes, dossier Système OS2-Zero) : visualiseur des documents en ligne .INF et des aides .HLP de l'IPF (table des matières, index, recherche, liens, historique) ; <code>VIEW [unité:chemin]nomfich [sujet]</code> ou <code>VIEW /sujet</code> (livres de SET BOOKSHELF). TOOLS/IPFC.PAS compile les sources IMAGE/VIEW/*.IPF en CMDREF.INF, VIEW.INF, BUREAU.INF (Aide du bureau, ouverte par le bouton ? du LaunchPad et F1, illustrée par les images BMP de IMAGE/VIEW/BUREAU/ : balise :artwork.) et PASCAL.INF (référence du langage Pascal d'OS2-Zero, ouverte par Pascal Developer : mots réservés, unités, procédures et fonctions, types, constantes, directives, erreurs, API d'OS/2). Option <code>/INDEX</code> : le volet de gauche s'ouvre sur l'index.</td>
+			<td>VIEW (Référence des commandes, dossier Système OS2-Zero) : visualiseur des documents en ligne .INF et des aides .HLP de l'IPF (table des matières, index, recherche, liens, historique) ; <code>VIEW [unité:chemin]nomfich [sujet]</code> ou <code>VIEW /sujet</code> (livres de SET BOOKSHELF). TOOLS/IPFC.PAS compile les sources IMAGE/VIEW/*.IPF en CMDREF.INF, VIEW.INF, BUREAU.INF (Aide du bureau, ouverte par le bouton ? du LaunchPad et F1, illustrée par les images BMP de IMAGE/VIEW/BUREAU/ : balise :artwork.) et PASCAL.INF (référence du langage Pascal d'OS2-Zero, ouverte par Pascal Developer : mots réservés, unités, procédures et fonctions, types, constantes, directives, erreurs, API d'OS/2). Option <code>/INDEX</code> : le volet de gauche s'ouvre sur l'index. CMDREF.INF a aussi les parties Commandes de Bash, Commandes de Zero PowerSheller et Commandes d'OS-9 (une page par commande).</td>
 		</tr>
 		<tr>
 			<td><b>VMDISK.PAS</b></td>

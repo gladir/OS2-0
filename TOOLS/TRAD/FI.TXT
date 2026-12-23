@@ -405,6 +405,10 @@ F1CAEE	Hiirenloukku
 F8999A	Asemaa ei voi siirtää eikä kopioida; Ctrl+Vaihto luo pikakuvakkeen.
 E73590	UniPascal-hallinta
 BEEAA6	CMS-hallinta
+9CF076	Gopher-palvelin
+BCAB96	Git-palvelin
+956DCE	FTP-palvelin
+FDE22F	JURON-hallinta
 1B6DB8	Sulje Tehtävienhallinnalla
 40AE63	VCCTL - Sementti ja betoni
 1CEB72	Lukitse tietokone

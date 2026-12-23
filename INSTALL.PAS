@@ -8797,11 +8797,15 @@ Begin
   Else If (U = 'TCPIP32.DLL') Or (U = 'E1000.DLL') Or (U = 'PCNET.DLL') Or (U = 'ENA.DLL') Or (U = 'XENNET.DLL') Or (U = 'IFCONFIG.EXE') Or (U = 'PING.EXE') Or
           (U = 'HOST.EXE') Or (U = 'WGET.EXE') Or (U = 'IPCONFIG.EXE') Or (U = 'CURL.EXE') Or (U = 'OUTLINK.EXE') Or (U = 'SMB.IFS') Or (U = 'NET.EXE') Or
           (U = 'FTPCLI.EXE') Or (U = 'SSHCLI.EXE') Or (U = 'MSTSC.EXE') Or (U = 'SVNCLI.EXE') Or
-          (U = 'GITCLI.EXE') Or (U = 'WEBSRV.EXE') Or (U = 'RDPSRV.EXE') Or (U = 'SSHSRV.EXE') Or (U = 'ZEROSMB.EXE') Or
+          (U = 'GITCLI.EXE') Or (U = 'WEBSRV.EXE') Or (U = 'RDPSRV.EXE') Or (U = 'SSHSRV.EXE') Or (U = 'FTPSRV.EXE') Or (U = 'ZEROSMB.EXE') Or
+          { Serveur Git (git:// et smart HTTP, APPS/GITSRV.PAS) }
+          (U = 'GITSRV.EXE') Or
           { UniPascal Administration et l'archive d'UniPascal (CRM en PSP) }
           (U = 'UPADMIN.EXE') Or (U = 'UNIPASCL.PAK') Or
           { CMS Administration et l'archive du CMS (blogue et site Web en PSP) }
           (U = 'CMSADMIN.EXE') Or (U = 'CMS.PAK') Or
+          { JURON Administration et l'archive de JURON (gestion de projets agile en PSP) }
+          (U = 'JURADMIN.EXE') Or (U = 'JURON.PAK') Or
           { Client IRC (Internet Relay Chat) }
           (U = 'IRCCLI.EXE') Or
           { Client Usenet (NNTP) }
@@ -8821,7 +8825,9 @@ Begin
           { Messagerie Telegram (MTProto 2.0) et Configuration TCP/IP }
           (U = 'TELEGRAM.EXE') Or (U = 'TCPCFG.EXE') Or
           { Serveur de jeux (GNP/1) et GAMENET.DLL, son client pour les jeux en ligne }
-          (U = 'GAMESRV.EXE') Or (U = 'GAMENET.DLL') Then
+          (U = 'GAMESRV.EXE') Or (U = 'GAMENET.DLL') Or
+          { Serveur Gopher (RFC 1436, port 70 ; APPS/GOPHSRV.PAS) }
+          (U = 'GOPHSRV.EXE') Then
     Wanted := OptNet <> 0
   Else If (U = 'DEVMGR.EXE') Or (U = 'TASKMGR.EXE') Or (U = 'BROWSER.EXE') Or (U = 'VIRTUAL.EXE') Or (U = 'NC.EXE') Or
           { dossier Systeme OS2-Zero : Emulateur PC (processeur 8086/80386 emule) }

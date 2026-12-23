@@ -1,0 +1,34 @@
+<%
+{ JURON - chiffres pour JURON Administration (ligne de commande
+  seulement : WEBSRV /PSPOUT C:\SERVER\JURON\LOG\STATS.TXT ...\STATS.PSP).
+  Une ligne "cle=valeur" par compteur. Par le reseau : 404. }
+Uses JrCore, JrDb;
+
+Begin
+  If Request.ServerVariables('PSP_CLI') <> '1' Then
+  Begin
+    Response.Status := '404 Not Found';
+    Response.End;
+  End;
+  If Not DbInstalled Then
+  Begin
+    WriteLn('installe=0');
+    Response.End;
+  End;
+  WriteLn('installe=1');
+  WriteLn('titre=' + Opt('title', 'JURON'));
+  WriteLn('projets=' + IntToStr(DbCount('JrProject', '')));
+  WriteLn('tickets=' + IntToStr(DbCount('JrIssue', '')));
+  WriteLn('ouverts=' + IntToStr(DbCount('JrIssue', 'Status <> ''done''')));
+  WriteLn('encours=' + IntToStr(DbCount('JrIssue', 'Status = ''progress'' OR Status = ''review''')));
+  WriteLn('termines=' + IntToStr(DbCount('JrIssue', 'Status = ''done''')));
+  WriteLn('soustaches=' + IntToStr(DbCount('JrIssue', 'IType = ''subtask''')));
+  WriteLn('epopees=' + IntToStr(DbCount('JrIssue', 'IType = ''epic''')));
+  WriteLn('sprintsactifs=' + IntToStr(DbCount('JrSprint', 'State = ''active''')));
+  WriteLn('sprintsprevus=' + IntToStr(DbCount('JrSprint', 'State = ''future''')));
+  WriteLn('sprintstermines=' + IntToStr(DbCount('JrSprint', 'State = ''closed''')));
+  WriteLn('commentaires=' + IntToStr(DbCount('JrComment', '')));
+  WriteLn('utilisateurs=' + IntToStr(DbCount('JrUser', 'Active = 1')));
+  WriteLn('administrateurs=' + IntToStr(DbCount('JrUser', 'Active = 1 AND Role = ''admin''')));
+End.
+%>

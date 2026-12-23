@@ -45,7 +45,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               BONJOUR.PAS, HELLO.PAS, IFCONFIG.EXE, IPCONFIG.EXE,
               PING.EXE, HOST.EXE, WGET.EXE, CURL.EXE, NET.EXE, SMB.IFS, OPENGL.DLL,
               GLTEST.EXE, FTPCLI.EXE, SSHCLI.EXE, MSTSC.EXE, GITCLI.EXE, SVNCLI.EXE, IRCCLI.EXE, NNTPCLI.EXE, GOPHERCL.EXE, TELEGRAM.EXE, TORRENT.EXE, TCPCFG.EXE,
-              GAMESRV.EXE, GAMENET.DLL,
+              GAMESRV.EXE, GAMENET.DLL, GOPHSRV.EXE, GITSRV.EXE,
               VIRTUAL.EXE, EMULPC.EXE,
               SQLDEV.EXE, SQLCMD.EXE, PF.EXE, VP.EXE, DEMARRE.WAV,
               CLOCHE.WAV,
@@ -3622,6 +3622,36 @@ la boite le dit et propose de le vider. D'autres interpreteurs
 (AmigaDOS, OS-9...) s'ajouteront par une ligne de la table ShTab du
 source. L'aide (F1), qui etait coupee a 255 caracteres, est complete.
 
+Serveur FTP (FTPSRV.EXE, dossier Outils reseau)
+-----------------------------------------------
+Serveur FTP (RFC 959, port 21) : les dossiers d'OS2-Zero depuis curl,
+FileZilla, ftp ou le Client FTP d'OS2-Zero. Un seul source,
+APPS\FTPSRV.PAS. Le serveur n'existe que tant que le programme tourne ;
+Options -> Demarrer avec OS/2 ajoute (ou retire) la ligne
+RUN=C:\FTPSRV.EXE /START /MIN de CONFIG.SYS. Menus Fichier, Serveur
+(Demarrer, Arreter, Deconnecter les clients), Comptes, Affichage
+(connexions en cours, transferts recents, journal, statistiques),
+Options (Parametres : port, ports passifs 50000-50099, adresse annoncee,
+clients, inactivite, essais, verrouillage, acces anonyme, journal) et
+Aide (Utilisation, Protocole FTP, Architecture en trois pages).
+Commandes : USER PASS ACCT REIN QUIT SYST FEAT OPTS HELP STAT NOOP ALLO
+TYPE MODE STRU PWD CWD CDUP MKD RMD LIST NLST MLSD MLST SIZE MDTM RETR
+STOR APPE STOU DELE RNFR RNTO REST ABOR PASV EPSV PORT EPRT ; noms en
+UTF-8 ; plusieurs clients a la fois.
+Comptes : nom, mot de passe (8 caracteres au moins, lettres et chiffres,
+PBKDF2-HMAC-SHA-256 sale dans FTPSRV.USR, jamais en clair), dossier
+racine (le client n'en sort pas) et droit (lecture seule ou lecture et
+ecriture). Acces anonyme (anonymous, ftp) desactive par defaut, toujours
+en lecture seule. 3 essais par connexion, adresse verrouillee 5 minutes
+apres 5 echecs ; .., lecteurs et noms de peripheriques refuses ; mode
+actif vers l'adresse du client seulement (port >= 1024).
+Parametres : /? /START /MIN /PORT:n /ADDUSER:nom /PASSWORD:mot
+[/ROOT:dossier] [/READONLY] /DELUSER:nom /ANONYMOUS:ON|OFF /PASV:a-b
+/SELFTEST. Fichiers : C:\FTPSRV (ou D:\FTPSRV) : FTPSRV.CFG, .USR, .LOG,
+PUBLIC, FICHIERS.
+Limite : FTP n'est pas chiffre (AUTH TLS refuse) ; hors du reseau local,
+passer par un tunnel chiffre (VPN) ou utiliser ZeroSMB (SMB3 chiffre).
+
 ZeroSMB (ZEROSMB.EXE, dossier Outils reseau)
 --------------------------------------------
 Serveur de fichiers SMB2/SMB3 compatible Windows : un dossier d'OS2-Zero
@@ -3718,6 +3748,79 @@ Hockey (HOCKEY) se joue aussi en ligne a deux (treize jeux connus du
 serveur) ; l'hote simule le match et l'invite envoie ses commandes.
   OS2PC APPS\GAMESRV.PAS                    -> GAMESRV.EXE
   OS2PC DLL\GAMENET.PAS                     -> GAMENET.DLL
+
+Serveurs SSH, Bureau a distance, ZeroSMB et jeux : /MIN (corrige)
+------------------------------------------------------------------
+Lance par la ligne RUN=C:\XXX.EXE /START /MIN de CONFIG.SYS, chacun de
+ces quatre serveurs demarrait reduit, mais Restaurer (menu systeme de la
+fenetre reduite) faisait disparaitre la fenetre : elle etait reduite dans
+le meme appel qui lui donnait sa taille. Elle est maintenant placee a sa
+vraie taille, puis reduite ; Restaurer la rouvre normalement.
+
+Serveur Gopher (GOPHSRV.EXE, dossier Outils reseau)
+---------------------------------------------------
+Serveur Gopher (RFC 1436, TCP 70 ; source APPS\GOPHSRV.PAS) qui n'existe
+que tant que le programme est charge : le serveur est une tache de
+l'application, fermer la fenetre l'arrete. Options -> Demarrer avec
+OS2-Zero ajoute (ou enleve) la ligne RUN=C:\GOPHSRV.EXE /START /MIN dans
+CONFIG.SYS pour qu'il soit la au demarrage.
+Dossier publie : C:\GOPHER (D:\GOPHER sur le CD), cree au premier
+demarrage avec un site d'exemple (accueil, docs, fichiers, liens).
+Chaque dossier est un menu : fichier gophermap (ou GOPHMAP.TXT) a la
+maniere de Gophernicus et Bucktooth (ligne avec tabulations = lien
+Tnom<TAB>selecteur<TAB>hote<TAB>port, ligne sans tabulation = texte,
+# commentaire, * liste du dossier, . fin), sinon liste automatique.
+Types 0, 1, 7, 5, 9, g, I, s, d, h (URL:), i, 3 ; textes en page 850
+envoyes en UTF-8 ; recherche plein texte (type 7) dans les noms et les
+textes ; Gopher+ minimal (+, !, $). Selecteurs confines au dossier
+publie (.., lettre de lecteur, \ refuses) ; 32 connexions au plus.
+Fenetre : menus Fichier, Serveur, Site, Affichage, Options, Aide ;
+arbre : Serveur Gopher, Apercu (le menu comme dans le Client Gopher),
+Dossiers, Gophermap (editeur ; Bloc-notes), Connexions, Statistiques,
+Journal, Parametres (port, dossier, nom d'hote annonce...).
+Parametres : /START, /MIN, /PORT:n, /ROOT:dossier, /SAMPLE, /?.
+Fichiers : C:\GOPHSRV (ou D:\GOPHSRV) : GOPHSRV.CFG, GOPHSRV.LOG.
+Essai : curl gopher://adresse/ ou le Client Gopher (GOPHERCL.EXE).
+  OS2PC APPS\GOPHSRV.PAS                    -> GOPHSRV.EXE
+
+Serveur Git (GITSRV.EXE, dossier Outils reseau)
+-----------------------------------------------
+Heberge des depots Git sur OS2-Zero (source unique APPS\GITSRV.PAS) :
+depuis un autre ordinateur, n'importe quel client git fait git clone,
+fetch, pull, ls-remote et push. Protocole git:// (TCP 9418, lecture ;
+l'envoi y est refuse sauf option, car git:// n'a pas de compte) et
+"smart HTTP" de git (TCP 8080, lecture et envoi) : GET /nom.git/info/refs
+puis POST /nom.git/git-upload-pack ou git-receive-pack, corps en
+morceaux ou compresse par gzip ; GET / donne la liste des depots.
+Depots nus au format de git, un dossier nom.git par depot dans C:\GIT
+(D:\GIT si C: est en lecture seule, comme sur le CD) : HEAD, config,
+objects (objets libres, packs .pack + .idx v2), refs, packed-refs.
+Negociation want/have/ACK/NAK (multi_ack_detailed), pack fait a la
+volee (zlib, side-band-64k) ; un pack recu est verifie (SHA-1 final,
+deltas OFS et REF resolus, index v2 ecrit) et chaque reference recoit
+"ok" ou "ng".
+Envoi (push) : compte et mot de passe du serveur (HTTP Basic). Les mots
+de passe ne sont jamais enregistres : GITSRV.USR garde un
+PBKDF2-HMAC-SHA-256 sale (20000 tours) compare en temps constant ;
+adresse verrouillee 5 minutes apres 5 echecs ; le journal ne contient
+jamais de mot de passe. HTTP n'est pas chiffre : reseau local ou tunnel
+SSH. Lecture anonyme reglable (Options -> Lecture anonyme).
+Fenetre : menus Fichier (Nouveau depot, Gerer les depots, Informations
+de connexion, Quitter), Serveur (Demarrer, Arreter, Parametres),
+Utilisateurs, Options (Demarrer avec OS/2, Lecture anonyme, Envoi
+anonyme par git://, Afficher le journal), Aide (Utilisation, Protocole
+Git, Architecture en trois schemas, A propos).
+Le serveur n'existe que pendant que GITSRV est charge : quitter le
+programme arrete le serveur. Options -> Demarrer avec OS/2 ajoute (ou
+retire) la ligne RUN=C:\GITSRV.EXE /START /MIN de CONFIG.SYS.
+Parametres : /START, /MIN, /PORT:n, /HTTPPORT:n, /ROOT:dossier,
+/NEWREPO:nom, /DELREPO:nom, /LIST, /ADDUSER:nom /PASSWORD:motdepasse,
+/DELUSER:nom, /SELFTEST, /?.
+Fichiers : C:\GITSRV (ou D:\GITSRV) : GITSRV.CFG, GITSRV.USR, GITSRV.LOG.
+Limites : protocole version 0 de git, pas de clone superficiel
+(--depth), packs envoyes sans deltas, une connexion a la fois, HTTP sans
+TLS.
+  OS2PC APPS\GITSRV.PAS                     -> GITSRV.EXE
 
 Outil de migration (MIGTOOLS.EXE, dossier Systeme OS2-Zero)
 -------------------------------------------------------
@@ -5474,6 +5577,17 @@ GWBASIC fichier.BAS (execute le programme).
     fichier) : TABLE.BAS, DEVINE.BAS, FONCTION.BAS, DEMOEGA.BAS,
     SPIRALE.BAS, MUSIQUE.BAS.
 
+GW-BASIC en plein ecran (nouveau)
+---------------------------------
+Tape a l'invite d'une session OS/2 plein ecran (gwbasic [PROG.BAS]),
+GW-BASIC reste dans cette session, sans fenetre ni menus de PM : texte
+dans le vrai mode texte 80 x 25 (couleurs, clignotement, curseur),
+SCREEN 1, 2, 7, 8, 9 et WIDTH 40 en VGA 640 x 480 x 16, Ctrl+Break ou
+Ctrl+C arrete un programme, SHELL execute la commande dans la meme
+session et attend sa fin, SYSTEM rend la main a CMD.EXE. Lance depuis le
+dossier Developer Kit ou une fenetre OS/2, il garde sa fenetre de PM et
+ses menus ; gwbasic /PM force la fenetre.
+
 Macro Assembler (MASM.EXE, commande de CMD.EXE)
 -----------------------------------------------
 Macro assembleur 8086 compatible MASM 5.x, porte de MASM.PAS du depot
@@ -6007,7 +6121,7 @@ meme nom se lancent en majuscules (SORT, DIR, FIND, GREP...).
 
 Commandes Linux integrees a Bash
 --------------------------------
-BASH.EXE contient 171 commandes de Linux, portees des programmes du depot
+BASH.EXE contient 172 commandes de Linux, portees des programmes du depot
 LINUX-0 de l'auteur et incluses dans le meme fichier source BASH.PAS : ce
 sont des commandes internes, cherchees apres les fonctions et les
 commandes internes de bash et avant les programmes de PATH. Plusieurs ont
@@ -6214,6 +6328,24 @@ Reference des commandes : ouverture directe de CMDREF.INF
 L'objet "Reference des commandes" du dossier Systeme OS2-Zero ouvre
 maintenant directement le livre C:\CMDREF.INF, au lieu de lancer VIEW
 sans argument (qui n'affichait que sa syntaxe).
+
+Reference des commandes : Bash, Zero PowerSheller et OS-9
+---------------------------------------------------------
+
+La Reference des commandes (VIEW CMDREF, C:\CMDREF.INF) a trois
+nouvelles parties, avec une page par commande (syntaxe, parametres et
+options reconnus, description, exemples, Voir aussi), relevees dans le
+code source des interpreteurs :
+- Commandes de Bash : les 60 commandes internes de BASH.EXE et les 172
+  commandes Linux integrees, en neuf lots (texte, fichiers, troff,
+  developpement...) ; leurs options viennent de leur --help.
+- Commandes de Zero PowerSheller : les 136 applets de ZPSHELL.EXE en
+  sept groupes, les parametres communs et la table des 107 alias.
+- Commandes d'OS-9 : les 51 commandes du shell d'OS9.EXE (commandes du
+  shell, utilitaires, mount/help/cls/bye, gshell et control de Level II,
+  programmes d'exemple du 6809).
+VIEW CMDREF mapfile (ou tail, Get-ChildItem...) ouvre directement la page
+d'une commande. Le livre compte 598 sujets et 772 entrees d'index.
 
 Zero PowerSheller (ZPSHELL.EXE)
 -------------------------------
@@ -6489,6 +6621,18 @@ par plan. Sous VirtualBox, ou chaque acces au VGA est une sortie de la
 machine virtuelle, l'installation et le bureau s'affichent plus vite
 (page Configuration du systeme de l'installation : 100 instructions au
 lieu de 4168 a 16672 ecritures). Image identique au pel pres.
+
+Fenetres superposees sans eclairs (corrige)
+-------------------------------------------
+Quand plusieurs fenetres se recouvrent (dossiers, Fenetre OS/2,
+Horloge, GW-BASIC...), PMWIN ne redessine plus les fenetres du dessus
+chaque fois qu'une fenetre du dessous se redessine : le dessin de
+celle-ci est decoupe par les fenetres qui la recouvrent (WinBeginPaint,
+WinGetPS, WinQueryObscuring). Activer une fenetre ne redessine que son
+cadre, sa barre de titre et les parties qui etaient cachees ; deplacer
+ou fermer une fenetre ne redessine dessous que la partie decouverte.
+Les eclairs (fenetre du dessous affichee un instant par-dessus les
+autres) ont disparu.
 
 Mariage (MARIAGE.EXE ; source APPS\MARIAGE.PAS)
 -----------------------------------------------
@@ -7136,6 +7280,27 @@ d'avant, Par defaut celle du pays. Minutage : delai avant repetition
 (250 a 1000 ms) et vitesse de repetition (2 a 30 car./s), avec une zone
 d'essai ; garde dans OS2.INI, comme MODE CON RATE= DELAY=.
 
+Bash et Zero PowerSheller : umask -S, help, Get-CimInstance (corrige)
+--------------------------------------------------------------------
+Bash : umask -S inversait les droits r et x (umask 012 donnait g=wx au
+lieu de g=rw) ; le titre de la liste des commandes Linux de help
+affichait un mauvais caractere a la place du o accent circonflexe.
+Zero PowerSheller : Get-CimInstance repondait toujours "Classe non
+valide" (la classe donnee par position ou par -ClassName n'etait pas
+lue) ; elle rend maintenant les memes objets que Get-WmiObject.
+
+Configuration du systeme : essai du clavier (nouveau)
+----------------------------------------------------
+Dans le carnet Clavier, page Disposition, une touche de caractere
+enfoncee (lettre, chiffre, ponctuation, touche accentuee ou morte)
+devient verte sur le dessin tant qu'on la tient, puis redevient
+blanche : on voit tout de suite si la disposition choisie correspond au
+clavier (par exemple Q sur la deuxieme rangee, deuxieme colonne). C'est
+une simple lecture de l'etat des touches (KrnKbdCtl 10 du noyau) : la
+frappe n'est pas detournee, les fleches choisissent toujours la
+disposition, et les touches qui ont deja un role (fleches, Tab, Entree,
+Echap, Pg prec./suiv., espace, Maj, Ctrl, Alt) ne s'allument pas.
+
 North Commander : double-clic sous VirtualBox (corrige)
 -------------------------------------------------------
 Un double-clic sur un fichier ouvert par un programme de PM (PASCAL.INF,
@@ -7303,3 +7468,48 @@ admin motdepasse [courriel] [titre], /BACKUP, /STATS. Details :
 \SERVER\CMS\LISEZMOI.TXT.
   MKPAK CMS.PAK ..\CMS LOG TEMP BACKUP CONFIG
   OS2PC APPS\CMSADMIN.PAS                   -> CMSADMIN.EXE
+
+JURON (JURON.PAK) et JURON Administration (JURADMIN.EXE)
+--------------------------------------------------------
+
+JURON est une gestion de projets agile qui fonctionne dans l'esprit de
+Jira (realisation propre a OS2-Zero) : projets a cle (DEMO-1, DEMO-2...),
+tickets de cinq types (epopee, recit, tache, sous-tache, anomalie),
+priorites, flux de travail (A faire, En cours, En revue, Termine ; un
+parent ne se termine pas avant ses sous-taches), backlog ordonne, sprints
+(creer, demarrer, terminer en reportant les tickets non finis), tableau
+Scrum ou Kanban (limites d'encours), points, commentaires (@mentions),
+liens, historique, recherche et filtres enregistres, rapports (graphique
+d'avancement du sprint, velocite, repartitions), plusieurs utilisateurs
+et roles (Administrateur, Chef de projet, Membre, Lecteur). Pages PSP
+dans WEB, regles dans les unites Pascal de UNIT (JRCORE, JRDB, JRSEC,
+JRPROJ, JRISSUE, JRSPRINT, JRFILTER, JRREPORT...), donnees dans une base
+Btrieve (DB, 12 tables).
+JURON Administration (bureau > Outils reseau) : menus Fichier, Serveur,
+Base, Aide. Fichier > Tout installer : port (8082), nom de l'instance,
+administrateur (mot de passe masque, 8 caracteres, une lettre et un
+chiffre) et projet de demonstration DEMO ; extrait JURON.PAK dans
+C:\SERVER\JURON (D:\SERVER\JURON depuis le CD-ROM), ajoute le site
+(WEBSRV /SITE JURON ... /404:/INDEX.PSP), cree la base (WEBSRV /PSPOUT
+SETUP.PSP), demarre le serveur. Adresse : http://localhost:8082/ (un
+ticket : /browse/DEMO-12 ; un projet : /projects/DEMO). Base >
+Sauvegarder, Restaurer, Statistiques ; Fichier > Desinstaller (base
+gardee ou non) ; Aide > Index de l'aide, Architecture de JURON.
+Aucun compte livre : mots de passe gardes en empreinte salee (SHA-256),
+jamais en clair ni dans un journal ; jeton CSRF ; verrouillage apres
+cinq echecs ; chacun ne voit que les projets dont il est membre.
+Ligne de commande : JURADMIN /INSTALL [dossier], /SITE [port], /SETUP
+admin motdepasse [courriel] [titre] [/DEMO], /BACKUP, /STATS. Details :
+\SERVER\JURON\LISEZMOI.TXT.
+  MKPAK JURON.PAK ..\JURON LOG TEMP BACKUP CONFIG
+  OS2PC APPS\JURADMIN.PAS                   -> JURADMIN.EXE
+
+CMD.EXE plein ecran : defilement, scintillement et Ctrl+C (corrige)
+--------------------------------------------------------------------
+Chaque CLS reduisait d'une ligne la zone de defilement de CMD.EXE : apres
+quelques CLS, DIR n'utilisait plus le bas de l'ecran et d'anciennes lignes
+y restaient. Le defilement va maintenant toujours jusqu'a la 25e ligne.
+Le noyau ne vide plus la zone qui defile avant de la recopier : DIR ne
+fait plus clignoter l'ecran (surtout visible sous VirtualBox). Ctrl+C ou
+Ctrl+Break (Ctrl+Pause) arrete une longue sortie de DIR ou de TYPE : ^C
+s'affiche et l'invite revient (noyau : KrnKbdCtl 11).

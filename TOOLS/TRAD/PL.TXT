@@ -403,6 +403,10 @@ F1CAEE	Pułapka na myszy
 F8999A	Napędu nie można przenieść ani skopiować; Ctrl+Shift tworzy skrót.
 E73590	Administracja UniPascal
 BEEAA6	Administracja CMS
+9CF076	Serwer Gopher
+BCAB96	Serwer Git
+956DCE	Serwer FTP
+FDE22F	Administracja JURON
 1B6DB8	Menedżerem zadań zamknij
 40AE63	VCCTL - Cement i beton
 1CEB72	Zablokuj komputer

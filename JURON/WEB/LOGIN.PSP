@@ -1,0 +1,43 @@
+<%
+{ JURON - connexion. Cinq essais manques verrouillent le compte 15
+  minutes (JrSec.TryLogin). Le parametre next (adresse locale seulement)
+  donne la page ou revenir. }
+Uses JrCore, JrDb, JrSec, JrLay;
+
+Var Msg, Nxt, Login : String;
+
+Begin
+  If Not DbInstalled Then Response.Redirect('/ADMIN/SETUP.PSP');
+  Msg := '';
+  Nxt := Param('next');
+  If (Nxt = '') Or (Copy(Nxt, 1, 1) <> '/') Or (Copy(Nxt, 1, 2) = '//') Then Nxt := '/DASHBOARD.PSP';
+  If LoggedIn And Not IsPost Then Response.Redirect(Nxt);
+  Login := Param('log');
+  If IsPost Then
+  Begin
+    If Not CsrfOk Then Msg := 'Le formulaire a expiré : recommencez.'
+    Else If TryLogin(Login, Request.Form('pwd'), Msg) Then Response.Redirect(Nxt);
+  End;
+%>
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Connexion - <%= H(SiteTitle) %></title>
+<link rel="stylesheet" href="/SHARED/JURON.CSS"></head>
+<body class="login">
+<div class="dialog"><div class="titlebar">Connexion - <%= H(SiteTitle) %></div><div class="panel">
+<div class="logo-big">JURON</div>
+<div class="tagline">Backlog, sprints, tableaux et tickets</div>
+<% If Request.QueryString('out') = '1' Then ShowOk('Vous êtes déconnecté.'); %>
+<% ShowErr(Msg); %>
+<form method="post" action="/LOGIN.PSP"><%= CsrfField %>
+<input type="hidden" name="next" value="<%= H(Nxt) %>">
+<table class="form">
+<tr><th>Identifiant</th><td><input type="text" name="log" value="<%= H(Login) %>" size="22" maxlength="30"></td></tr>
+<tr><th>Mot de passe</th><td><input type="password" name="pwd" size="22"></td></tr>
+<tr><th></th><td><%= BtnP('Se connecter') %></td></tr>
+</table>
+</form>
+</div></div>
+</body></html>
+<%
+End.
+%>

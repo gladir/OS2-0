@@ -16,6 +16,7 @@ Le **Workplace Shell** est le bureau d'OS/2 : des dossiers d'objets, des icônes
 - [Nouveau : arrière-plan du bureau](#nouveau--arrière-plan-du-bureau)
 - [Nouveau : Aide du bureau (livre illustré)](#nouveau--aide-du-bureau-livre-illustré)
 - [Nouveau : objet Clavier (disposition et minutage)](#nouveau--objet-clavier-disposition-et-minutage)
+  - [Nouveau : essai du clavier (touches en vert)](#nouveau--essai-du-clavier-touches-en-vert)
 
 ## Bureau PMSHELL.EXE (Workplace Shell)
 
@@ -390,3 +391,13 @@ Les caractères d'une touche sont ceux que le noyau peut vraiment donner dans la
 <img width="640" height="480" alt="OS2-Zero : Fenêtre OS/2 après le choix du clavier français : les touches q w e r t y donnent azerty, ^ puis e donne ê, Alt Gr+0 donne @" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLAVIER_CMD.png" />
 
 Essais (QEMU, CD en direct) : ouverture de Configuration du système et de l'objet Clavier ; choix du clavier français par les flèches : <code>KEYB</code> (console COM1) répond « Code du clavier actuel : FR, page 850, identificateur 189 » et la ligne <code>DEVINFO=KBD,FR,C:\KEYBOARD.DCP</code> est dans CONFIG.SYS ; dans une Fenêtre OS/2, les touches q, w, e, r, t, y donnent « azerty », ^ puis e donne « ê », 2, 7, 0, 9 donnent « éèàç », Alt Gr+0 et Alt Gr+3 donnent « @ » et « # » ; avec l'allemand, z et y sont échangés ; disposition canadienne française (863) et tchèque (852) dessinées ; Annuler rend la disposition de départ (US), Par défaut celle du pays ; un CONFIG.SYS avec <code>DEVINFO=KBD,CF,...</code> donne au démarrage « Code du clavier actuel : CF, page 863 » ; page Minutage : curseurs au plus long délai et à 15 car./s, <code>MODE CON</code> affiche « RATE = 24 (15,0 car./s) DELAY = 4 (1000 ms) » ; carnet en tchèque (Klávesnice - Nastavení, Rozložení, Časování). Pas essayé sur un disque dur installé (le redémarrage avec la ligne écrite par le carnet a été essayé avec une ligne écrite à la main dans le CONFIG.SYS du CD).
+
+### Nouveau : essai du clavier (touches en vert)
+
+Dans le carnet **Clavier - Paramètres**, page **Disposition**, une touche de caractère enfoncée (lettre, chiffre, ponctuation, touche accentuée ou touche morte) devient **verte** sur le dessin du clavier tant qu'on la tient, puis redevient blanche au relâchement. On vérifie ainsi soi-même que la disposition choisie est la bonne : avec « CF - Canada français », la touche Q s'allume à la deuxième rangée, deuxième colonne ; la touche à droite du P (accent circonflexe, touche morte en rouge) s'allume à sa place.
+
+<img width="640" height="480" alt="OS2-Zero : carnet Clavier, disposition canadienne française, la touche Q tenue enfoncée est dessinée en vert" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLAVIER_ESSAI.png" />
+
+Le carnet ne détourne pas la frappe : toutes les 50 ms (minuterie du carnet), il demande au noyau si chacune des 48 touches de caractères dessinées est enfoncée (<code>KrnKbdCtl 10</code>, nouvelle opération : table <code>KbdDown</code> tenue par le gestionnaire du clavier à chaque code d'enfoncement ou de relâchement) et redessine seulement celles qui changent. Le relâchement n'arrive pas jusqu'à Presentation Manager (<code>WM_CHAR</code> n'y signale que les enfoncements), d'où la lecture dans le noyau. Les touches qui ont déjà un rôle dans le carnet ou dans PM (flèches, Tab, Entrée, Échap, Pg préc./Pg suiv., espace, Maj, Ctrl, Alt, Alt Gr) ne s'allument pas et gardent leur rôle : les flèches choisissent toujours la disposition dans la liste.
+
+Essais (QEMU, CD en direct) : clavier américain, Q tenue 3 s : verte pendant l'appui, blanche après ; passage à CF par la flèche haut (la liste suit toujours les flèches), puis <code>^</code> (touche morte) et 5 tenues : vertes ; passage à CZ par la flèche bas, W tenue : verte.

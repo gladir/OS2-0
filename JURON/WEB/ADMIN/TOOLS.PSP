@@ -1,0 +1,94 @@
+<%
+{ JURON - administration : reglages (nom de l'instance, duree par
+  defaut d'un sprint), sauvegarde de la base (BACKUP\AAAAMMJJ-HHMM) et
+  liste des sauvegardes, tables de la base (nombre de lignes), mise a
+  jour du schema, journal d'activite (50 dernieres lignes).
+  Administrateurs seulement. La restauration se fait depuis JURON
+  Administration (elle demande l'arret du serveur). }
+Uses JrCore, JrDb, JrSec, JrUser, JrProj, JrBack, JrLay;
+
+Var
+  Rs : RecordSet;
+  Err, Info, L, F : String;
+  K, D : Integer;
+
+Procedure TRow(T, Lbl : String);
+Begin
+  WriteLn('<tr><td>' + T + '</td><td>' + Lbl + '</td><td class="num">' + IntToStr(DbCount(T, '')) + '</td></tr>');
+End;
+
+Begin
+  If Not DbInstalled Then Response.Redirect('/ADMIN/SETUP.PSP');
+  Require('manage_settings');
+  Err := '';
+  If IsPost Then
+  Begin
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Param('action') = 'backup' Then
+    Begin
+      If BackupNow(UserLogin, Info, Err) Then
+      Begin
+        Flash('Sauvegarde faite : ' + Info);
+        Response.Redirect('/ADMIN/TOOLS.PSP');
+      End;
+    End
+    Else
+    Begin
+      D := ParamInt('days', 14);
+      If (Param('title') = '') Or (Length(Param('title')) > 60) Then Err := 'Donnez un nom à l''instance (60 caractères au plus).'
+      Else If (D < 1) Or (D > 60) Then Err := 'Durée d''un sprint : de 1 à 60 jours.'
+      Else
+      Begin
+        SetOpt('title', Param('title'));
+        SetOpt('sprint_days', IntToStr(D));
+        LogAct(0, 'Réglages', 'nom : ' + Param('title') + ', sprint : ' + IntToStr(D) + ' jours');
+        Flash('Réglages enregistrés.');
+        Response.Redirect('/ADMIN/TOOLS.PSP');
+      End;
+    End;
+  End;
+  PageOpen('Administration - Réglages et outils', 'admin', 0);
+  ShowErr(Err);
+  WriteLn('<p><a href="/ADMIN/USERS.PSP">Utilisateurs</a> &middot; <b>Réglages et outils</b></p>');
+  WriteLn('<div class="box"><h2>Réglages</h2><form method="post" action="/ADMIN/TOOLS.PSP">' + CsrfField + '<table class="form">' +
+          '<tr><th>Nom de l''instance</th><td><input type="text" name="title" size="30" maxlength="60" value="' + H(Opt('title', 'JURON')) +
+          '"></td></tr><tr><th>Durée d''un sprint</th><td><input type="text" name="days" size="3" value="' + H(Opt('sprint_days', '14')) +
+          '"> jours (proposée au démarrage)</td></tr><tr><th></th><td>' + Btn('Enregistrer') + '</td></tr></table></form></div>');
+  WriteLn('<div class="box"><h2>Sauvegarde</h2><form method="post" action="/ADMIN/TOOLS.PSP">' + CsrfField +
+          '<input type="hidden" name="action" value="backup">Copie de la base dans ' + H(BackupDir) + ' : ' + Btn('Sauvegarder la base') + '</form>');
+  L := BackupList;
+  If L <> '' Then
+  Begin
+    WriteLn('<table class="list small"><tr><th>Dossier</th><th>Date</th><th>Fichiers</th><th>Octets</th><th>Par</th></tr>');
+    K := 1;
+    F := Field(L, #10, K);
+    While (F <> '') And (K <= 8) Do
+    Begin
+      WriteLn('<tr><td>' + H(Field(F, '|', 1)) + '</td><td>' + H(Field(F, '|', 2)) + '</td><td class="num">' + H(Field(F, '|', 3)) +
+              '</td><td class="num">' + H(Field(F, '|', 4)) + '</td><td>' + H(Field(F, '|', 5)) + '</td></tr>');
+      K := K + 1;
+      F := Field(L, #10, K);
+    End;
+    WriteLn('</table>');
+  End;
+  WriteLn('<p class="hint">Restauration : JURON Administration (menu Base), serveur arrêté.</p></div>');
+  WriteLn('<div class="box"><h2>Base Btrieve</h2><p class="hint">' + H(DbFolder) + ' &middot; <a href="/ADMIN/SETUP.PSP">Mettre à jour le schéma</a></p>' +
+          '<table class="list small"><tr><th>Table</th><th>Contenu</th><th>Lignes</th></tr>');
+  TRow('JrProject', 'projets'); TRow('JrMember', 'membres'); TRow('JrIssue', 'tickets'); TRow('JrSprint', 'sprints');
+  TRow('JrComment', 'commentaires'); TRow('JrHistory', 'historique'); TRow('JrLink', 'liens'); TRow('JrFilter', 'filtres');
+  TRow('JrText', 'textes longs'); TRow('JrUser', 'utilisateurs'); TRow('JrOption', 'réglages'); TRow('JrActivity', 'journal');
+  WriteLn('</table></div>');
+  WriteLn('<div class="box"><h2>Journal d''activité</h2><table class="list small"><tr><th>Date</th><th>Qui</th><th>Action</th><th>Détail</th><th>IP</th></tr>');
+  Rs := Db.Query('SELECT TOP 50 At, UserId, ProjectId, Action, Detail, Ip FROM JrActivity ORDER BY Id DESC');
+  While Not Rs.Eof Do
+  Begin
+    WriteLn('<tr><td nowrap>' + DateShort(Rs['At']) + ' ' + TimeFmt(Rs['At']) + '</td><td>' + H(ULogin(Rs['UserId'])) + '</td><td>' +
+            H(Rs['Action']) + '</td><td>' + IfS(Rs['ProjectId'] > 0, H(ProjKeyOf(Rs['ProjectId'])) + ' ', '') + H(Rs['Detail']) +
+            '</td><td class="hint">' + H(Rs['Ip']) + '</td></tr>');
+    Rs.Next;
+  End;
+  Rs.Close;
+  WriteLn('</table></div>');
+  PageClose;
+End.
+%>

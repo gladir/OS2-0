@@ -530,6 +530,17 @@ echo "== Serveur Bureau a distance (OS2PC : APPS/RDPSRV.PAS, RDP, TLS + NLA)"
 #   fpc -Mtp -O1 -osshsrv APPS/SSHSRV.PAS
 echo "== Serveur SSH (OS2PC : APPS/SSHSRV.PAS, SSH-2 chiffre, CMD.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/SSHSRV.PAS" "$W/cd/SSHSRV.EXE"
+# Serveur FTP (dossier Outils reseau) : un seul source, APPS/FTPSRV.PAS (RFC 959,
+# FEAT/OPTS UTF8, MLSD/MLST, SIZE, MDTM, REST, PASV/EPSV et PORT/EPRT ; comptes
+# avec dossier racine en lecture seule ou en lecture et ecriture, mots de passe
+# en PBKDF2-HMAC-SHA-256, acces anonyme en lecture seule desactive par defaut ;
+# fenetre de PM ; le serveur n'existe que tant que FTPSRV tourne, ligne
+# RUN=...FTPSRV.EXE /START /MIN de CONFIG.SYS pour l'avoir au demarrage ;
+# FTPSRV /? pour les parametres) ; il se compile aussi avec Free Pascal (essais
+# sous Linux, sans fenetre) :
+#   fpc -Mtp -O1 -oftpsrv APPS/FTPSRV.PAS
+echo "== Serveur FTP (OS2PC : APPS/FTPSRV.PAS, RFC 959, mode passif, comptes)"
+"$W/os2pc" -Q "$ROOT/APPS/FTPSRV.PAS" "$W/cd/FTPSRV.EXE"
 # ZeroSMB (dossier Outils reseau) : un seul source, APPS/ZEROSMB.PAS (serveur de
 # fichiers SMB 2.0.2 a 3.1.1 sur TCP 445, et 139 en option ; SMB1 refuse ;
 # NTLMv2 seulement, aucun partage tant qu'aucun compte n'existe ; signature
@@ -541,6 +552,18 @@ echo "== Serveur SSH (OS2PC : APPS/SSHSRV.PAS, SSH-2 chiffre, CMD.EXE)"
 #   fpc -Mtp -O1 -ozerosmb APPS/ZEROSMB.PAS
 echo "== ZeroSMB (OS2PC : APPS/ZEROSMB.PAS, serveur SMB2/SMB3 compatible Windows)"
 "$W/os2pc" -Q "$ROOT/APPS/ZEROSMB.PAS" "$W/cd/ZEROSMB.EXE"
+# Serveur Git (dossier Outils reseau) : un seul source, APPS/GITSRV.PAS (depots
+# Git nus dans C:\GIT ; git:// sur TCP 9418, comme git daemon, et smart HTTP sur
+# TCP 8080 : clone, fetch, ls-remote, push ; packs v2 faits a la volee, index v2
+# des packs recus, zlib et SHA-1 en Pascal ; envoi (push) par HTTP avec un compte
+# (Basic, PBKDF2-HMAC-SHA-256, verrouillage des adresses) ; fenetre de PM avec
+# Aide -> Protocole et Architecture ; GITSRV /? pour les parametres ; le serveur
+# n'existe que tant que GITSRV tourne : lance avec OS/2 seulement si CONFIG.SYS
+# contient RUN=C:\GITSRV.EXE /START /MIN) ; il se compile aussi avec Free Pascal
+# pour les essais sous Linux avec le vrai git :
+#   fpc -Mtp -O1 -ogitsrv APPS/GITSRV.PAS
+echo "== Serveur Git (OS2PC : APPS/GITSRV.PAS, git:// et smart HTTP, clone/fetch/push)"
+"$W/os2pc" -Q "$ROOT/APPS/GITSRV.PAS" "$W/cd/GITSRV.EXE"
 # Serveur de jeux (dossier Outils reseau) : un seul source, APPS/GAMESRV.PAS
 # (protocole GNP/1 sur TCP 7700 : comptes avec mot de passe PBKDF2 ou clef .GSK,
 # invites, salons, partie rapide, relais en temps reel des paquets des joueurs,
@@ -552,6 +575,18 @@ echo "== ZeroSMB (OS2PC : APPS/ZEROSMB.PAS, serveur SMB2/SMB3 compatible Windows
 #   fpc -Mtp -O1 -ogamesrv APPS/GAMESRV.PAS
 echo "== Serveur de jeux (OS2PC : APPS/GAMESRV.PAS, GNP/1, salons, relais, statistiques)"
 "$W/os2pc" -Q "$ROOT/APPS/GAMESRV.PAS" "$W/cd/GAMESRV.EXE"
+# Serveur Gopher (dossier Outils reseau) : un seul source, APPS/GOPHSRV.PAS
+# (Gopher RFC 1436 sur TCP 70 : menus gophermap facon Gophernicus/Bucktooth ou
+# listes automatiques, textes CP850 -> UTF-8, binaires, recherche plein texte de
+# type 7, Gopher+ minimal ; selecteurs confines au dossier publie C:\GOPHER, cree
+# avec un site d'exemple ; console de PM : apercu du menu, dossiers, editeur de
+# gophermap, connexions, statistiques, journal ; GOPHSRV /? pour les parametres ;
+# ligne RUN=...GOPHSRV.EXE /START de CONFIG.SYS pour le demarrer avec OS2-Zero ;
+# plus de serveur quand la fenetre est fermee) ; il se compile aussi avec Free
+# Pascal pour les essais sous Linux :
+#   fpc -Mtp -O1 -ogophsrv APPS/GOPHSRV.PAS
+echo "== Serveur Gopher (OS2PC : APPS/GOPHSRV.PAS, RFC 1436, gophermap, recherche, Gopher+)"
+"$W/os2pc" -Q "$ROOT/APPS/GOPHSRV.PAS" "$W/cd/GOPHSRV.EXE"
 # Outil de migration (dossier Systeme OS2-Zero) : un seul source, APPS/MIGTOOLS.PAS
 # (images de disque RAW, VHD, VDI, VMDK, QCOW2 ; AWS : EBS direct et AMI ; Oracle
 # OCI : Object Storage et image personnalisee ; HTTPS ecrit en Pascal avec
@@ -576,6 +611,16 @@ echo "== UniPascal (MKPAK : UNIPASCAL -> UNIPASCL.PAK ; OS2PC : APPS/UPADMIN.PAS
 echo "== CMS (MKPAK : CMS -> CMS.PAK ; OS2PC : APPS/CMSADMIN.PAS, CMS Administration)"
 "$W/mkpak" "$W/cd/CMS.PAK" "$ROOT/CMS" LOG TEMP BACKUP CONFIG
 "$W/os2pc" -Q "$ROOT/APPS/CMSADMIN.PAS" "$W/cd/CMSADMIN.EXE"
+# JURON (gestion de projets agile a la maniere des grands outils de suivi : projets a
+# cle, backlog ordonne, sprints, tableau Scrum ou Kanban, taches, sous-taches,
+# anomalies, epopees, commentaires, rapports, plusieurs utilisateurs et roles ;
+# pages PSP et unites Pascal, base Btrieve) : dossier JURON (WEB, UNIT) dans JURON.PAK ;
+# JURON Administration (dossier Outils reseau) l'installe dans C:\SERVER\JURON (D:
+# depuis le CD-ROM), configure le site (WEBSRV /SITE JURON ... /404:/INDEX.PSP, port
+# 8082), initialise la base et l'administrateur (WEBSRV /PSPOUT SETUP.PSP)
+echo "== JURON (MKPAK : JURON -> JURON.PAK ; OS2PC : APPS/JURADMIN.PAS, JURON Administration)"
+"$W/mkpak" "$W/cd/JURON.PAK" "$ROOT/JURON" LOG TEMP BACKUP CONFIG
+"$W/os2pc" -Q "$ROOT/APPS/JURADMIN.PAS" "$W/cd/JURADMIN.EXE"
 # Web Developer (dossier Developer Kit) : editeur de pages Web dans le genre de
 # HomeSite (arbre des dossiers, liste des fichiers, coloration HTML, ASP, PSP,
 # PHP, CSS et JavaScript) ; Executer la page appelle WEBSRV /PSPOUT

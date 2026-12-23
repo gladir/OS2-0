@@ -1,0 +1,55 @@
+<%
+{ JURON - administration : utilisateurs (role, etat, projets, tickets
+  ouverts, derniere connexion), suppression d'un compte sans tickets
+  (sinon : le desactiver). Administrateurs seulement. Liens vers les
+  reglages et outils (TOOLS.PSP). }
+Uses JrCore, JrDb, JrSec, JrUser, JrProj, JrLay;
+
+Var
+  Rs : RecordSet;
+  Id : Integer;
+  Err : String;
+
+Begin
+  If Not DbInstalled Then Response.Redirect('/ADMIN/SETUP.PSP');
+  Require('manage_users');
+  Err := '';
+  If IsPost And (Param('action') = 'delete') Then
+  Begin
+    If Not CsrfOk Then FlashErr('Le formulaire a expiré : recommencez.')
+    Else If UserDelete(ParamInt('id', 0), Err) Then Flash('Utilisateur supprimé.')
+    Else FlashErr(Err);
+    Response.Redirect('/ADMIN/USERS.PSP');
+  End;
+  PageOpen('Administration - Utilisateurs', 'admin', 0);
+  WriteLn('<p><b>Utilisateurs</b> &middot; <a href="/ADMIN/TOOLS.PSP">Réglages et outils</a> &middot; ' +
+          '<a class="button" href="/ADMIN/USER.PSP">Ajouter un utilisateur</a></p>');
+  WriteLn('<table class="list"><tr><th>Utilisateur</th><th>Rôle</th><th>Projets</th><th>Ouverts</th><th>Dernière connexion</th><th></th></tr>');
+  Rs := Db.Query('SELECT Id, Login, DisplayName, Email, Role, Active, LastLogin FROM JrUser ORDER BY DisplayName');
+  While Not Rs.Eof Do
+  Begin
+    Id := Rs['Id'];
+    Write('<tr' + IfS(Rs['Active'] <> 1, ' class="done"', '') + '><td>' + Avatar(Id) + ' <a href="/ADMIN/USER.PSP?id=' + IntToStr(Id) + '">' +
+          H(Rs['DisplayName']) + '</a> <span class="hint">' + H(Rs['Login']) + ' &middot; ' + H(Rs['Email']) + '</span>' +
+          IfS(Rs['Active'] <> 1, ' <i>(désactivé)</i>', '') + '</td><td>' + RoleLabel(Rs['Role']) + '</td><td class="num">' +
+          IntToStr(DbCount('JrMember', 'UserId = ' + IntToStr(Id))) + '</td><td class="num">' +
+          IntToStr(DbCount('JrIssue', 'AssigneeId = ' + IntToStr(Id) + ' AND Status <> ''done''')) + '</td><td class="hint">' +
+          IfS(Rs['LastLogin'] <> '', DateShort(Rs['LastLogin']) + ' ' + TimeFmt(Rs['LastLogin']), 'jamais') + '</td><td>');
+    If Id <> UserId Then
+      Write('<form method="post" action="/ADMIN/USERS.PSP">' + CsrfField + '<input type="hidden" name="action" value="delete">' +
+            '<input type="hidden" name="id" value="' + IntToStr(Id) + '"><button type="submit" class="small">Supprimer</button></form>');
+    WriteLn('</td></tr>');
+    Rs.Next;
+  End;
+  Rs.Close;
+  WriteLn('</table>');
+  WriteLn('<div class="box"><h2>Les rôles</h2><table class="list small">' +
+          '<tr><td><b>Administrateur</b></td><td>tout : tous les projets, utilisateurs, réglages, sauvegardes.</td></tr>' +
+          '<tr><td><b>Chef de projet</b></td><td>crée des projets ; gère les sprints de ses projets, les membres et les réglages ' +
+          'de ceux qu''il dirige ; supprime des tickets.</td></tr>' +
+          '<tr><td><b>Membre</b></td><td>crée, modifie, assigne, commente et fait avancer les tickets de ses projets ; ordonne le backlog.</td></tr>' +
+          '<tr><td><b>Lecteur</b></td><td>consulte ses projets sans rien modifier.</td></tr></table>' +
+          '<p class="hint">Un compte qui a des tickets ou des commentaires ne se supprime pas : désactivez-le.</p></div>');
+  PageClose;
+End.
+%>

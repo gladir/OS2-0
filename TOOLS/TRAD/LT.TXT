@@ -403,6 +403,10 @@ F1CAEE	Pelėkautai
 F8999A	Disko negalima perkelti ar kopijuoti; Ctrl+Shift sukuria nuorodą.
 E73590	UniPascal administravimas
 BEEAA6	CMS administravimas
+9CF076	Gopher serveris
+BCAB96	Git serveris
+956DCE	FTP serveris
+FDE22F	JURON administravimas
 1B6DB8	Užduočių tvarkytuve užverkite
 40AE63	VCCTL - Cementas ir betonas
 1CEB72	Užrakinti kompiuterį

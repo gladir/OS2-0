@@ -403,6 +403,10 @@ F1CAEE	Mišolovka
 F8999A	Pogon se ne može premjestiti ni kopirati; Ctrl+Shift stvara prečac.
 E73590	Administracija UniPascala
 BEEAA6	Administracija CMS-a
+9CF076	Gopher poslužitelj
+BCAB96	Git poslužitelj
+956DCE	FTP poslužitelj
+FDE22F	Administracija JURON-a
 1B6DB8	Upraviteljem zadataka zatvorite
 40AE63	VCCTL - Cement i beton
 1CEB72	Zaključaj računalo
