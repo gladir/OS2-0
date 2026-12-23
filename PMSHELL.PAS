@@ -498,6 +498,10 @@ Const
     en PSP : page Web (barre de titre bleu nuit, titre, lignes de texte) et
     crayon jaune qui l'ecrit }
   IC_CMSADMIN = 303;
+  { Outils reseau : Serveur Git (APPS/GITSRV.PAS) : tour de serveur grise
+    reliee a un graphe de commits (deux commits rouges sur la branche
+    principale, une branche vers un commit bleu) }
+  IC_GITSRV = 305;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4; CBS_OWNERDRAW = $0100;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -21727,7 +21731,7 @@ Begin
            FileExists('C:\SSHSRV.EXE') Or FileExists('C:\IRCCLI.EXE') Or
            FileExists('C:\NNTPCLI.EXE') Or FileExists('C:\GOPHERCL.EXE') Or
            FileExists('C:\TELEGRAM.EXE') Or FileExists('C:\TCPCFG.EXE') Or
-           FileExists('C:\GAMESRV.EXE') Then
+           FileExists('C:\GAMESRV.EXE') Or FileExists('C:\GITSRV.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_NETTOOLS, 'Outils r'#130'seau', '');
         { Outils IA : Python 3, Sumy et l'Agent conversationnel }
         If FileExists('C:\PYTHON3.EXE') Or FileExists('C:\SUMY.EXE') Or FileExists('C:\AGENTIA.EXE') Then
@@ -22292,6 +22296,11 @@ Begin
           si la ligne RUN= y est) (APPS/ZEROSMB.PAS) }
         If FileExists('C:\ZEROSMB.EXE') Then
           Dummy := NewItem(V, IC_ZEROSMB, OB_GAME, 'ZeroSMB', 'C:\ZEROSMB.EXE');
+        { Serveur Git (git:// et smart HTTP : clone, fetch, push avec un
+          compte ; depots nus dans C:\GIT ; lance par CONFIG.SYS seulement si
+          la ligne RUN= y est) (APPS/GITSRV.PAS) }
+        If FileExists('C:\GITSRV.EXE') Then
+          Dummy := NewItem(V, IC_GITSRV, OB_GAME, 'Serveur Git', 'C:\GITSRV.EXE');
         { Serveur de jeux (GNP/1 sur TCP 7700) : comptes, salons, relais en
           temps reel des jeux a plusieurs, statistiques et trophees cumules
           des postes (APPS/GAMESRV.PAS) }
@@ -27109,6 +27118,25 @@ Begin
         GLn(Hps, X + 26, Y + 7, X + 26, Y + 10, CLR_DARKGRAY);
         GLn(Hps, X + 21, Y + 10, X + 26, Y + 10, CLR_DARKGRAY);
         GLn(Hps, X + 23, Y + 3, X + 23, Y + 5, CLR_BLACK);
+      End;
+    IC_GITSRV :
+      Begin
+        { tour de serveur grise (voyant vert), cable bleu vers un graphe de
+          commits : branche principale grise avec deux commits rouges, une
+          branche qui part vers un commit bleu }
+        FBox(Hps, X + 1, Y + 1, X + 11, Y + 26, CLR_PALEGRAY, CLR_BLACK);
+        GLn(Hps, X + 3, Y + 22, X + 9, Y + 22, CLR_DARKGRAY);
+        GLn(Hps, X + 3, Y + 19, X + 9, Y + 19, CLR_DARKGRAY);
+        GDisc(Hps, X + 6, Y + 6, 1, CLR_GREEN);
+        GLn(Hps, X + 11, Y + 15, X + 16, Y + 15, CLR_BLUE);
+        GLn(Hps, X + 19, Y + 6, X + 19, Y + 26, CLR_DARKGRAY);
+        GLn(Hps, X + 20, Y + 6, X + 20, Y + 26, CLR_DARKGRAY);
+        GLn(Hps, X + 19, Y + 11, X + 27, Y + 19, CLR_DARKGRAY);
+        GLn(Hps, X + 20, Y + 11, X + 28, Y + 19, CLR_DARKGRAY);
+        GDisc(Hps, X + 20, Y + 6, 3, CLR_RED);
+        GDisc(Hps, X + 20, Y + 26, 3, CLR_RED);
+        GDisc(Hps, X + 27, Y + 20, 3, CLR_BLUE);
+        GDisc(Hps, X + 20, Y + 15, 2, CLR_DARKRED);
       End;
     IC_GAMESRV :
       Begin

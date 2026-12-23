@@ -16,6 +16,7 @@ Le dossier **Outils réseau** du bureau regroupe les clients réseau. Ils utilis
 - [Outils réseau : Bluetooth (APPS/BLUETOOT.PAS) (nouveau)](#outils-réseau--bluetooth-appsbluetootpas-nouveau)
 - [Outils réseau : WiFi (APPS/WIFI.PAS) (nouveau)](#outils-réseau--wifi-appswifipas-nouveau)
 - [Outils réseau : CMS Administration (APPS/CMSADMIN.PAS) (nouveau)](#outils-réseau--cms-administration-appscmsadminpas-nouveau)
+- [Outils réseau : Serveur Git (APPS/GITSRV.PAS) (nouveau)](#outils-réseau--serveur-git-appsgitsrvpas-nouveau)
 
 ## Outils réseau : Client FTP (APPS/FTPCLI.PAS)
 
@@ -444,3 +445,10 @@ Profils enregistrés (sans mot de passe) et Aide → À propos :
 
 <img width="640" height="480" alt="OS2-Zero : CMS Administration après l'installation" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMS_ADMIN.png" />
 <img width="640" height="480" alt="OS2-Zero : tableau de bord de l'administration du CMS dans le Navigateur Web" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMS_TABLEAU.png" />
+
+## Outils réseau : Serveur Git (APPS/GITSRV.PAS) (nouveau)
+
+
+<b>Serveur Git</b> (icône d'une tour de serveur et d'un graphe de commits, après ZeroSMB) héberge des dépôts Git sur OS2-Zero : depuis un autre ordinateur, <code>git clone http://adresse:8080/nom.git</code> ou <code>git clone git://adresse/nom.git</code>, puis <code>git fetch</code>, <code>git pull</code> et <code>git push</code> (l'envoi demande un compte du serveur). Menus d'OS/2 <i>Fichier</i> (Nouveau dépôt, Gérer les dépôts, Informations de connexion), <i>Serveur</i> (Démarrer, Arrêter, Paramètres), <i>Utilisateurs</i>, <i>Options</i> (Démarrer avec OS/2, Lecture anonyme, Envoi anonyme par git://, Afficher le journal) et <i>Aide</i> (Utilisation, Protocole Git, Architecture). Le serveur n'existe que pendant que le programme est chargé ; Options → Démarrer avec OS/2 ajoute la ligne <code>RUN=C:\GITSRV.EXE /START /MIN</code> à CONFIG.SYS. Description complète, essais et captures : [Serveurs → Serveur Git](Serveurs#outils-réseau--serveur-git-appsgitsrvpas).
+
+<img width="640" height="480" alt="OS2-Zero : Serveur Git en marche" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GITSRV.png" />

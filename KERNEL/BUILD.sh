@@ -541,6 +541,18 @@ echo "== Serveur SSH (OS2PC : APPS/SSHSRV.PAS, SSH-2 chiffre, CMD.EXE)"
 #   fpc -Mtp -O1 -ozerosmb APPS/ZEROSMB.PAS
 echo "== ZeroSMB (OS2PC : APPS/ZEROSMB.PAS, serveur SMB2/SMB3 compatible Windows)"
 "$W/os2pc" -Q "$ROOT/APPS/ZEROSMB.PAS" "$W/cd/ZEROSMB.EXE"
+# Serveur Git (dossier Outils reseau) : un seul source, APPS/GITSRV.PAS (depots
+# Git nus dans C:\GIT ; git:// sur TCP 9418, comme git daemon, et smart HTTP sur
+# TCP 8080 : clone, fetch, ls-remote, push ; packs v2 faits a la volee, index v2
+# des packs recus, zlib et SHA-1 en Pascal ; envoi (push) par HTTP avec un compte
+# (Basic, PBKDF2-HMAC-SHA-256, verrouillage des adresses) ; fenetre de PM avec
+# Aide -> Protocole et Architecture ; GITSRV /? pour les parametres ; le serveur
+# n'existe que tant que GITSRV tourne : lance avec OS/2 seulement si CONFIG.SYS
+# contient RUN=C:\GITSRV.EXE /START /MIN) ; il se compile aussi avec Free Pascal
+# pour les essais sous Linux avec le vrai git :
+#   fpc -Mtp -O1 -ogitsrv APPS/GITSRV.PAS
+echo "== Serveur Git (OS2PC : APPS/GITSRV.PAS, git:// et smart HTTP, clone/fetch/push)"
+"$W/os2pc" -Q "$ROOT/APPS/GITSRV.PAS" "$W/cd/GITSRV.EXE"
 # Serveur de jeux (dossier Outils reseau) : un seul source, APPS/GAMESRV.PAS
 # (protocole GNP/1 sur TCP 7700 : comptes avec mot de passe PBKDF2 ou clef .GSK,
 # invites, salons, partie rapide, relais en temps reel des paquets des joueurs,
