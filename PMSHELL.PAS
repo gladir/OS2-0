@@ -490,6 +490,10 @@ Const
     actuelle et mode demonstration : symbole WiFi (point et trois arcs
     bleus en eventail, ombre bleu fonce) }
   IC_WIFI = 301;
+  { Systeme OS2-Zero : UPS (APPS/UPS.PAS), surveillance des onduleurs
+    (USB HID Power Device comme CyberPower, serie Megatec Q1, APC smart) :
+    boitier gris d'UPS avec voyant vert et eclair jaune, fiche et cordon }
+  IC_UPS = 302;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4; CBS_OWNERDRAW = $0100;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -21794,6 +21798,11 @@ Begin
           BIOS simule ; demonstration C:\PS1\OS2DEMO.EXE et .ISO) }
         If FileExists('C:\PS1.EXE') Then
           Dummy := NewItem(V, IC_PS1, OB_GAME, #144'mulateur PS1', 'C:\PS1.EXE');
+        { UPS : surveillance des onduleurs (USB HID Power Device comme
+          CyberPower, APC, Eaton ; serie Megatec Q1 et APC smart), journal,
+          arret propre du systeme si la batterie devient faible }
+        If FileExists('C:\UPS.EXE') Then
+          Dummy := NewItem(V, IC_UPS, OB_GAME, 'UPS', 'C:\UPS.EXE');
         Dummy := NewItem(V, IC_HELP, OB_HELP, 'Aide du bureau', '');
         Dummy := NewItem(V, IC_SHUTDOWN, OB_SHUTDOWN, 'Arr'#136't', '');
         Dummy := NewItem(V, IC_CMD, OB_CMDWIN, 'Fen'#136'tre OS/2', '');
@@ -24318,6 +24327,32 @@ Begin
         GBox(Hps, X + 15, Y + 4, X + 19, Y + 6, CLR_DARKCYAN, DRO_FILL);
         GBox(Hps, X + 21, Y + 4, X + 25, Y + 6, CLR_DARKCYAN, DRO_FILL);
         GBox(Hps, X + 27, Y + 4, X + 28, Y + 6, CLR_DARKCYAN, DRO_FILL);
+      End;
+    IC_UPS :
+      Begin
+        { boitier d'UPS (gris, arete claire), afficheur, voyant vert,
+          eclair jaune sur la face ; fiche et cordon noirs a droite }
+        FBox(Hps, X + 3, Y + 2, X + 21, Y + 28, CLR_PALEGRAY, CLR_BLACK);
+        GLn(Hps, X + 4, Y + 27, X + 20, Y + 27, CLR_WHITE);
+        GLn(Hps, X + 4, Y + 3, X + 4, Y + 27, CLR_WHITE);
+        GLn(Hps, X + 20, Y + 3, X + 20, Y + 26, CLR_DARKGRAY);
+        FBox(Hps, X + 6, Y + 21, X + 18, Y + 25, CLR_DARKCYAN, CLR_DARKGRAY);
+        GLn(Hps, X + 8, Y + 23, X + 13, Y + 23, CLR_CYAN);
+        GBox(Hps, X + 15, Y + 22, X + 16, Y + 24, CLR_GREEN, DRO_FILL);
+        For K := 0 To 1 Do
+        Begin
+          GLn(Hps, X + 14 + K, Y + 19, X + 9 + K, Y + 12, CLR_YELLOW);
+          GLn(Hps, X + 9 + K, Y + 12, X + 14 + K, Y + 12, CLR_YELLOW);
+          GLn(Hps, X + 14 + K, Y + 12, X + 9 + K, Y + 5, CLR_YELLOW);
+        End;
+        GLn(Hps, X + 14, Y + 19, X + 8, Y + 11, CLR_BROWN);
+        GBox(Hps, X + 7, Y + 3, X + 9, Y + 4, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 15, Y + 3, X + 17, Y + 4, CLR_DARKGRAY, DRO_FILL);
+        GLn(Hps, X + 21, Y + 8, X + 25, Y + 8, CLR_BLACK);
+        GLn(Hps, X + 25, Y + 8, X + 25, Y + 16, CLR_BLACK);
+        FBox(Hps, X + 23, Y + 16, X + 28, Y + 21, CLR_BLACK, CLR_BLACK);
+        GLn(Hps, X + 24, Y + 22, X + 24, Y + 25, CLR_DARKGRAY);
+        GLn(Hps, X + 27, Y + 22, X + 27, Y + 25, CLR_DARKGRAY);
       End;
     IC_BLUETOOTH :
       Begin

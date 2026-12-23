@@ -260,6 +260,8 @@ REM CAMERA.DLL : cameras USB de la classe video (UVC ; MJPEG, YUY2, NV12), sur l
 REM couche USB generique de GAMEPAD.DLL ; pour WEBCAM.EXE (Camera) et DEVMGR.EXE
 REM (GAMEPAD.DLL lit aussi un point d'interruption generique, UsbIntOpen/UsbIntRead :
 REM evenements HCI des adaptateurs Bluetooth USB pour BLUETOOT.EXE)
+REM (GAMEPAD.DLL reconnait aussi les onduleurs USB HID Power Device, genre K_UPS,
+REM lus par UPS.EXE)
 ECHO == Cameras USB (UVC) : CAMERA.DLL
 ..\BUILD\OS2PC -Q ..\DLL\CAMERA.PAS ..\BUILD\CD\CAMERA.DLL
 IF NOT EXIST ..\BUILD\CD\CAMERA.DLL GOTO ERREUR
@@ -397,6 +399,12 @@ IF NOT EXIST ..\BUILD\CD\NC.EXE GOTO ERREUR
 ECHO == Architecture (OS2PC : APPS\ARCHITEC.PAS, schemas techniques d'OS2-Zero)
 ..\BUILD\OS2PC -Q ..\APPS\ARCHITEC.PAS ..\BUILD\CD\ARCHITEC.EXE
 IF NOT EXIST ..\BUILD\CD\ARCHITEC.EXE GOTO ERREUR
+REM UPS (dossier Systeme OS2-Zero) : onduleurs USB HID Power Device (CyberPower,
+REM APC, Eaton... par GAMEPAD.DLL) et serie (Megatec Q1, APC smart) ; journal,
+REM arret propre du systeme si la batterie est faible, mode demonstration
+ECHO == UPS (OS2PC : APPS\UPS.PAS, onduleurs USB HID Power Device et serie)
+..\BUILD\OS2PC -Q ..\APPS\UPS.PAS ..\BUILD\CD\UPS.EXE
+IF NOT EXIST ..\BUILD\CD\UPS.EXE GOTO ERREUR
 REM Dossier Technologie : Soufflerie (SOUFFLE.PAS du depot AVIONIX, profils
 REM d'aile .PRO) et VCCTL (VCCTL.PAS du depot CIMENT-0, ciment et beton, projets
 REM .VCT) portes sur Presentation Manager ; exemples IMAGE\SOUFFLERIE et IMAGE\VCCTL
