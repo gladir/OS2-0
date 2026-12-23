@@ -18,7 +18,7 @@
                   Application Windows 3.x (WIN-OS/2),
                   Programmes compresses (format OS2Z de MKZEXE)
     Serveur       Pile TCP/IP, Services reseau (WEBSRV, SSHSRV, RDPSRV,
-                  ZEROSMB)
+                  ZEROSMB, FTPSRV, GITSRV, GOPHSRV)
     Jeux          Architecture d'un jeu, Catalogue des jeux, Jeux en ligne
                   (Serveur de jeux GAMESRV et GAMENET.DLL)
     Aide          Legende, A propos
@@ -381,7 +381,7 @@ Begin
   ArCmd('Z|4|20|624|88|N|Programmes : PE '#133' 00400000h, appels directs aux DLL (IAT)');
   ArCmd('B|10|38|118|67|B|Bureau PM|PMSHELL.EXE|LAUNCHPD.EXE|OS2.INI, Prf*');
   ArCmd('B|132|38|118|67|P|Applications|Explorateur,|WorDium,Paint|Excelsior...');
-  ArCmd('B|254|38|118|67|M|Serveurs|WEBSRV SSHSRV|RDPSRV GAMESRV|ZEROSMB (RUN=)');
+  ArCmd('B|254|38|118|67|M|Serveurs|WEB SSH RDP|SMB FTP GIT|GOPHER JEUX');
   ArCmd('B|376|38|118|67|G|Jeux (50)|minuterie PM|GpiDrawBits|sons MDM.DLL');
   ArCmd('B|498|38|118|67|O|Texte et DOS|CMD.EXE (PE)|OS/2 1.x (NE)|COMMAND.COM');
   ArCmd('Z|4|114|624|88|T|DLL partag'#130'es (00800000h '#133' 00FFFFFFh) : exports, puis noyau');
@@ -956,10 +956,10 @@ End;
 { 19. Serveur : Services reseau }
 Procedure Vue19;
 Begin
-  ArCmd('H|Serveur : WEBSRV, SSHSRV, RDPSRV et ZeroSMB vus par le syst'#138'me');
+  ArCmd('H|Serveur : WEBSRV, SSHSRV, RDPSRV, ZeroSMB... vus par le syst'#138'me');
   ArCmd('B|6|22|620|67|K|D'#130'marrage');
   ArCmd('+|CONFIG.SYS RUN= (8 au plus) : d'#130'tach'#130' avant PROTSHELL, non attendu|RUN=WEBSRV /SERVICE, ' +
-    'RUN=SSHSRV /START /MIN, RUN=RDPSRV /START|RUN=ZEROSMB /START ; protocoles : Aide -> Architecture de chacun');
+    'RUN=SSHSRV /START /MIN, RUN=RDPSRV /START|RUN=ZEROSMB, FTPSRV, GITSRV, GOPHSRV /START /MIN ; Aide -> Architecture');
   ArCmd('B|6|97|150|301|B|Web (WEBSRV)');
   ArCmd('+|console PM (IIS)|/SERVICE : sans|  fen'#136'tre,d'#130'tach'#130'|\SHAREMEM\WEBSRV|  '#130'tat, compteurs|' +
     '1 t'#131'che, select|48 cnx, 16 sites|ports 80 et 443|C:\WWW : CFG,|  ROOT, LOGS|temps libre|TLS, PSP int'#130'gr'#130's|' +
