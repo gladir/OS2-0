@@ -134,6 +134,44 @@ Fichier → Encodage propose **Page de codes 437** (jeu de l'IBM PC d'origine) e
 
 Essais (QEMU) : tris lexicographique, sans casse, entier et décimal ; doublons ; Ctrl+Z après chaque opération ; Ctrl+D, Ctrl+J, déplacement, lignes vides, Séparer ; casse avec accents ; Tab/Maj+Tab ; Ctrl+Q ; espacements ; enregistrement en page 437 comparé octet par octet (COMP) avec une référence ; reconnaissance d'un fichier 437. Limites : une tabulation s'affiche sur une colonne (d'où l'indentation par 4 espaces) ; sur 640 × 480, les sous-menus Ligne et Trier recouvrent en partie le menu parent.
 
+### Corrigé : une frappe ne redessine plus toute la fenêtre
+
+Le Bloc-notes redessinait toute sa zone de texte à chaque caractère tapé. Il ne repeint plus que ce qui change. À chaque dessin, il garde une <b>empreinte</b> de chaque ligne affichée : les caractères visibles, la sélection, la colonne du curseur et le bloc rectangulaire. Il en garde aussi une de la barre d'état et une de la barre d'onglets. Après une touche, il recalcule ces empreintes et ne fait repeindre que les bandes qui diffèrent (<code>WinInvalidateRect</code> puis <code>WinUpdateWindow</code> pour chaque bande, car PMWIN ne garde qu'un rectangle à mettre à jour par fenêtre) :
+
+<ul>
+	<li>un caractère tapé : la ligne touchée et la barre d'état (ligne, colonne) ;</li>
+	<li>un clic ou une flèche : la ligne quittée par le curseur et la ligne où il arrive ;</li>
+	<li>Entrée ou Retour arrière : les lignes décalées, à partir de la ligne du curseur ;</li>
+	<li>défilement, nouvelle taille de fenêtre, nouvelle première colonne : toute la fenêtre, comme avant.</li>
+</ul>
+
+De son côté, le dessin (<code>WM_PAINT</code>) n'efface et ne redessine que le rectangle rendu par <code>WinBeginPaint</code>.
+
+La capture ci-dessous vient d'une <b>version d'essai</b> du Bloc-notes, qui peint le fond de chaque zone redessinée d'une couleur différente ; le programme livré garde le fond blanc. Le texte est ouvert en entier (vert), puis on clique sur la ligne 5 (la ligne 1, quittée par le curseur, est repeinte en cyan) et on tape « XYZ ». Seules la ligne 5 (rose) et la barre d'état ont été repeintes.
+
+<img width="640" height="480" alt="Bloc-notes, version d'essai : seules la ligne tapée (rose) et la ligne quittée par le curseur (cyan) sont redessinées" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NOTEPAD_DESSIN.png" />
+
+### Nouveau : sélection rectangulaire (Alt+Maj+flèches, Alt+glisser)
+
+Comme dans Notepad++, le Bloc-notes sélectionne un <b>bloc rectangulaire</b> de texte, en plus de la sélection ordinaire d'une partie du texte :
+
+<ul>
+	<li><b>Alt+Maj+flèches</b> (et Alt+Maj+Début, Fin, Pg. préc., Pg. suiv.) étendent le bloc à partir de la position du curseur ; <b>Alt+glisser</b> avec la souris fait de même. La colonne peut dépasser la fin des lignes courtes (espace virtuel, en bleu).</li>
+	<li><b>Copier</b> (Ctrl+C, Ctrl+Inser) met dans le presse-papiers chaque ligne du bloc, suivie d'une fin de ligne.</li>
+	<li><b>Couper</b> (Ctrl+X, Maj+Suppr), <b>Suppr</b> et <b>Retour arrière</b> enlèvent le rectangle de chaque ligne. Il reste alors un curseur sur chaque ligne (bloc de largeur nulle).</li>
+	<li><b>Saisie sur plusieurs lignes</b> : un caractère tapé remplace le rectangle sur toutes les lignes du bloc à la fois. Les lignes trop courtes sont complétées par des espaces. Sur un bloc de largeur nulle, Suppr et Retour arrière enlèvent un caractère de chaque ligne.</li>
+	<li><b>Coller</b> (Ctrl+V, Maj+Inser) : un texte copié depuis un bloc se colle <b>en colonne</b>, une ligne du presse-papiers par ligne du texte, à la colonne du curseur ou du bloc. Des lignes sont ajoutées en fin de texte au besoin. Un autre texte se colle normalement (le bloc est d'abord enlevé).</li>
+	<li><b>Annuler</b> (Ctrl+Z) défait chaque opération. Une flèche sans Alt, un clic sans Alt, Échap ou toute autre commande quittent le mode bloc.</li>
+</ul>
+
+Pour Alt+glisser, <b>PMWIN</b> a été corrigé : les indicateurs Maj, Ctrl et Alt des messages de la souris (<code>WM_BUTTON1DOWN</code>, <code>WM_MOUSEMOVE</code>...) viennent maintenant de l'état réel du clavier (<code>KrnKbdCtl 0</code>). Avant, PMWIN ne les mettait à jour qu'à l'arrivée d'un caractère : une touche Alt ou Maj tenue seule n'était pas vue au clic.
+
+<img width="640" height="480" alt="Bloc-notes : bloc rectangulaire choisi par Alt+Maj+flèches, au-delà de la fin des lignes courtes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NOTEPAD_BLOC.png" />
+<img width="640" height="480" alt="Bloc-notes : bloc collé en colonne au début des lignes, puis « > » tapé sur cinq lignes à la fois" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NOTEPAD_BLOC_SAISIE.png" />
+<img width="640" height="480" alt="Bloc-notes : bloc choisi en glissant la souris avec Alt" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NOTEPAD_BLOC_SOURIS.png" />
+
+Essais (QEMU) : Alt+Maj+Bas et Alt+Maj+Droite sur quatre lignes de longueurs différentes ; Ctrl+C puis Ctrl+V en fin de texte (lignes ajoutées) et au début du texte (collage en colonne) ; bloc de largeur nulle sur cinq lignes et saisie de « > » ; Suppr d'un bloc 3 × 5 ; Alt+glisser vers le haut ; Ctrl+X puis Ctrl+Z ; Échap. Pour le dessin, une version d'essai colorant les zones redessinées : frappe, clic, Entrée, Retour arrière.
+
 ## Traducteur de langue (APPS/TRANSLAT.PAS) : ARGOS-TRANSLATE pour le Presentation Manager
 
 

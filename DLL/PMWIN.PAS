@@ -8648,6 +8648,13 @@ Begin
     { file de la fenetre visee (double clic) }
     TQ := Q;
     If (T > 1) And (WUse[T] <> 0) And (WHmq[T] >= 0) Then TQ := WHmq[T];
+    { Maj, Ctrl, Alt : etat reel du clavier (KrnKbdCtl 0) ; une touche de
+      majuscule seule ne produit pas de caractere, KeyState ne la voit
+      donc pas (Alt+glisser du Bloc-notes, Maj+clic) }
+    Kc := KKbdCtl(0, 0);
+    KeyState[VK_SHIFT] := $80 * Ord((Kc And 3) <> 0);
+    KeyState[VK_CTRL] := $80 * Ord((Kc And 4) <> 0);
+    KeyState[VK_ALT] := $80 * Ord((Kc And 8) <> 0);
     Kc := 0;
     If KeyState[VK_SHIFT] <> 0 Then Kc := Kc Or KC_SHIFT;
     If KeyState[VK_CTRL] <> 0 Then Kc := Kc Or KC_CTRL;

@@ -153,7 +153,22 @@
   Ctrl+Maj+U, Ctrl+Q, Ctrl+Maj+Haut/Bas, Tab/Maj+Tab ; NOTEPAD fichier ouvre un
   fichier, NOTEPAD /N fichier dans une nouvelle fenetre.
   L'interface suit la variable LANGUAGE de CONFIG.SYS (FR, EN, GR, IT,
-  SP). }
+  SP).
+
+  Dessin differentiel : une frappe ne redessine plus toute la fenetre.
+  Paint garde une empreinte de chaque ligne affichee (caracteres
+  visibles, selection, colonne du curseur, bloc), de la barre d'etat et
+  de la barre d'onglets ; Redraw recalcule ces empreintes et ne fait
+  repeindre (WinInvalidateRect + WinUpdateWindow, bande par bande) que
+  ce qui a change : la ligne tapee et la barre d'etat pour un caractere,
+  les lignes decalees pour Entree ou Retour arriere. Un defilement, un
+  changement de taille ou de premiere colonne redessine tout. Paint ne
+  dessine que dans le rectangle rendu par WinBeginPaint.
+
+  Selection rectangulaire (comme Notepad++) : Alt+Maj+fleches (et
+  Alt+Maj+Debut, Fin, Pg. prec., Pg. suiv.) ou Alt+glisser ; Copier,
+  Couper, Coller (en colonne), Suppr, Retour arriere et la saisie sur
+  toutes les lignes du bloc ; voir la partie "selection rectangulaire". }
 
 Program Notepad;
 
@@ -224,6 +239,7 @@ Const
   ChW = 8; ChH = 16;
   { onglets }
   MaxTabs = 32;
+  MaxSR = 256;             { lignes de l'ecran suivies par Redraw }
   TabH = 24;               { hauteur de la barre d'onglets }
   StatBarH = 20;           { hauteur de la barre d'etat }
   ArrW = 18;               { largeur d'un bouton a fleche }
@@ -287,6 +303,7 @@ Function WinEndPaint(Hps : LongInt) : LongInt; External 'PMWIN';
 Function WinFillRect(Hps, P, C : LongInt) : LongInt; External 'PMWIN';
 Function WinDrawText(Hps, Cch, P, PR, Fg, Bg, Fl : LongInt) : LongInt; External 'PMWIN';
 Function WinInvalidateRect(H, P, Inc : LongInt) : LongInt; External 'PMWIN';
+Function WinUpdateWindow(H : LongInt) : LongInt; External 'PMWIN';
 Function WinQueryWindowRect(H, P : LongInt) : LongInt; External 'PMWIN';
 Function WinSetWindowPos(H, HB, X, Y, Cx, Cy, Fl : LongInt) : LongInt; External 'PMWIN';
 Function WinSetWindowText(H, P : LongInt) : LongInt; External 'PMWIN';
@@ -375,6 +392,24 @@ Var
   DragTab, CloseDown, CtxTab, PopH : LongInt;
   LastTitle : String;
   WinSig : LongInt;
+  { dessin differentiel (Redraw) : ce que montre l'ecran, releve par
+    Paint. PgOk : geometrie connue (PgW... PgLeft) ; RowOk/RowA/RowB :
+    empreinte de chaque ligne affichee ; StOk/PStat : barre d'etat ;
+    TbOk/PTab : barre d'onglets }
+  PgOk : Boolean;
+  PgW, PgH, PgT, PgS, PgTop, PgLeft : LongInt;
+  RowOk : Array[0..MaxSR - 1] Of Boolean;
+  RowA, RowB : Array[0..MaxSR - 1] Of LongInt;
+  StOk, TbOk : Boolean;
+  PStat : String;
+  PTab : LongInt;
+  { selection rectangulaire (Alt+Maj+fleches, Alt+glisser) : BkL1/BkC1
+    coin d'ancrage, BkL2/BkC2 coin du curseur (ligne, colonne ; la
+    colonne peut depasser la fin de la ligne) ; BlkClipN/BlkClipH
+    longueur et empreinte du dernier bloc copie (collage en colonne) }
+  BlkOn, BlkDrag : Boolean;
+  BkL1, BkC1, BkL2, BkC2 : LongInt;
+  BlkClipN, BlkClipH : LongInt;
   { reglages }
   OptTabs, OptSession, OptStatus : Boolean;
   { instance unique : memoire partagee, noms en attente, boites modales }
@@ -791,9 +826,172 @@ Begin
   End;
 End;
 
-Procedure Redraw;
+{ ------------------------------------------- dessin differentiel }
+
+{ Avant, chaque frappe invalidait toute la zone client et Paint la
+  repeignait en entier (fond blanc, toutes les lignes, barre d'etat,
+  onglets). Maintenant Paint releve ce qu'il a dessine : une empreinte
+  par ligne de l'ecran (texte montre a partir de la colonne Left,
+  caracteres selectionnes, fin de ligne selectionnee, colonne du
+  curseur), le texte de la barre d'etat et une empreinte de la barre
+  d'onglets. Redraw recalcule ces empreintes et ne fait redessiner que
+  ce qui differe : la ligne touchee par une frappe et la case
+  Ligne/colonne de la barre d'etat. Chaque bande de lignes changees est
+  dessinee tout de suite (WinInvalidateRect + WinUpdateWindow) : PMWIN
+  ne garde qu'un rectangle a mettre a jour par fenetre, et deux zones
+  invalidees ensemble deviendraient le rectangle qui les englobe. Si la
+  geometrie change (defilement, colonne Left, taille de la fenetre,
+  barre d'etat montree ou cachee), toute la zone est redessinee comme
+  avant. }
+
+{ lignes et colonnes du bloc rectangulaire (L1 <= L2, C1 <= C2) }
+Procedure BlkBounds(Var L1, L2, C1, C2 : LongInt);
 Begin
-  Dummy := WinInvalidateRect(Client, 0, 0);
+  L1 := MinL(BkL1, BkL2); L2 := MaxL(BkL1, BkL2);
+  C1 := MinL(BkC1, BkC2); C2 := MaxL(BkC1, BkC2);
+End;
+
+{ selection d'une ligne de l'ecran (ligne Ln du texte, de P a E) :
+  caracteres RA <= Q < RB selectionnes ; BRow : ligne du bloc
+  rectangulaire ; CaretC : colonne du curseur dans la ligne (-1 : aucun) }
+Procedure RowState(Ln, P, E, SA, SB : LongInt; Var RA, RB, CaretC : LongInt; Var BRow : Boolean);
+Var L1, L2, C1, C2 : LongInt;
+Begin
+  RA := SA; RB := SB; CaretC := -1; BRow := False;
+  If BlkOn Then
+  Begin
+    BlkBounds(L1, L2, C1, C2);
+    BRow := (Ln >= L1) And (Ln <= L2) And (P <= Len);
+    If BRow Then
+    Begin
+      RA := P + C1; RB := P + C2;
+      { bloc de largeur nulle : un curseur sur chaque ligne }
+      If C1 = C2 Then CaretC := C1;
+    End
+    Else
+    Begin
+      RA := -1; RB := -1;
+    End;
+    If (Ln = BkL2) And (P <= Len) Then CaretC := BkC2;
+  End
+  Else If (P <= Len) And (Cur >= P) And (Cur <= E) Then CaretC := Cur - P;
+End;
+
+{ empreinte de la ligne de l'ecran (ligne Ln du texte) qui commence a P et
+  finit a E (P > Len : ligne vide sous la fin du texte) }
+Procedure RowSig(Ln, P, E, SA, SB, Cs : LongInt; Var H1, H2 : LongInt);
+Var Q, C, V, CaretC : LongInt; BRow : Boolean;
+Begin
+  If P > Len Then
+  Begin
+    H1 := 1; H2 := 1;
+    Exit;
+  End;
+  RowState(Ln, P, E, SA, SB, SA, SB, CaretC, BRow);
+  H1 := 5381; H2 := 7;
+  Q := P + Left; C := 0;
+  While (Q < E) And (C < Cs + 1) Do
+  Begin
+    V := Buf^[Q];
+    If (V = 9) Or (V < 32) Then V := 32;
+    V := V * 2 + Ord((Q >= SA) And (Q < SB));
+    H1 := (H1 * 33 + V) And $3FFFFFFF;
+    H2 := (H2 * 131 + V + C * 7) And $3FFFFFFF;
+    Inc(Q); Inc(C);
+  End;
+  V := C;
+  If (Not BRow) And (E >= SA) And (E < SB) And (E - P - Left >= 0) And (E - P - Left <= Cs) Then V := V + 1000;
+  If (CaretC >= Left) And (CaretC - Left <= Cs) Then V := V + (CaretC - Left + 1) * 4096;
+  H1 := (H1 * 33 + V) And $3FFFFFFF;
+  H2 := (H2 * 131 + V + 17) And $3FFFFFFF;
+  { partie du bloc au-dela de la fin de la ligne }
+  If BRow Then
+  Begin
+    H1 := (H1 * 33 + (SA - P) + 7) And $3FFFFFFF;
+    H2 := (H2 * 131 + (SB - P) * 3 + 1) And $3FFFFFFF;
+  End;
+End;
+
+{ texte de la barre d'etat (champs separes par #1) }
+Function StatusText : String;
+Begin
+  If StatH = 0 Then
+  Begin
+    StatusText := '';
+    Exit;
+  End;
+  StatusText := IStr(LineOf(Cur)) + #1 + IStr(Cur - LineStart(Cur)) + #1 + IStr(CurTab) + #1 + IStr(NTabs) + #1 +
+                IStr(Tabs[CurTab].Enc) + #1 + IStr(Tabs[CurTab].Eol);
+End;
+
+{ empreinte de la barre d'onglets }
+Function TabSig : LongInt;
+Var K, J, H : LongInt; S : String;
+Begin
+  H := NTabs * 7919 + CurTab * 131 + TabFirst * 17 + CliW * 3;
+  For K := 0 To NTabs - 1 Do
+  Begin
+    S := TabLabel(K);
+    For J := 1 To Length(S) Do H := (H * 31 + Ord(S[J]) + K) And $3FFFFFFF;
+  End;
+  TabSig := H;
+End;
+
+{ toute la zone client sera redessinee }
+Procedure RedrawAll;
+Begin
+  PgOk := False;
+  If Client <> 0 Then Dummy := WinInvalidateRect(Client, 0, 0);
+End;
+
+{ redessiner tout de suite la bande Y1..Y2 de la zone client }
+Procedure RedrawBand(Y1, Y2 : LongInt);
+Var Rc : Array[0..3] Of LongInt;
+Begin
+  Rc[0] := 0; Rc[1] := Y1; Rc[2] := CliW; Rc[3] := Y2;
+  Dummy := WinInvalidateRect(Client, LongInt(@Rc), 0);
+  Dummy := WinUpdateWindow(Client);
+End;
+
+Procedure Redraw;
+Var R, R1, P, E, SA, SB, Cs, NR, A, B : LongInt; Same : Boolean;
+Begin
+  If Client = 0 Then Exit;
+  NR := Rows + 1;
+  If (Not PgOk) Or (NR > MaxSR) Or (CliW <> PgW) Or (CliH <> PgH) Or (TxtTop <> PgT) Or (StatH <> PgS) Or
+     (Top <> PgTop) Or (Left <> PgLeft) Then
+  Begin
+    RedrawAll;
+    Exit;
+  End;
+  SA := -1; SB := -1;
+  If Sel >= 0 Then SelRange(SA, SB);
+  Cs := Cols;
+  P := Top; R1 := -1;
+  For R := 0 To NR Do
+  Begin
+    Same := True;
+    If R < NR Then
+    Begin
+      If P > Len Then E := P Else E := LineEnd(P);
+      RowSig(TopLn + R, P, E, SA, SB, Cs, A, B);
+      Same := RowOk[R] And (RowA[R] = A) And (RowB[R] = B);
+      P := E + 1;
+    End;
+    If Not Same Then
+    Begin
+      If R1 < 0 Then R1 := R;
+    End
+    Else If R1 >= 0 Then
+    Begin
+      { lignes R1 a R - 1 changees }
+      RedrawBand(MaxL(0, TxtTop - R * ChH), TxtTop - R1 * ChH);
+      R1 := -1;
+    End;
+  End;
+  If StatH > 0 Then
+    If (Not StOk) Or (StatusText <> PStat) Then RedrawBand(0, StatH);
+  If (Not TbOk) Or (TabSig <> PTab) Then RedrawBand(TxtTop, TxtTop + TabH);
 End;
 
 { la premiere ligne montree devient la ligne N }
@@ -821,6 +1019,8 @@ Begin
   If Ln < TopLn Then SetTopLine(Ln)
   Else If Ln >= TopLn + Rows Then SetTopLine(Ln - Rows + 1);
   Col := Cur - LineStart(Cur);
+  { bloc rectangulaire : la colonne du curseur peut depasser la ligne }
+  If BlkOn Then Col := BkC2;
   If Col < Left Then Left := MaxL(0, Col - 8);
   If Col >= Left + Cols Then Left := Col - Cols + 8;
 End;
@@ -953,6 +1153,298 @@ Begin
     InsertText(A, N);
   End;
   Dummy := WinCloseClipbrd(Hab);
+End;
+
+{ ------------------------------------- selection rectangulaire }
+
+{ Comme la selection en colonne de Notepad++ : Alt+Maj+fleches (et
+  Alt+Maj+Debut, Fin, Pg. prec., Pg. suiv.) ou Alt+glisser avec la
+  souris choisissent un rectangle de texte (lignes BkL1..BkL2, colonnes
+  BkC1..BkC2). La colonne du curseur peut depasser la fin des lignes
+  (espace virtuel). Sur le bloc :
+   - Copier (Ctrl+C, Ctrl+Inser) : chaque ligne du bloc, suivie de CR LF ;
+   - Couper (Ctrl+X, Maj+Suppr), Suppr, Retour arriere : le rectangle est
+     enleve de chaque ligne ; sur un bloc de largeur nulle (un curseur sur
+     chaque ligne), Suppr et Retour arriere enlevent un caractere de
+     chaque ligne ;
+   - un caractere tape remplace le rectangle sur chaque ligne (saisie sur
+     plusieurs lignes a la fois ; les lignes trop courtes sont completees
+     par des espaces) ;
+   - Coller (Ctrl+V, Maj+Inser) : un texte copie depuis un bloc est colle
+     en colonne (une ligne du presse-papiers par ligne du texte, a la
+     colonne du bloc), sinon le rectangle est enleve et le texte est colle
+     normalement.
+  Annuler defait chaque operation (Snap). Une fleche sans Alt, un clic
+  sans Alt ou Echap quittent le mode bloc. }
+
+{ debut de la ligne L du texte (-1 : pas de ligne L) }
+Function LinePos(L : LongInt) : LongInt;
+Var P : LongInt;
+Begin
+  P := 0;
+  While L > 0 Do
+  Begin
+    P := LineEnd(P);
+    If P >= Len Then
+    Begin
+      LinePos := -1;
+      Exit;
+    End;
+    Inc(P); Dec(L);
+  End;
+  LinePos := P;
+End;
+
+{ Cur suit le coin du curseur du bloc (au plus la fin de sa ligne) }
+Procedure BlkSync;
+Var P : LongInt;
+Begin
+  P := LinePos(BkL2);
+  If P < 0 Then P := LineStart(Len);
+  Cur := MinL(P + BkC2, LineEnd(P));
+  Sel := -1;
+End;
+
+Procedure BlkStart;
+Begin
+  If BlkOn Then Exit;
+  BkL1 := LineOf(Cur); BkC1 := Cur - LineStart(Cur);
+  BkL2 := BkL1; BkC2 := BkC1;
+  Sel := -1;
+  BlkOn := True;
+End;
+
+Procedure BlkEnd;
+Begin
+  If Not BlkOn Then Exit;
+  BlkOn := False; BlkDrag := False;
+End;
+
+{ debuts des lignes L1..L2 (tableau alloue par l'appelant : L2-L1+1) }
+Procedure BlkStarts(L1, L2 : LongInt; T : PLongs);
+Var L, P : LongInt;
+Begin
+  P := LinePos(L1);
+  For L := L1 To L2 Do
+  Begin
+    T^[L - L1] := P;
+    If P < 0 Then Continue;
+    P := LineEnd(P);
+    If P >= Len Then P := -1 Else Inc(P);
+  End;
+End;
+
+{ empreinte d'un texte (reconnaitre au collage un bloc copie) }
+Function BlkHash(A, N : LongInt) : LongInt;
+Var I, H : LongInt;
+Begin
+  H := N * 7 + 3;
+  For I := 0 To N - 1 Do H := (H * 31 + RdB(A + I)) And $3FFFFFFF;
+  BlkHash := H;
+End;
+
+Procedure BlkCopy;
+Var L1, L2, C1, C2, L, P, E, A, B, I, K, Sz : LongInt; T : PBytes; St : PLongs;
+Begin
+  If Not BlkOn Then Exit;
+  BlkBounds(L1, L2, C1, C2);
+  Sz := (L2 - L1 + 1) * (C2 - C1 + 2) + 16;
+  GetMem(T, Sz);
+  GetMem(St, (L2 - L1 + 1) * 4);
+  BlkStarts(L1, L2, St);
+  K := 0;
+  For L := L1 To L2 Do
+  Begin
+    P := St^[L - L1];
+    If P >= 0 Then
+    Begin
+      E := LineEnd(P);
+      A := MinL(P + C1, E); B := MinL(P + C2, E);
+      For I := A To B - 1 Do Begin T^[K] := Buf^[I]; Inc(K); End;
+    End;
+    T^[K] := 13; T^[K + 1] := 10; K := K + 2;
+  End;
+  ClipPut(LongInt(T), K);
+  BlkClipN := K; BlkClipH := BlkHash(LongInt(T), K);
+  FreeMem(St, (L2 - L1 + 1) * 4);
+  FreeMem(T, Sz);
+End;
+
+{ ouvrir N octets a la position A (False : texte plein) }
+Function BlkGap(A, N : LongInt) : Boolean;
+Begin
+  BlkGap := False;
+  If Len + N > NoteMax Then Exit;
+  If A < Len Then Move(Buf^[A], Buf^[A + N], Len - A);
+  Len := Len + N;
+  BlkGap := True;
+End;
+
+{ Modifier chaque ligne du bloc. Mode 0 : enlever le rectangle ; 1 :
+  le remplacer par le caractere Ch ; 2 : Retour arriere ; 3 : Suppr.
+  Les lignes sont traitees de la derniere a la premiere : les debuts des
+  lignes du dessus ne bougent pas. }
+Procedure BlkEdit(Mode, Ch : LongInt);
+Var L1, L2, C1, C2, L, P, E, A, B, N, NC : LongInt; St : PLongs; Full : Boolean;
+Begin
+  If Not BlkOn Then Exit;
+  BlkBounds(L1, L2, C1, C2);
+  If (C1 <> C2) And (Mode >= 2) Then Mode := 0;
+  If (Mode = 2) And (C1 = 0) Then Exit;
+  Group := False; Snap;
+  GetMem(St, (L2 - L1 + 1) * 4);
+  BlkStarts(L1, L2, St);
+  Full := False;
+  For L := L2 DownTo L1 Do
+  Begin
+    P := St^[L - L1];
+    If P < 0 Then Continue;
+    E := LineEnd(P);
+    Case Mode Of
+      2 : Begin A := MinL(P + C1 - 1, E); B := MinL(P + C1, E); End;
+      3 : Begin A := MinL(P + C1, E); B := MinL(P + C1 + 1, E); End;
+    Else
+      A := MinL(P + C1, E); B := MinL(P + C2, E);
+    End;
+    If B > A Then
+    Begin
+      Move(Buf^[B], Buf^[A], Len - B);
+      Len := Len - (B - A);
+      E := E - (B - A);
+    End;
+    If Mode = 1 Then
+    Begin
+      { completer la ligne par des espaces jusqu'a la colonne C1 }
+      N := P + C1 - E;
+      If N < 0 Then N := 0;
+      If Not BlkGap(E, N) Then Begin Full := True; Break; End;
+      FillChar(Buf^[E], N, 32);
+      If Not BlkGap(P + C1, 1) Then Begin Full := True; Break; End;
+      Buf^[P + C1] := Ch;
+    End;
+  End;
+  FreeMem(St, (L2 - L1 + 1) * 4);
+  If Full Then Dummy := WinAlarm(HWND_DESKTOP, 2);
+  Case Mode Of
+    1 : NC := C1 + 1;
+    2 : NC := C1 - 1;
+  Else
+    NC := C1;
+  End;
+  BkC1 := NC; BkC2 := NC;
+  Dirty := True;
+  BlkSync;
+End;
+
+{ coller en colonne le texte A (N octets, lignes CR LF) a partir de la
+  ligne L1, colonne C1 ; True si fait }
+Function BlkPasteCol(A, N : LongInt) : Boolean;
+Var L1, L2, C1, C2, NL, I, K, L, P, E, Pad, W, LastW : LongInt; St, LA, LW : PLongs;
+Begin
+  BlkPasteCol := False;
+  { lignes du presse-papiers (sans la fin de ligne finale) }
+  NL := 0;
+  For I := 0 To N - 1 Do If RdB(A + I) = 10 Then Inc(NL);
+  If (N > 0) And (RdB(A + N - 1) <> 10) Then Inc(NL);
+  If NL = 0 Then Exit;
+  GetMem(LA, NL * 4); GetMem(LW, NL * 4);
+  K := 0; I := 0;
+  While (I < N) And (K < NL) Do
+  Begin
+    LA^[K] := A + I; W := 0;
+    While (I < N) And (RdB(A + I) <> 10) Do Begin Inc(I); Inc(W); End;
+    If (W > 0) And (RdB(A + I - 1) = 13) Then Dec(W);
+    LW^[K] := W; Inc(K); Inc(I);
+  End;
+  If BlkOn Then
+  Begin
+    BlkEdit(0, 0);
+    BlkBounds(L1, L2, C1, C2);
+  End
+  Else
+  Begin
+    L1 := LineOf(Cur); C1 := Cur - LineStart(Cur);
+  End;
+  { ajouter des lignes au bout du texte si besoin }
+  Measure;
+  While (L1 + NL > NLines) And (Len < NoteMax) Do
+  Begin
+    Buf^[Len] := 13; Inc(Len); Inc(NLines);
+  End;
+  L2 := MinL(L1 + NL - 1, NLines - 1);
+  GetMem(St, (L2 - L1 + 1) * 4);
+  BlkStarts(L1, L2, St);
+  LastW := 0;
+  For L := L2 DownTo L1 Do
+  Begin
+    P := St^[L - L1];
+    If P < 0 Then Continue;
+    E := LineEnd(P);
+    Pad := P + C1 - E;
+    If Pad < 0 Then Pad := 0;
+    W := LW^[L - L1];
+    If Not BlkGap(E, Pad) Then Break;
+    FillChar(Buf^[E], Pad, 32);
+    If Not BlkGap(P + C1, W) Then Break;
+    For I := 0 To W - 1 Do Buf^[P + C1 + I] := RdB(LA^[L - L1] + I);
+    If L = L2 Then LastW := W;
+  End;
+  FreeMem(St, (L2 - L1 + 1) * 4);
+  FreeMem(LW, NL * 4); FreeMem(LA, NL * 4);
+  BlkEnd;
+  P := LinePos(L2);
+  If P < 0 Then P := 0;
+  Cur := MinL(P + C1 + LastW, Len);
+  Sel := -1; Dirty := True;
+  BlkPasteCol := True;
+End;
+
+{ Coller : en colonne si le presse-papiers contient le dernier bloc copie }
+Procedure BlkPaste;
+Var A, N : LongInt;
+Begin
+  If WinOpenClipbrd(Hab) = 0 Then Exit;
+  A := WinQueryClipbrdData(Hab, 1);
+  N := 0;
+  If A <> 0 Then
+    While (N < NoteMax) And (RdB(A + N) <> 0) Do Inc(N);
+  If (A <> 0) And (N > 0) And (N = BlkClipN) And (BlkHash(A, N) = BlkClipH) Then
+  Begin
+    Group := False; Snap;
+    Dummy := Ord(BlkPasteCol(A, N));
+    Dummy := WinCloseClipbrd(Hab);
+    Exit;
+  End;
+  Dummy := WinCloseClipbrd(Hab);
+  If BlkOn Then
+  Begin
+    BlkEdit(0, 0);
+    BlkEnd;
+  End;
+  Paste;
+End;
+
+{ Alt+Maj+touche de deplacement : etendre le bloc }
+Procedure BlkKey(Vk : LongInt);
+Var P : LongInt;
+Begin
+  BlkStart;
+  Case Vk Of
+    VK_LEFT : If BkC2 > 0 Then Dec(BkC2);
+    VK_RIGHT : If BkC2 < 1024 Then Inc(BkC2);
+    VK_UP : If BkL2 > 0 Then Dec(BkL2);
+    VK_DOWN : If BkL2 < NLines - 1 Then Inc(BkL2);
+    VK_PAGEUP : BkL2 := MaxL(0, BkL2 - (Rows - 1));
+    VK_PAGEDOWN : BkL2 := MinL(NLines - 1, BkL2 + (Rows - 1));
+    VK_HOME : BkC2 := 0;
+    VK_END :
+      Begin
+        P := LinePos(BkL2);
+        If P >= 0 Then BkC2 := LineEnd(P) - P;
+      End;
+  End;
+  BlkSync;
+  Group := False;
 End;
 
 { ------------------------------------------- outils du menu Edition }
@@ -2650,6 +3142,7 @@ Procedure SwitchTo(K : LongInt);
 Begin
   If (K < 0) Or (K >= NTabs) Or (K = CurTab) Then Exit;
   If Not StashTab Then Exit;
+  BlkEnd;
   LoadTab(K);
   ShowCurTab := True;
   Changed;
@@ -3198,26 +3691,69 @@ Begin
   StatField(Hps, 2, X, S);
 End;
 
-Procedure Paint(H : LongInt);
-Var Hps, R, P, E, Q, C, SA, SB, X, Cs, Ch : LongInt; Rc : Array[0..3] Of LongInt; S : String; InSel, NowSel : Boolean;
+{ la zone a mettre a jour Ur touche-t-elle (Inter) ou couvre-t-elle
+  (sinon) la bande Y1..Y2 de toute la largeur ? }
+Function UrInter(Var Ur : Array Of LongInt; Y1, Y2 : LongInt) : Boolean;
 Begin
-  Hps := WinBeginPaint(H, 0, 0);
+  UrInter := (Ur[0] < Ur[2]) And (Ur[1] < Y2) And (Ur[3] > Y1);
+End;
+
+Function UrCovers(Var Ur : Array Of LongInt; Y1, Y2 : LongInt) : Boolean;
+Begin
+  UrCovers := (Ur[0] <= 0) And (Ur[2] >= CliW) And (Ur[1] <= Y1) And (Ur[3] >= Y2);
+End;
+
+Procedure Paint(H : LongInt);
+Var Hps, R, P, E, Q, C, SA, SB, X, Cs, Ch, Y1, Y2, NR, HA, HB, RA, RB, CaretC, V1 : LongInt; Rc, Ur : Array[0..3] Of LongInt;
+    S : String; InSel, NowSel, BRow : Boolean;
+Begin
+  Hps := WinBeginPaint(H, 0, LongInt(@Ur));
   Dummy := WinQueryWindowRect(H, LongInt(@Rc));
   SetGeom(Rc[2], Rc[3]);
-  Dummy := WinFillRect(Hps, LongInt(@Rc), CLR_WHITE);
+  { seule la zone a mettre a jour est effacee et redessinee (dessin
+    differentiel, voir Redraw) }
+  If Ur[0] < 0 Then Ur[0] := 0;
+  If Ur[1] < 0 Then Ur[1] := 0;
+  If Ur[2] > Rc[2] Then Ur[2] := Rc[2];
+  If Ur[3] > Rc[3] Then Ur[3] := Rc[3];
+  NR := Rows + 1;
+  If (Not PgOk) Or (CliW <> PgW) Or (CliH <> PgH) Or (TxtTop <> PgT) Or (StatH <> PgS) Or (Top <> PgTop) Or
+     (Left <> PgLeft) Then
+  Begin
+    { geometrie nouvelle : rien de ce qui est a l'ecran n'est connu }
+    For R := 0 To MaxSR - 1 Do RowOk[R] := False;
+    StOk := False; TbOk := False;
+    PgW := CliW; PgH := CliH; PgT := TxtTop; PgS := StatH; PgTop := Top; PgLeft := Left;
+    PgOk := NR <= MaxSR;
+  End;
+  If Ur[0] < Ur[2] Then Dummy := WinFillRect(Hps, LongInt(@Ur), CLR_WHITE);
   SA := -1; SB := -1;
   If Sel >= 0 Then SelRange(SA, SB);
   Cs := Cols;
   P := Top;
-  For R := 0 To Rows Do
+  For R := 0 To NR - 1 Do
   Begin
-    If P > Len Then Break;
-    E := LineEnd(P);
+    Y1 := TxtTop - (R + 1) * ChH; Y2 := TxtTop - R * ChH;
+    If P > Len Then E := P Else E := LineEnd(P);
+    If R < MaxSR Then
+      If UrCovers(Ur, MaxL(0, Y1), Y2) Then
+      Begin
+        RowSig(TopLn + R, P, E, SA, SB, Cs, HA, HB);
+        RowA[R] := HA; RowB[R] := HB; RowOk[R] := True;
+      End
+      Else If UrInter(Ur, Y1, Y2) Then RowOk[R] := False;
+    If (P > Len) Or Not UrInter(Ur, Y1, Y2) Then
+    Begin
+      P := E + 1;
+      Continue;
+    End;
+    { selection de cette ligne (normale ou bloc rectangulaire) }
+    RowState(TopLn + R, P, E, SA, SB, RA, RB, CaretC, BRow);
     { morceaux de meme etat (selectionne ou non) }
-    Q := P + Left; C := 0; S := ''; X := 2; InSel := (Q >= SA) And (Q < SB);
+    Q := P + Left; C := 0; S := ''; X := 2; InSel := (Q >= RA) And (Q < RB);
     While (Q < E) And (C < Cs + 1) Do
     Begin
-      NowSel := (Q >= SA) And (Q < SB);
+      NowSel := (Q >= RA) And (Q < RB);
       If (NowSel <> InSel) Or (Length(S) >= 200) Then
       Begin
         If InSel Then TextAt(Hps, X, R, S, CLR_WHITE, CLR_DARKBLUE) Else TextAt(Hps, X, R, S, CLR_BLACK, CLR_WHITE);
@@ -3231,15 +3767,27 @@ Begin
     End;
     If InSel Then TextAt(Hps, X, R, S, CLR_WHITE, CLR_DARKBLUE) Else TextAt(Hps, X, R, S, CLR_BLACK, CLR_WHITE);
     { fin de ligne selectionnee }
-    If (E >= SA) And (E < SB) And (E - P - Left >= 0) And (E - P - Left <= Cs) Then
+    If (Not BRow) And (E >= SA) And (E < SB) And (E - P - Left >= 0) And (E - P - Left <= Cs) Then
     Begin
       Rc[0] := 2 + (E - P - Left) * ChW; Rc[1] := TxtTop - (R + 1) * ChH; Rc[2] := Rc[0] + 4; Rc[3] := TxtTop - R * ChH;
       Dummy := WinFillRect(Hps, LongInt(@Rc), CLR_DARKBLUE);
     End;
-    { curseur }
-    If (Cur >= P) And (Cur <= E) Then
+    { bloc rectangulaire au-dela de la fin de la ligne (espace virtuel) }
+    If BRow And (RB > E) Then
     Begin
-      C := Cur - P - Left;
+      V1 := MaxL(RA, E) - P - Left;
+      If V1 < 0 Then V1 := 0;
+      If (RB - P - Left > V1) And (V1 <= Cs) Then
+      Begin
+        Rc[0] := 2 + V1 * ChW; Rc[1] := TxtTop - (R + 1) * ChH;
+        Rc[2] := 2 + MinL(RB - P - Left, Cs + 1) * ChW; Rc[3] := TxtTop - R * ChH;
+        Dummy := WinFillRect(Hps, LongInt(@Rc), CLR_DARKBLUE);
+      End;
+    End;
+    { curseur }
+    If CaretC >= 0 Then
+    Begin
+      C := CaretC - Left;
       If (C >= 0) And (C <= Cs) Then
       Begin
         Rc[0] := 2 + C * ChW - 1; Rc[1] := TxtTop - (R + 1) * ChH + 1; Rc[2] := Rc[0] + 2; Rc[3] := TxtTop - R * ChH - 1;
@@ -3248,8 +3796,18 @@ Begin
     End;
     P := E + 1;
   End;
-  PaintStatus(Hps);
-  PaintTabs(Hps);
+  If (StatH > 0) And UrInter(Ur, 0, StatH) Then
+  Begin
+    PaintStatus(Hps);
+    StOk := UrCovers(Ur, 0, StatH);
+    If StOk Then PStat := StatusText;
+  End;
+  If UrInter(Ur, TxtTop, TxtTop + TabH) Then
+  Begin
+    PaintTabs(Hps);
+    TbOk := UrCovers(Ur, TxtTop, TxtTop + TabH);
+    If TbOk Then PTab := TabSig;
+  End;
   Dummy := WinEndPaint(Hps);
 End;
 
@@ -3268,6 +3826,26 @@ Begin
   Col := (X - 2 + 4) Div ChW + Left;
   If Col < 0 Then Col := 0;
   Hit := MinL(P + Col, LineEnd(P));
+End;
+
+{ ligne du texte sous Y (bornee au texte) }
+Function HitLine(Y : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  R := (TxtTop - 1 - Y) Div ChH;
+  If Y >= TxtTop Then R := 0;
+  If R < 0 Then R := 0;
+  HitLine := MaxL(0, MinL(TopLn + R, NLines - 1));
+End;
+
+{ colonne sous X (peut depasser la fin de la ligne : bloc rectangulaire) }
+Function HitCol(X : LongInt) : LongInt;
+Var Col : LongInt;
+Begin
+  Col := (X - 2 + 4) Div ChW + Left;
+  If Col < 0 Then Col := 0;
+  If Col > 1024 Then Col := 1024;
+  HitCol := Col;
 End;
 
 { onglet sous X (-1 : aucun) }
@@ -3664,6 +4242,24 @@ End;
 Procedure Command(Id : LongInt);
 Var S : String; K : LongInt;
 Begin
+  { bloc rectangulaire : Couper, Copier, Coller, Supprimer s'appliquent
+    au bloc ; toute autre commande quitte le mode bloc }
+  If BlkOn Then
+    Case Id Of
+      idCopy : Begin BlkCopy; Changed; Exit; End;
+      idCut : Begin BlkCopy; BlkEdit(0, 0); Changed; Exit; End;
+      idDel : Begin BlkEdit(3, 0); Changed; Exit; End;
+      idPaste : Begin BlkPaste; Changed; Exit; End;
+    Else
+      BlkEnd;
+    End
+  Else If Id = idPaste Then
+  Begin
+    { un bloc copie se colle en colonne }
+    BlkPaste;
+    Changed;
+    Exit;
+  End;
   Case Id Of
     idNew, idNewTab : Dummy := Ord(NewTab(True));
     idNewWin : NewWindow;
@@ -3831,7 +4427,14 @@ Begin
     { Tab sur une selection de plusieurs lignes : indenter ; Maj+Tab :
       desindenter }
     If (Vk = VK_BACKTAB) Or ((Vk = VK_TAB) And Sh) Then Begin Command(idIndDec); Exit; End;
-    If (Vk = VK_TAB) And HasSel And (LineStart(Sel) <> LineStart(Cur)) Then Begin Command(idIndInc); Exit; End;
+    If (Vk = VK_TAB) And HasSel And (LineStart(Sel) <> LineStart(Cur)) And Not BlkOn Then Begin Command(idIndInc); Exit; End;
+    { Echap quitte le mode bloc }
+    If (Vk = VK_ESC) And BlkOn Then
+    Begin
+      BlkEnd;
+      ShowCaret; UpdateBars; Redraw;
+      Exit;
+    End;
     Old := Cur;
     Case Vk Of
       VK_LEFT, VK_RIGHT, VK_HOME, VK_END, VK_UP, VK_DOWN, VK_PAGEUP, VK_PAGEDOWN :
@@ -3863,6 +4466,8 @@ Begin
             End;
           End;
         End;
+        { fleche sans Alt : fin du mode bloc }
+        BlkEnd;
         If Sh Then
         Begin
           If Sel < 0 Then Sel := Old;
@@ -3879,6 +4484,12 @@ Begin
       End;
       VK_BACKSPACE :
       Begin
+        If BlkOn Then
+        Begin
+          BlkEdit(2, 0);
+          Changed;
+          Exit;
+        End;
         Snap; Group := True;
         If Not DelSel And (Cur > 0) Then
         Begin
@@ -3893,6 +4504,14 @@ Begin
       VK_TAB : Ch := 9;
     End;
   End;
+  { caractere tape sur un bloc : remplace le rectangle sur chaque ligne }
+  If BlkOn And ((Ch = 9) Or ((Ch >= 32) And (Ch < 256))) Then
+  Begin
+    BlkEdit(1, Ch);
+    Changed;
+    Exit;
+  End;
+  If BlkOn And (Ch = 13) Then BlkEnd;
   If (Ch = 13) Or (Ch = 9) Or ((Ch >= 32) And (Ch < 256)) Then
   Begin
     Snap;
@@ -3966,6 +4585,15 @@ Begin
         Exit;
       End;
       Cur := Hit(X, Y); Sel := Cur; Group := False;
+      BlkEnd;
+      { Alt+clic : debut d'un bloc rectangulaire (Alt+glisser) }
+      If (Msg = WM_BUTTON1DOWN) And ((Hi16(Mp2) And KC_ALT) <> 0) Then
+      Begin
+        BlkOn := True; BlkDrag := True;
+        BkL1 := HitLine(Y); BkC1 := HitCol(X);
+        BkL2 := BkL1; BkC2 := BkC1;
+        BlkSync;
+      End;
       MouseDown := True;
       Dummy := WinSetCapture(HWND_DESKTOP, H);
       Redraw;
@@ -4007,6 +4635,16 @@ Begin
             SyncUI;
           End;
       End
+      Else If MouseDown And BlkDrag Then
+      Begin
+        N := HitLine(Y); K := HitCol(X);
+        If (N <> BkL2) Or (K <> BkC2) Then
+        Begin
+          BkL2 := N; BkC2 := K;
+          BlkSync;
+          ShowCaret; UpdateBars; Redraw;
+        End;
+      End
       Else If MouseDown Then
       Begin
         N := Hit(X, Y);
@@ -4039,6 +4677,7 @@ Begin
       Else If MouseDown Then
       Begin
         MouseDown := False;
+        BlkDrag := False;
         Dummy := WinSetCapture(HWND_DESKTOP, 0);
         If Sel = Cur Then Sel := -1;
         Redraw;
@@ -4073,6 +4712,19 @@ Begin
     Begin
       If (Lo16(Mp1) And KC_KEYUP) = 0 Then
       Begin
+        { Alt+Maj+fleches (Debut, Fin, Pg. prec., Pg. suiv.) : selection
+          rectangulaire }
+        If ((Lo16(Mp1) And KC_ALT) <> 0) And ((Lo16(Mp1) And KC_SHIFT) <> 0) And
+           ((Lo16(Mp1) And KC_CTRL) = 0) And ((Lo16(Mp1) And KC_VIRTUALKEY) <> 0) And
+           ((Hi16(Mp2) = VK_LEFT) Or (Hi16(Mp2) = VK_RIGHT) Or (Hi16(Mp2) = VK_UP) Or (Hi16(Mp2) = VK_DOWN) Or
+            (Hi16(Mp2) = VK_HOME) Or (Hi16(Mp2) = VK_END) Or (Hi16(Mp2) = VK_PAGEUP) Or
+            (Hi16(Mp2) = VK_PAGEDOWN)) Then
+        Begin
+          BlkKey(Hi16(Mp2));
+          ShowCaret; UpdateBars; Redraw;
+          ClientProc := 1;
+          Exit;
+        End;
         If ((Lo16(Mp1) And KC_ALT) <> 0) Then
         Begin
           { Alt+1 a Alt+8 : tel onglet, Alt+9 : le dernier (comme les
@@ -4106,8 +4758,8 @@ Begin
         idEdit :
         Begin
           MenuGray(idUndo, Not UndoOk);
-          MenuGray(idCut, Sel < 0);
-          MenuGray(idCopy, Sel < 0);
+          MenuGray(idCut, (Sel < 0) And Not BlkOn);
+          MenuGray(idCopy, (Sel < 0) And Not BlkOn);
         End;
         idSearch : MenuGray(idFindNext, FindStr = '');
         idView :

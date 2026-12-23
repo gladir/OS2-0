@@ -4949,6 +4949,21 @@ Le bouton 2 dans le texte ouvre un menu contextuel. Fichier - Encodage
 propose aussi la page de codes 437 (lecture, ecriture, reconnaissance) et
 Relire avec (page 850, page 437, UTF-8).
 
+Bloc-notes : dessin plus rapide et selection rectangulaire (nouveau)
+--------------------------------------------------------------------
+Une frappe ne redessine plus toute la fenetre : le Bloc-notes garde une
+empreinte de chaque ligne affichee, de la barre d'etat et de la barre
+d'onglets, et ne fait repeindre que ce qui a change (la ligne tapee et
+la barre d'etat pour un caractere, les lignes decalees pour Entree ou
+Retour arriere). Un defilement ou une nouvelle taille redessine tout.
+Selection rectangulaire comme Notepad++ : Alt+Maj+fleches (et
+Alt+Maj+Debut, Fin, Pg. prec., Pg. suiv.) ou Alt+glisser avec la
+souris. Copier, Couper, Suppr et Retour arriere agissent sur le
+rectangle ; un caractere tape s'ecrit sur toutes les lignes du bloc a
+la fois ; un bloc copie se colle en colonne. Echap, une fleche ou un
+clic sans Alt quittent le mode bloc ; Ctrl+Z annule. PMWIN donne
+maintenant aux messages de la souris l'etat reel de Maj, Ctrl et Alt.
+
 Calculatrice (CALC.EXE, dossier Productivite)
 ---------------------------------------------
 OS/2 Warp 3 n'avait pas de calculatrice : celle de Pasdows 95 (source
