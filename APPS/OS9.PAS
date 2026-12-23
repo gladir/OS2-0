@@ -144,7 +144,11 @@
   l'autre ; Echap arrete le collage. Copier (Ctrl+Inser) prend la
   selection (glisser, double clic = mot, Tout selectionner ; SelA..SelB
   en ordre de lecture, dessinee en video inverse par RenderRows) ou tout
-  l'ecran, lignes sans espaces de fin separees par CR LF. }
+  l'ecran, lignes sans espaces de fin separees par CR LF.
+
+  Plein ecran de Level II sous VirtualBox ou VMware (souris integree) :
+  la position absolue est lue par VBOXGST.DLL ou VMWTOOLS.DLL (FsAbs,
+  comme WINOS2.PAS) ; sinon la fleche restait immobile. }
 
 Program OS9;
 
@@ -8300,6 +8304,8 @@ Function KKbdCtl(Op, V : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnKbdCtl
 Function KSes(Op, P1, P2 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnSesCtl';
 Function KVideo(Op, P1, P2 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnVideo';
 Function KMouRead(P : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnMouRead';
+Function DosLoadModule(PFail, CbFail, PName, PHmod : LongInt) : LongInt; External 'DOSCALLS';
+Function DosQueryProcAddr(Hmod, Ordinal, PName, PPfn : LongInt) : LongInt; External 'DOSCALLS';
 Function KKbdRead(P, Flags : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnKbdRead';
 
 Var
@@ -11334,8 +11340,134 @@ Begin
   End;
 End;
 
+{ ---- souris integree de VirtualBox et de VMware (plein ecran) ----
+  Sous VirtualBox avec l'integration de la souris (et sous VMware avec
+  les VMware Tools), le pointeur de l'hote est cache par VBOXGST.DLL et
+  les paquets PS/2 ne portent plus de deplacement : la position est
+  absolue (0..65535) et se lit par la fonction 1 de VBOXGST.DLL (ou
+  VMWTOOLS.DLL), commande 2, comme dans WINOS2.PAS et MOUCALLS.DLL.
+  Sans cela, la fleche de Multi-Vue plein ecran restait immobile (ou
+  semblait perdue) sous VirtualBox. }
+
+Var
+  FsAbFn : LongInt;
+  FsAbPk : Array[0..7] Of LongInt;
+  FsAbName : Array[0..15] Of Byte;
+  FsAbFail : Array[0..63] Of Byte;
+
+Function FsCallPtr1(F, A1 : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  asm
+    push ebx
+    push esi
+    push edi
+    mov eax,A1
+    push eax
+    mov eax,F
+    call eax
+    add esp,4
+    mov R,eax
+    pop edi
+    pop esi
+    pop ebx
+  end;
+  FsCallPtr1 := R;
+End;
+
+{ lecture d'un mot de configuration PCI (bus 0, fonction 0) }
+Function FsPciId(D : LongInt) : LongInt;
+Var V : LongInt;
+Begin
+  V := $80000000 Or (D Shl 11);
+  asm
+    mov edx,3320
+    mov eax,V
+    out dx,eax
+    mov edx,3324
+    in eax,dx
+    mov V,eax
+  end;
+  FsPciId := V;
+End;
+
+{ le VMMDev de VirtualBox (PCI 80EEh:CAFEh) est-il present ? }
+Function FsVmmDev : Boolean;
+Var D : LongInt;
+Begin
+  FsVmmDev := False;
+  For D := 0 To 31 Do
+    If FsPciId(D) = LongInt($CAFE80EE) Then FsVmmDev := True;
+End;
+
+{ porte derobee de VMware (port 5658h) et carte VMware SVGA II
+  (PCI 15ADh:0405h) ; QEMU repond aussi a la porte derobee }
+Function FsVmware : Boolean;
+Var A, B, D : LongInt; R : Boolean;
+Begin
+  A := 0; B := 0;
+  asm
+    push ebx
+    mov eax,1447909480
+    mov ebx,-1
+    mov ecx,10
+    mov edx,22104
+    in eax,dx
+    mov A,eax
+    mov B,ebx
+    pop ebx
+  end;
+  R := (B = 1447909480) And (A <> -1);
+  If R Then
+  Begin
+    R := False;
+    For D := 0 To 31 Do
+      If FsPciId(D) = $040515AD Then R := True;
+  End;
+  FsVmware := R;
+End;
+
+{ position absolue (0..65535) ; faux si la souris n'est pas integree
+  (machine reelle, QEMU, ou souris capturee par l'hote) }
+Function FsAbs(Var X, Y, Bt : LongInt) : Boolean;
+Var H, F, K : LongInt; S : String;
+Begin
+  FsAbs := False;
+  If FsAbFn = 0 Then
+  Begin
+    FsAbFn := -1;
+    If FsVmmDev Then S := 'VBOXGST'
+    Else If FsVmware Then S := 'VMWTOOLS'
+    Else Exit;
+    For K := 1 To Length(S) Do FsAbName[K - 1] := Ord(S[K]);
+    FsAbName[Length(S)] := 0;
+    H := 0; F := 0;
+    If DosLoadModule(LongInt(@FsAbFail), 64, LongInt(@FsAbName), LongInt(@H)) = 0 Then
+      If (DosQueryProcAddr(H, 1, 0, LongInt(@F)) = 0) And (F <> 0) Then
+      Begin
+        FsAbPk[0] := 1;
+        If FsCallPtr1(F, LongInt(@FsAbPk)) <> 0 Then FsAbFn := F;
+      End;
+  End;
+  If FsAbFn = -1 Then Exit;
+  FsAbPk[0] := 2; FsAbPk[3] := 0; FsAbPk[4] := 0;
+  If FsCallPtr1(FsAbFn, LongInt(@FsAbPk)) = 0 Then Exit;
+  X := FsAbPk[1]; Y := FsAbPk[2];
+  { VMware : les boutons viennent aussi de la souris absolue }
+  If FsAbPk[4] <> 0 Then Bt := FsAbPk[3] And 7;
+  FsAbs := True;
+End;
+
+{ position absolue (0..65535) -> point de l'image de 640 x 400, centree
+  verticalement dans l'ecran de 640 x 480 }
+Procedure FsAbsPos(Ax, Ay : LongInt);
+Begin
+  GPx := MaxL(0, MinL(FbW - 1, (Ax * 640) Div 65536));
+  GPy := MaxL(0, MinL(FbH - 1, (Ay * 480) Div 65536 - 40));
+End;
+
 Procedure FsMain2(Arg : String);
-Var Mine, Moved, Pend : Boolean; Ep, E, K, B, Btn, OldMode, Y1, Y2 : LongInt;
+Var Mine, Moved, Pend : Boolean; Ep, E, K, B, Btn, OldMode, Y1, Y2, Ax, Ay : LongInt;
     Kb : Array[0..3] Of LongInt; Mo : Array[0..3] Of LongInt;
 Begin
   LoadFont;
@@ -11344,7 +11476,7 @@ Begin
   FbW := 640; FbH := 400;
   DefOpt[8] := 25;
   GDY1 := 0; GDY2 := -1; GScheme := 0; GListView := False; GSortName := True; L2PalReq := False;
-  GPx := 320; GPy := 200; GPtrDrawn := False; GPtrOn := False; Btn := 0;
+  GPx := 320; GPy := 200; GPtrDrawn := False; GPtrOn := False; Btn := 0; FsAbFn := 0;
   BlinkOn := True; BlinkT := 0; DrawnCx := -1; DrawnCy := -1;
   Dummy := KSes(8, 1, 0);           { la session est graphique }
   FsInitTab;
@@ -11373,11 +11505,8 @@ Begin
       While (K < 64) And (KMouRead(LongInt(@Mo)) = 1) Do
       Begin
         B := Mo[2];
-        If (B And $10000) <> 0 Then
-        Begin
-          GPx := MaxL(0, MinL(FbW - 1, (Mo[0] * 640) Div 65536));
-          GPy := MaxL(0, MinL(FbH - 1, (Mo[1] * 480) Div 65536 - 40));
-        End
+        If (B And $10000) <> 0 Then FsAbsPos(Mo[0], Mo[1])     { Bureau a distance }
+        Else If FsAbs(Ax, Ay, B) Then FsAbsPos(Ax, Ay)         { souris integree }
         Else
         Begin
           GPx := MaxL(0, MinL(FbW - 1, GPx + Mo[0]));
@@ -11387,6 +11516,18 @@ Begin
         If ((B And 1) <> 0) And ((Btn And 1) = 0) And GuiOn Then GuiClick(GPx, GPy);
         Btn := B And 3;
         Inc(K);
+      End;
+      { souris integree : la position change sans paquet PS/2 }
+      If K = 0 Then
+      Begin
+        B := Btn;
+        If FsAbs(Ax, Ay, B) Then
+        Begin
+          FsAbsPos(Ax, Ay);
+          If GuiOn Then GuiMove(GPx, GPy);
+          If ((B And 1) <> 0) And ((Btn And 1) = 0) And GuiOn Then GuiClick(GPx, GPy);
+          Btn := B And 3;
+        End;
       End;
       Os9Tick(20);
       If NowMs - BlinkT >= 400 Then

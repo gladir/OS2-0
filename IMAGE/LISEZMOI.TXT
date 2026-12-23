@@ -6562,6 +6562,9 @@ Fichiers -> Quitter Multi-Vue) rend l'invite OS9: de 80 colonnes ;
 gshell revient dans Multi-Vue. Quitter OS-9 Level II : Fichiers ->
 Quitter OS-9 Level II, bye, Alt+F4, ou Fichier -> Quitter en fenetre.
 Disque /D0 de Level II : C:\OS9\D0L2.OS9 (avec CMDS/ICONS).
+Correction : en plein ecran sous VirtualBox (souris integree) ou VMware,
+la fleche de Multi-Vue restait immobile ; la position absolue est
+maintenant lue par VBOXGST.DLL ou VMWTOOLS.DLL.
 
 Zeroxder
 --------
