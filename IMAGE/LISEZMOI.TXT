@@ -45,7 +45,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               BONJOUR.PAS, HELLO.PAS, IFCONFIG.EXE, IPCONFIG.EXE,
               PING.EXE, HOST.EXE, WGET.EXE, CURL.EXE, NET.EXE, SMB.IFS, OPENGL.DLL,
               GLTEST.EXE, FTPCLI.EXE, SSHCLI.EXE, MSTSC.EXE, GITCLI.EXE, SVNCLI.EXE, IRCCLI.EXE, NNTPCLI.EXE, GOPHERCL.EXE, TELEGRAM.EXE, TORRENT.EXE, TCPCFG.EXE,
-              GAMESRV.EXE, GAMENET.DLL, GOPHSRV.EXE,
+              GAMESRV.EXE, GAMENET.DLL, GOPHSRV.EXE, GITSRV.EXE,
               VIRTUAL.EXE, EMULPC.EXE,
               SQLDEV.EXE, SQLCMD.EXE, PF.EXE, VP.EXE, DEMARRE.WAV,
               CLOCHE.WAV,
@@ -3782,6 +3782,45 @@ Parametres : /START, /MIN, /PORT:n, /ROOT:dossier, /SAMPLE, /?.
 Fichiers : C:\GOPHSRV (ou D:\GOPHSRV) : GOPHSRV.CFG, GOPHSRV.LOG.
 Essai : curl gopher://adresse/ ou le Client Gopher (GOPHERCL.EXE).
   OS2PC APPS\GOPHSRV.PAS                    -> GOPHSRV.EXE
+
+Serveur Git (GITSRV.EXE, dossier Outils reseau)
+-----------------------------------------------
+Heberge des depots Git sur OS2-Zero (source unique APPS\GITSRV.PAS) :
+depuis un autre ordinateur, n'importe quel client git fait git clone,
+fetch, pull, ls-remote et push. Protocole git:// (TCP 9418, lecture ;
+l'envoi y est refuse sauf option, car git:// n'a pas de compte) et
+"smart HTTP" de git (TCP 8080, lecture et envoi) : GET /nom.git/info/refs
+puis POST /nom.git/git-upload-pack ou git-receive-pack, corps en
+morceaux ou compresse par gzip ; GET / donne la liste des depots.
+Depots nus au format de git, un dossier nom.git par depot dans C:\GIT
+(D:\GIT si C: est en lecture seule, comme sur le CD) : HEAD, config,
+objects (objets libres, packs .pack + .idx v2), refs, packed-refs.
+Negociation want/have/ACK/NAK (multi_ack_detailed), pack fait a la
+volee (zlib, side-band-64k) ; un pack recu est verifie (SHA-1 final,
+deltas OFS et REF resolus, index v2 ecrit) et chaque reference recoit
+"ok" ou "ng".
+Envoi (push) : compte et mot de passe du serveur (HTTP Basic). Les mots
+de passe ne sont jamais enregistres : GITSRV.USR garde un
+PBKDF2-HMAC-SHA-256 sale (20000 tours) compare en temps constant ;
+adresse verrouillee 5 minutes apres 5 echecs ; le journal ne contient
+jamais de mot de passe. HTTP n'est pas chiffre : reseau local ou tunnel
+SSH. Lecture anonyme reglable (Options -> Lecture anonyme).
+Fenetre : menus Fichier (Nouveau depot, Gerer les depots, Informations
+de connexion, Quitter), Serveur (Demarrer, Arreter, Parametres),
+Utilisateurs, Options (Demarrer avec OS/2, Lecture anonyme, Envoi
+anonyme par git://, Afficher le journal), Aide (Utilisation, Protocole
+Git, Architecture en trois schemas, A propos).
+Le serveur n'existe que pendant que GITSRV est charge : quitter le
+programme arrete le serveur. Options -> Demarrer avec OS/2 ajoute (ou
+retire) la ligne RUN=C:\GITSRV.EXE /START /MIN de CONFIG.SYS.
+Parametres : /START, /MIN, /PORT:n, /HTTPPORT:n, /ROOT:dossier,
+/NEWREPO:nom, /DELREPO:nom, /LIST, /ADDUSER:nom /PASSWORD:motdepasse,
+/DELUSER:nom, /SELFTEST, /?.
+Fichiers : C:\GITSRV (ou D:\GITSRV) : GITSRV.CFG, GITSRV.USR, GITSRV.LOG.
+Limites : protocole version 0 de git, pas de clone superficiel
+(--depth), packs envoyes sans deltas, une connexion a la fois, HTTP sans
+TLS.
+  OS2PC APPS\GITSRV.PAS                     -> GITSRV.EXE
 
 Outil de migration (MIGTOOLS.EXE, dossier Systeme OS2-Zero)
 -------------------------------------------------------

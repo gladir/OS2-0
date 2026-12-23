@@ -359,6 +359,11 @@ REM chiffrement ; aucun partage sans compte ; RUN=C:\ZEROSMB.EXE /START dans CON
 ECHO == ZeroSMB (OS2PC : APPS\ZEROSMB.PAS, serveur SMB2/SMB3 ; ZEROSMB /? pour les parametres)
 ..\BUILD\OS2PC -Q ..\APPS\ZEROSMB.PAS ..\BUILD\CD\ZEROSMB.EXE
 IF NOT EXIST ..\BUILD\CD\ZEROSMB.EXE GOTO ERREUR
+REM Serveur Git : depots nus dans C:\GIT, git:// (9418) et smart HTTP (8080) ;
+REM clone, fetch, push avec un compte ; RUN=C:\GITSRV.EXE /START /MIN dans CONFIG.SYS
+ECHO == Serveur Git (OS2PC : APPS\GITSRV.PAS, git:// et smart HTTP ; GITSRV /? pour les parametres)
+..\BUILD\OS2PC -Q ..\APPS\GITSRV.PAS ..\BUILD\CD\GITSRV.EXE
+IF NOT EXIST ..\BUILD\CD\GITSRV.EXE GOTO ERREUR
 ECHO == Serveur de jeux (OS2PC : APPS\GAMESRV.PAS, GNP/1, salons, relais, statistiques ; GAMESRV /? pour les parametres)
 ..\BUILD\OS2PC -Q ..\APPS\GAMESRV.PAS ..\BUILD\CD\GAMESRV.EXE
 IF NOT EXIST ..\BUILD\CD\GAMESRV.EXE GOTO ERREUR
