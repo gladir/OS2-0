@@ -168,6 +168,249 @@ Const
     'GlobalMemoryStatus', 'GetCurrentProcessId', 'GetCurrentThreadId', 'KrnGetParentPid', 'KrnModuleFromAddr',
     'FSH_DoVolIO', 'KrnMouRead', 'KrnMouInfo', 'KrnKbdRead', 'KrnKbdCtl', 'KrnMonIo', 'SetStdHandle',
     'KrnTaskCtl', 'KrnSesCtl', 'KrnVideo', 'KrnDiskCtl', 'SetEnvironmentVariableA', 'KrnVirt');
+  { Routines de l'unite SysUtils de Free Pascal (IntToStr, Trim,
+    UpperCase, FileExists...) et StringOfChar de l'unite System, en
+    Pascal : lues par le lexeur et inserees apres Program/Uses (voir
+    SuInjectPrelude). Une ligne '#NOM n' ouvre la routine NOM ; n = 1 :
+    seulement avec Uses SysUtils. Une routine n'est inseree que si le
+    programme l'utilise sans la declarer lui-meme. }
+  SU_RT_COUNT = 235;
+  SU_RT_LINES : Array[1..SU_RT_COUNT] Of String[110] = (
+    '#STRINGOFCHAR 0',
+    'Function StringOfChar(C : Char; N : LongInt) : String;',
+    'Var S : String; I : LongInt;',
+    'Begin',
+    '  If N > 255 Then N := 255;',
+    '  S := '''';',
+    '  For I := 1 To N Do S := S + C;',
+    '  StringOfChar := S;',
+    'End;',
+    '#INTTOSTR 1',
+    'Function IntToStr(V : LongInt) : String;',
+    'Var S : String;',
+    'Begin',
+    '  Str(V, S);',
+    '  IntToStr := S;',
+    'End;',
+    '#INTTOHEX 1',
+    'Function IntToHex(V : LongInt; Digits : LongInt) : String;',
+    'Var S : String; D : LongInt;',
+    'Begin',
+    '  S := '''';',
+    '  Repeat',
+    '    D := V And 15;',
+    '    If D < 10 Then S := Chr(48 + D) + S Else S := Chr(55 + D) + S;',
+    '    V := V Shr 4;',
+    '  Until V = 0;',
+    '  While Length(S) < Digits Do S := ''0'' + S;',
+    '  IntToHex := S;',
+    'End;',
+    '#STRTOINT 1',
+    'Function StrToInt(S : String) : LongInt;',
+    'Var V, C : LongInt;',
+    'Begin',
+    '  Val(S, V, C);',
+    '  If C <> 0 Then',
+    '  Begin',
+    '    WriteLn(''EConvertError : "'', S, ''" n''''est pas un entier valide'');',
+    '    Halt(1);',
+    '  End;',
+    '  StrToInt := V;',
+    'End;',
+    '#STRTOINTDEF 1',
+    'Function StrToIntDef(S : String; Def : LongInt) : LongInt;',
+    'Var V, C : LongInt;',
+    'Begin',
+    '  Val(S, V, C);',
+    '  If C <> 0 Then V := Def;',
+    '  StrToIntDef := V;',
+    'End;',
+    '#FLOATTOSTR 1',
+    'Function FloatToStr(R : Double) : String;',
+    'Var S : String; T : Double; N, D : LongInt;',
+    'Begin',
+    '  T := Abs(R);',
+    '  If (T >= 1.0E15) Or ((T < 1.0E-4) And (T <> 0)) Then',
+    '  Begin',
+    '    Str(R, S);',
+    '    While (Length(S) > 0) And (S[1] = '' '') Do Delete(S, 1, 1);',
+    '    FloatToStr := S;',
+    '    Exit;',
+    '  End;',
+    '  N := 1;',
+    '  While T >= 10 Do Begin T := T / 10; Inc(N) End;',
+    '  D := 15 - N;',
+    '  If T <> 0 Then While T < 1 Do Begin T := T * 10; Inc(D) End;',
+    '  If D < 0 Then D := 0;',
+    '  If D > 18 Then D := 18;',
+    '  Str(R:0:D, S);',
+    '  If Pos(''.'', S) > 0 Then',
+    '  Begin',
+    '    While S[Length(S)] = ''0'' Do Delete(S, Length(S), 1);',
+    '    If S[Length(S)] = ''.'' Then Delete(S, Length(S), 1);',
+    '  End;',
+    '  FloatToStr := S;',
+    'End;',
+    '#STRTOFLOAT 1',
+    'Function StrToFloat(S : String) : Double;',
+    'Var V : Double; C : LongInt;',
+    'Begin',
+    '  Val(S, V, C);',
+    '  If C <> 0 Then',
+    '  Begin',
+    '    WriteLn(''EConvertError : "'', S, ''" n''''est pas un nombre valide'');',
+    '    Halt(1);',
+    '  End;',
+    '  StrToFloat := V;',
+    'End;',
+    '#TRIM 1',
+    'Function Trim(S : String) : String;',
+    'Begin',
+    '  While (Length(S) > 0) And (S[Length(S)] <= '' '') Do Delete(S, Length(S), 1);',
+    '  While (Length(S) > 0) And (S[1] <= '' '') Do Delete(S, 1, 1);',
+    '  Trim := S;',
+    'End;',
+    '#TRIMLEFT 1',
+    'Function TrimLeft(S : String) : String;',
+    'Begin',
+    '  While (Length(S) > 0) And (S[1] <= '' '') Do Delete(S, 1, 1);',
+    '  TrimLeft := S;',
+    'End;',
+    '#TRIMRIGHT 1',
+    'Function TrimRight(S : String) : String;',
+    'Begin',
+    '  While (Length(S) > 0) And (S[Length(S)] <= '' '') Do Delete(S, Length(S), 1);',
+    '  TrimRight := S;',
+    'End;',
+    '#UPPERCASE 1',
+    'Function UpperCase(S : String) : String;',
+    'Var I : LongInt;',
+    'Begin',
+    '  For I := 1 To Length(S) Do',
+    '    If (S[I] >= ''a'') And (S[I] <= ''z'') Then S[I] := Chr(Ord(S[I]) - 32);',
+    '  UpperCase := S;',
+    'End;',
+    '#LOWERCASE 1',
+    'Function LowerCase(S : String) : String;',
+    'Var I : LongInt;',
+    'Begin',
+    '  For I := 1 To Length(S) Do',
+    '    If (S[I] >= ''A'') And (S[I] <= ''Z'') Then S[I] := Chr(Ord(S[I]) + 32);',
+    '  LowerCase := S;',
+    'End;',
+    '#COMPARESTR 1',
+    'Function CompareStr(A, B : String) : LongInt;',
+    'Var I, N : LongInt;',
+    'Begin',
+    '  N := Length(A);',
+    '  If Length(B) < N Then N := Length(B);',
+    '  For I := 1 To N Do',
+    '    If A[I] <> B[I] Then',
+    '    Begin',
+    '      CompareStr := Ord(A[I]) - Ord(B[I]);',
+    '      Exit;',
+    '    End;',
+    '  CompareStr := Length(A) - Length(B);',
+    'End;',
+    '#COMPARETEXT 1',
+    'Function CompareText(A, B : String) : LongInt;',
+    'Var I, N, X, Y : LongInt;',
+    'Begin',
+    '  N := Length(A);',
+    '  If Length(B) < N Then N := Length(B);',
+    '  For I := 1 To N Do',
+    '  Begin',
+    '    X := Ord(A[I]); Y := Ord(B[I]);',
+    '    If (X >= 97) And (X <= 122) Then X := X - 32;',
+    '    If (Y >= 97) And (Y <= 122) Then Y := Y - 32;',
+    '    If X <> Y Then',
+    '    Begin',
+    '      CompareText := X - Y;',
+    '      Exit;',
+    '    End;',
+    '  End;',
+    '  CompareText := Length(A) - Length(B);',
+    'End;',
+    '#SAMETEXT 1',
+    'Function SameText(A, B : String) : Boolean;',
+    'Var I : LongInt;',
+    'Begin',
+    '  SameText := False;',
+    '  If Length(A) <> Length(B) Then Exit;',
+    '  For I := 1 To Length(A) Do',
+    '    If UpCase(A[I]) <> UpCase(B[I]) Then Exit;',
+    '  SameText := True;',
+    'End;',
+    '#QUOTEDSTR 1',
+    'Function QuotedStr(S : String) : String;',
+    'Var R : String; I : LongInt;',
+    'Begin',
+    '  R := #39;',
+    '  For I := 1 To Length(S) Do',
+    '    If S[I] = #39 Then R := R + #39#39 Else R := R + S[I];',
+    '  QuotedStr := R + #39;',
+    'End;',
+    '#FILEEXISTS 1',
+    'Function FileExists(Name : String) : Boolean;',
+    'Begin',
+    '  FileExists := (Name <> '''') And (FSearch(Name, '''') <> '''');',
+    'End;',
+    '#DELETEFILE 1',
+    'Function DeleteFile(Name : String) : Boolean;',
+    'Var F : File;',
+    'Begin',
+    '  DeleteFile := False;',
+    '  If (Name = '''') Or (FSearch(Name, '''') = '''') Then Exit;',
+    '  Assign(F, Name);',
+    '  Erase(F);',
+    '  DeleteFile := IOResult = 0;',
+    'End;',
+    '#EXTRACTFILENAME 1',
+    'Function ExtractFileName(S : String) : String;',
+    'Var I : LongInt;',
+    'Begin',
+    '  I := Length(S);',
+    '  While (I > 0) And (S[I] <> ''\'') And (S[I] <> ''/'') And (S[I] <> '':'') Do Dec(I);',
+    '  ExtractFileName := Copy(S, I + 1, 255);',
+    'End;',
+    '#EXTRACTFILEPATH 1',
+    'Function ExtractFilePath(S : String) : String;',
+    'Var I : LongInt;',
+    'Begin',
+    '  I := Length(S);',
+    '  While (I > 0) And (S[I] <> ''\'') And (S[I] <> ''/'') And (S[I] <> '':'') Do Dec(I);',
+    '  ExtractFilePath := Copy(S, 1, I);',
+    'End;',
+    '#EXTRACTFILEEXT 1',
+    'Function ExtractFileExt(S : String) : String;',
+    'Var I : LongInt;',
+    'Begin',
+    '  I := Length(S);',
+    '  While (I > 0) And (S[I] <> ''.'') And (S[I] <> ''\'') And (S[I] <> ''/'') And (S[I] <> '':'') Do Dec(I);',
+    '  If (I > 0) And (S[I] = ''.'') Then ExtractFileExt := Copy(S, I, 255)',
+    '  Else ExtractFileExt := '''';',
+    'End;',
+    '#CHANGEFILEEXT 1',
+    'Function ChangeFileExt(S, E : String) : String;',
+    'Var I : LongInt;',
+    'Begin',
+    '  I := Length(S);',
+    '  While (I > 0) And (S[I] <> ''.'') And (S[I] <> ''\'') And (S[I] <> ''/'') And (S[I] <> '':'') Do Dec(I);',
+    '  If (I > 0) And (S[I] = ''.'') Then ChangeFileExt := Copy(S, 1, I - 1) + E',
+    '  Else ChangeFileExt := S + E;',
+    'End;',
+    '#INCLUDETRAILINGPATHDELIMITER 1',
+    'Function IncludeTrailingPathDelimiter(S : String) : String;',
+    'Begin',
+    '  If (S <> '''') And (S[Length(S)] <> ''\'') And (S[Length(S)] <> ''/'') Then S := S + ''\'';',
+    '  IncludeTrailingPathDelimiter := S;',
+    'End;',
+    '#EXCLUDETRAILINGPATHDELIMITER 1',
+    'Function ExcludeTrailingPathDelimiter(S : String) : String;',
+    'Begin',
+    '  If (Length(S) > 1) And ((S[Length(S)] = ''\'') Or (S[Length(S)] = ''/'')) Then Delete(S, Length(S), 1);',
+    '  ExcludeTrailingPathDelimiter := S;',
+    'End;');
   { Cible -COS2LX : couche d'execution OS/2 native, en Pascal. Ces lignes
     sont lues par le lexeur et inserees apres Program/Uses du programme ;
     chaque fonction LXW_Nom remplace l'API Win32 Nom du runtime. }
@@ -8244,6 +8487,22 @@ Begin
     EmitInstr('MOV EAX,DWORD PTR [STDIN_EOF]');
 End;
 
+{ EmitRevArgs32 : les routines Str* du runtime 32 bits lisent le premier
+  parametre en [ESP] (Dest/S1 en [EBP+8]), mais l'appel les empile dans
+  l'ordre du source (le premier parametre se retrouve donc le plus haut).
+  On echange le premier et le dernier mot empile (N = 2 ou 3 parametres) :
+  StrCat, StrPos, StrScan... recoivent alors leurs parametres dans l'ordre
+  de Turbo Pascal. EAX et EDX sont libres a cet endroit (appel qui suit). }
+Procedure EmitRevArgs32(N : Integer);
+Var Off : TString;
+Begin
+  Str((N - 1) * 4, Off);
+  EmitInstr('MOV EAX,DWORD PTR [ESP]');
+  EmitInstr('MOV EDX,DWORD PTR [ESP+' + Off + ']');
+  EmitInstr('MOV DWORD PTR [ESP],EDX');
+  EmitInstr('MOV DWORD PTR [ESP+' + Off + '],EAX');
+End;
+
 Procedure EmitComment(Const S : TString);
 Begin
   If OutFOpen Then
@@ -10677,6 +10936,7 @@ Var
   InitVal : LongInt;
   InitStr : TString;
   RealLit : Boolean;     { constante reelle non typee }
+  BoolLit : Boolean;     { constante booleenne non typee (= True / = False) }
   Big64 : Boolean;       { constante entiere de 64 bits (BigHi : 32 bits forts) }
   BigHi : LongInt;
   I64V : Int64; I64Ok : Boolean;
@@ -11356,6 +11616,11 @@ Begin
             InitStr := '';
             RealLit := False;
             Big64 := False; BigHi := 0;
+            { Const Dbg = True; : type Boolean (Not Dbg, WriteLn(Dbg) logiques) }
+            BoolLit := (I + 1 < TokenCount) And (TokenPool^[I]^.Kind <> TK_STRING) And
+                       ((StrUpperCase(TokenPool^[I]^.Val) = 'TRUE') Or
+                        (StrUpperCase(TokenPool^[I]^.Val) = 'FALSE')) And
+                       TokIsPunct(I + 1, ';');
 
             { Expression constante generale (Byte(' '), Ord('A'), Chr(65), N*2+1) : plus d un }
             { jeton avant le ';' sans litteral chaine ni reel -> evaluateur d expressions.       }
@@ -11561,6 +11826,7 @@ Begin
             Begin
               If BigHi < 0 Then TIdx := TyQWord Else TIdx := TyInt64;
             End;
+            If BoolLit Then TIdx := TY_IDX_BOOLEAN;
             SIdx := SymAdd(VName, SK_CONST, TIdx);
             If SIdx >= 0 Then
             Begin
@@ -17559,9 +17825,34 @@ Begin
         EmitInstr('PUSH EAX');    { sauver max }
         EmitInstr('CALL ' + TP_RT_PFX + 'RANDOM');
         EmitInstr('POP ECX');     { recuperer max }
+        Lbl := LabelGen; LblDone := LabelGen;
+        EmitInstr('CMP ECX,8000h');
+        EmitInstr('JA ' + Lbl);
         EmitInstr('XOR EDX,EDX');
+        EmitInstr('TEST ECX,ECX'); { Random(0) = 0, comme Turbo Pascal }
+        EmitInstr('JZ ' + LblDone);
         EmitInstr('DIV ECX');     { EAX / max }
+        EmitLabel(LblDone);
         EmitInstr('MOV EAX,EDX');  { reste = resultat }
+        { max > 32768 (Random(100000)...) : 32 bits faits de trois tirages
+          de 15 bits, puis (alea * max) Shr 32 dans EDX }
+        LblDone := LabelGen;
+        EmitInstr('JMP ' + LblDone);
+        EmitLabel(Lbl);
+        EmitInstr('PUSH ECX');
+        EmitInstr('SHL EAX,17');
+        EmitInstr('PUSH EAX');
+        EmitInstr('CALL ' + TP_RT_PFX + 'RANDOM');
+        EmitInstr('SHL EAX,2');
+        EmitInstr('OR DWORD PTR [ESP],EAX');
+        EmitInstr('CALL ' + TP_RT_PFX + 'RANDOM');
+        EmitInstr('AND EAX,3');
+        EmitInstr('OR EAX,DWORD PTR [ESP]');
+        EmitInstr('ADD ESP,4');
+        EmitInstr('POP ECX');
+        EmitInstr('MUL ECX');
+        EmitInstr('MOV EAX,EDX');
+        EmitLabel(LblDone);
       End
       Else
       Begin
@@ -23373,6 +23664,7 @@ Begin
             ParseExpr(PI);  EmitInstr('PUSH EAX');
             EPMatch(',');
             ParseExpr(PI);  EmitInstr('PUSH EAX');
+            EmitRevArgs32(2);  { 1er parametre en [ESP] (convention du runtime) }
             EmitInstr('CALL ' + TP_RT_PFX + 'STRCAT');
             EmitInstr('ADD ESP,8');
           End;
@@ -23499,6 +23791,7 @@ Begin
             ParseExpr(PI);  EmitInstr('PUSH EAX');
             EPMatch(',');
             ParseExpr(PI);  EmitInstr('PUSH EAX');
+            EmitRevArgs32(2);  { lstrcmpiA(S1, S2) : S1 en [ESP] }
             EmitInstr('CALL lstrcmpiA');
           End;
         End; { Case }
@@ -23575,6 +23868,7 @@ Begin
             ParseExpr(PI);  EmitInstr('PUSH EAX');
             EPMatch(',');
             ParseExpr(PI);  EmitInstr('PUSH EAX');
+            EmitRevArgs32(3);  { 1er parametre en [ESP] (convention du runtime) }
             EmitInstr('CALL ' + TP_RT_PFX + 'STRLICOMP');
             EmitInstr('ADD ESP,12');
           End;
@@ -23638,6 +23932,7 @@ Begin
             ParseExpr(PI);  EmitInstr('PUSH EAX');
             EPMatch(',');
             ParseExpr(PI);  EmitInstr('PUSH EAX');
+            EmitRevArgs32(2);  { 1er parametre en [ESP] (convention du runtime) }
             EmitInstr('CALL ' + TP_RT_PFX + 'STRPOS');
             EmitInstr('ADD ESP,8');
           End;
@@ -23700,7 +23995,17 @@ Begin
           Begin
             ParseExpr(PI);  EmitInstr('PUSH EAX');
             EPMatch(',');
-            ParseExpr(PI);  EmitInstr('PUSH EAX');
+            { 'c' : litteral d'un caractere -> son code (pas son adresse) }
+            If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_STRING) And
+               (Length(TokenPool^[EP]^.Val) = 1) Then
+            Begin
+              EmitInstr('MOV EAX,' + IntToStr_(Ord(TokenPool^[EP]^.Val[1])));
+              Inc(EP);
+            End
+            Else
+              ParseExpr(PI);
+            EmitInstr('PUSH EAX');
+            EmitRevArgs32(2);  { 1er parametre en [ESP] (convention du runtime) }
             EmitInstr('CALL ' + TP_RT_PFX + 'STRSCAN');
             EmitInstr('ADD ESP,8');
           End;
@@ -23763,7 +24068,17 @@ Begin
           Begin
             ParseExpr(PI);  EmitInstr('PUSH EAX');
             EPMatch(',');
-            ParseExpr(PI);  EmitInstr('PUSH EAX');
+            { 'c' : litteral d'un caractere -> son code (pas son adresse) }
+            If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_STRING) And
+               (Length(TokenPool^[EP]^.Val) = 1) Then
+            Begin
+              EmitInstr('MOV EAX,' + IntToStr_(Ord(TokenPool^[EP]^.Val[1])));
+              Inc(EP);
+            End
+            Else
+              ParseExpr(PI);
+            EmitInstr('PUSH EAX');
+            EmitRevArgs32(2);  { 1er parametre en [ESP] (convention du runtime) }
             EmitInstr('CALL ' + TP_RT_PFX + 'STRRSCAN');
             EmitInstr('ADD ESP,8');
           End;
@@ -23891,6 +24206,7 @@ Begin
             ParseExpr(PI);  EmitInstr('PUSH EAX');
             EPMatch(',');
             ParseExpr(PI);  EmitInstr('PUSH EAX');
+            EmitRevArgs32(3);  { 1er parametre en [ESP] (convention du runtime) }
             EmitInstr('CALL ' + TP_RT_PFX + 'STRMOVE');
             EmitInstr('ADD ESP,12');
           End;
@@ -24246,6 +24562,7 @@ Begin
             ParseExpr(PI);  EmitInstr('PUSH EAX');
             EPMatch(',');
             ParseExpr(PI);  EmitInstr('PUSH EAX');
+            EmitRevArgs32(3);  { 1er parametre en [ESP] (convention du runtime) }
             EmitInstr('CALL ' + TP_RT_PFX + 'STRLCOPY');
             EmitInstr('ADD ESP,12');
           End;
@@ -24323,6 +24640,7 @@ Begin
             ParseExpr(PI);  EmitInstr('PUSH EAX');
             EPMatch(',');
             ParseExpr(PI);  EmitInstr('PUSH EAX');
+            EmitRevArgs32(3);  { 1er parametre en [ESP] (convention du runtime) }
             EmitInstr('CALL ' + TP_RT_PFX + 'STRLCAT');
             EmitInstr('ADD ESP,12');
           End;
@@ -24386,6 +24704,7 @@ Begin
             ParseExpr(PI);  EmitInstr('PUSH EAX');
             EPMatch(',');
             ParseExpr(PI);  EmitInstr('PUSH EAX');
+            EmitRevArgs32(2);  { 1er parametre en [ESP] (convention du runtime) }
             EmitInstr('CALL ' + TP_RT_PFX + 'STRECOPY');
             EmitInstr('ADD ESP,8');
           End;
@@ -25227,6 +25546,23 @@ End;
 { (dimensions separees par ',') ; T devient le type element.    }
 { ------------------------------------------------------------ }
 
+{ ParseIndexValW32 : expression d'un indice ; un litteral d'un seul
+  caractere ('B') y est un ordinal (code du caractere), pas l'adresse
+  d'une chaine : H['B'] sur un Array[Char] donnait l'erreur 201. }
+Procedure ParseIndexValW32(PI : LongInt);
+Begin
+  If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_STRING) And
+     (Length(TokenPool^[EP]^.Val) = 1) And (EP + 1 < EPEnd) And
+     (TokIsPunct(EP + 1, ']') Or TokIsPunct(EP + 1, ',')) Then
+  Begin
+    EmitInstr('MOV EAX,' + IntToStr_(Ord(TokenPool^[EP]^.Val[1])));
+    LastVarTypeIdx := TY_IDX_CHAR;
+    Inc(EP);
+  End
+  Else
+    ParseExpr(PI);
+End;
+
 Procedure ParseIndexW32(PI : LongInt; Var T : LongInt);
 Var
   ElemSz, ET : LongInt;
@@ -25237,7 +25573,7 @@ Begin
     EmitInstr('PUSH EAX');
     IsZero := (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_INTEGER) And (TokenPool^[EP]^.IntVal = 0) And
               (EP + 1 < EPEnd) And (TokenPool^[EP + 1]^.Kind = TK_PUNCT) And (TokIsP(EP + 1, ']'));
-    ParseExpr(PI);
+    ParseIndexValW32(PI);
     If (T >= 0) And (T < TypeCount) And (TypeTab^[T]^.Kind = TYK_ARRAY) Then
     Begin
       If RangeCheckAt(EP) And (TypeTab^[T]^.Hi >= TypeTab^[T]^.Lo) Then
@@ -25675,6 +26011,8 @@ Procedure ParseUnary(PI : LongInt);
 Var
   Up : TString;
   ATIdx : LongInt;
+  NotIntLit : Boolean;
+  NotSym : LongInt;
 Begin
   If EPAtEnd Then Exit;
 
@@ -25684,6 +26022,25 @@ Begin
   If (TokenPool^[EP]^.Kind = TK_KEYWORD) And (Up = 'NOT') Then
   Begin
     Inc(EP);
+    { Not 0 / Not M (M constante entiere sans type) : le litteral ne fixe
+      pas LastVarTypeIdx, qui gardait le type d'avant (souvent Boolean) :
+      WriteLn(Not 0) ecrivait TRUE au lieu de -1 }
+    NotIntLit := False;
+    If Not EPAtEnd Then
+    Begin
+      If TokenPool^[EP]^.Kind = TK_INTEGER Then NotIntLit := True
+      Else If TokenPool^[EP]^.Kind = TK_IDENT Then
+      Begin
+        NotSym := SymFind(StrUpperCase(TokenPool^[EP]^.Val));
+        If (StrUpperCase(TokenPool^[EP]^.Val) = 'TRUE') Or
+           (StrUpperCase(TokenPool^[EP]^.Val) = 'FALSE') Then NotSym := -1;
+        If (NotSym >= 0) And (SymTab^[NotSym]^.Kind = SK_CONST) And
+           (SymTab^[NotSym]^.TypeIdx < 0) And
+           ((EP + 1 >= EPEnd) Or Not (TokIsPunct(EP + 1, '(') Or TokIsPunct(EP + 1, '.'))) Then
+          NotIntLit := True;
+      End;
+    End;
+    If NotIntLit Then LastVarTypeIdx := TY_IDX_LONGINT;
     ParseUnary(PI);
     If LastVarTypeIdx = TY_IDX_BOOLEAN Then
       EmitInstr('XOR EAX,1')
@@ -26164,6 +26521,13 @@ Begin
     { Detecter si la partie gauche est une chaine }
     LeftIsStr := TypeIsString(LastVarTypeIdx) Or (TypeIsAnsi(LastVarTypeIdx) And W32Fpu);
     LeftPascal := LastExprIsPascalStr;
+    { P = Nil / P <> Nil avec P : PChar : comparaison de pointeurs, comme
+      Turbo Pascal (et non comparaison de chaines, qui lisait l'adresse 0) }
+    If LeftIsStr And (TypeResolve(LastVarTypeIdx) = TY_IDX_PCHAR) And
+       ((Op = '=') Or (Op = '<>')) And (EP + 1 < TokenCount) And
+       (TokenPool^[EP + 1]^.Kind <> TK_STRING) And
+       (StrUpperCase(TokenPool^[EP + 1]^.Val) = 'NIL') Then
+      LeftIsStr := False;
 
     Inc(EP); { consommer l operateur }
 
@@ -26359,6 +26723,7 @@ Begin
       EmitInstr('MOV EAX,1');
       EmitLabel(LblE);
       LastVarTypeIdx := TY_IDX_BOOLEAN;
+      LastExprIsPascalStr := False;   { WriteLn(A = B) : un booleen, pas une chaine }
       Continue;
     End;
 
@@ -26800,6 +27165,38 @@ End;
 { Retourne un TY_IDX_* valide.                                 }
 { ------------------------------------------------------------ }
 
+{ NotIsBitwise : le Not en P porte-t-il sur un entier (Not 0, Not M avec
+  M constante entiere, Not I avec I entier) ? Il est alors bit a bit et
+  son resultat n'est pas un booleen (WriteLn(Not 0) ecrit -1). }
+Function NotIsBitwise(P : LongInt) : Boolean;
+Var Q, S, K : LongInt;
+Begin
+  NotIsBitwise := False;
+  Q := P + 1;
+  If Q >= EPEnd Then Exit;
+  If TokenPool^[Q]^.Kind = TK_INTEGER Then
+  Begin
+    NotIsBitwise := True;
+    Exit;
+  End;
+  If TokenPool^[Q]^.Kind <> TK_IDENT Then Exit;
+  If (StrUpperCase(TokenPool^[Q]^.Val) = 'TRUE') Or (StrUpperCase(TokenPool^[Q]^.Val) = 'FALSE') Then Exit;
+  If (Q + 1 < EPEnd) And (TokIsPunct(Q + 1, '(') Or TokIsPunct(Q + 1, '[') Or
+     TokIsPunct(Q + 1, '.')) Then Exit;
+  S := SymFind(StrUpperCase(TokenPool^[Q]^.Val));
+  If S < 0 Then Exit;
+  K := SymTab^[S]^.TypeIdx;
+  If SymTab^[S]^.Kind = SK_CONST Then
+    NotIsBitwise := (K < 0) Or (TypeIsOrdinal(K) And (TypeResolve(K) <> TY_IDX_BOOLEAN) And
+                    (TypeResolve(K) <> TY_IDX_CHAR) And
+                    (TypeTab^[TypeResolve(K)]^.Kind <> TYK_BOOLEAN))
+  Else If (SymTab^[S]^.Kind = SK_VAR) Or (SymTab^[S]^.Kind = SK_PARAM) Or
+          (SymTab^[S]^.Kind = SK_VARPARAM) Then
+    NotIsBitwise := TypeIsOrdinal(K) And (TypeTab^[TypeResolve(K)]^.Kind <> TYK_BOOLEAN) And
+                    (TypeTab^[TypeResolve(K)]^.Kind <> TYK_CHAR) And
+                    (TypeTab^[TypeResolve(K)]^.Kind <> TYK_ENUM);
+End;
+
 Function InferExprType(PI : LongInt) : LongInt;
 Var
   Up : TString;
@@ -26887,7 +27284,7 @@ Begin
         Exit;
       End;
       If (TokenPool^[SP]^.Kind = TK_KEYWORD) And ((StrUpperCase(TokenPool^[SP]^.Val) = 'IN') Or
-         (StrUpperCase(TokenPool^[SP]^.Val) = 'NOT')) Then
+         ((StrUpperCase(TokenPool^[SP]^.Val) = 'NOT') And Not NotIsBitwise(SP))) Then
       Begin
         InferExprType := TY_IDX_BOOLEAN;
         Exit;
@@ -38787,6 +39184,18 @@ Begin
   EmitInstr('TEST ECX,ECX');
   EmitInstr('JZ ' + TP_RT_PFX + 'OFL_D');
   EmitInstr('MOV DWORD PTR [OUTBUFLEN],0');
+  { Window(X1, Y1, X2, Y2) de Crt plus petite que l'ecran : le texte est
+    ecrit dans la fenetre (retour a la ligne a son bord droit, defilement
+    de la fenetre seule), comme Turbo Pascal }
+  EmitInstr('CMP DWORD PTR [WINDMIN],0');
+  EmitInstr('JNE ' + TP_RT_PFX + 'OFL_W');
+  EmitInstr('CMP DWORD PTR [WINDMAX],184Fh');
+  EmitInstr('JE ' + TP_RT_PFX + 'OFL_N');
+  EmitLabel(TP_RT_PFX + 'OFL_W');
+  EmitInstr('LEA ESI,[OUTBUF]');
+  EmitInstr('CALL ' + TP_RT_PFX + 'CRTWOUT');
+  EmitInstr('JMP ' + TP_RT_PFX + 'OFL_D');
+  EmitLabel(TP_RT_PFX + 'OFL_N');
   EmitInstr('PUSH 0');
   EmitInstr('PUSH OFFSET BYTESWR');
   EmitInstr('PUSH ECX');
@@ -38795,6 +39204,152 @@ Begin
   EmitInstr('CALL WriteFile');
   EmitLabel(TP_RT_PFX + 'OFL_D');
   EmitInstr('POPAD');
+  EmitInstr('RET');
+
+  { ------ _TPRT_CRTWOUT : ESI = texte, ECX = longueur : ecriture dans la
+    fenetre de Crt (WINDMIN/WINDMAX). Chaque caractere est pose en (X, Y)
+    avec TextAttr sans deplacer le curseur de la console (pas de
+    defilement de tout l'ecran au coin bas-droit) ; CR, LF, BS, BEL
+    comme Turbo Pascal ; la fenetre defile seule. Variables locales :
+    [EBP-4] X, [EBP-8] Y, [EBP-12] reste, [EBP-16] texte,
+    [EBP-24] rectangle source, [EBP-28] cellule de remplissage. }
+  EmitBlankLine;
+  EmitLabel(TP_RT_PFX + 'CRTWOUT');
+  EmitInstr('PUSH EBP');
+  EmitInstr('MOV EBP,ESP');
+  EmitInstr('SUB ESP,32');
+  EmitInstr('MOV DWORD PTR [EBP-12],ECX');
+  EmitInstr('MOV DWORD PTR [EBP-16],ESI');
+  EmitInstr('PUSH OFFSET CRT_CSBI');
+  EmitInstr('PUSH DWORD PTR [HSTDOUT]');
+  EmitInstr('CALL GetConsoleScreenBufferInfo');
+  EmitInstr('MOVZX EAX,WORD PTR [CRT_CSBI+4]');
+  EmitInstr('MOV DWORD PTR [EBP-4],EAX');
+  EmitInstr('MOVZX EAX,WORD PTR [CRT_CSBI+6]');
+  EmitInstr('MOV DWORD PTR [EBP-8],EAX');
+  EmitInstr('MOV EDX,DWORD PTR [WINDMIN]');
+  EmitInstr('AND EDX,0FFh');
+  EmitInstr('CMP DWORD PTR [EBP-4],EDX');
+  EmitInstr('JGE ' + TP_RT_PFX + 'CW_X1');
+  EmitInstr('MOV DWORD PTR [EBP-4],EDX');
+  EmitLabel(TP_RT_PFX + 'CW_X1');
+  EmitInstr('MOV EDX,DWORD PTR [WINDMIN]');
+  EmitInstr('SHR EDX,8');
+  EmitInstr('AND EDX,0FFh');
+  EmitInstr('CMP DWORD PTR [EBP-8],EDX');
+  EmitInstr('JGE ' + TP_RT_PFX + 'CW_LP');
+  EmitInstr('MOV DWORD PTR [EBP-8],EDX');
+  EmitLabel(TP_RT_PFX + 'CW_LP');
+  EmitInstr('CMP DWORD PTR [EBP-12],0');
+  EmitInstr('JE ' + TP_RT_PFX + 'CW_DN');
+  EmitInstr('MOV ESI,DWORD PTR [EBP-16]');
+  EmitInstr('MOVZX EAX,BYTE PTR [ESI]');
+  EmitInstr('INC ESI');
+  EmitInstr('MOV DWORD PTR [EBP-16],ESI');
+  EmitInstr('DEC DWORD PTR [EBP-12]');
+  EmitInstr('CMP EAX,13');
+  EmitInstr('JNE ' + TP_RT_PFX + 'CW_N1');
+  EmitInstr('MOV EDX,DWORD PTR [WINDMIN]');
+  EmitInstr('AND EDX,0FFh');
+  EmitInstr('MOV DWORD PTR [EBP-4],EDX');
+  EmitInstr('JMP ' + TP_RT_PFX + 'CW_LP');
+  EmitLabel(TP_RT_PFX + 'CW_N1');
+  EmitInstr('CMP EAX,10');
+  EmitInstr('JNE ' + TP_RT_PFX + 'CW_N2');
+  EmitInstr('INC DWORD PTR [EBP-8]');
+  EmitInstr('JMP ' + TP_RT_PFX + 'CW_CK');
+  EmitLabel(TP_RT_PFX + 'CW_N2');
+  EmitInstr('CMP EAX,8');
+  EmitInstr('JNE ' + TP_RT_PFX + 'CW_N3');
+  EmitInstr('MOV EDX,DWORD PTR [WINDMIN]');
+  EmitInstr('AND EDX,0FFh');
+  EmitInstr('CMP DWORD PTR [EBP-4],EDX');
+  EmitInstr('JLE ' + TP_RT_PFX + 'CW_LP');
+  EmitInstr('DEC DWORD PTR [EBP-4]');
+  EmitInstr('JMP ' + TP_RT_PFX + 'CW_LP');
+  EmitLabel(TP_RT_PFX + 'CW_N3');
+  EmitInstr('CMP EAX,7');
+  EmitInstr('JE ' + TP_RT_PFX + 'CW_LP');
+  EmitInstr('MOV EDX,DWORD PTR [EBP-8]');
+  EmitInstr('SHL EDX,16');
+  EmitInstr('OR EDX,DWORD PTR [EBP-4]');
+  EmitInstr('PUSH EDX');
+  EmitInstr('PUSH OFFSET CRT_NWRT');
+  EmitInstr('PUSH EDX');
+  EmitInstr('PUSH 1');
+  EmitInstr('PUSH EAX');
+  EmitInstr('PUSH DWORD PTR [HSTDOUT]');
+  EmitInstr('CALL FillConsoleOutputCharacterA');
+  EmitInstr('POP EDX');
+  EmitInstr('PUSH OFFSET CRT_NWRT');
+  EmitInstr('PUSH EDX');
+  EmitInstr('PUSH 1');
+  EmitInstr('PUSH DWORD PTR [TEXTATTR]');
+  EmitInstr('PUSH DWORD PTR [HSTDOUT]');
+  EmitInstr('CALL FillConsoleOutputAttribute');
+  EmitInstr('INC DWORD PTR [EBP-4]');
+  EmitInstr('MOV EDX,DWORD PTR [WINDMAX]');
+  EmitInstr('AND EDX,0FFh');
+  EmitInstr('CMP DWORD PTR [EBP-4],EDX');
+  EmitInstr('JLE ' + TP_RT_PFX + 'CW_LP');
+  EmitInstr('MOV EDX,DWORD PTR [WINDMIN]');
+  EmitInstr('AND EDX,0FFh');
+  EmitInstr('MOV DWORD PTR [EBP-4],EDX');
+  EmitInstr('INC DWORD PTR [EBP-8]');
+  EmitLabel(TP_RT_PFX + 'CW_CK');
+  EmitInstr('MOV EDX,DWORD PTR [WINDMAX]');
+  EmitInstr('SHR EDX,8');
+  EmitInstr('AND EDX,0FFh');
+  EmitInstr('CMP DWORD PTR [EBP-8],EDX');
+  EmitInstr('JLE ' + TP_RT_PFX + 'CW_LP');
+  EmitInstr('MOV DWORD PTR [EBP-8],EDX');
+  EmitInstr('MOV EAX,DWORD PTR [WINDMIN]');
+  EmitInstr('MOV ECX,EAX');
+  EmitInstr('AND EAX,0FFh');
+  EmitInstr('SHR ECX,8');
+  EmitInstr('AND ECX,0FFh');
+  EmitInstr('INC ECX');
+  EmitInstr('SHL ECX,16');
+  EmitInstr('OR EAX,ECX');
+  EmitInstr('MOV DWORD PTR [EBP-24],EAX');
+  EmitInstr('MOV EAX,DWORD PTR [WINDMAX]');
+  EmitInstr('MOV ECX,EAX');
+  EmitInstr('AND EAX,0FFh');
+  EmitInstr('SHR ECX,8');
+  EmitInstr('AND ECX,0FFh');
+  EmitInstr('SHL ECX,16');
+  EmitInstr('OR EAX,ECX');
+  EmitInstr('MOV DWORD PTR [EBP-20],EAX');
+  EmitInstr('MOV EAX,DWORD PTR [TEXTATTR]');
+  EmitInstr('AND EAX,0FFh');
+  EmitInstr('SHL EAX,16');
+  EmitInstr('OR EAX,32');
+  EmitInstr('MOV DWORD PTR [EBP-28],EAX');
+  EmitInstr('MOV EAX,DWORD PTR [WINDMIN]');
+  EmitInstr('MOV ECX,EAX');
+  EmitInstr('AND EAX,0FFh');
+  EmitInstr('SHR ECX,8');
+  EmitInstr('AND ECX,0FFh');
+  EmitInstr('SHL ECX,16');
+  EmitInstr('OR EAX,ECX');
+  EmitInstr('LEA EDX,[EBP-28]');
+  EmitInstr('PUSH EDX');
+  EmitInstr('PUSH EAX');
+  EmitInstr('PUSH 0');
+  EmitInstr('LEA EDX,[EBP-24]');
+  EmitInstr('PUSH EDX');
+  EmitInstr('PUSH DWORD PTR [HSTDOUT]');
+  EmitInstr('CALL ScrollConsoleScreenBufferA');
+  EmitInstr('JMP ' + TP_RT_PFX + 'CW_LP');
+  EmitLabel(TP_RT_PFX + 'CW_DN');
+  EmitInstr('MOV EAX,DWORD PTR [EBP-8]');
+  EmitInstr('SHL EAX,16');
+  EmitInstr('OR EAX,DWORD PTR [EBP-4]');
+  EmitInstr('PUSH EAX');
+  EmitInstr('PUSH DWORD PTR [HSTDOUT]');
+  EmitInstr('CALL SetConsoleCursorPosition');
+  EmitInstr('MOV ESP,EBP');
+  EmitInstr('POP EBP');
   EmitInstr('RET');
 
   { ------ _TPRT_IOCHECK : erreur d execution si FILE_IOERR <> 0 (commutateur I+) ------ }
@@ -40145,6 +40700,62 @@ Begin
   EmitLabel(TP_RT_PFX + 'CLRSCR');
   EmitInstr('CALL ' + TP_RT_PFX + 'OFLUSH');
   EmitInstr('PUSHAD');
+  { fenetre de Crt plus petite que l'ecran : effacer ses lignes seules }
+  EmitInstr('CMP DWORD PTR [WINDMIN],0');
+  EmitInstr('JNE ' + TP_RT_PFX + 'CLS_W');
+  EmitInstr('CMP DWORD PTR [WINDMAX],184Fh');
+  EmitInstr('JE ' + TP_RT_PFX + 'CLS_F');
+  EmitLabel(TP_RT_PFX + 'CLS_W');
+  EmitInstr('MOV EBX,DWORD PTR [WINDMIN]');
+  EmitInstr('SHR EBX,8');
+  EmitInstr('AND EBX,0FFh');
+  EmitLabel(TP_RT_PFX + 'CLS_WL');
+  EmitInstr('MOV EDX,DWORD PTR [WINDMAX]');
+  EmitInstr('SHR EDX,8');
+  EmitInstr('AND EDX,0FFh');
+  EmitInstr('CMP EBX,EDX');
+  EmitInstr('JG ' + TP_RT_PFX + 'CLS_WD');
+  EmitInstr('MOV EAX,DWORD PTR [WINDMAX]');
+  EmitInstr('AND EAX,0FFh');
+  EmitInstr('MOV ECX,DWORD PTR [WINDMIN]');
+  EmitInstr('AND ECX,0FFh');
+  EmitInstr('SUB EAX,ECX');
+  EmitInstr('INC EAX');
+  EmitInstr('MOV EDX,EBX');
+  EmitInstr('SHL EDX,16');
+  EmitInstr('OR EDX,ECX');
+  EmitInstr('PUSH EDX');
+  EmitInstr('PUSH EAX');
+  EmitInstr('PUSH OFFSET CRT_NWRT');
+  EmitInstr('PUSH EDX');
+  EmitInstr('PUSH EAX');
+  EmitInstr('PUSH 32');
+  EmitInstr('PUSH DWORD PTR [HSTDOUT]');
+  EmitInstr('CALL FillConsoleOutputCharacterA');
+  EmitInstr('POP EAX');
+  EmitInstr('POP EDX');
+  EmitInstr('PUSH OFFSET CRT_NWRT');
+  EmitInstr('PUSH EDX');
+  EmitInstr('PUSH EAX');
+  EmitInstr('PUSH DWORD PTR [TEXTATTR]');
+  EmitInstr('PUSH DWORD PTR [HSTDOUT]');
+  EmitInstr('CALL FillConsoleOutputAttribute');
+  EmitInstr('INC EBX');
+  EmitInstr('JMP ' + TP_RT_PFX + 'CLS_WL');
+  EmitLabel(TP_RT_PFX + 'CLS_WD');
+  EmitInstr('MOV EAX,DWORD PTR [WINDMIN]');
+  EmitInstr('MOV ECX,EAX');
+  EmitInstr('AND EAX,0FFh');
+  EmitInstr('SHR ECX,8');
+  EmitInstr('AND ECX,0FFh');
+  EmitInstr('SHL ECX,16');
+  EmitInstr('OR EAX,ECX');
+  EmitInstr('PUSH EAX');
+  EmitInstr('PUSH DWORD PTR [HSTDOUT]');
+  EmitInstr('CALL SetConsoleCursorPosition');
+  EmitInstr('POPAD');
+  EmitInstr('RET');
+  EmitLabel(TP_RT_PFX + 'CLS_F');
   { Obtenir les informations du buffer console }
   EmitInstr('PUSH OFFSET CRT_CSBI');
   EmitInstr('PUSH DWORD PTR [HSTDOUT]');
@@ -40185,10 +40796,21 @@ Begin
   EmitInstr('PUSH OFFSET CRT_CSBI');
   EmitInstr('PUSH DWORD PTR [HSTDOUT]');
   EmitInstr('CALL GetConsoleScreenBufferInfo');
-  { Nombre de cellules a effacer = colonnes - cursor.X }
+  { Nombre de cellules a effacer = colonnes - cursor.X ; dans une fenetre
+    de Crt (Window), jusqu'a son bord droit seulement }
   EmitInstr('MOVZX EAX,WORD PTR [CRT_CSBI+0]');   { dwSize.X           }
+  EmitInstr('MOV EDX,DWORD PTR [WINDMAX]');
+  EmitInstr('AND EDX,0FFh');
+  EmitInstr('INC EDX');
+  EmitInstr('CMP EDX,EAX');
+  EmitInstr('JAE ' + TP_RT_PFX + 'CEOL_W');
+  EmitInstr('MOV EAX,EDX');
+  EmitLabel(TP_RT_PFX + 'CEOL_W');
   EmitInstr('MOVZX ECX,WORD PTR [CRT_CSBI+4]');   { dwCursorPosition.X }
   EmitInstr('SUB EAX,ECX');
+  EmitInstr('JG ' + TP_RT_PFX + 'CEOL_P');
+  EmitInstr('XOR EAX,EAX');
+  EmitLabel(TP_RT_PFX + 'CEOL_P');
   { Coordonnee du curseur actuel (packed COORD) }
   EmitInstr('MOVZX EDX,WORD PTR [CRT_CSBI+6]');   { dwCursorPosition.Y }
   EmitInstr('SHL EDX,16');
@@ -44287,16 +44909,23 @@ Begin
   EmitInstr('PUSH EDI');
   EmitInstr('MOV ESI,DWORD PTR [EBP+8]');   { S1 }
   EmitInstr('MOV EDI,DWORD PTR [EBP+12]');  { S2 }
-  { Longueur de S2 }
-  EmitInstr('PUSH EDI');
-  EmitInstr('CALL lstrlenA');
-  EmitInstr('MOV ECX,EAX');                  { ECX = len(S2) }
+  { Longueurs calculees sur place : lstrlenA ne garde pas ECX }
+  EmitInstr('XOR EBX,EBX');                  { EBX = len(S1) }
+  EmitLabel(TP_RT_PFX + 'SP_L1');
+  EmitInstr('CMP BYTE PTR [ESI+EBX],0');
+  EmitInstr('JE ' + TP_RT_PFX + 'SP_L1E');
+  EmitInstr('INC EBX');
+  EmitInstr('JMP ' + TP_RT_PFX + 'SP_L1');
+  EmitLabel(TP_RT_PFX + 'SP_L1E');
+  EmitInstr('XOR ECX,ECX');                  { ECX = len(S2) }
+  EmitLabel(TP_RT_PFX + 'SP_L2');
+  EmitInstr('CMP BYTE PTR [EDI+ECX],0');
+  EmitInstr('JE ' + TP_RT_PFX + 'SP_L2E');
+  EmitInstr('INC ECX');
+  EmitInstr('JMP ' + TP_RT_PFX + 'SP_L2');
+  EmitLabel(TP_RT_PFX + 'SP_L2E');
   EmitInstr('TEST ECX,ECX');
   EmitInstr('JZ ' + TP_RT_PFX + 'SP_NUL');
-  { Longueur de S1 }
-  EmitInstr('PUSH ESI');
-  EmitInstr('CALL lstrlenA');
-  EmitInstr('MOV EBX,EAX');                  { EBX = len(S1) }
   EmitInstr('SUB EBX,ECX');
   EmitInstr('JS ' + TP_RT_PFX + 'SP_NF');   { S2 plus long que S1 }
   EmitInstr('INC EBX');                      { nombre de positions a tester }
@@ -55417,7 +56046,7 @@ Begin
   IsKnownUnit := (Up = 'SYSTEM') Or (Up = 'CRT') Or (Up = 'DOS') Or
     (Up = 'GRAPH') Or (Up = 'GRAPH3') Or (Up = 'STRINGS') Or
     (Up = 'OVERLAY') Or (Up = 'PRINTER') Or (Up = 'WINDOS') Or
-    (Up = 'TURBO3') Or (Up = 'OBJECTS') Or
+    (Up = 'TURBO3') Or (Up = 'OBJECTS') Or (Up = 'SYSUTILS') Or
     (Up = 'MSGRUTIL') Or (Up = 'MSGRAPH') Or  { Quick Pascal units (TODO 29) }
     (Up = 'SANE') Or                           { Apple Pascal SANE unit       }
     ((Up = 'TRANSCEND') And Opts.ApplePascal And Not Opts.Sane);
@@ -67860,6 +68489,7 @@ End;
 
 Var
   D16EmbSel : LongInt;                      { source integre en cours de lecture }
+  SuSelLine : ^TLongArr;                    { lignes de SU_RT_LINES retenues (SuInjectPrelude) }
   D16UnitStart, D16UnitEnd : Array[0..D16_MAX_UNITS] Of LongInt;
   D16UnitCompiled : Array[0..D16_MAX_UNITS] Of Boolean;
 
@@ -67886,6 +68516,7 @@ Begin
     4 : D16MemLine := D16SrcStringsLine(N);
     5 : D16MemLine := D16SrcPrinterLine(N);
     6 : D16MemLine := D16SrcGraphLine(N);
+    7 : D16MemLine := SU_RT_LINES[SuSelLine^[N]];
   Else D16MemLine := '';
   End;
 End;
@@ -69025,6 +69656,140 @@ Begin
     If RangeSwitchPos^[I] >= P Then RangeSwitchPos^[I] := RangeSwitchPos^[I] + L;
 End;
 
+{ SysUtils et StringOfChar : chaque routine de SU_RT_LINES que le       }
+{ programme appelle sans la declarer (ni Function/Procedure NOM, ni     }
+{ NOM : ..., ni NOM = ...) est lue par le lexeur et ses jetons sont     }
+{ inseres apres Program nom; et la clause Uses, comme la couche LX.     }
+Procedure SuInjectPrelude;
+Var Start, Fin, P, L, I, J, K, Cnt, B, E : LongInt; SvH, HasSU, Want : Boolean;
+    Nm, Up : TString; Tmp : ^TArr_TokenPool; TB : ^TArr_TokVariantCase;
+    SvLine : LongInt; SvFName : TString;
+Begin
+  Start := TokenCount;
+  If Start < 3 Then Exit;
+  Up := StrUpperCase(TokenPool^[0]^.Val);
+  If (Up = 'UNIT') Or (Up = 'LIBRARY') Then Exit;
+  { Uses SysUtils ? (Program nom; facultatif, comme Free Pascal) }
+  HasSU := False;
+  I := 0;
+  If Up = 'PROGRAM' Then
+  Begin
+    While (I < Start) And Not ((TokenPool^[I]^.Kind = TK_PUNCT) And TokIsP(I, ';')) Do Inc(I);
+    Inc(I);
+  End;
+  If (I < Start) And (StrUpperCase(TokenPool^[I]^.Val) = 'USES') Then
+    While (I < Start) And Not ((TokenPool^[I]^.Kind = TK_PUNCT) And TokIsP(I, ';')) Do
+    Begin
+      If StrUpperCase(TokenPool^[I]^.Val) = 'SYSUTILS' Then HasSU := True;
+      Inc(I);
+    End;
+  { choisir les routines }
+  Cnt := 0;
+  GetMem(SuSelLine, (SU_RT_COUNT + 1) * SizeOf(LongInt));
+  B := 1;
+  While B <= SU_RT_COUNT Do
+  Begin
+    E := B + 1;
+    While (E <= SU_RT_COUNT) And (SU_RT_LINES[E][1] <> '#') Do Inc(E);
+    Nm := Copy(SU_RT_LINES[B], 2, Pos(' ', SU_RT_LINES[B]) - 2);
+    Want := HasSU Or (SU_RT_LINES[B][Length(SU_RT_LINES[B])] = '0');
+    If Want Then
+    Begin
+      Want := False;
+      For J := 0 To Start - 1 Do
+        If (TokenPool^[J]^.Kind = TK_IDENT) And (StrUpperCase(TokenPool^[J]^.Val) = Nm) Then
+        Begin
+          { declaree par le programme : routine, variable, constante, type }
+          If J > 0 Then
+          Begin
+            Up := StrUpperCase(TokenPool^[J - 1]^.Val);
+            If (Up = 'FUNCTION') Or (Up = 'PROCEDURE') Then Begin Want := False; Break End;
+          End;
+          If (J + 1 < Start) And (TokenPool^[J + 1]^.Kind = TK_PUNCT) And
+             (TokIsP(J + 1, ':') Or TokIsP(J + 1, '=') Or TokIsP(J + 1, ':=') Or TokIsP(J + 1, ',')) Then
+          Begin Want := False; Break End;
+          Want := True;
+        End;
+    End;
+    If Want Then
+      For K := B + 1 To E - 1 Do
+      Begin
+        SuSelLine^[Cnt] := K;
+        Inc(Cnt);
+      End;
+    B := E;
+  End;
+  If Cnt = 0 Then
+  Begin
+    FreeMem(SuSelLine, (SU_RT_COUNT + 1) * SizeOf(LongInt));
+    Exit;
+  End;
+  { lire les lignes retenues }
+  SvH := LexHPlus;
+  LexHPlus := False;
+  SvLine := LexLineNo;
+  SvFName := LexSrcFName;
+  LexClose;
+  D16EmbSel := 7;
+  LexMemActive := True; LexMemIdx := 0; LexMemCount := Cnt;
+  LexInit;
+  LexLineNo := 800000;
+  Repeat
+    LexNextToken;
+    If CurToken.Kind <> TK_EOF Then TokenPoolAdd(CurToken);
+  Until CurToken.Kind = TK_EOF;
+  LexMemActive := False;
+  LexHPlus := SvH;
+  LexLineNo := SvLine;
+  LexSrcFName := SvFName;
+  FreeMem(SuSelLine, (SU_RT_COUNT + 1) * SizeOf(LongInt));
+  Fin := TokenCount;
+  L := Fin - Start;
+  If L <= 0 Then Exit;
+  { point d insertion : apres Program nom [(...)] ; puis Uses ... ; }
+  P := 0;
+  If StrUpperCase(TokenPool^[0]^.Val) = 'PROGRAM' Then
+  Begin
+    While (P < Start) And Not ((TokenPool^[P]^.Kind = TK_PUNCT) And TokIsP(P, ';')) Do Inc(P);
+    Inc(P);
+  End;
+  If (P < Start) And (StrUpperCase(TokenPool^[P]^.Val) = 'USES') Then
+  Begin
+    While (P < Start) And Not ((TokenPool^[P]^.Kind = TK_PUNCT) And TokIsP(P, ';')) Do Inc(P);
+    Inc(P);
+  End;
+  If P > Start Then P := Start;
+  GetMem(Tmp, L * SizeOf(Pointer));
+  GetMem(TB, L * 3);
+  For I := 0 To L - 1 Do
+  Begin
+    Tmp^[I] := TokenPool^[Start + I];
+    TB^[I] := TokHPlus^[Start + I];
+    TB^[L + I] := TokIsTry^[Start + I];
+    TB^[2 * L + I] := TokVariantCase^[Start + I];
+  End;
+  For I := Start - 1 DownTo P Do
+  Begin
+    TokenPool^[I + L] := TokenPool^[I];
+    TokHPlus^[I + L] := TokHPlus^[I];
+    TokIsTry^[I + L] := TokIsTry^[I];
+    TokVariantCase^[I + L] := TokVariantCase^[I];
+  End;
+  For I := 0 To L - 1 Do
+  Begin
+    TokenPool^[P + I] := Tmp^[I];
+    TokHPlus^[P + I] := TB^[I];
+    TokIsTry^[P + I] := TB^[L + I];
+    TokVariantCase^[P + I] := TB^[2 * L + I];
+  End;
+  FreeMem(Tmp, L * SizeOf(Pointer));
+  FreeMem(TB, L * 3);
+  For I := 0 To IoSwitchCnt - 1 Do
+    If IoSwitchPos^[I] >= P Then IoSwitchPos^[I] := IoSwitchPos^[I] + L;
+  For I := 0 To RangeSwitchCnt - 1 Do
+    If RangeSwitchPos^[I] >= P Then RangeSwitchPos^[I] := RangeSwitchPos^[I] + L;
+End;
+
 { Avant l analyse : Library nom; -> Program nom; et retrait de la    }
 { clause exports a, b Name 'c', ...; (memorisee dans ExpNames)       }
 Procedure Os2PrepareLibrary;
@@ -69481,6 +70246,9 @@ Begin
   If IsLibrary And (StrUpperCase(ExtractExt(Opts.OutFile)) = '.EXE') And
      (Opts.DestTarget = DEST_OS2) Then
     Opts.OutFile := ReplaceExt(Opts.OutFile, '.dll');
+
+  { SysUtils (IntToStr, Trim...) et StringOfChar en Pascal }
+  SuInjectPrelude;
 
   { ^N en position d expression : caractere de controle }
   TokenPoolMergeCaretChars;

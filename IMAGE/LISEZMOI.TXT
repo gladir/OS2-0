@@ -6521,6 +6521,28 @@ passage : GetPixel, Arc, PieSlice, Sector, FloodFill et OutText de
 Graph ; GraphColorMode, GraphMode, HiRes et HiResColor de Graph3 ;
 _OutText, _SetTextPosition et _SetTextColor de MSGraph.
 
+OS2PC : Strings, Not 0, Window de Crt, SysUtils et Random (corrige)
+-------------------------------------------------------------------
+StrCat, StrPos, StrScan et les autres routines de l'unite Strings a
+deux ou trois parametres recoivent leurs parametres dans le bon ordre.
+P = Nil sur un PChar compare les pointeurs. H['B'] indice un tableau
+par un caractere. WriteLn(A = B) affiche TRUE ou FALSE. Not 0 vaut -1
+et une constante Debug = True est un Boolean.
+
+Window(X1, Y1, X2, Y2) de l'unite Crt limite maintenant ClrScr, ClrEol
+et l'ecriture a la fenetre : le texte revient a la ligne au bord droit
+et seule la fenetre defile.
+
+Avec Uses SysUtils, OS2PC fournit IntToStr, IntToHex, StrToInt,
+StrToIntDef, FloatToStr, StrToFloat, Trim, TrimLeft, TrimRight,
+UpperCase, LowerCase, CompareStr, CompareText, SameText, QuotedStr,
+FileExists, DeleteFile, ExtractFileName, ExtractFilePath,
+ExtractFileExt, ChangeFileExt, IncludeTrailingPathDelimiter et
+ExcludeTrailingPathDelimiter ; StringOfChar est disponible sans Uses.
+Seules les routines que le programme appelle sans les declarer
+lui-meme sont ajoutees. Random(N) va maintenant au-dela de 32767
+(Random(100000)) ; pour N jusqu'a 32768, la suite reste la meme.
+
 Cadre de Bloc (CADBLOC.EXE ; source APPS\CADBLOC.PAS)
 -----------------------------------------------------
 
