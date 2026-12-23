@@ -86,6 +86,12 @@
 Program Amiga;
 
 {$R-,S-,I-}
+{ Optimiseur d OS2PC : variables locales et parametres de 32 bits dans
+  ESI, EDI ou EBX, optimisations a lucarne (voir OS2PC.PAS, RvFlush) ;
+  les acces a la memoire du 68000 (MRB...MWL), l adressage (CalcEA,
+  LoadEA, StoreEA) et l unite arithmetique recoivent leurs parametres
+  en registres (Register) }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
 {$IFNDEF OS2PC}
 {$MODE TP}
 {$Q-}
@@ -1442,14 +1448,14 @@ Procedure CustWW(A, V : LongInt); Forward;
 Function CiaRead(A : LongInt) : LongInt; Forward;
 Procedure CiaWrite(A, V : LongInt); Forward;
 
-Function Sx8(V : LongInt) : LongInt;
+Function Sx8(V : LongInt) : LongInt; Register;
 Begin
   V := V And $FF;
   If V >= $80 Then V := V - $100;
   Sx8 := V;
 End;
 
-Function Sx16(V : LongInt) : LongInt;
+Function Sx16(V : LongInt) : LongInt; Register;
 Begin
   V := V And $FFFF;
   If V >= $8000 Then V := V - $10000;
@@ -1626,7 +1632,7 @@ End;
 
 { ---- acces du processeur ---- }
 
-Function SlowRB(A : LongInt) : LongInt;
+Function SlowRB(A : LongInt) : LongInt; Register;
 Var V : LongInt;
 Begin
   If A >= RomBase Then SlowRB := Rom^[A - RomBase]
@@ -1639,7 +1645,7 @@ Begin
   Else SlowRB := 0;
 End;
 
-Function MRB(A : LongInt) : LongInt;
+Function MRB(A : LongInt) : LongInt; Register;
 Begin
   A := A And $FFFFFF;
   Inc(Cyc, 4);
@@ -1647,7 +1653,7 @@ Begin
   Else MRB := SlowRB(A);
 End;
 
-Function MRW(A : LongInt) : LongInt;
+Function MRW(A : LongInt) : LongInt; Register;
 Begin
   A := A And $FFFFFF;
   Inc(Cyc, 4);
@@ -1666,7 +1672,7 @@ Begin
   Else MRW := (SlowRB(A) Shl 8) Or SlowRB(A + 1);
 End;
 
-Function MRL(A : LongInt) : LongInt;
+Function MRL(A : LongInt) : LongInt; Register;
 Var H : LongInt;
 Begin
   A := A And $FFFFFF;
@@ -1682,7 +1688,7 @@ Begin
   End;
 End;
 
-Procedure MWB(A, V : LongInt);
+Procedure MWB(A, V : LongInt); Register;
 Begin
   A := A And $FFFFFF;
   Inc(Cyc, 4);
@@ -1692,7 +1698,7 @@ Begin
   Else If (A >= $BFD000) And (A < $BFF000) Then CiaWrite(A, V And $FF);
 End;
 
-Procedure MWW(A, V : LongInt);
+Procedure MWW(A, V : LongInt); Register;
 Begin
   A := A And $FFFFFF;
   Inc(Cyc, 4);
@@ -1718,7 +1724,7 @@ Begin
   End;
 End;
 
-Procedure MWL(A, V : LongInt);
+Procedure MWL(A, V : LongInt); Register;
 Begin
   A := A And $FFFFFF;
   If (A < MemTop - 3) And ((A And 1) = 0) And (Fault = 0) Then
@@ -1737,13 +1743,13 @@ Begin
 End;
 
 { memoire Chip vue par les circuits (adresse paire, repliee sur la taille) }
-Function ChipW(A : LongInt) : LongInt;
+Function ChipW(A : LongInt) : LongInt; Register;
 Begin
   A := A And ChipMask And $FFFFFE;
   ChipW := (LongInt(Mem^[A]) Shl 8) Or Mem^[A + 1];
 End;
 
-Procedure ChipWW(A, V : LongInt);
+Procedure ChipWW(A, V : LongInt); Register;
 Begin
   A := A And ChipMask And $FFFFFE;
   Mem^[A] := (V Shr 8) And $FF;
@@ -1818,8 +1824,16 @@ Begin
 End;
 
 Function Fetch16 : LongInt;
+Var A : LongInt;
 Begin
-  Fetch16 := MRW(PC);
+  { chemin rapide : mot pair en memoire Chip ou Fast (sans appel de MRW) }
+  A := PC And $FFFFFF;
+  If (A < MemTop) And ((A And 1) = 0) Then
+  Begin
+    Inc(Cyc, 4);
+    Fetch16 := (LongInt(Mem^[A]) Shl 8) Or Mem^[A + 1];
+  End
+  Else Fetch16 := MRW(PC);
   PC := PC + 2;
 End;
 
@@ -1968,7 +1982,7 @@ Begin
   IndexEA := A;
 End;
 
-Procedure CalcEA(M, Rg, Sz : LongInt);
+Procedure CalcEA(M, Rg, Sz : LongInt); Register;
 Var B : LongInt;
 Begin
   Case M Of
@@ -2003,7 +2017,7 @@ Begin
   End;
 End;
 
-Function LoadEA(Sz : LongInt) : LongInt;
+Function LoadEA(Sz : LongInt) : LongInt; Register;
 Begin
   Case EaK Of
     0 : If Sz = 4 Then LoadEA := R[EaA] Else LoadEA := R[EaA] And MskTab[Sz];
@@ -2014,7 +2028,7 @@ Begin
   End;
 End;
 
-Procedure StoreEA(Sz, V : LongInt);
+Procedure StoreEA(Sz, V : LongInt); Register;
 Begin
   Case EaK Of
     0 : If Sz = 4 Then R[EaA] := V
@@ -2025,13 +2039,13 @@ Begin
   End;
 End;
 
-Function ReadEA(M, Rg, Sz : LongInt) : LongInt;
+Function ReadEA(M, Rg, Sz : LongInt) : LongInt; Register;
 Begin
   CalcEA(M, Rg, Sz);
   ReadEA := LoadEA(Sz);
 End;
 
-Procedure SetDn(N, Sz, V : LongInt);
+Procedure SetDn(N, Sz, V : LongInt); Register;
 Begin
   If Sz = 4 Then R[N] := V
   Else If Sz = 2 Then R[N] := (R[N] And LongInt($FFFF0000)) Or (V And $FFFF)
@@ -2040,7 +2054,7 @@ End;
 
 { ---- unite arithmetique ---- }
 
-Procedure FlagsLogic(V, Sz : LongInt);
+Procedure FlagsLogic(V, Sz : LongInt); Register;
 Var T : LongInt;
 Begin
   T := V Shl ShTab[Sz];
@@ -2049,7 +2063,7 @@ Begin
   FV := 0; FC := 0;
 End;
 
-Function DoAdd(S, D, Sz : LongInt) : LongInt;
+Function DoAdd(S, D, Sz : LongInt) : LongInt; Register;
 Var Sh, A, B, X : LongInt;
 Begin
   Sh := ShTab[Sz];
@@ -2062,7 +2076,7 @@ Begin
   DoAdd := X Shr Sh;
 End;
 
-Function DoSub(S, D, Sz : LongInt) : LongInt;       { D - S }
+Function DoSub(S, D, Sz : LongInt) : LongInt; Register;   { D - S }
 Var Sh, A, B, X : LongInt;
 Begin
   Sh := ShTab[Sz];
@@ -2075,7 +2089,7 @@ Begin
   DoSub := X Shr Sh;
 End;
 
-Procedure DoCmp(S, D, Sz : LongInt);
+Procedure DoCmp(S, D, Sz : LongInt); Register;
 Var Sh, A, B, X : LongInt;
 Begin
   Sh := ShTab[Sz];
@@ -3560,8 +3574,7 @@ Var P : TOpProc; Tr : LongInt;
 Begin
   Tr := SrT;
   OpPC := PC;
-  Op := MRW(PC);
-  PC := PC + 2;
+  Op := Fetch16;
   If Fault = 0 Then
   Begin
     P := OpTab^[Op];
@@ -28871,7 +28884,7 @@ Var
   FpsT, FpsN, FpsVal : LongInt;
   { /TEST }
   TestCmd : String;
-  TestSt, TestT, TestShell : LongInt;
+  TestSt, TestT, TestShell, TestMs : LongInt;
 
 Function PZ(S : String) : LongInt;
 Begin
@@ -29322,9 +29335,11 @@ Begin
     0 : If (WbScr <> 0) And (EmuFrames > 100) Then
         Begin
           ComOut('AMIGA /TEST : Workbench ouvert (trame ' + IStr(EmuFrames) + ')');
-          If TestCmd = '' Then Begin TestSt := 3; Exit; End;
+          { sans commande : mesure de la vitesse de l'emulation (500
+            trames sans fenetre ni attente) puis fin }
+          If TestCmd = '' Then Begin TestSt := 4; TestT := EmuFrames; TestMs := NowMs; Exit; End;
           TestShell := ShellOpen(SM_BACK, '', TestCmd + ' >RAM:T/Test.out', '');
-          TestSt := 1; TestT := EmuFrames;
+          TestSt := 1; TestT := EmuFrames; TestMs := NowMs;
         End;
     1 : If (TestShell <= 0) Or Not Ap[TestShell].Used Or (Ap[TestShell].Kind <> AK_SHELL) Or (EmuFrames - TestT > 3000) Then
         Begin
@@ -29342,10 +29357,16 @@ Begin
             If S <> '' Then ComOut(S);
             BigFree(B, Len + 16);
           End;
-          ComOut('AMIGA /TEST : fin, trames ' + IStr(EmuFrames));
+          ComOut('AMIGA /TEST : fin, trames ' + IStr(EmuFrames) + ' (commande : ' + IStr(EmuFrames - TestT) + ' trames en ' + IStr(NowMs - TestMs) + ' ms)');
           TestSt := 2; TestT := EmuFrames;
         End;
     2 : If EmuFrames - TestT > 50 Then Begin TestSt := 3; EmuQuit := True; AbortAll := True; End;
+    4 : If EmuFrames - TestT >= 500 Then
+        Begin
+          TestMs := MaxL(1, NowMs - TestMs);
+          ComOut('AMIGA /TEST : 500 trames en ' + IStr(TestMs) + ' ms (' + IStr(500000 Div TestMs) + ' trames/s)');
+          TestSt := 3; EmuQuit := True; AbortAll := True;
+        End;
   End;
 End;
 

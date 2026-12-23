@@ -378,6 +378,18 @@ Résultats :
 
 <b>Nouveau</b> : la directive est aussi active dans le Gestionnaire des tâches (TASKMGR.PAS), l'Explorateur (EXPLORER.PAS), la Caméra (WEBCAM.PAS et CAMERA.DLL) et le Téléviseur (TV.PAS), avec <code>Register</code> sur leurs petites routines d'accès à la mémoire ; le code de ces modules rétrécit de 8 à 13 %.
 
+<b>Nouveau (optimisations à lucarne supplémentaires, émulateurs Amiga et Atari ST)</b> : la directive est active dans l'émulateur Amiga (APPS/AMIGA.PAS) et l'émulateur Atari ST (APPS/ATARIST.PAS), dont les routines appelées à chaque instruction du 68000 sont déclarées <code>Register</code>. <code>RvPeephole</code> a reçu de nouvelles règles, appliquées seulement quand le registre ou les indicateurs qu'elles suppriment ne servent plus ensuite (<code>RvDeadAfter</code>) :
+
+<ul>
+	<li><b>Opérande direct</b> : <code>MOV EBX,X</code> puis <code>ADD|SUB|AND|OR|XOR|CMP EAX,EBX</code> devient <code>op EAX,X</code> quand X est une constante ou une variable en mémoire ; un décalage par une constante (<code>MOV EBX,n</code>, <code>MOV ECX,EBX</code>, <code>SHL EAX,CL</code>) devient <code>SHL EAX,n</code>.</li>
+	<li><b>Opérande gauche simple</b> : <code>MOV EAX,X</code>, <code>PUSH EAX</code>, <code>MOV EAX,Y</code>, <code>POP EBX</code>, <code>op EAX,EBX</code> devient <code>MOV EAX,Y</code>, <code>op EAX,X</code>.</li>
+	<li><b>Inc / Dec</b> : la suite <code>LEA</code>/<code>PUSH</code>/<code>POP</code>/accès par EBX d'un <code>Inc(V, X)</code> devient une lecture, une addition et une écriture directes de V.</li>
+	<li><b>Affectation</b> : <code>LEA EAX,[V]</code>, <code>PUSH EAX</code>, calcul de la valeur (au plus 40 instructions, sans saut, sans toucher à ESP, appels seulement vers des routines du programme), <code>POP EBX</code>, <code>MOV [EBX],EAX</code> devient le calcul suivi de <code>MOV [V],EAX</code>.</li>
+	<li>Les indicateurs sont morts à un <code>RET</code> ; à un appel, EBX est mort pour un appel indirect (<code>CALL EAX</code>) et EAX pour l'appel d'une procédure du programme qui n'est ni <code>Register</code> ni imbriquée.</li>
+</ul>
+
+Résultats, mesurés dans OS2-Zero sous QEMU en mode déterministe (<code>-icount shift=1</code> : le temps de l'invité ne dépend plus de la charge de l'ordinateur hôte) : un programme 68000 de 3 000 000 de tours de boucle dans l'émulateur Amiga passe de <b>24 290 à 15 140 ms (−38 %)</b>, le Workbench au repos de <b>135 à 200 trames par seconde</b> ; AMIGA.EXE passe de 1 270 272 à 1 059 840 octets, ATARIST.EXE de 1 222 144 à 1 032 192 octets. Exactitude : le programme d'essai arithmétique (décalages, divisions, comparaisons, Inc/Dec, octets et mots) et un second programme (objets et méthodes virtuelles, procédures imbriquées, variables procédurales, enregistrements, tableaux de Word et de Byte) donnent dans OS2-Zero la même sortie compilés avec et sans optimisation, et la même que Free Pascal ; <code>ATARIST /TEST</code> donne le même résultat qu'avant ; recompilés avec le nouvel OS2PC, PMWIN.DLL, PMGPI.DLL, PMSHELL.EXE, l'Explorateur et le Gestionnaire des tâches fonctionnent, <code>TV /TEST</code> se termine normalement et <code>ANYMP4 /TEST</code> donne ses 49 essais OK. Un programme sans directive est toujours compilé octet pour octet comme avant (vérifié sur CALC.EXE et AUTRACAD.EXE).
+
 La directive est décrite dans la référence du langage (PASCAL.INF, menu Aide de Pascal Developer) : sections <b>$OPTIMIZATION</b> et <b>Register</b>.
 
 ## OS2PC : champ d'un With qui porte le nom d'une routine prédéfinie, Line (corrigé)

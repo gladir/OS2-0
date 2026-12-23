@@ -6465,6 +6465,13 @@ Nouveau : ATARIST /? (aussi /H et -h) affiche la syntaxe et les
 parametres (/FS, /VGA, disque .ST ou .MSA, programme .PRG/.APP/.TOS/
 .TTP, /COMPILE source destination, /TEST).
 
+Nouveau (optimiseur d'OS2PC) : ATARIST.PAS est compile avec
+{$OPTIMIZATION REGVAR,PEEPHOLE} ; les routines appelees a chaque
+instruction du 68000 (memoire, adressage, unite arithmetique) recoivent
+leurs parametres en registres (Register) et la lecture des instructions
+lit directement la RAM. ATARIST.EXE passe de 1 222 144 a 1 032 192
+octets ; ATARIST /TEST donne le meme resultat qu'avant.
+
 Amiga (AMIGA.EXE)
 -----------------
 Emulateur de l'Amiga, dossier Systeme OS2-Zero : objets "Fenetre Amiga"
@@ -6505,6 +6512,15 @@ enfoncee (relachement perdu dans le noyau, comme pour l'Atari ST).
 Nouveau : AMIGA /? (aussi /H et -h) affiche la syntaxe et les
 parametres (/FS, /VGA, disque .ADF, programme .HNK, /ASM source
 destination, /TEST) et les facons de quitter.
+
+Nouveau (emulation plus rapide) : AMIGA.PAS est compile avec
+{$OPTIMIZATION REGVAR,PEEPHOLE} ; les routines appelees a chaque
+instruction du 68000 recoivent leurs parametres en registres (Register),
+la lecture des instructions lit directement la memoire Chip ou Fast, et
+OS2PC a de nouvelles optimisations a lucarne. Mesure dans QEMU en mode
+deterministe : un programme 68000 de 3 000 000 de tours passe de
+24 290 a 15 140 ms (-38 %), le Workbench au repos de 135 a 200 trames
+par seconde. AMIGA /TEST affiche la duree sur COM1.
 
 OS-9 Level I (OS9.EXE)
 ----------------------

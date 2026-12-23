@@ -38534,7 +38534,8 @@ Begin
       RvDeadAfter := True;
       Exit;
     End;
-    { indicateurs }
+    { indicateurs (jamais vivants au retour d une procedure) }
+    If (Not FlgDone) And (Copy(M, 1, 3) = 'RET') Then FlgDone := True;
     If Not FlgDone Then
     Begin
       If ((Copy(M, 1, 1) = 'J') And (M <> 'JMP')) Or (Copy(M, 1, 3) = 'SET') Or
@@ -38552,6 +38553,15 @@ Begin
           EBX n y sont pas lus et en sortent changes }
         If (R = 'EBX') And (Copy(O1, 1, 5) = '_TPF_') And
            (Copy(O1, Length(O1) - 1, 2) <> '_R') And (RvFindProc(O1) >= 0) Then RegDone := True
+        { appel indirect (variable procedurale, methode virtuelle) :
+          parametres sur la pile }
+        Else If (R = 'EBX') And (O1 = 'EAX') Then RegDone := True
+        { EAX : ni parametre Register (entree _R), ni lien statique d une
+          procedure imbriquee }
+        Else If (R = 'EAX') And (Copy(O1, 1, 5) = '_TPF_') And
+           (Copy(O1, Length(O1) - 1, 2) <> '_R') And (RvFindProc(O1) >= 0) And
+           (ProcTab^[RvFindProc(O1)]^.ParentIdx < 0) And (Not ProcReg^[RvFindProc(O1)]) Then
+          RegDone := True
         Else Exit;
       End
       Else If (Copy(M, 1, 1) = 'J') Or (Copy(M, 1, 3) = 'RET') Or (Copy(M, 1, 4) = 'LOOP') Or
@@ -38725,6 +38735,24 @@ Begin
 End;
 
 { ---- 2. Lucarne ---- }
+{ operande immediat entier (decimal, signe permis) }
+Function RvIsImm(Const S : TString) : Boolean;
+Var K : LongInt;
+Begin
+  RvIsImm := False;
+  If (S = '') Or (Length(S) > 11) Then Exit;
+  For K := 1 To Length(S) Do
+    If Not ((S[K] >= '0') And (S[K] <= '9')) And Not ((K = 1) And (S[K] = '-') And (Length(S) > 1)) Then Exit;
+  RvIsImm := True;
+End;
+
+{ operande simple : constante ou DWORD PTR [...] sans EAX, EBX ni ESP }
+Function RvSimpleOp(Const S : TString) : Boolean;
+Begin
+  RvSimpleOp := RvIsImm(S) Or ((Copy(S, 1, 11) = 'DWORD PTR [') And (Pos('EAX', S) = 0) And
+                (Pos('EBX', S) = 0) And (Pos('ESP', S) = 0));
+End;
+
 Procedure RvPeephole;
 Var I, J, K, L, NOp, NOp2, NOp3, LMin, LMax, LN, A : LongInt;
     S, S2, S3, M, M2, M3, O1, O2, O3, P1, P2, P3, Q1, Q2, Q3, L1, L2, L3, Inv : TString;
@@ -38792,6 +38820,214 @@ Begin
         Continue;   { I reste : d autres relectures peuvent suivre }
       End;
     End;
+    Inc(I);
+  End;
+
+  { c. constantes et variables passees par EBX (registre de travail) :
+       MOV EBX,X / op EAX,EBX -> op EAX,X  (op : ADD SUB AND OR XOR CMP)
+       MOV EBX,n / MOV ECX,EBX / SHL EAX,CL -> MOV ECX,n / SHL EAX,n
+     X : constante ou DWORD PTR [...] sans EBX ni ESP ; EBX mort apres }
+  I := 0;
+  While I < RvCnt Do
+  Begin
+    If RvKind^[I] <> RVK_INSTR Then Begin Inc(I); Continue; End;
+    S := RvGet(I);
+    If Copy(S, 1, 8) <> 'MOV EBX,' Then Begin Inc(I); Continue; End;
+    O1 := Copy(S, 9, 255);
+    J := RvNx(I);
+    If Not RvIsIns(J) Then Begin Inc(I); Continue; End;
+    S2 := RvGet(J);
+    RvSplit(S2, M2, NOp2, P1, P2, P3);
+    Ok := RvIsImm(O1) Or ((Copy(O1, 1, 11) = 'DWORD PTR [') And (Pos('EBX', O1) = 0) And
+          (Pos('ESP', O1) = 0));
+    If Ok And (NOp2 = 2) And (P1 = 'EAX') And (P2 = 'EBX') And
+       ((M2 = 'ADD') Or (M2 = 'SUB') Or (M2 = 'AND') Or (M2 = 'OR') Or (M2 = 'XOR') Or
+        (M2 = 'CMP')) And RvDeadAfter(J, 'EBX', False, 60) Then
+    Begin
+      RvSet(J, M2 + ' EAX,' + O1);
+      RvDel(I);
+      I := J + 1;
+      Continue;
+    End;
+    If RvIsImm(O1) And (S2 = 'MOV ECX,EBX') Then
+    Begin
+      K := RvNx(J);
+      If RvIsIns(K) Then
+      Begin
+        S3 := RvGet(K);
+        RvSplit(S3, M3, NOp3, Q1, Q2, Q3);
+        If ((M3 = 'SHL') Or (M3 = 'SHR') Or (M3 = 'SAR') Or (M3 = 'SAL')) And (NOp3 = 2) And
+           (Q1 = 'EAX') And (Q2 = 'CL') And RvDeadAfter(K, 'EBX', False, 60) Then
+        Begin
+          RvSet(J, 'MOV ECX,' + O1);
+          RvSet(K, M3 + ' EAX,' + O1);
+          RvDel(I);
+          I := K + 1;
+          Continue;
+        End;
+      End;
+    End;
+    Inc(I);
+  End;
+
+  { d. operation binaire sur deux operandes simples :
+       MOV EAX,X / PUSH EAX / MOV EAX,Y / POP EBX / op EAX,EBX
+         -> MOV EAX,Y / op EAX,X
+     e. Inc/Dec d une variable : LEA EAX,[V] / PUSH EAX / MOV EAX,X /
+        MOV ECX,EAX / POP EBX / MOV EAX,DWORD PTR [EBX] / op EAX,ECX /
+        MOV DWORD PTR [EBX],EAX
+         -> MOV ECX,X / MOV EAX,DWORD PTR [V] / op EAX,ECX /
+            MOV DWORD PTR [V],EAX
+     (X, Y : constante ou DWORD PTR [...] sans EAX, EBX ni ESP ; EBX mort
+      apres) }
+  I := 0;
+  While I < RvCnt Do
+  Begin
+    If RvKind^[I] <> RVK_INSTR Then Begin Inc(I); Continue; End;
+    S := RvGet(I);
+    If (Copy(S, 1, 8) <> 'MOV EAX,') And (Copy(S, 1, 9) <> 'LEA EAX,[') Then Begin Inc(I); Continue; End;
+    Ok := True;
+    Idx[0] := I;
+    For K := 1 To 7 Do
+    Begin
+      Idx[K] := RvNx(Idx[K - 1]);
+      If Not RvIsIns(Idx[K]) Then
+      Begin
+        Ok := K > 4;
+        Break;
+      End;
+    End;
+    If (Not Ok) Or (RvGet(Idx[1]) <> 'PUSH EAX') Then Begin Inc(I); Continue; End;
+    S2 := RvGet(Idx[2]);
+    If Copy(S, 1, 8) = 'MOV EAX,' Then
+    Begin
+      O1 := Copy(S, 9, 255);
+      O2 := Copy(S2, 9, 255);
+      S3 := RvGet(Idx[4]);
+      RvSplit(S3, M3, NOp3, Q1, Q2, Q3);
+      If (Copy(S2, 1, 8) = 'MOV EAX,') And RvSimpleOp(O1) And RvSimpleOp(O2) And
+         (RvGet(Idx[3]) = 'POP EBX') And (NOp3 = 2) And (Q1 = 'EAX') And (Q2 = 'EBX') And
+         ((M3 = 'ADD') Or (M3 = 'SUB') Or (M3 = 'AND') Or (M3 = 'OR') Or (M3 = 'XOR') Or
+          (M3 = 'CMP')) And RvDeadAfter(Idx[4], 'EBX', False, 60) Then
+      Begin
+        RvSet(Idx[4], M3 + ' EAX,' + O1);
+        RvDel(Idx[0]);
+        RvDel(Idx[1]);
+        RvDel(Idx[3]);
+        I := Idx[4] + 1;
+        Continue;
+      End;
+    End
+    Else
+    Begin
+      O1 := Copy(S, 9, 255);   { [V] }
+      O2 := Copy(S2, 9, 255);
+      S3 := RvGet(Idx[6]);
+      RvSplit(S3, M3, NOp3, Q1, Q2, Q3);
+      If (Pos('EAX', O1) = 0) And (Pos('EBX', O1) = 0) And (Pos('ESP', O1) = 0) And
+         (Copy(S2, 1, 8) = 'MOV EAX,') And RvSimpleOp(O2) And
+         (RvGet(Idx[3]) = 'MOV ECX,EAX') And (RvGet(Idx[4]) = 'POP EBX') And
+         (RvGet(Idx[5]) = 'MOV EAX,DWORD PTR [EBX]') And
+         ((M3 = 'ADD') Or (M3 = 'SUB')) And (NOp3 = 2) And (Q1 = 'EAX') And (Q2 = 'ECX') And
+         (RvGet(Idx[7]) = 'MOV DWORD PTR [EBX],EAX') And RvDeadAfter(Idx[7], 'EBX', False, 60) Then
+      Begin
+        RvSet(Idx[0], 'MOV ECX,' + O2);
+        RvSet(Idx[1], 'MOV EAX,DWORD PTR ' + O1);
+        RvSet(Idx[7], 'MOV DWORD PTR ' + O1 + ',EAX');
+        RvDel(Idx[2]);
+        RvDel(Idx[3]);
+        RvDel(Idx[4]);
+        RvDel(Idx[5]);
+        I := Idx[7] + 1;
+        Continue;
+      End;
+    End;
+    Inc(I);
+  End;
+
+  { f. affectation dont l adresse passe par la pile :
+       LEA EAX,[V] / PUSH EAX / (calcul de EAX, pile equilibree, sans
+       ESP ni EBP modifies) / POP EBX / MOV x PTR [EBX],r
+         -> (calcul) / MOV x PTR [V],r      (EBX mort apres) }
+  I := 0;
+  While I < RvCnt Do
+  Begin
+    If RvKind^[I] <> RVK_INSTR Then Begin Inc(I); Continue; End;
+    S := RvGet(I);
+    If Copy(S, 1, 9) <> 'LEA EAX,[' Then Begin Inc(I); Continue; End;
+    O1 := Copy(S, 9, 255);
+    J := RvNx(I);
+    If (Not RvIsIns(J)) Or (RvGet(J) <> 'PUSH EAX') Or (Pos('EAX', O1) > 0) Or
+       (Pos('EBX', O1) > 0) Or (Pos('ESP', O1) > 0) Then Begin Inc(I); Continue; End;
+    { suite d instructions jusqu au POP EBX de meme niveau }
+    A := 0;
+    K := RvNx(J);
+    Ok := False;
+    LN := 0;
+    While (K < RvCnt) And (LN < 40) Do
+    Begin
+      Inc(LN);
+      If RvKind^[K] <> RVK_INSTR Then Break;
+      S2 := RvGet(K);
+      RvSplit(S2, M2, NOp2, P1, P2, P3);
+      If (Copy(M2, 1, 1) = 'J') Or (Copy(M2, 1, 3) = 'RET') Or (Copy(M2, 1, 4) = 'LOOP') Or
+         (Copy(M2, 1, 3) = 'INT') Or (Copy(M2, 1, 4) = 'PUSH') And (M2 <> 'PUSH') Or
+         (Copy(M2, 1, 3) = 'POP') And (M2 <> 'POP') Or (M2 = 'LEAVE') Or (M2 = 'ENTER') Then Break;
+      If (M2 = 'CALL') And Not ((Copy(P1, 1, 5) = '_TPF_') And (RvFindProc(P1) >= 0)) Then Break;
+      If M2 = 'PUSH' Then Inc(A)
+      Else If M2 = 'POP' Then
+      Begin
+        If A = 0 Then
+        Begin
+          Ok := (S2 = 'POP EBX');
+          Break;
+        End;
+        Dec(A);
+      End
+      Else If (Pos('ESP', S2) > 0) Or ((NOp2 >= 1) And ((P1 = 'EBP') Or (P1 = 'BP'))) Then Break;
+      K := RvNx(K);
+    End;
+    If Ok Then
+    Begin
+      L := RvNx(K);
+      Ok := RvIsIns(L);
+      If Ok Then
+      Begin
+        S3 := RvGet(L);
+        RvSplit(S3, M3, NOp3, Q1, Q2, Q3);
+        Ok := (M3 = 'MOV') And (NOp3 = 2) And (Pos('[EBX]', Q1) > 0) And
+              ((Q2 = 'EAX') Or (Q2 = 'AX') Or (Q2 = 'AL') Or RvIsImm(Q2)) And
+              RvDeadAfter(L, 'EBX', False, 60);
+      End;
+      If Ok Then
+      Begin
+        A := Pos('[EBX]', S3);
+        RvSet(L, Copy(S3, 1, A - 1) + O1 + Copy(S3, A + 5, 255));
+        RvDel(I);
+        RvDel(J);
+        RvDel(K);
+        I := L + 1;
+        Continue;
+      End;
+    End;
+    Inc(I);
+  End;
+
+  { relecture de ce qui vient d etre ecrit (motifs d, e, f) :
+    MOV DWORD PTR [V],EAX / MOV EAX,DWORD PTR [V] -> MOV DWORD PTR [V],EAX }
+  I := 0;
+  While I < RvCnt Do
+  Begin
+    If RvKind^[I] <> RVK_INSTR Then Begin Inc(I); Continue; End;
+    S := RvGet(I);
+    J := RvNx(I);
+    If (Copy(S, 1, 15) = 'MOV DWORD PTR [') And (Copy(S, Length(S) - 3, 4) = ',EAX') And
+       RvIsIns(J) Then
+      If RvGet(J) = 'MOV EAX,' + Copy(S, 5, Length(S) - 8) Then
+      Begin
+        RvDel(J);
+        Continue;
+      End;
     Inc(I);
   End;
 

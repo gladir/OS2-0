@@ -1000,6 +1000,8 @@ Essayé dans OS2-Zero (QEMU) : Atari ST plein écran ouvert depuis le dossier Sy
 
 <img width="640" height="480" alt="ATARIST /? dans une Fenêtre OS/2 : syntaxe et paramètres de l'émulateur Atari ST" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_AIDE.png" />
 
+**Nouveau (optimiseur d'OS2PC)** : ATARIST.PAS est compilé avec <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> (voir [Construction](Construction#os2pc--optimiseur-optimization-regvar-et-directive-register-nouveau)) : les variables de 32 bits les plus employées des boucles vont dans ESI, EDI et EBX, et les routines appelées à chaque instruction du 68000 (accès à la mémoire <code>MRB</code>...<code>MWL</code>, adressage <code>CalcEA</code>/<code>LoadEA</code>/<code>StoreEA</code>, unité arithmétique <code>DoAdd</code>, <code>DoSub</code>, <code>DoCmp</code>, <code>DoAddX</code>, <code>DoSubX</code>...) sont déclarées <code>Register</code> (paramètres dans EAX, EDX, ECX). La lecture des instructions (<code>Fetch16</code>) lit directement un mot pair de la RAM, sans passer par <code>MRW</code>. Le programme passe de 1 222 144 à 1 032 192 octets (−16 %). Essayé dans OS2-Zero (QEMU) : <code>ATARIST /TEST</code> donne le même résultat qu'avant (<code>C:\DEMOTOS.TOS -> code 0, trames 253</code>) et le bureau GEM s'ouvre en fenêtre.
+
 ## Amiga (APPS/AMIGA.PAS)
 
 <img width="640" height="480" alt="OS2-Zero : Fenêtre Amiga, Workbench ouvert (tiroirs Prefs, Utilities, Tools, System, Demos)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_WORKBENCH.png" />
@@ -1054,6 +1056,19 @@ Essayé dans OS2-Zero (QEMU) : l'Explorateur ouvert dans <code>C:\AMIGA</code>, 
 **Nouveau (aide /?)** : <code>AMIGA /?</code> (aussi <code>/H</code>, <code>-h</code>, <code>-?</code>, <code>/HELP</code>, <code>--help</code>) affiche la syntaxe et les paramètres : <code>/FS</code>, <code>/VGA</code>, l'image de disquette <code>.ADF</code> (DF0:), un programme <code>.HNK</code> (copié au besoin dans <code>C:\AMIGA</code>, le disque DH0:), <code>/ASM source destination</code> (assembleur 68000) et <code>/TEST</code>, ainsi que les trois façons de quitter. Avant, <code>/?</code> était ignoré et l'émulateur démarrait. Essayé dans une Fenêtre OS/2 (QEMU), avec <code>AMIGA -h</code> :
 
 <img width="640" height="480" alt="AMIGA -h dans une Fenêtre OS/2 : syntaxe et paramètres de l'émulateur Amiga" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_AIDE.png" />
+
+**Nouveau (optimiseur d'OS2PC, émulation plus rapide)** : l'émulateur Amiga était très lent. AMIGA.PAS est maintenant compilé avec <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> (voir [Construction](Construction#os2pc--optimiseur-optimization-regvar-et-directive-register-nouveau)) : les variables de 32 bits les plus employées des boucles vont dans ESI, EDI et EBX ; les routines appelées à chaque instruction du 68000 (accès à la mémoire <code>MRB</code>...<code>MWL</code>, registres des puces <code>ChipW</code>, adressage <code>CalcEA</code>/<code>LoadEA</code>/<code>StoreEA</code>, unité arithmétique <code>DoAdd</code>, <code>DoSub</code>, <code>DoCmp</code>...) sont déclarées <code>Register</code> ; la lecture des instructions (<code>Fetch16</code>) lit directement un mot pair de la mémoire Chip ou Fast, sans appeler <code>MRW</code>. OS2PC a aussi reçu de nouvelles optimisations à lucarne (constantes et variables lues directement par l'opération, affectations sans <code>LEA</code>/<code>PUSH</code>/<code>POP</code>, <code>Inc</code>/<code>Dec</code> plus courts). Le programme passe de 1 270 272 à 1 059 840 octets (−17 %).
+
+Mesuré dans OS2-Zero (QEMU en mode déterministe <code>-icount shift=1</code>, pour que la mesure ne dépende pas de la charge de l'ordinateur hôte) :
+
+<ul>
+<li>un programme 68000 de 3 000 000 de tours de boucle (845 trames) : <b>24 290 → 15 140 ms (−38 %, 1,6 fois plus rapide)</b> ;</li>
+<li>le Workbench au repos (500 trames, <code>AMIGA /TEST</code>) : <b>135 → 200 trames par seconde (+48 %)</b>.</li>
+</ul>
+
+<code>AMIGA /TEST</code> affiche maintenant la durée sur COM1 (<code>AMIGA /TEST : 500 trames en N ms (X trames/s)</code>, et pour une commande lancée par <code>/TEST</code>, le nombre de trames et les millisecondes qu'elle a prises). La Fenêtre Amiga, réglée à la vitesse Maximale (Machine → Vitesse), affiche environ 250 images par seconde au Workbench :
+
+<img width="640" height="480" alt="Fenêtre Amiga à la vitesse Maximale : 256 images par seconde au Workbench avec l'émulateur optimisé" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_RAPIDE.png" />
 
 ## OS-9 Level I (APPS/OS9.PAS)
 
