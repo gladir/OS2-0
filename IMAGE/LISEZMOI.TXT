@@ -774,7 +774,7 @@ la ligne). PROMPT seul revient a l'invite d'origine [$P].
 
 QBASIC
 ------
-QBASIC [/B] [/EDITOR] [/G] [/H] [/MBF] [/NOHI] [[/RUN]fichier] (dossier
+QBASIC [/B] [/EDITOR] [/G] [/H] [/MBF] [/NOHI] [/PM] [[/RUN]fichier] (dossier
 Developer Kit, objet Zero QBasic) ouvre Zero QBasic, environnement
 compatible avec QBasic : editeur plein ecran sans
 numeros de ligne (F1 aide, F2 liste des SUB, F5 executer, F8 pas a pas,
@@ -793,6 +793,13 @@ cochee au depart) : mots-clefs en blanc, chaines en jaune, nombres en
 magenta, commentaires (' et REM) en vert, numeros de ligne et etiquettes
 en cyan ; la selection, un point d'arret et la prochaine instruction
 gardent leur couleur ; /B (noir et blanc) n'a pas de couleurs.
+Nouveau (plein ecran) : tape a l'invite d'une session OS/2 plein ecran,
+QBASIC reste dans cette session, en mode texte 80 x 25, comme le QBasic
+du DOS (barre de menus par Alt, F10 ou Alt+lettre, souris, Ctrl+Pause).
+SCREEN 12 passe la session en VGA 640 x 480 et SCREEN 13 en 320 x 200
+en 256 couleurs ; SHELL s'execute dans la meme session ; Quitter rend
+l'invite de CMD.EXE. Lance du dossier Developer Kit ou d'une fenetre
+OS/2, il garde sa fenetre ; QBASIC /PM force la fenetre.
 
 SETVER, SHARE et SUBST
 ----------------------

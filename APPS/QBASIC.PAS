@@ -4,7 +4,8 @@
   @abstract(Target: OS2PC -COS2)
   @description: QBASIC - environnement QBasic d'OS2-Zero : editeur plein
                 ecran, interpreteur BASIC structure (SUB, FUNCTION, DO,
-                SELECT CASE, IF en bloc) dans une fenetre de PM.
+                SELECT CASE, IF en bloc) dans une fenetre de PM, ou en
+                mode texte dans une session OS/2 plein ecran.
 }
 
 (* Compilation : OS2PC QBASIC.PAS QBASIC.EXE
@@ -25,6 +26,20 @@
     /NOHI     8 couleurs seulement (pas de couleurs intenses dans l'EDI)
     /RUN      executer le fichier tout de suite, puis revenir a l'EDI
     fichier   ouvert dans l'editeur (sans /RUN)
+    /PM       toujours la fenetre de Presentation Manager (voir plus bas)
+
+  Plein ecran : tape a l'invite d'une session OS/2 plein ecran, QBASIC
+  reste dans cette session en mode texte, comme le QBasic du DOS
+  (FsDetect : la session qui le lance est au premier plan et n'est pas
+  celle de PM, KrnSesCtl 1, 9 et 10 ; WinInitialize n'est alors pas
+  appele). L'EDI est ecrit dans l'ecran texte par VioWrtCellStr (lignes
+  changees seulement, FsIdeFlush), avec le curseur materiel ; le clavier
+  est lu par KbdCharIn (FsPoll : Alt seul -> 511, Alt+lettre -> code
+  etendu, Ctrl+Pause par KrnKbdCtl 11) et la souris par MOUCALLS.
+  L'ecran du programme est l'ecran texte de la session ; SCREEN 12
+  passe en VGA 12h (plans ecrits par FsFlush), SCREEN 13 en mode 13h
+  (FsFlush13) ; SHELL lance CMD.EXE dans la meme session (FsShell).
+  Lance du bureau ou d'une fenetre OS/2, QBASIC ouvre sa fenetre de PM.
 
   Origine : l'interpreteur est celui de GWBASIC.PAS (depot GWBASIC-0,
   porte sur PM dans APPS/GWBASIC.PAS : expressions, types %, !, #, $,
@@ -571,6 +586,18 @@ Function WinInitShield(Hab,Hmq:LongInt):LongInt;External 'PMVIOP' Name 'WININITS
 Function WinCreateConsole(Own,PTitle,Fl,PH:LongInt):LongInt;External 'PMVIOP' Name 'WINCREATECONSOLE';
 Function MdmPlay(PData,Bytes,Rate,Bits,Ch:LongInt):LongInt;External 'MDM' Name 'MDMPLAY';
 Function MdmStop:LongInt;External 'MDM' Name 'MDMSTOP';
+Function VioWrtCellStr(PCells,Cb,Row,Col,H:LongInt):LongInt;External 'VIOCALLS' Name 'VioWrtCellStr';
+Function VioReadCellStr(PBuf,PCb,Row,Col,H:LongInt):LongInt;External 'VIOCALLS' Name 'VioReadCellStr';
+Function VioSetCurPos(Row,Col,H:LongInt):LongInt;External 'VIOCALLS' Name 'VioSetCurPos';
+Function VioGetCurPos(PRow,PCol,H:LongInt):LongInt;External 'VIOCALLS' Name 'VioGetCurPos';
+Function VioSetCurType(P,H:LongInt):LongInt;External 'VIOCALLS' Name 'VioSetCurType';
+Function VioSetMode(P,H:LongInt):LongInt;External 'VIOCALLS' Name 'VioSetMode';
+Function KbdCharIn(P,Wait,H:LongInt):LongInt;External 'KBDCALLS' Name 'KbdCharIn';
+Function KKbdCtl(Op,V:LongInt):LongInt;External 'DOSCALLS' Name 'KrnKbdCtl';
+Function MouOpen(PDrv,PH:LongInt):LongInt;External 'MOUCALLS' Name 'MouOpen';
+Function MouClose(H:LongInt):LongInt;External 'MOUCALLS' Name 'MouClose';
+Function MouReadEventQue(PEv,PWait,H:LongInt):LongInt;External 'MOUCALLS' Name 'MouReadEventQue';
+Function MouDrawPtr(H:LongInt):LongInt;External 'MOUCALLS' Name 'MouDrawPtr';
 
 Var
  OsHab,OsHmq,OsFrame,OsClient,OsMenu,Dummy:LongInt;
@@ -618,6 +645,15 @@ Var
  SndOk:LongInt;                            { 0 inconnu, 1 carte son, 2 haut-parleur }
  LstOpen,ShieldOk:Boolean;
  Lst:Text;                                 { imprimante (LPRINT, Imprimer) : QBASIC.PRN }
+ { plein ecran (session texte de CMD.EXE, sans PM) : voir FsDetect }
+ FsOn,FsMine,FsShadOk,FsPalReq,FsCurWant,FsAltDown,FsAltOther,FsBtn:Boolean;
+ FsEp,FsMask,FsCx,FsCy,FsCurT,FsMode,FsMou:LongInt;
+ FsShCh,FsShAt:Array[0..TxRows-1,0..79]of Byte;   { ecran du programme montre }
+ FsICh,FsIAt:Array[0..49,0..79]of Byte;           { ecran de l'EDI montre }
+ FsTab:Array[0..255]of LongInt;
+ FsShad:Array[0..3,0..9599]of LongInt;
+ FsSh13:Array[0..15999]of LongInt;
+ FsPl:Array[0..3,0..19]of LongInt;
 
 { --- utilitaires --- }
 
@@ -743,6 +779,7 @@ Begin
  A:=LongInt(@Bmi)+16+I*4;
  WrB(A,B);WrB(A+1,G);WrB(A+2,R);WrB(A+3,0);
  GTouch(0,0,FbW-1,FbH-1);
+ FsPalReq:=True;
 End;
 
 { couleur d'une entree de la palette en RVB du VGA (0..63 chacune) }
@@ -754,6 +791,7 @@ Begin
  WrB(A,(B And 63)*255 Div 63);WrB(A+1,(G And 63)*255 Div 63);
  WrB(A+2,(R And 63)*255 Div 63);WrB(A+3,0);
  GTouch(0,0,FbW-1,FbH-1);
+ FsPalReq:=True;
 End;
 
 { palette de 256 couleurs du VGA (SCREEN 13) : 16 couleurs de l'EGA,
@@ -1005,6 +1043,7 @@ End;
 Procedure ToggleCursor;
 Var X,Y,W,I,R,A,R1,R2:LongInt;
 Begin
+ If(FsOn)Then Exit;      { plein ecran : curseur materiel du mode texte }
  If(DispIde)Then Begin
   If Not(ICurVis)Then Exit;
   If(ICurBlk)Then Begin
@@ -1318,6 +1357,302 @@ Procedure ShowIde(B:Boolean);Begin
  GTouch(0,0,FbW-1,FbMaxH-1);
 End;
 
+{ ====================================================================== }
+{ OS2-Zero : PLEIN ECRAN (lance depuis CMD.EXE d'une session plein ecran) }
+{ ====================================================================== }
+{ Pas de fenetre de PM : l'EDI (FCh, FAt : barre de menus, fenetre      }
+{ d'edition, fenetre Immediate, boites) est ecrit dans le vrai mode texte }
+{ 80 x 25 de la session par VioWrtCellStr (une rangee n'est reecrite que }
+{ si elle a change : copie FsICh/FsIAt), avec le curseur materiel        }
+{ (souligne en insertion, demi-bloc en refrappe). L'ecran du programme : }
+{ texte 80 colonnes (TxCh, TxAt) de la meme facon ; SCREEN 1, 2, 7, 8, 9, }
+{ 12 et WIDTH 40 en VGA 640 x 480 x 16 (mode 12h, image de 400 lignes     }
+{ centree, ecrite par plans de 32 bits compares a une copie, comme dans  }
+{ GWBASIC.PAS) ; SCREEN 13 dans le mode 13h du VGA (320 x 200 x 256 :     }
+{ un point sur deux de l'image doublee). Apres une bascule de session    }
+{ (Alt+Echap, Ctrl+Echap), le compteur KrnSesCtl 2 change : le mode est  }
+{ remis et tout est redessine.                                           }
+{ Mode d'affichage montre (FsMode) : 0 EDI en texte, 4 programme en      }
+{ texte, 1 programme en VGA 12h (400 lignes), 3 VGA 12h (480 lignes,     }
+{ SCREEN 12), 2 VGA 13h (SCREEN 13) ; -1 rien encore.                    }
+
+Procedure FsOutB(P,V:LongInt);
+Begin
+ asm
+  mov edx,P
+  mov eax,V
+  out dx,al
+ end;
+End;
+
+Procedure FsPokeL(A,V:LongInt);
+Type PL=^LongInt;
+Var Q:PL;
+Begin
+ Q:=Pointer(A);
+ Q^:=V;
+End;
+
+{ lance depuis une session plein ecran (et non depuis le bureau, ni
+  depuis une fenetre OS/2, dont la session n'est jamais au premier plan) ;
+  /PM force la fenetre de Presentation Manager }
+Function FsDetect:Boolean;
+Var I:Integer;S:String;
+Begin
+ FsDetect:=False;
+ For I:=1 to ParamCount do Begin
+  S:=ParamStr(I);
+  If(S='/PM')or(S='/pm')Then Exit;
+ End;
+ If(KSes(9,0,0)=1)and(KSes(1,0,0)<>KSes(10,0,0))Then FsDetect:=True;
+End;
+
+Procedure FsInitTab;
+Var C:LongInt;
+Begin
+ For C:=0 to 255 do Begin
+  FsTab[C]:=0;
+  If(C And 1)<>0 Then FsTab[C]:=FsTab[C]Or $00000001;
+  If(C And 2)<>0 Then FsTab[C]:=FsTab[C]Or $00000100;
+  If(C And 4)<>0 Then FsTab[C]:=FsTab[C]Or $00010000;
+  If(C And 8)<>0 Then FsTab[C]:=FsTab[C]Or $01000000;
+ End;
+End;
+
+{ mode du VGA d'un affichage : 0 texte, 1 mode 12h, 2 mode 13h }
+Function FsVgaOf(K:LongInt):LongInt;Begin
+ Case K of
+  1,3:FsVgaOf:=1;
+  2:FsVgaOf:=2;
+  Else FsVgaOf:=0;
+ End;
+End;
+
+{ palette (Bmi) dans le DAC : 16 entrees du mode 12h (registres de
+  l'attribut par defaut), ou les 256 du mode 13h }
+Procedure FsPalette;
+Const AttrMap:Array[0..15]of Byte=(0,1,2,3,4,5,$14,7,$38,$39,$3A,$3B,$3C,$3D,$3E,$3F);
+Var I,A,N:LongInt;
+Begin
+ If FsVgaOf(FsMode)=2 Then N:=255 Else N:=15;
+ For I:=0 to N do Begin
+  A:=LongInt(@Bmi)+16+I*4;
+  If N=15 Then FsOutB($3C8,AttrMap[I])
+          Else FsOutB($3C8,I);
+  FsOutB($3C9,RdB(A+2)Shr 2);
+  FsOutB($3C9,RdB(A+1)Shr 2);
+  FsOutB($3C9,RdB(A)Shr 2);
+ End;
+ FsPalReq:=False;
+End;
+
+{ forme du curseur materiel : 0 cache, 1 souligne, 2 demi-bloc }
+Procedure FsCurShape(T:LongInt);
+Var C:Array[0..3]of Word;
+Begin
+ If T=FsCurT Then Exit;
+ C[2]:=1;C[3]:=0;
+ Case T of
+  0:Begin C[0]:=14;C[1]:=15;C[3]:=$FFFF;End;
+  1:Begin C[0]:=14;C[1]:=15;End;
+  Else Begin C[0]:=8;C[1]:=15;End;
+ End;
+ Dummy:=VioSetCurType(LongInt(@C),0);
+ FsCurT:=T;
+End;
+
+Procedure FsCurAt(R,C:LongInt);Begin
+ If C>79 Then C:=79;
+ If C<0 Then C:=0;
+ If(C<>FsCx)or(R<>FsCy)Then Begin
+  Dummy:=VioSetCurPos(R,C,0);
+  FsCx:=C;FsCy:=R;
+ End;
+End;
+
+{ V : 0 mode texte de 80 x 25 (police et palette rechargees), 1 VGA 12h,
+  2 VGA 13h }
+Procedure FsSetMode(V:LongInt);
+Var M:Array[0..5]of Word;
+Begin
+ FillChar(M,SizeOf(M),0);
+ M[0]:=12;
+ If V=1 Then Begin
+  M[1]:=3+(4 Shl 8);       { fbType : couleur, graphique ; 4 bits par pel }
+  M[2]:=80;M[3]:=30;M[4]:=640;M[5]:=480;
+ End
+  Else
+ If V=2 Then Begin
+  M[1]:=3+(8 Shl 8);       { 8 bits par pel : 320 x 200 }
+  M[2]:=40;M[3]:=25;M[4]:=320;M[5]:=200;
+ End
+  Else
+ Begin
+  M[1]:=1;                 { texte couleur, 80 x 25 }
+  M[2]:=80;M[3]:=25;
+ End;
+ If V<>0 Then Dummy:=KSes(8,1,0);
+ Dummy:=VioSetMode(LongInt(@M),0);
+ If V=0 Then Dummy:=KSes(8,0,0);
+ FsShadOk:=False;
+ FsMask:=-1;
+ FsCx:=-1;FsCy:=-1;FsCurT:=-1;
+ FsPalReq:=True;
+ GTouch(0,0,FbW-1,FbMaxH-1);
+End;
+
+{ rangees R1 a R2 de l'image (de haut en bas) vers l'ecran du mode 12h ;
+  une image de 400 lignes est centree (40 lignes noires en haut) }
+Procedure FsFlush(R1,R2:LongInt);
+Var R,Y,Y0,A,S,X,D,G,K,P,Acc,W:LongInt;Dif:Boolean;
+Begin
+ If R1<0 Then R1:=0;
+ If R2>FbH-1 Then R2:=FbH-1;
+ Y0:=(480-FbH)Div 2;
+ FsOutB($3CE,5);FsOutB($3CF,0);
+ FsOutB($3CE,1);FsOutB($3CF,0);
+ FsOutB($3CE,3);FsOutB($3CF,0);
+ FsOutB($3CE,8);FsOutB($3CF,$FF);
+ For R:=R1 to R2 do Begin
+  Y:=Y0+R;
+  S:=(FbH-1-R)*FbW;
+  For D:=0 to 19 do Begin
+   For P:=0 to 3 do FsPl[P,D]:=0;
+   For G:=0 to 3 do Begin
+    Acc:=0;
+    X:=S+D*32+G*8;
+    For K:=0 to 7 do Acc:=(Acc Shl 1)Or FsTab[Fb[X+K]And 15];
+    For P:=0 to 3 do
+     FsPl[P,D]:=FsPl[P,D]Or(((Acc Shr(P*8))And $FF)Shl(G*8));
+   End;
+  End;
+  A:=$A0000+Y*80;
+  W:=Y*20;
+  For P:=0 to 3 do
+   For D:=0 to 19 do Begin
+    If Not(FsShadOk)Then Dif:=True Else Dif:=FsShad[P,W+D]<>FsPl[P,D];
+    If(Dif)Then Begin
+     If FsMask<>P Then Begin
+      FsOutB($3C4,2);FsOutB($3C5,1 Shl P);
+      FsMask:=P;
+     End;
+     FsPokeL(A+D*4,FsPl[P,D]);
+     FsShad[P,W+D]:=FsPl[P,D];
+    End;
+   End;
+ End;
+ If(R1=0)and(R2=FbH-1)Then FsShadOk:=True;
+End;
+
+{ rangees R1 a R2 de l'image doublee de SCREEN 13 vers le mode 13h : un
+  point sur deux ; des deux lignes de l'image, le point qui n'est pas du
+  fond (0) : le texte, ecrit avec la police de 8 x 16 sur deux lignes par
+  ligne de 320 x 200, reste lisible }
+Function Fs13Pel(S,T:LongInt):LongInt;Begin
+ If Fb[S]<>0 Then Fs13Pel:=Fb[S]
+             Else Fs13Pel:=Fb[T];
+End;
+
+Procedure FsFlush13(R1,R2:LongInt);
+Var Y,S,T,D,V:LongInt;
+Begin
+ If R1<0 Then R1:=0;
+ If R2>FbH-1 Then R2:=FbH-1;
+ For Y:=R1 Div 2 to R2 Div 2 do Begin
+  If Y>199 Then Break;
+  S:=(FbH-1-2*Y)*FbW;
+  T:=S-FbW;
+  For D:=0 to 79 do Begin
+   V:=Fs13Pel(S+D*8,T+D*8)Or(Fs13Pel(S+D*8+2,T+D*8+2)Shl 8)Or
+      (Fs13Pel(S+D*8+4,T+D*8+4)Shl 16)Or(Fs13Pel(S+D*8+6,T+D*8+6)Shl 24);
+   If Not(FsShadOk)or(FsSh13[Y*80+D]<>V)Then Begin
+    FsPokeL($A0000+Y*320+D*4,V);
+    FsSh13[Y*80+D]:=V;
+   End;
+  End;
+ End;
+ If(R1=0)and(R2>=FbH-2)Then FsShadOk:=True;
+End;
+
+{ texte d'aide (/?) sur la console : #13 = fin de ligne }
+Procedure FsText(S:String);
+Var I:Integer;
+Begin
+ For I:=1 to Length(S)do
+  If S[I]=#13 Then WriteLn
+              Else Write(S[I]);
+ WriteLn;
+End;
+
+Procedure FsIdeFlush;Forward;
+
+Procedure FsFlushScreen;
+Var K,E,R,C:LongInt;Same:Boolean;Cells:Array[0..159]of Byte;
+Begin
+ If KSes(9,0,0)<>1 Then Begin
+  FsMine:=False;
+  Exit;
+ End;
+ If(DispIde)Then K:=0 Else
+ If(GxGraph)and(ColMask=255)Then K:=2 Else
+ If(GxGraph)or(TxCols<>80)Then Begin
+  If FbH>400 Then K:=3 Else K:=1;
+ End
+  Else
+ K:=4;
+ E:=KSes(2,0,0);
+ If Not(FsMine)or(E<>FsEp)or(K<>FsMode)Then Begin
+  { retour dans la session, ou changement d'ecran }
+  If(FsVgaOf(K)<>FsVgaOf(FsMode))or(K<>FsMode)and(FsVgaOf(K)=1)or
+    (FsVgaOf(K)<>0)and(Not(FsMine)or(E<>FsEp))Then Begin
+   FsMode:=K;
+   FsSetMode(FsVgaOf(K));
+  End;
+  FillChar(FsIAt,SizeOf(FsIAt),$FF);
+  FillChar(FsShAt,SizeOf(FsShAt),$FF);
+  FsCx:=-1;FsCy:=-1;FsCurT:=-1;
+  FsMine:=True;FsEp:=E;FsMode:=K;
+ End;
+ Case K of
+  0:Begin
+   FsIdeFlush;
+   DirtyX1:=-1;
+  End;
+  1,2,3:Begin
+   If(FsPalReq)Then FsPalette;
+   If DirtyX1>=0 Then Begin
+    If K=2 Then FsFlush13(DirtyY1,DirtyY2)
+           Else FsFlush(DirtyY1,DirtyY2);
+   End;
+   DirtyX1:=-1;
+  End;
+  Else Begin
+   DirtyX1:=-1;
+   For R:=0 to TxRows-1 do Begin
+    Same:=True;
+    For C:=0 to 79 do
+     If(TxCh[R,C]<>FsShCh[R,C])or(TxAt[R,C]<>FsShAt[R,C])Then Same:=False;
+    If Not(Same)Then Begin
+     For C:=0 to 79 do Begin
+      Cells[C*2]:=TxCh[R,C];
+      Cells[C*2+1]:=TxAt[R,C];
+     End;
+     Dummy:=VioWrtCellStr(LongInt(@Cells),160,R,0,0);
+     Move(TxCh[R],FsShCh[R],80);
+     Move(TxAt[R],FsShAt[R],80);
+    End;
+   End;
+   { curseur souligne pendant l'attente d'une touche (INPUT, INKEY$...) }
+   If(FsCurWant)Then Begin
+    FsCurShape(1);
+    FsCurAt(TxY,TxX);
+   End
+    Else
+   FsCurShape(0);
+  End;
+ End;
+End;
+
 { envoyer a l'ecran ce qui a change depuis le dernier appel ; rien n'est
   montre hors de WM_PAINT quand un menu est ouvert ou que la fenetre
   n'est pas active (PM ne decoupe pas le dessin par les fenetres qui la
@@ -1325,6 +1660,10 @@ End;
 Procedure FlushScreen;
 Var Hps,Cap:LongInt;
 Begin
+ If(FsOn)Then Begin
+  FsFlushScreen;
+  Exit;
+ End;
  If OsClient=0 Then Exit;
  Cap:=WinQueryCapture(HWND_DESKTOP);
  If(MenuUp<>0)and(Cap=0)Then Begin
@@ -1505,7 +1844,88 @@ End;
 
 Procedure PmCommands;Forward;
 
+{ plein ecran : touches de KbdCharIn (sans attente) -> codes de KeyCode
+  (caractere, 256 + code de balayage ; dans l'EDI + 1024 avec Maj sur
+  les touches de deplacement, 2048 + Ctrl+Inser, 511 : Alt seule) ;
+  Ctrl+Break (Ctrl+Pause), que KBDCALLS ne rend pas, est lu dans
+  l'indicateur du noyau (KrnKbdCtl 11) et donne Ctrl+C ; souris :
+  MouReadEventQue (un clic du bouton 1 dans l'EDI : $10000 + ligne * 256
+  + colonne, comme dans la fenetre de PM) }
+Procedure FsPoll;
+Var Ki:Array[0..15]of Byte;Ev:Array[0..7]of Word;
+ Ch,Sc,St,K,W:LongInt;Got3,Sh,B:Boolean;
+Begin
+ Got3:=False;St:=0;
+ Repeat
+  FillChar(Ki,SizeOf(Ki),0);
+  Dummy:=KbdCharIn(LongInt(@Ki),1,0);
+  St:=Ki[4]+Ki[5]*256;
+  If(Ki[2]And $40)<>0 Then Begin
+   { une touche frappee pendant que Alt est enfoncee (Alt+F...) : la
+     barre de menus ne s'ouvrira pas au relachement de Alt }
+   If((St And 8)<>0)Then Begin
+    FsAltDown:=True;
+    FsAltOther:=True;
+   End
+    Else
+   If(FsAltDown)Then FsAltOther:=True;
+   Ch:=Ki[0];Sc:=Ki[1];Sh:=(St And 3)<>0;
+   K:=-1;
+   If((Ch=0)or(Ch=$E0))and(Sc<>0)Then K:=256+Sc
+    Else
+   If(Sh)and(IdeKeys)and(Sc>=71)and(Sc<=83)and(Sc<>74)and(Sc<>76)and(Sc<>78)and
+     (((Ch>=48)and(Ch<=57))or(Ch=46))Then K:=256+Sc      { Maj + pave numerique }
+    Else
+   If Ch<>0 Then Begin
+    If Ch=3 Then Got3:=True;
+    K:=Ch;
+   End;
+   If(K>256)and(IdeKeys)Then Begin
+    Sc:=K-256;
+    If Sc=$92 Then K:=256+82+2048           { Ctrl+Inser : copier }
+     Else
+    If Sc=$93 Then K:=256+83                { Ctrl+Suppr }
+     Else
+    If(Sh)and(Sc>=71)and(Sc<=83)and(Sc<>74)and(Sc<>76)and(Sc<>78)Then K:=K+1024;
+   End;
+   If(K>=0)and(K<>256+$46)Then KeyPush(K);
+  End;
+ Until(Ki[2]And $40)=0;
+ { Alt enfoncee puis relachee seule : barre de menus (comme sous le DOS) }
+ If(St And 8)<>0 Then Begin
+  If Not(FsAltDown)Then Begin
+   FsAltDown:=True;
+   FsAltOther:=False;
+  End;
+ End
+  Else
+ If(FsAltDown)Then Begin
+  FsAltDown:=False;
+  If Not(FsAltOther)and(IdeKeys)Then KeyPush(511);
+ End;
+ If(Got3)Then Dummy:=KKbdCtl(11,1)
+  Else
+ If KKbdCtl(11,0)<>0 Then KeyPush(3);
+ If FsMou<>0 Then
+  Repeat
+   FillChar(Ev,SizeOf(Ev),0);
+   W:=0;
+   If MouReadEventQue(LongInt(@Ev),LongInt(@W),FsMou)<>0 Then Break;
+   If(Ev[0]=0)and(Ev[1]=0)and(Ev[2]=0)Then Break;    { file vide }
+   B:=(Ev[0]And 6)<>0;
+   If(B)and Not(FsBtn)and(IdeKeys)and(DispIde)and(Ev[3]<IdeRows)and(Ev[4]<80)Then
+    KeyPush($10000+Ev[3]*256+Ev[4]);
+   FsBtn:=B;
+  Until False;
+End;
+
 Procedure PumpMessages;Begin
+ If(FsOn)Then Begin
+  FsPoll;
+  If(CmdH<>CmdT)and Not(PmBusy)Then PmCommands;
+  LastPump:=MsNow;
+  Exit;
+ End;
  While WinPeekMsg(OsHab,LongInt(@Qmsg),0,0,0,PM_REMOVE)<>0 do Begin
   If Qmsg[1]=WM_QUIT Then CmdPush(CM_EXIT)
                      Else Dummy:=WinDispatchMsg(OsHab,LongInt(@Qmsg));
@@ -1543,6 +1963,7 @@ Begin
  End;
  CurOn:=0;
  T0:=MsNow-1000;
+ FsCurWant:=True;
  While KeyH=KeyT do Begin
   T:=MsNow;
   If(T-T0>=300)or(T<T0)Then Begin
@@ -1554,6 +1975,7 @@ Begin
   If KeyH=KeyT Then Dummy:=DosSleep(20);
  End;
  If CurOn<>0 Then ToggleCursor;
+ FsCurWant:=False;
  K:=KeyQ[KeyH];
  KeyH:=(KeyH+1)And 255;
  If K>=256 Then Begin
@@ -8092,6 +8514,64 @@ Begin
  If E<>0 Then Err(IOErr(E));
 End;
 
+{ plein ecran : SHELL execute CMD.EXE dans la session de QBasic et en
+  attend la fin (comme sous le DOS) ; l'ecran laisse par la commande est
+  relu (VioReadCellStr) et le programme continue dessous }
+Procedure FsShell(Cmd,C:String);
+Var Rc,K,R,Cb:LongInt;
+ Res:Array[0..1]of LongInt;
+ Fail:Array[0..63]of Byte;
+ Arg:Array[0..523]of Byte;
+ Cells:Array[0..159]of Byte;
+ Row,Col:Word;
+Begin
+ FlushScreen;
+ If FsVgaOf(FsMode)<>0 Then Begin
+  FsSetMode(0);
+  FsMode:=4;
+ End;
+ FsCurShape(1);
+ FillChar(Arg,SizeOf(Arg),0);
+ For K:=1 to Length(Cmd)do Arg[K-1]:=Ord(Cmd[K]);
+ If C<>''Then Begin
+  C:='/C '+C;
+  For K:=1 to Length(C)do Arg[Length(Cmd)+K]:=Ord(C[K]);
+ End;
+ Res[0]:=0;Res[1]:=0;
+ Rc:=DosExecPgm(LongInt(@Fail),64,0,LongInt(@Arg),0,LongInt(@Res),OsZ2(Cmd));
+ Dummy:=KKbdCtl(11,1);
+ FsCurT:=-1;FsCx:=-1;
+ If Rc<>0 Then Begin
+  FsMine:=False;
+  Err(53);
+  Exit;
+ End;
+ If(InGraph)or(TxCols<>80)Then Begin
+  FsMine:=False;
+  Exit;
+ End;
+ { l'ecran de la commande devient celui du programme }
+ For R:=0 to TxRows-1 do Begin
+  Cb:=160;
+  FillChar(Cells,SizeOf(Cells),0);
+  Dummy:=VioReadCellStr(LongInt(@Cells),LongInt(@Cb),R,0,0);
+  For K:=0 to 79 do Begin
+   TxCh[R,K]:=Cells[K*2];
+   TxAt[R,K]:=Cells[K*2+1];
+  End;
+  Move(TxCh[R],FsShCh[R],80);
+  Move(TxAt[R],FsShAt[R],80);
+ End;
+ RedrawText;
+ Row:=0;Col:=0;
+ Dummy:=VioGetCurPos(LongInt(@Row),LongInt(@Col),0);
+ TxX:=WinX1-1;
+ If Row>WinY2-1 Then Row:=WinY2-1;
+ If Row<WinY1-1 Then Row:=WinY1-1;
+ TxY:=Row;
+ If Col>WinX1-1 Then CrtLF;
+End;
+
 Procedure DoShell;
 Var
  C,Cmd,Args:String;
@@ -8116,6 +8596,10 @@ Begin
  FillChar(Arg,SizeOf(Arg),0);
  For K:=1 to Length(Cmd)do Arg[K-1]:=Ord(Cmd[K]);
  For K:=1 to Length(Args)do Arg[Length(Cmd)+K]:=Ord(Args[K]);
+ If(FsOn)Then Begin
+  FsShell(Cmd,C);
+  Exit;
+ End;
  Ses:=KSes(4,OsZ('Zero QBasic - SHELL'),0);
  If Ses<0 Then Begin
   Err(67);
@@ -9847,7 +10331,7 @@ Begin
    If(BCh[R,C]<>FCh[R,C])or(BAt[R,C]<>FAt[R,C])Then Begin
     FCh[R,C]:=BCh[R,C];
     FAt[R,C]:=BAt[R,C];
-    IGlyph(R,C);
+    If Not(FsOn)Then IGlyph(R,C);
     If R<R1 Then R1:=R;
     If R>R2 Then R2:=R;
     If C<C1 Then C1:=C;
@@ -9855,6 +10339,35 @@ Begin
    End;
  If R2>=0 Then ITouch(C1*8,R1*ICH,C2*8+7,R2*ICH+ICH-1);
  FlushScreen;
+End;
+
+ { plein ecran : rangees de l'EDI changees vers le mode texte, curseur
+   materiel (souligne en insertion, demi-bloc en refrappe) }
+Procedure FsIdeFlush;
+Var R,C:LongInt;Same:Boolean;Cells:Array[0..159]of Byte;
+Begin
+ For R:=0 to IdeRows-1 do Begin
+  Same:=True;
+  For C:=0 to 79 do
+   If(FCh[R,C]<>FsICh[R,C])or(FAt[R,C]<>FsIAt[R,C])Then Same:=False;
+  If Not(Same)Then Begin
+   For C:=0 to 79 do Begin
+    Cells[C*2]:=FCh[R,C];
+    Cells[C*2+1]:=FAt[R,C];
+   End;
+   Dummy:=VioWrtCellStr(LongInt(@Cells),160,R,0,0);
+   Move(FCh[R],FsICh[R],80);
+   Move(FAt[R],FsIAt[R],80);
+  End;
+ End;
+ If(ICurVis)and(ICurR>=0)and(ICurR<IdeRows)Then Begin
+  If(ICurBlk)Then FsCurShape(2)
+             Else FsCurShape(1);
+  FsCurAt(ICurR,ICurC);
+ End
+  Else
+ FsCurShape(0);
+ If FsMou<>0 Then Dummy:=MouDrawPtr(FsMou);
 End;
 
  { touche de l'EDI : code entier (voir KeyCode) ; curseur clignotant }
@@ -12657,9 +13170,23 @@ BEGIN
  BwMode:=False;NoHi:=False;EditorOnly:=False;MbfMode:=False;RunArg:=False;
  IdeRows:=25;
  Arg0:='';
+ { lance depuis une session OS/2 plein ecran : EDI en mode texte, sans
+   fenetre de PM (comme le QBasic du DOS) }
+ FsOn:=FsDetect;
+ FsMine:=False;FsPalReq:=False;FsCurWant:=False;FsAltDown:=False;FsBtn:=False;
+ FsMode:=-1;FsCurT:=-1;FsCx:=-1;FsCy:=-1;FsMou:=0;
+ OsFrame:=0;OsClient:=0;
  For I0:=1 to ParamCount do Begin
   P0:=StrToUpper(ParamStr(I0));
   If(P0='/?')or(P0='-H')or(P0='--HELP')Then Begin
+   If(FsOn)Then Begin
+    FsText('Zero QBasic '+Version+#13#13+
+     'QBASIC [/B] [/EDITOR] [/G] [/H] [/MBF] [/NOHI] [/PM] [[/RUN][unit'#130':][chemin]fichier]'#13#13+
+     '/B : noir et blanc ; /EDITOR : '#130'diteur seul ; /G : sans effet ; /H : 50 lignes (fen'#136'tre de PM) ;'#13+
+     '/MBF : MKS$, MKD$, CVS et CVD au format MBF ; /NOHI : 8 couleurs ;'#13+
+     '/PM : fen'#136'tre de Presentation Manager ; /RUN : ex'#130'cuter le fichier puis revenir '#133' l''EDI.');
+    Halt;
+   End;
    InitBmi;
    OpenWindow;
    Dummy:=PmBox('Zero QBasic',
@@ -12677,6 +13204,7 @@ BEGIN
   If P0='/H'Then IdeRows:=50 Else
   If P0='/MBF'Then MbfMode:=True Else
   If P0='/NOHI'Then NoHi:=True Else
+  If P0='/PM'Then Else
   If Copy(P0,1,4)='/RUN'Then Begin
    RunArg:=True;
    If Length(P0)>4 Then Arg0:=Copy(ParamStr(I0),5,255);
@@ -12685,9 +13213,16 @@ BEGIN
   Arg0:=ParamStr(I0);
  End;
  If(EditorOnly)Then RunArg:=False;
+ If(FsOn)Then IdeRows:=25;       { plein ecran : mode texte de 80 x 25 }
  If IdeRows=50 Then ICH:=8
                Else ICH:=16;
  InitBmi;
+ If(FsOn)Then Begin
+  FsInitTab;
+  Dummy:=KKbdCtl(11,1);
+  If MouOpen(0,LongInt(@FsMou))<>0 Then FsMou:=0;
+ End
+  Else
  OpenWindow;
  LoadFont;
  TextMode(C80);
@@ -12791,5 +13326,18 @@ BEGIN
  End;
  CloseAll;
  If(LstOpen)Then Close(Lst);
+ If(FsOn)Then Begin
+  { retour a CMD.EXE : mode texte, ecran efface, curseur en haut a gauche }
+  If FsVgaOf(FsMode)<>0 Then FsSetMode(0);
+  For I0:=0 to 79 do Begin
+   TxtBuf[I0*2]:=32;
+   TxtBuf[I0*2+1]:=7;
+  End;
+  For I0:=0 to 24 do Dummy:=VioWrtCellStr(LongInt(@TxtBuf),160,I0,0,0);
+  Dummy:=VioSetCurPos(0,0,0);
+  FsCurShape(1);
+  If FsMou<>0 Then Dummy:=MouClose(FsMou);
+ End
+  Else
  Dummy:=WinDestroyWindow(OsFrame);
 END.

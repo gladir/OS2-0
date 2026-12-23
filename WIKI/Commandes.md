@@ -518,7 +518,7 @@ Ce lot ajoute les commandes d'OS/2 suivantes (SUBST, SETVER, SHARE et UNDELETE d
 
 <pre>
 PROMPT [texte]                       ($$ $B $D $E $G $H $L $N $P $Q $T $V $_)
-QBASIC [/B] [/EDITOR] [/G] [/H] [/MBF] [/NOHI] [[/RUN][unité:][chemin]fichier]
+QBASIC [/B] [/EDITOR] [/G] [/H] [/MBF] [/NOHI] [/PM] [[/RUN][unité:][chemin]fichier]
 SETVER [unité:chemin]  |  SETVER [unité:chemin] fichier n.nn  |  SETVER fichier /DELETE [/QUIET]
 SHARE [/F:espace] [/L:verrous]
 SUBST [unité1: [unité2:]chemin]  |  SUBST unité1: /D
@@ -658,6 +658,25 @@ Le nom visible de l'environnement est <b>Zero QBasic</b> (objet du dossier Devel
 <b>Coloration syntaxique</b> : c'est une amélioration de Zero QBasic par rapport au QBasic d'origine, dont l'éditeur est d'une seule couleur. Sur le fond bleu, les mots-clefs sont en blanc brillant, les chaînes en jaune, les nombres (décimaux, exposants, <code>&amp;H</code> et <code>&amp;O</code>, suffixes <code>% &amp; ! #</code>) en magenta, les commentaires (<code>'</code> et <code>REM</code>) en vert, les numéros de ligne et les étiquettes (<code>Debut:</code>) en cyan, les valeurs d'une ligne <code>DATA</code> comme des chaînes, et le reste (variables, opérateurs) en gris. Une ligne de QBasic ne continue jamais sur la suivante, si bien que chaque ligne se colore seule, à chaque affichage. La sélection, un point d'arrêt (rouge) et la prochaine instruction gardent leur couleur unie. L'option est cochée au départ dans le menu <b>Options → Coloration syntaxique</b> ; en noir et blanc (<code>/B</code>), l'éditeur reste d'une seule couleur.
 
 <img width="640" height="480" alt="OS2-Zero : Zero QBasic, coloration syntaxique de GRAPHE.BAS et menu Options" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/QBASIC_COULEURS.png" />
+
+<b>Nouveau (plein écran).</b> Tapé à l'invite d'une session OS/2 <b>plein écran</b> (<code>qbasic</code>, <code>qbasic PROG.BAS</code> ou <code>qbasic /run PROG.BAS</code>), Zero QBasic reste maintenant dans cette session, en mode texte, comme le QBasic du DOS : la barre de menus, l'éditeur bleu, la fenêtre Immédiate et la ligne d'état sont écrits dans le vrai écran texte de 80 × 25. Avant, il ouvrait sa fenêtre sur le bureau. Lancé depuis le dossier Developer Kit, ou depuis une fenêtre OS/2 du bureau, il garde sa fenêtre de Presentation Manager ; <code>qbasic /PM</code> force la fenêtre. Au démarrage, Zero QBasic regarde, comme <a href="Programmes-Developer-Kit#gw-basic-appsgwbasicpas">GW-BASIC</a>, si la session qui le lance est au premier plan et n'est pas celle de PM (<code>KrnSesCtl</code> 1, 9 et 10) ; dans ce cas il n'appelle pas <code>WinInitialize</code>. En plein écran :
+
+<ul>
+	<li><b>Écran</b> : <code>VioWrtCellStr</code> n'écrit que les lignes changées de l'EDI ; le curseur est le curseur matériel (souligné en insertion, demi-bloc en refrappe). L'EDI garde 25 lignes (l'option /H ne s'applique qu'à la fenêtre).</li>
+	<li><b>Menus</b> : Alt seul ou F10 active la barre de menus, Alt + lettre ouvre le menu (Alt+F Fichier, Alt+E Édition...), comme dans le QBasic du DOS. Une touche frappée pendant qu'Alt est enfoncée n'active pas la barre au relâchement. La souris (MOUCALLS, pointeur dessiné par <code>MouDrawPtr</code>) ouvre un menu d'un clic sur son titre.</li>
+	<li><b>Clavier</b> : <code>KbdCharIn</code> ; Maj + flèches sélectionne, Ctrl+Inser, Maj+Inser et Maj+Suppr copient, collent et coupent ; <b>Ctrl+Pause</b> arrête le programme (indicateur du noyau lu par <code>KrnKbdCtl 11</code>).</li>
+	<li><b>Exécution</b> : l'écran du programme est l'écran texte de la session ; F4 le remontre. <b>SCREEN 12</b> passe la session en VGA 640 × 480 en 16 couleurs, <b>SCREEN 13</b> en 320 × 200 en 256 couleurs (le texte écrit avec la police de 8 × 16 reste lisible : des deux lignes de l'image, la plus foncée n'efface pas l'autre) ; la palette (<code>PALETTE</code>) est envoyée au DAC. Le retour à l'EDI remet le mode texte.</li>
+	<li><b>SHELL</b> : la commande ou CMD.EXE (<code>SHELL</code> seul, retour par EXIT) s'exécute dans la même session, et Zero QBasic attend qu'elle se termine.</li>
+	<li><b>Quitter</b> (Fichier → Quitter) : l'écran est effacé et CMD.EXE reprend son invite dans la même session.</li>
+</ul>
+
+Essais dans QEMU, depuis une session plein écran : menus par Alt, Alt+F, Alt+E et F10 ; saisie d'un programme puis Maj+F5 (PRINT, FOR, INPUT, « Appuyez sur une touche pour continuer ») ; <code>qbasic /run graphe</code> (C:\QBASIC\GRAPHE.BAS : SCREEN 12 puis SCREEN 13) ; <code>SHELL "dir /w c:\qbasic"</code> ; une boucle sans fin arrêtée par Ctrl+Pause ; clic de souris sur Édition ; F4 ; Fichier → Quitter jusqu'à l'invite [C:\]. Lancé depuis le dossier Developer Kit, Zero QBasic s'ouvre toujours dans sa fenêtre de PM.
+
+<img width="640" height="480" alt="Zero QBasic en plein écran : NOMBRES.BAS et le menu Exécution, en mode texte" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/QBASIC_PLEIN.png" />
+
+<img width="640" height="480" alt="Zero QBasic en plein écran : sortie de NOMBRES.BAS dans l'écran texte de la session" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/QBASIC_PLEIN_EXEC.png" />
+
+<img width="640" height="480" alt="Zero QBasic en plein écran : GRAPHE.BAS en SCREEN 13 (320 x 200, 256 couleurs)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/QBASIC_PLEIN_SCR13.png" />
 
 <img width="640" height="480" alt="OS2-Zero : TRACEFMT, Tampon de traçage" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TRACEFMT.png" />
 
