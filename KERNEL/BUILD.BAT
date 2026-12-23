@@ -333,6 +333,12 @@ REM GAMEPAD.DLL (UsbCtl, UsbIntOpen/UsbIntRead) ; graphique du signal, demonstra
 ECHO == Bluetooth (OS2PC : APPS\BLUETOOT.PAS, peripheriques Bluetooth par USB)
 ..\BUILD\OS2PC -Q ..\APPS\BLUETOOT.PAS ..\BUILD\CD\BLUETOOT.EXE
 IF NOT EXIST ..\BUILD\CD\BLUETOOT.EXE GOTO ERREUR
+REM WiFi (dossier Outils reseau) : adaptateurs WiFi du bus PCI et cles USB (puce,
+REM micrologiciel exige ; pas encore de pilote 802.11), connexion actuelle par
+REM TCPIPINFO, mode demonstration (reseaux simules) ; profils C:\WIFI.INI sans mot de passe
+ECHO == WiFi (OS2PC : APPS\WIFI.PAS, adaptateurs sans fil et connexion actuelle)
+..\BUILD\OS2PC -Q ..\APPS\WIFI.PAS ..\BUILD\CD\WIFI.EXE
+IF NOT EXIST ..\BUILD\CD\WIFI.EXE GOTO ERREUR
 REM Serveur Web : aussi les bases Btrieve locales (Database.Connect('FOLDER=dossier'), ADODB, PDO btrieve:)
 ECHO == Serveur Web (OS2PC : APPS\WEBSRV.PAS, HTTP/HTTPS, PSP, ASP, PHP, console dans le style d'IIS)
 ..\BUILD\OS2PC -Q ..\APPS\WEBSRV.PAS ..\BUILD\CD\WEBSRV.EXE

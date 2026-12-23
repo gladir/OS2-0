@@ -7216,3 +7216,27 @@ l'indique. BLUETOOT /TEST ecrit l'etat et une recherche de 12 s sur COM1.
 Comme la Manette de jeu, l'application prend les controleurs USB au BIOS :
 le clavier et la souris USB emules par le BIOS ne repondent plus ensuite
 (le clavier et la souris PS/2 restent).
+
+WiFi (nouveau)
+--------------
+Le dossier Outils reseau contient l'application WiFi (WIFI.EXE), avec les
+menus et l'apparence d'OS/2 (Fichier, Reseaux, Affichage, Options, Aide).
+OS2-Zero n'a pas encore de pilote WiFi (802.11) : le reseau passe par la
+carte filaire. L'application reconnait les adaptateurs WiFi du bus PCI
+(classes 02h/80h et 0Dh, table de 176 puces Intel, Atheros/Qualcomm,
+Broadcom, Realtek, MediaTek, Ralink, Marvell) et les cles USB (table de 88
+modeles), et donne pour chacun la puce, le bus, les identifiants, la norme
+et le micrologiciel qu'un pilote devrait charger. Les cles USB ne sont
+cherchees que sur demande (Options -> Chercher les cles USB WiFi, ou
+WIFI /USB) : la pile USB de GAMEPAD.DLL prend alors les controleurs USB au
+BIOS, et un clavier ou une souris USB emules par le BIOS peuvent cesser de
+repondre (le clavier et la souris PS/2 restent). L'onglet Connexion montre
+l'etat reel de la connexion filaire (TCPIP32 : carte, MAC, IP, masque,
+passerelle, DNS, DHCP). Le mode demonstration (F9, WIFI /DEMO, ou propose
+au demarrage) montre des reseaux SIMULES, comme le titre et la barre
+d'etat l'indiquent : liste triable (clic sur un titre de colonne), force
+du signal dans le temps, occupation des canaux 2,4 et 5 GHz avec le canal
+conseille, details, et une connexion simulee par la boite Se connecter
+(cle masquee). Les profils sont dans C:\WIFI.INI, sans aucun mot de
+passe : il est redemande a chaque connexion. Fichier -> Enregistrer la
+liste ecrit C:\WIFI.TXT. WIFI /TEST [/DEMO] ecrit l'etat sur COM1.

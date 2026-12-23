@@ -491,6 +491,17 @@ echo "== Client SourceForge (OS2PC : APPS/SFCLIENT.PAS, projets Subversion de So
 # de la force du signal, mode demonstration (donnees simulees, ainsi nomme)
 echo "== Bluetooth (OS2PC : APPS/BLUETOOT.PAS, peripheriques Bluetooth par USB)"
 "$W/os2pc" -Q "$ROOT/APPS/BLUETOOT.PAS" "$W/cd/BLUETOOT.EXE"
+# WiFi (dossier Outils reseau) : un seul source, APPS/WIFI.PAS ; OS2-Zero n'a pas
+# encore de pilote 802.11 : l'application reconnait les adaptateurs WiFi du bus
+# PCI (classe 02h/80h, 0Dh et table de puces Intel, Atheros/Qualcomm, Broadcom,
+# Realtek, MediaTek, Ralink, Marvell) et les cles USB (table VID:PID, recherche
+# USB par GAMEPAD.DLL seulement sur demande : elle prend les controleurs au
+# BIOS), avec le micrologiciel qu'ils exigeraient ; onglet Connexion : etat
+# reel de lan0 par TCPIPINFO (fil de travail) ; mode demonstration (reseaux
+# simules, ainsi nommes) : liste triable, signal, canaux 2,4/5 GHz, details,
+# boite Se connecter (cle masquee, jamais enregistree), profils C:\WIFI.INI
+echo "== WiFi (OS2PC : APPS/WIFI.PAS, adaptateurs sans fil et connexion actuelle)"
+"$W/os2pc" -Q "$ROOT/APPS/WIFI.PAS" "$W/cd/WIFI.EXE"
 # Serveur Web (dossier Outils reseau) : un seul source, APPS/WEBSRV.PAS, pour
 # le serveur (WEBSRV /SERVICE : HTTP/1.1, HTTPS TLS 1.3, hotes virtuels,
 # moteurs PSP, ASP et PHP integres) et sa console de Presentation Manager dans le
