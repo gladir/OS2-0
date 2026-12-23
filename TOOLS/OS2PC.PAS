@@ -13726,6 +13726,634 @@ Begin
   End;
 End;
 
+{ ============================================================ }
+{ METHODES D OBJET (Object de Turbo Pascal 5.5/7)               }
+{ ------------------------------------------------------------ }
+{ Une methode T.M devient une routine ordinaire nommee T__M dont }
+{ le premier parametre, cache, est Var Self : T (adresse de     }
+{ l instance) :                                                 }
+{ - TokenPoolRewriteMethods recrit les en-tetes des             }
+{   implementations (Procedure T.M(A : X) devient Procedure     }
+{   T__M(Var Self : T; A : X) ; Constructor et Destructor       }
+{   deviennent des Procedure ; une liste de parametres omise     }
+{   est reprise de la declaration dans le type) et entoure le    }
+{   corps (et ceux des routines imbriquees) de With Self Do      }
+{   Begin ... End : champs et methodes de T et de ses ancetres   }
+{   sont accessibles sans prefixe. M := valeur (resultat d une   }
+{   fonction) devient T__M := valeur.                           }
+{ - ParseTypeDecls note les types objets (ObjTab) et leurs       }
+{   methodes (MethTab) : genre, virtuelle ou non, case dans la   }
+{   VMT.                                                        }
+{ - Un appel V.M(...), P^.M, With V Do M, M (dans une methode),  }
+{   Inherited M, T.M (ancetre, dans une methode) empile          }
+{   l adresse de l instance puis les arguments (MethCallW32).     }
+{ - Methodes virtuelles : table des methodes virtuelles (VMT) en }
+{   donnees : +0 taille de l instance, +4 VMT de l ancetre (0 si  }
+{   aucune), +8 adresses des methodes virtuelles, dans l ordre   }
+{   de leur premiere declaration. Le pointeur de VMT est range    }
+{   dans l instance apres les champs du premier type qui a des    }
+{   methodes virtuelles (comme Turbo Pascal) ; il est place a     }
+{   l appel d un constructeur sur une instance (V.Init, P^.Init,  }
+{   New(P, Init)), pas par Inherited Init. Un appel sur une        }
+{   variable (globale ou locale) est lie statiquement, comme le    }
+{   type exact est connu ; au travers d un pointeur, d un          }
+{   parametre ou de Self, il passe par la VMT.                    }
+{ ============================================================ }
+
+Const
+  OBJ_MAX  = 512;
+  METH_MAX = 4096;
+  MK_PROC  = 0;
+  MK_FUNC  = 1;
+  MK_CTOR  = 2;
+  MK_DTOR  = 3;
+
+Var
+  ObjCnt   : LongInt;
+  ObjTI    : Array[0..OBJ_MAX - 1] Of LongInt;   { type objet (TypeTab)              }
+  ObjPar   : Array[0..OBJ_MAX - 1] Of LongInt;   { ancetre (ObjTab) ou -1            }
+  ObjVmt   : Array[0..OBJ_MAX - 1] Of LongInt;   { offset du pointeur de VMT, ou -1  }
+  ObjSlots : Array[0..OBJ_MAX - 1] Of LongInt;   { nombre de methodes virtuelles     }
+  ObjNm    : Array[0..OBJ_MAX - 1] Of String[63];
+  MethCnt  : LongInt;
+  MethObj  : Array[0..METH_MAX - 1] Of LongInt;  { objet qui declare la methode      }
+  MethKind : Array[0..METH_MAX - 1] Of LongInt;  { MK_PROC, MK_FUNC, MK_CTOR, MK_DTOR }
+  MethSlot : Array[0..METH_MAX - 1] Of LongInt;  { case dans la VMT, -1 : statique   }
+  MethAbs  : Array[0..METH_MAX - 1] Of Boolean;  { Abstract (sans implementation)    }
+  MethNm   : Array[0..METH_MAX - 1] Of String[63];
+  MethLn   : Array[0..METH_MAX - 1] Of LongInt;  { ligne de la declaration           }
+
+  { recriture du pool de jetons }
+  RwOut    : ^TLongArr;          { >= 0 : jeton source ; < 0 : -(k+1), jeton nouveau k }
+  RwOutCap : LongInt;
+  RwOutCnt : LongInt;
+  RwNew    : ^TArr_TokenPool;    { jetons nouveaux (fiches ChunkNew)  }
+  RwNewRef : ^TLongArr;          { jeton source de reference (ligne, $H+) }
+  RwNewCap : LongInt;
+  RwNewCnt : LongInt;
+
+  { generation des appels de methodes }
+  MethSelfArg  : Boolean;    { W32PushArgs : Self deja empile (argument 0)          }
+  LvPoly       : Boolean;    { designateur au travers d un pointeur, d un parametre  }
+                             { ou de Self : appel virtuel par la VMT                 }
+  LvMethCalled : Boolean;    { ParseLValueSuffixW32 a appele une methode (EAX = resultat) }
+  WithPoly     : Array[0..7] Of Boolean;   { WITH : LvPoly de l expression        }
+  WithIsSelf   : Array[0..7] Of Boolean;   { WITH Self (corps d une methode)       }
+
+{ index ObjTab du type objet T, ou -1 }
+Function ObjOfType(T : LongInt) : LongInt;
+Var K, R : LongInt;
+Begin
+  ObjOfType := -1;
+  If (T < 0) Or (T >= TypeCount) Then Exit;
+  R := TypeResolve(T);
+  For K := ObjCnt - 1 DownTo 0 Do
+    If (ObjTI[K] = T) Or (ObjTI[K] = R) Then
+    Begin
+      ObjOfType := K;
+      Exit;
+    End;
+End;
+
+{ methode Nm de l objet OI ou de ses ancetres, ou -1 }
+Function MethFind(OI : LongInt; Const Nm : TString) : LongInt;
+Var K, Guard : LongInt;
+Begin
+  MethFind := -1;
+  Guard := 0;
+  While (OI >= 0) And (Guard < OBJ_MAX) Do
+  Begin
+    For K := 0 To MethCnt - 1 Do
+      If (MethObj[K] = OI) And (MethNm[K] = Nm) Then
+      Begin
+        MethFind := K;
+        Exit;
+      End;
+    OI := ObjPar[OI];
+    Inc(Guard);
+  End;
+End;
+
+{ nom de la routine qui implemente la methode MI }
+Function MethProcName(MI : LongInt) : TString;
+Begin
+  MethProcName := ObjNm[MethObj[MI]] + '__' + MethNm[MI];
+End;
+
+{ label de la VMT de l objet OI }
+Function ObjVmtLbl(OI : LongInt) : TString;
+Begin
+  ObjVmtLbl := '_TPVMT_' + ObjNm[OI];
+End;
+
+{ nouvel objet de type TI (ancetre : type BT, ou -1) }
+Function ObjRegister(TI : LongInt; Const Nm : TString; BT : LongInt) : LongInt;
+Var OI : LongInt;
+Begin
+  If ObjCnt >= OBJ_MAX Then FatalError('trop de types objets (' + IntToStr_(OBJ_MAX) + ' au plus)');
+  OI := ObjCnt;
+  Inc(ObjCnt);
+  ObjTI[OI] := TI;
+  ObjNm[OI] := StrUpperCase(Nm);
+  ObjPar[OI] := ObjOfType(BT);
+  ObjVmt[OI] := -1;
+  ObjSlots[OI] := 0;
+  If ObjPar[OI] >= 0 Then
+  Begin
+    ObjVmt[OI] := ObjVmt[ObjPar[OI]];
+    ObjSlots[OI] := ObjSlots[ObjPar[OI]];
+  End;
+  ObjRegister := OI;
+End;
+
+{ declaration d une methode dans le type objet OI : I sur PROCEDURE,
+  FUNCTION, CONSTRUCTOR ou DESTRUCTOR ; I passe l en-tete et les
+  directives (Virtual, Abstract...) }
+Procedure ObjParseMethod(OI : LongInt; Var I : LongInt);
+Var
+  Kind, Depth, M, P, Ln : LongInt;
+  Nm, U : TString;
+  IsVirt, IsAbs : Boolean;
+Begin
+  U := TokUpAt(I);
+  Ln := TokenPool^[I]^.Line;
+  Kind := MK_PROC;
+  If U = 'FUNCTION' Then Kind := MK_FUNC
+  Else If U = 'CONSTRUCTOR' Then Kind := MK_CTOR
+  Else If U = 'DESTRUCTOR' Then Kind := MK_DTOR;
+  Inc(I);
+  Nm := TokUpAt(I);
+  If Nm = '' Then FatalError('nom de methode attendu dans le type ' + ObjNm[OI]);
+  Inc(I);
+  If TokIsPunct(I, '.') Then
+    FatalError('methode ' + ObjNm[OI] + '.' + Nm + ' : implementation d interface non prise en charge');
+  { parametres et resultat : jusqu au ';' hors parentheses }
+  Depth := 0;
+  While (I < TokenCount) And Not ((Depth = 0) And TokIsPunct(I, ';')) Do
+  Begin
+    If TokIsPunct(I, '(') Then Inc(Depth)
+    Else If TokIsPunct(I, ')') Then Dec(Depth)
+    Else If (Depth = 0) And TokIsKw(I, 'END') Then Break;
+    Inc(I);
+  End;
+  If TokIsPunct(I, ';') Then Inc(I);
+  { directives }
+  IsVirt := False;
+  IsAbs := False;
+  While I < TokenCount Do
+  Begin
+    U := TokUpAt(I);
+    If (U = 'VIRTUAL') Or (U = 'DYNAMIC') Or (U = 'OVERRIDE') Then IsVirt := True
+    Else If U = 'ABSTRACT' Then IsAbs := True
+    Else If (U = 'STATIC') Or (U = 'REINTRODUCE') Or (U = 'INLINE') Or
+            (U = 'FAR') Or (U = 'NEAR') Or (U = 'MESSAGE') Or (U = 'EXPORT') Or
+            (U = 'ASSEMBLER') Then
+    Else If (U = 'OVERLOAD') Then
+      FatalError('methode ' + ObjNm[OI] + '.' + Nm + ' : Overload non pris en charge')
+    Else If (U = 'CDECL') Or (U = 'STDCALL') Or (U = 'PASCAL') Or (U = 'REGISTER') Or
+            (U = 'SAFECALL') Then
+      FatalError('methode ' + ObjNm[OI] + '.' + Nm + ' : convention d appel ' + U + ' non prise en charge')
+    Else Break;
+    Inc(I);
+    { Virtual n (TP : methode dynamique), Message id : argument ignore }
+    While (I < TokenCount) And Not TokIsPunct(I, ';') And Not TokIsKw(I, 'END') Do Inc(I);
+    If TokIsPunct(I, ';') Then Inc(I);
+  End;
+  If MethCnt >= METH_MAX Then FatalError('trop de methodes d objet (' + IntToStr_(METH_MAX) + ' au plus)');
+  For P := 0 To MethCnt - 1 Do
+    If (MethObj[P] = OI) And (MethNm[P] = Nm) Then
+      FatalError('methode ' + ObjNm[OI] + '.' + Nm + ' declaree deux fois (surcharge non prise en charge)');
+  M := MethCnt;
+  Inc(MethCnt);
+  MethObj[M] := OI;
+  MethNm[M] := Nm;
+  MethKind[M] := Kind;
+  MethSlot[M] := -1;
+  MethAbs[M] := IsAbs;
+  MethLn[M] := Ln;
+  P := MethFind(ObjPar[OI], Nm);
+  If IsVirt Then
+  Begin
+    { redefinition d une methode virtuelle d un ancetre : meme case }
+    If (P >= 0) And (MethSlot[P] >= 0) Then
+      MethSlot[M] := MethSlot[P]
+    Else
+    Begin
+      MethSlot[M] := ObjSlots[OI];
+      Inc(ObjSlots[OI]);
+    End;
+  End
+  Else If (P >= 0) And (MethSlot[P] >= 0) Then
+    FatalError('methode ' + ObjNm[OI] + '.' + Nm + ' : Virtual attendu (la methode de l ancetre ' +
+               ObjNm[MethObj[P]] + ' est virtuelle)');
+  If IsAbs And (MethSlot[M] < 0) Then
+    FatalError('methode ' + ObjNm[OI] + '.' + Nm + ' : Abstract sans Virtual');
+End;
+
+{ methode de la case S de la VMT de OI (la plus derivee), ou -1 }
+Function ObjSlotMeth(OI, S : LongInt) : LongInt;
+Var K, Guard : LongInt;
+Begin
+  ObjSlotMeth := -1;
+  Guard := 0;
+  While (OI >= 0) And (Guard < OBJ_MAX) Do
+  Begin
+    For K := 0 To MethCnt - 1 Do
+      If (MethObj[K] = OI) And (MethSlot[K] = S) Then
+      Begin
+        ObjSlotMeth := K;
+        Exit;
+      End;
+    OI := ObjPar[OI];
+    Inc(Guard);
+  End;
+End;
+
+{ ---- Recriture des implementations de methodes (jetons) ---- }
+
+Procedure RwPut(V : LongInt);
+Var P : Pointer; NC : LongInt;
+Begin
+  If RwOutCnt >= RwOutCap Then
+  Begin
+    NC := RwOutCap * 2;
+    If NC < 4096 Then NC := 4096;
+    P := RwOut; TabGrow(P, RwOutCap, NC, SizeOf(LongInt)); RwOut := P;
+    RwOutCap := NC;
+  End;
+  RwOut^[RwOutCnt] := V;
+  Inc(RwOutCnt);
+End;
+
+{ nouveau jeton : copie du jeton Src (ou du jeton Ref avec Kind et V si Src < 0) }
+Procedure RwNewTok(Src : LongInt; Kind : TTokenKind; Const V : TString; Ref : LongInt);
+Var P : Pointer; NC : LongInt; T : PToken;
+Begin
+  If RwNewCnt >= RwNewCap Then
+  Begin
+    NC := RwNewCap * 2;
+    If NC < 256 Then NC := 256;
+    P := RwNew; TabGrow(P, RwNewCap, NC, SizeOf(Pointer)); RwNew := P;
+    P := RwNewRef; TabGrow(P, RwNewCap, NC, SizeOf(LongInt)); RwNewRef := P;
+    RwNewCap := NC;
+  End;
+  T := ChunkNew(SizeOf(TToken));
+  If Src >= 0 Then
+  Begin
+    T^ := TokenPool^[Src]^;
+    Ref := Src;
+  End
+  Else
+  Begin
+    T^ := TokenPool^[Ref]^;
+    T^.Kind := Kind;
+    T^.Val := V;
+    T^.IntVal := 0;
+    T^.IntHi := 0;
+    T^.Is64 := False;
+  End;
+  RwNew^[RwNewCnt] := T;
+  RwNewRef^[RwNewCnt] := Ref;
+  RwPut(-(RwNewCnt + 1));
+  Inc(RwNewCnt);
+End;
+
+{ remplacer le pool par la sequence RwOut ; les fiches des jetons
+  ecartes et celles de reserve recoivent les jetons nouveaux, puis
+  restent en reserve (une fiche par case de TokenPool) }
+Procedure RwApply;
+Var
+  N, J, K, S, Src : LongInt;
+  NP : ^TArr_TokenPool;
+  Used, FH, FT, FV : ^TArr_TokVariantCase;
+  P : Pointer;
+Begin
+  N := RwOutCnt;
+  While TokCap < N + 1 Do TokenGrow;
+  P := Nil; TabGrow(P, 0, TokCap, SizeOf(Pointer)); NP := P;
+  P := Nil; TabGrow(P, 0, TokCap, SizeOf(Boolean)); Used := P;
+  P := Nil; TabGrow(P, 0, TokCap, SizeOf(Boolean)); FH := P;
+  P := Nil; TabGrow(P, 0, TokCap, SizeOf(Boolean)); FT := P;
+  P := Nil; TabGrow(P, 0, TokCap, SizeOf(Boolean)); FV := P;
+  For J := 0 To N - 1 Do
+  Begin
+    Src := RwOut^[J];
+    If Src >= 0 Then
+    Begin
+      NP^[J] := TokenPool^[Src];
+      Used^[Src] := True;
+      FH^[J] := TokHPlus^[Src];
+      FT^[J] := TokIsTry^[Src];
+      FV^[J] := TokVariantCase^[Src];
+    End
+    Else
+    Begin
+      NP^[J] := Nil;
+      FH^[J] := TokHPlus^[RwNewRef^[-Src - 1]];
+      FT^[J] := False;
+      FV^[J] := False;
+    End;
+  End;
+  S := 0;
+  For J := 0 To N - 1 Do
+    If RwOut^[J] < 0 Then
+    Begin
+      While Used^[S] Do Inc(S);
+      Used^[S] := True;
+      NP^[J] := TokenPool^[S];
+      NP^[J]^ := RwNew^[-RwOut^[J] - 1]^;
+    End;
+  K := N;
+  For S := 0 To TokCap - 1 Do
+    If Not Used^[S] Then
+    Begin
+      NP^[K] := TokenPool^[S];
+      Inc(K);
+    End;
+  For J := 0 To TokCap - 1 Do TokenPool^[J] := NP^[J];
+  For J := 0 To TokCap - 1 Do
+  Begin
+    TokHPlus^[J] := FH^[J];
+    TokIsTry^[J] := FT^[J];
+    TokVariantCase^[J] := FV^[J];
+  End;
+  TokenCount := N;
+  P := NP; FreeMem(P, TokCap * SizeOf(Pointer));
+  P := Used; FreeMem(P, TokCap * SizeOf(Boolean));
+  P := FH; FreeMem(P, TokCap * SizeOf(Boolean));
+  P := FT; FreeMem(P, TokCap * SizeOf(Boolean));
+  P := FV; FreeMem(P, TokCap * SizeOf(Boolean));
+End;
+
+Function RwRoutineKw(I : LongInt) : Boolean;
+Var U : TString;
+Begin
+  RwRoutineKw := False;
+  If (I < 0) Or (I >= TokenCount) Or (TokenPool^[I]^.Kind <> TK_KEYWORD) Then Exit;
+  U := StrUpperCase(TokenPool^[I]^.Val);
+  RwRoutineKw := (U = 'PROCEDURE') Or (U = 'FUNCTION') Or (U = 'CONSTRUCTOR') Or
+                 (U = 'DESTRUCTOR');
+End;
+
+{ en-tete d implementation de methode : Procedure T.M }
+Function RwIsMethHead(I : LongInt) : Boolean;
+Begin
+  RwIsMethHead := RwRoutineKw(I) And (I + 3 < TokenCount) And
+    ((TokenPool^[I + 1]^.Kind = TK_IDENT) Or (TokenPool^[I + 1]^.Kind = TK_KEYWORD)) And
+    TokIsPunct(I + 2, '.') And
+    ((TokenPool^[I + 3]^.Kind = TK_IDENT) Or (TokenPool^[I + 3]^.Kind = TK_KEYWORD)) And
+    Not TokIsProcType(I);
+End;
+
+{ declaration de la methode MName dans le type objet TName : index du
+  jeton qui suit son nom, ou -1 }
+Function RwFindDecl(Const TName, MName : TString) : LongInt;
+Var I, J, Depth : LongInt; U : TString;
+Begin
+  RwFindDecl := -1;
+  For I := 0 To TokenCount - 3 Do
+    If (TokUpAt(I) = TName) And (TokenPool^[I + 1]^.Val = '=') Then
+    Begin
+      J := I + 2;
+      If TokIsKw(J, 'PACKED') Then Inc(J);
+      If Not ((TokenPool^[J]^.Kind = TK_KEYWORD) And (TokUpAt(J) = 'OBJECT')) Then Continue;
+      Inc(J);
+      Depth := 1;
+      While (J < TokenCount) And (Depth > 0) Do
+      Begin
+        If TokenPool^[J]^.Kind = TK_KEYWORD Then
+        Begin
+          U := StrUpperCase(TokenPool^[J]^.Val);
+          If (U = 'RECORD') Or (U = 'OBJECT') Then Inc(Depth)
+          Else If U = 'END' Then Dec(Depth)
+          Else If (Depth = 1) And RwRoutineKw(J) And (TokUpAt(J + 1) = MName) Then
+          Begin
+            RwFindDecl := J + 2;
+            Exit;
+          End;
+        End;
+        Inc(J);
+      End;
+    End;
+End;
+
+{ copier les jetons de I jusqu au ';' (hors parentheses) compris }
+Procedure RwCopyToSemi(Var I : LongInt);
+Var Depth : LongInt;
+Begin
+  Depth := 0;
+  While I < TokenCount Do
+  Begin
+    If TokIsPunct(I, '(') Then Inc(Depth)
+    Else If TokIsPunct(I, ')') Then Dec(Depth);
+    RwPut(I);
+    Inc(I);
+    If (Depth <= 0) And TokIsPunct(I - 1, ';') Then Exit;
+  End;
+End;
+
+{ bloc d une methode ou d une routine imbriquee (I apres l en-tete) :
+  declarations copiees, corps entoure de With Self Do Begin ... End }
+Procedure RwBlock(Var I : LongInt; Const MName, NewName : TString);
+Var U : TString; Depth, Ref : LongInt;
+Begin
+  While I < TokenCount Do
+  Begin
+    U := TokUpAt(I);
+    If (U = 'FORWARD') Or (U = 'EXTERNAL') Then
+    Begin
+      RwCopyToSemi(I);
+      Exit;
+    End;
+    If (TokenPool^[I]^.Kind = TK_KEYWORD) And (U = 'ASM') Then
+    Begin
+      RwPut(I); Inc(I);
+      While (I < TokenCount) And Not TokIsKw(I, 'END') Do Begin RwPut(I); Inc(I); End;
+      If I < TokenCount Then Begin RwPut(I); Inc(I); End;
+      Exit;
+    End;
+    If (TokenPool^[I]^.Kind = TK_KEYWORD) And (U = 'BEGIN') Then
+    Begin
+      Ref := I;
+      RwPut(I); Inc(I);
+      RwNewTok(-1, TK_KEYWORD, 'with', Ref);
+      RwNewTok(-1, TK_IDENT, 'SELF', Ref);
+      RwNewTok(-1, TK_KEYWORD, 'do', Ref);
+      RwNewTok(-1, TK_KEYWORD, 'begin', Ref);
+      Depth := 1;
+      While I < TokenCount Do
+      Begin
+        If TokenPool^[I]^.Kind = TK_KEYWORD Then
+        Begin
+          U := StrUpperCase(TokenPool^[I]^.Val);
+          If (U = 'CASE') And TokVariantCase^[I] Then
+          Else If (U = 'BEGIN') Or (U = 'CASE') Or (U = 'REPEAT') Or (U = 'ASM') Or
+                  (U = 'RECORD') Or (U = 'OBJECT') Then
+            Inc(Depth)
+          Else If (U = 'END') Or (U = 'UNTIL') Then
+            Dec(Depth);
+          If Depth = 0 Then Break;
+        End;
+        { resultat de la fonction : M := valeur (en mode OBJFPC : M seul) }
+        If (MName <> '') And (TokenPool^[I]^.Kind = TK_IDENT) And
+           (StrUpperCase(TokenPool^[I]^.Val) = MName) And
+           Not ((I > 0) And (TokIsPunct(I - 1, '.') Or TokIsKw(I - 1, 'INHERITED'))) And
+           (TokIsOp(I + 1, ':=') Or (ModeFpc64 And Not TokIsPunct(I + 1, '('))) Then
+          TokenPool^[I]^.Val := NewName;
+        RwPut(I); Inc(I);
+      End;
+      If I < TokenCount Then
+      Begin
+        RwNewTok(-1, TK_KEYWORD, 'end', I);
+        RwPut(I); Inc(I);
+      End;
+      Exit;
+    End;
+    If RwRoutineKw(I) And Not TokIsProcType(I) Then
+    Begin
+      { routine imbriquee : en-tete puis bloc }
+      RwCopyToSemi(I);
+      RwBlock(I, MName, NewName);
+      Continue;
+    End;
+    If (TokenPool^[I]^.Kind = TK_KEYWORD) And ((U = 'RECORD') Or (U = 'OBJECT')) Then
+    Begin
+      { type local : jusqu a son END }
+      Depth := 0;
+      Repeat
+        If TokenPool^[I]^.Kind = TK_KEYWORD Then
+        Begin
+          U := StrUpperCase(TokenPool^[I]^.Val);
+          If (U = 'CASE') And TokVariantCase^[I] Then
+          Else If (U = 'RECORD') Or (U = 'OBJECT') Or (U = 'CASE') Then Inc(Depth)
+          Else If U = 'END' Then Dec(Depth);
+        End;
+        RwPut(I); Inc(I);
+      Until (I >= TokenCount) Or (Depth <= 0);
+      Continue;
+    End;
+    RwPut(I); Inc(I);
+  End;
+End;
+
+{ en-tete Procedure T.M(...) en I : recrit, puis son bloc }
+Procedure RwMethod(Var I : LongInt);
+Var
+  K0, D, Depth : LongInt;
+  TName, MName, NewName, U : TString;
+  HasPar : Boolean;
+Begin
+  K0 := I;
+  U := TokUpAt(I);
+  TName := TokUpAt(I + 1);
+  MName := TokUpAt(I + 3);
+  NewName := TName + '__' + MName;
+  If (U = 'CONSTRUCTOR') Or (U = 'DESTRUCTOR') Then TokenPool^[I]^.Val := 'procedure';
+  RwPut(I);
+  TokenPool^[I + 1]^.Kind := TK_IDENT;
+  TokenPool^[I + 1]^.Val := NewName;
+  RwPut(I + 1);
+  I := I + 4;
+  { parametre cache : Var Self : T }
+  RwNewTok(-1, TK_PUNCT, '(', K0);
+  RwNewTok(-1, TK_KEYWORD, 'var', K0);
+  RwNewTok(-1, TK_IDENT, 'SELF', K0);
+  RwNewTok(-1, TK_PUNCT, ':', K0);
+  RwNewTok(-1, TK_IDENT, TName, K0);
+  D := -1;
+  If (Not TokIsPunct(I, '(')) Or (U = 'FUNCTION') Then
+    D := RwFindDecl(TName, MName);
+  HasPar := False;
+  If TokIsPunct(I, '(') Then
+  Begin
+    { parametres de l implementation }
+    HasPar := True;
+    RwNewTok(-1, TK_PUNCT, ';', K0);
+    Inc(I);
+    Depth := 1;
+    While (I < TokenCount) And (Depth > 0) Do
+    Begin
+      If TokIsPunct(I, '(') Then Inc(Depth)
+      Else If TokIsPunct(I, ')') Then Dec(Depth);
+      RwPut(I); Inc(I);
+    End;
+  End
+  Else If (D >= 0) And TokIsPunct(D, '(') Then
+  Begin
+    { liste omise : celle de la declaration dans le type }
+    HasPar := True;
+    RwNewTok(-1, TK_PUNCT, ';', K0);
+    Inc(D);
+    Depth := 1;
+    While (D < TokenCount) And (Depth > 0) Do
+    Begin
+      If TokIsPunct(D, '(') Then Inc(Depth)
+      Else If TokIsPunct(D, ')') Then Dec(Depth);
+      RwNewTok(D, TK_PUNCT, '', K0); Inc(D);
+    End;
+  End;
+  If Not HasPar Then RwNewTok(-1, TK_PUNCT, ')', K0);
+  { type du resultat omis : celui de la declaration }
+  If (U = 'FUNCTION') And Not TokIsPunct(I, ':') And (D >= 0) Then
+  Begin
+    If TokIsPunct(D, '(') Then
+    Begin
+      Inc(D); Depth := 1;
+      While (D < TokenCount) And (Depth > 0) Do
+      Begin
+        If TokIsPunct(D, '(') Then Inc(Depth)
+        Else If TokIsPunct(D, ')') Then Dec(Depth);
+        Inc(D);
+      End;
+    End;
+    If TokIsPunct(D, ':') Then
+      While (D < TokenCount) And Not TokIsPunct(D, ';') Do
+      Begin
+        RwNewTok(D, TK_PUNCT, '', K0); Inc(D);
+      End;
+  End;
+  { reste de l en-tete (: resultat ; directives) }
+  RwCopyToSemi(I);
+  { seule une fonction a un resultat (M := valeur) }
+  If U <> 'FUNCTION' Then MName := '';
+  RwBlock(I, MName, NewName);
+End;
+
+Procedure TokenPoolRewriteMethods;
+Var I : LongInt; Any : Boolean;
+Begin
+  ObjCnt := 0;
+  MethCnt := 0;
+  Any := False;
+  For I := 0 To TokenCount - 4 Do
+    If RwIsMethHead(I) Then
+    Begin
+      Any := True;
+      Break;
+    End;
+  If Not Any Then Exit;
+  RwOutCnt := 0;
+  RwNewCnt := 0;
+  I := 0;
+  While I < TokenCount Do
+  Begin
+    If RwIsMethHead(I) Then
+    Begin
+      If (I > 0) And (TokIsKw(I - 1, 'CLASS') Or TokIsKw(I - 1, 'OBJECT')) Then
+        FatalError('ligne ' + IntToStr_(TokenPool^[I]^.Line) +
+                   ' : methode de classe (Class Procedure) non prise en charge');
+      RwMethod(I);
+    End
+    Else
+    Begin
+      RwPut(I);
+      Inc(I);
+    End;
+  End;
+  RwApply;
+  MarkVariantCases;
+End;
+
 Procedure ParseTypeDecls;
 Var
   I       : LongInt;
@@ -13754,7 +14382,8 @@ Var
   ElemSz  : LongInt;
   BaseTN  : TString;
   BTIdx   : LongInt;
-  ObjPar  : TString;
+  ObjParN : TString;
+  OI      : LongInt;
   { Multi-dim arrays }
   DimLo   : Array[0..7] Of LongInt;
   DimHi   : Array[0..7] Of LongInt;
@@ -13943,7 +14572,7 @@ Begin
             Inc(I);
             FC := 0;
             FOfs := 0;
-            ObjPar := '';
+            ObjParN := '';
 
             { Heritage : OBJECT(Parent) }
             If (I < TokenCount) And (TokenPool^[I]^.Kind = TK_PUNCT) And
@@ -13954,7 +14583,7 @@ Begin
                  ((TokenPool^[I]^.Kind = TK_IDENT) Or
                   (TokenPool^[I]^.Kind = TK_KEYWORD)) Then
               Begin
-                ObjPar := StrUpperCase(TokenPool^[I]^.Val);
+                ObjParN := StrUpperCase(TokenPool^[I]^.Val);
                 Inc(I);
               End;
               If (I < TokenCount) And (TokenPool^[I]^.Kind = TK_PUNCT) And
@@ -13962,7 +14591,7 @@ Begin
                 Inc(I);
 
               { Copier les champs du parent }
-              BTIdx := TypeFindByName(ObjPar);
+              BTIdx := TypeFindByName(ObjParN);
               If (BTIdx >= 0) And (TypeTab^[BTIdx]^.Kind = TYK_OBJECT) Then
               Begin
                 FC := TypeTab^[BTIdx]^.FieldCount;
@@ -13973,7 +14602,7 @@ Begin
             TIdx := TypeAdd(TYK_OBJECT, TName, 0, 4, False, -1);
 
             { Copier champs du parent si heritage }
-            If (ObjPar <> '') And (BTIdx >= 0) Then
+            If (ObjParN <> '') And (BTIdx >= 0) Then
             Begin
               If TIdx >= 0 Then
               Begin
@@ -13990,7 +14619,12 @@ Begin
               End;
             End;
 
-            { Parser les champs et methodes }
+            If ObjParN = '' Then OI := ObjRegister(TIdx, TName, -1)
+            Else OI := ObjRegister(TIdx, TName, BTIdx);
+
+            { Parser les champs et les methodes : Nom [, Nom] : Type ;
+              PROCEDURE / FUNCTION / CONSTRUCTOR / DESTRUCTOR (MethTab) ;
+              Private, Public, Protected, Published : ignores }
             While I < TokenCount Do
             Begin
               If (TokenPool^[I]^.Kind = TK_KEYWORD) And
@@ -13999,92 +14633,77 @@ Begin
                 Inc(I);
                 Break;
               End;
-
-              { Skip CONSTRUCTOR, DESTRUCTOR, PROCEDURE, FUNCTION }
-              Up := '';
-              If TokenPool^[I]^.Kind = TK_KEYWORD Then
-                Up := StrUpperCase(TokenPool^[I]^.Val);
-              If (Up = 'CONSTRUCTOR') Or (Up = 'DESTRUCTOR') Or
-                 (Up = 'PROCEDURE') Or (Up = 'FUNCTION') Or
-                 (Up = 'VIRTUAL') Or (Up = 'PRIVATE') Or
-                 (Up = 'PUBLIC') Or (Up = 'SEGMENT') Then
+              Up := TokUpAt(I);
+              If (TokenPool^[I]^.Kind = TK_KEYWORD) And
+                 ((Up = 'CONSTRUCTOR') Or (Up = 'DESTRUCTOR') Or
+                  (Up = 'PROCEDURE') Or (Up = 'FUNCTION')) Then
               Begin
-                While (I < TokenCount) And
-                      Not ((TokenPool^[I]^.Kind = TK_PUNCT) And
-                           (TokIsP(I, ';'))) And
-                      Not ((TokenPool^[I]^.Kind = TK_KEYWORD) And
-                           (StrUpperCase(TokenPool^[I]^.Val) = 'END')) Do
-                  Inc(I);
-                If (I < TokenCount) And (TokenPool^[I]^.Kind = TK_PUNCT) And
-                   (TokIsP(I, ';')) Then
-                  Inc(I);
+                ObjParseMethod(OI, I);
                 Continue;
               End;
-
-              { Champ de l objet }
-              If (TokenPool^[I]^.Kind <> TK_IDENT) Then
+              If (Up = 'PRIVATE') Or (Up = 'PUBLIC') Or (Up = 'PROTECTED') Or
+                 (Up = 'PUBLISHED') Or (Up = 'STRICT') Then
               Begin
                 Inc(I);
                 Continue;
               End;
-              FName := StrUpperCase(TokenPool^[I]^.Val);
+              If (Up = 'PROPERTY') Or ((Up = 'OBJECT') And (TokenPool^[I]^.Kind = TK_KEYWORD)) Or
+                 (Up = 'CLASS') Then
+                FatalError('ligne ' + IntToStr_(TokenPool^[I]^.Line) + ' : ' + Up +
+                           ' dans un type objet non pris en charge');
+              If TokIsPunct(I, ';') Then
+              Begin
+                Inc(I);
+                Continue;
+              End;
+              If (TokenPool^[I]^.Kind <> TK_IDENT) And (TokenPool^[I]^.Kind <> TK_KEYWORD) Then
+              Begin
+                Inc(I);
+                Continue;
+              End;
+              { Champ(s) de l objet }
+              FNC := 0;
+              While (I < TokenCount) And ((TokenPool^[I]^.Kind = TK_IDENT) Or
+                    (TokenPool^[I]^.Kind = TK_KEYWORD)) Do
+              Begin
+                If FNC < 16 Then
+                Begin
+                  FNames[FNC] := StrUpperCase(TokenPool^[I]^.Val);
+                  Inc(FNC);
+                End;
+                Inc(I);
+                If TokIsPunct(I, ',') Then Inc(I) Else Break;
+              End;
+              If Not TokIsPunct(I, ':') Then
+              Begin
+                While (I < TokenCount) And Not TokIsPunct(I, ';') And Not TokIsKw(I, 'END') Do
+                  Inc(I);
+                Continue;
+              End;
               Inc(I);
+              FTIdx := ParseTypeExprAt(I);
+              FSz := TypeSizeofIdx(FTIdx);
+              For FNI := 0 To FNC - 1 Do
+                If (TIdx >= 0) And FieldRoom(TIdx, FC + 1) Then
+                Begin
+                  TypeTab^[TIdx]^.Fields^[FC].Name    := FNames[FNI];
+                  TypeTab^[TIdx]^.Fields^[FC].TypeIdx := FTIdx;
+                  TypeTab^[TIdx]^.Fields^[FC].Offset  := FOfs;
+                  Inc(FC);
+                  TypeTab^[TIdx]^.FieldCount := FC;
+                  FOfs := FOfs + FSz;
+                  TypeTab^[TIdx]^.Size := FOfs;
+                End;
+              If TokIsPunct(I, ';') Then Inc(I);
+            End;
 
-              If (I < TokenCount) And (TokenPool^[I]^.Kind = TK_PUNCT) And
-                 (TokIsP(I, ':')) Then
-                Inc(I)
-              Else
-              Begin
-                While (I < TokenCount) And
-                      Not ((TokenPool^[I]^.Kind = TK_PUNCT) And
-                           (TokIsP(I, ';'))) And
-                      Not ((TokenPool^[I]^.Kind = TK_KEYWORD) And
-                           (StrUpperCase(TokenPool^[I]^.Val) = 'END')) Do
-                  Inc(I);
-                If (I < TokenCount) And (TokenPool^[I]^.Kind = TK_PUNCT) And
-                   (TokIsP(I, ';')) Then Inc(I);
-                Continue;
-              End;
-
-              FTName := 'INTEGER';
-              If (I < TokenCount) And
-                 ((TokenPool^[I]^.Kind = TK_IDENT) Or
-                  (TokenPool^[I]^.Kind = TK_KEYWORD)) Then
-              Begin
-                FTName := StrUpperCase(TokenPool^[I]^.Val);
-                Inc(I);
-              End;
-
-              FSz := TPTypeSizeof(FTName);
-              If FSz < 0 Then
-              Begin
-                FTIdx := TypeFindByName(FTName);
-                If FTIdx >= 0 Then
-                  FSz := TypeTab^[FTIdx]^.Size
-                Else
-                  FSz := 4;
-              End;
-              FTIdx := TypeFindByName(FTName);
-              If FTIdx < 0 Then
-              Begin
-                WarnMsg('type de champ inconnu ' + FTName + ' (Integer suppose)');
-                FTIdx := TY_IDX_INTEGER;
-              End;
-
-              If (TIdx >= 0) And FieldRoom(TIdx, FC + 1) Then
-              Begin
-                TypeTab^[TIdx]^.Fields^[FC].Name    := FName;
-                TypeTab^[TIdx]^.Fields^[FC].TypeIdx := FTIdx;
-                TypeTab^[TIdx]^.Fields^[FC].Offset  := FOfs;
-                Inc(FC);
-                TypeTab^[TIdx]^.FieldCount := FC;
-                FOfs := FOfs + FSz;
-                TypeTab^[TIdx]^.Size := FOfs;
-              End;
-
-              If (I < TokenCount) And (TokenPool^[I]^.Kind = TK_PUNCT) And
-                 (TokIsP(I, ';')) Then
-                Inc(I);
+            { pointeur de VMT : apres les champs du premier type qui a des
+              methodes virtuelles }
+            If (TIdx >= 0) And (ObjSlots[OI] > 0) And (ObjVmt[OI] < 0) Then
+            Begin
+              ObjVmt[OI] := FOfs;
+              FOfs := FOfs + 4;
+              TypeTab^[TIdx]^.Size := FOfs;
             End;
 
             SIdx := SymAdd(TName, SK_TYPE, TIdx);
@@ -15764,6 +16383,7 @@ End;
 
 Procedure ParseExpr(PI : LongInt); Forward;
 Procedure ParseExprPrec(PI : LongInt; MinPrec : LongInt); Forward;
+Function InferExprType(PI : LongInt) : LongInt; Forward;
 Procedure ParseBody(PI : LongInt); Forward;
 Function ParseLValueAddrW32(PI : LongInt; Var T : LongInt) : Boolean; Forward;
 Function FuncDerefAt(PI, J : LongInt) : LongInt; Forward;
@@ -16515,6 +17135,14 @@ Begin
   ArgCount := 0;
   ArgBytes := 0;
   Pins := 0;
+  { appel de methode : Self (adresse de l instance) deja empile }
+  If MethSelfArg Then
+  Begin
+    MethSelfArg := False;
+    If ArgRoom(1) Then CallArgSz^[0] := 4;
+    ArgCount := 1;
+    ArgBytes := 4;
+  End;
   If EPMatch('(') Then
   Begin
     If Not EPMatch(')') Then
@@ -16649,6 +17277,253 @@ Begin
     EmitInstr('ADD ESP,' + IntToStr_(Clean));
   If (CalledPI >= 0) And ProcTab^[CalledPI]^.IsFunction Then
     LastVarTypeIdx := ProcTab^[CalledPI]^.RetTypeIdx;
+End;
+
+{ ---- Methodes d objet : VMT et appels (voir TokenPoolRewriteMethods) ---- }
+
+{ VMT des types objets qui ont des methodes virtuelles (donnees
+  initialisees : taille, VMT de l ancetre, adresses des methodes) }
+Procedure ObjEmitVmts;
+Var OI, S, M, P, Sz, Base : LongInt;
+Begin
+  For OI := 0 To ObjCnt - 1 Do
+  Begin
+    If ObjVmt[OI] < 0 Then Continue;
+    Sz := 8 + 4 * ObjSlots[OI];
+    Base := DataInitAlloc(Sz);
+    If Base < 0 Then FatalError('VMT de ' + ObjNm[OI] + ' : pool d initialisation plein');
+    DataInitPutInt(Base, 4, TypeSizeofIdx(ObjTI[OI]));
+    If (ObjPar[OI] >= 0) And (ObjVmt[ObjPar[OI]] >= 0) Then
+      DataInitAddFix(Base + 4, ObjVmtLbl(ObjPar[OI]));
+    For S := 0 To ObjSlots[OI] - 1 Do
+    Begin
+      M := ObjSlotMeth(OI, S);
+      If M < 0 Then Continue;
+      P := W32FindProc(-1, MethProcName(M));
+      If (P >= 0) And Not ProcTab^[P]^.IsForward Then
+        { '@NOM' : adresse de la routine _TPF_NOM (resolue a l edition de liens) }
+        DataInitAddFix(Base + 8 + 4 * S, '@' + ProcTab^[P]^.Name)
+      Else If Not MethAbs[M] Then
+        FatalError('ligne ' + IntToStr_(MethLn[M]) + ' : methode virtuelle ' + ObjNm[MethObj[M]] +
+                   '.' + MethNm[M] + ' declaree mais non implementee');
+    End;
+    DataAdd(ObjVmtLbl(OI), DK_INIT, Base, '', Sz, 0);
+  End;
+End;
+
+{ routine qui implemente la methode MI (ou, pour une methode abstraite,
+  une de ses redefinitions : meme signature), ou -1 }
+Function MethProcOf(MI : LongInt) : LongInt;
+Var K, P : LongInt;
+Begin
+  P := W32FindProc(-1, MethProcName(MI));
+  If (P < 0) And (MethSlot[MI] >= 0) Then
+    For K := 0 To MethCnt - 1 Do
+      If (P < 0) And (MethSlot[K] = MethSlot[MI]) And (MethNm[K] = MethNm[MI]) Then
+        P := W32FindProc(-1, MethProcName(K));
+  MethProcOf := P;
+End;
+
+{ type du resultat de la methode MI (-1 : procedure) }
+Function MethRetType(MI : LongInt) : LongInt;
+Var P : LongInt;
+Begin
+  MethRetType := -1;
+  P := MethProcOf(MI);
+  If (P >= 0) And ProcTab^[P]^.IsFunction Then MethRetType := ProcTab^[P]^.RetTypeIdx;
+End;
+
+{ methode implementee par la routine PI (ou par une routine qui l
+  englobe), ou -1 }
+Function MethOfProc(PI : LongInt) : LongInt;
+Var Q, K, Guard : LongInt;
+Begin
+  MethOfProc := -1;
+  Q := PI; Guard := 0;
+  While (Q >= 0) And (Q < ProcCount) And (ProcTab^[Q]^.ParentIdx >= 0) And (Guard < 64) Do
+  Begin
+    Q := ProcTab^[Q]^.ParentIdx;
+    Inc(Guard);
+  End;
+  If (Q < 0) Or (Q >= ProcCount) Then Exit;
+  For K := 0 To MethCnt - 1 Do
+    If MethProcName(K) = ProcTab^[Q]^.Name Then
+    Begin
+      MethOfProc := K;
+      Exit;
+    End;
+End;
+
+{ le designateur qui commence par la variable Nm designe-t-il une
+  instance dont le type exact peut differer de son type declare
+  (Self, parametre) ? }
+Function MethPolyRoot(PI : LongInt; Const Nm : TString) : Boolean;
+Var L, OPI, LI, ParI : LongInt;
+Begin
+  MethPolyRoot := True;
+  If Nm = 'SELF' Then Exit;
+  If (PI >= 0) And (FindLocal(PI, Nm) < 0) And (FindParam(PI, Nm) >= 0) Then Exit;
+  If (PI >= 0) And (FindLocal(PI, Nm) < 0) And (FindParam(PI, Nm) < 0) And
+     FindOuterVar(PI, Nm, L, OPI, LI, ParI) And (ParI >= 0) Then Exit;
+  MethPolyRoot := False;
+End;
+
+{ methode Up d un WITH actif (le plus interne ; un champ du meme nom
+  d un WITH plus interne la masque) : index MethTab et profondeur WI }
+Function MethWithFind(Const Up : TString; Var WI : LongInt) : LongInt;
+Var W, OI, M, FOfs, FSz : LongInt;
+Begin
+  MethWithFind := -1;
+  W := WithDepth - 1;
+  While W >= 0 Do
+  Begin
+    FSz := 4;
+    If FindFieldOffset(WithTypeIdx[W], Up, FSz) >= 0 Then Exit;
+    OI := ObjOfType(WithTypeIdx[W]);
+    If OI >= 0 Then
+    Begin
+      M := MethFind(OI, Up);
+      If M >= 0 Then
+      Begin
+        WI := W;
+        MethWithFind := M;
+        Exit;
+      End;
+    End;
+    Dec(W);
+  End;
+End;
+
+{ appel de la methode MI : EAX = adresse de l instance (Self), EP apres
+  le nom de la methode (sur '(' s il y a des arguments). Dyn : liaison
+  tardive (methode virtuelle, par la VMT de l instance). VmtOI :
+  constructeur appele sur une instance de ce type, dont la VMT est placee
+  dans l instance avant l appel (-1 : aucune). Resultat d une fonction
+  dans EAX (ST(0) pour un reel), type dans LastVarTypeIdx. }
+Procedure MethCallW32(PI, MI : LongInt; Dyn : Boolean; VmtOI : LongInt);
+Var CPI, ArgCount, ArgBytes, CC, Clean, SelfPos, Rt : LongInt;
+Begin
+  CPI := MethProcOf(MI);
+  If CPI < 0 Then
+    FatalError('methode ' + ObjNm[MethObj[MI]] + '.' + MethNm[MI] + ' declaree mais non implementee');
+  Dyn := Dyn And (MethSlot[MI] >= 0) And (ObjVmt[MethObj[MI]] >= 0);
+  If (Not Dyn) And (W32FindProc(-1, MethProcName(MI)) < 0) Then
+    FatalError('appel direct de la methode abstraite ' + ObjNm[MethObj[MI]] + '.' + MethNm[MI]);
+  EmitComment('methode ' + ObjNm[MethObj[MI]] + '.' + MethNm[MI]);
+  If (VmtOI >= 0) And (ObjVmt[VmtOI] >= 0) Then
+  Begin
+    EmitInstr('LEA EDX,[' + ObjVmtLbl(VmtOI) + ']');
+    EmitInstr('MOV DWORD PTR [EAX+' + IntToStr_(ObjVmt[VmtOI]) + '],EDX');
+  End;
+  EmitInstr('PUSH EAX');
+  MethSelfArg := True;
+  ArgCount := W32PushArgs(PI, CPI, ArgBytes);
+  MethSelfArg := False;
+  CC := ProcCC^[CPI];
+  Clean := ArgBytes;
+  SelfPos := ArgBytes - 4;
+  If (CC <> 0) And (ArgCount > 1) Then
+  Begin
+    EmitArgsReverse(ArgCount, ArgBytes);
+    If CC = 1 Then Clean := ArgBytes Else Clean := ArgBytes * 2;
+    SelfPos := 0;
+  End
+  Else If CC = 1 Then
+    Clean := 0;
+  Rt := -1;
+  If ProcTab^[CPI]^.IsFunction Then Rt := ProcTab^[CPI]^.RetTypeIdx;
+  If (Rt >= 0) And TypeIsAnsi(Rt) Then EmitAnsiTemp;
+  If Dyn Then
+  Begin
+    EmitInstr('MOV EAX,DWORD PTR [ESP+' + IntToStr_(SelfPos) + ']');
+    EmitInstr('MOV EAX,DWORD PTR [EAX+' + IntToStr_(ObjVmt[MethObj[MI]]) + ']');
+    EmitInstr('MOV EAX,DWORD PTR [EAX+' + IntToStr_(8 + 4 * MethSlot[MI]) + ']');
+    EmitInstr('CALL EAX');
+  End
+  Else
+    EmitInstr('CALL ' + ProcTab^[W32FindProc(-1, MethProcName(MI))]^.MangledName);
+  If Clean > 0 Then EmitInstr('ADD ESP,' + IntToStr_(Clean));
+  LastExprIsPascalStr := False;
+  LastVarTypeIdx := -1;
+  If Rt >= 0 Then
+  Begin
+    If TypeTab^[TypeResolve(Rt)]^.Kind = TYK_STRING Then
+    Begin
+      LastVarTypeIdx := TY_IDX_STRING;
+      LastExprIsPascalStr := True;
+    End
+    Else
+      LastVarTypeIdx := Rt;
+  End;
+End;
+
+{ appel d une methode sans instance explicite, en EP (identificateur Up) :
+  Inherited M(...), T.M(...) (T : le type de Self ou un ancetre), M(...)
+  methode d un WITH actif (dont With Self du corps d une methode).
+  Rend False (rien n est consomme) si ce n est pas le cas. }
+Function MethPrimaryW32(PI : LongInt; Const Up : TString) : Boolean;
+Var OM, OI, M, WI, T, VOI : LongInt; Nm : TString;
+Begin
+  MethPrimaryW32 := False;
+  If (MethCnt = 0) Or EPAtEnd Then Exit;
+  If (Up = 'INHERITED') And (TokenPool^[EP]^.Kind = TK_KEYWORD) Then
+  Begin
+    OM := MethOfProc(PI);
+    If OM < 0 Then FatalError('Inherited hors d une methode');
+    Nm := TokUpAt(EP + 1);
+    If (Nm = '') Or (EP + 1 >= EPEnd) Then
+      FatalError('Inherited sans nom de methode non pris en charge (ecrire Inherited ' +
+                 MethNm[OM] + ')');
+    OI := ObjPar[MethObj[OM]];
+    M := -1;
+    If OI >= 0 Then M := MethFind(OI, Nm);
+    If M < 0 Then FatalError('Inherited ' + Nm + ' : methode inconnue des ancetres de ' + ObjNm[MethObj[OM]]);
+    Inc(EP, 2);
+    GenLoadAddr(PI, 'SELF');
+    MethCallW32(PI, M, False, -1);
+    MethPrimaryW32 := True;
+    Exit;
+  End;
+  If TokenPool^[EP]^.Kind <> TK_IDENT Then Exit;
+  { T.M : methode d un type objet (ancetre), appel statique sur Self }
+  If TokIsPunct(EP + 1, '.') And (EP + 2 < EPEnd) Then
+  Begin
+    T := TypeFindByName(Up);
+    If (T >= 0) And ((PI < 0) Or ((FindLocal(PI, Up) < 0) And (FindParam(PI, Up) < 0))) And
+       Not ((WithDepth > 0) And (WithFieldIndex(Up, WI) >= 0)) Then
+    Begin
+      OI := ObjOfType(T);
+      If OI >= 0 Then
+      Begin
+        M := MethFind(OI, TokUpAt(EP + 2));
+        If M >= 0 Then
+        Begin
+          If MethOfProc(PI) < 0 Then
+            FatalError(Up + '.' + TokUpAt(EP + 2) + ' : appel de methode sans instance (hors d une methode)');
+          Inc(EP, 3);
+          GenLoadAddr(PI, 'SELF');
+          MethCallW32(PI, M, False, -1);
+          MethPrimaryW32 := True;
+          Exit;
+        End;
+      End;
+    End;
+  End;
+  { M : methode d un WITH actif }
+  If (WithDepth > 0) And Not TokIsOp(EP + 1, ':=') Then
+  Begin
+    M := MethWithFind(Up, WI);
+    If M >= 0 Then
+    Begin
+      Inc(EP);
+      VOI := -1;
+      If (MethKind[M] = MK_CTOR) And Not WithIsSelf[WI] Then VOI := ObjOfType(WithTypeIdx[WI]);
+      EmitInstr('MOV EAX,' + WithRef(WI));
+      MethCallW32(PI, M, WithPoly[WI], VOI);
+      MethPrimaryW32 := True;
+      Exit;
+    End;
+  End;
 End;
 
 { Appel indirect : l adresse du sous-programme est dans EAX, Sig sa
@@ -17137,6 +18012,10 @@ Begin
      (TokenPool^[EP]^.Kind = TK_IDENT) Then
   Begin
     Up := StrUpperCase(TokenPool^[EP]^.Val);
+
+    { methode d objet sans instance explicite : Inherited M, T.M, M }
+    If W32Fpu And (MethCnt > 0) Then
+      If MethPrimaryW32(PI, Up) Then Exit;
 
     { Une variable locale ou un parametre masque les fonctions predefinies (ex: Str, Val, Pos) ;
       un champ d un WITH actif masque les variables (comme en Pascal) }
@@ -18649,7 +19528,25 @@ Begin
       Inc(EP);
       If EPMatch('(') Then
       Begin
-        If ParseLValueAddrW32(PI, LI) Then
+        { New(PType, Init(...)) : forme fonction, rend le pointeur }
+        WJ := -1;
+        If (MethCnt > 0) And (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_IDENT) And
+           TokIsPunct(EP + 1, ',') And (TypeFindByName(TokUpAt(EP)) >= 0) And
+           ((PI < 0) Or ((FindLocal(PI, TokUpAt(EP)) < 0) And (FindParam(PI, TokUpAt(EP)) < 0))) And
+           (TypeTab^[TypeResolve(TypeFindByName(TokUpAt(EP)))]^.Kind = TYK_POINTER) Then
+        Begin
+          LI := TypeResolve(TypeFindByName(TokUpAt(EP)));
+          Inc(EP);
+          ParI := 4;
+          If TypeTab^[LI]^.BaseTypeIdx >= 0 Then ParI := TypeSizeofIdx(TypeTab^[LI]^.BaseTypeIdx);
+          If ParI < 4 Then ParI := 4;
+          EmitInstr('PUSH ' + IntToStr_(ParI));
+          EmitInstr('PUSH 8');   { HEAP_ZERO_MEMORY }
+          EmitInstr('PUSH DWORD PTR [HHEAP]');
+          EmitInstr('CALL HeapAlloc');
+          WJ := LI;
+        End
+        Else If ParseLValueAddrW32(PI, LI) Then
         Begin
           EmitInstr('PUSH EAX');          { adresse de la variable pointeur }
           { taille de l objet pointe }
@@ -18665,6 +19562,24 @@ Begin
           EmitInstr('POP EBX');
           EmitInstr('MOV [EBX],EAX');
         End;
+        { New(P, Init(...)) : constructeur appele sur la nouvelle instance
+          (EAX = pointeur), qui recoit la VMT de son type }
+        If (MethCnt > 0) And TokIsPunct(EP, ',') Then
+        Begin
+          Inc(EP);
+          SI := -1;
+          If (LI >= 0) And (LI < TypeCount) And (TypeTab^[TypeResolve(LI)]^.Kind = TYK_POINTER) Then
+            SI := ObjOfType(TypeTab^[TypeResolve(LI)]^.BaseTypeIdx);
+          ParI := -1;
+          If SI >= 0 Then ParI := MethFind(SI, TokUpAt(EP));
+          If (ParI < 0) Or (MethKind[ParI] <> MK_CTOR) Then
+            FatalError('New : constructeur ' + TokUpAt(EP) + ' attendu (pointeur d objet)');
+          Inc(EP);
+          If WJ >= 0 Then EmitInstr('PUSH EAX');
+          MethCallW32(PI, ParI, False, SI);
+          If WJ >= 0 Then EmitInstr('POP EAX');
+          LastVarTypeIdx := WJ;
+        End;
         EPMatch(')');
       End;
       Exit;
@@ -18678,7 +19593,29 @@ Begin
       Begin
         If Not EPAtEnd Then
         Begin
+          LI := -1;
+          If MethCnt > 0 Then LI := InferExprType(PI);
           ParseExpr(PI);                  { valeur du pointeur }
+          { Dispose(P, Done) : destructeur (virtuel : par la VMT) avant
+            la liberation }
+          If (MethCnt > 0) And TokIsPunct(EP, ',') Then
+          Begin
+            Inc(EP);
+            If (LastVarTypeIdx >= 0) And (LastVarTypeIdx < TypeCount) And
+               (TypeTab^[TypeResolve(LastVarTypeIdx)]^.Kind = TYK_POINTER) Then
+              LI := LastVarTypeIdx;
+            SI := -1;
+            If (LI >= 0) And (LI < TypeCount) And (TypeTab^[TypeResolve(LI)]^.Kind = TYK_POINTER) Then
+              SI := ObjOfType(TypeTab^[TypeResolve(LI)]^.BaseTypeIdx);
+            ParI := -1;
+            If SI >= 0 Then ParI := MethFind(SI, TokUpAt(EP));
+            If (ParI < 0) Or (MethKind[ParI] <> MK_DTOR) Then
+              FatalError('Dispose : destructeur ' + TokUpAt(EP) + ' attendu (pointeur d objet)');
+            Inc(EP);
+            EmitInstr('PUSH EAX');
+            MethCallW32(PI, ParI, True, -1);
+            EmitInstr('POP EAX');
+          End;
           EmitInstr('PUSH EAX');
           EmitInstr('PUSH 0');
           EmitInstr('PUSH DWORD PTR [HHEAP]');
@@ -25671,6 +26608,7 @@ Begin
       Inc(EP);
       If Not PtrVal Then EmitInstr('MOV EAX,[EAX]');
       PtrVal := False;
+      LvPoly := True;
       If (T >= 0) And (T < TypeCount) And (TypeTab^[T]^.Kind = TYK_POINTER) Then
         T := TypeTab^[T]^.BaseTypeIdx
       Else If (T >= 0) And (T < TypeCount) And (TypeTab^[T]^.Kind = TYK_PCHAR) Then
@@ -25697,6 +26635,7 @@ Begin
         UsedRtMgd := True;
       End;
       ParseIndexW32(PI, T);
+      LvPoly := False;
       Continue;
     End;
     { .champ }
@@ -25713,10 +26652,28 @@ Begin
         If Not PtrVal Then EmitInstr('MOV EAX,[EAX]');
         PtrVal := False;
         T := AutoDerefRecType(T);
+        LvPoly := True;
       End;
       FOfs := FindFieldOffset(T, Up, FSize);
+      { .M : methode d un objet (EAX = adresse de l instance) ; EAX
+        recoit le resultat d une fonction (valeur) }
+      If (FOfs < 0) And (MethCnt > 0) And W32Fpu And (ObjOfType(T) >= 0) And
+         (MethFind(ObjOfType(T), Up) >= 0) Then
+      Begin
+        K := MethFind(ObjOfType(T), Up);
+        If MethKind[K] = MK_CTOR Then
+          MethCallW32(PI, K, LvPoly, ObjOfType(T))
+        Else
+          MethCallW32(PI, K, LvPoly, -1);
+        LvMethCalled := True;
+        T := LastVarTypeIdx;
+        PtrVal := True;
+        LvPoly := True;
+        Continue;
+      End;
       If FOfs >= 0 Then
       Begin
+        LvPoly := False;
         If FOfs > 0 Then
           EmitInstr('ADD EAX,' + IntToStr_(FOfs));
         K := 0;
@@ -25729,6 +26686,8 @@ Begin
       End
       Else
       Begin
+        If (MethCnt > 0) And (ObjOfType(T) >= 0) Then
+          FatalError('champ ou methode inconnu : ' + ObjNm[ObjOfType(T)] + '.' + Up);
         EmitComment('champ inconnu: ' + Up + ' (type ' + IntToStr_(T) + ')');
         T := -1;
       End;
@@ -25742,6 +26701,7 @@ Procedure ParseLValueW32(PI : LongInt; Const VName : TString; Var T : LongInt);
 Begin
   GenLoadAddr(PI, VName);
   T := GetVarTypeIdx(PI, VName);
+  If MethCnt > 0 Then LvPoly := MethPolyRoot(PI, StrUpperCase(VName));
   ParseLValueSuffixW32(PI, T);
 End;
 
@@ -25817,6 +26777,7 @@ Begin
   Up := StrUpperCase(TokenPool^[EP]^.Val);
   ParseLValueAddrW32 := True;
   LastIndexIsStrLen := False;
+  LvPoly := True;
   { F(...)^... : resultat d une fonction (pointeur) dereference ; EAX
     recoit la valeur du pointeur, les suffixes donnent l adresse }
   K := FuncDerefAt(PI, EP);
@@ -25874,6 +26835,7 @@ Begin
     EmitInstr('MOV EAX,' + WithRef(WI));
     If FOfs > 0 Then
       EmitInstr('ADD EAX,' + IntToStr_(FOfs));
+    LvPoly := False;
     T := WithTypeIdx[WI];
     K := 0;
     While (K < TypeTab^[T]^.FieldCount) And (TypeTab^[T]^.Fields^[K].Name <> Up) Do
@@ -25903,7 +26865,11 @@ Var
   FOfs : LongInt;
   FSize : LongInt;
   SavedTypeIdx : LongInt;
+  Poly : Boolean;      { instance designee au travers d un pointeur ou d un parametre }
+  MI : LongInt;
 Begin
+  Poly := False;
+  If MethCnt > 0 Then Poly := (LastPrimaryName <> '') And MethPolyRoot(PI, LastPrimaryName);
   While Not EPAtEnd Do
   Begin
     { Dereference : ^ }
@@ -25922,6 +26888,7 @@ Begin
         GenLoadFromAddr(TY_IDX_CHAR)
       Else
         GenLoadFromAddr(TY_IDX_INTEGER);
+      Poly := True;
       Continue;
     End;
 
@@ -25942,6 +26909,7 @@ Begin
       SavedTypeIdx := LastVarTypeIdx;
       ParseIndexW32(PI, SavedTypeIdx);
       GenLoadFromAddr(SavedTypeIdx);
+      Poly := False;
       Continue;
     End;
 
@@ -25956,8 +26924,24 @@ Begin
         FSize := 4;
         { pointeur de record : EAX contient deja son adresse (AUTODEREF) }
         If W32Fpu And (AutoDerefRecType(LastVarTypeIdx) >= 0) Then
+        Begin
           LastVarTypeIdx := AutoDerefRecType(LastVarTypeIdx);
+          Poly := True;
+        End;
         FOfs := FindFieldOffset(LastVarTypeIdx, Up, FSize);
+        { .M : methode d un objet (EAX = adresse de l instance) }
+        If (FOfs < 0) And (MethCnt > 0) And W32Fpu And (ObjOfType(LastVarTypeIdx) >= 0) And
+           (MethFind(ObjOfType(LastVarTypeIdx), Up) >= 0) Then
+        Begin
+          MI := MethFind(ObjOfType(LastVarTypeIdx), Up);
+          If MethKind[MI] = MK_CTOR Then
+            MethCallW32(PI, MI, Poly, ObjOfType(LastVarTypeIdx))
+          Else
+            MethCallW32(PI, MI, Poly, -1);
+          Poly := True;
+          Continue;
+        End;
+        Poly := False;
         If FOfs >= 0 Then
         Begin
           If FOfs > 0 Then
@@ -25993,7 +26977,11 @@ Begin
           End;
         End
         Else
+        Begin
+          If (MethCnt > 0) And (ObjOfType(LastVarTypeIdx) >= 0) Then
+            FatalError('champ ou methode inconnu : ' + ObjNm[ObjOfType(LastVarTypeIdx)] + '.' + Up);
           EmitComment('champ inconnu: ' + Up);
+        End;
       End;
       Continue;
     End;
@@ -27247,7 +28235,16 @@ Var
         FJ := 0;
         While (FJ < TypeTab^[TI]^.FieldCount) And (TypeTab^[TI]^.Fields^[FJ].Name <> FUp) Do Inc(FJ);
         If FJ < TypeTab^[TI]^.FieldCount Then TI := TypeTab^[TI]^.Fields^[FJ].TypeIdx
-        Else Break;
+        Else
+        Begin
+          { .M : type du resultat de la methode }
+          If (MethCnt > 0) And (ObjOfType(TI) >= 0) And (MethFind(ObjOfType(TI), FUp) >= 0) Then
+          Begin
+            TI := MethRetType(MethFind(ObjOfType(TI), FUp));
+            If TI < 0 Then TI := TY_IDX_INTEGER;
+          End;
+          Break;
+        End;
         Inc(P, 2);
       End
       Else Break;
@@ -27303,6 +28300,24 @@ Begin
   Begin
     InferExprType := TY_IDX_CHAR;
     Exit;
+  End;
+
+  { methode sans instance explicite : Inherited M, M (WITH, corps d une methode) }
+  If (MethCnt > 0) And ((TokenPool^[EP]^.Kind = TK_IDENT) Or (TokenPool^[EP]^.Kind = TK_KEYWORD)) Then
+  Begin
+    Up := StrUpperCase(TokenPool^[EP]^.Val);
+    SI := -1;
+    If (Up = 'INHERITED') And (MethOfProc(PI) >= 0) And
+       (ObjPar[MethObj[MethOfProc(PI)]] >= 0) Then
+      SI := MethFind(ObjPar[MethObj[MethOfProc(PI)]], TokUpAt(EP + 1))
+    Else If (TokenPool^[EP]^.Kind = TK_IDENT) And (WithDepth > 0) Then
+      SI := MethWithFind(Up, LI);
+    If SI >= 0 Then
+    Begin
+      InferExprType := MethRetType(SI);
+      If MethRetType(SI) < 0 Then InferExprType := TY_IDX_INTEGER;
+      Exit;
+    End;
   End;
 
   If TokenPool^[EP]^.Kind = TK_IDENT Then
@@ -30480,6 +31495,18 @@ Begin
     End;
   End;
 
+  { methode d objet sans instance explicite : Inherited M, T.M, M (WITH,
+    corps d une methode) ; prioritaire sur les sous-programmes et les
+    primitives du meme nom }
+  If W32Fpu And (MethCnt > 0) And ((TokenPool^[EP]^.Kind = TK_IDENT) Or
+     (TokenPool^[EP]^.Kind = TK_KEYWORD)) Then
+    If MethPrimaryW32(PI, StrUpperCase(TokenPool^[EP]^.Val)) Then
+    Begin
+      If TypeIsReal(LastVarTypeIdx) Then EmitInstr('FSTP ST(0)');
+      If (Not EPAtEnd) And TokIsPunct(EP, ';') Then Inc(EP);
+      Exit;
+    End;
+
   { sous-programme declare par le programme (eventuellement imbrique) :
     prioritaire sur une primitive du meme nom (Insert, Line, Bar...) }
   If (TokenPool^[EP]^.Kind = TK_IDENT) And W32Fpu Then
@@ -30600,10 +31627,14 @@ Begin
         WI := 0;
         Repeat
           { With F(args)^ Do : pointeur rendu par une fonction }
+          FOfs := EP;
+          LvPoly := True;
           If Not WithFuncPtrW32(PI, TIdx) Then
             If Not ParseLValueAddrW32(PI, TIdx) Then Break;
           If WithDepth < 8 Then
           Begin
+            WithPoly[WithDepth] := LvPoly;
+            WithIsSelf[WithDepth] := (EP = FOfs + 1) And (TokUpAt(FOfs) = 'SELF');
             WithVarPI[WithDepth]   := PI;
             EmitInstr('MOV ' + WithRef(WithDepth) + ',EAX');
             WithVarName[WithDepth] := '';
@@ -36082,8 +37113,12 @@ Begin
       WI := WithFieldIndex(Up, FOfs);
       If WI >= 0 Then
       Begin
+        LvMethCalled := False;
         ParseLValueAddrW32(PI, TIdx);   { EAX = adresse du champ (et suffixes) }
-        If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_OP) And
+        { Champ.M(...) : methode appelee en instruction }
+        If LvMethCalled And TypeIsReal(TIdx) Then EmitInstr('FSTP ST(0)');
+        If LvMethCalled And Not ((Not EPAtEnd) And TokIsOp(EP, ':=')) Then
+        Else If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_OP) And
            (TokenPool^[EP]^.Val = ':=') Then
         Begin
           Inc(EP);
@@ -36111,8 +37146,12 @@ Begin
           ((TokIsP(EP, '[')) Or (TokIsP(EP, '.')))) Or
          ((TokenPool^[EP]^.Kind = TK_OP) And (TokenPool^[EP]^.Val = '^')) Then
       Begin
+        LvMethCalled := False;
         ParseLValueW32(PI, VName, TIdx);   { EAX = adresse destination }
-        If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_OP) And
+        { V.M(...), P^.M : methode appelee en instruction (resultat ignore) }
+        If LvMethCalled And TypeIsReal(TIdx) Then EmitInstr('FSTP ST(0)');
+        If LvMethCalled And Not ((Not EPAtEnd) And TokIsOp(EP, ':=')) Then
+        Else If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_OP) And
            (TokenPool^[EP]^.Val = ':=') Then
         Begin
           Inc(EP);
@@ -70304,6 +71343,8 @@ Begin
 
   { Analyser les declarations TYPE (TODO 15) }
   MarkVariantCases;
+  { methodes d objet : Procedure T.M(...) -> Procedure T__M(Var Self : T; ...) }
+  TokenPoolRewriteMethods;
   RedeclFrom := SymCount; RedeclCnt := 0; RedeclOn := True;
   ParseTypeDecls;
 
@@ -70321,6 +71362,8 @@ Begin
   ParseProcDecls;
   CurProcIdx := -1;
   CheckRedeclared(DataSymEnd);
+  { tables des methodes virtuelles des types objets }
+  ObjEmitVmts;
   If IsLibrary Then Os2ResolveExports;
 
   If Opts.Verbose Then
