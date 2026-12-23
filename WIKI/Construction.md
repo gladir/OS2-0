@@ -50,6 +50,7 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : valeur réelle perdue dans A + F(x) (corrigé)](#os2pc--valeur-réelle-perdue-dans-a--fx-corrigé)
 - [OS2PC : constante qui porte le nom d'une routine prédéfinie, ImageSize (corrigé)](#os2pc--constante-qui-porte-le-nom-dune-routine-prédéfinie-imagesize-corrigé)
 - [OS2PC : SANE, Exit(Valeur), routines en paramètre, {$H+}, NewStr et unités graphiques (corrigé)](#os2pc--sane-exitvaleur-routines-en-paramètre-h-newstr-et-unités-graphiques-corrigé)
+- [OS2PC : StrCat/StrPos/StrScan, PChar = Nil, H['B'], Not 0, Window de Crt, SysUtils, StringOfChar et Random (corrigé)](#os2pc--strcatstrposstrscan-pchar--nil-hb-not-0-window-de-crt-sysutils-stringofchar-et-random-corrigé)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -289,6 +290,33 @@ Essais dans OS2-Zero (QEMU) : GRDEMO (Uses Graph, Crt) dessine les 16 couleurs d
 <img width="640" height="480" alt="OS2-Zero : programme Uses Graph compilé par OS2PC, fenêtre W32GUI.DLL (palette, cercle, ellipse, arc, secteurs, FloodFill, OutText)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS2PC_GRAPH.png" />
 <img width="640" height="480" alt="OS2-Zero : programme MSGraph (QuickPascal) : rectangles, ligne et _OutText" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS2PC_MSGRAPH.png" />
 <img width="640" height="480" alt="OS2-Zero : programme Graph3 (Turbo Pascal 3) : GraphColorMode, Draw et Plot" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS2PC_GRAPH3.png" />
+
+## OS2PC : StrCat/StrPos/StrScan, PChar = Nil, H['B'], Not 0, Window de Crt, SysUtils, StringOfChar et Random (corrigé)
+
+<b>Corrigé.</b> En écrivant les 50 exemples de Pascal Developer (<code>C:\PASCAL</code>), on a relevé plusieurs défauts d'OS2PC qui obligeaient à des contournements. Ils sont corrigés dans <code>TOOLS/OS2PC.PAS</code> (cibles 32 bits : OS/2-0, Win32, LX) :
+
+<ul>
+	<li><b>Unité Strings</b> : <code>StrCat</code>, <code>StrPos</code>, <code>StrScan</code>, <code>StrRScan</code>, <code>StrECopy</code>, <code>StrIComp</code>, <code>StrMove</code>, <code>StrLCopy</code>, <code>StrLCat</code> et <code>StrLIComp</code> empilaient leurs paramètres dans l'ordre du source alors que le runtime les lit dans l'ordre inverse : <code>StrCat(Dest, ' Pascal')</code> écrivait dans la constante. Les paramètres sont maintenant remis dans le bon ordre avant l'appel. <code>StrScan(P, 'j')</code> accepte un caractère littéral, et <code>StrPos</code> ne perd plus ECX (le calcul des longueurs ne passe plus par <code>lstrlenA</code>).</li>
+	<li><b><code>P = Nil</code></b> (ou <code>&lt;&gt; Nil</code>) sur un <code>PChar</code> était compilé comme une comparaison de chaînes et plantait quand <code>P</code> valait Nil ; c'est maintenant une comparaison de pointeurs.</li>
+	<li><b><code>H['B']</code></b> : un tableau indicé par <code>Char</code> avec un caractère littéral comme indice prenait l'adresse de la chaîne au lieu du code du caractère.</li>
+	<li><b><code>WriteLn(A = B)</code></b> sur deux chaînes affichait un nombre au lieu de <code>TRUE</code>/<code>FALSE</code>.</li>
+	<li><b><code>Not 0</code></b>, <code>Not 5</code> ou <code>Not M</code> (constante entière) étaient traités comme des booléens (<code>TRUE</code>) : ils donnent maintenant <code>-1</code> et <code>-6</code>, comme Turbo Pascal. Une constante non typée <code>Debug = True;</code> est un Boolean (<code>WriteLn(Debug)</code> affiche <code>TRUE</code>, et non 1).</li>
+	<li><b><code>Window(X1, Y1, X2, Y2)</code></b> de l'unité Crt ne faisait que retenir la zone : <code>GotoXY</code> en tenait compte, mais <code>ClrScr</code> effaçait tout l'écran, <code>ClrEol</code> allait jusqu'au bord de l'écran et <code>WriteLn</code> débordait de la fenêtre. Maintenant <code>ClrScr</code> efface la fenêtre seule avec la couleur courante, <code>ClrEol</code> s'arrête à son bord droit, et le texte écrit revient à la ligne au bord droit de la fenêtre et la fait défiler seule (CR, LF, retour arrière comme Turbo Pascal). Sans <code>Window</code>, la sortie suit le chemin habituel, aussi rapide qu'avant.</li>
+	<li><b>SysUtils</b> (nouveau) : avec <code>Uses SysUtils</code>, OS2PC fournit <code>IntToStr</code>, <code>IntToHex</code>, <code>StrToInt</code>, <code>StrToIntDef</code>, <code>FloatToStr</code>, <code>StrToFloat</code>, <code>Trim</code>, <code>TrimLeft</code>, <code>TrimRight</code>, <code>UpperCase</code>, <code>LowerCase</code>, <code>CompareStr</code>, <code>CompareText</code>, <code>SameText</code>, <code>QuotedStr</code>, <code>FileExists</code>, <code>DeleteFile</code>, <code>ExtractFileName</code>, <code>ExtractFilePath</code>, <code>ExtractFileExt</code>, <code>ChangeFileExt</code>, <code>IncludeTrailingPathDelimiter</code> et <code>ExcludeTrailingPathDelimiter</code>. <b>StringOfChar</b> (unité System de Free Pascal) est disponible sans <code>Uses</code>. Ces routines sont écrites en Pascal dans le compilateur (tableau <code>SU_RT_LINES</code>) ; <code>SuInjectPrelude</code> insère seulement celles que le programme appelle sans les déclarer lui-même, juste après <code>Program</code> et <code>Uses</code> (l'en-tête <code>Program</code> est facultatif, comme en Free Pascal). Un programme qui a déjà sa propre <code>Trim</code>, ou une variable nommée <code>IntToHex</code>, garde la sienne. Les chaînes sont des ShortString (255 caractères au plus) ; <code>Format</code> et les exceptions de SysUtils ne sont pas fournis (<code>StrToInt</code> d'un texte invalide affiche <code>EConvertError</code> et arrête le programme).</li>
+	<li><b><code>Random(N)</code></b> ne rendait jamais plus de 32767 : <code>Random(100000)</code> restait sous 32768. Au-delà de 32768, le nombre est maintenant fait de trois tirages (32 bits) et ramené à l'intervalle <code>0..N-1</code>. Pour <code>N</code> jusqu'à 32768, la suite reste exactement la même qu'avant (mêmes niveaux et mêmes parties pour un <code>RandSeed</code> donné). <code>Random(0)</code> rend 0 au lieu de diviser par zéro.</li>
+</ul>
+
+Vérification : les 387 programmes du dépôt (<code>*.PAS</code>, <code>APPS/*.PAS</code>, <code>DLL/*.PAS</code>) ont été compilés avec l'ancien et le nouvel OS2PC et leurs listages comparés. Seuls PAINT (trois tests <code>D.Text &lt;&gt; Nil</code> sur un PChar, maintenant corrects), NPM, SVN et SFCLIENT (un <code>And</code> entre deux comparaisons de chaînes évalué en court-circuit, même résultat) changent, en plus des appels de <code>Random(N)</code>. Aucun programme du dépôt ne reçoit de routine SysUtils injectée.
+
+Essais dans OS2-Zero (QEMU). Une fenêtre de Crt (<code>Window(10, 5, 40, 12)</code>, fond rouge) dans laquelle 15 lignes plus longues que la fenêtre reviennent à la ligne et défilent, puis <code>GotoXY(3, 2)</code>, <code>Write('XY')</code> et <code>ClrEol</code> ; le reste de l'écran n'est pas touché :
+
+<img width="720" height="400" alt="OS2-Zero : Window de l'unite Crt compilee par OS2PC, texte limite a la fenetre rouge qui defile seule" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS2PC_WINDOW.png" />
+
+Les routines SysUtils, <code>StringOfChar</code>, <code>FileExists('C:\CMD.EXE')</code> et <code>Random(100000)</code> / <code>Random(2000000000)</code> :
+
+<img width="720" height="400" alt="OS2-Zero : IntToStr, IntToHex, Trim, UpperCase, FloatToStr, ExtractFileName, FileExists et Random(100000) compiles par OS2PC" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS2PC_SYSUTILS.png" />
+
+Pas encore fait : les méthodes d'objet déclarées hors du type (<code>Procedure TPoint.Init</code>), l'héritage et les méthodes virtuelles dans le code 32 bits, et les AnsiString de plus de 255 caractères dans une expression faite seulement de constantes.
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 

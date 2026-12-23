@@ -444,7 +444,11 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>PASDEV.PAS</b></td>
-			<td>Pascal Developer : environnement de développement intégré Pascal de Presentation Manager (dossier Developer Kit du bureau), dans l'esprit de Borland Pascal mais avec l'apparence d'OS/2 : fenêtres d'édition MDI à coloration syntaxique, compilation par OS2PC.EXE, exécution, boîte Information. Menu Aide : Index, Sommaire, Aide sur le mot (Ctrl+F1) et Mots réservés ouvrent la référence du langage (PASCAL.INF) dans VIEW. Menus Exécuter (pas à pas, tracer, aller au curseur, jusqu'au retour par OS2-Zero Debugger, répertoire d'exécution, réinitialiser le programme) et Compiler (Make, Construire, fichier principal, messages du compilateur) comme l'EDI de Free Pascal.</td>
+			<td>Pascal Developer : environnement de développement intégré Pascal de Presentation Manager (dossier Developer Kit du bureau), dans l'esprit de Borland Pascal mais avec l'apparence d'OS/2 : fenêtres d'édition MDI à coloration syntaxique, compilation par OS2PC.EXE, exécution, boîte Information. Menu Aide : Index, Sommaire, Aide sur le mot (Ctrl+F1) et Mots réservés ouvrent la référence du langage (PASCAL.INF) dans VIEW. Menus Exécuter (pas à pas, tracer, aller au curseur, jusqu'au retour par OS2-Zero Debugger, répertoire d'exécution, réinitialiser le programme) et Compiler (Make, Construire, fichier principal, messages du compilateur) comme l'EDI de Free Pascal. Fichier → Exemples (et Aide → Exemples de programmes) : les 55 programmes d'exemple de C:\PASCAL, avec leur description, à ouvrir, compiler et exécuter.</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/PASCAL/*.PAS</b></td>
+			<td>Les 55 exemples de Pascal Developer installés dans C:\PASCAL (01BONJOU.PAS à 55CALCUL.PAS) : bases du langage, algorithmes (tris, recherche, crible, récursivité, listes, arbres), fichiers, unités Dos, Crt, Strings, Graph et SANE, appels à l'API d'OS/2 et programmes Presentation Manager ; chacun commence par un commentaire qui explique ce qu'il montre, et se compile par OS2PC. Menu Fichier → Exemples de PASDEV.</td>
 		</tr>
 		<tr>
 			<td><b>PATCH.PAS</b></td>
@@ -569,6 +573,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>APPS/LOGO.PAS</b></td>
 			<td>Logo (dossier Developer Kit du bureau) : langage Logo et tortue graphique, porté de LOGO.PAS du dépôt DEV-COOLS, aux menus d'OS/2 : éditeur coloré, zone de dessin, ligne de commande, procédures, récursivité, primitives en français et en anglais ; fichiers .LGO ; exemples IMAGE/LOGO (C:\LOGO). Voir <a href="Programmes-Developer-Kit#logo-appslogopas">Logo</a>.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/ZEROCODE.PAS</b></td>
+			<td>ZeroCode (dossier Developer Kit du bureau) : agent de programmation dans l'esprit d'OpenCode, aux menus d'OS/2 : conversations enregistrées (sessions), outils du modèle (lire, lister, chercher, modifier et écrire des fichiers, commandes de CMD.EXE, compilation par OS2PC et les autres compilateurs) avec autorisation ; fournisseurs Anthropic, OpenAI, Google Gemini, serveur compatible OpenAI (Ollama, llama.cpp...) ou modèle GGUF local (Qwen, DeepSeek, Llama, téléchargés de Hugging Face) ; ligne de commande (<code>/P</code>, <code>/JSON</code>) et protocole JSON (<code>/STDIO</code>, tube nommé <code>/SERVEUR</code>) pour l'intégrer à un autre programme. Exemples IMAGE/ZEROCODE (C:\ZEROCODE). Voir <a href="Programmes-Developer-Kit#zerocode-appszerocodepas">ZeroCode</a>.</td>
 		</tr>
 		<tr>
 			<td><b>NODE.PAS</b></td>

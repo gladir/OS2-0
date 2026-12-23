@@ -6546,6 +6546,28 @@ passage : GetPixel, Arc, PieSlice, Sector, FloodFill et OutText de
 Graph ; GraphColorMode, GraphMode, HiRes et HiResColor de Graph3 ;
 _OutText, _SetTextPosition et _SetTextColor de MSGraph.
 
+OS2PC : Strings, Not 0, Window de Crt, SysUtils et Random (corrige)
+-------------------------------------------------------------------
+StrCat, StrPos, StrScan et les autres routines de l'unite Strings a
+deux ou trois parametres recoivent leurs parametres dans le bon ordre.
+P = Nil sur un PChar compare les pointeurs. H['B'] indice un tableau
+par un caractere. WriteLn(A = B) affiche TRUE ou FALSE. Not 0 vaut -1
+et une constante Debug = True est un Boolean.
+
+Window(X1, Y1, X2, Y2) de l'unite Crt limite maintenant ClrScr, ClrEol
+et l'ecriture a la fenetre : le texte revient a la ligne au bord droit
+et seule la fenetre defile.
+
+Avec Uses SysUtils, OS2PC fournit IntToStr, IntToHex, StrToInt,
+StrToIntDef, FloatToStr, StrToFloat, Trim, TrimLeft, TrimRight,
+UpperCase, LowerCase, CompareStr, CompareText, SameText, QuotedStr,
+FileExists, DeleteFile, ExtractFileName, ExtractFilePath,
+ExtractFileExt, ChangeFileExt, IncludeTrailingPathDelimiter et
+ExcludeTrailingPathDelimiter ; StringOfChar est disponible sans Uses.
+Seules les routines que le programme appelle sans les declarer
+lui-meme sont ajoutees. Random(N) va maintenant au-dela de 32767
+(Random(100000)) ; pour N jusqu'a 32768, la suite reste la meme.
+
 Cadre de Bloc (CADBLOC.EXE ; source APPS\CADBLOC.PAS)
 -----------------------------------------------------
 
@@ -6928,6 +6950,28 @@ dans un dossier de lecteur, l'Explorateur ou North Commander.
 LOGO fichier.LGO, LOGO /E fichier.LGO (sans executer), LOGO /TEST
 fichier.LGO (sur COM1), LOGO /?.
 
+ZeroCode (ZEROCODE.EXE, dossier Developer Kit)
+----------------------------------------------
+Agent de programmation dans l'esprit d'OpenCode, aux menus d'OS/2
+(source APPS/ZEROCODE.PAS, un seul fichier). On lui ecrit une demande
+("Compile CALCUL.PAS et corrige les erreurs.") ; le modele de langage lit
+les fichiers, lance des commandes et le compilateur (OS2PC, CSC, CPPC...),
+modifie les fichiers et recommence jusqu'a ce que le travail soit fait.
+Les modifications et les commandes demandent une autorisation (Autoriser,
+Toujours, Refuser) ; modes Lecture seule et Tout autoriser. Conversations
+enregistrees dans C:\ZEROCODE\SESSIONS. Fournisseurs : Anthropic, OpenAI,
+Google Gemini (cle d'API a saisir, gardee masquee dans ZEROCODE.INI),
+serveur compatible OpenAI (Ollama, llama.cpp, LM Studio... sur une autre
+machine) ou modele GGUF local (Qwen, DeepSeek, Llama, SmolLM2, telecharges
+de Hugging Face) ; le modele local est tres lent dans une machine
+virtuelle. Le travail se fait dans un fil separe : le bureau reste libre.
+Ligne de commande : ZEROCODE [dossier] /P:"demande" (reponse sur la
+sortie), /FOURNISSEUR: /MODELE: /CLE: /URL: /GGUF: /OUI /LECTURE /JSON
+/SESSION: /CONTINUER /LISTE /MODELES /TEST /?. Integration a un autre
+programme (par exemple Vitrine Studio Code) : protocole JSON en lignes
+sur l'entree et la sortie standard (/STDIO) ou sur le tube nomme
+\PIPE\ZEROCODE (/SERVEUR). Exemples dans C:\ZEROCODE.
+
 PSCRIPT (PSCRIPT.EXE, interpreteur PascalScript, commande)
 ----------------------------------------------------------
 
@@ -7043,3 +7087,24 @@ guillemets. La completion est faite par l'editeur de ligne du noyau
 (KrnTaskCtl 124) : elle marche en plein ecran, dans une fenetre OS/2 et
 sur la console serie COM1 (sans Maj+Tab). Les programmes lances par CMD
 ne l'ont pas.
+
+Pascal Developer : 55 exemples dans C:\PASCAL (nouveau)
+-------------------------------------------------------
+Pascal Developer est livre avec 55 programmes d'exemple, dans C:\PASCAL
+(01BONJOU.PAS a 55CALCUL.PAS, a lire dans l'ordre) : bases du langage
+(types, constantes, entrees et sorties, operateurs, If et Case, boucles,
+procedures, parametres, recursivite, tableaux, chaines, Record, Set,
+types enumeres, pointeurs), algorithmes (Hanoi, listes chainees, pile et
+file, arbre binaire, tris a bulles, rapide et fusion, recherche
+dichotomique, crible d'Eratosthene, PGCD, Fibonacci, bases, equations,
+matrices, calculatrice), fichiers texte et types, unites Dos, Crt
+(couleurs, cadres, clavier, jeu de devinettes, jeu de la vie), Strings,
+Graph (dessins, courbes) et SANE, appels a l'API d'OS/2 (DosBeep,
+DosGetDateTime, DosQuerySysInfo) et programmes Presentation Manager
+(fenetre, dessin GPI, boites de message). Chaque fichier commence par un
+commentaire qui dit ce qu'il montre. Fichier -> Exemples (ou Aide ->
+Exemples de programmes) les liste avec leur description ; Entree, double
+clic ou Ouvrir ouvre l'exemple, Ctrl+F9 le compile et l'execute. Lance
+sans fichier, Pascal Developer se place dans C:\PASCAL et la boite
+Ouvrir (F3) y commence. Les 55 exemples se compilent par OS2PC et
+s'executent dans OS2-Zero.
