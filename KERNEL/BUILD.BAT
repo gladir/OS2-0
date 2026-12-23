@@ -258,6 +258,8 @@ ECHO == Manettes de jeu USB : GAMEPAD.DLL
 IF NOT EXIST ..\BUILD\CD\GAMEPAD.DLL GOTO ERREUR
 REM CAMERA.DLL : cameras USB de la classe video (UVC ; MJPEG, YUY2, NV12), sur la
 REM couche USB generique de GAMEPAD.DLL ; pour WEBCAM.EXE (Camera) et DEVMGR.EXE
+REM (GAMEPAD.DLL lit aussi un point d'interruption generique, UsbIntOpen/UsbIntRead :
+REM evenements HCI des adaptateurs Bluetooth USB pour BLUETOOT.EXE)
 ECHO == Cameras USB (UVC) : CAMERA.DLL
 ..\BUILD\OS2PC -Q ..\DLL\CAMERA.PAS ..\BUILD\CD\CAMERA.DLL
 IF NOT EXIST ..\BUILD\CD\CAMERA.DLL GOTO ERREUR
@@ -325,6 +327,12 @@ REM Client SourceForge (dossier Outils reseau) : projets Subversion de SourceFor
 ECHO == Client SourceForge (OS2PC : APPS\SFCLIENT.PAS, projets Subversion de SourceForge)
 ..\BUILD\OS2PC -Q ..\APPS\SFCLIENT.PAS ..\BUILD\CD\SFCLIENT.EXE
 IF NOT EXIST ..\BUILD\CD\SFCLIENT.EXE GOTO ERREUR
+REM Bluetooth (dossier Outils reseau) : peripheriques Bluetooth (BR/EDR et LE) par
+REM un adaptateur USB ou la partie Bluetooth d'une carte PCIe combinee ; HCI par
+REM GAMEPAD.DLL (UsbCtl, UsbIntOpen/UsbIntRead) ; graphique du signal, demonstration
+ECHO == Bluetooth (OS2PC : APPS\BLUETOOT.PAS, peripheriques Bluetooth par USB)
+..\BUILD\OS2PC -Q ..\APPS\BLUETOOT.PAS ..\BUILD\CD\BLUETOOT.EXE
+IF NOT EXIST ..\BUILD\CD\BLUETOOT.EXE GOTO ERREUR
 REM Serveur Web : aussi les bases Btrieve locales (Database.Connect('FOLDER=dossier'), ADODB, PDO btrieve:)
 ECHO == Serveur Web (OS2PC : APPS\WEBSRV.PAS, HTTP/HTTPS, PSP, ASP, PHP, console dans le style d'IIS)
 ..\BUILD\OS2PC -Q ..\APPS\WEBSRV.PAS ..\BUILD\CD\WEBSRV.EXE

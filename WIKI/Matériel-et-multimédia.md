@@ -144,6 +144,8 @@ Les bulles du marsien : bulles soufflées à la manette :
 
 <img width="640" height="480" alt="OS2-Zero : Les bulles du marsien : bulles soufflées à la manette" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MARSPAD.png" />
 
+<b>Nouveau : point d'interruption générique et adaptateurs Bluetooth.</b> GAMEPAD.DLL lit maintenant le point d'interruption d'un appareil USB pour tout programme : <code>UsbIntOpen(Hdl)</code> (export n° 21) met l'appareil en lecture continue (rend le numéro de la file, 1 ou 2, ou une erreur négative ; refusé pour une manette, servie par <code>GpPoll</code>), <code>UsbIntRead(Hdl, Tampon, Taille)</code> (n° 22) sert le contrôleur, vide les paquets arrivés (jusqu'à 8 tours de 1 ms tant que des paquets pleins arrivent) et rend les octets reçus, <code>UsbIntClose(Hdl)</code> (n° 23) arrête. Chaque file garde 4 Ko ; deux appareils au plus en même temps. Les <b>adaptateurs Bluetooth</b> (interface E0h/01h/01h, ou FFh/01h/01h chez Broadcom 0A5Ch et Apple 05ACh) sont reconnus : genre 13, « Adaptateur Bluetooth (HCI) », point d'interruption des événements HCI choisi. C'est ce que lit l'application <a href="Programmes-Outils-réseau#outils-réseau--bluetooth-appsbluetootpas-nouveau">Bluetooth</a> (Outils réseau). <b>Corrigé</b> : le numéro de génération d'un appareil rebranché (<code>Gen</code>) est de nouveau masqué à 16 bits (<code>And $FFFF</code>, comme dans le handle) : la constante avait disparu du source (<code>GenCtr And ;</code>), ligne qu'OS2PC acceptait sans signaler d'erreur. Les manettes (mode d'essai <code>GAMEPAD=TEST</code> avec la tablette de QEMU, MANETTE /TEST) donnent le même résultat qu'avec la version précédente.
+
 ## Caméras USB : CAMERA.DLL, Caméra et Gestionnaire de périphériques
 
 
