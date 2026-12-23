@@ -1722,6 +1722,8 @@ Code &colon.= Code Xor $5A;
 :dd.Dans un Object, marque les d&ea.clarations priv&ea.es
 :dt.Public
 :dd.Dans un Object, marque les d&ea.clarations publiques
+:dt.Register
+:dd.Convention d'appel rapide &colon. les trois premiers param&eg.tres dans EAX, EDX et ECX (voir :link reftype=hd refid=W_REGISTER.Register:elink.)
 :dt.Result
 :dd.Dans une fonction, variable implicite qui contient le r&ea.sultat (Free Pascal, Delphi)
 :dt.Stdcall
@@ -1729,7 +1731,27 @@ Code &colon.= Code Xor $5A;
 :dt.Virtual
 :dd.Marque une m&ea.thode virtuelle d'un objet
 :edl.
-:p.Les directives Pascal, Register, Safecall, Varargs, WinApi et Mwpascal sont aussi accept&ea.es apr&eg.s l'en-t&ec.te d'une routine (Safecall et WinApi comme Stdcall).
+:p.Les directives Pascal, Safecall, Varargs, WinApi et Mwpascal sont aussi accept&ea.es apr&eg.s l'en-t&ec.te d'une routine (Safecall et WinApi comme Stdcall).
+:h2 res=1607 id=W_REGISTER.Register
+:i1.Register
+:p.:hp2.Register:ehp2. (directive) &colon. convention d'appel rapide, celle de Delphi et de Free Pascal &colon. le premier param&eg.tre arrive dans EAX, le deuxi&eg.me dans EDX, le troisi&eg.me dans ECX, au lieu d'&ec.tre empil&ea.s.
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+Function Nom(A, B &colon. LongInt) &colon. LongInt; Register;
+:exmp.
+:p.:hp7.Remarques:ehp7.
+:p.OS2PC applique la convention aux routines de 1 &ag. 3 param&eg.tres de 32 bits (LongInt, Integer, Cardinal, pointeurs, param&eg.tres Var) qui ne sont ni imbriqu&ea.es, ni des m&ea.thodes, ni export&ea.es, ni External, ni Cdecl ou Stdcall. Pour une autre routine, Register est accept&ea. et sans effet (appel ordinaire par la pile). La directive se met sur la d&ea.claration Forward ou sur le corps.
+:p.La routine garde aussi une entr&ea.e ordinaire &colon. son adresse (@Nom) s'emploie comme celle de toute autre routine (variable proc&ea.durale, param&eg.tre).
+:p.Register convient aux petites routines appel&ea.es tr&eg.s souvent (lecture d'un mot en m&ea.moire, minimum, maximum...) &colon. PMGPI.DLL et PMWIN.DLL s'en servent pour RdL, WrL, RdB, MinI, MaxI...
+:p.:hp7.Exemple:ehp7.
+:xmp.
+Function MinI(A, B &colon. LongInt) &colon. LongInt; Register;
+Begin
+  If A < B Then MinI &colon.= A Else MinI &colon.= B;
+End;
+:exmp.
+:p.:hp7.Voir aussi:ehp7.
+:p.:link reftype=hd refid=D__OPTIMIZATION.$OPTIMIZATION:elink., :link reftype=hd refid=W_DIRECTIVES_DE_D_CLARATION.Directives de d&ea.claration:elink..
 :h2 res=1077 id=W_ABSOLUTE.Absolute
 :i1.Absolute
 :p.:hp2.Absolute:ehp2. (directive) &colon. Place une variable &ag. la m&ec.me adresse qu'une autre variable (superposition).
@@ -10152,6 +10174,7 @@ Uses SysUtils;
 :li.:link reftype=hd refid=D__MODE.$MODE:elink.
 :li.:link reftype=hd refid=D__APPTYPE.$APPTYPE:elink.
 :li.:link reftype=hd refid=D__IMAGEBASE.$IMAGEBASE:elink.
+:li.:link reftype=hd refid=D__OPTIMIZATION.$OPTIMIZATION:elink.
 :li.:link reftype=hd refid=D__DEFINE.$DEFINE, $IFDEF et compilation conditionnelle:elink.
 :eul.
 :p.R&ea.glages par d&ea.faut d'OS2PC &colon. $R+ (bornes), $I+ (entr&ea.es-sorties), $B- (&ea.valuation courte), $H- (cha&ic.nes courtes), $Q-, $A+, $X+.
@@ -10252,6 +10275,33 @@ If (P <> Nil) And (P^.Valeur > 0) Then ...   { sur grace a B- }
 Library MaDll;
 {$IMAGEBASE $00D80000}
 :exmp.
+:h2 res=1606 id=D__OPTIMIZATION.$OPTIMIZATION
+:i1.$OPTIMIZATION
+:i1.$OPTIMISATION
+:i1.REGVAR
+:i1.PEEPHOLE
+:p.:hp2.{$OPTIMIZATION mot,mot...}:ehp2. (aussi {$OPTIMISATION}) &colon. optimisations du code produit, pour les routines qui suivent la directive. Sans directive ni option -O, OS2PC produit exactement le m&ec.me code qu'avant (aucune optimisation).
+:dl tsize=22 break=fit.
+:dt.REGVAR
+:dd.les variables locales et les param&eg.tres de 32 bits (LongInt, Integer, pointeurs, Boolean, param&eg.tres Var) les plus employ&ea.s d'une routine qui contient une boucle sont gard&ea.s dans les registres ESI, EDI et EBX au lieu d'&ec.tre relus en m&ea.moire &ag. chaque emploi
+:dt.PEEPHOLE
+:dd.optimisations &ag. lucarne &colon. acc&eg.s directs aux variables au lieu de LEA puis lecture, PUSH/POP inutiles supprim&ea.s, comparaisons suivies d'un If sans passer par un bool&ea.en
+:dt.NOREGVAR, NOPEEPHOLE
+:dd.coupe l'optimisation nomm&ea.e
+:dt.ON, LEVEL2, LEVEL3, LEVEL4
+:dd.REGVAR et PEEPHOLE
+:dt.LEVEL1
+:dd.PEEPHOLE seul
+:dt.OFF, DEFAULT
+:dd.aucune optimisation
+:edl.
+:p.Les m&ec.mes r&ea.glages se donnent &ag. OS2PC sur la ligne de commande &colon. -O1 &ag. -O4, -O- (aucune), -OoREGVAR, -OoNOPEEPHOLE... Une routine qui contient un bloc Asm, un Try ou la directive Interrupt n'est jamais optimis&ea.e. La liste -asm montre, apr&eg.s chaque routine, les variables plac&ea.es dans les registres (; REGVAR &colon. [EBP-8]=ESI ...).
+:xmp.
+Library PMGPI;
+{$R-,S-,I-}
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+:exmp.
+:p.Voir aussi la directive :link reftype=hd refid=W_REGISTER.Register:elink..
 :h2 res=1593 id=D__DEFINE.$DEFINE, $IFDEF et compilation conditionnelle
 :i1.$DEFINE
 :i1.$UNDEF

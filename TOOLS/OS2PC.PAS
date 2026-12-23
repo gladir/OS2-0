@@ -2806,6 +2806,10 @@ Begin
   WriteLn('  Par defaut un .EXE (programme OS/2-0 32 bits, DOSCALLS)');
   WriteLn('  -obj           Produire seulement un fichier .OBJ (COFF)');
   WriteLn('  -asm           Produire egalement un fichier .ASM lisible');
+  WriteLn('  -O2            Optimiser : variables dans les registres et lucarne');
+  WriteLn('  -O1 / -O-      Lucarne seulement / aucune optimisation (defaut)');
+  WriteLn('  -OoREGVAR      Variables dans EBX, ESI, EDI ({$OPTIMIZATION REGVAR})');
+  WriteLn('  -OoPEEPHOLE    Optimisations a lucarne ({$OPTIMIZATION PEEPHOLE})');
   WriteLn('  -dos16         Produire un executable DOS 16 bits');
   WriteLn;
   WriteLn('Version Turbo Pascal cible :');
@@ -2896,6 +2900,47 @@ End;
 { ------------------------------------------------------------ }
 { ParseArgs                                                    }
 { ------------------------------------------------------------ }
+
+{ Optimisations (directive OPTIMIZATION et options -O, comme Free
+  Pascal). REGVAR : variables locales et parametres de 32 bits dans EBX,
+  ESI ou EDI ; PEEPHOLE : optimisations a lucarne (voir RvFlush). }
+Const
+  OPT_SW_MAX  = 256;
+  OPTF_REGVAR = 1;
+  OPTF_PEEP   = 2;
+Var
+  OptCur : Byte;   { etat courant pendant la lecture du source }
+  OptCmd : Byte;   { etat donne par la ligne de commande (-O2, -OoREGVAR...) }
+
+{ OptWords : appliquer une liste de mots ON, OFF, DEFAULT, LEVEL1..LEVEL4,
+  REGVAR, NOREGVAR, PEEPHOLE, NOPEEPHOLE a l etat V (les autres mots de
+  Free Pascal sont acceptes et ignores) }
+Function OptWords(Const A : TString; V : Byte) : Byte;
+Var U, W : TString; I : LongInt;
+Begin
+  U := StrUpperCase(A) + ',';
+  W := '';
+  For I := 1 To Length(U) Do
+  Begin
+    If (U[I] = ',') Or (U[I] = ' ') Then
+    Begin
+      If W = 'ON' Then V := OPTF_REGVAR Or OPTF_PEEP
+      Else If W = 'OFF' Then V := 0
+      Else If W = 'DEFAULT' Then V := OptCmd
+      Else If W = 'LEVEL1' Then V := OPTF_PEEP
+      Else If (W = 'LEVEL2') Or (W = 'LEVEL3') Or (W = 'LEVEL4') Then
+        V := OPTF_REGVAR Or OPTF_PEEP
+      Else If W = 'REGVAR' Then V := V Or OPTF_REGVAR
+      Else If W = 'NOREGVAR' Then V := V And (Not OPTF_REGVAR)
+      Else If W = 'PEEPHOLE' Then V := V Or OPTF_PEEP
+      Else If W = 'NOPEEPHOLE' Then V := V And (Not OPTF_PEEP);
+      W := '';
+    End
+    Else
+      W := W + U[I];
+  End;
+  OptWords := V;
+End;
 
 Procedure ParseArgs;
 Var
@@ -3079,6 +3124,21 @@ Begin
       Opts.LinkDisk := True
     Else If (UA = '-M') Then
       Opts.MakeUnits := True
+    Else If (UA = '-O1') Or (UA = '-O2') Or (UA = '-O3') Or (UA = '-O4') Or (UA = '-O-') Then
+    Begin
+      { optimisations (comme Free Pascal) : -O1 lucarne, -O2 et plus
+        lucarne et variables dans les registres, -O- aucune }
+      If UA = '-O-' Then OptCmd := 0
+      Else If UA = '-O1' Then OptCmd := OPTF_PEEP
+      Else OptCmd := OPTF_REGVAR Or OPTF_PEEP;
+      OptCur := OptCmd;
+    End
+    Else If (Length(UA) > 3) And (Copy(UA,1,3) = '-OO') Then
+    Begin
+      { -OoREGVAR, -OoPEEPHOLE, -OoNOREGVAR... }
+      OptCmd := OptWords(Copy(UA, 4, Length(UA) - 3), OptCmd);
+      OptCur := OptCmd;
+    End
     Else If (Length(UA) >= 2) And (Copy(UA,1,2) = '-O') Then
       Opts.ObjDirs := Copy(Arg, 3, Length(Arg) - 2)
     Else If (UA = '-Q') Then
@@ -5146,6 +5206,35 @@ Var
   RangeSwitchCap : LongInt;
   RangeSwitchCnt : LongInt;
 
+{ Directive OPTIMIZATION : etat par position dans le pool de jetons ; une
+  procedure suit l etat en vigueur au debut de son corps (voir OptWords) }
+Var
+  OptSwPos : Array[0..OPT_SW_MAX - 1] Of LongInt;
+  OptSwVal : Array[0..OPT_SW_MAX - 1] Of Byte;
+  OptSwCnt : LongInt;
+
+Procedure OptDirective(Const A : TString);
+Begin
+  OptCur := OptWords(A, OptCur);
+  If OptSwCnt < OPT_SW_MAX Then
+  Begin
+    OptSwPos[OptSwCnt] := TokenCount;
+    OptSwVal[OptSwCnt] := OptCur;
+    Inc(OptSwCnt);
+  End;
+End;
+
+{ OptAt : optimisations en vigueur a la position P du pool de jetons }
+Function OptAt(P : LongInt) : Byte;
+Var K : LongInt; R : Byte;
+Begin
+  R := OptCmd;
+  For K := 0 To OptSwCnt - 1 Do
+    If OptSwPos[K] <= P Then R := OptSwVal[K]
+    Else Break;
+  OptAt := R;
+End;
+
 Function IoSwitchRoom(N : LongInt) : Boolean;
 Var P : Pointer; NC : LongInt;
 Begin
@@ -5334,6 +5423,8 @@ Begin
     StackResDir := ParseImageBase(Arg)
   Else If Dir = 'IMAGEBASE' Then
     ImageBaseDir := ParseImageBase(Arg)
+  Else If (Dir = 'OPTIMIZATION') Or (Dir = 'OPTIMISATION') Then
+    OptDirective(Arg)
   Else If (Dir = 'I') Or (Dir = 'INCLUDE') Then
   Begin
     { Supprimer quotes eventuelles }
@@ -8371,9 +8462,8 @@ End;
 { EmitLabel : ecrire un label suivi de ':'                     }
 { ------------------------------------------------------------ }
 
-Procedure EmitLabel(Const Lbl : TString);
+Procedure EmitLabelNow(Const Lbl : TString);
 Begin
-  Wide64Pend := False;
   If OutFOpen Then
     WriteLn(OutF, Lbl, ':');
   If BcActive Then
@@ -8411,12 +8501,10 @@ Begin
     Wide64Keeps := True;
 End;
 
-Procedure EmitInstr(Const S : TString);
+Procedure EmitInstrNow(Const S : TString);
 Var
   BcLenBefore : LongInt;
 Begin
-  If Wide64Pend Then
-    If Not Wide64Keeps(S) Then Wide64Pend := False;
   If OutFOpen Then
     WriteLn(OutF, '        ', S);
   If BcActive Then
@@ -8474,6 +8562,164 @@ Begin
 End;
 
 { ------------------------------------------------------------ }
+{ Tampon d une procedure : optimisations REGVAR et PEEPHOLE      }
+{ (directive OPTIMIZATION, voir RvFlush avant EmitProcedures).   }
+{ Pendant la compilation du corps d une procedure optimisee,     }
+{ RvOn est vrai : EmitInstr, EmitLabel, EmitComment et           }
+{ EmitBlankLine rangent leurs lignes dans le tampon au lieu de   }
+{ les assembler. A la fin de la procedure, RvFlush les analyse,  }
+{ les reecrit puis les assemble dans l ordre (EmitInstrNow,      }
+{ EmitLabelNow). Rien d autre ne lit la position du code pendant }
+{ la compilation d une procedure : le report est sans effet sur  }
+{ les etiquettes et les relocations.                             }
+{ ------------------------------------------------------------ }
+
+Const
+  RVK_INSTR   = 0;   { instruction produite par le compilateur }
+  RVK_ASM     = 1;   { instruction d un bloc Asm }
+  RVK_LABEL   = 2;
+  RVK_COMMENT = 3;
+  RVK_BLANK   = 4;
+  RVK_DEL     = 5;   { ligne retiree par l optimiseur }
+  RV_LIMIT    = 4194304;
+
+Type
+  TRvPtrArr  = Array[0..RV_LIMIT - 1] Of Pointer;
+  TRvByteArr = Array[0..RV_LIMIT - 1] Of Byte;
+  TRvBytePtr = ^Byte;
+
+Var
+  RvOn   : Boolean;       { tampon actif (procedure optimisee) }
+  RvCnt  : LongInt;       { lignes dans le tampon }
+  RvCap  : LongInt;       { lignes allouees }
+  RvTxt  : ^TRvPtrArr;    { texte de chaque ligne (chaine courte dans le tas) }
+  RvKind : ^TRvByteArr;   { genre de chaque ligne (RVK_*) }
+
+Procedure RvGrow;
+Var NC : LongInt; A, B : Pointer;
+Begin
+  NC := RvCap * 2;
+  If NC < 4096 Then NC := 4096;
+  If NC > RV_LIMIT Then NC := RV_LIMIT;
+  GetMem(A, NC * SizeOf(Pointer));
+  GetMem(B, NC);
+  If RvCap > 0 Then
+  Begin
+    Move(RvTxt^, A^, RvCap * SizeOf(Pointer));
+    Move(RvKind^, B^, RvCap);
+    FreeMem(RvTxt, RvCap * SizeOf(Pointer));
+    FreeMem(RvKind, RvCap);
+  End;
+  RvTxt := A;
+  RvKind := B;
+  RvCap := NC;
+End;
+
+Function RvNewStr(Const S : TString) : Pointer;
+Var P : Pointer;
+Begin
+  GetMem(P, Length(S) + 1);
+  Move(S, P^, Length(S) + 1);
+  RvNewStr := P;
+End;
+
+Procedure RvFreeStr(P : Pointer);
+Begin
+  If P <> Nil Then FreeMem(P, TRvBytePtr(P)^ + 1);
+End;
+
+Function RvGet(I : LongInt) : TString;
+Var S : TString; P : Pointer;
+Begin
+  P := RvTxt^[I];
+  If P = Nil Then S := ''
+  Else Move(P^, S, TRvBytePtr(P)^ + 1);
+  RvGet := S;
+End;
+
+Procedure RvSet(I : LongInt; Const S : TString);
+Begin
+  RvFreeStr(RvTxt^[I]);
+  RvTxt^[I] := RvNewStr(S);
+End;
+
+{ Assembler les lignes du tampon telles quelles (sans optimisation) }
+Procedure RvReplayAll;
+Var I : LongInt; SaveAsm : Boolean;
+Begin
+  SaveAsm := InAsmBlock;
+  For I := 0 To RvCnt - 1 Do
+  Begin
+    Case RvKind^[I] Of
+      RVK_INSTR   : Begin InAsmBlock := False; EmitInstrNow(RvGet(I)); End;
+      RVK_ASM     : Begin InAsmBlock := True; EmitInstrNow(RvGet(I)); End;
+      RVK_LABEL   : EmitLabelNow(RvGet(I));
+      RVK_COMMENT : If OutFOpen Then WriteLn(OutF, '; ', RvGet(I));
+      RVK_BLANK   : If OutFOpen Then WriteLn(OutF);
+    End;
+  End;
+  InAsmBlock := SaveAsm;
+End;
+
+{ Vider le tampon (liberer les chaines) }
+Procedure RvClear;
+Var I : LongInt;
+Begin
+  For I := 0 To RvCnt - 1 Do
+  Begin
+    RvFreeStr(RvTxt^[I]);
+    RvTxt^[I] := Nil;
+  End;
+  RvCnt := 0;
+End;
+
+Procedure RvAdd(K : Byte; Const S : TString);
+Begin
+  If RvCnt >= RvCap Then
+  Begin
+    If RvCap >= RV_LIMIT Then
+    Begin
+      { procedure demesuree : assembler ce qui precede sans optimisation
+        et continuer sans tampon }
+      RvReplayAll;
+      RvClear;
+      RvOn := False;
+      Case K Of
+        RVK_INSTR   : Begin InAsmBlock := False; EmitInstrNow(S); End;
+        RVK_ASM     : Begin InAsmBlock := True; EmitInstrNow(S); End;
+        RVK_LABEL   : EmitLabelNow(S);
+        RVK_COMMENT : If OutFOpen Then WriteLn(OutF, '; ', S);
+        RVK_BLANK   : If OutFOpen Then WriteLn(OutF);
+      End;
+      Exit;
+    End;
+    RvGrow;
+  End;
+  RvTxt^[RvCnt] := RvNewStr(S);
+  RvKind^[RvCnt] := K;
+  Inc(RvCnt);
+End;
+
+Procedure EmitLabel(Const Lbl : TString);
+Begin
+  Wide64Pend := False;
+  If RvOn Then RvAdd(RVK_LABEL, Lbl)
+  Else EmitLabelNow(Lbl);
+End;
+
+Procedure EmitInstr(Const S : TString);
+Begin
+  If Wide64Pend Then
+    If Not Wide64Keeps(S) Then Wide64Pend := False;
+  If RvOn Then
+  Begin
+    If InAsmBlock Then RvAdd(RVK_ASM, S) Else RvAdd(RVK_INSTR, S);
+  End
+  Else
+    EmitInstrNow(S);
+End;
+
+{ ------------------------------------------------------------ }
 { EmitComment : ecrire un commentaire ('; text')               }
 { ------------------------------------------------------------ }
 
@@ -8505,7 +8751,8 @@ End;
 
 Procedure EmitComment(Const S : TString);
 Begin
-  If OutFOpen Then
+  If RvOn Then Begin If OutFOpen Then RvAdd(RVK_COMMENT, S); End
+  Else If OutFOpen Then
     WriteLn(OutF, '; ', S);
 End;
 
@@ -8515,7 +8762,8 @@ End;
 
 Procedure EmitBlankLine;
 Begin
-  If OutFOpen Then
+  If RvOn Then Begin If OutFOpen Then RvAdd(RVK_BLANK, ''); End
+  Else If OutFOpen Then
     WriteLn(OutF);
 End;
 
@@ -12007,6 +12255,7 @@ Var
   ProcCount : LongInt;
   { OS/2 noyau : procedure declaree Interrupt (PUSHAD ... POPAD/IRETD) }
   ProcIntr  : ^TProcBoolArr;
+  ProcReg   : ^TProcBoolArr;    { directive Register : parametres dans EAX, EDX, ECX }
   { convention d appel : 0 Pascal (OS2PC : parametres empiles de gauche a
     droite, pile nettoyee par l appelant), 1 stdcall, 2 cdecl (Win32 :
     de droite a gauche ; stdcall : pile nettoyee par l appele) }
@@ -12140,6 +12389,7 @@ Begin
   End;
   P := ProcTab; Grow(P, SizeOf(PProcInfo)); ProcTab := P;
   P := ProcIntr; Grow(P, SizeOf(Boolean)); ProcIntr := P;
+  P := ProcReg; Grow(P, SizeOf(Boolean)); ProcReg := P;
   P := ProcCC; Grow(P, SizeOf(Byte)); ProcCC := P;
   P := ProcWithBase; Grow(P, SizeOf(LongInt)); ProcWithBase := P;
   P := ProcAnsiSlot; Grow(P, SizeOf(LongInt)); ProcAnsiSlot := P;
@@ -12661,7 +12911,8 @@ Procedure ApplyCallDirective(SPI : LongInt; Const U : TString);
 Begin
   If (U = 'STDCALL') Or (U = 'WINAPI') Or (U = 'SAFECALL') Then ProcCC^[SPI] := 1
   Else If U = 'CDECL' Then ProcCC^[SPI] := 2
-  Else If U = 'INTERRUPT' Then ProcIntr^[SPI] := True;
+  Else If U = 'INTERRUPT' Then ProcIntr^[SPI] := True
+  Else If U = 'REGISTER' Then ProcReg^[SPI] := True;
 End;
 
 { Type d un parametre : Array Of T (tableau ouvert) ou expression de type }
@@ -13925,10 +14176,10 @@ Begin
     Else If U = 'ABSTRACT' Then IsAbs := True
     Else If (U = 'STATIC') Or (U = 'REINTRODUCE') Or (U = 'INLINE') Or
             (U = 'FAR') Or (U = 'NEAR') Or (U = 'MESSAGE') Or (U = 'EXPORT') Or
-            (U = 'ASSEMBLER') Then
+            (U = 'ASSEMBLER') Or (U = 'REGISTER') Then
     Else If (U = 'OVERLOAD') Then
       FatalError('methode ' + ObjNm[OI] + '.' + Nm + ' : Overload non pris en charge')
-    Else If (U = 'CDECL') Or (U = 'STDCALL') Or (U = 'PASCAL') Or (U = 'REGISTER') Or
+    Else If (U = 'CDECL') Or (U = 'STDCALL') Or (U = 'PASCAL') Or
             (U = 'SAFECALL') Then
       FatalError('methode ' + ObjNm[OI] + '.' + Nm + ' : convention d appel ' + U + ' non prise en charge')
     Else Break;
@@ -17479,6 +17730,17 @@ End;
 
 { Appel d un sous-programme (ou d une variable procedurale). EP est apres
   le nom. }
+{ Convention Register : registre du parametre K (voir RegProcsConvert) }
+Var
+  RegConvDone : Boolean;   { RegProcsConvert a valide les procedures Register }
+
+Function RegArgReg(K : LongInt) : TString;
+Begin
+  If K = 0 Then RegArgReg := 'EAX'
+  Else If K = 1 Then RegArgReg := 'EDX'
+  Else RegArgReg := 'ECX';
+End;
+
 Procedure ParseFuncCall(PI : LongInt; Const ProcName : TString);
 Var
   ArgCount  : LongInt;
@@ -17543,6 +17805,14 @@ Begin
   Begin
     GenLoadVar(PI, Up);
     EmitInstr('CALL EAX');
+  End
+  Else If RegConvDone And (CalledPI >= 0) And ProcReg^[CalledPI] And (Not Nested) And
+          (ArgCount = ProcTab^[CalledPI]^.ParamCount) And (ArgBytes = 4 * ArgCount) Then
+  Begin
+    { convention Register : arguments depiles dans ECX, EDX, EAX }
+    For J := ArgCount - 1 DownTo 0 Do EmitInstr('POP ' + RegArgReg(J));
+    EmitInstr('CALL ' + MName + '_R');
+    Clean := 0;
   End
   Else
     EmitInstr('CALL ' + MName);
@@ -37782,12 +38052,1260 @@ Begin
                       W32IsAggregate(ProcTab^[FI]^.Params^[PK].TypeIdx);
 End;
 
+{ ============================================================ }
+{ OPTIMISEUR : variables dans les registres (REGVAR) et         }
+{ optimisations a lucarne (PEEPHOLE)                            }
+{ ============================================================ }
+{ Directive OPTIMIZATION REGVAR (ou PEEPHOLE, ON, LEVEL2...,       }
+{ options -O2, -OoREGVAR) : le code d une procedure est range    }
+{ dans le tampon (RvAdd) au lieu d etre assemble, puis RvFlush   }
+{ l analyse et le reecrit avant de l assembler.                  }
+{                                                                }
+{ 1. Normalisations (REGVAR et PEEPHOLE) : une affectation par   }
+{    adresse a une variable locale (LEA EAX,[EBP-n] / PUSH EAX / }
+{    ... / POP EBX / MOV [EBX],EAX) devient un acces direct      }
+{    (MOV [EBP-n],EAX) ; LEA EAX,[EBP-n] / MOV EAX,[EAX] devient }
+{    MOV EAX,[EBP-n]. Sans cela l adresse de la variable serait  }
+{    prise et elle ne pourrait pas aller dans un registre.        }
+{ 2. Lucarne (PEEPHOLE) :                                        }
+{    - PUSH EAX / MOV EAX,X / MOV EBX,EAX / POP EAX -> MOV EBX,X }
+{      (operande droit d une operation binaire) ;                }
+{    - MOV [EBP-n],EAX / MOV EAX,[EBP-n] : relecture retiree ;   }
+{    - PUSH EAX / POP EAX retires, PUSH EAX / POP R -> MOV R,EAX;}
+{    - comparaison d un If, While, Until : CMP / Jcc L1 / XOR    }
+{      EAX,EAX / JMP L2 / L1: MOV EAX,1 / L2: TEST EAX,EAX / JZ  }
+{      L3 devient CMP / J(non cc) L3 quand L1 et L2 ne servent   }
+{      qu ici et qu EAX et les indicateurs ne sont plus lus       }
+{      ensuite (sur les deux chemins).                            }
+{ 3. Variables dans les registres (REGVAR) : les variables       }
+{    locales et les parametres de 32 bits (entiers, pointeurs,   }
+{    adresses des parametres Var), et le resultat d une fonction }
+{    entiere, dont l adresse n est jamais prise (LEA), vont dans }
+{    ESI, EDI ou EBX quand la procedure n emploie pas deja ce    }
+{    registre (le generateur se sert d EBX, ESI et EDI comme     }
+{    registres de travail). Les plus utilisees d abord. Chaque   }
+{    acces [EBP-n] reecrivable (MOV, ADD, CMP, INC, PUSH...)      }
+{    devient un acces au registre. La memoire de la variable     }
+{    reste sa place de sauvegarde : avant un appel qui ne         }
+{    preserve pas le registre, elle est mise a jour (si le        }
+{    registre a change), et le registre est relu au premier       }
+{    besoin apres l appel ; un acces qu on ne peut pas reecrire  }
+{    (FILD, octet de la variable...) passe aussi par la memoire. }
+{    Une etiquette ou un saut exige le registre a jour.           }
+{    Un appel preserve le registre si la procedure appelee,      }
+{    deja compilee avec REGVAR, ne s en sert pas et n appelle    }
+{    que des procedures qui le preservent (masque RvKeep) : les  }
+{    petites routines de PMGPI ou PMWIN gardent ainsi les        }
+{    variables de la boucle appelante dans leurs registres. La   }
+{    convention d appel ne change pas : une procedure ne doit    }
+{    rien preserver a son appelant.                              }
+{    Exclus : procedures avec bloc Asm, Try, Interrupt, appels   }
+{    de procedures imbriquees (lien statique : EBP passe),       }
+{    forme d adresse inconnue relative a EBP.                    }
+{ ============================================================ }
+
+Const
+  RV_REG_EBX = 1;
+  RV_REG_ESI = 2;
+  RV_REG_EDI = 4;
+  RV_MAXC    = 96;      { variables candidates par procedure }
+  RV_HASH    = 4096;
+
+Var
+  RvKeep    : ^TProcByteArr;   { registres preserves par une procedure (masque, 0 = inconnu) }
+  RvKeepCap : LongInt;
+  RvHashHd  : Array[0..RV_HASH - 1] Of LongInt;
+  RvHashNx  : ^TProcLongArr;
+  RvCcA     : LongInt;   { procedure stdcall/cdecl : indice apres PUSH EBX/ESI/EDI }
+  RvCcB     : LongInt;   { indice de LEA ESP de l epilogue (POP EDI/ESI/EBX ensuite) }
+  RvCOfs    : Array[0..RV_MAXC - 1] Of LongInt;
+  RvCGain   : Array[0..RV_MAXC - 1] Of LongInt;
+  RvCBad    : Array[0..RV_MAXC - 1] Of Boolean;
+  RvCN      : LongInt;
+  RvAOfs    : Array[0..2] Of LongInt;
+  RvAReg    : Array[0..2] Of String[3];
+  RvAMsk    : Array[0..2] Of Byte;
+  RvAVal    : Array[0..2] Of Boolean;   { registre a jour }
+  RvADirty  : Array[0..2] Of Boolean;   { registre plus recent que la memoire }
+  RvAN      : LongInt;
+  RvStatV   : LongInt;   { statistiques (-v) : variables placees }
+  RvStatP   : LongInt;   { procedures optimisees }
+
+Function RvHashOf(Const S : TString) : LongInt;
+Var I, H : LongInt;
+Begin
+  H := 0;
+  For I := 1 To Length(S) Do H := (H * 31 + Ord(S[I])) And $FFFFFF;
+  RvHashOf := H Mod RV_HASH;
+End;
+
+{ La cible permet-elle l optimiseur (assembleur 32 bits general) ? }
+Function RvTargetOk : Boolean;
+Begin
+  RvTargetOk := (Not AsmNative) And (Not Opts.Dos16Mode) And
+    ((Opts.DestTarget = DEST_WIN32) Or (Opts.DestTarget = DEST_W32) Or
+     (Opts.DestTarget = DEST_OS2));
+End;
+
+{ Convention Register (comme Turbo Pascal 32 bits / Delphi / Free Pascal
+  i386) : les 1 a 3 premiers parametres de 32 bits passent dans EAX, EDX
+  et ECX. La procedure a deux entrees : NOM_R (parametres dans EAX, EDX,
+  ECX), appelee directement par ParseFuncCall, et NOM (parametres sur la
+  pile, comme les autres procedures) qui les charge dans les registres
+  puis continue dans NOM_R : adresse @NOM, variables de type procedure et
+  appels anterieurs a la declaration restent valides. Dans la procedure,
+  les parametres sont des cases du cadre (sous les variables locales),
+  remplies depuis EAX, EDX, ECX au prologue : avec REGVAR, elles vont
+  ensuite dans ESI, EDI ou EBX. Pas pour : procedures imbriquees, methodes,
+  exportees, Stdcall/CDecl, parametres non 32 bits (reels, chaines,
+  records), plus de 3 parametres ; la directive y est sans effet. }
+Function RegProcOk(FI : LongInt) : Boolean;
+Var K, N, T : LongInt;
+Begin
+  RegProcOk := False;
+  N := ProcTab^[FI]^.ParamCount;
+  If (N < 1) Or (N > 3) Then Exit;
+  If (ProcCC^[FI] <> 0) Or ProcIntr^[FI] Or (ProcTab^[FI]^.ParentIdx >= 0) Or
+     ProcTab^[FI]^.IsExternal Or (Pos('.', ProcTab^[FI]^.Name) > 0) Or
+     (ProcTab^[FI]^.Name = '') Then Exit;
+  For K := 0 To ExpCount - 1 Do
+    If ExpProcs^[K] = FI Then Exit;
+  For K := 0 To N - 1 Do
+  Begin
+    T := ProcTab^[FI]^.Params^[K].TypeIdx;
+    If StrUpperCase(ProcTab^[FI]^.Params^[K].Name) = 'SELF' Then Exit;
+    If ProcTab^[FI]^.Params^[K].Offset <> 8 + 4 * (N - 1 - K) Then Exit;
+    If ParamStackSize(T, ProcTab^[FI]^.Params^[K].IsVar) <> 4 Then Exit;
+    If Not ProcTab^[FI]^.Params^[K].IsVar Then
+      If TypeIsReal(T) Or TypeIsStrParm(T) Or W32IsAggregate(T) Or TypeIsManaged(T) Or
+         W32ParamCopied(FI, K) Then Exit;
+  End;
+  RegProcOk := True;
+End;
+
+Procedure RegProcsConvert;
+Var FI, J, K, N : LongInt;
+Begin
+  { directive sur la declaration Forward : reportee sur le corps }
+  For FI := 0 To ProcCount - 1 Do
+    If ProcReg^[FI] And ProcTab^[FI]^.IsForward Then
+      For J := 0 To ProcCount - 1 Do
+        If (J <> FI) And (Not ProcTab^[J]^.IsForward) And
+           (ProcTab^[J]^.MangledName = ProcTab^[FI]^.MangledName) Then ProcReg^[J] := True;
+  For FI := 0 To ProcCount - 1 Do
+  Begin
+    If Not ProcReg^[FI] Then Continue;
+    If ProcTab^[FI]^.IsForward Or (Not RvTargetOk) Or (Not RegProcOk(FI)) Then
+    Begin
+      ProcReg^[FI] := False;
+      Continue;
+    End;
+    N := ProcTab^[FI]^.ParamCount;
+    For K := 0 To N - 1 Do
+    Begin
+      ProcTab^[FI]^.LocalSize := ProcTab^[FI]^.LocalSize + 4;
+      ProcTab^[FI]^.Params^[K].Offset := -ProcTab^[FI]^.LocalSize;
+    End;
+  End;
+  RegConvDone := True;
+End;
+
+{ Tables de l optimiseur (au debut de EmitProcedures) }
+Procedure RvTablesInit;
+Var FI, H : LongInt;
+Begin
+  RegProcsConvert;
+  RvKeepCap := ProcCount + 1;
+  GetMem(RvKeep, RvKeepCap);
+  FillChar(RvKeep^, RvKeepCap, 0);
+  GetMem(RvHashNx, RvKeepCap * SizeOf(LongInt));
+  For H := 0 To RV_HASH - 1 Do RvHashHd[H] := -1;
+  For FI := 0 To ProcCount - 1 Do
+  Begin
+    H := RvHashOf(ProcTab^[FI]^.MangledName);
+    RvHashNx^[FI] := RvHashHd[H];
+    RvHashHd[H] := FI;
+  End;
+End;
+
+Function RvFindProc(Const L : TString) : LongInt;
+Var FI : LongInt;
+Begin
+  RvFindProc := -1;
+  If RvKeep = Nil Then Exit;
+  FI := RvHashHd[RvHashOf(L)];
+  While FI >= 0 Do
+  Begin
+    If (FI < RvKeepCap) And (ProcTab^[FI]^.MangledName = L) Then
+    Begin
+      RvFindProc := FI;
+      Exit;
+    End;
+    FI := RvHashNx^[FI];
+  End;
+End;
+
+{ Registres preserves par l appel CALL L (masque) }
+Function RvKeepOf(Const L : TString) : Byte;
+Var FI : LongInt; T : TString;
+Begin
+  RvKeepOf := 0;
+  T := L;
+  If (Length(T) > 2) And (Copy(T, Length(T) - 1, 2) = '_R') Then
+    T := Copy(T, 1, Length(T) - 2);
+  FI := RvFindProc(T);
+  If FI >= 0 Then RvKeepOf := RvKeep^[FI];
+End;
+
+Function RvTrim(Const S : TString) : TString;
+Var A, B : LongInt;
+Begin
+  A := 1;
+  B := Length(S);
+  While (A <= B) And (S[A] = ' ') Do Inc(A);
+  While (B >= A) And (S[B] = ' ') Do Dec(B);
+  RvTrim := Copy(S, A, B - A + 1);
+End;
+
+{ Separer une instruction : mnemonique M et operandes (N au plus 3) }
+Procedure RvSplit(Const S : TString; Var M : TString; Var N : LongInt;
+                  Var O1, O2, O3 : TString);
+Var I, D, K : LongInt; Cur : TString;
+Begin
+  O1 := '';
+  O2 := '';
+  O3 := '';
+  N := 0;
+  I := Pos(' ', S);
+  If I = 0 Then
+  Begin
+    M := S;
+    Exit;
+  End;
+  M := Copy(S, 1, I - 1);
+  Cur := '';
+  D := 0;
+  For K := I + 1 To Length(S) Do
+  Begin
+    If S[K] = '[' Then Inc(D)
+    Else If S[K] = ']' Then Dec(D);
+    If (S[K] = ',') And (D = 0) Then
+    Begin
+      Inc(N);
+      If N = 1 Then O1 := RvTrim(Cur)
+      Else If N = 2 Then O2 := RvTrim(Cur);
+      Cur := '';
+    End
+    Else
+      Cur := Cur + S[K];
+  End;
+  Inc(N);
+  If N = 1 Then O1 := RvTrim(Cur)
+  Else If N = 2 Then O2 := RvTrim(Cur)
+  Else O3 := RvTrim(Cur);
+End;
+
+Function RvIsIdCh(C : Char) : Boolean;
+Begin
+  RvIsIdCh := ((C >= 'A') And (C <= 'Z')) Or ((C >= 'a') And (C <= 'z')) Or
+              ((C >= '0') And (C <= '9')) Or (C = '_') Or (C = '$') Or
+              (C = '@') Or (C = '.');
+End;
+
+{ Le mot W (registre) apparait-il dans S comme mot entier ? }
+Function RvHasWord(Const S, W : TString) : Boolean;
+Var P, L : LongInt; T : TString;
+Begin
+  RvHasWord := False;
+  T := S;
+  L := Length(W);
+  P := Pos(W, T);
+  While P > 0 Do
+  Begin
+    If ((P = 1) Or Not RvIsIdCh(T[P - 1])) And
+       ((P + L > Length(T)) Or Not RvIsIdCh(T[P + L])) Then
+    Begin
+      RvHasWord := True;
+      Exit;
+    End;
+    T[P] := '#';
+    P := Pos(W, T);
+  End;
+End;
+
+{ Registres EBX (1), ESI (2), EDI (4) employes par l instruction S de
+  mnemonique M (nommes ou implicites) }
+Function RvRegMask(Const S, M : TString) : Byte;
+Var R : Byte;
+Begin
+  R := 0;
+  If Pos('B', S) > 0 Then
+    If RvHasWord(S, 'EBX') Or RvHasWord(S, 'BX') Or RvHasWord(S, 'BL') Or
+       RvHasWord(S, 'BH') Then R := R Or RV_REG_EBX;
+  If Pos('SI', S) > 0 Then
+    If RvHasWord(S, 'ESI') Or RvHasWord(S, 'SI') Then R := R Or RV_REG_ESI;
+  If Pos('DI', S) > 0 Then
+    If RvHasWord(S, 'EDI') Or RvHasWord(S, 'DI') Then R := R Or RV_REG_EDI;
+  If (Copy(M, 1, 3) = 'REP') Or ((Copy(M, 1, 4) = 'MOVS') And (M <> 'MOVSX')) Or
+     (Copy(M, 1, 4) = 'STOS') Or (Copy(M, 1, 4) = 'LODS') Or
+     (Copy(M, 1, 4) = 'CMPS') Or (Copy(M, 1, 4) = 'SCAS') Or
+     (Copy(M, 1, 4) = 'OUTS') Or (M = 'INSB') Or (M = 'INSW') Or (M = 'INSD') Then
+    R := R Or RV_REG_ESI Or RV_REG_EDI;
+  If (Copy(M, 1, 4) = 'XLAT') Or (M = 'CPUID') Or (M = 'CMPXCHG8B') Then
+    R := R Or RV_REG_EBX;
+  If (Copy(M, 1, 5) = 'PUSHA') Or (Copy(M, 1, 4) = 'POPA') Then R := 7;
+  RvRegMask := R;
+End;
+
+{ Operande memoire relatif a EBP : 0 aucun, 1 forme simple [EBP+n] /
+  [EBP-n] (Ofs ; Sz : taille annoncee 1, 2, 4, 8, 10, 0 sans PTR),
+  2 forme complexe (registre d index...) }
+Function RvEbpRef(Const O : TString; Var Ofs, Sz : LongInt) : LongInt;
+Var P, Q, Code, K : LongInt; T, Num : TString; Ok : Boolean;
+Begin
+  RvEbpRef := 0;
+  Ofs := 0;
+  Sz := 0;
+  If Pos('EBP', O) = 0 Then Exit;
+  P := Pos('[EBP', O);
+  Q := Pos(']', O);
+  If (P = 0) Or (Q < P) Then
+  Begin
+    If Pos('[', O) > 0 Then RvEbpRef := 2;
+    Exit;
+  End;
+  T := Copy(O, P + 4, Q - P - 4);
+  Ok := True;
+  If T = '' Then Ofs := 0
+  Else If (T[1] = '+') Or (T[1] = '-') Then
+  Begin
+    Num := Copy(T, 2, Length(T) - 1);
+    If Num = '' Then Ok := False;
+    For K := 1 To Length(Num) Do
+      If (Num[K] < '0') Or (Num[K] > '9') Then Ok := False;
+    If Ok Then
+    Begin
+      Val(Num, Ofs, Code);
+      If Code <> 0 Then Ok := False;
+      If T[1] = '-' Then Ofs := -Ofs;
+    End;
+  End
+  Else
+    Ok := False;
+  If Not Ok Then
+  Begin
+    RvEbpRef := 2;
+    Exit;
+  End;
+  If Pos('DWORD PTR', O) > 0 Then Sz := 4
+  Else If Pos('QWORD PTR', O) > 0 Then Sz := 8
+  Else If Pos('TBYTE PTR', O) > 0 Then Sz := 10
+  Else If Pos('WORD PTR', O) > 0 Then Sz := 2
+  Else If Pos('BYTE PTR', O) > 0 Then Sz := 1
+  Else Sz := 0;
+  RvEbpRef := 1;
+End;
+
+Function RvIs32Reg(Const O : TString) : Boolean;
+Begin
+  RvIs32Reg := (O = 'EAX') Or (O = 'EBX') Or (O = 'ECX') Or (O = 'EDX') Or
+               (O = 'ESI') Or (O = 'EDI');
+End;
+
+{ Taille d un acces [EBP+n] sans PTR : celle du registre de l autre operande }
+Function RvFixSz(Sz, NOp, T : LongInt; Const O1, O2 : TString) : LongInt;
+Begin
+  RvFixSz := Sz;
+  If (Sz = 0) And (NOp = 2) Then
+  Begin
+    If (T = 1) And RvIs32Reg(O2) Then RvFixSz := 4;
+    If (T = 2) And RvIs32Reg(O1) Then RvFixSz := 4;
+  End;
+End;
+
+{ Indice suivant (instruction ou etiquette), commentaires et lignes
+  retirees sautes ; RvCnt si aucun }
+Function RvNx(I : LongInt) : LongInt;
+Begin
+  Inc(I);
+  While (I < RvCnt) And ((RvKind^[I] = RVK_COMMENT) Or (RvKind^[I] = RVK_BLANK) Or
+        (RvKind^[I] = RVK_DEL)) Do Inc(I);
+  RvNx := I;
+End;
+
+Function RvIsIns(I : LongInt) : Boolean;
+Begin
+  RvIsIns := (I < RvCnt) And (RvKind^[I] = RVK_INSTR);
+End;
+
+Procedure RvDel(I : LongInt);
+Begin
+  RvKind^[I] := RVK_DEL;
+End;
+
+{ Instruction de saut, d appel ou de retour (fin de bloc lineaire) }
+Function RvIsFlow(Const M : TString) : Boolean;
+Begin
+  RvIsFlow := (Copy(M, 1, 1) = 'J') Or (Copy(M, 1, 4) = 'LOOP') Or
+              (M = 'CALL') Or (Copy(M, 1, 3) = 'RET') Or (Copy(M, 1, 4) = 'IRET') Or
+              (Copy(M, 1, 3) = 'INT');
+End;
+
+{ Le registre de 32 bits R (EAX, EBX...) est-il lu par l operande O ?
+  (nom du registre ou de ses parties) }
+Function RvUsesReg(Const O, R : TString) : Boolean;
+Var X : TString;
+Begin
+  X := Copy(R, 2, 2);   { AX, BX, CX, DX, SI, DI }
+  If RvHasWord(O, R) Or RvHasWord(O, X) Then
+  Begin
+    RvUsesReg := True;
+    Exit;
+  End;
+  If (X = 'AX') Or (X = 'BX') Or (X = 'CX') Or (X = 'DX') Then
+    RvUsesReg := RvHasWord(O, X[1] + 'L') Or RvHasWord(O, X[1] + 'H')
+  Else
+    RvUsesReg := False;
+End;
+
+{ Etat du registre R (EAX ou EBX) apres l indice I : 0 inconnu (lu, ou
+  flux non suivi), 1 mort (ecrit avant d etre lu). Les indicateurs sont
+  suivis aussi quand Flags est vrai (lus avant d etre ecrits : vivants). }
+Function RvDeadAfter(I : LongInt; Const R : TString; Flags : Boolean; MaxN : LongInt) : Boolean;
+Var J, N, NOp : LongInt; S, M, O1, O2, O3 : TString; RegDone, FlgDone : Boolean;
+Begin
+  RvDeadAfter := False;
+  RegDone := False;
+  FlgDone := Not Flags;
+  J := RvNx(I);
+  N := 0;
+  While (J < RvCnt) And (N < MaxN) Do
+  Begin
+    Inc(N);
+    If RvKind^[J] = RVK_LABEL Then
+    Begin
+      { EBX : registre de travail du generateur, jamais vivant d une
+        instruction Pascal a la suivante (etiquettes, sauts) }
+      If (R = 'EBX') And FlgDone Then
+      Begin
+        RvDeadAfter := True;
+        Exit;
+      End;
+      J := RvNx(J);
+      Continue;
+    End;
+    If RvKind^[J] <> RVK_INSTR Then Exit;
+    S := RvGet(J);
+    RvSplit(S, M, NOp, O1, O2, O3);
+    If (R = 'EBX') And FlgDone And ((Copy(M, 1, 1) = 'J') Or (Copy(M, 1, 3) = 'RET')) Then
+    Begin
+      RvDeadAfter := True;
+      Exit;
+    End;
+    { indicateurs }
+    If Not FlgDone Then
+    Begin
+      If ((Copy(M, 1, 1) = 'J') And (M <> 'JMP')) Or (Copy(M, 1, 3) = 'SET') Or
+         (M = 'ADC') Or (M = 'SBB') Or (Copy(M, 1, 4) = 'CMOV') Or (Copy(M, 1, 5) = 'PUSHF') Or
+         (M = 'LAHF') Or (M = 'RCL') Or (M = 'RCR') Or (M = 'INTO') Then Exit;
+      If (M = 'CMP') Or (M = 'TEST') Or (M = 'ADD') Or (M = 'SUB') Or (M = 'AND') Or
+         (M = 'OR') Or (M = 'XOR') Or (M = 'NEG') Or (M = 'CALL') Then FlgDone := True;
+    End;
+    { registre }
+    If Not RegDone Then
+    Begin
+      If M = 'CALL' Then
+      Begin
+        { appel d une procedure Pascal (parametres sur la pile) : EAX et
+          EBX n y sont pas lus et en sortent changes }
+        If (R = 'EBX') And (Copy(O1, 1, 5) = '_TPF_') And
+           (Copy(O1, Length(O1) - 1, 2) <> '_R') And (RvFindProc(O1) >= 0) Then RegDone := True
+        Else Exit;
+      End
+      Else If (Copy(M, 1, 1) = 'J') Or (Copy(M, 1, 3) = 'RET') Or (Copy(M, 1, 4) = 'LOOP') Or
+              (Copy(M, 1, 3) = 'INT') Or (Copy(M, 1, 4) = 'IRET') Then
+        Exit
+      Else
+      Begin
+        If R = 'EAX' Then
+        Begin
+          If (M = 'MUL') Or (M = 'DIV') Or (M = 'IDIV') Or ((M = 'IMUL') And (NOp = 1)) Or
+             (M = 'CDQ') Or (M = 'CWDE') Or (M = 'CBW') Or (M = 'CWD') Or
+             (Copy(M, 1, 4) = 'LODS') Or (Copy(M, 1, 4) = 'STOS') Or (Copy(M, 1, 4) = 'SCAS') Or
+             (Copy(M, 1, 3) = 'REP') Or (M = 'IN') Or (M = 'OUT') Or (Copy(M, 1, 4) = 'XLAT') Or
+             (M = 'CPUID') Or (M = 'RDTSC') Or (M = 'LAHF') Or (M = 'SAHF') Or
+             (Copy(M, 1, 7) = 'CMPXCHG') Or (Copy(M, 1, 5) = 'PUSHA') Then Exit;
+        End
+        Else
+        Begin
+          If (Copy(M, 1, 4) = 'XLAT') Or (M = 'CPUID') Or (Copy(M, 1, 7) = 'CMPXCHG') Or
+             (Copy(M, 1, 5) = 'PUSHA') Then Exit;
+        End;
+        If RvUsesReg(S, R) Then
+        Begin
+          { ecriture pure du registre entier ? }
+          If ((M = 'MOV') Or (M = 'MOVZX') Or (M = 'MOVSX') Or (M = 'LEA')) And (NOp = 2) And
+             (O1 = R) And Not RvUsesReg(O2, R) Then RegDone := True
+          Else If (M = 'POP') And (O1 = R) Then RegDone := True
+          Else If ((M = 'XOR') Or (M = 'SUB')) And (NOp = 2) And (O1 = R) And (O2 = R) Then
+            RegDone := True
+          Else
+            Exit;
+        End
+        Else If (Copy(M, 1, 4) = 'POPA') Then RegDone := True;
+      End;
+    End;
+    If RegDone And FlgDone Then
+    Begin
+      RvDeadAfter := True;
+      Exit;
+    End;
+    J := RvNx(J);
+  End;
+End;
+
+{ ---- 1. Normalisations : acces directs aux variables locales ---- }
+Procedure RvNormalize;
+Var I, J, K, D, L, P, NOp, NOp2 : LongInt; S, M, O1, O2, O3, S2, M2, P1, P2, P3, Adr, Sz : TString;
+    Ok : Boolean; RvIdx : Array[0..7] Of LongInt; RvNew : Array[0..7] Of TString;
+Begin
+  I := 0;
+  While I < RvCnt Do
+  Begin
+    If RvKind^[I] <> RVK_INSTR Then Begin Inc(I); Continue; End;
+    S := RvGet(I);
+    If (Copy(S, 1, 9) <> 'LEA EAX,[') Or (Copy(S, 1, 12) <> 'LEA EAX,[EBP') Then
+    Begin
+      Inc(I);
+      Continue;
+    End;
+    Adr := Copy(S, 9, Length(S) - 8);   { [EBP-n] }
+    If RvEbpRef(Adr, D, K) <> 1 Then Begin Inc(I); Continue; End;
+    J := RvNx(I);
+    If Not RvIsIns(J) Then Begin Inc(I); Continue; End;
+    S2 := RvGet(J);
+    { LEA EAX,[EBP-n] / MOV EAX,[EAX] (ou MOVZX/MOVSX EAX,taille PTR [EAX]) }
+    RvSplit(S2, M2, NOp2, P1, P2, P3);
+    If ((M2 = 'MOV') Or (M2 = 'MOVZX') Or (M2 = 'MOVSX')) And (NOp2 = 2) And (P1 = 'EAX') And
+       (Copy(P2, Length(P2) - 4, 5) = '[EAX]') Then
+    Begin
+      Sz := Copy(P2, 1, Length(P2) - 5);
+      If (M2 = 'MOV') And (Sz = '') Then Sz := 'DWORD PTR ';
+      RvSet(J, M2 + ' EAX,' + Sz + Adr);
+      RvDel(I);
+      I := J + 1;
+      Continue;
+    End;
+    { LEA EAX,[EBP-n] / PUSH EAX / S... / POP EBX / MOV t PTR [EBX],reg }
+    If S2 <> 'PUSH EAX' Then Begin Inc(I); Continue; End;
+    K := RvNx(J);
+    D := 0;
+    Ok := False;
+    While (K < RvCnt) And (K - J < 200) Do
+    Begin
+      If RvKind^[K] <> RVK_INSTR Then Break;
+      S := RvGet(K);
+      RvSplit(S, M, NOp, O1, O2, O3);
+      If RvIsFlow(M) Or (Pos('ESP', S) > 0) Or (Copy(M, 1, 5) = 'PUSHA') Or
+         (Copy(M, 1, 4) = 'POPA') Or (M = 'ENTER') Or (M = 'LEAVE') Or
+         (Copy(M, 1, 4) = 'XLAT') Or (M = 'CPUID') Then Break;
+      If (D = 0) And (S = 'POP EBX') Then
+      Begin
+        Ok := True;
+        Break;
+      End;
+      If Copy(M, 1, 4) = 'PUSH' Then Inc(D)
+      Else If Copy(M, 1, 3) = 'POP' Then
+      Begin
+        Dec(D);
+        If D < 0 Then Break;
+      End;
+      K := RvNx(K);
+    End;
+    If Not Ok Then Begin Inc(I); Continue; End;
+    J := K;              { POP EBX }
+    { les acces [EBX] qui suivent deviennent [EBP-n], jusqu a ce que EBX
+      soit recharge ou a la fin de l instruction Pascal (etiquette, saut) }
+    K := RvNx(J);
+    L := 0;
+    Ok := False;
+    While (K < RvCnt) And (L < 8) And (K - J < 80) Do
+    Begin
+      If RvKind^[K] = RVK_LABEL Then Begin Ok := True; Break; End;
+      If RvKind^[K] <> RVK_INSTR Then Break;
+      S := RvGet(K);
+      RvSplit(S, M, NOp, O1, O2, O3);
+      If (Copy(M, 1, 1) = 'J') Or (Copy(M, 1, 3) = 'RET') Then Begin Ok := True; Break; End;
+      P := Pos('[EBX]', S);
+      If P > 0 Then
+      Begin
+        If RvIsFlow(M) Or (M = 'LEA') Then Break;
+        S2 := Copy(S, 1, P - 1) + Adr + Copy(S, P + 5, 255);
+        If (RvRegMask(S2, M) And RV_REG_EBX) <> 0 Then Break;
+        RvIdx[L] := K;
+        RvNew[L] := S2;
+        Inc(L);
+      End
+      Else If (RvRegMask(S, M) And RV_REG_EBX) <> 0 Then
+      Begin
+        { EBX recharge : fin de la portee de l adresse }
+        If (S = 'POP EBX') Or (((M = 'MOV') Or (M = 'MOVZX') Or (M = 'MOVSX')) And
+           (NOp = 2) And (O1 = 'EBX') And Not RvUsesReg(O2, 'EBX')) Then Ok := True;
+        Break;
+      End
+      Else If RvIsFlow(M) Then
+        Break;
+      K := RvNx(K);
+    End;
+    If (Not Ok) Or (L = 0) Then Begin Inc(I); Continue; End;
+    For K := 0 To L - 1 Do RvSet(RvIdx[K], RvNew[K]);
+    RvDel(I);
+    RvDel(RvNx(I));      { PUSH EAX }
+    RvDel(J);            { POP EBX }
+    I := RvIdx[L - 1] + 1;
+  End;
+End;
+
+{ Condition inverse d un saut conditionnel ('' : inconnue) }
+Function RvInvJ(Const M : TString) : TString;
+Begin
+  If M = 'JL' Then RvInvJ := 'JGE' Else If M = 'JGE' Then RvInvJ := 'JL'
+  Else If M = 'JLE' Then RvInvJ := 'JG' Else If M = 'JG' Then RvInvJ := 'JLE'
+  Else If M = 'JE' Then RvInvJ := 'JNE' Else If M = 'JNE' Then RvInvJ := 'JE'
+  Else If M = 'JZ' Then RvInvJ := 'JNZ' Else If M = 'JNZ' Then RvInvJ := 'JZ'
+  Else If M = 'JB' Then RvInvJ := 'JAE' Else If M = 'JAE' Then RvInvJ := 'JB'
+  Else If M = 'JBE' Then RvInvJ := 'JA' Else If M = 'JA' Then RvInvJ := 'JBE'
+  Else If M = 'JC' Then RvInvJ := 'JNC' Else If M = 'JNC' Then RvInvJ := 'JC'
+  Else If M = 'JS' Then RvInvJ := 'JNS' Else If M = 'JNS' Then RvInvJ := 'JS'
+  Else RvInvJ := '';
+End;
+
+{ Numero d une etiquette _TPL_n (-1 si autre) }
+Function RvLblNum(Const L : TString) : LongInt;
+Var V, Code, K : LongInt;
+Begin
+  RvLblNum := -1;
+  If (Length(L) < 6) Or (Copy(L, 1, 5) <> '_TPL_') Then Exit;
+  For K := 6 To Length(L) Do
+    If (L[K] < '0') Or (L[K] > '9') Then Exit;
+  Val(Copy(L, 6, Length(L) - 5), V, Code);
+  If Code = 0 Then RvLblNum := V;
+End;
+
+{ ---- 2. Lucarne ---- }
+Procedure RvPeephole;
+Var I, J, K, L, NOp, NOp2, NOp3, LMin, LMax, LN, A : LongInt;
+    S, S2, S3, M, M2, M3, O1, O2, O3, P1, P2, P3, Q1, Q2, Q3, L1, L2, L3, Inv : TString;
+    LRef : ^TProcLongArr;
+    LPos : ^TProcLongArr;
+    Idx : Array[0..8] Of LongInt;
+    Ok : Boolean;
+Begin
+  { a. PUSH EAX / MOV EAX,X / MOV r,EAX / POP EAX -> MOV r,X
+       PUSH EAX / POP EAX -> rien ; PUSH EAX / POP r -> MOV r,EAX
+       MOV [EBP+n],EAX / MOV EAX,[EBP+n] -> MOV [EBP+n],EAX }
+  I := 0;
+  While I < RvCnt Do
+  Begin
+    If RvKind^[I] <> RVK_INSTR Then Begin Inc(I); Continue; End;
+    S := RvGet(I);
+    J := RvNx(I);
+    If Not RvIsIns(J) Then Begin Inc(I); Continue; End;
+    S2 := RvGet(J);
+    If S = 'PUSH EAX' Then
+    Begin
+      If S2 = 'POP EAX' Then
+      Begin
+        RvDel(I);
+        RvDel(J);
+        I := J + 1;
+        Continue;
+      End;
+      If (S2 = 'POP EBX') Or (S2 = 'POP ECX') Or (S2 = 'POP EDX') Or (S2 = 'POP ESI') Or
+         (S2 = 'POP EDI') Then
+      Begin
+        RvSet(J, 'MOV ' + Copy(S2, 5, 3) + ',EAX');
+        RvDel(I);
+        I := J + 1;
+        Continue;
+      End;
+      RvSplit(S2, M2, NOp2, P1, P2, P3);
+      If ((M2 = 'MOV') Or (M2 = 'MOVZX') Or (M2 = 'MOVSX')) And (NOp2 = 2) And (P1 = 'EAX') And
+         (Pos('ESP', P2) = 0) Then
+      Begin
+        K := RvNx(J);
+        L := RvNx(K);
+        If RvIsIns(K) And RvIsIns(L) And (RvGet(L) = 'POP EAX') Then
+        Begin
+          S3 := RvGet(K);
+          If (S3 = 'MOV EBX,EAX') Or (S3 = 'MOV ECX,EAX') Or (S3 = 'MOV EDX,EAX') Or
+             (S3 = 'MOV ESI,EAX') Or (S3 = 'MOV EDI,EAX') Then
+          Begin
+            RvSet(J, M2 + ' ' + Copy(S3, 5, 3) + ',' + P2);
+            RvDel(I);
+            RvDel(K);
+            RvDel(L);
+            I := L + 1;
+            Continue;
+          End;
+        End;
+      End;
+    End
+    Else If (Copy(S, 1, 18) = 'MOV DWORD PTR [EBP') And (Copy(S, Length(S) - 3, 4) = ',EAX') Then
+    Begin
+      { relecture de ce qui vient d etre ecrit }
+      If S2 = 'MOV EAX,' + Copy(S, 5, Length(S) - 8) Then
+      Begin
+        RvDel(J);
+        Continue;   { I reste : d autres relectures peuvent suivre }
+      End;
+    End;
+    Inc(I);
+  End;
+
+  { b. comparaisons : CMP / Jcc L1 / XOR EAX,EAX / JMP L2 / L1: /
+       MOV EAX,1 / L2: / TEST EAX,EAX / JZ L3 -> CMP / J(non cc) L3 }
+  LMin := MaxLongInt;
+  LMax := -1;
+  For I := 0 To RvCnt - 1 Do
+    If RvKind^[I] = RVK_LABEL Then
+    Begin
+      LN := RvLblNum(RvGet(I));
+      If LN >= 0 Then
+      Begin
+        If LN < LMin Then LMin := LN;
+        If LN > LMax Then LMax := LN;
+      End;
+    End;
+  If (LMax < 0) Or (LMax - LMin > 1000000) Then Exit;
+  GetMem(LRef, (LMax - LMin + 1) * SizeOf(LongInt));
+  GetMem(LPos, (LMax - LMin + 1) * SizeOf(LongInt));
+  FillChar(LRef^, (LMax - LMin + 1) * SizeOf(LongInt), 0);
+  For I := 0 To LMax - LMin Do LPos^[I] := -1;
+  For I := 0 To RvCnt - 1 Do
+  Begin
+    If RvKind^[I] = RVK_LABEL Then
+    Begin
+      LN := RvLblNum(RvGet(I));
+      If (LN >= LMin) And (LN <= LMax) Then LPos^[LN - LMin] := I;
+    End
+    Else If RvKind^[I] = RVK_INSTR Then
+    Begin
+      S := RvGet(I);
+      A := Pos('_TPL_', S);
+      While A > 0 Do
+      Begin
+        K := A + 5;
+        While (K <= Length(S)) And (S[K] >= '0') And (S[K] <= '9') Do Inc(K);
+        LN := RvLblNum(Copy(S, A, K - A));
+        If (LN >= LMin) And (LN <= LMax) Then Inc(LRef^[LN - LMin]);
+        S[A] := '#';
+        A := Pos('_TPL_', S);
+      End;
+    End;
+  End;
+  I := 0;
+  While I < RvCnt Do
+  Begin
+    If RvKind^[I] <> RVK_INSTR Then Begin Inc(I); Continue; End;
+    S := RvGet(I);
+    RvSplit(S, M, NOp, O1, O2, O3);
+    Inv := RvInvJ(M);
+    If Inv = '' Then Begin Inc(I); Continue; End;
+    Idx[0] := I;
+    Ok := True;
+    For K := 1 To 8 Do
+    Begin
+      Idx[K] := RvNx(Idx[K - 1]);
+      If Idx[K] >= RvCnt Then Ok := False;
+      If Not Ok Then Break;
+    End;
+    If Ok Then
+      Ok := (RvKind^[Idx[1]] = RVK_INSTR) And (RvGet(Idx[1]) = 'XOR EAX,EAX') And
+            (RvKind^[Idx[2]] = RVK_INSTR) And (Copy(RvGet(Idx[2]), 1, 4) = 'JMP ') And
+            (RvKind^[Idx[3]] = RVK_LABEL) And (RvGet(Idx[3]) = O1) And
+            (RvKind^[Idx[4]] = RVK_INSTR) And (RvGet(Idx[4]) = 'MOV EAX,1') And
+            (RvKind^[Idx[5]] = RVK_LABEL) And
+            (RvKind^[Idx[6]] = RVK_INSTR) And (RvGet(Idx[6]) = 'TEST EAX,EAX') And
+            (RvKind^[Idx[7]] = RVK_INSTR);
+    If Ok Then
+    Begin
+      L1 := O1;
+      L2 := Copy(RvGet(Idx[2]), 5, 255);
+      Ok := (RvGet(Idx[5]) = L2);
+      S3 := RvGet(Idx[7]);
+      RvSplit(S3, M3, NOp3, Q1, Q2, Q3);
+      If Ok Then
+        Ok := ((M3 = 'JZ') Or (M3 = 'JE') Or (M3 = 'JNZ') Or (M3 = 'JNE')) And (NOp3 = 1);
+      L3 := Q1;
+      If Ok Then
+      Begin
+        LN := RvLblNum(L1);
+        Ok := (LN >= LMin) And (LN <= LMax) And (LRef^[LN - LMin] = 1);
+        LN := RvLblNum(L2);
+        Ok := Ok And (LN >= LMin) And (LN <= LMax) And (LRef^[LN - LMin] = 1);
+        LN := RvLblNum(L3);
+        Ok := Ok And (LN >= LMin) And (LN <= LMax) And (LPos^[LN - LMin] >= 0);
+      End;
+      { EAX et indicateurs morts sur les deux chemins }
+      If Ok Then Ok := RvDeadAfter(Idx[7], 'EAX', True, 400);
+      If Ok Then Ok := RvDeadAfter(LPos^[RvLblNum(L3) - LMin], 'EAX', True, 400);
+      If Ok Then
+      Begin
+        If (M3 = 'JZ') Or (M3 = 'JE') Then RvSet(I, Inv + ' ' + L3)
+        Else RvSet(I, M + ' ' + L3);
+        For K := 1 To 7 Do RvDel(Idx[K]);
+        I := Idx[7] + 1;
+        Continue;
+      End;
+    End;
+    Inc(I);
+  End;
+  FreeMem(LRef, (LMax - LMin + 1) * SizeOf(LongInt));
+  FreeMem(LPos, (LMax - LMin + 1) * SizeOf(LongInt));
+End;
+
+{ Forme reecrivable d une instruction dont l operande Idx (1 a 3) est la
+  variable : 0 non, 1 lue, 2 ecrite seulement, 3 lue et ecrite }
+Function RvRwKind(Const M : TString; NOp, Idx : LongInt) : LongInt;
+Begin
+  RvRwKind := 0;
+  If NOp = 2 Then
+  Begin
+    If M = 'MOV' Then
+    Begin
+      If Idx = 1 Then RvRwKind := 2 Else RvRwKind := 1;
+    End
+    Else If (M = 'ADD') Or (M = 'SUB') Or (M = 'ADC') Or (M = 'SBB') Or (M = 'AND') Or
+            (M = 'OR') Or (M = 'XOR') Then
+    Begin
+      If Idx = 1 Then RvRwKind := 3 Else RvRwKind := 1;
+    End
+    Else If (M = 'CMP') Or (M = 'TEST') Then RvRwKind := 1
+    Else If M = 'XCHG' Then RvRwKind := 3
+    Else If (M = 'IMUL') And (Idx = 2) Then RvRwKind := 1
+    Else If ((M = 'SHL') Or (M = 'SHR') Or (M = 'SAR') Or (M = 'SAL') Or (M = 'ROL') Or
+             (M = 'ROR')) And (Idx = 1) Then RvRwKind := 3
+    Else If (Copy(M, 1, 4) = 'CMOV') And (Idx = 2) Then RvRwKind := 1;
+  End
+  Else If NOp = 1 Then
+  Begin
+    If (M = 'INC') Or (M = 'DEC') Or (M = 'NEG') Or (M = 'NOT') Then RvRwKind := 3
+    Else If M = 'PUSH' Then RvRwKind := 1
+    Else If M = 'POP' Then RvRwKind := 2
+    Else If (M = 'MUL') Or (M = 'IMUL') Or (M = 'DIV') Or (M = 'IDIV') Then RvRwKind := 1
+    Else If (M = 'CALL') Or (M = 'JMP') Then RvRwKind := 1;
+  End
+  Else If (NOp = 3) And (M = 'IMUL') And (Idx = 2) Then RvRwKind := 1;
+End;
+
+{ L instruction M peut-elle ecrire son operande memoire ? (prudence : oui
+  sauf les lectures connues) }
+Function RvMayWrite(Const M : TString; NOp : LongInt; MemIdx : LongInt) : Boolean;
+Begin
+  RvMayWrite := True;
+  If (M = 'CMP') Or (M = 'TEST') Or (M = 'PUSH') Or (M = 'MOVZX') Or (M = 'MOVSX') Or
+     (M = 'FLD') Or (M = 'FILD') Or (M = 'FADD') Or (M = 'FSUB') Or (M = 'FMUL') Or
+     (M = 'FDIV') Or (M = 'FSUBR') Or (M = 'FDIVR') Or (M = 'FCOM') Or (M = 'FCOMP') Or
+     (M = 'FIADD') Or (M = 'FISUB') Or (M = 'FIMUL') Or (M = 'FIDIV') Or (M = 'FICOM') Or
+     (M = 'FICOMP') Or (M = 'FISUBR') Or (M = 'FIDIVR') Or (M = 'BT') Or (M = 'MUL') Or
+     (M = 'DIV') Or (M = 'IDIV') Or (M = 'CALL') Or (M = 'JMP') Then
+    RvMayWrite := False
+  Else If (NOp >= 2) And (MemIdx >= 2) And (M <> 'XCHG') And (M <> 'XADD') And
+          (Copy(M, 1, 7) <> 'CMPXCHG') Then
+    RvMayWrite := False;   { source d une instruction a deux operandes }
+End;
+
+{ Indice de la variable allouee qui recouvre [Ofs, Ofs+Sz) (-1 : aucune) }
+Function RvAllocAt(Ofs, Sz : LongInt) : LongInt;
+Var K : LongInt;
+Begin
+  RvAllocAt := -1;
+  If Sz <= 0 Then Sz := 16;
+  For K := 0 To RvAN - 1 Do
+    If (Ofs < RvAOfs[K] + 4) And (RvAOfs[K] < Ofs + Sz) Then
+    Begin
+      RvAllocAt := K;
+      Exit;
+    End;
+End;
+
+Procedure RvEmitStore(K : LongInt);
+Begin
+  EmitInstrNow('MOV DWORD PTR ' + EBPOfs(RvAOfs[K]) + ',' + RvAReg[K]);
+  RvADirty[K] := False;
+End;
+
+Procedure RvEmitLoad(K : LongInt);
+Begin
+  EmitInstrNow('MOV ' + RvAReg[K] + ',DWORD PTR ' + EBPOfs(RvAOfs[K]));
+  RvAVal[K] := True;
+  RvADirty[K] := False;
+End;
+
+{ Le code tamponne contient-il une boucle (saut vers une etiquette deja
+  vue) ? }
+Function RvHasLoop : Boolean;
+Var I, NOp, LN, LMin, LMax : LongInt; Seen : ^TRvByteArr; M, O1, O2, O3 : TString;
+Begin
+  RvHasLoop := False;
+  LMin := MaxLongInt;
+  LMax := -1;
+  For I := 0 To RvCnt - 1 Do
+    If RvKind^[I] = RVK_LABEL Then
+    Begin
+      LN := RvLblNum(RvGet(I));
+      If LN >= 0 Then
+      Begin
+        If LN < LMin Then LMin := LN;
+        If LN > LMax Then LMax := LN;
+      End;
+    End;
+  If LMax < 0 Then Exit;
+  If LMax - LMin > 4000000 Then
+  Begin
+    RvHasLoop := True;
+    Exit;
+  End;
+  GetMem(Seen, LMax - LMin + 1);
+  FillChar(Seen^, LMax - LMin + 1, 0);
+  For I := 0 To RvCnt - 1 Do
+  Begin
+    If RvKind^[I] = RVK_LABEL Then
+    Begin
+      LN := RvLblNum(RvGet(I));
+      If LN >= 0 Then Seen^[LN - LMin] := 1;
+    End
+    Else If RvKind^[I] = RVK_INSTR Then
+    Begin
+      RvSplit(RvGet(I), M, NOp, O1, O2, O3);
+      If ((Copy(M, 1, 1) = 'J') Or (Copy(M, 1, 4) = 'LOOP')) And (NOp = 1) Then
+      Begin
+        LN := RvLblNum(O1);
+        If (LN >= LMin) And (LN <= LMax) Then
+          If Seen^[LN - LMin] <> 0 Then
+          Begin
+            RvHasLoop := True;
+            Break;
+          End;
+      End;
+    End;
+  End;
+  FreeMem(Seen, LMax - LMin + 1);
+End;
+
+{ ---- 3. Choix des variables placees dans les registres ---- }
+Procedure RvChoose(FI : LongInt);
+Var I, K, NOp, Kind, Ofs, Sz, Best, BestG, T, R, Used : LongInt;
+    S, M, O1, O2, O3 : TString; NoAlloc : Boolean; Free : Byte;
+    Ops : Array[1..3] Of TString;
+
+  Procedure AddCand(O : LongInt);
+  Var J : LongInt;
+  Begin
+    If RvCN >= RV_MAXC Then Exit;
+    For J := 0 To RvCN - 1 Do
+      If RvCOfs[J] = O Then Exit;
+    RvCOfs[RvCN] := O;
+    RvCGain[RvCN] := 0;
+    RvCBad[RvCN] := False;
+    Inc(RvCN);
+  End;
+
+  { les objets du cadre qui recouvrent [O, O+4) (Absolute...) excluent O }
+  Function Overlaps(O : LongInt) : Boolean;
+  Var J, A, B : LongInt;
+  Begin
+    Overlaps := False;
+    For J := 0 To ProcTab^[FI]^.LocalCount - 1 Do
+    Begin
+      A := ProcTab^[FI]^.Locals^[J].Offset;
+      B := TypeSizeofIdx(ProcTab^[FI]^.Locals^[J].TypeIdx);
+      If B < ProcTab^[FI]^.Locals^[J].Size Then B := ProcTab^[FI]^.Locals^[J].Size;
+      If B < 1 Then B := 1;
+      If (A <> O) And (A < O + 4) And (O < A + B) Then Overlaps := True;
+    End;
+  End;
+
+Begin
+  RvAN := 0;
+  RvCN := 0;
+  { candidates : variables locales, parametres et resultat de 32 bits }
+  For K := 0 To ProcTab^[FI]^.LocalCount - 1 Do
+    With ProcTab^[FI]^.Locals^[K] Do
+      If (Not IsStatic) And (Not IsConst) And (Name <> '') And (Offset < 0) And
+         (TypeSizeofIdx(TypeIdx) = 4) And (Not TypeIsReal(TypeIdx)) And
+         (Not TypeIsManaged(TypeIdx)) And (Not TypeIsString(TypeIdx)) And
+         (Not W32IsAggregate(TypeIdx)) And (Not Overlaps(Offset)) Then
+        AddCand(Offset);
+  For K := 0 To ProcTab^[FI]^.ParamCount - 1 Do
+    With ProcTab^[FI]^.Params^[K] Do
+      If IsVar Or ((TypeSizeofIdx(TypeIdx) = 4) And (Not TypeIsReal(TypeIdx)) And
+         (Not TypeIsManaged(TypeIdx)) And (Not TypeIsString(TypeIdx)) And
+         (Not W32IsAggregate(TypeIdx)) And (Not W32ParamCopied(FI, K))) Then
+        AddCand(Offset);
+  If ProcTab^[FI]^.IsFunction And (ProcTab^[FI]^.RetBufOfs = 0) And
+     (TypeSizeofIdx(ProcTab^[FI]^.RetTypeIdx) = 4) And (Not TypeIsReal(ProcTab^[FI]^.RetTypeIdx)) And
+     (Not TypeIsManaged(ProcTab^[FI]^.RetTypeIdx)) And (Not TypeIsString(ProcTab^[FI]^.RetTypeIdx)) And
+     (Not W32IsAggregate(ProcTab^[FI]^.RetTypeIdx)) Then
+    AddCand(ProcTab^[FI]^.RetOffset);
+  If RvCN = 0 Then Exit;
+
+  { registres employes, acces aux candidates }
+  Used := 0;
+  NoAlloc := False;
+  For I := 0 To RvCnt - 1 Do
+  Begin
+    If RvKind^[I] <> RVK_INSTR Then Continue;
+    If (RvCcA > 0) And (I >= RvCcA - 3) And (I < RvCcA) Then Continue;
+    If (RvCcB > 0) And (I > RvCcB) And (I <= RvCcB + 3) Then Continue;
+    S := RvGet(I);
+    RvSplit(S, M, NOp, O1, O2, O3);
+    Used := Used Or RvRegMask(S, M);
+    If (M = 'CALL') And (Copy(O1, 1, 5) = '_TPL_') Then NoAlloc := True;
+    If Pos('EBP', S) = 0 Then Continue;
+    Ops[1] := O1; Ops[2] := O2; Ops[3] := O3;
+    For T := 1 To NOp Do
+    Begin
+      If T > 3 Then Break;
+      If Pos('EBP', Ops[T]) = 0 Then Continue;
+      Kind := RvEbpRef(Ops[T], Ofs, Sz);
+      Sz := RvFixSz(Sz, NOp, T, O1, O2);
+      If Kind = 0 Then
+      Begin
+        { EBP comme valeur : prologue et epilogue seulement }
+        If Not ((S = 'PUSH EBP') And (I < 4)) And (S <> 'MOV EBP,ESP') And
+           (S <> 'MOV ESP,EBP') And (S <> 'POP EBP') Then NoAlloc := True;
+        Continue;
+      End;
+      If Kind = 2 Then
+      Begin
+        NoAlloc := True;
+        Continue;
+      End;
+      For K := 0 To RvCN - 1 Do
+      Begin
+        If M = 'LEA' Then
+        Begin
+          If (Ofs >= RvCOfs[K]) And (Ofs < RvCOfs[K] + 4) Then RvCBad[K] := True;
+        End
+        Else If (Ofs = RvCOfs[K]) And (Sz = 4) And (RvRwKind(M, NOp, T) <> 0) Then
+          Inc(RvCGain[K]);
+      End;
+    End;
+  End;
+  If NoAlloc Then Exit;
+  { code sans boucle (aucun saut arriere) : rien a placer ; la procedure
+    laisse alors EBX, ESI et EDI intacts et ses appelants gardent leurs
+    variables dans ces registres pendant l appel (petites routines comme
+    RdL, MinI... appelees dans des boucles) }
+  If Not RvHasLoop Then Exit;
+  Free := 7 And Not Used;
+  { allouer : ESI, EDI puis EBX, aux variables les plus utilisees }
+  For R := 0 To 2 Do
+  Begin
+    If R = 0 Then T := RV_REG_ESI Else If R = 1 Then T := RV_REG_EDI Else T := RV_REG_EBX;
+    If (Free And T) = 0 Then Continue;
+    Best := -1;
+    BestG := 1;   { au moins deux acces }
+    For K := 0 To RvCN - 1 Do
+      If (Not RvCBad[K]) And (RvCGain[K] > BestG) Then
+      Begin
+        Best := K;
+        BestG := RvCGain[K];
+      End;
+    If Best < 0 Then Break;
+    RvAOfs[RvAN] := RvCOfs[Best];
+    RvAMsk[RvAN] := T;
+    If T = RV_REG_ESI Then RvAReg[RvAN] := 'ESI'
+    Else If T = RV_REG_EDI Then RvAReg[RvAN] := 'EDI'
+    Else RvAReg[RvAN] := 'EBX';
+    RvCBad[Best] := True;   { deja prise }
+    Inc(RvAN);
+  End;
+End;
+
+{ ---- Assemblage final (avec les variables dans les registres) ---- }
+{ Rend le masque des registres EBX/ESI/EDI que la procedure preserve }
+Function RvEmitAll(FI : LongInt) : Byte;
+Var I, K, T, NOp, Ofs, Sz, Kind, Rw, MemIdx, V : LongInt;
+    S, M, O1, O2, O3, N, Tg : TString; Used, Clob, Kp : Byte; SaveAsm : Boolean;
+    Ops : Array[1..3] Of TString;
+Begin
+  Used := 0;
+  Clob := 0;
+  For K := 0 To RvAN - 1 Do
+  Begin
+    RvAVal[K] := False;
+    RvADirty[K] := False;
+    Used := Used Or RvAMsk[K];
+  End;
+  SaveAsm := InAsmBlock;
+  InAsmBlock := False;
+  For I := 0 To RvCnt - 1 Do
+  Begin
+    Case RvKind^[I] Of
+      RVK_COMMENT : Begin If OutFOpen Then WriteLn(OutF, '; ', RvGet(I)); Continue; End;
+      RVK_BLANK   : Begin If OutFOpen Then WriteLn(OutF); Continue; End;
+      RVK_DEL     : Continue;
+      RVK_LABEL   :
+        Begin
+          { etiquette : toutes les variables a jour dans leur registre }
+          For K := 0 To RvAN - 1 Do
+          Begin
+            If Not RvAVal[K] Then RvEmitLoad(K);
+            RvADirty[K] := True;
+          End;
+          EmitLabelNow(RvGet(I));
+          Continue;
+        End;
+    End;
+    S := RvGet(I);
+    RvSplit(S, M, NOp, O1, O2, O3);
+    If Not (((RvCcA > 0) And (I >= RvCcA - 3) And (I < RvCcA)) Or
+            ((RvCcB > 0) And (I > RvCcB) And (I <= RvCcB + 3))) Then
+      Used := Used Or RvRegMask(S, M);
+    If RvAN = 0 Then
+    Begin
+      If (M = 'CALL') Or (Copy(M, 1, 3) = 'INT') Then
+      Begin
+        If (M = 'CALL') And (NOp = 1) And (Pos('[', O1) = 0) Then Kp := RvKeepOf(O1)
+        Else Kp := 0;
+        Clob := Clob Or (7 And Not Kp);
+      End;
+      EmitInstrNow(S);
+      Continue;
+    End;
+    { operande variable allouee ? }
+    V := -1;
+    MemIdx := 0;
+    Ops[1] := O1; Ops[2] := O2; Ops[3] := O3;
+    Kind := 0;
+    If (Pos('EBP', S) > 0) And (M <> 'LEA') Then
+      For T := 1 To NOp Do
+      Begin
+        If T > 3 Then Break;
+        Kind := RvEbpRef(Ops[T], Ofs, Sz);
+        Sz := RvFixSz(Sz, NOp, T, O1, O2);
+        If Kind = 1 Then
+        Begin
+          V := RvAllocAt(Ofs, Sz);
+          If V >= 0 Then
+          Begin
+            MemIdx := T;
+            Break;
+          End;
+        End;
+      End;
+    If V >= 0 Then
+    Begin
+      If (Ofs = RvAOfs[V]) And (Sz = 4) And (M <> 'LEA') Then
+        Rw := RvRwKind(M, NOp, MemIdx)
+      Else
+        Rw := 0;
+      If Rw <> 0 Then
+      Begin
+        { acces direct : reecrit sur le registre }
+        If (Rw <> 2) And (Not RvAVal[V]) Then RvEmitLoad(V);
+        If (M = 'CALL') Or (M = 'JMP') Then
+          For K := 0 To RvAN - 1 Do
+            If Not RvAVal[K] Then RvEmitLoad(K);
+        Ops[MemIdx] := RvAReg[V];
+        N := M + ' ' + Ops[1];
+        If NOp >= 2 Then N := N + ',' + Ops[2];
+        If NOp >= 3 Then N := N + ',' + Ops[3];
+        If M = 'CALL' Then
+        Begin
+          For K := 0 To RvAN - 1 Do
+            If RvADirty[K] Then RvEmitStore(K);
+          EmitInstrNow(N);
+          For K := 0 To RvAN - 1 Do RvAVal[K] := False;
+          Clob := 7;
+          Continue;
+        End;
+        EmitInstrNow(N);
+        If (Rw = 2) Or (Rw = 3) Then
+        Begin
+          RvAVal[V] := True;
+          RvADirty[V] := True;
+        End;
+        Continue;
+      End;
+      { autre acces (taille, FILD, FISTP...) : par la memoire }
+      If RvAVal[V] And RvADirty[V] Then RvEmitStore(V);
+      EmitInstrNow(S);
+      If RvMayWrite(M, NOp, MemIdx) Then RvAVal[V] := False;
+      Continue;
+    End;
+    { appels }
+    If (M = 'CALL') Or (Copy(M, 1, 3) = 'INT') Then
+    Begin
+      If (M = 'CALL') And (NOp = 1) And (Pos('[', O1) = 0) Then Kp := RvKeepOf(O1)
+      Else Kp := 0;
+      Clob := Clob Or (7 And Not Kp);
+      For K := 0 To RvAN - 1 Do
+        If (RvAMsk[K] And Kp) = 0 Then
+        Begin
+          If RvAVal[K] And RvADirty[K] Then RvEmitStore(K);
+        End;
+      EmitInstrNow(S);
+      For K := 0 To RvAN - 1 Do
+        If (RvAMsk[K] And Kp) = 0 Then RvAVal[K] := False;
+      Continue;
+    End;
+    { sauts : registres a jour }
+    If (Copy(M, 1, 1) = 'J') Or (Copy(M, 1, 4) = 'LOOP') Then
+    Begin
+      For K := 0 To RvAN - 1 Do
+        If Not RvAVal[K] Then RvEmitLoad(K);
+    End;
+    EmitInstrNow(S);
+  End;
+  InAsmBlock := SaveAsm;
+  RvEmitAll := 7 And Not (Used Or Clob);
+End;
+
+{ Fin d une procedure optimisee : analyser, reecrire, assembler }
+Procedure RvFlush(FI : LongInt; Opt : Byte);
+Var I : LongInt; Kp : Byte; HasAsm : Boolean;
+Begin
+  HasAsm := False;
+  For I := 0 To RvCnt - 1 Do
+    If RvKind^[I] = RVK_ASM Then HasAsm := True;
+  If HasAsm Then
+  Begin
+    RvReplayAll;
+    RvClear;
+    Exit;
+  End;
+  RvAN := 0;
+  If (Opt And (OPTF_REGVAR Or OPTF_PEEP)) <> 0 Then RvNormalize;
+  If (Opt And OPTF_PEEP) <> 0 Then RvPeephole;
+  If (Opt And OPTF_REGVAR) <> 0 Then RvChoose(FI);
+  Kp := RvEmitAll(FI);
+  If ProcCC^[FI] <> 0 Then Kp := 7;
+  If (RvKeep <> Nil) And (FI < RvKeepCap) Then RvKeep^[FI] := Kp;
+  Inc(RvStatP);
+  RvStatV := RvStatV + RvAN;
+  If OutFOpen And (RvAN > 0) Then
+  Begin
+    Write(OutF, '; REGVAR :');
+    For I := 0 To RvAN - 1 Do
+      Write(OutF, ' [EBP', RvAOfs[I], ']=', RvAReg[I]);
+    WriteLn(OutF);
+  End;
+  RvClear;
+End;
+
+
 Procedure EmitProcedures;
 Var
   FI       : LongInt;
   PK       : LongInt;
   Extra, CopyOfs, CopySz, NFor : LongInt;
+  RvOpt : Byte;
 Begin
+  RvTablesInit;
   For FI := 0 To ProcCount - 1 Do
   Begin
     If ProcTab^[FI]^.IsForward Then Continue;
@@ -37796,6 +39314,25 @@ Begin
     EmitBlankLine;
     EmitComment('--- ' + ProcTab^[FI]^.Name + ' ---');
     EmitLabel(ProcTab^[FI]^.MangledName);
+    If ProcReg^[FI] Then
+    Begin
+      { entree pile -> registres, puis entree Register (NOM_R) }
+      For PK := 0 To ProcTab^[FI]^.ParamCount - 1 Do
+        EmitInstr('MOV ' + RegArgReg(PK) + ',DWORD PTR [ESP+' +
+          IntToStr_(4 * (ProcTab^[FI]^.ParamCount - PK)) + ']');
+      EmitLabel(ProcTab^[FI]^.MangledName + '_R');
+    End;
+    { optimiseur (directive OPTIMIZATION) : le code de la procedure va dans
+      le tampon, RvFlush le reecrit a la fin }
+    RvOpt := OptAt(ProcTab^[FI]^.BodyStart);
+    RvCcA := 0;
+    RvCcB := 0;
+    If (RvOpt <> 0) And RvTargetOk And (Not ProcIntr^[FI]) And
+       (Not BodyHasTry(ProcTab^[FI]^.BodyStart, ProcTab^[FI]^.BodyEnd)) Then
+    Begin
+      RvClear;
+      RvOn := True;
+    End;
     { noyau OS/2 : procedure Interrupt -> sauvegarde de tous les registres }
     If ProcIntr^[FI] And AsmNative Then
     Begin
@@ -37840,12 +39377,16 @@ Begin
       ProcAnsiSlot^[FI] := ProcTab^[FI]^.LocalSize + Extra;
     End;
     EmitProlog(ProcTab^[FI]^.LocalSize + Extra);
+    If ProcReg^[FI] Then
+      For PK := 0 To ProcTab^[FI]^.ParamCount - 1 Do
+        EmitInstr('MOV DWORD PTR ' + EBPOfs(ProcTab^[FI]^.Params^[PK].Offset) + ',' + RegArgReg(PK));
     { stdcall / cdecl (rappels Win32) : EBX, ESI, EDI preserves }
     If ProcCC^[FI] <> 0 Then
     Begin
       EmitInstr('PUSH EBX');
       EmitInstr('PUSH ESI');
       EmitInstr('PUSH EDI');
+      If RvOn Then RvCcA := RvCnt;
     End;
     If ProcExcSlot^[FI] <> 0 Then
     Begin
@@ -38018,6 +39559,7 @@ Begin
     End
     Else If ProcCC^[FI] <> 0 Then
     Begin
+      If RvOn Then RvCcB := RvCnt;
       EmitInstr('LEA ESP,' + EBPOfs(-(ProcTab^[FI]^.LocalSize + Extra + 12)));
       EmitInstr('POP EDI');
       EmitInstr('POP ESI');
@@ -38031,7 +39573,14 @@ Begin
     End
     Else
       EmitEpilog;
+    If RvOn Then
+    Begin
+      RvOn := False;
+      RvFlush(FI, RvOpt);
+    End;
   End;
+  If Opts.Verbose And (RvStatP > 0) Then
+    WriteLn('  Optimisation : ', RvStatP, ' routines, ', RvStatV, ' variables dans les registres');
 End;
 
 { ============================================================ }
@@ -71025,6 +72574,8 @@ Begin
     If IoSwitchPos^[I] >= P Then IoSwitchPos^[I] := IoSwitchPos^[I] + L;
   For I := 0 To RangeSwitchCnt - 1 Do
     If RangeSwitchPos^[I] >= P Then RangeSwitchPos^[I] := RangeSwitchPos^[I] + L;
+  For I := 0 To OptSwCnt - 1 Do
+    If OptSwPos[I] >= P Then OptSwPos[I] := OptSwPos[I] + L;
 End;
 
 { SysUtils et StringOfChar : chaque routine de SU_RT_LINES que le       }
@@ -71159,6 +72710,8 @@ Begin
     If IoSwitchPos^[I] >= P Then IoSwitchPos^[I] := IoSwitchPos^[I] + L;
   For I := 0 To RangeSwitchCnt - 1 Do
     If RangeSwitchPos^[I] >= P Then RangeSwitchPos^[I] := RangeSwitchPos^[I] + L;
+  For I := 0 To OptSwCnt - 1 Do
+    If OptSwPos[I] >= P Then OptSwPos[I] := OptSwPos[I] + L;
 End;
 
 { Avant l analyse : Library nom; -> Program nom; et retrait de la    }
@@ -71225,6 +72778,8 @@ Begin
         If IoSwitchPos^[J] > Start Then IoSwitchPos^[J] := IoSwitchPos^[J] - Removed;
       For J := 0 To RangeSwitchCnt - 1 Do
         If RangeSwitchPos^[J] > Start Then RangeSwitchPos^[J] := RangeSwitchPos^[J] - Removed;
+      For J := 0 To OptSwCnt - 1 Do
+        If OptSwPos[J] > Start Then OptSwPos[J] := OptSwPos[J] - Removed;
       Continue;
     End;
     Inc(I);

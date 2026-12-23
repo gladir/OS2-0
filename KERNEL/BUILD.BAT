@@ -102,6 +102,11 @@ REM CloneDRAW : modeles de briques en 3D (LDraw .LDR, .MPD, pieces .DAT),
 REM dossier Loisirs ; pieces et plans IMAGE\CADBLOC dans C:\CADBLOC (plus bas)
 ..\BUILD\OS2PC -Q ..\APPS\CADBLOC.PAS ..\BUILD\CD\CADBLOC.EXE
 IF ERRORLEVEL 1 GOTO ERREUR
+REM AutraCAD (APPS\AUTRACAD.PAS), portage d'AUTOCAD.PAS du depot CloneDRAW :
+REM dessin assiste par ordinateur en 2D (DWG, DXF, SVG, Visio, AutoLISP),
+REM dossier Productivite ; dessins d'exemple IMAGE\AUTRACAD dans C:\AUTRACAD
+..\BUILD\OS2PC -Q ..\APPS\AUTRACAD.PAS ..\BUILD\CD\AUTRACAD.EXE
+IF ERRORLEVEL 1 GOTO ERREUR
 REM Compteur Geiger (APPS\GEIGER.PAS), dossier Urgence : compteurs GQ
 REM GMC-300E, GMC-500+, GMC-600 PRO... par USB (CH340, FTDI) ou port serie,
 REM cadran et echelle des dangers, graphe, alarmes, journal CSV
@@ -434,6 +439,13 @@ REM arret propre du systeme si la batterie est faible, mode demonstration
 ECHO == UPS (OS2PC : APPS\UPS.PAS, onduleurs USB HID Power Device et serie)
 ..\BUILD\OS2PC -Q ..\APPS\UPS.PAS ..\BUILD\CD\UPS.EXE
 IF NOT EXIST ..\BUILD\CD\UPS.EXE GOTO ERREUR
+REM Temperature et voltage (dossier Configuration du systeme) : temperatures du
+REM processeur (Intel MSR, AMD K10 et Zen), puces Super I/O de la carte mere
+REM (ITE, Winbond, Nuvoton, Fintek : temperatures, tensions, ventilateurs),
+REM mode demonstration ; commande CAPTEURS : rapport en mode texte
+ECHO == Temperature et voltage (OS2PC : APPS\CAPTEURS.PAS, capteurs du processeur et de la carte mere)
+..\BUILD\OS2PC -Q ..\APPS\CAPTEURS.PAS ..\BUILD\CD\CAPTEURS.EXE
+IF NOT EXIST ..\BUILD\CD\CAPTEURS.EXE GOTO ERREUR
 REM Dossier Technologie : Soufflerie (SOUFFLE.PAS du depot AVIONIX, profils
 REM d'aile .PRO) et VCCTL (VCCTL.PAS du depot CIMENT-0, ciment et beton, projets
 REM .VCT) portes sur Presentation Manager ; exemples IMAGE\SOUFFLERIE et IMAGE\VCCTL
@@ -511,6 +523,10 @@ REM Dossier Loisirs : Cadre de Bloc (CADBLOC.PAS) : pieces (.DAT, PARTS.LST),
 REM couleurs LDCONFIG.LDR et plans de montage IMAGE\CADBLOC dans C:\CADBLOC
 IF NOT EXIST ..\BUILD\CD\CADBLOC\NUL MD ..\BUILD\CD\CADBLOC
 COPY ..\IMAGE\CADBLOC\*.* ..\BUILD\CD\CADBLOC > NUL
+REM Dossier Productivite : AutraCAD (AUTRACAD.PAS) : dessins d'exemple (.DWG)
+REM IMAGE\AUTRACAD dans C:\AUTRACAD
+IF NOT EXIST ..\BUILD\CD\AUTRACAD\NUL MD ..\BUILD\CD\AUTRACAD
+COPY ..\IMAGE\AUTRACAD\*.DWG ..\BUILD\CD\AUTRACAD > NUL
 REM Dossier Science (suite) : Statistiques de temperature (TEMP.PAS, d'apres
 REM TEMP.PAS et CONVERS.PAS du depot METEOPOLIS) : 249 pays, graphiques en
 REM colonnes, exportations, menu Outils (conversions de temperatures)
@@ -885,8 +901,8 @@ COPY ..\BUILD\CD\*.* ..\BUILD\CDINST > NUL
 REM avec les repertoires des exemples (OPENVSP, SOUFFLE...)
 FOR %%E IN (PRO VCT CHG CSM VSP CGM M NB) DO IF EXIST ..\BUILD\CDINST\*.%%E DEL ..\BUILD\CDINST\*.%%E
 IF EXIST ..\BUILD\CDINST\PARAMS.TXT DEL ..\BUILD\CDINST\PARAMS.TXT
-FOR %%D IN (SOUFFLE VCCTL CHAIRGUN COMSOL OPENVSP CEMGEMS MATH GWBASIC MASM PASCAL4 STORMVW CLEORIUM NES PS1 ZPSHELL ATARIST ADA AMIGA MODULA2 TV CADBLOC ASMDEV) DO IF NOT EXIST ..\BUILD\CDINST\%%D\NUL MD ..\BUILD\CDINST\%%D
-FOR %%D IN (SOUFFLE VCCTL CHAIRGUN COMSOL OPENVSP CEMGEMS MATH GWBASIC MASM PASCAL4 STORMVW CLEORIUM NES PS1 ZPSHELL ATARIST ADA AMIGA MODULA2 TV CADBLOC ASMDEV) DO COPY ..\BUILD\CD\%%D\*.* ..\BUILD\CDINST\%%D > NUL
+FOR %%D IN (SOUFFLE VCCTL CHAIRGUN COMSOL OPENVSP CEMGEMS MATH GWBASIC MASM PASCAL4 STORMVW CLEORIUM NES PS1 ZPSHELL ATARIST ADA AMIGA MODULA2 TV CADBLOC AUTRACAD ASMDEV) DO IF NOT EXIST ..\BUILD\CDINST\%%D\NUL MD ..\BUILD\CDINST\%%D
+FOR %%D IN (SOUFFLE VCCTL CHAIRGUN COMSOL OPENVSP CEMGEMS MATH GWBASIC MASM PASCAL4 STORMVW CLEORIUM NES PS1 ZPSHELL ATARIST ADA AMIGA MODULA2 TV CADBLOC AUTRACAD ASMDEV) DO COPY ..\BUILD\CD\%%D\*.* ..\BUILD\CDINST\%%D > NUL
 REM exemples d'OBERONC et d'Oberon Developer (C:\OBERON)
 IF NOT EXIST ..\BUILD\CDINST\OBERON\NUL MD ..\BUILD\CDINST\OBERON
 COPY ..\BUILD\CD\OBERON\*.* ..\BUILD\CDINST\OBERON > NUL

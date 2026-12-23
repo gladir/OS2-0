@@ -535,6 +535,7 @@ A02012	Szwajcarski francuski
 DEFF5F	Szwajcarski niemiecki
 6F69AE	Słowenia
 093A1A	Jugosławia
+CC6BE7	Temperatura i napięcie
 [LAUNCHPAD]
 247EAE	Odśwież
 FFE849	Dodaj do LaunchPada

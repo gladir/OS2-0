@@ -532,6 +532,7 @@ A02012	Sveitsisk fransk
 DEFF5F	Sveitsisk tysk
 6F69AE	Slovenia
 093A1A	Jugoslavia
+CC6BE7	Temperatur og spenning
 [LAUNCHPAD]
 247EAE	Oppdater
 FFE849	Legg til i LaunchPad

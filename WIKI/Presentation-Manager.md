@@ -91,6 +91,29 @@ Essai dans QEMU : une Fenêtre OS/2 posée sur l'Horloge (qui se redessine chaqu
 
 <img width="640" height="480" alt="OS2-Zero : Fenêtre OS/2 posée sur l'Horloge, qui se redessine dessous sans éclair" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PM_SUPERPOS.png" />
 
+<b>Corrigé (dossiers lents à dessiner, demande 122).</b> Le découpage par les fenêtres du dessus (paragraphe précédent) avait ralenti les dossiers pleins d'icônes. Chaque primitive dessinée pendant un WM_PAINT (un trait, une case, un texte d'icône) demandait à PMWIN la liste des fenêtres placées au-dessus (<code>WinQueryObscuring</code>, appelé par PMGPI). Pour cela, PMWIN reconstruisait tout l'ordre de superposition (<code>BuildPOrd</code>) en balayant ses 1024 fenêtres deux fois pour chaque fenêtre ouverte, soit des centaines de milliers de tours par primitive. Maintenant :
+
+<ul>
+	<li><code>WinBeginPaint</code> et le dessin du bureau relèvent une seule fois, au début du dessin, les fenêtres qui recouvrent la zone ; <code>WinQueryObscuring</code> rend ce relevé jusqu'à <code>WinEndPaint</code>.</li>
+	<li><code>BuildPOrd</code> trie une fois les fenêtres par parent et par ordre de superposition (tri de Shell) puis descend l'arbre ; l'ordre obtenu est le même qu'avant.</li>
+	<li>Une fenêtre <b>sans cadre</b> (le bureau de PMSHELL) n'est plus redessinée quand elle perd ou reprend l'activation : rien de son dessin n'en dépend, et elle reçoit <code>WM_ACTIVATE</code> si elle veut se redessiner. Avant, ouvrir un dossier redessinait tout le bureau et toutes ses icônes.</li>
+	<li>PMSHELL redessine tout de suite l'objet qui perd la sélection, puis celui qui la reçoit. PMWIN ne garde qu'un rectangle à mettre à jour par fenêtre : invalider les deux ensemble redessinait toutes les cellules entre les deux, souvent tout le dossier.</li>
+</ul>
+
+Mesures dans QEMU (dossier Developer Kit, même image du CD, seul PMWIN.DLL ou PMSHELL.EXE change ; temps jusqu'à ce que l'écran ne change plus) :
+
+<table>
+	<tr><th>Action</th><th>Avant</th><th>Après</th></tr>
+	<tr><td>Ouvrir le dossier (double-clic sur le bureau)</td><td>1,01 s</td><td>0,43 à 0,50 s</td></tr>
+	<tr><td>Faire défiler tout le dossier (Fin, Début)</td><td>0,44 s</td><td>0,14 s</td></tr>
+	<tr><td>Changer la sélection (clic sur un autre objet)</td><td>le rectangle qui englobe les deux objets</td><td>les deux cellules seulement</td></tr>
+	<tr><td>Bureau redessiné à l'ouverture d'un dossier</td><td>tout l'écran (640 × 480) et la zone entre les deux objets choisis</td><td>les deux icônes dont la sélection change</td></tr>
+</table>
+
+<b>Nouveau (code plus rapide, demande 123).</b> PMWIN.DLL, PMGPI.DLL et PMSHELL.EXE sont maintenant compilés avec l'optimiseur d'OS2PC (<code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> en tête du source : variables de 32 bits dans les registres ESI, EDI et EBX, optimisations à lucarne), et leurs petites routines d'accès à la mémoire (RdL, WrL, RdB, MinI, MaxI...) reçoivent leurs paramètres dans les registres (directive <code>Register</code>). PMWIN passe de 543 744 à 452 608 octets et PMGPI de 366 080 à 320 512 octets. Mesuré dans OS2-Zero (QEMU) par un programme qui dessine 100 fois une scène (rectangle plein, 24 boîtes, 192 traits, 24 textes) puis force 100 rafraîchissements de sa fenêtre : dessin GPI 7 970 → 4 550 ms (−43 %), rafraîchissement 5 170 → 3 610 ms (−30 %). Détails : [OS2PC : optimiseur et directive Register](Construction#os2pc--optimiseur-optimization-regvar-et-directive-register-nouveau).
+
+<b>Corrigé (Maj, Ctrl et Alt avec la souris).</b> Les indicateurs <code>KC_SHIFT</code>, <code>KC_CTRL</code> et <code>KC_ALT</code> des messages de la souris (<code>WM_BUTTON1DOWN</code>, <code>WM_MOUSEMOVE</code>...) et <code>WinGetKeyState</code> pour ces trois touches viennent maintenant de l'état réel du clavier, lu dans le noyau (<code>KrnKbdCtl 0</code>) à chaque événement de la souris. Avant, PMWIN ne les mettait à jour qu'à l'arrivée d'un caractère : une touche Alt ou Maj tenue seule n'était pas vue au clic. C'est ce qui permet l'Alt+glisser du [Bloc-notes](Programmes-Productivité#nouveau--sélection-rectangulaire-altmajflèches-altglisser).
+
 ## Bibliothèque PMGPI.DLL
 
  <b>Découpage par les fenêtres placées au-dessus</b> : un espace de présentation obtenu hors de WM_PAINT (<code>WinGetPS</code>, <code>WinGetClipPS</code>, contexte de fenêtre), celui des animations comme l'Essai OpenGL, ne dessine pas sur les menus et les fenêtres qui le recouvrent : PMWIN donne leurs rectangles (point d'entrée interne WINQUERYOBSCURING, ordinal 1011) et PMGPI les retire de sa liste de rectangles de découpage. Un menu système ouvert sur une animation reste donc visible et utilisable.

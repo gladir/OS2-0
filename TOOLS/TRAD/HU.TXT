@@ -535,6 +535,7 @@ A02012	Svájci francia
 DEFF5F	Svájci német
 6F69AE	Szlovénia
 093A1A	Jugoszlávia
+CC6BE7	Hőmérséklet és feszültség
 [LAUNCHPAD]
 247EAE	Frissítés
 FFE849	Hozzáadás a LaunchPadhez

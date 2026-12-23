@@ -535,6 +535,7 @@ A02012	Šveicarijos prancūzų
 DEFF5F	Šveicarijos vokiečių
 6F69AE	Slovėnija
 093A1A	Jugoslavija
+CC6BE7	Temperatūra ir įtampa
 [LAUNCHPAD]
 247EAE	Atnaujinti
 FFE849	Įtraukti į LaunchPad

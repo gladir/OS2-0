@@ -3,7 +3,7 @@
   @website(https://www.gladir.com/os2-0)
   @abstract(Target: OS2PC -COS2 ; Free Pascal 3.2 (-Mtp) pour les essais)
   @description: Serveur SSH (SSH-2, port 22) d'OS/2-0 : une ligne de
-                commande d'OS/2-0 (CMD.EXE, ou BASH.EXE : Options ->
+                commande d'OS/2-0 (CMD.EXE, BASH.EXE ou ZPSHELL.EXE : Options ->
                 Interpreteur de commandes) depuis un client SSH (OpenSSH,
                 PuTTY, Client SSH d'OS/2-0...), toujours chiffree et
                 authentifiee par un nom d'utilisateur et un mot de passe
@@ -53,7 +53,7 @@ Program SshSrv;
   choisi (voir ci-dessous), dans un pseudo-terminal du noyau (KrnSesCtl
   25 a 29 : ecran traduit en sequences ANSI et UTF-8, touches du client
   rendues au clavier de la session) ; "ssh hote commande" lance CMD.EXE
-  /C commande (ou BASH.EXE -c "commande").
+  /C commande (ou BASH.EXE -c "commande", ZPSHELL.EXE -Command).
 
   Interpreteur de commandes (Options -> Interpreteur de commandes...) :
   une boite grise a boutons radio choisit le programme lance pour toute
@@ -61,9 +61,12 @@ Program SshSrv;
   (par defaut ; ssh hote commande : CMD.EXE /C commande) ou "Bash
   (BASH.EXE)" (BASH.EXE -l, interpreteur de connexion ; ssh hote
   commande : BASH.EXE -c "commande", ou BASH.EXE C:\SSHSRV\SSHEXEC.SH
-  quand la commande contient un guillemet ou est longue). Un interpreteur
+  quand la commande contient un guillemet ou est longue) ou "Zero
+  PowerSheller plein ecran (ZPSHELL.EXE)" (session : ZPSHELL, invite
+  PS C:\> ; ssh hote commande : ZPSHELL.EXE -NoLogo -Command commande,
+  ou ZPSHELL.EXE -File C:\SSHSRV\SSHEXEC.PS1). Un interpreteur
   dont le programme manque a la racine du disque d'OS/2 est grise. Le
-  choix est garde dans SSHSRV.CFG (Interpreter=CMD ou BASH) et montre
+  choix est garde dans SSHSRV.CFG (Interpreter=CMD, BASH ou ZPSHELL) et montre
   dans le cadre Serveur de la fenetre. Le champ "Programme libre"
   (Parametres, Shell=) garde la priorite s'il est rempli (ancien
   comportement : programme, et programme /C commande) ; la boite le dit
@@ -2959,31 +2962,38 @@ Const
   (si non vide : quand la commande contient un guillemet ou est longue,
   elle est ecrite dans SSHEXEC.SH du dossier des reglages et % devient le
   nom de ce fichier ; la ligne de commande d'OS2PC ne connait pas \"),
-  Desc1..Desc3 (description montree par la boite). Ajouter un jour un
+  ExecN (nom de ce fichier : SSHEXEC.SH pour Bash, SSHEXEC.PS1 pour
+  Zero PowerSheller), Desc1..Desc3 (description montree par la boite). Ajouter un jour un
   interpreteur AmigaDOS, OS-9... = augmenter NShells et ajouter une
   ligne ici ; le reste (boite, reglages, sessions) suit tout seul. }
 Type
   TShellDef = Record
     Key : String[8];
-    Name : String[40];
+    Name : String[48];
     Exe : String[12];
     Args : String[16];
     Exec : String[16];
     ExecF : String[8];
+    ExecN : String[12];
     Desc1, Desc2, Desc3 : String[64];
   End;
 
 Const
-  NShells = 2;
+  NShells = 3;
   ShTab : Array[0..NShells - 1] Of TShellDef = (
-    (Key: 'CMD'; Name: 'OS/2 Plein '#130'cran (CMD.EXE)'; Exe: 'CMD.EXE'; Args: ''; Exec: '/C %'; ExecF: '';
+    (Key: 'CMD'; Name: 'OS/2 Plein '#130'cran (CMD.EXE)'; Exe: 'CMD.EXE'; Args: ''; Exec: '/C %'; ExecF: ''; ExecN: '';
      Desc1: 'L''interpr'#130'teur de commandes d''OS/2 (CMD.PAS) : DIR, COPY,';
      Desc2: 'SET, fichiers .CMD, invite [C:\], comme une session OS/2';
      Desc3: 'plein '#130'cran. Choix par d'#130'faut.'),
-    (Key: 'BASH'; Name: 'Bash (BASH.EXE)'; Exe: 'BASH.EXE'; Args: '-l'; Exec: '-c "%"'; ExecF: '%';
+    (Key: 'BASH'; Name: 'Bash (BASH.EXE)'; Exe: 'BASH.EXE'; Args: '-l'; Exec: '-c "%"'; ExecF: '%'; ExecN: 'SSHEXEC.SH';
      Desc1: 'L''interpr'#130'teur bash d''OS2-Zero (BASH.PAS, venu de LINUX-0) :';
      Desc2: 'variables, tubes, if/for/while, fonctions, scripts .SH ;';
-     Desc3: 'interpr'#130'teur de connexion (-l : lit C:\PROFILE.SH).')
+     Desc3: 'interpr'#130'teur de connexion (-l : lit C:\PROFILE.SH).'),
+    (Key: 'ZPSHELL'; Name: 'Zero PowerSheller plein '#130'cran (ZPSHELL.EXE)'; Exe: 'ZPSHELL.EXE'; Args: '';
+     Exec: '-NoLogo -Command %'; ExecF: '-File %'; ExecN: 'SSHEXEC.PS1';
+     Desc1: 'Zero PowerSheller (ZPSHELL.PAS) : cmdlets Get-ChildItem,';
+     Desc2: 'Where-Object, objets, tubes, scripts .PS1, invite PS C:\> ;';
+     Desc3: 'lit le profil C:\ZPROFILE.PS1 au d'#130'marrage.')
   );
 
 Var
@@ -5478,7 +5488,7 @@ Begin
     Else If (ShTab[I].ExecF <> '') And ((Pos('"', Cmd) > 0) Or (Length(Cmd) > 200)) Then
     Begin
       { commande ecrite dans un fichier (guillemets, ligne trop longue) }
-      F := DataDir + '\SSHEXEC.SH';
+      F := DataDir + '\' + ShTab[I].ExecN;
       L := Cmd + Crlf;
       If Not WriteFileBuf(F, @L[1], Length(L)) Then Exit;
       L := ShTab[I].Exe + ' ' + ShellSubst(ShTab[I].ExecF, F);
@@ -6409,8 +6419,9 @@ Begin
   WriteLn('Chiffrement : curve25519-sha256, aes128-gcm ou aes128-ctr + hmac-sha2-256,');
   WriteLn('cle d''hote ecdsa-sha2-nistp256. Mot de passe : 8 caracteres au moins,');
   WriteLn('lettres et chiffres. Session : CMD.EXE (ssh hote commande : CMD.EXE /C)');
-  WriteLn('ou Bash (BASH.EXE -l ; ssh hote commande : BASH.EXE -c) : fenetre, Options ->');
-  WriteLn('Interpreteur de commandes (SSHSRV.CFG : Interpreter=CMD ou BASH).');
+  WriteLn('ou Bash (BASH.EXE -l ; ssh hote commande : BASH.EXE -c) ou Zero PowerSheller');
+  WriteLn('(ZPSHELL.EXE ; ssh hote commande : ZPSHELL.EXE -NoLogo -Command) : fenetre,');
+  WriteLn('Options -> Interpreteur de commandes (SSHSRV.CFG : Interpreter=CMD, BASH ou ZPSHELL).');
 End;
 
 Var
@@ -6766,6 +6777,8 @@ Begin
   Txt(Hps, 20, 136, S, 0);
   If CfgShell <> '' Then S := 'Programme des sessions : ' + Copy(CfgShell, 1, 30) + ' (Param'#138'tres)'
   Else S := 'Interpr'#130'teur des sessions : ' + ShTab[CfgShIx].Name + ' (Options)';
+  { ligne trop longue pour le cadre (Zero PowerSheller) : sans "(Options)" }
+  If Length(S) > 76 Then S := 'Interpr'#130'teur des sessions : ' + ShTab[CfgShIx].Name;
   Txt(Hps, 20, 154, S, 0);
   { session }
   Groove(Hps, 8, 188, W - 8, 260, 'Session');
@@ -7786,8 +7799,8 @@ Begin
     'efus'#130's : direct-tcpip, X11, agent, sftp');
   ArCmd('B|206|297|414|53|O|Pseudo-terminal du noyau (KrnSesCtl 25 '#133' 29)|'#130'cran de la session -> ANS' +
     'I + UTF-8 vers le canal|octets re'#135'us du canal -> touches de la session');
-  ArCmd('B|206|358|414|38|K|CMD.EXE ou BASH.EXE (Options) dans sa session|ssh h'#147'te : interpr'#130'teur ; ' +
-    'cmd : CMD /C ou BASH -c');
+  ArCmd('B|206|358|414|38|K|CMD, BASH ou ZPSHELL (Options) dans sa session|ssh h'#147'te : interpr'#130'teur ; ' +
+    'cmd : /C, -c ou -Command');
   ArCmd('D|N|412|76|412|84');
   ArCmd('D|N|412|152|412|160');
   ArCmd('D|N|412|228|412|236');
@@ -7868,8 +7881,7 @@ Begin
   ArCmd('A|R|474|160|474|176');
   ArCmd('Z|4|224|624|174|O|Canal de session');
   ArCmd('B|12|244|196|68|M|CHANNEL_OPEN|"session", fen'#136'tre|et paquet maximal ;|pty-req (TERM, cols)');
-  ArCmd('B|222|244|196|68|M|shell ou exec|KrnSesCtl 25 : cr'#130'e la|session de CMD ou BASH|(exec : /C ou ' +
-    '-c)');
+  ArCmd('B|222|244|196|68|M|shell ou exec|KrnSesCtl 25 : session|CMD, BASH ou ZPSHELL|(/C, -c ou -Command)');
   ArCmd('B|432|244|188|68|K|Fin|exit-status, EOF,|CLOSE ; KrnSesCtl 28 ;|inactivit'#130' : coupure');
   ArCmd('B|12|326|296|68|O|Sortie (serveur -> client)|KrnSesCtl 26 : '#130'cran de la session|-> diff'#130're' +
     'nces -> ANSI + UTF-8|-> CHANNEL_DATA (dans la fen'#136'tre)');
@@ -8196,14 +8208,15 @@ End;
 Procedure Help;
 Begin
   HelpLen := 0;
-  HelpAdd('Le Serveur SSH donne la ligne de commande d''OS/2-0 (CMD.EXE ou Bash) '#133' un client SSH ');
+  HelpAdd('Le Serveur SSH donne la ligne de commande d''OS/2-0 (CMD.EXE, Bash ou Zero PowerSheller) '#133' un client SSH ');
   HelpAdd('(OpenSSH, PuTTY, Client SSH d''OS/2-0...) sur le port ' + IStr(CfgPort) + '.'#10#10);
   HelpAdd('1. Utilisateurs -> Ajouter un utilisateur (mot de passe de 8 caract'#138'res au moins).'#10);
   HelpAdd('2. Serveur -> D'#130'marrer (ou SSHSRV /START ; Options -> D'#130'marrer avec OS/2).'#10);
   HelpAdd('3. Sur le client : ssh nom@adresse (ssh nom@adresse commande : CMD.EXE /C).'#10);
   HelpAdd('4. Cl'#130's d''acc'#138's : Fichier -> Exporter (.pem, .ppk pour le client) ou Importer (.pem, .ppk, .pub).'#10);
   HelpAdd('5. Options -> Interpr'#130'teur de commandes : OS/2 Plein '#130'cran (CMD.EXE, par d'#130'faut) ou Bash ');
-  HelpAdd('(BASH.EXE -l ; ssh nom@adresse commande : BASH.EXE -c).'#10#10);
+  HelpAdd('(BASH.EXE -l ; ssh nom@adresse commande : BASH.EXE -c) ou Zero PowerSheller plein '#130'cran ');
+  HelpAdd('(ZPSHELL.EXE ; ssh nom@adresse commande : ZPSHELL.EXE -NoLogo -Command).'#10#10);
   HelpAdd('Tout est chiffr'#130' (SSH-2 seulement). A la premi'#138're connexion, comparez l''empreinte de la cl'#130);
   HelpAdd(' d''h'#147'te avec celle affich'#130'e ici. Param'#138'tres : SSHSRV /? ; journal : SSHSRV.LOG.');
   Dummy := WinMessageBox(HWND_DESKTOP, MainFr, LongInt(@HelpBuf), Z2('Aide'), 0, MB_OK Or MB_ICONINFO Or MB_MOVEABLE);

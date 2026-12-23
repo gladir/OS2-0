@@ -52,6 +52,7 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : SANE, Exit(Valeur), routines en paramètre, {$H+}, NewStr et unités graphiques (corrigé)](#os2pc--sane-exitvaleur-routines-en-paramètre-h-newstr-et-unités-graphiques-corrigé)
 - [OS2PC : StrCat/StrPos/StrScan, PChar = Nil, H['B'], Not 0, Window de Crt, SysUtils, StringOfChar et Random (corrigé)](#os2pc--strcatstrposstrscan-pchar--nil-hb-not-0-window-de-crt-sysutils-stringofchar-et-random-corrigé)
 - [OS2PC : méthodes d'objet (nouveau)](#os2pc--méthodes-dobjet-nouveau)
+- [OS2PC : optimiseur ({$OPTIMIZATION REGVAR}) et directive Register (nouveau)](#os2pc--optimiseur-optimization-regvar-et-directive-register-nouveau)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -347,6 +348,34 @@ Essais (sorties comparées à celles de Free Pascal, identiques ligne pour ligne
 </ul>
 
 Dans OS2-Zero (QEMU), en ligne de commande, les programmes TPoint, TFigure, TAnimal et TListe compilés en exécutable PE (cible par défaut) et en exécutable LX (<code>-COS2LX</code>) affichent exactement ces sorties. Compilés en <code>-CW32</code>, ils donnent la même sortie, et OS2PC compilé par lui-même produit des exécutables identiques octet pour octet. Les 387 programmes du dépôt ont été compilés avec l'ancien et le nouvel OS2PC : 386 listages identiques ; DLL/TESTVDM.PAS est refusé de la même façon par les deux (<code>PrefixSeg</code> non déclaré). Aucun n'implémente de méthode ; les seuls types objet, les <code>Class(TObject) End</code> des exceptions de PAINT, NODE et ZPSHELL, sont traités comme avant.
+
+## OS2PC : optimiseur ({$OPTIMIZATION REGVAR}) et directive Register (nouveau)
+
+<b>Nouveau.</b> OS2PC sait maintenant produire du code plus rapide. Jusqu'ici, chaque emploi d'une variable la relisait en mémoire (<code>MOV EAX,[EBP-8]</code>) et chaque paramètre passait par la pile. Deux ajouts, à la manière de Free Pascal et de Delphi :
+
+<ul>
+	<li><b>Directive <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code></b> (aussi écrite <code>{$OPTIMISATION ...}</code>), valable pour les routines qui la suivent :
+	<ul>
+		<li><b>REGVAR</b> : dans une routine qui contient une boucle, les variables locales et les paramètres de 32 bits les plus employés (LongInt, Integer, pointeurs, Boolean, paramètres <code>Var</code>, résultat d'une fonction) restent dans les registres <b>ESI</b>, <b>EDI</b> et <b>EBX</b>. Une variable dont l'adresse est prise (<code>@X</code>, passage en <code>Var</code>), un réel, une chaîne ou un tableau restent en mémoire. Le registre est recopié en mémoire avant un appel qui pourrait le modifier, et rechargé aux étiquettes et aux sauts : le programme se comporte exactement comme sans optimisation.</li>
+		<li><b>PEEPHOLE</b> (optimisations à lucarne) : accès direct à une variable au lieu de <code>LEA EAX,[EBP-n]</code> puis lecture par EAX, <code>PUSH</code>/<code>POP</code> inutiles supprimés, relecture d'une valeur qu'on vient d'écrire supprimée, et un <code>If A < B Then</code> saute directement selon la comparaison au lieu de passer par un booléen (0 ou 1) puis un test.</li>
+		<li><code>NOREGVAR</code>, <code>NOPEEPHOLE</code>, <code>ON</code>, <code>OFF</code>, <code>DEFAULT</code>, <code>LEVEL1</code> (PEEPHOLE seul) à <code>LEVEL4</code> ; sur la ligne de commande : <code>-O1</code> à <code>-O4</code>, <code>-O-</code>, <code>-OoREGVAR</code>, <code>-OoNOPEEPHOLE</code>...</li>
+	</ul></li>
+	<li><b>Directive <code>Register</code></b> après l'en-tête d'une routine (<code>Function MinI(A, B : LongInt) : LongInt; Register;</code>) : les paramètres arrivent dans <b>EAX</b>, <b>EDX</b> et <b>ECX</b> au lieu d'être empilés. Elle s'applique aux routines de 1 à 3 paramètres de 32 bits, ni imbriquées, ni méthodes, ni exportées, ni External ; ailleurs elle est acceptée et sans effet (avant, elle était ignorée partout, et refusée sur une méthode). La routine garde son entrée ordinaire : <code>@MinI</code> s'emploie comme avant (variable procédurale, paramètre).</li>
+</ul>
+
+<b>Sans directive ni option <code>-O</code>, OS2PC produit exactement le même code qu'avant</b> : dans la construction complète, 388 programmes et DLL sont identiques octet pour octet à ceux de l'ancien OS2PC. Seuls changent, en plus des trois modules ci-dessous et d'OS2PC.EXE, <b>ANYMP4.EXE</b> et <b>VIDPLAY.EXE</b> : leur encodeur H.264 (repris de FFMPEG-0, écrit pour Free Pascal) portait déjà <code>{$OPTIMIZATION REGVAR}</code> ... <code>{$OPTIMIZATION NOREGVAR}</code>, que l'ancien OS2PC ignorait. Vérifié dans OS2-Zero : <code>ANYMP4 /TEST</code> donne les mêmes 49 résultats avec l'ancien et le nouveau programme (même MP4 de 30 229 octets, relu par le décodeur), et l'encodage H.264 de l'essai passe de 56,8 à 46,7 s (−18 %). VIDPLAY contient le même code d'encodeur, à la ligne près. La directive est activée dans les modules où le temps compte, ceux du Presentation Manager : <b>PMWIN.DLL</b>, <b>PMGPI.DLL</b> et <b>PMSHELL.EXE</b> (le bureau) ; leurs petites routines d'accès à la mémoire (RdL, WrL, RdW, WrW, RdB, WrB, MinI, MaxI, AbsI) sont déclarées <code>Register</code>. Une routine qui contient un bloc <code>Asm</code>, un <code>Try</code> ou la directive <code>Interrupt</code> n'est jamais touchée. Avec l'option <code>-asm</code>, la liste montre après chaque routine les variables placées dans les registres (<code>; REGVAR : [EBP-4]=ESI [EBP-12]=EDI</code>).
+
+Fonctionnement : quand l'optimisation est active pour une routine, OS2PC ne l'assemble plus instruction par instruction : il garde tout son code dans un tampon (<code>RvAdd</code>), puis <code>RvFlush</code> le normalise (<code>RvNormalize</code>), applique les optimisations à lucarne (<code>RvPeephole</code>), compte les accès à chaque variable de 32 bits et choisit les trois plus employées pour les registres libres (<code>RvChoose</code>), et récrit le code en suivant pour chaque variable l'état « registre à jour / mémoire à jour » (<code>RvEmitAll</code>). Les appels entre routines du programme savent quels registres l'appelée préserve (<code>RvKeep</code>) : une variable n'est recopiée en mémoire que si l'appel peut la modifier. Une routine <code>Register</code> a deux entrées : <code>NOM</code> (lit les paramètres sur la pile, pour les appels indirects) et <code>NOM_R</code> (les reçoit dans EAX, EDX, ECX) ; l'appel direct dépile les arguments dans les registres puis appelle <code>NOM_R</code>.
+
+Résultats :
+
+<ul>
+	<li>Tailles : PMWIN.DLL 543 744 → 452 608 octets (−17 %), PMGPI.DLL 366 080 → 320 512 octets (−12 %), PMSHELL.EXE 1 791 488 → 1 788 928 octets (avant compression).</li>
+	<li>Vitesse, mesurée dans OS2-Zero (QEMU) par un programme d'essai qui dessine 100 fois une scène (rectangle plein, 24 GpiBox, 192 GpiLine, 24 WinDrawText) puis force 100 rafraîchissements complets de sa fenêtre : <b>dessin GPI 7 970 → 4 550 ms (−43 %)</b>, <b>rafraîchissement 5 170 → 3 610 ms (−30 %)</b>.</li>
+	<li>Exactitude : un programme d'essai de 39 lignes de résultats (récursion, boucles For/While/Repeat, Break, Exit, Case, With, chaînes, procédures imbriquées, Byte/Word, réels, adresses, décalages, paramètres Var, routines Register avec Forward, imbriquées, appel par <code>@</code>) donne dans OS2-Zero la même sortie compilé sans optimisation, compilé en <code>-O2</code> et compilé par Free Pascal. OS2PC se compile encore lui-même. Le bureau, les dossiers, la Calculatrice fonctionnent avec les modules optimisés.</li>
+</ul>
+
+La directive est décrite dans la référence du langage (PASCAL.INF, menu Aide de Pascal Developer) : sections <b>$OPTIMIZATION</b> et <b>Register</b>.
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 

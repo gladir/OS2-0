@@ -8727,7 +8727,9 @@ Begin
   Wanted := True;
   { tout ce qui n'est pas nomme ci-dessous est dans la base : ainsi UPS.EXE
     (surveillance des onduleurs, dossier Systeme OS2-Zero), qui doit pouvoir
-    arreter proprement un systeme installe, et son pilote GAMEPAD.DLL }
+    arreter proprement un systeme installe, et son pilote GAMEPAD.DLL ;
+    de meme CAPTEURS.EXE (Temperature et voltage, dossier Configuration du
+    systeme, aussi commande CAPTEURS en mode texte) }
   { CARTOGRA.PAK (cartes de Cartographium) n'est pas recopie : il est
     deplie dans C:\CARTOGRA (etape CS_PAK, PakStep) }
   If (U = 'CONFIG.SYS') Or (U = 'OS2BOOT') Or (U = 'INSTALL.EXE') Or (U = 'CARTOGRA.PAK') Then Wanted := False
@@ -8882,6 +8884,10 @@ Begin
           { dossier Productivite : Acces (bases de donnees, depot OFFICE-0) ;
             ses bases d'exemple sont dans C:\ACCES }
           (U = 'ACCES.EXE') Or
+          { dossier Productivite : AutraCAD (dessin assiste par ordinateur,
+            AUTOCAD.PAS du depot CloneDRAW) ; ses dessins d'exemple sont
+            dans C:\AUTRACAD }
+          (U = 'AUTRACAD.EXE') Or
           { dossier Outils IA : Python 3 (DEV-COOLS), Sumy (OCR-0) et
             l'Agent conversationnel (LLAMA-CLI du depot VIE) }
           (U = 'PYTHON3.EXE') Or (U = 'SUMY.EXE') Or (U = 'AGENTIA.EXE') Or

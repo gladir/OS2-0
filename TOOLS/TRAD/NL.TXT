@@ -524,6 +524,7 @@ A02012	Zwitsers Frans
 DEFF5F	Zwitsers Duits
 6F69AE	Slovenië
 093A1A	Joegoslavië
+CC6BE7	Temperatuur en spanning
 [LAUNCHPAD]
 247EAE	Vernieuwen
 FFE849	Toevoegen aan LaunchPad

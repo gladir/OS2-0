@@ -774,7 +774,7 @@ la ligne). PROMPT seul revient a l'invite d'origine [$P].
 
 QBASIC
 ------
-QBASIC [/B] [/EDITOR] [/G] [/H] [/MBF] [/NOHI] [[/RUN]fichier] (dossier
+QBASIC [/B] [/EDITOR] [/G] [/H] [/MBF] [/NOHI] [/PM] [[/RUN]fichier] (dossier
 Developer Kit, objet Zero QBasic) ouvre Zero QBasic, environnement
 compatible avec QBasic : editeur plein ecran sans
 numeros de ligne (F1 aide, F2 liste des SUB, F5 executer, F8 pas a pas,
@@ -793,6 +793,13 @@ cochee au depart) : mots-clefs en blanc, chaines en jaune, nombres en
 magenta, commentaires (' et REM) en vert, numeros de ligne et etiquettes
 en cyan ; la selection, un point d'arret et la prochaine instruction
 gardent leur couleur ; /B (noir et blanc) n'a pas de couleurs.
+Nouveau (plein ecran) : tape a l'invite d'une session OS/2 plein ecran,
+QBASIC reste dans cette session, en mode texte 80 x 25, comme le QBasic
+du DOS (barre de menus par Alt, F10 ou Alt+lettre, souris, Ctrl+Pause).
+SCREEN 12 passe la session en VGA 640 x 480 et SCREEN 13 en 320 x 200
+en 256 couleurs ; SHELL s'execute dans la meme session ; Quitter rend
+l'invite de CMD.EXE. Lance du dossier Developer Kit ou d'une fenetre
+OS/2, il garde sa fenetre ; QBASIC /PM force la fenetre.
 
 SETVER, SHARE et SUBST
 ----------------------
@@ -3621,6 +3628,11 @@ affiche dans le cadre Serveur. Le champ Programme libre de Parametres
 la boite le dit et propose de le vider. D'autres interpreteurs
 (AmigaDOS, OS-9...) s'ajouteront par une ligne de la table ShTab du
 source. L'aide (F1), qui etait coupee a 255 caracteres, est complete.
+Nouveau : troisieme interpreteur, Zero PowerSheller plein ecran
+(ZPSHELL.EXE ; session : invite PS C:\> ; ssh nom@adresse commande :
+ZPSHELL.EXE -NoLogo -Command commande, ou -File C:\SSHSRV\SSHEXEC.PS1 si
+la commande contient un guillemet). SSHSRV.CFG : Interpreter=ZPSHELL.
+OS/2 Plein ecran (CMD.EXE) reste le choix par defaut.
 
 Serveur FTP (FTPSRV.EXE, dossier Outils reseau)
 -----------------------------------------------
@@ -4941,6 +4953,21 @@ operations de lignes portent sur tout le document ; Ctrl+Z les annule.
 Le bouton 2 dans le texte ouvre un menu contextuel. Fichier - Encodage
 propose aussi la page de codes 437 (lecture, ecriture, reconnaissance) et
 Relire avec (page 850, page 437, UTF-8).
+
+Bloc-notes : dessin plus rapide et selection rectangulaire (nouveau)
+--------------------------------------------------------------------
+Une frappe ne redessine plus toute la fenetre : le Bloc-notes garde une
+empreinte de chaque ligne affichee, de la barre d'etat et de la barre
+d'onglets, et ne fait repeindre que ce qui a change (la ligne tapee et
+la barre d'etat pour un caractere, les lignes decalees pour Entree ou
+Retour arriere). Un defilement ou une nouvelle taille redessine tout.
+Selection rectangulaire comme Notepad++ : Alt+Maj+fleches (et
+Alt+Maj+Debut, Fin, Pg. prec., Pg. suiv.) ou Alt+glisser avec la
+souris. Copier, Couper, Suppr et Retour arriere agissent sur le
+rectangle ; un caractere tape s'ecrit sur toutes les lignes du bloc a
+la fois ; un bloc copie se colle en colonne. Echap, une fleche ou un
+clic sans Alt quittent le mode bloc ; Ctrl+Z annule. PMWIN donne
+maintenant aux messages de la souris l'etat reel de Maj, Ctrl et Alt.
 
 Calculatrice (CALC.EXE, dossier Productivite)
 ---------------------------------------------
@@ -6634,6 +6661,35 @@ ou fermer une fenetre ne redessine dessous que la partie decouverte.
 Les eclairs (fenetre du dessous affichee un instant par-dessus les
 autres) ont disparu.
 
+Dossiers plus rapides (corrige)
+-------------------------------
+Les dossiers pleins d'icones etaient lents a dessiner : chaque trait
+d'une icone faisait recalculer par PMWIN tout l'ordre des fenetres.
+Le releve des fenetres du dessus est fait une fois par dessin, l'ordre
+des fenetres est construit par un tri, le bureau n'est plus redessine
+quand un dossier s'ouvre, et changer la selection ne redessine que les
+deux objets concernes. Dans QEMU : ouverture du dossier Developer Kit
+1,01 s -> 0,45 s, defilement 0,44 s -> 0,14 s.
+
+OS2PC : optimiseur et directive Register (nouveau)
+--------------------------------------------------
+OS2PC sait produire du code plus rapide. La directive
+{$OPTIMIZATION REGVAR,PEEPHOLE} (aussi {$OPTIMISATION ...} ; options
+-O1 a -O4, -O-, -OoREGVAR... sur la ligne de commande) garde les
+variables locales et les parametres de 32 bits les plus employes d'une
+routine qui contient une boucle dans les registres ESI, EDI et EBX, et
+fait des optimisations a lucarne (acces directs, PUSH/POP inutiles
+supprimes, If A < B sans passer par un booleen). La directive Register
+apres l'en-tete d'une routine de 1 a 3 parametres de 32 bits lui passe
+ses parametres dans EAX, EDX et ECX au lieu de la pile.
+Sans directive ni option -O, le code produit est le meme qu'avant.
+PMWIN.DLL, PMGPI.DLL et PMSHELL.EXE utilisent l'optimiseur : PMWIN
+543744 -> 452608 octets, PMGPI 366080 -> 320512 octets ; dans QEMU,
+dessin GPI 7970 -> 4550 ms (-43 %), rafraichissement d'une fenetre
+5170 -> 3610 ms (-30 %). Un programme d'essai donne la meme sortie
+sans optimisation, en -O2 et avec Free Pascal. Reference : PASCAL.INF,
+sections $OPTIMIZATION et Register.
+
 Mariage (MARIAGE.EXE ; source APPS\MARIAGE.PAS)
 -----------------------------------------------
 
@@ -6971,6 +7027,45 @@ rapport a l'original : requetes, formulaires et etats perdus a
 l'enregistrement, instructions SQL coupees a 250 caracteres, calculs
 tronques a l'entier, UPDATE ... WHERE qui modifiait toutes les lignes,
 condition incomplete qui gardait (ou supprimait) tout.
+
+AutraCAD (AUTRACAD.EXE, dossier Productivite)
+---------------------------------------------
+Dessin assiste par ordinateur en deux dimensions, porte d'AUTOCAD.PAS du
+depot CloneDRAW (source APPS/AUTRACAD.PAS, un seul fichier) avec toutes
+ses ameliorations : dessin (ligne, polyligne, polygone, rectangle, arc,
+cercle, spline, ellipse, point, hachures, region, texte...), modification
+(effacer, copier, miroir, decaler, reseau, deplacer, rotation, echelle,
+etirer, briser, chanfrein, raccord, decomposer, proprietes), selection
+par clic et par fenetre, poignees, calques, couleurs, types et epaisseurs
+de ligne, cotations, blocs, references externes, zoom et panoramique,
+annuler et retablir, ligne de commande (commandes tapees : LINE, CIRCLE,
+RECTANG...) et interpreteur AutoLISP (setq, defun, if, while, command,
+entmake, ssget...), scripts .SCR. Fichiers DWG (lecture et ecriture),
+DXF, SVG et Visio (VSD, VSDX). Pour OS/2 : barre de menus de PM (onze
+menus, mnemoniques, raccourcis Ctrl), menus surgissants de PM (clic droit
+dans le dessin, clic droit sur la ligne de commande), boites de fichiers,
+messages et confirmation de PM ; les boites de saisie des commandes,
+Unites, Style de point, Epaisseur et Type de ligne gardent leurs apercus
+dans une fenetre de dialogue de PM. Lance sans fichier, il se place dans
+C:\AUTRACAD (huit dessins d'exemple, dont MAISON.DWG et TERRAIN1.DWG).
+AUTRACAD [-maxscreen] [dessin.dwg] ; AUTRACAD /? donne l'aide ;
+AUTRACAD /TEST : 27 essais sur COM1. Echap annule la commande en cours
+(*Cancel*) mais ne ferme pas le programme, comme sous OS/2 (Alt+F4 ou
+Fichier -> Quitter, avec la question si le dessin est modifie) ; la
+version d'origine quittait. Corrige par rapport a l'original : toute
+expression AutoLISP finissait en erreur "Parenthese fermante attendue" ;
+(command ...) faisait reapparaitre des objets effaces ; les actions du
+menu contextuel n'etaient pas branchees.
+
+Corrige aussi : un .DXF relu perdait un objet sur deux (222 des 443
+objets de TERRAIN1 ; maintenant 443) ; une fonction definie par defun
+est trouvee a l'appel (parametres, variables locales apres /,
+recursivite : (defun fact (n) ...) puis (fact 6) donne 720) ; strcat ne
+double plus les guillemets ; le resultat d'une expression AutoLISP tapee
+s'affiche dans la ligne de commande ("(aire 2) => 12.56636") ;
+(command "CIRCLE" "0,0" "40") n'oublie plus le rayon donne en chaine ;
+Ouvrir et Nouveau proposent d'enregistrer un dessin modifie (Oui / Non /
+Annuler). Le menu du clic droit dans le dessin est en francais.
 
 F77C (F77C.EXE, compilateur Fortran 77, dossier Developer Kit)
 --------------------------------------------------------------
@@ -7513,3 +7608,37 @@ Le noyau ne vide plus la zone qui defile avant de la recopier : DIR ne
 fait plus clignoter l'ecran (surtout visible sous VirtualBox). Ctrl+C ou
 Ctrl+Break (Ctrl+Pause) arrete une longue sortie de DIR ou de TYPE : ^C
 s'affiche et l'invite revient (noyau : KrnKbdCtl 11).
+
+Temperature et voltage (nouveau)
+--------------------------------
+Le dossier Systeme OS2-Zero > Configuration du systeme contient l'objet
+Temperature et voltage (CAPTEURS.EXE, source APPS\CAPTEURS.PAS) : il
+donne la temperature du processeur et de la carte mere et, si la carte
+les mesure, les tensions et la vitesse des ventilateurs.
+Processeurs Intel : capteur numerique de chaque coeur et du boitier
+(MSR 19Ch et 1B1h, TjMax du MSR 1A2h), lus seulement si CPUID 06h les
+annonce, et pas dans une machine virtuelle (sauf /MSR) ; tension du
+coeur (MSR 198h). Processeurs AMD : familles 10h a 16h (PCI 00:18.3,
+registre A4h), Ryzen, Threadripper et EPYC (SMN 00059800h : Tctl, Tdie,
+CCD). Carte mere : puces Super I/O aux ports 2Eh et 4Eh (ITE IT87xx,
+Winbond, Nuvoton NCT67xx, Fintek) : temperatures, tensions (Vcore,
++3,3 V, +5 V, +12 V, veille, pile) et ventilateurs (tr/min).
+Fenetre : liste groupee (actuel, minimum, maximum, jauge), historique de
+5 minutes du capteur choisi, lecture toutes les 2 s ; Fichier >
+Enregistrer le rapport (C:\CAPTEURS.TXT) ; Affichage > Degres Celsius ou
+Fahrenheit, Actualiser (F5), Remettre a zero les minimums et maximums,
+Demonstration (valeurs simulees), Journal de la detection.
+Sans capteur (machine virtuelle, QEMU), le programme le dit : "Aucun
+capteur de temperature accessible sur cette machine (machine
+virtuelle ?)". Les valeurs de la demonstration sont toujours marquees
+"simulees" ; aucune valeur inventee n'est donnee pour une vraie.
+Commande : tapee dans une invite plein ecran ou une fenetre OS/2,
+CAPTEURS ecrit le rapport sur la console et rend l'invite.
+  CAPTEURS [/F] [/BOUCLE | /W] [/DEMO] [/PM] [/MSR] [/TEST [/CON]]
+  /F : Fahrenheit ; /BOUCLE : rapport rafraichi chaque seconde jusqu'a
+  une touche ; /DEMO : valeurs simulees ; /PM : ouvrir la fenetre ;
+  /TEST : rapport sur COM1 ; /? : aide.
+Limites : pas encore essaye sur une vraie machine ; un seul coeur lu ;
+diviseurs des tensions propres a la carte non appliques ; pas de
+temperature des disques (SMART).
+  OS2PC APPS\CAPTEURS.PAS                   -> CAPTEURS.EXE

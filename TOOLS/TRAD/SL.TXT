@@ -535,6 +535,7 @@ A02012	Švicarska francoščina
 DEFF5F	Švicarska nemščina
 6F69AE	Slovenija
 093A1A	Jugoslavija
+CC6BE7	Temperatura in napetost
 [LAUNCHPAD]
 247EAE	Osveži
 FFE849	Dodaj v LaunchPad

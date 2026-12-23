@@ -532,6 +532,7 @@ A02012	Prancis Swiss
 DEFF5F	Jerman Swiss
 6F69AE	Slovenia
 093A1A	Yugoslavia
+CC6BE7	Suhu dan tegangan
 [LAUNCHPAD]
 247EAE	Segarkan
 FFE849	Tambahkan ke LaunchPad
