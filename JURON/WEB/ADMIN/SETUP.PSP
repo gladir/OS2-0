@@ -1,0 +1,129 @@
+<%
+{ JURON - installation de la base Btrieve : tables, index, reglages,
+  compte administrateur et (sur demande) projet de demonstration.
+  - par JURON Administration (ligne de commande, journal LOG\SETUP.LOG) :
+      WEBSRV /PSPOUT C:\SERVER\JURON\LOG\SETUP.LOG C:\SERVER\JURON\WEB\ADMIN\SETUP.PSP
+             "admin=nom&pass=...&email=...&title=...&demo=1"
+  - par le Web : seulement tant que la base n'est pas installee ; ensuite
+    un administrateur connecte peut relancer la mise a jour du schema.
+    La ligne de commande est reconnue par la variable PSP_CLI, que le
+    reseau ne peut pas fournir.
+  Le mot de passe n'est jamais ecrit dans le journal. }
+Uses JrCore, JrDb, JrSec, JrSchem, JrLay;
+
+Var
+  Log, Err, Login, Pass, Pass2, Email, Title : String;
+  Was, Cli, Done, Demo : Boolean;
+  Id : Integer;
+
+Begin
+  Was := DbInstalled;
+  Cli := Request.ServerVariables('PSP_CLI') = '1';
+  Log := ''; Err := ''; Done := False;
+  Login := Param('admin'); Email := Param('email'); Title := Param('title');
+  Pass := ParamRaw('pass'); Pass2 := ParamRaw('pass2');
+  Demo := ParamOn('demo');
+  If Cli Then
+  Begin
+    SchemaInstall(Log);
+    If Title <> '' Then SetOpt('title', Title);
+    If (Login <> '') And (Pass <> '') Then
+    Begin
+      Id := SchemaAdmin(Login, Email, Pass, Log);
+      If Demo And (Id > 0) Then SchemaDemo(Id, Log);
+    End
+    Else If DbCount('JrUser', 'Role = ''admin''') = 0 Then Log := Log + 'Aucun administrateur : donnez admin= et pass=' + #10;
+    LogAct(0, 'Installation', 'schéma ' + SchemaVersion + ' (ligne de commande)');
+    WriteLn(Log);
+    WriteLn('JURON : base installée dans ' + DbFolder);
+    Response.End;
+  End;
+  If Was And Not IsAdmin Then
+  Begin
+%>
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Installation - JURON</title>
+<link rel="stylesheet" href="/SHARED/JURON.CSS"></head>
+<body class="login"><div class="dialog"><div class="titlebar">JURON</div><div class="panel">
+<p>JURON est déjà installé.</p>
+<p><a class="button" href="/LOGIN.PSP">Se connecter</a></p>
+</div></div></body></html>
+<%
+    Response.End;
+  End;
+  If IsPost Then
+  Begin
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Was Then
+    Begin
+      SchemaInstall(Log);
+      LogAct(0, 'Installation', 'mise à jour du schéma ' + SchemaVersion);
+      Done := True;
+    End
+    Else If Title = '' Then Err := 'Donnez un nom à l''instance.'
+    Else If Not ValidLogin(Login) Then Err := 'Identifiant invalide : 2 à 30 lettres, chiffres, point, tiret ou soulignement.'
+    Else If Not ValidEmail(Email) Then Err := 'Adresse électronique invalide.'
+    Else If Pass <> Pass2 Then Err := 'Les deux mots de passe ne sont pas identiques.'
+    Else If Not PasswordRule(Pass, Err) Then
+    Else
+    Begin
+      SchemaInstall(Log);
+      SetOpt('title', Title);
+      Id := SchemaAdmin(Login, Email, Pass, Log);
+      If Id > 0 Then
+      Begin
+        If Demo Then SchemaDemo(Id, Log);
+        Done := True;
+      End
+      Else Err := 'Le compte n''a pas pu être créé.';
+      LogAct(0, 'Installation', 'schéma ' + SchemaVersion + ' (formulaire Web)');
+    End;
+  End;
+  If Title = '' Then Title := 'JURON';
+%>
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Installation - JURON</title>
+<link rel="stylesheet" href="/SHARED/JURON.CSS"></head>
+<body class="login"><div class="dialog wide"><div class="titlebar">Installation de JURON</div><div class="panel">
+<%
+  If Done Then
+  Begin
+    WriteLn('<h1>C''est fait !</h1>');
+    WriteLn('<pre class="log">' + H(Log) + '</pre>');
+    If Was Then WriteLn('<p><a class="button" href="/DASHBOARD.PSP">Tableau de bord</a></p>')
+    Else WriteLn('<p>JURON est installé. Connectez-vous avec l''identifiant <b>' + H(Login) + '</b>.</p>' +
+                 '<p><a class="button" href="/LOGIN.PSP">Se connecter</a></p>');
+  End
+  Else If Was Then
+  Begin
+    ShowErr(Err);
+    WriteLn('<p>La base est installée dans ' + H(DbFolder) + '. La mise à jour crée les tables et les index qui ' +
+            'manqueraient, sans toucher aux projets ni aux tickets.</p>');
+    WriteLn('<form method="post" action="/ADMIN/SETUP.PSP">' + CsrfField + Btn('Mettre à jour le schéma') + '</form>');
+  End
+  Else
+  Begin
+%>
+<h1>Bienvenue</h1>
+<p>JURON crée sa base Btrieve dans le dossier DB et votre compte d'administrateur. Vous pourrez ensuite créer
+des projets, inviter des utilisateurs et planifier vos sprints.</p>
+<% ShowErr(Err); %>
+<form method="post" action="/ADMIN/SETUP.PSP"><%= CsrfField %>
+<table class="form">
+<tr><th>Nom de l'instance</th><td><input type="text" name="title" size="30" maxlength="60" value="<%= H(Title) %>"></td></tr>
+<tr><th>Identifiant</th><td><input type="text" name="admin" size="24" maxlength="30" value="<%= H(Login) %>"></td></tr>
+<tr><th>Mot de passe</th><td><input type="password" name="pass" size="24">
+<br><span class="hint">8 caractères au moins, avec une lettre et un chiffre.</span></td></tr>
+<tr><th>Confirmation</th><td><input type="password" name="pass2" size="24"></td></tr>
+<tr><th>Adresse électronique</th><td><input type="text" name="email" size="30" maxlength="80" value="<%= H(Email) %>"></td></tr>
+<tr><th></th><td><%= CheckBox('demo', 'Créer le projet de démonstration DEMO', True) %></td></tr>
+</table>
+<p><%= BtnP('Installer JURON') %></p>
+</form>
+<%
+  End;
+%>
+</div></div></body></html>
+<%
+End.
+%>

@@ -1,0 +1,114 @@
+<%
+{ JURON - tableau de bord : mes projets (sprint actif, jours restants,
+  tickets ouverts), mes tickets ouverts (par priorite), les tickets que
+  j'ai signales, et l'activite recente des projets que je vois. }
+Uses JrCore, JrDb, JrSec, JrUser, JrProj, JrIssue, JrSprint, JrLay;
+
+Var
+  Rs : RecordSet;
+  N, P, S, D : Integer;
+  W, Vis : String;
+
+Procedure IssueRow(Rs : RecordSet);
+Begin
+  WriteLn('<tr' + IfS(Rs['Status'] = 'done', ' class="done"', '') + '><td>' + TypeIcon(Rs['IType']) + '</td><td class="key"><a href="/browse/' +
+          Rs['IKey'] + '">' + Rs['IKey'] + '</a></td><td>' + H(Clip(Rs['Summary'], 60)) + '</td><td>' +
+          PrioIcon(Rs['Priority']) + '</td><td>' + Lozenge(Rs['Status']) + '</td></tr>');
+End;
+
+Begin
+  If Not DbInstalled Then Response.Redirect('/ADMIN/SETUP.PSP');
+  PageOpen('Tableau de bord', 'dash', 0);
+  Vis := VisibleProjects;
+  WriteLn('<h1>Bonjour, ' + H(UserName) + '</h1>');
+  { mes projets }
+  WriteLn('<div class="box"><h2>Mes projets</h2>');
+  If Vis = '' Then
+  Begin
+    WriteLn('<p>Vous n''êtes membre d''aucun projet pour l''instant.');
+    If Can('create_project') Then WriteLn(' <a href="/PROJECTS.PSP">Créer un projet</a>.')
+    Else WriteLn(' Demandez à un chef de projet de vous ajouter à son équipe.');
+    WriteLn('</p>');
+  End
+  Else
+  Begin
+    WriteLn('<table class="list"><tr><th>Clé</th><th>Projet</th><th>Sprint actif</th><th>Ouverts</th><th>À moi</th></tr>');
+    Rs := Db.Query('SELECT Id, PKey, Name, BoardType FROM JrProject WHERE Id IN (' + Vis + ') ORDER BY PKey');
+    While Not Rs.Eof Do
+    Begin
+      P := Rs['Id'];
+      S := ActiveSprintId(P);
+      Write('<tr><td class="key"><a href="/projects/' + Rs['PKey'] + '">' + Rs['PKey'] + '</a></td><td>' + H(Rs['Name']) +
+            ' <span class="hint">(' + BoardLabel(Rs['BoardType']) + ')</span></td><td>');
+      If S > 0 Then
+      Begin
+        If SprintLoad(S) Then ;
+        D := DaysLeft(SEnd);
+        Write('<a href="/BOARD.PSP?p=' + IntToStr(P) + '">' + H(SName) + '</a> <span class="hint">(' +
+              IfS(D >= 0, IntToStr(D) + ' j restants', 'en retard de ' + IntToStr(-D) + ' j') + ')</span>');
+      End
+      Else If Rs['BoardType'] = 'kanban' Then Write('<a href="/BOARD.PSP?p=' + IntToStr(P) + '">Tableau Kanban</a>')
+      Else Write('<span class="hint">aucun</span>');
+      WriteLn('</td><td class="num">' + IntToStr(DbCount('JrIssue', 'ProjectId = ' + IntToStr(P) + ' AND Status <> ''done'' AND ' +
+              'IType <> ''epic''')) + '</td><td class="num">' + IntToStr(DbCount('JrIssue', 'ProjectId = ' + IntToStr(P) +
+              ' AND Status <> ''done'' AND AssigneeId = ' + IntToStr(UserId))) + '</td></tr>');
+      Rs.Next;
+    End;
+    Rs.Close;
+    WriteLn('</table>');
+  End;
+  WriteLn('</div>');
+  { mes tickets }
+  W := ProjFilter('ProjectId') + ' AND AssigneeId = ' + IntToStr(UserId) + ' AND Status <> ''done''';
+  N := DbCount('JrIssue', W);
+  WriteLn('<div class="box"><h2>Assignés à moi (' + IntToStr(N) + ')</h2>');
+  If N = 0 Then WriteLn('<p class="hint">Aucun ticket ouvert ne vous est assigné.</p>')
+  Else
+  Begin
+    WriteLn('<table class="list">');
+    Rs := Db.Query('SELECT TOP 10 IKey, IType, Summary, Priority, Status FROM JrIssue WHERE ' + W + ' ORDER BY Priority, Updated DESC');
+    While Not Rs.Eof Do
+    Begin
+      IssueRow(Rs);
+      Rs.Next;
+    End;
+    Rs.Close;
+    WriteLn('</table>');
+    If N > 10 Then WriteLn('<p><a href="/SEARCH.PSP?as=me&amp;st=open&amp;o=prio">Voir les ' + IntToStr(N) + ' tickets</a></p>');
+  End;
+  WriteLn('</div>');
+  { signales par moi }
+  W := ProjFilter('ProjectId') + ' AND ReporterId = ' + IntToStr(UserId);
+  If DbCount('JrIssue', W) > 0 Then
+  Begin
+    WriteLn('<div class="box"><h2>Signalés par moi</h2><table class="list">');
+    Rs := Db.Query('SELECT TOP 5 IKey, IType, Summary, Priority, Status FROM JrIssue WHERE ' + W + ' ORDER BY Created DESC');
+    While Not Rs.Eof Do
+    Begin
+      IssueRow(Rs);
+      Rs.Next;
+    End;
+    Rs.Close;
+    WriteLn('</table><p><a href="/SEARCH.PSP?rp=me&amp;o=created">Tous les tickets que j''ai signalés</a></p></div>');
+  End;
+  { activite }
+  WriteLn('<div class="box"><h2>Activité récente</h2>');
+  If Vis = '' Then WriteLn('<p class="hint">Rien pour l''instant.</p>')
+  Else
+  Begin
+    WriteLn('<table class="list small">');
+    Rs := Db.Query('SELECT TOP 12 At, UserId, ProjectId, Action, Detail FROM JrActivity WHERE ' + ProjFilter('ProjectId') +
+                   ' ORDER BY Id DESC');
+    While Not Rs.Eof Do
+    Begin
+      WriteLn('<tr><td>' + Avatar(Rs['UserId']) + '</td><td><b>' + H(UName(Rs['UserId'])) + '</b> ' + H(LowerCase(Copy(Rs['Action'], 1, 1)) +
+              Copy(Rs['Action'], 2, 40)) + ' : ' + H(Rs['Detail']) + '</td><td class="hint" nowrap>' + Ago(Rs['At']) + '</td></tr>');
+      Rs.Next;
+    End;
+    Rs.Close;
+    WriteLn('</table>');
+  End;
+  WriteLn('</div>');
+  PageClose;
+End.
+%>

@@ -576,6 +576,16 @@ echo "== UniPascal (MKPAK : UNIPASCAL -> UNIPASCL.PAK ; OS2PC : APPS/UPADMIN.PAS
 echo "== CMS (MKPAK : CMS -> CMS.PAK ; OS2PC : APPS/CMSADMIN.PAS, CMS Administration)"
 "$W/mkpak" "$W/cd/CMS.PAK" "$ROOT/CMS" LOG TEMP BACKUP CONFIG
 "$W/os2pc" -Q "$ROOT/APPS/CMSADMIN.PAS" "$W/cd/CMSADMIN.EXE"
+# JURON (gestion de projets agile a la maniere des grands outils de suivi : projets a
+# cle, backlog ordonne, sprints, tableau Scrum ou Kanban, taches, sous-taches,
+# anomalies, epopees, commentaires, rapports, plusieurs utilisateurs et roles ;
+# pages PSP et unites Pascal, base Btrieve) : dossier JURON (WEB, UNIT) dans JURON.PAK ;
+# JURON Administration (dossier Outils reseau) l'installe dans C:\SERVER\JURON (D:
+# depuis le CD-ROM), configure le site (WEBSRV /SITE JURON ... /404:/INDEX.PSP, port
+# 8082), initialise la base et l'administrateur (WEBSRV /PSPOUT SETUP.PSP)
+echo "== JURON (MKPAK : JURON -> JURON.PAK ; OS2PC : APPS/JURADMIN.PAS, JURON Administration)"
+"$W/mkpak" "$W/cd/JURON.PAK" "$ROOT/JURON" LOG TEMP BACKUP CONFIG
+"$W/os2pc" -Q "$ROOT/APPS/JURADMIN.PAS" "$W/cd/JURADMIN.EXE"
 # Web Developer (dossier Developer Kit) : editeur de pages Web dans le genre de
 # HomeSite (arbre des dossiers, liste des fichiers, coloration HTML, ASP, PSP,
 # PHP, CSS et JavaScript) ; Executer la page appelle WEBSRV /PSPOUT

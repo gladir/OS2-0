@@ -1,0 +1,49 @@
+<%
+{ JURON - controleur frontal. C'est aussi la page d'erreur 404 du site
+  (WEBSRV /SITE JURON ... /404:/INDEX.PSP) :
+    /                  tableau de bord (ou connexion, ou installation)
+    /browse/DEMO-12    le ticket DEMO-12 (adresse courte a partager)
+    /projects/DEMO     le projet DEMO (backlog ou tableau)
+  toute autre adresse : page 404. }
+Uses JrCore, JrDb, JrSec, JrProj, JrLay;
+
+Var U, K : String; P : Integer;
+
+Begin
+  U := Request.ServerVariables('URL');
+  If (U = '/') Or (UpperCase(U) = '/INDEX.PSP') Then
+  Begin
+    If Not DbInstalled Then Response.Redirect('/ADMIN/SETUP.PSP');
+    If LoggedIn Then Response.Redirect('/DASHBOARD.PSP');
+    Response.Redirect('/LOGIN.PSP');
+  End;
+  If LowerCase(Copy(U, 1, 8)) = '/browse/' Then
+  Begin
+    K := UpperCase(Copy(U, 9, 30));
+    If Copy(K, Length(K), 1) = '/' Then K := Copy(K, 1, Length(K) - 1);
+    Response.Redirect('/ISSUE.PSP?key=' + UrlE(K));
+  End;
+  If LowerCase(Copy(U, 1, 10)) = '/projects/' Then
+  Begin
+    K := UpperCase(Copy(U, 11, 20));
+    If Copy(K, Length(K), 1) = '/' Then K := Copy(K, 1, Length(K) - 1);
+    P := ProjIdByKey(K);
+    If P > 0 Then
+    Begin
+      If ProjLoad(P) Then ;
+      If CurPBoard = 'scrum' Then Response.Redirect('/BACKLOG.PSP?p=' + IntToStr(P));
+      Response.Redirect('/BOARD.PSP?p=' + IntToStr(P));
+    End;
+  End;
+  Response.Status := '404 Not Found';
+%>
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Page introuvable - JURON</title>
+<link rel="stylesheet" href="/SHARED/JURON.CSS"></head>
+<body class="login"><div class="dialog"><div class="titlebar">Page introuvable</div><div class="panel">
+<p>L'adresse <b><%= H(U) %></b> ne correspond à rien dans JURON.</p>
+<p><a class="button" href="/">Accueil</a></p>
+</div></div></body></html>
+<%
+End.
+%>

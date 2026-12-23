@@ -1,0 +1,125 @@
+<%
+{ JURON - un sprint : creer (?p=..&action=create, lien a jeton),
+  modifier (nom, objectif, dates), demarrer (dates de debut et de fin,
+  objectif ; un seul sprint actif par projet), terminer (les tickets non
+  termines vont au backlog, dans un sprint prevu ou dans un nouveau
+  sprint), supprimer un sprint prevu (ses tickets retournent au
+  backlog). Reserve aux chefs de projet membres et aux administrateurs. }
+Uses JrCore, JrDb, JrSec, JrUser, JrProj, JrIssue, JrSprint, JrLay;
+
+Var
+  Rs : RecordSet;
+  Id, P, Moved, NOpen, NDone, Days : Integer;
+  Act, Err, Start, Fin, Name, Goal, Dests : String;
+
+Begin
+  If Not DbInstalled Then Response.Redirect('/ADMIN/SETUP.PSP');
+  RequireLogin;
+  Act := Param('action');
+  Err := '';
+  If Act = 'create' Then
+  Begin
+    P := ProjParam;
+    If Not CanSprint(P) Then Deny('Seuls les chefs de projet gèrent les sprints.');
+    If Not CsrfGetOk Then Deny('Lien expiré : rouvrez le backlog.');
+    If SprintCreate(P, '', '', Id, Err) Then Flash('Sprint créé : ' + SprintName(Id) + '. Déplacez-y des tickets du backlog.')
+    Else FlashErr(Err);
+    Response.Redirect('/BACKLOG.PSP?p=' + IntToStr(P));
+  End;
+  Id := ParamInt('id', 0);
+  If Not SprintLoad(Id) Then Deny('Sprint introuvable.');
+  P := SProj;
+  If Not ProjLoad(P) Then Deny('Projet introuvable.');
+  If Not CanBrowse(P) Then Deny('Vous n''êtes pas membre de ce projet.');
+  If Not CanSprint(P) Then Deny('Seuls les chefs de projet gèrent les sprints.');
+  Days := OptInt('sprint_days', 14);
+  Name := SName; Goal := SGoal; Start := SStart; Fin := SEnd;
+  If Start = '' Then Start := TodayIso;
+  If Fin = '' Then Fin := DayAdd(Start, Days);
+  If IsPost Then
+  Begin
+    Name := Param('name'); Goal := Param('goal'); Start := Param('start'); Fin := Param('end');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'start' Then
+    Begin
+      If SprintUpdate(Id, Name, Goal, '', '', Err) Then
+        If SprintStart(Id, Start, Fin, Goal, Err) Then
+        Begin
+          Flash('Sprint démarré : ' + Name + '. Bon sprint !');
+          Response.Redirect('/BOARD.PSP?p=' + IntToStr(P));
+        End;
+    End
+    Else If Act = 'complete' Then
+    Begin
+      If SprintComplete(Id, ParamInt('dest', 0), Moved, Err) Then
+      Begin
+        Flash('Sprint terminé : ' + IntToStr(Moved) + ' ticket(s) non terminé(s) reporté(s).');
+        Response.Redirect('/REPORTS.PSP?p=' + IntToStr(P) + '&s=' + IntToStr(Id));
+      End;
+    End
+    Else If Act = 'delete' Then
+    Begin
+      If SprintDelete(Id, Err) Then
+      Begin
+        Flash('Sprint supprimé ; ses tickets sont retournés au backlog.');
+        Response.Redirect('/BACKLOG.PSP?p=' + IntToStr(P));
+      End;
+    End
+    Else
+    Begin
+      If (SState = 'future') And (Param('start') = '') Then Start := '';
+      If SprintUpdate(Id, Name, Goal, IfS(SState = 'future', '', Start), IfS(SState = 'future', '', Fin), Err) Then
+      Begin
+        Flash('Sprint enregistré.');
+        Response.Redirect('/BACKLOG.PSP?p=' + IntToStr(P));
+      End;
+    End;
+  End;
+  If Act = 'start' Then PageOpen('Démarrer le sprint', 'backlog', P)
+  Else If Act = 'complete' Then PageOpen('Terminer le sprint', 'backlog', P)
+  Else PageOpen('Sprint : ' + SName, 'backlog', P);
+  ShowErr(Err);
+  If Act = 'complete' Then
+  Begin
+    NDone := DbCount('JrIssue', 'SprintId = ' + IntToStr(Id) + ' AND IType <> ''subtask'' AND Status = ''done''');
+    NOpen := DbCount('JrIssue', 'SprintId = ' + IntToStr(Id) + ' AND IType <> ''subtask'' AND Status <> ''done''');
+    WriteLn('<h1>' + H(SName) + '</h1><p>Ce sprint contient <b>' + IntToStr(NDone) + '</b> ticket(s) terminé(s) (' +
+            IntToStr(SprintPoints(Id, True)) + ' points sur ' + IntToStr(SPtsStart) + ' engagés) et <b>' + IntToStr(NOpen) +
+            '</b> ticket(s) non terminé(s).</p>');
+    Dests := '0=le backlog';
+    Rs := Db.Query('SELECT Id, Name FROM JrSprint WHERE ProjectId = ' + IntToStr(P) + ' AND State = ''future'' ORDER BY Position');
+    While Not Rs.Eof Do
+    Begin
+      Dests := Dests + '|' + IntToStr(Rs['Id']) + '=' + StrReplace(Rs['Name'], '|', '/');
+      Rs.Next;
+    End;
+    Rs.Close;
+    Dests := Dests + '|-1=un nouveau sprint';
+    WriteLn('<form method="post" action="/SPRINT.PSP?id=' + IntToStr(Id) + '&amp;action=complete">' + CsrfField);
+    If NOpen > 0 Then WriteLn('<p>Reporter les tickets non terminés vers : ' + SelectBox('dest', Dests, '0') + '</p>');
+    WriteLn('<p>' + BtnP('Terminer le sprint') + ' <a href="/BOARD.PSP?p=' + IntToStr(P) + '">Annuler</a></p></form>');
+  End
+  Else
+  Begin
+    WriteLn('<form method="post" action="/SPRINT.PSP?id=' + IntToStr(Id) + IfS(Act = 'start', '&amp;action=start', '') + '">' + CsrfField);
+    WriteLn('<table class="form"><tr><th>Nom du sprint</th><td><input type="text" name="name" size="30" maxlength="60" value="' +
+            H(Name) + '"></td></tr>');
+    If (Act = 'start') Or (SState = 'active') Then
+    Begin
+      WriteLn('<tr><th>Début</th><td><input type="text" name="start" size="11" maxlength="10" value="' + H(Start) + '"> ' +
+              '<span class="hint">AAAA-MM-JJ</span></td></tr>');
+      WriteLn('<tr><th>Fin</th><td><input type="text" name="end" size="11" maxlength="10" value="' + H(Fin) + '"> ' +
+              '<span class="hint">durée par défaut : ' + IntToStr(Days) + ' jours</span></td></tr>');
+    End;
+    WriteLn('<tr><th>Objectif</th><td><input type="text" name="goal" size="44" maxlength="200" value="' + H(Goal) + '"></td></tr>');
+    WriteLn('<tr><th>État</th><td>' + SprintStateLabel(SState) + ', ' + IntToStr(DbCount('JrIssue', 'SprintId = ' + IntToStr(Id) +
+            ' AND IType <> ''subtask''')) + ' tickets, ' + IntToStr(SprintPoints(Id, False)) + ' points</td></tr>');
+    WriteLn('<tr><th></th><td>' + BtnP(IfS(Act = 'start', 'Démarrer', 'Enregistrer')) + ' <a href="/BACKLOG.PSP?p=' + IntToStr(P) +
+            '">Annuler</a></td></tr></table></form>');
+    If (Act <> 'start') And (SState = 'future') Then
+      WriteLn('<form method="post" action="/SPRINT.PSP?id=' + IntToStr(Id) + '&amp;action=delete">' + CsrfField +
+              '<p class="hint">Supprimer ce sprint renvoie ses tickets au backlog. ' + Btn('Supprimer le sprint') + '</p></form>');
+  End;
+  PageClose;
+End.
+%>

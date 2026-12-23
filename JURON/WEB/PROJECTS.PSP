@@ -1,0 +1,67 @@
+<%
+{ JURON - liste des projets visibles (cle, nom, type de tableau,
+  responsable, tickets ouverts, sprint actif) et creation d'un projet
+  (chefs de projet et administrateurs) : cle, nom, type (Scrum ou
+  Kanban), description. Le createur en est le responsable. }
+Uses JrCore, JrDb, JrSec, JrUser, JrProj, JrSprint, JrText, JrLay;
+
+Var
+  Rs : RecordSet;
+  Err, Key, Name, Board, Desc, Vis : String;
+  Id, S : Integer;
+
+Begin
+  If Not DbInstalled Then Response.Redirect('/ADMIN/SETUP.PSP');
+  RequireLogin;
+  Err := '';
+  Key := UpperCase(Param('key')); Name := Param('name'); Board := Param('board'); Desc := Param('desc');
+  If Board = '' Then Board := 'scrum';
+  If IsPost Then
+  Begin
+    If Not Can('create_project') Then Deny('Seuls les chefs de projet et les administrateurs créent des projets.')
+    Else If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If ProjCreate(Key, Name, Desc, Board, UserId, Id, Err) Then
+    Begin
+      Flash('Projet ' + Key + ' créé. Ajoutez des membres dans Paramètres, puis créez vos premiers tickets.');
+      If Board = 'scrum' Then Response.Redirect('/BACKLOG.PSP?p=' + IntToStr(Id));
+      Response.Redirect('/BOARD.PSP?p=' + IntToStr(Id));
+    End;
+  End;
+  PageOpen('Projets', 'projects', 0);
+  ShowErr(Err);
+  Vis := VisibleProjects;
+  If Vis = '' Then WriteLn('<p>Aucun projet ne vous est ouvert pour l''instant.</p>')
+  Else
+  Begin
+    WriteLn('<table class="list"><tr><th></th><th>Clé</th><th>Nom</th><th>Type</th><th>Responsable</th><th>Ouverts</th><th>Sprint actif</th></tr>');
+    Rs := Db.Query('SELECT Id, PKey, Name, BoardType, LeadId, Description FROM JrProject WHERE Id IN (' + Vis + ') ORDER BY PKey');
+    While Not Rs.Eof Do
+    Begin
+      Id := Rs['Id'];
+      S := ActiveSprintId(Id);
+      WriteLn('<tr><td><img src="/SHARED/PROJ.GIF" width="16" height="16" alt=""></td><td class="key"><a href="/projects/' +
+              Rs['PKey'] + '">' + Rs['PKey'] + '</a></td><td><a href="/projects/' + Rs['PKey'] + '">' + H(Rs['Name']) + '</a>' +
+              IfS(Rs['Description'] <> '', '<br><span class="hint">' + H(Clip(Rs['Description'], 80)) + '</span>', '') +
+              '</td><td>' + BoardLabel(Rs['BoardType']) + '</td><td>' + UserLink(Rs['LeadId']) + '</td><td class="num">' +
+              IntToStr(DbCount('JrIssue', 'ProjectId = ' + IntToStr(Id) + ' AND Status <> ''done'' AND IType <> ''epic''')) +
+              '</td><td>' + IfS(S > 0, H(SprintName(S)), '<span class="hint">-</span>') + '</td></tr>');
+      Rs.Next;
+    End;
+    Rs.Close;
+    WriteLn('</table>');
+  End;
+  If Can('create_project') Then
+  Begin
+    WriteLn('<div class="box"><h2>Créer un projet</h2><form method="post" action="/PROJECTS.PSP">' + CsrfField);
+    WriteLn('<table class="form"><tr><th>Nom</th><td><input type="text" name="name" size="32" maxlength="80" value="' + H(Name) +
+            '"></td></tr>');
+    WriteLn('<tr><th>Clé</th><td><input type="text" name="key" size="10" maxlength="10" value="' + H(Key) + '"> ' +
+            '<span class="hint">2 à 10 majuscules ou chiffres : préfixe des tickets (CLE-1, CLE-2...)</span></td></tr>');
+    WriteLn('<tr><th>Modèle</th><td>' + SelectBox('board', 'scrum=Scrum (backlog et sprints)|kanban=Kanban (flux continu)', Board) +
+            '</td></tr>');
+    WriteLn('<tr><th>Description</th><td><input type="text" name="desc" size="44" maxlength="250" value="' + H(Desc) + '"></td></tr>');
+    WriteLn('<tr><th></th><td>' + BtnP('Créer le projet') + '</td></tr></table></form></div>');
+  End;
+  PageClose;
+End.
+%>

@@ -1,0 +1,28 @@
+<%
+{ JURON - deconnexion. Le lien de la barre du haut porte le jeton CSRF
+  de la session (?csrf=...) : sans lui (lien venu d'un autre site), une
+  page demande de confirmer. }
+Uses JrCore, JrDb, JrSec, JrLay;
+
+Begin
+  If Not DbInstalled Then Response.Redirect('/');
+  If Not LoggedIn Then Response.Redirect('/LOGIN.PSP');
+  If CsrfGetOk Then
+  Begin
+    Logout;
+    Response.Redirect('/LOGIN.PSP?out=1');
+  End;
+%>
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Déconnexion - <%= H(SiteTitle) %></title>
+<link rel="stylesheet" href="/SHARED/JURON.CSS"></head>
+<body class="login">
+<div class="dialog"><div class="titlebar">Déconnexion</div><div class="panel">
+<p>Voulez-vous vraiment vous déconnecter, <%= H(UserName) %> ?</p>
+<p><a class="button primary" href="/LOGOUT.PSP?csrf=<%= CsrfToken %>">Se déconnecter</a>
+<a class="button" href="/DASHBOARD.PSP">Annuler</a></p>
+</div></div>
+</body></html>
+<%
+End.
+%>

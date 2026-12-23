@@ -1,0 +1,88 @@
+<%
+{ JURON - creer un ticket : projet (ceux ou l'on peut travailler), type
+  (recit, tache, anomalie, epopee ; sous-tache avec ?parent=), resume,
+  description, priorite, responsable (membres du projet), epopee,
+  sprint (projet Scrum), points, etiquettes, echeance. "Creer un autre"
+  garde le formulaire ouvert apres la creation. }
+Uses JrCore, JrDb, JrSec, JrUser, JrProj, JrIssue, JrSprint, JrLay;
+
+Var
+  P, Parent, Id, Epic : Integer;
+  Err, T, Opts, Sum, Desc, Labels, Due : String;
+  Again : Boolean;
+
+Begin
+  If Not DbInstalled Then Response.Redirect('/ADMIN/SETUP.PSP');
+  Require('create_issue');
+  Err := '';
+  Parent := ParamInt('parent', 0);
+  P := ParamInt('p', 0);
+  If (P = 0) And (Param('p') <> '') Then P := ProjIdByKey(Param('p'));
+  If Parent > 0 Then
+  Begin
+    If Not IssueLoad(Parent) Then Deny('Ticket parent introuvable.');
+    P := IProj;
+  End;
+  T := Param('type');
+  If Parent > 0 Then T := 'subtask';
+  If Not ValidType(T) Then T := 'story';
+  Epic := ParamInt('epic', 0);
+  Sum := Param('summary'); Desc := ParamRaw('desc'); Labels := Param('labels'); Due := Param('due');
+  Again := ParamOn('again');
+  If (P > 0) And Not CanWork(P) Then Deny('Vous ne pouvez pas créer de tickets dans ce projet.');
+  If IsPost And (P > 0) And (Param('step') = 'save') Then
+  Begin
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If IssueCreate(P, T, Sum, Desc, ParamInt('prio', 3), ParamInt('assignee', 0), ParamInt('points', 0), Parent, Epic,
+                        ParamInt('sprint', 0), Labels, Due, Id, Err) Then
+    Begin
+      Flash(IssueKeyOf(Id) + ' créé : ' + Sum);
+      If Again Then Response.Redirect('/CREATE.PSP?p=' + IntToStr(P) + '&type=' + T + '&again=1' +
+                                      IfS(Parent > 0, '&parent=' + IntToStr(Parent), '') + IfS(Epic > 0, '&epic=' + IntToStr(Epic), ''));
+      Response.Redirect('/browse/' + IssueKeyOf(Id));
+    End;
+  End;
+  If P > 0 Then
+  Begin
+    If ProjLoad(P) Then ;
+  End;
+  PageOpen(IfS(Parent > 0, 'Créer une sous-tâche', 'Créer un ticket'), 'create', P);
+  ShowErr(Err);
+  If P = 0 Then
+  Begin
+    Opts := ProjOptions(True);
+    If Opts = '' Then WriteLn('<p>Vous n''êtes membre d''aucun projet où créer des tickets.</p>')
+    Else WriteLn('<form method="get" action="/CREATE.PSP"><table class="form"><tr><th>Projet</th><td>' + SelectBox('p', Opts, '') +
+                 '</td></tr><tr><th>Type</th><td>' + SelectBox('type', TypeOptions(False), T) + '</td></tr><tr><th></th><td>' +
+                 BtnP('Continuer') + '</td></tr></table></form>');
+    PageClose;
+    Response.End;
+  End;
+  WriteLn('<form method="post" action="/CREATE.PSP">' + CsrfField + '<input type="hidden" name="step" value="save">' +
+          '<input type="hidden" name="p" value="' + IntToStr(P) + '">' + IfS(Parent > 0, '<input type="hidden" name="parent" value="' +
+          IntToStr(Parent) + '">', ''));
+  WriteLn('<table class="form"><tr><th>Projet</th><td><b>' + H(CurPKey) + '</b> - ' + H(CurPName) + '</td></tr>');
+  If Parent > 0 Then
+    WriteLn('<tr><th>Parent</th><td>' + IssueLink(Parent) + ' ' + H(Clip(IssueSummaryOf(Parent), 50)) + '</td></tr>' +
+            '<tr><th>Type</th><td>' + TypeIcon('subtask') + ' Sous-tâche</td></tr>')
+  Else WriteLn('<tr><th>Type</th><td>' + SelectBox('type', TypeOptions(False), T) + '</td></tr>');
+  WriteLn('<tr><th>Résumé</th><td><input type="text" name="summary" size="50" maxlength="200" value="' + H(IfS(Again, '', Sum)) + '"></td></tr>');
+  WriteLn('<tr><th>Description</th><td><textarea name="desc" rows="5" cols="50">' + H(IfS(Again, '', Desc)) + '</textarea></td></tr>');
+  WriteLn('<tr><th>Priorité</th><td>' + SelectBox('prio', PrioOptions, Param('prio')) + '</td></tr>');
+  WriteLn('<tr><th>Responsable</th><td>' + SelectBox('assignee', '0=Non assigné|' + UserOptions(MemberIds(P)), Param('assignee')) + '</td></tr>');
+  If Parent = 0 Then
+  Begin
+    WriteLn('<tr><th>Épopée</th><td>' + SelectBox('epic', EpicOptions(P), IntToStr(Epic)) + ' <span class="hint">(pas pour une épopée)</span></td></tr>');
+    If CurPBoard = 'scrum' Then WriteLn('<tr><th>Sprint</th><td>' + SelectBox('sprint', SprintOptions(P), Param('sprint')) + '</td></tr>');
+    WriteLn('<tr><th>Points</th><td><input type="text" name="points" size="3" maxlength="3" value="' + H(Param('points')) + '"> ' +
+            '<span class="hint">estimation : 1, 2, 3, 5, 8, 13...</span></td></tr>');
+  End;
+  WriteLn('<tr><th>Étiquettes</th><td><input type="text" name="labels" size="30" maxlength="100" value="' + H(Labels) + '"> ' +
+          '<span class="hint">séparées par des virgules</span></td></tr>');
+  WriteLn('<tr><th>Échéance</th><td><input type="text" name="due" size="11" maxlength="10" value="' + H(Due) + '"> ' +
+          '<span class="hint">AAAA-MM-JJ (facultatif)</span></td></tr>');
+  WriteLn('<tr><th></th><td>' + BtnP('Créer') + ' ' + CheckBox('again', 'Créer un autre', Again) + ' <a href="' +
+          IfS(Parent > 0, '/browse/' + IssueKeyOf(Parent), '/projects/' + CurPKey) + '">Annuler</a></td></tr></table></form>');
+  PageClose;
+End.
+%>

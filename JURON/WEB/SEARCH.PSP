@@ -1,0 +1,134 @@
+<%
+{ JURON - recherche de tickets : criteres (projet, type, etat, priorite,
+  responsable, sprint, texte, etiquette, tri), requete ecrite en clair a
+  la maniere d'un langage de requete, resultats par pages de 20,
+  filtres predefinis, filtres enregistres (les miens, ceux que d'autres
+  ont partages) ; enregistrer la recherche courante comme filtre. }
+Uses JrCore, JrDb, JrSec, JrUser, JrProj, JrIssue, JrSprint, JrFilter, JrLay;
+
+Var
+  Rs : RecordSet;
+  Q, W, Err, F, Sp, Url : String;
+  N, Pg, P, Id, Pages : Integer;
+
+Function Crit(Name : String) : String;
+Begin
+  Crit := Param(Name);
+End;
+
+Begin
+  If Not DbInstalled Then Response.Redirect('/ADMIN/SETUP.PSP');
+  RequireLogin;
+  Err := '';
+  If IsPost Then
+  Begin
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Param('action') = 'save' Then
+    Begin
+      If FilterSave(Param('fname'), Param('q0'), ParamOn('shared'), Err) Then
+      Begin
+        Flash('Filtre enregistré : ' + Param('fname'));
+        Response.Redirect('/SEARCH.PSP?' + Param('q0'));
+      End;
+    End
+    Else If Param('action') = 'delf' Then
+    Begin
+      If FilterDelete(ParamInt('fid', 0), Err) Then
+      Begin
+        Flash('Filtre supprimé.');
+        Response.Redirect('/SEARCH.PSP');
+      End;
+    End;
+  End;
+  { la recherche courante, sous forme de requete }
+  Q := '';
+  Q := QSet(Q, 'p', Crit('p'));
+  Q := QSet(Q, 'ty', Crit('ty'));
+  Q := QSet(Q, 'st', Crit('st'));
+  Q := QSet(Q, 'pr', Crit('pr'));
+  Q := QSet(Q, 'as', Crit('as'));
+  Q := QSet(Q, 'rp', Crit('rp'));
+  Q := QSet(Q, 'sp', Crit('sp'));
+  Q := QSet(Q, 'q', Crit('q'));
+  Q := QSet(Q, 'lb', Crit('lb'));
+  Q := QSet(Q, 'o', Crit('o'));
+  P := StrToIntDef(Crit('p'), 0);
+  If (P > 0) And CanBrowse(P) Then
+  Begin
+    If ProjLoad(P) Then ;
+  End
+  Else P := 0;
+  PageOpen('Tickets', IfS(P > 0, 'issues', 'search'), P);
+  ShowErr(Err);
+  WriteLn('<p><b>Filtres :</b> ' +
+          '<a href="/SEARCH.PSP?as=me&amp;st=open&amp;o=prio">Mes tickets ouverts</a> &middot; ' +
+          '<a href="/SEARCH.PSP?rp=me&amp;o=created">Signalés par moi</a> &middot; ' +
+          '<a href="/SEARCH.PSP?sp=active&amp;o=rank">Sprints actifs</a> &middot; ' +
+          '<a href="/SEARCH.PSP?st=open&amp;as=none">Sans responsable</a> &middot; ' +
+          '<a href="/SEARCH.PSP?st=done&amp;o=updated">Terminés</a> &middot; ' +
+          '<a href="/SEARCH.PSP">Tous</a>');
+  Rs := Db.Query('SELECT Id, Name, Query, OwnerId, Shared FROM JrFilter WHERE OwnerId = ' + IntToStr(UserId) + ' OR Shared = 1 ORDER BY Name');
+  If Not Rs.Eof Then Write('<br><b>Enregistrés :</b> ');
+  While Not Rs.Eof Do
+  Begin
+    Write('<a href="/SEARCH.PSP?' + H(Rs['Query']) + '">' + H(Rs['Name']) + '</a>');
+    If Rs['OwnerId'] <> UserId Then Write(' <span class="hint">(' + H(ULogin(Rs['OwnerId'])) + ')</span>')
+    Else Write(' <form method="post" action="/SEARCH.PSP" style="display: inline">' + CsrfField + '<input type="hidden" name="action" ' +
+               'value="delf"><input type="hidden" name="fid" value="' + IntToStr(Rs['Id']) + '"><button type="submit" class="small">x</button></form>');
+    Write(' &middot; ');
+    Rs.Next;
+  End;
+  Rs.Close;
+  WriteLn('</p>');
+  { criteres }
+  Sp := '=(tous)|active=Sprints actifs|backlog=Backlog';
+  If P > 0 Then Sp := Sp + Copy(SprintOptions(P), Length('0=Backlog') + 1, 2000);
+  WriteLn('<form method="get" action="/SEARCH.PSP"><table class="form">');
+  WriteLn('<tr><td>' + SelectBox('p', '=Tous les projets|' + ProjOptions(False), Crit('p')) + ' ' +
+          SelectBox('ty', '=Tous les types|' + TypeOptions(True), Crit('ty')) + ' ' +
+          SelectBox('st', '=Tous les états|open=Ouverts|' + StatusOptions, Crit('st')) + '</td></tr>');
+  WriteLn('<tr><td>' + SelectBox('pr', '=Toutes priorités|' + PrioOptions, Crit('pr')) + ' ' +
+          SelectBox('as', '=Tous les responsables|me=Moi|none=Non assigné|' + UserOptions(''), Crit('as')) + ' ' +
+          SelectBox('sp', Sp, Crit('sp')) + '</td></tr>');
+  WriteLn('<tr><td>Texte <input type="text" name="q" size="16" value="' + H(Crit('q')) + '"> Étiquette <input type="text" name="lb" size="8" value="' +
+          H(Crit('lb')) + '"> ' + SelectBox('o', 'updated=Tri : mise à jour|created=Tri : création|prio=Tri : priorité|key=Tri : clé|rank=Tri : rang',
+          Crit('o')) + IfS(Crit('rp') <> '', '<input type="hidden" name="rp" value="' + H(Crit('rp')) + '">', '') + ' ' +
+          BtnP('Rechercher') + '</td></tr></table></form>');
+  WriteLn('<div class="jql">' + H(FilterText(Q)) + '</div>');
+  W := FilterWhere(Q);
+  N := DbCount('JrIssue', W);
+  Pg := ParamInt('pg', 1);
+  Pages := (N + 19) Div 20;
+  If Pg < 1 Then Pg := 1;
+  If (Pages > 0) And (Pg > Pages) Then Pg := Pages;
+  WriteLn('<p><b>' + IntToStr(N) + '</b> ticket(s)' + IfS(Pages > 1, ', page ' + IntToStr(Pg) + ' sur ' + IntToStr(Pages), '') + '</p>');
+  If N > 0 Then
+  Begin
+    WriteLn('<table class="list"><tr><th>T</th><th>Clé</th><th>Résumé</th><th>P</th><th>État</th><th>Resp.</th><th>Pts</th><th>Mis à jour</th></tr>');
+    Rs := Db.Query('SELECT IKey, IType, Summary, Priority, Status, AssigneeId, Points, Updated FROM JrIssue WHERE ' + W + ' ORDER BY ' +
+                   FilterOrder(Q) + ' LIMIT 20 OFFSET ' + IntToStr((Pg - 1) * 20));
+    While Not Rs.Eof Do
+    Begin
+      WriteLn('<tr' + IfS(Rs['Status'] = 'done', ' class="done"', '') + '><td>' + TypeIcon(Rs['IType']) + '</td><td class="key"><a href="/browse/' +
+              Rs['IKey'] + '">' + Rs['IKey'] + '</a></td><td>' + H(Clip(Rs['Summary'], 50)) + '</td><td>' + PrioIcon(Rs['Priority']) +
+              '</td><td>' + Lozenge(Rs['Status']) + '</td><td>' + Avatar(Rs['AssigneeId']) + '</td><td class="num">' +
+              IfS(Rs['Points'] > 0, IntToStr(Rs['Points']), '') + '</td><td class="hint" nowrap>' + DateShort(Rs['Updated']) + '</td></tr>');
+      Rs.Next;
+    End;
+    Rs.Close;
+    WriteLn('</table>');
+    If Pages > 1 Then
+    Begin
+      Url := '/SEARCH.PSP?' + H(Q) + IfS(Q <> '', '&amp;', '') + 'pg=';
+      Write('<p>');
+      If Pg > 1 Then Write('<a href="' + Url + IntToStr(Pg - 1) + '">&laquo; Précédente</a> ');
+      If Pg < Pages Then Write('<a href="' + Url + IntToStr(Pg + 1) + '">Suivante &raquo;</a>');
+      WriteLn('</p>');
+    End;
+  End;
+  WriteLn('<form method="post" action="/SEARCH.PSP">' + CsrfField + '<input type="hidden" name="action" value="save">' +
+          '<input type="hidden" name="q0" value="' + H(Q) + '">Enregistrer ce filtre : <input type="text" name="fname" size="16" maxlength="60"> ' +
+          CheckBox('shared', 'partagé', False) + ' ' + Btn('Enregistrer') + '</form>');
+  PageClose;
+End.
+%>

@@ -1,0 +1,4 @@
+JURON - dossier TEMP
+
+Dossier reserve aux fichiers temporaires de JURON. Son contenu peut etre
+efface quand le Serveur Web est arrete.

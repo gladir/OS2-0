@@ -498,6 +498,11 @@ Const
     en PSP : page Web (barre de titre bleu nuit, titre, lignes de texte) et
     crayon jaune qui l'ecrit }
   IC_CMSADMIN = 303;
+  { Outils reseau : JURON Administration (APPS/JURADMIN.PAS), la gestion de
+    projets agile d'OS2-Zero en PSP : tableau blanc a barre bleu nuit et
+    trois colonnes de cartes (a faire jaunes, en cours bleue, terminees
+    vertes), fleche rouge d'une colonne a l'autre }
+  IC_JURADMIN = 304;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4; CBS_OWNERDRAW = $0100;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -22279,6 +22284,11 @@ Begin
           site Web en PSP, base Btrieve) sur le Serveur Web (APPS/CMSADMIN.PAS) }
         If FileExists('C:\CMSADMIN.EXE') Then
           Dummy := NewItem(V, IC_CMSADMIN, OB_GAME, 'CMS Administration', 'C:\CMSADMIN.EXE');
+        { JURON Administration : installe et gere JURON, la gestion de projets
+          agile d'OS2-Zero (backlog, sprints, taches, sous-taches, tableau,
+          plusieurs utilisateurs ; PSP, base Btrieve) (APPS/JURADMIN.PAS) }
+        If FileExists('C:\JURADMIN.EXE') Then
+          Dummy := NewItem(V, IC_JURADMIN, OB_GAME, 'JURON Administration', 'C:\JURADMIN.EXE');
         { Serveur Bureau a distance (RDP, TLS et NLA) : le bureau d'OS/2-0
           commande depuis un client RDP (APPS/RDPSRV.PAS) }
         If FileExists('C:\RDPSRV.EXE') Then
@@ -24380,6 +24390,31 @@ Begin
         GLn(Hps, X + 18, Y + 9, X + 12, Y + 6, CLR_BROWN);
         GLn(Hps, X + 16, Y + 10, X + 12, Y + 6, CLR_BROWN);
         GDisc(Hps, X + 12, Y + 6, 1, CLR_BLACK);
+      End;
+    IC_JURADMIN :
+      Begin
+        { tableau blanc borde de noir, barre de titre bleu nuit }
+        FBox(Hps, X + 1, Y + 3, X + 30, Y + 28, CLR_WHITE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 24, X + 29, Y + 27, CLR_DARKBLUE, DRO_FILL);
+        GLn(Hps, X + 4, Y + 25, X + 9, Y + 25, CLR_WHITE);
+        { trois colonnes separees par des traits gris }
+        GLn(Hps, X + 11, Y + 4, X + 11, Y + 23, CLR_PALEGRAY);
+        GLn(Hps, X + 20, Y + 4, X + 20, Y + 23, CLR_PALEGRAY);
+        { a faire : deux cartes jaunes }
+        FBox(Hps, X + 3, Y + 17, X + 9, Y + 21, CLR_YELLOW, CLR_BLACK);
+        FBox(Hps, X + 3, Y + 11, X + 9, Y + 15, CLR_YELLOW, CLR_BLACK);
+        { en cours : une carte bleue }
+        FBox(Hps, X + 13, Y + 17, X + 18, Y + 21, CLR_CYAN, CLR_BLACK);
+        { terminees : trois cartes vertes }
+        FBox(Hps, X + 22, Y + 17, X + 28, Y + 21, CLR_GREEN, CLR_BLACK);
+        FBox(Hps, X + 22, Y + 11, X + 28, Y + 15, CLR_GREEN, CLR_BLACK);
+        FBox(Hps, X + 22, Y + 5, X + 28, Y + 9, CLR_GREEN, CLR_BLACK);
+        { fleche rouge : une carte passe a la colonne suivante }
+        GLn(Hps, X + 6, Y + 7, X + 16, Y + 7, CLR_RED);
+        GLn(Hps, X + 6, Y + 8, X + 16, Y + 8, CLR_RED);
+        GLn(Hps, X + 16, Y + 11, X + 19, Y + 7, CLR_RED);
+        GLn(Hps, X + 16, Y + 4, X + 19, Y + 8, CLR_RED);
+        GLn(Hps, X + 16, Y + 4, X + 16, Y + 11, CLR_RED);
       End;
     IC_UPS :
       Begin
