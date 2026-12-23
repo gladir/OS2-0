@@ -458,6 +458,9 @@ Const
     dessinee, minutage de la repetition) ; numeros pris a l'ecart de la
     suite pour ne pas croiser un objet ajoute en meme temps }
   IC_KEYBOARD = 290; OB_KEYBOARD = 90; KbdTitle = 'Clavier';
+  { ZeroCode : agent de programmation (Developer Kit) : fenetre de terminal
+    noire (invite > _ et lignes de code) et bulle de conversation blanche }
+  IC_ZEROCODE = 263;
   { Multimedia : Televiseur (TV.PAS), syntoniseur TV (cle USB Mygica A681B) :
     televiseur a antenne en V, ecran a barres de couleur, boutons }
   IC_TV = 241;
@@ -22226,6 +22229,10 @@ Begin
           courant) ; projet d'exemple dans C:\VSCODE }
         If FileExists('C:\CODE.EXE') Then
           Dummy := NewItem(V, IC_CODE, OB_GAME, 'Vitrine Studio Code', 'C:\CODE.EXE');
+        { ZeroCode : agent de programmation (clone d'OpenCode) ; exemples
+          et sessions dans C:\ZEROCODE }
+        If FileExists('C:\ZEROCODE.EXE') Then
+          Dummy := NewItem(V, IC_ZEROCODE, OB_GAME, 'ZeroCode', 'C:\ZEROCODE.EXE');
         { Logo : langage Logo a tortue (LOGO.PAS de DEV-COOLS), exemples
           dans C:\LOGO }
         If FileExists('C:\LOGO.EXE') Then
@@ -26028,6 +26035,25 @@ Begin
         GLn(Hps, X + 26, Y + 4, X + 25, Y + 4, CLR_WHITE);
         { point median }
         GBox(Hps, X + 20, Y + 8, X + 21, Y + 9, CLR_WHITE, DRO_FILL);
+      End;
+    IC_ZEROCODE :
+      Begin
+        { fenetre de terminal noire a barre de titre bleue : invite > _
+          en vert, deux lignes de code, et bulle de conversation blanche
+          (trois points) en bas a droite }
+        FBox(Hps, X + 1, Y + 7, X + 26, Y + 30, CLR_BLACK, CLR_DARKGRAY);
+        GBox(Hps, X + 2, Y + 26, X + 25, Y + 29, CLR_DARKBLUE, DRO_FILL);
+        GLn(Hps, X + 4, Y + 23, X + 7, Y + 20, CLR_GREEN);
+        GLn(Hps, X + 7, Y + 20, X + 4, Y + 17, CLR_GREEN);
+        GLn(Hps, X + 9, Y + 17, X + 13, Y + 17, CLR_WHITE);
+        GLn(Hps, X + 4, Y + 13, X + 17, Y + 13, CLR_CYAN);
+        GLn(Hps, X + 4, Y + 10, X + 12, Y + 10, CLR_YELLOW);
+        FBox(Hps, X + 16, Y + 1, X + 31, Y + 11, CLR_WHITE, CLR_BLACK);
+        GLn(Hps, X + 18, Y + 11, X + 16, Y + 14, CLR_BLACK);
+        GLn(Hps, X + 16, Y + 14, X + 22, Y + 11, CLR_BLACK);
+        GBox(Hps, X + 19, Y + 5, X + 20, Y + 6, CLR_DARKBLUE, DRO_FILL);
+        GBox(Hps, X + 23, Y + 5, X + 24, Y + 6, CLR_DARKBLUE, DRO_FILL);
+        GBox(Hps, X + 27, Y + 5, X + 28, Y + 6, CLR_DARKBLUE, DRO_FILL);
       End;
     IC_LOGO :
       Begin

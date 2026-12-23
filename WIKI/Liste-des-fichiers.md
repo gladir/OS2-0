@@ -575,6 +575,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Logo (dossier Developer Kit du bureau) : langage Logo et tortue graphique, porté de LOGO.PAS du dépôt DEV-COOLS, aux menus d'OS/2 : éditeur coloré, zone de dessin, ligne de commande, procédures, récursivité, primitives en français et en anglais ; fichiers .LGO ; exemples IMAGE/LOGO (C:\LOGO). Voir <a href="Programmes-Developer-Kit#logo-appslogopas">Logo</a>.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/ZEROCODE.PAS</b></td>
+			<td>ZeroCode (dossier Developer Kit du bureau) : agent de programmation dans l'esprit d'OpenCode, aux menus d'OS/2 : conversations enregistrées (sessions), outils du modèle (lire, lister, chercher, modifier et écrire des fichiers, commandes de CMD.EXE, compilation par OS2PC et les autres compilateurs) avec autorisation ; fournisseurs Anthropic, OpenAI, Google Gemini, serveur compatible OpenAI (Ollama, llama.cpp...) ou modèle GGUF local (Qwen, DeepSeek, Llama, téléchargés de Hugging Face) ; ligne de commande (<code>/P</code>, <code>/JSON</code>) et protocole JSON (<code>/STDIO</code>, tube nommé <code>/SERVEUR</code>) pour l'intégrer à un autre programme. Exemples IMAGE/ZEROCODE (C:\ZEROCODE). Voir <a href="Programmes-Developer-Kit#zerocode-appszerocodepas">ZeroCode</a>.</td>
+		</tr>
+		<tr>
 			<td><b>NODE.PAS</b></td>
 			<td>Zero Node.js (commande NODE, dossier Developer Kit) : clone de la commande node, écrit en un seul fichier Pascal (environ 40 600 lignes) : moteur JavaScript ES2023 (lexeur, analyseur, bytecode, machine virtuelle à pile, ramasse-miettes) et environnement de Node.js v22 (boucle d'événements, CommonJS et modules ES, node_modules, modules de Node écrits en JavaScript et rangés en constantes dans le source, REPL, node:test) ; se compile aussi avec Free Pascal pour la comparaison avec le vrai Node sous Linux.</td>
 		</tr>

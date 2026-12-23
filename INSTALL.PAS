@@ -8945,6 +8945,9 @@ Begin
             dans C:\VITRINE) et Vitrine Studio Code (CODE ., exemple dans
             C:\VSCODE) }
           (U = 'DEVENV.EXE') Or (U = 'CODE.EXE') Or
+          { dossier Developer Kit : ZeroCode (agent de programmation, clone
+            d'OpenCode) ; exemples et sessions dans C:\ZEROCODE }
+          (U = 'ZEROCODE.EXE') Or
           { dossier Developer Kit : Logo (langage a tortue de DEV-COOLS) ;
             ses exemples .LGO sont dans C:\LOGO }
           (U = 'LOGO.EXE') Or

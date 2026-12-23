@@ -1,0 +1,4 @@
+{"type":"config","permissions":"all"}
+{"type":"prompt","text":"Compile BONJOUR.PAS puis lance-le."}
+{"type":"sessions"}
+{"type":"quit"}
