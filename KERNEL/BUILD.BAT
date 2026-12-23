@@ -664,6 +664,15 @@ ECHO == Vitrine Studio Code (OS2PC : APPS\CODE.PAS, editeur de code, CODE .)
 IF NOT EXIST ..\BUILD\CD\CODE.EXE GOTO ERREUR
 IF NOT EXIST ..\BUILD\CD\VSCODE\NUL MD ..\BUILD\CD\VSCODE
 COPY ..\IMAGE\VSCODE\*.* ..\BUILD\CD\VSCODE > NUL
+REM Dossier Developer Kit : ZeroCode (APPS\ZEROCODE.PAS), agent de programmation
+REM dans l'esprit d'OpenCode (sessions, outils, compilation, API d'Anthropic,
+REM d'OpenAI, de Google, serveur compatible OpenAI, modele GGUF local ; /P,
+REM /STDIO et /SERVEUR pour d'autres programmes) ; exemples dans C:\ZEROCODE
+ECHO == ZeroCode (OS2PC : APPS\ZEROCODE.PAS, agent de programmation)
+..\BUILD\OS2PC -Q ..\APPS\ZEROCODE.PAS ..\BUILD\CD\ZEROCODE.EXE
+IF NOT EXIST ..\BUILD\CD\ZEROCODE.EXE GOTO ERREUR
+IF NOT EXIST ..\BUILD\CD\ZEROCODE\NUL MD ..\BUILD\CD\ZEROCODE
+COPY ..\IMAGE\ZEROCODE\*.* ..\BUILD\CD\ZEROCODE > NUL
 REM Dossier Developer Kit : Logo (APPS\LOGO.PAS), langage Logo a tortue porte
 REM de LOGO.PAS du depot DEV-COOLS ; exemples IMAGE\LOGO dans C:\LOGO
 ECHO == Logo (OS2PC : APPS\LOGO.PAS, langage a tortue du depot DEV-COOLS)
@@ -847,6 +856,9 @@ COPY ..\BUILD\CD\VITRINE\*.* ..\BUILD\CDINST\VITRINE > NUL
 REM projet d'exemple de Vitrine Studio Code (C:\VSCODE)
 IF NOT EXIST ..\BUILD\CDINST\VSCODE\NUL MD ..\BUILD\CDINST\VSCODE
 COPY ..\BUILD\CD\VSCODE\*.* ..\BUILD\CDINST\VSCODE > NUL
+REM exemples de ZeroCode (C:\ZEROCODE)
+IF NOT EXIST ..\BUILD\CDINST\ZEROCODE\NUL MD ..\BUILD\CDINST\ZEROCODE
+COPY ..\BUILD\CD\ZEROCODE\*.* ..\BUILD\CDINST\ZEROCODE > NUL
 REM exemples de Logo (C:\LOGO)
 IF NOT EXIST ..\BUILD\CDINST\LOGO\NUL MD ..\BUILD\CDINST\LOGO
 COPY ..\BUILD\CD\LOGO\*.* ..\BUILD\CDINST\LOGO > NUL

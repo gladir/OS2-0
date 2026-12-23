@@ -40,6 +40,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Vitrine Studio (APPS/DEVENV.PAS)](#vitrine-studio-appsdevenvpas)
 - [Vitrine Studio Code (APPS/CODE.PAS)](#vitrine-studio-code-appscodepas)
 - [Logo (APPS/LOGO.PAS)](#logo-appslogopas)
+- [ZeroCode (APPS/ZEROCODE.PAS)](#zerocode-appszerocodepas)
 
 ## Test de charge (APPS/PMETER.PAS)
 
@@ -1398,3 +1399,112 @@ Essayé dans OS2-Zero (QEMU) : l'objet Logo du Developer Kit ; l'instruction <co
 </table>
 
 <b>Corrigé (nom de l'objet).</b> Le nom de l'objet Logo du Developer Kit reste « Logo » dans toutes les langues du bureau : la traduction du mot « Logo » de l'onglet du bureau (Logotyp, Логотип...) ne lui est plus appliquée. La table des textes traduits du bureau (TOOLS/MKSHELTX.PY), qui n'avait pas été régénérée en entier à cause de ce mot en double, l'est de nouveau.
+
+## ZeroCode (APPS/ZEROCODE.PAS)
+
+Le dossier <b>Developer Kit</b> contient aussi <b>ZeroCode</b> (ZEROCODE.EXE, source [APPS/ZEROCODE.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/ZEROCODE.PAS), un seul fichier compilé par OS2PC ; icône d'un terminal noir à l'invite verte <code>&gt;_</code> avec une bulle de dialogue) : un <b>agent de programmation</b> dans l'esprit d'OpenCode. On lui écrit une demande (« Compile CALCUL.PAS et corrige les erreurs. ») ; le modèle de langage choisi répond en lisant les fichiers sources, en lançant des commandes et le compilateur, en modifiant les fichiers, jusqu'à ce que le travail soit fait. La fenêtre a les menus et l'apparence d'OS/2 Warp 3 et tient dans 640 × 480 en 16 couleurs.
+
+<ul>
+<li><b>Fenêtre</b> : en haut, le fournisseur et le modèle, et le dossier de travail ; à gauche, le panneau des sessions (Ctrl+B) ; au centre, la conversation (demandes, réponses du modèle avec les titres, le gras, le code et les listes du Markdown, appels d'outils en cyan avec leur résultat sous un filet, erreurs en rouge) ; en bas, la zone de saisie (Entrée envoie, Maj+Entrée va à la ligne) et les boutons Envoyer et Arrêter ; barre d'état (étape en cours, jetons lus et écrits).</li>
+<li><b>Menus</b> : <b>Fichier</b> (Dossier de travail, Insérer un chemin de fichier, Quitter), <b>Edition</b> (Copier la dernière réponse, Copier toute la conversation, Coller dans le message, Effacer le message), <b>Session</b> (Nouvelle session Ctrl+N, Sessions Ctrl+K, Renommer, Supprimer, Exporter la conversation, Panneau des sessions Ctrl+B), <b>Modèle</b> (Fournisseur et modèle Ctrl+L, Télécharger un modèle local, Ouvrir un modèle GGUF, Décharger le modèle local, Informations sur le modèle), <b>Outils</b> (Demander avant d'agir, Lecture seule, Tout autoriser, Initialiser ZEROCODE.MD, Options, Journal), <b>Aide</b> (Utilisation F1, Ligne de commande, Protocole d'intégration, À propos).</li>
+<li><b>Commandes de la zone de saisie</b>, comme dans OpenCode : <code>/nouveau</code>, <code>/sessions</code>, <code>/modele</code>, <code>/init</code> (le modèle écrit <code>ZEROCODE.MD</code>, les consignes du projet, relues au début de chaque session), <code>/dossier [chemin]</code>, <code>/aide</code>, <code>/quitter</code>.</li>
+<li><b>Gestion des conversations</b> : chaque session est un fichier <code>C:\ZEROCODE\SESSIONS\Snnnnnnn.JSL</code> (une ligne JSON par message, appels d'outils compris), rouverte telle quelle ; titre tiré de la première demande, renommage, suppression, export en texte ; la session reprend là où elle s'était arrêtée, avec le même fournisseur ou un autre.</li>
+<li><b>Outils du modèle</b> : <code>read</code> (lire un fichier, lignes numérotées, morceau par morceau), <code>list</code> (contenu d'un dossier), <code>glob</code> (fichiers selon un motif, <code>**</code> compris), <code>grep</code> (chercher un texte dans les fichiers), <code>edit</code> (remplacer un passage exact), <code>write</code> (écrire un fichier), <code>cmd</code> (une commande de CMD.EXE, sortie captée, code de retour, délai) et <code>compile</code> (OS2PC, ou le compilateur d'OS2-Zero qui va avec l'extension : CSC, CPPC, ADAC, MODULA2C, OBERONC, F77C, COBOLC, RUSTC ; les messages d'erreur reviennent au modèle). Un chemin relatif part du dossier de travail ; les sorties trop longues sont coupées avant d'être rendues au modèle.</li>
+<li><b>Autorisations</b> : en mode « Demander avant d'agir » (par défaut), <code>edit</code>, <code>write</code>, <code>cmd</code> et <code>compile</code> ouvrent la boîte <b>Autorisation demandée</b>, qui montre la commande ou les lignes retirées (<code>-</code>) et ajoutées (<code>+</code>) : <b>Autoriser</b>, <b>Toujours</b> (pour cet outil, jusqu'à la fin de la session) ou <b>Refuser</b> (le modèle en est informé). « Lecture seule » ne permet que <code>read</code>, <code>list</code>, <code>glob</code>, <code>grep</code> ; « Tout autoriser » ne demande rien.</li>
+<li><b>Sans ralentir le bureau</b> : tout le travail (réseau, attente de la réponse, outils, modèle local) se fait dans un fil séparé ; la fenêtre reste utilisable et le bouton Arrêter (ou Échap) interrompt la demande. Les commandes et le compilateur tournent dans une session plein écran cachée, pour que le bureau ne bascule pas en mode texte. Le modèle local tourne en classe de priorité « inactive » et rend la main toutes les 20 ms.</li>
+</ul>
+
+### Fournisseurs et modèles
+
+La boîte <b>Modèle → Fournisseur et modèle</b> (Ctrl+L) choisit le fournisseur, le modèle (bouton <b>Lister</b> : les modèles que propose le service ; vide : le premier de cette liste), l'adresse et la clé d'API.
+
+<table>
+	<tr><th>Fournisseur</th><th>Interface</th><th>Clé</th></tr>
+	<tr><td>Anthropic</td><td>API Messages (<code>/v1/messages</code>, en-têtes <code>x-api-key</code> et <code>anthropic-version</code>), réponse en flux SSE, outils natifs</td><td><code>ANTHROPIC_API_KEY</code> ou la boîte</td></tr>
+	<tr><td>OpenAI</td><td>Chat Completions (<code>/v1/chat/completions</code>), flux SSE, <code>tools</code> / <code>tool_calls</code></td><td><code>OPENAI_API_KEY</code></td></tr>
+	<tr><td>Google Gemini</td><td><code>streamGenerateContent?alt=sse</code>, <code>functionDeclarations</code> / <code>functionCall</code></td><td><code>GEMINI_API_KEY</code> ou <code>GOOGLE_API_KEY</code></td></tr>
+	<tr><td>Compatible OpenAI</td><td>même format qu'OpenAI, à l'adresse choisie : Ollama, llama.cpp server, LM Studio, vLLM... sur une autre machine (par défaut <code>http://10.0.2.2:11434/v1</code>, l'hôte vu de QEMU) ; DeepSeek, Qwen, Llama, Mistral... servis de cette façon</td><td>facultative (<code>ZEROCODE_COMPAT_KEY</code>)</td></tr>
+	<tr><td>Local (GGUF)</td><td>le moteur de l'<a href="Programmes-Outils-IA">Agent conversationnel</a> (LLAMA-CLI.PAS du dépôt VIE) dans ZEROCODE.EXE : Qwen2.5, Qwen2.5 Coder, DeepSeek, Llama 3.2, SmolLM2... ; les outils sont décrits au modèle au format Hermes (<code>&lt;tool_call&gt;</code>)</td><td>aucune</td></tr>
+</table>
+
+<b>Modèle → Télécharger un modèle local</b> propose des modèles GGUF de Hugging Face (SmolLM2, Qwen2.5 et Qwen2.5 Coder, Llama 3.2, DeepSeek Coder, DeepSeek R1 Distill), indique ceux qui sont trop gros pour la mémoire de la machine, liste les fichiers GGUF d'un dépôt (Q4_K_M conseillé) et les enregistre dans <code>C:\MODELES</code> (proxy HTTP et reprise comme l'Agent conversationnel). Les variables <code>HTTPS_PROXY</code>, <code>HTTP_PROXY</code> et <code>NO_PROXY</code> sont suivies (jamais pour une adresse locale ou privée).
+
+<b>Clés d'API</b> : chacun saisit les siennes ; aucune clé n'est livrée. Une clé tapée dans la boîte est gardée sur ce poste dans <code>C:\ZEROCODE\ZEROCODE.INI</code>, masquée (ROT47 : ce n'est pas un chiffrement) ; elle n'est jamais écrite dans le journal, dans une session ni sur la sortie (la configuration renvoyée par le protocole dit seulement si une clé existe). Une clé donnée par <code>/CLE:</code> ou par le protocole ne sert que pour cette exécution et n'est pas enregistrée.
+
+### Ligne de commande
+
+<code>ZEROCODE</code> sans option ouvre la fenêtre ; lancé depuis une fenêtre de commandes, il se détache et rend l'invite. Le premier mot qui n'est pas une option est le dossier de travail. Les options s'écrivent <code>/NOM:valeur</code> ou <code>-NOM:valeur</code> ; <code>ZEROCODE /?</code> les rappelle.
+
+<table>
+	<tr><th>Option</th><th>Effet</th></tr>
+	<tr><td><code>/P:"demande"</code></td><td>une demande sans fenêtre ; la réponse va sur la sortie standard (les mots qui suivent s'ajoutent à la demande)</td></tr>
+	<tr><td><code>/FICHIER:f</code></td><td>demande lue dans un fichier (UTF-8 ou CP850)</td></tr>
+	<tr><td><code>/FOURNISSEUR:nom</code></td><td><code>anthropic</code>, <code>openai</code>, <code>google</code>, <code>compat</code> ou <code>local</code></td></tr>
+	<tr><td><code>/MODELE:nom</code></td><td>modèle, ou <code>fournisseur/modèle</code> comme dans OpenCode</td></tr>
+	<tr><td><code>/CLE:clé</code>, <code>/URL:adresse</code></td><td>clé et adresse pour cette exécution (dans n'importe quel ordre avec <code>/FOURNISSEUR</code>)</td></tr>
+	<tr><td><code>/GGUF:fichier</code>, <code>/CONTEXTE:n</code>, <code>/OUTILS:NON</code></td><td>modèle local, taille du contexte ; sans outils (invite courte, pour les très petits modèles)</td></tr>
+	<tr><td><code>/MAXTOK:n</code>, <code>/TEMP:x</code>, <code>/ETAPES:n</code>, <code>/DELAI:s</code></td><td>jetons par réponse, température, nombre d'étapes (appels d'outils) par demande, délai d'une commande</td></tr>
+	<tr><td><code>/DIR:dossier</code></td><td>dossier de travail</td></tr>
+	<tr><td><code>/SESSION:id</code>, <code>/CONTINUER</code>, <code>/NOUVELLE</code></td><td>continuer une session (<code>DERNIERE</code> : la plus récente) ou en commencer une</td></tr>
+	<tr><td><code>/OUI</code>, <code>/LECTURE</code>, <code>/DEMANDER</code></td><td>autorisations : tout, lecture seule, demander (sur la console : O, N ou T pour Toujours)</td></tr>
+	<tr><td><code>/SORTIE:f</code>, <code>/UTF8</code>, <code>/JSON</code>, <code>/SILENCE</code></td><td>réponse dans un fichier, texte en UTF-8, événements en lignes JSON, texte de la réponse seulement</td></tr>
+	<tr><td><code>/STDIO</code></td><td>protocole JSON sur l'entrée et la sortie standard</td></tr>
+	<tr><td><code>/SERVEUR[:nom]</code></td><td>protocole JSON sur le tube nommé <code>\PIPE\ZEROCODE</code> (ou <code>\PIPE\nom</code>)</td></tr>
+	<tr><td><code>/LISTE</code>, <code>/MODELES</code></td><td>sessions enregistrées ; modèles du fournisseur</td></tr>
+	<tr><td><code>/TEST</code></td><td>21 essais internes sans réseau (JSON, UTF-8, les huit outils, compilation par OS2PC, flux et demandes des trois API)</td></tr>
+	<tr><td><code>/TRACE</code>, <code>/VERSION</code>, <code>/?</code></td><td>déroulement (connexion, étapes) ; version ; aide</td></tr>
+</table>
+
+Exemple : <code>ZEROCODE C:\ZEROCODE /FOURNISSEUR:compat /URL:http://10.0.2.2:11434/v1 /MODELE:qwen2.5-coder /OUI /P:Compile BONJOUR.PAS puis lance-le.</code> Le code de retour vaut 0 si la demande a abouti, 1 en cas d'erreur.
+
+### Intégration (Vitrine Studio Code et autres programmes)
+
+ZeroCode n'est un prérequis pour aucun autre programme : un programme qui veut un agent dans son propre panneau de conversation lance <code>ZEROCODE /STDIO</code> (entrée et sortie redirigées) ou <code>DETACH ZEROCODE /SERVEUR</code> puis ouvre <code>\PIPE\ZEROCODE</code> avec <code>DosOpen</code>, et, s'il ne trouve pas ZEROCODE.EXE, s'en passe. Le dialogue se fait en lignes JSON (UTF-8, une par message) :
+
+<ul>
+<li><b>Demandes</b> : <code>{"type":"prompt","text":"...","session":"S0000001"}</code> ; <code>new</code> ; <code>sessions</code> ; <code>open</code> (<code>id</code>) ; <code>models</code> ; <code>config</code> (<code>provider</code>, <code>model</code>, <code>url</code>, <code>key</code>, <code>dir</code>, <code>permissions</code> <code>ask|read|all</code>, <code>max_tokens</code>) ; <code>permission</code> (<code>allow</code> : <code>true</code>, <code>false</code> ou <code>"always"</code>) ; <code>stop</code> ; <code>quit</code>.</li>
+<li><b>Événements</b> : <code>ready</code> (version du protocole, fournisseur, modèle, dossier) ; <code>user</code> ; <code>text</code> (<code>delta</code> : le texte arrive au fil de l'eau) ; <code>tool_call</code> (<code>id</code>, <code>name</code>, <code>input</code>) ; <code>permission</code> (le programme hôte répond par une demande <code>permission</code>) ; <code>tool_result</code> (<code>output</code>, <code>error</code> : <code>true</code> ou <code>false</code>) ; <code>info</code> ; <code>error</code> ; <code>usage</code> (jetons) ; <code>done</code> (<code>session</code>, <code>title</code>, <code>stopped</code>, <code>ok</code>) ; <code>sessions</code>, <code>models</code>, <code>config</code>, <code>session</code> en réponse aux demandes du même nom.</li>
+</ul>
+
+Le menu Aide → Protocole d'intégration et le fichier <code>C:\ZEROCODE\REQUETE.JSL</code> (exemple : <code>ZEROCODE C:\ZEROCODE /STDIO &lt; C:\ZEROCODE\REQUETE.JSL</code>) le décrivent aussi. Vitrine Studio Code n'est pas modifié par ce changement : il pourra s'en servir de cette façon.
+
+### Fichiers
+
+<code>C:\ZEROCODE</code> (dossier de travail par défaut, copié par le CD et l'installation) contient les exemples <code>BONJOUR.PAS</code>, <code>CALCUL.PAS</code> (avec une erreur volontaire : <code>Carree(12)</code> au lieu de <code>Carre(12)</code>), <code>ZEROCODE.MD</code> (consignes d'exemple), <code>REQUETE.JSL</code> et <code>LISEZMOI.TXT</code> ; ZeroCode y crée <code>ZEROCODE.INI</code> (réglages), <code>SESSIONS\</code> (le journal de Outils → Journal reste en mémoire). Les modèles téléchargés vont dans <code>C:\MODELES</code>.
+
+### Essais et limites
+
+Ce qui a été essayé dans OS2-Zero (QEMU), et contre quoi :
+
+<ul>
+<li><code>ZEROCODE /TEST</code> : 21 essais sur 21 réussis (les outils sur de vrais fichiers, la compilation de BONJOUR.PAS par OS2PC puis son exécution, l'erreur de CALCUL.PAS signalée, l'analyse des flux SSE et la construction des demandes des trois API, l'appel d'outil gardé d'un tour à l'autre).</li>
+<li>Les conversations complètes (fenêtre, ligne de commande <code>/P</code>, <code>/JSON</code>, <code>/STDIO</code> et tube nommé <code>/SERVEUR</code> avec un petit client) ont été faites contre un <b>faux serveur d'essai</b> tournant sur la machine hôte (10.0.2.2) qui imite les formats d'Anthropic, d'OpenAI et de Gemini et joue un scénario fixe : compiler CALCUL.PAS, lire l'erreur, lire le fichier, le corriger (boîte d'autorisation), recompiler, lancer le programme. Les captures ci-dessous en viennent. <b>Les services réels d'Anthropic, d'OpenAI et de Google n'ont pas été essayés</b> (pas d'accès depuis l'environnement d'essai) : les formats suivent leur documentation, mais un écart reste possible.</li>
+<li>La liste des fichiers GGUF d'un dépôt a été lue sur le vrai site de Hugging Face (capture ci-dessous) ; le téléchargement complet d'un modèle n'a pas été refait dans cet essai (même code que l'Agent conversationnel).</li>
+<li>Modèle local : SmolLM2 135M, dans QEMU sans accélération, a lu la demande et répondu (<code>/OUTILS:NON /MAXTOK:6</code>) à <b>21 secondes par jeton</b>, soit 12 minutes pour une demande de 37 jetons et 6 jetons de réponse. Avec les outils (une invite système de plusieurs centaines de jetons) et un modèle capable de s'en servir (Qwen2.5 Coder 0.5B ou plus), il faut compter des heures dans QEMU : le mode local est honnête mais n'est utilisable que sur une machine réelle rapide ; pour travailler, il vaut mieux un serveur compatible OpenAI (Ollama, llama.cpp) sur une autre machine.</li>
+</ul>
+
+Autres limites : le TLS ne vérifie pas les certificats (comme l'Agent conversationnel) ; une clé enregistrée est seulement masquée ; CMD.EXE ne rend pas le code de retour d'une commande, ZeroCode le lit par <code>IF ERRORLEVEL 1</code> (il distingue 0 de « 1 ou plus ») ; un seul client à la fois sur le tube nommé ; les images et les pièces jointes ne sont pas envoyées au modèle.
+
+<b>Défaut d'OS2PC contourné.</b> En <code>{$MODE OBJFPC}</code>, prendre l'adresse d'un caractère (<code>@S[i]</code>) d'un paramètre <code>Const</code> de type AnsiString rend la chaîne unique et décompte une référence de trop à la chaîne de l'appelant, qui peut alors être libérée trop tôt (noms d'outils abîmés, blocages). ZeroCode n'utilise jamais cette forme (fonction <code>SA</code> qui calcule l'adresse). De même, une expression faite seulement de constantes est réduite à une ShortString de 255 caractères au plus : les longues descriptions JSON passent par des variables.
+
+<img width="640" height="480" alt="ZeroCode : CALCUL.PAS compilé, corrigé et lancé" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROCODE.png" />
+<img width="640" height="480" alt="ZeroCode : erreur de compilation rendue au modèle" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROCODE_COMPIL.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROCODE_AUTORISATION.png" width="400" alt="Autorisation demandée avant de modifier un fichier"><br><i>Autorisation demandée avant de modifier un fichier</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROCODE_LECTURE.png" width="400" alt="Outil read : le fichier lu par le modèle"><br><i>Outil read : le fichier lu par le modèle</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROCODE_MODELE.png" width="400" alt="Fournisseur et modèle, bouton Lister"><br><i>Fournisseur et modèle (Lister)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROCODE_TELECHARGER.png" width="400" alt="Télécharger un modèle local (Hugging Face)"><br><i>Télécharger un modèle local (Hugging Face)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROCODE_ACCUEIL.png" width="400" alt="Accueil de ZeroCode"><br><i>Accueil</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROCODE_AIDE.png" width="400" alt="Menu Aide"><br><i>Menu Aide</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVKIT_ZEROCODE.png" width="400" alt="L'objet ZeroCode dans le dossier Developer Kit"><br><i>L'objet ZeroCode dans le dossier Developer Kit</i></td>
+		<td></td>
+	</tr>
+</table>

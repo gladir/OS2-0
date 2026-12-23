@@ -931,6 +931,16 @@ Exemples VITRINE "$ROOT"/IMAGE/VITRINE/*
 echo "== Vitrine Studio Code (OS2PC : APPS/CODE.PAS, editeur de code, CODE .)"
 "$W/os2pc" -Q "$ROOT/APPS/CODE.PAS" "$W/cd/CODE.EXE" > "$W/CODE.log" 2>&1 || { cat "$W/CODE.log"; exit 1; }
 Exemples VSCODE "$ROOT"/IMAGE/VSCODE/*
+# Dossier Developer Kit : ZeroCode (APPS/ZEROCODE.PAS), agent de programmation
+# dans l'esprit d'OpenCode : conversations (sessions dans C:\ZEROCODE\SESSIONS),
+# outils read/list/glob/grep/write/edit/cmd/compile, modeles d'Anthropic,
+# d'OpenAI, de Google, d'un serveur compatible OpenAI (Ollama, llama.cpp...)
+# ou modele GGUF local ; ligne de commande (/P, /JSON) et protocole JSON
+# (/STDIO, /SERVEUR : tube \PIPE\ZEROCODE) pour d'autres programmes.
+# Exemples IMAGE/ZEROCODE dans C:\ZEROCODE (dossier de travail par defaut)
+echo "== ZeroCode (OS2PC : APPS/ZEROCODE.PAS, agent de programmation)"
+"$W/os2pc" -Q "$ROOT/APPS/ZEROCODE.PAS" "$W/cd/ZEROCODE.EXE" > "$W/ZEROCODE.log" 2>&1 || { cat "$W/ZEROCODE.log"; exit 1; }
+Exemples ZEROCODE "$ROOT"/IMAGE/ZEROCODE/*
 # Dossier Developer Kit : Logo (APPS/LOGO.PAS), langage Logo a tortue porte
 # de LOGO.PAS du depot DEV-COOLS pour PM : menus d'OS/2, zone de dessin de
 # la tortue, editeur du programme, ligne de commande, primitives francaises

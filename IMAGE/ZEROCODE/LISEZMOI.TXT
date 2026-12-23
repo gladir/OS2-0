@@ -1,0 +1,10 @@
+ZeroCode - exemples
+-------------------
+
+BONJOUR.PAS   petit programme a compiler et lancer
+CALCUL.PAS    programme avec une erreur a corriger par l'agent
+ZEROCODE.MD   consignes du projet, lues par ZeroCode a chaque demande
+REQUETE.JSL   demandes du protocole JSON (ZEROCODE /STDIO < REQUETE.JSL)
+
+Le dossier C:\ZEROCODE est aussi le dossier de travail par defaut ;
+les sessions vont dans C:\ZEROCODE\SESSIONS.

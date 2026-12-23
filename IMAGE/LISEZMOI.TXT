@@ -6903,6 +6903,28 @@ dans un dossier de lecteur, l'Explorateur ou North Commander.
 LOGO fichier.LGO, LOGO /E fichier.LGO (sans executer), LOGO /TEST
 fichier.LGO (sur COM1), LOGO /?.
 
+ZeroCode (ZEROCODE.EXE, dossier Developer Kit)
+----------------------------------------------
+Agent de programmation dans l'esprit d'OpenCode, aux menus d'OS/2
+(source APPS/ZEROCODE.PAS, un seul fichier). On lui ecrit une demande
+("Compile CALCUL.PAS et corrige les erreurs.") ; le modele de langage lit
+les fichiers, lance des commandes et le compilateur (OS2PC, CSC, CPPC...),
+modifie les fichiers et recommence jusqu'a ce que le travail soit fait.
+Les modifications et les commandes demandent une autorisation (Autoriser,
+Toujours, Refuser) ; modes Lecture seule et Tout autoriser. Conversations
+enregistrees dans C:\ZEROCODE\SESSIONS. Fournisseurs : Anthropic, OpenAI,
+Google Gemini (cle d'API a saisir, gardee masquee dans ZEROCODE.INI),
+serveur compatible OpenAI (Ollama, llama.cpp, LM Studio... sur une autre
+machine) ou modele GGUF local (Qwen, DeepSeek, Llama, SmolLM2, telecharges
+de Hugging Face) ; le modele local est tres lent dans une machine
+virtuelle. Le travail se fait dans un fil separe : le bureau reste libre.
+Ligne de commande : ZEROCODE [dossier] /P:"demande" (reponse sur la
+sortie), /FOURNISSEUR: /MODELE: /CLE: /URL: /GGUF: /OUI /LECTURE /JSON
+/SESSION: /CONTINUER /LISTE /MODELES /TEST /?. Integration a un autre
+programme (par exemple Vitrine Studio Code) : protocole JSON en lignes
+sur l'entree et la sortie standard (/STDIO) ou sur le tube nomme
+\PIPE\ZEROCODE (/SERVEUR). Exemples dans C:\ZEROCODE.
+
 PSCRIPT (PSCRIPT.EXE, interpreteur PascalScript, commande)
 ----------------------------------------------------------
 
