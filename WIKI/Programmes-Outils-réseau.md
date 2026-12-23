@@ -40,6 +40,10 @@ Le dossier <b>Outils réseau</b> du bureau contient le <b>Client FTP</b> (FTPCLI
 
 Écarts avec l'original : <i>Importer</i> et <i>Exporter</i> du Gestionnaire de sites demandent le chemin dans une boîte de saisie (la boîte standard de fichiers n'existe pas encore) ; <i>Ouvrir</i> un fichier local choisit l'application d'après l'extension, comme l'Explorateur OS2-Zero.
 
+<b>Nouveau (Serveur FTP)</b> : le Client FTP se connecte aussi au <a href="Serveurs#outils-réseau--serveur-ftp-appsftpsrvpas">Serveur FTP d'OS2-Zero</a> (FTPSRV), y compris sur le même ordinateur par <code>127.0.0.1</code> : essayé dans QEMU, liste MLSD, téléchargement de 1,5 Mo (même MD5) et envoi d'un fichier.
+
+<img width="640" height="480" alt="OS2-Zero : le Client FTP connecté au Serveur FTP du même ordinateur (127.0.0.1)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/FTPSRV_FTPCLI.png" />
+
 ## Outils réseau : Client SSH (APPS/SSHCLI.PAS)
 
 
