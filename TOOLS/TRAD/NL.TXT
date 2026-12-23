@@ -478,6 +478,8 @@ B0CF5B	Zero PowerSheller-venster
 86A3D4	Amiga-venster
 F496B4	OS-9 Level I-venster
 1FC249	OS-9 Level I volledig scherm
+BD514E	OS-9 Level II-venster
+BB908C	OS-9 Level II volledig scherm
 38EA10	PC-emulator
 6F0855	Televisie
 259069	SourceForge-client

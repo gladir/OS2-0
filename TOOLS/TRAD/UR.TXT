@@ -489,6 +489,8 @@ B0CF5B	Zero PowerSheller ونڈو
 86A3D4	Amiga ونڈو
 F496B4	OS-9 Level I ونڈو
 1FC249	پوری اسکرین پر OS-9 Level I
+BD514E	OS-9 Level II ونڈو
+BB908C	پوری اسکرین پر OS-9 Level II
 38EA10	پی سی ایمولیٹر
 6F0855	ٹیلی وژن
 259069	SourceForge کلائنٹ

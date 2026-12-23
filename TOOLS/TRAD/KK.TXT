@@ -489,6 +489,8 @@ B0CF5B	Zero PowerSheller терезесі
 86A3D4	Amiga терезесі
 F496B4	OS-9 Level I терезесі
 1FC249	Толық экранды OS-9 Level I
+BD514E	OS-9 Level II терезесі
+BB908C	Толық экранды OS-9 Level II
 38EA10	ДК эмуляторы
 6F0855	Теледидар
 259069	SourceForge клиенті

@@ -4,7 +4,9 @@
   @abstract(Target: OS2PC -COS2)
   @description: OS9 - Terminal OS-9 Level I pour OS2-Zero : shell OS-9,
                 emulateur du 68B09E (6809), noyau OS-9 Level I et systeme
-                de fichiers RBF (images de disquettes .OS9, .DSK, .VDK).
+                de fichiers RBF (images de disquettes .OS9, .DSK, .VDK) ;
+                avec /L2, OS-9 Level II du CoCo 3 et Multi-Vue (gshell)
+                recrit en Pascal.
 }
 
 { Compilation : OS2PC -Q APPS\OS9.PAS OS9.EXE
@@ -33,7 +35,15 @@
                                commencant par 87CDh) et l'execute
     OS9 /32 ou /80             terminal de 32 colonnes (ecran VDG du CoCo,
                                32 x 16) ou de 80 colonnes (80 x 24)
-    OS9 /VERT ou /BLANC        texte vert ou blanc sur fond noir
+    OS9 /VERT ou /BLANC        Level I : caracteres noirs sur fond vert
+                               (ecran du VDG du CoCo, par defaut) ou texte
+                               blanc sur fond noir ; Level II : texte vert
+                               ou blanc de l'invite OS9: de 80 colonnes
+    OS9 /L2                    OS-9 Level II du CoCo 3 : control -e puis
+                               gshell sont tapes d'office, l'ecran passe a
+                               Multi-Vue (fenetre de PM de 640 x 400)
+    OS9 /L2 /PLEIN             OS-9 Level II en plein ecran graphique (VESA
+                               640 x 480 en 256 couleurs ou VGA 16 couleurs)
     OS9 /TEST "c1|c2|..."      essai sans fenetre : execute les commandes
                                et ecrit l'ecran sur COM1
     OS9 /?                     aide
@@ -100,7 +110,31 @@
   Affichage, Aide ; image du terminal recopiee par GpiDrawBits avec la
   police 8 x 16 du VGA, minuterie qui fait tourner le 6809 par tranches de
   quelques millisecondes) ou, avec /PLEIN, une session plein ecran en
-  mode texte (VIOCALLS et KBDCALLS). }
+  mode texte (VIOCALLS et KBDCALLS).
+
+  OS-9 Level II (/L2)
+  -------------------
+  Meme emulateur, meme noyau et meme shell ; le disque /D0 est
+  C:\OS9\D0L2.OS9 (CMDS contient aussi un module par utilitaire du shell
+  et le repertoire CMDS/ICONS avec les icones de Multi-Vue). L'ecran est
+  celui du CoCo 3 en 80 colonnes (80 x 25, image de 640 x 400). Au
+  demarrage, le shell recoit les lignes "control -e" et "gshell" comme si
+  elles etaient tapees : gshell donne l'ecran au frontal Multi-Vue, ecrit
+  ici en Pascal (pas le gshell de Tandy) : barre de menus (menu OS9 :
+  a propos, horloge, calendrier, couleurs ; case x qui quitte Multi-Vue ;
+  Fichiers, Disque, Affichage), icones des lecteurs /d0 a /d3, fenetre de
+  repertoire (icones de dossiers, de programmes et de fichiers, ou liste
+  detaillee ; case de fermeture = repertoire precedent). Un double clic
+  ouvre un dossier, lance un programme par le shell dans une fenetre de
+  texte (80 x 21 ; a la fin, un clic ou une touche revient aux icones) ou
+  liste un fichier. Copier, renommer, supprimer, creer un repertoire,
+  monter, demonter, creer une disquette passent aussi par les commandes
+  du shell (copy, rename, del, makdir, mount). Quitter Multi-Vue rend
+  l'invite OS9: ; gshell y revient. Quitter OS-9 Level II : Fichier -
+  Quitter et la case de fermeture de la fenetre, Fichiers - Quitter OS-9
+  Level II dans Multi-Vue, bye a l'invite, Alt+F4 (plein ecran : comme
+  dans ATARIST.PAS, KrnVideo, KrnKbdRead et KrnMouRead ; la fleche de la
+  souris est dessinee dans l'image). }
 
 Program OS9;
 
@@ -627,6 +661,7 @@ Var
   RowDirty : Array[0..MaxRows - 1] Of Boolean;
   ScrDirty : Boolean;
   BellReq : Boolean;
+  TermOutN : LongInt;                     { caracteres ecrits (Multi-Vue) }
   TermEsc, TermEscN, TermEscX : LongInt;  { 02h X Y et 05h n en cours }
   { transcription (mode /TEST) }
   TrOn : Boolean;
@@ -697,6 +732,7 @@ Procedure TermPut(C : LongInt);
 Var I : LongInt;
 Begin
   C := C And $FF;
+  Inc(TermOutN);
   RowDirty[CurY] := True;
   ScrDirty := True;
   If TermEsc = 2 Then
@@ -4345,6 +4381,18 @@ Var
   ShSaveOpt : Array[0..31] Of Byte;
   QuitReq : Boolean;
   PendCmd : String;                     { commande a lancer apres startup }
+  { commandes tapees d'office apres startup (Level II : control -e puis
+    gshell), separees par CR ; affichees apres l'invite comme si elles
+    etaient tapees }
+  PendTyped : String;
+  { OS-9 Level II (OS9 /L2) et Multi-Vue (gshell, ecrit en Pascal dans
+    le frontal) : le shell attend tant que GuiOn ; GuiCmd = commande
+    lancee par un double clic ; GuiRun = elle tourne ; GuiDone = elle a
+    fini (le frontal attend une touche) ; GuiEnter / GuiLeave : demandes
+    au frontal (entrer dans Multi-Vue, en sortir) }
+  Level2, GuiOn, GuiRun, GuiDone, GuiEnter : Boolean;
+  GuiCmd : String;
+  EnvLoaded : Boolean;                  { control -e }
   ShExQuit : Boolean;                   { ex commande : quitter apres }
   { utilitaires : chemins et arguments }
   UIn, UOut, UErr : LongInt;
@@ -5368,6 +5416,11 @@ Begin
   Say(' merge printerr procs pwd pxd');
   Say(' rename setime sleep tmode unlink');
   Say('OS2-Zero : mount help cls bye');
+  If Level2 Then
+  Begin
+    Say('Level II : gshell (Multi-Vue),');
+    Say(' control -e (environnement)');
+  End;
   Say('Syntaxe : cmd params <entr'#130'e');
   Say(' >sortie >>erreurs #8K ; & !');
   Say('Programmes 6809 : /D0/CMDS');
@@ -5585,6 +5638,21 @@ Begin
   Else If L = '-x' Then Begin ShAbort := False; E := 0; End
   Else If L = 'cls' Then Begin SPStr(UOut, Chr(12)); E := 0; End
   Else If L = 'mount' Then E := UMount
+  Else If (L = 'gshell') And Level2 Then
+  Begin
+    { Multi-Vue : le frontal prend l'ecran ; le shell attend }
+    GuiEnter := True;
+    E := 0;
+  End
+  Else If (L = 'control') And Level2 Then
+  Begin
+    { control -e : reglages de l'environnement (couleurs, souris) ;
+      sans -e : le panneau de controle est dans le menu OS-9 de
+      Multi-Vue }
+    If (ArgN >= 1) And (LoStr(Arg[1]) = '-e') Then EnvLoaded := True
+    Else Say('control : panneau de contr'#147'le de Multi-Vue (gshell, menu OS-9) ; control -e : environnement');
+    E := 0;
+  End
   Else If (L = 'help') Or (L = 'aide') Then Begin Help; E := 0; End;
   If E >= 0 Then
   Begin
@@ -6039,6 +6107,39 @@ Begin
             PendCmd := '';
             Continue;
           End;
+          If GuiEnter Then Exit;
+          If GuiOn Then
+          Begin
+            { Multi-Vue : commande lancee par un double clic }
+            If GuiCmd <> '' Then
+            Begin
+              ShLine := GuiCmd;
+              GuiCmd := '';
+              GuiRun := True;
+              GuiDone := False;
+              Continue;
+            End;
+            If GuiRun Then
+            Begin
+              GuiRun := False;
+              GuiDone := True;
+            End;
+            Exit;
+          End;
+          If PendTyped <> '' Then
+          Begin
+            K := Pos(#13, PendTyped);
+            If K = 0 Then K := Length(PendTyped) + 1;
+            L := Copy(PendTyped, 1, K - 1);
+            Delete(PendTyped, 1, K);
+            If CurX <> 0 Then TermLn('');
+            If ShPrompt Then SPStr(ShTerm, 'OS9: ');
+            TermLn(L);
+            HistAdd(L);
+            ShLine := L;
+            If ShLine = '' Then ShLine := ' ';
+            Continue;
+          End;
           If CurX <> 0 Then TermLn('');
           If ShPrompt Then SPStr(ShTerm, 'OS9: ');
           LeStart(PID_SHELL, ShTerm);
@@ -6148,119 +6249,25 @@ End;
   partir des sources ecrites plus bas (fichiers /D0/SRC/*.a) }
 Const
   SmpN = 7;
-  SmpBytes : Array[0..2174] Of Byte = (
-    $87, $CD, $01, $03, $00, $0D, $11, $81, $2A, $00, $52, $00, $CC, $62, $6F, $6E, $6A, $6F,
+  SmpBytes : Array[0..2166] Of Byte = (
+    $87, $CD, $00, $FB, $00, $0D, $11, $81, $D3, $00, $4A, $00, $CC, $62, $6F, $6E, $6A, $6F,
     $75, $F2, $01, $42, $6F, $6E, $6A, $6F, $75, $72, $20, $21, $20, $4F, $53, $2D, $39, $20,
-    $4C, $65, $76, $65, $6C, $20, $49, $20, $74, $6F, $75, $72, $6E, $65, $0D, $73, $75, $72,
-    $20, $6C, $65, $20, $36, $38, $42, $30, $39, $45, $20, $65, $6D, $75, $6C, $65, $20, $65,
-    $6E, $20, $50, $61, $73, $63, $61, $6C, $2E, $0D, $30, $8D, $FF, $BF, $17, $00, $8E, $30,
-    $8D, $FF, $D6, $17, $00, $87, $5F, $10, $3F, $06, $A6, $84, $81, $20, $26, $04, $30, $01,
-    $20, $F6, $CC, $00, $00, $ED, $40, $E6, $84, $C0, $30, $25, $1C, $C1, $09, $22, $18, $30,
-    $01, $34, $04, $EC, $40, $58, $49, $ED, $40, $58, $49, $58, $49, $E3, $40, $EB, $E0, $89,
-    $00, $ED, $40, $20, $DE, $EC, $40, $39, $34, $20, $31, $8D, $00, $3F, $6F, $42, $6F, $43,
-    $10, $A3, $A4, $25, $06, $A3, $A4, $6C, $43, $20, $F5, $6D, $43, $26, $10, $6D, $42, $26,
-    $0C, $34, $06, $EC, $A4, $10, $83, $00, $01, $35, $06, $26, $0C, $34, $02, $A6, $43, $8B,
-    $30, $A7, $80, $A7, $42, $35, $02, $31, $22, $34, $06, $EC, $3E, $10, $83, $00, $01, $35,
-    $06, $26, $C5, $35, $A0, $27, $10, $03, $E8, $00, $64, $00, $0A, $00, $01, $34, $30, $10,
-    $8E, $00, $78, $86, $01, $10, $3F, $8C, $35, $B0, $34, $30, $4F, $1F, $02, $86, $01, $10,
-    $3F, $8A, $35, $B0, $37, $8A, $00, $87, $CD, $00, $E8, $00, $0D, $11, $81, $C0, $00, $14,
-    $00, $DA, $63, $6F, $6D, $70, $74, $E5, $01, $17, $00, $32, $10, $83, $00, $00, $26, $03,
-    $CC, $00, $0A, $ED, $44, $CC, $00, $01, $ED, $46, $30, $48, $EC, $46, $17, $00, $4F, $86,
-    $0D, $A7, $84, $30, $48, $17, $00, $95, $25, $0D, $EC, $46, $C3, $00, $01, $ED, $46, $10,
-    $A3, $44, $23, $E2, $5F, $10, $3F, $06, $A6, $84, $81, $20, $26, $04, $30, $01, $20, $F6,
-    $CC, $00, $00, $ED, $40, $E6, $84, $C0, $30, $25, $1C, $C1, $09, $22, $18, $30, $01, $34,
-    $04, $EC, $40, $58, $49, $ED, $40, $58, $49, $58, $49, $E3, $40, $EB, $E0, $89, $00, $ED,
-    $40, $20, $DE, $EC, $40, $39, $34, $20, $31, $8D, $00, $3F, $6F, $42, $6F, $43, $10, $A3,
-    $A4, $25, $06, $A3, $A4, $6C, $43, $20, $F5, $6D, $43, $26, $10, $6D, $42, $26, $0C, $34,
-    $06, $EC, $A4, $10, $83, $00, $01, $35, $06, $26, $0C, $34, $02, $A6, $43, $8B, $30, $A7,
-    $80, $A7, $42, $35, $02, $31, $22, $34, $06, $EC, $3E, $10, $83, $00, $01, $35, $06, $26,
-    $C5, $35, $A0, $27, $10, $03, $E8, $00, $64, $00, $0A, $00, $01, $34, $30, $10, $8E, $00,
-    $78, $86, $01, $10, $3F, $8C, $35, $B0, $34, $30, $4F, $1F, $02, $86, $01, $10, $3F, $8A,
-    $35, $B0, $CA, $5D, $D4, $87, $CD, $01, $4C, $00, $0D, $11, $81, $65, $00, $50, $00, $F6,
-    $74, $61, $62, $6C, $E5, $01, $54, $61, $62, $6C, $65, $20, $64, $65, $20, $6D, $75, $6C,
-    $74, $69, $70, $6C, $69, $63, $61, $74, $69, $6F, $6E, $0D, $55, $74, $69, $6C, $69, $73,
-    $61, $74, $69, $6F, $6E, $20, $3A, $20, $74, $61, $62, $6C, $65, $20, $6E, $6F, $6D, $62,
-    $72, $65, $20, $28, $31, $20, $61, $20, $32, $35, $35, $29, $0D, $17, $00, $5A, $4D, $26,
-    $4C, $5D, $27, $49, $E7, $44, $30, $8D, $FF, $B4, $17, $00, $CE, $86, $01, $A7, $45, $30,
-    $46, $4F, $E6, $44, $17, $00, $73, $CC, $20, $78, $ED, $81, $86, $20, $A7, $80, $4F, $E6,
-    $45, $17, $00, $64, $CC, $20, $3D, $ED, $81, $86, $20, $A7, $80, $A6, $44, $E6, $45, $3D,
-    $17, $00, $53, $86, $0D, $A7, $84, $30, $46, $17, $00, $99, $6C, $45, $A6, $45, $81, $0C,
-    $23, $C7, $5F, $20, $08, $30, $8D, $FF, $85, $17, $00, $87, $5F, $10, $3F, $06, $A6, $84,
-    $81, $20, $26, $04, $30, $01, $20, $F6, $CC, $00, $00, $ED, $40, $E6, $84, $C0, $30, $25,
-    $1C, $C1, $09, $22, $18, $30, $01, $34, $04, $EC, $40, $58, $49, $ED, $40, $58, $49, $58,
-    $49, $E3, $40, $EB, $E0, $89, $00, $ED, $40, $20, $DE, $EC, $40, $39, $34, $20, $31, $8D,
-    $00, $3F, $6F, $42, $6F, $43, $10, $A3, $A4, $25, $06, $A3, $A4, $6C, $43, $20, $F5, $6D,
-    $43, $26, $10, $6D, $42, $26, $0C, $34, $06, $EC, $A4, $10, $83, $00, $01, $35, $06, $26,
-    $0C, $34, $02, $A6, $43, $8B, $30, $A7, $80, $A7, $42, $35, $02, $31, $22, $34, $06, $EC,
-    $3E, $10, $83, $00, $01, $35, $06, $26, $C5, $35, $A0, $27, $10, $03, $E8, $00, $64, $00,
-    $0A, $00, $01, $34, $30, $10, $8E, $00, $78, $86, $01, $10, $3F, $8C, $35, $B0, $34, $30,
-    $4F, $1F, $02, $86, $01, $10, $3F, $8A, $35, $B0, $EA, $CB, $4F, $87, $CD, $01, $38, $00,
-    $0D, $11, $81, $11, $00, $2B, $00, $FA, $68, $65, $75, $72, $E5, $01, $49, $6C, $20, $65,
-    $73, $74, $20, $2C, $20, $6E, $6F, $75, $73, $20, $73, $6F, $6D, $6D, $65, $73, $20, $6C,
-    $65, $20, $30, $44, $10, $3F, $15, $25, $4E, $30, $4A, $31, $8D, $FF, $DB, $C6, $07, $8D,
-    $47, $A6, $47, $8D, $4B, $86, $3A, $A7, $80, $A6, $48, $8D, $43, $86, $3A, $A7, $80, $A6,
-    $49, $8D, $3B, $31, $8D, $FF, $C6, $C6, $11, $8D, $2B, $A6, $46, $8D, $2F, $86, $2F, $A7,
-    $80, $A6, $45, $8D, $27, $86, $2F, $A7, $80, $CC, $07, $6C, $EB, $44, $89, $00, $17, $00,
-    $5B, $86, $2E, $A7, $80, $86, $0D, $A7, $84, $30, $4A, $17, $00, $9D, $5F, $10, $3F, $06,
-    $A6, $A0, $A7, $80, $5A, $26, $F9, $39, $C6, $2F, $5C, $80, $0A, $24, $FB, $8B, $3A, $E7,
-    $80, $A7, $80, $39, $A6, $84, $81, $20, $26, $04, $30, $01, $20, $F6, $CC, $00, $00, $ED,
-    $40, $E6, $84, $C0, $30, $25, $1C, $C1, $09, $22, $18, $30, $01, $34, $04, $EC, $40, $58,
-    $49, $ED, $40, $58, $49, $58, $49, $E3, $40, $EB, $E0, $89, $00, $ED, $40, $20, $DE, $EC,
-    $40, $39, $34, $20, $31, $8D, $00, $3F, $6F, $42, $6F, $43, $10, $A3, $A4, $25, $06, $A3,
-    $A4, $6C, $43, $20, $F5, $6D, $43, $26, $10, $6D, $42, $26, $0C, $34, $06, $EC, $A4, $10,
-    $83, $00, $01, $35, $06, $26, $0C, $34, $02, $A6, $43, $8B, $30, $A7, $80, $A7, $42, $35,
-    $02, $31, $22, $34, $06, $EC, $3E, $10, $83, $00, $01, $35, $06, $26, $C5, $35, $A0, $27,
-    $10, $03, $E8, $00, $64, $00, $0A, $00, $01, $34, $30, $10, $8E, $00, $78, $86, $01, $10,
-    $3F, $8C, $35, $B0, $34, $30, $4F, $1F, $02, $86, $01, $10, $3F, $8A, $35, $B0, $21, $76,
-    $ED, $87, $CD, $01, $A5, $00, $0D, $11, $81, $8C, $00, $78, $01, $26, $64, $65, $76, $69,
-    $6E, $E5, $01, $4A, $27, $61, $69, $20, $63, $68, $6F, $69, $73, $69, $20, $75, $6E, $20,
-    $6E, $6F, $6D, $62, $72, $65, $20, $64, $65, $20, $31, $20, $61, $20, $31, $30, $30, $2E,
-    $0D, $56, $6F, $74, $72, $65, $20, $65, $73, $73, $61, $69, $20, $3F, $20, $43, $27, $65,
-    $73, $74, $20, $6D, $6F, $69, $6E, $73, $2E, $0D, $43, $27, $65, $73, $74, $20, $70, $6C,
-    $75, $73, $2E, $0D, $42, $72, $61, $76, $6F, $20, $21, $20, $54, $72, $6F, $75, $76, $65,
-    $20, $65, $6E, $20, $20, $65, $73, $73, $61, $69, $73, $2E, $0D, $30, $48, $10, $3F, $15,
-    $A6, $4D, $C6, $07, $3D, $EB, $4C, $89, $00, $10, $83, $00, $64, $25, $05, $83, $00, $64,
-    $20, $F5, $C3, $00, $01, $ED, $44, $CC, $00, $00, $ED, $46, $30, $8D, $FF, $75, $17, $00,
-    $E7, $30, $8D, $FF, $90, $C6, $0E, $17, $00, $EB, $30, $4E, $10, $8E, $00, $4F, $4F, $10,
-    $3F, $8B, $25, $4B, $EC, $46, $C3, $00, $01, $ED, $46, $30, $4E, $17, $00, $43, $10, $A3,
-    $44, $27, $14, $25, $09, $30, $8D, $FF, $76, $17, $00, $B8, $20, $CF, $30, $8D, $FF, $7A,
-    $17, $00, $AF, $20, $C6, $30, $4E, $31, $8D, $FF, $7B, $C6, $12, $A6, $A0, $A7, $80, $5A,
-    $26, $F9, $EC, $46, $17, $00, $4A, $31, $8D, $FF, $7B, $C6, $09, $A6, $A0, $A7, $80, $5A,
-    $26, $F9, $30, $4E, $17, $00, $87, $5F, $10, $3F, $06, $A6, $84, $81, $20, $26, $04, $30,
-    $01, $20, $F6, $CC, $00, $00, $ED, $40, $E6, $84, $C0, $30, $25, $1C, $C1, $09, $22, $18,
-    $30, $01, $34, $04, $EC, $40, $58, $49, $ED, $40, $58, $49, $58, $49, $E3, $40, $EB, $E0,
-    $89, $00, $ED, $40, $20, $DE, $EC, $40, $39, $34, $20, $31, $8D, $00, $3F, $6F, $42, $6F,
-    $43, $10, $A3, $A4, $25, $06, $A3, $A4, $6C, $43, $20, $F5, $6D, $43, $26, $10, $6D, $42,
-    $26, $0C, $34, $06, $EC, $A4, $10, $83, $00, $01, $35, $06, $26, $0C, $34, $02, $A6, $43,
-    $8B, $30, $A7, $80, $A7, $42, $35, $02, $31, $22, $34, $06, $EC, $3E, $10, $83, $00, $01,
-    $35, $06, $26, $C5, $35, $A0, $27, $10, $03, $E8, $00, $64, $00, $0A, $00, $01, $34, $30,
-    $10, $8E, $00, $78, $86, $01, $10, $3F, $8C, $35, $B0, $34, $30, $4F, $1F, $02, $86, $01,
-    $10, $3F, $8A, $35, $B0, $2F, $4C, $60, $87, $CD, $00, $E9, $00, $0D, $11, $81, $C1, $00,
-    $13, $01, $CC, $6D, $61, $6A, $75, $F3, $01, $30, $44, $10, $8E, $01, $00, $4F, $10, $3F,
-    $8B, $25, $23, $34, $20, $A6, $84, $81, $61, $25, $08, $81, $7A, $22, $04, $80, $20, $A7,
-    $84, $30, $01, $31, $3F, $26, $EC, $35, $20, $30, $44, $86, $01, $10, $3F, $8C, $24, $D3,
-    $20, $05, $C1, $D3, $26, $01, $5F, $10, $3F, $06, $A6, $84, $81, $20, $26, $04, $30, $01,
-    $20, $F6, $CC, $00, $00, $ED, $40, $E6, $84, $C0, $30, $25, $1C, $C1, $09, $22, $18, $30,
-    $01, $34, $04, $EC, $40, $58, $49, $ED, $40, $58, $49, $58, $49, $E3, $40, $EB, $E0, $89,
-    $00, $ED, $40, $20, $DE, $EC, $40, $39, $34, $20, $31, $8D, $00, $3F, $6F, $42, $6F, $43,
-    $10, $A3, $A4, $25, $06, $A3, $A4, $6C, $43, $20, $F5, $6D, $43, $26, $10, $6D, $42, $26,
-    $0C, $34, $06, $EC, $A4, $10, $83, $00, $01, $35, $06, $26, $0C, $34, $02, $A6, $43, $8B,
-    $30, $A7, $80, $A7, $42, $35, $02, $31, $22, $34, $06, $EC, $3E, $10, $83, $00, $01, $35,
-    $06, $26, $C5, $35, $A0, $27, $10, $03, $E8, $00, $64, $00, $0A, $00, $01, $34, $30, $10,
-    $8E, $00, $78, $86, $01, $10, $3F, $8C, $35, $B0, $34, $30, $4F, $1F, $02, $86, $01, $10,
-    $3F, $8A, $35, $B0, $7F, $E2, $12, $87, $CD, $01, $82, $00, $0D, $11, $81, $AB, $00, $5E,
-    $01, $0B, $6C, $61, $6E, $63, $65, $75, $F2, $01, $62, $6F, $6E, $6A, $6F, $75, $72, $0D,
-    $4C, $61, $6E, $63, $65, $75, $72, $20, $3A, $20, $70, $72, $6F, $63, $65, $73, $73, $75,
-    $73, $20, $66, $69, $6C, $73, $20, $6E, $75, $6D, $65, $72, $6F, $20, $4C, $61, $6E, $63,
-    $65, $75, $72, $20, $3A, $20, $6C, $65, $20, $66, $69, $6C, $73, $20, $61, $20, $66, $69,
-    $6E, $69, $2C, $20, $73, $74, $61, $74, $75, $74, $20, $A6, $84, $81, $20, $26, $04, $30,
-    $01, $20, $F6, $81, $0D, $26, $04, $30, $8D, $FF, $A5, $34, $10, $A6, $80, $81, $20, $27,
-    $06, $81, $0D, $26, $F6, $30, $1F, $AF, $44, $10, $8E, $00, $00, $A6, $80, $31, $21, $81,
-    $0D, $26, $F8, $35, $10, $34, $40, $EE, $44, $86, $11, $5F, $10, $3F, $03, $35, $40, $25,
-    $3C, $A7, $46, $30, $47, $31, $8D, $FF, $79, $C6, $20, $8D, $33, $4F, $E6, $46, $17, $00,
-    $69, $86, $0D, $A7, $84, $30, $47, $17, $00, $AF, $10, $3F, $04, $25, $1C, $34, $04, $30,
-    $47, $31, $8D, $FF, $79, $C6, $21, $8D, $13, $35, $04, $4F, $17, $00, $49, $86, $0D, $A7,
-    $84, $30, $47, $17, $00, $8F, $5F, $10, $3F, $06, $A6, $A0, $A7, $80, $5A, $26, $F9, $39,
+    $74, $6F, $75, $72, $6E, $65, $20, $65, $6E, $20, $50, $61, $73, $63, $61, $6C, $0D, $73,
+    $75, $72, $20, $6C, $65, $20, $36, $38, $42, $30, $39, $45, $20, $65, $6D, $75, $6C, $65,
+    $2E, $0D, $30, $8D, $FF, $C7, $17, $00, $8E, $30, $8D, $FF, $E0, $17, $00, $87, $5F, $10,
+    $3F, $06, $A6, $84, $81, $20, $26, $04, $30, $01, $20, $F6, $CC, $00, $00, $ED, $40, $E6,
+    $84, $C0, $30, $25, $1C, $C1, $09, $22, $18, $30, $01, $34, $04, $EC, $40, $58, $49, $ED,
+    $40, $58, $49, $58, $49, $E3, $40, $EB, $E0, $89, $00, $ED, $40, $20, $DE, $EC, $40, $39,
+    $34, $20, $31, $8D, $00, $3F, $6F, $42, $6F, $43, $10, $A3, $A4, $25, $06, $A3, $A4, $6C,
+    $43, $20, $F5, $6D, $43, $26, $10, $6D, $42, $26, $0C, $34, $06, $EC, $A4, $10, $83, $00,
+    $01, $35, $06, $26, $0C, $34, $02, $A6, $43, $8B, $30, $A7, $80, $A7, $42, $35, $02, $31,
+    $22, $34, $06, $EC, $3E, $10, $83, $00, $01, $35, $06, $26, $C5, $35, $A0, $27, $10, $03,
+    $E8, $00, $64, $00, $0A, $00, $01, $34, $30, $10, $8E, $00, $78, $86, $01, $10, $3F, $8C,
+    $35, $B0, $34, $30, $4F, $1F, $02, $86, $01, $10, $3F, $8A, $35, $B0, $B5, $E2, $96, $87,
+    $CD, $00, $E8, $00, $0D, $11, $81, $C0, $00, $14, $00, $DA, $63, $6F, $6D, $70, $74, $E5,
+    $01, $17, $00, $32, $10, $83, $00, $00, $26, $03, $CC, $00, $0A, $ED, $44, $CC, $00, $01,
+    $ED, $46, $30, $48, $EC, $46, $17, $00, $4F, $86, $0D, $A7, $84, $30, $48, $17, $00, $95,
+    $25, $0D, $EC, $46, $C3, $00, $01, $ED, $46, $10, $A3, $44, $23, $E2, $5F, $10, $3F, $06,
     $A6, $84, $81, $20, $26, $04, $30, $01, $20, $F6, $CC, $00, $00, $ED, $40, $E6, $84, $C0,
     $30, $25, $1C, $C1, $09, $22, $18, $30, $01, $34, $04, $EC, $40, $58, $49, $ED, $40, $58,
     $49, $58, $49, $E3, $40, $EB, $E0, $89, $00, $ED, $40, $20, $DE, $EC, $40, $39, $34, $20,
@@ -6269,18 +6276,112 @@ Const
     $06, $26, $0C, $34, $02, $A6, $43, $8B, $30, $A7, $80, $A7, $42, $35, $02, $31, $22, $34,
     $06, $EC, $3E, $10, $83, $00, $01, $35, $06, $26, $C5, $35, $A0, $27, $10, $03, $E8, $00,
     $64, $00, $0A, $00, $01, $34, $30, $10, $8E, $00, $78, $86, $01, $10, $3F, $8C, $35, $B0,
-    $34, $30, $4F, $1F, $02, $86, $01, $10, $3F, $8A, $35, $B0, $82, $D3, $E3);
+    $34, $30, $4F, $1F, $02, $86, $01, $10, $3F, $8A, $35, $B0, $CA, $5D, $D4, $87, $CD, $01,
+    $4C, $00, $0D, $11, $81, $65, $00, $50, $00, $F6, $74, $61, $62, $6C, $E5, $01, $54, $61,
+    $62, $6C, $65, $20, $64, $65, $20, $6D, $75, $6C, $74, $69, $70, $6C, $69, $63, $61, $74,
+    $69, $6F, $6E, $0D, $55, $74, $69, $6C, $69, $73, $61, $74, $69, $6F, $6E, $20, $3A, $20,
+    $74, $61, $62, $6C, $65, $20, $6E, $6F, $6D, $62, $72, $65, $20, $28, $31, $20, $61, $20,
+    $32, $35, $35, $29, $0D, $17, $00, $5A, $4D, $26, $4C, $5D, $27, $49, $E7, $44, $30, $8D,
+    $FF, $B4, $17, $00, $CE, $86, $01, $A7, $45, $30, $46, $4F, $E6, $44, $17, $00, $73, $CC,
+    $20, $78, $ED, $81, $86, $20, $A7, $80, $4F, $E6, $45, $17, $00, $64, $CC, $20, $3D, $ED,
+    $81, $86, $20, $A7, $80, $A6, $44, $E6, $45, $3D, $17, $00, $53, $86, $0D, $A7, $84, $30,
+    $46, $17, $00, $99, $6C, $45, $A6, $45, $81, $0C, $23, $C7, $5F, $20, $08, $30, $8D, $FF,
+    $85, $17, $00, $87, $5F, $10, $3F, $06, $A6, $84, $81, $20, $26, $04, $30, $01, $20, $F6,
+    $CC, $00, $00, $ED, $40, $E6, $84, $C0, $30, $25, $1C, $C1, $09, $22, $18, $30, $01, $34,
+    $04, $EC, $40, $58, $49, $ED, $40, $58, $49, $58, $49, $E3, $40, $EB, $E0, $89, $00, $ED,
+    $40, $20, $DE, $EC, $40, $39, $34, $20, $31, $8D, $00, $3F, $6F, $42, $6F, $43, $10, $A3,
+    $A4, $25, $06, $A3, $A4, $6C, $43, $20, $F5, $6D, $43, $26, $10, $6D, $42, $26, $0C, $34,
+    $06, $EC, $A4, $10, $83, $00, $01, $35, $06, $26, $0C, $34, $02, $A6, $43, $8B, $30, $A7,
+    $80, $A7, $42, $35, $02, $31, $22, $34, $06, $EC, $3E, $10, $83, $00, $01, $35, $06, $26,
+    $C5, $35, $A0, $27, $10, $03, $E8, $00, $64, $00, $0A, $00, $01, $34, $30, $10, $8E, $00,
+    $78, $86, $01, $10, $3F, $8C, $35, $B0, $34, $30, $4F, $1F, $02, $86, $01, $10, $3F, $8A,
+    $35, $B0, $EA, $CB, $4F, $87, $CD, $01, $38, $00, $0D, $11, $81, $11, $00, $2B, $00, $FA,
+    $68, $65, $75, $72, $E5, $01, $49, $6C, $20, $65, $73, $74, $20, $2C, $20, $6E, $6F, $75,
+    $73, $20, $73, $6F, $6D, $6D, $65, $73, $20, $6C, $65, $20, $30, $44, $10, $3F, $15, $25,
+    $4E, $30, $4A, $31, $8D, $FF, $DB, $C6, $07, $8D, $47, $A6, $47, $8D, $4B, $86, $3A, $A7,
+    $80, $A6, $48, $8D, $43, $86, $3A, $A7, $80, $A6, $49, $8D, $3B, $31, $8D, $FF, $C6, $C6,
+    $11, $8D, $2B, $A6, $46, $8D, $2F, $86, $2F, $A7, $80, $A6, $45, $8D, $27, $86, $2F, $A7,
+    $80, $CC, $07, $6C, $EB, $44, $89, $00, $17, $00, $5B, $86, $2E, $A7, $80, $86, $0D, $A7,
+    $84, $30, $4A, $17, $00, $9D, $5F, $10, $3F, $06, $A6, $A0, $A7, $80, $5A, $26, $F9, $39,
+    $C6, $2F, $5C, $80, $0A, $24, $FB, $8B, $3A, $E7, $80, $A7, $80, $39, $A6, $84, $81, $20,
+    $26, $04, $30, $01, $20, $F6, $CC, $00, $00, $ED, $40, $E6, $84, $C0, $30, $25, $1C, $C1,
+    $09, $22, $18, $30, $01, $34, $04, $EC, $40, $58, $49, $ED, $40, $58, $49, $58, $49, $E3,
+    $40, $EB, $E0, $89, $00, $ED, $40, $20, $DE, $EC, $40, $39, $34, $20, $31, $8D, $00, $3F,
+    $6F, $42, $6F, $43, $10, $A3, $A4, $25, $06, $A3, $A4, $6C, $43, $20, $F5, $6D, $43, $26,
+    $10, $6D, $42, $26, $0C, $34, $06, $EC, $A4, $10, $83, $00, $01, $35, $06, $26, $0C, $34,
+    $02, $A6, $43, $8B, $30, $A7, $80, $A7, $42, $35, $02, $31, $22, $34, $06, $EC, $3E, $10,
+    $83, $00, $01, $35, $06, $26, $C5, $35, $A0, $27, $10, $03, $E8, $00, $64, $00, $0A, $00,
+    $01, $34, $30, $10, $8E, $00, $78, $86, $01, $10, $3F, $8C, $35, $B0, $34, $30, $4F, $1F,
+    $02, $86, $01, $10, $3F, $8A, $35, $B0, $21, $76, $ED, $87, $CD, $01, $A5, $00, $0D, $11,
+    $81, $8C, $00, $78, $01, $26, $64, $65, $76, $69, $6E, $E5, $01, $4A, $27, $61, $69, $20,
+    $63, $68, $6F, $69, $73, $69, $20, $75, $6E, $20, $6E, $6F, $6D, $62, $72, $65, $20, $64,
+    $65, $20, $31, $20, $61, $20, $31, $30, $30, $2E, $0D, $56, $6F, $74, $72, $65, $20, $65,
+    $73, $73, $61, $69, $20, $3F, $20, $43, $27, $65, $73, $74, $20, $6D, $6F, $69, $6E, $73,
+    $2E, $0D, $43, $27, $65, $73, $74, $20, $70, $6C, $75, $73, $2E, $0D, $42, $72, $61, $76,
+    $6F, $20, $21, $20, $54, $72, $6F, $75, $76, $65, $20, $65, $6E, $20, $20, $65, $73, $73,
+    $61, $69, $73, $2E, $0D, $30, $48, $10, $3F, $15, $A6, $4D, $C6, $07, $3D, $EB, $4C, $89,
+    $00, $10, $83, $00, $64, $25, $05, $83, $00, $64, $20, $F5, $C3, $00, $01, $ED, $44, $CC,
+    $00, $00, $ED, $46, $30, $8D, $FF, $75, $17, $00, $E7, $30, $8D, $FF, $90, $C6, $0E, $17,
+    $00, $EB, $30, $4E, $10, $8E, $00, $4F, $4F, $10, $3F, $8B, $25, $4B, $EC, $46, $C3, $00,
+    $01, $ED, $46, $30, $4E, $17, $00, $43, $10, $A3, $44, $27, $14, $25, $09, $30, $8D, $FF,
+    $76, $17, $00, $B8, $20, $CF, $30, $8D, $FF, $7A, $17, $00, $AF, $20, $C6, $30, $4E, $31,
+    $8D, $FF, $7B, $C6, $12, $A6, $A0, $A7, $80, $5A, $26, $F9, $EC, $46, $17, $00, $4A, $31,
+    $8D, $FF, $7B, $C6, $09, $A6, $A0, $A7, $80, $5A, $26, $F9, $30, $4E, $17, $00, $87, $5F,
+    $10, $3F, $06, $A6, $84, $81, $20, $26, $04, $30, $01, $20, $F6, $CC, $00, $00, $ED, $40,
+    $E6, $84, $C0, $30, $25, $1C, $C1, $09, $22, $18, $30, $01, $34, $04, $EC, $40, $58, $49,
+    $ED, $40, $58, $49, $58, $49, $E3, $40, $EB, $E0, $89, $00, $ED, $40, $20, $DE, $EC, $40,
+    $39, $34, $20, $31, $8D, $00, $3F, $6F, $42, $6F, $43, $10, $A3, $A4, $25, $06, $A3, $A4,
+    $6C, $43, $20, $F5, $6D, $43, $26, $10, $6D, $42, $26, $0C, $34, $06, $EC, $A4, $10, $83,
+    $00, $01, $35, $06, $26, $0C, $34, $02, $A6, $43, $8B, $30, $A7, $80, $A7, $42, $35, $02,
+    $31, $22, $34, $06, $EC, $3E, $10, $83, $00, $01, $35, $06, $26, $C5, $35, $A0, $27, $10,
+    $03, $E8, $00, $64, $00, $0A, $00, $01, $34, $30, $10, $8E, $00, $78, $86, $01, $10, $3F,
+    $8C, $35, $B0, $34, $30, $4F, $1F, $02, $86, $01, $10, $3F, $8A, $35, $B0, $2F, $4C, $60,
+    $87, $CD, $00, $E9, $00, $0D, $11, $81, $C1, $00, $13, $01, $CC, $6D, $61, $6A, $75, $F3,
+    $01, $30, $44, $10, $8E, $01, $00, $4F, $10, $3F, $8B, $25, $23, $34, $20, $A6, $84, $81,
+    $61, $25, $08, $81, $7A, $22, $04, $80, $20, $A7, $84, $30, $01, $31, $3F, $26, $EC, $35,
+    $20, $30, $44, $86, $01, $10, $3F, $8C, $24, $D3, $20, $05, $C1, $D3, $26, $01, $5F, $10,
+    $3F, $06, $A6, $84, $81, $20, $26, $04, $30, $01, $20, $F6, $CC, $00, $00, $ED, $40, $E6,
+    $84, $C0, $30, $25, $1C, $C1, $09, $22, $18, $30, $01, $34, $04, $EC, $40, $58, $49, $ED,
+    $40, $58, $49, $58, $49, $E3, $40, $EB, $E0, $89, $00, $ED, $40, $20, $DE, $EC, $40, $39,
+    $34, $20, $31, $8D, $00, $3F, $6F, $42, $6F, $43, $10, $A3, $A4, $25, $06, $A3, $A4, $6C,
+    $43, $20, $F5, $6D, $43, $26, $10, $6D, $42, $26, $0C, $34, $06, $EC, $A4, $10, $83, $00,
+    $01, $35, $06, $26, $0C, $34, $02, $A6, $43, $8B, $30, $A7, $80, $A7, $42, $35, $02, $31,
+    $22, $34, $06, $EC, $3E, $10, $83, $00, $01, $35, $06, $26, $C5, $35, $A0, $27, $10, $03,
+    $E8, $00, $64, $00, $0A, $00, $01, $34, $30, $10, $8E, $00, $78, $86, $01, $10, $3F, $8C,
+    $35, $B0, $34, $30, $4F, $1F, $02, $86, $01, $10, $3F, $8A, $35, $B0, $7F, $E2, $12, $87,
+    $CD, $01, $82, $00, $0D, $11, $81, $AB, $00, $5E, $01, $0B, $6C, $61, $6E, $63, $65, $75,
+    $F2, $01, $62, $6F, $6E, $6A, $6F, $75, $72, $0D, $4C, $61, $6E, $63, $65, $75, $72, $20,
+    $3A, $20, $70, $72, $6F, $63, $65, $73, $73, $75, $73, $20, $66, $69, $6C, $73, $20, $6E,
+    $75, $6D, $65, $72, $6F, $20, $4C, $61, $6E, $63, $65, $75, $72, $20, $3A, $20, $6C, $65,
+    $20, $66, $69, $6C, $73, $20, $61, $20, $66, $69, $6E, $69, $2C, $20, $73, $74, $61, $74,
+    $75, $74, $20, $A6, $84, $81, $20, $26, $04, $30, $01, $20, $F6, $81, $0D, $26, $04, $30,
+    $8D, $FF, $A5, $34, $10, $A6, $80, $81, $20, $27, $06, $81, $0D, $26, $F6, $30, $1F, $AF,
+    $44, $10, $8E, $00, $00, $A6, $80, $31, $21, $81, $0D, $26, $F8, $35, $10, $34, $40, $EE,
+    $44, $86, $11, $5F, $10, $3F, $03, $35, $40, $25, $3C, $A7, $46, $30, $47, $31, $8D, $FF,
+    $79, $C6, $20, $8D, $33, $4F, $E6, $46, $17, $00, $69, $86, $0D, $A7, $84, $30, $47, $17,
+    $00, $AF, $10, $3F, $04, $25, $1C, $34, $04, $30, $47, $31, $8D, $FF, $79, $C6, $21, $8D,
+    $13, $35, $04, $4F, $17, $00, $49, $86, $0D, $A7, $84, $30, $47, $17, $00, $8F, $5F, $10,
+    $3F, $06, $A6, $A0, $A7, $80, $5A, $26, $F9, $39, $A6, $84, $81, $20, $26, $04, $30, $01,
+    $20, $F6, $CC, $00, $00, $ED, $40, $E6, $84, $C0, $30, $25, $1C, $C1, $09, $22, $18, $30,
+    $01, $34, $04, $EC, $40, $58, $49, $ED, $40, $58, $49, $58, $49, $E3, $40, $EB, $E0, $89,
+    $00, $ED, $40, $20, $DE, $EC, $40, $39, $34, $20, $31, $8D, $00, $3F, $6F, $42, $6F, $43,
+    $10, $A3, $A4, $25, $06, $A3, $A4, $6C, $43, $20, $F5, $6D, $43, $26, $10, $6D, $42, $26,
+    $0C, $34, $06, $EC, $A4, $10, $83, $00, $01, $35, $06, $26, $0C, $34, $02, $A6, $43, $8B,
+    $30, $A7, $80, $A7, $42, $35, $02, $31, $22, $34, $06, $EC, $3E, $10, $83, $00, $01, $35,
+    $06, $26, $C5, $35, $A0, $27, $10, $03, $E8, $00, $64, $00, $0A, $00, $01, $34, $30, $10,
+    $8E, $00, $78, $86, $01, $10, $3F, $8C, $35, $B0, $34, $30, $4F, $1F, $02, $86, $01, $10,
+    $3F, $8A, $35, $B0, $82, $D3, $E3);
 
 Function SmpInfo(I : LongInt; Var Ofs, Len : LongInt) : String;
 Begin
   Case I Of
-    1 : Begin Ofs := 0; Len := 259; SmpInfo := 'bonjour'; End;
-    2 : Begin Ofs := 259; Len := 232; SmpInfo := 'compte'; End;
-    3 : Begin Ofs := 491; Len := 332; SmpInfo := 'table'; End;
-    4 : Begin Ofs := 823; Len := 312; SmpInfo := 'heure'; End;
-    5 : Begin Ofs := 1135; Len := 421; SmpInfo := 'devine'; End;
-    6 : Begin Ofs := 1556; Len := 233; SmpInfo := 'majus'; End;
-    7 : Begin Ofs := 1789; Len := 386; SmpInfo := 'lanceur'; End;
+    1 : Begin Ofs := 0; Len := 251; SmpInfo := 'bonjour'; End;
+    2 : Begin Ofs := 251; Len := 232; SmpInfo := 'compte'; End;
+    3 : Begin Ofs := 483; Len := 332; SmpInfo := 'table'; End;
+    4 : Begin Ofs := 815; Len := 312; SmpInfo := 'heure'; End;
+    5 : Begin Ofs := 1127; Len := 421; SmpInfo := 'devine'; End;
+    6 : Begin Ofs := 1548; Len := 233; SmpInfo := 'majus'; End;
+    7 : Begin Ofs := 1781; Len := 386; SmpInfo := 'lanceur'; End;
   Else
     Begin Ofs := 0; Len := 0; SmpInfo := ''; End;
   End;
@@ -6334,9 +6435,9 @@ Begin
   TL('name     fcs   /bonjour/');
   TL('         fcb   edition');
   TL('');
-  TL('msg1     fcc   /Bonjour ! OS-9 Level I tourne/');
+  TL('msg1     fcc   /Bonjour ! OS-9 tourne en Pascal/');
   TL('         fcb   C$CR');
-  TL('msg2     fcc   /sur le 68B09E emule en Pascal./');
+  TL('msg2     fcc   /sur le 68B09E emule./');
   TL('         fcb   C$CR');
   TL('');
   TL('start    leax  msg1,pcr');
@@ -7514,9 +7615,76 @@ Begin
   TL('* startup - lu par le shell au d'#130'marrage d''OS-9');
   TL('printerr');
   TL('echo');
-  TL('echo Bienvenue dans OS-9 Level I.');
-  TL('echo Tapez help pour l''aide et');
-  TL('echo dir CMDS : programmes 6809.');
+  If Level2 Then
+  Begin
+    TL('echo Bienvenue dans OS-9 Level II (CoCo 3).');
+    TL('echo Tapez help pour l''aide, gshell pour Multi-Vue.');
+  End
+  Else
+  Begin
+    TL('echo Bienvenue dans OS-9 Level I.');
+    TL('echo Tapez help pour l''aide et');
+    TL('echo dir CMDS : programmes 6809.');
+  End;
+End;
+
+{ Level II : petit module 6809 pour un utilitaire integre au shell (il
+  est liste dans /D0/CMDS comme sur une disquette d'OS-9 et Multi-Vue
+  l'affiche ; tape sans chemin, c'est l'utilitaire en Pascal qui
+  s'execute ; lance par son chemin complet, le module affiche Msg) :
+    leax msg,pcr ; ldy #long ; lda #1 ; os9 I$WritLn ; clrb ; os9 F$Exit }
+Function MakeStub(N, Msg : String) : LongInt;
+Var Sz, K, P, Crc, Ex, Mo, Ml : LongInt;
+Begin
+  Ml := Length(Msg) + 1;
+  Ex := 14 + Length(N);
+  Mo := Ex + 17;
+  Sz := Mo + Ml + 3;
+  FillChar(IoBuf, Sz, 0);
+  IoBuf[0] := $87; IoBuf[1] := $CD;
+  IoBuf[2] := Sz Shr 8; IoBuf[3] := Sz And 255;
+  IoBuf[4] := 0; IoBuf[5] := 13;
+  IoBuf[6] := $11; IoBuf[7] := $81;
+  P := 0;
+  For K := 0 To 7 Do P := P Xor IoBuf[K];
+  IoBuf[8] := P Xor $FF;
+  IoBuf[9] := Ex Shr 8; IoBuf[10] := Ex And 255;
+  IoBuf[11] := 0; IoBuf[12] := $80;
+  For K := 1 To Length(N) Do IoBuf[12 + K] := Ord(N[K]);
+  IoBuf[12 + Length(N)] := IoBuf[12 + Length(N)] Or $80;
+  IoBuf[13 + Length(N)] := 1;
+  K := Ex;
+  P := Mo - (Ex + 4);                                 { leax msg,pcr }
+  IoBuf[K] := $30; IoBuf[K + 1] := $8D; IoBuf[K + 2] := (P Shr 8) And 255; IoBuf[K + 3] := P And 255;
+  IoBuf[K + 4] := $10; IoBuf[K + 5] := $8E; IoBuf[K + 6] := Ml Shr 8; IoBuf[K + 7] := Ml And 255;
+  IoBuf[K + 8] := $86; IoBuf[K + 9] := 1;
+  IoBuf[K + 10] := $10; IoBuf[K + 11] := $3F; IoBuf[K + 12] := $8C;
+  IoBuf[K + 13] := $5F;
+  IoBuf[K + 14] := $10; IoBuf[K + 15] := $3F; IoBuf[K + 16] := $06;
+  For K := 1 To Length(Msg) Do IoBuf[Mo + K - 1] := Ord(Msg[K]);
+  IoBuf[Mo + Length(Msg)] := 13;
+  Crc := $FFFFFF;
+  For K := 0 To Sz - 4 Do Crc := CrcStep(Crc, IoBuf[K]);
+  Crc := Crc Xor $FFFFFF;
+  IoBuf[Sz - 3] := Crc Shr 16; IoBuf[Sz - 2] := (Crc Shr 8) And 255; IoBuf[Sz - 1] := Crc And 255;
+  MakeStub := Sz;
+End;
+
+{ utilitaires integres au shell, listes dans /D0/CMDS en Level II }
+Function StubName(I : LongInt) : String;
+Begin
+  Case I Of
+    1 : StubName := 'attr'; 2 : StubName := 'build'; 3 : StubName := 'cmp'; 4 : StubName := 'control';
+    5 : StubName := 'copy'; 6 : StubName := 'date'; 7 : StubName := 'del'; 8 : StubName := 'deldir';
+    9 : StubName := 'dir'; 10 : StubName := 'display'; 11 : StubName := 'dump'; 12 : StubName := 'echo';
+    13 : StubName := 'free'; 14 : StubName := 'gshell'; 15 : StubName := 'ident'; 16 : StubName := 'link';
+    17 : StubName := 'list'; 18 : StubName := 'load'; 19 : StubName := 'makdir'; 20 : StubName := 'mdir';
+    21 : StubName := 'merge'; 22 : StubName := 'printerr'; 23 : StubName := 'procs'; 24 : StubName := 'pwd';
+    25 : StubName := 'pxd'; 26 : StubName := 'rename'; 27 : StubName := 'setime'; 28 : StubName := 'sleep';
+    29 : StubName := 'tmode'; 30 : StubName := 'unlink';
+  Else
+    StubName := '';
+  End;
 End;
 
 Procedure TxtLisez;
@@ -7559,11 +7727,159 @@ Begin
     If ErrText(E) <> '' Then TL(Chr(48 + E Div 100) + Chr(48 + (E Div 10) Mod 10) + Chr(48 + E Mod 10) + ' - ' + ErrText(E));
 End;
 
+{ icones de Multi-Vue, 32 x 24 points, une rangee par chaine :
+  '.' transparent, k noir, w blanc, b bleu, g gris clair, G gris,
+  D gris fonce, r rouge, y jaune, o ocre, p jaune pale (voir IcoCode) }
+Function IconRow(I, R : LongInt) : String;
+Begin
+  IconRow := '';
+  Case I * 100 + R Of
+    100 : IconRow := '................................';
+    101 : IconRow := '................................';
+    102 : IconRow := '................................';
+    103 : IconRow := '..kkkkkkkkkkk...................';
+    104 : IconRow := '..kpppppppppk...................';
+    105 : IconRow := '..kyyyyyyyyyk...................';
+    106 : IconRow := '.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.';
+    107 : IconRow := '.kppppppppppppppppppppppppppppk.';
+    108 : IconRow := '.kyyyyyyyyyyyyyyyyyyyyyyyyyyyyk.';
+    109 : IconRow := '.kyyyyyyyyyyyyyyyyyyyyyyyyyyyyk.';
+    110 : IconRow := '.kyyyyyyyyyyyyyyyyyyyyyyyyyyyyk.';
+    111 : IconRow := '.kyyyyyyyyyyyyyyyyyyyyyyyyyyyyk.';
+    112 : IconRow := '.kyyyyyyyyyyyyyyyyyyyyyyyyyyyyk.';
+    113 : IconRow := '.kyyyyyyyyyyyyyyyyyyyyyyyyyyyyk.';
+    114 : IconRow := '.kyyyyyyyyyyyyyyyyyyyyyyyyyyyyk.';
+    115 : IconRow := '.kyyyyyyyyyyyyyyyyyyyyyyyyyyyyk.';
+    116 : IconRow := '.kyyyyyyyyyyyyyyyyyyyyyyyyyyyyk.';
+    117 : IconRow := '.kyyyyyyyyyyyyyyyyyyyyyyyyyyyyk.';
+    118 : IconRow := '.kyyyyyyyyyyyyyyyyyyyyyyyyyyyyk.';
+    119 : IconRow := '.kooooooooooooooooooooooooooook.';
+    120 : IconRow := '.kooooooooooooooooooooooooooook.';
+    121 : IconRow := '.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.';
+    122 : IconRow := '................................';
+    123 : IconRow := '................................';
+    200 : IconRow := '................................';
+    201 : IconRow := '...kkkkkkkkkkkkkkkkkkkkkkkkkk...';
+    202 : IconRow := '...kbbbbbbbbbbbbbbbbbbbbbbbbkD..';
+    203 : IconRow := '...kbwwwbbbbbbbbbbbbbbbbbbbbkD..';
+    204 : IconRow := '...kbwwwbbbbbbbbbbbbbbbbbbbbkD..';
+    205 : IconRow := '...kbbbbbbbbbbbbbbbbbbbbbbbbkD..';
+    206 : IconRow := '...kkkkkkkkkkkkkkkkkkkkkkkkkkD..';
+    207 : IconRow := '...kwwwwwwwwwwwwwwwwwwwwwwwwkD..';
+    208 : IconRow := '...kwwkkkkkkkkkkkkkkkwwwwwwwkD..';
+    209 : IconRow := '...kwwwwwwwwwwwwwwwwwwwwwwwwkD..';
+    210 : IconRow := '...kwwwwwwwwwwwwwwwwwwwwwwwwkD..';
+    211 : IconRow := '...kwwwwkkkkkkkkkkkkkkkkkwwwkD..';
+    212 : IconRow := '...kwwwwwwwwwwwwwwwwwwwwwwwwkD..';
+    213 : IconRow := '...kwwwwwwwwwwwwwwwwwwwwwwwwkD..';
+    214 : IconRow := '...kwwwwkkkkkkkkkkkwwwwwwwwwkD..';
+    215 : IconRow := '...kwwwwwwwwwwwwwwwwwwkkkkwwkD..';
+    216 : IconRow := '...kwwwwwwwwwwwwwwwwwwkrrkwwkD..';
+    217 : IconRow := '...kwwkkkkkkkkkkkkkkkkkrrkwwkD..';
+    218 : IconRow := '...kwwwwwwwwwwwwwwwwwwkkkkwwkD..';
+    219 : IconRow := '...kwwwwwwwwwwwwwwwwwwwwwwwwkD..';
+    220 : IconRow := '...kwwwwkkkkkkkkkwwwwwwwwwwwkD..';
+    221 : IconRow := '...kkkkkkkkkkkkkkkkkkkkkkkkkkD..';
+    222 : IconRow := '.....DDDDDDDDDDDDDDDDDDDDDDD.D..';
+    223 : IconRow := '................................';
+    300 : IconRow := '................................';
+    301 : IconRow := '.......kkkkkkkkkkkkk............';
+    302 : IconRow := '.......kwwwwwwwwwwwkk...........';
+    303 : IconRow := '.......kwwwwwwwwwwwkgk..........';
+    304 : IconRow := '.......kwwwwwwwwwwwkggk.........';
+    305 : IconRow := '.......kwwwwwwwwwwwkgggk........';
+    306 : IconRow := '.......kwwwwwwwwwwwkggggk.......';
+    307 : IconRow := '.......kwwwwwwwwwwwwwwwwk.......';
+    308 : IconRow := '.......kwwwwwwwwwwwwwwwwk.......';
+    309 : IconRow := '.......kwbbbbbbbbbbbbbwwk.......';
+    310 : IconRow := '.......kwwwwwwwwwwwwwwwwk.......';
+    311 : IconRow := '.......kwbbbbbbbbbbwwwwwk.......';
+    312 : IconRow := '.......kwwwwwwwwwwwwwwwwk.......';
+    313 : IconRow := '.......kwbbbbbbbbbbbbbwwk.......';
+    314 : IconRow := '.......kwwwwwwwwwwwwwwwwk.......';
+    315 : IconRow := '.......kwbbbbbbbbbbwwwwwk.......';
+    316 : IconRow := '.......kwwwwwwwwwwwwwwwwk.......';
+    317 : IconRow := '.......kwbbbbbbbbbbbbbwwk.......';
+    318 : IconRow := '.......kwwwwwwwwwwwwwwwwk.......';
+    319 : IconRow := '.......kwbbbbbbbbbbwwwwwk.......';
+    320 : IconRow := '.......kwwwwwwwwwwwwwwwwk.......';
+    321 : IconRow := '.......kwwwwwwwwwwwwwwwwk.......';
+    322 : IconRow := '.......kkkkkkkkkkkkkkkkkk.......';
+    323 : IconRow := '................................';
+    400 : IconRow := '................................';
+    401 : IconRow := '................................';
+    402 : IconRow := '................................';
+    403 : IconRow := '................................';
+    404 : IconRow := '................................';
+    405 : IconRow := '.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.';
+    406 : IconRow := '.kwwwwwwwwwwwwwwwwwwwwwwwwwwwwk.';
+    407 : IconRow := '.kggggggggggggggggggggggggggggk.';
+    408 : IconRow := '.kggggggggggggggggggggggggggggk.';
+    409 : IconRow := '.kggggggggggggggggggggggggggggk.';
+    410 : IconRow := '.kggkkkkkkkkkkkkkkkkkkkkkgggggk.';
+    411 : IconRow := '.kggkDDDDDDDDDDDDDDDDDDDkgggggk.';
+    412 : IconRow := '.kggkkkkkkkkkkkkkkkkkkkkkgggggk.';
+    413 : IconRow := '.kgggggggggggkkkkgggggggggggggk.';
+    414 : IconRow := '.kgggggggggggkGGkgggggggggggggk.';
+    415 : IconRow := '.kgggggggggggkGGkgggggggggrrrgk.';
+    416 : IconRow := '.kgggggggggggkkkkgggggggggrrrgk.';
+    417 : IconRow := '.kggggggggggggggggggggggggggggk.';
+    418 : IconRow := '.kggggggggggggggggggggggggggggk.';
+    419 : IconRow := '.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.';
+    420 : IconRow := '..DDDDDDDDDDDDDDDDDDDDDDDDDDDD..';
+    421 : IconRow := '...DDDDDDDDDDDDDDDDDDDDDDDDDD...';
+    422 : IconRow := '................................';
+    423 : IconRow := '................................';
+  End;
+End;
+
+Function IcoCode(C : Char) : LongInt;
+Begin
+  Case C Of
+    'k' : IcoCode := 0; 'w' : IcoCode := 2; 'b' : IcoCode := 3; 'l' : IcoCode := 4;
+    'd' : IcoCode := 5; 'g' : IcoCode := 6; 'G' : IcoCode := 7; 'D' : IcoCode := 8;
+    'r' : IcoCode := 9; 'y' : IcoCode := 10; 'v' : IcoCode := 11; 'c' : IcoCode := 12;
+    'o' : IcoCode := 13; 'p' : IcoCode := 14; 'm' : IcoCode := 15;
+  Else
+    IcoCode := 255;
+  End;
+End;
+
+Function IconFile(I : LongInt) : String;
+Begin
+  Case I Of
+    1 : IconFile := 'icon.dir';
+    2 : IconFile := 'icon.exe';
+    3 : IconFile := 'icon.txt';
+    4 : IconFile := 'icon.drv';
+  Else
+    IconFile := '';
+  End;
+End;
+
+{ fichier d'icone de /D0/CMDS/ICONS : 'I' 'C' largeur hauteur, puis un
+  octet par point (couleur 0 a 15, 255 = transparent) ; rend sa taille }
+Function IconData(I, A : LongInt) : LongInt;
+Var R, X : LongInt; S : String;
+Begin
+  IconData := 0;
+  If IconFile(I) = '' Then Exit;
+  PokeB(A, Ord('I')); PokeB(A + 1, Ord('C')); PokeB(A + 2, 32); PokeB(A + 3, 24);
+  For R := 0 To 23 Do
+  Begin
+    S := IconRow(I, R);
+    For X := 0 To 31 Do
+      If X < Length(S) Then PokeB(A + 4 + R * 32 + X, IcoCode(S[X + 1])) Else PokeB(A + 4 + R * 32 + X, 255);
+  End;
+  IconData := 4 + 32 * 24;
+End;
+
 { cree le disque /D0 (image vide de 1440 secteurs et ses fichiers) }
 Procedure BuildD0(Path : String);
 Var Root, Cmds, Src, Sys, Defs, I, Ofs, Len, K : LongInt; N : String;
 Begin
-  If DrvFormat(0, 1440, 'OS2-Zero OS-9 Level I', Path) <> 0 Then Exit;
+  If Level2 Then N := 'OS2-Zero OS-9 Level II' Else N := 'OS2-Zero OS-9 Level I';
+  If DrvFormat(0, 1440, N, Path) <> 0 Then Exit;
   Root := Drv[0].RootFD;
   Cmds := DirCreate(0, Root, 'CMDS', $BF);
   Src := DirCreate(0, Root, 'SRC', $BF);
@@ -7593,6 +7909,24 @@ Begin
   MakeFile(0, Root, 'startup', LongInt(@TxBuf), TxLen, $0B);
   TxtLisez;
   MakeFile(0, Root, 'LisezMoi', LongInt(@TxBuf), TxLen, $0B);
+  If Level2 And (Cmds > 0) Then
+  Begin
+    For I := 1 To 30 Do
+    Begin
+      N := StubName(I);
+      Len := MakeStub(N, N + ' : utilitaire du shell d''OS2-Zero (tapez ' + N + ' sans chemin)');
+      MakeFile(0, Cmds, N, LongInt(@IoBuf), Len, $3F);
+    End;
+    { CMDS/ICONS : les icones de Multi-Vue (32 x 24, un octet par point,
+      couleurs 0 a 15 ; voir GuiIcon dans le frontal) }
+    K := DirCreate(0, Cmds, 'ICONS', $BF);
+    If K > 0 Then
+      For I := 1 To 4 Do
+      Begin
+        Len := IconData(I, LongInt(@IoBuf));
+        If Len > 0 Then MakeFile(0, K, IconFile(I), LongInt(@IoBuf), Len, $0B);
+      End;
+  End;
   DrvFlush(0);
 End;
 
@@ -7640,26 +7974,57 @@ Begin
   LeBuf := ''; LeLast := ''; LeDone := False; LeEof := False; LeOwner := 0; LeOpt := -1;
   ShState := SH_PROMPT; ShLine := ''; ShFgN := 0; PfN := 0; HistN := 0; HistPos := 0;
   ShPrompt := True; ShEcho := False; ShAbort := True; QuitReq := False; ShExQuit := False; PendCmd := '';
+  PendTyped := ''; GuiOn := False; GuiRun := False; GuiDone := False; GuiEnter := False; GuiCmd := '';
+  EnvLoaded := False;
   ClkOfs := 0; KQH := 0; KQT := 0; LastFlush := NowMs;
   SetDefOpt;
   { modules du systeme (en-tetes valides, code : clrb ; os9 F$Exit) }
-  ModSystem('OS9', $C1, $81);
-  ModSystem('OS9p2', $C1, $81);
-  ModSystem('Init', $C0, $81);
-  ModSystem('IOMan', $C1, $81);
-  ModSystem('RBF', $D1, $81);
-  ModSystem('SCF', $D1, $81);
-  ModSystem('PipeMan', $D1, $81);
-  ModSystem('CCDisk', $E1, $81);
-  ModSystem('D0', $F1, $81);
-  ModSystem('D1', $F1, $81);
-  ModSystem('CCIO', $E1, $81);
-  ModSystem('Term', $F1, $81);
-  ModSystem('Pipe', $F1, $81);
-  ModSystem('Nil', $F1, $81);
-  ModSystem('Clock', $C1, $81);
-  ModSystem('SysGo', $C1, $81);
-  ModSystem('Shell', $11, $81);
+  If Level2 Then
+  Begin
+    { Level II du CoCo 3 : fenetres (WindInt, GrfDrv), Multi-Vue }
+    ModSystem('OS9p1', $C1, $81);
+    ModSystem('OS9p2', $C1, $81);
+    ModSystem('Init', $C0, $81);
+    ModSystem('IOMan', $C1, $81);
+    ModSystem('RBF', $D1, $81);
+    ModSystem('SCF', $D1, $81);
+    ModSystem('PipeMan', $D1, $81);
+    ModSystem('CC3Disk', $E1, $81);
+    ModSystem('D0', $F1, $81);
+    ModSystem('D1', $F1, $81);
+    ModSystem('CC3IO', $E1, $81);
+    ModSystem('WindInt', $C1, $81);
+    ModSystem('GrfDrv', $C1, $81);
+    ModSystem('Term', $F1, $81);
+    ModSystem('W', $F1, $81);
+    ModSystem('W1', $F1, $81);
+    ModSystem('Pipe', $F1, $81);
+    ModSystem('Nil', $F1, $81);
+    ModSystem('Clock', $C1, $81);
+    ModSystem('SysGo', $C1, $81);
+    ModSystem('Shell', $11, $81);
+    ModSystem('GShell', $11, $81);
+  End
+  Else
+  Begin
+    ModSystem('OS9', $C1, $81);
+    ModSystem('OS9p2', $C1, $81);
+    ModSystem('Init', $C0, $81);
+    ModSystem('IOMan', $C1, $81);
+    ModSystem('RBF', $D1, $81);
+    ModSystem('SCF', $D1, $81);
+    ModSystem('PipeMan', $D1, $81);
+    ModSystem('CCDisk', $E1, $81);
+    ModSystem('D0', $F1, $81);
+    ModSystem('D1', $F1, $81);
+    ModSystem('CCIO', $E1, $81);
+    ModSystem('Term', $F1, $81);
+    ModSystem('Pipe', $F1, $81);
+    ModSystem('Nil', $F1, $81);
+    ModSystem('Clock', $C1, $81);
+    ModSystem('SysGo', $C1, $81);
+    ModSystem('Shell', $11, $81);
+  End;
   { processus de l'hote : SysGo (1) et Shell (2) }
   Pr[1].State := PS_HOST; Pr[1].Name := 'SysGo'; Pr[1].Prio := 128; Pr[1].ModIx := -1;
   Pr[2].State := PS_HOST; Pr[2].Name := 'Shell'; Pr[2].Parent := 1; Pr[2].Prio := 128; Pr[2].ModIx := -1;
@@ -7679,9 +8044,17 @@ Begin
   End;
   TermClear;
   CurOn := True;
-  TermLn('OS-9 Level I - OS2-Zero');
-  TermLn('68B09E, noyau et shell');
-  TermLn('r'#130'crits en Pascal');
+  If Level2 Then
+  Begin
+    TermLn('OS-9 Level II - OS2-Zero');
+    TermLn('68B09E, noyau, shell et Multi-Vue r'#130'crits en Pascal');
+  End
+  Else
+  Begin
+    TermLn('OS-9 Level I - OS2-Zero');
+    TermLn('68B09E, noyau et shell');
+    TermLn('r'#130'crits en Pascal');
+  End;
   { fichier donne sur la ligne de commande }
   If Arg <> '' Then
   Begin
@@ -7720,6 +8093,8 @@ Begin
   { startup }
   Fd := DirFind(0, Drv[0].RootFD, 'startup', Ep);
   If Fd > 0 Then Dummy := PfPush(0, Fd);
+  { Level II : environnement puis Multi-Vue, tapes d'office }
+  If Level2 And (PendCmd = '') Then PendTyped := 'control -e'#13'gshell';
 End;
 
 { un tour de l'emulateur : shell, processus du 6809 (Ms millisecondes au plus) }
@@ -7817,6 +8192,12 @@ Begin
       Inc(K);
     End;
     Os9Tick(30);
+    If GuiEnter Then
+    Begin
+      { gshell : pas d'interface graphique en mode /TEST }
+      GuiEnter := False;
+      TermLn('(gshell : Multi-Vue est graphique, absent en mode /TEST)');
+    End;
     If (K >= TKN) And (KeyCount = 0) And (ShState = SH_READ) And (ShLine = '') And (PfN = 0) And Not Os9Busy Then Inc(Idle)
     Else Idle := 0;
   Until (Idle > 20) Or QuitReq Or (NowMs - T0 > 30000) Or (NowMs - T0 < 0);
@@ -7833,6 +8214,7 @@ End;
 Const
   WM_SIZE = $0007; WM_COMMAND = $0020; WM_PAINT = $0023; WM_TIMER = $0024; WM_CLOSE = $0029; WM_QUIT = $002A;
   WM_CONTROL = $0030; WM_ERASEBACKGROUND = $004F; WM_BUTTON1DOWN = $0071; WM_CHAR = $007A;
+  WM_MOUSEMOVE = $0070; WM_BUTTON1DBLCLK = $0073;
   WS_VISIBLE = $80000000; WS_TABSTOP = $00020000;
   FCF_TITLEBAR = 1; FCF_SYSMENU = 2; FCF_MINBUTTON = $10; FCF_DLGBORDER = $100; FCF_TASKLIST = $800;
   HWND_DESKTOP = 1; HWND_TOP = 3;
@@ -7843,6 +8225,7 @@ Const
   KC_CHAR = 1; KC_VIRTUALKEY = 2; KC_CTRL = $10; KC_ALT = $20; KC_KEYUP = $40;
   VK_BREAK = $04; VK_BACKSPACE = $05; VK_TAB = $06; VK_NEWLINE = $08; VK_ESC = $0F;
   VK_LEFT = $15; VK_UP = $16; VK_RIGHT = $17; VK_DOWN = $18; VK_DELETE = $1B; VK_ENTER = $1E; VK_F4 = $23;
+  VK_PAGEUP = $11; VK_PAGEDOWN = $12;
   CLR_PALEGRAY = 15;
   WC_BUTTON = $FFFF0003; WC_STATIC = $FFFF0005; WC_ENTRYFIELD = $FFFF0006; WC_LISTBOX = $FFFF0007;
   BS_PUSHBUTTON = 0; BS_AUTOCHECKBOX = 2; BS_DEFAULT = $0400;
@@ -7853,7 +8236,7 @@ Const
   LN_SELECT = 1; LN_ENTER = 5;
   SV_CXSCREEN = 20; SV_CYSCREEN = 21;
   CM_MOUNT = 101; CM_UNMOUNT = 102; CM_RESET = 103; CM_QUIT = 104;
-  CM_COL32 = 201; CM_COL80 = 202; CM_GREEN = 203; CM_WHITE = 204;
+  CM_COL32 = 201; CM_COL80 = 202; CM_GREEN = 203; CM_WHITE = 204; CM_MV = 205; CM_PROMPT = 206;
   CM_HELP = 301; CM_ABOUT = 302;
   FbMaxW = 640; FbMaxH = 400;
 
@@ -7894,6 +8277,13 @@ Function VioGetFont(PInfo, H : LongInt) : LongInt; External 'VIOCALLS' Name 'Vio
 Function VioWrtCellStr(PCells, Cb, Row, Col, Hvio : LongInt) : LongInt; External 'VIOCALLS' Name 'VioWrtCellStr';
 Function VioSetCurPos(Row, Col, Hvio : LongInt) : LongInt; External 'VIOCALLS' Name 'VioSetCurPos';
 Function KbdCharIn(PInfo, Wait, Hkbd : LongInt) : LongInt; External 'KBDCALLS' Name 'KbdCharIn';
+Function VioSetState(P, Hvio : LongInt) : LongInt; External 'VIOCALLS' Name 'VioSetState';
+Function VioSetCurType(P, Hvio : LongInt) : LongInt; External 'VIOCALLS' Name 'VioSetCurType';
+Function KKbdCtl(Op, V : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnKbdCtl';
+Function KSes(Op, P1, P2 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnSesCtl';
+Function KVideo(Op, P1, P2 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnVideo';
+Function KMouRead(P : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnMouRead';
+Function KKbdRead(P, Flags : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnKbdRead';
 
 Var
   Hab, Hmq, Frame, Client, InDlg : LongInt;
@@ -7973,13 +8363,29 @@ Begin
   HClose(H);
 End;
 
+Function L2Rgb(I : LongInt) : LongInt; Forward;
+
 Procedure SetPal;
 Var A, C : LongInt;
 Begin
   A := LongInt(@Bmi) + 16;
-  PokeL(A, 0);
-  If TxtWhite Then C := $E8E8E8 Else C := $40FF40;
-  PokeL(A + 4, C);
+  If Level2 Then
+  Begin
+    For C := 0 To 15 Do PokeL(A + C * 4, L2Rgb(C));
+    Exit;
+  End;
+  { Level I : ecran du VDG du CoCo, caracteres noirs sur fond vert
+    (index 0 = fond, 1 = caracteres) ; ou texte blanc sur noir }
+  If TxtWhite Then
+  Begin
+    PokeL(A, 0);
+    PokeL(A + 4, $E8E8E8);
+  End
+  Else
+  Begin
+    PokeL(A, $40FF40);
+    PokeL(A + 4, 0);
+  End;
 End;
 
 Procedure InitBmi;
@@ -8050,10 +8456,1531 @@ Begin
   Dummy := GpiDrawBits(Hps, LongInt(@Fb), LongInt(@Bmi), 4, LongInt(@P), $CC, 0);
 End;
 
+{ ==================================================================== }
+{ OS-9 Level II : ecran du CoCo 3 et Multi-Vue (gshell) recrit en Pascal }
+{ ==================================================================== }
+{ En Level II (OS9 /L2), l'image fait 640 x 400 points (80 colonnes sur
+  25 lignes en mode texte, comme la fenetre de 80 colonnes du CoCo 3).
+  La commande gshell (tapee d'office au demarrage, apres control -e)
+  donne l'ecran a Multi-Vue, ecrit ici : barre de menus (menu OS-9,
+  case de fermeture, Fichiers, Disque, Affichage), icones des lecteurs
+  /d0 a /d3 et une fenetre de repertoire (icones de dossiers, de
+  programmes et de fichiers). Un double clic sur un programme le lance
+  par le shell dans une fenetre de texte ; quand il a fini, un clic ou
+  une touche revient aux icones. Quitter Multi-Vue rend l'invite OS9:
+  (gshell y revient). Le meme code sert a la fenetre de PM et au plein
+  ecran (VESA 640 x 480 ou VGA 16 couleurs) ; en plein ecran, la fleche
+  de la souris est dessinee dans l'image. }
+
+Const
+  GW = 640; GH = 400;
+  GMenuH = 18;
+  GC_BLACK = 0; GC_WHITE = 2; GC_BLUE = 3; GC_LBLUE = 4; GC_DESK = 5; GC_LGRAY = 6; GC_GRAY = 7;
+  GC_DGRAY = 8; GC_RED = 9; GC_YELLOW = 10;
+  { fenetre de repertoire et sa zone d'icones }
+  GWX1 = 72; GWY1 = 26; GWX2 = 631; GWY2 = 391;
+  GCX1 = 73; GCY1 = 45; GCX2 = 615; GCY2 = 390;
+  GCellW = 76; GCellH = 46;
+  GMaxItem = 160; GMaxStack = 12;
+  { fenetre de texte (programme lance par Multi-Vue) }
+  GTxtRows = 21; GTxtY = 36;
+  { touches (L2Key) }
+  K_UP = 1; K_DOWN = 2; K_LEFT = 3; K_RIGHT = 4; K_ENTER = 5; K_ESC = 6; K_BS = 7; K_DEL = 8;
+  K_PGUP = 9; K_PGDN = 10;
+  { operations des boites de dialogue }
+  GO_NONE = 0; GO_PARAMS = 1; GO_COPY = 2; GO_RENAME = 3; GO_DELETE = 4; GO_MAKDIR = 5;
+  GO_MOUNT = 6; GO_NEWDISK = 7; GO_QUITMV = 8; GO_QUITL2 = 9;
+
+Type
+  TGItem = Record
+    Name : String[29];
+    Kind : Byte;                        { 1 repertoire, 2 programme, 3 fichier }
+    Fd : LongInt;
+  End;
+
+Var
+  GIco : Array[1..4, 0..767] Of Byte;
+  GIt : Array[0..GMaxItem - 1] Of TGItem;
+  GItN, GSel, GTop, GDrvSel : LongInt;
+  GWinOn : Boolean;
+  GWinD, GWinFd : LongInt;
+  GWinPath : String;
+  GStD, GStFd : Array[0..GMaxStack - 1] Of LongInt;
+  GStPath : Array[0..GMaxStack - 1] Of String[60];
+  GStN : LongInt;
+  GListView, GSortName : Boolean;
+  GMenu, GHover : LongInt;              { menu deroule (-1 aucun), article survole }
+  GTxt, GQuiet : Boolean;               { fenetre de texte, commande sans sortie }
+  GTxtTitle : String;
+  GOut0, GAfter : LongInt;
+  GDlg, GDlgOp, GDlgN : LongInt;        { 0 aucune, 1 message, 2 saisie, 3 confirmation }
+  GDlgT, GDlgIn, GDlgArg : String;
+  GDlgL : Array[1..10] Of String[76];
+  GNeed : Boolean;
+  GDY1, GDY2 : LongInt;
+  GLastT, GLastObj, GClockMin, GScheme : LongInt;
+  GSvD, GSvFd : LongInt;
+  GSvName : String;
+  GPx, GPy : LongInt;                   { souris (plein ecran : fleche dessinee) }
+  GPtrOn, GPtrDrawn : Boolean;
+  GPtrSx, GPtrSy : LongInt;
+  GPtrSave : Array[0..16 * 12 - 1] Of Byte;
+  GDblMsg, GDoneShown : Boolean;
+  GShad : Array[0..GW * GH - 1] Of Byte;   { image deja montree (fenetre) }
+  GShadOk : Boolean;
+
+{ ------------------------------------------------------------ dessin }
+
+Procedure GDirty(Y1, Y2 : LongInt);
+Begin
+  If Y1 < 0 Then Y1 := 0;
+  If Y2 > GH - 1 Then Y2 := GH - 1;
+  If Y1 > Y2 Then Exit;
+  If GDY2 < GDY1 Then
+  Begin
+    GDY1 := Y1; GDY2 := Y2;
+  End
+  Else
+  Begin
+    If Y1 < GDY1 Then GDY1 := Y1;
+    If Y2 > GDY2 Then GDY2 := Y2;
+  End;
+End;
+
+{ tout redessiner (l'image est refaite en memoire, les rangees Y1..Y2
+  sont recopiees a l'ecran) }
+Procedure GInval(Y1, Y2 : LongInt);
+Begin
+  GNeed := True;
+  GDirty(Y1, Y2);
+End;
+
+Procedure GInvalAll;
+Begin
+  GInval(0, GH - 1);
+End;
+
+Procedure GPix(X, Y, C : LongInt);
+Begin
+  If (X < 0) Or (Y < 0) Or (X >= GW) Or (Y >= GH) Then Exit;
+  Fb[(GH - 1 - Y) * GW + X] := C;
+End;
+
+Procedure GFill(X1, Y1, X2, Y2, C : LongInt);
+Var Y : LongInt;
+Begin
+  If X1 < 0 Then X1 := 0;
+  If Y1 < 0 Then Y1 := 0;
+  If X2 > GW - 1 Then X2 := GW - 1;
+  If Y2 > GH - 1 Then Y2 := GH - 1;
+  If (X1 > X2) Or (Y1 > Y2) Then Exit;
+  For Y := Y1 To Y2 Do FillChar(Fb[(GH - 1 - Y) * GW + X1], X2 - X1 + 1, C);
+End;
+
+Procedure GFrame(X1, Y1, X2, Y2, C : LongInt);
+Begin
+  GFill(X1, Y1, X2, Y1, C);
+  GFill(X1, Y2, X2, Y2, C);
+  GFill(X1, Y1, X1, Y2, C);
+  GFill(X2, Y1, X2, Y2, C);
+End;
+
+{ caractere de la police 8 x 16 ; Bg = 255 : fond transparent }
+Procedure GChar(X, Y, Ch, Fg, Bg : LongInt);
+Var R, Bits, Px, Fy : LongInt;
+Begin
+  For R := 0 To 15 Do
+  Begin
+    If FontH > 0 Then
+    Begin
+      Fy := (R * FontH) Div 16;
+      Bits := Font[(Ch And 255) * FontH + Fy];
+    End
+    Else Bits := 0;
+    For Px := 0 To 7 Do
+      If (Bits And ($80 Shr Px)) <> 0 Then GPix(X + Px, Y + R, Fg)
+      Else If Bg <> 255 Then GPix(X + Px, Y + R, Bg);
+  End;
+End;
+
+Procedure GText(X, Y : LongInt; S : String; Fg, Bg : LongInt);
+Var K : LongInt;
+Begin
+  For K := 1 To Length(S) Do GChar(X + (K - 1) * 8, Y, Ord(S[K]), Fg, Bg);
+End;
+
+Procedure GIcon(X, Y, I : LongInt);
+Var R, C, V : LongInt;
+Begin
+  If (I < 1) Or (I > 4) Then Exit;
+  For R := 0 To 23 Do
+    For C := 0 To 31 Do
+    Begin
+      V := GIco[I, R * 32 + C];
+      If V <> 255 Then GPix(X + C, Y + R, V);
+    End;
+End;
+
+{ icones : /D0/CMDS/ICONS (fichiers ecrits par BuildD0), sinon celles
+  du programme }
+Procedure GLoadIcons;
+Var I, Fd, Ep, K, Ok : LongInt; Buf : Array[0..799] Of Byte;
+Begin
+  Fd := DirFind(0, Drv[0].RootFD, 'CMDS', Ep);
+  If Fd > 0 Then Fd := DirFind(0, Fd, 'ICONS', Ep);
+  For I := 1 To 4 Do
+  Begin
+    Ok := 0;
+    If Fd > 0 Then
+    Begin
+      K := DirFind(0, Fd, IconFile(I), Ep);
+      If K > 0 Then
+        If FileRead(0, K, 0, 772, LongInt(@Buf)) = 772 Then
+          If (Buf[0] = Ord('I')) And (Buf[1] = Ord('C')) And (Buf[2] = 32) And (Buf[3] = 24) Then Ok := 1;
+    End;
+    If Ok = 0 Then Dummy := IconData(I, LongInt(@Buf));
+    For K := 0 To 767 Do GIco[I, K] := Buf[4 + K];
+  End;
+End;
+
+{ ----------------------------------------------------------- menus }
+
+Function GMenuTitle(M : LongInt) : String;
+Begin
+  Case M Of
+    1 : GMenuTitle := 'Fichiers';
+    2 : GMenuTitle := 'Disque';
+    3 : GMenuTitle := 'Affichage';
+  Else
+    GMenuTitle := 'OS9';
+  End;
+End;
+
+Function GMenuX(M : LongInt) : LongInt;
+Begin
+  Case M Of
+    0 : GMenuX := 4;
+    1 : GMenuX := 68;
+    2 : GMenuX := 68 + 8 * 8 + 16;
+    3 : GMenuX := 68 + 8 * 8 + 16 + 6 * 8 + 16;
+  Else
+    GMenuX := 0;
+  End;
+End;
+
+Function GMenuW(M : LongInt) : LongInt;
+Begin
+  If M = 0 Then GMenuW := 34 Else GMenuW := Length(GMenuTitle(M)) * 8 + 16;
+End;
+
+Function GMenuN(M : LongInt) : LongInt;
+Begin
+  Case M Of
+    0 : GMenuN := 7;
+    1 : GMenuN := 12;
+    2 : GMenuN := 7;
+    3 : GMenuN := 5;
+  Else
+    GMenuN := 0;
+  End;
+End;
+
+{ articles ('-' : separateur) }
+Function GItem(M, K : LongInt) : String;
+Var S : String;
+Begin
+  S := '';
+  Case M * 100 + K Of
+    1 : S := 'A propos de Multi-Vue...';
+    2 : S := 'Horloge...';
+    3 : S := 'Calendrier...';
+    4 : S := '-';
+    5 : S := 'Couleurs bleues';
+    6 : S := 'Couleurs grises';
+    7 : S := 'Couleurs vertes';
+    101 : S := 'Ouvrir';
+    102 : S := 'Ex'#130'cuter avec param'#138'tres...';
+    103 : S := 'Lister';
+    104 : S := 'Infos...';
+    105 : S := '-';
+    106 : S := 'Copier...';
+    107 : S := 'Renommer...';
+    108 : S := 'Supprimer';
+    109 : S := 'Nouveau r'#130'pertoire...';
+    110 : S := '-';
+    111 : S := 'Quitter Multi-Vue';
+    112 : S := 'Quitter OS-9 Level II';
+    201 : S := 'Monter une image...';
+    202 : S := 'Nouvelle disquette...';
+    203 : S := 'D'#130'monter';
+    204 : S := '-';
+    205 : S := 'Espace libre (free)';
+    206 : S := 'Modules (mdir)';
+    207 : S := 'Processus (procs)';
+    301 : S := 'Ic'#147'nes';
+    302 : S := 'Liste d'#130'taill'#130'e';
+    303 : S := '-';
+    304 : S := 'Trier par nom';
+    305 : S := 'Actualiser';
+  End;
+  GItem := S;
+End;
+
+Function GDropW(M : LongInt) : LongInt;
+Var K, W : LongInt;
+Begin
+  W := 0;
+  For K := 1 To GMenuN(M) Do
+    If Length(GItem(M, K)) > W Then W := Length(GItem(M, K));
+  GDropW := W * 8 + 32;
+End;
+
+Function GItemY(M, K : LongInt) : LongInt;
+Var I, Y : LongInt;
+Begin
+  Y := GMenuH + 3;
+  For I := 1 To K - 1 Do
+    If GItem(M, I) = '-' Then Y := Y + 8 Else Y := Y + 16;
+  GItemY := Y;
+End;
+
+Function GDropH(M : LongInt) : LongInt;
+Begin
+  GDropH := GItemY(M, GMenuN(M) + 1) - GMenuH + 3;
+End;
+
+Function GChecked(M, K : LongInt) : Boolean;
+Begin
+  GChecked := False;
+  If M = 0 Then GChecked := (K >= 5) And (K - 5 = GScheme)
+  Else If M = 3 Then
+    Case K Of
+      1 : GChecked := Not GListView;
+      2 : GChecked := GListView;
+      4 : GChecked := GSortName;
+    End;
+End;
+
+{ ------------------------------------------------- repertoire ouvert }
+
+Function GKindOf(D, Fd : LongInt) : LongInt;
+Var B : Array[0..1] Of Byte;
+Begin
+  If IsDirFd(D, Fd) Then
+  Begin
+    GKindOf := 1;
+    Exit;
+  End;
+  GKindOf := 3;
+  If (FdAtt(D, Fd) And $04) <> 0 Then
+    If FileRead(D, Fd, 0, 2, LongInt(@B)) = 2 Then
+      If (B[0] = $87) And (B[1] = $CD) Then GKindOf := 2;
+End;
+
+Procedure GLoadDir;
+Var I, Lsn, K, J : LongInt; N : String; T : TGItem;
+Begin
+  GItN := 0; GSel := -1; GTop := 0;
+  If Not GWinOn Then Exit;
+  If Not Drv[GWinD].Mounted Then
+  Begin
+    GWinOn := False;
+    Exit;
+  End;
+  I := 0;
+  While DirEntry(GWinD, GWinFd, I, N, Lsn) Do
+  Begin
+    If (N <> '') And (N[1] <> '.') And (Lsn > 0) And (GItN < GMaxItem) Then
+    Begin
+      GIt[GItN].Name := N;
+      GIt[GItN].Fd := Lsn;
+      GIt[GItN].Kind := GKindOf(GWinD, Lsn);
+      Inc(GItN);
+    End;
+    Inc(I);
+  End;
+  If GSortName Then
+    For K := 1 To GItN - 1 Do
+    Begin
+      T := GIt[K];
+      J := K - 1;
+      While (J >= 0) And (LoStr(GIt[J].Name) > LoStr(T.Name)) Do
+      Begin
+        GIt[J + 1] := GIt[J];
+        Dec(J);
+      End;
+      GIt[J + 1] := T;
+    End;
+End;
+
+Procedure GOpenDir(D, Fd : LongInt; Path : String; Push : Boolean);
+Begin
+  If Push And GWinOn And (GStN < GMaxStack) Then
+  Begin
+    GStD[GStN] := GWinD; GStFd[GStN] := GWinFd; GStPath[GStN] := GWinPath;
+    Inc(GStN);
+  End;
+  If Not Push Then GStN := 0;
+  GWinOn := True;
+  GWinD := D; GWinFd := Fd; GWinPath := Path;
+  GLoadDir;
+  GInvalAll;
+End;
+
+{ case de fermeture : repertoire parent (celui d'ou on venait), sinon
+  la fenetre se ferme }
+Procedure GWinBack;
+Begin
+  If GStN > 0 Then
+  Begin
+    Dec(GStN);
+    GWinD := GStD[GStN]; GWinFd := GStFd[GStN]; GWinPath := GStPath[GStN];
+    GLoadDir;
+  End
+  Else GWinOn := False;
+  GInvalAll;
+End;
+
+Function GDrvName(D : LongInt) : String;
+Begin
+  GDrvName := '/d' + Chr(48 + D);
+End;
+
+Function GDrvShown(D : LongInt) : Boolean;
+Begin
+  GDrvShown := (D <= 1) Or Drv[D].Mounted;
+End;
+
+Function GDrvY(D : LongInt) : LongInt;
+Var I, N : LongInt;
+Begin
+  N := 0;
+  For I := 0 To D - 1 Do
+    If GDrvShown(I) Then Inc(N);
+  GDrvY := 30 + N * 58;
+End;
+
+Function GCols : LongInt;
+Begin
+  If GListView Then GCols := 1 Else GCols := (GCX2 - GCX1 - 3) Div GCellW;
+End;
+
+Function GVisRows : LongInt;
+Begin
+  If GListView Then GVisRows := (GCY2 - GCY1 - 4) Div 16 Else GVisRows := (GCY2 - GCY1 - 4) Div GCellH;
+End;
+
+Function GRows : LongInt;
+Begin
+  GRows := (GItN + GCols - 1) Div GCols;
+End;
+
+Function GFullPath(N : String) : String;
+Begin
+  GFullPath := GWinPath + '/' + N;
+End;
+
+{ ---------------------------------------------------------- dessins }
+
+Procedure GDrawMenuBar;
+Var M, X : LongInt; Y, Mo, D, H, Mi, S : LongInt; T : String;
+Begin
+  GFill(0, 0, GW - 1, GMenuH - 2, GC_WHITE);
+  GFill(0, GMenuH - 1, GW - 1, GMenuH - 1, GC_BLACK);
+  { menu OS-9 (logo) }
+  If GMenu = 0 Then GFill(2, 0, 38, GMenuH - 2, GC_BLUE);
+  GFill(5, 2, 35, 14, GC_BLUE);
+  GFrame(5, 2, 35, 14, GC_BLACK);
+  GText(8, 0, 'OS9', GC_WHITE, 255);
+  { case de fermeture de Multi-Vue }
+  GFrame(44, 2, 58, 14, GC_BLACK);
+  GChar(47, 0, Ord('x'), GC_BLACK, 255);
+  For M := 1 To 3 Do
+  Begin
+    X := GMenuX(M);
+    If GMenu = M Then
+    Begin
+      GFill(X, 0, X + GMenuW(M) - 1, GMenuH - 2, GC_BLUE);
+      GText(X + 8, 1, GMenuTitle(M), GC_WHITE, 255);
+    End
+    Else GText(X + 8, 1, GMenuTitle(M), GC_BLUE, 255);
+  End;
+  Os9Clock(Y, Mo, D, H, Mi, S);
+  T := Z2Str(H) + ':' + Z2Str(Mi);
+  GText(GW - 8 - Length(T) * 8, 1, T, GC_BLUE, 255);
+  GClockMin := H * 60 + Mi;
+End;
+
+Procedure GDrawDrop;
+Var X, W, K, Y : LongInt; S : String;
+Begin
+  If GMenu < 0 Then Exit;
+  X := GMenuX(GMenu);
+  W := GDropW(GMenu);
+  If X + W > GW - 4 Then X := GW - 4 - W;
+  GFill(X + 4, GMenuH + 4, X + W + 3, GMenuH + GDropH(GMenu) + 3, GC_DGRAY);
+  GFill(X, GMenuH, X + W - 1, GMenuH + GDropH(GMenu) - 1, GC_WHITE);
+  GFrame(X, GMenuH - 1, X + W - 1, GMenuH + GDropH(GMenu) - 1, GC_BLACK);
+  For K := 1 To GMenuN(GMenu) Do
+  Begin
+    S := GItem(GMenu, K);
+    Y := GItemY(GMenu, K);
+    If S = '-' Then GFill(X + 4, Y + 3, X + W - 5, Y + 3, GC_GRAY)
+    Else
+    Begin
+      If K = GHover Then
+      Begin
+        GFill(X + 2, Y, X + W - 3, Y + 15, GC_BLUE);
+        GText(X + 20, Y, S, GC_WHITE, 255);
+        If GChecked(GMenu, K) Then GChar(X + 6, Y, 251, GC_WHITE, 255);
+      End
+      Else
+      Begin
+        GText(X + 20, Y, S, GC_BLUE, 255);
+        If GChecked(GMenu, K) Then GChar(X + 6, Y, 251, GC_BLUE, 255);
+      End;
+    End;
+  End;
+End;
+
+Procedure GDrawDrives;
+Var D, Y : LongInt; S : String;
+Begin
+  For D := 0 To NDrv - 1 Do
+    If GDrvShown(D) Then
+    Begin
+      Y := GDrvY(D);
+      GIcon(16, Y, 4);
+      S := GDrvName(D);
+      If GDrvSel = D Then
+      Begin
+        GFill(18, Y + 26, 18 + Length(S) * 8 + 3, Y + 41, GC_WHITE);
+        GText(20, Y + 26, S, GC_BLUE, 255);
+      End
+      Else GText(20, Y + 26, S, GC_WHITE, 255);
+      If Not Drv[D].Mounted Then GFill(16, Y + 23, 47, Y + 23, GC_RED);
+    End;
+End;
+
+Function GShort(S : String; N : LongInt) : String;
+Begin
+  If Length(S) > N Then S := Copy(S, 1, N - 1) + '~';
+  GShort := S;
+End;
+
+Procedure GDrawItem(I : LongInt);
+Var C, R, X, Y, Fg, Bg, A, Fd : LongInt; S, T : String;
+Begin
+  If GListView Then
+  Begin
+    R := I - GTop;
+    If (R < 0) Or (R >= GVisRows) Then Exit;
+    Y := GCY1 + 2 + R * 16;
+    X := GCX1 + 4;
+    If I = GSel Then
+    Begin
+      GFill(GCX1 + 1, Y, GCX2 - 1, Y + 15, GC_BLUE);
+      Fg := GC_WHITE;
+    End
+    Else Fg := GC_BLACK;
+    Fd := GIt[I].Fd;
+    Case GIt[I].Kind Of
+      1 : T := '<r'#130'p>';
+      2 : T := 'prog';
+    Else
+      T := '';
+    End;
+    S := PadR(GIt[I].Name, 16) + ' ' + PadR(T, 6) + RStr(FdSize(GWinD, Fd), 7) + '  ' + AttrStr(FdAtt(GWinD, Fd));
+    A := Fd * 256;
+    S := S + '  ' + Z2Str(DB(GWinD, A + 3) Mod 100) + '/' + Z2Str(DB(GWinD, A + 4)) + '/' + Z2Str(DB(GWinD, A + 5)) +
+         ' ' + Z2Str(DB(GWinD, A + 6)) + ':' + Z2Str(DB(GWinD, A + 7));
+    GText(X, Y, Copy(S, 1, (GCX2 - X) Div 8), Fg, 255);
+    Exit;
+  End;
+  C := I Mod GCols;
+  R := I Div GCols - GTop;
+  If (R < 0) Or (R >= GVisRows) Then Exit;
+  X := GCX1 + 4 + C * GCellW;
+  Y := GCY1 + 4 + R * GCellH;
+  GIcon(X + (GCellW - 32) Div 2, Y, GIt[I].Kind);
+  S := GShort(GIt[I].Name, 9);
+  If I = GSel Then
+  Begin
+    Fg := GC_WHITE; Bg := GC_BLUE;
+    GFill(X + (GCellW - Length(S) * 8) Div 2 - 2, Y + 26, X + (GCellW + Length(S) * 8) Div 2 + 1, Y + 41, Bg);
+  End
+  Else Fg := GC_BLUE;
+  GText(X + (GCellW - Length(S) * 8) Div 2, Y + 26, S, Fg, 255);
+End;
+
+Procedure GDrawWindow;
+Var I, T, H, Y : LongInt; S : String;
+Begin
+  If Not GWinOn Then Exit;
+  GFill(GWX1 + 4, GWY1 + 4, GWX2 + 4, GWY2 + 4, GC_BLACK);
+  GFill(GWX1, GWY1, GWX2, GWY2, GC_WHITE);
+  GFrame(GWX1, GWY1, GWX2, GWY2, GC_BLACK);
+  { titre : chemin du repertoire, case de fermeture }
+  GFill(GWX1 + 1, GWY1 + 1, GWX2 - 1, GWY1 + 17, GC_BLUE);
+  GFill(GWX1 + 4, GWY1 + 3, GWX1 + 17, GWY1 + 15, GC_WHITE);
+  GFrame(GWX1 + 4, GWY1 + 3, GWX1 + 17, GWY1 + 15, GC_BLACK);
+  GChar(GWX1 + 7, GWY1 + 1, Ord('x'), GC_BLACK, 255);
+  S := LoStr(GWinPath);
+  GText((GWX1 + GWX2) Div 2 - Length(S) * 4, GWY1 + 1, S, GC_WHITE, 255);
+  GFill(GWX1 + 1, GWY1 + 18, GWX2 - 1, GWY1 + 18, GC_BLACK);
+  { barre de defilement }
+  GFill(GCX2 + 1, GCY1, GCX2 + 1, GCY2, GC_BLACK);
+  GFill(GCX2 + 2, GCY1, GWX2 - 1, GCY2, GC_LGRAY);
+  GFrame(GCX2 + 2, GCY1, GWX2 - 1, GCY1 + 15, GC_BLACK);
+  GChar(GCX2 + 4, GCY1, 24, GC_BLACK, 255);
+  GFrame(GCX2 + 2, GCY2 - 15, GWX2 - 1, GCY2, GC_BLACK);
+  GChar(GCX2 + 4, GCY2 - 15, 25, GC_BLACK, 255);
+  T := GRows;
+  If T > GVisRows Then
+  Begin
+    H := GCY2 - GCY1 - 33;
+    Y := GCY1 + 16 + (H * GTop) Div T;
+    GFill(GCX2 + 4, Y, GWX2 - 3, Y + MaxL(8, (H * GVisRows) Div T), GC_BLUE);
+  End;
+  For I := 0 To GItN - 1 Do GDrawItem(I);
+  If GItN = 0 Then GText(GCX1 + 16, GCY1 + 16, '(r'#130'pertoire vide)', GC_GRAY, 255);
+End;
+
+Procedure GDrawDialog;
+Var W, H, X, Y, K : LongInt;
+Begin
+  If GDlg = 0 Then Exit;
+  W := 480;
+  H := 18 + GDlgN * 16 + 44;
+  If GDlg = 2 Then H := H + 24;
+  X := (GW - W) Div 2; Y := (GH - H) Div 2;
+  GFill(X + 5, Y + 5, X + W + 4, Y + H + 4, GC_BLACK);
+  GFill(X, Y, X + W - 1, Y + H - 1, GC_WHITE);
+  GFrame(X, Y, X + W - 1, Y + H - 1, GC_BLACK);
+  GFill(X + 1, Y + 1, X + W - 2, Y + 17, GC_BLUE);
+  GText(X + (W - Length(GDlgT) * 8) Div 2, Y + 1, GDlgT, GC_WHITE, 255);
+  For K := 1 To GDlgN Do GText(X + 12, Y + 22 + (K - 1) * 16, GDlgL[K], GC_BLACK, 255);
+  K := Y + 22 + GDlgN * 16;
+  If GDlg = 2 Then
+  Begin
+    GFrame(X + 12, K + 2, X + W - 13, K + 21, GC_BLACK);
+    GText(X + 16, K + 4, Copy(GDlgIn, MaxL(1, Length(GDlgIn) - 54), 55) + '_', GC_BLUE, 255);
+    K := K + 24;
+  End;
+  { boutons }
+  GFrame(X + W Div 2 - 110, K + 6, X + W Div 2 - 20, K + 29, GC_BLACK);
+  GText(X + W Div 2 - 73, K + 10, 'OK', GC_BLUE, 255);
+  If GDlg <> 1 Then
+  Begin
+    GFrame(X + W Div 2 + 20, K + 6, X + W Div 2 + 110, K + 29, GC_BLACK);
+    GText(X + W Div 2 + 33, K + 10, 'Annuler', GC_BLUE, 255);
+  End;
+End;
+
+{ cellule du terminal dans la fenetre de texte (noir sur blanc) }
+Procedure GCell(X, Y : LongInt; Inv : Boolean);
+Var Ch, Py, Px, Fy, Bits, Base, Fg, Bg : LongInt;
+Begin
+  Ch := Scr[Y * TCols + X];
+  If Inv Then Begin Fg := GC_WHITE; Bg := GC_BLACK; End Else Begin Fg := GC_BLACK; Bg := GC_WHITE; End;
+  For Py := 0 To 15 Do
+  Begin
+    If FontH > 0 Then
+    Begin
+      Fy := (Py * FontH) Div 16;
+      Bits := Font[Ch * FontH + Fy];
+    End
+    Else Bits := 0;
+    Base := (GH - 1 - (GTxtY + Y * 16 + Py)) * GW + X * 8;
+    For Px := 0 To 7 Do
+      If (Bits And ($80 Shr Px)) <> 0 Then Fb[Base + Px] := Fg Else Fb[Base + Px] := Bg;
+  End;
+End;
+
+Procedure GTxtRow(Y : LongInt);
+Var X : LongInt; Cv : Boolean;
+Begin
+  If (Y < 0) Or (Y >= TRows) Or (Y >= GTxtRows) Then Exit;
+  Cv := CurOn And BlinkOn And Not GuiDone;
+  For X := 0 To TCols - 1 Do GCell(X, Y, Cv And (X = CurX) And (Y = CurY));
+End;
+
+Procedure GDrawTxtWin;
+Var Y : LongInt; S : String;
+Begin
+  GFill(0, GMenuH, GW - 1, GTxtY - 1, GC_BLUE);
+  GText((GW - Length(GTxtTitle) * 8) Div 2, GMenuH, GTxtTitle, GC_WHITE, 255);
+  For Y := 0 To GTxtRows - 1 Do GTxtRow(Y);
+  GFill(0, GTxtY + GTxtRows * 16, GW - 1, GH - 1, GC_LGRAY);
+  GFill(0, GTxtY + GTxtRows * 16, GW - 1, GTxtY + GTxtRows * 16, GC_BLACK);
+  If GuiDone Then S := 'Termin'#130' : cliquez ou appuyez sur une touche pour revenir '#133' Multi-Vue'
+  Else S := 'Programme en cours (Ctrl+C interrompt, Ctrl+E arr'#136'te)';
+  GText(8, GTxtY + GTxtRows * 16 + 6, S, GC_BLACK, 255);
+  For Y := 0 To TRows - 1 Do RowDirty[Y] := False;
+  ScrDirty := False;
+End;
+
+Procedure GDrawAll;
+Begin
+  If GTxt Then
+  Begin
+    GDrawTxtWin;
+    GDrawMenuBar;
+  End
+  Else
+  Begin
+    GFill(0, GMenuH, GW - 1, GH - 1, GC_DESK);
+    GDrawDrives;
+    GDrawWindow;
+    GDrawMenuBar;
+    GDrawDrop;
+  End;
+  GDrawDialog;
+  GNeed := False;
+End;
+
+{ ----------------------------------------------------- dialogues }
+
+Procedure GMsg(T : String);
+Begin
+  GDlg := 1; GDlgT := T; GDlgN := 0; GDlgOp := GO_NONE;
+  GInvalAll;
+End;
+
+Procedure GLine(S : String);
+Begin
+  If GDlgN < 10 Then
+  Begin
+    Inc(GDlgN);
+    GDlgL[GDlgN] := S;
+  End;
+End;
+
+Procedure GAsk(T, L, Def : String; Op : LongInt; A : String);
+Begin
+  GDlg := 2; GDlgT := T; GDlgN := 0; GLine(L); GDlgIn := Def; GDlgOp := Op; GDlgArg := A;
+  GInvalAll;
+End;
+
+Procedure GConfirm(T, L : String; Op : LongInt; A : String);
+Begin
+  GDlg := 3; GDlgT := T; GDlgN := 0; GLine(L); GDlgOp := Op; GDlgArg := A;
+  GInvalAll;
+End;
+
+{ ----------------------------------------- commandes par le shell }
+
+Procedure GTermRows(N : LongInt);
+Begin
+  TermSetSize(80, N);
+  DefOpt[8] := N;
+  If ShTerm >= 0 Then If SP[ShTerm].Used Then SP[ShTerm].Opt[8] := N;
+  CurOn := True;
+End;
+
+{ lance une ligne de commande par le shell, dans la fenetre de texte ;
+  Quiet : sans sortie, on revient tout de suite aux icones }
+Procedure GRun(Cmd, Title : String; Quiet : Boolean);
+Begin
+  If GWinOn Then
+  Begin
+    Pr[PID_SHELL].DDrv := GWinD; Pr[PID_SHELL].DFd := GWinFd; Pr[PID_SHELL].DName := GWinPath;
+  End;
+  GMenu := -1;
+  GTxt := True; GQuiet := Quiet;
+  GTermRows(GTxtRows);
+  GOut0 := TermOutN;
+  GTxtTitle := Title;
+  GuiDone := False; GDoneShown := False;
+  GuiCmd := Cmd;
+  GInvalAll;
+End;
+
+Function GSelName : String;
+Begin
+  If (GSel >= 0) And (GSel < GItN) Then GSelName := GIt[GSel].Name Else GSelName := '';
+End;
+
+Function GCmdFor(I : LongInt) : String;
+Begin
+  If (GWinD = Pr[PID_SHELL].XDrv) And (GWinFd = Pr[PID_SHELL].XFd) Then GCmdFor := GIt[I].Name
+  Else GCmdFor := GFullPath(GIt[I].Name);
+End;
+
+Procedure GOpenItem(I : LongInt);
+Begin
+  If (I < 0) Or (I >= GItN) Then Exit;
+  Case GIt[I].Kind Of
+    1 : GOpenDir(GWinD, GIt[I].Fd, GFullPath(GIt[I].Name), True);
+    2 : GRun(GCmdFor(I), GIt[I].Name + ' - ' + LoStr(GWinPath), False);
+  Else
+    GRun('list ' + GFullPath(GIt[I].Name), 'list ' + GIt[I].Name, False);
+  End;
+End;
+
+Function GFreeDrive : LongInt;
+Var D, R : LongInt;
+Begin
+  R := -1;
+  For D := 1 To NDrv - 1 Do
+    If (R < 0) And Not Drv[D].Mounted Then R := D;
+  GFreeDrive := R;
+End;
+
+{ lecteur vise par Disque : le lecteur choisi, sinon celui de la
+  fenetre ouverte }
+Function GTargetDrive : LongInt;
+Begin
+  If GDrvSel >= 0 Then GTargetDrive := GDrvSel
+  Else If GWinOn Then GTargetDrive := GWinD
+  Else GTargetDrive := 0;
+End;
+
+Procedure GInfos;
+Var Fd, A : LongInt; N : String;
+Begin
+  N := GSelName;
+  If N = '' Then
+  Begin
+    GMsg('Infos');
+    GLine('Choisissez d''abord une ic'#147'ne (un clic).');
+    Exit;
+  End;
+  Fd := GIt[GSel].Fd;
+  A := Fd * 256;
+  GMsg('Infos : ' + N);
+  GLine('Chemin : ' + LoStr(GFullPath(N)));
+  Case GIt[GSel].Kind Of
+    1 : GLine('Genre : r'#130'pertoire');
+    2 : GLine('Genre : programme (module OS-9 du 6809)');
+  Else
+    GLine('Genre : fichier');
+  End;
+  GLine('Taille : ' + IStr(FdSize(GWinD, Fd)) + ' octets');
+  GLine('Attributs : ' + AttrStr(FdAtt(GWinD, Fd)));
+  GLine('Modifi'#130' : ' + IStr(1900 + DB(GWinD, A + 3)) + '/' + Z2Str(DB(GWinD, A + 4)) + '/' + Z2Str(DB(GWinD, A + 5)) +
+        ' ' + Z2Str(DB(GWinD, A + 6)) + ':' + Z2Str(DB(GWinD, A + 7)));
+  GLine('Descripteur : secteur ' + IStr(Fd));
+End;
+
+Function MonthFr(M : LongInt) : String;
+Begin
+  Case M Of
+    1 : MonthFr := 'janvier'; 2 : MonthFr := 'f'#130'vrier'; 3 : MonthFr := 'mars'; 4 : MonthFr := 'avril';
+    5 : MonthFr := 'mai'; 6 : MonthFr := 'juin'; 7 : MonthFr := 'juillet'; 8 : MonthFr := 'ao'#150't';
+    9 : MonthFr := 'septembre'; 10 : MonthFr := 'octobre'; 11 : MonthFr := 'novembre'; 12 : MonthFr := 'd'#130'cembre';
+  Else
+    MonthFr := '';
+  End;
+End;
+
+Procedure GCalendar;
+Var Y, Mo, D, H, Mi, S, W, N, K : LongInt; L : String;
+Begin
+  Os9Clock(Y, Mo, D, H, Mi, S);
+  GMsg('Calendrier');
+  GLine('        ' + MonthFr(Mo) + ' ' + IStr(Y));
+  GLine(' lu  ma  me  je  ve  sa  di');
+  { DayNum compte 1900 comme bissextile : le 2 janvier 1900 est son lundi }
+  W := (DayNum(Y, Mo, 1) - 1) Mod 7;
+  If Mo = 12 Then N := 31 Else N := DayNum(Y, Mo + 1, 1) - DayNum(Y, Mo, 1);
+  L := '';
+  For K := 1 To W Do L := L + '    ';
+  For K := 1 To N Do
+  Begin
+    If K = D Then L := L + '[' + Z2Str(K) + ']' Else L := L + ' ' + Z2Str(K) + ' ';
+    If ((W + K) Mod 7) = 0 Then
+    Begin
+      GLine(L);
+      L := '';
+    End;
+  End;
+  If L <> '' Then GLine(L);
+End;
+
+Procedure GLeaveTxt;
+Begin
+  GTxt := False;
+  GuiDone := False;
+  Pr[PID_SHELL].DDrv := GSvD; Pr[PID_SHELL].DFd := GSvFd; Pr[PID_SHELL].DName := GSvName;
+  If GAfter > 0 Then
+  Begin
+    If Drv[GAfter].Mounted Then GOpenDir(GAfter, Drv[GAfter].RootFD, '/D' + Chr(48 + GAfter), False);
+    GAfter := 0;
+  End;
+  If GWinOn Then
+    If Not Drv[GWinD].Mounted Then
+    Begin
+      GWinOn := False;
+      GStN := 0;
+    End;
+  If GWinOn Then GLoadDir;
+  If (GDrvSel >= 0) And Not GDrvShown(GDrvSel) Then GDrvSel := -1;
+  GInvalAll;
+End;
+
+{ quitter Multi-Vue : retour a l'invite OS9: (80 x 25) }
+Procedure GuiLeave;
+Begin
+  GuiOn := False; GTxt := False; GMenu := -1; GDlg := 0; GuiCmd := ''; GuiRun := False; GuiDone := False;
+  Pr[PID_SHELL].DDrv := GSvD; Pr[PID_SHELL].DFd := GSvFd; Pr[PID_SHELL].DName := GSvName;
+  GTermRows(25);
+  TermLn('Multi-Vue est ferm'#130' : tapez gshell pour y revenir, bye pour quitter OS-9.');
+  TermDirtyAll;
+  GDY1 := 0; GDY2 := GH - 1;
+End;
+
+Procedure GuiStart;
+Begin
+  GuiEnter := False;
+  GuiOn := True; GTxt := False; GMenu := -1; GHover := -1; GDlg := 0; GDrvSel := -1; GAfter := 0;
+  GSvD := Pr[PID_SHELL].DDrv; GSvFd := Pr[PID_SHELL].DFd; GSvName := Pr[PID_SHELL].DName;
+  GLoadIcons;
+  GStN := 0;
+  GWinOn := False;
+  { fenetre du repertoire d'execution (/D0/CMDS), comme au demarrage de
+    Multi-Vue }
+  GOpenDir(Pr[PID_SHELL].XDrv, Pr[PID_SHELL].XFd, Pr[PID_SHELL].XName, False);
+  GInvalAll;
+End;
+
+Procedure GDlgOk;
+Var Op, D : LongInt; S, A : String;
+Begin
+  Op := GDlgOp; S := TrimS(GDlgIn); A := GDlgArg;
+  GDlg := 0; GDlgOp := GO_NONE;
+  GInvalAll;
+  Case Op Of
+    GO_PARAMS : GRun(A + ' ' + S, A + ' ' + S, False);
+    GO_COPY :
+      If S <> '' Then
+      Begin
+        If S[1] <> '/' Then S := GFullPath(S);
+        GRun('copy ' + GFullPath(A) + ' ' + S, 'copy ' + A, True);
+      End;
+    GO_RENAME : If S <> '' Then GRun('rename ' + GFullPath(A) + ' ' + S, 'rename ' + A, True);
+    GO_DELETE : GRun('del ' + GFullPath(A), 'del ' + A, True);
+    GO_MAKDIR : If S <> '' Then GRun('makdir ' + GFullPath(S), 'makdir ' + S, True);
+    GO_MOUNT, GO_NEWDISK :
+      If S <> '' Then
+      Begin
+        D := GFreeDrive;
+        If D < 0 Then
+        Begin
+          GMsg('Disque');
+          GLine('Les lecteurs /d1 '#133' /d3 sont d'#130'j'#133' pris : d'#130'montez-en un.');
+        End
+        Else
+        Begin
+          GAfter := D;
+          If Op = GO_MOUNT Then GRun('mount /D' + Chr(48 + D) + ' ' + S, 'mount', True)
+          Else GRun('mount -n /D' + Chr(48 + D) + ' ' + S, 'mount -n', True);
+        End;
+      End;
+    GO_QUITMV : GuiLeave;
+    GO_QUITL2 : QuitReq := True;
+  End;
+End;
+
+Procedure GDlgCancel;
+Begin
+  GDlg := 0; GDlgOp := GO_NONE;
+  GInvalAll;
+End;
+
+Procedure GSetScheme(N : LongInt); Forward;
+
+{ article K du menu M }
+Procedure GAct(M, K : LongInt);
+Var N : String; D, Y, Mo, Dd, H, Mi, S : LongInt;
+Begin
+  GMenu := -1;
+  GInvalAll;
+  N := GSelName;
+  Case M * 100 + K Of
+    1 :
+      Begin
+        GMsg('A propos de Multi-Vue');
+        GLine('Multi-Vue pour OS-9 Level II - OS2-Zero');
+        GLine('Interface graphique du CoCo 3 r'#130#130'crite en Pascal :');
+        GLine('lecteurs, fen'#136'tre de r'#130'pertoire, programmes lanc'#130's');
+        GLine('par un double clic dans une fen'#136'tre de texte.');
+        GLine('Quitter Multi-Vue : la case x ou Fichiers ; gshell revient.');
+      End;
+    2 :
+      Begin
+        Os9Clock(Y, Mo, Dd, H, Mi, S);
+        GMsg('Horloge');
+        GLine('Il est ' + Z2Str(H) + ':' + Z2Str(Mi) + ':' + Z2Str(S) + ', le ' + IStr(Dd) + ' ' + MonthFr(Mo) + ' ' + IStr(Y) + '.');
+        GLine('(setime, dans le shell, change l''heure d''OS-9)');
+      End;
+    3 : GCalendar;
+    5, 6, 7 : GSetScheme(K - 5);
+    101 : If GSel >= 0 Then GOpenItem(GSel) Else If GDrvSel >= 0 Then
+            If Drv[GDrvSel].Mounted Then GOpenDir(GDrvSel, Drv[GDrvSel].RootFD, '/D' + Chr(48 + GDrvSel), False);
+    102 :
+      If (GSel >= 0) And (GIt[GSel].Kind = 2) Then GAsk('Ex'#130'cuter ' + N, 'Param'#138'tres de ' + N + ' :', '', GO_PARAMS, GCmdFor(GSel))
+      Else
+      Begin
+        GMsg('Ex'#130'cuter');
+        GLine('Choisissez d''abord un programme (un clic sur son ic'#147'ne).');
+      End;
+    103 : If (GSel >= 0) And (GIt[GSel].Kind <> 1) Then GRun('list ' + GFullPath(N), 'list ' + N, False);
+    104 : GInfos;
+    106 : If (GSel >= 0) And (GIt[GSel].Kind <> 1) Then GAsk('Copier ' + N, 'Copier vers (nom ou chemin OS-9) :', N, GO_COPY, N);
+    107 : If GSel >= 0 Then GAsk('Renommer ' + N, 'Nouveau nom :', N, GO_RENAME, N);
+    108 :
+      If GSel >= 0 Then
+      Begin
+        If GIt[GSel].Kind = 1 Then
+        Begin
+          GMsg('Supprimer');
+          GLine('Un r'#130'pertoire se supprime par deldir, dans le shell.');
+        End
+        Else GConfirm('Supprimer', 'Supprimer ' + LoStr(GFullPath(N)) + ' ?', GO_DELETE, N);
+      End;
+    109 : If GWinOn Then GAsk('Nouveau r'#130'pertoire', 'Nom du r'#130'pertoire :', '', GO_MAKDIR, '');
+    111 : GuiLeave;
+    112 : GConfirm('Quitter', 'Quitter OS-9 Level II ?', GO_QUITL2, '');
+    201 : GAsk('Monter une image', 'Image de disquette OS-9 (.OS9, .DSK, .VDK) :', 'C:\', GO_MOUNT, '');
+    202 : GAsk('Nouvelle disquette', 'Fichier de la nouvelle disquette (360 Ko) :', 'C:\OS9\DISQUE.OS9', GO_NEWDISK, '');
+    203 :
+      Begin
+        D := GTargetDrive;
+        If D <= 0 Then
+        Begin
+          GMsg('D'#130'monter');
+          GLine('Choisissez /d1, /d2 ou /d3 (un clic sur le lecteur).');
+        End
+        Else GRun('mount -u /D' + Chr(48 + D), 'mount -u', True);
+      End;
+    205 : GRun('free /D' + Chr(48 + GTargetDrive), 'free', False);
+    206 : GRun('mdir e', 'mdir', False);
+    207 : GRun('procs', 'procs', False);
+    301 : Begin GListView := False; GTop := 0; End;
+    302 : Begin GListView := True; GTop := 0; End;
+    304 : Begin GSortName := Not GSortName; GLoadDir; End;
+    305 : GLoadDir;
+  End;
+End;
+
+{ --------------------------------------------------------- souris }
+
+Function GDropAt(X, Y : LongInt) : LongInt;
+Var Xm, W, K, Iy : LongInt;
+Begin
+  GDropAt := -1;
+  If GMenu < 0 Then Exit;
+  Xm := GMenuX(GMenu);
+  W := GDropW(GMenu);
+  If Xm + W > GW - 4 Then Xm := GW - 4 - W;
+  If (X < Xm) Or (X >= Xm + W) Then Exit;
+  For K := 1 To GMenuN(GMenu) Do
+  Begin
+    Iy := GItemY(GMenu, K);
+    If (GItem(GMenu, K) <> '-') And (Y >= Iy) And (Y < Iy + 16) Then GDropAt := K;
+  End;
+End;
+
+Function GTitleAt(X, Y : LongInt) : LongInt;
+Var M : LongInt;
+Begin
+  GTitleAt := -1;
+  If Y >= GMenuH Then Exit;
+  For M := 0 To 3 Do
+    If (X >= GMenuX(M)) And (X < GMenuX(M) + GMenuW(M)) Then GTitleAt := M;
+End;
+
+Function GItemAt(X, Y : LongInt) : LongInt;
+Var C, R, I : LongInt;
+Begin
+  GItemAt := -1;
+  If Not GWinOn Then Exit;
+  If (X < GCX1) Or (X > GCX2) Or (Y < GCY1) Or (Y > GCY2) Then Exit;
+  If GListView Then
+  Begin
+    I := GTop + (Y - GCY1 - 2) Div 16;
+    If (Y >= GCY1 + 2) And (I >= 0) And (I < GItN) Then GItemAt := I;
+    Exit;
+  End;
+  C := (X - GCX1 - 4) Div GCellW;
+  R := (Y - GCY1 - 4) Div GCellH;
+  If (X < GCX1 + 4) Or (Y < GCY1 + 4) Or (C >= GCols) Or (R >= GVisRows) Then Exit;
+  I := (GTop + R) * GCols + C;
+  If I < GItN Then GItemAt := I;
+End;
+
+Function GDriveAt(X, Y : LongInt) : LongInt;
+Var D, Yd : LongInt;
+Begin
+  GDriveAt := -1;
+  For D := 0 To NDrv - 1 Do
+    If GDrvShown(D) Then
+    Begin
+      Yd := GDrvY(D);
+      If (X >= 10) And (X < 56) And (Y >= Yd) And (Y < Yd + 44) Then GDriveAt := D;
+    End;
+End;
+
+Procedure GScroll(N : LongInt);
+Var Mx : LongInt;
+Begin
+  Mx := MaxL(0, GRows - GVisRows);
+  GTop := MaxL(0, MinL(Mx, GTop + N));
+  GInvalAll;
+End;
+
+{ double clic : message WM_BUTTON1DBLCLK de PM (GDblMsg), sinon deux
+  clics sur le meme objet a moins de 600 ms (plein ecran) }
+Function GDouble(Obj : LongInt) : Boolean;
+Var T : LongInt; R : Boolean;
+Begin
+  T := NowMs;
+  If GDblMsg Then R := Obj = GLastObj
+  Else R := (Obj = GLastObj) And (T - GLastT < 600) And (T - GLastT >= 0);
+  GLastObj := Obj; GLastT := T;
+  If R Then GLastObj := -1;
+  GDouble := R;
+End;
+
+{ clic du bouton gauche }
+Procedure GuiClick(X, Y : LongInt);
+Var M, K, W, H, Dx, Dy, Bx : LongInt;
+Begin
+  If Not GuiOn Then Exit;
+  If GDlg <> 0 Then
+  Begin
+    W := 480;
+    H := 18 + GDlgN * 16 + 44;
+    If GDlg = 2 Then H := H + 24;
+    Dx := (GW - W) Div 2; Dy := (GH - H) Div 2;
+    K := Dy + 22 + GDlgN * 16;
+    If GDlg = 2 Then K := K + 24;
+    If (Y >= K + 6) And (Y <= K + 29) Then
+    Begin
+      Bx := Dx + W Div 2;
+      If (X >= Bx - 110) And (X <= Bx - 20) Then
+      Begin
+        If GDlg = 1 Then GDlgCancel Else GDlgOk;
+      End
+      Else If (GDlg <> 1) And (X >= Bx + 20) And (X <= Bx + 110) Then GDlgCancel;
+    End;
+    Exit;
+  End;
+  If GTxt Then
+  Begin
+    If GuiDone Then GLeaveTxt;
+    Exit;
+  End;
+  If GMenu >= 0 Then
+  Begin
+    K := GDropAt(X, Y);
+    If K > 0 Then
+    Begin
+      GAct(GMenu, K);
+      Exit;
+    End;
+    M := GTitleAt(X, Y);
+    If (M >= 0) And (M <> GMenu) Then
+    Begin
+      GMenu := M; GHover := -1;
+    End
+    Else GMenu := -1;
+    GInvalAll;
+    Exit;
+  End;
+  If Y < GMenuH Then
+  Begin
+    If (X >= 44) And (X <= 58) Then
+    Begin
+      GuiLeave;
+      Exit;
+    End;
+    M := GTitleAt(X, Y);
+    If M >= 0 Then
+    Begin
+      GMenu := M; GHover := -1;
+      GInvalAll;
+    End;
+    Exit;
+  End;
+  If GWinOn And (X >= GWX1) And (X <= GWX2) And (Y >= GWY1) And (Y <= GWY2) Then
+  Begin
+    GDrvSel := -1;
+    If (Y <= GWY1 + 17) Then
+    Begin
+      If (X >= GWX1 + 4) And (X <= GWX1 + 17) Then GWinBack;
+      Exit;
+    End;
+    If X > GCX2 Then
+    Begin
+      If Y <= GCY1 + 15 Then GScroll(-1)
+      Else If Y >= GCY2 - 15 Then GScroll(1)
+      Else If Y < (GCY1 + GCY2) Div 2 Then GScroll(-GVisRows)
+      Else GScroll(GVisRows);
+      Exit;
+    End;
+    K := GItemAt(X, Y);
+    GSel := K;
+    GInvalAll;
+    If (K >= 0) And GDouble(K) Then GOpenItem(K);
+    Exit;
+  End;
+  K := GDriveAt(X, Y);
+  If K >= 0 Then
+  Begin
+    GDrvSel := K; GSel := -1;
+    GInvalAll;
+    If GDouble(1000 + K) Then
+    Begin
+      If Drv[K].Mounted Then GOpenDir(K, Drv[K].RootFD, '/D' + Chr(48 + K), False)
+      Else
+      Begin
+        GMsg(GDrvName(K));
+        GLine('Pas de disquette dans ' + GDrvName(K) + ' : Disque - Monter une image...');
+      End;
+    End;
+    Exit;
+  End;
+  GDrvSel := -1; GSel := -1;
+  GInvalAll;
+End;
+
+{ deplacement : article survole d'un menu deroule }
+Procedure GuiMove(X, Y : LongInt);
+Var K, M : LongInt;
+Begin
+  GPx := X; GPy := Y;
+  If Not GuiOn Or (GMenu < 0) Or (GDlg <> 0) Then Exit;
+  K := GDropAt(X, Y);
+  If K <> GHover Then
+  Begin
+    GHover := K;
+    GInval(GMenuH, GMenuH + GDropH(GMenu) + 4);
+  End;
+  M := GTitleAt(X, Y);
+  If (M >= 0) And (M <> GMenu) Then
+  Begin
+    GMenu := M; GHover := -1;
+    GInvalAll;
+  End;
+End;
+
+{ -------------------------------------------------------- clavier }
+
+{ touche pour OS-9 (invite OS9: ou programme dans la fenetre de texte) }
+Procedure Os9Key(Ch, K : LongInt);
+Begin
+  Case K Of
+    K_UP : HostUp;
+    K_DOWN : HostDown;
+    K_LEFT, K_BS : KeyPut(8);
+    K_RIGHT : KeyPut(9);
+    K_DEL : KeyPut($18);
+    K_ENTER : KeyPut(13);
+    K_ESC : KeyPut($1B);
+  Else
+    If Ch > 0 Then HostKey(Ch);
+  End;
+End;
+
+Procedure GuiKey(Ch, K : LongInt);
+Var N : LongInt;
+Begin
+  If GDlg <> 0 Then
+  Begin
+    If K = K_ENTER Then
+    Begin
+      If GDlg = 1 Then GDlgCancel Else GDlgOk;
+    End
+    Else If K = K_ESC Then GDlgCancel
+    Else If GDlg = 2 Then
+    Begin
+      If K = K_BS Then
+      Begin
+        If GDlgIn <> '' Then Delete(GDlgIn, Length(GDlgIn), 1);
+      End
+      Else If (K = 0) And (Ch >= 32) And (Ch < 255) And (Length(GDlgIn) < 120) Then GDlgIn := GDlgIn + Chr(Ch);
+      GInvalAll;
+    End;
+    Exit;
+  End;
+  If GTxt Then
+  Begin
+    If GuiDone Then GLeaveTxt Else Os9Key(Ch, K);
+    Exit;
+  End;
+  If GMenu >= 0 Then
+  Begin
+    Case K Of
+      K_ESC : GMenu := -1;
+      K_UP, K_DOWN :
+        Begin
+          N := GHover;
+          If N < 1 Then
+          Begin
+            If K = K_UP Then N := GMenuN(GMenu) + 1 Else N := 0;
+          End;
+          Repeat
+            If K = K_UP Then Dec(N) Else Inc(N);
+            If N < 1 Then N := GMenuN(GMenu);
+            If N > GMenuN(GMenu) Then N := 1;
+          Until GItem(GMenu, N) <> '-';
+          GHover := N;
+        End;
+      K_LEFT : Begin GMenu := (GMenu + 3) Mod 4; GHover := -1; End;
+      K_RIGHT : Begin GMenu := (GMenu + 1) Mod 4; GHover := -1; End;
+      K_ENTER : If GHover > 0 Then GAct(GMenu, GHover);
+    End;
+    GInvalAll;
+    Exit;
+  End;
+  Case K Of
+    K_ENTER : If GSel >= 0 Then GOpenItem(GSel)
+              Else If (GDrvSel >= 0) And Drv[GDrvSel].Mounted Then GOpenDir(GDrvSel, Drv[GDrvSel].RootFD, '/D' + Chr(48 + GDrvSel), False);
+    K_ESC : If GWinOn Then GWinBack;
+    K_LEFT : Begin If GSel > 0 Then Dec(GSel) Else GSel := 0; End;
+    K_RIGHT : Begin If GSel < GItN - 1 Then Inc(GSel); End;
+    K_UP : Begin If GSel >= GCols Then GSel := GSel - GCols Else If GSel < 0 Then GSel := 0; End;
+    K_DOWN : Begin If GSel + GCols < GItN Then GSel := GSel + GCols Else If GSel < 0 Then GSel := 0; End;
+    K_PGUP : GScroll(-GVisRows);
+    K_PGDN : GScroll(GVisRows);
+    K_DEL : GAct(1, 8);
+  Else
+    If Ch = 6 Then Begin GMenu := 1; GHover := -1; End;     { Ctrl+F : Fichiers }
+  End;
+  If GItN = 0 Then GSel := -1;
+  If GSel >= 0 Then
+  Begin
+    N := GSel Div GCols;
+    If N < GTop Then GTop := N;
+    If N >= GTop + GVisRows Then GTop := N - GVisRows + 1;
+  End;
+  GInvalAll;
+End;
+
+{ touche en Level II (fenetre ou plein ecran) }
+Procedure L2Key(Ch, K : LongInt);
+Begin
+  If GuiOn Then GuiKey(Ch, K) Else Os9Key(Ch, K);
+End;
+
+{ ----------------------------------------------------------- tour }
+
+{ appelee a chaque tour : entree dans Multi-Vue, fin d'une commande,
+  horloge de la barre de menus }
+Procedure GuiPoll;
+Var Y, Mo, D, H, Mi, S : LongInt;
+Begin
+  If GuiEnter Then GuiStart;
+  If Not GuiOn Then Exit;
+  If GTxt And GuiDone And Not GDoneShown Then
+  Begin
+    GDoneShown := True;
+    If GQuiet And (TermOutN = GOut0) Then GLeaveTxt
+    Else
+    Begin
+      GQuiet := False;
+      GInvalAll;                          { barre d'etat : Termine }
+    End;
+  End;
+  Os9Clock(Y, Mo, D, H, Mi, S);
+  If H * 60 + Mi <> GClockMin Then GInval(0, GMenuH);
+End;
+
+{ met a jour l'image en Level II ; rend les rangees de points changees }
+Function L2Render(Var Y1, Y2 : LongInt) : Boolean;
+Var R, R1, R2 : LongInt; Was : Boolean;
+Begin
+  If Not GuiOn Then
+  Begin
+    If RenderRows(R1, R2) Then GDirty(R1 * 16, (R2 + 1) * 16 - 1);
+  End
+  Else
+  Begin
+    If GNeed Then GDrawAll;
+    If GTxt And ScrDirty Then
+    Begin
+      Was := False;
+      For R := 0 To TRows - 1 Do
+        If RowDirty[R] Then
+        Begin
+          GTxtRow(R);
+          RowDirty[R] := False;
+          GDirty(GTxtY + R * 16, GTxtY + R * 16 + 15);
+          Was := True;
+        End;
+      { le curseur a bouge : effacer l'ancien }
+      If (DrawnCy >= 0) And (DrawnCy < GTxtRows) And ((DrawnCy <> CurY) Or (DrawnCx <> CurX)) Then
+      Begin
+        GTxtRow(DrawnCy);
+        GDirty(GTxtY + DrawnCy * 16, GTxtY + DrawnCy * 16 + 15);
+      End;
+      DrawnCx := CurX; DrawnCy := CurY;
+      ScrDirty := False;
+    End;
+  End;
+  Y1 := GDY1; Y2 := GDY2;
+  GDY1 := GH; GDY2 := -1;
+  L2Render := Y2 >= Y1;
+End;
+
+{ fleche de la souris (plein ecran), dessinee dans l'image }
+Function PtrRow(R : LongInt) : String;
+Begin
+  Case R Of
+    0 : PtrRow := 'k...........';
+    1 : PtrRow := 'kk..........';
+    2 : PtrRow := 'kwk.........';
+    3 : PtrRow := 'kwwk........';
+    4 : PtrRow := 'kwwwk.......';
+    5 : PtrRow := 'kwwwwk......';
+    6 : PtrRow := 'kwwwwwk.....';
+    7 : PtrRow := 'kwwwwwwk....';
+    8 : PtrRow := 'kwwwwwwwk...';
+    9 : PtrRow := 'kwwwwwkkkk..';
+    10 : PtrRow := 'kwwkwwk.....';
+    11 : PtrRow := 'kwk.kwwk....';
+    12 : PtrRow := 'kk..kwwk....';
+    13 : PtrRow := 'k....kwwk...';
+    14 : PtrRow := '.....kwwk...';
+    15 : PtrRow := '......kk....';
+  Else
+    PtrRow := '';
+  End;
+End;
+
+Procedure GPtrHide;
+Var R, C, X, Y : LongInt;
+Begin
+  If Not GPtrDrawn Then Exit;
+  For R := 0 To 15 Do
+    For C := 0 To 11 Do
+    Begin
+      X := GPtrSx + C; Y := GPtrSy + R;
+      If (X >= 0) And (X < GW) And (Y >= 0) And (Y < GH) Then Fb[(GH - 1 - Y) * GW + X] := GPtrSave[R * 12 + C];
+    End;
+  GDirty(GPtrSy, GPtrSy + 15);
+  GPtrDrawn := False;
+End;
+
+Procedure GPtrShow;
+Var R, C, X, Y : LongInt; S : String;
+Begin
+  If GPtrDrawn Or Not GPtrOn Then Exit;
+  GPtrSx := GPx; GPtrSy := GPy;
+  For R := 0 To 15 Do
+  Begin
+    S := PtrRow(R);
+    For C := 0 To 11 Do
+    Begin
+      X := GPtrSx + C; Y := GPtrSy + R;
+      If (X >= 0) And (X < GW) And (Y >= 0) And (Y < GH) Then
+      Begin
+        GPtrSave[R * 12 + C] := Fb[(GH - 1 - Y) * GW + X];
+        If S[C + 1] = 'k' Then Fb[(GH - 1 - Y) * GW + X] := GC_BLACK
+        Else If S[C + 1] = 'w' Then Fb[(GH - 1 - Y) * GW + X] := GC_WHITE;
+      End;
+    End;
+  End;
+  GDirty(GPtrSy, GPtrSy + 15);
+  GPtrDrawn := True;
+End;
+
+{ couleurs de Level II (index 0 a 15 de l'image) ; 1 = texte de l'invite }
+Var
+  L2PalReq : Boolean;
+
+Function L2Rgb(I : LongInt) : LongInt;
+Begin
+  Case I Of
+    0 : L2Rgb := $000000;
+    1 : If TxtWhite Then L2Rgb := $E8E8E8 Else L2Rgb := $40FF40;
+    2 : L2Rgb := $FFFFFF;
+    3 : If GScheme = 2 Then L2Rgb := $006000 Else If GScheme = 1 Then L2Rgb := $303060 Else L2Rgb := $0000AA;
+    4 : L2Rgb := $5555FF;
+    5 : If GScheme = 2 Then L2Rgb := $208040 Else If GScheme = 1 Then L2Rgb := $808080 Else L2Rgb := $2850B0;
+    6 : L2Rgb := $C0C0C0;
+    7 : L2Rgb := $808080;
+    8 : L2Rgb := $404040;
+    9 : L2Rgb := $E00000;
+    10 : L2Rgb := $FFE040;
+    11 : L2Rgb := $00C000;
+    12 : L2Rgb := $00C0C0;
+    13 : L2Rgb := $C08000;
+    14 : L2Rgb := $FFF4B0;
+    15 : L2Rgb := $C000C0;
+  Else
+    L2Rgb := 0;
+  End;
+End;
+
+Procedure GSetScheme(N : LongInt);
+Begin
+  GScheme := N;
+  L2PalReq := True;
+  GInvalAll;
+End;
+
+{ rangees de points Y1 a Y2 (de haut en bas) vers la fenetre }
+Procedure BlitPix(Hps, Y1, Y2 : LongInt);
+Var P : Array[0..7] Of LongInt;
+Begin
+  P[0] := 0; P[1] := FbH - 1 - Y2; P[2] := FbW; P[3] := FbH - Y1;
+  P[4] := 0; P[5] := FbH - 1 - Y2; P[6] := FbW; P[7] := FbH - Y1;
+  Dummy := GpiDrawBits(Hps, LongInt(@Fb), LongInt(@Bmi), 4, LongInt(@P), $CC, 0);
+End;
+
+{ la rangee qui commence en A differe-t-elle de l'image deja montree ? }
+Function CompareRow(A : LongInt) : Boolean;
+Var K : LongInt; R : Boolean;
+Begin
+  R := False;
+  K := 0;
+  While (K < FbW) And Not R Do
+  Begin
+    If PeekL(LongInt(@Fb) + A + K) <> PeekL(LongInt(@GShad) + A + K) Then R := True;
+    K := K + 4;
+  End;
+  CompareRow := R;
+End;
+
+Procedure ShowL2;
+Var Y1, Y2, Hps : LongInt;
+Begin
+  GuiPoll;
+  If L2PalReq Then
+  Begin
+    L2PalReq := False;
+    SetPal;
+    GShadOk := False;
+    If GuiOn Then GInvalAll Else TermDirtyAll;
+  End;
+  If Not L2Render(Y1, Y2) Then Exit;
+  { seules les rangees vraiment changees vont a l'ecran }
+  If GShadOk Then
+  Begin
+    While (Y1 <= Y2) And Not CompareRow((FbH - 1 - Y1) * FbW) Do Inc(Y1);
+    While (Y2 >= Y1) And Not CompareRow((FbH - 1 - Y2) * FbW) Do Dec(Y2);
+    If Y1 > Y2 Then Exit;
+  End;
+  Move(Fb[(FbH - 1 - Y2) * FbW], GShad[(FbH - 1 - Y2) * FbW], (Y2 - Y1 + 1) * FbW);
+  If (Y1 = 0) And (Y2 = FbH - 1) Then GShadOk := True;
+  Hps := WinGetPS(Client);
+  If Hps = 0 Then Exit;
+  BlitPix(Hps, Y1, Y2);
+  Dummy := WinReleasePS(Hps);
+End;
+
 Procedure ShowChanges;
 Var R1, R2, Hps : LongInt;
 Begin
   If Client = 0 Then Exit;
+  If Level2 Then
+  Begin
+    ShowL2;
+    Exit;
+  End;
   If Not RenderRows(R1, R2) Then Exit;
   Hps := WinGetPS(Client);
   If Hps = 0 Then Exit;
@@ -8065,6 +9992,16 @@ Procedure PaintAll(H : LongInt);
 Var Hps, R1, R2 : LongInt;
 Begin
   Hps := WinBeginPaint(H, 0, 0);
+  If Level2 Then
+  Begin
+    If GuiOn Then GInvalAll Else TermDirtyAll;
+    Dummy := Ord(L2Render(R1, R2));
+    BlitPix(Hps, 0, FbH - 1);
+    Move(Fb, GShad, FbW * FbH);
+    GShadOk := True;
+    Dummy := WinEndPaint(Hps);
+    Exit;
+  End;
   TermDirtyAll;
   Dummy := Ord(RenderRows(R1, R2));
   BlitRows(Hps, 0, TRows - 1);
@@ -8074,6 +10011,11 @@ End;
 Procedure MarkMenus;
 Begin
   If HMenu = 0 Then Exit;
+  If Level2 Then
+  Begin
+    Dummy := WinSendMsg(HMenu, MM_SETITEMATTR, Mk2(CM_MV, 1), Mk2(MIA_CHECKED, Ord(GuiOn) * MIA_CHECKED));
+    Dummy := WinSendMsg(HMenu, MM_SETITEMATTR, Mk2(CM_PROMPT, 1), Mk2(MIA_CHECKED, Ord(Not GuiOn) * MIA_CHECKED));
+  End;
   Dummy := WinSendMsg(HMenu, MM_SETITEMATTR, Mk2(CM_COL32, 1), Mk2(MIA_CHECKED, Ord(Not Cols80) * MIA_CHECKED));
   Dummy := WinSendMsg(HMenu, MM_SETITEMATTR, Mk2(CM_COL80, 1), Mk2(MIA_CHECKED, Ord(Cols80) * MIA_CHECKED));
   Dummy := WinSendMsg(HMenu, MM_SETITEMATTR, Mk2(CM_GREEN, 1), Mk2(MIA_CHECKED, Ord(Not TxtWhite) * MIA_CHECKED));
@@ -8084,7 +10026,13 @@ End;
 Procedure SetGeometry(Resize : Boolean);
 Var Rc : Array[0..3] Of LongInt; Fw, Fh, Sw, Sh : LongInt;
 Begin
-  If Cols80 Then
+  If Level2 Then
+  Begin
+    { CoCo 3 : 80 colonnes sur 25 lignes, image de 640 x 400 }
+    CellW := 8; CellH := 16;
+    TermSetSize(80, 25);
+  End
+  Else If Cols80 Then
   Begin
     CellW := 8; CellH := 16;
     TermSetSize(80, 24);
@@ -8294,7 +10242,7 @@ Begin
         FbDir := S + '\'; FbFill;
       End
       Else If Sz < 0 Then
-        Dummy := WinMessageBox(HWND_DESKTOP, FbFrame, Z('Fichier introuvable : ' + S), Z2('OS-9 Level I'), 0,
+        Dummy := WinMessageBox(HWND_DESKTOP, FbFrame, Z('Fichier introuvable : ' + S), Z2('OS-9'), 0,
                                MB_OK Or MB_ICONWARNING Or MB_MOVEABLE)
       Else
       Begin
@@ -8468,6 +10416,21 @@ Begin
   D := 1;
   While (D < NDrv - 1) And Drv[D].Mounted Do Inc(D);
   E := DrvMount(D, P);
+  If Level2 And GuiOn Then
+  Begin
+    { Multi-Vue : la fenetre montre la disquette montee }
+    If E = 0 Then
+    Begin
+      If Not GTxt Then GOpenDir(D, Drv[D].RootFD, '/D' + Chr(48 + D), False);
+    End
+    Else
+    Begin
+      GMsg('Monter une image');
+      GLine('ERROR #' + IStr(E) + ' - ' + ErrText(E));
+    End;
+    GInvalAll;
+    Exit;
+  End;
   If E = 0 Then TermNote('/D' + Chr(48 + D) + ' = ' + P)
   Else TermNote('ERROR #' + IStr(E) + ' - ' + ErrText(E));
 End;
@@ -8491,6 +10454,7 @@ Begin
   Add('Utilitaires : attr build cmp copy date del deldir dir display dump echo free ident link list load ');
   Add('makdir mdir merge printerr procs pwd pxd rename setime sleep tmode unlink' + Chr(10));
   Add('OS2-Zero : mount, help, cls, bye (quitter)' + Chr(10));
+  If Level2 Then Add('Level II : gshell (Multi-Vue), control -e ; dans Multi-Vue, la case x revient ' + #133 + ' l''invite OS9:' + Chr(10));
   Add('Exemples 6809 dans /D0/CMDS : bonjour, compte, table, heure, devine, majus, lanceur' + Chr(10));
   Add('Ctrl+C interrompt, Ctrl+E arr' + #136 + 'te le programme.');
   Inc(InDlg);
@@ -8515,7 +10479,17 @@ Begin
         Begin
           Pr[PID_SHELL].XDrv := 0; Pr[PID_SHELL].XFd := Drv[0].RootFD; Pr[PID_SHELL].XName := '/D0';
         End;
-        TermNote('/D1 a /D3 d'#130'mont'#130's');
+        If Level2 And GuiOn Then
+        Begin
+          If GWinOn And (GWinD <> 0) Then
+          Begin
+            GWinOn := False;
+            GStN := 0;
+          End;
+          GDrvSel := -1;
+          GInvalAll;
+        End
+        Else TermNote('/D1 a /D3 d'#130'mont'#130's');
       End;
     CM_RESET :
       Begin
@@ -8535,8 +10509,36 @@ Begin
         SaveCfg;
         Dummy := WinInvalidateRect(Client, 0, 0);
       End;
+    CM_MV :
+      If Not GuiOn Then
+      Begin
+        { comme si l'on tapait gshell a l'invite }
+        If (ShState = SH_READ) And (LeOwner = PID_SHELL) And (LeBuf = '') Then
+        Begin
+          HostKey(Ord('g')); HostKey(Ord('s')); HostKey(Ord('h')); HostKey(Ord('e')); HostKey(Ord('l'));
+          HostKey(Ord('l')); HostKey(13);
+        End
+        Else Dummy := Ask('Le shell est occup'#130' : attendez l''invite OS9: (vide), puis tapez gshell.',
+                          'OS-9 Level II', MB_OK Or MB_INFORMATION);
+      End;
+    CM_PROMPT :
+      If GuiOn Then
+      Begin
+        If GTxt And Not GuiDone Then
+          Dummy := Ask('Un programme tourne dans Multi-Vue : attendez qu''il finisse (Ctrl+E l''arr'#136'te).',
+                       'OS-9 Level II', MB_OK Or MB_INFORMATION)
+        Else GuiLeave;
+      End;
     CM_HELP : DoHelp;
     CM_ABOUT :
+      If Level2 Then
+        Dummy := Ask('OS-9 Level II pour OS2-Zero' + Chr(10) +
+                     'Ecran 80 colonnes du CoCo 3 et Multi-Vue (gshell) r'#130#130'crits en Pascal, sur l'''#130'mulateur ' +
+                     'du 68B09E et le noyau OS-9 d''OS-9 Level I.' + Chr(10) +
+                     'Au d'#130'marrage : control -e puis gshell.' + Chr(10) +
+                     'Programme '#130'crit en Pascal et compil'#130' par OS2PC.', 'A propos d''OS-9 Level II',
+                     MB_OK Or MB_INFORMATION)
+      Else
       Dummy := Ask('OS-9 Level I pour OS2-Zero' + Chr(10) +
                    'Terminal OS-9, '#130'mulateur du 68B09E, noyau OS-9 Level I et syst'#138'me de fichiers RBF.' +
                    Chr(10) + 'D''apr'#138's le terminal OS-9 de DEVENV.PAS (DEV-COOLS).' + Chr(10) +
@@ -8559,6 +10561,38 @@ Begin
   Begin
     If ((Fl And KC_VIRTUALKEY) <> 0) And (Vk = VK_F4) Then Dummy := WinPostMsg(Client, WM_CLOSE, 0, 0)
     Else KeyChar := False;
+    Exit;
+  End;
+  If Level2 And GuiOn Then
+  Begin
+    If (Fl And KC_VIRTUALKEY) <> 0 Then
+      Case Vk Of
+        VK_BREAK : Begin TermSignal(2); Exit; End;
+        VK_BACKSPACE : Begin L2Key(0, K_BS); Exit; End;
+        VK_ENTER, VK_NEWLINE : Begin L2Key(13, K_ENTER); Exit; End;
+        VK_ESC : Begin L2Key(27, K_ESC); Exit; End;
+        VK_UP : Begin L2Key(0, K_UP); Exit; End;
+        VK_DOWN : Begin L2Key(0, K_DOWN); Exit; End;
+        VK_LEFT : Begin L2Key(0, K_LEFT); Exit; End;
+        VK_RIGHT : Begin L2Key(0, K_RIGHT); Exit; End;
+        VK_DELETE : Begin L2Key(0, K_DEL); Exit; End;
+        VK_PAGEUP : Begin L2Key(0, K_PGUP); Exit; End;
+        VK_PAGEDOWN : Begin L2Key(0, K_PGDN); Exit; End;
+        VK_TAB : Begin L2Key(9, 0); Exit; End;
+      End;
+    If (Fl And KC_CTRL) <> 0 Then
+    Begin
+      If (Ch >= $40) And (Ch < $80) Then L2Key(Ch And $1F, 0)
+      Else If (Ch > 0) And (Ch < 32) Then L2Key(Ch, 0)
+      Else KeyChar := False;
+      Exit;
+    End;
+    If ((Fl And KC_CHAR) <> 0) And (Ch > 0) Then
+    Begin
+      L2Key(Ch, 0);
+      Exit;
+    End;
+    KeyChar := False;
     Exit;
   End;
   If (Fl And KC_VIRTUALKEY) <> 0 Then
@@ -8589,6 +10623,9 @@ Begin
   KeyChar := False;
 End;
 
+Var
+  MenuGui : Boolean;
+
 Procedure TimerTick;
 Begin
   If InDlg > 0 Then Exit;
@@ -8605,7 +10642,12 @@ Begin
     BellReq := False;
     Dummy := DosBeep(880, 40);
   End;
-  If ScrDirty Then ShowChanges;
+  If ScrDirty Or Level2 Then ShowChanges;
+  If Level2 And (GuiOn <> MenuGui) Then
+  Begin
+    MenuGui := GuiOn;
+    MarkMenus;
+  End;
   If QuitReq Then
   Begin
     QuitReq := False;
@@ -8620,10 +10662,26 @@ Begin
     WM_PAINT : PaintAll(H);
     WM_ERASEBACKGROUND : MainProc := 1;
     WM_TIMER : If Lo16(Mp1) = 1 Then TimerTick;
-    WM_BUTTON1DOWN :
+    WM_BUTTON1DOWN, WM_BUTTON1DBLCLK :
       Begin
         Dummy := WinSetFocus(HWND_DESKTOP, H);
+        If Level2 And GuiOn And (InDlg = 0) Then
+        Begin
+          GDblMsg := Msg0 = WM_BUTTON1DBLCLK;
+          GuiClick(Lo16(Mp1), FbH - 1 - Hi16(Mp1));
+          GDblMsg := False;
+          ShowChanges;
+        End;
         MainProc := 1;
+      End;
+    WM_MOUSEMOVE :
+      Begin
+        If Level2 And GuiOn And (InDlg = 0) Then
+        Begin
+          GuiMove(Lo16(Mp1), FbH - 1 - Hi16(Mp1));
+          If GNeed Then ShowChanges;
+        End;
+        MainProc := WinDefWindowProc(H, Msg0, Mp1, Mp2);
       End;
     WM_COMMAND : Command(Lo16(Mp1));
     WM_CHAR :
@@ -8669,9 +10727,11 @@ Begin
 End;
 
 Procedure PmMain(Arg : String);
-Var Flg, H0, H1, H2, H3 : LongInt;
+Var Flg, H0, H1, H2, H3 : LongInt; S : String;
 Begin
-  InDlg := 0; Client := 0; Frame := 0; HMenu := 0; BlinkOn := True; BlinkT := 0; LastDir := '';
+  InDlg := 0; Client := 0; Frame := 0; HMenu := 0; BlinkOn := True; BlinkT := 0; LastDir := ''; MenuGui := False;
+  GDY1 := 0; GDY2 := -1; GScheme := 0; GListView := False; GSortName := True; L2PalReq := False; GPtrOn := False;
+  GShadOk := False; GDblMsg := False;
   Hab := WinInitialize(0);
   Hmq := WinCreateMsgQueue(Hab, 64);
   LoadFont;
@@ -8679,7 +10739,8 @@ Begin
   Dummy := WinRegisterClass(Hab, Z('OS9TERM'), LongInt(@MainProc), 0, 0);
   Dummy := WinRegisterClass(Hab, Z('Os9FDlg'), LongInt(@FbProc), 0, 0);
   Flg := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_MINBUTTON Or FCF_DLGBORDER Or FCF_TASKLIST;
-  Frame := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Flg), Z('OS9TERM'), Z2('OS-9 Level I'), 0, 0, 0,
+  If Level2 Then S := 'OS-9 Level II' Else S := 'OS-9 Level I';
+  Frame := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Flg), Z('OS9TERM'), Z2(S), 0, 0, 0,
                               LongInt(@Client));
   MenuLen := 0;
   H0 := MenuOpen;
@@ -8694,16 +10755,33 @@ Begin
   MenuClose(H1, 6);
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 200, '~Affichage');
   H2 := MenuOpen;
-  MItem(MIS_TEXT, 0, CM_COL32, '~32 colonnes (CoCo)');
-  MItem(MIS_TEXT, 0, CM_COL80, '~80 colonnes');
+  If Level2 Then
+  Begin
+    MItem(MIS_TEXT, 0, CM_MV, '~Multi-Vue (gshell)');
+    MItem(MIS_TEXT, 0, CM_PROMPT, '~Invite OS9: (80 colonnes)');
+  End
+  Else
+  Begin
+    MItem(MIS_TEXT, 0, CM_COL32, '~32 colonnes (CoCo)');
+    MItem(MIS_TEXT, 0, CM_COL80, '~80 colonnes');
+  End;
   MItem(MIS_SEPARATOR, 0, 0, '');
-  MItem(MIS_TEXT, 0, CM_GREEN, 'Texte ~vert');
-  MItem(MIS_TEXT, 0, CM_WHITE, 'Texte ~blanc');
+  If Level2 Then
+  Begin
+    MItem(MIS_TEXT, 0, CM_GREEN, 'Texte ~vert');
+    MItem(MIS_TEXT, 0, CM_WHITE, 'Texte ~blanc');
+  End
+  Else
+  Begin
+    MItem(MIS_TEXT, 0, CM_GREEN, #144'cran ~vert du VDG (texte noir)');
+    MItem(MIS_TEXT, 0, CM_WHITE, 'Texte ~blanc sur noir');
+  End;
   MenuClose(H2, 5);
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 300, 'A~ide');
   H3 := MenuOpen;
   MItem(MIS_TEXT, 0, CM_HELP, '~Commandes d''OS-9');
-  MItem(MIS_TEXT, 0, CM_ABOUT, '~A propos d''OS-9 Level I');
+  If Level2 Then MItem(MIS_TEXT, 0, CM_ABOUT, '~A propos d''OS-9 Level II')
+  Else MItem(MIS_TEXT, 0, CM_ABOUT, '~A propos d''OS-9 Level I');
   MenuClose(H3, 2);
   MenuClose(H0, 3);
   HMenu := WinCreateMenu(Frame, LongInt(@MenuT));
@@ -8723,10 +10801,21 @@ End;
 
 Procedure FsMain(Arg : String);
 Var Ki : Array[0..15] Of Byte; Cells : Array[0..159] Of Byte; Y, X, Attr, Ch, Sc, OldX, OldY : LongInt; Got : Boolean;
+    VSt : Array[0..3] Of Word;
 Begin
   TermSetSize(80, 25);
   Os9Boot(Arg);
-  If TxtWhite Then Attr := $0F Else Attr := $0A;
+  { ecran du VDG : caracteres noirs sur fond vert clair (fond intense au
+    lieu du clignotement : VioSetState, VIOINTENSITY) ; curseur plein }
+  If TxtWhite Then Attr := $0F
+  Else
+  Begin
+    VSt[0] := 6; VSt[1] := 2; VSt[2] := 1;
+    Dummy := VioSetState(LongInt(@VSt), 0);
+    Attr := $A0;
+  End;
+  VSt[0] := 0; VSt[1] := $FF9C; VSt[2] := 1; VSt[3] := 0;
+  Dummy := VioSetCurType(LongInt(@VSt), 0);
   OldX := -1; OldY := -1;
   TermDirtyAll;
   While Not QuitReq Do
@@ -8784,6 +10873,285 @@ Begin
   End;
   Os9Halt;
 End;
+
+{ ==================================================================== }
+{ Plein ecran de Level II : session graphique (d'apres ATARIST.PAS)     }
+{ ==================================================================== }
+{ VESA 640 x 480 en 256 couleurs a memoire lineaire (KrnVideo 2 et 3),
+  sinon VGA 12h (16 couleurs en quatre plans, ecrits par mots de 32 bits
+  compares a une copie). L'image de 640 x 400 est centree (40 lignes
+  noires en haut et en bas). Clavier par KrnKbdRead, souris par
+  KrnMouRead ; la fleche est dessinee dans l'image. Alt+F4, bye ou
+  Fichiers - Quitter OS-9 Level II ferment la session. }
+
+Type
+  TFsShad = Array[0..3, 0..9599] Of LongInt;
+
+Var
+  FsLfb, FsPitch, FsVbe, FsVbeLfb, FsMask : LongInt;
+  FsShadOk : Boolean;
+  FsTab : Array[0..255] Of LongInt;
+  FsShad : TFsShad;
+  FsPl : Array[0..3, 0..19] Of LongInt;
+
+Procedure OutB(P, V : LongInt);
+Begin
+  asm
+    mov edx,P
+    mov eax,V
+    out dx,al
+  end;
+End;
+
+Procedure FsFindVbe;
+Var I, N : LongInt; E : Array[0..12] Of LongInt;
+Begin
+  FsVbe := 0; FsVbeLfb := 0; FsPitch := 0;
+  If KVideo(0, 0, 0) = 0 Then Exit;
+  N := KVideo(1, 0, 0);
+  For I := 0 To N - 1 Do
+    If (FsVbe = 0) And (KVideo(2, I, LongInt(@E)) <> 0) Then
+      If (E[1] = 640) And (E[2] = 480) And (E[3] = 8) And (E[5] <> 0) And (E[4] >= 640) Then
+      Begin
+        FsVbe := E[0]; FsPitch := E[4]; FsVbeLfb := E[5];
+      End;
+End;
+
+Procedure FsInitTab;
+Var C : LongInt;
+Begin
+  For C := 0 To 255 Do
+  Begin
+    FsTab[C] := 0;
+    If (C And 1) <> 0 Then FsTab[C] := FsTab[C] Or $00000001;
+    If (C And 2) <> 0 Then FsTab[C] := FsTab[C] Or $00000100;
+    If (C And 4) <> 0 Then FsTab[C] := FsTab[C] Or $00010000;
+    If (C And 8) <> 0 Then FsTab[C] := FsTab[C] Or $01000000;
+  End;
+End;
+
+Procedure FsPalette;
+Const AttrMap : Array[0..15] Of Byte = (0, 1, 2, 3, 4, 5, $14, 7, $38, $39, $3A, $3B, $3C, $3D, $3E, $3F);
+Var I, C : LongInt;
+Begin
+  For I := 0 To 15 Do
+  Begin
+    C := L2Rgb(I);
+    If FsLfb <> 0 Then OutB($3C8, I) Else OutB($3C8, AttrMap[I]);
+    OutB($3C9, ((C Shr 16) And $FF) Shr 2);
+    OutB($3C9, ((C Shr 8) And $FF) Shr 2);
+    OutB($3C9, (C And $FF) Shr 2);
+  End;
+End;
+
+Procedure FsSetMode;
+Var I : LongInt;
+Begin
+  FsShadOk := False; FsMask := -1;
+  If (FsVbe <> 0) And (KVideo(3, FsVbe, 0) = 0) Then
+  Begin
+    FsLfb := FsVbeLfb;
+    For I := 0 To 479 Do FillChar(Pointer(FsLfb + I * FsPitch)^, 640, 0);
+  End
+  Else
+  Begin
+    FsLfb := 0;
+    Dummy := KVideo(4, $12, 0);
+  End;
+  FsPalette;
+End;
+
+{ rangees R1 a R2 de l'image (de haut en bas) vers l'ecran, ligne 40 + R }
+Procedure FsFlush(R1, R2 : LongInt);
+Var R, Y, A, S, X, D, G, K, P, Acc, W : LongInt; Dif : Boolean;
+Begin
+  If R1 < 0 Then R1 := 0;
+  If R2 > FbH - 1 Then R2 := FbH - 1;
+  If FsLfb <> 0 Then
+  Begin
+    For R := R1 To R2 Do
+    Begin
+      A := FsLfb + (40 + R) * FsPitch;
+      S := LongInt(@Fb) + (FbH - 1 - R) * FbW;
+      Move(Pointer(S)^, Pointer(A)^, FbW);
+    End;
+    Exit;
+  End;
+  OutB($3CE, 5); OutB($3CF, 0);
+  OutB($3CE, 1); OutB($3CF, 0);
+  OutB($3CE, 3); OutB($3CF, 0);
+  OutB($3CE, 8); OutB($3CF, $FF);
+  For R := R1 To R2 Do
+  Begin
+    Y := 40 + R;
+    S := (FbH - 1 - R) * FbW;
+    For D := 0 To 19 Do
+    Begin
+      For P := 0 To 3 Do FsPl[P, D] := 0;
+      For G := 0 To 3 Do
+      Begin
+        Acc := 0;
+        X := S + D * 32 + G * 8;
+        For K := 0 To 7 Do Acc := (Acc Shl 1) Or FsTab[Fb[X + K]];
+        For P := 0 To 3 Do
+          FsPl[P, D] := FsPl[P, D] Or (((Acc Shr (P * 8)) And $FF) Shl (G * 8));
+      End;
+    End;
+    A := $A0000 + Y * 80;
+    W := Y * 20;
+    For P := 0 To 3 Do
+      For D := 0 To 19 Do
+      Begin
+        If Not FsShadOk Then Dif := True Else Dif := FsShad[P, W + D] <> FsPl[P, D];
+        If Dif Then
+        Begin
+          If FsMask <> P Then
+          Begin
+            OutB($3C4, 2); OutB($3C5, 1 Shl P);
+            FsMask := P;
+          End;
+          PokeL(A + D * 4, FsPl[P, D]);
+          FsShad[P, W + D] := FsPl[P, D];
+        End;
+      End;
+  End;
+  If (R1 = 0) And (R2 = FbH - 1) Then FsShadOk := True;
+End;
+
+{ touche lue par KrnKbdRead : V = (balayage shl 8) or caractere }
+Procedure FsKey(V, Xt : LongInt);
+Var Asc, Sc : LongInt;
+Begin
+  If (Xt And $60000) <> 0 Then Exit;
+  Asc := V And 255; Sc := (V Shr 8) And 255;
+  If ((Xt And 8) <> 0) And ((Sc = $3E) Or (Sc = $6B)) Then
+  Begin
+    QuitReq := True;
+    Exit;
+  End;
+  If (Xt And 8) <> 0 Then Exit;
+  If (Asc = 0) Or (Asc = $E0) Then
+  Begin
+    Case Sc Of
+      $48 : L2Key(0, K_UP);
+      $50 : L2Key(0, K_DOWN);
+      $4B : L2Key(0, K_LEFT);
+      $4D : L2Key(0, K_RIGHT);
+      $53 : L2Key(0, K_DEL);
+      $49 : L2Key(0, K_PGUP);
+      $51 : L2Key(0, K_PGDN);
+      $6B : QuitReq := True;
+    End;
+    Exit;
+  End;
+  Case Asc Of
+    13 : L2Key(13, K_ENTER);
+    27 : L2Key(27, K_ESC);
+    8, $7F : L2Key(0, K_BS);
+  Else
+    L2Key(Asc, 0);
+  End;
+End;
+
+Procedure FsMain2(Arg : String);
+Var Mine, Moved, Pend : Boolean; Ep, E, K, B, Btn, OldMode, Y1, Y2 : LongInt;
+    Kb : Array[0..3] Of LongInt; Mo : Array[0..3] Of LongInt;
+Begin
+  LoadFont;
+  CellW := 8; CellH := 16;
+  TermSetSize(80, 25);
+  FbW := 640; FbH := 400;
+  DefOpt[8] := 25;
+  GDY1 := 0; GDY2 := -1; GScheme := 0; GListView := False; GSortName := True; L2PalReq := False;
+  GPx := 320; GPy := 200; GPtrDrawn := False; GPtrOn := False; Btn := 0;
+  BlinkOn := True; BlinkT := 0; DrawnCx := -1; DrawnCy := -1;
+  Dummy := KSes(8, 1, 0);           { la session est graphique }
+  FsInitTab;
+  FsFindVbe;
+  Mine := False; Ep := -1; OldMode := 0;
+  Os9Boot(Arg);
+  While Not QuitReq Do
+  Begin
+    If KSes(9, 0, 0) = 1 Then
+    Begin
+      E := KSes(2, 0, 0);
+      If Not Mine Or (E <> Ep) Then
+      Begin
+        Mine := True; Ep := E;
+        OldMode := KKbdCtl(2, 0);
+        FsSetMode;
+        GPtrDrawn := False;
+        If GuiOn Then GInvalAll Else TermDirtyAll;
+        GDY1 := 0; GDY2 := FbH - 1;
+        While KMouRead(LongInt(@Mo)) = 1 Do ;
+        If FsLfb <> 0 Then ComOut('OS9 /L2 /PLEIN : VESA 640 x 480 x 8 (mode ' + IStr(FsVbe) + ')')
+        Else ComOut('OS9 /L2 /PLEIN : VGA 640 x 480 x 16 (plans)');
+      End;
+      While KKbdRead(LongInt(@Kb), 0) = 1 Do FsKey(Kb[0], Kb[1]);
+      K := 0;
+      While (K < 64) And (KMouRead(LongInt(@Mo)) = 1) Do
+      Begin
+        B := Mo[2];
+        If (B And $10000) <> 0 Then
+        Begin
+          GPx := MaxL(0, MinL(FbW - 1, (Mo[0] * 640) Div 65536));
+          GPy := MaxL(0, MinL(FbH - 1, (Mo[1] * 480) Div 65536 - 40));
+        End
+        Else
+        Begin
+          GPx := MaxL(0, MinL(FbW - 1, GPx + Mo[0]));
+          GPy := MaxL(0, MinL(FbH - 1, GPy + Mo[1]));
+        End;
+        If GuiOn Then GuiMove(GPx, GPy);
+        If ((B And 1) <> 0) And ((Btn And 1) = 0) And GuiOn Then GuiClick(GPx, GPy);
+        Btn := B And 3;
+        Inc(K);
+      End;
+      Os9Tick(20);
+      If NowMs - BlinkT >= 400 Then
+      Begin
+        BlinkT := NowMs;
+        BlinkOn := Not BlinkOn;
+        RowDirty[CurY] := True;
+        ScrDirty := True;
+      End;
+      If BellReq Then
+      Begin
+        BellReq := False;
+        Dummy := DosBeep(880, 40);
+      End;
+      GuiPoll;
+      If L2PalReq Then
+      Begin
+        L2PalReq := False;
+        FsPalette;
+        If GuiOn Then GInvalAll Else TermDirtyAll;
+      End;
+      GPtrOn := GuiOn;
+      Moved := (GPtrDrawn <> GPtrOn) Or (GPtrDrawn And ((GPx <> GPtrSx) Or (GPy <> GPtrSy)));
+      Pend := Moved Or GNeed Or ScrDirty Or (GDY2 >= GDY1);
+      If Pend Then
+      Begin
+        GPtrHide;
+        If L2Render(Y1, Y2) Then GDirty(Y1, Y2);
+        GPtrShow;
+        If GDY2 >= GDY1 Then FsFlush(GDY1, GDY2);
+        GDY1 := FbH; GDY2 := -1;
+      End;
+      If Not Os9Busy Then Dummy := DosSleep(10);
+    End
+    Else
+    Begin
+      If Mine Then Dummy := KKbdCtl(2, OldMode);
+      Mine := False;
+      Os9Tick(20);
+      Dummy := DosSleep(30);
+    End;
+  End;
+  If Mine Then Dummy := KKbdCtl(2, OldMode);
+  Os9Halt;
+  Dummy := KVideo(4, 3, 0);
+End;
 {$ENDIF}
 
 { ==================================================================== }
@@ -8820,7 +11188,7 @@ BEGIN
   {$ELSE}
   D0Path := 'D0.OS9';
   {$ENDIF}
-  FsMode := False; TstMode := False; Help1 := False; StartArg := ''; TKN := 0;
+  FsMode := False; TstMode := False; Help1 := False; StartArg := ''; TKN := 0; Level2 := False;
   K := 1;
   While K <= ParamCount Do
   Begin
@@ -8828,6 +11196,7 @@ BEGIN
     U := UpStr(S);
     If TstMode Then TestAdd(S)
     Else If (U = '/PLEIN') Or (U = '/FS') Then FsMode := True
+    Else If (U = '/L2') Or (U = '/LEVEL2') Then Level2 := True
     Else If U = '/TEST' Then TstMode := True
     Else If (Copy(U, 1, 5) = '/IMG:') Then StartArg := Copy(S, 6, 255)
     {$IFDEF OS2PC}
@@ -8842,21 +11211,32 @@ BEGIN
   End;
   If Help1 Then
   Begin
-    HelpOut('OS9 - terminal OS-9 Level I (68B09E et noyau OS-9 r'#130'crits en Pascal)');
+    HelpOut('OS9 - terminal OS-9 Level I et II (68B09E et noyau OS-9 r'#130'crits en Pascal)');
     HelpOut('');
-    HelpOut('OS9 [image.OS9 | module] [/PLEIN] [/32 | /80] [/VERT | /BLANC]');
+    HelpOut('OS9 [image.OS9 | module] [/L2] [/PLEIN] [/32 | /80] [/VERT | /BLANC]');
     HelpOut('OS9 /IMG:image.OS9 /TEST "commande" "commande|commande"...');
     HelpOut('');
     HelpOut('  image.OS9  disquette OS-9 (.OS9, .DSK, .VDK) mont'#130'e en /D1');
     HelpOut('  module     module OS-9 (6809) ex'#130'cut'#130' au d'#130'marrage');
-    HelpOut('  /PLEIN     plein '#130'cran texte (80 x 25) ; sans lui : fen'#136'tre de PM');
+    HelpOut('  /L2        OS-9 Level II du CoCo 3 : control -e et gshell (Multi-Vue)');
+    HelpOut('  /PLEIN     plein '#130'cran (Level I : texte 80 x 25 ; Level II : graphique)');
     HelpOut('  /32 /80    32 colonnes (CoCo) ou 80 colonnes (fen'#136'tre)');
-    HelpOut('  /VERT /BLANC  couleur du texte (fen'#136'tre)');
+    HelpOut('  /VERT      Level I : texte noir sur fond vert (VDG du CoCo, par d'#130'faut)');
+    HelpOut('  /BLANC     texte blanc sur noir');
     HelpOut('  /TEST      ex'#130'cute les commandes, sortie sur COM1');
     HelpOut('');
-    HelpOut('Disque syst'#138'me /D0 : C:\OS9\D0.OS9 (cr'#130#130' au premier lancement).');
+    HelpOut('Disque syst'#138'me /D0 : C:\OS9\D0.OS9 (Level II : D0L2.OS9), cr'#130#130' au premier lancement.');
     HelpOut('Quitter : bye (ou ex), Alt+F4, ou Fichier - Quitter.');
     Halt(0);
+  End;
+  { Level II : son propre disque systeme (CMDS/ICONS de Multi-Vue) }
+  If Level2 Then
+  Begin
+    {$IFDEF OS2PC}
+    D0Path := 'C:\OS9\D0L2.OS9';
+    {$ELSE}
+    D0Path := 'D0L2.OS9';
+    {$ENDIF}
   End;
   If TstMode Then
   Begin
@@ -8864,7 +11244,8 @@ BEGIN
     Halt(0);
   End;
   {$IFDEF OS2PC}
-  If FsMode Then FsMain(StartArg) Else PmMain(StartArg);
+  If FsMode And Level2 Then FsMain2(StartArg)
+  Else If FsMode Then FsMain(StartArg) Else PmMain(StartArg);
   {$ELSE}
   ComOut('Sans OS2PC, seul le mode /TEST est disponible : os9 /TEST "dir|free"');
   {$ENDIF}

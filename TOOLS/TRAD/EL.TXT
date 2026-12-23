@@ -489,6 +489,8 @@ B0CF5B	Παράθυρο Zero PowerSheller
 86A3D4	Παράθυρο Amiga
 F496B4	Παράθυρο OS-9 Level I
 1FC249	OS-9 Level I σε πλήρη οθόνη
+BD514E	Παράθυρο OS-9 Level II
+BB908C	OS-9 Level II σε πλήρη οθόνη
 38EA10	Εξομοιωτής PC
 6F0855	Τηλεόραση
 259069	Πρόγραμμα-πελάτης SourceForge

@@ -636,7 +636,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/OS9.PAS</b></td>
-			<td>OS-9 Level I (dossier Système OS2-Zero, objets « OS-9 Level I en fenêtre » et « OS-9 Level I plein écran ») : terminal OS-9 Level I du Color Computer d'après celui de DEVENV.PAS (DEV-COOLS) ; émulateur du 68B09E (6809), noyau OS-9 (appels SWI2, processus, tubes), shell, utilitaires et disques RBF réécrits en Pascal, sans module de Microware. Disque /D0 (<code>C:\OS9\D0.OS9</code>) créé au premier lancement avec des programmes 6809 d'exemple et leurs sources ; disquettes OS-9 (.OS9, .DSK, .VDK) montées en /D1 à /D3.</td>
+			<td>OS-9 Level I (dossier Système OS2-Zero, objets « OS-9 Level I en fenêtre » et « OS-9 Level I plein écran ») : terminal OS-9 Level I du Color Computer d'après celui de DEVENV.PAS (DEV-COOLS) ; émulateur du 68B09E (6809), noyau OS-9 (appels SWI2, processus, tubes), shell, utilitaires et disques RBF réécrits en Pascal, sans module de Microware. Disque /D0 (<code>C:\OS9\D0.OS9</code>) créé au premier lancement avec des programmes 6809 d'exemple et leurs sources ; disquettes OS-9 (.OS9, .DSK, .VDK) montées en /D1 à /D3. Option <code>/L2</code> : OS-9 Level II du CoCo 3 (objets « OS-9 Level II en fenêtre » et « OS-9 Level II plein écran »), <code>control -e</code> et <code>gshell</code> lancés d'office, Multi-Vue réécrit en Pascal (lecteurs, fenêtre de répertoire à icônes, programmes lancés par un double clic), invite <code>OS9:</code> de 80 colonnes ; disque <code>C:\OS9\D0L2.OS9</code>. Voir <a href="Programmes-Système#os-9-level-ii-et-multi-vue-appsos9pas-l2">OS-9 Level II</a>.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/ARCHITEC.PAS</b></td>

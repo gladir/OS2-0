@@ -489,6 +489,8 @@ B0CF5B	Zero PowerSheller சாளரம்
 86A3D4	Amiga சாளரம்
 F496B4	OS-9 Level I சாளரம்
 1FC249	முழுத்திரை OS-9 Level I
+BD514E	OS-9 Level II சாளரம்
+BB908C	முழுத்திரை OS-9 Level II
 38EA10	பிசி எமுலேட்டர்
 6F0855	தொலைக்காட்சி
 259069	SourceForge கிளையன்

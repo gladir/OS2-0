@@ -489,6 +489,8 @@ B0CF5B	Zero PowerSheller ਵਿੰਡੋ
 86A3D4	Amiga ਵਿੰਡੋ
 F496B4	OS-9 Level I ਵਿੰਡੋ
 1FC249	ਪੂਰੀ ਸਕਰੀਨ OS-9 Level I
+BD514E	OS-9 Level II ਵਿੰਡੋ
+BB908C	ਪੂਰੀ ਸਕਰੀਨ OS-9 Level II
 38EA10	ਪੀਸੀ ਇਮੂਲੇਟਰ
 6F0855	ਟੈਲੀਵਿਜ਼ਨ
 259069	SourceForge ਕਲਾਇੰਟ

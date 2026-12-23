@@ -1084,6 +1084,9 @@ Exemples AMIGA "$ROOT"/IMAGE/AMIGA/*.*
 # recrits en Pascal ; les programmes 6809 d'exemple et leurs sources sont
 # dans le source et vont sur le disque /D0 (C:\OS9\D0.OS9) cree au premier
 # lancement ; "OS9 image.OS9" monte une disquette OS-9 en /D1
+# Le meme OS9.EXE donne aussi OS-9 Level II en fenetre et plein ecran
+# (option /L2 : ecran 80 colonnes du CoCo 3, control -e et gshell lances
+# d'office, Multi-Vue recrit en Pascal ; disque C:\OS9\D0L2.OS9)
 echo "== OS-9 Level I (OS2PC : APPS/OS9.PAS)"
 "$W/os2pc" -Q "$ROOT/APPS/OS9.PAS" "$W/cd/OS9.EXE" > "$W/OS9.log" 2>&1 || { cat "$W/OS9.log"; exit 1; }
 # Carnet d'adresses (dossier Productivite) : portage de WAB.PAS du depot

@@ -489,6 +489,8 @@ B0CF5B	Zero PowerSheller ജാലകം
 86A3D4	Amiga ജാലകം
 F496B4	OS-9 Level I ജാലകം
 1FC249	പൂർണ്ണ സ്ക്രീൻ OS-9 Level I
+BD514E	OS-9 Level II ജാലകം
+BB908C	പൂർണ്ണ സ്ക്രീൻ OS-9 Level II
 38EA10	പിസി എമുലേറ്റർ
 6F0855	ടെലിവിഷൻ
 259069	SourceForge ക്ലയന്റ്

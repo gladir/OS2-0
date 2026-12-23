@@ -489,6 +489,8 @@ B0CF5B	חלון Zero PowerSheller
 86A3D4	חלון Amiga
 F496B4	חלון OS-9 Level I
 1FC249	OS-9 Level I במסך מלא
+BD514E	חלון OS-9 Level II
+BB908C	OS-9 Level II במסך מלא
 38EA10	אמולטור PC
 6F0855	טלוויזיה
 259069	לקוח SourceForge

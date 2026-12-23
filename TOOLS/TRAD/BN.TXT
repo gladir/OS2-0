@@ -489,6 +489,8 @@ B0CF5B	Zero PowerSheller উইন্ডো
 86A3D4	Amiga উইন্ডো
 F496B4	OS-9 Level I উইন্ডো
 1FC249	পূর্ণ পর্দায় OS-9 Level I
+BD514E	OS-9 Level II উইন্ডো
+BB908C	পূর্ণ পর্দায় OS-9 Level II
 38EA10	পিসি এমুলেটর
 6F0855	টেলিভিশন
 259069	SourceForge ক্লায়েন্ট

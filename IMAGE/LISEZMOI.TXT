@@ -6372,6 +6372,28 @@ Quitter : bye (ou ex), Alt+F4, ou Fichier -> Quitter. Ctrl+C interrompt
 et Ctrl+E arrete le programme en cours. OS9 /? donne la syntaxe ;
 OS9 /TEST "commande" ... execute des commandes, sortie sur COM1.
 
+Couleurs (correction) : comme l'ecran du VDG du CoCo, OS-9 Level I
+affiche des caracteres noirs sur fond vert, en fenetre (32 ou 80
+colonnes) et en plein ecran ; Affichage -> Texte blanc sur noir (ou
+OS9 /BLANC) reste offert.
+
+OS-9 Level II (OS9.EXE /L2)
+---------------------------
+Deux objets de plus dans le dossier Systeme OS2-Zero : "OS-9 Level II en
+fenetre" (OS9 /L2, fenetre de PM de 640 x 400) et "OS-9 Level II plein
+ecran" (OS9 /L2 /PLEIN, session graphique VESA 640 x 480 ou VGA 16
+couleurs). Meme emulateur du 68B09E, meme noyau et meme shell que Level I,
+avec l'ecran de 80 colonnes du CoCo 3 et Multi-Vue recrit en Pascal (sans
+module de Microware ni de Tandy). Au demarrage, control -e puis gshell
+sont tapes d'office : Multi-Vue s'ouvre tout de suite (menus OS9,
+Fichiers, Disque, Affichage ; lecteurs /d0 et /d1 ; fenetre /d0/cmds avec
+les icones des programmes). Un double clic ouvre un dossier, lance un
+programme dans une fenetre de texte ou liste un fichier. La case x (ou
+Fichiers -> Quitter Multi-Vue) rend l'invite OS9: de 80 colonnes ;
+gshell revient dans Multi-Vue. Quitter OS-9 Level II : Fichiers ->
+Quitter OS-9 Level II, bye, Alt+F4, ou Fichier -> Quitter en fenetre.
+Disque /D0 de Level II : C:\OS9\D0L2.OS9 (avec CMDS/ICONS).
+
 Zeroxder
 --------
 ZEROXDER.EXE (dossier Jeux) est un jeu d'action a defilement dans le

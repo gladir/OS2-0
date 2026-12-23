@@ -489,6 +489,8 @@ B0CF5B	Zero PowerSheller విండో
 86A3D4	Amiga విండో
 F496B4	OS-9 Level I విండో
 1FC249	పూర్తి తెర OS-9 Level I
+BD514E	OS-9 Level II విండో
+BB908C	పూర్తి తెర OS-9 Level II
 38EA10	పీసీ ఎమ్యులేటర్
 6F0855	టెలివిజన్
 259069	SourceForge క్లయింట్

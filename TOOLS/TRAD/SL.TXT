@@ -489,6 +489,8 @@ B0CF5B	Okno Zero PowerSheller
 86A3D4	Okno Amiga
 F496B4	Okno OS-9 Level I
 1FC249	OS-9 Level I čez cel zaslon
+BD514E	Okno OS-9 Level II
+BB908C	OS-9 Level II čez cel zaslon
 38EA10	Emulator PC
 6F0855	Televizor
 259069	Odjemalec SourceForge

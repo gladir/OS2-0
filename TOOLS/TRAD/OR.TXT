@@ -489,6 +489,8 @@ B0CF5B	Zero PowerSheller ୱିଣ୍ଡୋ
 86A3D4	Amiga ୱିଣ୍ଡୋ
 F496B4	OS-9 Level I ୱିଣ୍ଡୋ
 1FC249	ପୂର୍ଣ୍ଣ ପରଦା OS-9 Level I
+BD514E	OS-9 Level II ୱିଣ୍ଡୋ
+BB908C	ପୂର୍ଣ୍ଣ ପରଦା OS-9 Level II
 38EA10	ପିସି ଏମୁଲେଟର
 6F0855	ଟେଲିଭିଜନ
 259069	SourceForge କ୍ଲାଏଣ୍ଟ
