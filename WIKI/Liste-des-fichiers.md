@@ -568,7 +568,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/CODE.PAS</b></td>
-			<td>Vitrine Studio Code (dossier Developer Kit du bureau) : éditeur de code dans l'esprit de Visual Studio Code, aux menus d'OS/2 : Explorateur, Rechercher, Contrôle de code source (GIT.EXE), Exécuter (tasks.json, launch.json, compilateurs d'OS2-Zero), terminal intégré, palette des commandes ; même ligne de commande que <code>code</code> (<code>CODE .</code>). Projet d'exemple IMAGE/VSCODE (C:\VSCODE).</td>
+			<td>Vitrine Studio Code (dossier Developer Kit du bureau) : éditeur de code dans l'esprit de Visual Studio Code, aux menus d'OS/2 : Explorateur, Rechercher, Contrôle de code source (GIT.EXE), Exécuter (tasks.json, launch.json, compilateurs d'OS2-Zero), terminal intégré, palette des commandes ; même ligne de commande que <code>code</code> (<code>CODE .</code>) ; menu Chat : panneau de clavardage à trois onglets (ZeroCode, OpenAI, Anthropic) qui lance ZEROCODE.EXE en arrière-plan. Projet d'exemple IMAGE/VSCODE (C:\VSCODE).</td>
 		</tr>
 		<tr>
 			<td><b>APPS/LOGO.PAS</b></td>
@@ -576,7 +576,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/ZEROCODE.PAS</b></td>
-			<td>ZeroCode (dossier Developer Kit du bureau) : agent de programmation dans l'esprit d'OpenCode, aux menus d'OS/2 : conversations enregistrées (sessions), outils du modèle (lire, lister, chercher, modifier et écrire des fichiers, commandes de CMD.EXE, compilation par OS2PC et les autres compilateurs) avec autorisation ; fournisseurs Anthropic, OpenAI, Google Gemini, serveur compatible OpenAI (Ollama, llama.cpp...) ou modèle GGUF local (Qwen, DeepSeek, Llama, téléchargés de Hugging Face) ; ligne de commande (<code>/P</code>, <code>/JSON</code>) et protocole JSON (<code>/STDIO</code>, tube nommé <code>/SERVEUR</code>) pour l'intégrer à un autre programme. Exemples IMAGE/ZEROCODE (C:\ZEROCODE). Voir <a href="Programmes-Developer-Kit#zerocode-appszerocodepas">ZeroCode</a>.</td>
+			<td>ZeroCode (dossier Developer Kit du bureau) : agent de programmation dans l'esprit d'OpenCode, aux menus d'OS/2 : conversations enregistrées (sessions), outils du modèle (lire, lister, chercher, modifier et écrire des fichiers, commandes de CMD.EXE, compilation par OS2PC et les autres compilateurs) avec autorisation ; fournisseurs Anthropic, OpenAI, Google Gemini, serveur compatible OpenAI (Ollama, llama.cpp...) ou modèle GGUF local (Qwen, DeepSeek, Llama, téléchargés de Hugging Face) ; ligne de commande (<code>/P</code>, <code>/JSON</code>) et protocole JSON (<code>/STDIO</code>, tube nommé <code>/SERVEUR</code>) pour l'intégrer à un autre programme ; <code>/LISTE /JSON</code>, <code>/MODELES /JSON</code> et <code>/REJOUER</code> pour le menu Chat de Vitrine Studio Code. Exemples IMAGE/ZEROCODE (C:\ZEROCODE). Voir <a href="Programmes-Developer-Kit#zerocode-appszerocodepas">ZeroCode</a>.</td>
 		</tr>
 		<tr>
 			<td><b>NODE.PAS</b></td>

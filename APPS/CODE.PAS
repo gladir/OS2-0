@@ -5,8 +5,9 @@
   @description: CODE - Vitrine Studio Code, editeur de code a la maniere de
                 Visual Studio Code (barre d'activite, explorateur, recherche,
                 controle de code source, terminal integre, palette de
-                commandes, memes parametres de ligne de commande que "code"),
-                avec les menus et l'apparence d'OS/2 Warp.
+                commandes, memes parametres de ligne de commande que "code",
+                panneau de clavardage avec ZeroCode), avec les menus et
+                l'apparence d'OS/2 Warp.
 }
 
 Program Code;
@@ -91,6 +92,19 @@ Program Code;
   fin d'un programme qu'il lance). -r / --reuse-window : la fenetre deja
   ouverte (memoire partagee \SHAREMEM\VSCODE.IPC : poignee de la fenetre
   et file des demandes) recoit les fichiers et les dossiers.
+
+  Menu Chat (Ctrl+Alt+I, champ "ZeroCode" de la barre d'etat) : un
+  panneau de clavardage a droite des editeurs, a trois onglets :
+  "ZeroCode" (le fournisseur et le modele regles dans ZeroCode) puis deux
+  services externes, "OpenAI" et "Anthropic" par defaut, que ZeroCode
+  appelle directement (/FOURNISSEUR:openai, /FOURNISSEUR:anthropic) avec
+  la cle d'API reglee dans ZeroCode ou dans une variable d'environnement.
+  Chaque demande lance ZEROCODE.EXE en arriere-plan, en ligne de commande
+  (/FICHIER: demande, /JSON : un evenement par ligne, sortie redirigee
+  dans un fichier lu a la minuterie 12) : l'editeur reste libre, meme
+  avec un modele local tres lent ; Arreter tue le processus. Suite de la
+  conversation par /SESSION:id, historique par /LISTE /JSON, relecture
+  par /REJOUER, modeles par /MODELES /JSON (voir la section Clavardage).
 
   CODE /TEST (ou --test) : essais internes sans fenetre, resultats sur la
   sortie standard et sur COM1. }
@@ -188,7 +202,7 @@ Const
   { --- onglets du panneau --- }
   PN_PROBLEMS = 0; PN_OUTPUT = 1; PN_TERMINAL = 2;
   { --- zones du clavier --- }
-  FA_EDITOR = 0; FA_SIDE = 1; FA_PANEL = 2;
+  FA_EDITOR = 0; FA_SIDE = 1; FA_PANEL = 2; FA_CHAT = 3;
   { --- genres de documents --- }
   DK_TEXT = 0; DK_WELCOME = 1; DK_DIFF = 2; DK_KEYS = 3;
   { --- encodages, fins de ligne --- }
@@ -371,6 +385,44 @@ Var
   InsMode : Boolean;
   CloseCmd : LongInt;
 
+{ --- clavardage (menu Chat) : panneau de droite, ZeroCode --- }
+Const
+  CHATN = 3;                           { onglets : ZeroCode et deux services externes }
+  CHBUF = 49152;                       { texte des messages d'un onglet }
+  CHLINE = 32768;                      { ligne d'evenement JSON de ZeroCode }
+  CHMSG = 256;                         { messages d'un onglet }
+  CHROWS = 4000;                       { rangees affichees }
+  CHIN = 1000;                         { zone de saisie }
+  CHINROWS = 3;
+  CHM_ASK = 0; CHM_AGENT = 1; CHM_CHAT = 2;
+
+Type
+  TChArr = Array[0..CHLINE - 1] Of Char;
+  PChArr = ^TChArr;
+  TChat = Record
+    Name : String[24];                 { nom de l'onglet }
+    Prov : String[16];                 { fournisseur de ZeroCode ('' : son reglage) }
+    Model : String[60];
+    Url : String[120];
+    SesId : String[12];                { session de ZeroCode (suite de la conversation) }
+    Title : String[60];
+    Shown : String[60];                { fournisseur / modele annonces par "ready" }
+    Raw : String;                      { sortie hors JSON (message d'erreur) }
+    OutN : String[120];
+    Mem, BufLen, NMsg : LongInt;       { messages : Mem[0..CHBUF-1], puis la ligne en cours }
+    MRole : Array[0..CHMSG - 1] Of Byte;
+    MStart, MLen : Array[0..CHMSG - 1] Of LongInt;
+    AgentOpen, Busy, Killed, GotDone, GotErr, GotAny, Loaded : Boolean;
+    Purpose, Pid, OutH, RdPos, LineN, T0, Deltas, ExitCode, TokIn, TokOut, Top : LongInt;
+    InS : Array[0..CHIN] Of Char;
+    InLen, InCur : LongInt;
+  End;
+
+Var
+  Chats : Array[0..CHATN - 1] Of TChat;
+  ChatOn, ChatMax, ChatAttach, ChatTimerOn : Boolean;
+  ChatTab, ChatW, ChatX1, ChatMode : LongInt;
+
 { --- PMWIN.DLL, PMGPI.DLL, PMVIOP.DLL, DOSCALLS.DLL --- }
 Function WinInitialize(Fl : LongInt) : LongInt; External 'PMWIN';
 Function WinCreateMsgQueue(Hab, N : LongInt) : LongInt; External 'PMWIN';
@@ -440,6 +492,7 @@ Function KCmdLine : LongInt; External 'DOSCALLS' Name 'GetCommandLineA';
 Function KModName(H, Buf, Size : LongInt) : LongInt; External 'DOSCALLS' Name 'GetModuleFileNameA';
 Function DosWaitChild(Action, Option, PRes, PPid, Pid : LongInt) : LongInt; External 'DOSCALLS';
 Function DosKillProcess(Action, Pid : LongInt) : LongInt; External 'DOSCALLS';
+Function ChCloseH(H : LongInt) : LongInt; External 'DOSCALLS' Name 'CloseHandle';
 Function DosAllocSharedMem(PPb, PName, Cb, Flag : LongInt) : LongInt; External 'DOSCALLS';
 Function DosGetNamedSharedMem(PPb, PName, Flag : LongInt) : LongInt; External 'DOSCALLS';
 Function DosSleep(Ms : LongInt) : LongInt; External 'DOSCALLS';
@@ -4415,12 +4468,13 @@ End;
 { ==================================================================== }
 
 Const
-  NICON = 32;
+  NICON = 35;
   IC_FILES = 0; IC_SEARCH = 1; IC_SCM = 2; IC_RUN = 3; IC_EXT = 4; IC_GEAR = 5;
   IC_FOLDER = 6; IC_FOLDOPEN = 7; IC_FILE = 8; IC_PAS = 9; IC_CS = 10; IC_CPP = 11; IC_JS = 12;
   IC_JSON = 13; IC_MD = 14; IC_PY = 15; IC_HTML = 16; IC_CMD = 17; IC_ERR = 18; IC_WARN = 19;
   IC_INFO = 20; IC_CLOSE = 21; IC_TERM = 22; IC_PLUS = 23; IC_REFRESH = 24; IC_CHECK = 25;
   IC_SPLIT = 26; IC_TRASH = 27; IC_BRANCH = 28; IC_SYNC = 29; IC_COLLAPSE = 30; IC_NEWFOLD = 31;
+  IC_HIST = 32; IC_MAX = 33; IC_CHAT = 34;
   { . fond (couleur du dessous), k noir, w blanc, g gris fonce, l gris clair, b bleu fonce,
     B bleu, r rouge fonce, R rouge, y jaune, Y jaune fonce, n vert fonce, G vert, c cyan fonce, C cyan }
   IcoChars = '.kwglbBrRyYnGcC';
@@ -4586,7 +4640,22 @@ Const
     '................', '................', '..kkkkk.........', '.kYyyyyk........',
     '.kYyyyyykkkkkk..', '.kyyyyyyyyyyyk..', '.kyyyyyyyyyykkk.', '.kyyyyyyyyyykGk.',
     '.kyyyyyyyykkkGkk', '.kyyyyyyyykGGGGk', '.kyyyyyyyykkkGkk', '.kyyyyyyyyyykGk.',
-    '.kkkkkkkkkkkkkk.', '................', '................', '................');
+    '.kkkkkkkkkkkkkk.', '................', '................', '................',
+    { 32 historique (horloge) }
+    '................', '.....kkkkkk.....', '...kkwwwwwwkk...', '..kwwwwkwwwwwk..',
+    '..kwwwwkwwwwwk..', '.kwwwwwkwwwwwwk.', '.kwwwwwkwwwwwwk.', '.kwwwwwkkkkkwwk.',
+    '.kwwwwwwwwwwwwk.', '.kwwwwwwwwwwwwk.', '..kwwwwwwwwwwk..', '..kwwwwwwwwwwk..',
+    '...kkwwwwwwkk...', '.....kkkkkk.....', '................', '................',
+    { 33 agrandir }
+    '................', '................', '..kkkkkkkkkkkk..', '..kbbbbbbbbbbk..',
+    '..kbbbbbbbbbbk..', '..kwwwwwwwwwwk..', '..kwwwwwwwwwwk..', '..kwwwwwwwwwwk..',
+    '..kwwwwwwwwwwk..', '..kwwwwwwwwwwk..', '..kwwwwwwwwwwk..', '..kwwwwwwwwwwk..',
+    '..kkkkkkkkkkkk..', '................', '................', '................',
+    { 34 clavardage (bulles) }
+    '................', '.kkkkkkkkkk.....', '.kwwwwwwwwk.....', '.kwbbbbbbwk.....',
+    '.kwwwwwwwwk.....', '.kwbbbbwwwk.....', '.kkwkkkkkkkkkkk.', '..kk.kCCCCCCCCk.',
+    '..k..kCkkkkkkCk.', '.....kCCCCCCCCk.', '.....kCkkkkCCCk.', '.....kCCCCCCCCk.',
+    '.....kkkkkkkkCk.', '............kk..', '............k...', '................');
 
 Var
   IcoBmi : Array[0..16 + 256 * 4 - 1] Of Byte;
@@ -4683,6 +4752,7 @@ Procedure IniSave; Forward;
 Procedure ExplSync; Forward;
 Procedure ScmRefresh; Forward;
 Procedure UpdateMenus; Forward;
+Procedure PaintChat(Hps : LongInt); Forward;
 
 { ==================================================================== }
 { Geometrie des groupes d'editeurs                                      }
@@ -8501,6 +8571,12 @@ Begin
   SetTrimWs := False; SetFinalNl := False; SetGitEnabled := True; SetConfirmDelete := True;
   SetFormatOnSave := False; SetWelcome := True;
   SetTheme := 'OS/2 Warp';
+  { clavardage : ZeroCode, puis deux services externes appeles par ZeroCode }
+  Chats[0].Name := 'ZeroCode'; Chats[0].Prov := ''; Chats[0].Model := ''; Chats[0].Url := '';
+  Chats[1].Name := 'OpenAI'; Chats[1].Prov := 'openai'; Chats[1].Model := ''; Chats[1].Url := '';
+  Chats[2].Name := 'Anthropic'; Chats[2].Prov := 'anthropic'; Chats[2].Model := ''; Chats[2].Url := '';
+  ChatMode := CHM_ASK;
+  ChatAttach := True;
 End;
 
 { objet ("motif": true, ...) -> liste "motif,motif" }
@@ -8569,10 +8645,40 @@ Begin
 End;
 
 { appliquer un objet de parametres (racine R de JN) }
+{ parametres du clavardage : zerocode.chat1.name, .provider, .model,
+  .url (onglets 1 a 3), zerocode.mode, zerocode.attachActiveFile }
+Procedure ChApplySettings(R : LongInt);
+Var C, K : LongInt; B, S : String;
+Begin
+  For K := 0 To CHATN - 1 Do
+  Begin
+    B := 'zerocode.chat' + IStr(K + 1) + '.';
+    C := JSetting(R, B + 'name');
+    If (C >= 0) And (Trim(JN[C].Val) <> '') Then Chats[K].Name := Copy(Trim(JN[C].Val), 1, 24);
+    C := JSetting(R, B + 'provider');
+    If C >= 0 Then Chats[K].Prov := Copy(LowStr(Trim(JN[C].Val)), 1, 16);
+    C := JSetting(R, B + 'model');
+    If C >= 0 Then Chats[K].Model := Copy(Trim(JN[C].Val), 1, 60);
+    C := JSetting(R, B + 'url');
+    If C >= 0 Then Chats[K].Url := Copy(Trim(JN[C].Val), 1, 120);
+  End;
+  C := JSetting(R, 'zerocode.mode');
+  If C >= 0 Then
+  Begin
+    S := LowStr(JN[C].Val);
+    If S = 'agent' Then ChatMode := CHM_AGENT
+    Else If S = 'chat' Then ChatMode := CHM_CHAT
+    Else ChatMode := CHM_ASK;
+  End;
+  C := JSetting(R, 'zerocode.attachActiveFile');
+  If (C >= 0) And (JN[C].Kind = 4) Then ChatAttach := JN[C].Val = 'true';
+End;
+
 Procedure ApplySettingsObj(R : LongInt);
 Var C : LongInt; S : String;
 Begin
   If R < 0 Then Exit;
+  ChApplySettings(R);
   C := JSetting(R, 'editor.tabSize');
   If (C >= 0) And (JN[C].Kind = 3) Then SetTabSize := MaxI(1, MinI(16, StrToInt(JN[C].Val, 4)));
   C := JSetting(R, 'editor.insertSpaces');
@@ -8729,7 +8835,21 @@ Begin
     Else If K = 'PANH' Then PanH := MaxI(60, MinI(400, StrToInt(V, 140)))
     Else If K = 'ZOOM' Then SetZoom := MaxI(-1, MinI(3, StrToInt(V, 0)))
     Else If K = 'DIFFINLINE' Then DiffInline := V = '1'
-    Else If K = 'MINIMAP' Then MiniOn := V = '1';
+    Else If K = 'MINIMAP' Then MiniOn := V = '1'
+    Else If K = 'CHATON' Then ChatOn := V = '1'
+    Else If K = 'CHATW' Then ChatW := MaxI(0, MinI(2000, StrToInt(V, 0)))
+    Else If K = 'CHATTAB' Then ChatTab := MaxI(0, MinI(CHATN - 1, StrToInt(V, 0)))
+    Else If K = 'CHATMAX' Then ChatMax := V = '1'
+    Else If Copy(K, 1, 5) = 'CHSES' Then
+    Begin
+      I := StrToInt(Copy(K, 6, 2), 0);
+      If (I >= 1) And (I <= CHATN) Then Chats[I - 1].SesId := Copy(V, 1, 12);
+    End
+    Else If Copy(K, 1, 5) = 'CHTIT' Then
+    Begin
+      I := StrToInt(Copy(K, 6, 2), 0);
+      If (I >= 1) And (I <= CHATN) Then Chats[I - 1].Title := Copy(V, 1, 60);
+    End;
   End;
   Close(F);
   If IOResult <> 0 Then ;
@@ -8752,6 +8872,16 @@ Begin
   WriteLn(F, 'Zoom=', SetZoom);
   WriteLn(F, 'DiffInline=', Ord(DiffInline));
   WriteLn(F, 'Minimap=', Ord(MiniOn));
+  WriteLn(F, 'ChatOn=', Ord(ChatOn));
+  WriteLn(F, 'ChatW=', ChatW);
+  WriteLn(F, 'ChatTab=', ChatTab);
+  WriteLn(F, 'ChatMax=', Ord(ChatMax));
+  For K := 1 To CHATN Do
+    If Chats[K - 1].SesId <> '' Then
+    Begin
+      WriteLn(F, 'ChSes', K, '=', Chats[K - 1].SesId);
+      WriteLn(F, 'ChTit', K, '=', Chats[K - 1].Title);
+    End;
   For K := 1 To MAXREC Do
     If RecFiles[K] <> '' Then WriteLn(F, 'RecF', K, '=', RecFiles[K]);
   For K := 1 To MAXREC Do
@@ -9705,6 +9835,7 @@ Const
   QM_FILES = 1; QM_CMDS = 2; QM_LINE = 3; QM_SYMS = 4; QM_LANG = 5; QM_ENC = 6; QM_EOL = 7;
   QM_BRANCH = 8; QM_TASK = 9; QM_LAUNCH = 10; QM_TERM = 11; QM_INDENT = 12; QM_RECENT = 13;
   QM_GITMENU = 14; QM_INPUT = 15; QM_ENCSAVE = 16; QM_TABS = 17; QM_MERGEBR = 18; QM_THEME = 19;
+  QM_CHATHIST = 20; QM_CHATSVC = 21; QM_CHATMODEL = 22; QM_CHATMODE = 23; QI_CHATMODEL = 9001;
   QIROWS = 12;
 
 Var
@@ -11111,10 +11242,10 @@ Procedure PaintPanel(Hps : LongInt);
 Var X, Y, K, I, R, Fg, Bg, E, Wn, N, T, Row, Top, C, A, Ic : LongInt; S : String;
 Begin
   Y := PanY1;
-  FillR(Hps, EdX1, Y, CW, Y + SPLW, CLR_PALEGRAY);
-  DrawLn(Hps, EdX1, Y, CW - 1, Y, CLR_DARKGRAY);
+  FillR(Hps, EdX1, Y, EdX2, Y + SPLW, CLR_PALEGRAY);
+  DrawLn(Hps, EdX1, Y, EdX2 - 1, Y, CLR_DARKGRAY);
   Y := Y + SPLW;
-  FillR(Hps, EdX1, Y, CW, Y + PANH0, CLR_PALEGRAY);
+  FillR(Hps, EdX1, Y, EdX2, Y + PANH0, CLR_PALEGRAY);
   ProbCounts(E, Wn);
   X := EdX1 + 8;
   For K := 0 To 2 Do
@@ -11128,31 +11259,31 @@ Begin
     PanTabX[K] := X;
     If K = PanTab Then
     Begin
-      TextAt(Hps, X, Y + 4, CW, S, CLR_BLACK, CLR_PALEGRAY);
+      TextAt(Hps, X, Y + 4, EdX2, S, CLR_BLACK, CLR_PALEGRAY);
       FillR(Hps, X, Y + PANH0 - 3, X + Length(S) * CHW, Y + PANH0 - 1, CLR_DARKBLUE);
     End
-    Else TextAt(Hps, X, Y + 4, CW, S, CLR_DARKGRAY, CLR_PALEGRAY);
+    Else TextAt(Hps, X, Y + 4, EdX2, S, CLR_DARKGRAY, CLR_PALEGRAY);
     X := X + Length(S) * CHW;
     If (K = PN_PROBLEMS) And (E + Wn > 0) Then
     Begin
       S := IStr(E + Wn);
       FillR(Hps, X + 4, Y + 5, X + 8 + Length(S) * CHW + 4, Y + 19, CLR_DARKGRAY);
-      TextAt(Hps, X + 8, Y + 4, CW, S, CLR_WHITE, CLR_DARKGRAY);
+      TextAt(Hps, X + 8, Y + 4, EdX2, S, CLR_WHITE, CLR_DARKGRAY);
       X := X + Length(S) * CHW + 12;
     End;
     X := X + 24;
   End;
   { a droite : choix du terminal, nouveau, supprimer, fermer }
-  DrawIcon(Hps, IC_CLOSE, CW - 22, Y + 4);
+  DrawIcon(Hps, IC_CLOSE, EdX2 - 22, Y + 4);
   TermSelX1 := -1; TermSelX2 := -1;
   If PanTab = PN_TERMINAL Then
   Begin
-    DrawIcon(Hps, IC_TRASH, CW - 44, Y + 4);
-    DrawIcon(Hps, IC_PLUS, CW - 66, Y + 4);
+    DrawIcon(Hps, IC_TRASH, EdX2 - 44, Y + 4);
+    DrawIcon(Hps, IC_PLUS, EdX2 - 66, Y + 4);
     If CurTerm >= 0 Then
     Begin
       S := Copy(TermName(CurTerm), 1, 24);
-      TermSelX2 := CW - 72;
+      TermSelX2 := EdX2 - 72;
       TermSelX1 := TermSelX2 - Length(S) * CHW - 20;
       If TermSelX1 > X Then
       Begin
@@ -11168,11 +11299,11 @@ Begin
   Case PanTab Of
     PN_PROBLEMS :
       Begin
-        FillR(Hps, EdX1, Y, CW, PanY2, CLR_WHITE);
+        FillR(Hps, EdX1, Y, EdX2, PanY2, CLR_WHITE);
         ProbRowsBuild;
         If NProbs = 0 Then
         Begin
-          TextAt(Hps, EdX1 + 12, Y + 4, CW, L2('Aucun probl'#138'me n''a '#130't'#130' d'#130'tect'#130' dans l''espace de travail.',
+          TextAt(Hps, EdX1 + 12, Y + 4, EdX2, L2('Aucun probl'#138'me n''a '#130't'#130' d'#130'tect'#130' dans l''espace de travail.',
                  'No problems have been detected in the workspace.'), CLR_DARKGRAY, CLR_WHITE);
           Exit;
         End;
@@ -11189,15 +11320,15 @@ Begin
           N := ProbRow[I];
           If (N >= 0) And (N = ProbSel) Then Begin Fg := CLR_WHITE; Bg := CLR_DARKBLUE; End
           Else Begin Fg := CLR_BLACK; Bg := CLR_WHITE; End;
-          FillR(Hps, EdX1, Y, CW, Y + 16, Bg);
+          FillR(Hps, EdX1, Y, EdX2, Y + 16, Bg);
           If N < 0 Then
           Begin
             N := -N - 1;
             Arrow(Hps, EdX1 + 4, Y, EdX1 + 14, Y + 16, 1, CLR_BLACK);
             DrawIconBg(Hps, FileIcon(Probs[N].FileName), EdX1 + 16, Y, $FFFFFF);
             S := NameOf(Probs[N].FileName);
-            TextAt(Hps, EdX1 + 36, Y, CW, S, CLR_BLACK, CLR_WHITE);
-            TextAt(Hps, EdX1 + 44 + Length(S) * CHW, Y, CW, RelPath(DirOf(Probs[N].FileName)), CLR_DARKGRAY, CLR_WHITE);
+            TextAt(Hps, EdX1 + 36, Y, EdX2, S, CLR_BLACK, CLR_WHITE);
+            TextAt(Hps, EdX1 + 44 + Length(S) * CHW, Y, EdX2, RelPath(DirOf(Probs[N].FileName)), CLR_DARKGRAY, CLR_WHITE);
           End
           Else
           Begin
@@ -11209,31 +11340,31 @@ Begin
             End;
             DrawIconBg(Hps, Ic, EdX1 + 30, Y, $FFFFFF * Ord(Bg = CLR_WHITE) + $000080 * Ord(Bg <> CLR_WHITE));
             S := Probs[N].Text;
-            TextAt(Hps, EdX1 + 50, Y, CW - 4, S, Fg, Bg);
+            TextAt(Hps, EdX1 + 50, Y, EdX2 - 4, S, Fg, Bg);
             S := '  ' + Probs[N].Src + ' (' + IStr(Probs[N].Line) + ', ' + IStr(Probs[N].Col) + ')';
-            TextAt(Hps, EdX1 + 50 + Length(Probs[N].Text) * CHW, Y, CW - 4, S, CLR_DARKGRAY * Ord(Bg = CLR_WHITE) + CLR_PALEGRAY * Ord(Bg <> CLR_WHITE), Bg);
+            TextAt(Hps, EdX1 + 50 + Length(Probs[N].Text) * CHW, Y, EdX2 - 4, S, CLR_DARKGRAY * Ord(Bg = CLR_WHITE) + CLR_PALEGRAY * Ord(Bg <> CLR_WHITE), Bg);
           End;
           Y := Y + 16;
         End;
       End;
     PN_OUTPUT :
       Begin
-        FillR(Hps, EdX1, Y, CW, PanY2, CLR_WHITE);
+        FillR(Hps, EdX1, Y, EdX2, PanY2, CLR_WHITE);
         Top := OutTop;
         If (Top < 0) Or (Top > NOutLog - R) Then Top := MaxI(0, NOutLog - R);
         For K := 0 To R - 1 Do
         Begin
           If Top + K >= NOutLog Then Break;
-          TextAt(Hps, EdX1 + 8, Y, CW - 4, OutLog[Top + K], CLR_BLACK, CLR_WHITE);
+          TextAt(Hps, EdX1 + 8, Y, EdX2 - 4, OutLog[Top + K], CLR_BLACK, CLR_WHITE);
           Y := Y + 16;
         End;
       End;
   Else
     Begin
-      FillR(Hps, EdX1, Y, CW, PanY2, CLR_BLACK);
+      FillR(Hps, EdX1, Y, EdX2, PanY2, CLR_BLACK);
       If CurTerm < 0 Then
       Begin
-        TextAt(Hps, EdX1 + 8, Y + 4, CW, L2('Aucun terminal. Ctrl+Maj+'#151' en ouvre un.', 'No terminal. Ctrl+Shift+` opens one.'), CLR_PALEGRAY, CLR_BLACK);
+        TextAt(Hps, EdX1 + 8, Y + 4, EdX2, L2('Aucun terminal. Ctrl+Maj+'#151' en ouvre un.', 'No terminal. Ctrl+Shift+` opens one.'), CLR_PALEGRAY, CLR_BLACK);
         Exit;
       End;
       T := CurTerm;
@@ -11246,7 +11377,7 @@ Begin
         X := EdX1 + 6;
         S := '';
         A := -1;
-        For C := 0 To MinI(TCOLS, (CW - EdX1 - 10) Div CHW) - 1 Do
+        For C := 0 To MinI(TCOLS, (EdX2 - EdX1 - 10) Div CHW) - 1 Do
         Begin
           I := RdB(TermCell(T, Row, C) + 1);
           If (I <> A) And (S <> '') Then
@@ -11254,7 +11385,7 @@ Begin
             If (A And 15) = 0 Then Fg := CLR_PALEGRAY Else Fg := A And 15;
             If (A Shr 4) = 0 Then Bg := CLR_BLACK Else Bg := A Shr 4;
             If Fg = 8 Then Fg := CLR_DARKGRAY;
-            TextAt(Hps, X, Y, CW, S, Fg, Bg);
+            TextAt(Hps, X, Y, EdX2, S, Fg, Bg);
             X := X + Length(S) * CHW;
             S := '';
           End;
@@ -11267,7 +11398,7 @@ Begin
           If (A And 15) = 0 Then Fg := CLR_PALEGRAY Else Fg := A And 15;
           If (A Shr 4) = 0 Then Bg := CLR_BLACK Else Bg := A Shr 4;
           If Fg = 8 Then Fg := CLR_DARKGRAY;
-          TextAt(Hps, X, Y, CW, S, Fg, Bg);
+          TextAt(Hps, X, Y, EdX2, S, Fg, Bg);
         End;
         { ligne en cours de saisie (terminal simple) et curseur }
         If (Row = Terms[T].CRow) And (Focus = FA_PANEL) Then
@@ -11275,7 +11406,7 @@ Begin
           X := EdX1 + 6 + Terms[T].CCol * CHW;
           If (Terms[T].Kind = TK_SIMPLE) And Not Terms[T].Busy Then
           Begin
-            TextAt(Hps, X, Y, CW, Terms[T].Line, CLR_WHITE, CLR_BLACK);
+            TextAt(Hps, X, Y, EdX2, Terms[T].Line, CLR_WHITE, CLR_BLACK);
             X := X + Length(Terms[T].Line) * CHW;
           End;
           If Not Terms[T].Busy Or (Terms[T].Kind = TK_PTY) Then FillR(Hps, X, Y + 12, X + CHW, Y + 15, CLR_WHITE);
@@ -11292,7 +11423,7 @@ End;
 
 Const
   SF_BRANCH = 1; SF_PROBS = 2; SF_POS = 3; SF_INDENT = 4; SF_ENC = 5; SF_EOL = 6; SF_LANG = 7; SF_SYNC = 8;
-  SF_MSG = 9; SF_BELL = 10;
+  SF_MSG = 9; SF_BELL = 10; SF_CHAT = 11;
 
 Var
   StatFX1, StatFX2, StatFId : Array[0..11] Of LongInt;
@@ -11335,6 +11466,11 @@ Begin
   XR := CW - 4;
   W := ActDoc;
   StatField(Hps, XR, #15, SF_BELL, True);
+  { clavardage : ZeroCode (* : une reponse en cours) }
+  S := 'ZeroCode';
+  For E := 0 To CHATN - 1 Do
+    If Chats[E].Busy Then S := 'ZeroCode *';
+  StatField(Hps, XR, S, SF_CHAT, True);
   If (W >= 0) And (Docs[W].Kind = DK_TEXT) Then
   Begin
     StatField(Hps, XR, LangName[Docs[W].Lang], SF_LANG, True);
@@ -11378,7 +11514,7 @@ End;
 { ==================================================================== }
 
 Procedure Layout;
-Var X0, Ph : LongInt;
+Var X0, Ph, Wc : LongInt;
 Begin
   If StatusOn Then StatY := CH - STATH Else StatY := CH;
   X0 := 0;
@@ -11396,6 +11532,18 @@ Begin
     EdX1 := X0;
   End;
   EdX2 := CW;
+  { panneau de clavardage a droite (menu Chat) }
+  If ChatOn Then
+  Begin
+    Wc := ChatW;
+    If Wc <= 0 Then Wc := MaxI(256, (CW - EdX1) Div 2);
+    If Wc > CW - EdX1 - 120 Then Wc := MaxI(200, CW - EdX1 - 120);
+    ChatX1 := CW - Wc;
+    EdX2 := ChatX1 - SPLW;
+    If EdX2 < EdX1 + 40 Then EdX2 := EdX1 + 40;
+    If ChatMax Then ChatX1 := X0;
+  End
+  Else ChatX1 := CW;
   If PanelOn Then
   Begin
     Ph := PanH;
@@ -11443,18 +11591,22 @@ Begin
   End;
   Layout;
   If ActOn Then PaintActivity(Hps);
-  If SideOn Then PaintSide(Hps);
-  Keep := CurGrp;
-  For G := 0 To NGroups - 1 Do PaintGroup(Hps, G);
-  UseView(Keep);
-  If NGroups = 2 Then
+  If Not (ChatOn And ChatMax) Then
   Begin
-    If SplitDir = 0 Then FillR(Hps, GX2[0], EdY1, GX1[1], EdY2, CLR_PALEGRAY)
-    Else FillR(Hps, EdX1, GY2[0], EdX2, GY1[1], CLR_PALEGRAY);
+    If SideOn Then PaintSide(Hps);
+    Keep := CurGrp;
+    For G := 0 To NGroups - 1 Do PaintGroup(Hps, G);
+    UseView(Keep);
+    If NGroups = 2 Then
+    Begin
+      If SplitDir = 0 Then FillR(Hps, GX2[0], EdY1, GX1[1], EdY2, CLR_PALEGRAY)
+      Else FillR(Hps, EdX1, GY2[0], EdX2, GY1[1], CLR_PALEGRAY);
+    End;
+    If PanelOn Then PaintPanel(Hps);
   End;
-  If PanelOn Then PaintPanel(Hps);
+  If ChatOn Then PaintChat(Hps);
   If StatusOn Then PaintStatus(Hps);
-  If FindOn And (ActEdit >= 0) Then PaintFind(Hps);
+  If FindOn And (ActEdit >= 0) And Not (ChatOn And ChatMax) Then PaintFind(Hps);
   If QiOn Then PaintQi(Hps);
   Dummy := WinEndPaint(Hps);
 End;
@@ -11482,7 +11634,7 @@ End;
 Procedure RedrawEditors;
 Begin
   If QiOn Then Redraw
-  Else InvRect(EdX1, 0, CW, EdY2);
+  Else InvRect(EdX1, 0, EdX2, EdY2);
   RedrawStatus;
   If SideOn And ((SideView = VW_EXPLORER) And (SecOpenEd Or SecOutline)) Then InvRect(SideX1, 0, SideX2, StatY);
 End;
@@ -11494,7 +11646,7 @@ End;
 
 Procedure RedrawPanel;
 Begin
-  If PanelOn Then InvRect(EdX1, PanY1, CW, PanY2);
+  If PanelOn Then InvRect(EdX1, PanY1, EdX2, PanY2);
   RedrawStatus;
 End;
 
@@ -11567,6 +11719,9 @@ Const
   CM_SCMOPEN = 1230; CM_SCMSTAGE = 1231; CM_SCMUNSTAGE = 1232; CM_SCMDISCARD = 1233; CM_SCMOPENFILE = 1234;
   CM_RECF0 = 1300; CM_RECD0 = 1320; CM_RECNONE = 1340; CM_RECMENU = 1341; CM_PREFMENU = 1342;
   CM_APPMENU = 1343; CM_LAYMENU = 1344;
+  CM_CHATTOG = 1400; CM_CHATNEW = 1401; CM_CHATHIST = 1402; CM_CHATATTACH = 1403; CM_CHATSVC = 1404;
+  CM_CHATMODEL = 1405; CM_CHATMODE = 1406; CM_CHATSET = 1407; CM_CHATCLOSE = 1408; CM_CHATSTOP = 1409;
+  CM_CHATMAX = 1410; CM_CHATTAB1 = 1411; CM_CHATFOCUS = 1415; CM_CHATKEYS = 1416; CM_CHATSEND = 1417;
   MAXCMD = 200;
 
 Var
@@ -11760,6 +11915,16 @@ Begin
   CAdd(CM_TCLOSESAVED, 'Affichage : Fermer les ^editeurs enregistr^es', 'View: Close Saved Editors', 'Ctrl+K U');
   CAdd(CM_TCLOSEALL, 'Affichage : Fermer tous les ^editeurs', 'View: Close All Editors', 'Ctrl+K W');
   CAdd(CM_TKEEP, 'Affichage : Conserver l''^editeur ouvert', 'View: Keep Editor', 'Ctrl+K Enter');
+  CAdd(CM_CHATTOG, 'Chat : Ouvrir le panneau de clavardage (ZeroCode)', 'Chat: Open Chat (ZeroCode)', 'Ctrl+Alt+I');
+  CAdd(CM_CHATNEW, 'Chat : Nouvelle conversation', 'Chat: New Chat', 'Ctrl+L');
+  CAdd(CM_CHATHIST, 'Chat : Historique des conversations...', 'Chat: Show Chats...', '');
+  CAdd(CM_CHATATTACH, 'Chat : Joindre le fichier courant', 'Chat: Attach Active File', '');
+  CAdd(CM_CHATSVC, 'Chat : Choisir le service et le mod^gle...', 'Chat: Select Service and Model...', '');
+  CAdd(CM_CHATMODE, 'Chat : Choisir le mode (Demander, Agent, Clavardage)...', 'Chat: Select Mode (Ask, Agent, Chat)...', '');
+  CAdd(CM_CHATSTOP, 'Chat : Arr^xter la r^eponse', 'Chat: Stop Response', '');
+  CAdd(CM_CHATSET, 'Chat : Param^gtres du clavardage...', 'Chat: Chat Settings...', '');
+  CAdd(CM_CHATMAX, 'Chat : Agrandir le panneau de clavardage', 'Chat: Maximize Chat', '');
+  CAdd(CM_CHATCLOSE, 'Chat : Fermer le panneau de clavardage', 'Chat: Close Chat', '');
 End;
 
 Function CmdIndex(Id : LongInt) : LongInt;
@@ -11859,8 +12024,9 @@ End;
 Procedure MenuAttr(Id, Mask : LongInt; On : Boolean);
 Begin
   If (MenuHw = 0) Or TestMode Then Exit;
+  { mp2 : masque dans le mot bas, valeur dans le mot haut }
   If On Then Dummy := WinSendMsg(MenuHw, MM_SETITEMATTR, Id Or $10000, Mask Or (Mask Shl 16))
-  Else Dummy := WinSendMsg(MenuHw, MM_SETITEMATTR, Id Or $10000, Mask Shl 16);
+  Else Dummy := WinSendMsg(MenuHw, MM_SETITEMATTR, Id Or $10000, Mask);
 End;
 
 Function SubMenu(Id : LongInt) : LongInt;
@@ -12083,6 +12249,28 @@ Begin
   MC(CM_CLEARTERM, '~Effacer le terminal', 'C~lear Terminal');
   MC(CM_KILLTERM, 'Tuer le ter~minal', '~Kill Terminal');
   MenuClose(H1, MCount);
+  { Chat : clavardage avec ZeroCode (panneau de droite) }
+  MSub(900, '~Chat', '~Chat');
+  H1 := MenuOpen; MCount := 0;
+  MC(CM_CHATTOG, '~Ouvrir le panneau de clavardage', '~Open Chat');
+  MC(CM_CHATNEW, '~Nouvelle conversation', '~New Chat');
+  MC(CM_CHATHIST, '~Historique des conversations...', 'Chat ~History...');
+  MSep;
+  MC(CM_CHATTAB1, 'Onglet ~1 : ZeroCode', 'Tab ~1: ZeroCode');
+  MC(CM_CHATTAB1 + 1, 'Onglet ~2 : OpenAI', 'Tab ~2: OpenAI');
+  MC(CM_CHATTAB1 + 2, 'Onglet ~3 : Anthropic', 'Tab ~3: Anthropic');
+  MSep;
+  MC(CM_CHATATTACH, '~Joindre le fichier courant', '~Attach Active File');
+  MC(CM_CHATSVC, 'Choisir le ~service et le mod^gle...', 'Select ~Service and Model...');
+  MC(CM_CHATMODE, 'Choisir le mo~de...', 'Select ~Mode...');
+  MC(CM_CHATSTOP, '~Arr^xter la r^eponse', 'S~top Response');
+  MSep;
+  MC(CM_CHATSET, '~Param^gtres du clavardage...', 'Chat Se~ttings...');
+  MC(CM_CHATKEYS, '~Cl^es d''API (ZeroCode)...', 'API ~Keys (ZeroCode)...');
+  MSep;
+  MC(CM_CHATMAX, 'A~grandir le panneau', 'Ma~ximize Chat');
+  MC(CM_CHATCLOSE, '~Fermer le panneau', '~Close Chat');
+  MenuClose(H1, MCount);
   { Aide }
   MSub(800, 'A~ide', '~Help');
   H1 := MenuOpen; MCount := 0;
@@ -12095,7 +12283,7 @@ Begin
   MSep;
   MC(CM_ABOUT, '~A propos de ' + PRODUCT, '~About ' + PRODUCT);
   MenuClose(H1, MCount);
-  MenuClose(H0, 8);
+  MenuClose(H0, 9);
   MenuHw := WinCreateMenu(Frame, LongInt(@MenuT));
 End;
 
@@ -12127,6 +12315,12 @@ Begin
   MenuAttr(CM_CLOSEFOLDER, MIA_DISABLED, NRoots = 0);
   MenuAttr(CM_SAVEWSAS, MIA_DISABLED, NRoots = 0);
   MenuAttr(CM_WSSETJSON, MIA_DISABLED, NRoots = 0);
+  MenuAttr(CM_CHATTOG, MIA_CHECKED, ChatOn);
+  MenuAttr(CM_CHATMAX, MIA_CHECKED, ChatOn And ChatMax);
+  MenuAttr(CM_CHATATTACH, MIA_CHECKED, ChatAttach);
+  MenuAttr(CM_CHATSTOP, MIA_DISABLED, Not Chats[ChatTab].Busy);
+  MenuAttr(CM_CHATCLOSE, MIA_DISABLED, Not ChatOn);
+  For W := 0 To CHATN - 1 Do MenuAttr(CM_CHATTAB1 + W, MIA_CHECKED, ChatOn And (ChatTab = W));
   BuildRecentMenu;
 End;
 
@@ -13928,6 +14122,2263 @@ Begin
 End;
 
 { ==================================================================== }
+{ Clavardage (menu Chat) : panneau de droite, ZeroCode en arriere-plan  }
+{ ==================================================================== }
+{ Le panneau de clavardage se place a droite des editeurs (comme la
+  barre laterale secondaire de VS Code) et a trois onglets : "ZeroCode"
+  (le fournisseur et le modele regles dans ZeroCode) et deux services
+  externes, "OpenAI" et "Anthropic" par defaut, que ZeroCode appelle
+  directement sur leur API HTTPS (/FOURNISSEUR:openai, /FOURNISSEUR:
+  anthropic) avec la cle d'API reglee dans ZeroCode (ZEROCODE.INI) ou
+  dans une variable d'environnement. Chaque onglet a sa conversation, sa
+  zone de saisie, son modele et sa session de ZeroCode.
+
+  Chaque demande lance ZEROCODE.EXE en arriere-plan, en ligne de
+  commande (DosExecPgm asynchrone, comme les taches) :
+
+    ZEROCODE /FICHIER:VSCZCn.TXT /JSON [/FOURNISSEUR:f] [/MODELE:m]
+             [/URL:u] /LECTURE | /OUI [/OUTILS:NON] [/SESSION:id]
+             /DIR:dossier
+
+  La demande (et le fichier courant joint, au plus 400 lignes) est
+  ecrite en UTF-8 dans VSCZCn.TXT ; la sortie standard de ZeroCode est
+  redirigee dans VSCZCn.OUT : une ligne JSON par evenement (protocole de
+  ZeroCode : ready, user, text, tool_call, tool_result, info, error,
+  usage, done). La minuterie 12 (150 ms) lit la suite de ce fichier et
+  le processus est attendu sans bloquer (DosWaitChild sans attente) :
+  l'interface ne s'arrete jamais, meme quand le modele local met 20 s
+  par jeton. La conversation continue par /SESSION:id (sessions de
+  ZeroCode, C:\ZEROCODE\SESSIONS) ; l'historique vient de ZEROCODE
+  /LISTE /JSON, une ancienne conversation se relit par ZEROCODE
+  /SESSION:id /REJOUER, la liste des modeles par ZEROCODE /MODELES
+  /JSON. Arreter tue le processus (DosKillProcess) : ZeroCode a deja
+  enregistre la session apres chaque etape.
+
+  Sans fenetre, ZeroCode ne peut pas demander d'autorisation : le mode
+  "Demander" passe /LECTURE (outils de lecture seulement), le mode
+  "Agent" /OUI (ecrire, modifier, commandes, compilation), le mode
+  "Clavardage" /OUTILS:NON (le modele repond sans outils). }
+
+Const
+  CR_USER = 0; CR_AGENT = 1; CR_TOOL = 2; CR_RES = 3; CR_ERR = 4; CR_INFO = 5;
+  CP_NONE = 0; CP_CHAT = 1; CP_REPLAY = 2; CP_LIST = 3; CP_MODELS = 4;
+  { genres des rangees affichees }
+  RW_BLANK = 0; RW_TEXT = 1; RW_HEAD = 2; RW_BULLET = 3; RW_CODE = 4; RW_CODETOP = 5;
+  RW_CODEEND = 6; RW_USER = 7; RW_CHIP = 8; RW_TOOL = 9; RW_RES = 10; RW_ERR = 11;
+  RW_INFO = 12; RW_AGENT = 13;
+  RF_TOP = 1; RF_BOT = 2;
+  { disposition du panneau (points) }
+  CHHDR = 46;                          { onglets (24) et titre de la conversation (22) }
+  CHBOT = 104;                         { piece jointe (22), saisie (56), barre du bas (26) }
+  CHBUSY = 18;                         { "ZeroCode reflechit..." }
+  CHMAXFILE = 400;                     { lignes jointes au plus }
+  CHMAXJOIN = 24000;                   { octets joints au plus }
+
+Var
+  ChRowOfs : Array[0..CHROWS - 1] Of LongInt;
+  ChRowLen, ChRowMsg : Array[0..CHROWS - 1] Of Word;
+  ChRowKind, ChRowInd, ChRowFl, ChRowSt, ChRowLang : Array[0..CHROWS - 1] Of Byte;
+  ChMsgRow : Array[0..CHMSG] Of LongInt;
+  ChNRow, ChLayTab, ChLayCols, ChLayN : LongInt;
+  ChRdF, ChTmpF : File;
+  ChL : PChArr;                        { ligne d'evenement en cours d'analyse }
+  ChLN : LongInt;
+  JxOut : String;
+  JxSink, JxCnt, JxMax, JxNl : LongInt;
+  ChHistN, ChModNb : LongInt;
+  ChHistS : Array[0..79] Of String;   { id #9 date #9 titre }
+  ChModName : Array[0..99] Of String;
+  ChPickTab : LongInt;                 { onglet vise par un choix en cours }
+  ChAnim, ChKillT : LongInt;
+  ChKeyErr : Boolean;                  { la derniere erreur parle de cle d'API }
+  ChTabX1, ChTabX2 : Array[0..CHATN - 1] Of LongInt;
+  ChZcProv : String[16];               { reglages de ZeroCode (ZEROCODE.INI) }
+  ChZcModel : String[60];
+  ChZcKeys : String[80];
+  ChInTop : LongInt;
+
+Procedure ChatSyncMenu; Forward;
+
+{ partie N (0 id, 1 date, 2 titre) de la conversation K de l'historique }
+Function ChHistPart(K, N : LongInt) : String;
+Var S : String; P : LongInt;
+Begin
+  S := ChHistS[K];
+  While N > 0 Do
+  Begin
+    P := Pos(#9, S);
+    If P = 0 Then S := '' Else S := Copy(S, P + 1, 255);
+    Dec(N);
+  End;
+  P := Pos(#9, S);
+  If P > 0 Then S := Copy(S, 1, P - 1);
+  ChHistPart := S;
+End;
+
+Function ChMemOk(T : LongInt) : Boolean;
+Begin
+  If Chats[T].Mem = 0 Then
+    If DosAllocMem(LongInt(@Chats[T].Mem), CHBUF + CHLINE, $13) <> 0 Then Chats[T].Mem := 0;
+  ChMemOk := Chats[T].Mem <> 0;
+End;
+
+Function ChQ(S : String) : String;
+Begin
+  If Pos(' ', S) > 0 Then ChQ := '"' + S + '"' Else ChQ := S;
+End;
+
+{ nom affiche d'un fournisseur de ZeroCode }
+Function ChProvTitle(P : String) : String;
+Begin
+  P := LowStr(P);
+  If P = '' Then ChProvTitle := 'ZeroCode'
+  Else If P = 'openai' Then ChProvTitle := 'OpenAI'
+  Else If (P = 'anthropic') Or (P = 'claude') Then ChProvTitle := 'Anthropic'
+  Else If (P = 'google') Or (P = 'gemini') Then ChProvTitle := 'Google Gemini'
+  Else If P = 'compat' Then ChProvTitle := L2('Serveur compatible OpenAI', 'OpenAI-compatible server')
+  Else If (P = 'local') Or (P = 'gguf') Then ChProvTitle := L2('Mod^gle local (GGUF)', 'Local model (GGUF)')
+  Else ChProvTitle := P;
+End;
+
+{ fournisseur et modele par defaut de ZeroCode, cles presentes (sans
+  jamais garder ni afficher la valeur d'une cle) }
+Procedure ChReadZcIni;
+Var F : Text; S, K : String; P : LongInt;
+Begin
+  ChZcProv := 'anthropic'; ChZcModel := ''; ChZcKeys := ' ';
+  Assign(F, 'C:\ZEROCODE\ZEROCODE.INI');
+  {$I-} Reset(F); {$I+}
+  If IOResult <> 0 Then Exit;
+  While Not Eof(F) Do
+  Begin
+    ReadLn(F, S);
+    P := Pos('=', S);
+    If P = 0 Then Continue;
+    K := LowStr(Trim(Copy(S, 1, P - 1)));
+    If K = 'fournisseur' Then ChZcProv := Copy(LowStr(Trim(Copy(S, P + 1, 255))), 1, 16)
+    Else If Copy(K, 1, 4) = 'cle.' Then
+    Begin
+      If (Length(S) > P) And (Length(ChZcKeys) < 70) Then ChZcKeys := ChZcKeys + Copy(K, 5, 12) + ' ';
+    End
+    Else If K = 'modele.' + ChZcProv Then ChZcModel := Copy(Trim(Copy(S, P + 1, 255)), 1, 60);
+    S := '';
+  End;
+  Close(F);
+  If IOResult <> 0 Then ;
+End;
+
+{ fournisseur effectif d'un onglet }
+Function ChEffProv(T : LongInt) : String;
+Var M : String;
+Begin
+  M := Chats[T].Model;
+  If Chats[T].Prov <> '' Then ChEffProv := LowStr(Chats[T].Prov)
+  Else If Pos('/', M) > 0 Then ChEffProv := LowStr(Copy(M, 1, Pos('/', M) - 1))
+  Else ChEffProv := ChZcProv;
+End;
+
+{ une cle d'API est-elle connue pour ce fournisseur ? }
+Function ChKeyKnown(P : String) : Boolean;
+Var E : String;
+Begin
+  ChKeyKnown := True;
+  If (P = 'compat') Or (P = 'local') Or (P = 'gguf') Or (P = 'ollama') Then Exit;
+  If Pos(' ' + P + ' ', ChZcKeys) > 0 Then Exit;
+  If P = 'openai' Then E := GetEnv('OPENAI_API_KEY')
+  Else If (P = 'anthropic') Or (P = 'claude') Then E := GetEnv('ANTHROPIC_API_KEY')
+  Else If (P = 'google') Or (P = 'gemini') Then
+  Begin
+    E := GetEnv('GEMINI_API_KEY');
+    If E = '' Then E := GetEnv('GOOGLE_API_KEY');
+  End
+  Else E := 'x';
+  ChKeyKnown := E <> '';
+End;
+
+Function ChKeyVar(P : String) : String;
+Begin
+  If P = 'openai' Then ChKeyVar := 'OPENAI_API_KEY'
+  Else If (P = 'google') Or (P = 'gemini') Then ChKeyVar := 'GEMINI_API_KEY'
+  Else ChKeyVar := 'ANTHROPIC_API_KEY';
+End;
+
+{ "fournisseur / modele" de la barre du bas }
+Function ChModelLabel(T : LongInt) : String;
+Var P, M : String;
+Begin
+  P := ChEffProv(T);
+  M := Chats[T].Model;
+  If Pos('/', M) > 0 Then M := Copy(M, Pos('/', M) + 1, 60);
+  If (M = '') And (Chats[T].Prov = '') Then M := ChZcModel;
+  If M = '' Then M := ChProvTitle(P) + L2(' (d^efaut)', ' (default)');
+  ChModelLabel := M;
+End;
+
+Function ChModeName(M : LongInt) : String;
+Begin
+  Case M Of
+    CHM_AGENT : ChModeName := 'Agent';
+    CHM_CHAT : ChModeName := L2('Clavardage', 'Chat');
+  Else
+    ChModeName := L2('Demander', 'Ask');
+  End;
+End;
+
+{ titre d'une conversation sans le fichier joint }
+Function ChCleanTitle(S : String) : String;
+Var P : LongInt;
+Begin
+  P := Pos('[Fichier joint', S);
+  If P > 1 Then S := Trim(Copy(S, 1, P - 1));
+  ChCleanTitle := S;
+End;
+
+{ ------------------------------------------------ messages d'un onglet }
+
+Procedure ChDropFirst(T, N : LongInt);
+Var K, D : LongInt;
+Begin
+  If N <= 0 Then Exit;
+  If N >= Chats[T].NMsg Then
+  Begin
+    Chats[T].NMsg := 0;
+    Chats[T].BufLen := 0;
+  End
+  Else
+  Begin
+    D := Chats[T].MStart[N];
+    MemMove(Chats[T].Mem + D, Chats[T].Mem, Chats[T].BufLen - D);
+    Chats[T].BufLen := Chats[T].BufLen - D;
+    For K := N To Chats[T].NMsg - 1 Do
+    Begin
+      Chats[T].MRole[K - N] := Chats[T].MRole[K];
+      Chats[T].MStart[K - N] := Chats[T].MStart[K] - D;
+      Chats[T].MLen[K - N] := Chats[T].MLen[K];
+    End;
+    Chats[T].NMsg := Chats[T].NMsg - N;
+  End;
+  If T = ChLayTab Then ChLayTab := -1;
+End;
+
+{ place pour N octets : les plus anciens messages s'en vont }
+Function ChRoom(T, N : LongInt) : Boolean;
+Begin
+  While (Chats[T].BufLen + N > CHBUF) And (Chats[T].NMsg > 1) Do ChDropFirst(T, 1);
+  ChRoom := Chats[T].BufLen + N <= CHBUF;
+End;
+
+Procedure ChNewMsg(T, Role : LongInt);
+Var K : LongInt;
+Begin
+  If Not ChMemOk(T) Then Exit;
+  If Chats[T].NMsg >= CHMSG Then ChDropFirst(T, 1);
+  K := Chats[T].NMsg;
+  Chats[T].MRole[K] := Role;
+  Chats[T].MStart[K] := Chats[T].BufLen;
+  Chats[T].MLen[K] := 0;
+  Chats[T].NMsg := K + 1;
+  Chats[T].AgentOpen := Role = CR_AGENT;
+End;
+
+{ un caractere de plus au dernier message }
+Procedure ChPutCh(T : LongInt; C : Char);
+Var K : LongInt;
+Begin
+  If (Chats[T].NMsg = 0) Or (Chats[T].Mem = 0) Then Exit;
+  If Not ChRoom(T, 1) Then Exit;
+  K := Chats[T].NMsg - 1;
+  WrB(Chats[T].Mem + Chats[T].BufLen, Ord(C));
+  Inc(Chats[T].BufLen);
+  Inc(Chats[T].MLen[K]);
+End;
+
+Procedure ChPutStr(T : LongInt; Const S : String);
+Var K : LongInt;
+Begin
+  For K := 1 To Length(S) Do ChPutCh(T, S[K]);
+End;
+
+Procedure ChAddMsg(T, Role : LongInt; Const S : String);
+Begin
+  ChNewMsg(T, Role);
+  ChPutStr(T, S);
+  If Role <> CR_AGENT Then Chats[T].AgentOpen := False;
+End;
+
+Procedure ChClear(T : LongInt);
+Begin
+  Chats[T].NMsg := 0;
+  Chats[T].BufLen := 0;
+  Chats[T].AgentOpen := False;
+  Chats[T].Top := -1;
+  Chats[T].TokIn := 0; Chats[T].TokOut := 0;
+  If T = ChLayTab Then ChLayTab := -1;
+End;
+
+{ message de l'utilisateur relu : le fichier joint ("[Fichier joint :
+  chemin]" et son contenu) devient une pastille (#1 nom) }
+Procedure ChFixUser(T : LongInt);
+Const MK = #10#10'[Fichier joint : ';
+Var K, S, E, J, P, A : LongInt; Ok : Boolean; Nm : String;
+Begin
+  K := Chats[T].NMsg - 1;
+  If (K < 0) Or (K <> Chats[T].NMsg - 1) Then Exit;
+  A := Chats[T].Mem;
+  S := Chats[T].MStart[K]; E := S + Chats[T].MLen[K];
+  P := -1;
+  J := S;
+  While (P < 0) And (J + Length(MK) <= E) Do
+  Begin
+    Ok := True;
+    For K := 1 To Length(MK) Do
+      If Chr(RdB(A + J + K - 1)) <> MK[K] Then Ok := False;
+    If Ok Then P := J;
+    Inc(J);
+  End;
+  If P < 0 Then Exit;
+  Nm := '';
+  J := P + Length(MK);
+  While (J < E) And (RdB(A + J) <> Ord(']')) And (Length(Nm) < 120) Do
+  Begin
+    Nm := Nm + Chr(RdB(A + J));
+    Inc(J);
+  End;
+  K := Chats[T].NMsg - 1;
+  Chats[T].MLen[K] := P - S;
+  Chats[T].BufLen := P;
+  ChPutCh(T, #1);
+  ChPutStr(T, NameOf(Nm));
+End;
+
+{ ------------------------------- lecture des evenements JSON de ZeroCode }
+
+Function JxWs(P : LongInt) : LongInt;
+Begin
+  While (P < ChLN) And ((ChL^[P] = ' ') Or (ChL^[P] = #9) Or (ChL^[P] = #13) Or (ChL^[P] = #10)) Do Inc(P);
+  JxWs := P;
+End;
+
+{ position qui suit la valeur commencant en P }
+Function JxSkip(P : LongInt) : LongInt;
+Var D : LongInt; InS : Boolean; C : Char;
+Begin
+  P := JxWs(P);
+  JxSkip := P;
+  If P >= ChLN Then Exit;
+  C := ChL^[P];
+  If C = '"' Then
+  Begin
+    Inc(P);
+    While (P < ChLN) And (ChL^[P] <> '"') Do
+    Begin
+      If ChL^[P] = '\' Then Inc(P);
+      Inc(P);
+    End;
+    JxSkip := P + 1;
+    Exit;
+  End;
+  If (C = '{') Or (C = '[') Then
+  Begin
+    D := 0; InS := False;
+    While P < ChLN Do
+    Begin
+      C := ChL^[P];
+      If InS Then
+      Begin
+        If C = '\' Then Inc(P)
+        Else If C = '"' Then InS := False;
+      End
+      Else If C = '"' Then InS := True
+      Else If (C = '{') Or (C = '[') Then Inc(D)
+      Else If (C = '}') Or (C = ']') Then
+      Begin
+        Dec(D);
+        If D = 0 Then
+        Begin
+          JxSkip := P + 1;
+          Exit;
+        End;
+      End;
+      Inc(P);
+    End;
+    JxSkip := P;
+    Exit;
+  End;
+  While (P < ChLN) And (ChL^[P] <> ',') And (ChL^[P] <> '}') And (ChL^[P] <> ']') And (ChL^[P] > ' ') Do Inc(P);
+  JxSkip := P;
+End;
+
+{ valeur de la cle Key dans l'objet qui commence en P ; -1 : absente }
+Function JxKey(P : LongInt; Const Key : String) : LongInt;
+Var Q, K, N : LongInt; Ok : Boolean;
+Begin
+  JxKey := -1;
+  If P < 0 Then Exit;
+  P := JxWs(P);
+  If (P >= ChLN) Or (ChL^[P] <> '{') Then Exit;
+  Inc(P);
+  N := Length(Key);
+  Repeat
+    P := JxWs(P);
+    If (P >= ChLN) Or (ChL^[P] <> '"') Then Exit;
+    Ok := P + N + 1 < ChLN;
+    If Ok Then
+    Begin
+      For K := 1 To N Do
+        If ChL^[P + K] <> Key[K] Then Ok := False;
+      If ChL^[P + N + 1] <> '"' Then Ok := False;
+    End;
+    Q := JxWs(JxSkip(P));
+    If (Q >= ChLN) Or (ChL^[Q] <> ':') Then Exit;
+    Q := JxWs(Q + 1);
+    If Ok Then
+    Begin
+      JxKey := Q;
+      Exit;
+    End;
+    P := JxWs(JxSkip(Q));
+    If (P < ChLN) And (ChL^[P] = ',') Then Inc(P) Else Exit;
+  Until False;
+End;
+
+{ un caractere decode : vers JxOut (JxSink < 0) ou vers l'onglet JxSink }
+Procedure JxEmit(C : Char);
+Begin
+  If C = #10 Then Inc(JxNl);
+  If JxSink < 0 Then
+  Begin
+    If Length(JxOut) < 255 Then JxOut := JxOut + C;
+  End
+  Else If (JxCnt < JxMax) And (JxNl < 7) Then
+  Begin
+    ChPutCh(JxSink, C);
+    Inc(JxCnt);
+  End;
+End;
+
+Function JxHex(P : LongInt) : LongInt;
+Var K, V, D : LongInt; C : Char;
+Begin
+  V := 0;
+  For K := 0 To 3 Do
+  Begin
+    If P + K < ChLN Then C := UpCase(ChL^[P + K]) Else C := '0';
+    If (C >= '0') And (C <= '9') Then D := Ord(C) - 48
+    Else If (C >= 'A') And (C <= 'F') Then D := Ord(C) - 55
+    Else D := 0;
+    V := V * 16 + D;
+  End;
+  JxHex := V;
+End;
+
+{ chaine JSON (UTF-8, echappements) en P -> page 850 }
+Procedure JxDecode(P : LongInt);
+Var C, U, Need : LongInt; Ch : Char;
+Begin
+  If P < 0 Then Exit;
+  P := JxWs(P);
+  If (P >= ChLN) Or (ChL^[P] <> '"') Then Exit;
+  Inc(P);
+  While P < ChLN Do
+  Begin
+    Ch := ChL^[P];
+    If Ch = '"' Then Break;
+    If Ch = '\' Then
+    Begin
+      Inc(P);
+      If P >= ChLN Then Break;
+      Case ChL^[P] Of
+        'n' : JxEmit(#10);
+        't' : Begin JxEmit(' '); JxEmit(' '); End;
+        'r', 'b', 'f' : ;
+        'u' :
+          Begin
+            U := JxHex(P + 1);
+            P := P + 4;
+            If U = 10 Then JxEmit(#10)
+            Else If U = 9 Then JxEmit(' ')
+            Else If U >= 32 Then JxEmit(UniTo850(U));
+          End;
+      Else
+        JxEmit(ChL^[P]);
+      End;
+      Inc(P);
+      Continue;
+    End;
+    C := Ord(Ch);
+    If C < $80 Then
+    Begin
+      JxEmit(Ch);
+      Inc(P);
+      Continue;
+    End;
+    If (C And $E0) = $C0 Then Begin U := C And $1F; Need := 1; End
+    Else If (C And $F0) = $E0 Then Begin U := C And $0F; Need := 2; End
+    Else If (C And $F8) = $F0 Then Begin U := C And $07; Need := 3; End
+    Else
+    Begin
+      JxEmit('?');
+      Inc(P);
+      Continue;
+    End;
+    Inc(P);
+    While (Need > 0) And (P < ChLN) And ((Ord(ChL^[P]) And $C0) = $80) Do
+    Begin
+      U := (U Shl 6) Or (Ord(ChL^[P]) And $3F);
+      Inc(P);
+      Dec(Need);
+    End;
+    If Need > 0 Then JxEmit('?') Else JxEmit(UniTo850(U));
+  End;
+End;
+
+Function JxStr(P : LongInt) : String;
+Begin
+  JxOut := ''; JxSink := -1;
+  JxDecode(P);
+  JxStr := JxOut;
+End;
+
+Function JxGet(P : LongInt; Const Key : String) : String;
+Begin
+  JxGet := JxStr(JxKey(P, Key));
+End;
+
+{ chaine de la cle Key ajoutee au dernier message de l'onglet T }
+Procedure JxAppend(T, P : LongInt; Const Key : String; Max : LongInt; LimitLines : Boolean);
+Begin
+  JxSink := T; JxCnt := 0; JxMax := Max; JxNl := 0;
+  If Not LimitLines Then JxNl := -1000000000;
+  JxDecode(JxKey(P, Key));
+  JxSink := -1;
+End;
+
+Function JxNum(P : LongInt) : LongInt;
+Var S : String;
+Begin
+  S := '';
+  If P >= 0 Then
+    While (P < ChLN) And (((ChL^[P] >= '0') And (ChL^[P] <= '9')) Or (ChL^[P] = '-')) And (Length(S) < 12) Do
+    Begin
+      S := S + ChL^[P];
+      Inc(P);
+    End;
+  JxNum := StrToInt(S, 0);
+End;
+
+{ un evenement (ligne de la sortie de ZeroCode) pour l'onglet T }
+Procedure ChEvent(T : LongInt);
+Var P, Q, K, N : LongInt; Ty, S, A : String;
+Begin
+  P := JxWs(0);
+  If (P >= ChLN) Or (ChL^[P] <> '{') Then
+  Begin
+    { ligne hors JSON : message de ZeroCode (option inconnue...) }
+    S := '';
+    For K := 0 To MinI(ChLN, 200) - 1 Do
+      If ChL^[K] >= ' ' Then S := S + ChL^[K];
+    S := Trim(S);
+    If (S <> '') And (Length(Chats[T].Raw) < 200) Then
+    Begin
+      If Chats[T].Raw <> '' Then S := ' ' + S;
+      Chats[T].Raw := Copy(Chats[T].Raw + S, 1, 240);
+    End;
+    Exit;
+  End;
+  Chats[T].GotAny := True;
+  Ty := JxGet(P, 'type');
+  If Ty = 'ready' Then
+  Begin
+    S := JxGet(P, 'provider');
+    A := JxGet(P, 'model');
+    If A = '' Then A := 'auto';
+    Chats[T].Shown := Copy(S + ' / ' + A, 1, 60);
+  End
+  Else If Ty = 'user' Then
+  Begin
+    If Chats[T].Purpose = CP_REPLAY Then
+    Begin
+      ChNewMsg(T, CR_USER);
+      JxAppend(T, P, 'text', CHBUF, False);
+      ChFixUser(T);
+      Chats[T].AgentOpen := False;
+    End;
+  End
+  Else If Ty = 'text' Then
+  Begin
+    If Not Chats[T].AgentOpen Then ChNewMsg(T, CR_AGENT);
+    JxAppend(T, P, 'delta', CHBUF, False);
+    Inc(Chats[T].Deltas);
+  End
+  Else If Ty = 'tool_call' Then
+  Begin
+    Q := JxKey(P, 'input');
+    S := '';
+    If Q >= 0 Then
+    Begin
+      S := JxGet(Q, 'path');
+      If S = '' Then S := JxGet(Q, 'command');
+      If S = '' Then S := JxGet(Q, 'pattern');
+      If S = '' Then S := JxGet(Q, 'file');
+    End;
+    ChAddMsg(T, CR_TOOL, JxGet(P, 'name') + '  ' + S);
+  End
+  Else If Ty = 'tool_result' Then
+  Begin
+    Q := JxKey(P, 'error');
+    If (Q >= 0) And (ChL^[Q] = 't') Then K := CR_ERR Else K := CR_RES;
+    ChNewMsg(T, K);
+    JxAppend(T, P, 'output', 400, True);
+    Chats[T].AgentOpen := False;
+  End
+  Else If Ty = 'info' Then ChAddMsg(T, CR_INFO, JxGet(P, 'message'))
+  Else If Ty = 'error' Then
+  Begin
+    S := JxGet(P, 'message');
+    If Pos('API', S) > 0 Then ChKeyErr := True;
+    ChAddMsg(T, CR_ERR, L2('Erreur : ', 'Error: ') + S);
+    Chats[T].GotErr := True;
+  End
+  Else If Ty = 'usage' Then
+  Begin
+    Chats[T].TokIn := JxNum(JxKey(P, 'input_tokens'));
+    Chats[T].TokOut := JxNum(JxKey(P, 'output_tokens'));
+  End
+  Else If (Ty = 'done') Or (Ty = 'session') Then
+  Begin
+    If Ty = 'done' Then S := JxGet(P, 'session') Else S := JxGet(P, 'id');
+    If S <> '' Then Chats[T].SesId := Copy(S, 1, 12);
+    S := ChCleanTitle(JxGet(P, 'title'));
+    If S <> '' Then Chats[T].Title := Copy(S, 1, 60);
+    If Ty = 'done' Then Chats[T].GotDone := True;
+    Chats[T].AgentOpen := False;
+  End
+  Else If (Ty = 'sessions') Or (Ty = 'models') Then
+  Begin
+    N := 0;
+    Q := JxKey(P, 'items');
+    If (Q >= 0) And (ChL^[Q] = '[') Then
+    Begin
+      Q := Q + 1;
+      Repeat
+        Q := JxWs(Q);
+        If (Q >= ChLN) Or (ChL^[Q] = ']') Then Break;
+        If (Ty = 'sessions') And (N < 80) Then
+        Begin
+          ChHistS[N] := Copy(JxGet(Q, 'id'), 1, 12) + #9 + Copy(JxGet(Q, 'updated'), 1, 16) + #9 + Copy(ChCleanTitle(JxGet(Q, 'title')), 1, 60);
+          Inc(N);
+        End
+        Else If (Ty = 'models') And (N < 100) Then
+        Begin
+          ChModName[N] := Copy(JxStr(Q), 1, 60);
+          Inc(N);
+        End;
+        Q := JxWs(JxSkip(Q));
+        If (Q < ChLN) And (ChL^[Q] = ',') Then Inc(Q) Else Break;
+      Until False;
+    End;
+    If Ty = 'sessions' Then ChHistN := N Else ChModNb := N;
+    Chats[T].GotDone := True;
+  End;
+End;
+
+{ ------------------------------------------- processus de ZeroCode }
+
+Procedure RedrawChat;
+Begin
+  If ChatOn Then InvRect(ChatX1 - SPLW, 0, CW, StatY);
+End;
+
+{ lire la suite de VSCZCn.OUT ; une ligne complete = un evenement }
+Procedure ChReadMore(T : LongInt);
+Var Got, K, C, Base : LongInt;
+Begin
+  If Not ChMemOk(T) Then Exit;
+  Assign(ChRdF, Chats[T].OutN);
+  {$I-} Reset(ChRdF, 1); {$I+}
+  If IOResult <> 0 Then Exit;
+  {$I-} Seek(ChRdF, Chats[T].RdPos); {$I+}
+  If IOResult = 0 Then
+  Begin
+    Base := Chats[T].Mem + CHBUF;
+    Repeat
+      Got := 0;
+      {$I-} BlockRead(ChRdF, RdBuf, SizeOf(RdBuf), Got); {$I+}
+      If IOResult <> 0 Then Got := 0;
+      For K := 0 To Got - 1 Do
+      Begin
+        C := RdBuf[K];
+        If C = 10 Then
+        Begin
+          ChL := Pointer(Base);
+          ChLN := Chats[T].LineN;
+          ChEvent(T);
+          Chats[T].LineN := 0;
+        End
+        Else If Chats[T].LineN < CHLINE Then
+        Begin
+          WrB(Base + Chats[T].LineN, C);
+          Inc(Chats[T].LineN);
+        End;
+      End;
+      Chats[T].RdPos := Chats[T].RdPos + Got;
+    Until Got < SizeOf(RdBuf);
+  End;
+  Close(ChRdF);
+  If IOResult <> 0 Then ;
+End;
+
+{ lancer ZEROCODE.EXE Args en arriere-plan pour l'onglet T }
+Function ChRun(T, Purpose : LongInt; Args : String) : Boolean;
+Var Exe : String; R, H : LongInt; Res : Array[0..1] Of LongInt; PL : PLong;
+Begin
+  ChRun := False;
+  If Chats[T].Busy Or TestMode Then Exit;
+  If Not ChMemOk(T) Then Exit;
+  Exe := ToolPath('ZEROCODE.EXE');
+  If Exe = '' Then
+  Begin
+    ChAddMsg(T, CR_ERR, L2('ZeroCode (ZEROCODE.EXE) est introuvable : installez le composant Developer Kit d''OS2-Zero.',
+                           'ZeroCode (ZEROCODE.EXE) was not found: install the OS2-Zero Developer Kit.'));
+    RedrawChat;
+    Exit;
+  End;
+  Chats[T].OutN := TmpDir + 'VSCZC' + IStr(T) + '.OUT';
+  Assign(ChTmpF, Chats[T].OutN);
+  {$I-} Rewrite(ChTmpF, 1); {$I+}
+  If IOResult <> 0 Then
+  Begin
+    ChAddMsg(T, CR_ERR, L2('Impossible de cr^eer ', 'Cannot create ') + Chats[T].OutN);
+    RedrawChat;
+    Exit;
+  End;
+  PL := @ChTmpF;
+  H := PL^;
+  Dummy := SetStdHandle(-11, H);
+  Dummy := SetStdHandle(-12, H);
+  Res[0] := 0; Res[1] := 0;
+  ArgSet(Exe, Args);
+  R := DosExecPgm(LongInt(@FailBuf), 64, 2, LongInt(@ArgBuf), 0, LongInt(@Res), Z(Exe));
+  Dummy := SetStdHandle(-11, 0);
+  Dummy := SetStdHandle(-12, 0);
+  If R <> 0 Then
+  Begin
+    Close(ChTmpF);
+    If IOResult <> 0 Then ;
+    ChAddMsg(T, CR_ERR, L2('Impossible de lancer ZeroCode (erreur ', 'Cannot start ZeroCode (error ') + IStr(R) + ').');
+    RedrawChat;
+    Exit;
+  End;
+  Chats[T].OutH := H;
+  Chats[T].Pid := Res[0];
+  Chats[T].Busy := True;
+  Chats[T].Purpose := Purpose;
+  Chats[T].Killed := False;
+  Chats[T].GotDone := False; Chats[T].GotErr := False; Chats[T].GotAny := False;
+  Chats[T].Raw := '';
+  Chats[T].RdPos := 0; Chats[T].LineN := 0;
+  Chats[T].T0 := KTicks;
+  Chats[T].Deltas := 0;
+  ChKeyErr := False;
+  If Not ChatTimerOn Then
+  Begin
+    Dummy := WinStartTimer(Hab, Client, 12, 150);
+    ChatTimerOn := True;
+  End;
+  ChRun := True;
+  RedrawStatus;
+End;
+
+Procedure ChatStop(T : LongInt);
+Begin
+  If Not Chats[T].Busy Or Chats[T].Killed Then Exit;
+  Chats[T].Killed := True;
+  ChKillT := KTicks;
+  Dummy := DosKillProcess(1, Chats[T].Pid);
+  RedrawChat;
+End;
+
+Procedure ChatKillAll;
+Var T : LongInt;
+Begin
+  For T := 0 To CHATN - 1 Do
+    If Chats[T].Busy Then
+    Begin
+      Dummy := DosKillProcess(1, Chats[T].Pid);
+      Dummy := ChCloseH(Chats[T].OutH);
+      Chats[T].Busy := False;
+    End;
+End;
+
+Procedure ChPickHistory; Forward;
+Procedure ChPickModels; Forward;
+
+{ fin du processus de l'onglet T }
+Procedure ChFinish(T : LongInt);
+Var S : String; P : String;
+Begin
+  Chats[T].AgentOpen := False;
+  Case Chats[T].Purpose Of
+    CP_CHAT, CP_REPLAY :
+      Begin
+        If Chats[T].Killed Then ChAddMsg(T, CR_INFO, L2('R^eponse interrompue.', 'Response stopped.'))
+        Else If Not Chats[T].GotDone And Not Chats[T].GotErr And
+                ((Chats[T].Purpose = CP_CHAT) Or Not Chats[T].GotAny) Then
+        Begin
+          S := L2('ZeroCode s''est arr^xt^e sans r^epondre (code ', 'ZeroCode stopped without answering (code ') +
+               IStr(Chats[T].ExitCode) + ')';
+          If Chats[T].Raw <> '' Then S := S + ' : ' + Chats[T].Raw;
+          ChAddMsg(T, CR_ERR, S);
+        End;
+        If Chats[T].GotErr And ChKeyErr Then
+        Begin
+          P := ChEffProv(T);
+          ChAddMsg(T, CR_INFO, L2('Cl^e d''API : Chat -> Param^gtres du clavardage -> Cl^es d''API (ZeroCode), ou la variable ',
+                                  'API key: Chat -> Chat Settings -> API Keys (ZeroCode), or the variable ') + ChKeyVar(P) + '.');
+        End;
+        Chats[T].Loaded := True;
+      End;
+    CP_LIST :
+      If Chats[T].Killed Then
+      Else If Chats[T].GotDone Then ChPickHistory
+      Else StatusMsg := L2('Historique indisponible ', 'History unavailable ') + Chats[T].Raw;
+    CP_MODELS :
+      If Not Chats[T].Killed Then ChPickModels;
+  End;
+  Chats[T].Purpose := CP_NONE;
+  If T = ChLayTab Then ChLayTab := -1;
+  RedrawChat;
+  RedrawStatus;
+  UpdateMenus;
+End;
+
+Procedure ChPoll(T : LongInt);
+Var Res : Array[0..1] Of LongInt; Pid, R : LongInt;
+Begin
+  If Not Chats[T].Busy Then Exit;
+  ChReadMore(T);
+  Res[0] := 0; Res[1] := 0; Pid := 0;
+  R := DosWaitChild(0, 1, LongInt(@Res), LongInt(@Pid), Chats[T].Pid);
+  If (R = 129) And Not (Chats[T].Killed And (KTicks - ChKillT > 3000)) Then Exit;
+  If R <> 0 Then Res[1] := -1;
+  Chats[T].ExitCode := Res[1];
+  Dummy := ChCloseH(Chats[T].OutH);
+  ChReadMore(T);
+  If Chats[T].LineN > 0 Then
+  Begin
+    ChL := Pointer(Chats[T].Mem + CHBUF);
+    ChLN := Chats[T].LineN;
+    ChEvent(T);
+    Chats[T].LineN := 0;
+  End;
+  Chats[T].Busy := False;
+  ChFinish(T);
+End;
+
+Function ChAnyBusy : Boolean;
+Var T : LongInt;
+Begin
+  ChAnyBusy := False;
+  For T := 0 To CHATN - 1 Do If Chats[T].Busy Then ChAnyBusy := True;
+End;
+
+{ minuterie 12 : lire les sorties, animer "reflechit..." }
+Procedure ChatTimer;
+Var T, N0, L0 : LongInt; Any, Chg : Boolean;
+Begin
+  Any := False; Chg := False;
+  For T := 0 To CHATN - 1 Do
+    If Chats[T].Busy Then
+    Begin
+      N0 := Chats[T].NMsg; L0 := Chats[T].BufLen;
+      ChPoll(T);
+      If (T = ChatTab) And ((N0 <> Chats[T].NMsg) Or (L0 <> Chats[T].BufLen) Or Not Chats[T].Busy) Then Chg := True;
+      If Chats[T].Busy Then Any := True;
+    End;
+  Inc(ChAnim);
+  If ChatOn And (InModal = 0) And (Chg Or (ChAnim Mod 3 = 0)) Then RedrawChat;
+  If ChAnim Mod 7 = 0 Then RedrawStatus;
+  If Not Any Then
+  Begin
+    Dummy := WinStopTimer(Hab, Client, 12);
+    ChatTimerOn := False;
+    RedrawStatus;
+  End;
+End;
+
+{ ------------------------------------------- mise en rangees (affichage) }
+
+Function ChCols : LongInt;
+Begin
+  ChCols := MaxI(12, (CW - ChatX1 - SBW - 16) Div CHW);
+End;
+
+Procedure ChRowAdd(Ofs, Len, Msg, Kind, Ind : LongInt);
+Begin
+  If ChNRow >= CHROWS Then Exit;
+  ChRowOfs[ChNRow] := Ofs;
+  ChRowLen[ChNRow] := MinI(Len, 255);
+  ChRowMsg[ChNRow] := Msg;
+  ChRowKind[ChNRow] := Kind;
+  ChRowInd[ChNRow] := Ind;
+  ChRowFl[ChNRow] := 0;
+  ChRowSt[ChNRow] := 0;
+  ChRowLang[ChNRow] := 0;
+  Inc(ChNRow);
+End;
+
+{ une ligne [S, E) en rangees de W colonnes, coupees aux blancs (Hard :
+  n'importe ou) ; rangees suivantes : genre Kind2, retrait Ind2 }
+Procedure ChWrapLine(A, S, E, M, Kind, Ind, W : LongInt; Hard : Boolean; Kind2, Ind2 : LongInt);
+Var N, K : LongInt;
+Begin
+  If W < 4 Then W := 4;
+  If S >= E Then
+  Begin
+    ChRowAdd(S, 0, M, Kind, Ind);
+    Exit;
+  End;
+  While S < E Do
+  Begin
+    N := E - S;
+    If N > W Then
+    Begin
+      N := W;
+      If Not Hard Then
+      Begin
+        K := N;
+        While (K > 0) And (RdB(A + S + K) <> 32) Do Dec(K);
+        If K > W Div 3 Then N := K;
+      End;
+    End;
+    ChRowAdd(S, N, M, Kind, Ind);
+    S := S + N;
+    If Not Hard Then
+      While (S < E) And (RdB(A + S) = 32) Do Inc(S);
+    W := W + Ind - Ind2;
+    Kind := Kind2; Ind := Ind2;
+  End;
+End;
+
+{ texte de plusieurs lignes (#10) }
+Procedure ChWrapText(A, S, E, M, Kind, Ind, W : LongInt);
+Var Q : LongInt;
+Begin
+  Repeat
+    Q := S;
+    While (Q < E) And (RdB(A + Q) <> 10) Do Inc(Q);
+    ChWrapLine(A, S, Q, M, Kind, Ind, W, False, Kind, Ind);
+    S := Q + 1;
+  Until Q >= E;
+End;
+
+Function ChSeg(A, S, E : LongInt) : String;
+Var R : String; C : LongInt;
+Begin
+  R := '';
+  While (S < E) And (Length(R) < 250) Do
+  Begin
+    C := RdB(A + S);
+    If C < 32 Then C := 32;
+    R := R + Chr(C);
+    Inc(S);
+  End;
+  ChSeg := R;
+End;
+
+{ reponse de l'agent : Markdown simple (titres, listes, blocs de code) }
+Procedure ChLayAgent(T, M, Cols : LongInt);
+Var A, S, E, P, Q, K, L, Ind, Lang, St, W, N0 : LongInt; InCode : Boolean; Lb : String;
+Begin
+  A := Chats[T].Mem;
+  S := Chats[T].MStart[M]; E := S + Chats[T].MLen[M];
+  If ChNRow > 0 Then ChRowAdd(S, 0, M, RW_BLANK, 0);
+  ChRowAdd(S, 0, M, RW_AGENT, 0);
+  InCode := False; Lang := LG_TEXT; St := ST_NORMAL;
+  P := S;
+  While P <= E Do
+  Begin
+    Q := P;
+    While (Q < E) And (RdB(A + Q) <> 10) Do Inc(Q);
+    L := Q - P;
+    K := P;
+    While (K < Q) And (RdB(A + K) = 32) Do Inc(K);
+    If (Q - K >= 3) And (RdB(A + K) = 96) And (RdB(A + K + 1) = 96) And (RdB(A + K + 2) = 96) Then
+    Begin
+      If InCode Then
+      Begin
+        ChRowAdd(P, 0, M, RW_CODEEND, 0);
+        InCode := False;
+      End
+      Else
+      Begin
+        InCode := True;
+        Lb := LowStr(Trim(ChSeg(A, K + 3, Q)));
+        Lang := LangOfId(Lb);
+        If (Lang < 0) And (Lb <> '') Then Lang := LangOfName('X.' + Lb);
+        If Lang < 0 Then Lang := LG_TEXT;
+        St := ST_NORMAL;
+        ChRowAdd(K + 3, Q - K - 3, M, RW_CODETOP, 0);
+        If ChNRow > 0 Then ChRowLang[ChNRow - 1] := Lang;
+      End;
+    End
+    Else If InCode Then
+    Begin
+      W := MaxI(8, Cols - 2);
+      K := P;
+      Repeat
+        N0 := MinI(W, Q - K);
+        ChRowAdd(K, N0, M, RW_CODE, 1);
+        If ChNRow > 0 Then
+        Begin
+          ChRowLang[ChNRow - 1] := Lang;
+          ChRowSt[ChNRow - 1] := St And 255;
+          St := LexLine(ChSeg(A, K, K + N0), St, Lang, False);
+        End;
+        K := K + N0;
+      Until K >= Q;
+    End
+    Else If K >= Q Then
+    Begin
+      { ligne vide : une seule rangee blanche }
+      If (ChNRow > 0) And (ChRowKind[ChNRow - 1] <> RW_BLANK) And (ChRowKind[ChNRow - 1] <> RW_AGENT) Then
+        ChRowAdd(P, 0, M, RW_BLANK, 0);
+    End
+    Else
+    Begin
+      Ind := MinI(8, ((K - P) Div 2) * 2);
+      If RdB(A + K) = Ord('#') Then
+      Begin
+        While (K < Q) And ((RdB(A + K) = Ord('#')) Or (RdB(A + K) = 32)) Do Inc(K);
+        ChWrapLine(A, K, Q, M, RW_HEAD, Ind, Cols - Ind, False, RW_HEAD, Ind);
+      End
+      Else If (K + 1 < Q) And ((RdB(A + K) = Ord('-')) Or (RdB(A + K) = Ord('*')) Or (RdB(A + K) = Ord('+'))) And
+              (RdB(A + K + 1) = 32) Then
+        ChWrapLine(A, K + 2, Q, M, RW_BULLET, Ind + 2, Cols - Ind - 2, False, RW_TEXT, Ind + 2)
+      Else
+      Begin
+        { liste numerotee "12. " : retrait suspendu }
+        L := K;
+        While (L < Q) And (RdB(A + L) >= 48) And (RdB(A + L) <= 57) Do Inc(L);
+        If (L > K) And (L - K <= 3) And (L + 1 < Q) And (RdB(A + L) = Ord('.')) And (RdB(A + L + 1) = 32) Then
+          ChWrapLine(A, K, Q, M, RW_TEXT, Ind, Cols - Ind, False, RW_TEXT, Ind + L - K + 2)
+        Else ChWrapLine(A, K, Q, M, RW_TEXT, Ind, Cols - Ind, False, RW_TEXT, Ind);
+      End;
+    End;
+    P := Q + 1;
+    If Q >= E Then Break;
+  End;
+End;
+
+Procedure ChLayMsg(T, M, Cols : LongInt);
+Var A, S, E, Q, K, N : LongInt;
+Begin
+  ChMsgRow[M] := ChNRow;
+  A := Chats[T].Mem;
+  S := Chats[T].MStart[M]; E := S + Chats[T].MLen[M];
+  If (Chats[T].MRole[M] <> CR_USER) And (Chats[T].MRole[M] <> CR_AGENT) And (ChNRow > 0) Then
+    If (ChRowKind[ChNRow - 1] = RW_USER) Or (ChRowKind[ChNRow - 1] = RW_CHIP) Then ChRowAdd(S, 0, M, RW_BLANK, 0);
+  Case Chats[T].MRole[M] Of
+    CR_USER :
+      Begin
+        ChRowAdd(S, 0, M, RW_BLANK, 0);
+        K := ChNRow;
+        Q := S;
+        While (Q < E) And (RdB(A + Q) <> 1) Do Inc(Q);
+        ChWrapText(A, S, Q, M, RW_USER, 3, Cols - 5);
+        If Q < E Then ChRowAdd(Q + 1, E - Q - 1, M, RW_CHIP, 3);
+        If ChNRow > K Then
+        Begin
+          ChRowFl[K] := ChRowFl[K] Or RF_TOP;
+          ChRowFl[ChNRow - 1] := ChRowFl[ChNRow - 1] Or RF_BOT;
+        End;
+      End;
+    CR_AGENT : ChLayAgent(T, M, Cols);
+    CR_TOOL : ChRowAdd(S, MinI(E - S, Cols - 2), M, RW_TOOL, 0);
+    CR_RES :
+      Begin
+        N := 0;
+        Repeat
+          Q := S;
+          While (Q < E) And (RdB(A + Q) <> 10) Do Inc(Q);
+          If (Q > S) Or (N = 0) Then ChRowAdd(S, MinI(Q - S, Cols - 4), M, RW_RES, 3);
+          Inc(N);
+          S := Q + 1;
+        Until (Q >= E) Or (N >= 6);
+      End;
+    CR_ERR : ChWrapText(A, S, E, M, RW_ERR, 1, Cols - 1);
+  Else
+    ChWrapText(A, S, E, M, RW_INFO, 1, Cols - 1);
+  End;
+End;
+
+{ rangees de l'onglet T : tout refaire, ou seulement le dernier message }
+Procedure ChLayout(T : LongInt);
+Var M, Cols : LongInt;
+Begin
+  Cols := ChCols;
+  If (ChLayTab <> T) Or (ChLayCols <> Cols) Or (ChLayN > Chats[T].NMsg) Then
+  Begin
+    ChNRow := 0;
+    ChLayN := 0;
+  End
+  Else If ChLayN > 0 Then
+  Begin
+    { le dernier message mis en rangees peut avoir grandi }
+    ChNRow := ChMsgRow[ChLayN - 1];
+    Dec(ChLayN);
+  End;
+  ChLayTab := T; ChLayCols := Cols;
+  For M := ChLayN To Chats[T].NMsg - 1 Do
+  Begin
+    ChLayMsg(T, M, Cols);
+    { trop de rangees : les plus anciens messages s'en vont }
+    If (ChNRow >= CHROWS - 2) And (Chats[T].NMsg > 1) Then
+    Begin
+      ChDropFirst(T, MaxI(1, Chats[T].NMsg Div 4));
+      ChLayTab := -1;
+      ChLayout(T);
+      Exit;
+    End;
+  End;
+  ChLayN := Chats[T].NMsg;
+  ChMsgRow[ChLayN] := ChNRow;
+End;
+
+{ ----------------------------------------------------- dessin du panneau }
+
+Function ChInY1 : LongInt;
+Begin
+  ChInY1 := StatY - CHBOT;
+End;
+
+Function ChMsgY2 : LongInt;
+Begin
+  If Chats[ChatTab].Busy Then ChMsgY2 := ChInY1 - CHBUSY Else ChMsgY2 := ChInY1;
+End;
+
+Function ChVisRows : LongInt;
+Begin
+  ChVisRows := MaxI(1, (ChMsgY2 - CHHDR - 4) Div CHH);
+End;
+
+Function ChFirstRow(T : LongInt) : LongInt;
+Var V, F : LongInt;
+Begin
+  V := ChVisRows;
+  F := Chats[T].Top;
+  If (F < 0) Or (F > ChNRow - V) Then F := MaxI(0, ChNRow - V);
+  ChFirstRow := F;
+End;
+
+Function ChInCols : LongInt;
+Begin
+  ChInCols := MaxI(8, (CW - ChatX1 - 20) Div CHW);
+End;
+
+{ fichier courant joint (document texte actif) ; -1 : aucun }
+Function ChAttachDoc : LongInt;
+Var W : LongInt;
+Begin
+  ChAttachDoc := -1;
+  W := ActDoc;
+  If (W >= 0) And (Docs[W].Kind = DK_TEXT) Then ChAttachDoc := W;
+End;
+
+Function ChDocName(W : LongInt) : String;
+Begin
+  If Docs[W].FileName <> '' Then ChDocName := NameOf(Docs[W].FileName)
+  Else ChDocName := TabTitle(CurGrp, GrpAct[CurGrp]);
+End;
+
+{ rectangles de la barre du bas : modele, mode, Envoyer / Arreter }
+Procedure ChBarRects(Var MX1, MX2, OX1, OX2, SX1, SX2 : LongInt);
+Var T : LongInt;
+Begin
+  T := ChatTab;
+  SX2 := CW - 6; SX1 := SX2 - 80;
+  { le mode est a droite de la rangee de la piece jointe }
+  OX2 := CW - 6;
+  OX1 := OX2 - (Length(ChModeName(ChatMode)) + 3) * CHW;
+  MX1 := ChatX1 + 6;
+  MX2 := MinI(SX1 - 6, MX1 + (Length(ChModelLabel(T)) + 3) * CHW);
+  If MX2 < MX1 + 24 Then MX2 := MX1 + 24;
+End;
+
+{ texte d'une rangee avec ** (gras) retire et `code` en couleur }
+Procedure ChPaintMd(Hps, X, Y, XMax : LongInt; S : String; Fg : LongInt);
+Var K : LongInt; R : String; Code : Boolean;
+
+  Procedure Flush;
+  Var C : LongInt;
+  Begin
+    If R = '' Then Exit;
+    If Code Then C := CLR_DARKRED Else C := Fg;
+    TextAt(Hps, X, Y, XMax, R, C, CLR_WHITE);
+    X := X + Length(R) * CHW;
+    R := '';
+  End;
+
+Begin
+  R := ''; Code := False;
+  K := 1;
+  While K <= Length(S) Do
+  Begin
+    If (S[K] = '*') And (K < Length(S)) And (S[K + 1] = '*') Then
+    Begin
+      Inc(K, 2);
+      Continue;
+    End;
+    If S[K] = '`' Then
+    Begin
+      Flush;
+      Code := Not Code;
+      Inc(K);
+      Continue;
+    End;
+    R := R + S[K];
+    Inc(K);
+  End;
+  Flush;
+End;
+
+Procedure ChPaintRow(Hps, T, R, Y : LongInt);
+Var X1, X2, Kd, Ind, K, C0, X, A : LongInt; S : String;
+Begin
+  X1 := ChatX1 + 8;
+  X2 := CW - SBW - 4;
+  Kd := ChRowKind[R];
+  Ind := ChRowInd[R];
+  A := Chats[T].Mem;
+  S := ChSeg(A, ChRowOfs[R], ChRowOfs[R] + ChRowLen[R]);
+  Case Kd Of
+    RW_AGENT :
+      Begin
+        FillR(Hps, X1, Y + 6, X1 + 6, Y + 12, CLR_DARKGREEN);
+        TextAt(Hps, X1 + 10, Y, X2, Chats[T].Name, CLR_DARKGREEN, CLR_WHITE);
+      End;
+    RW_TEXT : ChPaintMd(Hps, X1 + Ind * CHW, Y, X2, S, CLR_BLACK);
+    RW_BULLET :
+      Begin
+        TextAt(Hps, X1 + (Ind - 2) * CHW, Y, X2, #7, CLR_DARKBLUE, CLR_WHITE);
+        ChPaintMd(Hps, X1 + Ind * CHW, Y, X2, S, CLR_BLACK);
+      End;
+    RW_HEAD : ChPaintMd(Hps, X1 + Ind * CHW, Y, X2, S, CLR_DARKBLUE);
+    RW_USER, RW_CHIP :
+      Begin
+        FillR(Hps, X1 + 16, Y, X2, Y + CHH, CLR_PALEGRAY);
+        DrawLn(Hps, X1 + 16, Y, X1 + 16, Y + CHH - 1, CLR_WHITE);
+        DrawLn(Hps, X2 - 1, Y, X2 - 1, Y + CHH - 1, CLR_DARKGRAY);
+        If (ChRowFl[R] And RF_TOP) <> 0 Then DrawLn(Hps, X1 + 16, Y, X2 - 1, Y, CLR_WHITE);
+        If (ChRowFl[R] And RF_BOT) <> 0 Then DrawLn(Hps, X1 + 16, Y + CHH - 1, X2 - 1, Y + CHH - 1, CLR_DARKGRAY);
+        If Kd = RW_USER Then TextAt(Hps, X1 + 24, Y, X2 - 4, S, CLR_BLACK, CLR_PALEGRAY)
+        Else
+        Begin
+          DrawIconBg(Hps, FileIcon(S), X1 + 22, Y, $CCCCCC);
+          TextAt(Hps, X1 + 40, Y, X2 - 4, S, CLR_DARKBLUE, CLR_PALEGRAY);
+        End;
+      End;
+    RW_CODETOP :
+      Begin
+        FillR(Hps, X1, Y + 2, X2, Y + CHH, CLR_PALEGRAY);
+        Frame1(Hps, X1, Y + 2, X2, Y + CHH + 1, CLR_DARKGRAY);
+        If S = '' Then S := L2('code', 'code');
+        TextAt(Hps, X1 + 6, Y + 1, X2 - 72, Trim(S), CLR_DARKGRAY, CLR_PALEGRAY);
+        TextAt(Hps, X2 - 60, Y + 1, X2 - 4, L2('Copier', 'Copy'), CLR_DARKBLUE, CLR_PALEGRAY);
+      End;
+    RW_CODE :
+      Begin
+        DrawLn(Hps, X1, Y, X1, Y + CHH - 1, CLR_DARKGRAY);
+        DrawLn(Hps, X2 - 1, Y, X2 - 1, Y + CHH - 1, CLR_DARKGRAY);
+        If ChRowLang[R] = LG_TEXT Then TextAt(Hps, X1 + 6, Y, X2 - 2, S, CLR_BLACK, CLR_WHITE)
+        Else
+        Begin
+          Dummy := LexLine(S, ChRowSt[R], ChRowLang[R], True);
+          X := X1 + 6;
+          K := 1;
+          While K <= Length(S) Do
+          Begin
+            C0 := K;
+            While (K <= Length(S)) And (Col[K] = Col[C0]) Do Inc(K);
+            TextAt(Hps, X, Y, X2 - 2, Copy(S, C0, K - C0), Col[C0], CLR_WHITE);
+            X := X + (K - C0) * CHW;
+          End;
+        End;
+      End;
+    RW_CODEEND :
+      Begin
+        DrawLn(Hps, X1, Y, X1, Y + 2, CLR_DARKGRAY);
+        DrawLn(Hps, X2 - 1, Y, X2 - 1, Y + 2, CLR_DARKGRAY);
+        DrawLn(Hps, X1, Y + 2, X2 - 1, Y + 2, CLR_DARKGRAY);
+      End;
+    RW_TOOL :
+      Begin
+        TextAt(Hps, X1, Y, X2, #16, CLR_DARKCYAN, CLR_WHITE);
+        K := Pos(' ', S);
+        If K = 0 Then K := Length(S) + 1;
+        TextAt(Hps, X1 + 2 * CHW, Y, X2, Copy(S, 1, K - 1), CLR_DARKCYAN, CLR_WHITE);
+        TextAt(Hps, X1 + (K + 1) * CHW, Y, X2, Copy(S, K + 1, 255), CLR_DARKGRAY, CLR_WHITE);
+      End;
+    RW_RES :
+      Begin
+        FillR(Hps, X1 + 8, Y, X1 + 10, Y + CHH, CLR_PALEGRAY);
+        TextAt(Hps, X1 + Ind * CHW, Y, X2, S, CLR_DARKGRAY, CLR_WHITE);
+      End;
+    RW_ERR :
+      Begin
+        FillR(Hps, X1, Y, X1 + 3, Y + CHH, CLR_RED);
+        TextAt(Hps, X1 + Ind * CHW, Y, X2, S, CLR_DARKRED, CLR_WHITE);
+      End;
+    RW_INFO : TextAt(Hps, X1 + Ind * CHW, Y, X2, S, CLR_DARKGRAY, CLR_WHITE);
+  End;
+End;
+
+{ page d'accueil d'une conversation vide }
+Procedure ChPaintEmpty(Hps, T, Y, Y2 : LongInt);
+Var X1, X2 : LongInt; P, S : String;
+Begin
+  X1 := ChatX1 + 12; X2 := CW - SBW - 8;
+  Y := Y + 12;
+  DrawIconBg(Hps, IC_CHAT, X1, Y, $FFFFFF);
+  TextAt(Hps, X1 + 22, Y, X2, Chats[T].Name, CLR_DARKBLUE, CLR_WHITE);
+  Y := Y + 26;
+  Y := TextWrap(Hps, X1, Y, X2, L2('Posez une question sur votre code. ', 'Ask a question about your code. ') + Chats[T].Name +
+       L2(' r^epond en arri^gre-plan (ZEROCODE.EXE en ligne de commande) : l''^editeur reste libre.',
+          ' answers in the background (ZEROCODE.EXE on the command line): the editor stays free.'), CLR_BLACK, CLR_WHITE);
+  Y := Y + 6;
+  P := ChEffProv(T);
+  S := Chats[T].Model;
+  If (S = '') And (Chats[T].Prov = '') Then S := ChZcModel;
+  If S = '' Then S := L2('mod^gle par d^efaut', 'default model');
+  Y := TextWrap(Hps, X1, Y, X2, L2('Service : ', 'Service: ') + ChProvTitle(P) + ', ' + S, CLR_DARKGRAY, CLR_WHITE);
+  Y := TextWrap(Hps, X1, Y, X2, L2('Mode : ', 'Mode: ') + ChModeName(ChatMode), CLR_DARKGRAY, CLR_WHITE);
+  Y := Y + 6;
+  If ToolPath('ZEROCODE.EXE') = '' Then
+    Y := TextWrap(Hps, X1, Y, X2, L2('ZEROCODE.EXE est introuvable : installez le Developer Kit.', 'ZEROCODE.EXE was not found: install the Developer Kit.'), CLR_DARKRED, CLR_WHITE)
+  Else If Not ChKeyKnown(P) Then
+  Begin
+    S := L2('Aucune cl^e d''API pour ', 'No API key for ') + ChProvTitle(P) +
+         L2(' : r^eglez-la dans ZeroCode (Chat -> Param^gtres du clavardage -> Cl^es d''API) ou dans la variable ',
+            ': set it in ZeroCode (Chat -> Chat Settings -> API Keys) or in the variable ') + ChKeyVar(P) + '.';
+    Y := TextWrap(Hps, X1, Y, X2, S, CLR_DARKRED, CLR_WHITE);
+  End;
+  If Y + 40 < Y2 Then
+  Begin
+    Y := Y + 6;
+    Y := TextWrap(Hps, X1, Y, X2, L2('Entr^ee : envoyer   ^Echap : arr^xter   Ctrl+L : nouvelle conversation',
+                                      'Enter: send   Esc: stop   Ctrl+L: new chat'), CLR_DARKGRAY, CLR_WHITE);
+  End;
+End;
+
+Procedure PaintChat(Hps : LongInt);
+Var T, X, Y, K, R, F, V, W, X1, X2, MY1, MY2, IY, IC, N, CurR, CurC, Off, MX1, MX2, OX1, OX2, SX1, SX2, D : LongInt;
+    S : String; Busy : Boolean;
+Begin
+  T := ChatTab;
+  X1 := ChatX1; X2 := CW;
+  { separateur }
+  If Not ChatMax Then
+  Begin
+    FillR(Hps, X1 - SPLW, 0, X1, StatY, CLR_PALEGRAY);
+    DrawLn(Hps, X1 - 1, 0, X1 - 1, StatY - 1, CLR_DARKGRAY);
+  End;
+  { onglets (a la maniere des carnets d'OS/2) }
+  FillR(Hps, X1, 0, X2, 24, CLR_PALEGRAY);
+  DrawLn(Hps, X1, 23, X2 - 1, 23, CLR_WHITE);
+  X := X1 + 4;
+  W := (X2 - X1 - 6) Div CHATN - 2;
+  For K := 0 To CHATN - 1 Do
+  Begin
+    S := Chats[K].Name;
+    If Chats[K].Busy Then S := S + ' *';
+    N := MinI(Length(S) * CHW + 12, W);
+    ChTabX1[K] := X; ChTabX2[K] := X + N;
+    If K = T Then
+    Begin
+      FillR(Hps, X, 2, X + N, 24, CLR_PALEGRAY);
+      DrawLn(Hps, X, 2, X + N - 1, 2, CLR_WHITE);
+      DrawLn(Hps, X, 2, X, 23, CLR_WHITE);
+      DrawLn(Hps, X + N - 1, 2, X + N - 1, 23, CLR_DARKGRAY);
+      TextAt(Hps, X + 6, 5, X + N - 2, S, CLR_DARKBLUE, CLR_PALEGRAY);
+    End
+    Else
+    Begin
+      Bevel(Hps, X, 5, X + N, 23, True);
+      TextAt(Hps, X + 6, 6, X + N - 2, S, CLR_BLACK, CLR_PALEGRAY);
+    End;
+    X := X + N + 2;
+  End;
+  { titre de la conversation et icones }
+  FillR(Hps, X1, 24, X2, CHHDR, CLR_PALEGRAY);
+  DrawLn(Hps, X1, CHHDR - 1, X2 - 1, CHHDR - 1, CLR_DARKGRAY);
+  S := Chats[T].Title;
+  If S = '' Then S := L2('Nouvelle conversation', 'New Chat');
+  TextAt(Hps, X1 + 8, 27, X2 - 96, S, CLR_BLACK, CLR_PALEGRAY);
+  DrawIcon(Hps, IC_PLUS, X2 - 88, 27);
+  DrawIcon(Hps, IC_HIST, X2 - 66, 27);
+  DrawIcon(Hps, IC_MAX, X2 - 44, 27);
+  DrawIcon(Hps, IC_CLOSE, X2 - 22, 27);
+  { messages }
+  Busy := Chats[T].Busy;
+  MY1 := CHHDR; MY2 := ChMsgY2;
+  FillR(Hps, X1, MY1, X2, MY2, CLR_WHITE);
+  If Chats[T].Mem <> 0 Then ChLayout(T) Else ChNRow := 0;
+  V := ChVisRows;
+  If (Chats[T].NMsg = 0) And Not Busy Then ChPaintEmpty(Hps, T, MY1, MY2)
+  Else
+  Begin
+    F := ChFirstRow(T);
+    Y := MY1 + 4;
+    For K := 0 To V - 1 Do
+    Begin
+      R := F + K;
+      If R >= ChNRow Then Break;
+      ChPaintRow(Hps, T, R, Y);
+      Y := Y + CHH;
+    End;
+  End;
+  PaintVScroll(Hps, X2 - SBW, MY1, MY2, ChNRow, V, ChFirstRow(T));
+  { ZeroCode reflechit... }
+  If Busy Then
+  Begin
+    FillR(Hps, X1, MY2, X2, ChInY1, CLR_WHITE);
+    DrawLn(Hps, X1, MY2, X2 - 1, MY2, CLR_PALEGRAY);
+    Case Chats[T].Purpose Of
+      CP_LIST : S := L2('Lecture de l''historique', 'Loading history');
+      CP_MODELS : S := L2('Liste des mod^gles', 'Listing models');
+      CP_REPLAY : S := L2('Lecture de la conversation', 'Loading conversation');
+    Else
+      If Chats[T].Killed Then S := L2('Arr^xt en cours', 'Stopping')
+      Else If Chats[T].Deltas = 0 Then S := Chats[T].Name + L2(' r^efl^echit', ' is thinking')
+      Else S := Chats[T].Name + L2(' ^ecrit', ' is writing');
+    End;
+    S := S + Copy('...', 1, ChAnim Mod 4) + Copy('   ', 1, 3 - ChAnim Mod 4);
+    D := (KTicks - Chats[T].T0) Div 1000;
+    S := S + '  ' + IStr(D) + ' s';
+    TextAt(Hps, X1 + 8, MY2 + 1, X2 - 8, S, CLR_DARKBLUE, CLR_WHITE);
+  End;
+  { piece jointe }
+  IY := ChInY1;
+  FillR(Hps, X1, IY, X2, StatY, CLR_PALEGRAY);
+  DrawLn(Hps, X1, IY, X2 - 1, IY, CLR_DARKGRAY);
+  DrawLn(Hps, X1, IY + 1, X2 - 1, IY + 1, CLR_WHITE);
+  ChBarRects(MX1, MX2, OX1, OX2, SX1, SX2);
+  Bevel(Hps, OX1, IY + 3, OX2, IY + 22, True);
+  Arrow(Hps, OX1 + 2, IY + 3, OX1 + 14, IY + 22, 1, CLR_BLACK);
+  TextAt(Hps, OX1 + 16, IY + 4, OX2 - 2, ChModeName(ChatMode), CLR_BLACK, CLR_PALEGRAY);
+  K := ChAttachDoc;
+  If K >= 0 Then
+  Begin
+    S := ChDocName(K);
+    If ChatAttach Then
+    Begin
+      N := MinI(OX1 - 6, X1 + 6 + (Length(S) + 5) * CHW);
+      FillR(Hps, X1 + 6, IY + 4, N, IY + 22, CLR_WHITE);
+      Bevel(Hps, X1 + 6, IY + 4, N, IY + 22, False);
+      DrawIconBg(Hps, FileIcon(S), X1 + 9, IY + 5, $FFFFFF);
+      TextAt(Hps, X1 + 28, IY + 5, N - 18, S, CLR_DARKBLUE, CLR_WHITE);
+      TextAt(Hps, N - 14, IY + 5, N - 2, 'x', CLR_DARKGRAY, CLR_WHITE);
+    End
+    Else TextAt(Hps, X1 + 8, IY + 5, OX1 - 4, L2('+ Joindre ', '+ Attach ') + S, CLR_DARKBLUE, CLR_PALEGRAY);
+  End
+  Else TextAt(Hps, X1 + 8, IY + 5, OX1 - 4, L2('(aucun fichier)', '(no file)'), CLR_DARKGRAY, CLR_PALEGRAY);
+  { zone de saisie }
+  Y := IY + 24;
+  FillR(Hps, X1 + 6, Y, X2 - 6, Y + 54, CLR_WHITE);
+  Bevel(Hps, X1 + 6, Y, X2 - 6, Y + 54, False);
+  If Focus = FA_CHAT Then Frame1(Hps, X1 + 7, Y + 1, X2 - 7, Y + 53, CLR_DARKBLUE);
+  IC := ChInCols;
+  N := Chats[T].InLen;
+  CurR := Chats[T].InCur Div IC; CurC := Chats[T].InCur Mod IC;
+  If CurR < ChInTop Then ChInTop := CurR;
+  If CurR >= ChInTop + CHINROWS Then ChInTop := CurR - CHINROWS + 1;
+  If ChInTop * IC > N Then ChInTop := 0;
+  If N = 0 Then
+    TextAt(Hps, X1 + 10, Y + 3, X2 - 10, L2('Demandez ^a ', 'Ask ') + Chats[T].Name + L2('...', '...'), CLR_DARKGRAY, CLR_WHITE)
+  Else
+    For R := 0 To CHINROWS - 1 Do
+    Begin
+      Off := (ChInTop + R) * IC;
+      If Off >= N Then Break;
+      S := '';
+      For K := Off To MinI(N, Off + IC) - 1 Do S := S + Chats[T].InS[K];
+      TextAt(Hps, X1 + 10, Y + 3 + R * CHH, X2 - 10, S, CLR_BLACK, CLR_WHITE);
+    End;
+  If Focus = FA_CHAT Then
+  Begin
+    X := X1 + 10 + CurC * CHW;
+    K := Y + 3 + (CurR - ChInTop) * CHH;
+    FillR(Hps, X, K + 1, X + 2, K + CHH - 1, CLR_BLACK);
+  End;
+  { barre du bas : modele, Envoyer / Arreter }
+  Y := StatY - 26;
+  Bevel(Hps, MX1, Y + 2, MX2, Y + 22, True);
+  Arrow(Hps, MX1 + 2, Y + 2, MX1 + 14, Y + 22, 1, CLR_BLACK);
+  TextAt(Hps, MX1 + 16, Y + 4, MX2 - 2, ChModelLabel(T), CLR_BLACK, CLR_PALEGRAY);
+  FillR(Hps, SX1, Y, SX2, Y + 24, CLR_PALEGRAY);
+  Bevel(Hps, SX1, Y, SX2, Y + 24, True);
+  Frame1(Hps, SX1 - 1, Y - 1, SX2 + 1, Y + 25, CLR_BLACK);
+  If Busy Then TextCenter(Hps, SX1, Y, SX2, Y + 24, L2('Arr^xter', 'Stop'), CLR_DARKRED, CLR_PALEGRAY)
+  Else If Chats[T].InLen > 0 Then TextCenter(Hps, SX1, Y, SX2, Y + 24, L2('Envoyer', 'Send'), CLR_BLACK, CLR_PALEGRAY)
+  Else TextCenter(Hps, SX1, Y, SX2, Y + 24, L2('Envoyer', 'Send'), CLR_DARKGRAY, CLR_PALEGRAY);
+End;
+
+{ ------------------------------------------------------------ commandes }
+
+Function ChDir : String;
+Var D : String; W : LongInt;
+Begin
+  D := '';
+  If NRoots > 0 Then D := Roots[0]
+  Else
+  Begin
+    W := ActDoc;
+    If (W >= 0) And (Docs[W].FileName <> '') Then D := DirOf(Docs[W].FileName)
+    Else D := WorkDir;
+  End;
+  If (Length(D) > 3) And (D[Length(D)] = '\') Then D := Copy(D, 1, Length(D) - 1);
+  ChDir := D;
+End;
+
+Function ChSvcArgs(T : LongInt) : String;
+Var S : String;
+Begin
+  S := '';
+  If Chats[T].Prov <> '' Then S := S + ' /FOURNISSEUR:' + Chats[T].Prov;
+  If Chats[T].Model <> '' Then S := S + ' ' + ChQ('/MODELE:' + Chats[T].Model);
+  If Chats[T].Url <> '' Then S := S + ' ' + ChQ('/URL:' + Chats[T].Url);
+  ChSvcArgs := S;
+End;
+
+Function ChModeArgs : String;
+Begin
+  Case ChatMode Of
+    CHM_AGENT : ChModeArgs := ' /OUI';
+    CHM_CHAT : ChModeArgs := ' /LECTURE /OUTILS:NON';
+  Else
+    ChModeArgs := ' /LECTURE';
+  End;
+End;
+
+{ ecriture UTF-8 de la demande }
+Procedure ChWU8(C : Char);
+Var U : LongInt;
+Begin
+  If WrLen + 4 > SizeOf(WrBuf) Then If WFlush Then ;
+  If Ord(C) < 128 Then
+  Begin
+    WrBuf[WrLen] := Ord(C);
+    Inc(WrLen);
+    Exit;
+  End;
+  U := Cp850Uni[Ord(C) - 128];
+  If U < $800 Then
+  Begin
+    WrBuf[WrLen] := $C0 Or (U Shr 6); WrBuf[WrLen + 1] := $80 Or (U And 63);
+    WrLen := WrLen + 2;
+  End
+  Else
+  Begin
+    WrBuf[WrLen] := $E0 Or (U Shr 12); WrBuf[WrLen + 1] := $80 Or ((U Shr 6) And 63);
+    WrBuf[WrLen + 2] := $80 Or (U And 63);
+    WrLen := WrLen + 3;
+  End;
+End;
+
+Procedure ChWStr(Const S : String);
+Var K : LongInt;
+Begin
+  For K := 1 To Length(S) Do ChWU8(S[K]);
+End;
+
+Procedure ChatShow(T : LongInt); Forward;
+
+Procedure ChatSend;
+Var T, W, K, N, Sz : LongInt; Fn, Args, S, Nm : String;
+Begin
+  T := ChatTab;
+  If (Chats[T].InLen = 0) Or TestMode Then Exit;
+  If Chats[T].Busy Then
+  Begin
+    Dummy := WinAlarm(HWND_DESKTOP, 0);
+    Exit;
+  End;
+  If Not ChMemOk(T) Then Exit;
+  ChReadZcIni;
+  If ChatAttach Then W := ChAttachDoc Else W := -1;
+  { le message s'affiche tout de suite }
+  ChNewMsg(T, CR_USER);
+  For K := 0 To Chats[T].InLen - 1 Do ChPutCh(T, Chats[T].InS[K]);
+  If W >= 0 Then
+  Begin
+    ChPutCh(T, #1);
+    ChPutStr(T, ChDocName(W));
+  End;
+  Chats[T].AgentOpen := False;
+  Chats[T].Top := -1;
+  { la demande, en UTF-8, et le fichier joint }
+  Fn := TmpDir + 'VSCZC' + IStr(T) + '.TXT';
+  If Not WOpen(Fn) Then
+  Begin
+    ChAddMsg(T, CR_ERR, L2('Impossible de cr^eer ', 'Cannot create ') + Fn);
+    RedrawChat;
+    Exit;
+  End;
+  For K := 0 To Chats[T].InLen - 1 Do ChWU8(Chats[T].InS[K]);
+  If W >= 0 Then
+  Begin
+    If Docs[W].FileName <> '' Then Nm := Docs[W].FileName Else Nm := ChDocName(W);
+    ChWStr(#10#10'[Fichier joint : ' + Nm + ']'#10'```' + LangId[Docs[W].Lang] + #10);
+    Sz := 0;
+    N := MinI(Docs[W].NLines, CHMAXFILE);
+    For K := 0 To N - 1 Do
+    Begin
+      S := GetLine(W, K);
+      Sz := Sz + Length(S) + 1;
+      If Sz > CHMAXJOIN Then
+      Begin
+        N := K;
+        Break;
+      End;
+      ChWStr(S);
+      ChWU8(#10);
+    End;
+    ChWStr('```'#10);
+    If N < Docs[W].NLines Then
+      ChWStr('(' + IStr(Docs[W].NLines - N) + ' lignes suivantes non jointes)'#10);
+  End;
+  If WClose Then ;
+  Chats[T].InLen := 0; Chats[T].InCur := 0;
+  ChInTop := 0;
+  Args := ChQ('/FICHIER:' + Fn) + ' /JSON' + ChSvcArgs(T) + ChModeArgs;
+  If Chats[T].SesId <> '' Then Args := Args + ' /SESSION:' + Chats[T].SesId;
+  S := ChDir;
+  If S <> '' Then Args := Args + ' ' + ChQ('/DIR:' + S);
+  If ChRun(T, CP_CHAT, Args) Then ;
+  Focus := FA_CHAT;
+  RedrawChat;
+  UpdateMenus;
+End;
+
+Procedure ChatNew(T : LongInt);
+Begin
+  If Chats[T].Busy Then ChatStop(T);
+  ChClear(T);
+  Chats[T].SesId := '';
+  Chats[T].Title := '';
+  Chats[T].Loaded := True;
+  Chats[T].Shown := '';
+  IniSave;
+  RedrawChat;
+End;
+
+{ une conversation deja commencee (CODE.INI) : la relire }
+Procedure ChEnsure(T : LongInt);
+Begin
+  If TestMode Or Chats[T].Loaded Or Chats[T].Busy Then Exit;
+  Chats[T].Loaded := True;
+  If (Chats[T].SesId = '') Or (Chats[T].NMsg > 0) Then Exit;
+  If ToolPath('ZEROCODE.EXE') = '' Then Exit;
+  If ChRun(T, CP_REPLAY, '/SESSION:' + Chats[T].SesId + ' /REJOUER /JSON') Then ;
+End;
+
+Procedure ChatShow(T : LongInt);
+Begin
+  If (T < 0) Or (T >= CHATN) Then Exit;
+  ChatOn := True;
+  ChatTab := T;
+  Focus := FA_CHAT;
+  ChInTop := 0;
+  ChReadZcIni;
+  ChEnsure(T);
+  UpdateMenus;
+  Redraw;
+End;
+
+Procedure ChatToggle;
+Begin
+  If ChatOn Then
+  Begin
+    ChatOn := False;
+    ChatMax := False;
+    If Focus = FA_CHAT Then Focus := FA_EDITOR;
+    UpdateMenus;
+    Redraw;
+  End
+  Else ChatShow(ChatTab);
+  IniSave;
+End;
+
+Procedure ChatHistory;
+Var T : LongInt;
+Begin
+  T := ChatTab;
+  If Not ChatOn Then ChatShow(T);
+  If Chats[T].Busy Then
+  Begin
+    StatusMsg := Chats[T].Name + L2(' travaille : attendez ou arr^xtez la r^eponse.', ' is busy: wait or stop the response.');
+    RedrawStatus;
+    Exit;
+  End;
+  ChPickTab := T;
+  If ChRun(T, CP_LIST, '/LISTE /JSON') Then ;
+  RedrawChat;
+End;
+
+Procedure ChPickHistory;
+Var K : LongInt;
+Begin
+  If (InModal > 0) Or QiOn Then Exit;
+  NQiBase := 0;
+  QiBaseAdd(L2('Nouvelle conversation', 'New Chat'), '', -1, 0);
+  For K := 0 To ChHistN - 1 Do QiBaseAdd(ChHistPart(K, 2), ChHistPart(K, 1) + '  ' + ChHistPart(K, 0), K, 0);
+  QiPick(QM_CHATHIST, L2('Historique des conversations (ZeroCode)', 'Chat History (ZeroCode)'),
+         L2('Rechercher une conversation', 'Search chats'));
+End;
+
+{ ouvrir l'ancienne conversation K dans l'onglet vise }
+Procedure ChatOpenSession(K : LongInt);
+Var T : LongInt;
+Begin
+  T := ChPickTab;
+  If (T < 0) Or (T >= CHATN) Then T := ChatTab;
+  If K < 0 Then
+  Begin
+    ChatNew(T);
+    Exit;
+  End;
+  If K >= ChHistN Then Exit;
+  If Chats[T].Busy Then ChatStop(T);
+  ChClear(T);
+  Chats[T].SesId := ChHistPart(K, 0);
+  Chats[T].Title := ChHistPart(K, 2);
+  Chats[T].Loaded := True;
+  ChatTab := T;
+  If ChRun(T, CP_REPLAY, '/SESSION:' + ChHistPart(K, 0) + ' /REJOUER /JSON') Then ;
+  IniSave;
+  RedrawChat;
+End;
+
+Procedure ChatPickService;
+Var T : LongInt; P : String;
+Begin
+  T := ChatTab;
+  If Not ChatOn Then ChatShow(T);
+  ChPickTab := T;
+  P := LowStr(Chats[T].Prov);
+  NQiBase := 0;
+  QiBaseAdd(L2('R^eglage de ZeroCode', 'ZeroCode setting'), L2('fournisseur choisi dans ZeroCode', 'provider chosen in ZeroCode'), 0, 0);
+  QiBaseAdd('OpenAI', 'openai - api.openai.com', 1, 0);
+  QiBaseAdd('Anthropic', 'anthropic - api.anthropic.com', 2, 0);
+  QiBaseAdd('Google Gemini', 'google - generativelanguage.googleapis.com', 3, 0);
+  QiBaseAdd(L2('Serveur compatible OpenAI', 'OpenAI-compatible server'), 'compat - Ollama, llama.cpp, LM Studio', 4, 0);
+  QiBaseAdd(L2('Mod^gle local (GGUF)', 'Local model (GGUF)'), L2('local - tr^gs lent sous QEMU', 'local - very slow under QEMU'), 5, 0);
+  QiPick(QM_CHATSVC, L2('Service de l''onglet ', 'Service of tab ') + Chats[T].Name +
+         L2(' (actuel : ', ' (current: ') + ChProvTitle(P) + ')', '');
+End;
+
+Procedure ChSaveTab(T : LongInt);
+Var B : String;
+Begin
+  B := 'zerocode.chat' + IStr(T + 1) + '.';
+  UserSet(B + 'name', 2, Chats[T].Name);
+  UserSet(B + 'provider', 2, Chats[T].Prov);
+  UserSet(B + 'model', 2, Chats[T].Model);
+  UserSet(B + 'url', 2, Chats[T].Url);
+End;
+
+Procedure ChatSetService(D : LongInt);
+Var T : LongInt; P : String;
+Begin
+  T := ChPickTab;
+  If (T < 0) Or (T >= CHATN) Then Exit;
+  Case D Of
+    1 : P := 'openai';
+    2 : P := 'anthropic';
+    3 : P := 'google';
+    4 : P := 'compat';
+    5 : P := 'local';
+  Else
+    P := '';
+  End;
+  If P <> LowStr(Chats[T].Prov) Then
+  Begin
+    Chats[T].Prov := P;
+    Chats[T].Model := '';
+    Chats[T].Shown := '';
+    { onglets externes : leur nom suit le service }
+    If T > 0 Then
+    Begin
+      If P = '' Then Chats[T].Name := 'ZeroCode ' + IStr(T + 1)
+      Else Chats[T].Name := Copy(ChProvTitle(P), 1, 24);
+    End;
+    ChSaveTab(T);
+  End;
+  ChatSyncMenu;
+  { puis la liste des modeles du service }
+  If ChRun(T, CP_MODELS, Trim(ChSvcArgs(T) + ' /MODELES /JSON')) Then ;
+  RedrawChat;
+End;
+
+Procedure ChPickModels;
+Var K, T : LongInt;
+Begin
+  If (InModal > 0) Or QiOn Then Exit;
+  T := ChPickTab;
+  NQiBase := 0;
+  QiBaseAdd(L2('(par d^efaut)', '(default)'), L2('celui de ZeroCode, sinon le premier de la liste', 'ZeroCode''s, else the first one'), -1, 0);
+  For K := 0 To ChModNb - 1 Do QiBaseAdd(ChModName[K], '', K, 0);
+  QiBaseAdd(L2('Autre mod^gle...', 'Other model...'), L2('saisir le nom', 'type its name'), -2, 0);
+  If (ChModNb = 0) And (T >= 0) And (T < CHATN) And (Chats[T].NMsg > 0) And (Chats[T].MRole[Chats[T].NMsg - 1] <> CR_ERR) Then
+    ChAddMsg(T, CR_INFO, L2('Liste des mod^gles indisponible ', 'Model list unavailable ') + Chats[T].Raw);
+  QiPick(QM_CHATMODEL, L2('Mod^gle de l''onglet ', 'Model of tab ') + Chats[MaxI(0, T)].Name, '');
+End;
+
+Procedure ChatSetModel(S : String);
+Var T : LongInt;
+Begin
+  T := ChPickTab;
+  If (T < 0) Or (T >= CHATN) Then Exit;
+  Chats[T].Model := Copy(Trim(S), 1, 60);
+  Chats[T].Shown := '';
+  ChSaveTab(T);
+  RedrawChat;
+End;
+
+Procedure ChatPickMode;
+Begin
+  NQiBase := 0;
+  QiBaseAdd(L2('Demander', 'Ask'), L2('outils de lecture seulement (/LECTURE)', 'read-only tools (/LECTURE)'), CHM_ASK, 0);
+  QiBaseAdd('Agent', L2('^ecrire, modifier, commandes, compiler (/OUI)', 'write, edit, commands, compile (/OUI)'), CHM_AGENT, 0);
+  QiBaseAdd(L2('Clavardage', 'Chat'), L2('sans outils (/OUTILS:NON)', 'no tools (/OUTILS:NON)'), CHM_CHAT, 0);
+  QiPick(QM_CHATMODE, L2('Mode du clavardage', 'Chat mode'), '');
+End;
+
+Procedure ChatSetMode(M : LongInt);
+Begin
+  If (M < CHM_ASK) Or (M > CHM_CHAT) Then Exit;
+  ChatMode := M;
+  Case M Of
+    CHM_AGENT : UserSet('zerocode.mode', 2, 'agent');
+    CHM_CHAT : UserSet('zerocode.mode', 2, 'chat');
+  Else
+    UserSet('zerocode.mode', 2, 'ask');
+  End;
+  UpdateMenus;
+  RedrawChat;
+End;
+
+{ copier le bloc de code dont la rangee de titre est R }
+Procedure ChCopyBlock(T, R : LongInt);
+Var A, S, E, M, K, C : LongInt;
+Begin
+  M := ChRowMsg[R];
+  A := Chats[T].Mem;
+  S := ChRowOfs[R] + ChRowLen[R] + 1;
+  E := Chats[T].MStart[M] + Chats[T].MLen[M];
+  For K := R + 1 To ChNRow - 1 Do
+  Begin
+    If ChRowMsg[K] <> M Then Break;
+    If ChRowKind[K] = RW_CODEEND Then
+    Begin
+      E := ChRowOfs[K];
+      Break;
+    End;
+  End;
+  ClipN := 0;
+  For K := S To E - 1 Do
+  Begin
+    C := RdB(A + K);
+    If C = 10 Then
+    Begin
+      If K < E - 1 Then Begin ClipPut(13); ClipPut(10); End;
+    End
+    Else ClipPut(C);
+  End;
+  ClipSend;
+  StatusMsg := L2('Bloc de code copi^e dans le presse-papiers.', 'Code block copied to the clipboard.');
+  RedrawStatus;
+End;
+
+Procedure ChScroll(T, D : LongInt);
+Var F, V : LongInt;
+Begin
+  V := ChVisRows;
+  F := ChFirstRow(T) + D;
+  If F >= ChNRow - V Then Chats[T].Top := -1
+  Else Chats[T].Top := MaxI(0, F);
+  RedrawChat;
+End;
+
+Procedure ChIns(T : LongInt; C : Char);
+Var K : LongInt;
+Begin
+  If Chats[T].InLen >= CHIN Then
+  Begin
+    Dummy := WinAlarm(HWND_DESKTOP, 0);
+    Exit;
+  End;
+  For K := Chats[T].InLen DownTo Chats[T].InCur + 1 Do Chats[T].InS[K] := Chats[T].InS[K - 1];
+  Chats[T].InS[Chats[T].InCur] := C;
+  Inc(Chats[T].InLen);
+  Inc(Chats[T].InCur);
+End;
+
+Procedure ChDel(T, P : LongInt);
+Var K : LongInt;
+Begin
+  If (P < 0) Or (P >= Chats[T].InLen) Then Exit;
+  For K := P To Chats[T].InLen - 2 Do Chats[T].InS[K] := Chats[T].InS[K + 1];
+  Dec(Chats[T].InLen);
+  If Chats[T].InCur > P Then Dec(Chats[T].InCur);
+End;
+
+Procedure ChPaste(T : LongInt);
+Var A, K, C : LongInt; Sp : Boolean;
+Begin
+  If WinOpenClipbrd(Hab) = 0 Then Exit;
+  A := WinQueryClipbrdData(Hab, 1);
+  If A <> 0 Then
+  Begin
+    K := 0; Sp := False;
+    Repeat
+      C := RdB(A + K);
+      If C = 0 Then Break;
+      If C < 32 Then
+      Begin
+        If Not Sp Then ChIns(T, ' ');
+        Sp := True;
+      End
+      Else
+      Begin
+        ChIns(T, Chr(C));
+        Sp := False;
+      End;
+      Inc(K);
+    Until (K > 4000) Or (Chats[T].InLen >= CHIN);
+  End;
+  Dummy := WinCloseClipbrd(Hab);
+End;
+
+{ clavier quand le panneau de clavardage a le focus }
+Function KeyChat(Fl, Vk, KCh : LongInt) : Boolean;
+Var T, IC : LongInt; Ct, Al, Ok : Boolean; C : Char;
+Begin
+  Ok := True;
+  T := ChatTab;
+  Ct := (Fl And KC_CTRL) <> 0;
+  Al := (Fl And KC_ALT) <> 0;
+  IC := ChInCols;
+  If (Fl And KC_VIRTUALKEY) <> 0 Then
+  Begin
+    Case Vk Of
+      VK_ENTER, VK_NEWLINE : ChatSend;
+      VK_ESC :
+        If Chats[T].Busy Then ChatStop(T)
+        Else Focus := FA_EDITOR;
+      VK_BACKSPACE : If Chats[T].InCur > 0 Then ChDel(T, Chats[T].InCur - 1);
+      VK_DELETE : ChDel(T, Chats[T].InCur);
+      VK_LEFT : If Chats[T].InCur > 0 Then Dec(Chats[T].InCur);
+      VK_RIGHT : If Chats[T].InCur < Chats[T].InLen Then Inc(Chats[T].InCur);
+      VK_HOME :
+        If Ct Then ChScroll(T, -1000000)
+        Else Chats[T].InCur := (Chats[T].InCur Div IC) * IC;
+      VK_END :
+        If Ct Then ChScroll(T, 1000000)
+        Else Chats[T].InCur := MinI(Chats[T].InLen, (Chats[T].InCur Div IC) * IC + IC - 1);
+      VK_UP :
+        If Chats[T].InCur >= IC Then Chats[T].InCur := Chats[T].InCur - IC
+        Else ChScroll(T, -1);
+      VK_DOWN :
+        If Chats[T].InCur + IC <= Chats[T].InLen Then Chats[T].InCur := Chats[T].InCur + IC
+        Else ChScroll(T, 1);
+      VK_PAGEUP : ChScroll(T, -MaxI(1, ChVisRows - 1));
+      VK_PAGEDOWN : ChScroll(T, MaxI(1, ChVisRows - 1));
+      VK_SPACE :
+        If Not Ct And Not Al Then ChIns(T, ' ')
+        Else Ok := False;
+    Else
+      Ok := False;
+    End;
+    If Ok Then RedrawChat;
+    KeyChat := Ok;
+    Exit;
+  End;
+  If Ct And Not Al Then
+  Begin
+    C := UpCase(Chr(KCh And 255));
+    If (KCh >= 1) And (KCh <= 26) Then C := Chr(KCh + 64);
+    If C = 'V' Then ChPaste(T)
+    Else If C = 'L' Then ChatNew(T)
+    Else Ok := False;
+    If Ok Then RedrawChat;
+    KeyChat := Ok;
+    Exit;
+  End;
+  If ((Fl And KC_CHAR) <> 0) And Not Ct And Not Al And (KCh >= 32) And (KCh < 256) Then
+  Begin
+    ChIns(T, Chr(KCh));
+    RedrawChat;
+    KeyChat := True;
+    Exit;
+  End;
+  KeyChat := False;
+End;
+
+{ clic dans le panneau }
+Procedure ChatClick(X, Y : LongInt; Dbl : Boolean);
+Var T, K, R, IY, IC, MX1, MX2, OX1, OX2, SX1, SX2, N, TP, TS, MY2, V : LongInt; S : String;
+Begin
+  T := ChatTab;
+  Focus := FA_CHAT;
+  If Y < 24 Then
+  Begin
+    For K := 0 To CHATN - 1 Do
+      If (X >= ChTabX1[K]) And (X < ChTabX2[K]) Then ChatShow(K);
+    Exit;
+  End;
+  If Y < CHHDR Then
+  Begin
+    If X >= CW - 24 Then ChatToggle
+    Else If X >= CW - 46 Then
+    Begin
+      ChatMax := Not ChatMax;
+      UpdateMenus;
+      Redraw;
+    End
+    Else If X >= CW - 68 Then ChatHistory
+    Else If X >= CW - 90 Then ChatNew(T);
+    Exit;
+  End;
+  IY := ChInY1;
+  MY2 := ChMsgY2;
+  If Y < MY2 Then
+  Begin
+    V := ChVisRows;
+    If X >= CW - SBW Then
+    Begin
+      ThumbOf(MY2 - CHHDR, ChNRow, V, ChFirstRow(T), TP, TS);
+      If Y < CHHDR + TP Then ChScroll(T, -MaxI(1, V - 1))
+      Else If Y >= CHHDR + TP + TS Then ChScroll(T, MaxI(1, V - 1));
+      Exit;
+    End;
+    R := ChFirstRow(T) + (Y - CHHDR - 4) Div CHH;
+    If (Y >= CHHDR + 4) And (R >= 0) And (R < ChNRow) And (ChLayTab = T) Then
+      If ChRowKind[R] = RW_CODETOP Then ChCopyBlock(T, R);
+    RedrawChat;
+    Exit;
+  End;
+  If Y < IY Then Exit;
+  { piece jointe }
+  ChBarRects(MX1, MX2, OX1, OX2, SX1, SX2);
+  If Y < IY + 24 Then
+  Begin
+    If X >= OX1 Then
+    Begin
+      ChatPickMode;
+      Exit;
+    End;
+    K := ChAttachDoc;
+    If K >= 0 Then
+    Begin
+      S := ChDocName(K);
+      N := MinI(OX1 - 6, ChatX1 + 6 + (Length(S) + 5) * CHW);
+      If ChatAttach Then
+      Begin
+        If (X >= N - 18) And (X < N) Then ChatAttach := False;
+      End
+      Else If X < ChatX1 + 8 + (Length(S) + 10) * CHW Then ChatAttach := True;
+      UserSet('zerocode.attachActiveFile', 4, BoolS(ChatAttach));
+      UpdateMenus;
+    End;
+    RedrawChat;
+    Exit;
+  End;
+  { zone de saisie : placer le curseur }
+  If Y < IY + 78 Then
+  Begin
+    IC := ChInCols;
+    K := (ChInTop + MaxI(0, (Y - IY - 27) Div CHH)) * IC + MaxI(0, (X - ChatX1 - 10 + CHW Div 2) Div CHW);
+    Chats[T].InCur := MaxI(0, MinI(Chats[T].InLen, K));
+    RedrawChat;
+    Exit;
+  End;
+  { barre du bas }
+  If (X >= SX1) And (X < SX2) Then
+  Begin
+    If Chats[T].Busy Then ChatStop(T) Else ChatSend;
+  End
+  Else If (X >= MX1) And (X < MX2) Then ChatPickService;
+  RedrawChat;
+End;
+
+{ menu Chat : noms des onglets }
+Procedure ChatSyncMenu;
+Var K : LongInt;
+Begin
+  If (MenuHw = 0) Or TestMode Then Exit;
+  For K := 0 To CHATN - 1 Do
+  Begin
+    PutZ(LongInt(@TxtBuf), L2('Onglet ~', 'Tab ~') + IStr(K + 1) + ' : ' + Chats[K].Name);
+    Dummy := WinSendMsg(MenuHw, MM_SETITEMTEXT, CM_CHATTAB1 + K, LongInt(@TxtBuf));
+  End;
+End;
+
+{ --- Parametres du clavardage (boite de dialogue) --- }
+
+Const
+  ID_CHE0 = 400;                       { 3 x 4 champs : nom, fournisseur, modele, adresse }
+  ID_CHR0 = 420;                       { modes }
+  ID_CHATT = 423;
+  ID_CHKEYS = 424;
+
+Var
+  ChSetH : Array[0..15] Of LongInt;
+  ChSetR : Array[0..3] Of LongInt;
+
+Function ChSetProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
+Var Hps, K, C, Y, St : LongInt; Rc : Array[0..3] Of LongInt; S, Ex : String;
+Begin
+  ChSetProc := 0;
+  Case Msg Of
+    WM_CREATE :
+      Begin
+        For K := 0 To CHATN - 1 Do
+        Begin
+          Y := 214 - K * 28;
+          For C := 0 To 3 Do
+          Begin
+            Case C Of
+              0 : S := Chats[K].Name;
+              1 : S := Chats[K].Prov;
+              2 : S := Chats[K].Model;
+            Else
+              S := Chats[K].Url;
+            End;
+            Case C Of
+              0 : Rc[0] := 10;
+              1 : Rc[0] := 126;
+              2 : Rc[0] := 238;
+            Else
+              Rc[0] := 412;
+            End;
+            Case C Of
+              0 : Rc[2] := 108;
+              1 : Rc[2] := 104;
+              2 : Rc[2] := 166;
+            Else
+              Rc[2] := 166;
+            End;
+            ChSetH[K * 4 + C] := WinCreateWindow(H, WC_ENTRYFIELD, Z(S), WS_VISIBLE Or WS_TABSTOP Or ES_AUTOSCROLL Or ES_MARGIN,
+                                                 Rc[0], Y, Rc[2], 20, H, HWND_TOP, ID_CHE0 + K * 4 + C, 0, 0);
+            Dummy := WinSendMsg(ChSetH[K * 4 + C], EM_SETTEXTLIMIT, 120, 0);
+          End;
+        End;
+        For K := 0 To 2 Do
+        Begin
+          St := WS_VISIBLE Or WS_TABSTOP Or BS_AUTORADIOBUTTON;
+          If K = 0 Then St := St Or WS_GROUP;
+          Case K Of
+            0 : S := L2('Demander (lecture)', 'Ask (read-only)');
+            1 : S := L2('Agent (^ecriture)', 'Agent (write)');
+          Else
+            S := L2('Clavardage (sans outils)', 'Chat (no tools)');
+          End;
+          Case K Of
+            0 : Begin Rc[0] := 10; Rc[2] := 166; End;
+            1 : Begin Rc[0] := 184; Rc[2] := 150; End;
+          Else
+            Begin Rc[0] := 344; Rc[2] := 240; End;
+          End;
+          ChSetR[K] := WinCreateWindow(H, WC_BUTTON, Z(S), St, Rc[0], 86, Rc[2], 20, H, HWND_TOP, ID_CHR0 + K, 0, 0);
+          If K = ChatMode Then Dummy := WinSendMsg(ChSetR[K], BM_SETCHECK, 1, 0);
+        End;
+        ChSetR[3] := WinCreateWindow(H, WC_BUTTON, Z(L2('Joindre le fichier courant aux demandes', 'Attach the active file to requests')),
+                                     WS_VISIBLE Or WS_TABSTOP Or WS_GROUP Or BS_AUTOCHECKBOX, 10, 60, 400, 20, H, HWND_TOP, ID_CHATT, 0, 0);
+        If ChatAttach Then Dummy := WinSendMsg(ChSetR[3], BM_SETCHECK, 1, 0);
+        Dummy := MkButton(H, ID_CHKEYS, 10, 10, 210, L2('Cl'#130's d''API (ZeroCode)...', 'API Keys (ZeroCode)...'), False);
+        Dummy := MkButton(H, ID_DOK, 380, 10, 96, 'OK', True);
+        Dummy := MkButton(H, ID_DCANCEL, 484, 10, 96, L2('Annuler', 'Cancel'), False);
+      End;
+    WM_PAINT :
+      Begin
+        Hps := WinBeginPaint(H, 0, 0);
+        Dummy := WinQueryWindowRect(H, LongInt(@Rc));
+        Dummy := WinFillRect(Hps, LongInt(@Rc), CLR_PALEGRAY);
+        DlgText(Hps, Rc[3], 10, Rc[3] - 290, L2('Chaque onglet appelle ZeroCode en arri'#138're-plan avec ce fournisseur', 'Each tab calls ZeroCode in the background with this provider'), CLR_DARKBLUE);
+        DlgText(Hps, Rc[3], 10, Rc[3] - 272, L2('et ce mod'#138'le (vide : le r'#130'glage de ZeroCode).', 'and this model (empty: ZeroCode''s setting).'), CLR_DARKBLUE);
+        Y := Rc[3] - 252;
+        DlgText(Hps, Rc[3], 10, Y, L2('Onglet', 'Tab'), CLR_BLACK);
+        DlgText(Hps, Rc[3], 126, Y, L2('Fournisseur', 'Provider'), CLR_BLACK);
+        DlgText(Hps, Rc[3], 238, Y, L2('Mod'#138'le', 'Model'), CLR_BLACK);
+        DlgText(Hps, Rc[3], 412, Y, L2('Adresse (facultative)', 'URL (optional)'), CLR_BLACK);
+        DlgText(Hps, Rc[3], 10, Rc[3] - 150, L2('Fournisseur : openai, anthropic, google, compat, local ou vide', 'Provider: openai, anthropic, google, compat, local or empty'), CLR_DARKGRAY);
+        DlgText(Hps, Rc[3], 10, Rc[3] - 128, L2('Outils de l''agent :', 'Agent tools:'), CLR_BLACK);
+        Ex := L2('Cl'#130's : ZeroCode -> Mod'#138'le -> Fournisseur et mod'#138'le, ou OPENAI_API_KEY...', 'Keys: ZeroCode -> Model -> Provider and model, or OPENAI_API_KEY...');
+        DlgText(Hps, Rc[3], 10, Rc[3] - 56, Ex, CLR_DARKGRAY);
+        Dummy := WinEndPaint(Hps);
+      End;
+    WM_COMMAND :
+      Case Lo16(Mp1) Of
+        ID_DOK : DlgRes := 1;
+        ID_DCANCEL : DlgRes := 2;
+        ID_CHKEYS :
+          Begin
+            S := ToolPath('ZEROCODE.EXE');
+            If S = '' Then ShowMsg(L2('ZEROCODE.EXE est introuvable.', 'ZEROCODE.EXE was not found.'), PRODUCT, MB_OK Or MB_WARNING)
+            Else StartDetached(S, '', '');
+          End;
+      End;
+    WM_CHAR :
+      If KeyDown(Mp1) And (Hi16(Mp2) = VK_ESC) Then
+      Begin
+        DlgRes := 2;
+        ChSetProc := 1;
+      End
+      Else ChSetProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
+    WM_CLOSE : DlgRes := 2;
+  Else
+    ChSetProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
+  End;
+End;
+
+Procedure ChatSettingsDialog;
+Var Fr, Cl, R, K, M : LongInt; V : Array[0..15] Of String; Att : Boolean;
+Begin
+  If TestMode Then Exit;
+  Fr := OpenBox('VSCCHSET', L2('Param'#138'tres du clavardage', 'Chat Settings') + ' - ' + PRODUCT, 600, 346, Cl);
+  If Fr = 0 Then Exit;
+  R := DlgWait;
+  M := ChatMode; Att := ChatAttach;
+  If R = 1 Then
+  Begin
+    For K := 0 To 15 Do V[K] := Trim(EfText(ChSetH[K]));
+    For K := 0 To 2 Do
+      If WinSendMsg(ChSetR[K], BM_QUERYCHECK, 0, 0) <> 0 Then M := K;
+    Att := WinSendMsg(ChSetR[3], BM_QUERYCHECK, 0, 0) <> 0;
+  End;
+  KillBox(Fr);
+  Dummy := WinSetFocus(HWND_DESKTOP, Client);
+  If R <> 1 Then Exit;
+  For K := 0 To CHATN - 1 Do
+  Begin
+    If V[K * 4] <> '' Then Chats[K].Name := Copy(V[K * 4], 1, 24);
+    If LowStr(V[K * 4 + 1]) <> LowStr(Chats[K].Prov) Then Chats[K].Shown := '';
+    Chats[K].Prov := Copy(LowStr(V[K * 4 + 1]), 1, 16);
+    Chats[K].Model := Copy(V[K * 4 + 2], 1, 60);
+    Chats[K].Url := Copy(V[K * 4 + 3], 1, 120);
+    ChSaveTab(K);
+  End;
+  ChatAttach := Att;
+  UserSet('zerocode.attachActiveFile', 4, BoolS(Att));
+  ChatSetMode(M);
+  ChReadZcIni;
+  ChatSyncMenu;
+  UpdateMenus;
+  Redraw;
+End;
+
+{ ==================================================================== }
 { Barre d'etat : clic sur un champ                                       }
 { ==================================================================== }
 
@@ -14205,7 +16656,16 @@ Begin
       End
       Else If OpenFile(RecFiles[D]) >= 0 Then Focus := FA_EDITOR;
     QM_GITMENU : DoCmd(D);
-    QM_INPUT : InputDone(QiInputId, S);
+    QM_CHATHIST : ChatOpenSession(D);
+    QM_CHATSVC : ChatSetService(D);
+    QM_CHATMODEL :
+      If D = -2 Then QiInput(QI_CHATMODEL, L2('Nom du mod^gle', 'Model name'), L2('ex. qwen2.5-coder, llama3', 'e.g. qwen2.5-coder, llama3'), Chats[MaxI(0, MinI(CHATN - 1, ChPickTab))].Model)
+      Else If D = -1 Then ChatSetModel('')
+      Else If (D >= 0) And (D < ChModNb) Then ChatSetModel(ChModName[D]);
+    QM_CHATMODE : ChatSetMode(D);
+    QM_INPUT :
+      If QiInputId = QI_CHATMODEL Then ChatSetModel(S)
+      Else InputDone(QiInputId, S);
   End;
   NQiBase := 0;
   UpdateTitle;
@@ -14424,7 +16884,9 @@ Begin
     CM_REDO : If W >= 0 Then Begin If UndoStep(W, True) Then ShowCursor(W); End;
     CM_CUT : If (W >= 0) And CanEdit(W) Then CutSel(W);
     CM_COPY : If W >= 0 Then CopySel(W);
-    CM_PASTE : If (W >= 0) And CanEdit(W) Then Paste(W);
+    CM_PASTE :
+      If (Focus = FA_CHAT) And ChatOn Then ChPaste(ChatTab)
+      Else If (W >= 0) And CanEdit(W) Then Paste(W);
     CM_FIND, CM_REPLACE :
       If W >= 0 Then
       Begin
@@ -15105,6 +17567,41 @@ Begin
           CM_SCMOPENFILE : If OpenFile(ScmPathOf(K)) >= 0 Then Focus := FA_EDITOR;
         End;
       End;
+    { ---- Chat (clavardage avec ZeroCode) ---- }
+    CM_CHATTOG : ChatToggle;
+    CM_CHATFOCUS : ChatShow(ChatTab);
+    CM_CHATNEW :
+      Begin
+        If Not ChatOn Then ChatShow(ChatTab);
+        ChatNew(ChatTab);
+        Focus := FA_CHAT;
+      End;
+    CM_CHATHIST : ChatHistory;
+    CM_CHATTAB1, CM_CHATTAB1 + 1, CM_CHATTAB1 + 2 : ChatShow(Id - CM_CHATTAB1);
+    CM_CHATATTACH :
+      Begin
+        ChatAttach := Not ChatAttach;
+        UserSet('zerocode.attachActiveFile', 4, BoolS(ChatAttach));
+        If Not ChatOn Then ChatShow(ChatTab);
+      End;
+    CM_CHATSVC : ChatPickService;
+    CM_CHATMODE : ChatPickMode;
+    CM_CHATSTOP : ChatStop(ChatTab);
+    CM_CHATSEND : ChatSend;
+    CM_CHATSET : ChatSettingsDialog;
+    CM_CHATKEYS :
+      Begin
+        N := ToolPath('ZEROCODE.EXE');
+        If N = '' Then ShowMsg(L2('ZEROCODE.EXE est introuvable.', 'ZEROCODE.EXE was not found.'), PRODUCT, MB_OK Or MB_WARNING)
+        Else StartDetached(N, '', '');
+      End;
+    CM_CHATMAX :
+      Begin
+        If Not ChatOn Then ChatShow(ChatTab);
+        ChatMax := Not ChatMax;
+        IniSave;
+      End;
+    CM_CHATCLOSE : If ChatOn Then ChatToggle;
   End;
   UpdateTitle;
   UpdateMenus;
@@ -15398,7 +17895,7 @@ End;
 { ==================================================================== }
 
 Const
-  DG_NONE = 0; DG_SEL = 1; DG_SIDE = 2; DG_PANEL = 3; DG_VTHUMB = 4; DG_SPLITG = 5;
+  DG_NONE = 0; DG_SEL = 1; DG_SIDE = 2; DG_PANEL = 3; DG_VTHUMB = 4; DG_SPLITG = 5; DG_CHAT = 6;
 
 Var
   Drag, DragG, DragY0, DragTop0 : LongInt;
@@ -16092,7 +18589,7 @@ Begin
   If Y < Y0 Then Exit;
   If Y < Y0 + PANH0 Then
   Begin
-    If X >= CW - 24 Then
+    If X >= EdX2 - 24 Then
     Begin
       PanelOn := False;
       Focus := FA_EDITOR;
@@ -16100,8 +18597,8 @@ Begin
     End;
     If PanTab = PN_TERMINAL Then
     Begin
-      If X >= CW - 46 Then Begin DoCmd(CM_KILLTERM); Exit; End;
-      If X >= CW - 68 Then Begin DoCmd(CM_NEWTERM); Exit; End;
+      If X >= EdX2 - 46 Then Begin DoCmd(CM_KILLTERM); Exit; End;
+      If X >= EdX2 - 68 Then Begin DoCmd(CM_NEWTERM); Exit; End;
       If (TermSelX1 >= 0) And (X >= TermSelX1) And (X < TermSelX2) Then Begin PickTerm; Exit; End;
     End;
     For K := 2 DownTo 0 Do
@@ -16151,6 +18648,7 @@ Begin
         SF_EOL : DoCmd(CM_CHANGEEOL);
         SF_LANG : DoCmd(CM_CHANGELANG);
         SF_BELL : DoCmd(CM_VOUTPUT);
+        SF_CHAT : DoCmd(CM_CHATTOG);
       End;
       Exit;
     End;
@@ -16210,6 +18708,23 @@ Begin
     Redraw;
     Exit;
   End;
+  { panneau de clavardage (a droite) et son separateur }
+  If ChatOn Then
+  Begin
+    If Not ChatMax And (X >= ChatX1 - SPLW) And (X < ChatX1) Then
+    Begin
+      Drag := DG_CHAT;
+      Dummy := WinSetCapture(HWND_DESKTOP, Client);
+      Exit;
+    End;
+    If X >= ChatX1 Then
+    Begin
+      ChatClick(X, Y, Dbl);
+      UpdateMenus;
+      Redraw;
+      Exit;
+    End;
+  End;
   { separateur de la barre laterale }
   If SideOn And (X >= SideX2) And (X < SideX2 + SPLW) Then
   Begin
@@ -16256,6 +18771,11 @@ Begin
     DG_PANEL :
       Begin
         PanH := MaxI(60, MinI(StatY - 80, StatY - Y));
+        Redraw;
+      End;
+    DG_CHAT :
+      Begin
+        ChatW := MaxI(200, MinI(CW - EdX1 - 120, CW - X));
         Redraw;
       End;
     DG_SEL :
@@ -16306,7 +18826,7 @@ Begin
     If (W >= 0) And Docs[W].SelOn And (Docs[W].SAX = Docs[W].CX) And (Docs[W].SAY = Docs[W].CY) Then Docs[W].SelOn := False;
     RedrawEditors;
   End;
-  If (Drag = DG_SIDE) Or (Drag = DG_PANEL) Then IniSave;
+  If (Drag = DG_SIDE) Or (Drag = DG_PANEL) Or (Drag = DG_CHAT) Then IniSave;
   Drag := DG_NONE;
 End;
 
@@ -16642,6 +19162,12 @@ Begin
   If Ct And Not Al And ((Sc = $29) Or (C = '`') Or (KCh = 151)) Then
   Begin
     If Sh Then DoCmd(CM_NEWTERM) Else DoCmd(CM_VTERMINAL);
+    Exit;
+  End;
+  { Ctrl+Alt+I : panneau de clavardage (comme VS Code) }
+  If Ct And Al And ((C = 'I') Or (Sc = $17)) Then
+  Begin
+    DoCmd(CM_CHATTOG);
     Exit;
   End;
   If Al And Not Ct Then
@@ -17399,6 +19925,7 @@ Begin
             AutoSaveNow;
             Redraw;
           End;
+        12 : ChatTimer;
       Else
         MainProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
       End;
@@ -17469,6 +19996,7 @@ Begin
             Case Focus Of
               FA_SIDE : If SideOn Then Done := KeySide(Fl, Vk, KCh);
               FA_PANEL : If PanelOn Then Done := KeyPanel(Fl, Vk, KCh);
+              FA_CHAT : If ChatOn Then Done := KeyChat(Fl, Vk, KCh);
             Else
               If W >= 0 Then
               Begin
@@ -17823,6 +20351,92 @@ Begin
   OpenFolder(TD);
 End;
 
+{ clavardage : lecture des evenements JSON de ZeroCode et mise en rangees }
+Procedure ChFeed(T : LongInt; Const S : String);
+Var K : LongInt;
+Begin
+  For K := 1 To Length(S) Do WrB(Chats[T].Mem + CHBUF + K - 1, Ord(S[K]));
+  ChL := Pointer(Chats[T].Mem + CHBUF);
+  ChLN := Length(S);
+  ChEvent(T);
+End;
+
+{ texte brut du message M (fins de ligne et pastille comprises) }
+Function ChMsgText(T, M : LongInt) : String;
+Var K : LongInt; R : String;
+Begin
+  R := '';
+  For K := Chats[T].MStart[M] To MinI(Chats[T].MStart[M] + Chats[T].MLen[M], Chats[T].MStart[M] + 250) - 1 Do
+    R := R + Chr(RdB(Chats[T].Mem + K));
+  ChMsgText := R;
+End;
+
+Procedure TestChat;
+Var K, N, Kinds : LongInt; Ok : Boolean;
+Begin
+  TCheck('clavardage : memoire', ChMemOk(0));
+  If Chats[0].Mem = 0 Then Exit;
+  ChClear(0);
+  Chats[0].Purpose := CP_CHAT;
+  ChFeed(0, '{"type":"ready","name":"ZeroCode","provider":"compat","model":"essai"}');
+  TEq('clavardage : ready', Chats[0].Shown, 'compat / essai');
+  ChFeed(0, '{"type":"user","text":"ignore"}');
+  TNum('clavardage : user ignore hors relecture', Chats[0].NMsg, 0);
+  ChFeed(0, '{"type":"text","delta":"## Titre\n\nCaf'#195#169' \u00e9t\u00e9 **gras**\n- point"}');
+  ChFeed(0, '{"type":"text","delta":" un\n```pascal\nBegin\n  X := 1; { note }\nEnd.\n```\nFin \"cit\u00e9\" \\ ok"}');
+  TNum('clavardage : un message de l''agent', Chats[0].NMsg, 1);
+  TCheck('clavardage : UTF-8 et \u', Pos('Caf'#130' '#130't'#130' **gras**', ChMsgText(0, 0)) > 0);
+  TCheck('clavardage : echappements', Pos('Fin "cit'#130'" \ ok', ChMsgText(0, 0)) > 0);
+  TCheck('clavardage : deltas joints', Pos('- point un'#10'```pascal', ChMsgText(0, 0)) > 0);
+  ChFeed(0, '{"type":"tool_call","id":"t1","name":"read","input":{"path":"A.PAS"}}');
+  TEq('clavardage : appel d''outil', ChMsgText(0, 1), 'read  A.PAS');
+  ChFeed(0, '{"type":"tool_result","id":"t1","name":"read","output":"1\n2\n3\n4\n5\n6\n7\n8\n9","error":false}');
+  TNum('clavardage : resultat (role)', Chats[0].MRole[2], CR_RES);
+  TEq('clavardage : resultat abrege', ChMsgText(0, 2), '1'#10'2'#10'3'#10'4'#10'5'#10'6'#10'7');
+  ChFeed(0, '{"type":"tool_result","id":"t2","name":"cmd","output":"refus","error":true}');
+  TNum('clavardage : resultat en erreur', Chats[0].MRole[3], CR_ERR);
+  ChFeed(0, '{"type":"text","delta":"Suite"}');
+  TNum('clavardage : nouveau message apres outil', Chats[0].NMsg, 5);
+  ChFeed(0, '{"type":"usage","input_tokens":812,"output_tokens":41}');
+  TNum('clavardage : jetons', Chats[0].TokIn + Chats[0].TokOut, 853);
+  ChFeed(0, '{"type":"done","session":"S0000042","title":"Essai","stopped":false,"ok":1}');
+  TCheck('clavardage : done', Chats[0].GotDone And (Chats[0].SesId = 'S0000042') And (Chats[0].Title = 'Essai'));
+  ChFeed(0, 'ZEROCODE : option inconnue');
+  TEq('clavardage : ligne hors JSON', Chats[0].Raw, 'ZEROCODE : option inconnue');
+  ChFeed(0, '{"type":"sessions","items":[{"id":"S0000001","title":"Un","updated":"2026-12-01"},{"id":"S0000002","title":"Deux \u00e9","updated":"x"}]}');
+  TNum('clavardage : historique', ChHistN, 2);
+  TEq('clavardage : historique (titre)', ChHistPart(1, 2), 'Deux '#130);
+  TEq('clavardage : historique (id)', ChHistPart(0, 0), 'S0000001');
+  ChFeed(0, '{"type":"models","provider":"compat","items":["essai-rapide","essai-complet"]}');
+  TCheck('clavardage : modeles', (ChModNb = 2) And (ChModName[1] = 'essai-complet'));
+  { relecture : la piece jointe devient une pastille }
+  ChClear(0);
+  Chats[0].Purpose := CP_REPLAY;
+  ChFeed(0, '{"type":"user","text":"Explique\n\n[Fichier joint : C:\\SRC\\A.PAS]\n```pascal\nBegin End.\n```\n"}');
+  TEq('clavardage : relecture (pastille)', ChMsgText(0, 0), 'Explique'#1'A.PAS');
+  ChFeed(0, '{"type":"text","delta":"## Titre\n\n- point\n\n```pascal\nBegin\nEnd.\n```\nFin"}');
+  { mise en rangees }
+  CW := 640; CH := 480; ChatX1 := 340; StatY := 456;
+  ChLayTab := -1;
+  ChLayout(0);
+  Kinds := 0;
+  For K := 0 To ChNRow - 1 Do Kinds := Kinds Or (1 Shl ChRowKind[K]);
+  Ok := (Kinds And (1 Shl RW_USER)) <> 0;
+  Ok := Ok And ((Kinds And (1 Shl RW_CHIP)) <> 0) And ((Kinds And (1 Shl RW_HEAD)) <> 0);
+  Ok := Ok And ((Kinds And (1 Shl RW_BULLET)) <> 0) And ((Kinds And (1 Shl RW_CODETOP)) <> 0);
+  Ok := Ok And ((Kinds And (1 Shl RW_CODE)) <> 0) And ((Kinds And (1 Shl RW_CODEEND)) <> 0);
+  TCheck('clavardage : rangees (bulle, pastille, titre, liste, code)', Ok);
+  N := 0;
+  For K := 0 To ChNRow - 1 Do If ChRowKind[K] = RW_CODE Then Inc(N);
+  TNum('clavardage : lignes de code', N, 2);
+  { message plus long que la largeur : coupe aux blancs }
+  ChAddMsg(0, CR_INFO, 'mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot');
+  ChLayout(0);
+  TCheck('clavardage : coupure des lignes', ChNRow - ChMsgRow[Chats[0].NMsg - 1] >= 2);
+  ChClear(0);
+  Chats[0].Purpose := CP_NONE;
+End;
+
 Procedure TestSearch;
 Var S : String; N : LongInt;
 Begin
@@ -18146,6 +20760,7 @@ Begin
   TestEdit;
   TestWorkspace;
   TestSearch;
+  TestChat;
   For K := 0 To MAXDOC - 1 Do If Docs[K].Used Then FreeDocNow(K);
   Log('');
   Log('Essais : ' + IStr(TPass + TFail) + ', reussis : ' + IStr(TPass) + ', echecs : ' + IStr(TFail));
@@ -18441,10 +21056,13 @@ BEGIN
   Dummy := WinRegisterClass(Hab, Z('VSCFILE'), LongInt(@FileProc), 0, 0);
   Dummy := WinRegisterClass(Hab, Z('VSCABOUT'), LongInt(@AboutProc), 0, 0);
   Dummy := WinRegisterClass(Hab, Z('VSCSET'), LongInt(@SetProc), 0, 0);
+  Dummy := WinRegisterClass(Hab, Z('VSCCHSET'), LongInt(@ChSetProc), 0, 0);
   IcoInit;
   MainFl := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_SIZEBORDER Or FCF_MINBUTTON Or FCF_MAXBUTTON Or FCF_TASKLIST;
   Frame := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@MainFl), Z('VSCODE'), Z2(PRODUCT), 0, 0, 0, LongInt(@Client));
   BuildMenu;
+  ChatSyncMenu;
+  ChReadZcIni;
   Sw := WinQuerySysValue(HWND_DESKTOP, 20); Sh := WinQuerySysValue(HWND_DESKTOP, 21);
   If (WinPosW >= 400) And (WinPosH >= 300) Then
   Begin
@@ -18540,6 +21158,7 @@ BEGIN
   Dummy := WinSetFocus(HWND_DESKTOP, Client);
   While WinGetMsg(Hab, LongInt(@Qmsg), 0, 0, 0) <> 0 Do Dummy := WinDispatchMsg(Hab, LongInt(@Qmsg));
   IpcUnregister;
+  ChatKillAll;
   For T := 0 To MAXTERM - 1 Do If Terms[T].Used Then CloseTerm(T);
   For K := 0 To MAXDOC - 1 Do
     If Docs[K].Used And Docs[K].GitTmp Then Dummy := DosDelete(Z(Docs[K].FileName));
