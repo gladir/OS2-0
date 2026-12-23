@@ -7018,3 +7018,24 @@ guillemets. La completion est faite par l'editeur de ligne du noyau
 (KrnTaskCtl 124) : elle marche en plein ecran, dans une fenetre OS/2 et
 sur la console serie COM1 (sans Maj+Tab). Les programmes lances par CMD
 ne l'ont pas.
+
+Pascal Developer : 55 exemples dans C:\PASCAL (nouveau)
+-------------------------------------------------------
+Pascal Developer est livre avec 55 programmes d'exemple, dans C:\PASCAL
+(01BONJOU.PAS a 55CALCUL.PAS, a lire dans l'ordre) : bases du langage
+(types, constantes, entrees et sorties, operateurs, If et Case, boucles,
+procedures, parametres, recursivite, tableaux, chaines, Record, Set,
+types enumeres, pointeurs), algorithmes (Hanoi, listes chainees, pile et
+file, arbre binaire, tris a bulles, rapide et fusion, recherche
+dichotomique, crible d'Eratosthene, PGCD, Fibonacci, bases, equations,
+matrices, calculatrice), fichiers texte et types, unites Dos, Crt
+(couleurs, cadres, clavier, jeu de devinettes, jeu de la vie), Strings,
+Graph (dessins, courbes) et SANE, appels a l'API d'OS/2 (DosBeep,
+DosGetDateTime, DosQuerySysInfo) et programmes Presentation Manager
+(fenetre, dessin GPI, boites de message). Chaque fichier commence par un
+commentaire qui dit ce qu'il montre. Fichier -> Exemples (ou Aide ->
+Exemples de programmes) les liste avec leur description ; Entree, double
+clic ou Ouvrir ouvre l'exemple, Ctrl+F9 le compile et l'execute. Lance
+sans fichier, Pascal Developer se place dans C:\PASCAL et la boite
+Ouvrir (F3) y commence. Les 55 exemples se compilent par OS2PC et
+s'executent dans OS2-Zero.

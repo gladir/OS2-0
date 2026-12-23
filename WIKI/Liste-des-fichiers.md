@@ -444,7 +444,11 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>PASDEV.PAS</b></td>
-			<td>Pascal Developer : environnement de développement intégré Pascal de Presentation Manager (dossier Developer Kit du bureau), dans l'esprit de Borland Pascal mais avec l'apparence d'OS/2 : fenêtres d'édition MDI à coloration syntaxique, compilation par OS2PC.EXE, exécution, boîte Information. Menu Aide : Index, Sommaire, Aide sur le mot (Ctrl+F1) et Mots réservés ouvrent la référence du langage (PASCAL.INF) dans VIEW. Menus Exécuter (pas à pas, tracer, aller au curseur, jusqu'au retour par OS2-Zero Debugger, répertoire d'exécution, réinitialiser le programme) et Compiler (Make, Construire, fichier principal, messages du compilateur) comme l'EDI de Free Pascal.</td>
+			<td>Pascal Developer : environnement de développement intégré Pascal de Presentation Manager (dossier Developer Kit du bureau), dans l'esprit de Borland Pascal mais avec l'apparence d'OS/2 : fenêtres d'édition MDI à coloration syntaxique, compilation par OS2PC.EXE, exécution, boîte Information. Menu Aide : Index, Sommaire, Aide sur le mot (Ctrl+F1) et Mots réservés ouvrent la référence du langage (PASCAL.INF) dans VIEW. Menus Exécuter (pas à pas, tracer, aller au curseur, jusqu'au retour par OS2-Zero Debugger, répertoire d'exécution, réinitialiser le programme) et Compiler (Make, Construire, fichier principal, messages du compilateur) comme l'EDI de Free Pascal. Fichier → Exemples (et Aide → Exemples de programmes) : les 55 programmes d'exemple de C:\PASCAL, avec leur description, à ouvrir, compiler et exécuter.</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/PASCAL/*.PAS</b></td>
+			<td>Les 55 exemples de Pascal Developer installés dans C:\PASCAL (01BONJOU.PAS à 55CALCUL.PAS) : bases du langage, algorithmes (tris, recherche, crible, récursivité, listes, arbres), fichiers, unités Dos, Crt, Strings, Graph et SANE, appels à l'API d'OS/2 et programmes Presentation Manager ; chacun commence par un commentaire qui explique ce qu'il montre, et se compile par OS2PC. Menu Fichier → Exemples de PASDEV.</td>
 		</tr>
 		<tr>
 			<td><b>PATCH.PAS</b></td>
