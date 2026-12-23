@@ -402,6 +402,7 @@ F1CAEE	Pelėkautai
 4D7C76	Aplanko negalima numesti į jį patį.
 F8999A	Disko negalima perkelti ar kopijuoti; Ctrl+Shift sukuria nuorodą.
 E73590	UniPascal administravimas
+BEEAA6	CMS administravimas
 1B6DB8	Užduočių tvarkytuve užverkite
 40AE63	VCCTL - Cementas ir betonas
 1CEB72	Užrakinti kompiuterį

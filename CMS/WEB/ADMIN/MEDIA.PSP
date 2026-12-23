@@ -1,0 +1,115 @@
+<%
+{ CMS OS2-Zero - mediatheque : envoi d'un fichier (formulaire
+  multipart/form-data), grille des medias, details (?id=) : titre, texte
+  de remplacement, legende, adresse a copier dans un article ;
+  suppression. Un auteur ne modifie que ses propres medias. }
+Uses CmsCore, CmsDb, CmsSec, CmsMedia, CmsPost, CmsCmt, CmsLay;
+
+Var
+  Rs : RecordSet;
+  Err, Fn, Url, Act : String;
+  Id, NewId, Owner : Integer;
+
+Function MayEdit(M : Integer) : Boolean;
+Begin
+  MayEdit := Can('edit_others_media') Or
+             (StrToIntDef(DbScalar('SELECT AuthorId FROM CmsMedia WHERE Id = ' + IntToStr(M)), 0) = UserId);
+End;
+
+Begin
+  Require('upload_files');
+  Id := ParamInt('id', 0);
+  Act := Param('action');
+  Err := '';
+  If (Act = 'delete') And (Id > 0) Then
+  Begin
+    If Not CsrfGetOk Then FlashErr('Lien expiré : recommencez.')
+    Else If Not MayEdit(Id) Then FlashErr('Vous ne pouvez supprimer que vos propres médias.')
+    Else If MediaDelete(Id, Err) Then Flash('Média supprimé.') Else FlashErr(Err);
+    Response.Redirect('/ADMIN/MEDIA.PSP');
+  End;
+  If IsPost Then
+  Begin
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'upload' Then
+    Begin
+      If MediaUpload('file', Param('title'), Param('alt'), NewId, Err) Then
+      Begin
+        Flash('Fichier envoyé : ' + MediaUrl(NewId));
+        Response.Redirect('/ADMIN/MEDIA.PSP?id=' + IntToStr(NewId));
+      End;
+    End
+    Else If (Act = 'save') And (Id > 0) Then
+    Begin
+      If Not MayEdit(Id) Then Err := 'Vous ne pouvez modifier que vos propres médias.'
+      Else If MediaSave(Id, Param('title'), Param('alt'), Param('caption'), Err) Then
+      Begin
+        Flash('Enregistré.');
+        Response.Redirect('/ADMIN/MEDIA.PSP?id=' + IntToStr(Id));
+      End;
+    End;
+  End;
+  AdminOpen('Médiathèque', 'media');
+  ShowErr(Err);
+  If Id > 0 Then
+  Begin
+    Rs := Db.Query('SELECT * FROM CmsMedia WHERE Id = ' + IntToStr(Id));
+    If Not Rs.Eof Then
+    Begin
+      Fn := Rs['FileName'];
+      Url := '/UPLOADS/' + Fn;
+      Owner := Rs['AuthorId'];
+      WriteLn('<table class="cols" cellspacing="0"><tr><td class="col" valign="top">');
+      If MediaIsImage(MediaExt(Fn)) Then WriteLn('<p class="media-big"><img src="' + Url + '" alt="' + H(Rs['AltText']) + '"></p>')
+      Else WriteLn('<p class="media-file">' + H(Rs['OrigName']) + '</p>');
+      WriteLn('</td><td class="col" valign="top">');
+      WriteLn('<table class="form"><tr><th>Fichier</th><td>' + H(Fn) + ' (envoyé sous le nom ' + H(Rs['OrigName']) + ')</td></tr>');
+      WriteLn('<tr><th>Type</th><td>' + H(Rs['Mime']) + '</td></tr><tr><th>Taille</th><td>' + FormatNumber(Rs['Size'], 0) + ' octets</td></tr>');
+      WriteLn('<tr><th>Envoyé le</th><td>' + DateFmt(Rs['Uploaded'], 'long') + ' par ' + H(AuthorName(Owner)) + '</td></tr>');
+      WriteLn('<tr><th>Adresse</th><td><input type="text" size="34" readonly value="' + Url + '" onclick="this.select()"></td></tr>');
+      If MediaIsImage(MediaExt(Fn)) Then
+        WriteLn('<tr><th>Dans un article</th><td><input type="text" size="34" readonly onclick="this.select()" value="' +
+                H('<img src="' + Url + '" alt="' + Rs['AltText'] + '">') + '"></td></tr>');
+      WriteLn('</table>');
+      If MayEdit(Id) Then
+      Begin
+        WriteLn('<form method="post" action="/ADMIN/MEDIA.PSP?id=' + IntToStr(Id) + '">' + CsrfField + '<input type="hidden" name="action" value="save">');
+        WriteLn('<p><label>Titre<br><input type="text" name="title" size="40" maxlength="120" value="' + H(Rs['Title']) + '"></label></p>');
+        WriteLn('<p><label>Texte de remplacement<br><input type="text" name="alt" size="40" maxlength="120" value="' + H(Rs['AltText']) + '"></label></p>');
+        WriteLn('<p><label>Légende<br><textarea name="caption" rows="3" cols="40">' + H(Rs['Caption']) + '</textarea></label></p>');
+        WriteLn('<p>' + Btn('Enregistrer') + ' ' + ActLink('/ADMIN/MEDIA.PSP?action=delete&amp;id=' + IntToStr(Id), 'Supprimer définitivement') +
+                '</p></form>');
+      End;
+      WriteLn('<p><a href="/ADMIN/MEDIA.PSP">&larr; Retour à la médiathèque</a></p></td></tr></table>');
+    End;
+    Rs.Close;
+    AdminClose;
+    Response.End;
+  End;
+%>
+<div class="box"><h2>Ajouter un fichier</h2>
+<form method="post" action="/ADMIN/MEDIA.PSP" enctype="multipart/form-data"><%= CsrfField %>
+<input type="hidden" name="action" value="upload">
+<p><input type="file" name="file"> Titre : <input type="text" name="title" size="20" maxlength="120">
+Texte de remplacement : <input type="text" name="alt" size="20" maxlength="120"> <%= Btn('Envoyer') %></p>
+<p class="hint">Images PNG, GIF, JPEG, BMP ; documents PDF, TXT ; sons MP3, WAV, OGG ; archives ZIP.
+<%= MediaMaxKb %> Ko au plus. Les fichiers vont dans le dossier WEB\UPLOADS.</p>
+</form></div>
+<%
+  WriteLn('<div class="media-grid">');
+  Rs := Db.Query('SELECT Id, FileName, Title, OrigName, Size FROM CmsMedia ORDER BY Id DESC LIMIT 100');
+  If Rs.Eof Then WriteLn('<p><i>La médiathèque est vide.</i></p>');
+  While Not Rs.Eof Do
+  Begin
+    Fn := Rs['FileName'];
+    Write('<div class="media-item"><a href="/ADMIN/MEDIA.PSP?id=' + IntToStr(Rs['Id']) + '">');
+    If MediaIsImage(MediaExt(Fn)) Then Write('<img src="/UPLOADS/' + Fn + '" alt="" width="96" height="72">')
+    Else Write('<span class="fileicon">' + MediaExt(Fn) + '</span>');
+    WriteLn('<br>' + H(Clip(Rs['Title'], 18)) + '</a></div>');
+    Rs.Next;
+  End;
+  Rs.Close;
+  WriteLn('</div>');
+  AdminClose;
+End.
+%>

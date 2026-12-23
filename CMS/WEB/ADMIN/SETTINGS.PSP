@@ -1,0 +1,163 @@
+<%
+{ CMS OS2-Zero - Reglages (administrateurs) en cinq onglets :
+    general     titre, slogan, adresse de l'administrateur, role par defaut,
+                format de date ;
+    lecture     page d'accueil (derniers articles ou page statique),
+                articles par page, flux RSS, visibilite ;
+    discussion  commentaires ouverts par defaut, moderation, nom et adresse
+                obligatoires, approbation des auteurs deja approuves ;
+    medias      taille maximale des fichiers envoyes ;
+    permaliens  forme des adresses : simple (?p=12), date (/2026/12/nom/)
+                ou nom (/nom/). }
+Uses CmsCore, CmsDb, CmsSec, CmsSeo, CmsPost, CmsCmt, CmsLay;
+
+Var
+  Rs : RecordSet;
+  Tab_, Err, Pages, Ex : String;
+  N : Integer;
+
+Procedure T(Key, Lbl, Hint : String; Size : Integer);
+Begin
+  WriteLn('<tr><th>' + Lbl + '</th><td><input type="text" name="' + Key + '" size="' + IntToStr(Size) + '" value="' + H(Opt(Key, '')) + '">' +
+          IfS(Hint <> '', '<br><span class="hint">' + Hint + '</span>', '') + '</td></tr>');
+End;
+
+Procedure Ck(Key, Lbl : String);
+Begin
+  WriteLn('<tr><th></th><td>' + CheckBox(Key, Lbl, Opt(Key, '0') = '1') + '</td></tr>');
+End;
+
+Procedure Radio(Key, Value, Lbl : String);
+Begin
+  WriteLn('<label><input type="radio" name="' + Key + '" value="' + Value + '"' + IfS(Opt(Key, '') = Value, ' checked', '') + '> ' + Lbl + '</label><br>');
+End;
+
+Procedure SaveOn(Key : String);
+Begin
+  SetOpt(Key, IfS(ParamOn(Key), '1', '0'));
+End;
+
+Begin
+  Require('manage_options');
+  Tab_ := Param('tab');
+  If (Tab_ <> 'lecture') And (Tab_ <> 'discussion') And (Tab_ <> 'medias') And (Tab_ <> 'permaliens') Then Tab_ := 'general';
+  Err := '';
+  If IsPost Then
+  Begin
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Tab_ = 'general' Then
+    Begin
+      If Param('blogname') = '' Then Err := 'Le titre du site est obligatoire.'
+      Else If (Param('admin_email') <> '') And Not ValidEmail(Param('admin_email')) Then Err := 'Adresse électronique invalide.'
+      Else
+      Begin
+        SetOpt('blogname', Clip(Param('blogname'), 100));
+        SetOpt('blogdescription', Clip(Param('blogdescription'), 150));
+        SetOpt('admin_email', Param('admin_email'));
+        If ValidRole(Param('default_role')) And (Param('default_role') <> 'admin') Then SetOpt('default_role', Param('default_role'));
+        If (Param('date_format') = 'long') Or (Param('date_format') = 'court') Or (Param('date_format') = 'iso') Then
+          SetOpt('date_format', Param('date_format'));
+      End;
+    End
+    Else If Tab_ = 'lecture' Then
+    Begin
+      If Param('show_on_front') = 'page' Then SetOpt('show_on_front', 'page') Else SetOpt('show_on_front', 'posts');
+      SetOpt('page_on_front', IntToStr(ParamInt('page_on_front', 0)));
+      N := ParamInt('posts_per_page', 5);
+      If (N < 1) Or (N > 50) Then Err := 'Articles par page : de 1 à 50.' Else SetOpt('posts_per_page', IntToStr(N));
+      N := ParamInt('rss_count', 10);
+      If (N >= 1) And (N <= 50) Then SetOpt('rss_count', IntToStr(N));
+      If Param('rss_full') = '1' Then SetOpt('rss_full', '1') Else SetOpt('rss_full', '0');
+      SaveOn('blog_public');
+    End
+    Else If Tab_ = 'discussion' Then
+    Begin
+      SaveOn('comments_open'); SaveOn('comment_moderation'); SaveOn('comment_previous'); SaveOn('require_name_email');
+    End
+    Else If Tab_ = 'medias' Then
+    Begin
+      N := ParamInt('upload_max_kb', 1024);
+      If (N < 16) Or (N > 4000) Then Err := 'Taille maximale : de 16 à 4000 Ko.' Else SetOpt('upload_max_kb', IntToStr(N));
+    End
+    Else If Tab_ = 'permaliens' Then
+    Begin
+      If (Param('permalink') = 'simple') Or (Param('permalink') = 'date') Or (Param('permalink') = 'nom') Then
+        SetOpt('permalink', Param('permalink'));
+    End;
+    If Err = '' Then
+    Begin
+      LogAct('Réglages', Tab_);
+      Flash('Réglages enregistrés.');
+      Response.Redirect('/ADMIN/SETTINGS.PSP?tab=' + Tab_);
+    End;
+  End;
+  AdminOpen('Réglages', 'settings');
+  ShowErr(Err);
+  Write('<div class="tabs">');
+  Write('<a href="/ADMIN/SETTINGS.PSP?tab=general"' + IfS(Tab_ = 'general', ' class="on"', '') + '>Général</a> ');
+  Write('<a href="/ADMIN/SETTINGS.PSP?tab=lecture"' + IfS(Tab_ = 'lecture', ' class="on"', '') + '>Lecture</a> ');
+  Write('<a href="/ADMIN/SETTINGS.PSP?tab=discussion"' + IfS(Tab_ = 'discussion', ' class="on"', '') + '>Discussion</a> ');
+  Write('<a href="/ADMIN/SETTINGS.PSP?tab=medias"' + IfS(Tab_ = 'medias', ' class="on"', '') + '>Médias</a> ');
+  WriteLn('<a href="/ADMIN/SETTINGS.PSP?tab=permaliens"' + IfS(Tab_ = 'permaliens', ' class="on"', '') + '>Permaliens</a></div>');
+  WriteLn('<form method="post" action="/ADMIN/SETTINGS.PSP?tab=' + Tab_ + '">' + CsrfField + '<table class="form">');
+  If Tab_ = 'general' Then
+  Begin
+    T('blogname', 'Titre du site', '', 40);
+    T('blogdescription', 'Slogan', 'En quelques mots, de quoi parle votre site.', 50);
+    T('admin_email', 'Adresse de l''administrateur', '', 30);
+    WriteLn('<tr><th>Rôle des nouveaux utilisateurs</th><td>' + SelectBox('default_role', 'abonne=Abonné|contrib=Contributeur|auteur=Auteur|editeur=Éditeur',
+            Opt('default_role', 'abonne')) + '</td></tr>');
+    WriteLn('<tr><th>Format de date</th><td>');
+    Radio('date_format', 'long', DateFmt(NowIso, 'long'));
+    Radio('date_format', 'court', DateFmt(NowIso, 'court'));
+    Radio('date_format', 'iso', DateFmt(NowIso, 'iso'));
+    WriteLn('</td></tr>');
+  End
+  Else If Tab_ = 'lecture' Then
+  Begin
+    Pages := '0=(choisir)';
+    Rs := Db.Query('SELECT Id, Title FROM CmsPost WHERE PType = ''page'' AND Status = ''publish'' ORDER BY Title');
+    While Not Rs.Eof Do
+    Begin
+      Pages := Pages + '|' + IntToStr(Rs['Id']) + '=' + Rs['Title'];
+      Rs.Next;
+    End;
+    Rs.Close;
+    WriteLn('<tr><th>La page d''accueil affiche</th><td>');
+    Radio('show_on_front', 'posts', 'Les derniers articles');
+    Radio('show_on_front', 'page', 'Une page statique : ' + SelectBox('page_on_front', Pages, Opt('page_on_front', '0')));
+    WriteLn('</td></tr>');
+    T('posts_per_page', 'Articles par page', '', 4);
+    T('rss_count', 'Articles dans le flux RSS', '', 4);
+    WriteLn('<tr><th>Dans le flux, chaque article montre</th><td>');
+    Radio('rss_full', '1', 'Le texte complet');
+    Radio('rss_full', '0', 'L''extrait');
+    WriteLn('</td></tr>');
+    Ck('blog_public', 'Laisser les moteurs de recherche indexer le site');
+  End
+  Else If Tab_ = 'discussion' Then
+  Begin
+    Ck('comments_open', 'Autoriser les commentaires sur les nouveaux articles');
+    Ck('require_name_email', 'Le nom et l''adresse électronique de l''auteur sont obligatoires');
+    Ck('comment_moderation', 'Un commentaire doit toujours être approuvé manuellement');
+    Ck('comment_previous', 'L''auteur d''un commentaire doit avoir déjà un commentaire approuvé (sinon : en attente)');
+  End
+  Else If Tab_ = 'medias' Then
+  Begin
+    T('upload_max_kb', 'Taille maximale d''un fichier (Ko)', 'Le Serveur Web accepte au plus 4 Mo par requête.', 6);
+    WriteLn('<tr><th>Dossier</th><td>' + H(CmsRoot) + 'WEB\UPLOADS (adresse /UPLOADS/)</td></tr>');
+  End
+  Else
+  Begin
+    Ex := '/' + Copy(NowIso, 1, 4) + '/' + Copy(NowIso, 6, 2) + '/exemple-d-article/';
+    WriteLn('<tr><th>Forme des adresses</th><td>');
+    Radio('permalink', 'simple', 'Simple : <code>' + H(SiteUrl) + '/INDEX.PSP?p=123</code>');
+    Radio('permalink', 'date', 'Date et nom : <code>' + H(SiteUrl + Ex) + '</code>');
+    Radio('permalink', 'nom', 'Nom de l''article : <code>' + H(SiteUrl) + '/exemple-d-article/</code>');
+    WriteLn('<span class="hint">Les adresses lisibles demandent que le Serveur Web exécute INDEX.PSP pour les adresses ' +
+            'inconnues : page d''erreur 404 du site = /INDEX.PSP (CMS Administration le règle).</span></td></tr>');
+  End;
+  WriteLn('</table><p>' + Btn('Enregistrer les modifications') + '</p></form>');
+  AdminClose;
+End.
+%>

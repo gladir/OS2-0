@@ -1,0 +1,104 @@
+/* CMS OS2-Zero - administration, dans l'apparence d'OS/2 Warp :
+   fond gris, barres de titre bleues, cadres et boutons en relief.
+   CSS 2 (le navigateur d'OS2-Zero), pas de degrades ni d'ombres. */
+body { margin: 0; font-family: Helv, Helvetica, Arial, sans-serif; font-size: 13px; color: #000000; background: #808080; }
+a { color: #000080; }
+a:hover { color: #0000ff; }
+#topbar { background: #000080; color: #ffffff; padding: 5px 10px; border-bottom: 2px solid #000000; }
+#topbar a { color: #ffffff; text-decoration: none; }
+#topbar a:hover { text-decoration: underline; }
+#topbar .logo { color: #ffff00; font-weight: bold; margin-right: 8px; }
+#topbar .who { float: right; color: #c0c0ff; }
+table#wrap { width: 100%; }
+td#side { width: 150px; vertical-align: top; background: #c0c0c0; border-right: 2px solid #404040; padding: 6px 0; }
+ul.adminmenu { list-style: none; margin: 0; padding: 0; }
+ul.adminmenu li a { display: block; padding: 4px 12px; color: #000000; text-decoration: none; border: 1px solid #c0c0c0; }
+ul.adminmenu li a:hover { background: #ffffff; border: 1px dotted #000000; }
+ul.adminmenu li.on a { background: #000080; color: #ffffff; font-weight: bold; }
+ul.adminmenu li.sub a { padding-left: 26px; font-size: 12px; background: #d8d8d8; color: #000000; font-weight: normal; }
+ul.adminmenu .badge { background: #ff0000; color: #ffffff; padding: 0 5px; font-size: 11px; font-weight: bold; }
+td#main { vertical-align: top; padding: 10px 12px; background: #808080; }
+.titlebar { background: #000080; color: #ffffff; font-weight: bold; padding: 4px 8px; border: 2px outset #c0c0c0; border-bottom: none; }
+.panel { background: #c0c0c0; border: 2px outset #ffffff; padding: 10px 14px; }
+.footer { color: #e0e0e0; font-size: 11px; text-align: center; }
+h1 { font-size: 18px; margin: 4px 0 10px 0; }
+h2 { font-size: 14px; margin: 0 0 8px 0; color: #000080; }
+h3 { font-size: 13px; margin: 10px 0 4px 0; }
+.box { background: #c0c0c0; border: 2px groove #ffffff; padding: 8px 10px; margin: 0 0 10px 0; }
+.box h2 { background: #808080; color: #ffffff; margin: -8px -10px 8px -10px; padding: 3px 8px; font-size: 13px; }
+table.cols { width: 100%; }
+table.cols td.col { vertical-align: top; padding-right: 10px; width: 50%; }
+table.cols td.narrow { width: 34%; }
+.button, button { background: #c0c0c0; color: #000000; border: 2px outset #ffffff; padding: 2px 10px; font-family: Helv, Helvetica, Arial, sans-serif; font-size: 13px; text-decoration: none; cursor: pointer; }
+.button:active, button:active { border-style: inset; }
+a.button { display: inline-block; }
+.primary { font-weight: bold; border: 2px outset #ffffff; outline: 1px solid #000000; }
+.small { font-size: 11px; }
+input, select, textarea { font-family: Helv, Helvetica, Arial, sans-serif; font-size: 13px; background: #ffffff; border: 2px inset #ffffff; }
+input.big { font-size: 17px; width: 98%; }
+textarea { font-family: Courier, monospace; }
+.hint { color: #303030; font-size: 11px; }
+.notice { border: 2px solid #000080; background: #ffffe0; padding: 2px 10px; margin: 0 0 10px 0; }
+.notice.error { border-color: #800000; background: #ffe0e0; }
+.notice.ok { border-color: #008000; background: #e0ffe0; }
+.tabs { margin: 0 0 8px 0; }
+.tabs a { display: inline-block; padding: 2px 8px; background: #d8d8d8; border: 2px outset #ffffff; color: #000000; text-decoration: none; }
+.tabs a.on { background: #ffffff; border-style: inset; font-weight: bold; }
+.count { color: #404040; font-weight: normal; }
+table.list { width: 100%; background: #ffffff; border: 2px inset #ffffff; border-collapse: collapse; margin: 0 0 8px 0; }
+table.list th { background: #c0c0c0; text-align: left; padding: 3px 6px; border: 1px solid #808080; }
+table.list td { padding: 3px 6px; border-bottom: 1px solid #d0d0d0; vertical-align: top; }
+table.list td.num { text-align: right; }
+table.list td.date { white-space: nowrap; font-size: 12px; }
+table.list tr.pending td { background: #ffffd0; }
+table.list tr.active td { background: #e0e8ff; }
+table.list tr.inactive td { color: #808080; }
+table.list.small td, table.list.small th { font-size: 12px; }
+.row-actions { font-size: 11px; color: #808080; }
+.state { color: #800000; font-weight: bold; font-size: 12px; }
+.tag-pending { color: #800000; }
+table.form th { text-align: right; vertical-align: top; padding: 4px 8px 4px 0; font-weight: normal; white-space: nowrap; }
+table.form td { padding: 4px 0; }
+form.filter { margin: 0 0 8px 0; }
+.pagination { margin: 6px 0; }
+.pagination span.current { font-weight: bold; padding: 0 4px; border: 2px inset #ffffff; background: #ffffff; }
+ul.glance { list-style: none; margin: 0; padding: 0; }
+ul.glance li { padding: 2px 0; }
+ul.act { margin: 0; padding: 0 0 0 16px; }
+ul.act li { margin: 0 0 4px 0; }
+ul.act .date { color: #404040; font-size: 11px; }
+ul.act li.pending { background: #ffffd0; }
+.quote { font-style: italic; }
+table.editor { width: 100%; }
+td.ed-main { vertical-align: top; padding-right: 10px; }
+td.ed-side { vertical-align: top; }
+td.ed-main textarea { width: 98%; }
+.toolbar { background: #c0c0c0; border: 2px outset #ffffff; padding: 2px; margin: 0 0 2px 0; }
+.toolbar button { padding: 0 6px; font-size: 12px; }
+.slug { font-size: 12px; }
+.checklist { background: #ffffff; border: 2px inset #ffffff; padding: 4px; max-height: 140px; overflow: auto; }
+.checklist .child { padding-left: 16px; }
+.preview { background: #ffffff; border: 2px inset #ffffff; padding: 8px; margin: 0 0 8px 0; }
+p.buttons button { margin: 0 4px 4px 0; }
+img.thumbprev { max-width: 200px; }
+.media-grid { background: #ffffff; border: 2px inset #ffffff; padding: 6px; }
+.media-item { display: inline-block; width: 110px; height: 104px; text-align: center; vertical-align: top; margin: 4px; font-size: 11px; overflow: hidden; }
+.media-item a { color: #000000; text-decoration: none; }
+.media-item img { border: 1px solid #808080; }
+.fileicon { display: inline-block; width: 64px; height: 64px; line-height: 64px; background: #c0c0c0; border: 2px outset #ffffff; font-weight: bold; color: #000080; }
+.media-big img { max-width: 100%; border: 2px inset #ffffff; }
+.media-file { font-size: 16px; font-weight: bold; }
+.themes .theme { display: inline-block; width: 220px; vertical-align: top; margin: 0 10px 10px 0; background: #c0c0c0; border: 2px outset #ffffff; padding: 6px; }
+.themes .theme.active { border: 2px solid #000080; background: #d8d8ff; }
+table.shot { width: 100%; border: 1px solid #000000; font-size: 9px; }
+.widget-edit { background: #d8d8d8; border: 2px outset #ffffff; padding: 4px 6px; margin: 0 0 6px 0; }
+.widget-edit .wtitle { font-weight: bold; }
+pre.log { background: #ffffff; border: 2px inset #ffffff; padding: 6px; font-size: 12px; }
+/* connexion et installation : une boite de dialogue au centre */
+body.login, body.denied { background: #008080; }
+.dialog { width: 340px; margin: 70px auto 10px auto; }
+.dialog.wide { width: 560px; }
+.logo-big { font-size: 20px; font-weight: bold; color: #000080; text-align: center; margin: 4px 0 10px 0; }
+p.back { text-align: center; }
+p.back a { color: #ffffff; }
+body.denied .box { width: 460px; margin: 80px auto; background: #c0c0c0; border: 2px outset #ffffff; padding: 14px; }

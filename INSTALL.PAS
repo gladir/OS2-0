@@ -8800,6 +8800,8 @@ Begin
           (U = 'GITCLI.EXE') Or (U = 'WEBSRV.EXE') Or (U = 'RDPSRV.EXE') Or (U = 'SSHSRV.EXE') Or (U = 'ZEROSMB.EXE') Or
           { UniPascal Administration et l'archive d'UniPascal (CRM en PSP) }
           (U = 'UPADMIN.EXE') Or (U = 'UNIPASCL.PAK') Or
+          { CMS Administration et l'archive du CMS (blogue et site Web en PSP) }
+          (U = 'CMSADMIN.EXE') Or (U = 'CMS.PAK') Or
           { Client IRC (Internet Relay Chat) }
           (U = 'IRCCLI.EXE') Or
           { Client Usenet (NNTP) }

@@ -1,0 +1,72 @@
+<%
+{ CMS OS2-Zero - Outils (administrateurs) : sauvegarde de la base Btrieve
+  (BACKUP\AAAAMMJJ-HHMM), liste des sauvegardes, etat du site (versions,
+  dossiers, nombre d'enregistrements par table), journal d'activite. }
+Uses CmsCore, CmsDb, CmsSec, CmsBack, CmsPost, CmsCmt, CmsLay;
+
+Var
+  Rs : RecordSet;
+  Info, Err, L, Ln : String;
+  K, Pg : Integer;
+
+Procedure Cnt(Tbl, Fn, Lbl : String);
+Begin
+  WriteLn('<tr valign="top"><td>' + Tbl + '</td><td>' + Fn + '</td><td>' + Lbl + '</td><td class="num">' + IntToStr(DbCount(Tbl, '')) + '</td></tr>');
+End;
+
+Begin
+  Require('manage_options');
+  If (Param('action') = 'backup') And CsrfGetOk Then
+  Begin
+    If BackupNow(UserLogin, Info, Err) Then Flash('Sauvegarde faite : ' + Info) Else FlashErr(Err);
+    Response.Redirect('/ADMIN/TOOLS.PSP');
+  End;
+  AdminOpen('Outils', 'tools');
+  WriteLn('<div class="box"><h2>Sauvegarde de la base</h2><p>Copie tous les fichiers du dossier DB dans BACKUP\AAAAMMJJ-HHMM.</p>');
+  WriteLn('<p>' + ActLink('/ADMIN/TOOLS.PSP?action=backup', 'Sauvegarder maintenant') + '</p>');
+  L := BackupList;
+  If L <> '' Then
+  Begin
+    WriteLn('<table class="list small"><tr><th>Dossier</th><th>Date</th><th>Fichiers</th><th>Octets</th><th>Par</th></tr>');
+    K := 0;
+    While (L <> '') And (K < 10) Do
+    Begin
+      Ln := Copy(L, 1, Pos(#10, L) - 1);
+      L := Copy(L, Pos(#10, L) + 1, Length(L));
+      WriteLn('<tr valign="top"><td>BACKUP\' + H(Field(Ln, '|', 1)) + '</td><td>' + H(Field(Ln, '|', 2)) + '</td><td class="num">' + H(Field(Ln, '|', 3)) +
+              '</td><td class="num">' + FormatNumber(StrToIntDef(Field(Ln, '|', 4), 0), 0) + '</td><td>' + H(Field(Ln, '|', 5)) + '</td></tr>');
+      K := K + 1;
+    End;
+    WriteLn('</table>');
+  End;
+  WriteLn('<p class="hint">Restaurer une sauvegarde remplace la base : faites-le dans CMS Administration (menu Base), serveur arrêté.</p></div>');
+  WriteLn('<div class="box"><h2>État du site</h2><table class="list small"><tr><th>Table</th><th>Fichier</th><th>Contenu</th><th>Enreg.</th></tr>');
+  Cnt('CmsOption', 'OPTIONS.DAT', 'réglages'); Cnt('CmsUser', 'USERS.DAT', 'utilisateurs');
+  Cnt('CmsPost', 'POSTS.DAT', 'articles et pages'); Cnt('CmsText', 'TEXTS.DAT', 'textes (tranches)');
+  Cnt('CmsTerm', 'TERMS.DAT', 'catégories et étiquettes'); Cnt('CmsRel', 'TERMREL.DAT', 'classement');
+  Cnt('CmsComment', 'COMMENTS.DAT', 'commentaires'); Cnt('CmsMedia', 'MEDIA.DAT', 'médias');
+  Cnt('CmsMenuItem', 'MENUITEM.DAT', 'éléments de menu'); Cnt('CmsWidget', 'WIDGETS.DAT', 'widgets');
+  Cnt('CmsPlugin', 'PLUGINS.DAT', 'extensions'); Cnt('CmsActivity', 'ACTIVITY.DAT', 'journal');
+  WriteLn('</table><p>' + CmsName + ' ' + CmsVersion + ', schéma ' + H(Opt('schema.version', '?')) + ' &middot; dossier ' + H(CmsRoot) +
+          ' &middot; installé le ' + H(DateFmt(Opt('seeded', ''), 'long')) + '</p>');
+  WriteLn('<p><a href="/ADMIN/SETUP.PSP">Mettre à jour le schéma</a> &middot; <a href="/SITEMAP.PSP">Plan du site XML</a> &middot; ' +
+          '<a href="/FEED.PSP">Flux RSS</a></p></div>');
+  WriteLn('<div class="box" id="journal"><h2>Journal d''activité</h2>');
+  Pg := ParamInt('paged', 1);
+  If Pg < 1 Then Pg := 1;
+  WriteLn('<table class="list small"><tr><th>Date</th><th>Utilisateur</th><th>Action</th><th>Détail</th><th>Adresse IP</th></tr>');
+  Rs := Db.Query('SELECT At, UserId, Action, Detail, Ip FROM CmsActivity ORDER BY Id DESC LIMIT 40 OFFSET ' + IntToStr((Pg - 1) * 40));
+  While Not Rs.Eof Do
+  Begin
+    WriteLn('<tr valign="top"><td class="date">' + H(Rs['At']) + '</td><td>' + H(IfS(Rs['UserId'] > 0, AuthorName(Rs['UserId']), '-')) + '</td><td>' +
+            H(Rs['Action']) + '</td><td>' + H(Rs['Detail']) + '</td><td>' + H(Rs['Ip']) + '</td></tr>');
+    Rs.Next;
+  End;
+  Rs.Close;
+  WriteLn('</table><p>');
+  If Pg > 1 Then Write('<a href="/ADMIN/TOOLS.PSP?paged=' + IntToStr(Pg - 1) + '#journal">&laquo; Plus récents</a> ');
+  If DbCount('CmsActivity', '') > Pg * 40 Then Write('<a href="/ADMIN/TOOLS.PSP?paged=' + IntToStr(Pg + 1) + '#journal">Plus anciens &raquo;</a>');
+  WriteLn('</p></div>');
+  AdminClose;
+End.
+%>

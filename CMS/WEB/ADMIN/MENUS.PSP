@@ -1,0 +1,116 @@
+<%
+{ CMS OS2-Zero - Apparence > Menus : menu principal et menu du pied de page.
+  Ajout d'un element (accueil, page, categorie, lien personnalise),
+  libelle, sous-element (parent), deplacement, retrait. }
+Uses CmsCore, CmsDb, CmsSec, CmsSeo, CmsMenu, CmsPost, CmsCmt, CmsLay;
+
+Var
+  Rs : RecordSet;
+  Loc, Act, Err, Pages, Cats, Parents, Kind : String;
+  Id, Ref : Integer;
+
+Begin
+  Require('manage_options');
+  Loc := Param('loc');
+  If Loc <> 'footer' Then Loc := 'primary';
+  Act := Param('action');
+  Id := ParamInt('id', 0);
+  Err := '';
+  If ((Act = 'up') Or (Act = 'down') Or (Act = 'delete')) And (Id > 0) Then
+  Begin
+    If Not CsrfGetOk Then FlashErr('Lien expiré : recommencez.')
+    Else If Act = 'delete' Then
+    Begin
+      MenuDelete(Id);
+      Flash('Élément retiré.');
+    End
+    Else If Act = 'up' Then MenuMove(Id, -1)
+    Else MenuMove(Id, 1);
+    Response.Redirect('/ADMIN/MENUS.PSP?loc=' + Loc);
+  End;
+  If IsPost Then
+  Begin
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'add' Then
+    Begin
+      Kind := Param('kind');
+      If Kind = 'page' Then Ref := ParamInt('page', 0) Else If Kind = 'cat' Then Ref := ParamInt('cat', 0) Else Ref := 0;
+      If MenuAdd(Loc, Kind, Ref, Param('label'), Param('url'), Err) Then
+      Begin
+        Flash('Élément ajouté au ' + LowerCase(MenuLocLabel(Loc)) + '.');
+        Response.Redirect('/ADMIN/MENUS.PSP?loc=' + Loc);
+      End;
+    End
+    Else If (Act = 'save') And (Id > 0) Then
+    Begin
+      If MenuUpdate(Id, Param('label'), Param('url'), ParamInt('parent', 0), Err) Then
+      Begin
+        Flash('Élément enregistré.');
+        Response.Redirect('/ADMIN/MENUS.PSP?loc=' + Loc);
+      End;
+    End;
+  End;
+  AdminOpen('Menus', 'appearance');
+  ShowErr(Err);
+  WriteLn('<div class="tabs"><a href="/ADMIN/MENUS.PSP?loc=primary"' + IfS(Loc = 'primary', ' class="on"', '') + '>Menu principal</a> ' +
+          '<a href="/ADMIN/MENUS.PSP?loc=footer"' + IfS(Loc = 'footer', ' class="on"', '') + '>Menu du pied de page</a></div>');
+  WriteLn('<table class="cols" cellspacing="0"><tr><td class="col narrow" valign="top">');
+  Pages := '';
+  Rs := Db.Query('SELECT Id, Title FROM CmsPost WHERE PType = ''page'' AND Status = ''publish'' ORDER BY Title');
+  While Not Rs.Eof Do
+  Begin
+    Pages := Pages + IfS(Pages <> '', '|', '') + IntToStr(Rs['Id']) + '=' + Rs['Title'];
+    Rs.Next;
+  End;
+  Rs.Close;
+  Cats := '';
+  Rs := Db.Query('SELECT Id, Name FROM CmsTerm WHERE Taxonomy = ''category'' ORDER BY Name');
+  While Not Rs.Eof Do
+  Begin
+    Cats := Cats + IfS(Cats <> '', '|', '') + IntToStr(Rs['Id']) + '=' + Rs['Name'];
+    Rs.Next;
+  End;
+  Rs.Close;
+  WriteLn('<div class="box"><h2>Ajouter au ' + LowerCase(MenuLocLabel(Loc)) + '</h2>');
+  WriteLn('<form method="post" action="/ADMIN/MENUS.PSP?loc=' + Loc + '">' + CsrfField + '<input type="hidden" name="action" value="add">');
+  WriteLn('<p><label><input type="radio" name="kind" value="page" checked> Page</label> ' + SelectBox('page', Pages, '') + '</p>');
+  WriteLn('<p><label><input type="radio" name="kind" value="cat"> Catégorie</label> ' + SelectBox('cat', Cats, '') + '</p>');
+  WriteLn('<p><label><input type="radio" name="kind" value="home"> Accueil</label></p>');
+  WriteLn('<p><label><input type="radio" name="kind" value="custom"> Lien</label> <input type="text" name="url" size="22" ' +
+          'value="http://"></p>');
+  WriteLn('<p>Libellé (facultatif sauf pour un lien) :<br><input type="text" name="label" size="26" maxlength="80"></p>');
+  WriteLn('<p>' + Btn('Ajouter au menu') + '</p></form></div>');
+  WriteLn('</td><td class="col" valign="top">');
+  WriteLn('<div class="box"><h2>' + MenuLocLabel(Loc) + '</h2>');
+  If DbCount('CmsMenuItem', 'MenuLoc = ' + SqlS(Loc)) = 0 Then
+    WriteLn('<p><i>Menu vide.</i>' + IfS(Loc = 'primary', ' Le thème montre alors « Accueil » et les pages publiées.', '') + '</p>');
+  Parents := '0=(premier niveau)';
+  Rs := Db.Query('SELECT Id, Label FROM CmsMenuItem WHERE MenuLoc = ' + SqlS(Loc) + ' AND ParentId = 0 ORDER BY Position');
+  While Not Rs.Eof Do
+  Begin
+    Parents := Parents + '|' + IntToStr(Rs['Id']) + '=' + Rs['Label'];
+    Rs.Next;
+  End;
+  Rs.Close;
+  WriteLn('<table class="list"><tr><th>Élément</th><th>Sorte</th><th>Parent</th><th></th></tr>');
+  Rs := Db.Query('SELECT Id, Label, Kind, RefId, Url, ParentId FROM CmsMenuItem WHERE MenuLoc = ' + SqlS(Loc) + ' ORDER BY Position');
+  While Not Rs.Eof Do
+  Begin
+    Id := Rs['Id'];
+    WriteLn('<tr valign="top"><td><form method="post" action="/ADMIN/MENUS.PSP?loc=' + Loc + '&amp;id=' + IntToStr(Id) + '">' + CsrfField +
+            '<input type="hidden" name="action" value="save">' + IfS(Rs['ParentId'] > 0, '&mdash; ', '') +
+            '<input type="text" name="label" size="18" value="' + H(Rs['Label']) + '">' +
+            IfS(Rs['Kind'] = 'custom', ' <input type="text" name="url" size="18" value="' + H(Rs['Url']) + '">', '') +
+            '</td><td>' + IfS(Rs['Kind'] = 'page', 'Page', IfS(Rs['Kind'] = 'cat', 'Catégorie', IfS(Rs['Kind'] = 'home', 'Accueil', 'Lien'))) +
+            '<br><small>' + H(MenuItemUrl(Rs['Kind'], Rs['RefId'], Rs['Url'])) + '</small></td><td>' +
+            SelectBox('parent', Parents, IntToStr(Rs['ParentId'])) + ' ' + Btn('OK') + '</form></td><td class="row-actions">' +
+            ActLink('/ADMIN/MENUS.PSP?loc=' + Loc + '&amp;action=up&amp;id=' + IntToStr(Id), 'Monter') + ' | ' +
+            ActLink('/ADMIN/MENUS.PSP?loc=' + Loc + '&amp;action=down&amp;id=' + IntToStr(Id), 'Descendre') + ' | ' +
+            ActLink('/ADMIN/MENUS.PSP?loc=' + Loc + '&amp;action=delete&amp;id=' + IntToStr(Id), 'Retirer') + '</td></tr>');
+    Rs.Next;
+  End;
+  Rs.Close;
+  WriteLn('</table></div></td></tr></table>');
+  AdminClose;
+End.
+%>

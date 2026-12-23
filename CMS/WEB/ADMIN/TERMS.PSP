@@ -1,0 +1,112 @@
+<%
+{ CMS OS2-Zero - categories (?tax=category, hierarchiques) et etiquettes
+  (?tax=tag) : ajout, modification (?id=), suppression. La categorie
+  "Non classe" (numero 1) ne peut pas etre supprimee. }
+Uses CmsCore, CmsDb, CmsSec, CmsSeo, CmsTaxo, CmsPost, CmsCmt, CmsLay;
+
+Var
+  Rs : RecordSet;
+  Tax, Err, Name, Slug, Descr, Lbl, Ttl, One, Many : String;
+  Id, Par, NewId : Integer;
+
+Procedure Rows(Parent, Depth : Integer);
+Var Rq : RecordSet; Pre : String; K : Integer;
+Begin
+  Rq := Db.Query('SELECT Id, Name, Slug, Description, PostCount, ParentId FROM CmsTerm WHERE Taxonomy = ' + SqlS(Tax) +
+                 IfS(Tax = 'category', ' AND ParentId = ' + IntToStr(Parent), '') + ' ORDER BY Name');
+  While Not Rq.Eof Do
+  Begin
+    Pre := '';
+    For K := 1 To Depth Do Pre := Pre + '&mdash; ';
+    WriteLn('<tr valign="top"><td><b><a href="/ADMIN/TERMS.PSP?tax=' + Tax + '&amp;id=' + IntToStr(Rq['Id']) + '">' + Pre + H(Rq['Name']) +
+            '</a></b><div class="row-actions"><a href="/ADMIN/TERMS.PSP?tax=' + Tax + '&amp;id=' + IntToStr(Rq['Id']) +
+            '">Modifier</a>' + IfS((Tax = 'tag') Or (Rq['Id'] <> DefaultCat), ' | ' +
+            ActLink('/ADMIN/TERMS.PSP?tax=' + Tax + '&amp;action=delete&amp;id=' + IntToStr(Rq['Id']), 'Supprimer'), '') +
+            ' | <a href="' + TermLink(Tax, Rq['Slug']) + '">Voir</a></div></td><td>' + H(Clip(Rq['Description'], 60)) +
+            '</td><td>' + H(Rq['Slug']) + '</td><td class="num">' + IntToStr(Rq['PostCount']) + '</td></tr>');
+    If Tax = 'category' Then Rows(Rq['Id'], Depth + 1);
+    Rq.Next;
+  End;
+  Rq.Close;
+End;
+
+Begin
+  Require('manage_categories');
+  Tax := Param('tax');
+  If Tax <> 'tag' Then Tax := 'category';
+  If Tax = 'tag' Then
+  Begin
+    Ttl := 'Étiquettes'; One := 'étiquette'; Many := 'étiquettes';
+  End
+  Else
+  Begin
+    Ttl := 'Catégories'; One := 'catégorie'; Many := 'catégories';
+  End;
+  Id := ParamInt('id', 0);
+  Err := '';
+  If (Param('action') = 'delete') And (Id > 0) Then
+  Begin
+    If Not CsrfGetOk Then FlashErr('Lien expiré : recommencez.')
+    Else If TermDelete(Id, Err) Then Flash('Supprimé.') Else FlashErr(Err);
+    Response.Redirect('/ADMIN/TERMS.PSP?tax=' + Tax);
+  End;
+  Name := ''; Slug := ''; Descr := ''; Par := 0;
+  If Id > 0 Then
+  Begin
+    Rs := Db.Query('SELECT Name, Slug, Description, ParentId FROM CmsTerm WHERE Id = ' + IntToStr(Id));
+    If Not Rs.Eof Then
+    Begin
+      Name := Rs['Name']; Slug := Rs['Slug']; Descr := Rs['Description']; Par := Rs['ParentId'];
+    End
+    Else Id := 0;
+    Rs.Close;
+  End;
+  If IsPost Then
+  Begin
+    Name := Param('name'); Slug := Param('slug'); Descr := Param('description'); Par := ParamInt('parent', 0);
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else
+    Begin
+      NewId := Id;
+      If TermSave(NewId, Tax, Name, Slug, Descr, Par, Err) Then
+      Begin
+        Flash(IfS(Id = 0, 'Ajouté : ', 'Enregistré : ') + Name);
+        Response.Redirect('/ADMIN/TERMS.PSP?tax=' + Tax);
+      End;
+    End;
+  End;
+  AdminOpen(Ttl, 'posts');
+  ShowErr(Err);
+  WriteLn('<table class="cols" cellspacing="0"><tr><td class="col narrow" valign="top">');
+  WriteLn('<div class="box"><h2>' + IfS(Id = 0, 'Ajouter une ' + One, 'Modifier la ' + One) + '</h2>');
+  WriteLn('<form method="post" action="/ADMIN/TERMS.PSP?tax=' + Tax + IfS(Id > 0, '&amp;id=' + IntToStr(Id), '') + '">' + CsrfField);
+  WriteLn('<p><label>Nom<br><input type="text" name="name" size="28" maxlength="80" value="' + H(Name) + '"></label></p>');
+  WriteLn('<p><label>Nom dans l''adresse<br><input type="text" name="slug" size="28" maxlength="70" value="' + H(Slug) + '"></label>' +
+          '<br><span class="hint">Minuscules, chiffres et tirets ; vide : tiré du nom.</span></p>');
+  If Tax = 'category' Then
+  Begin
+    Lbl := '0=(aucune)';
+    Rs := Db.Query('SELECT Id, Name FROM CmsTerm WHERE Taxonomy = ''category'' AND Id <> ' + IntToStr(Id) + ' ORDER BY Name');
+    While Not Rs.Eof Do
+    Begin
+      Lbl := Lbl + '|' + IntToStr(Rs['Id']) + '=' + Rs['Name'];
+      Rs.Next;
+    End;
+    Rs.Close;
+    WriteLn('<p>Catégorie parente<br>' + SelectBox('parent', Lbl, IntToStr(Par)) + '</p>');
+  End;
+  WriteLn('<p><label>Description<br><textarea name="description" rows="4" cols="30">' + H(Descr) + '</textarea></label></p>');
+  WriteLn('<p>' + Btn(IfS(Id = 0, 'Ajouter', 'Enregistrer')) + IfS(Id > 0, ' <a href="/ADMIN/TERMS.PSP?tax=' + Tax + '">Annuler</a>', '') +
+          '</p></form></div>');
+  WriteLn('</td><td class="col" valign="top">');
+  WriteLn('<table class="list"><tr><th>Nom</th><th>Description</th><th>Adresse</th><th>Articles</th></tr>');
+  If DbCount('CmsTerm', 'Taxonomy = ' + SqlS(Tax)) = 0 Then WriteLn('<tr valign="top"><td colspan="4"><i>Aucune ' + One + '.</i></td></tr>');
+  Rows(0, 0);
+  WriteLn('</table>');
+  If Tax = 'category' Then
+    WriteLn('<p class="hint">Supprimer une catégorie ne supprime pas ses articles : ceux qui n''en ont plus vont dans « ' +
+            H(TermName(DefaultCat)) + ' ».</p>');
+  WriteLn('</td></tr></table>');
+  AdminClose;
+End.
+%>

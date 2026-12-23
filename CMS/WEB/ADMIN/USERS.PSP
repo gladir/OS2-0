@@ -1,0 +1,79 @@
+<%
+{ CMS OS2-Zero - Utilisateurs : liste par role, suppression (le contenu
+  est attribue a un autre utilisateur). Administrateurs seulement. }
+Uses CmsCore, CmsDb, CmsSec, CmsUser, CmsPost, CmsCmt, CmsLay;
+
+Var
+  Rs : RecordSet;
+  Act, Err, Ro, W, Lst, F : String;
+  Id, K : Integer;
+
+Begin
+  Require('list_users');
+  Act := Param('action');
+  Id := ParamInt('id', 0);
+  Ro := Param('role');
+  Err := '';
+  If IsPost And (Act = 'delete') And (Id > 0) Then
+  Begin
+    If Not CsrfOk Then FlashErr('Le formulaire a expiré : recommencez.')
+    Else If UserDelete(Id, ParamInt('reassign', 0), Err) Then Flash('Utilisateur supprimé.')
+    Else FlashErr(Err);
+    Response.Redirect('/ADMIN/USERS.PSP');
+  End;
+  AdminOpen('Utilisateurs', 'users');
+  If (Act = 'delete') And (Id > 0) Then
+  Begin
+    Lst := '';
+    Rs := Db.Query('SELECT Id, Login FROM CmsUser WHERE Id <> ' + IntToStr(Id) + ' ORDER BY Login');
+    While Not Rs.Eof Do
+    Begin
+      Lst := Lst + IfS(Lst <> '', '|', '') + IntToStr(Rs['Id']) + '=' + Rs['Login'];
+      Rs.Next;
+    End;
+    Rs.Close;
+    WriteLn('<div class="box"><h2>Supprimer l''utilisateur ' + H(DbScalar('SELECT Login FROM CmsUser WHERE Id = ' + IntToStr(Id))) + '</h2>');
+    WriteLn('<form method="post" action="/ADMIN/USERS.PSP?action=delete&amp;id=' + IntToStr(Id) + '">' + CsrfField +
+            '<p>Ses articles, pages et médias (' + IntToStr(DbCount('CmsPost', 'AuthorId = ' + IntToStr(Id))) + ' éléments) seront attribués à : ' +
+            SelectBox('reassign', Lst, IntToStr(UserId)) + '</p><p>' + Btn('Confirmer la suppression') + ' <a href="/ADMIN/USERS.PSP">Annuler</a></p></form></div>');
+  End;
+  WriteLn('<p><a class="button" href="/ADMIN/USER.PSP">Ajouter un utilisateur</a></p>');
+  Write('<div class="tabs"><a href="/ADMIN/USERS.PSP"' + IfS(Ro = '', ' class="on"', '') + '>Tous <span class="count">(' +
+        IntToStr(DbCount('CmsUser', '')) + ')</span></a> ');
+  K := 1;
+  F := Field(RoleOptions, '|', K);
+  While F <> '' Do
+  Begin
+    If DbCount('CmsUser', 'Role = ' + SqlS(Field(F, '=', 1))) > 0 Then
+      Write('<a href="/ADMIN/USERS.PSP?role=' + Field(F, '=', 1) + '"' + IfS(Ro = Field(F, '=', 1), ' class="on"', '') + '>' +
+            H(Field(F, '=', 2)) + ' <span class="count">(' + IntToStr(DbCount('CmsUser', 'Role = ' + SqlS(Field(F, '=', 1)))) + ')</span></a> ');
+    K := K + 1;
+    F := Field(RoleOptions, '|', K);
+  End;
+  WriteLn('</div>');
+  If ValidRole(Ro) Then W := ' WHERE Role = ' + SqlS(Ro) Else W := '';
+  WriteLn('<table class="list"><tr><th>Identifiant</th><th>Nom</th><th>Adresse électronique</th><th>Rôle</th><th>Articles</th><th>Dernière connexion</th></tr>');
+  Rs := Db.Query('SELECT Id, Login, DisplayName, Email, Role, Active, LastLogin FROM CmsUser' + W + ' ORDER BY Login');
+  While Not Rs.Eof Do
+  Begin
+    Id := Rs['Id'];
+    WriteLn('<tr valign="top"' + IfS(Rs['Active'] <> 1, ' class="inactive"', '') + '><td><b><a href="/ADMIN/USER.PSP?id=' + IntToStr(Id) + '">' +
+            H(Rs['Login']) + '</a></b>' + IfS(Rs['Active'] <> 1, ' <span class="state">(désactivé)</span>', '') +
+            '<div class="row-actions"><a href="/ADMIN/USER.PSP?id=' + IntToStr(Id) + '">Modifier</a>' +
+            IfS(Id <> UserId, ' | <a href="/ADMIN/USERS.PSP?action=delete&amp;id=' + IntToStr(Id) + '">Supprimer</a>', '') +
+            '</div></td><td>' + H(Rs['DisplayName']) + '</td><td>' + H(Rs['Email']) + '</td><td>' + H(RoleLabel(Rs['Role'])) +
+            '</td><td class="num">' + IntToStr(DbCount('CmsPost', 'AuthorId = ' + IntToStr(Id) + ' AND PType = ''post'' AND Status <> ''trash''')) +
+            '</td><td class="date">' + IfS(Rs['LastLogin'] <> '', DateFmt(Rs['LastLogin'], 'court') + ' ' + TimeFmt(Rs['LastLogin']), 'jamais') + '</td></tr>');
+    Rs.Next;
+  End;
+  Rs.Close;
+  WriteLn('</table>');
+  WriteLn('<div class="box"><h2>Les rôles</h2><table class="list small">' +
+          '<tr valign="top"><td><b>Administrateur</b></td><td>tout : réglages, apparence, extensions, utilisateurs.</td></tr>' +
+          '<tr valign="top"><td><b>Éditeur</b></td><td>publie et gère tous les articles et pages, les catégories et les commentaires.</td></tr>' +
+          '<tr valign="top"><td><b>Auteur</b></td><td>publie et gère ses propres articles, envoie des médias.</td></tr>' +
+          '<tr valign="top"><td><b>Contributeur</b></td><td>écrit ses articles, qui doivent être relus (pas de publication).</td></tr>' +
+          '<tr valign="top"><td><b>Abonné</b></td><td>gère seulement son profil.</td></tr></table></div>');
+  AdminClose;
+End.
+%>

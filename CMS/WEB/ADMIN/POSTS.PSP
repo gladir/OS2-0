@@ -1,0 +1,155 @@
+<%
+{ CMS OS2-Zero - liste des articles (ou des pages : ?type=page) : filtres
+  par etat (tous, publies, brouillons, en attente, planifies, corbeille),
+  par categorie et par recherche ; actions sur une ligne (corbeille,
+  restauration, suppression definitive) protegees par le jeton CSRF. }
+Uses CmsCore, CmsDb, CmsText, CmsSec, CmsFmt, CmsSeo, CmsTaxo, CmsPost, CmsCmt, CmsLay;
+
+Var
+  Rs : RecordSet;
+  Ty, St, Act, Err, W, Base, Q, Cats, Lbl, Tl : String;
+  Id, Pg, Per, Total, Pages, K, Cat : Integer;
+
+Procedure Tab(S, L : String);
+Var N : Integer;
+Begin
+  If S = '' Then N := CountPosts(Ty, '') Else N := CountPosts(Ty, S);
+  If (N = 0) And (S <> '') And (S <> St) Then Exit;
+  Write('<a href="/ADMIN/POSTS.PSP?type=' + Ty + IfS(S <> '', '&amp;status=' + S, '') + '"' + IfS(S = St, ' class="on"', '') +
+        '>' + L + ' <span class="count">(' + IntToStr(N) + ')</span></a> ');
+End;
+
+Begin
+  RequireLogin;
+  Ty := Param('type');
+  If Ty <> 'page' Then Ty := 'post';
+  If Ty = 'page' Then Require('edit_pages') Else Require('edit_posts');
+  St := Param('status');
+  Act := Param('action');
+  Id := ParamInt('id', 0);
+  Base := '/ADMIN/POSTS.PSP?type=' + Ty + IfS(St <> '', '&status=' + St, '');
+  If (Act <> '') And (Id > 0) Then
+  Begin
+    If Not CsrfGetOk Then FlashErr('Lien expiré : recommencez.')
+    Else If Act = 'trash' Then
+    Begin
+      If PostTrash(Id, Err) Then Flash('Élément mis à la corbeille.') Else FlashErr(Err);
+    End
+    Else If Act = 'restore' Then
+    Begin
+      If PostRestore(Id, Err) Then Flash('Élément restauré (brouillon).') Else FlashErr(Err);
+    End
+    Else If Act = 'delete' Then
+    Begin
+      If PostDelete(Id, Err) Then Flash('Élément supprimé définitivement.') Else FlashErr(Err);
+    End;
+    Response.Redirect(Base);
+  End;
+  If (Act = 'empty') And CsrfGetOk Then
+  Begin
+    K := 0;
+    Rs := Db.Query('SELECT Id FROM CmsPost WHERE PType = ' + SqlS(Ty) + ' AND Status = ''trash''');
+    While Not Rs.Eof Do
+    Begin
+      If PostDelete(Rs['Id'], Err) Then K := K + 1;
+      Rs.Next;
+    End;
+    Rs.Close;
+    Flash(IntToStr(K) + ' élément(s) supprimé(s) définitivement.');
+    Response.Redirect('/ADMIN/POSTS.PSP?type=' + Ty);
+  End;
+  If Ty = 'page' Then Tl := 'Pages' Else Tl := 'Articles';
+  AdminOpen(Tl, IfS(Ty = 'page', 'pages', 'posts'));
+  WriteLn('<p><a class="button" href="/ADMIN/POST.PSP' + IfS(Ty = 'page', '?type=page', '') + '">Ajouter</a></p>');
+  Write('<div class="tabs">');
+  Tab('', 'Tous'); Tab('publish', 'Publiés'); Tab('draft', 'Brouillons'); Tab('pending', 'En attente');
+  Tab('future', 'Planifiés'); Tab('trash', 'Corbeille');
+  WriteLn('</div>');
+  Q := Param('s');
+  Cat := ParamInt('cat', 0);
+  W := 'PType = ' + SqlS(Ty);
+  If St = '' Then W := W + ' AND Status <> ''trash''' Else W := W + ' AND Status = ' + SqlS(St);
+  If Q <> '' Then W := W + ' AND Title LIKE ' + SqlS('%' + StrReplace(Q, '%', '') + '%');
+  If Cat > 0 Then
+  Begin
+    Cats := TermPostIds(Cat);
+    If Cats = '' Then Cats := '0';
+    W := W + ' AND Id IN (' + Cats + ')';
+  End;
+  { recherche et filtre }
+  Write('<form class="filter" method="get" action="/ADMIN/POSTS.PSP"><input type="hidden" name="type" value="' + Ty + '">' +
+        '<input type="hidden" name="status" value="' + H(St) + '">');
+  If Ty = 'post' Then
+  Begin
+    Lbl := '0=Toutes les catégories';
+    Rs := Db.Query('SELECT Id, Name FROM CmsTerm WHERE Taxonomy = ''category'' ORDER BY Name');
+    While Not Rs.Eof Do
+    Begin
+      Lbl := Lbl + '|' + IntToStr(Rs['Id']) + '=' + Rs['Name'];
+      Rs.Next;
+    End;
+    Rs.Close;
+    Write(SelectBox('cat', Lbl, IntToStr(Cat)) + ' ');
+  End;
+  WriteLn('<input type="text" name="s" size="20" value="' + H(Q) + '"> ' + Btn('Filtrer') + '</form>');
+  If St = 'trash' Then
+    WriteLn('<p>' + ActLink('/ADMIN/POSTS.PSP?type=' + Ty + '&amp;action=empty', 'Vider la corbeille') + '</p>');
+  Per := 20;
+  Pg := ParamInt('paged', 1);
+  If Pg < 1 Then Pg := 1;
+  Total := DbCount('CmsPost', W);
+  Pages := (Total + Per - 1) Div Per;
+  WriteLn('<table class="list"><tr><th>Titre</th><th>Auteur</th>' + IfS(Ty = 'post', '<th>Catégories</th><th>Étiquettes</th>', '<th>Parent</th>') +
+          '<th>Comm.</th><th>Date</th></tr>');
+  If Total = 0 Then WriteLn('<tr valign="top"><td colspan="6"><i>Aucun élément.</i></td></tr>');
+  If Ty = 'page' Then Lbl := 'MenuOrder, Title' Else Lbl := 'PostDate DESC';
+  Rs := Db.Query('SELECT Id, Title, Status, AuthorId, PostDate, Modified, CmtCount, ParentId, Sticky FROM CmsPost WHERE ' + W +
+                 ' ORDER BY ' + Lbl + ' LIMIT ' + IntToStr(Per) + ' OFFSET ' + IntToStr((Pg - 1) * Per));
+  While Not Rs.Eof Do
+  Begin
+    Id := Rs['Id'];
+    Write('<tr valign="top"><td class="title"><b>');
+    If PostCanEdit(Id) And (Rs['Status'] <> 'trash') Then
+      Write('<a href="/ADMIN/POST.PSP?id=' + IntToStr(Id) + '">' + H(IfS(Rs['Title'] <> '', Rs['Title'], '(sans titre)')) + '</a>')
+    Else Write(H(IfS(Rs['Title'] <> '', Rs['Title'], '(sans titre)')));
+    Write('</b>');
+    If Rs['Status'] <> 'publish' Then Write(' &mdash; <span class="state">' + StatusLabel(Rs['Status']) + '</span>');
+    If Rs['Sticky'] = 1 Then Write(' &mdash; <span class="state">Épinglé</span>');
+    Write('<div class="row-actions">');
+    If PostCanEdit(Id) Then
+    Begin
+      If Rs['Status'] = 'trash' Then
+        Write(ActLink('/ADMIN/POSTS.PSP?type=' + Ty + '&amp;status=trash&amp;action=restore&amp;id=' + IntToStr(Id), 'Restaurer') +
+              ' | ' + ActLink('/ADMIN/POSTS.PSP?type=' + Ty + '&amp;status=trash&amp;action=delete&amp;id=' + IntToStr(Id),
+              'Supprimer définitivement'))
+      Else
+        Write('<a href="/ADMIN/POST.PSP?id=' + IntToStr(Id) + '">Modifier</a> | ' +
+              ActLink('/ADMIN/POSTS.PSP?type=' + Ty + '&amp;action=trash&amp;id=' + IntToStr(Id), 'Corbeille'));
+    End;
+    If Rs['Status'] = 'publish' Then Write(' | <a href="' + PostLinkId(Id) + '">Voir</a>')
+    Else If (Rs['Status'] <> 'trash') And PostCanEdit(Id) Then
+      Write(' | <a href="/INDEX.PSP?' + IfS(Ty = 'page', 'page_id=', 'p=') + IntToStr(Id) + '&amp;preview=1">Aperçu</a>');
+    Write('</div></td><td>' + H(AuthorName(Rs['AuthorId'])) + '</td>');
+    If Ty = 'post' Then
+      Write('<td>' + H(PostTermNames(Id, 'category')) + '</td><td>' + H(PostTermNames(Id, 'tag')) + '</td>')
+    Else Write('<td>' + H(IfS(Rs['ParentId'] > 0, DbScalar('SELECT Title FROM CmsPost WHERE Id = ' + IntToStr(Rs['ParentId'])), '-')) + '</td>');
+    WriteLn('<td class="num">' + IntToStr(Rs['CmtCount']) + '</td><td class="date">' +
+            IfS(Rs['Status'] = 'publish', 'Publié<br>', IfS(Rs['Status'] = 'future', 'Planifié<br>', 'Modifié<br>')) +
+            DateFmt(IfS(Rs['Status'] = 'publish', Rs['PostDate'], IfS(Rs['Status'] = 'future', Rs['PostDate'], Rs['Modified'])), 'court') +
+            '</td></tr>');
+    Rs.Next;
+  End;
+  Rs.Close;
+  WriteLn('</table>');
+  If Pages > 1 Then
+  Begin
+    Write('<div class="pagination">' + IntToStr(Total) + ' éléments &middot; ');
+    For K := 1 To Pages Do
+      If K = Pg Then Write('<span class="current">' + IntToStr(K) + '</span> ')
+      Else Write('<a href="' + H(Base) + '&amp;s=' + UrlE(Q) + '&amp;cat=' + IntToStr(Cat) + '&amp;paged=' + IntToStr(K) + '">' +
+                 IntToStr(K) + '</a> ');
+    WriteLn('</div>');
+  End;
+  AdminClose;
+End.
+%>

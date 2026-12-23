@@ -15,6 +15,7 @@ Le dossier **Outils réseau** du bureau regroupe les clients réseau. Ils utilis
 - [Outils réseau : Client SourceForge (APPS/SFCLIENT.PAS) (nouveau)](#outils-réseau--client-sourceforge-appssfclientpas-nouveau)
 - [Outils réseau : Bluetooth (APPS/BLUETOOT.PAS) (nouveau)](#outils-réseau--bluetooth-appsbluetootpas-nouveau)
 - [Outils réseau : WiFi (APPS/WIFI.PAS) (nouveau)](#outils-réseau--wifi-appswifipas-nouveau)
+- [Outils réseau : CMS Administration (APPS/CMSADMIN.PAS) (nouveau)](#outils-réseau--cms-administration-appscmsadminpas-nouveau)
 
 ## Outils réseau : Client FTP (APPS/FTPCLI.PAS)
 
@@ -435,3 +436,11 @@ Profils enregistrés (sans mot de passe) et Aide → À propos :
 
 <img width="640" height="480" alt="OS2-Zero : WiFi, profils enregistrés (démonstration)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WIFI_PROFILS.png" />
 <img width="640" height="480" alt="OS2-Zero : WiFi, À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WIFI_A_PROPOS.png" />
+
+## Outils réseau : CMS Administration (APPS/CMSADMIN.PAS) (nouveau)
+
+
+<b>CMS Administration</b> (icône d'une page Web et d'un crayon, après UniPascal Administration) installe et gère le <b>CMS d'OS2-Zero</b>, un site de publication (blogue, pages, commentaires, thèmes, extensions) qui fonctionne à la manière de WordPress, écrit en pages PSP pour le Serveur Web avec ses règles dans des unités Pascal et ses données dans une base Btrieve, installé dans <code>\SERVER\CMS</code>. Menus d'OS/2 <i>Fichier</i>, <i>Serveur</i>, <i>Base</i> et <i>Aide</i> : <i>Tout installer</i> (port, titre du site, administrateur avec mot de passe masqué), mise à jour, désinstallation (en gardant ou non la base), démarrage et arrêt du Serveur Web, ouverture du site et de l'administration dans le Navigateur Web, sauvegarde et restauration de la base, chiffres du contenu, journaux, SQL Developer, aide et diagramme de l'architecture. Description complète, essais et captures : [Serveurs → CMS d'OS2-Zero](Serveurs#cms-dos2-zero--blogue-et-site-web-en-pascal-server-pages-cms-appscmsadminpas).
+
+<img width="640" height="480" alt="OS2-Zero : CMS Administration après l'installation" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMS_ADMIN.png" />
+<img width="640" height="480" alt="OS2-Zero : tableau de bord de l'administration du CMS dans le Navigateur Web" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMS_TABLEAU.png" />

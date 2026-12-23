@@ -552,6 +552,7 @@ T = [ ('(CMD.EXE et les commandes).', '(CMD.EXE and the commands).', '(CMD.EXE u
  ('Suisse alémanique', 'Swiss German', 'Schweiz (Deutsch)', 'Suiza alemana', 'Svizzera tedesca', 'Zvicra gjermane', 'Suíça alemã', 'Schweiz (tyska)', 'Schweiz (tysk)', 'スイス (ドイツ語)', '瑞士德语', '스위스 독일어', 'Швейцария (немецкая)', 'سويسرا الألمانية', 'Elveția germană'),
  ('Slovénie', 'Slovenia', 'Slowenien', 'Eslovenia', 'Slovenia', 'Sllovenia', 'Eslovénia', 'Slovenien', 'Slovenien', 'スロベニア', '斯洛文尼亚', '슬로베니아', 'Словения', 'سلوفينيا', 'Slovenia'),
  ('Yougoslavie', 'Yugoslavia', 'Jugoslawien', 'Yugoslavia', 'Jugoslavia', 'Jugosllavia', 'Jugoslávia', 'Jugoslavien', 'Jugoslavien', 'ユーゴスラビア', '南斯拉夫', '유고슬라비아', 'Югославия', 'يوغوسلافيا', 'Iugoslavia'),
+ ('CMS Administration', 'CMS Administration', 'CMS-Verwaltung', 'Administración del CMS', 'Amministrazione CMS', 'Administrimi i CMS', 'Administração do CMS', 'CMS-administration', 'CMS-administration', 'CMS 管理', 'CMS 管理', 'CMS 관리', 'Администрирование CMS', 'إدارة CMS', 'Administrare CMS'),
 ]
 # --- fin de la table ---
 

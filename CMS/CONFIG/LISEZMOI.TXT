@@ -1,0 +1,4 @@
+CMS - dossier CONFIG
+
+CMSADMIN.CFG : reglages de CMS Administration (Port=8081, port du site
+dans le Serveur Web).

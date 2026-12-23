@@ -1,0 +1,83 @@
+<%
+{ CMS OS2-Zero - ajout (sans ?id) ou modification (?id=) d'un utilisateur :
+  identifiant, nom affiche, adresse, role, actif, nouveau mot de passe.
+  Administrateurs seulement ; chacun modifie son propre compte dans
+  Profil. Le mot de passe est hache avec un sel (CmsSec.HashPassword). }
+Uses CmsCore, CmsDb, CmsSec, CmsUser, CmsPost, CmsCmt, CmsLay;
+
+Var
+  Rs : RecordSet;
+  Err, Login, Disp, Email, Role, Bio, Url, Pass : String;
+  Id, NewId : Integer;
+  Active : Boolean;
+
+Begin
+  Require('list_users');
+  Id := ParamInt('id', 0);
+  Err := '';
+  Login := ''; Disp := ''; Email := ''; Role := Opt('default_role', 'abonne'); Bio := ''; Url := ''; Active := True;
+  If Id > 0 Then
+  Begin
+    Rs := Db.Query('SELECT * FROM CmsUser WHERE Id = ' + IntToStr(Id));
+    If Rs.Eof Then Id := 0
+    Else
+    Begin
+      Login := Rs['Login']; Disp := Rs['DisplayName']; Email := Rs['Email']; Role := Rs['Role']; Bio := Rs['Bio'];
+      Url := Rs['Url']; Active := Rs['Active'] = 1;
+    End;
+    Rs.Close;
+  End;
+  If IsPost Then
+  Begin
+    Disp := Param('display'); Email := Param('email'); Role := Param('role'); Bio := Param('bio'); Url := Param('url');
+    Pass := ParamRaw('pass');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Id = 0 Then
+    Begin
+      Login := Param('login');
+      If Pass <> ParamRaw('pass2') Then Err := 'Les deux mots de passe ne sont pas identiques.'
+      Else If UserCreate(Login, Disp, Email, Role, Pass, NewId, Err) Then
+      Begin
+        Flash('Utilisateur créé : ' + Login + ' (' + RoleLabel(Role) + ').');
+        Response.Redirect('/ADMIN/USERS.PSP');
+      End;
+    End
+    Else
+    Begin
+      Active := ParamOn('active') Or (Id = UserId);
+      If (Pass <> '') And (Pass <> ParamRaw('pass2')) Then Err := 'Les deux mots de passe ne sont pas identiques.'
+      Else If UserUpdate(Id, Disp, Email, Role, Bio, Url, Active, Err) Then
+      Begin
+        If Pass <> '' Then
+          If Not SetPassword(Id, Pass, Err) Then ;
+        If Err = '' Then
+        Begin
+          Flash('Utilisateur enregistré.');
+          Response.Redirect('/ADMIN/USERS.PSP');
+        End;
+      End;
+    End;
+  End;
+  AdminOpen(IfS(Id = 0, 'Ajouter un utilisateur', 'Modifier l''utilisateur ' + Login), 'users');
+  ShowErr(Err);
+  WriteLn('<form method="post" action="/ADMIN/USER.PSP' + IfS(Id > 0, '?id=' + IntToStr(Id), '') + '" autocomplete="off">' + CsrfField);
+  WriteLn('<table class="form">');
+  If Id = 0 Then WriteLn('<tr><th>Identifiant</th><td><input type="text" name="login" size="24" maxlength="30" value="' + H(Login) + '"></td></tr>')
+  Else WriteLn('<tr><th>Identifiant</th><td><b>' + H(Login) + '</b> <span class="hint">(ne se change pas)</span></td></tr>');
+  WriteLn('<tr><th>Nom affiché</th><td><input type="text" name="display" size="30" maxlength="60" value="' + H(Disp) + '"></td></tr>');
+  WriteLn('<tr><th>Adresse électronique</th><td><input type="text" name="email" size="30" maxlength="80" value="' + H(Email) + '"></td></tr>');
+  WriteLn('<tr><th>Site Web</th><td><input type="text" name="url" size="30" maxlength="120" value="' + H(Url) + '"></td></tr>');
+  WriteLn('<tr><th>Rôle</th><td>' + SelectBox('role', RoleOptions, Role) + '</td></tr>');
+  If Id > 0 Then
+  Begin
+    WriteLn('<tr><th>Biographie</th><td><textarea name="bio" rows="3" cols="40">' + H(Bio) + '</textarea></td></tr>');
+    If Id <> UserId Then WriteLn('<tr><th>Compte</th><td>' + CheckBox('active', 'Actif (peut se connecter)', Active) + '</td></tr>');
+  End;
+  WriteLn('<tr><th>' + IfS(Id = 0, 'Mot de passe', 'Nouveau mot de passe') + '</th><td><input type="password" name="pass" size="24">' +
+          IfS(Id > 0, ' <span class="hint">(vide : inchangé)</span>', '') + '</td></tr>');
+  WriteLn('<tr><th>Confirmation</th><td><input type="password" name="pass2" size="24"><br><span class="hint">8 caractères au moins, ' +
+          'avec une lettre et un chiffre.</span></td></tr>');
+  WriteLn('</table><p>' + Btn(IfS(Id = 0, 'Ajouter l''utilisateur', 'Enregistrer')) + ' <a href="/ADMIN/USERS.PSP">Annuler</a></p></form>');
+  AdminClose;
+End.
+%>

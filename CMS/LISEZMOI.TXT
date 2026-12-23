@@ -1,0 +1,184 @@
+CMS d'OS2-Zero - blogue et site Web en Pascal Server Pages
+==========================================================
+
+Le CMS d'OS2-Zero est un systeme de gestion de contenu de publication,
+qui fonctionne a la maniere des grands CMS de blogue : articles dates
+(brouillon, en attente de relecture, planifie, publie, corbeille), pages
+statiques hierarchiques, categories et etiquettes, commentaires moderes,
+mediatheque, themes, menus, widgets, extensions, utilisateurs et roles,
+flux RSS, plan du site et adresses lisibles. C'est une realisation propre
+a OS2-Zero : pages en PSP (Pascal Server Pages) pour le Serveur Web,
+regles dans des unites Pascal, donnees dans une base Btrieve.
+
+Il est installe dans \SERVER\CMS par CMS Administration (bureau > Outils
+reseau > CMS Administration) : C:\SERVER\CMS sur un OS2-Zero installe,
+D:\SERVER\CMS (disque virtuel) quand OS2-Zero tourne depuis le CD-ROM.
+
+
+Premiers pas
+------------
+
+1. Bureau > Outils reseau > CMS Administration.
+2. Fichier > Tout installer : port du site (8081), titre du site,
+   identifiant, adresse electronique et mot de passe de l'administrateur
+   (8 caracteres, une lettre et un chiffre). Le programme extrait CMS.PAK,
+   ajoute le site au Serveur Web (WEBSRV /SITE CMS ... /404:/INDEX.PSP),
+   cree la base (WEBSRV /PSPOUT ... SETUP.PSP) et demarre le serveur.
+3. Le site : http://localhost:8081/ ; l'administration :
+   http://localhost:8081/ADMIN/INDEX.PSP (ou http://localhost:8081/LOGIN.PSP).
+
+Aucun compte n'est livre : l'administrateur est cree a l'installation. Les
+mots de passe ne sont gardes que sous forme d'empreinte salee (SHA-256),
+jamais en clair, et n'apparaissent dans aucun journal.
+
+En ligne de commande :
+   CMSADMIN /INSTALL [dossier]
+   CMSADMIN /SITE [port]
+   CMSADMIN /SETUP admin motdepasse [courriel] [titre]
+   CMSADMIN /BACKUP
+   CMSADMIN /STATS
+   WEBSRV /START
+
+
+Le site public
+--------------
+
+WEB\INDEX.PSP est le controleur frontal : il est aussi la page d'erreur
+404 du site, si bien que toutes les adresses lisibles passent par lui :
+
+   /                              accueil (derniers articles, ou une page
+                                  statique : Reglages > Lecture)
+   /2026/12/bonjour/              un article (permaliens "date")
+   /a-propos/                     une page
+   /categorie/nouvelles/          une categorie (et ses sous-categories)
+   /etiquette/btrieve/            une etiquette
+   /auteur/admin/                 les articles d'un auteur
+   /2026/12/  /2026/              archives du mois, de l'annee
+   /?s=mot                        recherche (titres, extraits, textes)
+   /page/2/                       pagination
+   /flux/                         flux RSS 2.0 (aussi FEED.PSP)
+   /SITEMAP.PSP                   plan du site (XML)
+   /?p=12  /?page_id=3            adresses simples (redirigees vers la
+                                  forme lisible quand elle est choisie)
+
+Reglages > Permaliens choisit la forme des adresses : simple (?p=12),
+date (/2026/12/titre/) ou nom (/titre/).
+
+
+L'administration (WEB\ADMIN)
+----------------------------
+
+   INDEX.PSP     tableau de bord : en un coup d'oeil, brouillon rapide,
+                 activite recente, commentaires recents
+   POSTS.PSP     articles et pages : onglets par etat, filtres, recherche,
+                 corbeille ; POST.PSP : l'editeur (barre d'outils HTML,
+                 apercu, categories, etiquettes, image a la une, extrait,
+                 date de publication, revisions, page parente et ordre)
+   TERMS.PSP     categories (hierarchiques) et etiquettes
+   MEDIA.PSP     mediatheque : envoi de fichiers (images PNG, GIF, JPEG,
+                 BMP, PDF, TXT, MP3, WAV, OGG, ZIP ; signature verifiee)
+   COMMENTS.PSP  moderation : approuver, desapprouver, indesirable,
+                 corbeille, repondre, modifier
+   THEMES.PSP, MENUS.PSP, WIDGETS.PSP   apparence
+   PLUGINS.PSP   extensions
+   USERS.PSP, USER.PSP, PROFILE.PSP     utilisateurs et profil
+   SETTINGS.PSP  reglages : general, lecture, discussion, medias,
+                 permaliens
+   TOOLS.PSP     sauvegarde de la base, tables, journal d'activite
+   SETUP.PSP     creation des tables (CMS Administration, ou le
+                 navigateur quand la base n'existe pas encore)
+   STATS.PSP     chiffres du site pour CMS Administration (ligne de
+                 commande seulement)
+
+
+Roles
+-----
+
+   Administrateur  tout, dont les reglages, les themes, les extensions et
+                   les utilisateurs
+   Editeur         tous les articles et pages, categories, commentaires
+   Auteur          ses propres articles (publies), ses medias
+   Contributeur    ses brouillons, soumis a relecture (en attente)
+   Abonne          son profil
+
+Seuls les Administrateurs et les Editeurs peuvent mettre du HTML non
+filtre (scripts) dans un article ; pour les autres, le texte est nettoye.
+Toutes les actions de l'administration portent un jeton CSRF ; les
+textes affiches sont echappes (HTML).
+
+
+Themes et extensions
+--------------------
+
+Un theme est un fichier WEB\THEMES\<NOM>.INI (Nom, Description, Version,
+Auteur, Barre=droite|gauche|aucune, Couleurs) et sa feuille de style
+WEB\THEMES\<NOM>\STYLE.CSS. Themes livres : AURORE (clair, barre a
+droite), OCEAN (bleu-vert, barre a gauche), WARP (apparence d'OS/2 Warp).
+
+Extensions integrees : temps de lecture, sommaire des intertitres,
+boutons de partage, compteur de lectures, anti-indesirables (mots
+interdits, liens, champ piege), citation du jour sur le tableau de bord.
+Une extension "dossier" est un fichier WEB\PLUGINS\<NOM>.INI et des
+fragments WEB\PLUGINS\<NOM>\HEAD.HTM, HAUT.HTM, PIED.HTM, APRES.HTM,
+STYLE.CSS inseres dans les pages (exemple : ANNONCE, un bandeau).
+
+Codes courts dans les textes : [annee], [articles] (derniers articles),
+[galerie] (images de la mediatheque). <!--suite--> separe l'extrait.
+
+
+Dossiers
+--------
+
+\SERVER\CMS\
+   WEB\             les pages PSP (racine du site)
+      ADMIN\        l'administration
+      SHARED\       ADMIN.CSS, ADMIN.JS
+      THEMES\       themes
+      PLUGINS\      extensions "dossier"
+      UPLOADS\      fichiers de la mediatheque (M0000012.PNG...)
+   UNIT\            les unites Pascal : les regles du CMS
+      CORE\         CMSCORE (textes, dates, parametres, adresses)
+      DB\           CMSDB (connexion, reglages, journal), CMSTEXT (textes
+                    longs en morceaux), CMSSCHEM (tables, index, contenu de
+                    depart, administrateur)
+      SECURITY\     CMSSEC (connexion, mots de passe, roles, capacites,
+                    CSRF)
+      USERS\        CMSUSER (comptes)
+      CONTENT\      CMSPOST (articles, pages, revisions, planification),
+                    CMSTAXO (categories, etiquettes), CMSCMT (commentaires),
+                    CMSMEDIA (mediatheque), CMSFMT (paragraphes, filtre HTML)
+      APPEAR\       CMSTHEME (themes, gabarit des pages, codes courts),
+                    CMSMENU (menus), CMSWIDG (widgets)
+      EXT\          CMSPLUG (extensions et points d'accroche)
+      SEO\          CMSSEO (adresses lisibles, balises meta), CMSFEED (RSS,
+                    plan du site)
+      BACKUP\       CMSBACK (sauvegarde de la base)
+      ADMIN\        CMSLAY (cadre des pages de l'administration)
+   DB\              la base Btrieve (fichiers .DAT et dictionnaire .DDF)
+   CONFIG\          CMSADMIN.CFG (port du site)
+   LOG\             SETUP.LOG, STATS.TXT
+   TEMP\            fichiers temporaires
+   BACKUP\          sauvegardes de la base (AAAAMMJJ-HHMM), SAUVEG.TXT
+
+
+Base de donnees (DB)
+--------------------
+
+   OPTIONS.DAT   CmsOption     reglages (cle, valeur)
+   USERS.DAT     CmsUser       comptes, role, empreinte et sel
+   POSTS.DAT     CmsPost       articles, pages (etat, dates, auteur...)
+   TEXTS.DAT     CmsText       textes longs en morceaux (articles,
+                               commentaires, revisions, widgets texte)
+   TERMS.DAT     CmsTerm       categories et etiquettes
+   TERMREL.DAT   CmsRel        liens article <-> categorie/etiquette
+   COMMENTS.DAT  CmsComment    commentaires et leur etat
+   MEDIA.DAT     CmsMedia      mediatheque
+   MENUITEM.DAT  CmsMenuItem   elements des menus
+   WIDGETS.DAT   CmsWidget     widgets des barres laterales
+   PLUGINS.DAT   CmsPlugin     extensions connues et actives
+   ACTIVITY.DAT  CmsActivity   journal d'activite
+
+CMS Administration et l'administration du site (Outils) sauvegardent la
+base dans BACKUP\AAAAMMJJ-HHMM ; CMS Administration sait la restaurer.
+Une mise a jour (Installer) ne touche ni a DB, ni a WEB\UPLOADS, ni a
+BACKUP.

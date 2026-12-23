@@ -1,0 +1,51 @@
+<%
+{ CMS OS2-Zero - profil de l'utilisateur connecte (tous les roles) : nom
+  affiche, adresse, site, biographie, changement du mot de passe (il faut
+  donner le mot de passe actuel). }
+Uses CmsCore, CmsDb, CmsSec, CmsUser, CmsPost, CmsCmt, CmsLay;
+
+Var
+  Rs : RecordSet;
+  Err, Disp, Email, Bio, Url, Salt, Hash : String;
+
+Begin
+  RequireLogin;
+  Err := '';
+  Rs := Db.Query('SELECT DisplayName, Email, Bio, Url, Salt, PassHash FROM CmsUser WHERE Id = ' + IntToStr(UserId));
+  Disp := Rs['DisplayName']; Email := Rs['Email']; Bio := Rs['Bio']; Url := Rs['Url']; Salt := Rs['Salt']; Hash := Rs['PassHash'];
+  Rs.Close;
+  If IsPost Then
+  Begin
+    Disp := Param('display'); Email := Param('email'); Bio := Param('bio'); Url := Param('url');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If UserUpdate(UserId, Disp, Email, UserRole, Bio, Url, True, Err) Then
+    Begin
+      If ParamRaw('pass') <> '' Then
+      Begin
+        If HashPassword(Salt, ParamRaw('current')) <> Hash Then Err := 'Le mot de passe actuel est incorrect.'
+        Else If ParamRaw('pass') <> ParamRaw('pass2') Then Err := 'Les deux mots de passe ne sont pas identiques.'
+        Else If Not SetPassword(UserId, ParamRaw('pass'), Err) Then ;
+      End;
+      If Err = '' Then
+      Begin
+        Flash('Profil enregistré.');
+        Response.Redirect('/ADMIN/PROFILE.PSP');
+      End;
+    End;
+  End;
+  AdminOpen('Profil', 'profile');
+  ShowErr(Err);
+  WriteLn('<form method="post" action="/ADMIN/PROFILE.PSP" autocomplete="off">' + CsrfField + '<table class="form">');
+  WriteLn('<tr><th>Identifiant</th><td><b>' + H(UserLogin) + '</b></td></tr><tr><th>Rôle</th><td>' + H(RoleLabel(UserRole)) + '</td></tr>');
+  WriteLn('<tr><th>Nom affiché</th><td><input type="text" name="display" size="30" maxlength="60" value="' + H(Disp) + '"></td></tr>');
+  WriteLn('<tr><th>Adresse électronique</th><td><input type="text" name="email" size="30" maxlength="80" value="' + H(Email) + '"></td></tr>');
+  WriteLn('<tr><th>Site Web</th><td><input type="text" name="url" size="30" maxlength="120" value="' + H(Url) + '"></td></tr>');
+  WriteLn('<tr><th>Biographie</th><td><textarea name="bio" rows="3" cols="40">' + H(Bio) + '</textarea></td></tr>');
+  WriteLn('<tr><th colspan="2"><h3>Changer de mot de passe</h3></th></tr>');
+  WriteLn('<tr><th>Mot de passe actuel</th><td><input type="password" name="current" size="24"></td></tr>');
+  WriteLn('<tr><th>Nouveau mot de passe</th><td><input type="password" name="pass" size="24"> <span class="hint">(vide : inchangé)</span></td></tr>');
+  WriteLn('<tr><th>Confirmation</th><td><input type="password" name="pass2" size="24"></td></tr>');
+  WriteLn('</table><p>' + Btn('Enregistrer le profil') + '</p></form>');
+  AdminClose;
+End.
+%>

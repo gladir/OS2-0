@@ -1,0 +1,9 @@
+<%
+{ CMS OS2-Zero - plan du site XML (sitemaps.org) pour les moteurs de recherche. }
+Uses CmsCore, CmsDb, CmsSeo, CmsFeed;
+
+Begin
+  If Not DbInstalled Then Response.End;
+  SitemapXml;
+End.
+%>
