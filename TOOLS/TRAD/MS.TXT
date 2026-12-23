@@ -484,6 +484,8 @@ B0CF5B	Tetingkap Zero PowerSheller
 218498	Amiga skrin penuh
 4C3B6C	Tetingkap Atari ST
 86A3D4	Tetingkap Amiga
+F496B4	Tetingkap OS-9 Level I
+1FC249	OS-9 Level I skrin penuh
 38EA10	Emulator PC
 6F0855	Televisyen
 259069	Klien SourceForge

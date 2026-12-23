@@ -1,4 +1,4 @@
-Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Architecture, Outil de migration, Virtualisation, Émulateur PC, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement des disques, Grep pour OS2Zero, Éditeur Hex, Archive compressé, Cléorium, Émulateur NES, Émulateur PS1, Bash, WIN-OS/2, Zero PowerSheller, Atari ST et Amiga (plein écran et en fenêtre) et Informations système. Bash est décrit avec les [Commandes](Commandes), Virtualisation et l'Émulateur PC dans [Compatibilité et virtualisation](Compatibilité-et-virtualisation) et Architecture dans [Architecture](Architecture).
+Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Architecture, Outil de migration, Virtualisation, Émulateur PC, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement des disques, Grep pour OS2Zero, Éditeur Hex, Archive compressé, Cléorium, Émulateur NES, Émulateur PS1, Bash, WIN-OS/2, Zero PowerSheller, Atari ST, Amiga et OS-9 Level I (plein écran et en fenêtre) et Informations système. Bash est décrit avec les [Commandes](Commandes), Virtualisation et l'Émulateur PC dans [Compatibilité et virtualisation](Compatibilité-et-virtualisation) et Architecture dans [Architecture](Architecture).
 
 **Sur cette page :**
 
@@ -21,6 +21,7 @@ Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Arc
 - [Zero PowerSheller (ZPSHELL.PAS)](#zero-powersheller-zpshellpas)
 - [Atari ST (APPS/ATARIST.PAS)](#atari-st-appsataristpas)
 - [Amiga (APPS/AMIGA.PAS)](#amiga-appsamigapas)
+- [OS-9 Level I (APPS/OS9.PAS)](#os-9-level-i-appsos9pas)
 - [Informations système (SYSINFO.PAS)](#informations-système-sysinfopas)
 
 ## Système OS2-Zero : ScanDisk (SCANDISK.PAS)
@@ -1046,6 +1047,46 @@ Essayé dans OS2-Zero (QEMU) : l'Explorateur ouvert dans <code>C:\AMIGA</code>, 
 **Nouveau (aide /?)** : <code>AMIGA /?</code> (aussi <code>/H</code>, <code>-h</code>, <code>-?</code>, <code>/HELP</code>, <code>--help</code>) affiche la syntaxe et les paramètres : <code>/FS</code>, <code>/VGA</code>, l'image de disquette <code>.ADF</code> (DF0:), un programme <code>.HNK</code> (copié au besoin dans <code>C:\AMIGA</code>, le disque DH0:), <code>/ASM source destination</code> (assembleur 68000) et <code>/TEST</code>, ainsi que les trois façons de quitter. Avant, <code>/?</code> était ignoré et l'émulateur démarrait. Essayé dans une Fenêtre OS/2 (QEMU), avec <code>AMIGA -h</code> :
 
 <img width="640" height="480" alt="AMIGA -h dans une Fenêtre OS/2 : syntaxe et paramètres de l'émulateur Amiga" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_AIDE.png" />
+
+## OS-9 Level I (APPS/OS9.PAS)
+
+<img width="640" height="480" alt="OS2-Zero : OS-9 Level I en fenêtre (32 colonnes) : dir CMDS, bonjour, heure et un tube vers majus" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS9_FENETRE.png" />
+
+**OS9.EXE** (source [`APPS/OS9.PAS`](https://github.com/gladir/OS2-0/blob/main/APPS/OS9.PAS), un seul fichier) reproduit le terminal d'**OS-9 Level I**, le système d'exploitation en ligne de commande du Color Computer (CoCo) de Tandy/Radio Shack. Il reprend le terminal OS-9 que l'auteur avait écrit dans DEVENV.PAS (dépôt DEV-COOLS) et y ajoute un émulateur du processeur **68B09E** (6809) pour exécuter les vrais programmes OS-9. Le noyau OS-9, le shell, les utilitaires et le système de fichiers RBF sont **réécrits en Pascal** : aucun module de Microware n'est fourni ni nécessaire. Le dossier Système OS2-Zero reçoit deux objets :
+
+<ul>
+<li><b>OS-9 Level I en fenêtre</b> (<code>OS9</code>) : une fenêtre de Presentation Manager de 32 colonnes sur 16 lignes, comme l'écran du CoCo, avec les menus Fichier (monter une image disque, démonter /D1 à /D3, réinitialiser OS-9, quitter), Affichage (32 colonnes ou 80 colonnes, texte vert ou blanc ; le choix est gardé dans <code>C:\OS9\OS9.CFG</code>) et Aide (commandes d'OS-9, À propos).</li>
+<li><b>OS-9 Level I plein écran</b> (<code>OS9 /PLEIN</code>) : sa propre session texte de 80 colonnes sur 25 lignes, texte vert sur noir.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : objets OS-9 Level I en fenêtre et OS-9 Level I plein écran du dossier Système OS2-Zero" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS9_DOSSIER.png" />
+
+Ce qui est émulé :
+
+<ul>
+<li><b>Processeur 68B09E</b> : toutes les instructions du 6809 (pages 1, 2 et 3, tous les modes d'adressage indexé, indirect compris, DAA, MUL, SEX, CWAI, SWI, SWI2, SWI3), 64 Ko de mémoire pour l'ensemble des processus, comme sous Level I.</li>
+<li><b>Noyau OS-9</b> : les appels système passent par <code>SWI2</code> (<code>os9 F$xxx</code>, <code>os9 I$xxx</code>) et s'exécutent en Pascal. Processus (F$Fork, F$Chain, F$Wait, F$Exit, F$Sleep, F$Send, F$Icpt, F$ID, F$SPrior...), modules (en-tête <code>$87CD</code>, parité et CRC sur 24 bits vérifiés, F$Link, F$Load, F$UnLink), mémoire (F$Mem, F$SRqMem, F$SRtMem), F$PrsNam, F$CmpNam, F$SchBit, F$Time, F$STime, et les entrées/sorties I$Open, I$Create, I$Read, I$ReadLn, I$Write, I$WritLn, I$Seek, I$Dup, I$Close, I$Delete, I$MakDir, I$ChgDir, I$GetStt, I$SetStt. Les processus se partagent le processeur par tranches ; les signaux (Ctrl+C, Ctrl+E) sont livrés au gestionnaire F$Icpt du programme, ou le terminent.</li>
+<li><b>Descripteurs</b> : <code>/TERM</code> (SCF : écho, retour arrière, Ctrl+X, Ctrl+A, Ctrl+D, options de <code>tmode</code>), <code>/NIL</code>, tubes (<code>/PIPE</code>) et disques <code>/D0</code> à <code>/D3</code>.</li>
+<li><b>Disques RBF</b> : le format des disquettes OS-9 (LSN 0, table d'allocation, descripteurs de fichiers, segments, répertoires), en lecture et en écriture, sur des images de 35 ou 40 pistes (.OS9, .DSK, .VDK). <code>/D0</code> est <code>C:\OS9\D0.OS9</code>, créé au premier lancement.</li>
+<li><b>Shell</b> : invite <code>OS9:</code>, <code>chd</code>, <code>chx</code>, <code>pwd</code>, <code>pxd</code>, <code>w</code>, <code>kill</code>, <code>setpr</code>, <code>x</code>/<code>-x</code>, <code>t</code>/<code>-t</code>, <code>p</code>/<code>-p</code>, <code>ex</code>, séparateurs <code>;</code> et <code>&amp;</code> (arrière-plan), tubes <code>!</code>, redirections <code>&lt;</code>, <code>&gt;</code>, <code>&gt;&gt;</code> (erreurs), mémoire <code>#8K</code>, fichiers de procédure (<code>startup</code> au démarrage), messages <code>ERROR #nnn</code> (en clair après <code>printerr</code>).</li>
+<li><b>Utilitaires</b> (dans OS9.EXE) : attr, build, cmp, copy, date, del, deldir, dir (<code>e</code>, <code>x</code>), display, dump, echo, free, ident (<code>-m</code>, <code>-s</code>), link, list, load, makdir, mdir (<code>e</code>), merge, printerr, procs, rename, setime, sleep, tmode, unlink ; propres à OS2-Zero : <code>mount</code>, <code>help</code>, <code>cls</code>, <code>bye</code>. Un module déjà en mémoire (chargé par <code>load</code>) passe avant eux ; un module du même nom sur le disque, après eux.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : OS-9 Level I en fenêtre de 80 colonnes : dir e CMDS, free, lanceur heure (F$Fork)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS9_80COL.png" />
+
+Le disque <code>/D0</code> contient des **programmes 6809 d'exemple** dans <code>/D0/CMDS</code>, assemblés avec l'assembleur OS-9 de DEV-COOLS, et leurs sources dans <code>/D0/SRC</code> : <b>bonjour</b> (message de bienvenue), <b>compte</b> [n], <b>table</b> [n] (table de multiplication), <b>heure</b> (F$Time), <b>devine</b> (deviner un nombre de 1 à 100), <b>majus</b> (recopie l'entrée en majuscules, pour les tubes : <code>list LisezMoi ! majus</code>) et <b>lanceur</b> [commande] (lance un processus fils par F$Fork et attend sa fin par F$Wait). <code>/D0/DEFS</code> contient les définitions utilisées, <code>/D0/SYS/errmsg</code> les messages d'erreur, et <code>/D0/LisezMoi</code> un résumé.
+
+Une **disquette OS-9** se monte en <code>/D1</code> à <code>/D3</code> par le menu Fichier → Monter une image disque..., par <code>OS9 image.OS9</code> (montée en <code>/D1</code>, qui devient le répertoire courant) ou par la commande <code>mount /D1 C:\CHEMIN\IMAGE.OS9</code> ; <code>mount -n /D2 C:\NOUVEAU.OS9</code> crée une disquette vierge de 360 Ko et <code>mount -u /D1</code> la démonte. Les programmes de la disquette s'y exécutent (<code>chx /D1/CMDS</code>, ou leur chemin complet) ; les exemples de <code>/D0/CMDS</code> restent accessibles par leur nom.
+
+<img width="720" height="400" alt="OS2-Zero : OS-9 Level I plein écran : disque créé par mount -n, copy, compte et procs" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS9_PLEIN.png" />
+
+Quitter OS-9 : la commande <code>bye</code> (ou <code>ex</code> au niveau du shell), **Alt+F4**, ou Fichier → Quitter en fenêtre. Ctrl+C interrompt et Ctrl+E arrête le programme en cours.
+
+Ligne de commande : <code>OS9</code> (fenêtre), <code>OS9 /PLEIN</code> (plein écran), <code>OS9 image.OS9</code> (disquette en /D1), <code>OS9 module</code> (un module OS-9 chargé puis exécuté), <code>/32</code> ou <code>/80</code> (colonnes de la fenêtre), <code>/VERT</code> ou <code>/BLANC</code>, <code>OS9 /?</code> (syntaxe), <code>OS9 /IMG:image.OS9 /TEST "commande" "commande|commande"...</code> (exécute les commandes et écrit tout le terminal sur COM1, pour les essais).
+
+Essayé dans OS2-Zero (QEMU) : les deux objets du dossier ; en fenêtre, <code>dir</code>, <code>free</code>, <code>mdir</code>, <code>procs</code>, les exemples (bonjour, table, compte, heure, lanceur, un tube vers majus), Ctrl+E pendant <code>compte 30000</code>, le passage en 80 colonnes, les menus Aide, Fichier → Quitter et Alt+F4 ; une disquette OS-9 réelle (image RBF de 360 Ko de l'utilisateur, non livrée) montée par le menu Fichier puis par <code>mount</code> : <code>dir</code>, <code>free</code> et deux vrais programmes 6809 de cette disquette, dont l'un a affiché son aide complète ; en plein écran, <code>mount -n</code>, <code>copy</code>, <code>dir</code>, <code>procs</code>, puis la sortie par <code>bye</code> et par Alt+F4. Sous Linux (Free Pascal, mode <code>/TEST</code>) : les utilitaires de fichiers (copy, cmp, attr, rename, del, makdir, deldir, dump, build, list), les redirections, l'arrière-plan avec <code>&amp;</code> et <code>w</code>, <code>setime</code>, <code>tmode</code>, <code>ident</code> (CRC « Good » des modules), une image .VDK (en-tête gardé à l'écriture), <code>OS9 /IMG:module</code>.
+
+Limites connues : c'est OS-9 Level I, en texte seulement (pas de modes graphiques du VDG ni de son) ; le matériel du CoCo n'est pas émulé (lecteur de disquettes, port série, cartouche) : un programme qui l'adresse directement ne le trouve pas (un outil qui cherche une carte d'extension du CoCo répond qu'elle est absente). Les pilotes et descripteurs (OS9p1, IOMan, RBF, SCF, CC3Disk, Term...) apparaissent dans <code>mdir</code> mais sont réécrits en Pascal : on ne peut pas charger un autre pilote de périphérique. Pas de pagination de l'écran (option <code>pau</code> de <code>tmode</code>). Le premier lancement crée <code>C:\OS9\D0.OS9</code> ; pour revenir au disque d'origine, effacer ce fichier.
 
 ## Informations système (SYSINFO.PAS)
 

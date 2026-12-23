@@ -484,6 +484,8 @@ B0CF5B	Jendela Zero PowerSheller
 218498	Amiga layar penuh
 4C3B6C	Jendela Atari ST
 86A3D4	Jendela Amiga
+F496B4	Jendela OS-9 Level I
+1FC249	OS-9 Level I layar penuh
 38EA10	Emulator PC
 6F0855	Televisi
 259069	Klien SourceForge

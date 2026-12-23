@@ -487,6 +487,8 @@ B0CF5B	Zero PowerSheller खिडकी
 218498	पूर्ण स्क्रीन Amiga
 4C3B6C	Atari ST खिडकी
 86A3D4	Amiga खिडकी
+F496B4	OS-9 Level I खिडकी
+1FC249	पूर्ण स्क्रीन OS-9 Level I
 38EA10	पीसी एम्युलेटर
 6F0855	दूरचित्रवाणी
 259069	SourceForge क्लायंट

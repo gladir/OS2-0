@@ -487,6 +487,8 @@ B0CF5B	Zero PowerSheller prozor
 218498	Amiga preko cijelog zaslona
 4C3B6C	Atari ST prozor
 86A3D4	Amiga prozor
+F496B4	OS-9 Level I prozor
+1FC249	OS-9 Level I preko cijelog zaslona
 38EA10	PC emulator
 6F0855	Televizor
 259069	SourceForge klijent

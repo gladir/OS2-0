@@ -6347,6 +6347,31 @@ Nouveau : AMIGA /? (aussi /H et -h) affiche la syntaxe et les
 parametres (/FS, /VGA, disque .ADF, programme .HNK, /ASM source
 destination, /TEST) et les facons de quitter.
 
+OS-9 Level I (OS9.EXE)
+----------------------
+Terminal OS-9 Level I du Color Computer (Tandy/Radio Shack), dossier
+Systeme OS2-Zero : objets "OS-9 Level I en fenetre" (OS9, fenetre de PM
+de 32 colonnes comme le CoCo, ou 80 colonnes par le menu Affichage) et
+"OS-9 Level I plein ecran" (OS9 /PLEIN, session texte 80 x 25). Le
+terminal reprend celui de DEVENV.PAS (depot DEV-COOLS). Un emulateur du
+68B09E (6809) execute les vrais programmes OS-9 (modules $87CD) ; le
+noyau OS-9 (appels F$ et I$ par SWI2, processus, signaux, tubes), le
+shell (chd, chx, w, kill, setpr, x, t, ;, &, !, <, >, >>, #nK, fichiers
+de procedure) et les utilitaires (dir, list, copy, del, makdir, free,
+mdir, procs, ident, dump, attr, cmp, date, setime, tmode, build...)
+sont recrits en Pascal, sans module de Microware.
+
+Disques au format RBF : /D0 = C:\OS9\D0.OS9, cree au premier lancement
+avec les programmes 6809 d'exemple (bonjour, compte, table, heure,
+devine, majus, lanceur) et leurs sources en assembleur OS-9. Une
+disquette OS-9 (.OS9, .DSK, .VDK) se monte en /D1 a /D3 : menu Fichier,
+"OS9 image.OS9", ou la commande mount /D1 C:\CHEMIN\IMAGE.OS9
+(mount -n /D2 fichier cree un disque vierge, mount -u le demonte).
+
+Quitter : bye (ou ex), Alt+F4, ou Fichier -> Quitter. Ctrl+C interrompt
+et Ctrl+E arrete le programme en cours. OS9 /? donne la syntaxe ;
+OS9 /TEST "commande" ... execute des commandes, sortie sur COM1.
+
 Zeroxder
 --------
 ZEROXDER.EXE (dossier Jeux) est un jeu d'action a defilement dans le

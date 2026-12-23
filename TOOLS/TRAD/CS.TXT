@@ -487,6 +487,8 @@ B0CF5B	Okno Zero PowerSheller
 218498	Amiga na celou obrazovku
 4C3B6C	Okno Atari ST
 86A3D4	Okno Amiga
+F496B4	Okno OS-9 Level I
+1FC249	OS-9 Level I na celou obrazovku
 38EA10	Emulátor PC
 6F0855	Televizor
 259069	Klient SourceForge
