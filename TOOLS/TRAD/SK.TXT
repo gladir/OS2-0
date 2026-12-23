@@ -306,7 +306,7 @@ CA757B	Kontextové ponuky:
 E99CC5	Miery
 E27865	Metrické
 3EA31E	Stonožka
-74FE9D	Počasie
+74FE9D	Časovanie
 0057D4	Šablóny
 D58D52	Mesiac, deň, rok (MM/DD/RRRR)
 61B09D	Moja zoo
@@ -487,6 +487,10 @@ B0CF5B	Okno Zero PowerSheller
 218498	Amiga na celú obrazovku
 4C3B6C	Okno Atari ST
 86A3D4	Okno Amiga
+F496B4	Okno OS-9 Level I
+1FC249	OS-9 Level I na celú obrazovku
+BD514E	Okno OS-9 Level II
+BB908C	OS-9 Level II na celú obrazovku
 38EA10	Emulátor PC
 6F0855	Televízor
 259069	Klient SourceForge
@@ -503,6 +507,29 @@ D6B80E	Roztiahnuté
 E78579	Prispôsobené
 FA59DD	Obrázok nemožno prečítať
 44D58D	Farba...
+38A15B	Klávesnica
+C430B7	Rozloženie
+E56CA4	Rozloženie klávesnice:
+0BD4B4	Aktuálne rozloženie:
+72D5A6	Kódová stránka:
+CAEA1A	Modrá: s Alt Gr
+4AB8FF	Červená: mŕtvy kláves
+C704F7	Zmenené hneď, uložené v CONFIG.SYS.
+52903D	Len pre túto reláciu (CONFIG.SYS neuložené).
+7DA8AC	Pomocník - Klávesnica
+C13E1D	Rozloženie: vybrané v zozname ide hneď do jadra (všetky relácie) a zostáva v CONFIG.SYS (DEVINFO=KBD). Kresba: Shift hore, bežné dole, Alt Gr modrou, mŕtvy kláves červenou.
+C89CDA	Oneskorenie opakovania
+F98784	Rýchlosť opakovania
+6F363B	Krátke
+A50656	Dlhé
+A4F60B	Kanadská francúzština
+9F1888	Česko
+4BA67E	Maďarsko
+A2F804	Poľsko
+A02012	Švajčiarska francúzština
+DEFF5F	Švajčiarska nemčina
+6F69AE	Slovinsko
+093A1A	Juhoslávia
 [LAUNCHPAD]
 247EAE	Obnoviť
 FFE849	Pridať do LaunchPadu

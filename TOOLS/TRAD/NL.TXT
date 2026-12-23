@@ -476,6 +476,10 @@ B0CF5B	Zero PowerSheller-venster
 218498	Amiga volledig scherm
 4C3B6C	Atari ST-venster
 86A3D4	Amiga-venster
+F496B4	OS-9 Level I-venster
+1FC249	OS-9 Level I volledig scherm
+BD514E	OS-9 Level II-venster
+BB908C	OS-9 Level II volledig scherm
 38EA10	PC-emulator
 6F0855	Televisie
 259069	SourceForge-client
@@ -492,6 +496,29 @@ D6B80E	Uitgerekt
 E78579	Passend
 FA59DD	Onleesbare afbeelding
 44D58D	Kleur...
+38A15B	Toetsenbord
+C430B7	Indeling
+E56CA4	Toetsenbordindeling:
+0BD4B4	Huidige indeling:
+72D5A6	Codetabel:
+CAEA1A	Blauw: met Alt Gr
+4AB8FF	Rood: dode toets
+C704F7	Meteen gewijzigd, bewaard in CONFIG.SYS.
+52903D	Alleen voor deze sessie (CONFIG.SYS niet bewaard).
+7DA8AC	Help - Toetsenbord
+C13E1D	Indeling: gekozen in de lijst, gaat meteen naar de kernel (alle sessies) en wordt bewaard in CONFIG.SYS (DEVINFO=KBD). Tekening: Shift boven, normaal onder, Alt Gr blauw, dode toets rood.
+C89CDA	Herhalingsvertraging
+F98784	Herhalingssnelheid
+6F363B	Kort
+A50656	Lang
+A4F60B	Canadees Frans
+9F1888	Tsjechië
+4BA67E	Hongarije
+A2F804	Polen
+A02012	Zwitsers Frans
+DEFF5F	Zwitsers Duits
+6F69AE	Slovenië
+093A1A	Joegoslavië
 [LAUNCHPAD]
 247EAE	Vernieuwen
 FFE849	Toevoegen aan LaunchPad

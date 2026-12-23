@@ -56,7 +56,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>		
 		<tr>
 			<td><b>CMD.PAS</b></td>
-			<td>Cette commande permet de lancer l'interpréteur de commande OS/2. Il s'agit d'un équivalent du CMD de OS/2.</td>
+			<td>Cette commande permet de lancer l'interpréteur de commande OS/2. Il s'agit d'un équivalent du CMD de OS/2. Nouveau : complétion des noms par Tab et Maj+Tab, DEL et ERASE avec masques, paramètres entre guillemets ; voir <a href="Commandes#complétion-des-noms-par-tab-dans-cmdexe-nouveau">Complétion par Tab</a>.</td>
 		</tr>  
 		<tr>
 			<td><b>COMMAND.PAS</b></td>
@@ -192,7 +192,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>KEYB.PAS</b></td>
-			<td>Cette commande permet de choisir la disposition du clavier : <code>KEYB xx[,yyy[,fichier]] [/E] [/ID:nnn]</code>, 23 pays (BE BR CF CZ DK FR GR HU IT LA NL NO PL PO SF SG SL SP SU SV UK US YU), pages de codes 437, 850, 852, 860, 863 et 865 ; plans normal, Maj et Alt Gr, touches mortes. Les dispositions sont écrites dans KEYB.PAS par <b>TOOLS/MKKEYB.PY</b> ; le noyau les applique (KrnKbdCtl 6) aux programmes en mode texte, aux sessions DOS et à Presentation Manager.</td>
+			<td>Cette commande permet de choisir la disposition du clavier : <code>KEYB xx[,yyy[,fichier]] [/E] [/ID:nnn]</code>, 23 pays (BE BR CF CZ DK FR GR HU IT LA NL NO PL PO SF SG SL SP SU SV UK US YU), pages de codes 437, 850, 852, 860, 863 et 865 ; plans normal, Maj et Alt Gr, touches mortes. Les dispositions sont écrites dans KEYB.PAS par <b>TOOLS/MKKEYB.PY</b> ; le noyau les applique (KrnKbdCtl 6) aux programmes en mode texte, aux sessions DOS et à Presentation Manager. Les mêmes tables sont dans PMSHELL.PAS (objet Clavier de Configuration du système, nouveau).</td>
 		</tr>
 		<tr>
 			<td><b>KEYS.PAS</b></td>
@@ -444,7 +444,11 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>PASDEV.PAS</b></td>
-			<td>Pascal Developer : environnement de développement intégré Pascal de Presentation Manager (dossier Developer Kit du bureau), dans l'esprit de Borland Pascal mais avec l'apparence d'OS/2 : fenêtres d'édition MDI à coloration syntaxique, compilation par OS2PC.EXE, exécution, boîte Information. Menu Aide : Index, Sommaire, Aide sur le mot (Ctrl+F1) et Mots réservés ouvrent la référence du langage (PASCAL.INF) dans VIEW.</td>
+			<td>Pascal Developer : environnement de développement intégré Pascal de Presentation Manager (dossier Developer Kit du bureau), dans l'esprit de Borland Pascal mais avec l'apparence d'OS/2 : fenêtres d'édition MDI à coloration syntaxique, compilation par OS2PC.EXE, exécution, boîte Information. Menu Aide : Index, Sommaire, Aide sur le mot (Ctrl+F1) et Mots réservés ouvrent la référence du langage (PASCAL.INF) dans VIEW. Menus Exécuter (pas à pas, tracer, aller au curseur, jusqu'au retour par OS2-Zero Debugger, répertoire d'exécution, réinitialiser le programme) et Compiler (Make, Construire, fichier principal, messages du compilateur) comme l'EDI de Free Pascal. Fichier → Exemples (et Aide → Exemples de programmes) : les 55 programmes d'exemple de C:\PASCAL, avec leur description, à ouvrir, compiler et exécuter.</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/PASCAL/*.PAS</b></td>
+			<td>Les 55 exemples de Pascal Developer installés dans C:\PASCAL (01BONJOU.PAS à 55CALCUL.PAS) : bases du langage, algorithmes (tris, recherche, crible, récursivité, listes, arbres), fichiers, unités Dos, Crt, Strings, Graph et SANE, appels à l'API d'OS/2 et programmes Presentation Manager ; chacun commence par un commentaire qui explique ce qu'il montre, et se compile par OS2PC. Menu Fichier → Exemples de PASDEV.</td>
 		</tr>
 		<tr>
 			<td><b>PATCH.PAS</b></td>
@@ -464,7 +468,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/OS2DBG.PAS</b></td>
-			<td>OS2-Zero Debugger (dossier Developer Kit du bureau) : débogueur des programmes d'OS/2-0 dans l'esprit de Turbo Debugger, avec l'apparence de Presentation Manager : désassembleur x86 32 bits coloré, registres, mémoire, pile, points d'arrêt, pas à pas, exceptions.</td>
+			<td>OS2-Zero Debugger (dossier Developer Kit du bureau) : débogueur des programmes d'OS/2-0 dans l'esprit de Turbo Debugger, avec l'apparence de Presentation Manager : désassembleur x86 32 bits coloré, registres, mémoire, pile, points d'arrêt, pas à pas, exceptions. Options /ARRET:NOM et /RETOUR (utilisées par Pascal Developer).</td>
 		</tr>
 		<tr>
 			<td><b>APPS/WEBDEV.PAS</b></td>
@@ -564,11 +568,15 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/CODE.PAS</b></td>
-			<td>Vitrine Studio Code (dossier Developer Kit du bureau) : éditeur de code dans l'esprit de Visual Studio Code, aux menus d'OS/2 : Explorateur, Rechercher, Contrôle de code source (GIT.EXE), Exécuter (tasks.json, launch.json, compilateurs d'OS2-Zero), terminal intégré, palette des commandes ; même ligne de commande que <code>code</code> (<code>CODE .</code>). Projet d'exemple IMAGE/VSCODE (C:\VSCODE).</td>
+			<td>Vitrine Studio Code (dossier Developer Kit du bureau) : éditeur de code dans l'esprit de Visual Studio Code, aux menus d'OS/2 : Explorateur, Rechercher, Contrôle de code source (GIT.EXE), Exécuter (tasks.json, launch.json, compilateurs d'OS2-Zero), terminal intégré, palette des commandes ; même ligne de commande que <code>code</code> (<code>CODE .</code>) ; menu Chat : panneau de clavardage à trois onglets (ZeroCode, OpenAI, Anthropic) qui lance ZEROCODE.EXE en arrière-plan. Projet d'exemple IMAGE/VSCODE (C:\VSCODE).</td>
 		</tr>
 		<tr>
 			<td><b>APPS/LOGO.PAS</b></td>
 			<td>Logo (dossier Developer Kit du bureau) : langage Logo et tortue graphique, porté de LOGO.PAS du dépôt DEV-COOLS, aux menus d'OS/2 : éditeur coloré, zone de dessin, ligne de commande, procédures, récursivité, primitives en français et en anglais ; fichiers .LGO ; exemples IMAGE/LOGO (C:\LOGO). Voir <a href="Programmes-Developer-Kit#logo-appslogopas">Logo</a>.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/ZEROCODE.PAS</b></td>
+			<td>ZeroCode (dossier Developer Kit du bureau) : agent de programmation dans l'esprit d'OpenCode, aux menus d'OS/2 : conversations enregistrées (sessions), outils du modèle (lire, lister, chercher, modifier et écrire des fichiers, commandes de CMD.EXE, compilation par OS2PC et les autres compilateurs) avec autorisation ; fournisseurs Anthropic, OpenAI, Google Gemini, serveur compatible OpenAI (Ollama, llama.cpp...) ou modèle GGUF local (Qwen, DeepSeek, Llama, téléchargés de Hugging Face) ; ligne de commande (<code>/P</code>, <code>/JSON</code>) et protocole JSON (<code>/STDIO</code>, tube nommé <code>/SERVEUR</code>) pour l'intégrer à un autre programme ; <code>/LISTE /JSON</code>, <code>/MODELES /JSON</code> et <code>/REJOUER</code> pour le menu Chat de Vitrine Studio Code. Exemples IMAGE/ZEROCODE (C:\ZEROCODE). Voir <a href="Programmes-Developer-Kit#zerocode-appszerocodepas">ZeroCode</a>.</td>
 		</tr>
 		<tr>
 			<td><b>NODE.PAS</b></td>
@@ -625,6 +633,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>APPS/AMIGA.PAS</b></td>
 			<td>Amiga (dossier Système OS2-Zero, objets « Fenêtre Amiga » et « Amiga plein écran ») : émulateur du 68000/68020 et de l'électronique de l'Amiga (Agnus, Denise, Paula, CIA) ; AmigaOS, AmigaDOS, Workbench (en français) et programmes intégrés (Prefs, Shell, MultiView, NotePad, Asm...) réécrits en Pascal, sans ROM Kickstart. Programmes HUNK de démonstration, leurs sources, images et sons IFF dans <code>C:\AMIGA</code>, le disque Workbench.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/OS9.PAS</b></td>
+			<td>OS-9 Level I (dossier Système OS2-Zero, objets « OS-9 Level I en fenêtre » et « OS-9 Level I plein écran ») : terminal OS-9 Level I du Color Computer d'après celui de DEVENV.PAS (DEV-COOLS) ; émulateur du 68B09E (6809), noyau OS-9 (appels SWI2, processus, tubes), shell, utilitaires et disques RBF réécrits en Pascal, sans module de Microware. Disque /D0 (<code>C:\OS9\D0.OS9</code>) créé au premier lancement avec des programmes 6809 d'exemple et leurs sources ; disquettes OS-9 (.OS9, .DSK, .VDK) montées en /D1 à /D3. Option <code>/L2</code> : OS-9 Level II du CoCo 3 (objets « OS-9 Level II en fenêtre » et « OS-9 Level II plein écran »), <code>control -e</code> et <code>gshell</code> lancés d'office, Multi-Vue réécrit en Pascal (lecteurs, fenêtre de répertoire à icônes, programmes lancés par un double clic), invite <code>OS9:</code> de 80 colonnes ; disque <code>C:\OS9\D0L2.OS9</code>. Voir <a href="Programmes-Système#os-9-level-ii-et-multi-vue-appsos9pas-l2">OS-9 Level II</a>.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/ARCHITEC.PAS</b></td>
@@ -747,6 +759,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Client SourceForge (dossier Outils réseau, SFCLIENT.EXE) : gère dans le style d'un client SVN les projets Subversion hébergés par SourceForge (arbre des projets et du dépôt, copie de travail à cases à cocher, différences en couleurs, validation, branches, historique, annotation, API REST du site et fichiers publiés), avec le moteur de la commande SVN dans un fil de travail ; mot de passe gardé en mémoire seulement ; réglages dans C:\SFORGE\SFCLIENT.INI.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/BLUETOOT.PAS</b></td>
+			<td>Cette application, Bluetooth (dossier Outils réseau, BLUETOOT.EXE), détecte les périphériques Bluetooth classiques (BR/EDR) et basse consommation (LE) par un adaptateur USB (classe E0h/01h/01h) ou la partie Bluetooth d'une carte PCIe combinée Wi-Fi + Bluetooth (USB interne) : commandes HCI par la couche USB de GAMEPAD.DLL (Inquiry avec RSSI et EIR, Remote_Name_Request, balayage LE), liste (nom, adresse, type, genre, signal), détails (classe décodée, apparence, fabricant, données EIR), graphique de la force du signal sur 60 s ou 5 min, page Adaptateur et journal HCI, enregistrement de la liste dans C:\BLUETOOT.TXT, mode démonstration (données simulées, indiqué dans le titre), <code>/TEST</code> sur COM1.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/WEBSRV.PAS</b></td>
 			<td>Serveur Web (dossier Outils réseau du bureau) : un seul fichier source pour le serveur (<code>WEBSRV /SERVICE</code> : HTTP/1.1, HTTPS en TLS 1.3, hôtes virtuels, pages <b>.psp</b> (Pascal Server Pages), <b>.asp</b> (VBScript) et <b>.php</b> (PHP) compilées et exécutées dans le serveur) et sa console de Presentation Manager dans le style d'IIS (arbre des sites et des fonctionnalités, panneau qui suit l'arbre, volet Actions, menus déroulants) ; démarrage avec OS/2 par une ligne <code>RUN=</code> de CONFIG.SYS, désactivé par défaut.</td>
 		</tr>
@@ -773,6 +789,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>DLL/GAMENET.PAS</b></td>
 			<td>GAMENET.DLL : API cliente du Serveur de jeux pour les jeux (boîte « Jouer en ligne », connexion par mot de passe, clef ou en invité, salons, envoi et réception des paquets de jeu sans jamais bloquer la minuterie du jeu, résultats, classement, envoi des statistiques de GAMERS.DLL). Facultative : sans elle, les jeux se jouent seuls comme avant.</td>
+		</tr>
+		<tr>
+			<td><b>DLL/W32GUI.PAS</b></td>
+			<td>W32GUI.DLL (nouveau) : les fonctions graphiques de Win32 (RegisterClassA, CreateWindowExA, GetDC, MoveToEx, LineTo, Rectangle, Ellipse, Arc, Pie, FloodFill, TextOutA, PeekMessageA...) dont a besoin le runtime d'OS2PC pour les unités <b>Graph</b>, <b>Graph3</b>, <b>MSGraph</b> et WinGraph : une fenêtre de Presentation Manager de 640 x 480 en 16 couleurs, dessinée dans une image en mémoire recopiée par GpiDrawBits, avec son clavier pour ReadKey. Voir <a href="Bibliothèques-du-système#bibliothèque-w32guidll">Bibliothèques du système</a>.</td>
 		</tr>
 		<tr>
 			<td><b>DLL/DBCSJPN.PAS</b></td>

@@ -123,7 +123,8 @@
 #     IMAGE/EXEMPLES (BONJOUR.PAS, HELLO.PAS, PAYSAGE.BMP pour Paint,
 #     MONSTER.GAT et LETTRE.PDF pour WorDium, BUDGET.XLC pour Excelsior,
 #     REVE.TXT pour Onirologie)
-#     sont copies sur le CD-ROM ;
+#     sont copies sur le CD-ROM ; les 55 exemples de Pascal Developer
+#     (IMAGE/PASCAL/*.PAS) vont dans C:\PASCAL (voir Exemples PASCAL) ;
 #  4. compile les bibliotheques DLL/DOSCALLS.PAS (DOSCALLS.DLL),
 #     DLL/FKA.PAS (FKA.DLL), DLL/NTFS.PAS (NTFS.IFS, NTFS en lecture, ecriture
 #     et formatage, porte de Pasdows 95), DLL/HPFS.PAS (HPFS.IFS, systeme de
@@ -396,8 +397,18 @@ echo "== Manettes de jeu USB : GAMEPAD.DLL"
 # de la classe video (UVC 1.0/1.1/1.5 : Anker PowerConf C200, Logitech...), formats MJPEG,
 # YUY2 et NV12, commandes de l'image (luminosite, contraste...). Servi a WEBCAM.EXE (Camera,
 # dossier Multimedia) et au Gestionnaire de peripheriques (DEVMGR.EXE, categorie Cameras)
+# GAMEPAD.DLL lit aussi un point d'interruption generique (UsbIntOpen, UsbIntRead,
+# UsbIntClose : file de 4 Ko) et reconnait les adaptateurs Bluetooth (classe
+# E0h/01h/01h) : les evenements HCI de BLUETOOT.EXE (Bluetooth, Outils reseau)
 echo "== Cameras USB (UVC) : CAMERA.DLL"
 "$W/os2pc" -Q "$ROOT/DLL/CAMERA.PAS" "$W/cd/CAMERA.DLL" > "$W/CAMERA.log" 2>&1 || { cat "$W/CAMERA.log"; exit 1; }
+# W32GUI.DLL (DLL/W32GUI.PAS) : fenetre et dessin Win32 (RegisterClassA, CreateWindowExA,
+# GetMessageA, LineTo, Ellipse, FloodFill, TextOutA...) pour les programmes OS2PC qui
+# utilisent les unites Graph, Graph3 ou MSGraph (OS2PC les lie a W32GUI.DLL au lieu de
+# DOSCALLS.DLL) : un fil de Presentation Manager par programme possede la fenetre
+# (640 x 480), le dessin se fait dans une image en memoire recopiee par GpiDrawBits
+echo "== Unite Graph d'OS2PC : W32GUI.DLL"
+"$W/os2pc" -Q "$ROOT/DLL/W32GUI.PAS" "$W/cd/W32GUI.DLL" > "$W/W32GUI.log" 2>&1 || { cat "$W/W32GUI.log"; exit 1; }
 # GAMERS.DLL (DLL/GAMERS.PAS) : statistiques du joueur courant (joueurs, parties, meilleurs
 # pointages, temps de jeu, trophees d'or, d'argent et de bronze par jeu), fichier C:\GAMERS.DAT
 # (SET GAMERS=...), export/import en texte. Chargee par DosLoadModule par les jeux (Globule
@@ -471,6 +482,15 @@ echo "== Client Torrent (OS2PC : APPS/TORRENT.PAS, BitTorrent, magnet, trackers)
 # enregistre. Plus de 300000 octets : compresse par MKZEXE (OS2Z)
 echo "== Client SourceForge (OS2PC : APPS/SFCLIENT.PAS, projets Subversion de SourceForge)"
 "$W/os2pc" -Q "$ROOT/APPS/SFCLIENT.PAS" "$W/cd/SFCLIENT.EXE"
+# Bluetooth (dossier Outils reseau) : un seul source, APPS/BLUETOOT.PAS ; detecte
+# les peripheriques Bluetooth (classiques BR/EDR et basse consommation LE) par un
+# adaptateur USB (classe E0h/01h/01h, aussi la partie Bluetooth des cartes PCIe
+# combinees Wi-Fi + Bluetooth, branchee en USB interne) ; commandes HCI par la
+# couche USB generique de GAMEPAD.DLL (UsbCtl, UsbIntOpen/UsbIntRead) : Inquiry
+# avec RSSI et EIR, Remote Name Request, balayage LE ; liste, details, graphique
+# de la force du signal, mode demonstration (donnees simulees, ainsi nomme)
+echo "== Bluetooth (OS2PC : APPS/BLUETOOT.PAS, peripheriques Bluetooth par USB)"
+"$W/os2pc" -Q "$ROOT/APPS/BLUETOOT.PAS" "$W/cd/BLUETOOT.EXE"
 # Serveur Web (dossier Outils reseau) : un seul source, APPS/WEBSRV.PAS, pour
 # le serveur (WEBSRV /SERVICE : HTTP/1.1, HTTPS TLS 1.3, hotes virtuels,
 # moteurs PSP, ASP et PHP integres) et sa console de Presentation Manager dans le
@@ -884,6 +904,14 @@ Exemples F77 "$ROOT"/IMAGE/F77/*.F
 echo "== Cobol Developer (OS2PC : APPS/COBOLDEV.PAS, EDI de COBOLC.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/COBOLDEV.PAS" "$W/cd/COBOLDEV.EXE" > "$W/COBOLDEV.log" 2>&1 || { cat "$W/COBOLDEV.log"; exit 1; }
 Exemples COBOL "$ROOT"/IMAGE/COBOL/*
+# Dossier Developer Kit : exemples de Pascal Developer (PASDEV.PAS de la racine,
+# EDI d'OS2PC) : 55 programmes Pascal commentes (IMAGE/PASCAL, 01BONJOU.PAS a
+# 55CALCUL.PAS : bases du langage, algorithmes, fichiers, unites Dos, Crt,
+# Strings, Graph et SANE, API d'OS/2 et Presentation Manager) dans C:\PASCAL ;
+# Fichier -> Exemples (ou Aide -> Exemples de programmes) les liste avec leur
+# description (premiere ligne du commentaire d'en-tete). Chacun se compile par
+# OS2PC et s'execute dans OS2-Zero.
+Exemples PASCAL "$ROOT"/IMAGE/PASCAL/*.PAS
 # Dossier Developer Kit : CPPC (CPPC.PAS de la racine, compile par la boucle
 # des *.PAS), compilateur C++ d'apres les compilateurs C++ du depot DEV-COOLS,
 # avec la bibliotheque de base du C++ integree ; il ecrit lui-meme des
@@ -924,6 +952,16 @@ Exemples VITRINE "$ROOT"/IMAGE/VITRINE/*
 echo "== Vitrine Studio Code (OS2PC : APPS/CODE.PAS, editeur de code, CODE .)"
 "$W/os2pc" -Q "$ROOT/APPS/CODE.PAS" "$W/cd/CODE.EXE" > "$W/CODE.log" 2>&1 || { cat "$W/CODE.log"; exit 1; }
 Exemples VSCODE "$ROOT"/IMAGE/VSCODE/*
+# Dossier Developer Kit : ZeroCode (APPS/ZEROCODE.PAS), agent de programmation
+# dans l'esprit d'OpenCode : conversations (sessions dans C:\ZEROCODE\SESSIONS),
+# outils read/list/glob/grep/write/edit/cmd/compile, modeles d'Anthropic,
+# d'OpenAI, de Google, d'un serveur compatible OpenAI (Ollama, llama.cpp...)
+# ou modele GGUF local ; ligne de commande (/P, /JSON) et protocole JSON
+# (/STDIO, /SERVEUR : tube \PIPE\ZEROCODE) pour d'autres programmes.
+# Exemples IMAGE/ZEROCODE dans C:\ZEROCODE (dossier de travail par defaut)
+echo "== ZeroCode (OS2PC : APPS/ZEROCODE.PAS, agent de programmation)"
+"$W/os2pc" -Q "$ROOT/APPS/ZEROCODE.PAS" "$W/cd/ZEROCODE.EXE" > "$W/ZEROCODE.log" 2>&1 || { cat "$W/ZEROCODE.log"; exit 1; }
+Exemples ZEROCODE "$ROOT"/IMAGE/ZEROCODE/*
 # Dossier Developer Kit : Logo (APPS/LOGO.PAS), langage Logo a tortue porte
 # de LOGO.PAS du depot DEV-COOLS pour PM : menus d'OS/2, zone de dessin de
 # la tortue, editeur du programme, ligne de commande, primitives francaises
@@ -1051,6 +1089,18 @@ Exemples ATARIST "$ROOT"/IMAGE/ATARIST/*.*
 echo "== Amiga (OS2PC : APPS/AMIGA.PAS)"
 "$W/os2pc" -Q "$ROOT/APPS/AMIGA.PAS" "$W/cd/AMIGA.EXE" > "$W/AMIGA.log" 2>&1 || { cat "$W/AMIGA.log"; exit 1; }
 Exemples AMIGA "$ROOT"/IMAGE/AMIGA/*.*
+# OS-9 Level I en fenetre et OS-9 Level I plein ecran (dossier Systeme
+# OS2-Zero) : un seul source, APPS/OS9.PAS, terminal OS-9 Level I du Color
+# Computer d'apres le terminal OS-9 de DEVENV.PAS (depot DEV-COOLS) ;
+# processeur 68B09E (6809), noyau OS-9 (appels SWI2), shell et disques RBF
+# recrits en Pascal ; les programmes 6809 d'exemple et leurs sources sont
+# dans le source et vont sur le disque /D0 (C:\OS9\D0.OS9) cree au premier
+# lancement ; "OS9 image.OS9" monte une disquette OS-9 en /D1
+# Le meme OS9.EXE donne aussi OS-9 Level II en fenetre et plein ecran
+# (option /L2 : ecran 80 colonnes du CoCo 3, control -e et gshell lances
+# d'office, Multi-Vue recrit en Pascal ; disque C:\OS9\D0L2.OS9)
+echo "== OS-9 Level I (OS2PC : APPS/OS9.PAS)"
+"$W/os2pc" -Q "$ROOT/APPS/OS9.PAS" "$W/cd/OS9.EXE" > "$W/OS9.log" 2>&1 || { cat "$W/OS9.log"; exit 1; }
 # Carnet d'adresses (dossier Productivite) : portage de WAB.PAS du depot
 # Pasdows95 pour Presentation Manager (liste des contacts, fiche a onglets,
 # recherche, importation/exportation CSV et vCard, impression) ; les contacts
@@ -1078,7 +1128,7 @@ echo "== Programmes compresses (MKZEXE, .EXE de plus de 300000 octets, sauf SQLC
 
 echo "== CD-ROM amorcable"
 "$W/makeiso" "$ROOT/IMAGE/OS2CD.ISO" /BOOT:"$W/cd/OS2BOOT" /LABEL:OS2_0 "$W/cd/*"
-for F in OS2BOOT OS2LDR OS2KRNL CMD.EXE PMSHELL.EXE LAUNCHPD.EXE DOSCALLS.DLL FKA.DLL HPFS.IFS NTFS.IFS FAT32.IFS SMB.IFS VBOXSF.IFS OPENGL.DLL VIOCALLS.DLL MOUCALLS.DLL NLS.DLL KBDCALLS.DLL MONCALLS.DLL MSG.DLL NAMPIPES.DLL SESMGR.DLL QUECALLS.DLL SPOOLCP.DLL RMINFO.DLL OS2SM.DLL HELPMGR.DLL LIBUNI.DLL PMDRAG.DLL PMWIN.DLL PMGPI.DLL PMMERGE.DLL PMPIC.DLL PMSHAPI.DLL PMSPL.DLL PMVIOP.DLL API16.DLL PMWP.DLL PMCTLS.DLL MDM.DLL SBAUDIO.DLL ICHAUDIO.DLL ESAUDIO.DLL VBOXGST.DLL VMWTOOLS.DLL TCPIP32.DLL TLS32.DLL E1000.DLL PCNET.DLL ENA.DLL XENNET.DLL GAMEPAD.DLL CAMERA.DLL GAMERS.DLL GAMENET.DLL DBCSJPN.DLL DBCSCHS.DLL DBCSKOR.DLL ISCII.DLL; do cp "$W/cd/$F" "$ROOT/IMAGE/SYSTEM/$F"; done
+for F in OS2BOOT OS2LDR OS2KRNL CMD.EXE PMSHELL.EXE LAUNCHPD.EXE DOSCALLS.DLL FKA.DLL HPFS.IFS NTFS.IFS FAT32.IFS SMB.IFS VBOXSF.IFS OPENGL.DLL VIOCALLS.DLL MOUCALLS.DLL NLS.DLL KBDCALLS.DLL MONCALLS.DLL MSG.DLL NAMPIPES.DLL SESMGR.DLL QUECALLS.DLL SPOOLCP.DLL RMINFO.DLL OS2SM.DLL HELPMGR.DLL LIBUNI.DLL PMDRAG.DLL PMWIN.DLL PMGPI.DLL PMMERGE.DLL PMPIC.DLL PMSHAPI.DLL PMSPL.DLL PMVIOP.DLL API16.DLL PMWP.DLL PMCTLS.DLL MDM.DLL SBAUDIO.DLL ICHAUDIO.DLL ESAUDIO.DLL VBOXGST.DLL VMWTOOLS.DLL TCPIP32.DLL TLS32.DLL E1000.DLL PCNET.DLL ENA.DLL XENNET.DLL GAMEPAD.DLL CAMERA.DLL W32GUI.DLL GAMERS.DLL GAMENET.DLL DBCSJPN.DLL DBCSCHS.DLL DBCSKOR.DLL ISCII.DLL; do cp "$W/cd/$F" "$ROOT/IMAGE/SYSTEM/$F"; done
 echo "== CD-ROM d'installation"
 rm -rf "$W/cdinst"; mkdir -p "$W/cdinst"
 # -r : avec les repertoires des exemples (OPENVSP, SOUFFLE...)

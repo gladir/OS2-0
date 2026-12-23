@@ -489,6 +489,10 @@ B0CF5B	Zero PowerSheller-ikkuna
 218498	Amiga koko näytössä
 4C3B6C	Atari ST-ikkuna
 86A3D4	Amiga-ikkuna
+F496B4	OS-9 Level I-ikkuna
+1FC249	OS-9 Level I koko näytössä
+BD514E	OS-9 Level II-ikkuna
+BB908C	OS-9 Level II koko näytössä
 38EA10	PC-emulaattori
 6F0855	Televisio
 259069	SourceForge-asiakas
@@ -505,6 +509,29 @@ D6B80E	Venytetty
 E78579	Sovitettu
 FA59DD	Kuvaa ei voi lukea
 44D58D	Väri...
+38A15B	Näppäimistö
+C430B7	Asettelu
+E56CA4	Näppäimistön asettelu:
+0BD4B4	Nykyinen asettelu:
+72D5A6	Merkistö:
+CAEA1A	Sininen: Alt Gr
+4AB8FF	Punainen: kuollut näppäin
+C704F7	Vaihdettu heti, tallennettu CONFIG.SYS:iin.
+52903D	Vain tähän istuntoon (CONFIG.SYS ei tallennettu).
+7DA8AC	Ohje - Näppäimistö
+C13E1D	Asettelu: listasta valittu asettelu annetaan heti ytimelle (kaikki istunnot) ja tallennetaan CONFIG.SYS:iin (DEVINFO=KBD). Kuva: Vaihto ylhäällä, normaali alhaalla, Alt Gr sininen, kuollut näppäin punainen.
+C89CDA	Toistoviive
+F98784	Toistonopeus
+6F363B	Lyhyt
+A50656	Pitkä
+A4F60B	Kanadanranska
+9F1888	Tsekki
+4BA67E	Unkari
+A2F804	Puola
+A02012	Sveitsinranska
+DEFF5F	Sveitsinsaksa
+6F69AE	Slovenia
+093A1A	Jugoslavia
 [LAUNCHPAD]
 247EAE	Päivitä
 FFE849	Lisää LaunchPadiin

@@ -484,6 +484,10 @@ B0CF5B	Tetingkap Zero PowerSheller
 218498	Amiga skrin penuh
 4C3B6C	Tetingkap Atari ST
 86A3D4	Tetingkap Amiga
+F496B4	Tetingkap OS-9 Level I
+1FC249	OS-9 Level I skrin penuh
+BD514E	Tetingkap OS-9 Level II
+BB908C	OS-9 Level II skrin penuh
 38EA10	Emulator PC
 6F0855	Televisyen
 259069	Klien SourceForge
@@ -500,6 +504,29 @@ D6B80E	Diregangkan
 E78579	Dimuatkan
 FA59DD	Imej tidak boleh dibaca
 44D58D	Warna...
+38A15B	Papan kekunci
+C430B7	Susun atur
+E56CA4	Susun atur papan kekunci:
+0BD4B4	Susun atur semasa:
+72D5A6	Halaman kod:
+CAEA1A	Biru: dengan Alt Gr
+4AB8FF	Merah: kekunci mati
+C704F7	Ditukar serta-merta, disimpan dalam CONFIG.SYS.
+52903D	Untuk sesi ini sahaja (CONFIG.SYS tidak disimpan).
+7DA8AC	Bantuan - Papan kekunci
+C13E1D	Susun atur: dipilih dalam senarai, terus diberi kepada inti (semua sesi) dan disimpan dalam CONFIG.SYS (DEVINFO=KBD). Lukisan: Shift di atas, biasa di bawah, Alt Gr biru, kekunci mati merah.
+C89CDA	Lengah ulangan
+F98784	Kadar ulangan
+6F363B	Pendek
+A50656	Panjang
+A4F60B	Perancis Kanada
+9F1888	Czechia
+4BA67E	Hungary
+A2F804	Poland
+A02012	Perancis Switzerland
+DEFF5F	Jerman Switzerland
+6F69AE	Slovenia
+093A1A	Yugoslavia
 [LAUNCHPAD]
 247EAE	Segar semula
 FFE849	Tambahkan ke LaunchPad

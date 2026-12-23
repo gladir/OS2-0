@@ -8807,6 +8807,9 @@ Begin
           (U = 'TORRENT.EXE') Or
           { Client SourceForge (APPS/SFCLIENT.PAS) : projets Subversion de SourceForge }
           (U = 'SFCLIENT.EXE') Or
+          { Bluetooth (APPS/BLUETOOT.PAS) : peripheriques Bluetooth par un
+            adaptateur USB ou une carte PCIe combinee (HCI par GAMEPAD.DLL) }
+          (U = 'BLUETOOT.EXE') Or
           { Messagerie Telegram (MTProto 2.0) et Configuration TCP/IP }
           (U = 'TELEGRAM.EXE') Or (U = 'TCPCFG.EXE') Or
           { Serveur de jeux (GNP/1) et GAMENET.DLL, son client pour les jeux en ligne }
@@ -8826,6 +8829,8 @@ Begin
           { dossier Systeme OS2-Zero : Partitionnement des disques (FDISKPM) ;
             Developer Kit : Test de charge (PMETER de DEV-COOLS) }
           (U = 'FDISKPM.EXE') Or (U = 'PMETER.EXE') Or
+          { Developer Kit : Pascal Developer et OS2PC (base) ; ses 55 exemples
+            sont dans le sous-repertoire PASCAL du CD, toujours copie (C:\PASCAL) }
           (U = 'PASDEV.EXE') Or (U = 'OS2PC.EXE') Or (U = 'GETSRC.EXE') Or (U = 'CALC.EXE') Or (U = 'EXPLORER.EXE') Or
           (U = 'PAINT.EXE') Or (U = 'WORDIUM.EXE') Or (U = 'EXCELSIO.EXE') Or
           { dossier Science du bureau, et donnees de l'Anatomie 3D }
@@ -8943,6 +8948,9 @@ Begin
             dans C:\VITRINE) et Vitrine Studio Code (CODE ., exemple dans
             C:\VSCODE) }
           (U = 'DEVENV.EXE') Or (U = 'CODE.EXE') Or
+          { dossier Developer Kit : ZeroCode (agent de programmation, clone
+            d'OpenCode) ; exemples et sessions dans C:\ZEROCODE }
+          (U = 'ZEROCODE.EXE') Or
           { dossier Developer Kit : Logo (langage a tortue de DEV-COOLS) ;
             ses exemples .LGO sont dans C:\LOGO }
           (U = 'LOGO.EXE') Or
@@ -8971,6 +8979,9 @@ Begin
           { dossier Systeme OS2-Zero : Fenetre Amiga et Amiga plein ecran
             (APPS/AMIGA.PAS ; programmes de l'Amiga dans C:\AMIGA) }
           (U = 'AMIGA.EXE') Or
+          { dossier Systeme OS2-Zero : OS-9 Level I en fenetre et plein
+            ecran (APPS/OS9.PAS ; disque /D0 dans C:\OS9) }
+          (U = 'OS9.EXE') Or
           { dossier Systeme OS2-Zero : Grep pour OS2Zero (recherche de texte
             dans les fichiers, ouvert aussi par l'Explorateur) }
           (U = 'ZGREP.EXE') Or

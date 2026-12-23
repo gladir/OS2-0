@@ -47,6 +47,7 @@ Const
   WM_CREATE = $0001; WM_SIZE = $0007; WM_COMMAND = $0020; WM_PAINT = $0023; WM_TIMER = $0024;
   WM_CLOSE = $0029; WM_QUIT = $002A; WM_VSCROLL = $0031;
   WM_MOUSEMOVE = $0070; WM_BUTTON1DOWN = $0071; WM_BUTTON1UP = $0072; WM_BUTTON1DBLCLK = $0073;
+  WM_NCDBL = $1000 + 61; { WM_USER + 61 : double-clic differe }
   WM_BUTTON2DOWN = $0074; WM_CHAR = $007A; WM_SYSCOMMAND = $0021;
   SC_MINIMIZE = $8002; SC_MAXIMIZE = $8003; SC_APPMENU = $8006; SC_RESTORE = $8008; CMDSRC_ACCELERATOR = 3;
   SWP_MAXIMIZE = $0800; SWP_RESTORE = $1000;
@@ -2720,6 +2721,10 @@ Var
   MStkN : Array[0..7] Of LongInt;
   MDep : LongInt;
   Drag, DragY0, DragTop, LastMx, LastMy : LongInt;
+  { double-clic sur un fichier : le lancement attend le relachement du
+    bouton (voir DblLater) }
+  DblPend : Boolean;
+  DblTime : LongInt;
   WorkDir, ExportName : String;
   DgBtns : String;        { boutons personnalises ('|' entre eux) }
   DgBtn : LongInt;        { bouton choisi (0, 1, ...) }
@@ -7024,6 +7029,27 @@ Begin
   If I < NEnt[S] Then ItemAt := I;
 End;
 
+{ Double-clic sur un fichier ou un dossier : l'action (lancer VIEW,
+  un programme...) ne se fait pas pendant le message WM_BUTTON1DBLCLK,
+  bouton encore enfonce, mais au relachement (WM_BUTTON1UP, par un
+  message poste), ou au plus tard 600 ms apres si le relachement n'arrive
+  pas. Lancer un programme de PM pendant que le bouton est tenu gelait
+  tout le systeme dans VirtualBox (souris integree) ; Entree, elle, n'a
+  jamais pose de probleme. }
+Procedure DblLater;
+Begin
+  DblPend := True;
+  DblTime := KTicks;
+End;
+
+Procedure DblFire;
+Begin
+  If Not DblPend Then Exit;
+  DblPend := False;
+  EnterItem;
+  SyncMenu;
+End;
+
 Procedure MouseDown(X, Y : LongInt; Dbl : Boolean);
 Var S, I, K, X1, Y1_, X2, Y2 : LongInt;
 Begin
@@ -7105,7 +7131,7 @@ Begin
       Side := S;
       TreeCur := I;
       TreeFollow;
-      If Dbl Then EnterItem;
+      If Dbl Then DblLater;
       SetTitle;
       InvalPanels;
     End;
@@ -7127,7 +7153,7 @@ Begin
   Begin
     CurI[S] := I;
     UpdPanel(S);
-    If Dbl Then EnterItem;
+    If Dbl Then DblLater;
   End;
   SyncMenu;
 End;
@@ -7170,6 +7196,7 @@ End;
 Procedure Tick;
 Var Dt : Array[0..15] Of Byte; Cl : String;
 Begin
+  If DblPend And (KTicks - DblTime > 600) Then DblFire;
   SetKeyMod(PollMod);
   ExecPoll;
   If OptClock Then
@@ -7233,6 +7260,12 @@ Begin
     WM_BUTTON1UP :
       Begin
         MouseUp(S16(Mp1), CH - 1 - S16(Mp1 Shr 16));
+        If DblPend Then Dummy := WinPostMsg(H, WM_NCDBL, 0, 0);
+        ClientProc := 1;
+      End;
+    WM_NCDBL :
+      Begin
+        DblFire;
         ClientProc := 1;
       End;
     WM_BUTTON2DOWN :

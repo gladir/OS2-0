@@ -34,7 +34,12 @@
   retour, F12 pause, F2 point d'arret, Ctrl+F2 redemarrer, Alt+F2
   terminer, Ctrl+G aller a l'adresse, Ctrl+E origine (EIP), Tab volet
   suivant, Ctrl+O ouvrir. OS2DBG programme [arguments] debogue un
-  programme des le demarrage. L'interface suit la variable LANGUAGE de
+  programme des le demarrage. Options avant le programme (Pascal
+  Developer, menu Executer) : /ARRET:NOM execute le programme jusqu'a
+  l'entree du symbole NOM (procedure de la carte .MAP, Main : debut du
+  corps du programme Pascal) au lieu de s'arreter a son point d'entree ;
+  /RETOUR continue ensuite jusqu'au retour de cette procedure dans
+  l'appelant (comme Alt+F8). L'interface suit la variable LANGUAGE de
   CONFIG.SYS (FR, EN, GR, IT, SP). }
 
 Program Os2Dbg;
@@ -1424,6 +1429,11 @@ Var
   BpOrig : Array[0..BpMax] Of Byte;
   BpN, TmpBp : LongInt;
   BpIn : Boolean;
+  { options /ARRET:NOM et /RETOUR (Pascal Developer) : symbole ou
+    s'arreter apres le point d'entree, puis jusqu'au retour }
+  StartSym : String;
+  StartRet : Boolean;
+  StartA : LongInt;
   { symboles, tries par adresse ; SymC : adresse de code (etiquette) }
   SymA : Array[0..SymMax - 1] Of LongInt;
   SymS : Array[0..SymMax - 1] Of String[39];
@@ -2628,8 +2638,11 @@ Begin
 End;
 
 { le programme s'est arrete (evenement Ev) }
+Procedure Resume(Step : Boolean); Forward;
+Procedure TillReturn; Forward;
+
 Procedure Stopped(Ev : LongInt);
-Var S : String;
+Var S : String; K : LongInt;
 Begin
   RemoveBps;
   Dummy := KDbg(62, Pid, LongInt(@Regs), 0);
@@ -2662,6 +2675,38 @@ Begin
     S := S + '||' + L2('Le programme sera termin'#130' si son ex'#130'cution reprend.',
                       'The program will be terminated if execution resumes.');
     Dummy := MsgBox(S, MB_OK Or MB_ERROR);
+  End
+  Else If (StartSym <> '') And (LastEv = 256) Then
+  Begin
+    { /ARRET:NOM : du point d'entree jusqu'au symbole (point d'arret
+      temporaire, comme F4) }
+    K := SymLookup(StartSym);
+    S := StartSym;
+    StartSym := '';
+    If K < 0 Then
+    Begin
+      StartRet := False;
+      SetStatus(StateName + ' : ' + L2('symbole introuvable : ', 'symbol not found: ') + S +
+                L2(' (carte .MAP absente ? OS2PC -GD)', ' (no .MAP file? OS2PC -GD)'));
+      Exit;
+    End;
+    StartA := SymA[K];
+    If StartA <> Regs[8] Then
+    Begin
+      TmpBp := StartA;
+      Resume(False);
+    End
+    Else If StartRet Then
+    Begin
+      StartRet := False;
+      TillReturn;
+    End;
+  End
+  Else If StartRet And (LastEv = 1) And (Regs[8] = StartA) Then
+  Begin
+    { /RETOUR : arrive a l'entree de la procedure, jusqu'a son retour }
+    StartRet := False;
+    TillReturn;
   End;
 End;
 
@@ -3558,7 +3603,7 @@ Begin
 End;
 
 Var
-  Fl, Sw, Sh, W, H, I : LongInt;
+  Fl, Sw, Sh, W, H, I, J : LongInt;
   Arg : String;
 
 BEGIN
@@ -3588,13 +3633,24 @@ BEGIN
   UpdateButtons;
   Dummy := WinStartTimer(Hab, Client, 1, 100);
   Arg := '';
-  If ParamCount >= 1 Then
+  StartSym := ''; StartRet := False; StartA := -1;
+  { options /ARRET:NOM et /RETOUR avant le programme }
+  J := 1;
+  While (J <= ParamCount) And (Copy(ParamStr(J), 1, 1) = '/') Do
   Begin
-    Arg := ParamStr(1);
+    Arg := UpStr(ParamStr(J));
+    If Copy(Arg, 1, 7) = '/ARRET:' Then StartSym := Copy(ParamStr(J), 8, 60)
+    Else If Arg = '/RETOUR' Then StartRet := True;
+    Inc(J);
+  End;
+  Arg := '';
+  If ParamCount >= J Then
+  Begin
+    Arg := ParamStr(J);
     If (Arg <> '') And (Arg[1] = '"') Then Arg := Copy(Arg, 2, Length(Arg) - 2);
     If (Pos(':', Arg) = 0) And (Arg <> '') And (Arg[1] <> '\') Then Arg := CurDir + Arg;
     If (Pos('.', BaseName(Arg)) = 0) Then Arg := Arg + '.EXE';
-    For I := 2 To ParamCount Do
+    For I := J + 1 To ParamCount Do
     Begin
       If ExeArgs <> '' Then ExeArgs := ExeArgs + ' ';
       ExeArgs := ExeArgs + ParamStr(I);

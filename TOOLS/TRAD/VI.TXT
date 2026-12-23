@@ -306,7 +306,7 @@ CA757B	Menu ngữ cảnh:
 E99CC5	Đơn vị đo
 E27865	Hệ mét
 3EA31E	Con rết
-74FE9D	Thời tiết
+74FE9D	Định thời
 0057D4	Mẫu
 D58D52	Tháng, ngày, năm (MM/DD/YYYY)
 61B09D	Sở thú của tôi
@@ -487,6 +487,10 @@ B0CF5B	Cửa sổ Zero PowerSheller
 218498	Amiga toàn màn hình
 4C3B6C	Cửa sổ Atari ST
 86A3D4	Cửa sổ Amiga
+F496B4	Cửa sổ OS-9 Level I
+1FC249	OS-9 Level I toàn màn hình
+BD514E	Cửa sổ OS-9 Level II
+BB908C	OS-9 Level II toàn màn hình
 38EA10	Trình giả lập PC
 6F0855	Ti vi
 259069	Trình khách SourceForge
@@ -503,6 +507,29 @@ D6B80E	Kéo giãn
 E78579	Vừa khít
 FA59DD	Không đọc được ảnh
 44D58D	Màu...
+38A15B	Bàn phím
+C430B7	Bố cục
+E56CA4	Bố cục bàn phím:
+0BD4B4	Bố cục hiện tại:
+72D5A6	Bảng mã:
+CAEA1A	Xanh: với Alt Gr
+4AB8FF	Đỏ: phím chết
+C704F7	Đã đổi ngay, lưu trong CONFIG.SYS.
+52903D	Chỉ cho phiên này (không lưu CONFIG.SYS).
+7DA8AC	Trợ giúp - Bàn phím
+C13E1D	Bố cục: chọn trong danh sách sẽ được giao ngay cho nhân (mọi phiên) và lưu trong CONFIG.SYS (DEVINFO=KBD). Hình: Shift ở trên, thường ở dưới, Alt Gr màu xanh, phím chết màu đỏ.
+C89CDA	Độ trễ lặp lại
+F98784	Tốc độ lặp lại
+6F363B	Ngắn
+A50656	Dài
+A4F60B	Pháp Canada
+9F1888	Séc
+4BA67E	Hungary
+A2F804	Ba Lan
+A02012	Pháp Thụy Sĩ
+DEFF5F	Đức Thụy Sĩ
+6F69AE	Slovenia
+093A1A	Nam Tư
 [LAUNCHPAD]
 247EAE	Làm tươi
 FFE849	Thêm vào LaunchPad

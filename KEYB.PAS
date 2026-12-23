@@ -39,7 +39,12 @@
   KEYB US remet le clavier americain du noyau.
 
   La disposition dure jusqu'au redemarrage ; pour la garder, mettre
-  KEYB xx dans STARTUP.CMD. }
+  KEYB xx dans STARTUP.CMD.
+
+  Nouveau : l'objet Clavier du dossier Configuration du systeme
+  (PMSHELL) choisit aussi la disposition (memes tables) et l'ecrit dans
+  CONFIG.SYS (DEVINFO=KBD,xx,C:\KEYBOARD.DCP, ligne qu'ecrit aussi
+  l'installation) ; le bureau la recharge a chaque demarrage. }
 
 Program Keyb;
 

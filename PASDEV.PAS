@@ -20,14 +20,18 @@ Program PASDEV;
   fichier : ses messages s'affichent dans la fenetre Messages (double
   clic ou Entree : la ligne en cause).
 
-  Menus : Fichier (Nouveau, Ouvrir, Enregistrer, Enregistrer sous,
-  Enregistrer tout, Fermer, Quitter), Edition (Couper, Copier, Coller,
+  Menus : Fichier (Nouveau, Ouvrir, Exemples, Enregistrer, Enregistrer
+  sous, Enregistrer tout, Fermer, Quitter), Edition (Couper, Copier, Coller,
   Effacer, Tout selectionner), Recherche (Rechercher, Occurrence suivante,
   Aller a la ligne, Ouvrir le fichier au curseur), Executer (Executer,
-  Parametres), Compiler (Compiler, Information, Destination : OS/2
+  Pas a pas, Tracer, Aller au curseur, Jusqu'au retour, Repertoire
+  d'execution, Parametres, Reinitialiser le programme), Compiler
+  (Compiler, Make, Construire, Fichier principal, Effacer le fichier
+  principal, Information, Messages du compilateur, Destination : OS/2
   Presentation Manager par defaut, ou OS/2 Console), Fenetre (Mosaique,
   Cascade, Suivante, Messages, Fermer tout, liste des fenetres), Aide
-  (Index, Sommaire, Aide sur le mot, Mots reserves, Touches, A propos).
+  (Index, Sommaire, Aide sur le mot, Mots reserves, Exemples de
+  programmes, Touches, A propos).
   Barre d'etat : ligne et colonne du curseur,
   Insertion ou Refrappe, fichier modifie, destination de la compilation.
   Menu contextuel de l'editeur (bouton 2 de la souris ou Maj+F10) :
@@ -53,14 +57,49 @@ Program PASDEV;
   agrandir), case de fermeture, case d'agrandissement, barres de
   defilement et coin de redimensionnement.
 
+  Executer et Compiler suivent l'EDI de Free Pascal : Make (F9) compile
+  le fichier principal (sinon le source actif) s'il a change depuis la
+  derniere compilation, Construire toujours, Compiler (Alt+F9) le source
+  actif ; Executer (Ctrl+F9) compile d'abord si besoin, puis lance le
+  programme dans le repertoire d'execution choisi ; Reinitialiser le
+  programme (Ctrl+F2) arrete le programme lance (et ses descendants :
+  KrnTaskCtl 11 donne le parent d'un processus). OS2PC n'ecrit pas
+  d'informations de ligne : Tracer (F7) et Pas a pas (F8) compilent avec
+  la carte .MAP (-GD) et ouvrent le programme dans OS2-Zero Debugger
+  (OS2DBG.EXE) arrete au debut du corps du programme (Main), ou le pas a
+  pas se fait par instruction ; Aller au curseur (F4) l'execute jusqu'a
+  l'entree de la procedure ou de la fonction du curseur (OS2DBG
+  /ARRET:NOM), Jusqu'au retour (Alt+F4) jusqu'a son retour dans
+  l'appelant (/RETOUR). Alt+F4 et Alt+F9, accelerateurs du systeme de PM
+  (Fermer, Reduire), sont pris par le cadre quand ils viennent du clavier.
+
   Touches (Borland et CUA) : F2 enregistrer, F3 ouvrir, Alt+F3 fermer,
-  F6 fenetre suivante, F9 compiler, Ctrl+F9 executer, Alt+X
-  quitter, F1 touches, Ctrl+F1 aide sur le mot sous le curseur, Ins insertion/refrappe, Maj+fleches selection, Ctrl+Ins ou
+  F6 fenetre suivante, Alt+F9 compiler, F9 Make, F12 messages du
+  compilateur, Ctrl+F9 executer, Ctrl+F2 reinitialiser le programme, F7
+  tracer, F8 pas a pas, F4 aller au curseur, Alt+F4 jusqu'au retour,
+  Alt+X quitter, F1 touches, Ctrl+F1 aide sur le mot sous le curseur, Ins insertion/refrappe, Maj+fleches selection, Ctrl+Ins ou
   Ctrl+C copier, Maj+Suppr ou Ctrl+X couper, Maj+Ins ou Ctrl+V coller,
   Ctrl+Suppr effacer, Ctrl+A tout selectionner, Ctrl+Y supprimer la
   ligne, Ctrl+F rechercher, Ctrl+L occurrence suivante, Ctrl+G aller a
   la ligne, Ctrl+Entree ouvrir le fichier au curseur, Ctrl+fleches mot
   par mot, Ctrl+Origine/Fin debut/fin du fichier.
+
+  Exemples : 55 programmes Pascal (IMAGE/PASCAL du depot), copies sur le
+  CD-ROM et sur le disque dur dans C:\PASCAL, pour se familiariser avec
+  OS2PC : du premier WriteLn aux pointeurs, fichiers, tris, unites Dos,
+  Crt, Strings, SANE et Graph, et programmes Presentation Manager et
+  DOSCALLS. Fichier, Exemples (ou Aide, Exemples de programmes) les
+  liste, tries par nom, avec la premiere ligne du commentaire de tete de
+  chacun (SampleDesc) ; Entree, double clic ou Ouvrir ouvre l'exemple.
+  Lance sans fichier, Pascal Developer se place dans C:\PASCAL (sinon
+  D:\PASCAL, ou PASCAL a cote de PASDEV.EXE) : la boite Ouvrir y part,
+  et elle y revient tant qu'aucun fichier nomme n'est ouvert ; ailleurs,
+  sa liste commence par <Exemples : C:\PASCAL\>. Un document sans nom,
+  vide et non modifie (NONAME1.PAS) cede la place au fichier ouvert.
+  Le programme compile d'un exemple s'ecrit a cote du source (essais :
+  C:\PASCAL\07BOUCLE.EXE) ; si ce repertoire refuse l'ecriture, lui et
+  PASDEV.ERR vont dans le repertoire de travail inscriptible (D:, sinon
+  C:), comme CompileFile le fait pour tout source en lecture seule.
 
   Parametres : fichiers sources a ouvrir. }
 
@@ -104,10 +143,18 @@ Const
   { --- commandes --- }
   CM_NEW = 101; CM_OPEN = 102; CM_SAVE = 103; CM_SAVEAS = 104; CM_SAVEALL = 105;
   CM_CLOSE = 106; CM_EXIT = 107;
+  CM_SAMPLES = 108;                    { Fichier (et Aide), Exemples : C:\PASCAL }
   CM_CUT = 201; CM_COPY = 202; CM_PASTE = 203; CM_CLEAR = 204; CM_SELALL = 205;
   CM_FIND = 301; CM_FINDNEXT = 302; CM_GOTO = 303; CM_OPENCUR = 304;
   CM_RUN = 401; CM_PARAMS = 402;
+  { menu Executer (comme l'EDI de Free Pascal) : pas a pas, tracer, aller
+    au curseur, jusqu'au retour (OS2-Zero Debugger), repertoire
+    d'execution, reinitialiser le programme }
+  CM_STEP = 403; CM_TRACE = 404; CM_GOCURSOR = 405; CM_UNTILRET = 406;
+  CM_RUNDIR = 407; CM_RESET = 408;
   CM_COMPILE = 501; CM_INFO = 502; CM_TGTPM = 503; CM_TGTCON = 504;
+  { menu Compiler : Make, Construire, fichier principal, messages }
+  CM_MAKE = 505; CM_BUILD = 506; CM_PRIMARY = 507; CM_CLRPRIMARY = 508; CM_COMPMSG = 509;
   CM_TILE = 601; CM_CASCADE = 602; CM_NEXT = 603; CM_MESSAGES = 604; CM_CLOSEALL = 605;
   CM_WIN0 = 650;                       { 650..665 : fenetres (menu Fenetre) }
   CM_KEYS = 701; CM_ABOUT = 702;
@@ -115,6 +162,13 @@ Const
   ID_DOK = 1; ID_DCANCEL = 2; ID_DEF = 20; ID_DLIST = 21;
   { dialogues }
   DM_SAVEAS = 1; DM_FIND = 2; DM_GOTO = 3; DM_PARAMS = 4; DM_OPEN = 5;
+  DM_PRIMARY = 6; DM_RUNDIR = 7; DM_SAMPLES = 8;
+  { cadre : accelerateurs du systeme (Alt+F4 fermer, Alt+F9 reduire) }
+  WM_SYSCOMMAND = $0021; SC_MINIMIZE = $8002; SC_CLOSE = $8004; CMDSRC_ACCELERATOR = 3;
+  { programme lance par l'EDI (Reinitialiser le programme) }
+  RK_NONE = 0; RK_PM = 1; RK_CONSOLE = 2; RK_DEBUG = 3;
+  { debogage : depart, pas a pas, jusqu'au curseur, jusqu'au retour }
+  DB_TRACE = 1; DB_STEP = 2; DB_CURSOR = 3; DB_RETURN = 4;
 
   { --- limites et dimensions --- }
   MAXWIN = 16;                         { fenetres (sources et Messages) }
@@ -195,6 +249,8 @@ Var
   { dialogue courant (non modal) }
   DlgFr, DlgCl, DlgEf, DlgLb, DlgMode : LongInt;
   DlgPrompt, DlgDir : String;
+  SmpDir : String;                     { repertoire des exemples (C:\PASCAL\ ; '' : aucun) }
+  SmpSel : LongInt;                    { exemple choisi dans la boite Exemples }
   { boites Information et A propos }
   InfoFr, AboutFr : LongInt;
   CompFr, CompCl, PrgMem, CompLastLine, CompLastPh : LongInt;   { boite de compilation, progression d'OS2PC }
@@ -266,6 +322,9 @@ Function DosSleep(Ms : LongInt) : LongInt; External 'DOSCALLS';
 Function DosAllocSharedMem(PPb, PName, Cb, Flag : LongInt) : LongInt; External 'DOSCALLS';
 Function DosGetNamedSharedMem(PPb, PName, Flag : LongInt) : LongInt; External 'DOSCALLS';
 Function WinStartTimer(Hab, H, Id, Dt : LongInt) : LongInt; External 'PMWIN';
+Function WinSubclassWindow(H, Proc : LongInt) : LongInt; External 'PMWIN';
+Function WinSysClassProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt; External 'PMWIN' Name 'WINSYSCLASSPROC';
+Function KTask(Op, P1, P2, P3 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnTaskCtl';
 Function WinStopTimer(Hab, H, Id : LongInt) : LongInt; External 'PMWIN';
 
 { ==================================================================== }
@@ -1382,7 +1441,7 @@ Begin
 End;
 
 Procedure PaintStatus(Hps : LongInt);
-Var Y, W, X, R : LongInt; S : String;
+Var Y, W, X, R, XT : LongInt; S : String;
 Begin
   Y := WorkH;
   FillR(Hps, 0, Y, CW, CH, CLR_PALEGRAY);
@@ -1391,10 +1450,13 @@ Begin
   R := CW - 4;
   { champs de droite : destination, modifie, insertion, position }
   S := TargetName(Target);
+  { fichier principal (menu Compiler) devant la destination }
+  If PrimaryFile <> '' Then S := NameOf(PrimaryFile) + ' - ' + S;
   X := R - Length(S) * CHW - 8;
   Bevel(Hps, X, Y + 3, R, CH - 2, False);
   TextAt(Hps, X + 4, Y + 4, R, S, CLR_BLACK, CLR_PALEGRAY);
   R := X - 4;
+  XT := X;
   If InsMode Then S := 'Insertion' Else S := 'Refrappe';
   X := R - 9 * CHW - 8;
   Bevel(Hps, X, Y + 3, R, CH - 2, False);
@@ -1411,7 +1473,14 @@ Begin
   TextAt(Hps, X + 4, Y + 4, R, S, CLR_BLACK, CLR_PALEGRAY);
   { message ou rappel des touches }
   If StatusMsg <> '' Then S := StatusMsg
-  Else S := Acc('F2 Enreg.  F3 Ouvrir  F9 Compiler  Ctrl+F9 Ex^ecuter');
+  Else S := Acc('F9 Make  Alt+F9 Compiler  Ctrl+F9 Ex^ecuter  F2 Enreg.');
+  { message trop long (ecran de 640 points) : il recouvre les champs de
+    la position, jusqu'a la prochaine touche }
+  If (StatusMsg <> '') And (Length(S) * CHW + 12 > X - 4) Then
+  Begin
+    X := XT;
+    FillR(Hps, 0, Y + 1, X - 1, CH, CLR_PALEGRAY);
+  End;
   Bevel(Hps, 4, Y + 3, X - 4, CH - 2, False);
   TextAt(Hps, 8, Y + 4, X - 6, S, CLR_BLACK, CLR_PALEGRAY);
 End;
@@ -1531,7 +1600,7 @@ Begin
   W := FreeWin;
   If W < 0 Then
   Begin
-    ShowMsg(Acc('Trop de fen^etres ouvertes : fermez-en une.'), 'Pascal Developer', MB_OK Or MB_WARNING);
+    ShowMsg(Acc('Trop de fen^xtres ouvertes : fermez-en une.'), 'Pascal Developer', MB_OK Or MB_WARNING);
     Exit;
   End;
   FillChar(Wins[W], SizeOf(TWin), 0);
@@ -1578,6 +1647,8 @@ Begin
     End;
 End;
 
+Procedure CloseWinNow(W : LongInt); Forward;
+
 { ouvrir N (deja ouvert : l'activer) ; Quiet : sans message d'erreur }
 Function OpenDoc(N : String; Quiet : Boolean) : LongInt;
 Var W, C, Sz : LongInt;
@@ -1599,6 +1670,16 @@ Begin
     If Not Quiet Then ShowMsg(Acc('Fichier introuvable : ') + N, 'Pascal Developer', MB_OK Or MB_ERROR);
     Exit;
   End;
+  { comme Borland Pascal : un document sans nom, vide et non modifie
+    (NONAME1.PAS du lancement) cede la place au fichier ouvert }
+  For W := 0 To MAXWIN - 1 Do
+    If Wins[W].Used And (Wins[W].Kind = WK_EDIT) And (Wins[W].FileName = '') And
+       Not Wins[W].Modified And (Wins[W].NLines <= 1) Then
+      If LineLen(W, 0) = 0 Then
+      Begin
+        CloseWinNow(W);
+        Break;
+      End;
   W := NewWin(WK_EDIT);
   If W < 0 Then Exit;
   { capacite : environ une ligne par 20 octets du fichier }
@@ -2336,7 +2417,16 @@ Begin
   Else Dummy := WinSetPointer(HWND_DESKTOP, WinQuerySysPointer(HWND_DESKTOP, SPTR_ARROW, 0));
 End;
 
-Var PendCmd : LongInt;                 { commande a reprendre apres Enregistrer sous }
+Var
+  PendCmd : LongInt;                   { commande a reprendre apres Enregistrer sous }
+  CurCmd : LongInt;                    { commande en cours (Command) }
+  PrimaryFile : String;                { fichier principal ('' : le source actif) }
+  RunDir : String;                     { repertoire d'execution ('' : repertoire courant) }
+  RunPid, RunKind : LongInt;           { dernier programme lance (Reinitialiser) }
+  PendDbg : LongInt;                   { debogage a lancer apres la compilation }
+  DbgSym : String;                     { procedure du curseur (F4, Alt+F4) }
+  CompMap : Boolean;                   { compilation demandee avec la carte .MAP (-GD) }
+  LastMap : Boolean;                   { la derniere compilation a ecrit la carte .MAP }
 
 { compilation en cours (OS2PC.EXE lance en asynchrone : l'EDI et le
   bureau restent vivants ; un minuteur attend la fin du compilateur) }
@@ -2362,16 +2452,23 @@ Begin
   CanReplace := IOResult = 0;
 End;
 
-Function Compile : Boolean;
-Var W, R, K, T0 : LongInt; Src, Exe, ErrN, Args, S : String; Res : Array[0..1] Of LongInt;
-  PL : PLong;
+{ source a compiler : Prim (menu Compiler, Make, Construire, Executer)
+  prend le fichier principal s'il y en a un, sinon le source actif ; ''
+  si aucun (un source sans nom est d'abord enregistre : la commande en
+  cours reprend ensuite) }
+Function SourceFor(Prim : Boolean) : String;
+Var W : LongInt;
 Begin
-  Compile := False;
-  If CompBusy Then
+  SourceFor := '';
+  If Prim And (PrimaryFile <> '') Then
   Begin
-    StatusMsg := Acc('Compilation d^ej^a en cours (Annuler dans la bo^ite Compilation pour l''arr^eter)...');
-    InvRect(0, WorkH, CW, CH);
-    If CompFr <> 0 Then Dummy := WinSetActiveWindow(HWND_DESKTOP, CompFr);
+    If Not FileExists(PrimaryFile) Then
+    Begin
+      ShowMsg(Acc('Le fichier principal ') + PrimaryFile + Acc(' est introuvable (menu Compiler, Effacer le fichier principal).'),
+              'Compiler', MB_OK Or MB_WARNING);
+      Exit;
+    End;
+    SourceFor := PrimaryFile;
     Exit;
   End;
   W := SrcWin;
@@ -2382,19 +2479,66 @@ Begin
   End;
   If Wins[W].FileName = '' Then
   Begin
-    PendCmd := CM_COMPILE;
+    PendCmd := CurCmd;
     Activate(W);
     If SaveDoc(W) Then ;
     Exit;
   End;
-  If Wins[W].Modified Then
+  SourceFor := Wins[W].FileName;
+End;
+
+{ date de modification d'un fichier (format compacte du DOS ; 0 : absent) }
+Function FTimeOf(N : String) : LongInt;
+Var F : File; T : LongInt;
+Begin
+  FTimeOf := 0;
+  Assign(F, N);
+  {$I-} Reset(F, 1); {$I+}
+  If IOResult <> 0 Then Exit;
+  T := 0;
+  GetFTime(F, T);
+  Close(F);
+  FTimeOf := T;
+End;
+
+{ le programme de Src est-il a jour (Make, Executer) ? derniere compilation
+  reussie de ce source pour la destination courante, .EXE present et plus
+  recent que le source, source non modifie dans l'editeur ; Map : avec
+  la carte .MAP du debogueur }
+Function UpToDate(Src : String; Map : Boolean) : Boolean;
+Var W : LongInt;
+Begin
+  UpToDate := False;
+  If (Not LastOk) Or (LastSrc <> Src) Or (LastTarget <> Target) Or Not FileExists(LastExe) Then Exit;
+  If Map And Not LastMap Then Exit;
+  W := FindDoc(Src);
+  If (W >= 0) And Wins[W].Modified Then Exit;
+  If FTimeOf(Src) > FTimeOf(LastExe) Then Exit;
+  UpToDate := True;
+End;
+
+Function CompileFile(Src : String) : Boolean;
+Var W, R, K, T0 : LongInt; Exe, ErrN, Args, S : String; Res : Array[0..1] Of LongInt;
+  PL : PLong;
+Begin
+  CompileFile := False;
+  If CompBusy Then
+  Begin
+    StatusMsg := Acc('Compilation d^ej^a en cours (Annuler dans la bo^ite Compilation pour l''arr^xter)...');
+    InvRect(0, WorkH, CW, CH);
+    If CompFr <> 0 Then Dummy := WinSetActiveWindow(HWND_DESKTOP, CompFr);
+    Exit;
+  End;
+  If Src = '' Then Exit;
+  { source ouvert et modifie dans l'editeur : l'enregistrer d'abord }
+  W := FindDoc(Src);
+  If (W >= 0) And Wins[W].Modified Then
     If Not SaveFile(W, Wins[W].FileName) Then Exit;
   If Not FileExists(CompilerPath) Then
   Begin
     ShowMsg(Acc('Le compilateur OS2PC.EXE est introuvable (') + CompilerPath + ').', 'Compiler', MB_OK Or MB_ERROR);
     Exit;
   End;
-  Src := Wins[W].FileName;
   Exe := ChangeExt(Src, '.EXE');
   ErrN := DirOf(Exe) + 'PASDEV.ERR';
   { ancien .EXE qui ne peut pas etre remplace (CD-ROM, lecture seule, en
@@ -2432,11 +2576,14 @@ Begin
   LastSrc := Src; LastExe := Exe; LastTarget := Target;
   LastLines := 0; LastCode := 0; LastData := 0; LastImports := 0; LastSize := 0;
   LastErrs := 0; LastWarns := 0; LastOk := False; LastDone := True;
+  LastMap := CompMap;
   StatusMsg := 'Compilation de ' + NameOf(Src) + ' (' + TargetName(Target) + ')...';
   Redraw;
   Dummy := WinUpdateWindow(Client);
   SetWait(True);
   If Target = 0 Then Args := '-v -w -DOS2PM ' Else Args := '-v -w -DOS2CONSOLE ';
+  { debogage : carte .MAP des procedures (symboles d'OS2-Zero Debugger) }
+  If CompMap Then Args := Args + '-GD ';
   Args := Args + Src + ' ' + Exe;
   SetArgs(CompilerPath, Args);
   { sortie standard du compilateur -> fichier (heritee par l'enfant) }
@@ -2465,7 +2612,14 @@ Begin
   End;
   CompPid := Res[0];
   CompBusy := True;
+  CompileFile := True;
   Dummy := WinStartTimer(Hab, Client, 7, 100);
+End;
+
+{ compiler le source actif (Alt+F9) ou le fichier principal }
+Function Compile : Boolean;
+Begin
+  Compile := CompileFile(SourceFor(False));
 End;
 
 { fin du compilateur (minuteur 7) : rend vrai quand il est termine }
@@ -2507,7 +2661,7 @@ Begin
   MsgAdd('Compilation de ' + Src + ' -> ' + Exe + ' (' + TargetName(LastTarget) + ')', -1);
   If CompCancel Then
   Begin
-    MsgAdd(Acc('Compilation interrompue : le compilateur a ^et^e arr^et^e (bouton Annuler).'), -2);
+    MsgAdd(Acc('Compilation interrompue : le compilateur a ^et^e arr^xt^e (bouton Annuler).'), -2);
     Inc(LastErrs);
     CompCancel := False;
   End;
@@ -2550,8 +2704,9 @@ Begin
   Else
   Begin
     MsgAdd(Acc('Compilation ^echou^ee : ') + IStr(LastErrs) + ' erreur(s).', -2);
-    StatusMsg := Acc('Compilation ^echou^ee : voir la fen^etre Messages');
+    StatusMsg := Acc('Compilation ^echou^ee : voir la fen^xtre Messages');
     PendRun := False;
+    PendDbg := 0;
   End;
   If (Not LastOk) Or (LastWarns > 0) Then
   Begin
@@ -2592,52 +2747,143 @@ End;
 Var ShieldOk : Boolean;
 
 { le source ouvre-t-il des fenetres de PM ? (sinon, meme compile pour
-  OS/2 PM, ses WriteLn n'auraient nulle part ou s'afficher) }
-Function UsesPm(W : LongInt) : Boolean;
-Var I : LongInt; S : String;
+  OS/2 PM, ses WriteLn n'auraient nulle part ou s'afficher) ; le texte
+  de l'editeur s'il est ouvert, sinon le fichier }
+Function UsesPmLine(S : String) : Boolean;
+Begin
+  S := UpStr(S);
+  UsesPmLine := (Pos('WININITIALIZE', S) > 0) Or (Pos('WINCREATESTDWINDOW', S) > 0) Or
+                (Pos('WINCREATEWINDOW', S) > 0) Or (Pos('WINMESSAGEBOX', S) > 0);
+End;
+
+Function UsesPm(Src : String) : Boolean;
+Var W, I : LongInt; F : Text; S : String;
 Begin
   UsesPm := False;
-  For I := 0 To Wins[W].NLines - 1 Do
+  W := FindDoc(Src);
+  If W >= 0 Then
   Begin
-    S := UpStr(GetLine(W, I));
-    If (Pos('WININITIALIZE', S) > 0) Or (Pos('WINCREATESTDWINDOW', S) > 0) Or
-       (Pos('WINCREATEWINDOW', S) > 0) Or (Pos('WINMESSAGEBOX', S) > 0) Then
+    For I := 0 To Wins[W].NLines - 1 Do
+      If UsesPmLine(GetLine(W, I)) Then
+      Begin
+        UsesPm := True;
+        Exit;
+      End;
+    Exit;
+  End;
+  Assign(F, Src);
+  {$I-} Reset(F); {$I+}
+  If IOResult <> 0 Then Exit;
+  While Not EOF(F) Do
+  Begin
+    ReadLn(F, S);
+    If UsesPmLine(S) Then
     Begin
       UsesPm := True;
-      Exit;
+      Break;
     End;
+  End;
+  Close(F);
+End;
+
+{ interpreteur de commandes (sessions de console) }
+Function ComSpec : String;
+Var Cmd : String;
+Begin
+  Cmd := GetEnv('COMSPEC');
+  If (Cmd = '') Or Not FileExists(Cmd) Then Cmd := ExeDir + 'CMD.EXE';
+  If Not FileExists(Cmd) Then Cmd := 'C:\CMD.EXE';
+  ComSpec := Cmd;
+End;
+
+{ repertoire d'execution (menu Executer) : le programme lance herite du
+  repertoire courant de l'EDI (le noyau le copie a la creation du
+  processus) ; l'EDI revient ensuite a son repertoire (Old) }
+Function EnterRunDir(Var Old : String) : Boolean;
+Var R : LongInt;
+Begin
+  EnterRunDir := True;
+  Old := '';
+  If RunDir = '' Then Exit;
+  GetDir(0, Old);
+  {$I-} ChDir(RunDir); {$I+}
+  R := IOResult;
+  If R <> 0 Then
+  Begin
+    Old := '';
+    EnterRunDir := False;
+    ShowMsg(Acc('R^epertoire d''ex^ecution introuvable : ') + RunDir + Acc(' (menu Ex^ecuter, R^epertoire d''ex^ecution).'),
+            Acc('Ex^ecuter'), MB_OK Or MB_WARNING);
   End;
 End;
 
-Procedure RunProgram;
-Var W, Rc, S, Hc : LongInt; Res : Array[0..1] Of LongInt; Exe, Cmd, Note, Note2 : String;
+Procedure LeaveRunDir(Old : String);
+Var R : LongInt;
 Begin
-  W := SrcWin;
-  If W < 0 Then Exit;
-  { compiler d'abord si le source a change depuis la derniere compilation }
-  If (Not LastOk) Or (LastSrc <> Wins[W].FileName) Or Wins[W].Modified Or (LastTarget <> Target) Or
-     Not FileExists(LastExe) Then
+  If Old = '' Then Exit;
+  {$I-} ChDir(Old); {$I+}
+  R := IOResult;
+End;
+
+{ nouvelle session de console dans une fenetre OS/2 : Prog (ArgBuf deja
+  prepare) ; rend le numero de processus (0 : echec) }
+Function StartInConsole(Prog, Title : String) : LongInt;
+Var S, Rc, Hc : LongInt; Res : Array[0..1] Of LongInt;
+Begin
+  StartInConsole := 0;
+  S := KSes(4, Z(Title), 0);
+  If S < 0 Then
   Begin
-    { compilation d'abord (asynchrone) : l'execution suit a sa fin }
-    PendRun := True;
-    If Not Compile Then Exit;
+    ShowMsg('Trop de sessions : fermez un programme.', Acc('Ex^ecuter'), MB_OK Or MB_WARNING);
+    Exit;
   End;
-  If CompBusy Then Exit;
+  Dummy := KSes(12, S, 0);
+  Res[0] := 0; Res[1] := 0;
+  Rc := DosExecPgm(LongInt(@FailBuf), 64, 4, LongInt(@ArgBuf), 0, LongInt(@Res), Z(Prog));
+  If Rc <> 0 Then
+  Begin
+    Dummy := KSes(12, -1, 0);
+    Dummy := KSes(17, S, 0);
+    ShowMsg(Acc('Impossible de lancer ') + Prog + ' (erreur ' + IStr(Rc) + ').', Acc('Ex^ecuter'), MB_OK Or MB_ERROR);
+    Exit;
+  End;
+  If Not ShieldOk Then
+  Begin
+    Dummy := WinInitShield(Hab, Hmq);
+    ShieldOk := True;
+  End;
+  Hc := 0;
+  If WinCreateConsole(HWND_DESKTOP, Z(Title), 1 Or 2 Or (S Shl 8), LongInt(@Hc)) <> 0 Then
+    Dummy := KSes(3, S, 0);
+  StartInConsole := Res[0];
+  If Res[0] = 0 Then StartInConsole := -1;
+End;
+
+{ executer le programme compile de Src (LastExe) }
+Procedure RunExe(Src : String);
+Var Rc, P : LongInt; Res : Array[0..1] Of LongInt; Exe, Note, Note2, Old, Where : String;
+Begin
   Exe := LastExe;
   { repeindre l'EDI maintenant : sinon le dessin en attente (compilation)
     passerait par-dessus la fenetre du programme }
   Dummy := WinUpdateWindow(Client);
-  SetArgs(Exe, RunParams);
-  Res[0] := 0; Res[1] := 0;
   Note := '';
-  If (Target = 0) And Not UsesPm(W) Then
-    Note := Acc(' - sans fen^etre PM : ex^ecut^e en console');
+  If (Target = 0) And Not UsesPm(Src) Then
+    Note := Acc(' - sans fen^xtre PM : ex^ecut^e en console');
+  If Not EnterRunDir(Old) Then Exit;
+  If RunDir <> '' Then Where := Acc(' (r^epertoire ') + RunDir + ')' Else Where := '';
   If (Target = 0) And (Note = '') Then
   Begin
     { Presentation Manager : le programme ouvre ses propres fenetres }
+    SetArgs(Exe, RunParams);
+    Res[0] := 0; Res[1] := 0;
     Rc := DosExecPgm(LongInt(@FailBuf), 64, 4, LongInt(@ArgBuf), 0, LongInt(@Res), Z(Exe));
     If Rc <> 0 Then ShowMsg(Acc('Impossible de lancer ') + Exe + ' (erreur ' + IStr(Rc) + ').', Acc('Ex^ecuter'), MB_OK Or MB_ERROR)
-    Else StatusMsg := Acc('Ex^ecution de ') + NameOf(Exe);
+    Else
+    Begin
+      RunPid := Res[0]; RunKind := RK_PM;
+      StatusMsg := Acc('Ex^ecution de ') + NameOf(Exe) + Where;
+    End;
   End
   Else
   Begin
@@ -2648,41 +2894,326 @@ Begin
       Autrefois "CMD /C prog /C PAUSE" : CMD prend tout ce qui suit /C
       comme une seule commande, "/C PAUSE" devenait un parametre du
       programme et la fenetre se fermait aussitot. }
-    Cmd := GetEnv('COMSPEC');
-    If (Cmd = '') Or Not FileExists(Cmd) Then Cmd := ExeDir + 'CMD.EXE';
-    If Not FileExists(Cmd) Then Cmd := 'C:\CMD.EXE';
     Note2 := Exe;
     If RunParams <> '' Then Note2 := Note2 + ' ' + RunParams;
-    SetArgs(Cmd, '/C ' + Note2 + ' & ECHO. & ECHO ' +
+    SetArgs(ComSpec, '/C ' + Note2 + ' & ECHO. & ECHO ' +
       Acc('*** ') + NameOf(Exe) + Acc(' : programme termin^e (code de retour %ERRORLEVEL%) ***') +
       Acc(' & PAUSE Appuyez sur une touche pour fermer cette fen^xtre...'));
-    S := KSes(4, Z(NameOf(Exe)), 0);
-    If S < 0 Then
+    P := StartInConsole(ComSpec, NameOf(Exe));
+    If P <> 0 Then
     Begin
-      ShowMsg('Trop de sessions : fermez un programme.', Acc('Ex^ecuter'), MB_OK Or MB_WARNING);
-      Exit;
+      RunPid := P; RunKind := RK_CONSOLE;
+      StatusMsg := Acc('Ex^ecution de ') + NameOf(Exe) + ' (OS/2 Console)' + Note + Where;
     End;
-    Dummy := KSes(12, S, 0);
-    Rc := DosExecPgm(LongInt(@FailBuf), 64, 4, LongInt(@ArgBuf), 0, LongInt(@Res), Z(Cmd));
-    If Rc <> 0 Then
-    Begin
-      Dummy := KSes(12, -1, 0);
-      Dummy := KSes(17, S, 0);
-      ShowMsg(Acc('Impossible de lancer ') + Exe + ' (erreur ' + IStr(Rc) + ').', Acc('Ex^ecuter'), MB_OK Or MB_ERROR);
-      Exit;
-    End;
-    If Not ShieldOk Then
-    Begin
-      Dummy := WinInitShield(Hab, Hmq);
-      ShieldOk := True;
-    End;
-    Hc := 0;
-    If WinCreateConsole(HWND_DESKTOP, Z(NameOf(Exe)), 1 Or 2 Or (S Shl 8), LongInt(@Hc)) <> 0 Then
-      Dummy := KSes(3, S, 0);
-    StatusMsg := Acc('Ex^ecution de ') + NameOf(Exe) + ' (OS/2 Console)' + Note;
   End;
+  LeaveRunDir(Old);
   { la barre d'etat seulement : la fenetre du programme est devant l'EDI }
   InvRect(0, WorkH, CW, CH);
+End;
+
+{ Executer (Ctrl+F9) : le fichier principal ou le source actif ; compile
+  d'abord s'il n'est pas a jour (l'execution suit la compilation) }
+Procedure RunProgram;
+Var Src : String;
+Begin
+  Src := SourceFor(True);
+  If Src = '' Then Exit;
+  If Not UpToDate(Src, False) Then
+  Begin
+    PendRun := True; PendDbg := 0;
+    CompMap := False;
+    If Not CompileFile(Src) Then PendRun := False;
+    Exit;
+  End;
+  If CompBusy Then Exit;
+  RunExe(Src);
+End;
+
+{ Make (F9) : compiler le programme seulement s'il n'est pas a jour ;
+  Construire : toujours. Les programmes d'OS2PC tiennent dans un seul
+  source (pas d'unites) : Make et Construire ne different que par ce test. }
+Procedure MakeProgram(Build : Boolean);
+Var Src : String;
+Begin
+  Src := SourceFor(True);
+  If Src = '' Then Exit;
+  PendRun := False; PendDbg := 0;
+  If (Not Build) And (Not CompBusy) And UpToDate(Src, False) Then
+  Begin
+    MsgClear;
+    MsgAdd('Make : ' + LastExe + Acc(' est ^a jour (') + NameOf(Src) +
+           Acc(' n''a pas chang^e depuis la derni^gre compilation).'), -1);
+    StatusMsg := 'Make : ' + NameOf(LastExe) + Acc(' est ^a jour, rien ^a compiler');
+    Redraw;
+    Exit;
+  End;
+  CompMap := False;
+  If CompileFile(Src) Then ;
+End;
+
+{ un processus et ses descendants : KrnTaskCtl 11 donne le numero du
+  parent ; les numeros croissent (un enfant vient apres son parent) }
+Function KillTree(Pid : LongInt) : Boolean;
+Var S, P, N : LongInt; Ok : Boolean;
+Begin
+  Ok := False;
+  For S := Pid + 64 DownTo Pid + 1 Do
+  Begin
+    P := S; N := 0;
+    Repeat
+      P := KTask(11, P, 0, 0);
+      Inc(N);
+    Until (P = Pid) Or (P < Pid) Or (N > 8);
+    If P = Pid Then
+      If DosKillProcess(1, S) = 0 Then Ok := True;
+  End;
+  If DosKillProcess(1, Pid) = 0 Then Ok := True;
+  KillTree := Ok;
+End;
+
+{ Reinitialiser le programme (Ctrl+F2) : arreter le programme lance par
+  l'EDI (et, en console, sa session ; au debogage, le debogueur et le
+  programme debogue) }
+Procedure ResetProgram;
+Var N : String;
+Begin
+  If (RunKind = RK_NONE) Or (RunPid <= 0) Then
+  Begin
+    StatusMsg := Acc('Aucun programme lanc^e par Pascal Developer ^a arr^xter');
+    InvRect(0, WorkH, CW, CH);
+    Exit;
+  End;
+  N := NameOf(LastExe);
+  If RunKind = RK_DEBUG Then N := 'OS2-Zero Debugger (' + N + ')';
+  If KillTree(RunPid) Then StatusMsg := Acc('Programme arr^xt^e : ') + N
+  Else StatusMsg := Acc('Le programme ') + N + Acc(' ^etait d^ej^a termin^e');
+  RunKind := RK_NONE; RunPid := 0;
+  InvRect(0, WorkH, CW, CH);
+End;
+
+{ procedure ou fonction qui contient la position (L, C) du source W, sous
+  le nom de son etiquette d'OS2PC (carte .MAP : NOM, ou EXTERNE_INTERNE
+  pour une procedure imbriquee) ; 'Main' : corps du programme ; '' :
+  declarations du programme. Lecture des mots du source (commentaires
+  et chaines sautes) : en-tetes Procedure/Function (sauf Forward et
+  External), Begin/Asm du corps, blocs Begin/Case/Record/Object/Asm/Try
+  fermes par End (le Case d'un Record variant n'a pas de End). }
+Function RoutineAt(W, L, C : LongInt) : String;
+Var
+  StN : Array[0..15] Of String[120];
+  StD : Array[0..15] Of LongInt;
+  StB : Array[0..15] Of Boolean;
+  Blk : Array[0..63] Of Byte;
+  Sp, Nb, I, K, Cm : LongInt; S, T : String; InMain, WantName : Boolean;
+
+  Procedure DoWord(T : String);
+  Begin
+    If WantName Then
+    Begin
+      WantName := False;
+      If Sp < 16 Then
+      Begin
+        If Sp > 0 Then StN[Sp] := StN[Sp - 1] + '_' + T Else StN[Sp] := T;
+        StD[Sp] := Nb; StB[Sp] := False;
+        Inc(Sp);
+      End;
+      Exit;
+    End;
+    If (T = 'PROCEDURE') Or (T = 'FUNCTION') Or (T = 'CONSTRUCTOR') Or (T = 'DESTRUCTOR') Then
+    Begin
+      { en-tete : au niveau du programme ou dans les declarations d'une
+        procedure (pas dans un type Object ni un type procedural) }
+      If ((Sp = 0) And (Nb = 0)) Or ((Sp > 0) And Not StB[Sp - 1] And (Nb = StD[Sp - 1])) Then WantName := True;
+    End
+    Else If (T = 'FORWARD') Or (T = 'EXTERNAL') Then
+    Begin
+      If (Sp > 0) And Not StB[Sp - 1] And (Nb = StD[Sp - 1]) Then Dec(Sp);
+    End
+    Else If (T = 'BEGIN') Or (T = 'ASM') Or (T = 'CASE') Or (T = 'RECORD') Or (T = 'OBJECT') Or (T = 'TRY') Then
+    Begin
+      If (T = 'CASE') And (Nb > 0) And (Blk[Nb - 1] = 3) Then Exit;
+      If (T = 'BEGIN') Or (T = 'ASM') Then
+      Begin
+        If (Sp > 0) And Not StB[Sp - 1] And (Nb = StD[Sp - 1]) Then StB[Sp - 1] := True
+        Else If (Sp = 0) And (Nb = 0) Then InMain := True;
+      End;
+      If Nb < 64 Then
+      Begin
+        If (T = 'RECORD') Or (T = 'OBJECT') Then Blk[Nb] := 3 Else Blk[Nb] := 1;
+        Inc(Nb);
+      End;
+    End
+    Else If T = 'END' Then
+    Begin
+      If Nb > 0 Then Dec(Nb);
+      If (Sp > 0) And StB[Sp - 1] And (Nb = StD[Sp - 1]) Then Dec(Sp);
+    End;
+  End;
+
+Begin
+  Sp := 0; Nb := 0; Cm := 0; InMain := False; WantName := False;
+  For I := 0 To MinI(L, Wins[W].NLines - 1) Do
+  Begin
+    S := GetLine(W, I);
+    If I = L Then S := Copy(S, 1, C);
+    K := 1;
+    While K <= Length(S) Do
+    Begin
+      If Cm = 1 Then
+      Begin
+        If S[K] = '}' Then Cm := 0;
+        Inc(K);
+      End
+      Else If Cm = 2 Then
+      Begin
+        If (S[K] = '*') And (K < Length(S)) And (S[K + 1] = ')') Then
+        Begin
+          Cm := 0;
+          Inc(K);
+        End;
+        Inc(K);
+      End
+      Else If S[K] = '{' Then
+      Begin
+        Cm := 1;
+        Inc(K);
+      End
+      Else If (S[K] = '(') And (K < Length(S)) And (S[K + 1] = '*') Then
+      Begin
+        Cm := 2;
+        K := K + 2;
+      End
+      Else If (S[K] = '/') And (K < Length(S)) And (S[K + 1] = '/') Then K := Length(S) + 1
+      Else If S[K] = '''' Then
+      Begin
+        WantName := False;
+        Inc(K);
+        While (K <= Length(S)) And (S[K] <> '''') Do Inc(K);
+        Inc(K);
+      End
+      Else If IsIdCh(S[K]) And Not ((S[K] >= '0') And (S[K] <= '9')) Then
+      Begin
+        T := '';
+        While (K <= Length(S)) And IsIdCh(S[K]) Do
+        Begin
+          T := T + UpCase(S[K]);
+          Inc(K);
+        End;
+        DoWord(T);
+      End
+      Else
+      Begin
+        If S[K] > ' ' Then WantName := False;
+        Inc(K);
+      End;
+    End;
+  End;
+  If Sp > 0 Then RoutineAt := StN[Sp - 1]
+  Else If InMain Then RoutineAt := 'Main'
+  Else RoutineAt := '';
+End;
+
+{ OS2-Zero Debugger (OS2DBG.EXE, dossier Developer Kit) }
+Function DebuggerPath : String;
+Var P : String;
+Begin
+  P := ExeDir + 'OS2DBG.EXE';
+  If Not FileExists(P) Then P := 'C:\OS2DBG.EXE';
+  If Not FileExists(P) Then P := '';
+  DebuggerPath := P;
+End;
+
+Function DebugAlive : Boolean;
+Begin
+  DebugAlive := (RunKind = RK_DEBUG) And (RunPid > 0) And (KTask(11, RunPid, 0, 0) <> 0);
+End;
+
+{ lancer OS2-Zero Debugger sur le programme compile de Src (avec sa
+  carte .MAP) : /ARRET:NOM l'execute jusqu'a l'entree de la procedure
+  NOM ('Main' : debut du corps du programme), /RETOUR ensuite jusqu'a
+  son retour dans l'appelant }
+Procedure DebugExe(Src : String; Mode : LongInt);
+Var Rc : LongInt; Res : Array[0..1] Of LongInt; Dbg, Args, Old, What : String;
+Begin
+  Dbg := DebuggerPath;
+  If Dbg = '' Then Exit;
+  If DebugAlive Then
+    If KillTree(RunPid) Then ;
+  RunKind := RK_NONE; RunPid := 0;
+  Args := '/ARRET:' + DbgSym;
+  If Mode = DB_RETURN Then Args := Args + ' /RETOUR';
+  Args := Args + ' ' + LastExe;
+  If RunParams <> '' Then Args := Args + ' ' + RunParams;
+  Dummy := WinUpdateWindow(Client);
+  If Not EnterRunDir(Old) Then Exit;
+  SetArgs(Dbg, Args);
+  Res[0] := 0; Res[1] := 0;
+  Rc := DosExecPgm(LongInt(@FailBuf), 64, 4, LongInt(@ArgBuf), 0, LongInt(@Res), Z(Dbg));
+  LeaveRunDir(Old);
+  If Rc <> 0 Then
+  Begin
+    ShowMsg(Acc('Impossible de lancer ') + Dbg + ' (erreur ' + IStr(Rc) + ').', Acc('D^eboguer'), MB_OK Or MB_ERROR);
+    Exit;
+  End;
+  RunPid := Res[0]; RunKind := RK_DEBUG;
+  If DbgSym = 'Main' Then What := Acc('arr^xt^e au d^ebut du programme (Main)')
+  Else If Mode = DB_RETURN Then What := Acc('ex^ecut^e jusqu''au retour de ') + DbgSym
+  Else What := Acc('ex^ecut^e jusqu''^a l''entr^ee de ') + DbgSym;
+  StatusMsg := 'OS2-Zero Debugger : ' + NameOf(LastExe) + ' ' + What + ' (F7, F8, Alt+F8 dans le d' + Chr(130) + 'bogueur)';
+  InvRect(0, WorkH, CW, CH);
+End;
+
+{ Tracer (F7), Pas a pas (F8), Aller au curseur (F4), Jusqu'au retour
+  (Alt+F4). OS2PC n'ecrit pas d'informations de ligne : le pas a pas se
+  fait par instruction dans OS2-Zero Debugger (fenetre CPU, procedures
+  nommees par la carte .MAP) ; F4 et Alt+F4 vont jusqu'a la procedure ou
+  la fonction du curseur (pas jusqu'a la ligne). }
+Procedure DebugProgram(Mode : LongInt);
+Var Src : String; W : LongInt;
+Begin
+  If DebuggerPath = '' Then
+  Begin
+    ShowMsg(Acc('OS2-Zero Debugger (OS2DBG.EXE) est introuvable : le pas ^a pas est impossible.'),
+            Acc('D^eboguer'), MB_OK Or MB_WARNING);
+    Exit;
+  End;
+  If ((Mode = DB_TRACE) Or (Mode = DB_STEP)) And DebugAlive Then
+  Begin
+    StatusMsg := Acc('D^ebogage en cours : F7, F8, F4, Alt+F8 dans la fen^xtre d''OS2-Zero Debugger ; Ctrl+F2 l''arr^xte');
+    InvRect(0, WorkH, CW, CH);
+    Exit;
+  End;
+  Src := SourceFor(True);
+  If Src = '' Then Exit;
+  DbgSym := 'Main';
+  If (Mode = DB_CURSOR) Or (Mode = DB_RETURN) Then
+  Begin
+    W := ActEdit;
+    If (W < 0) Or (Wins[W].FileName <> Src) Then
+    Begin
+      ShowMsg(Acc('Placez le curseur dans le source du programme (') + NameOf(Src) + ').', Acc('D^eboguer'),
+              MB_OK Or MB_INFORMATION);
+      Exit;
+    End;
+    DbgSym := RoutineAt(W, Wins[W].CY, Wins[W].CX);
+    If DbgSym = '' Then DbgSym := 'Main';
+    If (Mode = DB_RETURN) And (DbgSym = 'Main') Then
+    Begin
+      ShowMsg(Acc('Jusqu''au retour : placez le curseur dans une proc^edure ou une fonction du programme.'),
+              Acc('D^eboguer'), MB_OK Or MB_INFORMATION);
+      Exit;
+    End;
+  End;
+  If (Not UpToDate(Src, True)) Or CompBusy Then
+  Begin
+    { compilation avec la carte .MAP ; le debogueur suit sa fin }
+    PendRun := False; PendDbg := Mode;
+    CompMap := True;
+    If Not CompileFile(Src) Then PendDbg := 0;
+    CompMap := False;
+    Exit;
+  End;
+  DebugExe(Src, Mode);
 End;
 
 { ==================================================================== }
@@ -3224,12 +3755,75 @@ Begin
   Dummy := WinSendMsg(DlgLb, LM_INSERTITEM, -1, Z(S));
 End;
 
-{ repertoires puis sources (*.PAS, *.INC) de DlgDir }
+{ ==================================================================== }
+{ Exemples (C:\PASCAL)                                                  }
+{ ==================================================================== }
+
+{ un repertoire existe-t-il ? (P sans \ final) }
+Function DirThere(P : String) : Boolean;
+Var SR : SearchRec;
+Begin
+  FindFirst(P, Directory, SR);
+  DirThere := (DosError = 0) And ((SR.Attr And Directory) <> 0);
+End;
+
+{ repertoire des exemples : C:\PASCAL (CD-ROM ou disque dur installe),
+  sinon D:\PASCAL, sinon le sous-repertoire PASCAL de PASDEV.EXE ; '' :
+  aucun }
+Function FindSampleDir : String;
+Begin
+  If DirThere('C:\PASCAL') Then FindSampleDir := 'C:\PASCAL\'
+  Else If DirThere('D:\PASCAL') Then FindSampleDir := 'D:\PASCAL\'
+  Else If DirThere(ExeDir + 'PASCAL') Then FindSampleDir := UpStr(ExeDir) + 'PASCAL\'
+  Else FindSampleDir := '';
+End;
+
+{ description d'un exemple : la premiere ligne de son commentaire de tete
+  ("{ Bonjour le monde : le premier programme Pascal (WriteLn)") }
+Function SampleDesc(N : String) : String;
+Var F : Text; S : String; K, P : LongInt;
+Begin
+  SampleDesc := '';
+  Assign(F, N);
+  {$I-} Reset(F); {$I+}
+  If IOResult <> 0 Then Exit;
+  K := 0;
+  While (K < 20) And Not Eof(F) Do
+  Begin
+    ReadLn(F, S);
+    Inc(K);
+    S := Trim(S);
+    P := Pos('{', S);
+    If (P = 1) And (Copy(S, 1, 2) <> '{$') Then
+    Begin
+      S := Trim(Copy(S, 2, 255));
+      If (S <> '') And (S[Length(S)] = '}') Then S := Trim(Copy(S, 1, Length(S) - 1));
+      While (S <> '') And ((S[Length(S)] = '.') Or (S[Length(S)] = ':') Or (S[Length(S)] = ' ')) Do
+        Delete(S, Length(S), 1);
+      If S <> '' Then
+      Begin
+        SampleDesc := S;
+        Break;
+      End;
+    End;
+  End;
+  Close(F);
+End;
+
+{ element de la liste Ouvrir qui mene aux exemples (C:\PASCAL) }
+Function SmpItem : String;
+Begin
+  SmpItem := '<Exemples : ' + SmpDir + '>';
+End;
+
+{ repertoires puis sources (*.PAS, *.INC) de DlgDir ; en tete, le
+  dossier des exemples quand on est ailleurs }
 Procedure FillOpenList;
 Var SR : SearchRec; N, E : String; K : LongInt;
 Begin
   Dummy := WinSendMsg(DlgLb, LM_DELETEALL, 0, 0);
   DlgNItems := 0;
+  If (SmpDir <> '') And (UpStr(DlgDir) <> SmpDir) Then ListAdd(SmpItem);
   If Length(DlgDir) > 3 Then ListAdd('[..]');
   FindFirst(DlgDir + '*.*', Directory, SR);
   While DosError = 0 Do
@@ -3259,6 +3853,10 @@ Begin
   CloseDlg;
   DlgMode := DM_OPEN;
   If DlgDir = '' Then DlgDir := WorkDir;
+  { aucun fichier nomme ouvert : la boite part des exemples (C:\PASCAL) }
+  If (SmpDir <> '') And (SrcWin >= 0) Then
+    If Wins[SrcWin].FileName = '' Then DlgDir := SmpDir;
+  If (SmpDir <> '') And (SrcWin < 0) Then DlgDir := SmpDir;
   DlgFr := OpenBox('PDOPEN', 'Ouvrir un fichier', 470, 360, Cl);
   If DlgFr = 0 Then Exit;
   FillOpenList;
@@ -3271,7 +3869,7 @@ Var Cl, K, W : LongInt;
 Begin
   CloseDlg;
   DlgMode := 0;
-  DlgFr := OpenBox('PDWINLIST', Acc('Fen^etres'), 470, 300, Cl);
+  DlgFr := OpenBox('PDWINLIST', Acc('Fen^xtres'), 470, 300, Cl);
   If DlgFr = 0 Then Exit;
   DlgNItems := 0;
   For K := NZ - 1 DownTo 0 Do
@@ -3279,6 +3877,69 @@ Begin
     W := ZOrd[K];
     ListAdd(IStr(Wins[W].Num) + ' - ' + WinTitle(W));
     DlgItems[DlgNItems - 1] := IStr(W);
+  End;
+  Dummy := WinSendMsg(DlgLb, LM_SELECTITEM, 0, 1);
+  Dummy := WinSetFocus(HWND_DESKTOP, DlgLb);
+End;
+
+Var
+  SmpDescs : Array[0..127] Of String[80];   { descriptions de la boite Exemples }
+
+{ Fichier, Exemples (et Aide, Exemples) : les programmes de C:\PASCAL,
+  tries par nom, avec la premiere ligne de commentaire de chacun ;
+  Entree, double clic ou Ouvrir ouvre l'exemple dans l'editeur }
+Procedure SamplesDlg;
+Var Cl, NN, J : LongInt; N, S, E : String; SR : SearchRec; Names : Array[1..128] Of String[12];
+Begin
+  If SmpDir = '' Then SmpDir := FindSampleDir;
+  If SmpDir = '' Then
+  Begin
+    ShowMsg(Acc('Le r^epertoire des exemples (C:\PASCAL) est introuvable.'), 'Exemples',
+            MB_OK Or MB_INFORMATION);
+    Exit;
+  End;
+  CloseDlg;
+  DlgMode := DM_SAMPLES;
+  SmpSel := 0;
+  DlgFr := OpenBox('PDSAMPLES', 'Exemples de Pascal Developer - ' + SmpDir, 600, 400, Cl);
+  If DlgFr = 0 Then Exit;
+  DlgNItems := 0;
+  { noms tries (l'ordre du repertoire change quand un exemple est
+    enregistre) }
+  NN := 0;
+  FindFirst(SmpDir + '*.PAS', AnyFile, SR);
+  While (DosError = 0) And (NN < 128) Do
+  Begin
+    N := UpStr(SR.Name);
+    E := Copy(N, Length(N) - 3, 4);
+    If ((SR.Attr And Directory) = 0) And (E = '.PAS') Then
+    Begin
+      J := NN;
+      While (J > 0) And (Names[J] > N) Do
+      Begin
+        Names[J + 1] := Names[J];
+        Dec(J);
+      End;
+      Names[J + 1] := N;
+      Inc(NN);
+    End;
+    FindNext(SR);
+  End;
+  For J := 1 To NN Do
+  Begin
+    N := Names[J];
+    S := SampleDesc(SmpDir + N);
+    SmpDescs[J - 1] := Copy(S, 1, 80);
+    { une ligne de liste de PM fait au plus 63 caracteres }
+    If Length(S) > 50 Then S := Copy(S, 1, 47) + '...';
+    ListAdd(Copy(N + '            ', 1, 13) + S);
+    DlgItems[DlgNItems - 1] := SmpDir + N;
+  End;
+  If DlgNItems = 0 Then
+  Begin
+    ListAdd(Acc('(aucun exemple)'));
+    DlgItems[0] := '';
+    SmpDescs[0] := '';
   End;
   Dummy := WinSendMsg(DlgLb, LM_SELECTITEM, 0, 1);
   Dummy := WinSetFocus(HWND_DESKTOP, DlgLb);
@@ -3306,6 +3967,12 @@ Var P : String;
 Begin
   S := Trim(S);
   If S = '' Then Exit;
+  If (S[1] = '<') And (SmpDir <> '') Then
+  Begin
+    DlgDir := SmpDir;
+    FillOpenList;
+    Exit;
+  End;
   If S = '[..]' Then
   Begin
     P := Copy(DlgDir, 1, Length(DlgDir) - 1);
@@ -3388,11 +4055,60 @@ Begin
         CloseDlg;
         RunParams := S;
       End;
+    DM_PRIMARY :
+      Begin
+        If S = '' Then
+        Begin
+          CloseDlg;
+          Exit;
+        End;
+        If Not HasExt(S) Then S := S + '.PAS';
+        S := FullPath(S);
+        If Not FileExists(S) Then
+        Begin
+          ShowMsg(Acc('Fichier introuvable : ') + S, 'Fichier principal', MB_OK Or MB_WARNING);
+          Exit;
+        End;
+        CloseDlg;
+        PrimaryFile := S;
+        StatusMsg := 'Fichier principal : ' + S;
+        Redraw;
+      End;
+    DM_RUNDIR :
+      Begin
+        If S <> '' Then
+        Begin
+          S := FullPath(S);
+          If (Length(S) > 3) And (S[Length(S)] = '') Then Delete(S, Length(S), 1);
+          If Not IsDir(S) Then
+          Begin
+            ShowMsg(Acc('R^epertoire introuvable : ') + S, Acc('R^epertoire d''ex^ecution'), MB_OK Or MB_WARNING);
+            Exit;
+          End;
+        End;
+        CloseDlg;
+        RunDir := S;
+        If S = '' Then StatusMsg := Acc('R^epertoire d''ex^ecution : r^epertoire courant')
+        Else StatusMsg := Acc('R^epertoire d''ex^ecution : ') + S;
+        Redraw;
+      End;
     DM_OPEN :
       Begin
         I := WinSendMsg(DlgLb, LM_QUERYSELECTION, -1, 0);
         If (S = '') And (I >= 0) And (I < DlgNItems) Then S := DlgItems[I];
         OpenChoice(S);
+      End;
+    DM_SAMPLES :
+      Begin
+        I := WinSendMsg(DlgLb, LM_QUERYSELECTION, -1, 0);
+        CloseDlg;
+        If (I >= 0) And (I < DlgNItems) And (DlgItems[I] <> '') Then
+          If OpenDoc(DlgItems[I], False) >= 0 Then
+          Begin
+            StatusMsg := Acc('Exemple ') + NameOf(DlgItems[I]) +
+                         Acc(' : Alt+F9 compile, Ctrl+F9 compile et ex^ecute');
+            Redraw;
+          End;
       End;
   Else
     Begin
@@ -3489,7 +4205,7 @@ Begin
             OpenChoice(DlgItems[I]);
           End
           Else If Hi16(Mp1) = LN_SELECT Then
-            If DlgItems[I][1] <> '[' Then Dummy := WinSetWindowText(DlgEf, Z(DlgItems[I]));
+            If (DlgItems[I][1] <> '[') And (DlgItems[I][1] <> '<') Then Dummy := WinSetWindowText(DlgEf, Z(DlgItems[I]));
         End;
       End;
     WM_COMMAND :
@@ -3498,6 +4214,59 @@ Begin
     WM_CLOSE : CloseDlg;
   Else
     OpenProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
+  End;
+End;
+
+{ boite Exemples : liste des exemples, description complete de celui qui
+  est choisi ; Entree, double clic ou Ouvrir : l'ouvrir }
+Function SamplesProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
+Var Hps, I : LongInt; Rc : Array[0..3] Of LongInt;
+Begin
+  SamplesProc := 0;
+  Case Msg Of
+    WM_CREATE :
+      Begin
+        DlgCl := H;
+        DlgEf := 0;
+        DlgLb := WinCreateWindow(H, WC_LISTBOX, 0, WS_VISIBLE Or WS_TABSTOP, 8, 72, 578, 244, H, HWND_TOP, ID_DLIST, 0, 0);
+        Dummy := WinCreateWindow(H, WC_BUTTON, Z('Ouvrir'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON Or BS_DEFAULT,
+                                 410, 8, 84, 26, H, HWND_TOP, ID_DOK, 0, 0);
+        Dummy := WinCreateWindow(H, WC_BUTTON, Z('Annuler'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
+                                 502, 8, 84, 26, H, HWND_TOP, ID_DCANCEL, 0, 0);
+      End;
+    WM_PAINT :
+      Begin
+        Hps := WinBeginPaint(H, 0, 0);
+        Dummy := WinQueryWindowRect(H, LongInt(@Rc));
+        Dummy := WinFillRect(Hps, LongInt(@Rc), CLR_PALEGRAY);
+        DlgText(Hps, Rc[3], 8, Rc[3] - 316 - 46, Acc('Programmes Pascal ^a ouvrir, compiler (Alt+F9) et ex^ecuter (Ctrl+F9).'),
+                CLR_BLACK);
+        DlgText(Hps, Rc[3], 8, Rc[3] - 316 - 26, Acc('Entr^ee, double clic ou Ouvrir : ouvrir l''exemple dans l''^editeur.'),
+                CLR_DARKBLUE);
+        If (SmpSel >= 0) And (SmpSel < DlgNItems) And (SmpSel <= 127) Then
+          DlgText(Hps, Rc[3], 8, Rc[3] - 66, Copy(SmpDescs[SmpSel], 1, 72), CLR_DARKBLUE);
+        Dummy := WinEndPaint(Hps);
+      End;
+    WM_CONTROL :
+      If Lo16(Mp1) = ID_DLIST Then
+      Begin
+        If Hi16(Mp1) = LN_ENTER Then DlgDone
+        Else If Hi16(Mp1) = LN_SELECT Then
+        Begin
+          I := WinSendMsg(DlgLb, LM_QUERYSELECTION, -1, 0);
+          If (I >= 0) And (I <> SmpSel) Then
+          Begin
+            SmpSel := I;
+            Dummy := WinInvalidateRect(H, 0, 0);
+          End;
+        End;
+      End;
+    WM_COMMAND :
+      If Lo16(Mp1) = ID_DOK Then DlgDone Else If Lo16(Mp1) = ID_DCANCEL Then CloseDlg;
+    WM_CHAR : SamplesProc := DlgCharKey(H, Msg, Mp1, Mp2);
+    WM_CLOSE : CloseDlg;
+  Else
+    SamplesProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
   End;
 End;
 
@@ -3586,6 +4355,7 @@ Begin
   H1 := MenuOpen;
   MItem(MIS_TEXT, 0, CM_NEW, '~Nouveau' + Chr(9) + 'Ctrl+N');
   MItem(MIS_TEXT, 0, CM_OPEN, '~Ouvrir...' + Chr(9) + 'F3');
+  MItem(MIS_TEXT, 0, CM_SAMPLES, 'E~xemples...');
   MItem(MIS_TEXT, 0, CM_SAVE, '~Enregistrer' + Chr(9) + 'F2');
   MItem(MIS_TEXT, 0, CM_SAVEAS, 'Enregistrer ~sous...');
   MItem(MIS_TEXT, 0, CM_SAVEALL, 'Enregistrer ~tout');
@@ -3593,7 +4363,7 @@ Begin
   MItem(MIS_TEXT, 0, CM_CLOSE, '~Fermer' + Chr(9) + 'Alt+F3');
   MSep;
   MItem(MIS_TEXT, 0, CM_EXIT, '~Quitter' + Chr(9) + 'Alt+X');
-  MenuClose(H1, 9);
+  MenuClose(H1, 10);
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 200, '~Edition');
   H1 := MenuOpen;
   MItem(MIS_TEXT, 0, CM_CUT, '~Couper' + Chr(9) + 'Maj+Suppr');
@@ -3614,19 +4384,34 @@ Begin
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 400, Acc('Ex^ecu~ter'));
   H1 := MenuOpen;
   MItem(MIS_TEXT, 0, CM_RUN, Acc('~Ex^ecuter') + Chr(9) + 'Ctrl+F9');
-  MItem(MIS_TEXT, 0, CM_PARAMS, Acc('~Param^etres...'));
-  MenuClose(H1, 2);
+  MItem(MIS_TEXT, 0, CM_STEP, Acc('~Pas ^a pas') + Chr(9) + 'F8');
+  MItem(MIS_TEXT, 0, CM_TRACE, '~Tracer' + Chr(9) + 'F7');
+  MItem(MIS_TEXT, 0, CM_GOCURSOR, '~Aller au curseur' + Chr(9) + 'F4');
+  MItem(MIS_TEXT, 0, CM_UNTILRET, 'Jusqu''au ~retour' + Chr(9) + 'Alt+F4');
+  MSep;
+  MItem(MIS_TEXT, 0, CM_RUNDIR, Acc('R^epertoire d''e~x^ecution...'));
+  MItem(MIS_TEXT, 0, CM_PARAMS, Acc('Para~m^gtres...'));
+  MSep;
+  MItem(MIS_TEXT, 0, CM_RESET, Acc('R^einitialiser le pro~gramme') + Chr(9) + 'Ctrl+F2');
+  MenuClose(H1, 10);
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 500, '~Compiler');
   H1 := MenuOpen;
-  MItem(MIS_TEXT, 0, CM_COMPILE, '~Compiler' + Chr(9) + 'F9');
+  MItem(MIS_TEXT, 0, CM_COMPILE, '~Compiler' + Chr(9) + 'Alt+F9');
+  MItem(MIS_TEXT, 0, CM_MAKE, '~Make' + Chr(9) + 'F9');
+  MItem(MIS_TEXT, 0, CM_BUILD, 'C~onstruire');
+  MSep;
+  MItem(MIS_TEXT, 0, CM_PRIMARY, '~Fichier principal...');
+  MItem(MIS_TEXT, 0, CM_CLRPRIMARY, '~Effacer le fichier principal');
+  MSep;
   MItem(MIS_TEXT, 0, CM_INFO, '~Information...');
+  MItem(MIS_TEXT, 0, CM_COMPMSG, 'Me~ssages du compilateur' + Chr(9) + 'F12');
   MSep;
   MItem(MIS_TEXT, MIA_CHECKED, CM_TGTPM, 'Destination OS/2 ~Presentation Manager');
   MItem(MIS_TEXT, 0, CM_TGTCON, 'Destination OS/2 Co~nsole');
-  MenuClose(H1, 5);
-  MItem(MIS_TEXT Or MIS_SUBMENU, 0, 600, Acc('Fe~n^etre'));
+  MenuClose(H1, 12);
+  MItem(MIS_TEXT Or MIS_SUBMENU, 0, 600, Acc('Fe~n^xtre'));
   H1 := MenuOpen;
-  MItem(MIS_TEXT, 0, CM_TILE, Acc('~Mosa^ique'));
+  MItem(MIS_TEXT, 0, CM_TILE, '~Mosa'#139'que');
   MItem(MIS_TEXT, 0, CM_CASCADE, '~Cascade');
   MItem(MIS_TEXT, 0, CM_NEXT, '~Suivante' + Chr(9) + 'F6');
   MItem(MIS_TEXT, 0, CM_MESSAGES, 'M~essages');
@@ -3640,10 +4425,11 @@ Begin
   MItem(MIS_TEXT, 0, CM_HTOC, '~Sommaire');
   MItem(MIS_TEXT, 0, CM_HWORD, 'Aide sur le ~mot' + Chr(9) + 'Ctrl+F1');
   MItem(MIS_TEXT, 0, CM_HRESERVED, Acc('Mots ~r^eserv^es'));
+  MItem(MIS_TEXT, 0, CM_SAMPLES, '~Exemples de programmes...');
   MSep;
   MItem(MIS_TEXT, 0, CM_KEYS, '~Touches' + Chr(9) + 'F1');
   MItem(MIS_TEXT, 0, CM_ABOUT, '~A propos de Pascal Developer...');
-  MenuClose(H1, 7);
+  MenuClose(H1, 8);
   MenuClose(H0, 7);
   MenuHw := WinCreateMenu(Frame, LongInt(@MenuT));
 End;
@@ -3705,7 +4491,7 @@ Begin
   If Not FileExists(Vw) Then Vw := 'C:\VIEW.EXE';
   If Not FileExists(Vw) Then
   Begin
-    ShowMsg(Acc('Le lecteur de documents VIEW.EXE est introuvable : l''aide ne peut pas ^etre affich^ee.'),
+    ShowMsg(Acc('Le lecteur de documents VIEW.EXE est introuvable : l''aide ne peut pas ^xtre affich^ee.'),
             'Aide', MB_OK Or MB_WARNING);
     Exit;
   End;
@@ -3752,14 +4538,15 @@ Begin
   Else MItem(MIS_TEXT, MIA_DISABLED, CM_OPENCUR, 'Ouvrir le ~fichier au curseur');
   MItem(MIS_TEXT, 0, CM_GOTO, Acc('~Aller ^a la ligne...'));
   MSep;
-  MItem(MIS_TEXT, 0, CM_COMPILE, 'Co~mpiler' + Chr(9) + 'F9');
+  MItem(MIS_TEXT, 0, CM_COMPILE, 'Co~mpiler' + Chr(9) + 'Alt+F9');
   MItem(MIS_TEXT, 0, CM_RUN, Acc('Ex^ecute~r') + Chr(9) + 'Ctrl+F9');
+  MItem(MIS_TEXT, 0, CM_GOCURSOR, 'Aller au c~urseur' + Chr(9) + 'F4');
   MItem(MIS_TEXT, 0, CM_INFO, '~Information...');
   MSep;
   F := HelpWord(W);
   If F <> '' Then MItem(MIS_TEXT, 0, CM_HWORD, 'Ai~de sur ' + F + Chr(9) + 'Ctrl+F1')
   Else MItem(MIS_TEXT, 0, CM_HWORD, 'Ai~de sur le mot' + Chr(9) + 'Ctrl+F1');
-  N := 15;
+  N := 16;
   MenuClose(H0, N);
   If CtxMenu <> 0 Then Dummy := WinDestroyWindow(CtxMenu);
   CtxMenu := WinCreateMenu(HWND_DESKTOP, LongInt(@MenuT));
@@ -3807,9 +4594,12 @@ Begin
     LClr;
     LAdd('' + Acc('F1 touches ; Ctrl+F1 aide sur le mot sous le curseur (r^ef^erence du langage Pascal, ') +
          Acc('PASCAL.INF) ; menu Aide : Index, Sommaire, Mots r^eserv^es. '));
-    LAdd('' + Acc('F2 enregistrer, F3 ouvrir, Alt+F3 fermer, F6 fen^etre suivante, Alt+0 liste des fen^etres, ') +
-         Acc('F9 compiler, Ctrl+F9 ex^ecuter, Alt+X quitter. Ins : insertion ou refrappe. '));
-    LAdd('' + Acc('Maj+fl^eches : s^election ; Ctrl+Ins/Ctrl+C copier, Maj+Suppr/Ctrl+X couper, ') +
+    LAdd('' + Acc('F2 enregistrer, F3 ouvrir, Alt+F3 fermer, F6 fen^xtre suivante, Alt+0 liste des fen^xtres, ') +
+         Acc('Alt+X quitter. Ins : insertion ou refrappe. '));
+    LAdd(Acc('Alt+F9 compiler, F9 Make, F12 messages du compilateur, Ctrl+F9 ex^ecuter, Ctrl+F2 r^einitialiser ') +
+         Acc('le programme ; F7 tracer, F8 pas ^a pas, F4 aller au curseur, Alt+F4 jusqu''au retour '));
+    LAdd(Acc('(OS2-Zero Debugger). '));
+    LAdd('' + Acc('Maj+fl^xches : s^election ; Ctrl+Ins/Ctrl+C copier, Maj+Suppr/Ctrl+X couper, ') +
          Acc('Maj+Ins/Ctrl+V coller, Ctrl+Suppr effacer, Ctrl+A tout s^electionner, Ctrl+Y supprimer la ligne. '));
     LAdd('' +
          Acc('Ctrl+F rechercher, Ctrl+L suivant, Ctrl+G aller ^a la ligne, Ctrl+Entr^ee ouvrir le fichier ') +
@@ -3824,12 +4614,14 @@ Begin
 End;
 
 Procedure Command(Id : LongInt);
-Var W, K : LongInt;
+Var W, K : LongInt; S : String;
 Begin
   W := ActEdit;
+  CurCmd := Id;
   Case Id Of
     CM_NEW : If NewDoc >= 0 Then ;
     CM_OPEN : OpenFileDlg;
+    CM_SAMPLES : SamplesDlg;
     CM_SAVE : If SrcWin >= 0 Then If SaveDoc(SrcWin) Then ;
     CM_SAVEAS :
       If SrcWin >= 0 Then
@@ -3856,12 +4648,38 @@ Begin
                   IStr(Wins[SrcWin].CY + 1));
     CM_OPENCUR : OpenAtCursor;
     CM_RUN : RunProgram;
-    CM_PARAMS : OpenInput(DM_PARAMS, Acc('Param^etres'), Acc('Param^etres du programme :'), RunParams);
+    CM_PARAMS : OpenInput(DM_PARAMS, Acc('Param^gtres'), Acc('Param^gtres du programme :'), RunParams);
+    CM_STEP : DebugProgram(DB_STEP);
+    CM_TRACE : DebugProgram(DB_TRACE);
+    CM_GOCURSOR : DebugProgram(DB_CURSOR);
+    CM_UNTILRET : DebugProgram(DB_RETURN);
+    CM_RUNDIR :
+      OpenInput(DM_RUNDIR, Acc('R^epertoire d''ex^ecution'),
+                Acc('R^epertoire de d^epart (vide : r^epertoire courant) :'), RunDir);
+    CM_RESET : ResetProgram;
     CM_COMPILE :
       Begin
-        PendRun := False;
+        PendRun := False; PendDbg := 0;
+        CompMap := False;
         If Compile Then ;
       End;
+    CM_MAKE : MakeProgram(False);
+    CM_BUILD : MakeProgram(True);
+    CM_PRIMARY :
+      Begin
+        S := PrimaryFile;
+        If (S = '') And (SrcWin >= 0) Then S := Wins[SrcWin].FileName;
+        OpenInput(DM_PRIMARY, 'Fichier principal',
+                  Acc('Programme de Make (F9), Construire et Ctrl+F9 :'), S);
+      End;
+    CM_CLRPRIMARY :
+      Begin
+        If PrimaryFile = '' Then StatusMsg := Acc('Aucun fichier principal : F9 et Ctrl+F9 prennent le source actif')
+        Else StatusMsg := Acc('Fichier principal effac^e (') + NameOf(PrimaryFile) + Acc(') : F9 et Ctrl+F9 prennent le source actif');
+        PrimaryFile := '';
+        Redraw;
+      End;
+    CM_COMPMSG : ShowMessages;
     CM_INFO : ShowInfo;
     CM_TGTPM : SetTarget(0);
     CM_TGTCON : SetTarget(1);
@@ -4325,12 +5143,19 @@ Begin
   Begin
     If (Vk = VK_F1) And Ct Then Begin Command(CM_HWORD); Exit; End;
     If Vk = VK_F1 Then Begin Command(CM_KEYS); Exit; End;
+    If (Vk = VK_F1 + 1) And Ct Then Begin Command(CM_RESET); Exit; End;
     If (Vk = VK_F1 + 1) And Not Al Then Begin Command(CM_SAVE); Exit; End;
     If (Vk = VK_F1 + 2) And Al Then Begin Command(CM_CLOSE); Exit; End;
     If Vk = VK_F1 + 2 Then Begin Command(CM_OPEN); Exit; End;
+    If (Vk = VK_F1 + 3) And Al Then Begin Command(CM_UNTILRET); Exit; End;
+    If (Vk = VK_F1 + 3) And Not Ct Then Begin Command(CM_GOCURSOR); Exit; End;
     If Vk = VK_F1 + 5 Then Begin Command(CM_NEXT); Exit; End;
+    If (Vk = VK_F1 + 6) And Not (Ct Or Al) Then Begin Command(CM_TRACE); Exit; End;
+    If (Vk = VK_F1 + 7) And Not (Ct Or Al) Then Begin Command(CM_STEP); Exit; End;
     If (Vk = VK_F1 + 8) And Ct Then Begin Command(CM_RUN); Exit; End;
-    If Vk = VK_F1 + 8 Then Begin Command(CM_COMPILE); Exit; End;
+    If (Vk = VK_F1 + 8) And Al Then Begin Command(CM_COMPILE); Exit; End;
+    If Vk = VK_F1 + 8 Then Begin Command(CM_MAKE); Exit; End;
+    If Vk = VK_F1 + 11 Then Begin Command(CM_COMPMSG); Exit; End;
     If (Vk = VK_F1 + 9) And Sh Then Begin ContextAtCursor; Exit; End;
   End;
   If ((Fl And KC_CHAR) <> 0) Or ((Fl And KC_VIRTUALKEY) = 0) Then
@@ -4373,6 +5198,20 @@ End;
 { Fenetre principale                                                    }
 { ==================================================================== }
 
+{ cadre : comme dans l'EDI de Free Pascal, Alt+F9 compile et Alt+F4 va
+  jusqu'au retour ; ce sont aussi les accelerateurs du systeme de PM
+  (Reduire, Fermer) : on les prend quand ils viennent du clavier (Quitter :
+  Alt+X ; le menu systeme et la case de fermeture restent) }
+Function FrameProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
+Begin
+  FrameProc := 0;
+  If (Msg = WM_SYSCOMMAND) And (Lo16(Mp2) = CMDSRC_ACCELERATOR) And (Lo16(Mp1) = SC_MINIMIZE) Then
+    Command(CM_COMPILE)
+  Else If (Msg = WM_SYSCOMMAND) And (Lo16(Mp2) = CMDSRC_ACCELERATOR) And (Lo16(Mp1) = SC_CLOSE) Then
+    Command(CM_UNTILRET)
+  Else FrameProc := WinSysClassProc(H, Msg, Mp1, Mp2);
+End;
+
 Function MainProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
 Var Rc : Array[0..3] Of LongInt; Fl, Vk, KCh, W, X, Y : LongInt;
 Begin
@@ -4387,11 +5226,21 @@ Begin
     WM_TIMER :
       If (Mp1 And $FFFF) = 7 Then
       Begin
-        { fin du compilateur ; Ctrl+F9 : execution ensuite }
-        If CompilePoll And PendRun Then
+        { fin du compilateur ; Ctrl+F9 : execution ensuite ; F7, F8, F4,
+          Alt+F4 : debogueur ensuite }
+        If CompilePoll Then
         Begin
-          PendRun := False;
-          If LastOk Then RunProgram;
+          If PendRun Then
+          Begin
+            PendRun := False;
+            If LastOk Then RunExe(LastSrc);
+          End
+          Else If PendDbg <> 0 Then
+          Begin
+            W := PendDbg;
+            PendDbg := 0;
+            If LastOk Then DebugExe(LastSrc, W);
+          End;
         End;
       End
       Else MainProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
@@ -4485,6 +5334,7 @@ End;
 Var
   Fl, Sw, Sh, K : LongInt;
   S : String;
+  HasFile : Boolean;
 
 BEGIN
   FileMode := 0;
@@ -4493,25 +5343,46 @@ BEGIN
   MsgWin := -1;
   NZ := 0;
   Drag := DG_NONE; DragWin := -1;
-  PendCmd := 0;
+  PendCmd := 0; CurCmd := 0;
+  PrimaryFile := ''; RunDir := ''; RunPid := 0; RunKind := RK_NONE; PendDbg := 0;
+  CompMap := False; LastMap := False; DbgSym := 'Main';
   { repertoires : celui du programme (OS2PC.EXE a cote), repertoire de travail }
   ExeDir := DirOf(FullPath(ParamStr(0)));
   CompilerPath := ExeDir + 'OS2PC.EXE';
   If Not FileExists(CompilerPath) Then CompilerPath := 'C:\OS2PC.EXE';
   If Not FileExists(CompilerPath) Then CompilerPath := ExeDir + 'OS2PC.EXE';
+  { exemples (C:\PASCAL) : lance sans fichier, Pascal Developer s'y place
+    (boite Ouvrir, programmes lances) }
+  SmpDir := FindSampleDir;
+  SmpSel := 0;
+  HasFile := False;
+  For K := 1 To ParamCount Do
+  Begin
+    S := ParamStr(K);
+    If (S <> '') And (S[1] <> '/') Then HasFile := True;
+  End;
+  If Not HasFile And (SmpDir <> '') Then
+  Begin
+    {$I-} ChDir(Copy(SmpDir, 1, Length(SmpDir) - 1)); {$I+}
+    If IOResult <> 0 Then ;
+  End;
   GetDir(0, WorkDir);
   If (WorkDir <> '') And (WorkDir[Length(WorkDir)] <> '\') Then WorkDir := WorkDir + '\';
   WorkDir := UpStr(WorkDir);
-  { CD-ROM (lecture seule) : le disque virtuel D: pour les nouveaux fichiers }
+  { CD-ROM (lecture seule) : le disque virtuel D: pour les nouveaux fichiers
+    (sources sans nom, programmes compiles des exemples) }
   If Not CanWrite(WorkDir) Then
-    If CanWrite('D:\') Then WorkDir := 'D:\';
+    If CanWrite('D:\') Then WorkDir := 'D:\'
+    Else If CanWrite('C:\') Then WorkDir := 'C:\';
   DlgDir := WorkDir;
+  If Not HasFile And (SmpDir <> '') Then DlgDir := SmpDir;
   Hab := WinInitialize(0);
   Hmq := WinCreateMsgQueue(Hab, 64);
   Dummy := WinRegisterClass(Hab, Z('PASDEV'), LongInt(@MainProc), 0, 0);
   Dummy := WinRegisterClass(Hab, Z('PDINPUT'), LongInt(@InputProc), 0, 0);
   Dummy := WinRegisterClass(Hab, Z('PDOPEN'), LongInt(@OpenProc), 0, 0);
   Dummy := WinRegisterClass(Hab, Z('PDWINLIST'), LongInt(@WinListProc), 0, 0);
+  Dummy := WinRegisterClass(Hab, Z('PDSAMPLES'), LongInt(@SamplesProc), 0, 0);
   Dummy := WinRegisterClass(Hab, Z('PDINFO'), LongInt(@InfoProc), 0, 0);
   Dummy := WinRegisterClass(Hab, Z('PDCOMP'), LongInt(@CompProc), 0, 0);
   { memoire partagee de la progression d'OS2PC (-PRG) }
@@ -4525,6 +5396,7 @@ BEGIN
   Frame := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('PASDEV'), Z2('Pascal Developer'), 0, 0, 0,
                               LongInt(@Client));
   BuildMenu;
+  Dummy := WinSubclassWindow(Frame, LongInt(@FrameProc));
   Sw := WinQuerySysValue(HWND_DESKTOP, 20); Sh := WinQuerySysValue(HWND_DESKTOP, 21);
   Dummy := WinSetWindowPos(Frame, HWND_TOP, 0, 0, Sw, Sh, SWP_SIZE Or SWP_MOVE Or SWP_ZORDER Or SWP_SHOW Or SWP_ACTIVATE);
   Dummy := WinQueryWindowRect(Client, LongInt(@Qmsg));
@@ -4537,7 +5409,9 @@ BEGIN
   End;
   If NZ = 0 Then If NewDoc >= 0 Then ;
   If Not FileExists(CompilerPath) Then
-    StatusMsg := Acc('Attention : OS2PC.EXE introuvable (compilation impossible)');
+    StatusMsg := Acc('Attention : OS2PC.EXE introuvable (compilation impossible)')
+  Else If Not HasFile And (SmpDir <> '') Then
+    StatusMsg := Acc('Exemples ^a essayer : menu Fichier, Exemples (') + SmpDir + ')';
   Dummy := WinSetFocus(HWND_DESKTOP, Client);
   While WinGetMsg(Hab, LongInt(@Qmsg), 0, 0, 0) <> 0 Do Dummy := WinDispatchMsg(Hab, LongInt(@Qmsg));
   Dummy := WinDestroyWindow(Frame);

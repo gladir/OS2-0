@@ -306,7 +306,7 @@ CA757B	Bağlam menüleri:
 E99CC5	Ölçüler
 E27865	Metrik
 3EA31E	Kırkayak
-74FE9D	Hava durumu
+74FE9D	Zamanlama
 0057D4	Şablonlar
 D58D52	Ay, gün, yıl (AA/GG/YYYY)
 61B09D	Hayvanat bahçem
@@ -487,6 +487,10 @@ B0CF5B	Zero PowerSheller penceresi
 218498	Tam ekran Amiga
 4C3B6C	Atari ST penceresi
 86A3D4	Amiga penceresi
+F496B4	OS-9 Level I penceresi
+1FC249	Tam ekran OS-9 Level I
+BD514E	OS-9 Level II penceresi
+BB908C	Tam ekran OS-9 Level II
 38EA10	PC öykünücüsü
 6F0855	Televizyon
 259069	SourceForge istemcisi
@@ -503,6 +507,29 @@ D6B80E	Uzat
 E78579	Sığdır
 FA59DD	Resim okunamıyor
 44D58D	Renk...
+38A15B	Klavye
+C430B7	Düzen
+E56CA4	Klavye düzeni:
+0BD4B4	Geçerli düzen:
+72D5A6	Kod sayfası:
+CAEA1A	Mavi: Alt Gr ile
+4AB8FF	Kırmızı: ölü tuş
+C704F7	Hemen değişti, CONFIG.SYS içinde saklandı.
+52903D	Yalnızca bu oturum için (CONFIG.SYS saklanmadı).
+7DA8AC	Yardım - Klavye
+C13E1D	Düzen: listeden seçilince hemen çekirdeğe verilir (tüm oturumlar) ve CONFIG.SYS içinde saklanır (DEVINFO=KBD). Çizim: üstte Shift, altta normal, mavi Alt Gr, kırmızı ölü tuş.
+C89CDA	Yineleme gecikmesi
+F98784	Yineleme hızı
+6F363B	Kısa
+A50656	Uzun
+A4F60B	Kanada Fransızcası
+9F1888	Çekya
+4BA67E	Macaristan
+A2F804	Polonya
+A02012	İsviçre Fransızcası
+DEFF5F	İsviçre Almancası
+6F69AE	Slovenya
+093A1A	Yugoslavya
 [LAUNCHPAD]
 247EAE	Yenile
 FFE849	LaunchPad'e ekle

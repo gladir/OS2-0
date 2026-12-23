@@ -4,6 +4,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 
 - [Test de charge (APPS/PMETER.PAS)](#test-de-charge-appspmeterpas)
 - [Pascal Developer (PASDEV.PAS) et dossier Developer Kit](#pascal-developer-pasdevpas-et-dossier-developer-kit)
+- [Pascal Developer : 55 exemples (IMAGE/PASCAL, C:\PASCAL)](#pascal-developer--55-exemples-imagepascal-cpascal)
 - [Pascal Developer : Aide → Index, référence du langage (IMAGE/VIEW/PASCAL.IPF)](#pascal-developer--aide--index-référence-du-langage-imageviewpascalipf)
 - [Télécharger le code source d'OS2-Zero (GETSRC.PAS)](#télécharger-le-code-source-dos2-zero-getsrcpas)
 - [OS2-Zero Debugger (APPS/OS2DBG.PAS)](#os2-zero-debugger-appsos2dbgpas)
@@ -39,7 +40,9 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Rust Developer (APPS/RUSTDEV.PAS)](#rust-developer-appsrustdevpas)
 - [Vitrine Studio (APPS/DEVENV.PAS)](#vitrine-studio-appsdevenvpas)
 - [Vitrine Studio Code (APPS/CODE.PAS)](#vitrine-studio-code-appscodepas)
+- [Vitrine Studio Code : menu Chat et clavardage avec ZeroCode (nouveau)](#vitrine-studio-code--menu-chat-et-clavardage-avec-zerocode-nouveau)
 - [Logo (APPS/LOGO.PAS)](#logo-appslogopas)
+- [ZeroCode (APPS/ZEROCODE.PAS)](#zerocode-appszerocodepas)
 
 ## Test de charge (APPS/PMETER.PAS)
 
@@ -76,14 +79,14 @@ Le bureau a maintenant un dossier <b>Developer Kit</b> qui contient <b>Pascal De
 	<tr><td>Fenêtres MDI</td><td>Les sources s'ouvrent dans des fenêtres d'édition dessinées dans la zone de travail : barre de titre aux couleurs du système (glisser pour déplacer, double clic ou case de droite pour agrandir, case de gauche pour fermer), barres de défilement, coin de redimensionnement ; menu Fenêtre : Mosaïque, Cascade, Suivante (F6), Messages, Liste (Alt+0), Fermer tout.</td></tr>
 	<tr><td>Coloration syntaxique</td><td>Mots réservés, directives <code>{$...}</code>, commentaires <code>{ }</code>, <code>(* *)</code> et <code>//</code> (même sur plusieurs lignes), chaînes et caractères <code>#nn</code>, nombres décimaux et hexadécimaux.</td></tr>
 	<tr><td>Fichier, Édition, Recherche</td><td>Nouveau (Ctrl+N), Ouvrir (F3 : liste des répertoires et des sources), Enregistrer (F2), Enregistrer sous, Enregistrer tout, Fermer (Alt+F3), Quitter (Alt+X) ; Couper, Copier, Coller (presse-papiers de PM, touches CUA et Borland), Effacer, Tout sélectionner ; Rechercher (Ctrl+F), Occurrence suivante (Ctrl+L), Aller à la ligne (Ctrl+G), Ouvrir le fichier au curseur (Ctrl+Entrée, pour un <code>Uses</code> ou un <code>{$I}</code>).</td></tr>
-	<tr><td>Compiler (F9)</td><td>Le source est enregistré puis compilé par <b>OS2PC.EXE</b>, le compilateur OS2PC compilé par lui-même pour OS/2-0 ; sa sortie standard est redirigée vers un fichier et ses messages (erreurs, avertissements avec leur numéro de ligne) vont dans la fenêtre <b>Messages</b> : un double clic va à la ligne en cause. Le compilateur tourne en arrière-plan (DosExecPgm asynchrone, fin attendue par un minuteur et DosWaitChild) : l'EDI et le bureau restent utilisables pendant la compilation. Une boîte <b>Compilation</b>, comme celle de Borland Pascal, montre le fichier principal, la destination, l'étape (lecture du source, déclarations, procédures et instructions, génération du code, écriture du .EXE), la ligne en cours sur le nombre de lignes, les erreurs, les avertissements, la durée et une barre de progression ; elle se ferme à la fin. Son bouton <b>Annuler</b> (ou Échap) arrête le compilateur (DosKillProcess) : la sortie déjà produite reste dans la fenêtre Messages et l'EDI est aussitôt prêt pour une nouvelle compilation. OS2PC publie sa progression avec l'option <code>-PRG</code> dans la mémoire partagée <code>\SHAREMEM\OS2PC.PRG</code> créée par Pascal Developer (aucune écriture sur disque).</td></tr>
+	<tr><td>Compiler (Alt+F9), Make (F9)</td><td>Le source est enregistré puis compilé par <b>OS2PC.EXE</b>, le compilateur OS2PC compilé par lui-même pour OS/2-0 ; sa sortie standard est redirigée vers un fichier et ses messages (erreurs, avertissements avec leur numéro de ligne) vont dans la fenêtre <b>Messages</b> : un double clic va à la ligne en cause. Le compilateur tourne en arrière-plan (DosExecPgm asynchrone, fin attendue par un minuteur et DosWaitChild) : l'EDI et le bureau restent utilisables pendant la compilation. Une boîte <b>Compilation</b>, comme celle de Borland Pascal, montre le fichier principal, la destination, l'étape (lecture du source, déclarations, procédures et instructions, génération du code, écriture du .EXE), la ligne en cours sur le nombre de lignes, les erreurs, les avertissements, la durée et une barre de progression ; elle se ferme à la fin. Son bouton <b>Annuler</b> (ou Échap) arrête le compilateur (DosKillProcess) : la sortie déjà produite reste dans la fenêtre Messages et l'EDI est aussitôt prêt pour une nouvelle compilation. OS2PC publie sa progression avec l'option <code>-PRG</code> dans la mémoire partagée <code>\SHAREMEM\OS2PC.PRG</code> créée par Pascal Developer (aucune écriture sur disque).</td></tr>
 	<tr><td>Destination</td><td>Menu Compiler : <b>OS/2 Presentation Manager</b> (par défaut, symbole <code>OS2PM</code>) ou <b>OS/2 Console</b> (symbole <code>OS2CONSOLE</code>).</td></tr>
 	<tr><td>Exécuter (Ctrl+F9)</td><td>Compile si le source a changé, puis lance le programme : directement pour PM, dans une fenêtre OS/2 (pause à la fin) pour une console ; un programme compilé pour PM qui n'ouvre aucune fenêtre (ni WinInitialize ni WinCreateStdWindow : un simple WriteLn) est lui aussi lancé dans une fenêtre OS/2, sinon sa sortie ne serait visible nulle part ; Paramètres : arguments du programme.</td></tr>
 	<tr><td>Information</td><td>Taille du code, des données, de la pile et du fichier .EXE, importations, lignes compilées, durée, avertissements et erreurs de la dernière compilation.</td></tr>
 	<tr><td>Barre d'état et menu contextuel</td><td>Ligne et colonne du curseur, Insertion ou Refrappe (touche Ins), fichier modifié, destination ; bouton 2 de la souris (ou Maj+F10) : Couper, Copier, Coller, Effacer, Tout sélectionner, Ouvrir le fichier au curseur, Aller à la ligne, Compiler, Exécuter, Information.</td></tr>
 </table>
 
-Alt+F9 (réduire) et F10 (menu) sont des touches du système d'OS/2 : la compilation est sur F9 (le « Make » de Borland). Deux exemples sont copiés sur le CD-ROM : <b>BONJOUR.PAS</b> (fenêtre de PM) et <b>HELLO.PAS</b> (console).
+F10 (menu) est une touche du système d'OS/2. Alt+F9 et Alt+F4, accélérateurs du système (réduire, fermer), sont pris par Pascal Developer pour Compiler et Jusqu'au retour, comme dans l'EDI de Free Pascal (voir plus bas) ; F9 est le Make. Deux exemples sont copiés sur le CD-ROM : <b>BONJOUR.PAS</b> (fenêtre de PM) et <b>HELLO.PAS</b> (console).
 
 <b>Corrigé</b> : un programme console lancé par <b>Exécuter</b> (Ctrl+F9) disparaissait si vite qu'on croyait qu'il n'avait jamais été lancé. Pascal Developer demandait <code>CMD /C HELLO.EXE /C PAUSE</code>, mais <code>/C</code> prend tout le reste de la ligne comme une seule commande : « /C PAUSE » devenait un paramètre du programme et la fenêtre se fermait dès la fin du programme. Pascal Developer enchaîne maintenant les commandes avec <code>&amp;</code>, que CMD.EXE comprend (voir <a href="Commandes#commandes-enchaînées-de-cmdexe----et--nouveau">Commandes enchaînées de CMD.EXE</a>) : à la fin du programme, la fenêtre affiche « *** HELLO.EXE : programme terminé (code de retour 0) *** » avec le vrai code de retour (<code>Halt(n)</code> donne n), puis « Appuyez sur une touche pour fermer cette fenêtre... ». Une touche ferme la fenêtre et rend la main à Pascal Developer. Les paramètres d'exécution (menu Exécuter → Paramètres...) sont toujours passés au programme.
 
@@ -94,6 +97,132 @@ Alt+F9 (réduire) et F10 (menu) sont des touches du système d'OS/2 : la compila
 
 <img width="640" height="480" alt="Pascal Developer : fichier include introuvable, une seule erreur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_INCLUDE.png" />
 
+<b>Corrigé</b> (accents des menus et des messages) : le menu s'appelait « Fenètre » parce que la fonction <code>Acc</code> de PASDEV.PAS traduisait <code>^e</code> en é, alors que l'accent circonflexe ê s'écrit <code>^x</code> (et è <code>^g</code>). Toutes les chaînes affichées ont été relues : « Fenêtre », « fenêtre(s) », « arrêter », « arrêté », « flèches », « Paramètres », « être » sont maintenant justes, et « Mosaïque » prend le ï (#139) au lieu d'un î.
+
+<img width="640" height="480" alt="Pascal Developer : le menu Fenêtre, Mosaïque, Cascade, Suivante, Messages, Liste, Fermer tout" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_MENU_FENETRE.png" />
+
+<b>Nouveau</b> (menu Exécuter, comme l'EDI de Free Pascal) : Exécuter (Ctrl+F9), <b>Pas à pas</b> (F8), <b>Tracer</b> (F7), <b>Aller au curseur</b> (F4), <b>Jusqu'au retour</b> (Alt+F4), <b>Répertoire d'exécution...</b>, Paramètres... et <b>Réinitialiser le programme</b> (Ctrl+F2).
+
+<img width="640" height="480" alt="Pascal Developer : le menu Exécuter, Exécuter, Pas à pas, Tracer, Aller au curseur, Jusqu'au retour, Répertoire d'exécution, Paramètres, Réinitialiser le programme" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_MENU_EXECUTER.png" />
+
+<ul>
+<li><b>Répertoire d'exécution</b> : le répertoire de départ du programme lancé par Exécuter ou par le débogueur (vide : le répertoire courant de Pascal Developer). Le noyau copie le répertoire courant du parent à la création du processus : Pascal Developer s'y place le temps de lancer le programme, puis revient au sien. Ci-dessous, T1.EXE lancé avec le répertoire D:\ affiche « Répertoire courant : D:\ ».</li>
+<li><b>Réinitialiser le programme</b> (Ctrl+F2) arrête le dernier programme lancé par Pascal Developer : programme de PM (sa fenêtre disparaît), programme en console (la session et sa fenêtre OS/2 se ferment) ou séance de débogage (le débogueur et le programme débogué). Les descendants du processus sont arrêtés aussi : <code>KrnTaskCtl 11</code> donne le parent d'un processus.</li>
+<li><b>Pas à pas, Tracer, Aller au curseur, Jusqu'au retour</b> : OS2PC n'écrit pas d'informations de ligne dans les programmes ; un pas à pas ligne par ligne du source n'est donc pas possible, et Pascal Developer ne fait pas semblant. Ces commandes compilent le programme avec sa carte des procédures (<code>OS2PC -GD</code>, fichier .MAP) et l'ouvrent dans le vrai débogueur d'OS2-Zero, <a href="#os2-zero-debugger-appsos2dbgpas">OS2-Zero Debugger</a> (DosExecPgm EXEC_TRACE, KrnTaskCtl 60 à 70), où le pas à pas se fait <b>par instruction</b> (F7, F8, F4, Alt+F8 dans sa fenêtre, procédures nommées par la carte) :
+<ul>
+<li>Tracer (F7) et Pas à pas (F8) : le programme s'arrête au début de son corps (<code>Main</code>). Si une séance de débogage est déjà ouverte, la barre d'état renvoie à la fenêtre du débogueur.</li>
+<li>Aller au curseur (F4) : le programme s'exécute jusqu'à l'<b>entrée de la procédure ou de la fonction</b> qui contient le curseur (pas jusqu'à la ligne) ; Pascal Developer trouve son nom en lisant le source (en-têtes Procedure/Function, sauf Forward et External, blocs Begin/Case/Record/Asm... End ; une procédure imbriquée s'appelle EXTERNE_INTERNE, comme dans la carte d'OS2PC). Curseur dans le corps du programme : arrêt au début de Main.</li>
+<li>Jusqu'au retour (Alt+F4) : jusqu'à l'entrée de la procédure du curseur, puis jusqu'à son retour dans l'appelant.</li>
+</ul>
+Le débogueur reçoit les nouvelles options <code>/ARRET:NOM</code> et <code>/RETOUR</code> (voir OS2-Zero Debugger). Un programme en console débogué ainsi n'a pas de fenêtre de console : ses WriteLn ne s'affichent pas.</li>
+</ul>
+
+<img width="640" height="480" alt="Pascal Developer : T1.EXE lancé par Ctrl+F9 avec le répertoire d'exécution D:\ affiche Répertoire courant : D:\" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_REPERTOIRE_EXEC.png" />
+
+<img width="640" height="480" alt="Pascal Developer : F4 avec le curseur dans la fonction Carre ; OS2-Zero Debugger arrêté à l'entrée de CARRE, appelée par AFFICHE" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_ALLER_CURSEUR.png" />
+
+<img width="640" height="480" alt="Pascal Developer : Alt+F4 avec le curseur dans Affiche ; OS2-Zero Debugger arrêté dans Main juste après le call AFFICHE" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_JUSQU_RETOUR.png" />
+
+<b>Nouveau</b> (menu Compiler, comme l'EDI de Free Pascal) : <b>Compiler</b> (Alt+F9 : le source actif), <b>Make</b> (F9), <b>Construire</b>, <b>Fichier principal...</b>, <b>Effacer le fichier principal</b>, Information..., <b>Messages du compilateur</b> (F12 : la fenêtre Messages) et la destination (OS/2 Presentation Manager ou OS/2 Console).
+
+<img width="640" height="480" alt="Pascal Developer : le menu Compiler, Compiler, Make, Construire, Fichier principal, Effacer le fichier principal, Information, Messages du compilateur, destination" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_MENU_COMPILER.png" />
+
+<ul>
+<li><b>Fichier principal</b> : le programme que compilent Make et Construire et que lancent Exécuter et le débogueur, quel que soit le source actif (comme le « Primary file » de Free Pascal) ; son nom s'affiche dans la barre d'état devant la destination. <b>Effacer le fichier principal</b> revient au source actif.</li>
+<li><b>Make</b> (F9) ne compile que si le programme n'est pas à jour : pas encore compilé, source modifié dans l'éditeur ou plus récent que le .EXE, autre destination. Sinon la fenêtre Messages dit « Make : C:\T1.EXE est à jour ». <b>Construire</b> compile toujours. Les programmes d'OS2PC tiennent dans un seul source (sans unités) : Make et Construire ne diffèrent que par ce test.</li>
+<li>Exécuter (Ctrl+F9) utilise le même test : il ne recompile que si besoin.</li>
+</ul>
+
+<img width="640" height="480" alt="Pascal Developer : la boîte Fichier principal" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_FICHIER_PRINCIPAL.png" />
+
+<img width="640" height="480" alt="Pascal Developer : F9 (Make) sur un programme à jour ; la fenêtre Messages (F12) dit que T1.EXE est à jour" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_MAKE.png" />
+
+Un message trop long pour la barre d'état (écran de 640 points) recouvre maintenant les champs de la position jusqu'à la touche suivante.
+
+
+## Pascal Developer : 55 exemples (IMAGE/PASCAL, C:\PASCAL)
+
+<b>Nouveau.</b> Pascal Developer, l'EDI d'OS2PC, est livré avec <b>55 programmes d'exemple</b> pour apprendre le Pascal d'OS2-Zero : du premier <code>WriteLn</code> aux programmes Presentation Manager, en passant par les algorithmes classiques, les fichiers et les unités Dos, Crt, Strings, Graph et SANE. Ils sont dans <code>IMAGE/PASCAL</code> du dépôt, sur le CD dans <b>C:\PASCAL</b> (sur le disque dur après l'installation, comme les autres répertoires d'exemples). Chaque fichier (noms 8.3, numérotés dans l'ordre où les lire) commence par un commentaire dont la première ligne dit ce qu'il montre, suivie d'une explication ; le source lui-même est commenté.
+
+<ul>
+	<li><b>Fichier → Exemples...</b> (et <b>Aide → Exemples de programmes...</b>) ouvre la boîte « Exemples de Pascal Developer » : la liste des fichiers de C:\PASCAL avec leur description (la première ligne du commentaire), et la description complète de l'exemple choisi sous la liste. Entrée, double clic ou <b>Ouvrir</b> ouvre l'exemple dans l'éditeur ; il ne reste qu'à faire Alt+F9 (compiler) ou Ctrl+F9 (compiler et exécuter).</li>
+	<li>Au démarrage sans fichier, Pascal Developer se place dans C:\PASCAL et la barre d'état le rappelle (« Exemples à essayer : menu Fichier, Exemples ») ; la boîte <b>Ouvrir</b> (F3) s'ouvre alors dans C:\PASCAL, et sa liste propose toujours une ligne <code>&lt;Exemples : C:\PASCAL\&gt;</code> pour y revenir. Ouvrir un exemple remplace la fenêtre NONAME1.PAS vide du démarrage, comme dans Borland Pascal.</li>
+	<li>Les programmes en mode texte (console, Crt) s'exécutent dans la fenêtre de console de Pascal Developer, les programmes Graph dans leur fenêtre « NOM.EXE - Graph » de 640 × 480, les programmes PM dans leur propre fenêtre. Le répertoire C:\PASCAL est cherché, dans l'ordre, dans C:\, D:\, puis à côté de PASDEV.EXE.</li>
+</ul>
+
+<table>
+	<thead>
+		<tr><th>Fichier</th><th>Ce qu'il montre</th><th>Genre</th></tr>
+	</thead>
+	<tbody>
+		<tr><td><b>01BONJOU.PAS</b></td><td>Bonjour le monde : le premier programme Pascal (WriteLn)</td><td>console</td></tr>
+		<tr><td><b>02VARIAB.PAS</b></td><td>Variables et types simples (Integer, LongInt, Int64, Real, Char, Boolean, String) et SizeOf</td><td>console</td></tr>
+		<tr><td><b>03CONST.PAS</b></td><td>Constantes, constantes typées et tableaux constants</td><td>console</td></tr>
+		<tr><td><b>04ENTREE.PAS</b></td><td>Entrées et sorties : ReadLn, Write et formats d'affichage (:largeur:décimales)</td><td>console, saisie</td></tr>
+		<tr><td><b>05OPERAT.PAS</b></td><td>Opérateurs : arithmétique, Div et Mod, logique, bits (And, Or, Xor, Shl, Shr, Not) et comparaisons</td><td>console</td></tr>
+		<tr><td><b>06SICASE.PAS</b></td><td>Décisions : If ... Then ... Else et Case ... Of</td><td>console</td></tr>
+		<tr><td><b>07BOUCLE.PAS</b></td><td>Boucles : For, While, Repeat, Break et Continue</td><td>console</td></tr>
+		<tr><td><b>08PROCED.PAS</b></td><td>Procédures et fonctions : découper un programme en sous-programmes</td><td>console</td></tr>
+		<tr><td><b>09PARVAR.PAS</b></td><td>Paramètres par valeur, par adresse (Var) et constants (Const)</td><td>console</td></tr>
+		<tr><td><b>10RECURS.PAS</b></td><td>Récursivité : factorielle (Int64), puissance, chiffres et palindromes</td><td>console</td></tr>
+		<tr><td><b>11HANOI.PAS</b></td><td>Tours de Hanoï : un problème résolu par la récursivité</td><td>console</td></tr>
+		<tr><td><b>12TABLEA.PAS</b></td><td>Tableaux à une dimension (statistiques) et à deux (matrice)</td><td>console</td></tr>
+		<tr><td><b>13CHAINE.PAS</b></td><td>Chaînes : Length, Copy, Pos, Insert, Delete, UpCase, Str et Val</td><td>console</td></tr>
+		<tr><td><b>14ENREG.PAS</b></td><td>Enregistrements (Record) : champs, With, tableau de fiches</td><td>console</td></tr>
+		<tr><td><b>15ENSEMB.PAS</b></td><td>Ensembles (Set Of) : appartenance, union, intersection, différence</td><td>console</td></tr>
+		<tr><td><b>16ENUMER.PAS</b></td><td>Types énumérés et intervalles : Ord, Succ, Pred, Low, High</td><td>console</td></tr>
+		<tr><td><b>17CARACT.PAS</b></td><td>Caractères : Ord, Chr, UpCase, table des codes (page 850) et chiffre de César</td><td>console</td></tr>
+		<tr><td><b>18POINTE.PAS</b></td><td>Pointeurs : New, Dispose, ^, @, Nil, GetMem et FreeMem</td><td>console</td></tr>
+		<tr><td><b>19LISTE.PAS</b></td><td>Listes chaînées : insérer, parcourir, chercher, inverser, libérer</td><td>console</td></tr>
+		<tr><td><b>20PILE.PAS</b></td><td>Pile et file : parenthèses équilibrées et notation polonaise inverse</td><td>console</td></tr>
+		<tr><td><b>21ARBRE.PAS</b></td><td>Arbre binaire de recherche : insérer, parcourir dans l'ordre, chercher</td><td>console</td></tr>
+		<tr><td><b>22FTEXTE.PAS</b></td><td>Fichiers texte : Assign, Rewrite, Append, Reset, ReadLn, Eof et IOResult</td><td>console, fichiers</td></tr>
+		<tr><td><b>23FTYPE.PAS</b></td><td>Fichiers typés (File Of) : accès direct avec Seek et FileSize</td><td>console, fichiers</td></tr>
+		<tr><td><b>24BULLE.PAS</b></td><td>Tri à bulles et tri par insertion, avec le nombre de comparaisons</td><td>console</td></tr>
+		<tr><td><b>25RAPIDE.PAS</b></td><td>Tri rapide (Quicksort) de 10 000 nombres et vérification</td><td>console</td></tr>
+		<tr><td><b>26DICHOT.PAS</b></td><td>Recherche dichotomique (binaire) dans un tableau trié</td><td>console</td></tr>
+		<tr><td><b>27CRIBLE.PAS</b></td><td>Nombres premiers : crible d'Ératosthène et décomposition en facteurs</td><td>console</td></tr>
+		<tr><td><b>28PGCD.PAS</b></td><td>PGCD et PPCM par l'algorithme d'Euclide ; fractions simplifiées</td><td>console</td></tr>
+		<tr><td><b>29FIBO.PAS</b></td><td>Suite de Fibonacci : itérative, récursive, mémorisée, et nombre d'or</td><td>console</td></tr>
+		<tr><td><b>30BASES.PAS</b></td><td>Conversion de bases : binaire, octal, hexadécimal et base quelconque</td><td>console</td></tr>
+		<tr><td><b>31REELS.PAS</b></td><td>Calcul en nombres réels : Sqrt, Sin, Cos, ArcTan, Ln, Exp, Round, Trunc, Frac</td><td>console</td></tr>
+		<tr><td><b>32EQUAT.PAS</b></td><td>Équation du second degré et méthode de Newton</td><td>console</td></tr>
+		<tr><td><b>33DATES.PAS</b></td><td>Date et heure avec l'unité Dos : GetDate, GetTime, jour de la semaine</td><td>console, Dos</td></tr>
+		<tr><td><b>34REPERT.PAS</b></td><td>Lister un répertoire avec l'unité Dos : FindFirst, FindNext, DiskFree</td><td>console, Dos</td></tr>
+		<tr><td><b>35COULEU.PAS</b></td><td>Unité Crt : couleurs du texte et du fond (TextColor, TextBackground, HighVideo)</td><td>Crt</td></tr>
+		<tr><td><b>36FENETR.PAS</b></td><td>Unité Crt : GotoXY, WhereX, cadres, zones de couleur et barre de progression (Delay)</td><td>Crt</td></tr>
+		<tr><td><b>37TOUCHE.PAS</b></td><td>Unité Crt : lire le clavier touche par touche (ReadKey, KeyPressed, flèches)</td><td>Crt, clavier</td></tr>
+		<tr><td><b>38DEVINE.PAS</b></td><td>Jeu de devinettes : trouver un nombre secret (Random, ReadLn, couleurs)</td><td>Crt, saisie</td></tr>
+		<tr><td><b>39VARIAN.PAS</b></td><td>Enregistrements à variantes : un Record dont les champs changent (Case dans un Record)</td><td>console</td></tr>
+		<tr><td><b>40TRIFUS.PAS</b></td><td>Tri fusion : diviser pour régner, et comparaison des temps de tri (GetTime)</td><td>console</td></tr>
+		<tr><td><b>41PCHAR.PAS</b></td><td>Unité Strings : chaînes terminées par un zéro (PChar, StrPCopy, StrCopy, StrEnd, StrComp...)</td><td>console</td></tr>
+		<tr><td><b>42EXITVA.PAS</b></td><td>Exit(Valeur) : sortir d'une fonction en donnant son résultat</td><td>console</td></tr>
+		<tr><td><b>43PROCVA.PAS</b></td><td>Types procédure : passer une fonction en paramètre (intégration de Simpson)</td><td>console</td></tr>
+		<tr><td><b>44GRAPH.PAS</b></td><td>Unité Graph : lignes, cercles, ellipses, secteurs, remplissages, couleurs et texte</td><td>Graph</td></tr>
+		<tr><td><b>45COURBE.PAS</b></td><td>Unité Graph : tracer des courbes y = f(x) avec axes et graduations</td><td>Graph</td></tr>
+		<tr><td><b>46PMFENE.PAS</b></td><td>Presentation Manager : une fenêtre OS/2 native (WinCreateStdWindow, WM_PAINT, clics)</td><td>PM</td></tr>
+		<tr><td><b>47PMDESS.PAS</b></td><td>Presentation Manager : dessiner avec GPI (lignes, boîtes, cercles, texte), clic pour ajouter</td><td>PM</td></tr>
+		<tr><td><b>48DOSCAL.PAS</b></td><td>Appeler l'API d'OS/2 : DosBeep, DosGetDateTime, DosQuerySysInfo, DosSleep</td><td>console, API</td></tr>
+		<tr><td><b>49SANE.PAS</b></td><td>Unité SANE : fonctions numériques d'Apple (Log2, XpwrY, Compound, Annuity...)</td><td>console</td></tr>
+		<tr><td><b>50ANSIST.PAS</b></td><td>Chaînes longues : la directive {$H+} et le type AnsiString</td><td>console</td></tr>
+		<tr><td><b>51MSGBOX.PAS</b></td><td>Presentation Manager : boîtes de message (WinMessageBox) ; le programme devine votre nombre</td><td>PM</td></tr>
+		<tr><td><b>52MATRIC.PAS</b></td><td>Matrices : addition, produit, transposée, déterminant et système linéaire (Gauss)</td><td>console</td></tr>
+		<tr><td><b>53VIE.PAS</b></td><td>Le jeu de la vie de Conway, animé dans la console avec l'unité Crt</td><td>Crt</td></tr>
+		<tr><td><b>54PARAMS.PAS</b></td><td>Paramètres de la ligne de commande : ParamCount, ParamStr, Halt (Exécuter → Paramètres)</td><td>console</td></tr>
+		<tr><td><b>55CALCUL.PAS</b></td><td>Calculatrice : analyser et évaluer une expression (descente récursive)</td><td>console, saisie</td></tr>
+	</tbody>
+</table>
+
+<b>Essais</b> : les 55 exemples se compilent par OS2PC sans erreur. Dans OS2-Zero (QEMU, CD de démonstration), 43 programmes console ont été exécutés depuis l'invite de commande (console série) avec la sortie attendue, ainsi que 44GRAPH et 45COURBE ; depuis Pascal Developer (Fichier → Exemples, puis Ctrl+F9) : 07BOUCLE, 04ENTREE (saisie), 55CALCUL (saisie), 54PARAMS (Exécuter → Paramètres <code>12 7 + 3.5 x</code>), les programmes Crt 35COULEU, 36FENETR, 37TOUCHE, 38DEVINE et 53VIE, les programmes Graph 44GRAPH et 45COURBE, et les programmes PM 46PMFENE, 47PMDESS et 51MSGBOX. Le .EXE s'écrit à côté du source (lors des essais : C:\PASCAL\07BOUCLE.EXE...) ; si le répertoire du source n'accepte pas l'écriture, Pascal Developer compile dans son répertoire de travail (D:\, le disque virtuel du CD de démonstration).
+
+<b>Limites d'OS2PC</b> rencontrées en écrivant les exemples (les exemples les évitent) : <code>Not</code> appliqué à une constante entière (<code>Not 0</code>) donne un booléen au lieu de -1 (sur une variable, le résultat est juste) ; un tableau indicé par des caractères (<code>Array['A'..'C']</code>) avec un caractère littéral en indice (<code>H['B']</code>) provoque l'erreur 201 (avec une variable Char, il fonctionne) ; <code>WriteLn(A = B)</code> sur deux chaînes n'écrit rien (passer par une variable Boolean) ; <code>StrCat</code>, <code>StrPos</code> et <code>StrScan</code> de l'unité Strings reçoivent leurs deux paramètres inversés (<code>StrCopy(StrEnd(A), B)</code> remplace StrCat) ; les objets (<code>Object</code>) et les classes à méthodes déclarées hors du type sont refusés (« identificateur déjà déclaré ») ; <code>Window</code> de l'unité Crt ne limite que GotoXY, WhereX et WhereY (ClrScr et WriteLn gardent tout l'écran) ; pas de SysUtils (IntToStr...) ni de StringOfChar ; <code>Random(N)</code> est limité à 32 767.
+
+<img width="640" height="480" alt="OS2-Zero : Pascal Developer, le menu Fichier avec Exemples..." src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_MENU_FICHIER.png" />
+<img width="640" height="480" alt="OS2-Zero : Pascal Developer, la boîte Exemples de C:\PASCAL avec la description de 07BOUCLE.PAS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_EXEMPLES.png" />
+<img width="640" height="480" alt="OS2-Zero : Pascal Developer, 07BOUCLE.PAS compilé et exécuté par Ctrl+F9 dans la console" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_EXEMPLE_EXEC.png" />
+<img width="640" height="480" alt="OS2-Zero : Pascal Developer, l'exemple Crt 35COULEU (les 16 couleurs du texte et du fond)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_EXEMPLE_CRT.png" />
+<img width="640" height="480" alt="OS2-Zero : Pascal Developer, l'exemple Graph 44GRAPH dans sa fenêtre de 640 x 480" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_EXEMPLE_GRAPH.png" />
+<img width="640" height="480" alt="OS2-Zero : Pascal Developer, l'exemple Presentation Manager 47PMDESS (dessin GPI, cercles ajoutés par des clics)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_EXEMPLE_PM.png" />
 
 ## Pascal Developer : Aide → Index, référence du langage (IMAGE/VIEW/PASCAL.IPF)
 
@@ -103,13 +232,17 @@ Alt+F9 (réduire) et F10 (menu) sont des touches du système d'OS/2 : la compila
 	<li><b>Menu Aide</b> : <b>Index</b> (le livre s'ouvre avec l'index alphabétique dans le volet de gauche : <code>VIEW PASCAL /INDEX</code>), <b>Sommaire</b> (table des matières), <b>Aide sur le mot</b> (Ctrl+F1 : la page du mot sous le curseur, par exemple WriteLn, Crt, Begin ou le R de <code>{$R-}</code> ; un mot inconnu affiche l'index avec un message), <b>Mots réservés</b>, puis Touches (F1) et À propos. Le menu contextuel de l'éditeur propose aussi « Aide sur &lt;mot&gt; ». PASCAL.INF et VIEW.EXE sont cherchés à côté de PASDEV.EXE, puis dans C:\ ; un message clair s'affiche si l'un manque.</li>
 	<li><b>Le livre</b> (606 sujets, 925 entrées d'index) : introduction et premiers pas (structure d'un programme, compilation, Pascal Developer, particularités d'OS2PC), éléments du langage, <b>mots réservés</b> (une page-liste qui donne le rôle de chacun, puis une page par mot : rôle, syntaxe, remarques, exemple ; les 51 mots de Turbo Pascal plus Try, Except, Finally, Raise et Class), directives de déclaration (Absolute, External, Forward, Assembler...), <b>unités</b> et une page pour chacune de leurs <b>procédures et fonctions</b> (414 pages : System, Crt, Dos, Strings, Printer, Overlay, Objects, Graph, Graph3, MSGraph, SANE, Transcend ; WinDos et Turbo3 ont leur page d'unité), <b>types de données</b> (35, avec leur taille mesurée sous OS2-Zero), <b>constantes et variables</b> prédéfinies, directives de compilation, codes d'erreur, et <b>Appeler l'API d'OS/2</b> (External, paramètres 32 bits, DOSCALLS, un programme Presentation Manager minimal).</li>
 	<li><b>Exemples vérifiés</b> : 62 des 63 exemples complets du livre se compilent par OS2PC (le 63e est un fragment voulu) et 44 ont été exécutés dans OS2-Zero avec la sortie annoncée.</li>
-	<li><b>Limites d'OS2PC</b> trouvées en écrivant le livre et décrites telles quelles à la page « Particularités d'OS2PC » : <code>Exit(Valeur)</code> compile mais la fonction rend 0 ; passer une routine en paramètre d'un type procédural donne l'erreur 216 (une variable procédurale fonctionne) ; <code>{$H+}</code> ne change pas <code>String</code> en AnsiString (une AnsiString déclarée fonctionne) ; NewStr (Objects) donne l'erreur 216 ; SANE rend des résultats faux ; Graph s'arrête au chargement (Graph3 et MSGraph sont décrites comme non fonctionnelles) ; pas de méthodes d'objets, d'Overload ni d'unités écrites par l'utilisateur.</li>
+	<li><b>Limites d'OS2PC</b> trouvées en écrivant le livre et décrites à la page « Particularités d'OS2PC » : pas de méthodes d'objets, d'Overload ni d'unités écrites par l'utilisateur. Les autres limites relevées alors (<code>Exit(Valeur)</code>, routine passée en paramètre, <code>{$H+}</code>, NewStr, SANE, Graph, Graph3 et MSGraph) sont corrigées : voir le paragraphe « Corrigé » ci-dessous.</li>
 	<li><b>VIEW</b> reçoit l'option <code>/INDEX</code> (voir [Commandes](Commandes)) ; la construction compile IMAGE/VIEW/PASCAL.IPF en PASCAL.INF par TOOLS/IPFC.PAS (BUILD.sh et BUILD.BAT), et l'installation le copie avec les autres .INF.</li>
 </ul>
 
-<img width="640" height="480" alt="OS2-Zero : Pascal Developer, menu Aide (Index, Sommaire, Aide sur le mot Ctrl+F1, Mots réservés)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_MENU_AIDE.png" />
+<img width="640" height="480" alt="OS2-Zero : Pascal Developer, menu Aide (Index, Sommaire, Aide sur le mot Ctrl+F1, Mots réservés, Exemples de programmes)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_MENU_AIDE.png" />
 <img width="640" height="480" alt="OS2-Zero : Pascal Developer, Aide → Index : l'index alphabétique de la référence du langage" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_INDEX.png" />
 <img width="640" height="480" alt="OS2-Zero : Pascal Developer, Ctrl+F1 sur WriteLn : la page de la procédure" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_AIDE_WRITELN.png" />
+
+<b>Corrigé.</b> Les limites d'OS2PC que le livre décrivait sont corrigées dans le compilateur (détails : [Construction](Construction#os2pc--sane-exitvaleur-routines-en-paramètre-h-newstr-et-unités-graphiques-corrigé)) : <code>Exit(Valeur)</code> rend la valeur, une routine se passe en paramètre d'un type procédural, <code>{$H+}</code> fait de <code>String</code> une AnsiString, NewStr fonctionne, SANE rend des résultats justes (calculés au x87), et les unités <b>Graph</b>, <b>Graph3</b> et <b>MSGraph</b> ouvrent une fenêtre graphique de 640 × 480 en 16 couleurs (nouvelle bibliothèque W32GUI.DLL). Un programme graphique lancé par Pascal Developer (Exécuter) s'ouvre donc dans sa fenêtre « NOM.EXE - Graph ». Les pages correspondantes de PASCAL.INF (Particularités d'OS2PC, unités Graph, Graph3, MSGraph et SANE, Exit, types procéduraux, {$H}, NewStr) décrivent maintenant ce comportement.
+
+<img width="640" height="480" alt="OS2-Zero : programme Uses Graph compilé par OS2PC, dans sa fenêtre W32GUI.DLL" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS2PC_GRAPH.png" />
 <img width="640" height="480" alt="OS2-Zero : Pascal Developer, Aide → Mots réservés : la liste des mots et leur rôle" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_MOTS_RESERVES.png" />
 <img width="640" height="480" alt="OS2-Zero : référence du langage, page du mot réservé For" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_AIDE_MOTRESERVE.png" />
 <img width="640" height="480" alt="OS2-Zero : référence du langage, page de l'unité Crt" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_AIDE_UNITE.png" />
@@ -193,6 +326,8 @@ Les <b>symboles</b> viennent de la table des importations du programme (les appe
 Le <b>noyau</b> donne au débogueur ce qu'il faut (<code>KrnTaskCtl</code> 60 à 70, que DOSCALLS appelle pour <code>DosExecPgm</code> avec <code>EXEC_TRACE</code> ou <code>EXEC_ASYNCRESULTDB</code>) : le programme lancé est suivi en pas à pas (drapeau TF) jusqu'à son point d'entrée, où sa tâche est mise à l'arrêt (nouvel état de tâche que l'ordonnanceur saute) ; INT 1 et INT 3 d'un programme débogué arrêtent sa tâche au lieu de le terminer, et une exception le garde arrêté jusqu'à ce que le débogueur le laisse finir. Le débogueur lit l'état, les registres du cadre d'interruption (avec ou sans code d'erreur), lit et écrit la mémoire du programme (sa fenêtre de 4 Mo est projetée le temps de la copie), le modifie, le reprend en pas à pas ou non, l'arrête (TF posé dans les drapeaux sauvés de ses tâches) et le termine ; le programme débogué meurt avec son débogueur. Les DLL étant partagées par tous les processus, un arrêt temporaire dans une DLL (F4, F8 ou Alt+F8 vers PMWIN) n'écrit pas INT 3 dans leur code, ce qui tuerait les autres programmes : c'est un <b>point d'arrêt matériel</b> (DR0, DR7) que le noyau charge seulement quand il passe au programme débogué, et qu'il retire quand il est atteint (DR6).
 
 Écrire le débogueur a montré qu'un nom de variable identique à une constante prédéfinie d'OS2PC (<code>MONO</code> de l'unité Graph) est pris pour la constante : la variable s'appelle autrement.
+
+<b>Nouveau</b> (options pour Pascal Developer) : <code>OS2DBG /ARRET:NOM programme [arguments]</code> exécute le programme depuis son point d'entrée jusqu'à l'entrée du symbole NOM (une procédure de la carte .MAP d'OS2PC, ou <code>Main</code> : le début du corps du programme Pascal), avec un point d'arrêt temporaire comme F4 ; <code>/RETOUR</code> continue ensuite jusqu'au retour de cette procédure dans l'appelant (comme Alt+F8). Un symbole introuvable (programme compilé sans <code>-GD</code>) laisse le programme arrêté à son point d'entrée, avec un message dans la barre d'état. Ce sont les commandes Tracer, Pas à pas, Aller au curseur et Jusqu'au retour du menu Exécuter de <a href="#pascal-developer-pasdevpas-et-dossier-developer-kit">Pascal Developer</a>.
 
 ## Web Developer (APPS/WEBDEV.PAS)
 
@@ -1332,7 +1467,7 @@ Le dossier <b>Developer Kit</b> contient aussi <b>Vitrine Studio Code</b> (CODE.
 <li><b>Paramètres</b> utilisateur et de l'espace de travail (JSON avec commentaires), boîte Paramètres en six catégories ; espaces de travail <code>.code-workspace</code> ; comparaison (<code>code -d</code>) et fusion à trois voies (<code>code -m</code>).</li>
 </ul>
 
-Ligne de commande (comme <code>code</code>) : <code>CODE .</code>, <code>CODE dossier</code>, <code>CODE fichier</code>, <code>-g fichier:ligne:col</code>, <code>-d a b</code>, <code>-m a b base résultat</code>, <code>-a</code>, <code>-n</code>, <code>-r</code>, <code>-w</code>, <code>--locale fr|en</code>, <code>-h</code>, <code>-v</code>, <code>-s</code>, <code>--list-extensions</code>, <code>-</code> (lit l'entrée standard : <code>DIR | CODE -</code>), et les options OS/2 <code>/? /H /V /W /N /R /D /M /G /A /S</code> ; <code>CODE /TEST</code> fait 199 essais internes (sortie sur COM1). Lancé depuis une fenêtre de commandes, CODE se détache et rend l'invite tout de suite (sauf <code>-w</code>) ; une fenêtre déjà ouverte reçoit les fichiers donnés avec <code>-r</code> ou <code>-a</code>. Le projet d'exemple <code>C:\VSCODE</code> contient BONJOUR en Pascal, C#, C++, JavaScript et Python, LISEZMOI.MD et les fichiers TASKS.JSN, LAUNCH.JSN et SETTINGS.JSN (noms 8.3 sur le CD).
+Ligne de commande (comme <code>code</code>) : <code>CODE .</code>, <code>CODE dossier</code>, <code>CODE fichier</code>, <code>-g fichier:ligne:col</code>, <code>-d a b</code>, <code>-m a b base résultat</code>, <code>-a</code>, <code>-n</code>, <code>-r</code>, <code>-w</code>, <code>--locale fr|en</code>, <code>-h</code>, <code>-v</code>, <code>-s</code>, <code>--list-extensions</code>, <code>-</code> (lit l'entrée standard : <code>DIR | CODE -</code>), et les options OS/2 <code>/? /H /V /W /N /R /D /M /G /A /S</code> ; <code>CODE /TEST</code> fait 222 essais internes (sortie sur COM1). Lancé depuis une fenêtre de commandes, CODE se détache et rend l'invite tout de suite (sauf <code>-w</code>) ; une fenêtre déjà ouverte reçoit les fichiers donnés avec <code>-r</code> ou <code>-a</code>. Le projet d'exemple <code>C:\VSCODE</code> contient BONJOUR en Pascal, C#, C++, JavaScript et Python, LISEZMOI.MD et les fichiers TASKS.JSN, LAUNCH.JSN et SETTINGS.JSN (noms 8.3 sur le CD).
 
 Essais dans QEMU : <code>CODE /TEST</code> réussit ses 199 essais ; <code>cd \VSCODE</code> puis <code>code .</code> ; Ctrl+F5 sur BONJOUR.PAS, .CS et .CPP (compilés et exécutés), .PY et .JS (dans le terminal) ; tâche de compilation et F5 avec preLaunchTask ; erreur volontaire dans PROBLÈMES ; dépôt Git initialisé, validé, comparé et branché depuis la vue Contrôle de code source ; recherche dans les fichiers, palette, Paramètres. Limites : pas de débogueur (F5 compile et lance) ; les extensions sont une liste fixe ; le terminal intégré émule 80 colonnes ; les messages d'erreur de Git (stderr) ne sont pas captés ; Ctrl+`, Ctrl+, et Ctrl+/ n'arrivent pas jusqu'au programme (on passe par le menu Terminal, par Fichier → Préférences → Paramètres, et Ctrl+K Ctrl+C commente).
 
@@ -1359,6 +1494,49 @@ Essais dans QEMU : <code>CODE /TEST</code> réussit ses 199 essais ; <code>cd \V
 	<tr>
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_AIDE.png" width="400" alt="Aide"><br><i>Aide</i></td>
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_APROPOS.png" width="400" alt="À propos de Vitrine Studio Code"><br><i>À propos de Vitrine Studio Code</i></td>
+	</tr>
+</table>
+
+<b>Corrigé (listes de la barre latérale au clavier).</b> Dans la vue <b>Extensions</b>, les flèches Haut et Bas ne déplaçaient pas la sélection : la vue n'avait aucune touche à elle (seule Échap rendait la main à l'éditeur), et la liste ne défilait pas, si bien que les dernières des 14 extensions (Git, Thème OS/2 Warp...) restaient hors de la fenêtre en 640 × 480. Quand la liste a le focus (vue ouverte par la barre d'activité, ou clic dans la liste), <b>Haut</b> et <b>Bas</b> déplacent maintenant la sélection, <b>Page préc.</b> et <b>Page suiv.</b> avancent d'une page, <b>Début</b> et <b>Fin</b> vont à la première et à la dernière extension, et <b>Entrée</b> (ou Espace) affiche le détail dans la barre d'état, comme le clic. La liste défile pour garder la ligne choisie visible ; une petite flèche à droite signale les extensions cachées au-dessus ou au-dessous. Les autres listes ont été vérifiées : l'<b>Explorateur</b> savait déjà tout cela ; les résultats de <b>Rechercher</b> et la liste du <b>Contrôle de code source</b> reçoivent en plus Page préc., Page suiv., Début et Fin ; la vue <b>Exécuter et déboguer</b>, qui n'avait pas de sélection, en a une : les configurations de launch.json puis les tâches de tasks.json se parcourent avec les mêmes touches et Entrée lance la ligne choisie, comme le clic. Quand l'éditeur a le focus, les flèches déplacent toujours le curseur.
+
+Essais dans QEMU : vue Extensions, Bas jusqu'à « BASIC / Rexx / CMD » (la liste défile), Entrée, Fin (« Thème OS/2 Warp »), Page préc., Début, Page suiv. ; clic sur « JavaScript / TypeScript » puis deux fois Bas (« Markdown ») ; vue Exécuter et déboguer, Bas, Fin, Haut, Entrée sur « Compiler BONJOUR.PAS » (la tâche s'exécute dans le TERMINAL) ; résultats de Rechercher avec Bas, Fin, Page préc., Début ; dans l'éditeur de BONJOUR.JS, les flèches déplacent le curseur (Ln 4, Col 14 → Ln 8, Col 3). <code>CODE /TEST</code> réussit toujours ses 199 essais.
+
+<img width="640" height="480" alt="Vitrine Studio Code : liste des extensions parcourue au clavier" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_EXTENSIONS_FLECHES.png" />
+
+## Vitrine Studio Code : menu Chat et clavardage avec ZeroCode (nouveau)
+
+<b>Nouveau.</b> Vitrine Studio Code a un menu <b>~Chat</b> (entre Terminal et Aide) qui ouvre, à droite des éditeurs, un <b>panneau de clavardage</b> à la manière du panneau de conversation de Visual Studio Code. Le panneau a trois onglets : <b>ZeroCode</b> (le fournisseur et le modèle réglés dans ZeroCode : serveur compatible OpenAI, modèle local, Anthropic...) puis deux <b>services externes</b>, <b>OpenAI</b> et <b>Anthropic</b> par défaut, que ZeroCode appelle directement (<code>/FOURNISSEUR:openai</code>, <code>/FOURNISSEUR:anthropic</code>) avec la clé d'API enregistrée dans ZeroCode ou celle d'une variable d'environnement (<code>OPENAI_API_KEY</code>, <code>ANTHROPIC_API_KEY</code>, <code>GEMINI_API_KEY</code>). Chaque onglet a sa propre conversation, sa zone de saisie, son modèle et son bouton Envoyer ; le nom, le fournisseur, le modèle et l'adresse de chaque onglet se changent dans Chat → Paramètres du clavardage.
+
+<ul>
+<li><b>Menu Chat</b> : Ouvrir le panneau de clavardage (bascule, <b>Ctrl+Alt+I</b>, ou clic sur le champ <code>ZeroCode</code> de la barre d'état), Nouvelle conversation (<b>Ctrl+L</b>), Historique des conversations..., Onglet 1, 2 et 3, Joindre le fichier courant (coché), Choisir le service et le modèle..., Choisir le mode..., Arrêter la réponse (Échap), Paramètres du clavardage..., Clés d'API (ZeroCode)... (ouvre ZeroCode), Agrandir le panneau, Fermer le panneau. Les mêmes commandes sont dans la palette (« Chat : ... »).</li>
+<li><b>Panneau</b> : onglets à la manière des carnets d'OS/2, ligne de titre (titre de la conversation, boutons <b>+</b> nouvelle conversation, horloge pour l'historique, agrandir, fermer), messages qui défilent (clic dans la barre de défilement, Haut/Bas, Page préc./suiv., Ctrl+Début/Fin), zone de saisie de trois lignes où le texte se replie (Entrée envoie, Ctrl+V colle le presse-papiers), puce du fichier joint (cliquer sur × pour ne pas le joindre), liste du mode (Demander, Agent, Clavardage), liste du modèle et bouton <b>Envoyer</b> (qui devient <b>Arrêter</b> pendant la réponse). Le séparateur entre les éditeurs et le panneau se déplace à la souris ; la largeur, l'onglet et la dernière conversation de chaque onglet sont gardés dans CODE.INI.</li>
+<li><b>Réponses</b> : la demande de l'utilisateur dans une bulle grise, la réponse en Markdown simple (titres, listes à puces et numérotées, <code>code</code> en ligne en rouge foncé) ; les <b>blocs de code</b> sont dans un cadre à fond distinct, en police fixe, colorés comme dans l'éditeur, avec un bouton <b>Copier</b> qui les met dans le presse-papiers. Les appels d'outils de l'agent (lire, chercher, compiler...) et leur résultat s'affichent sur une ligne grise, les erreurs en rouge.</li>
+<li><b>Arrière-plan</b> : chaque demande lance <code>ZEROCODE.EXE</code> en ligne de commande, en asynchrone (<code>DosExecPgm</code>, sortie redirigée dans un fichier lu à la minuterie toutes les 150 ms), sans fenêtre : l'éditeur reste entièrement utilisable pendant la réponse, même avec un modèle local très lent. Un indicateur « ZeroCode réfléchit... » puis « ZeroCode écrit... » avec le temps écoulé, l'onglet marqué d'un astérisque et le champ <code>ZeroCode *</code> de la barre d'état montrent qu'une réponse est en cours ; <b>Arrêter</b> (ou Échap dans le panneau) tue le processus et affiche « Réponse interrompue. ». Les trois onglets peuvent travailler en même temps ; en quittant, les processus encore en cours sont arrêtés.</li>
+<li><b>Fichier joint</b> : quand Joindre le fichier courant est coché, le fichier de l'éditeur actif (400 lignes ou 24 000 octets au plus) est ajouté à la demande dans un bloc de code ; la demande est écrite en UTF-8 dans un fichier temporaire (<code>VSCZC1.TXT</code>...) passé par <code>/FICHIER:</code>. Le dossier ouvert est passé par <code>/DIR:</code> : l'agent y lit et y cherche les fichiers.</li>
+<li><b>Modes</b> : <b>Demander</b> (<code>/LECTURE</code> : l'agent lit et cherche, mais ne modifie rien et ne lance rien), <b>Agent</b> (<code>/OUI</code> : modifications et commandes permises) et <b>Clavardage</b> (<code>/LECTURE /OUTILS:NON</code> : simple conversation). Comme ZeroCode tourne sans fenêtre, il ne demande jamais d'autorisation.</li>
+<li><b>Suite et historique</b> : la conversation continue par <code>/SESSION:id</code> (les sessions sont celles de ZeroCode, dans <code>C:\ZEROCODE\SESSIONS</code>) ; l'horloge ou Chat → Historique liste les conversations (<code>ZEROCODE /LISTE /JSON</code>), avec une recherche, et en rouvre une (<code>/SESSION:id /REJOUER /JSON</code>). La liste du modèle interroge le service (<code>ZEROCODE /MODELES /JSON</code>) et propose « (par défaut) » et « Autre modèle... ».</li>
+<li><b>Sans clé ou sans réseau</b> : un onglet dont le service n'a pas de clé l'annonce en rouge avant tout envoi (« Aucune clé d'API pour OpenAI : réglez-la dans ZeroCode... ou dans la variable OPENAI_API_KEY ») ; si ZeroCode échoue (clé refusée, serveur injoignable, délai dépassé), son message d'erreur s'affiche dans la conversation avec le rappel de l'endroit où régler la clé ; si ZEROCODE.EXE manque, le panneau le dit. Aucune clé n'est lue ni affichée par Vitrine Studio Code : il regarde seulement si <code>ZEROCODE.INI</code> en contient une.</li>
+</ul>
+
+Les réglages se trouvent aussi dans les paramètres utilisateur (CODEUSER.JSN) : <code>zerocode.chat1.name</code> à <code>zerocode.chat3.name</code>, <code>.provider</code>, <code>.model</code>, <code>.url</code>, <code>zerocode.mode</code> (<code>ask</code>, <code>agent</code> ou <code>chat</code>) et <code>zerocode.attachActiveFile</code>. ZeroCode reste facultatif : sans ZEROCODE.EXE, Vitrine Studio Code fonctionne comme avant.
+
+Essais dans QEMU (CD en direct, ZeroCode réglé sur un <b>serveur d'essai compatible OpenAI</b> sur la machine hôte, qui répond en flux) : <code>CODE /TEST</code> réussit ses <b>222</b> essais (dont de nouveaux pour le clavardage : événements JSON, UTF-8, échappements, appels d'outils, listes de sessions et de modèles, mise en page des messages et des blocs de code) et <code>ZEROCODE /TEST</code> ses 21 essais ; la barre de menus tient en 640 × 480 avec Chat ; Ctrl+Alt+I ouvre le panneau ; demande avec BONJOUR.PAS joint, réponse affichée au fil de l'eau pendant que l'éditeur reste utilisable, titres, listes, code Pascal coloré, Copier puis Ctrl+V dans l'éditeur ; suite de la conversation (le serveur reçoit les messages précédents) ; défilement ; une réponse lente arrêtée par Échap (« Réponse interrompue. ») ; onglets OpenAI et Anthropic sans clé (message en rouge, puis l'erreur de ZeroCode après l'envoi) ; onglet OpenAI dirigé vers le serveur d'essai par son adresse (Paramètres du clavardage) ; historique et réouverture d'une conversation ; choix du service et du modèle (liste rendue par le serveur) ; agrandir, fermer et rouvrir le panneau ; séparateur déplacé à la souris. Pas essayé : les vrais services OpenAI et Anthropic (aucune clé dans la machine d'essai) et le mode Agent avec des modifications de fichiers.
+
+<img width="640" height="480" alt="Vitrine Studio Code : panneau de clavardage, onglet ZeroCode" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_CHAT.png" />
+<img width="640" height="480" alt="Vitrine Studio Code : réponse en cours, Arrêter" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_CHAT2.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_CHAT3.png" width="400" alt="Onglet OpenAI : bloc de code Pascal avec Copier"><br><i>Onglet OpenAI : bloc de code avec Copier</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_CHAT4.png" width="400" alt="Onglet Anthropic sans clé d'API"><br><i>Onglet Anthropic sans clé d'API</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_CHAT6.png" width="400" alt="Le menu Chat"><br><i>Le menu Chat</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_CHAT5.png" width="400" alt="Paramètres du clavardage"><br><i>Paramètres du clavardage</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_CHAT7.png" width="400" alt="Historique des conversations"><br><i>Historique des conversations</i></td>
+		<td></td>
 	</tr>
 </table>
 
@@ -1394,3 +1572,124 @@ Essayé dans OS2-Zero (QEMU) : l'objet Logo du Developer Kit ; l'instruction <co
 </table>
 
 <b>Corrigé (nom de l'objet).</b> Le nom de l'objet Logo du Developer Kit reste « Logo » dans toutes les langues du bureau : la traduction du mot « Logo » de l'onglet du bureau (Logotyp, Логотип...) ne lui est plus appliquée. La table des textes traduits du bureau (TOOLS/MKSHELTX.PY), qui n'avait pas été régénérée en entier à cause de ce mot en double, l'est de nouveau.
+
+## ZeroCode (APPS/ZEROCODE.PAS)
+
+Le dossier <b>Developer Kit</b> contient aussi <b>ZeroCode</b> (ZEROCODE.EXE, source [APPS/ZEROCODE.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/ZEROCODE.PAS), un seul fichier compilé par OS2PC ; icône d'un terminal noir à l'invite verte <code>&gt;_</code> avec une bulle de dialogue) : un <b>agent de programmation</b> dans l'esprit d'OpenCode. On lui écrit une demande (« Compile CALCUL.PAS et corrige les erreurs. ») ; le modèle de langage choisi répond en lisant les fichiers sources, en lançant des commandes et le compilateur, en modifiant les fichiers, jusqu'à ce que le travail soit fait. La fenêtre a les menus et l'apparence d'OS/2 Warp 3 et tient dans 640 × 480 en 16 couleurs.
+
+<ul>
+<li><b>Fenêtre</b> : en haut, le fournisseur et le modèle, et le dossier de travail ; à gauche, le panneau des sessions (Ctrl+B) ; au centre, la conversation (demandes, réponses du modèle avec les titres, le gras, le code et les listes du Markdown, appels d'outils en cyan avec leur résultat sous un filet, erreurs en rouge) ; en bas, la zone de saisie (Entrée envoie, Maj+Entrée va à la ligne) et les boutons Envoyer et Arrêter ; barre d'état (étape en cours, jetons lus et écrits).</li>
+<li><b>Menus</b> : <b>Fichier</b> (Dossier de travail, Insérer un chemin de fichier, Quitter), <b>Edition</b> (Copier la dernière réponse, Copier toute la conversation, Coller dans le message, Effacer le message), <b>Session</b> (Nouvelle session Ctrl+N, Sessions Ctrl+K, Renommer, Supprimer, Exporter la conversation, Panneau des sessions Ctrl+B), <b>Modèle</b> (Fournisseur et modèle Ctrl+L, Télécharger un modèle local, Ouvrir un modèle GGUF, Décharger le modèle local, Informations sur le modèle), <b>Outils</b> (Demander avant d'agir, Lecture seule, Tout autoriser, Initialiser ZEROCODE.MD, Options, Journal), <b>Aide</b> (Utilisation F1, Ligne de commande, Protocole d'intégration, À propos).</li>
+<li><b>Commandes de la zone de saisie</b>, comme dans OpenCode : <code>/nouveau</code>, <code>/sessions</code>, <code>/modele</code>, <code>/init</code> (le modèle écrit <code>ZEROCODE.MD</code>, les consignes du projet, relues au début de chaque session), <code>/dossier [chemin]</code>, <code>/aide</code>, <code>/quitter</code>.</li>
+<li><b>Gestion des conversations</b> : chaque session est un fichier <code>C:\ZEROCODE\SESSIONS\Snnnnnnn.JSL</code> (une ligne JSON par message, appels d'outils compris), rouverte telle quelle ; titre tiré de la première demande, renommage, suppression, export en texte ; la session reprend là où elle s'était arrêtée, avec le même fournisseur ou un autre.</li>
+<li><b>Outils du modèle</b> : <code>read</code> (lire un fichier, lignes numérotées, morceau par morceau), <code>list</code> (contenu d'un dossier), <code>glob</code> (fichiers selon un motif, <code>**</code> compris), <code>grep</code> (chercher un texte dans les fichiers), <code>edit</code> (remplacer un passage exact), <code>write</code> (écrire un fichier), <code>cmd</code> (une commande de CMD.EXE, sortie captée, code de retour, délai) et <code>compile</code> (OS2PC, ou le compilateur d'OS2-Zero qui va avec l'extension : CSC, CPPC, ADAC, MODULA2C, OBERONC, F77C, COBOLC, RUSTC ; les messages d'erreur reviennent au modèle). Un chemin relatif part du dossier de travail ; les sorties trop longues sont coupées avant d'être rendues au modèle.</li>
+<li><b>Autorisations</b> : en mode « Demander avant d'agir » (par défaut), <code>edit</code>, <code>write</code>, <code>cmd</code> et <code>compile</code> ouvrent la boîte <b>Autorisation demandée</b>, qui montre la commande ou les lignes retirées (<code>-</code>) et ajoutées (<code>+</code>) : <b>Autoriser</b>, <b>Toujours</b> (pour cet outil, jusqu'à la fin de la session) ou <b>Refuser</b> (le modèle en est informé). « Lecture seule » ne permet que <code>read</code>, <code>list</code>, <code>glob</code>, <code>grep</code> ; « Tout autoriser » ne demande rien.</li>
+<li><b>Sans ralentir le bureau</b> : tout le travail (réseau, attente de la réponse, outils, modèle local) se fait dans un fil séparé ; la fenêtre reste utilisable et le bouton Arrêter (ou Échap) interrompt la demande. Les commandes et le compilateur tournent dans une session plein écran cachée, pour que le bureau ne bascule pas en mode texte. Le modèle local tourne en classe de priorité « inactive » et rend la main toutes les 20 ms.</li>
+</ul>
+
+### Fournisseurs et modèles
+
+La boîte <b>Modèle → Fournisseur et modèle</b> (Ctrl+L) choisit le fournisseur, le modèle (bouton <b>Lister</b> : les modèles que propose le service ; vide : le premier de cette liste), l'adresse et la clé d'API.
+
+<table>
+	<tr><th>Fournisseur</th><th>Interface</th><th>Clé</th></tr>
+	<tr><td>Anthropic</td><td>API Messages (<code>/v1/messages</code>, en-têtes <code>x-api-key</code> et <code>anthropic-version</code>), réponse en flux SSE, outils natifs</td><td><code>ANTHROPIC_API_KEY</code> ou la boîte</td></tr>
+	<tr><td>OpenAI</td><td>Chat Completions (<code>/v1/chat/completions</code>), flux SSE, <code>tools</code> / <code>tool_calls</code></td><td><code>OPENAI_API_KEY</code></td></tr>
+	<tr><td>Google Gemini</td><td><code>streamGenerateContent?alt=sse</code>, <code>functionDeclarations</code> / <code>functionCall</code></td><td><code>GEMINI_API_KEY</code> ou <code>GOOGLE_API_KEY</code></td></tr>
+	<tr><td>Compatible OpenAI</td><td>même format qu'OpenAI, à l'adresse choisie : Ollama, llama.cpp server, LM Studio, vLLM... sur une autre machine (par défaut <code>http://10.0.2.2:11434/v1</code>, l'hôte vu de QEMU) ; DeepSeek, Qwen, Llama, Mistral... servis de cette façon</td><td>facultative (<code>ZEROCODE_COMPAT_KEY</code>)</td></tr>
+	<tr><td>Local (GGUF)</td><td>le moteur de l'<a href="Programmes-Outils-IA">Agent conversationnel</a> (LLAMA-CLI.PAS du dépôt VIE) dans ZEROCODE.EXE : Qwen2.5, Qwen2.5 Coder, DeepSeek, Llama 3.2, SmolLM2... ; les outils sont décrits au modèle au format Hermes (<code>&lt;tool_call&gt;</code>)</td><td>aucune</td></tr>
+</table>
+
+<b>Modèle → Télécharger un modèle local</b> propose des modèles GGUF de Hugging Face (SmolLM2, Qwen2.5 et Qwen2.5 Coder, Llama 3.2, DeepSeek Coder, DeepSeek R1 Distill), indique ceux qui sont trop gros pour la mémoire de la machine, liste les fichiers GGUF d'un dépôt (Q4_K_M conseillé) et les enregistre dans <code>C:\MODELES</code> (proxy HTTP et reprise comme l'Agent conversationnel). Les variables <code>HTTPS_PROXY</code>, <code>HTTP_PROXY</code> et <code>NO_PROXY</code> sont suivies (jamais pour une adresse locale ou privée).
+
+<b>Clés d'API</b> : chacun saisit les siennes ; aucune clé n'est livrée. Une clé tapée dans la boîte est gardée sur ce poste dans <code>C:\ZEROCODE\ZEROCODE.INI</code>, masquée (ROT47 : ce n'est pas un chiffrement) ; elle n'est jamais écrite dans le journal, dans une session ni sur la sortie (la configuration renvoyée par le protocole dit seulement si une clé existe). Une clé donnée par <code>/CLE:</code> ou par le protocole ne sert que pour cette exécution et n'est pas enregistrée.
+
+### Ligne de commande
+
+<code>ZEROCODE</code> sans option ouvre la fenêtre ; lancé depuis une fenêtre de commandes, il se détache et rend l'invite. Le premier mot qui n'est pas une option est le dossier de travail. Les options s'écrivent <code>/NOM:valeur</code> ou <code>-NOM:valeur</code> ; <code>ZEROCODE /?</code> les rappelle.
+
+<table>
+	<tr><th>Option</th><th>Effet</th></tr>
+	<tr><td><code>/P:"demande"</code></td><td>une demande sans fenêtre ; la réponse va sur la sortie standard (les mots qui suivent s'ajoutent à la demande)</td></tr>
+	<tr><td><code>/FICHIER:f</code></td><td>demande lue dans un fichier (UTF-8 ou CP850)</td></tr>
+	<tr><td><code>/FOURNISSEUR:nom</code></td><td><code>anthropic</code>, <code>openai</code>, <code>google</code>, <code>compat</code> ou <code>local</code></td></tr>
+	<tr><td><code>/MODELE:nom</code></td><td>modèle, ou <code>fournisseur/modèle</code> comme dans OpenCode</td></tr>
+	<tr><td><code>/CLE:clé</code>, <code>/URL:adresse</code></td><td>clé et adresse pour cette exécution (dans n'importe quel ordre avec <code>/FOURNISSEUR</code>)</td></tr>
+	<tr><td><code>/GGUF:fichier</code>, <code>/CONTEXTE:n</code>, <code>/OUTILS:NON</code></td><td>modèle local, taille du contexte ; sans outils (invite courte, pour les très petits modèles)</td></tr>
+	<tr><td><code>/MAXTOK:n</code>, <code>/TEMP:x</code>, <code>/ETAPES:n</code>, <code>/DELAI:s</code></td><td>jetons par réponse, température, nombre d'étapes (appels d'outils) par demande, délai d'une commande</td></tr>
+	<tr><td><code>/DIR:dossier</code></td><td>dossier de travail</td></tr>
+	<tr><td><code>/SESSION:id</code>, <code>/CONTINUER</code>, <code>/NOUVELLE</code></td><td>continuer une session (<code>DERNIERE</code> : la plus récente) ou en commencer une</td></tr>
+	<tr><td><code>/OUI</code>, <code>/LECTURE</code>, <code>/DEMANDER</code></td><td>autorisations : tout, lecture seule, demander (sur la console : O, N ou T pour Toujours)</td></tr>
+	<tr><td><code>/SORTIE:f</code>, <code>/UTF8</code>, <code>/JSON</code>, <code>/SILENCE</code></td><td>réponse dans un fichier, texte en UTF-8, événements en lignes JSON, texte de la réponse seulement</td></tr>
+	<tr><td><code>/STDIO</code></td><td>protocole JSON sur l'entrée et la sortie standard</td></tr>
+	<tr><td><code>/SERVEUR[:nom]</code></td><td>protocole JSON sur le tube nommé <code>\PIPE\ZEROCODE</code> (ou <code>\PIPE\nom</code>)</td></tr>
+	<tr><td><code>/LISTE</code>, <code>/MODELES</code></td><td>sessions enregistrées ; modèles du fournisseur (avec <code>/JSON</code> : un événement <code>sessions</code> ou <code>models</code>)</td></tr>
+	<tr><td><code>/SESSION:id /REJOUER</code></td><td>relit une session en événements JSON (historique du clavardage de Vitrine Studio Code)</td></tr>
+	<tr><td><code>/TEST</code></td><td>21 essais internes sans réseau (JSON, UTF-8, les huit outils, compilation par OS2PC, flux et demandes des trois API)</td></tr>
+	<tr><td><code>/TRACE</code>, <code>/VERSION</code>, <code>/?</code></td><td>déroulement (connexion, étapes) ; version ; aide</td></tr>
+</table>
+
+Exemple : <code>ZEROCODE C:\ZEROCODE /FOURNISSEUR:compat /URL:http://10.0.2.2:11434/v1 /MODELE:qwen2.5-coder /OUI /P:Compile BONJOUR.PAS puis lance-le.</code> Le code de retour vaut 0 si la demande a abouti, 1 en cas d'erreur.
+
+### Intégration (Vitrine Studio Code et autres programmes)
+
+ZeroCode n'est un prérequis pour aucun autre programme : un programme qui veut un agent dans son propre panneau de conversation lance <code>ZEROCODE /STDIO</code> (entrée et sortie redirigées) ou <code>DETACH ZEROCODE /SERVEUR</code> puis ouvre <code>\PIPE\ZEROCODE</code> avec <code>DosOpen</code>, et, s'il ne trouve pas ZEROCODE.EXE, s'en passe. Le dialogue se fait en lignes JSON (UTF-8, une par message) :
+
+<ul>
+<li><b>Demandes</b> : <code>{"type":"prompt","text":"...","session":"S0000001"}</code> ; <code>new</code> ; <code>sessions</code> ; <code>open</code> (<code>id</code>) ; <code>models</code> ; <code>config</code> (<code>provider</code>, <code>model</code>, <code>url</code>, <code>key</code>, <code>dir</code>, <code>permissions</code> <code>ask|read|all</code>, <code>max_tokens</code>) ; <code>permission</code> (<code>allow</code> : <code>true</code>, <code>false</code> ou <code>"always"</code>) ; <code>stop</code> ; <code>quit</code>.</li>
+<li><b>Événements</b> : <code>ready</code> (version du protocole, fournisseur, modèle, dossier) ; <code>user</code> ; <code>text</code> (<code>delta</code> : le texte arrive au fil de l'eau) ; <code>tool_call</code> (<code>id</code>, <code>name</code>, <code>input</code>) ; <code>permission</code> (le programme hôte répond par une demande <code>permission</code>) ; <code>tool_result</code> (<code>output</code>, <code>error</code> : <code>true</code> ou <code>false</code>) ; <code>info</code> ; <code>error</code> ; <code>usage</code> (jetons) ; <code>done</code> (<code>session</code>, <code>title</code>, <code>stopped</code>, <code>ok</code>) ; <code>sessions</code>, <code>models</code>, <code>config</code>, <code>session</code> en réponse aux demandes du même nom.</li>
+</ul>
+
+Le menu Aide → Protocole d'intégration et le fichier <code>C:\ZEROCODE\REQUETE.JSL</code> (exemple : <code>ZEROCODE C:\ZEROCODE /STDIO &lt; C:\ZEROCODE\REQUETE.JSL</code>) le décrivent aussi. Vitrine Studio Code n'est pas modifié par ce changement : il pourra s'en servir de cette façon.
+
+<b>Nouveau (menu Chat de Vitrine Studio Code).</b> Vitrine Studio Code se sert maintenant de ZeroCode pour son panneau de clavardage, en ligne de commande et en arrière-plan (voir [Vitrine Studio Code : menu Chat](#vitrine-studio-code--menu-chat-et-clavardage-avec-zerocode-nouveau)). Pour cela, ZeroCode reçoit de nouveaux paramètres :
+
+<table>
+	<tr><th>Option</th><th>Effet</th></tr>
+	<tr><td><code>/LISTE /JSON</code></td><td>les sessions en un seul événement <code>{"type":"sessions","items":[{"id","title","updated"}...]}</code> (la plus récente d'abord)</td></tr>
+	<tr><td><code>/MODELES /JSON</code></td><td>les modèles du fournisseur en un événement <code>{"type":"models","provider":...,"items":[...]}</code>, ou un événement <code>error</code> (code de retour 1)</td></tr>
+	<tr><td><code>/SESSION:id /REJOUER</code></td><td>relit une session enregistrée : avec <code>/JSON</code>, <code>ready</code> puis les messages en événements <code>user</code>, <code>text</code>, <code>tool_call</code>, <code>tool_result</code>, puis <code>session</code> (alias <code>/REPLAY</code>)</td></tr>
+</table>
+
+Chaque demande du panneau est lancée ainsi : <code>ZEROCODE /FICHIER:demande /JSON [/FOURNISSEUR:f] [/MODELE:m] [/URL:u] /LECTURE|/OUI|/LECTURE /OUTILS:NON [/SESSION:id] /DIR:dossier</code>, sortie standard redirigée dans un fichier que Vitrine Studio Code lit au fur et à mesure. <code>ZEROCODE /?</code> rappelle les nouvelles options ; <code>ZEROCODE /TEST</code> réussit toujours ses 21 essais.
+
+### Fichiers
+
+<code>C:\ZEROCODE</code> (dossier de travail par défaut, copié par le CD et l'installation) contient les exemples <code>BONJOUR.PAS</code>, <code>CALCUL.PAS</code> (avec une erreur volontaire : <code>Carree(12)</code> au lieu de <code>Carre(12)</code>), <code>ZEROCODE.MD</code> (consignes d'exemple), <code>REQUETE.JSL</code> et <code>LISEZMOI.TXT</code> ; ZeroCode y crée <code>ZEROCODE.INI</code> (réglages), <code>SESSIONS\</code> (le journal de Outils → Journal reste en mémoire). Les modèles téléchargés vont dans <code>C:\MODELES</code>.
+
+### Essais et limites
+
+Ce qui a été essayé dans OS2-Zero (QEMU), et contre quoi :
+
+<ul>
+<li><code>ZEROCODE /TEST</code> : 21 essais sur 21 réussis (les outils sur de vrais fichiers, la compilation de BONJOUR.PAS par OS2PC puis son exécution, l'erreur de CALCUL.PAS signalée, l'analyse des flux SSE et la construction des demandes des trois API, l'appel d'outil gardé d'un tour à l'autre).</li>
+<li>Les conversations complètes (fenêtre, ligne de commande <code>/P</code>, <code>/JSON</code>, <code>/STDIO</code> et tube nommé <code>/SERVEUR</code> avec un petit client) ont été faites contre un <b>faux serveur d'essai</b> tournant sur la machine hôte (10.0.2.2) qui imite les formats d'Anthropic, d'OpenAI et de Gemini et joue un scénario fixe : compiler CALCUL.PAS, lire l'erreur, lire le fichier, le corriger (boîte d'autorisation), recompiler, lancer le programme. Les captures ci-dessous en viennent. <b>Les services réels d'Anthropic, d'OpenAI et de Google n'ont pas été essayés</b> (pas d'accès depuis l'environnement d'essai) : les formats suivent leur documentation, mais un écart reste possible.</li>
+<li>La liste des fichiers GGUF d'un dépôt a été lue sur le vrai site de Hugging Face (capture ci-dessous) ; le téléchargement complet d'un modèle n'a pas été refait dans cet essai (même code que l'Agent conversationnel).</li>
+<li>Modèle local : SmolLM2 135M, dans QEMU sans accélération, a lu la demande et répondu (<code>/OUTILS:NON /MAXTOK:6</code>) à <b>21 secondes par jeton</b>, soit 12 minutes pour une demande de 37 jetons et 6 jetons de réponse. Avec les outils (une invite système de plusieurs centaines de jetons) et un modèle capable de s'en servir (Qwen2.5 Coder 0.5B ou plus), il faut compter des heures dans QEMU : le mode local est honnête mais n'est utilisable que sur une machine réelle rapide ; pour travailler, il vaut mieux un serveur compatible OpenAI (Ollama, llama.cpp) sur une autre machine.</li>
+</ul>
+
+Autres limites : le TLS ne vérifie pas les certificats (comme l'Agent conversationnel) ; une clé enregistrée est seulement masquée ; CMD.EXE ne rend pas le code de retour d'une commande, ZeroCode le lit par <code>IF ERRORLEVEL 1</code> (il distingue 0 de « 1 ou plus ») ; un seul client à la fois sur le tube nommé ; les images et les pièces jointes ne sont pas envoyées au modèle.
+
+<b>Défaut d'OS2PC contourné.</b> En <code>{$MODE OBJFPC}</code>, prendre l'adresse d'un caractère (<code>@S[i]</code>) d'un paramètre <code>Const</code> de type AnsiString rend la chaîne unique et décompte une référence de trop à la chaîne de l'appelant, qui peut alors être libérée trop tôt (noms d'outils abîmés, blocages). ZeroCode n'utilise jamais cette forme (fonction <code>SA</code> qui calcule l'adresse). De même, une expression faite seulement de constantes est réduite à une ShortString de 255 caractères au plus : les longues descriptions JSON passent par des variables.
+
+<img width="640" height="480" alt="ZeroCode : CALCUL.PAS compilé, corrigé et lancé" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROCODE.png" />
+<img width="640" height="480" alt="ZeroCode : erreur de compilation rendue au modèle" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROCODE_COMPIL.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROCODE_AUTORISATION.png" width="400" alt="Autorisation demandée avant de modifier un fichier"><br><i>Autorisation demandée avant de modifier un fichier</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROCODE_LECTURE.png" width="400" alt="Outil read : le fichier lu par le modèle"><br><i>Outil read : le fichier lu par le modèle</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROCODE_MODELE.png" width="400" alt="Fournisseur et modèle, bouton Lister"><br><i>Fournisseur et modèle (Lister)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROCODE_TELECHARGER.png" width="400" alt="Télécharger un modèle local (Hugging Face)"><br><i>Télécharger un modèle local (Hugging Face)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROCODE_ACCUEIL.png" width="400" alt="Accueil de ZeroCode"><br><i>Accueil</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROCODE_AIDE.png" width="400" alt="Menu Aide"><br><i>Menu Aide</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVKIT_ZEROCODE.png" width="400" alt="L'objet ZeroCode dans le dossier Developer Kit"><br><i>L'objet ZeroCode dans le dossier Developer Kit</i></td>
+		<td></td>
+	</tr>
+</table>

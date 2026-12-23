@@ -13,6 +13,7 @@ Le dossier **Outils réseau** du bureau regroupe les clients réseau. Ils utilis
 - [Outils réseau : Messagerie Telegram (APPS/TELEGRAM.PAS)](#outils-réseau--messagerie-telegram-appstelegrampas)
 - [Outils réseau : Client Torrent (APPS/TORRENT.PAS) (nouveau)](#outils-réseau--client-torrent-appstorrentpas-nouveau)
 - [Outils réseau : Client SourceForge (APPS/SFCLIENT.PAS) (nouveau)](#outils-réseau--client-sourceforge-appssfclientpas-nouveau)
+- [Outils réseau : Bluetooth (APPS/BLUETOOT.PAS) (nouveau)](#outils-réseau--bluetooth-appsbluetootpas-nouveau)
 
 ## Outils réseau : Client FTP (APPS/FTPCLI.PAS)
 
@@ -294,3 +295,58 @@ Essais dans QEMU avec des serveurs svnserve et Apache (mod_dav_svn) organisés c
 <img width="640" height="480" alt="OS2-Zero : Client SourceForge, aide" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SFCLIENT_AIDE.png" />
 <img width="640" height="480" alt="OS2-Zero : Client SourceForge, À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SFCLIENT_A_PROPOS.png" />
 <img width="640" height="480" alt="OS2-Zero : Client SourceForge, svn.code.sf.net inaccessible (QEMU sans réseau)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SFCLIENT_ERREUR.png" />
+
+## Outils réseau : Bluetooth (APPS/BLUETOOT.PAS) (nouveau)
+
+
+Le dossier <b>Outils réseau</b> contient l'application <b>Bluetooth</b> (BLUETOOT.EXE, source [APPS/BLUETOOT.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/BLUETOOT.PAS), icône de la rune Bluetooth blanche dans une capsule bleue, avec des ondes radio) : elle <b>détecte les périphériques Bluetooth</b> à portée, classiques (BR/EDR : téléphones, casques, claviers, ordinateurs...) et basse consommation (LE : montres, capteurs, balises...), montre leur nom, leur adresse, leur genre et la <b>force de leur signal</b>, en liste et en graphique. Elle a les menus et l'apparence d'OS/2 Warp 3 (Fichier, Recherche, Affichage, Aide, avec mnémoniques ; fenêtre grise de 640 × 480 en 16 couleurs) et est écrite en un seul fichier source compilé par OS2PC.
+
+<ul>
+	<li><b>Matériel</b> : un adaptateur Bluetooth <b>USB</b> (classe E0h, sous-classe 01h, protocole 01h : « HCI sur USB », comme presque toutes les clés Bluetooth), ou la partie Bluetooth d'une carte <b>PCI/PCIe ou M.2</b> combinée Wi-Fi + Bluetooth (Intel, Realtek, MediaTek, Qualcomm...) : sur ces cartes, le Bluetooth est un appareil USB branché sur un port USB interne de la carte mère ; l'application le trouve donc comme une clé. Quelques adaptateurs Broadcom (0A5Ch) et Apple (05ACh) annoncés en classe FFh/01h/01h sont aussi reconnus. La page Adaptateur liste en plus les contrôleurs PCI de la classe 0Dh (sans fil) et réseau 02h/80h, pour savoir ce que la machine contient.</li>
+	<li><b>Pile USB</b> : celle de GAMEPAD.DLL (voir <a href="Matériel-et-multimédia#manettes-de-jeu-usb--gamepaddll-manette-de-jeu-et-casse-brique">Manettes de jeu USB</a>), scrutée, sur les contrôleurs UHCI, OHCI, EHCI et xHCI, ports racine seulement. Les commandes HCI partent par le point de contrôle (requête de classe 20h/00h), les événements arrivent par le point d'interruption, que GAMEPAD.DLL lit maintenant pour tout programme (<code>UsbIntOpen</code>, <code>UsbIntRead</code>, <code>UsbIntClose</code>) ; l'application recolle les événements découpés en paquets de 16 ou 64 octets.</li>
+	<li><b>Commandes HCI</b> : à l'ouverture HCI_Reset, Read_Local_Version_Information, Read_BD_ADDR, Read_Local_Name, Set_Event_Mask, Read_Local_Supported_Features, puis Write_Inquiry_Mode (2 : résultats étendus avec RSSI et EIR, ou 1 : avec RSSI selon ce que la puce sait faire). La <b>recherche</b> lance l'interrogation classique (Inquiry, 10,24 s, code d'accès général 9E8B33h), en même temps le <b>balayage LE</b> actif (LE_Set_Scan_Parameters, LE_Set_Scan_Enable, relancé toutes les 2 s pour mettre à jour le signal), puis demande le nom des appareils classiques qui ne l'ont pas donné (Remote_Name_Request, le plus fort d'abord). En recherche continue, l'interrogation recommence sans fin ; Arrêter envoie Inquiry_Cancel et coupe le balayage LE. Une seule commande est en cours à la fois (attente de Command Complete ou Command Status, 3 s au plus).</li>
+	<li><b>Liste des périphériques</b> : nom (UTF-8 converti en page de code 850), adresse BD_ADDR, type (BR, LE ou BR+LE), genre (d'après la classe de périphérique 24 bits, l'apparence LE ou les données du fabricant), signal en dBm avec des barres de couleur ; tri par ordre de découverte, par signal ou par nom ; un clic choisit l'appareil dont la courbe est épaissie, Entrée ou un double-clic ouvre ses <b>Détails</b> : classe décodée (classe majeure et mineure, services annoncés), apparence LE, fabricant (identifiants de la Bluetooth SIG), puissance d'émission et affaiblissement, signal minimum, maximum et moyen, nombre de réceptions, dernier type de publicité, indicateurs LE et les données EIR ou de publicité en hexadécimal.</li>
+	<li><b>Graphique de la force du signal</b> : une courbe par appareil (moyenne de chaque seconde, de -30 à -100 dBm), sur 60 s ou 5 min (menu Affichage), dessinée dans une image en mémoire recopiée par <code>GpiDrawBits</code>, avec la légende de l'appareil choisi.</li>
+	<li><b>Adaptateur</b> : panneau à droite du graphique et page complète (périphérique USB, contrôleur et port, état, nom local, adresse, versions HCI et LMP, fabricant de la puce, fonctions LMP, BR/EDR, RSSI, EIR, LE), contrôleurs USB et périphériques USB vus par GAMEPAD.DLL, contrôleurs PCI sans fil, et le <b>journal HCI</b> (chaque commande, son résultat et les événements notables).</li>
+	<li><b>Fichier → Enregistrer la liste</b> écrit <code>C:\BLUETOOT.TXT</code> (liste, détails de chaque appareil, adaptateur, contrôleurs) ; <b>Aide</b> : Utilisation (F1), Classes de périphériques, À propos.</li>
+	<li><b>Sans adaptateur</b>, l'application le dit clairement (« Aucun adaptateur Bluetooth trouvé ») et montre les contrôleurs et périphériques USB qu'elle voit, pour aider à comprendre ; Recherche → Relire les adaptateurs refait l'inventaire après le branchement d'une clé.</li>
+	<li><b>Mode démonstration</b> (Recherche → Mode démonstration, ou <code>BLUETOOT /DEMO</code>) : sept appareils <b>simulés</b>, tous suffixés « (démo) », pour voir la liste et le graphique sans matériel ; le titre de la fenêtre devient « Bluetooth - Démonstration (données simulées) », la barre d'état et le panneau de l'adaptateur l'indiquent en couleur. Aucune donnée simulée n'est présentée comme réelle.</li>
+	<li>Le travail se fait à la minuterie (25 ms pour les événements HCI, 1 s pour le graphique) : jamais de longue boucle, le bureau reste libre pendant la recherche.</li>
+	<li><b>Essai automatique</b> : <code>BLUETOOT /TEST</code> écrit sur COM1 (<code>/CON</code> : sur la sortie standard) l'état de GAMEPAD.DLL, l'adaptateur, une recherche de 12 s, les appareils trouvés, leurs détails et le journal HCI ; <code>BLUETOOT /TEST /DEMO</code> fait de même en démonstration.</li>
+	<li><b>Limites</b> : comme pour la Manette de jeu, une fois les contrôleurs USB pris par GAMEPAD.DLL, le clavier et la souris USB émulés par le BIOS ne répondent plus (le clavier et la souris PS/2 restent) ; les concentrateurs USB ne sont pas gérés ; l'application détecte les appareils, elle ne s'y connecte pas (pas d'appairage, pas de L2CAP). Les adaptateurs qui demandent un micrologiciel chargé par le système (Intel récents, Realtek, MediaTek) peuvent répondre de façon limitée ou pas du tout tant qu'il n'est pas chargé : la page Adaptateur le signale.</li>
+</ul>
+
+<b>Essais</b> : QEMU n'a pas d'adaptateur Bluetooth. L'application a été essayée dans QEMU sans adaptateur (message et liste des contrôleurs USB, recherche qui ne gèle pas le bureau), en mode démonstration, et avec un <b>adaptateur HCI émulé</b> : un petit programme d'essai sur l'hôte (hors du dépôt) se présente à QEMU par <code>usb-redir</code> comme une clé Bluetooth (classe E0h/01h/01h, VID:PID 1209:0001, « Adaptateur émulé ») et répond aux commandes HCI avec des appareils fictifs nommés « ... d'essai ». Le chemin complet (énumération par GAMEPAD.DLL, commandes, événements, Inquiry avec RSSI et EIR, Remote_Name_Request, balayage LE) a ainsi été vérifié sur les contrôleurs OHCI, UHCI et xHCI de QEMU. Il n'a pas encore été essayé avec un vrai adaptateur Bluetooth. Les captures ci-dessous montrant des appareils viennent de cet adaptateur émulé ou du mode démonstration, comme leur légende l'indique.
+
+L'objet Bluetooth dans le dossier Outils réseau :
+
+<img width="640" height="480" alt="OS2-Zero : Bluetooth, l'objet Bluetooth dans le dossier Outils réseau" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BLUETOOTH_DOSSIER.png" />
+
+Recherche en cours avec l'<b>adaptateur HCI émulé</b> (appareils fictifs « d'essai » ; données d'essai, pas de vrais appareils) : liste et graphique de la force du signal, téléphone choisi :
+
+<img width="640" height="480" alt="OS2-Zero : Bluetooth, recherche avec l'adaptateur HCI émulé (appareils d'essai)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BLUETOOTH.png" />
+
+Détails d'un appareil (adaptateur HCI émulé, appareil d'essai) :
+
+<img width="640" height="480" alt="OS2-Zero : Bluetooth, détails d'un appareil (adaptateur HCI émulé)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BLUETOOTH_DETAILS.png" />
+
+Page Adaptateur (adaptateur HCI émulé) :
+
+<img width="640" height="480" alt="OS2-Zero : Bluetooth, page Adaptateur (adaptateur HCI émulé)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BLUETOOTH_ADAPTATEUR.png" />
+
+Menu Recherche :
+
+<img width="640" height="480" alt="OS2-Zero : Bluetooth, menu Recherche" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BLUETOOTH_MENU.png" />
+
+<b>Mode démonstration</b> : données <b>simulées</b> (le titre, la barre d'état et le panneau de l'adaptateur l'indiquent) :
+
+<img width="640" height="480" alt="OS2-Zero : Bluetooth, mode démonstration (données simulées)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BLUETOOTH_DEMO.png" />
+
+Sans adaptateur Bluetooth (QEMU avec un contrôleur xHCI et une tablette USB) :
+
+<img width="640" height="480" alt="OS2-Zero : Bluetooth, aucun adaptateur Bluetooth trouvé" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BLUETOOTH_AUCUN.png" />
+
+Aide → Utilisation et Aide → À propos :
+
+<img width="640" height="480" alt="OS2-Zero : Bluetooth, aide (Utilisation)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BLUETOOTH_AIDE.png" />
+<img width="640" height="480" alt="OS2-Zero : Bluetooth, À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BLUETOOTH_A_PROPOS.png" />

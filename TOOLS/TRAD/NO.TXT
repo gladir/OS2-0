@@ -484,6 +484,10 @@ B0CF5B	Zero PowerSheller-vindu
 218498	Amiga fullskjerm
 4C3B6C	Atari ST-vindu
 86A3D4	Amiga-vindu
+F496B4	OS-9 Level I-vindu
+1FC249	OS-9 Level I fullskjerm
+BD514E	OS-9 Level II-vindu
+BB908C	OS-9 Level II fullskjerm
 38EA10	PC-emulator
 6F0855	TV-apparat
 259069	SourceForge-klient
@@ -500,6 +504,29 @@ D6B80E	Strukket
 E78579	Tilpasset
 FA59DD	Uleselig bilde
 44D58D	Farge...
+38A15B	Tastatur
+C430B7	Oppsett
+E56CA4	Tastaturoppsett:
+0BD4B4	Gjeldende oppsett:
+72D5A6	Tegntabell:
+CAEA1A	Blå: med Alt Gr
+4AB8FF	Rød: død tast
+C704F7	Endret straks, lagret i CONFIG.SYS.
+52903D	Bare for denne økten (CONFIG.SYS ikke lagret).
+7DA8AC	Hjelp - Tastatur
+C13E1D	Oppsett: valgt i listen, gis det straks til kjernen (alle økter) og lagres i CONFIG.SYS (DEVINFO=KBD). Tegning: Skift øverst, normal nederst, Alt Gr i blått, død tast i rødt.
+C89CDA	Gjentakelsesforsinkelse
+F98784	Gjentakelseshastighet
+6F363B	Kort
+A50656	Lang
+A4F60B	Kanadisk fransk
+9F1888	Tsjekkia
+4BA67E	Ungarn
+A2F804	Polen
+A02012	Sveitsisk fransk
+DEFF5F	Sveitsisk tysk
+6F69AE	Slovenia
+093A1A	Jugoslavia
 [LAUNCHPAD]
 247EAE	Oppdater
 FFE849	Legg til i LaunchPad

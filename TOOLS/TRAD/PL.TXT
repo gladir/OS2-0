@@ -306,7 +306,7 @@ CA757B	Menu kontekstowe:
 E99CC5	Miary
 E27865	Metryczne
 3EA31E	Stonoga
-74FE9D	Pogoda
+74FE9D	Taktowanie
 0057D4	Szablony
 D58D52	Miesiąc, dzień, rok (MM/DD/RRRR)
 61B09D	Moje zoo
@@ -487,6 +487,10 @@ B0CF5B	Okno Zero PowerSheller
 218498	Amiga na pełnym ekranie
 4C3B6C	Okno Atari ST
 86A3D4	Okno Amiga
+F496B4	Okno OS-9 Level I
+1FC249	OS-9 Level I na pełnym ekranie
+BD514E	Okno OS-9 Level II
+BB908C	OS-9 Level II na pełnym ekranie
 38EA10	Emulator PC
 6F0855	Telewizor
 259069	Klient SourceForge
@@ -503,6 +507,29 @@ D6B80E	Rozciągnięty
 E78579	Dopasowany
 FA59DD	Nieczytelny obraz
 44D58D	Kolor...
+38A15B	Klawiatura
+C430B7	Układ
+E56CA4	Układ klawiatury:
+0BD4B4	Bieżący układ:
+72D5A6	Strona kodowa:
+CAEA1A	Niebieski: z Alt Gr
+4AB8FF	Czerwony: klawisz martwy
+C704F7	Zmieniono od razu, zapisano w CONFIG.SYS.
+52903D	Tylko dla tej sesji (CONFIG.SYS nie zapisano).
+7DA8AC	Pomoc - Klawiatura
+C13E1D	Układ: wybrany z listy trafia od razu do jądra (wszystkie sesje) i zostaje w CONFIG.SYS (DEVINFO=KBD). Rysunek: Shift u góry, zwykły na dole, Alt Gr na niebiesko, klawisz martwy na czerwono.
+C89CDA	Opóźnienie powtarzania
+F98784	Szybkość powtarzania
+6F363B	Krótkie
+A50656	Długie
+A4F60B	Kanadyjski francuski
+9F1888	Czechy
+4BA67E	Węgry
+A2F804	Polska
+A02012	Szwajcarski francuski
+DEFF5F	Szwajcarski niemiecki
+6F69AE	Słowenia
+093A1A	Jugosławia
 [LAUNCHPAD]
 247EAE	Odśwież
 FFE849	Dodaj do LaunchPada

@@ -306,7 +306,7 @@ CA757B	Kontekstiniai meniu:
 E99CC5	Matai
 E27865	Metriniai
 3EA31E	Šimtakojis
-74FE9D	Orai
+74FE9D	Laiko nustatymai
 0057D4	Šablonai
 D58D52	Mėnuo, diena, metai (MM/DD/MMMM)
 61B09D	Mano zoologijos sodas
@@ -487,6 +487,10 @@ B0CF5B	Zero PowerSheller langas
 218498	Amiga visame ekrane
 4C3B6C	Atari ST langas
 86A3D4	Amiga langas
+F496B4	OS-9 Level I langas
+1FC249	OS-9 Level I visame ekrane
+BD514E	OS-9 Level II langas
+BB908C	OS-9 Level II visame ekrane
 38EA10	PC emuliatorius
 6F0855	Televizorius
 259069	SourceForge klientas
@@ -503,6 +507,29 @@ D6B80E	Ištemptas
 E78579	Pritaikytas
 FA59DD	Paveikslėlio neįmanoma perskaityti
 44D58D	Spalva...
+38A15B	Klaviatūra
+C430B7	Išdėstymas
+E56CA4	Klaviatūros išdėstymas:
+0BD4B4	Dabartinis išdėstymas:
+72D5A6	Kodų lentelė:
+CAEA1A	Mėlyna: su Alt Gr
+4AB8FF	Raudona: neveikiantis klavišas
+C704F7	Pakeista iš karto, išsaugota CONFIG.SYS.
+52903D	Tik šiam seansui (CONFIG.SYS neišsaugota).
+7DA8AC	Pagalba - Klaviatūra
+C13E1D	Išdėstymas: pasirinktas sąraše iškart perduodamas branduoliui (visiems seansams) ir išsaugomas CONFIG.SYS (DEVINFO=KBD). Piešinys: Shift viršuje, įprastas apačioje, Alt Gr mėlynai, neveikiantis klavišas raudonai.
+C89CDA	Kartojimo delsa
+F98784	Kartojimo greitis
+6F363B	Trumpa
+A50656	Ilga
+A4F60B	Kanados prancūzų
+9F1888	Čekija
+4BA67E	Vengrija
+A2F804	Lenkija
+A02012	Šveicarijos prancūzų
+DEFF5F	Šveicarijos vokiečių
+6F69AE	Slovėnija
+093A1A	Jugoslavija
 [LAUNCHPAD]
 247EAE	Atnaujinti
 FFE849	Įtraukti į LaunchPad

@@ -6347,6 +6347,53 @@ Nouveau : AMIGA /? (aussi /H et -h) affiche la syntaxe et les
 parametres (/FS, /VGA, disque .ADF, programme .HNK, /ASM source
 destination, /TEST) et les facons de quitter.
 
+OS-9 Level I (OS9.EXE)
+----------------------
+Terminal OS-9 Level I du Color Computer (Tandy/Radio Shack), dossier
+Systeme OS2-Zero : objets "OS-9 Level I en fenetre" (OS9, fenetre de PM
+de 32 colonnes comme le CoCo, ou 80 colonnes par le menu Affichage) et
+"OS-9 Level I plein ecran" (OS9 /PLEIN, session texte 80 x 25). Le
+terminal reprend celui de DEVENV.PAS (depot DEV-COOLS). Un emulateur du
+68B09E (6809) execute les vrais programmes OS-9 (modules $87CD) ; le
+noyau OS-9 (appels F$ et I$ par SWI2, processus, signaux, tubes), le
+shell (chd, chx, w, kill, setpr, x, t, ;, &, !, <, >, >>, #nK, fichiers
+de procedure) et les utilitaires (dir, list, copy, del, makdir, free,
+mdir, procs, ident, dump, attr, cmp, date, setime, tmode, build...)
+sont recrits en Pascal, sans module de Microware.
+
+Disques au format RBF : /D0 = C:\OS9\D0.OS9, cree au premier lancement
+avec les programmes 6809 d'exemple (bonjour, compte, table, heure,
+devine, majus, lanceur) et leurs sources en assembleur OS-9. Une
+disquette OS-9 (.OS9, .DSK, .VDK) se monte en /D1 a /D3 : menu Fichier,
+"OS9 image.OS9", ou la commande mount /D1 C:\CHEMIN\IMAGE.OS9
+(mount -n /D2 fichier cree un disque vierge, mount -u le demonte).
+
+Quitter : bye (ou ex), Alt+F4, ou Fichier -> Quitter. Ctrl+C interrompt
+et Ctrl+E arrete le programme en cours. OS9 /? donne la syntaxe ;
+OS9 /TEST "commande" ... execute des commandes, sortie sur COM1.
+
+Couleurs (correction) : comme l'ecran du VDG du CoCo, OS-9 Level I
+affiche des caracteres noirs sur fond vert, en fenetre (32 ou 80
+colonnes) et en plein ecran ; Affichage -> Texte blanc sur noir (ou
+OS9 /BLANC) reste offert.
+
+OS-9 Level II (OS9.EXE /L2)
+---------------------------
+Deux objets de plus dans le dossier Systeme OS2-Zero : "OS-9 Level II en
+fenetre" (OS9 /L2, fenetre de PM de 640 x 400) et "OS-9 Level II plein
+ecran" (OS9 /L2 /PLEIN, session graphique VESA 640 x 480 ou VGA 16
+couleurs). Meme emulateur du 68B09E, meme noyau et meme shell que Level I,
+avec l'ecran de 80 colonnes du CoCo 3 et Multi-Vue recrit en Pascal (sans
+module de Microware ni de Tandy). Au demarrage, control -e puis gshell
+sont tapes d'office : Multi-Vue s'ouvre tout de suite (menus OS9,
+Fichiers, Disque, Affichage ; lecteurs /d0 et /d1 ; fenetre /d0/cmds avec
+les icones des programmes). Un double clic ouvre un dossier, lance un
+programme dans une fenetre de texte ou liste un fichier. La case x (ou
+Fichiers -> Quitter Multi-Vue) rend l'invite OS9: de 80 colonnes ;
+gshell revient dans Multi-Vue. Quitter OS-9 Level II : Fichiers ->
+Quitter OS-9 Level II, bye, Alt+F4, ou Fichier -> Quitter en fenetre.
+Disque /D0 de Level II : C:\OS9\D0L2.OS9 (avec CMDS/ICONS).
+
 Zeroxder
 --------
 ZEROXDER.EXE (dossier Jeux) est un jeu d'action a defilement dans le
@@ -6504,6 +6551,65 @@ Graph) etait ignoree avec l'avertissement "symbole deja defini". OS9ASM
 ne reservait ainsi qu'un octet pour son code et ecrasait le tas du noyau
 ("WRITE ERROR" sur C:). La constante remplace maintenant la routine
 predefinie. Seul OS9ASM etait touche parmi les sources du depot.
+
+OS2PC : SANE, Exit(Valeur), {$H+}, NewStr, Graph (corrige)
+-----------------------------------------------------------
+L'unite SANE rend des resultats justes (calcul par le coprocesseur
+x87). Exit(Valeur) rend la valeur. Une routine se passe en parametre
+d'un type procedural. {$H+} fait de String une AnsiString. NewStr
+(Objects) fonctionne et PString est predefini.
+
+Les unites Graph, Graph3 et MSGraph fonctionnent : le programme ouvre
+une fenetre de Presentation Manager de 640 x 480 en 16 couleurs
+("NOM.EXE - Graph"), ReadKey y lit le clavier et CloseGraph (ou
+TextMode pour Graph3) la ferme. Les fonctions graphiques sont dans la
+nouvelle bibliotheque W32GUI.DLL (source DLL\W32GUI.PAS). Corriges au
+passage : GetPixel, Arc, PieSlice, Sector, FloodFill et OutText de
+Graph ; GraphColorMode, GraphMode, HiRes et HiResColor de Graph3 ;
+_OutText, _SetTextPosition et _SetTextColor de MSGraph.
+
+OS2PC : Strings, Not 0, Window de Crt, SysUtils et Random (corrige)
+-------------------------------------------------------------------
+StrCat, StrPos, StrScan et les autres routines de l'unite Strings a
+deux ou trois parametres recoivent leurs parametres dans le bon ordre.
+P = Nil sur un PChar compare les pointeurs. H['B'] indice un tableau
+par un caractere. WriteLn(A = B) affiche TRUE ou FALSE. Not 0 vaut -1
+et une constante Debug = True est un Boolean.
+
+Window(X1, Y1, X2, Y2) de l'unite Crt limite maintenant ClrScr, ClrEol
+et l'ecriture a la fenetre : le texte revient a la ligne au bord droit
+et seule la fenetre defile.
+
+Avec Uses SysUtils, OS2PC fournit IntToStr, IntToHex, StrToInt,
+StrToIntDef, FloatToStr, StrToFloat, Trim, TrimLeft, TrimRight,
+UpperCase, LowerCase, CompareStr, CompareText, SameText, QuotedStr,
+FileExists, DeleteFile, ExtractFileName, ExtractFilePath,
+ExtractFileExt, ChangeFileExt, IncludeTrailingPathDelimiter et
+ExcludeTrailingPathDelimiter ; StringOfChar est disponible sans Uses.
+Seules les routines que le programme appelle sans les declarer
+lui-meme sont ajoutees. Random(N) va maintenant au-dela de 32767
+(Random(100000)) ; pour N jusqu'a 32768, la suite reste la meme.
+
+OS2PC refuse maintenant une expression a laquelle il manque un
+operande (X := A And ;) : "expression attendue". Deux defauts de ce
+genre sont corriges au passage : GAMEPAD.DLL, et les couleurs d'OPENGL.DLL
+en 15 et 16 bits par pixel (la composante bleue etait perdue).
+
+OS2PC : methodes d'objet (nouveau)
+----------------------------------
+Les types Object ont maintenant leurs methodes dans le code 32 bits
+(OS/2-0, Win32, LX) : Procedure T.M et Function T.M declarees hors du
+type (parametre cache Self, champs et methodes accessibles sans
+prefixe), Constructor et Destructor, heritage T2 = Object(T1),
+Inherited M, methodes virtuelles (VMT comme Turbo Pascal, installee
+par le constructeur), New(P, Init) et Dispose(P, Done). L'appel sur une
+variable ordinaire est lie a la compilation ; par P^, par un parametre
+Var ou par Self, il passe par la VMT. En mode OBJFPC, les classes
+(TNom = Class(TParent), TNom.Create, Free, Destroy, TObject fourni,
+Override) et les proprietes simples (Read et Write d'un champ) sont
+prises en charge ; Private, Public et Protected sont acceptes. Ce qui
+n'est pas pris en charge (methodes de classe, Is, As, proprietes par
+methode, Overload) est refuse avec un message clair.
 
 Cadre de Bloc (CADBLOC.EXE ; source APPS\CADBLOC.PAS)
 -----------------------------------------------------
@@ -6867,7 +6973,7 @@ commandes (Ctrl+Maj+P), ouverture rapide (Ctrl+P), terminal integre
 (CMD.EXE), panneau Problemes. Ctrl+F5 compile et execute avec les outils
 d'OS2-Zero selon l'extension (OS2PC, CSC, CPPC, ADAC, MODULA2C, OBERONC,
 F77C, COBOLC, PYTHON3, NODE, QBASIC, PMREXX, CMD). Projet d'exemple
-C:\VSCODE. CODE /TEST : 199 essais sur COM1. Pas de debogueur.
+C:\VSCODE. CODE /TEST : 222 essais sur COM1. Pas de debogueur.
 
 Logo (LOGO.EXE, dossier Developer Kit)
 --------------------------------------
@@ -6886,6 +6992,28 @@ Un fichier .LGO s'ouvre dans Logo (et s'execute) par un double clic
 dans un dossier de lecteur, l'Explorateur ou North Commander.
 LOGO fichier.LGO, LOGO /E fichier.LGO (sans executer), LOGO /TEST
 fichier.LGO (sur COM1), LOGO /?.
+
+ZeroCode (ZEROCODE.EXE, dossier Developer Kit)
+----------------------------------------------
+Agent de programmation dans l'esprit d'OpenCode, aux menus d'OS/2
+(source APPS/ZEROCODE.PAS, un seul fichier). On lui ecrit une demande
+("Compile CALCUL.PAS et corrige les erreurs.") ; le modele de langage lit
+les fichiers, lance des commandes et le compilateur (OS2PC, CSC, CPPC...),
+modifie les fichiers et recommence jusqu'a ce que le travail soit fait.
+Les modifications et les commandes demandent une autorisation (Autoriser,
+Toujours, Refuser) ; modes Lecture seule et Tout autoriser. Conversations
+enregistrees dans C:\ZEROCODE\SESSIONS. Fournisseurs : Anthropic, OpenAI,
+Google Gemini (cle d'API a saisir, gardee masquee dans ZEROCODE.INI),
+serveur compatible OpenAI (Ollama, llama.cpp, LM Studio... sur une autre
+machine) ou modele GGUF local (Qwen, DeepSeek, Llama, SmolLM2, telecharges
+de Hugging Face) ; le modele local est tres lent dans une machine
+virtuelle. Le travail se fait dans un fil separe : le bureau reste libre.
+Ligne de commande : ZEROCODE [dossier] /P:"demande" (reponse sur la
+sortie), /FOURNISSEUR: /MODELE: /CLE: /URL: /GGUF: /OUI /LECTURE /JSON
+/SESSION: /CONTINUER /LISTE /MODELES /REJOUER /TEST /?. Integration a un autre
+programme (par exemple Vitrine Studio Code) : protocole JSON en lignes
+sur l'entree et la sortie standard (/STDIO) ou sur le tube nomme
+\PIPE\ZEROCODE (/SERVEUR). Exemples dans C:\ZEROCODE.
 
 PSCRIPT (PSCRIPT.EXE, interpreteur PascalScript, commande)
 ----------------------------------------------------------
@@ -6913,3 +7041,163 @@ objets WScript (Echo, Quit, Sleep, StdOut, Arguments) et Err. Options
 le portage : Mod, arguments de WScript.Echo, And/Or/^, Select Case,
 affichage des nombres. Exemples dans C:\CSCRIPT (01HELLO.VBS a
 14SELECT.VBS) ; North Commander execute un .VBS avec CSCRIPT.
+
+Vitrine Studio Code : listes de la barre laterale au clavier (corrige)
+----------------------------------------------------------------------
+Dans la vue Extensions de Vitrine Studio Code (CODE.EXE), les fleches
+Haut et Bas ne deplacaient pas la selection et la liste ne defilait pas
+(les dernieres extensions restaient cachees en 640 x 480). Quand la liste
+a le focus (vue ouverte, ou clic dans la liste), Haut et Bas deplacent
+la selection, Page prec. et Page suiv. avancent d'une page, Debut et Fin
+vont a la premiere et a la derniere extension, et Entree affiche le
+detail dans la barre d'etat comme le clic ; la liste defile pour garder
+la ligne visible. Les resultats de Rechercher et la liste du Controle de
+code source recoivent aussi Page prec., Page suiv., Debut et Fin ; la
+vue Executer et deboguer a maintenant une ligne choisie (launch.json puis
+tasks.json) que les memes touches deplacent, et Entree la lance.
+L'Explorateur savait deja le faire. Dans l'editeur, les fleches
+deplacent toujours le curseur.
+
+Vitrine Studio Code : menu Chat et clavardage avec ZeroCode (nouveau)
+---------------------------------------------------------------------
+Le menu Chat de Vitrine Studio Code (CODE.EXE) ouvre a droite des
+editeurs un panneau de clavardage (Ctrl+Alt+I, ou clic sur le champ
+ZeroCode de la barre d'etat) a trois onglets : ZeroCode (le fournisseur
+et le modele regles dans ZeroCode), puis deux services externes, OpenAI
+et Anthropic, que ZeroCode appelle directement avec la cle d'API
+enregistree dans ZeroCode ou celle des variables OPENAI_API_KEY et
+ANTHROPIC_API_KEY. Chaque onglet a sa conversation, sa saisie (Entree
+envoie), son modele et son bouton Envoyer. Le fichier de l'editeur actif
+est joint a la demande (Chat -> Joindre le fichier courant). La reponse
+s'affiche au fil de l'eau : titres, listes, blocs de code colores en
+police fixe avec un bouton Copier, appels d'outils de l'agent. Chaque
+demande lance ZEROCODE.EXE en arriere-plan en ligne de commande
+(/FICHIER: /JSON, sortie lue dans un fichier) : l'editeur reste libre ;
+"ZeroCode reflechit..." indique le travail et Arreter (ou Echap) tue le
+processus. Modes Demander (/LECTURE), Agent (/OUI) et Clavardage (sans
+outils). Historique des conversations (sessions de ZeroCode), choix du
+service et du modele, Parametres du clavardage (nom, fournisseur, modele
+et adresse de chaque onglet), Agrandir et Fermer le panneau ; separateur
+deplacable a la souris. Sans cle d'API, l'onglet le dit en rouge.
+Nouveaux parametres de ZeroCode : /LISTE /JSON (evenement "sessions"),
+/MODELES /JSON (evenement "models") et /SESSION:id /REJOUER (relit une
+conversation en evenements JSON). CODE /TEST : 222 essais sur COM1.
+
+Pascal Developer : menus Executer et Compiler, accents (nouveau, corrige)
+------------------------------------------------------------------------
+Corrige : le menu s'appelait "Fenetre" avec un accent grave ; les
+accents faux des menus et des messages de PASDEV (fenetre, arreter,
+fleches, Parametres, etre, Mosaique) sont corriges. Nouveau, comme dans
+l'EDI de Free Pascal : menu Executer avec Executer (Ctrl+F9), Pas a pas
+(F8), Tracer (F7), Aller au curseur (F4), Jusqu'au retour (Alt+F4),
+Repertoire d'execution, Parametres et Reinitialiser le programme
+(Ctrl+F2 : arrete le programme lance, sa session de console ou la
+seance de debogage) ; menu Compiler avec Compiler (Alt+F9, le source
+actif), Make (F9, seulement si le programme n'est pas a jour),
+Construire (toujours), Fichier principal, Effacer le fichier principal,
+Information, Messages du compilateur (F12) et la destination. OS2PC
+n'ecrit pas d'informations de ligne : F7, F8, F4 et Alt+F4 compilent
+avec la carte .MAP (OS2PC -GD) et ouvrent le programme dans OS2-Zero
+Debugger, ou le pas a pas se fait par instruction ; F7 et F8 s'arretent
+au debut du programme (Main), F4 a l'entree de la procedure ou de la
+fonction du curseur, Alt+F4 a son retour. OS2DBG accepte pour cela les
+options /ARRET:NOM et /RETOUR.
+
+Configuration du systeme : objet Clavier (nouveau)
+--------------------------------------------------
+
+Le dossier Configuration du systeme (Systeme OS2-Zero) a un objet
+Clavier, a cote de Souris. Son carnet a deux onglets. Disposition : la
+liste des 23 dispositions de KEYB (BE BR CF CZ DK FR GR HU IT LA NL NO
+PL PO SF SG SL SP SU SV UK US YU) et le dessin du clavier a 102 touches
+de la disposition active : caractere avec Maj en haut, normal en bas,
+Alt Gr en bleu, touche morte en rouge. Choisir une disposition (clic ou
+fleches) l'applique tout de suite a toutes les sessions (PM, OS/2, DOS)
+et l'ecrit dans CONFIG.SYS (DEVINFO=KBD,xx,C:\KEYBOARD.DCP) ; le bureau
+la recharge a chaque demarrage, ce qui fait aussi servir la ligne
+DEVINFO=KBD ecrite par l'installation. Sur le CD-ROM, le changement ne
+vaut que pour la session (le carnet le dit). Annuler rend la disposition
+d'avant, Par defaut celle du pays. Minutage : delai avant repetition
+(250 a 1000 ms) et vitesse de repetition (2 a 30 car./s), avec une zone
+d'essai ; garde dans OS2.INI, comme MODE CON RATE= DELAY=.
+
+North Commander : double-clic sous VirtualBox (corrige)
+-------------------------------------------------------
+Un double-clic sur un fichier ouvert par un programme de PM (PASCAL.INF,
+ouvert par VIEW) gelait tout le systeme dans VirtualBox (pointeur
+disparu, Ctrl+Alt+Suppr sans effet), alors qu'Entree sur le meme
+fichier fonctionnait. North Commander lancait le programme pendant le
+message du double-clic, le bouton encore enfonce ; il attend maintenant
+le relachement du bouton (ou 600 ms au plus) avant de lancer le
+programme, d'entrer dans un dossier ou de suivre l'arbre.
+
+CMD.EXE : masques sans extension (corrige) et completion par Tab (nouveau)
+--------------------------------------------------------------------------
+Corrige : DIR a*. ne trouvait rien sur un disque dur ou sur le disque
+virtuel D:, alors que DIR ADA.* trouvait le repertoire ADA. Les pilotes
+de systemes de fichiers (HPFS.IFS, FAT32.IFS, NTFS.IFS, SMB.IFS et
+VBOXSF.IFS) suivent maintenant les regles d'OS/2, comme le noyau pour le
+CD-ROM : * et *.* donnent tout ; un masque termine par un point (*. ou
+A*.) ne donne que les noms sans extension ; NOM.* donne aussi NOM ; ?
+remplace un caractere, ou aucun en fin de nom ou devant le point
+(A?.TXT donne A.TXT et AB.TXT). DIR, COPY, FOR et IF EXIST en profitent.
+DEL et ERASE acceptent maintenant les masques (DEL A*., DEL *.TMP ;
+DEL *.* demande une confirmation) et ne suppriment jamais les
+repertoires. Les parametres de CMD peuvent etre entre guillemets
+(MD "Mon dossier", CD "Mon dossier").
+
+Nouveau : a l'invite de CMD.EXE, Tab complete le dernier mot de la ligne
+avec un nom de fichier ou de repertoire (chemin relatif ou absolu, avec
+l'unite) : CD \AT puis Tab donne CD \ATARIST\. Les Tab suivants font
+defiler les autres noms dans l'ordre alphabetique, Maj+Tab en arriere.
+Un repertoire recoit \ a la fin ; un nom avec des espaces est mis entre
+guillemets. La completion est faite par l'editeur de ligne du noyau
+(KrnTaskCtl 124) : elle marche en plein ecran, dans une fenetre OS/2 et
+sur la console serie COM1 (sans Maj+Tab). Les programmes lances par CMD
+ne l'ont pas.
+
+Pascal Developer : 55 exemples dans C:\PASCAL (nouveau)
+-------------------------------------------------------
+Pascal Developer est livre avec 55 programmes d'exemple, dans C:\PASCAL
+(01BONJOU.PAS a 55CALCUL.PAS, a lire dans l'ordre) : bases du langage
+(types, constantes, entrees et sorties, operateurs, If et Case, boucles,
+procedures, parametres, recursivite, tableaux, chaines, Record, Set,
+types enumeres, pointeurs), algorithmes (Hanoi, listes chainees, pile et
+file, arbre binaire, tris a bulles, rapide et fusion, recherche
+dichotomique, crible d'Eratosthene, PGCD, Fibonacci, bases, equations,
+matrices, calculatrice), fichiers texte et types, unites Dos, Crt
+(couleurs, cadres, clavier, jeu de devinettes, jeu de la vie), Strings,
+Graph (dessins, courbes) et SANE, appels a l'API d'OS/2 (DosBeep,
+DosGetDateTime, DosQuerySysInfo) et programmes Presentation Manager
+(fenetre, dessin GPI, boites de message). Chaque fichier commence par un
+commentaire qui dit ce qu'il montre. Fichier -> Exemples (ou Aide ->
+Exemples de programmes) les liste avec leur description ; Entree, double
+clic ou Ouvrir ouvre l'exemple, Ctrl+F9 le compile et l'execute. Lance
+sans fichier, Pascal Developer se place dans C:\PASCAL et la boite
+Ouvrir (F3) y commence. Les 55 exemples se compilent par OS2PC et
+s'executent dans OS2-Zero.
+
+Bluetooth (nouveau)
+-------------------
+Le dossier Outils reseau contient l'application Bluetooth (BLUETOOT.EXE) :
+elle detecte les peripheriques Bluetooth a portee, classiques (BR/EDR :
+telephones, casques, claviers...) et basse consommation (LE : montres,
+capteurs, balises...). Il faut un adaptateur Bluetooth USB (classe
+E0h/01h/01h, comme presque toutes les cles) ou une carte PCI/PCIe ou M.2
+combinee Wi-Fi + Bluetooth, dont la partie Bluetooth est branchee sur un
+port USB interne. Les commandes HCI passent par la couche USB de
+GAMEPAD.DLL (UHCI, OHCI, EHCI, xHCI ; ports racine seulement) : Inquiry
+avec RSSI et EIR, Remote_Name_Request et balayage LE. La fenetre montre la
+liste (nom, adresse, type, genre, signal en dBm), les details d'un
+appareil (Entree ou double clic : classe decodee, services, apparence,
+fabricant, donnees EIR), un graphique de la force du signal sur 60 s ou
+5 min et la page Adaptateur (puce, versions HCI et LMP, controleurs USB,
+cartes PCI sans fil, journal HCI). Recherche -> Rechercher (F5) lance la
+recherche, Echap l'arrete ; Fichier -> Enregistrer la liste ecrit
+C:\BLUETOOT.TXT. Sans adaptateur, l'application le dit et montre les
+controleurs USB vus. Recherche -> Mode demonstration (ou BLUETOOT /DEMO)
+montre des appareils simules, marques "(demo)" ; le titre de la fenetre
+l'indique. BLUETOOT /TEST ecrit l'etat et une recherche de 12 s sur COM1.
+Comme la Manette de jeu, l'application prend les controleurs USB au BIOS :
+le clavier et la souris USB emules par le BIOS ne repondent plus ensuite
+(le clavier et la souris PS/2 restent).

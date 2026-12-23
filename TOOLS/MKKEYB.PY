@@ -4,6 +4,14 @@
 #
 #   python3 TOOLS/MKKEYB.PY KEYB.PAS
 #
+# Nouveau : sans parametre, l'outil ecrit les memes tables dans KEYB.PAS
+# et dans PMSHELL.PAS (objet Clavier du dossier Configuration du systeme :
+# liste des dispositions, dessin du clavier et chargement dans le noyau
+# par KrnKbdCtl 6, comme KEYB.EXE) ; chaque programme reste autonome.
+#
+#   python3 TOOLS/MKKEYB.PY              (KEYB.PAS et PMSHELL.PAS du depot)
+#   python3 TOOLS/MKKEYB.PY F1.PAS ...   (les fichiers donnes)
+#
 # Chaque disposition est donnee en Unicode, par rangees de touches :
 #   rangee 1 : ` 1 2 3 4 5 6 7 8 9 0 - =   (codes 29h, 02h a 0Dh)
 #   rangee 2 : q w e r t y u i o p [ ]     (10h a 1Bh)
@@ -209,10 +217,13 @@ o.append(warr('KbData', data, 12))
 o.append('{ --- fin des tables --- }\n')
 block = ''.join(o)
 
-path = sys.argv[1] if len(sys.argv) > 1 else 'KEYB.PAS'
-src = open(path, encoding='latin-1').read()
-a = src.index('{ --- debut des tables')
-b = src.index('{ --- fin des tables --- }\n') + len('{ --- fin des tables --- }\n')
-src = src[:a] + block + src[b:]
-open(path, 'w', encoding='latin-1').write(src)
+import os
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+paths = sys.argv[1:] or [os.path.join(ROOT, 'KEYB.PAS'), os.path.join(ROOT, 'PMSHELL.PAS')]
+for path in paths:
+    src = open(path, encoding='latin-1').read()
+    a = src.index('{ --- debut des tables')
+    b = src.index('{ --- fin des tables --- }\n') + len('{ --- fin des tables --- }\n')
+    src = src[:a] + block + src[b:]
+    open(path, 'w', encoding='latin-1', newline='').write(src)
 print('%d dispositions, %d combinaisons' % (len(L), len(comp)))

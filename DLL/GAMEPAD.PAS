@@ -156,7 +156,30 @@ Library GAMEPAD;
      (K_VIDEO), une interface audio (01h) "Audio USB" (K_AUDIO) ; les
      syntoniseurs Geniatech/Mygica a MxL69x (VID 1F4Dh, PID 692Fh A681B,
      E691h PT682C, 692Ah) donnent "Syntoniseur TV USB" (K_TVTUNER, pilote
-     dans TV.EXE). }
+     dans TV.EXE).
+ 12. Adaptateurs Bluetooth (HCI sur USB, pour BLUETOOT.EXE) : une interface
+     de classe E0h/01h/01h (sans fil, radiofrequence, Bluetooth), ou
+     FFh/01h/01h chez Broadcom (VID 0A5Ch) et Apple (05ACh), donne le genre
+     "Adaptateur Bluetooth (HCI)" (K_BLUETOOTH = 13). Les cartes Wi-Fi et
+     Bluetooth combinees (PCIe ou M.2 : Intel, Realtek, MediaTek...) ont
+     leur partie Bluetooth sur un port USB interne : elles sont vues de la
+     meme facon. Les commandes HCI passent par UsbCtl (requete de classe
+     20h, bRequest 0) ; les evenements arrivent par le point d'interruption
+     IN de l'interface 0, ouvert par trois exportations generiques :
+       UsbIntOpen(Poignee) : met en service le point d'interruption IN de
+              l'interface retenue (point, wMaxPacketSize, bInterval du
+              descripteur), arme les tampons ; rend un numero de file
+              (> 0) ou une erreur. Refuse pour une manette (E_BADARG : son
+              point est lu par GpPoll) ;
+       UsbIntRead(Poignee, PTampon, Taille) : sert le peripherique (jusqu'a
+              8 tours d'environ 1 ms tant que des paquets pleins arrivent :
+              un paquet par transfert, comme btusb de Linux) et rend les
+              octets recus, paquets mis bout a bout (l'appelant decoupe les
+              evenements d'apres leur en-tete). File de 4 Ko par
+              peripherique ouvert (2 au plus) ; ce qui deborde est perdu et
+              compte ;
+       UsbIntClose(Poignee) : arrete la lecture (les tampons restent armes
+              et sont vides a la reouverture). }
 
 { ==================================================================== }
 { PROTOCOLE : debut                                                     }
@@ -180,6 +203,7 @@ Const
   K_VIDEO = 10;         { camera USB (classe video 0Eh, pilotee par CAMERA.DLL) }
   K_AUDIO = 11;         { peripherique audio USB (classe 01h) }
   K_TVTUNER = 12;       { syntoniseur TV Mygica A681B / PT682C (pilote dans TV.EXE) }
+  K_BLUETOOTH = 13;     { adaptateur Bluetooth, HCI sur USB (BLUETOOT.EXE) }
 
   { TGpState : LongInt d'indice }
   ST_CONN = 0; ST_BTN = 1; ST_LX = 2; ST_LY = 3; ST_RX = 4; ST_RY = 5;
@@ -1225,6 +1249,19 @@ Type
 Var
   Sx : Array[0..MaxStr - 1] Of TStream;
   GenCtr : LongInt;
+
+{ points d'interruption generiques (adaptateurs Bluetooth : evenements HCI) :
+  IntOn[D] = numero de file + 1 quand la lecture est ouverte ; IntGen[D] =
+  numero de branchement pour lequel le point a ete mis en service (-1 :
+  jamais) ; IntBInt[D] = bInterval du descripteur. Une file de 4 Ko par
+  peripherique ouvert. }
+Const
+  MaxIntQ = 2;
+  IntQSz = 4096;
+Var
+  IntOn, IntGen, IntBInt : Array[0..MaxDev - 1] Of LongInt;
+  IqDev, IqHead, IqCnt, IqLost : Array[0..MaxIntQ - 1] Of LongInt;
+  IqBuf : Array[0..MaxIntQ - 1, 0..IntQSz - 1] Of Byte;
 
 Procedure PutStr(A : LongInt; S : String; Max : LongInt);
 Var K : LongInt;
@@ -3557,6 +3594,7 @@ Begin
     K_VIDEO : KindName := 'Cam'#130'ra USB (UVC)';
     K_AUDIO : KindName := 'Audio USB';
     K_TVTUNER : KindName := 'Syntoniseur TV USB (Mygica A681B)';
+    K_BLUETOOTH : KindName := 'Adaptateur Bluetooth (HCI)';
   Else
     KindName := 'P'#130'riph'#130'rique USB (classe ' + HexN(Dv[D].Cls, 2) + 'h)';
   End;
@@ -3867,7 +3905,10 @@ Begin
   Dv[D].GipSeq := 0; Dv[D].Guide := 0; Dv[D].AckSeq := -1; Dv[D].InitDone := 0; Dv[D].Flags := 0;
   Dv[D].RepId := -1; Dv[D].AppUse := 0; Dv[D].Absolute := 0; Dv[D].Cls := 0;
   Dv[D].ICls := 0; Dv[D].ISub := 0; Dv[D].IProto := 0; Dv[D].IfNum := 0; Dv[D].Interval := 0;
-  Dv[D].Gen := GenCtr And ; Inc(GenCtr); Dv[D].XMaxDci := 1;
+  Dv[D].Gen := GenCtr And $FFFF; Inc(GenCtr); Dv[D].XMaxDci := 1;
+  IntOn[D] := 0; IntGen[D] := -1; IntBInt[D] := 0;
+  For K := 0 To MaxIntQ - 1 Do
+    If IqDev[K] = D + 1 Then IqDev[K] := 0;
   Case Sp Of
     0, 1 : Dv[D].Mps0 := 8;
     2 : Dv[D].Mps0 := 64;
@@ -4005,6 +4046,20 @@ Begin
         Else If (BKind = K_NONE) And (IfProto[K] = 2) Then BKind := K_MOUSE;
       End;
     End;
+  { adaptateur Bluetooth (HCI sur USB) : interface E0h/01h/01h (sans fil,
+    radiofrequence, Bluetooth), ou FFh/01h/01h chez Broadcom et Apple ; il
+    l'emporte sur une interface HID (clavier ou souris du mode HID proxy).
+    Le point d'interruption des evenements n'est pas ouvert ici :
+    BLUETOOT.EXE l'ouvre par UsbIntOpen }
+  If Best < 0 Then
+    For K := 0 To NIf - 1 Do
+      If (BKind <> K_BLUETOOTH) And (IfEpIn[K] <> 0) And (IfSub[K] = 1) And (IfProto[K] = 1) And
+         ((IfCls[K] = $E0) Or ((IfCls[K] = $FF) And ((Dv[D].Vid = $0A5C) Or (Dv[D].Vid = $05AC)))) Then
+      Begin
+        BKind := K_BLUETOOTH;
+        UseIf(D, K);
+        IntBInt[D] := IfIvIn[K];
+      End;
   { camera : une interface video (0Eh) l'emporte sur l'interface HID des
     boutons ; le canal n'est pas ouvert ici, CAMERA.DLL s'en charge }
   For K := NIf - 1 DownTo 0 Do
@@ -4174,6 +4229,19 @@ Begin
   CopyB(A, LongInt(@Dv[D].Raw), N);
   Dv[D].RawLen := N;
   Inc(Dv[D].Reports);
+  If IntOn[D] <> 0 Then
+  Begin
+    { point d'interruption generique : file de l'appelant }
+    P := IntOn[D] - 1;
+    For K := 0 To N - 1 Do
+      If IqCnt[P] < IntQSz Then
+      Begin
+        IqBuf[P, (IqHead[P] + IqCnt[P]) Mod IntQSz] := RdB(A + K);
+        Inc(IqCnt[P]);
+      End
+      Else Inc(IqLost[P]);
+    Exit;
+  End;
   P := Dv[D].Pad;
   If (P < 0) Or (Pads[P].Dev <> D) Then Exit;
   ParseReport(D, A, N, Pads[P].St);
@@ -4203,7 +4271,8 @@ Begin
   For H := 0 To NHost - 1 Do
     If (Hs[H].State = 0) And (Hs[H].Typ = HT_XHCI) Then XEvents(H);
   For D := 0 To MaxDev - 1 Do
-    If (Dv[D].Used <> 0) And (Dv[D].EpIn <> 0) And (Dv[D].Kind >= K_X360) And (Dv[D].Kind <= K_HIDTEST) Then
+    If (Dv[D].Used <> 0) And (Dv[D].EpIn <> 0) And
+       (((Dv[D].Kind >= K_X360) And (Dv[D].Kind <= K_HIDTEST)) Or (IntOn[D] <> 0)) Then
     Begin
       N := 0;
       Repeat
@@ -4991,6 +5060,152 @@ Begin
   UsbPoll := N;
 End;
 
+{ ==================================================================== }
+{ Points d'interruption generiques (adaptateurs Bluetooth, BLUETOOT.EXE) }
+{ ==================================================================== }
+
+{ lit ce qui est arrive sur le point d'interruption du peripherique D (les
+  paquets vont dans sa file par GotReport) et rearme ; rend vrai si un
+  paquet plein est arrive (la suite suit probablement) }
+Function IntDrain(D : LongInt; Keep : Boolean) : Boolean;
+Var R, K, N : LongInt; Full : Boolean;
+Begin
+  Full := False;
+  If Hs[Dv[D].Host].Typ = HT_XHCI Then XEvents(Dv[D].Host);
+  N := 0;
+  Repeat
+    K := Dv[D].InHead;
+    R := HcCheck(D);
+    If (R >= 0) And Keep Then
+    Begin
+      GotReport(D, Dv[D].Mem + DM_IN + K * SlotSz, R);
+      If R >= Dv[D].InLen Then Full := True;
+    End;
+    Inc(N);
+  Until (R = -1) Or (N > NSlot);
+  While Dv[D].InCnt < NSlot - 1 Do HcArm(D);
+  IntDrain := Full;
+End;
+
+{ met en service le point d'interruption IN de l'interface retenue ;
+  rend le numero de la file (> 0) ou une erreur }
+Function UsbIntOpen(Hdl : LongInt) : LongInt;
+Var D, Q, K : LongInt;
+Begin
+  D := DevOf(Hdl);
+  If D < 0 Then
+  Begin
+    UsbIntOpen := E_GONE;
+    Exit;
+  End;
+  If (Dv[D].EpIn = 0) Or ((Dv[D].Kind >= K_X360) And (Dv[D].Kind <= K_HIDTEST)) Then
+  Begin
+    UsbIntOpen := E_BADARG;
+    Exit;
+  End;
+  If Busy <> 0 Then
+  Begin
+    UsbIntOpen := E_BUSY;
+    Exit;
+  End;
+  Q := -1;
+  For K := 0 To MaxIntQ - 1 Do
+    If (Q < 0) And (IqDev[K] = D + 1) Then Q := K;
+  For K := 0 To MaxIntQ - 1 Do
+    If (Q < 0) And (IqDev[K] = 0) Then Q := K;
+  If Q < 0 Then
+  Begin
+    UsbIntOpen := E_BUSY;
+    Exit;
+  End;
+  Busy := 1;
+  IntOn[D] := 0;
+  If IntGen[D] <> Dv[D].Gen Then
+  Begin
+    If Not HcPipeSetup(D, IntBInt[D]) Then
+    Begin
+      Busy := 0;
+      UsbIntOpen := E_XACT;
+      Exit;
+    End;
+    IntGen[D] := Dv[D].Gen;
+    While Dv[D].InCnt < NSlot - 1 Do HcArm(D);
+  End
+  Else
+    { reouverture : jeter ce qui est arrive pendant la fermeture }
+    If IntDrain(D, False) Then;
+  IqDev[Q] := D + 1; IqHead[Q] := 0; IqCnt[Q] := 0; IqLost[Q] := 0;
+  IntOn[D] := Q + 1;
+  Busy := 0;
+  UsbIntOpen := Q + 1;
+End;
+
+{ octets recus sur le point d'interruption (paquets bout a bout) }
+Function UsbIntRead(Hdl, PBuf, Size : LongInt) : LongInt;
+Var D, Q, N, K : LongInt;
+Begin
+  D := DevOf(Hdl);
+  If D < 0 Then
+  Begin
+    UsbIntRead := E_GONE;
+    Exit;
+  End;
+  If IntOn[D] = 0 Then
+  Begin
+    UsbIntRead := E_BADARG;
+    Exit;
+  End;
+  Service;
+  D := DevOf(Hdl);
+  If D < 0 Then
+  Begin
+    UsbIntRead := E_GONE;
+    Exit;
+  End;
+  Q := IntOn[D] - 1;
+  If Busy = 0 Then
+  Begin
+    Busy := 1;
+    { un paquet par transfert : tant que des paquets pleins arrivent, on
+      rearme et on attend la trame suivante (8 tours au plus) }
+    K := 0;
+    While IntDrain(D, True) And (K < 8) And (IqCnt[Q] < IntQSz - 512) Do
+    Begin
+      WaitIo(1000);
+      Inc(K);
+    End;
+    Busy := 0;
+  End;
+  N := 0;
+  While (N < Size) And (IqCnt[Q] > 0) Do
+  Begin
+    WrB(PBuf + N, IqBuf[Q, IqHead[Q]]);
+    IqHead[Q] := (IqHead[Q] + 1) Mod IntQSz;
+    Dec(IqCnt[Q]);
+    Inc(N);
+  End;
+  UsbIntRead := N;
+End;
+
+{ arrete la lecture du point d'interruption }
+Function UsbIntClose(Hdl : LongInt) : LongInt;
+Var D, Q : LongInt;
+Begin
+  D := DevOf(Hdl);
+  If D < 0 Then
+  Begin
+    UsbIntClose := E_GONE;
+    Exit;
+  End;
+  If IntOn[D] <> 0 Then
+  Begin
+    Q := IntOn[D] - 1;
+    IqDev[Q] := 0;
+    IntOn[D] := 0;
+  End;
+  UsbIntClose := 0;
+End;
+
 Exports
   GpOpen Index 1 Name 'GPOPEN',
   GpClose Index 2 Name 'GPCLOSE',
@@ -5011,7 +5226,10 @@ Exports
   UsbStrInfo Index 17 Name 'USBSTRINFO',
   UsbStrClose Index 18 Name 'USBSTRCLOSE',
   UsbPoll Index 19 Name 'USBPOLL',
-  UsbStrWrite Index 20 Name 'USBSTRWRITE';
+  UsbStrWrite Index 20 Name 'USBSTRWRITE',
+  UsbIntOpen Index 21 Name 'USBINTOPEN',
+  UsbIntRead Index 22 Name 'USBINTREAD',
+  UsbIntClose Index 23 Name 'USBINTCLOSE';
 
 BEGIN
   NHost := 0; NPads := 0; OpenCnt := 0; Busy := 0; Opened := 0; BiosOwns := 0; TestMode := 0;

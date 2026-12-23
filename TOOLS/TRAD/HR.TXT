@@ -306,7 +306,7 @@ CA757B	Kontekstni izbornici:
 E99CC5	Mjere
 E27865	Metričke
 3EA31E	Stonoga
-74FE9D	Vremena
+74FE9D	Vremenski parametri
 0057D4	Predlošci
 D58D52	Mjesec, dan, godina (MM/DD/GGGG)
 61B09D	Moj zoološki vrt
@@ -487,6 +487,10 @@ B0CF5B	Zero PowerSheller prozor
 218498	Amiga preko cijelog zaslona
 4C3B6C	Atari ST prozor
 86A3D4	Amiga prozor
+F496B4	OS-9 Level I prozor
+1FC249	OS-9 Level I preko cijelog zaslona
+BD514E	OS-9 Level II prozor
+BB908C	OS-9 Level II preko cijelog zaslona
 38EA10	PC emulator
 6F0855	Televizor
 259069	SourceForge klijent
@@ -503,6 +507,29 @@ D6B80E	Rastegnuto
 E78579	Prilagođeno
 FA59DD	Slika nije čitljiva
 44D58D	Boja...
+38A15B	Tipkovnica
+C430B7	Raspored
+E56CA4	Raspored tipkovnice:
+0BD4B4	Trenutni raspored:
+72D5A6	Kodna stranica:
+CAEA1A	Plavo: s Alt Gr
+4AB8FF	Crveno: mrtva tipka
+C704F7	Odmah promijenjeno, spremljeno u CONFIG.SYS.
+52903D	Samo za ovu sesiju (CONFIG.SYS nije spremljen).
+7DA8AC	Pomoć - Tipkovnica
+C13E1D	Raspored: odabran s popisa, odmah ide jezgri (sve sesije) i ostaje u CONFIG.SYS (DEVINFO=KBD). Crtež: Shift gore, normalno dolje, Alt Gr plavo, mrtva tipka crveno.
+C89CDA	Odgoda ponavljanja
+F98784	Brzina ponavljanja
+6F363B	Kratko
+A50656	Dugo
+A4F60B	Kanadski francuski
+9F1888	Češka
+4BA67E	Mađarska
+A2F804	Poljska
+A02012	Švicarski francuski
+DEFF5F	Švicarski njemački
+6F69AE	Slovenija
+093A1A	Jugoslavija
 [LAUNCHPAD]
 247EAE	Osvježi
 FFE849	Dodaj u LaunchPad

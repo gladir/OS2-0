@@ -184,6 +184,7 @@ ERASE [unit&ea.&colon.][chemin]nomfich
 :eparml.
 :p.:hp7.Description:ehp7.
 :p.Supprime des fichiers. Un fichier supprim&ea. par erreur peut parfois &ec.tre r&ea.cup&ea.r&ea. par UNDELETE.
+:p.Avec * et ?, tous les fichiers qui correspondent au masque sont supprim&ea.s (jamais les r&ea.pertoires), selon les m&ec.mes r&eg.gles que DIR &colon. DEL A*. supprime les fichiers sans extension qui commencent par A. DEL *.* demande une confirmation (O/N). Un nom avec des espaces s'&ea.crit entre guillemets.
 ERASE
 DELETE
 :p.:hp7.Exemple:ehp7.
@@ -230,6 +231,7 @@ DIR [unit&ea.&colon.][chemin][nomfich] [/W | /2] [/B] [/P]
 :eparml.
 :p.:hp7.Description:ehp7.
 :p.Affiche la liste des fichiers et des sous-r&ea.pertoires d'un r&ea.pertoire, avec leur taille et leur date, puis l'espace libre de l'unit&ea..
+:p.Masques (r&eg.gles d'OS/2, sur toutes les unit&ea.s) &colon. * et *.* donnent tout ; un masque termin&ea. par un point (*. ou A*.) ne donne que les noms sans extension ; NOM.* donne aussi NOM ; ? remplace un caract&eg.re, ou aucun en fin de nom ou devant le point (A?.TXT donne A.TXT et AB.TXT). Un chemin avec des espaces s'&ea.crit entre guillemets.
 :p.:hp7.Exemple:ehp7.
 :xmp.
 DIR C&colon.\OS2 /W
@@ -1185,6 +1187,7 @@ CMD [/C commande]
 :eparml.
 :p.:hp7.Description:ehp7.
 :p.Lance un autre interpr&ea.teur de commandes OS/2 (CMD.EXE). Sans param&eg.tre, l'interpr&ea.teur est interactif ; EXIT le termine. Les commandes internes sont d&ea.crites dans la partie Commandes de CMD.EXE.
+:p.&Ea.dition de la ligne &colon. fl&eg.ches gauche et droite, D&ea.but, Fin, Suppr, Retour arri&eg.re, &Ea.chap (efface la ligne), fl&eg.ches haut et bas (commandes pr&ea.c&ea.dentes, voir KEYS), F3 (derni&eg.re ligne). Tab compl&eg.te le dernier mot avec un nom de fichier ou de r&ea.pertoire (chemin relatif ou absolu, avec l'unit&ea.) &colon. CD \AT puis Tab donne CD \ATARIST\. Les Tab suivants font d&ea.filer les autres noms dans l'ordre alphab&ea.tique, Maj+Tab en arri&eg.re. Un r&ea.pertoire re&cc.oit \ &ag. la fin, un nom avec des espaces est mis entre guillemets.
 :p.:hp7.Exemple:ehp7.
 :xmp.
 CMD /C DIR C&colon.\ /W
