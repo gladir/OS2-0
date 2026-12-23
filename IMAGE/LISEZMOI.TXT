@@ -7136,6 +7136,18 @@ d'avant, Par defaut celle du pays. Minutage : delai avant repetition
 (250 a 1000 ms) et vitesse de repetition (2 a 30 car./s), avec une zone
 d'essai ; garde dans OS2.INI, comme MODE CON RATE= DELAY=.
 
+Configuration du systeme : essai du clavier (nouveau)
+----------------------------------------------------
+Dans le carnet Clavier, page Disposition, une touche de caractere
+enfoncee (lettre, chiffre, ponctuation, touche accentuee ou morte)
+devient verte sur le dessin tant qu'on la tient, puis redevient
+blanche : on voit tout de suite si la disposition choisie correspond au
+clavier (par exemple Q sur la deuxieme rangee, deuxieme colonne). C'est
+une simple lecture de l'etat des touches (KrnKbdCtl 10 du noyau) : la
+frappe n'est pas detournee, les fleches choisissent toujours la
+disposition, et les touches qui ont deja un role (fleches, Tab, Entree,
+Echap, Pg prec./suiv., espace, Maj, Ctrl, Alt) ne s'allument pas.
+
 North Commander : double-clic sous VirtualBox (corrige)
 -------------------------------------------------------
 Un double-clic sur un fichier ouvert par un programme de PM (PASCAL.INF,

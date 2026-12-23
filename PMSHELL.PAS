@@ -33260,6 +33260,10 @@ End;
   caractere est dessine dans l'une d'elles (WinSetCp, page gardee dans
   KbdDrawCp) }
 Var KbdDrawCp : LongInt;
+  { essai du clavier (page Disposition) : touches de caracteres enfoncees,
+    dessinees en vert ; KbdBg : fond de la touche en cours de dessin }
+  KbdLit : Array[0..47] Of Byte;
+  KbdBg : LongInt;
 
 Procedure KbdGlyph(Hps, X, Y, U, Cpi, Fg : LongInt);
 Var R, C, Cp : LongInt;
@@ -33286,7 +33290,7 @@ Begin
     Dummy := WinSetCp(Hmq, Cp);
     KbdDrawCp := Cp;
   End;
-  GTextRaw(Hps, X, Y, Chr(C), Fg, CLR_WHITE);
+  GTextRaw(Hps, X, Y, Chr(C), Fg, KbdBg);
 End;
 
 { touche de la rangee R, colonne Q et largeur W en quarts de touche
@@ -33295,7 +33299,7 @@ Procedure KbdKey(Hps, X0, Yt, R, Q, W : LongInt; Var X1, Y1, X2, Y2 : LongInt);
 Begin
   X1 := X0 + Q * 7; X2 := X1 + W * 7 - 2;
   Y2 := Yt - R * 34; Y1 := Y2 - 32;
-  FBox(Hps, X1, Y1, X2, Y2, CLR_WHITE, CLR_BLACK);
+  FBox(Hps, X1, Y1, X2, Y2, KbdBg, CLR_BLACK);
   GLn(Hps, X1 + 1, Y1 + 1, X2 - 1, Y1 + 1, CLR_PALEGRAY);
   GLn(Hps, X2 - 1, Y1 + 1, X2 - 1, Y2 - 1, CLR_PALEGRAY);
 End;
@@ -33304,6 +33308,7 @@ End;
 Procedure KbdCap(Hps, X0, Yt, R, Q, I, L, Cpi : LongInt);
 Var X1, Y1, X2, Y2, N, S, A : LongInt;
 Begin
+  If KbdLit[I] <> 0 Then KbdBg := CLR_GREEN Else KbdBg := CLR_WHITE;
   KbdKey(Hps, X0, Yt, R, Q, 4, X1, Y1, X2, Y2);
   N := KbData[L * 144 + I]; S := KbData[L * 144 + 48 + I]; A := KbData[L * 144 + 96 + I];
   If ((N And $8000) <> 0) And (S <> 0) Then
@@ -33315,6 +33320,7 @@ Begin
     KbdGlyph(Hps, X1 + 3, Y1 + 2, N, Cpi, CLR_BLACK);
   End;
   KbdGlyph(Hps, X1 + 15, Y1 + 2, A, Cpi, CLR_BLUE);
+  KbdBg := CLR_WHITE;
 End;
 
 { clavier a 102 touches de la disposition L, coin haut gauche (X0, Yt),
@@ -33324,6 +33330,7 @@ Var K, Cpi, X1, Y1, X2, Y2, Xa, Ya, Xb, Yb : LongInt; Rc : Array[0..3] Of LongIn
 Begin
   Cpi := KbCpi(KbdCurCp);
   If Cpi < 0 Then Cpi := MaxI(0, KbCpi(KbDefCp[L]));
+  KbdBg := CLR_WHITE;
   { touches speciales (page 850 : fleches et traits) }
   Dummy := WinSetCp(Hmq, 850);
   KbdKey(Hps, X0, Yt, 0, 52, 8, X1, Y1, X2, Y2);
@@ -33398,6 +33405,44 @@ Begin
     GText(Hps, 40, H - 18 - 300 - 16, 'Pour cette session seulement (CONFIG.SYS non gard'#130').', CLR_DARKRED,
           CLR_PALEGRAY);
   KbdDraw(Hps, 40, H - 18 - 126, L);
+End;
+
+{ essai du clavier : toutes les 50 ms (minuterie 77 du carnet), la page
+  Disposition demande au noyau (KrnKbdCtl 10) si chacune des 48 touches de
+  caracteres dessinees (KbPos : son code de balayage) est enfoncee ; une
+  touche qui change d'etat est redessinee, en vert tant qu'elle est
+  enfoncee, puis de nouveau en blanc. C'est une simple lecture de l'etat
+  physique : la frappe suit son chemin habituel (la liste ne s'en sert
+  pas), et les touches qui ont deja un role (fleches, Tab, Entree, Echap,
+  Pg prec./suiv., espace, Maj, Ctrl, Alt) ne sont pas mises en vert. Le
+  relachement ne passe pas par PM (WM_CHAR n'a que les enfoncements),
+  d'ou la lecture dans le noyau. }
+Procedure KbdPoll(H : LongInt);
+Var I, D, R, Q, X1, Y2 : LongInt; Rc : Array[0..3] Of LongInt;
+Begin
+  If (NbKind <> 4) Or (NbTab <> 0) Or (NbN = 0) Then
+  Begin
+    For I := 0 To 47 Do KbdLit[I] := 0;
+    Exit;
+  End;
+  For I := 0 To 47 Do
+  Begin
+    D := KKbdCtl(10, KbPos[I]);
+    If D <> 0 Then D := 1;
+    If D <> KbdLit[I] Then
+    Begin
+      KbdLit[I] := D;
+      If I < 13 Then Begin R := 0; Q := I * 4; End
+      Else If I < 25 Then Begin R := 1; Q := 6 + (I - 13) * 4; End
+      Else If I < 37 Then Begin R := 2; Q := 7 + (I - 25) * 4; End
+      Else Begin R := 3; Q := 5 + (I - 37) * 4; End;
+      Dummy := WinQueryWindowRect(H, LongInt(@Rc));
+      X1 := 40 + Q * 7;
+      Y2 := Rc[3] - 18 - 126 - R * 34;
+      Rc[0] := X1; Rc[1] := Y2 - 32; Rc[2] := X1 + 27; Rc[3] := Y2 + 1;
+      Dummy := WinInvalidateRect(H, LongInt(@Rc), 0);
+    End;
+  End;
 End;
 
 Procedure KbdControl(Id, Code : LongInt);
@@ -34855,12 +34900,17 @@ Begin
   Begin
     Vw(Creating)^.Client := H;
     NbClient := H; NbN := 0;
+    { essai du clavier (KbdPoll) }
+    Dummy := WinStartTimer(Hab, H, 77, 50);
     Exit;
   End;
   Case Msg Of
     WM_SIZE : If NbN = 0 Then NbBuild;
     WM_LANGRELOAD : NbBuild;
     WM_PAINT : NbPaint(H);
+    WM_TIMER :
+      If Lo16(Mp1) = 77 Then KbdPoll(H)
+      Else NotebookProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
     WM_BUTTON1DOWN :
       Begin
         NotebookProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
@@ -34942,6 +34992,7 @@ Begin
       End;
     WM_DESTROY :
       Begin
+        Dummy := WinStopTimer(Hab, H, 77);
         PgShown := 0;
         NbN := 0; NbClient := 0;
       End;

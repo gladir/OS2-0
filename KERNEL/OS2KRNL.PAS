@@ -328,6 +328,7 @@ Var
   KbdXt, KbdTm     : Array[0..63] Of LongInt;   { etat et heure (ms) }
   KbdState         : LongInt;       { etat des touches (fsState d'OS/2) }
   KbdMode          : LongInt;       { 1 changements d'etat, 2 relachements }
+  KbdDown          : Array[0..127] Of Byte;   { touches physiquement enfoncees (codes de balayage sans E0h) }
   KbdE1            : LongInt;
   KbdMonOn         : Boolean;       { moniteurs KBD$ actifs (MONCALLS.DLL) }
   KbdMonPid        : LongInt;
@@ -2365,6 +2366,12 @@ Begin
   Sc := Sc And $7F;
   Ext := 0;
   If KbdE0 Then Ext := $10000;
+  { touches enfoncees (KrnKbdCtl 10 : essai du clavier dans Configuration
+    du systeme -> Clavier, qui ne recoit pas les relachements) }
+  If Not KbdE0 Then
+  Begin
+    If Up = 0 Then KbdDown[Sc] := 1 Else KbdDown[Sc] := 0;
+  End;
   Old := KbdState;
   Toggle := False;
   B := 0;
@@ -3064,7 +3071,8 @@ End;
   octets), +380 N fois (morte, base, resultat) ; 7 disposition courante dans V (24 octets : nom ASCIIZ en
   +0, page de codes en +16, identificateur en +20) ; rend 1 si une
   disposition de KEYB est chargee ; 8 caractere (plan normal) du code de
-  balayage V (lettres des mnemoniques Alt+lettre de PM) }
+  balayage V (lettres des mnemoniques Alt+lettre de PM) ; 9 cadence de
+  repetition ; 10 touche V enfoncee (1) ou non (0) }
 Function KrnKbdCtl(Op, V : LongInt) : LongInt;
 Var R, I : LongInt;
 Begin
@@ -3170,6 +3178,9 @@ Begin
           End;
           R := KbdTypematic;
         End;
+    { 10 : la touche de code de balayage V (jeu 1, sans E0h) est-elle
+           enfoncee ? 1 oui, 0 non (essai du clavier de PMSHELL) }
+    10 : If (V > 0) And (V < 128) Then R := KbdDown[V];
   End;
   KrnKbdCtl := R;
 End;
