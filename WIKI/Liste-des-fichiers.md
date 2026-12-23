@@ -675,6 +675,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Accès (dossier Productivité du bureau) : gestionnaire de bases de données porté de ACCESS.PAS du dépôt OFFICE-0 (fenêtre Base de données, feuille de données, mode Création, requêtes SQL, formulaires, états, relations ; fichiers .MDB, .SQL et .CSV) avec la barre de menus, les boîtes de dialogue, les boîtes de fichiers et le presse-papiers de PM. Bases d'exemple IMAGE/ACCES (C:\ACCES).</td>
 		</tr>
 		<tr>
+			<td><b>APPS/AUTRACAD.PAS</b></td>
+			<td>AutraCAD (dossier Productivité du bureau) : dessin assisté par ordinateur en 2D porté d'AUTOCAD.PAS du dépôt CloneDRAW (dessin, modification, sélection et poignées, calques, cotations, blocs, XREF, interpréteur AutoLISP, scripts ; fichiers DWG, DXF, SVG et Visio) avec la barre de menus, les menus surgissants, les boîtes de dialogue et les boîtes de fichiers de PM. Dessins d'exemple IMAGE/AUTRACAD (C:\AUTRACAD) ; <code>AUTRACAD /TEST</code> (27 essais sur COM1).</td>
+		</tr>
+		<tr>
 			<td><b>APPS/AGENTIA.PAS</b></td>
 			<td>Agent conversationnel (dossier Outils IA du bureau) : grand modèle de langage (LLM) au format GGUF exécuté localement, avec le moteur de LLAMA-CLI.PAS du dépôt VIE (Llama, Qwen2, Phi-3, Gemma, SmolLM... ; quantifications Q4_0 à Q8_0 et K-quants) dans une fenêtre de PM aux menus d'OS/2 ; téléchargement des modèles depuis Hugging Face (liste des fichiers GGUF d'un dépôt, proxy, reprise), calcul dans un fil séparé qui laisse le bureau utilisable.</td>
 		</tr>

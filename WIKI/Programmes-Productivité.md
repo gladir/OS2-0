@@ -13,6 +13,7 @@ Le dossier **Productivité** du bureau regroupe les applications de bureautique 
 - [Carnet d'adresses (APPS/CARNET.PAS)](#carnet-dadresses-appscarnetpas)
 - [Davidson Project (APPS/DAVIDSON.PAS) : gestion de projets d'OFFICE-0](#davidson-project-appsdavidsonpas--gestion-de-projets-doffice-0)
 - [Accès (APPS/ACCES.PAS) : bases de données d'OFFICE-0](#accès-appsaccespas--bases-de-données-doffice-0)
+- [AutraCAD (APPS/AUTRACAD.PAS) : dessin assisté par ordinateur de CloneDRAW](#autracad-appsautracadpas--dessin-assisté-par-ordinateur-de-clonedraw)
 
 ## Productivité : Maximilien CRM, Sample Accounting, Acrodoc, News Master et PresentPoint (APPS)
 
@@ -473,5 +474,60 @@ Essais dans QEMU : <code>ACCES /TEST</code> réussit ses 90 essais ; ouverture d
 	</tr>
 	<tr>
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ACCES_APROPOS.png" width="400" alt="À propos d'Accès"><br><i>À propos d'Accès</i></td>
+	</tr>
+</table>
+
+## AutraCAD (APPS/AUTRACAD.PAS) : dessin assisté par ordinateur de CloneDRAW
+
+Le dossier <b>Productivité</b> contient <b>AutraCAD</b> (AUTRACAD.EXE, source [APPS/AUTRACAD.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/AUTRACAD.PAS), un seul fichier ; icône d'un plan bleu quadrillé avec une maison, une cote rouge et un crayon), la version de l'auteur d'AutoCAD tirée du dépôt <b>CloneDRAW</b> (AUTOCAD.PAS) et portée vers Presentation Manager. Tout le logiciel d'origine et toutes ses améliorations sont gardés :
+
+<ul>
+<li><b>Dessin</b> : ligne, demi-droite, droite de construction, polyligne, polygone, rectangle, arc, cercle, spline, ellipse, point (styles et taille), hachures, région, texte, surface, solide ; chaque outil ouvre sa boîte de saisie (onglets Relatif, Absolue, Polaire, couleur et palette, aperçu dessiné).</li>
+<li><b>Modification</b> : effacer, copier, miroir, décaler, réseau, déplacer, rotation, échelle, étirer, briser, chanfrein, raccord, décomposer, propriétés et copie des propriétés ; sélection par clic, par fenêtre et par fenêtre croisée, poignées ; Annuler et Rétablir.</li>
+<li><b>Calques</b> (visibilité, verrouillage, gel, couleur, type et épaisseur de ligne), couleurs ACI, types de ligne avec échelle, épaisseurs, <b>cotations</b> (linéaire, alignée, longueur d'arc, ordonnée, rayon, diamètre, angulaire, ligne de base, continue, repère, cotation rapide), <b>blocs</b>, références externes, références d'images, objets OLE, importation 3DS et SAT.</li>
+<li><b>Affichage</b> : zoom (avant, arrière, fenêtre, étendue, tout, molette), panoramique, grille, accrochage, ortho, curseur en croix et coordonnées, panneau des propriétés, barres d'outils avec infobulles, unités (types, précision, angles, unité d'insertion, règles).</li>
+<li><b>Ligne de commande</b> (« Command: ») : commandes tapées (<code>LINE</code>, <code>CIRCLE</code>, <code>RECTANG</code>, <code>ARC</code>, <code>PLINE</code>...) qui demandent ensuite leurs points, et <b>interpréteur AutoLISP</b> (analyseur, évaluateur, <code>setq</code>, <code>defun</code>, <code>if</code>, <code>cond</code>, <code>while</code>, <code>foreach</code>, <code>mapcar</code>, fonctions mathématiques, listes et chaînes, <code>command</code>, <code>entmake</code>, <code>entmod</code>, <code>entget</code>, <code>entsel</code>, <code>ssget</code>...), applications <code>.LSP</code> et scripts <code>.SCR</code>.</li>
+<li><b>Fichiers</b> : DWG (lecture et écriture), DXF, SVG et Visio (VSD, VSDX) en importation et en exportation.</li>
+</ul>
+
+Pour OS/2 : vraie barre de menus de PM faite des onze menus de l'original (Fichier, Édition, Affichage, Insertion, Format, Outils, Dessin, Cotation, Modifier, Fenêtre, Aide ; mnémoniques, raccourcis affichés et actifs avec Ctrl, Suppr, F1), sur deux lignes à 640 × 480 ; menus surgissants de PM pour le clic droit dans le dessin et pour le clic droit sur la ligne de commande (commandes rangées par catégorie, en sous-menus) ; boîtes de fichiers de PM (répertoires, lecteurs, type de fichier) pour Ouvrir, Enregistrer sous, Importer, Exporter et les autres choix des menus qui demandent un nom de fichier (la saisie dans la ligne de commande reste possible) ; boîtes de message et question de PM (Oui / Non / Annuler avant de quitter un dessin modifié). Les boîtes dessinées de l'original (saisie des commandes, Unités, Style de point, Épaisseur et Type de ligne, À propos) gardent leurs champs, palettes, règles et aperçus dans une fenêtre de dialogue de PM. La zone de dessin, les barres d'outils, la ligne de commande et la barre d'état sont dessinées par le code d'origine dans une image en mémoire recopiée par <code>GpiDrawBits</code> ; la boucle principale rend la main à PM à chaque tour.
+
+Lancé sans fichier, le programme se place dans <code>C:\AUTRACAD</code>, qui contient huit dessins d'exemple (<code>ARC</code>, <code>CERCLE</code>, <code>ETOILE</code>, <code>LIGNE</code>, <code>MAISON</code>, <code>RECT</code>, <code>ROUE</code> et le plan de site <code>TERRAIN1</code>, 443 objets). Ligne de commande : <code>AUTRACAD [-maxscreen] [dessin.dwg]</code> (un <code>.DXF</code>, <code>.SVG</code>, <code>.VSD</code> ou <code>.VSDX</code> est importé) ; <code>-maxscreen</code> agrandit la fenêtre « Command: » ; <code>AUTRACAD /?</code> affiche l'aide ; <code>AUTRACAD /TEST</code> fait 27 essais sans fenêtre (lecture des huit exemples, écriture et relecture DWG, DXF, SVG et Visio, AutoLISP dont <code>defun</code>, <code>(command "LINE" ...)</code> et <code>(command "CIRCLE" ...)</code> ; sortie sur COM1). Échap annule la commande en cours (<code>*Cancel*</code>) mais ne ferme pas le programme, comme sous OS/2 : on quitte par Alt+F4 ou Fichier → Quitter (avec la question si le dessin est modifié) ; la version d'origine quittait sur Échap.
+
+<b>Corrigé (défauts de l'original trouvés par les essais).</b> Toute expression AutoLISP finissait en erreur « Parenthèse fermante attendue » (<code>LispNextChar</code> s'appelait lui-même et consommait toute l'entrée) ; <code>(command "LINE" ...)</code>, <code>entmake</code> et la création d'un objet reprenaient d'anciennes cases au-delà du nombre d'objets et faisaient réapparaître des centaines d'objets effacés ; les actions du menu contextuel (répéter la dernière commande, couper, copier, coller, effacer) n'étaient pas branchées ; l'importation et l'exportation Visio existaient sans être proposées par les menus.
+
+<b>Défaut d'OS2PC contourné.</b> Dans <code>With ... Do</code>, le champ d'enregistrement <code>Line</code> était pris pour la procédure <code>Line</code> de l'unité Graph intégrée au compilateur (appel de <code>MoveToEx</code>, absent de DOSCALLS : SYS1804) ; le champ est écrit en entier. Les variables globales d'AutraCAD font plus de 40 Mo : le noyau charge le programme hors de la fenêtre des programmes (00400000h-007FFFFFh) et PMWIN appelle alors ses procédures de fenêtre avec la convention _System (arguments dans l'ordre inverse) ; les procédures de fenêtre passent donc par une entrée qui remet l'ordre selon l'adresse de chargement.
+
+Essais dans QEMU : <code>AUTRACAD /TEST</code> réussissait ses 24 essais (27 depuis les corrections ci-dessous) ; lancement depuis le dossier Productivité (et, avec 128 Mo de mémoire, par <code>STARTUP.CMD</code>), ouverture de MAISON.DWG et TERRAIN1.DWG par la boîte de fichiers, ligne et rectangle par leurs boîtes de saisie, <code>CIRCLE</code> et une expression AutoLISP <code>(command "LINE" ...)</code> tapées, sélection d'un cercle, Suppr puis Ctrl+Z, menus surgissants (dessin et ligne de commande, sous-menu Dessin → Rectangle), Unités, Type de ligne, Style de point, À propos, enregistrement en <code>.DXF</code> puis relecture, exportation <code>.SVG</code>, Alt+F4 (question Oui / Non / Annuler) et Fichier → Quitter, deuxième lancement. Limites (celles de l'original, gardées) : l'importation d'un <code>.VSDX</code> écrit par AutraCAD ne relit aucun objet ; à 640 points de large, « Sel: n obj » chevauche le zoom dans la barre d'état. Les autres limites relevées à l'intégration (DXF, <code>defun</code>, <code>strcat</code>, résultat AutoLISP, menu du clic droit en anglais, Ouvrir sans question) sont corrigées : voir le paragraphe suivant.
+
+<b>Corrigé (intégration dans OS2-Zero).</b> Un <code>.DXF</code> relu perdait une entité sur deux : la lecture prenait le nom de l'entité suivante puis le jetait (222 des 443 objets de TERRAIN1 ; maintenant 443 sur 443, et l'essai <code>/TEST</code> compare le nombre exact). Une fonction définie par <code>defun</code> est maintenant trouvée à l'appel : sa définition est recopiée hors de la réserve de nœuds du parseur (vidée à chaque expression), et l'appel lie les paramètres, met à <code>nil</code> les variables locales écrites après <code>/</code>, puis rend leur valeur aux variables ; la récursivité marche (<code>(fact 6)</code> donne 720). <code>strcat</code> ne double plus les guillemets (<code>"AutraCAD"</code>). Le résultat d'une expression AutoLISP tapée s'affiche dans la ligne de commande (<code>(aire 2) =&gt; 12.56636</code>), comme dans AutoCAD. <code>(command "CIRCLE" "0,0" "40")</code> lisait le rayon donné entre guillemets comme 0 (cercle invisible) ; les objets créés par <code>(command ...)</code> prennent maintenant le calque, la couleur et le type de trait courants, comme les commandes tapées. Ouvrir (menu Fichier ou bouton de la barre d'outils) et Nouveau proposent d'enregistrer un dessin modifié (Oui / Non / Annuler), comme à la sortie ; un dessin ouvert n'est plus marqué modifié. Le menu du clic droit dans le dessin est en français (Répéter la dernière commande, Saisies récentes, Couper, Copier, Coller, Effacer, Panoramique, Zoom, Propriétés, Options...). Essayé dans QEMU : <code>/TEST</code> 27 sur 27, menu du clic droit, Échap (le programme reste ouvert), <code>defun</code> puis appel, <code>(command "CIRCLE" ...)</code> visible, Ouvrir sur un dessin modifié (Annuler garde le dessin, Non ouvre la boîte de fichiers, ROUE.DWG s'ouvre sans astérisque), Alt+F4, lancement depuis le dossier Productivité. L'impression, <code>-maxscreen</code>, les références externes et les importations 3DS et SAT n'ont pas été essayées dans QEMU.
+
+<img width="640" height="480" alt="L'objet AutraCAD dans le dossier Productivité" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AUTRACAD_DOSSIER.png" />
+<img width="640" height="480" alt="AutraCAD : le plan de site TERRAIN1.DWG" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AUTRACAD.png" />
+<img width="640" height="480" alt="AutraCAD : menu Dessin de PM" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AUTRACAD_MENU.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AUTRACAD_OUVRIR.png" width="400" alt="Ouvrir un fichier : boîte de fichiers de PM"><br><i>Ouvrir un fichier : boîte de fichiers de PM</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AUTRACAD_LIGNE.png" width="400" alt="Boîte de saisie de la ligne (aperçu)"><br><i>Boîte de saisie de la ligne (aperçu)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AUTRACAD_LISP.png" width="400" alt="CIRCLE et (command &quot;LINE&quot; ...) tapés dans la ligne de commande"><br><i>CIRCLE et <code>(command "LINE" ...)</code> tapés dans la ligne de commande</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AUTRACAD_CONTEXTE.png" width="400" alt="Menu surgissant de PM (clic droit dans le dessin)"><br><i>Menu surgissant de PM (clic droit dans le dessin)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AUTRACAD_COMMANDE.png" width="400" alt="Clic droit sur la ligne de commande : commandes par catégorie"><br><i>Clic droit sur la ligne de commande : commandes par catégorie</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AUTRACAD_UNITES.png" width="400" alt="Format → Unités"><br><i>Format → Unités</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AUTRACAD_TYPELIGNE.png" width="400" alt="Format → Type de ligne (Tirets)"><br><i>Format → Type de ligne (Tirets)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AUTRACAD_APROPOS.png" width="400" alt="À propos d'AutraCAD"><br><i>À propos d'AutraCAD</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AUTRACAD_QUITTER.png" width="400" alt="Alt+F4 sur un dessin modifié"><br><i>Alt+F4 sur un dessin modifié</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AUTRACAD_DEFUN.png" width="400" alt="defun, appel et résultat affichés ; cercle créé par (command &quot;CIRCLE&quot; ...)"><br><i><code>defun</code>, appel et résultat affichés ; cercle de <code>(command "CIRCLE" ...)</code></i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AUTRACAD_ENREG.png" width="400" alt="Ouvrir sur un dessin modifié : Oui / Non / Annuler"><br><i>Ouvrir sur un dessin modifié : Oui / Non / Annuler</i></td>
 	</tr>
 </table>

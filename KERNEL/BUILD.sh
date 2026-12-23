@@ -267,6 +267,16 @@ echo "   MARIAGE.EXE"
 echo "== Cadre de Bloc (OS2PC : APPS/CADBLOC.PAS, d'apres LEOCAD.PAS du depot CloneDRAW)"
 "$W/os2pc" -Q "$ROOT/APPS/CADBLOC.PAS" "$W/cd/CADBLOC.EXE" > "$W/CADBLOC.log" 2>&1 || { cat "$W/CADBLOC.log"; exit 1; }
 echo "   CADBLOC.EXE"
+# Dossier Productivite : AutraCAD (APPS/AUTRACAD.PAS), portage sur
+# Presentation Manager d'AUTOCAD.PAS du depot CloneDRAW : dessin assiste par
+# ordinateur en 2D (lignes, cercles, arcs, polylignes, splines, hachures,
+# textes, cotations, calques, blocs et XREF, poignees, AutoLISP, ligne de
+# commande "Command:"), fichiers DWG, DXF, SVG et Visio ; barre de menus de
+# PM, boites de saisie d'origine dans des fenetres de dialogue de PM ; dessins
+# d'exemple IMAGE/AUTRACAD dans C:\AUTRACAD (voir Exemples plus bas)
+echo "== AutraCAD (OS2PC : APPS/AUTRACAD.PAS, d'apres AUTOCAD.PAS du depot CloneDRAW)"
+"$W/os2pc" -Q "$ROOT/APPS/AUTRACAD.PAS" "$W/cd/AUTRACAD.EXE" > "$W/AUTRACAD.log" 2>&1 || { cat "$W/AUTRACAD.log"; exit 1; }
+echo "   AUTRACAD.EXE"
 # Dossier Urgence (nouveau dossier du bureau) : Compteur Geiger
 # (APPS/GEIGER.PAS) : compteurs de rayonnement GQ GMC-300E, GMC-500+,
 # GMC-600 PRO... (protocole GQ-RFC1201) par USB (convertisseur CH340, FTDI,
@@ -774,6 +784,9 @@ Exemples ZPSHELL "$ROOT"/IMAGE/ZPSHELL/*.PS1
 # (.DAT, a plat, index PARTS.LST), couleurs LDCONFIG.LDR et plans de montage
 # (.LDR, .MPD) IMAGE/CADBLOC dans C:\CADBLOC
 Exemples CADBLOC "$ROOT"/IMAGE/CADBLOC/*
+# Dossier Productivite : AutraCAD (AUTRACAD.PAS) : dessins d'exemple (.DWG)
+# IMAGE/AUTRACAD dans C:\AUTRACAD ; lance sans fichier, AutraCAD s'y place
+Exemples AUTRACAD "$ROOT"/IMAGE/AUTRACAD/*.DWG
 # Dossier Science (suite) : Statistiques de temperature (TEMP.PAS), d'apres
 # TEMP.PAS et CONVERS.PAS du depot METEOPOLIS : 249 pays (moyennes, minimums
 # et maximums mensuels en constantes du source), graphiques en colonnes,
