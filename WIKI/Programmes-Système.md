@@ -1062,7 +1062,7 @@ Essayé dans OS2-Zero (QEMU) : l'Explorateur ouvert dans <code>C:\AMIGA</code>, 
 **OS9.EXE** (source [`APPS/OS9.PAS`](https://github.com/gladir/OS2-0/blob/main/APPS/OS9.PAS), un seul fichier) reproduit le terminal d'**OS-9 Level I**, le système d'exploitation en ligne de commande du Color Computer (CoCo) de Tandy/Radio Shack. Il reprend le terminal OS-9 que l'auteur avait écrit dans DEVENV.PAS (dépôt DEV-COOLS) et y ajoute un émulateur du processeur **68B09E** (6809) pour exécuter les vrais programmes OS-9. Le noyau OS-9, le shell, les utilitaires et le système de fichiers RBF sont **réécrits en Pascal** : aucun module de Microware n'est fourni ni nécessaire. Le dossier Système OS2-Zero reçoit deux objets :
 
 <ul>
-<li><b>OS-9 Level I en fenêtre</b> (<code>OS9</code>) : une fenêtre de Presentation Manager de 32 colonnes sur 16 lignes, comme l'écran du CoCo, avec les menus Fichier (monter une image disque, démonter /D1 à /D3, réinitialiser OS-9, quitter), Affichage (32 colonnes ou 80 colonnes, écran vert du VDG à caractères noirs ou texte blanc sur noir ; le choix est gardé dans <code>C:\OS9\OS9.CFG</code>) et Aide (commandes d'OS-9, À propos).</li>
+<li><b>OS-9 Level I en fenêtre</b> (<code>OS9</code>) : une fenêtre de Presentation Manager de 32 colonnes sur 16 lignes, comme l'écran du CoCo, avec les menus Fichier (monter une image disque, démonter /D1 à /D3, réinitialiser OS-9, quitter), Édition (Copier, Coller, Tout sélectionner : voir plus bas), Affichage (32 colonnes ou 80 colonnes, écran vert du VDG à caractères noirs ou texte blanc sur noir ; le choix est gardé dans <code>C:\OS9\OS9.CFG</code>) et Aide (commandes d'OS-9, À propos).</li>
 <li><b>OS-9 Level I plein écran</b> (<code>OS9 /PLEIN</code>) : sa propre session texte de 80 colonnes sur 25 lignes, caractères noirs sur fond vert comme le VDG du CoCo (fond intense de la carte VGA au lieu du clignotement), curseur plein.</li>
 </ul>
 
@@ -1099,6 +1099,23 @@ Limites connues : c'est OS-9 Level I, en texte seulement (pas de modes graphique
 
 <b>Nouveau (Référence des commandes).</b> La partie « Commandes d'OS-9 » de la Référence des commandes (<code>VIEW CMDREF</code>) décrit les 51 commandes du shell d'OS9.EXE, une page chacune : commandes du shell, utilitaires, commandes propres à OS2-Zero, commandes de Level II (<code>gshell</code>, <code>control</code>) et programmes d'exemple du 6809 ; voir <a href="Commandes#commandes-prompt-qbasic-setver-share-subst-threads-timeslice-trace-tracebuf-tracefmt-trapdump-undelete-unpack-view-vmdisk-et-xdfcopy">VIEW</a>.
 
+<b>Nouveau (copier-coller avec le reste d'OS2-Zero).</b> La fenêtre d'OS-9 a maintenant un menu <b>Édition</b>, comme les fenêtres OS/2, relié au presse-papiers de Presentation Manager (texte CF_TEXT, le même que celui du Bloc-notes, de la Fenêtre OS/2 et des autres programmes ; sous VirtualBox, il est aussi partagé avec l'hôte) :
+
+<ul>
+<li><b>Coller</b> (<b>Maj+Inser</b>) tape le texte du presse-papiers au clavier d'OS-9. On peut donc coller <b>un bloc de commandes</b> : elles sont tapées <b>une ligne à la fois</b>, et la ligne suivante n'est envoyée que lorsque la file du clavier est vide et qu'aucun processus du 6809 ne calcule ; chaque commande s'exécute donc jusqu'au bout avant la suivante, comme si on les tapait, et un programme qui lit le clavier (<code>build</code>, <code>devine</code>...) reçoit ses lignes. Les fins de ligne CR LF, LF ou CR deviennent un retour, une tabulation devient une espace, les autres caractères de contrôle sont ignorés ; un texte collé au milieu d'une ligne s'ajoute à ce qui est déjà tapé. <b>Échap</b> arrête un collage en cours. Jusqu'à 32 Ko de texte.</li>
+<li><b>Copier</b> (<b>Ctrl+Inser</b>) met dans le presse-papiers la <b>sélection</b>, ou tout l'écran s'il n'y en a pas : les lignes, sans leurs espaces de fin, séparées par CR LF. On sélectionne à la souris en <b>glissant</b> (la sélection suit l'ordre de lecture, d'une ligne à l'autre, en vidéo inverse) ; un <b>double clic</b> choisit un mot ; Édition → <b>Tout sélectionner</b> prend l'écran entier. Un clic ou une touche efface la sélection.</li>
+<li>Ctrl+C et Ctrl+E restent les signaux d'OS-9 (interruption, arrêt) : le copier-coller utilise les touches d'OS/2 Ctrl+Inser et Maj+Inser.</li>
+<li>En OS-9 Level II, Coller fonctionne aussi à l'invite <code>OS9:</code> de 80 colonnes et dans Multi-Vue (boîtes de saisie) ; Copier et Tout sélectionner portent sur l'écran de texte de 80 colonnes et sont grisés pendant Multi-Vue (écran graphique). Les sessions plein écran n'ont pas le menu Édition.</li>
+</ul>
+
+<table>
+<tr><td><img width="320" height="240" alt="OS2-Zero : OS-9 Level I en fenêtre : le menu Édition (Copier Ctrl+Inser, Coller Maj+Inser, Tout sélectionner)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS9_EDITION.png" /></td>
+<td><img width="320" height="240" alt="OS2-Zero : OS-9 Level I : quatre commandes copiées dans le Bloc-notes (echo, dir, free, date) collées d'un bloc et exécutées l'une après l'autre" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS9_COLLER.png" /></td>
+<td><img width="320" height="240" alt="OS2-Zero : OS-9 Level I : une ligne sélectionnée à la souris (vidéo inverse) avant Ctrl+Inser" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS9_SELECTION.png" /></td></tr>
+</table>
+
+Essayé dans OS2-Zero (QEMU) : quatre lignes (<code>echo</code>, <code>dir</code>, <code>free</code>, <code>date</code>) sélectionnées et copiées dans le Bloc-notes, puis collées dans OS-9 Level I par Maj+Inser et par Édition → Coller : les quatre commandes se sont exécutées l'une après l'autre ; sélection d'une ligne en glissant et d'un mot par double clic, Ctrl+Inser, puis collage après <code>echo</code> sur la ligne en cours.
+
 ## OS-9 Level II et Multi-Vue (APPS/OS9.PAS /L2)
 
 <img width="640" height="480" alt="OS2-Zero : OS-9 Level II en fenêtre : Multi-Vue, fenêtre /d0/cmds avec les icônes des programmes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS9L2_MULTIVUE.png" />
@@ -1106,7 +1123,7 @@ Limites connues : c'est OS-9 Level I, en texte seulement (pas de modes graphique
 **OS-9 Level II** était la version d'OS-9 du Color Computer 3, avec l'écran de 80 colonnes du GIME et l'environnement graphique **Multi-Vue** (commande <code>gshell</code>). Le même **OS9.EXE**, avec l'option <code>/L2</code>, la reproduit : il réutilise l'émulateur du 68B09E, le noyau, le shell, les utilitaires et les disques RBF d'OS-9 Level I (un seul programme, une seule source), et y ajoute l'écran du CoCo 3 et un Multi-Vue **réécrit en Pascal** (aucun module de Microware ni de Tandy, ni le gshell d'origine). Le dossier Système OS2-Zero reçoit deux objets de plus :
 
 <ul>
-<li><b>OS-9 Level II en fenêtre</b> (<code>OS9 /L2</code>) : une fenêtre de Presentation Manager de 640 × 400 avec les menus d'OS/2 Fichier (monter une image disque, démonter /D1 à /D3, réinitialiser OS-9, quitter), Affichage (Multi-Vue ou invite <code>OS9:</code> de 80 colonnes, texte vert ou blanc) et Aide.</li>
+<li><b>OS-9 Level II en fenêtre</b> (<code>OS9 /L2</code>) : une fenêtre de Presentation Manager de 640 × 400 avec les menus d'OS/2 Fichier (monter une image disque, démonter /D1 à /D3, réinitialiser OS-9, quitter), Édition (Copier, Coller, Tout sélectionner), Affichage (Multi-Vue ou invite <code>OS9:</code> de 80 colonnes, texte vert ou blanc) et Aide.</li>
 <li><b>OS-9 Level II plein écran</b> (<code>OS9 /L2 /PLEIN</code>) : sa propre session graphique (VESA 640 × 480 en 256 couleurs, sinon VGA 16 couleurs ; l'image de 640 × 400 est centrée), la flèche de la souris étant dessinée par le programme.</li>
 </ul>
 

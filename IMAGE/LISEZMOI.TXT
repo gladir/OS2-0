@@ -6536,6 +6536,16 @@ affiche des caracteres noirs sur fond vert, en fenetre (32 ou 80
 colonnes) et en plein ecran ; Affichage -> Texte blanc sur noir (ou
 OS9 /BLANC) reste offert.
 
+Copier-coller (nouveau) : la fenetre d'OS-9 (Level I et II) a un menu
+Edition relie au presse-papiers de PM (le meme que le Bloc-notes et les
+autres programmes ; partage avec l'hote sous VirtualBox). Coller
+(Maj+Inser) tape le texte au clavier d'OS-9 : un bloc de commandes est
+tape une ligne a la fois, la suivante seulement quand la precedente est
+finie ; Echap arrete le collage. Copier (Ctrl+Inser) prend la selection
+(glisser a la souris, double clic = un mot, Edition -> Tout
+selectionner) ou tout l'ecran. Ctrl+C et Ctrl+E restent les signaux
+d'OS-9.
+
 OS-9 Level II (OS9.EXE /L2)
 ---------------------------
 Deux objets de plus dans le dossier Systeme OS2-Zero : "OS-9 Level II en
