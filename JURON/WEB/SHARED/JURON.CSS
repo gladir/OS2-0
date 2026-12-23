@@ -1,0 +1,106 @@
+/* JURON - gestion de projets agile, dans l'apparence d'OS/2 Warp :
+   fond gris, barres de titre bleues, cadres et boutons en relief.
+   CSS 2 simple (le Navigateur Web d'OS2-Zero) : tableaux HTML, valign,
+   pas de degrades, d'ombres ni de boites flexibles. */
+body { margin: 0; font-family: Helv, Helvetica, Arial, sans-serif; font-size: 13px; color: #000000; background: #808080; }
+a { color: #000080; }
+a:hover { color: #0000ff; }
+img { border: 0; }
+#top { background: #000080; color: #ffffff; border-bottom: 2px solid #000000; }
+#top td { padding: 4px 6px; }
+#top a { color: #ffffff; text-decoration: none; }
+#top a:hover { text-decoration: underline; }
+#top td.logo a { color: #ffff00; font-weight: bold; font-size: 15px; }
+#top td.nav a { padding: 0 4px; }
+#top td.nav a.on { color: #ffff00; font-weight: bold; }
+#top td.nav a.create { color: #ffff00; font-weight: bold; }
+#top td.who { color: #c0c0ff; white-space: nowrap; }
+table.ptabs { background: #c0c0c0; border-bottom: 2px solid #404040; }
+table.ptabs td { padding: 3px 6px; }
+table.ptabs td.pname { color: #000000; }
+table.ptabs td.tab { border-left: 1px solid #808080; }
+table.ptabs td.tab a { color: #000000; text-decoration: none; }
+table.ptabs td.on { background: #ffffff; border: 2px inset #ffffff; }
+table.ptabs td.on a { font-weight: bold; color: #000080; }
+#main { padding: 8px 8px; }
+.titlebar { background: #000080; color: #ffffff; font-weight: bold; padding: 3px 8px; border: 2px outset #c0c0c0; border-bottom: none; }
+.panel { background: #c0c0c0; border: 2px outset #ffffff; padding: 8px 10px; }
+.footer { color: #e0e0e0; font-size: 11px; text-align: center; }
+h1 { font-size: 17px; margin: 2px 0 8px 0; }
+h2 { font-size: 14px; margin: 0 0 6px 0; color: #000080; }
+h3 { font-size: 13px; margin: 8px 0 4px 0; }
+.box { background: #c0c0c0; border: 2px groove #ffffff; padding: 6px 8px; margin: 0 0 8px 0; }
+.box h2 { background: #808080; color: #ffffff; margin: -6px -8px 6px -8px; padding: 2px 8px; font-size: 13px; }
+.button, button { background: #c0c0c0; color: #000000; border: 2px outset #ffffff; padding: 1px 8px; font-family: Helv, Helvetica, Arial, sans-serif; font-size: 13px; text-decoration: none; cursor: pointer; }
+.button:active, button:active { border-style: inset; }
+a.button { display: inline-block; white-space: nowrap; }
+.primary { font-weight: bold; }
+button.small, .button.small { font-size: 11px; padding: 0 4px; }
+input, select, textarea { font-family: Helv, Helvetica, Arial, sans-serif; font-size: 13px; background: #ffffff; border: 2px inset #ffffff; }
+textarea { font-family: Courier, monospace; }
+.hint { color: #404040; font-size: 11px; }
+.notice { border: 2px solid #000080; background: #ffffe0; padding: 3px 8px; margin: 0 0 8px 0; }
+.notice.error { border-color: #800000; background: #ffe0e0; }
+.notice.ok { border-color: #008000; background: #e0ffe0; }
+table.list { width: 100%; background: #ffffff; border: 2px inset #ffffff; border-collapse: collapse; margin: 0 0 6px 0; }
+table.list th { background: #c0c0c0; text-align: left; padding: 2px 4px; border: 1px solid #808080; font-size: 12px; }
+table.list td { padding: 2px 4px; border-bottom: 1px solid #d0d0d0; }
+table.list td.num { text-align: right; }
+table.list td.key { white-space: nowrap; }
+table.list tr.done td { color: #606060; }
+table.list.small td, table.list.small th { font-size: 12px; }
+table.form th { text-align: right; padding: 3px 6px 3px 0; font-weight: normal; white-space: nowrap; }
+table.form td { padding: 3px 0; }
+.lz { font-size: 11px; white-space: nowrap; }
+.lz-todo { color: #404040; }
+.lz-progress { color: #0000c0; }
+.lz-review { color: #800080; }
+.lz-done { color: #007000; }
+.mention { color: #000080; }
+/* avatars : initiales en couleur (le Navigateur Web d'OS2-Zero ne peint pas
+   le fond d'un element en ligne : pas de texte blanc sur fond colore) */
+b.av { font-size: 11px; padding: 0 2px; border: 1px solid #808080; }
+b.av0 { color: #606060; }
+b.av1 { color: #000080; }
+b.av2 { color: #008000; }
+b.av3 { color: #800000; }
+b.av4 { color: #800080; }
+b.av5 { color: #008080; }
+b.av6 { color: #806000; }
+/* backlog : un bloc par sprint, puis le backlog */
+.sprint { background: #d8d8d8; border: 2px groove #ffffff; padding: 4px 6px; margin: 0 0 8px 0; }
+.sprint.active { background: #d8e0ff; }
+.sprint .head { font-weight: bold; }
+.sprint .goal { font-size: 12px; font-style: italic; color: #303030; }
+.pts { font-size: 11px; font-weight: bold; color: #000000; background: #e0e0e0; border: 1px solid #808080; padding: 0 3px; }
+.lbl { font-size: 11px; color: #004080; }
+.epic { font-size: 11px; color: #800080; font-weight: bold; }
+.acts { font-size: 11px; white-space: nowrap; }
+/* tableau Scrum / Kanban : une colonne par etat */
+table.board { width: 100%; border-collapse: separate; }
+table.board th { background: #808080; color: #ffffff; font-size: 12px; padding: 2px 4px; text-align: left; }
+table.board th.over { background: #800000; }
+table.board td.col { background: #a0a0a0; border: 2px inset #ffffff; padding: 3px; }
+table.card { width: 100%; background: #ffffff; border: 2px outset #ffffff; margin: 0 0 4px 0; }
+table.card td { font-size: 11px; padding: 1px 3px; }
+table.card td.sum { font-size: 12px; }
+table.card.sub { background: #f0f0ff; }
+table.chart td { padding: 0 1px; }
+table.chart td.axis { font-size: 10px; color: #303030; }
+.legend { font-size: 11px; }
+.desc { background: #ffffff; border: 2px inset #ffffff; padding: 6px; margin: 0 0 8px 0; }
+.cmt { background: #ffffff; border: 1px solid #808080; padding: 4px 6px; margin: 0 0 6px 0; }
+.cmt .who { font-size: 11px; color: #404040; }
+.hist { font-size: 11px; }
+.side th { text-align: left; font-weight: normal; color: #303030; padding: 2px 6px 2px 0; font-size: 12px; white-space: nowrap; }
+.side td { padding: 2px 0; font-size: 12px; }
+.jql { font-family: Courier, monospace; background: #ffffff; border: 2px inset #ffffff; padding: 3px 6px; margin: 0 0 6px 0; font-size: 12px; }
+pre.log { background: #ffffff; border: 2px inset #ffffff; padding: 6px; font-size: 12px; }
+/* connexion et installation : une boite de dialogue au centre */
+body.login { background: #008080; }
+.dialog { width: 340px; margin: 60px auto 10px auto; }
+.dialog.wide { width: 520px; }
+.logo-big { font-size: 22px; font-weight: bold; color: #000080; text-align: center; margin: 4px 0 2px 0; }
+.tagline { text-align: center; font-size: 11px; color: #303030; margin: 0 0 10px 0; }
+p.back { text-align: center; }
+p.back a { color: #ffffff; }

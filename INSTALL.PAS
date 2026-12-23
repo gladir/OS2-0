@@ -8802,6 +8802,8 @@ Begin
           (U = 'UPADMIN.EXE') Or (U = 'UNIPASCL.PAK') Or
           { CMS Administration et l'archive du CMS (blogue et site Web en PSP) }
           (U = 'CMSADMIN.EXE') Or (U = 'CMS.PAK') Or
+          { JURON Administration et l'archive de JURON (gestion de projets agile en PSP) }
+          (U = 'JURADMIN.EXE') Or (U = 'JURON.PAK') Or
           { Client IRC (Internet Relay Chat) }
           (U = 'IRCCLI.EXE') Or
           { Client Usenet (NNTP) }

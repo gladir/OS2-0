@@ -1,0 +1,7 @@
+JURON - dossier BACKUP
+
+Sauvegardes de la base (dossier DB), une par sous-dossier AAAAMMJJ-HHMM,
+faites par JURON Administration (Base > Sauvegarder la base) ou par
+l'administration du site (Administration > Reglages et outils >
+Sauvegarder la base). SAUVEG.TXT en garde la liste (dossier, date,
+fichiers, octets, auteur).

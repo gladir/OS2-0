@@ -1,0 +1,57 @@
+<%
+{ JURON - modifier un ticket : type (une sous-tache le reste), resume,
+  description, priorite, responsable, epopee, points, etiquettes,
+  echeance. Chaque changement va dans l'historique du ticket. L'etat se
+  change par les boutons du flux de travail (ISSUE.PSP), le sprint par
+  le backlog ou la page du ticket. }
+Uses JrCore, JrDb, JrSec, JrText, JrUser, JrProj, JrIssue, JrLay;
+
+Var
+  Id, P : Integer;
+  Err, T, Sum, Desc, Labels, Due, Key : String;
+  Prio, Asg, Pts, Epic : Integer;
+
+Begin
+  If Not DbInstalled Then Response.Redirect('/ADMIN/SETUP.PSP');
+  RequireLogin;
+  Key := UpperCase(Param('key'));
+  Id := IssueIdByKey(Key);
+  If Not IssueLoad(Id) Then Deny('Ticket introuvable.');
+  P := IProj;
+  If Not ProjLoad(P) Then Deny('Projet introuvable.');
+  If Not CanWork(P) Then Deny('Vous ne pouvez pas modifier les tickets de ce projet.');
+  Err := '';
+  T := IType; Sum := ISummary; Desc := TextGet('I', Id); Labels := ILabels; Due := IDue;
+  Prio := IPrio; Asg := IAssignee; Pts := IPoints; Epic := IEpic;
+  If IsPost Then
+  Begin
+    T := Param('type'); Sum := Param('summary'); Desc := ParamRaw('desc'); Labels := Param('labels'); Due := Param('due');
+    Prio := ParamInt('prio', 3); Asg := ParamInt('assignee', 0); Pts := ParamInt('points', 0); Epic := ParamInt('epic', 0);
+    If T = '' Then T := IType;
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If IssueUpdate(Id, T, Sum, Desc, Prio, Asg, Pts, Epic, Labels, Due, Err) Then
+    Begin
+      Flash(IKey + ' enregistré.');
+      Response.Redirect('/browse/' + IKey);
+    End;
+  End;
+  PageOpen('Modifier ' + IKey, 'issues', P);
+  ShowErr(Err);
+  WriteLn('<form method="post" action="/EDIT.PSP?key=' + IKey + '">' + CsrfField + '<table class="form">');
+  If IType = 'subtask' Then WriteLn('<tr><th>Type</th><td>' + TypeIcon('subtask') + ' Sous-tâche de ' + IssueLink(IParent) + '</td></tr>')
+  Else WriteLn('<tr><th>Type</th><td>' + SelectBox('type', TypeOptions(False), T) + '</td></tr>');
+  WriteLn('<tr><th>Résumé</th><td><input type="text" name="summary" size="50" maxlength="200" value="' + H(Sum) + '"></td></tr>');
+  WriteLn('<tr><th>Description</th><td><textarea name="desc" rows="6" cols="50">' + H(Desc) + '</textarea></td></tr>');
+  WriteLn('<tr><th>Priorité</th><td>' + SelectBox('prio', PrioOptions, IntToStr(Prio)) + '</td></tr>');
+  WriteLn('<tr><th>Responsable</th><td>' + SelectBox('assignee', '0=Non assigné|' + UserOptions(MemberIds(P)), IntToStr(Asg)) + '</td></tr>');
+  If (IType <> 'subtask') And (IType <> 'epic') Then
+    WriteLn('<tr><th>Épopée</th><td>' + SelectBox('epic', EpicOptions(P), IntToStr(Epic)) + '</td></tr>');
+  If IType <> 'subtask' Then
+    WriteLn('<tr><th>Points</th><td><input type="text" name="points" size="3" maxlength="3" value="' + IntToStr(Pts) + '"></td></tr>');
+  WriteLn('<tr><th>Étiquettes</th><td><input type="text" name="labels" size="30" maxlength="100" value="' + H(Labels) + '"></td></tr>');
+  WriteLn('<tr><th>Échéance</th><td><input type="text" name="due" size="11" maxlength="10" value="' + H(Due) + '"> ' +
+          '<span class="hint">AAAA-MM-JJ</span></td></tr>');
+  WriteLn('<tr><th></th><td>' + BtnP('Enregistrer') + ' <a href="/browse/' + IKey + '">Annuler</a></td></tr></table></form>');
+  PageClose;
+End.
+%>

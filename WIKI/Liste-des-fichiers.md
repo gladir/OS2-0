@@ -883,6 +883,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>CMS d'OS2-Zero (nouveau) : blogue et site Web à la manière de WordPress, en pages PSP (<code>WEB/</code> : site public, contrôleur frontal <code>INDEX.PSP</code>, flux RSS, plan du site ; <code>WEB/ADMIN/</code> : tableau de bord, articles, pages, éditeur, catégories, étiquettes, médiathèque, commentaires, thèmes, menus, widgets, extensions, utilisateurs, réglages, outils ; thèmes Aurore, Océan et Warp ; extension Annonce) dont les règles sont dans des unités Pascal (<code>UNIT/</code> : CMSCORE, CMSDB, CMSSCHEM, CMSSEC, CMSPOST, CMSTHEME, CMSPLUG...), sur une base Btrieve (<code>DB/</code>, 12 tables). Documentation : <code>CMS/LISEZMOI.TXT</code>. Empaqueté par <b>TOOLS/MKPAK.PAS</b> en CMS.PAK.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/JURADMIN.PAS</b></td>
+			<td>JURON Administration (nouveau, dossier Outils réseau du bureau) : installe JURON (archive JURON.PAK) dans <code>C:\SERVER\JURON</code> (<code>D:\SERVER\JURON</code> depuis le CD-ROM), ajoute son site au Serveur Web (port 8082, page 404 <code>/INDEX.PSP</code> : <code>/browse/CLE-12</code>, <code>/projects/CLE</code>), crée sa base Btrieve, son administrateur et le projet DEMO, démarre et arrête le serveur, ouvre JURON dans le Navigateur Web, sauvegarde et restaure la base, montre les chiffres (projets, tickets, sprints), aide et diagramme de l'architecture ; menus et apparence d'OS/2.</td>
+		</tr>
+		<tr>
+			<td><b>JURON/</b></td>
+			<td>JURON (nouveau) : gestion de projets agile dans l'esprit de Jira, en pages PSP (<code>WEB/</code> : contrôleur frontal <code>INDEX.PSP</code>, tableau de bord, projets, backlog, sprints, tableau Scrum ou Kanban, tickets et sous-tâches, recherche et filtres, rapports, profil ; <code>WEB/ADMIN/</code> : utilisateurs, réglages et outils, <code>SETUP.PSP</code>, <code>STATS.PSP</code>) dont les règles sont dans des unités Pascal (<code>UNIT/</code> : JRCORE, JRDB, JRSCHEM, JRSEC, JRUSER, JRPROJ, JRISSUE, JRCMT, JRSPRINT, JRFILTER, JRREPORT, JRBACK, JRLAY...), sur une base Btrieve (<code>DB/</code>, 12 tables). Documentation : <code>JURON/LISEZMOI.TXT</code>. Empaqueté par <b>TOOLS/MKPAK.PAS</b> en JURON.PAK.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/NOTEPAD.PAS</b></td>
 			<td>Bloc-notes (dossier Productivité du bureau) : le Bloc-notes de Pasdows 95 porté de l'API Win32 vers celle d'OS/2 (PMWIN, DOSCALLS).</td>
 		</tr>

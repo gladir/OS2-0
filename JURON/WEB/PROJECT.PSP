@@ -1,0 +1,136 @@
+<%
+{ JURON - parametres d'un projet : details (nom, description,
+  responsable, modele Scrum ou Kanban, limites d'encours des colonnes En
+  cours et En revue), membres (ajouter, retirer), suppression du projet
+  (administrateurs, avec la cle a retaper). Modifiable par le
+  responsable (chef de projet) et les administrateurs ; les autres
+  membres voient les details et l'equipe. }
+Uses JrCore, JrDb, JrSec, JrUser, JrProj, JrIssue, JrLay;
+
+Var
+  Rs : RecordSet;
+  P, U, Lead : Integer;
+  Act, Err, Name, Desc, Board, Lst, Mem : String;
+  Man : Boolean;
+
+Begin
+  If Not DbInstalled Then Response.Redirect('/ADMIN/SETUP.PSP');
+  RequireLogin;
+  P := ProjParam;
+  Man := CanManage(P);
+  Act := Param('action');
+  Err := '';
+  If IsPost Then
+  Begin
+    If Not Man Then Deny('Seuls le responsable du projet et les administrateurs le modifient.');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'save' Then
+    Begin
+      If ProjUpdate(P, Param('name'), Param('desc'), Param('board'), ParamInt('lead', 0), ParamInt('wip1', 0), ParamInt('wip2', 0), Err) Then
+      Begin
+        Flash('Projet enregistré.');
+        Response.Redirect('/PROJECT.PSP?p=' + IntToStr(P));
+      End;
+    End
+    Else If Act = 'add' Then
+    Begin
+      If MemberAdd(P, ParamInt('user', 0), Err) Then
+      Begin
+        Flash(UName(ParamInt('user', 0)) + ' fait maintenant partie du projet.');
+        Response.Redirect('/PROJECT.PSP?p=' + IntToStr(P));
+      End;
+    End
+    Else If Act = 'remove' Then
+    Begin
+      U := ParamInt('user', 0);
+      If MemberDel(P, U, Err) Then
+      Begin
+        Flash(UName(U) + ' ne fait plus partie du projet (ses tickets restent).');
+        Response.Redirect('/PROJECT.PSP?p=' + IntToStr(P));
+      End;
+    End
+    Else If Act = 'delete' Then
+    Begin
+      If Not IsAdmin Then Err := 'Seuls les administrateurs suppriment un projet.'
+      Else If UpperCase(Param('confirm')) <> CurPKey Then Err := 'Retapez la clé du projet pour confirmer la suppression.'
+      Else If ProjDelete(P, Err) Then
+      Begin
+        Flash('Projet supprimé.');
+        Response.Redirect('/PROJECTS.PSP');
+      End;
+    End;
+    If ProjLoad(P) Then ;
+  End;
+  PageOpen('Paramètres du projet', 'settings', P);
+  ShowErr(Err);
+  WriteLn('<div class="box"><h2>Détails</h2>');
+  If Man Then
+  Begin
+    WriteLn('<form method="post" action="/PROJECT.PSP?p=' + IntToStr(P) + '">' + CsrfField + '<input type="hidden" name="action" value="save">');
+    WriteLn('<table class="form"><tr><th>Clé</th><td><b>' + H(CurPKey) + '</b> <span class="hint">(ne change plus : elle est dans ' +
+            'le numéro des tickets)</span></td></tr>');
+    WriteLn('<tr><th>Nom</th><td><input type="text" name="name" size="34" maxlength="80" value="' + H(CurPName) + '"></td></tr>');
+    WriteLn('<tr><th>Description</th><td><input type="text" name="desc" size="44" maxlength="250" value="' + H(CurPDesc) + '"></td></tr>');
+    WriteLn('<tr><th>Responsable</th><td>' + SelectBox('lead', UserOptions(MemberIds(P)), IntToStr(CurPLead)) + '</td></tr>');
+    WriteLn('<tr><th>Modèle</th><td>' + SelectBox('board', 'scrum=Scrum (backlog et sprints)|kanban=Kanban (flux continu)', CurPBoard) +
+            '</td></tr>');
+    WriteLn('<tr><th>Limites d''encours</th><td>En cours <input type="text" name="wip1" size="3" value="' + IntToStr(CurPWipProg) +
+            '"> En revue <input type="text" name="wip2" size="3" value="' + IntToStr(CurPWipRev) + '"> <span class="hint">' +
+            '(0 : sans limite ; colonne en rouge au-delà)</span></td></tr>');
+    WriteLn('<tr><th></th><td>' + BtnP('Enregistrer') + '</td></tr></table></form>');
+  End
+  Else
+    WriteLn('<table class="side"><tr><th>Clé</th><td>' + H(CurPKey) + '</td></tr><tr><th>Nom</th><td>' + H(CurPName) + '</td></tr>' +
+            '<tr><th>Description</th><td>' + H(CurPDesc) + '</td></tr><tr><th>Responsable</th><td>' + UserLink(CurPLead) +
+            '</td></tr><tr><th>Modèle</th><td>' + BoardLabel(CurPBoard) + '</td></tr></table>');
+  WriteLn('</div>');
+  { membres }
+  Mem := MemberIds(P);
+  WriteLn('<div class="box"><h2>Membres (' + IntToStr(DbCount('JrMember', 'ProjectId = ' + IntToStr(P))) + ')</h2>');
+  WriteLn('<table class="list"><tr><th>Membre</th><th>Rôle</th><th>Tickets ouverts</th><th></th></tr>');
+  Rs := Db.Query('SELECT Id, Login, DisplayName, Role, Active FROM JrUser WHERE Id IN (' + IfS(Mem = '', '-1', Mem) + ') ORDER BY DisplayName');
+  While Not Rs.Eof Do
+  Begin
+    U := Rs['Id'];
+    Write('<tr><td>' + UserLink(U) + ' <span class="hint">(' + H(Rs['Login']) + ')</span>' + IfS(U = CurPLead, ' <b>responsable</b>', '') +
+          IfS(Rs['Active'] <> 1, ' <i>(désactivé)</i>', '') + '</td><td>' + RoleLabel(Rs['Role']) + '</td><td class="num">' +
+          IntToStr(DbCount('JrIssue', 'ProjectId = ' + IntToStr(P) + ' AND AssigneeId = ' + IntToStr(U) + ' AND Status <> ''done''')) +
+          '</td><td>');
+    If Man And (U <> CurPLead) Then
+      Write('<form method="post" action="/PROJECT.PSP?p=' + IntToStr(P) + '">' + CsrfField + '<input type="hidden" name="action" ' +
+            'value="remove"><input type="hidden" name="user" value="' + IntToStr(U) + '"><button type="submit" class="small">Retirer</button></form>');
+    WriteLn('</td></tr>');
+    Rs.Next;
+  End;
+  Rs.Close;
+  WriteLn('</table>');
+  If Man Then
+  Begin
+    Lst := '';
+    Rs := Db.Query('SELECT Id, DisplayName, Login, Role FROM JrUser WHERE Active = 1 ORDER BY DisplayName');
+    While Not Rs.Eof Do
+    Begin
+      If Not InList(IntToStr(Rs['Id']), Mem) Then
+        Lst := Lst + IfS(Lst <> '', '|', '') + IntToStr(Rs['Id']) + '=' + StrReplace(Rs['DisplayName'], '|', '/') + ' (' +
+               RoleLabel(Rs['Role']) + ')';
+      Rs.Next;
+    End;
+    Rs.Close;
+    If Lst <> '' Then
+      WriteLn('<form method="post" action="/PROJECT.PSP?p=' + IntToStr(P) + '">' + CsrfField +
+              '<input type="hidden" name="action" value="add">Ajouter : ' + SelectBox('user', Lst, '') + ' ' + Btn('Ajouter au projet') + '</form>')
+    Else WriteLn('<p class="hint">Tous les utilisateurs actifs sont déjà membres.' +
+                 IfS(IsAdmin, ' <a href="/ADMIN/USER.PSP">Créer un utilisateur</a>', '') + '</p>');
+  End;
+  WriteLn('<p class="hint">Les droits viennent du rôle de chacun : un Lecteur consulte, un Membre travaille sur les tickets, ' +
+          'un Chef de projet gère aussi les sprints, un Administrateur fait tout.</p></div>');
+  If IsAdmin Then
+  Begin
+    WriteLn('<div class="box"><h2>Supprimer le projet</h2><form method="post" action="/PROJECT.PSP?p=' + IntToStr(P) + '">' + CsrfField +
+            '<input type="hidden" name="action" value="delete"><p>Tous les tickets (' + IntToStr(DbCount('JrIssue', 'ProjectId = ' +
+            IntToStr(P))) + '), sprints et commentaires seront effacés. Retapez la clé <b>' + H(CurPKey) + '</b> : ' +
+            '<input type="text" name="confirm" size="10"> ' + Btn('Supprimer définitivement') + '</p></form></div>');
+  End;
+  PageClose;
+End.
+%>

@@ -1,0 +1,6 @@
+JURON - dossier LOG
+
+SETUP.LOG : compte rendu de l'initialisation de la base (WEB\ADMIN\
+SETUP.PSP). STATS.TXT : chiffres lus par JURON Administration
+(WEB\ADMIN\STATS.PSP). Le journal d'activite est dans la base
+(Administration > Reglages et outils).

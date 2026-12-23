@@ -1,0 +1,105 @@
+<%
+{ JURON - administration : ajouter (sans ?id) ou modifier (?id=) un
+  utilisateur : identifiant, nom affiche, adresse, role, actif, nouveau
+  mot de passe, projets dont il est membre (cases a cocher).
+  Administrateurs seulement. Le mot de passe est hache avec un sel. }
+Uses JrCore, JrDb, JrSec, JrUser, JrProj, JrLay;
+
+Var
+  Rs : RecordSet;
+  Err, Login, Disp, Email, Role, Pass, E2 : String;
+  Id, NewId, Pid : Integer;
+  Active, Was, Want : Boolean;
+
+Begin
+  If Not DbInstalled Then Response.Redirect('/ADMIN/SETUP.PSP');
+  Require('manage_users');
+  Id := ParamInt('id', 0);
+  Err := '';
+  Login := ''; Disp := ''; Email := ''; Role := 'membre'; Active := True;
+  If Id > 0 Then
+  Begin
+    Rs := Db.Query('SELECT * FROM JrUser WHERE Id = ' + IntToStr(Id));
+    If Rs.Eof Then Id := 0
+    Else
+    Begin
+      Login := Rs['Login']; Disp := Rs['DisplayName']; Email := Rs['Email']; Role := Rs['Role']; Active := Rs['Active'] = 1;
+    End;
+    Rs.Close;
+  End;
+  If IsPost Then
+  Begin
+    Disp := Param('display'); Email := Param('email'); Role := Param('role');
+    Pass := ParamRaw('pass');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Id = 0 Then
+    Begin
+      Login := Param('login');
+      If Pass <> ParamRaw('pass2') Then Err := 'Les deux mots de passe ne sont pas identiques.'
+      Else If UserCreate(Login, Disp, Email, Role, Pass, NewId, Err) Then Id := NewId;
+    End
+    Else
+    Begin
+      Active := ParamOn('active') Or (Id = UserId);
+      If (Pass <> '') And (Pass <> ParamRaw('pass2')) Then Err := 'Les deux mots de passe ne sont pas identiques.'
+      Else If UserUpdate(Id, Disp, Email, Role, Active, Err) Then
+      Begin
+        If Pass <> '' Then
+          If Not SetPassword(Id, Pass, Err) Then ;
+      End;
+    End;
+    { projets : membre ou non }
+    If (Err = '') And (Id > 0) Then
+    Begin
+      Rs := Db.Query('SELECT Id FROM JrProject ORDER BY Id');
+      While Not Rs.Eof Do
+      Begin
+        Pid := Rs['Id'];
+        Was := IsMember(Pid, Id);
+        Want := ParamOn('m' + IntToStr(Pid));
+        If Want And Not Was Then
+        Begin
+          If MemberAdd(Pid, Id, E2) Then ;
+        End
+        Else If Was And Not Want Then
+        Begin
+          If Not MemberDel(Pid, Id, E2) Then Err := E2;
+        End;
+        Rs.Next;
+      End;
+      Rs.Close;
+    End;
+    If Err = '' Then
+    Begin
+      Flash('Utilisateur enregistré : ' + Login + ' (' + RoleLabel(Role) + ').');
+      Response.Redirect('/ADMIN/USERS.PSP');
+    End;
+  End;
+  PageOpen(IfS(Id = 0, 'Ajouter un utilisateur', 'Modifier l''utilisateur ' + Login), 'admin', 0);
+  ShowErr(Err);
+  WriteLn('<form method="post" action="/ADMIN/USER.PSP' + IfS(Id > 0, '?id=' + IntToStr(Id), '') + '" autocomplete="off">' + CsrfField);
+  WriteLn('<table class="form">');
+  If Id = 0 Then WriteLn('<tr><th>Identifiant</th><td><input type="text" name="login" size="24" maxlength="30" value="' + H(Login) + '"></td></tr>')
+  Else WriteLn('<tr><th>Identifiant</th><td><b>' + H(Login) + '</b> <span class="hint">(ne se change pas)</span></td></tr>');
+  WriteLn('<tr><th>Nom affiché</th><td><input type="text" name="display" size="30" maxlength="60" value="' + H(Disp) + '"></td></tr>');
+  WriteLn('<tr><th>Adresse électronique</th><td><input type="text" name="email" size="30" maxlength="80" value="' + H(Email) + '"></td></tr>');
+  WriteLn('<tr><th>Rôle</th><td>' + SelectBox('role', RoleOptions, Role) + '</td></tr>');
+  If (Id > 0) And (Id <> UserId) Then WriteLn('<tr><th>Compte</th><td>' + CheckBox('active', 'Actif (peut se connecter)', Active) + '</td></tr>');
+  WriteLn('<tr><th>' + IfS(Id = 0, 'Mot de passe', 'Nouveau mot de passe') + '</th><td><input type="password" name="pass" size="22">' +
+          IfS(Id > 0, ' <span class="hint">(vide : inchangé)</span>', '') + '</td></tr>');
+  WriteLn('<tr><th>Confirmation</th><td><input type="password" name="pass2" size="22"><br><span class="hint">8 caractères au moins, ' +
+          'avec une lettre et un chiffre.</span></td></tr>');
+  Write('<tr><th>Projets</th><td>');
+  Rs := Db.Query('SELECT Id, PKey, Name FROM JrProject ORDER BY PKey');
+  If Rs.Eof Then Write('<span class="hint">aucun projet</span>');
+  While Not Rs.Eof Do
+  Begin
+    Write(CheckBox('m' + IntToStr(Rs['Id']), Rs['PKey'] + ' - ' + Rs['Name'], (Id > 0) And IsMember(Rs['Id'], Id)) + '<br>');
+    Rs.Next;
+  End;
+  Rs.Close;
+  WriteLn('</td></tr>');
+  WriteLn('</table><p>' + BtnP(IfS(Id = 0, 'Ajouter l''utilisateur', 'Enregistrer')) + ' <a href="/ADMIN/USERS.PSP">Annuler</a></p></form>');
+  PageClose;
+End.
+%>

@@ -1,0 +1,67 @@
+<%
+{ JURON - mon profil : nom affiche, adresse electronique, mot de passe
+  (l'ancien est demande). Le role et les projets se changent par un
+  administrateur (et par les responsables des projets). }
+Uses JrCore, JrDb, JrSec, JrUser, JrProj, JrLay;
+
+Var
+  Rs : RecordSet;
+  Err, Ok, Disp, Email, Salt, Hash, Vis : String;
+
+Begin
+  If Not DbInstalled Then Response.Redirect('/ADMIN/SETUP.PSP');
+  RequireLogin;
+  Err := ''; Ok := '';
+  Disp := UserName; Email := UserEmail;
+  If IsPost Then
+  Begin
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Param('action') = 'pass' Then
+    Begin
+      Rs := Db.Query('SELECT Salt, PassHash FROM JrUser WHERE Id = ' + IntToStr(UserId));
+      Salt := Rs['Salt']; Hash := Rs['PassHash'];
+      Rs.Close;
+      If HashPassword(Salt, Request.Form('old')) <> Hash Then Err := 'Mot de passe actuel incorrect.'
+      Else If Request.Form('new1') <> Request.Form('new2') Then Err := 'Les deux nouveaux mots de passe ne sont pas identiques.'
+      Else If SetPassword(UserId, Request.Form('new1'), Err) Then Ok := 'Mot de passe changé.';
+    End
+    Else
+    Begin
+      Disp := Param('display'); Email := Param('email');
+      If UserUpdate(UserId, Disp, Email, UserRole, True, Err) Then
+      Begin
+        Flash('Profil enregistré.');
+        Response.Redirect('/PROFILE.PSP');
+      End;
+    End;
+  End;
+  PageOpen('Mon profil', 'profile', 0);
+  ShowErr(Err);
+  ShowOk(Ok);
+  WriteLn('<div class="box"><h2>' + Avatar(UserId) + ' ' + H(UserLogin) + '</h2><form method="post" action="/PROFILE.PSP">' + CsrfField +
+          '<table class="form"><tr><th>Nom affiché</th><td><input type="text" name="display" size="30" maxlength="60" value="' + H(Disp) +
+          '"></td></tr><tr><th>Adresse électronique</th><td><input type="text" name="email" size="30" maxlength="80" value="' + H(Email) +
+          '"></td></tr><tr><th>Rôle</th><td>' + RoleLabel(UserRole) + '</td></tr><tr><th></th><td>' + Btn('Enregistrer') +
+          '</td></tr></table></form></div>');
+  WriteLn('<div class="box"><h2>Mot de passe</h2><form method="post" action="/PROFILE.PSP" autocomplete="off">' + CsrfField +
+          '<input type="hidden" name="action" value="pass"><table class="form"><tr><th>Actuel</th><td><input type="password" name="old" ' +
+          'size="22"></td></tr><tr><th>Nouveau</th><td><input type="password" name="new1" size="22"> <span class="hint">8 caractères ' +
+          'au moins, une lettre et un chiffre</span></td></tr><tr><th>Confirmation</th><td><input type="password" name="new2" size="22">' +
+          '</td></tr><tr><th></th><td>' + Btn('Changer le mot de passe') + '</td></tr></table></form></div>');
+  Vis := VisibleProjects;
+  WriteLn('<div class="box"><h2>Mes projets</h2>');
+  If Vis = '' Then WriteLn('<p class="hint">Aucun.</p>')
+  Else
+  Begin
+    Rs := Db.Query('SELECT PKey, Name FROM JrProject WHERE Id IN (' + Vis + ') ORDER BY PKey');
+    While Not Rs.Eof Do
+    Begin
+      WriteLn('<a href="/projects/' + Rs['PKey'] + '">' + Rs['PKey'] + '</a> ' + H(Rs['Name']) + '<br>');
+      Rs.Next;
+    End;
+    Rs.Close;
+  End;
+  WriteLn('</div>');
+  PageClose;
+End.
+%>

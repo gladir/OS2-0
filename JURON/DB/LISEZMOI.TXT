@@ -1,0 +1,12 @@
+JURON - dossier DB
+
+La base de donnees de JURON, au format original de Btrieve 5.x : un
+fichier .DAT par table (OPTIONS.DAT, USERS.DAT, PROJECTS.DAT,
+MEMBERS.DAT, ISSUES.DAT, TEXTS.DAT, COMMENTS.DAT, SPRINTS.DAT,
+HISTORY.DAT, LINKS.DAT, FILTERS.DAT, ACTIVITY.DAT) et le dictionnaire
+d'Xtrieve (FILE.DDF, FIELD.DDF, INDEX.DDF).
+
+Les fichiers sont crees par WEB\ADMIN\SETUP.PSP (JURON Administration :
+Base > Initialiser la base). Ce dossier n'est jamais ecrase par une mise a
+jour ; sauvegarde : Base > Sauvegarder la base (copie dans
+BACKUP\AAAAMMJJ-HHMM), restauration : Base > Restaurer une sauvegarde.

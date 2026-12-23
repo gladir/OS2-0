@@ -1,0 +1,4 @@
+JURON - dossier CONFIG
+
+JURADMIN.CFG : reglages de JURON Administration (Port=8082, port du site
+dans le Serveur Web).

@@ -1,0 +1,208 @@
+<%
+{ JURON - backlog d'un projet Scrum : les sprints ouverts (le sprint
+  actif d'abord, puis les sprints prevus), puis le backlog, chacun dans
+  l'ordre du rang. On y :
+  - ordonne les tickets (fleches : monter, descendre, tout en haut) ;
+  - coche des tickets et les deplace vers un sprint ou vers le backlog ;
+  - cree, demarre, modifie, supprime et termine les sprints (chefs de
+    projet) ; les points engages s'affichent dans l'en-tete du sprint ;
+  - cree un ticket d'une ligne (creation rapide) ;
+  - filtre : mes tickets, une epopee, un texte.
+  Les epopees du projet sont a droite, avec leur avancement ; les
+  sous-taches suivent leur parent (elles ne sont pas listees ici). }
+Uses JrCore, JrDb, JrSec, JrUser, JrProj, JrIssue, JrSprint, JrLay;
+
+Var
+  Rs, Rs2 : RecordSet;
+  P, Id, S, N, Pts, Dest, Moved, E, Tot, Dn, Active : Integer;
+  Act, Err, W, Base, Q, Dir, Opts, Url : String;
+  Work, Spr, Mine : Boolean;
+
+Function Row(Rs : RecordSet) : String;
+Var R : String; I, Sub : Integer;
+Begin
+  I := Rs['Id'];
+  R := '<tr' + IfS(Rs['Status'] = 'done', ' class="done"', '') + '>';
+  If Work Then R := R + '<td><input type="checkbox" name="s' + IntToStr(I) + '" value="1"></td>';
+  R := R + '<td>' + TypeIcon(Rs['IType']) + '</td><td class="key"><a href="/browse/' + Rs['IKey'] + '">' + Rs['IKey'] +
+       '</a></td><td>' + H(Clip(Rs['Summary'], 60));
+  If Rs['EpicId'] > 0 Then R := R + ' <span class="epic">' + H(Clip(IssueSummaryOf(Rs['EpicId']), 16)) + '</span>';
+  Sub := DbCount('JrIssue', 'ParentId = ' + IntToStr(I));
+  If Sub > 0 Then R := R + ' <span class="hint">(' + IntToStr(Sub) + ' sous-t.)</span>';
+  R := R + '</td><td>' + PrioIcon(Rs['Priority']) + '</td><td nowrap>' + Lozenge(Rs['Status']) + '</td><td>' +
+       Avatar(Rs['AssigneeId']) + '</td><td class="num">' + IfS(Rs['Points'] > 0, '<span class="pts">' +
+       IntToStr(Rs['Points']) + '</span>', '<span class="hint">-</span>') + '</td>';
+  If Work Then
+    R := R + '<td class="acts" nowrap>' + ActLink(Url + '&amp;rank=' + IntToStr(I) + '&amp;dir=up', '<img src="/SHARED/A_UP.GIF" ' +
+         'width="9" height="9" alt="Monter" title="Monter">') + ' ' + ActLink(Url + '&amp;rank=' + IntToStr(I) + '&amp;dir=down',
+         '<img src="/SHARED/A_DOWN.GIF" width="9" height="9" alt="Descendre" title="Descendre">') + ' ' +
+         ActLink(Url + '&amp;rank=' + IntToStr(I) + '&amp;dir=top', '<img src="/SHARED/A_TOP.GIF" width="9" height="9" ' +
+         'alt="Tout en haut" title="Tout en haut">') + '</td>';
+  Row := R + '</tr>';
+End;
+
+Begin
+  If Not DbInstalled Then Response.Redirect('/ADMIN/SETUP.PSP');
+  RequireLogin;
+  P := ProjParam;
+  If CurPBoard <> 'scrum' Then Response.Redirect('/BOARD.PSP?p=' + IntToStr(P));
+  Work := CanWork(P) And Can('rank');
+  Spr := CanSprint(P);
+  Mine := ParamOn('mine');
+  E := ParamInt('epic', 0);
+  Q := Param('q');
+  Url := '/BACKLOG.PSP?p=' + IntToStr(P) + IfS(Mine, '&amp;mine=1', '') + IfS(E > 0, '&amp;epic=' + IntToStr(E), '');
+  Err := '';
+  { rang : lien avec jeton }
+  If (ParamInt('rank', 0) > 0) And Work And CsrfGetOk Then
+  Begin
+    Id := ParamInt('rank', 0);
+    Dir := Param('dir');
+    If DbCount('JrIssue', 'Id = ' + IntToStr(Id) + ' AND ProjectId = ' + IntToStr(P)) > 0 Then IssueRank(Id, Dir);
+    Response.Redirect(StrReplace(Url, '&amp;', '&'));
+  End;
+  If IsPost Then
+  Begin
+    Act := Param('action');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Not Work Then Err := 'Votre rôle ne permet pas de modifier le backlog.'
+    Else If Act = 'move' Then
+    Begin
+      Dest := ParamInt('dest', 0);
+      Moved := 0;
+      Rs := Db.Query('SELECT Id FROM JrIssue WHERE ProjectId = ' + IntToStr(P) + ' AND IType <> ''subtask'' AND IType <> ''epic''');
+      Opts := '';
+      While Not Rs.Eof Do
+      Begin
+        If Request.Form('s' + IntToStr(Rs['Id'])) = '1' Then Opts := Opts + IfS(Opts <> '', ',', '') + IntToStr(Rs['Id']);
+        Rs.Next;
+      End;
+      Rs.Close;
+      N := 1;
+      W := Field(Opts, ',', N);
+      While W <> '' Do
+      Begin
+        If IssueToSprint(StrToIntDef(W, 0), Dest, Err) Then Moved := Moved + 1;
+        N := N + 1;
+        W := Field(Opts, ',', N);
+      End;
+      If Opts = '' Then Err := 'Cochez d''abord les tickets à déplacer.'
+      Else If Err = '' Then
+      Begin
+        Flash(IntToStr(Moved) + ' ticket(s) déplacé(s) vers ' + SprintName(Dest) + '.');
+        Response.Redirect(StrReplace(Url, '&amp;', '&'));
+      End;
+    End
+    Else If Act = 'quick' Then
+    Begin
+      If IssueCreate(P, Param('type'), Param('summary'), '', 3, 0, 0, 0, 0, 0, '', '', Id, Err) Then
+      Begin
+        Flash(IssueKeyOf(Id) + ' créé dans le backlog.');
+        Response.Redirect(StrReplace(Url, '&amp;', '&'));
+      End;
+    End;
+  End;
+  PageOpen('Backlog - ' + CurPName, 'backlog', P);
+  ShowErr(Err);
+  { filtres }
+  WriteLn('<form method="get" action="/BACKLOG.PSP"><input type="hidden" name="p" value="' + IntToStr(P) + '">' +
+          '<input type="text" name="q" size="16" value="' + H(Q) + '"> ' + CheckBox('mine', 'Mes tickets', Mine) + ' ' +
+          SelectBox('epic', StrReplace(EpicOptions(P), '0=(aucune)', '0=Toutes les épopées'), IntToStr(E)) + ' ' + Btn('Filtrer') +
+          IfS(Mine Or (E > 0) Or (Q <> ''), ' <a href="/BACKLOG.PSP?p=' + IntToStr(P) + '">Tout afficher</a>', '') + '</form>');
+  Base := 'ProjectId = ' + IntToStr(P) + ' AND IType <> ''subtask'' AND IType <> ''epic''';
+  If Mine Then Base := Base + ' AND AssigneeId = ' + IntToStr(UserId);
+  If E > 0 Then Base := Base + ' AND EpicId = ' + IntToStr(E);
+  If Q <> '' Then Base := Base + ' AND (UPPER(Summary) LIKE ' + SqlS('%' + UpperCase(Clip(Q, 60)) + '%') + ' OR IKey = ' +
+                         SqlS(UpperCase(Q)) + ')';
+  If Work Then WriteLn('<form method="post" action="' + Url + '">' + CsrfField + '<input type="hidden" name="action" value="move">');
+  Active := ActiveSprintId(P);
+  Opts := SprintOptions(P);
+  { sprints ouverts : l'actif, puis les prevus }
+  Rs := Db.Query('SELECT Id, Name, Goal, State, StartDate, EndDate FROM JrSprint WHERE ProjectId = ' + IntToStr(P) +
+                 ' AND State <> ''closed'' ORDER BY Position');
+  N := 0;
+  While Not Rs.Eof Do
+  Begin
+    S := Rs['Id'];
+    N := N + 1;
+    Tot := DbCount('JrIssue', 'SprintId = ' + IntToStr(S) + ' AND IType <> ''subtask''');
+    Pts := SprintPoints(S, False);
+    WriteLn('<div class="sprint' + IfS(Rs['State'] = 'active', ' active', '') + '"><table width="100%" cellspacing="0" cellpadding="0">' +
+            '<tr><td class="head">' + H(Rs['Name']) + ' <span class="hint">' + IfS(Rs['State'] = 'active', 'ACTIF, du ' +
+            DateFmt(Rs['StartDate']) + ' au ' + DateFmt(Rs['EndDate']) + ' (' + IntToStr(DaysLeft(Rs['EndDate'])) + ' j restants)',
+            'prévu') + ' &middot; ' + IntToStr(Tot) + ' tickets &middot; ' + IntToStr(Pts) + ' points</span></td><td align="right" class="acts">');
+    If Spr Then
+    Begin
+      If Rs['State'] = 'active' Then Write('<a class="button small" href="/SPRINT.PSP?id=' + IntToStr(S) + '&amp;action=complete">' +
+                                           'Terminer le sprint</a> ')
+      Else If Active = 0 Then Write('<a class="button small" href="/SPRINT.PSP?id=' + IntToStr(S) + '&amp;action=start">' +
+                                    'Démarrer le sprint</a> ');
+      Write('<a href="/SPRINT.PSP?id=' + IntToStr(S) + '">Modifier</a>');
+    End;
+    WriteLn('</td></tr></table>');
+    If Rs['Goal'] <> '' Then WriteLn('<div class="goal">Objectif : ' + H(Rs['Goal']) + '</div>');
+    Rs2 := Db.Query('SELECT * FROM JrIssue WHERE SprintId = ' + IntToStr(S) + ' AND ' + Base + ' ORDER BY Rank');
+    If Rs2.Eof Then WriteLn('<p class="hint">Aucun ticket' + IfS(Base <> '', ' (avec ce filtre)', '') + '. Cochez des tickets du ' +
+                            'backlog et déplacez-les ici.</p>')
+    Else
+    Begin
+      WriteLn('<table class="list">');
+      While Not Rs2.Eof Do
+      Begin
+        WriteLn(Row(Rs2));
+        Rs2.Next;
+      End;
+      WriteLn('</table>');
+    End;
+    Rs2.Close;
+    WriteLn('</div>');
+    Rs.Next;
+  End;
+  Rs.Close;
+  { backlog }
+  Tot := DbCount('JrIssue', 'SprintId = 0 AND Status <> ''done'' AND ' + Base);
+  Pts := DbSum('JrIssue', 'Points', 'SprintId = 0 AND Status <> ''done'' AND ' + Base);
+  WriteLn('<div class="sprint"><table width="100%" cellspacing="0" cellpadding="0"><tr><td class="head">Backlog <span class="hint">' +
+          IntToStr(Tot) + ' tickets &middot; ' + IntToStr(Pts) + ' points</span></td><td align="right" class="acts">' +
+          IfS(Spr, ActLink('/SPRINT.PSP?p=' + IntToStr(P) + '&amp;action=create', 'Créer un sprint'), '') + '</td></tr></table>');
+  Rs := Db.Query('SELECT * FROM JrIssue WHERE SprintId = 0 AND Status <> ''done'' AND ' + Base + ' ORDER BY Rank');
+  If Rs.Eof Then WriteLn('<p class="hint">Le backlog est vide.</p>')
+  Else
+  Begin
+    WriteLn('<table class="list">');
+    While Not Rs.Eof Do
+    Begin
+      WriteLn(Row(Rs));
+      Rs.Next;
+    End;
+    WriteLn('</table>');
+  End;
+  Rs.Close;
+  WriteLn('</div>');
+  If Work Then WriteLn('<p>Tickets cochés : déplacer vers ' + SelectBox('dest', Opts, '0') + ' ' + Btn('Déplacer') + '</p></form>');
+  If CanWork(P) And Can('create_issue') Then
+    WriteLn('<form method="post" action="' + Url + '">' + CsrfField + '<input type="hidden" name="action" value="quick">' +
+            '<p>Création rapide : ' + SelectBox('type', 'story=Récit|task=Tâche|bug=Anomalie', 'story') +
+            ' <input type="text" name="summary" size="34" maxlength="200"> ' + Btn('Créer') + '</p></form>');
+  { epopees }
+  WriteLn('<div class="box"><h2>Épopées</h2>');
+  Rs := Db.Query('SELECT Id, IKey, Summary, Status FROM JrIssue WHERE ProjectId = ' + IntToStr(P) + ' AND IType = ''epic'' ORDER BY Rank');
+  If Rs.Eof Then WriteLn('<p class="hint">Aucune épopée.</p>');
+  While Not Rs.Eof Do
+  Begin
+    Id := Rs['Id'];
+    Tot := DbCount('JrIssue', 'EpicId = ' + IntToStr(Id));
+    Dn := DbCount('JrIssue', 'EpicId = ' + IntToStr(Id) + ' AND Status = ''done''');
+    WriteLn('<p>' + TypeIcon('epic') + ' <a href="/BACKLOG.PSP?p=' + IntToStr(P) + '&amp;epic=' + IntToStr(Id) + '"' +
+            IfS(E = Id, ' style="font-weight: bold"', '') + '>' + H(Clip(Rs['Summary'], 30)) + '</a><br><span class="hint">' +
+            '<a href="/browse/' + Rs['IKey'] + '">' + Rs['IKey'] + '</a> : ' + IntToStr(Dn) + ' / ' + IntToStr(Tot) + ' terminés</span><br>' +
+            '<img src="/SHARED/B_GREEN.GIF" width="' + IntToStr(1 + (Dn * 120) Div (Tot + Ord(Tot = 0))) + '" height="5" alt="">' +
+            '<img src="/SHARED/B_GRAY.GIF" width="' + IntToStr(1 + ((Tot - Dn) * 120) Div (Tot + Ord(Tot = 0))) + '" height="5" alt=""></p>');
+    Rs.Next;
+  End;
+  Rs.Close;
+  If CanWork(P) Then WriteLn('<p><a href="/CREATE.PSP?p=' + IntToStr(P) + '&amp;type=epic">+ Épopée</a></p>');
+  WriteLn('</div>');
+  PageClose;
+End.
+%>

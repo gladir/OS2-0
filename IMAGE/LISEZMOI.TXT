@@ -7376,3 +7376,38 @@ admin motdepasse [courriel] [titre], /BACKUP, /STATS. Details :
 \SERVER\CMS\LISEZMOI.TXT.
   MKPAK CMS.PAK ..\CMS LOG TEMP BACKUP CONFIG
   OS2PC APPS\CMSADMIN.PAS                   -> CMSADMIN.EXE
+
+JURON (JURON.PAK) et JURON Administration (JURADMIN.EXE)
+--------------------------------------------------------
+
+JURON est une gestion de projets agile qui fonctionne dans l'esprit de
+Jira (realisation propre a OS2-Zero) : projets a cle (DEMO-1, DEMO-2...),
+tickets de cinq types (epopee, recit, tache, sous-tache, anomalie),
+priorites, flux de travail (A faire, En cours, En revue, Termine ; un
+parent ne se termine pas avant ses sous-taches), backlog ordonne, sprints
+(creer, demarrer, terminer en reportant les tickets non finis), tableau
+Scrum ou Kanban (limites d'encours), points, commentaires (@mentions),
+liens, historique, recherche et filtres enregistres, rapports (graphique
+d'avancement du sprint, velocite, repartitions), plusieurs utilisateurs
+et roles (Administrateur, Chef de projet, Membre, Lecteur). Pages PSP
+dans WEB, regles dans les unites Pascal de UNIT (JRCORE, JRDB, JRSEC,
+JRPROJ, JRISSUE, JRSPRINT, JRFILTER, JRREPORT...), donnees dans une base
+Btrieve (DB, 12 tables).
+JURON Administration (bureau > Outils reseau) : menus Fichier, Serveur,
+Base, Aide. Fichier > Tout installer : port (8082), nom de l'instance,
+administrateur (mot de passe masque, 8 caracteres, une lettre et un
+chiffre) et projet de demonstration DEMO ; extrait JURON.PAK dans
+C:\SERVER\JURON (D:\SERVER\JURON depuis le CD-ROM), ajoute le site
+(WEBSRV /SITE JURON ... /404:/INDEX.PSP), cree la base (WEBSRV /PSPOUT
+SETUP.PSP), demarre le serveur. Adresse : http://localhost:8082/ (un
+ticket : /browse/DEMO-12 ; un projet : /projects/DEMO). Base >
+Sauvegarder, Restaurer, Statistiques ; Fichier > Desinstaller (base
+gardee ou non) ; Aide > Index de l'aide, Architecture de JURON.
+Aucun compte livre : mots de passe gardes en empreinte salee (SHA-256),
+jamais en clair ni dans un journal ; jeton CSRF ; verrouillage apres
+cinq echecs ; chacun ne voit que les projets dont il est membre.
+Ligne de commande : JURADMIN /INSTALL [dossier], /SITE [port], /SETUP
+admin motdepasse [courriel] [titre] [/DEMO], /BACKUP, /STATS. Details :
+\SERVER\JURON\LISEZMOI.TXT.
+  MKPAK JURON.PAK ..\JURON LOG TEMP BACKUP CONFIG
+  OS2PC APPS\JURADMIN.PAS                   -> JURADMIN.EXE

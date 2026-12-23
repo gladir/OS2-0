@@ -1,0 +1,131 @@
+JURON - gestion de projets agile en Pascal Server Pages
+=======================================================
+
+JURON est un outil de suivi de projets et de tickets qui fonctionne a la
+maniere des grands outils de gestion agile : projets avec une cle (les
+tickets s'appellent DEMO-1, DEMO-2...), tickets de cinq types (epopee,
+recit, tache, sous-tache, anomalie), priorites, flux de travail (A faire,
+En cours, En revue, Termine), backlog ordonne, sprints (creer, demarrer,
+terminer en reportant les tickets non finis), tableau Scrum ou Kanban
+(limites d'encours), points d'estimation, commentaires, liens entre
+tickets, historique, recherche et filtres enregistres, rapports
+(graphique d'avancement du sprint, velocite, repartitions), plusieurs
+utilisateurs avec des roles. C'est une realisation propre a OS2-Zero :
+pages en PSP (Pascal Server Pages) pour le Serveur Web, regles dans des
+unites Pascal (UNIT), donnees dans une base Btrieve (DB).
+
+Il est installe dans \SERVER\JURON par JURON Administration (bureau >
+Outils reseau > JURON Administration) : C:\SERVER\JURON sur un OS2-Zero
+installe, D:\SERVER\JURON (disque virtuel) quand OS2-Zero tourne depuis
+le CD-ROM.
+
+
+Premiers pas
+------------
+
+1. Bureau > Outils reseau > JURON Administration.
+2. Fichier > Tout installer : port du site (8082), nom de l'instance,
+   identifiant, adresse electronique et mot de passe de l'administrateur
+   (8 caracteres, une lettre et un chiffre), projet de demonstration ou
+   non. Le programme extrait JURON.PAK, ajoute le site au Serveur Web
+   (WEBSRV /SITE JURON ... /404:/INDEX.PSP), cree la base (WEBSRV
+   /PSPOUT ... SETUP.PSP) et demarre le serveur.
+3. http://localhost:8082/ : connexion, puis tableau de bord.
+
+Aucun compte n'est livre : l'administrateur est cree a l'installation. Les
+mots de passe ne sont gardes que sous forme d'empreinte salee (SHA-256,
+1000 tours), jamais en clair, et n'apparaissent dans aucun journal. Cinq
+essais manques verrouillent un compte 15 minutes. Chaque formulaire porte
+un jeton (CSRF) ; tout texte saisi est echappe a l'affichage.
+
+En ligne de commande :
+   JURADMIN /INSTALL [dossier]
+   JURADMIN /SITE [port]
+   JURADMIN /SETUP admin motdepasse [courriel] [titre]
+   JURADMIN /BACKUP
+   JURADMIN /STATS
+   WEBSRV /START
+
+
+Les pages (WEB)
+---------------
+
+   INDEX.PSP      controleur frontal et page 404 du site :
+                  /                 tableau de bord (ou connexion)
+                  /browse/DEMO-12   un ticket
+                  /projects/DEMO    le backlog (Scrum) ou le tableau
+                                    (Kanban) du projet
+   LOGIN.PSP      connexion ; LOGOUT.PSP : deconnexion
+   DASHBOARD.PSP  tableau de bord : mes projets, tickets qui me sont
+                  assignes, tickets que j'ai signales, activite recente
+   PROJECTS.PSP   projets visibles ; creer un projet (Scrum ou Kanban)
+   PROJECT.PSP    parametres du projet : details, responsable, limites
+                  d'encours, membres, suppression
+   BACKLOG.PSP    backlog : sprints ouverts puis backlog, rang (fleches),
+                  deplacement en bloc vers un sprint, creation rapide,
+                  epopees et leur avancement, filtres
+   SPRINT.PSP     sprint : creer, modifier, demarrer, terminer (report
+                  des tickets non termines), supprimer
+   BOARD.PSP      tableau : colonnes A faire, En cours, En revue, Termine ;
+                  fleches des cartes = transitions du flux de travail
+   ISSUE.PSP      un ticket : transitions, assignation, sous-taches, liens,
+                  commentaires (@mentions), historique, details
+   CREATE.PSP     creer un ticket (ou une sous-tache) ; EDIT.PSP : modifier
+   SEARCH.PSP     recherche par criteres, requete ecrite en clair,
+                  filtres predefinis et enregistres (partages ou non)
+   REPORTS.PSP    graphique d'avancement du sprint, velocite, repartition
+                  par etat, par type, par responsable
+   PROFILE.PSP    mon profil et mon mot de passe
+   ADMIN\USERS.PSP, ADMIN\USER.PSP   utilisateurs, roles, projets
+   ADMIN\TOOLS.PSP  reglages, sauvegarde, tables, journal d'activite
+   ADMIN\SETUP.PSP  creation et mise a jour de la base (aussi en ligne
+                  de commande : WEBSRV /PSPOUT)
+   ADMIN\STATS.PSP  chiffres pour JURON Administration
+
+
+Les roles
+---------
+
+   Administrateur   tout : tous les projets, utilisateurs, reglages
+   Chef de projet   cree des projets ; gere les sprints, les membres et
+                    les reglages des projets qu'il dirige ; supprime des
+                    tickets
+   Membre           cree, modifie, assigne, commente et fait avancer les
+                    tickets de ses projets ; ordonne le backlog
+   Lecteur          consulte ses projets sans rien modifier
+
+Un utilisateur ne voit que les projets dont il est membre (sauf les
+administrateurs).
+
+
+Le flux de travail
+------------------
+
+   A faire --Commencer--> En cours --Soumettre en revue--> En revue
+   En revue --Terminer--> Termine (resolution : fait, abandonne, en double)
+   En cours --Arreter--> A faire ; En revue --Renvoyer en cours--> En cours
+   Termine --Rouvrir--> A faire
+
+Un ticket ne se termine pas tant qu'il a des sous-taches ouvertes. Une
+sous-tache suit le sprint de son parent. Terminer un sprint reporte ses
+tickets non termines vers le backlog, un sprint prevu ou un nouveau
+sprint, et note les points engages et livres (velocite).
+
+
+Les unites (UNIT)
+-----------------
+
+   CORE\JRCORE.PAS      fonctions communes (texte, dates, parametres)
+   DB\JRDB.PAS          connexion a la base, reglages, journal
+   DB\JRSCHEM.PAS       schema (12 tables, index) et projet de demonstration
+   DB\JRTEXT.PAS        textes longs (descriptions, commentaires)
+   SECURITY\JRSEC.PAS   connexion, mots de passe, roles, jeton CSRF
+   USERS\JRUSER.PAS     utilisateurs, avatars
+   PROJECTS\JRPROJ.PAS  projets, membres, droits par projet
+   ISSUES\JRISSUE.PAS   tickets, flux de travail, rang, liens, historique
+   ISSUES\JRCMT.PAS     commentaires
+   AGILE\JRSPRINT.PAS   sprints
+   SEARCH\JRFILTER.PAS  recherche et filtres
+   REPORTS\JRREPORT.PAS graphiques (avancement, velocite, repartitions)
+   BACKUP\JRBACK.PAS    sauvegarde de la base
+   UI\JRLAY.PAS         gabarit des pages (barre du haut, onglets)
