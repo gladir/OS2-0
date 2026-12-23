@@ -661,6 +661,15 @@ echo "== Architecture (OS2PC : APPS/ARCHITEC.PAS, schemas techniques d'OS2-Zero)
 # a rebours annulable), mode demonstration (donnees simulees, ainsi nomme)
 echo "== UPS (OS2PC : APPS/UPS.PAS, onduleurs USB HID Power Device et serie)"
 "$W/os2pc" -Q "$ROOT/APPS/UPS.PAS" "$W/cd/UPS.EXE"
+# Temperature et voltage (dossier Configuration du systeme) : un seul source,
+# APPS/CAPTEURS.PAS ; temperatures du processeur (Intel : MSR 19Ch, 1B1h et
+# TjMax 1A2h si CPUID les annonce ; AMD : PCI 00:18.3 A4h ou SMN 00059800h des
+# Zen), puces Super I/O de la carte mere (ITE IT87xx, Winbond, Nuvoton NCT67xx,
+# Fintek : temperatures, tensions, ventilateurs), mode demonstration (valeurs
+# simulees, ainsi nommees) ; tape dans une invite plein ecran ou une fenetre
+# OS/2 (commande CAPTEURS), le rapport est ecrit sur la console sans fenetre
+echo "== Temperature et voltage (OS2PC : APPS/CAPTEURS.PAS, capteurs du processeur et de la carte mere)"
+"$W/os2pc" -Q "$ROOT/APPS/CAPTEURS.PAS" "$W/cd/CAPTEURS.EXE"
 # Traducteur de langue (dossier Productivite) : ARGOS-TRANSLATE.PAS du depot
 # VIE (regles et lexiques de 22 langues) avec un editeur Unicode, la langue
 # d'origine et la langue cible, une barre d'outils et la correspondance des

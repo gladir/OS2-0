@@ -557,6 +557,7 @@ T = [ ('(CMD.EXE et les commandes).', '(CMD.EXE and the commands).', '(CMD.EXE u
  ('Serveur Git', 'Git Server', 'Git-Server', 'Servidor Git', 'Server Git', 'Server Git', 'Servidor Git', 'Git-server', 'Git-server', 'Git サーバー', 'Git 服务器', 'Git 서버', 'Сервер Git', 'خادم Git', 'Server Git'),
  ('Serveur FTP', 'FTP Server', 'FTP-Server', 'Servidor FTP', 'Server FTP', 'Server FTP', 'Servidor FTP', 'FTP-server', 'FTP-server', 'FTP サーバー', 'FTP 服务器', 'FTP 서버', 'Сервер FTP', 'خادم FTP', 'Server FTP'),
  ('JURON Administration', 'JURON Administration', 'JURON-Verwaltung', 'Administración del JURON', 'Amministrazione JURON', 'Administrimi i JURON', 'Administração do JURON', 'JURON-administration', 'JURON-administration', 'JURON 管理', 'JURON 管理', 'JURON 관리', 'Администрирование JURON', 'إدارة JURON', 'Administrare JURON'),
+ ('Température et voltage', 'Temperature and Voltage', 'Temperatur und Spannung', 'Temperatura y voltaje', 'Temperatura e tensione', 'Temperatura dhe tensioni', 'Temperatura e tensão', 'Temperatur och spänning', 'Temperatur og spænding', '温度と電圧', '温度和电压', '온도 및 전압', 'Температура и напряжение', 'الحرارة والجهد', 'Temperatură și tensiune'),
 ]
 # --- fin de la table ---
 

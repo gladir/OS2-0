@@ -535,6 +535,7 @@ A02012	Pháp Thụy Sĩ
 DEFF5F	Đức Thụy Sĩ
 6F69AE	Slovenia
 093A1A	Nam Tư
+CC6BE7	Nhiệt độ và điện áp
 [LAUNCHPAD]
 247EAE	Làm tươi
 FFE849	Thêm vào LaunchPad

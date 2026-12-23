@@ -434,6 +434,13 @@ REM arret propre du systeme si la batterie est faible, mode demonstration
 ECHO == UPS (OS2PC : APPS\UPS.PAS, onduleurs USB HID Power Device et serie)
 ..\BUILD\OS2PC -Q ..\APPS\UPS.PAS ..\BUILD\CD\UPS.EXE
 IF NOT EXIST ..\BUILD\CD\UPS.EXE GOTO ERREUR
+REM Temperature et voltage (dossier Configuration du systeme) : temperatures du
+REM processeur (Intel MSR, AMD K10 et Zen), puces Super I/O de la carte mere
+REM (ITE, Winbond, Nuvoton, Fintek : temperatures, tensions, ventilateurs),
+REM mode demonstration ; commande CAPTEURS : rapport en mode texte
+ECHO == Temperature et voltage (OS2PC : APPS\CAPTEURS.PAS, capteurs du processeur et de la carte mere)
+..\BUILD\OS2PC -Q ..\APPS\CAPTEURS.PAS ..\BUILD\CD\CAPTEURS.EXE
+IF NOT EXIST ..\BUILD\CD\CAPTEURS.EXE GOTO ERREUR
 REM Dossier Technologie : Soufflerie (SOUFFLE.PAS du depot AVIONIX, profils
 REM d'aile .PRO) et VCCTL (VCCTL.PAS du depot CIMENT-0, ciment et beton, projets
 REM .VCT) portes sur Presentation Manager ; exemples IMAGE\SOUFFLERIE et IMAGE\VCCTL

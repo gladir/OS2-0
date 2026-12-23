@@ -7530,3 +7530,37 @@ Le noyau ne vide plus la zone qui defile avant de la recopier : DIR ne
 fait plus clignoter l'ecran (surtout visible sous VirtualBox). Ctrl+C ou
 Ctrl+Break (Ctrl+Pause) arrete une longue sortie de DIR ou de TYPE : ^C
 s'affiche et l'invite revient (noyau : KrnKbdCtl 11).
+
+Temperature et voltage (nouveau)
+--------------------------------
+Le dossier Systeme OS2-Zero > Configuration du systeme contient l'objet
+Temperature et voltage (CAPTEURS.EXE, source APPS\CAPTEURS.PAS) : il
+donne la temperature du processeur et de la carte mere et, si la carte
+les mesure, les tensions et la vitesse des ventilateurs.
+Processeurs Intel : capteur numerique de chaque coeur et du boitier
+(MSR 19Ch et 1B1h, TjMax du MSR 1A2h), lus seulement si CPUID 06h les
+annonce, et pas dans une machine virtuelle (sauf /MSR) ; tension du
+coeur (MSR 198h). Processeurs AMD : familles 10h a 16h (PCI 00:18.3,
+registre A4h), Ryzen, Threadripper et EPYC (SMN 00059800h : Tctl, Tdie,
+CCD). Carte mere : puces Super I/O aux ports 2Eh et 4Eh (ITE IT87xx,
+Winbond, Nuvoton NCT67xx, Fintek) : temperatures, tensions (Vcore,
++3,3 V, +5 V, +12 V, veille, pile) et ventilateurs (tr/min).
+Fenetre : liste groupee (actuel, minimum, maximum, jauge), historique de
+5 minutes du capteur choisi, lecture toutes les 2 s ; Fichier >
+Enregistrer le rapport (C:\CAPTEURS.TXT) ; Affichage > Degres Celsius ou
+Fahrenheit, Actualiser (F5), Remettre a zero les minimums et maximums,
+Demonstration (valeurs simulees), Journal de la detection.
+Sans capteur (machine virtuelle, QEMU), le programme le dit : "Aucun
+capteur de temperature accessible sur cette machine (machine
+virtuelle ?)". Les valeurs de la demonstration sont toujours marquees
+"simulees" ; aucune valeur inventee n'est donnee pour une vraie.
+Commande : tapee dans une invite plein ecran ou une fenetre OS/2,
+CAPTEURS ecrit le rapport sur la console et rend l'invite.
+  CAPTEURS [/F] [/BOUCLE | /W] [/DEMO] [/PM] [/MSR] [/TEST [/CON]]
+  /F : Fahrenheit ; /BOUCLE : rapport rafraichi chaque seconde jusqu'a
+  une touche ; /DEMO : valeurs simulees ; /PM : ouvrir la fenetre ;
+  /TEST : rapport sur COM1 ; /? : aide.
+Limites : pas encore essaye sur une vraie machine ; un seul coeur lu ;
+diviseurs des tensions propres a la carte non appliques ; pas de
+temperature des disques (SMART).
+  OS2PC APPS\CAPTEURS.PAS                   -> CAPTEURS.EXE

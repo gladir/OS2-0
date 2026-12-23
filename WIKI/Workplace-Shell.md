@@ -18,6 +18,7 @@ Le **Workplace Shell** est le bureau d'OS/2 : des dossiers d'objets, des icônes
 - [Nouveau : objet Clavier (disposition et minutage)](#nouveau--objet-clavier-disposition-et-minutage)
   - [Nouveau : essai du clavier (touches en vert)](#nouveau--essai-du-clavier-touches-en-vert)
 - [Dossiers plus rapides (corrigé)](#dossiers-plus-rapides-corrigé)
+- [Nouveau : objet Température et voltage](#nouveau--objet-température-et-voltage)
 
 ## Bureau PMSHELL.EXE (Workplace Shell)
 
@@ -406,3 +407,9 @@ Essais (QEMU, CD en direct) : clavier américain, Q tenue 3 s : verte pendant l'
 ## Dossiers plus rapides (corrigé)
 
 Les dossiers pleins d'icônes (Developer Kit, Jeux...) étaient devenus lents à dessiner. Depuis la demande 122, ils s'ouvrent environ deux fois plus vite et défilent trois fois plus vite. Ouvrir un dossier ne redessine plus tout le bureau. Changer la sélection ne redessine plus que l'objet qui la perd et celui qui la reçoit. Les causes, dans PMWIN, et les mesures sont décrites dans [Presentation Manager](Presentation-Manager#bibliothèque-pmwindll).
+
+## Nouveau : objet Température et voltage
+
+Le dossier <b>Configuration du système</b> a un objet <b>Température et voltage</b> (<code>C:\CAPTEURS.EXE</code>, affiché seulement si le fichier existe), placé avant Pays, avec son icône dessinée en GPI (un thermomètre au bulbe rouge et un éclair jaune). Son nom est traduit dans les langues du bureau comme les autres objets (table de <code>TOOLS/MKSHELTX.PY</code> et section [BUREAU] de <code>TOOLS/TRAD/*.TXT</code>). L'application est décrite dans [Programmes du dossier Système](Programmes-Système#température-et-voltage-appscapteurspas-nouveau).
+
+<img width="640" height="480" alt="OS2-Zero : dossier Configuration du système avec l'objet Température et voltage" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CAPTEURS_DOSSIER.png" />

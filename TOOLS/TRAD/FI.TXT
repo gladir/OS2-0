@@ -537,6 +537,7 @@ A02012	Sveitsinranska
 DEFF5F	Sveitsinsaksa
 6F69AE	Slovenia
 093A1A	Jugoslavia
+CC6BE7	Lämpötila ja jännite
 [LAUNCHPAD]
 247EAE	Päivitä
 FFE849	Lisää LaunchPadiin

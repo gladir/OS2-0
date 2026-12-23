@@ -532,6 +532,7 @@ A02012	Suís francès
 DEFF5F	Suís alemany
 6F69AE	Eslovènia
 093A1A	Iugoslàvia
+CC6BE7	Temperatura i voltatge
 [LAUNCHPAD]
 247EAE	Actualitza
 FFE849	Afegeix al LaunchPad

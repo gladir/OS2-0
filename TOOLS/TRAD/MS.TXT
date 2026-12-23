@@ -532,6 +532,7 @@ A02012	Perancis Switzerland
 DEFF5F	Jerman Switzerland
 6F69AE	Slovenia
 093A1A	Yugoslavia
+CC6BE7	Suhu dan voltan
 [LAUNCHPAD]
 247EAE	Segar semula
 FFE849	Tambahkan ke LaunchPad

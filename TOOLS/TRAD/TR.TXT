@@ -535,6 +535,7 @@ A02012	İsviçre Fransızcası
 DEFF5F	İsviçre Almancası
 6F69AE	Slovenya
 093A1A	Yugoslavya
+CC6BE7	Sıcaklık ve gerilim
 [LAUNCHPAD]
 247EAE	Yenile
 FFE849	LaunchPad'e ekle

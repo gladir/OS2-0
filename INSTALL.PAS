@@ -8727,7 +8727,9 @@ Begin
   Wanted := True;
   { tout ce qui n'est pas nomme ci-dessous est dans la base : ainsi UPS.EXE
     (surveillance des onduleurs, dossier Systeme OS2-Zero), qui doit pouvoir
-    arreter proprement un systeme installe, et son pilote GAMEPAD.DLL }
+    arreter proprement un systeme installe, et son pilote GAMEPAD.DLL ;
+    de meme CAPTEURS.EXE (Temperature et voltage, dossier Configuration du
+    systeme, aussi commande CAPTEURS en mode texte) }
   { CARTOGRA.PAK (cartes de Cartographium) n'est pas recopie : il est
     deplie dans C:\CARTOGRA (etape CS_PAK, PakStep) }
   If (U = 'CONFIG.SYS') Or (U = 'OS2BOOT') Or (U = 'INSTALL.EXE') Or (U = 'CARTOGRA.PAK') Then Wanted := False
