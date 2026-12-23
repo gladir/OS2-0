@@ -6651,6 +6651,25 @@ quand un dossier s'ouvre, et changer la selection ne redessine que les
 deux objets concernes. Dans QEMU : ouverture du dossier Developer Kit
 1,01 s -> 0,45 s, defilement 0,44 s -> 0,14 s.
 
+OS2PC : optimiseur et directive Register (nouveau)
+--------------------------------------------------
+OS2PC sait produire du code plus rapide. La directive
+{$OPTIMIZATION REGVAR,PEEPHOLE} (aussi {$OPTIMISATION ...} ; options
+-O1 a -O4, -O-, -OoREGVAR... sur la ligne de commande) garde les
+variables locales et les parametres de 32 bits les plus employes d'une
+routine qui contient une boucle dans les registres ESI, EDI et EBX, et
+fait des optimisations a lucarne (acces directs, PUSH/POP inutiles
+supprimes, If A < B sans passer par un booleen). La directive Register
+apres l'en-tete d'une routine de 1 a 3 parametres de 32 bits lui passe
+ses parametres dans EAX, EDX et ECX au lieu de la pile.
+Sans directive ni option -O, le code produit est le meme qu'avant.
+PMWIN.DLL, PMGPI.DLL et PMSHELL.EXE utilisent l'optimiseur : PMWIN
+543744 -> 452608 octets, PMGPI 366080 -> 320512 octets ; dans QEMU,
+dessin GPI 7970 -> 4550 ms (-43 %), rafraichissement d'une fenetre
+5170 -> 3610 ms (-30 %). Un programme d'essai donne la meme sortie
+sans optimisation, en -O2 et avec Free Pascal. Reference : PASCAL.INF,
+sections $OPTIMIZATION et Register.
+
 Mariage (MARIAGE.EXE ; source APPS\MARIAGE.PAS)
 -----------------------------------------------
 

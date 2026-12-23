@@ -110,6 +110,8 @@ Mesures dans QEMU (dossier Developer Kit, même image du CD, seul PMWIN.DLL ou P
 	<tr><td>Bureau redessiné à l'ouverture d'un dossier</td><td>tout l'écran (640 × 480) et la zone entre les deux objets choisis</td><td>les deux icônes dont la sélection change</td></tr>
 </table>
 
+<b>Nouveau (code plus rapide, demande 123).</b> PMWIN.DLL, PMGPI.DLL et PMSHELL.EXE sont maintenant compilés avec l'optimiseur d'OS2PC (<code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> en tête du source : variables de 32 bits dans les registres ESI, EDI et EBX, optimisations à lucarne), et leurs petites routines d'accès à la mémoire (RdL, WrL, RdB, MinI, MaxI...) reçoivent leurs paramètres dans les registres (directive <code>Register</code>). PMWIN passe de 543 744 à 452 608 octets et PMGPI de 366 080 à 320 512 octets. Mesuré dans OS2-Zero (QEMU) par un programme qui dessine 100 fois une scène (rectangle plein, 24 boîtes, 192 traits, 24 textes) puis force 100 rafraîchissements de sa fenêtre : dessin GPI 7 970 → 4 550 ms (−43 %), rafraîchissement 5 170 → 3 610 ms (−30 %). Détails : [OS2PC : optimiseur et directive Register](Construction#os2pc--optimiseur-optimization-regvar-et-directive-register-nouveau).
+
 ## Bibliothèque PMGPI.DLL
 
  <b>Découpage par les fenêtres placées au-dessus</b> : un espace de présentation obtenu hors de WM_PAINT (<code>WinGetPS</code>, <code>WinGetClipPS</code>, contexte de fenêtre), celui des animations comme l'Essai OpenGL, ne dessine pas sur les menus et les fenêtres qui le recouvrent : PMWIN donne leurs rectangles (point d'entrée interne WINQUERYOBSCURING, ordinal 1011) et PMGPI les retire de sa liste de rectangles de découpage. Un menu système ouvert sur une animation reste donc visible et utilisable.

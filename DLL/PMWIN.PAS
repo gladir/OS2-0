@@ -12,6 +12,9 @@ Library PMWIN;
 
 {$IMAGEBASE $00B00000}
 {$R-,S-,I-}
+{ Optimiseur d OS2PC : variables locales et parametres de 32 bits dans
+  ESI, EDI ou EBX, optimisations a lucarne (voir OS2PC.PAS, RvFlush) }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
 
 { Compilation : OS2PC PMWIN.PAS   (produit PMWIN.DLL)
 
@@ -477,14 +480,14 @@ Function VioGetFont(PInfo, H : LongInt) : LongInt; External 'VIOCALLS' Name 'Vio
 Function DcScanEnv(PName, PP : LongInt) : LongInt; External 'DOSCALLS' Name 'DosScanEnv';
 
 { --- acces a la memoire --- }
-Function RdL(A : LongInt) : LongInt;
+Function RdL(A : LongInt) : LongInt; Register;
 Var P : PLong;
 Begin
   P := Pointer(A);
   RdL := P^;
 End;
 
-Procedure WrL(A, V : LongInt);
+Procedure WrL(A, V : LongInt); Register;
 Var P : PLong;
 Begin
   If A = 0 Then Exit;
@@ -492,7 +495,7 @@ Begin
   P^ := V;
 End;
 
-Function RdW(A : LongInt) : LongInt;
+Function RdW(A : LongInt) : LongInt; Register;
 Var P : PWord;
 Begin
   P := Pointer(A);
@@ -500,7 +503,7 @@ Begin
 End;
 
 { mot signe }
-Function RdSW(A : LongInt) : LongInt;
+Function RdSW(A : LongInt) : LongInt; Register;
 Var V : LongInt;
 Begin
   V := RdW(A);
@@ -508,7 +511,7 @@ Begin
   RdSW := V;
 End;
 
-Procedure WrW(A, V : LongInt);
+Procedure WrW(A, V : LongInt); Register;
 Var P : PWord;
 Begin
   If A = 0 Then Exit;
@@ -516,14 +519,14 @@ Begin
   P^ := V And $FFFF;
 End;
 
-Function RdB(A : LongInt) : LongInt;
+Function RdB(A : LongInt) : LongInt; Register;
 Var P : PByte;
 Begin
   P := Pointer(A);
   RdB := P^;
 End;
 
-Procedure WrB(A, V : LongInt);
+Procedure WrB(A, V : LongInt); Register;
 Var P : PByte;
 Begin
   If A = 0 Then Exit;
@@ -673,12 +676,12 @@ Begin
   Mk2 := (A And $FFFF) Or ((B And $FFFF) Shl 16);
 End;
 
-Function MinI(A, B : LongInt) : LongInt;
+Function MinI(A, B : LongInt) : LongInt; Register;
 Begin
   If A < B Then MinI := A Else MinI := B;
 End;
 
-Function MaxI(A, B : LongInt) : LongInt;
+Function MaxI(A, B : LongInt) : LongInt; Register;
 Begin
   If A > B Then MaxI := A Else MaxI := B;
 End;

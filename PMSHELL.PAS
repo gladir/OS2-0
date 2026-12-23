@@ -10,6 +10,9 @@
 Program PMSHELL;
 
 {$R-,S-,I-}
+{ Optimiseur d OS2PC : variables locales et parametres de 32 bits dans
+  ESI, EDI ou EBX, optimisations a lucarne (voir OS2PC.PAS, RvFlush) }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
 
 { Compilation : OS2PC PMSHELL.PAS   (produit PMSHELL.EXE)
 
