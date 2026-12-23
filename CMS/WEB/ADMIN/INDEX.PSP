@@ -1,0 +1,125 @@
+<%
+{ CMS OS2-Zero - tableau de bord de l'administration : coup d'oeil
+  (articles, pages, commentaires, theme), activite recente, brouillon
+  rapide, brouillons de l'utilisateur, boite des extensions, journal. }
+Uses CmsCore, CmsDb, CmsText, CmsSec, CmsFmt, CmsSeo, CmsTaxo, CmsPost, CmsCmt, CmsPlug, CmsTheme, CmsLay;
+
+Var
+  Rs : RecordSet;
+  Err, Q : String;
+  N : Integer;
+
+Begin
+  RequireLogin;
+  If IsPost And (Param('action') = 'draft') Then
+  Begin
+    If Not CsrfOk Then FlashErr('Le formulaire a expiré : recommencez.')
+    Else If QuickDraft(Param('title'), ParamRaw('content'), Err) Then Flash('Brouillon enregistré.')
+    Else FlashErr(Err);
+    Response.Redirect('/ADMIN/INDEX.PSP');
+  End;
+  AdminOpen('Tableau de bord', 'dashboard');
+  WriteLn('<table class="cols" cellspacing="0"><tr><td class="col" valign="top">');
+  { --- d'un coup d'oeil --- }
+  WriteLn('<div class="box"><h2>D''un coup d''œil</h2><ul class="glance">');
+  N := CountPosts('post', 'publish');
+  WriteLn('<li class="g-post"><a href="/ADMIN/POSTS.PSP">' + IntToStr(N) + IfS(N = 1, ' article', ' articles') + '</a></li>');
+  N := CountPosts('page', 'publish');
+  WriteLn('<li class="g-page"><a href="/ADMIN/POSTS.PSP?type=page">' + IntToStr(N) + IfS(N = 1, ' page', ' pages') + '</a></li>');
+  N := DbCount('CmsComment', 'Status = ''approved''');
+  WriteLn('<li class="g-cmt"><a href="/ADMIN/COMMENTS.PSP">' + IntToStr(N) + IfS(N = 1, ' commentaire', ' commentaires') + '</a></li>');
+  N := PendingComments;
+  If N > 0 Then WriteLn('<li class="g-pend"><a href="/ADMIN/COMMENTS.PSP?status=pending">' + IntToStr(N) + ' en attente de modération</a></li>');
+  N := DbCount('CmsUser', '');
+  WriteLn('<li class="g-user">' + IntToStr(N) + IfS(N = 1, ' utilisateur', ' utilisateurs') + '</li>');
+  WriteLn('</ul><p>Thème actif : <b>' + H(ThemeInfo(ThemeActive, 'Nom')) + '</b>' +
+          IfS(Can('manage_options'), ' &middot; <a href="/ADMIN/THEMES.PSP">changer</a>', '') + '</p>');
+  WriteLn('<p class="hint">' + CmsName + ' ' + CmsVersion + ' &middot; base Btrieve : ' + H(DbFolder) + '</p></div>');
+  { --- activite --- }
+  WriteLn('<div class="box"><h2>Activité</h2><h3>Publiés récemment</h3><ul class="act">');
+  Rs := Db.Query('SELECT Id, Title, PostDate FROM CmsPost WHERE PType = ''post'' AND Status = ''publish'' ORDER BY PostDate DESC LIMIT 5');
+  While Not Rs.Eof Do
+  Begin
+    WriteLn('<li><span class="date">' + DateFmt(Rs['PostDate'], 'court') + ', ' + TimeFmt(Rs['PostDate']) + '</span> <a href="' +
+            PostLinkId(Rs['Id']) + '">' + H(Rs['Title']) + '</a></li>');
+    Rs.Next;
+  End;
+  Rs.Close;
+  WriteLn('</ul>');
+  Rs := Db.Query('SELECT Id, Title, PostDate FROM CmsPost WHERE Status = ''future'' ORDER BY PostDate LIMIT 5');
+  If Not Rs.Eof Then
+  Begin
+    WriteLn('<h3>Publication planifiée</h3><ul class="act">');
+    While Not Rs.Eof Do
+    Begin
+      WriteLn('<li><span class="date">' + DateFmt(Rs['PostDate'], 'court') + ', ' + TimeFmt(Rs['PostDate']) + '</span> <a href="/ADMIN/POST.PSP?id=' +
+              IntToStr(Rs['Id']) + '">' + H(Rs['Title']) + '</a></li>');
+      Rs.Next;
+    End;
+    WriteLn('</ul>');
+  End;
+  Rs.Close;
+  WriteLn('<h3>Commentaires récents</h3><ul class="act">');
+  Rs := Db.Query('SELECT Id, PostId, Author, Status, CDate FROM CmsComment WHERE Status <> ''trash'' AND Status <> ''spam'' ' +
+                 'ORDER BY CDate DESC LIMIT 5');
+  While Not Rs.Eof Do
+  Begin
+    Q := Words(TextGet('C', Rs['Id']), 12);
+    WriteLn('<li' + IfS(Rs['Status'] = 'pending', ' class="pending"', '') + '>De <b>' + H(Rs['Author']) + '</b> sur <a href="' +
+            PostLinkId(Rs['PostId']) + '#c' + IntToStr(Rs['Id']) + '">' +
+            H(DbScalar('SELECT Title FROM CmsPost WHERE Id = ' + IntToStr(Rs['PostId']))) + '</a>' +
+            IfS(Rs['Status'] = 'pending', ' <span class="tag-pending">[en attente]</span>', '') + '<br><i>' + H(Q) + '</i></li>');
+    Rs.Next;
+  End;
+  Rs.Close;
+  WriteLn('</ul></div>');
+  Write(HookDashboard);
+  WriteLn('</td><td class="col" valign="top">');
+  { --- brouillon rapide --- }
+  If Can('edit_posts') Then
+  Begin
+    WriteLn('<div class="box"><h2>Brouillon rapide</h2><form method="post" action="/ADMIN/INDEX.PSP">' + CsrfField +
+            '<input type="hidden" name="action" value="draft">');
+    WriteLn('<p><label>Titre<br><input type="text" name="title" size="36" maxlength="200"></label></p>');
+    WriteLn('<p><label>Contenu<br><textarea name="content" rows="4" cols="40" placeholder="Qu''avez-vous en tête ?"></textarea></label></p>');
+    WriteLn('<p>' + Btn('Enregistrer le brouillon') + '</p></form>');
+    Rs := Db.Query('SELECT Id, Title, Modified FROM CmsPost WHERE PType = ''post'' AND Status = ''draft'' AND AuthorId = ' +
+                   IntToStr(UserId) + ' ORDER BY Modified DESC LIMIT 5');
+    If Not Rs.Eof Then
+    Begin
+      WriteLn('<h3>Vos brouillons récents</h3><ul class="act">');
+      While Not Rs.Eof Do
+      Begin
+        WriteLn('<li><a href="/ADMIN/POST.PSP?id=' + IntToStr(Rs['Id']) + '">' + H(IfS(Rs['Title'] <> '', Rs['Title'], '(sans titre)')) +
+                '</a> <span class="date">' + DateFmt(Rs['Modified'], 'court') + '</span></li>');
+        Rs.Next;
+      End;
+      WriteLn('</ul>');
+    End;
+    Rs.Close;
+    WriteLn('</div>');
+  End;
+  { --- bienvenue / journal --- }
+  If Can('manage_options') Then
+  Begin
+    WriteLn('<div class="box"><h2>Pour bien commencer</h2><ul>');
+    WriteLn('<li><a href="/ADMIN/POST.PSP">Écrire votre premier article</a></li>');
+    WriteLn('<li><a href="/ADMIN/POST.PSP?type=page">Ajouter une page « À propos »</a></li>');
+    WriteLn('<li><a href="/ADMIN/THEMES.PSP">Choisir un thème</a> et <a href="/ADMIN/WIDGETS.PSP">ses widgets</a></li>');
+    WriteLn('<li><a href="/ADMIN/SETTINGS.PSP">Régler le titre, le slogan et les permaliens</a></li>');
+    WriteLn('<li><a href="/">Voir votre site</a></li></ul></div>');
+    WriteLn('<div class="box"><h2>Journal d''activité</h2><table class="list small"><tr><th>Date</th><th>Qui</th><th>Action</th></tr>');
+    Rs := Db.Query('SELECT At, UserId, Action, Detail FROM CmsActivity ORDER BY Id DESC LIMIT 8');
+    While Not Rs.Eof Do
+    Begin
+      WriteLn('<tr valign="top"><td>' + Copy(Rs['At'], 6, 11) + '</td><td>' + H(IfS(Rs['UserId'] > 0, AuthorName(Rs['UserId']), '-')) +
+              '</td><td><b>' + H(Rs['Action']) + '</b> ' + H(Clip(Rs['Detail'], 60)) + '</td></tr>');
+      Rs.Next;
+    End;
+    Rs.Close;
+    WriteLn('</table><p><a href="/ADMIN/TOOLS.PSP#journal">Tout le journal</a></p></div>');
+  End;
+  WriteLn('</td></tr></table>');
+  AdminClose;
+End.
+%>

@@ -79,6 +79,11 @@ Program WebSrv;
       bases de donnees : mysqli (procedural et objet), pg_* et PDO (mysql:
       et pgsql:, requetes preparees ? et :nom) sur les memes pilotes ;
       sorties identiques a PHP 8 pour les essais ;
+    - page d'erreur 404 ecrite en PSP (Erreur=404,/INDEX.PSP ; WEBSRV /SITE
+      ... /404:/INDEX.PSP) : executee pour toute adresse qui n'existe pas,
+      l'adresse d'origine restant dans Request.ServerVariables('URL') ;
+      c'est le controleur frontal des adresses lisibles du CMS
+      (/2026/12/bonjour/, /categorie/nouvelles/, /flux/) ;
     - journal W3C par site (C:\WWW\LOGS\W3SVCn\exAAMMJJ.LOG) ;
     - pense pour un fort trafic sans ralentir OS/2 : une seule tache, sockets
       non bloquants et select (jusqu'a 48 connexions par liaison), classe de
@@ -3969,6 +3974,34 @@ Var
   ScriptAsp : Array[0..MaxConn - 1] Of Boolean;
   ScriptPhp : Array[0..MaxConn - 1] Of Boolean;
 
+{ page d'erreur 404 du site ecrite en PSP (Erreur=404,/INDEX.PSP) : elle
+  est executee a la place de la page d'erreur statique, l'adresse demandee
+  restant celle de la requete (Request.ServerVariables('URL')) ; c'est le
+  controleur frontal des adresses lisibles du CMS (/2026/12/bonjour/,
+  /categorie/nouvelles/...). La page fixe elle-meme son etat (200, ou 404
+  par Response.Status si rien ne correspond). }
+Function Psp404(C, I : LongInt) : Boolean;
+Var K, Sz, Mt : LongInt; P : String; Dr : Boolean;
+Begin
+  Psp404 := False;
+  If (I < 0) Or Not Sites[I].Psp Then Exit;
+  For K := 0 To Sites[I].NE - 1 Do
+    If Sites[I].ErrCode[K] = 404 Then
+    Begin
+      P := Sites[I].ErrPath[K];
+      If ExtOf(P) <> '.PSP' Then Exit;
+      If (P <> '') And ((P[1] = '/') Or (P[1] = '\')) Then P := Sites[I].Root + P;
+      For Sz := 1 To Length(P) Do If P[Sz] = '/' Then P[Sz] := '\';
+      If Not PStat(P, Sz, Mt, Dr) Or Dr Then Exit;
+      ScriptPath[C] := P;
+      ScriptAsp[C] := False;
+      ScriptPhp[C] := False;
+      VmEnqueue(C);
+      Psp404 := True;
+      Exit;
+    End;
+End;
+
 { requete complete (en-tetes et corps) : y repondre }
 Procedure Dispatch(C : LongInt);
 Var I, K, Sz, Mt : LongInt; Path, Url, S, E : String; Dr : Boolean;
@@ -4020,7 +4053,7 @@ Begin
     End;
     If Not PStat(Path, Sz, Mt, Dr) Then
     Begin
-      SendError(C, 404, '');
+      If Not Psp404(C, I) Then SendError(C, 404, '');
       Exit;
     End;
     If Dr Then
@@ -32049,13 +32082,26 @@ End;
 { WEBSRV /SITE nom racine port [unites [url_virtuelle chemin]] : ajoute ou
   met a jour le site "nom" (PSP, document INDEX.PSP, liaison http sur le
   port) dans WEBSRV.CFG ; WEBSRV /DELSITE nom le retire. Le serveur en
-  marche relit sa configuration. Sert a UniPascal Administration. }
+  marche relit sa configuration. Sert a UniPascal Administration et a CMS
+  Administration (avec /404:/INDEX.PSP : adresses lisibles du CMS). }
 Procedure SiteCli(Del : Boolean);
-Var K, I, Id, Port : LongInt; Nm : String;
+Var K, I, Id, Port, NA : LongInt; Nm, E404 : String; A : Array[1..9] Of String;
 Begin
   PickDirs;
   CfgLoad;
-  Nm := ParamStr(2);
+  { /404:page (n'importe ou apres le nom) : page d'erreur 404 du site,
+    une page PSP servant de controleur frontal (CMS : adresses lisibles) ;
+    les autres parametres gardent leur ordre }
+  NA := 0; E404 := '';
+  For K := 1 To ParamCount Do
+    If UpStr(Copy(ParamStr(K), 1, 5)) = '/404:' Then E404 := Copy(ParamStr(K), 6, 79)
+    Else If NA < 9 Then
+    Begin
+      Inc(NA);
+      A[NA] := ParamStr(K);
+    End;
+  For K := NA + 1 To 9 Do A[K] := '';
+  Nm := A[2];
   I := -1;
   For K := 0 To MaxSites - 1 Do
     If Sites[K].Used And (UpStr(Sites[K].Name) = UpStr(Nm)) Then I := K;
@@ -32070,10 +32116,10 @@ Begin
   End
   Else
   Begin
-    Port := SVal(ParamStr(4));
-    If (ParamCount < 4) Or (Port <= 0) Or (Port > 65535) Then
+    Port := SVal(A[4]);
+    If (NA < 4) Or (Port <= 0) Or (Port > 65535) Then
     Begin
-      WriteLn('Syntaxe : WEBSRV /SITE nom racine port [unites [url_virtuelle chemin]]');
+      WriteLn('Syntaxe : WEBSRV /SITE nom racine port [unites [url_virtuelle chemin]] [/404:page]');
       Halt(1);
     End;
     { un autre site sur le meme port (sans nom d'hote) : refuse }
@@ -32099,14 +32145,29 @@ Begin
     End;
     With Sites[I] Do
     Begin
-      Name := Nm; Root := ParamStr(3); Started := True;
+      Name := Nm; Root := A[3]; Started := True;
       NB := 1; B[0].Tls := False; B[0].Ip := 0; B[0].Port := Port; B[0].Host := '';
       ND := 2; Docs[0] := 'INDEX.PSP'; Docs[1] := 'index.html';
       Psp := True; Browse := False; LogOn := True;
-      If ParamCount >= 5 Then Units := ParamStr(5);
-      If ParamCount >= 7 Then
+      If NA >= 5 Then Units := A[5];
+      If NA >= 7 Then
       Begin
-        NV := 1; VUrl[0] := ParamStr(6); VPath[0] := ParamStr(7);
+        NV := 1; VUrl[0] := A[6]; VPath[0] := A[7];
+      End;
+      If E404 <> '' Then
+      Begin
+        { remplace la page 404 du site (les autres pages d'erreur restent) }
+        Id := -1;
+        For K := 0 To NE - 1 Do If ErrCode[K] = 404 Then Id := K;
+        If (Id < 0) And (NE < MaxErrP) Then
+        Begin
+          Id := NE;
+          Inc(NE);
+        End;
+        If Id >= 0 Then
+        Begin
+          ErrCode[Id] := 404; ErrPath[Id] := E404;
+        End;
       End;
     End;
   End;

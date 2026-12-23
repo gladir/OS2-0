@@ -843,6 +843,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>UniPascal : CRM et gestion d'entreprise dans l'esprit de Dynamics, en pages PSP (<code>WEB/</code> : CRM, ventes, finances, inventaire, administration ; <code>STUDIO/</code> : personnalisation) dont les règles d'affaires sont dans des unités Pascal (<code>UNIT/</code>), sur une base au format de Btrieve 5.x (<code>DB/</code>). Empaqueté par <b>TOOLS/MKPAK.PAS</b> en UNIPASCL.PAK.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/CMSADMIN.PAS</b></td>
+			<td>CMS Administration (nouveau, dossier Outils réseau du bureau) : installe le CMS d'OS2-Zero (archive CMS.PAK) dans <code>C:\SERVER\CMS</code> (<code>D:\SERVER\CMS</code> depuis le CD-ROM), ajoute son site au Serveur Web (page 404 <code>/INDEX.PSP</code> : adresses lisibles), crée sa base Btrieve et son administrateur, démarre et arrête le serveur, ouvre le site et l'administration, sauvegarde et restaure la base, montre les chiffres du site, aide et diagramme de l'architecture ; menus et apparence d'OS/2.</td>
+		</tr>
+		<tr>
+			<td><b>CMS/</b></td>
+			<td>CMS d'OS2-Zero (nouveau) : blogue et site Web à la manière de WordPress, en pages PSP (<code>WEB/</code> : site public, contrôleur frontal <code>INDEX.PSP</code>, flux RSS, plan du site ; <code>WEB/ADMIN/</code> : tableau de bord, articles, pages, éditeur, catégories, étiquettes, médiathèque, commentaires, thèmes, menus, widgets, extensions, utilisateurs, réglages, outils ; thèmes Aurore, Océan et Warp ; extension Annonce) dont les règles sont dans des unités Pascal (<code>UNIT/</code> : CMSCORE, CMSDB, CMSSCHEM, CMSSEC, CMSPOST, CMSTHEME, CMSPLUG...), sur une base Btrieve (<code>DB/</code>, 12 tables). Documentation : <code>CMS/LISEZMOI.TXT</code>. Empaqueté par <b>TOOLS/MKPAK.PAS</b> en CMS.PAK.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/NOTEPAD.PAS</b></td>
 			<td>Bloc-notes (dossier Productivité du bureau) : le Bloc-notes de Pasdows 95 porté de l'API Win32 vers celle d'OS/2 (PMWIN, DOSCALLS).</td>
 		</tr>

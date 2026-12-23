@@ -1,0 +1,55 @@
+/* CMS OS2-Zero - theme Aurore : blogue clair, barre laterale a droite */
+body { margin: 0; background: #f4f4f0; color: #222222; font-family: Georgia, "Times New Roman", serif; font-size: 15px; }
+a { color: #c0392b; }
+#page { max-width: 900px; margin: 0 auto; background: #ffffff; border-left: 1px solid #e0ddd5; border-right: 1px solid #e0ddd5; }
+#header { padding: 28px 30px 14px 30px; border-bottom: 4px solid #1f3a68; }
+.site-title a { font-size: 32px; color: #1f3a68; text-decoration: none; font-weight: bold; }
+.tagline { color: #777777; font-style: italic; margin-top: 4px; }
+#nav { background: #1f3a68; }
+#nav ul.menu { list-style: none; margin: 0; padding: 0 20px; }
+#nav ul.menu li { display: inline-block; position: relative; }
+#nav ul.menu li a { display: block; padding: 9px 12px; color: #ffffff; text-decoration: none; font-family: Helvetica, Arial, sans-serif; font-size: 14px; }
+#nav ul.menu li.on a, #nav ul.menu li a:hover { background: #c0392b; }
+#nav ul.sub { display: none; position: absolute; left: 0; top: 100%; background: #1f3a68; list-style: none; margin: 0; padding: 0; min-width: 160px; }
+#nav li:hover ul.sub { display: block; }
+table#body { width: 100%; }
+td#content { vertical-align: top; padding: 20px 30px; }
+td#sidebar { vertical-align: top; width: 230px; padding: 20px 20px 20px 0; font-family: Helvetica, Arial, sans-serif; font-size: 13px; }
+td#sidebar.left { padding: 20px 0 20px 20px; }
+.post { margin: 0 0 34px 0; }
+.post.sticky { background: #fbf7ec; padding: 10px; border-left: 4px solid #c0392b; }
+.entry-title { font-size: 26px; margin: 0 0 4px 0; font-weight: normal; }
+h2.entry-title a { color: #1f3a68; text-decoration: none; }
+.entry-meta, .entry-footer { font-family: Helvetica, Arial, sans-serif; font-size: 12px; color: #888888; }
+.entry-content { line-height: 1.6; }
+.entry-content h2 { color: #1f3a68; font-size: 20px; }
+.featured img { max-width: 100%; }
+.more a { font-family: Helvetica, Arial, sans-serif; font-size: 13px; }
+.archive-header { border-bottom: 1px solid #e0ddd5; margin: 0 0 20px 0; }
+.archive-title { font-size: 20px; color: #777777; font-weight: normal; }
+.widget { margin: 0 0 24px 0; }
+.widget h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: #1f3a68; border-bottom: 2px solid #1f3a68; padding-bottom: 4px; }
+.widget ul { padding-left: 16px; }
+.widget .count { color: #999999; }
+.tagcloud a { margin-right: 4px; }
+.comments { border-top: 1px solid #e0ddd5; margin-top: 20px; }
+.comment-list, .children { list-style: none; padding: 0; }
+.children { margin-left: 34px; }
+.comment { border-bottom: 1px solid #eeeeee; padding: 8px 0; }
+.comment-meta { font-family: Helvetica, Arial, sans-serif; font-size: 13px; color: #555555; }
+.reply-link { font-size: 12px; }
+.comment-form input, .comment-form textarea { border: 1px solid #cccccc; padding: 4px; font-size: 14px; }
+.comment-form button, .searchform button { background: #1f3a68; color: #ffffff; border: none; padding: 5px 12px; }
+.notice { background: #fbf7ec; border: 1px solid #e0c080; padding: 8px; }
+.pagination, .post-nav { margin: 20px 0; font-family: Helvetica, Arial, sans-serif; }
+.pagination span.current { font-weight: bold; }
+.post-nav .next { float: right; }
+.toc { background: #f4f4f0; border: 1px solid #e0ddd5; padding: 8px 14px; float: right; width: 220px; margin: 0 0 10px 14px; font-size: 13px; }
+.reading, .views, .share { font-family: Helvetica, Arial, sans-serif; font-size: 12px; color: #888888; }
+.gallery img { margin: 2px; border: 1px solid #dddddd; }
+#footer { background: #1f3a68; color: #c8d0e0; padding: 14px 30px; font-family: Helvetica, Arial, sans-serif; font-size: 12px; }
+#footer a { color: #ffffff; }
+#footer .footer-widgets .widget { display: inline-block; width: 30%; vertical-align: top; margin-right: 2%; }
+#footer .widget h3 { color: #ffffff; border-color: #ffffff; }
+#footer ul.menu { list-style: none; padding: 0; }
+#footer ul.menu li { display: inline; margin-right: 12px; }

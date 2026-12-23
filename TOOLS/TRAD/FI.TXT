@@ -404,6 +404,7 @@ F1CAEE	Hiirenloukku
 4D7C76	Kansiota ei voi pudottaa itseensä.
 F8999A	Asemaa ei voi siirtää eikä kopioida; Ctrl+Vaihto luo pikakuvakkeen.
 E73590	UniPascal-hallinta
+BEEAA6	CMS-hallinta
 1B6DB8	Sulje Tehtävienhallinnalla
 40AE63	VCCTL - Sementti ja betoni
 1CEB72	Lukitse tietokone

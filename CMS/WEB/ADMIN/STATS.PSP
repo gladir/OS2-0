@@ -1,0 +1,33 @@
+<%
+{ CMS OS2-Zero - statistiques pour CMS Administration (ligne de commande
+  seulement : WEBSRV /PSPOUT C:\SERVER\CMS\LOG\STATS.TXT ...\STATS.PSP).
+  Une ligne "cle=valeur" par compteur. Par le reseau : 404. }
+Uses CmsCore, CmsDb, CmsPost, CmsCmt;
+
+Begin
+  If Request.ServerVariables('PSP_CLI') <> '1' Then
+  Begin
+    Response.Status := '404 Not Found';
+    Response.End;
+  End;
+  If Not DbInstalled Then
+  Begin
+    WriteLn('installe=0');
+    Response.End;
+  End;
+  WriteLn('installe=1');
+  WriteLn('titre=' + Opt('blogname', ''));
+  WriteLn('articles=' + IntToStr(CountPosts('post', 'publish')));
+  WriteLn('brouillons=' + IntToStr(CountPosts('post', 'draft') + CountPosts('post', 'pending')));
+  WriteLn('planifies=' + IntToStr(CountPosts('post', 'future')));
+  WriteLn('pages=' + IntToStr(CountPosts('page', 'publish')));
+  WriteLn('commentaires=' + IntToStr(DbCount('CmsComment', 'Status = ''approved''')));
+  WriteLn('attente=' + IntToStr(PendingComments));
+  WriteLn('indesirables=' + IntToStr(DbCount('CmsComment', 'Status = ''spam''')));
+  WriteLn('utilisateurs=' + IntToStr(DbCount('CmsUser', '')));
+  WriteLn('medias=' + IntToStr(DbCount('CmsMedia', '')));
+  WriteLn('theme=' + Opt('theme', 'AURORE'));
+  WriteLn('permaliens=' + Opt('permalink', 'date'));
+  WriteLn('extensions=' + IntToStr(DbCount('CmsPlugin', 'Active = 1')));
+End.
+%>

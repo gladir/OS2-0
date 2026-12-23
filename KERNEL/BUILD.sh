@@ -533,6 +533,15 @@ echo "== Outil de migration (OS2PC : APPS/MIGTOOLS.PAS, images de disque, AWS, O
 echo "== UniPascal (MKPAK : UNIPASCAL -> UNIPASCL.PAK ; OS2PC : APPS/UPADMIN.PAS, UniPascal Administration)"
 "$W/mkpak" "$W/cd/UNIPASCL.PAK" "$ROOT/UNIPASCAL" LOG BIN TEMP BACKUP CONFIG
 "$W/os2pc" -Q "$ROOT/APPS/UPADMIN.PAS" "$W/cd/UPADMIN.EXE"
+# CMS d'OS2-Zero (blogue et site Web a la maniere des CMS de publication : articles,
+# pages, categories, etiquettes, commentaires moderes, medias, themes, menus, widgets,
+# extensions, roles ; pages PSP et unites Pascal, base Btrieve) : dossier CMS (WEB, UNIT)
+# dans CMS.PAK ; CMS Administration (dossier Outils reseau) l'installe dans
+# C:\SERVER\CMS (D: depuis le CD-ROM), configure le site (WEBSRV /SITE ... /404:/INDEX.PSP,
+# adresses lisibles), initialise la base et l'administrateur (WEBSRV /PSPOUT SETUP.PSP)
+echo "== CMS (MKPAK : CMS -> CMS.PAK ; OS2PC : APPS/CMSADMIN.PAS, CMS Administration)"
+"$W/mkpak" "$W/cd/CMS.PAK" "$ROOT/CMS" LOG TEMP BACKUP CONFIG
+"$W/os2pc" -Q "$ROOT/APPS/CMSADMIN.PAS" "$W/cd/CMSADMIN.EXE"
 # Web Developer (dossier Developer Kit) : editeur de pages Web dans le genre de
 # HomeSite (arbre des dossiers, liste des fichiers, coloration HTML, ASP, PSP,
 # PHP, CSS et JavaScript) ; Executer la page appelle WEBSRV /PSPOUT

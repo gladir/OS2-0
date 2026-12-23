@@ -1,0 +1,2 @@
+/* extension ANNONCE : bandeau en haut des pages */
+.annonce { background: #ffd24a; color: #000000; text-align: center; padding: 6px 10px; font-family: Helvetica, Arial, sans-serif; font-size: 13px; border-bottom: 2px solid #b08a00; }

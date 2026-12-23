@@ -1,0 +1,91 @@
+<%
+{ CMS OS2-Zero - Apparence > Widgets : widgets de la barre laterale et du
+  pied de page (recherche, articles recents, commentaires recents,
+  archives, categories, etiquettes, pages, texte, meta, les plus lus) :
+  ajout, titre, nombre d'elements, texte, ordre, retrait. }
+Uses CmsCore, CmsDb, CmsText, CmsSec, CmsWidg, CmsPost, CmsCmt, CmsLay;
+
+Var
+  Rs : RecordSet;
+  Act, Err, Area : String;
+  Id : Integer;
+
+Procedure AreaBox(Ar, Ttl : String);
+Var Rq : RecordSet; Wid : Integer; K : String;
+Begin
+  WriteLn('<div class="box"><h2>' + Ttl + '</h2>');
+  WriteLn('<form method="post" action="/ADMIN/WIDGETS.PSP">' + CsrfField + '<input type="hidden" name="action" value="add">' +
+          '<input type="hidden" name="area" value="' + Ar + '"><p>Ajouter : ' + SelectBox('kind', WidgetKinds, '') + ' ' + Btn('Ajouter') +
+          '</p></form>');
+  Rq := Db.Query('SELECT Id, Kind, Title, Setting FROM CmsWidget WHERE Area = ' + SqlS(Ar) + ' ORDER BY Position');
+  If Rq.Eof Then WriteLn('<p><i>Aucun widget.</i></p>');
+  While Not Rq.Eof Do
+  Begin
+    Wid := Rq['Id']; K := Rq['Kind'];
+    WriteLn('<div class="widget-edit"><div class="wtitle">' + H(WidgetKindLabel(K)) + ' <span class="row-actions">' +
+            ActLink('/ADMIN/WIDGETS.PSP?action=up&amp;id=' + IntToStr(Wid), 'Monter') + ' | ' +
+            ActLink('/ADMIN/WIDGETS.PSP?action=down&amp;id=' + IntToStr(Wid), 'Descendre') + ' | ' +
+            ActLink('/ADMIN/WIDGETS.PSP?action=delete&amp;id=' + IntToStr(Wid), 'Retirer') + '</span></div>');
+    WriteLn('<form method="post" action="/ADMIN/WIDGETS.PSP?id=' + IntToStr(Wid) + '">' + CsrfField +
+            '<input type="hidden" name="action" value="save"><p>Titre : <input type="text" name="title" size="24" maxlength="80" value="' +
+            H(Rq['Title']) + '">');
+    If (K = 'recent') Or (K = 'comments') Or (K = 'popular') Then
+      WriteLn(' Nombre : <input type="text" name="setting" size="3" value="' + H(Rq['Setting']) + '">')
+    Else WriteLn('<input type="hidden" name="setting" value="' + H(Rq['Setting']) + '">');
+    WriteLn('</p>');
+    If K = 'text' Then WriteLn('<p><textarea name="text" rows="4" cols="40">' + H(TextGet('W', Wid)) + '</textarea></p>');
+    WriteLn('<p>' + Btn('Enregistrer') + '</p></form></div>');
+    Rq.Next;
+  End;
+  Rq.Close;
+  WriteLn('</div>');
+End;
+
+Begin
+  Require('manage_options');
+  Act := Param('action');
+  Id := ParamInt('id', 0);
+  Err := '';
+  If ((Act = 'up') Or (Act = 'down') Or (Act = 'delete')) And (Id > 0) And Not IsPost Then
+  Begin
+    If Not CsrfGetOk Then FlashErr('Lien expiré : recommencez.')
+    Else If Act = 'delete' Then
+    Begin
+      WidgetDelete(Id);
+      Flash('Widget retiré.');
+    End
+    Else If Act = 'up' Then WidgetMove(Id, -1)
+    Else WidgetMove(Id, 1);
+    Response.Redirect('/ADMIN/WIDGETS.PSP');
+  End;
+  If IsPost Then
+  Begin
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'add' Then
+    Begin
+      If WidgetAdd(Param('area'), Param('kind'), Err) Then
+      Begin
+        Flash('Widget ajouté.');
+        Response.Redirect('/ADMIN/WIDGETS.PSP');
+      End;
+    End
+    Else If (Act = 'save') And (Id > 0) Then
+    Begin
+      If WidgetSave(Id, Param('title'), Param('setting'), ParamRaw('text'), Err) Then
+      Begin
+        Flash('Widget enregistré.');
+        Response.Redirect('/ADMIN/WIDGETS.PSP');
+      End;
+    End;
+  End;
+  AdminOpen('Widgets', 'appearance');
+  ShowErr(Err);
+  WriteLn('<table class="cols" cellspacing="0"><tr><td class="col" valign="top">');
+  AreaBox('sidebar', 'Barre latérale');
+  WriteLn('</td><td class="col" valign="top">');
+  AreaBox('footer', 'Pied de page');
+  WriteLn('<p class="hint">Le widget « Les plus lus » demande l''extension Compteur de lectures.</p>');
+  WriteLn('</td></tr></table>');
+  AdminClose;
+End.
+%>

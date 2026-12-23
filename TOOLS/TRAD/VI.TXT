@@ -402,6 +402,7 @@ F1CAEE	Bẫy chuột
 4D7C76	Không thể thả một thư mục vào chính nó.
 F8999A	Không thể di chuyển hay chép ổ đĩa; Ctrl+Shift tạo lối tắt.
 E73590	Quản trị UniPascal
+BEEAA6	Quản trị CMS
 1B6DB8	Dùng Trình quản lý tác vụ để đóng
 40AE63	VCCTL - Xi măng và bê tông
 1CEB72	Khóa máy tính

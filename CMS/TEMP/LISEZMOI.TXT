@@ -1,0 +1,4 @@
+CMS - dossier TEMP
+
+Dossier reserve aux fichiers temporaires du CMS. Son contenu peut etre
+efface quand le Serveur Web est arrete.

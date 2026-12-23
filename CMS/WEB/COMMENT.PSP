@@ -1,0 +1,37 @@
+<%
+{ CMS OS2-Zero - depot d'un commentaire (formulaire sous chaque article).
+  Verifie le jeton CSRF, le champ piege et les reglages de discussion
+  (CmsCmt.CommentAdd), puis revient a l'article : au commentaire s'il est
+  approuve, au formulaire avec un message s'il attend la moderation. }
+Uses CmsCore, CmsDb, CmsSec, CmsSeo, CmsPlug, CmsCmt;
+
+Var
+  PostId, Id : Integer;
+  Status, Err, Back : String;
+
+Begin
+  If Not DbInstalled Then Response.Redirect('/');
+  PostId := ParamInt('post', 0);
+  Back := PostLinkId(PostId);
+  If Not IsPost Then Response.Redirect(Back);
+  If Not CsrfOk Then
+  Begin
+    Session('cmsmsg') := 'Le formulaire a expiré : votre commentaire n''a pas été envoyé. Recommencez.';
+    Response.Redirect(Back + '#repondre');
+  End;
+  Id := CommentAdd(PostId, ParamInt('parent', 0), Param('author'), Param('email'), Param('url'), ParamRaw('comment'),
+                   Param('site2'), Status, Err);
+  If Id = 0 Then
+  Begin
+    Session('cmsmsg') := Err;
+    Response.Redirect(Back + '#repondre');
+  End;
+  { pour le prochain commentaire }
+  Session('cmsauthor') := Param('author');
+  Session('cmsemail') := Param('email');
+  If Status = 'approved' Then Response.Redirect(Back + '#c' + IntToStr(Id));
+  If Status = 'spam' Then Session('cmsmsg') := 'Votre commentaire a été retenu par le filtre des indésirables.'
+  Else Session('cmsmsg') := 'Merci ! Votre commentaire est en attente de modération.';
+  Response.Redirect(Back + '#repondre');
+End.
+%>

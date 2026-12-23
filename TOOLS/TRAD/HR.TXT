@@ -402,6 +402,7 @@ F1CAEE	Mišolovka
 4D7C76	Mapa se ne može ispustiti u samu sebe.
 F8999A	Pogon se ne može premjestiti ni kopirati; Ctrl+Shift stvara prečac.
 E73590	Administracija UniPascala
+BEEAA6	Administracija CMS-a
 1B6DB8	Upraviteljem zadataka zatvorite
 40AE63	VCCTL - Cement i beton
 1CEB72	Zaključaj računalo

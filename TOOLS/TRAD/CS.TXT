@@ -402,6 +402,7 @@ F1CAEE	Past na myši
 4D7C76	Složku nelze pustit do ní samé.
 F8999A	Jednotku nelze přesunout ani zkopírovat; Ctrl+Shift vytvoří zástupce.
 E73590	Správa UniPascalu
+BEEAA6	Správa CMS
 1B6DB8	Správcem úloh zavřete
 40AE63	VCCTL - Cement a beton
 1CEB72	Zamknout počítač

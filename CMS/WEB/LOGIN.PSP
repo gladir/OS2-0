@@ -1,0 +1,41 @@
+<%
+{ CMS OS2-Zero - connexion a l'administration.
+  Cinq essais manques verrouillent le compte 15 minutes (CmsSec.TryLogin).
+  Le parametre next (adresse locale seulement) donne la page ou revenir. }
+Uses CmsCore, CmsDb, CmsSec;
+
+Var Msg, Nxt, Login : String;
+
+Begin
+  If Not DbInstalled Then Response.Redirect('/ADMIN/SETUP.PSP');
+  Msg := '';
+  Nxt := Param('next');
+  If (Nxt = '') Or (Copy(Nxt, 1, 1) <> '/') Or (Copy(Nxt, 1, 2) = '//') Then Nxt := '/ADMIN/INDEX.PSP';
+  If LoggedIn And Not IsPost Then Response.Redirect(Nxt);
+  Login := Param('log');
+  If IsPost Then
+  Begin
+    If Not CsrfOk Then Msg := 'Le formulaire a expiré : recommencez.'
+    Else If TryLogin(Login, Request.Form('pwd'), Msg) Then Response.Redirect(Nxt);
+  End;
+%>
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Connexion - <%= H(Opt('blogname', CmsName)) %></title>
+<link rel="stylesheet" href="/SHARED/ADMIN.CSS"></head>
+<body class="login">
+<div class="dialog"><div class="titlebar">Connexion - <%= H(Opt('blogname', CmsName)) %></div><div class="panel">
+<div class="logo-big"><%= CmsName %></div>
+<% If Request.QueryString('out') = '1' Then WriteLn('<div class="notice ok"><p>Vous êtes déconnecté.</p></div>'); %>
+<% If Msg <> '' Then WriteLn('<div class="notice error"><p>' + H(Msg) + '</p></div>'); %>
+<form method="post" action="/LOGIN.PSP"><%= CsrfField %>
+<input type="hidden" name="next" value="<%= H(Nxt) %>">
+<p><label>Identifiant<br><input type="text" name="log" value="<%= H(Login) %>" size="28" maxlength="30"></label></p>
+<p><label>Mot de passe<br><input type="password" name="pwd" size="28"></label></p>
+<p><button class="button primary" type="submit">Se connecter</button></p>
+</form>
+</div></div>
+<p class="back"><a href="/">&larr; Aller sur <%= H(Opt('blogname', CmsName)) %></a></p>
+</body></html>
+<%
+End.
+%>

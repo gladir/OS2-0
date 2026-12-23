@@ -1,0 +1,51 @@
+/* CMS OS2-Zero - theme Ocean : bandeau sarcelle, cartes, barre a gauche */
+body { margin: 0; background: #e6f2f5; color: #1d3340; font-family: Helvetica, Arial, sans-serif; font-size: 14px; }
+a { color: #007c89; }
+#page { max-width: 940px; margin: 0 auto; }
+#header { background: #007c89; padding: 30px 26px 20px 26px; text-align: center; }
+.site-title a { font-size: 34px; color: #ffffff; text-decoration: none; letter-spacing: 2px; }
+.tagline { color: #c8eef2; margin-top: 6px; }
+#nav { background: #005f69; text-align: center; }
+#nav ul.menu { list-style: none; margin: 0; padding: 0; }
+#nav ul.menu li { display: inline-block; position: relative; }
+#nav ul.menu li a { display: block; padding: 8px 14px; color: #ffffff; text-decoration: none; text-transform: uppercase; font-size: 12px; letter-spacing: 1px; }
+#nav ul.menu li.on a, #nav ul.menu li a:hover { background: #ffb03b; color: #1d3340; }
+#nav ul.sub { display: none; position: absolute; left: 0; top: 100%; background: #005f69; list-style: none; margin: 0; padding: 0; min-width: 160px; text-align: left; }
+#nav li:hover ul.sub { display: block; }
+table#body { width: 100%; margin-top: 16px; }
+td#content { vertical-align: top; padding: 0 0 0 16px; }
+td#sidebar { vertical-align: top; width: 220px; }
+td#sidebar.left { padding: 0; }
+td#sidebar { padding: 0 0 0 16px; }
+.post { background: #ffffff; padding: 18px 22px; margin: 0 0 16px 0; border-top: 4px solid #007c89; }
+.post.sticky { border-top-color: #ffb03b; }
+.entry-title { font-size: 22px; margin: 0 0 6px 0; }
+h2.entry-title a { color: #1d3340; text-decoration: none; }
+.entry-meta, .entry-footer { font-size: 12px; color: #6a8590; }
+.entry-content { line-height: 1.55; }
+.featured img { max-width: 100%; }
+.archive-header { background: #ffffff; padding: 10px 22px; margin: 0 0 16px 0; }
+.archive-title { font-size: 18px; margin: 0; }
+.widget { background: #ffffff; padding: 12px 14px; margin: 0 0 16px 0; }
+.widget h3 { margin: 0 0 8px 0; font-size: 14px; color: #007c89; }
+.widget ul { padding-left: 16px; margin: 0; }
+.widget .count { color: #999999; }
+.comments { background: #ffffff; padding: 12px 22px; }
+.comment-list, .children { list-style: none; padding: 0; }
+.children { margin-left: 30px; }
+.comment { border-left: 3px solid #c8eef2; padding: 6px 10px; margin: 0 0 10px 0; }
+.comment-meta { font-size: 12px; color: #6a8590; }
+.comment-form input, .comment-form textarea { border: 1px solid #a8cdd4; padding: 4px; }
+.comment-form button, .searchform button { background: #007c89; color: #ffffff; border: none; padding: 5px 12px; }
+.notice { background: #fff3dc; border: 1px solid #ffb03b; padding: 8px; }
+.pagination, .post-nav { background: #ffffff; padding: 8px 22px; margin: 0 0 16px 0; }
+.pagination span.current { font-weight: bold; color: #007c89; }
+.post-nav .next { float: right; }
+.toc { background: #e6f2f5; padding: 6px 12px; margin: 0 0 10px 0; font-size: 13px; }
+.reading, .views, .share { font-size: 12px; color: #6a8590; }
+.gallery img { margin: 2px; }
+#footer { background: #1d3340; color: #a8c0c8; padding: 16px 26px; text-align: center; font-size: 12px; margin-top: 8px; }
+#footer a { color: #ffffff; }
+#footer .footer-widgets .widget { display: inline-block; width: 28%; vertical-align: top; margin: 0 1%; text-align: left; background: #26414f; color: #d0e0e6; }
+#footer ul.menu { list-style: none; padding: 0; }
+#footer ul.menu li { display: inline; margin: 0 8px; }

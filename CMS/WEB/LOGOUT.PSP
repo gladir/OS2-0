@@ -1,0 +1,27 @@
+<%
+{ CMS OS2-Zero - deconnexion. Le lien de l'administration porte le jeton
+  CSRF de la session (?csrf=...) : sans lui (lien venu d'un autre site),
+  une page demande de confirmer. }
+Uses CmsCore, CmsDb, CmsSec;
+
+Begin
+  If Not DbInstalled Then Response.Redirect('/');
+  If Not LoggedIn Then Response.Redirect('/LOGIN.PSP');
+  If (Request.QueryString('csrf') <> '') And (Request.QueryString('csrf') = Session('cmscsrf')) Then
+  Begin
+    Logout;
+    Response.Redirect('/LOGIN.PSP?out=1');
+  End;
+%>
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Déconnexion - <%= H(Opt('blogname', CmsName)) %></title>
+<link rel="stylesheet" href="/SHARED/ADMIN.CSS"></head>
+<body class="login">
+<div class="dialog"><div class="titlebar">Déconnexion - <%= H(Opt('blogname', CmsName)) %></div><div class="panel">
+<p>Voulez-vous vraiment vous déconnecter, <%= H(UserName) %> ?</p>
+<p><a class="button primary" href="/LOGOUT.PSP?csrf=<%= CsrfToken %>">Se déconnecter</a>
+<a class="button" href="/ADMIN/INDEX.PSP">Annuler</a></p>
+</div></div>
+</body></html>
+<%
+End.

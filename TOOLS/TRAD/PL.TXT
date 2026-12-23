@@ -402,6 +402,7 @@ F1CAEE	Pułapka na myszy
 4D7C76	Nie można upuścić folderu w nim samym.
 F8999A	Napędu nie można przenieść ani skopiować; Ctrl+Shift tworzy skrót.
 E73590	Administracja UniPascal
+BEEAA6	Administracja CMS
 1B6DB8	Menedżerem zadań zamknij
 40AE63	VCCTL - Cement i beton
 1CEB72	Zablokuj komputer

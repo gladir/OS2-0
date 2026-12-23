@@ -399,6 +399,7 @@ F1CAEE	Trampa per a ratolins
 4D7C76	Una carpeta no es pot deixar anar dins de si mateixa.
 F8999A	Una unitat no es pot moure ni copiar; Ctrl+Maj crea una drecera.
 E73590	Administració d'UniPascal
+BEEAA6	Administració del CMS
 1B6DB8	Feu servir el Gestor de tasques per tancar una
 40AE63	VCCTL - Ciment i formigó
 1CEB72	Bloqueja l'ordinador

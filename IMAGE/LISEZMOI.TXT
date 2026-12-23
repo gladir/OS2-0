@@ -6913,3 +6913,39 @@ objets WScript (Echo, Quit, Sleep, StdOut, Arguments) et Err. Options
 le portage : Mod, arguments de WScript.Echo, And/Or/^, Select Case,
 affichage des nombres. Exemples dans C:\CSCRIPT (01HELLO.VBS a
 14SELECT.VBS) ; North Commander execute un .VBS avec CSCRIPT.
+
+CMS d'OS2-Zero (CMS.PAK) et CMS Administration (CMSADMIN.EXE)
+-------------------------------------------------------------
+
+Le CMS d'OS2-Zero est un site de publication qui fonctionne a la maniere
+de WordPress (realisation propre a OS2-Zero) : articles dates (brouillon,
+en attente, planifie, publie, corbeille), pages, categories et
+etiquettes, commentaires moderes, mediatheque, themes (Aurore, Ocean,
+Warp), menus, widgets, extensions (temps de lecture, sommaire, partage,
+compteur de lectures, anti-indesirables, citation du jour, Annonce),
+utilisateurs et roles (Administrateur, Editeur, Auteur, Contributeur,
+Abonne), flux RSS, plan du site, adresses lisibles (/2026/12/titre/,
+/categorie/nom/, /flux/). Pages PSP dans WEB, regles dans les unites
+Pascal de UNIT (CMSCORE, CMSDB, CMSSEC, CMSPOST, CMSTHEME, CMSPLUG...),
+donnees dans une base Btrieve (DB, 12 tables).
+CMS Administration (bureau > Outils reseau) : menus Fichier, Serveur,
+Base, Aide. Fichier > Tout installer : port (8081), titre du site et
+administrateur (mot de passe masque, 8 caracteres, une lettre et un
+chiffre) ; extrait CMS.PAK dans C:\SERVER\CMS (D:\SERVER\CMS depuis le
+CD-ROM), ajoute le site (WEBSRV /SITE CMS ... /404:/INDEX.PSP), cree la
+base (WEBSRV /PSPOUT SETUP.PSP), demarre le serveur. Site :
+http://localhost:8081/ ; administration :
+http://localhost:8081/ADMIN/INDEX.PSP. Base > Sauvegarder, Restaurer,
+Statistiques ; Fichier > Desinstaller (base gardee ou non) ; Aide >
+Index de l'aide, Architecture du CMS.
+Aucun compte livre : mots de passe gardes en empreinte salee (SHA-256),
+jamais en clair ni dans un journal ; jeton CSRF ; verrouillage apres
+cinq echecs.
+Serveur Web : une page d'erreur 404 en PSP (Erreur=404,/INDEX.PSP ;
+WEBSRV /SITE ... /404:page) est executee pour toute adresse inconnue,
+l'adresse d'origine dans Request.ServerVariables('URL').
+Ligne de commande : CMSADMIN /INSTALL [dossier], /SITE [port], /SETUP
+admin motdepasse [courriel] [titre], /BACKUP, /STATS. Details :
+\SERVER\CMS\LISEZMOI.TXT.
+  MKPAK CMS.PAK ..\CMS LOG TEMP BACKUP CONFIG
+  OS2PC APPS\CMSADMIN.PAS                   -> CMSADMIN.EXE

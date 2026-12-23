@@ -525,6 +525,7 @@ T = [ ('(CMD.EXE et les commandes).', '(CMD.EXE and the commands).', '(CMD.EXE u
  ('Ajustée', 'Scaled to fit', 'Eingepasst', 'Ajustada', 'Adattata', 'E përshtatur', 'Ajustada', 'Anpassad', 'Tilpasset', 'サイズに合わせる', '适应屏幕', '맞춤', 'По размеру', 'احتواء', 'Ajustată'),
  ('Image illisible', 'Unreadable image', 'Bild nicht lesbar', 'Imagen ilegible', 'Immagine illeggibile', 'Imazh i palexueshëm', 'Imagem ilegível', 'Oläsbar bild', 'Ulæseligt billede', '読めないイメージ', '无法读取图像', '읽을 수 없는 이미지', 'Рисунок не читается', 'صورة غير مقروءة', 'Imagine ilizibilă'),
  ('Couleur...', 'Color...', 'Farbe...', 'Color...', 'Colore...', 'Ngjyra...', 'Cor...', 'Färg...', 'Farve...', '色...', '颜色...', '색...', 'Цвет...', 'اللون...', 'Culoare...'),
+ ('CMS Administration', 'CMS Administration', 'CMS-Verwaltung', 'Administración del CMS', 'Amministrazione CMS', 'Administrimi i CMS', 'Administração do CMS', 'CMS-administration', 'CMS-administration', 'CMS 管理', 'CMS 管理', 'CMS 관리', 'Администрирование CMS', 'إدارة CMS', 'Administrare CMS'),
 ]
 # --- fin de la table ---
 

@@ -391,6 +391,7 @@ F1CAEE	Muizenval
 4D7C76	Een map kan niet in zichzelf worden neergezet.
 F8999A	Een station kan niet worden verplaatst of gekopieerd; Ctrl+Shift maakt een snelkoppeling.
 E73590	UniPascal-beheer
+BEEAA6	CMS-beheer
 1B6DB8	Gebruik Taakbeheer om een
 40AE63	VCCTL - Cement en beton
 1CEB72	Computer vergrendelen
