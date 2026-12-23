@@ -9099,10 +9099,15 @@ Begin
   W := MinI(632, CX); H := MinI(420, CY - 60);
   Rc[0] := 0; Rc[1] := 0; Rc[2] := W; Rc[3] := H;
   Dummy := WinCalcFrameRect(MainFr, LongInt(@Rc), 0);
-  Fl := SWP_SIZE Or SWP_MOVE Or SWP_ZORDER Or SWP_SHOW Or SWP_ACTIVATE;
-  If OptMin Then Fl := Fl Or SWP_MINIMIZE;
+  { /MIN (ligne RUN= de CONFIG.SYS) : placer d'abord la fenetre a sa vraie
+    taille (PMWIN retient cette position pour Restaurer), puis la reduire ;
+    reduite dans le meme appel, elle n'avait pas de taille et disparaissait
+    a Restaurer }
+  If OptMin Then Fl := SWP_SIZE Or SWP_MOVE
+  Else Fl := SWP_SIZE Or SWP_MOVE Or SWP_ZORDER Or SWP_SHOW Or SWP_ACTIVATE;
   Dummy := WinSetWindowPos(MainFr, HWND_TOP, MaxI(0, (CX - (Rc[2] - Rc[0])) Div 2), MaxI(0, (CY - (Rc[3] - Rc[1])) Div 2),
                            Rc[2] - Rc[0], Rc[3] - Rc[1], Fl);
+  If OptMin Then Dummy := WinSetWindowPos(MainFr, HWND_TOP, 0, 0, 0, 0, SWP_MINIMIZE Or SWP_SHOW);
   Dummy := WinStartTimer(Hab, MainCl, 1, 1000);
   If NUsers = 0 Then LogMsg('Aucun compte : aucun partage n''est offert (Comptes -> Nouveau compte).');
   If OptStart Then StartServer;

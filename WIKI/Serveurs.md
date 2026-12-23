@@ -213,6 +213,8 @@ Exemples (essais sous Linux) : configuration par défaut (un site, http et https
 
 Essais : sous Linux, le même source compilé par Free Pascal (<code>fpc -Mtp -O1 APPS/RDPSRV.PAS</code>, écran d'essai) accepte <b>xfreerdp</b> (FreeRDP 2) : NLA et TLS 1.3, image juste (couleurs, dégradé, carré animé), clavier et souris reçus, mauvais mot de passe (LOGON_FAILURE 0xC000006D), client sans NLA ou sans TLS refusé, verrouillage après 5 échecs ; TLS 1.2 vérifié avec OpenSSL. Dans QEMU, RDPSRV démarré par CONFIG.SYS (<code>RUN=</code>) est rejoint par xfreerdp depuis l'hôte (640 × 480 × 16 couleurs et 1024 × 768 × 32 bits) : menus ouverts et compte créé dans la boîte Utilisateurs entièrement depuis le client, puis connexion avec ce nouveau compte.
 
+<b>Corrigé (fenêtre réduite par /MIN)</b> : lancé par la ligne <code>RUN=C:\RDPSRV.EXE /START /MIN</code> de CONFIG.SYS, le programme démarrait bien réduit, mais Restaurer (menu système de la fenêtre réduite) le faisait disparaître : la fenêtre était réduite dans le même <code>WinSetWindowPos</code> que celui qui lui donnait sa taille, et PMWIN retenait alors une position de restauration vide. La fenêtre est maintenant placée à sa vraie taille, puis réduite par un second appel ; Restaurer la rouvre normalement (vérifié dans QEMU pour le Serveur SSH et le Serveur de jeux).
+
 ### Analyse de la sécurité du Bureau à distance
 
 
@@ -269,6 +271,8 @@ Exemples (essais sous Linux) : compte <code>Administrator</code>, réglages par 
 </ul>
 
 Fichiers : <code>C:\SSHSRV</code> (ou <code>D:\SSHSRV</code> si C: est en lecture seule) : SSHSRV.CFG, SSHSRV.USR, SSHSRV.AUT (clés publiques), SSHSRV.KEY, SSHSRV.LOG.
+
+<b>Corrigé (fenêtre réduite par /MIN)</b> : lancé par la ligne <code>RUN=C:\SSHSRV.EXE /START /MIN</code> de CONFIG.SYS, le programme démarrait bien réduit, mais Restaurer (menu système de la fenêtre réduite) le faisait disparaître : la fenêtre était réduite dans le même <code>WinSetWindowPos</code> que celui qui lui donnait sa taille, et PMWIN retenait alors une position de restauration vide. La fenêtre est maintenant placée à sa vraie taille, puis réduite par un second appel ; Restaurer la rouvre normalement (vérifié dans QEMU pour le Serveur SSH et le Serveur de jeux).
 
 ### Clés d'accès : exporter et importer
 
@@ -387,6 +391,8 @@ Le dossier <b>Outils réseau</b> contient <b>ZeroSMB</b> (ZEROSMB.EXE, icône d'
 
 <b>Essais</b> : <code>ZEROSMB /TEST</code> 53/53. Sous Linux (Free Pascal) et dans QEMU (OS2-Zero sur CD, carte e1000, port 445 redirigé) : impacket 47/47 pour les dialectes 2.0.2, 2.1, 3.0 et 3.1.1 (session, liste des partages, envoi et lecture de 256 000 octets, liste, renommer, supprimer ; <code>..\x</code> et CON refusés ; partage inconnu, mauvais mot de passe, anonyme et invité refusés) ; smbclient 4.19.5 10/10 (SMB2_02 à SMB3_11, chiffrement CCM et GCM, SMB1 refusé) ; droits par compte (partage caché au compte sans droit, écriture refusée en lecture seule) ; verrouillage puis déverrouillage au bout du délai ; les trames chiffrées ne montrent pas le texte du fichier. Sur un disque dur HPFS : Options → Démarrer avec OS/2 écrit la ligne <code>RUN=</code>, le redémarrage ouvre ZeroSMB serveur en marche, décocher retire la ligne. Essai de l'intégration sur le CD : objet du dossier Outils réseau, Démarrer refusé sans compte, compte « essai » créé (mot de passe signalé faible), partage DOCS de <code>C:\ACCES</code> en lecture seule, Démarrer ; depuis l'hôte, <code>smbclient -L</code> liste DOCS et IPC$, <code>get BIBLIO.MDB</code> en SMB 3.1.1 chiffré rend un fichier identique, un mauvais mot de passe reçoit NT_STATUS_LOGON_FAILURE et un envoi NT_STATUS_ACCESS_DENIED ; Vérifier la sécurité donne 84/100 ; Quitter ferme le port 445.
 
+<b>Corrigé (fenêtre réduite par /MIN)</b> : lancé par la ligne <code>RUN=C:\ZEROSMB.EXE /START /MIN</code> de CONFIG.SYS, le programme démarrait bien réduit, mais Restaurer (menu système de la fenêtre réduite) le faisait disparaître : la fenêtre était réduite dans le même <code>WinSetWindowPos</code> que celui qui lui donnait sa taille, et PMWIN retenait alors une position de restauration vide. La fenêtre est maintenant placée à sa vraie taille, puis réduite par un second appel ; Restaurer la rouvre normalement (vérifié dans QEMU pour le Serveur SSH et le Serveur de jeux).
+
 ## Outils réseau : Serveur de jeux (APPS/GAMESRV.PAS, DLL/GAMENET.PAS)
 
 
@@ -425,6 +431,8 @@ Le dossier <b>Outils réseau</b> contient <b>ZeroSMB</b> (ZEROSMB.EXE, icône d'
 <img width="640" height="480" alt="OS2-Zero : Blox en ligne, Défaite" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BLOXNET5.PNG" />
 
 <b>Essais</b> : sous Linux, le même source compilé par Free Pascal (<code>fpc -Mtp -O1 APPS/GAMESRV.PAS</code>) avec des clients Python : mot de passe juste et faux, clef .GSK, invité, signature du serveur vérifiée, verrouillage après 5 échecs, partie rapide à deux, salon de 4 lancé par l'hôte à 3 joueurs, paquets relayés à un joueur ou à tous, départ d'un joueur, messages, résultats et classement, statistiques reçues (refusées à un invité), inondation de paquets (limite de débit) et trame trop longue (connexion coupée) sans plantage. Dans QEMU (OS2-Zero, carte e1000) : comptes créés par <code>GAMESRV /ADDUSER</code>, trois joueurs connectés depuis l'hôte (deux en partie de Blox, un en attente au Puissance 4), lancement depuis le dossier Outils réseau, fermeture de l'application = plus de réponse sur le port 7700 ; Blox dans la VM contre un adversaire simulé (serveur sur l'hôte) : mêmes briques et mêmes pièces des deux côtés, puits de l'adversaire affiché, rangées de briques reçues, victoire et défaite enregistrées par le serveur.
+
+<b>Corrigé (fenêtre réduite par /MIN)</b> : lancé par la ligne <code>RUN=C:\GAMESRV.EXE /START /MIN</code> de CONFIG.SYS, le programme démarrait bien réduit, mais Restaurer (menu système de la fenêtre réduite) le faisait disparaître : la fenêtre était réduite dans le même <code>WinSetWindowPos</code> que celui qui lui donnait sa taille, et PMWIN retenait alors une position de restauration vide. La fenêtre est maintenant placée à sa vraie taille, puis réduite par un second appel ; Restaurer la rouvre normalement (vérifié dans QEMU pour le Serveur SSH et le Serveur de jeux).
 
 ## UniPascal : CRM et gestion d'entreprise en Pascal Server Pages (UNIPASCAL/, APPS/UPADMIN.PAS)
 

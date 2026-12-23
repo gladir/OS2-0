@@ -3719,6 +3719,14 @@ serveur) ; l'hote simule le match et l'invite envoie ses commandes.
   OS2PC APPS\GAMESRV.PAS                    -> GAMESRV.EXE
   OS2PC DLL\GAMENET.PAS                     -> GAMENET.DLL
 
+Serveurs SSH, Bureau a distance, ZeroSMB et jeux : /MIN (corrige)
+------------------------------------------------------------------
+Lance par la ligne RUN=C:\XXX.EXE /START /MIN de CONFIG.SYS, chacun de
+ces quatre serveurs demarrait reduit, mais Restaurer (menu systeme de la
+fenetre reduite) faisait disparaitre la fenetre : elle etait reduite dans
+le meme appel qui lui donnait sa taille. Elle est maintenant placee a sa
+vraie taille, puis reduite ; Restaurer la rouvre normalement.
+
 Serveur Gopher (GOPHSRV.EXE, dossier Outils reseau)
 ---------------------------------------------------
 Serveur Gopher (RFC 1436, TCP 70 ; source APPS\GOPHSRV.PAS) qui n'existe
