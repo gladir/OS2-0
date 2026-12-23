@@ -6828,6 +6828,34 @@ l'enregistrement, instructions SQL coupees a 250 caracteres, calculs
 tronques a l'entier, UPDATE ... WHERE qui modifiait toutes les lignes,
 condition incomplete qui gardait (ou supprimait) tout.
 
+AutraCAD (AUTRACAD.EXE, dossier Productivite)
+---------------------------------------------
+Dessin assiste par ordinateur en deux dimensions, porte d'AUTOCAD.PAS du
+depot CloneDRAW (source APPS/AUTRACAD.PAS, un seul fichier) avec toutes
+ses ameliorations : dessin (ligne, polyligne, polygone, rectangle, arc,
+cercle, spline, ellipse, point, hachures, region, texte...), modification
+(effacer, copier, miroir, decaler, reseau, deplacer, rotation, echelle,
+etirer, briser, chanfrein, raccord, decomposer, proprietes), selection
+par clic et par fenetre, poignees, calques, couleurs, types et epaisseurs
+de ligne, cotations, blocs, references externes, zoom et panoramique,
+annuler et retablir, ligne de commande (commandes tapees : LINE, CIRCLE,
+RECTANG...) et interpreteur AutoLISP (setq, defun, if, while, command,
+entmake, ssget...), scripts .SCR. Fichiers DWG (lecture et ecriture),
+DXF, SVG et Visio (VSD, VSDX). Pour OS/2 : barre de menus de PM (onze
+menus, mnemoniques, raccourcis Ctrl), menus surgissants de PM (clic droit
+dans le dessin, clic droit sur la ligne de commande), boites de fichiers,
+messages et confirmation de PM ; les boites de saisie des commandes,
+Unites, Style de point, Epaisseur et Type de ligne gardent leurs apercus
+dans une fenetre de dialogue de PM. Lance sans fichier, il se place dans
+C:\AUTRACAD (huit dessins d'exemple, dont MAISON.DWG et TERRAIN1.DWG).
+AUTRACAD [-maxscreen] [dessin.dwg] ; AUTRACAD /? donne l'aide ;
+AUTRACAD /TEST : 24 essais sur COM1. Echap, quand rien n'est en cours,
+quitte le programme comme dans l'original (avec la question si le dessin
+est modifie). Corrige par rapport a l'original : toute expression
+AutoLISP finissait en erreur "Parenthese fermante attendue" ; (command
+...) faisait reapparaitre des objets effaces ; les actions du menu
+contextuel n'etaient pas branchees.
+
 F77C (F77C.EXE, compilateur Fortran 77, dossier Developer Kit)
 --------------------------------------------------------------
 F77C [options] programme.f compile un programme Fortran 77 et ecrit

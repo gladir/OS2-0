@@ -498,6 +498,10 @@ Const
     en PSP : page Web (barre de titre bleu nuit, titre, lignes de texte) et
     crayon jaune qui l'ecrit }
   IC_CMSADMIN = 303;
+  { Productivite : AutraCAD (APPS/AUTRACAD.PAS, AUTOCAD.PAS du depot
+    CloneDRAW), dessin assiste par ordinateur : plan bleu nuit quadrille,
+    maison en traits blancs, ligne de cote rouge et crayon jaune }
+  IC_AUTRACAD = 304;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4; CBS_OWNERDRAW = $0100;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -22156,6 +22160,10 @@ Begin
           Davidson Project ; bases d'exemple dans C:\ACCES }
         If FileExists('C:\ACCES.EXE') Then
           Dummy := NewItem(V, IC_ACCES, OB_GAME, 'Acc'#138's', 'C:\ACCES.EXE');
+        { AutraCAD : dessin assiste par ordinateur (AUTOCAD.PAS du depot
+          CloneDRAW), apres Acces ; dessins d'exemple dans C:\AUTRACAD }
+        If FileExists('C:\AUTRACAD.EXE') Then
+          Dummy := NewItem(V, IC_AUTRACAD, OB_GAME, 'AutraCAD', 'C:\AUTRACAD.EXE');
       End;
     VK_LEISURE :
       Begin
@@ -26345,6 +26353,30 @@ Begin
         GBox(Hps, X + 14, Y + 13, X + 30, Y + 18, CLR_BLACK, DRO_OUTLINE);
         GLn(Hps, X + 15, Y + 9, X + 29, Y + 9, CLR_RED);
         GLn(Hps, X + 15, Y + 6, X + 29, Y + 6, CLR_RED);
+      End;
+    IC_AUTRACAD :
+      Begin
+        { plan d'architecte : feuille bleu nuit quadrillee (bord noir),
+          maison en traits blancs (murs, toit, porte), ligne de cote rouge
+          avec ses deux traits de rappel, crayon jaune a pointe noire }
+        FBox(Hps, X + 1, Y + 3, X + 27, Y + 29, CLR_DARKBLUE, CLR_BLACK);
+        For K := 1 To 3 Do
+        Begin
+          GLn(Hps, X + 2, Y + 3 + K * 7, X + 26, Y + 3 + K * 7, CLR_BLUE);
+          GLn(Hps, X + 1 + K * 7, Y + 4, X + 1 + K * 7, Y + 28, CLR_BLUE);
+        End;
+        GBox(Hps, X + 6, Y + 9, X + 20, Y + 19, CLR_WHITE, DRO_OUTLINE);
+        GLn(Hps, X + 4, Y + 19, X + 13, Y + 26, CLR_WHITE);
+        GLn(Hps, X + 13, Y + 26, X + 22, Y + 19, CLR_WHITE);
+        GBox(Hps, X + 11, Y + 9, X + 15, Y + 15, CLR_WHITE, DRO_OUTLINE);
+        GLn(Hps, X + 6, Y + 6, X + 20, Y + 6, CLR_RED);
+        GLn(Hps, X + 6, Y + 5, X + 6, Y + 8, CLR_RED);
+        GLn(Hps, X + 20, Y + 5, X + 20, Y + 8, CLR_RED);
+        GLn(Hps, X + 23, Y + 5, X + 30, Y + 21, CLR_YELLOW);
+        GLn(Hps, X + 24, Y + 4, X + 31, Y + 20, CLR_YELLOW);
+        GLn(Hps, X + 25, Y + 4, X + 31, Y + 18, CLR_BROWN);
+        GLn(Hps, X + 22, Y + 2, X + 23, Y + 4, CLR_BLACK);
+        GLn(Hps, X + 23, Y + 2, X + 24, Y + 3, CLR_BLACK);
       End;
     IC_DEVENV :
       Begin
