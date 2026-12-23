@@ -487,6 +487,10 @@ B0CF5B	Zero PowerSheller penceresi
 218498	Tam ekran Amiga
 4C3B6C	Atari ST penceresi
 86A3D4	Amiga penceresi
+F496B4	OS-9 Level I penceresi
+1FC249	Tam ekran OS-9 Level I
+BD514E	OS-9 Level II penceresi
+BB908C	Tam ekran OS-9 Level II
 38EA10	PC öykünücüsü
 6F0855	Televizyon
 259069	SourceForge istemcisi

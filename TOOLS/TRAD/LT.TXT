@@ -487,6 +487,10 @@ B0CF5B	Zero PowerSheller langas
 218498	Amiga visame ekrane
 4C3B6C	Atari ST langas
 86A3D4	Amiga langas
+F496B4	OS-9 Level I langas
+1FC249	OS-9 Level I visame ekrane
+BD514E	OS-9 Level II langas
+BB908C	OS-9 Level II visame ekrane
 38EA10	PC emuliatorius
 6F0855	Televizorius
 259069	SourceForge klientas

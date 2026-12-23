@@ -1077,6 +1077,18 @@ Exemples ATARIST "$ROOT"/IMAGE/ATARIST/*.*
 echo "== Amiga (OS2PC : APPS/AMIGA.PAS)"
 "$W/os2pc" -Q "$ROOT/APPS/AMIGA.PAS" "$W/cd/AMIGA.EXE" > "$W/AMIGA.log" 2>&1 || { cat "$W/AMIGA.log"; exit 1; }
 Exemples AMIGA "$ROOT"/IMAGE/AMIGA/*.*
+# OS-9 Level I en fenetre et OS-9 Level I plein ecran (dossier Systeme
+# OS2-Zero) : un seul source, APPS/OS9.PAS, terminal OS-9 Level I du Color
+# Computer d'apres le terminal OS-9 de DEVENV.PAS (depot DEV-COOLS) ;
+# processeur 68B09E (6809), noyau OS-9 (appels SWI2), shell et disques RBF
+# recrits en Pascal ; les programmes 6809 d'exemple et leurs sources sont
+# dans le source et vont sur le disque /D0 (C:\OS9\D0.OS9) cree au premier
+# lancement ; "OS9 image.OS9" monte une disquette OS-9 en /D1
+# Le meme OS9.EXE donne aussi OS-9 Level II en fenetre et plein ecran
+# (option /L2 : ecran 80 colonnes du CoCo 3, control -e et gshell lances
+# d'office, Multi-Vue recrit en Pascal ; disque C:\OS9\D0L2.OS9)
+echo "== OS-9 Level I (OS2PC : APPS/OS9.PAS)"
+"$W/os2pc" -Q "$ROOT/APPS/OS9.PAS" "$W/cd/OS9.EXE" > "$W/OS9.log" 2>&1 || { cat "$W/OS9.log"; exit 1; }
 # Carnet d'adresses (dossier Productivite) : portage de WAB.PAS du depot
 # Pasdows95 pour Presentation Manager (liste des contacts, fiche a onglets,
 # recherche, importation/exportation CSV et vCard, impression) ; les contacts

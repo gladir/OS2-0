@@ -484,6 +484,10 @@ B0CF5B	Zero PowerSheller-vindu
 218498	Amiga fullskjerm
 4C3B6C	Atari ST-vindu
 86A3D4	Amiga-vindu
+F496B4	OS-9 Level I-vindu
+1FC249	OS-9 Level I fullskjerm
+BD514E	OS-9 Level II-vindu
+BB908C	OS-9 Level II fullskjerm
 38EA10	PC-emulator
 6F0855	TV-apparat
 259069	SourceForge-klient

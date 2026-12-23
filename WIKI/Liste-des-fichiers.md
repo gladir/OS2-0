@@ -635,6 +635,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Amiga (dossier Système OS2-Zero, objets « Fenêtre Amiga » et « Amiga plein écran ») : émulateur du 68000/68020 et de l'électronique de l'Amiga (Agnus, Denise, Paula, CIA) ; AmigaOS, AmigaDOS, Workbench (en français) et programmes intégrés (Prefs, Shell, MultiView, NotePad, Asm...) réécrits en Pascal, sans ROM Kickstart. Programmes HUNK de démonstration, leurs sources, images et sons IFF dans <code>C:\AMIGA</code>, le disque Workbench.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/OS9.PAS</b></td>
+			<td>OS-9 Level I (dossier Système OS2-Zero, objets « OS-9 Level I en fenêtre » et « OS-9 Level I plein écran ») : terminal OS-9 Level I du Color Computer d'après celui de DEVENV.PAS (DEV-COOLS) ; émulateur du 68B09E (6809), noyau OS-9 (appels SWI2, processus, tubes), shell, utilitaires et disques RBF réécrits en Pascal, sans module de Microware. Disque /D0 (<code>C:\OS9\D0.OS9</code>) créé au premier lancement avec des programmes 6809 d'exemple et leurs sources ; disquettes OS-9 (.OS9, .DSK, .VDK) montées en /D1 à /D3. Option <code>/L2</code> : OS-9 Level II du CoCo 3 (objets « OS-9 Level II en fenêtre » et « OS-9 Level II plein écran »), <code>control -e</code> et <code>gshell</code> lancés d'office, Multi-Vue réécrit en Pascal (lecteurs, fenêtre de répertoire à icônes, programmes lancés par un double clic), invite <code>OS9:</code> de 80 colonnes ; disque <code>C:\OS9\D0L2.OS9</code>. Voir <a href="Programmes-Système#os-9-level-ii-et-multi-vue-appsos9pas-l2">OS-9 Level II</a>.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/ARCHITEC.PAS</b></td>
 			<td>Architecture (dossier Système OS2-Zero du bureau) : schémas techniques de l'architecture d'OS2-Zero dans une fenêtre à menus déroulants d'OS/2 ; vue d'ensemble au démarrage, puis 25 schémas choisis par les menus Noyau, DLL, Systèmes de fichiers (FAT16, HPFS, NTFS, FAT32, routeur IFS), Applications (DOS, OS/2 32 bits, OS/2 1.x, programmes compressés, Windows 3.x), Serveur et Jeux ; dessin dans une image en mémoire recopiée par GpiDrawBits ; ARCHITEC /VUE:n</td>
 		</tr>

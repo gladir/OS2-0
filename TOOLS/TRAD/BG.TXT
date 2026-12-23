@@ -487,6 +487,10 @@ B0CF5B	Прозорец Zero PowerSheller
 218498	Amiga на цял екран
 4C3B6C	Прозорец Atari ST
 86A3D4	Прозорец Amiga
+F496B4	Прозорец OS-9 Level I
+1FC249	OS-9 Level I на цял екран
+BD514E	Прозорец OS-9 Level II
+BB908C	OS-9 Level II на цял екран
 38EA10	Емулатор на PC
 6F0855	Телевизор
 259069	SourceForge клиент

@@ -487,6 +487,10 @@ B0CF5B	Zero PowerSheller-ablak
 218498	Amiga teljes képernyőn
 4C3B6C	Atari ST-ablak
 86A3D4	Amiga-ablak
+F496B4	OS-9 Level I-ablak
+1FC249	OS-9 Level I teljes képernyőn
+BD514E	OS-9 Level II-ablak
+BB908C	OS-9 Level II teljes képernyőn
 38EA10	PC-emulátor
 6F0855	Televízió
 259069	SourceForge-ügyfél

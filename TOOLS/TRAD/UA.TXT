@@ -487,6 +487,10 @@ B0CF5B	Вікно Zero PowerSheller
 218498	Amiga на весь екран
 4C3B6C	Вікно Atari ST
 86A3D4	Вікно Amiga
+F496B4	Вікно OS-9 Level I
+1FC249	OS-9 Level I на весь екран
+BD514E	Вікно OS-9 Level II
+BB908C	OS-9 Level II на весь екран
 38EA10	Емулятор ПК
 6F0855	Телевізор
 259069	Клієнт SourceForge

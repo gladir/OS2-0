@@ -487,6 +487,10 @@ B0CF5B	Zero PowerSheller ಕಿಟಕಿ
 218498	ಪೂರ್ಣ ಪರದೆ Amiga
 4C3B6C	Atari ST ಕಿಟಕಿ
 86A3D4	Amiga ಕಿಟಕಿ
+F496B4	OS-9 Level I ಕಿಟಕಿ
+1FC249	ಪೂರ್ಣ ಪರದೆ OS-9 Level I
+BD514E	OS-9 Level II ಕಿಟಕಿ
+BB908C	ಪೂರ್ಣ ಪರದೆ OS-9 Level II
 38EA10	ಪಿಸಿ ಎಮ್ಯುಲೇಟರ್
 6F0855	ದೂರದರ್ಶನ
 259069	SourceForge ಕ್ಲೈಂಟ್

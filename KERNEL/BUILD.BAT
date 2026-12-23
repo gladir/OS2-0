@@ -793,6 +793,15 @@ ECHO == Amiga (OS2PC : APPS\AMIGA.PAS)
 IF NOT EXIST ..\BUILD\CD\AMIGA.EXE GOTO ERREUR
 IF NOT EXIST ..\BUILD\CD\AMIGA\NUL MD ..\BUILD\CD\AMIGA
 COPY ..\IMAGE\AMIGA\*.* ..\BUILD\CD\AMIGA > NUL
+REM OS-9 Level I (dossier Systeme OS2-Zero : OS-9 Level I en fenetre et
+REM plein ecran) : APPS\OS9.PAS, terminal OS-9 du Color Computer d'apres
+REM DEVENV.PAS (DEV-COOLS) ; 68B09E, noyau OS-9, shell et disques RBF recrits
+REM en Pascal ; le disque /D0 (C:\OS9\D0.OS9) est cree au premier lancement
+REM Le meme OS9.EXE donne OS-9 Level II en fenetre et plein ecran (option
+REM /L2 : CoCo 3, control -e et gshell d'office, Multi-Vue recrit en Pascal)
+ECHO == OS-9 Level I (OS2PC : APPS\OS9.PAS)
+..\BUILD\OS2PC -Q ..\APPS\OS9.PAS ..\BUILD\CD\OS9.EXE
+IF NOT EXIST ..\BUILD\CD\OS9.EXE GOTO ERREUR
 REM Carnet d'adresses (dossier Productivite) : portage de WAB.PAS du depot
 REM Pasdows95 pour Presentation Manager (contacts dans CARNET.WAB)
 ECHO == Carnet d'adresses (OS2PC : APPS\CARNET.PAS, d'apres WAB.PAS du depot Pasdows95)
