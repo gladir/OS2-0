@@ -6543,6 +6543,22 @@ Seules les routines que le programme appelle sans les declarer
 lui-meme sont ajoutees. Random(N) va maintenant au-dela de 32767
 (Random(100000)) ; pour N jusqu'a 32768, la suite reste la meme.
 
+OS2PC : methodes d'objet (nouveau)
+----------------------------------
+Les types Object ont maintenant leurs methodes dans le code 32 bits
+(OS/2-0, Win32, LX) : Procedure T.M et Function T.M declarees hors du
+type (parametre cache Self, champs et methodes accessibles sans
+prefixe), Constructor et Destructor, heritage T2 = Object(T1),
+Inherited M, methodes virtuelles (VMT comme Turbo Pascal, installee
+par le constructeur), New(P, Init) et Dispose(P, Done). L'appel sur une
+variable ordinaire est lie a la compilation ; par P^, par un parametre
+Var ou par Self, il passe par la VMT. En mode OBJFPC, les classes
+(TNom = Class(TParent), TNom.Create, Free, Destroy, TObject fourni,
+Override) et les proprietes simples (Read et Write d'un champ) sont
+prises en charge ; Private, Public et Protected sont acceptes. Ce qui
+n'est pas pris en charge (methodes de classe, Is, As, proprietes par
+methode, Overload) est refuse avec un message clair.
+
 Cadre de Bloc (CADBLOC.EXE ; source APPS\CADBLOC.PAS)
 -----------------------------------------------------
 
