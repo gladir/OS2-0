@@ -1396,10 +1396,10 @@ Var V : LongInt;
 Begin
   Case RKind Of
     1 : WrB(A, DXIdxOf(C));
-    2 : WrW(A, ((C Shr 8) And $F800) Or ((C Shr 5) And $7E0) Or)
-                     ((C Shr 3) And $1F);
-    3 : WrW(A, ((C Shr 9) And $7C00) Or ((C Shr 6) And $3E0) Or)
-                     ((C Shr 3) And $1F);
+    2 : WrW(A, ((C Shr 8) And $F800) Or ((C Shr 5) And $7E0) Or
+                     ((C Shr 3) And $1F));
+    3 : WrW(A, ((C Shr 9) And $7C00) Or ((C Shr 6) And $3E0) Or
+                     ((C Shr 3) And $1F));
     4 :
     Begin
       WrW(A, C); WrB(A + 2, C Shr 16);

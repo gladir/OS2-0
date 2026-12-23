@@ -26718,6 +26718,19 @@ Var
   Up : TString; SI, K : LongInt;
 Begin
   Up := '';
+  { operande manquant (X := A And ; ou (A * ) + 1) : erreur, et non un
+    code faux sans message }
+  If Not EPAtEnd Then
+  Begin
+    If TokenPool^[EP]^.Kind = TK_PUNCT Then Up := TokenPool^[EP]^.Val
+    Else If TokenPool^[EP]^.Kind = TK_KEYWORD Then Up := StrUpperCase(TokenPool^[EP]^.Val);
+    If (Up = ';') Or (Up = ')') Or (Up = ']') Or (Up = ',') Or (Up = 'THEN') Or
+       (Up = 'DO') Or (Up = 'ELSE') Or (Up = 'END') Or (Up = 'OF') Or (Up = 'TO') Or
+       (Up = 'DOWNTO') Or (Up = 'UNTIL') Then
+      FatalError('ligne ' + IntToStr_(TokenPool^[EP]^.Line) + ' : expression attendue avant ''' +
+        TokenPool^[EP]^.Val + '''');
+    Up := '';
+  End;
   If (Not EPAtEnd) And ((TokenPool^[EP]^.Kind = TK_IDENT) Or (TokenPool^[EP]^.Kind = TK_KEYWORD)) Then
     Up := StrUpperCase(TokenPool^[EP]^.Val);
   ParsePrimaryInner(PI);

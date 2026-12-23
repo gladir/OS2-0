@@ -317,6 +317,8 @@ Les routines SysUtils, <code>StringOfChar</code>, <code>FileExists('C:\CMD.EXE')
 
 <img width="720" height="400" alt="OS2-Zero : IntToStr, IntToHex, Trim, UpperCase, FloatToStr, ExtractFileName, FileExists et Random(100000) compiles par OS2PC" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS2PC_SYSUTILS.png" />
 
+<b>Corrigé (opérande manquant).</b> OS2PC acceptait sans message une expression à laquelle il manque un opérande, comme <code>X := A And ;</code> ou <code>(A * ) + 1</code>, et produisait un code faux. Il s'arrête maintenant avec « ligne N : expression attendue avant ';' ». Deux défauts de ce genre se cachaient dans le dépôt : <code>Gen := GenCtr And ;</code> dans GAMEPAD.DLL (corrigé avec l'application Bluetooth) et deux couleurs de <code>RtPut</code> dans OPENGL.DLL (voir [Matériel et multimédia](Matériel-et-multimédia)). Les 390 programmes du dépôt ont été recompilés avec l'ancien et le nouveau compilateur : seul OPENGL changeait, et il est corrigé.
+
 Pas encore fait : les AnsiString de plus de 255 caractères dans une expression faite seulement de constantes. Les méthodes d'objet déclarées hors du type (<code>Procedure TPoint.Init</code>), l'héritage et les méthodes virtuelles sont maintenant pris en charge dans le code 32 bits : voir [OS2PC : méthodes d'objet](#os2pc--méthodes-dobjet-nouveau).
 
 ## OS2PC : méthodes d'objet (nouveau)
