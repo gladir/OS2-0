@@ -40,6 +40,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Rust Developer (APPS/RUSTDEV.PAS)](#rust-developer-appsrustdevpas)
 - [Vitrine Studio (APPS/DEVENV.PAS)](#vitrine-studio-appsdevenvpas)
 - [Vitrine Studio Code (APPS/CODE.PAS)](#vitrine-studio-code-appscodepas)
+- [Vitrine Studio Code : menu Chat et clavardage avec ZeroCode (nouveau)](#vitrine-studio-code--menu-chat-et-clavardage-avec-zerocode-nouveau)
 - [Logo (APPS/LOGO.PAS)](#logo-appslogopas)
 - [ZeroCode (APPS/ZEROCODE.PAS)](#zerocode-appszerocodepas)
 
@@ -1466,7 +1467,7 @@ Le dossier <b>Developer Kit</b> contient aussi <b>Vitrine Studio Code</b> (CODE.
 <li><b>Paramètres</b> utilisateur et de l'espace de travail (JSON avec commentaires), boîte Paramètres en six catégories ; espaces de travail <code>.code-workspace</code> ; comparaison (<code>code -d</code>) et fusion à trois voies (<code>code -m</code>).</li>
 </ul>
 
-Ligne de commande (comme <code>code</code>) : <code>CODE .</code>, <code>CODE dossier</code>, <code>CODE fichier</code>, <code>-g fichier:ligne:col</code>, <code>-d a b</code>, <code>-m a b base résultat</code>, <code>-a</code>, <code>-n</code>, <code>-r</code>, <code>-w</code>, <code>--locale fr|en</code>, <code>-h</code>, <code>-v</code>, <code>-s</code>, <code>--list-extensions</code>, <code>-</code> (lit l'entrée standard : <code>DIR | CODE -</code>), et les options OS/2 <code>/? /H /V /W /N /R /D /M /G /A /S</code> ; <code>CODE /TEST</code> fait 199 essais internes (sortie sur COM1). Lancé depuis une fenêtre de commandes, CODE se détache et rend l'invite tout de suite (sauf <code>-w</code>) ; une fenêtre déjà ouverte reçoit les fichiers donnés avec <code>-r</code> ou <code>-a</code>. Le projet d'exemple <code>C:\VSCODE</code> contient BONJOUR en Pascal, C#, C++, JavaScript et Python, LISEZMOI.MD et les fichiers TASKS.JSN, LAUNCH.JSN et SETTINGS.JSN (noms 8.3 sur le CD).
+Ligne de commande (comme <code>code</code>) : <code>CODE .</code>, <code>CODE dossier</code>, <code>CODE fichier</code>, <code>-g fichier:ligne:col</code>, <code>-d a b</code>, <code>-m a b base résultat</code>, <code>-a</code>, <code>-n</code>, <code>-r</code>, <code>-w</code>, <code>--locale fr|en</code>, <code>-h</code>, <code>-v</code>, <code>-s</code>, <code>--list-extensions</code>, <code>-</code> (lit l'entrée standard : <code>DIR | CODE -</code>), et les options OS/2 <code>/? /H /V /W /N /R /D /M /G /A /S</code> ; <code>CODE /TEST</code> fait 222 essais internes (sortie sur COM1). Lancé depuis une fenêtre de commandes, CODE se détache et rend l'invite tout de suite (sauf <code>-w</code>) ; une fenêtre déjà ouverte reçoit les fichiers donnés avec <code>-r</code> ou <code>-a</code>. Le projet d'exemple <code>C:\VSCODE</code> contient BONJOUR en Pascal, C#, C++, JavaScript et Python, LISEZMOI.MD et les fichiers TASKS.JSN, LAUNCH.JSN et SETTINGS.JSN (noms 8.3 sur le CD).
 
 Essais dans QEMU : <code>CODE /TEST</code> réussit ses 199 essais ; <code>cd \VSCODE</code> puis <code>code .</code> ; Ctrl+F5 sur BONJOUR.PAS, .CS et .CPP (compilés et exécutés), .PY et .JS (dans le terminal) ; tâche de compilation et F5 avec preLaunchTask ; erreur volontaire dans PROBLÈMES ; dépôt Git initialisé, validé, comparé et branché depuis la vue Contrôle de code source ; recherche dans les fichiers, palette, Paramètres. Limites : pas de débogueur (F5 compile et lance) ; les extensions sont une liste fixe ; le terminal intégré émule 80 colonnes ; les messages d'erreur de Git (stderr) ne sont pas captés ; Ctrl+`, Ctrl+, et Ctrl+/ n'arrivent pas jusqu'au programme (on passe par le menu Terminal, par Fichier → Préférences → Paramètres, et Ctrl+K Ctrl+C commente).
 
@@ -1501,6 +1502,43 @@ Essais dans QEMU : <code>CODE /TEST</code> réussit ses 199 essais ; <code>cd \V
 Essais dans QEMU : vue Extensions, Bas jusqu'à « BASIC / Rexx / CMD » (la liste défile), Entrée, Fin (« Thème OS/2 Warp »), Page préc., Début, Page suiv. ; clic sur « JavaScript / TypeScript » puis deux fois Bas (« Markdown ») ; vue Exécuter et déboguer, Bas, Fin, Haut, Entrée sur « Compiler BONJOUR.PAS » (la tâche s'exécute dans le TERMINAL) ; résultats de Rechercher avec Bas, Fin, Page préc., Début ; dans l'éditeur de BONJOUR.JS, les flèches déplacent le curseur (Ln 4, Col 14 → Ln 8, Col 3). <code>CODE /TEST</code> réussit toujours ses 199 essais.
 
 <img width="640" height="480" alt="Vitrine Studio Code : liste des extensions parcourue au clavier" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_EXTENSIONS_FLECHES.png" />
+
+## Vitrine Studio Code : menu Chat et clavardage avec ZeroCode (nouveau)
+
+<b>Nouveau.</b> Vitrine Studio Code a un menu <b>~Chat</b> (entre Terminal et Aide) qui ouvre, à droite des éditeurs, un <b>panneau de clavardage</b> à la manière du panneau de conversation de Visual Studio Code. Le panneau a trois onglets : <b>ZeroCode</b> (le fournisseur et le modèle réglés dans ZeroCode : serveur compatible OpenAI, modèle local, Anthropic...) puis deux <b>services externes</b>, <b>OpenAI</b> et <b>Anthropic</b> par défaut, que ZeroCode appelle directement (<code>/FOURNISSEUR:openai</code>, <code>/FOURNISSEUR:anthropic</code>) avec la clé d'API enregistrée dans ZeroCode ou celle d'une variable d'environnement (<code>OPENAI_API_KEY</code>, <code>ANTHROPIC_API_KEY</code>, <code>GEMINI_API_KEY</code>). Chaque onglet a sa propre conversation, sa zone de saisie, son modèle et son bouton Envoyer ; le nom, le fournisseur, le modèle et l'adresse de chaque onglet se changent dans Chat → Paramètres du clavardage.
+
+<ul>
+<li><b>Menu Chat</b> : Ouvrir le panneau de clavardage (bascule, <b>Ctrl+Alt+I</b>, ou clic sur le champ <code>ZeroCode</code> de la barre d'état), Nouvelle conversation (<b>Ctrl+L</b>), Historique des conversations..., Onglet 1, 2 et 3, Joindre le fichier courant (coché), Choisir le service et le modèle..., Choisir le mode..., Arrêter la réponse (Échap), Paramètres du clavardage..., Clés d'API (ZeroCode)... (ouvre ZeroCode), Agrandir le panneau, Fermer le panneau. Les mêmes commandes sont dans la palette (« Chat : ... »).</li>
+<li><b>Panneau</b> : onglets à la manière des carnets d'OS/2, ligne de titre (titre de la conversation, boutons <b>+</b> nouvelle conversation, horloge pour l'historique, agrandir, fermer), messages qui défilent (clic dans la barre de défilement, Haut/Bas, Page préc./suiv., Ctrl+Début/Fin), zone de saisie de trois lignes où le texte se replie (Entrée envoie, Ctrl+V colle le presse-papiers), puce du fichier joint (cliquer sur × pour ne pas le joindre), liste du mode (Demander, Agent, Clavardage), liste du modèle et bouton <b>Envoyer</b> (qui devient <b>Arrêter</b> pendant la réponse). Le séparateur entre les éditeurs et le panneau se déplace à la souris ; la largeur, l'onglet et la dernière conversation de chaque onglet sont gardés dans CODE.INI.</li>
+<li><b>Réponses</b> : la demande de l'utilisateur dans une bulle grise, la réponse en Markdown simple (titres, listes à puces et numérotées, <code>code</code> en ligne en rouge foncé) ; les <b>blocs de code</b> sont dans un cadre à fond distinct, en police fixe, colorés comme dans l'éditeur, avec un bouton <b>Copier</b> qui les met dans le presse-papiers. Les appels d'outils de l'agent (lire, chercher, compiler...) et leur résultat s'affichent sur une ligne grise, les erreurs en rouge.</li>
+<li><b>Arrière-plan</b> : chaque demande lance <code>ZEROCODE.EXE</code> en ligne de commande, en asynchrone (<code>DosExecPgm</code>, sortie redirigée dans un fichier lu à la minuterie toutes les 150 ms), sans fenêtre : l'éditeur reste entièrement utilisable pendant la réponse, même avec un modèle local très lent. Un indicateur « ZeroCode réfléchit... » puis « ZeroCode écrit... » avec le temps écoulé, l'onglet marqué d'un astérisque et le champ <code>ZeroCode *</code> de la barre d'état montrent qu'une réponse est en cours ; <b>Arrêter</b> (ou Échap dans le panneau) tue le processus et affiche « Réponse interrompue. ». Les trois onglets peuvent travailler en même temps ; en quittant, les processus encore en cours sont arrêtés.</li>
+<li><b>Fichier joint</b> : quand Joindre le fichier courant est coché, le fichier de l'éditeur actif (400 lignes ou 24 000 octets au plus) est ajouté à la demande dans un bloc de code ; la demande est écrite en UTF-8 dans un fichier temporaire (<code>VSCZC1.TXT</code>...) passé par <code>/FICHIER:</code>. Le dossier ouvert est passé par <code>/DIR:</code> : l'agent y lit et y cherche les fichiers.</li>
+<li><b>Modes</b> : <b>Demander</b> (<code>/LECTURE</code> : l'agent lit et cherche, mais ne modifie rien et ne lance rien), <b>Agent</b> (<code>/OUI</code> : modifications et commandes permises) et <b>Clavardage</b> (<code>/LECTURE /OUTILS:NON</code> : simple conversation). Comme ZeroCode tourne sans fenêtre, il ne demande jamais d'autorisation.</li>
+<li><b>Suite et historique</b> : la conversation continue par <code>/SESSION:id</code> (les sessions sont celles de ZeroCode, dans <code>C:\ZEROCODE\SESSIONS</code>) ; l'horloge ou Chat → Historique liste les conversations (<code>ZEROCODE /LISTE /JSON</code>), avec une recherche, et en rouvre une (<code>/SESSION:id /REJOUER /JSON</code>). La liste du modèle interroge le service (<code>ZEROCODE /MODELES /JSON</code>) et propose « (par défaut) » et « Autre modèle... ».</li>
+<li><b>Sans clé ou sans réseau</b> : un onglet dont le service n'a pas de clé l'annonce en rouge avant tout envoi (« Aucune clé d'API pour OpenAI : réglez-la dans ZeroCode... ou dans la variable OPENAI_API_KEY ») ; si ZeroCode échoue (clé refusée, serveur injoignable, délai dépassé), son message d'erreur s'affiche dans la conversation avec le rappel de l'endroit où régler la clé ; si ZEROCODE.EXE manque, le panneau le dit. Aucune clé n'est lue ni affichée par Vitrine Studio Code : il regarde seulement si <code>ZEROCODE.INI</code> en contient une.</li>
+</ul>
+
+Les réglages se trouvent aussi dans les paramètres utilisateur (CODEUSER.JSN) : <code>zerocode.chat1.name</code> à <code>zerocode.chat3.name</code>, <code>.provider</code>, <code>.model</code>, <code>.url</code>, <code>zerocode.mode</code> (<code>ask</code>, <code>agent</code> ou <code>chat</code>) et <code>zerocode.attachActiveFile</code>. ZeroCode reste facultatif : sans ZEROCODE.EXE, Vitrine Studio Code fonctionne comme avant.
+
+Essais dans QEMU (CD en direct, ZeroCode réglé sur un <b>serveur d'essai compatible OpenAI</b> sur la machine hôte, qui répond en flux) : <code>CODE /TEST</code> réussit ses <b>222</b> essais (dont de nouveaux pour le clavardage : événements JSON, UTF-8, échappements, appels d'outils, listes de sessions et de modèles, mise en page des messages et des blocs de code) et <code>ZEROCODE /TEST</code> ses 21 essais ; la barre de menus tient en 640 × 480 avec Chat ; Ctrl+Alt+I ouvre le panneau ; demande avec BONJOUR.PAS joint, réponse affichée au fil de l'eau pendant que l'éditeur reste utilisable, titres, listes, code Pascal coloré, Copier puis Ctrl+V dans l'éditeur ; suite de la conversation (le serveur reçoit les messages précédents) ; défilement ; une réponse lente arrêtée par Échap (« Réponse interrompue. ») ; onglets OpenAI et Anthropic sans clé (message en rouge, puis l'erreur de ZeroCode après l'envoi) ; onglet OpenAI dirigé vers le serveur d'essai par son adresse (Paramètres du clavardage) ; historique et réouverture d'une conversation ; choix du service et du modèle (liste rendue par le serveur) ; agrandir, fermer et rouvrir le panneau ; séparateur déplacé à la souris. Pas essayé : les vrais services OpenAI et Anthropic (aucune clé dans la machine d'essai) et le mode Agent avec des modifications de fichiers.
+
+<img width="640" height="480" alt="Vitrine Studio Code : panneau de clavardage, onglet ZeroCode" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_CHAT.png" />
+<img width="640" height="480" alt="Vitrine Studio Code : réponse en cours, Arrêter" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_CHAT2.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_CHAT3.png" width="400" alt="Onglet OpenAI : bloc de code Pascal avec Copier"><br><i>Onglet OpenAI : bloc de code avec Copier</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_CHAT4.png" width="400" alt="Onglet Anthropic sans clé d'API"><br><i>Onglet Anthropic sans clé d'API</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_CHAT6.png" width="400" alt="Le menu Chat"><br><i>Le menu Chat</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_CHAT5.png" width="400" alt="Paramètres du clavardage"><br><i>Paramètres du clavardage</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_CHAT7.png" width="400" alt="Historique des conversations"><br><i>Historique des conversations</i></td>
+		<td></td>
+	</tr>
+</table>
 
 ## Logo (APPS/LOGO.PAS)
 
@@ -1585,7 +1623,8 @@ La boîte <b>Modèle → Fournisseur et modèle</b> (Ctrl+L) choisit le fourniss
 	<tr><td><code>/SORTIE:f</code>, <code>/UTF8</code>, <code>/JSON</code>, <code>/SILENCE</code></td><td>réponse dans un fichier, texte en UTF-8, événements en lignes JSON, texte de la réponse seulement</td></tr>
 	<tr><td><code>/STDIO</code></td><td>protocole JSON sur l'entrée et la sortie standard</td></tr>
 	<tr><td><code>/SERVEUR[:nom]</code></td><td>protocole JSON sur le tube nommé <code>\PIPE\ZEROCODE</code> (ou <code>\PIPE\nom</code>)</td></tr>
-	<tr><td><code>/LISTE</code>, <code>/MODELES</code></td><td>sessions enregistrées ; modèles du fournisseur</td></tr>
+	<tr><td><code>/LISTE</code>, <code>/MODELES</code></td><td>sessions enregistrées ; modèles du fournisseur (avec <code>/JSON</code> : un événement <code>sessions</code> ou <code>models</code>)</td></tr>
+	<tr><td><code>/SESSION:id /REJOUER</code></td><td>relit une session en événements JSON (historique du clavardage de Vitrine Studio Code)</td></tr>
 	<tr><td><code>/TEST</code></td><td>21 essais internes sans réseau (JSON, UTF-8, les huit outils, compilation par OS2PC, flux et demandes des trois API)</td></tr>
 	<tr><td><code>/TRACE</code>, <code>/VERSION</code>, <code>/?</code></td><td>déroulement (connexion, étapes) ; version ; aide</td></tr>
 </table>
@@ -1602,6 +1641,17 @@ ZeroCode n'est un prérequis pour aucun autre programme : un programme qui veut 
 </ul>
 
 Le menu Aide → Protocole d'intégration et le fichier <code>C:\ZEROCODE\REQUETE.JSL</code> (exemple : <code>ZEROCODE C:\ZEROCODE /STDIO &lt; C:\ZEROCODE\REQUETE.JSL</code>) le décrivent aussi. Vitrine Studio Code n'est pas modifié par ce changement : il pourra s'en servir de cette façon.
+
+<b>Nouveau (menu Chat de Vitrine Studio Code).</b> Vitrine Studio Code se sert maintenant de ZeroCode pour son panneau de clavardage, en ligne de commande et en arrière-plan (voir [Vitrine Studio Code : menu Chat](#vitrine-studio-code--menu-chat-et-clavardage-avec-zerocode-nouveau)). Pour cela, ZeroCode reçoit de nouveaux paramètres :
+
+<table>
+	<tr><th>Option</th><th>Effet</th></tr>
+	<tr><td><code>/LISTE /JSON</code></td><td>les sessions en un seul événement <code>{"type":"sessions","items":[{"id","title","updated"}...]}</code> (la plus récente d'abord)</td></tr>
+	<tr><td><code>/MODELES /JSON</code></td><td>les modèles du fournisseur en un événement <code>{"type":"models","provider":...,"items":[...]}</code>, ou un événement <code>error</code> (code de retour 1)</td></tr>
+	<tr><td><code>/SESSION:id /REJOUER</code></td><td>relit une session enregistrée : avec <code>/JSON</code>, <code>ready</code> puis les messages en événements <code>user</code>, <code>text</code>, <code>tool_call</code>, <code>tool_result</code>, puis <code>session</code> (alias <code>/REPLAY</code>)</td></tr>
+</table>
+
+Chaque demande du panneau est lancée ainsi : <code>ZEROCODE /FICHIER:demande /JSON [/FOURNISSEUR:f] [/MODELE:m] [/URL:u] /LECTURE|/OUI|/LECTURE /OUTILS:NON [/SESSION:id] /DIR:dossier</code>, sortie standard redirigée dans un fichier que Vitrine Studio Code lit au fur et à mesure. <code>ZEROCODE /?</code> rappelle les nouvelles options ; <code>ZEROCODE /TEST</code> réussit toujours ses 21 essais.
 
 ### Fichiers
 

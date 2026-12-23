@@ -6905,7 +6905,7 @@ commandes (Ctrl+Maj+P), ouverture rapide (Ctrl+P), terminal integre
 (CMD.EXE), panneau Problemes. Ctrl+F5 compile et execute avec les outils
 d'OS2-Zero selon l'extension (OS2PC, CSC, CPPC, ADAC, MODULA2C, OBERONC,
 F77C, COBOLC, PYTHON3, NODE, QBASIC, PMREXX, CMD). Projet d'exemple
-C:\VSCODE. CODE /TEST : 199 essais sur COM1. Pas de debogueur.
+C:\VSCODE. CODE /TEST : 222 essais sur COM1. Pas de debogueur.
 
 Logo (LOGO.EXE, dossier Developer Kit)
 --------------------------------------
@@ -6942,7 +6942,7 @@ de Hugging Face) ; le modele local est tres lent dans une machine
 virtuelle. Le travail se fait dans un fil separe : le bureau reste libre.
 Ligne de commande : ZEROCODE [dossier] /P:"demande" (reponse sur la
 sortie), /FOURNISSEUR: /MODELE: /CLE: /URL: /GGUF: /OUI /LECTURE /JSON
-/SESSION: /CONTINUER /LISTE /MODELES /TEST /?. Integration a un autre
+/SESSION: /CONTINUER /LISTE /MODELES /REJOUER /TEST /?. Integration a un autre
 programme (par exemple Vitrine Studio Code) : protocole JSON en lignes
 sur l'entree et la sortie standard (/STDIO) ou sur le tube nomme
 \PIPE\ZEROCODE (/SERVEUR). Exemples dans C:\ZEROCODE.
@@ -6989,6 +6989,31 @@ vue Executer et deboguer a maintenant une ligne choisie (launch.json puis
 tasks.json) que les memes touches deplacent, et Entree la lance.
 L'Explorateur savait deja le faire. Dans l'editeur, les fleches
 deplacent toujours le curseur.
+
+Vitrine Studio Code : menu Chat et clavardage avec ZeroCode (nouveau)
+---------------------------------------------------------------------
+Le menu Chat de Vitrine Studio Code (CODE.EXE) ouvre a droite des
+editeurs un panneau de clavardage (Ctrl+Alt+I, ou clic sur le champ
+ZeroCode de la barre d'etat) a trois onglets : ZeroCode (le fournisseur
+et le modele regles dans ZeroCode), puis deux services externes, OpenAI
+et Anthropic, que ZeroCode appelle directement avec la cle d'API
+enregistree dans ZeroCode ou celle des variables OPENAI_API_KEY et
+ANTHROPIC_API_KEY. Chaque onglet a sa conversation, sa saisie (Entree
+envoie), son modele et son bouton Envoyer. Le fichier de l'editeur actif
+est joint a la demande (Chat -> Joindre le fichier courant). La reponse
+s'affiche au fil de l'eau : titres, listes, blocs de code colores en
+police fixe avec un bouton Copier, appels d'outils de l'agent. Chaque
+demande lance ZEROCODE.EXE en arriere-plan en ligne de commande
+(/FICHIER: /JSON, sortie lue dans un fichier) : l'editeur reste libre ;
+"ZeroCode reflechit..." indique le travail et Arreter (ou Echap) tue le
+processus. Modes Demander (/LECTURE), Agent (/OUI) et Clavardage (sans
+outils). Historique des conversations (sessions de ZeroCode), choix du
+service et du modele, Parametres du clavardage (nom, fournisseur, modele
+et adresse de chaque onglet), Agrandir et Fermer le panneau ; separateur
+deplacable a la souris. Sans cle d'API, l'onglet le dit en rouge.
+Nouveaux parametres de ZeroCode : /LISTE /JSON (evenement "sessions"),
+/MODELES /JSON (evenement "models") et /SESSION:id /REJOUER (relit une
+conversation en evenements JSON). CODE /TEST : 222 essais sur COM1.
 
 Pascal Developer : menus Executer et Compiler, accents (nouveau, corrige)
 ------------------------------------------------------------------------

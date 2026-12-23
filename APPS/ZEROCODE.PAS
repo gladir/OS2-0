@@ -68,11 +68,20 @@
   Ligne de commande (ZEROCODE /? pour tout) : /FOURNISSEUR: /MODELE:
   /CLE: /URL: /DIR: /SESSION: /CONTINUER /NOUVELLE /P: /FICHIER:
   /SORTIE: /JSON /UTF8 /SILENCE /OUI /LECTURE /MAXTOK: /ETAPES: /TEMP:
-  /DELAI: /GGUF: /CONTEXTE: /LISTE /MODELES /TEST /VERSION, /STDIO et
-  /SERVEUR[:nom] : protocole JSON (une ligne par message) sur l'entree et
-  la sortie standard ou le tube nomme \PIPE\ZEROCODE, pour que Vitrine
-  Studio Code ou un autre programme s'en serve dans son propre chat.
-  ZeroCode reste facultatif : aucun programme n'en depend.
+  /DELAI: /GGUF: /CONTEXTE: /LISTE /MODELES /REJOUER /TEST /VERSION,
+  /STDIO et /SERVEUR[:nom] : protocole JSON (une ligne par message) sur
+  l'entree et la sortie standard ou le tube nomme \PIPE\ZEROCODE, pour
+  que Vitrine Studio Code ou un autre programme s'en serve dans son
+  propre chat. ZeroCode reste facultatif : aucun programme n'en depend.
+
+  Le menu Chat de Vitrine Studio Code (APPS/CODE.PAS) lance ZeroCode en
+  arriere-plan pour chaque demande : /FICHIER:demande /JSON, avec
+  /FOURNISSEUR: /MODELE: /URL: selon l'onglet, /LECTURE (ou /OUI, ou
+  /OUTILS:NON) pour ne jamais attendre d'autorisation, /SESSION:id pour
+  la suite de la conversation et /DIR: pour le dossier ouvert. Avec /JSON,
+  /LISTE rend un evenement "sessions" (historique) et /MODELES un
+  evenement "models" ; /SESSION:id /REJOUER relit une conversation en
+  evenements "user", "text", "tool_call" et "tool_result".
 
   Organisation du source : utilitaires, moteur GGUF, JSON, client HTTP et
   conversions (repris d'AGENTIA.PAS, chaines construites par tampon) ;
@@ -13154,7 +13163,7 @@ End;
 
 Const
  CM_PM=0; CM_PROMPT=1; CM_STDIO=2; CM_PIPE=3; CM_LIST=4; CM_MODELS=5;
- CM_TEST=6; CM_INFO=7; CM_HELP=8;
+ CM_TEST=6; CM_INFO=7; CM_HELP=8; CM_REPLAY=9;
 
 Var
  CliMode:LongInt;
@@ -13277,6 +13286,7 @@ Begin
    Else If(N='CONTEXTE')or(N='CTX')Then CfgCtx:=StrToIntDef(V,CfgCtx)
    Else If(N='LISTE')or(N='SESSIONS')Then CliMode:=CM_LIST
    Else If(N='MODELES')or(N='MODELS')Then CliMode:=CM_MODELS
+   Else If(N='REJOUER')or(N='REPLAY')Then CliMode:=CM_REPLAY
    Else If N='TEST' Then CliMode:=CM_TEST
    Else If(N='SILENCE')or(N='QUIET')or(N='Q')Then CliQuiet:=True
    Else If N='ENFANT' Then CliChild:=True
@@ -13336,6 +13346,9 @@ Begin
  Say('  /SERVEUR[:nom]     protocole JSON sur le tube nomm'+#130+' \PIPE\ZEROCODE');
  Say('Divers :');
  Say('  /LISTE             sessions ; /MODELES : mod'+#138+'les du fournisseur');
+ Say('                     (avec /JSON : '+#130+'v'+#130+'nements sessions et models)');
+ Say('  /REJOUER           avec /SESSION:id, messages de la session en lignes JSON');
+ Say('                     (Vitrine Studio Code : historique du clavardage)');
  Say('  /TEST              essais internes (outils, JSON, formats des API) sans r'+#130+'seau');
  Say('  /TRACE             d'+#130+'roulement (connexion, '+#130+'tapes) sur la sortie');
  Say('  /VERSION /?');
@@ -13383,6 +13396,45 @@ Begin
   JStr(IStr(Ord(KeyFor(CfgProv)<>'')))+'}';
 End;
 
+{ evenement "sessions" (liste des sessions, la plus recente d'abord) }
+Function SessionsJson:AnsiString;
+Var
+ B:TSB;
+ I:LongInt;
+Begin
+ SesList;
+ SBInit(B);
+ SBAdd(B,'{"type":"sessions","items":[');
+ For I:=0 to SesN-1 do Begin
+  If I>0 Then SBCh(B,',');
+  SBAdd(B,'{"id":'+JStr(SesId[I])+',"title":'+JStr(U8(SesTit[I]))+',"updated":'+
+   JStr(SesDate[I])+'}');
+ End;
+ SBAdd(B,']}');
+ SessionsJson:=SBStr(B);
+End;
+
+{ evenement "models" (modeles du fournisseur) ou "error" }
+Function ModelsJson:AnsiString;
+Var
+ B:TSB;
+ I:LongInt;
+ S:AnsiString;
+Begin
+ If ListModels(CfgProv,S)Then Begin
+  SBInit(B);
+  SBAdd(B,'{"type":"models","provider":"'+PvKeyName[CfgProv]+'","items":[');
+  For I:=0 to ModN-1 do Begin
+   If I>0 Then SBCh(B,',');
+   SBAdd(B,JStr(ModNames[I]));
+  End;
+  SBAdd(B,']}');
+  ModelsJson:=SBStr(B);
+ End
+  Else ModelsJson:='{"type":"error","message":'+JStr(U8(S))+'}';
+ NetClose;
+End;
+
 { une demande de bout en bout }
 Function CliTurn(Const U:AnsiString):Boolean;
 Var
@@ -13410,8 +13462,7 @@ Function HandleReq(Const L:AnsiString):Boolean;
 Var
  O:PJ;
  T,S:AnsiString;
- I,P:LongInt;
- B:TSB;
+ P:LongInt;
 Begin
  HandleReq:=True;
  O:=JParse(TrimS(L));
@@ -13436,32 +13487,8 @@ Begin
   If SesLoad(SesPathOf(JS(O,'id')),JB(O,'replay'))Then EmitJson(SesJson)
    Else SesNew;
  End
- Else If T='sessions' Then Begin
-  SesList;
-  SBInit(B);
-  SBAdd(B,'{"type":"sessions","items":[');
-  For I:=0 to SesN-1 do Begin
-   If I>0 Then SBCh(B,',');
-   SBAdd(B,'{"id":'+JStr(SesId[I])+',"title":'+JStr(U8(SesTit[I]))+',"updated":'+
-    JStr(SesDate[I])+'}');
-  End;
-  SBAdd(B,']}');
-  EmitJson(SBStr(B));
- End
- Else If T='models' Then Begin
-  If ListModels(CfgProv,S)Then Begin
-   SBInit(B);
-   SBAdd(B,'{"type":"models","provider":"'+PvKeyName[CfgProv]+'","items":[');
-   For I:=0 to ModN-1 do Begin
-    If I>0 Then SBCh(B,',');
-    SBAdd(B,JStr(ModNames[I]));
-   End;
-   SBAdd(B,']}');
-   EmitJson(SBStr(B));
-  End
-   Else EmitJson('{"type":"error","message":'+JStr(U8(S))+'}');
-  NetClose;
- End
+ Else If T='sessions' Then EmitJson(SessionsJson)
+ Else If T='models' Then EmitJson(ModelsJson)
  Else If T='config' Then Begin
   If JS(O,'provider')<>'' Then Begin
    P:=ProvByName(JS(O,'provider'));
@@ -13784,15 +13811,34 @@ Begin
  Case CliMode of
   CM_HELP:CliHelp;
   CM_INFO:Say('ZeroCode '+ZcVersion+' (OS2-Zero) - protocole 1');
-  CM_LIST:Begin
-   SesList;
-   If SesN=0 Then Say('Aucune session dans '+SesDir);
-   For I:=0 to SesN-1 do Say(SesId[I]+'  '+SesDate[I]+'  '+SesTit[I]);
-  End;
-  CM_MODELS:Begin
-   If ListModels(CfgProv,S)Then
-    For I:=0 to ModN-1 do Say(ModNames[I])
-   Else Begin Say('Erreur : '+S);Halt(1);End;
+  CM_LIST:If CliJson Then EmitJson(SessionsJson)
+   Else Begin
+    SesList;
+    If SesN=0 Then Say('Aucune session dans '+SesDir);
+    For I:=0 to SesN-1 do Say(SesId[I]+'  '+SesDate[I]+'  '+SesTit[I]);
+   End;
+  CM_MODELS:If CliJson Then Begin
+    S:=ModelsJson;
+    EmitJson(S);
+    If not StartsWith(S,'{"type":"models"')Then Halt(1);
+   End
+   Else Begin
+    If ListModels(CfgProv,S)Then
+     For I:=0 to ModN-1 do Say(ModNames[I])
+    Else Begin Say('Erreur : '+S);Halt(1);End;
+   End;
+  CM_REPLAY:Begin
+   { messages d'une session, en lignes JSON, sans appeler le modele
+     (historique du clavardage de Vitrine Studio Code) }
+   OutMode:=OM_JSON;
+   If SesArg='' Then Begin
+    EmitJson('{"type":"error","message":"/REJOUER demande /SESSION:id"}');
+    Halt(2);
+   End;
+   If not SesLoad(SesPathOf(SesArg),False)Then Halt(1);
+   EmitReady;
+   SesReplay;
+   EmitJson(SesJson);
   End;
   CM_TEST:Begin
    CliTest;
