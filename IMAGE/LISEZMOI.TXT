@@ -6215,6 +6215,24 @@ L'objet "Reference des commandes" du dossier Systeme OS2-Zero ouvre
 maintenant directement le livre C:\CMDREF.INF, au lieu de lancer VIEW
 sans argument (qui n'affichait que sa syntaxe).
 
+Reference des commandes : Bash, Zero PowerSheller et OS-9
+---------------------------------------------------------
+
+La Reference des commandes (VIEW CMDREF, C:\CMDREF.INF) a trois
+nouvelles parties, avec une page par commande (syntaxe, parametres et
+options reconnus, description, exemples, Voir aussi), relevees dans le
+code source des interpreteurs :
+- Commandes de Bash : les 60 commandes internes de BASH.EXE et les 172
+  commandes Linux integrees, en neuf lots (texte, fichiers, troff,
+  developpement...) ; leurs options viennent de leur --help.
+- Commandes de Zero PowerSheller : les 136 applets de ZPSHELL.EXE en
+  sept groupes, les parametres communs et la table des 107 alias.
+- Commandes d'OS-9 : les 51 commandes du shell d'OS9.EXE (commandes du
+  shell, utilitaires, mount/help/cls/bye, gshell et control de Level II,
+  programmes d'exemple du 6809).
+VIEW CMDREF mapfile (ou tail, Get-ChildItem...) ouvre directement la page
+d'une commande. Le livre compte 598 sujets et 772 entrees d'index.
+
 Zero PowerSheller (ZPSHELL.EXE)
 -------------------------------
 

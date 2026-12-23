@@ -833,6 +833,8 @@ Options : `ZPSHELL [-NoLogo] [-NoProfile] [-NoExit] [-Command texte] [-File scri
 <li>Non essayés sur OS2-Zero : Test-Connection (ping ICMP), Resolve-DnsName vers un vrai serveur DNS, et le presse-papiers.</li>
 </ul>
 
+<b>Nouveau (Référence des commandes).</b> La partie « Commandes de Zero PowerSheller » de la Référence des commandes (<code>VIEW CMDREF</code>, ou <code>VIEW CMDREF Get-ChildItem</code> pour une applet) décrit les 136 applets, une page chacune (syntaxe de <code>Get-Help</code>, alias, paramètres, exemples), avec les paramètres communs et la table des 107 alias ; voir <a href="Commandes#commandes-prompt-qbasic-setver-share-subst-threads-timeslice-trace-tracebuf-tracefmt-trapdump-undelete-unpack-view-vmdisk-et-xdfcopy">VIEW</a>.
+
 ## Atari ST (APPS/ATARIST.PAS)
 
 <img width="640" height="480" alt="OS2-Zero : bureau GEM de l'Atari ST en basse résolution (disquettes A et B, disque C, corbeille)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_BUREAU.png" />
@@ -1091,6 +1093,8 @@ Essayé dans OS2-Zero (QEMU) : les deux objets du dossier ; en fenêtre, <code>d
 Limites connues : c'est OS-9 Level I, en texte seulement (pas de modes graphiques du VDG ni de son) ; le matériel du CoCo n'est pas émulé (lecteur de disquettes, port série, cartouche) : un programme qui l'adresse directement ne le trouve pas (un outil qui cherche une carte d'extension du CoCo répond qu'elle est absente). Les pilotes et descripteurs (OS9p1, IOMan, RBF, SCF, CC3Disk, Term...) apparaissent dans <code>mdir</code> mais sont réécrits en Pascal : on ne peut pas charger un autre pilote de périphérique. Pas de pagination de l'écran (option <code>pau</code> de <code>tmode</code>). Le premier lancement crée <code>C:\OS9\D0.OS9</code> ; pour revenir au disque d'origine, effacer ce fichier.
 
 <b>Corrigé.</b> Les couleurs de Level I étaient inversées (texte vert sur fond noir). Comme sur l'écran du VDG du CoCo, OS-9 Level I affiche maintenant des **caractères noirs sur fond vert**, en fenêtre (32 et 80 colonnes ; le curseur est un pavé noir où le caractère apparaît en vert) et en plein écran (attribut noir sur vert clair, curseur plein) ; Affichage → Texte blanc sur noir (ou <code>/BLANC</code>) reste offert. L'écran de 80 colonnes de Level II (GIME du CoCo 3) garde son texte vert ou blanc sur noir. Le programme d'exemple <b>bonjour</b> affiche maintenant « Bonjour ! OS-9 tourne en Pascal / sur le 68B09E emule. » (il sert aussi en Level II). Captures refaites dans QEMU.
+
+<b>Nouveau (Référence des commandes).</b> La partie « Commandes d'OS-9 » de la Référence des commandes (<code>VIEW CMDREF</code>) décrit les 51 commandes du shell d'OS9.EXE, une page chacune : commandes du shell, utilitaires, commandes propres à OS2-Zero, commandes de Level II (<code>gshell</code>, <code>control</code>) et programmes d'exemple du 6809 ; voir <a href="Commandes#commandes-prompt-qbasic-setver-share-subst-threads-timeslice-trace-tracebuf-tracefmt-trapdump-undelete-unpack-view-vmdisk-et-xdfcopy">VIEW</a>.
 
 ## OS-9 Level II et Multi-Vue (APPS/OS9.PAS /L2)
 
