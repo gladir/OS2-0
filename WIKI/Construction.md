@@ -53,6 +53,7 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : StrCat/StrPos/StrScan, PChar = Nil, H['B'], Not 0, Window de Crt, SysUtils, StringOfChar et Random (corrigé)](#os2pc--strcatstrposstrscan-pchar--nil-hb-not-0-window-de-crt-sysutils-stringofchar-et-random-corrigé)
 - [OS2PC : méthodes d'objet (nouveau)](#os2pc--méthodes-dobjet-nouveau)
 - [OS2PC : optimiseur ({$OPTIMIZATION REGVAR}) et directive Register (nouveau)](#os2pc--optimiseur-optimization-regvar-et-directive-register-nouveau)
+- [OS2PC : champ d'un With qui porte le nom d'une routine prédéfinie, Line (corrigé)](#os2pc--champ-dun-with-qui-porte-le-nom-dune-routine-prédéfinie-line-corrigé)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -376,6 +377,16 @@ Résultats :
 </ul>
 
 La directive est décrite dans la référence du langage (PASCAL.INF, menu Aide de Pascal Developer) : sections <b>$OPTIMIZATION</b> et <b>Register</b>.
+
+## OS2PC : champ d'un With qui porte le nom d'une routine prédéfinie, Line (corrigé)
+
+Dans <code>With R Do</code>, une instruction qui commence par un champ portant le nom d'une routine prédéfinie (<code>Line := 0</code>, <code>Circle := 3</code> : procédures de l'unité Graph intégrée) appelait la routine au lieu d'affecter le champ ; AutraCAD écrivait le champ en entier (<code>LispParser.Nodes[...].Line := 0</code>) pour l'éviter. Les expressions étaient déjà justes ; c'est l'analyse des instructions qui essayait les routines prédéfinies, et les procédures du programme lui-même, avant les champs du <code>With</code> actif.
+
+Correction (<code>ParseStmtCore</code> de <code>TOOLS/OS2PC.PAS</code>) : comme en Pascal, un champ du <code>With</code> actif suivi de <code>:=</code>, <code>[</code>, <code>.</code> ou <code>^</code> masque la routine prédéfinie, la procédure du programme et la variable locale du même nom. AutraCAD écrit de nouveau <code>Line := 0</code>.
+
+Essai dans OS2-Zero (QEMU) d'un programme qui affecte <code>Line</code>, <code>Col</code> et <code>Circle</code> dans <code>With R Do</code>, puis <code>Line</code> dans <code>With A[I] Do</code> : l'ancien OS2PC affiche <code>5 7 0 0</code> (deux champs jamais écrits), le nouveau <code>2 7 3 9</code>. PMSHELL, CMD, EXPLORER, PMWIN, PMGPI, OS9, WINOS2, ARCHITEC, WEBSRV, IMPERIUM et EMULPC sont compilés à l'octet près comme avant ; AutraCAD compilé par le nouvel OS2PC réussit ses 27 essais (<code>AUTRACAD /TEST</code>, dont l'AutoLISP, qui passe par ce <code>With</code>).
+
+<img width="640" height="400" alt="OS2-Zero : le programme d'essai compilé par l'ancien OS2PC (5 7 0 0) puis par le nouveau (2 7 3 9)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS2PC_WITH.png" />
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 

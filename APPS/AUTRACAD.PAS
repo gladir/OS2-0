@@ -8052,7 +8052,7 @@ Begin
   RealValue := 0.0;
   StrValue := '';
   ChildCount := 0;
-  LispParser.Nodes[LispParser.NodeCount].Line := 0; { OS2PC : Line seul, dans un With, serait la procedure Line }
+  Line := 0;
   Column := 0;
   For I := 0 to MAX_LISP_CHILDREN - 1 do
    Children[I] := Nil;

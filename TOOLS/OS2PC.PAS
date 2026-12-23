@@ -32441,6 +32441,38 @@ Begin
       Exit;
     End;
 
+    { Un champ d un WITH actif masque les sous-programmes predefinis du meme  }
+    { nom, comme en Pascal : With R Do Line := 0 affectait le champ Line et  }
+    { non la procedure Line de Graph (AutraCAD ecrivait R.Line en entier).   }
+    { Le champ masque aussi une variable locale homonyme (portee du With).   }
+    If (WithDepth > 0) And (WithFieldIndex(Up, FOfs) >= 0) And
+       (EP + 1 < EPEnd) And
+       (((TokenPool^[EP + 1]^.Kind = TK_OP) And
+         ((TokenPool^[EP + 1]^.Val = ':=') Or (TokenPool^[EP + 1]^.Val = '^'))) Or
+        ((TokenPool^[EP + 1]^.Kind = TK_PUNCT) And
+         ((TokIsP(EP + 1, '[')) Or (TokIsP(EP + 1, '.'))))) And
+       (Not Is68kTarget) And (Opts.DestTarget <> DEST_CRAY1) And (Not Opts.Dos16Mode) Then
+    Begin
+      ParseLValueAddrW32(PI, TIdx);   { EAX = adresse du champ (et suffixes) }
+      If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_OP) And
+         (TokenPool^[EP]^.Val = ':=') Then
+      Begin
+        Inc(EP);
+        EmitInstr('PUSH EAX');
+        WantCharLit := (TIdx = TY_IDX_CHAR);
+        ParseExpr(PI);
+        WantCharLit := False;
+        GenRangeCheckAssign(TIdx);
+        EmitInstr('POP EBX');
+        GenStoreToAddr(TIdx);
+        If LastIndexIsStrLen Then EmitStrLenNul;
+      End;
+      If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_PUNCT) And
+         (TokIsP(EP, ';')) Then
+        Inc(EP);
+      Exit;
+    End;
+
     { Une variable locale ou un parametre masque les sous-programmes predefinis }
     { (ex: Var Str : String ; Str[I] := C) : affectation directe                 }
     If (((PI >= 0) And ((FindLocal(PI, Up) >= 0) Or (FindParam(PI, Up) >= 0) Or
