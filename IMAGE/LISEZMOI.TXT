@@ -7441,3 +7441,13 @@ admin motdepasse [courriel] [titre] [/DEMO], /BACKUP, /STATS. Details :
 \SERVER\JURON\LISEZMOI.TXT.
   MKPAK JURON.PAK ..\JURON LOG TEMP BACKUP CONFIG
   OS2PC APPS\JURADMIN.PAS                   -> JURADMIN.EXE
+
+CMD.EXE plein ecran : defilement, scintillement et Ctrl+C (corrige)
+--------------------------------------------------------------------
+Chaque CLS reduisait d'une ligne la zone de defilement de CMD.EXE : apres
+quelques CLS, DIR n'utilisait plus le bas de l'ecran et d'anciennes lignes
+y restaient. Le defilement va maintenant toujours jusqu'a la 25e ligne.
+Le noyau ne vide plus la zone qui defile avant de la recopier : DIR ne
+fait plus clignoter l'ecran (surtout visible sous VirtualBox). Ctrl+C ou
+Ctrl+Break (Ctrl+Pause) arrete une longue sortie de DIR ou de TYPE : ^C
+s'affiche et l'invite revient (noyau : KrnKbdCtl 11).

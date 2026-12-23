@@ -39,6 +39,10 @@ Chaque <b>session</b> a son écran (tampon vidéo logique de 32 Ko), sa console 
 
 <b>Corrigé (relâchements des touches en plein écran).</b> Une session plein écran peut demander au noyau les relâchements des touches et les changements d'état des touches Maj, Ctrl et Alt (<code>KrnKbdCtl</code> 2 : c'est le cas de l'Atari ST et de l'Amiga plein écran). L'interruption du clavier (<code>KbdScanIn</code>) lisait ce réglage dans <code>KbdMode</code>, celui de la session de la tâche interrompue. Si la frappe tombait pendant qu'une tâche d'une autre session s'exécutait (Presentation Manager, une invite de commandes), le relâchement était jeté, alors que l'appui allait bien à la session au premier plan. La touche restait donc enfoncée pour l'émulateur. Le noyau lit maintenant le mode de la session au premier plan (<code>FgKbdMode</code> : <code>SKbdMode[FgSess]</code> quand elle n'est pas la session courante). Détails et essai : [Atari ST](Programmes-Système#atari-st-appsataristpas).
 
+<b>Nouveau (Ctrl+C et Ctrl+Break, <code>KrnKbdCtl 11</code>).</b> L'interruption du clavier (<code>KbdScanIn</code>) note un appui sur Ctrl+C ou sur Ctrl+Break (Ctrl+Pause, E0h 46h), sans Alt, pour la session au premier plan (<code>KbdBrk[FgSess]</code>). La touche suit ensuite son chemin habituel : Ctrl+C reste disponible pour les programmes. <code>KrnKbdCtl(11, 0)</code> rend 1 si la session de l'appelant a reçu un tel appui depuis le dernier appel, et remet l'indicateur à 0 ; <code>KrnKbdCtl(11, 1)</code> le remet seulement à 0. CMD.EXE s'en sert pour interrompre DIR et TYPE ([Commandes](Commandes#cmdexe-en-plein-écran--défilement-scintillement-et-ctrlc-corrigé)).
+
+<b>Corrigé (défilement sans écran vide).</b> <code>ScrollConsoleScreenBufferA</code> effaçait tout le rectangle source dans la mémoire vidéo avant d'y recopier les lignes déplacées : l'écran plein écran se vidait un instant à chaque ligne qui défilait (DIR dans CMD.EXE, surtout sous VirtualBox). Seules les cellules que la destination ne recouvre pas sont maintenant effacées, et chaque ligne entière est recopiée d'un seul <code>MoveMem</code>.
+
 ## Console série (COM1) : console série d'AWS EC2
 
 

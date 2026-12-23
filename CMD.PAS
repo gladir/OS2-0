@@ -105,6 +105,9 @@ Var
  ForN:Integer;
  ForList:Array[1..200]of String[79];
  TabPrev:LongInt;      { completion par Tab : etat d'avant (KrnTaskCtl 124) }
+ CmdRows:Byte;         { lignes de l'ecran (Hi(WindMax)+1 au depart) : bas de la
+                        fenetre de defilement ; Hi(WindMax) apres Window() est
+                        numerote a partir de 0 et ne doit pas servir de Y2 }
 
 Function PadRight(S:String;Space:Byte):String;
 Var
@@ -304,6 +307,21 @@ Function DosExecPgm(PObj,CbObj,Flags,PArg,PEnv,PRes,PName:LongInt):LongInt; Exte
 Function DosQueryCp(Cb,PCp,PcbActual:LongInt):LongInt; External 'DOSCALLS';
 Function DosSetProcessCp(Cp:LongInt):LongInt; External 'DOSCALLS';
 Function KTaskCtl(Op,P1,P2,P3:LongInt):LongInt; External 'DOSCALLS' Name 'KrnTaskCtl';
+Function KKbdCtl(Op,V:LongInt):LongInt; External 'DOSCALLS' Name 'KrnKbdCtl';
+
+{ Ctrl+C ou Ctrl+Break pendant une longue sortie (DIR, TYPE) : le noyau
+  note l'appui pour la session (KrnKbdCtl 11) sans consommer les touches
+  tapees d'avance ; on vide alors le tampon du clavier (le ^C lui-meme)
+  et on affiche ^C comme CMD.EXE d'OS/2 }
+Function UserBreak:Boolean;
+Begin
+ UserBreak:=False;
+ If KKbdCtl(11,0)<>0 Then Begin
+  KKbdCtl(3,0);
+  WriteLn('^C');
+  UserBreak:=True;
+ End;
+End;
 
 { Un programme (Presentation Manager, graphiques) a laisse l'ecran en
   mode graphique : revenir au mode texte 80 x 25 }
@@ -609,7 +627,7 @@ Begin
 End;
 
 Procedure HomeMessage;Begin
- Window(1,1,Lo(WindMax)+1,Hi(WindMax));
+ Window(1,1,Lo(WindMax)+1,CmdRows);
  TextBackground(0);
  TextColor(7);
  ClrScr;
@@ -619,7 +637,7 @@ Procedure HomeMessage;Begin
  ClrEol;
  GotoXY(63,1);
  Write('Type HELP = aide');
- Window(1,2,Lo(WindMax)+1,Hi(WindMax));
+ Window(1,2,Lo(WindMax)+1,CmdRows);
  TextBackground(0);
  TextColor(7);
  WriteLn;
@@ -633,7 +651,7 @@ Var
  X,Y,R:Byte;
 Begin
  X:=WhereX;Y:=WhereY;
- R:=Hi(WindMax);
+ R:=CmdRows;
  Window(1,1,Lo(WindMax)+1,R);
  GotoXY(1,1);
  TextBackground(1);
@@ -1246,8 +1264,10 @@ Begin
  CurrDrive:=Path2Drive(ShowDir);
  CurrLabel:=GetDiskLabel(Byte(CurrDrive)-64);
  P:=0;
+ KKbdCtl(11,1);
  FindFirst(ShowDir,AnyFile,Info);
  If(Width)in(Column)Then While DOSError=0 do Begin
+  If UserBreak Then Exit;
   Write(PadRight(Info.Name,16));
   FindNext(Info);
   If(Pause)in(Option)Then Begin
@@ -1262,6 +1282,7 @@ Begin
  End
   Else
  If(Double)in(Column)Then While DOSError=0 do Begin
+  If UserBreak Then Exit;
   Write(PadRight(Info.Name,13));
   If Info.Attr and Directory=Directory Then Begin
    If(Pipe)Then Write(PipeFile,PadRight('<DIR>',9))
@@ -1307,6 +1328,7 @@ Begin
    End;
   End;
   While DOSError=0 do Begin
+   If UserBreak Then Exit;
    If(Pipe)Then Write(PipeFile,PadRight(Info.Name,13))
            Else Write(PadRight(Info.Name,13));
    If Info.Attr and Directory=Directory Then Begin
@@ -2245,7 +2267,12 @@ Begin
     WriteLn(GetErrorMessage(Err));
     Exit;
    End;
+   KKbdCtl(11,1);
    While NOT EOF(Handle)do Begin
+    If UserBreak Then Begin
+     Close(Handle);
+     Exit;
+    End;
     ReadLn(Handle,CurrLine);
     If(Pipe)Then WriteLn(PipeFile,CurrLine)
             Else WriteLn(CurrLine);
@@ -3630,6 +3657,7 @@ BEGIN
    {$ENDIF}
   {$ENDIF}
  {$ENDIF}
+ CmdRows:=Hi(WindMax)+1;
  Language:=_French;
  TmpLanguage:=GetEnv('LANGUAGE');
  If TmpLanguage<>''Then Begin

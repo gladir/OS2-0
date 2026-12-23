@@ -116,6 +116,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 - [Corrections : fenêtres OS/2, clavier, SORT, FIND et OS2PC](#corrections--fenêtres-os2-clavier-sort-find-et-os2pc)
 - [Commande HELP de CMD.EXE : toutes les commandes](#commande-help-de-cmdexe--toutes-les-commandes)
 - [%VARIABLE% à l'invite de CMD.EXE et avec CMD /C (nouveau)](#variable-à-linvite-de-cmdexe-et-avec-cmd-c-nouveau)
+- [CMD.EXE en plein écran : défilement, scintillement et Ctrl+C (corrigé)](#cmdexe-en-plein-écran--défilement-scintillement-et-ctrlc-corrigé)
 - [CMD /K : la commande, puis l'invite (nouveau)](#cmd-k--la-commande-puis-linvite-nouveau)
 - [Commandes enchaînées de CMD.EXE : &, && et || (nouveau)](#commandes-enchaînées-de-cmdexe----et--nouveau)
 - [Masques sans extension : DIR A*. et DIR *. (corrigé)](#masques-sans-extension--dir-a-et-dir--corrigé)
@@ -1251,3 +1252,21 @@ Essais faits dans OS2-Zero (QEMU) :
 </ul>
 
 <img width="640" height="480" alt="Complétion par Tab dans une fenêtre OS/2 : CD \ATARIST\, CD &quot;Mon dossier\&quot;, DIR ADA.TXT, TYPE C:\CONFIG.SYS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMD_TAB.png" />
+
+## CMD.EXE en plein écran : défilement, scintillement et Ctrl+C (corrigé)
+
+<b>Corrigé (lignes du bas qui ne changeaient plus).</b> CMD.EXE garde la ligne bleue « OS/2 … Type HELP = aide » en haut de l'écran et fait défiler le reste dans une fenêtre de texte (<code>Window</code> de Crt). Pour en fixer le bas, <code>HomeMessage</code> (appelé par CLS) et la ligne d'aide (<code>$I</code> de PROMPT) utilisaient <code>Hi(WindMax)</code>, numéroté à partir de 0 : la fenêtre perdait une ligne à chaque CLS. Après quelques CLS, un DIR ne défilait plus que sur une partie de l'écran, et les lignes du bas gardaient d'anciens textes (« [C:\]cls », « Le volume… »). Le nombre de lignes de l'écran est maintenant lu une seule fois au démarrage (<code>CmdRows</code>), et le défilement va toujours jusqu'à la 25<sup>e</sup> ligne.
+
+<b>Corrigé (scintillement de DIR).</b> Le défilement d'une fenêtre de texte passe par <code>ScrollConsoleScreenBufferA</code> du noyau. Cette fonction effaçait d'abord tout le rectangle dans la mémoire vidéo, puis y recopiait les lignes déplacées : l'écran se vidait un instant à chaque ligne affichée, ce qui se voit surtout sous VirtualBox, où chaque écriture en mémoire vidéo coûte cher. Le noyau n'efface plus que les cellules que la destination ne recouvre pas, puis recopie chaque ligne d'un seul coup.
+
+<b>Nouveau (Ctrl+C et Ctrl+Break).</b> Une longue sortie de <code>DIR</code> (toutes les formes : normale, <code>/2</code>, <code>/W</code>) ou de <code>TYPE</code> s'arrête par <b>Ctrl+C</b> ou <b>Ctrl+Break</b> (Ctrl+Pause) : CMD.EXE affiche <code>^C</code> et revient à l'invite. Le noyau note l'appui pour la session au premier plan (<code>KrnKbdCtl 11</code>, voir [Amorce et noyau](Amorce-et-noyau)), ce qui laisse les autres touches tapées d'avance dans le tampon pendant la liste. Après l'interruption, CMD vide le tampon du clavier (le ^C lui-même).
+
+Essais dans QEMU, en plein écran, avec le nouveau noyau et le nouveau CMD.EXE :
+<ul>
+<li>Quatre CLS de suite puis <code>DIR C:\</code> : la liste occupe les 25 lignes, jusqu'à l'invite en bas. Avec l'ancien noyau et l'ancien CMD.EXE, elle s'arrêtait vers la 18<sup>e</sup> ligne.</li>
+<li>40 captures d'écran prises pendant le défilement de <code>DIR C:\</code> : aucune ne montre de zone vide. Dans QEMU, l'écriture en mémoire vidéo est trop rapide pour que l'ancien scintillement se voie ; l'essai qui compte est sous VirtualBox.</li>
+<li><code>DIR C:\</code> suivi aussitôt de Ctrl+C, puis de Ctrl+Pause : la liste s'arrête au bout d'une vingtaine de fichiers avec <code>^C</code>, et la commande <code>VER</code> tapée ensuite s'exécute normalement.</li>
+</ul>
+
+<img width="640" height="480" alt="CMD.EXE plein écran : DIR C:\ sur les 25 lignes après plusieurs CLS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMD_DIR25.png" />
+<img width="640" height="480" alt="CMD.EXE plein écran : DIR C:\ interrompu par Ctrl+C (^C)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMD_CTRLC.png" />
