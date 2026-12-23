@@ -322,7 +322,7 @@ Dans QEMU (OS/2-0) : boîte ouverte par le menu Serveur, ligne choisie à la sou
 </ul>
 <ul>
 	<li>Un <b>bouton radio</b> par interpréteur ; le cadre <b>Description</b> dit ce qu'il est, la ligne de la session et celle d'une commande unique. Un interpréteur dont le programme manque à la racine du disque d'OS/2 est <b>grisé</b> (« absent de C:\ ») et ne peut pas être choisi. Les sessions déjà ouvertes gardent leur interpréteur.</li>
-	<li>Le choix est gardé dans <code>SSHSRV.CFG</code> (<code>Interpreter=CMD</code> ou <code>Interpreter=BASH</code>), avec les autres réglages, et le cadre <b>Serveur</b> de la fenêtre l'affiche (« Interpréteur des sessions : Bash (BASH.EXE) (Options) ») ; le journal note le programme de chaque session et de chaque commande.</li>
+	<li>Le choix est gardé dans <code>SSHSRV.CFG</code> (<code>Interpreter=CMD</code>, <code>Interpreter=BASH</code> ou <code>Interpreter=ZPSHELL</code>), avec les autres réglages, et le cadre <b>Serveur</b> de la fenêtre l'affiche (« Interpréteur des sessions : Bash (BASH.EXE) (Options) ») ; le journal note le programme de chaque session et de chaque commande.</li>
 	<li><b>Priorité</b> : le champ <b>Programme libre</b> de Serveur → Paramètres (l'ancien « Programme de la session », <code>Shell=</code> dans SSHSRV.CFG) l'emporte s'il est rempli, avec l'ancien comportement (programme, et <code>programme /C commande</code>) ; le cadre Serveur affiche alors « Programme des sessions : ... (Paramètres) ». La boîte Interpréteur de commandes le signale (« Paramètres → Programme libre (...) l'emporte ») et propose la case <b>Le vider : utiliser l'interpréteur choisi</b>.</li>
 	<li><b>Prévu pour d'autres interpréteurs</b> (AmigaDOS, OS-9...) : les interpréteurs sont une table constante <code>ShTab</code> de <code>APPS/SSHSRV.PAS</code> (clé de SSHSRV.CFG, nom affiché, programme, arguments de la session, arguments d'une commande unique avec <code>%</code> pour la commande, passage par un fichier, trois lignes de description) ; en ajouter un, c'est une ligne de plus dans cette table : la boîte, les réglages et les sessions suivent.</li>
 	<li><b>Corrigé</b> au passage : l'aide (F1) dépassait 255 caractères et était coupée ; elle est maintenant complète et parle de l'interpréteur.</li>
@@ -331,6 +331,28 @@ Dans QEMU (OS/2-0) : boîte ouverte par le menu Serveur, ligne choisie à la sou
 
 <img width="640" height="480" alt="OS2-Zero : Serveur SSH, Options → Interpréteur de commandes : OS/2 Plein écran (CMD.EXE) ou Bash (BASH.EXE), Bash choisi, sa description et ses lignes de commande" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SSHSRV_INTERPRETEUR.png" />
 <img width="640" height="480" alt="OS2-Zero : Serveur SSH en marche, interpréteur des sessions Bash, session BASH.EXE ouverte depuis OpenSSH, journal" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SSHSRV_BASH.png" />
+
+### Nouveau : interpréteur Zero PowerSheller plein écran
+
+La boîte <b>Options → Interpréteur de commandes</b> propose un troisième choix, <b>Zero PowerSheller plein écran (ZPSHELL.EXE)</b>, après « OS/2 Plein écran (CMD.EXE) » et « Bash (BASH.EXE) ». OS/2 Plein écran reste le choix par défaut.
+
+<ul>
+	<li><b>Session</b> (<code>ssh nom@adresse</code>) : <code>C:\ZPSHELL.EXE</code>, avec sa bannière, l'invite <code>PS C:\&gt;</code> et le profil <code>C:\ZPROFILE.PS1</code>. <code>exit</code> ferme la session SSH.</li>
+	<li><b>Commande unique</b> (<code>ssh nom@adresse commande</code>) : <code>ZPSHELL.EXE -NoLogo -Command commande</code>. Une commande qui contient un guillemet, ou qui est longue, est écrite dans <code>C:\SSHSRV\SSHEXEC.PS1</code> et lancée par <code>ZPSHELL.EXE -File</code>. Le nom de ce fichier vient d'une nouvelle colonne de la table <code>ShTab</code> (<code>SSHEXEC.SH</code> pour Bash).</li>
+	<li>Le choix est gardé dans <code>SSHSRV.CFG</code> (<code>Interpreter=ZPSHELL</code>) et le cadre Serveur l'affiche. Si ZPSHELL.EXE manque à la racine du disque, le bouton est grisé, comme pour les deux autres.</li>
+	<li>L'aide (F1), <code>SSHSRV /?</code> et les schémas d'Aide → Architecture nomment le nouvel interpréteur.</li>
+</ul>
+
+<b>Essais</b> dans QEMU (OS2-Zero sur CD, carte e1000, port 22 redirigé, OpenSSH 9.6 de l'hôte). Zero PowerSheller a été choisi à la souris dans la boîte (description et lignes de commande mises à jour), puis OK ; le cadre Serveur et le journal ont affiché le nouveau choix. Résultats :
+
+<ul>
+	<li><code>ssh hôte 'Get-ChildItem C:\*.CMD | Select-Object -First 3 Name'</code> rend <code>STARTUP.CMD</code> (code de sortie 0) ;</li>
+	<li><code>ssh hôte '$x = 6 * 7; Write-Output "reponse : $x"; 1..3 | ForEach-Object { "n=$_" }'</code>, qui contient des guillemets et passe donc par SSHEXEC.PS1, rend <code>reponse : 42</code> et n=1 à 3 ;</li>
+	<li>en session interactive (<code>ssh -tt</code>), <code>$PSVersionTable.PSVersion</code>, <code>Get-Location</code> (<code>C:\</code>) et <code>(1..10 | Measure-Object -Sum).Sum</code> (55) répondent ; <code>exit</code> ferme la connexion.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Serveur SSH, Options → Interpréteur de commandes, Zero PowerSheller plein écran (ZPSHELL.EXE) choisi" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SSHSRV_ZPSHELL.png" />
+<img width="640" height="480" alt="OS2-Zero : Serveur SSH, session ZPSHELL.EXE ouverte depuis OpenSSH" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SSHSRV_ZPSHELL_SESSION.png" />
 
 ### Aide → Architecture (Serveur SSH)
 

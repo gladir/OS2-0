@@ -3628,6 +3628,11 @@ affiche dans le cadre Serveur. Le champ Programme libre de Parametres
 la boite le dit et propose de le vider. D'autres interpreteurs
 (AmigaDOS, OS-9...) s'ajouteront par une ligne de la table ShTab du
 source. L'aide (F1), qui etait coupee a 255 caracteres, est complete.
+Nouveau : troisieme interpreteur, Zero PowerSheller plein ecran
+(ZPSHELL.EXE ; session : invite PS C:\> ; ssh nom@adresse commande :
+ZPSHELL.EXE -NoLogo -Command commande, ou -File C:\SSHSRV\SSHEXEC.PS1 si
+la commande contient un guillemet). SSHSRV.CFG : Interpreter=ZPSHELL.
+OS/2 Plein ecran (CMD.EXE) reste le choix par defaut.
 
 Serveur FTP (FTPSRV.EXE, dossier Outils reseau)
 -----------------------------------------------
