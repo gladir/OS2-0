@@ -74,6 +74,9 @@
 Program Webcam;
 
 {$R-,S-,I-}
+{ Optimiseur d OS2PC : variables locales et parametres de 32 bits dans
+  ESI, EDI ou EBX, optimisations a lucarne (voir OS2PC.PAS, RvFlush) }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
 
 Type
   TBytes = Array[0..$3FFFFFFF] Of Byte;
@@ -294,12 +297,12 @@ Begin
   P^[O] := V And 255; P^[O + 1] := (V Shr 8) And 255;
 End;
 
-Procedure WrL(A, V : LongInt);
+Procedure WrL(A, V : LongInt); Register;
 Begin
   PLong(A)^ := V;
 End;
 
-Function RdL(A : LongInt) : LongInt;
+Function RdL(A : LongInt) : LongInt; Register;
 Begin
   RdL := PLong(A)^;
 End;

@@ -10,6 +10,9 @@
 Program TASKMGR;
 
 {$R-,S-,I-}
+{ Optimiseur d OS2PC : variables locales et parametres de 32 bits dans
+  ESI, EDI ou EBX, optimisations a lucarne (voir OS2PC.PAS, RvFlush) }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
 
 { Compilation : OS2PC TASKMGR.PAS   (produit TASKMGR.EXE)
 
@@ -175,7 +178,7 @@ Function KSes(Op, P1, P2 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnSesC
 { Utilitaires                                                           }
 { ==================================================================== }
 
-Function RdB(A : LongInt) : LongInt;
+Function RdB(A : LongInt) : LongInt; Register;
 Type PB_ = ^Byte;
 Var Q : PB_;
 Begin
@@ -183,7 +186,7 @@ Begin
   RdB := Q^;
 End;
 
-Procedure WrB(A, V : LongInt);
+Procedure WrB(A, V : LongInt); Register;
 Type PB_ = ^Byte;
 Var Q : PB_;
 Begin
@@ -191,7 +194,7 @@ Begin
   Q^ := V And 255;
 End;
 
-Function RdL(A : LongInt) : LongInt;
+Function RdL(A : LongInt) : LongInt; Register;
 Var Q : PLong;
 Begin
   Q := Pointer(A);
@@ -270,12 +273,12 @@ Begin
   S16 := V;
 End;
 
-Function MinI(A, B : LongInt) : LongInt;
+Function MinI(A, B : LongInt) : LongInt; Register;
 Begin
   If A < B Then MinI := A Else MinI := B;
 End;
 
-Function MaxI(A, B : LongInt) : LongInt;
+Function MaxI(A, B : LongInt) : LongInt; Register;
 Begin
   If A > B Then MaxI := A Else MaxI := B;
 End;

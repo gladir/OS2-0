@@ -344,3 +344,6 @@ Limites connues : les textes PSIP compressés par Huffman (A/65 annexe C) ne son
 <img width="640" height="480" alt="Téléviseur : programmer un enregistrement" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TV_PROG.png" />
 <img width="640" height="480" alt="Téléviseur : ouvrir un enregistrement .TS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TV_OUVRIR.png" />
 <img width="640" height="480" alt="Téléviseur : onglet Syntoniseur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TV_SYNTO.png" />
+
+<b>Nouveau (optimiseur d'OS2PC).</b> TV.PAS est compilé avec <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> (démultiplexage MPEG-TS, décodage et dessin de l'image avec leurs variables dans ESI, EDI et EBX) et ses routines <code>WrL</code>, <code>RdL</code>, <code>RdB</code> sont en <code>Register</code> : 335 360 → 290 304 octets (−13 %). Essai dans QEMU : la démonstration (mire animée, canal 2.1) s'affiche, et <code>TV /TEST</code> réussit (horaire, enregistrement et relecture de 49 images, recherche Air et Câble, aucune perte TS) ; pas d'essai avec un vrai syntoniseur.
+

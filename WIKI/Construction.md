@@ -376,6 +376,8 @@ Résultats :
 	<li>Exactitude : un programme d'essai de 39 lignes de résultats (récursion, boucles For/While/Repeat, Break, Exit, Case, With, chaînes, procédures imbriquées, Byte/Word, réels, adresses, décalages, paramètres Var, routines Register avec Forward, imbriquées, appel par <code>@</code>) donne dans OS2-Zero la même sortie compilé sans optimisation, compilé en <code>-O2</code> et compilé par Free Pascal. OS2PC se compile encore lui-même. Le bureau, les dossiers, la Calculatrice fonctionnent avec les modules optimisés.</li>
 </ul>
 
+<b>Nouveau</b> : la directive est aussi active dans le Gestionnaire des tâches (TASKMGR.PAS), l'Explorateur (EXPLORER.PAS), la Caméra (WEBCAM.PAS et CAMERA.DLL) et le Téléviseur (TV.PAS), avec <code>Register</code> sur leurs petites routines d'accès à la mémoire ; le code de ces modules rétrécit de 8 à 13 %.
+
 La directive est décrite dans la référence du langage (PASCAL.INF, menu Aide de Pascal Developer) : sections <b>$OPTIMIZATION</b> et <b>Register</b>.
 
 ## OS2PC : champ d'un With qui porte le nom d'une routine prédéfinie, Line (corrigé)
