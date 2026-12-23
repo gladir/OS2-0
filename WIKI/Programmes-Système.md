@@ -835,6 +835,8 @@ Options : `ZPSHELL [-NoLogo] [-NoProfile] [-NoExit] [-Command texte] [-File scri
 
 <b>Nouveau (Référence des commandes).</b> La partie « Commandes de Zero PowerSheller » de la Référence des commandes (<code>VIEW CMDREF</code>, ou <code>VIEW CMDREF Get-ChildItem</code> pour une applet) décrit les 136 applets, une page chacune (syntaxe de <code>Get-Help</code>, alias, paramètres, exemples), avec les paramètres communs et la table des 107 alias ; voir <a href="Commandes#commandes-prompt-qbasic-setver-share-subst-threads-timeslice-trace-tracebuf-tracefmt-trapdump-undelete-unpack-view-vmdisk-et-xdfcopy">VIEW</a>.
 
+<b>Corrigé.</b> <code>Get-CimInstance</code> répondait toujours « Classe non valide « » » : ses paramètres rangent la classe sous <code>ClassName</code> alors que l'applet lisait <code>Class</code> (le nom de Get-WmiObject). Elle lit maintenant les deux. Essai (QEMU, console COM1) : <code>Get-CimInstance Win32_OperatingSystem</code> et <code>Get-CimInstance -ClassName Win32_ComputerSystem</code> rendent leurs objets (Caption OS2-Zero, Name OS2-ZERO) ; une classe inconnue donne « Classe non valide « Win32_Nimporte » » avec la liste des classes connues.
+
 ## Atari ST (APPS/ATARIST.PAS)
 
 <img width="640" height="480" alt="OS2-Zero : bureau GEM de l'Atari ST en basse résolution (disquettes A et B, disque C, corbeille)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_BUREAU.png" />

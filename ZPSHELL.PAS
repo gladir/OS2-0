@@ -21027,7 +21027,7 @@ End;
 
 Procedure DoGetWmi(Const B : TVal; Var Out : TList);
 Var C : AnsiString; R : TVal; Tot, Fr, K, M : LongInt; Sz, Fs : Double; L : TList; Info : Array[0..15] Of LongInt;
-    Desc : AnsiString; Props : TStrArr; NP, J : LongInt;
+    Desc, Cn : AnsiString; Props : TStrArr; NP, J : LongInt;
 
   Procedure Emit(Const X : TVal);
   Var F : TVal; Q, P : LongInt;
@@ -21045,7 +21045,11 @@ Var C : AnsiString; R : TVal; Tot, Fr, K, M : LongInt; Sz, Fs : Double; L : TLis
   End;
 
 Begin
-  C := UpStr(BStr(B, 'Class'));
+  { Get-WmiObject range la classe sous Class, Get-CimInstance sous
+    ClassName (premier nom de leurs parametres) : lire les deux }
+  Cn := BStr(B, 'Class');
+  If Cn = '' Then Cn := BStr(B, 'ClassName');
+  C := UpStr(Cn);
   NP := BStrs(B, 'Property', Props);
   PlatMem(Tot, Fr);
   If (C = 'WIN32_OPERATINGSYSTEM') Or (C = 'CIM_OPERATINGSYSTEM') Then
@@ -21163,7 +21167,7 @@ Begin
     Emit(R);
   End
   Else
-    WriteErr('Classe non valide ' + #174 + ' ' + BStr(B, 'Class') + ' ' + #175 + ' (classes connues : Win32_OperatingSystem, ' +
+    WriteErr('Classe non valide ' + #174 + ' ' + Cn + ' ' + #175 + ' (classes connues : Win32_OperatingSystem, ' +
       'Win32_ComputerSystem, Win32_Processor, Win32_LogicalDisk, Win32_Process, Win32_BIOS, Win32_NetworkAdapterConfiguration).',
       'ManagementException', 'GetWMIManagementException', 'InvalidType', VStr(C));
   If J = 0 Then ;

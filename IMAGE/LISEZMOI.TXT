@@ -6007,7 +6007,7 @@ meme nom se lancent en majuscules (SORT, DIR, FIND, GREP...).
 
 Commandes Linux integrees a Bash
 --------------------------------
-BASH.EXE contient 171 commandes de Linux, portees des programmes du depot
+BASH.EXE contient 172 commandes de Linux, portees des programmes du depot
 LINUX-0 de l'auteur et incluses dans le meme fichier source BASH.PAS : ce
 sont des commandes internes, cherchees apres les fonctions et les
 commandes internes de bash et avant les programmes de PATH. Plusieurs ont
@@ -7153,6 +7153,15 @@ vaut que pour la session (le carnet le dit). Annuler rend la disposition
 d'avant, Par defaut celle du pays. Minutage : delai avant repetition
 (250 a 1000 ms) et vitesse de repetition (2 a 30 car./s), avec une zone
 d'essai ; garde dans OS2.INI, comme MODE CON RATE= DELAY=.
+
+Bash et Zero PowerSheller : umask -S, help, Get-CimInstance (corrige)
+--------------------------------------------------------------------
+Bash : umask -S inversait les droits r et x (umask 012 donnait g=wx au
+lieu de g=rw) ; le titre de la liste des commandes Linux de help
+affichait un mauvais caractere a la place du o accent circonflexe.
+Zero PowerSheller : Get-CimInstance repondait toujours "Classe non
+valide" (la classe donnee par position ou par -ClassName n'etait pas
+lue) ; elle rend maintenant les memes objets que Get-WmiObject.
 
 Configuration du systeme : essai du clavier (nouveau)
 ----------------------------------------------------

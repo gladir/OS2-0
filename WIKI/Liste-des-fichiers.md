@@ -32,7 +32,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>BASH.PAS</b></td>
-			<td>Interpréteur de commandes <code>bash</code> d'Unix pour OS2-Zero (compatible avec bash 5.2) : portage de <code>/bin/sh</code> de Linux-0 (<code>KERNEL32/USR/SH.PAS</code>, mode bash) ; variables, tableaux, <code>$(( ))</code>, <code>$( )</code>, fonctions, <code>[[ ]]</code>, tubes, redirections, <code>&lt;( )</code>, éditeur de ligne avec historique et complétion ; 171 commandes de Linux intégrées, portées des programmes de LINUX-0 (<code>ls</code>, <code>cat</code>, <code>sort</code>, <code>grep</code>, <code>sed</code>, <code>awk</code>, <code>vi</code>, <code>nano</code>, <code>make</code>, <code>perl</code>, <code>gzip</code>, <code>dd</code>, <code>ifconfig</code>...). Objets « Bash plein écran » et « Bash en fenêtre » du dossier Système OS2-Zero.</td>
+			<td>Interpréteur de commandes <code>bash</code> d'Unix pour OS2-Zero (compatible avec bash 5.2) : portage de <code>/bin/sh</code> de Linux-0 (<code>KERNEL32/USR/SH.PAS</code>, mode bash) ; variables, tableaux, <code>$(( ))</code>, <code>$( )</code>, fonctions, <code>[[ ]]</code>, tubes, redirections, <code>&lt;( )</code>, éditeur de ligne avec historique et complétion ; 172 commandes de Linux intégrées, portées des programmes de LINUX-0 (<code>ls</code>, <code>cat</code>, <code>sort</code>, <code>grep</code>, <code>sed</code>, <code>awk</code>, <code>vi</code>, <code>nano</code>, <code>make</code>, <code>perl</code>, <code>gzip</code>, <code>dd</code>, <code>ifconfig</code>...). Objets « Bash plein écran » et « Bash en fenêtre » du dossier Système OS2-Zero.</td>
 		</tr>
 		<tr>
 			<td><b>BROWSER.PAS</b></td>

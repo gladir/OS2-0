@@ -78985,18 +78985,20 @@ Begin
     M := UMaskV;
     If (A.N > 1) Then
     Begin
+      { bits du masque : r = 4, w = 2, x = 1 dans chaque chiffre octal
+        (u = 0700, g = 0070, o = 0007) }
       S := 'u=';
-      If (M And 64) = 0 Then S := S + 'r';
+      If (M And 256) = 0 Then S := S + 'r';
       If (M And 128) = 0 Then S := S + 'w';
-      If (M And 256) = 0 Then S := S + 'x';
+      If (M And 64) = 0 Then S := S + 'x';
       S := S + ',g=';
-      If (M And 8) = 0 Then S := S + 'r';
+      If (M And 32) = 0 Then S := S + 'r';
       If (M And 16) = 0 Then S := S + 'w';
-      If (M And 32) = 0 Then S := S + 'x';
+      If (M And 8) = 0 Then S := S + 'x';
       S := S + ',o=';
-      If (M And 1) = 0 Then S := S + 'r';
+      If (M And 4) = 0 Then S := S + 'r';
       If (M And 2) = 0 Then S := S + 'w';
-      If (M And 4) = 0 Then S := S + 'x';
+      If (M And 1) = 0 Then S := S + 'x';
       Say1(S);
     End
     Else
@@ -80586,7 +80588,7 @@ Begin
   If LxFind('') < 0 Then ;
   If LxN > 0 Then
   Begin
-    Say1('Commandes Linux int'#130'gr'#130'es (de Linux-0 ; help nom : r'#244'le, nom --help : aide) :');
+    Say1('Commandes Linux int'#130'gr'#130'es (de Linux-0 ; help nom : r'#147'le, nom --help : aide) :');
     S := '';
     Col := 0;
     For I := 0 To LxN - 1 Do

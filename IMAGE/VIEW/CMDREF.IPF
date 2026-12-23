@@ -4542,7 +4542,7 @@ umask -S
 :pt.:hp2.nnn:ehp2.
 :pd.nouveau masque en octal
 :pt.:hp2.-S:ehp2.
-:pd.affiche le masque sous forme symbolique (u=rwx,g=rx,o=rx)
+:pd.affiche les droits laiss&ea.s par le masque, sous forme symbolique (umask 022 &colon. u=rwx,g=rx,o=rx ; umask 012 &colon. u=rwx,g=rw,o=rx)
 :eparml.
 :p.:hp7.Description:ehp7.
 :p.Affiche ou change le masque des droits des fichiers cr&ea.&ea.s. Le masque est gard&ea. par BASH (OS/2 n'a pas de droits Unix) et sert aux commandes qui en tiennent compte (mkdir, touch...).
@@ -14571,7 +14571,7 @@ Get-CimInstance [[-ClassName] <Object>]
 :eparml.
 :p.:hp7.Description:ehp7.
 :p.Objets de gestion (classes Win32_* principales).
-:p.Remarque &colon. dans cette version, la classe donn&ea.e &ag. Get-CimInstance (par position ou par -ClassName) n'est pas transmise et l'applet r&ea.pond &laquo. Classe non valide &raquo. ; Get-WmiObject, qui donne les m&ec.mes objets, fonctionne.
+:p.La classe se donne par position ou par -ClassName (-Class est aussi accept&ea.) ; Get-WmiObject donne les m&ec.mes objets. Une classe inconnue donne &laquo. Classe non valide &raquo. avec la liste des classes connues.
 :p.Dans l'interpr&ea.teur &colon. Get-Help Get-CimInstance -Full.
 :p.:hp7.Exemple:ehp7.
 :xmp.
