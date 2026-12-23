@@ -359,6 +359,12 @@ IF NOT EXIST ..\BUILD\CD\ZEROSMB.EXE GOTO ERREUR
 ECHO == Serveur de jeux (OS2PC : APPS\GAMESRV.PAS, GNP/1, salons, relais, statistiques ; GAMESRV /? pour les parametres)
 ..\BUILD\OS2PC -Q ..\APPS\GAMESRV.PAS ..\BUILD\CD\GAMESRV.EXE
 IF NOT EXIST ..\BUILD\CD\GAMESRV.EXE GOTO ERREUR
+REM Serveur Gopher (Outils reseau) : Gopher RFC 1436 sur TCP 70, gophermap, listes,
+REM recherche plein texte (type 7), Gopher+ minimal ; dossier publie C:\GOPHER ;
+REM plus de serveur quand la fenetre est fermee ; RUN=C:\GOPHSRV.EXE /START dans CONFIG.SYS
+ECHO == Serveur Gopher (OS2PC : APPS\GOPHSRV.PAS, RFC 1436, gophermap, recherche ; GOPHSRV /? pour les parametres)
+..\BUILD\OS2PC -Q ..\APPS\GOPHSRV.PAS ..\BUILD\CD\GOPHSRV.EXE
+IF NOT EXIST ..\BUILD\CD\GOPHSRV.EXE GOTO ERREUR
 ECHO == Outil de migration (OS2PC : APPS\MIGTOOLS.PAS, images de disque, AWS, OCI ; MIGTOOLS /? pour les parametres)
 ..\BUILD\OS2PC -Q ..\APPS\MIGTOOLS.PAS ..\BUILD\CD\MIGTOOLS.EXE
 IF NOT EXIST ..\BUILD\CD\MIGTOOLS.EXE GOTO ERREUR

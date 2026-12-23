@@ -498,6 +498,11 @@ Const
     en PSP : page Web (barre de titre bleu nuit, titre, lignes de texte) et
     crayon jaune qui l'ecrit }
   IC_CMSADMIN = 303;
+  { Outils reseau : Serveur Gopher (APPS/GOPHSRV.PAS), serveur Gopher
+    (RFC 1436, port 70) qui n'existe que tant que le programme tourne :
+    tour grise de serveur reliee par un trait vert a un menu Gopher blanc
+    (dossiers jaunes, liens bleus) }
+  IC_GOPHSRV = 307;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4; CBS_OWNERDRAW = $0100;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -21727,7 +21732,7 @@ Begin
            FileExists('C:\SSHSRV.EXE') Or FileExists('C:\IRCCLI.EXE') Or
            FileExists('C:\NNTPCLI.EXE') Or FileExists('C:\GOPHERCL.EXE') Or
            FileExists('C:\TELEGRAM.EXE') Or FileExists('C:\TCPCFG.EXE') Or
-           FileExists('C:\GAMESRV.EXE') Then
+           FileExists('C:\GAMESRV.EXE') Or FileExists('C:\GOPHSRV.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_NETTOOLS, 'Outils r'#130'seau', '');
         { Outils IA : Python 3, Sumy et l'Agent conversationnel }
         If FileExists('C:\PYTHON3.EXE') Or FileExists('C:\SUMY.EXE') Or FileExists('C:\AGENTIA.EXE') Then
@@ -22297,6 +22302,12 @@ Begin
           des postes (APPS/GAMESRV.PAS) }
         If FileExists('C:\GAMESRV.EXE') Then
           Dummy := NewItem(V, IC_GAMESRV, OB_GAME, 'Serveur de jeux', 'C:\GAMESRV.EXE');
+        { Serveur Gopher (RFC 1436, port 70) : publie un dossier (menus
+          gophermap ou listes, textes, binaires, recherche plein texte,
+          Gopher+) tant que le programme tourne ; ligne RUN= de CONFIG.SYS
+          pour le demarrage avec OS/2 (APPS/GOPHSRV.PAS) }
+        If FileExists('C:\GOPHSRV.EXE') Then
+          Dummy := NewItem(V, IC_GOPHSRV, OB_GAME, 'Serveur Gopher', 'C:\GOPHSRV.EXE');
       End;
     VK_AITOOLS :
       Begin
@@ -27109,6 +27120,25 @@ Begin
         GLn(Hps, X + 26, Y + 7, X + 26, Y + 10, CLR_DARKGRAY);
         GLn(Hps, X + 21, Y + 10, X + 26, Y + 10, CLR_DARKGRAY);
         GLn(Hps, X + 23, Y + 3, X + 23, Y + 5, CLR_BLACK);
+      End;
+    IC_GOPHSRV :
+      Begin
+        { serveur (tour grise) relie par un trait vert au menu Gopher
+          (page blanche, dossiers jaunes et liens bleus) }
+        FBox(Hps, X + 1, Y + 1, X + 11, Y + 26, CLR_PALEGRAY, CLR_BLACK);
+        GLn(Hps, X + 3, Y + 22, X + 9, Y + 22, CLR_DARKGRAY);
+        GLn(Hps, X + 3, Y + 19, X + 9, Y + 19, CLR_DARKGRAY);
+        GDisc(Hps, X + 6, Y + 6, 1, CLR_GREEN);
+        FBox(Hps, X + 14, Y + 4, X + 31, Y + 29, CLR_WHITE, CLR_BLACK);
+        FBox(Hps, X + 16, Y + 23, X + 20, Y + 26, CLR_YELLOW, CLR_BROWN);
+        GLn(Hps, X + 22, Y + 25, X + 29, Y + 25, CLR_DARKBLUE);
+        FBox(Hps, X + 16, Y + 17, X + 20, Y + 20, CLR_YELLOW, CLR_BROWN);
+        GLn(Hps, X + 22, Y + 19, X + 29, Y + 19, CLR_DARKBLUE);
+        FBox(Hps, X + 17, Y + 9, X + 19, Y + 14, CLR_WHITE, CLR_DARKGRAY);
+        GLn(Hps, X + 22, Y + 12, X + 28, Y + 12, CLR_DARKBLUE);
+        GLn(Hps, X + 22, Y + 7, X + 26, Y + 7, CLR_DARKBLUE);
+        GLn(Hps, X + 11, Y + 15, X + 14, Y + 15, CLR_DARKGREEN);
+        GLn(Hps, X + 11, Y + 14, X + 14, Y + 14, CLR_DARKGREEN);
       End;
     IC_GAMESRV :
       Begin

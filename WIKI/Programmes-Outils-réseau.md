@@ -201,6 +201,8 @@ Essais dans QEMU contre un serveur Gopher d'essai (menus en UTF-8, document text
 <img width="640" height="480" alt="OS2-Zero : Client Gopher, résultats d'une recherche" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GOPHER3.png" />
 <img width="640" height="480" alt="OS2-Zero : Client Gopher, logithèque (fichiers à télécharger)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GOPHER4.png" />
 
+<b>Nouveau</b> : OS2-Zero a aussi son propre <b>Serveur Gopher</b> (GOPHSRV.EXE, même dossier ; voir [Serveurs](Serveurs#outils-réseau--serveur-gopher-appsgophsrvpas-nouveau)). Son bouton <b>Client Gopher</b> ouvre le Client Gopher sur le serveur du poste (<code>gopher://adresse/</code>), qui en affiche les menus, enregistre ses fichiers et y fait des recherches.
+
 ## Outils réseau : Messagerie Telegram (APPS/TELEGRAM.PAS)
 
 

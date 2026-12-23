@@ -552,6 +552,18 @@ echo "== ZeroSMB (OS2PC : APPS/ZEROSMB.PAS, serveur SMB2/SMB3 compatible Windows
 #   fpc -Mtp -O1 -ogamesrv APPS/GAMESRV.PAS
 echo "== Serveur de jeux (OS2PC : APPS/GAMESRV.PAS, GNP/1, salons, relais, statistiques)"
 "$W/os2pc" -Q "$ROOT/APPS/GAMESRV.PAS" "$W/cd/GAMESRV.EXE"
+# Serveur Gopher (dossier Outils reseau) : un seul source, APPS/GOPHSRV.PAS
+# (Gopher RFC 1436 sur TCP 70 : menus gophermap facon Gophernicus/Bucktooth ou
+# listes automatiques, textes CP850 -> UTF-8, binaires, recherche plein texte de
+# type 7, Gopher+ minimal ; selecteurs confines au dossier publie C:\GOPHER, cree
+# avec un site d'exemple ; console de PM : apercu du menu, dossiers, editeur de
+# gophermap, connexions, statistiques, journal ; GOPHSRV /? pour les parametres ;
+# ligne RUN=...GOPHSRV.EXE /START de CONFIG.SYS pour le demarrer avec OS2-Zero ;
+# plus de serveur quand la fenetre est fermee) ; il se compile aussi avec Free
+# Pascal pour les essais sous Linux :
+#   fpc -Mtp -O1 -ogophsrv APPS/GOPHSRV.PAS
+echo "== Serveur Gopher (OS2PC : APPS/GOPHSRV.PAS, RFC 1436, gophermap, recherche, Gopher+)"
+"$W/os2pc" -Q "$ROOT/APPS/GOPHSRV.PAS" "$W/cd/GOPHSRV.EXE"
 # Outil de migration (dossier Systeme OS2-Zero) : un seul source, APPS/MIGTOOLS.PAS
 # (images de disque RAW, VHD, VDI, VMDK, QCOW2 ; AWS : EBS direct et AMI ; Oracle
 # OCI : Object Storage et image personnalisee ; HTTPS ecrit en Pascal avec
