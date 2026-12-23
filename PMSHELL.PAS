@@ -498,6 +498,11 @@ Const
     en PSP : page Web (barre de titre bleu nuit, titre, lignes de texte) et
     crayon jaune qui l'ecrit }
   IC_CMSADMIN = 303;
+  { Outils reseau : Serveur FTP (APPS/FTPSRV.PAS), serveur FTP (RFC 959)
+    qui n'existe que tant que le programme tourne : serveur (tour grise) et
+    dossier jaune avec une fleche verte (envoi) et une fleche bleue
+    (reception) }
+  IC_FTPSRV = 306;
   { Outils reseau : Serveur Gopher (APPS/GOPHSRV.PAS), serveur Gopher
     (RFC 1436, port 70) qui n'existe que tant que le programme tourne :
     tour grise de serveur reliee par un trait vert a un menu Gopher blanc
@@ -21737,7 +21742,8 @@ Begin
            FileExists('C:\SSHSRV.EXE') Or FileExists('C:\IRCCLI.EXE') Or
            FileExists('C:\NNTPCLI.EXE') Or FileExists('C:\GOPHERCL.EXE') Or
            FileExists('C:\TELEGRAM.EXE') Or FileExists('C:\TCPCFG.EXE') Or
-           FileExists('C:\GAMESRV.EXE') Or FileExists('C:\GOPHSRV.EXE') Then
+           FileExists('C:\GAMESRV.EXE') Or FileExists('C:\GOPHSRV.EXE') Or
+           FileExists('C:\FTPSRV.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_NETTOOLS, 'Outils r'#130'seau', '');
         { Outils IA : Python 3, Sumy et l'Agent conversationnel }
         If FileExists('C:\PYTHON3.EXE') Or FileExists('C:\SUMY.EXE') Or FileExists('C:\AGENTIA.EXE') Then
@@ -22302,6 +22308,11 @@ Begin
           commande CMD.EXE depuis un client SSH (APPS/SSHSRV.PAS) }
         If FileExists('C:\SSHSRV.EXE') Then
           Dummy := NewItem(V, IC_SSHSRV, OB_GAME, 'Serveur SSH', 'C:\SSHSRV.EXE');
+        { Serveur FTP (RFC 959, mode passif, comptes, acces anonyme en
+          lecture seule) : n'existe que tant que le programme tourne ; ligne
+          RUN= de CONFIG.SYS pour l'avoir au demarrage (APPS/FTPSRV.PAS) }
+        If FileExists('C:\FTPSRV.EXE') Then
+          Dummy := NewItem(V, IC_FTPSRV, OB_GAME, 'Serveur FTP', 'C:\FTPSRV.EXE');
         { ZeroSMB : serveur de fichiers SMB2/SMB3 compatible Windows (partages
           de dossiers, toujours avec un compte ; lance par CONFIG.SYS seulement
           si la ligne RUN= y est) (APPS/ZEROSMB.PAS) }
@@ -27174,6 +27185,26 @@ Begin
         GLn(Hps, X + 22, Y + 7, X + 26, Y + 7, CLR_DARKBLUE);
         GLn(Hps, X + 11, Y + 15, X + 14, Y + 15, CLR_DARKGREEN);
         GLn(Hps, X + 11, Y + 14, X + 14, Y + 14, CLR_DARKGREEN);
+      End;
+    IC_FTPSRV :
+      Begin
+        { serveur (tour grise) et dossier jaune ; fleche verte vers le haut
+          (envoi) et fleche bleue vers le bas (reception) }
+        FBox(Hps, X + 1, Y + 1, X + 11, Y + 26, CLR_PALEGRAY, CLR_BLACK);
+        GLn(Hps, X + 3, Y + 22, X + 9, Y + 22, CLR_DARKGRAY);
+        GLn(Hps, X + 3, Y + 19, X + 9, Y + 19, CLR_DARKGRAY);
+        GDisc(Hps, X + 6, Y + 6, 1, CLR_GREEN);
+        FBox(Hps, X + 13, Y + 2, X + 31, Y + 15, CLR_YELLOW, CLR_BROWN);
+        GBox(Hps, X + 13, Y + 15, X + 20, Y + 17, CLR_YELLOW, DRO_FILL);
+        GBox(Hps, X + 13, Y + 15, X + 20, Y + 17, CLR_BROWN, DRO_OUTLINE);
+        GLn(Hps, X + 18, Y + 19, X + 18, Y + 29, CLR_DARKGREEN);
+        GLn(Hps, X + 15, Y + 26, X + 18, Y + 29, CLR_DARKGREEN);
+        GLn(Hps, X + 21, Y + 26, X + 18, Y + 29, CLR_DARKGREEN);
+        GLn(Hps, X + 26, Y + 19, X + 26, Y + 29, CLR_DARKBLUE);
+        GLn(Hps, X + 23, Y + 22, X + 26, Y + 19, CLR_DARKBLUE);
+        GLn(Hps, X + 29, Y + 22, X + 26, Y + 19, CLR_DARKBLUE);
+        GLn(Hps, X + 16, Y + 6, X + 28, Y + 6, CLR_BROWN);
+        GLn(Hps, X + 16, Y + 10, X + 28, Y + 10, CLR_BROWN);
       End;
     IC_GAMESRV :
       Begin

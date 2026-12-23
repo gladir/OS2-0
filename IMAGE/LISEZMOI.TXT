@@ -3622,6 +3622,36 @@ la boite le dit et propose de le vider. D'autres interpreteurs
 (AmigaDOS, OS-9...) s'ajouteront par une ligne de la table ShTab du
 source. L'aide (F1), qui etait coupee a 255 caracteres, est complete.
 
+Serveur FTP (FTPSRV.EXE, dossier Outils reseau)
+-----------------------------------------------
+Serveur FTP (RFC 959, port 21) : les dossiers d'OS2-Zero depuis curl,
+FileZilla, ftp ou le Client FTP d'OS2-Zero. Un seul source,
+APPS\FTPSRV.PAS. Le serveur n'existe que tant que le programme tourne ;
+Options -> Demarrer avec OS/2 ajoute (ou retire) la ligne
+RUN=C:\FTPSRV.EXE /START /MIN de CONFIG.SYS. Menus Fichier, Serveur
+(Demarrer, Arreter, Deconnecter les clients), Comptes, Affichage
+(connexions en cours, transferts recents, journal, statistiques),
+Options (Parametres : port, ports passifs 50000-50099, adresse annoncee,
+clients, inactivite, essais, verrouillage, acces anonyme, journal) et
+Aide (Utilisation, Protocole FTP, Architecture en trois pages).
+Commandes : USER PASS ACCT REIN QUIT SYST FEAT OPTS HELP STAT NOOP ALLO
+TYPE MODE STRU PWD CWD CDUP MKD RMD LIST NLST MLSD MLST SIZE MDTM RETR
+STOR APPE STOU DELE RNFR RNTO REST ABOR PASV EPSV PORT EPRT ; noms en
+UTF-8 ; plusieurs clients a la fois.
+Comptes : nom, mot de passe (8 caracteres au moins, lettres et chiffres,
+PBKDF2-HMAC-SHA-256 sale dans FTPSRV.USR, jamais en clair), dossier
+racine (le client n'en sort pas) et droit (lecture seule ou lecture et
+ecriture). Acces anonyme (anonymous, ftp) desactive par defaut, toujours
+en lecture seule. 3 essais par connexion, adresse verrouillee 5 minutes
+apres 5 echecs ; .., lecteurs et noms de peripheriques refuses ; mode
+actif vers l'adresse du client seulement (port >= 1024).
+Parametres : /? /START /MIN /PORT:n /ADDUSER:nom /PASSWORD:mot
+[/ROOT:dossier] [/READONLY] /DELUSER:nom /ANONYMOUS:ON|OFF /PASV:a-b
+/SELFTEST. Fichiers : C:\FTPSRV (ou D:\FTPSRV) : FTPSRV.CFG, .USR, .LOG,
+PUBLIC, FICHIERS.
+Limite : FTP n'est pas chiffre (AUTH TLS refuse) ; hors du reseau local,
+passer par un tunnel chiffre (VPN) ou utiliser ZeroSMB (SMB3 chiffre).
+
 ZeroSMB (ZEROSMB.EXE, dossier Outils reseau)
 --------------------------------------------
 Serveur de fichiers SMB2/SMB3 compatible Windows : un dossier d'OS2-Zero

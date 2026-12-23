@@ -530,6 +530,17 @@ echo "== Serveur Bureau a distance (OS2PC : APPS/RDPSRV.PAS, RDP, TLS + NLA)"
 #   fpc -Mtp -O1 -osshsrv APPS/SSHSRV.PAS
 echo "== Serveur SSH (OS2PC : APPS/SSHSRV.PAS, SSH-2 chiffre, CMD.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/SSHSRV.PAS" "$W/cd/SSHSRV.EXE"
+# Serveur FTP (dossier Outils reseau) : un seul source, APPS/FTPSRV.PAS (RFC 959,
+# FEAT/OPTS UTF8, MLSD/MLST, SIZE, MDTM, REST, PASV/EPSV et PORT/EPRT ; comptes
+# avec dossier racine en lecture seule ou en lecture et ecriture, mots de passe
+# en PBKDF2-HMAC-SHA-256, acces anonyme en lecture seule desactive par defaut ;
+# fenetre de PM ; le serveur n'existe que tant que FTPSRV tourne, ligne
+# RUN=...FTPSRV.EXE /START /MIN de CONFIG.SYS pour l'avoir au demarrage ;
+# FTPSRV /? pour les parametres) ; il se compile aussi avec Free Pascal (essais
+# sous Linux, sans fenetre) :
+#   fpc -Mtp -O1 -oftpsrv APPS/FTPSRV.PAS
+echo "== Serveur FTP (OS2PC : APPS/FTPSRV.PAS, RFC 959, mode passif, comptes)"
+"$W/os2pc" -Q "$ROOT/APPS/FTPSRV.PAS" "$W/cd/FTPSRV.EXE"
 # ZeroSMB (dossier Outils reseau) : un seul source, APPS/ZEROSMB.PAS (serveur de
 # fichiers SMB 2.0.2 a 3.1.1 sur TCP 445, et 139 en option ; SMB1 refuse ;
 # NTLMv2 seulement, aucun partage tant qu'aucun compte n'existe ; signature
