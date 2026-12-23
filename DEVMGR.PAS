@@ -864,6 +864,16 @@ Begin
         8 : Begin
               Cat := 10; Drv := 'BIOS (INT 13h) seulement';
             End;
+        14 : Begin
+               { onduleur (HID Power Device) : lu par UPS.EXE }
+               Cat := 10;
+               If FileExists('C:\UPS.EXE') Then Drv := 'UPS.EXE (HID Power Device) sur GAMEPAD.DLL'
+               Else
+               Begin
+                 Drv := 'UPS.EXE absent';
+                 Ok := 0;
+               End;
+             End;
       Else
         Cat := 10; Drv := 'aucun'; Ok := 0;
       End;

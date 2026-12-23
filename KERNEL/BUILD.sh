@@ -400,6 +400,9 @@ echo "== Manettes de jeu USB : GAMEPAD.DLL"
 # GAMEPAD.DLL lit aussi un point d'interruption generique (UsbIntOpen, UsbIntRead,
 # UsbIntClose : file de 4 Ko) et reconnait les adaptateurs Bluetooth (classe
 # E0h/01h/01h) : les evenements HCI de BLUETOOT.EXE (Bluetooth, Outils reseau)
+# GAMEPAD.DLL reconnait aussi les onduleurs USB (interface HID dont le descripteur de
+# rapport est de la classe Power Device, pages 84h/85h : genre K_UPS = 14), lus par
+# UPS.EXE (UPS, dossier Systeme OS2-Zero) par UsbCtl et UsbIntOpen/UsbIntRead
 echo "== Cameras USB (UVC) : CAMERA.DLL"
 "$W/os2pc" -Q "$ROOT/DLL/CAMERA.PAS" "$W/cd/CAMERA.DLL" > "$W/CAMERA.log" 2>&1 || { cat "$W/CAMERA.log"; exit 1; }
 # W32GUI.DLL (DLL/W32GUI.PAS) : fenetre et dessin Win32 (RegisterClassA, CreateWindowExA,
@@ -584,6 +587,15 @@ echo "== North Commander (OS2PC : APPS/NC.PAS, d'apres NC.PAS du depot NORTONCOM
 # Serveur et Jeux)
 echo "== Architecture (OS2PC : APPS/ARCHITEC.PAS, schemas techniques d'OS2-Zero)"
 "$W/os2pc" -Q "$ROOT/APPS/ARCHITEC.PAS" "$W/cd/ARCHITEC.EXE"
+# UPS (dossier Systeme OS2-Zero) : un seul source, APPS/UPS.PAS ; surveillance
+# des onduleurs : UPS USB de la classe HID Power Device (CyberPower, APC, Eaton,
+# Tripp Lite... : descripteur de rapport, GET_REPORT et point d'interruption par
+# la couche USB generique de GAMEPAD.DLL, genre K_UPS) et UPS serie de COM2 a
+# COM4 (Megatec Q1, APC smart) ; jauges, graphique, journal C:\UPS.LOG, reglages
+# C:\UPS.INI, arret propre du systeme si la batterie est faible (si coche, compte
+# a rebours annulable), mode demonstration (donnees simulees, ainsi nomme)
+echo "== UPS (OS2PC : APPS/UPS.PAS, onduleurs USB HID Power Device et serie)"
+"$W/os2pc" -Q "$ROOT/APPS/UPS.PAS" "$W/cd/UPS.EXE"
 # Traducteur de langue (dossier Productivite) : ARGOS-TRANSLATE.PAS du depot
 # VIE (regles et lexiques de 22 langues) avec un editeur Unicode, la langue
 # d'origine et la langue cible, une barre d'outils et la correspondance des

@@ -179,7 +179,17 @@ Library GAMEPAD;
               peripherique ouvert (2 au plus) ; ce qui deborde est perdu et
               compte ;
        UsbIntClose(Poignee) : arrete la lecture (les tampons restent armes
-              et sont vides a la reouverture). }
+              et sont vides a la reouverture).
+ 13. Onduleurs (UPS) USB, pour UPS.EXE : une interface HID dont le
+     descripteur de rapport commence par une collection d'application de
+     la classe Power Device (84h:04h UPS, 84h:05h Power Supply, ou page
+     85h Battery System) donne le genre "Onduleur USB (HID Power Device)"
+     (K_UPS = 14) au lieu d'"autre" : ce n'est ni une manette, ni une
+     souris. CyberPower (0764h), APC (051Dh), Eaton/MGE (0463h), Tripp
+     Lite (09AEh)... Rien n'est lu ici : UPS.EXE relit le descripteur de
+     rapport et les rapports de caracteristique par UsbCtl (GET_REPORT),
+     et les rapports d'entree par UsbIntOpen / UsbIntRead (le point
+     d'interruption IN de cette interface est retenu). }
 
 { ==================================================================== }
 { PROTOCOLE : debut                                                     }
@@ -204,6 +214,7 @@ Const
   K_AUDIO = 11;         { peripherique audio USB (classe 01h) }
   K_TVTUNER = 12;       { syntoniseur TV Mygica A681B / PT682C (pilote dans TV.EXE) }
   K_BLUETOOTH = 13;     { adaptateur Bluetooth, HCI sur USB (BLUETOOT.EXE) }
+  K_UPS = 14;           { onduleur (UPS), HID Power Device (UPS.EXE) }
 
   { TGpState : LongInt d'indice }
   ST_CONN = 0; ST_BTN = 1; ST_LX = 2; ST_LY = 3; ST_RX = 4; ST_RY = 5;
@@ -3595,6 +3606,7 @@ Begin
     K_AUDIO : KindName := 'Audio USB';
     K_TVTUNER : KindName := 'Syntoniseur TV USB (Mygica A681B)';
     K_BLUETOOTH : KindName := 'Adaptateur Bluetooth (HCI)';
+    K_UPS : KindName := 'Onduleur USB (HID Power Device)';
   Else
     KindName := 'P'#130'riph'#130'rique USB (classe ' + HexN(Dv[D].Cls, 2) + 'h)';
   End;
@@ -3840,8 +3852,40 @@ Begin
   Else Dv[D].Interval := IfIvIn[I];
 End;
 
+{ descripteur de rapport d'un onduleur (HID Power Device) : la premiere
+  collection d'application (A1h 01h) suit l'usage 84h:04h (UPS), 84h:05h
+  (Power Supply) ou un usage de la page 85h (Battery System) }
+Function HidIsPower(Src, Len : LongInt) : Boolean;
+Var P, B, Sz, V, K, Pg, U : LongInt;
+Begin
+  HidIsPower := False;
+  P := 0; Pg := 0; U := -1;
+  While P < Len Do
+  Begin
+    B := RdB(Src + P);
+    If B = $FE Then Exit;
+    Sz := B And 3;
+    If Sz = 3 Then Sz := 4;
+    V := 0;
+    For K := Sz - 1 DownTo 0 Do
+      If P + 1 + K < Len Then V := (V Shl 8) Or RdB(Src + P + 1 + K);
+    P := P + 1 + Sz;
+    If (B And $FC) = $04 Then Pg := V
+    Else If (B And $FC) = $08 Then
+    Begin
+      If Sz = 4 Then U := V Else U := (Pg Shl 16) Or V;
+    End
+    Else If (B And $FC) = $A0 Then
+    Begin
+      HidIsPower := (V = 1) And ((U = $00840004) Or (U = $00840005) Or (((U Shr 16) And $FFFF) = $85));
+      Exit;
+    End;
+  End;
+End;
+
 { HID : descripteur de rapport de l'interface I -> resultat de HidParse
-  (avec le mode d'essai force, pour reconnaitre aussi souris et tablettes) }
+  (avec le mode d'essai force, pour reconnaitre aussi souris et tablettes) ;
+  3 : onduleur (HID Power Device, pour UPS.EXE) }
 Function HidProbe(D, I : LongInt) : LongInt;
 Var R, L, Sv : LongInt;
 Begin
@@ -3854,6 +3898,11 @@ Begin
   If IfSub[I] = 1 Then R := Ctl(D, $21, $0B, 1, IfN[I], 0);
   R := Ctl(D, $81, 6, $2200, IfN[I], L);
   If R <= 0 Then Exit;
+  If HidIsPower(Dv[D].Mem + DM_CBUF, R) Then
+  Begin
+    HidProbe := 3;
+    Exit;
+  End;
   Sv := TestMode;
   TestMode := 1;
   HidProbe := HidParse(D, Dv[D].Mem + DM_CBUF, R);
@@ -3863,10 +3912,11 @@ End;
 { Enumerer le peripherique du port P du controleur H }
 Function EnumPort(H, P : LongInt) : Boolean;
 Var
-  X, Sp, D, K, R, M, Lang, Tot, IM, IP, IS, Best, BKind, Hr, BInt : LongInt;
+  X, Sp, D, K, R, M, Lang, Tot, IM, IP, IS, Best, BKind, Hr, BInt, UpsI : LongInt;
   Ok : Boolean;
 Begin
   EnumPort := False;
+  UpsI := -1;
   X := PI(H, P);
   Sp := HcPortReset(H, P);
   If Sp = -2 Then
@@ -4043,9 +4093,22 @@ Begin
           End
           Else If (BKind = K_NONE) Or (BKind = K_KBD) Then BKind := K_MOUSE;
         End
+        Else If Hr = 3 Then
+        Begin
+          { onduleur : son point d'interruption est lu par UPS.EXE
+            (UsbIntOpen), pas par GpPoll }
+          If (BKind = K_NONE) Or (BKind = K_KBD) Or (BKind = K_MOUSE) Then
+          Begin
+            BKind := K_UPS;
+            IntBInt[D] := IfIvIn[K];
+            UpsI := K;
+          End;
+        End
         Else If (BKind = K_NONE) And (IfProto[K] = 2) Then BKind := K_MOUSE;
       End;
     End;
+  { onduleur : l'interface HID du descripteur Power Device }
+  If (BKind = K_UPS) And (UpsI >= 0) Then UseIf(D, UpsI);
   { adaptateur Bluetooth (HCI sur USB) : interface E0h/01h/01h (sans fil,
     radiofrequence, Bluetooth), ou FFh/01h/01h chez Broadcom et Apple ; il
     l'emporte sur une interface HID (clavier ou souris du mode HID proxy).

@@ -7201,3 +7201,30 @@ l'indique. BLUETOOT /TEST ecrit l'etat et une recherche de 12 s sur COM1.
 Comme la Manette de jeu, l'application prend les controleurs USB au BIOS :
 le clavier et la souris USB emules par le BIOS ne repondent plus ensuite
 (le clavier et la souris PS/2 restent).
+
+UPS (nouveau)
+-------------
+Le dossier Systeme OS2-Zero contient l'application UPS (UPS.EXE) : elle
+surveille les alimentations sans interruption (UPS, ou onduleurs). Elle
+detecte les UPS USB de la classe HID Power Device (CyberPower, APC,
+Eaton, Tripp Lite...) par la couche USB de GAMEPAD.DLL, et les UPS serie
+de COM2 a COM4 (protocoles Megatec Q1 et APC smart, 2400 bauds ; COM1,
+console serie du noyau, seulement si l'option est cochee). L'onglet Etat
+donne la liste des UPS, l'etat (secteur, batterie, charge), les temoins,
+deux jauges (charge de la batterie, charge de l'UPS), l'autonomie et les
+mesures (tensions, frequence, temperature...) ; Graphique trace la charge
+de la batterie, la charge de l'UPS et la tension d'entree sur 10 minutes
+ou une heure ; Journal donne les evenements (Fichier -> Enregistrer le
+journal : C:\UPS.LOG) ; Details montre les champs HID lus ; Options regle
+le seuil de batterie faible, les ports examines et l'action (reglages
+dans C:\UPS.INI). A une coupure de courant, un bandeau previent ; quand la
+batterie devient faible, et seulement si "Arreter le systeme" est coche,
+un compte a rebours (Echap ou Annuler l'arret pour l'arreter) precede un
+arret propre du systeme. Menu UPS : Detecter (F5), Essai de la batterie
+et Couper l'alarme (apres confirmation, si l'UPS le permet), Mode
+demonstration (ou UPS /DEMO : UPS simule, "donnees simulees" dans le
+titre et la barre d'etat, l'arret n'est jamais execute). UPS /TEST ecrit
+la detection et trois lectures sur COM1. Comme la Manette de jeu, la
+lecture USB prend les controleurs USB au BIOS : le clavier et la souris
+USB emules par le BIOS ne repondent plus ensuite (decocher USB dans les
+options l'evite).
