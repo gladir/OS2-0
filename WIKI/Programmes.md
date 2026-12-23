@@ -3,7 +3,7 @@ Les programmes d'OS2-Zero sont rangés dans les dossiers du bureau (Workplace Sh
 | Dossier | Contenu |
 |---|---|
 | [Applications principales](Applications-principales) | Explorateur OS2-Zero, Calculatrice, Navigateur Web, WorDium, Excelsior, Outlink, Paint, Gestionnaire des tâches |
-| [Système OS2-Zero](Programmes-Système) | Architecture, Outil de migration, Virtualisation, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement, Grep pour OS2Zero, Éditeur Hex, Archive compressé, Bash |
+| [Système OS2-Zero](Programmes-Système) | Architecture, Outil de migration, Virtualisation, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement, Grep pour OS2Zero, Éditeur Hex, Archive compressé, Bash, UPS |
 | [Productivité](Programmes-Productivité) | Maximilien CRM, Sample Accounting, Acrodoc, News Master, PresentPoint, Bloc-notes, Traducteur, CorailDRAW, PhotoEditor, Calendrier, Horloge |
 | [Jeux](Programmes-Jeux) | 76 jeux de Presentation Manager : cartes, plateau, arcade, réflexion, simulation, et les Statistiques de jeu |
 | [Multimédia](Programmes-Multimédia) | Audio numérique, Lecteur MP3, Notator, Essai OpenGL, Manette, Caméra, Convertisseur et Visionneuse vidéo, Compteur de décibels |

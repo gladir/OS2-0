@@ -1,0 +1,53 @@
+/* CMS OS2-Zero - theme Warp : le site dans l'apparence d'OS/2 Warp 3 :
+   bureau sarcelle, fenetres grises en relief, barres de titre bleues. */
+body { margin: 0; background: #008080; color: #000000; font-family: Helv, Helvetica, Arial, sans-serif; font-size: 13px; }
+a { color: #000080; }
+#page { max-width: 900px; margin: 10px auto; background: #c0c0c0; border: 2px outset #ffffff; }
+#header { background: #000080; color: #ffffff; padding: 6px 10px; border-bottom: 2px solid #000000; }
+.site-title a { color: #ffffff; font-size: 18px; font-weight: bold; text-decoration: none; }
+.tagline { color: #c0c0ff; font-size: 12px; }
+#nav { background: #c0c0c0; border-bottom: 1px solid #808080; padding: 1px 4px; }
+#nav ul.menu { list-style: none; margin: 0; padding: 0; }
+#nav ul.menu li { display: inline-block; position: relative; }
+#nav ul.menu li a { display: block; padding: 3px 9px; color: #000000; text-decoration: none; }
+#nav ul.menu li.on a, #nav ul.menu li a:hover { background: #000080; color: #ffffff; }
+#nav ul.sub { display: none; position: absolute; left: 0; top: 100%; background: #c0c0c0; border: 2px outset #ffffff; list-style: none; margin: 0; padding: 0; min-width: 160px; }
+#nav li:hover ul.sub { display: block; }
+table#body { width: 100%; }
+td#content { vertical-align: top; padding: 8px; }
+td#sidebar { vertical-align: top; width: 220px; padding: 8px 8px 8px 0; }
+td#sidebar.left { padding: 8px 0 8px 8px; }
+.post { background: #ffffff; border: 2px inset #ffffff; padding: 0 0 8px 0; margin: 0 0 10px 0; }
+.entry-title { background: #000080; color: #ffffff; font-size: 14px; margin: 0 0 6px 0; padding: 3px 8px; }
+.entry-title a { color: #ffffff; text-decoration: none; }
+.post.sticky .entry-title { background: #800080; }
+.entry-meta, .entry-footer, .entry-content, .post-nav, .more, .featured, .reading, .views, .share, .edit-link { padding-left: 10px; padding-right: 10px; }
+.entry-meta, .entry-footer { font-size: 11px; color: #404040; }
+.entry-content { line-height: 1.45; }
+.featured img { max-width: 100%; border: 2px inset #ffffff; }
+.archive-header { background: #c0c0c0; border: 2px groove #ffffff; padding: 4px 8px; margin: 0 0 10px 0; }
+.archive-title { font-size: 14px; margin: 0; color: #000080; }
+.widget { background: #c0c0c0; border: 2px outset #ffffff; margin: 0 0 10px 0; padding: 0 0 6px 0; }
+.widget h3 { background: #000080; color: #ffffff; margin: 0 0 4px 0; padding: 2px 6px; font-size: 12px; }
+.widget ul { margin: 0; padding: 0 6px 0 22px; }
+.widget p, .widget form { margin: 4px 6px; }
+.widget .count { color: #404040; }
+.comments { background: #c0c0c0; border: 2px groove #ffffff; padding: 6px 10px; }
+.comments h2 { font-size: 13px; color: #000080; }
+.comment-list, .children { list-style: none; padding: 0; }
+.children { margin-left: 26px; }
+.comment { background: #ffffff; border: 2px inset #ffffff; padding: 4px 8px; margin: 0 0 6px 0; }
+.comment-meta { font-size: 11px; color: #404040; }
+input, textarea { background: #ffffff; border: 2px inset #ffffff; font-family: Helv, Helvetica, Arial, sans-serif; }
+button { background: #c0c0c0; border: 2px outset #ffffff; padding: 2px 10px; font-family: Helv, Helvetica, Arial, sans-serif; }
+.notice { background: #ffffe0; border: 2px solid #000080; padding: 4px 8px; }
+.pagination, .post-nav { background: #c0c0c0; border: 2px groove #ffffff; padding: 4px 8px; margin: 0 0 10px 0; }
+.pagination span.current { border: 2px inset #ffffff; background: #ffffff; padding: 0 4px; }
+.post-nav .next { float: right; }
+.toc { background: #ffffe0; border: 1px solid #808080; margin: 0 0 8px 0; padding: 4px 8px; font-size: 12px; }
+.reading, .views, .share { font-size: 11px; color: #404040; }
+.gallery img { margin: 2px; border: 2px inset #ffffff; }
+#footer { background: #c0c0c0; border-top: 2px groove #ffffff; padding: 6px 10px; font-size: 11px; }
+#footer .footer-widgets .widget { display: inline-block; width: 30%; vertical-align: top; margin-right: 2%; }
+#footer ul.menu { list-style: none; padding: 0; margin: 0 0 4px 0; }
+#footer ul.menu li { display: inline; margin-right: 10px; }

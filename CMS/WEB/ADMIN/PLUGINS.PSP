@@ -1,0 +1,72 @@
+<%
+{ CMS OS2-Zero - Extensions : liste (extensions en Pascal livrees et
+  extensions "dossier" de WEB\PLUGINS), activation, desactivation,
+  recherche de nouvelles extensions, reglage de l'anti-indesirables. }
+Uses CmsCore, CmsDb, CmsSec, CmsPlug, CmsPost, CmsCmt, CmsLay;
+
+Var
+  Rs : RecordSet;
+  Act, Err, Log, Nm : String;
+  On_ : Boolean;
+
+Begin
+  Require('manage_options');
+  Act := Param('action');
+  Nm := LowerCase(Param('plugin'));
+  Err := '';
+  If ((Act = 'activate') Or (Act = 'deactivate')) And (Nm <> '') Then
+  Begin
+    On_ := Act = 'activate';
+    If Not CsrfGetOk Then FlashErr('Lien expiré : recommencez.')
+    Else If PluginToggle(Nm, On_, Err) Then Flash('Extension ' + IfS(On_, 'activée', 'désactivée') + ' : ' +
+      DbScalar('SELECT Title FROM CmsPlugin WHERE Name = ' + SqlS(Nm)) + '.')
+    Else FlashErr(Err);
+    Response.Redirect('/ADMIN/PLUGINS.PSP');
+  End;
+  If (Act = 'scan') And CsrfGetOk Then
+  Begin
+    Log := '';
+    PluginsScan(Log);
+    If Log = '' Then Flash('Aucune nouvelle extension.') Else Flash(StrReplace(Log, #10, ' '));
+    Response.Redirect('/ADMIN/PLUGINS.PSP');
+  End;
+  If IsPost And (Act = 'antispam') Then
+  Begin
+    If Not CsrfOk Then FlashErr('Le formulaire a expiré : recommencez.')
+    Else
+    Begin
+      SetOpt('plug.antispam.mots', Clip(LowerCase(Param('mots')), 250));
+      Flash('Liste des mots interdits enregistrée.');
+    End;
+    Response.Redirect('/ADMIN/PLUGINS.PSP');
+  End;
+  AdminOpen('Extensions', 'plugins');
+  WriteLn('<p>' + ActLink('/ADMIN/PLUGINS.PSP?action=scan', 'Rechercher les extensions') + ' (fichiers WEB\PLUGINS\*.INI)</p>');
+  WriteLn('<table class="list"><tr><th>Extension</th><th>Description</th></tr>');
+  Rs := Db.Query('SELECT Name, Title, Description, Version, Author, Kind, Active FROM CmsPlugin ORDER BY Title');
+  While Not Rs.Eof Do
+  Begin
+    WriteLn('<tr valign="top"' + IfS(Rs['Active'] = 1, ' class="active"', '') + '><td><b>' + H(Rs['Title']) + '</b><div class="row-actions">' +
+            IfS(Rs['Active'] = 1, ActLink('/ADMIN/PLUGINS.PSP?action=deactivate&amp;plugin=' + Rs['Name'], 'Désactiver'),
+            ActLink('/ADMIN/PLUGINS.PSP?action=activate&amp;plugin=' + Rs['Name'], 'Activer')) + '</div></td><td>' +
+            H(Rs['Description']) + '<br><small>Version ' + H(Rs['Version']) + ' &middot; ' + H(Rs['Author']) + ' &middot; ' +
+            IfS(Rs['Kind'] = 'pascal', 'extension en Pascal (unité CmsPlug)', 'extension dossier WEB\PLUGINS\' + UpperCase(Rs['Name'])) +
+            IfS(Rs['Active'] = 1, ' &middot; <b>active</b>', '') + '</small></td></tr>');
+    Rs.Next;
+  End;
+  Rs.Close;
+  WriteLn('</table>');
+  If PlugActive('antispam') Then
+  Begin
+    WriteLn('<div class="box"><h2>Anti-indésirables : mots interdits</h2><form method="post" action="/ADMIN/PLUGINS.PSP">' + CsrfField +
+            '<input type="hidden" name="action" value="antispam"><p><input type="text" name="mots" size="48" value="' +
+            H(Opt('plug.antispam.mots', 'casino,viagra,crypto-gain,pret rapide,bitcoin gratuit')) + '"></p>' +
+            '<p class="hint">Séparés par des virgules. Un commentaire qui en contient un, ou qui a plus de deux liens, est classé indésirable.</p>' +
+            '<p>' + Btn('Enregistrer') + '</p></form></div>');
+  End;
+  WriteLn('<p class="hint">Une extension « dossier » se fait sans programmer : un fichier WEB\PLUGINS\NOM.INI (Nom=, Description=, ' +
+          'Version=, Auteur=) et un dossier WEB\PLUGINS\NOM\ avec HEAD.HTM, HAUT.HTM, PIED.HTM, APRES.HTM ou STYLE.CSS, insérés dans ' +
+          'les pages du site. Voir l''exemple ANNONCE.</p>');
+  AdminClose;
+End.
+%>

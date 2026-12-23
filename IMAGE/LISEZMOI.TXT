@@ -7083,6 +7083,21 @@ Nouveaux parametres de ZeroCode : /LISTE /JSON (evenement "sessions"),
 /MODELES /JSON (evenement "models") et /SESSION:id /REJOUER (relit une
 conversation en evenements JSON). CODE /TEST : 222 essais sur COM1.
 
+ZeroCode : telechargement d'un modele local (corrige)
+-----------------------------------------------------
+Corrige : ZeroCode s'arretait sur SYS3175 TRAP 0010 (virgule flottante)
+au premier acces au reseau, sur un vrai processeur ou sous VirtualBox.
+Le noyau appelait l'initialisation du pilote reseau (E1000.DLL,
+PCNET.DLL...) dans le fil de travail de ZeroCode, dont les calculs
+avaient laisse des exceptions x87 en attente ; le code d'entree de la
+DLL (mot de controle 1332h) les demasquait. CallEntry garde maintenant
+l'etat x87 du fil (FNSTENV), l'efface pendant l'initialisation (FNCLEX)
+et le rend ensuite (FLDENV). Corrige aussi : la fenetre restait figee
+sur "Connexion a us.aws.cdn.hf.co..." pendant le telechargement (le fil
+rend maintenant la main toutes les 20 ms : progression en Mo et en %),
+et un petit modele (contexte de 2048 jetons) refusait le premier
+message ; la reponse est alors limitee a la place qui reste.
+
 Pascal Developer : menus Executer et Compiler, accents (nouveau, corrige)
 ------------------------------------------------------------------------
 Corrige : le menu s'appelait "Fenetre" avec un accent grave ; les
@@ -7201,3 +7216,90 @@ l'indique. BLUETOOT /TEST ecrit l'etat et une recherche de 12 s sur COM1.
 Comme la Manette de jeu, l'application prend les controleurs USB au BIOS :
 le clavier et la souris USB emules par le BIOS ne repondent plus ensuite
 (le clavier et la souris PS/2 restent).
+
+WiFi (nouveau)
+--------------
+Le dossier Outils reseau contient l'application WiFi (WIFI.EXE), avec les
+menus et l'apparence d'OS/2 (Fichier, Reseaux, Affichage, Options, Aide).
+OS2-Zero n'a pas encore de pilote WiFi (802.11) : le reseau passe par la
+carte filaire. L'application reconnait les adaptateurs WiFi du bus PCI
+(classes 02h/80h et 0Dh, table de 176 puces Intel, Atheros/Qualcomm,
+Broadcom, Realtek, MediaTek, Ralink, Marvell) et les cles USB (table de 88
+modeles), et donne pour chacun la puce, le bus, les identifiants, la norme
+et le micrologiciel qu'un pilote devrait charger. Les cles USB ne sont
+cherchees que sur demande (Options -> Chercher les cles USB WiFi, ou
+WIFI /USB) : la pile USB de GAMEPAD.DLL prend alors les controleurs USB au
+BIOS, et un clavier ou une souris USB emules par le BIOS peuvent cesser de
+repondre (le clavier et la souris PS/2 restent). L'onglet Connexion montre
+l'etat reel de la connexion filaire (TCPIP32 : carte, MAC, IP, masque,
+passerelle, DNS, DHCP). Le mode demonstration (F9, WIFI /DEMO, ou propose
+au demarrage) montre des reseaux SIMULES, comme le titre et la barre
+d'etat l'indiquent : liste triable (clic sur un titre de colonne), force
+du signal dans le temps, occupation des canaux 2,4 et 5 GHz avec le canal
+conseille, details, et une connexion simulee par la boite Se connecter
+(cle masquee). Les profils sont dans C:\WIFI.INI, sans aucun mot de
+passe : il est redemande a chaque connexion. Fichier -> Enregistrer la
+liste ecrit C:\WIFI.TXT. WIFI /TEST [/DEMO] ecrit l'etat sur COM1.
+
+UPS (nouveau)
+-------------
+Le dossier Systeme OS2-Zero contient l'application UPS (UPS.EXE) : elle
+surveille les alimentations sans interruption (UPS, ou onduleurs). Elle
+detecte les UPS USB de la classe HID Power Device (CyberPower, APC,
+Eaton, Tripp Lite...) par la couche USB de GAMEPAD.DLL, et les UPS serie
+de COM2 a COM4 (protocoles Megatec Q1 et APC smart, 2400 bauds ; COM1,
+console serie du noyau, seulement si l'option est cochee). L'onglet Etat
+donne la liste des UPS, l'etat (secteur, batterie, charge), les temoins,
+deux jauges (charge de la batterie, charge de l'UPS), l'autonomie et les
+mesures (tensions, frequence, temperature...) ; Graphique trace la charge
+de la batterie, la charge de l'UPS et la tension d'entree sur 10 minutes
+ou une heure ; Journal donne les evenements (Fichier -> Enregistrer le
+journal : C:\UPS.LOG) ; Details montre les champs HID lus ; Options regle
+le seuil de batterie faible, les ports examines et l'action (reglages
+dans C:\UPS.INI). A une coupure de courant, un bandeau previent ; quand la
+batterie devient faible, et seulement si "Arreter le systeme" est coche,
+un compte a rebours (Echap ou Annuler l'arret pour l'arreter) precede un
+arret propre du systeme. Menu UPS : Detecter (F5), Essai de la batterie
+et Couper l'alarme (apres confirmation, si l'UPS le permet), Mode
+demonstration (ou UPS /DEMO : UPS simule, "donnees simulees" dans le
+titre et la barre d'etat, l'arret n'est jamais execute). UPS /TEST ecrit
+la detection et trois lectures sur COM1. Comme la Manette de jeu, la
+lecture USB prend les controleurs USB au BIOS : le clavier et la souris
+USB emules par le BIOS ne repondent plus ensuite (decocher USB dans les
+options l'evite).
+
+CMS d'OS2-Zero (CMS.PAK) et CMS Administration (CMSADMIN.EXE)
+-------------------------------------------------------------
+
+Le CMS d'OS2-Zero est un site de publication qui fonctionne a la maniere
+de WordPress (realisation propre a OS2-Zero) : articles dates (brouillon,
+en attente, planifie, publie, corbeille), pages, categories et
+etiquettes, commentaires moderes, mediatheque, themes (Aurore, Ocean,
+Warp), menus, widgets, extensions (temps de lecture, sommaire, partage,
+compteur de lectures, anti-indesirables, citation du jour, Annonce),
+utilisateurs et roles (Administrateur, Editeur, Auteur, Contributeur,
+Abonne), flux RSS, plan du site, adresses lisibles (/2026/12/titre/,
+/categorie/nom/, /flux/). Pages PSP dans WEB, regles dans les unites
+Pascal de UNIT (CMSCORE, CMSDB, CMSSEC, CMSPOST, CMSTHEME, CMSPLUG...),
+donnees dans une base Btrieve (DB, 12 tables).
+CMS Administration (bureau > Outils reseau) : menus Fichier, Serveur,
+Base, Aide. Fichier > Tout installer : port (8081), titre du site et
+administrateur (mot de passe masque, 8 caracteres, une lettre et un
+chiffre) ; extrait CMS.PAK dans C:\SERVER\CMS (D:\SERVER\CMS depuis le
+CD-ROM), ajoute le site (WEBSRV /SITE CMS ... /404:/INDEX.PSP), cree la
+base (WEBSRV /PSPOUT SETUP.PSP), demarre le serveur. Site :
+http://localhost:8081/ ; administration :
+http://localhost:8081/ADMIN/INDEX.PSP. Base > Sauvegarder, Restaurer,
+Statistiques ; Fichier > Desinstaller (base gardee ou non) ; Aide >
+Index de l'aide, Architecture du CMS.
+Aucun compte livre : mots de passe gardes en empreinte salee (SHA-256),
+jamais en clair ni dans un journal ; jeton CSRF ; verrouillage apres
+cinq echecs.
+Serveur Web : une page d'erreur 404 en PSP (Erreur=404,/INDEX.PSP ;
+WEBSRV /SITE ... /404:page) est executee pour toute adresse inconnue,
+l'adresse d'origine dans Request.ServerVariables('URL').
+Ligne de commande : CMSADMIN /INSTALL [dossier], /SITE [port], /SETUP
+admin motdepasse [courriel] [titre], /BACKUP, /STATS. Details :
+\SERVER\CMS\LISEZMOI.TXT.
+  MKPAK CMS.PAK ..\CMS LOG TEMP BACKUP CONFIG
+  OS2PC APPS\CMSADMIN.PAS                   -> CMSADMIN.EXE

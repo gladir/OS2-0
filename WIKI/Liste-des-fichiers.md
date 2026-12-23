@@ -763,6 +763,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette application, Bluetooth (dossier Outils réseau, BLUETOOT.EXE), détecte les périphériques Bluetooth classiques (BR/EDR) et basse consommation (LE) par un adaptateur USB (classe E0h/01h/01h) ou la partie Bluetooth d'une carte PCIe combinée Wi-Fi + Bluetooth (USB interne) : commandes HCI par la couche USB de GAMEPAD.DLL (Inquiry avec RSSI et EIR, Remote_Name_Request, balayage LE), liste (nom, adresse, type, genre, signal), détails (classe décodée, apparence, fabricant, données EIR), graphique de la force du signal sur 60 s ou 5 min, page Adaptateur et journal HCI, enregistrement de la liste dans C:\BLUETOOT.TXT, mode démonstration (données simulées, indiqué dans le titre), <code>/TEST</code> sur COM1.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/WIFI.PAS</b></td>
+			<td>Cette application, WiFi (dossier Outils réseau, WIFI.EXE), reconnaît les adaptateurs WiFi du bus PCI (classes 02h/80h et 0Dh, table de 176 puces Intel, Atheros/Qualcomm, Broadcom, Realtek, MediaTek, Ralink, Marvell) et les clés USB (table de 88 VID:PID ; recherche USB par GAMEPAD.DLL seulement sur demande), avec la norme, le pilote de référence et le micrologiciel exigé (OS2-Zero n'a pas encore de pilote 802.11) ; connexion filaire actuelle lue par <code>TCPIPINFO</code> dans un fil de travail ; mode démonstration (réseaux simulés, indiqué dans le titre et la barre d'état) : liste triable, signal dans le temps, occupation des canaux 2,4/5 GHz et canal conseillé, détails, boîte Se connecter (clé masquée, jamais enregistrée), connexion simulée, profils C:\WIFI.INI sans mot de passe ; liste dans C:\WIFI.TXT, <code>/TEST</code> sur COM1.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/UPS.PAS</b></td>
+			<td>Cette application, UPS (dossier Système OS2-Zero, UPS.EXE), surveille les alimentations sans interruption (onduleurs) : UPS USB de la classe HID Power Device (CyberPower, APC, Eaton, Tripp Lite... : descripteur de rapport analysé, rapports de caractéristique et d'entrée par la couche USB de GAMEPAD.DLL, usages de NUT, corrections CyberPower) et UPS série de COM2 à COM4 (Megatec Q1, APC smart ; COM1 sur option) ; liste, état, jauges, mesures, graphique sur 10 min ou 1 h, journal (C:\UPS.LOG), détails (champs HID), options (C:\UPS.INI), alerte de coupure et de batterie faible, arrêt propre du système après un compte à rebours annulable (si coché), essai de la batterie et alarme coupée (après confirmation), mode démonstration (données simulées, indiqué partout), <code>/TEST</code> sur COM1.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/WEBSRV.PAS</b></td>
 			<td>Serveur Web (dossier Outils réseau du bureau) : un seul fichier source pour le serveur (<code>WEBSRV /SERVICE</code> : HTTP/1.1, HTTPS en TLS 1.3, hôtes virtuels, pages <b>.psp</b> (Pascal Server Pages), <b>.asp</b> (VBScript) et <b>.php</b> (PHP) compilées et exécutées dans le serveur) et sa console de Presentation Manager dans le style d'IIS (arbre des sites et des fonctionnalités, panneau qui suit l'arbre, volet Actions, menus déroulants) ; démarrage avec OS/2 par une ligne <code>RUN=</code> de CONFIG.SYS, désactivé par défaut.</td>
 		</tr>
@@ -861,6 +869,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>UNIPASCAL/</b></td>
 			<td>UniPascal : CRM et gestion d'entreprise dans l'esprit de Dynamics, en pages PSP (<code>WEB/</code> : CRM, ventes, finances, inventaire, administration ; <code>STUDIO/</code> : personnalisation) dont les règles d'affaires sont dans des unités Pascal (<code>UNIT/</code>), sur une base au format de Btrieve 5.x (<code>DB/</code>). Empaqueté par <b>TOOLS/MKPAK.PAS</b> en UNIPASCL.PAK.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/CMSADMIN.PAS</b></td>
+			<td>CMS Administration (nouveau, dossier Outils réseau du bureau) : installe le CMS d'OS2-Zero (archive CMS.PAK) dans <code>C:\SERVER\CMS</code> (<code>D:\SERVER\CMS</code> depuis le CD-ROM), ajoute son site au Serveur Web (page 404 <code>/INDEX.PSP</code> : adresses lisibles), crée sa base Btrieve et son administrateur, démarre et arrête le serveur, ouvre le site et l'administration, sauvegarde et restaure la base, montre les chiffres du site, aide et diagramme de l'architecture ; menus et apparence d'OS/2.</td>
+		</tr>
+		<tr>
+			<td><b>CMS/</b></td>
+			<td>CMS d'OS2-Zero (nouveau) : blogue et site Web à la manière de WordPress, en pages PSP (<code>WEB/</code> : site public, contrôleur frontal <code>INDEX.PSP</code>, flux RSS, plan du site ; <code>WEB/ADMIN/</code> : tableau de bord, articles, pages, éditeur, catégories, étiquettes, médiathèque, commentaires, thèmes, menus, widgets, extensions, utilisateurs, réglages, outils ; thèmes Aurore, Océan et Warp ; extension Annonce) dont les règles sont dans des unités Pascal (<code>UNIT/</code> : CMSCORE, CMSDB, CMSSCHEM, CMSSEC, CMSPOST, CMSTHEME, CMSPLUG...), sur une base Btrieve (<code>DB/</code>, 12 tables). Documentation : <code>CMS/LISEZMOI.TXT</code>. Empaqueté par <b>TOOLS/MKPAK.PAS</b> en CMS.PAK.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/NOTEPAD.PAS</b></td>

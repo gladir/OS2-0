@@ -1,0 +1,61 @@
+<%
+{ CMS OS2-Zero - Apparence > Themes : liste des themes (WEB\THEMES\*.INI)
+  avec un apercu en couleurs (Couleurs= du fichier INI), activation. }
+Uses CmsCore, CmsDb, CmsSec, CmsTheme, CmsPost, CmsCmt, CmsLay;
+
+Var
+  L, T, Cur, Cols, Err : String;
+  K, J : Integer;
+
+Function Col(N : Integer) : String;
+Var C : String;
+Begin
+  C := Trim(Field(Cols, ',', N));
+  If (Length(C) <> 7) Or (Copy(C, 1, 1) <> '#') Then C := '#c0c0c0';
+  Col := C;
+End;
+
+Begin
+  Require('manage_options');
+  If (Param('action') = 'activate') And (Param('theme') <> '') Then
+  Begin
+    If Not CsrfGetOk Then FlashErr('Lien expiré : recommencez.')
+    Else If ThemeSwitch(Param('theme'), Err) Then Flash('Nouveau thème activé : ' + ThemeInfo(UpperCase(Param('theme')), 'Nom') + '.')
+    Else FlashErr(Err);
+    Response.Redirect('/ADMIN/THEMES.PSP');
+  End;
+  AdminOpen('Thèmes', 'appearance');
+  Cur := ThemeActive;
+  L := ThemeList;
+  WriteLn('<div class="themes">');
+  K := 2;
+  T := Field(L, '|', K);
+  While T <> '' Do
+  Begin
+    Cols := ThemeInfo(T, 'Couleurs');
+    WriteLn('<div class="theme' + IfS(T = Cur, ' active', '') + '">');
+    { apercu : en-tete, contenu, barre laterale }
+    WriteLn('<table class="shot" cellspacing="0" style="background:' + Col(1) + '"><tr><td colspan="2" style="background:' + Col(2) +
+            ';color:#fff;height:22px"><b>' + H(Opt('blogname', CmsName)) + '</b></td></tr><tr>');
+    If ThemeInfo(T, 'Barre') = 'gauche' Then WriteLn('<td style="width:30%;border-right:2px solid ' + Col(4) + '">&nbsp;</td>');
+    Write('<td style="color:' + Col(3) + ';height:70px;vertical-align:top"><span style="color:' + Col(4) + '"><b>Bonjour</b></span>');
+    For J := 1 To 3 Do Write('<br>_____ ____ ___');
+    WriteLn('</td>');
+    If ThemeInfo(T, 'Barre') = 'droite' Then WriteLn('<td style="width:30%;border-left:2px solid ' + Col(4) + '">&nbsp;</td>');
+    WriteLn('</tr></table>');
+    WriteLn('<h3>' + H(ThemeInfo(T, 'Nom')) + IfS(T = Cur, ' <span class="state">(actif)</span>', '') + '</h3>');
+    WriteLn('<p>' + H(ThemeInfo(T, 'Description')) + '</p><p class="hint">Version ' + H(ThemeInfo(T, 'Version')) + ' &middot; ' +
+            H(ThemeInfo(T, 'Auteur')) + ' &middot; barre latérale : ' + H(ThemeInfo(T, 'Barre')) + '</p>');
+    If T <> Cur Then WriteLn('<p>' + ActLink('/ADMIN/THEMES.PSP?action=activate&amp;theme=' + T, 'Activer') + ' &middot; ' +
+                             '<a href="/" target="_blank">Voir le site</a></p>')
+    Else WriteLn('<p><a href="/ADMIN/MENUS.PSP">Menus</a> &middot; <a href="/ADMIN/WIDGETS.PSP">Widgets</a></p>');
+    WriteLn('</div>');
+    K := K + 1;
+    T := Field(L, '|', K);
+  End;
+  WriteLn('</div>');
+  WriteLn('<p class="hint">Un thème est un fichier WEB\THEMES\NOM.INI et un dossier WEB\THEMES\NOM\ avec sa feuille de style ' +
+          'STYLE.CSS : copiez un thème livré pour créer le vôtre.</p>');
+  AdminClose;
+End.
+%>

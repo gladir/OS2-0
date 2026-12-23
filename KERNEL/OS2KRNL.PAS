@@ -10295,13 +10295,32 @@ Begin
     End;
 End;
 
+{ Initialisation d'une DLL dans le fil qui la charge. Le code d'entree
+  d'une DLL d'OS2PC charge le mot de controle x87 1332h (exceptions IE,
+  ZE et OE demasquees). Un fil cree par DosCreateThread commence avec
+  l'etat de FNINIT (tout masque) : ses calculs y laissent des indicateurs
+  en attente sans faute (division par zero, debordement...). Si ce fil
+  est le premier a charger une DLL (le pilote reseau au premier acces au
+  reseau, par exemple), le FLDCW de la DLL demasque l'indicateur et
+  l'instruction x87 suivante leve TRAP 0010 dans la DLL (ZEROCODE.EXE en
+  telechargeant un modele, sur un vrai processeur ou sous VirtualBox ;
+  QEMU sans KVM ne leve pas ces exceptions). L'environnement x87 du fil
+  (mot de controle, indicateurs) est donc garde (FNSTENV, sur la pile),
+  les indicateurs effaces (FNCLEX) pendant l'initialisation, puis tout
+  est rendu (FLDENV) : la DLL ne change plus le mot de controle du fil. }
 Procedure CallEntry(E : LongInt);
 Begin
   EntryTmp := E;
   asm
     pushad
+    sub esp,28
+    db 0D9h,34h,24h       { fnstenv [esp] }
+    db 0DBh,0E2h          { fnclex }
     mov eax,EntryTmp
     call eax
+    db 0DBh,0E2h          { fnclex }
+    db 0D9h,24h,24h       { fldenv [esp] }
+    add esp,28
     popad
   end;
 End;

@@ -399,6 +399,7 @@ F1CAEE	Musefelle
 4D7C76	En mappe kan ikke slippes i seg selv.
 F8999A	En stasjon kan verken flyttes eller kopieres; Ctrl+Skift oppretter en snarvei.
 E73590	UniPascal-administrasjon
+BEEAA6	CMS-administrasjon
 1B6DB8	Bruk Oppgavebehandling for å lukke en
 40AE63	VCCTL - Sement og betong
 1CEB72	Lås datamaskinen

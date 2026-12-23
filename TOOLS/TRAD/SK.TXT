@@ -402,6 +402,7 @@ F1CAEE	Pasca na myši
 4D7C76	Priečinok nemožno pustiť do neho samého.
 F8999A	Jednotku nemožno presunúť ani skopírovať; Ctrl+Shift vytvorí odkaz.
 E73590	Správa UniPascalu
+BEEAA6	Správa CMS
 1B6DB8	Správcom úloh zatvorte
 40AE63	VCCTL - Cement a betón
 1CEB72	Zamknúť počítač

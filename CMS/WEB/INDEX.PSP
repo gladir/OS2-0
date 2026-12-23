@@ -1,0 +1,238 @@
+<%
+{ CMS OS2-Zero - controleur frontal du site public.
+  Toutes les adresses du site passent ici :
+    - adresses simples : /INDEX.PSP?p=12, ?page_id=3, ?cat=nouvelles, ?tag=x,
+      ?author=login, ?m=202612, ?s=recherche, ?feed=rss, &paged=2 ;
+    - adresses lisibles : /2026/12/bonjour/, /a-propos/, /categorie/nouvelles/,
+      /etiquette/x/, /auteur/login/, /2026/12/, /flux/, .../page/2/.
+      Le Serveur Web execute cette page pour toute adresse qui n'existe pas
+      (page d'erreur 404 du site : Erreur=404,/INDEX.PSP), l'adresse
+      d'origine restant dans Request.ServerVariables('URL').
+  CmsSeo.RouteParse decode l'adresse ; la page choisit la vue (accueil,
+  article, page, archive, recherche, flux, introuvable) et le theme actif
+  (CmsTheme) l'habille. }
+Uses CmsCore, CmsDb, CmsText, CmsSec, CmsFmt, CmsSeo, CmsTaxo, CmsPost, CmsPlug, CmsTheme, CmsFeed;
+
+Var
+  Rs : RecordSet;
+  Id, N, Pages, Per, Total, K, TermId, Au : Integer;
+  Where, Title, Head, Base, Desc, Ids, Q, Url, Ty, St, Order : String;
+  Ok : Boolean;
+
+{ liste paginee d'articles }
+Procedure ListPosts(W, Hd, Ds, Bs : String; Home : Boolean);
+Begin
+  Per := OptInt('posts_per_page', 5);
+  If (Per < 1) Or (Per > 50) Then Per := 5;
+  Total := DbCount('CmsPost', 'PType = ''post'' AND Status = ''publish''' + W);
+  Pages := (Total + Per - 1) Div Per;
+  If (RtPaged > 1) And (RtPaged > Pages) Then
+  Begin
+    NotFound;
+    Exit;
+  End;
+  If RtPaged > 1 Then PageOpen(IfS(Hd <> '', Hd + ' - ', '') + 'Page ' + IntToStr(RtPaged), Ds, PagedLink(Bs, RtPaged))
+  Else PageOpen(Hd, Ds, Bs);
+  If Hd <> '' Then
+  Begin
+    WriteLn('<div class="archive-header"><h1 class="archive-title">' + H(Hd) + '</h1>');
+    If Ds <> '' Then WriteLn('<div class="archive-description">' + H(Ds) + '</div>');
+    WriteLn('</div>');
+  End;
+  If Home Then Order := 'Sticky DESC, PostDate DESC' Else Order := 'PostDate DESC';
+  If Total = 0 Then
+  Begin
+    WriteLn('<div class="post"><h2 class="entry-title">Rien trouvé</h2><div class="entry-content"><p>');
+    If RtKind = 'search' Then WriteLn('Aucun article ne correspond à votre recherche. Essayez d''autres mots.')
+    Else WriteLn('Aucun article publié ici pour le moment.');
+    WriteLn('</p></div></div>');
+  End;
+  Rs := Db.Query('SELECT Id FROM CmsPost WHERE PType = ''post'' AND Status = ''publish''' + W + ' ORDER BY ' + Order +
+                 ' LIMIT ' + IntToStr(Per) + ' OFFSET ' + IntToStr((RtPaged - 1) * Per));
+  While Not Rs.Eof Do
+  Begin
+    PostArticle(Rs['Id'], False);
+    Rs.Next;
+  End;
+  Rs.Close;
+  PagerNav(Bs, RtPaged, Pages);
+  PageClose;
+End;
+
+{ article ou page seul }
+Procedure ShowSingle(Pid : Integer);
+Var Rq : RecordSet; Pt, Ps, Pd, Md, Ex, Lnk, Prev, Next : String;
+Begin
+  Rq := Db.Query('SELECT PType, Status, Title, Slug, PostDate, ParentId, MetaDesc, Excerpt FROM CmsPost WHERE Id = ' +
+                 IntToStr(Pid));
+  If Rq.Eof Then
+  Begin
+    Rq.Close;
+    NotFound;
+    Exit;
+  End;
+  Pt := Rq['PType']; Ps := Rq['Status']; Pd := Rq['PostDate'];
+  Lnk := PostLink(Pid, Pt, Rq['Slug'], Pd, Rq['ParentId']);
+  Title := Rq['Title']; Md := Rq['MetaDesc']; Ex := Rq['Excerpt'];
+  Rq.Close;
+  { non publie : apercu pour qui peut le modifier }
+  If (Ps <> 'publish') And Not (LoggedIn And PostCanEdit(Pid)) Then
+  Begin
+    NotFound;
+    Exit;
+  End;
+  { adresse canonique : /INDEX.PSP?p=12 -> /2026/12/bonjour/ (adresses lisibles) }
+  If (Ps = 'publish') And (Lnk <> RtPath) And (Copy(Lnk, 1, 1) = '/') And (Pos('?', Lnk) = 0) And
+     (Request.QueryString('preview') = '') And (Request.QueryString('replytocom') = '') And
+     (Request.ServerVariables('REQUEST_METHOD') = 'GET') Then
+  Begin
+    Response.Status := '301 Moved Permanently';
+    Response.Redirect(Lnk);
+  End;
+  If Md = '' Then Md := Ex;
+  PageOpen(Title, Md, Lnk);
+  PostArticle(Pid, True);
+  If Ps = 'publish' Then HookViewed(Pid);
+  If Pt = 'post' Then
+  Begin
+    Prev := ''; Next := '';
+    Rq := Db.Query('SELECT Id, Title, Slug, PostDate FROM CmsPost WHERE PType = ''post'' AND Status = ''publish'' AND ' +
+                   'PostDate < ' + SqlS(Pd) + ' ORDER BY PostDate DESC LIMIT 1');
+    If Not Rq.Eof Then
+      Prev := '<a class="prev" href="' + PostLink(Rq['Id'], 'post', Rq['Slug'], Rq['PostDate'], 0) + '">&laquo; ' +
+              H(Rq['Title']) + '</a>';
+    Rq.Close;
+    Rq := Db.Query('SELECT Id, Title, Slug, PostDate FROM CmsPost WHERE PType = ''post'' AND Status = ''publish'' AND ' +
+                   'PostDate > ' + SqlS(Pd) + ' ORDER BY PostDate LIMIT 1');
+    If Not Rq.Eof Then
+      Next := '<a class="next" href="' + PostLink(Rq['Id'], 'post', Rq['Slug'], Rq['PostDate'], 0) + '">' +
+              H(Rq['Title']) + ' &raquo;</a>';
+    Rq.Close;
+    If (Prev <> '') Or (Next <> '') Then WriteLn('<div class="post-nav">' + Prev + ' ' + Next + '</div>');
+  End;
+  If (Ps = 'publish') And ((Pt = 'post') Or (DbScalar('SELECT CmtOpen FROM CmsPost WHERE Id = ' + IntToStr(Pid)) = '1')) Then
+    CommentsBlock(Pid);
+  PageClose;
+End;
+
+Begin
+  If Not DbInstalled Then Response.Redirect('/ADMIN/SETUP.PSP');
+  PublishDue;
+  RouteParse;
+  If RtKind = 'feed' Then
+  Begin
+    Where := '';
+    Title := '';
+    If Param('cat') <> '' Then
+    Begin
+      TermId := TermIdBySlug('category', LowerCase(Param('cat')));
+      Ids := TermPostIds(TermId);
+      If Ids = '' Then Ids := '0';
+      Where := ' AND Id IN (' + Ids + ')';
+      Title := TermName(TermId);
+    End;
+    FeedRss(Where, Title);
+    Response.End;
+  End;
+  If (RtKind = 'post') Or (RtKind = 'page') Then ShowSingle(RtId)
+  Else If RtKind = 'single' Then
+  Begin
+    { par le nom : un article publie d'abord, sinon une page }
+    Id := 0;
+    Rs := Db.Query('SELECT Id, PType, PostDate, Status FROM CmsPost WHERE Slug = ' + SqlS(RtSlug) + ' AND Status <> ''trash'' ' +
+                   'ORDER BY Id');
+    While Not Rs.Eof Do
+    Begin
+      Ok := True;
+      If (RtY > 0) And ((Rs['PType'] <> 'post') Or (StrToIntDef(Copy(Rs['PostDate'], 1, 4), 0) <> RtY)) Then Ok := False;
+      If Ok And ((Id = 0) Or (Rs['Status'] = 'publish')) Then Id := Rs['Id'];
+      Rs.Next;
+    End;
+    Rs.Close;
+    If Id = 0 Then NotFound Else ShowSingle(Id);
+  End
+  Else If RtKind = 'cat' Then
+  Begin
+    TermId := TermIdBySlug('category', RtSlug);
+    If TermId = 0 Then NotFound
+    Else
+    Begin
+      Ids := TermPostIds(TermId);
+      { les sous-categories aussi }
+      Rs := Db.Query('SELECT Id FROM CmsTerm WHERE ParentId = ' + IntToStr(TermId));
+      While Not Rs.Eof Do
+      Begin
+        If TermPostIds(Rs['Id']) <> '' Then Ids := Ids + IfS(Ids <> '', ',', '') + TermPostIds(Rs['Id']);
+        Rs.Next;
+      End;
+      Rs.Close;
+      If Ids = '' Then Ids := '0';
+      ListPosts(' AND Id IN (' + Ids + ')', 'Catégorie : ' + TermName(TermId),
+                DbScalar('SELECT Description FROM CmsTerm WHERE Id = ' + IntToStr(TermId)), TermLink('category', RtSlug), False);
+    End;
+  End
+  Else If RtKind = 'tag' Then
+  Begin
+    TermId := TermIdBySlug('tag', RtSlug);
+    If TermId = 0 Then NotFound
+    Else
+    Begin
+      Ids := TermPostIds(TermId);
+      If Ids = '' Then Ids := '0';
+      ListPosts(' AND Id IN (' + Ids + ')', 'Étiquette : ' + TermName(TermId),
+                DbScalar('SELECT Description FROM CmsTerm WHERE Id = ' + IntToStr(TermId)), TermLink('tag', RtSlug), False);
+    End;
+  End
+  Else If RtKind = 'author' Then
+  Begin
+    Au := StrToIntDef(DbScalar('SELECT Id FROM CmsUser WHERE Login = ' + SqlS(RtSlug)), 0);
+    If Au = 0 Then NotFound
+    Else ListPosts(' AND AuthorId = ' + IntToStr(Au), 'Auteur : ' + AuthorName(Au),
+                   DbScalar('SELECT Bio FROM CmsUser WHERE Id = ' + IntToStr(Au)), AuthorLink(RtSlug), False);
+  End
+  Else If RtKind = 'date' Then
+  Begin
+    If (RtY < 1900) Or (RtY > 9999) Or (RtM < 0) Or (RtM > 12) Then NotFound
+    Else If RtM > 0 Then
+      ListPosts(' AND PostDate LIKE ' + SqlS(IntToStr(RtY) + '-' + Pad(RtM, 2) + '%'), 'Mois : ' + MonthName(RtM) + ' ' +
+                IntToStr(RtY), '', MonthLink(RtY, RtM), False)
+    Else ListPosts(' AND PostDate LIKE ' + SqlS(IntToStr(RtY) + '-%'), 'Année : ' + IntToStr(RtY), '', MonthLink(RtY, 0), False);
+  End
+  Else If RtKind = 'search' Then
+  Begin
+    Q := Clip(RtSlug, 60);
+    Q := StrReplace(StrReplace(Q, '%', ''), '_', ' ');
+    Ids := '';
+    Rs := Db.Query('SELECT Id FROM CmsPost WHERE PType = ''post'' AND Status = ''publish'' AND (Title LIKE ' +
+                   SqlS('%' + Q + '%') + ' OR Excerpt LIKE ' + SqlS('%' + Q + '%') + ')');
+    While Not Rs.Eof Do
+    Begin
+      Ids := Ids + IntToStr(Rs['Id']) + ',';
+      Rs.Next;
+    End;
+    Rs.Close;
+    Rs := Db.Query('SELECT OwnerId FROM CmsText WHERE Kind = ''P'' AND Chunk LIKE ' + SqlS('%' + Q + '%'));
+    While Not Rs.Eof Do
+    Begin
+      If Not InList(IntToStr(Rs['OwnerId']), ',' + Ids) Then Ids := Ids + IntToStr(Rs['OwnerId']) + ',';
+      Rs.Next;
+    End;
+    Rs.Close;
+    Ids := IdList(Ids);
+    If Ids = '' Then Ids := '0';
+    ListPosts(' AND Id IN (' + Ids + ')', 'Résultats de recherche pour « ' + Q + ' »', '', SearchLink(Q), False);
+  End
+  Else If RtKind = 'home' Then
+  Begin
+    K := OptInt('page_on_front', 0);
+    If (Opt('show_on_front', 'posts') = 'page') And (K > 0) And (RtPaged = 1) And
+       (DbCount('CmsPost', 'Id = ' + IntToStr(K) + ' AND Status = ''publish''') > 0) Then
+    Begin
+      RtPath := PostLinkId(K);
+      ShowSingle(K);
+    End
+    Else ListPosts('', '', Opt('blogdescription', ''), '/', True);
+  End
+  Else NotFound;
+End.
+%>

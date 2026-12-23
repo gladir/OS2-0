@@ -402,6 +402,7 @@ F1CAEE	Fare kapanı
 4D7C76	Bir klasör kendi içine bırakılamaz.
 F8999A	Sürücü taşınamaz veya kopyalanamaz; Ctrl+Shift kısayol oluşturur.
 E73590	UniPascal yönetimi
+BEEAA6	CMS yönetimi
 1B6DB8	Görev yöneticisiyle kapatın:
 40AE63	VCCTL - Çimento ve beton
 1CEB72	Bilgisayarı kilitle

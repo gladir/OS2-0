@@ -14,6 +14,8 @@ Le dossier **Outils réseau** du bureau regroupe les clients réseau. Ils utilis
 - [Outils réseau : Client Torrent (APPS/TORRENT.PAS) (nouveau)](#outils-réseau--client-torrent-appstorrentpas-nouveau)
 - [Outils réseau : Client SourceForge (APPS/SFCLIENT.PAS) (nouveau)](#outils-réseau--client-sourceforge-appssfclientpas-nouveau)
 - [Outils réseau : Bluetooth (APPS/BLUETOOT.PAS) (nouveau)](#outils-réseau--bluetooth-appsbluetootpas-nouveau)
+- [Outils réseau : WiFi (APPS/WIFI.PAS) (nouveau)](#outils-réseau--wifi-appswifipas-nouveau)
+- [Outils réseau : CMS Administration (APPS/CMSADMIN.PAS) (nouveau)](#outils-réseau--cms-administration-appscmsadminpas-nouveau)
 
 ## Outils réseau : Client FTP (APPS/FTPCLI.PAS)
 
@@ -350,3 +352,95 @@ Aide → Utilisation et Aide → À propos :
 
 <img width="640" height="480" alt="OS2-Zero : Bluetooth, aide (Utilisation)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BLUETOOTH_AIDE.png" />
 <img width="640" height="480" alt="OS2-Zero : Bluetooth, À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BLUETOOTH_A_PROPOS.png" />
+
+## Outils réseau : WiFi (APPS/WIFI.PAS) (nouveau)
+
+
+Le dossier <b>Outils réseau</b> contient l'application <b>WiFi</b> (WIFI.EXE, source [APPS/WIFI.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/WIFI.PAS), icône du symbole WiFi : un point et trois arcs bleus en éventail). Elle a les menus et l'apparence d'OS/2 Warp 3 (Fichier, Réseaux, Affichage, Options, Aide, avec mnémoniques ; fenêtre grise de 640 × 480 en 16 couleurs ; onglets de carnet ; boîte de connexion grise) et est écrite en un seul fichier source compilé par OS2PC.
+
+<b>OS2-Zero n'a pas encore de pilote WiFi (802.11)</b> : le réseau passe par TCPIP32.DLL et les pilotes filaires (E1000, PCNET, ENA, XENNET). L'application le dit clairement et ne montre jamais de réseau sans fil inventé en dehors du <b>mode démonstration</b>. Ce qu'elle fait réellement :
+
+<ul>
+	<li><b>Détection des adaptateurs WiFi</b> : le bus PCI est lu (espace de configuration par CF8h/CFCh, rien n'est écrit) ; sont retenues les cartes de la classe 02h/80h (« autre réseau », où se rangent presque toutes les cartes WiFi), de la classe 0Dh (sans fil) et toute puce d'une <b>table de 176 identifiants</b> : Intel (PRO/Wireless, Centrino, 7260 à AX211 et BE200), Atheros et Qualcomm (ath5k, ath9k, ath10k, ath11k, ath12k), Broadcom (b43, brcmsmac, brcmfmac, wl), Realtek (rtl818x, rtlwifi, rtw88, rtw89), MediaTek (mt76), Ralink (rt2x00), Marvell et Intersil. Les <b>clés USB</b> sont reconnues par leur VID:PID (table de 88 modèles : Realtek RTL8187/8188/8192/8811/8812/8821/8822, Atheros AR9271, Ralink et MediaTek RT2870/RT3070/RT5370/MT7601U/MT7610U/MT7612U, Broadcom, Marvell, et des clés TP-Link, Netgear, ASUS, Edimax, D-Link) ; la partie Bluetooth USB d'une carte Intel combinée (8087h) est signalée comme indice, ainsi qu'une clé Realtek encore en mode disque (0BDA:1A2B).</li>
+	<li>Pour chaque adaptateur : <b>nom de la puce</b>, bus et emplacement, identifiants, classe PCI, norme (802.11b/g à 802.11be, Wi-Fi 4 à 7), pilote de référence (celui de Linux, pour situer la puce) et le <b>micrologiciel exigé</b> (ex. <code>iwlwifi-cc-a0-*.ucode</code> pour l'AX200, <code>ath9k_htc/htc_9271-1.4.0.fw</code> pour l'AR9271), avec l'état « aucun pilote dans OS2-Zero ». Sans adaptateur, un message clair dit ce qui a été vu sur le bus PCI (cartes réseau et contrôleurs USB, lus sans y toucher) et sur l'USB.</li>
+	<li><b>Recherche USB sur demande seulement</b> (Options → Chercher les clés USB WiFi, après une confirmation, ou <code>WIFI /USB</code>) : la pile USB de GAMEPAD.DLL prend alors les contrôleurs USB au BIOS, et un clavier ou une souris USB que le BIOS émulait en PS/2 peut cesser de répondre jusqu'au redémarrage. C'est pourquoi WiFi ne l'ouvre jamais d'elle-même ; les contrôleurs USB présents sont déjà listés à partir du bus PCI.</li>
+	<li><b>Connexion actuelle</b> (onglet Connexion, et cadre en bas de l'onglet Réseaux) : l'état réel de l'interface lan0 lu par <code>TCPIPINFO</code> de TCPIP32.DLL : carte et pilote, adresse MAC, lien, adresse IP, masque, passerelle, DNS, DHCP (serveur, bail) ou adresse fixe, trames et octets reçus et envoyés. Comme TCPIPINFO peut attendre une configuration DHCP en cours, elle est appelée par un <b>fil de travail</b> (DosCreateThread) toutes les 2 s, jamais par le fil de la fenêtre.</li>
+</ul>
+
+<b>Mode démonstration</b> (Réseaux → Mode démonstration, F9, <code>WIFI /DEMO</code>, ou « Oui » à la proposition qui s'ouvre au démarrage quand il n'y a pas de pilote ; Options → Proposer la démonstration au démarrage la désactive) : douze réseaux <b>simulés</b> et fictifs (BSSID administrés localement, 02:5A:...), dont un masqué, un WEP, deux ouverts, un WPA3, un WPA2/WPA3 et un WPA2-Entreprise. Le titre devient « WiFi - Démonstration (données simulées) », la barre d'état porte une bande jaune « DÉMONSTRATION : données simulées » et chaque panneau le rappelle. Les signaux varient chaque seconde, un réseau (partage de connexion d'un téléphone) disparaît et revient.
+
+<ul>
+	<li><b>Réseaux</b> : liste avec SSID, BSSID, canal, bande 2,4/5 GHz, sécurité (Ouvert et WEP en rouge), signal en dBm et en barres de couleur ; un carré de couleur relie chaque ligne à sa courbe. Un clic sur un titre de colonne <b>trie</b> par cette colonne, un second clic inverse l'ordre (aussi par Affichage → Trier par) ; Options → Bande 2,4 GHz, Bande 5 GHz, Réseaux masqués filtrent la liste.</li>
+	<li><b>Signal</b> : force du signal dans le temps (-100 à -30 dBm, 60 s ou 5 min), une courbe par réseau, en couleur, avec la légende ; la courbe du réseau choisi est épaisse.</li>
+	<li><b>Canaux</b> : occupation des canaux 2,4 GHz (en MHz réels : chaque réseau est un trapèze de 20 ou 40 MHz, canaux 1 à 14) et 5 GHz (canaux 36 à 165 de 20 MHz côte à côte, blocs de 40 et 80 MHz, zone DFS des radars marquée) ; le <b>canal conseillé</b> est le moins encombré (1, 6 ou 11 en 2,4 GHz ; hors DFS d'abord en 5 GHz).</li>
+	<li><b>Détails</b> : fréquence, largeur, canal secondaire, DFS, norme, débit maximal, sécurité et chiffrement (avec un avertissement pour Ouvert et WEP), signal actuel, minimum, maximum et moyen, qualité, rapport signal/bruit, voisins de canal, profil enregistré.</li>
+	<li><b>Se connecter</b> (bouton, Entrée ou double-clic) : boîte de dialogue à l'OS/2 (réseau, sécurité, signal, <b>clé de sécurité masquée par des astérisques</b>, case « Mémoriser ce réseau (profil sans mot de passe) », boutons Se connecter, Annuler, Aide) ; la clé est vérifiée (WEP : 5 ou 13 caractères, ou 10 ou 26 chiffres hexadécimaux ; WPA2/WPA3 : 8 à 63 caractères) puis la connexion est <b>simulée</b> (association, échange en 4 temps WPA2 ou SAE WPA3, adresse DHCP simulée 192.168.1.x), sans émettre aucune trame, avec son journal dans l'onglet Connexion. La clé n'est jamais copiée dans une chaîne : seule sa longueur est gardée, le tampon et le champ sont effacés aussitôt ; elle n'est écrite ni dans un fichier, ni dans le journal, ni sur COM1. WPA2-Entreprise (802.1X) et les réseaux masqués ne sont pas simulés (message).</li>
+	<li><b>Profils</b> : <code>C:\WIFI.INI</code> garde les réseaux mémorisés (SSID, sécurité, bande, nombre de connexions, dernière connexion, démonstration) et les options, <b>jamais de mot de passe</b> : il est redemandé à chaque connexion. Réseaux → Profils enregistrés les montre, Réseaux → Oublier ce réseau retire celui du réseau choisi.</li>
+</ul>
+
+<b>Fichier → Enregistrer la liste</b> écrit <code>C:\WIFI.TXT</code> (réseaux, détails, connexion, adaptateurs) ; Fichier → Quitter (F3). <b>Aide</b> : Index (F1), Sécurité WiFi, Canaux WiFi, À propos. Le dessin se fait dans une image en mémoire recopiée par <code>GpiDrawBits</code> (seule la partie changée), à la minuterie de 250 ms ; les minuteries sont arrêtées tant qu'une boîte est ouverte.
+
+<b>Essai automatique</b> : <code>WIFI /TEST</code> écrit sur COM1 (<code>/CON</code> : sur la sortie standard) le bus PCI, les adaptateurs, l'état de TCPIP32, la vérification des tables (identifiants bien formés, aucun doublon) et l'identification de quelques puces de la table ; <code>/USB</code> y ajoute la recherche USB ; <code>WIFI /TEST /DEMO</code> ajoute 30 s de démonstration (liste, encombrement des canaux, conseil, tri) et une connexion simulée dont le profil, écrit dans <code>C:\WIFITEST.INI</code>, est relu pour vérifier qu'aucun mot de passe n'y figure.
+
+<b>Essais</b> : dans QEMU (carte e1000, pas d'adaptateur WiFi : QEMU n'en émule aucun et aucun de ses périphériques PCI ou USB ne permet de choisir l'identifiant d'une puce WiFi). Vérifiés : <code>WIFI /TEST /DEMO</code> (6 fonctions PCI lues, l'e1000 reconnue comme carte filaire et non comme WiFi, tables sans erreur, état TCPIP32 réel : 10.0.2.15, masque, passerelle, DNS, DHCP ; connexion simulée et profil relu sans mot de passe) ; l'interface sans pilote (proposition de démonstration, onglets Connexion et Adaptateurs) ; la recherche USB avec <code>-usb -device usb-net</code> (contrôleur UHCI et périphérique 0525:A4A2 vus par GAMEPAD.DLL) ; le mode démonstration (tri, filtres, graphiques, boîte Se connecter avec clé masquée, refus d'une clé WEP de 7 caractères, connexion simulée, profils, Enregistrer la liste). La <b>reconnaissance d'une vraie puce WiFi</b> n'a été essayée que sur la table elle-même (identification de 8086:2723, 168C:003E, 10EC:C822, 14C3:7961, 14E4:43A0 et des clés 0CF3:9271, 0BDA:8179, 148F:7601, 0BDA:1A2B dans <code>/TEST</code>), <b>pas avec un vrai adaptateur</b>.
+
+L'objet WiFi dans le dossier Outils réseau (après Bluetooth) :
+
+<img width="640" height="480" alt="OS2-Zero : WiFi, l'objet WiFi dans le dossier Outils réseau" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WIFI_DOSSIER.png" />
+
+Sans pilote WiFi (état réel dans QEMU : aucun adaptateur WiFi, connexion filaire par l'e1000) :
+
+<img width="640" height="480" alt="OS2-Zero : WiFi, sans pilote WiFi (aucun adaptateur, connexion filaire)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WIFI.png" />
+
+Au démarrage, sans pilote, WiFi le dit et propose la démonstration :
+
+<img width="640" height="480" alt="OS2-Zero : WiFi, proposition du mode démonstration" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WIFI_PROPOSE.png" />
+
+<b>Mode démonstration</b> (données <b>simulées</b>, comme le titre et la barre d'état l'indiquent) : liste des réseaux, connecté (simulé) à Maison-5G :
+
+<img width="640" height="480" alt="OS2-Zero : WiFi, mode démonstration (réseaux simulés)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WIFI_DEMO.png" />
+
+Force du signal dans le temps (démonstration, données simulées), réseau choisi en trait épais :
+
+<img width="640" height="480" alt="OS2-Zero : WiFi, force du signal (démonstration, données simulées)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WIFI_SIGNAL.png" />
+
+Occupation des canaux 2,4 et 5 GHz et canal conseillé (démonstration, données simulées) :
+
+<img width="640" height="480" alt="OS2-Zero : WiFi, occupation des canaux (démonstration, données simulées)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WIFI_CANAUX.png" />
+
+Détails d'un réseau (démonstration, réseau simulé) :
+
+<img width="640" height="480" alt="OS2-Zero : WiFi, détails d'un réseau (démonstration)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WIFI_DETAILS.png" />
+
+Boîte Se connecter : la clé de sécurité est masquée et ne sera pas enregistrée (démonstration) :
+
+<img width="640" height="480" alt="OS2-Zero : WiFi, boîte Se connecter (démonstration)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WIFI_CONNEXION.png" />
+
+Onglet Connexion : connexion filaire réelle (TCPIP32) puis connexion WiFi simulée et son journal (démonstration) :
+
+<img width="640" height="480" alt="OS2-Zero : WiFi, connexion actuelle et journal de la connexion simulée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WIFI_JOURNAL.png" />
+
+Onglet Adaptateurs après la recherche USB (QEMU avec <code>-usb -device usb-net</code> : contrôleur UHCI et périphérique USB réels, aucune clé WiFi) :
+
+<img width="640" height="480" alt="OS2-Zero : WiFi, onglet Adaptateurs après la recherche USB" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WIFI_ADAPTATEURS.png" />
+
+Confirmation avant la recherche USB :
+
+<img width="640" height="480" alt="OS2-Zero : WiFi, confirmation de la recherche USB" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WIFI_USB.png" />
+
+Menu Affichage :
+
+<img width="640" height="480" alt="OS2-Zero : WiFi, menu Affichage" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WIFI_MENU.png" />
+
+Profils enregistrés (sans mot de passe) et Aide → À propos :
+
+<img width="640" height="480" alt="OS2-Zero : WiFi, profils enregistrés (démonstration)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WIFI_PROFILS.png" />
+<img width="640" height="480" alt="OS2-Zero : WiFi, À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WIFI_A_PROPOS.png" />
+
+## Outils réseau : CMS Administration (APPS/CMSADMIN.PAS) (nouveau)
+
+
+<b>CMS Administration</b> (icône d'une page Web et d'un crayon, après UniPascal Administration) installe et gère le <b>CMS d'OS2-Zero</b>, un site de publication (blogue, pages, commentaires, thèmes, extensions) qui fonctionne à la manière de WordPress, écrit en pages PSP pour le Serveur Web avec ses règles dans des unités Pascal et ses données dans une base Btrieve, installé dans <code>\SERVER\CMS</code>. Menus d'OS/2 <i>Fichier</i>, <i>Serveur</i>, <i>Base</i> et <i>Aide</i> : <i>Tout installer</i> (port, titre du site, administrateur avec mot de passe masqué), mise à jour, désinstallation (en gardant ou non la base), démarrage et arrêt du Serveur Web, ouverture du site et de l'administration dans le Navigateur Web, sauvegarde et restauration de la base, chiffres du contenu, journaux, SQL Developer, aide et diagramme de l'architecture. Description complète, essais et captures : [Serveurs → CMS d'OS2-Zero](Serveurs#cms-dos2-zero--blogue-et-site-web-en-pascal-server-pages-cms-appscmsadminpas).
+
+<img width="640" height="480" alt="OS2-Zero : CMS Administration après l'installation" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMS_ADMIN.png" />
+<img width="640" height="480" alt="OS2-Zero : tableau de bord de l'administration du CMS dans le Navigateur Web" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMS_TABLEAU.png" />

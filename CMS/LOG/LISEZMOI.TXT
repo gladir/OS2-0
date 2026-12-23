@@ -1,0 +1,6 @@
+CMS - dossier LOG
+
+SETUP.LOG : compte rendu de l'initialisation de la base (WEB\ADMIN\
+SETUP.PSP). STATS.TXT : chiffres du site lus par CMS Administration
+(WEB\ADMIN\STATS.PSP). Le journal d'activite du site est dans la base
+(administration > Outils).

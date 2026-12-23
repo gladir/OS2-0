@@ -1,0 +1,122 @@
+<%
+{ CMS OS2-Zero - installation de la base Btrieve : tables, index, reglages,
+  contenu de depart et compte administrateur.
+  - par CMS Administration (ligne de commande, journal dans LOG\SETUP.LOG) :
+      WEBSRV /PSPOUT C:\SERVER\CMS\LOG\SETUP.LOG C:\SERVER\CMS\WEB\ADMIN\SETUP.PSP
+             "admin=nom&pass=...&email=...&title=...&tagline=..."
+  - par le Web (formulaire "installation en 1 minute") : seulement tant que
+    la base n'est pas installee ; ensuite, un administrateur connecte peut
+    relancer la mise a jour du schema. La ligne de commande est reconnue
+    par la variable PSP_CLI, que le reseau ne peut pas fournir.
+  Le mot de passe n'est jamais ecrit dans le journal. }
+Uses CmsCore, CmsDb, CmsSec, CmsSchem;
+
+Var
+  Log, Err, Login, Pass, Pass2, Email, Title, Tagline : String;
+  Was, Cli, Done : Boolean;
+
+Begin
+  Was := DbInstalled;
+  Cli := Request.ServerVariables('PSP_CLI') = '1';
+  Log := ''; Err := ''; Done := False;
+  Login := Param('admin'); Email := Param('email'); Title := Param('title'); Tagline := Param('tagline');
+  Pass := ParamRaw('pass'); Pass2 := ParamRaw('pass2');
+  If Cli Then
+  Begin
+    SchemaInstall(Log);
+    SchemaSeed(Title, Tagline, Log);
+    If (Login <> '') And (Pass <> '') Then
+    Begin
+      If SchemaAdmin(Login, Email, Pass, Log) Then ;
+    End
+    Else If DbCount('CmsUser', 'Role = ''admin''') = 0 Then Log := Log + 'Aucun administrateur : donnez admin= et pass=' + #10;
+    LogAct('Installation', 'schéma ' + SchemaVersion + ' (ligne de commande)');
+    WriteLn(Log);
+    WriteLn('CMS OS2-Zero : base installée dans ' + DbFolder);
+    Response.End;
+  End;
+  If Was And Not Can('manage_options') Then
+  Begin
+%>
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Installation - CMS OS2-Zero</title>
+<link rel="stylesheet" href="/SHARED/ADMIN.CSS"></head>
+<body class="login"><div class="dialog"><div class="titlebar">CMS OS2-Zero</div><div class="panel">
+<p>Le CMS est déjà installé.</p>
+<p><a href="/LOGIN.PSP">Se connecter</a> &middot; <a href="/">Voir le site</a></p>
+</div></div></body></html>
+<%
+    Response.End;
+  End;
+  If IsPost Then
+  Begin
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Was Then
+    Begin
+      SchemaInstall(Log);
+      LogAct('Installation', 'mise à jour du schéma ' + SchemaVersion);
+      Done := True;
+    End
+    Else If Title = '' Then Err := 'Donnez un titre au site.'
+    Else If Not ValidLogin(Login) Then Err := 'Identifiant invalide : 2 à 30 lettres, chiffres, point, tiret ou soulignement.'
+    Else If Not ValidEmail(Email) Then Err := 'Adresse électronique invalide.'
+    Else If Pass <> Pass2 Then Err := 'Les deux mots de passe ne sont pas identiques.'
+    Else If Not PasswordRule(Pass, Err) Then
+    Else
+    Begin
+      SchemaInstall(Log);
+      SchemaSeed(Title, Tagline, Log);
+      If SchemaAdmin(Login, Email, Pass, Log) Then Done := True Else Err := 'Le compte n''a pas pu être créé.';
+      LogAct('Installation', 'schéma ' + SchemaVersion + ' (formulaire Web)');
+    End;
+  End;
+  If Title = '' Then Title := 'Mon site OS2-Zero';
+%>
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Installation - CMS OS2-Zero</title>
+<link rel="stylesheet" href="/SHARED/ADMIN.CSS"></head>
+<body class="login"><div class="dialog wide"><div class="titlebar">Installation de CMS OS2-Zero</div><div class="panel">
+<%
+  If Done Then
+  Begin
+    WriteLn('<h1>C''est fait !</h1>');
+    WriteLn('<pre class="log">' + H(Log) + '</pre>');
+    If Was Then WriteLn('<p><a class="button" href="/ADMIN/INDEX.PSP">Tableau de bord</a></p>')
+    Else WriteLn('<p>Le site est installé. Connectez-vous avec l''identifiant <b>' + H(Login) + '</b>.</p>' +
+                 '<p><a class="button" href="/LOGIN.PSP">Se connecter</a> <a href="/">Voir le site</a></p>');
+  End
+  Else If Was Then
+  Begin
+    If Err <> '' Then WriteLn('<div class="notice error"><p>' + H(Err) + '</p></div>');
+    WriteLn('<p>La base est installée dans ' + H(DbFolder) + '. La mise à jour crée les tables et les index qui ' +
+            'manqueraient, sans toucher au contenu.</p>');
+    WriteLn('<form method="post" action="/ADMIN/SETUP.PSP">' + CsrfField + '<button class="button" type="submit">' +
+            'Mettre à jour le schéma</button></form>');
+  End
+  Else
+  Begin
+%>
+<h1>Bienvenue</h1>
+<p>Quelques renseignements, et votre site sera prêt : le CMS crée sa base Btrieve dans le dossier DB, le contenu de
+départ (un article, une page, une catégorie, un commentaire) et votre compte d'administrateur.</p>
+<% If Err <> '' Then WriteLn('<div class="notice error"><p>' + H(Err) + '</p></div>'); %>
+<form method="post" action="/ADMIN/SETUP.PSP"><%= CsrfField %>
+<table class="form">
+<tr><th>Titre du site</th><td><input type="text" name="title" size="40" maxlength="100" value="<%= H(Title) %>"></td></tr>
+<tr><th>Slogan</th><td><input type="text" name="tagline" size="40" maxlength="150" value="<%= H(Tagline) %>"></td></tr>
+<tr><th>Identifiant</th><td><input type="text" name="admin" size="24" maxlength="30" value="<%= H(Login) %>">
+<br><span class="hint">Lettres, chiffres, point, tiret, soulignement.</span></td></tr>
+<tr><th>Mot de passe</th><td><input type="password" name="pass" size="24">
+<br><span class="hint">8 caractères au moins, avec une lettre et un chiffre.</span></td></tr>
+<tr><th>Confirmation</th><td><input type="password" name="pass2" size="24"></td></tr>
+<tr><th>Adresse électronique</th><td><input type="text" name="email" size="32" maxlength="80" value="<%= H(Email) %>"></td></tr>
+</table>
+<p><button class="button primary" type="submit">Installer le CMS</button></p>
+</form>
+<%
+  End;
+%>
+</div></div></body></html>
+<%
+End.
+%>

@@ -8725,6 +8725,9 @@ Var U : String;
 Begin
   U := UpStr(N);
   Wanted := True;
+  { tout ce qui n'est pas nomme ci-dessous est dans la base : ainsi UPS.EXE
+    (surveillance des onduleurs, dossier Systeme OS2-Zero), qui doit pouvoir
+    arreter proprement un systeme installe, et son pilote GAMEPAD.DLL }
   { CARTOGRA.PAK (cartes de Cartographium) n'est pas recopie : il est
     deplie dans C:\CARTOGRA (etape CS_PAK, PakStep) }
   If (U = 'CONFIG.SYS') Or (U = 'OS2BOOT') Or (U = 'INSTALL.EXE') Or (U = 'CARTOGRA.PAK') Then Wanted := False
@@ -8797,6 +8800,8 @@ Begin
           (U = 'GITCLI.EXE') Or (U = 'WEBSRV.EXE') Or (U = 'RDPSRV.EXE') Or (U = 'SSHSRV.EXE') Or (U = 'ZEROSMB.EXE') Or
           { UniPascal Administration et l'archive d'UniPascal (CRM en PSP) }
           (U = 'UPADMIN.EXE') Or (U = 'UNIPASCL.PAK') Or
+          { CMS Administration et l'archive du CMS (blogue et site Web en PSP) }
+          (U = 'CMSADMIN.EXE') Or (U = 'CMS.PAK') Or
           { Client IRC (Internet Relay Chat) }
           (U = 'IRCCLI.EXE') Or
           { Client Usenet (NNTP) }
@@ -8810,6 +8815,9 @@ Begin
           { Bluetooth (APPS/BLUETOOT.PAS) : peripheriques Bluetooth par un
             adaptateur USB ou une carte PCIe combinee (HCI par GAMEPAD.DLL) }
           (U = 'BLUETOOT.EXE') Or
+          { WiFi (APPS/WIFI.PAS) : adaptateurs sans fil (PCI et USB), connexion
+            actuelle (TCPIP32) et mode demonstration a reseaux simules }
+          (U = 'WIFI.EXE') Or
           { Messagerie Telegram (MTProto 2.0) et Configuration TCP/IP }
           (U = 'TELEGRAM.EXE') Or (U = 'TCPCFG.EXE') Or
           { Serveur de jeux (GNP/1) et GAMENET.DLL, son client pour les jeux en ligne }

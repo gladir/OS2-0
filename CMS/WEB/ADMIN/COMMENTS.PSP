@@ -1,0 +1,190 @@
+<%
+{ CMS OS2-Zero - moderation des commentaires : onglets (tous, en attente,
+  approuves, indesirables, corbeille), actions Approuver, Desapprouver,
+  Indesirable, Corbeille, Restaurer, Supprimer definitivement ; reponse
+  rapide et modification d'un commentaire (?id=). }
+Uses CmsCore, CmsDb, CmsText, CmsSec, CmsSeo, CmsPlug, CmsPost, CmsCmt, CmsLay;
+
+Var
+  Rs : RecordSet;
+  St, Act, Err, Base, W, Txt, S2 : String;
+  Id, Pid, NewId, K, Pg, Per, Total, Pages : Integer;
+
+Procedure Tab(S, L : String);
+Var N : Integer;
+Begin
+  If S = '' Then N := DbCount('CmsComment', 'Status <> ''spam'' AND Status <> ''trash''')
+  Else N := DbCount('CmsComment', 'Status = ' + SqlS(S));
+  Write('<a href="/ADMIN/COMMENTS.PSP' + IfS(S <> '', '?status=' + S, '') + '"' + IfS(S = St, ' class="on"', '') + '>' + L +
+        ' <span class="count">(' + IntToStr(N) + ')</span></a> ');
+End;
+
+Function A(Action, Lbl : String; Cid : Integer) : String;
+Begin
+  A := ActLink('/ADMIN/COMMENTS.PSP?status=' + St + '&amp;action=' + Action + '&amp;id=' + IntToStr(Cid), Lbl);
+End;
+
+Begin
+  Require('moderate_comments');
+  St := Param('status');
+  Act := Param('action');
+  Id := ParamInt('id', 0);
+  Base := '/ADMIN/COMMENTS.PSP' + IfS(St <> '', '?status=' + St, '');
+  Err := '';
+  If (Act <> '') And (Id > 0) And Not IsPost Then
+  Begin
+    If Not CsrfGetOk Then FlashErr('Lien expiré : recommencez.')
+    Else If Act = 'approve' Then
+    Begin
+      If CommentSetStatus(Id, 'approved', Err) Then Flash('Commentaire approuvé.') Else FlashErr(Err);
+    End
+    Else If Act = 'unapprove' Then
+    Begin
+      If CommentSetStatus(Id, 'pending', Err) Then Flash('Commentaire désapprouvé.') Else FlashErr(Err);
+    End
+    Else If Act = 'spam' Then
+    Begin
+      If CommentSetStatus(Id, 'spam', Err) Then Flash('Commentaire marqué comme indésirable.') Else FlashErr(Err);
+    End
+    Else If Act = 'trash' Then
+    Begin
+      If CommentSetStatus(Id, 'trash', Err) Then Flash('Commentaire mis à la corbeille.') Else FlashErr(Err);
+    End
+    Else If Act = 'restore' Then
+    Begin
+      If CommentSetStatus(Id, 'pending', Err) Then Flash('Commentaire restauré (en attente).') Else FlashErr(Err);
+    End
+    Else If Act = 'delete' Then
+    Begin
+      If CommentDelete(Id, Err) Then Flash('Commentaire supprimé définitivement.') Else FlashErr(Err);
+    End;
+    Response.Redirect(Base);
+  End;
+  If (Act = 'emptyspam') And CsrfGetOk Then
+  Begin
+    K := 0;
+    Rs := Db.Query('SELECT Id FROM CmsComment WHERE Status = ' + SqlS(IfS(St = 'trash', 'trash', 'spam')));
+    While Not Rs.Eof Do
+    Begin
+      If CommentDelete(Rs['Id'], Err) Then K := K + 1;
+      Rs.Next;
+    End;
+    Rs.Close;
+    Flash(IntToStr(K) + ' commentaire(s) supprimé(s).');
+    Response.Redirect(Base);
+  End;
+  If IsPost Then
+  Begin
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'reply' Then
+    Begin
+      Pid := StrToIntDef(DbScalar('SELECT PostId FROM CmsComment WHERE Id = ' + IntToStr(Id)), 0);
+      { repondre approuve aussi le commentaire d'origine }
+      If DbScalar('SELECT Status FROM CmsComment WHERE Id = ' + IntToStr(Id)) = 'pending' Then
+        If CommentSetStatus(Id, 'approved', Err) Then ;
+      NewId := CommentAdd(Pid, Id, '', '', '', ParamRaw('text'), '', S2, Err);
+      If NewId > 0 Then
+      Begin
+        Flash('Réponse publiée.');
+        Response.Redirect(Base);
+      End;
+    End
+    Else If Act = 'edit' Then
+    Begin
+      Txt := Trim(ParamRaw('text'));
+      If Txt = '' Then Err := 'Le texte est vide.'
+      Else If (Param('email') <> '') And Not ValidEmail(Param('email')) Then Err := 'Adresse électronique invalide.'
+      Else If (Param('url') <> '') And Not ValidUrl(Param('url')) Then Err := 'Adresse du site invalide.'
+      Else
+      Begin
+        Db.Execute('UPDATE CmsComment SET Author = ' + SqlS(Clip(Param('author'), 60)) + ', Email = ' + SqlS(Clip(Param('email'), 80)) +
+                   ', Url = ' + SqlS(Clip(Param('url'), 120)) + ' WHERE Id = ' + IntToStr(Id));
+        TextSet('C', Id, Clip(Txt, 5000));
+        LogAct('Commentaire modifié', IntToStr(Id));
+        Flash('Commentaire modifié.');
+        Response.Redirect(Base);
+      End;
+    End;
+  End;
+  AdminOpen('Commentaires', 'comments');
+  ShowErr(Err);
+  { modification d'un commentaire }
+  If (Id > 0) And ((Act = 'edit') Or (Act = 'reply') Or (Param('view') = 'edit') Or (Param('view') = 'reply')) Then
+  Begin
+    Rs := Db.Query('SELECT Author, Email, Url, PostId FROM CmsComment WHERE Id = ' + IntToStr(Id));
+    If Not Rs.Eof Then
+    Begin
+      If (Param('view') = 'reply') Or (Act = 'reply') Then
+      Begin
+        WriteLn('<div class="box"><h2>Répondre à ' + H(Rs['Author']) + '</h2><blockquote>' + CommentHtml(TextGet('C', Id)) + '</blockquote>');
+        WriteLn('<form method="post" action="/ADMIN/COMMENTS.PSP?status=' + St + '&amp;id=' + IntToStr(Id) + '">' + CsrfField +
+                '<input type="hidden" name="action" value="reply"><p><textarea name="text" rows="5" cols="50"></textarea></p><p>' +
+                Btn('Répondre') + ' <a href="' + Base + '">Annuler</a></p></form></div>');
+      End
+      Else
+      Begin
+        WriteLn('<div class="box"><h2>Modifier le commentaire</h2><form method="post" action="/ADMIN/COMMENTS.PSP?status=' + St +
+                '&amp;id=' + IntToStr(Id) + '">' + CsrfField + '<input type="hidden" name="action" value="edit">');
+        WriteLn('<table class="form"><tr><th>Nom</th><td><input type="text" name="author" size="30" value="' + H(Rs['Author']) + '"></td></tr>');
+        WriteLn('<tr><th>Courriel</th><td><input type="text" name="email" size="30" value="' + H(Rs['Email']) + '"></td></tr>');
+        WriteLn('<tr><th>Site</th><td><input type="text" name="url" size="30" value="' + H(Rs['Url']) + '"></td></tr></table>');
+        WriteLn('<p><textarea name="text" rows="6" cols="50">' + H(TextGet('C', Id)) + '</textarea></p><p>' + Btn('Enregistrer') +
+                ' <a href="' + Base + '">Annuler</a></p></form></div>');
+      End;
+    End;
+    Rs.Close;
+  End;
+  Write('<div class="tabs">');
+  Tab('', 'Tous'); Tab('pending', 'En attente'); Tab('approved', 'Approuvés'); Tab('spam', 'Indésirables'); Tab('trash', 'Corbeille');
+  WriteLn('</div>');
+  If (St = 'spam') Or (St = 'trash') Then
+    WriteLn('<p>' + ActLink('/ADMIN/COMMENTS.PSP?status=' + St + '&amp;action=emptyspam', IfS(St = 'spam', 'Vider les indésirables',
+            'Vider la corbeille')) + '</p>');
+  If St = '' Then W := 'Status <> ''spam'' AND Status <> ''trash''' Else W := 'Status = ' + SqlS(St);
+  Per := 20;
+  Pg := ParamInt('paged', 1);
+  If Pg < 1 Then Pg := 1;
+  Total := DbCount('CmsComment', W);
+  Pages := (Total + Per - 1) Div Per;
+  WriteLn('<table class="list"><tr><th>Auteur</th><th>Commentaire</th><th>En réponse à</th><th>Date</th></tr>');
+  If Total = 0 Then WriteLn('<tr valign="top"><td colspan="4"><i>Aucun commentaire.</i></td></tr>');
+  Rs := Db.Query('SELECT Id, PostId, ParentId, Author, Email, Url, Ip, CDate, Status FROM CmsComment WHERE ' + W +
+                 ' ORDER BY CDate DESC LIMIT ' + IntToStr(Per) + ' OFFSET ' + IntToStr((Pg - 1) * Per));
+  While Not Rs.Eof Do
+  Begin
+    Id := Rs['Id'];
+    Write('<tr valign="top"' + IfS(Rs['Status'] = 'pending', ' class="pending"', '') + '><td><b>' + H(Rs['Author']) + '</b>');
+    If Rs['Email'] <> '' Then Write('<br><small>' + H(Rs['Email']) + '</small>');
+    If Rs['Url'] <> '' Then Write('<br><small>' + H(Rs['Url']) + '</small>');
+    Write('<br><small>' + H(Rs['Ip']) + '</small></td><td>');
+    If Rs['ParentId'] > 0 Then Write('<small>En réponse à ' + H(DbScalar('SELECT Author FROM CmsComment WHERE Id = ' +
+                                     IntToStr(Rs['ParentId']))) + '</small>');
+    Write(CommentHtml(Clip(TextGet('C', Id), 600)));
+    Write('<div class="row-actions">');
+    If Rs['Status'] = 'pending' Then Write(A('approve', 'Approuver', Id) + ' | ')
+    Else If Rs['Status'] = 'approved' Then Write(A('unapprove', 'Désapprouver', Id) + ' | ');
+    If (Rs['Status'] = 'spam') Or (Rs['Status'] = 'trash') Then
+      Write(A('restore', IfS(Rs['Status'] = 'spam', 'Pas indésirable', 'Restaurer'), Id) + ' | ' + A('delete', 'Supprimer définitivement', Id))
+    Else
+      Write('<a href="/ADMIN/COMMENTS.PSP?status=' + St + '&amp;id=' + IntToStr(Id) + '&amp;view=reply">Répondre</a> | ' +
+            '<a href="/ADMIN/COMMENTS.PSP?status=' + St + '&amp;id=' + IntToStr(Id) + '&amp;view=edit">Modifier</a> | ' +
+            A('spam', 'Indésirable', Id) + ' | ' + A('trash', 'Corbeille', Id));
+    WriteLn('</div></td><td><a href="/ADMIN/POST.PSP?id=' + IntToStr(Rs['PostId']) + '">' +
+            H(DbScalar('SELECT Title FROM CmsPost WHERE Id = ' + IntToStr(Rs['PostId']))) + '</a><br><a href="' + PostLinkId(Rs['PostId']) +
+            '#c' + IntToStr(Id) + '">Voir</a></td><td class="date">' + DateFmt(Rs['CDate'], 'court') + '<br>' + TimeFmt(Rs['CDate']) +
+            '<br><span class="state">' + CmtStatusLabel(Rs['Status']) + '</span></td></tr>');
+    Rs.Next;
+  End;
+  Rs.Close;
+  WriteLn('</table>');
+  If Pages > 1 Then
+  Begin
+    Write('<div class="pagination">');
+    For K := 1 To Pages Do
+      If K = Pg Then Write('<span class="current">' + IntToStr(K) + '</span> ')
+      Else Write('<a href="/ADMIN/COMMENTS.PSP?status=' + St + '&amp;paged=' + IntToStr(K) + '">' + IntToStr(K) + '</a> ');
+    WriteLn('</div>');
+  End;
+  AdminClose;
+End.
+%>

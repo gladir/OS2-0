@@ -1,0 +1,214 @@
+<%
+{ CMS OS2-Zero - editeur d'article ou de page.
+  /ADMIN/POST.PSP            nouvel article
+  /ADMIN/POST.PSP?type=page  nouvelle page
+  /ADMIN/POST.PSP?id=12      modifier
+  Boutons : Enregistrer le brouillon, Publier (ou Soumettre a relecture
+  pour un contributeur, ou Planifier si la date est future), Mettre a jour,
+  Revenir a la version precedente (revision gardee a chaque
+  enregistrement). Barre d'outils (SHARED\ADMIN.JS) : gras, italique, lien,
+  intertitre, liste, citation, image de la mediatheque, balise "suite". }
+Uses CmsCore, CmsDb, CmsText, CmsSec, CmsFmt, CmsSeo, CmsTaxo, CmsPost, CmsMedia, CmsCmt, CmsLay;
+
+Var
+  Rs : RecordSet;
+  Err, Doo, Ids, Lbl, Ttl, Prev, Opts : String;
+  Id, K : Integer;
+  IsNew : Boolean;
+
+Begin
+  RequireLogin;
+  Id := ParamInt('id', 0);
+  Err := '';
+  If Id > 0 Then
+  Begin
+    If Not PostLoad(Id) Then
+    Begin
+      FlashErr('Élément introuvable.');
+      Response.Redirect('/ADMIN/POSTS.PSP');
+    End;
+    If Not PostCanEdit(Id) Then Require('edit_others_posts');
+    If EdType = 'page' Then Require('edit_pages') Else Require('edit_posts');
+  End
+  Else
+  Begin
+    If Param('type') = 'page' Then
+    Begin
+      Require('edit_pages');
+      PostNew('page');
+    End
+    Else
+    Begin
+      Require('edit_posts');
+      PostNew('post');
+    End;
+  End;
+  If IsPost Then
+  Begin
+    Doo := Param('do');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez (votre texte est conservé ci-dessous).';
+    EdTitle := Param('title'); EdSlug := Param('slug'); EdContent := ParamRaw('content'); EdExcerpt := Param('excerpt');
+    EdDate := Param('date'); EdMeta := Param('meta'); EdTags := Param('tags');
+    EdCmtOpen := StrToIntDef(IfS(ParamOn('cmtopen'), '1', '0'), 0);
+    EdSticky := StrToIntDef(IfS(ParamOn('sticky'), '1', '0'), 0);
+    EdThumb := ParamInt('thumb', 0);
+    EdParent := ParamInt('parent', 0);
+    EdOrder := ParamInt('order', 0);
+    If Can('edit_others_posts') Then EdAuthor := ParamInt('author', EdAuthor);
+    { categories cochees : cat_<numero> }
+    Ids := '';
+    Rs := Db.Query('SELECT Id FROM CmsTerm WHERE Taxonomy = ''category''');
+    While Not Rs.Eof Do
+    Begin
+      If ParamOn('cat_' + IntToStr(Rs['Id'])) Then Ids := Ids + IntToStr(Rs['Id']) + ',';
+      Rs.Next;
+    End;
+    Rs.Close;
+    EdCats := Ids;
+    If Doo = 'draft' Then EdStatus := 'draft'
+    Else If Doo = 'pending' Then EdStatus := 'pending'
+    Else If Doo = 'publish' Then EdStatus := 'publish'
+    Else If Doo = 'revert' Then
+    Begin
+      Prev := TextGet('R', EdId);
+      If Prev <> '' Then EdContent := Prev;
+    End;
+    { "mettre a jour" garde l'etat choisi dans la liste }
+    If (Doo = 'update') Or (Doo = 'revert') Then EdStatus := Param('status');
+    If Err = '' Then
+    Begin
+      IsNew := EdId = 0;
+      If PostSave(Err) Then
+      Begin
+        If EdStatus = 'publish' Then Flash(IfS(EdType = 'page', 'Page publiée.', 'Article publié.') + ' ')
+        Else If EdStatus = 'future' Then Flash('Planifié pour le ' + DateFmt(EdDate, 'long') + ' à ' + TimeFmt(EdDate) + '.')
+        Else If EdStatus = 'pending' Then Flash('Soumis à relecture : un éditeur le publiera.')
+        Else Flash('Brouillon enregistré.');
+        If Doo = 'revert' Then Flash('Version précédente rétablie.');
+        Response.Redirect('/ADMIN/POST.PSP?id=' + IntToStr(EdId));
+      End;
+    End;
+  End;
+  If EdType = 'page' Then Ttl := IfS(EdId = 0, 'Ajouter une page', 'Modifier la page')
+  Else Ttl := IfS(EdId = 0, 'Ajouter un article', 'Modifier l''article');
+  AdminOpen(Ttl, IfS(EdType = 'page', 'pages', 'posts'));
+  ShowErr(Err);
+  If (EdId > 0) And (EdStatus = 'publish') Then
+    WriteLn('<p>Adresse : <a href="' + PostLinkId(EdId) + '">' + H(SiteUrl + PostLinkId(EdId)) + '</a></p>');
+%>
+<form method="post" action="/ADMIN/POST.PSP<%= IfS(EdId > 0, '?id=' + IntToStr(EdId), IfS(EdType = 'page', '?type=page', '')) %>" name="editor">
+<%= CsrfField %>
+<table class="editor" cellspacing="0"><tr><td class="ed-main" valign="top">
+<p><input type="text" name="title" class="big" size="40" maxlength="200" placeholder="Saisissez le titre" value="<%= H(EdTitle) %>"></p>
+<p class="slug">Nom dans l'adresse : <input type="text" name="slug" size="30" maxlength="70" value="<%= H(EdSlug) %>">
+<span class="hint">(vide : tiré du titre)</span></p>
+<div class="toolbar">
+<button type="button" onclick="edTag('b')"><b>G</b></button>
+<button type="button" onclick="edTag('i')"><i>I</i></button>
+<button type="button" onclick="edLink()">Lien</button>
+<button type="button" onclick="edTag('h2')">Intertitre</button>
+<button type="button" onclick="edList()">Liste</button>
+<button type="button" onclick="edTag('blockquote')">Citation</button>
+<button type="button" onclick="edMore()">Suite</button>
+<button type="button" onclick="edPreview()">Aperçu</button>
+</div>
+<p><textarea name="content" id="content" rows="16" cols="52"><%= H(EdContent) %></textarea></p>
+<p class="hint">Une ligne vide sépare les paragraphes. HTML permis<%= IfS(Can('unfiltered_html'), '', ' (sans script)') %>.
+<%= WordCount(EdContent) %> mots. Codes courts : [annee], [galerie], [articles].</p>
+<div id="preview" class="preview" style="display:none"></div>
+<div class="box"><h2>Extrait</h2><p><textarea name="excerpt" rows="3" cols="52"><%= H(EdExcerpt) %></textarea></p>
+<p class="hint">Résumé facultatif, montré dans le flux RSS et les résultats de recherche.</p></div>
+<div class="box"><h2>Référencement</h2><p>Description (balise meta, 160 caractères) :<br>
+<input type="text" name="meta" size="50" maxlength="160" value="<%= H(EdMeta) %>"></p></div>
+</td></tr><tr><td class="ed-side" valign="top">
+<div class="box"><h2>Publier</h2>
+<p>État : <b><%= StatusLabel(EdStatus) %></b></p>
+<%
+  Opts := 'draft=Brouillon|pending=En attente de relecture';
+  If ((EdType = 'post') And Can('publish_posts')) Or ((EdType = 'page') And Can('publish_pages')) Then
+    Opts := Opts + '|publish=Publié';
+  If EdId > 0 Then WriteLn('<p>Changer : ' + SelectBox('status', Opts, EdStatus) + '</p>');
+%>
+<p>Date de publication :<br><input type="text" name="date" size="18" maxlength="16" value="<%= H(Copy(EdDate, 1, 16)) %>">
+<br><span class="hint">AAAA-MM-JJ HH:MM ; vide : maintenant ; future : planifié.</span></p>
+<%
+  If Can('edit_others_posts') Then
+  Begin
+    Lbl := '';
+    Rs := Db.Query('SELECT Id, Login, DisplayName, Role FROM CmsUser WHERE Role <> ''abonne'' ORDER BY Login');
+    While Not Rs.Eof Do
+    Begin
+      Lbl := Lbl + IfS(Lbl <> '', '|', '') + IntToStr(Rs['Id']) + '=' + Rs['DisplayName'] + ' (' + Rs['Login'] + ')';
+      Rs.Next;
+    End;
+    Rs.Close;
+    WriteLn('<p>Auteur : ' + SelectBox('author', Lbl, IntToStr(EdAuthor)) + '</p>');
+  End;
+  WriteLn('<p>' + CheckBox('cmtopen', 'Autoriser les commentaires', EdCmtOpen = 1) + '</p>');
+  If EdType = 'post' Then WriteLn('<p>' + CheckBox('sticky', 'Épingler en tête de l''accueil', EdSticky = 1) + '</p>');
+  WriteLn('<p class="buttons">');
+  WriteLn('<button type="submit" name="do" value="draft" class="button">Enregistrer le brouillon</button>');
+  If ((EdType = 'post') And Can('publish_posts')) Or ((EdType = 'page') And Can('publish_pages')) Then
+  Begin
+    If EdId = 0 Then WriteLn('<button type="submit" name="do" value="publish" class="button primary">Publier</button>')
+    Else WriteLn('<button type="submit" name="do" value="update" class="button primary">Mettre à jour</button>');
+  End
+  Else WriteLn('<button type="submit" name="do" value="pending" class="button primary">Soumettre à relecture</button>');
+  WriteLn('</p>');
+  If (EdId > 0) And (TextGet('R', EdId) <> '') Then
+    WriteLn('<p><button type="submit" name="do" value="revert" class="button small">Revenir à la version précédente</button></p>');
+  If (EdId > 0) And (EdStatus <> 'publish') Then
+    WriteLn('<p><a href="/INDEX.PSP?' + IfS(EdType = 'page', 'page_id=', 'p=') + IntToStr(EdId) + '&amp;preview=1" target="_blank">Aperçu</a></p>');
+  If EdId > 0 Then
+    WriteLn('<p>' + ActLink('/ADMIN/POSTS.PSP?type=' + EdType + '&amp;action=trash&amp;id=' + IntToStr(EdId), 'Mettre à la corbeille') + '</p>');
+  WriteLn('</div>');
+  If EdType = 'post' Then
+  Begin
+    WriteLn('<div class="box"><h2>Catégories</h2><div class="checklist">');
+    Rs := Db.Query('SELECT Id, Name, ParentId FROM CmsTerm WHERE Taxonomy = ''category'' ORDER BY Name');
+    While Not Rs.Eof Do
+    Begin
+      WriteLn('<div' + IfS(Rs['ParentId'] > 0, ' class="child"', '') + '>' +
+              CheckBox('cat_' + IntToStr(Rs['Id']), Rs['Name'], InList(IntToStr(Rs['Id']), EdCats)) + '</div>');
+      Rs.Next;
+    End;
+    Rs.Close;
+    WriteLn('</div>');
+    If Can('manage_categories') Then WriteLn('<p><a href="/ADMIN/TERMS.PSP?tax=category">Gérer les catégories</a></p>');
+    WriteLn('</div>');
+    WriteLn('<div class="box"><h2>Étiquettes</h2><p><input type="text" name="tags" size="26" value="' + H(EdTags) + '"></p>' +
+            '<p class="hint">Séparez les étiquettes par des virgules.</p></div>');
+  End
+  Else
+  Begin
+    Lbl := '0=(aucune)';
+    Rs := Db.Query('SELECT Id, Title FROM CmsPost WHERE PType = ''page'' AND Status <> ''trash'' AND Id <> ' + IntToStr(EdId) +
+                   ' ORDER BY Title');
+    While Not Rs.Eof Do
+    Begin
+      Lbl := Lbl + '|' + IntToStr(Rs['Id']) + '=' + Rs['Title'];
+      Rs.Next;
+    End;
+    Rs.Close;
+    WriteLn('<div class="box"><h2>Attributs de la page</h2><p>Parent :<br>' + SelectBox('parent', Lbl, IntToStr(EdParent)) +
+            '</p><p>Ordre : <input type="text" name="order" size="4" value="' + IntToStr(EdOrder) + '"></p></div>');
+  End;
+  Lbl := '0=(aucune)';
+  Rs := Db.Query('SELECT Id, Title, FileName FROM CmsMedia ORDER BY Id DESC LIMIT 60');
+  While Not Rs.Eof Do
+  Begin
+    If MediaIsImage(MediaExt(Rs['FileName'])) Then Lbl := Lbl + '|' + IntToStr(Rs['Id']) + '=' + Rs['Title'];
+    Rs.Next;
+  End;
+  Rs.Close;
+  WriteLn('<div class="box"><h2>Image à la une</h2><p>' + SelectBox('thumb', Lbl, IntToStr(EdThumb)) + '</p>');
+  If EdThumb > 0 Then WriteLn('<p>' + MediaImg(EdThumb, 'thumbprev') + '</p>');
+  If Can('upload_files') Then WriteLn('<p><a href="/ADMIN/MEDIA.PSP">Envoyer une image</a></p>');
+  WriteLn('</div>');
+%>
+</td></tr></table>
+</form>
+<%
+  AdminClose;
+End.
+%>

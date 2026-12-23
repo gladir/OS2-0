@@ -260,6 +260,8 @@ REM CAMERA.DLL : cameras USB de la classe video (UVC ; MJPEG, YUY2, NV12), sur l
 REM couche USB generique de GAMEPAD.DLL ; pour WEBCAM.EXE (Camera) et DEVMGR.EXE
 REM (GAMEPAD.DLL lit aussi un point d'interruption generique, UsbIntOpen/UsbIntRead :
 REM evenements HCI des adaptateurs Bluetooth USB pour BLUETOOT.EXE)
+REM (GAMEPAD.DLL reconnait aussi les onduleurs USB HID Power Device, genre K_UPS,
+REM lus par UPS.EXE)
 ECHO == Cameras USB (UVC) : CAMERA.DLL
 ..\BUILD\OS2PC -Q ..\DLL\CAMERA.PAS ..\BUILD\CD\CAMERA.DLL
 IF NOT EXIST ..\BUILD\CD\CAMERA.DLL GOTO ERREUR
@@ -333,6 +335,12 @@ REM GAMEPAD.DLL (UsbCtl, UsbIntOpen/UsbIntRead) ; graphique du signal, demonstra
 ECHO == Bluetooth (OS2PC : APPS\BLUETOOT.PAS, peripheriques Bluetooth par USB)
 ..\BUILD\OS2PC -Q ..\APPS\BLUETOOT.PAS ..\BUILD\CD\BLUETOOT.EXE
 IF NOT EXIST ..\BUILD\CD\BLUETOOT.EXE GOTO ERREUR
+REM WiFi (dossier Outils reseau) : adaptateurs WiFi du bus PCI et cles USB (puce,
+REM micrologiciel exige ; pas encore de pilote 802.11), connexion actuelle par
+REM TCPIPINFO, mode demonstration (reseaux simules) ; profils C:\WIFI.INI sans mot de passe
+ECHO == WiFi (OS2PC : APPS\WIFI.PAS, adaptateurs sans fil et connexion actuelle)
+..\BUILD\OS2PC -Q ..\APPS\WIFI.PAS ..\BUILD\CD\WIFI.EXE
+IF NOT EXIST ..\BUILD\CD\WIFI.EXE GOTO ERREUR
 REM Serveur Web : aussi les bases Btrieve locales (Database.Connect('FOLDER=dossier'), ADODB, PDO btrieve:)
 ECHO == Serveur Web (OS2PC : APPS\WEBSRV.PAS, HTTP/HTTPS, PSP, ASP, PHP, console dans le style d'IIS)
 ..\BUILD\OS2PC -Q ..\APPS\WEBSRV.PAS ..\BUILD\CD\WEBSRV.EXE
@@ -361,6 +369,13 @@ ECHO == UniPascal (MKPAK : UNIPASCAL -> UNIPASCL.PAK ; OS2PC : APPS\UPADMIN.PAS,
 IF NOT EXIST ..\BUILD\CD\UNIPASCL.PAK GOTO ERREUR
 ..\BUILD\OS2PC -Q ..\APPS\UPADMIN.PAS ..\BUILD\CD\UPADMIN.EXE
 IF NOT EXIST ..\BUILD\CD\UPADMIN.EXE GOTO ERREUR
+REM CMS d'OS2-Zero : blogue et site Web en PSP (WEB, UNIT, base Btrieve) dans CMS.PAK,
+REM et CMS Administration (Outils reseau) qui l'installe, le configure et le gere
+ECHO == CMS (MKPAK : CMS -> CMS.PAK ; OS2PC : APPS\CMSADMIN.PAS, CMS Administration)
+..\BUILD\MKPAK ..\BUILD\CD\CMS.PAK ..\CMS LOG TEMP BACKUP CONFIG
+IF NOT EXIST ..\BUILD\CD\CMS.PAK GOTO ERREUR
+..\BUILD\OS2PC -Q ..\APPS\CMSADMIN.PAS ..\BUILD\CD\CMSADMIN.EXE
+IF NOT EXIST ..\BUILD\CD\CMSADMIN.EXE GOTO ERREUR
 ECHO == Web Developer (OS2PC : APPS\WEBDEV.PAS, editeur de pages Web dans le genre de HomeSite)
 ..\BUILD\OS2PC -Q ..\APPS\WEBDEV.PAS ..\BUILD\CD\WEBDEV.EXE
 IF NOT EXIST ..\BUILD\CD\WEBDEV.EXE GOTO ERREUR
@@ -391,6 +406,12 @@ IF NOT EXIST ..\BUILD\CD\NC.EXE GOTO ERREUR
 ECHO == Architecture (OS2PC : APPS\ARCHITEC.PAS, schemas techniques d'OS2-Zero)
 ..\BUILD\OS2PC -Q ..\APPS\ARCHITEC.PAS ..\BUILD\CD\ARCHITEC.EXE
 IF NOT EXIST ..\BUILD\CD\ARCHITEC.EXE GOTO ERREUR
+REM UPS (dossier Systeme OS2-Zero) : onduleurs USB HID Power Device (CyberPower,
+REM APC, Eaton... par GAMEPAD.DLL) et serie (Megatec Q1, APC smart) ; journal,
+REM arret propre du systeme si la batterie est faible, mode demonstration
+ECHO == UPS (OS2PC : APPS\UPS.PAS, onduleurs USB HID Power Device et serie)
+..\BUILD\OS2PC -Q ..\APPS\UPS.PAS ..\BUILD\CD\UPS.EXE
+IF NOT EXIST ..\BUILD\CD\UPS.EXE GOTO ERREUR
 REM Dossier Technologie : Soufflerie (SOUFFLE.PAS du depot AVIONIX, profils
 REM d'aile .PRO) et VCCTL (VCCTL.PAS du depot CIMENT-0, ciment et beton, projets
 REM .VCT) portes sur Presentation Manager ; exemples IMAGE\SOUFFLERIE et IMAGE\VCCTL

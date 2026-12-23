@@ -1,0 +1,27 @@
+<%
+{ CMS OS2-Zero - flux RSS 2.0 : /FEED.PSP (tous les articles),
+  /FEED.PSP?cat=nom (une categorie), /FEED.PSP?tag=nom (une etiquette).
+  Avec les adresses lisibles, /flux/ donne le meme flux (INDEX.PSP). }
+Uses CmsCore, CmsDb, CmsSeo, CmsTaxo, CmsPost, CmsFeed;
+
+Var
+  Where, Title, Ids : String;
+  T : Integer;
+
+Begin
+  If Not DbInstalled Then Response.End;
+  PublishDue;
+  Where := ''; Title := '';
+  If Param('cat') <> '' Then T := TermIdBySlug('category', LowerCase(Param('cat')))
+  Else If Param('tag') <> '' Then T := TermIdBySlug('tag', LowerCase(Param('tag')))
+  Else T := -1;
+  If T >= 0 Then
+  Begin
+    Ids := TermPostIds(T);
+    If Ids = '' Then Ids := '0';
+    Where := ' AND Id IN (' + Ids + ')';
+    Title := TermName(T);
+  End;
+  FeedRss(Where, Title);
+End.
+%>

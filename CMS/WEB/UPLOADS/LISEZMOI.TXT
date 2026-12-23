@@ -1,0 +1,4 @@
+Dossier des fichiers envoyes par la mediatheque du CMS (Administration >
+Medias). Chaque fichier y prend un nom 8.3 tire de son numero
+(M0000012.PNG) ; son nom d'origine, son titre et son texte de
+remplacement sont dans la table CmsMedia (DB\MEDIA.DAT).

@@ -1653,6 +1653,22 @@ Le menu Aide → Protocole d'intégration et le fichier <code>C:\ZEROCODE\REQUET
 
 Chaque demande du panneau est lancée ainsi : <code>ZEROCODE /FICHIER:demande /JSON [/FOURNISSEUR:f] [/MODELE:m] [/URL:u] /LECTURE|/OUI|/LECTURE /OUTILS:NON [/SESSION:id] /DIR:dossier</code>, sortie standard redirigée dans un fichier que Vitrine Studio Code lit au fur et à mesure. <code>ZEROCODE /?</code> rappelle les nouvelles options ; <code>ZEROCODE /TEST</code> réussit toujours ses 21 essais.
 
+<b>Corrigé (téléchargement d'un modèle local).</b> Trois défauts empêchaient de télécharger un petit modèle (Modèle → Télécharger un modèle local, par exemple SmolLM2 135M Instruct, 100 Mo) puis de s'en servir :
+
+<ul>
+<li><b>SYS3175 TRAP 0010</b> (erreur de virgule flottante) sur un vrai processeur ou sous VirtualBox, au premier accès au réseau : l'initialisation du pilote réseau, chargé par le fil de travail de ZeroCode, faisait faute à cause des indicateurs x87 laissés en attente par ce fil. La correction est dans le noyau (voir [Initialisation des DLL et virgule flottante](Amorce-et-noyau#initialisation-des-dll-et-virgule-flottante-corrigé)).</li>
+<li><b>Fenêtre figée pendant le téléchargement</b> : les fils d'un programme PM ne sont pas préemptés. Quand les données arrivaient sans arrêt, le fil du téléchargement ne rendait jamais la main ; la ligne d'état restait sur « Connexion à us.aws.cdn.hf.co... » pendant que le fichier se téléchargeait, et le bouton Arrêter restait sans effet. Le téléchargement rend maintenant la main toutes les 20 ms : la ligne d'état montre « Téléchargement : 9,4 Mo sur 100,5 Mo » et la barre de progression avance.</li>
+<li><b>Premier message refusé</b> (« la conversation est trop longue pour le contexte du modèle (1638 jetons sur 2048) ») : quand la mémoire est comptée, le contexte d'un petit modèle est ramené à 2048 jetons, et les consignes et la description des outils en prennent déjà environ 1600. La place gardée pour la réponse (le tiers du contexte) ne tenait plus. Quand il n'y a plus d'anciens messages à omettre, la réponse est maintenant limitée à la place qui reste (256 jetons au moins) au lieu de refuser la demande.</li>
+</ul>
+
+Essai réel dans QEMU (512 Mo, carte e1000, réseau par un mandataire HTTPS) : liste des 23 fichiers GGUF de <code>bartowski/SmolLM2-135M-Instruct-GGUF</code>, téléchargement complet de <code>SmolLM2-135M-Instruct-Q4_K_M.gguf</code> (100,5 Mo, environ 6 minutes) avec la progression, enregistrement en <code>C:\MODELES\SMOLQ4KM.GGU</code> et passage au fournisseur Local (GGUF), puis chargement du modèle et lecture d'un premier message sans erreur. Sans KVM, QEMU calcule trop lentement pour attendre la réponse complète ; la faute TRAP 0010 elle-même ne se reproduit pas sous QEMU (voir la page du noyau).
+
+<img width="640" height="480" alt="ZeroCode : téléchargement d'un modèle local, progression dans la ligne d'état" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROCODE_TELECHARGE.png" />
+
+<img width="640" height="480" alt="ZeroCode : modèle enregistré, le fournisseur devient Local (GGUF)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROCODE_MODELE_OK.png" />
+
+<img width="640" height="480" alt="ZeroCode : premier message au modèle local accepté (lecture de la conversation)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROCODE_LOCAL.png" />
+
 ### Fichiers
 
 <code>C:\ZEROCODE</code> (dossier de travail par défaut, copié par le CD et l'installation) contient les exemples <code>BONJOUR.PAS</code>, <code>CALCUL.PAS</code> (avec une erreur volontaire : <code>Carree(12)</code> au lieu de <code>Carre(12)</code>), <code>ZEROCODE.MD</code> (consignes d'exemple), <code>REQUETE.JSL</code> et <code>LISEZMOI.TXT</code> ; ZeroCode y crée <code>ZEROCODE.INI</code> (réglages), <code>SESSIONS\</code> (le journal de Outils → Journal reste en mémoire). Les modèles téléchargés vont dans <code>C:\MODELES</code>.
@@ -1664,7 +1680,7 @@ Ce qui a été essayé dans OS2-Zero (QEMU), et contre quoi :
 <ul>
 <li><code>ZEROCODE /TEST</code> : 21 essais sur 21 réussis (les outils sur de vrais fichiers, la compilation de BONJOUR.PAS par OS2PC puis son exécution, l'erreur de CALCUL.PAS signalée, l'analyse des flux SSE et la construction des demandes des trois API, l'appel d'outil gardé d'un tour à l'autre).</li>
 <li>Les conversations complètes (fenêtre, ligne de commande <code>/P</code>, <code>/JSON</code>, <code>/STDIO</code> et tube nommé <code>/SERVEUR</code> avec un petit client) ont été faites contre un <b>faux serveur d'essai</b> tournant sur la machine hôte (10.0.2.2) qui imite les formats d'Anthropic, d'OpenAI et de Gemini et joue un scénario fixe : compiler CALCUL.PAS, lire l'erreur, lire le fichier, le corriger (boîte d'autorisation), recompiler, lancer le programme. Les captures ci-dessous en viennent. <b>Les services réels d'Anthropic, d'OpenAI et de Google n'ont pas été essayés</b> (pas d'accès depuis l'environnement d'essai) : les formats suivent leur documentation, mais un écart reste possible.</li>
-<li>La liste des fichiers GGUF d'un dépôt a été lue sur le vrai site de Hugging Face (capture ci-dessous) ; le téléchargement complet d'un modèle n'a pas été refait dans cet essai (même code que l'Agent conversationnel).</li>
+<li>La liste des fichiers GGUF d'un dépôt a été lue sur le vrai site de Hugging Face (capture ci-dessous) ; le téléchargement complet d'un modèle de 100 Mo a été fait ensuite, avec la correction de la ligne d'état (voir « Corrigé (téléchargement d'un modèle local) » plus haut).</li>
 <li>Modèle local : SmolLM2 135M, dans QEMU sans accélération, a lu la demande et répondu (<code>/OUTILS:NON /MAXTOK:6</code>) à <b>21 secondes par jeton</b>, soit 12 minutes pour une demande de 37 jetons et 6 jetons de réponse. Avec les outils (une invite système de plusieurs centaines de jetons) et un modèle capable de s'en servir (Qwen2.5 Coder 0.5B ou plus), il faut compter des heures dans QEMU : le mode local est honnête mais n'est utilisable que sur une machine réelle rapide ; pour travailler, il vaut mieux un serveur compatible OpenAI (Ollama, llama.cpp) sur une autre machine.</li>
 </ul>
 

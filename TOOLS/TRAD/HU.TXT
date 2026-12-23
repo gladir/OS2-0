@@ -402,6 +402,7 @@ F1CAEE	Egérfogó
 4D7C76	Egy mappa nem ejthető önmagába.
 F8999A	Meghajtó nem helyezhető át és nem másolható; a Ctrl+Shift parancsikont hoz létre.
 E73590	UniPascal-adminisztráció
+BEEAA6	CMS-adminisztráció
 1B6DB8	A Feladatkezelővel zárja be
 40AE63	VCCTL - Cement és beton
 1CEB72	Számítógép zárolása

@@ -400,6 +400,9 @@ echo "== Manettes de jeu USB : GAMEPAD.DLL"
 # GAMEPAD.DLL lit aussi un point d'interruption generique (UsbIntOpen, UsbIntRead,
 # UsbIntClose : file de 4 Ko) et reconnait les adaptateurs Bluetooth (classe
 # E0h/01h/01h) : les evenements HCI de BLUETOOT.EXE (Bluetooth, Outils reseau)
+# GAMEPAD.DLL reconnait aussi les onduleurs USB (interface HID dont le descripteur de
+# rapport est de la classe Power Device, pages 84h/85h : genre K_UPS = 14), lus par
+# UPS.EXE (UPS, dossier Systeme OS2-Zero) par UsbCtl et UsbIntOpen/UsbIntRead
 echo "== Cameras USB (UVC) : CAMERA.DLL"
 "$W/os2pc" -Q "$ROOT/DLL/CAMERA.PAS" "$W/cd/CAMERA.DLL" > "$W/CAMERA.log" 2>&1 || { cat "$W/CAMERA.log"; exit 1; }
 # W32GUI.DLL (DLL/W32GUI.PAS) : fenetre et dessin Win32 (RegisterClassA, CreateWindowExA,
@@ -491,6 +494,17 @@ echo "== Client SourceForge (OS2PC : APPS/SFCLIENT.PAS, projets Subversion de So
 # de la force du signal, mode demonstration (donnees simulees, ainsi nomme)
 echo "== Bluetooth (OS2PC : APPS/BLUETOOT.PAS, peripheriques Bluetooth par USB)"
 "$W/os2pc" -Q "$ROOT/APPS/BLUETOOT.PAS" "$W/cd/BLUETOOT.EXE"
+# WiFi (dossier Outils reseau) : un seul source, APPS/WIFI.PAS ; OS2-Zero n'a pas
+# encore de pilote 802.11 : l'application reconnait les adaptateurs WiFi du bus
+# PCI (classe 02h/80h, 0Dh et table de puces Intel, Atheros/Qualcomm, Broadcom,
+# Realtek, MediaTek, Ralink, Marvell) et les cles USB (table VID:PID, recherche
+# USB par GAMEPAD.DLL seulement sur demande : elle prend les controleurs au
+# BIOS), avec le micrologiciel qu'ils exigeraient ; onglet Connexion : etat
+# reel de lan0 par TCPIPINFO (fil de travail) ; mode demonstration (reseaux
+# simules, ainsi nommes) : liste triable, signal, canaux 2,4/5 GHz, details,
+# boite Se connecter (cle masquee, jamais enregistree), profils C:\WIFI.INI
+echo "== WiFi (OS2PC : APPS/WIFI.PAS, adaptateurs sans fil et connexion actuelle)"
+"$W/os2pc" -Q "$ROOT/APPS/WIFI.PAS" "$W/cd/WIFI.EXE"
 # Serveur Web (dossier Outils reseau) : un seul source, APPS/WEBSRV.PAS, pour
 # le serveur (WEBSRV /SERVICE : HTTP/1.1, HTTPS TLS 1.3, hotes virtuels,
 # moteurs PSP, ASP et PHP integres) et sa console de Presentation Manager dans le
@@ -553,6 +567,15 @@ echo "== Outil de migration (OS2PC : APPS/MIGTOOLS.PAS, images de disque, AWS, O
 echo "== UniPascal (MKPAK : UNIPASCAL -> UNIPASCL.PAK ; OS2PC : APPS/UPADMIN.PAS, UniPascal Administration)"
 "$W/mkpak" "$W/cd/UNIPASCL.PAK" "$ROOT/UNIPASCAL" LOG BIN TEMP BACKUP CONFIG
 "$W/os2pc" -Q "$ROOT/APPS/UPADMIN.PAS" "$W/cd/UPADMIN.EXE"
+# CMS d'OS2-Zero (blogue et site Web a la maniere des CMS de publication : articles,
+# pages, categories, etiquettes, commentaires moderes, medias, themes, menus, widgets,
+# extensions, roles ; pages PSP et unites Pascal, base Btrieve) : dossier CMS (WEB, UNIT)
+# dans CMS.PAK ; CMS Administration (dossier Outils reseau) l'installe dans
+# C:\SERVER\CMS (D: depuis le CD-ROM), configure le site (WEBSRV /SITE ... /404:/INDEX.PSP,
+# adresses lisibles), initialise la base et l'administrateur (WEBSRV /PSPOUT SETUP.PSP)
+echo "== CMS (MKPAK : CMS -> CMS.PAK ; OS2PC : APPS/CMSADMIN.PAS, CMS Administration)"
+"$W/mkpak" "$W/cd/CMS.PAK" "$ROOT/CMS" LOG TEMP BACKUP CONFIG
+"$W/os2pc" -Q "$ROOT/APPS/CMSADMIN.PAS" "$W/cd/CMSADMIN.EXE"
 # Web Developer (dossier Developer Kit) : editeur de pages Web dans le genre de
 # HomeSite (arbre des dossiers, liste des fichiers, coloration HTML, ASP, PSP,
 # PHP, CSS et JavaScript) ; Executer la page appelle WEBSRV /PSPOUT
@@ -584,6 +607,15 @@ echo "== North Commander (OS2PC : APPS/NC.PAS, d'apres NC.PAS du depot NORTONCOM
 # Serveur et Jeux)
 echo "== Architecture (OS2PC : APPS/ARCHITEC.PAS, schemas techniques d'OS2-Zero)"
 "$W/os2pc" -Q "$ROOT/APPS/ARCHITEC.PAS" "$W/cd/ARCHITEC.EXE"
+# UPS (dossier Systeme OS2-Zero) : un seul source, APPS/UPS.PAS ; surveillance
+# des onduleurs : UPS USB de la classe HID Power Device (CyberPower, APC, Eaton,
+# Tripp Lite... : descripteur de rapport, GET_REPORT et point d'interruption par
+# la couche USB generique de GAMEPAD.DLL, genre K_UPS) et UPS serie de COM2 a
+# COM4 (Megatec Q1, APC smart) ; jauges, graphique, journal C:\UPS.LOG, reglages
+# C:\UPS.INI, arret propre du systeme si la batterie est faible (si coche, compte
+# a rebours annulable), mode demonstration (donnees simulees, ainsi nomme)
+echo "== UPS (OS2PC : APPS/UPS.PAS, onduleurs USB HID Power Device et serie)"
+"$W/os2pc" -Q "$ROOT/APPS/UPS.PAS" "$W/cd/UPS.EXE"
 # Traducteur de langue (dossier Productivite) : ARGOS-TRANSLATE.PAS du depot
 # VIE (regles et lexiques de 22 langues) avec un editeur Unicode, la langue
 # d'origine et la langue cible, une barre d'outils et la correspondance des
