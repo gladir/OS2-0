@@ -1209,6 +1209,14 @@ Exemples ATARIST "$ROOT"/IMAGE/ATARIST/*.*
 echo "== Amiga (OS2PC : APPS/AMIGA.PAS)"
 "$W/os2pc" -Q "$ROOT/APPS/AMIGA.PAS" "$W/cd/AMIGA.EXE" > "$W/AMIGA.log" 2>&1 || { cat "$W/AMIGA.log"; exit 1; }
 Exemples AMIGA "$ROOT"/IMAGE/AMIGA/*.*
+# Dossier Productivite : Zero 1-2-3 (123.PAS, a la racine : compile avec les
+# commandes), tableur en mode texte facon Lotus 1-2-3 pour MS-DOS d'apres le
+# prototype 123.PAS du depot Corail (plein ecran ou fenetre OS/2, menus en
+# francais par la barre oblique, formules et fonctions @, macros, graphiques
+# en mode texte) ; lit et ecrit les .WK1 et .WKS, lit les .WK3/.WK4 ; les
+# feuilles d'exemple IMAGE/123/*.WK1 (BUDGET, PRET, CLIENTS, VENTES, ecrites
+# par "123 /EXEMPLES") vont dans C:\123, ou 123 se place lance sans fichier
+Exemples 123 "$ROOT"/IMAGE/123/*.WK1
 # OS-9 Level I en fenetre et OS-9 Level I plein ecran (dossier Systeme
 # OS2-Zero) : un seul source, APPS/OS9.PAS, terminal OS-9 Level I du Color
 # Computer d'apres le terminal OS-9 de DEVENV.PAS (depot DEV-COOLS) ;

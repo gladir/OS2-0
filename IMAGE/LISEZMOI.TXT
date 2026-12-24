@@ -7852,3 +7852,25 @@ les touches de la fenetre : Ctrl+F10 ouvre la barre de menus, Maj+F10 le
 menu local. TD /TEST : 35 essais sur un programme compile par OS2PC
 (point d'arret, Tracer, Jusqu'au retour, memoire, coprocesseur, fin du
 programme) sur COM1.
+Zero 1-2-3 (123.EXE, dossier Productivite)
+------------------------------------------
+123 [fichier.WK1] est un tableur en mode texte a la maniere de Lotus 1-2-3
+version 2 pour MS-DOS, d'apres le prototype 123.PAS du depot Corail. Il
+fonctionne en session plein ecran (Invite de commandes OS/2, puis 123 ;
+souris) et dans une fenetre OS/2 (objet Zero 1-2-3 du dossier
+Productivite). Lance sans fichier, il se place dans C:\123, ou sont les
+feuilles d'exemple BUDGET, PRET (amortissement avec @PMT), CLIENTS (base
+a trier et a interroger) et VENTES (quatre graphiques ; Alt+G les montre).
+Comme 1-2-3 : panneau de commande sur trois lignes, indicateur de mode,
+colonnes A a IV et 8192 lignes ; la barre oblique / ouvre le menu
+Feuille, Champ, Recopie, Deplace, Transfert, Impression, Graphe, Outils,
+Systeme, Quitte (premiere lettre ou fleches, Echap remonte). Formules et
+fonctions @ de 1-2-3 version 2, references relatives et absolues (F4),
+mode POINT, noms de champs, recalcul automatique ou manuel (F9),
+graphiques en mode texte (F10, ou /Graphe Visualisation dans une fenetre
+OS/2, ou F10 appartient a la fenetre), macros \A a \Z et \0, aide F1.
+Fichiers : .WK1 et .WKS de Lotus 1-2-3 lus et ecrits, .WK3 et .WK4 lus,
+.CSV, importation des .PRN ; un fichier abime ou tronque est lu sans
+plantage (ce qui est ignore est signale). 123 /? : aide ; 123 /TEST :
+essais automatiques (resultats sur COM1) ; 123 /DUMP fichier ; 123 /CONV
+source cible ; 123 /EXEMPLES [repertoire].

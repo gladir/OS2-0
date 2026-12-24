@@ -8893,6 +8893,10 @@ Begin
             AUTOCAD.PAS du depot CloneDRAW) ; ses dessins d'exemple sont
             dans C:\AUTRACAD }
           (U = 'AUTRACAD.EXE') Or
+          { dossier Productivite : Zero 1-2-3 (tableur en mode texte facon
+            Lotus 1-2-3, 123.PAS d'apres le prototype de Corail) ; ses
+            feuilles d'exemple .WK1 sont dans C:\123 }
+          (U = '123.EXE') Or
           { dossier Outils IA : Python 3 (DEV-COOLS), Sumy (OCR-0) et
             l'Agent conversationnel (LLAMA-CLI du depot VIE) }
           (U = 'PYTHON3.EXE') Or (U = 'SUMY.EXE') Or (U = 'AGENTIA.EXE') Or

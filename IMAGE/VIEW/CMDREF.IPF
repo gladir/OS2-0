@@ -677,6 +677,42 @@ VOL [unit&ea.&colon.]
 :h1 res=142 id=EXTERNES.Commandes externes
 :i1.commandes externes
 :p.Les commandes externes sont des programmes (.EXE) plac&ea.s dans C&colon.\. Elles se lancent &ag. l'invite de CMD.EXE ; la plupart acceptent /? pour leur aide.
+:h2 res=390 id=C_123.123
+:i1.123
+:i1.Zero 1-2-3
+:i1.tableur (Lotus 1-2-3)
+:p.:hp2.123:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+123 [[unit&ea.&colon.][chemin]fichier[.WK1]]
+123 /TEST [r&ea.pertoire]
+123 /DUMP fichier
+123 /CONV source cible
+123 /EXEMPLES [r&ea.pertoire]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.fichier:ehp2.
+:pd.feuille &ag. ouvrir &colon. .WK1 (1-2-3 version 2), .WKS (1-2-3 version 1A), .WK3 et .WK4 (lecture), .CSV ; sans extension, .WK1 est ajout&ea.
+:pt.:hp2./TEST:ehp2.
+:pd.essais automatiques (formules, fonctions, recalcul, recopie, tri, fichiers .WK1 et .WKS, fichiers ab&ic.m&ea.s, macro), r&ea.sultats sur le port s&ea.rie COM1 ; les fichiers d'essai vont dans le r&ea.pertoire indiqu&ea.
+:pt.:hp2./DUMP:ehp2.
+:pd.liste les cellules d'une feuille (contenu, format, valeur) et l'image de l'&ea.cran
+:pt.:hp2./CONV:ehp2.
+:pd.convertit une feuille d'un format &ag. l'autre (.WK1, .WKS, .CSV) d'apr&eg.s les extensions
+:pt.:hp2./EXEMPLES:ehp2.
+:pd.&ea.crit les feuilles d'exemple (BUDGET, PRET, CLIENTS, VENTES)
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Tableur en mode texte &ag. la mani&eg.re de Lotus 1-2-3 pour MS-DOS (d'apr&eg.s le prototype 123.PAS de Corail), en session plein &ea.cran ou dans une fen&ec.tre OS/2 &colon. panneau de commande sur trois lignes et indicateur de mode (PRET, VALEUR, LIBELLE, EDIT, POINT, MENU...), 256 colonnes (A &ag. IV) et 8192 lignes.
+:p.La barre oblique / (ou <) ouvre le menu &colon. Feuille, Champ, Recopie, D&ea.place, Transfert, Impression, Graphe, Outils, Syst&eg.me et Quitte ; la premi&eg.re lettre ou les fl&eg.ches et Entr&ea.e choisissent, &Ea.chap remonte d'un niveau. Formules et fonctions @ de 1-2-3 version 2 (@SUM, @PMT, @IF, @VLOOKUP, @DSUM, @DATE...), r&ea.f&ea.rences relatives et absolues ($A$1, F4), mode POINT, noms de champs, recalcul automatique ou manuel (F9), graphiques en mode texte (F10), macros (\A &ag. \Z, \0, Alt+lettre, Alt+F3). F1 affiche l'aide. Sans fichier, le programme se place dans C&colon.\123 (feuilles d'exemple).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+123 BUDGET
+123 /CONV D&colon.\VENTES.WK1 D&colon.\VENTES.CSV
+:exmp.
+:p.Tapez :hp2.123 /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_EDIT.EDIT:elink..
 :h2 res=143 id=C_ADAC.ADAC
 :i1.ADAC
 :i1.Ada
