@@ -4472,7 +4472,7 @@ une suite de comparaisons (70 en moyenne avant, 11 maintenant). La
 couche LXRT met a zero et copie les blocs du tas par pointeur au lieu
 d'un appel par mot. Corrige dans OS2PC : une routine Register d'un
 programme avec AnsiString ou tableaux dynamiques recevait ses
-parametres a zero. PYTHON3.EXE : 9363761 -> 9225856 octets. Dans QEMU
+parametres a zero. PYTHON3.EXE : 9363460 -> 9225888 octets. Dans QEMU
 (mode deterministe), un banc de dix essais passe de 42,6 a 21,2 s
 (-50 %) : boucle arithmetique -53 %, fib recursif -55 %, comprehensions
 -54 %, chaines -71 %, dictionnaires -39 %, import de json/re -38 %,
