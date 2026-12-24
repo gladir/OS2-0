@@ -32022,6 +32022,35 @@ Begin
   EP := M + 1;
 End;
 
+{ Procedures predefinies dont les arguments sont obligatoires : leur nom
+  doit etre suivi de "(" (Inc(X), et non Inc X ou Inc;). Avant, OS2PC
+  sautait l instruction sans rien dire et lisait le reste (Total) comme
+  une expression perdue : le programme se compilait, mais Inc Total ne
+  faisait rien. Free Pascal et Turbo Pascal refusent ce code. }
+Function StdProcNeedsArgs(Const U : TString) : Boolean;
+Begin
+  StdProcNeedsArgs :=
+    (U = 'INC') Or (U = 'DEC') Or (U = 'NEW') Or (U = 'DISPOSE') Or
+    (U = 'GETMEM') Or (U = 'FREEMEM') Or (U = 'MOVE') Or (U = 'FILLCHAR') Or
+    (U = 'MARK') Or (U = 'RELEASE') Or (U = 'SETTEXTBUF') Or (U = 'CHDIR') Or
+    (U = 'MKDIR') Or (U = 'RMDIR') Or (U = 'GETDIR') Or (U = 'INCLUDE') Or
+    (U = 'EXCLUDE') Or (U = 'STR') Or (U = 'VAL') Or (U = 'DELETE') Or
+    (U = 'INSERT') Or (U = 'SETLENGTH');
+End;
+
+{ Erreur si le nom d une procedure predefinie (jeton EP) n est pas suivi
+  de "(" ; ":=", ".", "[" et "^" laissent passer une variable homonyme }
+Procedure CheckStdProcParen(Const U : TString);
+Var V : TString;
+Begin
+  If Not StdProcNeedsArgs(U) Then Exit;
+  V := '';
+  If EP + 1 < EPEnd Then V := TokenPool^[EP + 1]^.Val;
+  If (V = '(') Or (V = ':=') Or (V = '.') Or (V = '[') Or (V = '^') Then Exit;
+  FatalError('ligne ' + IntToStr_(TokenPool^[EP]^.Line) + ' : "(" attendu apres ' +
+    TokenPool^[EP]^.Val + ' (procedure predefinie : ' + TokenPool^[EP]^.Val + '(...))');
+End;
+
 Procedure ParseStmtCore(PI : LongInt);
 Var
   Up    : TString;
@@ -32391,6 +32420,7 @@ Begin
       Exit;
     End;
 
+    CheckStdProcParen(Up);
     { INC/DEC/NEW/DISPOSE/GETMEM/FREEMEM/MOVE/FILLCHAR/MARK/RELEASE/SETTEXTBUF/CHDIR/MKDIR/RMDIR/GETDIR/INCLUDE/EXCLUDE comme keywords }
     If (Up = 'INC') Or (Up = 'DEC') Or (Up = 'NEW') Or
        (Up = 'DISPOSE') Or (Up = 'GETMEM') Or (Up = 'FREEMEM') Or
@@ -32540,6 +32570,7 @@ Begin
       Exit;
     End;
 
+    CheckStdProcParen(Up);
     { INC/DEC/NEW/DISPOSE/GETMEM/FREEMEM/MOVE/FILLCHAR/MARK/RELEASE/SETTEXTBUF/CHDIR/MKDIR/RMDIR/GETDIR/INCLUDE/EXCLUDE }
     If (Up = 'INC') Or (Up = 'DEC') Or (Up = 'NEW') Or
        (Up = 'DISPOSE') Or (Up = 'GETMEM') Or (Up = 'FREEMEM') Or
