@@ -460,6 +460,40 @@ Mesures (QEMU <code>-icount shift=1</code>, C:\ du CD en direct, 522 entrées ; 
 
 EXPLORER.EXE passe de 272 896 à 261 120 octets sans le mode d'essai (−4 %), 268 800 octets avec lui. Exactitude : les lignes de détails des quatre versions sont identiques (listes et ordre du tri, défilement, sélection, barre d'état, arbre, tailles, 237 programmes de PM sur 372, copie dans D:\BENCH) ; une même suite de 29 manipulations au clavier et à la souris (Tab, flèches, Pg.suiv., Fin, lettres, Maj+flèches, Ctrl+A, clics sur des éléments et sur la barre de défilement, passage en Détails et retour, clics dans l'arbre) donne 29 captures identiques au pixel près avec l'ancien et le nouvel EXE. Limites : le dessin complet d'une fenêtre (ouverture d'un dossier, changement d'affichage, navigation dans l'arbre) ne change pas, son temps est dans PMWIN ; la lecture des en-têtes et la taille d'une arborescence restent liées au noyau (lecture du CD), et la mesure des en-têtes varie d'un tour à l'autre (de 890 à 1 900 ms après, de 1 590 à 1 830 ms avant). <code>{$R-}</code> et <code>Register</code> seuls ne changent rien de mesurable : <code>RegProcOk</code> refuse les routines de plus de trois paramètres, dont <code>FBar</code> (5), par où passe tout le dessin. Voir <a href="Applications-principales#explorateur-os2-zero-explorerpas">Explorateur OS2-Zero</a>.
 
+<b>Nouveau (demande 174b, Navigateur Web)</b> : la directive est active dans tout BROWSER.PAS, moteur JavaScript Jx compris (le second <code>Program Jx;</code> du moteur est sous <code>{$IFNDEF JXHOST}</code> et ne compte pas dans le navigateur). <code>Register</code> est posé sur une cinquantaine de petites routines appelées sans arrêt (mémoire <code>RdB</code>, <code>WrB</code>, <code>RdL</code>, <code>WrL</code>, <code>MinI</code>, <code>MaxI</code> ; décodeurs d'images <code>IB</code>, <code>PutPel</code>, <code>GetBits</code>, <code>HDecode</code>, <code>JDecode</code>, <code>Paeth</code> ; moteur Jx : <code>JxChAt</code>, <code>JxSLen</code>, <code>JxSCh</code>, <code>JxAtom</code>, <code>JxSlot</code>, <code>JxPEnt</code>, <code>JxPush</code>, <code>JxGetGlobal</code>, <code>LxCh</code>, <code>LxIsIdPart</code>...) ; les 132 branches du <code>Case Op Of</code> de la machine virtuelle (<code>JxRun</code>) sont rangées par fréquence, relevée sur la page d'essai JavaScript (GETG 17 %, INT 13 %, POP 9 %, SETG 8 %...). Algorithmes : <code>MemCopy</code>, <code>MemFill</code>, <code>JxCopy</code> et <code>JxZero</code> (remise à zéro du tas Jx à chaque page) passent par <code>Move</code> et <code>FillChar</code> au lieu d'une boucle d'octets ; l'IDCT du JPEG saute les lignes de coefficients nulles ; la conversion YCbCr calcule l'adresse de la ligne hors de la boucle des points ; la lecture des bits du Huffman de inflate est faite sur place ; <code>JxFMod</code> calcule le reste de deux entiers par <code>Mod</code> ; <code>CgConstV</code> cherche les constantes par pointeur. Mesures dans QEMU en mode déterministe (<code>-icount shift=1</code>), <code>BROWSER /BENCH</code>, médiane de 3 tours, ancien et nouvel EXE dans le même système :
+
+<table>
+	<tr><th>Essai</th><th>Avant (ms)</th><th>Après (ms)</th><th>Gain</th></tr>
+	<tr><td>Page de 126 Ko (HTML, CSS), 3 chargements : total</td><td>4 520</td><td>2 440</td><td>−46 %</td></tr>
+	<tr><td>dont mise en route du moteur JavaScript (prélude compilé à chaque page)</td><td>2 650</td><td>1 160</td><td>−56 %</td></tr>
+	<tr><td>dont analyse HTML</td><td>810</td><td>450</td><td>−44 %</td></tr>
+	<tr><td>dont feuilles de style / mise en page / dessin</td><td>210 / 360 / 480</td><td>150 / 200 / 480</td><td>−29 % / −44 % / 0</td></tr>
+	<tr><td>Page JavaScript (calculs, chaînes, objets, tableaux), 3 fois : scripts</td><td>6 350</td><td>3 360</td><td>−47 %</td></tr>
+	<tr><td>Décodage JPEG 640 × 480, 3 fois</td><td>5 240</td><td>2 520</td><td>−52 %</td></tr>
+	<tr><td>Décodage PNG 512 × 384, 3 fois</td><td>4 890</td><td>2 390</td><td>−51 %</td></tr>
+	<tr><td>Décodage GIF 400 × 300 / BMP 320 × 240, 3 fois</td><td>830 / 370</td><td>350 / 130</td><td>−58 % / −65 %</td></tr>
+	<tr><td>30 défilements d'un tiers de vue</td><td>4 450</td><td>4 400</td><td>−1 %</td></tr>
+	<tr><td>4 changements de taille de la fenêtre</td><td>1 380</td><td>1 180</td><td>−14 %</td></tr>
+	<tr><td>Banc complet</td><td>37 430</td><td>21 720</td><td>−42 %</td></tr>
+	<tr><td>Page de 126 Ko lue par HTTP (Serveur Web d'OS2-Zero, 127.0.0.1), 3 fois : total hors lecture</td><td>4 520</td><td>2 430</td><td>−46 %</td></tr>
+	<tr><td>La même par HTTPS : lecture (TLS32.DLL et WEBSRV)</td><td>14 170</td><td>14 090</td><td>−1 %</td></tr>
+</table>
+
+BROWSER.EXE passe de 1 866 752 à 1 613 824 octets (−14 %, mode <code>/BENCH</code> compris, avant la compression OS2Z). Le résultat est le même : empreintes de la mise en page de chaque page, des points de chaque image décodée et de la mise en page après changement de taille, et lignes de la console JavaScript (dont une page d'essai d'exactitude : reste des nombres négatifs, infinis et non entiers, promesses, chaînes...) identiques entre l'ancien et le nouvel EXE ; captures de pages (page de 126 Ko en haut et après deux Page suivante, page d'images, page JavaScript) identiques point pour point. Limites : le dessin et le défilement passent presque tout leur temps dans PMGPI.DLL (le défilement redessine toute la vue) ; le prélude JavaScript du navigateur (environ 1 500 lignes) est recompilé à chaque page ; la lecture par HTTPS est le fait de TLS32.DLL et du serveur.
+
+<b>Défaut connu (demande 174b) : lucarne, règle « e » de <code>RvPeephole</code>.</b> Pour reconnaître <code>Inc</code> / <code>Dec</code> sur une variable, la règle relève jusqu'à sept instructions qui suivent (<code>Idx[1..7]</code>) et accepte le motif dès qu'elle en a cinq (<code>Ok := K &gt; 4</code>) ; mais sa branche <code>LEA EAX,[</code> lit ensuite <code>Idx[6]</code> sans condition, qui n'est pas rempli quand une étiquette vient en cinquième position. <code>RvGet</code> lit alors une ligne hors du tampon : dans BROWSER.PAS, OS2PC s'arrêtait sur « Runtime error 216 » (dans <code>JsRunTimers</code>). Le code produit n'est pas faux (les comparaisons suivantes échouent sur la ligne d'étiquette), seule la lecture est hors limites. Cas minimal (un OS2PC instrumenté signale <code>Idx[6]</code> = 32766 pour un tampon de 45 lignes ; l'OS2PC livré le compile par chance) :
+
+<pre>
+Program T; {$R-,S-,I-} {$OPTIMIZATION REGVAR,PEEPHOLE}
+Var G : LongInt;
+Function F : LongInt; Begin Inc(G); F := G; End;
+Procedure P; Var A, B : LongInt;
+Begin A := F; Repeat B := F; Until B &gt; A + 3; WriteLn(B); End;
+Begin G := 0; P; End.
+</pre>
+
+Le déclencheur est <code>X := F;</code> (fonction sans paramètre) juste avant une étiquette (<code>Repeat</code>). Contournement dans BROWSER.PAS : <code>JsRunTimers</code> passe par une variable intermédiaire (<code>T := KTicks; T0 := T;</code>). Correction à faire dans OS2PC (non faite ici) : dans la branche <code>LEA</code>, ne lire <code>Idx[6]</code> (lu sans condition, avant les comparaisons) que si la boucle a relevé au moins six instructions, par exemple en gardant le <code>K</code> atteint.
+
 La directive est décrite dans la référence du langage (PASCAL.INF, menu Aide de Pascal Developer) : sections <b>$OPTIMIZATION</b> et <b>Register</b>.
 
 ## OS2PC : champ d'un With qui porte le nom d'une routine prédéfinie, Line (corrigé)
