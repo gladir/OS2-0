@@ -12,7 +12,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>123.PAS</b></td>
-			<td>Commande 123 (objet Zero 1-2-3 du dossier Productivité) : tableur en mode texte à la manière de Lotus 1-2-3 version 2 pour MS-DOS, achèvement du prototype 123.PAS du dépôt Corail (menus français par la barre oblique, formules et fonctions @, recalcul naturel, noms, macros, graphiques en mode texte, impression, aide) ; plein écran ou fenêtre OS/2 ; lit et écrit les fichiers .WK1 et .WKS de Lotus 1-2-3, lit les .WK3/.WK4 ; feuilles d'exemple <code>IMAGE/123/*.WK1</code> dans <code>C:\123</code> ; options <code>/TEST</code>, <code>/DUMP</code>, <code>/CONV</code>, <code>/EXEMPLES</code>. Voir <a href="Programmes-Productivité#zero-1-2-3-123pas--tableur-en-mode-texte-façon-lotus-1-2-3">Zero 1-2-3</a>.</td>
+			<td>Commande 123 (objet Zero 1-2-3 du dossier Productivité) : tableur en mode texte à la manière de Lotus 1-2-3 version 2 pour MS-DOS, achèvement du prototype 123.PAS du dépôt Corail (menus français par la barre oblique, formules et fonctions @, recalcul naturel, noms, macros, graphiques en mode texte, impression, aide) ; plein écran ou fenêtre OS/2 ; lit et écrit les fichiers .WK1, .WKS, .WK3 et .WK4 de Lotus 1-2-3 ; feuilles d'exemple <code>IMAGE/123/*.WK1</code> dans <code>C:\123</code> ; options <code>/TEST</code>, <code>/DUMP</code>, <code>/CONV</code>, <code>/EXEMPLES</code>. Voir <a href="Programmes-Productivité#zero-1-2-3-123pas--tableur-en-mode-texte-façon-lotus-1-2-3">Zero 1-2-3</a>.</td>
 		</tr>
 		<tr>
 		 	<td><b>APPEND.PAS</b></td>
@@ -495,6 +495,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Programme d'exemple de Zero CodeView (procédures CARRE, REMPLIR, SOMME, racine carrée par le 8087), compilé par BUILD avec <code>OS2PC -GD</code> dans C:\CV (CVDEMO.EXE, sa carte CVDEMO.MAP et son source) ; le mode <code>CV /TEST</code> s'en sert.</td>
 		</tr>
 		<tr>
+			<td><b>IMAGE/CV/CVEXC.PAS</b></td>
+			<td>Second exemple de Zero CodeView (demande 148) : une division par zéro (IDIV EBX), compilée par BUILD avec <code>OS2PC -GD</code> dans C:\CV (CVEXC.EXE, CVEXC.MAP, source) ; on y essaie l'arrêt sur l'exception, la correction (<code>R EBX 4</code>) et la reprise de l'instruction ; <code>CV /TEST</code> s'en sert.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/WEBDEV.PAS</b></td>
 			<td>Web Developer (dossier Developer Kit du bureau) : éditeur des pages Web dans le genre de HomeSite, avec l'apparence de Presentation Manager : arbre des dossiers et liste des fichiers à gauche, éditeur à coloration syntaxique selon l'extension (HTML, ASP, PSP, PHP, CSS, JavaScript) à droite, barre de balises, onglets des documents, Parcourir dans le Navigateur Web (par le Serveur Web s'il est en marche) et Exécuter la page (PSP, ASP, PHP).</td>
 		</tr>
@@ -673,6 +677,17 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>IMAGE/C64</b></td>
 			<td>Exemples de l'émulateur C64, copiés dans <code>C:\C64</code> (le lecteur 8) : BONJOUR.PAS (compilé par <code>OS2PC -CC64</code> en BONJOUR.PRG, lancé par <code>C64 /TEST</code>), DEMO.PAS (compilé par <code>OS2PC -CC64ROM</code> en DEMO.PRG : bandes de couleur dans la bordure et une balle en sprite), PREMIERS.BAS, COULEURS.BAS et GAMME.BAS (listings BASIC tapés par l'émulateur).</td>
+
+			<td><b>APPS/APPLE2.PAS</b></td>
+			<td>Apple II (dossier Système OS2-Zero, objets « Fenêtre Apple II » et « Apple II plein écran ») : émulateur de l'Apple II+ (6502 au cycle près, 48 Ko et carte langage, clavier, texte, basse et haute résolution en couleur ou monochrome, haut-parleur par MDM.DLL, manettes par GAMEPAD.DLL ou la souris, Disk II dans le connecteur 6 : images .DSK, .DO et .PO de 140 Ko en lecture et en écriture). Charge les binaires .BIN (en-tête de 4 octets) et les programmes BASIC en texte (.BAS), colle le presse-papiers au clavier ; <code>/FS</code> (plein écran), <code>/ROM:</code>, <code>/TEST</code> (essais sur COM1), <code>/?</code>. Aucune ROM d'Apple : il démarre sur la ROM maison <code>C:\APPLE2\OS2ZERO.ROM</code>.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/APPLEROM.PAS</b></td>
+			<td>ROM maison de l'Apple II, écrite en Pascal et compilée par <code>OS2PC -CAPPLEIIROM</code> (compilateur Pascal → 6502 R65) en une image de 12 Ko ($D000-$FFFF) : moniteur compatible (points d'entrée officiels COUT, RDKEY, GETLN, HOME, PLOT..., page zéro et page 3, moniteur interactif) et BASIC compatible Applesoft (jetons, page zéro, format des lignes et des variables, nombres de 5 octets, messages d'erreur, texte, GR et HGR, ONERR, LOAD et SAVE vers C:\APPLE2). Message de démarrage « OS2-ZERO ][ ».</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/APPLE2/*.*</b></td>
+			<td>Exemples de l'Apple II installés dans <code>C:\APPLE2</code> : BONJOUR.PAS, GAMME.PAS et BARRES.PAS (Pascal compilé en BONJOUR.BIN, GAMME.BIN et BARRES.BIN par <code>OS2PC -CAPPLEIIBIN</code> pendant la construction), BIENVENU.BAS, TABLES.BAS, SPIRALE.BAS, COULEURS.BAS et DEVINE.BAS (BASIC en texte).</td>
 		</tr>
 		<tr>
 			<td><b>APPS/OS9.PAS</b></td>

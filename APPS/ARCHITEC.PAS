@@ -504,7 +504,7 @@ Begin
   ArCmd('B|326|128|292|82|O|Bascule (DoSwitch)|Alt+'#144'chap : session suivante|Ctrl+'#144'chap : session PM' +
     '|sauve et rend B8000h, refait la VGA|Ctrl+Alt+Suppr : bureau (KSes 24)');
   ArCmd('B|326|216|292|82|P|Session PM (KrnSesCtl 5)|PMSHELL et les programmes PM|une file de messa' +
-    'ges par programme|fen'#136'tres texte : PMVIOP (18, 19)|SSHSRV : pseudo-terminaux 25 '#133' 29');
+    'ges par programme|texte : PMVIOP (18, 19 ; Kbd 12)|SSHSRV : pseudo-terminaux 25 '#133' 29');
   ArCmd('B|326|304|292|88|G|S'#130'maphores (DOSCALLS.DLL)|table globale de 64 (MaxSem)|'#130'v'#130'nement, mutex' +
     ', muxwait|attente : Sleep(10) en boucle|WaitForSingleObject : noyau');
 End;
@@ -526,7 +526,7 @@ Begin
     ' 16 bits : porte LDT -> NeDispatch. V86, DPMI :');
   ArCmd('+|#GP -> moniteur de la VDM. API absente : SYS1804.');
   ArCmd('B|6|202|306|97|M|KrnTaskCtl(op, p1, p2, p3)|0 c'#130'der, 1 fil, 2 attendre, 5 tuer|4 sans pr'#130'e' +
-    'mption, 15-17 gros blocs|21 texte SYS3175, 30 NE 16:16|34/35 Gest. des t'#131'ches, 37 fil PM|60-72' +
+    'mption, 15-17 gros blocs|21 texte SYS3175, 30 NE 16:16|34/35 Gest. des t'#131'ches, 37 fil PM|60-74' +
     ' d'#130'bogueur, 220-227 WIN-OS/2');
   ArCmd('B|320|202|306|97|O|KrnSesCtl(op, p1, p2)|3 avant-plan, 4 cr'#130'er, 5 session PM|12 session du' +
     ' prochain lancement|18/19 '#130'cran et touches (PMVIOP)|21 souris DOS, 24 Ctrl+Alt+Suppr|25-29' +
@@ -576,7 +576,7 @@ Procedure Vue7;
 Begin
   ArCmd('H|Noyau : exceptions, SYS3175 et codes d''erreur du syst'#138'me');
   ArCmd('B|6|22|300|82|R|Exception (vecteurs 00h '#133' 13h)|Trap : nom en fran'#135'ais (ExcNames)|code d''er' +
-    'reur : 08h, 0Ah-0Eh, 11h|d'#130'bogage actif : DbgHold d''abord|TrapMsg + TrapSeq (pour le burea' +
+    'reur : 08h, 0Ah-0Eh, 11h|d'#130'bogu'#130' : DbgHold (74 : reprise)|TrapMsg + TrapSeq (pour le burea' +
     'u)');
   ArCmd('B|6|112|300|82|O|Filtre du programme ?|SetUnhandledExceptionFilter (OS2PC)|journal COM1 + ' +
     'code de style Win32|C0000094h, C0000005h, ...|le filtre '#130'crit Runtime error N');

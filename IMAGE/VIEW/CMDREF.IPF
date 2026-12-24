@@ -693,13 +693,13 @@ VOL [unit&ea.&colon.]
 :p.:hp7.Param&eg.tres:ehp7.
 :parml tsize=14 break=fit compact.
 :pt.:hp2.fichier:ehp2.
-:pd.feuille &ag. ouvrir &colon. .WK1 (1-2-3 version 2), .WKS (1-2-3 version 1A), .WK3 et .WK4 (lecture), .CSV ; sans extension, .WK1 est ajout&ea.
+:pd.feuille &ag. ouvrir &colon. .WK1 (1-2-3 version 2), .WKS (1-2-3 version 1A), .WK3 (1-2-3 version 3), .WK4 (1-2-3 version 4), .CSV ; sans extension, .WK1 est ajout&ea.
 :pt.:hp2./TEST:ehp2.
 :pd.essais automatiques (formules, fonctions, recalcul, recopie, tri, fichiers .WK1 et .WKS, fichiers ab&ic.m&ea.s, macro), r&ea.sultats sur le port s&ea.rie COM1 ; les fichiers d'essai vont dans le r&ea.pertoire indiqu&ea.
 :pt.:hp2./DUMP:ehp2.
 :pd.liste les cellules d'une feuille (contenu, format, valeur) et l'image de l'&ea.cran
 :pt.:hp2./CONV:ehp2.
-:pd.convertit une feuille d'un format &ag. l'autre (.WK1, .WKS, .CSV) d'apr&eg.s les extensions
+:pd.convertit une feuille d'un format &ag. l'autre (.WK1, .WKS, .WK3, .WK4, .CSV) d'apr&eg.s les extensions
 :pt.:hp2./EXEMPLES:ehp2.
 :pd.&ea.crit les feuilles d'exemple (BUDGET, PRET, CLIENTS, VENTES)
 :eparml.
@@ -710,7 +710,11 @@ VOL [unit&ea.&colon.]
 :xmp.
 123 BUDGET
 123 /CONV D&colon.\VENTES.WK1 D&colon.\VENTES.CSV
+123 /CONV D&colon.\VENTES.WK1 D&colon.\VENTES.WK3
 :exmp.
+:p.:hp7.Fichiers .WK3 et .WK4:ehp7.
+:p.Transfert Sauve et Transfert Extrait &ea.crivent un vrai fichier de 1-2-3 version 3 (.WK3) ou version 4 (.WK4) quand le nom a cette extension &colon. une feuille (A), libell&ea.s, nombres (r&ea.els de 10 octets et petits nombres), formules en code 3.x, r&ea.sultats texte, ERR et NA, noms de plages, largeurs des colonnes et formats. Une formule dont une adresse sortirait de la feuille (Extrait) est &ea.crite par sa valeur, avec un avertissement.
+:p.Transfert Charge relit les formules de ces fichiers (et non plus leur seule valeur), avec les noms, les largeurs et les formats ; une formule qui vient d'une autre feuille ou qui utilise une fonction de la version 3 sans &ea.quivalent garde sa valeur (avertissement).
 :p.Tapez :hp2.123 /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_EDIT.EDIT:elink..
 :h2 res=143 id=C_ADAC.ADAC
@@ -1469,6 +1473,7 @@ CV [options] [programme [arguments]]
 :p.:hp7.Description:ehp7.
 :p.Zero CodeView, d&ea.bogueur en mode texte (session plein &ea.cran ou fen&ec.tre OS/2) avec les menus de CodeView &colon. Fichier, Edition, Vue, Recherche, Ex&ea.cute, Surveille, Options, Appels, Aide. Il lance le programme (PE ou LX) sous contr&oc.le et l'arr&ec.te &ag. son point d'entr&ea.e &colon. fen&ec.tres Source (source, mixte, assembleur 386), M&ea.moire, Registres, 8087, Locale, Surveille et Commande.
 :p.Touches &colon. F5 ex&ea.cuter, F8 trace, F10 pas, F7 jusqu'au curseur, F9 point d'arr&ec.t, F2 registres, F3 mode, F4 &ea.cran du programme, F6 fen&ec.tre suivante, F1 aide. Commandes &colon. G, T, P, BP, BC, BL, D, E, R, U, K, L, ?, W?, Q... Les symboles viennent de la carte .MAP d'OS2PC (option -GD).
+:p.Avec la carte d'OS2PC -GD, qui donne aussi les lignes du source, T, P, F8 et F10 avancent d'une ligne en mode Source et :hp2.BP .43:ehp2. arr&ec.te &ag. la ligne 43. :hp2.A:ehp2. assemble des instructions du 386 dans le programme, :hp2.RM:ehp2. montre les registres MMX, :hp2.DI:ehp2. la table IDT, :hp2.DM:ehp2. les blocs de m&ea.moire, :hp2.Z:ehp2. met un double mot &ag. z&ea.ro. Un point d'arr&ec.t dans une DLL passe par les registres DR0 &ag. DR3 (quatre au plus). Sur une exception, le programme reste arr&ec.t&ea. &colon. apr&eg.s une correction (R, E), G, T ou P reprennent l'instruction (exemple C&colon.\CV\CVEXC.EXE). Dans une fen&ec.tre OS/2, F10 et Alt seul vont au d&ea.bogueur, Alt+Espace ouvre le menu de la fen&ec.tre. L'&ea.cran reste en 25 lignes (/43 et /50 &colon. message CV0105).
 :p.:hp7.Exemple:ehp7.
 :xmp.
 CV C&colon.\CV\CVDEMO.EXE

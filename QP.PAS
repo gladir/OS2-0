@@ -31,7 +31,9 @@
   depose deja des codes du BIOS pour Maj/Ctrl/Alt + touches de fonction.
   En plein ecran, KrnKbdCtl 2 (rapport des touches d'etat) signale Alt
   enfonce puis relache seul : la barre de menus s'active comme dans
-  QuickPascal. Dans une fenetre, Alt seul et F10 restent au bureau.
+  QuickPascal. Dans une fenetre, Alt seul et F10 arrivent aussi au
+  programme depuis la demande 148 (PMVIOP et KrnKbdCtl 12) ; Alt+Espace
+  ouvre le menu de la fenetre.
 
   Souris (Partie 4) : en plein ecran, file de MOUCALLS.DLL (lue seulement
   quand l'ecran est a la session : KrnSesCtl 9) avec une fleche dessinee
@@ -7536,8 +7538,8 @@ Begin
   H('  '#7'Options'#5'MENUOPTIONS'#6'     affichage, environnement, compilateur');
   H('  '#7'Aide'#5'MENUAIDE'#6'        index, sommaire, rubrique');
   H('');
-  H('Dans une fen'#136'tre OS/2, Alt seul est gard'#130' par le bureau : utilisez');
-  H('Alt+lettre ou la souris.');
+  H('Dans une fen'#136'tre OS/2 aussi, Alt seul active la barre de menus ;');
+  H('Alt+Espace ouvre le menu de la fen'#136'tre.');
   H(#1'MENUFICHIER|Menu Fichier');
   H(#2'Menu Fichier'#3);
   H('');
@@ -8107,8 +8109,8 @@ Begin
   H(#2'Plein '#130'cran et fen'#136'tre'#3);
   H('Zero QuickPascal s''ouvre dans la session de la commande qui le lance :');
   H(#174' Invite de commandes OS/2 '#175' (plein '#130'cran) ou '#174' Fen'#136'tre OS/2 '#175'. Dans');
-  H('une fen'#136'tre, le bureau garde Alt seul, F10 et Maj+Haut/Bas (d'#130'filement');
-  H('de l''historique de la fen'#136'tre).');
+  H('une fen'#136'tre, Alt seul et F10 arrivent '#133' l''EDI ; le bureau garde');
+  H('Maj+Haut/Bas (d'#130'filement de l''historique de la fen'#136'tre).');
   H(#1'OPTIONS|Options et QP.INI');
   H(#2'Options et QP.INI'#3);
   H('');
@@ -8216,8 +8218,8 @@ Begin
   H('    conditionnels ('#174' Watchpoint '#175') ;');
   H('  - l'''#130'cran reste en 80 x 25 (les modes 43 et 50 lignes ne sont pas');
   H('    offerts par la console d''OS2-Zero) ;');
-  H('  - dans une fen'#136'tre OS/2, Alt seul, F10 et le glisser de la souris ne');
-  H('    sont pas disponibles (voir '#7'Fen'#136'tres et souris'#5'FENETRES'#6') ;');
+  H('  - dans une fen'#136'tre OS/2, le glisser de la souris n''est pas');
+  H('    disponible (voir '#7'Fen'#136'tres et souris'#5'FENETRES'#6') ;');
   H('  - l''aide est un texte original d''OS2-Zero, en fran'#135'ais.');
   H(#1'STRUCTURE|Structure d''un programme|PROGRAM');
   H(#2'Structure d''un programme'#3);

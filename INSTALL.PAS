@@ -9021,6 +9021,10 @@ Begin
             .EXE, va dans la base comme tout fichier non nomme ici ;
             lecteur 8 et exemples dans C:\C64) }
           (U = 'C64.EXE') Or
+          { dossier Systeme OS2-Zero : Fenetre Apple II et Apple II plein
+            ecran (APPS/APPLE2.PAS ; ROM maison OS2ZERO.ROM et exemples dans
+            C:\APPLE2) }
+          (U = 'APPLE2.EXE') Or
           { dossier Systeme OS2-Zero : OS-9 Level I en fenetre et plein
             ecran (APPS/OS9.PAS ; disque /D0 dans C:\OS9) }
           (U = 'OS9.EXE') Or
