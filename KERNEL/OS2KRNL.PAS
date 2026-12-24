@@ -7345,8 +7345,13 @@ Begin
   Port[$71] := V;
 End;
 
+{ SetLocalTime : la date et l'heure vont dans l'horloge CMOS (elles
+  restent apres un redemarrage) ; le jour de la semaine (registre 06h,
+  1 = dimanche, que lit ReadRtc) est recalcule de la date : il restait
+  celui d'avant le changement (DosSetDateTime, carnet Date et heure du
+  bureau, commandes DATE et TIME) }
 Function SetLocalTime(P : LongInt) : LongInt;
-Var Y : LongInt;
+Var Y, M, D, W : LongInt;
 Begin
   Y := MemW[0:P];
   If (Y >= 1980) And (MemW[0:P + 2] >= 1) And (MemW[0:P + 2] <= 12) And
@@ -7355,6 +7360,22 @@ Begin
     CmosWrite($09, ToBcd(Y Mod 100));
     CmosWrite($08, ToBcd(MemW[0:P + 2]));
     CmosWrite($07, ToBcd(MemW[0:P + 6]));
+    { jour de la semaine (0 dimanche), methode de Sakamoto }
+    M := MemW[0:P + 2]; D := MemW[0:P + 6];
+    If M < 3 Then Y := Y - 1;
+    Case M Of
+      1, 5 : W := 0;
+      2, 6 : W := 3;
+      3, 11 : W := 2;
+      4, 7 : W := 5;
+      8 : W := 1;
+      9, 12 : W := 4;
+      10 : W := 6;
+    Else
+      W := 0;
+    End;
+    W := (Y + Y Div 4 - Y Div 100 + Y Div 400 + W + D) Mod 7;
+    CmosWrite($06, ToBcd(W + 1));
   End;
   If (MemW[0:P + 8] <= 23) And (MemW[0:P + 10] <= 59) And (MemW[0:P + 12] <= 59) Then
   Begin
@@ -13716,7 +13737,11 @@ End;
    27 octets du terminal (touches, UTF-8, sequences d'echappement) pour
       le pseudo-terminal p1 : p2 = adresse, longueur ; rend le nombre pris
    28 fermer le pseudo-terminal p1 (fin de ses processus)
-   29 etat du pseudo-terminal p1 : 1 programme en cours, 0 termine }
+   29 etat du pseudo-terminal p1 : 1 programme en cours, 0 termine
+   30 la session de l'appelant a-t-elle un terminal (pseudo-terminal de
+      SSHSRV ou console serie COM1) ? 1 oui, 0 non : son ecran n'est vu
+      qu'a travers la console du noyau (WriteFile, sequences ANSI), pas
+      par VIOCALLS (North Commander /TEXT : rendu ANSI) }
 Function PtyCtl(Op, P1, P2 : LongInt) : LongInt; Forward;
 
 Function KrnSesCtl(Op, P1, P2 : LongInt) : LongInt;
@@ -13908,6 +13933,7 @@ Begin
            KrnSesCtl := SHistCnt[P1];
          End;
     25..29 : KrnSesCtl := PtyCtl(Op, P1, P2);
+    30 : KrnSesCtl := Ord(TermOn);
     24 : Case P1 Of
            0 : If SasPend Then
                Begin
@@ -14129,7 +14155,11 @@ End;
 { ==================================================================== }
 
 { Liste de pages de codes "850" ou "850,437" : deux au plus, connues
-  d'OS/2 }
+  d'OS/2. Corrige (demande 162) : aussi les pages dont PMWIN et PMGPI ont
+  les polices et que DOSCALLS admet (CpSbNew, CpDbcs) : 853 (maltais),
+  857, 866, 869, 874, 921, 1006, 1048, 1125, 1258, 932, 949, 1381 et les
+  pages ISCII 57002 a 57011 ; CODEPAGE=850,853 (ou 850,869...) ecrite par
+  INSTALL et PMSHELL etait refusee (SYS1721, ligne ignoree). }
 Function CpListOk(L : String) : Boolean;
 Var P, N, Cnt : LongInt; W : String;
 Begin
@@ -14146,7 +14176,9 @@ Begin
       If W[P] In ['0'..'9'] Then N := N * 10 + Ord(W[P]) - 48 Else Exit;
     If Not ((N = 437) Or (N = 850) Or (N = 852) Or (N = 860) Or (N = 861) Or (N = 862) Or
             (N = 863) Or (N = 864) Or (N = 865) Or (N = 936) Or (N = 942) Or (N = 944) Or
-            (N = 948)) Then Exit;
+            (N = 948) Or (N = 853) Or (N = 857) Or (N = 866) Or (N = 869) Or (N = 874) Or
+            (N = 921) Or (N = 932) Or (N = 949) Or (N = 1006) Or (N = 1048) Or (N = 1125) Or
+            (N = 1258) Or (N = 1381) Or ((N >= 57002) And (N <= 57011) And (N <> 57006))) Then Exit;
     Inc(Cnt);
   End;
   CpListOk := (Cnt >= 1) And (Cnt <= 2);

@@ -1243,10 +1243,14 @@ Exemples C64 "$ROOT"/IMAGE/C64/*.*
 # Apple II (dossier Systeme OS2-Zero : Fenetre Apple II et Apple II plein
 # ecran) : la ROM maison d'abord, APPS/APPLEROM.PAS (moniteur et BASIC
 # compatible Applesoft ecrits en Pascal), compilee par OS2PC -CAPPLEIIROM
-# (compilateur Pascal -> 6502 R65 d'OS2PC) en une image de 12 Ko
-# ($D000-$FFFF) ; puis l'emulateur, APPS/APPLE2.PAS (6502, 48 Ko et carte
-# langage, texte, basse et haute resolution, haut-parleur, manettes,
-# Disk II). Les exemples de IMAGE/APPLE2 vont dans C:\APPLE2 avec la ROM :
+# (compilateur Pascal -> 6502 R65 d'OS2PC) en une image de 14 Ko
+# ($C800-$FFFF depuis la demande 153 : banque maison en $C800, points
+# d'entree d'Applesoft appeles par DOS 3.3 et ProDOS) ; puis l'emulateur,
+# APPS/APPLE2.PAS (6502, 48 Ko et carte langage, texte, basse et haute
+# resolution, haut-parleur, manettes, Disk II avec images .DSK .DO .PO
+# .NIB .WOZ .2MG, disque dur ProDOS .HDV en connecteur 5 ; une ROM
+# d'origine fournie par l'utilisateur, C:\APPLE2\APPLE2.ROM, est prise si
+# elle existe : aucune n'est livree). Les exemples de IMAGE/APPLE2 vont dans C:\APPLE2 avec la ROM :
 # programmes BASIC (.BAS, en texte) et programmes Pascal (.PAS) compiles
 # par OS2PC -CAPPLEIIBIN en binaires de DOS 3.3 (.BIN)
 echo "== Apple II (OS2PC -CAPPLEIIROM : APPS/APPLEROM.PAS ; OS2PC : APPS/APPLE2.PAS)"
@@ -1258,6 +1262,17 @@ for F in "$ROOT"/IMAGE/APPLE2/*.PAS; do
 done
 "$W/os2pc" -Q "$ROOT/APPS/APPLE2.PAS" "$W/cd/APPLE2.EXE" > "$W/APPLE2.log" 2>&1 || { cat "$W/APPLE2.log"; exit 1; }
 Exemples APPLE2 "$ROOT"/IMAGE/APPLE2/*.*
+# Configuration des unites (DDINSTAL.PAS de la racine, dossier Configuration
+# du systeme, demande 165 : installation de pilotes par leurs profils .DDP, a
+# la facon de Device Driver Install d'OS/2 Warp) : profils d'exemple
+# IMAGE/DDINSTAL/*.DDP (Sound Blaster 16, AMD PCnet) et les pilotes qu'ils
+# installent, recopies dans C:\DDINSTAL (le repertoire source a choisir pour
+# les essayer) ; les DLL restent aussi a la racine du CD (pas de Exemples,
+# qui les en retirerait)
+echo "== Configuration des unites : exemples C:\DDINSTAL (profils .DDP et pilotes)"
+mkdir -p "$W/cd/DDINSTAL"
+cp "$ROOT"/IMAGE/DDINSTAL/*.DDP "$W/cd/DDINSTAL/"
+cp "$W/cd/SBAUDIO.DLL" "$W/cd/PCNET.DLL" "$W/cd/DDINSTAL/"
 # OS-9 Level I en fenetre et OS-9 Level I plein ecran (dossier Systeme
 # OS2-Zero) : un seul source, APPS/OS9.PAS, terminal OS-9 Level I du Color
 # Computer d'apres le terminal OS-9 de DEVENV.PAS (depot DEV-COOLS) ;

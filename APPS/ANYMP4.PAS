@@ -132816,7 +132816,7 @@ End;
 
 { ID3v1 : lecture/ecriture }
 Procedure MetaTool(Var M: TMedia);
-Var F: File; B: Array[0..127] Of Byte; Old: Byte; Got: Word; I,K: Integer; Has: Boolean; Fld: Array[1..5] Of String[30]; Nm: Array[1..5] Of String[10];
+Var F: File; B: Array[0..127] Of Byte; Old: Byte; Got: Word; I,K: Integer; Has: Boolean; Fld: Array[1..5] Of String[30]; Nm: Array[1..5] Of String[11];
  S: String; Ok: Boolean;
 Begin
  Nm[1]:='Titre'; Nm[2]:='Artiste'; Nm[3]:='Album'; Nm[4]:='Ann'#130'e'; Nm[5]:='Commentaire';

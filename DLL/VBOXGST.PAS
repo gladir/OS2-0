@@ -154,6 +154,11 @@ Var
   ClState : LongInt;                   { 0 pas encore, 1 connecte, -1 absent, -2 hors service }
   ClClient, ClWait, ClSim, ClTries, ClNextTry : LongInt;
   ClHostNew, ClGuestLen, ClHostLen, ClToHost, ClFromHost : LongInt;
+  { demande 152 : appel au presse-papiers encore chez l'hote (ReqC) ;
+    ClKind : nature de l'appel en cours (1 connexion, 2 reponse a une
+    lecture de l'hote, 3 lecture du texte de l'hote, 4 annonce des
+    formats) ; ClRepPend : annonce a refaire quand le bloc sera libre }
+  ClPend, ClPendT, ClPendK, ClKind, ClRepPend : LongInt;
   ReqCMem, ReqWMem : Array[0..255 + 15] Of Byte;
   ReqC, ReqW : LongInt;
   U16Mem : Array[0..U16Max * 2 + 15] Of Byte;     { texte UTF-16 echange avec l'hote }
@@ -694,10 +699,18 @@ Begin
   Else HSubmit := True;
 End;
 
-{ appel termine sur place (au plus 5 s) ; rend le code du service }
+{ appel termine sur place ; rend le code du service.
+  Demande 152 : ces appels sont faits depuis la boucle d'entree de
+  Presentation Manager (VBoxCheck, toutes les 300 ms) : pendant l'attente,
+  ni la souris ni le clavier ne sont lus. On attendait l'hote jusqu'a
+  5 s (et cinq fois de suite si le service ne repondait pas au demarrage) :
+  le bureau se figeait. On n'attend plus que 200 ms ; au-dela, l'appel
+  reste chez l'hote et se termine plus tard (ClPend, verifie par ClFree a
+  la verification suivante). Le simulateur (COM2) garde ses 5 s. }
 Function HXmit(B : LongInt) : LongInt;
-Var T0 : LongInt;
+Var T0, Lim : LongInt;
 Begin
+  If ClSim <> 0 Then Lim := 5000 Else Lim := 200;
   If Not HSubmit(B) Then
   Begin
     T0 := KTicks;
@@ -709,11 +722,17 @@ Begin
         If HSubmit(B) Then Break;
       End
       Else DosSleep(1);
-      If KTicks - T0 > 5000 Then
+      If KTicks - T0 > Lim Then
       Begin
-        { le bloc reste a l'hote : ne plus s'en servir }
-        ClState := -2;
         HXmit := -40;                     { VERR_TIMEOUT }
+        If ClSim <> 0 Then
+        Begin
+          { le bloc reste a l'hote : ne plus s'en servir }
+          ClState := -2;
+          Exit;
+        End;
+        { l'hote finira plus tard : le bloc est reserve jusque-la }
+        ClPend := 1; ClPendT := KTicks; ClPendK := ClKind;
         Exit;
       End;
     End;
@@ -727,6 +746,7 @@ Begin
   HReq(ReqC, REQ_HGCM_CONNECT, 168);
   WrL(ReqC + 32, 2);                       { VMMDevHGCMLoc_LocalHost_Existing }
   PutStr(ReqC + 36, 'VBoxSharedClipboard', 128);
+  ClKind := 1;
   If HXmit(ReqC) < 0 Then Exit;
   ClClient := RdL(ReqC + 164);
   ClConnect := True;
@@ -834,19 +854,14 @@ Begin
   HCall(ReqC, SHCL_FN_WRITE, 2);
   HP32(ReqC, 0, Fmt);
   HBuf(ReqC, 1, PT_LIN_IN, U16, N);
+  ClKind := 2;
   If HXmit(ReqC) >= 0 Then Inc(ClToHost);
 End;
 
 { l'hote a de nouveaux formats : son texte est lu tout de suite }
-Procedure ClReadHost(Fmt : LongInt);
-Var R, N : LongInt;
+Procedure ClReadDone(R : LongInt);
+Var N : LongInt;
 Begin
-  If (Fmt And SHCL_FMT_TEXT) = 0 Then Exit;
-  HCall(ReqC, SHCL_FN_READ, 3);
-  HP32(ReqC, 0, SHCL_FMT_TEXT);
-  HBuf(ReqC, 1, PT_LIN_OUT, U16, U16Max * 2);
-  HP32(ReqC, 2, 0);
-  R := HXmit(ReqC);
   If R < 0 Then Exit;
   N := HVal(ReqC, 2);
   { trop long : la partie lue (le tampon est plein) }
@@ -856,6 +871,20 @@ Begin
   Inc(ClFromHost);
 End;
 
+Procedure ClReadHost(Fmt : LongInt);
+Var R : LongInt;
+Begin
+  If (Fmt And SHCL_FMT_TEXT) = 0 Then Exit;
+  HCall(ReqC, SHCL_FN_READ, 3);
+  HP32(ReqC, 0, SHCL_FMT_TEXT);
+  HBuf(ReqC, 1, PT_LIN_OUT, U16, U16Max * 2);
+  HP32(ReqC, 2, 0);
+  ClKind := 3;
+  R := HXmit(ReqC);
+  If ClPend <> 0 Then Exit;
+  ClReadDone(R);
+End;
+
 Procedure ClMessage(Msg, Fmt : LongInt);
 Begin
   Case Msg Of
@@ -863,6 +892,44 @@ Begin
     SHCL_MSG_READ : ClAnswerRead(Fmt);
     SHCL_MSG_FORMATS : ClReadHost(Fmt);
   End;
+End;
+
+{ demande 152 : le bloc ReqC est-il libre ? Un appel reste chez l'hote
+  apres l'attente courte de HXmit : s'il est termine, son resultat est
+  traite maintenant ; sinon on reessaiera a la verification suivante
+  (15 s sans reponse : service hors d'usage, comme avant) }
+Function ClFree : Boolean;
+Var R : LongInt;
+Begin
+  ClFree := True;
+  If ClPend = 0 Then Exit;
+  If (RdL(ReqC + 24) And HGCM_REQ_DONE) = 0 Then
+  Begin
+    ClFree := False;
+    If KTicks - ClPendT > 15000 Then ClState := -2;
+    Exit;
+  End;
+  ClPend := 0;
+  R := HResult(ReqC);
+  Case ClPendK Of
+    1 : If R >= 0 Then
+        Begin
+          ClClient := RdL(ReqC + 164);
+          ClState := 1;
+        End;
+    2 : If R >= 0 Then Inc(ClToHost);
+    3 : ClReadDone(R);
+  End;
+End;
+
+{ annonce a l'hote des formats du presse-papiers de PM }
+Procedure ClReport;
+Begin
+  ClRepPend := 0;
+  HCall(ReqC, SHCL_FN_REPORT, 1);
+  If ClGuestLen >= 0 Then HP32(ReqC, 0, SHCL_FMT_TEXT) Else HP32(ReqC, 0, 0);
+  ClKind := 4;
+  Dummy0 := HXmit(ReqC);
 End;
 
 { attente du message suivant (MSG_OLD_GET_WAIT, deux parametres 32 bits) }
@@ -876,6 +943,8 @@ End;
 Procedure ClPoll;
 Var K, R : LongInt; Done : Boolean;
 Begin
+  { appel precedent encore chez l'hote : rien d'autre ce tour-ci }
+  If Not ClFree Then Exit;
   If ClState = 0 Then
   Begin
     { le service peut manquer au demarrage : nouvel essai toutes les 10 s,
@@ -890,10 +959,17 @@ Begin
       Exit;
     End;
   End;
+  { annonce des formats retardee (bloc occupe a ce moment-la) }
+  If (ClRepPend <> 0) And (ClState = 1) Then
+  Begin
+    ClReport;
+    If ClPend <> 0 Then Exit;
+  End;
   { quatre messages au plus par verification }
   For K := 1 To 4 Do
   Begin
     If ClState <> 1 Then Exit;
+    If ClPend <> 0 Then Exit;
     If ClWait = 0 Then
     Begin
       ClArm;
@@ -928,9 +1004,13 @@ Begin
   End;
   If ClState = 0 Then ClPoll;
   If ClState <> 1 Then Exit;
-  HCall(ReqC, SHCL_FN_REPORT, 1);
-  If ClGuestLen >= 0 Then HP32(ReqC, 0, SHCL_FMT_TEXT) Else HP32(ReqC, 0, 0);
-  Dummy0 := HXmit(ReqC);
+  { bloc encore chez l'hote : l'annonce partira a la verification suivante }
+  If Not ClFree Then
+  Begin
+    ClRepPend := 1;
+    Exit;
+  End;
+  ClReport;
 End;
 
 Function VBoxGuestRequest(P : LongInt) : LongInt;
@@ -1047,5 +1127,6 @@ BEGIN
   HostMajor := 0; HostMinor := 0; HostBuild := 0; HostRev := 0;
   ClState := 0; ClClient := 0; ClWait := 0; ClSim := 0; ClTries := 0; ClNextTry := 0;
   ClHostNew := 0; ClGuestLen := -1; ClHostLen := 0; ClToHost := 0; ClFromHost := 0;
+  ClPend := 0; ClPendT := 0; ClPendK := 0; ClKind := 0; ClRepPend := 0;
   SeamMode := 0; SeamNew := 0; SeamSent := 0; SeamBad := 0; SeamLastN := 0; SeamLastRc := 0;
 END.

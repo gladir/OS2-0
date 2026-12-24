@@ -34,6 +34,17 @@ Library MDM;
   d'execution de MDM le remplit toutes les 10 ms environ en convertissant
   le son du programme au format de la carte (8 ou 16 bits, mono ou
   stereo, changement de frequence) et en appliquant le volume.
+  Flux en anneau (MDMSTREAM) : MDM copie dans la carte tout le son que
+  le programme a deja annonce (MDMFEED), mais quand il n'a rien, il
+  n'ajoute du silence que pour garder une petite avance (40 ms, 60 ms
+  avec la Sound Blaster ; SET AUDIOLEAD=ms dans CONFIG.SYS, de 10 a
+  300) au lieu de remplir tout l'anneau de la carte (0,37 s) : le
+  retard d'un son est celui que le programme choisit (son avance). Le
+  son joue est efface derriere la carte ; si le fil de MDM passe trop
+  tard, la carte joue ce silence et l'ecriture repart de sa position.
+  La position rendue compte exactement le silence ajoute ; une position
+  de la carte qui recule (lecture de deux registres a cheval sur un
+  bloc) est ecartee (demande 167).
 
   Interface de chaines MCI (mciSendString), appareil "waveaudio" :
     open <fichier.WAV | waveaudio | new> [type waveaudio] [alias <nom>]
@@ -111,6 +122,20 @@ Var
     debut ; StrEnd : plus rien ne viendra. Sans son a jouer, la carte
     joue du silence (UnderDev trames) sans avancer. }
   StrOn, StrRing, StrFed, StrEnd, UnderDev, DevWritten, EndDev : LongInt;
+  { avance du flux dans la carte (demande 167) : MDM y ecrit tout le son
+    deja fourni par le programme (au plus StrRoom octets), mais n'ajoute
+    du silence que pour garder StrPad octets d'avance (marge du pilote,
+    environ 40 ms) au lieu de remplir tout l'anneau (0,37 s). Le son
+    deja joue est efface (DevSil) : si le fil de MDM ne passe pas a
+    temps, la carte joue du silence et non un vieux morceau, et
+    l'ecriture repart a la position de la carte. LastTick : moment de la
+    derniere position lue (une position qui recule est ecartee). }
+  StrPad, StrRoom, DevSil, LastTick, PadMs : LongInt;
+  { silences ajoutes au flux pas encore joues : file de 16 plages
+    (trame de la carte, nombre de trames) ; UnderDev ne compte que le
+    silence deja joue (position exacte pour le programme) }
+  SqAt, SqLen : Array[0..15] Of LongInt;
+  SqHead, SqN : LongInt;
   { notification de fin }
   NotHwnd, NotUser, NotDev, NotCmd, PostFn : LongInt;
   { appareils MCI waveaudio }
@@ -482,24 +507,110 @@ Begin
   End;
 End;
 
+{ silence dans l'anneau de la carte : N octets a partir de l'octet Pos }
+Procedure ZeroDev(Pos, N : LongInt);
+Type PB = ^Byte;
+Var K : LongInt; Q : PB;
+Begin
+  While N > 0 Do
+  Begin
+    If Pos >= RingSz Then Pos := Pos - RingSz;
+    K := RingSz - Pos;
+    If K > N Then K := N;
+    Q := Pointer(RingA + Pos);
+    FillChar(Q^, K, DevSil);
+    Pos := Pos + K;
+    N := N - K;
+  End;
+End;
+
+{ N trames de silence ajoutees au flux a partir de la trame At de la
+  carte (le programme n'a pas fourni la suite a temps) }
+Procedure SilAdd(At, N : LongInt);
+Var K : LongInt;
+Begin
+  If (N <= 0) Or (StrEnd <> 0) Then Exit;
+  If SqN > 0 Then
+  Begin
+    K := (SqHead + SqN - 1) And 15;
+    If (SqAt[K] + SqLen[K] = At) Or (SqN = 16) Then
+    Begin
+      { a la suite de la derniere plage (ou file pleine : approximation) }
+      SqLen[K] := At + N - SqAt[K];
+      Exit;
+    End;
+  End;
+  K := (SqHead + SqN) And 15;
+  SqAt[K] := At; SqLen[K] := N;
+  Inc(SqN);
+End;
+
+{ silence joue jusqu'a la trame DevDone de la carte : les plages finies
+  passent dans UnderDev (appele sous le verrou, par PollPlay) }
+Procedure SilPop;
+Begin
+  While (SqN > 0) And (SqAt[SqHead] + SqLen[SqHead] <= DevDone) Do
+  Begin
+    UnderDev := UnderDev + SqLen[SqHead];
+    SqHead := (SqHead + 1) And 15;
+    Dec(SqN);
+  End;
+End;
+
+{ silence deja joue : UnderDev et la part jouee de la plage en cours }
+Function SilPlayed : LongInt;
+Var P : LongInt;
+Begin
+  P := 0;
+  If (SqN > 0) And (DevDone > SqAt[SqHead]) Then P := DevDone - SqAt[SqHead];
+  If (SqN > 0) And (P > SqLen[SqHead]) Then P := SqLen[SqHead];
+  SilPlayed := UnderDev + P;
+End;
+
+{ flux : ecrire dans la carte tout le son fourni par le programme (sans
+  depasser StrRoom octets d'avance), puis, s'il manque, du silence
+  jusqu'a StrPad octets d'avance seulement }
+Procedure FillStream;
+Var N : LongInt;
+Begin
+  While (SrcIdx < StrFed) And (Filled + DevFB <= StrRoom) Do
+  Begin
+    Inc(DevWritten);
+    GetSrc(SrcIdx);
+    PutDev(RingA + WritePos);
+    WritePos := WritePos + DevFB;
+    If WritePos >= RingSz Then WritePos := 0;
+    Filled := Filled + DevFB;
+    SrcFrac := SrcFrac + SrcRate;
+    While SrcFrac >= DevRate Do
+    Begin
+      SrcFrac := SrcFrac - DevRate;
+      Inc(SrcIdx);
+    End;
+  End;
+  { fin du flux : la derniere trame du son est la }
+  If (SrcIdx >= StrFed) And (StrEnd <> 0) And (EndDev < 0) Then EndDev := DevWritten;
+  If (SrcIdx >= StrFed) And (Filled + DevFB <= StrPad) Then
+  Begin
+    N := (StrPad - Filled) Div DevFB;
+    ZeroDev(WritePos, N * DevFB);
+    SilAdd(DevWritten, N);
+    DevWritten := DevWritten + N;
+    WritePos := (WritePos + N * DevFB) Mod RingSz;
+    Filled := Filled + N * DevFB;
+  End;
+End;
+
 { remplir N octets du tampon circulaire (lecture) }
 Procedure FillRing(N : LongInt);
 Begin
+  If StrOn <> 0 Then
+  Begin
+    FillStream;
+    Exit;
+  End;
   While N >= DevFB Do
   Begin
-    If (StrOn <> 0) And (SrcIdx >= StrFed) Then
-    Begin
-      { flux : le programme n'a pas encore fourni la suite (ou fin) }
-      SmpL := 0; SmpR := 0;
-      PutDev(RingA + WritePos);
-      WritePos := WritePos + DevFB;
-      If WritePos >= RingSz Then WritePos := 0;
-      Filled := Filled + DevFB;
-      N := N - DevFB;
-      Inc(DevWritten);
-      If StrEnd = 0 Then Inc(UnderDev);
-      Continue;
-    End;
     Inc(DevWritten);
     If SrcIdx < EndFrame Then GetSrc(SrcIdx)
     Else
@@ -532,7 +643,7 @@ Begin
   Begin
     { flux : le silence des manques ne compte pas ; jamais au-dela de
       ce qui a ete lu de l'anneau }
-    P := StartFrame + MulDiv(DevDone - UnderDev, SrcRate, DevRate);
+    P := StartFrame + MulDiv(DevDone - SilPlayed, SrcRate, DevRate);
     If P > SrcIdx Then P := SrcIdx;
     If P < StartFrame Then P := StartFrame;
   End
@@ -543,11 +654,26 @@ Begin
 End;
 
 Procedure PollPlay;
-Var Hw, Delta : LongInt;
+Var Hw, Delta, Now, Ms, Most, Ov : LongInt;
 Begin
   If CallDrv(4) <> 0 Then Exit;
   Hw := Req[2];
+  Hw := Hw - Hw Mod DevFB;
+  If (Hw < 0) Or (Hw >= RingSz) Then Exit;
   Delta := (Hw - LastHw + RingSz) Mod RingSz;
+  { une position qui recule un peu (lecture de deux registres de la
+    carte a cheval sur un changement de bloc) donnerait presque un tour
+    d'anneau : plus des 7/8 de l'anneau d'un coup, alors que la carte
+    n'a pas pu en jouer autant depuis la derniere lecture (horloge du
+    systeme, + 0,1 s), la position est ecartee. L'horloge ne sert qu'a
+    ce cas : la minuterie peut retarder sur la carte (machine virtuelle
+    chargee). }
+  Now := KGetTickCount;
+  Ms := Now - LastTick;
+  If (Ms < 0) Or (Ms > 100000) Then Ms := 100000;
+  Most := MulDiv(Ms + 100, DevRate, 1000) * DevFB;
+  If (Delta > RingSz - RingSz Div 8) And (Delta > Most) Then Exit;
+  LastTick := Now;
   LastHw := Hw;
   { carte arretee (aucune progression pendant 3 s) : fin en erreur }
   If Delta = 0 Then Inc(Stall) Else Stall := 0;
@@ -556,9 +682,25 @@ Begin
     Failed := 1; Done := 1;
     Exit;
   End;
+  If StrOn <> 0 Then
+  Begin
+    { flux : la carte a joue Delta octets, qu'on efface derriere elle ;
+      si elle a depasse l'ecriture (fil de MDM en retard), elle a joue du
+      silence et l'ecriture repart de sa position }
+    ZeroDev((Hw - Delta + RingSz) Mod RingSz, Delta);
+    If Delta > Filled Then
+    Begin
+      Ov := (Delta - Filled) Div DevFB;
+      SilAdd(DevWritten, Ov);
+      DevWritten := DevWritten + Ov;
+      WritePos := Hw;
+      Filled := Delta;
+    End;
+  End;
   Filled := Filled - Delta;
   If Filled < 0 Then Filled := 0;
   DevDone := DevDone + Delta Div DevFB;
+  If StrOn <> 0 Then SilPop;
   { flux termine : fin quand la carte a joue la derniere trame ecrite }
   If (StrOn <> 0) And (StrEnd <> 0) And (SrcIdx >= StrFed) Then
   Begin
@@ -707,14 +849,26 @@ Begin
   DevFB := (DevBits Div 8) * DevCh;
   RingSz := RingSz - RingSz Mod DevFB;
   LastHw := 0; WritePos := 0; Filled := 0; DevDone := 0; RecAcc := 0;
-  DevWritten := 0; UnderDev := 0; EndDev := -1;
+  DevWritten := 0; UnderDev := 0; EndDev := -1; SqHead := 0; SqN := 0;
+  If DevBits = 8 Then DevSil := $80 Else DevSil := 0;
+  { flux : marge de silence (StrPad) et place laissee derriere la carte }
+  StrPad := MulDiv(PadMs, DevRate, 1000) * DevFB;
+  If StrPad < 4 * DevFB Then StrPad := 4 * DevFB;
+  StrRoom := RingSz - RingSz Div 8;
+  StrRoom := StrRoom - StrRoom Mod DevFB;
+  If StrPad > StrRoom Then StrPad := StrRoom;
   If Dir = 0 Then
   Begin
     SrcIdx := StartFrame; SrcFrac := 0;
-    If StrOn <> 0 Then NeedDev := $7FFFFFFF
+    If StrOn <> 0 Then
+    Begin
+      NeedDev := $7FFFFFFF;
+      ZeroDev(0, RingSz);
+    End
     Else NeedDev := MulDiv(EndFrame - StartFrame, DevRate, SrcRate) + 1;
     FillRing(RingSz);
   End;
+  LastTick := KGetTickCount;
   If CallDrv(3) <> 0 Then Exit;
   StartDev := 0;
 End;
@@ -808,6 +962,7 @@ End;
   n mod RingBytes), et annonce par MdmFeed ce qu'il a ecrit. Il ne doit
   pas recouvrir ce qui n'a pas encore ete joue (MdmPosition, MdmFeed). }
 Function MdmStream(PRing, RingBytes, Rate, Bits, Ch : LongInt) : LongInt;
+Var S : String; V, E : LongInt;
 Begin
   StopStream;
   If Not DriverReady Then
@@ -823,6 +978,17 @@ Begin
   End;
   StrOn := 1; StrRing := SrcFrames; StrFed := 0; StrEnd := 0;
   StartFrame := 0; EndFrame := $7FFFFFFF;
+  { marge de silence du flux : SET AUDIOLEAD=ms (10 a 300) dans
+    CONFIG.SYS, sinon un defaut prudent par pilote (demande 167) : la
+    Sound Blaster avance par blocs de son DMA, on lui laisse plus de
+    marge qu'aux cartes PCI (bus maitre) }
+  If DrvName = 'SBAUDIO' Then PadMs := 60 Else PadMs := 40;
+  S := Env('AUDIOLEAD');
+  If S <> '' Then
+  Begin
+    Val(S, V, E);
+    If (E = 0) And (V >= 10) And (V <= 300) Then PadMs := V;
+  End;
   NotHwnd := 0;
   MdmStream := Launch(1);
 End;
@@ -1600,7 +1766,7 @@ BEGIN
   DrvTried := 0; DrvFn := 0; DrvH := 0; DrvCaps := 0; DrvName := ''; CardName := '';
   DrvWhy := ''; DrvTries := 0; DrvLast := 0;
   State := 0; Paused := 0; StopReq := 0; ThreadOn := 0; Done := 0; PollLock := 0;
-  Volume := 80; NotHwnd := 0; PostFn := 0; StrOn := 0; InputSrc := -1;
+  Volume := 80; NotHwnd := 0; PostFn := 0; StrOn := 0; InputSrc := -1; PadMs := 40;
   For InitK := 0 To MAXDEV - 1 Do
   Begin
     DUse[InitK] := 0; DData[InitK] := 0;

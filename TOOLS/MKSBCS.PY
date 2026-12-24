@@ -44,10 +44,19 @@
 # DLL/DOSCALLS.PAS (entre les lignes "debut/fin des majuscules des pages")
 # la table des majuscules de ces pages (DosMapCase).
 #
+# Page ajoutee par la demande 162 : 853 (Latin-3, maltais : c, g, z
+# pointes, h barre), page 13 de SbFontL, en gras comme les autres ; Python
+# ne connait pas cette page : son codec 'cp853' est declare par
+# TOOLS/CP853.PY.
+#
 # La police GNU Unifont est distribuee sous la licence SIL Open Font
 # License 1.1 (ou GNU GPL 2+ avec l'exception des polices) ; la notice est
 # rappelee dans le texte genere.
-import sys, os
+import sys, os, importlib.machinery
+
+# page 853 (Latin-3) : codec 'cp853' declare par CP853.PY
+importlib.machinery.SourceFileLoader('cp853', os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                           'CP853.PY')).load_module()
 
 def load_unifont(d):
     u = {}
@@ -72,13 +81,14 @@ def glyph(u, cp, b):
         h = u.get(0x2D)
     return [int(h[i * 2:i * 2 + 2], 16) for i in range(16)]
 
-# pages ajoutees en 2026-12 (pages 4 a 12 de SbFontL) : page, codec
+# pages ajoutees en 2026-12 (pages 4 a 12 de SbFontL) et par la demande
+# 162 (page 13 : 853, maltais) : page, codec
 # Python, glyphes en gras ; un caractere present dans la page 437 est
 # pris dans la police du systeme (tableau SbNewMap : octet de la police du
 # systeme, 0 = glyphe de SbFontL)
 NEWPAGES = [(857, 'cp857', True), (869, 'cp869', True), (862, 'cp862', True), (874, 'cp874', True),
             (921, 'iso8859_13', True), (1125, 'cp1125', True), (1048, 'kz1048', True),
-            (1258, 'cp1258', True), (1006, 'cp1006', False)]
+            (1258, 'cp1258', True), (1006, 'cp1006', False), (853, 'cp853', True)]
 # octets sans largeur (marques posees sur le caractere precedent) :
 # voyelles et tons du thai (874), tons du vietnamien (1258)
 ZW874 = [0xD1] + list(range(0xD4, 0xDB)) + list(range(0xE7, 0xEF))
@@ -212,7 +222,8 @@ def gen(longs, vn):
            '  Pages 4 a 12 (nouveau) : 857 (turc), 869 (grec), 862 (hebreu, ordre',
            '  visuel), 874 (thai), 921 (lituanien), 1125 (ukrainien), 1048',
            '  (kazakh), 1258 (vietnamien) et 1006 (ourdou, formes de presentation',
-           '  en ordre visuel) ; SbNewMap : octet de la police du systeme (page',
+           '  en ordre visuel) ; page 13 (demande 162) : 853 (Latin-3, maltais) ;',
+           '  SbNewMap : octet de la police du systeme (page',
            '  437) pour un caractere de la page 437, 0 = glyphe de SbFontL.',
            '  SbZwMap : 1 pour un octet sans largeur, pose sur la cellule',
            '  precedente (0..127 : page 874, voyelles et tons du thai ; 128..255 :',

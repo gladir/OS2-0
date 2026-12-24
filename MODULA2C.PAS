@@ -10737,7 +10737,7 @@ End;
 
 Const
   M2LIB_COUNT = 504;
-  M2LIB_LINES : Array[1..M2LIB_COUNT] Of String[240] = (
+  M2LIB_LINES : Array[1..M2LIB_COUNT] Of String[255] = (
     '%%DEF M2RTS'#10'DEFINITION MODULE M2RTS;'#10#10'(* Support d''execution de MODULA2C : couche du systeme (DOSCALLS sous OS/2,'#10'   KERNEL32 sous Windows, INT 21h sous MS-DOS), sortie tamponnee, entree'#10,
     '   standard, arguments, tas, erreurs d''execution, coroutines. *)'#10#10'FROM SYSTEM IMPORT ADDRESS;'#10#10'CONST'#10'  EOL = 36C;'#10#10'VAR'#10'  CurPos    : CARDINAL;   (* fichier * 65536 + ligne de l''instruction en cours *)'#10,
     '  FileTab   : ADDRESS;    (* noms des fichiers (point d''entree) *)'#10'  FileCnt   : CARDINAL;'#10'  StackSize : CARDINAL;'#10'  StackLo   : CARDINAL;   (* limite basse de la pile (controle de debordement) *)'#10'  OsError   : INTEGER;'#10,

@@ -1380,7 +1380,7 @@ Type
     Size : Double;
     Dir, Link : Boolean;
     Time : String[20];                { AAAA-MM-JJ HH:MM }
-    Perm : String[11];
+    Perm : String[16];
     Owner : String[40];
   End;
   TEntArr = Array[0..MaxEnt - 1] Of TEntry;

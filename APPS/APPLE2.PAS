@@ -26,7 +26,10 @@ Fonctionnement
     trame de 60 Hz. Les codes non documentes avancent sans rien faire ;
     le code $02 (absent du 6502) sert aux services de l'emulateur
     (amorce du Disk II), ce qui ne gene aucun programme.
-  - ROM : 12 Ko de $D000 a $FFFF, lus dans C:\APPLE2\OS2ZERO.ROM. C'est
+  - ROM : 14 Ko de $C800 a $FFFF (demande 153 ; 12 Ko de $D000 a $FFFF
+    avant), lus dans C:\APPLE2\OS2ZERO.ROM : les 2 premiers Ko sont une
+    banque de ROM maison en $C800-$CFFF, toujours visible (aucune carte
+    emulee n'a de ROM d'extension $C800). C'est
     la ROM MAISON d'OS2-Zero, ecrite en Pascal (APPS/APPLEROM.PAS) et
     compilee par OS2PC -CAPPLEIIROM (compilateur Pascal -> 6502 R65,
     inclus dans OS2PC) : moniteur compatible (points d'entree COUT,
@@ -36,7 +39,9 @@ Fonctionnement
     memes messages d'erreur, nombres en 5 octets). Elle ne reprend
     aucun octet des ROM d'Apple ni de Microsoft. Une autre ROM de 12 Ko
     (ou la fin d'une image de 16 ou 20 Ko) se charge par /ROM: ou par
-    Fichier -> Charger une autre ROM.
+    Fichier -> Charger une autre ROM. Sans /ROM:, C:\APPLE2\APPLE2.ROM
+    est prise si elle existe : la ROM d'origine de l'Apple II+ (12 Ko),
+    que l'utilisateur fournit (OS2-Zero n'en livre aucune).
   - Clavier : $C000 (bit 7 : touche prete) et $C010 ; tampon de 64 Ko
     pour le collage du presse-papiers (Fichier -> Coller), tape a la
     cadence ou le programme lit le clavier. Minuscules -> majuscules,
@@ -65,9 +70,27 @@ Fonctionnement
     (connecteur 6) charge le secteur 0 en $0800 et saute en $0801 comme
     la carte d'origine, puis les secteurs suivants par le point d'entree
     $C65C : c'est le chemin pris par les secteurs d'amorce de DOS 3.3
-    et de ProDOS, mais faute d'images libres de droits, ce niveau de
-    compatibilite n'a ete essaye qu'avec des disquettes maison
-    (/TEST : amorce, lecture et ecriture d'une piste par le registre).
+    et de ProDOS. (Demande 153 : DOS 3.3 et ProDOS 2.4 avec BASIC.SYSTEM
+    ont ete essayes, avec la ROM maison et avec une ROM d'origine.) Le
+    moteur s'arrete une seconde apres $C088 (comme le vrai lecteur) et
+    une lecture sur deux rend 0 (registre vide entre deux quartets) :
+    la RWTS de DOS 3.3 reconnait ainsi un disque qui tourne. Le bloc
+    d'amorce de ProDOS recopie $C65C-$C6EA de la carte et le modifie :
+    un service (02 03 en $C663) lit alors un secteur de la piste sous
+    la tete comme le code d'origine.
+    Formats (demande 153) : .DSK/.DO, .PO (140 Ko, lecture et ecriture),
+    .NIB (35 pistes de 6656 quartets, lecture et ecriture : la piste est
+    rendue telle quelle), .WOZ 1 et 2 (lecture seule : les bits de chaque
+    piste passent par le registre a decalage pour donner les quartets,
+    longueur de piste propre), .2MG (en-tete de 64 octets, image DOS,
+    ProDOS ou NIB de 5,25 pouces ; l'en-tete est garde a l'ecriture).
+  - Connecteur 5 (demande 153) : disque dur ProDOS (carte de blocs
+    maison, sans ROM d'origine), image .HDV ou .PO (blocs de 512 octets
+    dans l'ordre de ProDOS, 32 Mo au plus) ou .2MG au format ProDOS, lue
+    et ecrite bloc par bloc dans le fichier. ProDOS le trouve par
+    l'empreinte de $C501-$C507 et appelle son pilote en $C50A (service
+    5) ; sans disquette dans le lecteur 1, l'amorce passe au disque dur
+    (service 4). Voir HdInsert et HostTrap.
     Les protections contre la copie (pistes non standard, minutage fin
     du registre a decalage) ne sont pas reproduites.
   - Connecteur 7 : carte de service d'OS2-Zero : SAVE NOM et LOAD NOM du
@@ -75,7 +98,8 @@ Fonctionnement
     texte (NOM.BAS) dans C:\APPLE2.
   - Programmes : .BIN (en-tete de 4 octets : adresse et longueur, comme
     BSAVE ; produits par OS2PC -CAPPLEIIBIN) charges puis lances ; .BAS
-    (texte) tapes puis RUN ; .DSK/.DO/.PO inseres puis demarrage.
+    (texte) tapes puis RUN ; .DSK/.DO/.PO/.NIB/.WOZ/.2MG inseres puis
+    demarrage ; .HDV monte dans le connecteur 5 puis demarrage.
 
   Le frontal reprend celui de l'emulateur Atari ST (APPS/ATARIST.PAS) :
   un fil d'emulation (trames de 1/60 s rythmees par DosSleep, vitesse
@@ -85,7 +109,9 @@ Fonctionnement
   640 x 480 en 256 couleurs, ou VGA 16 couleurs avec /VGA) : Ctrl+Echap
   revient au bureau, Ctrl+Fin quitte. Reglages dans OS2.INI
   (application APPLE2). APPLE2 /TEST fait les essais sur COM1 (BASIC,
-  LIST, chaines, binaire, moniteur, Disk II) ; /TRACE:n y ajoute la
+  LIST, chaines, binaire, moniteur, Disk II ; demande 153 : points
+  d'entree d'Applesoft appeles par DOS 3.3 et ProDOS, .NIB et .WOZ faits
+  en memoire, disque dur C:\APPLE2\ESSAI.HDV) ; /TRACE:n y ajoute la
   trace des n premieres instructions.
 
   Exemples (C:\APPLE2) : BONJOUR, GAMME et BARRES (Pascal compile par
@@ -211,6 +237,8 @@ Const
   ScrH = 384;
   TrkNib = 6656;                      { octets (quartets du disque) par piste }
   DiskSize = 143360;                  { 35 pistes x 16 secteurs x 256 octets }
+  NibSize = 232960;                   { .NIB : 35 pistes x 6656 quartets }
+  ImgMax = 524288;                    { taille lue au plus pour une image (.WOZ, .2MG) }
 
 Var
   { --- processeur 6502 --- }
@@ -227,7 +255,8 @@ Var
   Ram : Array[0..$FFFF] Of Byte;      { 48 Ko utilises ($0000-$BFFF) }
   Rom : Array[0..$2FFF] Of Byte;      { ROM de $D000-$FFFF (12 Ko) }
   LcRam : Array[0..$3FFF] Of Byte;    { carte langage : $D000 banque 1, $D000 banque 2, $E000-$FFFF }
-  SlotRom : Array[0..$7FF] Of Byte;   { $C000-$C7FF : pages des cartes ($C600 Disk II) }
+  SlotRom : Array[0..$FFF] Of Byte;   { $C000-$C7FF : pages des cartes ($C600 Disk II) ;
+                                        $C800-$CFFF : extension de la ROM maison }
   LcOn : Boolean;                     { carte langage presente }
   LcRead, LcWrite, LcBank2, LcPre : Boolean;
   RomName : String;
@@ -254,12 +283,21 @@ Var
   DkPro : Array[0..1] Of Boolean;     { image en ordre ProDOS (.PO) }
   DkProt : Array[0..1] Of Boolean;    { protegee en ecriture }
   DkData : Array[0..1] Of PBytes;     { 143360 octets }
+  DkKind : Array[0..1] Of LongInt;    { 0 secteurs (.DSK .DO .PO), 1 quartets (.NIB), 2 .WOZ }
+  DkNib : Array[0..1] Of PBytes;      { .NIB et .WOZ : 35 pistes de 6656 quartets }
+  DkTLen : Array[0..1, 0..34] Of LongInt;   { quartets utiles de chaque piste }
+  DkHdr : Array[0..1, 0..63] Of Byte; { en-tete d'une image .2MG (recrit a l'enregistrement) }
+  DkHdrLen : Array[0..1] Of LongInt;
+  DkLen : LongInt;                    { quartets de la piste sous la tete }
+  DkImg : PBytes;                     { tampon de lecture et d'ecriture des fichiers }
   DkDirty : Array[0..1] Of Boolean;
   DkHalf : Array[0..1] Of LongInt;    { position de la tete en demi-pistes }
   DkPhase : Array[0..1] Of LongInt;
   DkCur : LongInt;                    { lecteur choisi }
   DkMotor : Boolean;
+  DkOffCyc : LongInt;                 { cycle de l'arret du moteur (il tourne encore 1 s) }
   DkQ6, DkQ7 : Boolean;
+  DkHold : Boolean;                   { lecture suivante : registre vide }
   DkLatch : LongInt;
   DkTrk : LongInt;                    { piste dans le tampon (-1 aucune) }
   DkTrkDrv : LongInt;
@@ -267,6 +305,13 @@ Var
   DkBuf : Array[0..TrkNib - 1] Of Byte;
   DkPos : LongInt;
   DkLastCyc : LongInt;
+
+  { --- disque dur ProDOS (carte de blocs, connecteur 5) --- }
+  HdOn : Boolean;
+  HdPath : String;
+  HdF : File;
+  HdOfs, HdBlocks : LongInt;
+  HdProt : Boolean;
 
   { --- carte de service d'OS2-Zero (connecteur 7, $C0F0-$C0FF) --- }
   HcCmd, HcStat : LongInt;
@@ -1208,7 +1253,15 @@ End;
 
 Procedure DkFlushTrack;
 Begin
-  If (DkTrk >= 0) And DkTrkDirty And DkPresent[DkTrkDrv] Then DkDenibblize(DkTrkDrv, DkTrk);
+  If (DkTrk >= 0) And DkTrkDirty And DkPresent[DkTrkDrv] Then
+  Begin
+    If DkKind[DkTrkDrv] = 0 Then DkDenibblize(DkTrkDrv, DkTrk)
+    Else If DkKind[DkTrkDrv] = 1 Then
+    Begin
+      Move(DkBuf, DkNib[DkTrkDrv]^[DkTrk * TrkNib], TrkNib);
+      DkDirty[DkTrkDrv] := True;
+    End;
+  End;
   DkTrkDirty := False;
 End;
 
@@ -1221,17 +1274,37 @@ Begin
   Begin
     DkFlushTrack;
     DkTrk := T; DkTrkDrv := DkCur;
-    If DkPresent[DkCur] Then DkNibblize(DkCur, T)
-    Else FillChar(DkBuf, TrkNib, 0);
+    DkLen := TrkNib;
+    If Not DkPresent[DkCur] Then FillChar(DkBuf, TrkNib, 0)
+    Else If DkKind[DkCur] = 0 Then DkNibblize(DkCur, T)
+    Else
+    Begin
+      Move(DkNib[DkCur]^[T * TrkNib], DkBuf, TrkNib);
+      If DkTLen[DkCur, T] > 0 Then DkLen := DkTLen[DkCur, T];
+    End;
     DkPos := 0;
   End;
 End;
 
+{ image modifiee -> fichier (.2MG : son en-tete d'abord) }
 Procedure DkSave(D : LongInt);
+Var N, H : LongInt;
 Begin
   If DkTrkDrv = D Then DkFlushTrack;
-  If DkPresent[D] And DkDirty[D] And Not DkProt[D] Then
-    If WriteFile(DkPath[D], DkData[D]^, DiskSize) Then DkDirty[D] := False;
+  If Not (DkPresent[D] And DkDirty[D] And Not DkProt[D]) Or (DkImg = Nil) Then Exit;
+  H := DkHdrLen[D];
+  If H > 0 Then Move(DkHdr[D], DkImg^[0], H);
+  If DkKind[D] = 1 Then
+  Begin
+    Move(DkNib[D]^[0], DkImg^[H], NibSize);
+    N := H + NibSize;
+  End
+  Else
+  Begin
+    Move(DkData[D]^[0], DkImg^[H], DiskSize);
+    N := H + DiskSize;
+  End;
+  If WriteFile(DkPath[D], DkImg^[0], N) Then DkDirty[D] := False;
 End;
 
 Procedure DkEject(D : LongInt);
@@ -1242,23 +1315,147 @@ Begin
   DkTrk := -1;
 End;
 
+Function LE16(P : PBytes; I : LongInt) : LongInt;
+Begin
+  LE16 := P^[I] Or (P^[I + 1] Shl 8);
+End;
+
+Function LE32(P : PBytes; I : LongInt) : LongInt;
+Begin
+  LE32 := P^[I] Or (P^[I + 1] Shl 8) Or (P^[I + 2] Shl 16) Or (P^[I + 3] Shl 24);
+End;
+
+{ .WOZ (versions 1 et 2) : chaque piste est une suite de bits telle que
+  la tete la lit ; le registre a decalage de la carte la change en
+  quartets (un quartet est complet quand son bit 7 arrive a 1 ; les bits
+  0 de synchronisation entre deux $FF sont ainsi sautes). Deux tours :
+  le premier cale le registre, le second garde les quartets. }
+Function WozLoad(D, N : LongInt) : Boolean;
+Var P, Sz, TMap, Trks, T, Idx, Base, Bits, I, Bit, Reg, Cnt, Pass, O : LongInt; V2 : Boolean;
+Begin
+  WozLoad := False;
+  V2 := DkImg^[3] = Ord('2');
+  P := 12; TMap := -1; Trks := -1;
+  While P + 8 <= N Do
+  Begin
+    Sz := LE32(DkImg, P + 4);
+    If (DkImg^[P] = Ord('T')) And (DkImg^[P + 1] = Ord('M')) And (DkImg^[P + 2] = Ord('A')) Then TMap := P + 8;
+    If (DkImg^[P] = Ord('T')) And (DkImg^[P + 1] = Ord('R')) And (DkImg^[P + 2] = Ord('K')) Then Trks := P + 8;
+    If (Sz < 0) Or (Sz > N) Then Break;
+    P := P + 8 + Sz;
+  End;
+  If (TMap < 0) Or (Trks < 0) Then Exit;
+  FillChar(DkNib[D]^[0], NibSize, 0);
+  For T := 0 To 34 Do
+  Begin
+    DkTLen[D, T] := 0;
+    Idx := DkImg^[TMap + T * 4];
+    If Idx = $FF Then Continue;
+    If V2 Then
+    Begin
+      Base := LE16(DkImg, Trks + Idx * 8) * 512;
+      Bits := LE32(DkImg, Trks + Idx * 8 + 4);
+    End
+    Else
+    Begin
+      Base := Trks + Idx * 6656;
+      Bits := LE16(DkImg, Base + 6648);
+    End;
+    If (Bits <= 0) Or (Base + (Bits + 7) Div 8 > N) Then Continue;
+    Reg := 0; Cnt := 0; O := T * TrkNib;
+    For Pass := 0 To 1 Do
+      For I := 0 To Bits - 1 Do
+      Begin
+        Bit := (DkImg^[Base + (I Shr 3)] Shr (7 - (I And 7))) And 1;
+        Reg := (Reg Shl 1) Or Bit;
+        If Reg >= $80 Then
+        Begin
+          If (Pass = 1) And (Cnt < TrkNib) Then
+          Begin
+            DkNib[D]^[O + Cnt] := Reg;
+            Inc(Cnt);
+          End;
+          Reg := 0;
+        End;
+      End;
+    DkTLen[D, T] := Cnt;
+  End;
+  WozLoad := True;
+End;
+
+{ image de disquette : .DSK/.DO (ordre DOS 3.3), .PO (ordre ProDOS),
+  .NIB (quartets, 232960 octets), .WOZ (lecture seule), .2MG (en-tete de
+  64 octets puis une image DOS, ProDOS ou NIB de 5,25 pouces) }
 Function DkInsert(D : LongInt; Path : String) : Boolean;
-Var N : LongInt; E : String;
+Var N, Fmt, Ofs, Len : LongInt; E : String;
 Begin
   DkInsert := False;
   DkEject(D);
   If DkData[D] = Nil Then DkData[D] := BigMem(DiskSize + 16);
-  If DkData[D] = Nil Then Exit;
-  N := ReadFile(Path, DkData[D]^, DiskSize);
-  If N <> DiskSize Then Exit;
-  E := ExtOf(Path);
-  DkPro[D] := E = 'PO';
+  If DkNib[D] = Nil Then DkNib[D] := BigMem(NibSize + 16);
+  If DkImg = Nil Then DkImg := BigMem(ImgMax + 16);
+  If (DkData[D] = Nil) Or (DkNib[D] = Nil) Or (DkImg = Nil) Then Exit;
+  N := ReadFile(Path, DkImg^[0], ImgMax);
+  If N < 12 Then Exit;
+  E := UpStr(ExtOf(Path));
+  DkHdrLen[D] := 0; DkKind[D] := 0; DkPro[D] := False;
   DkProt[D] := False;
+  If (DkImg^[0] = Ord('2')) And (DkImg^[1] = Ord('I')) And (DkImg^[2] = Ord('M')) And (DkImg^[3] = Ord('G')) Then
+  Begin
+    If N < 64 Then Exit;
+    Fmt := LE32(DkImg, 12); Ofs := LE32(DkImg, 24); Len := LE32(DkImg, 28);
+    If (Ofs < 16) Or (Ofs > 64) Or (Ofs + Len > N) Then Exit;
+    If (Fmt = 2) And (Len = NibSize) Then
+    Begin
+      DkKind[D] := 1;
+      Move(DkImg^[Ofs], DkNib[D]^[0], NibSize);
+    End
+    Else If ((Fmt = 0) Or (Fmt = 1)) And (Len = DiskSize) Then
+    Begin
+      DkPro[D] := Fmt = 1;
+      Move(DkImg^[Ofs], DkData[D]^[0], DiskSize);
+    End
+    Else Exit;
+    Move(DkImg^[0], DkHdr[D], Ofs);
+    DkHdrLen[D] := Ofs;
+    { verrouillee (bit 31 des indicateurs) ou suivie d'autres donnees }
+    If ((DkImg^[19] And $80) <> 0) Or (N > Ofs + Len) Then DkProt[D] := True;
+  End
+  Else If (DkImg^[0] = Ord('W')) And (DkImg^[1] = Ord('O')) And (DkImg^[2] = Ord('Z')) Then
+  Begin
+    If Not WozLoad(D, N) Then Exit;
+    DkKind[D] := 2;
+    DkProt[D] := True;
+  End
+  Else If N = DiskSize Then
+  Begin
+    Move(DkImg^[0], DkData[D]^[0], DiskSize);
+    DkPro[D] := E = 'PO';
+  End
+  Else If N = NibSize Then
+  Begin
+    Move(DkImg^[0], DkNib[D]^[0], NibSize);
+    DkKind[D] := 1;
+  End
+  Else Exit;
+  If DkKind[D] = 1 Then
+    For N := 0 To 34 Do DkTLen[D, N] := TrkNib;
   DkPath[D] := Path;
   DkPresent[D] := True;
   DkDirty[D] := False;
   DkTrk := -1;
   DkInsert := True;
+End;
+
+Function NowCyc : LongInt; Forward;
+
+{ le moteur tourne encore pendant 1 s apres $C0E8 (DOS 3.3 et ProDOS
+  regardent si les quartets changent pour eviter d'attendre le demarrage) }
+Function DkSpin : Boolean;
+Var D : LongInt;
+Begin
+  D := NowCyc - DkOffCyc;
+  DkSpin := DkMotor Or ((D >= 0) And (D < 1000000));
 End;
 
 Function DkIo(N : LongInt; IsWr : Boolean; V : LongInt) : LongInt;
@@ -1280,7 +1477,11 @@ Begin
         End
         Else DkPhase[DkCur] := DkPhase[DkCur] And Not (1 Shl P);
       End;
-    8 : DkMotor := False;
+    8 :
+      Begin
+        If DkMotor Then DkOffCyc := NowCyc;
+        DkMotor := False;
+      End;
     9 : DkMotor := True;
     10 : DkCur := 0;
     11 : DkCur := 1;
@@ -1296,19 +1497,31 @@ Begin
     If DkQ7 Then
     Begin
       { ecriture : le registre a decalage part sur le disque }
-      If DkPresent[DkCur] And Not DkProt[DkCur] And DkMotor Then
+      If DkPresent[DkCur] And Not DkProt[DkCur] And DkSpin Then
       Begin
         DkBuf[DkPos] := DkLatch;
         DkTrkDirty := True;
       End;
-      DkPos := (DkPos + 1) Mod TrkNib;
+      DkPos := (DkPos + 1) Mod DkLen;
     End
     Else
     Begin
-      If DkPresent[DkCur] And DkMotor Then
+      If DkPresent[DkCur] And DkSpin Then
       Begin
-        DkIo := DkBuf[DkPos];
-        DkPos := (DkPos + 1) Mod TrkNib;
+        { un quartet complet une lecture sur deux : entre deux quartets, le
+          registre a decalage de la carte se vide (bit 7 a 0) ; DOS 3.3 sait
+          ainsi que le disque tourne, meme dans une suite d'octets $FF }
+        If DkHold Then
+        Begin
+          DkIo := 0;
+          DkHold := False;
+        End
+        Else
+        Begin
+          DkIo := DkBuf[DkPos];
+          DkPos := (DkPos + 1) Mod DkLen;
+          DkHold := True;
+        End;
       End
       Else DkIo := 0;
     End;
@@ -1330,6 +1543,9 @@ Begin
     DkHalf[I] := 0; DkPhase[I] := 0;
   End;
   DkCur := 0; DkMotor := False; DkQ6 := False; DkQ7 := False; DkTrk := -1; DkTrkDirty := False;
+  DkLen := TrkNib; DkKind[0] := 0; DkKind[1] := 0; DkHdrLen[0] := 0; DkHdrLen[1] := 0;
+  HdOn := False; HdPath := '';
+  DkOffCyc := -2000000;
 End;
 
 { ==================================================================== }
@@ -1354,41 +1570,213 @@ End;
 
 Procedure SlotInit;
 Begin
-  FillChar(SlotRom, SizeOf(SlotRom), 0);
+  FillChar(SlotRom, $800, 0);
   SlotRom[$600] := $A2; SlotRom[$601] := $20;     { LDX #$20 }
   SlotRom[$602] := $A0; SlotRom[$603] := $00;     { LDY #$00 }
   SlotRom[$604] := $A2; SlotRom[$605] := $03;     { LDX #$03 }
   SlotRom[$606] := $86; SlotRom[$607] := $3C;     { STX $3C }
   SlotRom[$608] := $02; SlotRom[$609] := $01;     { service 1 : amorce }
   SlotRom[$65C] := $02; SlotRom[$65D] := $02;     { service 2 : secteurs suivants }
+  SlotRom[$663] := $02; SlotRom[$664] := $03;     { service 3 : un secteur (amorce ProDOS) }
   SlotRom[$6FF] := $00;
   SlotRom[$700] := $02; SlotRom[$701] := $4F; SlotRom[$702] := $32; SlotRom[$703] := $5A;
   SlotRom[$704] := $60;
 End;
 
-Procedure ReadBootSector(Sec, Page : LongInt);
-Var O, I : LongInt;
+{ Connecteur 5 : disque dur ProDOS (carte de blocs, sans ROM d'origine).
+  Image .HDV ou .PO (blocs de 512 octets dans l'ordre de ProDOS) ou .2MG
+  (en-tete de 64 octets, format 1 = ordre ProDOS), lue et ecrite bloc par
+  bloc dans le fichier. Sa page $C500 n'existe que si une image est
+  montee : empreinte d'amorce ($C501 $20, $C503 $00, $C505 $03, $C507
+  $3C), $C5FF = $0A (entree du pilote de blocs de ProDOS en $C50A),
+  $C5FE = $07 (un volume, lecture, ecriture, etat), $C5FC-$C5FD = 0 (le
+  nombre de blocs est rendu par l'appel d'etat). Services :
+    $C508 : 02 04   amorce : bloc 0 en $0800-$09FF, JMP $0801, X = $50 ;
+    $C50A : 02 05   pilote : commande $42 (0 etat, 1 lecture, 2 ecriture,
+                    3 formatage), unite $43, tampon $44, bloc $46 ;
+                    retour par le RTS de $C50C, C et A = code d'erreur
+                    ($27 E/S, $28 pas de peripherique, $2B protege). }
+Procedure HdEject;
 Begin
-  O := DkSecOfs(0, 0, Sec And 15);
-  For I := 0 To 255 Do Wr(((Page And $FF) Shl 8) + I, DkData[0]^[O + I]);
+  If HdOn Then
+  Begin
+    Close(HdF);
+    Dummy := IOResult;
+  End;
+  HdOn := False;
+  HdPath := '';
+  FillChar(SlotRom[$500], 256, 0);
+End;
+
+Function HdInsert(Path : String) : Boolean;
+Var H : Array[0..63] Of Byte; N, Got, Fmt : LongInt;
+Begin
+  HdInsert := False;
+  HdEject;
+  HdProt := False;
+  Assign(HdF, Path);
+  FileMode := 2;
+  Reset(HdF, 1);
+  If IOResult <> 0 Then
+  Begin
+    FileMode := 0;
+    Reset(HdF, 1);
+    If IOResult <> 0 Then Exit;
+    HdProt := True;
+  End;
+  N := FileSize(HdF);
+  HdOfs := 0; HdBlocks := N Div 512;
+  Got := 0;
+  If N >= 64 Then BlockRead(HdF, H, 64, Got);
+  If (Got = 64) And (H[0] = Ord('2')) And (H[1] = Ord('I')) And (H[2] = Ord('M')) And (H[3] = Ord('G')) Then
+  Begin
+    Fmt := H[12] Or (H[13] Shl 8);
+    HdOfs := H[24] Or (H[25] Shl 8) Or (H[26] Shl 16);
+    HdBlocks := (H[28] Or (H[29] Shl 8) Or (H[30] Shl 16) Or (H[31] Shl 24)) Div 512;
+    If (H[19] And $80) <> 0 Then HdProt := True;
+    If (Fmt <> 1) Or (HdOfs + HdBlocks * 512 > N) Then HdBlocks := 0;
+  End;
+  If HdBlocks > 65535 Then HdBlocks := 65535;
+  If HdBlocks < 8 Then
+  Begin
+    Close(HdF);
+    Dummy := IOResult;
+    Exit;
+  End;
+  HdOn := True;
+  HdPath := Path;
+  FillChar(SlotRom[$500], 256, 0);
+  SlotRom[$500] := $A2; SlotRom[$501] := $20; SlotRom[$502] := $A0; SlotRom[$503] := $00;
+  SlotRom[$504] := $A2; SlotRom[$505] := $03; SlotRom[$506] := $86; SlotRom[$507] := $3C;
+  SlotRom[$508] := $02; SlotRom[$509] := $04;     { service 4 : amorce }
+  SlotRom[$50A] := $02; SlotRom[$50B] := $05;     { service 5 : pilote de blocs }
+  SlotRom[$50C] := $60;
+  SlotRom[$5FE] := $07; SlotRom[$5FF] := $0A;
+  HdInsert := True;
+End;
+
+{ un bloc de 512 octets entre le fichier et la memoire du 6502 ; rend le
+  code d'erreur de ProDOS (0 : correct) }
+Function HdBlock(Wrt : Boolean; Blk, Adr : LongInt) : LongInt;
+Var B : Array[0..511] Of Byte; I, Got : LongInt;
+Begin
+  HdBlock := $27;
+  If Not HdOn Then
+  Begin
+    HdBlock := $28;
+    Exit;
+  End;
+  If Blk >= HdBlocks Then Exit;
+  If Wrt And HdProt Then
+  Begin
+    HdBlock := $2B;
+    Exit;
+  End;
+  Seek(HdF, HdOfs + Blk * 512);
+  If IOResult <> 0 Then Exit;
+  Got := 0;
+  If Wrt Then
+  Begin
+    For I := 0 To 511 Do B[I] := Rd((Adr + I) And $FFFF);
+    BlockWrite(HdF, B, 512, Got);
+  End
+  Else
+  Begin
+    BlockRead(HdF, B, 512, Got);
+    If Got = 512 Then
+      For I := 0 To 511 Do Wr((Adr + I) And $FFFF, B[I]);
+  End;
+  If (IOResult <> 0) Or (Got <> 512) Then Exit;
+  HdBlock := 0;
+End;
+
+{ secteur physique S de la piste T d'une image en quartets (.NIB, .WOZ) :
+  champ d'adresse D5 AA 96 du secteur, puis champ de donnees D5 AA AD
+  decode (6 et 2) dans Out }
+Function DkNibSector(D, T, S : LongInt; Var Out : Array Of Byte) : Boolean;
+Var P, N, L, B, I, V, Prev, Sec, O : LongInt; Buf : Array[0..341] Of Byte;
+  Function At(K : LongInt) : LongInt;
+  Begin
+    At := DkNib[D]^[O + (K Mod L)];
+  End;
+Begin
+  DkNibSector := False;
+  O := T * TrkNib;
+  L := DkTLen[D, T];
+  If L <= 0 Then Exit;
+  P := 0; Sec := -1; N := 0;
+  While N < 2 * L Do
+  Begin
+    If (At(P) = $D5) And (At(P + 1) = $AA) And (At(P + 2) = $96) Then
+    Begin
+      Sec := ((At(P + 7) Shl 1) Or 1) And At(P + 8);
+      P := P + 11; N := N + 11;
+    End
+    Else If (At(P) = $D5) And (At(P + 1) = $AA) And (At(P + 2) = $AD) And (Sec = S) Then
+    Begin
+      Prev := 0;
+      For I := 0 To 341 Do
+      Begin
+        V := DeNib[At(P + 3 + I)];
+        If V = $FF Then Exit;
+        Buf[I] := (V Xor Prev) And $3F;
+        Prev := Buf[I];
+      End;
+      For I := 0 To 255 Do
+      Begin
+        B := (Buf[I Mod 86] Shr ((I Div 86) * 2)) And 3;
+        Out[I] := ((Buf[86 + I] Shl 2) Or ((B And 1) Shl 1) Or ((B And 2) Shr 1)) And $FF;
+      End;
+      DkNibSector := True;
+      Exit;
+    End
+    Else
+    Begin
+      Inc(P); Inc(N);
+    End;
+  End;
+End;
+
+{ secteur physique Sec de la piste T du lecteur D -> page du 6502 }
+Procedure ReadSectorTo(D, T, Sec, Page : LongInt);
+Var O, I : LongInt; Buf : Array[0..255] Of Byte;
+Begin
+  If DkKind[D] = 0 Then
+  Begin
+    O := DkSecOfs(D, T, Sec And 15);
+    For I := 0 To 255 Do Wr(((Page And $FF) Shl 8) + I, DkData[D]^[O + I]);
+  End
+  Else
+  Begin
+    If Not DkNibSector(D, T, Sec And 15, Buf) Then FillChar(Buf, 256, 0);
+    For I := 0 To 255 Do Wr(((Page And $FF) Shl 8) + I, Buf[I]);
+  End;
+End;
+
+Procedure ReadBootSector(Sec, Page : LongInt);
+Begin
+  ReadSectorTo(0, 0, Sec, Page);
 End;
 
 Procedure HostTrap;
-Var F : LongInt;
+Var F, T, D, O, I : LongInt;
 Begin
   F := Fetch;
   Case F Of
     1 : Begin
           If Not DkPresent[0] Then
           Begin
-            { pas de disquette : le BASIC (demarrage a froid) }
-            RPC := $E000;
+            { pas de disquette : le disque dur s'il y en a un, sinon le
+              BASIC (demarrage a froid) }
+            If HdOn Then RPC := $C500 Else RPC := $E000;
             Exit;
           End;
           DkCur := 0; DkHalf[0] := 0; DkMotor := True;
           ReadBootSector(0, $08);
           Ram[$26] := 0; Ram[$27] := $09; Ram[$3D] := 1; Ram[$2B] := $60; Ram[$41] := 0;
-          RX := $60;
+          { comme la carte d'origine : A = secteur suivant, C = 1 (ProDOS
+            s'en sert pour savoir combien de secteurs sont deja lus) }
+          RX := $60; RA := 1; FC := 1; FN := 0; FZ := 1;
           RPC := $0801;
         End;
     2 : Begin
@@ -1402,8 +1790,60 @@ Begin
             Ram[$27] := (Ram[$27] + 1) And $FF;
             Ram[$3D] := (Ram[$3D] + 1) And $FF;
           Until Ram[$3D] >= Ram[$0800];
-          RX := Ram[$2B];
+          RX := Ram[$2B]; RA := Ram[$3D]; FC := 1; FN := RA; FZ := RA;
           RPC := $0801;
+        End;
+    3 : Begin
+          { lecture d'un secteur pour le secteur d'amorce de ProDOS, qui
+            recopie la page $C663-$C6EA dans sa propre memoire et la
+            complete : ce service peut donc s'executer a une autre adresse.
+            La tete est deja sur la piste voulue ($41) ; le secteur physique
+            ($3D) va dans la page ($27) ; $40 recoit la piste lue. Retour
+            par le code que ProDOS ajoute apres la page copiee (+$88 :
+            LDX $2B / CLC / RTS ; +$8C : nouvelle recherche de la piste). }
+          T := RPC - 2;
+          RS := (RS + 1) And $FF;      { le PHP fait avant l'entree (champ cherche) }
+          DkFlushTrack;
+          D := DkHalf[DkCur] Shr 1;
+          If D > 34 Then D := 34;
+          Ram[$40] := D;
+          If Not DkPresent[DkCur] Then RPC := (T + $8C) And $FFFF
+          Else If D <> Ram[$41] Then RPC := (T + $8C) And $FFFF
+          Else
+          Begin
+            ReadSectorTo(DkCur, D, Ram[$3D], Ram[$27]);
+            RPC := (T + $88) And $FFFF;
+          End;
+        End;
+    4 : Begin
+          { amorce du disque dur : bloc 0 en $0800 }
+          If HdBlock(False, 0, $0800) <> 0 Then
+          Begin
+            RPC := $E000;
+            Exit;
+          End;
+          RX := $50; RA := 1; FC := 1; FN := 0; FZ := 1;
+          RPC := $0801;
+        End;
+    5 : Begin
+          { pilote de blocs de ProDOS }
+          D := 0;
+          If (Ram[$43] And $80) <> 0 Then D := $28
+          Else
+            Case Ram[$42] Of
+              0 : Begin
+                    RX := HdBlocks And $FF; RY := (HdBlocks Shr 8) And $FF;
+                    If Not HdOn Then D := $28;
+                  End;
+              1 : D := HdBlock(False, Ram[$46] Or (Ram[$47] Shl 8), Ram[$44] Or (Ram[$45] Shl 8));
+              2 : D := HdBlock(True, Ram[$46] Or (Ram[$47] Shl 8), Ram[$44] Or (Ram[$45] Shl 8));
+              3 : If HdProt Then D := $2B;
+            Else
+              D := $01;
+            End;
+          RA := D; FZ := D; FN := D;
+          If D <> 0 Then FC := 1 Else FC := 0;
+          RPC := $C50C;
         End;
   Else
     CpuJam := True;
@@ -1922,6 +2362,19 @@ Begin
   Buf := BigMem(20480);
   If Buf = Nil Then Exit;
   N := ReadFile(Name, Buf^, 20480);
+  { 14 Ko : la ROM maison, $C800-$FFFF (ses 2 premiers Ko sont l'extension
+    vue en $C800-$CFFF, toujours presente : aucune carte de cet Apple II ne
+    s'y place) ; les autres tailles : une ROM sans extension }
+  If N = 14336 Then
+  Begin
+    Move(Buf^, SlotRom[$800], 2048);
+    Move(Buf^[2048], Rom, 12288);
+    RomName := Name;
+    LoadRom := True;
+    Exit;
+  End;
+  If (N <> 12288) And (N <> 16384) And (N <> 20480) Then Exit;
+  FillChar(SlotRom[$800], 2048, 0);
   If N = 12288 Then Move(Buf^, Rom, 12288)
   Else If N = 20480 Then Move(Buf^[8192], Rom, 12288)     { image $B000-$FFFF : les 12 Ko du haut }
   Else If N = 16384 Then Move(Buf^[4096], Rom, 12288)     { image $C000-$FFFF }
@@ -1952,7 +2405,7 @@ Begin
   { la page 3 et les vecteurs du DOS invalides : demarrage a froid }
   Ram[$3F4] := 0; Ram[$3F3] := 0; Ram[$3F2] := 0;
   KbdLatch := 0; KeyQh := 0; KeyQt := 0; SpkN := 0;
-  Cyc := 0; TotCyc := 0;
+  Cyc := 0; TotCyc := 0; DkOffCyc := -2000000;
   RA := 0; RX := 0; RY := 0; SetP($24);
   For I := 0 To 3 Do Pdl[I] := 128;
   For I := 0 To 2 Do Btn[I] := False;
@@ -2000,6 +2453,7 @@ Begin
     TotCyc := TotCyc - 900000000;
     KeyStrobeCyc := KeyStrobeCyc - 900000000;
     PdlTrig := PdlTrig - 900000000;
+    DkOffCyc := DkOffCyc - 900000000;
   End;
   Cyc := 0;
   Inc(FrameNo);
@@ -2048,6 +2502,382 @@ Begin
   ColorsInit;
   LcOn := True;
   If Screen = Nil Then Screen := BigMem(ScrW * ScrH + 64);
+End;
+
+{ ==================================================================== }
+{ Mode /TEST : essais sur COM1, sans fenetre                             }
+{ ==================================================================== }
+
+Var
+  TestFails, TraceN : LongInt;
+
+Procedure TestScreen;
+Var R : LongInt;
+Begin
+  For R := 0 To 23 Do
+    If ScreenLine(R) <> '' Then ComOut('  |' + ScreenLine(R));
+End;
+
+{ attend (au plus N trames) qu'une ligne de l'ecran soit exactement T }
+Function TestWaitLine(T : String; N : LongInt) : Boolean;
+Var I, R : LongInt;
+Begin
+  TestWaitLine := False;
+  For I := 1 To N Do
+  Begin
+    RunFrame(1);
+    For R := 0 To 23 Do
+      If ScreenLine(R) = T Then
+      Begin
+        TestWaitLine := True;
+        Exit;
+      End;
+  End;
+End;
+
+Procedure TestCheck(Nom : String; Ok : Boolean);
+Begin
+  If Ok Then ComOut('APPLE2 /TEST : ' + Nom + ' : OK')
+  Else
+  Begin
+    ComOut('APPLE2 /TEST : ' + Nom + ' : ECHEC');
+    Inc(TestFails);
+    TestScreen;
+  End;
+End;
+
+Procedure TestHome;
+Begin
+  TypeText('HOME'#13);
+  If TestWaitLine(']', 60) Then ;
+End;
+
+{ Disk II sans fichier : image en memoire (secteur d'amorce maison), puis
+  une piste lue et recrite quartet par quartet par $C0EC/$C0ED comme le
+  fait une RWTS, et decodee de nouveau en secteurs }
+Const
+  TestBoot : Array[0..22] Of Byte = ($01, $A0, $00, $B9, $20, $08, $F0, $09, $09, $80,
+    $20, $ED, $FD, $C8, $4C, $03, $08, $20, $8E, $FD, $4C, $69, $FF);
+  TestBootMsg = 'AMORCE DISK II';
+
+{ .NIB puis .WOZ en memoire, faits des pistes de l'image de TestDisk :
+  amorce et lecture d'un secteur par les quartets }
+Procedure TestNibWoz;
+Var T, I, K, V, P, Base, NBits, Blocks : LongInt; Ok : Boolean; Sec : Array[0..255] Of Byte;
+  Procedure PutBit(B : LongInt);
+  Begin
+    If B <> 0 Then
+      DkImg^[Base + (NBits Shr 3)] := DkImg^[Base + (NBits Shr 3)] Or ($80 Shr (NBits And 7));
+    Inc(NBits);
+  End;
+  Procedure Put32(A, V : LongInt);
+  Begin
+    DkImg^[A] := V And $FF; DkImg^[A + 1] := (V Shr 8) And $FF;
+    DkImg^[A + 2] := (V Shr 16) And $FF; DkImg^[A + 3] := (V Shr 24) And $FF;
+  End;
+Begin
+  If DkNib[0] = Nil Then DkNib[0] := BigMem(NibSize + 16);
+  If DkImg = Nil Then DkImg := BigMem(ImgMax + 16);
+  If (DkNib[0] = Nil) Or (DkImg = Nil) Then Exit;
+  For T := 0 To 34 Do
+  Begin
+    DkNibblize(0, T);
+    Move(DkBuf, DkNib[0]^[T * TrkNib], TrkNib);
+    DkTLen[0, T] := TrkNib;
+  End;
+  DkKind[0] := 1; DkPresent[0] := True; DkTrk := -1; DkDirty[0] := False;
+  Ok := DkNibSector(0, 17, 5, Sec);
+  For I := 0 To 255 Do
+    If Sec[I] <> DkData[0]^[DkSecOfs(0, 17, 5) + I] Then Ok := False;
+  TestCheck('.NIB : secteur decode depuis les quartets', Ok);
+  MachinePower;
+  TestCheck('.NIB : amorce', TestWaitLine('*', 300) And ScreenHas(TestBootMsg));
+  { .WOZ 2 : en-tete, INFO, TMAP (piste T -> entree T), TRKS (bits) }
+  FillChar(DkImg^[0], ImgMax, 0);
+  DkImg^[0] := Ord('W'); DkImg^[1] := Ord('O'); DkImg^[2] := Ord('Z'); DkImg^[3] := Ord('2');
+  DkImg^[4] := $FF; DkImg^[5] := $0A; DkImg^[6] := $0D; DkImg^[7] := $0A;
+  DkImg^[12] := Ord('I'); DkImg^[13] := Ord('N'); DkImg^[14] := Ord('F'); DkImg^[15] := Ord('O');
+  Put32(16, 60); DkImg^[20] := 2; DkImg^[21] := 1;
+  DkImg^[80] := Ord('T'); DkImg^[81] := Ord('M'); DkImg^[82] := Ord('A'); DkImg^[83] := Ord('P');
+  Put32(84, 160);
+  For I := 0 To 159 Do DkImg^[88 + I] := $FF;
+  DkImg^[248] := Ord('T'); DkImg^[249] := Ord('R'); DkImg^[250] := Ord('K'); DkImg^[251] := Ord('S');
+  P := 1536;
+  For T := 0 To 34 Do
+  Begin
+    DkImg^[88 + T * 4] := T;
+    Base := P; NBits := 0;
+    For I := 0 To TrkNib - 1 Do
+    Begin
+      V := DkNib[0]^[T * TrkNib + I];
+      For K := 7 DownTo 0 Do PutBit((V Shr K) And 1);
+      { octet de synchronisation : $FF suivi de deux bits 0 }
+      If (V = $FF) And (((I > 0) And (DkNib[0]^[T * TrkNib + I - 1] = $FF)) Or
+         ((I < TrkNib - 1) And (DkNib[0]^[T * TrkNib + I + 1] = $FF))) Then
+      Begin
+        PutBit(0); PutBit(0);
+      End;
+    End;
+    Blocks := ((NBits + 7) Div 8 + 511) Div 512;
+    DkImg^[256 + T * 8] := (Base Div 512) And $FF; DkImg^[257 + T * 8] := (Base Div 512) Shr 8;
+    DkImg^[258 + T * 8] := Blocks;
+    Put32(260 + T * 8, NBits);
+    P := Base + Blocks * 512;
+  End;
+  Put32(252, P - 256);
+  FillChar(DkNib[0]^[0], NibSize, 0);
+  Ok := WozLoad(0, P);
+  DkKind[0] := 2; DkProt[0] := True; DkTrk := -1;
+  TestCheck('.WOZ : pistes lues (bits -> quartets, ' + IStr(DkTLen[0, 0]) + ' quartets)', Ok And (DkTLen[0, 0] > 6000));
+  MachinePower;
+  TestCheck('.WOZ : amorce', TestWaitLine('*', 300) And ScreenHas(TestBootMsg));
+  DkProt[0] := False;
+End;
+
+Procedure TestDisk;
+Var I, T, O, Graine, N, Trouve : LongInt; Ok : Boolean; Sauve : PBytes; Piste : PBytes;
+Begin
+  If DkData[0] = Nil Then DkData[0] := BigMem(DiskSize + 16);
+  Sauve := BigMem(4096 + 16);
+  Piste := BigMem(TrkNib + 16);
+  If (DkData[0] = Nil) Or (Sauve = Nil) Or (Piste = Nil) Then
+  Begin
+    TestCheck('Disk II (memoire)', False);
+    Exit;
+  End;
+  FillChar(DkData[0]^, DiskSize, 0);
+  Graine := 12345;
+  For I := 4096 To DiskSize - 1 Do
+  Begin
+    Graine := (Graine * 1103 + 12345) And $FFFFFF;
+    DkData[0]^[I] := (Graine Shr 8) And $FF;
+  End;
+  For I := 0 To 22 Do DkData[0]^[I] := TestBoot[I];
+  For I := 1 To Length(TestBootMsg) Do DkData[0]^[$20 + I - 1] := Ord(TestBootMsg[I]);
+  DkPresent[0] := True; DkPro[0] := False; DkProt[0] := False; DkPath[0] := ''; DkDirty[0] := False;
+  DkKind[0] := 0; DkHdrLen[0] := 0;
+  DkTrk := -1;
+  MachinePower;
+  TestCheck('Disk II : amorce (connecteur 6)', TestWaitLine('*', 300) And ScreenHas(TestBootMsg));
+  { piste 17 : lecture des quartets (champ d'adresse D5 AA 96 attendu) }
+  T := 17;
+  DkCur := 0; DkHalf[0] := T * 2; DkMotor := True;
+  Dummy := DkIo(14, False, 0); Dummy := DkIo(12, False, 0);
+  Trouve := 0;
+  For I := 0 To TrkNib - 1 Do
+  Begin
+    { une lecture sur deux rend 0 (registre vide entre deux quartets) }
+    N := 0;
+    Repeat
+      Piste^[I] := DkIo(12, False, 0);
+      Inc(N);
+    Until (Piste^[I] >= $80) Or (N > 4);
+    If (I >= 2) And (Piste^[I - 2] = $D5) And (Piste^[I - 1] = $AA) And (Piste^[I] = $96) Then Inc(Trouve);
+  End;
+  TestCheck('Disk II : lecture d''une piste (16 champs d''adresse)', Trouve = 16);
+  { la piste est effacee dans l'image puis recrite par le registre }
+  O := T * 16 * 256;
+  Move(DkData[0]^[O], Sauve^[0], 4096);
+  FillChar(DkData[0]^[O], 4096, 0);
+  Dummy := DkIo(13, False, 0); Dummy := DkIo(15, False, 0);
+  For I := 0 To TrkNib - 1 Do
+  Begin
+    Dummy := DkIo(13, True, Piste^[I]);
+    Dummy := DkIo(12, False, 0);
+  End;
+  Dummy := DkIo(14, False, 0); Dummy := DkIo(12, False, 0);
+  DkFlushTrack;
+  Ok := True; N := 0;
+  For I := 0 To 4095 Do
+    If DkData[0]^[O + I] <> Sauve^[I] Then
+    Begin
+      Ok := False; Inc(N);
+    End;
+  TestCheck('Disk II : ecriture d''une piste (6 et 2, 4096 octets ; ' + IStr(N) + ' differences)', Ok);
+  DkDirty[0] := False; DkTrk := -1; DkMotor := False;
+  TestNibWoz;
+  DkDirty[0] := False; DkPresent[0] := False; DkKind[0] := 0; DkTrk := -1; DkMotor := False;
+  { (Sauve et Piste : rendus a la fin du programme) }
+End;
+
+{ octets en hexadecimal ('A9 00 85 D8') ranges a partir de A }
+Procedure PokeHex(A : LongInt; H : String);
+Var I, V, N : LongInt; C : Char;
+Begin
+  V := 0; N := 0;
+  For I := 1 To Length(H) + 1 Do
+  Begin
+    If I <= Length(H) Then C := UpCase(H[I]) Else C := ' ';
+    If (C >= '0') And (C <= '9') Then
+    Begin
+      V := V * 16 + Ord(C) - 48; Inc(N);
+    End
+    Else If (C >= 'A') And (C <= 'F') Then
+    Begin
+      V := V * 16 + Ord(C) - 55; Inc(N);
+    End
+    Else If N > 0 Then
+    Begin
+      Wr(A, V And $FF); Inc(A);
+      V := 0; N := 0;
+    End;
+  End;
+End;
+
+{ points d'entree d'Applesoft appeles par DOS 3.3 et BASIC.SYSTEM (ROM
+  maison ou d'origine) : des sous-programmes en langage machine font ce
+  que font ces systemes, lances par CALL }
+Procedure TestEntries;
+Var Ok : Boolean;
+Begin
+  TestHome;
+  TypeText('NEW'#13);
+  TypeText('10 PRINT "DOS";: PRINT 6 * 7'#13);
+  TypeText('20 AB = 5: X1 = 3: PRINT AB * X1'#13);
+  If TestWaitLine(']', 60) Then ;
+  { RUN de DOS 3.3 : JSR $D665 (SETPTRS), ERRFLG = 0, JMP $D7D2 (NEWSTT) }
+  PokeHex($0300, '20 65 D6 A9 00 85 D8 4C D2 D7');
+  { FNDLIN ($D61A) de la ligne 20 : C et LOWTR ($9B) en $0340-$0342 }
+  PokeHex($0310, 'A9 14 85 50 A9 00 85 51 20 1A D6 A9 00 2A 8D 40 03 A5 9B 8D 41 03 A5 9C 8D 42 03 60');
+  { LINPRT ($ED24) : A = $30, X = $39 -> 12345 }
+  PokeHex($0330, 'A9 30 A2 39 20 24 ED 60');
+  { INSDS2 ($F88E) : longueurs de JSR, LDA #, NOP, STA abs,X -> $0344-$0347 }
+  PokeHex($0350, 'A9 20 20 8E F8 A5 2F 8D 44 03 A9 A9 20 8E F8 A5 2F 8D 45 03 ' +
+                 'A9 EA 20 8E F8 A5 2F 8D 46 03 A9 9D 20 8E F8 A5 2F 8D 47 03 60');
+  TestHome;
+  TypeText('CALL 768'#13);
+  TestCheck('RUN par $D665 et $D7D2 (comme DOS 3.3 et BASIC.SYSTEM)', TestWaitLine('DOS42', 300) And TestWaitLine('15', 60));
+  TestHome;
+  TypeText('CALL 784: CALL 816: CALL 848'#13);
+  Ok := TestWaitLine('12345', 120);
+  { (CALL 848 vient apres l'affichage : attendre l'invite) }
+  Ok := TestWaitLine(']', 120) And Ok;
+  { la ligne 20 suit la ligne 10 : son adresse est le lien de la ligne 10 }
+  Ok := Ok And (Rd($0340) = 1) And (Rd($0341) = Rd($0801)) And (Rd($0342) = Rd($0802));
+  TestCheck('FNDLIN $D61A et LINPRT $ED24', Ok);
+  TestCheck('INSDS2 $F88E (longueurs 2, 1, 0, 2 : ' + IStr(Rd($0344)) + ' ' + IStr(Rd($0345)) + ' ' +
+            IStr(Rd($0346)) + ' ' + IStr(Rd($0347)) + ')',
+            (Rd($0344) = 2) And (Rd($0345) = 1) And (Rd($0346) = 0) And (Rd($0347) = 2));
+  { erreur du DOS par $D865 (X = numero) avec ONERR GOTO }
+  PokeHex($0380, 'A2 06 A9 00 4C 65 D8');
+  TestHome;
+  TypeText('NEW'#13);
+  TypeText('10 ONERR GOTO 100'#13);
+  TypeText('20 CALL 896'#13);
+  TypeText('30 END'#13);
+  TypeText('100 PRINT "ERREUR";PEEK(222)'#13);
+  TypeText('RUN'#13);
+  TestCheck('erreur du DOS par $D865 et ONERR GOTO', TestWaitLine('ERREUR6', 300));
+  { LOAD de DOS 3.3 : programme mis en memoire (liens faux), puis $D4F2 }
+  TestHome;
+  TypeText('NEW'#13);
+  If TestWaitLine(']', 60) Then ;
+  PokeHex($0801, '01 01 0A 00 BA 22 4F 4B 22 00 01 01 14 00 BA 31 C8 31 00 00 00');
+  Wr($AF, $16); Wr($B0, $08); Wr($69, $16); Wr($6A, $08);
+  PokeHex($0390, '4C F2 D4');
+  TypeText('CALL 912'#13);
+  If TestWaitLine(']', 60) Then ;
+  TypeText('RUN'#13);
+  TestCheck('LOAD par $D4F2 (FIX.LINKS) puis RUN', TestWaitLine('OK', 300) And TestWaitLine('2', 60));
+End;
+
+{ disque dur ProDOS (connecteur 5) : petite image de 16 blocs ecrite dans
+  C:\APPLE2\ESSAI.HDV (bloc 0 : amorce qui affiche un message puis lit le
+  bloc 1 en $2000 par le pilote de blocs $C50A ; bloc 1 : motif) }
+Procedure TestHd;
+Var Img : PBytes; I : LongInt; Nom : String; Ok : Boolean;
+Const
+  Msg = 'AMORCE HDV';
+Begin
+  Img := BigMem(16 * 512 + 16);
+  If Img = Nil Then Exit;
+  FillChar(Img^[0], 16 * 512, 0);
+  For I := 0 To 511 Do Img^[512 + I] := (I * 7) And $FF;
+  PokeHex($0800, '01 A0 00 B9 80 08 F0 06 20 ED FD C8 D0 F5 A9 01 85 42 A9 50 85 43 A9 00 85 44 ' +
+                 'A9 20 85 45 A9 01 85 46 A9 00 85 47 20 0A C5 4C 69 FF');
+  For I := 0 To $7F Do Img^[I] := Ram[$0800 + I];
+  For I := 1 To Length(Msg) Do Img^[$80 + I - 1] := Ord(Msg[I]) Or $80;
+  Nom := HostDir + 'ESSAI.HDV';
+  If Not WriteFile(Nom, Img^[0], 16 * 512) Then
+  Begin
+    TestCheck('disque dur : ecriture de ' + Nom, False);
+    Exit;
+  End;
+  TestCheck('disque dur : ' + Nom + ' monte (16 blocs)', HdInsert(Nom) And (HdBlocks = 16));
+  If Not HdOn Then Exit;
+  TestCheck('disque dur : carte en $C500 (empreinte ProDOS, pilote en $C50A)',
+            (Rd($C501) = $20) And (Rd($C503) = 0) And (Rd($C505) = 3) And (Rd($C5FF) = $0A));
+  DkEject(0); DkEject(1);
+  MachinePower;
+  TestCheck('disque dur : amorce sans disquette (connecteur 5)', TestWaitLine('*', 300) And ScreenHas(Msg));
+  TestCheck('disque dur : lecture du bloc 1 par $C50A',
+            (Ram[$2000] = 0) And (Ram[$2001] = 7) And (Ram[$21FF] = (511 * 7) And $FF));
+  { ecriture du bloc 5 puis relecture }
+  For I := 0 To 511 Do Ram[$3000 + I] := (I Xor $5A) And $FF;
+  Ok := HdBlock(True, 5, $3000) = 0;
+  FillChar(Ram[$3000], 512, 0);
+  Ok := Ok And (HdBlock(False, 5, $3000) = 0);
+  For I := 0 To 511 Do
+    If Ram[$3000 + I] <> (I Xor $5A) And $FF Then Ok := False;
+  TestCheck('disque dur : ecriture et relecture du bloc 5', Ok);
+  HdEject;
+End;
+
+Procedure TestMain(Bin : String);
+Begin
+  TestFails := 0;
+  ComOut('APPLE2 /TEST : ROM ' + RomName + ', vecteur RESET $' + Hx(Rd($FFFC) Or (Rd($FFFD) Shl 8), 4));
+  MachinePower;
+  For TestFails := 1 To TraceN Do
+  Begin
+    ComOut('T ' + Hx(RPC, 4) + ' ' + Hx(Rd(RPC), 2) + ' ' + Hx(RA, 2) + ' ' + Hx(RX, 2) + ' ' + Hx(RY, 2) + ' ' +
+           Hx(RS, 2) + ' ' + Hx(GetP, 2));
+    Cyc := 0;
+    CpuRun(1);
+  End;
+  TestFails := 0;
+  RunFrame(1);
+  ComOut('APPLE2 /TEST : apres une trame, PC=$' + Hx(RPC, 4) + ' A=$' + Hx(RA, 2) + ' S=$' + Hx(RS, 2) +
+         ' cycles ' + IStr(TotCyc) + ' arret ' + IStr(Ord(CpuJam)));
+  TestCheck('invite du BASIC (OS2-ZERO ][ puis ])', TestWaitLine(']', 300) And ScreenHas('OS2-ZERO ]['));
+  { petit programme BASIC }
+  TestHome;
+  TypeText('10 FOR I = 1 TO 4: PRINT I * I;" ";: NEXT'#13);
+  TypeText('20 PRINT: PRINT "FIN";2 ^ 10'#13);
+  TypeText('RUN'#13);
+  TestCheck('programme BASIC (FOR, PRINT, ^)', TestWaitLine('1 4 9 16', 600) And TestWaitLine('FIN1024', 120));
+  TestHome;
+  TypeText('LIST'#13);
+  TestCheck('LIST', TestWaitLine('20  PRINT : PRINT "FIN";2 ^ 10', 300) And ScreenHas('10  FOR I = 1 TO 4: PRINT I * I'));
+  TestHome;
+  TypeText('A$ = "OS2": B$ = A$ + "-ZERO": PRINT B$;LEN(B$);MID$(B$,5,2)'#13);
+  TestCheck('chaines', TestWaitLine('OS2-ZERO8ZE', 300));
+  { binaire produit par OS2PC -CAPPLEIIBIN }
+  If Bin = '' Then Bin := 'C:\APPLE2\BONJOUR.BIN';
+  TestHome;
+  If LoadBin(Bin, True) Then
+    TestCheck('binaire ' + Bin, TestWaitLine(']', 300) And TestWaitLine('BONJOUR DE PASCAL', 1))
+  Else TestCheck('binaire ' + Bin + ' (fichier illisible)', False);
+  { moniteur }
+  TestHome;
+  TypeText('CALL -151'#13);
+  TestCheck('moniteur (CALL -151)', TestWaitLine('*', 120));
+  TypeText('300:A9 C1 20 ED FD 60'#13);
+  TypeText('300.305'#13);
+  TestCheck('moniteur : examen', TestWaitLine('0300- A9 C1 20 ED FD 60', 120));
+  TypeText('300G'#13);
+  TestCheck('moniteur : G', TestWaitLine('A', 120));
+  KeyPush(3); KeyPush(13);
+  TestCheck('retour au BASIC (Ctrl+C)', TestWaitLine(']', 120));
+  TestScreen;
+  TestEntries;
+  TestScreen;
+  TestDisk;
+  TestScreen;
+  TestHd;
+  TestScreen;
+  If TestFails = 0 Then ComOut('APPLE2 /TEST : tout est correct')
+  Else ComOut('APPLE2 /TEST : ' + IStr(TestFails) + ' essai(s) en echec');
 End;
 
 {$IFDEF OS2PC}
@@ -2101,6 +2931,7 @@ Const
   { menus }
   idFile = 100; idOpenPrg = 101; idInsD1 = 102; idInsD2 = 103; idEjD1 = 104; idEjD2 = 105;
   idLoadRom = 106; idCtrlReset = 107; idPaste = 108; idExit = 109;
+  idInsHd = 110; idEjHd = 111;
   idMach = 200; idPause = 201; idReset = 202; idPower = 203; idSpdM = 204;
   idSpd0 = 210;                        { 210 a 212 : normale, double, maximale }
   idOpt = 300; idCol0 = 301;           { 301 a 303 : couleur, vert, blanc }
@@ -2114,6 +2945,7 @@ Const
   SpeedTab : Array[0..2] Of LongInt = (100, 200, 0);
   { requetes de la fenetre au fil de l'emulation }
   RqProg = 1; RqDisk = 2; RqEject = 3; RqRom = 4; RqReset = 5; RqPower = 6; RqPaste = 7;
+  RqHd = 8; RqHdEject = 9;
 
 Function WinInitialize(Fl : LongInt) : LongInt; External 'PMWIN';
 Function WinCreateMsgQueue(Hab, N : LongInt) : LongInt; External 'PMWIN';
@@ -2552,19 +3384,29 @@ End;
 
 Procedure PostQuit; Forward;
 
-{ programme ou disquette demande (fichier) : .DSK .DO .PO -> lecteur 1 et
-  demarrage ; .BIN -> memoire et JMP ; .BAS (ou texte) -> tape au clavier
+{ programme ou disquette demande (fichier) : .DSK .DO .PO .NIB .WOZ .2MG
+  -> lecteur 1 et demarrage ; .HDV (ou .PO, .2MG plus grand qu'une
+  disquette) -> disque dur du connecteur 5 et demarrage ; .BIN -> memoire et JMP ; .BAS (ou texte) -> tape au clavier
   apres NEW, puis RUN }
 Function OpenFile(Path : String; Run : Boolean) : Boolean;
 Var E : String;
 Begin
   OpenFile := False;
   E := UpStr(ExtOf(Path));
-  If (E = 'DSK') Or (E = 'DO') Or (E = 'PO') Then
+  If (E = 'DSK') Or (E = 'DO') Or (E = 'PO') Or (E = 'NIB') Or (E = 'WOZ') Or (E = '2MG') Or (E = 'HDV') Then
   Begin
-    If Not DkInsert(0, Path) Then Exit;
-    If Run Then MachinePower;
-    OpenFile := True;
+    If (E <> 'HDV') And DkInsert(0, Path) Then
+    Begin
+      If Run Then MachinePower;
+      OpenFile := True;
+    End
+    Else If ((E = 'HDV') Or (E = 'PO') Or (E = '2MG')) And HdInsert(Path) Then
+    Begin
+      { disque dur : le lecteur 1 est vide pour demarrer dessus }
+      DkEject(0);
+      If Run Then MachinePower;
+      OpenFile := True;
+    End;
   End
   Else If E = 'BIN' Then
   Begin
@@ -2591,6 +3433,11 @@ Begin
       RqProg : ReqOk := OpenFile(ReqPath, True);
       RqDisk : ReqOk := DkInsert(ReqDrv, ReqPath);
       RqEject : DkEject(ReqDrv);
+      RqHd : Begin
+               ReqOk := HdInsert(ReqPath);
+               If ReqOk And Not DkPresent[0] Then MachinePower;
+             End;
+      RqHdEject : HdEject;
       RqRom : Begin
                 ReqOk := LoadRom(ReqPath);
                 If ReqOk Then MachinePower;
@@ -2712,6 +3559,7 @@ Begin
     End;
   End;
   DkSave(0); DkSave(1);
+  HdEject;
   SndStop;
   EmuGone := True;
   EmuThread := 0;
@@ -2876,13 +3724,15 @@ Begin
   MnItem(MIS_TEXT, 0, idInsD2, 'Ins'#130'rer une disquette dans le lecteur ~2...');
   MnItem(MIS_TEXT, 0, idEjD1, #144'~jecter la disquette du lecteur 1');
   MnItem(MIS_TEXT, 0, idEjD2, #144'je~cter la disquette du lecteur 2');
+  MnItem(MIS_TEXT, 0, idInsHd, '~Disque dur ProDOS (connecteur 5)...');
+  MnItem(MIS_TEXT, 0, idEjHd, 'Retirer le disque d~ur');
   MnItem(MIS_SEPARATOR, 0, 0, '');
   MnItem(MIS_TEXT, 0, idLoadRom, 'Charger une autre ~ROM...');
   MnItem(MIS_TEXT, 0, idCtrlReset, '~R'#130'initialiser (Ctrl+Reset)' + Chr(9) + 'F12');
   MnItem(MIS_TEXT, 0, idPaste, 'Co~ller le presse-papiers (frappe)');
   MnItem(MIS_SEPARATOR, 0, 0, '');
   MnItem(MIS_TEXT, 0, idExit, '~Quitter' + Chr(9) + 'Alt+F4');
-  PmMnClose(H1, 11);
+  PmMnClose(H1, 13);
   MnItem(MIS_TEXT Or MIS_SUBMENU, 0, idMach, '~Machine');
   H1 := PmMnOpen;
   MnItem(MIS_TEXT, 0, idPause, '~Pause');
@@ -3208,7 +4058,8 @@ Procedure ChooseProgram;
 Var N : String;
 Begin
   N := LastDir;
-  If Not FileDialog('Ouvrir un programme ou une disquette', '*.BAS;*.BIN;*.TXT;*.DSK;*.DO;*.PO', 'Ouvrir', N) Then Exit;
+  If Not FileDialog('Ouvrir un programme ou une disquette', '*.BAS;*.BIN;*.TXT;*.DSK;*.DO;*.PO;*.NIB;*.WOZ;*.2MG;*.HDV',
+                    'Ouvrir', N) Then Exit;
   If Not PmFileExists(N) Then
   Begin
     Dummy := MsgBox('Fichier introuvable :|' + N, MB_OK Or MB_ERROR);
@@ -3216,15 +4067,16 @@ Begin
   End;
   LastDir := FeDir(N);
   If Not Request(RqProg, 0, N) Then
-    Dummy := MsgBox('Impossible d''ouvrir :|' + N + '|(image de disquette de 143 360 octets, binaire ' +
-                    'de DOS 3.3 ou programme BASIC en texte)', MB_OK Or MB_ERROR);
+    Dummy := MsgBox('Impossible d''ouvrir :|' + N + '|(image de disquette .DSK .DO .PO .NIB .WOZ .2MG, ' +
+                    'disque dur .HDV, binaire de DOS 3.3 ou programme BASIC en texte)', MB_OK Or MB_ERROR);
 End;
 
 Procedure ChooseDisk(D : LongInt);
 Var N : String;
 Begin
   N := LastDir;
-  If Not FileDialog('Ins'#130'rer une disquette dans le lecteur ' + IStr(D + 1), '*.DSK;*.DO;*.PO', 'Ins'#130'rer', N) Then Exit;
+  If Not FileDialog('Ins'#130'rer une disquette dans le lecteur ' + IStr(D + 1), '*.DSK;*.DO;*.PO;*.NIB;*.WOZ;*.2MG',
+                    'Ins'#130'rer', N) Then Exit;
   If Not PmFileExists(N) Then
   Begin
     Dummy := MsgBox('Fichier introuvable :|' + N, MB_OK Or MB_ERROR);
@@ -3232,7 +4084,24 @@ Begin
   End;
   LastDir := FeDir(N);
   If Not Request(RqDisk, D, N) Then
-    Dummy := MsgBox('Image de disquette illisible (143 360 octets attendus) :|' + N, MB_OK Or MB_ERROR);
+    Dummy := MsgBox('Image de disquette illisible :|' + N + '|(.DSK, .DO, .PO de 143 360 octets, .NIB de ' +
+                    '232 960 octets, .WOZ, .2MG)', MB_OK Or MB_ERROR);
+End;
+
+Procedure ChooseHd;
+Var N : String;
+Begin
+  N := LastDir;
+  If Not FileDialog('Disque dur ProDOS (connecteur 5)', '*.HDV;*.PO;*.2MG', 'Monter', N) Then Exit;
+  If Not PmFileExists(N) Then
+  Begin
+    Dummy := MsgBox('Fichier introuvable :|' + N, MB_OK Or MB_ERROR);
+    Exit;
+  End;
+  LastDir := FeDir(N);
+  If Not Request(RqHd, 0, N) Then
+    Dummy := MsgBox('Image de disque dur illisible :|' + N + '|(blocs de 512 octets dans l''ordre de ProDOS : ' +
+                    '.HDV, .PO, ou .2MG au format ProDOS)', MB_OK Or MB_ERROR);
 End;
 
 Procedure ChooseRom;
@@ -3290,8 +4159,12 @@ Begin
   LAdd('SAVE NOM et LOAD NOM enregistrent et relisent un programme dans C:\APPLE2 ');
   LAdd('(NOM.BAS, en texte).||');
   LAdd('Fichier -> Ouvrir : .BAS (tap'#130' puis RUN), .BIN (en-t'#136'te de 4 octets, ');
-  LAdd('comme OS2PC -CAPPLEIIBIN : charg'#130' puis lanc'#130'), .DSK/.DO/.PO (lecteur 1, ');
-  LAdd('red'#130'marrage sur la disquette).||');
+  LAdd('comme OS2PC -CAPPLEIIBIN : charg'#130' puis lanc'#130'), .DSK/.DO/.PO/.NIB/.WOZ/.2MG ');
+  LAdd('(lecteur 1, red'#130'marrage sur la disquette), .HDV (disque dur ProDOS du connecteur 5).||');
+  LAdd('DOS 3.3 et ProDOS (BASIC.SYSTEM) d'#130'marrent avec la ROM maison : CATALOG, ');
+  LAdd('SAVE, LOAD, RUN, BLOAD, BRUN, INIT ; CAT, PREFIX, CREATE, - ... Une ROM ');
+  LAdd('d''origine de l''Apple II+ (12 Ko), si vous en avez une, se place dans ');
+  LAdd('C:\APPLE2\APPLE2.ROM : elle est alors prise au d'#130'marrage.||');
   LAdd('APPLE2 /FS : plein '#130'cran (Ctrl+Echap revient au bureau d''OS2-Zero).');
   Dummy := LMsgBox('Utilisation', MB_OK Or MB_INFORMATION);
 End;
@@ -3302,10 +4175,13 @@ Begin
   LAdd('Apple II pour OS2-Zero||');
   LAdd('Apple II+ : 6502 (mode d'#130'cimal, cycles), 48 Ko et carte langage de 16 Ko, ');
   LAdd('texte 40 x 24, basse et haute r'#130'solution, haut-parleur, manettes, ');
-  LAdd('Disk II (connecteur 6, deux lecteurs).||');
-  LAdd('ROM maison (moniteur et BASIC compatible Applesoft) ');
+  LAdd('Disk II (connecteur 6, deux lecteurs : .DSK .DO .PO .NIB .WOZ .2MG), ');
+  LAdd('disque dur ProDOS (connecteur 5 : .HDV .PO .2MG).||');
+  LAdd('ROM maison (moniteur et BASIC compatible Applesoft, avec les points ');
+  LAdd('d''entr'#130'e utilis'#130's par DOS 3.3 et ProDOS) ');
   LAdd(''#130'crite en Pascal (APPS/APPLEROM.PAS) et compil'#130'e par OS2PC -CAPPLEIIROM : ');
-  LAdd('aucune ROM d''origine n''est utilis'#130'e.||');
+  LAdd('aucune ROM d''origine n''est livr'#130'e (C:\APPLE2\APPLE2.ROM, fournie par ');
+  LAdd('l''utilisateur, est prise si elle existe).||');
   LAdd('ROM : ');
   LAdd(RomName);
   LAdd('|Son : ');
@@ -3324,6 +4200,8 @@ Begin
     idInsD2 : ChooseDisk(1);
     idEjD1 : Dummy := Request(RqEject, 0, '');
     idEjD2 : Dummy := Request(RqEject, 1, '');
+    idInsHd : ChooseHd;
+    idEjHd : Dummy := Request(RqHdEject, 0, '');
     idLoadRom : ChooseRom;
     idCtrlReset, idReset : Dummy := Request(RqReset, 0, '');
     idPower : Dummy := Request(RqPower, 0, '');
@@ -3767,173 +4645,6 @@ Begin
 End;
 
 { ==================================================================== }
-{ Mode /TEST : essais sur COM1, sans fenetre                             }
-{ ==================================================================== }
-
-Var
-  TestFails, TraceN : LongInt;
-
-Procedure TestScreen;
-Var R : LongInt;
-Begin
-  For R := 0 To 23 Do
-    If ScreenLine(R) <> '' Then ComOut('  |' + ScreenLine(R));
-End;
-
-{ attend (au plus N trames) qu'une ligne de l'ecran soit exactement T }
-Function TestWaitLine(T : String; N : LongInt) : Boolean;
-Var I, R : LongInt;
-Begin
-  TestWaitLine := False;
-  For I := 1 To N Do
-  Begin
-    RunFrame(1);
-    For R := 0 To 23 Do
-      If ScreenLine(R) = T Then
-      Begin
-        TestWaitLine := True;
-        Exit;
-      End;
-  End;
-End;
-
-Procedure TestCheck(Nom : String; Ok : Boolean);
-Begin
-  If Ok Then ComOut('APPLE2 /TEST : ' + Nom + ' : OK')
-  Else
-  Begin
-    ComOut('APPLE2 /TEST : ' + Nom + ' : ECHEC');
-    Inc(TestFails);
-    TestScreen;
-  End;
-End;
-
-Procedure TestHome;
-Begin
-  TypeText('HOME'#13);
-  Dummy := TestWaitLine(']', 60);
-End;
-
-{ Disk II sans fichier : image en memoire (secteur d'amorce maison), puis
-  une piste lue et recrite quartet par quartet par $C0EC/$C0ED comme le
-  fait une RWTS, et decodee de nouveau en secteurs }
-Const
-  TestBoot : Array[0..22] Of Byte = ($01, $A0, $00, $B9, $20, $08, $F0, $09, $09, $80,
-    $20, $ED, $FD, $C8, $4C, $03, $08, $20, $8E, $FD, $4C, $69, $FF);
-  TestBootMsg = 'AMORCE DISK II';
-
-Procedure TestDisk;
-Var I, T, O, Graine, N, Trouve : LongInt; Ok : Boolean; Sauve : PBytes; Piste : PBytes;
-Begin
-  If DkData[0] = Nil Then DkData[0] := BigMem(DiskSize + 16);
-  Sauve := BigMem(4096 + 16);
-  Piste := BigMem(TrkNib + 16);
-  If (DkData[0] = Nil) Or (Sauve = Nil) Or (Piste = Nil) Then
-  Begin
-    TestCheck('Disk II (memoire)', False);
-    Exit;
-  End;
-  FillChar(DkData[0]^, DiskSize, 0);
-  Graine := 12345;
-  For I := 4096 To DiskSize - 1 Do
-  Begin
-    Graine := (Graine * 1103 + 12345) And $FFFFFF;
-    DkData[0]^[I] := (Graine Shr 8) And $FF;
-  End;
-  For I := 0 To 22 Do DkData[0]^[I] := TestBoot[I];
-  For I := 1 To Length(TestBootMsg) Do DkData[0]^[$20 + I - 1] := Ord(TestBootMsg[I]);
-  DkPresent[0] := True; DkPro[0] := False; DkProt[0] := False; DkPath[0] := ''; DkDirty[0] := False;
-  DkTrk := -1;
-  MachinePower;
-  TestCheck('Disk II : amorce (connecteur 6)', TestWaitLine('*', 300) And ScreenHas(TestBootMsg));
-  { piste 17 : lecture des quartets (champ d'adresse D5 AA 96 attendu) }
-  T := 17;
-  DkCur := 0; DkHalf[0] := T * 2; DkMotor := True;
-  Dummy := DkIo(14, False, 0); Dummy := DkIo(12, False, 0);
-  Trouve := 0;
-  For I := 0 To TrkNib - 1 Do
-  Begin
-    Piste^[I] := DkIo(12, False, 0);
-    If (I >= 2) And (Piste^[I - 2] = $D5) And (Piste^[I - 1] = $AA) And (Piste^[I] = $96) Then Inc(Trouve);
-  End;
-  TestCheck('Disk II : lecture d''une piste (16 champs d''adresse)', Trouve = 16);
-  { la piste est effacee dans l'image puis recrite par le registre }
-  O := T * 16 * 256;
-  Move(DkData[0]^[O], Sauve^[0], 4096);
-  FillChar(DkData[0]^[O], 4096, 0);
-  Dummy := DkIo(13, False, 0); Dummy := DkIo(15, False, 0);
-  For I := 0 To TrkNib - 1 Do
-  Begin
-    Dummy := DkIo(13, True, Piste^[I]);
-    Dummy := DkIo(12, False, 0);
-  End;
-  Dummy := DkIo(14, False, 0); Dummy := DkIo(12, False, 0);
-  DkFlushTrack;
-  Ok := True; N := 0;
-  For I := 0 To 4095 Do
-    If DkData[0]^[O + I] <> Sauve^[I] Then
-    Begin
-      Ok := False; Inc(N);
-    End;
-  TestCheck('Disk II : ecriture d''une piste (6 et 2, 4096 octets ; ' + IStr(N) + ' differences)', Ok);
-  DkDirty[0] := False; DkPresent[0] := False; DkTrk := -1; DkMotor := False;
-  { (Sauve et Piste : rendus a la fin du programme) }
-End;
-
-Procedure TestMain(Bin : String);
-Begin
-  TestFails := 0;
-  ComOut('APPLE2 /TEST : ROM ' + RomName + ', vecteur RESET $' + Hx(Rd($FFFC) Or (Rd($FFFD) Shl 8), 4));
-  MachinePower;
-  For TestFails := 1 To TraceN Do
-  Begin
-    ComOut('T ' + Hx(RPC, 4) + ' ' + Hx(Rd(RPC), 2) + ' ' + Hx(RA, 2) + ' ' + Hx(RX, 2) + ' ' + Hx(RY, 2) + ' ' +
-           Hx(RS, 2) + ' ' + Hx(GetP, 2));
-    Cyc := 0;
-    CpuRun(1);
-  End;
-  TestFails := 0;
-  RunFrame(1);
-  ComOut('APPLE2 /TEST : apres une trame, PC=$' + Hx(RPC, 4) + ' A=$' + Hx(RA, 2) + ' S=$' + Hx(RS, 2) +
-         ' cycles ' + IStr(TotCyc) + ' arret ' + IStr(Ord(CpuJam)));
-  TestCheck('invite du BASIC (OS2-ZERO ][ puis ])', TestWaitLine(']', 300) And ScreenHas('OS2-ZERO ]['));
-  { petit programme BASIC }
-  TestHome;
-  TypeText('10 FOR I = 1 TO 4: PRINT I * I;" ";: NEXT'#13);
-  TypeText('20 PRINT: PRINT "FIN";2 ^ 10'#13);
-  TypeText('RUN'#13);
-  TestCheck('programme BASIC (FOR, PRINT, ^)', TestWaitLine('1 4 9 16', 600) And TestWaitLine('FIN1024', 120));
-  TestHome;
-  TypeText('LIST'#13);
-  TestCheck('LIST', TestWaitLine('20  PRINT : PRINT "FIN";2 ^ 10', 300) And ScreenHas('10  FOR I = 1 TO 4: PRINT I * I'));
-  TestHome;
-  TypeText('A$ = "OS2": B$ = A$ + "-ZERO": PRINT B$;LEN(B$);MID$(B$,5,2)'#13);
-  TestCheck('chaines', TestWaitLine('OS2-ZERO8ZE', 300));
-  { binaire produit par OS2PC -CAPPLEIIBIN }
-  If Bin = '' Then Bin := 'C:\APPLE2\BONJOUR.BIN';
-  TestHome;
-  If LoadBin(Bin, True) Then
-    TestCheck('binaire ' + Bin, TestWaitLine(']', 300) And TestWaitLine('BONJOUR DE PASCAL', 1))
-  Else TestCheck('binaire ' + Bin + ' (fichier illisible)', False);
-  { moniteur }
-  TestHome;
-  TypeText('CALL -151'#13);
-  TestCheck('moniteur (CALL -151)', TestWaitLine('*', 120));
-  TypeText('300:A9 C1 20 ED FD 60'#13);
-  TypeText('300.305'#13);
-  TestCheck('moniteur : examen', TestWaitLine('0300- A9 C1 20 ED FD 60', 120));
-  TypeText('300G'#13);
-  TestCheck('moniteur : G', TestWaitLine('A', 120));
-  KeyPush(3); KeyPush(13);
-  TestCheck('retour au BASIC (Ctrl+C)', TestWaitLine(']', 120));
-  TestScreen;
-  TestDisk;
-  TestScreen;
-  If TestFails = 0 Then ComOut('APPLE2 /TEST : tout est correct')
-  Else ComOut('APPLE2 /TEST : ' + IStr(TestFails) + ' essai(s) en echec');
-End;
-
-{ ==================================================================== }
 { Programme principal                                                   }
 { ==================================================================== }
 
@@ -3949,11 +4660,17 @@ Begin
   WriteLn('                256 couleurs) ; Ctrl+Echap revient au bureau, Ctrl+Fin quitte.');
   WriteLn('  /VGA          Avec /FS : VGA 16 couleurs (plans) au lieu de VESA.');
   WriteLn('  /ROM:fichier  ROM de $D000-$FFFF (12 Ko ; 16 ou 20 Ko : la fin) au lieu');
-  WriteLn('                de la ROM maison C:\APPLE2\OS2ZERO.ROM.');
-  WriteLn('  fichier       .DSK, .DO ou .PO : disquette du lecteur 1 (d'#130'marrage) ;');
+  WriteLn('                de la ROM maison C:\APPLE2\OS2ZERO.ROM (14 Ko, $C800-$FFFF).');
+  WriteLn('                Sans /ROM:, C:\APPLE2\APPLE2.ROM (ROM d''origine de');
+  WriteLn('                l''Apple II+, fournie par l''utilisateur) est prise si elle existe.');
+  WriteLn('  fichier       .DSK, .DO, .PO, .NIB, .WOZ ou .2MG : disquette du lecteur 1');
+  WriteLn('                (d'#130'marrage ; DOS 3.3, ProDOS) ; .HDV (ou .PO, .2MG plus');
+  WriteLn('                grands) : disque dur ProDOS du connecteur 5 (d'#130'marrage) ;');
   WriteLn('                .BIN : binaire (en-t'#136'te de 4 octets) charg'#130' puis lanc'#130' ;');
   WriteLn('                .BAS : programme BASIC en texte, tap'#130' puis RUN.');
-  WriteLn('  /TEST         Essai sans fen'#136'tre (BASIC, binaire, moniteur, Disk II), sur COM1.');
+  WriteLn('  /TEST         Essai sans fen'#136'tre (BASIC, binaire, moniteur, Disk II, .NIB,');
+  WriteLn('                points d''entr'#130'e d''Applesoft pour DOS 3.3 et ProDOS, disque');
+  WriteLn('                dur), sur COM1.');
   WriteLn('  /?            Affiche cette aide.');
   WriteLn;
   WriteLn('SAVE NOM et LOAD NOM (BASIC) utilisent le r'#130'pertoire C:\APPLE2.');
@@ -3999,6 +4716,8 @@ Begin
   End
   Else LoadSettings;
   If RomArg <> '' Then RomPath := RomArg;
+  { ROM d'origine de l'utilisateur, si elle est la (jamais livree) }
+  If (RomPath = '') And Not OptTest And FileExists('C:\APPLE2\APPLE2.ROM') Then RomPath := 'C:\APPLE2\APPLE2.ROM';
   If (RomPath = '') Or Not LoadRom(RomPath) Then
   Begin
     RomPath := '';
@@ -4076,9 +4795,15 @@ Var
   Tf : Text;
   L, Cmd : String;
   P, N, K : LongInt;
+  Bf : File;
+  Q, CallsAll : LongInt;
+  Hb : Array[0..255] Of Byte;
+  HistPc : Array[0..63] Of LongInt;
+  HistN : LongInt;
 
 Begin
   TestMode := True;
+  HistN := 0; CallsAll := 0;
   MachineInit;
   HostDir := '';
   If ParamCount < 2 Then
@@ -4147,7 +4872,7 @@ Begin
       ColorsInit;
     End
     Else If Cmd = 'pc' Then WriteLn('PC=$', Hx(RPC, 4), ' A=', Hx(RA, 2), ' X=', Hx(RX, 2), ' Y=', Hx(RY, 2),
-                                    ' S=', Hx(RS, 2), ' P=', Hx(GetP, 2), ' jam=', CpuJam)
+                                    ' S=', Hx(RS, 2), ' P=', Hx(GetP, 2), ' jam=', CpuJam, ' moteur=', DkMotor, ' arret=', NowCyc - DkOffCyc, ' demi-piste=', DkHalf[DkCur])
     Else If Cmd = 'mem' Then
     Begin
       P := SVal('$' + L, 0);
@@ -4162,9 +4887,91 @@ Begin
       Begin
         WriteLn('PC=$', Hx(RPC, 4), ' op=', Hx(Rd(RPC), 2), ' A=', Hx(RA, 2), ' X=', Hx(RX, 2), ' Y=', Hx(RY, 2),
                 ' S=', Hx(RS, 2), ' P=', Hx(GetP, 2));
-        Cyc := 0;
+        TotCyc := TotCyc + Cyc; Cyc := 0;
         CpuRun(1);
       End;
+    End
+    Else If Cmd = 'test' Then TestMain(L)
+    Else If Cmd = 'nibsave' Then
+    Begin
+      { nibsave fichier : les 35 pistes du lecteur 1 en quartets (.NIB) }
+      Assign(Bf, L); Rewrite(Bf, 1);
+      For K := 0 To 34 Do
+      Begin
+        If DkKind[0] = 0 Then DkNibblize(0, K) Else Move(DkNib[0]^[K * TrkNib], DkBuf, TrkNib);
+        BlockWrite(Bf, DkBuf, TrkNib);
+      End;
+      Close(Bf);
+      DkTrk := -1;
+    End
+    Else If Cmd = 'hd' Then
+    Begin
+      If Not HdInsert(L) Then WriteLn('HDV illisible : ', L);
+    End
+    Else If Cmd = 'd2' Then
+    Begin
+      If Not DkInsert(1, L) Then WriteLn('DSK illisible : ', L);
+    End
+    Else If Cmd = 'ram' Then
+    Begin
+      { ram fichier : les 64 Ko vus par le 6502 ($C000-$CFFF : 0) }
+      Assign(Bf, L); Rewrite(Bf, 1);
+      For K := 0 To 65535 Do
+      Begin
+        If (K >= $C000) And (K < $D000) Then Hb[K And 255] := 0 Else Hb[K And 255] := Rd(K);
+        If (K And 255) = 255 Then BlockWrite(Bf, Hb, 256);
+      End;
+      Close(Bf);
+    End
+    Else If Cmd = 'until' Then
+    Begin
+      { until n adr : pas a pas (n trames au plus) jusqu'a PC = adr ; garde
+        les 64 derniers PC (commande hist) }
+      P := Pos(' ', L);
+      N := SVal(Copy(L, 1, P - 1), 10) * 17030;
+      P := SVal('$' + Copy(L, P + 1, 255), 0);
+      K := 0;
+      While (K < N) And (RPC <> P) And Not CpuJam Do
+      Begin
+        HistPc[HistN And 63] := RPC; Inc(HistN);
+        TotCyc := TotCyc + Cyc; Cyc := 0;
+        CpuRun(1);
+        Inc(K);
+      End;
+      If RPC = P Then WriteLn('PC=$', Hx(P, 4), ' atteint apres ', K, ' instructions')
+      Else WriteLn('PC=$', Hx(P, 4), ' non atteint (PC=$', Hx(RPC, 4), ')');
+    End
+    Else If Cmd = 'callsall' Then CallsAll := 1
+    Else If Cmd = 'calls' Then
+    Begin
+      { calls n : n trames pas a pas ; affiche chaque premier passage de la
+        RAM vers la ROM ($C100-$FFFF) : adresse d'appel -> adresse en ROM }
+      N := SVal(L, 10) * 17030;
+      K := 0; HistN := 0;
+      While (K < N) And Not CpuJam Do
+      Begin
+        P := RPC;
+        TotCyc := TotCyc + Cyc; Cyc := 0;
+        CpuRun(1);
+        If ((P < $C000) And (RPC >= $C100)) Or ((P >= $D000) And (RPC < $C000) And (RPC > $00FF)) Then
+        Begin
+          Q := 0;
+          While (Q < HistN) And (HistPc[Q] <> RPC) And (CallsAll = 0) Do Inc(Q);
+          If ((Q = HistN) And (HistN < 64)) Or ((CallsAll > 0) And (HistN < 2000)) Then
+          Begin
+            HistPc[HistN And 63] := RPC; Inc(HistN);
+            WriteLn(Hx(P, 4), ' -> ', Hx(RPC, 4));
+          End;
+        End;
+        Inc(K);
+      End;
+      HistN := 0;
+    End
+    Else If Cmd = 'hist' Then
+    Begin
+      For K := HistN - 64 To HistN - 1 Do
+        If K >= 0 Then Write(Hx(HistPc[K And 63], 4), ' ');
+      WriteLn;
     End
     Else If Cmd = 'q' Then Break;
   End;

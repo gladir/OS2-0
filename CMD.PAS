@@ -308,6 +308,7 @@ Function DosQueryCp(Cb,PCp,PcbActual:LongInt):LongInt; External 'DOSCALLS';
 Function DosSetProcessCp(Cp:LongInt):LongInt; External 'DOSCALLS';
 Function KTaskCtl(Op,P1,P2,P3:LongInt):LongInt; External 'DOSCALLS' Name 'KrnTaskCtl';
 Function KKbdCtl(Op,V:LongInt):LongInt; External 'DOSCALLS' Name 'KrnKbdCtl';
+Function KSesCtl(Op,P1,P2:LongInt):LongInt; External 'DOSCALLS' Name 'KrnSesCtl';
 
 { Ctrl+C ou Ctrl+Break pendant une longue sortie (DIR, TYPE) : le noyau
   note l'appui pour la session (KrnKbdCtl 11) sans consommer les touches
@@ -626,6 +627,21 @@ Begin
  ExtractParam:=Temp;
 End;
 
+{ Premiere ligne de la fenetre de defilement : 2 (la ligne d'aide du haut
+  reste fixe). Demande 166 : dans un terminal (SSH, console serie COM1),
+  1 : le texte ecrit dans une fenetre de Crt plus petite que l'ecran est
+  pose cellule par cellule (FillConsoleOutputCharacter), sans passer par
+  le terminal ; l'invite [C:\], les messages et la sortie des commandes
+  n'arrivaient donc pas au client SSH. En plein ecran entier, Write passe
+  par WriteFile, que le noyau renvoie au terminal (KrnSesCtl 30 : la
+  session a-t-elle un terminal ?). }
+Function ScrollTop:Byte;Begin
+ ScrollTop:=2;
+ {$IFDEF OS2PC}
+  If KSesCtl(30,0,0)=1 Then ScrollTop:=1;
+ {$ENDIF}
+End;
+
 Procedure HomeMessage;Begin
  Window(1,1,Lo(WindMax)+1,CmdRows);
  TextBackground(0);
@@ -637,7 +653,7 @@ Procedure HomeMessage;Begin
  ClrEol;
  GotoXY(63,1);
  Write('Type HELP = aide');
- Window(1,2,Lo(WindMax)+1,CmdRows);
+ Window(1,ScrollTop,Lo(WindMax)+1,CmdRows);
  TextBackground(0);
  TextColor(7);
  WriteLn;
@@ -660,7 +676,7 @@ Begin
  ClrEol;
  GotoXY(63,1);
  Write('Type HELP = aide');
- Window(1,2,Lo(WindMax)+1,R);
+ Window(1,ScrollTop,Lo(WindMax)+1,R);
  TextBackground(0);
  TextColor(7);
  GotoXY(X,Y);
@@ -3029,9 +3045,9 @@ Procedure UnknownCommand;Forward;
 { Commandes externes (programmes en mode texte du CD) montrees par HELP
   quand leur fichier est present (repertoire C:\ ou celui de CMD.EXE) }
 Const
- NExtCmd=96;
+ NExtCmd=110;
  ExtCmdName:Array[1..NExtCmd]of String[8]=(
- '123','ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','DEBUG','DISKCOMP','DISKCOPY','DISKPC','DOSKEY','EDIT','EDLIN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PING','PSCRIPT','PYTHON3','QP','REPLACE','RESTORE','RUSTC','SETVER','SHARE','SORT','SQLCMD','SUBST','SYS','TD','TREE','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
+'123','ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','DEBUG','DIS6502','DIS6809','DIS8080','DISCRAY1','DISDCU','DISEXE','DISKCOMP','DISKCOPY','DISKPC','DISNT','DISOBJ','DISOVL','DISPAK','DISPCODE','DISPRG','DISSYS','DISZ80','DOSKEY','EDIT','EDLIN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PING','PSCRIPT','PYTHON3','QP','REPLACE','RESTORE','RUSTC','SETVER','SHARE','SORT','SQLCMD','SUBST','SYS','TD','TREE','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
  ExtCmdDesc:Array[1..NExtCmd]of String[80]=(
   'Zero 1-2-3 : tableur fa'#135'on Lotus 1-2-3 (fichiers .WK1, .WKS, .WK3, .WK4)',
   'Compilateur Ada (OS/2, Windows et DOS)',

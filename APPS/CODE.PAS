@@ -9664,7 +9664,7 @@ Const
   ExtNames : Array[0..NEXT - 1] Of String[40] = ('Pascal (OS2PC)', 'C# (Zero C#, CSC)', 'C/C++ (CPPC)',
     'JavaScript / TypeScript (NODE)', 'Python (PYTHON3)', 'Markdown', 'HTML / XML / CSS', 'JSON avec commentaires',
     'Ada (ADAC)', 'Modula-2 / Oberon', 'Fortran / COBOL', 'BASIC / Rexx / CMD', 'Git (Zero Git)', 'Th'#138'me OS/2 Warp');
-  ExtCat : Array[0..NEXT - 1] Of String[20] = ('Programming Languages', 'Programming Languages',
+  ExtCat : Array[0..NEXT - 1] Of String[24] = ('Programming Languages', 'Programming Languages',
     'Programming Languages', 'Programming Languages', 'Programming Languages', 'Programming Languages',
     'Programming Languages', 'Programming Languages', 'Programming Languages', 'Programming Languages',
     'Programming Languages', 'Programming Languages', 'SCM Providers', 'Themes');

@@ -2332,7 +2332,7 @@ Const
     'Composition', 'Citadelle', 'R'#130'parer', 'Religion');
   GPAct2 : Array[0..NGP - 1] Of String[14] = ('D'#130'couverte', 'Acc'#130'l'#130'rer', 'Mission', 'Age d''or', 'Trait'#130,
     'Tourn'#130'e', '', '', 'Propager');
-  GPText : Array[0..NGP - 1] Of String[90] = (
+  GPText : Array[0..NGP - 1] Of String[100] = (
     'Acad'#130'mie (+3 science sur la case) ou d'#130'couverte (science de plusieurs tours).',
     'Manufacture (+4 production sur la case) ou acc'#130'l'#130'rer la production de la ville.',
     'Douane (+4 or sur la case) ou mission commerciale (or, influence aupr'#138's d''une cit'#130'-'#144'tat).',

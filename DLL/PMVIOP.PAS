@@ -142,6 +142,10 @@ Var
   CLock, CMou, CFilter, CPtrR, CPtrC, CXlt, CKH, CKT, CPH, CPT, CMark, CMR1, CMC1, CMR2, CMC2 : Array[0..MaxCon - 1] Of LongInt;
   CBtn : Array[0..MaxCon - 1] Of LongInt;   { boutons (fenetre DOS) }
   CPLen, CPPos, COldFrame, CSnapR, CSnapC, CFull, CVisR, CVisC, COrgR, COrgC : Array[0..MaxCon - 1] Of LongInt;
+  { hauteur de la bande libre sous le texte quand la zone client est plus
+    haute que les lignes visibles (fenetre agrandie) : le texte reste en
+    haut, comme sous OS/2, et la bande est peinte en noir }
+  CYOff : Array[0..MaxCon - 1] Of LongInt;
   CCw : Array[0..MaxCon - 1] Of LongInt;    { largeur d'une cellule : 8 points, 7 si l'ecran est etroit }
   CAltN : Array[0..MaxCon - 1] Of LongInt;  { Alt seul : compteur du noyau deja vu (KrnKbdCtl 12) }
   CKV, CKX, CKTm : Array[0..MaxCon * 32 - 1] Of LongInt;      { evenements du clavier }
@@ -407,7 +411,7 @@ End;
 
 Function YOf(I, R : LongInt) : LongInt;
 Begin
-  YOf := (CVisR[I] - 1 - (R - COrgR[I])) * 16;
+  YOf := CYOff[I] + (CVisR[I] - 1 - (R - COrgR[I])) * 16;
 End;
 
 { cellule sous le point (x, y) de la zone client }
@@ -418,7 +422,7 @@ End;
 
 Function CellR(I, Y : LongInt) : LongInt;
 Begin
-  Y := S16(Y);
+  Y := S16(Y) - CYOff[I];
   If Y < 0 Then Y := -16;
   CellR := MaxI(0, MinI(CRows[I] - 1, COrgR[I] + CVisR[I] - 1 - Y Div 16));
 End;
@@ -461,6 +465,7 @@ Procedure ConSize(I, Cx, Cy : LongInt);
 Begin
   If (Cx <= 0) Or (Cy <= 0) Then Exit;
   CVisC[I] := MaxI(1, MinI(CCols[I], Cx Div CCw[I])); CVisR[I] := MaxI(1, MinI(CRows[I], Cy Div 16));
+  CYOff[I] := MaxI(0, Cy - CVisR[I] * 16);
   COrgR[I] := MaxI(0, MinI(COrgR[I], CRows[I] - CVisR[I]));
   COrgC[I] := MaxI(0, MinI(COrgC[I], CCols[I] - CVisC[I]));
   If CSnapR[I] >= 0 Then Follow(I, CSnapR[I], CSnapC[I]);
@@ -750,6 +755,21 @@ Begin
   Dummy := WinQueryWindowRect(H, LongInt(@Rc));
   Src := SrcOf(I);
   RE := MinI(CRows[I], COrgR[I] + CVisR[I]); CE := MinI(CCols[I], COrgC[I] + CVisC[I]);
+  { fenetre plus grande que le texte (agrandie) : bandes libres a droite
+    et en bas peintes en noir, au lieu du fond blanc de la zone client }
+  If (Rc[2] > CVisC[I] * CCw[I]) Or (CYOff[I] > 0) Then
+  Begin
+    If Rc[2] > CVisC[I] * CCw[I] Then
+    Begin
+      Rc[0] := CVisC[I] * CCw[I]; Rc[1] := 0;
+      Dummy := WinFillRect(Hps, LongInt(@Rc), VgaClr[0]);
+    End;
+    If CYOff[I] > 0 Then
+    Begin
+      Rc[0] := 0; Rc[1] := 0; Rc[3] := CYOff[I];
+      Dummy := WinFillRect(Hps, LongInt(@Rc), VgaClr[0]);
+    End;
+  End;
   For R := COrgR[I] To RE - 1 Do
   Begin
     C := COrgC[I];
@@ -1370,7 +1390,7 @@ Begin
       End;
     WM_CONTEXTMENU :
       Begin
-        ConMenu(I, CVisC[I] * CCw[I] Div 2, CVisR[I] * 8);
+        ConMenu(I, CVisC[I] * CCw[I] Div 2, CYOff[I] + CVisR[I] * 8);
         VioShieldWindowProc := 1;
       End;
     WM_VSCROLL :
@@ -1516,7 +1536,7 @@ Begin
   W := MinI(CCols[F] * CCw[F] + 8, WinQuerySysValue(HWND_DESKTOP, 20));
   Hh := MinI(CRows[F] * 16 + 28, WinQuerySysValue(HWND_DESKTOP, 21) - 16);
   CVisC[F] := MinI(CCols[F], (W - 8) Div CCw[F]); CVisR[F] := MinI(CRows[F], (Hh - 28) Div 16);
-  W := CVisC[F] * CCw[F] + 8; Hh := CVisR[F] * 16 + 28;
+  W := CVisC[F] * CCw[F] + 8; Hh := CVisR[F] * 16 + 28; CYOff[F] := 0;
   COrgR[F] := 0; COrgC[F] := 0;
   X := MaxI(0, MinI(WinQuerySysValue(HWND_DESKTOP, 20) - W, 24 + F * 20));
   Y := MaxI(0, WinQuerySysValue(HWND_DESKTOP, 21) - Hh - 24 - F * 20);

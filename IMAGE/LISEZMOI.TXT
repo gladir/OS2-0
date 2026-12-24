@@ -34,6 +34,9 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               OS2INST.ISO seulement),
               ML.EXE, ASM68.EXE, ASM8080.EXE, ASMZ80.EXE, ASM6502.EXE, ASMZ8000.EXE,
               OS9ASM.EXE, ASM430.EXE, ASM89.EXE, ASMPCODE.EXE, ASMARM.EXE (et ASMDEV\*.*),
+              DIS6502.EXE, DIS6809.EXE, DIS8080.EXE, DISZ80.EXE, DISCRAY1.EXE,
+              DISPCODE.EXE, DISPRG.EXE, DISDCU.EXE, DISOVL.EXE, DISPAK.EXE,
+              DISEXE.EXE, DISNT.EXE, DISOBJ.EXE, DISSYS.EXE,
               ASTRO.EXE,
               SIMUPLAN.EXE,
               CS3DA.EXE (et HUMAN.C3D, PHYSIO.CFG), ELEMENTS.EXE, CHEMDRAW.EXE,
@@ -199,6 +202,20 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC ASM89.PAS                           -> ASM89.EXE (assembleur 8089)
   OS2PC ASMPCODE.PAS                        -> ASMPCODE.EXE (assembleur p-code UCSD)
   OS2PC ASMARM.PAS                          -> ASMARM.EXE (assembleur ARM et Thumb)
+  OS2PC DIS6502.PAS                         -> DIS6502.EXE (desassembleur)
+  OS2PC DIS6809.PAS                         -> DIS6809.EXE (desassembleur)
+  OS2PC DIS8080.PAS                         -> DIS8080.EXE (desassembleur)
+  OS2PC DISCRAY1.PAS                        -> DISCRAY1.EXE (desassembleur)
+  OS2PC DISDCU.PAS                          -> DISDCU.EXE (desassembleur)
+  OS2PC DISEXE.PAS                          -> DISEXE.EXE (desassembleur)
+  OS2PC DISNT.PAS                           -> DISNT.EXE (desassembleur)
+  OS2PC DISOBJ.PAS                          -> DISOBJ.EXE (desassembleur)
+  OS2PC DISOVL.PAS                          -> DISOVL.EXE (desassembleur)
+  OS2PC DISPAK.PAS                          -> DISPAK.EXE (desassembleur)
+  OS2PC DISPCODE.PAS                        -> DISPCODE.EXE (desassembleur)
+  OS2PC DISPRG.PAS                          -> DISPRG.EXE (desassembleur)
+  OS2PC DISSYS.PAS                          -> DISSYS.EXE (desassembleur)
+  OS2PC DISZ80.PAS                          -> DISZ80.EXE (desassembleur)
   OS2PC TCPCFG.PAS                          -> TCPCFG.EXE (Configuration TCP/IP)
   OS2PC GETSRC.PAS                          -> GETSRC.EXE (Telecharger le code source)
   OS2PC APPS\ASTROMAN.PAS                   -> ASTROMAN.EXE (Astromancie)
@@ -1317,6 +1334,12 @@ ramene a l'ecran. Parametres... (menu systeme de la fenetre ou bouton
 2) : nombre de lignes gardees et fichier d'historique facultatif (les
 lignes y sont ajoutees, puis l'ecran a la fermeture) ; retenus dans
 OS2.INI (application PMVIOP, cles LIGNES et FICHIER).
+Corrige : une Fenetre OS/2 agrandie (bouton Agrandir, double-clic sur
+le titre ou Alt+Espace -> Agrandir) montrait une bande blanche en haut
+et le texte pousse vers le bas : les lignes etaient placees a partir du
+bas de la zone client. Le texte part maintenant du haut de la fenetre,
+comme dans OS/2 ; les bandes libres (sous le texte et a droite) sont
+peintes en noir ; Marquer et le menu du clavier (Maj+F10) suivent.
   WinCreateConsole(hwndOwner, pszTitre, fl, phcon) : fl 1 visible,
   2 session (numero dans les bits 8 a 15), 4 clavier ouvert ; handle
   56430001h + rang (16 consoles). WinSyncWithPS : tampon d'une console
@@ -2130,6 +2153,18 @@ traditionnels, composant Jeux de l'installation) :
   cliquer la carte puis sa destination, double clic vers la fondation ;
   tirage de 1 ou 3 cartes ; F2 nouvelle partie, Ctrl+Z annuler,
   Terminer automatiquement ; score.
+  Nouveau (demande 159) : sons par MDM.DLL (carte prise, posee, pioche,
+  carte retournee, fondation, coup refuse, petit air a la victoire avec
+  les cartes qui rebondissent ; Options -> Sons) ; curseur jaune au
+  clavier (fleches, Entree prendre ou poser, Echap lacher, Espace
+  piocher, F vers la fondation) et a la manette (menu Manette : croix ou
+  stick, A prendre ou poser, B lacher, X piocher, Y fondation, LB annuler,
+  RB terminer, Menu nouvelle partie) ; Partie -> Demonstration (F3,
+  parametre /DEMO) : l'ordinateur joue seul un coup toutes les 0,7 s, un
+  clic ou une touche l'arrete ; Options -> Apparence des cartes... : huit
+  dos dessines par le programme, faces classiques ou a grands indices,
+  tapis vert, bleu, rouge ou gris, avec apercu. Reglages dans
+  KLONDIKE.INI. /TEST : 51 essais sur COM1. Regles et score inchanges.
   Echecs (ECHECS.EXE) : regles completes (roque, prise en passant,
   promotion, mat, pat, 50 coups) ; l'ordinateur (alpha-beta, niveaux
   facile, moyen, difficile) joue les noirs, les blancs ou personne ;
@@ -2142,9 +2177,45 @@ traditionnels, composant Jeux de l'installation) :
   d'ordinateur en ligne ; "Nouvelle partie" demande d'abandonner
   (partie perdue). Mat, pat et abandon sont envoyes au serveur ; si
   l'adversaire quitte, on gagne par forfait.
+  Nouveau (demande 158) : Options -> Vue 3D (cochee, retenue dans
+  C:\ECHECS.INI avec le niveau, la couleur, Deux joueurs, les sons et
+  la manette) montre l'echiquier en perspective, vu de derriere les
+  blancs (ou les noirs quand on joue les noirs) : pieces en volume,
+  ombrees, avec leur ombre portee, dessinees dans une image en memoire
+  (GpiDrawBits, 16 couleurs, 640 x 480) ; un clic choisit la piece ou
+  la case (projection inverse). La vue 2D reste celle par defaut.
+  Options -> Sons (MDM.DLL) : piece posee, prise, echec, petit air de
+  fin de partie, son doux pour un coup refuse. Menu Manette
+  (GAMEPAD.DLL) et clavier : curseur de case rouge deplace par la
+  croix, le stick ou les fleches ; A, Entree ou Espace choisit la piece
+  puis la case ; B ou Echap annule la selection ; X annule le coup ;
+  Y vue 2D/3D ; Menu nouvelle partie (A pour confirmer) ; Affichage
+  demonstration. Partie -> Demonstration : l'ordinateur joue contre
+  lui-meme, un coup environ chaque seconde (minuterie), avec les sons ;
+  nouvelle partie apres un mat, une nulle ou 100 coups ; un clic, une
+  touche, un bouton ou le menu l'arrete. ECHECS /TEST : 48 essais sur
+  COM1.
   Mahjongg Solitaire (MAHJONGG.EXE) : 144 tuiles, disposition de la
   tortue (5 etages) ; retirer les paires de tuiles libres ; donnes
   toujours faisables ; I indice, Ctrl+Z annuler, recommencer.
+  Nouveau (demande 157) : curseur rouge d'une tuile libre a l'autre
+  (fleches, Entree ou Espace pour choisir, Echap pour annuler) ;
+  manette de jeu (GAMEPAD.DLL) : croix ou stick le curseur, A choisir,
+  B annuler le choix, X indice, Y annuler, LB/RB tuile libre
+  precedente/suivante, Menu (Start) nouvelle partie, Affichage
+  recommencer (confirmation par A dans la barre d'etat), vibrations ;
+  sons (claquement, carillon de paire, erreur douce, tuile bloquee,
+  melange, airs de victoire et de fin sans coup) ; musique de fond
+  originale de style chinois (gamme pentatonique de re, guzheng, flute
+  de bambou, bourdon, bol chantant, 51 s en boucle), melangee aux sons
+  dans un flux de MDM.DLL, arretee quand la fenetre est reduite ou
+  inactive. Menu Options : Sons, Musique de fond, manette, vibrations,
+  Etat de la manette ; reglages gardes dans OS2.INI. /NOSOUND,
+  /NOMUSIC, /TEST (33 essais sur COM1).
+  Corrige (demande 167) : avec la musique, un bruitage arrive environ
+  0,13 s apres la touche (0,5 s avant) : MDM.DLL corrigee, 91 ms
+  d'avance ecrites, horloge recalee sur la position jouee, son nourri
+  pendant les grands dessins et la donne.
   Sudoku (SUDOKU.EXE) : grille de 9 x 9 a solution unique, construite au
   hasard (Facile, Moyen, Difficile) ; cliquer une case puis un chiffre du
   pave ou taper 1 a 9 ; bouton 2, Suppr ou Espace : effacer ; chiffres
@@ -2155,12 +2226,29 @@ traditionnels, composant Jeux de l'installation) :
   ou a deux joueurs ; cliquer une case ou fleches et Entree ; H indices,
   Ctrl+Z annuler, F2 nouvelle partie ; passe automatique. Porte du
   prototype OTHELLO.PAS de 7iles. /AUTO : l'ordinateur joue seul.
+  Nouveau (demande 160) : sons (pion pose, retournements en cascade,
+  coup refuse, passe, air de fin de partie ; Partie -> Sons) ; manette
+  de jeu (menu Manette : croix ou stick deplacent le curseur de case,
+  A joue, B annule, X ou Y indices, Start nouvelle partie) ; mode
+  Demonstration (Partie -> Demonstration ou D : l'ordinateur joue contre
+  lui-meme, un coup toutes les 0,8 s ; un clic, une touche ou le menu
+  l'arrete). Reglages dans OTHELLO.INI. /NOSOUND ; /TEST : essais sur
+  COM1.
   TileMan (TILEMAN.EXE) : conquete de terrain ; sortir de son
   territoire (bleu) en laissant une trace (cyan) et y revenir : les
   zones fermees sans ennemi sont conquises ; eviter les ennemis rouges ;
   75 % du terrain pour passer au niveau suivant ; trois vies ; fleches,
   Espace (s'arreter), P pause, vitesse ; F2 nouvelle partie. Porte du
   prototype TILEMAN.PAS de 7iles. /AUTO : pilote automatique.
+  Nouveau (demande 161) : sons (MDM.DLL ; tic discret pendant le
+  trace, zone conquise plus riche si elle est grande, vie perdue,
+  niveau reussi, fin de partie ; Options -> Sons) ; manette de jeu
+  (croix ou stick : direction, Menu : pause, A : s'arreter, reprendre
+  ou rejouer apres la fin, Affichage : nouvelle partie ; menu Manette) ;
+  Partie -> Demonstration : l'ordinateur trace de petits rectangles et
+  rentre si un ennemi approche, recommence apres la fin ; un clic, une
+  touche ou le menu l'arrete. Reglages dans TILEMAN.INI. /NOSOUND ;
+  /TEST : essais sur COM1.
   Hex 2048 (HEX2048.EXE) : le 2048 sur une grille hexagonale de 19
   cases ; Q W E A S D (ou 7 8 9 1 2 3, ou clic sur le plateau ou la rose
   des directions) font glisser les tuiles dans une des six directions ;
@@ -2459,6 +2547,8 @@ traditionnels, composant Jeux de l'installation) :
   (environ 55 s) en boucle, melangees aux bruitages dans un flux de
   MDM.DLL (MDMSTREAM). Options -> Musique (case a cocher, independante
   de Son) ; /NOMUSIC : sans musique ; /NOSOUND coupe les deux.
+  Corrige (demande 167) : une bulle s'entend 0,26 s apres la touche
+  (0,52 s avant) ; horloge du son recalee sur la position jouee.
   Maitre des mots (MAITMOTS.EXE) : grille de mots croises a completer
   lettre par lettre, dans le genre de Master Word. La grille couvre tout
   le plateau de 15 x 15 cases (une trentaine de mots) et elle est
@@ -2785,6 +2875,20 @@ ajouter a C:\CONFIG.SYS les lignes
   SET BLASTER=A220 I5 D1 H5 T6
 MDMINPUT (112) choisit l'entree de l'enregistrement (micro ou entree
 ligne) : voir Compteur de decibels.
+Corrige (demande 167) : retard des flux MDMSTREAM. MDM.DLL remplissait
+de silence tout l'anneau de la carte (0,37 s) quand le programme
+n'avait pas encore ecrit la suite : les bruitages d'un jeu avec musique
+arrivaient environ 0,5 s apres la touche. MDM copie maintenant dans la
+carte tout le son deja annonce par MDMFEED, mais n'ajoute du silence
+que pour garder 40 ms d'avance (60 ms avec la Sound Blaster ; reglage :
+SET AUDIOLEAD=ms dans CONFIG.SYS, de 10 a 300) ; le son joue est efface
+derriere la carte, la position rendue compte exactement le silence
+ajoute, et une position de la carte qui recule est ecartee (ICHAUDIO
+relit PICB si CIV change : cause probable des trous de 0,37 s dans la
+musique). Mesure dans QEMU, Mahjongg avec la musique, touche ->
+bruitage : AC97 488 -> 127 ms, Sound Blaster 16 580 -> 140 ms, ES1370
+568 -> 124 ms ; Les bulles du marsien 522 -> 261 ms ; plus de trous
+de 0,37 s ; le Lecteur MP3 ne saccade plus.
 
 Lecteur MP3 (MP3PLAY.EXE, dossier Multimedia ; source : MP3PLAY.PAS,
 tout en un seul fichier, decodeur de PLAYMP3.PAS du depot
@@ -3589,6 +3693,18 @@ a l'envers (journal "15.2.0.10" au lieu de "10.0.2.15", choix du site
 quand getsockname echoue, adresse IP du certificat fait par Nouveau
 certificat). Les octets sont maintenant remis dans l'ordre.
 
+Nouveau (demande 163) : le Serveur Web est compile avec l'optimiseur
+d'OS2PC ({$OPTIMIZATION REGVAR,PEEPHOLE}, ignore par Free Pascal) et 38
+routines appelees sans arret (SHA-256, AES-GCM, X25519, P-256, tampons,
+champs TLS, Btrieve et PostgreSQL, pile de la machine des pages) recoivent
+leurs parametres en registres (Register). WEBSRV.EXE : 1245696 -> 1070080
+octets. Dans QEMU (mode deterministe, temps du journal W3C) : connexion
+HTTPS 2170 -> 1650 ms (-24 %), 64 Ko en HTTPS 1080 -> 750 ms (-31 %), page
+PSP de calcul 820 -> 700 ms (-15 %), page PHP 980 -> 860 ms (-12 %) ; les
+fichiers servis en clair ne changent pas (temps passe dans TCPIP32 et le
+pilote reseau). Reponses, fichiers Btrieve, /DBTEST et /AUDIT identiques
+octet pour octet a ceux de l'ancien programme.
+
 Serveur Bureau a distance (RDPSRV.EXE, dossier Outils reseau)
 -------------------------------------------------------------
 Serveur RDP (port 3389) : le bureau d'OS/2-0 dans la Connexion Bureau a
@@ -3696,6 +3812,11 @@ Nouveau : troisieme interpreteur, Zero PowerSheller plein ecran
 ZPSHELL.EXE -NoLogo -Command commande, ou -File C:\SSHSRV\SSHEXEC.PS1 si
 la commande contient un guillemet). SSHSRV.CFG : Interpreter=ZPSHELL.
 OS/2 Plein ecran (CMD.EXE) reste le choix par defaut.
+Corrige (demande 166) : l'invite [C:\] de CMD.EXE, et la sortie des
+commandes, n'arrivaient pas au client SSH (texte ecrit cellule par
+cellule dans la fenetre de Crt). Dans un terminal (SSH, COM1), CMD.EXE
+se sert maintenant de tout l'ecran ; en plein ecran, la ligne du haut
+reste fixe comme avant.
 
 Serveur FTP (FTPSRV.EXE, dossier Outils reseau)
 -----------------------------------------------
@@ -4234,7 +4355,7 @@ CLEORIUM ; images (BMP, GIF, PNG, JPG, PCX, TIF, TGA, ICO, LBM...) ->
 PAINT (sinon PSP) ; PSD -> PSP ; MET PIF SPL -> PICVIEW ; CDR WPG ->
 CORELDRW ; CDT MOL SDF SMI -> CHEMDRAW ; CUE -> PS1 ; ADF HNK -> AMIGA ;
 ST MSA PRG APP TOS TTP -> ATARIST ; D64 T64 -> C64 ; ZIP ARJ LZH LHA ARC ZOO GZ TGZ TAR BZ2 TBZ Z XZ
-CORELDRW ; CDT MOL SDF SMI -> CHEMDRAW ; CUE -> PS1 ; ADF HNK -> AMIGA ; DSK DO PO -> APPLE2 ;
+CORELDRW ; CDT MOL SDF SMI -> CHEMDRAW ; CUE -> PS1 ; ADF HNK -> AMIGA ; DSK DO PO NIB WOZ 2MG HDV -> APPLE2 ;
 ST MSA PRG APP TOS TTP -> ATARIST ; ZIP ARJ LZH LHA ARC ZOO GZ TGZ TAR BZ2 TBZ Z XZ
 LZM PAK CPI CPIO -> ARCHIVE ; ISO GRV -> GRAVEUR ; TORRENT TOR ->
 TORRENT ; BIN -> HEXEDIT ; VSP -> OPENVSP ; PRO -> SOUFFLE ; VCT ->
@@ -4243,6 +4364,23 @@ VCCTL ; CGM -> CEMGEMS ; CSM -> COMSOL (-inputfile ... -graphics
 GGUF -> AGENTIA ; texte (TXT INI LOG ME 1ST CFG DIZ MD XML JSON) ->
 NOTEPAD (sinon PASDEV). Sans NC.EXT, Commandes -> Editer le fichier
 des extensions l'ecrit avec ces associations (programmes presents).
+Nouveau (demande 156) : mode texte. Lance d'une session OS/2 plein
+ecran, d'un terminal SSH (Serveur SSH) ou de la console serie,
+North Commander s'affiche en caracteres, comme le Norton Commander
+d'origine : deux panneaux (bref, complet, Info, Arbre, Vue rapide),
+ligne de commande, barre des touches F1 a F10, barre de menus (F9 ou
+Alt+lettre), visualiseur, editeur, copie, deplacement, creation et
+suppression, NC.MNU, NC.EXT, recherche rapide, Ctrl+O ; souris en plein
+ecran. Lance du bureau ou d'une fenetre OS/2, c'est la fenetre du
+Presentation Manager, comme avant. Les commandes s'executent dans la
+session de North Commander (CMD.EXE /C). Ecran par VIOCALLS, clavier par
+KBDCALLS, souris par MOUCALLS ; dans un terminal, sequences ANSI (le
+noyau les transmet au client en UTF-8 ; KrnSesCtl 30 : la session a-t-elle
+un terminal ?). En SSH : pas de souris, et Alt+lettre ou Maj/Ctrl/Alt+Fn
+ne passent pas toujours : F9 ouvre les menus.
+Parametres : NC [/TEXT | /GUI | /GRAPHICS] [gauche] [droite] ; NC /?
+donne l'aide. /TEXT force le mode texte, /GUI ou /GRAPHICS la fenetre
+de PM ; sans eux, le mode suit la session qui lance North Commander.
   OS2PC APPS\NC.PAS                         -> NC.EXE
 
 Traducteur de langue (TRANSLAT.EXE, dossier Productivite)
@@ -4324,6 +4462,22 @@ ordinal, donc utilisable aussi sur un OS/2 d'origine. Un double-clic sur
 l'icone ouvre l'invite interactive (>>>) dans une fenetre OS/2 titree
 "Python 3" (bouclier VIO) ; le clavier va a cette fenetre.
   OS2PC -COS2LX APPS\PYTHON3.PAS            -> PYTHON3.EXE
+Nouveau (demande 167) : Python 3 est compile avec l'optimiseur d'OS2PC
+({$OPTIMIZATION REGVAR,PEEPHOLE}, ignore par Free Pascal), place avant
+Uses pour que la couche LXRT d'OS2PC en profite ; 22 petites routines
+recoivent leurs parametres en registres (Register). Dans la boucle
+d'evaluation, les codes les plus frequents (LOAD_FAST, LOAD_CONST,
+STORE_FAST, appels, sauts...) sont en tete du Case : OS2PC le compile en
+une suite de comparaisons (70 en moyenne avant, 11 maintenant). La
+couche LXRT met a zero et copie les blocs du tas par pointeur au lieu
+d'un appel par mot. Corrige dans OS2PC : une routine Register d'un
+programme avec AnsiString ou tableaux dynamiques recevait ses
+parametres a zero. PYTHON3.EXE : 9363460 -> 9225888 octets. Dans QEMU
+(mode deterministe), un banc de dix essais passe de 42,6 a 21,2 s
+(-50 %) : boucle arithmetique -53 %, fib recursif -55 %, comprehensions
+-54 %, chaines -71 %, dictionnaires -39 %, import de json/re -38 %,
+grands entiers -15 %. Sorties identiques a celles de l'ancien programme
+(banc, essais du langage et de la bibliotheque, BONJOUR.PY).
 
 Sumy - Resume de texte (SUMY.EXE) : SUMY.PAS du depot OCR-0 (clone de la
 commande sumy) devenu une application de PM : editeur de texte mis en
@@ -4653,6 +4807,10 @@ seulement (pas d'images), 32 Ko au plus ; accents convertis entre
 Unicode et la page de codes 850, guillemets et tirets typographiques
 remplaces, autres caracteres : ?. Essai sans VirtualBox : SET
 VBOXSIM=COM2 dans CONFIG.SYS (simulateur de l'hote sur le port COM2).
+Corrige (demande 152) : VBOXGST.DLL attendait l'hote jusqu'a 5 s (et
+cinq fois si le service ne repondait pas au demarrage) dans la boucle
+d'entree de PM : souris tres lente, clavier sans reponse. Il n'attend
+plus que 200 ms ; l'appel se termine ensuite en arriere-plan.
 
 Mode integre de VirtualBox (VBOXGST.DLL, PMWIN.DLL)
 ---------------------------------------------------
@@ -5577,6 +5735,24 @@ de colonnes) peut etre ainsi modifie ; sinon une boite le dit. Si le
 serveur ne supprime rien (ligne modifiee entre-temps) ou refuse, la
 grille ne change pas.
 
+SQLCMD (SQLCMD.EXE) : optimiseur d'OS2PC (nouveau, demande 167)
+---------------------------------------------------------------
+SQLCMD.EXE (source SQLCMD.PAS, copie de DEV-COOLS) lit et ecrit les
+fichiers .MDF de SQL Server sans serveur : SQLCMD -S base.mdf -q
+"requete" ou -i script.sql [-o sortie.txt], SQLCMD --createmdf=base.mdf,
+SQLCMD --selftest. SQL Developer le lance pour chaque instruction.
+Il est maintenant compile avec l'optimiseur d'OS2PC ({$OPTIMIZATION
+REGVAR,PEEPHOLE}, ignore par Free Pascal) et quinze petites routines
+(types SQL, valeurs NULL, ecriture des pages, jetons du parseur, tris)
+recoivent leurs parametres en registres (Register). SQLCMD.EXE : 749568
+-> 672768 octets. Dans QEMU (mode deterministe, disque virtuel E:) :
+8 SELECT 1840 -> 1780 ms (-3 %), 20 lancements de SQLCMD -q 3230 ->
+3160 ms (-2 %) ; 1000 INSERT (40 s) et une boucle WHILE ne changent pas :
+chaque INSERT, SET ou PRINT cree et remet a zero un jeu de resultats de
+plus de 9 Mo, et ce temps-la (noyau, FillChar) n'est pas du ressort de
+l'optimiseur. Sorties, bases .MDF et SQLCMD --selftest (227 sur 227)
+identiques octet pour octet avec l'ancien programme.
+
 PascalFlow (PF.EXE, dossier Developer Kit)
 -----------------------------------------
 Flux d'automatisation dans l'esprit de Power Automate, avec l'apparence
@@ -5700,6 +5876,16 @@ affiche les options.
     de GW-BASIC), noyau (millisecondes de l'heure ; un programme DOS lance
     dans une fenetre OS/2 commence a la ligne du curseur de CMD.EXE),
     MASM.PAS (LOCAL en minuscules, taille d'une variable DW sans PTR).
+  - corrige (version 1.1) : les .OBJ suivent la norme OMF. MASM 1.0
+    ecrivait le mot LOCAT des FIXUPP octet faible d'abord, annoncait le
+    cadre F0 sans indice de segment, laissait le nom de DGROUP vide dans
+    LNAMES, visait un segment (SEGDEF) et non le groupe DGROUP pour
+    MOV AX,@DATA, ajoutait un octet a MODEND et des corrections
+    parasites de sa passe 1 : DISOBJ (et tout editeur de liens conforme)
+    les lisait de travers. Les objets se lisent maintenant comme ceux de
+    TASM ou de NASM (-f obj) ; LINK donne les memes programmes qu'avant
+    (exemples de C:\MASM) et lit encore les anciens objets 1.0 ; un objet
+    de NASM se lie avec un module de MASM.
 
 Editeur de liens LINK (LINK.EXE, commande de CMD.EXE)
 -----------------------------------------------------
@@ -5716,6 +5902,9 @@ LINK /? affiche les options.
   - /MAP, /STACK, /TRACE, fichiers de reponse @fichier.LNK, variable LIB ;
   - exemple : MASM COMHELLO, LINK /TINY COMHELLO;, COMHELLO (C:\MASM) ;
   - pas de DLL, d'overlays ni d'EXEPACK.
+  - objets de MASM 1.1 : conformes a l'OMF, lus par le chemin ordinaire
+    de LINK (LOCAT, THREAD, cadre, cible), comme ceux de TASM, NASM ou
+    Turbo Pascal ; les objets de MASM 1.0 restent lus a part.
 
 Compilateur Pascal/4 (PASCAL4.EXE, commande de CMD.EXE)
 -------------------------------------------------------
@@ -6003,6 +6192,10 @@ du bureau, objet Pascal Developer (PASDEV fichier.pas le lance aussi).
     directement ; Console : dans une fenetre OS/2, pause a la fin ; un
     programme compile pour PM sans fenetre, un simple WriteLn, est aussi
     lance dans une fenetre OS/2) ; Parametres : arguments du programme ;
+    Ctrl+F9 tenu un peu longtemps (correction) : l'EDI attend que F9
+    soit relachee avant d'ouvrir la console ; la repetition de la touche
+    (repetee par l'hote sous VirtualBox) repondait sinon au PAUSE final
+    et la fenetre se refermait aussitot ;
   - Information : taille du code, des donnees, de la pile et du .EXE,
     importations, lignes compilees, duree, avertissements et erreurs ;
   - barre d'etat : ligne et colonne, Insertion ou Refrappe (Ins),
@@ -6632,12 +6825,30 @@ presse-papiers. APPLE2 /TEST : essais sur COM1. Exemples dans
 C:\APPLE2 : BONJOUR, GAMME, BARRES (.BIN, sources Pascal .PAS),
 BIENVENU, TABLES, SPIRALE, COULEURS, DEVINE (.BAS).
 
-Limites : DOS 3.3 et ProDOS n'ont pas ete essayes (pas d'image libre de
-droits) et leurs commandes qui rappellent le BASIC ne marchent pas
-toutes (sous-programmes internes d'Applesoft absents) ; ni
-desassembleur (L) ni mini-assembleur dans le moniteur ; DRAW, XDRAW,
-SHLOAD, STORE, RECALL sans effet ; protections contre la copie non
-reproduites.
+Limites : ni desassembleur (L) ni mini-assembleur dans le moniteur ;
+DRAW, XDRAW, SHLOAD, STORE, RECALL sans effet ; protections contre la
+copie non reproduites. (DOS 3.3 et ProDOS : voir ci-dessous.)
+
+Nouveau (demande 153) : DOS 3.3 et ProDOS. La ROM maison (14 Ko
+maintenant, de $C800 a $FFFF : banque maison de 2 Ko en $C800) a les
+points d'entree d'Applesoft qu'appellent DOS 3.3 et BASIC.SYSTEM de
+ProDOS, a leur adresse d'origine (RESTART $D43C, FIX.LINKS $D4F2,
+FNDLIN $D61A, SETPTRS $D665, NEWSTT $D7D2, trace $D810, $D820, erreur
+$D865, LINPRT $ED24, INSDS2 $F88E, OLDBRK $FA59...). Essaye avec la
+disquette System Master de DOS 3.3 et ProDOS 2.4.3 (gardees hors du
+CD : elles ne sont pas redistribuables) : CATALOG, SAVE, LOAD, RUN,
+BSAVE, BLOAD, BRUN, INIT, erreurs par ONERR GOTO ; BASIC.SYSTEM, CAT,
+PREFIX, CREATE, SAVE, LOAD, RUN. Formats du Disk II : .DSK/.DO, .PO,
+.NIB (lecture et ecriture), .WOZ (lecture seule), .2MG. Disque dur
+ProDOS dans le connecteur 5 (Fichier -> Disque dur ProDOS) : images
+.HDV, .PO ou .2MG de blocs de 512 octets ; sans disquette, l'Apple II
+demarre dessus. ROM d'origine : OS2-Zero n'en livre aucune ; si vous
+avez celle de l'Apple II+ (12 Ko), copiez-la dans C:\APPLE2\APPLE2.ROM,
+elle est prise au demarrage (/ROM: reste prioritaire). APPLE2 /TEST
+verifie aussi ces points d'entree, .NIB, .WOZ et le disque dur
+(C:\APPLE2\ESSAI.HDV). Limite : un programme lance par BRUN qui ecrit a
+l'ecran pendant la lecture de la commande bloque (comme avec la ROM
+d'origine).
 
 Nouveau : AMIGA /? (aussi /H et -h) affiche la syntaxe et les
 parametres (/FS, /VGA, disque .ADF, programme .HNK, /ASM source
@@ -6751,6 +6962,12 @@ finie ; Echap arrete le collage. Copier (Ctrl+Inser) prend la selection
 (glisser a la souris, double clic = un mot, Edition -> Tout
 selectionner) ou tout l'ecran. Ctrl+C et Ctrl+E restent les signaux
 d'OS-9.
+
+Curseur de 32 colonnes (correction) : dans la fenetre d'OS-9 Level I
+en 32 colonnes, le curseur est un pave de couleur qui change chaque
+seconde (couleurs du VDG du CoCo : jaune, bleu, rouge, chamois, cyan,
+magenta, orange), comme sur le Color Computer, et non plus un carre
+noir. Le caractere sous le curseur reste visible en noir.
 
 OS-9 Level II (OS9.EXE /L2)
 ---------------------------
@@ -6908,6 +7125,35 @@ dessin GPI 7970 -> 4550 ms (-43 %), rafraichissement d'une fenetre
 5170 -> 3610 ms (-30 %). Un programme d'essai donne la meme sortie
 sans optimisation, en -O2 et avec Free Pascal. Reference : PASCAL.INF,
 sections $OPTIMIZATION et Register.
+Nouveau (demande 163) : le Serveur Web (WEBSRV.EXE) utilise aussi
+l'optimiseur : connexion HTTPS -24 %, chiffrement AES-GCM -31 %, pages
+PSP -15 % et PHP -12 %. Dans les tres grandes routines (boucle de la
+machine des pages), le generateur de code se sert deja d'EBX, ESI et
+EDI : aucune variable n'y va dans un registre (lucarne seulement).
+Corrige (demande 167) : avec la verification des bornes ({$R+}, le
+reglage par defaut sans {$R-}), Inc d'une variable de 8 ou 16 bits dans
+une routine optimisee ecrivait a une adresse quelconque (EBX) au lieu de
+la variable : la garde des bornes, placee entre la lecture et
+l'ecriture, etait prise pour la fin de l'instruction (RvNormalize).
+OS2PC la reconnait maintenant (RvRangeGuard). SQLCMD.EXE en avait 41 ;
+les autres modules optimises (avec {$R-}) ne changent pas.
+Nouveau (demande 167) : Python 3 (PYTHON3.EXE, cible -COS2LX) utilise
+aussi l'optimiseur : banc de dix essais -50 % (42,6 -> 21,2 s). La
+directive seule donne -19 % ; Register n'y change rien de mesurable :
+dans un programme avec AnsiString et tableaux dynamiques, EBX, ESI et
+EDI servent deja a effacer les variables locales et a copier les
+enregistrements (2 routines sur plus de 2000 gardent une variable dans
+un registre). Le reste vient de l'ordre du Case de la boucle
+d'evaluation (OS2PC compile un Case en une suite de comparaisons) et de
+la couche LXRT : LxrZero et LxrMove ecrivent par pointeur au lieu d'un
+appel de LxrSL par mot.
+Corrige (demande 167) : dans un programme avec AnsiString ou tableaux
+dynamiques, le prologue d'une routine Register effacait ses variables
+locales et, avec elles, les parametres deja recopies depuis EAX, EDX et
+ECX (la routine les voyait a zero), dans toutes les cibles 32 bits.
+L'effacement s'arrete maintenant au-dessus des parametres. Les autres
+modules compiles (PMWIN, PMSHELL, WEBSRV, SQLCMD, CMD...) ne changent
+pas d'un octet.
 
 Mariage (MARIAGE.EXE ; source APPS\MARIAGE.PAS)
 -----------------------------------------------
@@ -7151,6 +7397,34 @@ processeur (386, 68K, 85, Z80, 65, Z8K, 69, 430, 89, PC, ARM).
 
 OS9ASM ecrit maintenant son module sur C: (C:\ASMDEV\69HELLO.OBJ, 73
 octets) : le defaut venait d'OS2PC (voir plus haut).
+
+Desassembleurs de DEV-COOLS (commandes de CMD.EXE, demande 164)
+----------------------------------------------------------------
+
+Quatorze desassembleurs portes du depot DEV-COOLS, chacun un seul
+fichier Pascal a la racine du depot ; /? donne l'aide de chacun, HELP
+et VIEW CMDREF les decrivent. Si la sortie ne peut pas etre ecrite
+(CD-ROM), elle va dans le repertoire courant, puis D:\, puis C:\.
+
+  DIS6502   MOS 6502 ; -S : source pour ASM6502
+  DIS6809   Motorola 6809, modules OS-9 ; -S : source pour OS9ASM
+  DIS8080   Intel 8080/8085 ; -S : source pour ASM8080
+  DISCRAY1  Cray-1 (parcelles de 16 bits, octal)
+  DISDCU    unites Delphi .DCU -> .PAS (blocs asm)
+  DISEXE    .EXE MZ et PE 32 bits -> .ASM (MASM)
+  DISNT     images PE/COFF de Windows NT (EXE, DLL, .SYS)
+  DISOBJ    objets .OBJ OMF (16/32 bits) et COFF
+  DISOVL    overlays DOS .OVL (MZ) -> .ASM
+  DISPAK    cartouches CoCo 3 .PAK (6809/6309)
+  DISPCODE  p-code UCSD ; sortie relue par ASMPCODE
+  DISPRG    programmes Atari ST (.PRG, .TOS, .TTP) -> .S
+  DISSYS    noyaux et pilotes DOS 16 bits (IO.SYS...)
+  DISZ80    Zilog Z80 complet ; -S : source pour ASMZ80
+
+Desassembler puis reassembler (-S) redonne le fichier d'origine, octet
+pour octet, pour DIS6502, DIS6809, DIS8080, DISZ80 et DISPCODE. Corrige
+au passage : ASMZ80 refusait BIT, RES et SET n,r ("Trop d'operandes") ;
+ASM8080 codait RIM et SIM 30H et 38H au lieu de 20H et 30H.
 
 Assembler Developer (ASMDEV.EXE, dossier Developer Kit)
 -------------------------------------------------------
@@ -7921,6 +8195,22 @@ Str, Val, Delete, Insert, ChDir, MkDir, RmDir, GetDir... OS2PC s'arrete
 maintenant sur l'erreur '"(" attendu apres Inc', comme Free Pascal et
 Turbo Pascal.
 
+OS2PC : affectation tronquee a la longueur d'un String[n] (corrige)
+-------------------------------------------------------------------
+Dans les programmes 32 bits (-COS2, -COS2KRNL, DLL, -COS2LX), une chaine
+affectee a un String[n] gardait tous ses caracteres : avec S : String[5],
+S := 'ABCDEFGH' donnait 'ABCDEFGH' (Length 8) au lieu de 'ABCDE' (5) comme
+Turbo Pascal et Free Pascal. OS2PC perdait la longueur n (le type devenait
+String) ; il la garde maintenant et tronque a n caracteres l'affectation
+(variable, champ, element de tableau, With, pointeur, resultat de fonction
+de type TNom = String[n], parametre par valeur), Str, Insert, ReadLn et les
+constantes typees ; Read(F, S) s'arrete apres n caracteres. String,
+ShortString, AnsiString et la place des chaines (256 octets) ne changent
+pas ; la cible DOS 16 bits (-CD) tronquait deja. Les programmes qui
+affectaient sans le savoir un texte trop long a un String[n] (24 sources :
+SSHSRV, WEBSRV, PMREXX, ZPSHELL, CLEORIUM, COBOLC, MODULA2C...) ont leur
+String[n] agrandi et gardent le meme comportement.
+
 Pascal Developer : Ctrl+F9 qui ne faisait que compiler (corrige)
 ----------------------------------------------------------------
 Une demande recue pendant la compilation lancee par Ctrl+F9 (un autre
@@ -7992,3 +8282,59 @@ de plages, largeurs des colonnes et formats. Transfert Charge relit les
 formules de ces fichiers ; une formule venue d'une autre feuille ou
 d'une fonction de la version 3 sans equivalent garde sa valeur (un
 message le dit). Exemple : 123 /CONV VENTES.WK1 D:\VENTES.WK3.
+
+Irlandais et maltais (nouveau)
+------------------------------
+L'installation, le bureau et le LaunchPad parlent maintenant 49 langues :
+s'y ajoutent l'irlandais (GA, Gaeilge, aussi GLE ; page 850, pays 353
+Eire) et le maltais (MT, Malti, aussi MLT ; page 853, pays 356 Malta).
+INSTALL /LANG:GA ou /LANG:MT, SET LANGUAGE=GA ou MT, ou la liste de
+l'icone Langue (installation) et l'onglet Langue du bureau. CONFIG.SYS
+recoit COUNTRY=353 ou 356, CODEPAGE=850,437 (irlandais) ou
+CODEPAGE=850,853 (maltais) et DEVINFO=KBD,UK (clavier UK English 166).
+La page 853 (Latin-3 d'IBM, ISO 8859-3) est nouvelle : PMWIN et PMGPI
+dessinent les lettres du maltais (c, g et z pointes, h barre), DOSCALLS
+l'accepte (CHCP 853) et en connait les majuscules ; TOOLS/CP853.PY en
+donne le codec aux outils hotes. Traductions : TOOLS/TRAD/GA.TXT et
+TOOLS/TRAD/MT.TXT (MKLANGS.PY). Corrige : le noyau refusait la ligne
+CODEPAGE= avec une page des nouvelles langues (853, 857, 869, 57002...)
+et la sautait (SYS1721) ; il accepte maintenant toutes les pages que
+DOSCALLS connait. Limites : les sessions texte (fenetres OS/2 et plein
+ecran) n'ont pas la page 853 (police du VGA) ; KEYB n'a pas de clavier
+maltais ni irlandais (clavier UK) ; les noms propres des jeux et des
+programmes ne sont pas traduits.
+
+Date et heure, Configuration des unites (nouveau, demande 165)
+--------------------------------------------------------------
+Le dossier Systeme OS2-Zero > Configuration du systeme contient deux
+nouveaux objets, avec leurs icones dessinees :
+Date et heure ouvre le carnet "Date et heure - Parametres" du bureau
+(comme Souris, Clavier et Pays). Page Date/Heure : heures, minutes,
+secondes, jour, mois et annee, chacun avec ses fleches (ou Haut et Bas),
+et la date en toutes lettres ; les cases suivent l'horloge tant que rien
+n'a change. Appliquer donne la date et l'heure au systeme
+(DosSetDateTime) et a l'horloge CMOS : elles restent apres un
+redemarrage ; Annuler remet l'heure d'avant l'ouverture du carnet (plus
+le temps ecoule) ; Par defaut revient a l'heure du systeme. Annees 1980
+a 2079. Page Affichage : reglages de l'Horloge du dossier Productivite
+(C:\HORLOGE.INI : cadran ou affichage numerique, trotteuse, date,
+chiffres, secondes, 12 ou 24 heures), bouton Ouvrir l'Horloge. Le noyau
+ecrit aussi le jour de la semaine dans l'horloge CMOS (registre 06h).
+Configuration des unites (DDINSTAL.EXE, source DDINSTAL.PAS) installe
+des pilotes decrits par un profil .DDP, comme Device Driver Install
+d'OS/2 Warp : repertoire source (A:\ par defaut) et de destination
+(C:\), boutons Parcourir..., Installer, Annuler et Aide. Installer lit
+les profils (balises :TITLE., :KEY., :FILES., :CONFIG.SYS., macro
+$PATH$ ; les autres balises sont sans effet) et montre la liste des
+pilotes a cocher ; les fichiers sont copies, CONFIG.SYS est garde sous
+CONFIG.001, CONFIG.002... puis mis a jour (SET, IFS=, DEVICE=, RUN=...
+remplacees ou ajoutees, jamais en double). Redemarrer ensuite.
+Exemples : C:\DDINSTAL (SBLASTER.DDP : Sound Blaster 16, SBAUDIO.DLL,
+SET AUDIODRIVER=SBAUDIO et SET BLASTER=... ; PCNET.DDP : AMD PCnet,
+PCNET.DLL, SET NETDRIVER=PCNET).
+  DDINSTAL [/SOURCE:rep] [/DEST:rep] [/TEST]
+  /TEST : essais sans fenetre, resultats sur COM1.
+Limites : DEVICE= et BASEDEV= s'installent mais restent sans effet dans
+OS2-Zero ; :EXECUTE., :MODE. et les disquettes successives ne sont pas
+geres ; sur le CD en direct, les fichiers ecrits ne vivent qu'en memoire.
+  OS2PC DDINSTAL.PAS                        -> DDINSTAL.EXE

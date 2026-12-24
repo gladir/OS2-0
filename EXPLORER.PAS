@@ -2139,8 +2139,10 @@ Begin
       premier programme }
     Else If ((X = 'D64') Or (X = 'T64')) And (AppPath('C64.EXE') <> '') Then A := AppPath('C64.EXE')
     { image de disquette de l'Apple II (.DSK, .DO : ordre de DOS 3.3 ;
-      .PO : ordre de ProDOS) : l'emulateur Apple II demarre dessus }
-    Else If (X = 'DSK') Or (X = 'DO') Or (X = 'PO') Then A := AppPath('APPLE2.EXE')
+      .PO : ordre de ProDOS ; .NIB, .WOZ, .2MG ; .HDV : disque dur
+      ProDOS) : l'emulateur Apple II demarre dessus }
+    Else If (X = 'DSK') Or (X = 'DO') Or (X = 'PO') Or (X = 'NIB') Or (X = 'WOZ') Or (X = '2MG') Or
+            (X = 'HDV') Then A := AppPath('APPLE2.EXE')
     Else If IsArcExt(X) Then A := AppPath('ARCHIVE.EXE')
     Else If (X = 'MP3') Or (X = 'M3U') Or (X = 'PLS') Then
     Begin

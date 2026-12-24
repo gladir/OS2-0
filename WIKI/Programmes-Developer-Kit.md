@@ -31,6 +31,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Modula-2 Developer (APPS/M2DEV.PAS)](#modula-2-developer-appsm2devpas)
 - [Assembleurs de DEV-COOLS (11 processeurs)](#assembleurs-de-dev-cools-11-processeurs)
 - [Assembler Developer (APPS/ASMDEV.PAS)](#assembler-developer-appsasmdevpas)
+- [Désassembleurs de DEV-COOLS (14 commandes)](#désassembleurs-de-dev-cools-14-commandes)
 - [OBERONC, compilateur Oberon (OBERONC.PAS)](#oberonc-compilateur-oberon-oberoncpas)
 - [Oberon Developer (APPS/OBERDEV.PAS)](#oberon-developer-appsoberdevpas)
 - [F77C, compilateur Fortran 77 (F77C.PAS)](#f77c-compilateur-fortran-77-f77cpas)
@@ -149,6 +150,16 @@ Un message trop long pour la barre d'état (écran de 640 points) recouvre maint
 <b>Corrigé (Ctrl+F9 qui ne faisait que compiler).</b> Exécuter (Ctrl+F9) compile d'abord le programme s'il a changé, puis le lance à la fin de la compilation. Une deuxième demande arrivée <i>pendant</i> la compilation annulait cette exécution, sans aucun message : un autre Exécuter (Ctrl+F9 répété, menu Exécuter → Exécuter), un Make (F9), un Compiler (Alt+F9) ou une commande du débogueur (F7, F8, F4). La compilation se terminait alors sur « Compilation réussie : NOM.EXE (... octets) », sans lancer le programme. Pendant une compilation, Exécuter garde maintenant l'exécution demandée (« Compilation en cours : le programme sera exécuté ensuite »). Make, Compiler et le débogueur ne l'annulent plus ; ils rappellent seulement que la compilation est en cours. Après un Compiler ou un Make, la fenêtre Messages (F12) le dit : « Le programme n'est pas exécuté (Compiler, Alt+F9, ou Make, F9) : Ctrl+F9 compile et exécute ».
 
 <b>Dans VirtualBox</b>, le <b>Ctrl droit</b> est d'habitude la touche hôte de VirtualBox (« Right Ctrl » dans la barre d'état de la fenêtre de la machine) : VirtualBox le garde pour lui, et OS2-Zero ne reçoit que F9. F9 seul est <b>Make</b>, qui compile sans exécuter. Pour Exécuter, utiliser le <b>Ctrl gauche</b> + F9, ou le menu Exécuter → Exécuter.
+
+<b>Corrigé (demande 155 : Ctrl+F9 tenu un peu longtemps).</b> Même avec le Ctrl gauche, Ctrl+F9 semblait encore ne faire que compiler dans VirtualBox, alors que le menu Exécuter → Exécuter fonctionnait. La barre d'état disait pourtant « Exécution de NOM.EXE (OS/2 Console) » : le programme était bien lancé, mais sa fenêtre se refermait aussitôt. Une touche tenue un peu longtemps se répète (sous VirtualBox, c'est l'hôte qui répète la touche). La répétition de F9 arrivait dans la fenêtre de la console à peine ouverte ; l'interpréteur de commandes la prenait pour la touche attendue par « Appuyez sur une touche pour fermer cette fenêtre... », et la fenêtre disparaissait avant qu'on la voie. Pascal Developer attend maintenant que F9 (et Entrée, pour le menu) soient relâchées, au plus 3 secondes, avant d'ouvrir la console. Les répétitions restent dans l'EDI, qui les ignore pendant cette attente.
+
+Essayé dans OS2-Zero (QEMU) :
+<ul>
+<li>la deuxième frappe de Ctrl+F9 arrivée dans la console refermait bien la fenêtre (défaut reproduit) ;</li>
+<li>avec la correction, Ctrl+F9 tenu 2,5 s : l'EDI attend, puis la console s'ouvre au relâchement et reste ouverte ;</li>
+<li>Ctrl+F9 court, après une compilation : le programme est exécuté ;</li>
+<li>le menu Exécuter → Exécuter fonctionne comme avant.</li>
+</ul>
 
 Essai dans QEMU : Ctrl+F9 sur <code>C:\PASCAL\02VARIAB.PAS</code> (console) et sur <code>C:\PASCAL\47PMDESS.PAS</code> (Presentation Manager) compile puis lance le programme ; un deuxième Ctrl+F9 sur un programme à jour le relance sans compiler. Dans QEMU, la compilation de ces exemples dure à peine une seconde, et l'Exécuter du menu est arrivé chaque fois après sa fin : la demande reçue pendant une compilation n'a pas pu être essayée.
 
@@ -753,6 +764,23 @@ Le port a demandé quelques corrections :
 	<li><b>Noyau</b> : les millisecondes de GetLocalTime n'étaient pas alignées sur la seconde de l'horloge CMOS (MASM affichait parfois une durée de 86399,9 s) ; un programme DOS lancé à l'invite d'une fenêtre OS/2 commence maintenant à la ligne du curseur de CMD.EXE au lieu d'écrire sur les premières lignes, et l'invite revient sous ce qu'il a affiché.</li>
 </ul>
 
+<b>Corrigé (objets OMF conformes, MASM.PAS 1.1).</b> Les fichiers .OBJ de MASM suivent maintenant la norme OMF d'Intel et se lisent comme ceux de TASM, de NASM (<code>-f obj</code>) ou de Turbo Pascal. MASM.PAS 1.0 écrivait des enregistrements FIXUPP que <a href="#désassembleurs-de-dev-cools-14-commandes">DISOBJ</a> et tout éditeur de liens conforme lisaient de travers (ARITH, FIBO et MACRO.OBJ donnaient le code 2 dans DISOBJ, HELLO.OBJ était décodé faux) ; seul LINK s'en sortait, grâce à une lecture spéciale des objets « Assembled by MASM.PAS 1.0 ». Ce qui a changé :
+<ul>
+	<li><b>Mot LOCAT</b> d'une correction : il était écrit octet de poids faible d'abord (<code>ObjPutWord</code>) ; l'OMF veut d'abord l'octet fort (bit 7 = 1, bit M, type d'emplacement, deux bits hauts de l'offset), puis l'octet bas de l'offset. Les corrections de segment (base) ont maintenant M = 1.</li>
+	<li><b>FIXDAT</b> : la méthode de cadre F0 (segment) était annoncée sans l'indice du segment du cadre ; MASM écrit maintenant F5 (cadre donné par la cible), qui n'a pas de donnée de cadre. Le déplacement de la cible n'est plus répété dans le FIXUPP : il est dans les octets du LEDATA, auxquels l'éditeur de liens ajoute la valeur calculée (comme le MASM de Microsoft).</li>
+	<li><b>DGROUP</b> : son nom était vide dans LNAMES (un <code>With grp_table[..] Do name := name</code> copiait le champ sur lui-même) ; <code>MOV AX,@DATA</code> corrige maintenant le groupe DGROUP (cible GRPDEF) ; MASM 1.0 visait un segment (SEGDEF) qui portait par hasard le numéro voulu, _DATA, parce que le groupe sans nom était recréé à chaque passe.</li>
+	<li><b>MODEND</b> n'a plus d'octet 00h de trop ; les corrections notées pendant la passe 1 (à l'offset 0) ne sortent plus en tête du premier FIXUPP ; un emplacement corrigé n'est jamais à cheval sur deux LEDATA, et un FIXUPP trop long est coupé en plusieurs enregistrements (un programme de 400 références à des variables, BIGFIX, était refusé par MASM 1.0 : « Record OMF trop grand »).</li>
+</ul>
+Le commentaire de l'objet dit « Assembled by MASM.PAS 1.1 » : LINK lit ces objets par son chemin ordinaire et reconnaît encore les anciens objets 1.0. Le code et les données (LEDATA) des exemples sont les mêmes qu'avant, et <code>MASM /EXE</code> donne les mêmes exécutables.
+
+Essais (sous Linux avec Free Pascal, puis dans OS2-Zero sous QEMU) : les six exemples de <code>C:\MASM</code> s'assemblent et DISOBJ les lit tous sans erreur (code 0, il en donnait 2 pour ARITH, FIBO et MACRO), avec les bonnes cibles (<code>BASE GRP(DGROUP)</code>, <code>OFFSET SEG(_DATA)</code>) ; liés par LINK (MS-DOS, <code>/TINY</code> pour COMHELLO, NE), ils donnent des programmes identiques octet pour octet à ceux tirés des objets 1.0 (vérifié par <code>cmp</code> sous Linux et par COMP dans OS2-Zero), et HELLO, ARITH, CALLSUB, FIBO, MACRO, COMHELLO s'exécutent dans une fenêtre OS/2. Un objet produit par NASM 2.16 (<code>nasm -f obj</code> : cadre F1 DGROUP, appel proche d'un externe relatif à l'emplacement, pointeur 16:16) lié avec un module de MASM (procédure PUBLIC) et un objet aux corrections par THREAD donnent aussi des programmes qui fonctionnent.
+
+<img width="640" height="480" alt="OS2-Zero : DISOBJ HELLO.OBJ, objet de MASM 1.1 aux FIXUPP conformes à l'OMF" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MASM_DISOBJ.png" />
+
+<img width="640" height="480" alt="OS2-Zero : programmes liés par LINK à partir d'objets de MASM 1.1 et de NASM, exécutés dans une fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MASM_LINK_OMF.png" />
+
+Limites qui restent : MASM n'écrit pas de correction pour une donnée relogeable (<code>DW etiquette</code>, <code>DD etiquette</code>, <code>DW SEG x</code>) ni pour une référence à un symbole EXTRN (pas de cible EXTDEF : un programme de plusieurs modules appelle les procédures PUBLIC de MASM depuis un autre module, pas l'inverse) ; les offsets d'une référence à une variable sont relatifs à son segment (cadre F5), pas au groupe DGROUP, comme avant et comme avec <code>MASM /EXE</code> : c'est juste pour les variables de _DATA, premier segment de DGROUP.
+
 ## Compilateur Pascal/4 (PASCAL4.PAS)
 
 
@@ -1025,6 +1053,8 @@ Essais :
 <img width="640" height="480" alt="OS2-Zero : LINK /?" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LINK_AIDE.png" />
 
 Essais faits dans OS2-Zero (QEMU) : <code>MASM HELLO</code> puis <code>LINK HELLO;</code> (98 octets, le programme s'exécute dans la machine virtuelle DOS) ; programme MS-DOS de deux modules ; .COM (<code>LINK /TINY</code>) ; programme OS/2 1.x NE (364 octets), OS/2 2.x LX de deux objets (641 octets) et tiré d'une .LIB avec /TRACE, Windows PE (2 048 octets) : chacun affiche son message ; ARITH, CALLSUB, FIBO et MACRO liés par LINK donnent la même sortie qu'avec <code>MASM /EXE</code>. Les objets 32 bits et NE des essais ont été faits par un petit générateur OMF hors du dépôt (MASM.PAS assemble du 8086).
+
+<b>Nouveau (objets OMF conformes de MASM 1.1).</b> MASM écrit maintenant des objets conformes à la norme OMF (voir le paragraphe « Corrigé » de <a href="#macro-assembler-masmpas">Macro Assembler</a>) : LINK les lit par son chemin ordinaire, celui des objets de TASM, de NASM ou de Turbo Pascal (mot LOCAT octet fort d'abord, THREAD, FIXDAT, données de cadre et de cible, corrections additives). Son code n'a pas eu à changer : les programmes tirés des objets de MASM 1.1 sont identiques octet pour octet à ceux tirés des objets 1.0 (HELLO, ARITH, CALLSUB, FIBO, MACRO en MS-DOS et en NE, COMHELLO en .COM). La lecture spéciale des objets 1.0, reconnus par leur commentaire « Assembled by MASM.PAS 1.0 », est gardée pour les anciens objets. Essais dans OS2-Zero (QEMU) : objet de NASM 2.16 (<code>nasm -f obj</code>) lié à un module de MASM (<code>LINK NHELLO+ECRIRE;</code> : cadre DGROUP, appel d'un externe, pointeur 16:16 relogé) et objet dont les corrections passent par des THREAD : les programmes s'exécutent.
 
 ## Python 3 dans le Developer Kit (nouveau)
 
@@ -1349,6 +1379,50 @@ Essais dans OS2-Zero (QEMU) : <code>ASMDEV /TEST</code> réussit ses 66 essais ;
 <img width="640" height="480" alt="Assembler Developer : COMHELLO.COM, assemblé par MASM puis lié par LINK /TINY, exécuté" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ASMDEV_COM.png" />
 <img width="640" height="480" alt="Assembler Developer : menu Assembleur, douze processeurs, Intel 8086 / MS-DOS (MASM) coché" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ASMDEV_MENU86.png" />
 <img width="640" height="480" alt="Assembler Developer : Nouveau à partir d'un modèle, les douze modèles" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ASMDEV_MODELES.png" />
+
+## Désassembleurs de DEV-COOLS (14 commandes)
+
+Quatorze désassembleurs en ligne de commande, portés du dépôt <a href="https://github.com/gladir/DEV-COOLS">DEV-COOLS</a> (demande 164), complètent les <a href="#assembleurs-de-dev-cools-11-processeurs">assembleurs</a>. Chacun est un seul fichier Pascal à la racine du dépôt, compilé par OS2PC (et aussi par Free Pascal pour des essais sous Linux) ; ce sont des commandes de CMD.EXE, listées par HELP et décrites dans la Référence des commandes (<code>VIEW CMDREF DISEXE</code>). <code>/?</code> donne l'aide de chacun (messages en français). Le fichier d'entrée est ouvert en lecture seule ; si le fichier de sortie ne peut pas être créé (CD-ROM), il est écrit dans le répertoire courant, puis <code>D:\</code>, puis <code>C:\</code>.
+
+<table>
+	<tr><th>Commande</th><th>Syntaxe</th><th>Ce qu'elle fait</th></tr>
+	<tr><td><b>DIS6502</b></td><td><code>DIS6502 [-A=adr] [-D=adr,nb] [-S] [-O=nom] fichier</code></td><td>Désassembleur MOS 6502 : listing, ou source réassemblable par ASM6502 avec -S (ORG, étiquettes Lxxxx, DB). -A origine, -D zone de données, -O fichier de sortie ; nombres 512, $0200, 0x0200 ou 0200H. Les opcodes non documentés sont écrits en DB en mode -S.</td></tr>
+	<tr><td><b>DIS6809</b></td><td><code>DIS6809 [-A=adr] [-D=adr,nb] [-S] [-O=nom] fichier</code></td><td>Désassembleur Motorola 6809 : reconnaît les modules OS-9 (en-tête, nom, point d'entrée, CRC) ; source réassemblable par OS9ASM avec -S (OPT M, ORG, PCR, FCB pour les encodages que l'assembleur ne reproduit pas).</td></tr>
+	<tr><td><b>DIS8080</b></td><td><code>DIS8080 [-A=adr] [-D=adr,nb] [-S] [-O=nom] fichier</code></td><td>Désassembleur Intel 8080/8085 (RIM, SIM) : listing ou source réassemblable par ASM8080 (-S) ; un .COM prend l'origine 0100H ; -d ADDR COUNT est aussi admis.</td></tr>
+	<tr><td><b>DISCRAY1</b></td><td><code>DISCRAY1 fichier [-O=listing] [-A=adresse] [-LE] [-NC]</code></td><td>Désassembleur du supercalculateur Cray-1 (parcelles de 16 bits, adresses en octal) : -LE parcelles petit-boutistes, -NC sans les parcelles en octal ; codes vectoriels 160 à 177 décodés ; code de retour 4 si des instructions sont tronquées.</td></tr>
+	<tr><td><b>DISDCU</b></td><td><code>DISDCU fichier.dcu [fichier.pas]</code></td><td>Décompile une unité Delphi compilée (.DCU Win32, Delphi 2 à 11 environ) en source .PAS : uses, types simples, variables, constantes, classes et procédures, avec le code 80386 désassemblé dans un bloc asm et les appels nommés par les correctifs. Code de retour 0 (complet), 1 (erreur) ou 2 (partiel).</td></tr>
+	<tr><td><b>DISEXE</b></td><td><code>DISEXE [-16|-32] [-o fichier] [-map fichier] [-v] [-hex] fichier.exe</code></td><td>Désassembleur de programmes .EXE MZ (DOS 16 bits) et PE 32 bits : source .ASM (syntaxe MASM) avec étiquettes sub_/loc_, importations, données et chaînes, puis un rapport. Nouveau décodeur x86 (8086 à P6, x87, préfixes, ModR/M, SIB), vérifié contre objdump.</td></tr>
+	<tr><td><b>DISNT</b></td><td><code>DISNT [options] fichier</code></td><td>Analyseur et désassembleur d'images PE/COFF de Windows NT (programmes, DLL, pilotes .SYS ; les EXE et DLL d'OS2-Zero sont aussi des PE32) : en-têtes, sections, importations (DLL!fonction), exportations, relogements, chaînes, et code 32 bits avec appels nommés par l'IAT. /O: /IMPORTS /EXPORTS /RELOC /STRINGS /ENTRY /XREF /DEMANGLE /SYSCALL /ASM:NASM... (DISNT /?).</td></tr>
+	<tr><td><b>DISOBJ</b></td><td><code>DISOBJ [fichier-obj] [sortie] [/LANGUAGE:TEXT|TURBOPASCAL]</code></td><td>Analyse et désassemble un fichier objet .OBJ, OMF (MASM, TASM, Turbo Pascal, NASM, 16 et 32 bits) ou COFF i386 : chaque enregistrement (LNAMES, SEGDEF, PUBDEF, EXTDEF, LEDATA, FIXUPP...) ou les sections et symboles COFF, et le code annoté par les corrections. Sans fichier, il le demande ; sans sortie, le résultat va à l'écran.</td></tr>
+	<tr><td><b>DISOVL</b></td><td><code>DISOVL [-o fichier] [-loadseg:XXXX] [-reloc:XXXX] [-entry:XXXX] [-map fichier] [-v] [-hex] fichier.ovl</code></td><td>Désassemble un overlay DOS (.OVL, en-tête MZ) en .ASM 8086/80286/80386 : suit le flux d'exécution, nomme les sous-programmes et les étiquettes, applique les relogements MZ, annote les interruptions DOS et les ports, signale les instructions du mode protégé et finit par un rapport.</td></tr>
+	<tr><td><b>DISPAK</b></td><td><code>DISPAK [options] fichier.pak [fichier.asm]</code></td><td>Désassemble une cartouche .PAK du TRS-80 Color Computer 3 (6809E ou HD6309 avec -cpu 6309 ; en-tête PAK reconnu, ou ROM brute) en .ASM, liste .LST ou texte : étiquettes, octets, cycles, registres GIME/SAM/PIA, EQU, références croisées, chaînes, symboles (-symbols). DISPAK -h pour toutes les options.</td></tr>
+	<tr><td><b>DISPCODE</b></td><td><code>DISPCODE fichier [/S=début] [/N=nb] [/NOOPCODE]</code></td><td>Désassembleur de p-code UCSD p-System II ; la sortie est relue telle quelle par ASMPCODE.</td></tr>
+	<tr><td><b>DISPRG</b></td><td><code>DISPRG fichier.prg [-o sortie.s] [-v] [-hex] [-sym] [-reloc] [-data]</code></td><td>Désassembleur des programmes Atari ST (.PRG, .TOS, .TTP, .APP, .GTP, .ACC, 68000) en source .S : sections TEXT, DATA et BSS, table des symboles, relogements ; les modes d'adressage interdits sur le 68000 deviennent des DC.W.</td></tr>
+	<tr><td><b>DISSYS</b></td><td><code>DISSYS fichier [/O:fichier] [/FMT:SYS|COM|EXE|RAW|AUTO] [/SEG:xxxx] [options]</code></td><td>Désassembleur récursif de noyaux et pilotes DOS 16 bits (MSDOS.SYS, IO.SYS, pilotes DEVICE=, .COM, .EXE MZ, image brute comme OS2LDR) : suit les CALL et JMP, annote l'en-tête de pilote (Strategy, Interrupt), les appels INT 21h/2Fh/13h/10h et les structures DOS (DPB, SFT, MCB, InDOS). Exemple : DISSYS C:\OS2LDR /FMT:RAW /SEG:2000 /O:D:\LDR.ASM.</td></tr>
+	<tr><td><b>DISZ80</b></td><td><code>DISZ80 [-A=adr] [-D=adr,nb] [-S] [-O=nom] fichier</code></td><td>Désassembleur Zilog Z80 complet (CB, ED, DD/FD, DDCB, IXH/IXL, SLL) : listing ou source réassemblable par ASMZ80 (-S).</td></tr>
+</table>
+
+<ul>
+	<li><b>Allers-retours vérifiés</b> : désassembler avec <code>-S</code> puis réassembler redonne le fichier d'origine, octet pour octet, pour DIS6502 (ASM6502), DIS6809 (OS9ASM), DIS8080 (ASM8080), DISZ80 (ASMZ80) et DISPCODE (ASMPCODE), sur les exemples de <code>C:\ASMDEV</code> et sur des binaires aléatoires, dans OS2-Zero (QEMU) comme sous Linux.</li>
+	<li><b>Sorties identiques</b> dans OS2-Zero et sous Linux (Free Pascal), comparées par COMP et par CRC32, pour les 14 commandes ; DISEXE, DISNT et DISOBJ ont aussi été comparés à <code>objdump</code> (SORT.EXE, MOUCALLS.DLL, OS2KRNL, objets OMF et COFF).</li>
+	<li><b>Défauts de l'original corrigés</b> au passage : décodeur x86 de DISEXE et DISNT refait (opérandes de LEA inversés, immédiats mal lus, x87 absent...), DISOBJ réécrit (il plantait ou bouclait), DIS6502 (octets perdus, cible des branchements, opcode 97h), DISCRAY1 (SHL/SHR, DSHL), DISPRG (EXT.L lu comme MOVEM, suffixe de taille doublé), DISPAK (déplacement PCR).</li>
+	<li><b>Défauts trouvés dans les assembleurs, corrigés</b> : ASMZ80 refusait <code>BIT</code>, <code>RES</code> et <code>SET n,r</code> (« Trop d'opérandes ») et ASM8080 codait RIM et SIM 30H et 38H au lieu de 20H et 30H ; DISZ80 et DIS8080 les écrivent maintenant en clair.</li>
+	<li><b>Limites</b> : DISNT ne désassemble pas le code x64 ni ARM (il en lit les en-têtes) ; MMX et SSE sortent en DB ; le .ASM de DISEXE n'est pas garanti réassemblable ; DISSYS ne traite que le code 16 bits ; DISDCU s'arrête proprement sur un type qu'il ne connaît pas (code de retour 2, note dans le .PAS) ; DISPRG montre les destinations en adresses ; les objets produits par MASM.EXE 1.0 avaient des FIXUPP hors norme OMF (octet fort du mot LOCAT écrit en second), que DISOBJ lisait de travers : corrigé dans MASM 1.1 (voir <a href="#macro-assembler-masmpas">Macro Assembler</a>), DISOBJ lit maintenant tous les objets de MASM ; un ancien objet 1.0 se réassemble.</li>
+</ul>
+
+<img width="640" height="480" alt="DIS6502 désassemble 65HELLO.BIN dans une fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DIS6502_FENETRE.png" />
+
+<img width="640" height="480" alt="DISEXE : rapport final du désassemblage de SORT.EXE" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DISEXE_FENETRE.png" />
+
+<img width="640" height="480" alt="DISOBJ : objet OMF 16 bits désassemblé, avec les corrections" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DISOBJ_FENETRE.png" />
+
+<img width="640" height="480" alt="DISDCU : unité Delphi décompilée en .PAS, blocs asm" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DISDCU_FENETRE.png" />
+
+<img width="640" height="480" alt="DISOVL : rapport final du désassemblage d'un overlay DOS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DISOVL_FENETRE.png" />
+
+<img width="640" height="480" alt="DISPAK : cartouche CoCo 3 désassemblée (étiquettes, octets)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DISPAK_FENETRE.png" />
+
+<img width="640" height="480" alt="DISPRG : rapport du désassemblage d'un programme Atari ST" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DISPRG_FENETRE.png" />
 
 ## OBERONC, compilateur Oberon (OBERONC.PAS)
 

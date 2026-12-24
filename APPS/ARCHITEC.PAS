@@ -530,7 +530,7 @@ Begin
     ' d'#130'bogueur, 220-227 WIN-OS/2');
   ArCmd('B|320|202|306|97|O|KrnSesCtl(op, p1, p2)|3 avant-plan, 4 cr'#130'er, 5 session PM|12 session du' +
     ' prochain lancement|18/19 '#130'cran et touches (PMVIOP)|21 souris DOS, 24 Ctrl+Alt+Suppr|25-29' +
-    ' pseudo-terminaux (SSHSRV)');
+    ' pseudo-terminaux, 30 terminal');
   ArCmd('B|6|305|306|93|G|KrnDiskCtl(op, p1, p2)|0/1 disques, 2/3 lire et '#130'crire|5/11/22 formater, 20 disq., 23/24 MMC' +
     '|6/7/21 monter, 8 vider, 9 red'#130'marrer|13-15 distants, 16 S5, 17-19 CHKDSK');
   ArCmd('B|320|305|306|93|B|Autres exports Krn*|KrnVideo : VBE, mode BIOS, '#130'tat VGA|KrnKbdRead/Ctl ' +

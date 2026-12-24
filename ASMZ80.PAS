@@ -1412,6 +1412,10 @@ Begin
   End;
   oBit:Begin
    reg1:=Eval;
+   { la virgule entre le numero du bit et le registre (sans elle, BIT,
+     RES et SET n,r repondaient toujours "Trop d'operandes") }
+   If GetWord<>',' Then Error('"," attendu');
+   If(reg1<0)or(reg1>7)Then Error('Numero de bit hors de 0..7');
    reg2:=FindReg(GetWord,regs,regVals);
    Case reg2 of
     reg_B,reg_C,reg_D,reg_E,reg_H, reg_L,reg_A:Instr2($CB,parm + reg1*8 + reg2); { BIT n,r }

@@ -260,7 +260,7 @@ Const
  );
 
  NHelp=40;
- HelpFr:Array[1..NHelp]of String[78]=(
+ HelpFr:Array[1..NHelp]of String[80]=(
   'EDIT - touches de l'''#130'diteur',
   '',
   'Menus',

@@ -9895,7 +9895,7 @@ Begin
 End;
 
 Const
-  StDesc : Array[0..NSTK - 1] Of String[60] = (
+  StDesc : Array[0..NSTK - 1] Of String[64] = (
     'Nourrit les animaux, nettoie les enclos, rattrape les fugueurs.',
     'Ramasse les d'#130'chets des all'#130'es et r'#130'pare les cl'#147'tures.',
     'Raconte les animaux : les visiteurs sont plus heureux.',

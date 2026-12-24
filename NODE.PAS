@@ -22966,7 +22966,7 @@ End;
 
 { has / delete / clear / size communs : Magic = classe }
 Procedure NatCollHas(Var C : TCallCtx);
-Const Names : Array[0..3] Of String[16] = ('Map.prototype', 'Set.prototype', 'WeakMap.prototype', 'WeakSet.prototype');
+Const Names : Array[0..3] Of String[17] = ('Map.prototype', 'Set.prototype', 'WeakMap.prototype', 'WeakSet.prototype');
 Var O : PObj; Mg : LongInt; Cls : LongInt;
 Begin
   Mg := FuncData(C.Fn)^.Magic;
@@ -22976,7 +22976,7 @@ Begin
 End;
 
 Procedure NatCollDelete(Var C : TCallCtx);
-Const Names : Array[0..3] Of String[16] = ('Map.prototype', 'Set.prototype', 'WeakMap.prototype', 'WeakSet.prototype');
+Const Names : Array[0..3] Of String[17] = ('Map.prototype', 'Set.prototype', 'WeakMap.prototype', 'WeakSet.prototype');
 Var O : PObj; Mg : LongInt; Cls : LongInt;
 Begin
   Mg := FuncData(C.Fn)^.Magic;

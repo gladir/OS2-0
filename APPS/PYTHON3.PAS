@@ -41,7 +41,18 @@
     machine virtuelle sont tres recursifs ;
   - la console d'OS/2 : stdin sur un peripherique caractere ouvre le mode
     interactif (REPL) comme sous UNIX, et le CR LF d'une ligne tapee
-    devient LF (input(), REPL).
+    devient LF (input(), REPL) ;
+  - l'optimiseur d'OS2PC (demande 167) : {$OPTIMIZATION REGVAR,PEEPHOLE}
+    entoure de {$IFDEF OS2PC} (Free Pascal ne le voit pas), place avant
+    la clause Uses pour que la couche LXRT inseree par OS2PC en profite
+    aussi ; Register sur de petites routines appelees sans arret (IsK,
+    TypeIsSub, LookupTypeO, DictGetO, StrHash, IterNext, InitObj,
+    NewTuple, Emit, NewNode...) ; dans ExecLoop, les codes d'operation
+    les plus frequents (LOAD_FAST, LOAD_CONST, STORE_FAST, LOAD_GLOBAL,
+    LOAD_ATTR, appels, comparaisons, sauts...) en tete du Case op Of :
+    OS2PC compile un Case en une suite de comparaisons (pas de table de
+    sauts), un code place a la fin en faisait une centaine avant d'etre
+    execute. L'ordre des branches ne change rien pour Free Pascal.
 
   sys.platform vaut 'win32' hors UNIX : la bibliotheque standard figee
   dans l'executable choisit ainsi les chemins a la facon d'OS/2 et de
@@ -76,6 +87,12 @@ Program PYTHON3;
 {$R-}
 {$I-}
 {$S-}
+{$IFDEF OS2PC}
+{ optimiseur d'OS2PC (demande 167) : variables dans les registres et
+  optimisations a lucarne ; ici, avant Uses, il s'applique aussi a la
+  couche d'execution LXRT qu'OS2PC insere apres la clause Uses }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
 {$WARN 5024 OFF}
 {$WARN 5025 OFF}
 {$WARN 5027 OFF}
@@ -2096,7 +2113,7 @@ Procedure ListInsert(Self: TPyList; ix: Integer; Const v: TVal); Forward;
 Procedure ListDelete(Self: TPyList; ix: Integer); Forward;
 Procedure ObjClear(Self: TPyList); Overload; Forward;
 Procedure ListMarkKids(Self: TPyList); Forward;
-Function AllocTuple(n: Integer): TPyTuple; Forward;
+Function AllocTuple(n: Integer): TPyTuple; Register; Forward;
 Procedure TupleMarkKids(Self: TPyTuple); Forward;
 Function AllocDict(): TPyDict; Forward;
 Function DictFindIdx(Self: TPyDict; Const key: TVal; h: Int64): Integer;
@@ -2196,7 +2213,7 @@ End;
 
 Procedure MarkHdr(o: Pointer); Forward;
 Procedure MarkKids(o: Pointer); Forward;
-Function IterNext(o: Pointer; Var r: TVal): Boolean; Forward;
+Function IterNext(o: Pointer; Var r: TVal): Boolean; Register; Forward;
 Function ObjNativeAttr(o: Pointer; Const nm: AnsiString;
  Var res: TVal): Boolean; Forward;
 Function ObjNativeRepr(o: Pointer; Var s: AnsiString): Boolean; Forward;
@@ -2306,13 +2323,13 @@ Function TypeOf(Const v: TVal): TPyType; Forward;
 Function GetAttr(Const o: TVal; Const name: AnsiString): TVal; Forward;
 Function IsTrue(Const v: TVal): Boolean; Forward;
 Function IsInstance(Const v: TVal; t: TPyType): Boolean; Forward;
-Function TypeIsSub(c, base: TPyType): Boolean; Forward;
+Function TypeIsSub(c, base: TPyType): Boolean; Register; Forward;
 Function LookupType(t: TPyType; Const name: AnsiString;
  Var v: TVal): Boolean; Forward;
 Function VStr(Const s: AnsiString): TVal; Forward;
 Function VBytes(Const s: AnsiString): TVal; Forward;
 Function NewList: TPyList; Forward;
-Function NewTuple(n: Integer): TPyTuple; Forward;
+Function NewTuple(n: Integer): TPyTuple; Register; Forward;
 Function InternStr(Const s: AnsiString): TPyStr; Forward;
 Function ExcToStr(o: TPyObj): AnsiString; Forward;
 Function IterOf(Const v: TVal): TVal; Forward;
@@ -2369,7 +2386,7 @@ End;
 { ------------------------------------------------------------
   Ramasse-miettes : enregistrement des objets
   ------------------------------------------------------------ }
-Procedure GcAddRoot(o: Pointer);
+Procedure GcAddRoot(o: Pointer); Register;
 Begin
  If GcNRoots >= Length(GcRoots) Then
   SetLength(GcRoots, GcNRoots * 2 + 64);
@@ -2378,13 +2395,13 @@ Begin
 End;
 
 { allocation zero-initialisee d'un enregistrement objet }
-Function AllocObjMem(size: SizeInt): Pointer;
+Function AllocObjMem(size: SizeInt): Pointer; Register;
 Begin
  Result := AllocMem(size);
 End;
 
 { initialise l'en-tete et enregistre l'objet aupres du ramasse-miettes }
-Procedure InitObj(o: Pointer; k: Byte; c: TPyType);
+Procedure InitObj(o: Pointer; k: Byte; c: TPyType); Register;
 Var
  p: TPyObj;
 Begin
@@ -2403,12 +2420,12 @@ Begin
  End;
 End;
 
-Function IsK(o: Pointer; k: Byte): Boolean;
+Function IsK(o: Pointer; k: Byte): Boolean; Register;
 Begin
  Result := (o <> Nil) And (TPyObj(o).otag = k);
 End;
 
-Function IsIterObj(o: Pointer): Boolean;
+Function IsIterObj(o: Pointer): Boolean; Register;
 Begin
  Result := (o <> Nil) And (TPyObj(o).otag >= okIterFirst) And
   (TPyObj(o).otag <= okIterLast);
@@ -2640,7 +2657,7 @@ Begin
  For j := 0 To Self.cnt - 1 Do MarkVal(Self.items[j]);
 End;
 
-Function AllocTuple(n: Integer): TPyTuple;
+Function AllocTuple(n: Integer): TPyTuple; Register;
 Var
  Self: TPyTuple;
 Begin
@@ -12477,12 +12494,12 @@ Begin
  RaiseXc(xtSyntax, Nil, 0);
 End;
 
-Function IsIdStart(c: Char): Boolean;
+Function IsIdStart(c: Char): Boolean; Register;
 Begin
  Result := (c In ['a'..'z', 'A'..'Z', '_']) Or (Ord(c) >= 128);
 End;
 
-Function IsIdChar(c: Char): Boolean;
+Function IsIdChar(c: Char): Boolean; Register;
 Begin
  Result := (c In ['a'..'z', 'A'..'Z', '_', '0'..'9']) Or (Ord(c) >= 128);
 End;
@@ -13066,7 +13083,7 @@ Begin
  Result := TNode(AllocMem(SizeOf(TNodeRec)));
 End;
 
-Function NewNode(k: Integer; line, col: Integer): TNode;
+Function NewNode(k: Integer; line, col: Integer): TNode; Register;
 Begin
  Result := AllocNode;
  Result.k := k;
@@ -14008,7 +14025,7 @@ Begin
  Else Result := ParsePower;
 End;
 
-Function ParseBinLevel(level: Integer): TNode;
+Function ParseBinLevel(level: Integer): TNode; Register;
 Var
  nd, r, b: TNode;
  t, t0: TToken;
@@ -15993,7 +16010,7 @@ Begin
  End;
 End;
 
-Procedure Emit(g: TGen; op: Integer; arg: Integer = 0);
+Procedure Emit(g: TGen; op: Integer; arg: Integer = 0); Register;
 Begin
  AddInstr(g, op, arg, Nil);
 End;
@@ -16733,7 +16750,7 @@ End;
 Const
  InvalidStackEffect = -1000000;
 
-Function StackEffect(op, arg: Integer; jump: Boolean): Integer;
+Function StackEffect(op, arg: Integer; jump: Boolean): Integer; Register;
 Begin
  Case op Of
   NOP, EXTENDED_ARG: Result := 0;
@@ -18984,7 +19001,7 @@ Begin
  Result := Int64(h);
 End;
 
-Function StrHash(o: TPyStr): Int64;
+Function StrHash(o: TPyStr): Int64; Register;
 Begin
  If Not o.hashed Then Begin
   o.h := HashBytes(o.s);
@@ -19026,7 +19043,7 @@ Begin
  Result := AllocList;
 End;
 
-Function NewTuple(n: Integer): TPyTuple;
+Function NewTuple(n: Integer): TPyTuple; Register;
 Begin
  Result := AllocTuple(n);
 End;
@@ -19627,7 +19644,7 @@ Begin
  ComputeMro(Result);
 End;
 
-Function TypeIsSub(c, base: TPyType): Boolean;
+Function TypeIsSub(c, base: TPyType): Boolean; Register;
 Var
  i: Integer;
 Begin
@@ -19658,7 +19675,7 @@ Begin
  Result := False;
 End;
 
-Function LookupTypeO(t: TPyType; nm: TPyStr; Var v: TVal): Boolean;
+Function LookupTypeO(t: TPyType; nm: TPyStr; Var v: TVal): Boolean; Register;
 Var
  i: Integer;
  ix: Integer;
@@ -20307,7 +20324,7 @@ Begin
  End;
 End;
 
-Function SwapOp(op: Integer): Integer;
+Function SwapOp(op: Integer): Integer; Register;
 Begin
  Case op Of
   0: Result := 4;
@@ -23541,7 +23558,7 @@ Var
  GcLastLive: Integer;
  NestLimit: Integer;
 
-Function DictGetO(d: TPyDict; nm: TPyStr; Var v: TVal): Boolean;
+Function DictGetO(d: TPyDict; nm: TPyStr; Var v: TVal): Boolean; Register;
 Var
  key: TVal;
  ix: Integer;
@@ -23615,7 +23632,7 @@ Begin
  Result := f;
 End;
 
-Procedure ReleaseFrame(f: TFrame);
+Procedure ReleaseFrame(f: TFrame); Register;
 Begin
  If f.mem = Nil Then Begin
   VTop := f.base;
@@ -25846,51 +25863,261 @@ Begin
     End;
     arg := (ext Shl 8) Or arg;
    End;
+   { OS2-Zero (demande 167) : OS2PC compile un Case en une suite de
+     comparaisons, dans l'ordre du source ; les codes les plus frequents
+     (variables locales, constantes, globales, attributs, appels, sauts,
+     comparaisons, arithmetique) sont donc places en tete. }
    Case op Of
-    NOP: ;
-    POP_TOP: Dec(sp);
-    ROT_TWO: Begin
-      a := sp[-1];
-      sp[-1] := sp[-2];
-      sp[-2] := a;
-     End;
-    ROT_THREE: Begin
-      a := sp[-1];
-      sp[-1] := sp[-2];
-      sp[-2] := sp[-3];
-      sp[-3] := a;
-     End;
-    ROT_FOUR: Begin
-      a := sp[-1];
-      sp[-1] := sp[-2];
-      sp[-2] := sp[-3];
-      sp[-3] := sp[-4];
-      sp[-4] := a;
-     End;
-    DUP_TOP: Begin
-      sp[0] := sp[-1];
+    LOAD_FAST: Begin
+      r := fast[arg];
+      If r.k = vkNull Then
+       RaiseExc(exUnboundLocal, 'local variable ''' + code.varnames[arg] +
+        ''' referenced before assignment');
+      sp^ := r;
       Inc(sp);
      End;
-    DUP_TOP_TWO: Begin
-      sp[0] := sp[-2];
-      sp[1] := sp[-1];
-      Inc(sp, 2);
+    LOAD_CONST: Begin
+      sp^ := kst[arg];
+      Inc(sp);
      End;
-    UNARY_POSITIVE: sp[-1] := UnaryPos(sp[-1]);
-    UNARY_NEGATIVE: Begin
-      If sp[-1].k = vkInt Then Begin
-       If sp[-1].i <> Low(Int64) Then sp[-1].i := -sp[-1].i
-       Else sp[-1] := UnaryNeg(sp[-1]);
+    STORE_FAST: Begin
+      fast[arg] := sp[-1];
+      Dec(sp);
+     End;
+    LOAD_GLOBAL: Begin
+      nm := nameObjs[arg];
+      If DictGetO(f.globals, nm, r) Then
+      Else If DictGetO(f.builtins, nm, r) Then
+      Else Begin
+       { module sans __builtins__ : nom introuvable }
+       RaiseExc(exNameError, 'name ''' + nm.s + ''' is not defined');
+      End;
+      sp^ := r;
+      Inc(sp);
+     End;
+    LOAD_ATTR: Begin
+      a := sp[-1];
+      nm := nameObjs[arg];
+      If Not GetAttrOpt(a, nm, r) Then RaiseAttrError(a, nm.s);
+      sp[-1] := r;
+     End;
+    LOAD_METHOD: Begin
+      a := sp[-1];
+      nm := nameObjs[arg];
+      ok := False;
+      If a.k = vkObj Then Begin
+       If (Not (IsK(a.o, okType))) And (Not (IsK(a.o, okSuper))) And
+        (Not (IsK(a.o, okModule))) And LookupTypeO(a.o.cls, nm, meth) And
+        (meth.k = vkObj) And (((IsK(meth.o, okFunc)) And
+        Not TPyFunc(meth.o).nobind) Or
+        ((IsK(meth.o, okBuiltin)) And TPyBuiltin(meth.o).isMethod)) Then Begin
+        If (a.o.idict = Nil) Or Not DictGetO(a.o.idict, nm, r) Then ok := True;
+       End;
       End
-      Else If sp[-1].k = vkFloat Then sp[-1].d := -sp[-1].d
-      Else sp[-1] := UnaryNeg(sp[-1]);
+      Else If LookupTypeO(TypeOf(a), nm, meth) And (meth.k = vkObj) And
+       (((IsK(meth.o, okFunc)) And Not TPyFunc(meth.o).nobind) Or
+       ((IsK(meth.o, okBuiltin)) And
+       TPyBuiltin(meth.o).isMethod)) Then ok := True;
+      If ok Then Begin
+       sp[-1] := meth;
+       sp^ := a;
+       Inc(sp);
+      End
+      Else Begin
+       If Not GetAttrOpt(a, nm, r) Then RaiseAttrError(a, nm.s);
+       sp[-1] := vNull;
+       sp^ := r;
+       Inc(sp);
+      End;
      End;
-    UNARY_NOT: Begin
-      If sp[-1].k = vkBool Then sp[-1].i := 1 - sp[-1].i
-      Else sp[-1] := VBool(Not IsTrue(sp[-1]));
+    CALL_METHOD: Begin
+      If (GcCount - GcLastLive > GcThreshold) And (NestDepth = 1) And
+       GcEnabled Then Begin
+       f.sp := sp;
+       GcCollect;
+      End;
+      a := sp[-arg - 2];
+      If a.k = vkNull Then Begin
+       { (NULL, callable) }
+       b := sp[-arg - 1];
+       npos := arg;
+       n := arg;
+       i := 1;
+      End
+      Else Begin
+       b := a;
+       npos := arg + 1;
+       n := arg + 1;
+       i := 0;
+      End;
+      If (b.k = vkObj) And ((b.o.otag = okFunc)) Then Begin
+       f.ip := ip;
+       f.sp := sp - arg - 2;
+       If PushPyCall(TPyFunc(b.o), sp - npos, npos, Nil, Nil, Nil, r) Then
+        Break;
+       sp := f.sp;
+       sp^ := r;
+       Inc(sp);
+      End
+      Else Begin
+       f.sp := sp;
+       r := CallValue(b, sp - npos, npos, Nil);
+       Dec(sp, arg + 2);
+       sp^ := r;
+       Inc(sp);
+      End;
+      lvl := i;
      End;
-    UNARY_INVERT: sp[-1] := UnaryInvert(sp[-1]);
-    BINARY_ADD, INPLACE_ADD: Begin
+    CALL_FUNCTION: Begin
+      If (GcCount - GcLastLive > GcThreshold) And (NestDepth = 1) And
+       GcEnabled Then Begin
+       f.sp := sp;
+       GcCollect;
+      End;
+      a := sp[-arg - 1];
+      If (a.k = vkObj) And ((a.o.otag = okFunc)) Then Begin
+       f.ip := ip;
+       fnobj := TPyFunc(a.o);
+       f.sp := sp - arg - 1;
+       If PushPyCall(fnobj, sp - arg, arg, Nil, Nil, Nil, r) Then Begin
+        Break;
+       End;
+       sp := f.sp;
+       sp^ := r;
+       Inc(sp);
+      End
+      Else Begin
+       f.sp := sp;
+       r := CallValue(a, sp - arg, arg, Nil);
+       Dec(sp, arg + 1);
+       sp^ := r;
+       Inc(sp);
+      End;
+     End;
+    POP_JUMP_IF_FALSE: Begin
+      If sp[-1].k = vkBool Then ok := sp[-1].i <> 0
+      Else ok := IsTrue(sp[-1]);
+      Dec(sp);
+      If Not ok Then ip := arg;
+     End;
+    COMPARE_OP: Begin
+      b := sp[-1];
+      a := sp[-2];
+      Dec(sp);
+      If (a.k = vkInt) And (b.k = vkInt) And (arg <= 5) Then Begin
+       Case arg Of
+        0: ok := a.i < b.i;
+        1: ok := a.i <= b.i;
+        2: ok := a.i = b.i;
+        3: ok := a.i <> b.i;
+        4: ok := a.i > b.i;
+       Else ok := a.i >= b.i;
+       End;
+       sp[-1] := VBool(ok);
+      End
+      Else If (a.k = vkFloat) And (b.k = vkFloat) And (arg <= 5) Then Begin
+       Case arg Of
+        0: ok := a.d < b.d;
+        1: ok := a.d <= b.d;
+        2: ok := a.d = b.d;
+        3: ok := a.d <> b.d;
+        4: ok := a.d > b.d;
+       Else ok := a.d >= b.d;
+       End;
+       sp[-1] := VBool(ok);
+      End
+      Else Begin
+       f.sp := sp;
+       Case arg Of
+        0..5: Begin
+          CmpRawSet := False;
+          ok := ValCompare(a, b, arg);
+          If CmpRawSet And (((a.k = vkObj) And a.o.cls.userdef) Or
+           ((b.k = vkObj) And b.o.cls.userdef)) Then Begin
+           sp[-1] := CmpRaw;
+           CmpRawSet := False;
+          End Else sp[-1] := VBool(ok);
+         End;
+        6: sp[-1] := VBool(ContainsOp(b, a));
+        7: sp[-1] := VBool(Not ContainsOp(b, a));
+        8, 9: Begin
+          If a.k <> b.k Then ok := False
+          Else If a.k = vkObj Then ok := a.o = b.o
+          Else If a.k = vkNone Then ok := True
+          Else If a.k = vkFloat Then ok := PQWord(@a.d)^ = PQWord(@b.d)^
+          Else ok := a.i = b.i;
+          If arg = 9 Then ok := Not ok;
+          sp[-1] := VBool(ok);
+         End;
+       Else
+        sp[-1] := VBool(ExcMatch(a, b));
+       End;
+      End;
+     End;
+    JUMP_ABSOLUTE: Begin
+      ip := arg;
+      If (GcCount - GcLastLive > GcThreshold) And (NestDepth = 1) And
+       GcEnabled Then Begin
+       f.sp := sp;
+       GcCollect;
+      End;
+      If PendingInterrupt Then Begin
+       PendingInterrupt := False;
+       f.ip := ip;
+       RaiseExc(exKeyboardInterrupt, '');
+      End;
+     End;
+    FOR_ITER: Begin
+      a := sp[-1];
+      If (a.o.otag = okRangeIter) Then Begin
+       If ((TRangeIter(a.o).step > 0) And (TRangeIter(a.o).cur <
+        TRangeIter(a.o).stop)) Or ((TRangeIter(a.o).step < 0) And
+        (TRangeIter(a.o).cur > TRangeIter(a.o).stop)) Then Begin
+        sp^ := VInt(TRangeIter(a.o).cur);
+        Inc(TRangeIter(a.o).cur, TRangeIter(a.o).step);
+        Inc(sp);
+       End
+       Else Begin
+        Dec(sp);
+        Inc(ip, arg);
+       End;
+      End
+      Else Begin
+       f.sp := sp;
+       If IterNextVal(a, r) Then Begin
+        sp^ := r;
+        Inc(sp);
+       End
+       Else Begin
+        Dec(sp);
+        Inc(ip, arg);
+       End;
+      End;
+     End;
+    RETURN_VALUE: Begin
+      a := sp[-1];
+      Dec(sp);
+      If f.initInst.k <> vkNull Then Begin
+       If a.k <> vkNone Then
+        TypeErr('__init__() should return None, not ''' + TypeName(a) + '''');
+       a := f.initInst;
+      End;
+      If f.isEntry Then Begin
+       LoopYielded := False;
+       Result := a;
+       Exit;
+      End;
+      ft := f;
+      f := f.back;
+      CurFrame := f;
+      Dec(CallDepth);
+      ReleaseFrame(ft);
+      f.sp^ := a;
+      Inc(f.sp);
+      Break;
+     End;
+    POP_TOP: Dec(sp);
+    INPLACE_ADD, BINARY_ADD: Begin
       b := sp[-1];
       a := sp[-2];
       Dec(sp);
@@ -25907,7 +26134,7 @@ Begin
       Else If op = INPLACE_ADD Then sp[-1] := InplaceOp(bopAdd, a, b)
       Else sp[-1] := BinaryOp(bopAdd, a, b);
      End;
-    BINARY_SUBTRACT, INPLACE_SUBTRACT: Begin
+    INPLACE_SUBTRACT, BINARY_SUBTRACT: Begin
       b := sp[-1];
       a := sp[-2];
       Dec(sp);
@@ -25921,7 +26148,7 @@ Begin
       Else If op = INPLACE_SUBTRACT Then sp[-1] := InplaceOp(bopSub, a, b)
       Else sp[-1] := BinaryOp(bopSub, a, b);
      End;
-    BINARY_MULTIPLY, INPLACE_MULTIPLY: Begin
+    INPLACE_MULTIPLY, BINARY_MULTIPLY: Begin
       b := sp[-1];
       a := sp[-2];
       Dec(sp);
@@ -25931,9 +26158,98 @@ Begin
       Else If op = INPLACE_MULTIPLY Then sp[-1] := InplaceOp(bopMul, a, b)
       Else sp[-1] := BinaryOp(bopMul, a, b);
      End;
-    BINARY_TRUE_DIVIDE, BINARY_FLOOR_DIVIDE, BINARY_MODULO, BINARY_POWER,
-    BINARY_LSHIFT, BINARY_RSHIFT, BINARY_AND, BINARY_OR, BINARY_XOR,
-    BINARY_MATRIX_MULTIPLY: Begin
+    BINARY_SUBSCR: Begin
+      b := sp[-1];
+      a := sp[-2];
+      Dec(sp);
+      sp[-1] := GetItemFast(a, b);
+     End;
+    POP_JUMP_IF_TRUE: Begin
+      If sp[-1].k = vkBool Then ok := sp[-1].i <> 0
+      Else ok := IsTrue(sp[-1]);
+      Dec(sp);
+      If ok Then ip := arg;
+     End;
+    JUMP_FORWARD: Inc(ip, arg);
+    STORE_ATTR: Begin
+      a := sp[-1];
+      b := sp[-2];
+      Dec(sp, 2);
+      If (a.k = vkObj) And ((a.o.otag = okObj)) And (a.o.idict <> Nil)
+       And Not a.o.cls.userdef Then SetAttrO(a, nameObjs[arg], b)
+      Else SetAttrO(a, nameObjs[arg], b);
+     End;
+    LOAD_DEREF, LOAD_CLASSDEREF: Begin
+      cell := TPyCell(fast[Length(code.varnames) + arg].o);
+      If op = LOAD_CLASSDEREF Then Begin
+       { les classes cherchent d'abord dans leur espace de noms }
+       n := arg - Length(code.cellvars);
+       If n >= 0 Then s := code.freevars[n] Else s := code.cellvars[arg];
+       nm := InternStr(s);
+       If (f.locals <> Nil) And DictGetO(f.locals, nm, r) Then Begin
+        sp^ := r;
+        Inc(sp);
+        Continue;
+       End;
+      End;
+      r := cell.v;
+      If r.k = vkNull Then Begin
+       n := arg - Length(code.cellvars);
+       If n >= 0 Then
+        RaiseExc(exNameError, 'free variable ''' + code.freevars[n] +
+         ''' referenced before assignment in enclosing scope')
+       Else
+        RaiseExc(exUnboundLocal, 'local variable ''' + code.cellvars[arg] +
+         ''' referenced before assignment');
+      End;
+      sp^ := r;
+      Inc(sp);
+     End;
+    STORE_SUBSCR: Begin
+      b := sp[-1];
+      a := sp[-2];
+      c := sp[-3];
+      Dec(sp, 3);
+      If (a.k = vkObj) And (b.k = vkInt) And ((a.o.otag = okList)) And
+       Not a.o.cls.userdef And (b.i >= 0) And (b.i < TPyList(a.o).cnt) Then
+       TPyList(a.o).items[b.i] := c
+      Else SetItem(a, b, c);
+     End;
+    LIST_APPEND: Begin
+      a := sp[-1];
+      Dec(sp);
+      ObjAdd(TPyList(sp[-arg].o), a);
+     End;
+    BUILD_TUPLE: Begin
+      tup := NewTuple(arg);
+      For i := 0 To arg - 1 Do tup.items[i] := sp[i - arg];
+      Dec(sp, arg);
+      sp^ := VObj(tup);
+      Inc(sp);
+     End;
+    UNPACK_SEQUENCE: Begin
+      a := sp[-1];
+      Dec(sp);
+      UnpackSeq(a, sp, arg);
+      Inc(sp, arg);
+     End;
+    YIELD_VALUE: Begin
+      a := sp[-1];
+      Dec(sp);
+      If (code.flags And CO_ASYNC_GENERATOR) <> 0 Then Begin
+       b := VObj(AllocAsyncGenWrapped(tyObject));
+       TPyAsyncGenWrapped(b.o).val := a;
+       a := b;
+      End;
+      f.ip := ip;
+      f.sp := sp;
+      LoopYielded := True;
+      Result := a;
+      Exit;
+     End;
+    BINARY_MODULO, BINARY_FLOOR_DIVIDE, BINARY_TRUE_DIVIDE, BINARY_POWER,
+    BINARY_LSHIFT, BINARY_RSHIFT, BINARY_AND, BINARY_OR,
+    BINARY_XOR, BINARY_MATRIX_MULTIPLY: Begin
       b := sp[-1];
       a := sp[-2];
       Dec(sp);
@@ -25951,29 +26267,178 @@ Begin
       Else bi := BinIdx[op];
       sp[-1] := InplaceOp(bi, a, b);
      End;
-    BINARY_SUBSCR: Begin
-      b := sp[-1];
-      a := sp[-2];
+    BUILD_LIST: Begin
+      lst := NewList;
+      SetLength(lst.items, arg);
+      For i := 0 To arg - 1 Do lst.items[i] := sp[i - arg];
+      lst.cnt := arg;
+      Dec(sp, arg);
+      sp^ := VObj(lst);
+      Inc(sp);
+     End;
+    DUP_TOP: Begin
+      sp[0] := sp[-1];
+      Inc(sp);
+     End;
+    ROT_TWO: Begin
+      a := sp[-1];
+      sp[-1] := sp[-2];
+      sp[-2] := a;
+     End;
+    STORE_DEREF: Begin
+      TPyCell(fast[Length(code.varnames) + arg].o).v := sp[-1];
       Dec(sp);
-      sp[-1] := GetItemFast(a, b);
      End;
-    STORE_SUBSCR: Begin
+    LOAD_NAME: Begin
+      nm := nameObjs[arg];
+      If DictGetO(f.locals, nm, r) Then
+      Else If DictGetO(f.globals, nm, r) Then
+      Else If DictGetO(f.builtins, nm, r) Then
+      Else RaiseExc(exNameError, 'name ''' + nm.s + ''' is not defined');
+      sp^ := r;
+      Inc(sp);
+     End;
+    STORE_NAME: Begin
+      nm := nameObjs[arg];
+      If f.locals.cls <> tyDict Then SetItem(VObj(f.locals), VObj(nm), sp[-1])
+      Else DictSetO(f.locals, nm, sp[-1]);
+      Dec(sp);
+     End;
+    CALL_FUNCTION_KW: Begin
+      tup := TPyTuple(sp[-1].o);
+      nkw := Length(tup.items);
+      npos := arg - nkw;
+      a := sp[-arg - 2];
+      If (a.k = vkObj) And ((a.o.otag = okFunc)) Then Begin
+       f.ip := ip;
+       f.sp := sp - arg - 2;
+       If PushPyCall(TPyFunc(a.o), sp - 1 - arg, npos, sp - 1 - nkw, tup,
+        Nil, r) Then Break;
+       sp := f.sp;
+       sp^ := r;
+       Inc(sp);
+      End
+      Else Begin
+       kwd := AllocDict;
+       For i := 0 To nkw - 1 Do DictSetItem(kwd, tup.items[i], sp[-1 - nkw +
+         i]);
+       f.sp := sp;
+       r := CallValue(a, sp - 1 - arg, npos, kwd);
+       Dec(sp, arg + 2);
+       sp^ := r;
+       Inc(sp);
+      End;
+     End;
+    MAKE_FUNCTION: Begin
+      a := sp[-1];
+      b := sp[-2];
+      n := PopCnt(arg And 15);
+      fnobj := MakeFunctionObj(b, a, arg, sp - 2 - n);
+      Dec(sp, 2 + n);
+      sp^ := VObj(fnobj);
+      Inc(sp);
+     End;
+    GET_ITER: sp[-1] := IterOf(sp[-1]);
+    SETUP_FINALLY: Begin
+      f.blocks[f.nb].kind := 1;
+      f.blocks[f.nb].handler := ip + arg;
+      f.blocks[f.nb].level := sp - stackBase;
+      Inc(f.nb);
+     End;
+    POP_BLOCK: Dec(f.nb);
+    POP_EXCEPT: Begin
+      Dec(f.nb);
+      If sp[-2].k = vkNone Then ExcInfo := vNone Else ExcInfo := sp[-2];
+      Dec(sp, 3);
+     End;
+    BUILD_MAP: Begin
+      d := AllocDict;
+      For i := 0 To arg - 1 Do DictSetItem(d, sp[2 * i - 2 * arg],
+       sp[2 * i - 2 * arg + 1]);
+      Dec(sp, 2 * arg);
+      sp^ := VObj(d);
+      Inc(sp);
+     End;
+    STORE_GLOBAL: Begin
+      DictSetO(f.globals, nameObjs[arg], sp[-1]);
+      Dec(sp);
+     End;
+    LOAD_CLOSURE: Begin
+      sp^ := fast[Length(code.varnames) + arg];
+      Inc(sp);
+     End;
+    JUMP_IF_FALSE_OR_POP: Begin
+      If sp[-1].k = vkBool Then ok := sp[-1].i <> 0
+      Else ok := IsTrue(sp[-1]);
+      If Not ok Then ip := arg Else Dec(sp);
+     End;
+    JUMP_IF_TRUE_OR_POP: Begin
+      If sp[-1].k = vkBool Then ok := sp[-1].i <> 0
+      Else ok := IsTrue(sp[-1]);
+      If ok Then ip := arg Else Dec(sp);
+     End;
+    UNARY_NOT: Begin
+      If sp[-1].k = vkBool Then sp[-1].i := 1 - sp[-1].i
+      Else sp[-1] := VBool(Not IsTrue(sp[-1]));
+     End;
+    BUILD_SLICE: Begin
+      If arg = 3 Then Begin
+       r := NewSlice(sp[-3], sp[-2], sp[-1]);
+       Dec(sp, 3);
+      End
+      Else Begin
+       r := NewSlice(sp[-2], sp[-1], vNone);
+       Dec(sp, 2);
+      End;
+      sp^ := r;
+      Inc(sp);
+     End;
+    SET_ADD: Begin
+      a := sp[-1];
+      Dec(sp);
+      ObjAddSet(TPySet(sp[-arg].o), a);
+     End;
+    MAP_ADD: Begin
       b := sp[-1];
       a := sp[-2];
-      c := sp[-3];
-      Dec(sp, 3);
-      If (a.k = vkObj) And (b.k = vkInt) And ((a.o.otag = okList)) And
-       Not a.o.cls.userdef And (b.i >= 0) And (b.i < TPyList(a.o).cnt) Then
-       TPyList(a.o).items[b.i] := c
-      Else SetItem(a, b, c);
+      Dec(sp, 2);
+      DictSetItem(TPyDict(sp[-arg].o), a, b);
      End;
+    NOP: ;
+    ROT_THREE: Begin
+      a := sp[-1];
+      sp[-1] := sp[-2];
+      sp[-2] := sp[-3];
+      sp[-3] := a;
+     End;
+    ROT_FOUR: Begin
+      a := sp[-1];
+      sp[-1] := sp[-2];
+      sp[-2] := sp[-3];
+      sp[-3] := sp[-4];
+      sp[-4] := a;
+     End;
+    DUP_TOP_TWO: Begin
+      sp[0] := sp[-2];
+      sp[1] := sp[-1];
+      Inc(sp, 2);
+     End;
+    UNARY_POSITIVE: sp[-1] := UnaryPos(sp[-1]);
+    UNARY_NEGATIVE: Begin
+      If sp[-1].k = vkInt Then Begin
+       If sp[-1].i <> Low(Int64) Then sp[-1].i := -sp[-1].i
+       Else sp[-1] := UnaryNeg(sp[-1]);
+      End
+      Else If sp[-1].k = vkFloat Then sp[-1].d := -sp[-1].d
+      Else sp[-1] := UnaryNeg(sp[-1]);
+     End;
+    UNARY_INVERT: sp[-1] := UnaryInvert(sp[-1]);
     DELETE_SUBSCR: Begin
       b := sp[-1];
       a := sp[-2];
       Dec(sp, 2);
       DelItem(a, b);
      End;
-    GET_ITER: sp[-1] := IterOf(sp[-1]);
     GET_YIELD_FROM_ITER: Begin
       If Not ((sp[-1].k = vkObj) And (IsK(sp[-1].o, okGen))) Then
        sp[-1] := IterOf(sp[-1]);
@@ -26061,20 +26526,6 @@ Begin
       sp^ := a;
       Inc(sp);
      End;
-    YIELD_VALUE: Begin
-      a := sp[-1];
-      Dec(sp);
-      If (code.flags And CO_ASYNC_GENERATOR) <> 0 Then Begin
-       b := VObj(AllocAsyncGenWrapped(tyObject));
-       TPyAsyncGenWrapped(b.o).val := a;
-       a := b;
-      End;
-      f.ip := ip;
-      f.sp := sp;
-      LoopYielded := True;
-      Result := a;
-      Exit;
-     End;
     YIELD_FROM: Begin
       a := sp[-1];
       Dec(sp);
@@ -26103,28 +26554,6 @@ Begin
       If r.k = vkNull Then r := vNone;
       sp[-1] := r;
      End;
-    RETURN_VALUE: Begin
-      a := sp[-1];
-      Dec(sp);
-      If f.initInst.k <> vkNull Then Begin
-       If a.k <> vkNone Then
-        TypeErr('__init__() should return None, not ''' + TypeName(a) + '''');
-       a := f.initInst;
-      End;
-      If f.isEntry Then Begin
-       LoopYielded := False;
-       Result := a;
-       Exit;
-      End;
-      ft := f;
-      f := f.back;
-      CurFrame := f;
-      Dec(CallDepth);
-      ReleaseFrame(ft);
-      f.sp^ := a;
-      Inc(f.sp);
-      Break;
-     End;
     IMPORT_STAR: Begin
       a := sp[-1];
       Dec(sp);
@@ -26136,7 +26565,6 @@ Begin
       If Not DictHasS(d, '__annotations__') Then
        DictSetS(d, '__annotations__', VObj(AllocDict));
      End;
-    POP_BLOCK: Dec(f.nb);
     BEGIN_FINALLY: Begin
       sp^ := vNone;
       Inc(sp);
@@ -26162,11 +26590,6 @@ Begin
        RaiseExc(exSystemError, 'bad END_FINALLY state');
       End;
      End;
-    POP_EXCEPT: Begin
-      Dec(f.nb);
-      If sp[-2].k = vkNone Then ExcInfo := vNone Else ExcInfo := sp[-2];
-      Dec(sp, 3);
-     End;
     POP_FINALLY: Begin
       If arg <> 0 Then Begin
        a := sp[-1];
@@ -26186,12 +26609,6 @@ Begin
        sp^ := a;
        Inc(sp);
       End;
-     End;
-    SETUP_FINALLY: Begin
-      f.blocks[f.nb].kind := 1;
-      f.blocks[f.nb].handler := ip + arg;
-      f.blocks[f.nb].level := sp - stackBase;
-      Inc(f.nb);
      End;
     SETUP_WITH: Begin
       a := sp[-1];
@@ -26266,23 +26683,11 @@ Begin
        End;
       End;
      End;
-    STORE_NAME: Begin
-      nm := nameObjs[arg];
-      If f.locals.cls <> tyDict Then SetItem(VObj(f.locals), VObj(nm), sp[-1])
-      Else DictSetO(f.locals, nm, sp[-1]);
-      Dec(sp);
-     End;
     DELETE_NAME: Begin
       nm := nameObjs[arg];
       key := VObj(nm);
       If Not DictDelItem(f.locals, key) Then
        RaiseExc(exNameError, 'name ''' + nm.s + ''' is not defined');
-     End;
-    UNPACK_SEQUENCE: Begin
-      a := sp[-1];
-      Dec(sp);
-      UnpackSeq(a, sp, arg);
-      Inc(sp, arg);
      End;
     UNPACK_EX: Begin
       a := sp[-1];
@@ -26302,49 +26707,10 @@ Begin
       For bi := 0 To n - 1 Do sp[i + 1 + (n - 1 - bi)] := items[bi];
       Inc(sp, n + i + 1);
      End;
-    FOR_ITER: Begin
-      a := sp[-1];
-      If (a.o.otag = okRangeIter) Then Begin
-       If ((TRangeIter(a.o).step > 0) And (TRangeIter(a.o).cur <
-        TRangeIter(a.o).stop)) Or ((TRangeIter(a.o).step < 0) And
-        (TRangeIter(a.o).cur > TRangeIter(a.o).stop)) Then Begin
-        sp^ := VInt(TRangeIter(a.o).cur);
-        Inc(TRangeIter(a.o).cur, TRangeIter(a.o).step);
-        Inc(sp);
-       End
-       Else Begin
-        Dec(sp);
-        Inc(ip, arg);
-       End;
-      End
-      Else Begin
-       f.sp := sp;
-       If IterNextVal(a, r) Then Begin
-        sp^ := r;
-        Inc(sp);
-       End
-       Else Begin
-        Dec(sp);
-        Inc(ip, arg);
-       End;
-      End;
-     End;
-    STORE_ATTR: Begin
-      a := sp[-1];
-      b := sp[-2];
-      Dec(sp, 2);
-      If (a.k = vkObj) And ((a.o.otag = okObj)) And (a.o.idict <> Nil)
-       And Not a.o.cls.userdef Then SetAttrO(a, nameObjs[arg], b)
-      Else SetAttrO(a, nameObjs[arg], b);
-     End;
     DELETE_ATTR: Begin
       a := sp[-1];
       Dec(sp);
       DelAttrO(a, nameObjs[arg]);
-     End;
-    STORE_GLOBAL: Begin
-      DictSetO(f.globals, nameObjs[arg], sp[-1]);
-      Dec(sp);
      End;
     DELETE_GLOBAL: Begin
       key := VObj(nameObjs[arg]);
@@ -26352,81 +26718,11 @@ Begin
        RaiseExc(exNameError, 'name ''' + nameObjs[arg].s +
         ''' is not defined');
      End;
-    LOAD_CONST: Begin
-      sp^ := kst[arg];
-      Inc(sp);
-     End;
-    LOAD_NAME: Begin
-      nm := nameObjs[arg];
-      If DictGetO(f.locals, nm, r) Then
-      Else If DictGetO(f.globals, nm, r) Then
-      Else If DictGetO(f.builtins, nm, r) Then
-      Else RaiseExc(exNameError, 'name ''' + nm.s + ''' is not defined');
-      sp^ := r;
-      Inc(sp);
-     End;
-    LOAD_GLOBAL: Begin
-      nm := nameObjs[arg];
-      If DictGetO(f.globals, nm, r) Then
-      Else If DictGetO(f.builtins, nm, r) Then
-      Else Begin
-       { module sans __builtins__ : nom introuvable }
-       RaiseExc(exNameError, 'name ''' + nm.s + ''' is not defined');
-      End;
-      sp^ := r;
-      Inc(sp);
-     End;
-    LOAD_FAST: Begin
-      r := fast[arg];
-      If r.k = vkNull Then
-       RaiseExc(exUnboundLocal, 'local variable ''' + code.varnames[arg] +
-        ''' referenced before assignment');
-      sp^ := r;
-      Inc(sp);
-     End;
-    STORE_FAST: Begin
-      fast[arg] := sp[-1];
-      Dec(sp);
-     End;
     DELETE_FAST: Begin
       If fast[arg].k = vkNull Then
        RaiseExc(exUnboundLocal, 'local variable ''' + code.varnames[arg] +
         ''' referenced before assignment');
       fast[arg].k := vkNull;
-     End;
-    LOAD_CLOSURE: Begin
-      sp^ := fast[Length(code.varnames) + arg];
-      Inc(sp);
-     End;
-    LOAD_DEREF, LOAD_CLASSDEREF: Begin
-      cell := TPyCell(fast[Length(code.varnames) + arg].o);
-      If op = LOAD_CLASSDEREF Then Begin
-       { les classes cherchent d'abord dans leur espace de noms }
-       n := arg - Length(code.cellvars);
-       If n >= 0 Then s := code.freevars[n] Else s := code.cellvars[arg];
-       nm := InternStr(s);
-       If (f.locals <> Nil) And DictGetO(f.locals, nm, r) Then Begin
-        sp^ := r;
-        Inc(sp);
-        Continue;
-       End;
-      End;
-      r := cell.v;
-      If r.k = vkNull Then Begin
-       n := arg - Length(code.cellvars);
-       If n >= 0 Then
-        RaiseExc(exNameError, 'free variable ''' + code.freevars[n] +
-         ''' referenced before assignment in enclosing scope')
-       Else
-        RaiseExc(exUnboundLocal, 'local variable ''' + code.cellvars[arg] +
-         ''' referenced before assignment');
-      End;
-      sp^ := r;
-      Inc(sp);
-     End;
-    STORE_DEREF: Begin
-      TPyCell(fast[Length(code.varnames) + arg].o).v := sp[-1];
-      Dec(sp);
      End;
     DELETE_DEREF: Begin
       cell := TPyCell(fast[Length(code.varnames) + arg].o);
@@ -26435,35 +26731,11 @@ Begin
         'assignment');
       cell.v.k := vkNull;
      End;
-    BUILD_TUPLE: Begin
-      tup := NewTuple(arg);
-      For i := 0 To arg - 1 Do tup.items[i] := sp[i - arg];
-      Dec(sp, arg);
-      sp^ := VObj(tup);
-      Inc(sp);
-     End;
-    BUILD_LIST: Begin
-      lst := NewList;
-      SetLength(lst.items, arg);
-      For i := 0 To arg - 1 Do lst.items[i] := sp[i - arg];
-      lst.cnt := arg;
-      Dec(sp, arg);
-      sp^ := VObj(lst);
-      Inc(sp);
-     End;
     BUILD_SET: Begin
       st := AllocSet(False);
       For i := 0 To arg - 1 Do ObjAddSet(st, sp[i - arg]);
       Dec(sp, arg);
       sp^ := VObj(st);
-      Inc(sp);
-     End;
-    BUILD_MAP: Begin
-      d := AllocDict;
-      For i := 0 To arg - 1 Do DictSetItem(d, sp[2 * i - 2 * arg],
-       sp[2 * i - 2 * arg + 1]);
-      Dec(sp, 2 * arg);
-      sp^ := VObj(d);
       Inc(sp);
      End;
     BUILD_CONST_KEY_MAP: Begin
@@ -26479,18 +26751,6 @@ Begin
       For i := 0 To arg - 1 Do s := s + TPyStr(sp[i - arg].o).s;
       Dec(sp, arg);
       sp^ := VStr(s);
-      Inc(sp);
-     End;
-    BUILD_SLICE: Begin
-      If arg = 3 Then Begin
-       r := NewSlice(sp[-3], sp[-2], sp[-1]);
-       Dec(sp, 3);
-      End
-      Else Begin
-       r := NewSlice(sp[-2], sp[-1], vNone);
-       Dec(sp, 2);
-      End;
-      sp^ := r;
       Inc(sp);
      End;
     BUILD_LIST_UNPACK, BUILD_TUPLE_UNPACK, BUILD_TUPLE_UNPACK_WITH_CALL,
@@ -26523,95 +26783,6 @@ Begin
       sp^ := VObj(d);
       Inc(sp);
      End;
-    LOAD_ATTR: Begin
-      a := sp[-1];
-      nm := nameObjs[arg];
-      If Not GetAttrOpt(a, nm, r) Then RaiseAttrError(a, nm.s);
-      sp[-1] := r;
-     End;
-    LOAD_METHOD: Begin
-      a := sp[-1];
-      nm := nameObjs[arg];
-      ok := False;
-      If a.k = vkObj Then Begin
-       If (Not (IsK(a.o, okType))) And (Not (IsK(a.o, okSuper))) And
-        (Not (IsK(a.o, okModule))) And LookupTypeO(a.o.cls, nm, meth) And
-        (meth.k = vkObj) And (((IsK(meth.o, okFunc)) And
-        Not TPyFunc(meth.o).nobind) Or
-        ((IsK(meth.o, okBuiltin)) And TPyBuiltin(meth.o).isMethod)) Then Begin
-        If (a.o.idict = Nil) Or Not DictGetO(a.o.idict, nm, r) Then ok := True;
-       End;
-      End
-      Else If LookupTypeO(TypeOf(a), nm, meth) And (meth.k = vkObj) And
-       (((IsK(meth.o, okFunc)) And Not TPyFunc(meth.o).nobind) Or
-       ((IsK(meth.o, okBuiltin)) And
-       TPyBuiltin(meth.o).isMethod)) Then ok := True;
-      If ok Then Begin
-       sp[-1] := meth;
-       sp^ := a;
-       Inc(sp);
-      End
-      Else Begin
-       If Not GetAttrOpt(a, nm, r) Then RaiseAttrError(a, nm.s);
-       sp[-1] := vNull;
-       sp^ := r;
-       Inc(sp);
-      End;
-     End;
-    COMPARE_OP: Begin
-      b := sp[-1];
-      a := sp[-2];
-      Dec(sp);
-      If (a.k = vkInt) And (b.k = vkInt) And (arg <= 5) Then Begin
-       Case arg Of
-        0: ok := a.i < b.i;
-        1: ok := a.i <= b.i;
-        2: ok := a.i = b.i;
-        3: ok := a.i <> b.i;
-        4: ok := a.i > b.i;
-       Else ok := a.i >= b.i;
-       End;
-       sp[-1] := VBool(ok);
-      End
-      Else If (a.k = vkFloat) And (b.k = vkFloat) And (arg <= 5) Then Begin
-       Case arg Of
-        0: ok := a.d < b.d;
-        1: ok := a.d <= b.d;
-        2: ok := a.d = b.d;
-        3: ok := a.d <> b.d;
-        4: ok := a.d > b.d;
-       Else ok := a.d >= b.d;
-       End;
-       sp[-1] := VBool(ok);
-      End
-      Else Begin
-       f.sp := sp;
-       Case arg Of
-        0..5: Begin
-          CmpRawSet := False;
-          ok := ValCompare(a, b, arg);
-          If CmpRawSet And (((a.k = vkObj) And a.o.cls.userdef) Or
-           ((b.k = vkObj) And b.o.cls.userdef)) Then Begin
-           sp[-1] := CmpRaw;
-           CmpRawSet := False;
-          End Else sp[-1] := VBool(ok);
-         End;
-        6: sp[-1] := VBool(ContainsOp(b, a));
-        7: sp[-1] := VBool(Not ContainsOp(b, a));
-        8, 9: Begin
-          If a.k <> b.k Then ok := False
-          Else If a.k = vkObj Then ok := a.o = b.o
-          Else If a.k = vkNone Then ok := True
-          Else If a.k = vkFloat Then ok := PQWord(@a.d)^ = PQWord(@b.d)^
-          Else ok := a.i = b.i;
-          If arg = 9 Then ok := Not ok;
-          sp[-1] := VBool(ok);
-         End;
-       Else
-        sp[-1] := VBool(ExcMatch(a, b));
-       End;
-      End;
-     End;
     IMPORT_NAME: Begin
       b := sp[-1];
       a := sp[-2];
@@ -26625,42 +26796,6 @@ Begin
       r := ImportFromName(a, nameObjs[arg].s);
       sp^ := r;
       Inc(sp);
-     End;
-    JUMP_FORWARD: Inc(ip, arg);
-    JUMP_ABSOLUTE: Begin
-      ip := arg;
-      If (GcCount - GcLastLive > GcThreshold) And (NestDepth = 1) And
-       GcEnabled Then Begin
-       f.sp := sp;
-       GcCollect;
-      End;
-      If PendingInterrupt Then Begin
-       PendingInterrupt := False;
-       f.ip := ip;
-       RaiseExc(exKeyboardInterrupt, '');
-      End;
-     End;
-    JUMP_IF_FALSE_OR_POP: Begin
-      If sp[-1].k = vkBool Then ok := sp[-1].i <> 0
-      Else ok := IsTrue(sp[-1]);
-      If Not ok Then ip := arg Else Dec(sp);
-     End;
-    JUMP_IF_TRUE_OR_POP: Begin
-      If sp[-1].k = vkBool Then ok := sp[-1].i <> 0
-      Else ok := IsTrue(sp[-1]);
-      If ok Then ip := arg Else Dec(sp);
-     End;
-    POP_JUMP_IF_FALSE: Begin
-      If sp[-1].k = vkBool Then ok := sp[-1].i <> 0
-      Else ok := IsTrue(sp[-1]);
-      Dec(sp);
-      If Not ok Then ip := arg;
-     End;
-    POP_JUMP_IF_TRUE: Begin
-      If sp[-1].k = vkBool Then ok := sp[-1].i <> 0
-      Else ok := IsTrue(sp[-1]);
-      Dec(sp);
-      If ok Then ip := arg;
      End;
     RAISE_VARARGS: Begin
       Case arg Of
@@ -26680,95 +26815,6 @@ Begin
        Dec(sp, 2);
        f.sp := sp;
        DoRaise(a, b, 2);
-      End;
-     End;
-    CALL_FUNCTION: Begin
-      If (GcCount - GcLastLive > GcThreshold) And (NestDepth = 1) And
-       GcEnabled Then Begin
-       f.sp := sp;
-       GcCollect;
-      End;
-      a := sp[-arg - 1];
-      If (a.k = vkObj) And ((a.o.otag = okFunc)) Then Begin
-       f.ip := ip;
-       fnobj := TPyFunc(a.o);
-       f.sp := sp - arg - 1;
-       If PushPyCall(fnobj, sp - arg, arg, Nil, Nil, Nil, r) Then Begin
-        Break;
-       End;
-       sp := f.sp;
-       sp^ := r;
-       Inc(sp);
-      End
-      Else Begin
-       f.sp := sp;
-       r := CallValue(a, sp - arg, arg, Nil);
-       Dec(sp, arg + 1);
-       sp^ := r;
-       Inc(sp);
-      End;
-     End;
-    CALL_METHOD: Begin
-      If (GcCount - GcLastLive > GcThreshold) And (NestDepth = 1) And
-       GcEnabled Then Begin
-       f.sp := sp;
-       GcCollect;
-      End;
-      a := sp[-arg - 2];
-      If a.k = vkNull Then Begin
-       { (NULL, callable) }
-       b := sp[-arg - 1];
-       npos := arg;
-       n := arg;
-       i := 1;
-      End
-      Else Begin
-       b := a;
-       npos := arg + 1;
-       n := arg + 1;
-       i := 0;
-      End;
-      If (b.k = vkObj) And ((b.o.otag = okFunc)) Then Begin
-       f.ip := ip;
-       f.sp := sp - arg - 2;
-       If PushPyCall(TPyFunc(b.o), sp - npos, npos, Nil, Nil, Nil, r) Then
-        Break;
-       sp := f.sp;
-       sp^ := r;
-       Inc(sp);
-      End
-      Else Begin
-       f.sp := sp;
-       r := CallValue(b, sp - npos, npos, Nil);
-       Dec(sp, arg + 2);
-       sp^ := r;
-       Inc(sp);
-      End;
-      lvl := i;
-     End;
-    CALL_FUNCTION_KW: Begin
-      tup := TPyTuple(sp[-1].o);
-      nkw := Length(tup.items);
-      npos := arg - nkw;
-      a := sp[-arg - 2];
-      If (a.k = vkObj) And ((a.o.otag = okFunc)) Then Begin
-       f.ip := ip;
-       f.sp := sp - arg - 2;
-       If PushPyCall(TPyFunc(a.o), sp - 1 - arg, npos, sp - 1 - nkw, tup,
-        Nil, r) Then Break;
-       sp := f.sp;
-       sp^ := r;
-       Inc(sp);
-      End
-      Else Begin
-       kwd := AllocDict;
-       For i := 0 To nkw - 1 Do DictSetItem(kwd, tup.items[i], sp[-1 - nkw +
-         i]);
-       f.sp := sp;
-       r := CallValue(a, sp - 1 - arg, npos, kwd);
-       Dec(sp, arg + 2);
-       sp^ := r;
-       Inc(sp);
       End;
      End;
     CALL_FUNCTION_EX: Begin
@@ -26802,31 +26848,6 @@ Begin
        sp^ := r;
        Inc(sp);
       End;
-     End;
-    MAKE_FUNCTION: Begin
-      a := sp[-1];
-      b := sp[-2];
-      n := PopCnt(arg And 15);
-      fnobj := MakeFunctionObj(b, a, arg, sp - 2 - n);
-      Dec(sp, 2 + n);
-      sp^ := VObj(fnobj);
-      Inc(sp);
-     End;
-    LIST_APPEND: Begin
-      a := sp[-1];
-      Dec(sp);
-      ObjAdd(TPyList(sp[-arg].o), a);
-     End;
-    SET_ADD: Begin
-      a := sp[-1];
-      Dec(sp);
-      ObjAddSet(TPySet(sp[-arg].o), a);
-     End;
-    MAP_ADD: Begin
-      b := sp[-1];
-      a := sp[-2];
-      Dec(sp, 2);
-      DictSetItem(TPyDict(sp[-arg].o), a, b);
      End;
     FORMAT_VALUE: Begin
       s := '';
@@ -31510,7 +31531,7 @@ Begin
  Result := MakeInt(False, m);
 End;
 
-Function SelfList(a: PVal): TPyList;
+Function SelfList(a: PVal): TPyList; Register;
 Begin
  Result := TPyList(a[0].o);
 End;
@@ -31918,7 +31939,7 @@ End;
 { ------------------------------------------------------------
   dict
   ------------------------------------------------------------ }
-Function SelfDict(a: PVal): TPyDict;
+Function SelfDict(a: PVal): TPyDict; Register;
 Begin
  Result := TPyDict(a[0].o);
 End;
@@ -42831,7 +42852,7 @@ Begin
  End;
 End;
 
-Function IterNext(o: Pointer; Var r: TVal): Boolean;
+Function IterNext(o: Pointer; Var r: TVal): Boolean; Register;
 Begin
  Case TPyObj(o).otag Of
   okGen: Result := GenNext(TPyGen(o), r);

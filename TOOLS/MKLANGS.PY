@@ -4,8 +4,9 @@
 # @created: 2026
 # @website(https://www.gladir.com/os2-0)
 # @description: MKLANGS - outil hote : ecrit dans INSTALL.PAS, PMSHELL.PAS
-#   et LAUNCHPAD.PAS les tables des 47 langues et les textes des 32
-#   langues ajoutees en 2026-12 (Bengali a Vietnamien).
+#   et LAUNCHPAD.PAS les tables des 49 langues et les textes des 32
+#   langues ajoutees en 2026-12 (Bengali a Vietnamien) et des deux de la
+#   demande 162 (irlandais, maltais).
 #
 # Usage : python3 TOOLS/MKLANGS.PY            (ecrit les trois sources)
 #         python3 TOOLS/MKLANGS.PY --ref [XX] (liste des textes a traduire,
@@ -28,14 +29,16 @@
 #   { --- debut des trente-deux langues (TOOLS/MKLANGS.PY) --- }
 #   { --- fin des trente-deux langues --- }
 # de chaque source :
-#   - les tables Lx* des 47 langues (code de SET LANGUAGE=, codes aussi
+#   - les tables Lx* des 49 langues (code de SET LANGUAGE=, codes aussi
 #     reconnus, page de codes, pays, ecriture de droite a gauche, nom en
 #     lettres latines, nom dans sa propre ecriture et sa page de codes,
 #     ordre de la liste des langues) ;
 #   - INSTALL.PAS : NxIdx (numero d'un texte anglais) et NxText (texte
-#     dans la langue Lg, 15 a 46) ;
+#     dans la langue Lg, 15 a 48) ;
 #   - PMSHELL.PAS et LAUNCHPAD.PAS : NtGet (texte K de TrIdx dans la
-#     langue Lg, 15 a 46).
+#     langue Lg, 15 a 48).
+# Les lignes de debut et de fin gardent leur texte ("trente-deux
+# langues") : elles reperent la partie ecrite dans les sources.
 # Les textes sont mis bout a bout (chacun precede de sa longueur) dans un
 # tableau de chaines de 254 octets (le runtime d'OS2PC ne copie pas plus
 # de 254 caracteres), en octets de la page de codes de la
@@ -109,7 +112,7 @@ def lit(b):
 # ---------------------------------------------------------------------
 def group(l):
     cp = l['cp']
-    if cp in (850, 852, 857, 921, 1258):
+    if cp in (850, 852, 853, 857, 921, 1258):
         return 0
     if cp == 869:
         return 1
@@ -134,7 +137,7 @@ def lang_tables():
     o = []
     o.append('{ ECRIT PAR TOOLS/MKLANGS.PY (donnees de TOOLS/LANGUES.PY et')
     o.append('  TOOLS/TRAD/*.TXT) : ne pas modifier a la main.')
-    o.append('  Les 47 langues : LxCode (SET LANGUAGE=), LxCp (page de codes de')
+    o.append('  Les %d langues : LxCode' % len(L) + ' (SET LANGUAGE=), LxCp (page de codes de')
     o.append('  l\'affichage), LxCtry (pays, code de COUNTRY=), LxRtl (1 : ecriture')
     o.append('  de droite a gauche, texte en ordre visuel), LxLatin (nom en lettres')
     o.append('  latines), LxNative (nom dans sa propre ecriture, octets de la page')
@@ -240,7 +243,7 @@ def gen_install():
     texts, ofs, miss = encode_all(rows, 'INSTALL')
     o = [BEGIN]
     o += lang_tables()
-    o.append('{ textes de l\'assistant dans les langues 15 a 46 : NxOfs[(langue - 15)')
+    o.append('{ textes de l\'assistant dans les langues 15 a %d : NxOfs[(langue - 15)' % (lg.NLANG - 1))
     o.append('  * NxN + numero] (-1 : pas de traduction, le texte reste en anglais) }')
     o.append('Const')
     o.append('  NxN = %d;' % len(rows))
@@ -275,7 +278,7 @@ def gen_install():
             o.append('  End;')
     o.append('End;')
     o.append('')
-    o.append('{ texte anglais E dans la langue Lg (15 a 46) ; faux sans traduction }')
+    o.append('{ texte anglais E dans la langue Lg (15 a %d) ; faux sans traduction }' % (lg.NLANG - 1))
     o.append('Function NxText(Lg : LongInt; E : String; Var R : String) : Boolean;')
     o.append('Var K, O, P : LongInt; V : String;')
     o.append('Begin')
@@ -298,7 +301,7 @@ def gen_shell(rows):
     texts, ofs, miss = encode_all(rows, None)
     o = [BEGIN]
     o += lang_tables()
-    o.append('{ textes du bureau dans les langues 15 a 46 : NtOfs[(langue - 15) * NtN')
+    o.append('{ textes du bureau dans les langues 15 a %d : NtOfs[(langue - 15) * NtN' % (lg.NLANG - 1))
     o.append('  + K] (K : numero de TrIdx ; -1 : pas de traduction, texte anglais) }')
     o.append('Const')
     o.append('  NtN = %d;' % len(rows))
@@ -309,7 +312,7 @@ def gen_shell(rows):
     o += ofs_lines('NtOfs', ofs, 12)
     o.append('')
     o += blob_get('Nt')
-    o.append('{ texte K (numero de TrIdx) dans la langue Lg (15 a 46) ; \'\' sans')
+    o.append('{ texte K (numero de TrIdx) dans la langue Lg (15 a %d) ; \'\' sans' % (lg.NLANG - 1))
     o.append('  traduction }')
     o.append('Function NtText(K, Lg : LongInt) : String;')
     o.append('Begin')

@@ -7730,7 +7730,7 @@ Const
   dtDbSet = 9; dtOptions = 10; dtAbout = 11; dtInput = 12; dtMove = 13;
   { mots des phrases de passe (francais, sans accents ; 256 mots = 8 bits par mot) }
   NWords = 256;
-  WordList : Array[0..NWords - 1] Of String[9] = (
+  WordList : Array[0..NWords - 1] Of String[10] = (
     'abeille', 'abricot', 'acier', 'agneau', 'aigle', 'aiguille', 'album', 'allumette',
     'amande', 'ananas', 'ancre', 'anneau', 'antenne', 'arbre', 'arche', 'argent',
     'armoire', 'arrosoir', 'atelier', 'avion', 'avocat', 'badge', 'bague', 'baleine',

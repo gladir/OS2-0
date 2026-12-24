@@ -91,8 +91,36 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Zero CodeView (dossier Developer Kit du bureau, commande CV) : débogueur en mode texte dans l'esprit de CodeView, porté et complété du prototype CV.PAS du dépôt DEV-COOLS ; il tourne en session plein écran ou dans une fenêtre OS/2 (souris dans les deux) ; menus Fichier, Edition, Vue, Recherche, Exécute, Surveille, Options, Appels, Aide ; fenêtres Source (source, mixte, assembleur 386), Mémoire, Registres, 8087, Locale, Surveille, Commande et Aide ; vrai débogage par le noyau (DosExecPgm EXEC_TRACE, KrnTaskCtl 60 à 71) ; symboles de la carte .MAP d'OS2PC (<code>-GD</code>) ; exemple IMAGE/CV/CVDEMO.PAS dans C:\CV ; mode <code>/TEST</code> sur COM1.</td>
 		</tr>
 		<tr>
+			<td><b>DDINSTAL.PAS</b></td>
+			<td>Cette application, Configuration des unités (dossier Configuration du système, DDINSTAL.EXE, nouveau, demande 165), installe des pilotes de périphériques décrits par un profil <b>.DDP</b>, à la façon de Device Driver Install d'OS/2 Warp : répertoire source (A:\ par défaut) et de destination (C:\), boutons Parcourir..., Installer, Annuler et Aide ; lecture des balises <code>:TITLE.</code>, <code>:KEY.</code>, <code>:FILES.</code> et <code>:CONFIG.SYS.</code> (macro <code>$PATH$</code>), liste des pilotes à cocher, copie des fichiers, copie de sauvegarde de CONFIG.SYS (CONFIG.001, CONFIG.002...) puis mise à jour des lignes (SET, IFS=, DEVICE=, BASEDEV=, RUN=... remplacées ou ajoutées, jamais en double) ; option <code>/TEST</code> (30 essais sur COM1). Voir <a href="Programmes-Système#configuration-des-unités-ddinstalpas-nouveau-demande-165">Configuration des unités</a>.</td>
+		</tr>
+		<tr>
 			 <td><b>DEBUG.PAS</b></td>
 			 <td>Cette commande permet de deboguer un programme.</td>
+		</tr>
+		<tr>
+			<td><b>DIS6502.PAS</b></td>
+			<td>Désassembleur MOS 6502 : listing, ou source réassemblable par ASM6502 avec -S (ORG, étiquettes Lxxxx, DB). -A origine, -D zone de données, -O fichier de sortie ; nombres 512, $0200, 0x0200 ou 0200H. Les opcodes non documentés sont écrits en DB en mode -S. Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>DIS6809.PAS</b></td>
+			<td>Désassembleur Motorola 6809 : reconnaît les modules OS-9 (en-tête, nom, point d'entrée, CRC) ; source réassemblable par OS9ASM avec -S (OPT M, ORG, PCR, FCB pour les encodages que l'assembleur ne reproduit pas). Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>DIS8080.PAS</b></td>
+			<td>Désassembleur Intel 8080/8085 (RIM, SIM) : listing ou source réassemblable par ASM8080 (-S) ; un .COM prend l'origine 0100H ; -d ADDR COUNT est aussi admis. Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>DISCRAY1.PAS</b></td>
+			<td>Désassembleur du supercalculateur Cray-1 (parcelles de 16 bits, adresses en octal) : -LE parcelles petit-boutistes, -NC sans les parcelles en octal ; codes vectoriels 160 à 177 décodés ; code de retour 4 si des instructions sont tronquées. Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>DISDCU.PAS</b></td>
+			<td>Décompile une unité Delphi compilée (.DCU Win32, Delphi 2 à 11 environ) en source .PAS : uses, types simples, variables, constantes, classes et procédures, avec le code 80386 désassemblé dans un bloc asm et les appels nommés par les correctifs. Code de retour 0 (complet), 1 (erreur) ou 2 (partiel). Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>DISEXE.PAS</b></td>
+			<td>Désassembleur de programmes .EXE MZ (DOS 16 bits) et PE 32 bits : source .ASM (syntaxe MASM) avec étiquettes sub_/loc_, importations, données et chaînes, puis un rapport. Nouveau décodeur x86 (8086 à P6, x87, préfixes, ModR/M, SIB), vérifié contre objdump. Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
 		</tr>
 		<tr>
 			<td><b>DISKCOMP.PAS</b></td>
@@ -109,6 +137,38 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>DISKPC.PAS</b></td>
 			<td>Cette commande (portée du dépôt corail) copie des fichiers dans une image de disquette ou de disque FAT12/FAT16 (fichier .IMG brut, format lu dans le secteur d'amorce) : <code>DISKPC image.img fichier1 [fichier2 ...] [/SYS:fichier]</code>.</td>
+		</tr>
+		<tr>
+			<td><b>DISNT.PAS</b></td>
+			<td>Analyseur et désassembleur d'images PE/COFF de Windows NT (programmes, DLL, pilotes .SYS ; les EXE et DLL d'OS2-Zero sont aussi des PE32) : en-têtes, sections, importations (DLL!fonction), exportations, relogements, chaînes, et code 32 bits avec appels nommés par l'IAT. /O: /IMPORTS /EXPORTS /RELOC /STRINGS /ENTRY /XREF /DEMANGLE /SYSCALL /ASM:NASM... (DISNT /?). Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>DISOBJ.PAS</b></td>
+			<td>Analyse et désassemble un fichier objet .OBJ, OMF (MASM, TASM, Turbo Pascal, NASM, 16 et 32 bits) ou COFF i386 : chaque enregistrement (LNAMES, SEGDEF, PUBDEF, EXTDEF, LEDATA, FIXUPP...) ou les sections et symboles COFF, et le code annoté par les corrections. Sans fichier, il le demande ; sans sortie, le résultat va à l'écran. Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>DISOVL.PAS</b></td>
+			<td>Désassemble un overlay DOS (.OVL, en-tête MZ) en .ASM 8086/80286/80386 : suit le flux d'exécution, nomme les sous-programmes et les étiquettes, applique les relogements MZ, annote les interruptions DOS et les ports, signale les instructions du mode protégé et finit par un rapport. Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>DISPAK.PAS</b></td>
+			<td>Désassemble une cartouche .PAK du TRS-80 Color Computer 3 (6809E ou HD6309 avec -cpu 6309 ; en-tête PAK reconnu, ou ROM brute) en .ASM, liste .LST ou texte : étiquettes, octets, cycles, registres GIME/SAM/PIA, EQU, références croisées, chaînes, symboles (-symbols). DISPAK -h pour toutes les options. Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>DISPCODE.PAS</b></td>
+			<td>Désassembleur de p-code UCSD p-System II ; la sortie est relue telle quelle par ASMPCODE. Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>DISPRG.PAS</b></td>
+			<td>Désassembleur des programmes Atari ST (.PRG, .TOS, .TTP, .APP, .GTP, .ACC, 68000) en source .S : sections TEXT, DATA et BSS, table des symboles, relogements ; les modes d'adressage interdits sur le 68000 deviennent des DC.W. Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>DISSYS.PAS</b></td>
+			<td>Désassembleur récursif de noyaux et pilotes DOS 16 bits (MSDOS.SYS, IO.SYS, pilotes DEVICE=, .COM, .EXE MZ, image brute comme OS2LDR) : suit les CALL et JMP, annote l'en-tête de pilote (Strategy, Interrupt), les appels INT 21h/2Fh/13h/10h et les structures DOS (DPB, SFT, MCB, InDOS). Exemple : DISSYS C:\OS2LDR /FMT:RAW /SEG:2000 /O:D:\LDR.ASM. Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>DISZ80.PAS</b></td>
+			<td>Désassembleur Zilog Z80 complet (CB, ED, DD/FD, DDCB, IXH/IXL, SLL) : listing ou source réassemblable par ASMZ80 (-S). Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
 		</tr>
 		<tr>
 			<td><b>EDIT.PAS</b></td>
@@ -491,6 +551,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>OS2-Zero Debugger (dossier Developer Kit du bureau) : débogueur des programmes d'OS/2-0 dans l'esprit de Turbo Debugger, avec l'apparence de Presentation Manager : désassembleur x86 32 bits coloré, registres, mémoire, pile, points d'arrêt, pas à pas, exceptions. Options /ARRET:NOM et /RETOUR (utilisées par Pascal Developer).</td>
 		</tr>
 		<tr>
+			<td><b>IMAGE/DDINSTAL/*.DDP</b></td>
+			<td>Profils de pilote d'exemple de Configuration des unités (DDINSTAL.PAS, nouveau, demande 165), copiés avec les pilotes qu'ils installent dans <code>C:\DDINSTAL</code> : <code>SBLASTER.DDP</code> (carte son Sound Blaster 16 : SBAUDIO.DLL, <code>SET AUDIODRIVER=SBAUDIO</code> et <code>SET BLASTER=A220 I5 D1 H5 T6</code>) et <code>PCNET.DDP</code> (carte réseau AMD PCnet : PCNET.DLL, <code>SET NETDRIVER=PCNET</code>).</td>
+		</tr>
+		<tr>
 			<td><b>IMAGE/CV/CVDEMO.PAS</b></td>
 			<td>Programme d'exemple de Zero CodeView (procédures CARRE, REMPLIR, SOMME, racine carrée par le 8087), compilé par BUILD avec <code>OS2PC -GD</code> dans C:\CV (CVDEMO.EXE, sa carte CVDEMO.MAP et son source) ; le mode <code>CV /TEST</code> s'en sert.</td>
 		</tr>
@@ -652,7 +716,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/NC.PAS</b></td>
-			<td>North Commander (dossier Système OS2-Zero du bureau) : gestionnaire de fichiers à deux panneaux d'après NC.PAS du dépôt NORTONCOMMANDER-0, avec les menus et l'apparence d'OS/2 ; panneaux bref, complet, info, arbre et vue rapide, tris, filtres, sélection par groupe ; barre des touches de fonction en bas (F1 à F10, avec Maj, Ctrl et Alt) ; visualiseur ASCII et hexadécimal, éditeur interne, ligne de commande avec historique et écran de sortie, menu utilisateur NC.MNU, extensions NC.EXT (avec en repli les associations intégrées des programmes d'OS2-Zero : NES, vidéos, SVR, P4, M...), recherche de fichiers, arbre NCD, comparaison des répertoires, configuration NC.INI.</td>
+			<td>North Commander (dossier Système OS2-Zero du bureau) : gestionnaire de fichiers à deux panneaux d'après NC.PAS du dépôt NORTONCOMMANDER-0, avec les menus et l'apparence d'OS/2 ; panneaux bref, complet, info, arbre et vue rapide, tris, filtres, sélection par groupe ; barre des touches de fonction en bas (F1 à F10, avec Maj, Ctrl et Alt) ; visualiseur ASCII et hexadécimal, éditeur interne, ligne de commande avec historique et écran de sortie, menu utilisateur NC.MNU, extensions NC.EXT (avec en repli les associations intégrées des programmes d'OS2-Zero : NES, vidéos, SVR, P4, M...), recherche de fichiers, arbre NCD, comparaison des répertoires, configuration NC.INI. Nouveau (demande 156) : <b>mode texte</b> complet (VIOCALLS, KBDCALLS, MOUCALLS ; séquences ANSI dans un terminal SSH ou sur la console série) quand il est lancé d'une session OS/2 plein écran ou de SSH, fenêtre du Presentation Manager inchangée du bureau ou d'une fenêtre OS/2 ; paramètres <code>/TEXT</code>, <code>/GUI</code> (<code>/GRAPHICS</code>), <code>/?</code>.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/WINOS2.PAS</b></td>
@@ -679,11 +743,11 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Exemples de l'émulateur C64, copiés dans <code>C:\C64</code> (le lecteur 8) : BONJOUR.PAS (compilé par <code>OS2PC -CC64</code> en BONJOUR.PRG, lancé par <code>C64 /TEST</code>), DEMO.PAS (compilé par <code>OS2PC -CC64ROM</code> en DEMO.PRG : bandes de couleur dans la bordure et une balle en sprite), PREMIERS.BAS, COULEURS.BAS et GAMME.BAS (listings BASIC tapés par l'émulateur).</td>
 
 			<td><b>APPS/APPLE2.PAS</b></td>
-			<td>Apple II (dossier Système OS2-Zero, objets « Fenêtre Apple II » et « Apple II plein écran ») : émulateur de l'Apple II+ (6502 au cycle près, 48 Ko et carte langage, clavier, texte, basse et haute résolution en couleur ou monochrome, haut-parleur par MDM.DLL, manettes par GAMEPAD.DLL ou la souris, Disk II dans le connecteur 6 : images .DSK, .DO et .PO de 140 Ko en lecture et en écriture). Charge les binaires .BIN (en-tête de 4 octets) et les programmes BASIC en texte (.BAS), colle le presse-papiers au clavier ; <code>/FS</code> (plein écran), <code>/ROM:</code>, <code>/TEST</code> (essais sur COM1), <code>/?</code>. Aucune ROM d'Apple : il démarre sur la ROM maison <code>C:\APPLE2\OS2ZERO.ROM</code>.</td>
+			<td>Apple II (dossier Système OS2-Zero, objets « Fenêtre Apple II » et « Apple II plein écran ») : émulateur de l'Apple II+ (6502 au cycle près, 48 Ko et carte langage, clavier, texte, basse et haute résolution en couleur ou monochrome, haut-parleur par MDM.DLL, manettes par GAMEPAD.DLL ou la souris, Disk II dans le connecteur 6 : images .DSK, .DO et .PO de 140 Ko en lecture et en écriture ; depuis la demande 153 aussi .NIB, .WOZ (lecture seule) et .2MG, et un disque dur ProDOS .HDV dans le connecteur 5 ; DOS 3.3 et ProDOS avec BASIC.SYSTEM démarrent et marchent). Charge les binaires .BIN (en-tête de 4 octets) et les programmes BASIC en texte (.BAS), colle le presse-papiers au clavier ; <code>/FS</code> (plein écran), <code>/ROM:</code>, <code>/TEST</code> (essais sur COM1), <code>/?</code>. Aucune ROM d'Apple : il démarre sur la ROM maison <code>C:\APPLE2\OS2ZERO.ROM</code> (ou sur <code>C:\APPLE2\APPLE2.ROM</code>, une ROM d'origine que l'utilisateur fournit).</td>
 		</tr>
 		<tr>
 			<td><b>APPS/APPLEROM.PAS</b></td>
-			<td>ROM maison de l'Apple II, écrite en Pascal et compilée par <code>OS2PC -CAPPLEIIROM</code> (compilateur Pascal → 6502 R65) en une image de 12 Ko ($D000-$FFFF) : moniteur compatible (points d'entrée officiels COUT, RDKEY, GETLN, HOME, PLOT..., page zéro et page 3, moniteur interactif) et BASIC compatible Applesoft (jetons, page zéro, format des lignes et des variables, nombres de 5 octets, messages d'erreur, texte, GR et HGR, ONERR, LOAD et SAVE vers C:\APPLE2). Message de démarrage « OS2-ZERO ][ ».</td>
+			<td>ROM maison de l'Apple II, écrite en Pascal et compilée par <code>OS2PC -CAPPLEIIROM</code> (compilateur Pascal → 6502 R65) en une image de 14 Ko ($C800-$FFFF depuis la demande 153 ; 12 Ko de $D000 à $FFFF avant) : moniteur compatible (points d'entrée officiels COUT, RDKEY, GETLN, HOME, PLOT..., page zéro et page 3, moniteur interactif) et BASIC compatible Applesoft (jetons, page zéro, format des lignes et des variables, nombres de 5 octets, messages d'erreur, texte, GR et HGR, ONERR, LOAD et SAVE vers C:\APPLE2). Message de démarrage « OS2-ZERO ][ ». Depuis la demande 153 : les points d'entrée d'Applesoft appelés par DOS 3.3 et BASIC.SYSTEM de ProDOS ($D43C, $D4F2, $D61A, $D665, $D7D2, $D820, $D865, $ED24, $F88E...).</td>
 		</tr>
 		<tr>
 			<td><b>IMAGE/APPLE2/*.*</b></td>
@@ -903,7 +967,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>TOOLS/MKSBCS.PY</b></td>
-			<td>Outil hôte (nouveau) : écrit les polices des pages de codes 866 (cyrillique), 864 (arabe), 852 (roumain) et 850 (lettres absentes de la police du VGA, page 437 : ã, õ, ø...), 4 x 128 caractères de 8 x 16 points de GNU Unifont, dans DLL/PMWIN.PAS et DLL/PMGPI.PAS (tableau <code>SbFontL</code>) ; <code>python3 TOOLS/MKSBCS.PY /usr/share/unifont .</code> ; la construction n'en a pas besoin. Nouveau : aussi les pages 857, 869, 862, 874, 921, 1125, 1048, 1258 et 1006 des trente-deux langues (<code>SbNewMap</code>, <code>SbZwMap</code>, glyphes précomposés du vietnamien <code>VnKey</code>, <code>VnFontL</code>) et les majuscules de ces pages dans DLL/DOSCALLS.PAS (<code>UpNewTab</code>).</td>
+			<td>Outil hôte (nouveau) : écrit les polices des pages de codes 866 (cyrillique), 864 (arabe), 852 (roumain) et 850 (lettres absentes de la police du VGA, page 437 : ã, õ, ø...), 4 x 128 caractères de 8 x 16 points de GNU Unifont, dans DLL/PMWIN.PAS et DLL/PMGPI.PAS (tableau <code>SbFontL</code>) ; <code>python3 TOOLS/MKSBCS.PY /usr/share/unifont .</code> ; la construction n'en a pas besoin. Nouveau : aussi les pages 857, 869, 862, 874, 921, 1125, 1048, 1258 et 1006 des trente-deux langues (<code>SbNewMap</code>, <code>SbZwMap</code>, glyphes précomposés du vietnamien <code>VnKey</code>, <code>VnFontL</code>) et les majuscules de ces pages dans DLL/DOSCALLS.PAS (<code>UpNewTab</code>). Nouveau (demande 162) : aussi la page 853 (Latin-3, maltais : ċ ġ ħ ż), avec le codec de TOOLS/CP853.PY.</td>
 		</tr>
 		<tr>
 			<td><b>TOOLS/CP864.PY</b></td>
@@ -927,7 +991,11 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>TOOLS/LANGUES.PY</b></td>
-			<td>Module hôte (nouveau) : description des trente-deux nouvelles langues (code, codes aussi reconnus, page de codes, pays, clavier, nom dans son écriture), conversion d'un texte dans la page de la langue (857, 869, 862 et 1006 en ordre visuel, 874, 921, 1048, 1125, 1258 décomposée, ISCII), formes de l'ourdou, clefs des textes ; utilisé par MKLANGS.PY et MKISCII.PY.</td>
+			<td>Module hôte (nouveau) : description des trente-deux nouvelles langues (code, codes aussi reconnus, page de codes, pays, clavier, nom dans son écriture), conversion d'un texte dans la page de la langue (857, 869, 862 et 1006 en ordre visuel, 874, 921, 1048, 1125, 1258 décomposée, ISCII), formes de l'ourdou, clefs des textes ; utilisé par MKLANGS.PY et MKISCII.PY. Nouveau (demande 162) : aussi l'irlandais (GA, page 850, pays 353) et le maltais (MT, page 853, pays 356), langues 47 et 48.</td>
+		</tr>
+		<tr>
+			<td><b>TOOLS/CP853.PY</b></td>
+			<td>Module hôte (nouveau, demande 162) : codec <code>cp853</code> (page de codes Latin-3 d'IBM, ISO 8859-3 : maltais ċ Ċ ġ Ġ ħ Ħ ż Ż), que Python n'a pas ; table des 128 caractères du haut de la page (octets AAh, D0h, D1h, DDh, EEh, F1h, FBh sans caractère) ; utilisé par LANGUES.PY, MKLANGS.PY et MKSBCS.PY.</td>
 		</tr>
 		<tr>
 			<td><b>TOOLS/MKLANGS.PY</b></td>
@@ -935,7 +1003,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>TOOLS/TRAD/</b></td>
-			<td>Traductions (nouveau) : un fichier UTF-8 par langue (<code>BN.TXT</code> ... <code>VI.TXT</code>, 32 fichiers), sections <code>[INSTALL]</code> (111 textes de l'installation), <code>[BUREAU]</code> (434 textes du bureau) et <code>[LAUNCHPAD]</code> (36 textes), une ligne par texte : clef hexadécimale, tabulation, traduction. Lues par TOOLS/MKLANGS.PY.</td>
+			<td>Traductions (nouveau) : un fichier UTF-8 par langue (<code>BN.TXT</code> ... <code>VI.TXT</code>, 32 fichiers ; nouveau, demande 162 : <code>GA.TXT</code> irlandais et <code>MT.TXT</code> maltais), sections <code>[INSTALL]</code> (111 textes de l'installation), <code>[BUREAU]</code> (434 textes du bureau) et <code>[LAUNCHPAD]</code> (36 textes), une ligne par texte : clef hexadécimale, tabulation, traduction. Lues par TOOLS/MKLANGS.PY.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/UPADMIN.PAS</b></td>

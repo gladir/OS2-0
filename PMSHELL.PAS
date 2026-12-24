@@ -469,6 +469,14 @@ Const
     dessinee, minutage de la repetition) ; numeros pris a l'ecart de la
     suite pour ne pas croiser un objet ajoute en meme temps }
   IC_KEYBOARD = 290; OB_KEYBOARD = 90; KbdTitle = 'Clavier';
+  { Configuration du systeme (demande 165) : Date et heure (carnet : date
+    et heure du systeme, affichage de l'Horloge, comme l'Horloge systeme
+    de Warp) : petite horloge ronde devant une page de calendrier ;
+    Configuration des unites (DDINSTAL.EXE, installation de pilotes par
+    leurs profils .DDP, comme Device Driver Install de Warp) : disquette
+    grise et carte d'extension verte. Numeros pris a l'ecart de la suite }
+  IC_CLOCKSET = 465; OB_CLOCKSET = 165; ClkTitle = 'Date et heure';
+  IC_DDINSTAL = 466;
   { Systeme OS2-Zero : OS-9 Level I en fenetre et OS-9 Level I plein ecran
     (APPS/OS9.PAS, terminal OS-9 du Color Computer, emulateur du 68B09E et
     noyau OS-9 recrits en Pascal) : televiseur gris dont l'ecran vert
@@ -746,6 +754,7 @@ Function DosScanEnv(PName, PPValue : LongInt) : LongInt; External 'DOSCALLS';
 Function DosQueryPathInfo(PName, Level, PInfo, Cb : LongInt) : LongInt; External 'DOSCALLS';
 Function DosQueryCtryInfo(Cb, Pcc, Pci, PcbActual : LongInt) : LongInt; External 'DOSCALLS';
 Function DosGetDateTime(P : LongInt) : LongInt; External 'DOSCALLS';
+Function DosSetDateTime(P : LongInt) : LongInt; External 'DOSCALLS';
 Function DosDelete(PName : LongInt) : LongInt; External 'DOSCALLS';
 Function DosOpen(PName, PHf, PAct, Cb, Attr, Fl, Mode, PEa : LongInt) : LongInt; External 'DOSCALLS';
 Function DosRead(H, B, Cb, PA : LongInt) : LongInt; External 'DOSCALLS';
@@ -1172,7 +1181,8 @@ Begin
   Case H Mod 512 Of
     0 :
       If S = 'Albanie' Then TrIdx := 16
-      Else If S = '~Navigateur Web' Then TrIdx := 452;
+      Else If S = '~Navigateur Web' Then TrIdx := 452
+      Else If S = 'Affichage num'#$82'rique' Then TrIdx := 531;
     2 :
       If S = 'Essai OpenGL' Then TrIdx := 165
       Else If S = 'Navigateur Web' Then TrIdx := 265;
@@ -1183,6 +1193,8 @@ Begin
     4 :
       If S = 'Astromancie' Then TrIdx := 35
       Else If S = 'Document ~HTML' Then TrIdx := 154;
+    8 :
+      If S = 'd'#$82'cembre' Then TrIdx := 556;
     9 :
       If S = '~Param'#$8A'tres du syst'#$8A'me...' Then TrIdx := 456;
     11 :
@@ -1193,7 +1205,10 @@ Begin
     12 :
       If S = 'Cr'#$82'er un ~raccourci' Then TrIdx := 136
       Else If S = 'Syst'#$8A'me OS2-Zero' Then TrIdx := 358
-      Else If S = '~Exporter les statistiques' Then TrIdx := 440;
+      Else If S = '~Exporter les statistiques' Then TrIdx := 440
+      Else If S = 'Chiffres sur le cadran' Then TrIdx := 533;
+    13 :
+      If S = 'Configuration des unit'#$82's' Then TrIdx := 514;
     14 :
       If S = 'Fen'#$88'tre' Then TrIdx := 172
       Else If S = 'FreeCell' Then TrIdx := 184
@@ -1222,7 +1237,8 @@ Begin
     26 :
       If S = '~Modifier (Bloc-notes)' Then TrIdx := 451;
     29 :
-      If S = 'Tic-Tac-Toe 3D' Then TrIdx := 369;
+      If S = 'Tic-Tac-Toe 3D' Then TrIdx := 369
+      Else If S = 'vendredi' Then TrIdx := 543;
     30 :
       If S = 'Dames' Then TrIdx := 143;
     31 :
@@ -1280,8 +1296,11 @@ Begin
       If S = 'Paint' Then TrIdx := 291;
     64 :
       If S = '~Informations syst'#$8A'me' Then TrIdx := 447;
+    65 :
+      If S = 'Date et heure d'#39'avant remises.' Then TrIdx := 526;
     66 :
-      If S = 'UniPascal Administration' Then TrIdx := 382;
+      If S = 'UniPascal Administration' Then TrIdx := 382
+      Else If S = 'Secondes' Then TrIdx := 519;
     67 :
       If S = 'Bleu : avec Alt Gr' Then TrIdx := 489;
     68 :
@@ -1313,11 +1332,13 @@ Begin
       If S = 'Aide du bureau' Then TrIdx := 14
       Else If S = 'Italie' Then TrIdx := 214;
     83 :
-      If S = 'Quilles' Then TrIdx := 316;
+      If S = 'Quilles' Then TrIdx := 316
+      Else If S = 'Trotteuse' Then TrIdx := 532;
     85 :
       If S = 'CMS Administration' Then TrIdx := 507;
     87 :
-      If S = 'Tours de Hano'#$8B Then TrIdx := 374;
+      If S = 'Tours de Hano'#$8B Then TrIdx := 374
+      Else If S = 'septembre' Then TrIdx := 553;
     88 :
       If S = 'Calculatrice' Then TrIdx := 92;
     90 :
@@ -1337,17 +1358,20 @@ Begin
       If S = 'CorailDRAW' Then TrIdx := 127;
     99 :
       If S = 'Bash en fen'#$88'tre' Then TrIdx := 57
-      Else If S = 'Ouvrir dans l'#39'~Explorateur' Then TrIdx := 289;
+      Else If S = 'Ouvrir dans l'#39'~Explorateur' Then TrIdx := 289
+      Else If S = 'mardi' Then TrIdx := 540;
     101 :
       If S = 'Longueur de la tra'#$8C'n'#$82'e' Then TrIdx := 241;
     102 :
-      If S = 'G'#$82'n'#$82'rateur de Fractal' Then TrIdx := 198;
+      If S = 'G'#$82'n'#$82'rateur de Fractal' Then TrIdx := 198
+      Else If S = 'octobre' Then TrIdx := 554;
     103 :
       If S = 'Ann'#$82'e, mois, jour (AAAA/MM/JJ)' Then TrIdx := 23;
     104 :
       If S = 'Slov'#$82'nie' Then TrIdx := 505;
     108 :
-      If S = 'Liste des fen'#$88'tres' Then TrIdx := 235;
+      If S = 'Liste des fen'#$88'tres' Then TrIdx := 235
+      Else If S = 'Mois' Then TrIdx := 521;
     109 :
       If S = '~Dossier' Then TrIdx := 437;
     111 :
@@ -1405,7 +1429,8 @@ Begin
     144 :
       If S = 'Flight' Then TrIdx := 180;
     147 :
-      If S = 'Mois, jour, ann'#$82'e (MM/JJ/AAAA)' Then TrIdx := 262;
+      If S = 'Mois, jour, ann'#$82'e (MM/JJ/AAAA)' Then TrIdx := 262
+      Else If S = 'Date et heure du syst'#$8A'me chang'#$82'es.' Then TrIdx := 525;
     148 :
       If S = #$90'tats-Unis' Then TrIdx := 168
       Else If S = 'Menus contextuels :' Then TrIdx := 254;
@@ -1428,7 +1453,8 @@ Begin
       Else If S = 'Soufflerie' Then TrIdx := 344
       Else If S = 'Long' Then TrIdx := 498;
     159 :
-      If S = 'WIN-OS/2 en fen'#$88'tre' Then TrIdx := 59;
+      If S = 'WIN-OS/2 en fen'#$88'tre' Then TrIdx := 59
+      Else If S = 'jeudi' Then TrIdx := 542;
     160 :
       If S = 'Ma'#$8C'tre des mots' Then TrIdx := 252
       Else If S = 'et a '#$82't'#$82' verrouill'#$82'.' Then TrIdx := 422;
@@ -1440,6 +1466,8 @@ Begin
       Else If S = 'WIN-OS/2 plein '#$82'cran' Then TrIdx := 60;
     165 :
       If S = 'Fen'#$88'tre Amiga' Then TrIdx := 51;
+    168 :
+      If S = 'Heures' Then TrIdx := 517;
     170 :
       If S = 'OS/2-0' Then TrIdx := 273
       Else If S = 'largeur x hauteur x nombre de couleurs' Then TrIdx := 431;
@@ -1448,6 +1476,8 @@ Begin
       Else If S = 'Dossier' Then TrIdx := 157
       Else If S = 'version 0.1' Then TrIdx := 435
       Else If S = 'Normal (centr'#$82'e)' Then TrIdx := 478;
+    172 :
+      If S = 'Date et heure' Then TrIdx := 513;
     173 :
       If S = 'C++ Developer' Then TrIdx := 148;
     174 :
@@ -1460,7 +1490,8 @@ Begin
       If S = 'Par d'#$82'faut' Then TrIdx := 292
       Else If S = 'Sudoku' Then TrIdx := 352;
     184 :
-      If S = 'Fichier de donn'#$82'es' Then TrIdx := 178;
+      If S = 'Fichier de donn'#$82'es' Then TrIdx := 178
+      Else If S = 'novembre' Then TrIdx := 555;
     185 :
       If S = 'Coller' Then TrIdx := 114;
     186 :
@@ -1468,21 +1499,25 @@ Begin
     187 :
       If S = 'Keno' Then TrIdx := 219;
     188 :
-      If S = 'Temp'#$82'rature et voltage' Then TrIdx := 512;
+      If S = 'Temp'#$82'rature et voltage' Then TrIdx := 512
+      Else If S = 'Ouvrir l'#39'Horloge' Then TrIdx := 537;
     190 :
       If S = 'Confirmations' Then TrIdx := 123
       Else If S = #$90'diteur Hex' Then TrIdx := 162;
     191 :
       If S = 'Connexion Bureau '#$85' distance' Then TrIdx := 124
-      Else If S = 'Espagne' Then TrIdx := 164;
+      Else If S = 'Espagne' Then TrIdx := 164
+      Else If S = 'Minutes' Then TrIdx := 518;
     192 :
       If S = 'Virtualisation' Then TrIdx := 389
-      Else If S = 'Image illisible' Then TrIdx := 482;
+      Else If S = 'Image illisible' Then TrIdx := 482
+      Else If S = 'avril' Then TrIdx := 548;
     193 :
       If S = 'bouton 2 (et bouton 1)' Then TrIdx := 414;
     194 :
       If S = 'Globule blanc' Then TrIdx := 192
-      Else If S = 'Informations syst'#$8A'me' Then TrIdx := 211;
+      Else If S = 'Informations syst'#$8A'me' Then TrIdx := 211
+      Else If S = 'Jour' Then TrIdx := 520;
     195 :
       If S = 'Anglo-saxonnes' Then TrIdx := 22;
     196 :
@@ -1513,13 +1548,16 @@ Begin
       Else If S = 'Visual Pascal' Then TrIdx := 392;
     207 :
       If S = 'Finlande' Then TrIdx := 179
-      Else If S = 'Impossible de d'#$82'poser un objet ici.' Then TrIdx := 210;
+      Else If S = 'Impossible de d'#$82'poser un objet ici.' Then TrIdx := 210
+      Else If S = 'Pris en compte '#$85' la prochaine ouverture' Then TrIdx := 535;
     211 :
-      If S = 'Jour, mois, ann'#$82'e (JJ/MM/AAAA)' Then TrIdx := 218;
+      If S = 'Jour, mois, ann'#$82'e (JJ/MM/AAAA)' Then TrIdx := 218
+      Else If S = 'Secondes (affichage num'#$82'rique)' Then TrIdx := 534;
     212 :
       If S = 'Les Smilings' Then TrIdx := 231;
     213 :
-      If S = 'Chang'#$82'e tout de suite, gard'#$82'e dans CONFIG.SYS.' Then TrIdx := 491;
+      If S = 'Chang'#$82'e tout de suite, gard'#$82'e dans CONFIG.SYS.' Then TrIdx := 491
+      Else If S = 'mars' Then TrIdx := 547;
     214 :
       If S = 'Configuration' Then TrIdx := 120;
     215 :
@@ -1584,7 +1622,9 @@ Begin
     251 :
       If S = 'Productivit'#$82 Then TrIdx := 311;
     252 :
-      If S = 'Zero PowerSheller plein '#$82'cran' Then TrIdx := 62;
+      If S = 'Zero PowerSheller plein '#$82'cran' Then TrIdx := 62
+      Else If S = 'Le syst'#$8A'me a refus'#$82' cette date ou cette heure (ann'#$82'es 1980 '#$85
+        + ' 2079).' Then TrIdx := 527;
     254 :
       If S = 'Bleu fonc'#$82 Then TrIdx := 72;
     257 :
@@ -1657,7 +1697,8 @@ Begin
       If S = 'Multim'#$82'dia' Then TrIdx := 264;
     303 :
       If S = 'Trop de fen'#$88'tres ouvertes. Fermez-en une.' Then TrIdx := 377
-      Else If S = 'clic du bouton 2' Then TrIdx := 416;
+      Else If S = 'clic du bouton 2' Then TrIdx := 416
+      Else If S = 'de l'#39'Horloge (dossier Productivit'#$82').' Then TrIdx := 536;
     304 :
       If S = 'Couleur du fond du bureau :' Then TrIdx := 128
       Else If S = 'Gestionnaire des t'#$83'ches' Then TrIdx := 189;
@@ -1675,7 +1716,8 @@ Begin
       If S = 'Cadre de Bloc' Then TrIdx := 91
       Else If S = 'bouton 1 seulement' Then TrIdx := 413;
     311 :
-      If S = 'Client SourceForge' Then TrIdx := 110;
+      If S = 'Client SourceForge' Then TrIdx := 110
+      Else If S = 'janvier' Then TrIdx := 545;
     314 :
       If S = '~R'#$82'organiser' Then TrIdx := 458
       Else If S = 'Le bureau change de langue aussit'#$93't.' Then TrIdx := 463;
@@ -1690,13 +1732,15 @@ Begin
     317 :
       If S = 'Loisirs' Then TrIdx := 239;
     318 :
-      If S = 'Jeux' Then TrIdx := 217;
+      If S = 'Jeux' Then TrIdx := 217
+      Else If S = 'f'#$82'vrier' Then TrIdx := 546;
     320 :
       If S = 'Developer Kit' Then TrIdx := 153
       Else If S = 'Invasion de l'#39'espace' Then TrIdx := 212
       Else If S = 'Un dossier ne peut pas '#$88'tre d'#$82'pos'#$82' dans lui-m'#$88'me.' Then TrIdx := 380;
     321 :
-      If S = 'Page 1 sur 1' Then TrIdx := 462;
+      If S = 'Page 1 sur 1' Then TrIdx := 462
+      Else If S = 'mercredi' Then TrIdx := 541;
     323 :
       If S = 'Cyan' Then TrIdx := 139
       Else If S = 'Mille-pattes' Then TrIdx := 258
@@ -1711,14 +1755,16 @@ Begin
       If S = 'Zero PowerSheller en fen'#$88'tre' Then TrIdx := 61
       Else If S = 'Hex 2048' Then TrIdx := 203;
     329 :
-      If S = 'noir, bord blanc' Then TrIdx := 432
-      Else If S = 'Zero GW-BASIC' Then TrIdx := 186;
+      If S = 'Zero GW-BASIC' Then TrIdx := 186
+      Else If S = 'noir, bord blanc' Then TrIdx := 432;
     330 :
-      If S = 'Acc'#$8A's' Then TrIdx := 6;
+      If S = 'Acc'#$8A's' Then TrIdx := 6
+      Else If S = 'lundi' Then TrIdx := 539;
     331 :
       If S = 'M'#$82'trique' Then TrIdx := 257;
     332 :
-      If S = 'Compteur Geiger' Then TrIdx := 119;
+      If S = 'Compteur Geiger' Then TrIdx := 119
+      Else If S = 'ao'#$96't' Then TrIdx := 552;
     333 :
       If S = 'Lorenzo' Then TrIdx := 242;
     335 :
@@ -1730,7 +1776,8 @@ Begin
     338 :
       If S = 'Copie de disque' Then TrIdx := 126;
     341 :
-      If S = 'R'#$82'solution de l'#39#$82'cran :' Then TrIdx := 320;
+      If S = 'R'#$82'solution de l'#39#$82'cran :' Then TrIdx := 320
+      Else If S = 'mai' Then TrIdx := 549;
     344 :
       If S = 'OS-9 Level II plein '#$82'cran' Then TrIdx := 56
       Else If S = 'JURON Administration' Then TrIdx := 511;
@@ -1769,7 +1816,8 @@ Begin
       Else If S = '~Liste des fen'#$88'tres' Then TrIdx := 450;
     363 :
       If S = 'OS-9 Level II en fen'#$88'tre' Then TrIdx := 55
-      Else If S = 'Court' Then TrIdx := 497;
+      Else If S = 'Court' Then TrIdx := 497
+      Else If S = 'samedi' Then TrIdx := 544;
     364 :
       If S = #$90'cran' Then TrIdx := 161;
     365 :
@@ -1803,7 +1851,10 @@ Begin
         + 'ches, Entr'#$82'e, Maj+F10 (menu), Ctrl+'#$90'chap (fen'#$88'tres), F5, Suppr, Retour arri'#$8A
         + 're, Alt+F4.' Then TrIdx := 346;
     383 :
-      If S = '~Statistiques d'#$82'taill'#$82'es...' Then TrIdx := 459;
+      If S = '~Statistiques d'#$82'taill'#$82'es...' Then TrIdx := 459
+      Else If S = 'Date/Heure : cliquer sur les fl'#$8A'ches (ou choisir une case, puis Haut et Bas), puis Appliquer : la date et l'#39
+        + 'heure sont donn'#$82'es au syst'#$8A'me et '#$85' l'#39'horloge CMOS. Affichage : r'#$82
+        + 'glages de l'#39'Horloge du dossier Productivit'#$82'.' Then TrIdx := 528;
     384 :
       If S = 'Symbole mon'#$82'taire :' Then TrIdx := 356;
     385 :
@@ -1870,6 +1921,8 @@ Begin
       If S = '~Invite de commandes ici' Then TrIdx := 449;
     419 :
       If S = 'Baccarat' Then TrIdx := 43;
+    420 :
+      If S = 'Ann'#$82'e' Then TrIdx := 522;
     424 :
       If S = 'Atari ST plein '#$82'cran' Then TrIdx := 49;
     425 :
@@ -1877,33 +1930,39 @@ Begin
     426 :
       If S = 'Dessin de chimie' Then TrIdx := 152
       Else If S = 'Excavateur' Then TrIdx := 169
-      Else If S = 'Nombres' Then TrIdx := 268;
+      Else If S = 'Nombres' Then TrIdx := 268
+      Else If S = 'Date/Heure' Then TrIdx := 515;
     428 :
       If S = 'TileMan' Then TrIdx := 370;
     429 :
       If S = '5 secondes' Then TrIdx := 5
       Else If S = 'Casse-t'#$88'te de fl'#$8A'ches' Then TrIdx := 102
       Else If S = 'Magenta fonc'#$82 Then TrIdx := 245
-      Else If S = 'Maj + clic du bouton 1' Then TrIdx := 247;
+      Else If S = 'Maj + clic du bouton 1' Then TrIdx := 247
+      Else If S = 'juillet' Then TrIdx := 551;
     431 :
       If S = 'CEMGEMS' Then TrIdx := 87;
     432 :
       If S = 'Pays : codes et formats du pays (ligne COUNTRY= de CONFIG.SYS). Heure, Date, Nombres : formats utilis'#$82
         + 's par les programmes de Presentation Manager (OS2.INI, PM_National). Annuler : valeurs '#$85
-        + ' l'#39'ouverture du carnet ; Par d'#$82'faut : valeurs du pays.' Then TrIdx := 302;
+        + ' l'#39'ouverture du carnet ; Par d'#$82'faut : valeurs du pays.' Then TrIdx := 302
+      Else If S = 'juin' Then TrIdx := 550;
     434 :
       If S = 'Bouton 1 : choisir, ouvrir' Then TrIdx := 77
-      Else If S = 'Simulateur de plan'#$8A'te' Then TrIdx := 339;
+      Else If S = 'Simulateur de plan'#$8A'te' Then TrIdx := 339
+      Else If S = 'Affichage' Then TrIdx := 516;
     435 :
       If S = 'Trop de sessions : fermez un programme.' Then TrIdx := 378;
     437 :
-      If S = 'PresentPoint' Then TrIdx := 310;
+      If S = 'PresentPoint' Then TrIdx := 310
+      Else If S = 'R'#$82'glages de l'#39'Horloge (C:\HORLOGE.INI) :' Then TrIdx := 529;
     438 :
       If S = 'Bataille de chars' Then TrIdx := 64
       Else If S = 'Fortran 77 Developer' Then TrIdx := 176;
     440 :
       If S = 'Client GitHub' Then TrIdx := 106
-      Else If S = 'SQL Developer' Then TrIdx := 327;
+      Else If S = 'SQL Developer' Then TrIdx := 327
+      Else If S = 'Modifi'#$82'e : Appliquer pour changer l'#39'heure' Then TrIdx := 524;
     441 :
       If S = 'Onirologie' Then TrIdx := 277;
     442 :
@@ -1920,7 +1979,8 @@ Begin
       Else If S = '~Dossier parent' Then TrIdx := 438;
     446 :
       If S = 'Par ordre ~alphabetique' Then TrIdx := 293
-      Else If S = 'Web Developer' Then TrIdx := 397;
+      Else If S = 'Web Developer' Then TrIdx := 397
+      Else If S = 'Heure du syst'#$8A'me (horloge CMOS)' Then TrIdx := 523;
     449 :
       If S = 'Glisser-d'#$82'poser :' Then TrIdx := 190
       Else If S = 'Manette de jeu' Then TrIdx := 248;
@@ -1929,7 +1989,8 @@ Begin
     454 :
       If S = 'Allemagne' Then TrIdx := 17;
     459 :
-      If S = 'Logo' Then TrIdx := 237;
+      If S = 'Logo' Then TrIdx := 237
+      Else If S = 'dimanche' Then TrIdx := 538;
     461 :
       If S = 'Aide - Souris' Then TrIdx := 13;
     462 :
@@ -2019,6 +2080,8 @@ Begin
       Else If S = 'Traducteur de langue' Then TrIdx := 375;
     510 :
       If S = 'Carnet d'#39'adresses' Then TrIdx := 94;
+    511 :
+      If S = 'Cadran '#$85' aiguilles' Then TrIdx := 530;
   End;
 End;
 
@@ -11163,6 +11226,840 @@ Begin
         13 : R := #$CF#$F4#$CC#$E4#$C7#$E8' '#$C9#$D1#$C7#$D1#$CD#$E4#$C7;
         14 : R := 'Temperatur'#$C7' '#$AD'i tensiune';
       End;
+    513 :
+      Case Lg Of
+        1 : R := 'Date and Time';
+        2 : R := 'Datum und Uhrzeit';
+        3 : R := 'Fecha y hora';
+        4 : R := 'Data e ora';
+        5 : R := 'Data dhe ora';
+        6 : R := 'Data e hora';
+        7 : R := 'Datum och tid';
+        8 : R := 'Dato og klokkesl'#$91't';
+        9 : R := #$93#$FA#$95't'#$82#$C6#$8E#$9E#$8D#$8F;
+        10 : R := #$C8#$D5#$C6#$DA#$BA#$CD#$CA#$B1#$BC#$E4;
+        11 : R := #$B3#$AF#$C2#$A5' '#$B9#$D7' '#$BD#$C3#$B0#$A3;
+        12 : R := #$84#$A0#$E2#$A0' '#$A8' '#$A2#$E0#$A5#$AC#$EF;
+        13 : R := #$AA#$E2#$E8#$E4#$C7#$E8' '#$AF#$EA#$D1#$A8#$CA#$E4#$C7;
+        14 : R := 'Data '#$AD'i ora';
+      End;
+    514 :
+      Case Lg Of
+        1 : R := 'Device Driver Install';
+        2 : R := 'Ger'#$84'tetreiber installieren';
+        3 : R := 'Instalar controladores';
+        4 : R := 'Installa driver di periferica';
+        5 : R := 'Instalimi i drejtuesve';
+        6 : R := 'Instalar controladores';
+        7 : R := 'Installera drivrutiner';
+        8 : R := 'Installer drivere';
+        9 : R := #$83'f'#$83'o'#$83'C'#$83'X'#$81'E'#$83'h'#$83#$89#$83'C'#$83'o'#$81'['#$82
+        + #$CC#$83'C'#$83#$93#$83'X'#$83'g'#$81'['#$83#$8B;
+        10 : R := #$C9#$E8#$B1#$B8#$C7#$FD#$B6#$AF#$B3#$CC#$D0#$F2#$B0#$B2#$D7#$B0;
+        11 : R := #$C0#$E5#$C4#$A1' '#$B5#$E5#$B6#$F3#$C0#$CC#$B9#$F6' '#$BC#$B3#$C4#$A1;
+        12 : R := #$93#$E1#$E2#$A0#$AD#$AE#$A2#$AA#$A0' '#$A4#$E0#$A0#$A9#$A2#$A5#$E0#$AE
+        + #$A2;
+        13 : R := #$FB#$EA#$F7#$D4#$CA#$E4#$C7' '#$AD#$E5#$C7#$D1#$C8' '#$AA#$EA#$C8#$CB#$CA;
+        14 : R := 'Instalare drivere';
+      End;
+    515 :
+      Case Lg Of
+        1 : R := 'Date/Time';
+        2 : R := 'Datum/Uhrzeit';
+        3 : R := 'Fecha/Hora';
+        4 : R := 'Data/Ora';
+        5 : R := 'Data/Ora';
+        6 : R := 'Data/Hora';
+        7 : R := 'Datum/Tid';
+        8 : R := 'Dato/Tid';
+        9 : R := #$93#$FA#$95't/'#$8E#$9E#$8D#$8F;
+        10 : R := #$C8#$D5#$C6#$DA'/'#$CA#$B1#$BC#$E4;
+        11 : R := #$B3#$AF#$C2#$A5'/'#$BD#$C3#$B0#$A3;
+        12 : R := #$84#$A0#$E2#$A0'/'#$82#$E0#$A5#$AC#$EF;
+        13 : R := #$AA#$E2#$E8#$E4#$C7'/'#$AF#$EA#$D1#$A8#$CA#$E4#$C7;
+        14 : R := 'Dat'#$C7'/Or'#$C7;
+      End;
+    516 :
+      Case Lg Of
+        1 : R := 'Display';
+        2 : R := 'Anzeige';
+        3 : R := 'Visualizaci'#$A2'n';
+        4 : R := 'Visualizzazione';
+        5 : R := 'Shfaqja';
+        6 : R := 'Visualiza'#$87#$C6'o';
+        7 : R := 'Visning';
+        8 : R := 'Visning';
+        9 : R := #$95'\'#$8E#$A6;
+        10 : R := #$CF#$D4#$CA#$BE;
+        11 : R := #$C7#$A5#$BD#$C3;
+        12 : R := #$82#$A8#$A4;
+        13 : R := #$EB#$D1#$EC#$E4#$C7;
+        14 : R := 'Afi'#$AD'are';
+      End;
+    517 :
+      Case Lg Of
+        1 : R := 'Hours';
+        2 : R := 'Stunden';
+        3 : R := 'Horas';
+        4 : R := 'Ore';
+        5 : R := 'Or'#$89't';
+        6 : R := 'Horas';
+        7 : R := 'Timmar';
+        8 : R := 'Timer';
+        9 : R := #$8E#$9E;
+        10 : R := #$CA#$B1;
+        11 : R := #$BD#$C3;
+        12 : R := #$97#$A0#$E1#$EB;
+        13 : R := #$AA#$A8#$D9#$A8#$D3#$E4#$C7;
+        14 : R := 'Ore';
+      End;
+    518 :
+      Case Lg Of
+        1 : R := 'Minutes';
+        2 : R := 'Minuten';
+        3 : R := 'Minutos';
+        4 : R := 'Minuti';
+        5 : R := 'Minutat';
+        6 : R := 'Minutos';
+        7 : R := 'Minuter';
+        8 : R := 'Minutter';
+        9 : R := #$95#$AA;
+        10 : R := #$B7#$D6;
+        11 : R := #$BA#$D0;
+        12 : R := #$8C#$A8#$AD#$E3#$E2#$EB;
+        13 : R := #$F8#$C6#$A8#$E2#$CF#$E4#$C7;
+        14 : R := 'Minute';
+      End;
+    519 :
+      Case Lg Of
+        1 : R := 'Seconds';
+        2 : R := 'Sekunden';
+        3 : R := 'Segundos';
+        4 : R := 'Secondi';
+        5 : R := 'Sekondat';
+        6 : R := 'Segundos';
+        7 : R := 'Sekunder';
+        8 : R := 'Sekunder';
+        9 : R := #$95'b';
+        10 : R := #$C3#$EB;
+        11 : R := #$C3#$CA;
+        12 : R := #$91#$A5#$AA#$E3#$AD#$A4#$EB;
+        13 : R := #$F6#$E6#$C7#$E8#$CB#$E4#$C7;
+        14 : R := 'Secunde';
+      End;
+    520 :
+      Case Lg Of
+        1 : R := 'Day';
+        2 : R := 'Tag';
+        3 : R := 'D'#$A1'a';
+        4 : R := 'Giorno';
+        5 : R := 'Dita';
+        6 : R := 'Dia';
+        7 : R := 'Dag';
+        8 : R := 'Dag';
+        9 : R := #$93#$FA;
+        10 : R := #$C8#$D5;
+        11 : R := #$C0#$CF;
+        12 : R := #$84#$A5#$AD#$EC;
+        13 : R := #$EF#$E8#$EA#$E4#$C7;
+        14 : R := 'Zi';
+      End;
+    521 :
+      Case Lg Of
+        1 : R := 'Month';
+        2 : R := 'Monat';
+        3 : R := 'Mes';
+        4 : R := 'Mese';
+        5 : R := 'Muaji';
+        6 : R := 'M'#$88's';
+        7 : R := 'M'#$86'nad';
+        8 : R := 'M'#$86'ned';
+        9 : R := #$8C#$8E;
+        10 : R := #$D4#$C2;
+        11 : R := #$BF#$F9;
+        12 : R := #$8C#$A5#$E1#$EF#$E6;
+        13 : R := #$D1#$F4#$D4#$E4#$C7;
+        14 : R := 'Lun'#$C7;
+      End;
+    522 :
+      Case Lg Of
+        1 : R := 'Year';
+        2 : R := 'Jahr';
+        3 : R := 'A'#$A4'o';
+        4 : R := 'Anno';
+        5 : R := 'Viti';
+        6 : R := 'Ano';
+        7 : R := #$8F'r';
+        8 : R := #$8F'r';
+        9 : R := #$94'N';
+        10 : R := #$C4#$EA;
+        11 : R := #$B3#$E2;
+        12 : R := #$83#$AE#$A4;
+        13 : R := #$C9#$E6#$D3#$E4#$C7;
+        14 : R := 'An';
+      End;
+    523 :
+      Case Lg Of
+        1 : R := 'System time (CMOS clock)';
+        2 : R := 'Systemzeit (CMOS-Uhr)';
+        3 : R := 'Hora del sistema (reloj CMOS)';
+        4 : R := 'Ora di sistema (orologio CMOS)';
+        5 : R := 'Ora e sistemit (ora CMOS)';
+        6 : R := 'Hora do sistema (rel'#$A2'gio CMOS)';
+        7 : R := 'Systemtid (CMOS-klocka)';
+        8 : R := 'Systemtid (CMOS-ur)';
+        9 : R := #$83'V'#$83'X'#$83'e'#$83#$80#$8E#$9E#$8D#$8F' (CMOS '#$83'N'#$83#$8D#$83
+        + 'b'#$83'N)';
+        10 : R := #$CF#$B5#$CD#$B3#$CA#$B1#$BC#$E4' (CMOS '#$CA#$B1#$D6#$D3')';
+        11 : R := #$BD#$C3#$BD#$BA#$C5#$DB' '#$BD#$C3#$B0#$A3' (CMOS '#$BD#$C3#$B0#$E8')';
+        12 : R := #$91#$A8#$E1#$E2#$A5#$AC#$AD#$AE#$A5' '#$A2#$E0#$A5#$AC#$EF' ('#$E7#$A0
+        + #$E1#$EB' CMOS)';
+        13 : R := '(CMOS '#$C9#$D9#$A8#$D3') '#$EF#$A8#$D8#$E6#$E4#$C7' '#$AA#$E2#$E8;
+        14 : R := 'Ora sistemului (ceas CMOS)';
+      End;
+    524 :
+      Case Lg Of
+        1 : R := 'Changed: Apply to set the time';
+        2 : R := 'Ge'#$84'ndert: Anwenden stellt die Uhr';
+        3 : R := 'Modificada: Aplicar para cambiar la hora';
+        4 : R := 'Modificata: Applica per cambiare l'#39'ora';
+        5 : R := 'Ndryshuar: Zbato p'#$89'r t'#$89' ndryshuar or'#$89'n';
+        6 : R := 'Alterada: Aplicar para mudar a hora';
+        7 : R := #$8E'ndrad: Verkst'#$84'll f'#$94'r att st'#$84'lla klockan';
+        8 : R := #$92'ndret: Anvend for at stille uret';
+        9 : R := #$95#$CF#$8D'X'#$8D#$CF#$82#$DD': '#$93'K'#$97'p'#$82#$C5#$8E#$9E#$8D#$8F
+        + #$82#$F0#$90#$DD#$92#$E8;
+        10 : R := #$D2#$D1#$D0#$DE#$B8#$C4': '#$B5#$A5#$BB#$F7#$D3#$A6#$D3#$C3#$D2#$D4#$C9
+        + #$E8#$D6#$C3#$CA#$B1#$BC#$E4;
+        11 : R := #$BA#$AF#$B0#$E6#$B5#$CA': '#$C0#$FB#$BF#$EB#$C0#$BB' '#$B4#$AD#$B7#$AF
+        + ' '#$BD#$C3#$B0#$A3' '#$BC#$B3#$C1#$A4;
+        12 : R := #$88#$A7#$AC#$A5#$AD#$A5#$AD#$AE': '#$8F#$E0#$A8#$AC#$A5#$AD#$A8#$E2#$EC
+        + ' - '#$E3#$E1#$E2#$A0#$AD#$AE#$A2#$A8#$E2#$EC' '#$A2#$E0#$A5#$AC#$EF;
+        13 : R := #$AA#$E2#$E8#$E4#$C7' '#$D7#$C8#$D6#$E4' '#$F8#$EA#$C8#$D7#$CA' :'#$FB#$EA
+        + #$CF#$EC#$CA#$E4#$C7' '#$EF#$CA;
+        14 : R := 'Modificat: Aplic'#$C7' pentru a schimba ora';
+      End;
+    525 :
+      Case Lg Of
+        1 : R := 'System date and time changed.';
+        2 : R := 'Systemdatum und -uhrzeit ge'#$84'ndert.';
+        3 : R := 'Fecha y hora del sistema cambiadas.';
+        4 : R := 'Data e ora di sistema cambiate.';
+        5 : R := 'Data dhe ora e sistemit u ndryshuan.';
+        6 : R := 'Data e hora do sistema alteradas.';
+        7 : R := 'Systemets datum och tid '#$84'ndrade.';
+        8 : R := 'Systemets dato og klokkesl'#$91't '#$91'ndret.';
+        9 : R := #$83'V'#$83'X'#$83'e'#$83#$80#$82#$CC#$93#$FA#$95't'#$82#$C6#$8E#$9E#$8D
+        + #$8F#$82#$F0#$95#$CF#$8D'X'#$82#$B5#$82#$DC#$82#$B5#$82#$BD#$81'B';
+        10 : R := #$CF#$B5#$CD#$B3#$C8#$D5#$C6#$DA#$BA#$CD#$CA#$B1#$BC#$E4#$D2#$D1#$B8#$FC
+        + #$B8#$C4#$A1#$A3;
+        11 : R := #$BD#$C3#$BD#$BA#$C5#$DB' '#$B3#$AF#$C2#$A5#$BF#$CD' '#$BD#$C3#$B0#$A3#$C0
+        + #$CC' '#$BA#$AF#$B0#$E6#$B5#$C7#$BE#$FA#$BD#$C0#$B4#$CF#$B4#$D9'.';
+        12 : R := #$91#$A8#$E1#$E2#$A5#$AC#$AD#$EB#$A5' '#$A4#$A0#$E2#$A0' '#$A8' '#$A2#$E0
+        + #$A5#$AC#$EF' '#$A8#$A7#$AC#$A5#$AD#$A5#$AD#$EB'.';
+        13 : R := '.'#$EF#$A8#$D8#$E6#$E4#$C7' '#$AA#$E2#$E8#$E8' '#$AF#$EA#$D1#$A8#$CA' '#$D1
+        + #$EA#$EA#$F7#$CA' '#$EF#$CA;
+        14 : R := 'Data '#$AD'i ora sistemului au fost schimbate.';
+      End;
+    526 :
+      Case Lg Of
+        1 : R := 'Previous date and time restored.';
+        2 : R := 'Vorheriges Datum und Uhrzeit wiederhergestellt.';
+        3 : R := 'Fecha y hora anteriores restauradas.';
+        4 : R := 'Data e ora precedenti ripristinate.';
+        5 : R := 'Data dhe ora e m'#$89'parshme u rikthyen.';
+        6 : R := 'Data e hora anteriores repostas.';
+        7 : R := 'Tidigare datum och tid '#$86'terst'#$84'llda.';
+        8 : R := 'Tidligere dato og klokkesl'#$91't gendannet.';
+        9 : R := #$88#$C8#$91'O'#$82#$CC#$93#$FA#$95't'#$82#$C6#$8E#$9E#$8D#$8F#$82#$C9#$96
+        + #$DF#$82#$B5#$82#$DC#$82#$B5#$82#$BD#$81'B';
+        10 : R := #$D2#$D1#$BB#$D6#$B8#$B4#$D4#$AD#$C0#$B4#$B5#$C4#$C8#$D5#$C6#$DA#$BA#$CD
+        + #$CA#$B1#$BC#$E4#$A1#$A3;
+        11 : R := #$C0#$CC#$C0#$FC' '#$B3#$AF#$C2#$A5#$BF#$CD' '#$BD#$C3#$B0#$A3#$C0#$B8#$B7
+        + #$CE' '#$B5#$C7#$B5#$B9#$B7#$C8#$BD#$C0#$B4#$CF#$B4#$D9'.';
+        12 : R := #$8F#$E0#$A5#$A6#$AD#$A8#$A5' '#$A4#$A0#$E2#$A0' '#$A8' '#$A2#$E0#$A5#$AC
+        + #$EF' '#$A2#$AE#$E1#$E1#$E2#$A0#$AD#$AE#$A2#$AB#$A5#$AD#$EB'.';
+        13 : R := '.'#$F2#$EA#$E2#$C8#$A8#$D3#$E4#$C7' '#$AA#$E2#$E8#$E4#$C7#$E8' '#$AF#$EA
+        + #$D1#$A8#$CA#$E4#$C7' '#$C9#$CF#$A8#$EC#$CA#$D3#$C7' '#$AA#$E5#$CA;
+        14 : R := 'Data '#$AD'i ora anterioare au fost ref'#$C7'cute.';
+      End;
+    527 :
+      Case Lg Of
+        1 : R := 'The system refused this date or time (years 1980 to 2079).';
+        2 : R := 'Das System hat dieses Datum oder diese Uhrzeit abgelehnt (Jahre 1980 bis 2079).';
+        3 : R := 'El sistema rechaz'#$A2' esta fecha u hora (a'#$A4'os 1980 a 2079).';
+        4 : R := 'Il sistema ha rifiutato questa data o ora (anni dal 1980 al 2079).';
+        5 : R := 'Sistemi e refuzoi k'#$89't'#$89' dat'#$89' ose or'#$89' (vitet 1980 deri 2079).';
+        6 : R := 'O sistema recusou esta data ou hora (anos 1980 a 2079).';
+        7 : R := 'Systemet v'#$84'grade detta datum eller denna tid ('#$86'r 1980 till 2079).';
+        8 : R := 'Systemet afviste denne dato eller dette klokkesl'#$91't ('#$86'r 1980 til 2079).';
+        9 : R := #$82#$B1#$82#$CC#$93#$FA#$95't'#$82#$DC#$82#$BD#$82#$CD#$8E#$9E#$8D#$8F
+        + #$82#$CD#$8E'g'#$97'p'#$82#$C5#$82#$AB#$82#$DC#$82#$B9#$82#$F1' (1980 '#$94
+        + 'N'#$82#$A9#$82#$E7' 2079 '#$94'N)'#$81'B';
+        10 : R := #$CF#$B5#$CD#$B3#$BE#$DC#$BE#$F8#$C1#$CB#$B4#$CB#$C8#$D5#$C6#$DA#$BB#$F2
+        + #$CA#$B1#$BC#$E4' (1980 '#$C4#$EA#$D6#$C1' 2079 '#$C4#$EA')'#$A1#$A3;
+        11 : R := #$BD#$C3#$BD#$BA#$C5#$DB#$C0#$CC' '#$C0#$CC' '#$B3#$AF#$C2#$A5#$B3#$AA' '#$BD
+        + #$C3#$B0#$A3#$C0#$BB' '#$B0#$C5#$BA#$CE#$C7#$DF#$BD#$C0#$B4#$CF#$B4#$D9
+        + ' (1980'#$B3#$E2' - 2079'#$B3#$E2').';
+        12 : R := #$91#$A8#$E1#$E2#$A5#$AC#$A0' '#$AE#$E2#$AA#$AB#$AE#$AD#$A8#$AB#$A0' '#$ED
+        + #$E2#$E3' '#$A4#$A0#$E2#$E3' '#$A8#$AB#$A8' '#$A2#$E0#$A5#$AC#$EF' ('#$A3
+        + #$AE#$A4#$EB' '#$E1' 1980 '#$AF#$AE' 2079).';
+        13 : R := '.(2079 '#$F5#$E4#$C7' 1980 '#$AA#$C7#$E8#$E6#$D3#$E4#$C7') '#$AA#$E2#$E8
+        + #$E4#$C7' '#$E8#$C3' '#$AF#$EA#$D1#$A8#$CA#$E4#$C7' '#$C7#$D0#$E7' '#$EF
+        + #$A8#$D8#$E6#$E4#$C7' '#$EB#$E1#$D1;
+        14 : R := 'Sistemul a refuzat aceast'#$C7' dat'#$C7' sau or'#$C7' (anii 1980 - 2079).';
+      End;
+    528 :
+      Case Lg Of
+        1 : R := 'Date/Time: click the arrows (or choose a field, then Up and Down), then Apply: the date and time are given to the system and the CMOS clock. Display: settings of the Clock in the Productivity folder.';
+        2 : R := 'Datum/Uhrzeit: auf die Pfeile klicken (oder ein Feld w'#$84'hlen, dann Auf und Ab), dann Anwenden: Datum und Uhrzeit gehen an das System und die CMOS-Uhr. Anzeige: Einstellungen der Uhr im Ordner Produktivit'#$84
+        + 't.';
+        3 : R := 'Fecha/Hora: pulse las flechas (o elija una casilla y luego Arriba y Abajo), luego Aplicar: la fecha y la hora pasan al sistema y al reloj CMOS. Visualizaci'#$A2
+        + 'n: ajustes del Reloj de la carpeta Productividad.';
+        4 : R := 'Data/Ora: fare clic sulle frecce (o scegliere una casella, poi Su e Gi'#$97
+        + '), poi Applica: data e ora vanno al sistema e all'#39'orologio CMOS. Visualizzazione: impostazioni dell'#39
+        + 'Orologio della cartella Produttivit'#$85'.';
+        5 : R := 'Data/Ora: klikoni shigjetat (ose zgjidhni nj'#$89' fush'#$89', pastaj Lart dhe Posht'#$89
+        + '), pastaj Zbato: data dhe ora i jepen sistemit dhe or'#$89's CMOS. Shfaqja: rregullimet e Or'#$89
+        + 's n'#$89' dosjen Produktiviteti.';
+        6 : R := 'Data/Hora: clique nas setas (ou escolha um campo e depois Cima e Baixo), depois Aplicar: a data e a hora v'#$C6
+        + 'o para o sistema e o rel'#$A2'gio CMOS. Visualiza'#$87#$C6'o: defini'#$87
+        + #$E4'es do Rel'#$A2'gio da pasta Produtividade.';
+        7 : R := 'Datum/Tid: klicka p'#$86' pilarna (eller v'#$84'lj en ruta, sedan Upp och Ned), sedan Verkst'#$84
+        + 'll: datum och tid ges till systemet och CMOS-klockan. Visning: inst'#$84
+        + 'llningar f'#$94'r Klockan i mappen Produktivitet.';
+        8 : R := 'Dato/Tid: klik p'#$86' pilene (eller v'#$91'lg et felt, derefter Op og Ned), derefter Anvend: dato og klokkesl'#$91
+        + 't gives til systemet og CMOS-uret. Visning: indstillinger for Uret i mappen Produktivitet.';
+        9 : R := #$93#$FA#$95't/'#$8E#$9E#$8D#$8F': '#$96#$EE#$88#$F3#$82#$F0#$83'N'#$83
+        + #$8A#$83'b'#$83'N ('#$82#$DC#$82#$BD#$82#$CD#$97#$93#$82#$F0#$91'I'#$82
+        + #$F1#$82#$C5#$8F#$E3#$89#$BA#$83'L'#$81'[) '#$82#$B5#$81'A'#$93'K'#$97'p'#$82
+        + #$C5#$93#$FA#$95't'#$82#$C6#$8E#$9E#$8D#$8F#$82#$F0#$83'V'#$83'X'#$83'e'#$83
+        + #$80#$82#$C6' CMOS '#$83'N'#$83#$8D#$83'b'#$83'N'#$82#$C9#$90#$DD#$92#$E8
+        + #$82#$B5#$82#$DC#$82#$B7#$81'B'#$95'\'#$8E#$A6': '#$90#$B6#$8E'Y'#$90#$AB
+        + #$83't'#$83'H'#$83#$8B#$83'_'#$81'['#$82#$CC#$8E#$9E#$8C'v'#$82#$CC#$90
+        + #$DD#$92#$E8#$81'B';
+        10 : R := #$C8#$D5#$C6#$DA'/'#$CA#$B1#$BC#$E4': '#$B5#$A5#$BB#$F7#$BC#$FD#$CD#$B7
+        + ' ('#$BB#$F2#$D1#$A1#$D4#$F1#$D2#$BB#$C0#$B8#$BA#$F3#$B0#$B4#$C9#$CF#$CF
+        + #$C2#$BC#$FC'), '#$D4#$D9#$B5#$A5#$BB#$F7#$D3#$A6#$D3#$C3': '#$C8#$D5#$C6
+        + #$DA#$BA#$CD#$CA#$B1#$BC#$E4#$D0#$B4#$C8#$EB#$CF#$B5#$CD#$B3#$BA#$CD' CMOS '#$CA
+        + #$B1#$D6#$D3#$A1#$A3#$CF#$D4#$CA#$BE': '#$B0#$EC#$B9#$AB#$CE#$C4#$BC#$FE
+        + #$BC#$D0#$D6#$D0#$CA#$B1#$D6#$D3#$B5#$C4#$C9#$E8#$D6#$C3#$A1#$A3;
+        11 : R := #$B3#$AF#$C2#$A5'/'#$BD#$C3#$B0#$A3': '#$C8#$AD#$BB#$EC#$C7#$A5#$B8#$A6
+        + ' '#$B4#$A9#$B8#$A3#$B0#$ED' ('#$B6#$C7#$B4#$C2' '#$C4#$AD#$C0#$BB' '#$B0
+        + #$ED#$B8#$A5' '#$B5#$DA' '#$C0#$A7'/'#$BE#$C6#$B7#$A1' '#$C5#$B0') '#$C0
+        + #$FB#$BF#$EB#$C0#$BB' '#$B4#$A9#$B8#$A3#$B8#$E9' '#$B3#$AF#$C2#$A5#$BF#$CD
+        + ' '#$BD#$C3#$B0#$A3#$C0#$CC' '#$BD#$C3#$BD#$BA#$C5#$DB#$B0#$FA' CMOS '#$BD
+        + #$C3#$B0#$E8#$BF#$A1' '#$BC#$B3#$C1#$A4#$B5#$CB#$B4#$CF#$B4#$D9'. '#$C7
+        + #$A5#$BD#$C3': '#$BB#$FD#$BB#$EA#$BC#$BA' '#$C6#$FA#$B4#$F5#$C0#$C7' '#$BD
+        + #$C3#$B0#$E8' '#$BC#$B3#$C1#$A4'.';
+        12 : R := #$84#$A0#$E2#$A0'/'#$82#$E0#$A5#$AC#$EF': '#$E9#$A5#$AB#$AA#$AD#$A8#$E2
+        + #$A5' '#$E1#$E2#$E0#$A5#$AB#$AA#$A8' ('#$A8#$AB#$A8' '#$A2#$EB#$A1#$A5#$E0
+        + #$A8#$E2#$A5' '#$AF#$AE#$AB#$A5', '#$A7#$A0#$E2#$A5#$AC' '#$82#$A2#$A5#$E0
+        + #$E5' '#$A8' '#$82#$AD#$A8#$A7'), '#$A7#$A0#$E2#$A5#$AC' '#$8F#$E0#$A8#$AC
+        + #$A5#$AD#$A8#$E2#$EC': '#$A4#$A0#$E2#$A0' '#$A8' '#$A2#$E0#$A5#$AC#$EF' '#$AF
+        + #$A5#$E0#$A5#$A4#$A0#$EE#$E2#$E1#$EF' '#$E1#$A8#$E1#$E2#$A5#$AC#$A5' '#$A8
+        + ' '#$E7#$A0#$E1#$A0#$AC' CMOS. '#$82#$A8#$A4': '#$AD#$A0#$E1#$E2#$E0#$AE
+        + #$A9#$AA#$A8' '#$97#$A0#$E1#$AE#$A2' '#$A8#$A7' '#$AF#$A0#$AF#$AA#$A8' '#$8F
+        + #$E0#$AE#$A4#$E3#$AA#$E2#$A8#$A2#$AD#$AE#$E1#$E2#$EC'.';
+        13 : R := '.'#$C9#$EA#$CC#$A8#$CA#$E6#$9D#$C7' '#$CF#$E4#$CC#$E5' '#$F6#$E1' '#$C9
+        + #$D9#$A8#$D3#$E4#$C7' '#$AA#$C7#$CF#$C7#$CF#$D9#$C7' :'#$EB#$D1#$EC#$E4
+        + #$C7' .CMOS '#$C9#$D9#$A8#$D3#$E4#$E8' '#$EF#$A8#$D8#$E6#$E4#$E4' '#$AA
+        + #$E2#$E8#$E4#$C7#$E8' '#$AF#$EA#$D1#$A8#$CA#$E4#$C7' '#$F5#$D7#$EC#$EA' :'#$F8
+        + #$EA#$C8#$D7#$CA' '#$EF#$CB' ('#$FB#$E1#$D3#$C3#$E8' '#$F5#$E4#$D9#$C3' '#$EF
+        + #$CB' '#$C9#$E6#$A8#$CE' '#$D1#$CA#$CE#$C7' '#$E8#$C3') '#$EF#$F4#$D3#$99
+        + #$C7' '#$D1#$E2#$E6#$C7' :'#$AA#$E2#$E8#$E4#$C7'/'#$AF#$EA#$D1#$A8#$CA#$E4
+        + #$C7;
+        14 : R := 'Dat'#$C7'/Or'#$C7': clic pe s'#$C7'ge'#$EE'i (sau alege'#$EE'i o caset'#$C7
+        + ', apoi Sus '#$AD'i Jos), apoi Aplic'#$C7': data '#$AD'i ora sunt date sistemului '#$AD
+        + 'i ceasului CMOS. Afi'#$AD'are: set'#$C7'rile Ceasului din dosarul Productivitate.';
+      End;
+    529 :
+      Case Lg Of
+        1 : R := 'Clock settings (C:\HORLOGE.INI):';
+        2 : R := 'Einstellungen der Uhr (C:\HORLOGE.INI):';
+        3 : R := 'Ajustes del Reloj (C:\HORLOGE.INI):';
+        4 : R := 'Impostazioni dell'#39'Orologio (C:\HORLOGE.INI):';
+        5 : R := 'Rregullimet e Or'#$89's (C:\HORLOGE.INI):';
+        6 : R := 'Defini'#$87#$E4'es do Rel'#$A2'gio (C:\HORLOGE.INI):';
+        7 : R := 'Inst'#$84'llningar f'#$94'r Klockan (C:\HORLOGE.INI):';
+        8 : R := 'Indstillinger for Uret (C:\HORLOGE.INI):';
+        9 : R := #$8E#$9E#$8C'v'#$82#$CC#$90#$DD#$92#$E8' (C:\HORLOGE.INI):';
+        10 : R := #$CA#$B1#$D6#$D3#$C9#$E8#$D6#$C3' (C:\HORLOGE.INI):';
+        11 : R := #$BD#$C3#$B0#$E8' '#$BC#$B3#$C1#$A4' (C:\HORLOGE.INI):';
+        12 : R := #$8D#$A0#$E1#$E2#$E0#$AE#$A9#$AA#$A8' '#$97#$A0#$E1#$AE#$A2' (C:\HORLOGE.INI):';
+        13 : R := ':(C:\HORLOGE.INI) '#$C9#$D9#$A8#$D3#$E4#$C7' '#$AA#$C7#$CF#$C7#$CF#$D9
+        + #$C7;
+        14 : R := 'Set'#$C7'rile Ceasului (C:\HORLOGE.INI):';
+      End;
+    530 :
+      Case Lg Of
+        1 : R := 'Analog dial';
+        2 : R := 'Zifferblatt mit Zeigern';
+        3 : R := 'Esfera con agujas';
+        4 : R := 'Quadrante a lancette';
+        5 : R := 'Fush'#$89' me akrepa';
+        6 : R := 'Mostrador com ponteiros';
+        7 : R := 'Urtavla med visare';
+        8 : R := 'Urskive med visere';
+        9 : R := #$83'A'#$83'i'#$83#$8D#$83'O'#$95'\'#$8E#$A6;
+        10 : R := #$D6#$B8#$D5#$EB#$B1#$ED#$C5#$CC;
+        11 : R := #$BE#$C6#$B3#$AF#$B7#$CE#$B1#$D7' '#$BD#$C3#$B0#$E8#$C6#$C7;
+        12 : R := #$96#$A8#$E4#$A5#$E0#$A1#$AB#$A0#$E2' '#$E1#$AE' '#$E1#$E2#$E0#$A5#$AB#$AA
+        + #$A0#$AC#$A8;
+        13 : R := #$A9#$D1#$A8#$E2#$EC#$C8' '#$BE#$D1#$E2;
+        14 : R := 'Cadran cu ace';
+      End;
+    531 :
+      Case Lg Of
+        1 : R := 'Digital display';
+        2 : R := 'Digitalanzeige';
+        3 : R := 'Pantalla digital';
+        4 : R := 'Visualizzazione digitale';
+        5 : R := 'Shfaqje dixhitale';
+        6 : R := 'Visor digital';
+        7 : R := 'Digital visning';
+        8 : R := 'Digital visning';
+        9 : R := #$83'f'#$83'W'#$83'^'#$83#$8B#$95'\'#$8E#$A6;
+        10 : R := #$CA#$FD#$D7#$D6#$CF#$D4#$CA#$BE;
+        11 : R := #$B5#$F0#$C1#$F6#$C5#$D0' '#$C7#$A5#$BD#$C3;
+        12 : R := #$96#$A8#$E4#$E0#$AE#$A2#$AE#$A9' '#$A2#$A8#$A4;
+        13 : R := #$F6#$E5#$E2#$D1' '#$EB#$D1#$D9;
+        14 : R := 'Afi'#$AD'are digital'#$C7;
+      End;
+    532 :
+      Case Lg Of
+        1 : R := 'Second hand';
+        2 : R := 'Sekundenzeiger';
+        3 : R := 'Segundero';
+        4 : R := 'Lancetta dei secondi';
+        5 : R := 'Akrepi i sekondave';
+        6 : R := 'Ponteiro dos segundos';
+        7 : R := 'Sekundvisare';
+        8 : R := 'Sekundviser';
+        9 : R := #$95'b'#$90'j';
+        10 : R := #$C3#$EB#$D5#$EB;
+        11 : R := #$C3#$CA#$C4#$A7;
+        12 : R := #$91#$A5#$AA#$E3#$AD#$A4#$AD#$A0#$EF' '#$E1#$E2#$E0#$A5#$AB#$AA#$A0;
+        13 : R := #$F6#$E6#$C7#$E8#$CB#$E4#$C7' '#$A9#$D1#$E2#$D9;
+        14 : R := 'Secundar';
+      End;
+    533 :
+      Case Lg Of
+        1 : R := 'Numbers on the dial';
+        2 : R := 'Ziffern auf dem Zifferblatt';
+        3 : R := 'N'#$A3'meros en la esfera';
+        4 : R := 'Numeri sul quadrante';
+        5 : R := 'Numrat n'#$89' fush'#$89;
+        6 : R := 'N'#$A3'meros no mostrador';
+        7 : R := 'Siffror p'#$86' urtavlan';
+        8 : R := 'Tal p'#$86' urskiven';
+        9 : R := #$95#$B6#$8E#$9A#$94#$D5#$82#$CC#$90#$94#$8E#$9A;
+        10 : R := #$B1#$ED#$C5#$CC#$CA#$FD#$D7#$D6;
+        11 : R := #$BD#$C3#$B0#$E8#$C6#$C7' '#$BC#$FD#$C0#$DA;
+        12 : R := #$96#$A8#$E4#$E0#$EB' '#$AD#$A0' '#$E6#$A8#$E4#$A5#$E0#$A1#$AB#$A0#$E2#$A5;
+        13 : R := #$BE#$D1#$E2#$E4#$C7' '#$F5#$E4#$D9' '#$EF#$A8#$E2#$D1#$C3;
+        14 : R := 'Cifre pe cadran';
+      End;
+    534 :
+      Case Lg Of
+        1 : R := 'Seconds (digital display)';
+        2 : R := 'Sekunden (Digitalanzeige)';
+        3 : R := 'Segundos (pantalla digital)';
+        4 : R := 'Secondi (visualizzazione digitale)';
+        5 : R := 'Sekondat (shfaqje dixhitale)';
+        6 : R := 'Segundos (visor digital)';
+        7 : R := 'Sekunder (digital visning)';
+        8 : R := 'Sekunder (digital visning)';
+        9 : R := #$95'b ('#$83'f'#$83'W'#$83'^'#$83#$8B#$95'\'#$8E#$A6')';
+        10 : R := #$C3#$EB' ('#$CA#$FD#$D7#$D6#$CF#$D4#$CA#$BE')';
+        11 : R := #$C3#$CA' ('#$B5#$F0#$C1#$F6#$C5#$D0' '#$C7#$A5#$BD#$C3')';
+        12 : R := #$91#$A5#$AA#$E3#$AD#$A4#$EB' ('#$E6#$A8#$E4#$E0#$AE#$A2#$AE#$A9' '#$A2
+        + #$A8#$A4')';
+        13 : R := '('#$F6#$E5#$E2#$D1' '#$EB#$D1#$D9') '#$F6#$E6#$C7#$E8#$CB#$E4#$C7;
+        14 : R := 'Secunde (afi'#$AD'are digital'#$C7')';
+      End;
+    535 :
+      Case Lg Of
+        1 : R := 'Taken into account the next time';
+        2 : R := 'Wirksam beim n'#$84'chsten '#$99'ffnen';
+        3 : R := 'Se aplica la pr'#$A2'xima vez que se abra';
+        4 : R := 'Valido alla prossima apertura';
+        5 : R := 'Merret parasysh n'#$89' hapjen e ardhshme';
+        6 : R := 'Aplicado na pr'#$A2'xima abertura';
+        7 : R := 'G'#$84'ller n'#$84'sta g'#$86'ng';
+        8 : R := 'G'#$91'lder n'#$91'ste gang';
+        9 : R := #$8E#$9F#$89#$F1#$8A'J'#$82#$A2#$82#$BD#$82#$C6#$82#$AB#$82#$C9#$97'L'#$8C
+        + #$F8;
+        10 : R := #$CF#$C2#$B4#$CE#$B4#$F2#$BF#$AA#$CA#$B1#$C9#$FA#$D0#$A7;
+        11 : R := #$B4#$D9#$C0#$BD#$BF#$A1' '#$BF#$AD' '#$B6#$A7' '#$C0#$FB#$BF#$EB;
+        12 : R := #$84#$A5#$A9#$E1#$E2#$A2#$E3#$A5#$E2' '#$AF#$E0#$A8' '#$E1#$AB#$A5#$A4#$E3
+        + #$EE#$E9#$A5#$AC' '#$AE#$E2#$AA#$E0#$EB#$E2#$A8#$A8;
+        13 : R := #$F6#$E4#$A8#$CA#$E4#$C7' '#$AE#$CA#$E1#$E4#$C7' '#$CF#$E6#$D9' '#$F8#$C8
+        + #$D7#$EA;
+        14 : R := 'Se aplic'#$C7' la urm'#$C7'toarea deschidere';
+      End;
+    536 :
+      Case Lg Of
+        1 : R := 'the Clock is opened (Productivity folder).';
+        2 : R := 'der Uhr (Ordner Produktivit'#$84't).';
+        3 : R := 'el Reloj (carpeta Productividad).';
+        4 : R := 'dell'#39'Orologio (cartella Produttivit'#$85').';
+        5 : R := 't'#$89' Or'#$89's (dosja Produktiviteti).';
+        6 : R := 'do Rel'#$A2'gio (pasta Produtividade).';
+        7 : R := 'Klockan '#$94'ppnas (mappen Produktivitet).';
+        8 : R := 'Uret '#$86'bnes (mappen Produktivitet).';
+        9 : R := '('#$90#$B6#$8E'Y'#$90#$AB#$83't'#$83'H'#$83#$8B#$83'_'#$81'['#$82#$CC#$8E
+        + #$9E#$8C'v)'#$81'B';
+        10 : R := '('#$B0#$EC#$B9#$AB#$CE#$C4#$BC#$FE#$BC#$D0#$D6#$D0#$B5#$C4#$CA#$B1#$D6
+        + #$D3')'#$A1#$A3;
+        11 : R := '('#$BB#$FD#$BB#$EA#$BC#$BA' '#$C6#$FA#$B4#$F5#$C0#$C7' '#$BD#$C3#$B0#$E8
+        + ').';
+        12 : R := #$97#$A0#$E1#$AE#$A2' ('#$AF#$A0#$AF#$AA#$A0' '#$8F#$E0#$AE#$A4#$E3#$AA
+        + #$E2#$A8#$A2#$AD#$AE#$E1#$E2#$EC').';
+        13 : R := '.('#$C9#$EA#$CC#$A8#$CA#$E6#$9D#$C7' '#$CF#$E4#$CC#$E5') '#$C9#$D9#$A8
+        + #$D3#$E4#$E4;
+        14 : R := 'a Ceasului (dosarul Productivitate).';
+      End;
+    537 :
+      Case Lg Of
+        1 : R := 'Open the Clock';
+        2 : R := 'Uhr '#$94'ffnen';
+        3 : R := 'Abrir el Reloj';
+        4 : R := 'Apri l'#39'Orologio';
+        5 : R := 'Hap Or'#$89'n';
+        6 : R := 'Abrir o Rel'#$A2'gio';
+        7 : R := #$99'ppna Klockan';
+        8 : R := #$8F'bn Uret';
+        9 : R := #$8E#$9E#$8C'v'#$82#$F0#$8A'J'#$82#$AD;
+        10 : R := #$B4#$F2#$BF#$AA#$CA#$B1#$D6#$D3;
+        11 : R := #$BD#$C3#$B0#$E8' '#$BF#$AD#$B1#$E2;
+        12 : R := #$8E#$E2#$AA#$E0#$EB#$E2#$EC' '#$97#$A0#$E1#$EB;
+        13 : R := #$C9#$D9#$A8#$D3#$E4#$C7' '#$AE#$CA#$E1;
+        14 : R := 'Deschide Ceasul';
+      End;
+    538 :
+      Case Lg Of
+        1 : R := 'Sunday';
+        2 : R := 'Sonntag';
+        3 : R := 'domingo';
+        4 : R := 'domenica';
+        5 : R := 'e diel';
+        6 : R := 'domingo';
+        7 : R := 's'#$94'ndag';
+        8 : R := 's'#$9B'ndag';
+        9 : R := #$93#$FA#$97'j'#$93#$FA;
+        10 : R := #$D0#$C7#$C6#$DA#$C8#$D5;
+        11 : R := #$C0#$CF#$BF#$E4#$C0#$CF;
+        12 : R := #$A2#$AE#$E1#$AA#$E0#$A5#$E1#$A5#$AD#$EC#$A5;
+        13 : R := #$CF#$CD#$99#$C7;
+        14 : R := 'duminic'#$C7;
+      End;
+    539 :
+      Case Lg Of
+        1 : R := 'Monday';
+        2 : R := 'Montag';
+        3 : R := 'lunes';
+        4 : R := 'luned'#$8D;
+        5 : R := 'e h'#$89'n'#$89;
+        6 : R := 'segunda-feira';
+        7 : R := 'm'#$86'ndag';
+        8 : R := 'mandag';
+        9 : R := #$8C#$8E#$97'j'#$93#$FA;
+        10 : R := #$D0#$C7#$C6#$DA#$D2#$BB;
+        11 : R := #$BF#$F9#$BF#$E4#$C0#$CF;
+        12 : R := #$AF#$AE#$AD#$A5#$A4#$A5#$AB#$EC#$AD#$A8#$AA;
+        13 : R := #$F2#$EA#$E6#$CB#$9D#$C7;
+        14 : R := 'luni';
+      End;
+    540 :
+      Case Lg Of
+        1 : R := 'Tuesday';
+        2 : R := 'Dienstag';
+        3 : R := 'martes';
+        4 : R := 'marted'#$8D;
+        5 : R := 'e mart'#$89;
+        6 : R := 'ter'#$87'a-feira';
+        7 : R := 'tisdag';
+        8 : R := 'tirsdag';
+        9 : R := #$89#$CE#$97'j'#$93#$FA;
+        10 : R := #$D0#$C7#$C6#$DA#$B6#$FE;
+        11 : R := #$C8#$AD#$BF#$E4#$C0#$CF;
+        12 : R := #$A2#$E2#$AE#$E0#$AD#$A8#$AA;
+        13 : R := #$C1#$A8#$CB#$9E#$CB#$E4#$C7;
+        14 : R := 'mar'#$EE'i';
+      End;
+    541 :
+      Case Lg Of
+        1 : R := 'Wednesday';
+        2 : R := 'Mittwoch';
+        3 : R := 'mi'#$82'rcoles';
+        4 : R := 'mercoled'#$8D;
+        5 : R := 'e m'#$89'rkur'#$89;
+        6 : R := 'quarta-feira';
+        7 : R := 'onsdag';
+        8 : R := 'onsdag';
+        9 : R := #$90#$85#$97'j'#$93#$FA;
+        10 : R := #$D0#$C7#$C6#$DA#$C8#$FD;
+        11 : R := #$BC#$F6#$BF#$E4#$C0#$CF;
+        12 : R := #$E1#$E0#$A5#$A4#$A0;
+        13 : R := #$C1#$A8#$EC#$C8#$D1#$99#$C7;
+        14 : R := 'miercuri';
+      End;
+    542 :
+      Case Lg Of
+        1 : R := 'Thursday';
+        2 : R := 'Donnerstag';
+        3 : R := 'jueves';
+        4 : R := 'gioved'#$8D;
+        5 : R := 'e enjte';
+        6 : R := 'quinta-feira';
+        7 : R := 'torsdag';
+        8 : R := 'torsdag';
+        9 : R := #$96#$D8#$97'j'#$93#$FA;
+        10 : R := #$D0#$C7#$C6#$DA#$CB#$C4;
+        11 : R := #$B8#$F1#$BF#$E4#$C0#$CF;
+        12 : R := #$E7#$A5#$E2#$A2#$A5#$E0#$A3;
+        13 : R := #$BC#$EA#$E5#$CE#$E4#$C7;
+        14 : R := 'joi';
+      End;
+    543 :
+      Case Lg Of
+        1 : R := 'Friday';
+        2 : R := 'Freitag';
+        3 : R := 'viernes';
+        4 : R := 'venerd'#$8D;
+        5 : R := 'e premte';
+        6 : R := 'sexta-feira';
+        7 : R := 'fredag';
+        8 : R := 'fredag';
+        9 : R := #$8B#$E0#$97'j'#$93#$FA;
+        10 : R := #$D0#$C7#$C6#$DA#$CE#$E5;
+        11 : R := #$B1#$DD#$BF#$E4#$C0#$CF;
+        12 : R := #$AF#$EF#$E2#$AD#$A8#$E6#$A0;
+        13 : R := #$C9#$EC#$E5#$CC#$E4#$C7;
+        14 : R := 'vineri';
+      End;
+    544 :
+      Case Lg Of
+        1 : R := 'Saturday';
+        2 : R := 'Samstag';
+        3 : R := 's'#$A0'bado';
+        4 : R := 'sabato';
+        5 : R := 'e shtun'#$89;
+        6 : R := 's'#$A0'bado';
+        7 : R := 'l'#$94'rdag';
+        8 : R := 'l'#$9B'rdag';
+        9 : R := #$93'y'#$97'j'#$93#$FA;
+        10 : R := #$D0#$C7#$C6#$DA#$C1#$F9;
+        11 : R := #$C5#$E4#$BF#$E4#$C0#$CF;
+        12 : R := #$E1#$E3#$A1#$A1#$AE#$E2#$A0;
+        13 : R := #$AA#$C8#$D3#$E4#$C7;
+        14 : R := 's'#$83'mb'#$C7't'#$C7;
+      End;
+    545 :
+      Case Lg Of
+        1 : R := 'January';
+        2 : R := 'Januar';
+        3 : R := 'enero';
+        4 : R := 'gennaio';
+        5 : R := 'janar';
+        6 : R := 'janeiro';
+        7 : R := 'januari';
+        8 : R := 'januar';
+        9 : R := '1'#$8C#$8E;
+        10 : R := '1'#$D4#$C2;
+        11 : R := '1'#$BF#$F9;
+        12 : R := #$EF#$AD#$A2#$A0#$E0#$EF;
+        13 : R := #$D1#$EA#$A8#$E6#$EA;
+        14 : R := 'ianuarie';
+      End;
+    546 :
+      Case Lg Of
+        1 : R := 'February';
+        2 : R := 'Februar';
+        3 : R := 'febrero';
+        4 : R := 'febbraio';
+        5 : R := 'shkurt';
+        6 : R := 'fevereiro';
+        7 : R := 'februari';
+        8 : R := 'februar';
+        9 : R := '2'#$8C#$8E;
+        10 : R := '2'#$D4#$C2;
+        11 : R := '2'#$BF#$F9;
+        12 : R := #$E4#$A5#$A2#$E0#$A0#$AB#$EF;
+        13 : R := #$D1#$EA#$C7#$D1#$C8#$E1;
+        14 : R := 'februarie';
+      End;
+    547 :
+      Case Lg Of
+        1 : R := 'March';
+        2 : R := 'M'#$84'rz';
+        3 : R := 'marzo';
+        4 : R := 'marzo';
+        5 : R := 'mars';
+        6 : R := 'mar'#$87'o';
+        7 : R := 'mars';
+        8 : R := 'marts';
+        9 : R := '3'#$8C#$8E;
+        10 : R := '3'#$D4#$C2;
+        11 : R := '3'#$BF#$F9;
+        12 : R := #$AC#$A0#$E0#$E2#$A0;
+        13 : R := #$BC#$D1#$A8#$E5;
+        14 : R := 'martie';
+      End;
+    548 :
+      Case Lg Of
+        1 : R := 'April';
+        2 : R := 'April';
+        3 : R := 'abril';
+        4 : R := 'aprile';
+        5 : R := 'prill';
+        6 : R := 'abril';
+        7 : R := 'april';
+        8 : R := 'april';
+        9 : R := '4'#$8C#$8E;
+        10 : R := '4'#$D4#$C2;
+        11 : R := '4'#$BF#$F9;
+        12 : R := #$A0#$AF#$E0#$A5#$AB#$EF;
+        13 : R := #$FB#$EA#$D1#$C8#$C3;
+        14 : R := 'aprilie';
+      End;
+    549 :
+      Case Lg Of
+        1 : R := 'May';
+        2 : R := 'Mai';
+        3 : R := 'mayo';
+        4 : R := 'maggio';
+        5 : R := 'maj';
+        6 : R := 'maio';
+        7 : R := 'maj';
+        8 : R := 'maj';
+        9 : R := '5'#$8C#$8E;
+        10 : R := '5'#$D4#$C2;
+        11 : R := '5'#$BF#$F9;
+        12 : R := #$AC#$A0#$EF;
+        13 : R := #$E8#$EA#$A8#$E5;
+        14 : R := 'mai';
+      End;
+    550 :
+      Case Lg Of
+        1 : R := 'June';
+        2 : R := 'Juni';
+        3 : R := 'junio';
+        4 : R := 'giugno';
+        5 : R := 'qershor';
+        6 : R := 'junho';
+        7 : R := 'juni';
+        8 : R := 'juni';
+        9 : R := '6'#$8C#$8E;
+        10 : R := '6'#$D4#$C2;
+        11 : R := '6'#$BF#$F9;
+        12 : R := #$A8#$EE#$AD#$EF;
+        13 : R := #$E8#$EA#$E6#$E8#$EA;
+        14 : R := 'iunie';
+      End;
+    551 :
+      Case Lg Of
+        1 : R := 'July';
+        2 : R := 'Juli';
+        3 : R := 'julio';
+        4 : R := 'luglio';
+        5 : R := 'korrik';
+        6 : R := 'julho';
+        7 : R := 'juli';
+        8 : R := 'juli';
+        9 : R := '7'#$8C#$8E;
+        10 : R := '7'#$D4#$C2;
+        11 : R := '7'#$BF#$F9;
+        12 : R := #$A8#$EE#$AB#$EF;
+        13 : R := #$E8#$EA#$E4#$E8#$EA;
+        14 : R := 'iulie';
+      End;
+    552 :
+      Case Lg Of
+        1 : R := 'August';
+        2 : R := 'August';
+        3 : R := 'agosto';
+        4 : R := 'agosto';
+        5 : R := 'gusht';
+        6 : R := 'agosto';
+        7 : R := 'augusti';
+        8 : R := 'august';
+        9 : R := '8'#$8C#$8E;
+        10 : R := '8'#$D4#$C2;
+        11 : R := '8'#$BF#$F9;
+        12 : R := #$A0#$A2#$A3#$E3#$E1#$E2#$A0;
+        13 : R := #$BC#$D7#$D3#$DA#$C3;
+        14 : R := 'august';
+      End;
+    553 :
+      Case Lg Of
+        1 : R := 'September';
+        2 : R := 'September';
+        3 : R := 'septiembre';
+        4 : R := 'settembre';
+        5 : R := 'shtator';
+        6 : R := 'setembro';
+        7 : R := 'september';
+        8 : R := 'september';
+        9 : R := '9'#$8C#$8E;
+        10 : R := '9'#$D4#$C2;
+        11 : R := '9'#$BF#$F9;
+        12 : R := #$E1#$A5#$AD#$E2#$EF#$A1#$E0#$EF;
+        13 : R := #$D1#$C8#$E5#$CA#$C8#$D3;
+        14 : R := 'septembrie';
+      End;
+    554 :
+      Case Lg Of
+        1 : R := 'October';
+        2 : R := 'Oktober';
+        3 : R := 'octubre';
+        4 : R := 'ottobre';
+        5 : R := 'tetor';
+        6 : R := 'outubro';
+        7 : R := 'oktober';
+        8 : R := 'oktober';
+        9 : R := '10'#$8C#$8E;
+        10 : R := '10'#$D4#$C2;
+        11 : R := '10'#$BF#$F9;
+        12 : R := #$AE#$AA#$E2#$EF#$A1#$E0#$EF;
+        13 : R := #$D1#$C8#$E8#$CA#$E3#$C3;
+        14 : R := 'octombrie';
+      End;
+    555 :
+      Case Lg Of
+        1 : R := 'November';
+        2 : R := 'November';
+        3 : R := 'noviembre';
+        4 : R := 'novembre';
+        5 : R := 'n'#$89'ntor';
+        6 : R := 'novembro';
+        7 : R := 'november';
+        8 : R := 'november';
+        9 : R := '11'#$8C#$8E;
+        10 : R := '11'#$D4#$C2;
+        11 : R := '11'#$BF#$F9;
+        12 : R := #$AD#$AE#$EF#$A1#$E0#$EF;
+        13 : R := #$D1#$C8#$E5#$E1#$E8#$E6;
+        14 : R := 'noiembrie';
+      End;
+    556 :
+      Case Lg Of
+        1 : R := 'December';
+        2 : R := 'Dezember';
+        3 : R := 'diciembre';
+        4 : R := 'dicembre';
+        5 : R := 'dhjetor';
+        6 : R := 'dezembro';
+        7 : R := 'december';
+        8 : R := 'december';
+        9 : R := '12'#$8C#$8E;
+        10 : R := '12'#$D4#$C2;
+        11 : R := '12'#$BF#$F9;
+        12 : R := #$A4#$A5#$AA#$A0#$A1#$E0#$EF;
+        13 : R := #$D1#$C8#$E5#$D3#$EA#$CF;
+        14 : R := 'decembrie';
+      End;
   End;
   TrGet := R;
 End;
@@ -11171,25 +12068,25 @@ End;
 { --- debut des trente-deux langues (TOOLS/MKLANGS.PY) --- }
 { ECRIT PAR TOOLS/MKLANGS.PY (donnees de TOOLS/LANGUES.PY et
   TOOLS/TRAD/*.TXT) : ne pas modifier a la main.
-  Les 47 langues : LxCode (SET LANGUAGE=), LxCp (page de codes de
+  Les 49 langues : LxCode (SET LANGUAGE=), LxCp (page de codes de
   l'affichage), LxCtry (pays, code de COUNTRY=), LxRtl (1 : ecriture
   de droite a gauche, texte en ordre visuel), LxLatin (nom en lettres
   latines), LxNative (nom dans sa propre ecriture, octets de la page
   LxCp), LxOrder (ordre de la liste des langues : ecritures latines,
   grec, cyrillique, hebreu, arabe, Inde, thai, Asie de l'Est). }
 Const
-  LxN = 47;
-  LxCode : Array[0..46] Of String[4] = (
-    'FR', 'EN', 'GR', 'SP', 'IT', 'ALB', 'PT', 'SE', 'DK', 'JP', 'CN', 'KR', 'RU', 'AR', 'RO', 'BN', 'BG', 'CA', 'HR', 'FI', 'EL', 'GU', 'HE', 'HI', 'HU', 'ID', 'KN', 'KK', 'LT', 'MS', 'ML', 'MR', 'NL', 'NO', 'OR', 'UR', 'PA', 'PL', 'SK', 'SL', 'TA', 'CS', 'TE', 'TH', 'TR', 'UA', 'VI');
-  LxCp : Array[0..46] Of LongInt = (
-    850, 850, 850, 850, 850, 850, 850, 850, 850, 932, 1381, 949, 866, 864, 852, 57003, 866, 850, 852, 850, 869, 57010, 862, 57002, 852, 850, 57008, 1048, 921, 850, 57009, 57002, 850, 850, 57007, 1006, 57011, 852, 852, 852, 57004, 852, 57005, 874, 857, 1125, 1258);
-  LxCtry : Array[0..46] Of LongInt = (
-    33, 1, 49, 34, 39, 355, 351, 46, 45, 81, 86, 82, 7, 785, 40, 880, 359, 34, 385, 358, 30, 91, 972, 91, 36, 62, 91, 997, 370, 60, 91, 91, 31, 47, 91, 92, 91, 48, 422, 386, 91, 421, 91, 66, 90, 380, 84);
-  LxRtl : Array[0..46] Of Byte = (
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-  LxOrder : Array[0..46] Of Byte = (
-    25, 29, 17, 41, 8, 2, 1, 3, 0, 18, 4, 28, 24, 32, 33, 37, 6, 14, 5, 38, 39, 19, 7, 46, 44, 20, 16, 27, 12, 45, 22, 13, 35, 15, 21, 23, 26, 30, 31, 34, 36, 40, 42, 43, 11, 9, 10);
-  LxLatin : Array[0..46] Of String[20] = (
+  LxN = 49;
+  LxCode : Array[0..48] Of String[4] = (
+    'FR', 'EN', 'GR', 'SP', 'IT', 'ALB', 'PT', 'SE', 'DK', 'JP', 'CN', 'KR', 'RU', 'AR', 'RO', 'BN', 'BG', 'CA', 'HR', 'FI', 'EL', 'GU', 'HE', 'HI', 'HU', 'ID', 'KN', 'KK', 'LT', 'MS', 'ML', 'MR', 'NL', 'NO', 'OR', 'UR', 'PA', 'PL', 'SK', 'SL', 'TA', 'CS', 'TE', 'TH', 'TR', 'UA', 'VI', 'GA', 'MT');
+  LxCp : Array[0..48] Of LongInt = (
+    850, 850, 850, 850, 850, 850, 850, 850, 850, 932, 1381, 949, 866, 864, 852, 57003, 866, 850, 852, 850, 869, 57010, 862, 57002, 852, 850, 57008, 1048, 921, 850, 57009, 57002, 850, 850, 57007, 1006, 57011, 852, 852, 852, 57004, 852, 57005, 874, 857, 1125, 1258, 850, 853);
+  LxCtry : Array[0..48] Of LongInt = (
+    33, 1, 49, 34, 39, 355, 351, 46, 45, 81, 86, 82, 7, 785, 40, 880, 359, 34, 385, 358, 30, 91, 972, 91, 36, 62, 91, 997, 370, 60, 91, 91, 31, 47, 91, 92, 91, 48, 422, 386, 91, 421, 91, 66, 90, 380, 84, 353, 356);
+  LxRtl : Array[0..48] Of Byte = (
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+  LxOrder : Array[0..48] Of Byte = (
+    25, 29, 17, 41, 8, 2, 1, 3, 0, 47, 18, 4, 28, 24, 48, 32, 33, 37, 6, 14, 5, 38, 39, 19, 7, 46, 44, 20, 16, 27, 12, 45, 22, 13, 35, 15, 21, 23, 26, 30, 31, 34, 36, 40, 42, 43, 11, 9, 10);
+  LxLatin : Array[0..48] Of String[20] = (
     'Francais',
     'English',
     'Deutsch',
@@ -11236,8 +12133,10 @@ Const
     'Thai',
     'Turkce',
     'Ukrainska',
-    'Tieng Viet');
-  LxNative : Array[0..46] Of String[40] = (
+    'Tieng Viet',
+    'Gaeilge',
+    'Malti');
+  LxNative : Array[0..48] Of String[40] = (
     'Fran'#$87'ais',   { FR }
     'English',   { EN }
     'Deutsch',   { GR }
@@ -11284,7 +12183,9 @@ Const
     #$E4#$B7#$C2,   { TH }
     'T'#$81'rk'#$87'e',   { TR }
     #$93#$AA#$E0#$A0#$F9#$AD#$E1#$EC#$AA#$A0,   { UA }
-    'Ti'#$EA#$EC'ng Vi'#$EA#$F2't');   { VI }
+    'Ti'#$EA#$EC'ng Vi'#$EA#$F2't',   { VI }
+    'Gaeilge',   { GA }
+    'Malti');   { MT }
 
 { numero de la langue du code S (en majuscules) de SET LANGUAGE=, ou
   d'un code aussi reconnu ; -1 s'il est inconnu }
@@ -11354,15 +12255,17 @@ Begin
   If S = 'UKR' Then S := 'UA';
   If S = 'VIE' Then S := 'VI';
   If S = 'VN' Then S := 'VI';
+  If S = 'GLE' Then S := 'GA';
+  If S = 'MLT' Then S := 'MT';
   For K := 0 To LxN - 1 Do
     If LxCode[K] = S Then LxOfCode := K;
 End;
 
-{ textes du bureau dans les langues 15 a 46 : NtOfs[(langue - 15) * NtN
+{ textes du bureau dans les langues 15 a 48 : NtOfs[(langue - 15) * NtN
   + K] (K : numero de TrIdx ; -1 : pas de traduction, texte anglais) }
 Const
   NtN = 513;
-  NtBlob : Array[0..905] Of String[254] = (
+  NtBlob : Array[0..968] Of String[254] = (
     #$13'(CMD.EXE '#$B0' '#$B3#$CC#$DA#$C6#$E8#$BF')'#$EA#$1A'(VirtualBox: '#$BF
     + #$DA#$C6' Ctrl+Del)'#$08'12 '#$B6#$C1#$E8#$BD#$DA#$08'24 '#$B6#$C1#$E8#$BD
     + #$DA#$09'3 '#$D7#$E1#$B3#$E1#$C6#$E8#$BF#$09'5 '#$D7#$E1#$B3#$E1#$C6#$E8
@@ -19568,8 +20471,330 @@ Const
     + #$08'Slovenia'#$06'Nam T'#$FD#$0E'Qua'#$D2'n tri'#$F2' CMS'#$0F'M'#$E1'y chu'#$D2
     + ' Gopher'#$0C'M'#$E1'y chu'#$D2' Git'#$0C'M'#$E1'y chu'#$D2' FTP'#$10'Qua'#$D2
     + 'n tri'#$F2' JURON'#$16'Nhi'#$EA#$F2't '#$F0#$F4#$F2' v'#$E0' '#$F0'i'#$EA
-    + #$F2'n '#$E1'p');
-  NtOfs : Array[0..16415] Of LongInt = (
+    + #$F2'n '#$E1'p'#$1C'(CMD.EXE agus na h',
+    'orduithe).'#$1F'(VirtualBox: Ctrl ar dheis+Del)'#$11'12 uair an chloig'#$11
+    + '24 uair an chloig'#$09'3 soicind'#$09'5 soicind'#$09'Map'#$A0'lacha'#$11
+    + 'Gn'#$A1'omhaire comhr'#$A0#$07'Cabhair'#$0D'Cabhair - T'#$A1'r'#$0E'Cabhair - Luch'#$11
+    + 'Cabhair na Deisce'#$08'~Cabhair'#$09'An Alb'#$A0'in'#$0C'An Ghearm'#$A0
+    + 'in'#$18'Tuirlingt ar an nGealach'#$13'Meirice'#$A0' Laidin',
+    'each'#$07'Anagram(Anatama'#$A1'ocht 3T an Ch'#$A2'rais Imshruthaithe'#$09
+    + 'Impiri'#$A3'il'#$1B'Bliain, m'#$A1', l'#$A0' (BBBB/MM/LL)'#$08'Cealaigh'#$0C
+    + 'R'#$82'amhamharc:'#$0F'Cuir i bhfeidhm'#$18'Br'#$A3'igh Ctrl+Alt+Del chun'#$0D
+    + 'Iarn'#$A2'in (PM):'#$0B'Ailtireacht'#$15'Cartlann chomhbhr'#$A3'ite'#$07
+    + 'Airgead'#$04'M'#$A3'ch'#$07'M'#$A3'ch...'#$13'F'#$A0'istine na R'#$82'alta'#$A1
+    + #$0E'R'#$82'alteola'#$A1,
+    'ocht'#$10'Fuaim Dhigiteach'#$0A'An Astr'#$A0'il'#$0C'Maidin (AM):'#$0E
+    + 'Eitl'#$A1'ocht 1942'#$08'~M'#$A3'ch...'#$0C'Daorchluiche'#$08'DOS '#$A2
+    + ' A:'#$15'Atari ST l'#$A0'nsc'#$A0'ile'#$A0'in'#$11'Fuinneog Atari ST'#$0E
+    + 'Fuinneog Amiga'#$12'Amiga l'#$A0'nsc'#$A0'ile'#$A0'in'#$19'OS-9 Level I i bhfuinneog'#$19
+    + 'OS-9 Level I l'#$A0'nsc'#$A0'ile'#$A0'in'#$1A'OS-9 Level II i bhfuinneog'#$1A
+    + 'OS-9 Leve',
+    'l II l'#$A0'nsc'#$A0'ile'#$A0'in'#$11'Bash i bhfuinneog'#$11'Bash l'#$A0
+    + 'nsc'#$A0'ile'#$A0'in'#$15'WIN-OS/2 i bhfuinneog'#$15'WIN-OS/2 l'#$A0'nsc'#$A0
+    + 'ile'#$A0'in'#$1E'Zero PowerSheller i bhfuinneog'#$1E'Zero PowerSheller l'#$A0
+    + 'nsc'#$A0'ile'#$A0'in'#$06'Cogadh'#$0D'Cath Tancanna'#$0D'Cath Farraige'#$09
+    + 'An Bheilg'#$0A'Bill'#$82'arda'#$A1#$03'B'#$A0'n'#$04'Gorm'#$07'D'#$A3'ghorm'#$0D
+    + 'Leabhar N'#$A2'ta'#$A1#$0D'An Croc',
+    'had'#$A2'ir'#$1B'Cnaipe 1: roghnaigh, oscail'#$1E'Cnaipe 2: roghchl'#$A0
+    + 'ir, tarraing'#$0B'An Bhrasa'#$A1'l'#$08'Cr'#$82'-umha'#$0A'Stiallaire'#$04
+    + 'Donn'#$05'Deasc'#$0A'Fr'#$A0'ma Bloc'#$09#$B5'ireamh'#$A0'n'#$07'F'#$82
+    + 'ilire'#$0F'Leabhar Seolta'#$A1#$07'Ceamara'#$07'Ceanada'#$06'Cumais'#$13
+    + 'Cumais an Sc'#$A0'ile'#$A0'in'#$0E'Briseoir Br'#$A1'c'#$A1#$14'D'#$A3'cheist na Saighead'#$1C
+    + 'T'#$A0' an r'#$A1'omhaire seo i',
+    'n '#$A3's'#$A0'id'#$08'Athraigh'#$0A'Cliant FTP'#$0D'Cliant GitHub'#$0D
+    + 'Cliant Gopher'#$0A'Cliant IRC'#$0A'Cliant SSH'#$12'Cliant SourceForge'#$0A
+    + 'Cliant SVN'#$0E'Cliant Torrent'#$0D'Cliant Usenet'#$09'Greamaigh'#$18'Greamaigh an ~t-aicearra'#$07
+    + 'C'#$A2'im'#$82'ad'#$10'Cosaint Di'#$A3'rac'#$A0'n'#$11'M'#$82'adar Deicibeil'#$A1
+    + #$11#$B5'iritheoir Geiger'#$05'Socr'#$A3#$11'Socr'#$A3' na gcnaip',
+    #$A1':'#$10'Socr'#$A3' an Ch'#$A2'rais'#$0A'Deimhnithe'#$12'Nasc Deisce Cianda'#$17
+    + 'Tiontaire Form'#$A0'ide F'#$A1'se'#$0F'C'#$A2'ipe'#$A0'il Diosca'#$15'Dath c'#$A3
+    + 'lra na deisce:'#$09'Dathanna:'#$12'Dathanna na Deisce'#$13'T'#$A2'raitheoir Mianach'#$05
+    + 'Gearr'#$16'C'#$A2'ip~e'#$A0'il an diosca...'#$15'Cruthaigh ceann ~eile'#$13
+    + 'Cruthaigh ~aicearra'#$11'Cogant'#$A2'ir Milse'#$A0'n'#$0B'C'#$A2'ca',
+    'ireacht'#$04'Cian'#$0B'Cian dorcha'#$10'DOS l'#$A0'nsc'#$A0'ile'#$A0'in'#$07
+    + 'T'#$A0'iplis'#$0C'An Danmhairg'#$04'D'#$A0'ta'#$0C'Deach'#$A3'lacha:'#$10
+    + 'Deimhnigh roimh:'#$11'L'#$A1'n'#$A1'ocht Cheimice'#$0F'Doicim'#$82'ad ~HTML'#$10
+    + 'Doicim'#$82'ad ~t'#$82'acs'#$07'D'#$A2'imin'#$A1#$08'Fillte'#$A0'n'#$0B
+    + 'D'#$82'chlice'#$A0'il'#$D1'D'#$82'chlice'#$A0'il: tarraing an sleamhn'#$A0
+    + 'n, ansin d'#$82'chlice'#$A0'il sa limist'#$82'ar t'#$A0'st'#$A0'la (',
+    'athra'#$A1'onn s'#$82' dath m'#$A0' aithn'#$A1'tear an d'#$82'chlice'#$A0
+    + 'il). Luas rianaithe: an fad a ghluaiseann an pointeoir don ghluaiseacht ch'#$82
+    + 'anna den luch.'#$08'Ficheall'#$08'Sc'#$A0'ile'#$A0'n'#$10'Eagarth'#$A2
+    + 'ir Heics'#$07'Ionchur'#$09'An Sp'#$A0'inn'#$0E'T'#$A0'st'#$A0'il OpenGL'#$0D
+    + 'T'#$A0'st'#$A0'il anseo'#$0E'Aithriseoir PC'#$12'Na St'#$A0'it Aontaithe'#$0A
+    + 'Toch',
+    'alt'#$A2'ir'#$13'Taisc'#$82'ala'#$A1' OS2-Zero'#$08'Fuinneog'#$0C'Fuinneog DOS'#$0D
+    + 'Fuinneog OS/2'#$0F'Log'#$A0'il amach...'#$0F'Comhad Orduithe'#$0D'Comhad Sonra'#$A1
+    + #$0D'An Fhionlainn'#$06'Eitilt'#$0F'Form'#$A0'id an ama:'#$09'Form'#$A0
+    + 'idi'#$A3#$0A'An Fhrainc'#$11'R'#$A0'ta athnuachana:'#$0A'Ginear'#$A0'lta'#$15
+    + 'Bainisteoir Gl'#$82'asanna'#$14'Bainisteoir Tascanna'#$15'Tarraing agus s',
+    'caoil:GTarraing r'#$82'ad ar an stiallaire (cnaipe 2 na luiche) chun '#$82
+    + ' a scriosadh.'#$0E'Cill Fola Bh'#$A0'n'#$04'Frog'#$0F'Grep do OS2Zero'#$0C
+    + 'Liath '#$82'adrom'#$0C'Liath dorcha'#$11'Ginead'#$A2'ir Fractal'#$10'Ginead'#$A2
+    + 'ir Sudoku'#$0F'Ginead'#$A2'ir L'#$A3'bra'#$14'Ginead'#$A2'ir Crosfhocal'#$02
+    + 'Am'#$05'Stair'#$14'Sc'#$82'al na Feirme Bige"Haca - Srai',
+    'th N'#$A0'isi'#$A3'nta an Artaigh'#$04'Clog"N'#$A1' f'#$82'idir r'#$82
+    + 'ad a scaoileadh anseo.'#$13'Faisn'#$82'is an Ch'#$A2'rais'#$0F'Ionradh '#$A2
+    + 'n Sp'#$A0's'#$12'Leid Ordaithe OS/2'#$09'An Iod'#$A0'il'#$0B'An tSeap'#$A0
+    + 'in'#$03'Bu'#$A1#$07'Cluich'#$A1#$1B'L'#$A0', m'#$A1', bliain (LL/MM/BBBB)'#$18
+    + 'Apacailipsis na Smilings"Coinn'#$A1'tear an teanga in CONFIG.SYS'#$06'Teanga%Teanga',
+    ' na r'#$A1'omhchl'#$A0'r (SET LANGUAGE=):9N'#$A1' f'#$82'idir an Bainisteoir Tascanna (TASKMGR.EXE) a aimsi'#$A3
+    + '.'#$0B'An Pluim'#$82'ir'#$0B'Tiom'#$A0'nt'#$A0'n A'#$0E'Seinnteoir MP3'#$0A
+    + 'Tiom'#$A0'nt'#$A0'in'#$04'Mall'#$0B'Na Smilings'#$16'Boilgeoga an Mhartaigh'#$15
+    + 'Cluich'#$A1' an Gheimhridh'#$0F'Liosta Fuinneog'#$10'Liosta fuinneog:'#$04
+    + 'L'#$A2'g'#$A2'/L'#$A2'g'#$A2' a thaispe',
+    #$A0'ntar nuair a thosa'#$A1'onn an deasc:'#$0A'F'#$A2'ill'#$A1'ocht'#$04
+    + 'Fada'#$0B'Fad an rian'#$10'Maigeanta dorcha'#$0F'Mahjongg Aonair'#$19'Shift + clice'#$A0
+    + 'il cnaipe 1'#$10'Luamh'#$A0'n sti'#$A3'rtha'#$06'P'#$A2'sadh'#$0A'Matamaitic'#$12
+    + 'M'#$A0'istir na bhFocal'#$10'M'#$A0'istir an Ch'#$A2'id'#$17'Roghchl'#$A0
+    + 'ir chomhth'#$82'acs:'#$13'Teachtaire Telegram'#$07'Tomhais'#$08'M'#$82
+    + 'adrach'#$0B'C',
+    #$82'adchosach'#$06'Uaini'#$A3#$09'Teimpl'#$82'id'#$1B'M'#$A1', l'#$A0', bliain (MM/LL/BBBB)'#$05
+    + 'Mo Z'#$A3#$08'Ilmhe'#$A0'in'#$13'Brabhs'#$A0'la'#$A1' Gr'#$82'as'#$A0'in'#$04
+    + 'Dubh'#$0A'Uimhreacha'#$08'An Iorua'#$03'Nua'#$14'D'#$A1'fhabht'#$A2'ir OS2-Zero'#$19
+    + 'Eola'#$A1'ocht na mBriongl'#$A2'id'#$A1#$02#$E0'r'#$14'R'#$A1'omhaire faoi Ghlas'#$0C
+    + 'Ord an d'#$A0'ta:'#$0D'Uirlis Imirce'#$0A'Uirlis'#$A1' IS'#$0E'Uirlis'#$A1
+    + ' L'#$A1'onra'#$1F'Log'#$A0'ilte i',
+    'steach mar: '#$E9's'#$A0'ideoir#R'#$82'ad at'#$A0' oscailte cheana a oscailt:'#$15
+    + 'Oscail sa ~Taisc'#$82'ala'#$A1#$05'P'#$82'int'#$0B'R'#$82'amhshocr'#$A3
+    + #$0C'Ord ~aib'#$A1'tre'#$12'De r'#$82'ir ~catag'#$A2'ire'#$0F'Deighilt Diosca'#$09
+    + 'Gan luch.'#$07'Foighne'#$03'T'#$A1'r'#$E5'T'#$A1'r: c'#$A2'id agus form'#$A0
+    + 'id'#$A1' na t'#$A1're (l'#$A1'ne COUNTRY= in CONFIG.SYS). Am, D'#$A0'ta, Uimhreacha: f',
+    'orm'#$A0'id'#$A1' do r'#$A1'omhchl'#$A0'ir Presentation Manager (OS2.INI, PM_National). Cealaigh: luachanna ag oscailt an leabhair; R'#$82
+    + 'amhshocr'#$A3': luachanna na t'#$A1're.'#$0A'An '#$D6'silt'#$A1'r$C'#$A3
+    + 'rs'#$A2'ir c'#$A2'im'#$82'id (rian an phointeora)'#$0A'Pointeoir'#$A1#$0F
+    + 'An Phortaing'#$82'il'#$13'Ionad na siombaile:'#$0C'T'#$A0'irgi'#$A3'lacht'#$08
+    + 'Ai',
+    'r'#$A1'onna'#$13'Ceithre as a Ch'#$82'ile'#39'Nuair at'#$A0' r'#$82'ad leis an ainm c'#$82
+    + 'anna ann:'#$08'Babhl'#$A0'il'#$04'Tapa'#$14'Tagairt na nOrduithe'#$0B'Athainmnigh'#$16
+    + 'Taifeach an sc'#$A0'ile'#$A0'in:'#$0D'D'#39#$82'irigh leis'#$05'Dearg'#$08
+    + 'D'#$A3'dhearg'#$07'R'#$A3'il'#$82'id'#$13'An R'#$A1'ocht Aontaithe'#$1C
+    + 'Achoimre Uathoibr'#$A1'och (Sumy)'#$09'Eola'#$A1'ocht'#$0D'Deighilteoir:'#$14
+    + 'Deighil',
+    'teoir liosta:'#$16'Deighilteoir deach'#$A3'il:'#$16'Deighilteoir na m'#$A1
+    + 'lte:'#$18'Freastala'#$A1' Deisce Cianda'#$0E'Freastala'#$A1' SSH'#$13'Freastala'#$A1
+    + ' Gr'#$82'as'#$A0'in'#$12'Freastala'#$A1' Cluich'#$A1#$13'Insamhl'#$A2'ir Pl'#$A0
+    + 'in'#$82'ad'#$05'Sacar'#$19'Cluiche Aonair - Klondike'#$0E'Toll'#$A0'n Gaoithe'#$1C
+    + 'Luch - moill na d'#$82'chlice'#$A0'la:'#$B3'Luch: clice'#$A0'il chun',
+    ' roghn'#$A3', d'#$82'chlice'#$A0'il chun oscailt, cnaipe 2 don roghchl'#$A0
+    + 'r. M'#$82'archl'#$A0'r: saigheada, Enter, Shift+F10 (roghchl'#$A0'r), Ctrl+Esc (fuinneoga), F5, Del, Backspace, Alt+F4.'#$0B
+    + 'Staitistic'#$A1#$13'Staitistic'#$A1' Cluich'#$A1'8N'#$A1'l staitistic'#$A1
+    + ' cluich'#$A1' ar f'#$A0'il (GAMERS.DLL ar iarraidh)'#$13'Stai',
+    'tistic'#$A1' Teochta'#$0C'An tSualainn'#$0A'An Eilv'#$82'is'#$06'Scrios'#$13
+    + 'Siombail airgeadra:'#$05'C'#$A2'ras'#$0E'C'#$A2'ras OS2-Zero'#$0D'Sl'#$A0
+    + 'nd'#$A0'il OS/2'#$13'An T'#$A0'bla Peiriadach'#$13'M'#$82'id an phointeora:'#$10
+    + 'Maol'#$A0'n Rianaithe'#$0E'Teicneola'#$A1'ocht'#$08'Teilif'#$A1's'#$0F
+    + 'T'#$A0'st'#$A0'il Ualaigh'#$0F'T'#$A0'st'#$A0'il Tiom'#$A0'na'#$08'X agus O'#$0B
+    + 'X agus O 3T'#$07'Teideal'#$08'Teideal:'#$11'T',
+    'eideal an r'#$82'ada:'#$0A'T'#$A3'ir Hanoi'#$13'Aistritheoir Teanga'#$0D
+    + 'Gaiste Luiche,An iomarca fuinneog oscailte. D'#$A3'n ceann acu.#An iomarca seisi'#$A3
+    + 'n: d'#$A3'n r'#$A1'omhchl'#$A0'r.'#$0C'Tr'#$A2'faithe do1N'#$A1' f'#$82
+    + 'idir fillte'#$A0'n a scaoileadh isteach ann f'#$82'in.MN'#$A1' f'#$82'idir tiom'#$A0
+    + 'nt'#$A0'n a bhogadh n'#$A0' a ch'#$A2'ipe'#$A0'il; cr',
+    'utha'#$A1'onn Ctrl+Shift aicearra.'#$13'Riarach'#$A0'n UniPascal'#$0A#$90
+    + 'igeand'#$A0'il.'#$E9's'#$A0'id an Bainisteoir Tascanna chun feidhmchl'#$A0
+    + 'r VCCTL - Stroighin agus Coincr'#$82'it'#$1C'Cuir an R'#$A1'omhaire faoi Ghlas'#$04
+    + 'Glas'#$0B'Glas dorcha'#$07'F'#$A1'or'#$A3'l'#$A3#$12'Amharc'#$A2'ir '#$D6
+    + 'omh'#$A0'nna'#$0E'Amharc'#$A2'ir F'#$A1'se'#$0E'Luas rianaithe'#$14'Nialas tos',
+    'aigh (0.5)'#$1E'taispe'#$A0'in an fhuinneog at'#$A0' ann'#$18'cuir uimhir leis an ainm#nach bhfuil ag freagairt a dh'#$A3
+    + 'nadh.'#$04'dada)tabhair rabhadh agus n'#$A0' cruthaigh an r'#$82'ad'#$11
+    + 'b'#$A0'n, iml'#$A1'ne dhubh'#$0F'cnaipe 1 amh'#$A0'in'#$18'cnaipe 2 (agus cnaipe 1)'#$1E
+    + 'cnaip'#$A1' malartaithe (ciot'#$A2'gach)'#$11'clice'#$A0'il cnaip',
+    'e 2'#$1A'clice'#$A0'il cnaipe 3 (an l'#$A0'r) d'#$82'chlice'#$A0'il cnaipe 1 ar an deasc'#$09
+    + 'deas'#$A2'gach'#$0A'go mion...'#$10#$82' a dh'#$A1'ghlas'#$A0'il.'#$1B
+    + 'agus cuireadh faoi ghlas '#$82'.#agus '#$A3's'#$A0'ideann na r'#$A1'omhchl'#$A0
+    + 'ir nua '#$A1#$1A'minic'#$A1'ocht ingearach in Hz'#$09'ciot'#$A2'gach'#$0D
+    + 'm'#$A2'r (32 x 32)'#$0F'go dt'#$A1' clice'#$A0'il'#$13'an c'#$A2'ras a mh'#$A3
+    + 'chadh'#$14'f',
+    'illte'#$A0'n a scriosadh'#$1E'comhad n'#$A2' aicearra a scriosadh leithead x airde x l'#$A1
+    + 'on dathanna'#$11'dubh, iml'#$A1'ne bh'#$A0'n'#$0F'gn'#$A0'th (16 x 16)'#$13
+    + 'oscail fuinneog nua'#$0A'leagan 0.1 ~Anail'#$A1'sigh/Deisigh an diosca...'#$09
+    + '~Fillte'#$A0'n'#$16'Fillte'#$A0'n ~tuismitheora'#$14'~Taisc'#$82'ala'#$A1
+    + ' OS2-Zero'#$17'~Easp'#$A2'rt'#$A0'il staiti',
+    'stic'#$A1#$04'~D'#$A3'n'#$10'~Comhad orduithe'#$18'~Form'#$A0'idigh an diosca...'#$15
+    + '~Bainisteoir Tascanna'#$13#$D6'omh'#$A0' ~mhapa giot'#$A0'n'#$1A'~Iomp'#$A2
+    + 'rt'#$A0'il staitistic'#$A1'...'#$14'~Faisn'#$82'is an ch'#$A2'rais'#$1B
+    + 'I~nbh'#$82'artaigh an roghn'#$A3'ch'#$A0'n'#$14'Leid ordaithe ~anseo'#$10
+    + '~Liosta fuinneog'#$1E'~Cuir in eagar (Leabhar N'#$A2'ta'#$A1')'#$14'~Brabhs'#$A0
+    + 'la'#$A1' Gr',
+    #$82'as'#$A0'in'#$0C'Gan ~s'#$A2'rt'#$A0'il'#$04'~Nua'#$07'~Oscail'#$18
+    + '~Socruithe an ch'#$A2'rais...'#$09'~Air'#$A1'onna'#$09'~Eagraigh'#$1D'Staitistic'#$A1
+    + ' ~mionsonraithe...'#$08'~S'#$A2'rt'#$A0'il'#$09'Socruithe'#$11'Leathanach 1 de 1%Athra'#$A1
+    + 'onn an deasc teanga l'#$A0'ithreach.'#$06'~Gearr'#$09'~C'#$A2'ipe'#$A0
+    + 'il'#$0A'Grea~maigh'#$13'~Roghnaigh gach rud'#$0A'~Athnuaigh'#$0A'~Scrios...'#$0F
+    + 'A',
+    'thai~nmnigh...'#$05'C'#$A3'lra'#$13'C'#$A3'lra na ~deisce...'#$10'C'#$A3
+    + 'lra na deisce:'#$0D'Dath soladach'#$05#$D6'omh'#$A0#$14'Comhad '#$A1'omh'#$A0
+    + ' (.BMP):'#$15'Taispe'#$A0'int na h'#$A1'omh'#$A0':'#$10'Gn'#$A0'th (l'#$A0
+    + 'raithe)'#$07'T'#$A1'lithe'#$05'S'#$A1'nte'#$12'Sc'#$A0'laithe chun lu'#$A1
+    + #$0D#$D6'omh'#$A0' dol'#$82'ite'#$07'Dath...'#$09'M'#$82'archl'#$A0'r'#$0C
+    + 'Leagan amach'#$1C'Leagan amach an mh'#$82'archl'#$A0'ir:'#$14'Leagan am',
+    'ach reatha:'#$10'Leathanach c'#$A2'id:'#$0F'Gorm: le Alt Gr'#$15'Dearg: eochair mharbh.Athraithe l'#$A0
+    + 'ithreach, coinnithe in CONFIG.SYS.3Don seisi'#$A3'n seo amh'#$A0'in (CONFIG.SYS gan choinne'#$A0
+    + 'il).'#$13'Cabhair - M'#$82'archl'#$A0'r'#$D0'Leagan amach: roghna'#$A1
+    + 'tear sa liosta '#$82', tugtar don eithne '#$82' l'#$A0'ithreac',
+    'h (gach seisi'#$A3'n) agus coinn'#$A1'tear in CONFIG.SYS '#$82' (DEVINFO=KBD). L'#$A1
+    + 'n'#$A1'ocht: Shift thuas, gn'#$A0'th th'#$A1'os, Alt Gr i ngorm, eochair mharbh i ndearg.'#$17
+    + 'Moill roimh athdh'#$82'anamh'#$0F'R'#$A0'ta athdh'#$82'anta'#$05'Gearr'#$04
+    + 'Fada'#$11'Fraincis Cheanada'#$0A'An tSeicia'#$09'An Ung'#$A0'ir'#$0B'An Pholainn'#$15
+    + 'Fraincis na',
+    ' hEilv'#$82'ise'#$17'Gearm'#$A0'inis na hEilv'#$82'ise'#$0C'An tSl'#$A2
+    + 'iv'#$82'in'#$0B'An I'#$A3'gslaiv'#$0D'Riarach'#$A0'n CMS'#$11'Freastala'#$A1
+    + ' Gopher'#$0E'Freastala'#$A1' Git'#$0E'Freastala'#$A1' FTP'#$0F'Riarach'#$A0
+    + 'n JURON'#$12'Teocht agus Voltas'#$15'(CMD.EXE u l-kmandi). (VirtualBox: Ctrl tal-lemin+Del)'#$0C
+    + '12-il sieg'#$E8'a'#$09'24 sieg'#$E8'a'#$09'3 sekondi'#$09'5 sekondi',
+    #$11'Assenjazzjonijiet'#$18'A'#$E5'ent tal-konversazzjoni'#$08'G'#$E8'ajnuna'#$11
+    + 'G'#$E8'ajnuna - Pajji'#$BE#$0F'G'#$E8'ajnuna - Maws'#$14'G'#$E8'ajnuna tad-Desktop'#$09
+    + '~G'#$E8'ajnuna'#$0A'L-Albanija'#$0B'Il-'#$E4'ermanja'#$12'In'#$BE'ul fuq il-Qamar'#$10
+    + 'L-Amerika Latina'#$09'Anagramma%Anatomija 3D tas-Sistema '#$92'irkolatorja'#$09
+    + 'Imperjali'#$1D'Sena, xahar, jum (S',
+    'SSS/XX/JJ)'#$0A'Ikkan'#$91'ella'#$0B'Previ'#$BE'joni:'#$07'Applika'#$18
+    + 'Ag'#$E8'fas Ctrl+Alt+Del biex'#$14'Wara nofsinhar (PM):'#$0B'Arkitettura'#$12
+    + 'Arkivju kompressat'#$05'Fidda'#$04'Itfi'#$07'Itfi...'#$0C'Astromanzija'#$0B
+    + 'Astronomija'#$0E'Awdjo Di'#$E5'itali'#$0B'L-Awstralja'#$0E'Filg'#$E8'odu (AM):'#$13
+    + 'Avjazzjoni tal-1942'#$08'~Itfi...'#$0B'DOS minn A:'#$13'Atari ST',
+    ' skrin s'#$E8'i'#$E8#$0E'Tieqa Atari ST'#$0B'Tieqa Amiga'#$10'Amiga skrin s'#$E8
+    + 'i'#$E8#$14'OS-9 Level I f'#39'tieqa'#$17'OS-9 Level I skrin s'#$E8'i'#$E8
+    + #$15'OS-9 Level II f'#39'tieqa'#$18'OS-9 Level II skrin s'#$E8'i'#$E8#$0C
+    + 'Bash f'#39'tieqa'#$0F'Bash skrin s'#$E8'i'#$E8#$10'WIN-OS/2 f'#39'tieqa'#$13
+    + 'WIN-OS/2 skrin s'#$E8'i'#$E8#$19'Zero PowerSheller f'#39'tieqa'#$1C'Zero PowerShel',
+    'ler skrin s'#$E8'i'#$E8#$06'Gwerra'#$16'Battalja tat-Tankijiet'#$0F'Battalja Navali'#$09
+    + 'Il-Bel'#$E5'ju'#$07'Biljard'#$05'Abjad'#$03'Blu'#$08'Blu skur'#$0E'Blokk tan-Noti'#$08
+    + 'Il-Forka'#$18'Buttuna 1: ag'#$E8#$BE'el, ifta'#$E8#$17'Buttuna 2: menus, i'#$E5
+    + 'bed'#$09'Il-Bra'#$BE'il'#$05'Bron'#$BE#$08'Qattieg'#$E8#$08'Kannella'#$07
+    + 'Desktop'#$10'Qafas tal-Blokki'#$0C'Kalkolatri'#$91'i'#$0A'Kalendarju'#$13,
+    'Ktieb tal-Indirizzi'#$06'Kamera'#$09'Il-Kanada'#$0C'Kapa'#$91'itajiet'#$17
+    + 'Kapa'#$91'itajiet tal-Iskrin'#$10'Kisser tal-Briks'#$11'Puzzle tal-Vle'#$E5
+    + 'e'#$E5#$1C'Dan il-kompjuter qed jintu'#$BE'a'#$05'Ibdel'#$0B'Klijent FTP'#$0E
+    + 'Klijent GitHub'#$0E'Klijent Gopher'#$0B'Klijent IRC'#$0B'Klijent SSH'#$13
+    + 'Klijent SourceForge'#$0B'Klijent SVN'#$0F'Klijent Torr',
+    'ent'#$0E'Klijent Usenet'#$06'Wa'#$E8#$E8'al'#$13'Wa'#$E8#$E8'al ix-~shortcut'#$06
+    + 'Kometa'#$13'Difi'#$BE'a mill-Missili'#$12'Miter tad-De'#$91'ibels'#$0E
+    + 'G'#$E8'addad Geiger'#$0F'Konfigurazzjoni'#$1C'Konfigurazzjoni tal-buttuni:'#$1B
+    + 'Konfigurazzjoni tas-Sistema'#$08'Konfermi'#$1D'Konnessjoni mad-Desktop Remot!Konvertitur tal-Formati tal-Vidjo'#$0F
+    + 'K',
+    'opja tad-Diska'#$1D'Kulur tal-isfond tad-desktop:'#$07'Kuluri:'#$12'Kuluri tad-Desktop'#$15
+    + 'Ka'#$91#$91'atur tal-Minerali'#$05'Qasir'#$13'I~kkopja d-diska...'#$0C
+    + 'O'#$E8'loq ~ie'#$E8'or'#$0F'O'#$E8'loq ~shortcut'#$0C'Kiel il-'#$E7'elu'#$06
+    + 'Tisjir'#$04#$92'jan'#$09#$92'jan skur'#$0E'DOS skrin s'#$E8'i'#$E8#$04
+    + 'Dama'#$0C'Id-Danimarka'#$04'Data'#$09'De'#$91'imali:'#$11'Ikkonferma qabel:'#$13
+    + 'Tpin',
+    #$E5'ija tal-Kimika'#$0E'Dokument ~HTML'#$0E'Dokument ~test'#$06'Domino'#$06
+    + 'Folder'#$0C'Klikk doppju'#$D6'Klikk doppju: i'#$E5'bed il-cursor, imbag'#$E8
+    + 'ad ag'#$E8'mel klikk doppju fi'#$BE'-'#$BE'ona tat-test (tibdel il-kulur jekk il-klikk doppju jintg'#$E8
+    + 'araf). Velo'#$91'it'#$85' tal-moviment: id-distanza li jimxi l-pointe',
+    'r g'#$E8'all-istess moviment tal-maws.'#$04#$92'ess'#$05'Skrin'#$0A'Editur Hex'#$04
+    + 'D'#$E8'ul'#$06'Spanja'#$0B'Test OpenGL'#$0C'Ipprova hawn'#$0F'Emulatur tal-PC'#$0E
+    + 'L-Istati Uniti'#$08'Skavatur'#$13'Esploratur OS2-Zero'#$05'Tieqa'#$09'Tieqa DOS'#$0A
+    + 'Tieqa OS/2'#$15'O'#$E8'ro'#$E5' mis-sessjoni...'#$0F'Fajl tal-Kmandi'#$0D
+    + 'Fajl tad-Data'#$0C'Il-Finlandja'#$07'Titjira'#$0F'F',
+    'ormat tal-'#$E8'in:'#$0A'Formattjar'#$06'Franza'#$15'Rata ta'#39' a'#$E5
+    + #$E5'ornament:'#$08#$E4'enerali'#$13'Mani'#$E5'er tal-Apparat'#$13'Mani'#$E5
+    + 'er tal-Kompiti'#$0E'I'#$E5'bed u itlaq:?I'#$E5'bed o'#$E5#$E5'ett fuq il-qattieg'#$E8
+    + ' (buttuna 2 tal-maws) biex t'#$E8'assru.'#$16#$92'ellula Bajda tad-Demm'#$05
+    + #$BD'rin'#$E5#$11'Grep g'#$E8'al OS2Zero'#$08'Gri'#$BE' '#$91'ar'#$09'Gri'#$BE
+    + ' skur'#$16#$E4'ener',
+    'atur tal-Frattali'#$14#$E4'eneratur tas-Sudoku'#$17#$E4'eneratur tal-Labirinti'#$17
+    + #$E4'eneratur tat-Tislibiet'#$03#$E7'in'#$06'Storja'#$1B'Storja tar-Razzett i'#$BE
+    + '-'#$BD'g'#$E8'ir+Hockey - Il-Kampjonat Nazzjonali tal-Artiku'#$06'Arlo'#$E5
+    + #$E5'!O'#$E5#$E5'ett ma jistax jitqieg'#$E8'ed hawn.'#$19'Informazzjoni tas-Sistema'#$16
+    + 'Inva'#$BE'joni mill-Is',
+    'pazju'#$16'Prompt tal-Kmandi OS/2'#$08'L-Italja'#$09'Il-'#$E4'appun'#$05
+    + 'Isfar'#$06'Log'#$E8'ob'#$1D'Jum, xahar, sena (JJ/XX/SSSS)'#$19'L-Apokalissi tas-Smilings'#$1E
+    + 'Il-lingwa tin'#$BE'amm f'#39'CONFIG.SYS'#$06'Lingwa%Lingwa tal-programmi (SET LANGUAGE=):/Il-Mani'#$E5
+    + 'er tal-Kompiti (TASKMGR.EXE) ma nstabx.'#$09'Il-Plamer'#$07'Dra',
+    'jv A'#$0A'Plejer MP3'#$06'Drajvs'#$07'Bil-mod'#$0B'Is-Smilings'#$16'Il-B'#$BE
+    + 'ie'#$BE'aq tal-Marzjan'#$10'Log'#$E8'ob tax-Xitwa'#$10'Lista tat-Twieqi'#$11
+    + 'Lista tat-twieqi:'#$1F'Logo muri meta jibda d-desktop:'#$0B'Divertiment'#$04
+    + 'Twil'#$0C'Tul tad-denb'#$0C'Ma'#$E5'enta skur'#$12'Mahjongg Solitarju'#$1B
+    + 'Shift + klikk tal-buttuna 1'#$08'Joystick'#$04'Tie'#$E5#$0A,
+    'Matematika'#$10'Kaptan tal-Kliem'#$11'Kaptan tal-Kodi'#$91'i'#$12'Menus tal-kuntest:'#$13
+    + 'Messa'#$E5#$E5'ier Telegram'#$04'Kejl'#$07'Metriku'#$0A#$92'entopiedi'#$08
+    + #$E7'inijiet'#$07'Mudelli'#$1D'Xahar, jum, sena (XX/JJ/SSSS)'#$0D'I'#$BE
+    + '-'#$BD'oo Tieg'#$E8'i'#$0A'Multimedja'#$0F'Braw'#$BE'er tal-Web'#$05'Iswed'#$05
+    + 'Numri'#$0B'In-Norve'#$E5'ja'#$04#$E4'did'#$15'Debugger ta'#39' OS2-Zero'#$0B
+    + 'Onirol',
+    'o'#$E5'ija'#$05'Deheb'#$12'Kompjuter Imsakkar'#$0F'Ordni tad-data:'#$16
+    + 'G'#$E8'odda tal-Migrazzjoni'#$0D'G'#$E8'odod tal-IA'#$12'G'#$E8'odod tan-Netwerk'#$12
+    + 'D'#$E8'alt b'#$E8'ala: Utent"Meta tifta'#$E8' o'#$E5#$E5'ett li di'#$E5
+    + #$85' miftu'#$E8':'#$14'Ifta'#$E8' fl-~Esploratur'#$07'Pittura'#$0A'Predefinit'#$11
+    + 'Ordni ~alfabetika'#$14'Skont il-~kategorija'#$0E'Qsim tad-Diski'#$0C'L-e',
+    'bda maws.'#$08'Pa'#$91'enzja'#$06'Pajji'#$BE#$EA'Pajji'#$BE': kodi'#$91
+    + 'ijiet u formati tal-pajji'#$BE' (linja COUNTRY= f'#39'CONFIG.SYS). '#$E7
+    + 'in, Data, Numri: formati tal-programmi ta'#39' Presentation Manager (OS2.INI, PM_National). Ikkan'#$91
+    + 'ella: valuri meta nfeta'#$E8' in-notebook; Predefinit: valuri tal-p',
+    'ajji'#$BE'.'#$08'L-Olanda Cursor kometa (denb tal-pointer)'#$08'Pointers'#$0C
+    + 'Il-Portugall'#$17'Po'#$BE'izzjoni tas-simbolu:'#$0C'Produttivit'#$85#$0D
+    + 'Proprjetajiet'#$11'Erbg'#$E8'a f'#39'Ringiela#Meta je'#$BE'isti o'#$E5
+    + #$E5'ett bl-istess isem:'#$07'Bowling'#$06'Malajr'#$14'Referenza tal-Kmandi'#$0F
+    + 'Semmi mill-'#$E5'did'#$18'Ri'#$BE'oluzzjoni tal-iskrin:'#$07'I',
+    'rnexxa'#$05'A'#$E8'mar'#$0A'A'#$E8'mar skur'#$06'Rulett'#$0D'Ir-Renju Unit'#$1A
+    + 'Sommarju Awtomatiku (Sumy)'#$06'Xjenza'#$0A'Separatur:'#$14'Separatur tal-lista:'#$13
+    + 'Separatur de'#$91'imali:'#$13'Separatur tal-eluf:'#$18'Server tad-Desktop Remot'#$0A
+    + 'Server SSH'#$0E'Server tal-Web'#$11'Server tal-Log'#$E8'ob'#$15'Simulatur tal-Pjaneti'#$06
+    + 'Futbol'#$14'Solit',
+    'arju - Klondike'#$0C'Mina tar-Ri'#$E8' Maws - dewmien tal-klikk doppju:'#$A3
+    + 'Maws: klikk biex tag'#$E8#$BE'el, klikk doppju biex tifta'#$E8', buttuna 2 g'#$E8
+    + 'all-menu. Tastiera: vle'#$E5'e'#$E5', Enter, Shift+F10 (menu), Ctrl+Esc (twieqi), F5, Del, Backspace, Alt+F4.'#$0A
+    + 'Statistika'#$15'Statistika tal-Lo',
+    'g'#$E8'ob:Statistika tal-log'#$E8'ob mhux disponibbli (GAMERS.DLL nieqes)'#$1A
+    + 'Statistika tat-Temperatura'#$09'L-I'#$BE'vezja'#$0B'L-I'#$BE'vizzera'#$06
+    + #$E7'assar'#$13'Simbolu tal-munita:'#$07'Sistema'#$10'Sistema OS2-Zero'#$10
+    + 'Sigurt'#$85' ta'#39' OS/2'#$11'Tabella Perjodika'#$11'Daqs tal-pointer:'#$12
+    + 'Buffer tat-Tra'#$91#$91'ar'#$0B'Teknolo'#$E5'ija'#$0B'Telev',
+    'i'#$BE'joni'#$11'Test tat-Tag'#$E8'bija'#$0F'Test tas-Sewqan'#$05'Titlu'#$06
+    + 'Titlu:'#$11'Titlu tal-o'#$E5#$E5'ett:'#$13'Torrijiet ta'#39' Hanoi'#$14
+    + 'Traduttur tal-Lingwi'#$11'Nassa tal-'#$E4'rieden"Wisq twieqi miftu'#$E8
+    + 'a. Ag'#$E8'laq wa'#$E8'da.#Wisq sessjonijiet: ag'#$E8'laq programm.'#$0A
+    + 'Trofej ta'#39'+Folder ma jistax jitqieg'#$E8'ed '#$E5'o fih innifs',
+    'u.LDrajv la jista'#39' ji'#$91#$91'aqlaq u lanqas ji'#$E5'i kkupjat; Ctrl+Shift jo'#$E8
+    + 'loq shortcut.'#$1E'Amministrazzjoni ta'#39' UniPascal'#$09'Emer'#$E5'enza&U'#$BE
+    + 'a l-Mani'#$E5'er tal-Kompiti biex tag'#$E8'laq'#$18'VCCTL - Siment u Konkrit'#$13
+    + 'Sakkar il-Kompjuter'#$05'A'#$E8'dar'#$0A'A'#$E8'dar skur'#$11'Virtwalizzazzjoni'#$12
+    + 'Viewer tal-Ist',
+    'ampi'#$10'Viewer tal-Vidjo'#$15'Velo'#$91'it'#$85' tal-moviment'#$12#$BD
+    + 'ero quddiem (0.5)'#$15'uri t-tieqa e'#$BE'istenti'#$12#$BE'id numru mal-isem"applikazzjoni li mhix qed twie'#$E5
+    + 'eb.'#$04'xejn'#$18'wissi u to'#$E8'loqx l-o'#$E5#$E5'ett'#$14'abjad, bordura sewda'#$0E
+    + 'buttuna 1 biss'#$17'buttuna 2 (u buttuna 1)'#$19'buttuni maqluba (xellugi)',
+    #$13'klikk tal-buttuna 2'#$1E'klikk tal-buttuna 3 (tan-nofs))klikk doppju tal-buttuna 1 fuq id-desktop'#$06
+    + 'lemini'#$0E'fid-dettall...'#$07'tift'#$E8'u.'#$0E'u '#$E5'ie msakkar.'#39
+    + 'u jintu'#$BE'a mill-programmi li jibdew wara'#$18'frekwenza vertikali f'#39
+    + 'Hz'#$07'xellugi'#$0E'kbir (32 x 32)'#$08'sa klikk'#$13'it-tifi tas-sistem',
+    'a'#$15'it-t'#$E8'assir ta'#39' folder$it-t'#$E8'assir ta'#39' fajl jew ta'#39
+    + ' shortcut wisa'#39' x g'#$E8'oli x numru ta'#39' kuluri'#$14'iswed, bordura bajda'#$11
+    + 'normali (16 x 16)'#$11'ifta'#$E8' tieqa '#$E5'dida'#$0C'ver'#$BE'joni 0.1'#$1A
+    + '~Analizza/Sewwi d-diska...'#$07'~Folder'#$0F'Folder ~ta'#39' fuq'#$14'~Esploratur OS2-Zero'#$16
+    + '~Esporta l-istatis',
+    'tika'#$07'~Ag'#$E8'laq'#$10'Fajl tal-~kmandi'#$15'~Formattja d-diska...'#$14
+    + '~Mani'#$E5'er tal-Kompiti'#$0E'Stampa ~bitmap'#$19'~Importa l-istatistika...'#$1A
+    + '~Informazzjoni tas-sistema'#$0F'A~qleb l-g'#$E8'a'#$BE'la'#$17'Prompt tal-kmandi ~hawn'#$11
+    + '~Lista tat-twieqi'#$18'~Editja (Blokk tan-Noti)'#$10'~Braw'#$BE'er tal-Web'#$0F
+    + '~Mhux issortj',
+    'at'#$05'~'#$E4'did'#$06'~Ifta'#$E8#$18'~Settings tas-sistema...'#$0E'~Proprjetajiet'#$08
+    + 'I~rran'#$E5'a'#$19'Statistika ~dettaljata...'#$09'I~ssortja'#$08'Settings'#$0E
+    + 'Pa'#$E5'na 1 minn 1%Id-desktop jibdel il-lingwa minnufih.'#$06'~Aqta'#39
+    + #$08'~Ikkopja'#$07'~Wa'#$E8#$E8'al'#$0E'Ag'#$E8#$BE'el ~kollox'#$08'A'#$E5
+    + #$E5'~orna'#$0A#$E7'~assar...'#$13'~Semmi mill-'#$E5'did...'#$05'Sfond'#$15
+    + 'Sfond ',
+    'tad-~desktop...'#$12'Sfond tad-desktop:'#$0C'Kulur wie'#$E8'ed'#$06'Stampa'#$18
+    + 'Fajl tal-istampa (.BMP):'#$11'Wiri tal-istampa:'#$14'Normali (fi'#$91'-'#$91
+    + 'entru)'#$05'Madum'#$07'M'#$E5'ebbda'#$14'Imdaqqsa biex tid'#$E8'ol'#$15
+    + 'Stampa li ma tinqarax'#$08'Kulur...'#$08'Tastiera'#$07'Tqassim'#$15'Tqassim tat-tastiera:'#$10
+    + 'Tqassim attwali:'#$11'Pa'#$E5'na tal-kod',
+    'i'#$91'i:'#$0D'Blu: b'#39'Alt Gr'#$14'A'#$E8'mar: buttuna mejta%Mibdul minnufih, mi'#$BE
+    + 'mum f'#39'CONFIG.SYS.3G'#$E8'al din is-sessjoni biss (CONFIG.SYS mhux mi'#$BE
+    + 'mum).'#$13'G'#$E8'ajnuna - Tastiera'#$C4'Tqassim: mag'#$E8#$BE'ul fil-lista, jing'#$E8
+    + 'ata minnufih lill-kernel (is-sessjonijiet kollha) u jin'#$BE'amm f'#39
+    + 'CONFIG.SY',
+    'S (DEVINFO=KBD). Tpin'#$E5'ija: Shift fuq, normali isfel, Alt Gr bil-blu, buttuna mejta bl-a'#$E8
+    + 'mar.'#$1D'Dewmien qabel ir-ripetizzjoni'#$15'Rata tar-ripetizzjoni'#$05
+    + 'Qasir'#$04'Twil'#$0F'Kanadi'#$BE' Fran'#$91'i'#$BE#$12'Ir-Repubblika '#$92
+    + 'eka'#$0A'L-Ungerija'#$0A'Il-Polonja'#$10#$BD'vizzeru Fran'#$91'i'#$BE#$11
+    + #$BD'vizzeru '#$E4'ermani'#$BE#$0B'Is-Slo',
+    'venja'#$0D'Il-Jugoslavja'#$18'Amministrazzjoni tas-CMS'#$0D'Server Gopher'#$0A
+    + 'Server Git'#$0A'Server FTP'#$1A'Amministrazzjoni ta'#39' JURON'#$15'Temperatura u Vulta'#$E5
+    + #$E5);
+  NtOfs : Array[0..17441] Of LongInt = (
     0, 20, 47, 56, 65, 75, -1, -1, -1, 85, 92, 107,
     115, 129, 144, 160, 172, 182, 191, 203, 217, 224, 257, 274,
     301, 307, 319, 332, 351, 369, 378, 394, 399, 408, -1, 421,
@@ -20937,7 +22162,93 @@ Const
     229253, 229263, 229268, 229284, 229294, 229302, 229315, 229320, 229339, 229355, 229363, 229368,
     229386, 229408, 229430, 229440, 229450, 229460, 229482, 229489, 229498, 229507, 229526, 229547,
     229558, 229576, 229592, 229629, 229672, 229693, 229883, 229902, 229921, 229927, 229931, 229943,
-    229947, 229955, 229962, 229977, 229992, 230001, 230008, 230023, 230039, 230052, 230065, 230082);
+    229947, 229955, 229962, 229977, 229992, 230001, 230008, 230023, 230039, 230052, 230065, 230082,
+    230105, 230134, 230166, 230184, 230202, 230212, -1, -1, -1, 230222, 230232, 230250,
+    230258, 230272, 230287, 230305, 230314, 230324, 230337, 230362, 230382, 230390, 230431, 230441,
+    230469, 230478, 230491, 230507, 230532, 230546, 230558, 230580, 230588, 230593, -1, 230601,
+    230621, 230636, 230653, 230664, 230677, 230692, -1, -1, -1, -1, -1, 230701,
+    230714, 230723, 230745, 230763, 230778, 230797, 230823, 230849, 230876, 230903, 230921, 230939,
+    230961, 230983, 231014, 231045, 231052, 231066, 231080, 231090, -1, -1, 231101, 231105,
+    231110, 231118, -1, 231132, -1, 231146, 231174, 231205, 231217, 231226, 231237, -1,
+    231242, -1, -1, -1, -1, -1, -1, 231248, 231259, 231269, 231277, 231293,
+    231301, -1, 231309, 231316, -1, 231336, 231351, 231372, 231401, 231410, 231421, 231435,
+    231449, 231460, 231471, 231490, 231501, 231516, 231530, 231540, 231565, 231573, 231590, 231608,
+    231626, 231632, 231650, 231667, 231678, 231697, 231721, -1, 231737, 231759, 231769, 231788,
+    231808, 231814, -1, 231837, 231859, 231879, 231897, 231909, 231914, -1, 231926, 231943,
+    231951, 231964, 231969, 231982, -1, -1, -1, -1, 231999, -1, 232017, 232033,
+    232050, 232058, 232067, 232079, 232289, 232298, 232307, 232324, 232332, 232342, 232357, 232371,
+    232386, 232405, -1, 232416, 232436, 232445, 232458, 232472, -1, 232488, 232504, 232518,
+    232532, 232539, 232555, 232565, -1, 232576, -1, 232594, 232605, 232627, 232648, 232670,
+    232742, -1, 232757, 232762, 232778, 232791, 232804, 232822, 232839, 232855, 232876, -1,
+    232879, 232885, 232906, 232941, -1, -1, 232946, 232981, 233001, 233017, 233036, 233046,
+    233058, 233062, 233070, -1, 233098, -1, 233123, 233158, 233165, 233203, 233261, 233273,
+    233285, 233300, 233311, 233316, 233328, 233351, -1, 233373, 233389, 233406, 233411, 233459,
+    233470, 233475, -1, -1, -1, 233487, 233504, 233520, 233546, 233563, 233570, -1,
+    233581, 233600, 233617, 233641, 233661, 233669, 233678, 233690, -1, 233697, 233707, 233735,
+    233741, 233750, -1, 233770, 233775, -1, 233786, -1, 233795, -1, -1, 233799,
+    -1, 233820, -1, 233846, 233849, 233870, -1, 233883, 233897, 233908, -1, 233923,
+    233955, 233991, -1, 234013, 234019, 234031, 234044, 234063, 234079, -1, -1, -1,
+    234089, 234097, 234101, 234331, -1, 234342, 234379, -1, 234390, 234406, -1, 234426,
+    234439, 234448, -1, 234468, 234508, 234517, 234522, 234543, 234555, 234578, 234592, 234598,
+    234607, 234615, 234635, -1, -1, -1, 234664, 234674, 234688, 234709, 234732, 234755,
+    234780, 234795, 234815, 234834, 234854, -1, -1, 234860, 234886, 234901, 234930, 235110,
+    235122, 235142, 235199, -1, -1, 235219, 235232, 235243, 235250, 235270, 235276, 235291,
+    -1, 235305, 235325, 235345, 235362, 235377, 235386, 235402, 235418, 235427, -1, 235439,
+    235447, 235456, 235474, 235485, 235505, 235519, 235564, 235600, 235613, 235663, 235741, 235761,
+    235772, 235819, 235852, 235881, 235886, 235898, 235906, 235925, -1, 235940, -1, -1,
+    -1, -1, -1, -1, -1, -1, -1, -1, 235955, -1, -1, 235976,
+    236007, 236032, 236068, 236073, 236115, 236133, 236149, 236174, 236205, 236223, 236250, 236283,
+    236293, 236304, 236321, 236349, 236385, 236412, 236422, 236436, 236452, 236472, 236493, 236524,
+    236557, 236575, 236591, 236611, 236622, 236655, 236665, 236688, 236709, 236733, 236738, 236755,
+    236780, 236802, 236822, 236849, 236870, 236898, 236919, 236936, 236967, 236988, 237001, 237006,
+    237014, 237039, 237049, 237059, 237089, 237098, 237108, 237126, 237164, 237171, 237181, 237192,
+    237212, 237223, 237234, 237250, 237256, 237276, 237293, 237307, 237313, 237334, 237356, 237373,
+    237381, 237387, 237406, 237420, 237428, 237438, 237451, 237480, 237501, 237518, 237534, 237556,
+    237603, 237655, 237675, 237884, 237908, 237924, 237930, 237935, 237953, 237964, 237974, 237986,
+    238008, 238032, 238045, 238057, 238071, 238089, 238104, 238119, 238135, 238154, 238176, 238209,
+    238222, 238232, 238242, -1, -1, -1, 238252, 238270, 238295, 238304, 238322, 238338,
+    238359, 238369, 238380, 238392, 238411, 238428, 238438, 238476, 238486, 238516, 238527, 238539,
+    238547, 238572, 238593, 238605, 238624, 238630, 238635, -1, 238643, 238656, 238668, 238683,
+    238695, 238710, 238730, -1, -1, -1, -1, -1, -1, 238739, 238751, 238771,
+    238786, 238798, 238815, 238836, 238860, 238882, 238907, 238920, 238936, 238953, 238973, 238999,
+    239028, 239035, 239058, 239074, 239084, -1, -1, 239092, 239098, 239102, 239111, -1,
+    239126, -1, 239135, 239160, 239184, 239194, 239200, 239209, -1, 239218, -1, -1,
+    -1, -1, -1, -1, 239226, 239243, 239256, 239267, 239287, 239294, -1, 239304,
+    239317, -1, 239341, 239358, 239376, 239405, 239411, 239423, 239438, 239453, 239465, 239477,
+    239497, 239509, 239525, 239540, 239547, 239567, 239574, 239594, 239613, 239628, 239644, 239673,
+    239701, 239710, 239740, 239774, -1, 239790, 239820, 239828, 239847, 239869, 239875, -1,
+    239895, 239908, 239924, 239937, 239944, 239949, -1, 239959, 239974, 239979, 239992, 239997,
+    240007, -1, -1, -1, -1, 240025, -1, 240045, 240060, 240075, 240082, 240089,
+    240102, 240317, 240322, 240328, 240339, 240344, 240351, 240363, 240376, 240392, 240407, -1,
+    240416, 240436, 240442, 240452, 240463, -1, 240485, 240501, 240515, 240528, 240536, 240552,
+    240563, -1, 240570, -1, 240592, 240601, 240621, 240641, 240656, 240720, -1, 240743,
+    240749, 240767, 240776, 240786, 240809, 240830, 240854, 240878, -1, 240882, 240889, 240917,
+    240961, -1, -1, 240968, 241002, 241028, 241051, 241074, 241083, 241093, 241099, 241106,
+    -1, 241136, -1, 241162, 241193, 241200, 241238, 241286, 241296, 241304, 241315, 241322,
+    241330, 241342, 241365, -1, 241382, 241399, -1, 241417, 241449, 241461, 241466, -1,
+    -1, -1, 241479, 241492, 241511, 241539, 241548, 241553, -1, 241564, 241581, 241599,
+    241618, 241638, 241643, 241651, 241662, -1, 241671, 241679, 241709, 241723, 241734, -1,
+    241750, 241756, -1, 241762, -1, 241774, -1, -1, 241779, -1, 241801, -1,
+    241813, 241819, 241838, -1, 241854, 241877, 241891, -1, 241910, 241929, 241964, -1,
+    241985, 241993, 242004, 242022, 242043, 242058, -1, -1, -1, 242071, 242080, 242087,
+    242322, -1, 242331, 242364, -1, 242373, 242386, -1, 242410, 242423, 242437, -1,
+    242455, 242491, 242499, 242506, 242527, 242543, 242568, 242576, 242582, 242593, 242600, 242614,
+    -1, -1, -1, 242641, 242648, 242659, 242680, 242700, 242720, 242745, 242756, 242771,
+    242789, 242811, -1, -1, 242818, 242839, 242852, 242885, 243049, 243060, 243082, 243141,
+    -1, -1, 243168, 243178, 243190, 243197, 243217, 243225, 243242, -1, 243259, 243277,
+    243295, 243314, 243326, 243338, 243356, -1, -1, -1, 243372, 243378, 243385, 243403,
+    243423, 243444, 243462, 243497, 243533, 243544, 243588, 243665, 243696, 243706, 243745, 243770,
+    243790, 243796, 243807, 243825, 243844, -1, 243861, -1, -1, -1, -1, -1,
+    -1, -1, -1, -1, -1, 243883, -1, -1, 243902, 243924, 243943, 243978,
+    243983, 244008, 244029, 244044, 244068, 244094, 244114, 244145, 244187, 244194, 244209, 244217,
+    244232, 244272, 244297, 244305, 244320, 244329, 244349, 244371, 244408, 244441, 244462, 244480,
+    244498, 244511, 244538, 244546, 244562, 244583, 244606, 244614, 244631, 244653, 244674, 244689,
+    244715, 244742, 244758, 244782, 244800, 244825, 244842, 244858, 244864, 244871, 244896, 244911,
+    244920, 244946, 244956, 244965, 244980, 245018, 245025, 245034, 245042, 245057, 245066, 245077,
+    245097, 245103, 245125, 245144, 245157, 245164, 245189, 245207, 245228, 245234, 245242, 245263,
+    245285, 245294, 245303, 245311, 245333, 245350, 245368, 245382, 245403, 245441, 245493, 245513,
+    245710, 245740, 245762, 245768, 245773, 245789, 245808, 245819, 245830, 245847, 245865, 245877,
+    245891, 245916, 245930, 245941, 245952, 245979);
 
 { texte qui commence a l'octet O de NtBlob (longueur, puis octets) }
 Function NtGet(O : LongInt) : String;
@@ -20949,7 +22260,7 @@ Begin
   NtGet := R;
 End;
 
-{ texte K (numero de TrIdx) dans la langue Lg (15 a 46) ; '' sans
+{ texte K (numero de TrIdx) dans la langue Lg (15 a 48) ; '' sans
   traduction }
 Function NtText(K, Lg : LongInt) : String;
 Begin
@@ -20988,7 +22299,7 @@ End;
 { page de codes de l'affichage de la langue N }
 Function LangCpOf(N : LongInt) : LongInt;
 Begin
-  { 47 langues : table LxCp (TOOLS/MKLANGS.PY) }
+  { 49 langues : table LxCp (TOOLS/MKLANGS.PY) }
   If (N >= 0) And (N < LxN) Then LangCpOf := LxCp[N] Else LangCpOf := 850;
 End;
 
@@ -21647,6 +22958,7 @@ Begin
     OB_SYSSET : Icon := IC_SCREEN;
     OB_MOUSE : Icon := IC_MOUSE;
     OB_KEYBOARD : Icon := IC_KEYBOARD;
+    OB_CLOCKSET : Icon := IC_CLOCKSET;
     OB_COUNTRY : Icon := IC_GLOBE;
     OB_COLORS : Icon := IC_PALETTE;
     OB_LANG : Icon := IC_LANG;
@@ -22888,9 +24200,17 @@ Begin
         Dummy := NewItem(V, IC_KEYBOARD, OB_KEYBOARD, KbdTitle, '');
         Dummy := NewItem(V, IC_PALETTE, OB_COLORS, 'Couleurs du bureau', '');
         Dummy := NewItem(V, IC_LANG, OB_LANG, 'Langue', '');
+        { Date et heure : carnet de l'horloge du systeme (Horloge systeme
+          de Warp ; demande 165) }
+        Dummy := NewItem(V, IC_CLOCKSET, OB_CLOCKSET, ClkTitle, '');
         { (Pays reste le dernier objet du dossier) }
         If FileExists('C:\DEVMGR.EXE') Then
           Dummy := NewItem(V, IC_HARDWARE, OB_GAME, 'Gestionnaire de p'#130'riph'#130'riques', 'C:\DEVMGR.EXE');
+        { Configuration des unites : installation de pilotes par leurs
+          profils .DDP (DDINSTAL.PAS, comme Device Driver Install de Warp ;
+          demande 165) }
+        If FileExists('C:\DDINSTAL.EXE') Then
+          Dummy := NewItem(V, IC_DDINSTAL, OB_GAME, 'Configuration des unit'#130's', 'C:\DDINSTAL.EXE');
         { Temperature et voltage : capteurs du processeur et de la carte
           mere (APPS/CAPTEURS.PAS ; aussi la commande CAPTEURS en mode texte) }
         If FileExists('C:\CAPTEURS.EXE') Then
@@ -24855,6 +26175,50 @@ Begin
         GLn(Hps, X + 16, Y + 11, X + 19, Y + 7, CLR_RED);
         GLn(Hps, X + 16, Y + 4, X + 19, Y + 8, CLR_RED);
         GLn(Hps, X + 16, Y + 4, X + 16, Y + 11, CLR_RED);
+      End;
+    IC_CLOCKSET :
+      Begin
+        { Date et heure : page de calendrier (bandeau rouge, anneaux,
+          cases des jours) derriere une petite horloge ronde (bord noir,
+          cadran blanc, aiguilles noires a 10 h 10, trotteuse rouge) }
+        FBox(Hps, X + 11, Y + 5, X + 30, Y + 27, CLR_WHITE, CLR_BLACK);
+        GBox(Hps, X + 12, Y + 21, X + 29, Y + 26, CLR_RED, DRO_FILL);
+        GBox(Hps, X + 15, Y + 25, X + 16, Y + 29, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 25, Y + 25, X + 26, Y + 29, CLR_DARKGRAY, DRO_FILL);
+        For K := 0 To 3 Do
+          For R := 0 To 2 Do
+            GBox(Hps, X + 21 + R * 3, Y + 7 + K * 3, X + 22 + R * 3, Y + 8 + K * 3, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 27, Y + 16, X + 28, Y + 17, CLR_RED, DRO_FILL);
+        GDisc(Hps, X + 10, Y + 11, 10, CLR_BLACK);
+        GDisc(Hps, X + 10, Y + 11, 8, CLR_WHITE);
+        GBox(Hps, X + 10, Y + 17, X + 10, Y + 18, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 10, Y + 4, X + 10, Y + 5, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 3, Y + 11, X + 4, Y + 11, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 16, Y + 11, X + 17, Y + 11, CLR_BLACK, DRO_FILL);
+        GLn(Hps, X + 10, Y + 11, X + 6, Y + 14, CLR_BLACK);
+        GLn(Hps, X + 10, Y + 12, X + 6, Y + 15, CLR_BLACK);
+        GLn(Hps, X + 10, Y + 11, X + 14, Y + 16, CLR_BLACK);
+        GLn(Hps, X + 10, Y + 11, X + 12, Y + 5, CLR_RED);
+      End;
+    IC_DDINSTAL :
+      Begin
+        { Configuration des unites : disquette 3,5 pouces grise (volet
+          metallique, etiquette blanche) d'ou une fleche rouge mene a une
+          carte d'extension verte (circuit noir, contacts dores) }
+        FBox(Hps, X + 1, Y + 13, X + 18, Y + 30, CLR_DARKGRAY, CLR_BLACK);
+        FBox(Hps, X + 5, Y + 24, X + 14, Y + 30, CLR_PALEGRAY, CLR_BLACK);
+        GBox(Hps, X + 11, Y + 25, X + 12, Y + 29, CLR_DARKGRAY, DRO_FILL);
+        FBox(Hps, X + 4, Y + 15, X + 15, Y + 21, CLR_WHITE, CLR_BLACK);
+        GLn(Hps, X + 6, Y + 18, X + 13, Y + 18, CLR_BLUE);
+        FBox(Hps, X + 11, Y + 4, X + 31, Y + 14, CLR_DARKGREEN, CLR_BLACK);
+        FBox(Hps, X + 14, Y + 7, X + 20, Y + 12, CLR_BLACK, CLR_BLACK);
+        GBox(Hps, X + 23, Y + 10, X + 28, Y + 11, CLR_YELLOW, DRO_FILL);
+        GBox(Hps, X + 23, Y + 7, X + 28, Y + 8, CLR_YELLOW, DRO_FILL);
+        GBox(Hps, X + 13, Y + 1, X + 29, Y + 3, CLR_YELLOW, DRO_FILL);
+        For K := 0 To 1 Do
+          GLn(Hps, X + 21 + K, Y + 27, X + 26 + K, Y + 18, CLR_RED);
+        GLn(Hps, X + 22, Y + 19, X + 27, Y + 17, CLR_RED);
+        GLn(Hps, X + 28, Y + 23, X + 27, Y + 17, CLR_RED);
       End;
     IC_THERMO :
       Begin
@@ -31088,6 +32452,7 @@ Begin
     OB_SYSSET : OpenNotebook(0);
     OB_MOUSE : OpenNb(1, 0);
     OB_KEYBOARD : OpenNb(4, 0);
+    OB_CLOCKSET : OpenNb(5, 0);
     OB_COLORS : OpenNotebook(6);
     OB_LANG : OpenNotebook(7);
     OB_COUNTRY : OpenNb(2, 0);
@@ -32089,8 +33454,10 @@ Const
   { 47 langues (nouveau : les trente-deux langues de TOOLS/LANGUES.PY,
     BN, BG, CA, HR, FI, EL, GU, HE, HI, HU, ID, KN, KK, LT, MS, ML, MR,
     NL, NO, OR, UR, PA, PL, SK, SL, TA, CS, TE, TH, TR, UA, VI) : codes,
-    pages de codes et noms dans les tables Lx* (TOOLS/MKLANGS.PY) }
-  NLang = 47;
+    pages de codes et noms dans les tables Lx* (TOOLS/MKLANGS.PY) ;
+    49 depuis la demande 162 : GA irlandais (Gaeilge, page 850) et MT
+    maltais (Malti, page 853, Latin-3 : c, g, z pointes, h barre) }
+  NLang = 49;
   LS_OWNERDRAW = 2;
   ClrName : Array[0..15] Of String[16] = ('Cyan fonc'#130, 'Bleu fonc'#130, 'Vert fonc'#130, 'Rouge fonc'#130, 'Magenta fonc'#130,
                                           'Brun', 'Gris clair', 'Gris fonc'#130, 'Bleu', 'Vert', 'Cyan', 'Rouge', 'Magenta',
@@ -32534,8 +33901,8 @@ Begin
     14 : SetCfgLine('CODEPAGE=', 'CODEPAGE=850,852');
     { trente-deux langues ajoutees : page de la langue si elle n'est pas
       850 (852, 857, 862, 866, 869, 874, 921, 1006, 1048, 1125, 1258,
-      57002 a 57011) }
-    15..46 : If LxCp[N] <> 850 Then SetCfgLine('CODEPAGE=', 'CODEPAGE=850,' + IStr(LxCp[N]))
+      57002 a 57011) ; irlandais (850) et maltais (853), demande 162 }
+    15..48 : If LxCp[N] <> 850 Then SetCfgLine('CODEPAGE=', 'CODEPAGE=850,' + IStr(LxCp[N]))
              Else If Pos(',437', GetEnvS('CODEPAGE')) = 0 Then SetCfgLine('CODEPAGE=', 'CODEPAGE=850,437');
   Else
     { retour a une langue latine : la page de la langue est retiree }
@@ -32921,6 +34288,7 @@ Function TabCnt : LongInt;
 Begin
   If NbKind = 1 Then TabCnt := 6 Else If NbKind = 2 Then TabCnt := 5 Else If NbKind = 3 Then TabCnt := 3
   Else If NbKind = 4 Then TabCnt := 2
+  Else If NbKind = 5 Then TabCnt := 2
   Else TabCnt := NbTabs;
 End;
 
@@ -32928,6 +34296,10 @@ Function TabName(K : LongInt) : String;
 Begin
   If NbKind = 1 Then TabName := Tr(MouTabName[K]) Else If NbKind = 2 Then TabName := Tr(CtyTabName[K])
   Else If NbKind = 4 Then TabName := Tr(KbdTabName[K])
+  Else If NbKind = 5 Then
+  Begin
+    If K = 0 Then TabName := Tr('Date/Heure') Else TabName := Tr('Affichage');
+  End
   Else If NbKind = 3 Then
   Begin
     If K = 0 Then TabName := Tr('Programme') Else If K = 1 Then TabName := Tr('Session')
@@ -34323,6 +35695,428 @@ Begin
   End;
 End;
 
+{ ==================================================================== }
+{ Carnet Date et heure (NbKind = 5) : horloge du systeme               }
+{ ==================================================================== }
+{ Objet Date et heure du dossier Configuration du systeme (demande 165),
+  comme l'Horloge systeme (System Clock) d'OS/2 Warp. Deux pages :
+  - Date/Heure : heures, minutes, secondes, jour, mois et annee, chacun
+    dans une case a boutons a fleches (dessinee par le carnet : clic sur
+    une fleche, ou case choisie puis fleches Haut et Bas du clavier,
+    Gauche et Droite pour changer de case). Tant qu'on n'a rien change,
+    les cases suivent l'horloge du systeme (minuterie 77 du carnet) ; la
+    premiere fleche les arrete ("modifiee"). Appliquer donne la date et
+    l'heure au systeme (DosSetDateTime de DOSCALLS.DLL, puis SetLocalTime
+    du noyau, qui les ecrit dans l'horloge CMOS : elles restent apres un
+    redemarrage) ; Annuler remet la date et l'heure d'avant l'ouverture
+    du carnet (plus le temps ecoule depuis) si elles ont ete changees, et
+    abandonne les cases modifiees ; Par defaut abandonne les cases
+    modifiees (retour a l'heure du systeme) ;
+  - Affichage : les reglages de l'Horloge du dossier Productivite
+    (HORLOGE.EXE), ecrits dans C:\HORLOGE.INI (cles Vue, Trotteuse, Date,
+    Chiffres, Secondes, Format24, les autres lignes ne bougent pas) et
+    pris en compte a l'ouverture suivante de l'Horloge ; bouton Ouvrir
+    l'Horloge. }
+
+Type
+  TClkV = Array[0..5] Of LongInt;     { heures, minutes, secondes, jour, mois, annee }
+
+Var
+  ClkV : TClkV;
+  ClkEdit, ClkChanged : Boolean;      { cases modifiees ; heure du systeme changee }
+  ClkSel, ClkLastSec, ClkStat : LongInt;
+  ClkOpenSec, ClkOpenMs : LongInt;    { heure (secondes depuis 1980) et compteur a l'ouverture }
+  ClkUndoIni : Array[0..5] Of LongInt;
+
+Const
+  ClkFx : Array[0..5] Of LongInt = (10, 90, 170, 10, 90, 170);
+  ClkFw : Array[0..5] Of LongInt = (28, 28, 28, 28, 28, 44);
+  ClkIniKey : Array[0..5] Of String[10] = ('Vue', 'Trotteuse', 'Date', 'Chiffres', 'Secondes', 'Format24');
+  ClkIniDef : Array[0..5] Of LongInt = (0, 1, 1, 1, 1, 1);
+  ClkDayName : Array[0..6] Of String[9] = ('dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi');
+  ClkMonName : Array[1..12] Of String[9] = ('janvier', 'f'#130'vrier', 'mars', 'avril', 'mai', 'juin', 'juillet',
+    'ao'#150't', 'septembre', 'octobre', 'novembre', 'd'#130'cembre');
+
+Function ClkMonthDays(Y, M : LongInt) : LongInt;
+Begin
+  Case M Of
+    4, 6, 9, 11 : ClkMonthDays := 30;
+    2 : If ((Y Mod 4 = 0) And (Y Mod 100 <> 0)) Or (Y Mod 400 = 0) Then ClkMonthDays := 29
+        Else ClkMonthDays := 28;
+  Else
+    ClkMonthDays := 31;
+  End;
+End;
+
+{ jour de la semaine (0 dimanche) }
+Function ClkWeekDay(Y, M, D : LongInt) : LongInt;
+Const T : Array[1..12] Of LongInt = (0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4);
+Begin
+  If M < 3 Then Dec(Y);
+  ClkWeekDay := (Y + Y Div 4 - Y Div 100 + Y Div 400 + T[M] + D) Mod 7;
+End;
+
+{ jours depuis le 1er janvier 1980 }
+Function ClkDays(Y, M, D : LongInt) : LongInt;
+Var K, N : LongInt;
+Begin
+  N := 0;
+  For K := 1980 To Y - 1 Do
+    If ClkMonthDays(K, 2) = 29 Then N := N + 366 Else N := N + 365;
+  For K := 1 To M - 1 Do N := N + ClkMonthDays(Y, K);
+  ClkDays := N + D - 1;
+End;
+
+Function ClkMs : LongInt;
+Var V : LongInt;
+Begin
+  V := 0;
+  Dummy := DosQuerySysInfo(14, 14, LongInt(@V), 4);
+  ClkMs := V;
+End;
+
+{ date et heure du systeme dans V (DosGetDateTime) ; rend la seconde }
+Procedure ClkNow(Var V : TClkV);
+Var Dt : Array[0..11] Of Byte;
+Begin
+  FillChar(Dt, SizeOf(Dt), 0);
+  Dummy := DosGetDateTime(LongInt(@Dt));
+  V[0] := Dt[0]; V[1] := Dt[1]; V[2] := Dt[2];
+  V[3] := Dt[4]; V[4] := Dt[5]; V[5] := Dt[6] Or (Dt[7] Shl 8);
+End;
+
+{ donner au systeme la date et l'heure de V (0 : reussi) }
+Function ClkSetSys(Var V : TClkV) : LongInt;
+Var Dt : Array[0..11] Of Byte;
+Begin
+  FillChar(Dt, SizeOf(Dt), 0);
+  Dt[0] := V[0]; Dt[1] := V[1]; Dt[2] := V[2]; Dt[3] := 0;
+  Dt[4] := V[3]; Dt[5] := V[4]; Dt[6] := V[5] And 255; Dt[7] := V[5] Shr 8;
+  Dt[8] := $D4; Dt[9] := $FE;                      { -300 : heure de l'Est }
+  Dt[10] := ClkWeekDay(V[5], V[4], V[3]);
+  ClkSetSys := DosSetDateTime(LongInt(@Dt));
+End;
+
+{ secondes depuis 1980 <-> date et heure }
+Function ClkSerial(Var V : TClkV) : LongInt;
+Begin
+  ClkSerial := ClkDays(V[5], V[4], V[3]) * 86400 + V[0] * 3600 + V[1] * 60 + V[2];
+End;
+
+Procedure ClkFromSerial(S : LongInt; Var V : TClkV);
+Var D, Y, M, N : LongInt;
+Begin
+  D := S Div 86400; S := S Mod 86400;
+  V[0] := S Div 3600; V[1] := (S Div 60) Mod 60; V[2] := S Mod 60;
+  Y := 1980;
+  Repeat
+    If ClkMonthDays(Y, 2) = 29 Then N := 366 Else N := 365;
+    If D >= N Then Begin D := D - N; Inc(Y); End;
+  Until D < N;
+  M := 1;
+  While D >= ClkMonthDays(Y, M) Do
+  Begin
+    D := D - ClkMonthDays(Y, M);
+    Inc(M);
+  End;
+  V[3] := D + 1; V[4] := M; V[5] := Y;
+End;
+
+{ --- HORLOGE.INI (page Affichage) --- }
+Function ClkIniGet(K : LongInt) : LongInt;
+Var H, A, Got, I, St, J, V : LongInt; Key, S : String;
+Begin
+  ClkIniGet := ClkIniDef[K];
+  H := 0; A := 0; Got := 0;
+  If DosOpen(Z('C:\HORLOGE.INI'), LongInt(@H), LongInt(@A), 0, 0, 1, $40, 0) <> 0 Then Exit;
+  Dummy := DosRead(H, LongInt(@CfgIn), 8000, LongInt(@Got));
+  Dummy := DosClose(H);
+  If (Got < 0) Or (Got > 8000) Then Exit;
+  Key := UpStr(ClkIniKey[K]) + '=';
+  I := 0;
+  While I < Got Do
+  Begin
+    St := I; S := '';
+    While (I < Got) And (CfgIn[I] <> 10) Do
+    Begin
+      If (CfgIn[I] <> 13) And (Length(S) < 80) Then S := S + Chr(CfgIn[I]);
+      Inc(I);
+    End;
+    Inc(I);
+    If UpStr(Copy(S, 1, Length(Key))) = Key Then
+    Begin
+      V := 0;
+      For J := Length(Key) + 1 To Length(S) Do
+        If (S[J] >= '0') And (S[J] <= '9') Then V := V * 10 + Ord(S[J]) - 48;
+      ClkIniGet := V;
+    End;
+  End;
+End;
+
+{ ecrire Cle=V dans C:\HORLOGE.INI (ligne remplacee a sa place, ou
+  ajoutee ; fichier cree avec [Horloge] s'il n'existe pas) }
+Procedure ClkIniSet(K, V : LongInt);
+Var H, A, Got, I, J, St, Out : LongInt; Found, Match : Boolean; Key : String;
+Begin
+  H := 0; A := 0; Got := 0;
+  If DosOpen(Z('C:\HORLOGE.INI'), LongInt(@H), LongInt(@A), 0, 0, 1, $40, 0) = 0 Then
+  Begin
+    Dummy := DosRead(H, LongInt(@CfgIn), 8000, LongInt(@Got));
+    Dummy := DosClose(H);
+  End;
+  If (Got < 0) Or (Got > 8000) Then Got := 0;
+  Key := UpStr(ClkIniKey[K]) + '=';
+  Out := 0; Found := False; I := 0;
+  If Got = 0 Then CfgLine(Out, '[Horloge]');
+  While I < Got Do
+  Begin
+    St := I;
+    Match := True;
+    For J := 1 To Length(Key) Do
+      If (St + J - 1 >= Got) Or (UpCase(Chr(CfgIn[St + J - 1])) <> Key[J]) Then Match := False;
+    While (I < Got) And (CfgIn[I] <> 10) Do Inc(I);
+    If I < Got Then Inc(I);
+    If Match And Not Found Then
+    Begin
+      Found := True;
+      CfgLine(Out, ClkIniKey[K] + '=' + IStr(V));
+    End
+    Else If Not Match Then
+      For J := St To I - 1 Do
+        If Out < 8180 Then
+        Begin
+          CfgOut[Out] := CfgIn[J];
+          Inc(Out);
+        End;
+  End;
+  If Not Found Then
+  Begin
+    If (Out > 0) And (CfgOut[Out - 1] <> 10) Then
+    Begin
+      CfgOut[Out] := 13; CfgOut[Out + 1] := 10; Out := Out + 2;
+    End;
+    CfgLine(Out, ClkIniKey[K] + '=' + IStr(V));
+  End;
+  H := 0;
+  If DosOpen(Z('C:\HORLOGE.INI'), LongInt(@H), LongInt(@A), 0, 0, $12, $41, 0) = 0 Then
+  Begin
+    Dummy := DosWrite(H, LongInt(@CfgOut), Out, LongInt(@Got));
+    Dummy := DosClose(H);
+  End;
+End;
+
+{ ouverture du carnet : heure de depart (Annuler) et reglages de
+  l'Horloge }
+Procedure ClkOpen;
+Var K : LongInt;
+Begin
+  ClkNow(ClkV);
+  ClkOpenSec := ClkSerial(ClkV); ClkOpenMs := ClkMs;
+  ClkEdit := False; ClkChanged := False; ClkSel := 0; ClkLastSec := -1; ClkStat := 0;
+  For K := 0 To 5 Do ClkUndoIni[K] := ClkIniGet(K);
+End;
+
+Function ClkTwo(V : LongInt) : String;
+Begin
+  ClkTwo := Chr(48 + (V Div 10) Mod 10) + Chr(48 + V Mod 10);
+End;
+
+{ case F : coordonnees du client (haut de la case : Y2) }
+Procedure ClkFieldRect(F, H : LongInt; Var X1, Y1, X2, Y2 : LongInt);
+Begin
+  X1 := 40 + ClkFx[F]; X2 := X1 + ClkFw[F];
+  If F < 3 Then Y2 := H - 18 - 50 Else Y2 := H - 18 - 170;
+  Y1 := Y2 - 22;
+End;
+
+Procedure ClkPaint(Hps, W, H : LongInt);
+Var K, X1, Y1, X2, Y2, I, Fg, Bg : LongInt; S : String;
+Begin
+  For K := 0 To GbN - 1 Do
+  Begin
+    X1 := 40 + GbX[K]; X2 := X1 + GbW[K]; Y2 := H - 18 - GbY[K] - 8; Y1 := Y2 - GbH[K];
+    GBox(Hps, X1, Y1, X2, Y2, CLR_DARKGRAY, DRO_OUTLINE);
+    GBox(Hps, X1 + 1, Y1 - 1, X2 + 1, Y2 - 1, CLR_WHITE, DRO_OUTLINE);
+    GText(Hps, X1 + 8, Y2 - 8, GbS[K], CLR_DARKBLUE, CLR_PALEGRAY);
+  End;
+  If NbTab <> 0 Then Exit;
+  For K := 0 To 5 Do
+  Begin
+    ClkFieldRect(K, H, X1, Y1, X2, Y2);
+    If (K = ClkSel) And (WinQueryFocus(HWND_DESKTOP) = NbClient) Then
+    Begin
+      Fg := CLR_WHITE; Bg := CLR_DARKBLUE;
+    End
+    Else
+    Begin
+      Fg := CLR_BLACK; Bg := CLR_WHITE;
+      If ClkEdit Then Fg := CLR_DARKRED;
+    End;
+    FBox(Hps, X1, Y1, X2, Y2, Bg, CLR_BLACK);
+    GLn(Hps, X1 + 1, Y2 - 1, X2 - 1, Y2 - 1, CLR_DARKGRAY);
+    If K = 5 Then S := IStr(ClkV[5]) Else S := ClkTwo(ClkV[K]);
+    GTextRaw(Hps, X1 + (ClkFw[K] - Length(S) * 8) Div 2, Y1 + 3, S, Fg, Bg);
+    { boutons a fleches (haut, bas) }
+    FBox(Hps, X2 + 1, Y1 + 11, X2 + 14, Y2, CLR_PALEGRAY, CLR_BLACK);
+    FBox(Hps, X2 + 1, Y1, X2 + 14, Y1 + 11, CLR_PALEGRAY, CLR_BLACK);
+    GLn(Hps, X2 + 2, Y2 - 1, X2 + 13, Y2 - 1, CLR_WHITE);
+    GLn(Hps, X2 + 2, Y1 + 10, X2 + 13, Y1 + 10, CLR_WHITE);
+    For I := 0 To 3 Do
+    Begin
+      GLn(Hps, X2 + 7 - I, Y1 + 18 - I, X2 + 8 + I, Y1 + 18 - I, CLR_BLACK);
+      GLn(Hps, X2 + 7 - I, Y1 + 3 + I, X2 + 8 + I, Y1 + 3 + I, CLR_BLACK);
+    End;
+    If (K = 0) Or (K = 1) Then GTextRaw(Hps, X2 + 28, Y1 + 3, ':', CLR_BLACK, CLR_PALEGRAY);
+    If (K = 3) Or (K = 4) Then GTextRaw(Hps, X2 + 28, Y1 + 3, '/', CLR_BLACK, CLR_PALEGRAY);
+  End;
+  { jour de la semaine et date en toutes lettres (noms traduits par Tr
+    dans la langue du bureau) }
+  S := Tr(ClkDayName[ClkWeekDay(ClkV[5], ClkV[4], ClkV[3])]) + ' ' + IStr(ClkV[3]) + ' ' + Tr(ClkMonName[ClkV[4]]) +
+       ' ' + IStr(ClkV[5]);
+  GTextRaw(Hps, 40 + 10, H - 18 - 214, S, CLR_BLACK, CLR_PALEGRAY);
+  If ClkEdit Then
+    GText(Hps, 40, H - 18 - 262, 'Modifi'#130'e : Appliquer pour changer l''heure', CLR_DARKRED, CLR_PALEGRAY)
+  Else If ClkStat = 1 Then
+    GText(Hps, 40, H - 18 - 262, 'Date et heure du syst'#138'me chang'#130'es.', CLR_DARKGREEN, CLR_PALEGRAY)
+  Else If ClkStat = 2 Then
+    GText(Hps, 40, H - 18 - 262, 'Date et heure d''avant remises.', CLR_DARKGREEN, CLR_PALEGRAY)
+  Else
+    GText(Hps, 40, H - 18 - 262, 'Heure du syst'#138'me (horloge CMOS)', CLR_DARKBLUE, CLR_PALEGRAY);
+End;
+
+{ redessiner les cases et les lignes de texte de la page Date/Heure }
+Procedure ClkInval;
+Var Rc : Array[0..3] Of LongInt; H : LongInt;
+Begin
+  If NbClient = 0 Then Exit;
+  Dummy := WinQueryWindowRect(NbClient, LongInt(@Rc));
+  H := Rc[3];
+  Rc[0] := 40; Rc[2] := 40 + 330; Rc[1] := H - 18 - 262 - 18; Rc[3] := H - 18 - 40;
+  Dummy := WinInvalidateRect(NbClient, LongInt(@Rc), 0);
+End;
+
+{ minuterie du carnet : les cases suivent l'horloge du systeme }
+Procedure ClkTick;
+Var T : TClkV;
+Begin
+  If (NbKind <> 5) Or (NbTab <> 0) Or ClkEdit Then Exit;
+  ClkNow(T);
+  If T[2] = ClkLastSec Then Exit;
+  ClkLastSec := T[2];
+  ClkV[0] := T[0]; ClkV[1] := T[1]; ClkV[2] := T[2]; ClkV[3] := T[3]; ClkV[4] := T[4]; ClkV[5] := T[5];
+  ClkInval;
+End;
+
+{ fleche sur la case F : D = +1 ou -1 }
+Procedure ClkStep(F, D : LongInt);
+Var N : LongInt;
+Begin
+  If (F < 0) Or (F > 5) Then Exit;
+  ClkEdit := True; ClkStat := 0;
+  Case F Of
+    0 : ClkV[0] := (ClkV[0] + D + 24) Mod 24;
+    1 : ClkV[1] := (ClkV[1] + D + 60) Mod 60;
+    2 : ClkV[2] := (ClkV[2] + D + 60) Mod 60;
+    3 :
+      Begin
+        N := ClkMonthDays(ClkV[5], ClkV[4]);
+        ClkV[3] := ((ClkV[3] - 1 + D + N) Mod N) + 1;
+      End;
+    4 : ClkV[4] := ((ClkV[4] - 1 + D + 12) Mod 12) + 1;
+    5 :
+      Begin
+        ClkV[5] := ClkV[5] + D;
+        If ClkV[5] < 1980 Then ClkV[5] := 2079;
+        If ClkV[5] > 2079 Then ClkV[5] := 1980;
+      End;
+  End;
+  N := ClkMonthDays(ClkV[5], ClkV[4]);
+  If ClkV[3] > N Then ClkV[3] := N;
+  ClkSel := F;
+  ClkInval;
+End;
+
+{ clic dans la page Date/Heure (vrai si traite) }
+Function ClkClick(X, Y, H : LongInt) : Boolean;
+Var K, X1, Y1, X2, Y2 : LongInt;
+Begin
+  ClkClick := False;
+  If (NbKind <> 5) Or (NbTab <> 0) Then Exit;
+  For K := 0 To 5 Do
+  Begin
+    ClkFieldRect(K, H, X1, Y1, X2, Y2);
+    If (Y >= Y1) And (Y <= Y2) And (X >= X1) And (X <= X2 + 14) Then
+    Begin
+      ClkSel := K;
+      Dummy := WinSetFocus(HWND_DESKTOP, NbClient);
+      If X > X2 Then
+      Begin
+        If Y > Y1 + 11 Then ClkStep(K, 1) Else ClkStep(K, -1);
+      End
+      Else ClkInval;
+      ClkClick := True;
+    End;
+  End;
+End;
+
+{ touches de la page Date/Heure (vrai si traitee) }
+Function ClkKey(Vk : LongInt) : Boolean;
+Begin
+  ClkKey := False;
+  If (NbKind <> 5) Or (NbTab <> 0) Then Exit;
+  ClkKey := True;
+  Case Vk Of
+    VK_UP : ClkStep(ClkSel, 1);
+    VK_DOWN : ClkStep(ClkSel, -1);
+    VK_LEFT : Begin ClkSel := (ClkSel + 5) Mod 6; ClkInval; End;
+    VK_RIGHT : Begin ClkSel := (ClkSel + 1) Mod 6; ClkInval; End;
+  Else
+    ClkKey := False;
+  End;
+End;
+
+Procedure ClkBuild;
+Var V : LongInt;
+Begin
+  NbBusy := 1;
+  Case NbTab Of
+    0 :
+      Begin
+        If Not ClkEdit Then ClkNow(ClkV);
+        GbAdd(0, 0, 330, 76, 'Heure');
+        NbText(10, 24, 70, 'Heures'); NbText(90, 24, 70, 'Minutes'); NbText(170, 24, 80, 'Secondes');
+        GbAdd(0, 120, 330, 110, 'Date');
+        NbText(10, 144, 70, 'Jour'); NbText(90, 144, 70, 'Mois'); NbText(170, 144, 70, 'Ann'#130'e');
+        Dummy := NbButton(0, 290, 80, 640, 'Appliquer');
+        Dummy := NbButton(84, 290, 76, 641, 'Annuler');
+        Dummy := NbButton(164, 290, 92, 642, 'Par d'#130'faut');
+        Dummy := NbButton(260, 290, 60, 643, 'Aide');
+      End;
+    1 :
+      Begin
+        NbText(0, 0, 330, 'R'#130'glages de l''Horloge (C:\HORLOGE.INI) :');
+        V := ClkIniGet(0);
+        Dummy := NbCheck(10, 24, 300, 650, 'Cadran '#133' aiguilles', V <> 1, BS_AUTORADIOBUTTON Or WS_GROUP);
+        Dummy := NbCheck(10, 46, 300, 651, 'Affichage num'#130'rique', V = 1, BS_AUTORADIOBUTTON);
+        Dummy := NbCheck(10, 78, 300, 652, 'Trotteuse', ClkIniGet(1) <> 0, BS_AUTOCHECKBOX Or WS_GROUP);
+        Dummy := NbCheck(10, 100, 300, 653, 'Date', ClkIniGet(2) <> 0, BS_AUTOCHECKBOX);
+        Dummy := NbCheck(10, 122, 300, 654, 'Chiffres sur le cadran', ClkIniGet(3) <> 0, BS_AUTOCHECKBOX);
+        Dummy := NbCheck(10, 144, 300, 655, 'Secondes (affichage num'#130'rique)', ClkIniGet(4) <> 0,
+                         BS_AUTOCHECKBOX);
+        V := ClkIniGet(5);
+        Dummy := NbCheck(10, 176, 300, 656, '12 heures', V = 0, BS_AUTORADIOBUTTON Or WS_GROUP);
+        Dummy := NbCheck(10, 198, 300, 657, '24 heures', V <> 0, BS_AUTORADIOBUTTON);
+        NbText(0, 228, 330, 'Pris en compte '#133' la prochaine ouverture');
+        NbText(0, 246, 330, 'de l''Horloge (dossier Productivit'#130').');
+        Dummy := NbButton(0, 270, 150, 660, 'Ouvrir l''Horloge');
+        Dummy := NbButton(0, 300, 80, 661, 'Annuler');
+        Dummy := NbButton(84, 300, 92, 662, 'Par d'#130'faut');
+        Dummy := NbButton(180, 300, 60, 663, 'Aide');
+      End;
+  End;
+  NbBusy := 0;
+End;
+
 Procedure NbBuild;
 Var Lb, K, Sel : LongInt; M : Array[0..3] Of LongInt; Vb : Array[0..31] Of LongInt; S : String;
 Begin
@@ -34351,6 +36145,12 @@ Begin
   If NbKind = 4 Then
   Begin
     KbdBuild;
+    Dummy := WinInvalidateRect(NbClient, 0, 1);
+    Exit;
+  End;
+  If NbKind = 5 Then
+  Begin
+    ClkBuild;
     Dummy := WinInvalidateRect(NbClient, 0, 1);
     Exit;
   End;
@@ -34432,7 +36232,7 @@ Begin
     7 :
       Begin
         NbText(0, 0, 330, 'Langue des programmes (SET LANGUAGE=) :');
-        { 47 langues, chacune dans son ecriture (liste dessinee par le
+        { 49 langues (47 + GA et MT, demande 162), chacune dans son ecriture (liste dessinee par le
           carnet, LangItem) ; ordre LxOrder : ecritures latines, grec,
           cyrillique, hebreu, arabe, Inde, thai, Asie de l'Est }
         Lb := NbAdd(WC_LISTBOX, WS_TABSTOP Or LS_OWNERDRAW, 10, 22, 220, 168, 380, '');
@@ -34505,6 +36305,7 @@ Begin
   If NbKind = 1 Then MousePaint(Hps, Rc[2], Rc[3]);
   If NbKind = 2 Then CountryPaint(Hps, Rc[2], Rc[3]);
   If NbKind = 4 Then KbdPaint(Hps, Rc[2], Rc[3]);
+  If NbKind = 5 Then ClkPaint(Hps, Rc[2], Rc[3]);
   If (NbKind = 0) And (NbTab = 8) Then BgPrevPaint(Hps, Rc[3]);
   { textes de la page }
   For K := 0 To NbLblN - 1 Do
@@ -35468,6 +37269,70 @@ Begin
   End;
 End;
 
+{ carnet Date et heure : boutons et cases a cocher (voir ClkBuild) }
+Procedure ClkControl(Id, Code : LongInt);
+Begin
+  If NbBusy <> 0 Then Exit;
+  Case Id Of
+    650, 651 : If NbChecked(651) Then ClkIniSet(0, 1) Else ClkIniSet(0, 0);
+    652, 653, 654, 655 : ClkIniSet(Id - 651, Ord(NbChecked(Id)));
+    656, 657 : If NbChecked(656) Then ClkIniSet(5, 0) Else ClkIniSet(5, 1);
+  End;
+End;
+
+Procedure ClkCommand(Id : LongInt);
+Var K, S : LongInt; T : TClkV;
+Begin
+  Case Id Of
+    640 :
+      Begin
+        If ClkSetSys(ClkV) <> 0 Then
+          ShowMsg('Le syst'#138'me a refus'#130' cette date ou cette heure (ann'#130'es 1980 '#133' 2079).',
+                  ClkTitle, MB_OK Or MB_WARNING)
+        Else
+        Begin
+          ClkEdit := False; ClkChanged := True; ClkStat := 1; ClkLastSec := -1;
+          ClkTick;
+        End;
+        ClkInval;
+      End;
+    641 :
+      Begin
+        ClkEdit := False; ClkStat := 0;
+        If ClkChanged Then
+        Begin
+          S := ClkOpenSec + (ClkMs - ClkOpenMs) Div 1000;
+          ClkFromSerial(S, T);
+          If ClkSetSys(T) = 0 Then
+          Begin
+            ClkChanged := False; ClkStat := 2;
+          End;
+        End;
+        ClkLastSec := -1;
+        ClkTick;
+        ClkInval;
+      End;
+    642 :
+      Begin
+        ClkEdit := False; ClkStat := 0; ClkLastSec := -1;
+        ClkTick;
+        ClkInval;
+      End;
+    643, 663 :
+      ShowMsg('Date/Heure : cliquer sur les fl'#138'ches (ou choisir une case, puis Haut et Bas), puis Appliquer : ' +
+              'la date et l''heure sont donn'#130'es au syst'#138'me et '#133' l''horloge CMOS. Affichage : r'#130'glages ' +
+              'de l''Horloge du dossier Productivit'#130'.', 'Aide - ' + ClkTitle, MB_OK Or MB_INFORMATION);
+    660 : If FileExists('C:\HORLOGE.EXE') Then RunPm('C:\HORLOGE.EXE', '');
+    661, 662 :
+      Begin
+        For K := 0 To 5 Do
+          If Id = 661 Then ClkIniSet(K, ClkUndoIni[K]) Else ClkIniSet(K, ClkIniDef[K]);
+        NbBuild;
+      End;
+  End;
+End;
+
+
 Procedure NbControl(Id, Code : LongInt);
 Var Sel : LongInt;
 Begin
@@ -35484,6 +37349,11 @@ Begin
   If NbKind = 4 Then
   Begin
     KbdControl(Id, Code);
+    Exit;
+  End;
+  If NbKind = 5 Then
+  Begin
+    ClkControl(Id, Code);
     Exit;
   End;
   Case Id Of
@@ -35594,6 +37464,11 @@ Begin
   If NbKind = 4 Then
   Begin
     KbdCommand(Id);
+    Exit;
+  End;
+  If NbKind = 5 Then
+  Begin
+    ClkCommand(Id);
     Exit;
   End;
   Case Id Of
@@ -35746,14 +37621,18 @@ Begin
     WM_LANGRELOAD : NbBuild;
     WM_PAINT : NbPaint(H);
     WM_TIMER :
-      If Lo16(Mp1) = 77 Then KbdPoll(H)
+      If Lo16(Mp1) = 77 Then
+      Begin
+        KbdPoll(H);
+        ClkTick;
+      End
       Else NotebookProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
     WM_BUTTON1DOWN :
       Begin
         NotebookProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
         X := S16(Mp1); Y := S16(Mp1 Shr 16);
         Dummy := WinQueryWindowRect(H, LongInt(@Rc));
-        If SlClick(X, Y, Rc[3]) Then
+        If SlClick(X, Y, Rc[3]) Or ClkClick(X, Y, Rc[3]) Then
         Begin
           NotebookProc := 1;
           Exit;
@@ -35812,6 +37691,8 @@ Begin
           NbSelect((NbTab + 1) Mod TabCnt)
         Else If ((Fs And KC_KEYUP) = 0) And ((Fs And KC_VIRTUALKEY) <> 0) And (Vk = VK_PAGEUP) Then
           NbSelect((NbTab + TabCnt - 1) Mod TabCnt)
+        Else If ((Fs And KC_KEYUP) = 0) And ((Fs And KC_VIRTUALKEY) <> 0) And ClkKey(Vk) Then
+          NotebookProc := 1
         Else If ((Fs And KC_KEYUP) = 0) And ((Fs And KC_VIRTUALKEY) <> 0) And (Vk = VK_ESC) And (V >= 0) Then
         Begin
           PgFlush;
@@ -35840,12 +37721,12 @@ End;
 
 { carnet Kind (0 : Systeme, 1 : Souris, 2 : Pays, 3 : objet programme,
   reglages dans Pg*, 4 : Clavier, plus large pour le dessin du
-  clavier) ; un seul carnet ouvert a la fois }
+  clavier, 5 : Date et heure) ; un seul carnet ouvert a la fois }
 Procedure OpenNb(Kind, Tab : LongInt);
 Var V, K : LongInt; P, T : String;
 Begin
   If Kind = 1 Then P := 'SOURIS' Else If Kind = 2 Then P := 'PAYS' Else If Kind = 3 Then P := 'PGM'
-  Else If Kind = 4 Then P := 'CLAVIER' Else P := '';
+  Else If Kind = 4 Then P := 'CLAVIER' Else If Kind = 5 Then P := 'DATEHEURE' Else P := '';
   V := FindView(VK_NOTE, P);
   If V >= 0 Then
   Begin
@@ -35853,9 +37734,10 @@ Begin
     NbSelect(Tab);
     Exit;
   End;
-  For K := 0 To 4 Do
+  For K := 0 To 5 Do
   Begin
     If K = 0 Then T := '' Else If K = 1 Then T := 'SOURIS' Else If K = 2 Then T := 'PAYS' Else If K = 4 Then T := 'CLAVIER'
+    Else If K = 5 Then T := 'DATEHEURE'
     Else T := 'PGM';
     If T <> P Then
     Begin
@@ -35875,6 +37757,7 @@ Begin
   If Kind = 1 Then T := MouseTitle + ' - Param'#138'tres' Else If Kind = 2 Then T := CountryTitle + ' - Param'#138'tres'
   Else If Kind = 3 Then T := Copy(PgTitle, 1, 100) + ' - Param'#138'tres'
   Else If Kind = 4 Then T := KbdTitle + ' - Param'#138'tres'
+  Else If Kind = 5 Then T := ClkTitle + ' - Param'#138'tres'
   Else T := 'Syst'#138'me - Param'#138'tres';
   V := NewView(VK_NOTE, P, T);
   If V < 0 Then Exit;
@@ -35888,6 +37771,8 @@ Begin
   { carnet Clavier : disposition et cadence a l'ouverture (Annuler) }
   KbdUndo := KbdCurrent; KbdCur := KbdUndo; KbdStat := 0;
   KbdTypUndo := KKbdCtl(9, -1); KbdTyp := KbdTypUndo;
+  { carnet Date et heure : heure et reglages de l'Horloge a l'ouverture }
+  If Kind = 5 Then ClkOpen;
   If Kind = 4 Then
   Begin
     If Not OpenFrame(V, 'WPNotebook', FCF_TITLEBAR Or FCF_SYSMENU Or FCF_MINBUTTON, MaxI(0, (ScrW - 600) Div 2),

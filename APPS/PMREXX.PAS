@@ -643,7 +643,7 @@ End;
 { ==================================================================== }
 
 Const
- CommandList:Array[0..161]of String[20]=(
+ CommandList:Array[0..161]of String[24]=(
   'ABBREV','ABS','ADDRESS','ARG','B2X','BEEP','BITAND','BITOR',
   'BITXOR','CALL','CENTER','CHANGESTR','CHARIN','CHAROUT',
   'CHARS','COMPARE','CONDITION','COPIES','COUNTSTR','C2D',

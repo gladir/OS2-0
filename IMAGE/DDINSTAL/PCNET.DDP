@@ -1,0 +1,10 @@
+; Profil de pilote (Device Driver Profile) pour Configuration des unites
+; (DDINSTAL.EXE) d'OS2-Zero : carte reseau AMD PCnet (QEMU, VirtualBox).
+:TITLE.
+Carte r‚seau AMD PCnet-PCI II (PCNET)
+:KEY.
+PCNET
+:FILES.
+PCNET.DLL
+:CONFIG.SYS.
+SET NETDRIVER=PCNET

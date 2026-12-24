@@ -13398,8 +13398,8 @@ End;
 { ------------------------------------------------------------------ }
 
 Var
- ChItems:Array[0..19] of String[34];
- TLines:Array[0..29] of String[80];
+ ChItems:Array[0..19] of String[36];
+ TLines:Array[0..29] of String[100];
  TN:Integer;
 
 Function GetKey(Var Ext:Boolean):Char;

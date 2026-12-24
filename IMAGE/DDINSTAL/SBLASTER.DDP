@@ -1,0 +1,12 @@
+; Profil de pilote (Device Driver Profile) pour Configuration des unites
+; (DDINSTAL.EXE) d'OS2-Zero : carte son Sound Blaster 16.
+; $PATH$ = repertoire de destination choisi (C: par defaut).
+:TITLE.
+Carte son Sound Blaster 16 (SBAUDIO)
+:KEY.
+SBAUDIO
+:FILES.
+SBAUDIO.DLL
+:CONFIG.SYS.
+SET AUDIODRIVER=SBAUDIO
+SET BLASTER=A220 I5 D1 H5 T6

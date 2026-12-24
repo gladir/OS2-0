@@ -26,7 +26,8 @@
 # (sinon l'assistant l'affiche en anglais) et qu'une chaine ne depasse pas
 # 255 octets.
 #
-# Les trente-deux autres langues (bengali a vietnamien, numeros 15 a 46)
+# Les trente-quatre autres langues (bengali a vietnamien, numeros 15 a 46 ;
+# irlandais 47 et maltais 48, demande 162)
 # ont leurs textes dans TOOLS/TRAD/*.TXT, ecrits dans INSTALL.PAS par
 # TOOLS/MKLANGS.PY (fonction NxText).
 import os, re, sys, importlib.machinery

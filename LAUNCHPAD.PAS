@@ -1107,25 +1107,25 @@ End;
 { --- debut des trente-deux langues (TOOLS/MKLANGS.PY) --- }
 { ECRIT PAR TOOLS/MKLANGS.PY (donnees de TOOLS/LANGUES.PY et
   TOOLS/TRAD/*.TXT) : ne pas modifier a la main.
-  Les 47 langues : LxCode (SET LANGUAGE=), LxCp (page de codes de
+  Les 49 langues : LxCode (SET LANGUAGE=), LxCp (page de codes de
   l'affichage), LxCtry (pays, code de COUNTRY=), LxRtl (1 : ecriture
   de droite a gauche, texte en ordre visuel), LxLatin (nom en lettres
   latines), LxNative (nom dans sa propre ecriture, octets de la page
   LxCp), LxOrder (ordre de la liste des langues : ecritures latines,
   grec, cyrillique, hebreu, arabe, Inde, thai, Asie de l'Est). }
 Const
-  LxN = 47;
-  LxCode : Array[0..46] Of String[4] = (
-    'FR', 'EN', 'GR', 'SP', 'IT', 'ALB', 'PT', 'SE', 'DK', 'JP', 'CN', 'KR', 'RU', 'AR', 'RO', 'BN', 'BG', 'CA', 'HR', 'FI', 'EL', 'GU', 'HE', 'HI', 'HU', 'ID', 'KN', 'KK', 'LT', 'MS', 'ML', 'MR', 'NL', 'NO', 'OR', 'UR', 'PA', 'PL', 'SK', 'SL', 'TA', 'CS', 'TE', 'TH', 'TR', 'UA', 'VI');
-  LxCp : Array[0..46] Of LongInt = (
-    850, 850, 850, 850, 850, 850, 850, 850, 850, 932, 1381, 949, 866, 864, 852, 57003, 866, 850, 852, 850, 869, 57010, 862, 57002, 852, 850, 57008, 1048, 921, 850, 57009, 57002, 850, 850, 57007, 1006, 57011, 852, 852, 852, 57004, 852, 57005, 874, 857, 1125, 1258);
-  LxCtry : Array[0..46] Of LongInt = (
-    33, 1, 49, 34, 39, 355, 351, 46, 45, 81, 86, 82, 7, 785, 40, 880, 359, 34, 385, 358, 30, 91, 972, 91, 36, 62, 91, 997, 370, 60, 91, 91, 31, 47, 91, 92, 91, 48, 422, 386, 91, 421, 91, 66, 90, 380, 84);
-  LxRtl : Array[0..46] Of Byte = (
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-  LxOrder : Array[0..46] Of Byte = (
-    25, 29, 17, 41, 8, 2, 1, 3, 0, 18, 4, 28, 24, 32, 33, 37, 6, 14, 5, 38, 39, 19, 7, 46, 44, 20, 16, 27, 12, 45, 22, 13, 35, 15, 21, 23, 26, 30, 31, 34, 36, 40, 42, 43, 11, 9, 10);
-  LxLatin : Array[0..46] Of String[20] = (
+  LxN = 49;
+  LxCode : Array[0..48] Of String[4] = (
+    'FR', 'EN', 'GR', 'SP', 'IT', 'ALB', 'PT', 'SE', 'DK', 'JP', 'CN', 'KR', 'RU', 'AR', 'RO', 'BN', 'BG', 'CA', 'HR', 'FI', 'EL', 'GU', 'HE', 'HI', 'HU', 'ID', 'KN', 'KK', 'LT', 'MS', 'ML', 'MR', 'NL', 'NO', 'OR', 'UR', 'PA', 'PL', 'SK', 'SL', 'TA', 'CS', 'TE', 'TH', 'TR', 'UA', 'VI', 'GA', 'MT');
+  LxCp : Array[0..48] Of LongInt = (
+    850, 850, 850, 850, 850, 850, 850, 850, 850, 932, 1381, 949, 866, 864, 852, 57003, 866, 850, 852, 850, 869, 57010, 862, 57002, 852, 850, 57008, 1048, 921, 850, 57009, 57002, 850, 850, 57007, 1006, 57011, 852, 852, 852, 57004, 852, 57005, 874, 857, 1125, 1258, 850, 853);
+  LxCtry : Array[0..48] Of LongInt = (
+    33, 1, 49, 34, 39, 355, 351, 46, 45, 81, 86, 82, 7, 785, 40, 880, 359, 34, 385, 358, 30, 91, 972, 91, 36, 62, 91, 997, 370, 60, 91, 91, 31, 47, 91, 92, 91, 48, 422, 386, 91, 421, 91, 66, 90, 380, 84, 353, 356);
+  LxRtl : Array[0..48] Of Byte = (
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+  LxOrder : Array[0..48] Of Byte = (
+    25, 29, 17, 41, 8, 2, 1, 3, 0, 47, 18, 4, 28, 24, 48, 32, 33, 37, 6, 14, 5, 38, 39, 19, 7, 46, 44, 20, 16, 27, 12, 45, 22, 13, 35, 15, 21, 23, 26, 30, 31, 34, 36, 40, 42, 43, 11, 9, 10);
+  LxLatin : Array[0..48] Of String[20] = (
     'Francais',
     'English',
     'Deutsch',
@@ -1172,8 +1172,10 @@ Const
     'Thai',
     'Turkce',
     'Ukrainska',
-    'Tieng Viet');
-  LxNative : Array[0..46] Of String[40] = (
+    'Tieng Viet',
+    'Gaeilge',
+    'Malti');
+  LxNative : Array[0..48] Of String[40] = (
     'Fran'#$87'ais',   { FR }
     'English',   { EN }
     'Deutsch',   { GR }
@@ -1220,7 +1222,9 @@ Const
     #$E4#$B7#$C2,   { TH }
     'T'#$81'rk'#$87'e',   { TR }
     #$93#$AA#$E0#$A0#$F9#$AD#$E1#$EC#$AA#$A0,   { UA }
-    'Ti'#$EA#$EC'ng Vi'#$EA#$F2't');   { VI }
+    'Ti'#$EA#$EC'ng Vi'#$EA#$F2't',   { VI }
+    'Gaeilge',   { GA }
+    'Malti');   { MT }
 
 { numero de la langue du code S (en majuscules) de SET LANGUAGE=, ou
   d'un code aussi reconnu ; -1 s'il est inconnu }
@@ -1290,15 +1294,17 @@ Begin
   If S = 'UKR' Then S := 'UA';
   If S = 'VIE' Then S := 'VI';
   If S = 'VN' Then S := 'VI';
+  If S = 'GLE' Then S := 'GA';
+  If S = 'MLT' Then S := 'MT';
   For K := 0 To LxN - 1 Do
     If LxCode[K] = S Then LxOfCode := K;
 End;
 
-{ textes du bureau dans les langues 15 a 46 : NtOfs[(langue - 15) * NtN
+{ textes du bureau dans les langues 15 a 48 : NtOfs[(langue - 15) * NtN
   + K] (K : numero de TrIdx ; -1 : pas de traduction, texte anglais) }
 Const
   NtN = 36;
-  NtBlob : Array[0..84] Of String[254] = (
+  NtBlob : Array[0..90] Of String[254] = (
     #$07#$D7#$DA#$D8#$DA#$CD#$E8#$CD#$13'OS/2 '#$B3#$CC#$DA#$C6#$E8#$BF' '#$C8
     + #$E8#$CF#$CC#$E8#$C8#$BD#$06#$BF#$E8#$CF#$DA#$A6#$CB#$04#$B9#$DA#$A1#$B8
     + #$10'OS2-Zero '#$D7#$DB#$D7#$E8#$BD#$E1#$CC#$07#$CF#$DB#$C9#$E8#$CF#$E1
@@ -2051,8 +2057,35 @@ Const
     + #$DE'n '#$F0#$E2#$CC'y '#$F0'u'#$D2'):'#$04'Ti'#$CC'm'#$10'Ti'#$CC'm '#$F0
     + #$F4#$EC'i t'#$FD#$F5#$F2'ng'#$13'G'#$F5#$DE' '#$F0#$F4#$EC'i t'#$FD#$F5
     + #$F2'ng n'#$E0'y'#$04'Kh'#$F3'a'#$16'Kh'#$F3'a kh'#$F4'ng m'#$E2#$F2't kh'#$E2
-    + #$D2'u.');
-  NtOfs : Array[0..1151] Of LongInt = (
+    + #$D2'u.'#$07'Cabhair'#$12'Leid Ordaithe OS/2'#$0A'Tiom'#$A0'nt'#$A0'in'#$09
+    + 'Teimpl'#$82'id'#$0E'C'#$A2'ras OS2-Zero'#$09'Athnuaigh'#$16'Cuir leis an LaunchPad'#$17
+    + 'Cuir leis an tarraice'#$A0'n'#$1A'Cuir leis an tarra',
+    'ice'#$A0'n...#Cuir r'#$A1'omhchl'#$A0'r n'#$A2' fillte'#$A0'n leis...'#$0F
+    + 'Cealaigh an jab'#$17'N'#$A1'l aon jab ag fanacht.'#$11'Enter: d'#$A1'ghlas'#$A0
+    + 'il'#$10'D'#$A3'n an LaunchPad;An LaunchPad a dh'#$A3'nadh? (fillfidh s'#$82
+    + ' ag an gc'#$82'ad tos'#$A3' eile)'#$14'Comhad le priont'#$A0'il:'#$08'Print'#$82
+    + 'ir'#$1A'Print'#$82'ir - scuaine jabanna'#$10'Priont'#$A0'il comhad'#$0C,
+    'Priont'#$A0'il...$N'#$A1'l an deasc (PMSHELL) ag freagairt.'#$1E'Masc: * agus ? (sampla: *.CMD)'#$19
+    + 'Pasfhocal (folamh: dada):'#$1E'Pasfhocal an ghlais s'#$A0'bh'#$A0'ilte.'#$16
+    + 'Pasfhocal an ghlais...'#$12'Pasfhocal m'#$A1'cheart'#$17'Pasfhocal, ansin Enter:'#$05
+    + 'Ainm:'#$17'OS/2 - c'#$A2'ras faoi ghlas/R'#$A1'omhchl'#$A0'r, comhad n',
+    #$A2' fillte'#$A0'n (conair ioml'#$A0'n):'#$07'Aimsigh'#$0D'Aimsigh R'#$82
+    + 'ada'#$10'Bain an r'#$82'ad seo'#$07'Glas'#$A0'il'#$17'Glas'#$A0'il gan phasfhocal.'#$08
+    + 'G'#$E8'ajnuna'#$16'Prompt tal-Kmandi OS/2'#$06'Drajvs'#$07'Mudelli'#$10
+    + 'Sistema OS2-Zero'#$07'A'#$E5#$E5'orna'#$11#$BD'id mal-LaunchPad'#$0E#$BD
+    + 'id mal-kexxun'#$11#$BD'id mal-kexxun...'#$1A#$BD'id programm jew folder...'#$13
+    + 'Ikkan',
+    #$91'ella x-xog'#$E8'ol'#$1E'L-ebda xog'#$E8'ol ma qed jistenna.'#$0C'Enter: ifta'#$E8
+    + #$13'Ag'#$E8'laq il-LaunchPad7Tag'#$E8'laq il-LaunchPad? (jer'#$E5'a'#39
+    + ' jidher fil-bidu li jmiss)'#$18'Fajl li se ji'#$E5'i stampat:'#$07'Printer'#$1C
+    + 'Printer - kju tax-xog'#$E8'lijiet'#$0B'Stampa fajl'#$09'Stampa...&Id-desktop (PMSHELL) mhux qed iwie'#$E5,
+    'eb.'#$1E'Maskra: * u ? (e'#$BE'empju: *.CMD)'#$16'Password (vojt: xejn):&Il-password tal-issakkar '#$E5
+    + 'iet salvata.'#$18'Password tal-issakkar...'#$0F'Password '#$E8'a'#$BE'ina'#$19
+    + 'Password, imbag'#$E8'ad Enter:'#$05'Isem:'#$16'OS/2 - sistema msakkra&Programm, fajl jew folder (path s'#$E8
+    + 'i'#$E8'):'#$06'Fittex'#$0E'Fittex O'#$E5#$E5'etti'#$12,
+    'Ne'#$E8#$E8'i dan l-o'#$E5#$E5'ett'#$06'Sakkar'#$1B'Issakkar ming'#$E8
+    + 'ajr password.');
+  NtOfs : Array[0..1223] Of LongInt = (
     0, -1, 8, 28, 35, 40, 57, 65, 86, 104, 125, 158,
     168, 189, 207, 227, 275, 287, 297, 314, 325, 334, 369, 398,
     422, 449, 469, 484, 509, 514, 538, 577, 584, 597, 611, 616,
@@ -2148,7 +2181,13 @@ Const
     20500, 20529, 20550, 20570, 20591, 20598, 20625, 20663, 20669, 20684, 20704, 20715,
     20738, -1, 20748, 20770, 20778, 20783, 20803, 20812, 20831, 20849, 20870, 20907,
     20923, 20958, 20974, 20989, 21042, 21056, 21063, 21082, 21090, 21096, 21139, 21172,
-    21207, 21232, 21251, 21266, 21290, 21295, 21322, 21381, 21386, 21403, 21423, 21428);
+    21207, 21232, 21251, 21266, 21290, 21295, 21322, 21381, 21386, 21403, 21423, 21428,
+    21451, -1, 21459, 21478, 21489, 21499, 21514, 21524, 21547, 21571, 21598, 21634,
+    21650, 21674, 21692, 21709, 21769, 21790, 21799, 21826, 21843, 21856, 21893, 21924,
+    21950, 21981, 22004, 22023, 22047, 22053, 22077, 22125, 22133, 22147, 22164, 22172,
+    22196, -1, 22205, 22228, 22235, 22243, 22260, 22268, 22286, 22301, 22319, 22346,
+    22366, 22397, 22410, 22430, 22486, 22511, 22519, 22548, 22560, 22570, 22609, 22640,
+    22663, 22702, 22727, 22743, 22769, 22775, 22798, 22837, 22844, 22859, 22878, 22885);
 
 { texte qui commence a l'octet O de NtBlob (longueur, puis octets) }
 Function NtGet(O : LongInt) : String;
@@ -2160,7 +2199,7 @@ Begin
   NtGet := R;
 End;
 
-{ texte K (numero de TrIdx) dans la langue Lg (15 a 46) ; '' sans
+{ texte K (numero de TrIdx) dans la langue Lg (15 a 48) ; '' sans
   traduction }
 Function NtText(K, Lg : LongInt) : String;
 Begin
@@ -2196,7 +2235,8 @@ Begin
   S := '';
   For K := 0 To 15 Do
     If (B[K] <> 0) And (Length(S) = K) Then S := S + UpCase(Chr(B[K]));
-  { 47 langues et leurs codes aussi reconnus (LxOfCode, TOOLS/MKLANGS.PY) }
+  { 49 langues (dont GA irlandais et MT maltais, demande 162) et leurs
+    codes aussi reconnus (LxOfCode, TOOLS/MKLANGS.PY) }
   LangOfEnv := LxOfCode(S);
   If LxOfCode(S) < 0 Then LangOfEnv := 0;
 End;

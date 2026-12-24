@@ -7899,7 +7899,7 @@ Const
     'Faute double', 'Segment du coprocesseur', 'TSS invalide', 'Segment absent', 'Faute de pile',
     'Protection g'#130'n'#130'rale', 'Faute de page', '(r'#130'serv'#130')', 'Erreur du coprocesseur',
     'Alignement', 'Machine Check', 'Exception SIMD');
-  ExcE : Array[0..19] Of String[24] = ('Divide error', 'Single step (TF, DR0-DR3)', 'NMI',
+  ExcE : Array[0..19] Of String[25] = ('Divide error', 'Single step (TF, DR0-DR3)', 'NMI',
     'Breakpoint (INT 3)', 'Overflow (INTO)', 'BOUND', 'Invalid opcode', 'No coprocessor',
     'Double fault', 'Coprocessor segment', 'Invalid TSS', 'Segment not present', 'Stack fault',
     'General protection', 'Page fault', '(reserved)', 'Coprocessor error',

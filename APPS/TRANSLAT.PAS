@@ -23631,7 +23631,7 @@ Const
   CondE: Array[1..6] Of String[8] = ('ia', 'ias', 'ia', 'iamos', 'iais', 'ian');
   SerP: Array[1..6] Of String[6] = ('soy', 'eres', 'es', 'somos', 'sois',
       'son');
-  SerI: Array[1..6] Of String[6] = ('fui', 'fuiste', 'fue', 'fuimos',
+  SerI: Array[1..6] Of String[8] = ('fui', 'fuiste', 'fue', 'fuimos',
       'fuisteis', 'fueron');
   SerM: Array[1..6] Of String[6] = ('era', 'eras', 'era', 'eramos', 'erais',
       'eran');
