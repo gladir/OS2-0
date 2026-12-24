@@ -2463,11 +2463,34 @@ traditionnels, composant Jeux de l'installation) :
   421 (421.EXE) : trois lancers de trois des par manche, en gardant des
   des (clic ou 1 2 3) ; 421, brelans, suites ; 21 jetons, 11 manches,
   contre 1 a 3 ordinateurs. Porte du prototype 421.PAS de 7iles. /AUTO.
+  Nouveau (demande 200) : sons (MDM.DLL ; cornet et des qui roulent,
+  de garde, 421, brelan, suite, jetons payes, manche et partie gagnees
+  ou perdues ; Partie -> Sons) ; curseur de de : fleches, G (garder) ;
+  manette de jeu (menu Manette) : croix ou stick gauche et droite (de),
+  A lancer, X garder, Y garder la main, B relancer les des gardes,
+  Start nouvelle partie, Affichage demonstration ; l'ordinateur compte
+  en jetons (moyenne exacte de chaque facon de garder les des) ;
+  Partie -> Demonstration (ou D) : l'ordinateur joue tous les joueurs,
+  les manches et les parties s'enchainent ; un clic, une touche ou la
+  manette l'arrete. Reglages dans 421.INI. /AUTO demarre maintenant en
+  demonstration ; /NOSOUND ; /TEST : essais sur COM1.
   Mille-pattes (CENTIPED.EXE) : tirer sur le mille-pattes avant qu'il
   descende sur terre ; touche au milieu, il se coupe en deux ; l'araignee
   est invincible. Fleches ou souris, Espace ou clic pour tirer, P pause ;
-  bruitages (menu Options, Son). Porte du prototype CENTIPED.PAS de
+  bruitages (menu Partie, Sons). Porte du prototype CENTIPED.PAS de
   7iles (mode texte) en graphique. /AUTO, /NOSOUND.
+  Nouveau (demande 201) : sons (MDM.DLL ; tir, champignon entame ou
+  detruit, anneau touche, araignee, canon perdu, vagues, fin de partie ;
+  trois sons par tic au plus ; Partie -> Sons, avant Options -> Son) ;
+  manette de jeu (menu Manette) : stick gauche (vitesse selon
+  l'inclinaison) ou croix, A, gachette droite ou croix haut tenus pour
+  tirer, Start pause, Y nouvelle partie, Affichage demonstration ;
+  Partie -> Demonstration (ou D) : l'ordinateur pilote le canon (vise
+  l'anneau le plus bas, esquive l'araignee), la partie reprend apres un
+  canon perdu et les parties s'enchainent ; un clic, une touche ou la
+  manette l'arrete. Reglages et record dans CENTIPED.INI. /AUTO demarre
+  maintenant en demonstration (avant : canon automatique, toujours dans
+  Options) ; /NOSOUND ; /TEST : essais sur COM1.
   Asteroide (ASTEROID.EXE) : le vaisseau au centre tourne et tire sur
   les asteroides qui arrivent des bords, par vagues de plus en plus
   rapides ; trois vies, record. Fleches gauche et droite, Espace, souris
