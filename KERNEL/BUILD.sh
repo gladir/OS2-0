@@ -1100,6 +1100,12 @@ Exemples PSCRIPT "$ROOT"/IMAGE/PSCRIPT/*
 # hote de script VBScript en mode console, porte de DEV-COOLS ; ses 14
 # exemples (.VBS) vont dans C:\CSCRIPT
 Exemples CSCRIPT "$ROOT"/IMAGE/CSCRIPT/*
+# Commande CONDA (CONDA.PAS de la racine, compile par la boucle des *.PAS) :
+# clone de la commande conda (environnements Python, paquets .tar.bz2,
+# repodata.json, resolution des dependances) ; son canal local "zero"
+# (IMAGE/CONDAPKG : REPODATA.JSN et paquets Python purs .TB2) va dans
+# C:\CONDAPKG
+Exemples CONDAPKG "$ROOT"/IMAGE/CONDAPKG/*
 # Dossier Productivite : Davidson Project (APPS/DAVIDSON.PAS), gestion de
 # projets (Gantt, reseau PERT, ressources, calendriers, nivellement, mesures
 # COSMIC et IFPUG), portage de PROJECT.PAS du depot OFFICE-0 : barre de menus

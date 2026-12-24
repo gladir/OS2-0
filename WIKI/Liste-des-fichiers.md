@@ -71,6 +71,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande permet de comparer deux fichiers. Cette commande est un equivalent du <a href="https://www.gladir.com/OS/PCDOS/intro.htm">PC-DOS</a> ou <a href="https://www.gladir.com/OS/MSDOS/intro.htm">MS-DOS</a>.</td>
 		</tr>
 		<tr>
+			<td><b>CONDA.PAS</b></td>
+			<td>Commande CONDA (demande 169) : clone de la commande conda 24 d'Anaconda, en un seul fichier Pascal : environnements Python (<code>create</code>, <code>activate</code>, <code>deactivate</code>, <code>env list|export|create|remove</code>, <code>run</code>), paquets conda <code>.tar.bz2</code> (bzip2, tar et SHA-256 écrits dans le programme), <code>repodata.json</code>, résolution des dépendances et des contraintes de version, <code>install</code>, <code>remove</code>, <code>update</code>, <code>list</code>, <code>search</code>, <code>info</code>, <code>config</code> (.condarc), <code>clean</code>, <code>-y</code>, <code>--json</code> ; racine C:\CONDA (D:\CONDA sur le CD en direct), canal local C:\CONDAPKG, canaux distants en HTTPS. Se compile aussi avec Free Pascal pour Linux. Voir <a href="Commandes#commande-conda--clone-de-conda-condapas">CONDA</a>.</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/CONDAPKG/*.*</b></td>
+			<td>Canal local « zero » de CONDA, copié dans C:\CONDAPKG : <code>REPODATA.JSN</code> (repodata.json du canal, noms 8.3 dans <code>zero_fn</code>) et 13 paquets <code>.TB2</code> (.tar.bz2) : paquets Python purs de conda-forge (appdirs, colorama, idna, jmespath, packaging, ply, pyparsing, toml, tomli ; licences MIT, BSD, Apache, fichiers de licence inclus) et le paquet python 3.8.20 d'OS2-Zero (sous-répertoire os2-32) qui représente C:\PYTHON3.EXE.</td>
+		</tr>
+		<tr>
 			<td><b>COPYDISK.PAS</b></td>
 			<td>Copie de disque (dossier Système OS2-Zero du bureau, menu « Copier le disque... » des lecteurs) : copie secteur par secteur d'une disquette, d'une partition de disque dur ou de clé USB, ou d'un fichier image vers une autre unité ou un fichier image, avec un seul lecteur de disquettes (changement de disquette), vérification de la copie et progression sans figer le bureau.</td>
 		</tr>

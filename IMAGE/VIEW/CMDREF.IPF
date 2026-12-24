@@ -1310,6 +1310,53 @@ COMP fichier1 fichier2 [/A] [/C] [/D] [/L] [/M]
 :exmp.
 :p.:hp7.Description:ehp7.
 :p.Compare deux fichiers et affiche leurs diff&ea.rences.
+:h2 res=1690 id=C_CONDA.CONDA
+:i1.CONDA
+:i1.conda
+:i1.environnements Python
+:i1.paquets Python
+:p.:hp2.CONDA:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+CONDA commande [options] [paquets]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.create -n nom:ehp2.
+:pd.cr&ea.e un environnement (paquets et contraintes de version, --clone)
+:pt.:hp2.install paquet:ehp2.
+:pd.installe des paquets (r&ea.solution des d&ea.pendances, plan de transaction)
+:pt.:hp2.remove paquet:ehp2.
+:pd.retire des paquets ; remove -n nom --all retire l'environnement
+:pt.:hp2.update paquet:ehp2.
+:pd.met des paquets &ag. jour
+:pt.:hp2.list:ehp2.
+:pd.paquets de l'environnement (--export, --explicit, --revisions)
+:pt.:hp2.search motif:ehp2.
+:pd.cherche dans les canaux (--info)
+:pt.:hp2.activate nom:ehp2.
+:pd.active un environnement (PATH, PYTHONPATH, invite) ; deactivate le quitte
+:pt.:hp2.env:ehp2.
+:pd.env list, env export, env create -f, env remove
+:pt.:hp2.run -n nom cmd:ehp2.
+:pd.ex&ea.cute une commande dans un environnement
+:pt.:hp2.info, config, clean:ehp2.
+:pd.informations, fichier .condarc, nettoyage des caches
+:pt.:hp2.-y, --json:ehp2.
+:pd.sans confirmation ; sortie JSON (comme conda)
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Clone de la commande conda 24 &colon. environnements Python, paquets .tar.bz2 et repodata.json. Le canal local C&colon.\CONDAPKG (canal zero) contient des paquets Python purs. Sur le CD en direct, la racine est D&colon.\CONDA ; sur le disque dur, C&colon.\CONDA (variable CONDA_ROOT).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+D&colon.
+CONDA create -n demo python=3.8 packaging -y
+CONDA activate demo
+python -c "import appdirs"
+CONDA deactivate
+:exmp.
+:p.Tapez :hp2.CONDA --help:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_PYTHON3.PYTHON3:elink..
 :h2 res=249 id=C_CPPC.CPPC
 :i1.CPPC
 :i1.C++

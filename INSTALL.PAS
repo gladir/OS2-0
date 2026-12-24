@@ -9178,6 +9178,10 @@ Begin
           { dossier Developer Kit : ZeroCode (agent de programmation, clone
             d'OpenCode) ; exemples et sessions dans C:\ZEROCODE }
           (U = 'ZEROCODE.EXE') Or
+          { commande CONDA (clone de conda : environnements et paquets
+            Python ; canal local dans C:\CONDAPKG) et ZeroConda (ZCONDA,
+            interface de gestion dans l'esprit d'Anaconda Navigator) }
+          (U = 'CONDA.EXE') Or (U = 'ZCONDA.EXE') Or
           { dossier Developer Kit : Logo (langage a tortue de DEV-COOLS) ;
             ses exemples .LGO sont dans C:\LOGO }
           (U = 'LOGO.EXE') Or
