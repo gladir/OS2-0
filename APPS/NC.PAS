@@ -3,7 +3,8 @@
   @website(https://www.gladir.com/os2-0)
   @abstract(Target: OS2PC -COS2)
   @description: NC - North Commander pour le Presentation Manager d'OS/2-0,
-                base sur NC.PAS du depot NORTONCOMMANDER-0.
+                base sur NC.PAS du depot NORTONCOMMANDER-0 ; aussi en
+                mode texte (session plein ecran, SSH, console serie).
 }
 
 Program NorthCommander;
@@ -41,7 +42,28 @@ Program NorthCommander;
   fichier des extensions l'ecrit avec les associations integrees des
   programmes presents.
 
-  Parametres : [repertoire_gauche] [repertoire_droit] *)
+  Mode texte (demande 156) : le meme programme contient deux North
+  Commander. Lance d'une session OS/2 plein ecran, d'un terminal SSH
+  (pseudo-terminal de SSHSRV) ou de la console serie, il s'affiche en
+  caracteres comme le Norton Commander d'origine (TxMain) : panneaux,
+  ligne de commande, barre des touches, barre de menus (F9, Alt+lettre),
+  boites, souris en plein ecran. Lance du bureau, d'un dossier, de
+  l'Explorateur ou d'une fenetre OS/2, c'est la fenetre du Presentation
+  Manager (inchangee). Tout le travail (repertoires, copie, NC.EXT,
+  visualiseur, editeur, listes) est commun aux deux modes : le mode texte
+  n'ajoute que le dessin en caracteres (TxRender), ses boites (TxAsk,
+  TxDlgRun), sa barre de menus (TxMenuRun, relevee dans BuildMenu) et la
+  lecture du clavier (TxKeyPoll : KbdCharIn traduit en WM_CHAR pour la
+  fonction Key de la fenetre de PM). Les quelques procedures qui appellent
+  PMWIN (InvalBand, Msg, DlgRun, RunWindow, QuitApp...) ont un test
+  TxMode au debut. Voir le commentaire de TxScr pour l'ecran (VIOCALLS ou
+  sequences ANSI dans un terminal).
+  Choix du mode : /TEXT, /GUI (/GRAPHICS) ; sinon mode texte si la session
+  a un terminal (KrnSesCtl 30, ou titre 'SSH ...' de SSHSRV avec un
+  noyau plus ancien), s'il n'y a pas de PM, ou si la session est au
+  premier plan sans etre celle de PM (comme Zero QBasic).
+
+  Parametres : [/TEXT | /GUI | /GRAPHICS | /?] [repertoire_gauche] [repertoire_droit] *)
 
 Const
   WM_CREATE = $0001; WM_SIZE = $0007; WM_COMMAND = $0020; WM_PAINT = $0023; WM_TIMER = $0024;
@@ -177,6 +199,22 @@ Function DosGetDateTime(P : LongInt) : LongInt; External 'DOSCALLS';
 Function DosQueryFileInfo(H, Level, PInfo, Cb : LongInt) : LongInt; External 'DOSCALLS';
 Function DosSetFilePtr(H, Ofs, Meth, PNew : LongInt) : LongInt; External 'DOSCALLS';
 Function DosCopy(PSrc, PDst, Opt : LongInt) : LongInt; External 'DOSCALLS';
+{ mode texte (/TEXT, session plein ecran, SSH) : ecran, clavier, souris d'OS/2 }
+Function VioWrtCellStr(PCells, Cb, Row, Col, H : LongInt) : LongInt; External 'VIOCALLS' Name 'VioWrtCellStr';
+Function VioReadCellStr(PBuf, PCb, Row, Col, H : LongInt) : LongInt; External 'VIOCALLS' Name 'VioReadCellStr';
+Function VioSetCurPos(Row, Col, H : LongInt) : LongInt; External 'VIOCALLS' Name 'VioSetCurPos';
+Function VioGetCurPos(PRow, PCol, H : LongInt) : LongInt; External 'VIOCALLS' Name 'VioGetCurPos';
+Function VioSetCurType(P, H : LongInt) : LongInt; External 'VIOCALLS' Name 'VioSetCurType';
+Function VioGetMode(P, H : LongInt) : LongInt; External 'VIOCALLS' Name 'VioGetMode';
+Function VioSetState(P, H : LongInt) : LongInt; External 'VIOCALLS' Name 'VioSetState';
+Function KbdCharIn(P, Wait, H : LongInt) : LongInt; External 'KBDCALLS' Name 'KbdCharIn';
+Function MouOpen(PDrv, PH : LongInt) : LongInt; External 'MOUCALLS' Name 'MouOpen';
+Function MouClose(H : LongInt) : LongInt; External 'MOUCALLS' Name 'MouClose';
+Function MouReadEventQue(PEv, PWait, H : LongInt) : LongInt; External 'MOUCALLS' Name 'MouReadEventQue';
+Function MouGetNumQueEl(PQue, H : LongInt) : LongInt; External 'MOUCALLS' Name 'MouGetNumQueEl';
+Function MouSetEventMask(PMask, H : LongInt) : LongInt; External 'MOUCALLS' Name 'MouSetEventMask';
+Function MouDrawPtr(H : LongInt) : LongInt; External 'MOUCALLS' Name 'MouDrawPtr';
+Function MouRemovePtr(PRect, H : LongInt) : LongInt; External 'MOUCALLS' Name 'MouRemovePtr';
 
 Var
   Dummy : LongInt;
@@ -1522,6 +1560,702 @@ Var
   QvName : String;
   QvBuf : TBuf;
   LastClock : String;
+
+{ ==================================================================== }
+{ Mode texte : ecran de cellules, clavier et souris de la session       }
+{ ==================================================================== }
+
+{ Le mode texte (NC /TEXT, ou NC lance d'une session OS/2 plein ecran,
+  d'un terminal SSH ou de la console serie) dessine tout dans un tableau
+  de cellules TxScr (caractere + attribut Shl 8). Seules les cellules qui
+  ont change depuis la derniere fois (TxShown) sont envoyees a l'ecran :
+    - session plein ecran ou fenetre OS/2 : VioWrtCellStr (une rangee),
+      curseur par VioSetCurPos et VioSetCurType, fond intense au lieu du
+      clignotement (VioSetState) ;
+    - terminal (SSH par SSHSRV, console serie : KrnSesCtl 30) : sequences
+      ANSI (ESC[ligne;colonneH, ESC[0;3x;4xm) ecrites sur la sortie
+      standard. Le noyau les interprete pour l'ecran de la session et les
+      transmet au terminal distant (CP850 -> UTF-8) ; VioWrtCellStr, lui,
+      n'ecrit que dans la memoire de la session, que le terminal ne voit
+      pas. La derniere cellule de l'ecran n'est jamais ecrite (elle ferait
+      defiler la console).
+  Les touches (KbdCharIn, sans attente) sont traduites en messages
+  WM_CHAR de PM (TxKeyPoll) : elles passent par la meme fonction Key que
+  la fenetre de Presentation Manager, et donc par le meme code (panneaux,
+  ligne de commande, visualiseur, editeur, listes). Les boites (Msg,
+  AskYes, DlgRun...) et la barre de menus (F9) ont ici leur version en
+  mode texte ; tout le reste (lecture des repertoires, copie, NC.EXT...)
+  est commun aux deux modes. }
+
+Const
+  TxMaxW = 132; TxMaxH = 60; TxMaxC = 7920;   { 132 x 60 }
+
+Var
+  TxMode : Boolean;          { North Commander en mode texte }
+  TxAnsi : Boolean;          { terminal : rendu par sequences ANSI }
+  TxQuit, TxFg, TxShowOut : Boolean;
+  TxW, TxH : LongInt;
+  TxScr, TxShown, UsrScr : Array[0..TxMaxC - 1] Of Word;
+  TxCurOn : Boolean;
+  TxCurX, TxCurY, TxCurT, TxShCx, TxShCy, TxShCurT : LongInt;
+  UsrCx, UsrCy : LongInt;    { curseur de l'ecran de l'utilisateur }
+  TxOut : Array[0..8191] Of Byte;
+  TxOutN, TxAx, TxAy, TxAAttr : LongInt;
+  TxMouH : LongInt;
+  TxMouOk, TxMouTried, TxMouBtn, TxMouRBtn : Boolean;
+  TxEvKind, TxMp1, TxMp2, TxMRow, TxMCol, TxMBtn, TxLastClk, TxLastR, TxLastC : LongInt;
+  TxPend : LongInt;          { commande a faire apres la touche (EXIT) }
+
+Procedure TxRender; Forward;
+Procedure TxExec(Cmd : String); Forward;
+Procedure TxMenuRun(Start, Col : LongInt); Forward;
+
+{ couleur de PM -> couleur du mode texte (0 a 15) }
+Function PmVga(C : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  Case C Of
+    cBlack : R := 0;
+    cNavy : R := 1;
+    cDGreen : R := 2;
+    cTeal : R := 3;
+    cMaroon : R := 4;
+    cDPink : R := 5;
+    cBrown : R := 6;
+    cSilver : R := 7;
+    cGray : R := 8;
+    cBlue : R := 9;
+    cGreen : R := 10;
+    cCyan : R := 11;
+    cRed : R := 12;
+    cPink : R := 13;
+    cYellow : R := 14;
+  Else
+    R := 15;
+  End;
+  PmVga := R;
+End;
+
+Function TA(Fg, Bg : LongInt) : LongInt;
+Begin
+  TA := PmVga(Fg) Or (PmVga(Bg) Shl 4);
+End;
+
+Procedure TxPut(X, Y : LongInt; C : Char; A : LongInt);
+Begin
+  If (X < 0) Or (Y < 0) Or (X >= TxW) Or (Y >= TxH) Then Exit;
+  TxScr[Y * TxW + X] := Ord(C) Or ((A And 255) Shl 8);
+End;
+
+Procedure TxStr(X, Y : LongInt; S : String; A : LongInt);
+Var K : LongInt;
+Begin
+  For K := 1 To Length(S) Do TxPut(X + K - 1, Y, S[K], A);
+End;
+
+{ texte sur W colonnes (complete par des espaces ou coupe) }
+Procedure TxStrW(X, Y, W : LongInt; S : String; A : LongInt);
+Begin
+  If W <= 0 Then Exit;
+  If Length(S) > W Then S := Copy(S, 1, W);
+  While Length(S) < W Do S := S + ' ';
+  TxStr(X, Y, S, A);
+End;
+
+Procedure TxFill(X1, Y1_, X2, Y2 : LongInt; C : Char; A : LongInt);
+Var X, Y : LongInt;
+Begin
+  For Y := Y1_ To Y2 Do
+    For X := X1 To X2 Do TxPut(X, Y, C, A);
+End;
+
+{ attribut seul (ombre des boites) }
+Procedure TxAttr(X, Y, A : LongInt);
+Var I : LongInt;
+Begin
+  If (X < 0) Or (Y < 0) Or (X >= TxW) Or (Y >= TxH) Then Exit;
+  I := Y * TxW + X;
+  TxScr[I] := (TxScr[I] And 255) Or ((A And 255) Shl 8);
+End;
+
+{ cadre double (D) ou simple }
+Procedure TxFrame(X1, Y1_, X2, Y2, A : LongInt; D : Boolean);
+Var K : LongInt; H, V : Char;
+Begin
+  If D Then
+  Begin
+    H := #205; V := #186;
+  End
+  Else
+  Begin
+    H := #196; V := #179;
+  End;
+  For K := X1 + 1 To X2 - 1 Do
+  Begin
+    TxPut(K, Y1_, H, A); TxPut(K, Y2, H, A);
+  End;
+  For K := Y1_ + 1 To Y2 - 1 Do
+  Begin
+    TxPut(X1, K, V, A); TxPut(X2, K, V, A);
+  End;
+  If D Then
+  Begin
+    TxPut(X1, Y1_, #201, A); TxPut(X2, Y1_, #187, A); TxPut(X1, Y2, #200, A); TxPut(X2, Y2, #188, A);
+  End
+  Else
+  Begin
+    TxPut(X1, Y1_, #218, A); TxPut(X2, Y1_, #191, A); TxPut(X1, Y2, #192, A); TxPut(X2, Y2, #217, A);
+  End;
+End;
+
+{ boite comme celles de Norton Commander : fond, cadre double en retrait,
+  titre au milieu du cadre, ombre a droite et en bas }
+Procedure TxBox(X1, Y1_, X2, Y2, A : LongInt; Title : String);
+Var X, Y : LongInt;
+Begin
+  TxFill(X1, Y1_, X2, Y2, ' ', A);
+  TxFrame(X1 + 2, Y1_ + 1, X2 - 2, Y2 - 1, A, True);
+  If Title <> '' Then
+  Begin
+    If Length(Title) > X2 - X1 - 7 Then Title := Copy(Title, 1, X2 - X1 - 7);
+    TxStr((X1 + X2 + 1) Div 2 - (Length(Title) + 2) Div 2, Y1_ + 1, ' ' + Title + ' ', A);
+  End;
+  For Y := Y1_ + 1 To Y2 + 1 Do
+  Begin
+    TxAttr(X2 + 1, Y, $08); TxAttr(X2 + 2, Y, $08);
+  End;
+  For X := X1 + 2 To X2 Do TxAttr(X, Y2 + 1, $08);
+End;
+
+{ --- disposition des panneaux en mode texte --- }
+
+{ ligne du cadre du bas des panneaux }
+Function TxPanBot : LongInt;
+Begin
+  If OptKeyBar Then TxPanBot := TxH - 3 Else TxPanBot := TxH - 2;
+End;
+
+{ derniere ligne des fichiers (au-dessus du mini-statut) }
+Function TxListBot : LongInt;
+Begin
+  If OptMiniStatus Then TxListBot := TxPanBot - 3 Else TxListBot := TxPanBot - 1;
+End;
+
+{ liste modale (historique, menu utilisateur, fichiers trouves, NCD) }
+Procedure TxListGeo(Var X1, Y1_, X2, Y2, Rows : LongInt);
+Var W, H : LongInt;
+Begin
+  W := MinI(TxW - 4, 76);
+  If LsKind = lkNcd Then W := MinI(TxW - 4, 64);
+  Rows := MinI(LsN, TxPanBot - 6);
+  If Rows < 4 Then Rows := 4;
+  If Rows > TxPanBot - 4 Then Rows := MaxI(1, TxPanBot - 4);
+  H := Rows + 5;
+  X1 := (TxW - W) Div 2; X2 := X1 + W - 1;
+  Y1_ := MaxI(0, (TxPanBot + 1 - H) Div 2); Y2 := Y1_ + H - 1;
+End;
+
+{ --- envoi a l'ecran --- }
+
+{ forme du curseur : 0 cache, 1 souligne, 2 demi-bloc }
+Procedure TxCurShape(T : LongInt);
+Var C : Array[0..3] Of Word;
+Begin
+  C[2] := 1; C[3] := 0;
+  Case T Of
+    0 :
+      Begin
+        C[0] := 14; C[1] := 15; C[3] := $FFFF;
+      End;
+    1 :
+      Begin
+        C[0] := 14; C[1] := 15;
+      End;
+  Else
+    Begin
+      C[0] := 8; C[1] := 15;
+    End;
+  End;
+  Dummy := VioSetCurType(LongInt(@C), 0);
+End;
+
+Procedure TxOutFlush;
+Var A : LongInt;
+Begin
+  A := 0;
+  If TxOutN > 0 Then Dummy := DosWrite(1, LongInt(@TxOut), TxOutN, LongInt(@A));
+  TxOutN := 0;
+End;
+
+Procedure TxOutC(C : LongInt);
+Begin
+  If TxOutN >= SizeOf(TxOut) Then TxOutFlush;
+  TxOut[TxOutN] := C And 255;
+  Inc(TxOutN);
+End;
+
+Procedure TxOutS(S : String);
+Var K : LongInt;
+Begin
+  For K := 1 To Length(S) Do TxOutC(Ord(S[K]));
+End;
+
+{ attribut du mode texte -> SGR (ordre des couleurs ANSI : l'inverse du VGA) }
+Function TxSgr(A : LongInt) : String;
+Const Ansi : Array[0..7] Of Byte = (0, 4, 2, 6, 1, 5, 3, 7);
+Var F, B : LongInt;
+Begin
+  F := Ansi[A And 7]; B := Ansi[(A Shr 4) And 7];
+  If (A And 8) <> 0 Then F := F + 90 Else F := F + 30;
+  If (A And $80) <> 0 Then B := B + 100 Else B := B + 40;
+  TxSgr := #27'[0;' + IStr(F) + ';' + IStr(B) + 'm';
+End;
+
+Procedure TxFlushAnsi;
+Var Y, X, I, C, A, Last : LongInt;
+Begin
+  Last := TxW * TxH - 1;
+  For Y := 0 To TxH - 1 Do
+    For X := 0 To TxW - 1 Do
+    Begin
+      I := Y * TxW + X;
+      If (TxScr[I] <> TxShown[I]) And (I <> Last) Then
+      Begin
+        If (TxAx <> X) Or (TxAy <> Y) Then TxOutS(#27'[' + IStr(Y + 1) + ';' + IStr(X + 1) + 'H');
+        A := (TxScr[I] Shr 8) And 255;
+        If A <> TxAAttr Then
+        Begin
+          TxOutS(TxSgr(A));
+          TxAAttr := A;
+        End;
+        C := TxScr[I] And 255;
+        If (C < 32) Or (C = 127) Then C := Ord(' ');
+        TxOutC(C);
+        TxShown[I] := TxScr[I];
+        { apres la derniere colonne, le terminal attend pour passer a la
+          ligne : la position est inconnue }
+        If X = TxW - 1 Then
+        Begin
+          TxAx := -1; TxAy := -1;
+        End
+        Else
+        Begin
+          TxAx := X + 1; TxAy := Y;
+        End;
+      End;
+    End;
+  If TxCurOn Then
+  Begin
+    If TxShCurT <> 1 Then
+    Begin
+      TxOutS(#27'[?25h');
+      TxShCurT := 1;
+    End;
+    If (TxAx <> TxCurX) Or (TxAy <> TxCurY) Then
+    Begin
+      TxOutS(#27'[' + IStr(TxCurY + 1) + ';' + IStr(TxCurX + 1) + 'H');
+      TxAx := TxCurX; TxAy := TxCurY;
+    End;
+  End
+  Else If TxShCurT <> 0 Then
+  Begin
+    TxOutS(#27'[?25l');
+    TxShCurT := 0;
+  End;
+  TxOutFlush;
+End;
+
+Procedure TxFlushVio;
+Var Y, X, B, T : LongInt; Same, Changed : Boolean;
+Begin
+  Changed := False;
+  For Y := 0 To TxH - 1 Do
+  Begin
+    B := Y * TxW;
+    Same := True;
+    For X := 0 To TxW - 1 Do
+      If TxScr[B + X] <> TxShown[B + X] Then Same := False;
+    If Not Same Then
+    Begin
+      Dummy := VioWrtCellStr(LongInt(@TxScr[B]), TxW * 2, Y, 0, 0);
+      Move(TxScr[B], TxShown[B], TxW * 2);
+      Changed := True;
+    End;
+  End;
+  If TxCurOn Then T := TxCurT Else T := 0;
+  If T <> TxShCurT Then
+  Begin
+    TxCurShape(T);
+    TxShCurT := T;
+    TxShCx := -1;
+  End;
+  If (T <> 0) And ((TxCurX <> TxShCx) Or (TxCurY <> TxShCy)) Then
+  Begin
+    Dummy := VioSetCurPos(TxCurY, TxCurX, 0);
+    TxShCx := TxCurX; TxShCy := TxCurY;
+  End;
+  If Changed And TxMouOk And TxFg Then Dummy := MouDrawPtr(TxMouH);
+End;
+
+Procedure TxFlush;
+Begin
+  If TxAnsi Then TxFlushAnsi Else TxFlushVio;
+End;
+
+{ tout l'ecran sera reecrit (apres une commande, au debut) }
+Procedure TxInvalidate;
+Var K : LongInt;
+Begin
+  For K := 0 To TxMaxC - 1 Do TxShown[K] := $FFFF;
+  TxShCurT := -1; TxShCx := -1; TxShCy := -1;
+  TxAx := -1; TxAy := -1; TxAAttr := -1;
+End;
+
+Procedure TxRefresh;
+Begin
+  TxRender;
+  TxFlush;
+End;
+
+{ --- clavier et souris --- }
+
+{ touche de la session (KbdCharIn sans attente) traduite en message WM_CHAR
+  de PM : TxMp1 = indicateurs KC_* + code de balayage Shl 24, TxMp2 =
+  caractere + touche virtuelle Shl 16 (comme dans la fenetre de PM) }
+Function TxKeyPoll : Boolean;
+Const
+  Row1 : String[10] = 'QWERTYUIOP';
+  Row2 : String[9] = 'ASDFGHJKL';
+  Row3 : String[7] = 'ZXCVBNM';
+Var Ki : Array[0..15] Of Byte; Ch, Sc, St, Fl, Vk, C : LongInt;
+Begin
+  TxKeyPoll := False;
+  FillChar(Ki, SizeOf(Ki), 0);
+  Dummy := KbdCharIn(LongInt(@Ki), 1, 0);
+  If (Ki[2] And $40) = 0 Then Exit;
+  Ch := Ki[0]; Sc := Ki[1]; St := Ki[4] Or (Ki[5] Shl 8);
+  { touches grises : E0h + code de balayage }
+  If (Ch = $E0) And (((Ki[2] And 2) <> 0) Or ((Sc >= $47) And (Sc <= $53)) Or ((Sc >= $73) And (Sc <= $77)) Or
+     ((Sc >= $84) And (Sc <= $93))) Then Ch := 0;
+  Fl := 0; Vk := 0;
+  If (St And 3) <> 0 Then Fl := Fl Or KC_SHIFT;
+  If (St And 4) <> 0 Then Fl := Fl Or KC_CTRL;
+  If (St And 8) <> 0 Then Fl := Fl Or KC_ALT;
+  If Ch = 0 Then
+  Begin
+    Case Sc Of
+      $3B..$44 : Vk := VK_F1 + Sc - $3B;
+      $54..$5D :
+        Begin
+          Vk := VK_F1 + Sc - $54; Fl := Fl Or KC_SHIFT;
+        End;
+      $5E..$67 :
+        Begin
+          Vk := VK_F1 + Sc - $5E; Fl := Fl Or KC_CTRL;
+        End;
+      $68..$71 :
+        Begin
+          Vk := VK_F1 + Sc - $68; Fl := Fl Or KC_ALT;
+        End;
+      $85 : Vk := VK_F11;
+      $86 : Vk := VK_F12;
+      $48 : Vk := VK_UP;
+      $50 : Vk := VK_DOWN;
+      $4B : Vk := VK_LEFT;
+      $4D : Vk := VK_RIGHT;
+      $47 : Vk := VK_HOME;
+      $4F : Vk := VK_END;
+      $49 : Vk := VK_PAGEUP;
+      $51 : Vk := VK_PAGEDOWN;
+      $52 : Vk := VK_INSERT;
+      $53 : Vk := VK_DELETE;
+      $8D : Begin Vk := VK_UP; Fl := Fl Or KC_CTRL; End;
+      $91 : Begin Vk := VK_DOWN; Fl := Fl Or KC_CTRL; End;
+      $73 : Begin Vk := VK_LEFT; Fl := Fl Or KC_CTRL; End;
+      $74 : Begin Vk := VK_RIGHT; Fl := Fl Or KC_CTRL; End;
+      $77 : Begin Vk := VK_HOME; Fl := Fl Or KC_CTRL; End;
+      $75 : Begin Vk := VK_END; Fl := Fl Or KC_CTRL; End;
+      $84 : Begin Vk := VK_PAGEUP; Fl := Fl Or KC_CTRL; End;
+      $76 : Begin Vk := VK_PAGEDOWN; Fl := Fl Or KC_CTRL; End;
+      $92 : Begin Vk := VK_INSERT; Fl := Fl Or KC_CTRL; End;
+      $93 : Begin Vk := VK_DELETE; Fl := Fl Or KC_CTRL; End;
+      $0F :
+        Begin
+          Vk := VK_BACKTAB; Fl := Fl Or KC_SHIFT;
+        End;
+      $10..$19, $1E..$26, $2C..$32 :
+        Begin
+          { Alt+lettre : la lettre de la disposition du clavier }
+          C := KrnKbdCtl(8, Sc);
+          If (C >= Ord('A')) And (C <= Ord('Z')) Then C := C + 32;
+          If (C < Ord('a')) Or (C > Ord('z')) Then
+          Begin
+            If Sc <= $19 Then C := Ord(Row1[Sc - $0F])
+            Else If Sc <= $26 Then C := Ord(Row2[Sc - $1D])
+            Else C := Ord(Row3[Sc - $2B]);
+            C := C + 32;
+          End;
+          Ch := C;
+          Fl := Fl Or KC_ALT Or KC_CHAR;
+        End;
+    Else
+      Exit;
+    End;
+  End
+  Else
+  Begin
+    Fl := Fl Or KC_CHAR;
+    Case Ch Of
+      13 : Vk := VK_NEWLINE;
+      10 :
+        Begin
+          { Ctrl+Entree }
+          Vk := VK_NEWLINE; Ch := 13; Fl := Fl Or KC_CTRL;
+        End;
+      27 : If Sc = $1A Then Fl := Fl Or KC_CTRL Else Vk := VK_ESC;
+      8 : If (Sc = $0E) Or (Sc = 0) Then Vk := VK_BACKSPACE;
+      127 : Vk := VK_BACKSPACE;
+      9 : If (Fl And KC_SHIFT) <> 0 Then Vk := VK_BACKTAB Else Vk := VK_TAB;
+      32 : Vk := VK_SPACE;
+    End;
+    If (Ch >= 1) And (Ch <= 31) And (Vk = 0) Then Fl := Fl Or KC_CTRL;
+  End;
+  If Vk <> 0 Then Fl := Fl Or KC_VIRTUALKEY;
+  TxMp1 := Fl Or (1 Shl 16) Or ((Sc And 255) Shl 24);
+  TxMp2 := (Ch And $FFFF) Or (Vk Shl 16);
+  TxEvKind := 1;
+  TxKeyPoll := True;
+End;
+
+{ touche virtuelle et caractere de la derniere touche }
+Function TxVk : LongInt;
+Begin
+  If (Lo16(TxMp1) And KC_VIRTUALKEY) <> 0 Then TxVk := Hi16(TxMp2) Else TxVk := 0;
+End;
+
+Function TxCh : LongInt;
+Begin
+  TxCh := Lo16(TxMp2) And 255;
+End;
+
+Procedure TxMouseOpen;
+Var Mask : LongInt;
+Begin
+  If TxMouTried Then Exit;
+  TxMouTried := True;
+  TxMouH := 0;
+  If MouOpen(0, LongInt(@TxMouH)) = 0 Then
+  Begin
+    TxMouOk := True;
+    Mask := $031E;  { boutons 1 et 2, glisser, molette }
+    Dummy := MouSetEventMask(LongInt(@Mask), TxMouH);
+    Dummy := MouDrawPtr(TxMouH);
+  End;
+End;
+
+{ evenement de la souris (plein ecran) : TxMBtn 1 clic, 2 bouton droit,
+  3 double clic, 4 molette vers le haut, 5 vers le bas }
+Function TxMousePoll : Boolean;
+Var Ev : Array[0..11] Of Byte; Q : Array[0..3] Of Word; W, Fs, Tm, R, C : LongInt; Down, Right : Boolean;
+Begin
+  TxMousePoll := False;
+  Q[0] := 0; Q[1] := 0;
+  If MouGetNumQueEl(LongInt(@Q), TxMouH) <> 0 Then Exit;
+  While Q[0] > 0 Do
+  Begin
+    FillChar(Ev, SizeOf(Ev), 0);
+    W := 0;
+    If MouReadEventQue(LongInt(@Ev), LongInt(@W), TxMouH) <> 0 Then Exit;
+    Dec(Q[0]);
+    Fs := Ev[0] + Ev[1] * 256;
+    Tm := Ev[2] + Ev[3] * 256 + Ev[4] * 65536 + Ev[5] * 16777216;
+    R := Ev[6] + Ev[7] * 256;
+    C := Ev[8] + Ev[9] * 256;
+    TxMRow := R; TxMCol := C; TxEvKind := 2;
+    If (Fs And $0100) <> 0 Then
+    Begin
+      TxMBtn := 4; TxMousePoll := True;
+      Exit;
+    End;
+    If (Fs And $0200) <> 0 Then
+    Begin
+      TxMBtn := 5; TxMousePoll := True;
+      Exit;
+    End;
+    Down := (Fs And $06) <> 0;
+    Right := (Fs And $18) <> 0;
+    If Down And Not TxMouBtn Then
+    Begin
+      TxMouBtn := True;
+      TxMBtn := 1;
+      If (Tm - TxLastClk < 500) And (Tm - TxLastClk >= 0) And (TxLastR = R) And (TxLastC = C) Then
+      Begin
+        TxMBtn := 3; TxLastClk := -10000;
+      End
+      Else TxLastClk := Tm;
+      TxLastR := R; TxLastC := C;
+      TxMousePoll := True;
+      Exit;
+    End;
+    If Not Down Then TxMouBtn := False;
+    If Right And Not TxMouRBtn Then
+    Begin
+      TxMouRBtn := True;
+      TxMBtn := 2; TxMousePoll := True;
+      Exit;
+    End;
+    If Not Right Then TxMouRBtn := False;
+  End;
+End;
+
+{ attendre une touche ou un clic ; Ms : delai maximum (-1 : sans fin) }
+Function TxNextEvent(Ms : LongInt) : Boolean;
+Var T0 : LongInt;
+Begin
+  TxNextEvent := False;
+  TxEvKind := 0;
+  T0 := KTicks;
+  Repeat
+    If TxKeyPoll Then
+    Begin
+      TxNextEvent := True;
+      Exit;
+    End;
+    TxFg := KSes(9, 0, 0) = 1;
+    If TxFg And Not TxAnsi Then
+    Begin
+      TxMouseOpen;
+      If TxMouOk Then
+        If TxMousePoll Then
+        Begin
+          TxNextEvent := True;
+          Exit;
+        End;
+    End
+    Else
+    Begin
+      TxMouBtn := False; TxMouRBtn := False;
+    End;
+    If (Ms >= 0) And (KTicks - T0 >= Ms) Then Exit;
+    Dummy := DosSleep(10);
+  Until False;
+End;
+
+{ --- boite de message : Btns = boutons separes par | ; rend l'indice du
+  bouton choisi, -1 : Echap --- }
+Function TxAsk(Title, Text, Btns : String; Err : Boolean) : LongInt;
+Var L : Array[0..23] Of String[80];
+    Bt : Array[0..5] Of String[24];
+    BtX : Array[0..5] Of LongInt;
+    NL, NB, K, P, W, MW, X1, Y1_, X2, Y2, Sel, X, A, AB, Vk, Ch, R : LongInt;
+    Ln : String; Done : Boolean;
+Begin
+  MW := TxW - 14;
+  NL := 0; Ln := '';
+  For K := 1 To Length(Text) + 1 Do
+  Begin
+    If (K > Length(Text)) Or (Text[K] = #13) Or (Text[K] = #10) Then
+    Begin
+      If (K <= Length(Text)) And (Text[K] = #10) And (K > 1) Then
+        If Text[K - 1] = #13 Then Continue;
+      While (Length(Ln) > MW) And (NL < 20) Do
+      Begin
+        P := MW;
+        While (P > 10) And (Ln[P] <> ' ') Do Dec(P);
+        If Ln[P] <> ' ' Then P := MW;
+        L[NL] := Copy(Ln, 1, P); Inc(NL);
+        Delete(Ln, 1, P);
+        While (Ln <> '') And (Ln[1] = ' ') Do Delete(Ln, 1, 1);
+      End;
+      If NL < 20 Then
+      Begin
+        L[NL] := Ln; Inc(NL);
+      End;
+      Ln := '';
+    End
+    Else Ln := Ln + Text[K];
+  End;
+  NB := 0; Ln := '';
+  For K := 1 To Length(Btns) + 1 Do
+    If (K > Length(Btns)) Or (Btns[K] = '|') Then
+    Begin
+      If NB < 6 Then
+      Begin
+        Bt[NB] := Ln; Inc(NB);
+      End;
+      Ln := '';
+    End
+    Else Ln := Ln + Btns[K];
+  W := Length(Title) + 4;
+  For K := 0 To NL - 1 Do If Length(L[K]) > W Then W := Length(L[K]);
+  P := 0;
+  For K := 0 To NB - 1 Do P := P + Length(Bt[K]) + 6;
+  If P > W Then W := P;
+  W := W + 8;
+  If W > TxW - 2 Then W := TxW - 2;
+  X1 := (TxW - W) Div 2; X2 := X1 + W - 1;
+  Y1_ := MaxI(0, (TxH - NL - 7) Div 2); Y2 := Y1_ + NL + 6;
+  If Err Then
+  Begin
+    A := $4F; AB := $70;
+  End
+  Else
+  Begin
+    A := $70; AB := $1F;
+  End;
+  X := (X1 + X2 + 1) Div 2 - (P - 2) Div 2;
+  For K := 0 To NB - 1 Do
+  Begin
+    BtX[K] := X;
+    X := X + Length(Bt[K]) + 6;
+  End;
+  Sel := 0; R := -1; Done := False;
+  While Not Done Do
+  Begin
+    TxRender;
+    TxBox(X1, Y1_, X2, Y2, A, Title);
+    For K := 0 To NL - 1 Do TxStr((X1 + X2 + 1) Div 2 - Length(L[K]) Div 2, Y1_ + 3 + K, L[K], A);
+    For K := 0 To NB - 1 Do
+      If K = Sel Then TxStr(BtX[K], Y2 - 2, '[ ' + Bt[K] + ' ]', AB)
+      Else TxStr(BtX[K], Y2 - 2, '[ ' + Bt[K] + ' ]', A);
+    TxCurOn := False;
+    TxFlush;
+    If Not TxNextEvent(-1) Then Continue;
+    If TxEvKind = 1 Then
+    Begin
+      Vk := TxVk; Ch := TxCh;
+      Case Vk Of
+        VK_ESC :
+          Begin
+            R := -1; Done := True;
+          End;
+        VK_ENTER, VK_NEWLINE, VK_SPACE :
+          Begin
+            R := Sel; Done := True;
+          End;
+        VK_LEFT, VK_UP, VK_BACKTAB : Sel := (Sel + NB - 1) Mod NB;
+        VK_RIGHT, VK_DOWN, VK_TAB : Sel := (Sel + 1) Mod NB;
+      Else
+        For K := 0 To NB - 1 Do
+          If (Ch > 32) And (UpCase(Chr(Ch)) = UpCase(Bt[K][1])) And Not Done Then
+          Begin
+            R := K; Done := True;
+          End;
+      End;
+    End
+    Else If (TxEvKind = 2) And ((TxMBtn = 1) Or (TxMBtn = 3)) Then
+    Begin
+      If TxMRow = Y2 - 2 Then
+        For K := 0 To NB - 1 Do
+          If (TxMCol >= BtX[K]) And (TxMCol < BtX[K] + Length(Bt[K]) + 4) Then
+          Begin
+            R := K; Done := True;
+          End;
+    End;
+  End;
+  TxAsk := R;
+End;
+
 Procedure PutZ(S : String);
 Var K : LongInt;
 Begin
@@ -1597,12 +2331,14 @@ End;
 Procedure InvalBand(X1, Y1_, X2, Y2 : LongInt);
 Var Rc : Array[0..3] Of LongInt;
 Begin
+  If TxMode Then Exit;
   Rc[0] := X1; Rc[1] := CH - Y2; Rc[2] := X2; Rc[3] := CH - Y1_;
   Dummy := WinInvalidateRect(Client, LongInt(@Rc), 0);
 End;
 
 Procedure Redraw;
 Begin
+  If TxMode Then Exit;
   Dummy := WinInvalidateRect(Client, 0, 0);
 End;
 
@@ -1737,6 +2473,11 @@ End;
 Function ListRows(S : LongInt) : LongInt;
 Var X1, Y1_, X2, Y2, N : LongInt;
 Begin
+  If TxMode Then
+  Begin
+    ListRows := MaxI(1, TxListBot - 1);
+    Exit;
+  End;
   ListRect(S, X1, Y1_, X2, Y2);
   N := (Y2 - Y1_ + 1) Div ChH;
   If N < 1 Then N := 1;
@@ -1751,6 +2492,11 @@ End;
 Function PanChars(S : LongInt) : LongInt;
 Var X1, Y1_, X2, Y2 : LongInt;
 Begin
+  If TxMode Then
+  Begin
+    PanChars := TxW Div 2 - 2 + 1;
+    Exit;
+  End;
   ListRect(S, X1, Y1_, X2, Y2);
   PanChars := (X2 - X1 - 4) Div ChW;
 End;
@@ -2360,12 +3106,12 @@ End;
 
 Function ViewCols : LongInt;
 Begin
-  ViewCols := (CW - 16) Div ChW;
+  If TxMode Then ViewCols := TxW Else ViewCols := (CW - 16) Div ChW;
 End;
 
 Function ViewRows : LongInt;
 Begin
-  ViewRows := (KbY - 24 - 4) Div ChH;
+  If TxMode Then ViewRows := TxH - 1 - Ord(OptKeyBar) Else ViewRows := (KbY - 24 - 4) Div ChH;
 End;
 
 { fin de la ligne affichee qui commence en P (coupure a W colonnes si VWrap) }
@@ -2521,12 +3267,12 @@ End;
 
 Function EdRows : LongInt;
 Begin
-  EdRows := (KbY - 24 - 4) Div ChH;
+  If TxMode Then EdRows := TxH - 1 - Ord(OptKeyBar) Else EdRows := (KbY - 24 - 4) Div ChH;
 End;
 
 Function EdCols : LongInt;
 Begin
-  EdCols := (CW - 16) Div ChW;
+  If TxMode Then EdCols := TxW - 1 Else EdCols := (CW - 16) Div ChW;
 End;
 
 Procedure PaintEditor;
@@ -2573,6 +3319,11 @@ End;
 Function ListRowsN : LongInt;
 Var X1, Y1_, X2, Y2 : LongInt;
 Begin
+  If TxMode Then
+  Begin
+    TxListGeo(X1, Y1_, X2, Y2, ListRowsN);
+    Exit;
+  End;
   ListBox(X1, Y1_, X2, Y2);
   ListRowsN := (Y2 - Y1_ + 1 - 62) Div ChH;
 End;
@@ -2751,31 +3502,61 @@ End;
 
 Procedure Msg(S : String);
 Begin
+  If TxMode Then
+  Begin
+    Dummy := TxAsk(AppTitle, S, 'OK', False);
+    Exit;
+  End;
   Dummy := WinMessageBox(HWND_DESKTOP, Frame, Z(S), Z2(AppTitle), 0,
                          MB_OK Or MB_INFORMATION Or MB_MOVEABLE);
 End;
 
 Procedure MsgErr(S : String);
 Begin
+  If TxMode Then
+  Begin
+    Dummy := TxAsk(AppTitle, S, 'OK', True);
+    Exit;
+  End;
   Dummy := WinMessageBox(HWND_DESKTOP, Frame, Z(S), Z2(AppTitle), 0,
                          MB_OK Or MB_ERROR Or MB_MOVEABLE);
 End;
 
 Function Ask3(S : String) : LongInt;
+Var R : LongInt;
 Begin
+  If TxMode Then
+  Begin
+    R := TxAsk(AppTitle, S, 'Oui|Non|Annuler', False);
+    If R = 0 Then Ask3 := MBID_YES Else If R = 1 Then Ask3 := MBID_NO Else Ask3 := MBID_CANCEL;
+    Exit;
+  End;
   Ask3 := WinMessageBox(HWND_DESKTOP, Frame, Z(S), Z2(AppTitle), 0,
                         MB_YESNOCANCEL Or MB_QUERY Or MB_MOVEABLE);
 End;
 
 Function AskYes(S : String) : Boolean;
 Begin
+  If TxMode Then
+  Begin
+    AskYes := TxAsk(AppTitle, S, 'Oui|Non', False) = 0;
+    Exit;
+  End;
   AskYes := WinMessageBox(HWND_DESKTOP, Frame, Z(S), Z2(AppTitle), 0,
                           MB_YESNO Or MB_QUERY Or MB_MOVEABLE) = MBID_YES;
 End;
 
 Procedure ShowBuf(Title : String; Var B : TBuf);
+Var K : LongInt; T : String;
 Begin
   If B.Len > 3500 Then B.Len := 3500;
+  If TxMode Then
+  Begin
+    T := '';
+    For K := 0 To MinI(B.Len, 250) - 1 Do T := T + Chr(B.P^[K]);
+    Dummy := TxAsk(Title, T, 'OK', False);
+    Exit;
+  End;
   BufAddC(B, 0);
   Dummy := WinMessageBox(HWND_DESKTOP, Frame, LongInt(B.P), Z2(Title), 0, MB_OK Or MB_INFORMATION Or MB_MOVEABLE);
   Dec(B.Len);
@@ -2919,11 +3700,262 @@ Begin
 End;
 
 { boite de dialogue modale ; rend True si OK }
+{ --- boite de dialogue en mode texte (memes champs que DlgRun) : Tab,
+  Maj+Tab, fleches haut et bas : champ suivant ou precedent ; Espace :
+  case a cocher, liste (aussi fleches gauche et droite) ; Entree : bouton
+  choisi (OK si le curseur est dans un champ) ; Echap : annuler --- }
+
+{ choix N (a partir de 0) d'une liste "a|b|c" ; nombre de choix }
+Function TxChoice(Ch : String; N : LongInt; Var Cnt : LongInt) : String;
+Var K, I : LongInt; R, Cur : String;
+Begin
+  R := ''; Cur := ''; I := 0;
+  For K := 1 To Length(Ch) + 1 Do
+    If (K > Length(Ch)) Or (Ch[K] = '|') Then
+    Begin
+      If I = N Then R := Cur;
+      Inc(I);
+      Cur := '';
+    End
+    Else Cur := Cur + Ch[K];
+  Cnt := I;
+  TxChoice := R;
+End;
+
+Function TxDlgRun(Title, OkS : String) : Boolean;
+Var Row, Cp, FX, FW : Array[0..MaxDf - 1] Of LongInt;
+    Bt : Array[0..7] Of String[24];
+    BtX : Array[0..7] Of LongInt;
+    NB, NR, K, X1, Y1_, X2, Y2, W, Fo, NFo, Vk, Ch, Fl, B, Cnt, P, X, A, AF, AB : LongInt;
+    S, Ln : String; Done, Ok : Boolean;
+
+  Function Focusable(F : LongInt) : Boolean;
+  Begin
+    If F >= DgN Then Focusable := True Else Focusable := DfKind[F] <> dfLabel;
+  End;
+
+  Procedure Step(D : LongInt);
+  Var N : LongInt;
+  Begin
+    N := 0;
+    Repeat
+      Fo := (Fo + D + NFo) Mod NFo;
+      Inc(N);
+    Until Focusable(Fo) Or (N > NFo);
+  End;
+
+  Procedure Choose(Bn : LongInt);
+  Begin
+    DgBtn := Bn;
+    If DgBtns <> '' Then Ok := True Else Ok := Bn = 0;
+    Done := True;
+  End;
+
+Begin
+  { boutons }
+  If DgBtns = '' Then S := OkS + '|Annuler' Else S := DgBtns;
+  NB := 0; Ln := '';
+  For K := 1 To Length(S) + 1 Do
+    If (K > Length(S)) Or (S[K] = '|') Then
+    Begin
+      If NB < 8 Then
+      Begin
+        Bt[NB] := Ln; Inc(NB);
+      End;
+      Ln := '';
+    End
+    Else Ln := Ln + S[K];
+  W := MinI(TxW - 4, 74);
+  { lignes des champs : un libelle long met le champ sur la ligne suivante }
+  NR := 0;
+  For K := 0 To DgN - 1 Do
+  Begin
+    Row[K] := NR; Cp[K] := Length(DfVal[K]);
+    FX[K] := 4 + 32; FW[K] := W - 8 - 32;
+    If ((DfKind[K] = dfEdit) Or (DfKind[K] = dfCombo)) And (Length(DfLab[K]) > 30) Then
+    Begin
+      Inc(NR);
+      FX[K] := 4; FW[K] := W - 8;
+    End;
+    Inc(NR);
+  End;
+  If NR + 6 > TxH Then NR := TxH - 6;
+  X1 := (TxW - W) Div 2; X2 := X1 + W - 1;
+  Y1_ := MaxI(0, (TxH - NR - 6) Div 2); Y2 := Y1_ + NR + 5;
+  P := 0;
+  For K := 0 To NB - 1 Do P := P + Length(Bt[K]) + 6;
+  X := (X1 + X2 + 1) Div 2 - (P - 2) Div 2;
+  For K := 0 To NB - 1 Do
+  Begin
+    BtX[K] := X;
+    X := X + Length(Bt[K]) + 6;
+  End;
+  NFo := DgN + NB;
+  Fo := 0;
+  While (Fo < DgN) And Not Focusable(Fo) Do Inc(Fo);
+  A := $70; AF := $30; AB := $1F;
+  Done := False; Ok := False; DgBtn := -1;
+  While Not Done Do
+  Begin
+    TxRender;
+    TxBox(X1, Y1_, X2, Y2, A, Title);
+    TxCurOn := False;
+    For K := 0 To DgN - 1 Do
+    Begin
+      P := Y1_ + 2 + Row[K];
+      If P > Y2 - 3 Then Continue;
+      Case DfKind[K] Of
+        dfLabel : TxStrW(X1 + 4, P, W - 8, DfLab[K], A);
+        dfCheck :
+          Begin
+            If DfVal[K] = '1' Then S := '[X] ' Else S := '[ ] ';
+            If Fo = K Then TxStrW(X1 + 4, P, W - 8, S + DfLab[K], AF)
+            Else TxStrW(X1 + 4, P, W - 8, S + DfLab[K], A);
+            If Fo = K Then
+            Begin
+              TxCurOn := True; TxCurT := 1; TxCurX := X1 + 5; TxCurY := P;
+            End;
+          End;
+        dfEdit :
+          Begin
+            If FX[K] = 4 Then TxStrW(X1 + 4, P - 1, W - 8, DfLab[K], A) Else TxStrW(X1 + 4, P, 31, DfLab[K], A);
+            S := DfVal[K];
+            B := 0;
+            If Cp[K] > Length(S) Then Cp[K] := Length(S);
+            If Cp[K] >= FW[K] - 1 Then B := Cp[K] - FW[K] + 2;
+            If Fo = K Then TxStrW(X1 + FX[K], P, FW[K], Copy(S, B + 1, FW[K]), $3F)
+            Else TxStrW(X1 + FX[K], P, FW[K], Copy(S, B + 1, FW[K]), AF);
+            If Fo = K Then
+            Begin
+              TxCurOn := True; TxCurT := 1; TxCurX := X1 + FX[K] + Cp[K] - B; TxCurY := P;
+            End;
+          End;
+        dfCombo :
+          Begin
+            If FX[K] = 4 Then TxStrW(X1 + 4, P - 1, W - 8, DfLab[K], A) Else TxStrW(X1 + 4, P, 31, DfLab[K], A);
+            S := TxChoice(DfCh[K], DlgInt(K), Cnt);
+            If Fo = K Then TxStrW(X1 + FX[K], P, FW[K], '< ' + S + ' >', $3F)
+            Else TxStrW(X1 + FX[K], P, FW[K], '< ' + S + ' >', AF);
+          End;
+      End;
+    End;
+    For K := 0 To NB - 1 Do
+      If Fo = DgN + K Then TxStr(BtX[K], Y2 - 2, '[ ' + Bt[K] + ' ]', AB)
+      Else TxStr(BtX[K], Y2 - 2, '[ ' + Bt[K] + ' ]', A);
+    TxFlush;
+    If Not TxNextEvent(-1) Then Continue;
+    If TxEvKind = 2 Then
+    Begin
+      If (TxMBtn <> 1) And (TxMBtn <> 3) Then Continue;
+      If TxMRow = Y2 - 2 Then
+      Begin
+        For K := 0 To NB - 1 Do
+          If (TxMCol >= BtX[K]) And (TxMCol < BtX[K] + Length(Bt[K]) + 4) Then Choose(K);
+        Continue;
+      End;
+      For K := 0 To DgN - 1 Do
+        If (TxMRow = Y1_ + 2 + Row[K]) And Focusable(K) Then
+        Begin
+          Fo := K;
+          If DfKind[K] = dfCheck Then
+            If DfVal[K] = '1' Then DfVal[K] := '0' Else DfVal[K] := '1';
+          If DfKind[K] = dfCombo Then
+          Begin
+            S := TxChoice(DfCh[K], 0, Cnt);
+            DfVal[K] := IStr((DlgInt(K) + 1) Mod MaxI(1, Cnt));
+          End;
+        End;
+      Continue;
+    End;
+    Fl := Lo16(TxMp1); Vk := TxVk; Ch := TxCh;
+    If Vk = VK_ESC Then
+    Begin
+      Done := True;
+      Continue;
+    End;
+    If (Vk = VK_ENTER) Or (Vk = VK_NEWLINE) Then
+    Begin
+      If Fo >= DgN Then Choose(Fo - DgN) Else Choose(0);
+      Continue;
+    End;
+    If (Vk = VK_TAB) Or ((Vk = VK_DOWN) And ((Fo < DgN) Or (Fo = NFo - 1))) Then
+    Begin
+      Step(1);
+      Continue;
+    End;
+    If (Vk = VK_BACKTAB) Or ((Vk = VK_UP) And (Fo <= DgN)) Then
+    Begin
+      Step(-1);
+      Continue;
+    End;
+    If Fo >= DgN Then
+    Begin
+      { boutons }
+      Case Vk Of
+        VK_LEFT, VK_UP : If Fo > DgN Then Dec(Fo);
+        VK_RIGHT, VK_DOWN : If Fo < NFo - 1 Then Inc(Fo);
+        VK_SPACE : Choose(Fo - DgN);
+      End;
+      Continue;
+    End;
+    Case DfKind[Fo] Of
+      dfCheck :
+        If (Vk = VK_SPACE) Or (Ch = 32) Then
+          If DfVal[Fo] = '1' Then DfVal[Fo] := '0' Else DfVal[Fo] := '1';
+      dfCombo :
+        Begin
+          S := TxChoice(DfCh[Fo], 0, Cnt);
+          If Cnt < 1 Then Cnt := 1;
+          If (Vk = VK_SPACE) Or (Vk = VK_RIGHT) Then DfVal[Fo] := IStr((DlgInt(Fo) + 1) Mod Cnt)
+          Else If Vk = VK_LEFT Then DfVal[Fo] := IStr((DlgInt(Fo) + Cnt - 1) Mod Cnt)
+          Else If Vk = VK_HOME Then DfVal[Fo] := '0'
+          Else If Vk = VK_END Then DfVal[Fo] := IStr(Cnt - 1);
+        End;
+      dfEdit :
+        Begin
+          S := DfVal[Fo];
+          If Cp[Fo] > Length(S) Then Cp[Fo] := Length(S);
+          Case Vk Of
+            VK_LEFT : If Cp[Fo] > 0 Then Dec(Cp[Fo]);
+            VK_RIGHT : If Cp[Fo] < Length(S) Then Inc(Cp[Fo]);
+            VK_HOME : Cp[Fo] := 0;
+            VK_END : Cp[Fo] := Length(S);
+            VK_BACKSPACE :
+              If Cp[Fo] > 0 Then
+              Begin
+                Delete(S, Cp[Fo], 1); Dec(Cp[Fo]);
+              End;
+            VK_DELETE : If Cp[Fo] < Length(S) Then Delete(S, Cp[Fo] + 1, 1);
+          Else
+            If ((Fl And KC_CHAR) <> 0) And ((Fl And (KC_CTRL Or KC_ALT)) = 0) And (Ch >= 32) And (Length(S) < 250) Then
+            Begin
+              Insert(Chr(Ch), S, Cp[Fo] + 1);
+              Inc(Cp[Fo]);
+            End
+            Else If ((Fl And KC_CTRL) <> 0) And (Ch = 25) Then
+            Begin
+              { Ctrl+Y : vider le champ }
+              S := ''; Cp[Fo] := 0;
+            End;
+          End;
+          DfVal[Fo] := S;
+        End;
+    End;
+  End;
+  DgOk := Ok;
+  TxDlgRun := Ok;
+End;
+
 Function DlgRun(Title, OkS : String) : Boolean;
 Var Fl, K, Fw, Fh, Sw, Sh, Y, St, A, Hc : LongInt; Rc : Array[0..3] Of LongInt; Q : Array[0..7] Of LongInt;
     S, Itm : String; Ff : Boolean;
 Begin
   DlgRun := False;
+  If TxMode Then
+  Begin
+    DlgRun := TxDlgRun(Title, OkS);
+    Exit;
+  End;
   DgW := 620;
   DgH := DfY(DgN) + 52;
   Dummy := WinRegisterClass(Hab, Z('NCDLG'), LongInt(@DlgProc), 0, 0);
@@ -3052,6 +4084,47 @@ Begin
   MB(V And 255); MB((V Shr 8) And 255);
 End;
 
+{ --- mode texte : les menus de BuildMenu sont aussi notes dans des
+  tableaux (barre de menus F9 dessinee en texte, TxMenuRun) --- }
+
+Const
+  TmMaxM = 8; TmMaxI = 32;
+  tfSep = 1; tfLabel = 2; tfCheck = 4;
+
+Var
+  TmN, TmCur : LongInt;
+  TmTitle : Array[0..TmMaxM - 1] Of String[40];
+  TmCnt, TmX : Array[0..TmMaxM - 1] Of LongInt;
+  TmId, TmFl : Array[0..TmMaxM - 1, 0..TmMaxI - 1] Of LongInt;
+  TmText : Array[0..TmMaxM - 1, 0..TmMaxI - 1] Of String[72];
+
+Procedure TxMnAdd(Dep, Style, Attr, Id : LongInt; S : String);
+Var M, K : LongInt;
+Begin
+  If Dep <= 1 Then
+  Begin
+    { titre de la barre }
+    If TmN >= TmMaxM Then Exit;
+    TmTitle[TmN] := S; TmCnt[TmN] := 0;
+    Inc(TmN);
+    Exit;
+  End;
+  M := TmN - 1;
+  If (M < 0) Or (TmCnt[M] >= TmMaxI) Then Exit;
+  K := TmCnt[M];
+  TmId[M, K] := Id; TmFl[M, K] := 0;
+  If (Style And MIS_SEPARATOR) <> 0 Then TmFl[M, K] := tfSep;
+  If (Style And MIS_SUBMENU) <> 0 Then
+  Begin
+    { sous-menu (Couleurs) : un libelle, ses articles en retrait }
+    TmFl[M, K] := tfLabel; TmId[M, K] := 0;
+  End;
+  If (Attr And MIA_CHECKED) <> 0 Then TmFl[M, K] := TmFl[M, K] Or tfCheck;
+  If Dep >= 3 Then S := '  ' + S;
+  TmText[M, K] := S;
+  Inc(TmCnt[M]);
+End;
+
 Function MenuOpen : LongInt;
 Begin
   If MenuLen = 0 Then MDep := 0;
@@ -3078,6 +4151,7 @@ Procedure MnItem(Style, Attr, Id : LongInt; S : String);
 Var K : LongInt;
 Begin
   If MDep > 0 Then Inc(MStkN[MDep - 1]);
+  If TxMode Then TxMnAdd(MDep, Style, Attr, Id, S);
   MW(Style); MW(Attr); MW(Id);
   If (Style And MIS_SEPARATOR) = 0 Then
   Begin
@@ -3136,6 +4210,7 @@ End;
 
 Procedure SetWait(On_ : Boolean);
 Begin
+  If TxMode Then Exit;
   If On_ Then Dummy := WinSetPointer(HWND_DESKTOP, WinQuerySysPointer(HWND_DESKTOP, SPTR_WAIT, 0))
   Else Dummy := WinSetPointer(HWND_DESKTOP, WinQuerySysPointer(HWND_DESKTOP, SPTR_ARROW, 0));
 End;
@@ -3382,6 +4457,13 @@ Function RunWindow(Cmd, Title : String) : Boolean;
 Var Res : Array[0..1] Of LongInt; Rc, S, Hc : LongInt; Ci : String;
 Begin
   RunWindow := False;
+  If TxMode Then
+  Begin
+    { mode texte : dans la session de North Commander }
+    TxExec(Cmd);
+    RunWindow := True;
+    Exit;
+  End;
   GoDir(PPath[Side]);
   Ci := Comspec;
   { & PAUSE (commandes enchainees de CMD) : un second /C PAUSE devenait
@@ -3473,6 +4555,7 @@ End;
 
 Procedure SetTitle;
 Begin
+  If TxMode Then Exit;
   Dummy := WinSetWindowText(Frame, Z(AppTitle + ' - ' + PPath[Side]));
 End;
 
@@ -3482,6 +4565,12 @@ Function RunCaptured(Cmd : String) : Boolean;
 Var Res : Array[0..1] Of LongInt; Rc : LongInt; Ci : String; PL : PLong;
 Begin
   RunCaptured := False;
+  If TxMode Then
+  Begin
+    TxExec(Cmd);
+    RunCaptured := True;
+    Exit;
+  End;
   If ExecOn Then
   Begin
     MsgErr('Une commande est d'#130'j'#133' en cours (Echap : l''arr'#136'ter).');
@@ -3627,6 +4716,14 @@ Begin
     Exit;
   End;
   AddOut(PPath[Side] + '>' + Cmd);
+  If TxMode Then
+  Begin
+    { mode texte : toujours dans la session de North Commander, comme
+      sous le DOS (CMD.EXE /C) }
+    TxExec(Cmd);
+    InvalCmd;
+    Exit;
+  End;
   If InWin Or OptExecWin Or Not IsInternal(Prog) Then
   Begin
     If Exe <> '' Then
@@ -3786,6 +4883,11 @@ Procedure Progress(S : String);
 Begin
   StatusMsg := S;
   InvalCmd;
+  If TxMode Then
+  Begin
+    TxRefresh;
+    Exit;
+  End;
   Dummy := WinUpdateWindow(Client);
 End;
 
@@ -3793,6 +4895,13 @@ End;
 Function UserStop : Boolean;
 Var Q : Array[0..7] Of LongInt;
 Begin
+  If TxMode Then
+  Begin
+    While TxKeyPoll Do
+      If TxVk = VK_ESC Then Stop_ := True;
+    UserStop := Stop_;
+    Exit;
+  End;
   While WinPeekMsg(Hab, LongInt(@Q), 0, WM_CHAR, WM_CHAR, PM_REMOVE) <> 0 Do
     If ((Lo16(Q[2]) And KC_KEYUP) = 0) And ((Lo16(Q[2]) And KC_VIRTUALKEY) <> 0) And (Hi16(Q[3]) = VK_ESC) Then Stop_ := True;
   UserStop := Stop_;
@@ -4684,7 +5793,7 @@ End;
 { --- ligne de commande --- }
 
 Procedure ExecLine;
-Var C, U, Arg : String; D : String;
+Var C, U, Arg : String; D : String; S_ : LongInt;
 Begin
   C := Trim(CmdLine);
   If C = '' Then Exit;
@@ -4729,16 +5838,24 @@ Begin
   If U = 'CLS' Then
   Begin
     NOut := 0;
+    If TxMode Then
+    Begin
+      For S_ := 0 To TxMaxC - 1 Do UsrScr[S_] := $0720;
+      UsrCx := 0; UsrCy := 0;
+    End;
     InvalPanels;
     InvalCmd;
     Exit;
   End;
   If U = 'EXIT' Then
   Begin
-    Dummy := WinPostMsg(Client, WM_COMMAND, cmQuit, 0);
+    If TxMode Then TxPend := cmQuit
+    Else Dummy := WinPostMsg(Client, WM_COMMAND, cmQuit, 0);
     Exit;
   End;
+  TxShowOut := True;
   RunCommand(C, False);
+  TxShowOut := False;
 End;
 
 Procedure CmdInsert(S : String);
@@ -4795,7 +5912,7 @@ Begin
     Quick := Quick + C;
     UpdPanel(Side);
   End
-  Else Dummy := WinAlarm(HWND_DESKTOP, 0);
+  Else If Not TxMode Then Dummy := WinAlarm(HWND_DESKTOP, 0);
   StatusMsg := 'Recherche rapide : ' + Quick;
   InvalCmd;
 End;
@@ -5241,6 +6358,17 @@ Begin
   HL(VBuf, '  SOURIS : clic = curseur, double clic = Entr'#130'e, bouton 2 = s'#130'lectionner,');
   HL(VBuf, '  clic sur l''en-t'#136'te des colonnes = tri, clic sur la barre du bas = touche de fonction.');
   HL(VBuf, '');
+  If TxMode Then
+  Begin
+    HL(VBuf, '  MODE TEXTE (NC /TEXT, session OS/2 plein '#130'cran, SSH)');
+    HL(VBuf, '    F9 ou Alt+lettre (G, F, D, C, O, R) : barre de menus ; fl'#138'ches, Entr'#130'e, Echap.');
+    HL(VBuf, '    Les commandes s''ex'#130'cutent dans la session de North Commander (CMD.EXE /C) ;');
+    HL(VBuf, '    Ctrl+O montre leur sortie. Un programme du Presentation Manager s''ouvre sur le bureau.');
+    HL(VBuf, '    En SSH : sans souris ; Alt+lettre et Maj/Ctrl/Alt+Fn ne passent pas par');
+    HL(VBuf, '    tous les terminaux : F9 ouvre les menus, qui donnent toutes les commandes.');
+    HL(VBuf, '    NC /GUI (ou /GRAPHICS) ouvre la fen'#136'tre du Presentation Manager.');
+    HL(VBuf, '');
+  End;
   HL(VBuf, '  La configuration est enregistr'#130'e dans ' + IniName + '.');
   VName := 'Aide';
   VSize := VBuf.Len;
@@ -6019,7 +7147,7 @@ Begin
       Exit;
     End;
   End;
-  Dummy := WinAlarm(HWND_DESKTOP, 0);
+  If Not TxMode Then Dummy := WinAlarm(HWND_DESKTOP, 0);
 End;
 
 Procedure NcdMkDir;
@@ -6197,6 +7325,7 @@ Procedure BuildMenu;
 Var H0, H1, H2, K : LongInt;
 Begin
   MenuLen := 0;
+  TmN := 0;
   H0 := MenuOpen;
   MnItem(MIS_TEXT Or MIS_SUBMENU, 0, 80, '~Gauche');
   H1 := MenuOpen;
@@ -6278,6 +7407,7 @@ Begin
   It(cmAbout, '~A propos de North Commander...');
   MenuClose(H1);
   MenuClose(H0);
+  If TxMode Then Exit;
   MenuHw := WinCreateMenu(Frame, LongInt(@MenuT));
 End;
 
@@ -6438,13 +7568,15 @@ Begin
   If OptConfDel Then
     If Not AskYes('Voulez-vous quitter North Commander ?') Then Exit;
   If OptSaveOnExit Then SaveIni;
-  Dummy := WinPostMsg(Client, WM_QUIT, 0, 0);
+  If TxMode Then TxQuit := True
+  Else Dummy := WinPostMsg(Client, WM_QUIT, 0, 0);
 End;
 
 Procedure ToggleMax;
 Var Fl : LongInt; Rc : Array[0..3] Of LongInt; Sw, Sh : LongInt;
 Begin
   { Alt+F9 de NC (lignes EGA) : la fenetre occupe tout l'ecran ou revient }
+  If TxMode Then Exit;
   Sw := WinQuerySysValue(HWND_DESKTOP, 20); Sh := WinQuerySysValue(HWND_DESKTOP, 21);
   Dummy := WinQueryWindowRect(Frame, LongInt(@Rc));
   If (Rc[2] - Rc[0] >= Sw) And (Rc[3] - Rc[1] >= Sh - 2) Then Fl := SWP_RESTORE Else Fl := SWP_MAXIMIZE;
@@ -6639,7 +7771,7 @@ Begin
       6 : DoCmd(cmRenMov);
       7 : DoCmd(cmMkDir);
       8 : DoCmd(cmDelete);
-      9 : Dummy := WinPostMsg(Frame, WM_SYSCOMMAND, SC_APPMENU, 2);
+      9 : If TxMode Then TxMenuRun(-1, -1) Else Dummy := WinPostMsg(Frame, WM_SYSCOMMAND, SC_APPMENU, 2);
       10 : DoCmd(cmQuit);
     End;
   End;
@@ -6729,6 +7861,7 @@ Var R : LongInt; X1, Y1_, X2, Y2 : LongInt;
 Begin
   PanRect(Side, X1, Y1_, X2, Y2);
   R := (Y2 - 6 - Y1_ - 25) Div ChH;
+  If TxMode Then R := TxPanBot - 1;
   Case Vk Of
     VK_UP : If TreeCur > 0 Then Dec(TreeCur);
     VK_DOWN : If TreeCur < NTree - 1 Then Inc(TreeCur);
@@ -7328,9 +8461,1238 @@ Begin
   CurDirStr := R;
 End;
 
-Procedure Main;
-Var Fl0, Sw, Sh, Fw, Fh, K : LongInt; A, D : String;
+{ ==================================================================== }
+{ Mode texte : dessin de l'ecran, barre de menus, souris, execution     }
+{ ==================================================================== }
+
+Procedure TxPanX(S : LongInt; Var X1, X2 : LongInt);
 Begin
+  X1 := S * (TxW Div 2); X2 := X1 + TxW Div 2 - 1;
+End;
+
+Procedure TxPanelFrame(S : LongInt);
+Var X1, X2 : LongInt;
+Begin
+  TxPanX(S, X1, X2);
+  TxFill(X1, 0, X2, TxPanBot, ' ', TA(KPFg, KPBg));
+  TxFrame(X1, 0, X2, TxPanBot, TA(KLine, KPBg), True);
+End;
+
+{ titre du panneau dans le cadre du haut ; panneau actif en surbrillance }
+Procedure TxPanelTitle(S : LongInt; T : String);
+Var X1, X2, W : LongInt;
+Begin
+  TxPanX(S, X1, X2);
+  W := X2 - X1 - 3;
+  If Length(T) > W Then T := '...' + Copy(T, Length(T) - W + 4, 255);
+  T := ' ' + T + ' ';
+  If (S = Side) And (Mode <> mdOutput) Then TxStr((X1 + X2 + 1) Div 2 - Length(T) Div 2, 0, T, TA(KCurFg, KCurBg))
+  Else TxStr((X1 + X2 + 1) Div 2 - Length(T) Div 2, 0, T, TA(KLine, KPBg));
+End;
+
+{ separateur vertical d'une colonne (du cadre du haut a la derniere ligne).
+  Traits : seulement ceux de la page de code 850 (fenetre OS/2 de PMVIOP,
+  terminal SSH : le noyau traduit la page 850 en UTF-8) : #203, #202,
+  #204, #185 et pas les traits mixtes #209, #207, #199, #182 de la page 437 }
+Procedure TxColLine(X : LongInt);
+Var Y, AL : LongInt;
+Begin
+  AL := TA(KLine, KPBg);
+  TxPut(X, 0, #203, AL);
+  For Y := 1 To TxListBot Do TxPut(X, Y, #179, AL);
+  If OptMiniStatus Then TxPut(X, TxPanBot - 2, #193, AL) Else TxPut(X, TxPanBot, #202, AL);
+End;
+
+Function TxCenter(S : String; W : LongInt) : String;
+Var R : String;
+Begin
+  R := '';
+  While Length(R) < (W - Length(S)) Div 2 Do R := R + ' ';
+  TxCenter := R + S;
+End;
+
+Procedure TxPaintFiles(S : LongInt);
+Var X1, X2, IW, Rows, R, C, I, Cw, Nw, X, Y, AL, AH, AN, Fg, Bg, N, P1, P2, P3 : LongInt;
+    Cur : Boolean; T, U : String; E : TEntry;
+Begin
+  TxPanX(S, X1, X2);
+  TxPanelFrame(S);
+  IW := X2 - X1 - 1;
+  AL := TA(KLine, KPBg); AH := TA(cYellow, KPBg); AN := TA(KPFg, KPBg);
+  If OptStyle = 1 Then AH := TA(cNavy, KPBg);
+  Rows := ListRows(S);
+  If OptMiniStatus Then
+  Begin
+    Y := TxPanBot - 2;
+    TxPut(X1, Y, #204, AL);
+    For X := X1 + 1 To X2 - 1 Do TxPut(X, Y, #196, AL);
+    TxPut(X2, Y, #185, AL);
+  End;
+  P1 := 0; P2 := 0; P3 := 0;
+  If PMode[S] = pmBrief Then
+  Begin
+    Cw := (IW - 2) Div 3;
+    For C := 0 To 2 Do
+    Begin
+      X := X1 + 1 + C * (Cw + 1);
+      If C = 2 Then Cw := X2 - X;
+      TxStr(X, 1, TxCenter('Nom', Cw), AH);
+      If C > 0 Then TxColLine(X - 1);
+      For R := 0 To Rows - 1 Do
+      Begin
+        I := TopI[S] + C * Rows + R;
+        If I >= NEnt[S] Then Continue;
+        Cur := (I = CurI[S]) And (S = Side) And (Mode <> mdOutput);
+        Fg := EntColor(S, Ent[S]^[I]); Bg := KPBg;
+        If Cur Then
+        Begin
+          Bg := KCurBg;
+          If Not Ent[S]^[I].Sel Then Fg := KCurFg;
+        End;
+        TxStrW(X, 2 + R, Cw, NameCol(Ent[S]^[I].Name, Cw), TA(Fg, Bg));
+      End;
+    End;
+  End
+  Else
+  Begin
+    Nw := IW - 26;
+    If Nw < 6 Then Nw := 6;
+    X := X1 + 1;
+    P1 := X + Nw; P2 := P1 + 11; P3 := P2 + 9;
+    TxColLine(P1); TxColLine(P2); TxColLine(P3);
+    TxStr(X, 1, TxCenter('Nom', Nw), AH);
+    TxStr(P1 + 1, 1, TxCenter('Taille', 10), AH);
+    TxStr(P2 + 1, 1, TxCenter('Date', 8), AH);
+    TxStr(P3 + 1, 1, TxCenter('Heure', X2 - P3 - 1), AH);
+    For R := 0 To Rows - 1 Do
+    Begin
+      I := TopI[S] + R;
+      If I >= NEnt[S] Then Break;
+      E := Ent[S]^[I];
+      Cur := (I = CurI[S]) And (S = Side) And (Mode <> mdOutput);
+      Fg := EntColor(S, E); Bg := KPBg;
+      If Cur Then
+      Begin
+        Bg := KCurBg;
+        If Not E.Sel Then Fg := KCurFg;
+      End;
+      T := PadR(NameCol(E.Name, Nw), Nw) + #179 + PadL(SizeText(E), 10) + #179;
+      If E.Name <> '..' Then T := T + FmtDate(E.FDate) + #179 + FmtTime(E.FTime)
+      Else T := T + '        ' + #179;
+      TxStrW(X, 2 + R, IW, T, TA(Fg, Bg));
+      If Not Cur Then
+      Begin
+        TxPut(P1, 2 + R, #179, AL); TxPut(P2, 2 + R, #179, AL); TxPut(P3, 2 + R, #179, AL);
+      End;
+    End;
+  End;
+  { mini-statut : la selection, ou le fichier sous le curseur }
+  If OptMiniStatus Then
+  Begin
+    Y := TxPanBot - 1;
+    N := NSelected(S);
+    If N > 0 Then
+    Begin
+      T := Thou(SelBytes(S)) + ' octets dans ' + IStr(N) + ' fichier(s)';
+      If Length(T) > IW Then T := Copy(T, 1, IW);
+      TxStr(X1 + 1 + (IW - Length(T)) Div 2, Y, T, TA(KPSel, KPBg));
+    End
+    Else If (NEnt[S] > 0) And (CurI[S] < NEnt[S]) Then
+    Begin
+      E := Ent[S]^[CurI[S]];
+      If E.Name <> '..' Then U := PadL(SizeText(E), 10) + ' ' + FmtDate(E.FDate) + ' ' + FmtTime(E.FTime)
+      Else U := PadL(SizeText(E), 10);
+      TxStrW(X1 + 1, Y, IW, NameCol(E.Name, MaxI(6, IW - Length(U) - 1)), AN);
+      TxStr(X2 - Length(U), Y, U, AN);
+    End;
+  End;
+  T := PPath[S];
+  If PFiltK[S] = 1 Then T := T + ' [ex'#130'cutables]'
+  Else If PFiltK[S] = 2 Then T := T + ' [' + PFilter[S] + ']';
+  TxPanelTitle(S, T);
+End;
+
+Procedure TxPaintInfo(S : LongInt);
+Var X1, X2, IW, Y, O, NF, H, N, K, AN, AD, AS_ : LongInt; Tot, Fr, By : Double; Dr : Char;
+    Bf : Array[0..1023] Of Byte; L : String;
+
+  Procedure Ln_(T : String; A : LongInt);
+  Begin
+    If Y < TxPanBot Then TxStrW(X1 + 2, Y, IW - 2, T, A);
+    Inc(Y);
+  End;
+
+Begin
+  TxPanX(S, X1, X2);
+  TxPanelFrame(S);
+  IW := X2 - X1 - 1;
+  AN := TA(KPFg, KPBg); AD := TA(KPDir, KPBg); AS_ := TA(KPSel, KPBg);
+  O := 1 - S;
+  Y := 1;
+  Ln_(AppTitle + ' ' + NcVersion + ' (mode texte)', AD);
+  Ln_('OS2-Zero, d''apr'#138's NORTONCOMMANDER-0', AN);
+  Inc(Y);
+  Ln_('M'#130'moire totale     : ' + Thou(MemKb(17)) + ' Ko', AN);
+  Ln_('M'#130'moire disponible : ' + Thou(MemKb(19)) + ' Ko', AN);
+  Inc(Y);
+  Dr := UpCase(PPath[O][1]);
+  L := VolLabel(Dr);
+  If L = '' Then L := '(sans nom)';
+  Ln_('Disque ' + Dr + ': - volume ' + L, AD);
+  If DiskSpace(Dr, Tot, Fr) Then
+  Begin
+    Ln_('Taille : ' + Thou(Tot) + ' octets', AN);
+    If Tot > 0 Then Ln_('Libre  : ' + Thou(Fr) + ' (' + IStr(Round(Fr * 100 / Tot)) + ' %)', AN)
+    Else Ln_('Libre  : ' + Thou(Fr) + ' octets', AN);
+    If (Tot > 0) And (Y < TxPanBot) Then
+    Begin
+      { barre d'occupation }
+      K := Round((IW - 4) * (Tot - Fr) / Tot);
+      For N := 0 To IW - 5 Do
+        If N < K Then TxPut(X1 + 2 + N, Y, #219, TA(cRed, KPBg)) Else TxPut(X1 + 2 + N, Y, #176, AN);
+      Inc(Y);
+    End;
+  End;
+  Inc(Y);
+  Ln_('R'#130'pertoire ' + PPath[O], AD);
+  DirStats(O, NF, By);
+  Ln_(IStr(NF) + ' fichier(s), ' + Thou(By) + ' octets', AN);
+  N := NSelected(O);
+  If N > 0 Then Ln_('S'#130'lection : ' + IStr(N) + ' fichier(s), ' + Thou(SelBytes(O)) + ' octets', AS_);
+  { DIRINFO : description du repertoire, comme Norton Commander }
+  If FOpenRead(JoinP(PPath[O], 'DIRINFO'), H) Then
+  Begin
+    N := FRead(H, @Bf, SizeOf(Bf));
+    DosClose(H);
+    Inc(Y);
+    L := '';
+    For K := 0 To N - 1 Do
+    Begin
+      If (Bf[K] = 10) Or (K = N - 1) Then
+      Begin
+        If (Bf[K] <> 10) And (Bf[K] <> 13) Then L := L + Chr(Bf[K]);
+        Ln_(L, AN);
+        L := '';
+      End
+      Else If Bf[K] <> 13 Then L := L + Chr(Bf[K]);
+    End;
+  End;
+  TxPanelTitle(S, 'Information');
+End;
+
+Procedure TxPaintTree(S : LongInt);
+Var X1, X2, Rows, R, I, X, Dp, Fg, Bg, AL : LongInt; T : String;
+Begin
+  TxPanX(S, X1, X2);
+  TxPanelFrame(S);
+  AL := TA(KLine, KPBg);
+  Rows := TxPanBot - 1;
+  If TreeCur < TreeTop Then TreeTop := TreeCur;
+  If TreeCur >= TreeTop + Rows Then TreeTop := TreeCur - Rows + 1;
+  If TreeTop < 0 Then TreeTop := 0;
+  For R := 0 To Rows - 1 Do
+  Begin
+    I := TreeTop + R;
+    If I >= NTree Then Break;
+    Dp := TreeD[I];
+    If I = 0 Then T := TreeP^[0] Else T := LastPart(TreeP^[I]);
+    X := X1 + 2 + Dp * 2;
+    If Dp > 0 Then
+    Begin
+      If (I + 1 < NTree) And (TreeD[I + 1] >= Dp) Then TxPut(X - 2, 1 + R, #195, AL) Else TxPut(X - 2, 1 + R, #192, AL);
+      TxPut(X - 1, 1 + R, #196, AL);
+    End;
+    Fg := KPFg; Bg := KPBg;
+    If I = TreeCur Then
+    Begin
+      If S = Side Then
+      Begin
+        Fg := KCurFg; Bg := KCurBg;
+      End
+      Else Fg := KPSel;
+    End;
+    If X < X2 Then TxStr(X, 1 + R, Copy(T, 1, X2 - X), TA(Fg, Bg));
+  End;
+  TxPanelTitle(S, 'Arbre ' + TreeDrive + ':');
+End;
+
+Procedure TxPaintQuick(S : LongInt);
+Var X1, X2, IW, Rows, R, K, P, W, O, NF, ND, Bpl, AN, AD : LongInt; L : String; Bin : Boolean; By : Double;
+Begin
+  O := 1 - S;
+  TxPanX(S, X1, X2);
+  TxPanelFrame(S);
+  IW := X2 - X1 - 1;
+  AN := TA(KPFg, KPBg); AD := TA(KPDir, KPBg);
+  Rows := TxPanBot - 1;
+  W := IW - 2;
+  LoadQuick(O);
+  TxPanelTitle(S, 'Vue rapide');
+  If (NEnt[O] = 0) Or Not IsFilePanel(O) Then Exit;
+  If IsDirE(Ent[O]^[CurI[O]]) Then
+  Begin
+    TxStrW(X1 + 2, 2, W, 'R'#130'pertoire ' + CurName(O), AD);
+    If CurName(O) <> '..' Then
+    Begin
+      NF := 0; ND := 0; By := 0;
+      PoolTop := 0;
+      DirSize(JoinP(PPath[O], CurName(O)), NF, ND, By, 0);
+      TxStrW(X1 + 2, 4, W, IStr(NF) + ' fichier(s), ' + IStr(ND) + ' sous-r'#130'pertoire(s)', AN);
+      TxStrW(X1 + 2, 5, W, Thou(By) + ' octets', AN);
+    End;
+    Exit;
+  End;
+  Bin := False;
+  For K := 0 To MinI(QvBuf.Len, 512) - 1 Do If QvBuf.P^[K] = 0 Then Bin := True;
+  Bpl := (W - 5) Div 4;
+  If Bpl < 1 Then Bpl := 1;
+  P := 0;
+  For R := 0 To Rows - 1 Do
+  Begin
+    If P >= QvBuf.Len Then Break;
+    L := '';
+    If Bin Then
+    Begin
+      L := HexB(P Shr 8) + HexB(P);
+      For K := 0 To Bpl - 1 Do If P + K < QvBuf.Len Then L := L + ' ' + HexB(QvBuf.P^[P + K]) Else L := L + '   ';
+      L := L + ' ';
+      For K := 0 To Bpl - 1 Do
+        If P + K < QvBuf.Len Then
+          If QvBuf.P^[P + K] >= 32 Then L := L + Chr(QvBuf.P^[P + K]) Else L := L + '.';
+      P := P + Bpl;
+    End
+    Else
+    Begin
+      While (P < QvBuf.Len) And (QvBuf.P^[P] <> 10) Do
+      Begin
+        K := QvBuf.P^[P];
+        If K = 9 Then L := L + '    '
+        Else If (K >= 32) And (Length(L) < 250) Then L := L + Chr(K);
+        Inc(P);
+      End;
+      Inc(P);
+    End;
+    TxStrW(X1 + 2, 1 + R, W, L, AN);
+  End;
+End;
+
+{ ecran de l'utilisateur (sortie des commandes) dans le rectangle donne ;
+  la derniere ligne ecrite reste visible en bas }
+Procedure TxPaintUser(X1, X2, Y1_, Y2 : LongInt);
+Var Off, Last, X, Y, R : LongInt;
+Begin
+  Last := UsrCy;
+  If UsrCx = 0 Then Dec(Last);
+  Off := MaxI(0, Last - (Y2 - Y1_));
+  For Y := Y1_ To Y2 Do
+  Begin
+    R := Off + Y - Y1_;
+    For X := X1 To X2 Do
+      If (R >= 0) And (R < TxH) And (X < TxW) Then TxScr[Y * TxW + X] := UsrScr[R * TxW + X]
+      Else TxPut(X, Y, ' ', $07);
+  End;
+End;
+
+Procedure TxPaintPanel(S : LongInt);
+Var X1, X2 : LongInt;
+Begin
+  Case PMode[S] Of
+    pmInfo : TxPaintInfo(S);
+    pmTree : TxPaintTree(S);
+    pmQuick : TxPaintQuick(S);
+    pmOff :
+      Begin
+        TxPanX(S, X1, X2);
+        TxPaintUser(X1, X2, 0, TxPanBot);
+      End;
+  Else
+    TxPaintFiles(S);
+  End;
+End;
+
+{ ligne de commande : invite (repertoire du panneau), texte, curseur ;
+  message et horloge a droite }
+Procedure TxPaintCmd;
+Var Y, P, T, Mx, AC, AS_ : LongInt; Cl, Pr, M : String;
+Begin
+  Y := TxPanBot + 1;
+  AC := TA(KCmdFg, KCmdBg);
+  If OptStyle = 1 Then AS_ := TA(cNavy, KCmdBg) Else AS_ := TA(cYellow, KCmdBg);
+  TxFill(0, Y, TxW - 1, Y, ' ', AC);
+  Cl := '';
+  If OptClock Then Cl := LastClock;
+  Pr := PPath[Side] + '>';
+  If Length(Pr) > TxW Div 2 Then Pr := '...' + Copy(Pr, Length(Pr) - TxW Div 2 + 4, 255);
+  T := Length(Pr);
+  Mx := TxW - T - 2 - Length(Cl);
+  If Mx < 4 Then Mx := 4;
+  P := 0;
+  If CmdPos > Mx - 1 Then P := CmdPos - Mx + 1;
+  TxStr(0, Y, Pr, AC);
+  TxStr(T, Y, Copy(CmdLine, P + 1, Mx), AC);
+  If (Mode = mdPanels) Or (Mode = mdOutput) Then
+  Begin
+    TxCurOn := True; TxCurT := 1; TxCurX := T + CmdPos - P; TxCurY := Y;
+  End;
+  If Cl <> '' Then TxStr(TxW - Length(Cl) - 1, Y, Cl, AS_);
+  If (StatusMsg <> '') And ((Mode = mdPanels) Or (Mode = mdOutput)) Then
+  Begin
+    Mx := TxW - Length(Cl) - 3 - (T + Length(CmdLine) - P);
+    If Mx > 10 Then
+    Begin
+      M := StatusMsg;
+      If Length(M) > Mx Then M := Copy(M, 1, Mx);
+      TxStr(TxW - Length(Cl) - 2 - Length(M), Y, M, AS_);
+    End;
+  End;
+End;
+
+{ barre des touches : le numero en blanc sur noir, le libelle en noir sur
+  cyan, comme Norton Commander }
+Procedure TxPaintKeys;
+Var K, X, Sw, Y, Lw : LongInt; N : String;
+Begin
+  Y := TxH - 1; Sw := TxW Div 10;
+  TxFill(0, Y, TxW - 1, Y, ' ', $07);
+  For K := 1 To 10 Do
+  Begin
+    X := (K - 1) * Sw;
+    N := IStr(K);
+    TxStr(X, Y, N, $07);
+    Lw := Sw - Length(N);
+    If K < 10 Then Dec(Lw);
+    TxStrW(X + Length(N), Y, Lw, KeyLabel(K), $30);
+  End;
+End;
+
+Procedure TxPaintViewer;
+Var Rows, R, P, K, E, C, X, Y, Pct, AN, AH, AT : LongInt; L, T : String;
+Begin
+  AT := $30; AN := TA(KPFg, KPBg); AH := TA(KCurFg, KPSel);
+  TxFill(0, 0, TxW - 1, 0, ' ', AT);
+  If VIsHelp Then T := 'Aide de North Commander' Else T := 'Voir : ' + VName;
+  P := VTop;
+  For R := 1 To ViewRows Do If P < VBuf.Len Then P := NextLineOf(P);
+  If VBuf.Len > 0 Then Pct := Round(100.0 * MinI(P, VBuf.Len) / VBuf.Len) Else Pct := 100;
+  If VHex Then L := 'Hexa' Else If VWrap Then L := 'Texte coup'#130 Else L := 'Texte';
+  L := L + '  Octet ' + IStr(VTop) + '/' + IStr(VSize) + '  ' + IStr(Pct) + ' %';
+  If VTrunc Then L := L + ' (tronqu'#130')';
+  TxStr(1, 0, Copy(T, 1, MaxI(0, TxW - Length(L) - 4)), AT);
+  TxStr(TxW - Length(L) - 1, 0, L, AT);
+  Rows := ViewRows;
+  TxFill(0, 1, TxW - 1, Rows, ' ', AN);
+  P := VTop;
+  For R := 0 To Rows - 1 Do
+  Begin
+    If P >= VBuf.Len Then Break;
+    Y := 1 + R;
+    If VHex Then
+    Begin
+      L := HexL(P) + ':  ';
+      For K := 0 To 15 Do
+      Begin
+        If P + K < VBuf.Len Then L := L + HexB(VBuf.P^[P + K]) + ' ' Else L := L + '   ';
+        If K = 7 Then L := L + ' ';
+      End;
+      L := L + ' ';
+      For K := 0 To 15 Do If P + K < VBuf.Len Then L := L + ByteShown(VBuf.P^[P + K]);
+      TxStr(0, Y, Copy(L, 1, TxW), AN);
+      If (VHiLen > 0) And (VHiOfs >= P) And (VHiOfs < P + 16) Then
+      Begin
+        K := VHiOfs - P;
+        TxStr(11 + K * 3 + Ord(K > 7), Y, HexB(VBuf.P^[VHiOfs]), AH);
+      End;
+      P := P + 16;
+    End
+    Else
+    Begin
+      E := LineEnd(P);
+      L := ''; C := 0;
+      K := P;
+      While (K < E) And (Length(L) < 250) Do
+      Begin
+        If VBuf.P^[K] = 9 Then
+        Begin
+          Repeat
+            L := L + ' '; Inc(C);
+          Until (C Mod 8 = 0) Or (Length(L) >= 250);
+        End
+        Else If VBuf.P^[K] <> 13 Then
+        Begin
+          L := L + ByteShown(VBuf.P^[K]); Inc(C);
+        End;
+        Inc(K);
+      End;
+      If Not VWrap Then L := Copy(L, VCol + 1, 255);
+      TxStr(0, Y, Copy(L, 1, TxW), AN);
+      If (VHiLen > 0) And (VHiOfs >= P) And (VHiOfs < E) Then
+      Begin
+        X := VHiOfs - P - VCol;
+        If X >= 0 Then
+        Begin
+          T := '';
+          For K := VHiOfs To MinI(VHiOfs + VHiLen, E) - 1 Do T := T + ByteShown(VBuf.P^[K]);
+          TxStr(X, Y, T, AH);
+        End;
+      End;
+      P := NextLineOf(P);
+    End;
+  End;
+End;
+
+Procedure TxPaintEditor;
+Var Rows, R, I, AN, AT : LongInt; T, L : String;
+Begin
+  AT := $30; AN := TA(KPFg, KPBg);
+  TxFill(0, 0, TxW - 1, 0, ' ', AT);
+  T := #144'diter : ' + EdName;
+  If EdMod Then T := T + ' *';
+  L := 'Ligne ' + IStr(EdY + 1) + '/' + IStr(EdN) + '  Colonne ' + IStr(EdX + 1) + '  ';
+  If EdIns Then L := L + 'Insertion' Else L := L + 'Remplacement';
+  TxStr(1, 0, Copy(T, 1, MaxI(0, TxW - Length(L) - 4)), AT);
+  TxStr(TxW - Length(L) - 1, 0, L, AT);
+  Rows := EdRows;
+  TxFill(0, 1, TxW - 1, Rows, ' ', AN);
+  For R := 0 To Rows - 1 Do
+  Begin
+    I := EdTop + R;
+    If I >= EdN Then Break;
+    TxStr(0, 1 + R, Copy(EdL^[I], EdLeft + 1, TxW), AN);
+  End;
+  TxCurOn := True;
+  If EdIns Then TxCurT := 1 Else TxCurT := 2;
+  TxCurX := MaxI(0, MinI(TxW - 1, EdX - EdLeft)); TxCurY := 1 + EdY - EdTop;
+End;
+
+Procedure TxPaintList;
+Var X1, Y1_, X2, Y2, Rows, R, I, K, A, AS_, W : LongInt; T : String;
+Begin
+  TxListGeo(X1, Y1_, X2, Y2, Rows);
+  A := $70; AS_ := $1F;
+  TxBox(X1, Y1_, X2, Y2, A, LsTitle);
+  If LsCur < LsTop Then LsTop := LsCur;
+  If LsCur >= LsTop + Rows Then LsTop := LsCur - Rows + 1;
+  W := X2 - X1 - 7;
+  For R := 0 To Rows - 1 Do
+  Begin
+    I := LsTop + R;
+    If I >= LsN Then Break;
+    If LsKind = lkNcd Then
+    Begin
+      T := '';
+      For K := 1 To TreeD[I] * 2 Do T := T + ' ';
+      If I = 0 Then T := T + TreeP^[0] Else T := T + LastPart(TreeP^[I]);
+    End
+    Else T := LsItem[I];
+    If I = LsCur Then TxStrW(X1 + 3, Y1_ + 2 + R, W + 1, ' ' + T, AS_)
+    Else TxStrW(X1 + 3, Y1_ + 2 + R, W + 1, ' ' + T, A);
+  End;
+  Case LsKind Of
+    lkHist : T := 'Entr'#130'e : reprendre la commande   Echap : fermer';
+    lkMenu : T := 'Entr'#130'e ou la touche : ex'#130'cuter   F4 : modifier NC.MNU   Echap : fermer';
+    lkFound : T := 'Entr'#130'e : aller au fichier   F3 : voir   Echap : fermer';
+    lkNcd : T := 'Entr'#130'e : aller   F2 : relire   F7 : cr'#130'er   Echap   ' + LsQuick;
+  Else
+    T := 'Entr'#130'e : choisir   Echap : fermer';
+  End;
+  TxStrW(X1 + 3, Y2 - 2, W + 1, ' ' + T, $78);
+End;
+
+{ choix du lecteur (Alt+F1, Alt+F2) : boite au milieu du panneau }
+Procedure TxDriveGeo(Var X1, Y1_, X2, Y2, Pr : LongInt);
+Var A, B, W, Nr : LongInt;
+Begin
+  TxPanX(DrvSide, A, B);
+  W := MinI(B - A + 1, MaxI(36, NDrv * 4 + 8));
+  Pr := MaxI(1, (W - 8) Div 4);
+  Nr := (NDrv + Pr - 1) Div Pr;
+  X1 := (A + B + 1) Div 2 - W Div 2; X2 := X1 + W - 1;
+  Y1_ := MaxI(0, (TxPanBot - Nr - 5) Div 2); Y2 := Y1_ + Nr + 4;
+End;
+
+Procedure TxDriveCell(K : LongInt; Var X, Y : LongInt);
+Var X1, Y1_, X2, Y2, Pr : LongInt;
+Begin
+  TxDriveGeo(X1, Y1_, X2, Y2, Pr);
+  X := X1 + 4 + (K Mod Pr) * 4; Y := Y1_ + 2 + K Div Pr;
+End;
+
+Procedure TxPaintDrive;
+Var X1, Y1_, X2, Y2, Pr, K, X, Y : LongInt; T : String; Tot, Fr : Double;
+Begin
+  TxDriveGeo(X1, Y1_, X2, Y2, Pr);
+  If DrvSide = 0 Then T := 'Lecteur du panneau gauche' Else T := 'Lecteur du panneau droit';
+  TxBox(X1, Y1_, X2, Y2, $70, T);
+  For K := 0 To NDrv - 1 Do
+  Begin
+    TxDriveCell(K, X, Y);
+    If K = DrvCur Then TxStr(X, Y, ' ' + DrvL[K] + ':', $1F) Else TxStr(X, Y, ' ' + DrvL[K] + ':', $70);
+  End;
+  T := '';
+  If (DrvCur >= 0) And (DrvCur < NDrv) And (DrvL[DrvCur] > 'B') Then
+    If DiskSpace(DrvL[DrvCur], Tot, Fr) Then T := Thou(Fr) + ' octets libres';
+  TxStrW(X1 + 4, Y2 - 2, X2 - X1 - 7, T, $70);
+End;
+
+Procedure TxRender;
+Begin
+  TxCurOn := False;
+  TxFill(0, 0, TxW - 1, TxH - 1, ' ', $07);
+  Case Mode Of
+    mdView, mdHelp : TxPaintViewer;
+    mdEdit : TxPaintEditor;
+  Else
+    Begin
+      If Mode = mdOutput Then TxPaintUser(0, TxW - 1, 0, TxPanBot)
+      Else
+      Begin
+        TxPaintPanel(0); TxPaintPanel(1);
+      End;
+      If Mode = mdList Then TxPaintList;
+      If Mode = mdDrive Then TxPaintDrive;
+      TxPaintCmd;
+    End;
+  End;
+  If OptKeyBar Then TxPaintKeys;
+End;
+
+{ --- barre de menus (F9, Alt+lettre, clic sur la ligne du haut) --- }
+
+{ texte d'un article : libelle (sans ~) et raccourci (apres la tabulation) }
+Procedure TmSplit(S : String; Var L, R : String);
+Var K : LongInt;
+Begin
+  L := ''; R := '';
+  K := Pos(#9, S);
+  If K > 0 Then
+  Begin
+    R := Copy(S, K + 1, 255);
+    S := Copy(S, 1, K - 1);
+  End;
+  For K := 1 To Length(S) Do If S[K] <> '~' Then L := L + S[K];
+End;
+
+Function TmKey(S : String) : Char;
+Var K : LongInt;
+Begin
+  TmKey := #0;
+  K := Pos('~', S);
+  If (K > 0) And (K < Length(S)) Then TmKey := UpCase(S[K + 1]);
+End;
+
+{ texte avec la lettre qui suit ~ dans une autre couleur }
+Procedure TmText_(X, Y : LongInt; S : String; A, AK : LongInt);
+Var J : LongInt; Hot : Boolean;
+Begin
+  Hot := False;
+  For J := 1 To Length(S) Do
+  Begin
+    If S[J] = #9 Then Break;
+    If S[J] = '~' Then Hot := True
+    Else
+    Begin
+      If Hot Then TxPut(X, Y, S[J], AK) Else TxPut(X, Y, S[J], A);
+      Hot := False;
+      Inc(X);
+    End;
+  End;
+End;
+
+Procedure TmLayout;
+Var K, X, L : LongInt; T, R : String;
+Begin
+  X := 2;
+  For K := 0 To TmN - 1 Do
+  Begin
+    TmSplit(TmTitle[K], T, R);
+    L := Length(T);
+    TmX[K] := X;
+    X := X + L + 3;
+  End;
+End;
+
+Procedure TmBox(M : LongInt; Var X1, X2, Y2 : LongInt);
+Var K, W, AW : LongInt; L, R : String;
+Begin
+  W := 0; AW := 0;
+  For K := 0 To TmCnt[M] - 1 Do
+  Begin
+    TmSplit(TmText[M, K], L, R);
+    If Length(L) > W Then W := Length(L);
+    If Length(R) > AW Then AW := Length(R);
+  End;
+  W := W + 4;
+  If AW > 0 Then W := W + AW + 3;
+  X1 := TmX[M] - 1; X2 := X1 + W + 1;
+  If X2 > TxW - 3 Then
+  Begin
+    X1 := X1 - (X2 - (TxW - 3)); X2 := TxW - 3;
+  End;
+  If X1 < 0 Then X1 := 0;
+  Y2 := 2 + TmCnt[M];
+End;
+
+Procedure TxMenuDraw(M, I : LongInt);
+Var K, X, Y, X1, X2, Y2, A, AS_, AK, AKS, AD, AT : LongInt; L, R, T : String;
+Begin
+  A := $30; AS_ := $0F; AK := $3E; AKS := $0E; AD := $38;
+  TmLayout;
+  TxFill(0, 0, TxW - 1, 0, ' ', A);
+  For K := 0 To TmN - 1 Do
+  Begin
+    TmSplit(TmTitle[K], T, R);
+    If K = M Then
+    Begin
+      TxFill(TmX[K] - 1, 0, TmX[K] + Length(T), 0, ' ', AS_);
+      TmText_(TmX[K], 0, TmTitle[K], AS_, AKS);
+    End
+    Else TmText_(TmX[K], 0, TmTitle[K], A, AK);
+  End;
+  TmBox(M, X1, X2, Y2);
+  TxFill(X1, 1, X2, Y2, ' ', A);
+  TxFrame(X1, 1, X2, Y2, A, True);
+  For Y := 2 To Y2 + 1 Do
+  Begin
+    TxAttr(X2 + 1, Y, $08); TxAttr(X2 + 2, Y, $08);
+  End;
+  For X := X1 + 2 To X2 Do TxAttr(X, Y2 + 1, $08);
+  For K := 0 To TmCnt[M] - 1 Do
+  Begin
+    Y := 2 + K;
+    If (TmFl[M, K] And tfSep) <> 0 Then
+    Begin
+      TxPut(X1, Y, #204, A);
+      For X := X1 + 1 To X2 - 1 Do TxPut(X, Y, #196, A);
+      TxPut(X2, Y, #185, A);
+      Continue;
+    End;
+    TmSplit(TmText[M, K], L, R);
+    If (TmFl[M, K] And tfLabel) <> 0 Then
+    Begin
+      TxStr(X1 + 3, Y, L, AD);
+      Continue;
+    End;
+    If K = I Then
+    Begin
+      AT := AS_;
+      TxFill(X1 + 1, Y, X2 - 1, Y, ' ', AS_);
+      TmText_(X1 + 3, Y, TmText[M, K], AS_, AKS);
+    End
+    Else
+    Begin
+      AT := A;
+      TmText_(X1 + 3, Y, TmText[M, K], A, AK);
+    End;
+    If (TmFl[M, K] And tfCheck) <> 0 Then TxPut(X1 + 1, Y, #254, AT);
+    If R <> '' Then TxStr(X2 - 1 - Length(R), Y, R, AT);
+  End;
+End;
+
+Procedure TxMenuRun(Start, Col : LongInt);
+Var M, I, K, Cmd, Vk, Ch, X1, X2, Y2 : LongInt; Done : Boolean; L, R : String;
+
+  Function Sel(K : LongInt) : Boolean;
+  Begin
+    Sel := (K >= 0) And (K < TmCnt[M]) And ((TmFl[M, K] And (tfSep Or tfLabel)) = 0);
+  End;
+
+  Procedure First;
+  Begin
+    I := 0;
+    While (I < TmCnt[M] - 1) And Not Sel(I) Do Inc(I);
+  End;
+
+  Procedure Step(D : LongInt);
+  Var N : LongInt;
+  Begin
+    N := 0;
+    If TmCnt[M] = 0 Then Exit;
+    Repeat
+      I := (I + D + TmCnt[M]) Mod TmCnt[M];
+      Inc(N);
+    Until Sel(I) Or (N > TmCnt[M]);
+  End;
+
+  Function MenuAt(C : LongInt) : LongInt;
+  Var K, R_ : LongInt; T, U : String;
+  Begin
+    R_ := -1;
+    For K := 0 To TmN - 1 Do
+    Begin
+      TmSplit(TmTitle[K], T, U);
+      If (C >= TmX[K] - 1) And (C <= TmX[K] + Length(T)) Then R_ := K;
+    End;
+    MenuAt := R_;
+  End;
+
+Begin
+  BuildMenu;
+  If TmN = 0 Then Exit;
+  TmLayout;
+  M := Start;
+  If (M < 0) Or (M >= TmN) Then M := TmCur;
+  If Col >= 0 Then
+  Begin
+    K := MenuAt(Col);
+    If K >= 0 Then M := K;
+  End;
+  If (M < 0) Or (M >= TmN) Then M := 0;
+  First;
+  Cmd := 0; Done := False;
+  While Not Done Do
+  Begin
+    TxRender;
+    TxMenuDraw(M, I);
+    TxCurOn := False;
+    TxFlush;
+    If Not TxNextEvent(-1) Then Continue;
+    If TxEvKind = 2 Then
+    Begin
+      If (TxMBtn <> 1) And (TxMBtn <> 3) Then Continue;
+      TmBox(M, X1, X2, Y2);
+      If TxMRow = 0 Then
+      Begin
+        K := MenuAt(TxMCol);
+        If K < 0 Then Done := True
+        Else If K <> M Then
+        Begin
+          M := K; First;
+        End;
+      End
+      Else If (TxMRow >= 2) And (TxMRow < Y2) And (TxMCol > X1) And (TxMCol < X2) Then
+      Begin
+        K := TxMRow - 2;
+        If Sel(K) Then
+        Begin
+          Cmd := TmId[M, K]; Done := True;
+        End;
+      End
+      Else Done := True;
+      Continue;
+    End;
+    Vk := TxVk; Ch := TxCh;
+    Case Vk Of
+      VK_ESC, VK_F9, VK_F10 : Done := True;
+      VK_LEFT :
+        Begin
+          M := (M + TmN - 1) Mod TmN; First;
+        End;
+      VK_RIGHT :
+        Begin
+          M := (M + 1) Mod TmN; First;
+        End;
+      VK_UP : Step(-1);
+      VK_DOWN : Step(1);
+      VK_HOME : First;
+      VK_END :
+        Begin
+          I := 0; Step(-1);
+        End;
+      VK_ENTER, VK_NEWLINE :
+        Begin
+          If Sel(I) Then Cmd := TmId[M, I];
+          Done := True;
+        End;
+    Else
+      If (Ch > 32) And (Ch < 128) Then
+      Begin
+        If (Lo16(TxMp1) And KC_ALT) <> 0 Then
+        Begin
+          For K := 0 To TmN - 1 Do
+            If TmKey(TmTitle[K]) = UpCase(Chr(Ch)) Then
+            Begin
+              M := K; First;
+            End;
+        End
+        Else
+          For K := 0 To TmCnt[M] - 1 Do
+            If Sel(K) And (TmKey(TmText[M, K]) = UpCase(Chr(Ch))) And Not Done Then
+            Begin
+              Cmd := TmId[M, K]; Done := True;
+            End;
+      End;
+    End;
+  End;
+  TmCur := M;
+  If L = R Then ;
+  If Cmd <> 0 Then DoCmd(Cmd);
+End;
+
+{ --- souris en mode texte (session plein ecran) --- }
+
+{ element sous la souris ; -1 aucun ; -2..-4 en-tete des colonnes (tri) }
+Function TxItemAt(S, R, C : LongInt) : LongInt;
+Var X1, X2, IW, Cw, Nw, Col, Rows, I : LongInt;
+Begin
+  TxItemAt := -1;
+  If Not IsFilePanel(S) Then Exit;
+  TxPanX(S, X1, X2);
+  IW := X2 - X1 - 1;
+  If R = 1 Then
+  Begin
+    If PMode[S] = pmFull Then
+    Begin
+      Nw := MaxI(6, IW - 26);
+      If C <= X1 + Nw Then TxItemAt := -2
+      Else If C <= X1 + Nw + 11 Then TxItemAt := -3
+      Else TxItemAt := -4;
+    End
+    Else TxItemAt := -2;
+    Exit;
+  End;
+  If (R < 2) Or (R > TxListBot) Then Exit;
+  Rows := ListRows(S);
+  If PMode[S] = pmBrief Then
+  Begin
+    Cw := (IW - 2) Div 3;
+    Col := MinI(2, MaxI(0, (C - X1 - 1) Div (Cw + 1)));
+    I := TopI[S] + Col * Rows + R - 2;
+  End
+  Else I := TopI[S] + R - 2;
+  If I < NEnt[S] Then TxItemAt := I;
+End;
+
+Procedure TxMouse;
+Var R, C, B, S, I, K, X1, Y1_, X2, Y2, Rows : LongInt;
+Begin
+  R := TxMRow; C := TxMCol; B := TxMBtn;
+  If (B = 4) Or (B = 5) Then
+  Begin
+    { molette : trois lignes }
+    For K := 1 To 3 Do
+      If B = 4 Then
+      Begin
+        If Key(KC_VIRTUALKEY Or (1 Shl 16), VK_UP Shl 16) Then ;
+      End
+      Else If Key(KC_VIRTUALKEY Or (1 Shl 16), VK_DOWN Shl 16) Then ;
+    Exit;
+  End;
+  If OptKeyBar And (R = TxH - 1) Then
+  Begin
+    If (B = 1) Or (B = 3) Then
+    Begin
+      K := C Div (TxW Div 10) + 1;
+      If (K >= 1) And (K <= 10) Then FKey(K, KeyMod);
+    End;
+    Exit;
+  End;
+  Case Mode Of
+    mdView, mdHelp : Exit;
+    mdEdit :
+      Begin
+        If (R >= 1) And (R <= EdRows) Then
+        Begin
+          EdY := EdTop + R - 1; EdX := EdLeft + C;
+          EdFix;
+        End;
+        Exit;
+      End;
+    mdList :
+      Begin
+        TxListGeo(X1, Y1_, X2, Y2, Rows);
+        If (C < X1) Or (C > X2) Or (R < Y1_) Or (R > Y2) Then
+        Begin
+          ListClose;
+          Exit;
+        End;
+        I := LsTop + R - Y1_ - 2;
+        If (R >= Y1_ + 2) And (R < Y1_ + 2 + Rows) And (I >= 0) And (I < LsN) Then
+        Begin
+          LsCur := I;
+          If B = 3 Then ListEnter;
+        End;
+        Exit;
+      End;
+    mdDrive :
+      Begin
+        For K := 0 To NDrv - 1 Do
+        Begin
+          TxDriveCell(K, X1, Y1_);
+          If (R = Y1_) And (C >= X1) And (C <= X1 + 2) Then
+          Begin
+            DrvCur := K;
+            DriveChoose;
+            Exit;
+          End;
+        End;
+        Mode := mdPanels;
+        Exit;
+      End;
+    mdOutput :
+      Begin
+        If R <= TxPanBot Then Mode := mdPanels;
+        Exit;
+      End;
+  End;
+  If R = 0 Then
+  Begin
+    If (B = 1) Or (B = 3) Then TxMenuRun(-1, C);
+    Exit;
+  End;
+  If R > TxPanBot Then Exit;
+  S := C Div (TxW Div 2);
+  If S > 1 Then S := 1;
+  If PMode[S] = pmTree Then
+  Begin
+    I := TreeTop + R - 1;
+    If (I >= 0) And (I < NTree) Then
+    Begin
+      Side := S;
+      TreeCur := I;
+      TreeFollow;
+      If B = 3 Then EnterItem;
+    End;
+    Exit;
+  End;
+  If Not IsFilePanel(S) Then Exit;
+  QuickEnd;
+  Side := S;
+  I := TxItemAt(S, R, C);
+  If I = -2 Then SetSort(S, srName)
+  Else If I = -3 Then SetSort(S, srSize)
+  Else If I = -4 Then SetSort(S, srTime)
+  Else If I >= 0 Then
+  Begin
+    If B = 2 Then ToggleSel(S, I);
+    CurI[S] := I;
+    UpdPanel(S);
+    If B = 3 Then EnterItem;
+  End;
+  SyncMenu;
+End;
+
+{ --- ecran de l'utilisateur, debut et fin, execution des commandes --- }
+
+{ relire l'ecran de la session (sortie des commandes) et son curseur }
+Procedure TxUserGrab;
+Var R, K, Cb, Row, Col : LongInt;
+Begin
+  For R := 0 To TxH - 1 Do
+  Begin
+    Cb := TxW * 2;
+    If VioReadCellStr(LongInt(@UsrScr[R * TxW]), LongInt(@Cb), R, 0, 0) <> 0 Then
+      For K := 0 To TxW - 1 Do UsrScr[R * TxW + K] := $0720;
+  End;
+  Row := 0; Col := 0;
+  Dummy := VioGetCurPos(LongInt(@Row), LongInt(@Col), 0);
+  If (Row < 0) Or (Row >= TxH) Then Row := TxH - 1;
+  If (Col < 0) Or (Col >= TxW) Then Col := 0;
+  UsrCy := Row; UsrCx := Col;
+End;
+
+{ fond intense au lieu du clignotement (couleurs claires des fonds) }
+Procedure TxIntensity(On_ : Boolean);
+Var St : Array[0..2] Of Word;
+Begin
+  If TxAnsi Then Exit;
+  St[0] := 6; St[1] := 2; St[2] := Ord(On_);
+  Dummy := VioSetState(LongInt(@St), 0);
+End;
+
+Procedure TxInit;
+Var Md : Array[0..17] Of Word;
+Begin
+  TxW := 80; TxH := 25;
+  FillChar(Md, SizeOf(Md), 0);
+  Md[0] := 12;
+  If VioGetMode(LongInt(@Md), 0) = 0 Then
+  Begin
+    If (Md[2] >= 80) And (Md[2] <= TxMaxW) Then TxW := Md[2];
+    If (Md[3] >= 25) And (Md[3] <= TxMaxH) Then TxH := Md[3];
+  End;
+  TxUserGrab;
+  TxIntensity(True);
+  TxQuit := False; TxPend := 0; TxShowOut := False;
+  TxMouOk := False; TxMouTried := False; TxMouBtn := False; TxMouRBtn := False;
+  TxLastClk := -10000; TxLastR := -1; TxLastC := -1; TxOutN := 0;
+  TmN := 0; TmCur := 0;
+  KeyMod := kmNone;
+  TxInvalidate;
+  TxFg := KSes(9, 0, 0) = 1;
+End;
+
+{ fin : l'ecran de l'utilisateur et son curseur, comme au lancement }
+Procedure TxDone;
+Var R : Array[0..3] Of Word;
+Begin
+  If TxMouOk And TxFg Then
+  Begin
+    R[0] := 0; R[1] := 0; R[2] := TxH; R[3] := TxW;
+    Dummy := MouRemovePtr(LongInt(@R), TxMouH);
+  End;
+  Move(UsrScr[0], TxScr[0], TxW * TxH * 2);
+  TxCurOn := True; TxCurT := 1; TxCurX := UsrCx; TxCurY := UsrCy;
+  TxFlush;
+  If TxAnsi Then
+  Begin
+    TxOutS(#27'[0m');
+    TxOutFlush;
+  End;
+  TxIntensity(False);
+  If TxMouOk Then Dummy := MouClose(TxMouH);
+End;
+
+{ commande dans la session de North Commander (comme sous le DOS) : les
+  panneaux s'effacent, l'ecran de l'utilisateur revient, la commande y
+  est ecrite apres l'invite puis CMD.EXE /C l'execute (DosExecPgm
+  synchrone : le programme lance a l'ecran et le clavier) ; a la fin,
+  l'ecran est relu (Ctrl+O le montre) et les panneaux reviennent }
+Procedure TxExec(Cmd : String);
+Var Res : Array[0..1] Of LongInt; Rc : LongInt; Ci : String; Show : Boolean;
+Begin
+  Show := TxShowOut;
+  TxShowOut := False;
+  GoDir(PPath[Side]);
+  Move(UsrScr[0], TxScr[0], TxW * TxH * 2);
+  TxCurOn := True; TxCurT := 1; TxCurX := UsrCx; TxCurY := UsrCy;
+  TxFlush;
+  If TxAnsi Then TxOutS(#27'[0m');
+  TxOutS(PPath[Side] + '>' + Cmd);
+  TxOutS(#13#10);
+  TxOutFlush;
+  TxIntensity(False);
+  Ci := Comspec;
+  SetArgs(Ci, '/C ' + Cmd);
+  Res[0] := 0; Res[1] := 0;
+  Rc := DosExecPgm(LongInt(@FailBuf), 64, 0, LongInt(@ArgBuf), 0, LongInt(@Res), Z(Ci));
+  If Rc <> 0 Then
+  Begin
+    TxOutS('SYS1041: commande impossible (erreur ' + IStr(Rc) + ')'#13#10);
+    TxOutFlush;
+  End;
+  TxUserGrab;
+  TxIntensity(True);
+  TxInvalidate;
+  ReReadAll;
+  StatusMsg := '';
+  If Show And (Mode = mdPanels) Then Mode := mdOutput;
+End;
+
+Procedure TxMain;
+Var M, Fl_, Ch_ : LongInt; Dt : Array[0..15] Of Byte;
+Begin
+  TxInit;
+  If OptAutoMenu Then DoCmd(cmUserMenu);
+  While Not TxQuit Do
+  Begin
+    If OptClock Then
+    Begin
+      Dummy := DosGetDateTime(LongInt(@Dt));
+      LastClock := Z2D(Dt[0]) + ':' + Z2D(Dt[1]) + ':' + Z2D(Dt[2]);
+    End;
+    { Maj, Ctrl, Alt tenues : libelles de la barre des touches }
+    If TxFg And Not TxAnsi Then KeyMod := PollMod Else KeyMod := kmNone;
+    TxRender;
+    TxFlush;
+    If Not TxNextEvent(250) Then Continue;
+    If TxEvKind = 1 Then
+    Begin
+      If Not Key(TxMp1, TxMp2) Then
+      Begin
+        { Alt+lettre d'un menu (Gauche, Fichiers, Disque, Commandes,
+          Options, Droite) : la barre de menus }
+        Fl_ := Lo16(TxMp1); Ch_ := Lo16(TxMp2) And 255;
+        If ((Fl_ And KC_ALT) <> 0) And (Ch_ > 32) And (Ch_ < 128) Then
+        Begin
+          M := Pos(UpCase(Chr(Ch_)), 'GFDCOR');
+          If M > 0 Then TxMenuRun(M - 1, -1);
+        End;
+      End;
+    End
+    Else If TxEvKind = 2 Then TxMouse;
+    If TxPend <> 0 Then
+    Begin
+      M := TxPend; TxPend := 0;
+      DoCmd(M);
+    End;
+  End;
+  TxDone;
+End;
+
+{ --- choix du mode et aide de la ligne de commande --- }
+
+{ la session de l'appelant est-elle un terminal (SSH, console serie) ?
+  KrnSesCtl 30 ; un noyau plus ancien rend 0 : le titre de la session
+  (SSHSRV la nomme 'SSH utilisateur (adresse)') }
+Function TxIsTerm : Boolean;
+Var B : Array[0..79] Of Byte; T : String; K, S : LongInt;
+Begin
+  TxIsTerm := True;
+  If KSes(30, 0, 0) = 1 Then Exit;
+  TxIsTerm := False;
+  FillChar(B, SizeOf(B), 0);
+  S := KSes(1, 0, 0);
+  If S < 0 Then Exit;
+  If KSes(7, S, LongInt(@B)) = 0 Then Exit;
+  T := '';
+  K := 16;
+  While (K < 64) And (B[K] <> 0) Do
+  Begin
+    T := T + Chr(B[K]);
+    Inc(K);
+  End;
+  If (Copy(T, 1, 4) = 'SSH ') Or (Copy(T, 1, 16) = 'Terminal distant') Then TxIsTerm := True;
+End;
+
+Procedure NcHelp(Pm : Boolean);
+Var T : String;
+Begin
+  T := 'North Commander ' + NcVersion + ' pour OS2-Zero - gestionnaire de fichiers '#133' deux panneaux';
+  If Pm Then
+  Begin
+    { lance du bureau : pas de console, une boite de message }
+    Hab := WinInitialize(0);
+    Hmq := WinCreateMsgQueue(Hab, 0);
+    Dummy := WinMessageBox(HWND_DESKTOP, HWND_DESKTOP, Z(
+      'NC [/TEXT | /GUI | /GRAPHICS] [gauche] [droit]'#13#13'/TEXT : mode texte (plein '#130'cran, SSH)'#13 +
+      '/GUI, /GRAPHICS : Presentation Manager'#13'/? : cette aide'#13#13 +
+      'Par d'#130'faut : texte en plein '#130'cran et en SSH, PM sur le bureau.'),
+      Z2(AppTitle), 0, MB_OK Or MB_INFORMATION Or MB_MOVEABLE);
+    Exit;
+  End;
+  WriteLn(T);
+  WriteLn;
+  WriteLn('NC [/TEXT | /GUI | /GRAPHICS] [r'#130'pertoire_gauche] [r'#130'pertoire_droit]');
+  WriteLn;
+  WriteLn('  /TEXT      mode texte (fa'#135'on Norton Commander) : '#130'cran de la session,');
+  WriteLn('             VIOCALLS, KBDCALLS, MOUCALLS ; s'#130'quences ANSI dans un terminal SSH');
+  WriteLn('  /GUI       fen'#136'tre du Presentation Manager (comme du bureau)');
+  WriteLn('  /GRAPHICS  synonyme de /GUI');
+  WriteLn('  /?         cette aide');
+  WriteLn('  r'#130'pertoire_gauche, r'#130'pertoire_droit : r'#130'pertoires des deux panneaux');
+  WriteLn;
+  WriteLn('Sans /TEXT ni /GUI : mode texte quand North Commander est lanc'#130' d''une session');
+  WriteLn('OS/2 plein '#130'cran, d''un terminal SSH (SSHSRV) ou de la console s'#130'rie ; fen'#136'tre');
+  WriteLn('du Presentation Manager quand il est lanc'#130' du bureau ou d''une fen'#136'tre OS/2.');
+  WriteLn;
+  WriteLn('Mode texte : F1 aide, F2 menu utilisateur, F3 voir, F4 '#130'diter, F5 copier,');
+  WriteLn('F6 renommer ou d'#130'placer, F7 cr'#130'er un r'#130'pertoire, F8 supprimer, F9 menus,');
+  WriteLn('F10 quitter, Ctrl+O '#130'cran de sortie, Tab panneau suivant, Entr'#130'e ex'#130'cuter.');
+End;
+
+Procedure Main;
+Var Fl0, Sw, Sh, Fw, Fh, K, J, Ses, PmS : LongInt; A, D, U : String; FText, FGui, FHelp, Term : Boolean;
+Begin
+  { mode : /TEXT, /GUI (/GRAPHICS), sinon selon la session qui lance NC }
+  FText := False; FGui := False; FHelp := False;
+  For K := 1 To ParamCount Do
+  Begin
+    U := UpStr(ParamStr(K));
+    If (U = '/?') Or (U = '-?') Or (U = '/H') Or (U = '/HELP') Or (U = '/AIDE') Then FHelp := True
+    Else If (U = '/TEXT') Or (U = '/TEXTE') Or (U = '-TEXT') Then FText := True
+    Else If (U = '/GUI') Or (U = '/GRAPHICS') Or (U = '/PM') Or (U = '-GUI') Or (U = '/GRAPHIQUE') Then FGui := True;
+  End;
+  Ses := KSes(1, 0, 0); PmS := KSes(10, 0, 0);
+  Term := TxIsTerm;
+  If FHelp Then
+  Begin
+    NcHelp((Ses = PmS) And Not Term);
+    Exit;
+  End;
+  If FText Then TxMode := True
+  Else If FGui Then TxMode := False
+  Else TxMode := Term Or (PmS < 0) Or ((KSes(9, 0, 0) = 1) And (Ses <> PmS));
+  TxAnsi := TxMode And Term;
   InitFs;
   OutL := Nil; EdL := Nil; NOut := 0;
   BufInit(VBuf); BufInit(QvBuf);
@@ -7351,15 +9713,18 @@ Begin
   If (D = '') Or Not DirExists(D) Then D := Copy(WorkDir, 1, 3);
   PPath[0] := D; PPath[1] := D;
   LoadIni;
-  { parametres : repertoires des panneaux gauche et droit }
-  For K := 1 To MinI(2, ParamCount) Do
+  { parametres : repertoires des panneaux gauche et droit (les options
+    /TEXT, /GUI... ne comptent pas) }
+  J := 0;
+  For K := 1 To ParamCount Do
   Begin
     A := ParamStr(K);
-    If (A <> '') And (A[1] <> '/') And (A[1] <> '-') Then
+    If (A <> '') And (A[1] <> '/') And (A[1] <> '-') And (J < 2) Then
     Begin
       If (Length(A) = 2) And (A[2] = ':') Then A := A + '\';
       If (Length(A) > 3) And (A[Length(A)] = '\') Then A := Copy(A, 1, Length(A) - 1);
-      If DirExists(A) Then PPath[K - 1] := A;
+      If DirExists(A) Then PPath[J] := A;
+      Inc(J);
     End;
   End;
   If Not DirExists(PPath[0]) Then PPath[0] := D;
@@ -7373,6 +9738,13 @@ Begin
   End;
   GetMem(OutL, MaxOut * SizeOf(String));
   SetStyle;
+  If TxMode Then
+  Begin
+    { North Commander en mode texte : ecran de la session }
+    Hab := 0; Hmq := 0; Frame := 0; Client := 0; MenuHw := 0;
+    TxMain;
+    Exit;
+  End;
   Hab := WinInitialize(0);
   Hmq := WinCreateMsgQueue(Hab, 0);
   Dummy := WinRegisterClass(Hab, Z('NCMAIN'), LongInt(@ClientProc), 0, 0);

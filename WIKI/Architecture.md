@@ -84,6 +84,8 @@ Le dossier du bureau autrefois appelé « Système OS/2 » s'appelle maintenant 
 
 Essai dans QEMU (disque construit par MIGTOOLS) : les 22 vues affichées l'une après l'autre (Pg suiv), les touches Début, Fin et flèches, <code>ARCHITEC /VUE:12</code> et <code>/VUE:15</code>, les menus avec la coche.
 
+<b>Nouveau (schéma 5, demande 156).</b> Menu Noyau → <b>Appels système</b> : la case <code>KrnSesCtl</code> se termine par « 25-29 pseudo-terminaux, 30 terminal » : l'opération 30 rend 1 si la session de l'appelant a un terminal (pseudo-terminal de SSHSRV ou console série COM1), ce que North Commander demande pour choisir son mode texte en séquences ANSI.
+
 <b>Nouveau (schéma 26).</b> Menu Applications → <b>Application Windows 3.x</b> : un programme Windows (NE, système cible 2) lancé de CMD, du bureau ou de l'Explorateur passe par <code>LoadProgram</code> → <code>W16IsWin</code> → <code>W16Launch</code> (partie 13g) vers <code>WINOS2.EXE</code> ; une session WIN-OS/2 est un processus (fenêtre 00400000h) qui contient les modules KERNEL, USER, GDI... en Pascal, une tâche Windows par fil avec un verrou (multitâche coopératif de Windows 3.1), l'affichage en fenêtre (GpiDrawBits) ou plein écran (VGA 12h) ; le code 16 bits à l'anneau 3 appelle les API par une porte d'appel de la LDT, et une faute n'arrête que la tâche fautive (<code>KrnTaskCtl</code> 220 à 227). Dans le schéma des appels système, la ligne KrnTaskCtl indique aussi « 220-227 WIN-OS/2 ».
 
 <img width="640" height="480" alt="OS2-Zero : Architecture, Applications → Application Windows 3.x (schéma 26)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_ARCHITEC.png" />

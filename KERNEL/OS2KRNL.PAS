@@ -13716,7 +13716,11 @@ End;
    27 octets du terminal (touches, UTF-8, sequences d'echappement) pour
       le pseudo-terminal p1 : p2 = adresse, longueur ; rend le nombre pris
    28 fermer le pseudo-terminal p1 (fin de ses processus)
-   29 etat du pseudo-terminal p1 : 1 programme en cours, 0 termine }
+   29 etat du pseudo-terminal p1 : 1 programme en cours, 0 termine
+   30 la session de l'appelant a-t-elle un terminal (pseudo-terminal de
+      SSHSRV ou console serie COM1) ? 1 oui, 0 non : son ecran n'est vu
+      qu'a travers la console du noyau (WriteFile, sequences ANSI), pas
+      par VIOCALLS (North Commander /TEXT : rendu ANSI) }
 Function PtyCtl(Op, P1, P2 : LongInt) : LongInt; Forward;
 
 Function KrnSesCtl(Op, P1, P2 : LongInt) : LongInt;
@@ -13908,6 +13912,7 @@ Begin
            KrnSesCtl := SHistCnt[P1];
          End;
     25..29 : KrnSesCtl := PtyCtl(Op, P1, P2);
+    30 : KrnSesCtl := Ord(TermOn);
     24 : Case P1 Of
            0 : If SasPend Then
                Begin

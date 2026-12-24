@@ -260,6 +260,8 @@ Exemples (essais sous Linux) : compte <code>Administrator</code>, réglages par 
 	<li><b>Session</b> : le noyau ouvre un <b>pseudo-terminal</b> (<code>KrnSesCtl</code> 25 à 29 : créer, lire, écrire, fermer, état) : CMD.EXE (ou l'interpréteur choisi, par exemple BASH.EXE) tourne dans une session à lui, son écran part au client en séquences ANSI et UTF-8 (comme la console série), les touches du client (séquences ANSI des flèches, F1 à F12, Inser, Suppr…, UTF-8) vont au clavier de cette session. Le pseudo-terminal est fermé (programme arrêté) à la fin de la session, et aussi si SSHSRV s'arrête.</li>
 </ul>
 
+<b>Nouveau (demande 156) : North Commander dans une session SSH.</b> Tapé dans une session SSH, <code>nc</code> ouvre North Commander en <b>mode texte</b> (deux panneaux, menus F9, F1 à F10, visualiseur, éditeur, copie...) : le programme reconnaît la session du pseudo-terminal (<code>KrnSesCtl</code> 30, nouveau : la session de l'appelant a-t-elle un terminal ?) et écrit son écran en séquences ANSI, que le noyau transmet au client en UTF-8. Les touches de fonction, les flèches, Inser, Suppr, Origine, Fin et les pages passent (le noyau traduit leurs séquences ; essayées : F1 à F10, flèches, Fin, Tab, Échap, Entrée) ; la souris, Alt+lettre et Maj/Ctrl/Alt avec les touches de fonction ne passent pas (F9 ouvre les menus). Essai : client OpenSSH de Linux, voir <a href="Programmes-Système#north-commander--mode-texte-plein-écran-ssh-nouveau-demande-156">North Commander : mode texte</a>.
+
 <b>Sécurité</b> (le serveur peut servir en production ; rien ne passe en clair) :
 <ul>
 	<li><b>SSH-2 seulement</b> (SSH-1 refusé), aucun chiffrement ni code d'authentification « none » : tout ce qui suit l'échange de clés est chiffré et authentifié ;</li>

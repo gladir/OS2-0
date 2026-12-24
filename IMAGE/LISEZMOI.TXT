@@ -4278,6 +4278,23 @@ VCCTL ; CGM -> CEMGEMS ; CSM -> COMSOL (-inputfile ... -graphics
 GGUF -> AGENTIA ; texte (TXT INI LOG ME 1ST CFG DIZ MD XML JSON) ->
 NOTEPAD (sinon PASDEV). Sans NC.EXT, Commandes -> Editer le fichier
 des extensions l'ecrit avec ces associations (programmes presents).
+Nouveau (demande 156) : mode texte. Lance d'une session OS/2 plein
+ecran, d'un terminal SSH (Serveur SSH) ou de la console serie,
+North Commander s'affiche en caracteres, comme le Norton Commander
+d'origine : deux panneaux (bref, complet, Info, Arbre, Vue rapide),
+ligne de commande, barre des touches F1 a F10, barre de menus (F9 ou
+Alt+lettre), visualiseur, editeur, copie, deplacement, creation et
+suppression, NC.MNU, NC.EXT, recherche rapide, Ctrl+O ; souris en plein
+ecran. Lance du bureau ou d'une fenetre OS/2, c'est la fenetre du
+Presentation Manager, comme avant. Les commandes s'executent dans la
+session de North Commander (CMD.EXE /C). Ecran par VIOCALLS, clavier par
+KBDCALLS, souris par MOUCALLS ; dans un terminal, sequences ANSI (le
+noyau les transmet au client en UTF-8 ; KrnSesCtl 30 : la session a-t-elle
+un terminal ?). En SSH : pas de souris, et Alt+lettre ou Maj/Ctrl/Alt+Fn
+ne passent pas toujours : F9 ouvre les menus.
+Parametres : NC [/TEXT | /GUI | /GRAPHICS] [gauche] [droite] ; NC /?
+donne l'aide. /TEXT force le mode texte, /GUI ou /GRAPHICS la fenetre
+de PM ; sans eux, le mode suit la session qui lance North Commander.
   OS2PC APPS\NC.PAS                         -> NC.EXE
 
 Traducteur de langue (TRANSLAT.EXE, dossier Productivite)
