@@ -2557,17 +2557,21 @@ Const
   F1E9 : Array Of Byte = ($9E, $6E, $6B, $28, 0);
   F1E8 : Array Of Byte = ($9B, $3E, $BC, $20, 0);
 
-Procedure FMul10;
-Begin
-  ALoad(@FTen);
-  FMul;
+Procedure FMul10; Assembler;
+Asm
+  LDA #<FTen
+  LDX #>FTen
+  JSR ALoad
+  JMP FMul
 End;
 
-Procedure FDiv10;
-Begin
-  FtoA;
-  FLoad(@FTen);
-  FDiv;
+Procedure FDiv10; Assembler;
+Asm
+  JSR FtoA
+  LDA #<FTen
+  LDX #>FTen
+  JSR FLoad
+  JMP FDiv
 End;
 
 { FAC := FAC + 0,5 (ou + 1) }
@@ -2762,15 +2766,24 @@ Asm
   JSR FDiv10
   INC $0F
   JMP @3
+  { moins de 1E8 : un seul produit par 1E9 (puis divisions par 10 au
+    besoin) plutot que neuf produits par 10 dont les arrondis
+    s'additionnent (1/3 donnait .333333334) }
 @4:
   LDA #<F1E8
   LDX #>F1E8
   JSR FCmpC
   CMP #$FF
   BNE @5
-  JSR FMul10
-  DEC $0F
-  JMP @4
+  LDA #<F1E9
+  LDX #>F1E9
+  JSR ALoad
+  JSR FMul
+  LDA $0F
+  SEC
+  SBC #9
+  STA $0F
+  JMP @3
 @5:
   LDA #<FHalf
   LDX #>FHalf
@@ -6630,14 +6643,19 @@ Begin
   Asm JSR $FC58 End;
 End;
 
-Procedure DoText;
-Begin
-  Asm JSR $FB39 End;
+{ TEXT : page 1 puis SETTXT ; GR : basse resolution (LORES) et page 1
+  puis SETGR (comme le BASIC d'origine, apres un HGR) }
+Procedure DoText; Assembler;
+Asm
+  BIT $C054
+  JMP $FB39
 End;
 
-Procedure DoGr;
-Begin
-  Asm JSR $FB40 End;
+Procedure DoGr; Assembler;
+Asm
+  BIT $C056
+  BIT $C054
+  JMP $FB40
 End;
 
 Procedure DoColor;
@@ -6964,14 +6982,16 @@ Asm
   BNE @4
 End;
 
-Procedure DoHgr;
-Begin
-  DoHgrX($20);
+Procedure DoHgr; Assembler;
+Asm
+  LDA #$20
+  JMP DoHgrX
 End;
 
-Procedure DoHgr2;
-Begin
-  DoHgrX($40);
+Procedure DoHgr2; Assembler;
+Asm
+  LDA #$40
+  JMP DoHgrX
 End;
 
 Procedure DoHColor; Assembler;
@@ -7647,11 +7667,24 @@ Asm
   JMP ($E00C)
 End;
 
+{ demarrage a chaud ($E003, Ctrl+C du moniteur) : si le BASIC n'a jamais
+  ete initialise (amorce d'une disquette qui ne l'a pas fait), CHRGET n'est
+  pas en place en $B1 : demarrage a froid a la place }
+Procedure BasWarm; Assembler;
+Asm
+  LDA $B1
+  CMP #$E6
+  BEQ @1
+  JMP BasCold
+@1:
+  JMP MainLoop
+End;
+
 {$ORG $E000}
 Procedure BasEntry; Assembler;
 Asm
   JMP BasCold
-  JMP MainLoop
+  JMP BasWarm
 End;
 { vecteurs (sauts sans retour : ils ne comptent pas comme des appels
   pour la superposition des cadres) }

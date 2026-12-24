@@ -16,7 +16,81 @@
                                 fichier.dsk : inserer, s : ecran sur la
                                 sortie, p f.ppm : image, q : fin)
 
-  @@ENTETE@@ }
+Fonctionnement
+
+  La machine emulee est un Apple II+ de 48 Ko avec carte langage (16 Ko
+  de RAM en $D000-$FFFF, commutee par $C080-$C08F), soit 64 Ko de RAM :
+
+  - 6502 NMOS complet (codes documentes, mode decimal, nombre de cycles
+    de chaque instruction et page franchie), 1 MHz : 17030 cycles par
+    trame de 60 Hz. Les codes non documentes avancent sans rien faire ;
+    le code $02 (absent du 6502) sert aux services de l'emulateur
+    (amorce du Disk II), ce qui ne gene aucun programme.
+  - ROM : 12 Ko de $D000 a $FFFF, lus dans C:\APPLE2\OS2ZERO.ROM. C'est
+    la ROM MAISON d'OS2-Zero, ecrite en Pascal (APPS/APPLEROM.PAS) et
+    compilee par OS2PC -CAPPLEIIROM (compilateur Pascal -> 6502 R65,
+    inclus dans OS2PC) : moniteur compatible (points d'entree COUT,
+    RDKEY, GETLN, HOME, PLOT, PRBYTE... aux adresses d'origine, page 3,
+    moniteur interactif : examen, depot, G, M, L absent) et BASIC
+    compatible Applesoft (memes jetons, memes adresses de la page zero,
+    memes messages d'erreur, nombres en 5 octets). Elle ne reprend
+    aucun octet des ROM d'Apple ni de Microsoft. Une autre ROM de 12 Ko
+    (ou la fin d'une image de 16 ou 20 Ko) se charge par /ROM: ou par
+    Fichier -> Charger une autre ROM.
+  - Clavier : $C000 (bit 7 : touche prete) et $C010 ; tampon de 64 Ko
+    pour le collage du presse-papiers (Fichier -> Coller), tape a la
+    cadence ou le programme lit le clavier. Minuscules -> majuscules,
+    fleches gauche/droite -> Ctrl+H et Ctrl+U, haut et bas -> Ctrl+K et
+    Ctrl+J, Ctrl+lettre -> code de controle, F12 = Ctrl+Reset.
+  - Video : texte 40 x 24 (police maison 5 x 7 dans ce source, inverse
+    et clignotant), basse resolution 40 x 48 en 16 couleurs, haute
+    resolution 280 x 192 (couleurs par paires de points et bit 7 de
+    chaque octet, ou monochrome vert ou blanc), modes mixtes (4 lignes
+    de texte), pages 1 et 2 ($C050-$C057). L'image fait 560 x 384
+    (points doubles) dans une image de 8 bits par point.
+  - Son : le haut-parleur ($C030) est note au cycle pres puis converti
+    en un flux de 44100 Hz (filtre passe-haut) pour MDM.DLL.
+  - Manettes : PDL(0) et PDL(1) ($C064, $C065, remise a zero par $C070)
+    et boutons ($C061, $C062) par GAMEPAD.DLL, ou la souris dans la
+    fenetre (position -> manettes, boutons -> boutons).
+  - Disk II dans le connecteur 6, deux lecteurs, images de 140 Ko
+    (.DSK et .DO dans l'ordre des secteurs de DOS 3.3, .PO dans l'ordre
+    de ProDOS), en lecture et en ecriture : la piste sous la tete est
+    convertie en quartets (champs d'adresse D5 AA 96 et de donnees
+    D5 AA AD, codage 6 et 2, volume 254) que le programme du 6502 lit et
+    ecrit par $C08C-$C08F du connecteur ; phases du moteur pas a pas
+    (demi-pistes), moteur, choix du lecteur. Une piste ecrite est
+    decodee de nouveau en secteurs, et l'image est enregistree sur le
+    disque de l'hote toutes les 5 secondes et a l'ejection. L'amorce
+    (connecteur 6) charge le secteur 0 en $0800 et saute en $0801 comme
+    la carte d'origine, puis les secteurs suivants par le point d'entree
+    $C65C : c'est le chemin pris par les secteurs d'amorce de DOS 3.3
+    et de ProDOS, mais faute d'images libres de droits, ce niveau de
+    compatibilite n'a ete essaye qu'avec des disquettes maison
+    (/TEST : amorce, lecture et ecriture d'une piste par le registre).
+    Les protections contre la copie (pistes non standard, minutage fin
+    du registre a decalage) ne sont pas reproduites.
+  - Connecteur 7 : carte de service d'OS2-Zero : SAVE NOM et LOAD NOM du
+    BASIC de la ROM maison enregistrent et relisent le programme en
+    texte (NOM.BAS) dans C:\APPLE2.
+  - Programmes : .BIN (en-tete de 4 octets : adresse et longueur, comme
+    BSAVE ; produits par OS2PC -CAPPLEIIBIN) charges puis lances ; .BAS
+    (texte) tapes puis RUN ; .DSK/.DO/.PO inseres puis demarrage.
+
+  Le frontal reprend celui de l'emulateur Atari ST (APPS/ATARIST.PAS) :
+  un fil d'emulation (trames de 1/60 s rythmees par DosSleep, vitesse
+  normale, double ou maximale) et le fil de Presentation Manager (menus
+  Fichier, Machine, Options, Aide ; image 560 x 384 recopiee par
+  GpiDrawBits). APPLE2 /FS ouvre sa propre session plein ecran (VESA
+  640 x 480 en 256 couleurs, ou VGA 16 couleurs avec /VGA) : Ctrl+Echap
+  revient au bureau, Ctrl+Fin quitte. Reglages dans OS2.INI
+  (application APPLE2). APPLE2 /TEST fait les essais sur COM1 (BASIC,
+  LIST, chaines, binaire, moniteur, Disk II) ; /TRACE:n y ajoute la
+  trace des n premieres instructions.
+
+  Exemples (C:\APPLE2) : BONJOUR, GAMME et BARRES (Pascal compile par
+  OS2PC -CAPPLEIIBIN), BIENVENU, TABLES, SPIRALE, COULEURS et DEVINE
+  (BASIC en texte). }
 
 Program Apple2;
 
@@ -999,7 +1073,7 @@ End;
 
 { execute jusqu'a la fin de la trame }
 Procedure CpuRun(Til : LongInt);
-Var Op : LongInt;
+Var Op : LongInt; F : TOpProc;
 Begin
   While (Cyc < Til) And Not CpuJam Do
   Begin
@@ -1008,7 +1082,9 @@ Begin
     RPC := (RPC + 1) And $FFFF;
     CurOp := Op;
     Inc(Cyc, CycTab[Op]);
-    OpTab[Op];
+    { (appel par une variable : OS2PC n'appelle pas OpTab[Op] ecrit seul) }
+    F := OpTab[Op];
+    F;
   End;
 End;
 
@@ -3695,7 +3771,7 @@ End;
 { ==================================================================== }
 
 Var
-  TestFails : LongInt;
+  TestFails, TraceN : LongInt;
 
 Procedure TestScreen;
 Var R : LongInt;
@@ -3738,11 +3814,88 @@ Begin
   Dummy := TestWaitLine(']', 60);
 End;
 
+{ Disk II sans fichier : image en memoire (secteur d'amorce maison), puis
+  une piste lue et recrite quartet par quartet par $C0EC/$C0ED comme le
+  fait une RWTS, et decodee de nouveau en secteurs }
+Const
+  TestBoot : Array[0..22] Of Byte = ($01, $A0, $00, $B9, $20, $08, $F0, $09, $09, $80,
+    $20, $ED, $FD, $C8, $4C, $03, $08, $20, $8E, $FD, $4C, $69, $FF);
+  TestBootMsg = 'AMORCE DISK II';
+
+Procedure TestDisk;
+Var I, T, O, Graine, N, Trouve : LongInt; Ok : Boolean; Sauve : PBytes; Piste : PBytes;
+Begin
+  If DkData[0] = Nil Then DkData[0] := BigMem(DiskSize + 16);
+  Sauve := BigMem(4096 + 16);
+  Piste := BigMem(TrkNib + 16);
+  If (DkData[0] = Nil) Or (Sauve = Nil) Or (Piste = Nil) Then
+  Begin
+    TestCheck('Disk II (memoire)', False);
+    Exit;
+  End;
+  FillChar(DkData[0]^, DiskSize, 0);
+  Graine := 12345;
+  For I := 4096 To DiskSize - 1 Do
+  Begin
+    Graine := (Graine * 1103 + 12345) And $FFFFFF;
+    DkData[0]^[I] := (Graine Shr 8) And $FF;
+  End;
+  For I := 0 To 22 Do DkData[0]^[I] := TestBoot[I];
+  For I := 1 To Length(TestBootMsg) Do DkData[0]^[$20 + I - 1] := Ord(TestBootMsg[I]);
+  DkPresent[0] := True; DkPro[0] := False; DkProt[0] := False; DkPath[0] := ''; DkDirty[0] := False;
+  DkTrk := -1;
+  MachinePower;
+  TestCheck('Disk II : amorce (connecteur 6)', TestWaitLine('*', 300) And ScreenHas(TestBootMsg));
+  { piste 17 : lecture des quartets (champ d'adresse D5 AA 96 attendu) }
+  T := 17;
+  DkCur := 0; DkHalf[0] := T * 2; DkMotor := True;
+  Dummy := DkIo(14, False, 0); Dummy := DkIo(12, False, 0);
+  Trouve := 0;
+  For I := 0 To TrkNib - 1 Do
+  Begin
+    Piste^[I] := DkIo(12, False, 0);
+    If (I >= 2) And (Piste^[I - 2] = $D5) And (Piste^[I - 1] = $AA) And (Piste^[I] = $96) Then Inc(Trouve);
+  End;
+  TestCheck('Disk II : lecture d''une piste (16 champs d''adresse)', Trouve = 16);
+  { la piste est effacee dans l'image puis recrite par le registre }
+  O := T * 16 * 256;
+  Move(DkData[0]^[O], Sauve^[0], 4096);
+  FillChar(DkData[0]^[O], 4096, 0);
+  Dummy := DkIo(13, False, 0); Dummy := DkIo(15, False, 0);
+  For I := 0 To TrkNib - 1 Do
+  Begin
+    Dummy := DkIo(13, True, Piste^[I]);
+    Dummy := DkIo(12, False, 0);
+  End;
+  Dummy := DkIo(14, False, 0); Dummy := DkIo(12, False, 0);
+  DkFlushTrack;
+  Ok := True; N := 0;
+  For I := 0 To 4095 Do
+    If DkData[0]^[O + I] <> Sauve^[I] Then
+    Begin
+      Ok := False; Inc(N);
+    End;
+  TestCheck('Disk II : ecriture d''une piste (6 et 2, 4096 octets ; ' + IStr(N) + ' differences)', Ok);
+  DkDirty[0] := False; DkPresent[0] := False; DkTrk := -1; DkMotor := False;
+  { (Sauve et Piste : rendus a la fin du programme) }
+End;
+
 Procedure TestMain(Bin : String);
 Begin
   TestFails := 0;
-  ComOut('APPLE2 /TEST : ROM ' + RomName);
+  ComOut('APPLE2 /TEST : ROM ' + RomName + ', vecteur RESET $' + Hx(Rd($FFFC) Or (Rd($FFFD) Shl 8), 4));
   MachinePower;
+  For TestFails := 1 To TraceN Do
+  Begin
+    ComOut('T ' + Hx(RPC, 4) + ' ' + Hx(Rd(RPC), 2) + ' ' + Hx(RA, 2) + ' ' + Hx(RX, 2) + ' ' + Hx(RY, 2) + ' ' +
+           Hx(RS, 2) + ' ' + Hx(GetP, 2));
+    Cyc := 0;
+    CpuRun(1);
+  End;
+  TestFails := 0;
+  RunFrame(1);
+  ComOut('APPLE2 /TEST : apres une trame, PC=$' + Hx(RPC, 4) + ' A=$' + Hx(RA, 2) + ' S=$' + Hx(RS, 2) +
+         ' cycles ' + IStr(TotCyc) + ' arret ' + IStr(Ord(CpuJam)));
   TestCheck('invite du BASIC (OS2-ZERO ][ puis ])', TestWaitLine(']', 300) And ScreenHas('OS2-ZERO ]['));
   { petit programme BASIC }
   TestHome;
@@ -3774,6 +3927,8 @@ Begin
   KeyPush(3); KeyPush(13);
   TestCheck('retour au BASIC (Ctrl+C)', TestWaitLine(']', 120));
   TestScreen;
+  TestDisk;
+  TestScreen;
   If TestFails = 0 Then ComOut('APPLE2 /TEST : tout est correct')
   Else ComOut('APPLE2 /TEST : ' + IStr(TestFails) + ' essai(s) en echec');
 End;
@@ -3798,7 +3953,7 @@ Begin
   WriteLn('  fichier       .DSK, .DO ou .PO : disquette du lecteur 1 (d'#130'marrage) ;');
   WriteLn('                .BIN : binaire (en-t'#136'te de 4 octets) charg'#130' puis lanc'#130' ;');
   WriteLn('                .BAS : programme BASIC en texte, tap'#130' puis RUN.');
-  WriteLn('  /TEST         Essai sans fen'#136'tre (BASIC, binaire, moniteur), sur COM1.');
+  WriteLn('  /TEST         Essai sans fen'#136'tre (BASIC, binaire, moniteur, Disk II), sur COM1.');
   WriteLn('  /?            Affiche cette aide.');
   WriteLn;
   WriteLn('SAVE NOM et LOAD NOM (BASIC) utilisent le r'#130'pertoire C:\APPLE2.');
@@ -3810,6 +3965,7 @@ Var
   OptTest : Boolean;
 
 Begin
+  TraceN := 0;
   FsMode := False; FsNoVbe := False; OptTest := False; StartArg := ''; TestBin := ''; RomArg := '';
   ArgI := 1;
   While ArgI <= ParamCount Do
@@ -3825,6 +3981,7 @@ Begin
     Else If (UArg = '/VGA') Or (UArg = '-VGA') Then FsNoVbe := True
     Else If (UArg = '/TEST') Or (UArg = '-TEST') Then OptTest := True
     Else If (Copy(UArg, 1, 5) = '/ROM:') Or (Copy(UArg, 1, 5) = '-ROM:') Then RomArg := Copy(Arg, 6, 255)
+    Else If OptTest And (Copy(UArg, 1, 7) = '/TRACE:') Then TraceN := SVal(Copy(Arg, 8, 9), 0)
     Else If OptTest Then TestBin := Arg
     Else StartArg := Arg;
     Inc(ArgI);
