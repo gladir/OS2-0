@@ -477,6 +477,12 @@ Const
     grise et carte d'extension verte. Numeros pris a l'ecart de la suite }
   IC_CLOCKSET = 465; OB_CLOCKSET = 165; ClkTitle = 'Date et heure';
   IC_DDINSTAL = 466;
+  { Multimedia : Zero Scream Tracker (ST.PAS, lecteur et editeur de
+    modules .STM et .MOD en mode texte, demande 175) : petit moniteur
+    noir au bandeau rouge dont l'ecran montre les quatre colonnes d'un
+    pattern ; OB_STMOD : module .MOD ou .STM ouvert par lui. Numeros pris
+    a l'ecart de la suite }
+  IC_STRACKER = 475; OB_STMOD = 175;
   { Systeme OS2-Zero : OS-9 Level I en fenetre et OS-9 Level I plein ecran
     (APPS/OS9.PAS, terminal OS-9 du Color Computer, emulateur du 68B09E et
     noyau OS-9 recrits en Pascal) : televiseur gris dont l'ecran vert
@@ -22754,6 +22760,26 @@ Begin
 End;
 
 { type de l'objet d'apres le nom du fichier }
+{ .MOD : module de musique (Zero Scream Tracker) ou source Modula-2 ? Un
+  module a des octets nuls dans ses 600 premiers octets (titre et noms des
+  samples completes par des zeros, finetune...), jamais un source }
+Function IsMusicMod(Path : String) : Boolean;
+Var H, A, I : LongInt; B : Array[0..599] Of Byte;
+Begin
+  IsMusicMod := False;
+  H := 0; A := 0;
+  If DosOpen(Z(Path), LongInt(@H), LongInt(@A), 0, 0, 1, $40, 0) <> 0 Then Exit;
+  A := 0;
+  If DosRead(H, LongInt(@B), 600, LongInt(@A)) <> 0 Then A := 0;
+  Dummy := DosClose(H);
+  For I := 0 To A - 1 Do
+    If B[I] = 0 Then
+    Begin
+      IsMusicMod := True;
+      Exit;
+    End;
+End;
+
 Procedure FileKind(S : String; IsDir : Boolean; Var Icon, Obj : LongInt);
 Var E : String;
 Begin
@@ -22784,6 +22810,12 @@ Begin
   Begin
     { musique MP3 ou liste de lecture : ouverte par le Lecteur MP3 }
     Icon := IC_MP3PLAY; Obj := OB_MP3;
+  End
+  Else If (E = 'STM') And FileExists('C:\ST.EXE') Then
+  Begin
+    { module de Scream Tracker 2 (.STM) : ouvert par Zero Scream Tracker
+      (un .MOD n'y va que si c'est un module de musique, voir IsMusicMod) }
+    Icon := IC_STRACKER; Obj := OB_STMOD;
   End
   Else If ((E = 'BMP') Or (E = 'PCX') Or (E = 'GIF') Or (E = 'PNG') Or (E = 'JPG') Or (E = 'JPE') Or
            (E = 'TIF') Or (E = 'ICO') Or (E = 'CUR') Or (E = 'PPM') Or (E = 'LBM') Or (E = 'DIB')) And
@@ -22910,6 +22942,13 @@ Begin
   Begin
     S := Copy(Ent(K)^.Key, 2, 255);
     FileKind(S, Ent(K)^.Key[1] = '0', Icon, Obj);
+    { module de musique .MOD : Zero Scream Tracker (un source Modula-2
+      .MOD garde son icone) }
+    If (Obj <> OB_DIR) And (ExtOf(S) = 'MOD') And FileExists('C:\ST.EXE') Then
+      If IsMusicMod(Dir + S) Then
+      Begin
+        Icon := IC_STRACKER; Obj := OB_STMOD;
+      End;
     If Obj = OB_DIR Then J := NewItem(V, Icon, Obj, S, Dir + S + '\')
     Else J := NewItem(V, Icon, Obj, S, Dir + S);
     If J >= 0 Then It(J)^.Size := Ent(K)^.Size;
@@ -23244,7 +23283,7 @@ Begin
     OB_HTML : SortCat := 21;
     OB_WORDDOC, OB_XLSDOC, OB_PROJDOC, OB_MDBDOC, OB_SLNDOC, OB_LGODOC : SortCat := 22;
     OB_IMAGE : SortCat := 23;
-    OB_SOUND, OB_SONG, OB_MP3 : SortCat := 24;
+    OB_SOUND, OB_SONG, OB_MP3, OB_STMOD : SortCat := 24;
     OB_ARCFILE : SortCat := 25;
     OB_ATARIPRG, OB_AMIGAHNK, OB_C64DSK : SortCat := 10;
   Else
@@ -23545,6 +23584,13 @@ Begin
           Dummy := NewItem(V, IC_MP3PLAY, OB_GAME, 'Lecteur MP3', 'C:\MP3PLAY.EXE');
         If FileExists('C:\NOTATOR.EXE') Then
           Dummy := NewItem(V, IC_NOTATOR, OB_GAME, 'Notator for OS2-Zero', 'C:\NOTATOR.EXE');
+        { Zero Scream Tracker (ST.PAS, demande 175) : lecteur et editeur de
+          modules .STM et .MOD en mode texte, a la facon de Scream Tracker
+          2.2 ; programme VIO : lance dans une fenetre OS/2 (RunWindowOf),
+          aussi en plein ecran par la commande ST ; sans fichier, il se place
+          dans C:\ST (exemples) }
+        If FileExists('C:\ST.EXE') Then
+          Dummy := NewItem(V, IC_STRACKER, OB_GAME, 'Zero Scream Tracker', 'C:\ST.EXE');
         { Essai OpenGL : OPENGL.DLL (OpenGL 1.1, interface PGL) }
         If FileExists('C:\GLTEST.EXE') Then
           Dummy := NewItem(V, IC_SCREEN, OB_GAME, 'Essai OpenGL', 'C:\GLTEST.EXE');
@@ -25322,6 +25368,30 @@ Begin
         GLn(Hps, X + 20, Y + 12, X + 20, Y + 20, CLR_BLUE);
         GLn(Hps, X + 24, Y + 9, X + 24, Y + 23, CLR_BLUE);
         GLn(Hps, X + 28, Y + 6, X + 28, Y + 26, CLR_BLUE);
+      End;
+    IC_STRACKER :
+      Begin
+        { petit moniteur noir : bandeau rouge, barre de menus bleue et les
+          quatre colonnes d'un pattern (notes vertes, ligne du curseur
+          blanche), sur un pied gris }
+        GBox(Hps, X + 1, Y + 7, X + 30, Y + 30, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 3, Y + 9, X + 28, Y + 28, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 3, Y + 26, X + 28, Y + 28, CLR_RED, DRO_FILL);
+        GLn(Hps, X + 3, Y + 25, X + 28, Y + 25, CLR_BLUE);
+        For K := 0 To 3 Do
+        Begin
+          GLn(Hps, X + 9 + K * 6, Y + 10, X + 9 + K * 6, Y + 23, CLR_DARKGRAY);
+          For R := 0 To 5 Do
+            If ((K * 5 + R * 3) Mod 4) <> 1 Then
+            Begin
+              If R = 2 Then
+                GLn(Hps, X + 4 + K * 6, Y + 22 - R * 2, X + 7 + K * 6, Y + 22 - R * 2, CLR_WHITE)
+              Else
+                GLn(Hps, X + 4 + K * 6, Y + 22 - R * 2, X + 7 + K * 6, Y + 22 - R * 2, CLR_GREEN);
+            End;
+        End;
+        GBox(Hps, X + 12, Y + 4, X + 19, Y + 6, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 7, Y + 2, X + 24, Y + 3, CLR_PALEGRAY, DRO_FILL);
       End;
     IC_MP3PLAY :
       Begin
@@ -32489,6 +32559,14 @@ Begin
       If FileExists('C:\DIGAUDIO.EXE') Then RunPm('C:\DIGAUDIO.EXE', QArg(It(K)^.Path)) Else OpenViewer(It(K)^.Path);
     OB_SONG : RunPm('C:\NOTATOR.EXE', QArg(It(K)^.Path));
     OB_MP3 : RunPm('C:\MP3PLAY.EXE', QArg(It(K)^.Path));
+    { module .MOD ou .STM : Zero Scream Tracker (programme VIO) dans une
+      fenetre OS/2, le module en parametre (il le charge et le joue) }
+    OB_STMOD :
+      Begin
+        RunArgs := QArg(It(K)^.Path);
+        RunWindowOf('C:\ST.EXE', 'Zero Scream Tracker', DirOf(It(K)^.Path));
+        RunArgs := '';
+      End;
     OB_ARCFILE : RunPm('C:\ARCHIVE.EXE', QArg(It(K)^.Path));
     OB_ATARIPRG : RunPm('C:\ATARIST.EXE', QArg(It(K)^.Path));
     OB_AMIGAHNK : RunPm('C:\AMIGA.EXE', QArg(It(K)^.Path));

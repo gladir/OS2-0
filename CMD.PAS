@@ -3045,9 +3045,9 @@ Procedure UnknownCommand;Forward;
 { Commandes externes (programmes en mode texte du CD) montrees par HELP
   quand leur fichier est present (repertoire C:\ ou celui de CMD.EXE) }
 Const
- NExtCmd=110;
+ NExtCmd=111;
  ExtCmdName:Array[1..NExtCmd]of String[8]=(
-'123','ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','DEBUG','DIS6502','DIS6809','DIS8080','DISCRAY1','DISDCU','DISEXE','DISKCOMP','DISKCOPY','DISKPC','DISNT','DISOBJ','DISOVL','DISPAK','DISPCODE','DISPRG','DISSYS','DISZ80','DOSKEY','EDIT','EDLIN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PING','PSCRIPT','PYTHON3','QP','REPLACE','RESTORE','RUSTC','SETVER','SHARE','SORT','SQLCMD','SUBST','SYS','TD','TREE','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
+'123','ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','DEBUG','DIS6502','DIS6809','DIS8080','DISCRAY1','DISDCU','DISEXE','DISKCOMP','DISKCOPY','DISKPC','DISNT','DISOBJ','DISOVL','DISPAK','DISPCODE','DISPRG','DISSYS','DISZ80','DOSKEY','EDIT','EDLIN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PING','PSCRIPT','PYTHON3','QP','REPLACE','RESTORE','RUSTC','SETVER','SHARE','SORT','SQLCMD','ST','SUBST','SYS','TD','TREE','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
  ExtCmdDesc:Array[1..NExtCmd]of String[80]=(
   'Zero 1-2-3 : tableur fa'#135'on Lotus 1-2-3 (fichiers .WK1, .WKS, .WK3, .WK4)',
   'Compilateur Ada (OS/2, Windows et DOS)',
@@ -3079,9 +3079,25 @@ Const
   'Transf'#130'rer une adresse URL (HTTP, HTTPS)',
   'Zero CodeView : d'#130'bogueur en mode texte des programmes',
   'D'#130'boguer un programme',
+  { desassembleurs DIS* du depot DEV-COOLS : leurs descriptions manquaient, ce
+    qui decalait celles des commandes suivantes dans HELP }
+  'D'#130'sassembleur du MOS 6502',
+  'D'#130'sassembleur du Motorola 6809',
+  'D'#130'sassembleur de l''Intel 8080 et 8085',
+  'D'#130'sassembleur du Cray-1',
+  'D'#130'compilateur d''unit'#130's Delphi compil'#130'es (.DCU)',
+  'D'#130'sassembleur de programmes .EXE (MZ 16 bits, PE 32 bits) en source MASM',
   'Comparer deux disquettes ou images de disquette',
   'Copier une disquette ou une image de disquette',
   'Copier des fichiers dans une image de disque FAT',
+  'Analyseur et d'#130'sassembleur d''images PE/COFF de Windows NT',
+  'Analyser et d'#130'sassembler un fichier objet .OBJ',
+  'D'#130'sassembleur d''overlays DOS (.OVL)',
+  'D'#130'sassembleur de cartouches .PAK du TRS-80 Color Computer 3',
+  'D'#130'sassembleur de p-code UCSD p-System',
+  'D'#130'sassembleur des programmes .PRG de l''Atari ST',
+  'D'#130'sassembleur de noyaux et pilotes DOS (MSDOS.SYS, IO.SYS, .SYS)',
+  'D'#130'sassembleur du Zilog Z80',
   'Rappel et '#130'dition des commandes tap'#130'es',
   #144'diteur de texte plein '#130'cran (mode texte, menus, souris)',
   #144'diteur de texte en ligne de commande',
@@ -3131,6 +3147,7 @@ Const
   'Contr'#147'le du partage des fichiers',
   'Trier les lignes d''un fichier texte',
   'SQL Server en ligne de commande (fichiers .MDF)',
+  'Zero Scream Tracker : lecteur et '#130'diteur de modules .STM et .MOD',
   'Associer une lettre d''unit'#130' '#133' un r'#130'pertoire',
   'Transf'#130'rer les fichiers syst'#138'me sur un disque',
   'Zero Turbo Debugger : d'#130'bogueur texte (CPU, points d''arr'#136't)',
