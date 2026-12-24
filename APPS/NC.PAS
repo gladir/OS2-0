@@ -6307,7 +6307,7 @@ Procedure ShowHelp;
 Begin
   BufFree(VBuf);
   HL(VBuf, '  ' + AppTitle + ' ' + NcVersion + ' pour OS/2-0');
-  HL(VBuf, '  Gestionnaire de fichiers '#133' deux panneaux (d''apr'#138's NC.PAS du d'#130'p'#153't NORTONCOMMANDER-0)');
+  HL(VBuf, '  Gestionnaire de fichiers '#133' deux panneaux (d''apr'#138's NC.PAS du d'#130'p'#147't NORTONCOMMANDER-0)');
   HL(VBuf, '');
   HL(VBuf, '  TOUCHES DE FONCTION (barre du bas ; cliquer un bouton = appuyer la touche)');
   HL(VBuf, '    F1  Aide                F6  Renommer ou d'#130'placer');
@@ -7551,7 +7551,7 @@ Procedure About;
 Begin
   Msg(AppTitle + ' ' + NcVersion + ' pour OS/2-0' + #13#13 +
       'Gestionnaire de fichiers '#133' deux panneaux pour le Presentation Manager, d''apr'#138's NC.PAS' + #13 +
-      'du d'#130'p'#153't NORTONCOMMANDER-0 (Sylvain Maltais, gladir.com).' + #13#13 +
+      'du d'#130'p'#147't NORTONCOMMANDER-0 (Sylvain Maltais, gladir.com).' + #13#13 +
       'Panneaux bref, complet, info, arbre et vue rapide ; visualiseur ASCII et' + #13 +
       'hexad'#130'cimal ; '#130'diteur ; menu utilisateur ; recherche de fichiers ; NCD.');
 End;

@@ -452,6 +452,8 @@ Les fichiers .EXE, .COM, .CMD et .BAT restent lancés directement, comme avant. 
 	</tr>
 </table>
 
+<b>Corrigé :</b> l'aide et la boîte « À propos » de North Commander écrivaient « dépÖt » au lieu de « dépôt ».
+
 ## Grep pour OS2Zero (APPS/ZGREP.PAS)
 
 
