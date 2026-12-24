@@ -7303,3 +7303,35 @@ admin motdepasse [courriel] [titre], /BACKUP, /STATS. Details :
 \SERVER\CMS\LISEZMOI.TXT.
   MKPAK CMS.PAK ..\CMS LOG TEMP BACKUP CONFIG
   OS2PC APPS\CMSADMIN.PAS                   -> CMSADMIN.EXE
+
+Zero Turbo Pascal (TURBO.EXE, dossier Developer Kit)
+----------------------------------------------------
+
+Environnement de developpement integre en mode texte (source TURBO.PAS,
+un seul fichier compile par OS2PC) dans l'esprit de l'EDI de Turbo
+Pascal 7 : memes menus, boites de dialogue et touches, en francais, mais
+la compilation se fait avec OS2PC.EXE. TURBO [fichier...] [/TEST] ; il
+tourne en session OS/2 plein ecran ou dans une fenetre OS/2 (objet Zero
+Turbo Pascal du dossier Developer Kit). Programme OS/2 PE 32 bits : pas
+de limite de 64 Ko par fichier comme l'EDI d'origine sous DOS.
+  - menus Fichier, Edition, Chercher, Executer, Compiler, Deboguer,
+    Outils, Options, Fenetre, Aide ; ligne d'etat cliquable ; souris ;
+  - editeur a fenetres multiples : coloration syntaxique, touches
+    WordStar (Ctrl+K, Ctrl+Q...) et CUA, blocs, annulation multiple,
+    chercher et remplacer (casse, mot entier, expressions regulieres) ;
+  - Compiler (Alt+F9), Make (F9), Build : le texte de l'editeur est
+    compile par OS2PC (boite Compilation avec la ligne en cours) ; une
+    erreur place le curseur sur la ligne et l'identificateur en cause,
+    message en rouge, liste dans la fenetre Messages ;
+  - Executer (Ctrl+F9), ecran utilisateur (Alt+F5) ; Tracer (F7), Pas a
+    pas (F8) et Aller au curseur (F4) ouvrent OS2-Zero Debugger ;
+    Evaluer (Ctrl+F4) et Espions pour les expressions constantes ;
+  - Outils -> Grep (Maj+F2) : lignes trouvees dans la fenetre Messages ;
+  - aide integree a liens (Ctrl+F1 sur un mot, Maj+F1 index) ;
+    configuration dans TURBO.TP.
+Dans une fenetre OS/2, F10, Alt+F9, Alt+F10, Alt+F5 et Alt+F4 restent
+les touches de la fenetre : Ctrl+F10 ouvre la barre de menus, et
+Compiler se choisit par le menu ou par un clic sur la ligne d'etat.
+TURBO /TEST : 61 essais (editeur, recherche, evaluateur, aide,
+compilation et execution par OS2PC, Grep, position d'une erreur) sur
+COM1.

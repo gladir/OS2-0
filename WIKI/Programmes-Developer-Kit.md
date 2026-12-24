@@ -43,6 +43,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Vitrine Studio Code : menu Chat et clavardage avec ZeroCode (nouveau)](#vitrine-studio-code--menu-chat-et-clavardage-avec-zerocode-nouveau)
 - [Logo (APPS/LOGO.PAS)](#logo-appslogopas)
 - [ZeroCode (APPS/ZEROCODE.PAS)](#zerocode-appszerocodepas)
+- [Zero Turbo Pascal (TURBO)](#zero-turbo-pascal-turbo)
 
 ## Test de charge (APPS/PMETER.PAS)
 
@@ -1706,6 +1707,68 @@ Autres limites : le TLS ne vérifie pas les certificats (comme l'Agent conversat
 	</tr>
 	<tr>
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVKIT_ZEROCODE.png" width="400" alt="L'objet ZeroCode dans le dossier Developer Kit"><br><i>L'objet ZeroCode dans le dossier Developer Kit</i></td>
+		<td></td>
+	</tr>
+</table>
+
+## Zero Turbo Pascal (TURBO)
+
+Le dossier <b>Developer Kit</b> contient l'objet <b>Zero Turbo Pascal</b> (TURBO.EXE, source [TURBO.PAS](https://github.com/gladir/OS2-0/blob/main/TURBO.PAS), un seul fichier d'environ 13 000 lignes compilé par OS2PC ; icône d'un écran bleu avec sa barre de menus grise, son cadre double et une boîte au bouton vert) : un <b>environnement de développement intégré en mode texte</b> (80 × 25) qui reprend l'organisation, les menus, les boîtes de dialogue et les touches de l'EDI de Turbo Pascal 7, traduits en français, mais qui compile avec <b>OS2PC</b> au lieu du compilateur intégré de l'EDI d'origine. Il tourne dans une session OS/2 plein écran (<code>TURBO</code> depuis l'invite de commandes) ou dans une fenêtre OS/2 du bureau (l'objet du Developer Kit, ou <code>TURBO</code> dans une Fenêtre OS/2). C'est un programme OS/2 PE 32 bits : les lignes des fichiers sont dans le tas, sans la limite de 64 Ko ni le manque de mémoire de l'EDI d'origine sous DOS.
+
+<code>TURBO [fichier...] [/TEST]</code> : chaque fichier s'ouvre dans sa fenêtre d'édition ; <code>/TEST</code> lance les essais automatiques (voir plus bas).
+
+<ul>
+<li><b>Écran</b> : barre de menus en haut, bureau, fenêtres numérotées (cadre double pour la fenêtre active, case de fermeture, case de zoom, numéro, ascenseurs, position ligne:colonne et étoile de modification), ligne d'état en bas (rappel des touches, cliquable à la souris ; aide de l'élément de menu choisi ; message d'erreur du compilateur en rouge). Écran et clavier par VIOCALLS et KBDCALLS (seules les cellules changées sont écrites) ; souris par MOUCALLS en plein écran, par la console de PMVIOP dans une fenêtre OS/2.</li>
+<li><b>Menus</b> (mêmes éléments que l'EDI de Turbo Pascal 7) :
+<ul>
+<li><b>Fichier</b> : Nouveau, Ouvrir (F3), Enregistrer (F2), Enregistrer sous, Tout enregistrer, Changer de répertoire, Imprimer, Configuration de l'imprimante, Session OS/2 (CMD.EXE, <code>EXIT</code> pour revenir), Quitter (Alt+X), et les 5 derniers fichiers fermés ;</li>
+<li><b>Édition</b> : Annuler (Alt+Retour arrière), Refaire, Couper (Maj+Suppr), Copier (Ctrl+Inser), Coller (Maj+Inser), Effacer (Ctrl+Suppr), Afficher le presse-papiers ;</li>
+<li><b>Chercher</b> : Chercher, Remplacer, Chercher encore (Ctrl+L), Aller à la ligne, Dernière erreur du compilateur, Chercher l'erreur (adresse d'une erreur d'exécution → procédure, par la carte .MAP d'OS2PC), Chercher la procédure ;</li>
+<li><b>Exécuter</b> : Exécuter (Ctrl+F9), Pas à pas (F8), Tracer (F7), Aller au curseur (F4), Réinitialiser le programme (Ctrl+F2), Paramètres ;</li>
+<li><b>Compiler</b> : Compiler (Alt+F9), Make (F9), Build, Destination (Disque / Mémoire), Cible (OS/2 PE, OS/2 LX, MS-DOS 16 bits), Fichier principal, Effacer le fichier principal, Informations ;</li>
+<li><b>Déboguer</b> : Points d'arrêt, Pile des appels (Ctrl+F3), Registres, Espions, Sortie, Écran utilisateur (Alt+F5), Évaluer/modifier (Ctrl+F4), Ajouter un espion (Ctrl+F7), Ajouter un point d'arrêt ;</li>
+<li><b>Outils</b> : Messages, Aller au suivant (Alt+F8), Aller au précédent (Alt+F7), Grep (Maj+F2), puis les outils configurés (Maj+F3 à Maj+F10) ;</li>
+<li><b>Options</b> : Compilateur, Mémoire, Éditeur de liens, Débogueur, Répertoires, Outils, Environnement (Préférences, Éditeur, Souris, Démarrage, Couleurs), Ouvrir, Enregistrer (TURBO.TP), Enregistrer sous ;</li>
+<li><b>Fenêtre</b> : Mosaïque, Cascade, Tout fermer, Rafraîchir l'affichage, Taille/Déplacer (Ctrl+F5), Zoom (F5), Suivante (F6), Précédente (Maj+F6), Fermer (Alt+F3), Liste (Alt+0) ;</li>
+<li><b>Aide</b> : Sommaire, Index (Maj+F1), Rubrique (Ctrl+F1), Aide précédente (Alt+F1), Utiliser l'aide, Fichiers d'aide, Directives de compilation, Mots réservés, Unités standard, Langage Pascal, Messages d'erreur, À propos (« Zero Turbo Pascal », EDI texte d'OS2-Zero, compilateur OS2PC).</li>
+</ul></li>
+<li><b>Éditeur</b> : touches de l'EDI de Turbo Pascal 7 (WordStar et CUA) : Ctrl+S/D/E/X, Ctrl+A/F et Ctrl+flèches (mot), Ctrl+R/C, Ctrl+W/Z, Ctrl+Pg.préc/Pg.suiv, Ctrl+T, Ctrl+Y, Ctrl+N, Ctrl+P, Ctrl+Q (S, D, E, X, R, C, B, K, P, Y, F, A, [, ], 0 à 9), blocs Ctrl+K (B, K, T, L, C, V, Y, H, R, W, I, U, P, 0 à 9), Maj+flèches, Ctrl+O I (retrait automatique), Ctrl+O T (tabulations). Coloration syntaxique Pascal (mots réservés, commentaires, chaînes, nombres, directives, assembleur), insertion ou refrappe, retrait automatique, blocs persistants ou non, annulation et rétablissement multiples, copie .BAK.</li>
+<li><b>Recherche et remplacement</b> : casse, mot entier, expression régulière (<code>^ $ . * + ? [ ] [^ ] \</code>), sens, portée (tout ou bloc), origine (curseur ou toute la portée), demande avant chaque remplacement ou tout remplacer (<code>&amp;</code> = le texte trouvé).</li>
+<li><b>Compilation par OS2PC</b> : comme l'EDI d'origine compile le texte de l'éditeur, le texte de la fenêtre est écrit dans un source temporaire (<code>TURBO$$$.PAS</code>) dont la première ligne reçoit les directives des boîtes Options → Compilateur et Mémoire ; OS2PC.EXE (à côté de TURBO.EXE, sinon <code>C:\OS2PC.EXE</code>) est lancé en arrière-plan avec <code>-PRG -v -w</code>, la cible, les symboles, la carte et les répertoires. La boîte <b>Compilation</b> montre le fichier principal, la ligne en cours (mémoire partagée <code>\SHAREMEM\OS2PC.PRG</code>, comme Pascal Developer), la mémoire libre et le résultat. Une erreur place le curseur sur sa ligne et sur l'identificateur en cause, la ligne en rouge, le message en rouge dans la ligne d'état ; tous les messages vont dans la fenêtre Messages. Make (F9) ne recompile que si le source a changé ; Build compile toujours ; les fichiers modifiés sont enregistrés avant (Options → Environnement → Préférences).</li>
+<li><b>Exécuter</b> (Ctrl+F9) : compile si besoin, puis lance le programme dans la même session ; l'écran de l'EDI fait place à l'écran utilisateur, que l'on revoit par Alt+F5 ou dans la fenêtre Sortie. Un programme de Presentation Manager s'ouvre sur le bureau.</li>
+<li><b>Déboguer</b> : OS2PC n'écrit pas d'informations de ligne ; Tracer (F7) et Pas à pas (F8) compilent avec la carte .MAP (<code>-GD</code>) et ouvrent le programme dans <a href="#os2-zero-debugger-appsos2dbgpas">OS2-Zero Debugger</a>, arrêté au début du programme ; Aller au curseur (F4) l'arrête à l'entrée de la procédure ou de la fonction du curseur (<code>/ARRET:NOM</code>). Évaluer/modifier et les Espions calculent les expressions constantes (entiers, réels, chaînes, <code>Ord</code>, <code>Chr</code>, <code>Sqrt</code>, <code>SizeOf</code>, <code>High</code>, constantes du source, format <code>,H</code>...) ; les points d'arrêt sont gardés et montrés en rouge (Ctrl+F8).</li>
+<li><b>Outils → Grep</b> (Maj+F2) : la commande GREP (<code>-n -H -i $WORD *.PAS</code> par défaut, <code>$WORD</code> = mot sous le curseur) ; ses lignes vont dans la fenêtre Messages, Entrée ouvre le fichier à la ligne. Sans GREP.EXE, <a href="Programmes-Système#grep-pour-os2zero-appszgreppas">Grep pour OS2Zero</a> s'ouvre sur le bureau.</li>
+<li><b>Aide intégrée</b>, navigable par liens comme celle de l'EDI d'origine : 111 rubriques (menus, touches de l'éditeur, compilation, débogage, options, mots réservés, directives, types, procédures et fonctions des unités System, Dos, Crt et Strings, messages d'erreur d'OS2PC et erreurs d'exécution) ; Tab et Maj+Tab choisissent un lien, Entrée le suit, Alt+F1 revient, Maj+F1 ouvre l'index (recherche par les premières lettres), Ctrl+F1 l'aide du mot sous le curseur, F1 l'aide de l'élément de menu ou de la boîte. Aide → Fichiers d'aide ouvre aussi PASCAL.INF dans VIEW.</li>
+<li><b>Configuration</b> : <code>TURBO.TP</code> (texte <code>CLE=VALEUR</code> : options du compilateur, répertoires, outils, préférences, couleurs, fichiers récents) ; bureau <code>TURBO.DSK</code> (fenêtres ouvertes) si les préférences le demandent.</li>
+</ul>
+
+<b>Dans une fenêtre OS/2</b>, Presentation Manager garde ses touches du système : F10 (menu de la fenêtre ; Ctrl+F10 ouvre alors la barre de menus de l'EDI, ce que rappelle la ligne d'état), Alt+F9 (réduire ; Compiler par le menu ou par un clic sur la ligne d'état), Alt+F10 (agrandir), Alt+F5 (restaurer), Alt+F4 (fermer après confirmation, sans enregistrer : quitter plutôt par Alt+X), Maj+Inser et Ctrl+Inser (presse-papiers de PM). Les autres touches (Ctrl+F9, Ctrl+Pg.suiv, Maj+F1, Ctrl+flèches...) sont lues dans la file de touches de la console de PMVIOP (<code>WinConsoleReadKeyEvent</code>), qui garde l'état de Ctrl, Maj et Alt.
+
+<b>Essais</b> : <code>TURBO /TEST</code> fait 61 essais sans fenêtre et écrit le résultat sur COM1 : éditeur (frappe, annulation, blocs, mots, lignes), recherche et expressions régulières, coloration, enregistrement, évaluateur, aide (111 rubriques, 280 liens valides), compilation par OS2PC d'un programme modifié dans l'éditeur et de sa sortie (<code>Somme=110</code>), Make, Grep, et position d'une erreur volontaire (ligne 4, colonne 8). Dans QEMU : <code>=== TURBO TEST : 61 reussi(s), 0 echec(s) ===</code>.
+
+<b>Défaut relevé dans OS2-Zero Debugger</b> : <code>OS2DBG /ARRET:Main</code> échoue (« symbole introuvable : Main ») parce que le symbole <code>_TPF_Main</code> de la carte a la même adresse que le point d'entrée et que le tri des symboles écarte les adresses en double ; Zero Turbo Pascal lance donc OS2DBG sans <code>/ARRET</code> pour s'arrêter au début du programme (le point d'entrée). <code>/ARRET:</code> sur une procédure fonctionne.
+
+<img width="720" height="400" alt="Zero Turbo Pascal : deux fenêtres d'édition en mosaïque, coloration syntaxique" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TURBO.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TURBO_MENU.png" width="400" alt="Le menu Compiler"><br><i>Le menu Compiler</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TURBO_COMPILE.png" width="400" alt="La boîte Compilation : compilation réussie par OS2PC"><br><i>La boîte Compilation : compilation réussie par OS2PC</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TURBO_ERREUR.png" width="400" alt="Une erreur de compilation : la ligne en rouge, le curseur sur l'identificateur, le message dans la ligne d'état"><br><i>Erreur de compilation : ligne en rouge, curseur sur l'identificateur, message dans la ligne d'état</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TURBO_MESSAGES.png" width="400" alt="La fenêtre Messages avec les messages d'OS2PC"><br><i>La fenêtre Messages avec les messages d'OS2PC</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TURBO_AIDE.png" width="400" alt="Aide sur WriteLn (Ctrl+F1) avec ses liens"><br><i>Aide sur WriteLn (Ctrl+F1) avec ses liens</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TURBO_GREP.png" width="400" alt="Outils, Grep : les lignes trouvées dans la fenêtre Messages"><br><i>Outils → Grep : les lignes trouvées dans la fenêtre Messages</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TURBO_FENETRE.png" width="400" alt="Zero Turbo Pascal dans une fenêtre OS/2, menu Exécuter"><br><i>Dans une fenêtre OS/2 : le menu Exécuter</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TURBO_DEBOGUER.png" width="400" alt="Aller au curseur (F4) : OS2-Zero Debugger arrêté à l'entrée de la fonction CARRE"><br><i>Aller au curseur (F4) : OS2-Zero Debugger arrêté à l'entrée de CARRE</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TURBO_DOSSIER.png" width="400" alt="L'objet Zero Turbo Pascal dans le dossier Developer Kit"><br><i>L'objet Zero Turbo Pascal dans le dossier Developer Kit</i></td>
 		<td></td>
 	</tr>
 </table>

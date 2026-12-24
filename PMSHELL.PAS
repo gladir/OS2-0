@@ -498,6 +498,10 @@ Const
     en PSP : page Web (barre de titre bleu nuit, titre, lignes de texte) et
     crayon jaune qui l'ecrit }
   IC_CMSADMIN = 303;
+  { Developer Kit : Zero Turbo Pascal (TURBO.PAS), EDI texte du compilateur
+    OS2PC : ecran bleu a double cadre blanc, barre de menus grise, lignes de
+    code et boite grise de compilation au bouton vert }
+  IC_TURBO = 304;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4; CBS_OWNERDRAW = $0100;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -22427,6 +22431,10 @@ Begin
           exemples dans C:\QBASIC }
         If FileExists('C:\QBASIC.EXE') Then
           Dummy := NewItem(V, IC_QBASIC, OB_GAME, 'Zero QBasic', 'C:\QBASIC.EXE');
+        { Zero Turbo Pascal : EDI en mode texte (plein ecran ou fenetre OS/2)
+          qui compile par OS2PC }
+        If FileExists('C:\TURBO.EXE') Then
+          Dummy := NewItem(V, IC_TURBO, OB_GAME, 'Zero Turbo Pascal', 'C:\TURBO.EXE');
         { Zero C# Developer : EDI du compilateur Zero C# (CSC.EXE, cibles
           OS/2, Windows et DOS), exemples dans C:\CSHARP }
         If FileExists('C:\CSDEV.EXE') Then
@@ -26054,6 +26062,26 @@ Begin
         GLn(Hps, X + 7, Y + 11, X + 18, Y + 11, CLR_WHITE);
         GLn(Hps, X + 4, Y + 8, X + 12, Y + 8, CLR_YELLOW);
         GBox(Hps, X + 2, Y + 4, X + 29, Y + 5, CLR_CYAN, DRO_FILL);
+      End;
+    IC_TURBO :
+      Begin
+        { ecran bleu de Zero Turbo Pascal : barre de menus grise, fenetre a
+          double cadre blanc, lignes de code blanches et jaunes, boite grise
+          de compilation avec son bouton vert }
+        FBox(Hps, X + 1, Y + 3, X + 30, Y + 28, CLR_DARKBLUE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 24, X + 29, Y + 27, CLR_PALEGRAY, DRO_FILL);
+        GLn(Hps, X + 4, Y + 26, X + 5, Y + 26, CLR_RED);
+        GLn(Hps, X + 10, Y + 26, X + 11, Y + 26, CLR_RED);
+        GLn(Hps, X + 16, Y + 26, X + 17, Y + 26, CLR_RED);
+        GBox(Hps, X + 3, Y + 6, X + 28, Y + 22, CLR_WHITE, DRO_OUTLINE);
+        GBox(Hps, X + 5, Y + 8, X + 26, Y + 20, CLR_WHITE, DRO_OUTLINE);
+        GLn(Hps, X + 7, Y + 18, X + 15, Y + 18, CLR_WHITE);
+        GLn(Hps, X + 9, Y + 16, X + 20, Y + 16, CLR_YELLOW);
+        GLn(Hps, X + 9, Y + 14, X + 17, Y + 14, CLR_WHITE);
+        GLn(Hps, X + 7, Y + 12, X + 12, Y + 12, CLR_WHITE);
+        FBox(Hps, X + 14, Y + 9, X + 29, Y + 15, CLR_PALEGRAY, CLR_BLACK);
+        GBox(Hps, X + 18, Y + 10, X + 25, Y + 11, CLR_GREEN, DRO_FILL);
+        GBox(Hps, X + 2, Y + 4, X + 29, Y + 4, CLR_CYAN, DRO_FILL);
       End;
     IC_CSDEV :
       Begin

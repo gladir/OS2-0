@@ -8838,8 +8838,9 @@ Begin
             Developer Kit : Test de charge (PMETER de DEV-COOLS) }
           (U = 'FDISKPM.EXE') Or (U = 'PMETER.EXE') Or
           { Developer Kit : Pascal Developer et OS2PC (base) ; ses 55 exemples
-            sont dans le sous-repertoire PASCAL du CD, toujours copie (C:\PASCAL) }
-          (U = 'PASDEV.EXE') Or (U = 'OS2PC.EXE') Or (U = 'GETSRC.EXE') Or (U = 'CALC.EXE') Or (U = 'EXPLORER.EXE') Or
+            sont dans le sous-repertoire PASCAL du CD, toujours copie (C:\PASCAL) ;
+            Zero Turbo Pascal (EDI texte du meme compilateur) }
+          (U = 'PASDEV.EXE') Or (U = 'OS2PC.EXE') Or (U = 'TURBO.EXE') Or (U = 'GETSRC.EXE') Or (U = 'CALC.EXE') Or (U = 'EXPLORER.EXE') Or
           (U = 'PAINT.EXE') Or (U = 'WORDIUM.EXE') Or (U = 'EXCELSIO.EXE') Or
           { dossier Science du bureau, et donnees de l'Anatomie 3D }
           (U = 'ASTRO.EXE') Or (U = 'SIMUPLAN.EXE') Or (U = 'CS3DA.EXE') Or (U = 'ELEMENTS.EXE') Or
