@@ -1404,6 +1404,42 @@ CURL -L -o PAGE.HTM https&colon.//www.gladir.com/
 :exmp.
 :p.Tapez :hp2.CURL /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_WGET.WGET:elink..
+:h2 res=280 id=C_CV.CV
+:i1.CV
+:i1.Zero CodeView
+:i1.d&ea.bogueur en mode texte
+:p.:hp2.CV:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+CV [options] [programme [arguments]]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2./43, /50:ehp2.
+:pd.nombre de lignes demand&ea. (si la session le permet)
+:pt.:hp2./B:ehp2.
+:pd.noir et blanc
+:pt.:hp2./M:ehp2.
+:pd.sans souris
+:pt.:hp2./S, /F:ehp2.
+:pd.avec (d&ea.faut) ou sans &ea.change d'&ea.cran
+:pt.:hp2./C"cmds":ehp2.
+:pd.commandes ex&ea.cut&ea.es au d&ea.marrage (s&ea.par&ea.es par ;)
+:pt.:hp2./ASCII128:ehp2.
+:pd.cadres dessin&ea.s avec les caract&eg.res - | +
+:pt.:hp2./TEST:ehp2.
+:pd.essais automatiques (r&ea.sultats sur le port s&ea.rie COM1)
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Zero CodeView, d&ea.bogueur en mode texte (session plein &ea.cran ou fen&ec.tre OS/2) avec les menus de CodeView &colon. Fichier, Edition, Vue, Recherche, Ex&ea.cute, Surveille, Options, Appels, Aide. Il lance le programme (PE ou LX) sous contr&oc.le et l'arr&ec.te &ag. son point d'entr&ea.e &colon. fen&ec.tres Source (source, mixte, assembleur 386), M&ea.moire, Registres, 8087, Locale, Surveille et Commande.
+:p.Touches &colon. F5 ex&ea.cuter, F8 trace, F10 pas, F7 jusqu'au curseur, F9 point d'arr&ec.t, F2 registres, F3 mode, F4 &ea.cran du programme, F6 fen&ec.tre suivante, F1 aide. Commandes &colon. G, T, P, BP, BC, BL, D, E, R, U, K, L, ?, W?, Q... Les symboles viennent de la carte .MAP d'OS2PC (option -GD).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+CV C&colon.\CV\CVDEMO.EXE
+CV /C"BP CARRE;G" C&colon.\CV\CVDEMO.EXE
+:exmp.
+:p.Tapez :hp2.CV /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_DEBUG.DEBUG:elink., :link reftype=hd refid=C_OS2PC.OS2PC:elink..
 :h2 res=158 id=C_DEBUG.DEBUG
 :i1.DEBUG
 :i1.d&ea.bogueur

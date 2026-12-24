@@ -12365,7 +12365,7 @@ Begin
   DbgProc := P;
 End;
 
-{ KrnTaskCtl 60 a 69 : 60 armer (le prochain processus lance par l'appelant
+{ KrnTaskCtl 60 a 71 : 60 armer (le prochain processus lance par l'appelant
   est debogue) ; 61 etat (0 s'execute, 1 arrete : evenement en P2 (256 point
   d'entree, 1 pas, 3 point d'arret, sinon exception), 2
   termine : code de sortie en P2) ; 62 registres (16 x 4 octets en P2 :
@@ -12373,7 +12373,11 @@ End;
   63 changer les registres (memes 10 premiers) ; 64 lire, 65 ecrire la
   memoire (P2 : adresse, longueur, tampon) ; 66 reprendre (P2 : 1 pas a pas) ;
   67 arreter ; 68 terminer ; 69 informations (entree, base, taille, LX) ;
-  70 point d'arret materiel temporaire en P2 (0 : aucun ; une DLL partagee) }
+  70 point d'arret materiel temporaire en P2 (0 : aucun ; une DLL partagee) ;
+  71 etat du coprocesseur (x87) du fil arrete : les 108 octets de FNSAVE
+  (mot de commande, d'etat, etiquettes, pointeurs, ST(0) a ST(7)) que
+  CtxSwitch a ranges sous TkEsp quand ce fil a cede le processeur
+  (Zero CodeView, fenetre 8087) }
 Function KrnDebug(Op, P1, P2 : LongInt) : LongInt;
 Var P, F, A, N, B, K, T, E : LongInt;
 Begin
@@ -12501,6 +12505,18 @@ Begin
       End;
     68 : If Procs[P].Running Then KillOther(P, 1);
     70 : Procs[P].DbgHw := P2;
+    71 :
+      Begin
+        T := Procs[P].DbgTask;
+        If (P2 = 0) Or (T < 0) Or (T = CurTask) Or (TkUsed[T] <> 3) Or (TkEsp[T] = 0) Then
+        Begin
+          KrnDebug := -1;
+          Exit;
+        End;
+        { la pile du fil est hors de la fenetre du processus (memoire commune) }
+        MoveMem(TkEsp[T], P2, 108);
+        KrnDebug := 108;
+      End;
     69 :
       If P2 <> 0 Then
       Begin
@@ -12585,7 +12601,7 @@ End;
 Function KrnTaskCtl(Op, P1, P2, P3 : LongInt) : LongInt;
 Var P, S, Sz, T0, K, J, M : LongInt; T : String;
 Begin
-  If (Op >= 60) And (Op <= 70) Then
+  If (Op >= 60) And (Op <= 71) Then
   Begin
     KrnTaskCtl := KrnDebug(Op, P1, P2);
     Exit;
