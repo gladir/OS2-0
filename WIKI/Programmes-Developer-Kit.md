@@ -47,6 +47,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [ZeroCode (APPS/ZEROCODE.PAS)](#zerocode-appszerocodepas)
 - [Zero Turbo Pascal (TURBO)](#zero-turbo-pascal-turbo)
 - [Zero QuickPascal (QP.PAS)](#zero-quickpascal-qppas)
+- [Zero Turbo Debugger (TD.PAS)](#zero-turbo-debugger-tdpas)
 
 ## Test de charge (APPS/PMETER.PAS)
 
@@ -366,6 +367,8 @@ Les <b>symboles</b> viennent de la table des importations du programme (les appe
 
 Le <b>noyau</b> donne au débogueur ce qu'il faut (<code>KrnTaskCtl</code> 60 à 70, que DOSCALLS appelle pour <code>DosExecPgm</code> avec <code>EXEC_TRACE</code> ou <code>EXEC_ASYNCRESULTDB</code>) : le programme lancé est suivi en pas à pas (drapeau TF) jusqu'à son point d'entrée, où sa tâche est mise à l'arrêt (nouvel état de tâche que l'ordonnanceur saute) ; INT 1 et INT 3 d'un programme débogué arrêtent sa tâche au lieu de le terminer, et une exception le garde arrêté jusqu'à ce que le débogueur le laisse finir. Le débogueur lit l'état, les registres du cadre d'interruption (avec ou sans code d'erreur), lit et écrit la mémoire du programme (sa fenêtre de 4 Mo est projetée le temps de la copie), le modifie, le reprend en pas à pas ou non, l'arrête (TF posé dans les drapeaux sauvés de ses tâches) et le termine ; le programme débogué meurt avec son débogueur. Les DLL étant partagées par tous les processus, un arrêt temporaire dans une DLL (F4, F8 ou Alt+F8 vers PMWIN) n'écrit pas INT 3 dans leur code, ce qui tuerait les autres programmes : c'est un <b>point d'arrêt matériel</b> (DR0, DR7) que le noyau charge seulement quand il passe au programme débogué, et qu'il retire quand il est atteint (DR6).
 
+<b>Nouveau</b> : <code>KrnTaskCtl</code> 71 et 72 lisent et écrivent l'état du coprocesseur x87 (zone <code>FNSAVE</code> de 108 octets) du fil arrêté ; ils servent la fenêtre Coprocesseur de <a href="#zero-turbo-debugger-tdpas">Zero Turbo Debugger</a> (voir [Amorce et noyau](Amorce-et-noyau#débogage--état-du-coprocesseur-dun-programme-arrêté-nouveau)).
+
 Écrire le débogueur a montré qu'un nom de variable identique à une constante prédéfinie d'OS2PC (<code>MONO</code> de l'unité Graph) est pris pour la constante : la variable s'appelle autrement.
 
 <b>Nouveau</b> (options pour Pascal Developer) : <code>OS2DBG /ARRET:NOM programme [arguments]</code> exécute le programme depuis son point d'entrée jusqu'à l'entrée du symbole NOM (une procédure de la carte .MAP d'OS2PC, ou <code>Main</code> : le début du corps du programme Pascal), avec un point d'arrêt temporaire comme F4 ; <code>/RETOUR</code> continue ensuite jusqu'au retour de cette procédure dans l'appelant (comme Alt+F8). Un symbole introuvable (programme compilé sans <code>-GD</code>) laisse le programme arrêté à son point d'entrée, avec un message dans la barre d'état. Ce sont les commandes Tracer, Pas à pas, Aller au curseur et Jusqu'au retour du menu Exécuter de <a href="#pascal-developer-pasdevpas-et-dossier-developer-kit">Pascal Developer</a>.
@@ -376,7 +379,7 @@ Essai dans QEMU avec un petit programme compilé par <code>OS2PC -GD</code> (pro
 
 <img width="640" height="480" alt="OS2-Zero Debugger : /ARRET:Main arrêté au début du programme (Main)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS2DBG_MAIN.png" />
 
-<b>Nouveau</b> (noyau) : <code>KrnTaskCtl</code> 71 lit l'état du coprocesseur (108 octets de FNSAVE) du fil arrêté ; il sert à la fenêtre 8087 de <a href="#zero-codeview-cvpas">Zero CodeView</a>, qui reprend le mécanisme de débogage d'OS2-Zero Debugger dans une interface en mode texte (voir <a href="Amorce-et-noyau#débogage-des-programmes--krntaskctl-60-à-71-nouveau">Amorce et noyau</a>).
+<b>Nouveau</b> (noyau) : <code>KrnTaskCtl</code> 71 lit l'état du coprocesseur (108 octets de FNSAVE) du fil arrêté ; il sert à la fenêtre 8087 de <a href="#zero-codeview-cvpas">Zero CodeView</a>, qui reprend le mécanisme de débogage d'OS2-Zero Debugger dans une interface en mode texte (voir <a href="Amorce-et-noyau#débogage-des-programmes--krntaskctl-60-à-72-nouveau">Amorce et noyau</a>).
 
 ## Zero CodeView (CV.PAS)
 
@@ -1966,5 +1969,72 @@ Essayé dans OS2-Zero (QEMU), en plein écran et dans une fenêtre OS/2 : menus 
 	<tr>
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/QP_MSGRAPH.png" width="400" alt="DESSIN.PAS : MSGraph dans une fenêtre"><br><i>DESSIN.PAS : MSGraph dans une fenêtre</i></td>
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/QP_DEVKIT.png" width="400" alt="L'objet Zero QuickPascal dans le dossier Developer Kit"><br><i>L'objet Zero QuickPascal dans le dossier Developer Kit</i></td>
+	</tr>
+</table>
+
+## Zero Turbo Debugger (TD.PAS)
+
+Le dossier <b>Developer Kit</b> contient l'objet <b>Zero Turbo Debugger</b> (TD.EXE, source [TD.PAS](https://github.com/gladir/OS2-0/blob/main/TD.PAS), un seul fichier d'environ 11 500 lignes compilé par OS2PC ; icône d'un écran bleu avec sa barre de menus grise, une fenêtre CPU cyan à double cadre — ligne rouge du point d'arrêt, ligne bleue de l'instruction choisie, volet des registres — et une coccinelle rouge) : un <b>débogueur en mode texte</b> (80 × 25) dans l'esprit de Turbo Debugger 3.x de Borland, avec ses fenêtres, ses menus (traduits en français, avec les mêmes touches), ses menus locaux et ses boîtes de dialogue. Il tourne dans une session OS/2 plein écran (<code>TD</code> depuis l'invite de commandes) ou dans une fenêtre OS/2 du bureau (l'objet du Developer Kit, ou <code>TD</code> dans une Fenêtre OS/2), avec la souris dans les deux cas.
+
+<code>TD [options] [programme [arguments]]</code> : <code>-sd&lt;rép&gt;</code> répertoires des sources (séparés par <code>;</code>), <code>-c&lt;fichier&gt;</code> fichier de configuration (<code>TD.CFG</code> par défaut, cherché dans le répertoire courant puis dans celui de TD.EXE), <code>-p</code> sans souris, <code>-ds</code> / <code>-dn</code> / <code>-dp</code> échange d'écran toujours, jamais ou intelligent (défaut), <code>-h</code>, <code>-?</code> ou <code>/?</code> la syntaxe, <code>/TEST</code> les essais automatiques (voir plus bas). Les options s'écrivent avec <code>-</code> ou <code>/</code>.
+
+<b>Débogage réel</b> : comme <a href="#os2-zero-debugger-appsos2dbgpas">OS2-Zero Debugger</a>, dont il reprend le mécanisme (le code est recopié dans TD.PAS, sans unité partagée), le programme est lancé par <code>DosExecPgm</code> en mode traçage (<code>EXEC_TRACE</code>) : le noyau l'arrête à son point d'entrée, puis donne par <code>KrnTaskCtl</code> 61 à 72 son état, ses registres, sa mémoire (lecture et écriture), la reprise normale ou en pas à pas (drapeau TF), l'arrêt (Ctrl+Break), la fin, les informations de son image et le point d'arrêt matériel DR0. Les points d'arrêt sont de vrais <code>INT 3</code> posés à la reprise et retirés à l'arrêt. Le débogueur et le programme partagent la session : l'écran du programme (écran utilisateur, Alt+F5) est sauvé et rendu à chaque exécution.
+
+<ul>
+<li><b>Écran</b> : barre de menus en haut avec l'indicateur d'état à droite (PRÊT, MENU, INVITE, EXÉC, MACRO, ATTENTE), bureau, fenêtres numérotées (cadre double pour la fenêtre active, case de fermeture, case de zoom, numéro), ligne d'état en bas (touches F1 à F10 ; Alt et Ctrl tenus montrent leurs propres touches ; message du dernier arrêt).</li>
+<li><b>Menus</b> :
+<ul>
+<li><b>≡</b> (Système, « = » à l'écran : Alt+Espace) : À propos, Repeindre le bureau, Restaurer la disposition ;</li>
+<li><b>Fichier</b> : Ouvrir (programme et arguments), Changer de répertoire, Informations (programme, état, image, symboles, mémoire), Session OS/2 (<code>EXIT</code> pour revenir), Charger des symboles (une autre carte .MAP d'OS2PC), Reloger la table, Quitter (Alt+X) ;</li>
+<li><b>Édition</b> : Copier (Maj+F3), Coller (Maj+F4, dans une zone de saisie), Copier dans le journal, Volet dans le journal ;</li>
+<li><b>Vue</b> : Points d'arrêt, Pile, Journal, Espions, Variables, Module (F3), Fichier, CPU, Mémoire, Registres, Coprocesseur, Historique, Hiérarchie et Messages de PM (grisés, voir les limites), Presse-papiers, Autre (une deuxième fenêtre Module, Mémoire ou Fichier) ;</li>
+<li><b>Exécuter</b> : Exécuter (F9), Aller au curseur (F4), Tracer (F7), Pas à pas (F8, saute les appels, <code>REP</code> et <code>LOOP</code>), Exécuter jusqu'à (Alt+F9), Jusqu'au retour (Alt+F8), Animer (trace en continu), Retour arrière (Alt+F4), Trace d'instruction (Alt+F7), Arguments, Réinitialiser le programme (Ctrl+F2) ;</li>
+<li><b>Arrêts</b> : Basculer (F2), À l'adresse (Alt+F2), Mémoire changée, Expression vraie, Point d'arrêt matériel (DR0 : aussi dans le code partagé d'une DLL), Tout supprimer ;</li>
+<li><b>Données</b> : Inspecter, Évaluer/modifier (Ctrl+F4), Ajouter un espion (Ctrl+F7), Valeur de retour (EAX et ST(0)) ;</li>
+<li><b>Options</b> : Langage (syntaxe des nombres : source, Pascal <code>$</code>, assembleur <code>h</code>), Macros (créer Alt+=, arrêter Alt+-, supprimer), Affichage (échange d'écran, format des entiers, tabulations, délai d'Animer, historique complet), Chemin des sources, Enregistrer et Restaurer les options (<code>TD.CFG</code>) ;</li>
+<li><b>Fenêtre</b> : Zoom (F5), Suivante (F6), Volet suivant (Tab), Taille/position (Ctrl+F5), Icône/restaurer, Fermer (Alt+F3), Annuler la fermeture (Alt+F6), Écran utilisateur (Alt+F5), Liste des fenêtres (Alt+0) ;</li>
+<li><b>Aide</b> : Sommaire, Index (Maj+F1), Rubrique précédente (Alt+F1), Utiliser l'aide.</li>
+</ul></li>
+<li><b>Menus locaux</b> (Alt+F10 ou bouton droit ; Ctrl+lettre pour un élément) dans chaque fenêtre et chaque volet : code (Aller à, Origine, Suivre, Appelant, Précédent, Chercher, Voir le source, Nouvel EIP, Assembler), registres (Incrémenter, Décrémenter, Zéro, Changer, 32 bits), drapeaux, mémoire (Aller à, Chercher, Modifier, Suivre, Afficher comme octets, mots, doubles mots, Comp, Single, Real, Double, Extended, Bloc : effacer, déplacer, remplir, lire et écrire un fichier), pile, espions, points d'arrêt (Options : condition, nombre de passages, action arrêter / écrire une expression dans le journal / exécuter une affectation), journal (fichier, commentaire), variables, module, fichier, historique, coprocesseur, pile des appels, presse-papiers, inspecteur.</li>
+<li><b>Fenêtre CPU</b> : cinq volets (Tab) comme celle de Turbo Debugger : code désassemblé (étiquettes <code>#MODULE#nom:</code>, appels et sauts nommés par les symboles, ligne rouge des points d'arrêt, triangle sur EIP), registres et drapeaux (ce qui a changé au dernier pas en jaune, modifiables), mémoire, pile (triangle sur ESP). Un <b>assembleur</b> intégré (Ctrl+A ou taper dans le volet code) écrit les instructions dans le programme.</li>
+<li><b>Fenêtres</b> : Module (le source du programme, trouvé à côté de l'EXE ou par le chemin des sources, au niveau des procédures, voir les limites), Espions, Points d'arrêt, Pile (chaîne des EBP, avec les procédures appelantes), Journal (arrêts, points d'arrêt qui écrivent, commentaires ; fichier journal), Variables (symboles du programme ; paramètres <code>[ebp+8]</code>... et locales du cadre choisi), Mémoire, Registres, Coprocesseur (pile x87 ST(0) à ST(7), mots de contrôle et d'état, adresses de l'instruction et de la donnée), Historique (instructions exécutées en pas à pas, avec Retour arrière), Fichier (texte ou hexadécimal), Presse-papiers, Inspecteurs.</li>
+<li><b>Expressions</b> (Évaluer, Espions, Inspecter, conditions) : nombres décimaux, <code>$</code> ou <code>h</code> hexadécimaux, caractères <code>'A'</code>, registres 32, 16 et 8 bits, segments, drapeaux, symboles (<code>CARRE</code>, <code>MODULE.nom</code>), mémoire <code>[esp+4]</code>, <code>byte ptr [..]</code>, pointeur suivi <code>p^</code>, <code>+ - * / div mod shl shr and or xor not</code>, comparaisons, <code>ST(i)</code> ; affectation <code>eax := 0</code>.</li>
+<li><b>Symboles</b> : exportations des DLL chargées, importations du programme (adresses de l'IAT et fonctions appelées), carte <code>.MAP</code> d'OS2PC (option <code>-GD</code> : procédures et fonctions, <code>Main</code>) et point d'entrée (<code>MODULE.Entry</code>). Deux noms à la même adresse sont gardés comme <b>alias</b> : <code>Main</code>, qui a l'adresse du point d'entrée, se trouve (c'est la correction du défaut de <code>OS2DBG /ARRET:Main</code>, faite ici dans TD.PAS ; OS2DBG.PAS n'est pas changé).</li>
+<li><b>Points d'arrêt globaux</b> (Mémoire changée, Expression vraie) : le programme s'exécute alors instruction par instruction (les appels de DLL et du noyau en une fois, jusqu'à leur retour), ce qui est lent comme dans le débogueur d'origine ; la ligne d'état compte les instructions.</li>
+<li><b>Ctrl+Break</b> (ou Ctrl+C ; dans une fenêtre OS/2, <b>Ctrl+C</b> : Ctrl+Break n'y parvient pas au débogueur) arrête le programme qui s'exécute. Si le noyau l'arrête dans son propre code (l'interruption de l'horloge), TD lit sur la pile l'adresse où le programme reprendra et s'arrête là, dans le code du programme.</li>
+<li><b>Aide intégrée</b>, navigable par liens (Tab, Entrée, Alt+F1) : 31 rubriques (menus, fenêtres, expressions, assembleur, touches, souris, session, noyau, limites) ; F1 donne l'aide de la fenêtre, du menu ou de la boîte de dialogue en cours.</li>
+<li><b>Configuration</b> : <code>TD.CFG</code> (texte <code>NOM=VALEUR</code> : langage, échange d'écran, entiers, tabulations, sources, délai d'Animer, historique complet, espions, macros et disposition des fenêtres).</li>
+</ul>
+
+<b>Dans une fenêtre OS/2</b>, Presentation Manager garde ses touches du système : F10 (Ctrl+F10 ouvre alors la barre de menus de TD), Alt+F10 (agrandir : Maj+F10 ouvre le menu local), Alt+F4, Alt+F5 et Alt+F9 ; Ctrl+Break n'arrive pas au débogueur (Ctrl+C le remplace) ; les clics de la souris passent par la console de PMVIOP.
+
+<b>Limites</b> (dites aussi dans l'aide, rubrique Limites) : OS2PC n'écrit ni numéros de ligne ni informations de type ; la fenêtre Module travaille donc au niveau des procédures (F2 et F4 sur une ligne visent le début de sa procédure ; F4 sur une ligne de la procédure en cours le dit au lieu de partir) et Variables ne montre que les symboles, les paramètres et les locales lus sur la pile ; Hiérarchie (types d'objets) et Messages de PM (le noyau ne trace pas les messages) sont grisés et expliqués ; Retour arrière rend les registres de l'historique, pas la mémoire ; un seul point d'arrêt matériel (DR0) ; un LX (OS/2 d'origine) se charge et s'exécute, mais sans les symboles de ses importations (seul <code>MODULE.Entry</code>) ; l'écran texte d'OS2-Zero a 25 lignes (TD suivrait une session de 43 ou 50 lignes, mais <code>MODE CO80,50</code> les refuse).
+
+<b>Noyau</b> : deux opérations ont été ajoutées au débogage du noyau pour la fenêtre Coprocesseur : <code>KrnTaskCtl 71</code> lit et <code>72</code> écrit l'état x87 (zone FNSAVE de 108 octets) que <code>CtxSwitch</code> a sauvé sur la pile du fil arrêté (voir [Amorce et noyau](Amorce-et-noyau)). TD refuse d'écrire dans les 4 Ko sous ESP du fil arrêté, où le noyau garde ce contexte.
+
+<b>Essais</b> : <code>TD /TEST</code> fait 35 essais sans écran et écrit le résultat sur COM1 : expressions et assembleur, puis un vrai programme (TDTEST.PAS, écrit dans le répertoire temporaire) compilé par OS2PC avec sa carte .MAP, chargé et arrêté au point d'entrée, symboles <code>CARRE</code>, <code>Main</code> (alias du point d'entrée) et <code>TDTEST.Entry</code>, désassemblage, état du coprocesseur (KrnTaskCtl 71 : mot de contrôle 1332h du programme), point d'arrêt sur <code>CARRE</code> et Exécuter (paramètre <code>[esp+4]</code> = 7), Tracer, Jusqu'au retour (EAX = 49), écriture et lecture de la mémoire, Évaluer/modifier un registre, condition d'un point d'arrêt (<code>[esp+4]=3</code>), point d'arrêt global (<code>eax=9</code>), Pas à pas, exécution jusqu'à la fin (code de sortie 58), Réinitialiser. Dans QEMU : 35 essais réussis, 0 échec. Essayés aussi à la main, en plein écran et dans une fenêtre OS/2 : menus, souris, points d'arrêt, espions, Module, Ctrl+Break (Ctrl+C dans la fenêtre) sur une boucle sans fin, chargement d'un LX.
+
+<img width="720" height="400" alt="Zero Turbo Debugger en plein écran : la fenêtre CPU arrêtée au point d'entrée (Main) et la fenêtre Espions" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TD_PLEINECRAN.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TD_ARRET.png" width="400" alt="Arrêt sur le point d'arrêt de CARRE, puis Tracer : espions [ebp+8] et [ebp+8]*[ebp+8]"><br><i>Point d'arrêt sur CARRE (ligne rouge), Tracer, espions</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TD_MENUS.png" width="400" alt="Le menu Exécuter"><br><i>Le menu Exécuter</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TD_FENETRE.png" width="400" alt="Zero Turbo Debugger dans une fenêtre OS/2 : fenêtre CPU arrêtée dans AJOUTE"><br><i>Dans une fenêtre OS/2 : arrêt dans AJOUTE</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TD_MODULE.png" width="400" alt="La fenêtre Module : le source TDDEMO.PAS, triangle sur la procédure en cours"><br><i>La fenêtre Module (niveau des procédures)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TD_POINTS.png" width="400" alt="La fenêtre Points d'arrêt et son menu local"><br><i>Points d'arrêt et leur menu local (Maj+F10 dans une fenêtre)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TD_CTRLBREAK.png" width="400" alt="Ctrl+Break sur une boucle sans fin : arrêt dans Main"><br><i>Ctrl+Break sur une boucle sans fin : arrêt dans le code du programme</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TD_FPU.png" width="400" alt="La fenêtre Coprocesseur : pile x87, mot de contrôle 1332h"><br><i>La fenêtre Coprocesseur (KrnTaskCtl 71)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TD_AIDE.png" width="400" alt="L'aide de la fenêtre CPU avec ses liens"><br><i>L'aide (F1) de la fenêtre CPU</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TD_BUREAU.png" width="400" alt="L'objet Zero Turbo Debugger dans le dossier Developer Kit"><br><i>L'objet Zero Turbo Debugger dans le dossier Developer Kit</i></td>
+		<td></td>
 	</tr>
 </table>

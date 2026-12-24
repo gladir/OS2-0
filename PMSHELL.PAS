@@ -549,6 +549,11 @@ Const
     point d'arret en rouge, ligne courante en cyan, volet des registres)
     et insecte noir (le "bogue") en bas a droite }
   IC_CV = 370;
+  { Developer Kit : Zero Turbo Debugger (TD.PAS), debogueur en mode texte :
+    ecran bleu, barre de menus grise, fenetre CPU cyan a double cadre blanc
+    (ligne rouge du point d'arret, ligne choisie bleue au triangle blanc,
+    volet des registres) et coccinelle rouge }
+  IC_TD = 380;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4; CBS_OWNERDRAW = $0100;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -22752,6 +22757,10 @@ Begin
           exemples dans C:\QP }
         If FileExists('C:\QP.EXE') Then
           Dummy := NewItem(V, IC_QP, OB_GAME, 'Zero QuickPascal', 'C:\QP.EXE');
+        { Zero Turbo Debugger : debogueur en mode texte (plein ecran ou
+          fenetre OS/2) des programmes 32 bits, fenetre CPU, points d'arret }
+        If FileExists('C:\TD.EXE') Then
+          Dummy := NewItem(V, IC_TD, OB_GAME, 'Zero Turbo Debugger', 'C:\TD.EXE');
         { Zero C# Developer : EDI du compilateur Zero C# (CSC.EXE, cibles
           OS/2, Windows et DOS), exemples dans C:\CSHARP }
         If FileExists('C:\CSDEV.EXE') Then
@@ -26535,6 +26544,40 @@ Begin
         GLn(Hps, X + 6, Y + 10, X + 22, Y + 10, CLR_YELLOW);
         GLn(Hps, X + 6, Y + 7, X + 17, Y + 7, CLR_CYAN);
         GBox(Hps, X + 2, Y + 3, X + 29, Y + 4, CLR_PALEGRAY, DRO_FILL);
+      End;
+    IC_TD :
+      Begin
+        { ecran bleu de Zero Turbo Debugger : barre de menus grise, fenetre
+          CPU cyan a double cadre blanc, ligne rouge du point d'arret, ligne
+          choisie bleue au triangle blanc, volet des registres, coccinelle }
+        FBox(Hps, X + 1, Y + 3, X + 30, Y + 28, CLR_DARKBLUE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 24, X + 29, Y + 27, CLR_PALEGRAY, DRO_FILL);
+        GLn(Hps, X + 4, Y + 26, X + 5, Y + 26, CLR_RED);
+        GLn(Hps, X + 10, Y + 26, X + 11, Y + 26, CLR_RED);
+        GLn(Hps, X + 16, Y + 26, X + 17, Y + 26, CLR_RED);
+        GBox(Hps, X + 3, Y + 5, X + 28, Y + 22, CLR_CYAN, DRO_FILL);
+        GBox(Hps, X + 3, Y + 5, X + 28, Y + 22, CLR_WHITE, DRO_OUTLINE);
+        GBox(Hps, X + 4, Y + 6, X + 27, Y + 21, CLR_WHITE, DRO_OUTLINE);
+        GLn(Hps, X + 20, Y + 7, X + 20, Y + 20, CLR_BLACK);
+        GLn(Hps, X + 6, Y + 19, X + 17, Y + 19, CLR_BLACK);
+        GBox(Hps, X + 5, Y + 16, X + 19, Y + 17, CLR_RED, DRO_FILL);
+        GLn(Hps, X + 6, Y + 14, X + 15, Y + 14, CLR_BLACK);
+        GBox(Hps, X + 5, Y + 11, X + 19, Y + 12, CLR_BLUE, DRO_FILL);
+        GLn(Hps, X + 6, Y + 11, X + 6, Y + 12, CLR_WHITE);
+        GLn(Hps, X + 7, Y + 11, X + 7, Y + 12, CLR_WHITE);
+        GLn(Hps, X + 6, Y + 9, X + 13, Y + 9, CLR_BLACK);
+        GLn(Hps, X + 22, Y + 19, X + 26, Y + 19, CLR_BLACK);
+        GLn(Hps, X + 22, Y + 17, X + 25, Y + 17, CLR_BLACK);
+        GLn(Hps, X + 22, Y + 15, X + 26, Y + 15, CLR_BLACK);
+        GLn(Hps, X + 22, Y + 13, X + 24, Y + 13, CLR_BLACK);
+        { coccinelle : corps rouge, tete et points noirs }
+        GDisc(Hps, X + 24, Y + 8, 5, CLR_BLACK);
+        GDisc(Hps, X + 24, Y + 8, 4, CLR_RED);
+        GDisc(Hps, X + 28, Y + 8, 2, CLR_BLACK);
+        GLn(Hps, X + 20, Y + 8, X + 27, Y + 8, CLR_BLACK);
+        GDisc(Hps, X + 22, Y + 10, 1, CLR_BLACK);
+        GDisc(Hps, X + 23, Y + 6, 1, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 4, X + 29, Y + 4, CLR_CYAN, DRO_FILL);
       End;
     IC_CSDEV :
       Begin

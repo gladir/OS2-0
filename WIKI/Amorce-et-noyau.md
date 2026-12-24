@@ -9,7 +9,8 @@ Le démarrage d'OS2-Zero se fait en trois fichiers, comme sous OS/2 : **OS2BOOT*
 - [Écran de démarrage graphique](#écran-de-démarrage-graphique)
 - [Éditeur de ligne : complétion des noms par Tab (nouveau)](#éditeur-de-ligne--complétion-des-noms-par-tab-nouveau)
 - [Initialisation des DLL et virgule flottante (corrigé)](#initialisation-des-dll-et-virgule-flottante-corrigé)
-- [Débogage des programmes : KrnTaskCtl 60 à 71 (nouveau)](#débogage-des-programmes--krntaskctl-60-à-71-nouveau)
+- [Débogage des programmes : KrnTaskCtl 60 à 72 (nouveau)](#débogage-des-programmes--krntaskctl-60-à-72-nouveau)
+- [Débogage : état du coprocesseur d'un programme arrêté (nouveau)](#débogage--état-du-coprocesseur-dun-programme-arrêté-nouveau)
 
 ## Noyau OS/2 32 bits et CD-ROM amorçable
 
@@ -131,9 +132,15 @@ Correction : <code>CallEntry</code> garde l'environnement x87 du fil (<code>FNST
 
 Essais : QEMU sans KVM ne lève pas ces exceptions x87 ; la faute ne s'y reproduit donc pas. Le mécanisme a été vérifié sur le processeur de la machine de construction, avec un petit programme de Free Pascal qui fait la même suite d'instructions : sans la correction, erreur 208 ; avec la correction (FNSTENV, FNCLEX, FLDENV), pas de faute et le mot de contrôle du fil est rendu. Avec le noyau corrigé, OS2-Zero démarre dans QEMU, et ZeroCode charge E1000.DLL, liste les fichiers d'un dépôt Hugging Face, télécharge le modèle de 100 Mo et le charge (voir [ZeroCode](Programmes-Developer-Kit#zerocode-appszerocodepas)).
 
-## Débogage des programmes : KrnTaskCtl 60 à 71 (nouveau)
+## Débogage des programmes : KrnTaskCtl 60 à 72 (nouveau)
 
 
 Les débogueurs d'OS2-Zero, <a href="Programmes-Developer-Kit#os2-zero-debugger-appsos2dbgpas">OS2-Zero Debugger</a> (OS2DBG) et <a href="Programmes-Developer-Kit#zero-codeview-cvpas">Zero CodeView</a> (CV), passent par la fonction <code>KrnDebug</code> du noyau, appelée par <code>KrnTaskCtl</code> 60 à 71 (DOSCALLS s'en sert pour <code>DosExecPgm</code> avec <code>EXEC_TRACE</code>) : 60 armer (le prochain processus lancé par l'appelant est débogué), 61 état (s'exécute, arrêté avec l'événement : point d'entrée, pas, point d'arrêt, exception ; terminé avec le code de sortie), 62 et 63 lire et changer les registres, 64 et 65 lire et écrire la mémoire du programme, 66 reprendre (en pas à pas ou non), 67 arrêter, 68 terminer, 69 informations (entrée, base, taille, LX), 70 point d'arrêt matériel temporaire (DR0, DR7) pour une DLL partagée.
 
 <b>Nouveau : <code>KrnTaskCtl</code> 71</b> (P1 : processus débogué, P2 : tampon de 108 octets) copie l'<b>état du coprocesseur</b> du fil arrêté : les 108 octets de <code>FNSAVE</code> (mots de commande, d'état et des étiquettes, pointeurs d'instruction et d'opérande, ST(0) à ST(7)) que le changement de tâche (<code>CtxSwitch</code>) a rangés en haut de la pile du fil (<code>TkEsp</code>) quand il a cédé le processeur. Le fil doit être arrêté par le débogueur (état 3) ; sinon le résultat est -1. La fenêtre 8087 de Zero CodeView s'en sert ; essai (QEMU) : sur l'instruction <code>FSQRT</code> de l'exemple CVDEMO, ST(0) vaut 285, puis 16.8819 après un pas.
+
+## Débogage : état du coprocesseur d'un programme arrêté (nouveau)
+
+<b>Note</b> : Zero CodeView et Zero Turbo Debugger ont été écrits en même temps et ont tous deux ajouté l'opération 71 ; le noyau n'en garde qu'une, commune aux deux (lecture de la zone <code>FNSAVE</code> du fil arrêté, refusée tant que ce fil n'a pas cédé le processeur), et 72 (écriture) vient de Zero Turbo Debugger. Les deux débogueurs ont été essayés avec ce noyau dans QEMU : <code>CV /TEST</code> 44 essais réussis, <code>TD /TEST</code> 35 essais réussis, aucun échec.
+
+Le débogage du noyau (<code>KrnDebug</code>, appelé par <code>KrnTaskCtl</code> 60 à 72) a deux opérations de plus, ajoutées pour la fenêtre Coprocesseur de [Zero Turbo Debugger](Programmes-Developer-Kit#zero-turbo-debugger-tdpas) : <b>71</b> lit et <b>72</b> écrit l'état x87 (zone <code>FNSAVE</code> de 108 octets : mots de contrôle, d'état et d'étiquettes, adresses de l'instruction et de la donnée, ST(0) à ST(7)) du fil arrêté du programme débogué. <code>CtxSwitch</code> sauve cette zone sur la pile du fil quand il le quitte (à l'adresse <code>TkEsp</code>, sous les registres de <code>PUSHAD</code> et les drapeaux) : le noyau la copie depuis ou vers la fenêtre de 4 Mo du programme (<code>DbgCopy</code>), seulement si le fil est arrêté (état 3), et rend 108. Les opérations 60 à 70 ne changent pas. Essai : <code>TD /TEST</code> lit par 71 le mot de contrôle 1332h que le runtime d'OS2PC charge dans le programme.
