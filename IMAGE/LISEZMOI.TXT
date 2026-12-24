@@ -4661,6 +4661,10 @@ seulement (pas d'images), 32 Ko au plus ; accents convertis entre
 Unicode et la page de codes 850, guillemets et tirets typographiques
 remplaces, autres caracteres : ?. Essai sans VirtualBox : SET
 VBOXSIM=COM2 dans CONFIG.SYS (simulateur de l'hote sur le port COM2).
+Corrige (demande 152) : VBOXGST.DLL attendait l'hote jusqu'a 5 s (et
+cinq fois si le service ne repondait pas au demarrage) dans la boucle
+d'entree de PM : souris tres lente, clavier sans reponse. Il n'attend
+plus que 200 ms ; l'appel se termine ensuite en arriere-plan.
 
 Mode integre de VirtualBox (VBOXGST.DLL, PMWIN.DLL)
 ---------------------------------------------------

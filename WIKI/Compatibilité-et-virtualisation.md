@@ -119,6 +119,10 @@ Essais : QEMU n'a pas de VMMDev. Avec <code>SET VBOXSIM=COM2</code> dans CONFIG.
 
 <b>Essayé dans VirtualBox :</b> le copier-coller fonctionne dans les deux sens entre l'hôte (Windows) et OS2-Zero, avec Presse-papier partagé réglé sur Bidirectionnel (essai de l'auteur avec l'image OS2CD.ISO).
 
+<b>Corrigé (demande 152 : bureau figé sous VirtualBox).</b> Les échanges avec le presse-papiers de l'hôte (service HGCM) sont faits depuis la boucle d'entrée de Presentation Manager, toutes les 300 ms. Pendant qu'on attend l'hôte, ni la souris ni le clavier ne sont lus. VBOXGST.DLL attendait la fin d'un appel jusqu'à 5 secondes. Si le service ne répondait pas au démarrage, cette attente se répétait jusqu'à cinq fois. Pendant ce temps, le bureau était figé : pointeur très lent, clavier sans réponse. VBOXGST n'attend plus que 200 ms. Au-delà, l'appel reste chez l'hôte et se termine plus tard : son résultat (connexion, texte de l'hôte, réponse à une lecture) est traité à la vérification suivante, et une annonce de nouveau texte faite entre-temps part dès que l'appel précédent est fini. Sans réponse pendant 15 s, le presse-papiers partagé est coupé pour la session, comme avant.
+
+Essayé dans OS2-Zero (QEMU, simulateur de l'hôte sur COM2) : un texte de l'hôte collé dans une Fenêtre OS/2, et l'écran de la fenêtre copié (Ctrl+Inser) et reçu par l'hôte. Le cas d'un hôte lent ne peut pas être reproduit hors de VirtualBox.
+
 ## VirtualBox : mode intégré (Host+L)
 
 <b>Nouveau.</b> Le menu <b>Écran → Mode intégré</b> (Host+L) de VirtualBox n'est plus grisé : OS2-Zero l'annonce à l'hôte comme les Additions invitées. En mode intégré, le fond du bureau d'OS2-Zero disparaît : les fenêtres d'OS2-Zero (dossiers, programmes, LaunchPad, menus) s'affichent directement sur le bureau de l'hôte, mêlées à ses propres fenêtres. Rien à installer ni à régler dans OS2-Zero ; Host+L de nouveau revient à la fenêtre normale.
