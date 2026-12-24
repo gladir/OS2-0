@@ -38619,6 +38619,27 @@ Begin
   RvIsIns := (I < RvCnt) And (RvKind^[I] = RVK_INSTR);
 End;
 
+{ Garde de bornes (R+, GenRangeCheckLoHi) : "Jcc L / CALL _TPRT_RANGEERR /
+  L:" a l indice I. Elle est au milieu d une affectation : EBX y garde
+  l adresse de la destination (POP EBX / MOVSX EAX,[EBX] / ADD / garde /
+  MOV [EBX],AX pour Inc d un Integer de 16 bits), alors qu une etiquette
+  ou un saut marque d ordinaire la fin d une instruction Pascal. Rend
+  l indice de l etiquette L (fin de la garde), -1 si I n est pas une
+  garde (demande 167). }
+Function RvRangeGuard(I : LongInt) : LongInt;
+Var J, K, NOp : LongInt; M, O1, O2, O3 : TString;
+Begin
+  RvRangeGuard := -1;
+  If Not RvIsIns(I) Then Exit;
+  RvSplit(RvGet(I), M, NOp, O1, O2, O3);
+  If (Copy(M, 1, 1) <> 'J') Or (M = 'JMP') Or (NOp <> 1) Then Exit;
+  J := RvNx(I);
+  If (Not RvIsIns(J)) Or (RvGet(J) <> 'CALL ' + TP_RT_PFX + 'RANGEERR') Then Exit;
+  K := RvNx(J);
+  If (K >= RvCnt) Or (RvKind^[K] <> RVK_LABEL) Or (RvGet(K) <> O1) Then Exit;
+  RvRangeGuard := K;
+End;
+
 Procedure RvDel(I : LongInt);
 Var J : LongInt;
 Begin
@@ -38687,6 +38708,13 @@ Begin
     If RvKind^[J] <> RVK_INSTR Then Exit;
     S := RvGet(J);
     RvSplit(S, M, NOp, O1, O2, O3);
+    { garde de bornes (R+) : EBX peut y rester vivant, elle est sautee
+      (l appel de RANGEERR ne revient pas) }
+    If (R = 'EBX') And FlgDone And (RvRangeGuard(J) >= 0) Then
+    Begin
+      J := RvNx(RvRangeGuard(J));
+      Continue;
+    End;
     If (R = 'EBX') And FlgDone And ((Copy(M, 1, 1) = 'J') Or (Copy(M, 1, 3) = 'RET')) Then
     Begin
       RvDeadAfter := True;
@@ -38831,6 +38859,15 @@ Begin
     Ok := False;
     While (K < RvCnt) And (L < 8) And (K - J < 80) Do
     Begin
+      { garde de bornes (R+) entre la lecture et l ecriture de la
+        destination : ce n est pas la fin de l instruction Pascal, EBX y
+        reste vivant ; autrefois l acces suivant restait en [EBX] alors
+        que POP EBX etait retire (demande 167) }
+      If RvRangeGuard(K) >= 0 Then
+      Begin
+        K := RvNx(RvRangeGuard(K));
+        Continue;
+      End;
       If RvKind^[K] = RVK_LABEL Then Begin Ok := True; Break; End;
       If RvKind^[K] <> RVK_INSTR Then Break;
       S := RvGet(K);
