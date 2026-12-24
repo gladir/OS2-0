@@ -1317,6 +1317,12 @@ ramene a l'ecran. Parametres... (menu systeme de la fenetre ou bouton
 2) : nombre de lignes gardees et fichier d'historique facultatif (les
 lignes y sont ajoutees, puis l'ecran a la fermeture) ; retenus dans
 OS2.INI (application PMVIOP, cles LIGNES et FICHIER).
+Corrige : une Fenetre OS/2 agrandie (bouton Agrandir, double-clic sur
+le titre ou Alt+Espace -> Agrandir) montrait une bande blanche en haut
+et le texte pousse vers le bas : les lignes etaient placees a partir du
+bas de la zone client. Le texte part maintenant du haut de la fenetre,
+comme dans OS/2 ; les bandes libres (sous le texte et a droite) sont
+peintes en noir ; Marquer et le menu du clavier (Maj+F10) suivent.
   WinCreateConsole(hwndOwner, pszTitre, fl, phcon) : fl 1 visible,
   2 session (numero dans les bits 8 a 15), 4 clavier ouvert ; handle
   56430001h + rang (16 consoles). WinSyncWithPS : tampon d'une console

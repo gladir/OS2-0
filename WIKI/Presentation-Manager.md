@@ -250,6 +250,10 @@ Le noyau a trois nouvelles opérations de KrnSesCtl : 18 (écran d'une session :
 
 <img width="640" height="480" alt="Fenêtre OS/2 : Alt+Espace ouvre le menu système (Restaurer, Déplacer, Taille, Réduire, Agrandir, Fermer, Paramètres)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CV_MENUSYS.png" />
 
+<b>Corrigé : fenêtre OS/2 agrandie.</b> Une fenêtre OS/2 agrandie (bouton Agrandir, double-clic sur la barre de titre ou Alt+Espace → Agrandir) montrait une bande blanche en haut, et le texte de la session était poussé vers le bas. La zone client d'une fenêtre agrandie est plus haute que les 25 lignes de la session (en 640 × 480 : 460 points pour 400), et PMVIOP plaçait les lignes à partir du bas de la zone client (les coordonnées de PM partent du bas) : le reste, en haut, n'était jamais peint. PMVIOP garde maintenant la hauteur de la bande libre (<code>CYOff</code>, calculée au <code>WM_SIZE</code>) : le texte part du haut de la fenêtre, comme dans OS/2, et les bandes libres, sous le texte et à droite des colonnes, sont peintes en noir. Le marquage à la souris (<code>CellR</code>) et le menu ouvert au clavier (Maj+F10) suivent le même décalage. Essayé dans QEMU : fenêtre agrandie puis restaurée, DIR /W, VER, et Marquer qui sélectionne bien les cellules sous le pointeur.
+
+<img width="640" height="480" alt="Fenêtre OS/2 agrandie : le texte part du haut, les bandes libres sont noires" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/FENETRE_OS2_AGRANDIE.png" />
+
 ## Caractères à double octet (japonais, chinois, coréen) (nouveau)
 
 Presentation Manager dessine maintenant le japonais, le chinois simplifié et le coréen, comme les versions J, PRC et H d'OS/2 : par une **page de codes à double octet** (DBCS) propre à chaque processus et à chaque file de messages. Un caractère y fait deux octets (un *premier octet* puis un *second octet*) et 16 points de large, soit exactement deux cellules de la police de 8 x 16 : tous les calculs de largeur faits à 8 points par octet (`Length(S) * 8`, centrage, listes, champs) restent justes sans changer les programmes.
