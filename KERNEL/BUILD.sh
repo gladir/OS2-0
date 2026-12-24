@@ -788,6 +788,16 @@ Exemples GWBASIC "$ROOT"/IMAGE/GWBASIC/*.BAS
 echo "== QBASIC (OS2PC : APPS/QBASIC.PAS)"
 "$W/os2pc" -Q "$ROOT/APPS/QBASIC.PAS" "$W/cd/QBASIC.EXE" > "$W/QBASIC.log" 2>&1 || { cat "$W/QBASIC.log"; exit 1; }
 Exemples QBASIC "$ROOT"/IMAGE/QBASIC/*.BAS
+# Dossier Developer Kit : Zero CodeView (CV.PAS de la racine, compile par la
+# boucle des commandes), debogueur en mode texte dans l'esprit de CodeView
+# (plein ecran ou fenetre OS/2) ; son exemple IMAGE/CV/CVDEMO.PAS est compile
+# avec -GD (carte CVDEMO.MAP : symboles des procedures) dans C:\CV, avec son
+# source ; CV /TEST s'en sert pour ses essais automatiques
+echo "== Zero CodeView : exemple CVDEMO (OS2PC -GD : IMAGE/CV/CVDEMO.PAS)"
+mkdir -p "$W/cd/CV"
+"$W/os2pc" -Q -GD "$ROOT/IMAGE/CV/CVDEMO.PAS" "$W/cd/CV/CVDEMO.EXE" > "$W/CVDEMO.log" 2>&1 || { cat "$W/CVDEMO.log"; exit 1; }
+mv -f "$W/cd/CV/CVDEMO.map" "$W/cd/CV/CVDEMO.MAP"
+Exemples CV "$ROOT"/IMAGE/CV/CVDEMO.PAS
 # Dossier Developer Kit : MASM (MASM.PAS de la racine, compile par la boucle
 # des commandes), macro assembleur 8086 compatible MASM 5.x porte du depot
 # DEV-COOLS ; MASM /EXE ecrit un executable MS-DOS lance par la machine

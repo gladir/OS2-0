@@ -8869,6 +8869,9 @@ Begin
             langue (ARGOS-TRANSLATE du depot VIE) }
           (U = 'TRANSLAT.EXE') Or (U = 'MAXIMIZE.EXE') Or (U = 'SIMPLY.EXE') Or (U = 'ACROBAT.EXE') Or (U = 'CORELDRW.EXE') Or (U = 'PSP.EXE') Or (U = 'NEWS.EXE') Or
           (U = 'POWERPNT.EXE') Or (U = 'NOTEPAD.EXE') Or (U = 'OS2DBG.EXE') Or (U = 'WEBDEV.EXE') Or
+          { dossier Developer Kit : Zero CodeView (debogueur en mode texte) ;
+            son exemple CVDEMO est dans le sous-repertoire CV du CD }
+          (U = 'CV.EXE') Or
           (U = 'SQLDEV.EXE') Or (U = 'SQLCMD.EXE') Or (U = 'PF.EXE') Or
           { dossier Productivite : Davidson Project (gestion de projets,
             depot OFFICE-0) ; ses projets d'exemple sont dans C:\DAVIDSON }

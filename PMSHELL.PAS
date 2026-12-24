@@ -498,6 +498,11 @@ Const
     en PSP : page Web (barre de titre bleu nuit, titre, lignes de texte) et
     crayon jaune qui l'ecrit }
   IC_CMSADMIN = 303;
+  { Developer Kit : Zero CodeView (CV.PAS, debogueur en mode texte dans
+    l'esprit de CodeView) : ecran bleu (barre de menus grise, ligne du
+    point d'arret en rouge, ligne courante en cyan, volet des registres)
+    et insecte noir (le "bogue") en bas a droite }
+  IC_CV = 370;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4; CBS_OWNERDRAW = $0100;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -22393,6 +22398,10 @@ Begin
         { debogueur des programmes d'OS/2-0 (dans l'esprit de Turbo Debugger) }
         If FileExists('C:\OS2DBG.EXE') Then
           Dummy := NewItem(V, IC_DEBUGGER, OB_GAME, 'OS2-Zero Debugger', 'C:\OS2DBG.EXE');
+        { Zero CodeView : debogueur en mode texte (menus de CodeView), lance
+          dans une fenetre OS/2 ; exemple CVDEMO dans C:\CV }
+        If FileExists('C:\CV.EXE') Then
+          Dummy := NewItem(V, IC_CV, OB_GAME, 'Zero CodeView', 'C:\CV.EXE');
         { copie du code source d'OS/2-0 depuis GitHub }
         If FileExists('C:\GETSRC.EXE') Then
           Dummy := NewItem(V, IC_GETSRC, OB_GAME, 'T' + Chr(130) + 'l' + Chr(130) + 'charger le code source d''OS2-Zero',
@@ -26041,6 +26050,27 @@ Begin
         GDisc(Hps, X + 16, Y + 19, 3, CLR_BLUE);
         GDisc(Hps, X + 14, Y + 21, 1, CLR_WHITE);
         GDisc(Hps, X + 24, Y + 26, 1, CLR_GREEN);
+      End;
+    IC_CV :
+      Begin
+        { ecran bleu du debogueur : barre de menus grise, volet des
+          registres a droite, ligne du point d'arret (rouge) et ligne
+          courante (cyan), insecte noir en bas a droite }
+        FBox(Hps, X + 1, Y + 3, X + 30, Y + 28, CLR_DARKBLUE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 24, X + 29, Y + 27, CLR_PALEGRAY, DRO_FILL);
+        GLn(Hps, X + 22, Y + 4, X + 22, Y + 23, CLR_CYAN);
+        GLn(Hps, X + 24, Y + 21, X + 28, Y + 21, CLR_WHITE);
+        GLn(Hps, X + 24, Y + 18, X + 28, Y + 18, CLR_WHITE);
+        GLn(Hps, X + 4, Y + 21, X + 18, Y + 21, CLR_WHITE);
+        GBox(Hps, X + 2, Y + 15, X + 21, Y + 17, CLR_RED, DRO_FILL);
+        GBox(Hps, X + 2, Y + 11, X + 21, Y + 13, CLR_CYAN, DRO_FILL);
+        GLn(Hps, X + 4, Y + 7, X + 14, Y + 7, CLR_WHITE);
+        GLn(Hps, X + 20, Y + 9, X + 30, Y + 3, CLR_BLACK);
+        GLn(Hps, X + 20, Y + 3, X + 30, Y + 9, CLR_BLACK);
+        GLn(Hps, X + 19, Y + 6, X + 31, Y + 6, CLR_BLACK);
+        GDisc(Hps, X + 25, Y + 6, 3, CLR_BLACK);
+        GDisc(Hps, X + 25, Y + 10, 2, CLR_BLACK);
+        GDisc(Hps, X + 24, Y + 6, 1, CLR_DARKGRAY);
       End;
     IC_QBASIC :
       Begin

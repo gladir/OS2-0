@@ -9,6 +9,7 @@ Le démarrage d'OS2-Zero se fait en trois fichiers, comme sous OS/2 : **OS2BOOT*
 - [Écran de démarrage graphique](#écran-de-démarrage-graphique)
 - [Éditeur de ligne : complétion des noms par Tab (nouveau)](#éditeur-de-ligne--complétion-des-noms-par-tab-nouveau)
 - [Initialisation des DLL et virgule flottante (corrigé)](#initialisation-des-dll-et-virgule-flottante-corrigé)
+- [Débogage des programmes : KrnTaskCtl 60 à 71 (nouveau)](#débogage-des-programmes--krntaskctl-60-à-71-nouveau)
 
 ## Noyau OS/2 32 bits et CD-ROM amorçable
 
@@ -125,3 +126,10 @@ Cause : un fil créé par <code>DosCreateThread</code> commence avec l'état x87
 Correction : <code>CallEntry</code> garde l'environnement x87 du fil (<code>FNSTENV</code>, sur la pile), efface les indicateurs (<code>FNCLEX</code>) avant d'appeler l'entrée de la DLL, puis rend l'environnement (<code>FNCLEX</code>, <code>FLDENV</code>). L'initialisation d'une DLL ne dépend plus des calculs du fil qui la charge, et elle ne change plus son mot de contrôle. Cela vaut pour les DLL importées au chargement d'un programme comme pour <code>DosLoadModule</code>.
 
 Essais : QEMU sans KVM ne lève pas ces exceptions x87 ; la faute ne s'y reproduit donc pas. Le mécanisme a été vérifié sur le processeur de la machine de construction, avec un petit programme de Free Pascal qui fait la même suite d'instructions : sans la correction, erreur 208 ; avec la correction (FNSTENV, FNCLEX, FLDENV), pas de faute et le mot de contrôle du fil est rendu. Avec le noyau corrigé, OS2-Zero démarre dans QEMU, et ZeroCode charge E1000.DLL, liste les fichiers d'un dépôt Hugging Face, télécharge le modèle de 100 Mo et le charge (voir [ZeroCode](Programmes-Developer-Kit#zerocode-appszerocodepas)).
+
+## Débogage des programmes : KrnTaskCtl 60 à 71 (nouveau)
+
+
+Les débogueurs d'OS2-Zero, <a href="Programmes-Developer-Kit#os2-zero-debugger-appsos2dbgpas">OS2-Zero Debugger</a> (OS2DBG) et <a href="Programmes-Developer-Kit#zero-codeview-cvpas">Zero CodeView</a> (CV), passent par la fonction <code>KrnDebug</code> du noyau, appelée par <code>KrnTaskCtl</code> 60 à 71 (DOSCALLS s'en sert pour <code>DosExecPgm</code> avec <code>EXEC_TRACE</code>) : 60 armer (le prochain processus lancé par l'appelant est débogué), 61 état (s'exécute, arrêté avec l'événement : point d'entrée, pas, point d'arrêt, exception ; terminé avec le code de sortie), 62 et 63 lire et changer les registres, 64 et 65 lire et écrire la mémoire du programme, 66 reprendre (en pas à pas ou non), 67 arrêter, 68 terminer, 69 informations (entrée, base, taille, LX), 70 point d'arrêt matériel temporaire (DR0, DR7) pour une DLL partagée.
+
+<b>Nouveau : <code>KrnTaskCtl</code> 71</b> (P1 : processus débogué, P2 : tampon de 108 octets) copie l'<b>état du coprocesseur</b> du fil arrêté : les 108 octets de <code>FNSAVE</code> (mots de commande, d'état et des étiquettes, pointeurs d'instruction et d'opérande, ST(0) à ST(7)) que le changement de tâche (<code>CtxSwitch</code>) a rangés en haut de la pile du fil (<code>TkEsp</code>) quand il a cédé le processeur. Le fil doit être arrêté par le débogueur (état 3) ; sinon le résultat est -1. La fenêtre 8087 de Zero CodeView s'en sert ; essai (QEMU) : sur l'instruction <code>FSQRT</code> de l'exemple CVDEMO, ST(0) vaut 285, puis 16.8819 après un pas.

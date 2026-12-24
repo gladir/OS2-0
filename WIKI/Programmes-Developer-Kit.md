@@ -8,6 +8,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Pascal Developer : Aide → Index, référence du langage (IMAGE/VIEW/PASCAL.IPF)](#pascal-developer--aide--index-référence-du-langage-imageviewpascalipf)
 - [Télécharger le code source d'OS2-Zero (GETSRC.PAS)](#télécharger-le-code-source-dos2-zero-getsrcpas)
 - [OS2-Zero Debugger (APPS/OS2DBG.PAS)](#os2-zero-debugger-appsos2dbgpas)
+- [Zero CodeView (CV.PAS)](#zero-codeview-cvpas)
 - [Web Developer (APPS/WEBDEV.PAS)](#web-developer-appswebdevpas)
 - [SQL Developer (APPS/SQLDEV.PAS)](#sql-developer-appssqldevpas)
 - [PascalFlow (PF.PAS)](#pascalflow-pfpas)
@@ -328,6 +329,86 @@ Le <b>noyau</b> donne au débogueur ce qu'il faut (<code>KrnTaskCtl</code> 60 à
 Écrire le débogueur a montré qu'un nom de variable identique à une constante prédéfinie d'OS2PC (<code>MONO</code> de l'unité Graph) est pris pour la constante : la variable s'appelle autrement.
 
 <b>Nouveau</b> (options pour Pascal Developer) : <code>OS2DBG /ARRET:NOM programme [arguments]</code> exécute le programme depuis son point d'entrée jusqu'à l'entrée du symbole NOM (une procédure de la carte .MAP d'OS2PC, ou <code>Main</code> : le début du corps du programme Pascal), avec un point d'arrêt temporaire comme F4 ; <code>/RETOUR</code> continue ensuite jusqu'au retour de cette procédure dans l'appelant (comme Alt+F8). Un symbole introuvable (programme compilé sans <code>-GD</code>) laisse le programme arrêté à son point d'entrée, avec un message dans la barre d'état. Ce sont les commandes Tracer, Pas à pas, Aller au curseur et Jusqu'au retour du menu Exécuter de <a href="#pascal-developer-pasdevpas-et-dossier-developer-kit">Pascal Developer</a>.
+
+<b>Nouveau</b> (noyau) : <code>KrnTaskCtl</code> 71 lit l'état du coprocesseur (108 octets de FNSAVE) du fil arrêté ; il sert à la fenêtre 8087 de <a href="#zero-codeview-cvpas">Zero CodeView</a>, qui reprend le mécanisme de débogage d'OS2-Zero Debugger dans une interface en mode texte (voir <a href="Amorce-et-noyau#débogage-des-programmes--krntaskctl-60-à-71-nouveau">Amorce et noyau</a>).
+
+## Zero CodeView (CV.PAS)
+
+
+<b>Nouveau.</b> Le dossier <b>Developer Kit</b> contient <b>Zero CodeView</b> (CV.EXE, commande <code>CV</code>), le débogueur en mode texte d'OS2-Zero, dans l'esprit de CodeView 3.x/4.x : mêmes menus (en français, avec les mêmes lettres et raccourcis), mêmes fenêtres, mêmes touches et mêmes commandes. C'est le prototype <code>CV.PAS</code> du dépôt <a href="https://github.com/gladir/DEV-COOLS">DEV-COOLS</a>, à moitié fini, repris et complété en un seul fichier Pascal (<a href="https://github.com/gladir/OS2-0/blob/main/CV.PAS">CV.PAS</a>, compilé par OS2PC) ; ce n'est pas le CodeView original. Il ne travaille qu'en écran de texte (VIOCALLS, KBDCALLS, MOUCALLS) : il tourne aussi bien dans une <b>session plein écran</b> que dans une <b>fenêtre OS/2</b>, avec la souris dans les deux cas. L'objet du bureau le lance dans une fenêtre OS/2 ; <code>CV programme</code> à l'invite de commandes le lance dans la session de l'invite.
+
+<img width="720" height="400" alt="Zero CodeView en plein écran : source de CVDEMO.PAS, ligne d'EIP en surbrillance, registres, fenêtre Commande" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CV_PLEINECRAN.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CV_MIXTE.png" width="400" alt="Zero CodeView : mode mixte, point d'arrêt sur CARRE, fenêtre Locale"><br><i>Mode mixte (F3) : point d'arrêt sur CARRE (rouge), EIP (cyan), fenêtre Locale</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CV_8087.png" width="400" alt="Zero CodeView : fenêtres Mémoire et 8087 sur FSQRT"><br><i>Fenêtres Mémoire et 8087 après l'instruction FSQRT de Sqrt</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CV_MENU.png" width="400" alt="Zero CodeView : menu Vue"><br><i>Menu Vue (fenêtres ouvertes cochées)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CV_POINTARRET.png" width="400" alt="Zero CodeView : Edite les points d'arrêt"><br><i>Surveille → Edite les points d'arrêt (point d'arrêt conditionnel)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CV_FENETRE.png" width="400" alt="Zero CodeView dans une fenêtre OS/2"><br><i>Dans une fenêtre OS/2 (lancé du dossier Developer Kit)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CV_ECRAN.png" width="400" alt="Zero CodeView : écran du programme (F4)"><br><i>F4 : écran du programme débogué (échange d'écran)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CV_AIDE.png" width="400" alt="Zero CodeView : aide en ligne"><br><i>Aide en ligne (F1, menu Aide) : 24 rubriques reliées</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CV_DEVKIT.png" width="400" alt="Zero CodeView dans le dossier Developer Kit"><br><i>L'objet Zero CodeView du dossier Developer Kit</i></td>
+	</tr>
+</table>
+
+<b>Fenêtres</b> (menu Vue ; F6 passe à la suivante, un clic l'active, Ctrl+F10 l'agrandit, Ctrl+F8 change sa hauteur, Ctrl+F4 ou le bouton [■] de sa ligne de titre la ferme) :
+
+<ul>
+	<li><b>source1</b> : le code en mode <b>Source</b> (le fichier .PAS), <b>Mixte</b> (chaque procédure précédée de sa ligne de source) ou <b>Assembleur</b> (F3) ; ligne d'EIP en surbrillance, points d'arrêt en rouge, double clic ou F9 pour poser ou retirer un point d'arrêt, défilement horizontal (Options).</li>
+	<li><b>mémoire1</b> : octets et ASCII, ASCII seul, mots, doubles mots, réels courts, longs et étendus (Maj+F3 ou Options → Fenêtre de mémoire) ; taper des chiffres hexadécimaux change la mémoire du programme.</li>
+	<li><b>reg</b> (F2) : registres 32 bits, ceux qui ont changé en blanc ; les drapeaux à la manière de CodeView (NV/OV, UP/DN, EI/DI, PL/NG, NZ/ZR, NA/AC, PO/PE, NC/CY) ; Entrée ou un chiffre modifie, Espace inverse un drapeau.</li>
+	<li><b>8087</b> : mots de commande, d'état et des étiquettes, pointeurs d'instruction et d'opérande, les huit registres ST(0) à ST(7) (exposant, mantisse, valeur) du coprocesseur <b>du programme débogué</b>.</li>
+	<li><b>locale</b> : cadre de la procédure courante : adresse de retour, paramètres <code>[EBP+8]</code>..., variables locales <code>[EBP-4]</code>... (au prologue, le cadre est déduit d'ESP).</li>
+	<li><b>surveille</b> : expressions surveillées (Ctrl+W, Ctrl+U, Maj+F9 surveillance rapide).</li>
+	<li><b>commande</b> : les commandes et les messages ; historique des commandes (flèches).</li>
+	<li><b>aide</b> : l'aide en ligne dans une fenêtre de l'écran.</li>
+</ul>
+
+<b>Menus</b> : <b>Fichier</b> (Ouvrir la source, Ouvrir le module, Imprime dans CV.LST, Session OS/2 : CMD.EXE puis retour par EXIT, Sortir), <b>Edition</b> (Rétablir la dernière modification de la mémoire ou d'un registre, Copier et Coller par le presse-papiers du système), <b>Vue</b> (les fenêtres, Sortie F4, Maximise, Taille, Fermer), <b>Recherche</b> (texte du source, texte sélectionné, recherche suivante, Étiquette/Fonction), <b>Exécute</b> (Redémarre, Anime, Fixe les paramètres d'exécution, Active l'historique, Rétablir, Rejouer), <b>Surveille</b> (Ajoute et Efface à surveiller, Fixe le point d'arrêt : à l'adresse, à l'adresse si l'expression est vraie, quand l'expression est vraie, au n-ième passage..., Edite les points d'arrêt, Surveille rapidement), <b>Options</b> (Fenêtre source, Fenêtre de mémoire, Vitesse de traçage, Langage : notation des nombres, Barres de défilement horizontales, Sensible aux casses, Instructions 386, Échange d'écran, Natif), <b>Appels</b> (la pile des appels : un article ouvre le code de l'appelant) et <b>Aide</b> (Index, Sommaire, Rubrique, Aide sur l'aide, A propos).
+
+<b>Touches</b> : F1 aide, F2 registres, F3 mode du source, Maj+F3 format de la mémoire, F4 écran du programme, F5 exécuter, F6 fenêtre suivante, F7 exécuter jusqu'au curseur, F8 trace (entre dans les appels), F9 point d'arrêt, F10 pas (les appels, INT, LOOP et REP sont exécutés d'un coup), Ctrl+Alt (Échap dans une fenêtre OS/2) arrête le programme qui s'exécute. La ligne d'état montre des boutons (&lt;F8=Trace&gt; &lt;F10=Pas&gt; &lt;F5=Exécute&gt;...) qu'un clic de souris déclenche.
+
+<b>Commandes</b> de la fenêtre Commande (plusieurs par ligne, séparées par <code>;</code>) : <code>G [=adr] [arrêt]</code>, <code>T [n]</code>, <code>P [n]</code>, <code>PR</code> (retour de la procédure), <code>L [programme [arguments]]</code>, <code>BP adr [n] [?expr]</code>, <code>BC</code>/<code>BD</code>/<code>BE n|*</code>, <code>BL</code>, <code>D[B|W|D|A|S|L] [adr [L n]]</code>, <code>E[B|W|D|A] adr liste</code>, <code>F</code>, <code>M</code>, <code>C</code>, <code>S</code> (remplir, copier, comparer, rechercher), <code>R [reg [[=]val]]</code>, <code>U [adr]</code>, <code>K</code> (pile des appels), <code>7</code> (coprocesseur), <code>? expr</code>, <code>W? expr</code>, <code>Y n|*</code>, <code>X [motif]</code> (symboles), <code>XO fichier.MAP</code>, <code>N [8|10|16]</code>, <code>V [proc]</code>, <code>I port</code> et <code>O port val</code>, <code>.</code>, <code>@</code>, <code>\</code>, <code>H [cmd]</code>, <code>Q</code>. Les <b>expressions</b> acceptent les nombres (base de N, suffixes <code>h</code>, <code>$</code>, <code>0x</code>), les registres, les symboles de la carte, <code>BY</code>, <code>WO</code>, <code>DW</code> (octet, mot, double mot à une adresse), les quatre opérations, les opérateurs logiques et les comparaisons (<code>== != &lt; &gt; &lt;= &gt;=</code>), par exemple <code>BP CARRE ?DW(ESP+4)==7</code>.
+
+<b>Le vrai débogage.</b> Zero CodeView reprend le mécanisme d'<a href="#os2-zero-debugger-appsos2dbgpas">OS2-Zero Debugger</a> (code recopié dans CV.PAS, sans unité partagée) : le programme (PE ou LX) est lancé par <code>DosExecPgm</code> avec <code>EXEC_TRACE</code>, le noyau l'arrête à son point d'entrée, et <code>KrnTaskCtl</code> 60 à 70 donnent l'état, les registres, la lecture et l'écriture de sa mémoire, la reprise en pas à pas ou non, l'arrêt et la fin. Les points d'arrêt sont des INT 3 écrits dans le code du programme ; dans une DLL partagée (F7 ou <code>G adresse</code> vers PMWIN, par exemple), c'est le point d'arrêt matériel du noyau (DR0, DR7) ; un point d'arrêt sur une expression seule fait avancer le programme pas à pas jusqu'à ce qu'elle soit vraie. Les symboles viennent de la carte <code>.MAP</code> qu'écrit <code>OS2PC -GD</code> (noms des procédures, <code>Main</code> pour le corps du programme, importations et exportations) ; plusieurs symboles d'une même adresse sont tous gardés, le nom de l'utilisateur d'abord, pour que <code>BP Main</code> et <code>G Main</code> fonctionnent. La fenêtre 8087 lit le coprocesseur du programme arrêté grâce à une nouvelle opération du noyau, <b><code>KrnTaskCtl</code> 71</b> (voir <a href="Amorce-et-noyau">Amorce et noyau</a>) : elle copie les 108 octets de l'état FNSAVE que le noyau a sauvés en arrêtant la tâche. Une exception du programme est montrée (CV1020, adresse et code) avant sa fin : si on le continue, le système le termine (SYS3175), comme sur OS/2.
+
+<b>Échange d'écran</b> (Options, option <code>/S</code>, <code>/F</code> pour l'enlever) : pendant que le programme s'exécute, son écran est rendu ; le débogueur le garde de côté et le remontre par F4 (ou <code>\</code>).
+
+<b>Exemple</b> : <code>C:\CV\CVDEMO.EXE</code> (source <a href="https://github.com/gladir/OS2-0/blob/main/IMAGE/CV/CVDEMO.PAS">IMAGE/CV/CVDEMO.PAS</a>, compilé par BUILD avec <code>-GD</code>, carte CVDEMO.MAP à côté) : procédures CARRE, REMPLIR et SOMME, racine carrée par le 8087. Lancé du bureau sans programme, Zero CodeView se place dans C:\CV : <code>L CVDEMO</code> le charge. Essai typique : <code>BP CARRE</code>, F5 (le paramètre est dans la fenêtre Locale), F3 (mode mixte), F8, <code>K</code>, puis <code>BC *</code> et F5 : le programme écrit « Somme des carres de 0 a 9 = 285 » et « Racine = 16.8819 », visibles par F4.
+
+<pre>
+CV [options] [programme [arguments]]
+  /43, /50     nombre de lignes demandé (si la session le permet, sinon CV0105)
+  /B           noir et blanc
+  /M           sans souris
+  /S, /F       avec (défaut) ou sans échange d'écran
+  /C"cmds"     commandes exécutées au démarrage (séparées par ;)
+  /ASCII128    cadres dessinés avec - | + (sans caractères semi-graphiques)
+  /TEST        essais automatiques sur CVDEMO, résultats sur COM1
+  /?           syntaxe
+</pre>
+
+La variable <code>LANGUAGE=EN</code> met les menus et les messages en anglais.
+
+<b>Ce qui n'est pas fait, et pourquoi</b> (Zero CodeView le dit par un message au lieu de faire semblant) :
+
+<ul>
+	<li><b>Pas à pas par ligne du source</b> : OS2PC n'écrit pas d'informations de ligne ; le mode Source situe chaque procédure de la carte sur son en-tête dans le .PAS, mais T, P et F10 avancent <b>par instruction</b> (le mode mixte les montre).</li>
+	<li><b>Assembleur intégré</b> (commande <code>A</code> de CodeView) : non écrit (CV1015).</li>
+	<li><b>DI (vecteurs d'interruption), DM (chaîne des MCB), DX (mémoire XMS), Z et RM (registres MMX)</b> : sans objet sous OS2-Zero, où les programmes sont en 32 bits à plat et où le noyau ne garde pas les registres MMX (CV0104).</li>
+	<li><b>Point d'arrêt INT 3 dans une DLL</b> : refusé (CV1016), parce que le code d'une DLL est partagé par tous les processus ; F7 et <code>G adresse</code> y vont par le point d'arrêt matériel.</li>
+	<li><b>43 ou 50 lignes</b> : seulement si la session les accepte (VioSetMode), sinon l'écran reste en 25 lignes avec le message CV0105 ; dans une fenêtre OS/2, F10 ouvre le menu de la fenêtre de PM : le pas se fait alors par le bouton &lt;F10=Pas&gt; de la ligne d'état ou par la commande <code>P</code>.</li>
+	<li>Une exception d'un programme ne peut pas être reprise : le noyau le termine (SYS3175) quand on le continue.</li>
+</ul>
+
+<b>Essais</b> (QEMU) : <code>CV /TEST</code> lance CVDEMO et vérifie 44 points (arrêt au point d'entrée, carte de 902 symboles, <code>Main</code> = EIP, source, désassemblage, BP et G, T, P par-dessus un CALL, fenêtre Locale, pile des appels, point d'arrêt conditionnel et au n-ième passage, ST(0) = 285 puis 16.8819 sur FSQRT, ED/DD et Rétablir, R, U, D, mémoire, surveillance, fin du programme et code de sortie, L, historique, point d'arrêt sur expression, Anime, X, H, A) : 44 réussis, 0 échec. L'interface a été essayée en session plein écran (invite de commandes) et dans une fenêtre OS/2 (objet du dossier Developer Kit) : menus au clavier et à la souris, boîtes de dialogue, fenêtres, clic sur les boutons de la ligne d'état et sur [■], aide, échange d'écran et sortie par Q ou Fichier → Sortir.
 
 ## Web Developer (APPS/WEBDEV.PAS)
 

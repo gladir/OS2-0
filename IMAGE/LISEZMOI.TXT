@@ -794,6 +794,30 @@ magenta, commentaires (' et REM) en vert, numeros de ligne et etiquettes
 en cyan ; la selection, un point d'arret et la prochaine instruction
 gardent leur couleur ; /B (noir et blanc) n'a pas de couleurs.
 
+CV (Zero CodeView)
+------------------
+CV [/43] [/50] [/B] [/M] [/S] [/F] [/C"cmds"] [/ASCII128] [/TEST]
+[programme [arguments]] (dossier Developer Kit, objet Zero CodeView)
+ouvre Zero CodeView, debogueur en mode texte dans l'esprit de CodeView,
+repris du prototype CV.PAS du depot DEV-COOLS. Il tourne en session
+plein ecran ou dans une fenetre OS/2, avec la souris. Menus Fichier,
+Edition, Vue, Recherche, Execute, Surveille, Options, Appels, Aide ;
+fenetres Source (source, mixte, assembleur 386, F3), Memoire,
+Registres (F2), 8087, Locale, Surveille, Commande et Aide ; F5
+executer, F8 trace, F10 pas, F7 jusqu'au curseur, F9 point d'arret,
+F4 ecran du programme, F6 fenetre suivante, F1 aide. Commandes G, T,
+P, PR, L, BP (avec condition ?expr et nombre de passages), BC, BD, BE,
+BL, D, E, F, M, C, S, R, U, K, 7, ?, W?, Y, X, XO, N, V, I, O, H, Q.
+Le programme (PE ou LX) est vraiment debogue par le noyau (DosExecPgm
+EXEC_TRACE, KrnTaskCtl 60 a 71 ; 71 donne l'etat du 8087 du fil
+arrete). Les symboles viennent de la carte .MAP d'OS2PC (option -GD).
+OS2PC n'ecrit pas d'informations de ligne : le pas a pas se fait par
+instruction. Pas d'assembleur integre (CV1015). Exemple :
+CV C:\CV\CVDEMO.EXE (source CVDEMO.PAS et carte CVDEMO.MAP a cote).
+Dans une fenetre OS/2, F10 ouvre le menu de la fenetre : cliquer sur
+<F10=Pas> dans la ligne d'etat ou taper P. CV /TEST fait les essais
+automatiques sur CVDEMO (resultats sur COM1).
+
 SETVER, SHARE et SUBST
 ----------------------
 SETVER [unite:chemin] liste la table des versions (C:\SETVER.DAT) ;
