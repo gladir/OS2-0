@@ -2301,6 +2301,20 @@ traditionnels, composant Jeux de l'installation) :
   le tireur envoie les positions finales des boules pour recaler
   l'autre poste. Un tir hors de son tour ou une boule hors de la table
   arrete la partie.
+  Nouveau (demande 193) : sons (MDM.DLL ; queue plus forte selon la
+  puissance, choc de boules selon leur vitesse, bande, boule empochee,
+  faute, victoire ou defaite, triangle ; Partie -> Sons) ; manette de
+  jeu (menu Manette : croix ou stick gauche tournent la queue, LB/RB un
+  petit cran, B maintenu visee fine, haut/bas la force de 1 a 30, A
+  tire, X ligne de visee, Start nouvelle partie, Affichage
+  demonstration ; vibration au tir et sur une faute) ; mode
+  Demonstration (Partie -> Demonstration ou D : l'ordinateur joue les
+  deux joueurs, vise 0,9 s avant chaque tir, partie suivante 4 s apres
+  la fin ; un clic, une touche, la manette ou le menu l'arrete ; pas en
+  ligne). Corrige : l'ordinateur calcule la puissance avec le
+  frottement du tapis et ecarte les coups hors de portee (ses coups
+  longs s'arretaient avant la boule). Reglages dans BILLARD.INI.
+  /NOSOUND ; /TEST : essais sur COM1.
   Dames (CHECKERS.EXE) : dames anglaises contre l'ordinateur (Facile,
   Moyen, Difficile : alpha-beta) ou a deux ; prise obligatoire, rafles,
   dames ; cliquer un pion puis une case marquee ; Ctrl+Z annuler. Porte du
