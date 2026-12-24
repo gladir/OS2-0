@@ -40,6 +40,17 @@
   Les autres destinations de TPCW32 (Win32, DOS 16 bits, Z80,
   6502, 6809, 68000, Cray-1...) sont conservees.
 
+    -CC64ROM   code 6502 natif (moteur M6, autonome) : image de ROM
+               en segments (Segment, Bank, Pool, Org, Asm, Static,
+               NoReturn) ; sert a la ROM maison de l emulateur C64
+               (APPS/C64ROM.PAS -> C64ROM.BIN, 45056 octets : KERNAL,
+               BASIC V2 en quatre banques, caracteres) et aux .PRG
+               ecrits en 6502 natif (Segment Prg = $0801..). Le moteur
+               ne prend au compilateur que ses jetons et s arrete
+               ensuite : il ne change rien aux autres cibles (voir
+               MOTEUR 6502 NATIF plus bas). -CC64, lui, reste la cible
+               C64 de TPCW32.
+
   En plus de la syntaxe de Turbo Pascal, OS2PC accepte celle de Free
   Pascal qu utilisent les programmes ecrits pour lui (PAINT.PAS) :
   AnsiString a compteur de references ($H+), Int64 et QWord (EDX:EAX),
@@ -2543,6 +2554,8 @@ Type
 Var
   { Options }
   Opts : TOptions;
+  { -CC64ROM : moteur 6502 natif (M6), voir M6Run }
+  M6Native : Boolean;
 
   { Compteurs generaux }
   ErrorCount : LongInt;
@@ -2749,6 +2762,7 @@ Begin
   Opts.AsmOutput := False;
   Opts.AppleII := False;
   Opts.C64 := False;
+  M6Native := False;
   Opts.CoCo3 := False;
   Opts.TRS80 := False;
   Opts.Atari400 := False;
@@ -2845,6 +2859,8 @@ Begin
   WriteLn('  -CAMIGA        Destination Amiga (68000)');
   WriteLn('  -CAPPLEII      Destination Apple II (6502)');
   WriteLn('  -CC64          Destination Commodore 64 (6502/6510)');
+  WriteLn('  -CC64ROM       6502 natif : image de ROM (ROM maison de l''emulateur C64)');
+  WriteLn('                 ou programme .PRG (Segment, Pool, Org, Asm 6502)');
   WriteLn('  -CCOCO3        Destination Tandy CoCo 3 (6809)');
   WriteLn('  -CTRS80        Destination Tandy TRS-80 Model I (Z80)');
   WriteLn('  -CATARI400     Destination Atari 400 (6502)');
@@ -3046,6 +3062,11 @@ Begin
       Opts.DestTarget := DEST_6502;
       Opts.AppleII := True;
       Opts.ApplePascal := True;
+    End
+    Else If (UA = '-CC64ROM') Then
+    Begin
+      Opts.DestTarget := DEST_6502;
+      M6Native := True;
     End
     Else If (UA = '-CC64') Then
     Begin
@@ -71778,6 +71799,4689 @@ Begin
   End;
 End;
 
+{ >>> MOTEUR M6 >>> }
+{ ============================================================ }
+{ MOTEUR 6502 NATIF (-CC64ROM) : M6                              }
+{ ============================================================ }
+{ Moteur autonome, choisi par -CC64ROM, qui compile un sous-     }
+{ ensemble de Pascal en vrai code 6502 (et non par interpretation }
+{ a la compilation comme -CC64) : il sert a ecrire la ROM maison  }
+{ de l'emulateur C64 d'OS2-Zero (APPS/C64ROM.PAS). Il ne reprend  }
+{ du compilateur que le lexeur (TokenPool) et ne change rien aux  }
+{ autres cibles : il s'execute juste apres la lecture des jetons  }
+{ puis le programme s'arrete (comme le moteur DOS 16 bits D16).   }
+{                                                                }
+{ Langage accepte :                                              }
+{   Program X;                                                   }
+{   Segment Nom = $E000..$FFFF;   region de ROM (code, donnees)   }
+{   Pool Nom = $02..$8F;          memoire vive : en page zero     }
+{                                 (fin <= $FF) les cadres des     }
+{                                 sous-programmes, sinon les      }
+{                                 variables globales              }
+{   Const N = 10; S = 'TEXTE'; T : Array[0..2] Of Byte = (1,2,3); }
+{   Type TTab = Array[0..9] Of Word;                             }
+{   Var V : Byte; P : Word Absolute $FB; T : Array[0..79] Of Char;}
+{   Segment Nom = $A000..$BFFF Bank 1;  banque (registre BANKREG) }
+{   Pool Nom = $DE00..$DEFF;      (memoire vive hors page zero)   }
+{   Procedure P(A : Byte; Var B : Word); [Forward;] [Assembler;]  }
+{     [Org $FFD2;] [Interrupt;] [NoReturn;] [Static;]             }
+{   Segment Nom; (seul) : les declarations qui suivent vont dans  }
+{   ce segment. Bank n : segments qui partagent les memes adresses}
+{   (image a la suite) ; un appel vers une autre banque passe par }
+{   un relais _RELAIS_nom de 5 octets et l'aiguillage _BANQUES     }
+{   (constantes BANKREG, BANKSHADOW, BANKVEC du programme).        }
+{   Static : cadre hors de la page zero (pools au-dela de $FF).   }
+{   NoReturn : ne revient pas (erreurs) ; ses appels ne comptent  }
+{   pas dans le graphe (pas de cycle).                            }
+{   Asm : CALLS P1, P2 n'emet rien et declare les routines que le }
+{   bloc atteint par un vecteur ou une table de sauts.            }
+{   Segment Prg = $0801..$9FFF : programme .PRG ; la ligne BASIC  }
+{   10 SYS 2061 est mise en tete d'office.                         }
+{   Function F(X : Word) : Byte;                                 }
+{ Types : Byte, Char, Boolean, Word, Integer (16 bits signe),     }
+{ Pointer (= Word), tableaux a une dimension de ces types.        }
+{ Instructions : :=, appels, If, While, Repeat, For (To/DownTo),  }
+{ Case (constantes, intervalles, Else), Begin/End, Exit, Break,   }
+{ Continue, Inc/Dec, Asm ... End (assembleur 6502 : etiquettes    }
+{ @L:, DB, DW, acces aux variables Pascal par leur nom).           }
+{ Expressions : + - * Div Mod And Or Xor Not Shl Shr, = <> < > <= }
+{ >= In [..], Mem[a], MemW[a], Lo, Hi, Ord, Chr, Odd, Addr/@,     }
+{ SizeOf, transtypages Byte()/Word()/Integer()/Char()/Boolean().  }
+{ Une chaine litterale en expression donne l'adresse d'une chaine }
+{ Pascal (longueur puis caracteres) placee apres le code.          }
+{                                                                }
+{ Convention d'appel : pas de pile de donnees. Les parametres,     }
+{ variables locales, resultat et temporaires de chaque sous-       }
+{ programme sont dans un cadre statique en page zero ; les cadres  }
+{ se recouvrent selon le graphe d'appel (recursion refusee) : un  }
+{ groupe par segment, plus un groupe pour les sous-programmes      }
+{ appeles sous interruption (directive Interrupt). Le premier      }
+{ parametre arrive dans A (A = poids faible, X = poids fort pour  }
+{ 16 bits), les autres dans leurs emplacements ; un resultat de   }
+{ fonction revient dans A (et X). Un sous-programme Assembler     }
+{ recoit le premier parametre dans A/X sans le ranger.            }
+{                                                                }
+{ Sortie : image brute (les segments dans l'ordre du source, chacun}
+{ complete par $FF jusqu'a sa fin) ; si le fichier de sortie se    }
+{ termine par .PRG : adresse de chargement + premier segment.      }
+{ Avec -asm : liste (.LST) des adresses, octets et instructions.   }
+
+Const
+  M6_MAXSYM  = 5000;
+  M6_MAXTYP  = 300;
+  M6_MAXPRC  = 900;
+  M6_MAXLBL  = 30000;
+  M6_MAXINS  = 60000;
+  M6_MAXBYT  = 70000;
+  M6_MAXNOD  = 1500;
+  M6_MAXSTR  = 3000;
+  M6_MAXSTB  = 40000;
+  M6_MAXSEG  = 16;
+  M6_MAXPOOL = 12;
+  M6_MAXEDGE = 12000;
+  M6_MAXPAR  = 8;
+  M6_MAXBLK  = 2000;
+  M6_HASH    = 1024;
+
+  { genres de symboles }
+  M6S_CONST = 1; M6S_VAR = 2; M6S_TYPE = 3; M6S_PROC = 4; M6S_TCONST = 5;
+
+  { types predefinis }
+  M6T_BYTE = 1; M6T_CHAR = 2; M6T_BOOL = 3; M6T_WORD = 4; M6T_INT = 5;
+  M6T_STR = 6;   { constante chaine }
+  M6T_FIRSTUSER = 8;
+  M6K_SCALAR = 0; M6K_ARRAY = 1;
+
+  { noeuds d'expression }
+  M6N_CONST = 1; M6N_VAR = 2; M6N_IDX = 3; M6N_MEM = 4; M6N_CALL = 5;
+  M6N_NEG = 6; M6N_NOT = 7; M6N_BIN = 8; M6N_ADDR = 9; M6N_STR = 10;
+  M6N_IN = 11; M6N_MEMW = 12;
+  { operateurs binaires }
+  M6O_ADD = 1; M6O_SUB = 2; M6O_MUL = 3; M6O_DIV = 4; M6O_MOD = 5;
+  M6O_AND = 6; M6O_OR = 7; M6O_XOR = 8; M6O_SHL = 9; M6O_SHR = 10;
+  M6O_EQ = 11; M6O_NE = 12; M6O_LT = 13; M6O_GT = 14; M6O_LE = 15; M6O_GE = 16;
+
+  { modes d'adressage }
+  M6M_IMP = 0; M6M_ACC = 1; M6M_IMM = 2; M6M_ZP = 3; M6M_ZPX = 4; M6M_ZPY = 5;
+  M6M_ABS = 6; M6M_ABX = 7; M6M_ABY = 8; M6M_IND = 9; M6M_IZX = 10; M6M_IZY = 11;
+  M6M_REL = 12;
+  { pseudo-instructions (champ Op) }
+  M6P_LABEL = 200; M6P_BYTES = 201; M6P_WORD = 202; M6P_BYTE = 203;
+  M6P_DEAD = 204;
+
+  { operandes du generateur }
+  M6K_IMM = 1; M6K_MEM = 2; M6K_A = 3;
+
+  M6_NMNE = 56;
+  M6MNE : Array[0..M6_NMNE - 1] Of String[3] = (
+    'ADC','AND','ASL','BCC','BCS','BEQ','BIT','BMI','BNE','BPL','BRK','BVC',
+    'BVS','CLC','CLD','CLI','CLV','CMP','CPX','CPY','DEC','DEX','DEY','EOR',
+    'INC','INX','INY','JMP','JSR','LDA','LDX','LDY','LSR','NOP','ORA','PHA',
+    'PHP','PLA','PLP','ROL','ROR','RTI','RTS','SBC','SEC','SED','SEI','STA',
+    'STX','STY','TAX','TAY','TSX','TXA','TXS','TYA');
+  { codes par mode : IMP ACC IMM ZP ZPX ZPY ABS ABX ABY IND IZX IZY REL }
+  M6OPC : Array[0..M6_NMNE - 1] Of String[26] = (
+    '----696575--6D7D79--6171--', { ADC }
+    '----292535--2D3D39--2131--', { AND }
+    '--0A--0616--0E1E----------', { ASL }
+    '------------------------90', { BCC }
+    '------------------------B0', { BCS }
+    '------------------------F0', { BEQ }
+    '------24----2C------------', { BIT }
+    '------------------------30', { BMI }
+    '------------------------D0', { BNE }
+    '------------------------10', { BPL }
+    '00------------------------', { BRK }
+    '------------------------50', { BVC }
+    '------------------------70', { BVS }
+    '18------------------------', { CLC }
+    'D8------------------------', { CLD }
+    '58------------------------', { CLI }
+    'B8------------------------', { CLV }
+    '----C9C5D5--CDDDD9--C1D1--', { CMP }
+    '----E0E4----EC------------', { CPX }
+    '----C0C4----CC------------', { CPY }
+    '------C6D6--CEDE----------', { DEC }
+    'CA------------------------', { DEX }
+    '88------------------------', { DEY }
+    '----494555--4D5D59--4151--', { EOR }
+    '------E6F6--EEFE----------', { INC }
+    'E8------------------------', { INX }
+    'C8------------------------', { INY }
+    '------------4C----6C------', { JMP }
+    '------------20------------', { JSR }
+    '----A9A5B5--ADBDB9--A1B1--', { LDA }
+    '----A2A6--B6AE--BE--------', { LDX }
+    '----A0A4B4--ACBC----------', { LDY }
+    '--4A--4656--4E5E----------', { LSR }
+    'EA------------------------', { NOP }
+    '----090515--0D1D19--0111--', { ORA }
+    '48------------------------', { PHA }
+    '08------------------------', { PHP }
+    '68------------------------', { PLA }
+    '28------------------------', { PLP }
+    '--2A--2636--2E3E----------', { ROL }
+    '--6A--6676--6E7E----------', { ROR }
+    '40------------------------', { RTI }
+    '60------------------------', { RTS }
+    '----E9E5F5--EDFDF9--E1F1--', { SBC }
+    '38------------------------', { SEC }
+    'F8------------------------', { SED }
+    '78------------------------', { SEI }
+    '------8595--8D9D99--8191--', { STA }
+    '------86--968E------------', { STX }
+    '------8494--8C------------', { STY }
+    'AA------------------------', { TAX }
+    'A8------------------------', { TAY }
+    'BA------------------------', { TSX }
+    '8A------------------------', { TXA }
+    '9A------------------------', { TXS }
+    '98------------------------'  { TYA }
+  );
+  { index des mnemoniques utilises par le generateur }
+  I6_ADC = 0; I6_AND = 1; I6_ASL = 2; I6_BCC = 3; I6_BCS = 4; I6_BEQ = 5;
+  I6_BIT = 6; I6_BMI = 7; I6_BNE = 8; I6_BPL = 9; I6_BVC = 11; I6_BVS = 12;
+  I6_CLC = 13; I6_CMP = 17; I6_CPX = 18; I6_CPY = 19; I6_DEC = 20; I6_DEX = 21;
+  I6_DEY = 22; I6_EOR = 23; I6_INC = 24; I6_INX = 25; I6_INY = 26; I6_JMP = 27;
+  I6_JSR = 28; I6_LDA = 29; I6_LDX = 30; I6_LDY = 31; I6_LSR = 32; I6_ORA = 34;
+  I6_PHA = 35; I6_PLA = 37; I6_ROL = 39; I6_ROR = 40; I6_RTI = 41; I6_RTS = 42;
+  I6_SBC = 43; I6_SEC = 44; I6_STA = 47; I6_STX = 48; I6_STY = 49; I6_TAX = 50;
+  I6_TAY = 51; I6_TSX = 52; I6_TXA = 53; I6_TYA = 55;
+
+Type
+  TM6Sym = Record
+    Name  : String[40];
+    Kind  : Byte;
+    Typ   : LongInt;
+    Val   : LongInt;     { constante, adresse absolue }
+    Lbl   : LongInt;     { etiquette (variable, constante typee, sous-programme) }
+    Owner : LongInt;     { -1 global, sinon sous-programme }
+    IsAbs : Boolean;
+    IsVarP: Boolean;
+    Prc   : LongInt;     { M6S_PROC : index du sous-programme }
+    Next  : LongInt;     { chaine de hachage }
+  End;
+  TM6Typ = Record
+    Kind  : Byte;
+    Size  : LongInt;
+    Elem  : LongInt;
+    Lo    : LongInt;
+    Hi    : LongInt;
+    Base  : LongInt;     { type scalaire de base (scalaires) }
+  End;
+  TM6Prc = Record
+    Sym     : LongInt;
+    NPar    : LongInt;
+    ParTyp  : Array[0..M6_MAXPAR - 1] Of LongInt;
+    ParVar  : Array[0..M6_MAXPAR - 1] Of Boolean;
+    ParLbl  : Array[0..M6_MAXPAR - 1] Of LongInt;
+    ParNam  : Array[0..M6_MAXPAR - 1] Of String[32];
+    Ret     : LongInt;
+    RetLbl  : LongInt;
+    IsAsm, IsFwd, IsIrq, Defined, HasOrg, IsIrqGrp, UsesRt, IsNoRet, IsStatic : Boolean;
+    SBase   : LongInt;
+    Org     : LongInt;
+    Seg     : LongInt;
+    FrameSz : LongInt;
+    TempBase: LongInt;
+    TempMax : LongInt;
+    Entry   : LongInt;
+    Blk     : LongInt;
+    Base    : LongInt;
+    Grp     : LongInt;
+    Mark    : LongInt;
+    FarL    : LongInt;   { relais d'appel d'une autre banque + 1 (0 : aucun) }
+  End;
+  TM6Lbl = Record
+    Val   : LongInt;
+    Def   : Boolean;
+    IsCode: Boolean;
+    Owner : LongInt;     { cadre : sous-programme proprietaire (-1 sinon) }
+    FOfs  : LongInt;
+    Uses_ : LongInt;
+    DSeg  : LongInt;     { segment de definition + 1 (0 : inconnu) }
+  End;
+  TM6Ins = Record
+    Op    : Byte;
+    Md    : Byte;
+    Lb    : LongInt;
+    V     : LongInt;
+    Pt    : Byte;        { 0 entier, 1 poids faible, 2 poids fort }
+    Sz    : Byte;
+    Lng   : Boolean;
+    Ad    : LongInt;
+    Ln    : LongInt;     { ligne du source }
+  End;
+  TM6Nod = Record
+    K     : Byte;
+    Op    : Byte;
+    T     : LongInt;
+    A, B  : LongInt;
+    V     : LongInt;
+    S     : LongInt;
+    N     : LongInt;
+  End;
+  TM6Opd = Record
+    K     : LongInt;
+    Lb    : LongInt;
+    V     : LongInt;
+    W     : LongInt;
+    Sg    : Boolean;
+  End;
+  TM6Blk = Record
+    I0, I1 : LongInt;    { instructions [I0, I1) }
+    Seg    : LongInt;
+    Org    : LongInt;    { -1 : flottant }
+    Size   : LongInt;
+    Addr   : LongInt;
+    Name   : String[40];
+  End;
+  TM6Seg = Record
+    Name : String[32];
+    Lo, Hi : LongInt;
+    Bank : LongInt;      { banque (-1 : toujours visible) }
+    Off  : LongInt;      { position dans l'image }
+  End;
+  TM6Pool = Record
+    Lo, Hi, Cur : LongInt;
+  End;
+
+  TM6SymA = Array[0..M6_MAXSYM - 1] Of TM6Sym;
+  TM6TypA = Array[0..M6_MAXTYP - 1] Of TM6Typ;
+  TM6PrcA = Array[0..M6_MAXPRC - 1] Of TM6Prc;
+  TM6LblA = Array[0..M6_MAXLBL - 1] Of TM6Lbl;
+  TM6InsA = Array[0..M6_MAXINS - 1] Of TM6Ins;
+  TM6BytA = Array[0..M6_MAXBYT - 1] Of Byte;
+  TM6NodA = Array[0..M6_MAXNOD - 1] Of TM6Nod;
+  TM6StrA = Array[0..M6_MAXSTR - 1] Of LongInt;
+  TM6StbA = Array[0..M6_MAXSTB - 1] Of Byte;
+  TM6EdgA = Array[0..M6_MAXEDGE - 1] Of LongInt;
+  TM6BlkA = Array[0..M6_MAXBLK - 1] Of TM6Blk;
+  TM6HshA = Array[0..M6_HASH - 1] Of LongInt;
+  TM6ImgA = Array[0..65535] Of Byte;
+
+Var
+  M6Sym  : ^TM6SymA;  M6SymCnt : LongInt;
+  M6Typ  : ^TM6TypA;  M6TypCnt : LongInt;
+  M6Prc  : ^TM6PrcA;  M6PrcCnt : LongInt;
+  M6Lbl  : ^TM6LblA;  M6LblCnt : LongInt;
+  M6Ins  : ^TM6InsA;  M6InsCnt : LongInt;
+  M6Byt  : ^TM6BytA;  M6BytCnt : LongInt;
+  M6Nod  : ^TM6NodA;  M6NodCnt : LongInt;
+  M6StrO : ^TM6StrA;  M6StrL : ^TM6StrA; M6StrCnt : LongInt;
+  M6Stb  : ^TM6StbA;  M6StbCnt : LongInt;
+  M6EdA  : ^TM6EdgA;  M6EdB : ^TM6EdgA; M6EdgCnt : LongInt;
+  M6Blk  : ^TM6BlkA;  M6BlkCnt : LongInt;
+  M6Hsh  : ^TM6HshA;
+  M6Img  : ^TM6ImgA;
+  M6PutSeg : LongInt;
+  { contenu connu de A : operandes egaux a A (judas) }
+  M6AKN : LongInt;
+  M6AKMd, M6AKLb, M6AKV, M6AKPt : Array[0..3] Of LongInt;
+  M6InAsm : Boolean;
+  M6IdxAdj : LongInt;
+  M6Used : ^TM6ImgA;
+  M6ArgN : ^TM6StrA;  M6ArgCnt : LongInt;   { arguments des appels (noeuds) }
+  M6SetL : ^TM6StrA;  M6SetCnt : LongInt;   { intervalles des ensembles }
+  M6Seg  : Array[0..M6_MAXSEG - 1] Of TM6Seg; M6SegCnt : LongInt;
+  M6Pool : Array[0..M6_MAXPOOL - 1] Of TM6Pool; M6PoolCnt : LongInt;
+  M6CurSeg  : LongInt;
+  M6CurPrc  : LongInt;      { sous-programme en cours (-1 : bloc principal) }
+  M6LocBase : LongInt;      { premier symbole local }
+  M6FrOfs   : LongInt;      { taille courante du cadre }
+  M6TmpTop  : LongInt;
+  M6LastIns : LongInt;      { derniere instruction (judas), -1 apres etiquette }
+  M6LastReal: LongInt;      { derniere instruction reelle, -1 apres etiquette ou donnee }
+  M6LastKind: LongInt;      { 0 instruction, 1 etiquette, 2 donnee }
+  M6ExitLbl : LongInt;
+  M6LoopBrk : Array[0..63] Of LongInt;
+  M6LoopCnt : Array[0..63] Of LongInt;
+  M6LoopDep : LongInt;
+  M6PendL   : Array[0..511] Of LongInt;  { chaines a emettre apres le code }
+  M6PendS   : Array[0..511] Of LongInt;
+  M6PendCnt : LongInt;
+  M6AsmNam  : Array[0..511] Of String[32];
+  M6AsmLbl  : Array[0..511] Of LongInt;
+  M6AsmCnt  : LongInt;
+  M6RtZp    : LongInt;      { registres du runtime (page zero, 8 octets) }
+  M6RtLbl   : Array[0..M6_MAXSEG - 1, 0..7] Of LongInt;
+  M6RtUsed  : Array[0..7] Of Boolean;
+  M6MainPrc : LongInt;
+  M6CodeBytes : LongInt;
+
+{ ------------------------------------------------------------ }
+{ Utilitaires                                                  }
+{ ------------------------------------------------------------ }
+
+Procedure M6Err(Const Msg : TString);
+Begin
+  If EP >= TokenCount Then EP := TokenCount - 1;
+  FatalError('[6502] ' + Msg);
+End;
+
+Function M6Hex(V, N : LongInt) : TString;
+Const H : String[16] = '0123456789ABCDEF';
+Var S : TString; I : LongInt;
+Begin
+  S := '';
+  For I := 1 To N Do
+  Begin
+    S := H[(V And 15) + 1] + S;
+    V := V Shr 4;
+  End;
+  M6Hex := S;
+End;
+
+Function M6Up : TString;
+Begin
+  If EP >= TokenCount Then M6Up := ''
+  Else M6Up := StrUpperCase(TokenPool^[EP]^.Val);
+End;
+
+Function M6UpAt(I : LongInt) : TString;
+Begin
+  If I >= TokenCount Then M6UpAt := ''
+  Else M6UpAt := StrUpperCase(TokenPool^[I]^.Val);
+End;
+
+Function M6IsTok(Const S : TString) : Boolean;
+Begin
+  M6IsTok := False;
+  If EP >= TokenCount Then Exit;
+  If (TokenPool^[EP]^.Kind = TK_STRING) Or (TokenPool^[EP]^.Kind = TK_CHAR) Then Exit;
+  M6IsTok := (StrUpperCase(TokenPool^[EP]^.Val) = S);
+End;
+
+Function M6IsTokAt(I : LongInt; Const S : TString) : Boolean;
+Begin
+  M6IsTokAt := False;
+  If I >= TokenCount Then Exit;
+  If (TokenPool^[I]^.Kind = TK_STRING) Or (TokenPool^[I]^.Kind = TK_CHAR) Then Exit;
+  M6IsTokAt := (StrUpperCase(TokenPool^[I]^.Val) = S);
+End;
+
+Procedure M6Expect(Const S : TString);
+Begin
+  If Not M6IsTok(S) Then M6Err('''' + S + ''' attendu au lieu de ''' + M6Up + '''');
+  Inc(EP);
+End;
+
+Function M6Accept(Const S : TString) : Boolean;
+Begin
+  M6Accept := False;
+  If M6IsTok(S) Then
+  Begin
+    Inc(EP);
+    M6Accept := True;
+  End;
+End;
+
+Function M6Ident : TString;
+Begin
+  If (EP >= TokenCount) Or
+     ((TokenPool^[EP]^.Kind <> TK_IDENT) And (TokenPool^[EP]^.Kind <> TK_KEYWORD)) Then
+    M6Err('identificateur attendu');
+  M6Ident := StrUpperCase(TokenPool^[EP]^.Val);
+  Inc(EP);
+End;
+
+Function M6HashOf(Const S : TString) : LongInt;
+Var H, I : LongInt;
+Begin
+  H := 0;
+  For I := 1 To Length(S) Do H := ((H * 31) + Ord(S[I])) And $FFFFF;
+  M6HashOf := H Mod M6_HASH;
+End;
+
+{ ------------------------------------------------------------ }
+{ Symboles et types                                            }
+{ ------------------------------------------------------------ }
+
+Function M6Find(Const Name : TString) : LongInt;
+Var I : LongInt;
+Begin
+  I := M6Hsh^[M6HashOf(Name)];
+  While I >= 0 Do
+  Begin
+    If M6Sym^[I].Name = Name Then
+    Begin
+      M6Find := I;
+      Exit;
+    End;
+    I := M6Sym^[I].Next;
+  End;
+  M6Find := -1;
+End;
+
+Function M6AddSym(Const Name : TString; Kind : LongInt) : LongInt;
+Var I, H : LongInt;
+Begin
+  I := M6Find(Name);
+  If (I >= 0) And ((M6Sym^[I].Owner = M6CurPrc) Or (M6CurPrc < 0)) And
+     (I >= M6LocBase) Then
+    M6Err('identificateur deja declare : ' + Name);
+  If M6SymCnt >= M6_MAXSYM Then M6Err('trop de symboles');
+  I := M6SymCnt; Inc(M6SymCnt);
+  FillChar(M6Sym^[I], SizeOf(TM6Sym), 0);
+  M6Sym^[I].Name := Name;
+  M6Sym^[I].Kind := Kind;
+  M6Sym^[I].Lbl := -1;
+  M6Sym^[I].Prc := -1;
+  M6Sym^[I].Owner := M6CurPrc;
+  H := M6HashOf(Name);
+  M6Sym^[I].Next := M6Hsh^[H];
+  M6Hsh^[H] := I;
+  M6AddSym := I;
+End;
+
+{ retirer les symboles locaux (de M6LocBase a la fin) }
+Procedure M6DropLocals;
+Var I, H : LongInt;
+Begin
+  For I := M6SymCnt - 1 DownTo M6LocBase Do
+  Begin
+    H := M6HashOf(M6Sym^[I].Name);
+    M6Hsh^[H] := M6Sym^[I].Next;
+  End;
+  M6SymCnt := M6LocBase;
+End;
+
+Function M6NewLbl : LongInt;
+Begin
+  If M6LblCnt >= M6_MAXLBL Then M6Err('trop d''etiquettes');
+  FillChar(M6Lbl^[M6LblCnt], SizeOf(TM6Lbl), 0);
+  M6Lbl^[M6LblCnt].Owner := -1;
+  M6NewLbl := M6LblCnt;
+  Inc(M6LblCnt);
+End;
+
+Function M6NewCodeLbl : LongInt;
+Var L : LongInt;
+Begin
+  L := M6NewLbl;
+  M6Lbl^[L].IsCode := True;
+  M6NewCodeLbl := L;
+End;
+
+Function M6TypSize(T : LongInt) : LongInt;
+Begin
+  M6TypSize := M6Typ^[T].Size;
+End;
+
+Function M6IsScalar(T : LongInt) : Boolean;
+Begin
+  M6IsScalar := (T > 0) And (M6Typ^[T].Kind = M6K_SCALAR);
+End;
+
+Function M6Base(T : LongInt) : LongInt;
+Begin
+  If (T > 0) And (M6Typ^[T].Kind = M6K_SCALAR) Then M6Base := M6Typ^[T].Base
+  Else M6Base := T;
+End;
+
+Function M6Width(T : LongInt) : LongInt;
+Begin
+  T := M6Base(T);
+  If (T = M6T_WORD) Or (T = M6T_INT) Then M6Width := 2 Else M6Width := 1;
+End;
+
+Function M6AddType(Kind, Size, Elem, Lo, Hi, Base : LongInt) : LongInt;
+Begin
+  If M6TypCnt >= M6_MAXTYP Then M6Err('trop de types');
+  M6Typ^[M6TypCnt].Kind := Kind;
+  M6Typ^[M6TypCnt].Size := Size;
+  M6Typ^[M6TypCnt].Elem := Elem;
+  M6Typ^[M6TypCnt].Lo := Lo;
+  M6Typ^[M6TypCnt].Hi := Hi;
+  M6Typ^[M6TypCnt].Base := Base;
+  M6AddType := M6TypCnt;
+  Inc(M6TypCnt);
+End;
+
+{ ------------------------------------------------------------ }
+{ Emission des instructions (representation intermediaire)     }
+{ ------------------------------------------------------------ }
+
+Function M6FindMne(Const S : TString) : LongInt;
+Var I : LongInt;
+Begin
+  M6FindMne := -1;
+  For I := 0 To M6_NMNE - 1 Do
+    If M6MNE[I] = S Then
+    Begin
+      M6FindMne := I;
+      Exit;
+    End;
+End;
+
+Function M6HexDig(C : Char) : LongInt;
+Begin
+  If (C >= '0') And (C <= '9') Then M6HexDig := Ord(C) - 48
+  Else M6HexDig := Ord(UpCase(C)) - 55;
+End;
+
+{ code de l'instruction Op dans le mode Md, -1 s'il n'existe pas }
+Function M6Code(Op, Md : LongInt) : LongInt;
+Var S : String[26];
+Begin
+  M6Code := -1;
+  If (Op < 0) Or (Op >= M6_NMNE) Then Exit;
+  S := M6OPC[Op];
+  If S[Md * 2 + 1] = '-' Then Exit;
+  M6Code := M6HexDig(S[Md * 2 + 1]) * 16 + M6HexDig(S[Md * 2 + 2]);
+End;
+
+{ adresse d'entree-sortie ($D000-$DFFF) : jamais de judas }
+Function M6IsIO(Lb, V : LongInt) : Boolean;
+Var A : LongInt;
+Begin
+  M6IsIO := False;
+  If Lb >= 0 Then
+  Begin
+    If M6Lbl^[Lb].IsCode Or (M6Lbl^[Lb].Owner >= 0) Or Not M6Lbl^[Lb].Def Then Exit;
+    A := M6Lbl^[Lb].Val + V;
+  End
+  Else A := V;
+  M6IsIO := (A >= $D000) And (A <= $DFFF);
+End;
+
+Function M6Emit(Op, Md, Lb, V, Pt : LongInt) : Boolean;
+Var P, K, J : LongInt; Drop, Plain : Boolean;
+Begin
+  { judas : LDA x apres STA x / LDA x ; STA x apres LDA x }
+  Drop := False;
+  If M6LastIns < 0 Then M6AKN := 0;
+  Plain := (Md = M6M_IMM) Or (((Md = M6M_ABS) Or (Md = M6M_ZP)) And Not M6IsIO(Lb, V));
+  If (Op = I6_LDA) And Plain And Not M6InAsm Then
+    For K := 0 To M6AKN - 1 Do
+      If (M6AKMd[K] = Md) And (M6AKLb[K] = Lb) And (M6AKV[K] = V) And (M6AKPt[K] = Pt) Then
+      Begin
+        M6Emit := False;
+        Exit;
+      End;
+  If (M6LastIns >= 0) And (Op < 100) And (Md <> M6M_IMP) And (Md <> M6M_ACC) And
+     (Md <> M6M_REL) And ((Md = M6M_IMM) Or Not M6IsIO(Lb, V)) Then
+  Begin
+    P := M6LastIns;
+    If (M6Ins^[P].Md = Md) And (M6Ins^[P].Lb = Lb) And (M6Ins^[P].V = V) And
+       (M6Ins^[P].Pt = Pt) And (Md <> M6M_IZY) And (Md <> M6M_IZX) And
+       (Md <> M6M_ABX) And (Md <> M6M_ABY) And (Md <> M6M_ZPX) And (Md <> M6M_ZPY) Then
+    Begin
+      If (Op = I6_LDA) And ((M6Ins^[P].Op = I6_STA) Or (M6Ins^[P].Op = I6_LDA)) Then Drop := True;
+      If (Op = I6_STA) And (M6Ins^[P].Op = I6_LDA) And (Md <> M6M_IMM) Then Drop := True;
+      If (Op = I6_LDX) And ((M6Ins^[P].Op = I6_STX) Or (M6Ins^[P].Op = I6_LDX)) Then Drop := True;
+    End;
+  End;
+  If Drop Then
+  Begin
+    M6Emit := False;
+    Exit;
+  End;
+  If M6InsCnt >= M6_MAXINS Then M6Err('programme trop long (instructions)');
+  P := M6InsCnt; Inc(M6InsCnt);
+  M6Ins^[P].Op := Op;
+  M6Ins^[P].Md := Md;
+  M6Ins^[P].Lb := Lb;
+  M6Ins^[P].V := V;
+  M6Ins^[P].Pt := Pt;
+  M6Ins^[P].Sz := 0;
+  M6Ins^[P].Lng := False;
+  M6Ins^[P].Ad := 0;
+  If EP < TokenCount Then M6Ins^[P].Ln := TokenPool^[EP]^.Line Else M6Ins^[P].Ln := 0;
+  If (Lb >= 0) And (Op <> M6P_LABEL) Then Inc(M6Lbl^[Lb].Uses_);
+  { mise a jour du contenu connu de A }
+  If Op >= 100 Then M6AKN := 0
+  Else If Op = I6_LDA Then
+  Begin
+    M6AKN := 0;
+    If Plain Then
+    Begin
+      M6AKMd[0] := Md; M6AKLb[0] := Lb; M6AKV[0] := V; M6AKPt[0] := Pt;
+      M6AKN := 1;
+    End;
+  End
+  Else If Op = I6_STA Then
+  Begin
+    If Plain And (Md <> M6M_IMM) Then
+    Begin
+      If M6AKN < 4 Then
+      Begin
+        M6AKMd[M6AKN] := Md; M6AKLb[M6AKN] := Lb; M6AKV[M6AKN] := V; M6AKPt[M6AKN] := Pt;
+        Inc(M6AKN);
+      End;
+    End
+    Else If Md <> M6M_IMM Then M6AKN := 0;
+  End
+  Else If (Op In [I6_STX, I6_STY, I6_INC, I6_DEC]) Or
+          ((Op In [I6_ASL, I6_LSR, I6_ROL, I6_ROR]) And (Md <> M6M_ACC)) Then
+  Begin
+    If (Md = M6M_ABS) Or (Md = M6M_ZP) Then
+    Begin
+      J := 0;
+      For K := 0 To M6AKN - 1 Do
+        If Not ((M6AKMd[K] <> M6M_IMM) And (M6AKLb[K] = Lb) And (M6AKV[K] = V)) Then
+        Begin
+          M6AKMd[J] := M6AKMd[K]; M6AKLb[J] := M6AKLb[K]; M6AKV[J] := M6AKV[K]; M6AKPt[J] := M6AKPt[K];
+          Inc(J);
+        End;
+      M6AKN := J;
+    End
+    Else M6AKN := 0;
+  End
+  Else If Not (Op In [I6_CMP, I6_CPX, I6_CPY, I6_BIT, I6_CLC, I6_SEC, I6_LDX, I6_LDY,
+                      I6_TAX, I6_TAY, I6_INX, I6_INY, I6_DEX, I6_DEY, I6_PHA]) Then M6AKN := 0;
+  If Op < 100 Then M6LastIns := P Else M6LastIns := -1;
+  If Op < 100 Then Begin M6LastReal := P; M6LastKind := 0; End
+  Else If Op = M6P_LABEL Then Begin M6LastReal := -1; M6LastKind := 1; End
+  Else Begin M6LastReal := -1; M6LastKind := 2; End;
+  M6Emit := True;
+End;
+
+Procedure M6E(Op, Md, Lb, V, Pt : LongInt);
+Begin
+  M6Emit(Op, Md, Lb, V, Pt);
+End;
+
+Procedure M6E0(Op : LongInt);
+Var Md : LongInt;
+Begin
+  Md := M6M_IMP;
+  If (Op = I6_ASL) Or (Op = I6_LSR) Or (Op = I6_ROL) Or (Op = I6_ROR) Then Md := M6M_ACC;
+  M6E(Op, Md, -1, 0, 0);
+End;
+
+Procedure M6EImm(Op, V : LongInt);
+Begin
+  M6E(Op, M6M_IMM, -1, V And $FF, 0);
+End;
+
+Procedure M6EAbs(Op, Lb, V : LongInt);
+Begin
+  M6E(Op, M6M_ABS, Lb, V, 0);
+End;
+
+Procedure M6Label(L : LongInt);
+Begin
+  M6E(M6P_LABEL, M6M_IMP, L, 0, 0);
+End;
+
+Procedure M6Br(Op, L : LongInt);
+Begin
+  M6E(Op, M6M_REL, L, 0, 0);
+  M6LastIns := -1;
+End;
+
+Procedure M6Jmp(L : LongInt);
+Begin
+  M6E(I6_JMP, M6M_ABS, L, 0, 0);
+  M6LastIns := -1;
+End;
+
+Procedure M6Bytes(Const B : Array Of Byte; N : LongInt);
+Var I : LongInt;
+Begin
+  If M6BytCnt + N > M6_MAXBYT Then M6Err('trop de donnees');
+  M6E(M6P_BYTES, M6M_IMP, -1, M6BytCnt, 0);
+  For I := 0 To N - 1 Do M6Byt^[M6BytCnt + I] := B[I];
+  { la longueur est gardee dans Lb (pas d'etiquette pour M6P_BYTES) }
+  M6Ins^[M6InsCnt - 1].Lb := N;
+  Inc(M6BytCnt, N);
+End;
+
+Procedure M6Byte1(V : LongInt);
+Var B : Array[0..0] Of Byte;
+Begin
+  B[0] := V And $FF;
+  M6Bytes(B, 1);
+End;
+
+{ ------------------------------------------------------------ }
+{ Chaines litterales                                           }
+{ ------------------------------------------------------------ }
+
+Function M6AddStr(Const S : TString) : LongInt;
+Var I : LongInt;
+Begin
+  If M6StrCnt >= M6_MAXSTR Then M6Err('trop de chaines');
+  If M6StbCnt + Length(S) > M6_MAXSTB Then M6Err('trop de texte');
+  M6StrO^[M6StrCnt] := M6StbCnt;
+  M6StrL^[M6StrCnt] := Length(S);
+  For I := 1 To Length(S) Do M6Stb^[M6StbCnt + I - 1] := Ord(S[I]);
+  Inc(M6StbCnt, Length(S));
+  M6AddStr := M6StrCnt;
+  Inc(M6StrCnt);
+End;
+
+{ etiquette de la chaine I dans le sous-programme courant }
+Function M6StrLbl(I : LongInt) : LongInt;
+Var J : LongInt;
+Begin
+  For J := 0 To M6PendCnt - 1 Do
+    If M6PendS[J] = I Then
+    Begin
+      M6StrLbl := M6PendL[J];
+      Exit;
+    End;
+  If M6PendCnt > 511 Then M6Err('trop de chaines dans un sous-programme');
+  M6PendS[M6PendCnt] := I;
+  M6PendL[M6PendCnt] := M6NewCodeLbl;
+  M6StrLbl := M6PendL[M6PendCnt];
+  Inc(M6PendCnt);
+End;
+
+Procedure M6FlushStrings;
+Var J, K, N, O : LongInt; B : Array[0..255] Of Byte;
+Begin
+  For J := 0 To M6PendCnt - 1 Do
+  Begin
+    M6Label(M6PendL[J]);
+    N := M6StrL^[M6PendS[J]];
+    O := M6StrO^[M6PendS[J]];
+    B[0] := N;
+    For K := 1 To N Do B[K] := M6Stb^[O + K - 1];
+    M6Bytes(B, N + 1);
+  End;
+  M6PendCnt := 0;
+End;
+
+{ ------------------------------------------------------------ }
+{ Graphe d'appel                                               }
+{ ------------------------------------------------------------ }
+
+Procedure M6Edge(Caller, Callee : LongInt);
+Var I : LongInt;
+Begin
+  If (Caller < 0) Or (Callee < 0) Then Exit;
+  For I := M6EdgCnt - 1 DownTo 0 Do
+    If (M6EdA^[I] = Caller) And (M6EdB^[I] = Callee) Then Exit;
+  If M6EdgCnt >= M6_MAXEDGE Then M6Err('graphe d''appel trop grand');
+  M6EdA^[M6EdgCnt] := Caller;
+  M6EdB^[M6EdgCnt] := Callee;
+  Inc(M6EdgCnt);
+End;
+
+{ sous-programme dont l'etiquette d'entree est L, -1 sinon }
+Function M6PrcOfLbl(L : LongInt) : LongInt;
+Var I : LongInt;
+Begin
+  M6PrcOfLbl := -1;
+  If L < 0 Then Exit;
+  For I := 0 To M6PrcCnt - 1 Do
+    If (M6Prc^[I].Entry = L) Or (M6Prc^[I].FarL = L + 1) Then
+    Begin
+      M6PrcOfLbl := I;
+      Exit;
+    End;
+
+End;
+
+{ etiquette a appeler pour le sous-programme P depuis le segment courant :
+  son entree, ou un relais (cree au besoin) s'il est dans une banque
+  qu'on ne voit pas d'ici }
+Function M6CallLbl(P : LongInt) : LongInt;
+Begin
+  If (M6Seg[M6Prc^[P].Seg].Bank >= 0) And (M6Prc^[P].Seg <> M6CurSeg) Then
+  Begin
+    If M6Prc^[P].FarL = 0 Then M6Prc^[P].FarL := M6NewCodeLbl + 1;
+    M6CallLbl := M6Prc^[P].FarL - 1;
+  End
+  Else M6CallLbl := M6Prc^[P].Entry;
+End;
+
+{ ------------------------------------------------------------ }
+{ Memoire : pools, cadres, temporaires                         }
+{ ------------------------------------------------------------ }
+
+Function M6AllocGlobal(Size : LongInt) : LongInt;
+Var I : LongInt;
+Begin
+  For I := 0 To M6PoolCnt - 1 Do
+    If (M6Pool[I].Hi > $FF) And (M6Pool[I].Cur + Size - 1 <= M6Pool[I].Hi) Then
+    Begin
+      M6AllocGlobal := M6Pool[I].Cur;
+      Inc(M6Pool[I].Cur, Size);
+      Exit;
+    End;
+  M6Err('plus de place pour les variables globales (declarer un Pool)');
+  M6AllocGlobal := 0;
+End;
+
+{ etiquette d'un emplacement du cadre du sous-programme courant }
+Function M6FrameLbl(Size : LongInt) : LongInt;
+Var L : LongInt;
+Begin
+  L := M6NewLbl;
+  M6Lbl^[L].Owner := M6CurPrc;
+  M6Lbl^[L].FOfs := M6FrOfs;
+  Inc(M6FrOfs, Size);
+  M6FrameLbl := L;
+End;
+
+{ temporaire de 1 ou 2 octets dans le cadre courant (pile des temporaires) }
+Function M6Temp(W : LongInt) : TM6Opd;
+Var O : TM6Opd; L : LongInt;
+Begin
+  L := M6NewLbl;
+  M6Lbl^[L].Owner := M6CurPrc;
+  M6Lbl^[L].FOfs := -1 - M6TmpTop;   { decale apres l'allocation : TempBase + n }
+  Inc(M6TmpTop, W);
+  If M6TmpTop > M6Prc^[M6CurPrc].TempMax Then M6Prc^[M6CurPrc].TempMax := M6TmpTop;
+  O.K := M6K_MEM; O.Lb := L; O.V := 0; O.W := W; O.Sg := False;
+  M6Temp := O;
+End;
+
+{ ------------------------------------------------------------ }
+{ Arbre des expressions                                        }
+{ ------------------------------------------------------------ }
+
+Function M6Node(K, T : LongInt) : LongInt;
+Begin
+  If M6NodCnt >= M6_MAXNOD Then M6Err('expression trop complexe');
+  FillChar(M6Nod^[M6NodCnt], SizeOf(TM6Nod), 0);
+  M6Nod^[M6NodCnt].K := K;
+  M6Nod^[M6NodCnt].T := T;
+  M6Nod^[M6NodCnt].A := -1;
+  M6Nod^[M6NodCnt].B := -1;
+  M6Nod^[M6NodCnt].S := -1;
+  M6Node := M6NodCnt;
+  Inc(M6NodCnt);
+End;
+
+Function M6ConstType(V : LongInt) : LongInt;
+Begin
+  If (V >= 0) And (V <= 255) Then M6ConstType := M6T_BYTE
+  Else If (V >= 0) And (V <= 65535) Then M6ConstType := M6T_WORD
+  Else M6ConstType := M6T_INT;
+End;
+
+Function M6MkConst(V, T : LongInt) : LongInt;
+Var N : LongInt;
+Begin
+  N := M6Node(M6N_CONST, T);
+  M6Nod^[N].V := V;
+  M6MkConst := N;
+End;
+
+Function M6IsConst(N : LongInt) : Boolean;
+Begin
+  M6IsConst := (N >= 0) And (M6Nod^[N].K = M6N_CONST);
+End;
+
+Function M6BinType(Op, TA, TB : LongInt) : LongInt;
+Begin
+  TA := M6Base(TA); TB := M6Base(TB);
+  If Op >= M6O_EQ Then
+    M6BinType := M6T_BOOL
+  Else If (Op In [M6O_AND, M6O_OR, M6O_XOR]) And (TA = M6T_BOOL) And (TB = M6T_BOOL) Then
+    M6BinType := M6T_BOOL
+  Else If (Op = M6O_SHL) Or (Op = M6O_SHR) Then
+  Begin
+    If TA = M6T_INT Then M6BinType := M6T_INT
+    Else If M6Width(TA) = 2 Then M6BinType := M6T_WORD
+    Else M6BinType := M6T_BYTE;
+  End
+  Else If (TA = M6T_INT) Or (TB = M6T_INT) Then M6BinType := M6T_INT
+  Else If (M6Width(TA) = 2) Or (M6Width(TB) = 2) Then M6BinType := M6T_WORD
+  Else M6BinType := M6T_BYTE;
+End;
+
+Function M6MkBin(Op, A, B : LongInt) : LongInt;
+Var N, X, Y, R, T : LongInt; Ok : Boolean;
+Begin
+  T := M6BinType(Op, M6Nod^[A].T, M6Nod^[B].T);
+  If M6IsConst(A) And M6IsConst(B) Then
+  Begin
+    X := M6Nod^[A].V; Y := M6Nod^[B].V; Ok := True; R := 0;
+    Case Op Of
+      M6O_ADD : R := X + Y;
+      M6O_SUB : R := X - Y;
+      M6O_MUL : R := X * Y;
+      M6O_DIV : If Y <> 0 Then R := X Div Y Else Ok := False;
+      M6O_MOD : If Y <> 0 Then R := X Mod Y Else Ok := False;
+      M6O_AND : R := X And Y;
+      M6O_OR  : R := X Or Y;
+      M6O_XOR : R := X Xor Y;
+      M6O_SHL : R := X Shl Y;
+      M6O_SHR : R := X Shr Y;
+      M6O_EQ  : R := Ord(X = Y);
+      M6O_NE  : R := Ord(X <> Y);
+      M6O_LT  : R := Ord(X < Y);
+      M6O_GT  : R := Ord(X > Y);
+      M6O_LE  : R := Ord(X <= Y);
+      M6O_GE  : R := Ord(X >= Y);
+    End;
+    If Ok Then
+    Begin
+      If (T <> M6T_BOOL) And (M6Base(M6Nod^[A].T) <> M6T_CHAR) Then T := M6ConstType(R);
+      If (M6Base(M6Nod^[A].T) = M6T_CHAR) And (Op In [M6O_ADD, M6O_SUB]) Then T := M6T_CHAR;
+      M6MkBin := M6MkConst(R, T);
+      Exit;
+    End;
+  End;
+  { x + 0, x - 0, x Or 0 : x }
+  If M6IsConst(B) And (M6Nod^[B].V = 0) And (Op In [M6O_ADD, M6O_SUB, M6O_OR, M6O_XOR]) And
+     (M6Width(T) = M6Width(M6Nod^[A].T)) Then
+  Begin
+    M6MkBin := A;
+    Exit;
+  End;
+  N := M6Node(M6N_BIN, T);
+  M6Nod^[N].Op := Op;
+  M6Nod^[N].A := A;
+  M6Nod^[N].B := B;
+  M6MkBin := N;
+End;
+
+Function M6Expr : LongInt; Forward;
+
+Function M6ConstExpr : LongInt;
+Var N : LongInt;
+Begin
+  N := M6Expr;
+  If Not M6IsConst(N) Then M6Err('expression constante attendue');
+  M6ConstExpr := M6Nod^[N].V;
+End;
+
+{ arguments d'un appel : liste de noeuds dans M6ArgN (les arguments sont
+  lus d'abord, puis ranges a la suite : un appel dans un argument range
+  les siens avant) }
+Procedure M6ParseArgs(P, N : LongInt);
+Var I : LongInt; Tmp : Array[0..15] Of LongInt;
+Begin
+  If M6Prc^[P].NPar = 0 Then
+  Begin
+    M6Nod^[N].N := M6ArgCnt;
+    If M6Accept('(') Then M6Expect(')');
+    Exit;
+  End;
+  If M6Prc^[P].NPar > 16 Then M6Err('trop de parametres');
+  M6Expect('(');
+  For I := 0 To M6Prc^[P].NPar - 1 Do
+  Begin
+    If I > 0 Then M6Expect(',');
+    Tmp[I] := M6Expr;
+  End;
+  M6Expect(')');
+  M6Nod^[N].N := M6ArgCnt;
+  For I := 0 To M6Prc^[P].NPar - 1 Do
+  Begin
+    If M6ArgCnt >= M6_MAXSTR Then M6Err('trop d''arguments');
+    M6ArgN^[M6ArgCnt] := Tmp[I];
+    Inc(M6ArgCnt);
+  End;
+End;
+
+Function M6Factor : LongInt;
+Var
+  N, A, I, T, S : LongInt;
+  Up : TString;
+  Tk : PToken;
+Begin
+  If EP >= TokenCount Then M6Err('expression incomplete');
+  Tk := TokenPool^[EP];
+  Case Tk^.Kind Of
+    TK_INTEGER :
+    Begin
+      Inc(EP);
+      M6Factor := M6MkConst(Tk^.IntVal, M6ConstType(Tk^.IntVal));
+      Exit;
+    End;
+    TK_CHAR :
+    Begin
+      Inc(EP);
+      M6Factor := M6MkConst(Tk^.IntVal And $FF, M6T_CHAR);
+      Exit;
+    End;
+    TK_STRING :
+    Begin
+      Inc(EP);
+      If Length(Tk^.Val) = 1 Then
+        M6Factor := M6MkConst(Ord(Tk^.Val[1]), M6T_CHAR)
+      Else
+      Begin
+        N := M6Node(M6N_STR, M6T_STR);
+        M6Nod^[N].V := M6AddStr(Tk^.Val);
+        M6Factor := N;
+      End;
+      Exit;
+    End;
+  End;
+  Up := M6Up;
+  If Up = '(' Then
+  Begin
+    Inc(EP);
+    N := M6Expr;
+    M6Expect(')');
+    M6Factor := N;
+    Exit;
+  End;
+  If Up = 'NOT' Then
+  Begin
+    Inc(EP);
+    A := M6Factor;
+    If M6IsConst(A) Then
+    Begin
+      If M6Base(M6Nod^[A].T) = M6T_BOOL Then M6Factor := M6MkConst(Ord(M6Nod^[A].V = 0), M6T_BOOL)
+      Else If M6Width(M6Nod^[A].T) = 1 Then M6Factor := M6MkConst((Not M6Nod^[A].V) And $FF, M6T_BYTE)
+      Else M6Factor := M6MkConst((Not M6Nod^[A].V) And $FFFF, M6T_WORD);
+      Exit;
+    End;
+    N := M6Node(M6N_NOT, M6Nod^[A].T);
+    M6Nod^[N].A := A;
+    M6Factor := N;
+    Exit;
+  End;
+  If (Up = '-') Or (Up = '+') Then
+  Begin
+    Inc(EP);
+    A := M6Factor;
+    If Up = '+' Then Begin M6Factor := A; Exit; End;
+    If M6IsConst(A) Then
+    Begin
+      M6Factor := M6MkConst(-M6Nod^[A].V, M6T_INT);
+      Exit;
+    End;
+    N := M6Node(M6N_NEG, M6Nod^[A].T);
+    If M6Base(M6Nod^[A].T) = M6T_BYTE Then M6Nod^[N].T := M6T_INT;
+    M6Nod^[N].A := A;
+    M6Factor := N;
+    Exit;
+  End;
+  If Up = '@' Then
+  Begin
+    Inc(EP);
+    S := M6Find(M6Up);
+    If (S >= 0) And (M6Sym^[S].Kind = M6S_PROC) Then
+    Begin
+      Inc(EP);
+      N := M6Node(M6N_ADDR, M6T_WORD);
+      M6Nod^[N].S := M6Sym^[S].Prc;
+      M6Factor := N;
+      Exit;
+    End;
+    A := M6Factor;
+    N := M6Node(M6N_ADDR, M6T_WORD);
+    M6Nod^[N].A := A;
+    M6Factor := N;
+    Exit;
+  End;
+  If (Tk^.Kind <> TK_IDENT) And (Tk^.Kind <> TK_KEYWORD) Then
+    M6Err('expression attendue au lieu de ''' + Tk^.Val + '''');
+  Inc(EP);
+  { constantes predefinies }
+  If Up = 'TRUE' Then Begin M6Factor := M6MkConst(1, M6T_BOOL); Exit; End;
+  If Up = 'FALSE' Then Begin M6Factor := M6MkConst(0, M6T_BOOL); Exit; End;
+  If Up = 'NIL' Then Begin M6Factor := M6MkConst(0, M6T_WORD); Exit; End;
+  { Mem[a], MemW[a] }
+  If (Up = 'MEM') Or (Up = 'MEMW') Then
+  Begin
+    M6Expect('[');
+    A := M6Expr;
+    M6Expect(']');
+    If Up = 'MEM' Then N := M6Node(M6N_MEM, M6T_BYTE) Else N := M6Node(M6N_MEMW, M6T_WORD);
+    M6Nod^[N].A := A;
+    M6Factor := N;
+    Exit;
+  End;
+  { fonctions predefinies a un argument }
+  If (Up = 'LO') Or (Up = 'HI') Or (Up = 'ORD') Or (Up = 'CHR') Or (Up = 'ODD') Or
+     (Up = 'ADDR') Or (Up = 'SIZEOF') Or (Up = 'BYTE') Or (Up = 'WORD') Or
+     (Up = 'INTEGER') Or (Up = 'CHAR') Or (Up = 'BOOLEAN') Or (Up = 'POINTER') Or
+     (Up = 'SUCC') Or (Up = 'PRED') Or (Up = 'SWAP') Then
+  Begin
+    M6Expect('(');
+    If Up = 'SIZEOF' Then
+    Begin
+      S := M6Find(M6Up);
+      If (S >= 0) And ((M6Sym^[S].Kind = M6S_TYPE) Or (M6Sym^[S].Kind = M6S_VAR) Or
+                       (M6Sym^[S].Kind = M6S_TCONST)) Then
+      Begin
+        Inc(EP);
+        M6Expect(')');
+        M6Factor := M6MkConst(M6TypSize(M6Sym^[S].Typ), M6T_WORD);
+        Exit;
+      End;
+      If M6IsTok('BYTE') Or M6IsTok('CHAR') Or M6IsTok('BOOLEAN') Then
+      Begin Inc(EP); M6Expect(')'); M6Factor := M6MkConst(1, M6T_BYTE); Exit; End;
+      If M6IsTok('WORD') Or M6IsTok('INTEGER') Or M6IsTok('POINTER') Then
+      Begin Inc(EP); M6Expect(')'); M6Factor := M6MkConst(2, M6T_BYTE); Exit; End;
+      M6Err('SizeOf : type ou variable attendu');
+    End;
+    If Up = 'ADDR' Then
+    Begin
+      S := M6Find(M6Up);
+      If (S >= 0) And (M6Sym^[S].Kind = M6S_PROC) Then
+      Begin
+        Inc(EP);
+        M6Expect(')');
+        N := M6Node(M6N_ADDR, M6T_WORD);
+        M6Nod^[N].S := M6Sym^[S].Prc;
+        M6Factor := N;
+        Exit;
+      End;
+    End;
+    A := M6Expr;
+    M6Expect(')');
+    If Up = 'ADDR' Then
+    Begin
+      N := M6Node(M6N_ADDR, M6T_WORD);
+      M6Nod^[N].A := A;
+      M6Factor := N;
+      Exit;
+    End;
+    If Up = 'ODD' Then
+    Begin
+      M6Factor := M6MkBin(M6O_NE, M6MkBin(M6O_AND, A, M6MkConst(1, M6T_BYTE)), M6MkConst(0, M6T_BYTE));
+      Exit;
+    End;
+    If Up = 'LO' Then
+    Begin
+      If M6IsConst(A) Then M6Factor := M6MkConst(M6Nod^[A].V And $FF, M6T_BYTE)
+      Else
+      Begin
+        N := M6Node(M6N_BIN, M6T_BYTE);
+        M6Nod^[N].Op := M6O_AND;
+        M6Nod^[N].A := A;
+        M6Nod^[N].B := M6MkConst($FF, M6T_BYTE);
+        M6Factor := N;
+      End;
+      Exit;
+    End;
+    If Up = 'HI' Then
+    Begin
+      If M6IsConst(A) Then M6Factor := M6MkConst((M6Nod^[A].V Shr 8) And $FF, M6T_BYTE)
+      Else
+      Begin
+        If M6Width(M6Nod^[A].T) = 1 Then M6Factor := M6MkConst(0, M6T_BYTE)
+        Else
+        Begin
+          N := M6Node(M6N_BIN, M6T_WORD);
+          M6Nod^[N].Op := M6O_SHR;
+          M6Nod^[N].A := A;
+          M6Nod^[N].B := M6MkConst(8, M6T_BYTE);
+          M6Nod^[N].T := M6T_BYTE;
+          M6Factor := N;
+        End;
+      End;
+      Exit;
+    End;
+    If Up = 'SWAP' Then
+    Begin
+      N := M6MkBin(M6O_OR, M6MkBin(M6O_SHL, A, M6MkConst(8, M6T_BYTE)),
+                   M6MkBin(M6O_SHR, A, M6MkConst(8, M6T_BYTE)));
+      M6Factor := N;
+      Exit;
+    End;
+    If (Up = 'SUCC') Or (Up = 'PRED') Then
+    Begin
+      T := M6Nod^[A].T;
+      If Up = 'SUCC' Then N := M6MkBin(M6O_ADD, A, M6MkConst(1, M6T_BYTE))
+      Else N := M6MkBin(M6O_SUB, A, M6MkConst(1, M6T_BYTE));
+      M6Nod^[N].T := T;
+      M6Factor := N;
+      Exit;
+    End;
+    { transtypages }
+    If (Up = 'ORD') Or (Up = 'BYTE') Then T := M6T_BYTE
+    Else If Up = 'CHR' Then T := M6T_CHAR
+    Else If Up = 'CHAR' Then T := M6T_CHAR
+    Else If Up = 'BOOLEAN' Then T := M6T_BOOL
+    Else If Up = 'INTEGER' Then T := M6T_INT
+    Else T := M6T_WORD;
+    If (Up = 'ORD') And (M6Width(M6Nod^[A].T) = 2) Then T := M6Base(M6Nod^[A].T);
+    If M6IsConst(A) Then
+    Begin
+      If M6Width(T) = 1 Then M6Factor := M6MkConst(M6Nod^[A].V And $FF, T)
+      Else M6Factor := M6MkConst(M6Nod^[A].V, T);
+      Exit;
+    End;
+    If (M6Width(T) = 1) And (M6Width(M6Nod^[A].T) = 2) Then
+    Begin
+      N := M6Node(M6N_BIN, T);
+      M6Nod^[N].Op := M6O_AND;
+      M6Nod^[N].A := A;
+      M6Nod^[N].B := M6MkConst($FF, M6T_BYTE);
+      M6Factor := N;
+      Exit;
+    End;
+    { meme representation : changer le type du noeud (copie si feuille partagee) }
+    N := M6Node(0, 0);
+    M6Nod^[N] := M6Nod^[A];
+    M6Nod^[N].T := T;
+    M6Factor := N;
+    Exit;
+  End;
+  S := M6Find(Up);
+  If S < 0 Then M6Err('identificateur inconnu : ' + Up);
+  Case M6Sym^[S].Kind Of
+    M6S_CONST :
+    Begin
+      If M6Sym^[S].Typ = M6T_STR Then
+      Begin
+        N := M6Node(M6N_STR, M6T_STR);
+        M6Nod^[N].V := M6Sym^[S].Val;
+      End
+      Else N := M6MkConst(M6Sym^[S].Val, M6Sym^[S].Typ);
+      M6Factor := N;
+    End;
+    M6S_VAR, M6S_TCONST :
+    Begin
+      T := M6Sym^[S].Typ;
+      If (M6Typ^[T].Kind = M6K_ARRAY) And M6IsTok('[') Then
+      Begin
+        Inc(EP);
+        A := M6Expr;
+        M6Expect(']');
+        N := M6Node(M6N_IDX, M6Typ^[T].Elem);
+        M6Nod^[N].S := S;
+        M6Nod^[N].A := A;
+        M6Factor := N;
+        Exit;
+      End;
+      N := M6Node(M6N_VAR, T);
+      M6Nod^[N].S := S;
+      M6Factor := N;
+    End;
+    M6S_PROC :
+    Begin
+      I := M6Sym^[S].Prc;
+      { nom de la fonction courante sans parentheses : son resultat (lecture) }
+      N := M6Node(M6N_CALL, M6Prc^[I].Ret);
+      M6Nod^[N].S := I;
+      If M6Prc^[I].Ret = 0 Then M6Err('la procedure ' + Up + ' ne rend pas de valeur');
+      M6ParseArgs(I, N);
+      M6Factor := N;
+    End;
+    M6S_TYPE :
+    Begin
+      M6Expect('(');
+      A := M6Expr;
+      M6Expect(')');
+      T := M6Sym^[S].Typ;
+      If M6IsConst(A) Then
+      Begin
+        M6Factor := M6MkConst(M6Nod^[A].V, T);
+        Exit;
+      End;
+      N := M6Node(0, 0);
+      M6Nod^[N] := M6Nod^[A];
+      M6Nod^[N].T := T;
+      M6Factor := N;
+    End;
+  Else
+    M6Err('symbole inattendu : ' + Up);
+  End;
+End;
+
+Function M6Term : LongInt;
+Var N, Op : LongInt; Up : TString;
+Begin
+  N := M6Factor;
+  While True Do
+  Begin
+    Up := M6Up;
+    If (EP < TokenCount) And (TokenPool^[EP]^.Kind In [TK_STRING, TK_CHAR]) Then Up := '';
+    If Up = '*' Then Op := M6O_MUL
+    Else If Up = 'DIV' Then Op := M6O_DIV
+    Else If Up = 'MOD' Then Op := M6O_MOD
+    Else If Up = 'AND' Then Op := M6O_AND
+    Else If Up = 'SHL' Then Op := M6O_SHL
+    Else If Up = 'SHR' Then Op := M6O_SHR
+    Else If Up = '/' Then M6Err('division reelle non disponible (utiliser Div)')
+    Else Break;
+    Inc(EP);
+    N := M6MkBin(Op, N, M6Factor);
+  End;
+  M6Term := N;
+End;
+
+Function M6Simple : LongInt;
+Var N, Op : LongInt; Up : TString;
+Begin
+  N := M6Term;
+  While True Do
+  Begin
+    Up := M6Up;
+    If (EP < TokenCount) And (TokenPool^[EP]^.Kind In [TK_STRING, TK_CHAR]) Then Up := '';
+    If Up = '+' Then Op := M6O_ADD
+    Else If Up = '-' Then Op := M6O_SUB
+    Else If Up = 'OR' Then Op := M6O_OR
+    Else If Up = 'XOR' Then Op := M6O_XOR
+    Else Break;
+    Inc(EP);
+    N := M6MkBin(Op, N, M6Term);
+  End;
+  M6Simple := N;
+End;
+
+Function M6Expr : LongInt;
+Var N, Op, Lo, Hi, Cnt : LongInt; Up : TString;
+Begin
+  N := M6Simple;
+  Up := M6Up;
+  If (EP < TokenCount) And (TokenPool^[EP]^.Kind In [TK_STRING, TK_CHAR]) Then Up := '';
+  If Up = 'IN' Then
+  Begin
+    Inc(EP);
+    M6Expect('[');
+    Op := M6Node(M6N_IN, M6T_BOOL);
+    M6Nod^[Op].A := N;
+    M6Nod^[Op].N := M6SetCnt;
+    Cnt := 0;
+    If Not M6IsTok(']') Then
+      Repeat
+        Lo := M6ConstExpr;
+        Hi := Lo;
+        If M6Accept('..') Then Hi := M6ConstExpr;
+        If M6SetCnt + 2 > M6_MAXSTR Then M6Err('ensemble trop grand');
+        M6SetL^[M6SetCnt] := Lo; M6SetL^[M6SetCnt + 1] := Hi;
+        Inc(M6SetCnt, 2);
+        Inc(Cnt);
+      Until Not M6Accept(',');
+    M6Expect(']');
+    M6Nod^[Op].V := Cnt;
+    M6Expr := Op;
+    Exit;
+  End;
+  If Up = '=' Then Op := M6O_EQ
+  Else If Up = '<>' Then Op := M6O_NE
+  Else If Up = '<' Then Op := M6O_LT
+  Else If Up = '>' Then Op := M6O_GT
+  Else If Up = '<=' Then Op := M6O_LE
+  Else If Up = '>=' Then Op := M6O_GE
+  Else
+  Begin
+    M6Expr := N;
+    Exit;
+  End;
+  Inc(EP);
+  M6Expr := M6MkBin(Op, N, M6Simple);
+End;
+
+{ ------------------------------------------------------------ }
+{ Types                                                        }
+{ ------------------------------------------------------------ }
+
+Function M6ParseType : LongInt;
+Var Up : TString; S, Lo, Hi, E : LongInt;
+Begin
+  Up := M6Up;
+  If Up = 'BYTE' Then Begin Inc(EP); M6ParseType := M6T_BYTE; Exit; End;
+  If Up = 'CHAR' Then Begin Inc(EP); M6ParseType := M6T_CHAR; Exit; End;
+  If Up = 'BOOLEAN' Then Begin Inc(EP); M6ParseType := M6T_BOOL; Exit; End;
+  If (Up = 'WORD') Or (Up = 'POINTER') Or (Up = 'CARDINAL') Then Begin Inc(EP); M6ParseType := M6T_WORD; Exit; End;
+  If Up = 'INTEGER' Then Begin Inc(EP); M6ParseType := M6T_INT; Exit; End;
+  If Up = '^' Then
+  Begin
+    Inc(EP);
+    M6Ident;
+    M6ParseType := M6T_WORD;
+    Exit;
+  End;
+  If Up = 'PACKED' Then Inc(EP);
+  If M6Up = 'ARRAY' Then
+  Begin
+    Inc(EP);
+    M6Expect('[');
+    Lo := M6ConstExpr;
+    M6Expect('..');
+    Hi := M6ConstExpr;
+    M6Expect(']');
+    M6Expect('OF');
+    E := M6ParseType;
+    If Not M6IsScalar(E) Then M6Err('tableau : type d''element scalaire attendu');
+    If Hi < Lo Then M6Err('tableau : bornes inversees');
+    M6ParseType := M6AddType(M6K_ARRAY, (Hi - Lo + 1) * M6TypSize(E), E, Lo, Hi, 0);
+    Exit;
+  End;
+  S := M6Find(Up);
+  If (S >= 0) And (M6Sym^[S].Kind = M6S_TYPE) Then
+  Begin
+    Inc(EP);
+    M6ParseType := M6Sym^[S].Typ;
+    Exit;
+  End;
+  { intervalle lo..hi }
+  Lo := M6ConstExpr;
+  M6Expect('..');
+  Hi := M6ConstExpr;
+  If (Lo >= 0) And (Hi <= 255) Then M6ParseType := M6T_BYTE
+  Else If Lo < 0 Then M6ParseType := M6T_INT
+  Else M6ParseType := M6T_WORD;
+End;
+
+{ ------------------------------------------------------------ }
+{ Declarations                                                 }
+{ ------------------------------------------------------------ }
+
+{ mot qui commence une autre section de declarations }
+Function M6DeclWord : Boolean;
+Var U : TString;
+Begin
+  U := M6Up;
+  M6DeclWord := (U = 'SEGMENT') Or (U = 'POOL');
+End;
+
+Procedure M6BeginBlock(Const Name : TString; Org : LongInt);
+Begin
+  If M6SegCnt = 0 Then M6Err('aucun Segment declare');
+  If M6BlkCnt >= M6_MAXBLK Then M6Err('trop de blocs');
+  M6Blk^[M6BlkCnt].I0 := M6InsCnt;
+  M6Blk^[M6BlkCnt].I1 := M6InsCnt;
+  M6Blk^[M6BlkCnt].Seg := M6CurSeg;
+  M6Blk^[M6BlkCnt].Org := Org;
+  M6Blk^[M6BlkCnt].Size := 0;
+  M6Blk^[M6BlkCnt].Addr := 0;
+  M6Blk^[M6BlkCnt].Name := Name;
+  Inc(M6BlkCnt);
+  M6LastIns := -1;
+End;
+
+Procedure M6EndBlock;
+Begin
+  M6Blk^[M6BlkCnt - 1].I1 := M6InsCnt;
+End;
+
+{ valeur initiale d'une constante typee scalaire }
+Procedure M6EmitInit(T : LongInt);
+Var N, W : LongInt;
+Begin
+  N := M6Expr;
+  W := M6Width(T);
+  If M6IsConst(N) Then
+  Begin
+    M6Byte1(M6Nod^[N].V);
+    If W = 2 Then M6Byte1(M6Nod^[N].V Shr 8);
+  End
+  Else If (M6Nod^[N].K = M6N_ADDR) And (W = 2) And (M6Nod^[N].A < 0) Then
+    M6E(M6P_WORD, M6M_IMP, M6CallLbl(M6Nod^[N].S), 0, 0)
+  Else If (M6Nod^[N].K = M6N_ADDR) And (W = 2) Then
+  Begin
+    N := M6Nod^[N].A;
+    If (M6Nod^[N].K = M6N_VAR) Then
+      M6E(M6P_WORD, M6M_IMP, M6Sym^[M6Nod^[N].S].Lbl, 0, 0)
+    Else If (M6Nod^[N].K = M6N_CALL) Then
+      M6E(M6P_WORD, M6M_IMP, M6CallLbl(M6Nod^[N].S), 0, 0)
+    Else M6Err('adresse constante attendue');
+  End
+  Else If (M6Nod^[N].K = M6N_CALL) And (W = 2) Then
+    M6E(M6P_WORD, M6M_IMP, M6CallLbl(M6Nod^[N].S), 0, 0)
+  Else M6Err('valeur constante attendue');
+End;
+
+Procedure M6ParseConst;
+Var Nm : TString; S, T, I, N, E, Cnt : LongInt; Tk : PToken; B : Array[0..255] Of Byte;
+Begin
+  Inc(EP);
+  While (EP < TokenCount) And (TokenPool^[EP]^.Kind = TK_IDENT) And Not M6DeclWord Do
+  Begin
+    Nm := M6Ident;
+    If M6Accept(':') Then
+    Begin
+      { constante typee : donnees en ROM }
+      T := M6ParseType;
+      M6Expect('=');
+      S := M6AddSym(Nm, M6S_TCONST);
+      M6Sym^[S].Typ := T;
+      M6Sym^[S].Lbl := M6NewCodeLbl;
+      M6BeginBlock(Nm, -1);
+      M6Label(M6Sym^[S].Lbl);
+      If M6Typ^[T].Kind = M6K_ARRAY Then
+      Begin
+        E := M6Typ^[T].Elem;
+        Cnt := M6Typ^[T].Hi - M6Typ^[T].Lo + 1;
+        Tk := TokenPool^[EP];
+        If (Tk^.Kind = TK_STRING) And (M6Width(E) = 1) Then
+        Begin
+          Inc(EP);
+          If Length(Tk^.Val) > Cnt Then M6Err('chaine trop longue pour ' + Nm);
+          For I := 0 To Cnt - 1 Do
+            If I < Length(Tk^.Val) Then B[I And 255] := Ord(Tk^.Val[I + 1]) Else B[I And 255] := 0;
+          If Cnt <= 256 Then M6Bytes(B, Cnt)
+          Else For I := 0 To Cnt - 1 Do
+            If I < Length(Tk^.Val) Then M6Byte1(Ord(Tk^.Val[I + 1])) Else M6Byte1(0);
+        End
+        Else
+        Begin
+          M6Expect('(');
+          N := 0;
+          While True Do
+          Begin
+            If (EP < TokenCount) And (TokenPool^[EP]^.Kind = TK_STRING) And
+               (Length(TokenPool^[EP]^.Val) > 1) And (M6Width(E) = 1) Then
+            Begin
+              { chaine dans une liste d'octets : ses caracteres }
+              For I := 1 To Length(TokenPool^[EP]^.Val) Do M6Byte1(Ord(TokenPool^[EP]^.Val[I]));
+              Inc(N, Length(TokenPool^[EP]^.Val));
+              Inc(EP);
+            End
+            Else
+            Begin
+              M6EmitInit(E);
+              Inc(N);
+            End;
+            M6NodCnt := 0;
+            If Not M6Accept(',') Then Break;
+          End;
+          M6Expect(')');
+          If N <> Cnt Then M6Err(Nm + ' : ' + IntToStr_(Cnt) + ' valeurs attendues, ' + IntToStr_(N) + ' lues');
+        End;
+      End
+      Else
+        M6EmitInit(T);
+      M6EndBlock;
+    End
+    Else
+    Begin
+      M6Expect('=');
+      N := M6Expr;
+      S := M6AddSym(Nm, M6S_CONST);
+      If M6Nod^[N].K = M6N_STR Then
+      Begin
+        M6Sym^[S].Typ := M6T_STR;
+        M6Sym^[S].Val := M6Nod^[N].V;
+      End
+      Else If M6IsConst(N) Then
+      Begin
+        M6Sym^[S].Typ := M6Nod^[N].T;
+        M6Sym^[S].Val := M6Nod^[N].V;
+      End
+      Else M6Err('constante attendue pour ' + Nm);
+    End;
+    M6NodCnt := 0;
+    M6Expect(';');
+  End;
+End;
+
+Procedure M6ParseTypeDecl;
+Var Nm : TString; S, T : LongInt;
+Begin
+  Inc(EP);
+  While (EP < TokenCount) And (TokenPool^[EP]^.Kind = TK_IDENT) And Not M6DeclWord Do
+  Begin
+    Nm := M6Ident;
+    M6Expect('=');
+    T := M6ParseType;
+    S := M6AddSym(Nm, M6S_TYPE);
+    M6Sym^[S].Typ := T;
+    M6Expect(';');
+  End;
+End;
+
+Procedure M6ParseVar(Local : Boolean);
+Var
+  Names : Array[0..31] Of String[40];
+  NC, I, S, T, A, Sz : LongInt;
+Begin
+  Inc(EP);
+  While (EP < TokenCount) And (TokenPool^[EP]^.Kind = TK_IDENT) And Not M6DeclWord Do
+  Begin
+    NC := 0;
+    Repeat
+      If NC > 31 Then M6Err('trop de noms dans une declaration');
+      Names[NC] := M6Ident;
+      Inc(NC);
+    Until Not M6Accept(',');
+    M6Expect(':');
+    T := M6ParseType;
+    Sz := M6TypSize(T);
+    A := -1;
+    If M6Accept('ABSOLUTE') Then
+    Begin
+      If (EP < TokenCount) And (TokenPool^[EP]^.Kind = TK_IDENT) And (M6Find(M6Up) >= 0) And
+         (M6Sym^[M6Find(M6Up)].Kind = M6S_VAR) And M6Sym^[M6Find(M6Up)].IsAbs Then
+      Begin
+        A := M6Sym^[M6Find(M6Up)].Val;
+        Inc(EP);
+      End
+      Else A := M6ConstExpr;
+    End;
+    For I := 0 To NC - 1 Do
+    Begin
+      S := M6AddSym(Names[I], M6S_VAR);
+      M6Sym^[S].Typ := T;
+      If A >= 0 Then
+      Begin
+        M6Sym^[S].IsAbs := True;
+        M6Sym^[S].Val := A;
+        M6Sym^[S].Lbl := M6NewLbl;
+        M6Lbl^[M6Sym^[S].Lbl].Val := A;
+        M6Lbl^[M6Sym^[S].Lbl].Def := True;
+        Inc(A, Sz);
+      End
+      Else If Local Then
+      Begin
+        M6Sym^[S].Lbl := M6FrameLbl(Sz);
+      End
+      Else
+      Begin
+        M6Sym^[S].IsAbs := True;
+        M6Sym^[S].Val := M6AllocGlobal(Sz);
+        M6Sym^[S].Lbl := M6NewLbl;
+        M6Lbl^[M6Sym^[S].Lbl].Val := M6Sym^[S].Val;
+        M6Lbl^[M6Sym^[S].Lbl].Def := True;
+      End;
+    End;
+    M6NodCnt := 0;
+    M6Expect(';');
+  End;
+End;
+
+Procedure M6ParseSegment;
+Var Nm : TString; I : LongInt;
+Begin
+  Inc(EP);
+  Nm := M6Ident;
+  If M6Accept(';') Then
+  Begin
+    { Segment Nom; : reprendre un segment deja declare }
+    For I := 0 To M6SegCnt - 1 Do
+      If M6Seg[I].Name = Nm Then
+      Begin
+        M6CurSeg := I;
+        M6NodCnt := 0;
+        Exit;
+      End;
+    M6Err('segment inconnu : ' + Nm);
+  End;
+  M6Expect('=');
+  If M6SegCnt >= M6_MAXSEG Then M6Err('trop de segments');
+  M6Seg[M6SegCnt].Name := Nm;
+  M6Seg[M6SegCnt].Lo := M6ConstExpr;
+  M6Expect('..');
+  M6Seg[M6SegCnt].Hi := M6ConstExpr;
+  If (M6Seg[M6SegCnt].Lo < 0) Or (M6Seg[M6SegCnt].Hi > $FFFF) Or
+     (M6Seg[M6SegCnt].Hi < M6Seg[M6SegCnt].Lo) Then M6Err('segment ' + Nm + ' : bornes invalides');
+  M6Seg[M6SegCnt].Bank := -1;
+  If M6Accept('BANK') Then M6Seg[M6SegCnt].Bank := M6ConstExpr;
+  M6Seg[M6SegCnt].Off := 0;
+  For I := 0 To M6SegCnt - 1 Do
+    Inc(M6Seg[M6SegCnt].Off, M6Seg[I].Hi - M6Seg[I].Lo + 1);
+  If M6Seg[M6SegCnt].Off + M6Seg[M6SegCnt].Hi - M6Seg[M6SegCnt].Lo + 1 > 65536 Then
+    M6Err('segments trop grands (64 Ko au plus en tout)');
+  M6CurSeg := M6SegCnt;
+  Inc(M6SegCnt);
+  M6NodCnt := 0;
+  M6Expect(';');
+End;
+
+Procedure M6ParsePool;
+Begin
+  Inc(EP);
+  M6Ident;
+  M6Expect('=');
+  If M6PoolCnt >= M6_MAXPOOL Then M6Err('trop de pools');
+  M6Pool[M6PoolCnt].Lo := M6ConstExpr;
+  M6Expect('..');
+  M6Pool[M6PoolCnt].Hi := M6ConstExpr;
+  M6Pool[M6PoolCnt].Cur := M6Pool[M6PoolCnt].Lo;
+  Inc(M6PoolCnt);
+  M6NodCnt := 0;
+  M6Expect(';');
+End;
+
+{ ------------------------------------------------------------ }
+{ Generateur : operandes                                       }
+{ ------------------------------------------------------------ }
+
+Function M6Imm(V : LongInt) : TM6Opd;
+Var O : TM6Opd;
+Begin
+  O.K := M6K_IMM; O.Lb := -1; O.V := V; O.W := 2; O.Sg := False;
+  M6Imm := O;
+End;
+
+Function M6ImmL(Lb, V : LongInt) : TM6Opd;
+Var O : TM6Opd;
+Begin
+  O.K := M6K_IMM; O.Lb := Lb; O.V := V; O.W := 2; O.Sg := False;
+  M6ImmL := O;
+End;
+
+Function M6Mem(Lb, V, W : LongInt) : TM6Opd;
+Var O : TM6Opd;
+Begin
+  O.K := M6K_MEM; O.Lb := Lb; O.V := V; O.W := W; O.Sg := False;
+  M6Mem := O;
+End;
+
+Function M6RegA : TM6Opd;
+Var O : TM6Opd;
+Begin
+  O.K := M6K_A; O.Lb := -1; O.V := 0; O.W := 1; O.Sg := False;
+  M6RegA := O;
+End;
+
+{ l'operande est-il en page zero (utilisable par (zp),Y) ? }
+Function M6IsZp(Const O : TM6Opd) : Boolean;
+Begin
+  M6IsZp := False;
+  If O.K <> M6K_MEM Then Exit;
+  If O.Lb < 0 Then Begin M6IsZp := (O.V >= 0) And (O.V <= $FE); Exit; End;
+  If M6Lbl^[O.Lb].Owner >= 0 Then
+  Begin
+    { cadre en page zero, sauf les variables d'un sous-programme Static }
+    M6IsZp := Not (M6Prc^[M6Lbl^[O.Lb].Owner].IsStatic And (M6Lbl^[O.Lb].FOfs >= 0));
+    Exit;
+  End;
+  If M6Lbl^[O.Lb].Def And (Not M6Lbl^[O.Lb].IsCode) Then
+    M6IsZp := (M6Lbl^[O.Lb].Val + O.V >= 0) And (M6Lbl^[O.Lb].Val + O.V <= $FE);
+End;
+
+{ instruction Op avec l'octet K de l'operande O (pas M6K_A) }
+Procedure M6OpB(Op : LongInt; Const O : TM6Opd; K : LongInt);
+Begin
+  If O.K = M6K_IMM Then
+  Begin
+    If O.Lb >= 0 Then M6E(Op, M6M_IMM, O.Lb, O.V, K + 1)
+    Else M6EImm(Op, O.V Shr (8 * K));
+  End
+  Else If O.K = M6K_MEM Then
+  Begin
+    If K >= O.W Then M6EImm(Op, 0)
+    Else M6E(Op, M6M_ABS, O.Lb, O.V + K, 0);
+  End
+  Else M6Err('operande interne');
+End;
+
+{ octet constant K de O si O est une constante sans etiquette }
+Function M6ImmByte(Const O : TM6Opd; K : LongInt; Var B : LongInt) : Boolean;
+Begin
+  M6ImmByte := False;
+  If (O.K = M6K_IMM) And (O.Lb < 0) Then
+  Begin
+    B := (O.V Shr (8 * K)) And $FF;
+    M6ImmByte := True;
+  End;
+End;
+
+{ charger l'octet K de O dans A ; vrai si une instruction LDA a ete emise }
+Function M6Lda(Const O : TM6Opd; K : LongInt) : Boolean;
+Begin
+  M6Lda := False;
+  If O.K = M6K_A Then
+  Begin
+    If K = 0 Then Exit;
+    M6EImm(I6_LDA, 0);
+    M6Lda := True;
+    Exit;
+  End;
+  If O.K = M6K_IMM Then
+  Begin
+    If O.Lb >= 0 Then M6Lda := M6Emit(I6_LDA, M6M_IMM, O.Lb, O.V, K + 1)
+    Else M6Lda := M6Emit(I6_LDA, M6M_IMM, -1, (O.V Shr (8 * K)) And $FF, 0);
+    Exit;
+  End;
+  If K >= O.W Then M6Lda := M6Emit(I6_LDA, M6M_IMM, -1, 0, 0)
+  Else M6Lda := M6Emit(I6_LDA, M6M_ABS, O.Lb, O.V + K, 0);
+End;
+
+Procedure M6Sta(Const O : TM6Opd; K : LongInt);
+Begin
+  If O.K <> M6K_MEM Then M6Err('destination interne');
+  M6E(I6_STA, M6M_ABS, O.Lb, O.V + K, 0);
+End;
+
+{ rendre l'operande stable (A -> temporaire) }
+Function M6Stable(Const O : TM6Opd) : TM6Opd;
+Var T : TM6Opd;
+Begin
+  If O.K = M6K_A Then
+  Begin
+    T := M6Temp(1);
+    M6Sta(T, 0);
+    M6Stable := T;
+  End
+  Else M6Stable := O;
+End;
+
+{ copier O (largeur W) dans la destination D }
+Procedure M6Copy(Const O, D : TM6Opd; W : LongInt);
+Var K, B0, B1 : LongInt;
+Begin
+  If (O.K = M6K_MEM) And (D.K = M6K_MEM) And (O.Lb = D.Lb) And (O.V = D.V) And (O.W >= W) Then Exit;
+  For K := 0 To W - 1 Do
+  Begin
+    If (K = 1) And M6ImmByte(O, 0, B0) And M6ImmByte(O, 1, B1) And (B0 = B1) Then
+    Begin
+      M6Sta(D, 1);
+      Continue;
+    End;
+    If (K = 1) And (O.K = M6K_A) Then
+    Begin
+      M6EImm(I6_LDA, 0);
+      M6Sta(D, 1);
+      Continue;
+    End;
+    M6Lda(O, K);
+    M6Sta(D, K);
+  End;
+End;
+
+{ ------------------------------------------------------------ }
+{ Generateur : expressions                                     }
+{ ------------------------------------------------------------ }
+
+Function M6GVal(N, CW : LongInt) : TM6Opd; Forward;
+Procedure M6GBranch(N : LongInt; Sense : Boolean; L : LongInt); Forward;
+Procedure M6GCall(P, N : LongInt); Forward;
+Function M6GValTo(N, CW : LongInt; Const D : TM6Opd) : TM6Opd; Forward;
+
+Function M6NW(N : LongInt) : LongInt;
+Begin
+  M6NW := M6Width(M6Nod^[N].T);
+End;
+
+Function M6IsSigned(N : LongInt) : Boolean;
+Begin
+  M6IsSigned := (M6Base(M6Nod^[N].T) = M6T_INT);
+End;
+
+{ feuille qui ne produit aucun code }
+Function M6IsSimple(N : LongInt) : Boolean;
+Var K : LongInt;
+Begin
+  K := M6Nod^[N].K;
+  M6IsSimple := (K = M6N_CONST) Or (K = M6N_STR) Or
+    ((K = M6N_VAR) And Not M6Sym^[M6Nod^[N].S].IsVarP) Or
+    ((K = M6N_IDX) And M6IsConst(M6Nod^[N].A)) Or
+    ((K = M6N_ADDR) And ((M6Nod^[N].A < 0) Or
+       ((M6Nod^[M6Nod^[N].A].K = M6N_VAR) And Not M6Sym^[M6Nod^[M6Nod^[N].A].S].IsVarP))) Or
+    ((K = M6N_MEM) And M6IsConst(M6Nod^[N].A));
+End;
+
+Function M6HasCall(N : LongInt) : Boolean;
+Var I : LongInt;
+Begin
+  M6HasCall := False;
+  If N < 0 Then Exit;
+  If M6Nod^[N].K = M6N_CALL Then Begin M6HasCall := True; Exit; End;
+  If M6Nod^[N].K = M6N_ADDR Then Exit;
+  If M6HasCall(M6Nod^[N].A) Or M6HasCall(M6Nod^[N].B) Then M6HasCall := True;
+  I := 0;
+End;
+
+Procedure M6RtUse(K : LongInt);
+Begin
+  If M6RtLbl[M6CurSeg, K] < 0 Then M6RtLbl[M6CurSeg, K] := M6NewCodeLbl;
+  M6RtUsed[K] := True;
+  If M6CurPrc >= 0 Then M6Prc^[M6CurPrc].UsesRt := True;
+End;
+
+Function M6RtReg(K : LongInt) : TM6Opd;
+Begin
+  M6RtReg := M6Mem(M6RtZp, K, 1);
+End;
+
+Function M6Rt2(K : LongInt) : TM6Opd;
+Begin
+  M6Rt2 := M6Mem(M6RtZp, K, 2);
+End;
+
+{ element d'un tableau : etiquette, decalage de base, taille d'element }
+Procedure M6ArrInfo(S : LongInt; Var Lb, Ofs, Es, Tot : LongInt);
+Var T : LongInt;
+Begin
+  T := M6Sym^[S].Typ;
+  Lb := M6Sym^[S].Lbl;
+  Es := M6TypSize(M6Typ^[T].Elem);
+  Ofs := -M6Typ^[T].Lo * Es;
+  Tot := M6Typ^[T].Size;
+End;
+
+{ adresse (16 bits) d'un element de tableau dans un temporaire }
+Function M6GIdxAddr(N : LongInt) : TM6Opd;
+Var Lb, Ofs, Es, Tot : LongInt; IO, T : TM6Opd;
+Begin
+  M6ArrInfo(M6Nod^[N].S, Lb, Ofs, Es, Tot);
+  If M6IsConst(M6Nod^[N].A) Then
+  Begin
+    M6GIdxAddr := M6ImmL(Lb, Ofs + M6Nod^[M6Nod^[N].A].V * Es);
+    Exit;
+  End;
+  IO := M6Stable(M6GVal(M6Nod^[N].A, 2));
+  T := M6Temp(2);
+  M6Copy(IO, T, 2);
+  If Es = 2 Then
+  Begin
+    M6E(I6_ASL, M6M_ABS, T.Lb, 0, 0);
+    M6E(I6_ROL, M6M_ABS, T.Lb, 1, 0);
+  End;
+  M6E0(I6_CLC);
+  M6Lda(T, 0);
+  M6E(I6_ADC, M6M_IMM, Lb, Ofs, 1);
+  M6Sta(T, 0);
+  M6Lda(T, 1);
+  M6E(I6_ADC, M6M_IMM, Lb, Ofs, 2);
+  M6Sta(T, 1);
+  M6GIdxAddr := T;
+End;
+
+{ index d'un petit tableau dans X ; rend faux si le tableau est trop grand }
+Function M6IdxToX(N : LongInt; KeepA : Boolean) : Boolean;
+Var Lb, Ofs, Es, Tot, C : LongInt; IO : TM6Opd; IN_ : LongInt;
+Begin
+  M6IdxToX := False;
+  M6IdxAdj := 0;
+  M6ArrInfo(M6Nod^[N].S, Lb, Ofs, Es, Tot);
+  If Tot > 256 Then Exit;
+  IN_ := M6Nod^[N].A;
+  { T[I + c] : I dans X, c ajoute a l'adresse }
+  If (M6Nod^[IN_].K = M6N_BIN) And ((M6Nod^[IN_].Op = M6O_ADD) Or (M6Nod^[IN_].Op = M6O_SUB)) And
+     M6IsConst(M6Nod^[IN_].B) And (M6NW(M6Nod^[IN_].A) = 1) Then
+  Begin
+    C := M6Nod^[M6Nod^[IN_].B].V;
+    If M6Nod^[IN_].Op = M6O_SUB Then C := -C;
+    M6IdxAdj := C * Es;
+    IN_ := M6Nod^[IN_].A;
+  End;
+  If (Es = 1) And M6IsSimple(IN_) Then
+  Begin
+    IO := M6GVal(IN_, 1);
+    M6OpB(I6_LDX, IO, 0);
+    M6IdxToX := True;
+    Exit;
+  End;
+  If KeepA Then Exit;
+  IO := M6GVal(IN_, 1);
+  M6Lda(IO, 0);
+  If Es = 2 Then M6E0(I6_ASL);
+  M6E0(I6_TAX);
+  M6IdxToX := True;
+End;
+
+{ adresse pour Mem[A] : pointeur en page zero + Y }
+{ rend l'operande pointeur (page zero) ; Y est charge ; ou un operande direct }
+Function M6GMemAddr(A : LongInt; Var Direct : Boolean; Var DOpd : TM6Opd) : TM6Opd;
+Var L, R : LongInt; PO, RO, T : TM6Opd; B : LongInt;
+Begin
+  Direct := False;
+  DOpd.K := 0; DOpd.Lb := -1; DOpd.V := 0; DOpd.W := 2; DOpd.Sg := False;
+  If M6IsConst(A) Then
+  Begin
+    Direct := True;
+    DOpd := M6Mem(-1, M6Nod^[A].V And $FFFF, 2);
+    M6GMemAddr := DOpd;
+    Exit;
+  End;
+  { variable 16 bits en page zero + octet }
+  If (M6Nod^[A].K = M6N_BIN) And (M6Nod^[A].Op = M6O_ADD) Then
+  Begin
+    L := M6Nod^[A].A; R := M6Nod^[A].B;
+    If (M6NW(L) = 1) And (M6NW(R) = 2) Then Begin B := L; L := R; R := B; End;
+    If (M6Nod^[L].K = M6N_VAR) And M6IsSimple(L) And (M6NW(L) = 2) And (M6NW(R) = 1) And
+       M6IsZp(M6GVal(L, 2)) And (M6IsSimple(R) Or True) Then
+    Begin
+      PO := M6GVal(L, 2);
+      RO := M6GVal(R, 1);
+      If RO.K = M6K_A Then M6E0(I6_TAY) Else M6OpB(I6_LDY, RO, 0);
+      M6GMemAddr := PO;
+      Exit;
+    End;
+    { constante + octet : abs,Y }
+    If M6IsConst(L) And (M6NW(R) = 1) Then
+    Begin
+      RO := M6GVal(R, 1);
+      If RO.K = M6K_A Then M6E0(I6_TAY) Else M6OpB(I6_LDY, RO, 0);
+      Direct := False;
+      DOpd := M6Mem(-1, M6Nod^[L].V And $FFFF, 2);
+      DOpd.K := -1;   { marqueur : abs,Y }
+      M6GMemAddr := DOpd;
+      Exit;
+    End;
+  End;
+  PO := M6GVal(A, 2);
+  If (PO.K = M6K_MEM) And M6IsZp(PO) And (PO.W = 2) Then
+  Begin
+    M6EImm(I6_LDY, 0);
+    M6GMemAddr := PO;
+    Exit;
+  End;
+  T := M6Temp(2);
+  M6Copy(PO, T, 2);
+  M6EImm(I6_LDY, 0);
+  M6GMemAddr := T;
+End;
+
+{ lecture Mem/MemW }
+Function M6GMem(N, W : LongInt) : TM6Opd;
+Var Direct : Boolean; D, P, T : TM6Opd;
+Begin
+  P := M6GMemAddr(M6Nod^[N].A, Direct, D);
+  If Direct Then
+  Begin
+    M6GMem := M6Mem(-1, D.V, W);
+    Exit;
+  End;
+  If D.K = -1 Then
+  Begin
+    { abs,Y }
+    M6E(I6_LDA, M6M_ABY, -1, D.V, 0);
+    If W = 1 Then Begin M6GMem := M6RegA; Exit; End;
+    T := M6Temp(2);
+    M6Sta(T, 0);
+    M6E(I6_LDA, M6M_ABY, -1, D.V + 1, 0);
+    M6Sta(T, 1);
+    M6GMem := T;
+    Exit;
+  End;
+  M6E(I6_LDA, M6M_IZY, P.Lb, P.V, 0);
+  If W = 1 Then Begin M6GMem := M6RegA; Exit; End;
+  T := M6Temp(2);
+  M6Sta(T, 0);
+  M6E0(I6_INY);
+  M6E(I6_LDA, M6M_IZY, P.Lb, P.V, 0);
+  M6Sta(T, 1);
+  M6GMem := T;
+End;
+
+Function M6Log2(V : LongInt) : LongInt;
+Var I : LongInt;
+Begin
+  M6Log2 := -1;
+  For I := 0 To 15 Do
+    If V = (1 Shl I) Then Begin M6Log2 := I; Exit; End;
+End;
+
+{ decalage d'une valeur 16 bits rangee dans D, de C bits (C < 16) }
+Procedure M6ShiftMem(Const D : TM6Opd; Left : Boolean; C : LongInt);
+Var I : LongInt;
+Begin
+  If C >= 8 Then
+  Begin
+    If Left Then Begin M6Lda(D, 0); M6Sta(D, 1); M6EImm(I6_LDA, 0); M6Sta(D, 0); End
+    Else Begin M6Lda(D, 1); M6Sta(D, 0); M6EImm(I6_LDA, 0); M6Sta(D, 1); End;
+    Dec(C, 8);
+  End;
+  For I := 1 To C Do
+    If Left Then
+    Begin
+      M6E(I6_ASL, M6M_ABS, D.Lb, D.V, 0);
+      M6E(I6_ROL, M6M_ABS, D.Lb, D.V + 1, 0);
+    End
+    Else
+    Begin
+      M6E(I6_LSR, M6M_ABS, D.Lb, D.V + 1, 0);
+      M6E(I6_ROR, M6M_ABS, D.Lb, D.V, 0);
+    End;
+End;
+
+Function M6OpOf(Op : LongInt) : LongInt;
+Begin
+  Case Op Of
+    M6O_ADD : M6OpOf := I6_ADC;
+    M6O_SUB : M6OpOf := I6_SBC;
+    M6O_AND : M6OpOf := I6_AND;
+    M6O_OR  : M6OpOf := I6_ORA;
+  Else
+    M6OpOf := I6_EOR;
+  End;
+End;
+
+{ operation binaire ; D : destination 16 bits facultative (K = 0 : aucune) }
+{ T[i] d'un petit tableau (256 octets au plus), indice non constant }
+Function M6IsSmallIdx(N : LongInt) : Boolean;
+Var Lb, Ofs, Es, Tot : LongInt;
+Begin
+  M6IsSmallIdx := False;
+  If M6Nod^[N].K <> M6N_IDX Then Exit;
+  If M6IsConst(M6Nod^[N].A) Then Exit;
+  M6ArrInfo(M6Nod^[N].S, Lb, Ofs, Es, Tot);
+  M6IsSmallIdx := Tot <= 256;
+End;
+
+Function M6GBin(N, CW : LongInt; Const D0 : TM6Opd) : TM6Opd;
+Var
+  Op, EW, A, B, X, C, K, IB : LongInt;
+  LO, RO, D, T : TM6Opd;
+  Ll, Ld : LongInt;
+  Sg : Boolean;
+Begin
+  Op := M6Nod^[N].Op;
+  A := M6Nod^[N].A; B := M6Nod^[N].B;
+  If Op In [M6O_SHR, M6O_DIV, M6O_MOD] Then
+  Begin
+    EW := CW;
+    If M6NW(A) > EW Then EW := M6NW(A);
+    If (Op <> M6O_SHR) And (M6NW(B) > EW) Then EW := M6NW(B);
+  End
+  Else EW := CW;
+  If EW < 1 Then EW := 1;
+  D := D0;
+  If (D.K <> M6K_MEM) And (EW = 2) Then D := M6Temp(2);
+
+  { multiplications et divisions par une puissance de deux }
+  If (Op = M6O_MUL) And M6IsConst(A) And (M6Log2(M6Nod^[A].V) >= 0) Then
+  Begin X := A; A := B; B := X; End;
+  Sg := M6IsSigned(A) Or M6IsSigned(B);
+  If M6IsConst(B) And (M6Log2(M6Nod^[B].V) >= 0) Then
+  Begin
+    C := M6Log2(M6Nod^[B].V);
+    If Op = M6O_MUL Then Begin Op := M6O_SHL; B := M6MkConst(C, M6T_BYTE); End
+    Else If (Op = M6O_DIV) And Not Sg Then Begin Op := M6O_SHR; B := M6MkConst(C, M6T_BYTE); End
+    Else If (Op = M6O_MOD) And Not Sg Then Begin Op := M6O_AND; B := M6MkConst(M6Nod^[B].V - 1, M6T_WORD); End;
+  End;
+
+  Case Op Of
+    M6O_ADD, M6O_SUB, M6O_AND, M6O_OR, M6O_XOR :
+    Begin
+      If (Not M6IsSimple(B)) And M6IsSimple(A) And (Op <> M6O_SUB) Then
+      Begin X := A; A := B; B := X; End;
+      If (Op <> M6O_SUB) And M6IsSmallIdx(A) And Not M6IsSmallIdx(B) Then
+      Begin X := A; A := B; B := X; End;
+      { operande de droite T[i] d'un petit tableau : lu en abs,X }
+      If M6IsSmallIdx(B) Then
+      Begin
+        M6ArrInfo(M6Nod^[B].S, Ll, Ld, C, IB);
+        If (C = 2) Or (EW = 1) Then
+        Begin
+          LO := M6Stable(M6GVal(A, EW));
+          If Not M6IdxToX(B, False) Then M6Err('interne : index');
+          Ld := Ld + M6IdxAdj;
+          If Op = M6O_ADD Then M6E0(I6_CLC);
+          If Op = M6O_SUB Then M6E0(I6_SEC);
+          For K := 0 To EW - 1 Do
+          Begin
+            M6Lda(LO, K);
+            M6E(M6OpOf(Op), M6M_ABX, Ll, Ld + K, 0);
+            If EW = 1 Then Begin M6GBin := M6RegA; Exit; End;
+            M6Sta(D, K);
+          End;
+          M6GBin := D;
+          Exit;
+        End;
+      End;
+      If EW = 1 Then
+      Begin
+        If M6IsSimple(B) Then
+        Begin
+          LO := M6GVal(A, 1);
+          RO := M6GVal(B, 1);
+        End
+        Else
+        Begin
+          RO := M6Stable(M6GVal(B, 1));
+          LO := M6GVal(A, 1);
+        End;
+        M6Lda(LO, 0);
+        If Op = M6O_ADD Then M6E0(I6_CLC);
+        If Op = M6O_SUB Then M6E0(I6_SEC);
+        If (Op = M6O_AND) And M6ImmByte(RO, 0, IB) And (IB = $FF) Then
+        Else If (Op In [M6O_OR, M6O_XOR]) And M6ImmByte(RO, 0, IB) And (IB = 0) Then
+        Else M6OpB(M6OpOf(Op), RO, 0);
+        M6GBin := M6RegA;
+        Exit;
+      End;
+      LO := M6Stable(M6GVal(A, 2));
+      RO := M6Stable(M6GVal(B, 2));
+      If Op = M6O_ADD Then M6E0(I6_CLC);
+      If Op = M6O_SUB Then M6E0(I6_SEC);
+      For K := 0 To 1 Do
+      Begin
+        If (Op = M6O_AND) And M6ImmByte(RO, K, IB) And (IB = 0) Then
+        Begin
+          M6EImm(I6_LDA, 0);
+          M6Sta(D, K);
+          Continue;
+        End;
+        M6Lda(LO, K);
+        If (Op = M6O_AND) And M6ImmByte(RO, K, IB) And (IB = $FF) Then
+        Else If (Op In [M6O_OR, M6O_XOR]) And M6ImmByte(RO, K, IB) And (IB = 0) Then
+        Else M6OpB(M6OpOf(Op), RO, K);
+        M6Sta(D, K);
+      End;
+      M6GBin := D;
+    End;
+    M6O_SHL, M6O_SHR :
+    Begin
+      If M6IsConst(B) Then
+      Begin
+        C := M6Nod^[B].V;
+        If EW = 1 Then
+        Begin
+          If C >= 8 Then Begin M6EImm(I6_LDA, 0); M6GBin := M6RegA; Exit; End;
+          LO := M6GVal(A, 1);
+          M6Lda(LO, 0);
+          For K := 1 To C Do
+            If Op = M6O_SHL Then M6E0(I6_ASL) Else M6E0(I6_LSR);
+          M6GBin := M6RegA;
+          Exit;
+        End;
+        LO := M6Stable(M6GVal(A, 2));
+        If C >= 16 Then
+        Begin
+          M6Copy(M6Imm(0), D, 2);
+          M6GBin := D;
+          Exit;
+        End;
+        If (Op = M6O_SHR) And (C >= 8) And (CW = 1) Then
+        Begin
+          M6Lda(LO, 1);
+          For K := 9 To C Do M6E0(I6_LSR);
+          M6GBin := M6RegA;
+          Exit;
+        End;
+        If (Op = M6O_SHR) And (C >= 8) Then
+        Begin
+          M6Lda(LO, 1);
+          For K := 9 To C Do M6E0(I6_LSR);
+          M6Sta(D, 0);
+          M6EImm(I6_LDA, 0);
+          M6Sta(D, 1);
+          M6GBin := D;
+          Exit;
+        End;
+        If (Op = M6O_SHL) And (C >= 8) Then
+        Begin
+          M6Lda(LO, 0);
+          For K := 9 To C Do M6E0(I6_ASL);
+          M6Sta(D, 1);
+          M6EImm(I6_LDA, 0);
+          M6Sta(D, 0);
+          M6GBin := D;
+          Exit;
+        End;
+        M6Copy(LO, D, 2);
+        M6ShiftMem(D, Op = M6O_SHL, C);
+        M6GBin := D;
+        Exit;
+      End;
+      { decalage variable }
+      RO := M6Stable(M6GVal(B, 1));
+      LO := M6Stable(M6GVal(A, EW));
+      Ll := M6NewCodeLbl; Ld := M6NewCodeLbl;
+      If EW = 1 Then
+      Begin
+        M6Lda(LO, 0);
+        M6OpB(I6_LDX, RO, 0);
+        M6Br(I6_BEQ, Ld);
+        M6Label(Ll);
+        If Op = M6O_SHL Then M6E0(I6_ASL) Else M6E0(I6_LSR);
+        M6E0(I6_DEX);
+        M6Br(I6_BNE, Ll);
+        M6Label(Ld);
+        M6GBin := M6RegA;
+        Exit;
+      End;
+      M6Copy(LO, D, 2);
+      M6OpB(I6_LDX, RO, 0);
+      M6Br(I6_BEQ, Ld);
+      M6Label(Ll);
+      If Op = M6O_SHL Then
+      Begin
+        M6E(I6_ASL, M6M_ABS, D.Lb, D.V, 0);
+        M6E(I6_ROL, M6M_ABS, D.Lb, D.V + 1, 0);
+      End
+      Else
+      Begin
+        M6E(I6_LSR, M6M_ABS, D.Lb, D.V + 1, 0);
+        M6E(I6_ROR, M6M_ABS, D.Lb, D.V, 0);
+      End;
+      M6E0(I6_DEX);
+      M6Br(I6_BNE, Ll);
+      M6Label(Ld);
+      M6GBin := D;
+    End;
+    M6O_MUL, M6O_DIV, M6O_MOD :
+    Begin
+      LO := M6Stable(M6GVal(A, 2));
+      RO := M6Stable(M6GVal(B, 2));
+      M6Copy(LO, M6Rt2(0), 2);
+      M6Copy(RO, M6Rt2(2), 2);
+      If Op = M6O_MUL Then
+      Begin
+        M6RtUse(0);
+        M6E(I6_JSR, M6M_ABS, M6RtLbl[M6CurSeg, 0], 0, 0);
+        T := M6Rt2(4);
+      End
+      Else
+      Begin
+        M6RtUse(1);
+        If Sg Then
+        Begin
+          M6RtUse(2);
+          M6E(I6_JSR, M6M_ABS, M6RtLbl[M6CurSeg, 2], 0, 0);
+        End
+        Else M6E(I6_JSR, M6M_ABS, M6RtLbl[M6CurSeg, 1], 0, 0);
+        M6LastIns := -1;
+        If Op = M6O_DIV Then T := M6Rt2(0) Else T := M6Rt2(4);
+      End;
+      M6LastIns := -1;
+      If EW = 1 Then
+      Begin
+        M6Lda(T, 0);
+        M6GBin := M6RegA;
+        Exit;
+      End;
+      M6Copy(T, D, 2);
+      M6GBin := D;
+    End;
+  Else
+    M6Err('operateur interne');
+  End;
+End;
+
+Function M6GValTo(N, CW : LongInt; Const D : TM6Opd) : TM6Opd;
+Begin
+  If (M6Nod^[N].K = M6N_BIN) And (M6Nod^[N].Op < M6O_EQ) And (CW = 2) And
+     Not ((M6Nod^[N].Op In [M6O_AND, M6O_OR, M6O_XOR]) And (M6Base(M6Nod^[N].T) = M6T_BOOL)) Then
+    M6GValTo := M6GBin(N, CW, D)
+  Else
+    M6GValTo := M6GVal(N, CW);
+End;
+
+Function M6GVal(N, CW : LongInt) : TM6Opd;
+Var
+  S, Lb, Ofs, Es, Tot, K, W, P, A : LongInt;
+  O, T, IO : TM6Opd;
+  Lf, Ld : LongInt;
+  None : TM6Opd;
+Begin
+  None.K := 0; None.Lb := -1; None.V := 0; None.W := 0; None.Sg := False;
+  Case M6Nod^[N].K Of
+    M6N_CONST : M6GVal := M6Imm(M6Nod^[N].V);
+    M6N_STR : M6GVal := M6ImmL(M6StrLbl(M6Nod^[N].V), 0);
+    M6N_ADDR :
+    Begin
+      A := M6Nod^[N].A;
+      If A < 0 Then
+      Begin
+        M6GVal := M6ImmL(M6CallLbl(M6Nod^[N].S), 0);
+        Exit;
+      End;
+      Case M6Nod^[A].K Of
+        M6N_VAR :
+        Begin
+          S := M6Nod^[A].S;
+          If M6Sym^[S].IsVarP Then M6GVal := M6Mem(M6Sym^[S].Lbl, 0, 2)
+          Else M6GVal := M6ImmL(M6Sym^[S].Lbl, 0);
+        End;
+        M6N_IDX : M6GVal := M6GIdxAddr(A);
+        M6N_MEM, M6N_MEMW : M6GVal := M6GVal(M6Nod^[A].A, 2);
+        M6N_STR : M6GVal := M6GVal(A, 2);
+      Else
+        M6Err('adresse d''une expression impossible');
+      End;
+    End;
+    M6N_VAR :
+    Begin
+      S := M6Nod^[N].S;
+      W := M6Width(M6Sym^[S].Typ);
+      If M6Typ^[M6Sym^[S].Typ].Kind = M6K_ARRAY Then M6Err('tableau sans indice : ' + M6Sym^[S].Name);
+      If M6Sym^[S].IsVarP Then
+      Begin
+        M6EImm(I6_LDY, 0);
+        M6E(I6_LDA, M6M_IZY, M6Sym^[S].Lbl, 0, 0);
+        If W = 1 Then Begin M6GVal := M6RegA; Exit; End;
+        T := M6Temp(2);
+        M6Sta(T, 0);
+        M6E0(I6_INY);
+        M6E(I6_LDA, M6M_IZY, M6Sym^[S].Lbl, 0, 0);
+        M6Sta(T, 1);
+        M6GVal := T;
+        Exit;
+      End;
+      O := M6Mem(M6Sym^[S].Lbl, 0, W);
+      O.Sg := (M6Base(M6Sym^[S].Typ) = M6T_INT);
+      M6GVal := O;
+    End;
+    M6N_IDX :
+    Begin
+      M6ArrInfo(M6Nod^[N].S, Lb, Ofs, Es, Tot);
+      If M6IsConst(M6Nod^[N].A) Then
+      Begin
+        M6GVal := M6Mem(Lb, Ofs + M6Nod^[M6Nod^[N].A].V * Es, Es);
+        Exit;
+      End;
+      If M6IdxToX(N, False) Then
+      Begin
+        Ofs := Ofs + M6IdxAdj;
+        M6E(I6_LDA, M6M_ABX, Lb, Ofs, 0);
+        If Es = 1 Then Begin M6GVal := M6RegA; Exit; End;
+        T := M6Temp(2);
+        M6Sta(T, 0);
+        M6E(I6_LDA, M6M_ABX, Lb, Ofs + 1, 0);
+        M6Sta(T, 1);
+        M6GVal := T;
+        Exit;
+      End;
+      IO := M6GIdxAddr(N);
+      M6EImm(I6_LDY, 0);
+      M6E(I6_LDA, M6M_IZY, IO.Lb, IO.V, 0);
+      If Es = 1 Then Begin M6GVal := M6RegA; Exit; End;
+      T := M6Temp(2);
+      M6Sta(T, 0);
+      M6E0(I6_INY);
+      M6E(I6_LDA, M6M_IZY, IO.Lb, IO.V, 0);
+      M6Sta(T, 1);
+      M6GVal := T;
+    End;
+    M6N_MEM : M6GVal := M6GMem(N, 1);
+    M6N_MEMW : M6GVal := M6GMem(N, 2);
+    M6N_CALL :
+    Begin
+      P := M6Nod^[N].S;
+      M6GCall(P, N);
+      If M6Width(M6Prc^[P].Ret) = 1 Then M6GVal := M6RegA
+      Else
+      Begin
+        T := M6Temp(2);
+        M6Sta(T, 0);
+        M6E(I6_STX, M6M_ABS, T.Lb, T.V + 1, 0);
+        M6GVal := T;
+      End;
+    End;
+    M6N_NEG :
+    Begin
+      K := M6Node(M6N_BIN, M6Nod^[N].T);
+      M6Nod^[K].Op := M6O_SUB;
+      M6Nod^[K].A := M6MkConst(0, M6T_BYTE);
+      M6Nod^[K].B := M6Nod^[N].A;
+      M6GVal := M6GBin(K, CW, None);
+    End;
+    M6N_NOT :
+    Begin
+      If M6Base(M6Nod^[N].T) = M6T_BOOL Then
+      Begin
+        O := M6GVal(M6Nod^[N].A, 1);
+        M6Lda(O, 0);
+        M6EImm(I6_EOR, 1);
+        M6GVal := M6RegA;
+        Exit;
+      End;
+      W := CW;
+      O := M6GVal(M6Nod^[N].A, W);
+      If W = 1 Then
+      Begin
+        M6Lda(O, 0);
+        M6EImm(I6_EOR, $FF);
+        M6GVal := M6RegA;
+        Exit;
+      End;
+      O := M6Stable(O);
+      T := M6Temp(2);
+      For K := 0 To 1 Do
+      Begin
+        M6Lda(O, K);
+        M6EImm(I6_EOR, $FF);
+        M6Sta(T, K);
+      End;
+      M6GVal := T;
+    End;
+    M6N_BIN :
+    Begin
+      If M6Nod^[N].Op >= M6O_EQ Then
+      Begin
+        Lf := M6NewCodeLbl; Ld := M6NewCodeLbl;
+        M6GBranch(N, False, Lf);
+        M6EImm(I6_LDA, 1);
+        M6Jmp(Ld);
+        M6Label(Lf);
+        M6EImm(I6_LDA, 0);
+        M6Label(Ld);
+        M6GVal := M6RegA;
+        Exit;
+      End;
+      M6GVal := M6GBin(N, CW, None);
+    End;
+    M6N_IN :
+    Begin
+      Lf := M6NewCodeLbl; Ld := M6NewCodeLbl;
+      M6GBranch(N, False, Lf);
+      M6EImm(I6_LDA, 1);
+      M6Jmp(Ld);
+      M6Label(Lf);
+      M6EImm(I6_LDA, 0);
+      M6Label(Ld);
+      M6GVal := M6RegA;
+    End;
+  Else
+    M6Err('expression non compilable');
+  End;
+End;
+
+{ ------------------------------------------------------------ }
+{ Comparaisons et conditions                                   }
+{ ------------------------------------------------------------ }
+
+Function M6InvOp(Op : LongInt) : LongInt;
+Begin
+  Case Op Of
+    M6O_EQ : M6InvOp := M6O_NE;
+    M6O_NE : M6InvOp := M6O_EQ;
+    M6O_LT : M6InvOp := M6O_GE;
+    M6O_GE : M6InvOp := M6O_LT;
+    M6O_GT : M6InvOp := M6O_LE;
+  Else
+    M6InvOp := M6O_GT;
+  End;
+End;
+
+{ sauter a L si AO op BO (operandes stables, sauf AO qui peut etre A en 8 bits) }
+{ la derniere instruction a-t-elle mis N et Z selon A ? }
+Function M6ZFromA : Boolean;
+Var Op : LongInt;
+Begin
+  M6ZFromA := False;
+  If M6LastIns < 0 Then Exit;
+  Op := M6Ins^[M6LastIns].Op;
+  If Op In [I6_AND, I6_ORA, I6_EOR, I6_ADC, I6_SBC, I6_LDA, I6_TXA, I6_TYA, I6_PLA] Then M6ZFromA := True
+  Else If (Op In [I6_ASL, I6_LSR, I6_ROL, I6_ROR]) And (M6Ins^[M6LastIns].Md = M6M_ACC) Then M6ZFromA := True;
+End;
+
+Procedure M6CmpBr(Const AO, BO : TM6Opd; W : LongInt; Sg : Boolean; Op, L : LongInt);
+Var Emitted : Boolean; Ls, Lv, IB : LongInt;
+Begin
+  If W = 1 Then
+  Begin
+    Emitted := M6Lda(AO, 0);
+    If (Op In [M6O_EQ, M6O_NE]) And M6ImmByte(BO, 0, IB) And (IB = 0) Then
+    Begin
+      If Not Emitted And Not M6ZFromA Then M6EImm(I6_CMP, 0);
+    End
+    Else M6OpB(I6_CMP, BO, 0);
+    Case Op Of
+      M6O_EQ : M6Br(I6_BEQ, L);
+      M6O_NE : M6Br(I6_BNE, L);
+      M6O_LT : M6Br(I6_BCC, L);
+      M6O_GE : M6Br(I6_BCS, L);
+    End;
+    Exit;
+  End;
+  If (Op In [M6O_EQ, M6O_NE]) And M6ImmByte(BO, 0, IB) And (IB = 0) And
+     M6ImmByte(BO, 1, IB) And (IB = 0) Then
+  Begin
+    M6Lda(AO, 0);
+    M6OpB(I6_ORA, AO, 1);
+    If Op = M6O_EQ Then M6Br(I6_BEQ, L) Else M6Br(I6_BNE, L);
+    Exit;
+  End;
+  Case Op Of
+    M6O_EQ :
+    Begin
+      Ls := M6NewCodeLbl;
+      M6Lda(AO, 0); M6OpB(I6_CMP, BO, 0); M6Br(I6_BNE, Ls);
+      M6Lda(AO, 1); M6OpB(I6_CMP, BO, 1); M6Br(I6_BEQ, L);
+      M6Label(Ls);
+    End;
+    M6O_NE :
+    Begin
+      M6Lda(AO, 0); M6OpB(I6_CMP, BO, 0); M6Br(I6_BNE, L);
+      M6Lda(AO, 1); M6OpB(I6_CMP, BO, 1); M6Br(I6_BNE, L);
+    End;
+    M6O_LT, M6O_GE :
+    Begin
+      M6Lda(AO, 0); M6OpB(I6_CMP, BO, 0);
+      M6Lda(AO, 1); M6OpB(I6_SBC, BO, 1);
+      If Sg Then
+      Begin
+        Lv := M6NewCodeLbl;
+        M6Br(I6_BVC, Lv);
+        M6EImm(I6_EOR, $80);
+        M6Label(Lv);
+        If Op = M6O_LT Then M6Br(I6_BMI, L) Else M6Br(I6_BPL, L);
+      End
+      Else If Op = M6O_LT Then M6Br(I6_BCC, L) Else M6Br(I6_BCS, L);
+    End;
+  End;
+End;
+
+Procedure M6GBranch(N : LongInt; Sense : Boolean; L : LongInt);
+Var
+  Op, A, B, X, W, I, Lo, Hi, Lt, Ls : LongInt;
+  AO, BO, O : TM6Opd;
+  Sg, Emitted : Boolean;
+Begin
+  Case M6Nod^[N].K Of
+    M6N_CONST :
+    Begin
+      If (M6Nod^[N].V <> 0) = Sense Then M6Jmp(L);
+      Exit;
+    End;
+    M6N_NOT :
+    Begin
+      If M6Base(M6Nod^[N].T) = M6T_BOOL Then
+      Begin
+        M6GBranch(M6Nod^[N].A, Not Sense, L);
+        Exit;
+      End;
+    End;
+    M6N_IN :
+    Begin
+      O := M6GVal(M6Nod^[N].A, 1);
+      M6Lda(O, 0);
+      If Sense Then Lt := L Else Lt := M6NewCodeLbl;
+      For I := 0 To M6Nod^[N].V - 1 Do
+      Begin
+        Lo := M6SetL^[M6Nod^[N].N + I * 2] And $FF;
+        Hi := M6SetL^[M6Nod^[N].N + I * 2 + 1] And $FF;
+        If Lo = Hi Then
+        Begin
+          M6EImm(I6_CMP, Lo);
+          M6Br(I6_BEQ, Lt);
+        End
+        Else If Hi = 255 Then
+        Begin
+          M6EImm(I6_CMP, Lo);
+          M6Br(I6_BCS, Lt);
+        End
+        Else If Lo = 0 Then
+        Begin
+          M6EImm(I6_CMP, Hi + 1);
+          M6Br(I6_BCC, Lt);
+        End
+        Else
+        Begin
+          Ls := M6NewCodeLbl;
+          M6EImm(I6_CMP, Lo);
+          M6Br(I6_BCC, Ls);
+          M6EImm(I6_CMP, Hi + 1);
+          M6Br(I6_BCC, Lt);
+          M6Label(Ls);
+        End;
+      End;
+      If Not Sense Then
+      Begin
+        M6Jmp(L);
+        M6Label(Lt);
+      End;
+      Exit;
+    End;
+    M6N_BIN :
+    Begin
+      Op := M6Nod^[N].Op;
+      A := M6Nod^[N].A; B := M6Nod^[N].B;
+      If (Op In [M6O_AND, M6O_OR]) And (M6Base(M6Nod^[N].T) = M6T_BOOL) Then
+      Begin
+        If (Op = M6O_AND) = (Not Sense) Then
+        Begin
+          { And faux / Or vrai : chacun peut sauter }
+          M6GBranch(A, Sense, L);
+          M6GBranch(B, Sense, L);
+        End
+        Else
+        Begin
+          Ls := M6NewCodeLbl;
+          M6GBranch(A, Not Sense, Ls);
+          M6GBranch(B, Sense, L);
+          M6Label(Ls);
+        End;
+        Exit;
+      End;
+      If Op >= M6O_EQ Then
+      Begin
+        If Not Sense Then Op := M6InvOp(Op);
+        W := M6NW(A);
+        If M6NW(B) > W Then W := M6NW(B);
+        Sg := M6IsSigned(A) Or M6IsSigned(B);
+        If (Op = M6O_GT) Or (Op = M6O_LE) Then
+        Begin
+          X := A; A := B; B := X;
+          If Op = M6O_GT Then Op := M6O_LT Else Op := M6O_GE;
+        End;
+        If W = 1 Then
+        Begin
+          If M6IsSimple(B) Then
+          Begin
+            AO := M6GVal(A, 1);
+            BO := M6GVal(B, 1);
+          End
+          Else
+          Begin
+            BO := M6Stable(M6GVal(B, 1));
+            AO := M6GVal(A, 1);
+          End;
+        End
+        Else
+        Begin
+          AO := M6Stable(M6GVal(A, 2));
+          BO := M6Stable(M6GVal(B, 2));
+        End;
+        M6CmpBr(AO, BO, W, Sg, Op, L);
+        Exit;
+      End;
+    End;
+  End;
+  { valeur booleenne quelconque }
+  O := M6GVal(N, 1);
+  Emitted := M6Lda(O, 0);
+  If Not Emitted Then M6EImm(I6_CMP, 0);
+  If Sense Then M6Br(I6_BNE, L) Else M6Br(I6_BEQ, L);
+End;
+
+{ ------------------------------------------------------------ }
+{ Affectations                                                 }
+{ ------------------------------------------------------------ }
+
+Procedure M6GStoreOpd(Const D : TM6Opd; W, V : LongInt);
+Var O : TM6Opd;
+Begin
+  O := M6GValTo(V, W, D);
+  M6Copy(O, D, W);
+End;
+
+Procedure M6GStore(LV, V : LongInt);
+Var
+  W, S, Lb, Ofs, Es, Tot, K : LongInt;
+  O, P, D, IO : TM6Opd;
+  Direct : Boolean;
+Begin
+  W := M6NW(LV);
+  Case M6Nod^[LV].K Of
+    M6N_VAR :
+    Begin
+      S := M6Nod^[LV].S;
+      If M6Sym^[S].Kind = M6S_TCONST Then M6Err('affectation d''une constante typee');
+      If M6Sym^[S].IsVarP Then
+      Begin
+        O := M6Stable(M6GVal(V, W));
+        M6EImm(I6_LDY, 0);
+        M6Lda(O, 0);
+        M6E(I6_STA, M6M_IZY, M6Sym^[S].Lbl, 0, 0);
+        If W = 2 Then
+        Begin
+          M6E0(I6_INY);
+          M6Lda(O, 1);
+          M6E(I6_STA, M6M_IZY, M6Sym^[S].Lbl, 0, 0);
+        End;
+        Exit;
+      End;
+      M6GStoreOpd(M6Mem(M6Sym^[S].Lbl, 0, W), W, V);
+    End;
+    M6N_IDX :
+    Begin
+      M6ArrInfo(M6Nod^[LV].S, Lb, Ofs, Es, Tot);
+      If M6Sym^[M6Nod^[LV].S].Kind = M6S_TCONST Then M6Err('affectation d''une constante typee');
+      If M6IsConst(M6Nod^[LV].A) Then
+      Begin
+        M6GStoreOpd(M6Mem(Lb, Ofs + M6Nod^[M6Nod^[LV].A].V * Es, Es), Es, V);
+        Exit;
+      End;
+      If Tot <= 256 Then
+      Begin
+        O := M6GVal(V, Es);
+        If (O.K = M6K_A) And ((Es = 2) Or Not M6IsSimple(M6Nod^[LV].A)) Then O := M6Stable(O);
+        If (O.K = M6K_A) Then
+        Begin
+          If Not M6IdxToX(LV, True) Then M6Err('interne : index');
+          M6E(I6_STA, M6M_ABX, Lb, Ofs + M6IdxAdj, 0);
+          Exit;
+        End;
+        If Not M6IdxToX(LV, False) Then M6Err('interne : index');
+        Ofs := Ofs + M6IdxAdj;
+        For K := 0 To Es - 1 Do
+        Begin
+          M6Lda(O, K);
+          M6E(I6_STA, M6M_ABX, Lb, Ofs + K, 0);
+        End;
+        Exit;
+      End;
+      O := M6Stable(M6GVal(V, Es));
+      IO := M6GIdxAddr(LV);
+      M6EImm(I6_LDY, 0);
+      M6Lda(O, 0);
+      M6E(I6_STA, M6M_IZY, IO.Lb, IO.V, 0);
+      If Es = 2 Then
+      Begin
+        M6E0(I6_INY);
+        M6Lda(O, 1);
+        M6E(I6_STA, M6M_IZY, IO.Lb, IO.V, 0);
+      End;
+    End;
+    M6N_MEM, M6N_MEMW :
+    Begin
+      If M6Nod^[LV].K = M6N_MEMW Then W := 2 Else W := 1;
+      If M6IsConst(M6Nod^[LV].A) Then
+      Begin
+        M6GStoreOpd(M6Mem(-1, M6Nod^[M6Nod^[LV].A].V And $FFFF, W), W, V);
+        Exit;
+      End;
+      O := M6GVal(V, W);
+      O := M6Stable(O);
+      P := M6GMemAddr(M6Nod^[LV].A, Direct, D);
+      For K := 0 To W - 1 Do
+      Begin
+        If K = 1 Then M6E0(I6_INY);
+        M6Lda(O, K);
+        If D.K = -1 Then M6E(I6_STA, M6M_ABY, -1, D.V, 0)
+        Else M6E(I6_STA, M6M_IZY, P.Lb, P.V, 0);
+      End;
+    End;
+  Else
+    M6Err('affectation impossible');
+  End;
+End;
+
+{ ------------------------------------------------------------ }
+{ Appels                                                       }
+{ ------------------------------------------------------------ }
+
+Function M6Arg(N, I : LongInt) : LongInt;
+Begin
+  M6Arg := M6ArgN^[M6Nod^[N].N + I];
+End;
+
+{ valeur (ou adresse pour un parametre Var) de l'argument I }
+Function M6ArgVal(P, I, A : LongInt) : TM6Opd;
+Var K : LongInt;
+Begin
+  If M6Prc^[P].ParVar[I] Then
+  Begin
+    If Not (M6Nod^[A].K In [M6N_VAR, M6N_IDX, M6N_MEM, M6N_MEMW]) Then
+      M6Err('parametre Var : variable attendue');
+    K := M6Node(M6N_ADDR, M6T_WORD);
+    M6Nod^[K].A := A;
+    M6ArgVal := M6GVal(K, 2);
+  End
+  Else M6ArgVal := M6GVal(A, M6Width(M6Prc^[P].ParTyp[I]));
+End;
+
+Function M6ParW(P, I : LongInt) : LongInt;
+Begin
+  If M6Prc^[P].ParVar[I] Then M6ParW := 2 Else M6ParW := M6Width(M6Prc^[P].ParTyp[I]);
+End;
+
+Procedure M6LoadAX(Const O : TM6Opd; W : LongInt);
+Var O2 : TM6Opd;
+Begin
+  If W = 1 Then
+  Begin
+    M6Lda(O, 0);
+    Exit;
+  End;
+  O2 := M6Stable(O);
+  M6OpB(I6_LDX, O2, 1);
+  M6Lda(O2, 0);
+End;
+
+Procedure M6GCall(P, N : LongInt);
+Var
+  NP, I, W : LongInt;
+  HasC : Boolean;
+  Tmp : Array[0..M6_MAXPAR - 1] Of TM6Opd;
+  O, T : TM6Opd;
+Begin
+  NP := M6Prc^[P].NPar;
+  HasC := False;
+  If NP > 1 Then
+    For I := 0 To NP - 1 Do
+      If M6HasCall(M6Arg(N, I)) Then HasC := True;
+  If HasC Then
+  Begin
+    For I := 0 To NP - 1 Do
+    Begin
+      W := M6ParW(P, I);
+      O := M6ArgVal(P, I, M6Arg(N, I));
+      If (O.K = M6K_IMM) Then Tmp[I] := O
+      Else
+      Begin
+        T := M6Temp(W);
+        M6Copy(O, T, W);
+        Tmp[I] := T;
+      End;
+    End;
+    For I := 1 To NP - 1 Do
+      M6Copy(Tmp[I], M6Mem(M6Prc^[P].ParLbl[I], 0, M6ParW(P, I)), M6ParW(P, I));
+    If NP > 0 Then M6LoadAX(Tmp[0], M6ParW(P, 0));
+  End
+  Else
+  Begin
+    For I := 1 To NP - 1 Do
+    Begin
+      W := M6ParW(P, I);
+      If M6Prc^[P].ParVar[I] Then
+        M6Copy(M6ArgVal(P, I, M6Arg(N, I)), M6Mem(M6Prc^[P].ParLbl[I], 0, 2), 2)
+      Else
+        M6GStoreOpd(M6Mem(M6Prc^[P].ParLbl[I], 0, W), W, M6Arg(N, I));
+    End;
+    If NP > 0 Then M6LoadAX(M6ArgVal(P, 0, M6Arg(N, 0)), M6ParW(P, 0));
+  End;
+  M6E(I6_JSR, M6M_ABS, M6CallLbl(P), 0, 0);
+  M6LastIns := -1;
+  M6Edge(M6CurPrc, P);
+End;
+
+{ ------------------------------------------------------------ }
+{ Assembleur en ligne                                          }
+{ ------------------------------------------------------------ }
+
+Function M6AsmFind(Const Nm : TString) : LongInt;
+Var I : LongInt;
+Begin
+  M6AsmFind := -1;
+  For I := 0 To M6AsmCnt - 1 Do
+    If M6AsmNam[I] = Nm Then
+    Begin
+      M6AsmFind := M6AsmLbl[I];
+      Exit;
+    End;
+End;
+
+Function M6AsmLabel(Const Nm : TString) : LongInt;
+Var L : LongInt;
+Begin
+  L := M6AsmFind(Nm);
+  If L < 0 Then
+  Begin
+    If M6AsmCnt > 511 Then M6Err('trop d''etiquettes d''assembleur');
+    L := M6NewCodeLbl;
+    M6AsmNam[M6AsmCnt] := Nm;
+    M6AsmLbl[M6AsmCnt] := L;
+    Inc(M6AsmCnt);
+  End;
+  M6AsmLabel := L;
+End;
+
+Function M6AsmEol(Ln : LongInt) : Boolean;
+Begin
+  M6AsmEol := (EP >= TokenCount) Or (TokenPool^[EP]^.Line <> Ln) Or M6IsTok(';') Or
+              ((TokenPool^[EP]^.Kind = TK_KEYWORD) And M6IsTok('END'));
+End;
+
+{ terme : nombre, caractere, symbole, etiquette }
+Procedure M6AsmTerm(Var Lb, V : LongInt);
+Var Nm : TString; S, L : LongInt; Neg : Boolean; Tk : PToken;
+Begin
+  Neg := False;
+  If M6IsTok('-') Then Begin Neg := True; Inc(EP); End;
+  Tk := TokenPool^[EP];
+  Lb := -1; V := 0;
+  If Tk^.Kind = TK_INTEGER Then Begin V := Tk^.IntVal; Inc(EP); End
+  Else If Tk^.Kind = TK_CHAR Then Begin V := Tk^.IntVal; Inc(EP); End
+  Else If (Tk^.Kind = TK_STRING) And (Length(Tk^.Val) = 1) Then Begin V := Ord(Tk^.Val[1]); Inc(EP); End
+  Else If M6IsTok('@') Then
+  Begin
+    Inc(EP);
+    Nm := '@' + M6Ident;
+    Lb := M6AsmLabel(Nm);
+  End
+  Else
+  Begin
+    Nm := M6Ident;
+    L := M6AsmFind(Nm);
+    If L >= 0 Then Lb := L
+    Else
+    Begin
+      S := M6Find(Nm);
+      If S < 0 Then M6Err('assembleur : symbole inconnu ' + Nm);
+      Case M6Sym^[S].Kind Of
+        M6S_CONST : V := M6Sym^[S].Val;
+        M6S_VAR, M6S_TCONST : Lb := M6Sym^[S].Lbl;
+        M6S_PROC : Lb := M6CallLbl(M6Sym^[S].Prc);
+      Else
+        M6Err('assembleur : symbole inutilisable ' + Nm);
+      End;
+    End;
+  End;
+  If Neg Then V := -V;
+End;
+
+Procedure M6AsmExpr(Ln : LongInt; Var Lb, V, Pt : LongInt; Started : Boolean);
+Var L2, V2 : LongInt; Sub : Boolean;
+Begin
+  If Not Started Then
+  Begin
+    Pt := 0; Lb := -1; V := 0;
+    If M6IsTok('<') Then Begin Pt := 1; Inc(EP); End
+    Else If M6IsTok('>') Then Begin Pt := 2; Inc(EP); End;
+    M6AsmTerm(Lb, V);
+  End;
+  While (Not M6AsmEol(Ln)) And (M6IsTok('+') Or M6IsTok('-')) Do
+  Begin
+    Sub := M6IsTok('-');
+    Inc(EP);
+    M6AsmTerm(L2, V2);
+    If L2 >= 0 Then
+    Begin
+      If (Lb >= 0) Or Sub Then M6Err('assembleur : expression d''adresse invalide');
+      Lb := L2;
+    End;
+    If Sub Then V := V - V2 Else V := V + V2;
+  End;
+End;
+
+Procedure M6AsmBlock;
+Var
+  I, Ln, Op, Md, Lb, V, Pt, P : LongInt;
+  Mn : TString;
+  Tk : PToken;
+  Done : Boolean;
+Begin
+  M6InAsm := True;
+  { etiquettes definies dans le bloc (references en avant) }
+  I := EP;
+  While (I + 1 < TokenCount) And Not ((TokenPool^[I]^.Kind = TK_KEYWORD) And M6IsTokAt(I, 'END')) Do
+  Begin
+    If M6IsTokAt(I, '@') And (TokenPool^[I + 1]^.Kind = TK_IDENT) And M6IsTokAt(I + 2, ':') Then
+      M6AsmLabel('@' + M6UpAt(I + 1))
+    Else If (TokenPool^[I]^.Kind = TK_IDENT) And M6IsTokAt(I + 1, ':') And
+            ((I = 0) Or (TokenPool^[I - 1]^.Line <> TokenPool^[I]^.Line) Or M6IsTokAt(I - 1, ';')) Then
+      M6AsmLabel(M6UpAt(I));
+    Inc(I);
+  End;
+  While True Do
+  Begin
+    If EP >= TokenCount Then M6Err('bloc Asm sans End');
+    If (TokenPool^[EP]^.Kind = TK_KEYWORD) And M6IsTok('END') Then Break;
+    If M6IsTok(';') Then Begin Inc(EP); Continue; End;
+    Ln := TokenPool^[EP]^.Line;
+    { etiquette }
+    If M6IsTok('@') And M6IsTokAt(EP + 2, ':') Then
+    Begin
+      Inc(EP);
+      Mn := '@' + M6Ident;
+      Inc(EP);
+      M6Label(M6AsmLabel(Mn));
+      Continue;
+    End;
+    If (TokenPool^[EP]^.Kind = TK_IDENT) And M6IsTokAt(EP + 1, ':') Then
+    Begin
+      Mn := M6Ident;
+      Inc(EP);
+      M6Label(M6AsmLabel(Mn));
+      Continue;
+    End;
+    Mn := M6Ident;
+    { CALLS p1, p2... : n'emet rien ; dit que ce code appelle ces
+      sous-programmes par un chemin que le compilateur ne voit pas
+      (vecteur, table de sauts du KERNAL...), pour le placement des
+      cadres }
+    If Mn = 'CALLS' Then
+    Begin
+      Repeat
+        Mn := M6Ident;
+        I := M6Find(Mn);
+        If (I < 0) Or (M6Sym^[I].Kind <> M6S_PROC) Then M6Err('CALLS : sous-programme inconnu : ' + Mn);
+        If M6Sym^[I].Prc <> M6CurPrc Then M6Edge(M6CurPrc, M6Sym^[I].Prc);
+      Until M6AsmEol(Ln) Or Not M6Accept(',');
+      Continue;
+    End;
+    If (Mn = 'DB') Or (Mn = 'DW') Or (Mn = 'DS') Then
+    Begin
+      Repeat
+        Tk := TokenPool^[EP];
+        If (Mn = 'DB') And (Tk^.Kind = TK_STRING) And (Length(Tk^.Val) <> 1) Then
+        Begin
+          For I := 1 To Length(Tk^.Val) Do M6Byte1(Ord(Tk^.Val[I]));
+          Inc(EP);
+        End
+        Else
+        Begin
+          M6AsmExpr(Ln, Lb, V, Pt, False);
+          If Mn = 'DS' Then
+          Begin
+            For I := 1 To V Do M6Byte1(0);
+          End
+          Else If Mn = 'DW' Then
+          Begin
+            M6E(M6P_WORD, M6M_IMP, Lb, V, 0);
+            If Lb >= 0 Then
+            Begin
+              I := M6PrcOfLbl(Lb);
+              If (I >= 0) And (I <> M6CurPrc) Then M6Edge(M6CurPrc, I);
+            End;
+          End
+          Else If Lb >= 0 Then
+          Begin
+            If Pt = 0 Then Pt := 1;
+            M6E(M6P_BYTE, M6M_IMP, Lb, V, Pt);
+          End
+          Else M6Byte1(V);
+        End;
+      Until M6AsmEol(Ln) Or Not M6Accept(',');
+      Continue;
+    End;
+    Op := M6FindMne(Mn);
+    If Op < 0 Then M6Err('assembleur : instruction inconnue ' + Mn);
+    Lb := -1; V := 0; Pt := 0;
+    If M6AsmEol(Ln) Then
+    Begin
+      If M6Code(Op, M6M_IMP) >= 0 Then Md := M6M_IMP
+      Else If M6Code(Op, M6M_ACC) >= 0 Then Md := M6M_ACC
+      Else M6Err('assembleur : operande attendu pour ' + Mn);
+    End
+    Else If M6IsTok('A') And
+            ((EP + 1 >= TokenCount) Or (TokenPool^[EP + 1]^.Line <> Ln) Or M6IsTokAt(EP + 1, ';') Or
+             M6IsTokAt(EP + 1, 'END')) Then
+    Begin
+      Inc(EP);
+      Md := M6M_ACC;
+    End
+    Else If TokenPool^[EP]^.Kind = TK_CHAR Then
+    Begin
+      Md := M6M_IMM;
+      V := TokenPool^[EP]^.IntVal;
+      Inc(EP);
+      If (V = 0) And (M6IsTok('<') Or M6IsTok('>')) And Not M6AsmEol(Ln) Then
+        M6AsmExpr(Ln, Lb, V, Pt, False)
+      Else
+        M6AsmExpr(Ln, Lb, V, Pt, True);
+      If (Lb >= 0) And (Pt = 0) Then Pt := 1;
+    End
+    Else If (TokenPool^[EP]^.Kind = TK_STRING) And (Length(TokenPool^[EP]^.Val) = 2) And
+            (TokenPool^[EP]^.Val[1] = #0) Then
+    Begin
+      Md := M6M_IMM;
+      V := Ord(TokenPool^[EP]^.Val[2]);
+      Inc(EP);
+      M6AsmExpr(Ln, Lb, V, Pt, True);
+    End
+    Else If M6IsTok('(') Then
+    Begin
+      Inc(EP);
+      M6AsmExpr(Ln, Lb, V, Pt, False);
+      If M6Accept(',') Then
+      Begin
+        M6Expect('X');
+        M6Expect(')');
+        Md := M6M_IZX;
+      End
+      Else
+      Begin
+        M6Expect(')');
+        If (Not M6AsmEol(Ln)) And M6Accept(',') Then
+        Begin
+          M6Expect('Y');
+          Md := M6M_IZY;
+        End
+        Else Md := M6M_IND;
+      End;
+    End
+    Else
+    Begin
+      M6AsmExpr(Ln, Lb, V, Pt, False);
+      Md := M6M_ABS;
+      If (Not M6AsmEol(Ln)) And M6Accept(',') Then
+      Begin
+        If M6Accept('X') Then Md := M6M_ABX
+        Else Begin M6Expect('Y'); Md := M6M_ABY; End;
+      End;
+      If M6Code(Op, M6M_REL) >= 0 Then Md := M6M_REL;
+    End;
+    { verifier que le mode existe }
+    Done := False;
+    Case Md Of
+      M6M_ABS : Done := (M6Code(Op, M6M_ABS) >= 0) Or (M6Code(Op, M6M_ZP) >= 0);
+      M6M_ABX : Done := (M6Code(Op, M6M_ABX) >= 0) Or (M6Code(Op, M6M_ZPX) >= 0);
+      M6M_ABY : Done := (M6Code(Op, M6M_ABY) >= 0) Or (M6Code(Op, M6M_ZPY) >= 0);
+    Else
+      Done := M6Code(Op, Md) >= 0;
+    End;
+    If Not Done Then M6Err('assembleur : mode d''adressage impossible pour ' + Mn);
+    If (Md = M6M_REL) And (Pt <> 0) Then M6Err('assembleur : branchement invalide');
+    M6E(Op, Md, Lb, V, Pt);
+    If (Op = I6_JSR) Or (Op = I6_JMP) Then M6LastIns := -1;
+    { toute reference a un sous-programme compte comme un appel (table
+      de sauts, JMP indirect...) pour le placement des cadres }
+    If Lb >= 0 Then
+    Begin
+      P := M6PrcOfLbl(Lb);
+      If (P >= 0) And (P <> M6CurPrc) Then M6Edge(M6CurPrc, P);
+    End;
+    If Md = M6M_REL Then M6LastIns := -1;
+  End;
+  Inc(EP);   { END }
+  M6InAsm := False;
+  M6LastIns := -1;
+End;
+
+{ ------------------------------------------------------------ }
+{ Instructions                                                 }
+{ ------------------------------------------------------------ }
+
+Procedure M6Stmt; Forward;
+
+Procedure M6StmtList(Const Stop : TString);
+Var S0 : LongInt;
+Begin
+  While Not M6IsTok(Stop) Do
+  Begin
+    If EP >= TokenCount Then M6Err(Stop + ' attendu');
+    S0 := EP;
+    M6Stmt;
+    If M6IsTok(Stop) Then Break;
+    If Not M6Accept(';') Then
+      M6Err(''';'' attendu au lieu de ''' + M6Up + '''');
+    If EP = S0 Then M6Err('instruction non reconnue');
+  End;
+End;
+
+Function M6LValue : LongInt;
+Var Up : TString; S, A, N, T : LongInt;
+Begin
+  Up := M6Up;
+  If (Up = 'MEM') Or (Up = 'MEMW') Then
+  Begin
+    M6LValue := M6Factor;
+    Exit;
+  End;
+  S := M6Find(Up);
+  If S < 0 Then M6Err('identificateur inconnu : ' + Up);
+  If (M6Sym^[S].Kind = M6S_PROC) Then
+  Begin
+    { resultat de la fonction courante }
+    If M6Sym^[S].Prc <> M6CurPrc Then M6Err('affectation impossible : ' + Up);
+    Inc(EP);
+    N := M6Node(M6N_VAR, M6Prc^[M6CurPrc].Ret);
+    M6Nod^[N].S := -2;
+    M6LValue := N;
+    Exit;
+  End;
+  If (M6Sym^[S].Kind <> M6S_VAR) And (M6Sym^[S].Kind <> M6S_TCONST) Then
+    M6Err('variable attendue : ' + Up);
+  M6LValue := M6Factor;
+End;
+
+Procedure M6Assign(LV : LongInt);
+Var V : LongInt;
+Begin
+  M6Expect(':=');
+  V := M6Expr;
+  If (M6Nod^[LV].K = M6N_VAR) And (M6Nod^[LV].S = -2) Then
+  Begin
+    M6GStoreOpd(M6Mem(M6Prc^[M6CurPrc].RetLbl, 0, M6Width(M6Prc^[M6CurPrc].Ret)),
+                M6Width(M6Prc^[M6CurPrc].Ret), V);
+    Exit;
+  End;
+  M6GStore(LV, V);
+End;
+
+Procedure M6IncDec(IsInc : Boolean);
+Var LV, Amt, N, W, Lskip : LongInt; O : TM6Opd;
+Begin
+  M6Expect('(');
+  LV := M6LValue;
+  Amt := -1;
+  If M6Accept(',') Then Amt := M6Expr;
+  M6Expect(')');
+  W := M6NW(LV);
+  If (Amt < 0) And (M6Nod^[LV].K = M6N_VAR) And (M6Nod^[LV].S >= 0) And
+     Not M6Sym^[M6Nod^[LV].S].IsVarP Then
+  Begin
+    O := M6GVal(LV, W);
+    If IsInc Then
+    Begin
+      M6E(I6_INC, M6M_ABS, O.Lb, O.V, 0);
+      If W = 2 Then
+      Begin
+        Lskip := M6NewCodeLbl;
+        M6Br(I6_BNE, Lskip);
+        M6E(I6_INC, M6M_ABS, O.Lb, O.V + 1, 0);
+        M6Label(Lskip);
+      End;
+    End
+    Else
+    Begin
+      If W = 2 Then
+      Begin
+        Lskip := M6NewCodeLbl;
+        M6E(I6_LDA, M6M_ABS, O.Lb, O.V, 0);
+        M6Br(I6_BNE, Lskip);
+        M6E(I6_DEC, M6M_ABS, O.Lb, O.V + 1, 0);
+        M6Label(Lskip);
+      End;
+      M6E(I6_DEC, M6M_ABS, O.Lb, O.V, 0);
+    End;
+    M6LastIns := -1;
+    Exit;
+  End;
+  If Amt < 0 Then Amt := M6MkConst(1, M6T_BYTE);
+  If IsInc Then N := M6MkBin(M6O_ADD, LV, Amt) Else N := M6MkBin(M6O_SUB, LV, Amt);
+  M6Nod^[N].T := M6Nod^[LV].T;
+  M6GStore(LV, N);
+End;
+
+Procedure M6ForStmt;
+Var
+  Nm : TString; S, W, E1, E2, Ltop, Lcont, Lend : LongInt;
+  VO, LimO, GA, GB : TM6Opd; Down, Sg : Boolean; GW, NA, NB : LongInt;
+Begin
+  Inc(EP);
+  Nm := M6Ident;
+  S := M6Find(Nm);
+  If (S < 0) Or (M6Sym^[S].Kind <> M6S_VAR) Or M6Sym^[S].IsVarP Or
+     Not M6IsScalar(M6Sym^[S].Typ) Then M6Err('For : variable scalaire attendue');
+  W := M6Width(M6Sym^[S].Typ);
+  Sg := M6Base(M6Sym^[S].Typ) = M6T_INT;
+  VO := M6Mem(M6Sym^[S].Lbl, 0, W);
+  M6Expect(':=');
+  E1 := M6Expr;
+  Down := False;
+  If M6Accept('DOWNTO') Then Down := True Else M6Expect('TO');
+  E2 := M6Expr;
+  M6Expect('DO');
+  Lend := M6NewCodeLbl;
+  { For I := x To A - B (non signes) : si A < B, la borne est negative en
+    Pascal et la boucle ne s'execute pas (sans ce test, A - B deborderait) }
+  If (Not Down) And (Not Sg) And (M6Nod^[E2].K = M6N_BIN) And (M6Nod^[E2].Op = M6O_SUB) And
+     Not M6IsSigned(M6Nod^[E2].A) And Not M6IsSigned(M6Nod^[E2].B) Then
+  Begin
+    NA := M6Nod^[E2].A; NB := M6Nod^[E2].B;
+    GW := M6NW(NA);
+    If M6NW(NB) > GW Then GW := M6NW(NB);
+    If M6IsConst(NA) Then GA := M6Imm(M6Nod^[NA].V)
+    Else If M6IsSimple(NA) And (M6NW(NA) = GW) Then GA := M6GVal(NA, GW)
+    Else
+    Begin
+      GA := M6Temp(GW);
+      M6GStoreOpd(GA, GW, NA);
+    End;
+    If M6IsConst(NB) Then GB := M6Imm(M6Nod^[NB].V)
+    Else If M6IsSimple(NB) And (M6NW(NB) = GW) Then GB := M6GVal(NB, GW)
+    Else
+    Begin
+      GB := M6Temp(GW);
+      M6GStoreOpd(GB, GW, NB);
+    End;
+    M6CmpBr(GA, GB, GW, False, M6O_LT, Lend);
+  End;
+  M6GStoreOpd(VO, W, E1);
+  If M6IsConst(E2) Then LimO := M6Imm(M6Nod^[E2].V)
+  Else
+  Begin
+    LimO := M6Temp(W);
+    M6GStoreOpd(LimO, W, E2);
+  End;
+  Ltop := M6NewCodeLbl; Lcont := M6NewCodeLbl;
+  If Not (M6IsConst(E1) And M6IsConst(E2) And
+          ((Not Down And (M6Nod^[E1].V <= M6Nod^[E2].V)) Or (Down And (M6Nod^[E1].V >= M6Nod^[E2].V)))) Then
+  Begin
+    If Down Then M6CmpBr(VO, LimO, W, Sg, M6O_LT, Lend)
+    Else M6CmpBr(LimO, VO, W, Sg, M6O_LT, Lend);
+  End;
+  M6Label(Ltop);
+  If M6LoopDep > 63 Then M6Err('boucles trop imbriquees');
+  M6LoopBrk[M6LoopDep] := Lend; M6LoopCnt[M6LoopDep] := Lcont; Inc(M6LoopDep);
+  M6Stmt;
+  Dec(M6LoopDep);
+  M6Label(Lcont);
+  M6CmpBr(VO, LimO, W, Sg, M6O_EQ, Lend);
+  If Down Then
+  Begin
+    If W = 2 Then
+    Begin
+      S := M6NewCodeLbl;
+      M6E(I6_LDA, M6M_ABS, VO.Lb, 0, 0);
+      M6Br(I6_BNE, S);
+      M6E(I6_DEC, M6M_ABS, VO.Lb, 1, 0);
+      M6Label(S);
+    End;
+    M6E(I6_DEC, M6M_ABS, VO.Lb, 0, 0);
+  End
+  Else
+  Begin
+    M6E(I6_INC, M6M_ABS, VO.Lb, 0, 0);
+    If W = 2 Then
+    Begin
+      M6Br(I6_BNE, Ltop);
+      M6E(I6_INC, M6M_ABS, VO.Lb, 1, 0);
+    End;
+  End;
+  M6Jmp(Ltop);
+  M6Label(Lend);
+End;
+
+Procedure M6CaseStmt;
+Var
+  Sel, W, Lbody, Lnext, Lend, Lo, Hi, Ls : LongInt;
+  SO : TM6Opd; Sg, First : Boolean;
+  N : LongInt;
+Begin
+  Inc(EP);
+  Sel := M6Expr;
+  W := M6NW(Sel);
+  Sg := M6IsSigned(Sel);
+  SO := M6Stable(M6GVal(Sel, W));
+  M6Expect('OF');
+  Lend := M6NewCodeLbl;
+  While Not (M6IsTok('END') Or M6IsTok('ELSE') Or M6IsTok('OTHERWISE')) Do
+  Begin
+    Lbody := M6NewCodeLbl; Lnext := M6NewCodeLbl;
+    First := True;
+    Repeat
+      M6NodCnt := 0;
+      N := M6Expr;
+      If Not M6IsConst(N) Then M6Err('Case : constante attendue');
+      Lo := M6Nod^[N].V; Hi := Lo;
+      If M6Accept('..') Then
+      Begin
+        N := M6Expr;
+        If Not M6IsConst(N) Then M6Err('Case : constante attendue');
+        Hi := M6Nod^[N].V;
+      End;
+      If W = 1 Then
+      Begin
+        If First Then M6Lda(SO, 0);
+        First := False;
+        Lo := Lo And $FF; Hi := Hi And $FF;
+        If Lo = Hi Then Begin M6EImm(I6_CMP, Lo); M6Br(I6_BEQ, Lbody); End
+        Else If Hi = 255 Then Begin M6EImm(I6_CMP, Lo); M6Br(I6_BCS, Lbody); End
+        Else If Lo = 0 Then Begin M6EImm(I6_CMP, Hi + 1); M6Br(I6_BCC, Lbody); End
+        Else
+        Begin
+          Ls := M6NewCodeLbl;
+          M6EImm(I6_CMP, Lo); M6Br(I6_BCC, Ls);
+          M6EImm(I6_CMP, Hi + 1); M6Br(I6_BCC, Lbody);
+          M6Label(Ls);
+        End;
+      End
+      Else
+      Begin
+        If Lo = Hi Then M6CmpBr(SO, M6Imm(Lo), 2, Sg, M6O_EQ, Lbody)
+        Else
+        Begin
+          Ls := M6NewCodeLbl;
+          M6CmpBr(SO, M6Imm(Lo), 2, Sg, M6O_LT, Ls);
+          M6CmpBr(SO, M6Imm(Hi + 1), 2, Sg, M6O_LT, Lbody);
+          M6Label(Ls);
+        End;
+      End;
+    Until Not M6Accept(',');
+    M6Expect(':');
+    M6Jmp(Lnext);
+    M6Label(Lbody);
+    M6Stmt;
+    M6Jmp(Lend);
+    M6Label(Lnext);
+    If Not M6Accept(';') Then Break;
+  End;
+  If M6Accept('ELSE') Or M6Accept('OTHERWISE') Then
+    M6StmtList('END');
+  M6Expect('END');
+  M6Label(Lend);
+End;
+
+Procedure M6Stmt;
+Var
+  Up : TString;
+  SaveTmp, C, L1, L2, L3, S, P, N, LV : LongInt;
+Begin
+  SaveTmp := M6TmpTop;
+  M6NodCnt := 0; M6ArgCnt := 0; M6SetCnt := 0;
+  Up := M6Up;
+  If (EP < TokenCount) And (TokenPool^[EP]^.Kind In [TK_STRING, TK_CHAR, TK_INTEGER]) Then
+    M6Err('instruction attendue');
+  If (Up = ';') Or (Up = 'END') Or (Up = 'UNTIL') Or (Up = 'ELSE') Then Exit;
+  If Up = 'BEGIN' Then
+  Begin
+    Inc(EP);
+    M6StmtList('END');
+    Inc(EP);
+  End
+  Else If Up = 'IF' Then
+  Begin
+    Inc(EP);
+    C := M6Expr;
+    M6Expect('THEN');
+    L1 := M6NewCodeLbl;
+    M6GBranch(C, False, L1);
+    M6TmpTop := SaveTmp;
+    M6Stmt;
+    If M6IsTok('ELSE') Then
+    Begin
+      Inc(EP);
+      L2 := M6NewCodeLbl;
+      M6Jmp(L2);
+      M6Label(L1);
+      M6Stmt;
+      M6Label(L2);
+    End
+    Else M6Label(L1);
+  End
+  Else If Up = 'WHILE' Then
+  Begin
+    Inc(EP);
+    L1 := M6NewCodeLbl; L2 := M6NewCodeLbl;
+    M6Label(L1);
+    C := M6Expr;
+    M6Expect('DO');
+    M6GBranch(C, False, L2);
+    M6TmpTop := SaveTmp;
+    If M6LoopDep > 63 Then M6Err('boucles trop imbriquees');
+    M6LoopBrk[M6LoopDep] := L2; M6LoopCnt[M6LoopDep] := L1; Inc(M6LoopDep);
+    M6Stmt;
+    Dec(M6LoopDep);
+    M6Jmp(L1);
+    M6Label(L2);
+  End
+  Else If Up = 'REPEAT' Then
+  Begin
+    Inc(EP);
+    L1 := M6NewCodeLbl; L2 := M6NewCodeLbl; L3 := M6NewCodeLbl;
+    M6Label(L1);
+    If M6LoopDep > 63 Then M6Err('boucles trop imbriquees');
+    M6LoopBrk[M6LoopDep] := L3; M6LoopCnt[M6LoopDep] := L2; Inc(M6LoopDep);
+    M6StmtList('UNTIL');
+    Dec(M6LoopDep);
+    M6Expect('UNTIL');
+    M6Label(L2);
+    M6NodCnt := 0; M6ArgCnt := 0; M6SetCnt := 0;
+    C := M6Expr;
+    M6GBranch(C, False, L1);
+    M6Label(L3);
+  End
+  Else If Up = 'FOR' Then M6ForStmt
+  Else If Up = 'CASE' Then M6CaseStmt
+  Else If Up = 'EXIT' Then
+  Begin
+    Inc(EP);
+    M6Jmp(M6ExitLbl);
+  End
+  Else If (Up = 'BREAK') Or (Up = 'CONTINUE') Then
+  Begin
+    Inc(EP);
+    If M6LoopDep = 0 Then M6Err(Up + ' hors d''une boucle');
+    If Up = 'BREAK' Then M6Jmp(M6LoopBrk[M6LoopDep - 1]) Else M6Jmp(M6LoopCnt[M6LoopDep - 1]);
+  End
+  Else If Up = 'ASM' Then
+  Begin
+    Inc(EP);
+    M6AsmBlock;
+  End
+  Else If (Up = 'INC') Or (Up = 'DEC') Then
+  Begin
+    Inc(EP);
+    M6IncDec(Up = 'INC');
+  End
+  Else If (Up = 'MEM') Or (Up = 'MEMW') Then
+  Begin
+    LV := M6LValue;
+    M6Assign(LV);
+  End
+  Else
+  Begin
+    S := M6Find(Up);
+    If S < 0 Then M6Err('identificateur inconnu : ' + Up);
+    If (M6Sym^[S].Kind = M6S_PROC) And Not ((M6Sym^[S].Prc = M6CurPrc) And M6IsTokAt(EP + 1, ':=')) Then
+    Begin
+      Inc(EP);
+      P := M6Sym^[S].Prc;
+      N := M6Node(M6N_CALL, M6Prc^[P].Ret);
+      M6Nod^[N].S := P;
+      M6ParseArgs(P, N);
+      M6GCall(P, N);
+    End
+    Else
+    Begin
+      LV := M6LValue;
+      M6Assign(LV);
+    End;
+  End;
+  M6TmpTop := SaveTmp;
+End;
+
+{ ------------------------------------------------------------ }
+{ Sous-programmes                                              }
+{ ------------------------------------------------------------ }
+
+Procedure M6ParseDecls(Local : Boolean); Forward;
+
+Procedure M6Epilogue(P : LongInt);
+Begin
+  If M6Lbl^[M6ExitLbl].Uses_ > 0 Then M6Label(M6ExitLbl);
+  If M6Prc^[P].Ret <> 0 Then
+  Begin
+    M6E(I6_LDA, M6M_ABS, M6Prc^[P].RetLbl, 0, 0);
+    If M6Width(M6Prc^[P].Ret) = 2 Then M6E(I6_LDX, M6M_ABS, M6Prc^[P].RetLbl, 1, 0);
+  End;
+  If M6LastReal >= 0 Then
+  Begin
+    { JSR x ; RTS -> JMP x ; rien apres JMP/RTS/RTI }
+    If M6Ins^[M6LastReal].Op = I6_JSR Then
+    Begin
+      M6Ins^[M6LastReal].Op := I6_JMP;
+      Exit;
+    End;
+    If M6Ins^[M6LastReal].Op In [I6_JMP, I6_RTS, I6_RTI] Then Exit;
+  End;
+  M6E0(I6_RTS);
+End;
+
+Procedure M6CompileBody(P : LongInt; Const Nm : TString);
+Var I, S, Last : LongInt;
+Begin
+  M6CurPrc := P;
+  M6LocBase := M6SymCnt;
+  M6FrOfs := M6Prc^[P].FrameSz;
+  M6TmpTop := 0;
+  M6AsmCnt := 0;
+  M6PendCnt := 0;
+  M6LoopDep := 0;
+  If M6Prc^[P].IsStatic And M6Prc^[P].IsAsm Then M6Err('Static : pas pour un sous-programme Assembler');
+  For I := 0 To M6Prc^[P].NPar - 1 Do
+    If M6Prc^[P].IsStatic And M6Prc^[P].ParVar[I] Then M6Err('Static : parametre Var refuse');
+  For I := 0 To M6Prc^[P].NPar - 1 Do
+  Begin
+    S := M6AddSym(M6Prc^[P].ParNam[I], M6S_VAR);
+    M6Sym^[S].Typ := M6Prc^[P].ParTyp[I];
+    M6Sym^[S].Lbl := M6Prc^[P].ParLbl[I];
+    M6Sym^[S].IsVarP := M6Prc^[P].ParVar[I];
+  End;
+  M6ParseDecls(True);
+  If M6Prc^[P].Seg <> M6CurSeg Then
+    M6Err('Forward : declarer ' + Nm + ' dans le segment de son corps');
+  M6Prc^[P].Seg := M6CurSeg;
+  If M6Prc^[P].HasOrg Then M6BeginBlock(Nm, M6Prc^[P].Org) Else M6BeginBlock(Nm, -1);
+  M6Prc^[P].Blk := M6BlkCnt - 1;
+  M6Label(M6Prc^[P].Entry);
+  M6ExitLbl := M6NewCodeLbl;
+  If M6Prc^[P].IsAsm Then
+  Begin
+    M6Expect('ASM');
+    M6AsmBlock;
+    { RTS automatique si la derniere instruction n'est ni un saut, ni un retour, ni une donnee }
+    Last := M6LastReal;
+    If (M6LastKind = 1) Or ((M6LastKind = 0) And (Last >= 0) And
+        Not (M6Ins^[Last].Op In [I6_JMP, I6_RTS, I6_RTI])) Then
+      M6E0(I6_RTS);
+  End
+  Else
+  Begin
+    If M6Prc^[P].NPar > 0 Then
+    Begin
+      M6E(I6_STA, M6M_ABS, M6Prc^[P].ParLbl[0], 0, 0);
+      If M6ParW(P, 0) = 2 Then M6E(I6_STX, M6M_ABS, M6Prc^[P].ParLbl[0], 1, 0);
+    End;
+    M6Expect('BEGIN');
+    M6StmtList('END');
+    Inc(EP);
+    M6Epilogue(P);
+  End;
+  M6FlushStrings;
+  M6EndBlock;
+  M6Prc^[P].FrameSz := M6FrOfs;
+  M6Prc^[P].Defined := True;
+  M6DropLocals;
+  M6CurPrc := -1;
+  M6LocBase := 0;
+End;
+
+Procedure M6ParseProc;
+Var
+  IsFunc, IsVar : Boolean;
+  Nm : TString;
+  S, P, I, T, NC, K : LongInt;
+  Names : Array[0..M6_MAXPAR - 1] Of String[32];
+  Existing : Boolean;
+Begin
+  IsFunc := M6IsTok('FUNCTION');
+  Inc(EP);
+  Nm := M6Ident;
+  S := M6Find(Nm);
+  Existing := (S >= 0) And (M6Sym^[S].Kind = M6S_PROC) And M6Prc^[M6Sym^[S].Prc].IsFwd And
+              Not M6Prc^[M6Sym^[S].Prc].Defined;
+  If Existing Then
+  Begin
+    P := M6Sym^[S].Prc;
+    { sauter la liste des parametres repetee }
+    If M6IsTok('(') Then
+      While Not M6Accept(')') Do Inc(EP);
+    If M6Accept(':') Then M6ParseType;
+  End
+  Else
+  Begin
+    If M6PrcCnt >= M6_MAXPRC Then M6Err('trop de sous-programmes');
+    S := M6AddSym(Nm, M6S_PROC);
+    P := M6PrcCnt; Inc(M6PrcCnt);
+    FillChar(M6Prc^[P], SizeOf(TM6Prc), 0);
+    M6Prc^[P].Sym := S;
+    M6Prc^[P].Entry := M6NewCodeLbl;
+    M6Prc^[P].Seg := M6CurSeg;
+    M6Prc^[P].RetLbl := -1;
+    M6Prc^[P].Blk := -1;
+    M6Sym^[S].Prc := P;
+    M6CurPrc := P;
+    M6FrOfs := 0;
+    If M6Accept('(') Then
+    Begin
+      While Not M6Accept(')') Do
+      Begin
+        IsVar := False;
+        If M6Accept('VAR') Then IsVar := True
+        Else If M6Accept('CONST') Then IsVar := False;
+        NC := 0;
+        Repeat
+          If NC >= M6_MAXPAR Then M6Err('trop de parametres');
+          Names[NC] := M6Ident;
+          Inc(NC);
+        Until Not M6Accept(',');
+        M6Expect(':');
+        T := M6ParseType;
+        For K := 0 To NC - 1 Do
+        Begin
+          I := M6Prc^[P].NPar;
+          If I >= M6_MAXPAR Then M6Err('trop de parametres');
+          M6Prc^[P].ParNam[I] := Names[K];
+          M6Prc^[P].ParTyp[I] := T;
+          M6Prc^[P].ParVar[I] := IsVar;
+          If (Not IsVar) And Not M6IsScalar(T) Then M6Err('parametre : type scalaire attendu (ou Var)');
+          If IsVar Then M6Prc^[P].ParLbl[I] := M6FrameLbl(2)
+          Else M6Prc^[P].ParLbl[I] := M6FrameLbl(M6TypSize(T));
+          Inc(M6Prc^[P].NPar);
+        End;
+        M6Accept(';');
+      End;
+    End;
+    If IsFunc Then
+    Begin
+      M6Expect(':');
+      M6Prc^[P].Ret := M6ParseType;
+      If Not M6IsScalar(M6Prc^[P].Ret) Then M6Err('fonction : resultat scalaire attendu');
+      M6Prc^[P].RetLbl := M6FrameLbl(M6TypSize(M6Prc^[P].Ret));
+    End;
+    M6Prc^[P].FrameSz := M6FrOfs;
+    M6CurPrc := -1;
+  End;
+  M6Expect(';');
+  { directives }
+  While True Do
+  Begin
+    If M6IsTok('FORWARD') Then Begin Inc(EP); M6Prc^[P].IsFwd := True; End
+    Else If M6IsTok('ASSEMBLER') Then Begin Inc(EP); M6Prc^[P].IsAsm := True; End
+    Else If M6IsTok('INTERRUPT') Then Begin Inc(EP); M6Prc^[P].IsIrq := True; End
+    Else If M6IsTok('NORETURN') Then Begin Inc(EP); M6Prc^[P].IsNoRet := True; End
+    Else If M6IsTok('STATIC') Then Begin Inc(EP); M6Prc^[P].IsStatic := True; End
+    Else If M6IsTok('ORG') Then
+    Begin
+      Inc(EP);
+      M6Prc^[P].HasOrg := True;
+      M6Prc^[P].Org := M6ConstExpr;
+      M6NodCnt := 0;
+    End
+    Else If M6IsTok('NEAR') Or M6IsTok('FAR') Then Inc(EP)
+    Else Break;
+    M6Expect(';');
+  End;
+  If M6Prc^[P].IsFwd And Not Existing Then Exit;
+  M6CompileBody(P, Nm);
+  M6Expect(';');
+End;
+
+Procedure M6ParseDecls(Local : Boolean);
+Var Up : TString;
+Begin
+  While EP < TokenCount Do
+  Begin
+    Up := M6Up;
+    If Up = 'CONST' Then M6ParseConst
+    Else If Up = 'TYPE' Then M6ParseTypeDecl
+    Else If Up = 'VAR' Then M6ParseVar(Local)
+    Else If (Not Local) And ((Up = 'PROCEDURE') Or (Up = 'FUNCTION')) Then M6ParseProc
+    Else If (Not Local) And (Up = 'SEGMENT') Then M6ParseSegment
+    Else If (Not Local) And (Up = 'POOL') Then M6ParsePool
+    Else If (Up = 'LABEL') Or (Up = 'USES') Then
+    Begin
+      While Not M6Accept(';') Do Inc(EP);
+    End
+    Else Break;
+  End;
+End;
+
+{ ------------------------------------------------------------ }
+{ Runtime (multiplication, division)                           }
+{ ------------------------------------------------------------ }
+
+Procedure M6RZ(Op, K : LongInt);
+Begin
+  M6E(Op, M6M_ABS, M6RtZp, K, 0);
+End;
+
+Procedure M6Neg16(K : LongInt);
+Begin
+  M6E0(I6_SEC);
+  M6EImm(I6_LDA, 0); M6RZ(I6_SBC, K); M6RZ(I6_STA, K);
+  M6EImm(I6_LDA, 0); M6RZ(I6_SBC, K + 1); M6RZ(I6_STA, K + 1);
+End;
+
+Procedure M6EmitRuntime(Sg : LongInt);
+Var K, L1, L2, L3 : LongInt;
+Begin
+  M6CurSeg := Sg;
+  For K := 0 To 2 Do
+  Begin
+    If M6RtLbl[Sg, K] < 0 Then Continue;
+    Case K Of
+      0 : M6BeginBlock('_MUL16', -1);
+      1 : M6BeginBlock('_DIV16', -1);
+      2 : M6BeginBlock('_DIVS16', -1);
+    End;
+    M6Label(M6RtLbl[Sg, K]);
+    L1 := M6NewCodeLbl; L2 := M6NewCodeLbl; L3 := M6NewCodeLbl;
+    Case K Of
+      0 :
+      Begin
+        { (R0,R1) * (R2,R3) -> (R4,R5) }
+        M6EImm(I6_LDA, 0); M6RZ(I6_STA, 4); M6RZ(I6_STA, 5);
+        M6EImm(I6_LDX, 16);
+        M6Label(L1);
+        M6RZ(I6_LSR, 3); M6RZ(I6_ROR, 2);
+        M6Br(I6_BCC, L2);
+        M6E0(I6_CLC);
+        M6RZ(I6_LDA, 4); M6RZ(I6_ADC, 0); M6RZ(I6_STA, 4);
+        M6RZ(I6_LDA, 5); M6RZ(I6_ADC, 1); M6RZ(I6_STA, 5);
+        M6Label(L2);
+        M6RZ(I6_ASL, 0); M6RZ(I6_ROL, 1);
+        M6E0(I6_DEX);
+        M6Br(I6_BNE, L1);
+        M6E0(I6_RTS);
+      End;
+      1 :
+      Begin
+        { (R0,R1) / (R2,R3) -> quotient (R0,R1), reste (R4,R5) }
+        M6EImm(I6_LDA, 0); M6RZ(I6_STA, 4); M6RZ(I6_STA, 5);
+        M6EImm(I6_LDX, 16);
+        M6Label(L1);
+        M6RZ(I6_ASL, 0); M6RZ(I6_ROL, 1); M6RZ(I6_ROL, 4); M6RZ(I6_ROL, 5);
+        M6RZ(I6_LDA, 4); M6E0(I6_SEC); M6RZ(I6_SBC, 2); M6E0(I6_TAY);
+        M6RZ(I6_LDA, 5); M6RZ(I6_SBC, 3);
+        M6Br(I6_BCC, L2);
+        M6RZ(I6_STA, 5); M6E(I6_STY, M6M_ABS, M6RtZp, 4, 0); M6RZ(I6_INC, 0);
+        M6Label(L2);
+        M6E0(I6_DEX);
+        M6Br(I6_BNE, L1);
+        M6E0(I6_RTS);
+      End;
+      2 :
+      Begin
+        M6RZ(I6_LDA, 1); M6RZ(I6_EOR, 3); M6RZ(I6_STA, 6);
+        M6RZ(I6_LDA, 1); M6RZ(I6_STA, 7);
+        M6RZ(I6_BIT, 1); M6Br(I6_BPL, L1); M6Neg16(0); M6Label(L1);
+        M6RZ(I6_BIT, 3); M6Br(I6_BPL, L2); M6Neg16(2); M6Label(L2);
+        M6E(I6_JSR, M6M_ABS, M6RtLbl[Sg, 1], 0, 0);
+        L1 := M6NewCodeLbl;
+        M6RZ(I6_BIT, 6); M6Br(I6_BPL, L1); M6Neg16(0); M6Label(L1);
+        M6RZ(I6_BIT, 7); M6Br(I6_BPL, L3); M6Neg16(4); M6Label(L3);
+        M6E0(I6_RTS);
+      End;
+    End;
+    M6EndBlock;
+  End;
+End;
+
+{ ------------------------------------------------------------ }
+{ Cadres : recouvrement selon le graphe d'appel                }
+{ ------------------------------------------------------------ }
+
+{ Les cadres : un seul groupe pour tout le programme (plus long chemin
+  du graphe d'appel, toutes banques confondues) et un groupe pour les
+  sous-programmes appeles sous interruption, place apres. Les pools de
+  page zero sont mis bout a bout dans un espace virtuel ; un cadre ne
+  chevauche jamais deux pools (il passe alors au debut du suivant). }
+Var
+  M6VpCnt : LongInt;
+  M6VpStart, M6VpLen, M6VpPhys : Array[0..M6_MAXPOOL - 1] Of LongInt;
+
+Function M6Fit(X, Sz : LongInt) : LongInt;
+Var K : LongInt;
+Begin
+  M6Fit := X;
+  If Sz <= 0 Then Exit;
+  For K := 0 To M6VpCnt - 1 Do
+  Begin
+    If X < M6VpStart[K] Then X := M6VpStart[K];
+    If X + Sz <= M6VpStart[K] + M6VpLen[K] Then
+    Begin
+      M6Fit := X;
+      Exit;
+    End;
+  End;
+  { plus de place : au-dela de la fin (erreur signalee ensuite) }
+  If M6VpCnt > 0 Then
+    If X < M6VpStart[M6VpCnt - 1] + M6VpLen[M6VpCnt - 1] Then
+      X := M6VpStart[M6VpCnt - 1] + M6VpLen[M6VpCnt - 1];
+  M6Fit := X;
+End;
+
+Function M6VPhys(V : LongInt) : LongInt;
+Var K : LongInt;
+Begin
+  M6VPhys := 0;
+  For K := 0 To M6VpCnt - 1 Do
+    If (V >= M6VpStart[K]) And (V < M6VpStart[K] + M6VpLen[K]) Then
+    Begin
+      M6VPhys := M6VpPhys[K] + V - M6VpStart[K];
+      Exit;
+    End;
+End;
+
+{ taille du cadre en page zero (les variables d'un sous-programme Static
+  sont ailleurs : seuls ses temporaires restent en page zero) }
+Function M6ZSz(I : LongInt) : LongInt;
+Begin
+  If M6Prc^[I].IsStatic Then M6ZSz := M6Prc^[I].TempMax
+  Else M6ZSz := M6Prc^[I].FrameSz + M6Prc^[I].TempMax;
+End;
+
+Function M6SSz(I : LongInt) : LongInt;
+Begin
+  If M6Prc^[I].IsStatic Then M6SSz := M6Prc^[I].FrameSz Else M6SSz := 0;
+End;
+
+Procedure M6AllocFrames;
+Var
+  I, J, A, B, Iter, Sz, PI, Total, MainEnd, IrqEnd, Cand, Ph, SEnd, SIrq, SBlk : LongInt;
+  Changed, Found, Irq : Boolean;
+  Q : Array[0..M6_MAXPRC - 1] Of Boolean;
+Begin
+  { registres du runtime }
+  M6Lbl^[M6RtZp].Def := True;
+  M6Lbl^[M6RtZp].Val := 0;
+  Found := False;
+  For I := 0 To 7 Do If M6RtUsed[I] Then Found := True;
+  If Found Then
+  Begin
+    For PI := 0 To M6PoolCnt - 1 Do
+      If (M6Pool[PI].Hi <= $FF) And (M6Pool[PI].Cur + 8 - 1 <= M6Pool[PI].Hi) Then
+      Begin
+        M6Lbl^[M6RtZp].Val := M6Pool[PI].Cur;
+        Inc(M6Pool[PI].Cur, 8);
+        Found := False;
+        Break;
+      End;
+    If Found Then M6Err('page zero pleine (registres du runtime)');
+  End;
+  { espace virtuel des pools de page zero }
+  M6VpCnt := 0;
+  Total := 0;
+  For PI := 0 To M6PoolCnt - 1 Do
+    If (M6Pool[PI].Hi <= $FF) And (M6Pool[PI].Cur <= M6Pool[PI].Hi) Then
+    Begin
+      M6VpStart[M6VpCnt] := Total;
+      M6VpLen[M6VpCnt] := M6Pool[PI].Hi - M6Pool[PI].Cur + 1;
+      M6VpPhys[M6VpCnt] := M6Pool[PI].Cur;
+      Inc(Total, M6VpLen[M6VpCnt]);
+      Inc(M6VpCnt);
+    End;
+  { sous-programmes appeles sous interruption }
+  For I := 0 To M6PrcCnt - 1 Do Q[I] := M6Prc^[I].IsIrq;
+  Repeat
+    Changed := False;
+    For I := 0 To M6EdgCnt - 1 Do
+      If Q[M6EdA^[I]] And Not Q[M6EdB^[I]] Then
+      Begin
+        Q[M6EdB^[I]] := True;
+        Changed := True;
+      End;
+  Until Not Changed;
+  For I := 0 To M6PrcCnt - 1 Do
+  Begin
+    M6Prc^[I].IsIrqGrp := Q[I];
+    If Q[I] Then M6Prc^[I].Grp := 1 Else M6Prc^[I].Grp := 0;
+    If M6Prc^[I].IsStatic Then M6Prc^[I].TempBase := 0
+    Else M6Prc^[I].TempBase := M6Prc^[I].FrameSz;
+  End;
+  { un appel vers une procedure NoReturn (qui ne revient jamais a son
+    appelant : reprise sur erreur) ne compte pas : ses cadres peuvent
+    recouvrir ceux de l'appelant }
+  J := 0;
+  For I := 0 To M6EdgCnt - 1 Do
+    If Not M6Prc^[M6EdB^[I]].IsNoRet Then
+    Begin
+      M6EdA^[J] := M6EdA^[I];
+      M6EdB^[J] := M6EdB^[I];
+      Inc(J);
+    End;
+  M6EdgCnt := J;
+  For I := 0 To M6EdgCnt - 1 Do
+    If M6EdA^[I] = M6EdB^[I] Then M6Err('appel recursif refuse : ' + M6Sym^[M6Prc^[M6EdA^[I]].Sym].Name);
+  { deux passes : le programme, puis l'interruption apres lui }
+  MainEnd := 0;
+  IrqEnd := 0;
+  For Irq := False To True Do
+  Begin
+    For I := 0 To M6PrcCnt - 1 Do
+      If Q[I] = Irq Then
+        M6Prc^[I].Base := M6Fit(MainEnd, M6ZSz(I));
+    Iter := 0;
+    Repeat
+      Changed := False;
+      For I := 0 To M6EdgCnt - 1 Do
+      Begin
+        A := M6EdA^[I]; B := M6EdB^[I];
+        If (Q[A] <> Irq) Or (Q[B] <> Irq) Then Continue;
+        Sz := M6ZSz(B);
+        Cand := M6Fit(M6Prc^[A].Base + M6ZSz(A), Sz);
+        If M6Prc^[B].Base < Cand Then
+        Begin
+          M6Prc^[B].Base := Cand;
+          Changed := True;
+        End;
+      End;
+      Inc(Iter);
+      If Iter > M6PrcCnt + 2 Then
+      Begin
+        For I := 0 To M6EdgCnt - 1 Do
+        Begin
+          A := M6EdA^[I]; B := M6EdB^[I];
+          If (Q[A] = Irq) And (Q[B] = Irq) And
+             (M6Prc^[B].Base < M6Prc^[A].Base + M6ZSz(A)) Then
+            M6Err('appel recursif refuse (cycle par ' + M6Sym^[M6Prc^[A].Sym].Name + ' -> ' +
+                  M6Sym^[M6Prc^[B].Sym].Name + ')');
+        End;
+        M6Err('appel recursif refuse');
+      End;
+    Until Not Changed;
+    For I := 0 To M6PrcCnt - 1 Do
+      If Q[I] = Irq Then
+      Begin
+        Sz := M6Prc^[I].Base + M6ZSz(I);
+        If Irq Then Begin If Sz > IrqEnd Then IrqEnd := Sz; End
+        Else If Sz > MainEnd Then MainEnd := Sz;
+      End;
+    If Not Irq Then IrqEnd := MainEnd;
+  End;
+  If IrqEnd > Total Then
+  Begin
+    For I := 0 To M6PrcCnt - 1 Do
+      If M6Prc^[I].Base + M6ZSz(I) + 10 > Total Then
+        WriteLn('  ', M6Sym^[M6Prc^[I].Sym].Name, ' : base ', M6Prc^[I].Base, ' + ',
+                M6Prc^[I].FrameSz, ' + ', M6Prc^[I].TempMax);
+    M6Err('page zero pleine : cadres (' + IntToStr_(IrqEnd) + ' octets pour ' + IntToStr_(Total) + ')');
+  End;
+  { variables des sous-programmes Static : meme methode, hors page zero }
+  SEnd := 0;
+  For I := 0 To M6PrcCnt - 1 Do M6Prc^[I].SBase := 0;
+  Iter := 0;
+  Repeat
+    Changed := False;
+    For I := 0 To M6EdgCnt - 1 Do
+    Begin
+      A := M6EdA^[I]; B := M6EdB^[I];
+      Cand := M6Prc^[A].SBase + M6SSz(A);
+      If M6Prc^[B].SBase < Cand Then
+      Begin
+        M6Prc^[B].SBase := Cand;
+        Changed := True;
+      End;
+    End;
+    Inc(Iter);
+    If Iter > M6PrcCnt + 2 Then M6Err('appel recursif refuse');
+  Until Not Changed;
+  For I := 0 To M6PrcCnt - 1 Do
+    If M6Prc^[I].SBase + M6SSz(I) > SEnd Then SEnd := M6Prc^[I].SBase + M6SSz(I);
+  { l'interruption apres le programme }
+  For I := 0 To M6PrcCnt - 1 Do
+    If Q[I] And M6Prc^[I].IsStatic Then Inc(M6Prc^[I].SBase, SEnd);
+  SIrq := 0;
+  For I := 0 To M6PrcCnt - 1 Do
+    If M6Prc^[I].SBase + M6SSz(I) > SIrq Then SIrq := M6Prc^[I].SBase + M6SSz(I);
+  SBlk := 0;
+  If SIrq > 0 Then SBlk := M6AllocGlobal(SIrq);
+  { valeurs des etiquettes de cadre }
+  For I := 0 To M6LblCnt - 1 Do
+  Begin
+    J := M6Lbl^[I].Owner;
+    If J < 0 Then Continue;
+    M6Lbl^[I].Def := True;
+    Ph := M6VPhys(M6Prc^[J].Base);
+    If M6Prc^[J].IsStatic And (M6Lbl^[I].FOfs >= 0) Then
+      M6Lbl^[I].Val := SBlk + M6Prc^[J].SBase + M6Lbl^[I].FOfs
+    Else If M6Lbl^[I].FOfs >= 0 Then
+      M6Lbl^[I].Val := Ph + M6Lbl^[I].FOfs
+    Else
+      M6Lbl^[I].Val := Ph + M6Prc^[J].TempBase + (-1 - M6Lbl^[I].FOfs);
+  End;
+  { la liste (-asm) montre l'adresse reelle du cadre }
+  For I := 0 To M6PrcCnt - 1 Do M6Prc^[I].Base := M6VPhys(M6Prc^[I].Base);
+  If Not Opts.Quiet Then
+    WriteLn('  Cadres : ', MainEnd, ' octets (programme), ', IrqEnd - MainEnd,
+            ' (interruption), sur ', Total, ' en page zero');
+  If (Not Opts.Quiet) And (SIrq > 0) Then
+    WriteLn('  Cadres Static : ', SIrq, ' octets a partir de ', SBlk);
+End;
+
+Function M6LblVal(L : LongInt; Var Known : Boolean) : LongInt;
+Begin
+  Known := M6Lbl^[L].Def;
+  M6LblVal := M6Lbl^[L].Val;
+End;
+
+Procedure M6ResolveModes;
+Var I, Op, Md, V : LongInt; Small, Known : Boolean;
+Begin
+  For I := 0 To M6InsCnt - 1 Do
+  Begin
+    Op := M6Ins^[I].Op;
+    If Op >= 100 Then Continue;
+    Md := M6Ins^[I].Md;
+    If Not (Md In [M6M_ABS, M6M_ABX, M6M_ABY]) Then Continue;
+    Small := False;
+    If M6Ins^[I].Lb < 0 Then Small := (M6Ins^[I].V >= 0) And (M6Ins^[I].V <= $FF)
+    Else If (Not M6Lbl^[M6Ins^[I].Lb].IsCode) Then
+    Begin
+      V := M6LblVal(M6Ins^[I].Lb, Known) + M6Ins^[I].V;
+      Small := Known And (V >= 0) And (V <= $FF);
+    End;
+    Case Md Of
+      M6M_ABS :
+        If (Small And (M6Code(Op, M6M_ZP) >= 0)) Or (M6Code(Op, M6M_ABS) < 0) Then M6Ins^[I].Md := M6M_ZP;
+      M6M_ABX :
+        If (Small And (M6Code(Op, M6M_ZPX) >= 0)) Or (M6Code(Op, M6M_ABX) < 0) Then M6Ins^[I].Md := M6M_ZPX;
+      M6M_ABY :
+        If (Small And (M6Code(Op, M6M_ZPY) >= 0)) Or (M6Code(Op, M6M_ABY) < 0) Then M6Ins^[I].Md := M6M_ZPY;
+    End;
+  End;
+End;
+
+Function M6InsSize(I : LongInt) : LongInt;
+Begin
+  Case M6Ins^[I].Op Of
+    M6P_LABEL, M6P_DEAD : M6InsSize := 0;
+    M6P_BYTES : M6InsSize := M6Ins^[I].Lb;
+    M6P_WORD : M6InsSize := 2;
+    M6P_BYTE : M6InsSize := 1;
+  Else
+    Case M6Ins^[I].Md Of
+      M6M_IMP, M6M_ACC : M6InsSize := 1;
+      M6M_IMM, M6M_ZP, M6M_ZPX, M6M_ZPY, M6M_IZX, M6M_IZY : M6InsSize := 2;
+      M6M_REL : If M6Ins^[I].Lng Then M6InsSize := 5 Else M6InsSize := 2;
+    Else
+      M6InsSize := 3;
+    End;
+  End;
+End;
+
+{ JMP vers l'etiquette qui suit immediatement : supprime }
+Procedure M6Peephole;
+Var B, I, J : LongInt; Dead : Boolean;
+Begin
+  { JMP vers l'etiquette qui suit, dans le meme bloc seulement }
+  For B := 0 To M6BlkCnt - 1 Do
+    For I := M6Blk^[B].I0 To M6Blk^[B].I1 - 1 Do
+    Begin
+      If (M6Ins^[I].Op <> I6_JMP) Or (M6Ins^[I].Md <> M6M_ABS) Or (M6Ins^[I].Lb < 0) Then Continue;
+      J := I + 1; Dead := False;
+      While (J < M6Blk^[B].I1) And (M6Ins^[J].Op = M6P_LABEL) Do
+      Begin
+        If M6Ins^[J].Lb = M6Ins^[I].Lb Then Dead := True;
+        Inc(J);
+      End;
+      If Dead Then M6Ins^[I].Op := M6P_DEAD;
+    End;
+End;
+
+Procedure M6Layout;
+Var
+  Pass, B, I, A, S, J, Cand, Target, D : LongInt;
+  Changed, Ok, Known : Boolean;
+  Placed : Array[0..M6_MAXBLK - 1] Of Boolean;
+Begin
+  Pass := 0;
+  Repeat
+    Inc(Pass);
+    { tailles }
+    For B := 0 To M6BlkCnt - 1 Do
+    Begin
+      S := 0;
+      For I := M6Blk^[B].I0 To M6Blk^[B].I1 - 1 Do Inc(S, M6InsSize(I));
+      M6Blk^[B].Size := S;
+      Placed[B] := False;
+    End;
+    { blocs a adresse fixe }
+    For B := 0 To M6BlkCnt - 1 Do
+      If M6Blk^[B].Org >= 0 Then
+      Begin
+        M6Blk^[B].Addr := M6Blk^[B].Org;
+        S := M6Blk^[B].Seg;
+        If (M6Blk^[B].Addr < M6Seg[S].Lo) Or (M6Blk^[B].Addr + M6Blk^[B].Size - 1 > M6Seg[S].Hi) Then
+          M6Err(M6Blk^[B].Name + ' : Org $' + M6Hex(M6Blk^[B].Org, 4) + ' hors du segment ' + M6Seg[S].Name);
+        For J := 0 To B - 1 Do
+          If Placed[J] And (M6Blk^[J].Seg = S) And (M6Blk^[J].Size > 0) And (M6Blk^[B].Size > 0) And
+             (M6Blk^[J].Addr < M6Blk^[B].Addr + M6Blk^[B].Size) And
+             (M6Blk^[B].Addr < M6Blk^[J].Addr + M6Blk^[J].Size) Then
+            M6Err(M6Blk^[B].Name + ' recouvre ' + M6Blk^[J].Name);
+        Placed[B] := True;
+      End;
+    { blocs flottants : premier emplacement libre }
+    For B := 0 To M6BlkCnt - 1 Do
+    Begin
+      If Placed[B] Then Continue;
+      S := M6Blk^[B].Seg;
+      Cand := M6Seg[S].Lo;
+      Repeat
+        Ok := True;
+        For J := 0 To M6BlkCnt - 1 Do
+          If Placed[J] And (M6Blk^[J].Seg = S) And (M6Blk^[J].Size > 0) And
+             (M6Blk^[J].Addr < Cand + M6Blk^[B].Size) And (Cand < M6Blk^[J].Addr + M6Blk^[J].Size) Then
+          Begin
+            Cand := M6Blk^[J].Addr + M6Blk^[J].Size;
+            Ok := False;
+          End;
+      Until Ok;
+      If Cand + M6Blk^[B].Size - 1 > M6Seg[S].Hi Then
+        M6Err('segment ' + M6Seg[S].Name + ' plein (' + M6Blk^[B].Name + ', ' +
+              IntToStr_(M6Blk^[B].Size) + ' octets)');
+      M6Blk^[B].Addr := Cand;
+      Placed[B] := True;
+    End;
+    { adresses des instructions et des etiquettes de code }
+    For B := 0 To M6BlkCnt - 1 Do
+    Begin
+      A := M6Blk^[B].Addr;
+      For I := M6Blk^[B].I0 To M6Blk^[B].I1 - 1 Do
+      Begin
+        M6Ins^[I].Ad := A;
+        If M6Ins^[I].Op = M6P_LABEL Then
+        Begin
+          M6Lbl^[M6Ins^[I].Lb].Val := A;
+          M6Lbl^[M6Ins^[I].Lb].Def := True;
+        End;
+        Inc(A, M6InsSize(I));
+      End;
+    End;
+    { branchements trop longs }
+    Changed := False;
+    For I := 0 To M6InsCnt - 1 Do
+      If (M6Ins^[I].Op < 100) And (M6Ins^[I].Md = M6M_REL) And Not M6Ins^[I].Lng Then
+      Begin
+        Target := M6LblVal(M6Ins^[I].Lb, Known) + M6Ins^[I].V;
+        D := Target - (M6Ins^[I].Ad + 2);
+        If (D < -128) Or (D > 127) Then
+        Begin
+          M6Ins^[I].Lng := True;
+          Changed := True;
+        End;
+      End;
+    If Pass > 60 Then M6Err('placement instable');
+  Until Not Changed;
+End;
+
+Function M6OpdVal(I : LongInt) : LongInt;
+Var V : LongInt; Known : Boolean;
+Begin
+  V := M6Ins^[I].V;
+  If M6Ins^[I].Lb >= 0 Then
+  Begin
+    V := V + M6LblVal(M6Ins^[I].Lb, Known);
+    If Not Known Then M6Err('etiquette non definie (ligne ' + IntToStr_(M6Ins^[I].Ln) + ')');
+  End;
+  Case M6Ins^[I].Pt Of
+    1 : V := V And $FF;
+    2 : V := (V Shr 8) And $FF;
+  End;
+  M6OpdVal := V;
+End;
+
+Procedure M6Put(A, V : LongInt);
+Begin
+  A := A And $FFFF;
+  If (A < M6Seg[M6PutSeg].Lo) Or (A > M6Seg[M6PutSeg].Hi) Then
+    M6Err('code hors du segment ' + M6Seg[M6PutSeg].Name + ' ($' + M6Hex(A, 4) + ')');
+  A := M6Seg[M6PutSeg].Off + A - M6Seg[M6PutSeg].Lo;
+  M6Img^[A] := V And $FF;
+  M6Used^[A] := 1;
+End;
+
+Procedure M6Assemble;
+Var I, A, Op, Md, C, V, D, K, N, B, LS : LongInt;
+Begin
+  { segment de chaque etiquette (pour le controle des banques) }
+  For B := 0 To M6BlkCnt - 1 Do
+    For I := M6Blk^[B].I0 To M6Blk^[B].I1 - 1 Do
+      If M6Ins^[I].Op = M6P_LABEL Then M6Lbl^[M6Ins^[I].Lb].DSeg := M6Blk^[B].Seg + 1;
+  For B := 0 To M6BlkCnt - 1 Do
+  For I := M6Blk^[B].I0 To M6Blk^[B].I1 - 1 Do
+  Begin
+    M6PutSeg := M6Blk^[B].Seg;
+    Op := M6Ins^[I].Op;
+    { une banque ne voit pas le code ni les donnees d'une autre banque }
+    If (M6Ins^[I].Lb >= 0) And (Op <> M6P_LABEL) And (M6Ins^[I].Md <> M6M_IMM) And
+       ((Op < 100) Or (Op = M6P_WORD) Or ((Op = M6P_BYTE) And (M6Ins^[I].Pt = 0))) Then
+    Begin
+      LS := M6Lbl^[M6Ins^[I].Lb].DSeg - 1;
+      If (LS >= 0) And (LS <> M6PutSeg) And (M6Seg[LS].Bank >= 0) Then
+        M6Err('code ou donnee d''une autre banque (segment ' + M6Seg[LS].Name + ', ligne ' +
+              IntToStr_(M6Ins^[I].Ln) + ')');
+    End;
+    A := M6Ins^[I].Ad;
+    Case Op Of
+      M6P_LABEL, M6P_DEAD : ;
+      M6P_BYTES :
+      Begin
+        N := M6Ins^[I].Lb;
+        For K := 0 To N - 1 Do M6Put(A + K, M6Byt^[M6Ins^[I].V + K]);
+      End;
+      M6P_WORD :
+      Begin
+        V := M6OpdVal(I);
+        M6Put(A, V); M6Put(A + 1, V Shr 8);
+      End;
+      M6P_BYTE : M6Put(A, M6OpdVal(I));
+    Else
+      Md := M6Ins^[I].Md;
+      If Md = M6M_REL Then
+      Begin
+        V := M6OpdVal(I);
+        If M6Ins^[I].Lng Then
+        Begin
+          { branchement inverse par-dessus un JMP }
+          C := M6Code(Op, M6M_REL) Xor $20;
+          M6Put(A, C); M6Put(A + 1, 3);
+          M6Put(A + 2, $4C); M6Put(A + 3, V); M6Put(A + 4, V Shr 8);
+        End
+        Else
+        Begin
+          D := V - (A + 2);
+          M6Put(A, M6Code(Op, M6M_REL)); M6Put(A + 1, D);
+        End;
+        Continue;
+      End;
+      C := M6Code(Op, Md);
+      If C < 0 Then M6Err('instruction impossible : ' + M6MNE[Op] + ' (ligne ' + IntToStr_(M6Ins^[I].Ln) + ')');
+      M6Put(A, C);
+      Case Md Of
+        M6M_IMP, M6M_ACC : ;
+        M6M_IMM, M6M_ZP, M6M_ZPX, M6M_ZPY, M6M_IZX, M6M_IZY :
+        Begin
+          V := M6OpdVal(I);
+          If (Md <> M6M_IMM) And ((V < 0) Or (V > $FF)) Then
+            M6Err('adresse de page zero attendue : ' + M6MNE[Op] + ' (ligne ' + IntToStr_(M6Ins^[I].Ln) + ')');
+          M6Put(A + 1, V);
+        End;
+      Else
+        V := M6OpdVal(I);
+        M6Put(A + 1, V); M6Put(A + 2, V Shr 8);
+      End;
+    End;
+  End;
+End;
+
+Procedure M6WriteListing(Const FN : TString);
+Var
+  F : Text; B, I, K, N, A, V : LongInt; S, Ops : TString;
+  Ord_ : Array[0..M6_MAXBLK - 1] Of LongInt;
+  T : LongInt;
+Begin
+  Assign(F, FN);
+  Rewrite(F);
+  If IOResult <> 0 Then Exit;
+  WriteLn(F, '; OS2PC -CC64ROM : liste d''assemblage de ', Opts.SrcFile);
+  For B := 0 To M6BlkCnt - 1 Do Ord_[B] := B;
+  For B := 0 To M6BlkCnt - 2 Do
+    For I := B + 1 To M6BlkCnt - 1 Do
+      If M6Blk^[Ord_[I]].Addr < M6Blk^[Ord_[B]].Addr Then
+      Begin T := Ord_[I]; Ord_[I] := Ord_[B]; Ord_[B] := T; End;
+  For K := 0 To M6BlkCnt - 1 Do
+  Begin
+    B := Ord_[K];
+    If M6Blk^[B].Size = 0 Then Continue;
+    WriteLn(F);
+    WriteLn(F, '; --- ', M6Blk^[B].Name, ' : $', M6Hex(M6Blk^[B].Addr, 4), ' (', M6Blk^[B].Size, ' octets)');
+    For I := M6Blk^[B].I0 To M6Blk^[B].I1 - 1 Do
+    Begin
+      N := M6InsSize(I);
+      If N = 0 Then Continue;
+      A := M6Ins^[I].Ad;
+      S := M6Hex(A, 4) + '  ';
+      For T := 0 To 2 Do
+        If T < N Then S := S + M6Hex(M6Img^[M6Seg[M6Blk^[B].Seg].Off + A + T - M6Seg[M6Blk^[B].Seg].Lo], 2) + ' ' Else S := S + '   ';
+      If N > 3 Then S := S + '+' Else S := S + ' ';
+      Ops := '';
+      If M6Ins^[I].Op < 100 Then
+      Begin
+        Ops := M6MNE[M6Ins^[I].Op];
+        If M6Ins^[I].Md <> M6M_IMP Then
+        Begin
+          If M6Ins^[I].Md = M6M_ACC Then Ops := Ops + ' A'
+          Else
+          Begin
+            V := M6OpdVal(I);
+            Case M6Ins^[I].Md Of
+              M6M_IMM : Ops := Ops + ' #$' + M6Hex(V, 2);
+              M6M_ZP  : Ops := Ops + ' $' + M6Hex(V, 2);
+              M6M_ZPX : Ops := Ops + ' $' + M6Hex(V, 2) + ',X';
+              M6M_ZPY : Ops := Ops + ' $' + M6Hex(V, 2) + ',Y';
+              M6M_ABS : Ops := Ops + ' $' + M6Hex(V, 4);
+              M6M_ABX : Ops := Ops + ' $' + M6Hex(V, 4) + ',X';
+              M6M_ABY : Ops := Ops + ' $' + M6Hex(V, 4) + ',Y';
+              M6M_IND : Ops := Ops + ' ($' + M6Hex(V, 4) + ')';
+              M6M_IZX : Ops := Ops + ' ($' + M6Hex(V, 2) + ',X)';
+              M6M_IZY : Ops := Ops + ' ($' + M6Hex(V, 2) + '),Y';
+              M6M_REL : Ops := Ops + ' $' + M6Hex(V, 4);
+            End;
+          End;
+        End;
+      End
+      Else If M6Ins^[I].Op = M6P_BYTES Then Ops := 'DB ' + IntToStr_(N) + ' octets'
+      Else If M6Ins^[I].Op = M6P_WORD Then Ops := 'DW $' + M6Hex(M6OpdVal(I), 4)
+      Else Ops := 'DB $' + M6Hex(M6OpdVal(I), 2);
+      WriteLn(F, S, ' ', Ops, '':(30 - Length(Ops)) * Ord(Length(Ops) < 30), ' ; ', M6Ins^[I].Ln);
+    End;
+  End;
+  WriteLn(F);
+  WriteLn(F, '; --- Sous-programmes (adresse, cadre en page zero)');
+  For I := 0 To M6PrcCnt - 1 Do
+    If M6Prc^[I].Defined Then
+      WriteLn(F, ';   ', M6Sym^[M6Prc^[I].Sym].Name, '':(32 - Length(M6Sym^[M6Prc^[I].Sym].Name)) * Ord(Length(M6Sym^[M6Prc^[I].Sym].Name) < 32),
+              ' $', M6Hex(M6Lbl^[M6Prc^[I].Entry].Val, 4),
+              '  cadre $', M6Hex(M6Prc^[I].Base, 2), '+', M6Prc^[I].FrameSz + M6Prc^[I].TempMax);
+  Close(F);
+End;
+
+Procedure M6WriteOutput;
+Var
+  F : File; S, A, N, Hi, B : LongInt; Buf : Array[0..1] Of Byte;
+  IsPrg : Boolean;
+Begin
+  IsPrg := StrUpperCase(ExtractExt(Opts.OutFile)) = '.PRG';
+  Assign(F, Opts.OutFile);
+  Rewrite(F, 1);
+  If IOResult <> 0 Then M6Err('impossible de creer ' + Opts.OutFile);
+  If IsPrg Then
+  Begin
+    Buf[0] := M6Seg[0].Lo And $FF;
+    Buf[1] := M6Seg[0].Lo Shr 8;
+    BlockWrite(F, Buf, 2);
+    Hi := 0;
+    For A := 0 To M6Seg[0].Hi - M6Seg[0].Lo Do
+      If M6Used^[A] <> 0 Then Hi := A;
+    For A := 0 To Hi Do BlockWrite(F, M6Img^[A], 1);
+  End
+  Else
+    For S := 0 To M6SegCnt - 1 Do
+      For A := M6Seg[S].Off To M6Seg[S].Off + M6Seg[S].Hi - M6Seg[S].Lo Do
+      Begin
+        If M6Used^[A] = 0 Then M6Img^[A] := $FF;
+        BlockWrite(F, M6Img^[A], 1);
+      End;
+  Close(F);
+  If Not Opts.Quiet Then
+    For S := 0 To M6SegCnt - 1 Do
+    Begin
+      N := 0;
+      For A := M6Seg[S].Off To M6Seg[S].Off + M6Seg[S].Hi - M6Seg[S].Lo Do If M6Used^[A] <> 0 Then Inc(N);
+      WriteLn('  Segment ', M6Seg[S].Name, ' : $', M6Hex(M6Seg[S].Lo, 4), '-$', M6Hex(M6Seg[S].Hi, 4),
+              ', ', N, ' octets utilises sur ', M6Seg[S].Hi - M6Seg[S].Lo + 1);
+    End;
+  B := 0;
+End;
+
+{ ------------------------------------------------------------ }
+{ Point d'entree du moteur                                     }
+{ ------------------------------------------------------------ }
+
+{ relais des appels vers une banque : dans le premier segment toujours
+  visible qui ne recouvre aucune banque ; il choisit la banque (registre
+  BANKREG et sa copie BANKSHADOW, deux constantes du programme), appelle,
+  puis remet la banque d'avant. A (et X) passent dans les deux sens. }
+{ appels d'une banque a l'autre : chaque sous-programme appele d'une
+  autre banque a un relais de 5 octets (LDY #n ; JMP _BANQUES) dans un
+  segment toujours visible ; _BANQUES lit l'entree et la banque dans
+  trois tables, change de banque (BANKREG, copie dans BANKSHADOW),
+  appelle le sous-programme par le vecteur BANKVEC (3 octets de memoire
+  vive), puis remet la banque de l'appelant. A et X passent dans les
+  deux sens ; Y est perdu. }
+Procedure M6EmitFarStubs;
+Var P, S, C, I, RegS, ShS, VecS, N, LDisp, LJmp, LTab : LongInt; Ok : Boolean;
+    Rg, Sh, Vc : LongInt;
+Begin
+  N := 0;
+  For P := 0 To M6PrcCnt - 1 Do
+    If M6Prc^[P].FarL <> 0 Then Inc(N);
+  If N = 0 Then Exit;
+  If N > 85 Then M6Err('trop de sous-programmes appeles d''une autre banque (85 au plus)');
+  C := -1;
+  For S := 0 To M6SegCnt - 1 Do
+    If (C < 0) And (M6Seg[S].Bank < 0) Then
+    Begin
+      Ok := True;
+      For I := 0 To M6SegCnt - 1 Do
+        If (M6Seg[I].Bank >= 0) And (M6Seg[I].Lo <= M6Seg[S].Hi) And (M6Seg[S].Lo <= M6Seg[I].Hi) Then
+          Ok := False;
+      If Ok Then C := S;
+    End;
+  If C < 0 Then M6Err('relais de banque : aucun segment toujours visible');
+  RegS := M6Find('BANKREG');
+  ShS := M6Find('BANKSHADOW');
+  VecS := M6Find('BANKVEC');
+  If (RegS < 0) Or (ShS < 0) Or (VecS < 0) Or (M6Sym^[RegS].Kind <> M6S_CONST) Or
+     (M6Sym^[ShS].Kind <> M6S_CONST) Or (M6Sym^[VecS].Kind <> M6S_CONST) Then
+    M6Err('banques : declarer les constantes BANKREG, BANKSHADOW et BANKVEC');
+  Rg := M6Sym^[RegS].Val; Sh := M6Sym^[ShS].Val; Vc := M6Sym^[VecS].Val;
+  M6CurSeg := C;
+  LDisp := M6NewLbl; LJmp := M6NewLbl; LTab := M6NewLbl;
+  M6BeginBlock('_BANQUES', -1);
+  M6Label(LDisp);
+  M6E0(I6_PHA);
+  M6E(I6_LDA, M6M_ABY, LTab, 0, 0);
+  M6EAbs(I6_STA, -1, Vc);
+  M6E(I6_LDA, M6M_ABY, LTab, N, 0);
+  M6EAbs(I6_STA, -1, Vc + 1);
+  M6E(I6_LDA, M6M_ABY, LTab, 2 * N, 0);
+  M6E0(I6_TAY);
+  M6E0(I6_PLA);
+  M6EAbs(I6_STA, -1, Vc + 2);
+  M6EAbs(I6_LDA, -1, Sh);
+  M6E0(I6_PHA);
+  M6EAbs(I6_STY, -1, Sh);
+  M6EAbs(I6_STY, -1, Rg);
+  M6EAbs(I6_LDA, -1, Vc + 2);
+  M6EAbs(I6_JSR, LJmp, 0);
+  M6E0(I6_TAY);
+  M6E0(I6_PLA);
+  M6EAbs(I6_STA, -1, Sh);
+  M6EAbs(I6_STA, -1, Rg);
+  M6E0(I6_TYA);
+  M6E0(I6_RTS);
+  M6Label(LJmp);
+  M6E(I6_JMP, M6M_IND, -1, Vc, 0);
+  M6Label(LTab);
+  For P := 0 To M6PrcCnt - 1 Do
+    If M6Prc^[P].FarL <> 0 Then M6E(M6P_BYTE, M6M_IMP, M6Prc^[P].Entry, 0, 1);
+  For P := 0 To M6PrcCnt - 1 Do
+    If M6Prc^[P].FarL <> 0 Then M6E(M6P_BYTE, M6M_IMP, M6Prc^[P].Entry, 0, 2);
+  For P := 0 To M6PrcCnt - 1 Do
+    If M6Prc^[P].FarL <> 0 Then M6E(M6P_BYTE, M6M_IMP, -1, M6Seg[M6Prc^[P].Seg].Bank, 0);
+  M6EndBlock;
+  I := 0;
+  For P := 0 To M6PrcCnt - 1 Do
+    If M6Prc^[P].FarL <> 0 Then
+    Begin
+      M6BeginBlock('_RELAIS_' + M6Sym^[M6Prc^[P].Sym].Name, -1);
+      M6Label(M6Prc^[P].FarL - 1);
+      M6EImm(I6_LDY, I);
+      M6EAbs(I6_JMP, LDisp, 0);
+      M6EndBlock;
+      Inc(I);
+    End;
+End;
+
+Procedure M6Run;
+Var I, K, P, L : LongInt; Stub : Array[0..14] Of Byte; Nm : TString;
+Begin
+  New(M6Sym); New(M6Typ); New(M6Prc); New(M6Lbl); New(M6Ins); New(M6Byt);
+  New(M6Nod); New(M6StrO); New(M6StrL); New(M6Stb); New(M6EdA); New(M6EdB);
+  New(M6Blk); New(M6Hsh); New(M6Img); New(M6Used); New(M6ArgN); New(M6SetL);
+  If (M6Sym = Nil) Or (M6Ins = Nil) Or (M6Img = Nil) Then FatalError('memoire insuffisante');
+  M6SymCnt := 0; M6PrcCnt := 0; M6LblCnt := 0; M6InsCnt := 0; M6BytCnt := 0;
+  M6NodCnt := 0; M6StrCnt := 0; M6StbCnt := 0; M6EdgCnt := 0; M6BlkCnt := 0;
+  M6ArgCnt := 0; M6SetCnt := 0; M6SegCnt := 0; M6PoolCnt := 0;
+  M6CurSeg := 0; M6CurPrc := -1; M6LocBase := 0; M6LastIns := -1; M6PendCnt := 0;
+  M6LoopDep := 0; M6AsmCnt := 0; M6TmpTop := 0;
+  For I := 0 To M6_HASH - 1 Do M6Hsh^[I] := -1;
+  For I := 0 To 65535 Do Begin M6Img^[I] := $FF; M6Used^[I] := 0; End;
+  For I := 0 To M6_MAXSEG - 1 Do For K := 0 To 7 Do M6RtLbl[I, K] := -1;
+  For K := 0 To 7 Do M6RtUsed[K] := False;
+  { types predefinis }
+  M6TypCnt := 0;
+  M6AddType(M6K_SCALAR, 0, 0, 0, 0, 0);
+  M6AddType(M6K_SCALAR, 1, 0, 0, 255, M6T_BYTE);
+  M6AddType(M6K_SCALAR, 1, 0, 0, 255, M6T_CHAR);
+  M6AddType(M6K_SCALAR, 1, 0, 0, 1, M6T_BOOL);
+  M6AddType(M6K_SCALAR, 2, 0, 0, 65535, M6T_WORD);
+  M6AddType(M6K_SCALAR, 2, 0, -32768, 32767, M6T_INT);
+  M6AddType(M6K_SCALAR, 2, 0, 0, 0, M6T_STR);
+  M6AddType(M6K_SCALAR, 0, 0, 0, 0, 0);
+  M6RtZp := M6NewLbl;
+  EP := 0;
+  If M6IsTok('PROGRAM') Then
+  Begin
+    Inc(EP);
+    M6Ident;
+    If M6Accept('(') Then While Not M6Accept(')') Do Inc(EP);
+    M6Expect(';');
+  End;
+  M6ParseDecls(False);
+  { bloc principal }
+  M6MainPrc := -1;
+  If M6IsTok('BEGIN') Then
+  Begin
+    If Not (M6IsTokAt(EP + 1, 'END') And (M6SegCnt > 0) And (M6Seg[0].Lo <> $0801)) Then
+    Begin
+      P := M6PrcCnt; Inc(M6PrcCnt);
+      FillChar(M6Prc^[P], SizeOf(TM6Prc), 0);
+      M6Prc^[P].Sym := M6AddSym('_PRINCIPAL', M6S_PROC);
+      M6Sym^[M6Prc^[P].Sym].Prc := P;
+      M6Prc^[P].Entry := M6NewCodeLbl;
+      M6Prc^[P].RetLbl := -1;
+      M6MainPrc := P;
+      If (M6SegCnt > 0) And (M6Seg[0].Lo = $0801) Then
+      Begin
+        { programme : ligne BASIC 10 SYS 2061 puis JMP au bloc principal }
+        K := M6CurSeg;
+        M6CurSeg := 0;
+        M6BeginBlock('_SYS2061', $0801);
+        Stub[0] := $0B; Stub[1] := $08; Stub[2] := 10; Stub[3] := 0; Stub[4] := $9E;
+        Stub[5] := Ord('2'); Stub[6] := Ord('0'); Stub[7] := Ord('6'); Stub[8] := Ord('1');
+        Stub[9] := 0; Stub[10] := 0; Stub[11] := 0;
+        M6Bytes(Stub, 12);
+        M6E(I6_JMP, M6M_ABS, M6Prc^[P].Entry, 0, 0);
+        M6EndBlock;
+        M6CurSeg := K;
+      End;
+      M6CompileBody(P, '_PRINCIPAL');
+    End
+    Else
+    Begin
+      Inc(EP); Inc(EP);
+    End;
+  End;
+  If Not M6IsTok('.') Then M6Err('''.'' attendu a la fin du programme');
+  For I := 0 To M6PrcCnt - 1 Do
+    If Not M6Prc^[I].Defined Then
+      M6Err('sous-programme declare Forward mais jamais defini : ' + M6Sym^[M6Prc^[I].Sym].Name);
+  M6EmitFarStubs;
+  { runtime dans chaque segment qui l'utilise }
+  For I := 0 To M6SegCnt - 1 Do
+  Begin
+    If M6RtLbl[I, 2] >= 0 Then
+    Begin
+      If M6RtLbl[I, 1] < 0 Then M6RtLbl[I, 1] := M6NewCodeLbl;
+    End;
+    M6EmitRuntime(I);
+  End;
+  M6Peephole;
+  M6AllocFrames;
+  M6ResolveModes;
+  M6Layout;
+  M6Assemble;
+  M6WriteOutput;
+  If Opts.AsmOutput Then M6WriteListing(ReplaceExt(Opts.OutFile, '.lst'));
+  L := 0;
+  Nm := '';
+End;
+{ <<< MOTEUR M6 <<< }
+
 { La cible DOS 16 bits native est-elle selectionnee ? }
 Function D16Selected : Boolean;
 Begin
@@ -73452,6 +78156,14 @@ Begin
        (TokenPool^[TokenCount - 2]^.Kind = TK_KEYWORD) And
        (StrUpperCase(TokenPool^[TokenCount - 2]^.Val) = 'END') Then Break;
   Until CurToken.Kind = TK_EOF;
+
+  { -CC64ROM : moteur 6502 natif autonome (M6), sans le reste du compilateur }
+  If M6Native Then
+  Begin
+    M6Run;
+    LexClose;
+    Exit;
+  End;
 
   { Cible DOS 16 bits native (-CD) : moteur 8086 autonome (TODO 30) }
   If D16Selected Then

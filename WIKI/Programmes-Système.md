@@ -1,5 +1,7 @@
 Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Architecture, Outil de migration, Virtualisation, Émulateur PC, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement des disques, Grep pour OS2Zero, Éditeur Hex, Archive compressé, Cléorium, Émulateur NES, Émulateur PS1, Bash, WIN-OS/2, Zero PowerSheller, Atari ST, Amiga, OS-9 Level I et OS-9 Level II (plein écran et en fenêtre), Informations système et UPS ; son dossier Configuration du système contient aussi Température et voltage. Bash est décrit avec les [Commandes](Commandes), Virtualisation et l'Émulateur PC dans [Compatibilité et virtualisation](Compatibilité-et-virtualisation) et Architecture dans [Architecture](Architecture).
 
+Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Architecture, Outil de migration, Virtualisation, Émulateur PC, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement des disques, Grep pour OS2Zero, Éditeur Hex, Archive compressé, Cléorium, Émulateur NES, Émulateur PS1, Bash, WIN-OS/2, Zero PowerSheller, Atari ST, Amiga, Émulateur C64, OS-9 Level I et OS-9 Level II (plein écran et en fenêtre), Informations système et UPS. Bash est décrit avec les [Commandes](Commandes), Virtualisation et l'Émulateur PC dans [Compatibilité et virtualisation](Compatibilité-et-virtualisation) et Architecture dans [Architecture](Architecture).
+
 **Sur cette page :**
 
 - [Système OS2-Zero : ScanDisk (SCANDISK.PAS)](#système-os2-zero--scandisk-scandiskpas)
@@ -21,6 +23,7 @@ Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Arc
 - [Zero PowerSheller (ZPSHELL.PAS)](#zero-powersheller-zpshellpas)
 - [Atari ST (APPS/ATARIST.PAS)](#atari-st-appsataristpas)
 - [Amiga (APPS/AMIGA.PAS)](#amiga-appsamigapas)
+- [Émulateur C64 (APPS/C64.PAS)](#émulateur-c64-appsc64pas)
 - [OS-9 Level I (APPS/OS9.PAS)](#os-9-level-i-appsos9pas)
 - [OS-9 Level II et Multi-Vue (APPS/OS9.PAS /L2)](#os-9-level-ii-et-multi-vue-appsos9pas-l2)
 - [Informations système (SYSINFO.PAS)](#informations-système-sysinfopas)
@@ -1069,6 +1072,67 @@ Mesuré dans OS2-Zero (QEMU en mode déterministe <code>-icount shift=1</code>, 
 <code>AMIGA /TEST</code> affiche maintenant la durée sur COM1 (<code>AMIGA /TEST : 500 trames en N ms (X trames/s)</code>, et pour une commande lancée par <code>/TEST</code>, le nombre de trames et les millisecondes qu'elle a prises). La Fenêtre Amiga, réglée à la vitesse Maximale (Machine → Vitesse), affiche environ 250 images par seconde au Workbench :
 
 <img width="640" height="480" alt="Fenêtre Amiga à la vitesse Maximale : 256 images par seconde au Workbench avec l'émulateur optimisé" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_RAPIDE.png" />
+
+## Émulateur C64 (APPS/C64.PAS)
+
+<img width="640" height="480" alt="OS2-Zero : Fenêtre C64, DEMO.PRG (compilé par OS2PC -CC64ROM) : bandes de couleur dans la bordure et une balle en sprite" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/C64_FENETRE.png" />
+
+**C64.EXE** (source [`APPS/C64.PAS`](https://github.com/gladir/OS2-0/blob/main/APPS/C64.PAS), un seul fichier) émule le C64, l'ordinateur 8 bits de 1982. Il ne démarre pas sur la ROM d'origine, mais sur une **ROM maison écrite en Pascal** : [`APPS/C64ROM.PAS`](https://github.com/gladir/OS2-0/blob/main/APPS/C64ROM.PAS), compilée en code 6502 natif par la nouvelle option <code>-CC64ROM</code> d'OS2PC (voir [Construction](Construction#os2pc--cible-6502-native--cc64rom-et-rom-maison-du-c64-nouveau)) en <code>C:\C64ROM.BIN</code>. Au démarrage :
+
+<pre>
+    **** OS2-ZERO 64 BASIC V2 ****
+
+ 64K RAM  38911 OCTETS BASIC LIBRES
+
+READY.
+</pre>
+
+Deux objets du dossier Système OS2-Zero :
+
+<ul>
+<li><b>Fenêtre C64</b> : une fenêtre de Presentation Manager (image en mémoire recopiée par <code>GpiDrawBits</code>, en 16 couleurs tramées sur un bureau VGA), avec une ligne d'état (marche ou pause, programme, son, lecteur 8) et les menus <b>Fichier</b> (Ouvrir un programme... Ctrl+O, Éjecter la disquette .D64, Taper le texte du presse-papiers Maj+Inser, Charger une autre ROM..., ROM maison d'OS2-Zero, Réinitialiser, Quitter), <b>Machine</b> (Pause, Réinitialisation, Mise sous tension, Touche RESTORE, Vitesse : Normale, Double, Maximale ; Vidéo : PAL ou NTSC ; Plein écran Alt+Entrée), <b>Options</b> (Clavier positionnel ou symbolique ; Manette : aucune, pavé numérique sur le port 2 ou sur le port 1 ; Son ; Taille de l'image) et <b>Aide</b> (Utilisation, Touches, À propos).</li>
+<li><b>C64 plein écran</b> (<code>C64 /FS</code>) : sa propre session, en VESA 640 × 480 en 256 couleurs (sinon VGA 320 × 200, la partie utile de l'écran). <b>F12</b> la termine ; Ctrl+Échap revient au bureau.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : objets Fenêtre C64 et C64 plein écran du dossier Système OS2-Zero" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/C64_DOSSIER.png" />
+<img width="640" height="480" alt="OS2-Zero : menu Machine de la Fenêtre C64" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/C64_MENU.png" />
+
+**La machine émulée.** Le processeur **6510** (les 151 instructions officielles, les instructions non documentées LAX, SAX, DCP, ISC, SLO, RLA, SRE, RRA, ANC, ALR, ARR, SBX, LAS, SHA, SHX, SHY, TAS..., le mode décimal, le nombre de cycles de chaque instruction, IRQ et NMI) et son port <code>$00</code>/<code>$01</code> qui choisit la mémoire vue (BASIC, KERNAL, caractères, entrées-sorties ou toute la RAM) ; le **VIC-II**, ligne par ligne (PAL : 312 lignes de 63 cycles, NTSC : 263 lignes de 65 cycles), avec le texte, le texte multicolore, la couleur de fond étendue, l'image haute résolution et multicolore, la bordure (24 ou 25 lignes, 38 ou 40 colonnes), le défilement fin, les banques du VIC, les lignes chargées (cycles volés au processeur), les huit sprites (agrandis, multicolores, priorité, collisions) et les interruptions de ligne et de collisions ; les deux **CIA** (clavier en matrice 8 × 8, manettes, minuteries A et B, horloge TOD, IRQ et NMI) ; le **SID** (trois voix, triangle, dent de scie, impulsion et bruit, synchronisation, modulation en anneau, enveloppes ADSR, volume, oscillateur 3 lisible), dont le son sort par MDM.DLL comme celui de l'émulateur NES. Le filtre du SID n'est pas imité.
+
+**La ROM maison.** Le KERNAL garde la table de sauts officielle (<code>$FF81</code>-<code>$FFF3</code> : CHROUT, CHRIN, GETIN, OPEN, LOAD, SAVE, PLOT...), les vecteurs et les variables aux adresses du C64 : les programmes qui l'appellent ou qui lisent <code>$C5</code>, <code>$D3</code>, <code>$0277</code>... fonctionnent. L'éditeur d'écran est plein écran (lignes logiques de 80 caractères, mode guillemets, insertion, couleurs, vidéo inverse, majuscules et minuscules). Le BASIC est compatible avec le BASIC V2 : programme rangé à <code>$0801</code> au format du C64 (un programme BASIC du C64 s'y charge, s'y liste et s'y lance), END, FOR/NEXT/STEP, DATA, INPUT, INPUT#, DIM, READ, LET, GOTO, RUN, IF/THEN, RESTORE, GOSUB/RETURN, REM, STOP, ON, WAIT, LOAD, SAVE, VERIFY, DEF FN, POKE, PRINT, PRINT#, CONT, LIST, CLR, CMD, SYS, OPEN, CLOSE, GET, GET#, NEW ; variables réelles, entières (<code>%</code>) et chaînes (<code>$</code>), tableaux à plusieurs dimensions, TI, TI$, ST ; fonctions SGN, INT, ABS, USR, FRE, POS, SQR, RND, LOG, EXP, COS, SIN, TAN, ATN, PEEK, LEN, STR$, VAL, ASC, CHR$, LEFT$, RIGHT$, MID$, TAB(, SPC( ; messages d'erreur du BASIC V2 (<code>?SYNTAX  ERROR</code>, <code>?DIVISION BY ZERO  ERROR</code>...), BREAK IN, ramasse-miettes des chaînes.
+
+<img width="640" height="480" alt="OS2-Zero : PREMIERS.BAS (nombres premiers) ouvert par Fichier -> Ouvrir et exécuté par la ROM maison" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/C64_BASIC.png" />
+
+**Programmes et disquettes.** Fichier → Ouvrir un programme (Ctrl+O), la ligne de commande (<code>C64 fichier</code>), un double clic sur un fichier <b>.D64</b> ou <b>.T64</b> (bureau, [Explorateur](Applications-principales#explorateur-os2-zero-explorerpas), North Commander) ou un fichier déposé sur l'objet Fenêtre C64 (ou C64 plein écran) :
+
+<ul>
+<li><b>.PRG</b> : chargé à son adresse, puis RUN (programme BASIC) ou SYS (langage machine) ;</li>
+<li><b>.D64</b> : image de disquette placée dans le lecteur 8, puis <code>LOAD"*",8,1</code> et <code>RUN</code> ; Fichier → Éjecter la disquette rend le lecteur au répertoire (la ligne d'état affiche alors <code>8 : C:\C64</code> au lieu du nom de l'image) ;</li>
+<li><b>.T64</b> : le premier programme de la bande ;</li>
+<li><b>.BAS</b> : listing BASIC en texte, tapé au clavier (NEW, les lignes, RUN).</li>
+</ul>
+
+Les <b>.PRG</b> restent associés à l'Atari ST (même extension) : on les ouvre par le menu Fichier ou par un dépôt sur l'objet. Le **lecteur 8** (et 9 à 11) est le répertoire <code>C:\C64</code> : <code>LOAD"$",8</code> en donne le catalogue (avec les jokers <code>*</code> et <code>?</code>), <code>LOAD"NOM",8</code> lit <code>NOM.PRG</code> (ou <code>NOM.SEQ</code>), <code>SAVE"NOM",8</code> l'écrit, <code>OPEN 1,8,2,"NOM,S,W"</code> ouvre un fichier séquentiel, le canal 15 accepte <code>S:NOM</code> (effacer). L'imprimante (4) écrit <code>C:\C64\IMPRIM.TXT</code>.
+
+<img width="640" height="480" alt="OS2-Zero : boîte Ouvrir un programme de l'émulateur C64 (.PRG, .D64, .T64, .BAS)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/C64_OUVRIR.png" />
+<img width="640" height="480" alt="OS2-Zero : JEUX.D64 ouvert par un double clic dans le dossier du lecteur A: ; LOAD"$",8 et LIST donnent le catalogue de la disquette" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/C64_D64.png" />
+<img width="640" height="480" alt="OS2-Zero : C64 plein écran : LOAD"$",8 puis LIST donne le catalogue du lecteur 8 (C:\C64)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/C64_PLEIN.png" />
+
+**Clavier.** <b>Symbolique</b> (par défaut) : on tape les caractères du PC (Maj+lettre donne le caractère graphique, comme sur le C64) ; <b>positionnel</b> : chaque touche du PC prend la place de celle du C64 (lue par le moniteur du clavier du noyau, avec ses relâchements ; une touche frappée vite est tenue trois images pour que le KERNAL la voie). Échap = RUN/STOP, Origine = CLR/HOME, Retour arrière = DEL, Inser = INST, flèches = curseur, F1 à F8, Page préc. = RESTORE, Tab = CTRL, Ctrl = touche Commodore, Fin = £. <b>Manette</b> : pavé numérique (8 2 4 6, 7 9 1 3 en diagonale, 0 ou 5 = tir) sur le port 2 ou le port 1. <b>Maj+Inser</b> tape le texte du presse-papiers d'OS2-Zero dans le C64 (un listing copié d'ailleurs, par exemple).
+
+**Une autre ROM.** Fichier → Charger une autre ROM... accepte une image de 20 480 octets (BASIC, KERNAL et caractères à la suite) ou de 16 384 octets (BASIC et KERNAL : la police de la ROM maison reste). Ces ROM ne sont pas fournies. Le choix est gardé dans OS2.INI (application <code>C64</code>, avec la vitesse, la vidéo, le clavier, la manette, le son, la taille et la position) ; Fichier → ROM maison d'OS2-Zero y revient. Avec une telle ROM, LOAD et SAVE sur les unités 8 à 11 sont pris au vol à l'entrée des routines LOAD et SAVE du KERNAL (<code>$F4A5</code>, <code>$F5ED</code>) et servis par le même lecteur ; faute de ROM d'origine, ce chemin n'a pas été essayé.
+
+**L'interface de l'hôte.** La ROM maison parle à l'émulateur par des registres de la zone d'extension (vide sur un C64 sans cartouche) : <code>$DF00</code> commande (1 LOAD, 2 VERIFY, 3 SAVE, 4 OPEN, 5 CLOSE, 6 CHKIN, 7 CHKOUT, 8 CLRCHN), <code>$DF01</code> résultat, <code>$DF02</code>/<code>$DF03</code> adresse, <code>$DF04</code>/<code>$DF05</code> fin, <code>$DF06</code> adresse secondaire, <code>$DF07</code> unité, <code>$DF08</code> longueur du nom, <code>$DF09</code>/<code>$DF0A</code> adresse du nom, <code>$DF0B</code> fichier logique, <code>$DF0C</code> octet lu ou écrit, <code>$DF0D</code> état (ST), <code>$DF0E</code> banque du BASIC, <code>$DF0F</code> signature <code>'Z'</code>. Elle a aussi une mémoire privée en <code>$DE00</code>-<code>$DEFF</code> et <code>$DF10</code>-<code>$DFFC</code>.
+
+**Exemples** (<code>IMAGE/C64</code>, copiés dans <code>C:\C64</code>) : <b>BONJOUR.PRG</b> (source BONJOUR.PAS, compilé par <code>OS2PC -CC64</code>), <b>DEMO.PRG</b> (source DEMO.PAS, compilé par <code>OS2PC -CC64ROM</code> : texte en couleurs par CHROUT, bandes de couleur qui suivent le balayage dans la bordure, une balle en sprite qui rebondit ; une touche revient au BASIC), <b>PREMIERS.BAS</b>, <b>COULEURS.BAS</b> (couleurs du texte et de la bordure) et <b>GAMME.BAS</b> (une gamme sur la voix 1 du SID).
+
+<img width="640" height="480" alt="OS2-Zero : boîte À propos de l'émulateur C64" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/C64_APROPOS.png" />
+
+**Ligne de commande** : <code>C64</code> (fenêtre), <code>C64 fichier</code> (.PRG, .D64, .T64, .BAS), <code>C64 /FS [fichier]</code> (plein écran), <code>C64 /?</code> (syntaxe), <code>C64 /TEST [programme.prg]</code> : sans fenêtre, sur COM1, démarre la ROM maison, vérifie l'écran d'accueil et READY., tape des programmes BASIC (calcul, chaînes, tableaux, GOSUB), lance <code>C:\C64\BONJOUR.PRG</code> et <code>C:\C64\DEMO.PRG</code> et vérifie ce qu'ils affichent, puis SAVE, <code>LOAD"$",8</code> et LOAD sur le lecteur 8. Sous Linux, le même source se compile avec Free Pascal (<code>fpc -Mtp -O1 APPS/C64.PAS</code>) en un banc d'essai en mode texte (écran du C64 affiché en ASCII, image PPM, son brut).
+
+Essayé dans OS2-Zero (QEMU, sans accélération) : <code>C64 /TEST</code> donne « 12 réussis, 0 échecs » (100 images par seconde environ pour 50 attendues) ; la Fenêtre C64 et le plein écran ouverts depuis le dossier Système OS2-Zero ; DEMO.PRG, PREMIERS.BAS et une image .D64 (deux programmes) ouverts par la ligne de commande, par Fichier → Ouvrir et (pour la .D64) par un double clic dans le dossier du lecteur A: ; <code>C64 /?</code> ; <code>LOAD"$",8</code> et <code>LIST</code> sur le répertoire et sur la disquette ; clavier symbolique et positionnel, menus, boîte À propos, texte du presse-papiers tapé par Maj+Inser (<code>PRINT 99*3</code> donne 297) ; F12 termine le plein écran. Dans OS2-Zero, OS2PC.EXE compile aussi la ROM (<code>OS2PC -CC64ROM C64ROM.PAS</code>) et DEMO.PAS : fichiers identiques à ceux de la construction (COMP). Pas encore essayés : le dépôt d'un fichier sur l'objet, le double clic dans l'Explorateur et dans North Commander.
+
+Limites connues : pas de filtre du SID ; pas de lecteur 1541 émulé au niveau du matériel (le lecteur est servi par l'hôte : les programmes qui chargent un code dans le lecteur ne marchent pas) ; les images .D64 sont en lecture seule ; pas de cartouches ni de .TAP ; le rendu du VIC est fait ligne par ligne (pas au cycle près) ; les ROM d'origine ne sont pas fournies et n'ont pas été essayées.
 
 ## OS-9 Level I (APPS/OS9.PAS)
 

@@ -4499,6 +4499,10 @@ Begin
   { images de disquette et programmes de l'Atari ST (.PRG, .APP, .TOS,
     .TTP : l'emulateur ouvre le bureau GEM puis lance le programme) }
   DefAdd('ST MSA PRG APP TOS TTP', 'C:\ATARIST.EXE' + F);
+  { disquettes et bandes du C64 (.D64 : lecteur 8 puis LOAD"*",8,1 et
+    RUN ; .T64 : premier programme de la bande) ; les .PRG restent a
+    l'Atari ST }
+  DefAdd('D64 T64', 'C:\C64.EXE' + F);
   { archives, images de disque, telechargement }
   DefAdd('ZIP ARJ LZH LHA ARC ZOO GZ TGZ TAR BZ2 TBZ Z XZ LZM PAK CPI CPIO', 'C:\ARCHIVE.EXE' + F);
   DefAdd('ISO GRV', 'C:\GRAVEUR.EXE' + F);

@@ -475,6 +475,17 @@ Const
     sur un CoCo 3 blanc a clavier gris ; plein ecran : le moniteur seul,
     plus grand, sur son pied }
   OB_OS9L2WIN = 82; OB_OS9L2FS = 83; IC_OS9L2 = 282; IC_OS9L2FS = 283;
+  { Systeme OS2-Zero : Fenetre C64 et C64 plein ecran (APPS/C64.PAS,
+    emulateur C64 demarre sur la ROM maison APPS/C64ROM.PAS, KERNAL et
+    BASIC V2 ecrits en Pascal) : televiseur gris dont l'ecran bleu a
+    bordure bleu clair montre READY. et le curseur, pose sur un
+    ordinateur-clavier brun a touches beiges ; plein ecran : le televiseur
+    seul, plus grand, sur son pied. OB_C64DSK : image de disquette (.D64)
+    ou de bande (.T64) d'un dossier, ouverte par C64.EXE : disquette noire
+    de 5 pouces 1/4 a etiquette bleue. Numeros pris a l'ecart de la suite
+    (objets ajoutes en meme temps que d'autres) }
+  OB_C64WIN = 140; OB_C64FS = 141; OB_C64DSK = 142;
+  IC_C64 = 340; IC_C64FS = 341; IC_C64DSK = 342;
   { ZeroCode : agent de programmation (Developer Kit) : fenetre de terminal
     noire (invite > _ et lignes de code) et bulle de conversation blanche }
   IC_ZEROCODE = 263;
@@ -21486,6 +21497,12 @@ Begin
     { archive compressee : ouverte par Archive compresse }
     Icon := IC_ARCHIVE; Obj := OB_ARCFILE;
   End
+  Else If ((E = 'D64') Or (E = 'T64')) And FileExists('C:\C64.EXE') Then
+  Begin
+    { disquette (.D64) ou bande (.T64) du C64 : ouverte par l'emulateur
+      C64 en fenetre (les .PRG restent a l'Atari ST) }
+    Icon := IC_C64DSK; Obj := OB_C64DSK;
+  End
   Else If ((E = 'PRG') Or (E = 'APP') Or (E = 'TOS') Or (E = 'TTP')) And FileExists('C:\ATARIST.EXE') Then
   Begin
     { programme de l'Atari ST : lance dans l'emulateur Atari ST en fenetre }
@@ -21608,6 +21625,8 @@ Begin
     OB_OS9FS : Icon := IC_OS9FS;
     OB_OS9L2WIN : Icon := IC_OS9L2;
     OB_OS9L2FS : Icon := IC_OS9L2FS;
+    OB_C64WIN : Icon := IC_C64;
+    OB_C64FS : Icon := IC_C64FS;
     OB_SHUTDOWN : Icon := IC_SHUTDOWN;
     OB_WINLIST : Icon := IC_WINLIST;
     OB_INFO : Icon := IC_INFO;
@@ -21905,7 +21924,7 @@ Begin
     OB_IMAGE : SortCat := 23;
     OB_SOUND, OB_SONG, OB_MP3 : SortCat := 24;
     OB_ARCFILE : SortCat := 25;
-    OB_ATARIPRG, OB_AMIGAHNK : SortCat := 10;
+    OB_ATARIPRG, OB_AMIGAHNK, OB_C64DSK : SortCat := 10;
   Else
     SortCat := 10;
   End;
@@ -22160,6 +22179,15 @@ Begin
         Begin
           Dummy := NewItem(V, IC_AMIGA, OB_AMIGAWIN, 'Fen'#136'tre Amiga', '');
           Dummy := NewItem(V, IC_AMIGAFS, OB_AMIGAFS, 'Amiga plein '#130'cran', '');
+        End;
+        { Emulateur C64 (APPS/C64.PAS) : 6510, VIC-II, SID et CIA, demarre
+          sur la ROM maison (C:\C64ROM.BIN, KERNAL et BASIC V2 ecrits en
+          Pascal, compiles par OS2PC -CC64ROM) ; fenetre de PM ou sa propre
+          session plein ecran (VESA 640 x 480) }
+        If FileExists('C:\C64.EXE') Then
+        Begin
+          Dummy := NewItem(V, IC_C64, OB_C64WIN, 'Fen'#136'tre C64', '');
+          Dummy := NewItem(V, IC_C64FS, OB_C64FS, 'C64 plein '#130'cran', '');
         End;
         { OS-9 Level I (APPS/OS9.PAS) : terminal OS-9 du Color Computer,
           emulateur du 68B09E et noyau OS-9 recrits en Pascal ; fenetre de
@@ -27236,6 +27264,54 @@ Begin
           GBox(Hps, X + 27, Y + 4, X + 29, Y + 5, CLR_RED, DRO_FILL);
         End;
       End;
+    IC_C64, IC_C64FS :
+      Begin
+        { televiseur gris : ecran bleu a bordure bleu clair, lignes de texte
+          bleu clair (l'ecran d'accueil et READY.) et curseur ; fenetre : pose
+          sur un ordinateur-clavier brun a touches beiges (et une touche de
+          fonction plus claire a droite) ; plein ecran : le televiseur seul,
+          plus grand, sur son pied }
+        If Icon = IC_C64FS Then
+        Begin
+          FBox(Hps, X + 1, Y + 7, X + 30, Y + 30, CLR_PALEGRAY, CLR_BLACK);
+          GBox(Hps, X + 12, Y + 4, X + 19, Y + 6, CLR_DARKGRAY, DRO_FILL);
+          GBox(Hps, X + 7, Y + 2, X + 24, Y + 3, CLR_DARKGRAY, DRO_FILL);
+          GBox(Hps, X + 3, Y + 9, X + 28, Y + 28, CLR_CYAN, DRO_FILL);
+          GBox(Hps, X + 5, Y + 11, X + 26, Y + 26, CLR_DARKBLUE, DRO_FILL);
+          GLn(Hps, X + 7, Y + 24, X + 24, Y + 24, CLR_CYAN);
+          GLn(Hps, X + 7, Y + 21, X + 21, Y + 21, CLR_CYAN);
+          GLn(Hps, X + 7, Y + 17, X + 12, Y + 17, CLR_CYAN);
+          GBox(Hps, X + 7, Y + 13, X + 8, Y + 15, CLR_CYAN, DRO_FILL);
+        End
+        Else
+        Begin
+          FBox(Hps, X + 4, Y + 12, X + 27, Y + 30, CLR_PALEGRAY, CLR_BLACK);
+          GBox(Hps, X + 6, Y + 14, X + 25, Y + 28, CLR_CYAN, DRO_FILL);
+          GBox(Hps, X + 8, Y + 16, X + 23, Y + 26, CLR_DARKBLUE, DRO_FILL);
+          GLn(Hps, X + 9, Y + 24, X + 21, Y + 24, CLR_CYAN);
+          GLn(Hps, X + 9, Y + 21, X + 13, Y + 21, CLR_CYAN);
+          GBox(Hps, X + 9, Y + 18, X + 10, Y + 19, CLR_CYAN, DRO_FILL);
+          { ordinateur-clavier brun, touches beiges }
+          FBox(Hps, X + 0, Y + 1, X + 31, Y + 10, CLR_BROWN, CLR_BLACK);
+          For R := 0 To 2 Do
+            GLn(Hps, X + 3 + R, Y + 8 - R * 2, X + 23 - R, Y + 8 - R * 2, CLR_PALEGRAY);
+          GLn(Hps, X + 8, Y + 2, X + 18, Y + 2, CLR_PALEGRAY);
+          GBox(Hps, X + 26, Y + 3, X + 29, Y + 8, CLR_PALEGRAY, DRO_FILL);
+        End;
+      End;
+    IC_C64DSK :
+      Begin
+        { disquette noire de 5 pouces 1/4 : trou central, fenetre de lecture,
+          encoche, etiquette bleue }
+        FBox(Hps, X + 3, Y + 1, X + 28, Y + 28, CLR_BLACK, CLR_DARKGRAY);
+        GBox(Hps, X + 6, Y + 21, X + 25, Y + 26, CLR_BLUE, DRO_FILL);
+        GLn(Hps, X + 8, Y + 24, X + 22, Y + 24, CLR_WHITE);
+        GLn(Hps, X + 8, Y + 22, X + 17, Y + 22, CLR_WHITE);
+        FBox(Hps, X + 12, Y + 10, X + 19, Y + 17, CLR_PALEGRAY, CLR_DARKGRAY);
+        GBox(Hps, X + 14, Y + 12, X + 17, Y + 15, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 14, Y + 2, X + 17, Y + 8, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 3, Y + 18, X + 4, Y + 20, CLR_WHITE, DRO_FILL);
+      End;
     IC_ZPSHELL :
       Begin
         { console : cadre gris, ecran bleu fonce, chevron > gris clair
@@ -29959,6 +30035,8 @@ Begin
     OB_ATARIFS : T := T + ' : '#130'mulateur Atari ST C:\ATARIST.EXE dans sa propre session plein '#130'cran (Ctrl+'#144'chap revient au bureau).';
     OB_AMIGAWIN : T := T + ' : '#130'mulateur Amiga C:\AMIGA.EXE (AmigaOS, AmigaDOS et Workbench) dans une fen'#136'tre de PM.';
     OB_AMIGAFS : T := T + ' : '#130'mulateur Amiga C:\AMIGA.EXE dans sa propre session plein '#130'cran (Ctrl+'#144'chap revient au bureau).';
+    OB_C64WIN : T := T + ' : '#130'mulateur C64 C:\C64.EXE (ROM maison : KERNAL et BASIC V2 en Pascal) dans une fen'#136'tre de PM ; lecteur 8 = C:\C64.';
+    OB_C64FS : T := T + ' : '#130'mulateur C64 C:\C64.EXE dans sa propre session plein '#130'cran (F12 termine, Ctrl+'#144'chap revient au bureau).';
     OB_OS9WIN : T := T + ' : terminal OS-9 Level I C:\OS9.EXE ('#130'mulateur du 68B09E, shell et disques RBF) dans une fen'#136'tre de PM.';
     OB_OS9FS : T := T + ' : terminal OS-9 Level I C:\OS9.EXE dans sa propre session plein '#130'cran (Alt+F4 ou bye pour quitter).';
     OB_OS9L2WIN : T := T + ' : OS-9 Level II du CoCo 3 (C:\OS9.EXE /L2) dans une fen'#136'tre de PM : control -e et gshell lanc'#130's d''office (Multi-Vue).';
@@ -30037,6 +30115,19 @@ Begin
       Exit;
     End;
     If It(TK)^.Obj = OB_DIR Then Dest := It(TK)^.Path;
+    { fichier depose sur Fenetre C64 ou C64 plein ecran : l'emulateur
+      l'ouvre (.PRG, .D64, .T64, .BAS) }
+    If ((It(TK)^.Obj = OB_C64WIN) Or (It(TK)^.Obj = OB_C64FS)) And IsFileItem(S) Then
+    Begin
+      If It(TK)^.Obj = OB_C64FS Then
+      Begin
+        RunTitle := 'C64';
+        RunProgram('C:\C64.EXE', '/FS ' + QArg(It(S)^.Path), '', False);
+        RunTitle := '';
+      End
+      Else RunPm('C:\C64.EXE', QArg(It(S)^.Path));
+      Exit;
+    End;
   End;
   If Dest = '' Then
   Begin
@@ -30836,6 +30927,21 @@ Begin
         RunProgram('C:\AMIGA.EXE', '/FS', P, False);
         RunTitle := '';
       End;
+    OB_C64WIN :
+      Begin
+        { Fenetre C64 : C64.EXE, programme de PM }
+        RunPm('C:\C64.EXE', '');
+      End;
+    OB_C64FS :
+      Begin
+        { C64 plein ecran : C64.EXE /FS dans sa propre session (VESA
+          640 x 480 en 256 couleurs, sinon VGA 320 x 200 ; F12 termine,
+          Ctrl+Echap revient au bureau) }
+        If Vw(V)^.Kind = VK_DIR Then P := Vw(V)^.Path Else P := '';
+        RunTitle := 'C64';
+        RunProgram('C:\C64.EXE', '/FS', P, False);
+        RunTitle := '';
+      End;
     OB_ATARIWIN :
       Begin
         { Fenetre Atari ST : ATARIST.EXE, programme de PM }
@@ -30941,6 +31047,7 @@ Begin
     OB_ARCFILE : RunPm('C:\ARCHIVE.EXE', QArg(It(K)^.Path));
     OB_ATARIPRG : RunPm('C:\ATARIST.EXE', QArg(It(K)^.Path));
     OB_AMIGAHNK : RunPm('C:\AMIGA.EXE', QArg(It(K)^.Path));
+    OB_C64DSK : RunPm('C:\C64.EXE', QArg(It(K)^.Path));
     OB_IMAGE : RunPm(PaintPath, QArg(It(K)^.Path));
     OB_WORDDOC : RunPm(WordiumPath, QArg(It(K)^.Path));
     OB_XLSDOC : RunPm(ExcelsiorPath, QArg(It(K)^.Path));

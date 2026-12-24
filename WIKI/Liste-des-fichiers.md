@@ -663,6 +663,18 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Amiga (dossier Système OS2-Zero, objets « Fenêtre Amiga » et « Amiga plein écran ») : émulateur du 68000/68020 et de l'électronique de l'Amiga (Agnus, Denise, Paula, CIA) ; AmigaOS, AmigaDOS, Workbench (en français) et programmes intégrés (Prefs, Shell, MultiView, NotePad, Asm...) réécrits en Pascal, sans ROM Kickstart. Programmes HUNK de démonstration, leurs sources, images et sons IFF dans <code>C:\AMIGA</code>, le disque Workbench.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/C64.PAS</b></td>
+			<td>Émulateur C64 (dossier Système OS2-Zero, objets « Fenêtre C64 » et « C64 plein écran ») : 6510 (instructions officielles et non documentées, mode décimal, cycles), VIC-II (texte, bitmap, multicolore, sprites, interruption de ligne), SID (trois voix, ADSR, son par MDM.DLL), deux CIA ; lecteur 8 = <code>C:\C64</code> ou une image <code>.D64</code> ; ouvre les <code>.PRG</code>, <code>.D64</code>, <code>.T64</code> et <code>.BAS</code> ; démarre sur la ROM maison <code>C:\C64ROM.BIN</code> (une autre ROM peut être chargée). <code>C64 /TEST</code> : essais sur COM1. Voir <a href="Programmes-Système#émulateur-c64-appsc64pas">Émulateur C64</a>.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/C64ROM.PAS</b></td>
+			<td>ROM maison de l'émulateur C64 (<code>C64ROM.BIN</code>, 45 056 octets) : KERNAL (table de sauts, vecteurs et variables aux adresses du C64, éditeur plein écran, clavier, fichiers, lecteur et imprimante par l'interface de l'hôte <code>$DF00</code>), BASIC compatible avec le BASIC V2 (en quatre banques de 8 Ko) et jeu de caractères, écrits en Pascal et compilés en code 6502 natif par <code>OS2PC -CC64ROM</code> ; aucun octet de la ROM d'origine. Voir <a href="Construction#os2pc--cible-6502-native--cc64rom-et-rom-maison-du-c64-nouveau">Construction</a>.</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/C64</b></td>
+			<td>Exemples de l'émulateur C64, copiés dans <code>C:\C64</code> (le lecteur 8) : BONJOUR.PAS (compilé par <code>OS2PC -CC64</code> en BONJOUR.PRG, lancé par <code>C64 /TEST</code>), DEMO.PAS (compilé par <code>OS2PC -CC64ROM</code> en DEMO.PRG : bandes de couleur dans la bordure et une balle en sprite), PREMIERS.BAS, COULEURS.BAS et GAMME.BAS (listings BASIC tapés par l'émulateur).</td>
+		</tr>
+		<tr>
 			<td><b>APPS/OS9.PAS</b></td>
 			<td>OS-9 Level I (dossier Système OS2-Zero, objets « OS-9 Level I en fenêtre » et « OS-9 Level I plein écran ») : terminal OS-9 Level I du Color Computer d'après celui de DEVENV.PAS (DEV-COOLS) ; émulateur du 68B09E (6809), noyau OS-9 (appels SWI2, processus, tubes), shell, utilitaires et disques RBF réécrits en Pascal, sans module de Microware. Disque /D0 (<code>C:\OS9\D0.OS9</code>) créé au premier lancement avec des programmes 6809 d'exemple et leurs sources ; disquettes OS-9 (.OS9, .DSK, .VDK) montées en /D1 à /D3. Option <code>/L2</code> : OS-9 Level II du CoCo 3 (objets « OS-9 Level II en fenêtre » et « OS-9 Level II plein écran »), <code>control -e</code> et <code>gshell</code> lancés d'office, Multi-Vue réécrit en Pascal (lecteurs, fenêtre de répertoire à icônes, programmes lancés par un double clic), invite <code>OS9:</code> de 80 colonnes ; disque <code>C:\OS9\D0L2.OS9</code>. Menu Édition en fenêtre : copier (sélection à la souris) et coller un bloc de commandes avec le presse-papiers de PM. Voir <a href="Programmes-Système#os-9-level-ii-et-multi-vue-appsos9pas-l2">OS-9 Level II</a>.</td>
 		</tr>
