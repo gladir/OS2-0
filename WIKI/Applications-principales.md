@@ -477,3 +477,20 @@ Vérifié dans QEMU avec un petit serveur d'écho : un formulaire GET (<code>/se
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WEB_FORMULAIRE_POST.png" width="400" alt="Navigateur Web : réponse du serveur au formulaire POST"><br><i>Réponse du serveur d'écho : le corps POST reçu</i></td>
 	</tr>
 </table>
+
+### Optimisations d'OS2PC et mode de mesure /BENCH
+
+<b>Nouveau (demande 174b)</b> : BROWSER.PAS est compilé avec l'optimiseur d'OS2PC (<code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> sur tout le source, moteur JavaScript Jx compris), <code>Register</code> sur une cinquantaine de petites routines, les branches de la machine virtuelle Jx rangées par fréquence et quelques algorithmes refaits sans changer le résultat (copies et remises à zéro par <code>Move</code> / <code>FillChar</code>, IDCT du JPEG qui saute les lignes nulles, conversion YCbCr par ligne, bits de inflate lus sur place, reste entier rapide). Dans QEMU en mode déterministe (médiane de 3 tours, ancien et nouvel EXE dans le même système) : une page de 126 Ko s'affiche en 2 440 ms au lieu de 4 520 pour trois chargements (−46 %), les scripts de la page JavaScript d'essai prennent 3 360 ms au lieu de 6 350 (−47 %), le décodage des images est deux fois plus rapide (JPEG −52 %, PNG −51 %, GIF −58 %, BMP −65 %), un changement de taille de la fenêtre −14 % ; le défilement ne change presque pas (−1 % : il passe son temps à redessiner la vue dans PMGPI.DLL). Les mêmes pages lues par HTTP sur le Serveur Web d'OS2-Zero donnent le même gain. BROWSER.EXE passe de 1 866 752 à 1 613 824 octets. Les empreintes de mise en page et d'images, la console JavaScript et les captures des pages sont identiques avant et après. Détails et tableau complet : <a href="Construction#os2pc--optimiseur-optimization-regvar-et-directive-register-nouveau">optimiseur d'OS2PC</a>.
+
+<b>Mode de mesure.</b> <code>BROWSER /BENCH [dossier]</code> (dossier par défaut <code>C:\</code>) lit <code>BENCH.LST</code> dans ce dossier, chronomètre chaque essai et écrit les résultats sur COM1 (le journal du port série sous QEMU), puis quitte. Une ligne par essai, <code>;</code> commence un commentaire :
+
+<table>
+	<tr><th>Ligne</th><th>Essai</th></tr>
+	<tr><td><code>P fichier N</code></td><td>Page chargée N fois : lecture (comptée à part), mise en route du moteur JavaScript, analyse HTML, scripts, feuilles de style, mise en page, dessin. <code>fichier</code> est un fichier du dossier ou une adresse <code>http://</code> ou <code>https://</code>. Écrit aussi une empreinte de la mise en page (<code>BENCH SIG</code>) et les lignes de la console JavaScript (<code>BENCH CONSOLE</code>).</td></tr>
+	<tr><td><code>I fichier N</code></td><td>Page, puis chacune de ses images (GIF, PNG, JPEG, BMP) lue et décodée N fois, avec une empreinte des points ; puis la page redessinée avec ses images.</td></tr>
+	<tr><td><code>S fichier N</code></td><td>Page, puis N défilements d'un tiers de vue, redessinés.</td></tr>
+	<tr><td><code>R fichier N</code></td><td>Page, puis N changements de taille de la fenêtre (empreinte de la mise en page).</td></tr>
+</table>
+
+Les temps sont en millisecondes ; avec QEMU en mode <code>-icount</code>, ils se répètent à 10 ms près d'un tour à l'autre, ce qui permet de comparer deux versions du navigateur. Les empreintes servent à vérifier qu'une optimisation ne change pas l'affichage.
+
