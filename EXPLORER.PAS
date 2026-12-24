@@ -896,6 +896,11 @@ Begin
     Else If (X = 'PRG') Or (X = 'APP') Or (X = 'TOS') Or (X = 'TTP') Then
       TypeName := L('Programme Atari ST', 'Atari ST Program', 'Atari-ST-Programm', 'Programma Atari ST',
                     'Programa de Atari ST')
+    Else If X = 'D64' Then
+      TypeName := L('Disquette C64', 'C64 Disk Image', 'C64-Diskettenabbild', 'Dischetto C64',
+                    'Disquete de C64')
+    Else If X = 'T64' Then
+      TypeName := L('Bande C64', 'C64 Tape Image', 'C64-Bandabbild', 'Nastro C64', 'Cinta de C64')
     Else If (X = 'MPP') Or (X = 'MPT') Or (X = 'MPX') Then
       TypeName := L('Projet (Davidson Project)', 'Project (Davidson Project)', 'Projekt (Davidson Project)',
                     'Progetto (Davidson Project)', 'Proyecto (Davidson Project)')
@@ -2119,6 +2124,10 @@ Begin
     { programme de l'Amiga (executable hunk) : l'emulateur Amiga en fenetre
       ouvre le Workbench puis lance le programme }
     Else If X = 'HNK' Then A := AppPath('AMIGA.EXE')
+    { disquette (.D64) ou bande (.T64) du C64 : l'emulateur C64 en fenetre
+      la met dans le lecteur 8 (LOAD"*",8,1 puis RUN) ou charge son
+      premier programme }
+    Else If ((X = 'D64') Or (X = 'T64')) And (AppPath('C64.EXE') <> '') Then A := AppPath('C64.EXE')
     Else If IsArcExt(X) Then A := AppPath('ARCHIVE.EXE')
     Else If (X = 'MP3') Or (X = 'M3U') Or (X = 'PLS') Then
     Begin

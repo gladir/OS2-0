@@ -8987,6 +8987,11 @@ Begin
           { dossier Systeme OS2-Zero : Fenetre Amiga et Amiga plein ecran
             (APPS/AMIGA.PAS ; programmes de l'Amiga dans C:\AMIGA) }
           (U = 'AMIGA.EXE') Or
+          { dossier Systeme OS2-Zero : Fenetre C64 et C64 plein ecran
+            (APPS/C64.PAS ; sa ROM maison C64ROM.BIN, qui n'est pas un
+            .EXE, va dans la base comme tout fichier non nomme ici ;
+            lecteur 8 et exemples dans C:\C64) }
+          (U = 'C64.EXE') Or
           { dossier Systeme OS2-Zero : OS-9 Level I en fenetre et plein
             ecran (APPS/OS9.PAS ; disque /D0 dans C:\OS9) }
           (U = 'OS9.EXE') Or
