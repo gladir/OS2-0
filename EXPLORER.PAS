@@ -59,6 +59,9 @@
   Langue : variable LANGUAGE (FR, EN, GR, IT, SP). }
 
 Program Explorer;
+{ Optimiseur d OS2PC : variables locales et parametres de 32 bits dans
+  ESI, EDI ou EBX, optimisations a lucarne (voir OS2PC.PAS, RvFlush) }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
 
 Const
   WM_SIZE = $0007; WM_COMMAND = $0020; WM_PAINT = $0023; WM_CLOSE = $0029; WM_QUIT = $002A;
@@ -257,39 +260,39 @@ Var
 { Utilitaires                                                           }
 { ==================================================================== }
 
-Procedure WrB(A, V : LongInt);
+Procedure WrB(A, V : LongInt); Register;
 Var Q : PByte;
 Begin
   Q := Pointer(A);
   Q^ := V;
 End;
 
-Function RdB(A : LongInt) : LongInt;
+Function RdB(A : LongInt) : LongInt; Register;
 Var Q : PByte;
 Begin
   Q := Pointer(A);
   RdB := Q^;
 End;
 
-Function RdL(A : LongInt) : LongInt;
+Function RdL(A : LongInt) : LongInt; Register;
 Var Q : PLong;
 Begin
   Q := Pointer(A);
   RdL := Q^;
 End;
 
-Function RdW(A : LongInt) : LongInt;
+Function RdW(A : LongInt) : LongInt; Register;
 Begin
   RdW := RdB(A) Or (RdB(A + 1) Shl 8);
 End;
 
-Procedure WrW(A, V : LongInt);
+Procedure WrW(A, V : LongInt); Register;
 Begin
   WrB(A, V And 255);
   WrB(A + 1, (V Shr 8) And 255);
 End;
 
-Procedure WrL(A, V : LongInt);
+Procedure WrL(A, V : LongInt); Register;
 Var Q : PLong;
 Begin
   Q := Pointer(A);
@@ -355,12 +358,12 @@ Begin
   S16 := V;
 End;
 
-Function MaxI(A, B : LongInt) : LongInt;
+Function MaxI(A, B : LongInt) : LongInt; Register;
 Begin
   If A > B Then MaxI := A Else MaxI := B;
 End;
 
-Function MinI(A, B : LongInt) : LongInt;
+Function MinI(A, B : LongInt) : LongInt; Register;
 Begin
   If A < B Then MinI := A Else MinI := B;
 End;
@@ -896,6 +899,11 @@ Begin
     Else If (X = 'PRG') Or (X = 'APP') Or (X = 'TOS') Or (X = 'TTP') Then
       TypeName := L('Programme Atari ST', 'Atari ST Program', 'Atari-ST-Programm', 'Programma Atari ST',
                     'Programa de Atari ST')
+    Else If X = 'D64' Then
+      TypeName := L('Disquette C64', 'C64 Disk Image', 'C64-Diskettenabbild', 'Dischetto C64',
+                    'Disquete de C64')
+    Else If X = 'T64' Then
+      TypeName := L('Bande C64', 'C64 Tape Image', 'C64-Bandabbild', 'Nastro C64', 'Cinta de C64')
     Else If (X = 'MPP') Or (X = 'MPT') Or (X = 'MPX') Then
       TypeName := L('Projet (Davidson Project)', 'Project (Davidson Project)', 'Projekt (Davidson Project)',
                     'Progetto (Davidson Project)', 'Proyecto (Davidson Project)')
@@ -2062,6 +2070,13 @@ Begin
       A := AppPath('EXCELSIO.EXE');
       SetDir(CurPath);
     End
+    Else If ((X = 'WK1') Or (X = 'WKS') Or (X = 'WK3') Or (X = 'WK4')) And (AppPath('123.EXE') <> '') Then
+    Begin
+      { feuille de Lotus 1-2-3 : Zero 1-2-3, programme en mode texte (VIO),
+        lance dans sa propre session comme un .EXE, dans ce dossier }
+      RunProgram(AppPath('123.EXE'), QArg(P), CurPath);
+      Exit;
+    End
     Else If ((X = 'MPP') Or (X = 'MPT') Or (X = 'MPX')) And (AppPath('DAVIDSON.EXE') <> '') Then
     Begin
       { projet (Microsoft Project .MPP/.MPT, Project Exchange .MPX) : Davidson
@@ -2119,6 +2134,13 @@ Begin
     { programme de l'Amiga (executable hunk) : l'emulateur Amiga en fenetre
       ouvre le Workbench puis lance le programme }
     Else If X = 'HNK' Then A := AppPath('AMIGA.EXE')
+    { disquette (.D64) ou bande (.T64) du C64 : l'emulateur C64 en fenetre
+      la met dans le lecteur 8 (LOAD"*",8,1 puis RUN) ou charge son
+      premier programme }
+    Else If ((X = 'D64') Or (X = 'T64')) And (AppPath('C64.EXE') <> '') Then A := AppPath('C64.EXE')
+    { image de disquette de l'Apple II (.DSK, .DO : ordre de DOS 3.3 ;
+      .PO : ordre de ProDOS) : l'emulateur Apple II demarre dessus }
+    Else If (X = 'DSK') Or (X = 'DO') Or (X = 'PO') Then A := AppPath('APPLE2.EXE')
     Else If IsArcExt(X) Then A := AppPath('ARCHIVE.EXE')
     Else If (X = 'MP3') Or (X = 'M3U') Or (X = 'PLS') Then
     Begin

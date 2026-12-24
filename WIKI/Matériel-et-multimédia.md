@@ -198,6 +198,8 @@ Le Gestionnaire de périphériques avec la catégorie Cameras :
 
 <img width="640" height="480" alt="OS2-Zero : Gestionnaire de périphériques, catégorie Cameras" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVMGR_CAM.png" />
 
+<b>Nouveau (optimiseur d'OS2PC).</b> WEBCAM.PAS (Caméra) et CAMERA.DLL sont compilés avec <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> (boucles de conversion YUY2/NV12 et de décodage avec leurs variables dans ESI, EDI et EBX), et leurs petites routines d'accès à la mémoire sont en <code>Register</code> : WEBCAM.EXE 183 808 → 159 232 octets (−13 %), CAMERA.DLL 67 072 → 59 904 octets (−11 %). Essai dans QEMU (sans caméra) : la fenêtre s'ouvre, <code>WEBCAM /TEST</code> charge le pilote et la pile USB et signale l'absence de caméra comme avant ; pas encore d'essai avec une caméra.
+
 ## Multimédia : Audio numérique (DIGAUDIO.PAS), MDM.DLL et pilotes des cartes son
 
 

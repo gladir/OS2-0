@@ -583,6 +583,27 @@ ECHO == QBASIC (OS2PC : APPS\QBASIC.PAS)
 IF NOT EXIST ..\BUILD\CD\QBASIC.EXE GOTO ERREUR
 IF NOT EXIST ..\BUILD\CD\QBASIC\NUL MD ..\BUILD\CD\QBASIC
 COPY ..\IMAGE\QBASIC\*.BAS ..\BUILD\CD\QBASIC > NUL
+REM Dossier Developer Kit : Zero QuickPascal (QP.PAS de la racine, compile
+REM avec les commandes), EDI texte qui compile avec OS2PC --quickpascal ;
+REM exemples IMAGE\QP (.PAS) dans C:\QP
+IF NOT EXIST ..\BUILD\CD\QP\NUL MD ..\BUILD\CD\QP
+COPY ..\IMAGE\QP\*.PAS ..\BUILD\CD\QP > NUL
+REM Dossier Developer Kit : Zero CodeView (CV.PAS de la racine, compile par la
+REM boucle des commandes), debogueur en mode texte dans l'esprit de CodeView ;
+REM son exemple IMAGE\CV\CVDEMO.PAS est compile avec -GD (carte CVDEMO.MAP :
+REM symboles des procedures) dans C:\CV, avec son source (CV /TEST s'en sert)
+ECHO == Zero CodeView : exemple CVDEMO (OS2PC -GD : IMAGE\CV\CVDEMO.PAS)
+IF NOT EXIST ..\BUILD\CD\CV\NUL MD ..\BUILD\CD\CV
+..\BUILD\OS2PC -Q -GD ..\IMAGE\CV\CVDEMO.PAS ..\BUILD\CD\CV\CVDEMO.EXE
+IF NOT EXIST ..\BUILD\CD\CV\CVDEMO.EXE GOTO ERREUR
+COPY ..\IMAGE\CV\CVDEMO.PAS ..\BUILD\CD\CV > NUL
+REM Zero CodeView (demande 148) : second exemple IMAGE\CV\CVEXC.PAS (division
+REM par zero : arret sur l'exception, correction R EBX 4 puis reprise), lui
+REM aussi compile avec -GD (carte CVEXC.MAP avec les lignes "LINE n adresse")
+ECHO == Zero CodeView : exemple CVEXC (OS2PC -GD : IMAGE\CV\CVEXC.PAS)
+..\BUILD\OS2PC -Q -GD ..\IMAGE\CV\CVEXC.PAS ..\BUILD\CD\CV\CVEXC.EXE
+IF NOT EXIST ..\BUILD\CD\CV\CVEXC.EXE GOTO ERREUR
+COPY ..\IMAGE\CV\CVEXC.PAS ..\BUILD\CD\CV > NUL
 REM Dossier Developer Kit : MASM (MASM.PAS de la racine, compile avec les
 REM commandes), macro assembleur 8086 du depot DEV-COOLS ; exemples
 REM IMAGE\MASM (.ASM) dans C:\MASM
@@ -824,6 +845,11 @@ REM Aide du bureau (BUREAU.INF) : livre illustre ouvert par le bouton Aide (?)
 REM du LaunchPad, F1 sur le bureau, l'article Aide du menu du bureau et l'objet
 REM Aide du bureau ; images : captures en BMP de 16 couleurs de IMAGE\VIEW\BUREAU\
 ..\BUILD\IPFC /Q ..\IMAGE\VIEW\BUREAU.IPF ..\BUILD\CD\BUREAU.INF
+REM Reference des API d'OS2-Zero (APIREF.INF) : chaque DLL et pilote du
+REM systeme et chaque fonction exportee (declaration Pascal, parametres, valeur
+REM rendue, ce que fait OS2-Zero, exemples), d'apres DLL\*.PAS et le noyau ;
+REM objet Reference des API du dossier Developer Kit (VIEW APIREF)
+..\BUILD\IPFC /Q ..\IMAGE\VIEW\APIREF.IPF ..\BUILD\CD\APIREF.INF
 IF ERRORLEVEL 1 GOTO ERREUR
 REM Dossier Loisirs : Flight (APPS\FLIGHT.PAS), simulateur de vol de FLIGHT.PAS
 REM du depot AVIONIX porte sur Presentation Manager (menus et boites de dialogue
@@ -860,6 +886,43 @@ ECHO == Amiga (OS2PC : APPS\AMIGA.PAS)
 IF NOT EXIST ..\BUILD\CD\AMIGA.EXE GOTO ERREUR
 IF NOT EXIST ..\BUILD\CD\AMIGA\NUL MD ..\BUILD\CD\AMIGA
 COPY ..\IMAGE\AMIGA\*.* ..\BUILD\CD\AMIGA > NUL
+REM Dossier Productivite : Zero 1-2-3 (123.PAS, a la racine : compile avec
+REM les commandes), tableur en mode texte facon Lotus 1-2-3 (prototype 123.PAS
+REM du depot Corail) ; lit et ecrit les .WK1 et .WKS ; feuilles d'exemple
+REM IMAGE\123\*.WK1 dans C:\123, ou 123 se place lance sans fichier
+IF NOT EXIST ..\BUILD\CD\123\NUL MD ..\BUILD\CD\123
+COPY ..\IMAGE\123\*.WK1 ..\BUILD\CD\123 > NUL
+REM Emulateur C64 (dossier Systeme OS2-Zero : Fenetre C64 et C64 plein
+REM ecran) : APPS\C64.PAS, 6510, VIC-II, SID, deux CIA et lecteur 8 (C:\C64,
+REM images .D64) ; la ROM est la ROM maison APPS\C64ROM.PAS (KERNAL, BASIC V2
+REM et caracteres, 45056 octets) compilee en 6502 natif par OS2PC -CC64ROM,
+REM avant l'emulateur (C:\C64ROM.BIN) ; exemples IMAGE\C64 dans C:\C64, avec
+REM BONJOUR.PRG (OS2PC -CC64, lance par C64 /TEST) et DEMO.PRG (-CC64ROM)
+ECHO == ROM maison du C64 (OS2PC -CC64ROM : APPS\C64ROM.PAS)
+..\BUILD\OS2PC -Q -CC64ROM ..\APPS\C64ROM.PAS ..\BUILD\CD\C64ROM.BIN
+IF NOT EXIST ..\BUILD\CD\C64ROM.BIN GOTO ERREUR
+ECHO == Emulateur C64 (OS2PC : APPS\C64.PAS)
+..\BUILD\OS2PC -Q ..\APPS\C64.PAS ..\BUILD\CD\C64.EXE
+IF NOT EXIST ..\BUILD\CD\C64.EXE GOTO ERREUR
+IF NOT EXIST ..\BUILD\CD\C64\NUL MD ..\BUILD\CD\C64
+COPY ..\IMAGE\C64\*.* ..\BUILD\CD\C64 > NUL
+..\BUILD\OS2PC -Q -CC64 ..\IMAGE\C64\BONJOUR.PAS ..\BUILD\CD\C64\BONJOUR.PRG
+IF NOT EXIST ..\BUILD\CD\C64\BONJOUR.PRG GOTO ERREUR
+..\BUILD\OS2PC -Q -CC64ROM ..\IMAGE\C64\DEMO.PAS ..\BUILD\CD\C64\DEMO.PRG
+IF NOT EXIST ..\BUILD\CD\C64\DEMO.PRG GOTO ERREUR
+REM Apple II (dossier Systeme OS2-Zero : Fenetre Apple II et Apple II plein
+REM ecran) : la ROM maison APPS\APPLEROM.PAS (moniteur et BASIC compatible
+REM Applesoft en Pascal) compilee par OS2PC -CAPPLEIIROM en 12 Ko ($D000-$FFFF),
+REM puis l'emulateur APPS\APPLE2.PAS ; exemples de IMAGE\APPLE2 (.BAS en
+REM texte, .PAS compiles par OS2PC -CAPPLEIIBIN en .BIN) dans C:\APPLE2
+ECHO == Apple II (OS2PC -CAPPLEIIROM : APPS\APPLEROM.PAS ; OS2PC : APPS\APPLE2.PAS)
+IF NOT EXIST ..\BUILD\CD\APPLE2\NUL MD ..\BUILD\CD\APPLE2
+..\BUILD\OS2PC -Q -CAPPLEIIROM ..\APPS\APPLEROM.PAS ..\BUILD\CD\APPLE2\OS2ZERO.ROM
+IF NOT EXIST ..\BUILD\CD\APPLE2\OS2ZERO.ROM GOTO ERREUR
+FOR %%F IN (..\IMAGE\APPLE2\*.PAS) DO ..\BUILD\OS2PC -Q -CAPPLEIIBIN %%F ..\BUILD\CD\APPLE2\%%~nF.BIN
+..\BUILD\OS2PC -Q ..\APPS\APPLE2.PAS ..\BUILD\CD\APPLE2.EXE
+IF NOT EXIST ..\BUILD\CD\APPLE2.EXE GOTO ERREUR
+COPY ..\IMAGE\APPLE2\*.* ..\BUILD\CD\APPLE2 > NUL
 REM OS-9 Level I (dossier Systeme OS2-Zero : OS-9 Level I en fenetre et
 REM plein ecran) : APPS\OS9.PAS, terminal OS-9 du Color Computer d'apres
 REM DEVENV.PAS (DEV-COOLS) ; 68B09E, noyau OS-9, shell et disques RBF recrits
@@ -901,11 +964,24 @@ COPY ..\BUILD\CD\*.* ..\BUILD\CDINST > NUL
 REM avec les repertoires des exemples (OPENVSP, SOUFFLE...)
 FOR %%E IN (PRO VCT CHG CSM VSP CGM M NB) DO IF EXIST ..\BUILD\CDINST\*.%%E DEL ..\BUILD\CDINST\*.%%E
 IF EXIST ..\BUILD\CDINST\PARAMS.TXT DEL ..\BUILD\CDINST\PARAMS.TXT
-FOR %%D IN (SOUFFLE VCCTL CHAIRGUN COMSOL OPENVSP CEMGEMS MATH GWBASIC MASM PASCAL4 STORMVW CLEORIUM NES PS1 ZPSHELL ATARIST ADA AMIGA MODULA2 TV CADBLOC AUTRACAD ASMDEV) DO IF NOT EXIST ..\BUILD\CDINST\%%D\NUL MD ..\BUILD\CDINST\%%D
-FOR %%D IN (SOUFFLE VCCTL CHAIRGUN COMSOL OPENVSP CEMGEMS MATH GWBASIC MASM PASCAL4 STORMVW CLEORIUM NES PS1 ZPSHELL ATARIST ADA AMIGA MODULA2 TV CADBLOC AUTRACAD ASMDEV) DO COPY ..\BUILD\CD\%%D\*.* ..\BUILD\CDINST\%%D > NUL
+REM (APPLE2 : la ROM maison OS2ZERO.ROM et les exemples de l'Apple II, C:\APPLE2)
+FOR %%D IN (SOUFFLE VCCTL CHAIRGUN COMSOL OPENVSP CEMGEMS MATH GWBASIC MASM PASCAL4 STORMVW CLEORIUM NES PS1 ZPSHELL ATARIST ADA AMIGA MODULA2 TV CADBLOC AUTRACAD ASMDEV CV C64 APPLE2) DO IF NOT EXIST ..\BUILD\CDINST\%%D\NUL MD ..\BUILD\CDINST\%%D
+FOR %%D IN (SOUFFLE VCCTL CHAIRGUN COMSOL OPENVSP CEMGEMS MATH GWBASIC MASM PASCAL4 STORMVW CLEORIUM NES PS1 ZPSHELL ATARIST ADA AMIGA MODULA2 TV CADBLOC AUTRACAD ASMDEV CV C64 APPLE2) DO COPY ..\BUILD\CD\%%D\*.* ..\BUILD\CDINST\%%D > NUL
+REM feuilles d'exemple de Zero 1-2-3 (C:\123)
+IF NOT EXIST ..\BUILD\CDINST\123\NUL MD ..\BUILD\CDINST\123
+COPY ..\BUILD\CD\123\*.* ..\BUILD\CDINST\123 > NUL
 REM exemples d'OBERONC et d'Oberon Developer (C:\OBERON)
 IF NOT EXIST ..\BUILD\CDINST\OBERON\NUL MD ..\BUILD\CDINST\OBERON
 COPY ..\BUILD\CD\OBERON\*.* ..\BUILD\CDINST\OBERON > NUL
+REM exemples de Zero QuickPascal (C:\QP)
+IF NOT EXIST ..\BUILD\CDINST\QP\NUL MD ..\BUILD\CDINST\QP
+COPY ..\BUILD\CD\QP\*.* ..\BUILD\CDINST\QP > NUL
+REM exemples de Zero QBasic (C:\QBASIC), de Zero C# (C:\CSHARP), de Zero
+REM Node.js (C:\NODEJS), de PMREXX (C:\PMREXX), de la visionneuse de metafichiers
+REM (C:\PICVIEW) et du simulateur de vol (C:\FLIGHT) : BUILD.sh copie tout
+REM le CD en direct, ces repertoires manquaient ici (demande 145)
+FOR %%D IN (QBASIC CSHARP NODEJS PMREXX PICVIEW FLIGHT) DO IF NOT EXIST ..\BUILD\CDINST\%%D\NUL MD ..\BUILD\CDINST\%%D
+FOR %%D IN (QBASIC CSHARP NODEJS PMREXX PICVIEW FLIGHT) DO COPY ..\BUILD\CD\%%D\*.* ..\BUILD\CDINST\%%D > NUL
 REM exemples de F77C et de Fortran 77 Developer (C:\F77)
 IF NOT EXIST ..\BUILD\CDINST\F77\NUL MD ..\BUILD\CDINST\F77
 COPY ..\BUILD\CD\F77\*.* ..\BUILD\CDINST\F77 > NUL

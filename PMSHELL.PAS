@@ -208,7 +208,7 @@ Const
   IC_NNTPCLI = 144;
   { Outils reseau : Client Gopher (APPS/GOPHERCL.PAS) }
   IC_GOPHERCL = 145;
-  { Developer Kit : GW-BASIC (APPS/GWBASIC.PAS, depot GWBASIC-0) }
+  { Developer Kit : Zero GW-BASIC (APPS/GWBASIC.PAS, depot GWBASIC-0) }
   IC_GWBASIC = 146;
   { Developer Kit : Pascal/4 Developer (APPS/P4DEV.PAS, EDI de PASCAL4) }
   IC_P4DEV = 147;
@@ -408,6 +408,14 @@ Const
     (barre de titre blanche, fenetre a titre bleu, icones) pose sur un
     ordinateur-clavier blanc ; plein ecran : le moniteur seul sur son pied }
   OB_AMIGAFS = 67; OB_AMIGAWIN = 68; IC_AMIGA = 238; IC_AMIGAFS = 239;
+  { Systeme OS2-Zero : Fenetre Apple II et Apple II plein ecran
+    (APPS/APPLE2.PAS, emulateur de l'Apple II+ ; ROM maison, moniteur et
+    BASIC compatible Applesoft, ecrite en Pascal : APPS/APPLEROM.PAS) :
+    moniteur gris fonce a ecran noir ou s'affichent en vert l'invite ] et
+    le curseur, pose sur un boitier-clavier beige a bandeau brun et deux
+    lecteurs de disquette ; plein ecran : le moniteur seul sur son pied,
+    l'ecran montrant ][ et deux lignes de texte vert }
+  OB_APPLE2WIN = 95; OB_APPLE2FS = 96; IC_APPLE2 = 365; IC_APPLE2FS = 366;
   { Jeux : Zeroxder (ZEROXDER.PAS), jeu d'action, robot qui se transforme
     en avion : caverne sombre, robot argente qui tire un laser cyan vers
     une meduse rose, l'avion passe en haut }
@@ -475,6 +483,17 @@ Const
     sur un CoCo 3 blanc a clavier gris ; plein ecran : le moniteur seul,
     plus grand, sur son pied }
   OB_OS9L2WIN = 82; OB_OS9L2FS = 83; IC_OS9L2 = 282; IC_OS9L2FS = 283;
+  { Systeme OS2-Zero : Fenetre C64 et C64 plein ecran (APPS/C64.PAS,
+    emulateur C64 demarre sur la ROM maison APPS/C64ROM.PAS, KERNAL et
+    BASIC V2 ecrits en Pascal) : televiseur gris dont l'ecran bleu a
+    bordure bleu clair montre READY. et le curseur, pose sur un
+    ordinateur-clavier brun a touches beiges ; plein ecran : le televiseur
+    seul, plus grand, sur son pied. OB_C64DSK : image de disquette (.D64)
+    ou de bande (.T64) d'un dossier, ouverte par C64.EXE : disquette noire
+    de 5 pouces 1/4 a etiquette bleue. Numeros pris a l'ecart de la suite
+    (objets ajoutes en meme temps que d'autres) }
+  OB_C64WIN = 140; OB_C64FS = 141; OB_C64DSK = 142;
+  IC_C64 = 340; IC_C64FS = 341; IC_C64DSK = 342;
   { ZeroCode : agent de programmation (Developer Kit) : fenetre de terminal
     noire (invite > _ et lignes de code) et bulle de conversation blanche }
   IC_ZEROCODE = 263;
@@ -529,6 +548,37 @@ Const
     CloneDRAW), dessin assiste par ordinateur : plan bleu nuit quadrille,
     maison en traits blancs, ligne de cote rouge et crayon jaune }
   IC_AUTRACAD = 309;
+  { Developer Kit : Reference des API d'OS2-Zero (APIREF.INF, lu par VIEW) :
+    livre bleu ferme, titre API en blanc, onglets de couleur sur la tranche }
+  IC_APIREF = 320;
+  { Productivite : Edit (EDIT.PAS, portage d'EDIT.PAS de Pasdows95),
+    editeur de texte en mode texte : petit ecran noir avec barre de menus
+    et ligne d'etat grises, cadre, lignes de texte et curseur }
+  IC_EDIT = 330;
+  { Developer Kit : Zero Turbo Pascal (TURBO.PAS), EDI texte du compilateur
+    OS2PC : ecran bleu a double cadre blanc, barre de menus grise, lignes de
+    code et boite grise de compilation au bouton vert }
+  IC_TURBO = 310;
+  { Developer Kit : Zero QuickPascal (QP.PAS), EDI texte qui compile avec
+    OS2PC --quickpascal : ecran de l'EDI (barre de menus grise, aide noire
+    a fleches vertes en haut, editeur bleu en bas) }
+  IC_QP = 350;
+  { Developer Kit : Zero CodeView (CV.PAS, debogueur en mode texte dans
+    l'esprit de CodeView) : ecran bleu (barre de menus grise, ligne du
+    point d'arret en rouge, ligne courante en cyan, volet des registres)
+    et insecte noir (le "bogue") en bas a droite }
+  IC_CV = 370;
+  { Developer Kit : Zero Turbo Debugger (TD.PAS), debogueur en mode texte :
+    ecran bleu, barre de menus grise, fenetre CPU cyan a double cadre blanc
+    (ligne rouge du point d'arret, ligne choisie bleue au triangle blanc,
+    volet des registres) et coccinelle rouge }
+  IC_TD = 380;
+  { Productivite : Zero 1-2-3 (123.PAS, d'apres le prototype 123.PAS de
+    Corail), tableur en mode texte facon Lotus 1-2-3 : ecran noir, panneau
+    de commande en haut, bordure cyan des colonnes et des lignes, grille de
+    cellules aux nombres verts, pointeur de cellule gris et petit
+    histogramme rouge et jaune }
+  IC_LOTUS123 = 390;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4; CBS_OWNERDRAW = $0100;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1518,8 +1568,6 @@ Begin
     240 :
       If S = '~Copier' Then TrIdx := 465
       Else If S = #$90'tir'#$82'e' Then TrIdx := 480;
-    241 :
-      If S = 'GW-BASIC' Then TrIdx := 186;
     242 :
       If S = 'Titre' Then TrIdx := 371
       Else If S = '~Gestionnaire des t'#$83'ches' Then TrIdx := 444;
@@ -1663,7 +1711,8 @@ Begin
       If S = 'Zero PowerSheller en fen'#$88'tre' Then TrIdx := 61
       Else If S = 'Hex 2048' Then TrIdx := 203;
     329 :
-      If S = 'noir, bord blanc' Then TrIdx := 432;
+      If S = 'noir, bord blanc' Then TrIdx := 432
+      Else If S = 'Zero GW-BASIC' Then TrIdx := 186;
     330 :
       If S = 'Acc'#$8A's' Then TrIdx := 6;
     331 :
@@ -5224,20 +5273,20 @@ Begin
       End;
     186 :
       Case Lg Of
-        1 : R := 'GW-BASIC';
-        2 : R := 'GW-BASIC';
-        3 : R := 'GW-BASIC';
-        4 : R := 'GW-BASIC';
-        5 : R := 'GW-BASIC';
-        6 : R := 'GW-BASIC';
-        7 : R := 'GW-BASIC';
-        8 : R := 'GW-BASIC';
-        9 : R := 'GW-BASIC';
-        10 : R := 'GW-BASIC';
-        11 : R := 'GW-BASIC';
-        12 : R := 'GW-BASIC';
-        13 : R := 'GW-BASIC';
-        14 : R := 'GW-BASIC';
+        1 : R := 'Zero GW-BASIC';
+        2 : R := 'Zero GW-BASIC';
+        3 : R := 'Zero GW-BASIC';
+        4 : R := 'Zero GW-BASIC';
+        5 : R := 'Zero GW-BASIC';
+        6 : R := 'Zero GW-BASIC';
+        7 : R := 'Zero GW-BASIC';
+        8 : R := 'Zero GW-BASIC';
+        9 : R := 'Zero GW-BASIC';
+        10 : R := 'Zero GW-BASIC';
+        11 : R := 'Zero GW-BASIC';
+        12 : R := 'Zero GW-BASIC';
+        13 : R := 'Zero GW-BASIC';
+        14 : R := 'Zero GW-BASIC';
       End;
     187 :
       Case Lg Of
@@ -21456,6 +21505,12 @@ Begin
     { archive compressee : ouverte par Archive compresse }
     Icon := IC_ARCHIVE; Obj := OB_ARCFILE;
   End
+  Else If ((E = 'D64') Or (E = 'T64')) And FileExists('C:\C64.EXE') Then
+  Begin
+    { disquette (.D64) ou bande (.T64) du C64 : ouverte par l'emulateur
+      C64 en fenetre (les .PRG restent a l'Atari ST) }
+    Icon := IC_C64DSK; Obj := OB_C64DSK;
+  End
   Else If ((E = 'PRG') Or (E = 'APP') Or (E = 'TOS') Or (E = 'TTP')) And FileExists('C:\ATARIST.EXE') Then
   Begin
     { programme de l'Atari ST : lance dans l'emulateur Atari ST en fenetre }
@@ -21574,10 +21629,14 @@ Begin
     OB_ATARIWIN : Icon := IC_ATARIST;
     OB_AMIGAFS : Icon := IC_AMIGAFS;
     OB_AMIGAWIN : Icon := IC_AMIGA;
+    OB_APPLE2WIN : Icon := IC_APPLE2;
+    OB_APPLE2FS : Icon := IC_APPLE2FS;
     OB_OS9WIN : Icon := IC_OS9;
     OB_OS9FS : Icon := IC_OS9FS;
     OB_OS9L2WIN : Icon := IC_OS9L2;
     OB_OS9L2FS : Icon := IC_OS9L2FS;
+    OB_C64WIN : Icon := IC_C64;
+    OB_C64FS : Icon := IC_C64FS;
     OB_SHUTDOWN : Icon := IC_SHUTDOWN;
     OB_WINLIST : Icon := IC_WINLIST;
     OB_INFO : Icon := IC_INFO;
@@ -21875,7 +21934,7 @@ Begin
     OB_IMAGE : SortCat := 23;
     OB_SOUND, OB_SONG, OB_MP3 : SortCat := 24;
     OB_ARCFILE : SortCat := 25;
-    OB_ATARIPRG, OB_AMIGAHNK : SortCat := 10;
+    OB_ATARIPRG, OB_AMIGAHNK, OB_C64DSK : SortCat := 10;
   Else
     SortCat := 10;
   End;
@@ -22130,6 +22189,24 @@ Begin
         Begin
           Dummy := NewItem(V, IC_AMIGA, OB_AMIGAWIN, 'Fen'#136'tre Amiga', '');
           Dummy := NewItem(V, IC_AMIGAFS, OB_AMIGAFS, 'Amiga plein '#130'cran', '');
+        End;
+        { Emulateur C64 (APPS/C64.PAS) : 6510, VIC-II, SID et CIA, demarre
+          sur la ROM maison (C:\C64ROM.BIN, KERNAL et BASIC V2 ecrits en
+          Pascal, compiles par OS2PC -CC64ROM) ; fenetre de PM ou sa propre
+          session plein ecran (VESA 640 x 480) }
+        If FileExists('C:\C64.EXE') Then
+        Begin
+          Dummy := NewItem(V, IC_C64, OB_C64WIN, 'Fen'#136'tre C64', '');
+          Dummy := NewItem(V, IC_C64FS, OB_C64FS, 'C64 plein '#130'cran', '');
+        End;
+        { Apple II (APPS/APPLE2.PAS) : emulateur de l'Apple II+ dont la ROM
+          (moniteur et BASIC compatible Applesoft) est ecrite en Pascal et
+          compilee par OS2PC -CAPPLEIIROM ; fenetre de PM ou sa propre
+          session plein ecran (VESA 640 x 480) }
+        If FileExists('C:\APPLE2.EXE') Then
+        Begin
+          Dummy := NewItem(V, IC_APPLE2, OB_APPLE2WIN, 'Fen'#136'tre Apple II', '');
+          Dummy := NewItem(V, IC_APPLE2FS, OB_APPLE2FS, 'Apple II plein '#130'cran', '');
         End;
         { OS-9 Level I (APPS/OS9.PAS) : terminal OS-9 du Color Computer,
           emulateur du 68B09E et noyau OS-9 recrits en Pascal ; fenetre de
@@ -22418,6 +22495,18 @@ Begin
           CloneDRAW), apres Acces ; dessins d'exemple dans C:\AUTRACAD }
         If FileExists('C:\AUTRACAD.EXE') Then
           Dummy := NewItem(V, IC_AUTRACAD, OB_GAME, 'AutraCAD', 'C:\AUTRACAD.EXE');
+        { Edit : editeur de texte en mode texte (EDIT.PAS, portage d'EDIT.PAS
+          de Pasdows95), apres Acces ; programme VIO : lance dans une
+          fenetre OS/2 (RunWindowOf), aussi utilisable en plein ecran par
+          la commande EDIT de l'Invite de commandes }
+        If FileExists('C:\EDIT.EXE') Then
+          Dummy := NewItem(V, IC_EDIT, OB_GAME, 'Edit (mode texte)', 'C:\EDIT.EXE');
+        { Zero 1-2-3 : tableur en mode texte facon Lotus 1-2-3 (123.PAS,
+          d'apres le prototype de Corail), apres Edit ; programme VIO : lance
+          dans une fenetre OS/2 (RunWindowOf), aussi en plein ecran par la
+          commande 123 ; sans fichier, il se place dans C:\123 (exemples) }
+        If FileExists('C:\123.EXE') Then
+          Dummy := NewItem(V, IC_LOTUS123, OB_GAME, 'Zero 1-2-3', 'C:\123.EXE');
       End;
     VK_LEISURE :
       Begin
@@ -22676,6 +22765,10 @@ Begin
         { debogueur des programmes d'OS/2-0 (dans l'esprit de Turbo Debugger) }
         If FileExists('C:\OS2DBG.EXE') Then
           Dummy := NewItem(V, IC_DEBUGGER, OB_GAME, 'OS2-Zero Debugger', 'C:\OS2DBG.EXE');
+        { Zero CodeView : debogueur en mode texte (menus de CodeView), lance
+          dans une fenetre OS/2 ; exemple CVDEMO dans C:\CV }
+        If FileExists('C:\CV.EXE') Then
+          Dummy := NewItem(V, IC_CV, OB_GAME, 'Zero CodeView', 'C:\CV.EXE');
         { copie du code source d'OS/2-0 depuis GitHub }
         If FileExists('C:\GETSRC.EXE') Then
           Dummy := NewItem(V, IC_GETSRC, OB_GAME, 'T' + Chr(130) + 'l' + Chr(130) + 'charger le code source d''OS2-Zero',
@@ -22686,10 +22779,10 @@ Begin
           Dummy := NewItem(V, IC_GITCLI, OB_GAME, 'Client GitHub', 'C:\GITCLI.EXE');
         If FileExists('C:\SVNCLI.EXE') Then
           Dummy := NewItem(V, IC_SVNCLI, OB_GAME, 'Client SVN', 'C:\SVNCLI.EXE');
-        { GW-BASIC : interpreteur BASIC (depot GWBASIC-0), exemples dans
+        { Zero GW-BASIC : interpreteur BASIC (depot GWBASIC-0), exemples dans
           C:\GWBASIC }
         If FileExists('C:\GWBASIC.EXE') Then
-          Dummy := NewItem(V, IC_GWBASIC, OB_GAME, 'GW-BASIC', 'C:\GWBASIC.EXE');
+          Dummy := NewItem(V, IC_GWBASIC, OB_GAME, 'Zero GW-BASIC', 'C:\GWBASIC.EXE');
         { Pascal/4 Developer : EDI du langage Pascal/4 (compilateur
           PASCAL4.EXE), concepteur de formulaires, importation ABAP/4 }
         If FileExists('C:\P4DEV.EXE') Then
@@ -22710,6 +22803,23 @@ Begin
           exemples dans C:\QBASIC }
         If FileExists('C:\QBASIC.EXE') Then
           Dummy := NewItem(V, IC_QBASIC, OB_GAME, 'Zero QBasic', 'C:\QBASIC.EXE');
+        { Reference des API d'OS2-Zero : livre APIREF.INF (chaque DLL et
+          chaque fonction exportee, avec des exemples), ouvert par VIEW }
+        If FileExists('C:\APIREF.INF') And FileExists('C:\VIEW.EXE') Then
+          Dummy := NewItem(V, IC_APIREF, OB_GAME, 'R'#130'f'#130'rence des API', 'C:\APIREF.INF');
+        { Zero Turbo Pascal : EDI en mode texte (plein ecran ou fenetre OS/2)
+          qui compile par OS2PC }
+        If FileExists('C:\TURBO.EXE') Then
+          Dummy := NewItem(V, IC_TURBO, OB_GAME, 'Zero Turbo Pascal', 'C:\TURBO.EXE');
+        { Zero QuickPascal : EDI texte a la facon de QuickPascal (plein
+          ecran ou fenetre OS/2), compile avec OS2PC --quickpascal,
+          exemples dans C:\QP }
+        If FileExists('C:\QP.EXE') Then
+          Dummy := NewItem(V, IC_QP, OB_GAME, 'Zero QuickPascal', 'C:\QP.EXE');
+        { Zero Turbo Debugger : debogueur en mode texte (plein ecran ou
+          fenetre OS/2) des programmes 32 bits, fenetre CPU, points d'arret }
+        If FileExists('C:\TD.EXE') Then
+          Dummy := NewItem(V, IC_TD, OB_GAME, 'Zero Turbo Debugger', 'C:\TD.EXE');
         { Zero C# Developer : EDI du compilateur Zero C# (CSC.EXE, cibles
           OS/2, Windows et DOS), exemples dans C:\CSHARP }
         If FileExists('C:\CSDEV.EXE') Then
@@ -24643,6 +24753,59 @@ Begin
         GBox(Hps, X + 21, Y + 4, X + 25, Y + 6, CLR_DARKCYAN, DRO_FILL);
         GBox(Hps, X + 27, Y + 4, X + 28, Y + 6, CLR_DARKCYAN, DRO_FILL);
       End;
+    IC_EDIT :
+      Begin
+        { petit ecran en mode texte : fond noir borde de gris fonce }
+        FBox(Hps, X + 2, Y + 3, X + 29, Y + 28, CLR_BLACK, CLR_DARKGRAY);
+        { barre de menus grise et ses titres }
+        GBox(Hps, X + 3, Y + 24, X + 28, Y + 27, CLR_PALEGRAY, DRO_FILL);
+        GLn(Hps, X + 5, Y + 25, X + 9, Y + 25, CLR_BLACK);
+        GLn(Hps, X + 12, Y + 25, X + 16, Y + 25, CLR_BLACK);
+        GLn(Hps, X + 19, Y + 25, X + 23, Y + 25, CLR_BLACK);
+        { cadre de la fenetre d'edition et nom du fichier au centre }
+        GLn(Hps, X + 4, Y + 22, X + 27, Y + 22, CLR_PALEGRAY);
+        GLn(Hps, X + 4, Y + 8, X + 4, Y + 22, CLR_PALEGRAY);
+        GLn(Hps, X + 27, Y + 8, X + 27, Y + 22, CLR_PALEGRAY);
+        GBox(Hps, X + 12, Y + 21, X + 19, Y + 23, CLR_PALEGRAY, DRO_FILL);
+        { lignes de texte gris clair et curseur blanc }
+        GLn(Hps, X + 6, Y + 19, X + 20, Y + 19, CLR_PALEGRAY);
+        GLn(Hps, X + 6, Y + 16, X + 24, Y + 16, CLR_PALEGRAY);
+        GLn(Hps, X + 8, Y + 13, X + 18, Y + 13, CLR_PALEGRAY);
+        GLn(Hps, X + 8, Y + 10, X + 15, Y + 10, CLR_PALEGRAY);
+        GBox(Hps, X + 17, Y + 10, X + 18, Y + 11, CLR_WHITE, DRO_FILL);
+        { ligne d'etat grise }
+        GBox(Hps, X + 3, Y + 4, X + 28, Y + 6, CLR_PALEGRAY, DRO_FILL);
+        GLn(Hps, X + 5, Y + 5, X + 12, Y + 5, CLR_DARKGRAY);
+        GLn(Hps, X + 18, Y + 5, X + 26, Y + 5, CLR_DARKGRAY);
+      End;
+    IC_LOTUS123 :
+      Begin
+        { ecran en mode texte : fond noir borde de gris fonce }
+        FBox(Hps, X + 2, Y + 3, X + 29, Y + 28, CLR_BLACK, CLR_DARKGRAY);
+        { panneau de commande : adresse de la cellule et indicateur PRET }
+        GLn(Hps, X + 4, Y + 26, X + 10, Y + 26, CLR_PALEGRAY);
+        GBox(Hps, X + 23, Y + 25, X + 27, Y + 27, CLR_PALEGRAY, DRO_FILL);
+        GLn(Hps, X + 4, Y + 24, X + 16, Y + 24, CLR_PALEGRAY);
+        { bordure cyan des colonnes (en haut) et des lignes (a gauche) }
+        GBox(Hps, X + 3, Y + 20, X + 28, Y + 22, CLR_CYAN, DRO_FILL);
+        GBox(Hps, X + 3, Y + 5, X + 6, Y + 19, CLR_CYAN, DRO_FILL);
+        GLn(Hps, X + 11, Y + 21, X + 12, Y + 21, CLR_BLACK);
+        GLn(Hps, X + 18, Y + 21, X + 19, Y + 21, CLR_BLACK);
+        GLn(Hps, X + 25, Y + 21, X + 26, Y + 21, CLR_BLACK);
+        { cellules : nombres verts alignes a droite }
+        GLn(Hps, X + 10, Y + 17, X + 13, Y + 17, CLR_GREEN);
+        GLn(Hps, X + 17, Y + 17, X + 20, Y + 17, CLR_GREEN);
+        GLn(Hps, X + 9, Y + 14, X + 13, Y + 14, CLR_GREEN);
+        GLn(Hps, X + 16, Y + 11, X + 20, Y + 11, CLR_GREEN);
+        GLn(Hps, X + 10, Y + 8, X + 13, Y + 8, CLR_GREEN);
+        { pointeur de cellule gris }
+        GBox(Hps, X + 15, Y + 13, X + 21, Y + 15, CLR_PALEGRAY, DRO_FILL);
+        GLn(Hps, X + 17, Y + 14, X + 20, Y + 14, CLR_BLACK);
+        { petit histogramme rouge et jaune }
+        GBox(Hps, X + 23, Y + 6, X + 24, Y + 12, CLR_RED, DRO_FILL);
+        GBox(Hps, X + 26, Y + 6, X + 27, Y + 17, CLR_YELLOW, DRO_FILL);
+        GLn(Hps, X + 22, Y + 5, X + 28, Y + 5, CLR_WHITE);
+      End;
     IC_CMSADMIN :
       Begin
         { page Web : barre de titre bleu nuit, titre bleu, lignes de texte }
@@ -25532,6 +25695,28 @@ Begin
         GLn(Hps, X + 18, Y + 14, X + 26, Y + 14, CLR_DARKGRAY);
         GLn(Hps, X + 18, Y + 11, X + 24, Y + 11, CLR_DARKGRAY);
       End;
+    IC_APIREF :
+      Begin
+        { livre de reference ferme : couverture bleu fonce, tranche de
+          pages blanches, titre API en blanc, onglets rouge, jaune et vert }
+        GBox(Hps, X + 5, Y + 2, X + 27, Y + 4, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 4, Y + 4, X + 26, Y + 29, CLR_DARKBLUE, DRO_FILL);
+        GBox(Hps, X + 4, Y + 2, X + 27, Y + 29, CLR_BLACK, DRO_OUTLINE);
+        GLn(Hps, X + 7, Y + 4, X + 7, Y + 29, CLR_BLUE);
+        GBox(Hps, X + 27, Y + 22, X + 30, Y + 25, CLR_RED, DRO_FILL);
+        GBox(Hps, X + 27, Y + 16, X + 30, Y + 19, CLR_YELLOW, DRO_FILL);
+        GBox(Hps, X + 27, Y + 10, X + 30, Y + 13, CLR_GREEN, DRO_FILL);
+        { lettres A P I en traits blancs }
+        GLn(Hps, X + 10, Y + 14, X + 12, Y + 22, CLR_WHITE);
+        GLn(Hps, X + 12, Y + 22, X + 14, Y + 14, CLR_WHITE);
+        GLn(Hps, X + 11, Y + 17, X + 13, Y + 17, CLR_WHITE);
+        GLn(Hps, X + 16, Y + 14, X + 16, Y + 22, CLR_WHITE);
+        GLn(Hps, X + 16, Y + 22, X + 19, Y + 22, CLR_WHITE);
+        GLn(Hps, X + 19, Y + 22, X + 19, Y + 18, CLR_WHITE);
+        GLn(Hps, X + 19, Y + 18, X + 16, Y + 18, CLR_WHITE);
+        GLn(Hps, X + 22, Y + 14, X + 22, Y + 22, CLR_WHITE);
+        GLn(Hps, X + 10, Y + 9, X + 22, Y + 9, CLR_PALEGRAY);
+      End;
     IC_MANETTE :
       Begin
         { manette de jeu : gachettes, corps gris fonce et poignees,
@@ -26374,6 +26559,27 @@ Begin
         GDisc(Hps, X + 14, Y + 21, 1, CLR_WHITE);
         GDisc(Hps, X + 24, Y + 26, 1, CLR_GREEN);
       End;
+    IC_CV :
+      Begin
+        { ecran bleu du debogueur : barre de menus grise, volet des
+          registres a droite, ligne du point d'arret (rouge) et ligne
+          courante (cyan), insecte noir en bas a droite }
+        FBox(Hps, X + 1, Y + 3, X + 30, Y + 28, CLR_DARKBLUE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 24, X + 29, Y + 27, CLR_PALEGRAY, DRO_FILL);
+        GLn(Hps, X + 22, Y + 4, X + 22, Y + 23, CLR_CYAN);
+        GLn(Hps, X + 24, Y + 21, X + 28, Y + 21, CLR_WHITE);
+        GLn(Hps, X + 24, Y + 18, X + 28, Y + 18, CLR_WHITE);
+        GLn(Hps, X + 4, Y + 21, X + 18, Y + 21, CLR_WHITE);
+        GBox(Hps, X + 2, Y + 15, X + 21, Y + 17, CLR_RED, DRO_FILL);
+        GBox(Hps, X + 2, Y + 11, X + 21, Y + 13, CLR_CYAN, DRO_FILL);
+        GLn(Hps, X + 4, Y + 7, X + 14, Y + 7, CLR_WHITE);
+        GLn(Hps, X + 20, Y + 9, X + 30, Y + 3, CLR_BLACK);
+        GLn(Hps, X + 20, Y + 3, X + 30, Y + 9, CLR_BLACK);
+        GLn(Hps, X + 19, Y + 6, X + 31, Y + 6, CLR_BLACK);
+        GDisc(Hps, X + 25, Y + 6, 3, CLR_BLACK);
+        GDisc(Hps, X + 25, Y + 10, 2, CLR_BLACK);
+        GDisc(Hps, X + 24, Y + 6, 1, CLR_DARKGRAY);
+      End;
     IC_QBASIC :
       Begin
         { ecran bleu de l'editeur : barre de menus grise, lignes de code
@@ -26386,6 +26592,79 @@ Begin
         GLn(Hps, X + 7, Y + 11, X + 18, Y + 11, CLR_WHITE);
         GLn(Hps, X + 4, Y + 8, X + 12, Y + 8, CLR_YELLOW);
         GBox(Hps, X + 2, Y + 4, X + 29, Y + 5, CLR_CYAN, DRO_FILL);
+      End;
+    IC_TURBO :
+      Begin
+        { ecran bleu de Zero Turbo Pascal : barre de menus grise, fenetre a
+          double cadre blanc, lignes de code blanches et jaunes, boite grise
+          de compilation avec son bouton vert }
+        FBox(Hps, X + 1, Y + 3, X + 30, Y + 28, CLR_DARKBLUE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 24, X + 29, Y + 27, CLR_PALEGRAY, DRO_FILL);
+        GLn(Hps, X + 4, Y + 26, X + 5, Y + 26, CLR_RED);
+        GLn(Hps, X + 10, Y + 26, X + 11, Y + 26, CLR_RED);
+        GLn(Hps, X + 16, Y + 26, X + 17, Y + 26, CLR_RED);
+        GBox(Hps, X + 3, Y + 6, X + 28, Y + 22, CLR_WHITE, DRO_OUTLINE);
+        GBox(Hps, X + 5, Y + 8, X + 26, Y + 20, CLR_WHITE, DRO_OUTLINE);
+        GLn(Hps, X + 7, Y + 18, X + 15, Y + 18, CLR_WHITE);
+        GLn(Hps, X + 9, Y + 16, X + 20, Y + 16, CLR_YELLOW);
+        GLn(Hps, X + 9, Y + 14, X + 17, Y + 14, CLR_WHITE);
+        GLn(Hps, X + 7, Y + 12, X + 12, Y + 12, CLR_WHITE);
+        FBox(Hps, X + 14, Y + 9, X + 29, Y + 15, CLR_PALEGRAY, CLR_BLACK);
+        GBox(Hps, X + 18, Y + 10, X + 25, Y + 11, CLR_GREEN, DRO_FILL);
+        GBox(Hps, X + 2, Y + 4, X + 29, Y + 4, CLR_CYAN, DRO_FILL);
+      End;
+    IC_QP :
+      Begin
+        { ecran de Zero QuickPascal : barre de menus grise, volet d'aide
+          noir (liens entre fleches vertes), editeur bleu (code blanc et
+          jaune), ligne d'etat grise }
+        FBox(Hps, X + 1, Y + 2, X + 30, Y + 29, CLR_DARKBLUE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 26, X + 29, Y + 28, CLR_PALEGRAY, DRO_FILL);
+        GBox(Hps, X + 2, Y + 17, X + 29, Y + 25, CLR_BLACK, DRO_FILL);
+        GLn(Hps, X + 4, Y + 22, X + 5, Y + 23, CLR_GREEN);
+        GLn(Hps, X + 4, Y + 22, X + 5, Y + 21, CLR_GREEN);
+        GLn(Hps, X + 7, Y + 22, X + 14, Y + 22, CLR_WHITE);
+        GLn(Hps, X + 16, Y + 21, X + 16, Y + 23, CLR_GREEN);
+        GLn(Hps, X + 4, Y + 19, X + 20, Y + 19, CLR_PALEGRAY);
+        GLn(Hps, X + 2, Y + 16, X + 29, Y + 16, CLR_WHITE);
+        GLn(Hps, X + 4, Y + 13, X + 14, Y + 13, CLR_WHITE);
+        GLn(Hps, X + 6, Y + 10, X + 22, Y + 10, CLR_YELLOW);
+        GLn(Hps, X + 6, Y + 7, X + 17, Y + 7, CLR_CYAN);
+        GBox(Hps, X + 2, Y + 3, X + 29, Y + 4, CLR_PALEGRAY, DRO_FILL);
+      End;
+    IC_TD :
+      Begin
+        { ecran bleu de Zero Turbo Debugger : barre de menus grise, fenetre
+          CPU cyan a double cadre blanc, ligne rouge du point d'arret, ligne
+          choisie bleue au triangle blanc, volet des registres, coccinelle }
+        FBox(Hps, X + 1, Y + 3, X + 30, Y + 28, CLR_DARKBLUE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 24, X + 29, Y + 27, CLR_PALEGRAY, DRO_FILL);
+        GLn(Hps, X + 4, Y + 26, X + 5, Y + 26, CLR_RED);
+        GLn(Hps, X + 10, Y + 26, X + 11, Y + 26, CLR_RED);
+        GLn(Hps, X + 16, Y + 26, X + 17, Y + 26, CLR_RED);
+        GBox(Hps, X + 3, Y + 5, X + 28, Y + 22, CLR_CYAN, DRO_FILL);
+        GBox(Hps, X + 3, Y + 5, X + 28, Y + 22, CLR_WHITE, DRO_OUTLINE);
+        GBox(Hps, X + 4, Y + 6, X + 27, Y + 21, CLR_WHITE, DRO_OUTLINE);
+        GLn(Hps, X + 20, Y + 7, X + 20, Y + 20, CLR_BLACK);
+        GLn(Hps, X + 6, Y + 19, X + 17, Y + 19, CLR_BLACK);
+        GBox(Hps, X + 5, Y + 16, X + 19, Y + 17, CLR_RED, DRO_FILL);
+        GLn(Hps, X + 6, Y + 14, X + 15, Y + 14, CLR_BLACK);
+        GBox(Hps, X + 5, Y + 11, X + 19, Y + 12, CLR_BLUE, DRO_FILL);
+        GLn(Hps, X + 6, Y + 11, X + 6, Y + 12, CLR_WHITE);
+        GLn(Hps, X + 7, Y + 11, X + 7, Y + 12, CLR_WHITE);
+        GLn(Hps, X + 6, Y + 9, X + 13, Y + 9, CLR_BLACK);
+        GLn(Hps, X + 22, Y + 19, X + 26, Y + 19, CLR_BLACK);
+        GLn(Hps, X + 22, Y + 17, X + 25, Y + 17, CLR_BLACK);
+        GLn(Hps, X + 22, Y + 15, X + 26, Y + 15, CLR_BLACK);
+        GLn(Hps, X + 22, Y + 13, X + 24, Y + 13, CLR_BLACK);
+        { coccinelle : corps rouge, tete et points noirs }
+        GDisc(Hps, X + 24, Y + 8, 5, CLR_BLACK);
+        GDisc(Hps, X + 24, Y + 8, 4, CLR_RED);
+        GDisc(Hps, X + 28, Y + 8, 2, CLR_BLACK);
+        GLn(Hps, X + 20, Y + 8, X + 27, Y + 8, CLR_BLACK);
+        GDisc(Hps, X + 22, Y + 10, 1, CLR_BLACK);
+        GDisc(Hps, X + 23, Y + 6, 1, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 4, X + 29, Y + 4, CLR_CYAN, DRO_FILL);
       End;
     IC_CSDEV :
       Begin
@@ -26868,6 +27147,51 @@ Begin
           GBox(Hps, X + 26, Y + 4, X + 29, Y + 8, CLR_DARKGRAY, DRO_FILL);
         End;
       End;
+    IC_APPLE2, IC_APPLE2FS :
+      Begin
+        { moniteur gris fonce a ecran noir : invite ] et curseur verts ;
+          fenetre : pose sur un boitier-clavier beige (dessus gris clair,
+          bandeau brun, rangees de touches) avec deux lecteurs de disquette
+          a cote ; plein ecran : le moniteur seul, plus grand, sur son pied,
+          l'ecran montrant ][ et deux lignes de texte }
+        If Icon = IC_APPLE2FS Then
+        Begin
+          FBox(Hps, X + 1, Y + 7, X + 30, Y + 30, CLR_DARKGRAY, CLR_BLACK);
+          GBox(Hps, X + 12, Y + 4, X + 19, Y + 6, CLR_DARKGRAY, DRO_FILL);
+          GBox(Hps, X + 7, Y + 2, X + 24, Y + 3, CLR_DARKGRAY, DRO_FILL);
+          GBox(Hps, X + 3, Y + 9, X + 28, Y + 28, CLR_BLACK, DRO_FILL);
+          { ][ en haut de l'ecran }
+          GLn(Hps, X + 11, Y + 21, X + 11, Y + 26, CLR_GREEN);
+          GLn(Hps, X + 9, Y + 26, X + 11, Y + 26, CLR_GREEN);
+          GLn(Hps, X + 9, Y + 21, X + 11, Y + 21, CLR_GREEN);
+          GLn(Hps, X + 14, Y + 21, X + 14, Y + 26, CLR_GREEN);
+          GLn(Hps, X + 14, Y + 26, X + 16, Y + 26, CLR_GREEN);
+          GLn(Hps, X + 14, Y + 21, X + 16, Y + 21, CLR_GREEN);
+          GLn(Hps, X + 5, Y + 17, X + 24, Y + 17, CLR_GREEN);
+          GLn(Hps, X + 5, Y + 14, X + 18, Y + 14, CLR_GREEN);
+          GBox(Hps, X + 5, Y + 10, X + 7, Y + 12, CLR_GREEN, DRO_FILL);
+        End
+        Else
+        Begin
+          FBox(Hps, X + 5, Y + 14, X + 22, Y + 30, CLR_DARKGRAY, CLR_BLACK);
+          GBox(Hps, X + 7, Y + 16, X + 20, Y + 28, CLR_BLACK, DRO_FILL);
+          GLn(Hps, X + 9, Y + 20, X + 9, Y + 25, CLR_GREEN);
+          GLn(Hps, X + 8, Y + 25, X + 9, Y + 25, CLR_GREEN);
+          GLn(Hps, X + 8, Y + 20, X + 9, Y + 20, CLR_GREEN);
+          GBox(Hps, X + 11, Y + 20, X + 13, Y + 22, CLR_GREEN, DRO_FILL);
+          { deux lecteurs de disquette empiles a droite }
+          FBox(Hps, X + 23, Y + 21, X + 31, Y + 26, CLR_PALEGRAY, CLR_BLACK);
+          GLn(Hps, X + 24, Y + 24, X + 30, Y + 24, CLR_BLACK);
+          FBox(Hps, X + 23, Y + 14, X + 31, Y + 19, CLR_PALEGRAY, CLR_BLACK);
+          GLn(Hps, X + 24, Y + 17, X + 30, Y + 17, CLR_BLACK);
+          { boitier-clavier : dessus gris clair, bandeau brun, touches }
+          FBox(Hps, X + 0, Y + 1, X + 31, Y + 12, CLR_PALEGRAY, CLR_BLACK);
+          GBox(Hps, X + 1, Y + 10, X + 30, Y + 11, CLR_BROWN, DRO_FILL);
+          For R := 0 To 2 Do
+            GLn(Hps, X + 3 + R, Y + 7 - R * 2, X + 26 - R, Y + 7 - R * 2, CLR_DARKGRAY);
+          GBox(Hps, X + 10, Y + 2, X + 21, Y + 2, CLR_DARKGRAY, DRO_FILL);
+        End;
+      End;
     IC_AMIGA, IC_AMIGAFS :
       Begin
         { moniteur blanc a ecran gris du Workbench : barre de titre blanche,
@@ -27003,6 +27327,54 @@ Begin
             GLn(Hps, X + 4 + R, Y + 7 - R * 2, X + 23 - R, Y + 7 - R * 2, CLR_PALEGRAY);
           GBox(Hps, X + 27, Y + 4, X + 29, Y + 5, CLR_RED, DRO_FILL);
         End;
+      End;
+    IC_C64, IC_C64FS :
+      Begin
+        { televiseur gris : ecran bleu a bordure bleu clair, lignes de texte
+          bleu clair (l'ecran d'accueil et READY.) et curseur ; fenetre : pose
+          sur un ordinateur-clavier brun a touches beiges (et une touche de
+          fonction plus claire a droite) ; plein ecran : le televiseur seul,
+          plus grand, sur son pied }
+        If Icon = IC_C64FS Then
+        Begin
+          FBox(Hps, X + 1, Y + 7, X + 30, Y + 30, CLR_PALEGRAY, CLR_BLACK);
+          GBox(Hps, X + 12, Y + 4, X + 19, Y + 6, CLR_DARKGRAY, DRO_FILL);
+          GBox(Hps, X + 7, Y + 2, X + 24, Y + 3, CLR_DARKGRAY, DRO_FILL);
+          GBox(Hps, X + 3, Y + 9, X + 28, Y + 28, CLR_CYAN, DRO_FILL);
+          GBox(Hps, X + 5, Y + 11, X + 26, Y + 26, CLR_DARKBLUE, DRO_FILL);
+          GLn(Hps, X + 7, Y + 24, X + 24, Y + 24, CLR_CYAN);
+          GLn(Hps, X + 7, Y + 21, X + 21, Y + 21, CLR_CYAN);
+          GLn(Hps, X + 7, Y + 17, X + 12, Y + 17, CLR_CYAN);
+          GBox(Hps, X + 7, Y + 13, X + 8, Y + 15, CLR_CYAN, DRO_FILL);
+        End
+        Else
+        Begin
+          FBox(Hps, X + 4, Y + 12, X + 27, Y + 30, CLR_PALEGRAY, CLR_BLACK);
+          GBox(Hps, X + 6, Y + 14, X + 25, Y + 28, CLR_CYAN, DRO_FILL);
+          GBox(Hps, X + 8, Y + 16, X + 23, Y + 26, CLR_DARKBLUE, DRO_FILL);
+          GLn(Hps, X + 9, Y + 24, X + 21, Y + 24, CLR_CYAN);
+          GLn(Hps, X + 9, Y + 21, X + 13, Y + 21, CLR_CYAN);
+          GBox(Hps, X + 9, Y + 18, X + 10, Y + 19, CLR_CYAN, DRO_FILL);
+          { ordinateur-clavier brun, touches beiges }
+          FBox(Hps, X + 0, Y + 1, X + 31, Y + 10, CLR_BROWN, CLR_BLACK);
+          For R := 0 To 2 Do
+            GLn(Hps, X + 3 + R, Y + 8 - R * 2, X + 23 - R, Y + 8 - R * 2, CLR_PALEGRAY);
+          GLn(Hps, X + 8, Y + 2, X + 18, Y + 2, CLR_PALEGRAY);
+          GBox(Hps, X + 26, Y + 3, X + 29, Y + 8, CLR_PALEGRAY, DRO_FILL);
+        End;
+      End;
+    IC_C64DSK :
+      Begin
+        { disquette noire de 5 pouces 1/4 : trou central, fenetre de lecture,
+          encoche, etiquette bleue }
+        FBox(Hps, X + 3, Y + 1, X + 28, Y + 28, CLR_BLACK, CLR_DARKGRAY);
+        GBox(Hps, X + 6, Y + 21, X + 25, Y + 26, CLR_BLUE, DRO_FILL);
+        GLn(Hps, X + 8, Y + 24, X + 22, Y + 24, CLR_WHITE);
+        GLn(Hps, X + 8, Y + 22, X + 17, Y + 22, CLR_WHITE);
+        FBox(Hps, X + 12, Y + 10, X + 19, Y + 17, CLR_PALEGRAY, CLR_DARKGRAY);
+        GBox(Hps, X + 14, Y + 12, X + 17, Y + 15, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 14, Y + 2, X + 17, Y + 8, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 3, Y + 18, X + 4, Y + 20, CLR_WHITE, DRO_FILL);
       End;
     IC_ZPSHELL :
       Begin
@@ -29727,6 +30099,10 @@ Begin
     OB_ATARIFS : T := T + ' : '#130'mulateur Atari ST C:\ATARIST.EXE dans sa propre session plein '#130'cran (Ctrl+'#144'chap revient au bureau).';
     OB_AMIGAWIN : T := T + ' : '#130'mulateur Amiga C:\AMIGA.EXE (AmigaOS, AmigaDOS et Workbench) dans une fen'#136'tre de PM.';
     OB_AMIGAFS : T := T + ' : '#130'mulateur Amiga C:\AMIGA.EXE dans sa propre session plein '#130'cran (Ctrl+'#144'chap revient au bureau).';
+    OB_C64WIN : T := T + ' : '#130'mulateur C64 C:\C64.EXE (ROM maison : KERNAL et BASIC V2 en Pascal) dans une fen'#136'tre de PM ; lecteur 8 = C:\C64.';
+    OB_C64FS : T := T + ' : '#130'mulateur C64 C:\C64.EXE dans sa propre session plein '#130'cran (F12 termine, Ctrl+'#144'chap revient au bureau).';
+    OB_APPLE2WIN : T := T + ' : '#130'mulateur Apple II C:\APPLE2.EXE (ROM maison : moniteur et BASIC) dans une fen'#136'tre de PM.';
+    OB_APPLE2FS : T := T + ' : '#130'mulateur Apple II C:\APPLE2.EXE dans sa propre session plein '#130'cran (Ctrl+'#144'chap revient au bureau).';
     OB_OS9WIN : T := T + ' : terminal OS-9 Level I C:\OS9.EXE ('#130'mulateur du 68B09E, shell et disques RBF) dans une fen'#136'tre de PM.';
     OB_OS9FS : T := T + ' : terminal OS-9 Level I C:\OS9.EXE dans sa propre session plein '#130'cran (Alt+F4 ou bye pour quitter).';
     OB_OS9L2WIN : T := T + ' : OS-9 Level II du CoCo 3 (C:\OS9.EXE /L2) dans une fen'#136'tre de PM : control -e et gshell lanc'#130's d''office (Multi-Vue).';
@@ -29805,6 +30181,19 @@ Begin
       Exit;
     End;
     If It(TK)^.Obj = OB_DIR Then Dest := It(TK)^.Path;
+    { fichier depose sur Fenetre C64 ou C64 plein ecran : l'emulateur
+      l'ouvre (.PRG, .D64, .T64, .BAS) }
+    If ((It(TK)^.Obj = OB_C64WIN) Or (It(TK)^.Obj = OB_C64FS)) And IsFileItem(S) Then
+    Begin
+      If It(TK)^.Obj = OB_C64FS Then
+      Begin
+        RunTitle := 'C64';
+        RunProgram('C:\C64.EXE', '/FS ' + QArg(It(S)^.Path), '', False);
+        RunTitle := '';
+      End
+      Else RunPm('C:\C64.EXE', QArg(It(S)^.Path));
+      Exit;
+    End;
   End;
   If Dest = '' Then
   Begin
@@ -30595,6 +30984,20 @@ Begin
         RunProgram('C:\OS9.EXE', '/L2 /PLEIN', P, False);
         RunTitle := '';
       End;
+    OB_APPLE2WIN :
+      Begin
+        { Fenetre Apple II : APPLE2.EXE, programme de PM }
+        RunPm('C:\APPLE2.EXE', '');
+      End;
+    OB_APPLE2FS :
+      Begin
+        { Apple II plein ecran : APPLE2.EXE /FS dans sa propre session
+          (VESA 640 x 480 en 256 couleurs ; Ctrl+Echap revient au bureau) }
+        If Vw(V)^.Kind = VK_DIR Then P := Vw(V)^.Path Else P := '';
+        RunTitle := 'Apple II';
+        RunProgram('C:\APPLE2.EXE', '/FS', P, False);
+        RunTitle := '';
+      End;
     OB_AMIGAFS :
       Begin
         { Amiga plein ecran : AMIGA.EXE /FS dans sa propre session
@@ -30602,6 +31005,21 @@ Begin
         If Vw(V)^.Kind = VK_DIR Then P := Vw(V)^.Path Else P := '';
         RunTitle := 'Amiga';
         RunProgram('C:\AMIGA.EXE', '/FS', P, False);
+        RunTitle := '';
+      End;
+    OB_C64WIN :
+      Begin
+        { Fenetre C64 : C64.EXE, programme de PM }
+        RunPm('C:\C64.EXE', '');
+      End;
+    OB_C64FS :
+      Begin
+        { C64 plein ecran : C64.EXE /FS dans sa propre session (VESA
+          640 x 480 en 256 couleurs, sinon VGA 320 x 200 ; F12 termine,
+          Ctrl+Echap revient au bureau) }
+        If Vw(V)^.Kind = VK_DIR Then P := Vw(V)^.Path Else P := '';
+        RunTitle := 'C64';
+        RunProgram('C:\C64.EXE', '/FS', P, False);
         RunTitle := '';
       End;
     OB_ATARIWIN :
@@ -30688,6 +31106,10 @@ Begin
         CMDREF.INF (sans argument, il n'affichait que sa syntaxe) }
       If (UpStr(It(K)^.Path) = 'C:\VIEW.EXE') And FileExists('C:\CMDREF.INF') Then
         RunPm(It(K)^.Path, 'C:\CMDREF.INF')
+      { livre en ligne (.INF, ex. Reference des API) : ouvert par VIEW }
+      Else If (Length(It(K)^.Path) > 4) And
+              (UpStr(Copy(It(K)^.Path, Length(It(K)^.Path) - 3, 4)) = '.INF') Then
+        RunPm('C:\VIEW.EXE', It(K)^.Path)
       Else If IsPmProgram(It(K)^.Path) Then RunPm(It(K)^.Path, '')
       Else RunWindowOf(It(K)^.Path, It(K)^.Name, DirOf(It(K)^.Path));
     End;
@@ -30705,6 +31127,7 @@ Begin
     OB_ARCFILE : RunPm('C:\ARCHIVE.EXE', QArg(It(K)^.Path));
     OB_ATARIPRG : RunPm('C:\ATARIST.EXE', QArg(It(K)^.Path));
     OB_AMIGAHNK : RunPm('C:\AMIGA.EXE', QArg(It(K)^.Path));
+    OB_C64DSK : RunPm('C:\C64.EXE', QArg(It(K)^.Path));
     OB_IMAGE : RunPm(PaintPath, QArg(It(K)^.Path));
     OB_WORDDOC : RunPm(WordiumPath, QArg(It(K)^.Path));
     OB_XLSDOC : RunPm(ExcelsiorPath, QArg(It(K)^.Path));

@@ -3029,10 +3029,11 @@ Procedure UnknownCommand;Forward;
 { Commandes externes (programmes en mode texte du CD) montrees par HELP
   quand leur fichier est present (repertoire C:\ ou celui de CMD.EXE) }
 Const
- NExtCmd=90;
+ NExtCmd=96;
  ExtCmdName:Array[1..NExtCmd]of String[8]=(
- 'ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CPPC','CREATEDD','CSC','CSCRIPT','CURL','DEBUG','DISKCOMP','DISKCOPY','DISKPC','DOSKEY','EDLIN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PING','PSCRIPT','PYTHON3','REPLACE','RESTORE','RUSTC','SETVER','SHARE','SORT','SQLCMD','SUBST','SYS','TREE','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
+ '123','ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','DEBUG','DISKCOMP','DISKCOPY','DISKPC','DOSKEY','EDIT','EDLIN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PING','PSCRIPT','PYTHON3','QP','REPLACE','RESTORE','RUSTC','SETVER','SHARE','SORT','SQLCMD','SUBST','SYS','TD','TREE','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
  ExtCmdDesc:Array[1..NExtCmd]of String[80]=(
+  'Zero 1-2-3 : tableur fa'#135'on Lotus 1-2-3 (fichiers .WK1, .WKS, .WK3, .WK4)',
   'Compilateur Ada (OS/2, Windows et DOS)',
   'Ouvrir des fichiers de r'#130'pertoires indiqu'#130's comme s''ils '#130'taient ici',
   'Cr'#130'er, lire et extraire des archives ARJ',
@@ -3060,11 +3061,13 @@ Const
   'Zero C# : compilateur C# (LX, PE, MS-DOS)',
   'H'#147'te de script VBScript en mode console (fichiers .VBS)',
   'Transf'#130'rer une adresse URL (HTTP, HTTPS)',
+  'Zero CodeView : d'#130'bogueur en mode texte des programmes',
   'D'#130'boguer un programme',
   'Comparer deux disquettes ou images de disquette',
   'Copier une disquette ou une image de disquette',
   'Copier des fichiers dans une image de disque FAT',
   'Rappel et '#130'dition des commandes tap'#130'es',
+  #144'diteur de texte plein '#130'cran (mode texte, menus, souris)',
   #144'diteur de texte en ligne de commande',
   'Convertir un fichier EXE en binaire (COM)',
   'Compilateur Fortran 77 (OS/2, Windows et DOS)',
@@ -3104,6 +3107,7 @@ Const
   #144'cho ICMP vers un h'#147'te',
   'Interpr'#130'teur de PascalScript (fichiers .PSC)',
   'Interpr'#130'teur Python 3',
+  'Zero QuickPascal : EDI texte, compile avec OS2PC --quickpascal',
   'Remplacer des fichiers',
   'Restaurer les fichiers sauvegard'#130's par BACKUP',
   'Compilateur Rust (OS/2, Windows et DOS)',
@@ -3113,7 +3117,9 @@ Const
   'SQL Server en ligne de commande (fichiers .MDF)',
   'Associer une lettre d''unit'#130' '#133' un r'#130'pertoire',
   'Transf'#130'rer les fichiers syst'#138'me sur un disque',
+  'Zero Turbo Debugger : d'#130'bogueur texte (CPU, points d''arr'#136't)',
   'Afficher l''arbre des r'#130'pertoires',
+  'Zero Turbo Pascal : EDI texte (compilateur OS2PC)',
   'R'#130'cup'#130'rer des fichiers effac'#130's (DELDIR)',
   'Extraire les fichiers d''une image de disque FAT',
   'Extraire les fichiers d''une archive PAK',

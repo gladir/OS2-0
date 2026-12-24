@@ -11,6 +11,9 @@ Library CAMERA;
 
 {$IMAGEBASE $00800000}
 {$R-,S-,I-}
+{ Optimiseur d OS2PC : variables locales et parametres de 32 bits dans
+  ESI, EDI ou EBX, optimisations a lucarne (voir OS2PC.PAS, RvFlush) }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
 
 { Compilation : OS2PC CAMERA.PAS   (produit CAMERA.DLL)
 
@@ -153,7 +156,7 @@ Function KGetTickCount : LongInt; External 'DOSCALLS' Name 'GetTickCount';
 
 { --- acces a la memoire par adresse --- }
 
-Function RdB(A : LongInt) : LongInt;
+Function RdB(A : LongInt) : LongInt; Register;
 Type PB = ^Byte;
 Var Q : PB;
 Begin
@@ -161,7 +164,7 @@ Begin
   RdB := Q^;
 End;
 
-Procedure WrB(A, V : LongInt);
+Procedure WrB(A, V : LongInt); Register;
 Type PB = ^Byte;
 Var Q : PB;
 Begin
@@ -169,12 +172,12 @@ Begin
   Q^ := V And 255;
 End;
 
-Function RdW(A : LongInt) : LongInt;
+Function RdW(A : LongInt) : LongInt; Register;
 Begin
   RdW := RdB(A) Or (RdB(A + 1) Shl 8);
 End;
 
-Function RdL(A : LongInt) : LongInt;
+Function RdL(A : LongInt) : LongInt; Register;
 Type PL = ^LongInt;
 Var Q : PL;
 Begin
@@ -182,7 +185,7 @@ Begin
   RdL := Q^;
 End;
 
-Procedure WrL(A, V : LongInt);
+Procedure WrL(A, V : LongInt); Register;
 Type PL = ^LongInt;
 Var Q : PL;
 Begin

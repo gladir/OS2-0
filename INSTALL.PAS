@@ -8846,8 +8846,10 @@ Begin
             Developer Kit : Test de charge (PMETER de DEV-COOLS) }
           (U = 'FDISKPM.EXE') Or (U = 'PMETER.EXE') Or
           { Developer Kit : Pascal Developer et OS2PC (base) ; ses 55 exemples
-            sont dans le sous-repertoire PASCAL du CD, toujours copie (C:\PASCAL) }
-          (U = 'PASDEV.EXE') Or (U = 'OS2PC.EXE') Or (U = 'GETSRC.EXE') Or (U = 'CALC.EXE') Or (U = 'EXPLORER.EXE') Or
+            sont dans le sous-repertoire PASCAL du CD, toujours copie (C:\PASCAL) ;
+            Zero Turbo Pascal (EDI texte du meme compilateur) et Zero Turbo
+            Debugger (debogueur texte) }
+          (U = 'PASDEV.EXE') Or (U = 'OS2PC.EXE') Or (U = 'TURBO.EXE') Or (U = 'TD.EXE') Or (U = 'GETSRC.EXE') Or (U = 'CALC.EXE') Or (U = 'EXPLORER.EXE') Or
           (U = 'PAINT.EXE') Or (U = 'WORDIUM.EXE') Or (U = 'EXCELSIO.EXE') Or
           { dossier Science du bureau, et donnees de l'Anatomie 3D }
           (U = 'ASTRO.EXE') Or (U = 'SIMUPLAN.EXE') Or (U = 'CS3DA.EXE') Or (U = 'ELEMENTS.EXE') Or
@@ -8877,6 +8879,9 @@ Begin
             langue (ARGOS-TRANSLATE du depot VIE) }
           (U = 'TRANSLAT.EXE') Or (U = 'MAXIMIZE.EXE') Or (U = 'SIMPLY.EXE') Or (U = 'ACROBAT.EXE') Or (U = 'CORELDRW.EXE') Or (U = 'PSP.EXE') Or (U = 'NEWS.EXE') Or
           (U = 'POWERPNT.EXE') Or (U = 'NOTEPAD.EXE') Or (U = 'OS2DBG.EXE') Or (U = 'WEBDEV.EXE') Or
+          { dossier Developer Kit : Zero CodeView (debogueur en mode texte) ;
+            son exemple CVDEMO est dans le sous-repertoire CV du CD }
+          (U = 'CV.EXE') Or
           (U = 'SQLDEV.EXE') Or (U = 'SQLCMD.EXE') Or (U = 'PF.EXE') Or
           { dossier Productivite : Davidson Project (gestion de projets,
             depot OFFICE-0) ; ses projets d'exemple sont dans C:\DAVIDSON }
@@ -8888,6 +8893,10 @@ Begin
             AUTOCAD.PAS du depot CloneDRAW) ; ses dessins d'exemple sont
             dans C:\AUTRACAD }
           (U = 'AUTRACAD.EXE') Or
+          { dossier Productivite : Zero 1-2-3 (tableur en mode texte facon
+            Lotus 1-2-3, 123.PAS d'apres le prototype de Corail) ; ses
+            feuilles d'exemple .WK1 sont dans C:\123 }
+          (U = '123.EXE') Or
           { dossier Outils IA : Python 3 (DEV-COOLS), Sumy (OCR-0) et
             l'Agent conversationnel (LLAMA-CLI du depot VIE) }
           (U = 'PYTHON3.EXE') Or (U = 'SUMY.EXE') Or (U = 'AGENTIA.EXE') Or
@@ -8935,6 +8944,10 @@ Begin
           (U = 'SETVER.EXE') Or (U = 'SHARE.EXE') Or (U = 'SUBST.EXE') Or (U = 'UNDELETE.EXE') Or
           (U = 'UNPACK.EXE') Or (U = 'VMDISK.EXE') Or (U = 'XDFCOPY.EXE') Or (U = 'TRACEFMT.EXE') Or
           (U = 'VIEW.EXE') Or (Copy(U, Length(U) - 3, 4) = '.INF') Or (U = 'QBASIC.EXE') Or
+          { dossier Developer Kit : Zero QuickPascal (QP.PAS, EDI texte a la
+            facon de QuickPascal qui compile avec OS2PC --quickpascal ;
+            exemples .PAS dans C:\QP) }
+          (U = 'QP.EXE') Or
           { dossier Developer Kit : compilateur Zero C# (CSC), son EDI Zero C#
             Developer (CSDEV) et les exemples .CS (C:\CSHARP) }
           (U = 'CSC.EXE') Or (U = 'CSDEV.EXE') Or (Copy(U, Length(U) - 2, 3) = '.CS') Or
@@ -8987,6 +9000,10 @@ Begin
           { commande GREP (portee de LINUX-0 : motifs dans les fichiers ou
             l'entree standard, a droite d'un tube) }
           (U = 'GREP.EXE') Or
+          { commande EDIT (EDIT.PAS, portage d'EDIT.PAS de Pasdows95) :
+            editeur de texte en mode texte, plein ecran ou fenetre OS/2 ;
+            objet Edit du dossier Productivite }
+          (U = 'EDIT.EXE') Or
           { dossier Systeme OS2-Zero : Bash plein ecran et Bash en fenetre
             (BASH.PAS, interpreteur bash) }
           (U = 'BASH.EXE') Or
@@ -8999,6 +9016,15 @@ Begin
           { dossier Systeme OS2-Zero : Fenetre Amiga et Amiga plein ecran
             (APPS/AMIGA.PAS ; programmes de l'Amiga dans C:\AMIGA) }
           (U = 'AMIGA.EXE') Or
+          { dossier Systeme OS2-Zero : Fenetre C64 et C64 plein ecran
+            (APPS/C64.PAS ; sa ROM maison C64ROM.BIN, qui n'est pas un
+            .EXE, va dans la base comme tout fichier non nomme ici ;
+            lecteur 8 et exemples dans C:\C64) }
+          (U = 'C64.EXE') Or
+          { dossier Systeme OS2-Zero : Fenetre Apple II et Apple II plein
+            ecran (APPS/APPLE2.PAS ; ROM maison OS2ZERO.ROM et exemples dans
+            C:\APPLE2) }
+          (U = 'APPLE2.EXE') Or
           { dossier Systeme OS2-Zero : OS-9 Level I en fenetre et plein
             ecran (APPS/OS9.PAS ; disque /D0 dans C:\OS9) }
           (U = 'OS9.EXE') Or

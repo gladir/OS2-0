@@ -801,6 +801,69 @@ en 256 couleurs ; SHELL s'execute dans la meme session ; Quitter rend
 l'invite de CMD.EXE. Lance du dossier Developer Kit ou d'une fenetre
 OS/2, il garde sa fenetre ; QBASIC /PM force la fenetre.
 
+QP (Zero QuickPascal)
+---------------------
+QP [fichier.PAS ...] [/TEST] [/?] (dossier Developer Kit, objet Zero
+QuickPascal) ouvre Zero QuickPascal, environnement de developpement en
+mode texte a la facon de QuickPascal (ce n'est pas le QuickPascal
+original), en plein ecran ou dans une fenetre OS/2, avec la souris :
+menus Fichier, Edition, Vue, Recherche, Compiler, Executer, Debogage,
+Options et Aide, fenetres d'edition numerotees avec coloration du
+Pascal, blocs, recherche et remplacement, annulation, presse-papiers du
+systeme. La compilation se fait par OS2PC --quickpascal (unite MSGraph,
+type CSTRING) ; une erreur place le curseur sur sa ligne et sa colonne.
+F5 compile si besoin et execute (F4 : ecran de sortie) ; F9 point
+d'arret, F8 tracer, F10 pas a pas, F7 jusqu'au curseur, Debogage ->
+Espionner une valeur (variables globales simples) et Modifier une
+valeur : le debogueur compile une copie instrumentee du programme.
+Aide en ligne (F1, Maj+F1, Sommaire, Index, Retour, Notes). Options dans
+QP.INI. Exemples dans C:\QP (BONJOUR, DEVINE, TABLES, FICHIER,
+COULEURS, TRI, DESSIN avec MSGraph, RECURS). /TEST fait un essai
+automatique (resultats sur COM1). Limites : 80 x 25 seulement ; dans
+une fenetre OS/2, Alt seul et F10 restent au bureau (Alt+lettre ou la
+souris ouvrent les menus).
+
+CV (Zero CodeView)
+------------------
+CV [/43] [/50] [/B] [/M] [/S] [/F] [/C"cmds"] [/ASCII128] [/TEST]
+[programme [arguments]] (dossier Developer Kit, objet Zero CodeView)
+ouvre Zero CodeView, debogueur en mode texte dans l'esprit de CodeView,
+repris du prototype CV.PAS du depot DEV-COOLS. Il tourne en session
+plein ecran ou dans une fenetre OS/2, avec la souris. Menus Fichier,
+Edition, Vue, Recherche, Execute, Surveille, Options, Appels, Aide ;
+fenetres Source (source, mixte, assembleur 386, F3), Memoire,
+Registres (F2), 8087, Locale, Surveille, Commande et Aide ; F5
+executer, F8 trace, F10 pas, F7 jusqu'au curseur, F9 point d'arret,
+F4 ecran du programme, F6 fenetre suivante, F1 aide. Commandes G, T,
+P, PR, L, BP (avec condition ?expr et nombre de passages), BC, BD, BE,
+BL, D, E, F, M, C, S, R, U, K, 7, ?, W?, Y, X, XO, N, V, I, O, H, Q.
+Le programme (PE ou LX) est vraiment debogue par le noyau (DosExecPgm
+EXEC_TRACE, KrnTaskCtl 60 a 74 ; 71 donne l'etat du 8087 du fil
+arrete). Les symboles viennent de la carte .MAP d'OS2PC (option -GD).
+Exemple : CV C:\CV\CVDEMO.EXE (source CVDEMO.PAS et carte CVDEMO.MAP
+a cote). CV /TEST fait les essais automatiques sur CVDEMO et CVEXC
+(resultats sur COM1).
+
+Corrige (demande 148) : OS2PC -GD ecrit aussi les lignes du source
+dans la carte (LINE numero adresse, sans changer le code produit) : en
+mode Source, la ligne d'EIP est surlignee, T, P, F8 et F10 avancent
+d'une ligne, F7 va a la ligne du curseur, BP .43 arrete a la ligne 43.
+La commande A assemble des instructions du 386 dans le programme (A
+adresse instruction, ou A seul : une instruction par ligne, ligne vide
+pour finir). RM montre les registres MMX, DI la table IDT du noyau, DM
+les blocs de memoire du programme, Z met un double mot a zero ; DX
+reste sans objet (pas d'EMS/XMS en 32 bits a plat, CV0104). Un point
+d'arret dans une DLL partagee passe par les registres DR0 a DR3
+(KrnTaskCtl 73, quatre au plus). Une exception laisse le programme
+arrete sur l'instruction : apres une correction (R EBX 4 dans
+l'exemple C:\CV\CVEXC.EXE, une division par zero), G, T ou P la
+reprennent (KrnTaskCtl 74) ; sans correction, le systeme le termine
+(SYS3175). Dans une fenetre OS/2, F10 et Alt seul vont a Zero CodeView
+(et aux autres programmes en mode texte : Zero Turbo Pascal, Zero
+QuickPascal, Zero Turbo Debugger...) ; Alt+Espace ouvre le menu de la
+fenetre. Reste : /43 et /50 (l'ecran texte d'OS2-Zero a 25 lignes,
+message CV0105).
+
 SETVER, SHARE et SUBST
 ----------------------
 SETVER [unite:chemin] liste la table des versions (C:\SETVER.DAT) ;
@@ -4170,6 +4233,8 @@ BROWSER ; INF HLP -> VIEW ; WAB -> CARNET ; SDB -> SIMPLY ; KDBX KDB ->
 CLEORIUM ; images (BMP, GIF, PNG, JPG, PCX, TIF, TGA, ICO, LBM...) ->
 PAINT (sinon PSP) ; PSD -> PSP ; MET PIF SPL -> PICVIEW ; CDR WPG ->
 CORELDRW ; CDT MOL SDF SMI -> CHEMDRAW ; CUE -> PS1 ; ADF HNK -> AMIGA ;
+ST MSA PRG APP TOS TTP -> ATARIST ; D64 T64 -> C64 ; ZIP ARJ LZH LHA ARC ZOO GZ TGZ TAR BZ2 TBZ Z XZ
+CORELDRW ; CDT MOL SDF SMI -> CHEMDRAW ; CUE -> PS1 ; ADF HNK -> AMIGA ; DSK DO PO -> APPLE2 ;
 ST MSA PRG APP TOS TTP -> ATARIST ; ZIP ARJ LZH LHA ARC ZOO GZ TGZ TAR BZ2 TBZ Z XZ
 LZM PAK CPI CPIO -> ARCHIVE ; ISO GRV -> GRAVEUR ; TORRENT TOR ->
 TORRENT ; BIN -> HEXEDIT ; VSP -> OPENVSP ; PRO -> SOUFFLE ; VCT ->
@@ -5992,6 +6057,19 @@ les directives de compilation, les erreurs et l'appel de l'API d'OS/2
 ce qui ne fonctionne pas encore : Exit(Valeur), routine passee en
 parametre, $H+, NewStr, SANE, Graph.
 
+Reference des API d'OS2-Zero (APIREF.INF, source IMAGE\VIEW\APIREF.IPF)
+---------------------------------------------------------------------
+Objet Reference des API du dossier Developer Kit (VIEW APIREF) : chacune
+des 59 bibliotheques, familles de pilotes et systemes de fichiers du
+systeme (DOSCALLS, noyau, PMWIN, PMGPI, PMMERGE, VIOCALLS, TCPIP32,
+TLS32, HPFS.IFS, FAT32.IFS...) et chacune des 3 007 fonctions qu'ils
+exportent, d'apres leur code source : declaration Pascal pour OS2PC,
+parametres, valeur rendue, ce que fait vraiment OS2-Zero (une fonction
+qui n'est qu'un bouchon le dit), exemples et liens. Pages generales :
+appeler une API, types et handles, codes d'erreur, programme PM minimal
+(complet, se compile tel quel), liste des DLL. VIEW APIREF DosOpen ouvre
+directement la page d'une fonction ; VIEW APIREF /INDEX ouvre l'index.
+
 LaunchPad (LAUNCHPD.EXE)
 ------------------------
 Le LaunchPad d'OS/2 Warp 3 (source LAUNCHPAD.PAS) est lance par
@@ -6115,6 +6193,27 @@ donne l'aide. Les jokers sont developpes par GREP (GREP -n Begin
 fichier : DIR | GREP -i "\.exe$", TYPE A.TXT | GREP -c mot, GREP mot <
 A.TXT. Code de retour 0 trouve, 1 rien, 2 erreur. Dans CMD.EXE, un | ou
 un > entre guillemets n'est plus un tube ni une redirection.
+
+Commande EDIT
+-------------
+EDIT [/ASCII128] [fichier] est un editeur de texte plein ecran en mode
+texte, a la maniere de l'editeur de MS-DOS : portage d'EDIT.PAS du depot
+Pasdows95. Il fonctionne en session plein ecran (Invite de commandes
+OS/2, puis EDIT ; souris dans les menus et le texte) et dans une fenetre
+OS/2 (Fenetre OS/2, puis EDIT, ou l'objet Edit (mode texte) du dossier
+Productivite). Menus Fichier (Nouveau, Ouvrir, Sauvegarde, Sauvegarde
+sous, Fermer, Imprimer, Sortir), Edition (Couper, Copier, Coller,
+Efface), Recherche (Recherche, F3, Remplace), Vue (fenetre fragmentee,
+F6), Options (Ajustements, Couleurs) et Aide (F1). Alt, F10 ou
+Alt+lettre ouvrent les menus ; Maj+deplacement selectionne ; Ctrl+X,
+Ctrl+C, Ctrl+V utilisent le presse-papiers du systeme ; Echap quitte.
+Noms longs, fichiers de toute taille, lignes de 254 caracteres au plus.
+Dans une fenetre OS/2, Maj+Inser, Ctrl+Inser, Maj+Haut/Bas et F10
+appartiennent a la fenetre. EDIT /? : aide ; EDIT /TEST : essais
+automatiques (resultats sur COM1).
+Corrige : dans une fenetre OS/2, Ctrl+fleches, Ctrl+Debut, Ctrl+Fin et
+Maj/Ctrl/Alt+F1..F12 arrivent maintenant aux programmes en mode texte
+(PMVIOP.DLL).
 
 Bash
 ----
@@ -6465,6 +6564,13 @@ Nouveau : ATARIST /? (aussi /H et -h) affiche la syntaxe et les
 parametres (/FS, /VGA, disque .ST ou .MSA, programme .PRG/.APP/.TOS/
 .TTP, /COMPILE source destination, /TEST).
 
+Nouveau (optimiseur d'OS2PC) : ATARIST.PAS est compile avec
+{$OPTIMIZATION REGVAR,PEEPHOLE} ; les routines appelees a chaque
+instruction du 68000 (memoire, adressage, unite arithmetique) recoivent
+leurs parametres en registres (Register) et la lecture des instructions
+lit directement la RAM. ATARIST.EXE passe de 1 222 144 a 1 032 192
+octets ; ATARIST /TEST donne le meme resultat qu'avant.
+
 Amiga (AMIGA.EXE)
 -----------------
 Emulateur de l'Amiga, dossier Systeme OS2-Zero : objets "Fenetre Amiga"
@@ -6502,9 +6608,109 @@ ses fichiers de meme nom.
 Corrige : en plein ecran (AMIGA /FS), une touche pouvait rester
 enfoncee (relachement perdu dans le noyau, comme pour l'Atari ST).
 
+Apple II (APPLE2.EXE)
+---------------------
+Emulateur de l'Apple II+, dossier Systeme OS2-Zero : objets "Fenetre
+Apple II" (APPLE2) et "Apple II plein ecran" (APPLE2 /FS, VESA 640 x
+480, /VGA pour 16 couleurs ; Ctrl+Echap revient au bureau, Ctrl+Fin
+quitte). Aucune ROM d'Apple : la ROM C:\APPLE2\OS2ZERO.ROM est une ROM
+maison ecrite en Pascal (APPS/APPLEROM.PAS) et compilee par OS2PC
+-CAPPLEIIROM (compilateur Pascal -> 6502 R65) : moniteur compatible
+(COUT $FDED, RDKEY, GETLN, HOME... a leur adresse ; CALL -151 : examen,
+depot, G, M) et BASIC compatible Applesoft (memes jetons et page zero,
+nombres de 5 octets, texte, GR, HGR, ONERR, LOAD et SAVE dans
+C:\APPLE2). Au demarrage : "OS2-ZERO ][" puis l'invite ].
+Emule : 6502 au cycle pres (vitesse normale, double ou maximale), 48 Ko
+et carte langage, clavier (F12 = Ctrl+Reset), texte, basse et haute
+resolution (couleur, monochrome vert ou blanc), haut-parleur (MDM.DLL),
+manettes (GAMEPAD.DLL ou souris), Disk II dans le connecteur 6 (deux
+lecteurs, images .DSK/.DO et .PO de 140 Ko en lecture et en ecriture,
+au niveau des quartets). Fichier -> Ouvrir charge une disquette, un
+binaire .BIN (en-tete de 4 octets, ex. produit par OS2PC -CAPPLEIIBIN)
+ou un programme BASIC en texte (.BAS) ; Fichier -> Coller tape le
+presse-papiers. APPLE2 /TEST : essais sur COM1. Exemples dans
+C:\APPLE2 : BONJOUR, GAMME, BARRES (.BIN, sources Pascal .PAS),
+BIENVENU, TABLES, SPIRALE, COULEURS, DEVINE (.BAS).
+
+Limites : DOS 3.3 et ProDOS n'ont pas ete essayes (pas d'image libre de
+droits) et leurs commandes qui rappellent le BASIC ne marchent pas
+toutes (sous-programmes internes d'Applesoft absents) ; ni
+desassembleur (L) ni mini-assembleur dans le moniteur ; DRAW, XDRAW,
+SHLOAD, STORE, RECALL sans effet ; protections contre la copie non
+reproduites.
+
 Nouveau : AMIGA /? (aussi /H et -h) affiche la syntaxe et les
 parametres (/FS, /VGA, disque .ADF, programme .HNK, /ASM source
 destination, /TEST) et les facons de quitter.
+
+Nouveau (emulation plus rapide) : AMIGA.PAS est compile avec
+{$OPTIMIZATION REGVAR,PEEPHOLE} ; les routines appelees a chaque
+instruction du 68000 recoivent leurs parametres en registres (Register),
+la lecture des instructions lit directement la memoire Chip ou Fast, et
+OS2PC a de nouvelles optimisations a lucarne. Mesure dans QEMU en mode
+deterministe : un programme 68000 de 3 000 000 de tours passe de
+24 290 a 15 140 ms (-38 %), le Workbench au repos de 135 a 200 trames
+par seconde. AMIGA /TEST affiche la duree sur COM1.
+Emulateur C64 (C64.EXE)
+-----------------------
+Emulateur du C64 (ordinateur 8 bits de 1982), dossier Systeme OS2-Zero :
+objets "Fenetre C64" (C64, fenetre de PM avec les menus Fichier, Machine,
+Options et Aide) et "C64 plein ecran" (C64 /FS, sa propre session en
+VESA 640 x 480, sinon VGA 320 x 200 ; F12 termine, Ctrl+Echap revient au
+bureau). Sont emules : le processeur 6510 (instructions officielles et
+non documentees, mode decimal, cycles), le VIC-II (texte, multicolore,
+couleur de fond etendue, haute resolution, bitmap multicolore, bordure,
+defilement fin, huit sprites et collisions, interruption de ligne), les
+deux CIA (clavier, manettes, minuteries, horloge TOD, IRQ et NMI), le
+SID (trois voix, quatre formes d'onde, synchronisation, modulation en
+anneau, enveloppes ADSR ; le filtre n'est pas imite ; son par MDM.DLL)
+et la memoire du C64 (port $01).
+
+La ROM n'est pas celle du C64 : c'est la ROM maison d'OS2-Zero,
+C:\C64ROM.BIN (45056 octets), ecrite en Pascal (APPS/C64ROM.PAS) et
+compilee en code 6502 natif par OS2PC -CC64ROM. Son KERNAL garde la
+table de sauts ($FF81-$FFF3), les vecteurs et les variables du C64 aux
+memes adresses ; son BASIC est compatible avec le BASIC V2 (lignes a
+$0801 au format du C64, PRINT, INPUT, GOTO, GOSUB, IF, FOR, DIM, DATA,
+READ, DEF FN, PEEK, POKE, SYS, LOAD, SAVE, OPEN, CLOSE, GET, CMD, CONT,
+variables reelles, entieres et chaines, fonctions de calcul et de
+chaines, TI, TI$, ST). Au demarrage : "**** OS2-ZERO 64 BASIC V2 ****",
+"64K RAM 38911 OCTETS BASIC LIBRES", READY. Fichier, Charger une autre
+ROM accepte une image de 20480 octets (BASIC, KERNAL, caracteres) ou de
+16384 (BASIC, KERNAL) ; elle n'est pas fournie.
+
+Lecteur 8 : le repertoire C:\C64 (LOAD"$",8 donne le catalogue,
+LOAD"NOM",8 et SAVE"NOM",8 lisent et ecrivent NOM.PRG), ou une image de
+disquette .D64 ouverte (lecture et ecriture). L'imprimante (4) ecrit
+C:\C64\IMPRIM.TXT. Fichier, Ouvrir un programme (Ctrl+O) : .PRG (charge
+et lance), .D64 (LOAD"*",8,1 puis RUN), .T64 (premier programme de la
+bande), .BAS (listing tape au clavier) ; aussi "C64 fichier", un double
+clic sur un .D64 ou un .T64 (bureau, Explorateur, North Commander ; les
+.PRG restent a l'Atari ST) ou un fichier depose sur l'objet Fenetre C64.
+Maj+Inser tape le texte du presse-papiers. Clavier symbolique (par
+defaut) ou positionnel ; Echap = RUN/STOP, Page prec. = RESTORE ; manette
+sur le pave numerique (port 2 ou 1). Exemples dans C:\C64 : BONJOUR.PRG
+(OS2PC -CC64), DEMO.PRG (OS2PC -CC64ROM : bandes dans la bordure et un
+sprite), PREMIERS.BAS, COULEURS.BAS, GAMME.BAS, avec leurs sources.
+C64 /TEST : essais sur COM1 (ROM maison, BASIC, BONJOUR.PRG, lecteur 8).
+C64 /? : la syntaxe.
+
+Nouveau (demande 151) : ecriture des images .D64. Une image .D64 du
+lecteur 8 se lit et s'ecrit comme une disquette du 1541 : SAVE"NOM",8
+(SAVE"@0:NOM",8 remplace), OPEN 2,8,2,"NOM,S,W" puis PRINT#2 et CLOSE 2
+(,A ajoute), canal 15 : S:NOM (effacer, blocs rendus a la BAM),
+R:NOUVEAU=ANCIEN, C:COPIE=NOM, N:NOM,ID (formater), V (valider), I, UJ.
+Messages du lecteur sur le canal 15 : 26 WRITE PROTECT ON, 62 FILE NOT
+FOUND, 63 FILE EXISTS, 72 DISK FULL... (la ligne d'etat les affiche
+aussi). Format du 1541 : BAM en 18/0, repertoire en 18/1, entrelacement
+de 10 secteurs a partir des pistes 17 et 19, 664 blocs libres sur une
+image vide ; images de 35 pistes (174848 octets, 175531 avec les octets
+d'erreur) et de 40 pistes (196608, 197376). Chaque fichier ferme est
+recopie aussitot dans l'image (fichier temporaire NOM.D6$, puis
+remplacement). Fichier, Nouvelle image .D64 cree une image vide ;
+Proteger la disquette en ecriture l'interdit (d'office pour une image
+sur CD-ROM ou sur la disquette A:). C64 /TEST essaie tout cela sur une
+image de 35 et de 40 pistes.
 
 OS-9 Level I (OS9.EXE)
 ----------------------
@@ -6536,6 +6742,16 @@ affiche des caracteres noirs sur fond vert, en fenetre (32 ou 80
 colonnes) et en plein ecran ; Affichage -> Texte blanc sur noir (ou
 OS9 /BLANC) reste offert.
 
+Copier-coller (nouveau) : la fenetre d'OS-9 (Level I et II) a un menu
+Edition relie au presse-papiers de PM (le meme que le Bloc-notes et les
+autres programmes ; partage avec l'hote sous VirtualBox). Coller
+(Maj+Inser) tape le texte au clavier d'OS-9 : un bloc de commandes est
+tape une ligne a la fois, la suivante seulement quand la precedente est
+finie ; Echap arrete le collage. Copier (Ctrl+Inser) prend la selection
+(glisser a la souris, double clic = un mot, Edition -> Tout
+selectionner) ou tout l'ecran. Ctrl+C et Ctrl+E restent les signaux
+d'OS-9.
+
 OS-9 Level II (OS9.EXE /L2)
 ---------------------------
 Deux objets de plus dans le dossier Systeme OS2-Zero : "OS-9 Level II en
@@ -6552,6 +6768,9 @@ Fichiers -> Quitter Multi-Vue) rend l'invite OS9: de 80 colonnes ;
 gshell revient dans Multi-Vue. Quitter OS-9 Level II : Fichiers ->
 Quitter OS-9 Level II, bye, Alt+F4, ou Fichier -> Quitter en fenetre.
 Disque /D0 de Level II : C:\OS9\D0L2.OS9 (avec CMDS/ICONS).
+Correction : en plein ecran sous VirtualBox (souris integree) ou VMware,
+la fleche de Multi-Vue restait immobile ; la position absolue est
+maintenant lue par VBOXGST.DLL ou VMWTOOLS.DLL.
 
 Zeroxder
 --------
@@ -7642,3 +7861,134 @@ Limites : pas encore essaye sur une vraie machine ; un seul coeur lu ;
 diviseurs des tensions propres a la carte non appliques ; pas de
 temperature des disques (SMART).
   OS2PC APPS\CAPTEURS.PAS                   -> CAPTEURS.EXE
+
+Zero Turbo Pascal (TURBO.EXE, dossier Developer Kit)
+----------------------------------------------------
+
+Environnement de developpement integre en mode texte (source TURBO.PAS,
+un seul fichier compile par OS2PC) dans l'esprit de l'EDI de Turbo
+Pascal 7 : memes menus, boites de dialogue et touches, en francais, mais
+la compilation se fait avec OS2PC.EXE. TURBO [fichier...] [/TEST] ; il
+tourne en session OS/2 plein ecran ou dans une fenetre OS/2 (objet Zero
+Turbo Pascal du dossier Developer Kit). Programme OS/2 PE 32 bits : pas
+de limite de 64 Ko par fichier comme l'EDI d'origine sous DOS.
+  - menus Fichier, Edition, Chercher, Executer, Compiler, Deboguer,
+    Outils, Options, Fenetre, Aide ; ligne d'etat cliquable ; souris ;
+  - editeur a fenetres multiples : coloration syntaxique, touches
+    WordStar (Ctrl+K, Ctrl+Q...) et CUA, blocs, annulation multiple,
+    chercher et remplacer (casse, mot entier, expressions regulieres) ;
+  - Compiler (Alt+F9), Make (F9), Build : le texte de l'editeur est
+    compile par OS2PC (boite Compilation avec la ligne en cours) ; une
+    erreur place le curseur sur la ligne et l'identificateur en cause,
+    message en rouge, liste dans la fenetre Messages ;
+  - Executer (Ctrl+F9), ecran utilisateur (Alt+F5) ; Tracer (F7), Pas a
+    pas (F8) et Aller au curseur (F4) ouvrent OS2-Zero Debugger ;
+    Evaluer (Ctrl+F4) et Espions pour les expressions constantes ;
+  - Outils -> Grep (Maj+F2) : lignes trouvees dans la fenetre Messages ;
+  - aide integree a liens (Ctrl+F1 sur un mot, Maj+F1 index) ;
+    configuration dans TURBO.TP.
+Dans une fenetre OS/2, F10, Alt+F9, Alt+F10, Alt+F5 et Alt+F4 restent
+les touches de la fenetre : Ctrl+F10 ouvre la barre de menus, et
+Compiler se choisit par le menu ou par un clic sur la ligne d'etat.
+TURBO /TEST : 61 essais (editeur, recherche, evaluateur, aide,
+compilation et execution par OS2PC, Grep, position d'une erreur) sur
+COM1.
+
+OS2-Zero Debugger : /ARRET:Main (corrige)
+-----------------------------------------
+OS2DBG /ARRET:Main programme (utilise par Pascal Developer pour F7 et
+F8) s'arretait toujours avec "symbole introuvable : Main" : le symbole
+Main de la carte .MAP a la meme adresse que le point d'entree du
+programme, et le tri des symboles n'en gardait qu'un nom. Les noms
+ecartes sont maintenant gardes comme alias et cherches par /ARRET: et
+Ctrl+G ; le nom Main est prefere a MODULE.Entry dans l'affichage.
+
+Zero GW-BASIC (nouveau nom)
+---------------------------
+L'objet GW-BASIC du dossier Developer Kit s'appelle maintenant Zero
+GW-BASIC, comme Zero QBasic : objet du bureau (et ses traductions),
+titre de la fenetre, banniere "Zero GW-BASIC 0.83", menu Aide et boite
+A propos. La commande reste GWBASIC (GWBASIC.EXE) et le langage reste
+compatible GW-BASIC. Corrige : le texte de la boite A propos, trop long,
+etait coupe ; il s'affiche en entier.
+
+OS2PC : Inc Total sans parentheses (corrige)
+--------------------------------------------
+OS2PC acceptait "Inc Total;" sans parentheses : le programme se
+compilait mais l'instruction ne faisait rien. Il en allait de meme pour
+Dec, New, Dispose, GetMem, FreeMem, Move, FillChar, Include, Exclude,
+Str, Val, Delete, Insert, ChDir, MkDir, RmDir, GetDir... OS2PC s'arrete
+maintenant sur l'erreur '"(" attendu apres Inc', comme Free Pascal et
+Turbo Pascal.
+
+Pascal Developer : Ctrl+F9 qui ne faisait que compiler (corrige)
+----------------------------------------------------------------
+Une demande recue pendant la compilation lancee par Ctrl+F9 (un autre
+Executer, F9, Alt+F9 ou une commande du debogueur) annulait l'execution
+du programme. L'execution demandee est maintenant gardee. Dans
+VirtualBox, le Ctrl droit est la touche hote : OS2-Zero ne recoit que
+F9 (Make, qui compile sans executer) ; utiliser le Ctrl gauche.
+Zero Turbo Debugger (TD.EXE, dossier Developer Kit)
+---------------------------------------------------
+
+Debogueur en mode texte (source TD.PAS, un seul fichier compile par
+OS2PC) dans l'esprit de Turbo Debugger : memes fenetres, menus, menus
+locaux et touches, en francais, sur les programmes 32 bits d'OS2-Zero
+(PE d'OS2PC ; un LX se charge aussi, sans les symboles de ses
+importations). TD [options] [programme [arguments]] : -sd<rep> sources,
+-c<fichier> configuration (TD.CFG), -p sans souris, -ds/-dn/-dp echange
+d'ecran, -h ou /? syntaxe, /TEST essais. Il tourne en session OS/2 plein
+ecran ou dans une fenetre OS/2 (objet Zero Turbo Debugger du dossier
+Developer Kit).
+  - menus =, Fichier, Edition, Vue, Executer, Arrets, Donnees, Options,
+    Fenetre, Aide ; menus locaux (Alt+F10 ou bouton droit) ; souris ;
+  - fenetre CPU : code desassemble avec les symboles, registres et
+    drapeaux modifiables, memoire, pile ; assembleur integre ;
+  - fenetres Module (niveau des procedures : OS2PC n'ecrit pas de
+    numeros de ligne), Espions, Points d'arret, Pile, Journal, Variables,
+    Memoire, Registres, Coprocesseur, Historique, Fichier, Inspecteurs ;
+  - Executer (F9), Tracer (F7), Pas a pas (F8), Aller au curseur (F4),
+    Jusqu'au retour (Alt+F8), Retour arriere (Alt+F4), Animer ; points
+    d'arret (F2) avec condition, nombre de passages et action, memoire
+    changee, expression vraie, materiel (DR0) ; Ctrl+Break (Ctrl+C dans
+    une fenetre) arrete le programme ;
+  - debogage reel : DosExecPgm en mode tracage et KrnTaskCtl 60 a 72 du
+    noyau (71 et 72, ajoutes pour TD, lisent et ecrivent l'etat du
+    coprocesseur du fil arrete) ; symboles des DLL et de la carte .MAP
+    d'OS2PC (-GD), Main trouve comme alias du point d'entree ;
+  - aide integree a liens (F1) ; configuration dans TD.CFG.
+Dans une fenetre OS/2, F10, Alt+F10, Alt+F4, Alt+F5 et Alt+F9 restent
+les touches de la fenetre : Ctrl+F10 ouvre la barre de menus, Maj+F10 le
+menu local. TD /TEST : 35 essais sur un programme compile par OS2PC
+(point d'arret, Tracer, Jusqu'au retour, memoire, coprocesseur, fin du
+programme) sur COM1.
+Zero 1-2-3 (123.EXE, dossier Productivite)
+------------------------------------------
+123 [fichier.WK1] est un tableur en mode texte a la maniere de Lotus 1-2-3
+version 2 pour MS-DOS, d'apres le prototype 123.PAS du depot Corail. Il
+fonctionne en session plein ecran (Invite de commandes OS/2, puis 123 ;
+souris) et dans une fenetre OS/2 (objet Zero 1-2-3 du dossier
+Productivite). Lance sans fichier, il se place dans C:\123, ou sont les
+feuilles d'exemple BUDGET, PRET (amortissement avec @PMT), CLIENTS (base
+a trier et a interroger) et VENTES (quatre graphiques ; Alt+G les montre).
+Comme 1-2-3 : panneau de commande sur trois lignes, indicateur de mode,
+colonnes A a IV et 8192 lignes ; la barre oblique / ouvre le menu
+Feuille, Champ, Recopie, Deplace, Transfert, Impression, Graphe, Outils,
+Systeme, Quitte (premiere lettre ou fleches, Echap remonte). Formules et
+fonctions @ de 1-2-3 version 2, references relatives et absolues (F4),
+mode POINT, noms de champs, recalcul automatique ou manuel (F9),
+graphiques en mode texte (F10, ou /Graphe Visualisation dans une fenetre
+OS/2, ou F10 appartient a la fenetre), macros \A a \Z et \0, aide F1.
+Fichiers : .WK1, .WKS, .WK3 et .WK4 de Lotus 1-2-3 lus et ecrits,
+.CSV, importation des .PRN ; un fichier abime ou tronque est lu sans
+plantage (ce qui est ignore est signale). 123 /? : aide ; 123 /TEST :
+essais automatiques (resultats sur COM1) ; 123 /DUMP fichier ; 123 /CONV
+source cible ; 123 /EXEMPLES [repertoire].
+Nouveau : Transfert Sauve et Transfert Extrait ecrivent aussi les fichiers
+.WK3 (1-2-3 version 3) et .WK4 (version 4) quand le nom a cette
+extension : une feuille (A), libelles, nombres (reels de 10 octets),
+formules en code 3.x (et non leur seule valeur), resultats texte, noms
+de plages, largeurs des colonnes et formats. Transfert Charge relit les
+formules de ces fichiers ; une formule venue d'une autre feuille ou
+d'une fonction de la version 3 sans equivalent garde sa valeur (un
+message le dit). Exemple : 123 /CONV VENTES.WK1 D:\VENTES.WK3.

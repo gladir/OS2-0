@@ -182,6 +182,10 @@ Essais faits dans QEMU sur le CD en direct :
 
 <b>Nouveau</b> : de même, un programme de l'Amiga (<b>.HNK</b>, type « Programme Amiga ») ouvre l'émulateur Amiga en fenêtre, qui démarre le Workbench puis lance le programme (voir <a href="Programmes-Système#amiga-appsamigapas">Amiga</a>).
 
+<b>Nouveau (optimiseur d'OS2PC).</b> EXPLORER.PAS est compilé avec <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> (variables locales des boucles dans ESI, EDI et EBX, optimisations à lucarne) et ses petites routines d'accès à la mémoire (<code>RdB</code>, <code>RdW</code>, <code>RdL</code>, <code>WrB</code>, <code>WrW</code>, <code>WrL</code>, <code>MinI</code>, <code>MaxI</code>) reçoivent leurs paramètres en registres (<code>Register</code>), comme PMWIN, PMGPI et PMSHELL : 309 248 → 279 552 octets (−10 %). Essai dans QEMU : arbre, 492 objets de C:\ en grandes icônes et en Détails, fin de liste, RAMDISK.
+
+<b>Nouveau</b> : une image de disquette de l'Apple II (<b>.DSK</b>, <b>.DO</b> ou <b>.PO</b>, 140 Ko) ouvre l'émulateur Apple II en fenêtre, qui la met dans le lecteur 1 et démarre dessus (voir <a href="Programmes-Système#apple-ii-appsapple2pas">Apple II</a>).
+
 ## Paint (APPS/PAINT.PAS) : dessin bitmap
 
 
@@ -319,6 +323,8 @@ L'OS/2 d'origine n'avait <b>pas de gestionnaire des tâches</b> : la Liste des f
 </table>
 
 Le multitâche du noyau existait (tâches, ordonnanceur préemptif, sessions) ; pour le Gestionnaire des tâches, le noyau compte maintenant le temps du processeur à chaque interruption de la minuterie (100 Hz) : temps <b>inactif</b> (processeur arrêté par hlt dans la boucle d'attente), temps de chaque <b>processus</b>, temps du <b>noyau</b> (code interrompu hors du programme : noyau et DLL du système). Deux nouvelles fonctions le donnent aux programmes : <b>KrnTaskCtl 34</b> (état du système : tops, temps inactif et du noyau, mémoire physique et disponible, tas du noyau, fils, processus, handles, disque virtuel) et <b>KrnTaskCtl 35</b> (un processus : PID, parent, fils, temps du processeur, mémoire, session, type, nom et chemin). PMWIN détruit maintenant les fenêtres d'un processus terminé de force (au plus une fois par seconde, pendant l'attente des messages) et efface le curseur d'une fenêtre détruite. Les graphiques utilisent des couleurs RGB (GpiCreateLogColorTable, LCOLF_RGB) quand l'écran a plus de 16 couleurs.
+
+<b>Nouveau (optimiseur d'OS2PC).</b> TASKMGR.PAS est compilé avec <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> et ses routines <code>RdB</code>, <code>WrB</code>, <code>RdL</code>, <code>MinI</code>, <code>MaxI</code> sont en <code>Register</code> : 84 992 → 77 824 octets (−8 %). Essai dans QEMU : onglets Performances (graphiques) et Processus.
 
 ## Navigateur Web (BROWSER.PAS)
 

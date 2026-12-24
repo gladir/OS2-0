@@ -134,7 +134,21 @@
   Quitter et la case de fermeture de la fenetre, Fichiers - Quitter OS-9
   Level II dans Multi-Vue, bye a l'invite, Alt+F4 (plein ecran : comme
   dans ATARIST.PAS, KrnVideo, KrnKbdRead et KrnMouRead ; la fleche de la
-  souris est dessinee dans l'image). }
+  souris est dessinee dans l'image).
+
+  Copier-coller (fenetre de PM, Level I et II) : menu Edition relie au
+  presse-papiers de PM (CF_TEXT). Coller (Maj+Inser) range le texte dans
+  PasteBuf ; PasteStep (a chaque tour de la minuterie) en tape une ligne
+  quand la file du clavier est vide et qu'aucun processus du 6809 n'est
+  actif (Os9Busy) : un bloc de commandes s'execute une commande apres
+  l'autre ; Echap arrete le collage. Copier (Ctrl+Inser) prend la
+  selection (glisser, double clic = mot, Tout selectionner ; SelA..SelB
+  en ordre de lecture, dessinee en video inverse par RenderRows) ou tout
+  l'ecran, lignes sans espaces de fin separees par CR LF.
+
+  Plein ecran de Level II sous VirtualBox ou VMware (souris integree) :
+  la position absolue est lue par VBOXGST.DLL ou VMWTOOLS.DLL (FsAbs,
+  comme WINOS2.PAS) ; sinon la fleche restait immobile. }
 
 Program OS9;
 
@@ -8214,18 +8228,18 @@ End;
 Const
   WM_SIZE = $0007; WM_COMMAND = $0020; WM_PAINT = $0023; WM_TIMER = $0024; WM_CLOSE = $0029; WM_QUIT = $002A;
   WM_CONTROL = $0030; WM_ERASEBACKGROUND = $004F; WM_BUTTON1DOWN = $0071; WM_CHAR = $007A;
-  WM_MOUSEMOVE = $0070; WM_BUTTON1DBLCLK = $0073;
+  WM_MOUSEMOVE = $0070; WM_BUTTON1DBLCLK = $0073; WM_BUTTON1UP = $0072;
   WS_VISIBLE = $80000000; WS_TABSTOP = $00020000;
   FCF_TITLEBAR = 1; FCF_SYSMENU = 2; FCF_MINBUTTON = $10; FCF_DLGBORDER = $100; FCF_TASKLIST = $800;
   HWND_DESKTOP = 1; HWND_TOP = 3;
   SWP_SIZE = 1; SWP_MOVE = 2; SWP_ZORDER = 4; SWP_SHOW = 8; SWP_ACTIVATE = $80;
-  MIS_TEXT = 1; MIS_SEPARATOR = 4; MIS_SUBMENU = $10; MIA_CHECKED = $2000;
+  MIS_TEXT = 1; MIS_SEPARATOR = 4; MIS_SUBMENU = $10; MIA_CHECKED = $2000; MIA_DISABLED = $4000;
   MM_SETITEMATTR = $0192;
   MB_OK = 0; MB_ICONWARNING = $20; MB_INFORMATION = $30; MB_MOVEABLE = $4000;
-  KC_CHAR = 1; KC_VIRTUALKEY = 2; KC_CTRL = $10; KC_ALT = $20; KC_KEYUP = $40;
+  KC_CHAR = 1; KC_VIRTUALKEY = 2; KC_SHIFT = 8; KC_CTRL = $10; KC_ALT = $20; KC_KEYUP = $40;
   VK_BREAK = $04; VK_BACKSPACE = $05; VK_TAB = $06; VK_NEWLINE = $08; VK_ESC = $0F;
   VK_LEFT = $15; VK_UP = $16; VK_RIGHT = $17; VK_DOWN = $18; VK_DELETE = $1B; VK_ENTER = $1E; VK_F4 = $23;
-  VK_PAGEUP = $11; VK_PAGEDOWN = $12;
+  VK_PAGEUP = $11; VK_PAGEDOWN = $12; VK_INSERT = $1A;
   CLR_PALEGRAY = 15;
   WC_BUTTON = $FFFF0003; WC_STATIC = $FFFF0005; WC_ENTRYFIELD = $FFFF0006; WC_LISTBOX = $FFFF0007;
   BS_PUSHBUTTON = 0; BS_AUTOCHECKBOX = 2; BS_DEFAULT = $0400;
@@ -8238,6 +8252,7 @@ Const
   CM_MOUNT = 101; CM_UNMOUNT = 102; CM_RESET = 103; CM_QUIT = 104;
   CM_COL32 = 201; CM_COL80 = 202; CM_GREEN = 203; CM_WHITE = 204; CM_MV = 205; CM_PROMPT = 206;
   CM_HELP = 301; CM_ABOUT = 302;
+  CM_COPY = 401; CM_PASTE = 402; CM_SELALL = 403;
   FbMaxW = 640; FbMaxH = 400;
 
 Function WinInitialize(Fl : LongInt) : LongInt; External 'PMWIN';
@@ -8272,6 +8287,12 @@ Function WinQueryWindowText(H, Cch, P : LongInt) : LongInt; External 'PMWIN';
 Function WinEnableWindow(H, En : LongInt) : LongInt; External 'PMWIN';
 Function WinSetActiveWindow(HD, H : LongInt) : LongInt; External 'PMWIN';
 Function WinSetPresParam(H, Id, Cb, P : LongInt) : LongInt; External 'PMWIN';
+Function WinSetCapture(HD, H : LongInt) : LongInt; External 'PMWIN';
+Function WinOpenClipbrd(Hab : LongInt) : LongInt; External 'PMWIN';
+Function WinEmptyClipbrd(Hab : LongInt) : LongInt; External 'PMWIN';
+Function WinSetClipbrdData(Hab, Data, Fmt, Info : LongInt) : LongInt; External 'PMWIN';
+Function WinQueryClipbrdData(Hab, Fmt : LongInt) : LongInt; External 'PMWIN';
+Function WinCloseClipbrd(Hab : LongInt) : LongInt; External 'PMWIN';
 Function GpiDrawBits(Hps, PBits, Pbmi, N, P, Rop, Fl : LongInt) : LongInt; External 'PMGPI';
 Function VioGetFont(PInfo, H : LongInt) : LongInt; External 'VIOCALLS' Name 'VioGetFont';
 Function VioWrtCellStr(PCells, Cb, Row, Col, Hvio : LongInt) : LongInt; External 'VIOCALLS' Name 'VioWrtCellStr';
@@ -8283,6 +8304,8 @@ Function KKbdCtl(Op, V : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnKbdCtl
 Function KSes(Op, P1, P2 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnSesCtl';
 Function KVideo(Op, P1, P2 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnVideo';
 Function KMouRead(P : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnMouRead';
+Function DosLoadModule(PFail, CbFail, PName, PHmod : LongInt) : LongInt; External 'DOSCALLS';
+Function DosQueryProcAddr(Hmod, Ordinal, PName, PPfn : LongInt) : LongInt; External 'DOSCALLS';
 Function KKbdRead(P, Flags : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnKbdRead';
 
 Var
@@ -8300,6 +8323,14 @@ Var
   BlinkT, DrawnCx, DrawnCy : LongInt;
   CfgPath, LastDir : String;
   NeedFull : Boolean;
+  { selection a la souris (ecran texte) : cellules SelA a SelB (indice
+    Y * TCols + X, dans l'ordre de lecture) }
+  SelOn, SelDrag : Boolean;
+  SelA, SelB : LongInt;
+  { texte colle (presse-papiers) en attente d'etre tape }
+  PasteBuf : Array[0..32767] Of Byte;
+  PasteN, PasteP : LongInt;
+  ClipBuf : Array[0..4095] Of Byte;
 
 Function Lo16(V : LongInt) : LongInt;
 Begin
@@ -8399,6 +8430,17 @@ Begin
   SetPal;
 End;
 
+{ la cellule (X, Y) est-elle dans la selection ? }
+Function InSel(X, Y : LongInt) : Boolean;
+Var I, A, B : LongInt;
+Begin
+  InSel := False;
+  If Not SelOn Then Exit;
+  I := Y * TCols + X;
+  If SelA <= SelB Then Begin A := SelA; B := SelB; End Else Begin A := SelB; B := SelA; End;
+  InSel := (I >= A) And (I <= B);
+End;
+
 { dessine la cellule (X, Y) de l'ecran dans l'image }
 Procedure DrawCell(X, Y : LongInt; Inv : Boolean);
 Var Ch, Py, Px, Fy, Bits, Base, C, R : LongInt;
@@ -8437,7 +8479,7 @@ Begin
   For Y := 0 To TRows - 1 Do
     If RowDirty[Y] Then
     Begin
-      For X := 0 To TCols - 1 Do DrawCell(X, Y, Cv And (X = CurX) And (Y = CurY));
+      For X := 0 To TCols - 1 Do DrawCell(X, Y, (Cv And (X = CurX) And (Y = CurY)) <> InSel(X, Y));
       RowDirty[Y] := False;
       If Y < R1 Then R1 := Y;
       If Y > R2 Then R2 := Y;
@@ -10016,6 +10058,8 @@ Begin
     Dummy := WinSendMsg(HMenu, MM_SETITEMATTR, Mk2(CM_MV, 1), Mk2(MIA_CHECKED, Ord(GuiOn) * MIA_CHECKED));
     Dummy := WinSendMsg(HMenu, MM_SETITEMATTR, Mk2(CM_PROMPT, 1), Mk2(MIA_CHECKED, Ord(Not GuiOn) * MIA_CHECKED));
   End;
+  Dummy := WinSendMsg(HMenu, MM_SETITEMATTR, Mk2(CM_COPY, 1), Mk2(MIA_DISABLED, Ord(Level2 And GuiOn) * MIA_DISABLED));
+  Dummy := WinSendMsg(HMenu, MM_SETITEMATTR, Mk2(CM_SELALL, 1), Mk2(MIA_DISABLED, Ord(Level2 And GuiOn) * MIA_DISABLED));
   Dummy := WinSendMsg(HMenu, MM_SETITEMATTR, Mk2(CM_COL32, 1), Mk2(MIA_CHECKED, Ord(Not Cols80) * MIA_CHECKED));
   Dummy := WinSendMsg(HMenu, MM_SETITEMATTR, Mk2(CM_COL80, 1), Mk2(MIA_CHECKED, Ord(Cols80) * MIA_CHECKED));
   Dummy := WinSendMsg(HMenu, MM_SETITEMATTR, Mk2(CM_GREEN, 1), Mk2(MIA_CHECKED, Ord(Not TxtWhite) * MIA_CHECKED));
@@ -10463,6 +10507,185 @@ Begin
   Dec(InDlg);
 End;
 
+{ ------------------------------------------------- presse-papiers }
+
+{ redessiner les rangees des cellules I1 a I2 }
+Procedure DirtyCells(I1, I2 : LongInt);
+Var Y, T : LongInt;
+Begin
+  If I1 > I2 Then Begin T := I1; I1 := I2; I2 := T; End;
+  If I1 < 0 Then I1 := 0;
+  For Y := I1 Div TCols To I2 Div TCols Do
+    If (Y >= 0) And (Y < TRows) Then RowDirty[Y] := True;
+  ScrDirty := True;
+End;
+
+Procedure ClearSel;
+Begin
+  SelDrag := False;
+  If Not SelOn Then Exit;
+  SelOn := False;
+  DirtyCells(SelA, SelB);
+End;
+
+{ cellule sous la souris (coordonnees de PM, origine en bas a gauche) }
+Function MouseCell(Mp1 : LongInt) : LongInt;
+Var X, Y : LongInt;
+Begin
+  X := Lo16(Mp1); Y := Hi16(Mp1);
+  If X >= $8000 Then X := X - $10000;
+  If Y >= $8000 Then Y := Y - $10000;
+  Y := FbH - 1 - Y;
+  If X < 0 Then X := 0;
+  If Y < 0 Then Y := 0;
+  X := X Div CellW; Y := Y Div CellH;
+  If X >= TCols Then X := TCols - 1;
+  If Y >= TRows Then Y := TRows - 1;
+  MouseCell := Y * TCols + X;
+End;
+
+{ double clic : le mot sous la souris }
+Procedure SelWord(I : LongInt);
+Var A, B, Y0 : LongInt;
+Begin
+  ClearSel;
+  If Scr[I] = 32 Then Exit;
+  Y0 := I Div TCols;
+  A := I; B := I;
+  While ((A - 1) Div TCols = Y0) And (A > 0) And (Scr[A - 1] <> 32) Do Dec(A);
+  While ((B + 1) Div TCols = Y0) And (B + 1 < TCols * TRows) And (Scr[B + 1] <> 32) Do Inc(B);
+  SelA := A; SelB := B; SelOn := True;
+  DirtyCells(A, B);
+End;
+
+Procedure SelectAll;
+Begin
+  If Level2 And GuiOn Then Exit;
+  SelA := 0; SelB := TCols * TRows - 1; SelOn := True;
+  TermDirtyAll;
+  ShowChanges;
+End;
+
+{ Copier : la selection, sinon tout l'ecran ; lignes sans leurs blancs de
+  fin, separees par CR LF (texte CF_TEXT de PM, partage avec le reste du
+  systeme et, sous VirtualBox, avec l'hote) }
+Procedure CopyScreen;
+Var A, B, Y, X, X1, X2, Last, N, K : LongInt;
+Begin
+  If Level2 And GuiOn Then Exit;
+  If SelOn Then
+  Begin
+    If SelA <= SelB Then Begin A := SelA; B := SelB; End Else Begin A := SelB; B := SelA; End;
+  End
+  Else
+  Begin
+    A := 0; B := TCols * TRows - 1;
+  End;
+  N := 0;
+  For Y := A Div TCols To B Div TCols Do
+  Begin
+    If Y = A Div TCols Then X1 := A Mod TCols Else X1 := 0;
+    If Y = B Div TCols Then X2 := B Mod TCols Else X2 := TCols - 1;
+    Last := X1 - 1;
+    For X := X1 To X2 Do
+      If Scr[Y * TCols + X] <> 32 Then Last := X;
+    For X := X1 To Last Do
+    Begin
+      K := Scr[Y * TCols + X];
+      If (K < 32) Or (K = 127) Then K := 32;
+      ClipBuf[N] := K;
+      Inc(N);
+    End;
+    If Y < B Div TCols Then
+    Begin
+      ClipBuf[N] := 13; ClipBuf[N + 1] := 10;
+      Inc(N, 2);
+    End;
+  End;
+  While (N >= 2) And (ClipBuf[N - 2] = 13) And (ClipBuf[N - 1] = 10) Do Dec(N, 2);
+  ClipBuf[N] := 0;
+  If WinOpenClipbrd(Hab) = 0 Then Exit;
+  Dummy := WinEmptyClipbrd(Hab);
+  { CF_TEXT, CFI_POINTER : PM garde sa propre copie du texte }
+  Dummy := WinSetClipbrdData(Hab, LongInt(@ClipBuf), 1, $400);
+  Dummy := WinCloseClipbrd(Hab);
+End;
+
+{ tape la suite du texte colle : une ligne a la fois, seulement quand la
+  file du clavier est vide et qu'aucun processus du 6809 ne calcule ; une
+  commande collee ne commence donc qu'a la fin de la precedente (comme si
+  on les tapait) et un programme qui lit le clavier recoit ses lignes }
+Procedure PasteStep;
+Var C, N : LongInt;
+Begin
+  If PasteP >= PasteN Then Exit;
+  If (KeyCount > 0) Or Os9Busy Then Exit;
+  N := 0;
+  While (PasteP < PasteN) And (N < 250) Do
+  Begin
+    C := PasteBuf[PasteP];
+    Inc(PasteP); Inc(N);
+    If Level2 Then
+    Begin
+      If C = 13 Then L2Key(13, K_ENTER) Else L2Key(C, 0);
+    End
+    Else KeyPut(C);
+    If C = 13 Then Break;
+  End;
+  If PasteP >= PasteN Then
+  Begin
+    PasteN := 0; PasteP := 0;
+  End;
+End;
+
+{ Coller : le texte du presse-papiers est tape au clavier d'OS-9 ; fins de
+  ligne CR LF, LF ou CR -> retour (0Dh), tabulation -> espace, autres
+  caracteres de controle ignores }
+Procedure PasteClip;
+Var A, C, Prev, K : LongInt;
+Begin
+  If WinOpenClipbrd(Hab) = 0 Then Exit;
+  A := WinQueryClipbrdData(Hab, 1);
+  If A <> 0 Then
+  Begin
+    If PasteP >= PasteN Then
+    Begin
+      PasteN := 0; PasteP := 0;
+    End;
+    Prev := 0; K := 0;
+    While PasteN < 32767 Do
+    Begin
+      C := PeekB(A + K);
+      Inc(K);
+      If C = 0 Then Break;
+      If C = 10 Then
+      Begin
+        If Prev <> 13 Then
+        Begin
+          PasteBuf[PasteN] := 13; Inc(PasteN);
+        End;
+      End
+      Else If C = 13 Then
+      Begin
+        PasteBuf[PasteN] := 13; Inc(PasteN);
+      End
+      Else If C = 9 Then
+      Begin
+        PasteBuf[PasteN] := 32; Inc(PasteN);
+      End
+      Else If (C >= 32) And (C <> 127) Then
+      Begin
+        PasteBuf[PasteN] := C; Inc(PasteN);
+      End;
+      Prev := C;
+    End;
+  End;
+  Dummy := WinCloseClipbrd(Hab);
+  ClearSel;
+  PasteStep;
+  ShowChanges;
+End;
+
 Procedure Command(C : LongInt);
 Var D : LongInt;
 Begin
@@ -10529,6 +10752,9 @@ Begin
                        'OS-9 Level II', MB_OK Or MB_INFORMATION)
         Else GuiLeave;
       End;
+    CM_COPY : CopyScreen;
+    CM_PASTE : PasteClip;
+    CM_SELALL : SelectAll;
     CM_HELP : DoHelp;
     CM_ABOUT :
       If Level2 Then
@@ -10562,6 +10788,24 @@ Begin
     If ((Fl And KC_VIRTUALKEY) <> 0) And (Vk = VK_F4) Then Dummy := WinPostMsg(Client, WM_CLOSE, 0, 0)
     Else KeyChar := False;
     Exit;
+  End;
+  { Ctrl+Inser : Copier ; Maj+Inser : Coller (comme dans les fenetres
+    OS/2 ; Ctrl+C reste l'interruption d'OS-9) }
+  If ((Fl And KC_VIRTUALKEY) <> 0) And (Vk = VK_INSERT) And ((Fl And (KC_CTRL Or KC_SHIFT)) <> 0) Then
+  Begin
+    If (Fl And KC_CTRL) <> 0 Then CopyScreen Else PasteClip;
+    Exit;
+  End;
+  { Echap arrete un collage en cours }
+  If (PasteP < PasteN) And ((Fl And KC_VIRTUALKEY) <> 0) And (Vk = VK_ESC) Then
+  Begin
+    PasteN := 0; PasteP := 0;
+    Exit;
+  End;
+  If SelOn Then
+  Begin
+    ClearSel;
+    ShowChanges;
   End;
   If Level2 And GuiOn Then
   Begin
@@ -10630,6 +10874,7 @@ Procedure TimerTick;
 Begin
   If InDlg > 0 Then Exit;
   Os9Tick(15);
+  PasteStep;
   If NowMs - BlinkT >= 400 Then
   Begin
     BlinkT := NowMs;
@@ -10646,6 +10891,7 @@ Begin
   If Level2 And (GuiOn <> MenuGui) Then
   Begin
     MenuGui := GuiOn;
+    SelOn := False; SelDrag := False;
     MarkMenus;
   End;
   If QuitReq Then
@@ -10671,6 +10917,28 @@ Begin
           GuiClick(Lo16(Mp1), FbH - 1 - Hi16(Mp1));
           GDblMsg := False;
           ShowChanges;
+        End
+        Else If Not (Level2 And GuiOn) And (InDlg = 0) Then
+        Begin
+          { ecran texte : selection a la souris (glisser ; double clic : mot) }
+          If Msg0 = WM_BUTTON1DBLCLK Then SelWord(MouseCell(Mp1))
+          Else
+          Begin
+            ClearSel;
+            SelA := MouseCell(Mp1); SelB := SelA;
+            SelDrag := True;
+            Dummy := WinSetCapture(HWND_DESKTOP, H);
+          End;
+          ShowChanges;
+        End;
+        MainProc := 1;
+      End;
+    WM_BUTTON1UP :
+      Begin
+        If SelDrag Then
+        Begin
+          SelDrag := False;
+          Dummy := WinSetCapture(HWND_DESKTOP, 0);
         End;
         MainProc := 1;
       End;
@@ -10680,6 +10948,17 @@ Begin
         Begin
           GuiMove(Lo16(Mp1), FbH - 1 - Hi16(Mp1));
           If GNeed Then ShowChanges;
+        End
+        Else If SelDrag Then
+        Begin
+          If MouseCell(Mp1) <> SelB Then
+          Begin
+            If Not SelOn Then DirtyCells(SelA, SelA);
+            DirtyCells(SelB, MouseCell(Mp1));
+            SelB := MouseCell(Mp1);
+            SelOn := True;
+            ShowChanges;
+          End;
         End;
         MainProc := WinDefWindowProc(H, Msg0, Mp1, Mp2);
       End;
@@ -10727,11 +11006,12 @@ Begin
 End;
 
 Procedure PmMain(Arg : String);
-Var Flg, H0, H1, H2, H3 : LongInt; S : String;
+Var Flg, H0, H1, H2, H3, H4 : LongInt; S : String;
 Begin
   InDlg := 0; Client := 0; Frame := 0; HMenu := 0; BlinkOn := True; BlinkT := 0; LastDir := ''; MenuGui := False;
   GDY1 := 0; GDY2 := -1; GScheme := 0; GListView := False; GSortName := True; L2PalReq := False; GPtrOn := False;
   GShadOk := False; GDblMsg := False;
+  SelOn := False; SelDrag := False; PasteN := 0; PasteP := 0;
   Hab := WinInitialize(0);
   Hmq := WinCreateMsgQueue(Hab, 64);
   LoadFont;
@@ -10753,6 +11033,13 @@ Begin
   MItem(MIS_SEPARATOR, 0, 0, '');
   MItem(MIS_TEXT, 0, CM_QUIT, '~Quitter' + Chr(9) + 'Alt+F4');
   MenuClose(H1, 6);
+  MItem(MIS_TEXT Or MIS_SUBMENU, 0, 150, #144'~dition');
+  H4 := MenuOpen;
+  MItem(MIS_TEXT, 0, CM_COPY, '~Copier' + Chr(9) + 'Ctrl+Inser');
+  MItem(MIS_TEXT, 0, CM_PASTE, 'C~oller' + Chr(9) + 'Maj+Inser');
+  MItem(MIS_SEPARATOR, 0, 0, '');
+  MItem(MIS_TEXT, 0, CM_SELALL, '~Tout s'#130'lectionner');
+  MenuClose(H4, 4);
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 200, '~Affichage');
   H2 := MenuOpen;
   If Level2 Then
@@ -10783,7 +11070,7 @@ Begin
   If Level2 Then MItem(MIS_TEXT, 0, CM_ABOUT, '~A propos d''OS-9 Level II')
   Else MItem(MIS_TEXT, 0, CM_ABOUT, '~A propos d''OS-9 Level I');
   MenuClose(H3, 2);
-  MenuClose(H0, 3);
+  MenuClose(H0, 4);
   HMenu := WinCreateMenu(Frame, LongInt(@MenuT));
   MarkMenus;
   SetGeometry(True);
@@ -11053,8 +11340,134 @@ Begin
   End;
 End;
 
+{ ---- souris integree de VirtualBox et de VMware (plein ecran) ----
+  Sous VirtualBox avec l'integration de la souris (et sous VMware avec
+  les VMware Tools), le pointeur de l'hote est cache par VBOXGST.DLL et
+  les paquets PS/2 ne portent plus de deplacement : la position est
+  absolue (0..65535) et se lit par la fonction 1 de VBOXGST.DLL (ou
+  VMWTOOLS.DLL), commande 2, comme dans WINOS2.PAS et MOUCALLS.DLL.
+  Sans cela, la fleche de Multi-Vue plein ecran restait immobile (ou
+  semblait perdue) sous VirtualBox. }
+
+Var
+  FsAbFn : LongInt;
+  FsAbPk : Array[0..7] Of LongInt;
+  FsAbName : Array[0..15] Of Byte;
+  FsAbFail : Array[0..63] Of Byte;
+
+Function FsCallPtr1(F, A1 : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  asm
+    push ebx
+    push esi
+    push edi
+    mov eax,A1
+    push eax
+    mov eax,F
+    call eax
+    add esp,4
+    mov R,eax
+    pop edi
+    pop esi
+    pop ebx
+  end;
+  FsCallPtr1 := R;
+End;
+
+{ lecture d'un mot de configuration PCI (bus 0, fonction 0) }
+Function FsPciId(D : LongInt) : LongInt;
+Var V : LongInt;
+Begin
+  V := $80000000 Or (D Shl 11);
+  asm
+    mov edx,3320
+    mov eax,V
+    out dx,eax
+    mov edx,3324
+    in eax,dx
+    mov V,eax
+  end;
+  FsPciId := V;
+End;
+
+{ le VMMDev de VirtualBox (PCI 80EEh:CAFEh) est-il present ? }
+Function FsVmmDev : Boolean;
+Var D : LongInt;
+Begin
+  FsVmmDev := False;
+  For D := 0 To 31 Do
+    If FsPciId(D) = LongInt($CAFE80EE) Then FsVmmDev := True;
+End;
+
+{ porte derobee de VMware (port 5658h) et carte VMware SVGA II
+  (PCI 15ADh:0405h) ; QEMU repond aussi a la porte derobee }
+Function FsVmware : Boolean;
+Var A, B, D : LongInt; R : Boolean;
+Begin
+  A := 0; B := 0;
+  asm
+    push ebx
+    mov eax,1447909480
+    mov ebx,-1
+    mov ecx,10
+    mov edx,22104
+    in eax,dx
+    mov A,eax
+    mov B,ebx
+    pop ebx
+  end;
+  R := (B = 1447909480) And (A <> -1);
+  If R Then
+  Begin
+    R := False;
+    For D := 0 To 31 Do
+      If FsPciId(D) = $040515AD Then R := True;
+  End;
+  FsVmware := R;
+End;
+
+{ position absolue (0..65535) ; faux si la souris n'est pas integree
+  (machine reelle, QEMU, ou souris capturee par l'hote) }
+Function FsAbs(Var X, Y, Bt : LongInt) : Boolean;
+Var H, F, K : LongInt; S : String;
+Begin
+  FsAbs := False;
+  If FsAbFn = 0 Then
+  Begin
+    FsAbFn := -1;
+    If FsVmmDev Then S := 'VBOXGST'
+    Else If FsVmware Then S := 'VMWTOOLS'
+    Else Exit;
+    For K := 1 To Length(S) Do FsAbName[K - 1] := Ord(S[K]);
+    FsAbName[Length(S)] := 0;
+    H := 0; F := 0;
+    If DosLoadModule(LongInt(@FsAbFail), 64, LongInt(@FsAbName), LongInt(@H)) = 0 Then
+      If (DosQueryProcAddr(H, 1, 0, LongInt(@F)) = 0) And (F <> 0) Then
+      Begin
+        FsAbPk[0] := 1;
+        If FsCallPtr1(F, LongInt(@FsAbPk)) <> 0 Then FsAbFn := F;
+      End;
+  End;
+  If FsAbFn = -1 Then Exit;
+  FsAbPk[0] := 2; FsAbPk[3] := 0; FsAbPk[4] := 0;
+  If FsCallPtr1(FsAbFn, LongInt(@FsAbPk)) = 0 Then Exit;
+  X := FsAbPk[1]; Y := FsAbPk[2];
+  { VMware : les boutons viennent aussi de la souris absolue }
+  If FsAbPk[4] <> 0 Then Bt := FsAbPk[3] And 7;
+  FsAbs := True;
+End;
+
+{ position absolue (0..65535) -> point de l'image de 640 x 400, centree
+  verticalement dans l'ecran de 640 x 480 }
+Procedure FsAbsPos(Ax, Ay : LongInt);
+Begin
+  GPx := MaxL(0, MinL(FbW - 1, (Ax * 640) Div 65536));
+  GPy := MaxL(0, MinL(FbH - 1, (Ay * 480) Div 65536 - 40));
+End;
+
 Procedure FsMain2(Arg : String);
-Var Mine, Moved, Pend : Boolean; Ep, E, K, B, Btn, OldMode, Y1, Y2 : LongInt;
+Var Mine, Moved, Pend : Boolean; Ep, E, K, B, Btn, OldMode, Y1, Y2, Ax, Ay : LongInt;
     Kb : Array[0..3] Of LongInt; Mo : Array[0..3] Of LongInt;
 Begin
   LoadFont;
@@ -11063,7 +11476,7 @@ Begin
   FbW := 640; FbH := 400;
   DefOpt[8] := 25;
   GDY1 := 0; GDY2 := -1; GScheme := 0; GListView := False; GSortName := True; L2PalReq := False;
-  GPx := 320; GPy := 200; GPtrDrawn := False; GPtrOn := False; Btn := 0;
+  GPx := 320; GPy := 200; GPtrDrawn := False; GPtrOn := False; Btn := 0; FsAbFn := 0;
   BlinkOn := True; BlinkT := 0; DrawnCx := -1; DrawnCy := -1;
   Dummy := KSes(8, 1, 0);           { la session est graphique }
   FsInitTab;
@@ -11092,11 +11505,8 @@ Begin
       While (K < 64) And (KMouRead(LongInt(@Mo)) = 1) Do
       Begin
         B := Mo[2];
-        If (B And $10000) <> 0 Then
-        Begin
-          GPx := MaxL(0, MinL(FbW - 1, (Mo[0] * 640) Div 65536));
-          GPy := MaxL(0, MinL(FbH - 1, (Mo[1] * 480) Div 65536 - 40));
-        End
+        If (B And $10000) <> 0 Then FsAbsPos(Mo[0], Mo[1])     { Bureau a distance }
+        Else If FsAbs(Ax, Ay, B) Then FsAbsPos(Ax, Ay)         { souris integree }
         Else
         Begin
           GPx := MaxL(0, MinL(FbW - 1, GPx + Mo[0]));
@@ -11106,6 +11516,18 @@ Begin
         If ((B And 1) <> 0) And ((Btn And 1) = 0) And GuiOn Then GuiClick(GPx, GPy);
         Btn := B And 3;
         Inc(K);
+      End;
+      { souris integree : la position change sans paquet PS/2 }
+      If K = 0 Then
+      Begin
+        B := Btn;
+        If FsAbs(Ax, Ay, B) Then
+        Begin
+          FsAbsPos(Ax, Ay);
+          If GuiOn Then GuiMove(GPx, GPy);
+          If ((B And 1) <> 0) And ((Btn And 1) = 0) And GuiOn Then GuiClick(GPx, GPy);
+          Btn := B And 3;
+        End;
       End;
       Os9Tick(20);
       If NowMs - BlinkT >= 400 Then

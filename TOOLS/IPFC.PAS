@@ -96,7 +96,7 @@ Program IPFC;
 {$ENDIF}
 
 Const
-  MaxSrc = 4000000;       { source }
+  MaxSrc = 8000000;       { source }
   MaxStream = 8000000;    { texte code de tous les sujets }
   MaxTopics = 6000;
   MaxWords = 65000;

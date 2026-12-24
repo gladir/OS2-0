@@ -677,6 +677,46 @@ VOL [unit&ea.&colon.]
 :h1 res=142 id=EXTERNES.Commandes externes
 :i1.commandes externes
 :p.Les commandes externes sont des programmes (.EXE) plac&ea.s dans C&colon.\. Elles se lancent &ag. l'invite de CMD.EXE ; la plupart acceptent /? pour leur aide.
+:h2 res=390 id=C_123.123
+:i1.123
+:i1.Zero 1-2-3
+:i1.tableur (Lotus 1-2-3)
+:p.:hp2.123:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+123 [[unit&ea.&colon.][chemin]fichier[.WK1]]
+123 /TEST [r&ea.pertoire]
+123 /DUMP fichier
+123 /CONV source cible
+123 /EXEMPLES [r&ea.pertoire]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.fichier:ehp2.
+:pd.feuille &ag. ouvrir &colon. .WK1 (1-2-3 version 2), .WKS (1-2-3 version 1A), .WK3 (1-2-3 version 3), .WK4 (1-2-3 version 4), .CSV ; sans extension, .WK1 est ajout&ea.
+:pt.:hp2./TEST:ehp2.
+:pd.essais automatiques (formules, fonctions, recalcul, recopie, tri, fichiers .WK1 et .WKS, fichiers ab&ic.m&ea.s, macro), r&ea.sultats sur le port s&ea.rie COM1 ; les fichiers d'essai vont dans le r&ea.pertoire indiqu&ea.
+:pt.:hp2./DUMP:ehp2.
+:pd.liste les cellules d'une feuille (contenu, format, valeur) et l'image de l'&ea.cran
+:pt.:hp2./CONV:ehp2.
+:pd.convertit une feuille d'un format &ag. l'autre (.WK1, .WKS, .WK3, .WK4, .CSV) d'apr&eg.s les extensions
+:pt.:hp2./EXEMPLES:ehp2.
+:pd.&ea.crit les feuilles d'exemple (BUDGET, PRET, CLIENTS, VENTES)
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Tableur en mode texte &ag. la mani&eg.re de Lotus 1-2-3 pour MS-DOS (d'apr&eg.s le prototype 123.PAS de Corail), en session plein &ea.cran ou dans une fen&ec.tre OS/2 &colon. panneau de commande sur trois lignes et indicateur de mode (PRET, VALEUR, LIBELLE, EDIT, POINT, MENU...), 256 colonnes (A &ag. IV) et 8192 lignes.
+:p.La barre oblique / (ou <) ouvre le menu &colon. Feuille, Champ, Recopie, D&ea.place, Transfert, Impression, Graphe, Outils, Syst&eg.me et Quitte ; la premi&eg.re lettre ou les fl&eg.ches et Entr&ea.e choisissent, &Ea.chap remonte d'un niveau. Formules et fonctions @ de 1-2-3 version 2 (@SUM, @PMT, @IF, @VLOOKUP, @DSUM, @DATE...), r&ea.f&ea.rences relatives et absolues ($A$1, F4), mode POINT, noms de champs, recalcul automatique ou manuel (F9), graphiques en mode texte (F10), macros (\A &ag. \Z, \0, Alt+lettre, Alt+F3). F1 affiche l'aide. Sans fichier, le programme se place dans C&colon.\123 (feuilles d'exemple).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+123 BUDGET
+123 /CONV D&colon.\VENTES.WK1 D&colon.\VENTES.CSV
+123 /CONV D&colon.\VENTES.WK1 D&colon.\VENTES.WK3
+:exmp.
+:p.:hp7.Fichiers .WK3 et .WK4:ehp7.
+:p.Transfert Sauve et Transfert Extrait &ea.crivent un vrai fichier de 1-2-3 version 3 (.WK3) ou version 4 (.WK4) quand le nom a cette extension &colon. une feuille (A), libell&ea.s, nombres (r&ea.els de 10 octets et petits nombres), formules en code 3.x, r&ea.sultats texte, ERR et NA, noms de plages, largeurs des colonnes et formats. Une formule dont une adresse sortirait de la feuille (Extrait) est &ea.crite par sa valeur, avec un avertissement.
+:p.Transfert Charge relit les formules de ces fichiers (et non plus leur seule valeur), avec les noms, les largeurs et les formats ; une formule qui vient d'une autre feuille ou qui utilise une fonction de la version 3 sans &ea.quivalent garde sa valeur (avertissement).
+:p.Tapez :hp2.123 /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_EDIT.EDIT:elink..
 :h2 res=143 id=C_ADAC.ADAC
 :i1.ADAC
 :i1.Ada
@@ -1404,6 +1444,43 @@ CURL -L -o PAGE.HTM https&colon.//www.gladir.com/
 :exmp.
 :p.Tapez :hp2.CURL /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_WGET.WGET:elink..
+:h2 res=280 id=C_CV.CV
+:i1.CV
+:i1.Zero CodeView
+:i1.d&ea.bogueur en mode texte
+:p.:hp2.CV:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+CV [options] [programme [arguments]]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2./43, /50:ehp2.
+:pd.nombre de lignes demand&ea. (si la session le permet)
+:pt.:hp2./B:ehp2.
+:pd.noir et blanc
+:pt.:hp2./M:ehp2.
+:pd.sans souris
+:pt.:hp2./S, /F:ehp2.
+:pd.avec (d&ea.faut) ou sans &ea.change d'&ea.cran
+:pt.:hp2./C"cmds":ehp2.
+:pd.commandes ex&ea.cut&ea.es au d&ea.marrage (s&ea.par&ea.es par ;)
+:pt.:hp2./ASCII128:ehp2.
+:pd.cadres dessin&ea.s avec les caract&eg.res - | +
+:pt.:hp2./TEST:ehp2.
+:pd.essais automatiques (r&ea.sultats sur le port s&ea.rie COM1)
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Zero CodeView, d&ea.bogueur en mode texte (session plein &ea.cran ou fen&ec.tre OS/2) avec les menus de CodeView &colon. Fichier, Edition, Vue, Recherche, Ex&ea.cute, Surveille, Options, Appels, Aide. Il lance le programme (PE ou LX) sous contr&oc.le et l'arr&ec.te &ag. son point d'entr&ea.e &colon. fen&ec.tres Source (source, mixte, assembleur 386), M&ea.moire, Registres, 8087, Locale, Surveille et Commande.
+:p.Touches &colon. F5 ex&ea.cuter, F8 trace, F10 pas, F7 jusqu'au curseur, F9 point d'arr&ec.t, F2 registres, F3 mode, F4 &ea.cran du programme, F6 fen&ec.tre suivante, F1 aide. Commandes &colon. G, T, P, BP, BC, BL, D, E, R, U, K, L, ?, W?, Q... Les symboles viennent de la carte .MAP d'OS2PC (option -GD).
+:p.Avec la carte d'OS2PC -GD, qui donne aussi les lignes du source, T, P, F8 et F10 avancent d'une ligne en mode Source et :hp2.BP .43:ehp2. arr&ec.te &ag. la ligne 43. :hp2.A:ehp2. assemble des instructions du 386 dans le programme, :hp2.RM:ehp2. montre les registres MMX, :hp2.DI:ehp2. la table IDT, :hp2.DM:ehp2. les blocs de m&ea.moire, :hp2.Z:ehp2. met un double mot &ag. z&ea.ro. Un point d'arr&ec.t dans une DLL passe par les registres DR0 &ag. DR3 (quatre au plus). Sur une exception, le programme reste arr&ec.t&ea. &colon. apr&eg.s une correction (R, E), G, T ou P reprennent l'instruction (exemple C&colon.\CV\CVEXC.EXE). Dans une fen&ec.tre OS/2, F10 et Alt seul vont au d&ea.bogueur, Alt+Espace ouvre le menu de la fen&ec.tre. L'&ea.cran reste en 25 lignes (/43 et /50 &colon. message CV0105).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+CV C&colon.\CV\CVDEMO.EXE
+CV /C"BP CARRE;G" C&colon.\CV\CVDEMO.EXE
+:exmp.
+:p.Tapez :hp2.CV /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_DEBUG.DEBUG:elink., :link reftype=hd refid=C_OS2PC.OS2PC:elink..
 :h2 res=158 id=C_DEBUG.DEBUG
 :i1.DEBUG
 :i1.d&ea.bogueur
@@ -1489,6 +1566,32 @@ DOSKEY /SHELL
 :p.Rappel et &ea.dition des commandes tap&ea.es. Le mode r&ea.sident de DOS n'existe pas sous OS2-Zero &colon. seul DOSKEY /SHELL est gard&ea..
 :p.Tapez :hp2.DOSKEY /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_KEYS.KEYS:elink..
+:h2 res=270 id=C_EDIT.EDIT
+:i1.EDIT
+:i1.&ea.diteur de texte plein &ea.cran
+:p.:hp2.EDIT:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+EDIT [/ASCII128] [[unit&ea.&colon.][chemin]nomfich]
+EDIT /TEST
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.nomfich:ehp2.
+:pd.fichier &ag. ouvrir (noms longs accept&ea.s) ; un fichier qui n'existe pas est cr&ea.&ea. &ag. la premi&eg.re sauvegarde
+:pt.:hp2./ASCII128:ehp2.
+:pd.cadres dessin&ea.s avec les caract&eg.res - | +
+:pt.:hp2./TEST:ehp2.
+:pd.essais automatiques, r&ea.sultats sur le port s&ea.rie COM1
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.&Ea.diteur de texte en mode texte &ag. la mani&eg.re de l'&ea.diteur de MS-DOS (portage d'EDIT.PAS de Pasdows95), en session plein &ea.cran ou dans une fen&ec.tre OS/2 &colon. menus Fichier, Edition, Recherche, Vue, Options et Aide (Alt, F10 ou Alt+lettre), s&ea.lection par Maj+d&ea.placement, presse-papiers du syst&eg.me (Ctrl+X, Ctrl+C, Ctrl+V), recherche et remplacement (F3), fen&ec.tre fragment&ea.e (F6), souris en plein &ea.cran. F1 affiche les touches.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+EDIT D&colon.\NOTES.TXT
+:exmp.
+:p.Tapez :hp2.EDIT /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_EDLIN.EDLIN:elink..
 :h2 res=163 id=C_EDLIN.EDLIN
 :i1.EDLIN
 :i1.&ea.diteur de lignes
@@ -2442,6 +2545,32 @@ QBASIC [/B] [/EDITOR] [/G] [/H] [/MBF] [/NOHI] [[/RUN] [unit&ea.&colon.][chemin]
 :xmp.
 QBASIC /RUN JEU.BAS
 :exmp.
+:h2 res=538 id=C_QP.QP
+:i1.QP
+:i1.Zero QuickPascal
+:i1.QuickPascal
+:p.:hp2.QP:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+QP [fichier.PAS ...] [/TEST] [/?]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.fichier.PAS:ehp2.
+:pd.source(s) Pascal &ag. ouvrir dans des fen&ec.tres d'&ea.dition (cr&ea.&ea.s s'ils n'existent pas)
+:pt.:hp2./TEST:ehp2.
+:pd.essai automatique (compilation, position d'une erreur, d&ea.bogueur, aide), r&ea.sultats sur COM1
+:pt.:hp2./?:ehp2.
+:pd.syntaxe
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Zero QuickPascal, environnement de d&ea.veloppement en mode texte &ag. la fa&cc.on de QuickPascal (plein &ea.cran ou fen&ec.tre OS/2) &colon. menus Fichier, Edition, Vue, Recherche, Compiler, Ex&ea.cuter, D&ea.bogage, Options et Aide, fen&ec.tres d'&ea.dition, aide en ligne, d&ea.bogueur (points d'arr&ec.t, pas &ag. pas, espions).
+:p.Il compile avec :hp2.OS2PC --quickpascal:ehp2. (unit&ea. MSGraph, type CSTRING). Sans fichier, QP se place dans C&colon.\QP (exemples).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+QP TRI.PAS
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_OS2PC.OS2PC:elink..
 :h2 res=198 id=C_REPLACE.REPLACE
 :i1.REPLACE
 :p.:hp2.REPLACE:ehp2. (commande externe)
@@ -2737,6 +2866,39 @@ SYS /IMG&colon.DOS.IMG /INFO
 :exmp.
 :p.Tapez :hp2.SYS /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_FORMAT.FORMAT:elink., :link reftype=hd refid=C_DISKPC.DISKPC:elink., :link reftype=hd refid=C_UNDISKPC.UNDISKPC:elink., :link reftype=hd refid=C_FDISK.FDISK:elink..
+:h2 res=290 id=C_TD.TD
+:i1.TD
+:i1.Zero Turbo Debugger
+:i1.d&ea.bogueur
+:p.:hp2.TD:ehp2. (commande externe) &colon. Zero Turbo Debugger
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+TD [options] [programme [arguments]]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=12 break=fit compact.
+:pt.:hp2.-sd<r&ea.p>:ehp2.
+:pd.r&ea.pertoires des sources (s&ea.par&ea.s par ;)
+:pt.:hp2.-c<fichier>:ehp2.
+:pd.fichier de configuration (TD.CFG par d&ea.faut)
+:pt.:hp2.-p:ehp2.
+:pd.sans souris
+:pt.:hp2.-ds, -dn, -dp:ehp2.
+:pd.&ea.change d'&ea.cran toujours, jamais, intelligent (d&ea.faut)
+:pt.:hp2./TEST:ehp2.
+:pd.essais automatiques (r&ea.sultats sur COM1)
+:pt.:hp2.-h, -?:ehp2.
+:pd.aide de la syntaxe
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.D&ea.bogueur en mode texte d'OS2-Zero, dans l'esprit de Turbo Debugger &colon. plein &ea.cran ou fen&ec.tre OS/2, barre de menus (Syst&eg.me, Fichier, Edition, Vue, Ex&ea.cuter, Arr&ec.ts, Donn&ea.es, Options, Fen&ec.tre, Aide), menus locaux (Alt+F10 ou bouton droit), fen&ec.tre CPU (code d&ea.sassembl&ea., registres, indicateurs, m&ea.moire, pile), Module, Espions, Points d'arr&ec.t, Pile, Journal, Variables, Coprocesseur, Historique, Inspecteurs.
+:p.Le programme (PE 32 bits d'OS2PC, ou LX) est charg&ea. et arr&ec.t&ea. par le noyau (DosExecPgm en mode tra&cc.age, KrnTaskCtl 60 &ag. 72) &colon. F9 Ex&ea.cuter, F7 Tracer, F8 Pas &ag. pas, F4 Jusqu'au curseur, Alt+F8 Jusqu'au retour, F2 point d'arr&ec.t, Ctrl+F2 R&ea.initialiser, Ctrl+Pause pour l'arr&ec.ter. Les symboles viennent des exportations, des importations et de la carte .MAP d'OS2PC (option -GD).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+OS2PC -GD CARRE.PAS
+TD CARRE
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_OS2PC.OS2PC:elink., :link reftype=hd refid=C_DEBUG.DEBUG:elink..
 :h2 res=207 id=C_TRACEFMT.TRACEFMT
 :i1.TRACEFMT
 :p.:hp2.TRACEFMT:ehp2. (commande externe)

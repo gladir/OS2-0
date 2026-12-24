@@ -1,5 +1,9 @@
 Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Architecture, Outil de migration, Virtualisation, Émulateur PC, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement des disques, Grep pour OS2Zero, Éditeur Hex, Archive compressé, Cléorium, Émulateur NES, Émulateur PS1, Bash, WIN-OS/2, Zero PowerSheller, Atari ST, Amiga, OS-9 Level I et OS-9 Level II (plein écran et en fenêtre), Informations système et UPS ; son dossier Configuration du système contient aussi Température et voltage. Bash est décrit avec les [Commandes](Commandes), Virtualisation et l'Émulateur PC dans [Compatibilité et virtualisation](Compatibilité-et-virtualisation) et Architecture dans [Architecture](Architecture).
 
+Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Architecture, Outil de migration, Virtualisation, Émulateur PC, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement des disques, Grep pour OS2Zero, Éditeur Hex, Archive compressé, Cléorium, Émulateur NES, Émulateur PS1, Bash, WIN-OS/2, Zero PowerSheller, Atari ST, Amiga, Émulateur C64, OS-9 Level I et OS-9 Level II (plein écran et en fenêtre), Informations système et UPS. Bash est décrit avec les [Commandes](Commandes), Virtualisation et l'Émulateur PC dans [Compatibilité et virtualisation](Compatibilité-et-virtualisation) et Architecture dans [Architecture](Architecture).
+
+Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Architecture, Outil de migration, Virtualisation, Émulateur PC, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement des disques, Grep pour OS2Zero, Éditeur Hex, Archive compressé, Cléorium, Émulateur NES, Émulateur PS1, Bash, WIN-OS/2, Zero PowerSheller, Atari ST, Amiga, Apple II, OS-9 Level I et OS-9 Level II (plein écran et en fenêtre), Informations système et UPS. Bash est décrit avec les [Commandes](Commandes), Virtualisation et l'Émulateur PC dans [Compatibilité et virtualisation](Compatibilité-et-virtualisation) et Architecture dans [Architecture](Architecture).
+
 **Sur cette page :**
 
 - [Système OS2-Zero : ScanDisk (SCANDISK.PAS)](#système-os2-zero--scandisk-scandiskpas)
@@ -21,6 +25,8 @@ Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Arc
 - [Zero PowerSheller (ZPSHELL.PAS)](#zero-powersheller-zpshellpas)
 - [Atari ST (APPS/ATARIST.PAS)](#atari-st-appsataristpas)
 - [Amiga (APPS/AMIGA.PAS)](#amiga-appsamigapas)
+- [Émulateur C64 (APPS/C64.PAS)](#émulateur-c64-appsc64pas)
+- [Apple II (APPS/APPLE2.PAS)](#apple-ii-appsapple2pas)
 - [OS-9 Level I (APPS/OS9.PAS)](#os-9-level-i-appsos9pas)
 - [OS-9 Level II et Multi-Vue (APPS/OS9.PAS /L2)](#os-9-level-ii-et-multi-vue-appsos9pas-l2)
 - [Informations système (SYSINFO.PAS)](#informations-système-sysinfopas)
@@ -355,6 +361,7 @@ Le dossier <b>Système OS2-Zero</b> contient <b>North Commander</b> (NC.EXE, ic�
 	<tr><td>CUE</td><td>Émulateur PS1 (PS1.EXE)</td><td>PS1.PAS : images .CUE</td></tr>
 	<tr><td>ADF</td><td>Amiga (AMIGA.EXE)</td><td>APPS/AMIGA.PAS : disquette .ADF</td></tr>
 	<tr><td>ST MSA</td><td>Atari ST (ATARIST.EXE)</td><td>APPS/ATARIST.PAS : disquette .ST ou .MSA</td></tr>
+	<tr><td>DSK DO PO</td><td>Apple II (APPLE2.EXE)</td><td>APPS/APPLE2.PAS : disquette de 140 Ko (ordre DOS 3.3 ou ProDOS)</td></tr>
 	<tr><td>ZIP ARJ LZH LHA ARC ZOO GZ TGZ TAR BZ2 TBZ Z XZ LZM PAK CPI CPIO</td><td>Archive compressé (ARCHIVE.EXE)</td><td>APPS/ARCHIVE.PAS : « ARCHIVE [nom] » (IsArcExt de l'Explorateur)</td></tr>
 	<tr><td>ISO GRV</td><td>Graveur CD/DVD (GRAVEUR.EXE)</td><td>GRAVEUR.PAS : « [projet.GRV | image.ISO] »</td></tr>
 	<tr><td>TORRENT TOR</td><td>Client Torrent (TORRENT.EXE)</td><td>APPS/TORRENT.PAS : « TORRENT fichier.torrent »</td></tr>
@@ -1000,6 +1007,8 @@ Essayé dans OS2-Zero (QEMU) : Atari ST plein écran ouvert depuis le dossier Sy
 
 <img width="640" height="480" alt="ATARIST /? dans une Fenêtre OS/2 : syntaxe et paramètres de l'émulateur Atari ST" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_AIDE.png" />
 
+**Nouveau (optimiseur d'OS2PC)** : ATARIST.PAS est compilé avec <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> (voir [Construction](Construction#os2pc--optimiseur-optimization-regvar-et-directive-register-nouveau)) : les variables de 32 bits les plus employées des boucles vont dans ESI, EDI et EBX, et les routines appelées à chaque instruction du 68000 (accès à la mémoire <code>MRB</code>...<code>MWL</code>, adressage <code>CalcEA</code>/<code>LoadEA</code>/<code>StoreEA</code>, unité arithmétique <code>DoAdd</code>, <code>DoSub</code>, <code>DoCmp</code>, <code>DoAddX</code>, <code>DoSubX</code>...) sont déclarées <code>Register</code> (paramètres dans EAX, EDX, ECX). La lecture des instructions (<code>Fetch16</code>) lit directement un mot pair de la RAM, sans passer par <code>MRW</code>. Le programme passe de 1 222 144 à 1 032 192 octets (−16 %). Essayé dans OS2-Zero (QEMU) : <code>ATARIST /TEST</code> donne le même résultat qu'avant (<code>C:\DEMOTOS.TOS -> code 0, trames 253</code>) et le bureau GEM s'ouvre en fenêtre.
+
 ## Amiga (APPS/AMIGA.PAS)
 
 <img width="640" height="480" alt="OS2-Zero : Fenêtre Amiga, Workbench ouvert (tiroirs Prefs, Utilities, Tools, System, Demos)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_WORKBENCH.png" />
@@ -1055,6 +1064,153 @@ Essayé dans OS2-Zero (QEMU) : l'Explorateur ouvert dans <code>C:\AMIGA</code>, 
 
 <img width="640" height="480" alt="AMIGA -h dans une Fenêtre OS/2 : syntaxe et paramètres de l'émulateur Amiga" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_AIDE.png" />
 
+**Nouveau (optimiseur d'OS2PC, émulation plus rapide)** : l'émulateur Amiga était très lent. AMIGA.PAS est maintenant compilé avec <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> (voir [Construction](Construction#os2pc--optimiseur-optimization-regvar-et-directive-register-nouveau)) : les variables de 32 bits les plus employées des boucles vont dans ESI, EDI et EBX ; les routines appelées à chaque instruction du 68000 (accès à la mémoire <code>MRB</code>...<code>MWL</code>, registres des puces <code>ChipW</code>, adressage <code>CalcEA</code>/<code>LoadEA</code>/<code>StoreEA</code>, unité arithmétique <code>DoAdd</code>, <code>DoSub</code>, <code>DoCmp</code>...) sont déclarées <code>Register</code> ; la lecture des instructions (<code>Fetch16</code>) lit directement un mot pair de la mémoire Chip ou Fast, sans appeler <code>MRW</code>. OS2PC a aussi reçu de nouvelles optimisations à lucarne (constantes et variables lues directement par l'opération, affectations sans <code>LEA</code>/<code>PUSH</code>/<code>POP</code>, <code>Inc</code>/<code>Dec</code> plus courts). Le programme passe de 1 270 272 à 1 059 840 octets (−17 %).
+
+Mesuré dans OS2-Zero (QEMU en mode déterministe <code>-icount shift=1</code>, pour que la mesure ne dépende pas de la charge de l'ordinateur hôte) :
+
+<ul>
+<li>un programme 68000 de 3 000 000 de tours de boucle (845 trames) : <b>24 290 → 15 140 ms (−38 %, 1,6 fois plus rapide)</b> ;</li>
+<li>le Workbench au repos (500 trames, <code>AMIGA /TEST</code>) : <b>135 → 200 trames par seconde (+48 %)</b>.</li>
+</ul>
+
+<code>AMIGA /TEST</code> affiche maintenant la durée sur COM1 (<code>AMIGA /TEST : 500 trames en N ms (X trames/s)</code>, et pour une commande lancée par <code>/TEST</code>, le nombre de trames et les millisecondes qu'elle a prises). La Fenêtre Amiga, réglée à la vitesse Maximale (Machine → Vitesse), affiche environ 250 images par seconde au Workbench :
+
+<img width="640" height="480" alt="Fenêtre Amiga à la vitesse Maximale : 256 images par seconde au Workbench avec l'émulateur optimisé" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_RAPIDE.png" />
+
+## Émulateur C64 (APPS/C64.PAS)
+
+<img width="640" height="480" alt="OS2-Zero : Fenêtre C64, DEMO.PRG (compilé par OS2PC -CC64ROM) : bandes de couleur dans la bordure et une balle en sprite" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/C64_FENETRE.png" />
+
+**C64.EXE** (source [`APPS/C64.PAS`](https://github.com/gladir/OS2-0/blob/main/APPS/C64.PAS), un seul fichier) émule le C64, l'ordinateur 8 bits de 1982. Il ne démarre pas sur la ROM d'origine, mais sur une **ROM maison écrite en Pascal** : [`APPS/C64ROM.PAS`](https://github.com/gladir/OS2-0/blob/main/APPS/C64ROM.PAS), compilée en code 6502 natif par la nouvelle option <code>-CC64ROM</code> d'OS2PC (voir [Construction](Construction#os2pc--cible-6502-native--cc64rom-et-rom-maison-du-c64-nouveau)) en <code>C:\C64ROM.BIN</code>. Au démarrage :
+
+<pre>
+    **** OS2-ZERO 64 BASIC V2 ****
+
+ 64K RAM  38911 OCTETS BASIC LIBRES
+
+READY.
+</pre>
+
+Deux objets du dossier Système OS2-Zero :
+
+<ul>
+<li><b>Fenêtre C64</b> : une fenêtre de Presentation Manager (image en mémoire recopiée par <code>GpiDrawBits</code>, en 16 couleurs tramées sur un bureau VGA), avec une ligne d'état (marche ou pause, programme, son, lecteur 8) et les menus <b>Fichier</b> (Ouvrir un programme... Ctrl+O, Éjecter la disquette .D64, Nouvelle image .D64..., Protéger la disquette en écriture, Taper le texte du presse-papiers Maj+Inser, Charger une autre ROM..., ROM maison d'OS2-Zero, Réinitialiser, Quitter), <b>Machine</b> (Pause, Réinitialisation, Mise sous tension, Touche RESTORE, Vitesse : Normale, Double, Maximale ; Vidéo : PAL ou NTSC ; Plein écran Alt+Entrée), <b>Options</b> (Clavier positionnel ou symbolique ; Manette : aucune, pavé numérique sur le port 2 ou sur le port 1 ; Son ; Taille de l'image) et <b>Aide</b> (Utilisation, Touches, À propos).</li>
+<li><b>C64 plein écran</b> (<code>C64 /FS</code>) : sa propre session, en VESA 640 × 480 en 256 couleurs (sinon VGA 320 × 200, la partie utile de l'écran). <b>F12</b> la termine ; Ctrl+Échap revient au bureau.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : objets Fenêtre C64 et C64 plein écran du dossier Système OS2-Zero" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/C64_DOSSIER.png" />
+<img width="640" height="480" alt="OS2-Zero : menu Machine de la Fenêtre C64" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/C64_MENU.png" />
+
+**La machine émulée.** Le processeur **6510** (les 151 instructions officielles, les instructions non documentées LAX, SAX, DCP, ISC, SLO, RLA, SRE, RRA, ANC, ALR, ARR, SBX, LAS, SHA, SHX, SHY, TAS..., le mode décimal, le nombre de cycles de chaque instruction, IRQ et NMI) et son port <code>$00</code>/<code>$01</code> qui choisit la mémoire vue (BASIC, KERNAL, caractères, entrées-sorties ou toute la RAM) ; le **VIC-II**, ligne par ligne (PAL : 312 lignes de 63 cycles, NTSC : 263 lignes de 65 cycles), avec le texte, le texte multicolore, la couleur de fond étendue, l'image haute résolution et multicolore, la bordure (24 ou 25 lignes, 38 ou 40 colonnes), le défilement fin, les banques du VIC, les lignes chargées (cycles volés au processeur), les huit sprites (agrandis, multicolores, priorité, collisions) et les interruptions de ligne et de collisions ; les deux **CIA** (clavier en matrice 8 × 8, manettes, minuteries A et B, horloge TOD, IRQ et NMI) ; le **SID** (trois voix, triangle, dent de scie, impulsion et bruit, synchronisation, modulation en anneau, enveloppes ADSR, volume, oscillateur 3 lisible), dont le son sort par MDM.DLL comme celui de l'émulateur NES. Le filtre du SID n'est pas imité.
+
+**La ROM maison.** Le KERNAL garde la table de sauts officielle (<code>$FF81</code>-<code>$FFF3</code> : CHROUT, CHRIN, GETIN, OPEN, LOAD, SAVE, PLOT...), les vecteurs et les variables aux adresses du C64 : les programmes qui l'appellent ou qui lisent <code>$C5</code>, <code>$D3</code>, <code>$0277</code>... fonctionnent. L'éditeur d'écran est plein écran (lignes logiques de 80 caractères, mode guillemets, insertion, couleurs, vidéo inverse, majuscules et minuscules). Le BASIC est compatible avec le BASIC V2 : programme rangé à <code>$0801</code> au format du C64 (un programme BASIC du C64 s'y charge, s'y liste et s'y lance), END, FOR/NEXT/STEP, DATA, INPUT, INPUT#, DIM, READ, LET, GOTO, RUN, IF/THEN, RESTORE, GOSUB/RETURN, REM, STOP, ON, WAIT, LOAD, SAVE, VERIFY, DEF FN, POKE, PRINT, PRINT#, CONT, LIST, CLR, CMD, SYS, OPEN, CLOSE, GET, GET#, NEW ; variables réelles, entières (<code>%</code>) et chaînes (<code>$</code>), tableaux à plusieurs dimensions, TI, TI$, ST ; fonctions SGN, INT, ABS, USR, FRE, POS, SQR, RND, LOG, EXP, COS, SIN, TAN, ATN, PEEK, LEN, STR$, VAL, ASC, CHR$, LEFT$, RIGHT$, MID$, TAB(, SPC( ; messages d'erreur du BASIC V2 (<code>?SYNTAX  ERROR</code>, <code>?DIVISION BY ZERO  ERROR</code>...), BREAK IN, ramasse-miettes des chaînes.
+
+<img width="640" height="480" alt="OS2-Zero : PREMIERS.BAS (nombres premiers) ouvert par Fichier -> Ouvrir et exécuté par la ROM maison" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/C64_BASIC.png" />
+
+**Programmes et disquettes.** Fichier → Ouvrir un programme (Ctrl+O), la ligne de commande (<code>C64 fichier</code>), un double clic sur un fichier <b>.D64</b> ou <b>.T64</b> (bureau, [Explorateur](Applications-principales#explorateur-os2-zero-explorerpas), North Commander) ou un fichier déposé sur l'objet Fenêtre C64 (ou C64 plein écran) :
+
+<ul>
+<li><b>.PRG</b> : chargé à son adresse, puis RUN (programme BASIC) ou SYS (langage machine) ;</li>
+<li><b>.D64</b> : image de disquette placée dans le lecteur 8 (lue et écrite, voir plus bas), puis <code>LOAD"*",8,1</code> et <code>RUN</code> ; Fichier → Éjecter la disquette rend le lecteur au répertoire (la ligne d'état affiche alors <code>8 : C:\C64</code> au lieu du nom de l'image) ;</li>
+<li><b>.T64</b> : le premier programme de la bande ;</li>
+<li><b>.BAS</b> : listing BASIC en texte, tapé au clavier (NEW, les lignes, RUN).</li>
+</ul>
+
+Les <b>.PRG</b> restent associés à l'Atari ST (même extension) : on les ouvre par le menu Fichier ou par un dépôt sur l'objet. Le **lecteur 8** (et 9 à 11) est le répertoire <code>C:\C64</code> : <code>LOAD"$",8</code> en donne le catalogue (avec les jokers <code>*</code> et <code>?</code>), <code>LOAD"NOM",8</code> lit <code>NOM.PRG</code> (ou <code>NOM.SEQ</code>), <code>SAVE"NOM",8</code> l'écrit, <code>OPEN 1,8,2,"NOM,S,W"</code> ouvre un fichier séquentiel, le canal 15 accepte <code>S:NOM</code> (effacer). L'imprimante (4) écrit <code>C:\C64\IMPRIM.TXT</code>.
+
+<img width="640" height="480" alt="OS2-Zero : boîte Ouvrir un programme de l'émulateur C64 (.PRG, .D64, .T64, .BAS)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/C64_OUVRIR.png" />
+<img width="640" height="480" alt="OS2-Zero : JEUX.D64 ouvert par un double clic dans le dossier du lecteur A: ; LOAD&quot;$&quot;,8 et LIST donnent le catalogue de la disquette" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/C64_D64.png" />
+<img width="640" height="480" alt="OS2-Zero : C64 plein écran : LOAD&quot;$&quot;,8 puis LIST donne le catalogue du lecteur 8 (C:\C64)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/C64_PLEIN.png" />
+
+**Clavier.** <b>Symbolique</b> (par défaut) : on tape les caractères du PC (Maj+lettre donne le caractère graphique, comme sur le C64) ; <b>positionnel</b> : chaque touche du PC prend la place de celle du C64 (lue par le moniteur du clavier du noyau, avec ses relâchements ; une touche frappée vite est tenue trois images pour que le KERNAL la voie). Échap = RUN/STOP, Origine = CLR/HOME, Retour arrière = DEL, Inser = INST, flèches = curseur, F1 à F8, Page préc. = RESTORE, Tab = CTRL, Ctrl = touche Commodore, Fin = £. <b>Manette</b> : pavé numérique (8 2 4 6, 7 9 1 3 en diagonale, 0 ou 5 = tir) sur le port 2 ou le port 1. <b>Maj+Inser</b> tape le texte du presse-papiers d'OS2-Zero dans le C64 (un listing copié d'ailleurs, par exemple).
+
+**Une autre ROM.** Fichier → Charger une autre ROM... accepte une image de 20 480 octets (BASIC, KERNAL et caractères à la suite) ou de 16 384 octets (BASIC et KERNAL : la police de la ROM maison reste). Ces ROM ne sont pas fournies. Le choix est gardé dans OS2.INI (application <code>C64</code>, avec la vitesse, la vidéo, le clavier, la manette, le son, la taille et la position) ; Fichier → ROM maison d'OS2-Zero y revient. Avec une telle ROM, LOAD et SAVE sur les unités 8 à 11 sont pris au vol à l'entrée des routines LOAD et SAVE du KERNAL (<code>$F4A5</code>, <code>$F5ED</code>) et servis par le même lecteur ; faute de ROM d'origine, ce chemin n'a pas été essayé.
+
+**L'interface de l'hôte.** La ROM maison parle à l'émulateur par des registres de la zone d'extension (vide sur un C64 sans cartouche) : <code>$DF00</code> commande (1 LOAD, 2 VERIFY, 3 SAVE, 4 OPEN, 5 CLOSE, 6 CHKIN, 7 CHKOUT, 8 CLRCHN), <code>$DF01</code> résultat, <code>$DF02</code>/<code>$DF03</code> adresse, <code>$DF04</code>/<code>$DF05</code> fin, <code>$DF06</code> adresse secondaire, <code>$DF07</code> unité, <code>$DF08</code> longueur du nom, <code>$DF09</code>/<code>$DF0A</code> adresse du nom, <code>$DF0B</code> fichier logique, <code>$DF0C</code> octet lu ou écrit, <code>$DF0D</code> état (ST), <code>$DF0E</code> banque du BASIC, <code>$DF0F</code> signature <code>'Z'</code>. Elle a aussi une mémoire privée en <code>$DE00</code>-<code>$DEFF</code> et <code>$DF10</code>-<code>$DFFC</code>.
+
+**Exemples** (<code>IMAGE/C64</code>, copiés dans <code>C:\C64</code>) : <b>BONJOUR.PRG</b> (source BONJOUR.PAS, compilé par <code>OS2PC -CC64</code>), <b>DEMO.PRG</b> (source DEMO.PAS, compilé par <code>OS2PC -CC64ROM</code> : texte en couleurs par CHROUT, bandes de couleur qui suivent le balayage dans la bordure, une balle en sprite qui rebondit ; une touche revient au BASIC), <b>PREMIERS.BAS</b>, <b>COULEURS.BAS</b> (couleurs du texte et de la bordure) et <b>GAMME.BAS</b> (une gamme sur la voix 1 du SID).
+
+<img width="640" height="480" alt="OS2-Zero : boîte À propos de l'émulateur C64" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/C64_APROPOS.png" />
+
+**Nouveau (demande 151) : écriture des images .D64.** Une image .D64 mise dans le lecteur 8 (à 11) se lit et s'écrit comme une disquette du 1541 :
+
+<ul>
+<li><code>SAVE"NOM",8</code> (programme PRG ; <code>SAVE"@0:NOM",8</code> remplace), <code>OPEN 2,8,2,"NOM,S,W"</code> puis <code>PRINT#2</code> et <code>CLOSE 2</code> (fichier séquentiel ; <code>,P,W</code> et <code>,U,W</code> pour PRG et USR), <code>,A</code> pour ajouter à la fin d'un fichier ;</li>
+<li>canal 15 (<code>OPEN 15,8,15,"commande"</code> ou <code>PRINT#15,"commande"</code>) : <code>S:NOM1,NOM2</code> efface (jokers <code>*</code> et <code>?</code> ; les blocs reviennent à la BAM ; message <code>01, FILES SCRATCHED,nn,00</code>), <code>R:NOUVEAU=ANCIEN</code> renomme, <code>C:COPIE=NOM</code> copie, <code>N:NOM,ID</code> formate (BAM et répertoire neufs ; <code>N:NOM</code> sans identificateur ne vide que le répertoire et la BAM, comme le 1541), <code>V</code> refait la BAM d'après le répertoire et efface les fichiers non fermés, <code>I</code>, <code>UJ</code> (message <code>73,OS2-ZERO DOS V2.6 1541</code>) ;</li>
+<li>le message du lecteur se lit une fois sur le canal 15 (<code>INPUT#15,E,E$,T,S</code>), puis redevient <code>00, OK,00,00</code> : <b>26 WRITE PROTECT ON</b>, <b>62 FILE NOT FOUND</b>, <b>63 FILE EXISTS</b>, <b>72 DISK FULL</b> (plus assez de blocs, ou 144 fichiers), 25 WRITE ERROR, 30 à 34 SYNTAX ERROR. Comme sur le C64, ces erreurs n'arrêtent pas le programme : le BASIC continue, l'erreur se lit sur le canal 15 et la ligne d'état de la fenêtre l'affiche (à la place du voyant du lecteur qui clignote).</li>
+</ul>
+
+Le format est celui du DOS du 1541 : BAM en piste 18 secteur 0, répertoire en 18/1 puis de 3 en 3 sur la piste 18 (8 entrées par secteur), premier secteur d'un fichier sur la piste la plus proche du répertoire (17, 19, 16, 20...), les suivants à 10 secteurs d'écart, puis sur les pistes voisines en s'éloignant du répertoire ; chaînage piste/secteur, nombre de blocs dans le répertoire, 664 blocs libres sur une image vide. Images de 35 pistes (174 848 octets, ou 175 531 avec les octets d'erreur, gardés tels quels et remis à « pas d'erreur » par un formatage complet) et de 40 pistes (196 608 et 197 376 octets ; pistes 36 à 40 dans la BAM en <code>$C0</code>, comme SpeedDOS : 749 blocs libres après <code>N:</code>). Chaque fichier est écrit à sa fermeture (et chaque commande dès qu'elle est faite) ; l'image entière est alors recopiée dans le fichier de l'hôte, d'abord dans un fichier temporaire (<code>NOM.D6$</code>) qui remplace ensuite l'image : un arrêt d'OS2-Zero ne laisse pas d'image à moitié écrite.
+
+Fichier → <b>Nouvelle image .D64...</b> crée une image vide de 35 pistes formatée (le nom du disque est celui du fichier, identificateur <code>01</code>) et la met dans le lecteur 8 ; <b>Protéger la disquette en écriture</b> (case à cocher) fait répondre <code>26,WRITE PROTECT ON</code> à toute écriture. Une image que l'hôte ne laisse pas modifier (CD-ROM, disquette A:, fichier en lecture seule) est protégée d'office : la case est cochée et grisée. Le dossier <code>C:\C64</code> (sans image) répond maintenant aussi <code>63 FILE EXISTS</code> à un <code>SAVE</code> sur un nom pris (<code>@0:</code> pour remplacer), et <code>R:</code> et <code>C:</code> y renomment et copient ; <code>N:</code> n'y efface rien.
+
+La ROM maison remet ST à zéro à l'ouverture d'un fichier et au début de chaque échange avec le lecteur (CHKIN, CHKOUT), comme le KERNAL d'origine : une boucle <code>GET#</code> ... <code>IF ST=0</code> qui suit une lecture du canal 15 ne s'arrête plus au premier caractère.
+
+<img width="640" height="480" alt="OS2-Zero : boîte Nouvelle image .D64 de l'émulateur C64 (bouton Créer)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/C64_D64NOUVELLE.png" />
+<img width="640" height="480" alt="OS2-Zero : image MESDOCS.D64 neuve : SAVE d'un programme, fichier séquentiel écrit par OPEN ...,S,W, puis LOAD&quot;$&quot;,8 et LIST" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/C64_D64ECRITE.png" />
+<img width="640" height="480" alt="OS2-Zero : image JEUX.D64 de la disquette A: (que l'hôte n'écrit pas) : SAVE répond WRITE PROTECT, la case Protéger la disquette en écriture est cochée et grisée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/C64_D64PROTEGE.png" />
+
+<b>Vérification.</b> <code>C64 /TEST</code> essaie maintenant aussi, sur une image de 35 pistes puis sur une de 40 pistes créées dans <code>C:\C64</code> : le formatage (<code>N:</code>), les blocs libres (664 ou 749), SAVE et LOAD, un fichier SEQ écrit, complété (<code>,A</code>) et relu, SAVE sur un nom pris (63), l'effacement (<code>S:</code>), le renommage (<code>R:</code>), la validation (<code>V</code>), le disque plein (72) et la protection en écriture (26, image inchangée) ; après chaque étape, l'analyseur de l'émulateur (<code>D64Check</code> : répertoire, chaînes de secteurs, nombre de blocs, BAM) contrôle l'image et la compare au fichier relu sur le disque. Dans QEMU : « 40 réussis, 0 échecs ». Hors d'OS2-Zero, les images écrites par le banc d'essai Free Pascal ont été relues par c1541 de VICE (catalogue, <code>validate</code> sans changement de la BAM, fichiers extraits identiques) et par un vérificateur indépendant ; pour les mêmes fichiers, les chaînes de secteurs et les secteurs de la BAM et du répertoire sont ceux que donne c1541. L'image MESDOCS.D64 écrite dans OS2-Zero a été retrouvée dans la mémoire de la machine QEMU (<code>pmemsave</code>) : c1541 la lit sans erreur et en extrait les deux fichiers.
+
+**Ligne de commande** : <code>C64</code> (fenêtre), <code>C64 fichier</code> (.PRG, .D64, .T64, .BAS), <code>C64 /FS [fichier]</code> (plein écran), <code>C64 /?</code> (syntaxe), <code>C64 /TEST [programme.prg]</code> : sans fenêtre, sur COM1, démarre la ROM maison, vérifie l'écran d'accueil et READY., tape des programmes BASIC (calcul, chaînes, tableaux, GOSUB), lance <code>C:\C64\BONJOUR.PRG</code> et <code>C:\C64\DEMO.PRG</code> et vérifie ce qu'ils affichent, puis SAVE, <code>LOAD"$",8</code> et LOAD sur le lecteur 8, et (nouveau) l'écriture des images .D64 de 35 et 40 pistes (voir plus haut). Sous Linux, le même source se compile avec Free Pascal (<code>fpc -Mtp -O1 APPS/C64.PAS</code>) en un banc d'essai en mode texte (écran du C64 affiché en ASCII, image PPM, son brut).
+
+Essayé dans OS2-Zero (QEMU, sans accélération) : <code>C64 /TEST</code> donne « 40 réussis, 0 échecs » (12 essais avant la demande 151) (100 images par seconde environ pour 50 attendues) ; la Fenêtre C64 et le plein écran ouverts depuis le dossier Système OS2-Zero ; DEMO.PRG, PREMIERS.BAS et une image .D64 (deux programmes) ouverts par la ligne de commande, par Fichier → Ouvrir et (pour la .D64) par un double clic dans le dossier du lecteur A: ; <code>C64 /?</code> ; <code>LOAD"$",8</code> et <code>LIST</code> sur le répertoire et sur la disquette ; clavier symbolique et positionnel, menus, boîte À propos, texte du presse-papiers tapé par Maj+Inser (<code>PRINT 99*3</code> donne 297) ; F12 termine le plein écran. Dans OS2-Zero, OS2PC.EXE compile aussi la ROM (<code>OS2PC -CC64ROM C64ROM.PAS</code>) et DEMO.PAS : fichiers identiques à ceux de la construction (COMP). Pas encore essayés : le dépôt d'un fichier sur l'objet, le double clic dans l'Explorateur et dans North Commander.
+
+Limites connues : pas de filtre du SID ; pas de lecteur 1541 émulé au niveau du matériel (le lecteur est servi par l'hôte : les programmes qui chargent un code dans le lecteur ne marchent pas) ; pas de cartouches ni de .TAP ; le rendu du VIC est fait ligne par ligne (pas au cycle près) ; les ROM d'origine ne sont pas fournies et n'ont pas été essayées.
+
+## Apple II (APPS/APPLE2.PAS)
+
+<img width="640" height="480" alt="OS2-Zero : Fenêtre Apple II : programme BASIC (carrés et racines carrées) puis LIST" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/APPLE2_FENETRE.png" />
+
+**APPLE2.EXE** (source [`APPS/APPLE2.PAS`](https://github.com/gladir/OS2-0/blob/main/APPS/APPLE2.PAS), un seul fichier) émule un Apple II+ de 48 Ko avec carte langage (64 Ko de RAM en tout). Il ne demande **aucune ROM d'Apple** : sa ROM, `C:\APPLE2\OS2ZERO.ROM`, est une **ROM maison écrite en Pascal** ([`APPS/APPLEROM.PAS`](https://github.com/gladir/OS2-0/blob/main/APPS/APPLEROM.PAS)) et compilée par OS2PC en code 6502 (option <code>-CAPPLEIIROM</code>, voir [Construction](Construction#os2pc--compilateur-pascal---6502-pour-lapple-ii-r65-nouveau)). À la mise sous tension, l'écran affiche « OS2-ZERO ][ » puis l'invite `]` du BASIC.
+
+La ROM maison (12 Ko, de $D000 à $FFFF, 12 277 octets utilisés) est compatible avec celle de l'Apple II+ :
+<ul>
+<li><b>Moniteur</b> : les points d'entrée officiels sont à leur adresse (COUT $FDED, RDKEY $FD0C, GETLN $FD6A, HOME $FC58, VTAB $FC22, PLOT $F800, HLINE, VLINE, SCRN, PRBYTE, BELL, WAIT, SETTXT, SETGR, SETINV, SETNORM, RESET $FA62, MON $FF65, MONZ $FF69, vecteurs $FFFA-$FFFF...), avec la même page zéro (WNDLFT ... CV, BASL, INVFLG, CSWL, KSWL, A1L...) et la même page 3 ($3F0 BRK, $3F2 RESET, $3F5 &amp;, $3F8 Ctrl-Y, $3FB NMI, $3FE IRQ). Le moniteur interactif (`CALL -151`, invite `*`) connaît l'examen d'un octet ou d'une zone (`300`, `300.32F`, Retour seul pour la suite), le dépôt (`300:A9 C1 20 ED FD 60`), `G` (lancer), `M` (copier), Ctrl-E (registres), Ctrl-Y, Ctrl-C et Ctrl-B (retour au BASIC). Faute de place, il n'y a ni désassembleur (`L`), ni mini-assembleur, ni cassette.</li>
+<li><b>BASIC compatible Applesoft</b> : mêmes jetons ($80-$EA), lignes rangées comme Applesoft à partir de $0801, mêmes pointeurs de la page zéro (TXTTAB $67, VARTAB $69, MEMSIZ $73, TXTPTR $B8 avec CHRGET en $B1...), variables au même format, nombres en virgule flottante de 5 octets (9 chiffres), mêmes messages d'erreur (`?SYNTAX ERROR`, `?DIVISION BY ZERO ERROR`...). Instructions : NEW, LIST, RUN, CONT, END, STOP, LET, PRINT (avec `;` `,` TAB( SPC(), INPUT, GET, IF ... THEN, GOTO, GOSUB, RETURN, POP, ON ... GOTO/GOSUB, FOR ... TO ... STEP, NEXT, DIM, DATA, READ, RESTORE, REM, DEF FN, CLEAR, DEL, HOME, HTAB, VTAB, TEXT, INVERSE, NORMAL, FLASH, GR, COLOR=, PLOT, HLIN, VLIN, HGR, HGR2, HCOLOR=, HPLOT ... TO, POKE, CALL, PR#, IN#, HIMEM:, LOMEM:, SPEED=, ONERR GOTO, RESUME, WAIT, &amp;, TRACE, NOTRACE, LOAD et SAVE ; fonctions ABS, SGN, INT, SQR, RND, LOG, EXP, SIN, COS, TAN, ATN, PEEK, FRE, POS, PDL, SCRN(, USR, LEN, ASC, VAL, STR$, CHR$, LEFT$, RIGHT$, MID$, FN. Ctrl-C interrompt un programme (`BREAK IN 10`, puis CONT). DRAW, XDRAW, ROT=, SCALE= (tables de formes), SHLOAD, STORE et RECALL (cassette) sont reconnus mais sans effet.</li>
+<li><b>LOAD NOM</b> et <b>SAVE NOM</b> passent par une carte de service propre à OS2-Zero (connecteur 7) : le programme est écrit et relu en texte, dans <code>C:\APPLE2\NOM.BAS</code>.</li>
+<li>Les sous-programmes internes d'Applesoft (appelés par certains programmes en langage machine et par DOS 3.3) ne sont pas aux mêmes adresses : DOS 3.3 et ProDOS peuvent démarrer, mais leurs commandes qui rappellent le BASIC ne marchent pas toutes.</li>
+</ul>
+
+L'émulateur reproduit :
+<ul>
+<li>le <b>6502</b> NMOS (toutes les instructions documentées, mode décimal, nombre de cycles exact, 1 MHz, 17 030 cycles par trame de 60 Hz ; vitesse double ou maximale au menu Machine) ;</li>
+<li>le <b>clavier</b> ($C000, $C010 ; minuscules changées en majuscules, flèches, Échap, Ctrl+lettre, <b>F12 = Ctrl+Reset</b>) et le collage du presse-papiers (Fichier → Coller le presse-papiers), tapé à la cadence où le programme lit le clavier ;</li>
+<li>la <b>vidéo</b> : texte 40 × 24 (inverse et clignotant, police maison), basse résolution 40 × 48 en 16 couleurs, haute résolution 280 × 192 en couleur (paires de points et bit 7 de chaque octet) ou monochrome vert ou blanc (menu Options), modes mixtes et pages 1 et 2 ; l'image fait 560 × 384 ;</li>
+<li>le <b>haut-parleur</b> ($C030, au cycle près) joué par MDM.DLL ;</li>
+<li>les <b>manettes</b> PDL(0) et PDL(1) et les deux boutons, par GAMEPAD.DLL ou par la souris dans la fenêtre ;</li>
+<li>le <b>Disk II</b> dans le connecteur 6, deux lecteurs, images de 140 Ko <b>.DSK</b> et <b>.DO</b> (ordre des secteurs de DOS 3.3) et <b>.PO</b> (ordre de ProDOS), en lecture et en écriture. La piste sous la tête est convertie en quartets (champs d'adresse D5 AA 96 et de données D5 AA AD, codage 6 et 2) que le programme du 6502 lit et écrit par le registre du contrôleur, comme avec une vraie carte ; le moteur pas à pas (demi-pistes), le moteur et le choix du lecteur sont émulés, et une piste écrite est décodée de nouveau en secteurs puis enregistrée dans le fichier de l'image (toutes les 5 secondes et à l'éjection). L'amorce suit celle de la carte d'origine (secteur 0 en $0800, saut en $0801, secteurs suivants par $C65C), qui est le chemin des secteurs d'amorce de DOS 3.3 et de ProDOS. <b>Niveau de compatibilité</b> : faute d'image de disquette libre de droits, DOS 3.3 et ProDOS n'ont pas été essayés ; seuls l'ont été une disquette maison qui démarre et le contrôle de <code>APPLE2 /TEST</code> (une piste lue puis réécrite quartet par quartet par le registre, sans différence). Les protections contre la copie (pistes non standard, minutage fin) ne sont pas reproduites ;</li>
+<li>les <b>programmes</b> : <b>.BIN</b> (en-tête de 4 octets, adresse et longueur, comme BSAVE), chargés puis lancés ; <b>.BAS</b> (texte), tapés puis lancés par RUN.</li>
+</ul>
+
+Deux objets du dossier Système OS2-Zero, affichés si <code>C:\APPLE2.EXE</code> existe, avec des icônes propres à OS2-Zero (moniteur à l'invite verte, boîtier-clavier et lecteurs ; pas de logo) :
+<ul>
+<li><b>Fenêtre Apple II</b> : une fenêtre de Presentation Manager, avec les menus Fichier (ouvrir un programme ou une disquette, insérer une disquette dans le lecteur 1 ou 2, éjecter, charger une autre ROM, Ctrl+Reset, coller le presse-papiers, quitter), Machine (pause, réinitialisation, mise sous tension, vitesse), Options (couleur, monochrome vert ou blanc, son, manette) et Aide (touches, utilisation, à propos).</li>
+<li><b>Apple II plein écran</b> (<code>APPLE2 /FS</code>) : sa propre session, en VESA 640 × 480 en 256 couleurs, ou en VGA 16 couleurs avec <code>/VGA</code>. Ctrl+Échap revient au bureau d'OS2-Zero, Ctrl+Fin quitte.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : objets Fenêtre Apple II et Apple II plein écran du dossier Système OS2-Zero" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/APPLE2_DOSSIER.png" />
+<img width="640" height="480" alt="OS2-Zero : menu Fichier de la Fenêtre Apple II" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/APPLE2_MENU.png" />
+<img width="640" height="480" alt="OS2-Zero : boîte Ouvrir un programme ou une disquette de la Fenêtre Apple II, dans C:\APPLE2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/APPLE2_OUVRIR.png" />
+<img width="640" height="480" alt="OS2-Zero : SPIRALE.BAS en haute résolution (HGR, HPLOT) dans la Fenêtre Apple II" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/APPLE2_HGR.png" />
+<img width="640" height="480" alt="OS2-Zero : la même spirale en monochrome vert (Options)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/APPLE2_MONO.png" />
+<img width="640" height="480" alt="OS2-Zero : Apple II plein écran : COULEURS.BAS, les 16 couleurs de la basse résolution" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/APPLE2_PLEINECRAN.png" />
+
+La ligne de commande : <code>APPLE2 [/FS [/VGA]] [/ROM:fichier] [fichier]</code>, où <i>fichier</i> est une disquette (.DSK, .DO, .PO : lecteur 1, puis démarrage), un binaire .BIN ou un programme .BAS ; <code>/ROM:</code> charge une autre ROM de 12 Ko (ou la fin d'une image de 16 ou 20 Ko) à la place de la ROM maison ; <code>APPLE2 /?</code> affiche l'aide. Le double clic sur une image .DSK, .DO ou .PO dans l'Explorateur OS2-Zero ou Entrée dans North Commander l'ouvre dans l'émulateur. Les réglages (vitesse, couleurs, son, manette, ROM, répertoire, position de la fenêtre) sont gardés dans OS2.INI (application APPLE2).
+
+Les exemples sont dans <code>C:\APPLE2</code> :
+<table>
+	<tr><th>Fichier</th><th>Contenu</th></tr>
+	<tr><td>BONJOUR.BIN (BONJOUR.PAS)</td><td>Programme Pascal compilé par <code>OS2PC -CAPPLEIIBIN</code> : message, carrés de 1 à 10, somme.</td></tr>
+	<tr><td>GAMME.BIN (GAMME.PAS)</td><td>Gamme jouée sur le haut-parleur ($C030), en Pascal avec une procédure en assembleur 6502.</td></tr>
+	<tr><td>BARRES.BIN (BARRES.PAS)</td><td>Les 16 couleurs de la basse résolution, écrites directement en mémoire vidéo par un programme Pascal.</td></tr>
+	<tr><td>BIENVENU.BAS, TABLES.BAS</td><td>Programmes BASIC (texte) : présentation, tables de multiplication.</td></tr>
+	<tr><td>SPIRALE.BAS, COULEURS.BAS</td><td>Haute résolution (HGR, HPLOT) et basse résolution (GR, COLOR=, HLIN, VLIN, PLOT, SCRN).</td></tr>
+	<tr><td>DEVINE.BAS</td><td>Jeu du nombre mystérieux (INPUT, RND, IF).</td></tr>
+</table>
+
+Essais faits dans OS2-Zero (QEMU) : <code>APPLE2 /TEST</code> (sortie sur COM1) passe ses 14 contrôles : invite du BASIC, programme FOR/PRINT/^, LIST, chaînes, binaire BONJOUR.BIN, moniteur (CALL -151, dépôt, examen, G), retour au BASIC par Ctrl+C, amorce d'une disquette maison par le Disk II, lecture d'une piste (16 champs d'adresse) et réécriture d'une piste par le registre (0 différence). La Fenêtre Apple II a été ouverte par la commande <code>APPLE2</code> dans une Fenêtre OS/2, avec un programme tapé au clavier, LOAD SPIRALE et RUN, le monochrome vert, la boîte Ouvrir (un programme .BAS, puis une disquette .DSK maison qui démarre) et la boîte À propos ; Apple II plein écran a été ouvert depuis son objet du dossier Système (LOAD COULEURS et RUN), et Ctrl+Fin revient au bureau. Ces essais ont fait corriger GR, qui ne quittait pas la haute résolution après un HGR (corrigé dans la ROM maison et vérifié ensuite sur le banc d'essai sous Linux). Les captures ci-dessus viennent de ces essais. N'ont pas été essayés : le son (QEMU sans sortie audio), la manette, le collage du presse-papiers, les associations de l'Explorateur et de North Commander, et de vraies disquettes DOS 3.3 ou ProDOS.
+
 ## OS-9 Level I (APPS/OS9.PAS)
 
 <img width="640" height="480" alt="OS2-Zero : OS-9 Level I en fenêtre (32 colonnes) : dir CMDS, bonjour, heure et un tube vers majus" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS9_FENETRE.png" />
@@ -1062,7 +1218,7 @@ Essayé dans OS2-Zero (QEMU) : l'Explorateur ouvert dans <code>C:\AMIGA</code>, 
 **OS9.EXE** (source [`APPS/OS9.PAS`](https://github.com/gladir/OS2-0/blob/main/APPS/OS9.PAS), un seul fichier) reproduit le terminal d'**OS-9 Level I**, le système d'exploitation en ligne de commande du Color Computer (CoCo) de Tandy/Radio Shack. Il reprend le terminal OS-9 que l'auteur avait écrit dans DEVENV.PAS (dépôt DEV-COOLS) et y ajoute un émulateur du processeur **68B09E** (6809) pour exécuter les vrais programmes OS-9. Le noyau OS-9, le shell, les utilitaires et le système de fichiers RBF sont **réécrits en Pascal** : aucun module de Microware n'est fourni ni nécessaire. Le dossier Système OS2-Zero reçoit deux objets :
 
 <ul>
-<li><b>OS-9 Level I en fenêtre</b> (<code>OS9</code>) : une fenêtre de Presentation Manager de 32 colonnes sur 16 lignes, comme l'écran du CoCo, avec les menus Fichier (monter une image disque, démonter /D1 à /D3, réinitialiser OS-9, quitter), Affichage (32 colonnes ou 80 colonnes, écran vert du VDG à caractères noirs ou texte blanc sur noir ; le choix est gardé dans <code>C:\OS9\OS9.CFG</code>) et Aide (commandes d'OS-9, À propos).</li>
+<li><b>OS-9 Level I en fenêtre</b> (<code>OS9</code>) : une fenêtre de Presentation Manager de 32 colonnes sur 16 lignes, comme l'écran du CoCo, avec les menus Fichier (monter une image disque, démonter /D1 à /D3, réinitialiser OS-9, quitter), Édition (Copier, Coller, Tout sélectionner : voir plus bas), Affichage (32 colonnes ou 80 colonnes, écran vert du VDG à caractères noirs ou texte blanc sur noir ; le choix est gardé dans <code>C:\OS9\OS9.CFG</code>) et Aide (commandes d'OS-9, À propos).</li>
 <li><b>OS-9 Level I plein écran</b> (<code>OS9 /PLEIN</code>) : sa propre session texte de 80 colonnes sur 25 lignes, caractères noirs sur fond vert comme le VDG du CoCo (fond intense de la carte VGA au lieu du clignotement), curseur plein.</li>
 </ul>
 
@@ -1099,6 +1255,23 @@ Limites connues : c'est OS-9 Level I, en texte seulement (pas de modes graphique
 
 <b>Nouveau (Référence des commandes).</b> La partie « Commandes d'OS-9 » de la Référence des commandes (<code>VIEW CMDREF</code>) décrit les 51 commandes du shell d'OS9.EXE, une page chacune : commandes du shell, utilitaires, commandes propres à OS2-Zero, commandes de Level II (<code>gshell</code>, <code>control</code>) et programmes d'exemple du 6809 ; voir <a href="Commandes#commandes-prompt-qbasic-setver-share-subst-threads-timeslice-trace-tracebuf-tracefmt-trapdump-undelete-unpack-view-vmdisk-et-xdfcopy">VIEW</a>.
 
+<b>Nouveau (copier-coller avec le reste d'OS2-Zero).</b> La fenêtre d'OS-9 a maintenant un menu <b>Édition</b>, comme les fenêtres OS/2, relié au presse-papiers de Presentation Manager (texte CF_TEXT, le même que celui du Bloc-notes, de la Fenêtre OS/2 et des autres programmes ; sous VirtualBox, il est aussi partagé avec l'hôte) :
+
+<ul>
+<li><b>Coller</b> (<b>Maj+Inser</b>) tape le texte du presse-papiers au clavier d'OS-9. On peut donc coller <b>un bloc de commandes</b> : elles sont tapées <b>une ligne à la fois</b>, et la ligne suivante n'est envoyée que lorsque la file du clavier est vide et qu'aucun processus du 6809 ne calcule ; chaque commande s'exécute donc jusqu'au bout avant la suivante, comme si on les tapait, et un programme qui lit le clavier (<code>build</code>, <code>devine</code>...) reçoit ses lignes. Les fins de ligne CR LF, LF ou CR deviennent un retour, une tabulation devient une espace, les autres caractères de contrôle sont ignorés ; un texte collé au milieu d'une ligne s'ajoute à ce qui est déjà tapé. <b>Échap</b> arrête un collage en cours. Jusqu'à 32 Ko de texte.</li>
+<li><b>Copier</b> (<b>Ctrl+Inser</b>) met dans le presse-papiers la <b>sélection</b>, ou tout l'écran s'il n'y en a pas : les lignes, sans leurs espaces de fin, séparées par CR LF. On sélectionne à la souris en <b>glissant</b> (la sélection suit l'ordre de lecture, d'une ligne à l'autre, en vidéo inverse) ; un <b>double clic</b> choisit un mot ; Édition → <b>Tout sélectionner</b> prend l'écran entier. Un clic ou une touche efface la sélection.</li>
+<li>Ctrl+C et Ctrl+E restent les signaux d'OS-9 (interruption, arrêt) : le copier-coller utilise les touches d'OS/2 Ctrl+Inser et Maj+Inser.</li>
+<li>En OS-9 Level II, Coller fonctionne aussi à l'invite <code>OS9:</code> de 80 colonnes et dans Multi-Vue (boîtes de saisie) ; Copier et Tout sélectionner portent sur l'écran de texte de 80 colonnes et sont grisés pendant Multi-Vue (écran graphique). Les sessions plein écran n'ont pas le menu Édition.</li>
+</ul>
+
+<table>
+<tr><td><img width="320" height="240" alt="OS2-Zero : OS-9 Level I en fenêtre : le menu Édition (Copier Ctrl+Inser, Coller Maj+Inser, Tout sélectionner)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS9_EDITION.png" /></td>
+<td><img width="320" height="240" alt="OS2-Zero : OS-9 Level I : quatre commandes copiées dans le Bloc-notes (echo, dir, free, date) collées d'un bloc et exécutées l'une après l'autre" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS9_COLLER.png" /></td>
+<td><img width="320" height="240" alt="OS2-Zero : OS-9 Level I : une ligne sélectionnée à la souris (vidéo inverse) avant Ctrl+Inser" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS9_SELECTION.png" /></td></tr>
+</table>
+
+Essayé dans OS2-Zero (QEMU) : quatre lignes (<code>echo</code>, <code>dir</code>, <code>free</code>, <code>date</code>) sélectionnées et copiées dans le Bloc-notes, puis collées dans OS-9 Level I par Maj+Inser et par Édition → Coller : les quatre commandes se sont exécutées l'une après l'autre ; sélection d'une ligne en glissant et d'un mot par double clic, Ctrl+Inser, puis collage après <code>echo</code> sur la ligne en cours.
+
 ## OS-9 Level II et Multi-Vue (APPS/OS9.PAS /L2)
 
 <img width="640" height="480" alt="OS2-Zero : OS-9 Level II en fenêtre : Multi-Vue, fenêtre /d0/cmds avec les icônes des programmes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS9L2_MULTIVUE.png" />
@@ -1106,7 +1279,7 @@ Limites connues : c'est OS-9 Level I, en texte seulement (pas de modes graphique
 **OS-9 Level II** était la version d'OS-9 du Color Computer 3, avec l'écran de 80 colonnes du GIME et l'environnement graphique **Multi-Vue** (commande <code>gshell</code>). Le même **OS9.EXE**, avec l'option <code>/L2</code>, la reproduit : il réutilise l'émulateur du 68B09E, le noyau, le shell, les utilitaires et les disques RBF d'OS-9 Level I (un seul programme, une seule source), et y ajoute l'écran du CoCo 3 et un Multi-Vue **réécrit en Pascal** (aucun module de Microware ni de Tandy, ni le gshell d'origine). Le dossier Système OS2-Zero reçoit deux objets de plus :
 
 <ul>
-<li><b>OS-9 Level II en fenêtre</b> (<code>OS9 /L2</code>) : une fenêtre de Presentation Manager de 640 × 400 avec les menus d'OS/2 Fichier (monter une image disque, démonter /D1 à /D3, réinitialiser OS-9, quitter), Affichage (Multi-Vue ou invite <code>OS9:</code> de 80 colonnes, texte vert ou blanc) et Aide.</li>
+<li><b>OS-9 Level II en fenêtre</b> (<code>OS9 /L2</code>) : une fenêtre de Presentation Manager de 640 × 400 avec les menus d'OS/2 Fichier (monter une image disque, démonter /D1 à /D3, réinitialiser OS-9, quitter), Édition (Copier, Coller, Tout sélectionner), Affichage (Multi-Vue ou invite <code>OS9:</code> de 80 colonnes, texte vert ou blanc) et Aide.</li>
 <li><b>OS-9 Level II plein écran</b> (<code>OS9 /L2 /PLEIN</code>) : sa propre session graphique (VESA 640 × 480 en 256 couleurs, sinon VGA 16 couleurs ; l'image de 640 × 400 est centrée), la flèche de la souris étant dessinée par le programme.</li>
 </ul>
 
@@ -1135,6 +1308,12 @@ Un **double clic** (ou Entrée) ouvre un dossier, lance un programme par le shel
 Le disque <code>/D0</code> de Level II est <code>C:\OS9\D0L2.OS9</code> (étiquette « OS2-Zero OS-9 Level II »), créé au premier lancement : les répertoires et les exemples de Level I, plus un petit module par utilitaire du shell dans <code>/D0/CMDS</code> (pour que Multi-Vue les montre ; tapé à l'invite, le nom exécute l'utilitaire du shell, et <code>ident</code> les reconnaît) et le répertoire <code>CMDS/ICONS</code>. <code>mdir</code> montre aussi les modules de Level II (CC3IO, WindInt, GrfDrv, W, W1, GShell...), réécrits en Pascal comme les autres. Au clavier, dans Multi-Vue : flèches (choix de l'icône), Entrée (ouvrir), Échap (répertoire précédent), Page préc./Page suiv., Suppr (supprimer) ; dans un menu : flèches, Entrée et Échap.
 
 Essayé dans OS2-Zero (QEMU) : les deux objets du dossier ; en fenêtre et en plein écran (VESA), le démarrage direct dans Multi-Vue, le double clic sur <code>free</code>, <code>bonjour</code> et sur un dossier, la liste détaillée, Monter une image (une disquette OS-9 réelle de l'utilisateur, non livrée, dont un programme 6809 lancé par un double clic depuis <code>/d1/cmds</code>), Nouvelle disquette et Nouveau répertoire, Démonter, Quitter Multi-Vue puis <code>gshell</code>, la case x, Affichage → Multi-Vue et Invite OS9:, Fichier → Réinitialiser, et la sortie par Fichiers → Quitter OS-9 Level II, Fichier → Quitter, <code>bye</code> et Alt+F4. Sous Linux (mode <code>/TEST</code>) : <code>control</code>, <code>gshell</code> (sans écran graphique en mode essai), <code>dir CMDS/ICONS</code>, <code>ident</code> des modules des utilitaires.
+
+<b>Corrigé (pointeur de souris de Level II plein écran sous VirtualBox).</b> Avec l'intégration de la souris de VirtualBox (et sous VMware avec les VMware Tools), le pointeur de l'hôte est caché et la souris PS/2 ne porte plus que les boutons : la position est absolue. OS-9 Level II plein écran ne lisait que les déplacements relatifs : sa flèche restait immobile au milieu de l'écran et semblait perdue. Il lit maintenant la position absolue par VBOXGST.DLL (ou VMWTOOLS.DLL), comme WIN-OS/2 plein écran et les sessions en mode texte (MOUCALLS), ainsi que les paquets absolus du Serveur Bureau à distance ; la flèche suit la souris et les clics ouvrent les menus de Multi-Vue. Sans souris intégrée (machine réelle, QEMU), rien ne change.
+
+<img width="640" height="480" alt="OS2-Zero : OS-9 Level II plein écran avec la souris absolue : la flèche sur le menu Fichiers de Multi-Vue, ouvert par un clic" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS9L2_SOURIS.png" />
+
+Essai : QEMU avec la souris absolue « vmmouse » (le même chemin que VirtualBox, par VMWTOOLS.DLL ; positions et clics envoyés par QMP) : la flèche suit (100,120 puis 420,300) et un clic ouvre le menu Fichiers. La carte VMware SVGA de QEMU n'affichant pas le mode plein écran, cet essai a été fait avec la carte VGA ordinaire et une version d'essai d'OS9.EXE qui ne demande pas la carte VMware ; pas d'essai dans VirtualBox même.
 
 Limites connues : Multi-Vue est une réécriture simplifiée (une seule fenêtre de répertoire ; pas de glisser-déposer ni de fenêtres graphiques pour les programmes : <code>WindInt</code> et <code>GrfDrv</code> ne dessinent rien, un programme qui ouvre ses propres fenêtres du CoCo 3 n'en obtient pas) ; un double clic doit être rapide quand OS-9 est occupé. Le matériel du CoCo 3 (GIME, MMU de 512 Ko) n'est pas émulé : le 6809 garde les 64 Ko de Level I.
 

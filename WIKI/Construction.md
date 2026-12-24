@@ -21,6 +21,8 @@ Un programme de la racine qui ne se compile pas est signalé (« NOM : echec »)
 
 <b>Corrigé (MAKEISO, 2048 fichiers).</b> Le CD-ROM compte maintenant plus de 1000 fichiers (programmes, DLL, polices à double octet, exemples rangés dans leurs répertoires). La limite de `TOOLS/MAKEISO.PAS` passe de 1024 à 2048 fichiers ; au-delà, MAKEISO s'arrête avec le message « MAKEISO: plus de 2048 fichiers. » au lieu de perdre des fichiers en silence.
 
+<b>Corrigé (BUILD.BAT, exemples sur le CD d'installation).</b> `BUILD.sh` copie tout le CD en direct (`$W/cd`, répertoires compris) dans le CD d'installation (`$W/cdinst`). `BUILD.BAT`, lui, copie les répertoires d'exemples un à un, et six n'étaient pas dans sa liste : `QBASIC` (Zero QBasic), `CSHARP` (Zero C#), `NODEJS` (Zero Node.js), `PMREXX`, `PICVIEW` et `FLIGHT`. Le CD d'installation construit sous Windows n'avait donc pas ces exemples à installer. Ces six répertoires sont maintenant copiés, et la liste de `BUILD.BAT` correspond de nouveau à tous les répertoires d'exemples qu'il crée sur le CD en direct.
+
 ## Compiler un seul programme
 
 ```bash
@@ -28,6 +30,8 @@ $W/os2pc -Q FICHIER.PAS $W/cd/NOM.EXE
 ```
 
 Les options de destination les plus courantes sont `-COS2` (par défaut, programme 32 bits d'OS2-Zero), `-COS2LX` (exécutable LX qui tourne aussi sur un OS/2 d'origine), `-CD` (programme MS-DOS 16 bits), `-COS2KRNL`, `-COS2LDR` et `-COS2BOOT` (noyau et amorce). Les commandes autonomes plus anciennes, écrites pour Turbo Pascal et Free Pascal, se compilent aussi seules sous MS-DOS, Windows ou Linux (voir la dernière section). Les noms des fichiers livrés sont en 8.3 et tous placés à la racine du CD-ROM (ISO 9660 niveau 1), sauf les exemples d'une application, rangés dans un répertoire à son nom.
+
+<b>Nouveau (Apple II).</b> `-CAPPLEIIROM` et `-CAPPLEIIBIN` compilent un source Pascal en code 6502 : la ROM de 12 Ko de l'émulateur Apple II (`APPS/APPLEROM.PAS` → `C:\APPLE2\OS2ZERO.ROM`) et des binaires de DOS 3.3 (`.BIN`). Voir [OS2PC : compilateur Pascal -> 6502 pour l'Apple II (R65)](#os2pc--compilateur-pascal---6502-pour-lapple-ii-r65-nouveau).
 
 ## Conventions
 
@@ -53,6 +57,9 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : StrCat/StrPos/StrScan, PChar = Nil, H['B'], Not 0, Window de Crt, SysUtils, StringOfChar et Random (corrigé)](#os2pc--strcatstrposstrscan-pchar--nil-hb-not-0-window-de-crt-sysutils-stringofchar-et-random-corrigé)
 - [OS2PC : méthodes d'objet (nouveau)](#os2pc--méthodes-dobjet-nouveau)
 - [OS2PC : optimiseur ({$OPTIMIZATION REGVAR}) et directive Register (nouveau)](#os2pc--optimiseur-optimization-regvar-et-directive-register-nouveau)
+- [OS2PC : champ d'un With qui porte le nom d'une routine prédéfinie, Line (corrigé)](#os2pc--champ-dun-with-qui-porte-le-nom-dune-routine-prédéfinie-line-corrigé)
+- [OS2PC : cible 6502 native -CC64ROM et ROM maison du C64 (nouveau)](#os2pc--cible-6502-native--cc64rom-et-rom-maison-du-c64-nouveau)
+- [OS2PC : lignes du source dans la carte -GD (nouveau)](#os2pc--lignes-du-source-dans-la-carte--gd-nouveau)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -65,6 +72,7 @@ Le compilateur <b>OS2PC.PAS</b> (« OS/2 Pascal Compiler », dossier <b>TOOLS</b
 	<tr><td><b>-COS2BOOT</b></td><td>Image binaire brute 8086 chargée en 07C0:0000, sans DOS (OS2BOOT).</td></tr>
 	<tr><td><b>-COS2LDR</b></td><td>Image binaire brute 8086 chargée en 2000:0000, sans DOS (OS2LDR).</td></tr>
 	<tr><td><b>-COS2KRNL</b></td><td>Noyau 32 bits : image PE liée à 1 Mo, assembleur 80386 natif (IN/OUT, INT, LGDT, LIDT, MOV CRn, IRETD...), procédures <i>Interrupt</i>, accès direct à Mem/MemW/MemL/Port/PortW ; les fonctions utilisées par le runtime (WriteFile, CreateFileA...) sont les procédures Pascal du noyau, exportées sous le nom DOSCALLS.DLL.</td></tr>
+	<tr><td><b>-CC64ROM</b></td><td>Code 6502 natif (moteur M6, nouveau) : image de ROM faite de segments, ou programme <code>.PRG</code> du C64 ; sert à la ROM maison de l'<a href="Programmes-Système#émulateur-c64-appsc64pas">émulateur C64</a> (voir <a href="#os2pc--cible-6502-native--cc64rom-et-rom-maison-du-c64-nouveau">plus bas</a>). La cible <code>-CC64</code> de TPCW32 reste à côté, inchangée.</td></tr>
 	<tr><td><b>-COS2</b></td><td>Destination par défaut : programme 32 bits pour OS/2-0 (CMD.EXE et les commandes), dont les importations sont liées par le noyau. Un source commençant par <code>Library</code> produit une DLL (clause <code>exports nom [Name 'externe'] [Index ordinal]</code>, jusqu'à 4095 exportations, base préférée fixée par <code>{$IMAGEBASE $00D00000}</code>, section <code>.reloc</code> produite pour que le noyau puisse la reloger ; une constante <code>Const NOM = 'texte';</code> ou entière peut aussi être exportée comme donnée) ; une fonction déclarée <code>External 'DLL' [Name 'nom']</code> est importée de cette DLL.</td></tr>
 </table>
 
@@ -375,7 +383,102 @@ Résultats :
 	<li>Exactitude : un programme d'essai de 39 lignes de résultats (récursion, boucles For/While/Repeat, Break, Exit, Case, With, chaînes, procédures imbriquées, Byte/Word, réels, adresses, décalages, paramètres Var, routines Register avec Forward, imbriquées, appel par <code>@</code>) donne dans OS2-Zero la même sortie compilé sans optimisation, compilé en <code>-O2</code> et compilé par Free Pascal. OS2PC se compile encore lui-même. Le bureau, les dossiers, la Calculatrice fonctionnent avec les modules optimisés.</li>
 </ul>
 
+<b>Nouveau</b> : la directive est aussi active dans le Gestionnaire des tâches (TASKMGR.PAS), l'Explorateur (EXPLORER.PAS), la Caméra (WEBCAM.PAS et CAMERA.DLL) et le Téléviseur (TV.PAS), avec <code>Register</code> sur leurs petites routines d'accès à la mémoire ; le code de ces modules rétrécit de 8 à 13 %.
+
+<b>Nouveau (optimisations à lucarne supplémentaires, émulateurs Amiga et Atari ST)</b> : la directive est active dans l'émulateur Amiga (APPS/AMIGA.PAS) et l'émulateur Atari ST (APPS/ATARIST.PAS), dont les routines appelées à chaque instruction du 68000 sont déclarées <code>Register</code>. <code>RvPeephole</code> a reçu de nouvelles règles, appliquées seulement quand le registre ou les indicateurs qu'elles suppriment ne servent plus ensuite (<code>RvDeadAfter</code>) :
+
+<ul>
+	<li><b>Opérande direct</b> : <code>MOV EBX,X</code> puis <code>ADD|SUB|AND|OR|XOR|CMP EAX,EBX</code> devient <code>op EAX,X</code> quand X est une constante ou une variable en mémoire ; un décalage par une constante (<code>MOV EBX,n</code>, <code>MOV ECX,EBX</code>, <code>SHL EAX,CL</code>) devient <code>SHL EAX,n</code>.</li>
+	<li><b>Opérande gauche simple</b> : <code>MOV EAX,X</code>, <code>PUSH EAX</code>, <code>MOV EAX,Y</code>, <code>POP EBX</code>, <code>op EAX,EBX</code> devient <code>MOV EAX,Y</code>, <code>op EAX,X</code>.</li>
+	<li><b>Inc / Dec</b> : la suite <code>LEA</code>/<code>PUSH</code>/<code>POP</code>/accès par EBX d'un <code>Inc(V, X)</code> devient une lecture, une addition et une écriture directes de V.</li>
+	<li><b>Affectation</b> : <code>LEA EAX,[V]</code>, <code>PUSH EAX</code>, calcul de la valeur (au plus 40 instructions, sans saut, sans toucher à ESP, appels seulement vers des routines du programme), <code>POP EBX</code>, <code>MOV [EBX],EAX</code> devient le calcul suivi de <code>MOV [V],EAX</code>.</li>
+	<li>Les indicateurs sont morts à un <code>RET</code> ; à un appel, EBX est mort pour un appel indirect (<code>CALL EAX</code>) et EAX pour l'appel d'une procédure du programme qui n'est ni <code>Register</code> ni imbriquée.</li>
+</ul>
+
+Résultats, mesurés dans OS2-Zero sous QEMU en mode déterministe (<code>-icount shift=1</code> : le temps de l'invité ne dépend plus de la charge de l'ordinateur hôte) : un programme 68000 de 3 000 000 de tours de boucle dans l'émulateur Amiga passe de <b>24 290 à 15 140 ms (−38 %)</b>, le Workbench au repos de <b>135 à 200 trames par seconde</b> ; AMIGA.EXE passe de 1 270 272 à 1 059 840 octets, ATARIST.EXE de 1 222 144 à 1 032 192 octets. Exactitude : le programme d'essai arithmétique (décalages, divisions, comparaisons, Inc/Dec, octets et mots) et un second programme (objets et méthodes virtuelles, procédures imbriquées, variables procédurales, enregistrements, tableaux de Word et de Byte) donnent dans OS2-Zero la même sortie compilés avec et sans optimisation, et la même que Free Pascal ; <code>ATARIST /TEST</code> donne le même résultat qu'avant ; recompilés avec le nouvel OS2PC, PMWIN.DLL, PMGPI.DLL, PMSHELL.EXE, l'Explorateur et le Gestionnaire des tâches fonctionnent, <code>TV /TEST</code> se termine normalement et <code>ANYMP4 /TEST</code> donne ses 49 essais OK. Un programme sans directive est toujours compilé octet pour octet comme avant (vérifié sur CALC.EXE et AUTRACAD.EXE).
+
 La directive est décrite dans la référence du langage (PASCAL.INF, menu Aide de Pascal Developer) : sections <b>$OPTIMIZATION</b> et <b>Register</b>.
+
+## OS2PC : champ d'un With qui porte le nom d'une routine prédéfinie, Line (corrigé)
+
+Dans <code>With R Do</code>, une instruction qui commence par un champ portant le nom d'une routine prédéfinie (<code>Line := 0</code>, <code>Circle := 3</code> : procédures de l'unité Graph intégrée) appelait la routine au lieu d'affecter le champ ; AutraCAD écrivait le champ en entier (<code>LispParser.Nodes[...].Line := 0</code>) pour l'éviter. Les expressions étaient déjà justes ; c'est l'analyse des instructions qui essayait les routines prédéfinies, et les procédures du programme lui-même, avant les champs du <code>With</code> actif.
+
+Correction (<code>ParseStmtCore</code> de <code>TOOLS/OS2PC.PAS</code>) : comme en Pascal, un champ du <code>With</code> actif suivi de <code>:=</code>, <code>[</code>, <code>.</code> ou <code>^</code> masque la routine prédéfinie, la procédure du programme et la variable locale du même nom. AutraCAD écrit de nouveau <code>Line := 0</code>.
+
+Essai dans OS2-Zero (QEMU) d'un programme qui affecte <code>Line</code>, <code>Col</code> et <code>Circle</code> dans <code>With R Do</code>, puis <code>Line</code> dans <code>With A[I] Do</code> : l'ancien OS2PC affiche <code>5 7 0 0</code> (deux champs jamais écrits), le nouveau <code>2 7 3 9</code>. PMSHELL, CMD, EXPLORER, PMWIN, PMGPI, OS9, WINOS2, ARCHITEC, WEBSRV, IMPERIUM et EMULPC sont compilés à l'octet près comme avant ; AutraCAD compilé par le nouvel OS2PC réussit ses 27 essais (<code>AUTRACAD /TEST</code>, dont l'AutoLISP, qui passe par ce <code>With</code>).
+
+<img width="720" height="400" alt="OS2-Zero : le programme d'essai compilé par l'ancien OS2PC (5 7 0 0) puis par le nouveau (2 7 3 9)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS2PC_WITH.png" />
+
+## OS2PC : Inc Total sans parenthèses (corrigé)
+
+<b>Corrigé.</b> OS2PC acceptait sans rien dire une procédure prédéfinie écrite sans ses parenthèses : <code>Inc Total;</code> se compilait, mais ne faisait rien. Le nom de la procédure était sauté, puis <code>Total</code> était lu comme une expression perdue. Le défaut touchait toutes les procédures prédéfinies à arguments obligatoires : <code>Inc</code>, <code>Dec</code>, <code>New</code>, <code>Dispose</code>, <code>GetMem</code>, <code>FreeMem</code>, <code>Move</code>, <code>FillChar</code>, <code>Mark</code>, <code>Release</code>, <code>SetTextBuf</code>, <code>ChDir</code>, <code>MkDir</code>, <code>RmDir</code>, <code>GetDir</code>, <code>Include</code>, <code>Exclude</code>, <code>Str</code>, <code>Val</code>, <code>Delete</code>, <code>Insert</code> et <code>SetLength</code>. Comme Free Pascal et Turbo Pascal, OS2PC s'arrête maintenant sur une erreur : « ligne 5 : "(" attendu apres Inc (procedure predefinie : Inc(...)) » (fonctions <code>StdProcNeedsArgs</code> et <code>CheckStdProcParen</code>, appelées par <code>ParseStmtCore</code>). Un nom suivi de <code>:=</code>, <code>.</code>, <code>[</code> ou <code>^</code> (une variable du même nom) passe toujours. Une procédure ou une méthode du programme qui porte le même nom passe aussi : <code>Insert;</code> ou <code>Close;</code> dans une méthode d'objet, <code>Delete;</code> d'une procédure déclarée par le programme. Les routines dont les arguments sont facultatifs ne changent pas (<code>Halt</code>, <code>Exit</code>, <code>WriteLn</code>...). La cible DOS 16 bits (<code>-CD</code>) refusait déjà <code>Inc Total</code>. Essai : les 402 sources du dépôt (racine, <code>APPS/</code>, <code>DLL/</code>) compilés par l'ancien et le nouvel OS2PC donnent le même résultat, succès ou échec, et des exécutables identiques octet pour octet. Le défaut avait été relevé en écrivant Zero QuickPascal.
+
+## OS2PC : cible 6502 native -CC64ROM et ROM maison du C64 (nouveau)
+
+<b>Nouveau.</b> L'option <code>-CC64ROM</code> d'OS2PC compile un sous-ensemble de Pascal en <b>vrai code 6502</b>. Elle a été ajoutée pour écrire en Pascal la ROM de l'<a href="Programmes-Système#émulateur-c64-appsc64pas">émulateur C64</a> : <code>APPS/C64ROM.PAS</code>, un seul fichier, donne <code>C64ROM.BIN</code> (45 056 octets), copié à la racine du CD-ROM (<code>C:\C64ROM.BIN</code>).
+
+```bash
+$W/os2pc -Q -CC64ROM APPS/C64ROM.PAS $W/cd/C64ROM.BIN          # la ROM maison
+$W/os2pc -Q -CC64ROM -asm APPS/C64ROM.PAS C64ROM.BIN           # avec la liste C64ROM.LST
+$W/os2pc -Q -CC64ROM IMAGE/C64/DEMO.PAS $W/cd/C64/DEMO.PRG     # un programme .PRG
+```
+
+La cible <code>-CC64</code> qui existait déjà (héritée de TPCW32) ne change pas : elle donne des programmes <code>.PRG</code> dont le code est produit par une interprétation à la compilation (BONJOUR.PRG des exemples en vient). <code>-CC64ROM</code> est un moteur à part (<b>M6</b>, entre les marques <code>{ >>> MOTEUR M6 >>> }</code> et <code>{ <<< MOTEUR M6 <<< }</code> de <code>TOOLS/OS2PC.PAS</code>) : il ne prend au compilateur que ses jetons (le lexeur), compile, écrit l'image puis arrête le programme, comme le moteur DOS 16 bits. Aucune autre cible ne passe par lui.
+
+<b>Le langage.</b> Constantes, constantes typées et tableaux, types <code>Byte</code>, <code>Char</code>, <code>Boolean</code>, <code>Word</code>, <code>Integer</code>, <code>Pointer</code> et tableaux à une dimension, variables (<code>Absolute</code> pour une adresse fixe), procédures et fonctions, <code>If</code>, <code>While</code>, <code>Repeat</code>, <code>For</code>, <code>Case</code>, <code>Exit</code>, <code>Break</code>, <code>Continue</code>, <code>Mem[]</code>, <code>MemW[]</code>, <code>Lo</code>, <code>Hi</code>, <code>Addr</code>/<code>@</code>, <code>SizeOf</code>, transtypages, et l'<b>assembleur 6502</b> en ligne (<code>Asm</code> ... <code>End</code>, étiquettes <code>@L:</code>, <code>DB</code>, <code>DW</code>, variables Pascal par leur nom). Les ajouts propres à une ROM :
+
+<ul>
+	<li><code>Segment Kernal = $E000..$FFFF;</code> : une région de ROM ; <code>Segment Nom;</code> seul : les déclarations suivantes y vont. <code>Segment Basic2 = $A000..$BFFF Bank 1;</code> : une <b>banque</b> qui partage ses adresses avec d'autres ; l'image met les segments à la suite. Un appel d'une banque vers une autre passe par un relais de 5 octets (<code>_RELAIS_nom</code>) et un aiguillage commun (<code>_BANQUES</code>) placés dans un segment toujours visible ; ils changent de banque par le registre <code>BANKREG</code> (constante du programme), appellent la routine et remettent la banque de l'appelant.</li>
+	<li><code>Pool ZA = $03..$13;</code> : de la mémoire vive. Il n'y a <b>pas de pile de données</b> : les paramètres, variables locales et temporaires de chaque routine sont dans un <b>cadre statique</b> en page zéro, et les cadres se recouvrent selon le graphe des appels (la récursion est refusée). Le premier paramètre arrive dans A (A et X pour 16 bits), le résultat revient dans A (et X).</li>
+	<li>Directives : <code>Org $FFD2;</code> (routine à une adresse fixe : table de sauts du KERNAL), <code>Interrupt;</code> (cadres à part pour ce qui tourne sous interruption), <code>Assembler;</code>, <code>Forward;</code>, <code>Static;</code> (cadre hors de la page zéro, dans un <code>Pool</code> au-delà de <code>$FF</code> : la page zéro ne suffit pas à tout l'interpréteur BASIC) et <code>NoReturn;</code> (routine qui ne revient jamais, comme les erreurs du BASIC : ses appels ne comptent pas dans le graphe).</li>
+	<li>Dans un bloc <code>Asm</code>, <code>CALLS P1, P2</code> n'émet rien et déclare les routines que le bloc atteint par un vecteur ou une table de sauts (<code>JSR $FFD2</code>) : sans cela, leurs cadres pouvaient recouvrir ceux de l'appelant.</li>
+	<li><code>Segment Prg = $0801..$9FFF;</code> : un programme <code>.PRG</code> ; la ligne BASIC <code>10 SYS 2061</code> est mise en tête d'office (LOAD puis RUN le lancent).</li>
+</ul>
+
+<b>La ROM maison.</b> <code>APPS/C64ROM.PAS</code> (environ 6 300 lignes) contient le KERNAL (<code>$E000</code>-<code>$FFFF</code>), le BASIC en quatre banques de 8 Ko vues tour à tour en <code>$A000</code>-<code>$BFFF</code> (registre <code>$DF0E</code> de l'émulateur) et le jeu de caractères (4 Ko, dessiné pour OS2-Zero). Disposition de l'image : 0 KERNAL, 8192 BASIC banque 0, 16384 caractères, 20480, 28672 et 36864 BASIC banques 1 à 3. Le KERNAL garde la table de sauts officielle (<code>$FF81</code>-<code>$FFF3</code>), les vecteurs du 6510 et ceux de la mémoire vive (<code>$0314</code>-<code>$0333</code>), quelques points d'entrée très utilisés (<code>$E544</code>, <code>$EA31</code>, <code>$FCE2</code>...) et les variables de la page zéro et des pages 2 et 3 aux adresses du C64. Les nombres réels sont au format de 5 octets du BASIC V2 ; les quatre opérations sont en assembleur, les fonctions (SQR, LOG, EXP, SIN, COS, TAN, ATN, puissance, RND) en Pascal. Aucun octet de la ROM d'origine n'est repris. Le KERNAL utilise <b>l'interface de l'hôte</b> de l'émulateur en <code>$DF00</code>-<code>$DF0F</code> (LOAD, VERIFY, SAVE, OPEN, CLOSE, CHKIN, CHKOUT, CLRCHN ; voir la section de l'émulateur) et une mémoire privée en <code>$DE00</code>-<code>$DEFF</code> et <code>$DF10</code>-<code>$DFFC</code> (zone d'extension, vide sur un C64 sans cartouche).
+
+Tailles (sortie de la compilation) : KERNAL 6 488 octets sur 8 192, BASIC 4 164 + 5 063 + 7 120 + 3 659 octets, caractères 4 096 ; cadres : 76 octets de page zéro pour le programme, 15 pour l'interruption, 58 octets de cadres <code>Static</code>.
+
+<b>Construction.</b> <code>KERNEL/BUILD.sh</code> et <code>KERNEL/BUILD.BAT</code> compilent la ROM juste après les autres systèmes émulés, avant l'émulateur, puis les exemples <code>IMAGE/C64</code> (BONJOUR.PRG par <code>-CC64</code>, DEMO.PRG par <code>-CC64ROM</code>) dans <code>C:\C64</code> ; BUILD.sh vérifie que l'image fait 45 056 octets.
+
+<b>Rien ne change pour les autres cibles.</b> Le moteur n'est appelé que par <code>-CC64ROM</code> ; le reste d'OS2PC n'a reçu que l'option, sa ligne dans <code>os2pc -?</code> et les commentaires (le diff de <code>TOOLS/OS2PC.PAS</code> ne contient que des ajouts). Vérifié en comparant octet pour octet les fichiers produits par l'OS2PC d'avant et celui d'après : CALC, CMD, XCOPY, LUNAR et NES (<code>-COS2</code>), le noyau et OS2LDR (<code>-COS2KRNL</code>, <code>-COS2LDR</code>), PYTHON3 (<code>-COS2LX</code>, 9,4 Mo) et BONJOUR.PRG (<code>-CC64</code>) sont identiques, et les 393 programmes du dépôt (racine, <code>APPS/</code>, <code>DLL/</code>, sauf C64 et C64ROM) compilés un par un par les deux : 392 fichiers identiques octet pour octet, DLL/TESTVDM.PAS refusé de la même façon par les deux (<code>PrefixSeg</code> non déclaré). OS2PC compilé par lui-même (OS2PC.EXE) compile toujours.
+
+## OS2PC : lignes du source dans la carte -GD (nouveau)
+
+Pour le pas à pas par ligne de [Zero CodeView](Programmes-Developer-Kit#corrigé-demande-148--les-limites-de-zero-codeview) (demande 148), la carte <code>.MAP</code> qu'écrit <code>-GD</code> (programmes PE <code>-COS2</code> et Win32) se termine maintenant par les <b>lignes du source</b> : une ligne <code>LINES NOM.PAS</code> (le nom du fichier seul, sans le répertoire de la construction), puis une ligne <code>LINE numéro adresse</code> (adresse hexadécimale sur 8 chiffres, comme les symboles) pour chaque début d'instruction Pascal du programme principal ; les adresses vont croissant, une même ligne peut revenir (le code d'une boucle <code>For</code> est coupé en deux). Les lignes du runtime incorporé ne sont pas écrites. Les lecteurs qui attendent une adresse en tête de ligne (OS2-Zero Debugger, Pascal Developer...) les sautent.
+
+Le relevé se fait dans <code>ParseStmt</code> (<code>LnMark</code> note la ligne du jeton avec la longueur du code à cet instant) ; avec l'optimiseur (<code>{$OPTIMIZATION}</code>, <code>-O</code>), la ligne est attachée à la première instruction mise dans le tampon (<code>RvLn</code>) et notée quand le tampon est vidé, après les suppressions de l'optimiseur. <b>Le code produit ne change pas</b> : vérifié en compilant avec l'OS2PC d'avant et celui-ci, avec et sans <code>-GD</code>, PMSHELL, CMD, PASDEV, CV, TD, QP et TURBO (EXE identiques octet pour octet) ; OS2PC se compile toujours lui-même (Free Pascal, puis OS2PC par OS2PC). Exemple (CVDEMO) :
+
+<pre>
+LINES CVDEMO.PAS
+LINE 30 0040100D
+LINE 36 0040102A
+LINE 36 00401044
+LINE 42 0040108D
+</pre>
+
+## OS2PC : compilateur Pascal -> 6502 pour l'Apple II (R65) (nouveau)
+
+L'émulateur [Apple II](Programmes-Système#apple-ii-appsapple2pas) n'utilise aucune ROM d'Apple : sa ROM (moniteur et BASIC compatible Applesoft) est écrite en Pascal, dans [`APPS/APPLEROM.PAS`](https://github.com/gladir/OS2-0/blob/main/APPS/APPLEROM.PAS), et compilée par OS2PC. La cible `-CAPPLEII` qui existait déjà ne fait qu'évaluer à la compilation les `Write`/`WriteLn` de littéraux ; OS2PC reçoit donc un vrai compilateur Pascal → 6502, **R65**, un bloc autonome de `TOOLS/OS2PC.PAS` (identificateurs préfixés par `R65`, placé avant le programme principal) :
+
+```bash
+$W/os2pc -Q -CAPPLEIIROM APPS/APPLEROM.PAS $W/cd/APPLE2/OS2ZERO.ROM
+$W/os2pc -Q -CAPPLEIIBIN IMAGE/APPLE2/BONJOUR.PAS $W/cd/APPLE2/BONJOUR.BIN
+$W/os2pc -CAPPLEIIROM -MAP source.pas sortie.rom     (carte : adresse et taille de chaque routine)
+```
+
+<ul>
+<li><code>-CAPPLEIIROM</code> écrit l'image brute de la zone <code>{$IMAGE lo,hi}</code> (par défaut $D000-$FFFF, 12 288 octets : la ROM de l'Apple II) ; <code>-CAPPLEIIBIN</code> écrit un binaire de DOS 3.3 (adresse et longueur sur 4 octets, puis le code ; zone par défaut $0803-$95FF), le programme principal au début, terminé par RTS, que l'émulateur charge et lance (Fichier → Ouvrir, ou <code>APPLE2 BONJOUR.BIN</code>).</li>
+<li>Langage : types <code>Byte</code>, <code>Char</code>, <code>Boolean</code> (8 bits), <code>Word</code>, <code>Integer</code>, <code>Pointer</code> (16 bits), tableaux d'une dimension ; constantes, constantes typées (tables en ROM ; <code>Array Of Byte</code> sans bornes, dont la taille vient de l'initialisation), variables <code>Absolute</code> ; procédures et fonctions <b>sans récursivité</b> (paramètres et variables locales statiques) ; <code>If</code>, <code>While</code>, <code>Repeat</code>, <code>For</code> (<code>To</code>, <code>DownTo</code>), <code>Case</code> (valeurs, intervalles, <code>Else</code>), <code>Exit</code>, <code>Break</code>, <code>Continue</code>, <code>Inc</code>, <code>Dec</code> ; opérateurs <code>+ - * Div Mod And Or Xor Not Shl Shr</code> et comparaisons ; <code>Mem[]</code>, <code>MemW[]</code>, <code>Hi</code>, <code>Lo</code>, <code>Ord</code>, <code>Chr</code>, transtypages, <code>@x</code>, <code>SizeOf</code>, <code>High</code>, <code>Low</code> ; chaînes littérales (adresse d'une copie terminée par 0).</li>
+<li><code>Asm ... End</code> et <code>Assembler</code> : l'assembleur 6502 complet, avec étiquettes locales (<code>@1:</code>), <code>DB</code>/<code>DW</code>, <code>#&lt;Nom</code> et <code>#&gt;Nom</code>, et l'accès aux variables et aux paramètres par leur nom.</li>
+<li>Convention d'appel : le premier paramètre arrive dans A (A et X sur 16 bits), les suivants sont écrits par l'appelant dans le cadre de l'appelé ; une fonction rend A (A/X). Une procédure Pascal peut ainsi servir de point d'entrée appelé par du code 6502 (COUT reçoit le caractère dans A).</li>
+<li>Les cadres des procédures de la région 1 <b>se recouvrent selon le graphe des appels</b> (deux procédures qui ne peuvent pas être actives en même temps partagent la même mémoire, comme les compilateurs du 8051) ; ceux de la région 2 (<code>{$REGION 2}</code> : routines appelables de l'extérieur) sont disjoints.</li>
+<li>Directives : <code>{$IMAGE lo,hi}</code>, <code>{$ORG adr}</code> (la routine ou la table suivante est placée à cette adresse : points d'entrée officiels du moniteur, $E000 et $E003 du BASIC, vecteurs $FFFA-$FFFF), <code>{$FRAME1 lo,hi}</code>, <code>{$FRAME2 lo,hi}</code>, <code>{$REGION 1|2}</code>, <code>{$RAM lo,hi}</code>, <code>{$TEMP t,p,u}</code> (temporaires du code produit). Le code est produit en instructions symboliques par routine, les branchements trop longs sont allongés (Bcc inversé + JMP), puis les routines à adresse fixe sont placées et les autres rangées dans les trous qui restent, la plus grande d'abord. Une image trop pleine est refusée (« image pleine : NOM (n octets) ne tient pas »).</li>
+</ul>
+
+La ROM maison fait 12 277 octets sur 12 288 (283 routines). `KERNEL/BUILD.sh` et `KERNEL/BUILD.BAT` la compilent juste après OS2PC, avec les exemples Pascal de `IMAGE/APPLE2` (`-CAPPLEIIBIN`), avant l'émulateur `APPS/APPLE2.PAS`. Aucune image de ROM n'est dans le dépôt : elle est refaite à chaque construction.
+
+Le bloc R65 ne touche à rien du reste du compilateur : le programme principal d'OS2PC l'appelle seulement quand la ligne de commande contient `-CAPPLEIIROM` ou `-CAPPLEIIBIN`. Vérification : les 394 sources de la racine, de `APPS/` et de `DLL/` (sauf la ROM) compilés par l'ancien et le nouvel OS2PC donnent des fichiers identiques octet pour octet (393 ; DLL/TESTVDM.PAS est refusé de la même façon par les deux, `PrefixSeg` non déclaré), de même que le noyau (`-COS2KRNL`) et la cible `-CAPPLEII` ; OS2PC se compile lui-même.
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 

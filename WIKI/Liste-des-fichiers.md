@@ -11,6 +11,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<th>Description</th>	
 		</tr>
 		<tr>
+			<td><b>123.PAS</b></td>
+			<td>Commande 123 (objet Zero 1-2-3 du dossier Productivité) : tableur en mode texte à la manière de Lotus 1-2-3 version 2 pour MS-DOS, achèvement du prototype 123.PAS du dépôt Corail (menus français par la barre oblique, formules et fonctions @, recalcul naturel, noms, macros, graphiques en mode texte, impression, aide) ; plein écran ou fenêtre OS/2 ; lit et écrit les fichiers .WK1, .WKS, .WK3 et .WK4 de Lotus 1-2-3 ; feuilles d'exemple <code>IMAGE/123/*.WK1</code> dans <code>C:\123</code> ; options <code>/TEST</code>, <code>/DUMP</code>, <code>/CONV</code>, <code>/EXEMPLES</code>. Voir <a href="Programmes-Productivité#zero-1-2-3-123pas--tableur-en-mode-texte-façon-lotus-1-2-3">Zero 1-2-3</a>.</td>
+		</tr>
+		<tr>
 		 	<td><b>APPEND.PAS</b></td>
 			<td>Cette commande permet d'ouvrir des fichiers quelconque se trouvant dans les répertoires spécifiés comme s'il s'agissait du répertoire courant.</td>
 		</tr>
@@ -83,6 +87,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande transfère une URL (<b>http://</b> et <b>https://</b>), comme la commande curl de Windows 10 : -o, -O, -I, -i, -X, -d, -H, -A, -L, -s, -v, -f, -x (proxy, ou <code>SET HTTPS_PROXY</code>/<code>HTTP_PROXY</code>). Elle est portée de Pasdows 95 : WININET y est remplacé par TCPIP32.DLL et TLS32.DLL (HTTP/1.1, corps « chunked », tunnel CONNECT).</td>
 		</tr>
 		<tr>
+			<td><b>CV.PAS</b></td>
+			<td>Zero CodeView (dossier Developer Kit du bureau, commande CV) : débogueur en mode texte dans l'esprit de CodeView, porté et complété du prototype CV.PAS du dépôt DEV-COOLS ; il tourne en session plein écran ou dans une fenêtre OS/2 (souris dans les deux) ; menus Fichier, Edition, Vue, Recherche, Exécute, Surveille, Options, Appels, Aide ; fenêtres Source (source, mixte, assembleur 386), Mémoire, Registres, 8087, Locale, Surveille, Commande et Aide ; vrai débogage par le noyau (DosExecPgm EXEC_TRACE, KrnTaskCtl 60 à 71) ; symboles de la carte .MAP d'OS2PC (<code>-GD</code>) ; exemple IMAGE/CV/CVDEMO.PAS dans C:\CV ; mode <code>/TEST</code> sur COM1.</td>
+		</tr>
+		<tr>
 			 <td><b>DEBUG.PAS</b></td>
 			 <td>Cette commande permet de deboguer un programme.</td>
 		</tr>
@@ -101,6 +109,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>DISKPC.PAS</b></td>
 			<td>Cette commande (portée du dépôt corail) copie des fichiers dans une image de disquette ou de disque FAT12/FAT16 (fichier .IMG brut, format lu dans le secteur d'amorce) : <code>DISKPC image.img fichier1 [fichier2 ...] [/SYS:fichier]</code>.</td>
+		</tr>
+		<tr>
+			<td><b>EDIT.PAS</b></td>
+			<td>Commande EDIT (objet Edit (mode texte) du dossier Productivité) : éditeur de texte plein écran en mode texte, portage d'EDIT.PAS du dépôt Pasdows95 (clone de l'éditeur de MS-DOS) avec ses menus Fichier, Edition, Recherche, Vue, Options et Aide ; en session plein écran (souris) ou dans une fenêtre OS/2 ; sélection, presse-papiers du système, recherche et remplacement, fenêtre fragmentée, impression ; <code>EDIT /TEST</code> (essais sur COM1).</td>
 		</tr>
 		<tr>
 			<td><b>EDLIN.PAS</b></td>
@@ -447,6 +459,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Pascal Developer : environnement de développement intégré Pascal de Presentation Manager (dossier Developer Kit du bureau), dans l'esprit de Borland Pascal mais avec l'apparence d'OS/2 : fenêtres d'édition MDI à coloration syntaxique, compilation par OS2PC.EXE, exécution, boîte Information. Menu Aide : Index, Sommaire, Aide sur le mot (Ctrl+F1) et Mots réservés ouvrent la référence du langage (PASCAL.INF) dans VIEW. Menus Exécuter (pas à pas, tracer, aller au curseur, jusqu'au retour par OS2-Zero Debugger, répertoire d'exécution, réinitialiser le programme) et Compiler (Make, Construire, fichier principal, messages du compilateur) comme l'EDI de Free Pascal. Fichier → Exemples (et Aide → Exemples de programmes) : les 55 programmes d'exemple de C:\PASCAL, avec leur description, à ouvrir, compiler et exécuter.</td>
 		</tr>
 		<tr>
+			<td><b>TURBO.PAS</b></td>
+			<td>Zero Turbo Pascal (dossier Developer Kit du bureau, commande <code>TURBO [fichier...] [/TEST]</code>) : environnement de développement intégré en mode texte (80 × 25, plein écran ou fenêtre OS/2) qui reprend les menus, les boîtes de dialogue et les touches de l'EDI de Turbo Pascal 7, en français, et compile avec OS2PC.EXE : éditeur à fenêtres multiples et coloration syntaxique (touches WordStar et CUA, blocs, annulation multiple, recherche et remplacement avec expressions régulières), compilation avec boîte de progression et positionnement sur l'erreur, Make et Build, exécution et écran utilisateur, débogage par OS2-Zero Debugger, Grep, aide intégrée à liens, configuration TURBO.TP. Programme OS/2 PE 32 bits, sans la limite de mémoire de l'EDI d'origine sous DOS.</td>
+		</tr>
+		<tr>
+			<td><b>TD.PAS</b></td>
+			<td>Zero Turbo Debugger (dossier Developer Kit du bureau, commande <code>TD [options] [programme [arguments]]</code>, <code>TD /TEST</code>) : débogueur en mode texte (80 × 25, plein écran ou fenêtre OS/2, souris) dans l'esprit de Turbo Debugger : menus ≡, Fichier, Édition, Vue, Exécuter, Arrêts, Données, Options, Fenêtre, Aide, menus locaux, fenêtres CPU (code désassemblé, registres, drapeaux, mémoire, pile), Module, Espions, Points d'arrêt, Pile, Journal, Variables, Coprocesseur, Historique, Inspecteurs, assembleur intégré ; débogage réel par le noyau (<code>DosExecPgm</code> en mode traçage, <code>KrnTaskCtl</code> 60 à 72), symboles des DLL et de la carte .MAP d'OS2PC (alias : <code>Main</code>) ; aide intégrée ; configuration <code>TD.CFG</code>. Voir <a href="Programmes-Developer-Kit#zero-turbo-debugger-tdpas">Zero Turbo Debugger</a>.</td>
+		</tr>
+		<tr>
 			<td><b>IMAGE/PASCAL/*.PAS</b></td>
 			<td>Les 55 exemples de Pascal Developer installés dans C:\PASCAL (01BONJOU.PAS à 55CALCUL.PAS) : bases du langage, algorithmes (tris, recherche, crible, récursivité, listes, arbres), fichiers, unités Dos, Crt, Strings, Graph et SANE, appels à l'API d'OS/2 et programmes Presentation Manager ; chacun commence par un commentaire qui explique ce qu'il montre, et se compile par OS2PC. Menu Fichier → Exemples de PASDEV.</td>
 		</tr>
@@ -471,6 +491,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>OS2-Zero Debugger (dossier Developer Kit du bureau) : débogueur des programmes d'OS/2-0 dans l'esprit de Turbo Debugger, avec l'apparence de Presentation Manager : désassembleur x86 32 bits coloré, registres, mémoire, pile, points d'arrêt, pas à pas, exceptions. Options /ARRET:NOM et /RETOUR (utilisées par Pascal Developer).</td>
 		</tr>
 		<tr>
+			<td><b>IMAGE/CV/CVDEMO.PAS</b></td>
+			<td>Programme d'exemple de Zero CodeView (procédures CARRE, REMPLIR, SOMME, racine carrée par le 8087), compilé par BUILD avec <code>OS2PC -GD</code> dans C:\CV (CVDEMO.EXE, sa carte CVDEMO.MAP et son source) ; le mode <code>CV /TEST</code> s'en sert.</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/CV/CVEXC.PAS</b></td>
+			<td>Second exemple de Zero CodeView (demande 148) : une division par zéro (IDIV EBX), compilée par BUILD avec <code>OS2PC -GD</code> dans C:\CV (CVEXC.EXE, CVEXC.MAP, source) ; on y essaie l'arrêt sur l'exception, la correction (<code>R EBX 4</code>) et la reprise de l'instruction ; <code>CV /TEST</code> s'en sert.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/WEBDEV.PAS</b></td>
 			<td>Web Developer (dossier Developer Kit du bureau) : éditeur des pages Web dans le genre de HomeSite, avec l'apparence de Presentation Manager : arbre des dossiers et liste des fichiers à gauche, éditeur à coloration syntaxique selon l'extension (HTML, ASP, PSP, PHP, CSS, JavaScript) à droite, barre de balises, onglets des documents, Parcourir dans le Navigateur Web (par le Serveur Web s'il est en marche) et Exécuter la page (PSP, ASP, PHP).</td>
 		</tr>
@@ -488,11 +516,15 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/GWBASIC.PAS</b></td>
-			<td>GW-BASIC (dossier Developer Kit du bureau) : interpréteur GW-BASIC porté du dépôt GWBASIC-0 sur Presentation Manager : écran texte de 80 ou 40 colonnes et graphiques SCREEN 1, 2, 7, 8 et 9 dans une image en mémoire, menus d'OS/2 (Fichier, Édition, Programme, Options, Aide), boîtes Ouvrir et Enregistrer, SOUND et PLAY par MDM.DLL, SHELL dans une session OS/2 ; programmes d'exemple dans C:\GWBASIC.<br><b>Nouveau</b> : lancé depuis une session OS/2 plein écran, il reste dans cette session (mode texte 80 × 25, graphiques en VGA, SHELL dans la même session) ; <code>/PM</code> force la fenêtre.</td>
+			<td>Zero GW-BASIC (dossier Developer Kit du bureau) : interpréteur GW-BASIC porté du dépôt GWBASIC-0 sur Presentation Manager : écran texte de 80 ou 40 colonnes et graphiques SCREEN 1, 2, 7, 8 et 9 dans une image en mémoire, menus d'OS/2 (Fichier, Édition, Programme, Options, Aide), boîtes Ouvrir et Enregistrer, SOUND et PLAY par MDM.DLL, SHELL dans une session OS/2 ; programmes d'exemple dans C:\GWBASIC.<br><b>Nouveau</b> : lancé depuis une session OS/2 plein écran, il reste dans cette session (mode texte 80 × 25, graphiques en VGA, SHELL dans la même session) ; <code>/PM</code> force la fenêtre.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/QBASIC.PAS</b></td>
 			<td>Zero QBasic (dossier Developer Kit du bureau, commande QBASIC) : environnement compatible avec QBasic sur Presentation Manager (ce n'est pas le QBasic original de Microsoft), bâti sur l'interpréteur de GWBASIC.PAS : éditeur plein écran bleu sans numéros de ligne (menus Fichier, Édition, Affichage, Recherche, Exécution, Débogage, Options, Aide, fenêtre Immédiate), SUB et FUNCTION récursives, SELECT CASE, DO/LOOP, IF en bloc, TYPE, CONST, SCREEN 12 et 13, coloration syntaxique dans l'éditeur ; <code>QBASIC [/B] [/EDITOR] [/G] [/H] [/MBF] [/NOHI] [[/RUN]fichier]</code> ; programmes d'exemple dans C:\QBASIC ; tapé dans une session OS/2 plein écran, il reste en mode texte dans cette session (<code>/PM</code> force la fenêtre).</td>
+		</tr>
+		<tr>
+			<td><b>QP.PAS</b></td>
+			<td>Zero QuickPascal (dossier Developer Kit du bureau, commande QP) : environnement de développement en mode texte à la façon de QuickPascal (ce n'est pas le QuickPascal original), plein écran ou fenêtre OS/2, souris : menus Fichier, Edition, Vue, Recherche, Compiler, Exécuter, Débogage, Options, Aide, fenêtres d'édition numérotées avec coloration, presse-papiers du système, compilation par <code>OS2PC --quickpascal</code> (curseur sur l'erreur), écran de sortie, débogueur (points d'arrêt, pas à pas, espions) par une copie instrumentée du programme, aide en ligne de 300 rubriques ; <code>QP [fichier.PAS] [/TEST] [/?]</code> ; programmes d'exemple dans C:\QP.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/P4DEV.PAS</b></td>
@@ -635,8 +667,31 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Amiga (dossier Système OS2-Zero, objets « Fenêtre Amiga » et « Amiga plein écran ») : émulateur du 68000/68020 et de l'électronique de l'Amiga (Agnus, Denise, Paula, CIA) ; AmigaOS, AmigaDOS, Workbench (en français) et programmes intégrés (Prefs, Shell, MultiView, NotePad, Asm...) réécrits en Pascal, sans ROM Kickstart. Programmes HUNK de démonstration, leurs sources, images et sons IFF dans <code>C:\AMIGA</code>, le disque Workbench.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/C64.PAS</b></td>
+			<td>Émulateur C64 (dossier Système OS2-Zero, objets « Fenêtre C64 » et « C64 plein écran ») : 6510 (instructions officielles et non documentées, mode décimal, cycles), VIC-II (texte, bitmap, multicolore, sprites, interruption de ligne), SID (trois voix, ADSR, son par MDM.DLL), deux CIA ; lecteur 8 = <code>C:\C64</code> ou une image <code>.D64</code> (lue et écrite : SAVE, fichiers SEQ, canal 15 S:, R:, C:, N:, V ; Nouvelle image .D64, protection en écriture) ; ouvre les <code>.PRG</code>, <code>.D64</code>, <code>.T64</code> et <code>.BAS</code> ; démarre sur la ROM maison <code>C:\C64ROM.BIN</code> (une autre ROM peut être chargée). <code>C64 /TEST</code> : essais sur COM1. Voir <a href="Programmes-Système#émulateur-c64-appsc64pas">Émulateur C64</a>.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/C64ROM.PAS</b></td>
+			<td>ROM maison de l'émulateur C64 (<code>C64ROM.BIN</code>, 45 056 octets) : KERNAL (table de sauts, vecteurs et variables aux adresses du C64, éditeur plein écran, clavier, fichiers, lecteur et imprimante par l'interface de l'hôte <code>$DF00</code>), BASIC compatible avec le BASIC V2 (en quatre banques de 8 Ko) et jeu de caractères, écrits en Pascal et compilés en code 6502 natif par <code>OS2PC -CC64ROM</code> ; aucun octet de la ROM d'origine. Voir <a href="Construction#os2pc--cible-6502-native--cc64rom-et-rom-maison-du-c64-nouveau">Construction</a>.</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/C64</b></td>
+			<td>Exemples de l'émulateur C64, copiés dans <code>C:\C64</code> (le lecteur 8) : BONJOUR.PAS (compilé par <code>OS2PC -CC64</code> en BONJOUR.PRG, lancé par <code>C64 /TEST</code>), DEMO.PAS (compilé par <code>OS2PC -CC64ROM</code> en DEMO.PRG : bandes de couleur dans la bordure et une balle en sprite), PREMIERS.BAS, COULEURS.BAS et GAMME.BAS (listings BASIC tapés par l'émulateur).</td>
+
+			<td><b>APPS/APPLE2.PAS</b></td>
+			<td>Apple II (dossier Système OS2-Zero, objets « Fenêtre Apple II » et « Apple II plein écran ») : émulateur de l'Apple II+ (6502 au cycle près, 48 Ko et carte langage, clavier, texte, basse et haute résolution en couleur ou monochrome, haut-parleur par MDM.DLL, manettes par GAMEPAD.DLL ou la souris, Disk II dans le connecteur 6 : images .DSK, .DO et .PO de 140 Ko en lecture et en écriture). Charge les binaires .BIN (en-tête de 4 octets) et les programmes BASIC en texte (.BAS), colle le presse-papiers au clavier ; <code>/FS</code> (plein écran), <code>/ROM:</code>, <code>/TEST</code> (essais sur COM1), <code>/?</code>. Aucune ROM d'Apple : il démarre sur la ROM maison <code>C:\APPLE2\OS2ZERO.ROM</code>.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/APPLEROM.PAS</b></td>
+			<td>ROM maison de l'Apple II, écrite en Pascal et compilée par <code>OS2PC -CAPPLEIIROM</code> (compilateur Pascal → 6502 R65) en une image de 12 Ko ($D000-$FFFF) : moniteur compatible (points d'entrée officiels COUT, RDKEY, GETLN, HOME, PLOT..., page zéro et page 3, moniteur interactif) et BASIC compatible Applesoft (jetons, page zéro, format des lignes et des variables, nombres de 5 octets, messages d'erreur, texte, GR et HGR, ONERR, LOAD et SAVE vers C:\APPLE2). Message de démarrage « OS2-ZERO ][ ».</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/APPLE2/*.*</b></td>
+			<td>Exemples de l'Apple II installés dans <code>C:\APPLE2</code> : BONJOUR.PAS, GAMME.PAS et BARRES.PAS (Pascal compilé en BONJOUR.BIN, GAMME.BIN et BARRES.BIN par <code>OS2PC -CAPPLEIIBIN</code> pendant la construction), BIENVENU.BAS, TABLES.BAS, SPIRALE.BAS, COULEURS.BAS et DEVINE.BAS (BASIC en texte).</td>
+		</tr>
+		<tr>
 			<td><b>APPS/OS9.PAS</b></td>
-			<td>OS-9 Level I (dossier Système OS2-Zero, objets « OS-9 Level I en fenêtre » et « OS-9 Level I plein écran ») : terminal OS-9 Level I du Color Computer d'après celui de DEVENV.PAS (DEV-COOLS) ; émulateur du 68B09E (6809), noyau OS-9 (appels SWI2, processus, tubes), shell, utilitaires et disques RBF réécrits en Pascal, sans module de Microware. Disque /D0 (<code>C:\OS9\D0.OS9</code>) créé au premier lancement avec des programmes 6809 d'exemple et leurs sources ; disquettes OS-9 (.OS9, .DSK, .VDK) montées en /D1 à /D3. Option <code>/L2</code> : OS-9 Level II du CoCo 3 (objets « OS-9 Level II en fenêtre » et « OS-9 Level II plein écran »), <code>control -e</code> et <code>gshell</code> lancés d'office, Multi-Vue réécrit en Pascal (lecteurs, fenêtre de répertoire à icônes, programmes lancés par un double clic), invite <code>OS9:</code> de 80 colonnes ; disque <code>C:\OS9\D0L2.OS9</code>. Voir <a href="Programmes-Système#os-9-level-ii-et-multi-vue-appsos9pas-l2">OS-9 Level II</a>.</td>
+			<td>OS-9 Level I (dossier Système OS2-Zero, objets « OS-9 Level I en fenêtre » et « OS-9 Level I plein écran ») : terminal OS-9 Level I du Color Computer d'après celui de DEVENV.PAS (DEV-COOLS) ; émulateur du 68B09E (6809), noyau OS-9 (appels SWI2, processus, tubes), shell, utilitaires et disques RBF réécrits en Pascal, sans module de Microware. Disque /D0 (<code>C:\OS9\D0.OS9</code>) créé au premier lancement avec des programmes 6809 d'exemple et leurs sources ; disquettes OS-9 (.OS9, .DSK, .VDK) montées en /D1 à /D3. Option <code>/L2</code> : OS-9 Level II du CoCo 3 (objets « OS-9 Level II en fenêtre » et « OS-9 Level II plein écran »), <code>control -e</code> et <code>gshell</code> lancés d'office, Multi-Vue réécrit en Pascal (lecteurs, fenêtre de répertoire à icônes, programmes lancés par un double clic), invite <code>OS9:</code> de 80 colonnes ; disque <code>C:\OS9\D0L2.OS9</code>. Menu Édition en fenêtre : copier (sélection à la souris) et coller un bloc de commandes avec le presse-papiers de PM. Voir <a href="Programmes-Système#os-9-level-ii-et-multi-vue-appsos9pas-l2">OS-9 Level II</a>.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/ARCHITEC.PAS</b></td>
@@ -972,7 +1027,11 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/VIEW.PAS</b></td>
-			<td>VIEW (Référence des commandes, dossier Système OS2-Zero) : visualiseur des documents en ligne .INF et des aides .HLP de l'IPF (table des matières, index, recherche, liens, historique) ; <code>VIEW [unité:chemin]nomfich [sujet]</code> ou <code>VIEW /sujet</code> (livres de SET BOOKSHELF). TOOLS/IPFC.PAS compile les sources IMAGE/VIEW/*.IPF en CMDREF.INF, VIEW.INF, BUREAU.INF (Aide du bureau, ouverte par le bouton ? du LaunchPad et F1, illustrée par les images BMP de IMAGE/VIEW/BUREAU/ : balise :artwork.) et PASCAL.INF (référence du langage Pascal d'OS2-Zero, ouverte par Pascal Developer : mots réservés, unités, procédures et fonctions, types, constantes, directives, erreurs, API d'OS/2). Option <code>/INDEX</code> : le volet de gauche s'ouvre sur l'index. CMDREF.INF a aussi les parties Commandes de Bash, Commandes de Zero PowerSheller et Commandes d'OS-9 (une page par commande).</td>
+			<td>VIEW (Référence des commandes, dossier Système OS2-Zero) : visualiseur des documents en ligne .INF et des aides .HLP de l'IPF (table des matières, index, recherche, liens, historique) ; <code>VIEW [unité:chemin]nomfich [sujet]</code> ou <code>VIEW /sujet</code> (livres de SET BOOKSHELF). TOOLS/IPFC.PAS compile les sources IMAGE/VIEW/*.IPF en CMDREF.INF, VIEW.INF, BUREAU.INF (Aide du bureau, ouverte par le bouton ? du LaunchPad et F1, illustrée par les images BMP de IMAGE/VIEW/BUREAU/ : balise :artwork.) et PASCAL.INF (référence du langage Pascal d'OS2-Zero, ouverte par Pascal Developer : mots réservés, unités, procédures et fonctions, types, constantes, directives, erreurs, API d'OS/2), et APIREF.INF (Référence des API d'OS2-Zero, objet du dossier Developer Kit). Option <code>/INDEX</code> : le volet de gauche s'ouvre sur l'index. CMDREF.INF a aussi les parties Commandes de Bash, Commandes de Zero PowerSheller et Commandes d'OS-9 (une page par commande).</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/VIEW/APIREF.IPF</b></td>
+			<td>Référence des API d'OS2-Zero (APIREF.INF, objet <b>Référence des API</b> du dossier Developer Kit, <code>VIEW APIREF [fonction]</code>) : chacune des 59 bibliothèques, familles de pilotes et systèmes de fichiers (DOSCALLS, noyau, PMWIN, PMGPI, PMMERGE, VIOCALLS, TCPIP32, TLS32, HPFS.IFS...) et chacune des 3 007 fonctions qu'ils exportent, d'après leur code source : déclaration Pascal pour OS2PC, paramètres, valeur rendue, ce que fait vraiment OS2-Zero (bouchons signalés), exemples, liens ; pages générales (appeler une API, types et handles, codes d'erreur, programme PM minimal). Compilée par TOOLS/IPFC.PAS.</td>
 		</tr>
 		<tr>
 			<td><b>VMDISK.PAS</b></td>

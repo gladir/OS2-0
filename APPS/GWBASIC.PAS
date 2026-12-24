@@ -161,7 +161,7 @@ Const
  MsgAuthor:String[25]=#144'crit par Sylvain Maltais';
  MsgUnprint:String[21]='Erreur non imprimable';
  MsgDigits:String[16]='0123456789ABCDEF';
- MsgTitle:String[15]='GW-BASIC Clone ';
+ MsgTitle:String[15]='Zero GW-BASIC ';
  MsgFree:String[14]=' octets libres';
  MsgAtLine:String[12]=' '#133' la ligne ';
  MsgBreak:String[10]='Interrompu';
@@ -1636,10 +1636,10 @@ Procedure BuildMenuBar;Begin
   MItem(CM_SCR0,'~Mode texte (SCREEN 0)');
  MSubEnd;
  MSubBegin(SM_HELP,'~Aide');
-  MItem(CM_HELPUSE,'~Utilisation de GW-BASIC');
+  MItem(CM_HELPUSE,'~Utilisation de Zero GW-BASIC');
   MItem(CM_HELPKW,'~Mots r'#130'serv'#130's (HELP)');
   MSep;
-  MItem(CM_ABOUT,#133' ~propos de GW-BASIC');
+  MItem(CM_ABOUT,#133' ~propos de Zero GW-BASIC');
  MSubEnd;
  WrW(LongInt(@MnTpl),MnLen);WrW(LongInt(@MnTpl)+2,0);WrW(LongInt(@MnTpl)+4,MnCnt);
  OsMenu:=WinCreateMenu(OsFrame,LongInt(@MnTpl));
@@ -1669,8 +1669,8 @@ Begin
  Fl:=FCF_TITLEBAR Or FCF_SYSMENU Or FCF_MINBUTTON Or FCF_TASKLIST Or FCF_DLGBORDER;
  OsClient:=0;
  OsFrame:=WinCreateStdWindow(HWND_DESKTOP,0,LongInt(@Fl),OsZ('GWBASIC'),
-   OsZ2('GW-BASIC'),0,0,0,LongInt(@OsClient));
- OsTitle:='GW-BASIC';
+   OsZ2('Zero GW-BASIC'),0,0,0,LongInt(@OsClient));
+ OsTitle:='Zero GW-BASIC';
  BuildMenuBar;
  Rc[0]:=0;Rc[1]:=0;Rc[2]:=FbW;Rc[3]:=FbH;
  Dummy:=WinCalcFrameRect(OsFrame,LongInt(@Rc),0);
@@ -2080,12 +2080,12 @@ Begin
 End;
 
 Procedure PmAbout;Begin
- Dummy:=PmBox(#133' propos de GW-BASIC',
-  'GW-BASIC '+Version+' pour OS2-Zero'#13#13+
-  'Interpr'#130'teur BASIC compatible GW-BASIC : '+
+ Dummy:=PmBox(#133' propos de Zero GW-BASIC',
+  'Zero GW-BASIC '+Version+' pour OS2-Zero'#13#13+
+  'Interpr'#130'teur compatible GW-BASIC : '+
   'mode direct et programmes num'#130'rot'#130's, graphiques (SCREEN 1, 2, 7, 8, 9), '+
-  'son (SOUND, PLAY), fichiers s'#130'quentiels et al'#130'atoires.'#13#13+
-  'Port'#130' du d'#130'p'#147't GWBASIC-0 (Sylvain Maltais) sur '+
+  'son (SOUND, PLAY), fichiers.'#13#13+
+  'D'#130'p'#147't GWBASIC-0 (Sylvain Maltais), port'#130' sur '+
   'Presentation Manager. Licence MIT.',MB_OK Or MB_INFORMATION);
 End;
 
@@ -2097,7 +2097,7 @@ Begin
     'F1 LIST, F2 RUN, F3 LOAD", F4 SAVE", F5 CONT ; Alt+lettre : mot r'#130'serv'#130+
     ' (Alt+P = PRINT).';
  S:=S+' Ctrl+C ou Ctrl+Pause interrompt le programme.';
- Dummy:=PmBox('Utilisation de GW-BASIC',S,MB_OK Or MB_INFORMATION);
+ Dummy:=PmBox('Utilisation de Zero GW-BASIC',S,MB_OK Or MB_INFORMATION);
 End;
 
 Procedure PmCommands;
@@ -6585,7 +6585,7 @@ Begin
   End;
   Close(T);
  End;
- FileName:=Name;SetTitle('GW-BASIC - '+FileName);
+ FileName:=Name;SetTitle('Zero GW-BASIC - '+FileName);
  If Not(Merge)Then ProgDirty:=False;
 End;
 
@@ -6616,7 +6616,7 @@ Begin
  End;
  For I:=1 to NumberLine do WriteLn(T,PA[I]^.Num,' ',Detok(PA[I]^.Text));
  Close(T);
- FileName:=Name;SetTitle('GW-BASIC - '+FileName);
+ FileName:=Name;SetTitle('Zero GW-BASIC - '+FileName);
  ProgDirty:=False;
 End;
 
@@ -6957,7 +6957,7 @@ Begin
   FsShell(Cmd,C);
   Exit;
  End;
- Ses:=KSes(4,OsZ('GW-BASIC - SHELL'),0);
+ Ses:=KSes(4,OsZ('Zero GW-BASIC - SHELL'),0);
  If Ses<0 Then Begin
   Err(67);
   Exit;
@@ -6976,7 +6976,7 @@ Begin
   ShieldOk:=True;
  End;
  Hc:=0;
- If WinCreateConsole(HWND_DESKTOP,OsZ('GW-BASIC - SHELL'),1 Or 2 Or(Ses Shl 8),LongInt(@Hc))<>0 Then
+ If WinCreateConsole(HWND_DESKTOP,OsZ('Zero GW-BASIC - SHELL'),1 Or 2 Or(Ses Shl 8),LongInt(@Hc))<>0 Then
   Dummy:=KSes(3,Ses,0);
 End;
 
@@ -8422,8 +8422,8 @@ End;
 
  { OS2-Zero : titre de la fenetre (nom du programme charge) }
 Procedure PmTitle;Begin
- If FileName<>''Then SetTitle('GW-BASIC - '+FileName)
-                Else SetTitle('GW-BASIC');
+ If FileName<>''Then SetTitle('Zero GW-BASIC - '+FileName)
+                Else SetTitle('Zero GW-BASIC');
 End;
 
  { OS2-Zero : Fichier -> Quitter (ou fermeture de la fenetre) ; un
@@ -8436,7 +8436,7 @@ Var
 Begin
  PmQuitReq:=False;
  If(ProgDirty)and(NumberLine>0)Then Begin
-  R:=PmBox('GW-BASIC','Le programme a '#130't'#130' modifi'#130'. L''enregistrer avant de quitter ?',
+  R:=PmBox('Zero GW-BASIC','Le programme a '#130't'#130' modifi'#130'. L''enregistrer avant de quitter ?',
            MB_YESNOCANCEL Or MB_QUERY);
   If(R<>MBID_YES)and(R<>MBID_NO)Then Exit;
   If R=MBID_YES Then Begin
@@ -8448,7 +8448,7 @@ Begin
    {$I-}Rewrite(T);{$I+}
    E:=IoResult;
    If E<>0 Then Begin
-    Dummy:=PmBox('GW-BASIC','Impossible d'''#130'crire '+Name+' : '+ErrText(IOErr(E)),MB_OK Or MB_ERROR);
+    Dummy:=PmBox('Zero GW-BASIC','Impossible d'''#130'crire '+Name+' : '+ErrText(IOErr(E)),MB_OK Or MB_ERROR);
     Exit;
    End;
    For I:=1 to NumberLine do WriteLn(T,PA[I]^.Num,' ',Detok(PA[I]^.Text));
@@ -8482,7 +8482,7 @@ BEGIN
    FsText(MsgHelp1+#13#13+MsgSyntax+#13#13+MsgHelp2);
    Halt;
   End;
-  Dummy:=PmBox('GW-BASIC',MsgHelp1+#13#13+MsgSyntax+#13#13+MsgHelp2,MB_OK Or MB_INFORMATION);
+  Dummy:=PmBox('Zero GW-BASIC',MsgHelp1+#13#13+MsgSyntax+#13#13+MsgHelp2,MB_OK Or MB_INFORMATION);
   Dummy:=WinDestroyWindow(OsFrame);
   Halt;
  End;
@@ -8491,7 +8491,7 @@ BEGIN
    FsText('GWBASIC '+Version+MsgClone+#13'Licence MIT'#13#13+MsgAuthor);
    Halt;
   End;
-  Dummy:=PmBox('GW-BASIC','GWBASIC '+Version+MsgClone+#13'Licence MIT'#13#13+MsgAuthor,
+  Dummy:=PmBox('Zero GW-BASIC','GWBASIC '+Version+MsgClone+#13'Licence MIT'#13#13+MsgAuthor,
                MB_OK Or MB_INFORMATION);
   Dummy:=WinDestroyWindow(OsFrame);
   Halt;

@@ -124,6 +124,8 @@ Const
   CM_MARK = 1; CM_COPY = 2; CM_COPYALL = 3; CM_PASTE = 4; CM_FULL = 5; CM_CLOSE = 6; CM_PARAMS = 7;
   { historique (barre de defilement) et boite Parametres }
   WM_VSCROLL = $0031; FCF_VERTSCROLL = $40; FID_SYSMENU = $8002; FID_VERTSCROLL = $8006; SC_SYSMENU = $8007;
+  { demande 148 : F10 et Alt seul au programme, Alt+Espace : menu systeme }
+  WM_SYSCOMMAND = $0021; SC_APPMENU = $8006; CMDSRC_ACCELERATOR = 3; VK_SPACE = $10;
   MM_INSERTITEM = $0180; MM_QUERYITEM = $0182; MIS_TEXT = 1; MIS_SEPARATOR = 4;
   SBM_SETSCROLLBAR = $01A0; SBM_SETTHUMBSIZE = $01A6;
   SB_LINEUP = 1; SB_LINEDOWN = 2; SB_PAGEUP = 3; SB_PAGEDOWN = 4; SB_SLIDERTRACK = 5; SB_SLIDERPOSITION = 6;
@@ -141,6 +143,7 @@ Var
   CBtn : Array[0..MaxCon - 1] Of LongInt;   { boutons (fenetre DOS) }
   CPLen, CPPos, COldFrame, CSnapR, CSnapC, CFull, CVisR, CVisC, COrgR, COrgC : Array[0..MaxCon - 1] Of LongInt;
   CCw : Array[0..MaxCon - 1] Of LongInt;    { largeur d'une cellule : 8 points, 7 si l'ecran est etroit }
+  CAltN : Array[0..MaxCon - 1] Of LongInt;  { Alt seul : compteur du noyau deja vu (KrnKbdCtl 12) }
   CKV, CKX, CKTm : Array[0..MaxCon * 32 - 1] Of LongInt;      { evenements du clavier }
   CPF, CPTm, CPR, CPC : Array[0..MaxCon * 32 - 1] Of LongInt; { evenements de la souris }
   CBuf, CSnap : Array[0..MaxCon * ConCells - 1] Of Byte;      { cellules, image affichee }
@@ -172,6 +175,7 @@ Function DosSleep(Ms : LongInt) : LongInt; External 'DOSCALLS';
 Function DosQueryModuleHandle(PName, PH : LongInt) : LongInt; External 'DOSCALLS';
 Function DosQueryProcAddr(H, Ord, PName, PPfn : LongInt) : LongInt; External 'DOSCALLS';
 Function KSes(Op, P1, P2 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnSesCtl';
+Function KKbdCtl(Op, V : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnKbdCtl';
 Function KGetTickCount : LongInt; External 'DOSCALLS' Name 'GetTickCount';
 Function KGetCurrentProcessId : LongInt; External 'DOSCALLS' Name 'GetCurrentProcessId';
 Function KrnMonIo(Dev, Op, P : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnMonIo';
@@ -661,6 +665,40 @@ Begin
   CPH[I] := N;
 End;
 
+{ code etendu du BIOS d'une touche sans caractere (celui du WM_CHAR de
+  PM : Ctrl+fleches 73h, 74h, 8Dh, 91h, Ctrl+Debut 77h, Ctrl+Fin 75h,
+  Ctrl+Pg.prec. 84h, Ctrl+Pg.suiv. 76h, Ctrl+Inser 92h, Ctrl+Suppr 93h,
+  Ctrl+Tab 94h, Alt+touches de deplacement 97h-A3h, Maj/Ctrl/Alt+F1..F10
+  54h-71h, F11/F12 avec Maj, Ctrl ou Alt 85h-8Ch) -> code de balayage
+  de la touche : la file du clavier de la session attend le code de la
+  touche, que KBDCALLS traduit avec l'etat des touches (Ctrl, Alt, Maj) ;
+  un code etendu y etait pris pour une touche inconnue et perdu }
+Function RawScan(Sc : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  R := Sc;
+  Case Sc Of
+    $73 : R := $4B;
+    $74 : R := $4D;
+    $75 : R := $4F;
+    $76 : R := $51;
+    $77 : R := $47;
+    $84 : R := $49;
+    $8D : R := $48;
+    $91 : R := $50;
+    $92 : R := $52;
+    $93 : R := $53;
+    $94 : R := $0F;
+    $97..$A3 : R := Sc - $50;
+    $54..$5D : R := Sc - $19;
+    $5E..$67 : R := Sc - $23;
+    $68..$71 : R := Sc - $2D;
+    $85, $87, $89, $8B : R := $57;
+    $86, $88, $8A, $8C : R := $58;
+  End;
+  RawScan := R;
+End;
+
 { touche (caractere + code Shl 8, etat) : a la session, et aux lecteurs
   de la console (WinConsoleReadKeyEvent) }
 Procedure KeyTo(I, V, Xt : LongInt);
@@ -672,6 +710,25 @@ Begin
     Dummy := KSes(19, CSess[I], LongInt(@Kv));
   End;
   If CKbd[I] <> 0 Then KeyQueue(I, V, Xt);
+End;
+
+{ demande 148 : Alt seul dans la fenetre (enfonce puis relache sans autre
+  touche, compte par le noyau : KrnKbdCtl 12) : comme en plein ecran, il va
+  au programme : rapports d'etat d'Alt (enfonce $40000, relache $60000)
+  dans la file de la session (lus en mode de rapport, KrnKbdCtl 2 ; les
+  autres lecteurs les sautent) ; dans la file de la console
+  (WinConsoleReadKeyEvent), un evenement code 38h sans caractere ni Alt }
+Procedure AltAlone(I : LongInt);
+Var Kv : Array[0..1] Of LongInt;
+Begin
+  If CSess[I] >= 0 Then
+  Begin
+    Kv[0] := $3800; Kv[1] := $40008;
+    Dummy := KSes(19, CSess[I], LongInt(@Kv));
+    Kv[0] := $3800; Kv[1] := $60000;
+    Dummy := KSes(19, CSess[I], LongInt(@Kv));
+  End;
+  If CKbd[I] <> 0 Then KeyQueue(I, $3800, $60000);
 End;
 
 { ==================================================================== }
@@ -751,6 +808,13 @@ Begin
     { la session n'existe plus }
     Dummy := WinPostMsg(CFrame[I], WM_CLOSE, 0, 1);
     Exit;
+  End;
+  { Alt seul pendant que la fenetre a le focus (demande 148) }
+  K := KKbdCtl(12, 0);
+  If K <> CAltN[I] Then
+  Begin
+    If (CClient[I] <> 0) And (WinQueryFocus(HWND_DESKTOP) = CClient[I]) Then AltAlone(I);
+    CAltN[I] := K;
   End;
   { texte colle : envoye au programme quelques caracteres a la fois }
   K := 0;
@@ -1189,6 +1253,14 @@ Begin
         If (Fl And KC_KEYUP) <> 0 Then Exit;
         Sc := (Mp1 Shr 24) And 255; Ch := Lo16(Mp2) And 255; Vk := Hi16(Mp2);
         If (Fl And KC_CHAR) = 0 Then Ch := 0;
+        { Alt+Espace : menu systeme de la fenetre (F10 et Alt seul vont au
+          programme, demande 148) }
+        If ((Fl And KC_ALT) <> 0) And ((Fl And (KC_CTRL Or KC_SHIFT)) = 0) And
+           ((((Fl And KC_VIRTUALKEY) <> 0) And (Vk = VK_SPACE)) Or (Ch = 32)) Then
+        Begin
+          Dummy := WinPostMsg(CFrame[I], WM_SYSCOMMAND, SC_SYSMENU, CMDSRC_ACCELERATOR Or $10000);
+          Exit;
+        End;
         { Maj+Pg.prec., Pg.suiv., fleches, Debut, Fin : historique }
         If ((Fl And KC_SHIFT) <> 0) And ((Fl And KC_VIRTUALKEY) <> 0) And (CSess[I] >= 0) And
            ((Vk = VK_PAGEUP) Or (Vk = VK_PAGEDOWN) Or (Vk = VK_UP) Or (Vk = VK_DOWN) Or
@@ -1244,6 +1316,7 @@ Begin
         If (Fl And KC_SHIFT) <> 0 Then Xt := Xt Or 2;
         If (Fl And KC_CTRL) <> 0 Then Xt := Xt Or 4;
         If (Fl And KC_ALT) <> 0 Then Xt := Xt Or 8;
+        If Ch = 0 Then Sc := RawScan(Sc);
         If (Ch = 0) And (Sc >= $47) And (Sc <= $53) Then Xt := Xt Or $10000;
         If CMark[I] <> 0 Then
         Begin
@@ -1346,6 +1419,16 @@ Begin
     ShieldFrameProc := 0;
     Exit;
   End;
+  { demande 148 : F10 (accelerateur du systeme SC_APPMENU) va au programme
+    en mode texte, comme dans une session plein ecran ; le menu systeme
+    reste a la souris et a Alt+Espace }
+  If (I >= 0) And (Msg = WM_SYSCOMMAND) And (Lo16(Mp1) = SC_APPMENU) And (Lo16(Mp2) = CMDSRC_ACCELERATOR) Then
+  Begin
+    If CBack[I] > 0 Then ScrollBack(I, 0);
+    KeyTo(I, $4400, 0);
+    ShieldFrameProc := 0;
+    Exit;
+  End;
   { Parametres... du menu systeme (icone de la fenetre) }
   If (I >= 0) And (Msg = WM_COMMAND) And (Lo16(Mp1) = CM_PARAMS) Then
   Begin
@@ -1419,6 +1502,7 @@ Begin
     Exit;
   End;
   CClient[F] := Cl;
+  CAltN[F] := KKbdCtl(12, 0);
   COldFrame[F] := WinSubclassWindow(CFrame[F], ExpAddr(25));
   { fenetre bornee par l'ecran (640 x 480 : les 80 colonnes en cellules
     de 7 points ; si elles ne tiennent toujours pas, la zone visible suit

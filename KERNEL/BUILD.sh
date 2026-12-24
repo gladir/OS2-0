@@ -855,6 +855,29 @@ Exemples GWBASIC "$ROOT"/IMAGE/GWBASIC/*.BAS
 echo "== QBASIC (OS2PC : APPS/QBASIC.PAS)"
 "$W/os2pc" -Q "$ROOT/APPS/QBASIC.PAS" "$W/cd/QBASIC.EXE" > "$W/QBASIC.log" 2>&1 || { cat "$W/QBASIC.log"; exit 1; }
 Exemples QBASIC "$ROOT"/IMAGE/QBASIC/*.BAS
+# Dossier Developer Kit : Zero QuickPascal (QP.PAS de la racine, compile par
+# la boucle des commandes), EDI texte a la facon de QuickPascal (plein ecran
+# et fenetre OS/2, menus, fenetres d'edition, aide, debogueur) qui compile
+# avec OS2PC --quickpascal ; exemples IMAGE/QP (.PAS, dont DESSIN.PAS avec
+# MSGraph) dans C:\QP
+Exemples QP "$ROOT"/IMAGE/QP/*.PAS
+# Dossier Developer Kit : Zero CodeView (CV.PAS de la racine, compile par la
+# boucle des commandes), debogueur en mode texte dans l'esprit de CodeView
+# (plein ecran ou fenetre OS/2) ; son exemple IMAGE/CV/CVDEMO.PAS est compile
+# avec -GD (carte CVDEMO.MAP : symboles des procedures) dans C:\CV, avec son
+# source ; CV /TEST s'en sert pour ses essais automatiques
+echo "== Zero CodeView : exemple CVDEMO (OS2PC -GD : IMAGE/CV/CVDEMO.PAS)"
+mkdir -p "$W/cd/CV"
+"$W/os2pc" -Q -GD "$ROOT/IMAGE/CV/CVDEMO.PAS" "$W/cd/CV/CVDEMO.EXE" > "$W/CVDEMO.log" 2>&1 || { cat "$W/CVDEMO.log"; exit 1; }
+mv -f "$W/cd/CV/CVDEMO.map" "$W/cd/CV/CVDEMO.MAP"
+Exemples CV "$ROOT"/IMAGE/CV/CVDEMO.PAS
+# Zero CodeView (demande 148) : second exemple IMAGE/CV/CVEXC.PAS (division
+# par zero : arret sur l'exception, correction R EBX 4 puis reprise), lui
+# aussi compile avec -GD (carte CVEXC.MAP avec les lignes "LINE n adresse")
+echo "== Zero CodeView : exemple CVEXC (OS2PC -GD : IMAGE/CV/CVEXC.PAS)"
+"$W/os2pc" -Q -GD "$ROOT/IMAGE/CV/CVEXC.PAS" "$W/cd/CV/CVEXC.EXE" > "$W/CVEXC.log" 2>&1 || { cat "$W/CVEXC.log"; exit 1; }
+mv -f "$W/cd/CV/CVEXC.map" "$W/cd/CV/CVEXC.MAP"
+Exemples CV "$ROOT"/IMAGE/CV/CVEXC.PAS
 # Dossier Developer Kit : MASM (MASM.PAS de la racine, compile par la boucle
 # des commandes), macro assembleur 8086 compatible MASM 5.x porte du depot
 # DEV-COOLS ; MASM /EXE ecrit un executable MS-DOS lance par la machine
@@ -1147,6 +1170,11 @@ echo "== VIEW (OS2PC : APPS/VIEW.PAS ; IPFC : CMDREF.INF, VIEW.INF)"
 # Aide du bureau ; images (:artwork.) : captures en BMP de 16 couleurs de
 # IMAGE/VIEW/BUREAU/, rangees dans le .INF par IPFC
 "$W/ipfc" /Q "$ROOT/IMAGE/VIEW/BUREAU.IPF" "$W/cd/BUREAU.INF" || exit 1
+# Reference des API d'OS2-Zero (APIREF.INF) : chaque DLL et pilote du
+# systeme et chaque fonction exportee (declaration Pascal, parametres, valeur
+# rendue, ce que fait OS2-Zero, exemples), d'apres DLL/*.PAS et le noyau ;
+# objet Reference des API du dossier Developer Kit (VIEW APIREF)
+"$W/ipfc" /Q "$ROOT/IMAGE/VIEW/APIREF.IPF" "$W/cd/APIREF.INF" || exit 1
 # Dossier Loisirs : Flight (APPS/FLIGHT.PAS), simulateur de vol de FLIGHT.PAS
 # du depot AVIONIX porte sur Presentation Manager : vue 3D (cockpit, exterieure,
 # tour de controle, carte), instruments, physique des fiches .FLT, pilote et
@@ -1188,6 +1216,48 @@ Exemples ATARIST "$ROOT"/IMAGE/ATARIST/*.*
 echo "== Amiga (OS2PC : APPS/AMIGA.PAS)"
 "$W/os2pc" -Q "$ROOT/APPS/AMIGA.PAS" "$W/cd/AMIGA.EXE" > "$W/AMIGA.log" 2>&1 || { cat "$W/AMIGA.log"; exit 1; }
 Exemples AMIGA "$ROOT"/IMAGE/AMIGA/*.*
+# Dossier Productivite : Zero 1-2-3 (123.PAS, a la racine : compile avec les
+# commandes), tableur en mode texte facon Lotus 1-2-3 pour MS-DOS d'apres le
+# prototype 123.PAS du depot Corail (plein ecran ou fenetre OS/2, menus en
+# francais par la barre oblique, formules et fonctions @, macros, graphiques
+# en mode texte) ; lit et ecrit les .WK1 et .WKS, lit les .WK3/.WK4 ; les
+# feuilles d'exemple IMAGE/123/*.WK1 (BUDGET, PRET, CLIENTS, VENTES, ecrites
+# par "123 /EXEMPLES") vont dans C:\123, ou 123 se place lance sans fichier
+Exemples 123 "$ROOT"/IMAGE/123/*.WK1
+# Emulateur C64 (dossier Systeme OS2-Zero : Fenetre C64 et C64 plein
+# ecran) : un seul source, APPS/C64.PAS ; 6510, VIC-II, SID, deux CIA et le
+# lecteur 8 (repertoire C:\C64, images .D64). La ROM n'est pas celle du C64 :
+# c'est la ROM maison APPS/C64ROM.PAS (KERNAL, BASIC V2 en quatre banques et
+# caracteres, 45056 octets) compilee en code 6502 natif par OS2PC -CC64ROM,
+# donc apres OS2PC et avant l'emulateur, qui la lit dans C:\C64ROM.BIN.
+# Exemples IMAGE/C64 dans C:\C64 : sources, listings .BAS, BONJOUR.PRG
+# (OS2PC -CC64, lance par "C64 /TEST") et DEMO.PRG (OS2PC -CC64ROM)
+echo "== ROM maison du C64 (OS2PC -CC64ROM : APPS/C64ROM.PAS)"
+"$W/os2pc" -Q -CC64ROM "$ROOT/APPS/C64ROM.PAS" "$W/cd/C64ROM.BIN" > "$W/C64ROM.log" 2>&1 || { cat "$W/C64ROM.log"; exit 1; }
+[ "$(stat -c %s "$W/cd/C64ROM.BIN")" = 45056 ] || { cat "$W/C64ROM.log"; echo "C64ROM.BIN : taille inattendue"; exit 1; }
+echo "== Emulateur C64 (OS2PC : APPS/C64.PAS)"
+"$W/os2pc" -Q "$ROOT/APPS/C64.PAS" "$W/cd/C64.EXE" > "$W/C64.log" 2>&1 || { cat "$W/C64.log"; exit 1; }
+Exemples C64 "$ROOT"/IMAGE/C64/*.*
+"$W/os2pc" -Q -CC64 "$ROOT/IMAGE/C64/BONJOUR.PAS" "$W/cd/C64/BONJOUR.PRG" > "$W/C64BONJ.log" 2>&1 || { cat "$W/C64BONJ.log"; exit 1; }
+"$W/os2pc" -Q -CC64ROM "$ROOT/IMAGE/C64/DEMO.PAS" "$W/cd/C64/DEMO.PRG" > "$W/C64DEMO.log" 2>&1 || { cat "$W/C64DEMO.log"; exit 1; }
+# Apple II (dossier Systeme OS2-Zero : Fenetre Apple II et Apple II plein
+# ecran) : la ROM maison d'abord, APPS/APPLEROM.PAS (moniteur et BASIC
+# compatible Applesoft ecrits en Pascal), compilee par OS2PC -CAPPLEIIROM
+# (compilateur Pascal -> 6502 R65 d'OS2PC) en une image de 12 Ko
+# ($D000-$FFFF) ; puis l'emulateur, APPS/APPLE2.PAS (6502, 48 Ko et carte
+# langage, texte, basse et haute resolution, haut-parleur, manettes,
+# Disk II). Les exemples de IMAGE/APPLE2 vont dans C:\APPLE2 avec la ROM :
+# programmes BASIC (.BAS, en texte) et programmes Pascal (.PAS) compiles
+# par OS2PC -CAPPLEIIBIN en binaires de DOS 3.3 (.BIN)
+echo "== Apple II (OS2PC -CAPPLEIIROM : APPS/APPLEROM.PAS ; OS2PC : APPS/APPLE2.PAS)"
+mkdir -p "$W/cd/APPLE2"
+"$W/os2pc" -Q -CAPPLEIIROM "$ROOT/APPS/APPLEROM.PAS" "$W/cd/APPLE2/OS2ZERO.ROM" > "$W/APPLEROM.log" 2>&1 || { cat "$W/APPLEROM.log"; exit 1; }
+for F in "$ROOT"/IMAGE/APPLE2/*.PAS; do
+  B=$(basename "$F" .PAS)
+  "$W/os2pc" -Q -CAPPLEIIBIN "$F" "$W/cd/APPLE2/$B.BIN" > "$W/APPLE2_$B.log" 2>&1 || { cat "$W/APPLE2_$B.log"; exit 1; }
+done
+"$W/os2pc" -Q "$ROOT/APPS/APPLE2.PAS" "$W/cd/APPLE2.EXE" > "$W/APPLE2.log" 2>&1 || { cat "$W/APPLE2.log"; exit 1; }
+Exemples APPLE2 "$ROOT"/IMAGE/APPLE2/*.*
 # OS-9 Level I en fenetre et OS-9 Level I plein ecran (dossier Systeme
 # OS2-Zero) : un seul source, APPS/OS9.PAS, terminal OS-9 Level I du Color
 # Computer d'apres le terminal OS-9 de DEVENV.PAS (depot DEV-COOLS) ;
