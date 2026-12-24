@@ -2295,6 +2295,21 @@ traditionnels, composant Jeux de l'installation) :
   (10 a 100 $), cartes a echanger (clic ou 1 a 5), puis Abattre,
   Relancer ou Se coucher ; mains nommees, hauteurs departagent. Porte du
   prototype POKER.PAS de 7iles.
+  Nouveau (demande 192) : sons (MDM.DLL ; cartes battues, cartes
+  donnees une a une, carte levee ou rabaissee, jetons a la mise et au
+  pot, echange, coucher, coup refuse, donne gagnee, perdue ou egalite,
+  fanfare pour une grosse main ; Partie -> Sons) ; donne animee (une
+  carte toutes les 100 ms) ; clavier : fleches (curseur de carte, cadre
+  jaune), Espace ou Entree ; manette de jeu (menu Manette : croix
+  gauche/droite deplace le curseur, A ou haut choisit la carte a
+  echanger, bas la garde, B garde tout ou se couche, X action
+  principale, Y relance,
+  LB/RB mise, Start nouvelle partie, Affichage demonstration) ; mode
+  Demonstration (Partie -> Demonstration ou D : l'ordinateur joue votre
+  main, echange carte par carte, relance avec une double paire ou une
+  paire de valets, se couche avec moins qu'un roi ; un clic, une touche,
+  la manette ou le menu l'arrete). Reglages dans POKER.INI. /AUTO,
+  /NOSOUND ; /TEST : essais sur COM1.
   Billard (BILLARD.EXE) : billard americain a 8 boules contre
   l'ordinateur ou a deux ; viser a la souris, maintenir le bouton pour la
   puissance, relacher pour tirer (ou fleches, Espace, Entree) ; ligne de
@@ -2306,6 +2321,20 @@ traditionnels, composant Jeux de l'installation) :
   le tireur envoie les positions finales des boules pour recaler
   l'autre poste. Un tir hors de son tour ou une boule hors de la table
   arrete la partie.
+  Nouveau (demande 193) : sons (MDM.DLL ; queue plus forte selon la
+  puissance, choc de boules selon leur vitesse, bande, boule empochee,
+  faute, victoire ou defaite, triangle ; Partie -> Sons) ; manette de
+  jeu (menu Manette : croix ou stick gauche tournent la queue, LB/RB un
+  petit cran, B maintenu visee fine, haut/bas la force de 1 a 30, A
+  tire, X ligne de visee, Start nouvelle partie, Affichage
+  demonstration ; vibration au tir et sur une faute) ; mode
+  Demonstration (Partie -> Demonstration ou D : l'ordinateur joue les
+  deux joueurs, vise 0,9 s avant chaque tir, partie suivante 4 s apres
+  la fin ; un clic, une touche, la manette ou le menu l'arrete ; pas en
+  ligne). Corrige : l'ordinateur calcule la puissance avec le
+  frottement du tapis et ecarte les coups hors de portee (ses coups
+  longs s'arretaient avant la boule). Reglages dans BILLARD.INI.
+  /NOSOUND ; /TEST : essais sur COM1.
   Dames (CHECKERS.EXE) : dames anglaises contre l'ordinateur (Facile,
   Moyen, Difficile : alpha-beta) ou a deux ; prise obligatoire, rafles,
   dames ; cliquer un pion puis une case marquee ; Ctrl+Z annuler. Porte du
