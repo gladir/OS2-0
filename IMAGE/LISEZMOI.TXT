@@ -8076,3 +8076,38 @@ de plages, largeurs des colonnes et formats. Transfert Charge relit les
 formules de ces fichiers ; une formule venue d'une autre feuille ou
 d'une fonction de la version 3 sans equivalent garde sa valeur (un
 message le dit). Exemple : 123 /CONV VENTES.WK1 D:\VENTES.WK3.
+
+Date et heure, Configuration des unites (nouveau, demande 165)
+--------------------------------------------------------------
+Le dossier Systeme OS2-Zero > Configuration du systeme contient deux
+nouveaux objets, avec leurs icones dessinees :
+Date et heure ouvre le carnet "Date et heure - Parametres" du bureau
+(comme Souris, Clavier et Pays). Page Date/Heure : heures, minutes,
+secondes, jour, mois et annee, chacun avec ses fleches (ou Haut et Bas),
+et la date en toutes lettres ; les cases suivent l'horloge tant que rien
+n'a change. Appliquer donne la date et l'heure au systeme
+(DosSetDateTime) et a l'horloge CMOS : elles restent apres un
+redemarrage ; Annuler remet l'heure d'avant l'ouverture du carnet (plus
+le temps ecoule) ; Par defaut revient a l'heure du systeme. Annees 1980
+a 2079. Page Affichage : reglages de l'Horloge du dossier Productivite
+(C:\HORLOGE.INI : cadran ou affichage numerique, trotteuse, date,
+chiffres, secondes, 12 ou 24 heures), bouton Ouvrir l'Horloge. Le noyau
+ecrit aussi le jour de la semaine dans l'horloge CMOS (registre 06h).
+Configuration des unites (DDINSTAL.EXE, source DDINSTAL.PAS) installe
+des pilotes decrits par un profil .DDP, comme Device Driver Install
+d'OS/2 Warp : repertoire source (A:\ par defaut) et de destination
+(C:\), boutons Parcourir..., Installer, Annuler et Aide. Installer lit
+les profils (balises :TITLE., :KEY., :FILES., :CONFIG.SYS., macro
+$PATH$ ; les autres balises sont sans effet) et montre la liste des
+pilotes a cocher ; les fichiers sont copies, CONFIG.SYS est garde sous
+CONFIG.001, CONFIG.002... puis mis a jour (SET, IFS=, DEVICE=, RUN=...
+remplacees ou ajoutees, jamais en double). Redemarrer ensuite.
+Exemples : C:\DDINSTAL (SBLASTER.DDP : Sound Blaster 16, SBAUDIO.DLL,
+SET AUDIODRIVER=SBAUDIO et SET BLASTER=... ; PCNET.DDP : AMD PCnet,
+PCNET.DLL, SET NETDRIVER=PCNET).
+  DDINSTAL [/SOURCE:rep] [/DEST:rep] [/TEST]
+  /TEST : essais sans fenetre, resultats sur COM1.
+Limites : DEVICE= et BASEDEV= s'installent mais restent sans effet dans
+OS2-Zero ; :EXECUTE., :MODE. et les disquettes successives ne sont pas
+geres ; sur le CD en direct, les fichiers ecrits ne vivent qu'en memoire.
+  OS2PC DDINSTAL.PAS                        -> DDINSTAL.EXE

@@ -91,6 +91,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Zero CodeView (dossier Developer Kit du bureau, commande CV) : débogueur en mode texte dans l'esprit de CodeView, porté et complété du prototype CV.PAS du dépôt DEV-COOLS ; il tourne en session plein écran ou dans une fenêtre OS/2 (souris dans les deux) ; menus Fichier, Edition, Vue, Recherche, Exécute, Surveille, Options, Appels, Aide ; fenêtres Source (source, mixte, assembleur 386), Mémoire, Registres, 8087, Locale, Surveille, Commande et Aide ; vrai débogage par le noyau (DosExecPgm EXEC_TRACE, KrnTaskCtl 60 à 71) ; symboles de la carte .MAP d'OS2PC (<code>-GD</code>) ; exemple IMAGE/CV/CVDEMO.PAS dans C:\CV ; mode <code>/TEST</code> sur COM1.</td>
 		</tr>
 		<tr>
+			<td><b>DDINSTAL.PAS</b></td>
+			<td>Cette application, Configuration des unités (dossier Configuration du système, DDINSTAL.EXE, nouveau, demande 165), installe des pilotes de périphériques décrits par un profil <b>.DDP</b>, à la façon de Device Driver Install d'OS/2 Warp : répertoire source (A:\ par défaut) et de destination (C:\), boutons Parcourir..., Installer, Annuler et Aide ; lecture des balises <code>:TITLE.</code>, <code>:KEY.</code>, <code>:FILES.</code> et <code>:CONFIG.SYS.</code> (macro <code>$PATH$</code>), liste des pilotes à cocher, copie des fichiers, copie de sauvegarde de CONFIG.SYS (CONFIG.001, CONFIG.002...) puis mise à jour des lignes (SET, IFS=, DEVICE=, BASEDEV=, RUN=... remplacées ou ajoutées, jamais en double) ; option <code>/TEST</code> (30 essais sur COM1). Voir <a href="Programmes-Système#configuration-des-unités-ddinstalpas-nouveau-demande-165">Configuration des unités</a>.</td>
+		</tr>
+		<tr>
 			 <td><b>DEBUG.PAS</b></td>
 			 <td>Cette commande permet de deboguer un programme.</td>
 		</tr>
@@ -489,6 +493,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>APPS/OS2DBG.PAS</b></td>
 			<td>OS2-Zero Debugger (dossier Developer Kit du bureau) : débogueur des programmes d'OS/2-0 dans l'esprit de Turbo Debugger, avec l'apparence de Presentation Manager : désassembleur x86 32 bits coloré, registres, mémoire, pile, points d'arrêt, pas à pas, exceptions. Options /ARRET:NOM et /RETOUR (utilisées par Pascal Developer).</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/DDINSTAL/*.DDP</b></td>
+			<td>Profils de pilote d'exemple de Configuration des unités (DDINSTAL.PAS, nouveau, demande 165), copiés avec les pilotes qu'ils installent dans <code>C:\DDINSTAL</code> : <code>SBLASTER.DDP</code> (carte son Sound Blaster 16 : SBAUDIO.DLL, <code>SET AUDIODRIVER=SBAUDIO</code> et <code>SET BLASTER=A220 I5 D1 H5 T6</code>) et <code>PCNET.DDP</code> (carte réseau AMD PCnet : PCNET.DLL, <code>SET NETDRIVER=PCNET</code>).</td>
 		</tr>
 		<tr>
 			<td><b>IMAGE/CV/CVDEMO.PAS</b></td>
