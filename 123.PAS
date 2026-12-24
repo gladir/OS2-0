@@ -14755,7 +14755,7 @@ Begin
 End;
 
 Procedure WriteExamples(Dir : String);
-Var K, R : LongInt; X : TRng; Ok : Boolean; Names : Array[0..11] Of String[12]; Cities : Array[0..11] Of String[12];
+Var K, R : LongInt; X : TRng; Ok : Boolean; Names : Array[0..11] Of String[12]; Cities : Array[0..11] Of String[14];
 Begin
   Dir := AddSlash(Dir);
   Ok := True;

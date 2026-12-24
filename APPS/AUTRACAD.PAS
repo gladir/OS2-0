@@ -2537,7 +2537,7 @@ Type
 
  { Structure pour le menu contextuel - TODO 6 }
  TContextMenuItem = Record
-  Caption: String[25];
+  Caption: String[28];
   Enabled: Boolean;
   Separator: Boolean;
  End;

@@ -1522,7 +1522,7 @@ End;
 { panneau publicitaire (marques inventees) }
 Const
   NADS = 8;
-  AdTxt : Array[0..NADS - 1] Of String[14] = (
+  AdTxt : Array[0..NADS - 1] Of String[15] = (
     'NEIGEX', 'GLACIA', 'CHOCOLAT ALPIN', 'SKIMAX', 'LAITERIE DU COL', 'OS2-ZERO', 'BOREAL TV', 'FROMAGES ALPINS');
   AdBg : Array[0..NADS - 1] Of LongInt = (H_BLUE, H_RED, H_BROWN, H_YEL, H_GREEN, H_NAVY, H_PURPLE, H_ORANGE);
 

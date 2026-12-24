@@ -2606,7 +2606,7 @@ Const
   { ---- relations ---- }
   RelName : Array[0..6] Of String[14] = ('Ennemi jur'#130, 'Ennemi', 'Antipathie', 'Connaissance', 'Camarade', 'Ami',
     'Meilleur ami');
-  LoveName : Array[0..5] Of String[14] = ('', 'Attirance', 'Amoureux', 'Fianc'#130, 'Mari'#130, 'Ancien conjoint');
+  LoveName : Array[0..5] Of String[16] = ('', 'Attirance', 'Amoureux', 'Fianc'#130, 'Mari'#130, 'Ancien conjoint');
   LV_NONE = 0; LV_CRUSH = 1; LV_LOVE = 2; LV_ENGAGED = 3; LV_MARRIED = 4; LV_EX = 5;
 
   { ---- jours ---- }
@@ -4036,7 +4036,7 @@ Const
   NCLOTH = 13;
   ClothR : Array[0..NCLOTH - 1] Of LongInt = (R_RED, R_BLUE, R_GREEN, R_PURPLE, R_PINK, R_CYAN, R_ORANGE, R_GOLD,
     R_WHITE, R_BLACK, R_WOODD, R_GRAY, R_SAGE);
-  ClothName : Array[0..NCLOTH - 1] Of String[8] = ('Rouge', 'Bleu', 'Vert', 'Violet', 'Rose', 'Turquoise', 'Orange',
+  ClothName : Array[0..NCLOTH - 1] Of String[10] = ('Rouge', 'Bleu', 'Vert', 'Violet', 'Rose', 'Turquoise', 'Orange',
     'Jaune', 'Blanc', 'Noir', 'Brun', 'Gris', 'Kaki');
   NHAIRC = 8;
   HairR : Array[0..NHAIRC - 1] Of LongInt = (R_BLACK, R_WOODD, R_GOLD, R_ORANGE, R_GRAY, R_WHITE, R_WOOD, R_RED);
@@ -5378,7 +5378,7 @@ Const
   { aspirations : bit de l'aspiration (famille 1, fortune 2, savoir 4,
     popularite 8, amour 16, grandir 32) }
   NWANT = 44; NFEAR = 22;
-  WantName : Array[0..NWANT - 1] Of String[30] = ('', 'Se marier', 'Avoir un enfant', 'Se faire un ami',
+  WantName : Array[0..NWANT - 1] Of String[32] = ('', 'Se marier', 'Avoir un enfant', 'Se faire un ami',
     'Apprendre '#133' cuisiner', 'Tomber amoureux', 'Embrasser quelqu''un', 'Se fiancer', 'Obtenir une promotion',
     'Trouver un emploi', 'Gagner une comp'#130'tence', 'Ma'#140'triser une comp'#130'tence', 'Observer les '#130'toiles',
     'Lire un livre', 'Jouer aux '#130'checs', 'Avoir 20 000 V$', 'Acheter un objet neuf', 'Vendre une toile',

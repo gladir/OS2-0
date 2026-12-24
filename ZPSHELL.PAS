@@ -21840,7 +21840,7 @@ End;
 
 Procedure InitAliases;
 Const
-  A1 : Array[0..59] Of String[6] = ('%', '?', 'ac', 'cat', 'cd', 'chdir', 'clc', 'clear', 'cls', 'clv', 'compare', 'copy',
+  A1 : Array[0..59] Of String[8] = ('%', '?', 'ac', 'cat', 'cd', 'chdir', 'clc', 'clear', 'cls', 'clv', 'compare', 'copy',
     'cp', 'cpi', 'curl', 'cvpa', 'del', 'diff', 'dir', 'echo', 'epcsv', 'erase', 'fhx', 'fl', 'foreach', 'ft', 'fw', 'gal',
     'gc', 'gcb', 'gci', 'gcm', 'gdr', 'ghy', 'gi', 'gl', 'gm', 'gp', 'gps', 'group', 'gu', 'gv', 'gwmi', 'gcim', 'h',
     'history', 'iex', 'icm', 'ipcsv', 'irm', 'iwr', 'kill', 'ls', 'man', 'md', 'measure', 'mi', 'move', 'mv', 'nal');

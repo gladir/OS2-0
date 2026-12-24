@@ -3579,7 +3579,7 @@ Type
   IsPassword: Boolean;         { Masquer le texte }
   IsFocused: Boolean;          { Champ actif }
   CursorPos: Integer;          { Position du curseur }
-  Label_: String[30];          { Etiquette du champ }
+  Label_: String[40];          { Etiquette du champ }
  End;
 
  { Structure pour un bouton radio dans une boite de dialogue }
