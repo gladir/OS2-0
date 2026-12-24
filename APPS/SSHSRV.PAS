@@ -2972,7 +2972,7 @@ Type
     Name : String[48];
     Exe : String[12];
     Args : String[16];
-    Exec : String[16];
+    Exec : String[24];
     ExecF : String[8];
     ExecN : String[12];
     Desc1, Desc2, Desc3 : String[64];

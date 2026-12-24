@@ -241,7 +241,7 @@ Const
   { texte : 1er caractere = etiquette (T titre, S sous-titre, P paragraphe,
     A puce, B puce de 2e niveau, N note, D description, + suite du morceau
     precedent, separee par une espace) }
-  TX : Array[0..NTX - 1] Of String[75] = (
+  TX : Array[0..NTX - 1] Of String[90] = (
     'TIntroduction',
     'PL''histoire est la discipline acad'#130'mique '#130'tudiant les '#130'v'#130'nements pass'#130's,',
     '+les soci'#130't'#130's humaines, leurs '#130'volutions et les transformations au fil du',

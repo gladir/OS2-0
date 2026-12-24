@@ -4390,7 +4390,7 @@ Const
   pfMysqliSetCharset = 570; pfMysqliSelectDb = 571; pfPgLastError = 572; pfPgEscapeString = 573;
   pfPgEscapeLiteral = 574; pfPgConnectionStatus = 575; pfPdoConnstr = 576; pfMysqliConnstr = 577;
   NPhpFn = 278;
-  PhpFnNames : Array[0..NPhpFn - 1] Of String[24] = (
+  PhpFnNames : Array[0..NPhpFn - 1] Of String[25] = (
     'STRLEN', 'STRTOUPPER', 'STRTOLOWER', 'UCFIRST', 'LCFIRST', 'UCWORDS', 'TRIM', 'LTRIM', 'RTRIM', 'CHOP',
     'SUBSTR', 'STRPOS', 'STRIPOS', 'STRRPOS', 'STRRIPOS', 'STR_REPLACE', 'STR_IREPLACE', 'STR_REPEAT', 'STR_PAD',
     'STR_SPLIT', 'STRREV', 'STRCMP', 'STRCASECMP', 'STRNCMP', 'STRNCASECMP', 'STRNATCMP', 'STRSTR', 'STRISTR',

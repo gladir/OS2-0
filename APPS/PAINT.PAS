@@ -1519,7 +1519,7 @@ Type
 
  { Structure pour les menus }
  TMenuItem = Record
-  Caption: String[30];
+  Caption: String[32];
   Shortcut: String[10];
   Enabled: Boolean;
   Checked: Boolean;

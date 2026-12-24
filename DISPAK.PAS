@@ -78,8 +78,12 @@
       (PSHS sans operande) ; elle devient un octet FCB ;
     - la description d'un registre materiel passe de 48 a 64
       caracteres : celle de GIME_INIT0 etait coupee sous Free Pascal
-      et entiere sous OS2PC (qui ne tronque pas une chaine affectee a
+      et entiere sous OS2PC (qui ne tronquait pas une chaine affectee a
       un String[n]) ; les deux sorties sont maintenant identiques ;
+      OS2PC tronque maintenant lui aussi (String[n] : n caracteres au
+      plus, comme Free Pascal) : l'agrandissement n'est plus necessaire
+      pour l'egalite des sorties, mais il est garde pour que la
+      description de GIME_INIT0 reste entiere ;
     - si le fichier de sortie ne peut pas etre cree (cartouche sur le
       CD-ROM, en lecture seule), il est ecrit dans le repertoire
       courant, puis en D:\ ou C:\ ; le nom choisi est affiche.
@@ -272,7 +276,7 @@ Type
  THwEntry = Record
   Addr : Word;
   Name : String[16];
-  Desc : String[64];   { portage OS2-Zero : 48 tronquait 'GIME initialisation 0 (... CoCo 1/2)' }
+  Desc : String[64];   { portage OS2-Zero : 48 tronquait 'GIME initialisation 0 (... CoCo 1/2)' ; garde a 64 (OS2PC tronque maintenant lui aussi) }
  End;
 
 { ============================================================================ }
