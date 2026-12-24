@@ -93,7 +93,16 @@ Program INSTALL;
   CONFIG.SYS recoit SET LANGUAGE=, COUNTRY= (pays de la langue),
   CODEPAGE=850,<page> et DEVINFO=KBD (clavier du pays quand KEYBOARD.DCP
   l'a, sinon US). L'hebreu et l'ourdou s'ecrivent de droite a gauche
-  (ordre visuel, lignes alignees a droite). }
+  (ordre visuel, lignes alignees a droite).
+
+  Nouveau (demande 162) : deux langues de plus (49 en tout), GA
+  irlandais (Gaeilge, page 850, pays 353 Eire) et MT maltais (Malti,
+  pays 356 Malta), codes aussi reconnus GLE et MLT. Le maltais a besoin
+  de c, g, z pointes et de h barre, absents de la page 850 : l'assistant
+  passe a la page 853 d'IBM (Latin-3), dont PMWIN et PMGPI ont la police
+  (TOOLS/MKSBCS.PY, TOOLS/CP853.PY), et CONFIG.SYS recoit
+  CODEPAGE=850,853. Clavier : UK English (166) pour les deux pays (KEYB
+  n'a pas de disposition irlandaise ni maltaise). }
 
 Const
   { messages }
@@ -2484,25 +2493,25 @@ End;
 { --- debut des trente-deux langues (TOOLS/MKLANGS.PY) --- }
 { ECRIT PAR TOOLS/MKLANGS.PY (donnees de TOOLS/LANGUES.PY et
   TOOLS/TRAD/*.TXT) : ne pas modifier a la main.
-  Les 47 langues : LxCode (SET LANGUAGE=), LxCp (page de codes de
+  Les 49 langues : LxCode (SET LANGUAGE=), LxCp (page de codes de
   l'affichage), LxCtry (pays, code de COUNTRY=), LxRtl (1 : ecriture
   de droite a gauche, texte en ordre visuel), LxLatin (nom en lettres
   latines), LxNative (nom dans sa propre ecriture, octets de la page
   LxCp), LxOrder (ordre de la liste des langues : ecritures latines,
   grec, cyrillique, hebreu, arabe, Inde, thai, Asie de l'Est). }
 Const
-  LxN = 47;
-  LxCode : Array[0..46] Of String[4] = (
-    'FR', 'EN', 'GR', 'SP', 'IT', 'ALB', 'PT', 'SE', 'DK', 'JP', 'CN', 'KR', 'RU', 'AR', 'RO', 'BN', 'BG', 'CA', 'HR', 'FI', 'EL', 'GU', 'HE', 'HI', 'HU', 'ID', 'KN', 'KK', 'LT', 'MS', 'ML', 'MR', 'NL', 'NO', 'OR', 'UR', 'PA', 'PL', 'SK', 'SL', 'TA', 'CS', 'TE', 'TH', 'TR', 'UA', 'VI');
-  LxCp : Array[0..46] Of LongInt = (
-    850, 850, 850, 850, 850, 850, 850, 850, 850, 932, 1381, 949, 866, 864, 852, 57003, 866, 850, 852, 850, 869, 57010, 862, 57002, 852, 850, 57008, 1048, 921, 850, 57009, 57002, 850, 850, 57007, 1006, 57011, 852, 852, 852, 57004, 852, 57005, 874, 857, 1125, 1258);
-  LxCtry : Array[0..46] Of LongInt = (
-    33, 1, 49, 34, 39, 355, 351, 46, 45, 81, 86, 82, 7, 785, 40, 880, 359, 34, 385, 358, 30, 91, 972, 91, 36, 62, 91, 997, 370, 60, 91, 91, 31, 47, 91, 92, 91, 48, 422, 386, 91, 421, 91, 66, 90, 380, 84);
-  LxRtl : Array[0..46] Of Byte = (
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-  LxOrder : Array[0..46] Of Byte = (
-    25, 29, 17, 41, 8, 2, 1, 3, 0, 18, 4, 28, 24, 32, 33, 37, 6, 14, 5, 38, 39, 19, 7, 46, 44, 20, 16, 27, 12, 45, 22, 13, 35, 15, 21, 23, 26, 30, 31, 34, 36, 40, 42, 43, 11, 9, 10);
-  LxLatin : Array[0..46] Of String[20] = (
+  LxN = 49;
+  LxCode : Array[0..48] Of String[4] = (
+    'FR', 'EN', 'GR', 'SP', 'IT', 'ALB', 'PT', 'SE', 'DK', 'JP', 'CN', 'KR', 'RU', 'AR', 'RO', 'BN', 'BG', 'CA', 'HR', 'FI', 'EL', 'GU', 'HE', 'HI', 'HU', 'ID', 'KN', 'KK', 'LT', 'MS', 'ML', 'MR', 'NL', 'NO', 'OR', 'UR', 'PA', 'PL', 'SK', 'SL', 'TA', 'CS', 'TE', 'TH', 'TR', 'UA', 'VI', 'GA', 'MT');
+  LxCp : Array[0..48] Of LongInt = (
+    850, 850, 850, 850, 850, 850, 850, 850, 850, 932, 1381, 949, 866, 864, 852, 57003, 866, 850, 852, 850, 869, 57010, 862, 57002, 852, 850, 57008, 1048, 921, 850, 57009, 57002, 850, 850, 57007, 1006, 57011, 852, 852, 852, 57004, 852, 57005, 874, 857, 1125, 1258, 850, 853);
+  LxCtry : Array[0..48] Of LongInt = (
+    33, 1, 49, 34, 39, 355, 351, 46, 45, 81, 86, 82, 7, 785, 40, 880, 359, 34, 385, 358, 30, 91, 972, 91, 36, 62, 91, 997, 370, 60, 91, 91, 31, 47, 91, 92, 91, 48, 422, 386, 91, 421, 91, 66, 90, 380, 84, 353, 356);
+  LxRtl : Array[0..48] Of Byte = (
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+  LxOrder : Array[0..48] Of Byte = (
+    25, 29, 17, 41, 8, 2, 1, 3, 0, 47, 18, 4, 28, 24, 48, 32, 33, 37, 6, 14, 5, 38, 39, 19, 7, 46, 44, 20, 16, 27, 12, 45, 22, 13, 35, 15, 21, 23, 26, 30, 31, 34, 36, 40, 42, 43, 11, 9, 10);
+  LxLatin : Array[0..48] Of String[20] = (
     'Francais',
     'English',
     'Deutsch',
@@ -2549,8 +2558,10 @@ Const
     'Thai',
     'Turkce',
     'Ukrainska',
-    'Tieng Viet');
-  LxNative : Array[0..46] Of String[40] = (
+    'Tieng Viet',
+    'Gaeilge',
+    'Malti');
+  LxNative : Array[0..48] Of String[40] = (
     'Fran'#$87'ais',   { FR }
     'English',   { EN }
     'Deutsch',   { GR }
@@ -2597,7 +2608,9 @@ Const
     #$E4#$B7#$C2,   { TH }
     'T'#$81'rk'#$87'e',   { TR }
     #$93#$AA#$E0#$A0#$F9#$AD#$E1#$EC#$AA#$A0,   { UA }
-    'Ti'#$EA#$EC'ng Vi'#$EA#$F2't');   { VI }
+    'Ti'#$EA#$EC'ng Vi'#$EA#$F2't',   { VI }
+    'Gaeilge',   { GA }
+    'Malti');   { MT }
 
 { numero de la langue du code S (en majuscules) de SET LANGUAGE=, ou
   d'un code aussi reconnu ; -1 s'il est inconnu }
@@ -2667,15 +2680,17 @@ Begin
   If S = 'UKR' Then S := 'UA';
   If S = 'VIE' Then S := 'VI';
   If S = 'VN' Then S := 'VI';
+  If S = 'GLE' Then S := 'GA';
+  If S = 'MLT' Then S := 'MT';
   For K := 0 To LxN - 1 Do
     If LxCode[K] = S Then LxOfCode := K;
 End;
 
-{ textes de l'assistant dans les langues 15 a 46 : NxOfs[(langue - 15)
+{ textes de l'assistant dans les langues 15 a 48 : NxOfs[(langue - 15)
   * NxN + numero] (-1 : pas de traduction, le texte reste en anglais) }
 Const
   NxN = 111;
-  NxBlob : Array[0..477] Of String[254] = (
+  NxBlob : Array[0..509] Of String[254] = (
     #$03#$C4#$E1#$D5#$07#$B3#$DC#$CA#$E5#$CF#$E8#$BF#$04#$CB#$DA#$D6#$DA#$04
     + #$CC#$DA#$A8#$D7#$18#$D7#$DB#$CF#$DB#$CD#$E9#$DA#$D1' '#$CD#$C6#$E8#$C2
     + #$E8#$CF#$E1#$CF' '#$D7#$CC#$CF#$E8#$C3#$C6#$0C#$C8#$E8#$CF#$C5#$DA#$C6
@@ -6610,8 +6625,147 @@ Const
     + 'nh da'#$F2'ng ph'#$E2'n v'#$F9'ng? Mo'#$F2'i d'#$FD#$DE' li'#$EA#$F2'u tr'#$EA
     + 'n '#$F0#$F3' se'#$DE' bi'#$F2' m'#$E2#$EC't.#'#$D0'ang '#$F0'i'#$F2'nh da'#$F2
     + 'ng, vui lo'#$CC'ng ch'#$F5,
-    #$CC'...');
-  NxOfs : Array[0..3551] Of LongInt = (
+    #$CC'...'#$03'T'#$A1'r'#$09'M'#$82'archl'#$A0'r'#$06'Teanga'#$04'Luch'#$16
+    + 'Calafoirt shraitheacha'#$0E'Pr'#$A1'omhsc'#$A0'ile'#$A0'n'#$14'Sc'#$A0
+    + 'ile'#$A0'n t'#$A0'naisteach'#$1A'Ardbhainist'#$A1'ocht cumhachta'#$10'Taca'#$A1
+    + 'ocht PCMCIA'#$10'Tiom'#$A0'nt'#$A0'n CD-ROM'#$08'Print'#$82'ir'#$11'Taca'#$A1
+    + 'ocht ilmhe'#$A0'n'#$13'Oiri'#$A3'naitheoir SCSI'#$18'N'#$A1'l taca'#$A1
+    + 'ocht suite'#$A0'ilte'#$19'Gl'#$82'as pointe'#$A0'la PS/2 (tm)'#$08'Gan l',
+    'uch'#$08'dathanna'#$04'Dada'#$14'Taca'#$A1'ocht suite'#$A0'ilte'#$04'Eile'#$0C
+    + 'Gan print'#$82'ir'#$12'Brath uathoibr'#$A1'och'#$0F'Suite'#$A0'il OS/2-0'#$04
+    + 'Siar'#$07'Cabhair'#$0B'Leathnaithe'#$09'Sp'#$A0's saor'#$0A'intosaithe'#$08
+    + 'Cealaigh'#$06'F'#$A0'ilte'#$15'Cumra'#$A1'ocht an Ch'#$A2'rais'#$18'Deighilt an Diosca Chrua'#$09
+    + 'Form'#$A0'idi'#$A3#$19'Roghnaigh Comhph'#$A0'irteanna'#$12'Comhaid '#$A0
+    + ' nAistri',
+    #$A3#$15'Suite'#$A0'il Cr'#$A1'ochnaithe'#$0E'Suite'#$A0'il '#$90'asca'#$0B
+    + 'Ardsuite'#$A0'il'#$05'Scoir'#$09'Cruthaigh'#$06'Scrios'#$1B'Suite'#$A0
+    + 'il ar an deighilt seo'#$14'An ch'#$82'ad diosca eile,HPFS - C'#$A2'ras comhad ardfheidhm'#$A1
+    + 'ochta (molta)3NTFS - comhroinnte le Windows agus Linux (NTFS.IFS)<FAT32 - inl'#$82
+    + 'ite i ngach '#$A0'it: DOS, ',
+    'Windows, Linux (FAT32.IFS)>N'#$A0' form'#$A0'idigh: coinnigh na comhaid at'#$A0
+    + ' ann (HPFS, NTFS, FAT32)'#$0A'Form'#$A0'idigh#Bunch'#$A2'ras agus Presentation Manager&Deasc (Workplace Shell) agus LaunchPad!F'#$A2
+    + 'ntais (ATTRIB, XCOPY, EDLIN...)-R'#$A1'omhchl'#$A0'ir t'#$A0'st'#$A0'la leabharlainne (TEST*.EXE',
+    ')!Diosca f'#$A1'or'#$A3'il sa chuimhne (4 MB)8Cluich'#$A1' (Klondike, Ficheall, Astromancie, Onirologie...)7Ilmhe'#$A0
+    + 'in (Fuaim Dhigiteach, Seinnteoir MP3, Notator...)?L'#$A1'onr'#$A3' TCP/IP (PRO/1000, PCnet ; Outlink, tiom'#$A0
+    + 'nt'#$A0'in SMB, PING)'#$08'Suite'#$A0'il'#$08'Atosaigh'#$10'F'#$A0'ilte go OS/2-0xSuite'#$A0,
+    'lann an r'#$A1'omhchl'#$A0'r seo OS/2-0 ar dhiosca crua de do r'#$A1'omhaire. Tos'#$A2
+    + 'idh OS/2-0 ansin '#$A2'n diosca crua, gan an CD-ROM.'#$E7'Suite'#$A0'il '#$90
+    + 'asca: '#$A3's'#$A0'ideann OS/2-0 an ch'#$82'ad diosca crua (deighilt HPFS at'#$A0
+    + ' ann n'#$A2' an sp'#$A0's saor ar fad) agus na roghanna r'#$82'amhshocraithe. Ards',
+    'uite'#$A0'il: deighileann tusa an diosca agus roghna'#$A1'onn t'#$A3' an form'#$A0
+    + 'idi'#$A3' agus na comhph'#$A0'irteanna.*N'#$A1'or aims'#$A1'odh aon diosca crua IDE n'#$A0
+    + ' SATA.'#$80'M'#$A0' t'#$A0' na roghanna crua-earra'#$A1' agus t'#$A1're seo a leanas ceart, roghnaigh OK. Chun rogha a athr'#$A3
+    + ', roghnaigh an deilbh'#$A1'n in',
+    ' aice l'#$82'i.'#$0D'Logchaighde'#$A0'n'#$05'C'#$A2'ras%Forimeallaigh suite'#$A0
+    + 'ilte faoi l'#$A0'thair'#$8F'Roghnaigh an deighilt ina suite'#$A0'lfar OS/2-0. Chun deighilt HPFS a chruth'#$A3
+    + ', roghnaigh sp'#$A0's saor, iontr'#$A0'il a m'#$82'id in MB agus roghnaigh Cruthaigh.'#$1C
+    + 'Gan diosca crua IDE n'#$A0' SATA.'#$07'Diosca $Deig',
+    'hilt / cine'#$A0'l / tiom'#$A0'nt'#$A0'n / m'#$82'id'#$0A'M'#$82'id (MB):'#$15
+    + 'Deighilt roghnaithe: '#$07'diosca '#$0D'C'#$A2'ras comhad:'#$15'Lip'#$82
+    + 'ad an imleabhair:ARabhadh: scriosann an form'#$A0'idi'#$A3' na sonra'#$A1
+    + ' go l'#$82'ir ar an deighilt.>Roghnaigh na comhph'#$A0'irteanna OS/2-0 le suite'#$A0
+    + 'il ar thiom'#$A0'nt'#$A0'n '#$12'Sp'#$A0's riachtanac',
+    'h: '#$0E'Sp'#$A0's ar f'#$A0'il: +Comhaid '#$A0' n-aistri'#$A3' go dt'#$A1
+    + ' do dhiosca crua.'#$13'Fan, le do thoil...'#$0E'Comhad reatha:'#$16'Theip ar an tsuite'#$A0
+    + 'il. T'#$A0' suite'#$A0'il OS/2-0 cr'#$A1'ochnaithe.'#$14' comhad c'#$A2
+    + 'ipe'#$A0'ilte (KTosa'#$A1'onn an diosca crua OS/2-0 anois: beidh an deighilt % ina tiom'#$A0
+    + 'nt'#$A0'n C:.'#$90'Bai',
+    'n an CD-ROM as an tiom'#$A0'nt'#$A0'n, ansin roghnaigh Atosaigh. Is f'#$82
+    + 'idir an teanga (%) agus na socruithe eile a athr'#$A3' n'#$A1'os d'#$82
+    + 'ana'#$A1' i Socr'#$A3' an Ch'#$A2'rais.'#$1B'T'#$A0' t'#$A0'bla na ndeighilt'#$A1
+    + ' l'#$A0'n.)Teasta'#$A1'onn 16 MB ar a laghad '#$A2' dheighilt.!Earr'#$A0
+    + 'id agus an diosca '#$A0' scr'#$A1'obh.'#$1C'Roghnaig',
+    'h sp'#$A0's saor ar dt'#$A3's.'#$13'Scrios an deighilt '#$1B'Caillfear a sonra'#$A1
+    + ' go l'#$82'ir.wCaithfidh t'#$A3's an diosca a bheith saor (2 MB) do limist'#$82
+    + 'ar tosaithe OS/2-0: scrios na deighilt'#$A1' agus cruthaigh ar'#$A1's iad.>Roghnaigh deighilt HPFS (07h), n'#$A2
+    + ' cruthaigh ceann i sp'#$A0's saor.!Th',
+    'eip ar an bhform'#$A0'idi'#$A3' (earr'#$A0'id <N'#$A1'l sp'#$A0's saor ar an gc'#$82
+    + 'ad diosca crua: '#$A3's'#$A0'id an Ardsuite'#$A0'il.'#$19' gan aimsi'#$A3
+    + ' ar an CD-ROM.1T'#$A0' an limist'#$82'ar tosaithe (t'#$A3's an diosca) r'#$A2
+    + 'bheag.'#$15' n'#$A1' f'#$82'idir '#$82' a l'#$82'amh.'#$1D'N'#$A1' f'#$82
+    + 'idir c'#$A2'ip a dh'#$82'anamh de +T'#$A0' an diosca l'#$A0'n n'#$A2' n'#$A1
+    + ' f'#$82'idir scr',
+    #$A1'obh air: '#$1F'N'#$A1' f'#$82'idir CONFIG.SYS a scr'#$A1'obh.'#$1C
+    + 'Limist'#$82'ar tosaithe an diosca'#$B5'Roghnaigh deilbh'#$A1'n n'#$A2' teideal rogha chun a luachanna a fheice'#$A0
+    + 'il; athra'#$A1'onn na r'#$82'ims'#$A1' a bhfuil saigheada acu leis na saigheada. Scr'#$A1
+    + 'obhtar an teanga mar SET LANGUAGE= in CONFIG.SYS.'#$8C,
+    'Suite'#$A0'iltear OS/2-0 ar phr'#$A1'omhdheighilt HPFS (07h). Fanann an ch'#$82
+    + 'ad 4 MB den diosca saor don limist'#$82'ar tosaithe (OS2LDR, OS2KRNL, HPFS.IFS).'#$BC
+    + 'Is '#$82' HPFS, c'#$A2'ras comhad OS/2, an r'#$82'amhshocr'#$A3'. '#$90
+    + 'asca'#$A1'onn NTFS comhroinnt comhad le Windows agus Linux; tosa'#$A1'onn OS',
+    '/2-0 '#$A2' cheachtar acu. N'#$A0' form'#$A0'idigh: athshuite'#$A0'il agus coinnigh na comhaid.!'#$E9
+    + 's'#$A0'id an luch, n'#$A2' Tab agus Enter./Scoir den tsuite'#$A0'il agus atosaigh an r'#$A1
+    + 'omhaire?3Form'#$A0'idigh an deighilt? Caillfear a sonra'#$A1' go l'#$82
+    + 'ir.%Form'#$A0'idi'#$A3' ar si'#$A3'l, fan le do thoil...'#$06'Pajji'#$BE,
+    #$08'Tastiera'#$06'Lingwa'#$04'Maws'#$1C'Appo'#$E5#$E5' g'#$E8'all-apparat serjali'#$0E
+    + 'Skrin primarju'#$10'Skrin sekondarju'#$1B#$E4'estjoni tal-ener'#$E5'ija (APM)'#$0D
+    + 'Appo'#$E5#$E5' PCMCIA'#$19'Appo'#$E5#$E5' g'#$E8'ad-drajvs CD-ROM'#$07
+    + 'Printer'#$13'Appo'#$E5#$E5' multimedjali'#$1C'Appo'#$E5#$E5' g'#$E8'all-adattaturi SCSI'#$17
+    + 'L-ebda appo'#$E5#$E5' installat'#$19'Apparat tal-ippuntar P',
+    'S/2'#$0B'L-ebda maws'#$06'kuluri'#$04'Xejn'#$10'Appo'#$E5#$E5' installat'#$05
+    + 'Ie'#$E8'or'#$0E'L-ebda printer'#$12'Sejbien awtomatiku'#$19'Installazzjoni ta'#39
+    + ' OS/2-0'#$04'Lura'#$08'G'#$E8'ajnuna'#$06'Esti'#$BE'a'#$0D'Spazju liberu'#$0C
+    + 'jista'#39' jibda'#$0A'Ikkan'#$91'ella'#$06'Mer'#$E8'ba'#$1B'Konfigurazzjoni tas-Sistema'#$13
+    + 'Qsim tad-Diska Ebsa'#$0A'Formattjar'#$14'Ag'#$E8#$BE'el il-Komponen',
+    'ti'#$16'Trasferiment tal-Fajls'#$14'Installazzjoni Lesta'#$14'Installazzjoni Fa'#$91
+    + 'li'#$18'Installazzjoni Avvanzata'#$05'O'#$E8'ro'#$E5#$05'O'#$E8'loq'#$06
+    + #$E7'assar'#$1F'Installa fuq din il-partizzjoni'#$11'Id-diska li jmiss?HPFS - Sistema ta'#39
+    + ' fajls ta'#39' prestazzjoni g'#$E8'olja (rakkomandata)-NTFS - maqsuma ma'#39
+    + ' Windows u',
+    ' Linux (NTFS.IFS);FAT32 - tinqara kullimkien: DOS, Windows, Linux (FAT32.IFS):Tifformattjax: '#$BE
+    + 'omm il-fajls e'#$BE'istenti (HPFS, NTFS, FAT32)'#$0B'Ifformattja#Sistema ba'#$BE
+    + 'i u Presentation Manager%Desktop (Workplace Shell) u LaunchPad%Utilitajiet (ATTRIB, XCOPY, EDL',
+    'IN...),Programmi tat-test tal-libreriji (TEST*.EXE)!Diska virtwali fil-memorja (4 MB)ALog'#$E8
+    + 'ob u divertiment (Klondike, '#$92'ess, Astromancie, Onirologie...)@Multimedja (Awdjo Di'#$E5
+    + 'itali, Plejer MP3, Notator, kards tal-'#$E8'oss)<Netwerk TCP/IP (PRO/1000, PCnet ; Out',
+    'link, drajvs SMB, PING)'#$08'Installa'#$0E'Ibda mill-'#$E5'did'#$0F'Mer'#$E8
+    + 'ba f'#39'OS/2-0'#$80'Dan il-programm jinstalla OS/2-0 fuq diska ebsa tal-kompjuter tieg'#$E8
+    + 'ek. Imbag'#$E8'ad OS/2-0 jibda mid-diska ebsa, ming'#$E8'ajr is-CD-ROM.'#$DC
+    + 'Installazzjoni Fa'#$91'li: OS/2-0 ju'#$BE'a l-ewwel diska ebsa (partizz',
+    'joni HPFS e'#$BE'istenti jew l-ispazju liberu kollu) u l-g'#$E8'a'#$BE
+    + 'liet predefiniti. Installazzjoni Avvanzata: int taqsam id-diska u tag'#$E8
+    + #$BE'el il-formattjar u l-komponenti.*Ma nstabet l-ebda diska ebsa IDE jew SATA.|Jekk l-g'#$E8
+    + 'a'#$BE'liet tal-hardware u tal-pajji'#$BE' li '#$E5'ejjin',
+    ' huma korretti, ag'#$E8#$BE'el OK. Biex tibdel g'#$E8'a'#$BE'la, ag'#$E8
+    + #$BE'el l-ikona ta'#39' '#$E8'dejha.'#$08'Lokalit'#$85#$07'Sistema'#$1E
+    + 'Periferali installati b'#$E8'alissa'#$93'Ag'#$E8#$BE'el il-partizzjoni fejn se ji'#$E5
+    + 'i installat OS/2-0. Biex to'#$E8'loq partizzjoni HPFS, ag'#$E8#$BE'el spazju liberu, da'#$E8
+    + #$E8'al id-daqs tieg'#$E8'u f'#39'MB ',
+    'u ag'#$E8#$BE'el O'#$E8'loq.'#$1F'L-ebda diska ebsa IDE jew SATA.'#$06
+    + 'Diska  Partizzjoni / tip / drajv / daqs'#$0A'Daqs (MB):'#$16'Partizzjoni mag'#$E8
+    + #$BE'ula: '#$06'diska '#$12'Sistema ta'#39' fajls:'#$13'Tikketta tal-volum:?Twissija: il-formattjar i'#$E8
+    + 'assar id-data kollha tal-partizzjoni.CAg'#$E8#$BE'el il-komponenti t',
+    'a'#39' OS/2-0 li se ji'#$E5'u installati fuq id-drajv '#$10'Spazju me'#$E8
+    + 'tie'#$E5': '#$14'Spazju disponibbli: 7Il-fajls qed ji'#$E5'u trasferiti fuq id-diska ebsa tieg'#$E8
+    + 'ek.'#$0E'Stenna ftit...'#$0E'Fajl kurrenti:'#$19'L-installazzjoni falliet.%L-installazzjoni ta'#39
+    + ' OS/2-0 tlestiet.'#$12' fajls ikkupjati (EI',
+    'ssa d-diska ebsa tibda OS/2-0: il-partizzjoni % se tkun id-drajv C:.'#$99
+    + 'O'#$E8'ro'#$E5' is-CD-ROM mid-drajv, imbag'#$E8'ad ag'#$E8#$BE'el Ibda mill-'#$E5
+    + 'did. Il-lingwa (%) u s-settings l-o'#$E8'ra jistg'#$E8'u jinbidlu aktar tard fil-Konfigurazzjoni tas-Sistema.'#39
+    + 'It-tabella tal-partizzjonijiet ',
+    'mimlija.%Partizzjoni te'#$E8'tie'#$E5' mill-inqas 16 MB.'#$1D#$BD'ball fil-kitba fuq id-diska.'#$1D
+    + 'L-ewwel ag'#$E8#$BE'el spazju liberu.'#$16#$E7'assar il-partizzjoni "Id-data kollha tag'#$E8
+    + 'ha se tintilef.tIl-bidu tad-diska jrid ikun liberu (2 MB) g'#$E8'a'#$BE
+    + '-'#$BE'ona tal-bidu ta'#39' OS/2-0: '#$E8'assar il-partiz',
+    'zjonijiet u er'#$E5'a'#39' o'#$E8'loqhom.@Ag'#$E8#$BE'el partizzjoni HPFS (07h), jew o'#$E8
+    + 'loq wa'#$E8'da fi spazju liberu.'#$1B'Il-formattjar falla ('#$BE'ball MM'#39
+    + 'hemmx spazju liberu fuq l-ewwel diska ebsa: u'#$BE'a l-Installazzjoni Avvanzata.'#$19
+    + ' ma nstabx fuq is-CD-ROM.1I'#$BE'-'#$BE'ona tal-bidu (il-bidu tad',
+    '-diska) '#$BE'g'#$E8'ira wisq.'#$13' ma jistax jinqara.'#$18'Ma jistax ji'#$E5
+    + 'i kkupjat: )Id-diska mimlija jew ma tistax tinkiteb: '#$1E'Ma jistax jinkiteb CONFIG.SYS.'#$17
+    + #$BD'ona tal-bidu tad-diska'#$99'Ag'#$E8#$BE'el l-ikona jew it-titlu ta'#39
+    + ' g'#$E8'a'#$BE'la biex tara l-valuri tag'#$E8'ha; il-postijiet bil-vle'#$E5
+    + 'e'#$E5' j',
+    'inbidlu bil-vle'#$E5'e'#$E5'. Il-lingwa ssir SET LANGUAGE= f'#39'CONFIG.SYS.'#$90
+    + 'OS/2-0 ji'#$E5'i installat fuq partizzjoni primarja HPFS (07h). L-ewwel 4 MB tad-diska jibqg'#$E8
+    + 'u liberi g'#$E8'a'#$BE'-'#$BE'ona tal-bidu (OS2LDR, OS2KRNL, HPFS.IFS).'#$C3
+    + 'HPFS, is-sistema ta'#39' fajls ta'#39' OS/2, hija l-g'#$E8,
+    'a'#$BE'la predefinita. NTFS jag'#$E8'milha e'#$E8'fef taqsam fajls ma'#39
+    + ' Windows u Linux; OS/2-0 jibda minn kull wa'#$E8'da. Tifformattjax: er'#$E5
+    + 'a'#39' installa u '#$BE'omm il-fajls.'#$1C'U'#$BE'a l-maws, jew Tab u Enter.6To'#$E8
+    + 'ro'#$E5' mill-installazzjoni u ter'#$E5'a'#39' tibda l-kompjuter?>Tifformattja l-parti',
+    'zzjoni? Id-data kollha tag'#$E8'ha se tintilef."Formattjar g'#$E8'addej, stenna ftit...');
+  NxOfs : Array[0..3773] Of LongInt = (
     0, 4, 12, 17, 22, 47, 60, 75, 99, 113, 127, 137,
     167, 191, 213, 234, 243, 248, 257, 279, 288, 313, 336, 353,
     359, 367, 374, 386, 395, 401, 409, 425, 444, 452, 468, 484,
@@ -6907,7 +7061,26 @@ Const
     119043, 119060, 119071, 119102, 119233, 119267, 119273, 119315, 119333, 119355, 119361, 119378,
     119393, 119455, 119500, 119519, 119536, 119570, 119588, 119605, 119626, 119652, 119669, 119731,
     119872, 119898, 119934, 119949, 119985, 120000, 120037, 120135, 120202, 120232, 120306, 120329,
-    120368, 120387, 120405, 120438, 120466, 120493, 120670, 120805, 120984, 121021, 121066, 121126);
+    120368, 120387, 120405, 120438, 120466, 120493, 120670, 120805, 120984, 121021, 121066, 121126,
+    121162, 121166, 121176, 121183, 121188, 121211, 121226, 121247, 121274, 121291, 121308, 121317,
+    121335, 121355, 121380, 121406, 121415, 121424, 121429, 121450, 121455, 121468, 121487, 121503,
+    121508, 121516, 121528, 121538, 121549, 121558, 121565, 121587, 121612, 121622, 121648, 121667,
+    121689, 121704, 121716, 121722, 121732, 121739, 121767, 121788, 121833, 121885, 121946, 122009,
+    122020, 122056, 122095, 122129, 122175, 122209, 122266, 122322, 122386, 122395, 122404, 122421,
+    122542, 122774, 122817, 122946, 122960, 122966, 123004, 123148, 123177, 123185, 123222, 123233,
+    123255, 123263, 123277, 123299, 123365, 123428, 123447, 123462, 123506, 123526, 123541, 123564,
+    123597, 123618, 123694, 123839, 123867, 123909, 123943, 123972, 123992, 124020, 124140, 124203,
+    124237, 124298, 124324, 124374, 124396, 124426, 124470, 124502, 124531, 124713, 124854, 125043,
+    125077, 125125, 125177, 125215, 125222, 125231, 125238, 125243, 125272, 125287, 125304, 125332,
+    125346, 125372, 125380, 125400, 125429, 125453, 125479, 125491, 125498, 125503, 125520, 125526,
+    125541, 125560, 125586, 125591, 125600, 125607, 125621, 125634, 125645, 125652, 125680, 125700,
+    125711, 125732, 125755, 125776, 125797, 125822, 125828, 125834, 125841, 125873, 125891, 125955,
+    126001, 126061, 126120, 126132, 126168, 126206, 126244, 126289, 126323, 126389, 126454, 126515,
+    126524, 126539, 126555, 126684, 126905, 126948, 127073, 127082, 127090, 127121, 127269, 127301,
+    127308, 127341, 127352, 127375, 127382, 127401, 127421, 127485, 127553, 127570, 127591, 127647,
+    127662, 127677, 127703, 127741, 127760, 127830, 127984, 128024, 128062, 128092, 128122, 128145,
+    128180, 128297, 128362, 128390, 128468, 128494, 128544, 128564, 128589, 128631, 128662, 128686,
+    128840, 128985, 129181, 129210, 129265, 129328);
 
 { texte qui commence a l'octet O de NxBlob (longueur, puis octets) }
 Function NxGet(O : LongInt) : String;
@@ -7483,7 +7656,7 @@ Begin
   End;
 End;
 
-{ texte anglais E dans la langue Lg (15 a 46) ; faux sans traduction }
+{ texte anglais E dans la langue Lg (15 a 48) ; faux sans traduction }
 Function NxText(Lg : LongInt; E : String; Var R : String) : Boolean;
 Var K, O, P : LongInt; V : String;
 Begin
@@ -7517,7 +7690,8 @@ Begin
     6, 7, 8, 9, 10, 11, 12, 13, 14 : If CjkText(Lang, E, R) Then L := R Else L := E;
     { trente-deux langues ajoutees (TOOLS/MKLANGS.PY, TOOLS/TRAD) : par le
       texte anglais ; sans traduction, le texte reste en anglais }
-    15..46 : If NxText(Lang, E, R) Then L := R Else L := E;
+    { irlandais (47) et maltais (48), demande 162 : de meme }
+    15..48 : If NxText(Lang, E, R) Then L := R Else L := E;
   Else
     L := E;
   End;
@@ -7531,7 +7705,7 @@ Begin
     croate, hongrois, polonais, slovaque, slovene, tcheque ; 857 turc ;
     869 grec ; 862 hebreu ; 874 thai ; 921 lituanien ; 1125 ukrainien ;
     1048 kazakh ; 1258 vietnamien ; 1006 ourdou ; 866 bulgare ; 57002 a
-    57011 ecritures de l'Inde (ISCII) }
+    57011 ecritures de l'Inde (ISCII) ; 853 maltais (demande 162) }
   If (N >= 0) And (N < LxN) Then LangCp := LxCp[N] Else LangCp := 850;
 End;
 
@@ -7627,10 +7801,11 @@ End;
   PRT, SWE, DNK, JPN, JA, ZH, CHN, ZHO, KO, KOR, RUS, ARA, ROU, RUM ;
   nouveau : BN, BG, CA, HR, FI, EL, GU, HE, HI, HU, ID, KN, KK, LT, MS,
   ML, MR, NL, NO, OR, UR, PA, PL, SK, SL, TA, CS, TE, TH, TR, UA, VI
-  (et leurs codes de trois lettres : voir TOOLS/LANGUES.PY) }
+  (et leurs codes de trois lettres : voir TOOLS/LANGUES.PY) ; demande
+  162 : GA (irlandais, aussi GLE) et MT (maltais, aussi MLT) }
 Function LangCode(N : LongInt) : String;
 Begin
-  { codes des 47 langues : table LxCode (TOOLS/MKLANGS.PY) }
+  { codes des 49 langues : table LxCode (TOOLS/MKLANGS.PY) }
   If (N > 0) And (N < LxN) Then LangCode := LxCode[N] Else LangCode := 'FR';
 End;
 
@@ -7735,8 +7910,9 @@ End;
   de chaque langue : France, Etats-Unis, Allemagne, Espagne, Italie,
   Albanie }
 Const
-  NLang = 47;
-  NCountry = 42;
+  { 49 langues : les 47 d'avant, irlandais et maltais (demande 162) }
+  NLang = 49;
+  NCountry = 44;
   { Russie (007), pays arabes (785) et Roumanie (040) : clavier US English,
     KEYB n'a pas encore de disposition cyrillique, arabe ni roumaine }
   CountryName : Array[0..NCountry - 1] Of String[24] = ('France', 'United States', 'Deutschland', 'Espa'#164'a',
@@ -7745,11 +7921,14 @@ Const
     { pays ajoutes avec les trente-deux langues (noms sans accents) }
     'Bangladesh', 'Balgariya', 'Hrvatska', 'Suomi', 'Ellada', 'Israel', 'Bharat (India)', 'Magyarorszag',
     'Indonesia', 'Qazaqstan', 'Lietuva', 'Malaysia', 'Nederland', 'Norge', 'Pakistan', 'Polska', 'Slovensko',
-    'Slovenija', 'Cesko', 'Prathet Thai', 'Turkiye', 'Ukraina', 'Viet Nam');
+    'Slovenija', 'Cesko', 'Prathet Thai', 'Turkiye', 'Ukraina', 'Viet Nam',
+    { pays ajoutes avec l'irlandais et le maltais (demande 162) }
+    'Eire (Ireland)', 'Malta');
   CountryCode : Array[0..NCountry - 1] Of String[3] = ('033', '001', '049', '034', '039', '355', '002', '032',
     '041', '044', '351', '046', '045', '081', '086', '082', '007', '785', '040',
     '880', '359', '385', '358', '030', '972', '091', '036', '062', '997', '370', '060', '031', '047', '092',
-    '048', '422', '386', '421', '066', '090', '380', '084');
+    '048', '422', '386', '421', '066', '090', '380', '084',
+    '353', '356');
   KbdName : Array[0..NCountry - 1] Of String[24] = ('Fran'#135'ais', 'US English', 'Deutsch', 'Espa'#164'ol',
     'Italiano', 'Shqip', 'Canadien fran'#135'ais', 'Belge', 'Suisse romand', 'UK English', 'Portugu'#136's', 'Svenska',
     'Dansk', 'Nihongo', 'US English', 'US English', 'US English', 'US English', 'US English',
@@ -7757,19 +7936,24 @@ Const
       (croate et slovene : YU, slovaque : tcheque), sinon US English }
     'US English', 'US English', 'Hrvatski (YU)', 'Suomi', 'US English', 'US English', 'US English', 'Magyar',
     'US English', 'US English', 'US English', 'US English', 'Nederlands', 'Norsk', 'US English', 'Polski',
-    'Cesky (CZ)', 'Slovenski', 'Cesky', 'US English', 'US English', 'US English', 'US English');
+    'Cesky (CZ)', 'Slovenski', 'Cesky', 'US English', 'US English', 'US English', 'US English',
+    { Irlande et Malte : clavier du Royaume-Uni (KEYB n'a pas de
+      disposition irlandaise ni maltaise) }
+    'UK English', 'UK English');
   KbdCode : Array[0..NCountry - 1] Of String[4] = ('FR', 'US', 'GR', 'SP', 'IT', 'AL', 'CF', 'BE', 'SF', 'UK', 'PO',
     'SV', 'DK', 'JP', 'US', 'US', 'US', 'US', 'US',
     'US', 'US', 'YU', 'SU', 'US', 'US', 'US', 'HU', 'US', 'US', 'US', 'US', 'NL', 'NO', 'US', 'PL', 'CZ', 'SL',
-    'CZ', 'US', 'US', 'US', 'US');
+    'CZ', 'US', 'US', 'US', 'US', 'UK', 'UK');
   KbdLayout : Array[0..NCountry - 1] Of String[4] = ('189', '103', '129', '172', '141', '452', '058', '120',
     '150f', '166', '163', '153', '159', '106', '103', '103', '103', '103', '103',
     '103', '103', '234', '153', '103', '103', '103', '208', '103', '103', '103', '103', '143', '155', '103', '214',
-    '243', '234', '243', '103', '103', '103', '103');
+    '243', '234', '243', '103', '103', '103', '103', '166', '166');
   DefCountry : Array[0..NLang - 1] Of LongInt = (0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18,
     { BN BG CA HR FI EL GU HE HI HU ID KN KK LT MS ML MR NL NO OR UR PA PL SK SL TA CS TE TH TR UA VI }
     19, 20, 3, 21, 22, 23, 25, 24, 25, 26, 27, 25, 28, 29, 30, 25, 25, 31, 32, 25, 33, 25, 34, 35, 36, 25, 37,
-    25, 38, 39, 40, 41);
+    25, 38, 39, 40, 41,
+    { GA MT (demande 162) }
+    42, 43);
   { drapeaux des pays de la liste (16 x 11 points, une ligne par chaine,
     meme ordre que CountryName ; dessins de PMSHELL, carnet Pays) : K noir,
     W blanc, R rouge fonce, B bleu, b bleu fonce, Y jaune, G vert, g vert
@@ -7816,7 +8000,9 @@ Const
     { TH } 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR', 'WWWWWWWWWWWWWWWW', 'WWWWWWWWWWWWWWWW', 'bbbbbbbbbbbbbbbb', 'bbbbbbbbbbbbbbbb', 'bbbbbbbbbbbbbbbb', 'WWWWWWWWWWWWWWWW', 'WWWWWWWWWWWWWWWW', 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR',
     { TR } 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR', 'RRRRWWWRRRRRRRRR', 'RRRWWRRRRRRRRRRR', 'RRRWRRRRRWRRRRRR', 'RRRWRRRRWWWRRRRR', 'RRRWRRRRRWRRRRRR', 'RRRWWRRRRRRRRRRR', 'RRRRWWWRRRRRRRRR', 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR',
     { UA } 'BBBBBBBBBBBBBBBB', 'BBBBBBBBBBBBBBBB', 'BBBBBBBBBBBBBBBB', 'BBBBBBBBBBBBBBBB', 'BBBBBBBBBBBBBBBB', 'YYYYYYYYYYYYYYYY', 'YYYYYYYYYYYYYYYY', 'YYYYYYYYYYYYYYYY', 'YYYYYYYYYYYYYYYY', 'YYYYYYYYYYYYYYYY', 'YYYYYYYYYYYYYYYY',
-    { VN } 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR', 'RRRRRRRYRRRRRRRR', 'RRRRRRYYYRRRRRRR', 'RRRYYYYYYYYYRRRR', 'RRRRYYYYYYYRRRRR', 'RRRRRYYYYYRRRRRR', 'RRRRYYRRRYYRRRRR', 'RRRRYRRRRRYRRRRR', 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR');
+    { VN } 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR', 'RRRRRRRYRRRRRRRR', 'RRRRRRYYYRRRRRRR', 'RRRYYYYYYYYYRRRR', 'RRRRYYYYYYYRRRRR', 'RRRRRYYYYYRRRRRR', 'RRRRYYRRRYYRRRRR', 'RRRRYRRRRRYRRRRR', 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR',
+    { IE } 'gggggWWWWWWOOOOO', 'gggggWWWWWWOOOOO', 'gggggWWWWWWOOOOO', 'gggggWWWWWWOOOOO', 'gggggWWWWWWOOOOO', 'gggggWWWWWWOOOOO', 'gggggWWWWWWOOOOO', 'gggggWWWWWWOOOOO', 'gggggWWWWWWOOOOO', 'gggggWWWWWWOOOOO', 'gggggWWWWWWOOOOO',
+    { MT } 'WWWWWWWWRRRRRRRR', 'WWWRWWWWRRRRRRRR', 'WWRRRWWWRRRRRRRR', 'WWWRWWWWRRRRRRRR', 'WWWWWWWWRRRRRRRR', 'WWWWWWWWRRRRRRRR', 'WWWWWWWWRRRRRRRR', 'WWWWWWWWRRRRRRRR', 'WWWWWWWWRRRRRRRR', 'WWWWWWWWRRRRRRRR', 'WWWWWWWWRRRRRRRR');
 
 Function CfgTitle(I : LongInt) : String;
 Begin
@@ -9996,7 +10182,7 @@ Begin
     programmes qui parlent la langue y passent), le bureau reste en 850 }
   { trente-deux langues ajoutees : la page de la langue (852, 857, 862,
     866, 869, 874, 921, 1006, 1048, 1125, 1258, 57002 a 57011) en seconde
-    position aussi }
+    position aussi ; maltais (demande 162) : 850,853 }
   If LangCp(Lang) <> 850 Then WLine(H, 'CODEPAGE=850,' + IStr(LangCp(Lang)))
   Else WLine(H, 'CODEPAGE=850,437');
   WLine(H, 'DEVINFO=KBD,' + KbdCode[CfgVal[CF_KBD]] + ',C:\KEYBOARD.DCP');
