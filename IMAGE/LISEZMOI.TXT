@@ -3650,6 +3650,18 @@ a l'envers (journal "15.2.0.10" au lieu de "10.0.2.15", choix du site
 quand getsockname echoue, adresse IP du certificat fait par Nouveau
 certificat). Les octets sont maintenant remis dans l'ordre.
 
+Nouveau (demande 163) : le Serveur Web est compile avec l'optimiseur
+d'OS2PC ({$OPTIMIZATION REGVAR,PEEPHOLE}, ignore par Free Pascal) et 38
+routines appelees sans arret (SHA-256, AES-GCM, X25519, P-256, tampons,
+champs TLS, Btrieve et PostgreSQL, pile de la machine des pages) recoivent
+leurs parametres en registres (Register). WEBSRV.EXE : 1245696 -> 1070080
+octets. Dans QEMU (mode deterministe, temps du journal W3C) : connexion
+HTTPS 2170 -> 1650 ms (-24 %), 64 Ko en HTTPS 1080 -> 750 ms (-31 %), page
+PSP de calcul 820 -> 700 ms (-15 %), page PHP 980 -> 860 ms (-12 %) ; les
+fichiers servis en clair ne changent pas (temps passe dans TCPIP32 et le
+pilote reseau). Reponses, fichiers Btrieve, /DBTEST et /AUDIT identiques
+octet pour octet a ceux de l'ancien programme.
+
 Serveur Bureau a distance (RDPSRV.EXE, dossier Outils reseau)
 -------------------------------------------------------------
 Serveur RDP (port 3389) : le bureau d'OS/2-0 dans la Connexion Bureau a
@@ -7023,6 +7035,11 @@ dessin GPI 7970 -> 4550 ms (-43 %), rafraichissement d'une fenetre
 5170 -> 3610 ms (-30 %). Un programme d'essai donne la meme sortie
 sans optimisation, en -O2 et avec Free Pascal. Reference : PASCAL.INF,
 sections $OPTIMIZATION et Register.
+Nouveau (demande 163) : le Serveur Web (WEBSRV.EXE) utilise aussi
+l'optimiseur : connexion HTTPS -24 %, chiffrement AES-GCM -31 %, pages
+PSP -15 % et PHP -12 %. Dans les tres grandes routines (boucle de la
+machine des pages), le generateur de code se sert deja d'EBX, ESI et
+EDI : aucune variable n'y va dans un registre (lucarne seulement).
 
 Mariage (MARIAGE.EXE ; source APPS\MARIAGE.PAS)
 -----------------------------------------------

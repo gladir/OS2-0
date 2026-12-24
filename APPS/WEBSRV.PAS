@@ -9,6 +9,18 @@
 Program WebSrv;
 
 {$R-,S-,I-}
+{ Optimiseur d OS2PC (demande 163) : variables locales et parametres de
+  32 bits dans ESI, EDI ou EBX, optimisations a lucarne (voir OS2PC.PAS,
+  RvFlush) ; les routines appelees sans arret (Sr, Ror et Rol, blocs de
+  SHA-256, AES et GHASH, X25519 et P-256, tampons BufAddC/BufAddB, lecture
+  des champs TLS, Btrieve et PostgreSQL, pile de la machine des pages
+  Push/PushInt, Emit du compilateur des pages) recoivent leurs parametres
+  en registres (Register). Free Pascal ne voit pas la directive (essais
+  sous Linux : meme code qu'avant) ; il accepte Register, sa convention
+  par defaut. Mesures et limites : WIKI/Serveurs.md (demande 163). }
+{$IFDEF OS2PC}
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
 
 { Compilation : OS2PC WEBSRV.PAS WEBSRV.EXE
 
@@ -324,7 +336,7 @@ Begin
   Z2 := LongInt(@ZBuf2);
 End;
 
-Function PeekB(A : LongInt) : LongInt;
+Function PeekB(A : LongInt) : LongInt; Register;
 Var P : PBytes;
 Begin
   P := Pointer(A);
@@ -1220,7 +1232,7 @@ Begin
   B.P := Nil; B.Len := 0; B.Cap := 0;
 End;
 
-Function BufGrow(Var B : TBuf; Need : LongInt) : Boolean;
+Function BufGrow(Var B : TBuf; Need : LongInt) : Boolean; Register;
 Var N : LongInt; Q : PBytes;
 Begin
   BufGrow := True;
@@ -1252,7 +1264,7 @@ Begin
   B.Len := B.Len + Length(S);
 End;
 
-Procedure BufAddB(Var B : TBuf; P : PBytes; N : LongInt);
+Procedure BufAddB(Var B : TBuf; P : PBytes; N : LongInt); Register;
 Begin
   If N <= 0 Then Exit;
   If Not BufGrow(B, N) Then Exit;
@@ -1260,7 +1272,7 @@ Begin
   B.Len := B.Len + N;
 End;
 
-Procedure BufAddC(Var B : TBuf; V : LongInt);
+Procedure BufAddC(Var B : TBuf; V : LongInt); Register;
 Begin
   If Not BufGrow(B, 1) Then Exit;
   B.P^[B.Len] := V;
@@ -1464,12 +1476,12 @@ Var
   Xt2 : Array[0..255] Of Byte;
 
 { decalage logique a droite (1 <= N <= 31) }
-Function Sr(X, N : LongInt) : LongInt;
+Function Sr(X, N : LongInt) : LongInt; Register;
 Begin
   Sr := (X Shr N) And ($7FFFFFFF Shr (N - 1));
 End;
 
-Function Ror(X, N : LongInt) : LongInt;
+Function Ror(X, N : LongInt) : LongInt; Register;
 Begin
   Ror := Sr(X, N) Or (X Shl (32 - N));
 End;
@@ -1481,7 +1493,7 @@ Begin
   C.N := 0; C.T := 0;
 End;
 
-Procedure ShaBlock(Var C : TSha);
+Procedure ShaBlock(Var C : TSha); Register;
 Var W : Array[0..63] Of LongInt;
     A, B, Cc, D, E, F, G, H, T1, T2, I, X : LongInt;
 Begin
@@ -1508,7 +1520,7 @@ Begin
   C.H[4] := C.H[4] + E; C.H[5] := C.H[5] + F; C.H[6] := C.H[6] + G; C.H[7] := C.H[7] + H;
 End;
 
-Procedure ShaUpd(Var C : TSha; P : PBytes; N : LongInt);
+Procedure ShaUpd(Var C : TSha; P : PBytes; N : LongInt); Register;
 Var K : LongInt;
 Begin
   For K := 0 To N - 1 Do
@@ -1615,7 +1627,7 @@ Begin
   End;
 End;
 
-Procedure AesEnc(Var A : TAes; Var S : TBlk);
+Procedure AesEnc(Var A : TAes; Var S : TBlk); Register;
 Var T : TBlk; R, C, A0, A1, A2, A3, I : LongInt;
 Begin
   For I := 0 To 15 Do S[I] := S[I] Xor A.Rk[I];
@@ -1671,7 +1683,7 @@ Begin
   A.Seq := 0;
 End;
 
-Procedure GfMul(Var A : TAes; Var GX : TGx);
+Procedure GfMul(Var A : TAes; Var GX : TGx); Register;
 Var Z0, Z1, Z2, Z3, V0, V1, V2, V3, W, I, J, L : LongInt;
 Begin
   Z0 := 0; Z1 := 0; Z2 := 0; Z3 := 0;
@@ -1767,7 +1779,7 @@ End;
 
 { --- X25519 (base 2^8, 32 chiffres) --- }
 
-Procedure FeAdd(Var O : TFe; Var A, B : TFe);
+Procedure FeAdd(Var O : TFe; Var A, B : TFe); Register;
 Var J, U : LongInt;
 Begin
   U := 0;
@@ -1780,7 +1792,7 @@ Begin
   O[31] := U + A[31] + B[31];
 End;
 
-Procedure FeSub(Var O : TFe; Var A, B : TFe);
+Procedure FeSub(Var O : TFe; Var A, B : TFe); Register;
 Var J, U : LongInt;
 Begin
   U := 218;
@@ -1793,7 +1805,7 @@ Begin
   O[31] := U + A[31] - B[31];
 End;
 
-Procedure FeSqueeze(Var A : TFe);
+Procedure FeSqueeze(Var A : TFe); Register;
 Var J, U : LongInt;
 Begin
   U := 0;
@@ -1829,7 +1841,7 @@ Begin
     For J := 0 To 31 Do A[J] := Orig[J];
 End;
 
-Procedure FeMul(Var O : TFe; Var A, B : TFe);
+Procedure FeMul(Var O : TFe; Var A, B : TFe); Register;
 Var T : TFe; I, J, U : LongInt;
 Begin
   For I := 0 To 31 Do
@@ -1843,7 +1855,7 @@ Begin
   For I := 0 To 31 Do O[I] := T[I];
 End;
 
-Procedure FeMul121665(Var O : TFe; Var A : TFe);
+Procedure FeMul121665(Var O : TFe; Var A : TFe); Register;
 Var J, U : LongInt;
 Begin
   U := 0;
@@ -2015,13 +2027,13 @@ Var
   BM : TBig;            { coefficient b (Montgomery) }
   EccReady : Boolean;
 
-Procedure BigZero(Var A : TBig);
+Procedure BigZero(Var A : TBig); Register;
 Var I : LongInt;
 Begin
   For I := 0 To NL - 1 Do A[I] := 0;
 End;
 
-Function BigIsZero(Var A : TBig) : Boolean;
+Function BigIsZero(Var A : TBig) : Boolean; Register;
 Var I, V : LongInt;
 Begin
   V := 0;
@@ -2030,7 +2042,7 @@ Begin
 End;
 
 { -1, 0, 1 }
-Function BigCmp(Var A, B : TBig) : LongInt;
+Function BigCmp(Var A, B : TBig) : LongInt; Register;
 Var I : LongInt;
 Begin
   BigCmp := 0;
@@ -2043,7 +2055,7 @@ Begin
 End;
 
 { A := A - B (A >= B) }
-Procedure BigSubIn(Var A, B : TBig);
+Procedure BigSubIn(Var A, B : TBig); Register;
 Var I, C, V : LongInt;
 Begin
   C := 0;
@@ -3089,12 +3101,12 @@ Begin
   Sha256(Nil, 0, EmptyHash);
 End;
 
-Function Get16(P : PBytes; O : LongInt) : LongInt;
+Function Get16(P : PBytes; O : LongInt) : LongInt; Register;
 Begin
   Get16 := (P^[O] Shl 8) Or P^[O + 1];
 End;
 
-Function Get24(P : PBytes; O : LongInt) : LongInt;
+Function Get24(P : PBytes; O : LongInt) : LongInt; Register;
 Begin
   Get24 := (P^[O] Shl 16) Or (P^[O + 1] Shl 8) Or P^[O + 2];
 End;
@@ -5116,7 +5128,7 @@ Var
 
 { --- hachages : MD5 et SHA-1 --- }
 
-Function Rol(X, N : LongInt) : LongInt;
+Function Rol(X, N : LongInt) : LongInt; Register;
 Begin
   Rol := (X Shl N) Or Sr(X, 32 - N);
 End;
@@ -5670,30 +5682,30 @@ Var
 
 { --- octets --- }
 
-Function BtW(P : PBytes; O : LongInt) : LongInt;
+Function BtW(P : PBytes; O : LongInt) : LongInt; Register;
 Begin
   BtW := P^[O] Or (P^[O + 1] Shl 8);
 End;
 
-Procedure BtPW(P : PBytes; O, V : LongInt);
+Procedure BtPW(P : PBytes; O, V : LongInt); Register;
 Begin
   P^[O] := V And 255;
   P^[O + 1] := (V Shr 8) And 255;
 End;
 
 { 32 bits aux mots inverses ; $FFFFFFFF -> -1 }
-Function BtSW(P : PBytes; O : LongInt) : LongInt;
+Function BtSW(P : PBytes; O : LongInt) : LongInt; Register;
 Begin
   BtSW := (BtW(P, O) Shl 16) Or BtW(P, O + 2);
 End;
 
-Procedure BtPSW(P : PBytes; O, V : LongInt);
+Procedure BtPSW(P : PBytes; O, V : LongInt); Register;
 Begin
   BtPW(P, O, (V Shr 16) And $FFFF);
   BtPW(P, O + 2, V And $FFFF);
 End;
 
-Function BtL(P : PBytes; O : LongInt) : LongInt;
+Function BtL(P : PBytes; O : LongInt) : LongInt; Register;
 Begin
   BtL := BtW(P, O) Or (BtW(P, O + 2) Shl 16);
 End;
@@ -9704,12 +9716,12 @@ Begin
   BufFree(B);
 End;
 
-Function PgGet32(P : PBytes) : LongInt;
+Function PgGet32(P : PBytes) : LongInt; Register;
 Begin
   PgGet32 := (P^[0] Shl 24) Or (P^[1] Shl 16) Or (P^[2] Shl 8) Or P^[3];
 End;
 
-Function PgGet16(P : PBytes) : LongInt;
+Function PgGet16(P : PBytes) : LongInt; Register;
 Begin
   PgGet16 := (P^[0] Shl 8) Or P^[1];
 End;
@@ -10956,7 +10968,7 @@ End;
 
 { --- code --- }
 
-Procedure Emit(V : LongInt);
+Procedure Emit(V : LongInt); Register;
 Var Q : PLongs; N : LongInt;
 Begin
   With Pages[CP] Do
@@ -10975,12 +10987,12 @@ Begin
   End;
 End;
 
-Procedure Emit1(Op, A : LongInt);
+Procedure Emit1(Op, A : LongInt); Register;
 Begin
   Emit(Op); Emit(A);
 End;
 
-Procedure Emit2(Op, A, B : LongInt);
+Procedure Emit2(Op, A, B : LongInt); Register;
 Begin
   Emit(Op); Emit(A); Emit(B);
 End;
@@ -10990,7 +11002,7 @@ Begin
   Here := Pages[CP].NCode;
 End;
 
-Procedure PatchAt(At, V : LongInt);
+Procedure PatchAt(At, V : LongInt); Register;
 Begin
   Pages[CP].Code^[At] := V;
 End;
@@ -14532,7 +14544,7 @@ End;
 
 { --- pile --- }
 
-Procedure Push(Var C : TCell);
+Procedure Push(Var C : TCell); Register;
 Begin
   If SP >= StkCells - 2 Then
   Begin
@@ -14543,7 +14555,7 @@ Begin
   Stk[SP] := C;
 End;
 
-Procedure PushInt(V : LongInt);
+Procedure PushInt(V : LongInt); Register;
 Begin
   If SP >= StkCells - 2 Then
   Begin
@@ -14554,14 +14566,14 @@ Begin
   Stk[SP].T := vtInt; Stk[SP].I := V; Stk[SP].L := 0;
 End;
 
-Function MemOk(A : LongInt) : Boolean;
+Function MemOk(A : LongInt) : Boolean; Register;
 Begin
   MemOk := (A >= 0) And (A < MemCells);
   If (A < 0) Or (A >= MemCells) Then VmFail('acc'#138's m'#130'moire invalide (pointeur nil ?)');
 End;
 
 { adresse d'une cellule (vtAddr) }
-Function AddrOf(Var C : TCell) : LongInt;
+Function AddrOf(Var C : TCell) : LongInt; Register;
 Begin
   If C.T <> vtAddr Then
   Begin
@@ -15130,7 +15142,7 @@ Begin
   ArrNew := Ob;
 End;
 
-Function ArrSlot(Ob, Idx : LongInt) : LongInt;
+Function ArrSlot(Ob, Idx : LongInt) : LongInt; Register;
 Var K, N : LongInt;
 Begin
   ArrSlot := -1;
