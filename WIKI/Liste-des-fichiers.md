@@ -11,6 +11,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<th>Description</th>	
 		</tr>
 		<tr>
+			<td><b>123.PAS</b></td>
+			<td>Commande 123 (objet Zero 1-2-3 du dossier Productivité) : tableur en mode texte à la manière de Lotus 1-2-3 version 2 pour MS-DOS, achèvement du prototype 123.PAS du dépôt Corail (menus français par la barre oblique, formules et fonctions @, recalcul naturel, noms, macros, graphiques en mode texte, impression, aide) ; plein écran ou fenêtre OS/2 ; lit et écrit les fichiers .WK1 et .WKS de Lotus 1-2-3, lit les .WK3/.WK4 ; feuilles d'exemple <code>IMAGE/123/*.WK1</code> dans <code>C:\123</code> ; options <code>/TEST</code>, <code>/DUMP</code>, <code>/CONV</code>, <code>/EXEMPLES</code>. Voir <a href="Programmes-Productivité#zero-1-2-3-123pas--tableur-en-mode-texte-façon-lotus-1-2-3">Zero 1-2-3</a>.</td>
+		</tr>
+		<tr>
 		 	<td><b>APPEND.PAS</b></td>
 			<td>Cette commande permet d'ouvrir des fichiers quelconque se trouvant dans les répertoires spécifiés comme s'il s'agissait du répertoire courant.</td>
 		</tr>

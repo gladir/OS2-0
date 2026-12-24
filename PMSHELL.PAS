@@ -540,6 +540,12 @@ Const
     OS2PC : ecran bleu a double cadre blanc, barre de menus grise, lignes de
     code et boite grise de compilation au bouton vert }
   IC_TURBO = 310;
+  { Productivite : Zero 1-2-3 (123.PAS, d'apres le prototype 123.PAS de
+    Corail), tableur en mode texte facon Lotus 1-2-3 : ecran noir, panneau
+    de commande en haut, bordure cyan des colonnes et des lignes, grille de
+    cellules aux nombres verts, pointeur de cellule gris et petit
+    histogramme rouge et jaune }
+  IC_LOTUS123 = 390;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4; CBS_OWNERDRAW = $0100;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -22435,6 +22441,12 @@ Begin
           la commande EDIT de l'Invite de commandes }
         If FileExists('C:\EDIT.EXE') Then
           Dummy := NewItem(V, IC_EDIT, OB_GAME, 'Edit (mode texte)', 'C:\EDIT.EXE');
+        { Zero 1-2-3 : tableur en mode texte facon Lotus 1-2-3 (123.PAS,
+          d'apres le prototype de Corail), apres Edit ; programme VIO : lance
+          dans une fenetre OS/2 (RunWindowOf), aussi en plein ecran par la
+          commande 123 ; sans fichier, il se place dans C:\123 (exemples) }
+        If FileExists('C:\123.EXE') Then
+          Dummy := NewItem(V, IC_LOTUS123, OB_GAME, 'Zero 1-2-3', 'C:\123.EXE');
       End;
     VK_LEISURE :
       Begin
@@ -24692,6 +24704,34 @@ Begin
         GBox(Hps, X + 3, Y + 4, X + 28, Y + 6, CLR_PALEGRAY, DRO_FILL);
         GLn(Hps, X + 5, Y + 5, X + 12, Y + 5, CLR_DARKGRAY);
         GLn(Hps, X + 18, Y + 5, X + 26, Y + 5, CLR_DARKGRAY);
+      End;
+    IC_LOTUS123 :
+      Begin
+        { ecran en mode texte : fond noir borde de gris fonce }
+        FBox(Hps, X + 2, Y + 3, X + 29, Y + 28, CLR_BLACK, CLR_DARKGRAY);
+        { panneau de commande : adresse de la cellule et indicateur PRET }
+        GLn(Hps, X + 4, Y + 26, X + 10, Y + 26, CLR_PALEGRAY);
+        GBox(Hps, X + 23, Y + 25, X + 27, Y + 27, CLR_PALEGRAY, DRO_FILL);
+        GLn(Hps, X + 4, Y + 24, X + 16, Y + 24, CLR_PALEGRAY);
+        { bordure cyan des colonnes (en haut) et des lignes (a gauche) }
+        GBox(Hps, X + 3, Y + 20, X + 28, Y + 22, CLR_CYAN, DRO_FILL);
+        GBox(Hps, X + 3, Y + 5, X + 6, Y + 19, CLR_CYAN, DRO_FILL);
+        GLn(Hps, X + 11, Y + 21, X + 12, Y + 21, CLR_BLACK);
+        GLn(Hps, X + 18, Y + 21, X + 19, Y + 21, CLR_BLACK);
+        GLn(Hps, X + 25, Y + 21, X + 26, Y + 21, CLR_BLACK);
+        { cellules : nombres verts alignes a droite }
+        GLn(Hps, X + 10, Y + 17, X + 13, Y + 17, CLR_GREEN);
+        GLn(Hps, X + 17, Y + 17, X + 20, Y + 17, CLR_GREEN);
+        GLn(Hps, X + 9, Y + 14, X + 13, Y + 14, CLR_GREEN);
+        GLn(Hps, X + 16, Y + 11, X + 20, Y + 11, CLR_GREEN);
+        GLn(Hps, X + 10, Y + 8, X + 13, Y + 8, CLR_GREEN);
+        { pointeur de cellule gris }
+        GBox(Hps, X + 15, Y + 13, X + 21, Y + 15, CLR_PALEGRAY, DRO_FILL);
+        GLn(Hps, X + 17, Y + 14, X + 20, Y + 14, CLR_BLACK);
+        { petit histogramme rouge et jaune }
+        GBox(Hps, X + 23, Y + 6, X + 24, Y + 12, CLR_RED, DRO_FILL);
+        GBox(Hps, X + 26, Y + 6, X + 27, Y + 17, CLR_YELLOW, DRO_FILL);
+        GLn(Hps, X + 22, Y + 5, X + 28, Y + 5, CLR_WHITE);
       End;
     IC_CMSADMIN :
       Begin

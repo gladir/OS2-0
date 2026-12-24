@@ -2065,6 +2065,13 @@ Begin
       A := AppPath('EXCELSIO.EXE');
       SetDir(CurPath);
     End
+    Else If ((X = 'WK1') Or (X = 'WKS') Or (X = 'WK3') Or (X = 'WK4')) And (AppPath('123.EXE') <> '') Then
+    Begin
+      { feuille de Lotus 1-2-3 : Zero 1-2-3, programme en mode texte (VIO),
+        lance dans sa propre session comme un .EXE, dans ce dossier }
+      RunProgram(AppPath('123.EXE'), QArg(P), CurPath);
+      Exit;
+    End
     Else If ((X = 'MPP') Or (X = 'MPT') Or (X = 'MPX')) And (AppPath('DAVIDSON.EXE') <> '') Then
     Begin
       { projet (Microsoft Project .MPP/.MPT, Project Exchange .MPX) : Davidson

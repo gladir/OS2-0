@@ -4464,6 +4464,8 @@ Begin
   { documents }
   DefAdd('DOC DOCX WPD GAT GPX', 'C:\WORDIUM.EXE' + F);
   DefAdd('XLC XLS XLSX', 'C:\EXCELSIO.EXE' + F);
+  { feuilles de Lotus 1-2-3 : Zero 1-2-3 (123.PAS, mode texte) }
+  DefAdd('WK1 WKS WK3 WK4', 'C:\123.EXE' + F);
   DefAdd('MPP MPT MPX', 'C:\DAVIDSON.EXE' + F);
   DefAdd('MDB', 'C:\ACCES.EXE' + F);
   DefAdd('SLN CSPROJ VCXPROJ CSP VCX', 'C:\DEVENV.EXE' + F);
