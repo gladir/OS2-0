@@ -838,14 +838,31 @@ F4 ecran du programme, F6 fenetre suivante, F1 aide. Commandes G, T,
 P, PR, L, BP (avec condition ?expr et nombre de passages), BC, BD, BE,
 BL, D, E, F, M, C, S, R, U, K, 7, ?, W?, Y, X, XO, N, V, I, O, H, Q.
 Le programme (PE ou LX) est vraiment debogue par le noyau (DosExecPgm
-EXEC_TRACE, KrnTaskCtl 60 a 72 ; 71 donne l'etat du 8087 du fil
+EXEC_TRACE, KrnTaskCtl 60 a 74 ; 71 donne l'etat du 8087 du fil
 arrete). Les symboles viennent de la carte .MAP d'OS2PC (option -GD).
-OS2PC n'ecrit pas d'informations de ligne : le pas a pas se fait par
-instruction. Pas d'assembleur integre (CV1015). Exemple :
-CV C:\CV\CVDEMO.EXE (source CVDEMO.PAS et carte CVDEMO.MAP a cote).
-Dans une fenetre OS/2, F10 ouvre le menu de la fenetre : cliquer sur
-<F10=Pas> dans la ligne d'etat ou taper P. CV /TEST fait les essais
-automatiques sur CVDEMO (resultats sur COM1).
+Exemple : CV C:\CV\CVDEMO.EXE (source CVDEMO.PAS et carte CVDEMO.MAP
+a cote). CV /TEST fait les essais automatiques sur CVDEMO et CVEXC
+(resultats sur COM1).
+
+Corrige (demande 148) : OS2PC -GD ecrit aussi les lignes du source
+dans la carte (LINE numero adresse, sans changer le code produit) : en
+mode Source, la ligne d'EIP est surlignee, T, P, F8 et F10 avancent
+d'une ligne, F7 va a la ligne du curseur, BP .43 arrete a la ligne 43.
+La commande A assemble des instructions du 386 dans le programme (A
+adresse instruction, ou A seul : une instruction par ligne, ligne vide
+pour finir). RM montre les registres MMX, DI la table IDT du noyau, DM
+les blocs de memoire du programme, Z met un double mot a zero ; DX
+reste sans objet (pas d'EMS/XMS en 32 bits a plat, CV0104). Un point
+d'arret dans une DLL partagee passe par les registres DR0 a DR3
+(KrnTaskCtl 73, quatre au plus). Une exception laisse le programme
+arrete sur l'instruction : apres une correction (R EBX 4 dans
+l'exemple C:\CV\CVEXC.EXE, une division par zero), G, T ou P la
+reprennent (KrnTaskCtl 74) ; sans correction, le systeme le termine
+(SYS3175). Dans une fenetre OS/2, F10 et Alt seul vont a Zero CodeView
+(et aux autres programmes en mode texte : Zero Turbo Pascal, Zero
+QuickPascal, Zero Turbo Debugger...) ; Alt+Espace ouvre le menu de la
+fenetre. Reste : /43 et /50 (l'ecran texte d'OS2-Zero a 25 lignes,
+message CV0105).
 
 SETVER, SHARE et SUBST
 ----------------------

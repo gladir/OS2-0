@@ -57,6 +57,7 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : optimiseur ({$OPTIMIZATION REGVAR}) et directive Register (nouveau)](#os2pc--optimiseur-optimization-regvar-et-directive-register-nouveau)
 - [OS2PC : champ d'un With qui porte le nom d'une routine prédéfinie, Line (corrigé)](#os2pc--champ-dun-with-qui-porte-le-nom-dune-routine-prédéfinie-line-corrigé)
 - [OS2PC : cible 6502 native -CC64ROM et ROM maison du C64 (nouveau)](#os2pc--cible-6502-native--cc64rom-et-rom-maison-du-c64-nouveau)
+- [OS2PC : lignes du source dans la carte -GD (nouveau)](#os2pc--lignes-du-source-dans-la-carte--gd-nouveau)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -439,6 +440,20 @@ Tailles (sortie de la compilation) : KERNAL 6 488 octets sur 8 192, BASIC 4 164 
 <b>Construction.</b> <code>KERNEL/BUILD.sh</code> et <code>KERNEL/BUILD.BAT</code> compilent la ROM juste après les autres systèmes émulés, avant l'émulateur, puis les exemples <code>IMAGE/C64</code> (BONJOUR.PRG par <code>-CC64</code>, DEMO.PRG par <code>-CC64ROM</code>) dans <code>C:\C64</code> ; BUILD.sh vérifie que l'image fait 45 056 octets.
 
 <b>Rien ne change pour les autres cibles.</b> Le moteur n'est appelé que par <code>-CC64ROM</code> ; le reste d'OS2PC n'a reçu que l'option, sa ligne dans <code>os2pc -?</code> et les commentaires (le diff de <code>TOOLS/OS2PC.PAS</code> ne contient que des ajouts). Vérifié en comparant octet pour octet les fichiers produits par l'OS2PC d'avant et celui d'après : CALC, CMD, XCOPY, LUNAR et NES (<code>-COS2</code>), le noyau et OS2LDR (<code>-COS2KRNL</code>, <code>-COS2LDR</code>), PYTHON3 (<code>-COS2LX</code>, 9,4 Mo) et BONJOUR.PRG (<code>-CC64</code>) sont identiques, et les 393 programmes du dépôt (racine, <code>APPS/</code>, <code>DLL/</code>, sauf C64 et C64ROM) compilés un par un par les deux : 392 fichiers identiques octet pour octet, DLL/TESTVDM.PAS refusé de la même façon par les deux (<code>PrefixSeg</code> non déclaré). OS2PC compilé par lui-même (OS2PC.EXE) compile toujours.
+
+## OS2PC : lignes du source dans la carte -GD (nouveau)
+
+Pour le pas à pas par ligne de [Zero CodeView](Programmes-Developer-Kit#corrigé-demande-148--les-limites-de-zero-codeview) (demande 148), la carte <code>.MAP</code> qu'écrit <code>-GD</code> (programmes PE <code>-COS2</code> et Win32) se termine maintenant par les <b>lignes du source</b> : une ligne <code>LINES NOM.PAS</code> (le nom du fichier seul, sans le répertoire de la construction), puis une ligne <code>LINE numéro adresse</code> (adresse hexadécimale sur 8 chiffres, comme les symboles) pour chaque début d'instruction Pascal du programme principal ; les adresses vont croissant, une même ligne peut revenir (le code d'une boucle <code>For</code> est coupé en deux). Les lignes du runtime incorporé ne sont pas écrites. Les lecteurs qui attendent une adresse en tête de ligne (OS2-Zero Debugger, Pascal Developer...) les sautent.
+
+Le relevé se fait dans <code>ParseStmt</code> (<code>LnMark</code> note la ligne du jeton avec la longueur du code à cet instant) ; avec l'optimiseur (<code>{$OPTIMIZATION}</code>, <code>-O</code>), la ligne est attachée à la première instruction mise dans le tampon (<code>RvLn</code>) et notée quand le tampon est vidé, après les suppressions de l'optimiseur. <b>Le code produit ne change pas</b> : vérifié en compilant avec l'OS2PC d'avant et celui-ci, avec et sans <code>-GD</code>, PMSHELL, CMD, PASDEV, CV, TD, QP et TURBO (EXE identiques octet pour octet) ; OS2PC se compile toujours lui-même (Free Pascal, puis OS2PC par OS2PC). Exemple (CVDEMO) :
+
+<pre>
+LINES CVDEMO.PAS
+LINE 30 0040100D
+LINE 36 0040102A
+LINE 36 00401044
+LINE 42 0040108D
+</pre>
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 

@@ -495,6 +495,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Programme d'exemple de Zero CodeView (procédures CARRE, REMPLIR, SOMME, racine carrée par le 8087), compilé par BUILD avec <code>OS2PC -GD</code> dans C:\CV (CVDEMO.EXE, sa carte CVDEMO.MAP et son source) ; le mode <code>CV /TEST</code> s'en sert.</td>
 		</tr>
 		<tr>
+			<td><b>IMAGE/CV/CVEXC.PAS</b></td>
+			<td>Second exemple de Zero CodeView (demande 148) : une division par zéro (IDIV EBX), compilée par BUILD avec <code>OS2PC -GD</code> dans C:\CV (CVEXC.EXE, CVEXC.MAP, source) ; on y essaie l'arrêt sur l'exception, la correction (<code>R EBX 4</code>) et la reprise de l'instruction ; <code>CV /TEST</code> s'en sert.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/WEBDEV.PAS</b></td>
 			<td>Web Developer (dossier Developer Kit du bureau) : éditeur des pages Web dans le genre de HomeSite, avec l'apparence de Presentation Manager : arbre des dossiers et liste des fichiers à gauche, éditeur à coloration syntaxique selon l'extension (HTML, ASP, PSP, PHP, CSS, JavaScript) à droite, barre de balises, onglets des documents, Parcourir dans le Navigateur Web (par le Serveur Web s'il est en marche) et Exécuter la page (PSP, ASP, PHP).</td>
 		</tr>

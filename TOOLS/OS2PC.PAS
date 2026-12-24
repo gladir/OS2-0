@@ -8608,6 +8608,7 @@ Type
   TRvPtrArr  = Array[0..RV_LIMIT - 1] Of Pointer;
   TRvByteArr = Array[0..RV_LIMIT - 1] Of Byte;
   TRvBytePtr = ^Byte;
+  TRvLongArr = Array[0..RV_LIMIT - 1] Of LongInt;   { -GD : lignes du source }
 
 Var
   RvOn   : Boolean;       { tampon actif (procedure optimisee) }
@@ -8615,6 +8616,63 @@ Var
   RvCap  : LongInt;       { lignes allouees }
   RvTxt  : ^TRvPtrArr;    { texte de chaque ligne (chaine courte dans le tas) }
   RvKind : ^TRvByteArr;   { genre de chaque ligne (RVK_*) }
+
+  { -GD : numeros de ligne du source dans la carte .MAP (demande 148, pour
+    le pas a pas par ligne de Zero CodeView). Seul le compte rendu change :
+    aucune instruction ni etiquette n'est ajoutee, le code produit reste le
+    meme avec ou sans -GD. Hors du tampon de l'optimiseur, ParseStmt note
+    (ligne, BcCodeLen) au debut de chaque instruction Pascal ; dans le
+    tampon (procedure optimisee), la ligne est attachee a la premiere
+    instruction de la procedure qui suit (RvLn, tableau parallele a RvTxt)
+    et notee quand RvEmitAll ou RvReplayAll l'assemble ; si l'optimiseur
+    retire cette instruction, la ligne passe a l'instruction suivante.
+    Lignes du fichier principal seulement (les sources integres du runtime
+    commencent a la ligne 800000 ; une ligne d'un fichier inclus par $I
+    garde son numero dans ce fichier). }
+  LnOn   : Boolean;       { -GD et code 32 bits x86 assemble (BcActive) }
+  LnCnt  : LongInt;
+  LnCap  : LongInt;
+  LnLine : ^TRvLongArr;   { numero de ligne }
+  LnAddr : ^TRvLongArr;   { deplacement dans le code }
+  LnNext : LongInt;       { ligne en attente de sa premiere instruction (tampon) }
+  LnSrc  : String;        { fichier source nomme dans la carte (sans repertoire) }
+  RvLn   : ^TRvLongArr;   { ligne attachee a chaque ligne du tampon (0 : aucune) }
+
+{ noter le debut de la ligne L du source a la position courante du code }
+Procedure LnMark(L : LongInt);
+Var A, NC : LongInt; P1, P2 : Pointer;
+Begin
+  A := BcGetCodeLen;
+  If (LnCnt > 0) And (LnAddr^[LnCnt - 1] = A) Then
+  Begin
+    { meme adresse (Begin, instruction imbriquee) : la ligne la plus interieure }
+    LnLine^[LnCnt - 1] := L;
+    Exit;
+  End;
+  If (LnCnt > 0) And (LnLine^[LnCnt - 1] = L) And (LnAddr^[LnCnt - 1] > A) Then Exit;
+  If LnCnt >= LnCap Then
+  Begin
+    If LnCap >= RV_LIMIT Then Exit;
+    NC := LnCap * 2;
+    If NC < 4096 Then NC := 4096;
+    If NC > RV_LIMIT Then NC := RV_LIMIT;
+    GetMem(P1, NC * SizeOf(LongInt));
+    GetMem(P2, NC * SizeOf(LongInt));
+    If LnCap > 0 Then
+    Begin
+      Move(LnLine^, P1^, LnCap * SizeOf(LongInt));
+      Move(LnAddr^, P2^, LnCap * SizeOf(LongInt));
+      FreeMem(LnLine, LnCap * SizeOf(LongInt));
+      FreeMem(LnAddr, LnCap * SizeOf(LongInt));
+    End;
+    LnLine := P1;
+    LnAddr := P2;
+    LnCap := NC;
+  End;
+  LnLine^[LnCnt] := L;
+  LnAddr^[LnCnt] := A;
+  Inc(LnCnt);
+End;
 
 Procedure RvGrow;
 Var NC : LongInt; A, B : Pointer;
@@ -8633,6 +8691,17 @@ Begin
   End;
   RvTxt := A;
   RvKind := B;
+  { -GD : lignes du source attachees aux lignes du tampon }
+  If LnOn Then
+  Begin
+    GetMem(A, NC * SizeOf(LongInt));
+    If RvCap > 0 Then
+    Begin
+      Move(RvLn^, A^, RvCap * SizeOf(LongInt));
+      FreeMem(RvLn, RvCap * SizeOf(LongInt));
+    End;
+    RvLn := A;
+  End;
   RvCap := NC;
 End;
 
@@ -8671,6 +8740,8 @@ Begin
   SaveAsm := InAsmBlock;
   For I := 0 To RvCnt - 1 Do
   Begin
+    If LnOn And (RvKind^[I] In [RVK_INSTR, RVK_ASM]) And (RvLn^[I] <> 0) Then
+      LnMark(RvLn^[I]);
     Case RvKind^[I] Of
       RVK_INSTR   : Begin InAsmBlock := False; EmitInstrNow(RvGet(I)); End;
       RVK_ASM     : Begin InAsmBlock := True; EmitInstrNow(RvGet(I)); End;
@@ -8705,6 +8776,11 @@ Begin
       RvReplayAll;
       RvClear;
       RvOn := False;
+      If LnOn And (LnNext <> 0) And (K In [RVK_INSTR, RVK_ASM]) Then
+      Begin
+        LnMark(LnNext);
+        LnNext := 0;
+      End;
       Case K Of
         RVK_INSTR   : Begin InAsmBlock := False; EmitInstrNow(S); End;
         RVK_ASM     : Begin InAsmBlock := True; EmitInstrNow(S); End;
@@ -8718,6 +8794,15 @@ Begin
   End;
   RvTxt^[RvCnt] := RvNewStr(S);
   RvKind^[RvCnt] := K;
+  If LnOn Then
+  Begin
+    RvLn^[RvCnt] := 0;
+    If (K In [RVK_INSTR, RVK_ASM]) And (LnNext <> 0) Then
+    Begin
+      RvLn^[RvCnt] := LnNext;
+      LnNext := 0;
+    End;
+  End;
   Inc(RvCnt);
 End;
 
@@ -37964,7 +38049,17 @@ End;
 { temporaires (AnsiString) qu elle a creees                      }
 { ------------------------------------------------------------ }
 Procedure ParseStmt(PI : LongInt);
+Var L : LongInt;
 Begin
+  { -GD : debut d'une ligne du source (voir LnMark) }
+  If LnOn And (EP >= 0) And (EP < TokenCount) And (EP < EPEnd) Then
+  Begin
+    L := TokenPool^[EP]^.Line;
+    If (L > 0) And (L < 800000) Then
+    Begin
+      If RvOn Then LnNext := L Else LnMark(L);
+    End;
+  End;
   ParseStmtCore(PI);
   EmitAnsiGC;
 End;
@@ -38523,8 +38618,17 @@ Begin
 End;
 
 Procedure RvDel(I : LongInt);
+Var J : LongInt;
 Begin
   RvKind^[I] := RVK_DEL;
+  { -GD : la ligne du source passe a l'instruction suivante }
+  If LnOn And (RvLn^[I] <> 0) Then
+  Begin
+    J := RvNx(I);
+    If (J < RvCnt) And (RvKind^[J] = RVK_INSTR) And (RvLn^[J] = 0) Then
+      RvLn^[J] := RvLn^[I];
+    RvLn^[I] := 0;
+  End;
 End;
 
 { Instruction de saut, d appel ou de retour (fin de bloc lineaire) }
@@ -39481,6 +39585,7 @@ Begin
         End;
     End;
     S := RvGet(I);
+    If LnOn And (RvLn^[I] <> 0) Then LnMark(RvLn^[I]);
     RvSplit(S, M, NOp, O1, O2, O3);
     If Not (((RvCcA > 0) And (I >= RvCcA - 3) And (I < RvCcA)) Or
             ((RvCcB > 0) And (I > RvCcB) And (I <= RvCcB + 3))) Then
@@ -58868,6 +58973,24 @@ Begin
         PEWrStrNoZ(HexMap(PEImgBase + PE_TEXT_RVA + BcLabels^[I]^.Offset) + ' ' +
                    BcLabels^[I]^.Name + #13#10);
       End;
+    { -GD : lignes du source (LnMark) : "LINES fichier" puis une ligne
+      "LINE numero adresse" par debut de ligne, adresses croissantes ; les
+      lecteurs des cartes qui attendent une adresse en tete les sautent }
+    If LnOn And (LnCnt > 0) Then
+    Begin
+      { nom du fichier seul (sans le repertoire de la construction) }
+      LnSrc := Opts.SrcFile;
+      For I := Length(LnSrc) DownTo 1 Do
+        If (LnSrc[I] = '/') Or (LnSrc[I] = '\') Or (LnSrc[I] = ':') Then
+        Begin
+          Delete(LnSrc, 1, I);
+          Break;
+        End;
+      PEWrStrNoZ('LINES ' + LnSrc + #13#10);
+      For I := 0 To LnCnt - 1 Do
+        PEWrStrNoZ('LINE ' + IntToStr_(LnLine^[I]) + ' ' +
+                   HexMap(PEImgBase + PE_TEXT_RVA + LnAddr^[I]) + #13#10);
+    End;
     PEFlush;
     Close(PEBinF);
   End;
@@ -78282,6 +78405,12 @@ Begin
     Begin
       BcInit;
       BcActive := True;
+      { -GD : numeros de ligne pour la carte (programme PE 32 bits) }
+      LnOn := Opts.MapDetailed And
+        ((Opts.DestTarget = DEST_OS2) Or (Opts.DestTarget = DEST_WIN32) Or (Opts.DestTarget = DEST_W32)) And
+        Not Opts.Os2Lx;
+      LnCnt := 0;
+      LnNext := 0;
     End;
 
     { Ouvrir le fichier ASM texte si demande (TODO 07) }
