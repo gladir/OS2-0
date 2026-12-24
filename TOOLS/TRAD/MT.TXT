@@ -1,0 +1,569 @@
+# Malti (MT) - page de codes 853 (Latin-3) - TOOLS/MKLANGS.PY (demande 162)
+[INSTALL]
+CEF0FA	Pajjiż
+02E2C3	Tastiera
+AD13E3	Lingwa
+F499E9	Maws
+663A16	Appoġġ għall-apparat serjali
+40B2A9	Skrin primarju
+A10C39	Skrin sekondarju
+631851	Ġestjoni tal-enerġija (APM)
+74D2F0	Appoġġ PCMCIA
+2EB59D	Appoġġ għad-drajvs CD-ROM
+F14071	Printer
+FEA79B	Appoġġ multimedjali
+E69434	Appoġġ għall-adattaturi SCSI
+0CCA61	L-ebda appoġġ installat
+4A6FDC	Apparat tal-ippuntar PS/2
+B15878	L-ebda maws
+BEC39F	kuluri
+A2AFF1	Xejn
+63FFE2	Appoġġ installat
+991A24	Ieħor
+00F3F3	L-ebda printer
+645C0B	Sejbien awtomatiku
+9317C9	Installazzjoni ta' OS/2-0
+FC6E09	Lura
+B5F392	Għajnuna
+CBE329	Estiża
+020A4E	Spazju liberu
+1DE714	jista' jibda
+BAC044	Ikkanċella
+76582F	Merħba
+39F60F	Konfigurazzjoni tas-Sistema
+28342F	Qsim tad-Diska Ebsa
+E9056A	Formattjar
+B916F5	Agħżel il-Komponenti
+A077FE	Trasferiment tal-Fajls
+26646A	Installazzjoni Lesta
+16A4D0	Installazzjoni Faċli
+FD9550	Installazzjoni Avvanzata
+3B2B30	Oħroġ
+7AE5CD	Oħloq
+BE79B1	Ħassar
+215BAD	Installa fuq din il-partizzjoni
+979E65	Id-diska li jmiss
+C58ED1	HPFS - Sistema ta' fajls ta' prestazzjoni għolja (rakkomandata)
+647288	NTFS - maqsuma ma' Windows u Linux (NTFS.IFS)
+4A3738	FAT32 - tinqara kullimkien: DOS, Windows, Linux (FAT32.IFS)
+C88F9E	Tifformattjax: żomm il-fajls eżistenti (HPFS, NTFS, FAT32)
+1677E9	Ifformattja
+9227FF	Sistema bażi u Presentation Manager
+C22C2D	Desktop (Workplace Shell) u LaunchPad
+8E746F	Utilitajiet (ATTRIB, XCOPY, EDLIN...)
+026021	Programmi tat-test tal-libreriji (TEST*.EXE)
+DB984E	Diska virtwali fil-memorja (4 MB)
+D16575	Logħob u divertiment (Klondike, Ċess, Astromancie, Onirologie...)
+9F4E7B	Multimedja (Awdjo Diġitali, Plejer MP3, Notator, kards tal-ħoss)
+95C331	Netwerk TCP/IP (PRO/1000, PCnet ; Outlink, drajvs SMB, PING)
+7784E5	Installa
+441B9B	Ibda mill-ġdid
+6CCC19	Merħba f'OS/2-0
+F645B9	Dan il-programm jinstalla OS/2-0 fuq diska ebsa tal-kompjuter tiegħek. Imbagħad OS/2-0 jibda mid-diska ebsa, mingħajr is-CD-ROM.
+B0B470	Installazzjoni Faċli: OS/2-0 juża l-ewwel diska ebsa (partizzjoni HPFS eżistenti jew l-ispazju liberu kollu) u l-għażliet predefiniti. Installazzjoni Avvanzata: int taqsam id-diska u tagħżel il-formattjar u l-komponenti.
+E9F7B6	Ma nstabet l-ebda diska ebsa IDE jew SATA.
+363CAA	Jekk l-għażliet tal-hardware u tal-pajjiż li ġejjin huma korretti, agħżel OK. Biex tibdel għażla, agħżel l-ikona ta' ħdejha.
+2CC3AE	Lokalità
+E114BD	Sistema
+EA28CE	Periferali installati bħalissa
+332130	Agħżel il-partizzjoni fejn se jiġi installat OS/2-0. Biex toħloq partizzjoni HPFS, agħżel spazju liberu, daħħal id-daqs tiegħu f'MB u agħżel Oħloq.
+C795DB	L-ebda diska ebsa IDE jew SATA.
+AFF5B0	Diska
+49CD06	Partizzjoni / tip / drajv / daqs
+40723C	Daqs (MB):
+AD2973	Partizzjoni magħżula:
+6EDAB4	diska
+8AC079	Sistema ta' fajls:
+FABC42	Tikketta tal-volum:
+FD60B0	Twissija: il-formattjar iħassar id-data kollha tal-partizzjoni.
+422BA5	Agħżel il-komponenti ta' OS/2-0 li se jiġu installati fuq id-drajv
+5E721F	Spazju meħtieġ:
+469037	Spazju disponibbli:
+6822F1	Il-fajls qed jiġu trasferiti fuq id-diska ebsa tiegħek.
+B4649D	Stenna ftit...
+E0158C	Fajl kurrenti:
+6B1FD5	L-installazzjoni falliet.
+E0A7EF	L-installazzjoni ta' OS/2-0 tlestiet.
+B6E5A7	 fajls ikkupjati (
+F12C1C	Issa d-diska ebsa tibda OS/2-0: il-partizzjoni % se tkun id-drajv C:.
+35ED7C	Oħroġ is-CD-ROM mid-drajv, imbagħad agħżel Ibda mill-ġdid. Il-lingwa (%) u s-settings l-oħra jistgħu jinbidlu aktar tard fil-Konfigurazzjoni tas-Sistema.
+5926EA	It-tabella tal-partizzjonijiet mimlija.
+D04699	Partizzjoni teħtieġ mill-inqas 16 MB.
+FF09A5	Żball fil-kitba fuq id-diska.
+E09D83	L-ewwel agħżel spazju liberu.
+3354CB	Ħassar il-partizzjoni
+0C3B2B	Id-data kollha tagħha se tintilef.
+20182E	Il-bidu tad-diska jrid ikun liberu (2 MB) għaż-żona tal-bidu ta' OS/2-0: ħassar il-partizzjonijiet u erġa' oħloqhom.
+2B776D	Agħżel partizzjoni HPFS (07h), jew oħloq waħda fi spazju liberu.
+2378B7	Il-formattjar falla (żball
+A197F0	M'hemmx spazju liberu fuq l-ewwel diska ebsa: uża l-Installazzjoni Avvanzata.
+F565A5	 ma nstabx fuq is-CD-ROM.
+9129B5	Iż-żona tal-bidu (il-bidu tad-diska) żgħira wisq.
+48AAFD	 ma jistax jinqara.
+08A794	Ma jistax jiġi kkupjat:
+B26B28	Id-diska mimlija jew ma tistax tinkiteb:
+30BE2D	Ma jistax jinkiteb CONFIG.SYS.
+B635AD	Żona tal-bidu tad-diska
+E9A753	Agħżel l-ikona jew it-titlu ta' għażla biex tara l-valuri tagħha; il-postijiet bil-vleġeġ jinbidlu bil-vleġeġ. Il-lingwa ssir SET LANGUAGE= f'CONFIG.SYS.
+CFBF7B	OS/2-0 jiġi installat fuq partizzjoni primarja HPFS (07h). L-ewwel 4 MB tad-diska jibqgħu liberi għaż-żona tal-bidu (OS2LDR, OS2KRNL, HPFS.IFS).
+287B91	HPFS, is-sistema ta' fajls ta' OS/2, hija l-għażla predefinita. NTFS jagħmilha eħfef taqsam fajls ma' Windows u Linux; OS/2-0 jibda minn kull waħda. Tifformattjax: erġa' installa u żomm il-fajls.
+A698FC	Uża l-maws, jew Tab u Enter.
+B4084A	Toħroġ mill-installazzjoni u terġa' tibda l-kompjuter?
+AFF6BD	Tifformattja l-partizzjoni? Id-data kollha tagħha se tintilef.
+5C0AA1	Formattjar għaddej, stenna ftit...
+[BUREAU]
+446D9C	(CMD.EXE u l-kmandi).
+04CC1F	(VirtualBox: Ctrl tal-lemin+Del)
+718B5D	12-il siegħa
+93BE1F	24 siegħa
+4DE71F	3 sekondi
+539758	5 sekondi
+114AFC	Assenjazzjonijiet
+A44A1C	Aġent tal-konversazzjoni
+A32B9F	Għajnuna
+906AF2	Għajnuna - Pajjiż
+B7383E	Għajnuna - Maws
+CED88C	Għajnuna tad-Desktop
+B94043	~Għajnuna
+E079CA	L-Albanija
+8D23A7	Il-Ġermanja
+EEDC4B	Inżul fuq il-Qamar
+CF8FFC	L-Amerika Latina
+BD3257	Anagramma
+C970CD	Anatomija 3D tas-Sistema Ċirkolatorja
+7565B3	Imperjali
+5128AB	Sena, xahar, jum (SSSS/XX/JJ)
+41EBAD	Ikkanċella
+6FB9EE	Previżjoni:
+F47AFC	Applika
+FC1AB5	Agħfas Ctrl+Alt+Del biex
+FB1D04	Wara nofsinhar (PM):
+A88502	Arkitettura
+D1269C	Arkivju kompressat
+2FFEB8	Fidda
+8B6A8D	Itfi
+0FB535	Itfi...
+4C8369	Astromanzija
+3C2B2C	Astronomija
+B63715	Awdjo Diġitali
+C14DCB	L-Awstralja
+8A5D4D	Filgħodu (AM):
+DA1ECE	Avjazzjoni tal-1942
+A5F8AF	~Itfi...
+355AD3	DOS minn A:
+84E2FE	Atari ST skrin sħiħ
+4C3B6C	Tieqa Atari ST
+86A3D4	Tieqa Amiga
+218498	Amiga skrin sħiħ
+F496B4	OS-9 Level I f'tieqa
+1FC249	OS-9 Level I skrin sħiħ
+BD514E	OS-9 Level II f'tieqa
+BB908C	OS-9 Level II skrin sħiħ
+8D4F99	Bash f'tieqa
+70E7E5	Bash skrin sħiħ
+2FE9EB	WIN-OS/2 f'tieqa
+F35553	WIN-OS/2 skrin sħiħ
+B0CF5B	Zero PowerSheller f'tieqa
+CE79F9	Zero PowerSheller skrin sħiħ
+C97733	Gwerra
+12F1FE	Battalja tat-Tankijiet
+18E76D	Battalja Navali
+BDBF4D	Il-Belġju
+F22869	Biljard
+316353	Abjad
+7167BF	Blu
+FBF1EC	Blu skur
+0C6E4D	Blokk tan-Noti
+0A4D4F	Il-Forka
+8C75E3	Buttuna 1: agħżel, iftaħ
+4F5EBF	Buttuna 2: menus, iġbed
+48F8F4	Il-Brażil
+44BCBF	Bronż
+188C06	Qattiegħ
+6E3278	Kannella
+C3DBF2	Desktop
+F8B141	Qafas tal-Blokki
+23A596	Kalkolatriċi
+283F69	Kalendarju
+2D8F05	Ktieb tal-Indirizzi
+68B224	Kamera
+9459D6	Il-Kanada
+B1C7CF	Kapaċitajiet
+6B97D8	Kapaċitajiet tal-Iskrin
+4C67DD	Kisser tal-Briks
+EBC640	Puzzle tal-Vleġeġ
+B59DE7	Dan il-kompjuter qed jintuża
+9AB137	Ibdel
+4FC17A	Klijent FTP
+6548BB	Klijent GitHub
+7F6E99	Klijent Gopher
+F7601F	Klijent IRC
+8FAE70	Klijent SSH
+259069	Klijent SourceForge
+9BFF00	Klijent SVN
+5331B3	Klijent Torrent
+58C9A0	Klijent Usenet
+D0CCF0	Waħħal
+D2C540	Waħħal ix-~shortcut
+97DAFC	Kometa
+E20C8A	Difiża mill-Missili
+85C743	Miter tad-Deċibels
+F8FD71	Għaddad Geiger
+9CEE22	Konfigurazzjoni
+03F3AF	Konfigurazzjoni tal-buttuni:
+AF5DEE	Konfigurazzjoni tas-Sistema
+57C56B	Konfermi
+82089B	Konnessjoni mad-Desktop Remot
+BC24C7	Konvertitur tal-Formati tal-Vidjo
+9A3061	Kopja tad-Diska
+4DC39E	Kulur tal-isfond tad-desktop:
+79919D	Kuluri:
+E58BA1	Kuluri tad-Desktop
+DB5D6D	Kaċċatur tal-Minerali
+73FC48	Qasir
+011673	I~kkopja d-diska...
+45E91A	Oħloq ~ieħor
+6763BD	Oħloq ~shortcut
+A42411	Kiel il-Ħelu
+0FF037	Tisjir
+296DA9	Ċjan
+CF18F1	Ċjan skur
+847939	DOS skrin sħiħ
+427EE5	Dama
+28EF55	Id-Danimarka
+AC9844	Data
+3060C5	Deċimali:
+3A02F5	Ikkonferma qabel:
+A4C7B3	Tpinġija tal-Kimika
+D9D240	Dokument ~HTML
+AEB3DB	Dokument ~test
+26892A	Domino
+F5D9AB	Folder
+34B8F9	Klikk doppju
+7BDB7D	Klikk doppju: iġbed il-cursor, imbagħad agħmel klikk doppju fiż-żona tat-test (tibdel il-kulur jekk il-klikk doppju jintgħaraf). Veloċità tal-moviment: id-distanza li jimxi l-pointer għall-istess moviment tal-maws.
+E6DC20	Ċess
+42ED30	Skrin
+09923F	Editur Hex
+317FFC	Dħul
+9F843D	Spanja
+957619	Test OpenGL
+5379E9	Ipprova hawn
+38EA10	Emulatur tal-PC
+BB629A	L-Istati Uniti
+EC36D4	Skavatur
+B1D88A	Esploratur OS2-Zero
+EA3C2E	Tieqa
+DC6766	Tieqa DOS
+1E4DE8	Tieqa OS/2
+DCC2FC	Oħroġ mis-sessjoni...
+D2BA7E	Fajl tal-Kmandi
+D44451	Fajl tad-Data
+58A46B	Il-Finlandja
+FBE338	Titjira
+0D229C	Format tal-ħin:
+A9A124	Formattjar
+0A2082	Franza
+948196	Rata ta' aġġornament:
+5FCD0C	Ġenerali
+BECA62	Maniġer tal-Apparat
+9C00E6	Maniġer tal-Kompiti
+0C4D76	Iġbed u itlaq:
+8AC485	Iġbed oġġett fuq il-qattiegħ (buttuna 2 tal-maws) biex tħassru.
+6CA81B	Ċellula Bajda tad-Demm
+D8EF1A	Żrinġ
+604CEC	Grep għal OS2Zero
+72CF23	Griż ċar
+901666	Griż skur
+6B0BC3	Ġeneratur tal-Frattali
+45FC3F	Ġeneratur tas-Sudoku
+0B6D6C	Ġeneratur tal-Labirinti
+F2ECA2	Ġeneratur tat-Tislibiet
+B2C7BC	Ħin
+02AF3E	Storja
+A64380	Storja tar-Razzett iż-Żgħir
+B0CDE4	Hockey - Il-Kampjonat Nazzjonali tal-Artiku
+274651	Arloġġ
+86FEA8	Oġġett ma jistax jitqiegħed hawn.
+0EA2EF	Informazzjoni tas-Sistema
+BD3FEE	Invażjoni mill-Ispazju
+F805DA	Prompt tal-Kmandi OS/2
+775B13	L-Italja
+6574F4	Il-Ġappun
+675ED6	Isfar
+671A33	Logħob
+C705F2	Jum, xahar, sena (JJ/XX/SSSS)
+F3D005	L-Apokalissi tas-Smilings
+48892E	Il-lingwa tinżamm f'CONFIG.SYS
+FB70B8	Lingwa
+A63D9C	Lingwa tal-programmi (SET LANGUAGE=):
+382DC5	Il-Maniġer tal-Kompiti (TASKMGR.EXE) ma nstabx.
+72ECA2	Il-Plamer
+5012C4	Drajv A
+87168B	Plejer MP3
+6BC60A	Drajvs
+8CC25E	Bil-mod
+9624C7	Is-Smilings
+B6FA92	Il-Bżieżaq tal-Marzjan
+64F95D	Logħob tax-Xitwa
+3D2E43	Lista tat-Twieqi
+D3E3DB	Lista tat-twieqi:
+9B9A76	Logo muri meta jibda d-desktop:
+CEACEF	Divertiment
+CBCED9	Twil
+7FE620	Tul tad-denb
+331BBB	Maġenta skur
+DF31A9	Mahjongg Solitarju
+7FF225	Shift + klikk tal-buttuna 1
+06164A	Joystick
+55D5BE	Tieġ
+15AB73	Matematika
+EE8096	Kaptan tal-Kliem
+5D3DD0	Kaptan tal-Kodiċi
+CA757B	Menus tal-kuntest:
+233BD8	Messaġġier Telegram
+E99CC5	Kejl
+E27865	Metriku
+3EA31E	Ċentopiedi
+74FE9D	Ħinijiet
+0057D4	Mudelli
+D58D52	Xahar, jum, sena (XX/JJ/SSSS)
+61B09D	Iż-Żoo Tiegħi
+B075E8	Multimedja
+AF0542	Brawżer tal-Web
+30BCF1	Iswed
+84E3FB	Numri
+44AF98	In-Norveġja
+092AB4	Ġdid
+CD4CBC	Debugger ta' OS2-Zero
+934CF5	Oniroloġija
+335125	Deheb
+661A41	Kompjuter Imsakkar
+141008	Ordni tad-data:
+210EE8	Għodda tal-Migrazzjoni
+2BBBB2	Għodod tal-IA
+B817CA	Għodod tan-Netwerk
+CFA91F	Dħalt bħala: Utent
+1A1B2B	Meta tiftaħ oġġett li diġà miftuħ:
+8D0354	Iftaħ fl-~Esploratur
+BBAB13	Pittura
+F542D6	Predefinit
+1AA670	Ordni ~alfabetika
+A42789	Skont il-~kategorija
+52A33E	Qsim tad-Diski
+F7C821	L-ebda maws.
+ED7DBD	Paċenzja
+AD9390	Pajjiż
+AB63BB	Pajjiż: kodiċijiet u formati tal-pajjiż (linja COUNTRY= f'CONFIG.SYS). Ħin, Data, Numri: formati tal-programmi ta' Presentation Manager (OS2.INI, PM_National). Ikkanċella: valuri meta nfetaħ in-notebook; Predefinit: valuri tal-pajjiż.
+36F9C5	L-Olanda
+29C264	Cursor kometa (denb tal-pointer)
+D550A4	Pointers
+D900F8	Il-Portugall
+D4907A	Pożizzjoni tas-simbolu:
+BAD1AF	Produttività
+C2DDAB	Proprjetajiet
+D3DDCC	Erbgħa f'Ringiela
+1A7274	Meta jeżisti oġġett bl-istess isem:
+B871A8	Bowling
+A63DE5	Malajr
+AB5A03	Referenza tal-Kmandi
+F13E79	Semmi mill-ġdid
+091653	Riżoluzzjoni tal-iskrin:
+47C373	Irnexxa
+EA4EEF	Aħmar
+1733A3	Aħmar skur
+79FF78	Rulett
+2F4007	Ir-Renju Unit
+07BDB0	Sommarju Awtomatiku (Sumy)
+AA0834	Xjenza
+A6F4B9	Separatur:
+53657A	Separatur tal-lista:
+17C5C5	Separatur deċimali:
+9023ED	Separatur tal-eluf:
+A37F73	Server tad-Desktop Remot
+5502C4	Server SSH
+FBF2BB	Server tal-Web
+46CF9A	Server tal-Logħob
+F4C5CF	Simulatur tal-Pjaneti
+399900	Futbol
+6CCEF9	Solitarju - Klondike
+A0755E	Mina tar-Riħ
+4989B0	Maws - dewmien tal-klikk doppju:
+012AC6	Maws: klikk biex tagħżel, klikk doppju biex tiftaħ, buttuna 2 għall-menu. Tastiera: vleġeġ, Enter, Shift+F10 (menu), Ctrl+Esc (twieqi), F5, Del, Backspace, Alt+F4.
+2B6B9E	Statistika
+4EDAE3	Statistika tal-Logħob
+50AC22	Statistika tal-logħob mhux disponibbli (GAMERS.DLL nieqes)
+B415D8	Statistika tat-Temperatura
+30C201	L-Iżvezja
+B96527	L-Iżvizzera
+9EF7A4	Ħassar
+AED420	Simbolu tal-munita:
+874AD9	Sistema
+FE0408	Sistema OS2-Zero
+0322D6	Sigurtà ta' OS/2
+D319EE	Tabella Perjodika
+1F7BCA	Daqs tal-pointer:
+EBDB68	Buffer tat-Traċċar
+1DB9A3	Teknoloġija
+6F0855	Televiżjoni
+2267D5	Test tat-Tagħbija
+906A50	Test tas-Sewqan
+B668B0	Titlu
+FD968B	Titlu:
+E569CC	Titlu tal-oġġett:
+E4F979	Torrijiet ta' Hanoi
+3D4B16	Traduttur tal-Lingwi
+F1CAEE	Nassa tal-Ġrieden
+0ABAF4	Wisq twieqi miftuħa. Agħlaq waħda.
+99361B	Wisq sessjonijiet: agħlaq programm.
+1D24E3	Trofej ta'
+4D7C76	Folder ma jistax jitqiegħed ġo fih innifsu.
+F8999A	Drajv la jista' jiċċaqlaq u lanqas jiġi kkupjat; Ctrl+Shift joħloq shortcut.
+E73590	Amministrazzjoni ta' UniPascal
+C05251	Emerġenza
+1B6DB8	Uża l-Maniġer tal-Kompiti biex tagħlaq
+AAF376	applikazzjoni li mhix qed twieġeb.
+40AE63	VCCTL - Siment u Konkrit
+1CEB72	Sakkar il-Kompjuter
+5F28F8	Aħdar
+CA4249	Aħdar skur
+5CAD78	Virtwalizzazzjoni
+B6ADA7	Viewer tal-Istampi
+805F12	Viewer tal-Vidjo
+121D3C	Veloċità tal-moviment
+8008C6	Żero quddiem (0.5)
+B2FB42	uri t-tieqa eżistenti
+A3B80A	żid numru mal-isem
+424DDB	xejn
+5C361E	wissi u toħloqx l-oġġett
+0A6393	abjad, bordura sewda
+7F3406	buttuna 1 biss
+DB6A08	buttuna 2 (u buttuna 1)
+EF1C2C	buttuni maqluba (xellugi)
+349F09	klikk tal-buttuna 2
+6F0453	klikk tal-buttuna 3 (tan-nofs)
+6BC7F3	klikk doppju tal-buttuna 1 fuq id-desktop
+2E500F	lemini
+F03C5E	fid-dettall...
+3704B3	tiftħu.
+2DC28B	u ġie msakkar.
+4D7BCA	u jintuża mill-programmi li jibdew wara
+34E4CF	frekwenza vertikali f'Hz
+3153D2	xellugi
+D0D57A	kbir (32 x 32)
+5F26E9	sa klikk
+98A28C	it-tifi tas-sistema
+3750A1	it-tħassir ta' folder
+5F8A2B	it-tħassir ta' fajl jew ta' shortcut
+FDE5B8	wisa' x għoli x numru ta' kuluri
+70CC50	iswed, bordura bajda
+5D5FA7	normali (16 x 16)
+E714E9	iftaħ tieqa ġdida
+5AA565	verżjoni 0.1
+4DC5AB	~Analizza/Sewwi d-diska...
+615A1E	~Folder
+FC5485	Folder ~ta' fuq
+62F0F9	~Esploratur OS2-Zero
+7DE11E	~Esporta l-istatistika
+50DAD2	~Agħlaq
+01920D	Fajl tal-~kmandi
+A99ABA	~Formattja d-diska...
+56C913	~Maniġer tal-Kompiti
+D28B87	Stampa ~bitmap
+EB3054	~Importa l-istatistika...
+B75141	~Informazzjoni tas-sistema
+030353	A~qleb l-għażla
+C551C8	Prompt tal-kmandi ~hawn
+DA6CFE	~Lista tat-twieqi
+7CCCBA	~Editja (Blokk tan-Noti)
+E8BDBB	~Brawżer tal-Web
+0BC427	~Mhux issortjat
+9DA901	~Ġdid
+12208E	~Iftaħ
+F3B83B	~Settings tas-sistema...
+712D72	~Proprjetajiet
+2CC71D	I~rranġa
+B45354	Statistika ~dettaljata...
+C8B353	I~ssortja
+ECE909	Settings
+4995E8	Paġna 1 minn 1
+8873B5	Id-desktop jibdel il-lingwa minnufih.
+5EE4B7	~Aqta'
+2D3397	~Ikkopja
+79C9BA	~Waħħal
+DA5AF8	Agħżel ~kollox
+7DDEC1	Aġġ~orna
+CB7ACA	Ħ~assar...
+11AB0E	~Semmi mill-ġdid...
+C126C4	Sfond
+C0102A	Sfond tad-~desktop...
+C7D412	Sfond tad-desktop:
+0CDCDD	Kulur wieħed
+FC2B5B	Stampa
+1F74B1	Fajl tal-istampa (.BMP):
+0007D1	Wiri tal-istampa:
+54047B	Normali (fiċ-ċentru)
+29D5FB	Madum
+D6B80E	Mġebbda
+E78579	Imdaqqsa biex tidħol
+FA59DD	Stampa li ma tinqarax
+44D58D	Kulur...
+38A15B	Tastiera
+C430B7	Tqassim
+E56CA4	Tqassim tat-tastiera:
+0BD4B4	Tqassim attwali:
+72D5A6	Paġna tal-kodiċi:
+CAEA1A	Blu: b'Alt Gr
+4AB8FF	Aħmar: buttuna mejta
+C704F7	Mibdul minnufih, miżmum f'CONFIG.SYS.
+52903D	Għal din is-sessjoni biss (CONFIG.SYS mhux miżmum).
+7DA8AC	Għajnuna - Tastiera
+C13E1D	Tqassim: magħżul fil-lista, jingħata minnufih lill-kernel (is-sessjonijiet kollha) u jinżamm f'CONFIG.SYS (DEVINFO=KBD). Tpinġija: Shift fuq, normali isfel, Alt Gr bil-blu, buttuna mejta bl-aħmar.
+C89CDA	Dewmien qabel ir-ripetizzjoni
+F98784	Rata tar-ripetizzjoni
+6F363B	Qasir
+A50656	Twil
+A4F60B	Kanadiż Franċiż
+9F1888	Ir-Repubblika Ċeka
+4BA67E	L-Ungerija
+A2F804	Il-Polonja
+A02012	Żvizzeru Franċiż
+DEFF5F	Żvizzeru Ġermaniż
+6F69AE	Is-Slovenja
+093A1A	Il-Jugoslavja
+BEEAA6	Amministrazzjoni tas-CMS
+9CF076	Server Gopher
+BCAB96	Server Git
+956DCE	Server FTP
+FDE22F	Amministrazzjoni ta' JURON
+CC6BE7	Temperatura u Vultaġġ
+[LAUNCHPAD]
+247EAE	Aġġorna
+FFE849	Żid mal-LaunchPad
+259B8F	Żid mal-kexxun
+9B6D59	Żid mal-kexxun...
+134F5F	Żid programm jew folder...
+B8B92C	Ikkanċella x-xogħol
+CA6F9C	L-ebda xogħol ma qed jistenna.
+93042D	Enter: iftaħ
+E20B29	Agħlaq il-LaunchPad
+B05F62	Tagħlaq il-LaunchPad? (jerġa' jidher fil-bidu li jmiss)
+B72B2C	Fajl li se jiġi stampat:
+AFC07A	Printer
+9A3696	Printer - kju tax-xogħlijiet
+A64FFA	Stampa fajl
+EFA6EF	Stampa...
+D818CD	Id-desktop (PMSHELL) mhux qed iwieġeb.
+983FE6	Maskra: * u ? (eżempju: *.CMD)
+F2423D	Password (vojt: xejn):
+9078EC	Il-password tal-issakkar ġiet salvata.
+C2FC80	Password tal-issakkar...
+4A4298	Password ħażina
+D9CD48	Password, imbagħad Enter:
+235303	Isem:
+8EAE91	OS/2 - sistema msakkra
+D5E52D	Programm, fajl jew folder (path sħiħ):
+5F3FF3	Fittex
+627FD8	Fittex Oġġetti
+BC6164	Neħħi dan l-oġġett
+DAB551	Sakkar
+A73119	Issakkar mingħajr password.

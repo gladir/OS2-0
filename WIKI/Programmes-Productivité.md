@@ -381,7 +381,7 @@ Le <b>Carnet d'adresses</b> (`CARNET.EXE`, source [APPS/CARNET.PAS](https://gith
 <img width="640" height="480" alt="Carnet d'adresses : Imprimer" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CARNET_IMPRIMER.png" />
 <img width="640" height="480" alt="Carnet d'adresses : Aide" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CARNET_AIDE.png" />
 
-L'objet <b>Carnet d'adresses</b> est dans le dossier Productivité, après l'Horloge (icône d'un carnet bleu à anneaux et onglets de couleur), avec son nom traduit dans les 47 langues du bureau. Limites : 79 caractères par champ ; sur le CD en direct, <code>C:\CARNET.WAB</code> est perdu au redémarrage.
+L'objet <b>Carnet d'adresses</b> est dans le dossier Productivité, après l'Horloge (icône d'un carnet bleu à anneaux et onglets de couleur), avec son nom traduit dans les 49 langues du bureau. Limites : 79 caractères par champ ; sur le CD en direct, <code>C:\CARNET.WAB</code> est perdu au redémarrage.
 
 ## Davidson Project (APPS/DAVIDSON.PAS) : gestion de projets d'OFFICE-0
 

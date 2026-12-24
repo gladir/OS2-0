@@ -29,7 +29,8 @@
 # (NewItem, MenuAdd, NbText, ShowMsg...) qui n'ont pas de traduction (ils
 # restent en francais) et refuse une chaine de plus de 255 octets.
 #
-# Les trente-deux autres langues (bengali a vietnamien, numeros 15 a 46)
+# Les trente-quatre autres langues (bengali a vietnamien, numeros 15 a 46 ;
+# irlandais 47 et maltais 48, demande 162)
 # ont leurs textes dans TOOLS/TRAD/*.TXT, ecrits dans PMSHELL.PAS et
 # LAUNCHPAD.PAS par TOOLS/MKLANGS.PY (fonction NtText) ; cette table-ci
 # sert de reference (texte francais -> cle) pour MKLANGS.

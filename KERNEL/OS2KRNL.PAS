@@ -14134,7 +14134,11 @@ End;
 { ==================================================================== }
 
 { Liste de pages de codes "850" ou "850,437" : deux au plus, connues
-  d'OS/2 }
+  d'OS/2. Corrige (demande 162) : aussi les pages dont PMWIN et PMGPI ont
+  les polices et que DOSCALLS admet (CpSbNew, CpDbcs) : 853 (maltais),
+  857, 866, 869, 874, 921, 1006, 1048, 1125, 1258, 932, 949, 1381 et les
+  pages ISCII 57002 a 57011 ; CODEPAGE=850,853 (ou 850,869...) ecrite par
+  INSTALL et PMSHELL etait refusee (SYS1721, ligne ignoree). }
 Function CpListOk(L : String) : Boolean;
 Var P, N, Cnt : LongInt; W : String;
 Begin
@@ -14151,7 +14155,9 @@ Begin
       If W[P] In ['0'..'9'] Then N := N * 10 + Ord(W[P]) - 48 Else Exit;
     If Not ((N = 437) Or (N = 850) Or (N = 852) Or (N = 860) Or (N = 861) Or (N = 862) Or
             (N = 863) Or (N = 864) Or (N = 865) Or (N = 936) Or (N = 942) Or (N = 944) Or
-            (N = 948)) Then Exit;
+            (N = 948) Or (N = 853) Or (N = 857) Or (N = 866) Or (N = 869) Or (N = 874) Or
+            (N = 921) Or (N = 932) Or (N = 949) Or (N = 1006) Or (N = 1048) Or (N = 1125) Or
+            (N = 1258) Or (N = 1381) Or ((N >= 57002) And (N <= 57011) And (N <> 57006))) Then Exit;
     Inc(Cnt);
   End;
   CpListOk := (Cnt >= 1) And (Cnt <= 2);

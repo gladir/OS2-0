@@ -11,6 +11,7 @@ OS2-Zero se livre en deux images de CD-ROM amorçables, construites par `KERNEL/
 - [Canada : clavier canadien français (nouveau)](#canada--clavier-canadien-français-nouveau)
 - [Drapeaux dans la liste des pays (nouveau)](#drapeaux-dans-la-liste-des-pays-nouveau)
 - [Trente-deux nouvelles langues (nouveau)](#trente-deux-nouvelles-langues-nouveau)
+- [Irlandais et maltais (nouveau, demande 162)](#irlandais-et-maltais-nouveau-demande-162)
 - [Fichiers des exemples au-delà de 1 024 (corrigé)](#fichiers-des-exemples-au-delà-de-1-024-corrigé)
 - [Affichage plus rapide en 16 couleurs (nouveau)](#affichage-plus-rapide-en-16-couleurs-nouveau)
 - [Cartes de Cartographium dans CARTOGRA.PAK (nouveau)](#cartes-de-cartographium-dans-cartograpak-nouveau)
@@ -98,7 +99,7 @@ Pas encore fait (seconde étape) : les méthodes de saisie (kana-kanji, hangeul,
 
 ## Russe et arabe (nouveau)
 
-Le programme d'installation parle maintenant aussi **russe** et **arabe**, dans leur écriture ; la liste des langues de la page Configuration du système comptait alors quatorze langues (quarante-sept aujourd'hui, voir [Trente-deux nouvelles langues](#trente-deux-nouvelles-langues-nouveau)) :
+Le programme d'installation parle maintenant aussi **russe** et **arabe**, dans leur écriture ; la liste des langues de la page Configuration du système comptait alors quatorze langues (quarante-neuf aujourd'hui, voir [Trente-deux nouvelles langues](#trente-deux-nouvelles-langues-nouveau) et [Irlandais et maltais](#irlandais-et-maltais-nouveau-demande-162)) :
 
 <table>
 	<tr><th>Langue</th><th>SET LANGUAGE=</th><th>Aussi reconnus</th><th>Page de codes</th><th>Pays (COUNTRY=)</th><th>Clavier</th></tr>
@@ -271,6 +272,50 @@ La planche ci-dessous réunit les pages Bienvenue des trente-deux nouvelles lang
 	<li>Clavier : US English pour les langues sans disposition dans KEYB (voir plus haut) ; pas de méthode de saisie pour les écritures de l'Inde.</li>
 	<li>Les boutons des boîtes de message de PMWIN (`WinMessageBox`) restent « Oui » et « Non » dans toutes les langues, et un texte de message trop long pour la boîte est coupé (cas du hindi : « Formater la partition ? ») ; sur la page Partitionnement, le long libellé hindi du bouton « Installer sur cette partition » déborde sur le bouton voisin ; les unités « Mo » et « Ko » ne sont pas traduites.</li>
 	<li>PMGPI (`GpiCharString`) dessine les nouvelles pages à un octet, le thaï et le vietnamien (tons posés), mais pas encore la mise en forme des écritures de l'Inde : un programme qui écrit de l'ISCII par GPI voit les lettres une à une.</li>
+</ul>
+
+## Irlandais et maltais (nouveau, demande 162)
+
+<b>Nouveau.</b> Le programme d'installation, le bureau et le LaunchPad parlent maintenant **quarante-neuf langues** : l'**irlandais** (Gaeilge) et le **maltais** (Malti) s'ajoutent aux quarante-sept langues. Les 111 textes de l'assistant, les textes du bureau (dossiers, objets, menus, carnets des paramètres, Configuration du système) et les 36 textes du LaunchPad sont traduits dans les deux langues ; seuls les noms propres des programmes et des jeux (Klondike, Sudoku, Othello, Developer Kit...) restent tels quels (23 textes du bureau en irlandais, 27 en maltais).
+
+<table>
+	<tr><th>Langue</th><th>SET LANGUAGE=</th><th>Aussi reconnu</th><th>Page de codes</th><th>Pays (COUNTRY=)</th><th>Clavier</th></tr>
+	<tr><td>Irlandais (Gaeilge)</td><td><code>GA</code></td><td>GLE</td><td>850 (Europe de l'Ouest : á é í ó ú)</td><td>353 Eire (Ireland)</td><td>UK English (166)</td></tr>
+	<tr><td>Maltais (Malti)</td><td><code>MT</code></td><td>MLT</td><td>853 (Latin-3 d'IBM : ċ Ċ ġ Ġ ħ Ħ ż Ż, à è ì ò ù)</td><td>356 Malta</td><td>UK English (166)</td></tr>
+</table>
+
+<ul>
+	<li><b>Choisir la langue</b> : `INSTALL /LANG:GA` ou `/LANG:MT` (aussi `/LANG:GLE`, `/LANG:MLT`), la variable `LANGUAGE`, ou la liste de l'icône Langue de la page Configuration du système ; les deux langues y sont rangées parmi les écritures latines, par ordre alphabétique : « (GA) Gaeilge » après « (FR) Français », « (MT) Malti » après « (HU) Magyar ». Le pays (avec son drapeau : vert-blanc-orange pour l'Irlande, blanc et rouge pour Malte) et le clavier sont choisis en même temps.</li>
+	<li><b>CONFIG.SYS du disque dur</b> : en maltais, `SET LANGUAGE=MT`, `COUNTRY=356,C:\COUNTRY.SYS`, `CODEPAGE=850,853`, `DEVINFO=KBD,UK,C:\KEYBOARD.DCP` ; en irlandais, `SET LANGUAGE=GA`, `COUNTRY=353,...`, `CODEPAGE=850,437` (l'irlandais s'écrit en page 850) et le clavier UK.</li>
+	<li><b>Page de codes 853</b> (nouvelle) : c'est la page Latin-3 d'IBM, celle de l'ISO 8859-3 (maltais, espéranto, turc ancien). Le nouvel outil hôte [TOOLS/CP853.PY](https://github.com/gladir/OS2-0/blob/main/TOOLS/CP853.PY) déclare son codec (Python n'en a pas) pour MKLANGS et MKSBCS ; PMWIN et PMGPI en ont la police (voir [Page de codes 853](Presentation-Manager#page-de-codes-853-maltais-nouveau-demande-162)) ; DOSCALLS l'accepte (`DosSetProcessCp`, `CHCP 853`) et en met les lettres en majuscules (`DosMapCase` : ċ -> Ċ, ġ -> Ġ, ħ -> Ħ, ż -> Ż).</li>
+	<li><b>Pays 353 et 356</b> : DOSCALLS donne leur format (date jour/mois/année, séparateur `/`, monnaie EUR, heure sur 24 heures, milliers `,`, décimales `.`) ; la liste des pays de l'installation a deux lignes de plus, « Eire (Ireland) » et « Malta ».</li>
+	<li><b>Traductions</b> : `TOOLS/TRAD/GA.TXT` et `TOOLS/TRAD/MT.TXT`, écrites dans INSTALL.PAS, PMSHELL.PAS et LAUNCHPAD.PAS par [TOOLS/MKLANGS.PY](https://github.com/gladir/OS2-0/blob/main/TOOLS/MKLANGS.PY) comme celles des trente-deux langues (table `LANGS` de `TOOLS/LANGUES.PY`, langues 47 et 48).</li>
+</ul>
+
+<b>Corrigé (noyau, ligne CODEPAGE=).</b> Le noyau n'acceptait dans `CODEPAGE=` que les pages 437, 850, 852, 860 à 865, 936, 942, 944 et 948 : la ligne `CODEPAGE=850,853` écrite par l'installation était refusée au démarrage (« SYS1721: CODEPAGE=850,853 : page de codes non valable (ligne ignoree) », vu sur la console série), et il en allait de même, depuis les trente-deux langues, de `850,869`, `850,57002`... (fonction `CpListOk` de KERNEL/OS2KRNL.PAS). Le noyau accepte maintenant toutes les pages que DOSCALLS connaît : 853, 857, 866, 869, 874, 921, 932, 949, 1006, 1048, 1125, 1258, 1381 et les pages ISCII 57002 à 57011.
+
+Captures (QEMU, CD-ROM d'installation construit comme dans BUILD.sh, disque de 300 Mo) :
+
+<img width="640" height="480" alt="OS2-Zero : installation, liste des langues avec Gaeilge et Malti" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/INSTALL_LANGUES_GA_MT.png" />
+<img width="640" height="480" alt="OS2-Zero : installation en maltais, page Configuration du système (Malta 356, UK English 166)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/INSTALL_CONFIG_MT.png" />
+<img width="640" height="480" alt="OS2-Zero : installation en irlandais, page Configuration du système (Eire 353, UK English 166)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/INSTALL_CONFIG_GA.png" />
+<img width="640" height="480" alt="OS2-Zero : installation en maltais terminée (2387 fichiers copiés)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/INSTALL_FIN_MT.png" />
+
+<b>Essais (QEMU)</b> :
+
+<ul>
+	<li><b>Installation complète en maltais, à la souris</b> : Installation avancée, liste des langues (défilement jusqu'à Malti), choix du maltais : l'assistant passe aussitôt en maltais (« Konfigurazzjoni tas-Sistema », « Ġestjoni tal-enerġija », « Appoġġ għall-adattaturi SCSI ») ; pays <b>Malta (356)</b>, clavier <b>UK English (166)</b> ; création d'une partition de 296 Mo, formatage HPFS, composants (« Logħob u divertiment (Klondike, Ċess...) »), transfert, page de fin « 2387 fajls ikkupjati ». Au démarrage du disque, le bureau est en maltais ; CONFIG.SYS (lu par `FIND` dans une session OS/2 plein écran, tapé avec le clavier UK installé) : `SET LANGUAGE=MT`, `COUNTRY=356,C:\COUNTRY.SYS`, `CODEPAGE=850,853`, `DEVINFO=KBD,UK,C:\KEYBOARD.DCP`.</li>
+	<li><b>Installation complète en irlandais</b> : mêmes étapes (« Cumraíocht an Chórais », « Deighilt an Diosca Chrua », « Formáidiú », page de fin « 2387 comhad cóipeáilte ») ; au démarrage du disque, bureau en irlandais, et plus de message SYS1721 sur la console série.</li>
+	<li><b>CODEPAGE=850,853</b> sur le CD en direct, avec le noyau corrigé : pas de SYS1721 ; dans une session OS/2, `CHCP` affiche 853, `CHCP 853` est acceptée.</li>
+</ul>
+
+<b>Limites</b> :
+
+<ul>
+	<li><b>Sessions texte</b> (fenêtres OS/2 et sessions plein écran) : VIOCALLS et PMVIOP ne connaissent pas la page 853 (`VioSetCp` la refuse) ; le texte y est dessiné avec la police du VGA, et les lettres propres au maltais (ċ ġ ħ ż) n'y ont pas leur glyphe. Seuls Presentation Manager (PMWIN, PMGPI) et l'installation les dessinent.</li>
+	<li><b>Clavier</b> : KEYB n'a ni disposition maltaise (MT 47) ni irlandaise ; l'installation choisit le clavier UK, qui ne permet pas de taper ċ, ġ, ħ, ż ni les voyelles accentuées de l'irlandais.</li>
+	<li>Les glyphes du maltais propres à la page 853 viennent de GNU Unifont (mis en gras) : ils descendent d'environ un point plus bas que les lettres de la police du VGA (même écart que pour les pages 852, 857...).</li>
+	<li>Comme dans les autres langues, les boutons des boîtes de message de PMWIN restent « Oui » et « Non », et les unités « Mo » et « Ko » ne sont pas traduites.</li>
 </ul>
 
 ## Fichiers des exemples au-delà de 1 024 (corrigé)

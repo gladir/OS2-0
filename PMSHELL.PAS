@@ -11171,25 +11171,25 @@ End;
 { --- debut des trente-deux langues (TOOLS/MKLANGS.PY) --- }
 { ECRIT PAR TOOLS/MKLANGS.PY (donnees de TOOLS/LANGUES.PY et
   TOOLS/TRAD/*.TXT) : ne pas modifier a la main.
-  Les 47 langues : LxCode (SET LANGUAGE=), LxCp (page de codes de
+  Les 49 langues : LxCode (SET LANGUAGE=), LxCp (page de codes de
   l'affichage), LxCtry (pays, code de COUNTRY=), LxRtl (1 : ecriture
   de droite a gauche, texte en ordre visuel), LxLatin (nom en lettres
   latines), LxNative (nom dans sa propre ecriture, octets de la page
   LxCp), LxOrder (ordre de la liste des langues : ecritures latines,
   grec, cyrillique, hebreu, arabe, Inde, thai, Asie de l'Est). }
 Const
-  LxN = 47;
-  LxCode : Array[0..46] Of String[4] = (
-    'FR', 'EN', 'GR', 'SP', 'IT', 'ALB', 'PT', 'SE', 'DK', 'JP', 'CN', 'KR', 'RU', 'AR', 'RO', 'BN', 'BG', 'CA', 'HR', 'FI', 'EL', 'GU', 'HE', 'HI', 'HU', 'ID', 'KN', 'KK', 'LT', 'MS', 'ML', 'MR', 'NL', 'NO', 'OR', 'UR', 'PA', 'PL', 'SK', 'SL', 'TA', 'CS', 'TE', 'TH', 'TR', 'UA', 'VI');
-  LxCp : Array[0..46] Of LongInt = (
-    850, 850, 850, 850, 850, 850, 850, 850, 850, 932, 1381, 949, 866, 864, 852, 57003, 866, 850, 852, 850, 869, 57010, 862, 57002, 852, 850, 57008, 1048, 921, 850, 57009, 57002, 850, 850, 57007, 1006, 57011, 852, 852, 852, 57004, 852, 57005, 874, 857, 1125, 1258);
-  LxCtry : Array[0..46] Of LongInt = (
-    33, 1, 49, 34, 39, 355, 351, 46, 45, 81, 86, 82, 7, 785, 40, 880, 359, 34, 385, 358, 30, 91, 972, 91, 36, 62, 91, 997, 370, 60, 91, 91, 31, 47, 91, 92, 91, 48, 422, 386, 91, 421, 91, 66, 90, 380, 84);
-  LxRtl : Array[0..46] Of Byte = (
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-  LxOrder : Array[0..46] Of Byte = (
-    25, 29, 17, 41, 8, 2, 1, 3, 0, 18, 4, 28, 24, 32, 33, 37, 6, 14, 5, 38, 39, 19, 7, 46, 44, 20, 16, 27, 12, 45, 22, 13, 35, 15, 21, 23, 26, 30, 31, 34, 36, 40, 42, 43, 11, 9, 10);
-  LxLatin : Array[0..46] Of String[20] = (
+  LxN = 49;
+  LxCode : Array[0..48] Of String[4] = (
+    'FR', 'EN', 'GR', 'SP', 'IT', 'ALB', 'PT', 'SE', 'DK', 'JP', 'CN', 'KR', 'RU', 'AR', 'RO', 'BN', 'BG', 'CA', 'HR', 'FI', 'EL', 'GU', 'HE', 'HI', 'HU', 'ID', 'KN', 'KK', 'LT', 'MS', 'ML', 'MR', 'NL', 'NO', 'OR', 'UR', 'PA', 'PL', 'SK', 'SL', 'TA', 'CS', 'TE', 'TH', 'TR', 'UA', 'VI', 'GA', 'MT');
+  LxCp : Array[0..48] Of LongInt = (
+    850, 850, 850, 850, 850, 850, 850, 850, 850, 932, 1381, 949, 866, 864, 852, 57003, 866, 850, 852, 850, 869, 57010, 862, 57002, 852, 850, 57008, 1048, 921, 850, 57009, 57002, 850, 850, 57007, 1006, 57011, 852, 852, 852, 57004, 852, 57005, 874, 857, 1125, 1258, 850, 853);
+  LxCtry : Array[0..48] Of LongInt = (
+    33, 1, 49, 34, 39, 355, 351, 46, 45, 81, 86, 82, 7, 785, 40, 880, 359, 34, 385, 358, 30, 91, 972, 91, 36, 62, 91, 997, 370, 60, 91, 91, 31, 47, 91, 92, 91, 48, 422, 386, 91, 421, 91, 66, 90, 380, 84, 353, 356);
+  LxRtl : Array[0..48] Of Byte = (
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+  LxOrder : Array[0..48] Of Byte = (
+    25, 29, 17, 41, 8, 2, 1, 3, 0, 47, 18, 4, 28, 24, 48, 32, 33, 37, 6, 14, 5, 38, 39, 19, 7, 46, 44, 20, 16, 27, 12, 45, 22, 13, 35, 15, 21, 23, 26, 30, 31, 34, 36, 40, 42, 43, 11, 9, 10);
+  LxLatin : Array[0..48] Of String[20] = (
     'Francais',
     'English',
     'Deutsch',
@@ -11236,8 +11236,10 @@ Const
     'Thai',
     'Turkce',
     'Ukrainska',
-    'Tieng Viet');
-  LxNative : Array[0..46] Of String[40] = (
+    'Tieng Viet',
+    'Gaeilge',
+    'Malti');
+  LxNative : Array[0..48] Of String[40] = (
     'Fran'#$87'ais',   { FR }
     'English',   { EN }
     'Deutsch',   { GR }
@@ -11284,7 +11286,9 @@ Const
     #$E4#$B7#$C2,   { TH }
     'T'#$81'rk'#$87'e',   { TR }
     #$93#$AA#$E0#$A0#$F9#$AD#$E1#$EC#$AA#$A0,   { UA }
-    'Ti'#$EA#$EC'ng Vi'#$EA#$F2't');   { VI }
+    'Ti'#$EA#$EC'ng Vi'#$EA#$F2't',   { VI }
+    'Gaeilge',   { GA }
+    'Malti');   { MT }
 
 { numero de la langue du code S (en majuscules) de SET LANGUAGE=, ou
   d'un code aussi reconnu ; -1 s'il est inconnu }
@@ -11354,15 +11358,17 @@ Begin
   If S = 'UKR' Then S := 'UA';
   If S = 'VIE' Then S := 'VI';
   If S = 'VN' Then S := 'VI';
+  If S = 'GLE' Then S := 'GA';
+  If S = 'MLT' Then S := 'MT';
   For K := 0 To LxN - 1 Do
     If LxCode[K] = S Then LxOfCode := K;
 End;
 
-{ textes du bureau dans les langues 15 a 46 : NtOfs[(langue - 15) * NtN
+{ textes du bureau dans les langues 15 a 48 : NtOfs[(langue - 15) * NtN
   + K] (K : numero de TrIdx ; -1 : pas de traduction, texte anglais) }
 Const
   NtN = 513;
-  NtBlob : Array[0..905] Of String[254] = (
+  NtBlob : Array[0..968] Of String[254] = (
     #$13'(CMD.EXE '#$B0' '#$B3#$CC#$DA#$C6#$E8#$BF')'#$EA#$1A'(VirtualBox: '#$BF
     + #$DA#$C6' Ctrl+Del)'#$08'12 '#$B6#$C1#$E8#$BD#$DA#$08'24 '#$B6#$C1#$E8#$BD
     + #$DA#$09'3 '#$D7#$E1#$B3#$E1#$C6#$E8#$BF#$09'5 '#$D7#$E1#$B3#$E1#$C6#$E8
@@ -19568,8 +19574,330 @@ Const
     + #$08'Slovenia'#$06'Nam T'#$FD#$0E'Qua'#$D2'n tri'#$F2' CMS'#$0F'M'#$E1'y chu'#$D2
     + ' Gopher'#$0C'M'#$E1'y chu'#$D2' Git'#$0C'M'#$E1'y chu'#$D2' FTP'#$10'Qua'#$D2
     + 'n tri'#$F2' JURON'#$16'Nhi'#$EA#$F2't '#$F0#$F4#$F2' v'#$E0' '#$F0'i'#$EA
-    + #$F2'n '#$E1'p');
-  NtOfs : Array[0..16415] Of LongInt = (
+    + #$F2'n '#$E1'p'#$1C'(CMD.EXE agus na h',
+    'orduithe).'#$1F'(VirtualBox: Ctrl ar dheis+Del)'#$11'12 uair an chloig'#$11
+    + '24 uair an chloig'#$09'3 soicind'#$09'5 soicind'#$09'Map'#$A0'lacha'#$11
+    + 'Gn'#$A1'omhaire comhr'#$A0#$07'Cabhair'#$0D'Cabhair - T'#$A1'r'#$0E'Cabhair - Luch'#$11
+    + 'Cabhair na Deisce'#$08'~Cabhair'#$09'An Alb'#$A0'in'#$0C'An Ghearm'#$A0
+    + 'in'#$18'Tuirlingt ar an nGealach'#$13'Meirice'#$A0' Laidin',
+    'each'#$07'Anagram(Anatama'#$A1'ocht 3T an Ch'#$A2'rais Imshruthaithe'#$09
+    + 'Impiri'#$A3'il'#$1B'Bliain, m'#$A1', l'#$A0' (BBBB/MM/LL)'#$08'Cealaigh'#$0C
+    + 'R'#$82'amhamharc:'#$0F'Cuir i bhfeidhm'#$18'Br'#$A3'igh Ctrl+Alt+Del chun'#$0D
+    + 'Iarn'#$A2'in (PM):'#$0B'Ailtireacht'#$15'Cartlann chomhbhr'#$A3'ite'#$07
+    + 'Airgead'#$04'M'#$A3'ch'#$07'M'#$A3'ch...'#$13'F'#$A0'istine na R'#$82'alta'#$A1
+    + #$0E'R'#$82'alteola'#$A1,
+    'ocht'#$10'Fuaim Dhigiteach'#$0A'An Astr'#$A0'il'#$0C'Maidin (AM):'#$0E
+    + 'Eitl'#$A1'ocht 1942'#$08'~M'#$A3'ch...'#$0C'Daorchluiche'#$08'DOS '#$A2
+    + ' A:'#$15'Atari ST l'#$A0'nsc'#$A0'ile'#$A0'in'#$11'Fuinneog Atari ST'#$0E
+    + 'Fuinneog Amiga'#$12'Amiga l'#$A0'nsc'#$A0'ile'#$A0'in'#$19'OS-9 Level I i bhfuinneog'#$19
+    + 'OS-9 Level I l'#$A0'nsc'#$A0'ile'#$A0'in'#$1A'OS-9 Level II i bhfuinneog'#$1A
+    + 'OS-9 Leve',
+    'l II l'#$A0'nsc'#$A0'ile'#$A0'in'#$11'Bash i bhfuinneog'#$11'Bash l'#$A0
+    + 'nsc'#$A0'ile'#$A0'in'#$15'WIN-OS/2 i bhfuinneog'#$15'WIN-OS/2 l'#$A0'nsc'#$A0
+    + 'ile'#$A0'in'#$1E'Zero PowerSheller i bhfuinneog'#$1E'Zero PowerSheller l'#$A0
+    + 'nsc'#$A0'ile'#$A0'in'#$06'Cogadh'#$0D'Cath Tancanna'#$0D'Cath Farraige'#$09
+    + 'An Bheilg'#$0A'Bill'#$82'arda'#$A1#$03'B'#$A0'n'#$04'Gorm'#$07'D'#$A3'ghorm'#$0D
+    + 'Leabhar N'#$A2'ta'#$A1#$0D'An Croc',
+    'had'#$A2'ir'#$1B'Cnaipe 1: roghnaigh, oscail'#$1E'Cnaipe 2: roghchl'#$A0
+    + 'ir, tarraing'#$0B'An Bhrasa'#$A1'l'#$08'Cr'#$82'-umha'#$0A'Stiallaire'#$04
+    + 'Donn'#$05'Deasc'#$0A'Fr'#$A0'ma Bloc'#$09#$B5'ireamh'#$A0'n'#$07'F'#$82
+    + 'ilire'#$0F'Leabhar Seolta'#$A1#$07'Ceamara'#$07'Ceanada'#$06'Cumais'#$13
+    + 'Cumais an Sc'#$A0'ile'#$A0'in'#$0E'Briseoir Br'#$A1'c'#$A1#$14'D'#$A3'cheist na Saighead'#$1C
+    + 'T'#$A0' an r'#$A1'omhaire seo i',
+    'n '#$A3's'#$A0'id'#$08'Athraigh'#$0A'Cliant FTP'#$0D'Cliant GitHub'#$0D
+    + 'Cliant Gopher'#$0A'Cliant IRC'#$0A'Cliant SSH'#$12'Cliant SourceForge'#$0A
+    + 'Cliant SVN'#$0E'Cliant Torrent'#$0D'Cliant Usenet'#$09'Greamaigh'#$18'Greamaigh an ~t-aicearra'#$07
+    + 'C'#$A2'im'#$82'ad'#$10'Cosaint Di'#$A3'rac'#$A0'n'#$11'M'#$82'adar Deicibeil'#$A1
+    + #$11#$B5'iritheoir Geiger'#$05'Socr'#$A3#$11'Socr'#$A3' na gcnaip',
+    #$A1':'#$10'Socr'#$A3' an Ch'#$A2'rais'#$0A'Deimhnithe'#$12'Nasc Deisce Cianda'#$17
+    + 'Tiontaire Form'#$A0'ide F'#$A1'se'#$0F'C'#$A2'ipe'#$A0'il Diosca'#$15'Dath c'#$A3
+    + 'lra na deisce:'#$09'Dathanna:'#$12'Dathanna na Deisce'#$13'T'#$A2'raitheoir Mianach'#$05
+    + 'Gearr'#$16'C'#$A2'ip~e'#$A0'il an diosca...'#$15'Cruthaigh ceann ~eile'#$13
+    + 'Cruthaigh ~aicearra'#$11'Cogant'#$A2'ir Milse'#$A0'n'#$0B'C'#$A2'ca',
+    'ireacht'#$04'Cian'#$0B'Cian dorcha'#$10'DOS l'#$A0'nsc'#$A0'ile'#$A0'in'#$07
+    + 'T'#$A0'iplis'#$0C'An Danmhairg'#$04'D'#$A0'ta'#$0C'Deach'#$A3'lacha:'#$10
+    + 'Deimhnigh roimh:'#$11'L'#$A1'n'#$A1'ocht Cheimice'#$0F'Doicim'#$82'ad ~HTML'#$10
+    + 'Doicim'#$82'ad ~t'#$82'acs'#$07'D'#$A2'imin'#$A1#$08'Fillte'#$A0'n'#$0B
+    + 'D'#$82'chlice'#$A0'il'#$D1'D'#$82'chlice'#$A0'il: tarraing an sleamhn'#$A0
+    + 'n, ansin d'#$82'chlice'#$A0'il sa limist'#$82'ar t'#$A0'st'#$A0'la (',
+    'athra'#$A1'onn s'#$82' dath m'#$A0' aithn'#$A1'tear an d'#$82'chlice'#$A0
+    + 'il). Luas rianaithe: an fad a ghluaiseann an pointeoir don ghluaiseacht ch'#$82
+    + 'anna den luch.'#$08'Ficheall'#$08'Sc'#$A0'ile'#$A0'n'#$10'Eagarth'#$A2
+    + 'ir Heics'#$07'Ionchur'#$09'An Sp'#$A0'inn'#$0E'T'#$A0'st'#$A0'il OpenGL'#$0D
+    + 'T'#$A0'st'#$A0'il anseo'#$0E'Aithriseoir PC'#$12'Na St'#$A0'it Aontaithe'#$0A
+    + 'Toch',
+    'alt'#$A2'ir'#$13'Taisc'#$82'ala'#$A1' OS2-Zero'#$08'Fuinneog'#$0C'Fuinneog DOS'#$0D
+    + 'Fuinneog OS/2'#$0F'Log'#$A0'il amach...'#$0F'Comhad Orduithe'#$0D'Comhad Sonra'#$A1
+    + #$0D'An Fhionlainn'#$06'Eitilt'#$0F'Form'#$A0'id an ama:'#$09'Form'#$A0
+    + 'idi'#$A3#$0A'An Fhrainc'#$11'R'#$A0'ta athnuachana:'#$0A'Ginear'#$A0'lta'#$15
+    + 'Bainisteoir Gl'#$82'asanna'#$14'Bainisteoir Tascanna'#$15'Tarraing agus s',
+    'caoil:GTarraing r'#$82'ad ar an stiallaire (cnaipe 2 na luiche) chun '#$82
+    + ' a scriosadh.'#$0E'Cill Fola Bh'#$A0'n'#$04'Frog'#$0F'Grep do OS2Zero'#$0C
+    + 'Liath '#$82'adrom'#$0C'Liath dorcha'#$11'Ginead'#$A2'ir Fractal'#$10'Ginead'#$A2
+    + 'ir Sudoku'#$0F'Ginead'#$A2'ir L'#$A3'bra'#$14'Ginead'#$A2'ir Crosfhocal'#$02
+    + 'Am'#$05'Stair'#$14'Sc'#$82'al na Feirme Bige"Haca - Srai',
+    'th N'#$A0'isi'#$A3'nta an Artaigh'#$04'Clog"N'#$A1' f'#$82'idir r'#$82
+    + 'ad a scaoileadh anseo.'#$13'Faisn'#$82'is an Ch'#$A2'rais'#$0F'Ionradh '#$A2
+    + 'n Sp'#$A0's'#$12'Leid Ordaithe OS/2'#$09'An Iod'#$A0'il'#$0B'An tSeap'#$A0
+    + 'in'#$03'Bu'#$A1#$07'Cluich'#$A1#$1B'L'#$A0', m'#$A1', bliain (LL/MM/BBBB)'#$18
+    + 'Apacailipsis na Smilings"Coinn'#$A1'tear an teanga in CONFIG.SYS'#$06'Teanga%Teanga',
+    ' na r'#$A1'omhchl'#$A0'r (SET LANGUAGE=):9N'#$A1' f'#$82'idir an Bainisteoir Tascanna (TASKMGR.EXE) a aimsi'#$A3
+    + '.'#$0B'An Pluim'#$82'ir'#$0B'Tiom'#$A0'nt'#$A0'n A'#$0E'Seinnteoir MP3'#$0A
+    + 'Tiom'#$A0'nt'#$A0'in'#$04'Mall'#$0B'Na Smilings'#$16'Boilgeoga an Mhartaigh'#$15
+    + 'Cluich'#$A1' an Gheimhridh'#$0F'Liosta Fuinneog'#$10'Liosta fuinneog:'#$04
+    + 'L'#$A2'g'#$A2'/L'#$A2'g'#$A2' a thaispe',
+    #$A0'ntar nuair a thosa'#$A1'onn an deasc:'#$0A'F'#$A2'ill'#$A1'ocht'#$04
+    + 'Fada'#$0B'Fad an rian'#$10'Maigeanta dorcha'#$0F'Mahjongg Aonair'#$19'Shift + clice'#$A0
+    + 'il cnaipe 1'#$10'Luamh'#$A0'n sti'#$A3'rtha'#$06'P'#$A2'sadh'#$0A'Matamaitic'#$12
+    + 'M'#$A0'istir na bhFocal'#$10'M'#$A0'istir an Ch'#$A2'id'#$17'Roghchl'#$A0
+    + 'ir chomhth'#$82'acs:'#$13'Teachtaire Telegram'#$07'Tomhais'#$08'M'#$82
+    + 'adrach'#$0B'C',
+    #$82'adchosach'#$06'Uaini'#$A3#$09'Teimpl'#$82'id'#$1B'M'#$A1', l'#$A0', bliain (MM/LL/BBBB)'#$05
+    + 'Mo Z'#$A3#$08'Ilmhe'#$A0'in'#$13'Brabhs'#$A0'la'#$A1' Gr'#$82'as'#$A0'in'#$04
+    + 'Dubh'#$0A'Uimhreacha'#$08'An Iorua'#$03'Nua'#$14'D'#$A1'fhabht'#$A2'ir OS2-Zero'#$19
+    + 'Eola'#$A1'ocht na mBriongl'#$A2'id'#$A1#$02#$E0'r'#$14'R'#$A1'omhaire faoi Ghlas'#$0C
+    + 'Ord an d'#$A0'ta:'#$0D'Uirlis Imirce'#$0A'Uirlis'#$A1' IS'#$0E'Uirlis'#$A1
+    + ' L'#$A1'onra'#$1F'Log'#$A0'ilte i',
+    'steach mar: '#$E9's'#$A0'ideoir#R'#$82'ad at'#$A0' oscailte cheana a oscailt:'#$15
+    + 'Oscail sa ~Taisc'#$82'ala'#$A1#$05'P'#$82'int'#$0B'R'#$82'amhshocr'#$A3
+    + #$0C'Ord ~aib'#$A1'tre'#$12'De r'#$82'ir ~catag'#$A2'ire'#$0F'Deighilt Diosca'#$09
+    + 'Gan luch.'#$07'Foighne'#$03'T'#$A1'r'#$E5'T'#$A1'r: c'#$A2'id agus form'#$A0
+    + 'id'#$A1' na t'#$A1're (l'#$A1'ne COUNTRY= in CONFIG.SYS). Am, D'#$A0'ta, Uimhreacha: f',
+    'orm'#$A0'id'#$A1' do r'#$A1'omhchl'#$A0'ir Presentation Manager (OS2.INI, PM_National). Cealaigh: luachanna ag oscailt an leabhair; R'#$82
+    + 'amhshocr'#$A3': luachanna na t'#$A1're.'#$0A'An '#$D6'silt'#$A1'r$C'#$A3
+    + 'rs'#$A2'ir c'#$A2'im'#$82'id (rian an phointeora)'#$0A'Pointeoir'#$A1#$0F
+    + 'An Phortaing'#$82'il'#$13'Ionad na siombaile:'#$0C'T'#$A0'irgi'#$A3'lacht'#$08
+    + 'Ai',
+    'r'#$A1'onna'#$13'Ceithre as a Ch'#$82'ile'#39'Nuair at'#$A0' r'#$82'ad leis an ainm c'#$82
+    + 'anna ann:'#$08'Babhl'#$A0'il'#$04'Tapa'#$14'Tagairt na nOrduithe'#$0B'Athainmnigh'#$16
+    + 'Taifeach an sc'#$A0'ile'#$A0'in:'#$0D'D'#39#$82'irigh leis'#$05'Dearg'#$08
+    + 'D'#$A3'dhearg'#$07'R'#$A3'il'#$82'id'#$13'An R'#$A1'ocht Aontaithe'#$1C
+    + 'Achoimre Uathoibr'#$A1'och (Sumy)'#$09'Eola'#$A1'ocht'#$0D'Deighilteoir:'#$14
+    + 'Deighil',
+    'teoir liosta:'#$16'Deighilteoir deach'#$A3'il:'#$16'Deighilteoir na m'#$A1
+    + 'lte:'#$18'Freastala'#$A1' Deisce Cianda'#$0E'Freastala'#$A1' SSH'#$13'Freastala'#$A1
+    + ' Gr'#$82'as'#$A0'in'#$12'Freastala'#$A1' Cluich'#$A1#$13'Insamhl'#$A2'ir Pl'#$A0
+    + 'in'#$82'ad'#$05'Sacar'#$19'Cluiche Aonair - Klondike'#$0E'Toll'#$A0'n Gaoithe'#$1C
+    + 'Luch - moill na d'#$82'chlice'#$A0'la:'#$B3'Luch: clice'#$A0'il chun',
+    ' roghn'#$A3', d'#$82'chlice'#$A0'il chun oscailt, cnaipe 2 don roghchl'#$A0
+    + 'r. M'#$82'archl'#$A0'r: saigheada, Enter, Shift+F10 (roghchl'#$A0'r), Ctrl+Esc (fuinneoga), F5, Del, Backspace, Alt+F4.'#$0B
+    + 'Staitistic'#$A1#$13'Staitistic'#$A1' Cluich'#$A1'8N'#$A1'l staitistic'#$A1
+    + ' cluich'#$A1' ar f'#$A0'il (GAMERS.DLL ar iarraidh)'#$13'Stai',
+    'tistic'#$A1' Teochta'#$0C'An tSualainn'#$0A'An Eilv'#$82'is'#$06'Scrios'#$13
+    + 'Siombail airgeadra:'#$05'C'#$A2'ras'#$0E'C'#$A2'ras OS2-Zero'#$0D'Sl'#$A0
+    + 'nd'#$A0'il OS/2'#$13'An T'#$A0'bla Peiriadach'#$13'M'#$82'id an phointeora:'#$10
+    + 'Maol'#$A0'n Rianaithe'#$0E'Teicneola'#$A1'ocht'#$08'Teilif'#$A1's'#$0F
+    + 'T'#$A0'st'#$A0'il Ualaigh'#$0F'T'#$A0'st'#$A0'il Tiom'#$A0'na'#$08'X agus O'#$0B
+    + 'X agus O 3T'#$07'Teideal'#$08'Teideal:'#$11'T',
+    'eideal an r'#$82'ada:'#$0A'T'#$A3'ir Hanoi'#$13'Aistritheoir Teanga'#$0D
+    + 'Gaiste Luiche,An iomarca fuinneog oscailte. D'#$A3'n ceann acu.#An iomarca seisi'#$A3
+    + 'n: d'#$A3'n r'#$A1'omhchl'#$A0'r.'#$0C'Tr'#$A2'faithe do1N'#$A1' f'#$82
+    + 'idir fillte'#$A0'n a scaoileadh isteach ann f'#$82'in.MN'#$A1' f'#$82'idir tiom'#$A0
+    + 'nt'#$A0'n a bhogadh n'#$A0' a ch'#$A2'ipe'#$A0'il; cr',
+    'utha'#$A1'onn Ctrl+Shift aicearra.'#$13'Riarach'#$A0'n UniPascal'#$0A#$90
+    + 'igeand'#$A0'il.'#$E9's'#$A0'id an Bainisteoir Tascanna chun feidhmchl'#$A0
+    + 'r VCCTL - Stroighin agus Coincr'#$82'it'#$1C'Cuir an R'#$A1'omhaire faoi Ghlas'#$04
+    + 'Glas'#$0B'Glas dorcha'#$07'F'#$A1'or'#$A3'l'#$A3#$12'Amharc'#$A2'ir '#$D6
+    + 'omh'#$A0'nna'#$0E'Amharc'#$A2'ir F'#$A1'se'#$0E'Luas rianaithe'#$14'Nialas tos',
+    'aigh (0.5)'#$1E'taispe'#$A0'in an fhuinneog at'#$A0' ann'#$18'cuir uimhir leis an ainm#nach bhfuil ag freagairt a dh'#$A3
+    + 'nadh.'#$04'dada)tabhair rabhadh agus n'#$A0' cruthaigh an r'#$82'ad'#$11
+    + 'b'#$A0'n, iml'#$A1'ne dhubh'#$0F'cnaipe 1 amh'#$A0'in'#$18'cnaipe 2 (agus cnaipe 1)'#$1E
+    + 'cnaip'#$A1' malartaithe (ciot'#$A2'gach)'#$11'clice'#$A0'il cnaip',
+    'e 2'#$1A'clice'#$A0'il cnaipe 3 (an l'#$A0'r) d'#$82'chlice'#$A0'il cnaipe 1 ar an deasc'#$09
+    + 'deas'#$A2'gach'#$0A'go mion...'#$10#$82' a dh'#$A1'ghlas'#$A0'il.'#$1B
+    + 'agus cuireadh faoi ghlas '#$82'.#agus '#$A3's'#$A0'ideann na r'#$A1'omhchl'#$A0
+    + 'ir nua '#$A1#$1A'minic'#$A1'ocht ingearach in Hz'#$09'ciot'#$A2'gach'#$0D
+    + 'm'#$A2'r (32 x 32)'#$0F'go dt'#$A1' clice'#$A0'il'#$13'an c'#$A2'ras a mh'#$A3
+    + 'chadh'#$14'f',
+    'illte'#$A0'n a scriosadh'#$1E'comhad n'#$A2' aicearra a scriosadh leithead x airde x l'#$A1
+    + 'on dathanna'#$11'dubh, iml'#$A1'ne bh'#$A0'n'#$0F'gn'#$A0'th (16 x 16)'#$13
+    + 'oscail fuinneog nua'#$0A'leagan 0.1 ~Anail'#$A1'sigh/Deisigh an diosca...'#$09
+    + '~Fillte'#$A0'n'#$16'Fillte'#$A0'n ~tuismitheora'#$14'~Taisc'#$82'ala'#$A1
+    + ' OS2-Zero'#$17'~Easp'#$A2'rt'#$A0'il staiti',
+    'stic'#$A1#$04'~D'#$A3'n'#$10'~Comhad orduithe'#$18'~Form'#$A0'idigh an diosca...'#$15
+    + '~Bainisteoir Tascanna'#$13#$D6'omh'#$A0' ~mhapa giot'#$A0'n'#$1A'~Iomp'#$A2
+    + 'rt'#$A0'il staitistic'#$A1'...'#$14'~Faisn'#$82'is an ch'#$A2'rais'#$1B
+    + 'I~nbh'#$82'artaigh an roghn'#$A3'ch'#$A0'n'#$14'Leid ordaithe ~anseo'#$10
+    + '~Liosta fuinneog'#$1E'~Cuir in eagar (Leabhar N'#$A2'ta'#$A1')'#$14'~Brabhs'#$A0
+    + 'la'#$A1' Gr',
+    #$82'as'#$A0'in'#$0C'Gan ~s'#$A2'rt'#$A0'il'#$04'~Nua'#$07'~Oscail'#$18
+    + '~Socruithe an ch'#$A2'rais...'#$09'~Air'#$A1'onna'#$09'~Eagraigh'#$1D'Staitistic'#$A1
+    + ' ~mionsonraithe...'#$08'~S'#$A2'rt'#$A0'il'#$09'Socruithe'#$11'Leathanach 1 de 1%Athra'#$A1
+    + 'onn an deasc teanga l'#$A0'ithreach.'#$06'~Gearr'#$09'~C'#$A2'ipe'#$A0
+    + 'il'#$0A'Grea~maigh'#$13'~Roghnaigh gach rud'#$0A'~Athnuaigh'#$0A'~Scrios...'#$0F
+    + 'A',
+    'thai~nmnigh...'#$05'C'#$A3'lra'#$13'C'#$A3'lra na ~deisce...'#$10'C'#$A3
+    + 'lra na deisce:'#$0D'Dath soladach'#$05#$D6'omh'#$A0#$14'Comhad '#$A1'omh'#$A0
+    + ' (.BMP):'#$15'Taispe'#$A0'int na h'#$A1'omh'#$A0':'#$10'Gn'#$A0'th (l'#$A0
+    + 'raithe)'#$07'T'#$A1'lithe'#$05'S'#$A1'nte'#$12'Sc'#$A0'laithe chun lu'#$A1
+    + #$0D#$D6'omh'#$A0' dol'#$82'ite'#$07'Dath...'#$09'M'#$82'archl'#$A0'r'#$0C
+    + 'Leagan amach'#$1C'Leagan amach an mh'#$82'archl'#$A0'ir:'#$14'Leagan am',
+    'ach reatha:'#$10'Leathanach c'#$A2'id:'#$0F'Gorm: le Alt Gr'#$15'Dearg: eochair mharbh.Athraithe l'#$A0
+    + 'ithreach, coinnithe in CONFIG.SYS.3Don seisi'#$A3'n seo amh'#$A0'in (CONFIG.SYS gan choinne'#$A0
+    + 'il).'#$13'Cabhair - M'#$82'archl'#$A0'r'#$D0'Leagan amach: roghna'#$A1
+    + 'tear sa liosta '#$82', tugtar don eithne '#$82' l'#$A0'ithreac',
+    'h (gach seisi'#$A3'n) agus coinn'#$A1'tear in CONFIG.SYS '#$82' (DEVINFO=KBD). L'#$A1
+    + 'n'#$A1'ocht: Shift thuas, gn'#$A0'th th'#$A1'os, Alt Gr i ngorm, eochair mharbh i ndearg.'#$17
+    + 'Moill roimh athdh'#$82'anamh'#$0F'R'#$A0'ta athdh'#$82'anta'#$05'Gearr'#$04
+    + 'Fada'#$11'Fraincis Cheanada'#$0A'An tSeicia'#$09'An Ung'#$A0'ir'#$0B'An Pholainn'#$15
+    + 'Fraincis na',
+    ' hEilv'#$82'ise'#$17'Gearm'#$A0'inis na hEilv'#$82'ise'#$0C'An tSl'#$A2
+    + 'iv'#$82'in'#$0B'An I'#$A3'gslaiv'#$0D'Riarach'#$A0'n CMS'#$11'Freastala'#$A1
+    + ' Gopher'#$0E'Freastala'#$A1' Git'#$0E'Freastala'#$A1' FTP'#$0F'Riarach'#$A0
+    + 'n JURON'#$12'Teocht agus Voltas'#$15'(CMD.EXE u l-kmandi). (VirtualBox: Ctrl tal-lemin+Del)'#$0C
+    + '12-il sieg'#$E8'a'#$09'24 sieg'#$E8'a'#$09'3 sekondi'#$09'5 sekondi',
+    #$11'Assenjazzjonijiet'#$18'A'#$E5'ent tal-konversazzjoni'#$08'G'#$E8'ajnuna'#$11
+    + 'G'#$E8'ajnuna - Pajji'#$BE#$0F'G'#$E8'ajnuna - Maws'#$14'G'#$E8'ajnuna tad-Desktop'#$09
+    + '~G'#$E8'ajnuna'#$0A'L-Albanija'#$0B'Il-'#$E4'ermanja'#$12'In'#$BE'ul fuq il-Qamar'#$10
+    + 'L-Amerika Latina'#$09'Anagramma%Anatomija 3D tas-Sistema '#$92'irkolatorja'#$09
+    + 'Imperjali'#$1D'Sena, xahar, jum (S',
+    'SSS/XX/JJ)'#$0A'Ikkan'#$91'ella'#$0B'Previ'#$BE'joni:'#$07'Applika'#$18
+    + 'Ag'#$E8'fas Ctrl+Alt+Del biex'#$14'Wara nofsinhar (PM):'#$0B'Arkitettura'#$12
+    + 'Arkivju kompressat'#$05'Fidda'#$04'Itfi'#$07'Itfi...'#$0C'Astromanzija'#$0B
+    + 'Astronomija'#$0E'Awdjo Di'#$E5'itali'#$0B'L-Awstralja'#$0E'Filg'#$E8'odu (AM):'#$13
+    + 'Avjazzjoni tal-1942'#$08'~Itfi...'#$0B'DOS minn A:'#$13'Atari ST',
+    ' skrin s'#$E8'i'#$E8#$0E'Tieqa Atari ST'#$0B'Tieqa Amiga'#$10'Amiga skrin s'#$E8
+    + 'i'#$E8#$14'OS-9 Level I f'#39'tieqa'#$17'OS-9 Level I skrin s'#$E8'i'#$E8
+    + #$15'OS-9 Level II f'#39'tieqa'#$18'OS-9 Level II skrin s'#$E8'i'#$E8#$0C
+    + 'Bash f'#39'tieqa'#$0F'Bash skrin s'#$E8'i'#$E8#$10'WIN-OS/2 f'#39'tieqa'#$13
+    + 'WIN-OS/2 skrin s'#$E8'i'#$E8#$19'Zero PowerSheller f'#39'tieqa'#$1C'Zero PowerShel',
+    'ler skrin s'#$E8'i'#$E8#$06'Gwerra'#$16'Battalja tat-Tankijiet'#$0F'Battalja Navali'#$09
+    + 'Il-Bel'#$E5'ju'#$07'Biljard'#$05'Abjad'#$03'Blu'#$08'Blu skur'#$0E'Blokk tan-Noti'#$08
+    + 'Il-Forka'#$18'Buttuna 1: ag'#$E8#$BE'el, ifta'#$E8#$17'Buttuna 2: menus, i'#$E5
+    + 'bed'#$09'Il-Bra'#$BE'il'#$05'Bron'#$BE#$08'Qattieg'#$E8#$08'Kannella'#$07
+    + 'Desktop'#$10'Qafas tal-Blokki'#$0C'Kalkolatri'#$91'i'#$0A'Kalendarju'#$13,
+    'Ktieb tal-Indirizzi'#$06'Kamera'#$09'Il-Kanada'#$0C'Kapa'#$91'itajiet'#$17
+    + 'Kapa'#$91'itajiet tal-Iskrin'#$10'Kisser tal-Briks'#$11'Puzzle tal-Vle'#$E5
+    + 'e'#$E5#$1C'Dan il-kompjuter qed jintu'#$BE'a'#$05'Ibdel'#$0B'Klijent FTP'#$0E
+    + 'Klijent GitHub'#$0E'Klijent Gopher'#$0B'Klijent IRC'#$0B'Klijent SSH'#$13
+    + 'Klijent SourceForge'#$0B'Klijent SVN'#$0F'Klijent Torr',
+    'ent'#$0E'Klijent Usenet'#$06'Wa'#$E8#$E8'al'#$13'Wa'#$E8#$E8'al ix-~shortcut'#$06
+    + 'Kometa'#$13'Difi'#$BE'a mill-Missili'#$12'Miter tad-De'#$91'ibels'#$0E
+    + 'G'#$E8'addad Geiger'#$0F'Konfigurazzjoni'#$1C'Konfigurazzjoni tal-buttuni:'#$1B
+    + 'Konfigurazzjoni tas-Sistema'#$08'Konfermi'#$1D'Konnessjoni mad-Desktop Remot!Konvertitur tal-Formati tal-Vidjo'#$0F
+    + 'K',
+    'opja tad-Diska'#$1D'Kulur tal-isfond tad-desktop:'#$07'Kuluri:'#$12'Kuluri tad-Desktop'#$15
+    + 'Ka'#$91#$91'atur tal-Minerali'#$05'Qasir'#$13'I~kkopja d-diska...'#$0C
+    + 'O'#$E8'loq ~ie'#$E8'or'#$0F'O'#$E8'loq ~shortcut'#$0C'Kiel il-'#$E7'elu'#$06
+    + 'Tisjir'#$04#$92'jan'#$09#$92'jan skur'#$0E'DOS skrin s'#$E8'i'#$E8#$04
+    + 'Dama'#$0C'Id-Danimarka'#$04'Data'#$09'De'#$91'imali:'#$11'Ikkonferma qabel:'#$13
+    + 'Tpin',
+    #$E5'ija tal-Kimika'#$0E'Dokument ~HTML'#$0E'Dokument ~test'#$06'Domino'#$06
+    + 'Folder'#$0C'Klikk doppju'#$D6'Klikk doppju: i'#$E5'bed il-cursor, imbag'#$E8
+    + 'ad ag'#$E8'mel klikk doppju fi'#$BE'-'#$BE'ona tat-test (tibdel il-kulur jekk il-klikk doppju jintg'#$E8
+    + 'araf). Velo'#$91'it'#$85' tal-moviment: id-distanza li jimxi l-pointe',
+    'r g'#$E8'all-istess moviment tal-maws.'#$04#$92'ess'#$05'Skrin'#$0A'Editur Hex'#$04
+    + 'D'#$E8'ul'#$06'Spanja'#$0B'Test OpenGL'#$0C'Ipprova hawn'#$0F'Emulatur tal-PC'#$0E
+    + 'L-Istati Uniti'#$08'Skavatur'#$13'Esploratur OS2-Zero'#$05'Tieqa'#$09'Tieqa DOS'#$0A
+    + 'Tieqa OS/2'#$15'O'#$E8'ro'#$E5' mis-sessjoni...'#$0F'Fajl tal-Kmandi'#$0D
+    + 'Fajl tad-Data'#$0C'Il-Finlandja'#$07'Titjira'#$0F'F',
+    'ormat tal-'#$E8'in:'#$0A'Formattjar'#$06'Franza'#$15'Rata ta'#39' a'#$E5
+    + #$E5'ornament:'#$08#$E4'enerali'#$13'Mani'#$E5'er tal-Apparat'#$13'Mani'#$E5
+    + 'er tal-Kompiti'#$0E'I'#$E5'bed u itlaq:?I'#$E5'bed o'#$E5#$E5'ett fuq il-qattieg'#$E8
+    + ' (buttuna 2 tal-maws) biex t'#$E8'assru.'#$16#$92'ellula Bajda tad-Demm'#$05
+    + #$BD'rin'#$E5#$11'Grep g'#$E8'al OS2Zero'#$08'Gri'#$BE' '#$91'ar'#$09'Gri'#$BE
+    + ' skur'#$16#$E4'ener',
+    'atur tal-Frattali'#$14#$E4'eneratur tas-Sudoku'#$17#$E4'eneratur tal-Labirinti'#$17
+    + #$E4'eneratur tat-Tislibiet'#$03#$E7'in'#$06'Storja'#$1B'Storja tar-Razzett i'#$BE
+    + '-'#$BD'g'#$E8'ir+Hockey - Il-Kampjonat Nazzjonali tal-Artiku'#$06'Arlo'#$E5
+    + #$E5'!O'#$E5#$E5'ett ma jistax jitqieg'#$E8'ed hawn.'#$19'Informazzjoni tas-Sistema'#$16
+    + 'Inva'#$BE'joni mill-Is',
+    'pazju'#$16'Prompt tal-Kmandi OS/2'#$08'L-Italja'#$09'Il-'#$E4'appun'#$05
+    + 'Isfar'#$06'Log'#$E8'ob'#$1D'Jum, xahar, sena (JJ/XX/SSSS)'#$19'L-Apokalissi tas-Smilings'#$1E
+    + 'Il-lingwa tin'#$BE'amm f'#39'CONFIG.SYS'#$06'Lingwa%Lingwa tal-programmi (SET LANGUAGE=):/Il-Mani'#$E5
+    + 'er tal-Kompiti (TASKMGR.EXE) ma nstabx.'#$09'Il-Plamer'#$07'Dra',
+    'jv A'#$0A'Plejer MP3'#$06'Drajvs'#$07'Bil-mod'#$0B'Is-Smilings'#$16'Il-B'#$BE
+    + 'ie'#$BE'aq tal-Marzjan'#$10'Log'#$E8'ob tax-Xitwa'#$10'Lista tat-Twieqi'#$11
+    + 'Lista tat-twieqi:'#$1F'Logo muri meta jibda d-desktop:'#$0B'Divertiment'#$04
+    + 'Twil'#$0C'Tul tad-denb'#$0C'Ma'#$E5'enta skur'#$12'Mahjongg Solitarju'#$1B
+    + 'Shift + klikk tal-buttuna 1'#$08'Joystick'#$04'Tie'#$E5#$0A,
+    'Matematika'#$10'Kaptan tal-Kliem'#$11'Kaptan tal-Kodi'#$91'i'#$12'Menus tal-kuntest:'#$13
+    + 'Messa'#$E5#$E5'ier Telegram'#$04'Kejl'#$07'Metriku'#$0A#$92'entopiedi'#$08
+    + #$E7'inijiet'#$07'Mudelli'#$1D'Xahar, jum, sena (XX/JJ/SSSS)'#$0D'I'#$BE
+    + '-'#$BD'oo Tieg'#$E8'i'#$0A'Multimedja'#$0F'Braw'#$BE'er tal-Web'#$05'Iswed'#$05
+    + 'Numri'#$0B'In-Norve'#$E5'ja'#$04#$E4'did'#$15'Debugger ta'#39' OS2-Zero'#$0B
+    + 'Onirol',
+    'o'#$E5'ija'#$05'Deheb'#$12'Kompjuter Imsakkar'#$0F'Ordni tad-data:'#$16
+    + 'G'#$E8'odda tal-Migrazzjoni'#$0D'G'#$E8'odod tal-IA'#$12'G'#$E8'odod tan-Netwerk'#$12
+    + 'D'#$E8'alt b'#$E8'ala: Utent"Meta tifta'#$E8' o'#$E5#$E5'ett li di'#$E5
+    + #$85' miftu'#$E8':'#$14'Ifta'#$E8' fl-~Esploratur'#$07'Pittura'#$0A'Predefinit'#$11
+    + 'Ordni ~alfabetika'#$14'Skont il-~kategorija'#$0E'Qsim tad-Diski'#$0C'L-e',
+    'bda maws.'#$08'Pa'#$91'enzja'#$06'Pajji'#$BE#$EA'Pajji'#$BE': kodi'#$91
+    + 'ijiet u formati tal-pajji'#$BE' (linja COUNTRY= f'#39'CONFIG.SYS). '#$E7
+    + 'in, Data, Numri: formati tal-programmi ta'#39' Presentation Manager (OS2.INI, PM_National). Ikkan'#$91
+    + 'ella: valuri meta nfeta'#$E8' in-notebook; Predefinit: valuri tal-p',
+    'ajji'#$BE'.'#$08'L-Olanda Cursor kometa (denb tal-pointer)'#$08'Pointers'#$0C
+    + 'Il-Portugall'#$17'Po'#$BE'izzjoni tas-simbolu:'#$0C'Produttivit'#$85#$0D
+    + 'Proprjetajiet'#$11'Erbg'#$E8'a f'#39'Ringiela#Meta je'#$BE'isti o'#$E5
+    + #$E5'ett bl-istess isem:'#$07'Bowling'#$06'Malajr'#$14'Referenza tal-Kmandi'#$0F
+    + 'Semmi mill-'#$E5'did'#$18'Ri'#$BE'oluzzjoni tal-iskrin:'#$07'I',
+    'rnexxa'#$05'A'#$E8'mar'#$0A'A'#$E8'mar skur'#$06'Rulett'#$0D'Ir-Renju Unit'#$1A
+    + 'Sommarju Awtomatiku (Sumy)'#$06'Xjenza'#$0A'Separatur:'#$14'Separatur tal-lista:'#$13
+    + 'Separatur de'#$91'imali:'#$13'Separatur tal-eluf:'#$18'Server tad-Desktop Remot'#$0A
+    + 'Server SSH'#$0E'Server tal-Web'#$11'Server tal-Log'#$E8'ob'#$15'Simulatur tal-Pjaneti'#$06
+    + 'Futbol'#$14'Solit',
+    'arju - Klondike'#$0C'Mina tar-Ri'#$E8' Maws - dewmien tal-klikk doppju:'#$A3
+    + 'Maws: klikk biex tag'#$E8#$BE'el, klikk doppju biex tifta'#$E8', buttuna 2 g'#$E8
+    + 'all-menu. Tastiera: vle'#$E5'e'#$E5', Enter, Shift+F10 (menu), Ctrl+Esc (twieqi), F5, Del, Backspace, Alt+F4.'#$0A
+    + 'Statistika'#$15'Statistika tal-Lo',
+    'g'#$E8'ob:Statistika tal-log'#$E8'ob mhux disponibbli (GAMERS.DLL nieqes)'#$1A
+    + 'Statistika tat-Temperatura'#$09'L-I'#$BE'vezja'#$0B'L-I'#$BE'vizzera'#$06
+    + #$E7'assar'#$13'Simbolu tal-munita:'#$07'Sistema'#$10'Sistema OS2-Zero'#$10
+    + 'Sigurt'#$85' ta'#39' OS/2'#$11'Tabella Perjodika'#$11'Daqs tal-pointer:'#$12
+    + 'Buffer tat-Tra'#$91#$91'ar'#$0B'Teknolo'#$E5'ija'#$0B'Telev',
+    'i'#$BE'joni'#$11'Test tat-Tag'#$E8'bija'#$0F'Test tas-Sewqan'#$05'Titlu'#$06
+    + 'Titlu:'#$11'Titlu tal-o'#$E5#$E5'ett:'#$13'Torrijiet ta'#39' Hanoi'#$14
+    + 'Traduttur tal-Lingwi'#$11'Nassa tal-'#$E4'rieden"Wisq twieqi miftu'#$E8
+    + 'a. Ag'#$E8'laq wa'#$E8'da.#Wisq sessjonijiet: ag'#$E8'laq programm.'#$0A
+    + 'Trofej ta'#39'+Folder ma jistax jitqieg'#$E8'ed '#$E5'o fih innifs',
+    'u.LDrajv la jista'#39' ji'#$91#$91'aqlaq u lanqas ji'#$E5'i kkupjat; Ctrl+Shift jo'#$E8
+    + 'loq shortcut.'#$1E'Amministrazzjoni ta'#39' UniPascal'#$09'Emer'#$E5'enza&U'#$BE
+    + 'a l-Mani'#$E5'er tal-Kompiti biex tag'#$E8'laq'#$18'VCCTL - Siment u Konkrit'#$13
+    + 'Sakkar il-Kompjuter'#$05'A'#$E8'dar'#$0A'A'#$E8'dar skur'#$11'Virtwalizzazzjoni'#$12
+    + 'Viewer tal-Ist',
+    'ampi'#$10'Viewer tal-Vidjo'#$15'Velo'#$91'it'#$85' tal-moviment'#$12#$BD
+    + 'ero quddiem (0.5)'#$15'uri t-tieqa e'#$BE'istenti'#$12#$BE'id numru mal-isem"applikazzjoni li mhix qed twie'#$E5
+    + 'eb.'#$04'xejn'#$18'wissi u to'#$E8'loqx l-o'#$E5#$E5'ett'#$14'abjad, bordura sewda'#$0E
+    + 'buttuna 1 biss'#$17'buttuna 2 (u buttuna 1)'#$19'buttuni maqluba (xellugi)',
+    #$13'klikk tal-buttuna 2'#$1E'klikk tal-buttuna 3 (tan-nofs))klikk doppju tal-buttuna 1 fuq id-desktop'#$06
+    + 'lemini'#$0E'fid-dettall...'#$07'tift'#$E8'u.'#$0E'u '#$E5'ie msakkar.'#39
+    + 'u jintu'#$BE'a mill-programmi li jibdew wara'#$18'frekwenza vertikali f'#39
+    + 'Hz'#$07'xellugi'#$0E'kbir (32 x 32)'#$08'sa klikk'#$13'it-tifi tas-sistem',
+    'a'#$15'it-t'#$E8'assir ta'#39' folder$it-t'#$E8'assir ta'#39' fajl jew ta'#39
+    + ' shortcut wisa'#39' x g'#$E8'oli x numru ta'#39' kuluri'#$14'iswed, bordura bajda'#$11
+    + 'normali (16 x 16)'#$11'ifta'#$E8' tieqa '#$E5'dida'#$0C'ver'#$BE'joni 0.1'#$1A
+    + '~Analizza/Sewwi d-diska...'#$07'~Folder'#$0F'Folder ~ta'#39' fuq'#$14'~Esploratur OS2-Zero'#$16
+    + '~Esporta l-istatis',
+    'tika'#$07'~Ag'#$E8'laq'#$10'Fajl tal-~kmandi'#$15'~Formattja d-diska...'#$14
+    + '~Mani'#$E5'er tal-Kompiti'#$0E'Stampa ~bitmap'#$19'~Importa l-istatistika...'#$1A
+    + '~Informazzjoni tas-sistema'#$0F'A~qleb l-g'#$E8'a'#$BE'la'#$17'Prompt tal-kmandi ~hawn'#$11
+    + '~Lista tat-twieqi'#$18'~Editja (Blokk tan-Noti)'#$10'~Braw'#$BE'er tal-Web'#$0F
+    + '~Mhux issortj',
+    'at'#$05'~'#$E4'did'#$06'~Ifta'#$E8#$18'~Settings tas-sistema...'#$0E'~Proprjetajiet'#$08
+    + 'I~rran'#$E5'a'#$19'Statistika ~dettaljata...'#$09'I~ssortja'#$08'Settings'#$0E
+    + 'Pa'#$E5'na 1 minn 1%Id-desktop jibdel il-lingwa minnufih.'#$06'~Aqta'#39
+    + #$08'~Ikkopja'#$07'~Wa'#$E8#$E8'al'#$0E'Ag'#$E8#$BE'el ~kollox'#$08'A'#$E5
+    + #$E5'~orna'#$0A#$E7'~assar...'#$13'~Semmi mill-'#$E5'did...'#$05'Sfond'#$15
+    + 'Sfond ',
+    'tad-~desktop...'#$12'Sfond tad-desktop:'#$0C'Kulur wie'#$E8'ed'#$06'Stampa'#$18
+    + 'Fajl tal-istampa (.BMP):'#$11'Wiri tal-istampa:'#$14'Normali (fi'#$91'-'#$91
+    + 'entru)'#$05'Madum'#$07'M'#$E5'ebbda'#$14'Imdaqqsa biex tid'#$E8'ol'#$15
+    + 'Stampa li ma tinqarax'#$08'Kulur...'#$08'Tastiera'#$07'Tqassim'#$15'Tqassim tat-tastiera:'#$10
+    + 'Tqassim attwali:'#$11'Pa'#$E5'na tal-kod',
+    'i'#$91'i:'#$0D'Blu: b'#39'Alt Gr'#$14'A'#$E8'mar: buttuna mejta%Mibdul minnufih, mi'#$BE
+    + 'mum f'#39'CONFIG.SYS.3G'#$E8'al din is-sessjoni biss (CONFIG.SYS mhux mi'#$BE
+    + 'mum).'#$13'G'#$E8'ajnuna - Tastiera'#$C4'Tqassim: mag'#$E8#$BE'ul fil-lista, jing'#$E8
+    + 'ata minnufih lill-kernel (is-sessjonijiet kollha) u jin'#$BE'amm f'#39
+    + 'CONFIG.SY',
+    'S (DEVINFO=KBD). Tpin'#$E5'ija: Shift fuq, normali isfel, Alt Gr bil-blu, buttuna mejta bl-a'#$E8
+    + 'mar.'#$1D'Dewmien qabel ir-ripetizzjoni'#$15'Rata tar-ripetizzjoni'#$05
+    + 'Qasir'#$04'Twil'#$0F'Kanadi'#$BE' Fran'#$91'i'#$BE#$12'Ir-Repubblika '#$92
+    + 'eka'#$0A'L-Ungerija'#$0A'Il-Polonja'#$10#$BD'vizzeru Fran'#$91'i'#$BE#$11
+    + #$BD'vizzeru '#$E4'ermani'#$BE#$0B'Is-Slo',
+    'venja'#$0D'Il-Jugoslavja'#$18'Amministrazzjoni tas-CMS'#$0D'Server Gopher'#$0A
+    + 'Server Git'#$0A'Server FTP'#$1A'Amministrazzjoni ta'#39' JURON'#$15'Temperatura u Vulta'#$E5
+    + #$E5);
+  NtOfs : Array[0..17441] Of LongInt = (
     0, 20, 47, 56, 65, 75, -1, -1, -1, 85, 92, 107,
     115, 129, 144, 160, 172, 182, 191, 203, 217, 224, 257, 274,
     301, 307, 319, 332, 351, 369, 378, 394, 399, 408, -1, 421,
@@ -20937,7 +21265,93 @@ Const
     229253, 229263, 229268, 229284, 229294, 229302, 229315, 229320, 229339, 229355, 229363, 229368,
     229386, 229408, 229430, 229440, 229450, 229460, 229482, 229489, 229498, 229507, 229526, 229547,
     229558, 229576, 229592, 229629, 229672, 229693, 229883, 229902, 229921, 229927, 229931, 229943,
-    229947, 229955, 229962, 229977, 229992, 230001, 230008, 230023, 230039, 230052, 230065, 230082);
+    229947, 229955, 229962, 229977, 229992, 230001, 230008, 230023, 230039, 230052, 230065, 230082,
+    230105, 230134, 230166, 230184, 230202, 230212, -1, -1, -1, 230222, 230232, 230250,
+    230258, 230272, 230287, 230305, 230314, 230324, 230337, 230362, 230382, 230390, 230431, 230441,
+    230469, 230478, 230491, 230507, 230532, 230546, 230558, 230580, 230588, 230593, -1, 230601,
+    230621, 230636, 230653, 230664, 230677, 230692, -1, -1, -1, -1, -1, 230701,
+    230714, 230723, 230745, 230763, 230778, 230797, 230823, 230849, 230876, 230903, 230921, 230939,
+    230961, 230983, 231014, 231045, 231052, 231066, 231080, 231090, -1, -1, 231101, 231105,
+    231110, 231118, -1, 231132, -1, 231146, 231174, 231205, 231217, 231226, 231237, -1,
+    231242, -1, -1, -1, -1, -1, -1, 231248, 231259, 231269, 231277, 231293,
+    231301, -1, 231309, 231316, -1, 231336, 231351, 231372, 231401, 231410, 231421, 231435,
+    231449, 231460, 231471, 231490, 231501, 231516, 231530, 231540, 231565, 231573, 231590, 231608,
+    231626, 231632, 231650, 231667, 231678, 231697, 231721, -1, 231737, 231759, 231769, 231788,
+    231808, 231814, -1, 231837, 231859, 231879, 231897, 231909, 231914, -1, 231926, 231943,
+    231951, 231964, 231969, 231982, -1, -1, -1, -1, 231999, -1, 232017, 232033,
+    232050, 232058, 232067, 232079, 232289, 232298, 232307, 232324, 232332, 232342, 232357, 232371,
+    232386, 232405, -1, 232416, 232436, 232445, 232458, 232472, -1, 232488, 232504, 232518,
+    232532, 232539, 232555, 232565, -1, 232576, -1, 232594, 232605, 232627, 232648, 232670,
+    232742, -1, 232757, 232762, 232778, 232791, 232804, 232822, 232839, 232855, 232876, -1,
+    232879, 232885, 232906, 232941, -1, -1, 232946, 232981, 233001, 233017, 233036, 233046,
+    233058, 233062, 233070, -1, 233098, -1, 233123, 233158, 233165, 233203, 233261, 233273,
+    233285, 233300, 233311, 233316, 233328, 233351, -1, 233373, 233389, 233406, 233411, 233459,
+    233470, 233475, -1, -1, -1, 233487, 233504, 233520, 233546, 233563, 233570, -1,
+    233581, 233600, 233617, 233641, 233661, 233669, 233678, 233690, -1, 233697, 233707, 233735,
+    233741, 233750, -1, 233770, 233775, -1, 233786, -1, 233795, -1, -1, 233799,
+    -1, 233820, -1, 233846, 233849, 233870, -1, 233883, 233897, 233908, -1, 233923,
+    233955, 233991, -1, 234013, 234019, 234031, 234044, 234063, 234079, -1, -1, -1,
+    234089, 234097, 234101, 234331, -1, 234342, 234379, -1, 234390, 234406, -1, 234426,
+    234439, 234448, -1, 234468, 234508, 234517, 234522, 234543, 234555, 234578, 234592, 234598,
+    234607, 234615, 234635, -1, -1, -1, 234664, 234674, 234688, 234709, 234732, 234755,
+    234780, 234795, 234815, 234834, 234854, -1, -1, 234860, 234886, 234901, 234930, 235110,
+    235122, 235142, 235199, -1, -1, 235219, 235232, 235243, 235250, 235270, 235276, 235291,
+    -1, 235305, 235325, 235345, 235362, 235377, 235386, 235402, 235418, 235427, -1, 235439,
+    235447, 235456, 235474, 235485, 235505, 235519, 235564, 235600, 235613, 235663, 235741, 235761,
+    235772, 235819, 235852, 235881, 235886, 235898, 235906, 235925, -1, 235940, -1, -1,
+    -1, -1, -1, -1, -1, -1, -1, -1, 235955, -1, -1, 235976,
+    236007, 236032, 236068, 236073, 236115, 236133, 236149, 236174, 236205, 236223, 236250, 236283,
+    236293, 236304, 236321, 236349, 236385, 236412, 236422, 236436, 236452, 236472, 236493, 236524,
+    236557, 236575, 236591, 236611, 236622, 236655, 236665, 236688, 236709, 236733, 236738, 236755,
+    236780, 236802, 236822, 236849, 236870, 236898, 236919, 236936, 236967, 236988, 237001, 237006,
+    237014, 237039, 237049, 237059, 237089, 237098, 237108, 237126, 237164, 237171, 237181, 237192,
+    237212, 237223, 237234, 237250, 237256, 237276, 237293, 237307, 237313, 237334, 237356, 237373,
+    237381, 237387, 237406, 237420, 237428, 237438, 237451, 237480, 237501, 237518, 237534, 237556,
+    237603, 237655, 237675, 237884, 237908, 237924, 237930, 237935, 237953, 237964, 237974, 237986,
+    238008, 238032, 238045, 238057, 238071, 238089, 238104, 238119, 238135, 238154, 238176, 238209,
+    238222, 238232, 238242, -1, -1, -1, 238252, 238270, 238295, 238304, 238322, 238338,
+    238359, 238369, 238380, 238392, 238411, 238428, 238438, 238476, 238486, 238516, 238527, 238539,
+    238547, 238572, 238593, 238605, 238624, 238630, 238635, -1, 238643, 238656, 238668, 238683,
+    238695, 238710, 238730, -1, -1, -1, -1, -1, -1, 238739, 238751, 238771,
+    238786, 238798, 238815, 238836, 238860, 238882, 238907, 238920, 238936, 238953, 238973, 238999,
+    239028, 239035, 239058, 239074, 239084, -1, -1, 239092, 239098, 239102, 239111, -1,
+    239126, -1, 239135, 239160, 239184, 239194, 239200, 239209, -1, 239218, -1, -1,
+    -1, -1, -1, -1, 239226, 239243, 239256, 239267, 239287, 239294, -1, 239304,
+    239317, -1, 239341, 239358, 239376, 239405, 239411, 239423, 239438, 239453, 239465, 239477,
+    239497, 239509, 239525, 239540, 239547, 239567, 239574, 239594, 239613, 239628, 239644, 239673,
+    239701, 239710, 239740, 239774, -1, 239790, 239820, 239828, 239847, 239869, 239875, -1,
+    239895, 239908, 239924, 239937, 239944, 239949, -1, 239959, 239974, 239979, 239992, 239997,
+    240007, -1, -1, -1, -1, 240025, -1, 240045, 240060, 240075, 240082, 240089,
+    240102, 240317, 240322, 240328, 240339, 240344, 240351, 240363, 240376, 240392, 240407, -1,
+    240416, 240436, 240442, 240452, 240463, -1, 240485, 240501, 240515, 240528, 240536, 240552,
+    240563, -1, 240570, -1, 240592, 240601, 240621, 240641, 240656, 240720, -1, 240743,
+    240749, 240767, 240776, 240786, 240809, 240830, 240854, 240878, -1, 240882, 240889, 240917,
+    240961, -1, -1, 240968, 241002, 241028, 241051, 241074, 241083, 241093, 241099, 241106,
+    -1, 241136, -1, 241162, 241193, 241200, 241238, 241286, 241296, 241304, 241315, 241322,
+    241330, 241342, 241365, -1, 241382, 241399, -1, 241417, 241449, 241461, 241466, -1,
+    -1, -1, 241479, 241492, 241511, 241539, 241548, 241553, -1, 241564, 241581, 241599,
+    241618, 241638, 241643, 241651, 241662, -1, 241671, 241679, 241709, 241723, 241734, -1,
+    241750, 241756, -1, 241762, -1, 241774, -1, -1, 241779, -1, 241801, -1,
+    241813, 241819, 241838, -1, 241854, 241877, 241891, -1, 241910, 241929, 241964, -1,
+    241985, 241993, 242004, 242022, 242043, 242058, -1, -1, -1, 242071, 242080, 242087,
+    242322, -1, 242331, 242364, -1, 242373, 242386, -1, 242410, 242423, 242437, -1,
+    242455, 242491, 242499, 242506, 242527, 242543, 242568, 242576, 242582, 242593, 242600, 242614,
+    -1, -1, -1, 242641, 242648, 242659, 242680, 242700, 242720, 242745, 242756, 242771,
+    242789, 242811, -1, -1, 242818, 242839, 242852, 242885, 243049, 243060, 243082, 243141,
+    -1, -1, 243168, 243178, 243190, 243197, 243217, 243225, 243242, -1, 243259, 243277,
+    243295, 243314, 243326, 243338, 243356, -1, -1, -1, 243372, 243378, 243385, 243403,
+    243423, 243444, 243462, 243497, 243533, 243544, 243588, 243665, 243696, 243706, 243745, 243770,
+    243790, 243796, 243807, 243825, 243844, -1, 243861, -1, -1, -1, -1, -1,
+    -1, -1, -1, -1, -1, 243883, -1, -1, 243902, 243924, 243943, 243978,
+    243983, 244008, 244029, 244044, 244068, 244094, 244114, 244145, 244187, 244194, 244209, 244217,
+    244232, 244272, 244297, 244305, 244320, 244329, 244349, 244371, 244408, 244441, 244462, 244480,
+    244498, 244511, 244538, 244546, 244562, 244583, 244606, 244614, 244631, 244653, 244674, 244689,
+    244715, 244742, 244758, 244782, 244800, 244825, 244842, 244858, 244864, 244871, 244896, 244911,
+    244920, 244946, 244956, 244965, 244980, 245018, 245025, 245034, 245042, 245057, 245066, 245077,
+    245097, 245103, 245125, 245144, 245157, 245164, 245189, 245207, 245228, 245234, 245242, 245263,
+    245285, 245294, 245303, 245311, 245333, 245350, 245368, 245382, 245403, 245441, 245493, 245513,
+    245710, 245740, 245762, 245768, 245773, 245789, 245808, 245819, 245830, 245847, 245865, 245877,
+    245891, 245916, 245930, 245941, 245952, 245979);
 
 { texte qui commence a l'octet O de NtBlob (longueur, puis octets) }
 Function NtGet(O : LongInt) : String;
@@ -20949,7 +21363,7 @@ Begin
   NtGet := R;
 End;
 
-{ texte K (numero de TrIdx) dans la langue Lg (15 a 46) ; '' sans
+{ texte K (numero de TrIdx) dans la langue Lg (15 a 48) ; '' sans
   traduction }
 Function NtText(K, Lg : LongInt) : String;
 Begin
@@ -20988,7 +21402,7 @@ End;
 { page de codes de l'affichage de la langue N }
 Function LangCpOf(N : LongInt) : LongInt;
 Begin
-  { 47 langues : table LxCp (TOOLS/MKLANGS.PY) }
+  { 49 langues : table LxCp (TOOLS/MKLANGS.PY) }
   If (N >= 0) And (N < LxN) Then LangCpOf := LxCp[N] Else LangCpOf := 850;
 End;
 
@@ -32089,8 +32503,10 @@ Const
   { 47 langues (nouveau : les trente-deux langues de TOOLS/LANGUES.PY,
     BN, BG, CA, HR, FI, EL, GU, HE, HI, HU, ID, KN, KK, LT, MS, ML, MR,
     NL, NO, OR, UR, PA, PL, SK, SL, TA, CS, TE, TH, TR, UA, VI) : codes,
-    pages de codes et noms dans les tables Lx* (TOOLS/MKLANGS.PY) }
-  NLang = 47;
+    pages de codes et noms dans les tables Lx* (TOOLS/MKLANGS.PY) ;
+    49 depuis la demande 162 : GA irlandais (Gaeilge, page 850) et MT
+    maltais (Malti, page 853, Latin-3 : c, g, z pointes, h barre) }
+  NLang = 49;
   LS_OWNERDRAW = 2;
   ClrName : Array[0..15] Of String[16] = ('Cyan fonc'#130, 'Bleu fonc'#130, 'Vert fonc'#130, 'Rouge fonc'#130, 'Magenta fonc'#130,
                                           'Brun', 'Gris clair', 'Gris fonc'#130, 'Bleu', 'Vert', 'Cyan', 'Rouge', 'Magenta',
@@ -32534,8 +32950,8 @@ Begin
     14 : SetCfgLine('CODEPAGE=', 'CODEPAGE=850,852');
     { trente-deux langues ajoutees : page de la langue si elle n'est pas
       850 (852, 857, 862, 866, 869, 874, 921, 1006, 1048, 1125, 1258,
-      57002 a 57011) }
-    15..46 : If LxCp[N] <> 850 Then SetCfgLine('CODEPAGE=', 'CODEPAGE=850,' + IStr(LxCp[N]))
+      57002 a 57011) ; irlandais (850) et maltais (853), demande 162 }
+    15..48 : If LxCp[N] <> 850 Then SetCfgLine('CODEPAGE=', 'CODEPAGE=850,' + IStr(LxCp[N]))
              Else If Pos(',437', GetEnvS('CODEPAGE')) = 0 Then SetCfgLine('CODEPAGE=', 'CODEPAGE=850,437');
   Else
     { retour a une langue latine : la page de la langue est retiree }
@@ -34432,7 +34848,7 @@ Begin
     7 :
       Begin
         NbText(0, 0, 330, 'Langue des programmes (SET LANGUAGE=) :');
-        { 47 langues, chacune dans son ecriture (liste dessinee par le
+        { 49 langues (47 + GA et MT, demande 162), chacune dans son ecriture (liste dessinee par le
           carnet, LangItem) ; ordre LxOrder : ecritures latines, grec,
           cyrillique, hebreu, arabe, Inde, thai, Asie de l'Est }
         Lb := NbAdd(WC_LISTBOX, WS_TABSTOP Or LS_OWNERDRAW, 10, 22, 220, 168, 380, '');

@@ -3,7 +3,7 @@
 # @created: 2026
 # @website(https://www.gladir.com/os2-0)
 # @description: LANGUES - module des outils hotes (MKCJKTX.PY, MKSHELTX.PY,
-#   MKSBCS.PY, MKISCII.PY, MKLANGS.PY) : les 47 langues d'OS2-Zero, leur
+#   MKSBCS.PY, MKISCII.PY, MKLANGS.PY) : les 49 langues d'OS2-Zero, leur
 #   page de codes, et la conversion d'un texte Unicode en octets de cette
 #   page (ordre visuel pour l'hebreu et l'ourdou, ISCII pour les ecritures
 #   de l'Inde, lettres vietnamiennes decomposees pour la page 1258).
@@ -17,7 +17,8 @@
 #
 # Les 15 premieres langues (0 a 14) sont celles d'avant 2026-12 ; leurs
 # textes restent dans MKCJKTX.PY et MKSHELTX.PY. Les 32 suivantes (15 a
-# 46) ont leurs traductions dans TOOLS/TRAD/<code>.TXT (UTF-8) : une ligne
+# 46) ont leurs traductions dans TOOLS/TRAD/<code>.TXT (UTF-8), comme les
+# deux de la demande 162 (47 irlandais, 48 maltais) : une ligne
 # par texte, "cle<TAB>traduction", ou la cle est le hachage (6 chiffres
 # hexadecimaux, voir cle()) du texte d'origine : texte anglais pour
 # l'installation ([INSTALL]), texte francais pour le bureau ([BUREAU]) et
@@ -88,6 +89,12 @@ LANGS = [
     L(44, 'TR', 'TUR', 857, 90, 'TR', 'Türkçe', 'Turkce'),
     L(45, 'UA', 'UKR', 1125, 380, 'US', 'Українська', 'Ukrainska'),
     L(46, 'VI', 'VIE,VN', 1258, 84, 'US', 'Tiếng Việt', 'Tieng Viet'),
+    # --- 2 langues ajoutees par la demande 162 : irlandais (page 850,
+    # pays 353 Irlande) et maltais (page 853, Latin-3, pour c, g, z
+    # pointes et h barre ; pays 356 Malte) ; clavier du Royaume-Uni (KEYB
+    # n'a pas de disposition irlandaise ni maltaise) ---
+    L(47, 'GA', 'GLE', 850, 353, 'UK', 'Gaeilge', 'Gaeilge'),
+    L(48, 'MT', 'MLT', 853, 356, 'UK', 'Malti', 'Malti'),
 ]
 NLANG = len(LANGS)
 NEW = list(range(15, NLANG))
@@ -220,6 +227,8 @@ def cp1258(txt):
 # formes de presentation) en ordre visuel, comme l'arabe (TOOLS/CP864.PY)
 # ---------------------------------------------------------------------
 cp864 = importlib.machinery.SourceFileLoader('cp864', os.path.join(HERE, 'CP864.PY')).load_module()
+# page 853 (Latin-3, maltais) : codec 'cp853' declare par CP853.PY
+importlib.machinery.SourceFileLoader('cp853', os.path.join(HERE, 'CP853.PY')).load_module()
 
 # lettres de l'ourdou qui ne se lient qu'a la precedente
 UR_RJOIN = set('\u0622\u0623\u0624\u0625\u0627\u0629\u062F\u0630\u0631\u0632\u0648'
@@ -368,7 +377,7 @@ def visual_rtl(s, cp):
 PUNCT = {'\u2019': "'", '\u2018': "'", '\u02BC': "'", '\u201C': '"', '\u201D': '"', '\u201E': '"',
          '\u2013': '-', '\u2014': '-', '\u2026': '...', '\u00A0': ' ', '\u202F': ' ', '\u2009': ' ',
          '\u2212': '-', '\u2011': '-'}
-CODEC = {850: 'cp850', 852: 'cp852', 857: 'cp857', 866: 'cp866', 869: 'cp869', 874: 'cp874',
+CODEC = {850: 'cp850', 852: 'cp852', 853: 'cp853', 857: 'cp857', 866: 'cp866', 869: 'cp869', 874: 'cp874',
          921: 'iso8859_13', 1048: 'kz1048', 1125: 'cp1125'}
 RO852 = str.maketrans('șțȘȚ', 'şţŞŢ')
 
@@ -376,7 +385,7 @@ RO852 = str.maketrans('șțȘȚ', 'şţŞŢ')
 def enc(txt, n):
     l = LANGS[n]
     cp = l['cp']
-    keep = {850: '«»', 852: '«»', 921: '„“”«»', 1258: '“”‘’«»–—…', 874: '“”‘’–—…'}.get(cp, '')
+    keep = {850: '«»', 852: '«»', 853: '«»', 921: '„“”«»', 1258: '“”‘’«»–—…', 874: '“”‘’–—…'}.get(cp, '')
     t = ''.join(c if c in keep else PUNCT.get(c, c) for c in txt)
     if l['code'] == 'BG':
         t = t.replace('ѝ', 'и').replace('Ѝ', 'И')

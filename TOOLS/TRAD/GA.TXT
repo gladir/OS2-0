@@ -1,0 +1,573 @@
+# Gaeilge (GA) - page de codes 850 - TOOLS/MKLANGS.PY (demande 162)
+[INSTALL]
+CEF0FA	Tír
+02E2C3	Méarchlár
+AD13E3	Teanga
+F499E9	Luch
+663A16	Calafoirt shraitheacha
+40B2A9	Príomhscáileán
+A10C39	Scáileán tánaisteach
+631851	Ardbhainistíocht cumhachta
+74D2F0	Tacaíocht PCMCIA
+2EB59D	Tiomántán CD-ROM
+F14071	Printéir
+FEA79B	Tacaíocht ilmheán
+E69434	Oiriúnaitheoir SCSI
+0CCA61	Níl tacaíocht suiteáilte
+4A6FDC	Gléas pointeála PS/2 (tm)
+B15878	Gan luch
+BEC39F	dathanna
+A2AFF1	Dada
+63FFE2	Tacaíocht suiteáilte
+991A24	Eile
+00F3F3	Gan printéir
+645C0B	Brath uathoibríoch
+9317C9	Suiteáil OS/2-0
+FC6E09	Siar
+B5F392	Cabhair
+CBE329	Leathnaithe
+020A4E	Spás saor
+1DE714	intosaithe
+BAC044	Cealaigh
+76582F	Fáilte
+39F60F	Cumraíocht an Chórais
+28342F	Deighilt an Diosca Chrua
+E9056A	Formáidiú
+B916F5	Roghnaigh Comhpháirteanna
+A077FE	Comhaid á nAistriú
+26646A	Suiteáil Críochnaithe
+16A4D0	Suiteáil Éasca
+FD9550	Ardsuiteáil
+3B2B30	Scoir
+7AE5CD	Cruthaigh
+BE79B1	Scrios
+215BAD	Suiteáil ar an deighilt seo
+979E65	An chéad diosca eile
+C58ED1	HPFS - Córas comhad ardfheidhmíochta (molta)
+647288	NTFS - comhroinnte le Windows agus Linux (NTFS.IFS)
+4A3738	FAT32 - inléite i ngach áit: DOS, Windows, Linux (FAT32.IFS)
+C88F9E	Ná formáidigh: coinnigh na comhaid atá ann (HPFS, NTFS, FAT32)
+1677E9	Formáidigh
+9227FF	Bunchóras agus Presentation Manager
+C22C2D	Deasc (Workplace Shell) agus LaunchPad
+8E746F	Fóntais (ATTRIB, XCOPY, EDLIN...)
+026021	Ríomhchláir tástála leabharlainne (TEST*.EXE)
+DB984E	Diosca fíorúil sa chuimhne (4 MB)
+D16575	Cluichí (Klondike, Ficheall, Astromancie, Onirologie...)
+9F4E7B	Ilmheáin (Fuaim Dhigiteach, Seinnteoir MP3, Notator...)
+95C331	Líonrú TCP/IP (PRO/1000, PCnet ; Outlink, tiomántáin SMB, PING)
+7784E5	Suiteáil
+441B9B	Atosaigh
+6CCC19	Fáilte go OS/2-0
+F645B9	Suiteálann an ríomhchlár seo OS/2-0 ar dhiosca crua de do ríomhaire. Tosóidh OS/2-0 ansin ón diosca crua, gan an CD-ROM.
+B0B470	Suiteáil Éasca: úsáideann OS/2-0 an chéad diosca crua (deighilt HPFS atá ann nó an spás saor ar fad) agus na roghanna réamhshocraithe. Ardsuiteáil: deighileann tusa an diosca agus roghnaíonn tú an formáidiú agus na comhpháirteanna.
+E9F7B6	Níor aimsíodh aon diosca crua IDE ná SATA.
+363CAA	Má tá na roghanna crua-earraí agus tíre seo a leanas ceart, roghnaigh OK. Chun rogha a athrú, roghnaigh an deilbhín in aice léi.
+2CC3AE	Logchaighdeán
+E114BD	Córas
+EA28CE	Forimeallaigh suiteáilte faoi láthair
+332130	Roghnaigh an deighilt ina suiteálfar OS/2-0. Chun deighilt HPFS a chruthú, roghnaigh spás saor, iontráil a méid in MB agus roghnaigh Cruthaigh.
+C795DB	Gan diosca crua IDE ná SATA.
+AFF5B0	Diosca
+49CD06	Deighilt / cineál / tiomántán / méid
+40723C	Méid (MB):
+AD2973	Deighilt roghnaithe:
+6EDAB4	diosca
+8AC079	Córas comhad:
+FABC42	Lipéad an imleabhair:
+FD60B0	Rabhadh: scriosann an formáidiú na sonraí go léir ar an deighilt.
+422BA5	Roghnaigh na comhpháirteanna OS/2-0 le suiteáil ar thiomántán
+5E721F	Spás riachtanach:
+469037	Spás ar fáil:
+6822F1	Comhaid á n-aistriú go dtí do dhiosca crua.
+B4649D	Fan, le do thoil...
+E0158C	Comhad reatha:
+6B1FD5	Theip ar an tsuiteáil.
+E0A7EF	Tá suiteáil OS/2-0 críochnaithe.
+B6E5A7	 comhad cóipeáilte (
+F12C1C	Tosaíonn an diosca crua OS/2-0 anois: beidh an deighilt % ina tiomántán C:.
+35ED7C	Bain an CD-ROM as an tiomántán, ansin roghnaigh Atosaigh. Is féidir an teanga (%) agus na socruithe eile a athrú níos déanaí i Socrú an Chórais.
+5926EA	Tá tábla na ndeighiltí lán.
+D04699	Teastaíonn 16 MB ar a laghad ó dheighilt.
+FF09A5	Earráid agus an diosca á scríobh.
+E09D83	Roghnaigh spás saor ar dtús.
+3354CB	Scrios an deighilt
+0C3B2B	Caillfear a sonraí go léir.
+20182E	Caithfidh tús an diosca a bheith saor (2 MB) do limistéar tosaithe OS/2-0: scrios na deighiltí agus cruthaigh arís iad.
+2B776D	Roghnaigh deighilt HPFS (07h), nó cruthaigh ceann i spás saor.
+2378B7	Theip ar an bhformáidiú (earráid
+A197F0	Níl spás saor ar an gcéad diosca crua: úsáid an Ardsuiteáil.
+F565A5	 gan aimsiú ar an CD-ROM.
+9129B5	Tá an limistéar tosaithe (tús an diosca) róbheag.
+48AAFD	ní féidir é a léamh.
+08A794	Ní féidir cóip a dhéanamh de
+B26B28	Tá an diosca lán nó ní féidir scríobh air:
+30BE2D	Ní féidir CONFIG.SYS a scríobh.
+B635AD	Limistéar tosaithe an diosca
+E9A753	Roghnaigh deilbhín nó teideal rogha chun a luachanna a fheiceáil; athraíonn na réimsí a bhfuil saigheada acu leis na saigheada. Scríobhtar an teanga mar SET LANGUAGE= in CONFIG.SYS.
+CFBF7B	Suiteáiltear OS/2-0 ar phríomhdheighilt HPFS (07h). Fanann an chéad 4 MB den diosca saor don limistéar tosaithe (OS2LDR, OS2KRNL, HPFS.IFS).
+287B91	Is é HPFS, córas comhad OS/2, an réamhshocrú. Éascaíonn NTFS comhroinnt comhad le Windows agus Linux; tosaíonn OS/2-0 ó cheachtar acu. Ná formáidigh: athshuiteáil agus coinnigh na comhaid.
+A698FC	Úsáid an luch, nó Tab agus Enter.
+B4084A	Scoir den tsuiteáil agus atosaigh an ríomhaire?
+AFF6BD	Formáidigh an deighilt? Caillfear a sonraí go léir.
+5C0AA1	Formáidiú ar siúl, fan le do thoil...
+[BUREAU]
+446D9C	(CMD.EXE agus na horduithe).
+04CC1F	(VirtualBox: Ctrl ar dheis+Del)
+718B5D	12 uair an chloig
+93BE1F	24 uair an chloig
+4DE71F	3 soicind
+539758	5 soicind
+114AFC	Mapálacha
+A44A1C	Gníomhaire comhrá
+A32B9F	Cabhair
+906AF2	Cabhair - Tír
+B7383E	Cabhair - Luch
+CED88C	Cabhair na Deisce
+B94043	~Cabhair
+E079CA	An Albáin
+8D23A7	An Ghearmáin
+EEDC4B	Tuirlingt ar an nGealach
+CF8FFC	Meiriceá Laidineach
+BD3257	Anagram
+C970CD	Anatamaíocht 3T an Chórais Imshruthaithe
+7565B3	Impiriúil
+5128AB	Bliain, mí, lá (BBBB/MM/LL)
+41EBAD	Cealaigh
+6FB9EE	Réamhamharc:
+F47AFC	Cuir i bhfeidhm
+FC1AB5	Brúigh Ctrl+Alt+Del chun
+FB1D04	Iarnóin (PM):
+A88502	Ailtireacht
+D1269C	Cartlann chomhbhrúite
+2FFEB8	Airgead
+8B6A8D	Múch
+0FB535	Múch...
+4C8369	Fáistine na Réaltaí
+3C2B2C	Réalteolaíocht
+B63715	Fuaim Dhigiteach
+C14DCB	An Astráil
+8A5D4D	Maidin (AM):
+DA1ECE	Eitlíocht 1942
+A5F8AF	~Múch...
+494DBD	Daorchluiche
+355AD3	DOS ó A:
+84E2FE	Atari ST lánscáileáin
+4C3B6C	Fuinneog Atari ST
+86A3D4	Fuinneog Amiga
+218498	Amiga lánscáileáin
+F496B4	OS-9 Level I i bhfuinneog
+1FC249	OS-9 Level I lánscáileáin
+BD514E	OS-9 Level II i bhfuinneog
+BB908C	OS-9 Level II lánscáileáin
+8D4F99	Bash i bhfuinneog
+70E7E5	Bash lánscáileáin
+2FE9EB	WIN-OS/2 i bhfuinneog
+F35553	WIN-OS/2 lánscáileáin
+B0CF5B	Zero PowerSheller i bhfuinneog
+CE79F9	Zero PowerSheller lánscáileáin
+C97733	Cogadh
+12F1FE	Cath Tancanna
+18E76D	Cath Farraige
+BDBF4D	An Bheilg
+F22869	Billéardaí
+316353	Bán
+7167BF	Gorm
+FBF1EC	Dúghorm
+0C6E4D	Leabhar Nótaí
+0A4D4F	An Crochadóir
+8C75E3	Cnaipe 1: roghnaigh, oscail
+4F5EBF	Cnaipe 2: roghchláir, tarraing
+48F8F4	An Bhrasaíl
+44BCBF	Cré-umha
+188C06	Stiallaire
+6E3278	Donn
+C3DBF2	Deasc
+F8B141	Fráma Bloc
+23A596	Áireamhán
+283F69	Féilire
+2D8F05	Leabhar Seoltaí
+68B224	Ceamara
+9459D6	Ceanada
+B1C7CF	Cumais
+6B97D8	Cumais an Scáileáin
+4C67DD	Briseoir Brící
+EBC640	Dúcheist na Saighead
+B59DE7	Tá an ríomhaire seo in úsáid
+9AB137	Athraigh
+4FC17A	Cliant FTP
+6548BB	Cliant GitHub
+7F6E99	Cliant Gopher
+F7601F	Cliant IRC
+8FAE70	Cliant SSH
+259069	Cliant SourceForge
+9BFF00	Cliant SVN
+5331B3	Cliant Torrent
+58C9A0	Cliant Usenet
+D0CCF0	Greamaigh
+D2C540	Greamaigh an ~t-aicearra
+97DAFC	Cóiméad
+E20C8A	Cosaint Diúracán
+85C743	Méadar Deicibeilí
+F8FD71	Áiritheoir Geiger
+9CEE22	Socrú
+03F3AF	Socrú na gcnaipí:
+AF5DEE	Socrú an Chórais
+57C56B	Deimhnithe
+82089B	Nasc Deisce Cianda
+BC24C7	Tiontaire Formáide Físe
+9A3061	Cóipeáil Diosca
+4DC39E	Dath cúlra na deisce:
+79919D	Dathanna:
+E58BA1	Dathanna na Deisce
+DB5D6D	Tóraitheoir Mianach
+73FC48	Gearr
+011673	Cóip~eáil an diosca...
+45E91A	Cruthaigh ceann ~eile
+6763BD	Cruthaigh ~aicearra
+A42411	Cogantóir Milseán
+0FF037	Cócaireacht
+296DA9	Cian
+CF18F1	Cian dorcha
+847939	DOS lánscáileáin
+427EE5	Táiplis
+28EF55	An Danmhairg
+AC9844	Dáta
+3060C5	Deachúlacha:
+3A02F5	Deimhnigh roimh:
+A4C7B3	Líníocht Cheimice
+D9D240	Doiciméad ~HTML
+AEB3DB	Doiciméad ~téacs
+26892A	Dóiminí
+F5D9AB	Fillteán
+34B8F9	Déchliceáil
+7BDB7D	Déchliceáil: tarraing an sleamhnán, ansin déchliceáil sa limistéar tástála (athraíonn sé dath má aithnítear an déchliceáil). Luas rianaithe: an fad a ghluaiseann an pointeoir don ghluaiseacht chéanna den luch.
+E6DC20	Ficheall
+42ED30	Scáileán
+09923F	Eagarthóir Heics
+317FFC	Ionchur
+9F843D	An Spáinn
+957619	Tástáil OpenGL
+5379E9	Tástáil anseo
+38EA10	Aithriseoir PC
+BB629A	Na Stáit Aontaithe
+EC36D4	Tochaltóir
+B1D88A	Taiscéalaí OS2-Zero
+EA3C2E	Fuinneog
+DC6766	Fuinneog DOS
+1E4DE8	Fuinneog OS/2
+DCC2FC	Logáil amach...
+D2BA7E	Comhad Orduithe
+D44451	Comhad Sonraí
+58A46B	An Fhionlainn
+FBE338	Eitilt
+0D229C	Formáid an ama:
+A9A124	Formáidiú
+0A2082	An Fhrainc
+948196	Ráta athnuachana:
+5FCD0C	Ginearálta
+BECA62	Bainisteoir Gléasanna
+9C00E6	Bainisteoir Tascanna
+0C4D76	Tarraing agus scaoil:
+8AC485	Tarraing réad ar an stiallaire (cnaipe 2 na luiche) chun é a scriosadh.
+6CA81B	Cill Fola Bhán
+D8EF1A	Frog
+604CEC	Grep do OS2Zero
+72CF23	Liath éadrom
+901666	Liath dorcha
+6B0BC3	Gineadóir Fractal
+45FC3F	Gineadóir Sudoku
+0B6D6C	Gineadóir Lúbra
+F2ECA2	Gineadóir Crosfhocal
+B2C7BC	Am
+02AF3E	Stair
+A64380	Scéal na Feirme Bige
+B0CDE4	Haca - Sraith Náisiúnta an Artaigh
+274651	Clog
+86FEA8	Ní féidir réad a scaoileadh anseo.
+0EA2EF	Faisnéis an Chórais
+BD3FEE	Ionradh ón Spás
+F805DA	Leid Ordaithe OS/2
+775B13	An Iodáil
+6574F4	An tSeapáin
+675ED6	Buí
+671A33	Cluichí
+C705F2	Lá, mí, bliain (LL/MM/BBBB)
+F3D005	Apacailipsis na Smilings
+48892E	Coinnítear an teanga in CONFIG.SYS
+FB70B8	Teanga
+A63D9C	Teanga na ríomhchlár (SET LANGUAGE=):
+382DC5	Ní féidir an Bainisteoir Tascanna (TASKMGR.EXE) a aimsiú.
+72ECA2	An Pluiméir
+5012C4	Tiomántán A
+87168B	Seinnteoir MP3
+6BC60A	Tiomántáin
+8CC25E	Mall
+9624C7	Na Smilings
+B6FA92	Boilgeoga an Mhartaigh
+64F95D	Cluichí an Gheimhridh
+3D2E43	Liosta Fuinneog
+D3E3DB	Liosta fuinneog:
+BC352D	Lógó
+9B9A76	Lógó a thaispeántar nuair a thosaíonn an deasc:
+CEACEF	Fóillíocht
+CBCED9	Fada
+7FE620	Fad an rian
+331BBB	Maigeanta dorcha
+DF31A9	Mahjongg Aonair
+7FF225	Shift + cliceáil cnaipe 1
+06164A	Luamhán stiúrtha
+55D5BE	Pósadh
+15AB73	Matamaitic
+EE8096	Máistir na bhFocal
+5D3DD0	Máistir an Chóid
+CA757B	Roghchláir chomhthéacs:
+233BD8	Teachtaire Telegram
+E99CC5	Tomhais
+E27865	Méadrach
+3EA31E	Céadchosach
+74FE9D	Uainiú
+0057D4	Teimpléid
+D58D52	Mí, lá, bliain (MM/LL/BBBB)
+61B09D	Mo Zú
+B075E8	Ilmheáin
+AF0542	Brabhsálaí Gréasáin
+30BCF1	Dubh
+84E3FB	Uimhreacha
+44AF98	An Iorua
+092AB4	Nua
+CD4CBC	Dífhabhtóir OS2-Zero
+934CF5	Eolaíocht na mBrionglóidí
+335125	Ór
+661A41	Ríomhaire faoi Ghlas
+141008	Ord an dáta:
+210EE8	Uirlis Imirce
+2BBBB2	Uirlisí IS
+B817CA	Uirlisí Líonra
+CFA91F	Logáilte isteach mar: Úsáideoir
+1A1B2B	Réad atá oscailte cheana a oscailt:
+8D0354	Oscail sa ~Taiscéalaí
+BBAB13	Péint
+F542D6	Réamhshocrú
+1AA670	Ord ~aibítre
+A42789	De réir ~catagóire
+52A33E	Deighilt Diosca
+F7C821	Gan luch.
+ED7DBD	Foighne
+AD9390	Tír
+AB63BB	Tír: cóid agus formáidí na tíre (líne COUNTRY= in CONFIG.SYS). Am, Dáta, Uimhreacha: formáidí do ríomhchláir Presentation Manager (OS2.INI, PM_National). Cealaigh: luachanna ag oscailt an leabhair; Réamhshocrú: luachanna na tíre.
+36F9C5	An Ísiltír
+29C264	Cúrsóir cóiméid (rian an phointeora)
+D550A4	Pointeoirí
+D900F8	An Phortaingéil
+D4907A	Ionad na siombaile:
+BAD1AF	Táirgiúlacht
+C2DDAB	Airíonna
+D3DDCC	Ceithre as a Chéile
+1A7274	Nuair atá réad leis an ainm céanna ann:
+B871A8	Babhláil
+A63DE5	Tapa
+AB5A03	Tagairt na nOrduithe
+F13E79	Athainmnigh
+091653	Taifeach an scáileáin:
+47C373	D'éirigh leis
+EA4EEF	Dearg
+1733A3	Dúdhearg
+79FF78	Rúiléid
+2F4007	An Ríocht Aontaithe
+07BDB0	Achoimre Uathoibríoch (Sumy)
+AA0834	Eolaíocht
+A6F4B9	Deighilteoir:
+53657A	Deighilteoir liosta:
+17C5C5	Deighilteoir deachúil:
+9023ED	Deighilteoir na mílte:
+A37F73	Freastalaí Deisce Cianda
+5502C4	Freastalaí SSH
+FBF2BB	Freastalaí Gréasáin
+46CF9A	Freastalaí Cluichí
+F4C5CF	Insamhlóir Pláinéad
+399900	Sacar
+6CCEF9	Cluiche Aonair - Klondike
+A0755E	Tollán Gaoithe
+4989B0	Luch - moill na déchliceála:
+012AC6	Luch: cliceáil chun roghnú, déchliceáil chun oscailt, cnaipe 2 don roghchlár. Méarchlár: saigheada, Enter, Shift+F10 (roghchlár), Ctrl+Esc (fuinneoga), F5, Del, Backspace, Alt+F4.
+2B6B9E	Staitisticí
+4EDAE3	Staitisticí Cluichí
+50AC22	Níl staitisticí cluichí ar fáil (GAMERS.DLL ar iarraidh)
+B415D8	Staitisticí Teochta
+30C201	An tSualainn
+B96527	An Eilvéis
+9EF7A4	Scrios
+AED420	Siombail airgeadra:
+874AD9	Córas
+FE0408	Córas OS2-Zero
+0322D6	Slándáil OS/2
+D319EE	An Tábla Peiriadach
+1F7BCA	Méid an phointeora:
+EBDB68	Maolán Rianaithe
+1DB9A3	Teicneolaíocht
+6F0855	Teilifís
+2267D5	Tástáil Ualaigh
+906A50	Tástáil Tiomána
+7FF5E0	X agus O
+45D61B	X agus O 3T
+B668B0	Teideal
+FD968B	Teideal:
+E569CC	Teideal an réada:
+E4F979	Túir Hanoi
+3D4B16	Aistritheoir Teanga
+F1CAEE	Gaiste Luiche
+0ABAF4	An iomarca fuinneog oscailte. Dún ceann acu.
+99361B	An iomarca seisiún: dún ríomhchlár.
+1D24E3	Trófaithe do
+4D7C76	Ní féidir fillteán a scaoileadh isteach ann féin.
+F8999A	Ní féidir tiomántán a bhogadh ná a chóipeáil; cruthaíonn Ctrl+Shift aicearra.
+E73590	Riarachán UniPascal
+C05251	Éigeandáil
+1B6DB8	Úsáid an Bainisteoir Tascanna chun feidhmchlár
+AAF376	nach bhfuil ag freagairt a dhúnadh.
+40AE63	VCCTL - Stroighin agus Coincréit
+1CEB72	Cuir an Ríomhaire faoi Ghlas
+5F28F8	Glas
+CA4249	Glas dorcha
+5CAD78	Fíorúlú
+B6ADA7	Amharcóir Íomhánna
+805F12	Amharcóir Físe
+121D3C	Luas rianaithe
+8008C6	Nialas tosaigh (0.5)
+B2FB42	taispeáin an fhuinneog atá ann
+A3B80A	cuir uimhir leis an ainm
+424DDB	dada
+5C361E	tabhair rabhadh agus ná cruthaigh an réad
+0A6393	bán, imlíne dhubh
+7F3406	cnaipe 1 amháin
+DB6A08	cnaipe 2 (agus cnaipe 1)
+EF1C2C	cnaipí malartaithe (ciotógach)
+349F09	cliceáil cnaipe 2
+6F0453	cliceáil cnaipe 3 (an lár)
+6BC7F3	déchliceáil cnaipe 1 ar an deasc
+2E500F	deasógach
+F03C5E	go mion...
+3704B3	é a dhíghlasáil.
+2DC28B	agus cuireadh faoi ghlas é.
+4D7BCA	agus úsáideann na ríomhchláir nua í
+34E4CF	minicíocht ingearach in Hz
+3153D2	ciotógach
+D0D57A	mór (32 x 32)
+5F26E9	go dtí cliceáil
+98A28C	an córas a mhúchadh
+3750A1	fillteán a scriosadh
+5F8A2B	comhad nó aicearra a scriosadh
+FDE5B8	leithead x airde x líon dathanna
+70CC50	dubh, imlíne bhán
+5D5FA7	gnáth (16 x 16)
+E714E9	oscail fuinneog nua
+5AA565	leagan 0.1
+4DC5AB	~Anailísigh/Deisigh an diosca...
+615A1E	~Fillteán
+FC5485	Fillteán ~tuismitheora
+62F0F9	~Taiscéalaí OS2-Zero
+7DE11E	~Easpórtáil staitisticí
+50DAD2	~Dún
+01920D	~Comhad orduithe
+A99ABA	~Formáidigh an diosca...
+56C913	~Bainisteoir Tascanna
+D28B87	Íomhá ~mhapa giotán
+EB3054	~Iompórtáil staitisticí...
+B75141	~Faisnéis an chórais
+030353	I~nbhéartaigh an roghnúchán
+C551C8	Leid ordaithe ~anseo
+DA6CFE	~Liosta fuinneog
+7CCCBA	~Cuir in eagar (Leabhar Nótaí)
+E8BDBB	~Brabhsálaí Gréasáin
+0BC427	Gan ~sórtáil
+9DA901	~Nua
+12208E	~Oscail
+F3B83B	~Socruithe an chórais...
+712D72	~Airíonna
+2CC71D	~Eagraigh
+B45354	Staitisticí ~mionsonraithe...
+C8B353	~Sórtáil
+ECE909	Socruithe
+4995E8	Leathanach 1 de 1
+8873B5	Athraíonn an deasc teanga láithreach.
+5EE4B7	~Gearr
+2D3397	~Cóipeáil
+79C9BA	Grea~maigh
+DA5AF8	~Roghnaigh gach rud
+7DDEC1	~Athnuaigh
+CB7ACA	~Scrios...
+11AB0E	Athai~nmnigh...
+C126C4	Cúlra
+C0102A	Cúlra na ~deisce...
+C7D412	Cúlra na deisce:
+0CDCDD	Dath soladach
+FC2B5B	Íomhá
+1F74B1	Comhad íomhá (.BMP):
+0007D1	Taispeáint na híomhá:
+54047B	Gnáth (láraithe)
+29D5FB	Tílithe
+D6B80E	Sínte
+E78579	Scálaithe chun luí
+FA59DD	Íomhá doléite
+44D58D	Dath...
+38A15B	Méarchlár
+C430B7	Leagan amach
+E56CA4	Leagan amach an mhéarchláir:
+0BD4B4	Leagan amach reatha:
+72D5A6	Leathanach cóid:
+CAEA1A	Gorm: le Alt Gr
+4AB8FF	Dearg: eochair mharbh
+C704F7	Athraithe láithreach, coinnithe in CONFIG.SYS.
+52903D	Don seisiún seo amháin (CONFIG.SYS gan choinneáil).
+7DA8AC	Cabhair - Méarchlár
+C13E1D	Leagan amach: roghnaítear sa liosta é, tugtar don eithne é láithreach (gach seisiún) agus coinnítear in CONFIG.SYS é (DEVINFO=KBD). Líníocht: Shift thuas, gnáth thíos, Alt Gr i ngorm, eochair mharbh i ndearg.
+C89CDA	Moill roimh athdhéanamh
+F98784	Ráta athdhéanta
+6F363B	Gearr
+A50656	Fada
+A4F60B	Fraincis Cheanada
+9F1888	An tSeicia
+4BA67E	An Ungáir
+A2F804	An Pholainn
+A02012	Fraincis na hEilvéise
+DEFF5F	Gearmáinis na hEilvéise
+6F69AE	An tSlóivéin
+093A1A	An Iúgslaiv
+BEEAA6	Riarachán CMS
+9CF076	Freastalaí Gopher
+BCAB96	Freastalaí Git
+956DCE	Freastalaí FTP
+FDE22F	Riarachán JURON
+CC6BE7	Teocht agus Voltas
+[LAUNCHPAD]
+247EAE	Athnuaigh
+FFE849	Cuir leis an LaunchPad
+259B8F	Cuir leis an tarraiceán
+9B6D59	Cuir leis an tarraiceán...
+134F5F	Cuir ríomhchlár nó fillteán leis...
+B8B92C	Cealaigh an jab
+CA6F9C	Níl aon jab ag fanacht.
+93042D	Enter: díghlasáil
+E20B29	Dún an LaunchPad
+B05F62	An LaunchPad a dhúnadh? (fillfidh sé ag an gcéad tosú eile)
+B72B2C	Comhad le priontáil:
+AFC07A	Printéir
+9A3696	Printéir - scuaine jabanna
+A64FFA	Priontáil comhad
+EFA6EF	Priontáil...
+D818CD	Níl an deasc (PMSHELL) ag freagairt.
+983FE6	Masc: * agus ? (sampla: *.CMD)
+F2423D	Pasfhocal (folamh: dada):
+9078EC	Pasfhocal an ghlais sábháilte.
+C2FC80	Pasfhocal an ghlais...
+4A4298	Pasfhocal mícheart
+D9CD48	Pasfhocal, ansin Enter:
+235303	Ainm:
+8EAE91	OS/2 - córas faoi ghlas
+D5E52D	Ríomhchlár, comhad nó fillteán (conair iomlán):
+5F3FF3	Aimsigh
+627FD8	Aimsigh Réada
+BC6164	Bain an réad seo
+DAB551	Glasáil
+A73119	Glasáil gan phasfhocal.

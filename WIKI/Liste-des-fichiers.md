@@ -903,7 +903,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>TOOLS/MKSBCS.PY</b></td>
-			<td>Outil hôte (nouveau) : écrit les polices des pages de codes 866 (cyrillique), 864 (arabe), 852 (roumain) et 850 (lettres absentes de la police du VGA, page 437 : ã, õ, ø...), 4 x 128 caractères de 8 x 16 points de GNU Unifont, dans DLL/PMWIN.PAS et DLL/PMGPI.PAS (tableau <code>SbFontL</code>) ; <code>python3 TOOLS/MKSBCS.PY /usr/share/unifont .</code> ; la construction n'en a pas besoin. Nouveau : aussi les pages 857, 869, 862, 874, 921, 1125, 1048, 1258 et 1006 des trente-deux langues (<code>SbNewMap</code>, <code>SbZwMap</code>, glyphes précomposés du vietnamien <code>VnKey</code>, <code>VnFontL</code>) et les majuscules de ces pages dans DLL/DOSCALLS.PAS (<code>UpNewTab</code>).</td>
+			<td>Outil hôte (nouveau) : écrit les polices des pages de codes 866 (cyrillique), 864 (arabe), 852 (roumain) et 850 (lettres absentes de la police du VGA, page 437 : ã, õ, ø...), 4 x 128 caractères de 8 x 16 points de GNU Unifont, dans DLL/PMWIN.PAS et DLL/PMGPI.PAS (tableau <code>SbFontL</code>) ; <code>python3 TOOLS/MKSBCS.PY /usr/share/unifont .</code> ; la construction n'en a pas besoin. Nouveau : aussi les pages 857, 869, 862, 874, 921, 1125, 1048, 1258 et 1006 des trente-deux langues (<code>SbNewMap</code>, <code>SbZwMap</code>, glyphes précomposés du vietnamien <code>VnKey</code>, <code>VnFontL</code>) et les majuscules de ces pages dans DLL/DOSCALLS.PAS (<code>UpNewTab</code>). Nouveau (demande 162) : aussi la page 853 (Latin-3, maltais : ċ ġ ħ ż), avec le codec de TOOLS/CP853.PY.</td>
 		</tr>
 		<tr>
 			<td><b>TOOLS/CP864.PY</b></td>
@@ -927,7 +927,11 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>TOOLS/LANGUES.PY</b></td>
-			<td>Module hôte (nouveau) : description des trente-deux nouvelles langues (code, codes aussi reconnus, page de codes, pays, clavier, nom dans son écriture), conversion d'un texte dans la page de la langue (857, 869, 862 et 1006 en ordre visuel, 874, 921, 1048, 1125, 1258 décomposée, ISCII), formes de l'ourdou, clefs des textes ; utilisé par MKLANGS.PY et MKISCII.PY.</td>
+			<td>Module hôte (nouveau) : description des trente-deux nouvelles langues (code, codes aussi reconnus, page de codes, pays, clavier, nom dans son écriture), conversion d'un texte dans la page de la langue (857, 869, 862 et 1006 en ordre visuel, 874, 921, 1048, 1125, 1258 décomposée, ISCII), formes de l'ourdou, clefs des textes ; utilisé par MKLANGS.PY et MKISCII.PY. Nouveau (demande 162) : aussi l'irlandais (GA, page 850, pays 353) et le maltais (MT, page 853, pays 356), langues 47 et 48.</td>
+		</tr>
+		<tr>
+			<td><b>TOOLS/CP853.PY</b></td>
+			<td>Module hôte (nouveau, demande 162) : codec <code>cp853</code> (page de codes Latin-3 d'IBM, ISO 8859-3 : maltais ċ Ċ ġ Ġ ħ Ħ ż Ż), que Python n'a pas ; table des 128 caractères du haut de la page (octets AAh, D0h, D1h, DDh, EEh, F1h, FBh sans caractère) ; utilisé par LANGUES.PY, MKLANGS.PY et MKSBCS.PY.</td>
 		</tr>
 		<tr>
 			<td><b>TOOLS/MKLANGS.PY</b></td>
@@ -935,7 +939,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>TOOLS/TRAD/</b></td>
-			<td>Traductions (nouveau) : un fichier UTF-8 par langue (<code>BN.TXT</code> ... <code>VI.TXT</code>, 32 fichiers), sections <code>[INSTALL]</code> (111 textes de l'installation), <code>[BUREAU]</code> (434 textes du bureau) et <code>[LAUNCHPAD]</code> (36 textes), une ligne par texte : clef hexadécimale, tabulation, traduction. Lues par TOOLS/MKLANGS.PY.</td>
+			<td>Traductions (nouveau) : un fichier UTF-8 par langue (<code>BN.TXT</code> ... <code>VI.TXT</code>, 32 fichiers ; nouveau, demande 162 : <code>GA.TXT</code> irlandais et <code>MT.TXT</code> maltais), sections <code>[INSTALL]</code> (111 textes de l'installation), <code>[BUREAU]</code> (434 textes du bureau) et <code>[LAUNCHPAD]</code> (36 textes), une ligne par texte : clef hexadécimale, tabulation, traduction. Lues par TOOLS/MKLANGS.PY.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/UPADMIN.PAS</b></td>

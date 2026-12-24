@@ -6575,6 +6575,9 @@ Begin
     90 : Begin DateFmt := 1; Cur := 'TL'; Th := '.'; Dc := ','; DS := '.'; CurFmt := 3; TimeFmt := 1; End;    { Turquie }
     380 : Begin DateFmt := 1; Cur := 'UAH'; Th := ' '; Dc := ','; DS := '.'; CurFmt := 3; TimeFmt := 1; End;  { Ukraine }
     84 : Begin DateFmt := 1; Cur := 'VND'; Th := '.'; Dc := ','; DS := '/'; CurFmt := 3; Dec := 0; TimeFmt := 1; End; { Viet Nam }
+    { pays ajoutes avec l'irlandais et le maltais (demande 162) }
+    353 : Begin DateFmt := 1; Cur := 'EUR'; Th := ','; Dc := '.'; DS := '/'; CurFmt := 0; TimeFmt := 1; End;  { Irlande }
+    356 : Begin DateFmt := 1; Cur := 'EUR'; Th := ','; Dc := '.'; DS := '/'; CurFmt := 0; TimeFmt := 1; End;  { Malte }
   End;
   FillB(P, 44, 0);
   PokeL(P, Ctry);
@@ -6601,12 +6604,14 @@ End;
   84 Viet Nam, 90 Turquie, 91 Inde, 92 Pakistan, 359 Bulgarie,
   370 Lituanie, 380 Ukraine, 385 Croatie, 386 Slovenie, 421 Tchequie,
   422 Slovaquie (numeros de COUNTRY.SYS de MS-DOS 7), 880 Bangladesh,
-  972 Israel, 997 Kazakhstan (le 7 est la Russie) }
+  972 Israel, 997 Kazakhstan (le 7 est la Russie) ; ajoutes avec
+  l'irlandais et le maltais (demande 162) : 353 Irlande, 356 Malte }
 Function CtryValid(C : LongInt) : Boolean;
 Begin
   Case C Of
     1, 2, 3, 7, 31, 32, 33, 34, 39, 40, 41, 44, 45, 46, 47, 49, 55, 61, 81, 82, 86, 351, 355, 358, 785 : CtryValid := True;
     30, 36, 48, 60, 62, 66, 84, 90, 91, 92, 359, 370, 380, 385, 386, 421, 422, 880, 972, 997 : CtryValid := True;
+    353, 356 : CtryValid := True;
   Else
     CtryValid := False;
   End;
@@ -6639,11 +6644,12 @@ End;
   864 arabe, 852 Europe centrale, et celles des trente-deux langues :
   857 turc, 869 grec, 862 hebreu, 874 thai, 921 lituanien, 1125
   ukrainien, 1048 kazakh, 1258 vietnamien, 1006 ourdou, 57002 a 57011
-  ISCII (ecritures de l'Inde, ISCII.DLL) }
+  ISCII (ecritures de l'Inde, ISCII.DLL) ; 853 Latin-3 (maltais,
+  demande 162) }
 Function CpSbNew(Cp : LongInt) : Boolean;
 Begin
   Case Cp Of
-    852, 857, 862, 864, 866, 869, 874, 921, 1006, 1048, 1125, 1258,
+    852, 853, 857, 862, 864, 866, 869, 874, 921, 1006, 1048, 1125, 1258,
     57002, 57003, 57004, 57005, 57007, 57008, 57009, 57010, 57011 : CpSbNew := True;
   Else
     CpSbNew := False;
@@ -6702,10 +6708,10 @@ End;
   main. Les pages ISCII (57002 a 57011, ecritures de lInde) nont
   pas de majuscules. }
 Const
-  UpNewN = 9;
-  UpNewCp : Array[0..8] Of LongInt = (
-    857, 869, 862, 874, 921, 1125, 1048, 1258, 1006);
-  UpNewTab : Array[0..1151] Of Byte = (
+  UpNewN = 10;
+  UpNewCp : Array[0..9] Of LongInt = (
+    857, 869, 862, 874, 921, 1125, 1048, 1258, 1006, 853);
+  UpNewTab : Array[0..1279] Of Byte = (
     $80, $9A, $90, $B6, $8E, $B7, $8F, $80, $D2, $D3, $D4, $D8, $D7, $49, $8E, $8F,
     $90, $92, $92, $E2, $99, $E3, $EA, $EB, $98, $99, $9A, $9D, $9C, $9D, $9E, $9E,
     $B5, $D6, $E0, $E9, $A5, $A5, $A6, $A6, $A8, $A9, $AA, $AB, $AC, $AD, $AE, $AF,
@@ -6777,6 +6783,14 @@ Const
     $C0, $C1, $C2, $C3, $C4, $C5, $C6, $C7, $C8, $C9, $CA, $CB, $CC, $CD, $CE, $CF,
     $D0, $D1, $D2, $D3, $D4, $D5, $D6, $D7, $D8, $D9, $DA, $DB, $DC, $DD, $DE, $DF,
     $E0, $E1, $E2, $E3, $E4, $E5, $E6, $E7, $E8, $E9, $EA, $EB, $EC, $ED, $EE, $EF,
+    $F0, $F1, $F2, $F3, $F4, $F5, $F6, $F7, $F8, $F9, $FA, $FB, $FC, $FD, $FE, $FF,
+    $80, $9A, $90, $B6, $8E, $B7, $8F, $80, $D2, $D3, $D4, $D8, $D7, $DE, $8E, $8F,
+    $90, $92, $92, $E2, $99, $E3, $EA, $EB, $98, $99, $9A, $9D, $9C, $9D, $9E, $AC,
+    $B5, $D6, $E0, $E9, $A5, $A5, $A6, $A6, $A8, $A8, $AA, $AB, $AC, $B8, $AE, $AF,
+    $B0, $B1, $B2, $B3, $B4, $B5, $B6, $B7, $B8, $B9, $BA, $BB, $BC, $BD, $BD, $BF,
+    $C0, $C1, $C2, $C3, $C4, $C5, $C6, $C6, $C8, $C9, $CA, $CB, $CC, $CD, $CE, $CF,
+    $D0, $D1, $D2, $D3, $D4, $49, $D6, $D7, $D8, $D9, $DA, $DB, $DC, $DD, $DE, $DF,
+    $E0, $E1, $E2, $E3, $E4, $E4, $E6, $E7, $E7, $E9, $EA, $EB, $EC, $EC, $EE, $EF,
     $F0, $F1, $F2, $F3, $F4, $F5, $F6, $F7, $F8, $F9, $FA, $FB, $FC, $FD, $FE, $FF);
 { --- fin des majuscules des pages --- }
 
@@ -6830,10 +6844,10 @@ Begin
     { arabe : pas de majuscules }
   Else If Cp >= 57002 Then
     { ISCII : pas de majuscules }
-  Else If (Cp = 857) Or (Cp = 869) Or (Cp = 862) Or (Cp = 874) Or (Cp = 921) Or (Cp = 1125) Or
+  Else If (Cp = 853) Or (Cp = 857) Or (Cp = 869) Or (Cp = 862) Or (Cp = 874) Or (Cp = 921) Or (Cp = 1125) Or
           (Cp = 1048) Or (Cp = 1258) Or (Cp = 1006) Then
   Begin
-    { pages des trente-deux langues : table UpNewTab }
+    { pages des trente-deux langues et 853 (maltais) : table UpNewTab }
     If C >= 128 Then
       For I := 0 To UpNewN - 1 Do
         If UpNewCp[I] = Cp Then UpperChar := UpNewTab[I * 128 + C - 128];
@@ -7013,7 +7027,7 @@ End;
   (cyrillique), 864 (arabe) et 852 (roumain), dont PMWIN et PMGPI ont
   les polices ; depuis les trente-deux langues, aussi 857, 869, 862,
   874, 921, 1125, 1048, 1258, 1006 et les pages ISCII 57002 a 57011
-  (CpSbNew) }
+  (CpSbNew) ; depuis la demande 162, aussi 853 (maltais) }
 Function DosSetProcessCp(Cp : LongInt) : LongInt;
 Var K, I : LongInt; Ok : Boolean;
 Begin
