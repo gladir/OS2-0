@@ -2418,7 +2418,22 @@ traditionnels, composant Jeux de l'installation) :
   longue en nombre minimum de coups).
   Baby (BABY.EXE) : faire rebondir les bebes qui sautent de l'immeuble
   en feu jusqu'a l'ambulance ; fleches, A B C ou 1 2 3, souris, P pause.
-  Porte du prototype BABY.PAS de 7iles (avec ses images). /AUTO.
+  Porte du prototype BABY.PAS de 7iles (avec ses images). /AUTO
+  (demonstration).
+  Nouveau (demande 199) : sons (MDM.DLL ; rebond sur la toile, plus aigu
+  a chaque rebond, ambulance, bebe manque, pas des pompiers, crepitement
+  doux du feu, sirene de vague finie, vie perdue, fin de partie ;
+  Partie -> Sons et Partie -> Crepitement du feu) ; manette de jeu (menu
+  Manette : croix ou stick gauche et droite, une position par appui avec
+  repetition, LB/A/RB ou X/A/B positions 1/2/3, Y pause, Start nouvelle
+  partie, Affichage demonstration ; vibration quand un bebe est manque) ;
+  mode Demonstration (Partie -> Demonstration ou D : les pompiers jouent
+  seuls, au rythme du jeu, avec quelques erreurs ; partie suivante 4 s
+  apres la fin ; un clic, une touche, la manette ou le menu l'arrete).
+  Corrige : les derniers bebes d'une vague sautaient de plus en plus
+  tard (la premiere vague durait presque six minutes) ; un bebe ne saute
+  plus quand il rebondirait en meme temps qu'un autre a une autre place.
+  Reglages dans BABY.INI. /NOSOUND ; /TEST : essais sur COM1.
   421 (421.EXE) : trois lancers de trois des par manche, en gardant des
   des (clic ou 1 2 3) ; 421, brelans, suites ; 21 jetons, 11 manches,
   contre 1 a 3 ordinateurs. Porte du prototype 421.PAS de 7iles. /AUTO.
