@@ -534,6 +534,10 @@ Essais dans QEMU : <code>AUTRACAD /TEST</code> réussissait ses 24 essais (27 de
 	</tr>
 </table>
 
+<b>Vérifié (demande 150)</b> : l'objet AutraCAD est toujours dans le dossier Productivité après les fusions de Zero 1-2-3 et de l'émulateur C64 : PMSHELL le montre, entre Accès et Edit, dès que <code>C:\AUTRACAD.EXE</code> existe, et la construction (BUILD.sh et BUILD.BAT) compile AUTRACAD.EXE et l'installe (fonction <code>Wanted</code> d'INSTALL). Sur la capture ci-dessous, prise dans QEMU avec le PMSHELL fusionné, AutraCAD et Zero 1-2-3 sont côte à côte. Il manquait seulement sur le CD d'essai monté pour vérifier Zero 1-2-3, préparé avant AutraCAD, et non dans le système construit.
+
+<img width="640" height="480" alt="Dossier Productivité agrandi : AutraCAD entre Accès et Edit (mode texte), puis Zero 1-2-3" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PRODUCTIVITE_AUTRACAD.png" />
+
 ## Edit (EDIT.PAS) : éditeur en mode texte de Pasdows95
 
 Le dossier <b>Productivité</b> contient, après Accès, l'objet <b>Edit (mode texte)</b> (<code>EDIT.EXE</code>, source [EDIT.PAS](https://github.com/gladir/OS2-0/blob/main/EDIT.PAS), un seul fichier ; icône d'un petit écran noir en mode texte, avec barre de menus et ligne d'état grises). C'est la commande <b>EDIT</b>, portage d'<code>EDIT.PAS</code> du dépôt [Pasdows95](https://github.com/gladir/Pasdows95), un clone de l'éditeur de texte de MS-DOS : il est rangé à côté du Bloc-notes, autre éditeur de texte venu de Pasdows95, mais il reste en mode texte. L'objet l'ouvre dans une <b>fenêtre OS/2</b> ; la même commande tapée dans l'« Invite de commandes OS/2 » l'ouvre en <b>plein écran</b> (avec la souris). Menus Fichier, Edition, Recherche, Vue, Options et Aide, sélection, presse-papiers du système (celui de Presentation Manager), recherche et remplacement, fenêtre fragmentée : tout est décrit dans <a href="Commandes#commande-edit--éditeur-de-texte-plein-écran-editpas">Commande EDIT</a>.
