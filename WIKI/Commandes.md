@@ -1441,3 +1441,5 @@ HELP de CMD.EXE liste maintenant aussi <b>CONDA</b> (111 commandes externes), et
 <img width="720" height="400" alt="Le point d'invite de Zero dBASE" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DBASE_INVITE.png" />
 
 Description complète : [Zero dBASE](Programmes-Productivité#zero-dbase-dbasepas--bases-de-données-en-mode-texte-façon-dbase-iii-plus).
+
+HELP de CMD.EXE liste maintenant aussi <b>DBASE</b> (113 commandes externes, avec CONDA et ST), et la Référence des commandes (VIEW CMDREF DBASE) a sa page.
