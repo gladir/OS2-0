@@ -919,6 +919,12 @@ COPY ..\BUILD\CD\OBERON\*.* ..\BUILD\CDINST\OBERON > NUL
 REM exemples de Zero QuickPascal (C:\QP)
 IF NOT EXIST ..\BUILD\CDINST\QP\NUL MD ..\BUILD\CDINST\QP
 COPY ..\BUILD\CD\QP\*.* ..\BUILD\CDINST\QP > NUL
+REM exemples de Zero QBasic (C:\QBASIC), de Zero C# (C:\CSHARP), de Zero
+REM Node.js (C:\NODEJS), de PMREXX (C:\PMREXX), de la visionneuse de metafichiers
+REM (C:\PICVIEW) et du simulateur de vol (C:\FLIGHT) : BUILD.sh copie tout
+REM le CD en direct, ces repertoires manquaient ici (demande 145)
+FOR %%D IN (QBASIC CSHARP NODEJS PMREXX PICVIEW FLIGHT) DO IF NOT EXIST ..\BUILD\CDINST\%%D\NUL MD ..\BUILD\CDINST\%%D
+FOR %%D IN (QBASIC CSHARP NODEJS PMREXX PICVIEW FLIGHT) DO COPY ..\BUILD\CD\%%D\*.* ..\BUILD\CDINST\%%D > NUL
 REM exemples de F77C et de Fortran 77 Developer (C:\F77)
 IF NOT EXIST ..\BUILD\CDINST\F77\NUL MD ..\BUILD\CDINST\F77
 COPY ..\BUILD\CD\F77\*.* ..\BUILD\CDINST\F77 > NUL

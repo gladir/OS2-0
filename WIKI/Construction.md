@@ -21,6 +21,8 @@ Un programme de la racine qui ne se compile pas est signalé (« NOM : echec »)
 
 <b>Corrigé (MAKEISO, 2048 fichiers).</b> Le CD-ROM compte maintenant plus de 1000 fichiers (programmes, DLL, polices à double octet, exemples rangés dans leurs répertoires). La limite de `TOOLS/MAKEISO.PAS` passe de 1024 à 2048 fichiers ; au-delà, MAKEISO s'arrête avec le message « MAKEISO: plus de 2048 fichiers. » au lieu de perdre des fichiers en silence.
 
+<b>Corrigé (BUILD.BAT, exemples sur le CD d'installation).</b> `BUILD.sh` copie tout le CD en direct (`$W/cd`, répertoires compris) dans le CD d'installation (`$W/cdinst`). `BUILD.BAT`, lui, copie les répertoires d'exemples un à un, et six n'étaient pas dans sa liste : `QBASIC` (Zero QBasic), `CSHARP` (Zero C#), `NODEJS` (Zero Node.js), `PMREXX`, `PICVIEW` et `FLIGHT`. Le CD d'installation construit sous Windows n'avait donc pas ces exemples à installer. Ces six répertoires sont maintenant copiés, et la liste de `BUILD.BAT` correspond de nouveau à tous les répertoires d'exemples qu'il crée sur le CD en direct.
+
 ## Compiler un seul programme
 
 ```bash
