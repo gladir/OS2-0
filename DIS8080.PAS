@@ -49,8 +49,8 @@
   documentes (08H, 10H, CBH, D9H, DDH...) et une instruction coupee
   par la fin du fichier ou par une zone de donnees sont ecrits en DB,
   avec le caractere en commentaire s'il est imprimable. RIM et SIM
-  sont aussi ecrits en DB 20H et DB 30H (avec leur nom en commentaire) :
-  ASM8080 les code 30H et 38H, ce qui changerait le binaire.
+  sont ecrits en clair (ASM8080 les code 20H et 30H depuis la
+  correction de la demande 164 ; avant, 30H et 38H).
 
   Code de retour : 0 si tout va bien, 1 si le fichier ne peut pas
   etre lu ou le resultat ecrit, 2 si la ligne de commande est fausse.
@@ -539,13 +539,6 @@ Begin
  Begin
   dName:=M;
   dOper:='';
- End;
- { RIM et SIM du 8085 : ASM8080 les code 30H et 38H (au lieu de 20H et
-   30H) ; dans le source, ils sont ecrits en DB pour garder les octets }
- If SrcMode and((C=$20)or(C=$30))Then Begin
-  dOper:=IByte(C)+'                ; '+dName;
-  dName:='DB';
-  Exit;
  End;
  Case InstInfo[K].Operand of
   OPERAND_BYTE:dOper:=dOper+IByte(Mem[A+1]);

@@ -54,9 +54,9 @@
   autrement (ED 63H/6BH pour LD (nn),HL), un prefixe DD ou FD qui ne
   s'applique a rien, un saut relatif qui fait le tour des 64 Ko, une
   instruction coupee par la fin du fichier ou une zone de donnees.
-  BIT, RES et SET sont aussi ecrits en DB : ASMZ80 refuse BIT n,r
-  ("Trop d'operandes", il ne lit pas la virgule apres le numero du
-  bit) et n'en produit aucun octet.
+  BIT, RES et SET sont ecrits en clair (ASMZ80 les lit depuis la
+  correction de la demande 164 : il ne lisait pas la virgule apres le
+  numero du bit).
 
   Code de retour : 0 si tout va bien, 1 si le fichier ne peut pas
   etre lu ou le resultat ecrit, 2 si la ligne de commande est fausse.
@@ -466,9 +466,6 @@ Begin
   Else
  R:=RegTab[Z];
  If Y=6 Then If X=0 Then dRaw:=True; { SLL : non documente }
- { BIT, RES et SET : ASMZ80 ne lit pas la virgule apres le numero du bit
-   ("Trop d'operandes") ; ecrits en DB pour garder le binaire }
- If X<>0 Then dRaw:=True;
  Case X of
   0:SetIns(RotTab[Y],R);
   1:SetIns('BIT',IntStr(Y)+','+R);
