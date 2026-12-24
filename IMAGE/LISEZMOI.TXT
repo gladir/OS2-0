@@ -34,6 +34,9 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               OS2INST.ISO seulement),
               ML.EXE, ASM68.EXE, ASM8080.EXE, ASMZ80.EXE, ASM6502.EXE, ASMZ8000.EXE,
               OS9ASM.EXE, ASM430.EXE, ASM89.EXE, ASMPCODE.EXE, ASMARM.EXE (et ASMDEV\*.*),
+              DIS6502.EXE, DIS6809.EXE, DIS8080.EXE, DISZ80.EXE, DISCRAY1.EXE,
+              DISPCODE.EXE, DISPRG.EXE, DISDCU.EXE, DISOVL.EXE, DISPAK.EXE,
+              DISEXE.EXE, DISNT.EXE, DISOBJ.EXE, DISSYS.EXE,
               ASTRO.EXE,
               SIMUPLAN.EXE,
               CS3DA.EXE (et HUMAN.C3D, PHYSIO.CFG), ELEMENTS.EXE, CHEMDRAW.EXE,
@@ -199,6 +202,20 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC ASM89.PAS                           -> ASM89.EXE (assembleur 8089)
   OS2PC ASMPCODE.PAS                        -> ASMPCODE.EXE (assembleur p-code UCSD)
   OS2PC ASMARM.PAS                          -> ASMARM.EXE (assembleur ARM et Thumb)
+  OS2PC DIS6502.PAS                         -> DIS6502.EXE (desassembleur)
+  OS2PC DIS6809.PAS                         -> DIS6809.EXE (desassembleur)
+  OS2PC DIS8080.PAS                         -> DIS8080.EXE (desassembleur)
+  OS2PC DISCRAY1.PAS                        -> DISCRAY1.EXE (desassembleur)
+  OS2PC DISDCU.PAS                          -> DISDCU.EXE (desassembleur)
+  OS2PC DISEXE.PAS                          -> DISEXE.EXE (desassembleur)
+  OS2PC DISNT.PAS                           -> DISNT.EXE (desassembleur)
+  OS2PC DISOBJ.PAS                          -> DISOBJ.EXE (desassembleur)
+  OS2PC DISOVL.PAS                          -> DISOVL.EXE (desassembleur)
+  OS2PC DISPAK.PAS                          -> DISPAK.EXE (desassembleur)
+  OS2PC DISPCODE.PAS                        -> DISPCODE.EXE (desassembleur)
+  OS2PC DISPRG.PAS                          -> DISPRG.EXE (desassembleur)
+  OS2PC DISSYS.PAS                          -> DISSYS.EXE (desassembleur)
+  OS2PC DISZ80.PAS                          -> DISZ80.EXE (desassembleur)
   OS2PC TCPCFG.PAS                          -> TCPCFG.EXE (Configuration TCP/IP)
   OS2PC GETSRC.PAS                          -> GETSRC.EXE (Telecharger le code source)
   OS2PC APPS\ASTROMAN.PAS                   -> ASTROMAN.EXE (Astromancie)
@@ -7289,6 +7306,34 @@ processeur (386, 68K, 85, Z80, 65, Z8K, 69, 430, 89, PC, ARM).
 
 OS9ASM ecrit maintenant son module sur C: (C:\ASMDEV\69HELLO.OBJ, 73
 octets) : le defaut venait d'OS2PC (voir plus haut).
+
+Desassembleurs de DEV-COOLS (commandes de CMD.EXE, demande 164)
+----------------------------------------------------------------
+
+Quatorze desassembleurs portes du depot DEV-COOLS, chacun un seul
+fichier Pascal a la racine du depot ; /? donne l'aide de chacun, HELP
+et VIEW CMDREF les decrivent. Si la sortie ne peut pas etre ecrite
+(CD-ROM), elle va dans le repertoire courant, puis D:\, puis C:\.
+
+  DIS6502   MOS 6502 ; -S : source pour ASM6502
+  DIS6809   Motorola 6809, modules OS-9 ; -S : source pour OS9ASM
+  DIS8080   Intel 8080/8085 ; -S : source pour ASM8080
+  DISCRAY1  Cray-1 (parcelles de 16 bits, octal)
+  DISDCU    unites Delphi .DCU -> .PAS (blocs asm)
+  DISEXE    .EXE MZ et PE 32 bits -> .ASM (MASM)
+  DISNT     images PE/COFF de Windows NT (EXE, DLL, .SYS)
+  DISOBJ    objets .OBJ OMF (16/32 bits) et COFF
+  DISOVL    overlays DOS .OVL (MZ) -> .ASM
+  DISPAK    cartouches CoCo 3 .PAK (6809/6309)
+  DISPCODE  p-code UCSD ; sortie relue par ASMPCODE
+  DISPRG    programmes Atari ST (.PRG, .TOS, .TTP) -> .S
+  DISSYS    noyaux et pilotes DOS 16 bits (IO.SYS...)
+  DISZ80    Zilog Z80 complet ; -S : source pour ASMZ80
+
+Desassembler puis reassembler (-S) redonne le fichier d'origine, octet
+pour octet, pour DIS6502, DIS6809, DIS8080, DISZ80 et DISPCODE. Corrige
+au passage : ASMZ80 refusait BIT, RES et SET n,r ("Trop d'operandes") ;
+ASM8080 codait RIM et SIM 30H et 38H au lieu de 20H et 30H.
 
 Assembler Developer (ASMDEV.EXE, dossier Developer Kit)
 -------------------------------------------------------

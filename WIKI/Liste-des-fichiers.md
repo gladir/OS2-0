@@ -99,6 +99,30 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			 <td>Cette commande permet de deboguer un programme.</td>
 		</tr>
 		<tr>
+			<td><b>DIS6502.PAS</b></td>
+			<td>Désassembleur MOS 6502 : listing, ou source réassemblable par ASM6502 avec -S (ORG, étiquettes Lxxxx, DB). -A origine, -D zone de données, -O fichier de sortie ; nombres 512, $0200, 0x0200 ou 0200H. Les opcodes non documentés sont écrits en DB en mode -S. Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>DIS6809.PAS</b></td>
+			<td>Désassembleur Motorola 6809 : reconnaît les modules OS-9 (en-tête, nom, point d'entrée, CRC) ; source réassemblable par OS9ASM avec -S (OPT M, ORG, PCR, FCB pour les encodages que l'assembleur ne reproduit pas). Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>DIS8080.PAS</b></td>
+			<td>Désassembleur Intel 8080/8085 (RIM, SIM) : listing ou source réassemblable par ASM8080 (-S) ; un .COM prend l'origine 0100H ; -d ADDR COUNT est aussi admis. Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>DISCRAY1.PAS</b></td>
+			<td>Désassembleur du supercalculateur Cray-1 (parcelles de 16 bits, adresses en octal) : -LE parcelles petit-boutistes, -NC sans les parcelles en octal ; codes vectoriels 160 à 177 décodés ; code de retour 4 si des instructions sont tronquées. Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>DISDCU.PAS</b></td>
+			<td>Décompile une unité Delphi compilée (.DCU Win32, Delphi 2 à 11 environ) en source .PAS : uses, types simples, variables, constantes, classes et procédures, avec le code 80386 désassemblé dans un bloc asm et les appels nommés par les correctifs. Code de retour 0 (complet), 1 (erreur) ou 2 (partiel). Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>DISEXE.PAS</b></td>
+			<td>Désassembleur de programmes .EXE MZ (DOS 16 bits) et PE 32 bits : source .ASM (syntaxe MASM) avec étiquettes sub_/loc_, importations, données et chaînes, puis un rapport. Nouveau décodeur x86 (8086 à P6, x87, préfixes, ModR/M, SIB), vérifié contre objdump. Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
 			<td><b>DISKCOMP.PAS</b></td>
 			<td>Cette commande permet de comparer des disquettes ou des images.</td>
 		</tr>		
@@ -113,6 +137,38 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>DISKPC.PAS</b></td>
 			<td>Cette commande (portée du dépôt corail) copie des fichiers dans une image de disquette ou de disque FAT12/FAT16 (fichier .IMG brut, format lu dans le secteur d'amorce) : <code>DISKPC image.img fichier1 [fichier2 ...] [/SYS:fichier]</code>.</td>
+		</tr>
+		<tr>
+			<td><b>DISNT.PAS</b></td>
+			<td>Analyseur et désassembleur d'images PE/COFF de Windows NT (programmes, DLL, pilotes .SYS ; les EXE et DLL d'OS2-Zero sont aussi des PE32) : en-têtes, sections, importations (DLL!fonction), exportations, relogements, chaînes, et code 32 bits avec appels nommés par l'IAT. /O: /IMPORTS /EXPORTS /RELOC /STRINGS /ENTRY /XREF /DEMANGLE /SYSCALL /ASM:NASM... (DISNT /?). Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>DISOBJ.PAS</b></td>
+			<td>Analyse et désassemble un fichier objet .OBJ, OMF (MASM, TASM, Turbo Pascal, NASM, 16 et 32 bits) ou COFF i386 : chaque enregistrement (LNAMES, SEGDEF, PUBDEF, EXTDEF, LEDATA, FIXUPP...) ou les sections et symboles COFF, et le code annoté par les corrections. Sans fichier, il le demande ; sans sortie, le résultat va à l'écran. Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>DISOVL.PAS</b></td>
+			<td>Désassemble un overlay DOS (.OVL, en-tête MZ) en .ASM 8086/80286/80386 : suit le flux d'exécution, nomme les sous-programmes et les étiquettes, applique les relogements MZ, annote les interruptions DOS et les ports, signale les instructions du mode protégé et finit par un rapport. Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>DISPAK.PAS</b></td>
+			<td>Désassemble une cartouche .PAK du TRS-80 Color Computer 3 (6809E ou HD6309 avec -cpu 6309 ; en-tête PAK reconnu, ou ROM brute) en .ASM, liste .LST ou texte : étiquettes, octets, cycles, registres GIME/SAM/PIA, EQU, références croisées, chaînes, symboles (-symbols). DISPAK -h pour toutes les options. Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>DISPCODE.PAS</b></td>
+			<td>Désassembleur de p-code UCSD p-System II ; la sortie est relue telle quelle par ASMPCODE. Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>DISPRG.PAS</b></td>
+			<td>Désassembleur des programmes Atari ST (.PRG, .TOS, .TTP, .APP, .GTP, .ACC, 68000) en source .S : sections TEXT, DATA et BSS, table des symboles, relogements ; les modes d'adressage interdits sur le 68000 deviennent des DC.W. Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>DISSYS.PAS</b></td>
+			<td>Désassembleur récursif de noyaux et pilotes DOS 16 bits (MSDOS.SYS, IO.SYS, pilotes DEVICE=, .COM, .EXE MZ, image brute comme OS2LDR) : suit les CALL et JMP, annote l'en-tête de pilote (Strategy, Interrupt), les appels INT 21h/2Fh/13h/10h et les structures DOS (DPB, SFT, MCB, InDOS). Exemple : DISSYS C:\OS2LDR /FMT:RAW /SEG:2000 /O:D:\LDR.ASM. Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>DISZ80.PAS</b></td>
+			<td>Désassembleur Zilog Z80 complet (CB, ED, DD/FD, DDCB, IXH/IXL, SLL) : listing ou source réassemblable par ASMZ80 (-S). Porté de DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td>
 		</tr>
 		<tr>
 			<td><b>EDIT.PAS</b></td>

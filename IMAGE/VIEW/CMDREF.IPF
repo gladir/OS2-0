@@ -1497,6 +1497,72 @@ DEBUG
 :exmp.
 :p.Tapez :hp2.DEBUG /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_EXE2BIN.EXE2BIN:elink..
+:h2 res=540 id=C_DIS6502.DIS6502
+:i1.DIS6502
+:i1.d&ea.sassembleur
+:p.:hp2.DIS6502:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+DIS6502 [-A=adr] [-D=adr,nb] [-S] [-O=nom] fichier
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.D&ea.sassembleur MOS 6502 &colon. listing, ou source r&ea.assemblable par ASM6502 avec -S (ORG, &ea.tiquettes Lxxxx, DB). -A origine, -D zone de donn&ea.es, -O fichier de sortie ; nombres 512, $0200, 0x0200 ou 0200H. Les opcodes non document&ea.s sont &ea.crits en DB en mode -S. Port&ea. du d&ea.p&oc.t DEV-COOLS.
+:p.Tapez :hp2.DIS6502 /?:ehp2. pour l'aide compl&eg.te.
+:h2 res=541 id=C_DIS6809.DIS6809
+:i1.DIS6809
+:i1.d&ea.sassembleur
+:p.:hp2.DIS6809:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+DIS6809 [-A=adr] [-D=adr,nb] [-S] [-O=nom] fichier
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.D&ea.sassembleur Motorola 6809 &colon. reconna&ic.t les modules OS-9 (en-t&ec.te, nom, point d'entr&ea.e, CRC) ; source r&ea.assemblable par OS9ASM avec -S (OPT M, ORG, PCR, FCB pour les encodages que l'assembleur ne reproduit pas). Port&ea. du d&ea.p&oc.t DEV-COOLS.
+:p.Tapez :hp2.DIS6809 /?:ehp2. pour l'aide compl&eg.te.
+:h2 res=542 id=C_DIS8080.DIS8080
+:i1.DIS8080
+:i1.d&ea.sassembleur
+:p.:hp2.DIS8080:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+DIS8080 [-A=adr] [-D=adr,nb] [-S] [-O=nom] fichier
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.D&ea.sassembleur Intel 8080/8085 (RIM, SIM) &colon. listing ou source r&ea.assemblable par ASM8080 (-S) ; un .COM prend l'origine 0100H ; -d ADDR COUNT est aussi admis. Port&ea. du d&ea.p&oc.t DEV-COOLS.
+:p.Tapez :hp2.DIS8080 /?:ehp2. pour l'aide compl&eg.te.
+:h2 res=543 id=C_DISCRAY1.DISCRAY1
+:i1.DISCRAY1
+:i1.d&ea.sassembleur
+:p.:hp2.DISCRAY1:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+DISCRAY1 fichier [-O=listing] [-A=adresse] [-LE] [-NC]
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.D&ea.sassembleur du supercalculateur Cray-1 (parcelles de 16 bits, adresses en octal) &colon. -LE parcelles petit-boutistes, -NC sans les parcelles en octal ; codes vectoriels 160 &ag. 177 d&ea.cod&ea.s ; code de retour 4 si des instructions sont tronqu&ea.es. Port&ea. du d&ea.p&oc.t DEV-COOLS.
+:p.Tapez :hp2.DISCRAY1 /?:ehp2. pour l'aide compl&eg.te.
+:h2 res=544 id=C_DISDCU.DISDCU
+:i1.DISDCU
+:i1.d&ea.sassembleur
+:p.:hp2.DISDCU:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+DISDCU fichier.dcu [fichier.pas]
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.D&ea.compile une unit&ea. Delphi compil&ea.e (.DCU Win32, Delphi 2 &ag. 11 environ) en source .PAS &colon. uses, types simples, variables, constantes, classes et proc&ea.dures, avec le code 80386 d&ea.sassembl&ea. dans un bloc asm et les appels nomm&ea.s par les correctifs. Code de retour 0 (complet), 1 (erreur) ou 2 (partiel). Port&ea. du d&ea.p&oc.t DEV-COOLS.
+:p.Tapez :hp2.DISDCU /?:ehp2. pour l'aide compl&eg.te.
+:h2 res=545 id=C_DISEXE.DISEXE
+:i1.DISEXE
+:i1.d&ea.sassembleur
+:p.:hp2.DISEXE:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+DISEXE [-16|-32] [-o fichier] [-map fichier] [-v] [-hex] fichier.exe
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.D&ea.sassembleur de programmes .EXE MZ (DOS 16 bits) et PE 32 bits &colon. source .ASM (syntaxe MASM) avec &ea.tiquettes sub_/loc_, importations, donn&ea.es et cha&ic.nes, puis un rapport. Nouveau d&ea.codeur x86 (8086 &ag. P6, x87, pr&ea.fixes, ModR/M, SIB), v&ea.rifi&ea. contre objdump. Port&ea. du d&ea.p&oc.t DEV-COOLS.
+:p.Tapez :hp2.DISEXE /?:ehp2. pour l'aide compl&eg.te.
 :h2 res=159 id=C_DISKCOMP.DISKCOMP
 :i1.DISKCOMP
 :i1.comparer des disquettes
@@ -1550,6 +1616,94 @@ DISKPC DOS.IMG AUTOEXEC.BAT CONFIG.SYS
 :exmp.
 :p.Tapez :hp2.DISKPC /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_UNDISKPC.UNDISKPC:elink., :link reftype=hd refid=C_SYS.SYS:elink..
+:h2 res=546 id=C_DISNT.DISNT
+:i1.DISNT
+:i1.d&ea.sassembleur
+:p.:hp2.DISNT:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+DISNT [options] fichier
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.Analyseur et d&ea.sassembleur d'images PE/COFF de Windows NT (programmes, DLL, pilotes .SYS ; les EXE et DLL d'OS2-Zero sont aussi des PE32) &colon. en-t&ec.tes, sections, importations (DLL!fonction), exportations, relogements, cha&ic.nes, et code 32 bits avec appels nomm&ea.s par l'IAT. /O&colon. /IMPORTS /EXPORTS /RELOC /STRINGS /ENTRY /XREF /DEMANGLE /SYSCALL /ASM&colon.NASM... (DISNT /?). Port&ea. du d&ea.p&oc.t DEV-COOLS.
+:p.Tapez :hp2.DISNT /?:ehp2. pour l'aide compl&eg.te.
+:h2 res=547 id=C_DISOBJ.DISOBJ
+:i1.DISOBJ
+:i1.d&ea.sassembleur
+:p.:hp2.DISOBJ:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+DISOBJ [fichier-obj] [sortie] [/LANGUAGE&colon.TEXT|TURBOPASCAL]
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.Analyse et d&ea.sassemble un fichier objet .OBJ, OMF (MASM, TASM, Turbo Pascal, NASM, 16 et 32 bits) ou COFF i386 &colon. chaque enregistrement (LNAMES, SEGDEF, PUBDEF, EXTDEF, LEDATA, FIXUPP...) ou les sections et symboles COFF, et le code annot&ea. par les corrections. Sans fichier, il le demande ; sans sortie, le r&ea.sultat va &ag. l'&ea.cran. Port&ea. du d&ea.p&oc.t DEV-COOLS.
+:p.Tapez :hp2.DISOBJ /?:ehp2. pour l'aide compl&eg.te.
+:h2 res=548 id=C_DISOVL.DISOVL
+:i1.DISOVL
+:i1.d&ea.sassembleur
+:p.:hp2.DISOVL:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+DISOVL [-o fichier] [-loadseg&colon.XXXX] [-reloc&colon.XXXX] [-entry&colon.XXXX] [-map fichier] [-v] [-hex] fichier.ovl
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.D&ea.sassemble un overlay DOS (.OVL, en-t&ec.te MZ) en .ASM 8086/80286/80386 &colon. suit le flux d'ex&ea.cution, nomme les sous-programmes et les &ea.tiquettes, applique les relogements MZ, annote les interruptions DOS et les ports, signale les instructions du mode prot&ea.g&ea. et finit par un rapport. Port&ea. du d&ea.p&oc.t DEV-COOLS.
+:p.Tapez :hp2.DISOVL /?:ehp2. pour l'aide compl&eg.te.
+:h2 res=549 id=C_DISPAK.DISPAK
+:i1.DISPAK
+:i1.d&ea.sassembleur
+:p.:hp2.DISPAK:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+DISPAK [options] fichier.pak [fichier.asm]
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.D&ea.sassemble une cartouche .PAK du TRS-80 Color Computer 3 (6809E ou HD6309 avec -cpu 6309 ; en-t&ec.te PAK reconnu, ou ROM brute) en .ASM, liste .LST ou texte &colon. &ea.tiquettes, octets, cycles, registres GIME/SAM/PIA, EQU, r&ea.f&ea.rences crois&ea.es, cha&ic.nes, symboles (-symbols). DISPAK -h pour toutes les options. Port&ea. du d&ea.p&oc.t DEV-COOLS.
+:p.Tapez :hp2.DISPAK /?:ehp2. pour l'aide compl&eg.te.
+:h2 res=550 id=C_DISPCODE.DISPCODE
+:i1.DISPCODE
+:i1.d&ea.sassembleur
+:p.:hp2.DISPCODE:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+DISPCODE fichier [/S=d&ea.but] [/N=nb] [/NOOPCODE]
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.D&ea.sassembleur de p-code UCSD p-System II ; la sortie est relue telle quelle par ASMPCODE. Port&ea. du d&ea.p&oc.t DEV-COOLS.
+:p.Tapez :hp2.DISPCODE /?:ehp2. pour l'aide compl&eg.te.
+:h2 res=551 id=C_DISPRG.DISPRG
+:i1.DISPRG
+:i1.d&ea.sassembleur
+:p.:hp2.DISPRG:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+DISPRG fichier.prg [-o sortie.s] [-v] [-hex] [-sym] [-reloc] [-data]
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.D&ea.sassembleur des programmes Atari ST (.PRG, .TOS, .TTP, .APP, .GTP, .ACC, 68000) en source .S &colon. sections TEXT, DATA et BSS, table des symboles, relogements ; les modes d'adressage interdits sur le 68000 deviennent des DC.W. Port&ea. du d&ea.p&oc.t DEV-COOLS.
+:p.Tapez :hp2.DISPRG /?:ehp2. pour l'aide compl&eg.te.
+:h2 res=552 id=C_DISSYS.DISSYS
+:i1.DISSYS
+:i1.d&ea.sassembleur
+:p.:hp2.DISSYS:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+DISSYS fichier [/O&colon.fichier] [/FMT&colon.SYS|COM|EXE|RAW|AUTO] [/SEG&colon.xxxx] [options]
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.D&ea.sassembleur r&ea.cursif de noyaux et pilotes DOS 16 bits (MSDOS.SYS, IO.SYS, pilotes DEVICE=, .COM, .EXE MZ, image brute comme OS2LDR) &colon. suit les CALL et JMP, annote l'en-t&ec.te de pilote (Strategy, Interrupt), les appels INT 21h/2Fh/13h/10h et les structures DOS (DPB, SFT, MCB, InDOS). Exemple &colon. DISSYS C&colon.\OS2LDR /FMT&colon.RAW /SEG&colon.2000 /O&colon.D&colon.\LDR.ASM. Port&ea. du d&ea.p&oc.t DEV-COOLS.
+:p.Tapez :hp2.DISSYS /?:ehp2. pour l'aide compl&eg.te.
+:h2 res=553 id=C_DISZ80.DISZ80
+:i1.DISZ80
+:i1.d&ea.sassembleur
+:p.:hp2.DISZ80:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+DISZ80 [-A=adr] [-D=adr,nb] [-S] [-O=nom] fichier
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.D&ea.sassembleur Zilog Z80 complet (CB, ED, DD/FD, DDCB, IXH/IXL, SLL) &colon. listing ou source r&ea.assemblable par ASMZ80 (-S). Port&ea. du d&ea.p&oc.t DEV-COOLS.
+:p.Tapez :hp2.DISZ80 /?:ehp2. pour l'aide compl&eg.te.
 :h2 res=162 id=C_DOSKEY.DOSKEY
 :i1.DOSKEY
 :p.:hp2.DOSKEY:ehp2. (commande externe)

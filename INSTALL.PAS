@@ -9112,6 +9112,10 @@ Begin
           (U = 'ML.EXE') Or (U = 'ASM68.EXE') Or (U = 'ASM8080.EXE') Or (U = 'ASMZ80.EXE') Or
           (U = 'ASM6502.EXE') Or (U = 'ASMZ8000.EXE') Or (U = 'OS9ASM.EXE') Or (U = 'ASM430.EXE') Or
           (U = 'ASM89.EXE') Or (U = 'ASMPCODE.EXE') Or (U = 'ASMARM.EXE') Or (U = 'ASMDEV.EXE') Or
+          { dossier Developer Kit : desassembleurs de DEV-COOLS (demande 164) }
+          (U = 'DIS6502.EXE') Or (U = 'DIS6809.EXE') Or (U = 'DIS8080.EXE') Or (U = 'DISCRAY1.EXE') Or (U = 'DISDCU.EXE') Or
+          (U = 'DISEXE.EXE') Or (U = 'DISNT.EXE') Or (U = 'DISOBJ.EXE') Or (U = 'DISOVL.EXE') Or (U = 'DISPAK.EXE') Or
+          (U = 'DISPCODE.EXE') Or (U = 'DISPRG.EXE') Or (U = 'DISSYS.EXE') Or (U = 'DISZ80.EXE') Or
           { dossier Developer Kit : compilateur Pascal/4, ses exemples .P4 et
             ODBC.INI (C:\PASCAL4) }
           (U = 'PASCAL4.EXE') Or (Copy(U, Length(U) - 2, 3) = '.P4') Or (U = 'ODBC.INI') Or
