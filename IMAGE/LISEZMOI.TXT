@@ -8338,3 +8338,37 @@ Limites : DEVICE= et BASEDEV= s'installent mais restent sans effet dans
 OS2-Zero ; :EXECUTE., :MODE. et les disquettes successives ne sont pas
 geres ; sur le CD en direct, les fichiers ecrits ne vivent qu'en memoire.
   OS2PC DDINSTAL.PAS                        -> DDINSTAL.EXE
+
+Son (SOUND.EXE, demande 174)
+----------------------------
+
+Systeme OS2-Zero -> Configuration du systeme -> Son (source SOUND.PAS)
+regle le son de tout le systeme dans un carnet de quatre pages a la
+Warp 3 (onglets, Ctrl+Pg.Suiv. / Ctrl+Pg.Prec., Tab, Alt + lettre, F1,
+Echap) :
+- Volume : general, balance, Couper le son, et par source : son
+  numerique (tout ce que joue MDM.DLL), synthe (MIDI), CD audio, ligne,
+  micro (ecoute). Une source absente de la carte est grisee.
+- Egaliseur : Activer, preamplification et dix bandes d'une octave
+  (31 Hz a 16 kHz, -12 a +12 dB), prereglages Plat, Rock, Pop, Jazz,
+  Classique, Voix, Graves +, Aigus + ; applique en temps reel par
+  MDM.DLL a tout le son, charge du processeur mesuree (RDTSC).
+- Sons : sons du systeme (demarrage, arret, avertissement, information,
+  erreur, question, ouverture, fermeture, reduction et agrandissement
+  d'une fenetre, glisser, deposer, supprimer), Ecouter, Parcourir...,
+  Aucun, Par defaut, volume des sons. Fichiers C:\SYS*.WAV (originaux,
+  ecrits par TOOLS/MKSONS.PY). Sans carte son : le bip habituel.
+- Materiel : carte, pilote, AUDIODRIVER, AUDIOLEAD, format, son
+  d'essai, Detecter a nouveau ; sans carte, la raison et quoi faire.
+Les reglages sont tenus par MDM.DLL (MDMMIXER, donnees globales) : ils
+valent tout de suite pour tous les programmes, et sont gardes dans
+OS2.INI (MMPM2_Son et MMPM2_AlarmSounds). Le LaunchPad recoit un objet
+Volume (haut-parleur) : petite fenetre du volume general.
+  SOUND [/VOLUME] [/PAGE:n] [/TEST]
+  /TEST : essai sans fenetre (son de 20 s regle pendant la lecture),
+  resultats sur COM1.
+Limites : essaye dans QEMU seulement (AC'97, SB16, ES1370) ; les
+sources analogiques n'ont pas pu etre ecoutees ; avec MDMPLAY un
+reglage s'entend environ 0,37 s apres le geste ; un LaunchPad deja
+personnalise ne recoit pas l'objet Volume.
+  OS2PC SOUND.PAS                           -> SOUND.EXE
