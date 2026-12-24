@@ -28,7 +28,16 @@ Library ESAUDIO;
   AK4531 (volumes, melangeur) est programme par le registre 10h. Source
   de l'enregistrement : entree ligne, ou micro par la commande 8 ENTREE
   (+8 : 0 micro, 1 ligne ; interrupteurs d'entree 12h a 15h de l'AK4531,
-  niveau du micro 0Eh, gain +30 dB 19h). }
+  niveau du micro 0Eh, gain +30 dB 19h).
+
+  Melangeur (commande 9 MELANGEUR, demande 174 : objet Son) : +8 voie
+  (0 general, registres 00h/01h, de 0 a -62 dB ; 1 voix (DAC2), 02h/03h ;
+  2 synthe FM, 04h/05h ; 3 CD, 06h/07h ; 4 ligne, 08h/09h ; 5 micro,
+  0Eh), +12 gauche, +16 droite (0 a 100), +20 coupe. Les entrees vont
+  de 0 dB a -50 dB (pas de 2 dB) ; la coupure est le bit 7, et les
+  interrupteurs de sortie 10h (FM, ligne, CD, micro) suivent les voies
+  2 a 5. Le micro n'est coupe qu'a la sortie (l'enregistrement le garde).
+  Voie -1 : rend en +12 les voies reglables (bit n : voie n). }
 
 Const
   RING = 65536;
@@ -42,6 +51,7 @@ Var
   CurDir, CurRate, CurBits, CurCh, Running, CtrlV : LongInt;
   NameBuf : Array[0..63] Of Byte;
   InSrc : LongInt;                     { source de l'enregistrement : -1 ligne (defaut), 0 micro, 1 ligne }
+  OutSw : LongInt;                     { interrupteurs de sortie 10h de l'AK4531 (ecriture seule) }
   Dummy0 : LongInt;
 
 Function HeapAlloc(Heap, Flags, Size : LongInt) : LongInt; External 'DOSCALLS';
@@ -201,7 +211,8 @@ Begin
   CodecW($17, $00);
   CodecW($00, $00); CodecW($01, $00);            { volume general }
   CodecW($02, $00); CodecW($03, $00);            { volume de la voix }
-  CodecW($10, $00); CodecW($11, $0C);            { sortie : voix G et D }
+  OutSw := 0;
+  CodecW($10, OutSw); CodecW($11, $0C);          { sortie : voix G et D }
   CodecW($12, $10); CodecW($13, $08);            { enregistrement : ligne }
   CodecW($14, $10); CodecW($15, $08);
   If RingMem = 0 Then RingMem := HeapAlloc(2, 8, RING + 4096);
@@ -318,6 +329,60 @@ Begin
   End;
 End;
 
+{ melangeur (commande 9) : niveau 0 a 100 -> attenuation (N pas) }
+Function Att(V, N : LongInt) : LongInt;
+Begin
+  If V < 0 Then V := 0;
+  If V > 100 Then V := 100;
+  Att := ((100 - V) * N) Div 100;
+End;
+
+Function SetMix(Voie, L, R, Mute : LongInt) : Boolean;
+Var Ra, VL, VR, B : LongInt;
+Begin
+  SetMix := True;
+  If (L <= 0) And (R <= 0) Then Mute := 1;
+  Case Voie Of
+    0, 1 :
+      Begin
+        VL := Att(L, 31); VR := Att(R, 31);
+        If Mute <> 0 Then
+        Begin
+          VL := VL Or $80; VR := VR Or $80;
+        End;
+        Ra := Voie * 2;
+        CodecW(Ra, VL); CodecW(Ra + 1, VR);
+      End;
+    2, 3, 4 :
+      Begin
+        { entrees : 6 = 0 dB, 31 = -50 dB }
+        VL := 6 + Att(L, 25); VR := 6 + Att(R, 25);
+        If Mute <> 0 Then
+        Begin
+          VL := VL Or $80; VR := VR Or $80;
+        End;
+        Ra := 2 + Voie * 2;
+        CodecW(Ra, VL); CodecW(Ra + 1, VR);
+        Case Voie Of
+          2 : B := $60;
+          3 : B := $06;
+        Else
+          B := $18;
+        End;
+        If Mute <> 0 Then OutSw := OutSw And Not B Else OutSw := OutSw Or B;
+        CodecW($10, OutSw);
+      End;
+    5 :
+      Begin
+        If Mute = 0 Then CodecW($0E, 6 + Att((L + R) Div 2, 25));
+        If Mute <> 0 Then OutSw := OutSw And Not 1 Else OutSw := OutSw Or 1;
+        CodecW($10, OutSw);
+      End;
+  Else
+    SetMix := False;
+  End;
+End;
+
 Function AudioStrategy(P : LongInt) : LongInt;
 Var Cmd : LongInt; Ok : Boolean;
 Begin
@@ -360,6 +425,9 @@ Begin
         SetInput(InSrc);
       End
       Else WrL(P + 4, 3);
+    9 :
+      If RdL(P + 8) = -1 Then WrL(P + 12, $3F)
+      Else If Not SetMix(RdL(P + 8), RdL(P + 12), RdL(P + 16), RdL(P + 20)) Then WrL(P + 4, 3);
   Else
     WrL(P + 4, 3);
   End;
@@ -370,6 +438,6 @@ Exports
   AudioStrategy Index 1 Name 'AUDIOSTRATEGY';
 
 BEGIN
-  Found := 0; RingMem := 0; Running := 0; PciAddr := 0; CtrlV := 0; InSrc := -1;
+  Found := 0; RingMem := 0; Running := 0; PciAddr := 0; CtrlV := 0; InSrc := -1; OutSw := 0;
   PutName('AudioPCI');
 END.

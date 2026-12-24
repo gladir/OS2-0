@@ -124,6 +124,7 @@ Const
   WM_BUTTON1DBLCLK = $0073; WM_BUTTON2DOWN = $0074; WM_BUTTON2UP = $0075; WM_BUTTON2CLICK = $0416;
   WM_CHAR = $007A; WM_REQUEST = $1001;
   WM_LANGRELOAD = $1002;            { carnet : reconstruit apres un changement de langue }
+  WM_SYSSOUND = $1174;              { son du systeme confie au bureau par MDM.DLL (demande 174) }
   SC_CLOSE = $8004;
   { styles et fenetres }
   WS_VISIBLE = $80000000; WS_MINIMIZED = $01000000;
@@ -483,6 +484,10 @@ Const
     pattern ; OB_STMOD : module .MOD ou .STM ouvert par lui. Numeros pris
     a l'ecart de la suite }
   IC_STRACKER = 475; OB_STMOD = 175;
+  { Configuration du systeme : Son (SOUND.EXE, demande 174 : volume,
+    egaliseur, sons du systeme, carte son) : haut-parleur gris et ondes
+    bleues. Numero pris a l'ecart de la suite }
+  IC_SOUND = 480;
   { Systeme OS2-Zero : OS-9 Level I en fenetre et OS-9 Level I plein ecran
     (APPS/OS9.PAS, terminal OS-9 du Color Computer, emulateur du 68B09E et
     noyau OS-9 recrits en Pascal) : televiseur gris dont l'ecran vert
@@ -1839,7 +1844,8 @@ Begin
       If S = 'Viv'#$82'o' Then TrIdx := 394;
     370 :
       If S = 'Une unit'#$82' ne peut '#$88'tre ni d'#$82'plac'#$82'e ni copi'#$82'e ; Ctrl+Maj cr'#$82
-        + 'e un raccourci.' Then TrIdx := 381;
+        + 'e un raccourci.' Then TrIdx := 381
+      Else If S = 'Son' Then TrIdx := 557;
     371 :
       If S = 'Architecture' Then TrIdx := 29;
     375 :
@@ -12070,6 +12076,23 @@ Begin
         12 : R := #$A4#$A5#$AA#$A0#$A1#$E0#$EF;
         13 : R := #$D1#$C8#$E5#$D3#$EA#$CF;
         14 : R := 'decembrie';
+      End;
+    557 :
+      Case Lg Of
+        1 : R := 'Sound';
+        2 : R := 'Klang';
+        3 : R := 'Sonido';
+        4 : R := 'Suono';
+        5 : R := 'Z'#$89'ri';
+        6 : R := 'Som';
+        7 : R := 'Ljud';
+        8 : R := 'Lyd';
+        9 : R := #$83'T'#$83'E'#$83#$93#$83'h';
+        10 : R := #$C9#$F9#$D2#$F4;
+        11 : R := #$BB#$E7#$BF#$EE#$B5#$E5;
+        12 : R := #$87#$A2#$E3#$AA;
+        13 : R := #$AA#$E8#$D5#$E4#$C7;
+        14 : R := 'Sunet';
       End;
   End;
   TrGet := R;
@@ -24266,6 +24289,11 @@ Begin
           demande 165) }
         If FileExists('C:\DDINSTAL.EXE') Then
           Dummy := NewItem(V, IC_DDINSTAL, OB_GAME, 'Configuration des unit'#130's', 'C:\DDINSTAL.EXE');
+        { Son : volume, egaliseur, sons du systeme, carte son (SOUND.PAS,
+          comme les objets Son, Controle du volume et Configuration
+          multimedia de Warp ; demande 174) }
+        If FileExists('C:\SOUND.EXE') Then
+          Dummy := NewItem(V, IC_SOUND, OB_GAME, 'Son', 'C:\SOUND.EXE');
         { Temperature et voltage : capteurs du processeur et de la carte
           mere (APPS/CAPTEURS.PAS ; aussi la commande CAPTEURS en mode texte) }
         If FileExists('C:\CAPTEURS.EXE') Then
@@ -26298,6 +26326,27 @@ Begin
           GLn(Hps, X + 21 + K, Y + 27, X + 26 + K, Y + 18, CLR_RED);
         GLn(Hps, X + 22, Y + 19, X + 27, Y + 17, CLR_RED);
         GLn(Hps, X + 28, Y + 23, X + 27, Y + 17, CLR_RED);
+      End;
+    IC_SOUND :
+      Begin
+        { Son : haut-parleur (aimant gris fonce, pavillon gris clair borde
+          de noir) et trois ondes bleues de plus en plus grandes }
+        FBox(Hps, X + 2, Y + 11, X + 8, Y + 20, CLR_DARKGRAY, CLR_BLACK);
+        For K := 0 To 7 Do
+          GLn(Hps, X + 9 + K, Y + 11 - K, X + 9 + K, Y + 20 + K, CLR_PALEGRAY);
+        GLn(Hps, X + 9, Y + 11, X + 16, Y + 4, CLR_BLACK);
+        GLn(Hps, X + 9, Y + 20, X + 16, Y + 27, CLR_BLACK);
+        GLn(Hps, X + 16, Y + 4, X + 16, Y + 27, CLR_BLACK);
+        GLn(Hps, X + 10, Y + 15, X + 10, Y + 16, CLR_DARKGRAY);
+        For K := 0 To 1 Do
+        Begin
+          GLn(Hps, X + 19 + K, Y + 13, X + 19 + K, Y + 18, CLR_BLUE);
+          GLn(Hps, X + 23 + K, Y + 10, X + 23 + K, Y + 21, CLR_BLUE);
+          GLn(Hps, X + 27 + K, Y + 7, X + 27 + K, Y + 24, CLR_BLUE);
+        End;
+        GLn(Hps, X + 22, Y + 9, X + 22, Y + 9, CLR_BLUE); GLn(Hps, X + 22, Y + 22, X + 22, Y + 22, CLR_BLUE);
+        GLn(Hps, X + 26, Y + 6, X + 26, Y + 6, CLR_BLUE); GLn(Hps, X + 26, Y + 25, X + 26, Y + 25, CLR_BLUE);
+        GLn(Hps, X + 18, Y + 12, X + 18, Y + 12, CLR_BLUE); GLn(Hps, X + 18, Y + 19, X + 18, Y + 19, CLR_BLUE);
       End;
     IC_THERMO :
       Begin
@@ -31245,6 +31294,58 @@ Begin
       MB_OK Or MB_INFORMATION);
 End;
 
+{ ==================================================================== }
+{ Sons du systeme (demande 174) : MDM.DLL, chargee dynamiquement (elle  }
+{ fait partie du composant Multimedia) ; le bureau est l'hote des sons  }
+{ du systeme (MDMMIXER 11) : MDM.DLL lui envoie WM_SYSSOUND pour qu'un  }
+{ son demande par un programme qui se termine soit joue par un fil du   }
+{ bureau. Evenements : 0 demarrage, 1 arret, 10 debut d'un glisser,     }
+{ 11 depot, 12 suppression (les autres viennent de PMWIN.DLL)           }
+{ ==================================================================== }
+
+Var
+  SndMod, FnSysSnd, FnMixer, FnMdmState : LongInt;
+
+Procedure SndInit;
+Var A : LongInt;
+Begin
+  SndMod := 0; FnSysSnd := 0; FnMixer := 0; FnMdmState := 0;
+  If DosLoadModule(LongInt(@FailBuf), 64, Z('MDM'), LongInt(@SndMod)) <> 0 Then
+  Begin
+    SndMod := 0;
+    Exit;
+  End;
+  A := 0;
+  If DosQueryProcAddr(SndMod, 0, Z('MDMSYSSOUND'), LongInt(@A)) = 0 Then FnSysSnd := A;
+  A := 0;
+  If DosQueryProcAddr(SndMod, 0, Z('MDMMIXER'), LongInt(@A)) = 0 Then FnMixer := A;
+  A := 0;
+  If DosQueryProcAddr(SndMod, 0, Z('MDMSTATE'), LongInt(@A)) = 0 Then FnMdmState := A;
+  { MdmMixer(11, Desk, WM_SYSSOUND) : bureau hote des sons du systeme }
+  If (FnMixer <> 0) And (Desk <> 0) Then Dummy := DllCall(FnMixer, 11, Desk, WM_SYSSOUND, 0);
+End;
+
+{ jouer le son de l'evenement Ev ici (1000 + Ev : sans le renvoyer au
+  bureau) ; Ev = -1 : le fichier demande par un programme }
+Procedure SysSnd(Ev : LongInt);
+Begin
+  If FnSysSnd <> 0 Then Dummy := DllCall(FnSysSnd, 1000 + Ev, 0, 0, 0);
+End;
+
+{ arret : jouer le son et attendre sa fin (3 s au plus) }
+Procedure SysSndWait(Ev : LongInt);
+Var K : LongInt;
+Begin
+  If FnSysSnd = 0 Then Exit;
+  If DllCall(FnSysSnd, 1000 + Ev, 0, 0, 0) <> 0 Then Exit;
+  K := 0;
+  While (K < 60) And (FnMdmState <> 0) And (DllCall(FnMdmState, 0, 0, 0, 0) <> 0) Do
+  Begin
+    Dummy := DosSleep(50);
+    Inc(K);
+  End;
+End;
+
 Procedure Shutdown;
 Var Ki : Array[0..15] Of Byte; S : String; At : Byte; K : LongInt;
 Begin
@@ -31253,6 +31354,8 @@ Begin
                      'arr'#136'ter le syst'#138'me ?'), Z2('Arr'#136't'), 0, MB_OKCANCEL Or MB_QUERY Or MB_MOVEABLE) <> MBID_OK Then Exit;
   For K := 0 To ViewCap - 1 Do
     If (Vw(K)^.Use <> 0) And (Vw(K)^.Kind <> VK_DESK) Then CloseView(K);
+  { son de l'arret du systeme (objet Son) }
+  SysSndWait(1);
   Dummy := DosShutdown(0);
   HideAll;
   Dummy := WinSuspendScreen;
@@ -31623,6 +31726,7 @@ Procedure DoDrop(S, TV, TK, Kc : LongInt);
 Var Dest, Src, Nm, SrcDir : String; R : LongInt; Copy2 : Boolean;
 Begin
   If (S < 0) Or (TV < 0) Or (TK = S) Then Exit;
+  SysSnd(11);
   Dest := '';
   If TK >= 0 Then
   Begin
@@ -32671,7 +32775,11 @@ Begin
   Else R := DosDelete(Z(It(K)^.Path));
   If R <> 0 Then
     ShowMsg('Impossible de supprimer ' + T + ' (unit'#130' en lecture seule ?).', 'Supprimer', MB_OK Or MB_ERROR)
-  Else DoDelete := True;
+  Else
+  Begin
+    SysSnd(12);
+    DoDelete := True;
+  End;
 End;
 
 Procedure DeleteItem(K : LongInt);
@@ -33525,6 +33633,12 @@ Begin
   Else If Verb = 'SYS' Then OpenFolder(VK_SYS, '', 'Syst'#138'me OS2-Zero')
   Else If Verb = 'TEMPL' Then OpenFolder(VK_TEMPL, '', 'Mod'#138'les')
   Else If Verb = 'CMD' Then RunProgram(Comspec, '', Arg, False)
+  Else If (Verb = 'RUN') And (Pos(' /', Arg) > 0) Then
+  Begin
+    { programme suivi de parametres (LaunchPad : SOUND.EXE /VOLUME) }
+    P := Pos(' /', Arg);
+    RunProgram(Copy(Arg, 1, P - 1), Copy(Arg, P + 1, 255), DirOf(Copy(Arg, 1, P - 1)), True);
+  End
   Else If Verb = 'RUN' Then RunProgram(Arg, '', DirOf(Arg), True)
   Else If Verb = 'BATCH' Then RunProgram(Comspec, '/C ' + Arg, DirOf(Arg), True)
   Else If Verb = 'VIEW' Then OpenViewer(Arg)
@@ -38048,7 +38162,11 @@ Begin
         Begin
           X := S16(Mp1); Y := S16(Mp1 Shr 16);
           Dx := X - DragX0; Dy := Y - DragY0;
-          If (Dragging = 0) And (AbsI(Dx) + AbsI(Dy) > DragMin) Then Dragging := 1;
+          If (Dragging = 0) And (AbsI(Dx) + AbsI(Dy) > DragMin) Then
+          Begin
+            Dragging := 1;
+            SysSnd(10);
+          End;
           If Dragging <> 0 Then
           Begin
             InvalItem(DragItem);
@@ -38184,6 +38302,7 @@ Begin
       End;
     WM_COMMAND : Command(V, Lo16(Mp1));
     WM_REQUEST : If Vw(V)^.Kind = VK_DESK Then DoRequest(Mp1);
+    WM_SYSSOUND : If Vw(V)^.Kind = VK_DESK Then SysSnd(Mp1);
     WM_CHAR :
       If ViewKey(V, Mp1, Mp2) Then ViewProc := 1
       Else ViewProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
@@ -38405,6 +38524,9 @@ BEGIN
   Dummy := WinSetFocus(HWND_DESKTOP, Desk);
   Dummy := WinInvalidateRect(HWND_DESKTOP, 0, 1);
   PrfSet('PMSHELL', 'HWND', IStr(Desk));
+  { sons du systeme : le bureau en est l'hote ; son du demarrage }
+  SndInit;
+  SysSnd(0);
   { exceptions des programmes : verifiees chaque seconde }
   TrapSeen := KTrapCtl(21, 0, 0, 0);
   Dummy := WinStartTimer(Hab, Desk, 11, 1000);

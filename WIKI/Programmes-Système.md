@@ -35,6 +35,7 @@ Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Arc
 - [Système OS2-Zero : UPS (APPS/UPS.PAS) (nouveau)](#système-os2-zero--ups-appsupspas-nouveau)
 - [Température et voltage (APPS/CAPTEURS.PAS) (nouveau)](#température-et-voltage-appscapteurspas-nouveau)
 - [Configuration des unités (DDINSTAL.PAS) (nouveau, demande 165)](#configuration-des-unités-ddinstalpas-nouveau-demande-165)
+- [Son (SOUND.PAS) (nouveau, demande 174)](#son-soundpas-nouveau-demande-174)
 
 ## Système OS2-Zero : ScanDisk (SCANDISK.PAS)
 
@@ -1568,3 +1569,69 @@ Après Installer, les fichiers sont copiés du répertoire source dans celui de 
 <b>Essais</b> (QEMU, CD en direct) : <code>DDINSTAL /TEST</code> lancé par STARTUP.CMD : « 30 OK, 0 ECHEC ». Objet du dossier Configuration du système → fenêtre ; Installer avec <code>A:\</code> (aucune disquette) : message ; Parcourir... → <code>[-C-]</code> → <code>[DDINSTAL]</code> (« 2 profil(s) ») → OK ; Installer → les deux pilotes listés, Sound Blaster coché, détail affiché ; Installer : « 1 fichier(s) copié(s) dans C:\ ... 2 ligne(s) ajoutée(s) ... copie de sauvegarde : C:\CONFIG.001 ». Dans une session OS/2 plein écran, <code>TYPE C:\CONFIG.SYS</code> montre <code>SET AUDIODRIVER=SBAUDIO</code> et <code>SET BLASTER=A220 I5 D1 H5 T6</code> à la fin, <code>DIR C:\CONFIG.*</code> montre CONFIG.001 (593 octets, le fichier d'avant) et CONFIG.SYS. Après un redémarrage : Tout cocher puis Installer (2 fichiers, 3 lignes ajoutées), puis Sound Blaster seul à nouveau : « 0 ligne(s) ajoutée(s), 0 remplacée(s), 2 déjà présente(s) ; copie de sauvegarde : C:\CONFIG.002 » (CONFIG.SYS de 666 octets, fins de ligne LF gardées). Aide et Annuler essayés.
 
 <b>Limites</b> : pas essayé sur un disque dur installé (sur le CD en direct, C: s'écrit dans le disque virtuel en mémoire : le redémarrage avec le nouveau CONFIG.SYS n'a pas été essayé) ; les profils d'OS/2 d'origine qui ajoutent des pilotes 16 bits (<code>DEVICE=</code>, <code>BASEDEV=</code>) s'installent, mais ces lignes restent sans effet dans OS2-Zero ; les balises <code>:EXECUTE.</code>, <code>:MODE.</code> et la demande de disquettes successives (<code>:DISKNAME.</code>) ne sont pas gérées ; les textes de l'application sont en français seulement (le nom de l'objet est traduit dans les langues du bureau).
+
+## Son (SOUND.PAS) (nouveau, demande 174)
+
+Le dossier <b>Configuration du système</b> n'avait aucun objet pour le son : pas de volume, pas d'égaliseur, pas de sons du système. L'objet <b>Son</b> (Système OS2-Zero → Configuration du système, <code>C:\SOUND.EXE</code>, source <a href="https://github.com/gladir/OS2-0/blob/main/SOUND.PAS">SOUND.PAS</a>) réunit ce que Warp répartit entre les objets Son, Contrôle du volume et Configuration multimédia (MMPM/2). C'est un seul fichier Pascal compilé par OS2PC avec les autres programmes de la racine ; l'objet (icône dessinée en GPI : un haut-parleur gris et trois ondes bleues) n'est affiché que si le fichier existe, après Configuration des unités. Il fait partie du composant Multimédia de l'installation (il importe MDM.DLL).
+
+<img width="640" height="480" alt="OS2-Zero : dossier Configuration du système avec l'objet Son" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CONFIG_SYSTEME_SON.png" />
+
+La fenêtre est un <b>carnet à reliure</b> à la Warp 3 (spirale à gauche, onglets à droite, « Volume - Page 1 sur 1 » en bas) de quatre pages. Un clic sur un onglet, ou Ctrl+Pg.Suiv. / Ctrl+Pg.Préc. (Alt aussi), change de page ; Tab et Maj+Tab passent d'un contrôle à l'autre, Alt + la lettre soulignée va au contrôle, F1 donne l'aide de la page, Échap ferme. Les curseurs sont une classe de fenêtre du programme (<code>SonCurseur</code>) : flèches (1 cran), Pg.Préc./Pg.Suiv. (10 crans, ou 3 dB), Début et Fin, glissement à la souris ; la valeur est écrite à côté.
+
+<b>Volume</b> : volume général, balance (gauche - centre - droite), case <b>Couper le son</b>, et les volumes par source : <b>Son numérique</b> (tout ce que joue MDM.DLL : Audio numérique, Lecteur MP3, vidéo, jeux, émulateurs, sons du système), <b>Synthé (MIDI)</b>, <b>CD audio</b>, <b>Ligne</b> et <b>Micro (écoute)</b>. Le son numérique est réglé par MDM.DLL elle-même (même résultat sur toutes les cartes, loi en carré : 50 % = -12 dB) ; les sources analogiques par le mélangeur de la carte (nouvelle commande 9 <code>MELANGEUR</code> des pilotes ICHAUDIO, SBAUDIO et ESAUDIO) : une source que la carte n'a pas est grisée (l'AC'97 n'a pas de synthé).
+
+<img width="640" height="480" alt="OS2-Zero : objet Son, page Volume" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SON_VOLUME.png" />
+
+<b>Égaliseur</b> : case <b>Activer l'égaliseur</b>, préamplification et dix bandes d'une octave (31, 62, 125, 250, 500 Hz, 1, 2, 4, 8 et 16 kHz ; -12 à +12 dB) en curseurs verticaux, et les préréglages <b>Plat, Rock, Pop, Jazz, Classique, Voix, Graves +, Aigus +</b> (la préamplification est mise à la moitié du gain le plus fort, en négatif, pour ne pas écrêter). L'égaliseur est appliqué en temps réel par MDM.DLL à tout le son, au moment où chaque trame est écrite dans l'anneau de la carte : il n'ajoute aucun retard. Une bande à 0 dB ne coûte rien ; la ligne <b>Charge du processeur</b> donne la part mesurée (RDTSC) pendant qu'un son joue.
+
+<img width="640" height="480" alt="OS2-Zero : objet Son, page Égaliseur, préréglage Rock" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SON_EGALISEUR.png" />
+
+<b>Sons</b> : case <b>Activer les sons du système</b>, liste des événements et de leur fichier WAV, champ <b>Fichier</b> (modifiable, Entrée l'enregistre et le fait entendre), boutons <b>Écouter</b>, <b>Parcourir...</b> (choix d'un .WAV : répertoires, <code>[..]</code>, unités), <b>Aucun</b> et <b>Par défaut</b>, et le volume des sons du système. Les événements et leurs sons par défaut (fichiers WAV courts et originaux, 22 050 Hz, 16 bits, mono, fabriqués par <code>TOOLS/MKSONS.PY</code>) :
+
+<table>
+	<tr><th>Événement</th><th>Son par défaut</th><th>Joué par</th></tr>
+	<tr><td>Démarrage du système</td><td>SYSDEMAR.WAV (accord montant)</td><td>PMSHELL, à l'ouverture du bureau</td></tr>
+	<tr><td>Arrêt du système</td><td>SYSARRET.WAV (accord descendant)</td><td>PMSHELL, avant l'arrêt (attend la fin du son, 3 s au plus)</td></tr>
+	<tr><td>Avertissement, Information, Erreur</td><td>SYSAVERT.WAV, SYSINFO.WAV, SYSERREU.WAV</td><td>PMWIN : <code>WinAlarm</code> (WA_WARNING, WA_NOTE, WA_ERROR) et les boîtes de message</td></tr>
+	<tr><td>Question</td><td>SYSQUEST.WAV</td><td>PMWIN : boîte de message MB_QUERY</td></tr>
+	<tr><td>Ouverture, fermeture, réduction, agrandissement d'une fenêtre</td><td>aucun (SYSOUVRE, SYSFERME, SYSREDUI, SYSAGRAN.WAV fournis)</td><td>PMWIN : fenêtre principale d'un programme (cadre enfant du bureau avec FCF_TASKLIST)</td></tr>
+	<tr><td>Début d'un glisser</td><td>aucun (SYSGLISS.WAV fourni)</td><td>PMSHELL</td></tr>
+	<tr><td>Dépôt, Suppression</td><td>SYSDEPOS.WAV, SYSSUPPR.WAV</td><td>PMSHELL (glisser-déposer, suppression d'un objet)</td></tr>
+</table>
+
+<img width="640" height="480" alt="OS2-Zero : objet Son, page Sons, SYSOUVRE.WAV choisi pour l'ouverture d'une fenêtre" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SON_SONS.png" />
+
+Un son du système se mêle au son d'un programme qui joue (il est superposé dans le mélange, sans l'interrompre). Sinon il est joué par un fil de lecture du <b>bureau</b> : MDM.DLL envoie le message <code>WM_SYSSOUND</code> à PMSHELL (hôte des sons du système, <code>MDMMIXER</code> 11), pour qu'un programme qui se termine juste après sa boîte de message n'emporte pas le fil qui joue le son. Sans carte son, sans fichier ou avec les sons désactivés, <code>WinAlarm</code> fait le bip du haut-parleur comme avant (si l'alarme du système est active).
+
+<b>Matériel</b> : carte détectée et pilote (MDMAUDIOINFO), possibilités, voies du mélangeur de la carte, <code>AUDIODRIVER</code>, avance des flux (<code>AUDIOLEAD</code>), format de la carte pendant le son d'essai (MDMCARDFORMAT), étages de l'égaliseur ; boutons <b>Son d'essai</b> (accord do-mi-sol produit par le programme, joué au volume 100 du programme) et <b>Détecter à nouveau</b> (MDMDETECT). Sans carte, un message rouge dit pourquoi (raison donnée par chaque pilote) et quoi faire (QEMU <code>-device AC97</code>, <code>ES1370</code> ou <code>SB16</code> ; VirtualBox ; <code>SET AUDIODRIVER</code>).
+
+<img width="640" height="480" alt="OS2-Zero : objet Son, page Matériel (AC'97, format pendant le son d'essai)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SON_MATERIEL.png" />
+
+<img width="640" height="480" alt="OS2-Zero : objet Son, page Matériel sans carte son" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SON_SANSCARTE.png" />
+
+<b>Réglages du système</b> : les réglages sont ceux de MDM.DLL (nouveau point d'entrée <code>MDMMIXER</code>), dont les données sont globales : ils valent pour tout le système, programmes déjà lancés compris, dès que le curseur bouge. Ils sont écrits dans OS2.INI (application <code>MMPM2_Son</code>, clé <code>MELANGEUR</code> ; fichiers des événements : application <code>MMPM2_AlarmSounds</code>) une seconde après le dernier changement et à la fermeture, et relus par MDM.DLL à son premier appel (au démarrage du bureau). <b>Annuler</b> rend les valeurs de l'ouverture du carnet, <b>Par défaut</b> celles d'origine (général 80, balance au centre, son numérique 100, synthé et CD 80, ligne 60, micro 0, égaliseur arrêté, sons du système 80).
+
+<b>Accès rapide</b> : un objet <b>Volume</b> (haut-parleur) est ajouté au LaunchPad : il ouvre <code>SOUND /VOLUME</code>, une petite fenêtre avec le volume général (curseur vertical, flèches et Pg.Préc./Pg.Suiv.) et la case Couper le son. Il fait partie des objets par défaut du LaunchPad (un LaunchPad déjà personnalisé, gardé dans OS2.INI, ne le reçoit pas : on peut y déposer l'objet Son). Warp 3 n'avait pas d'icône de volume permanente (elle est venue avec le WarpCenter de Warp 4) : le LaunchPad est l'endroit qui suit l'esprit de Warp 3.
+
+<img width="640" height="480" alt="OS2-Zero : fenêtre Volume ouverte par l'objet Volume du LaunchPad" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SON_VOLUME_LP.png" />
+
+<b>Paramètres</b> : <code>/VOLUME</code> (petite fenêtre Volume), <code>/PAGE:n</code> (page de départ, 1 à 4), <code>/TEST</code> : essai sans fenêtre, résultats sur COM1. Un son de 20 s à trois fréquences (62 Hz, 1 kHz, 8 kHz) est joué pendant que le programme change, toutes les 2 s (synchronisé sur MDMPOSITION), le volume général, la coupure, la balance, le son numérique et l'égaliseur, puis un son du système est superposé et joué seul ; les réglages d'OS2.INI sont remis à la fin.
+
+<b>Essais</b> (QEMU, CD en direct, sans KVM, <code>-audiodev wav</code> : le son produit est mesuré dans le fichier WAV, niveaux par fréquence par transformée de Fourier) : <code>SOUND /TEST</code> avec l'AC'97, la Sound Blaster 16 et l'ES1370 donne les <b>mêmes résultats sur les trois cartes</b> :
+
+<table>
+	<tr><th>Réglage</th><th>Attendu</th><th>Mesuré (62 Hz / 1 kHz / 8 kHz)</th></tr>
+	<tr><td>Général 50 %</td><td>-12 dB</td><td>-12,1 dB</td></tr>
+	<tr><td>Couper le son 2 s</td><td>silence</td><td>un seul silence, de 2,00 s (aucun autre trou de plus de 3 ms dans les 20 s)</td></tr>
+	<tr><td>Balance à gauche / à droite</td><td>une voie seule</td><td>gauche -11,6 dB et droite muette / l'inverse</td></tr>
+	<tr><td>Son numérique 70 %</td><td>-6,2 dB</td><td>-6,2 dB</td></tr>
+	<tr><td>Égaliseur : 1 kHz +12 dB</td><td>+12 dB à 1 kHz</td><td><b>+11,8 dB</b> à 1 kHz ; -0,5 à -0,8 dB ailleurs</td></tr>
+	<tr><td>Graves + (préampli -5 dB)</td><td>graves relevées</td><td>+5,8 / -4,6 / -5,0 dB</td></tr>
+	<tr><td>Rock (préampli -3 dB)</td><td>creux au milieu</td><td>+2,3 / -3,8 / +1,5 dB</td></tr>
+</table>
+
+Le réglage s'entend environ 0,37 s après le geste avec MDMPLAY (le son déjà écrit dans l'anneau de la carte). Il agit aussi sur un programme déjà lancé : pendant que le Lecteur MP3 joue AURORE.MP3, la fenêtre Volume du LaunchPad met le son à 0 (silence) puis à 100 (+3,2 dB par rapport à 80, 3,9 dB attendus : la musique elle-même varie). <b>Coût de l'égaliseur</b> (Rock, 10 étages et la préamplification, 44 100 Hz stéréo, QEMU sans KVM, donc bien plus lent qu'une vraie machine) : 6,9 % du processeur (AC'97), 5,9 % (SB16), 5,7 % (ES1370) ; tout le remplissage de la carte prend 9,6 à 12,1 % avec l'égaliseur et 3,0 à 3,4 % sans. Les sons du système ont été entendus dans le fichier WAV : démarrage (accord do-sol-do-mi), Information (boîte de l'aide de l'objet Son, jouée par le bureau), Question puis Arrêt (bouton Arrêt du LaunchPad), Ouverture et Fermeture d'une fenêtre (après avoir choisi SYSOUVRE et SYSFERME par Parcourir... : fermeture du carnet, ouverture et fermeture de la fenêtre Volume), SYSINFO superposé au son d'essai. La persistance a été vérifiée : volume général mis à 85 dans la fenêtre Volume, puis <code>SOUND /TEST</code> (qui remet les valeurs par défaut puis relit OS2.INI) : la fenêtre Volume montre de nouveau 85. Sans carte (QEMU sans carte son), la page Matériel donne le message et la raison de chaque pilote.
+
+<b>Corrigé en passant</b> : MDM.DLL appelait les fonctions exportées d'autres DLL (WinPostMsg de PMWIN pour MM_MCINOTIFY) en empilant les paramètres dans l'ordre inverse de la convention des exportations d'OS2PC (premier paramètre au sommet de la pile) ; la notification MCI (<code>notify</code>) est maintenant postée à la bonne fenêtre.
+
+<b>Limites</b> : pas essayé sur une vraie carte ni avec la Sound Blaster Pro (mélangeur à quartets) ; dans QEMU, les mélangeurs SB16 et ES1370 ne changent pas le son enregistré, et l'AC'97 de QEMU lit le registre PCM autrement que la norme : c'est pourquoi le son numérique est réglé par MDM.DLL et les voies générale et numérique de la carte restent à 0 dB ; les sources analogiques (synthé, CD, ligne, micro) n'ont donc pas pu être écoutées ; avec MDMPLAY, un réglage s'entend après le son déjà écrit dans l'anneau (0,37 s) ; un seul son du système à la fois (un nouveau remplace le précédent) ; la bande de 16 kHz est sautée quand la carte tourne à 32 kHz ou moins ; les textes de l'application sont en français seulement (le nom de l'objet est traduit dans les langues du bureau).

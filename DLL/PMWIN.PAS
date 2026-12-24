@@ -4384,6 +4384,74 @@ Begin
 End;
 
 { WinDestroyWindow(hwnd) : BOOL }
+{ --- sons du systeme (demande 174 : objet Son) ---
+  MDMSYSSOUND de MDM.DLL, chargee a la premiere demande (DcLoadModule ;
+  la DLL reste residente : SndFn sert a tous les processus ; -1 : MDM.DLL
+  absente). Evenements : 2 avertissement, 3 information, 4 erreur
+  (WinAlarm), 5 question (boite de message), 6 ouverture et 7 fermeture
+  d'une fenetre principale (cadre de premier niveau avec FCF_TASKLIST),
+  8 reduction, 9 agrandissement. MDM.DLL rend 0 si le son est joue (ou
+  confie au bureau, PMSHELL, qui le joue), sinon : aucun fichier, sons
+  du systeme coupes, pas de carte (WinAlarm fait alors le bip). }
+Var
+  SndFn : LongInt;
+  SndBuf : Array[0..15] Of Byte;
+
+{ entree exportee d'une DLL d'OS2PC : premier parametre en [ebp+8] }
+Function SndCall2(F, A1, A2 : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  asm
+    push ebx
+    push esi
+    push edi
+    mov eax,A2
+    push eax
+    mov eax,A1
+    push eax
+    mov eax,F
+    call eax
+    add esp,8
+    mov R,eax
+    pop edi
+    pop esi
+    pop ebx
+  end;
+  SndCall2 := R;
+End;
+
+Procedure SndPut(S : String);
+Var K : LongInt;
+Begin
+  For K := 1 To Length(S) Do SndBuf[K - 1] := Ord(S[K]);
+  SndBuf[Length(S)] := 0;
+End;
+
+Function SysSound(Ev : LongInt) : LongInt;
+Var H, F : LongInt;
+Begin
+  SysSound := -1;
+  If SndFn = 0 Then
+  Begin
+    SndFn := -1;
+    H := 0; F := 0;
+    SndPut('MDM');
+    If DcLoadModule(0, 0, LongInt(@SndBuf), LongInt(@H)) = 0 Then
+    Begin
+      SndPut('MDMSYSSOUND');
+      If (DcQueryProcAddr(H, 0, LongInt(@SndBuf), LongInt(@F)) = 0) And (F <> 0) Then SndFn := F;
+    End;
+  End;
+  If SndFn = -1 Then Exit;
+  SysSound := SndCall2(SndFn, Ev, 0);
+End;
+
+{ fenetre principale d'un programme : cadre enfant du bureau, FCF_TASKLIST }
+Function SndMain(I : LongInt) : Boolean;
+Begin
+  SndMain := (I >= 2) And (KindOf(I) = CK_FRAME) And (WPar[I] = 0) And ((WStyle[I] And FS_TASKLIST) <> 0);
+End;
+
 Function WinDestroyWindow(H : LongInt) : LongInt;
 Var I, Own : LongInt;
 Begin
@@ -4400,6 +4468,7 @@ Begin
     Exit;
   End;
   Own := WOwner[I];
+  If SndMain(I) Then Dummy := SysSound(7);
   DestroyIdx(I);
   If (ActiveWin = 0) Or (WUse[ActiveWin] = 0) Then
   Begin
@@ -4522,6 +4591,12 @@ Begin
     If (WStyle[I] And (WS_MINIMIZED Or WS_MAXIMIZED)) = 0 Then
     Begin
       WRX[I] := WX[I]; WRY[I] := WY[I]; WRCX[I] := WCX[I]; WRCY[I] := WCY[I];
+    End;
+    { sons du systeme : reduction (8), agrandissement (9) }
+    If SndMain(I) Then
+    Begin
+      If ((Fl And SWP_MAXIMIZE) <> 0) And ((WStyle[I] And WS_MAXIMIZED) = 0) Then Dummy := SysSound(9)
+      Else If ((Fl And SWP_MAXIMIZE) = 0) And ((WStyle[I] And WS_MINIMIZED) = 0) Then Dummy := SysSound(8);
     End;
     Swp := MemAlloc(36);
     If (Fl And SWP_MAXIMIZE) <> 0 Then
@@ -11722,6 +11797,13 @@ Begin
         End;
         Vk := 0;
         If (Lo16(Mp1) And KC_VIRTUALKEY) <> 0 Then Vk := Hi16(Mp2);
+        { Ctrl ou Alt + Pg.Prec./Pg.Suiv. : pour le proprietaire (page
+          suivante d'un carnet, comme dans Warp) }
+        If ((Vk = VK_PAGEUP) Or (Vk = VK_PAGEDOWN)) And ((Lo16(Mp1) And (KC_CTRL Or KC_ALT)) <> 0) Then
+        Begin
+          ListProc := DefWP(HwOf(I), Msg, Mp1, Mp2);
+          Exit;
+        End;
         Ix := WS1[I];
         Rows := LRows(I);
         ListProc := 1;
@@ -13769,7 +13851,10 @@ Function WinAlarm(HDesk, Typ : LongInt) : LongInt;
 Begin
   WinAlarm := 0;
   If (Typ < 0) Or (Typ > 2) Then Exit;
-  If SysVal[6] <> 0 Then Dummy := DcBeep(SysVal[13 + Typ], SysVal[16 + Typ]);
+  { son du systeme (2 avertissement, 3 information, 4 erreur : objet Son),
+    sinon le bip du haut-parleur }
+  If SysVal[6] <> 0 Then
+    If SysSound(2 + Typ) <> 0 Then Dummy := DcBeep(SysVal[13 + Typ], SysVal[16 + Typ]);
   WinAlarm := 1;
 End;
 
@@ -13831,6 +13916,11 @@ Begin
   If Ic <> '' Then Iw := 4 Else Iw := 0;
   If (Fl And $F0) = $40 Then Dummy := WinAlarm(HWND_DESKTOP, 2)
   Else If (Fl And $F0) = $20 Then Dummy := WinAlarm(HWND_DESKTOP, 0)
+  Else If ((Fl And $F0) = $10) And (SysVal[6] <> 0) Then
+  Begin
+    { question : son du systeme 5, sinon l'alarme d'information }
+    If SysSound(5) <> 0 Then Dummy := WinAlarm(HWND_DESKTOP, 1);
+  End
   Else If (Fl And $F0) <> 0 Then Dummy := WinAlarm(HWND_DESKTOP, 1);
   { largeur }
   BW := 0;
@@ -13952,6 +14042,8 @@ Begin
   Else Dummy := FormatFrameI(I, 0, 0);
   If PClient <> 0 Then WrL(PClient, C);
   If Vis Then Dummy := WinSetWindowPos(H, HWND_TOP, 0, 0, 0, 0, SWP_SHOW Or SWP_ZORDER Or SWP_ACTIVATE);
+  { son du systeme : ouverture d'une fenetre principale (6) }
+  If SndMain(I) Then Dummy := SysSound(6);
   WinCreateStdWindow := H;
 End;
 
@@ -18766,6 +18858,7 @@ Var
 
 BEGIN
   GShad := 0; GDirty := 0; GFlushT := 0; GFlushLock := 0; GShadBlk := 0;
+  SndFn := 0;
   VbxFn := 0; VbxNext := 0; VbxSeam := 0; VbxSum := 0; VbxSeamT := 0;
   HwBit := $80000000;
   DropCombo := -1; DropList := -1; DropFill := 0;

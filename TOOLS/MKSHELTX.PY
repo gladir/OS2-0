@@ -603,6 +603,7 @@ T = [ ('(CMD.EXE et les commandes).', '(CMD.EXE and the commands).', '(CMD.EXE u
  ('octobre', 'October', 'Oktober', 'octubre', 'ottobre', 'tetor', 'outubro', 'oktober', 'oktober', '10月', '10月', '10월', 'октября', 'أكتوبر', 'octombrie'),
  ('novembre', 'November', 'November', 'noviembre', 'novembre', 'nëntor', 'novembro', 'november', 'november', '11月', '11月', '11월', 'ноября', 'نوفمبر', 'noiembrie'),
  ('décembre', 'December', 'Dezember', 'diciembre', 'dicembre', 'dhjetor', 'dezembro', 'december', 'december', '12月', '12月', '12월', 'декабря', 'ديسمبر', 'decembrie'),
+ ('Son', 'Sound', 'Klang', 'Sonido', 'Suono', 'Zëri', 'Som', 'Ljud', 'Lyd', 'サウンド', '声音', '사운드', 'Звук', 'الصوت', 'Sunet'),
 ]
 # --- fin de la table ---
 

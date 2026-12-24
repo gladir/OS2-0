@@ -35,6 +35,15 @@ Library SBAUDIO;
                  0Ch du Sound Blaster Pro ; le Sound Blaster 1.x/2.0 n'a
                  que le micro : etat 3 pour la ligne) ; gardee pour les
                  enregistrements suivants
+    9 MELANGEUR  +8 voie (0 general, 1 son numerique, 2 synthe FM,
+                 3 CD, 4 ligne, 5 micro), +12 gauche, +16 droite (0 a
+                 100), +20 coupe (demande 174 : objet Son) ; voie -1 :
+                 rend en +12 les voies reglables (bit n : voie n).
+                 Sound Blaster 16 : registres 30h a 3Ah (5 bits, pas de
+                 2 dB) et interrupteurs de sortie 3Ch (CD, ligne,
+                 micro) ; Sound Blaster Pro : 22h, 04h, 26h, 28h, 2Eh
+                 (4 bits), 0Ah (micro, 2 bits) ; Sound Blaster 1.x/2.0 :
+                 pas de melangeur (etat 3)
 
   Detection : remise a zero du DSP (port base + 6) aux adresses 220h,
   240h, 260h, 280h (ou celle de BLASTER), version du DSP (commande E1h) :
@@ -573,6 +582,65 @@ Begin
   Else SetInput := S = 0;
 End;
 
+{ melangeur (commande 9) : niveau 0 a 100 -> N + 1 crans }
+Function Lvl(V, N : LongInt) : LongInt;
+Begin
+  V := Clamp(V, 0, 100);
+  Lvl := (V * N + 50) Div 100;
+End;
+
+{ commande 9 : voie, gauche, droite, coupe ; faux si la carte n'a pas
+  de melangeur ou pas cette voie }
+Function SetMix(Voie, L, R, Mute : LongInt) : Boolean;
+Var Ra, Sw : LongInt;
+Begin
+  SetMix := False;
+  If (Voie < 0) Or (Voie > 5) Then Exit;
+  If Mute <> 0 Then
+  Begin
+    L := 0; R := 0;
+  End;
+  If DspMaj >= 4 Then
+  Begin
+    { Sound Blaster 16 : paires G/D 30h (general), 32h (voix), 34h (MIDI),
+      36h (CD), 38h (ligne) ; 3Ah : micro (mono) ; bits 7-3 }
+    If Voie = 5 Then MixW($3A, Lvl((L + R) Div 2, 31) Shl 3)
+    Else
+    Begin
+      Ra := $30 + Voie * 2;
+      MixW(Ra, Lvl(L, 31) Shl 3); MixW(Ra + 1, Lvl(R, 31) Shl 3);
+    End;
+    { interrupteurs de sortie (3Ch) : 0 micro, 1-2 CD D/G, 3-4 ligne D/G }
+    If Voie >= 3 Then
+    Begin
+      Sw := MixR($3C);
+      Case Voie Of
+        3 : If (L > 0) Or (R > 0) Then Sw := Sw Or 6 Else Sw := Sw And Not 6;
+        4 : If (L > 0) Or (R > 0) Then Sw := Sw Or $18 Else Sw := Sw And Not $18;
+        5 : If (L > 0) Or (R > 0) Then Sw := Sw Or 1 Else Sw := Sw And Not 1;
+      End;
+      MixW($3C, Sw);
+    End;
+    SetMix := True;
+  End
+  Else If DspMaj = 3 Then
+  Begin
+    { Sound Blaster Pro : G dans les bits 7-4, D dans les bits 3-0 }
+    Case Voie Of
+      0 : Ra := $22;
+      1 : Ra := $04;
+      2 : Ra := $26;
+      3 : Ra := $28;
+      4 : Ra := $2E;
+    Else
+      Ra := $0A;
+    End;
+    If Voie = 5 Then MixW($0A, Lvl((L + R) Div 2, 3) Shl 1)
+    Else MixW(Ra, (Lvl(L, 15) Shl 4) Or Lvl(R, 15));
+    SetMix := True;
+  End;
+End;
+
 Function AudioStrategy(P : LongInt) : LongInt;
 Var Cmd, Left : LongInt; Ok : Boolean;
 Begin
@@ -614,6 +682,12 @@ Begin
     8 :
       If ((RdL(P + 8) = 0) Or (RdL(P + 8) = 1)) And SetInput(RdL(P + 8)) Then InSrc := RdL(P + 8)
       Else WrL(P + 4, 3);
+    9 :
+      If RdL(P + 8) = -1 Then
+      Begin
+        If DspMaj >= 3 Then WrL(P + 12, $3F) Else WrL(P + 12, 0);
+      End
+      Else If Not SetMix(RdL(P + 8), RdL(P + 12), RdL(P + 16), RdL(P + 20)) Then WrL(P + 4, 3);
   Else
     WrL(P + 4, 3);
   End;

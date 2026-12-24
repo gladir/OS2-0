@@ -17,7 +17,8 @@ Library ICHAUDIO;
   ICH0, ICH2 a ICH7, 440MX) et des compatibles (nVidia nForce, AMD-8111),
   sur le bus PCI, pour MDM.DLL. Meme interface que SBAUDIO.DLL : point
   d'entree AUDIOSTRATEGY (ordinal 1) et paquet de requete (DETECTER,
-  OUVRIR, DEMARRER, POSITION, ARRETER, VOLUME, FERMER).
+  OUVRIR, DEMARRER, POSITION, ARRETER, VOLUME, FERMER, ENTREE,
+  MELANGEUR).
 
   Detection : recherche sur le bus PCI (ports CF8h/CFCh) d'un appareil de
   classe 0401h (audio) d'un fabricant et d'un modele connus ; BAR0 :
@@ -35,7 +36,16 @@ Library ICHAUDIO;
   (NABMBAR + 00h) ; source : entree ligne, ou micro par la commande 8
   ENTREE (+8 : 0 micro, 1 ligne ; registre 1Ah du codec, selection de
   l'enregistrement, et 0Eh, niveau du micro : +20 dB, coupe de la sortie
-  pour eviter l'effet Larsen). }
+  pour eviter l'effet Larsen).
+
+  Melangeur (commande 9 MELANGEUR, demande 174 : objet Son) : +8 voie
+  (0 general, registre 02h ; 1 son numerique, PCM 18h ; 3 CD, 12h ;
+  4 ligne, 10h ; 5 micro, 0Eh ; le codec AC'97 n'a pas de synthe : etat
+  3 pour la voie 2), +12 gauche et +16 droite (0 a 100), +20 coupe.
+  General : attenuation de 0 a -46,5 dB (pas de 1,5 dB) ; entrees : de
+  0 a -34,5 dB ; 0 ou coupe : bit 15 (coupure). Voie -1 : rend en +12
+  les voies reglables (bit n : voie n). Le micro garde son gain de
+  +20 dB quand il est la source de l'enregistrement. }
 
 Const
   RING = 65536;
@@ -52,6 +62,7 @@ Var
   CurDir, CurRate, Regs, Running : LongInt;
   NameBuf : Array[0..63] Of Byte;
   InSrc : LongInt;                     { source de l'enregistrement : -1 ligne (defaut), 0 micro, 1 ligne }
+  MicReg : LongInt;                    { registre 0Eh (micro) sans le gain de +20 dB }
   Dummy0 : LongInt;
 
 Function HeapAlloc(Heap, Flags, Size : LongInt) : LongInt; External 'DOSCALLS';
@@ -227,6 +238,7 @@ Begin
   CodecW($18, $0808);                            { sortie PCM }
   CodecW($1A, $0404);                            { enregistrement : entree ligne }
   CodecW($1C, $0000);                            { gain d'enregistrement }
+  CodecW($0E, MicReg);                           { micro : coupe en sortie }
   { frequence variable }
   Vra := 0;
   If (CodecR($28) And 1) <> 0 Then
@@ -359,10 +371,49 @@ Procedure SetInput(S : LongInt);
 Begin
   If S = 0 Then
   Begin
-    CodecW($0E, $8048);                          { micro : +20 dB, coupe en sortie }
+    CodecW($0E, MicReg Or $0040);                { micro : +20 dB (sortie : melangeur) }
     CodecW($1A, $0000);
   End
   Else CodecW($1A, $0404);
+End;
+
+{ melangeur : niveau 0 a 100 -> attenuation du codec (N pas, au plus) }
+Function Att(V, N : LongInt) : LongInt;
+Begin
+  If V < 0 Then V := 0;
+  If V > 100 Then V := 100;
+  Att := ((100 - V) * N) Div 100;
+End;
+
+{ commande 9 : voie, gauche, droite, coupe ; faux si la voie n'existe pas }
+Function SetMix(Voie, L, R, Mute : LongInt) : Boolean;
+Var V : LongInt;
+Begin
+  SetMix := True;
+  If (L <= 0) And (R <= 0) Then Mute := 1;
+  Case Voie Of
+    0 : V := (Att(L, 31) Shl 8) Or Att(R, 31);
+    1, 3, 4 : V := ((8 + Att(L, 23)) Shl 8) Or (8 + Att(R, 23));
+    5 : V := 8 + Att((L + R) Div 2, 23);
+  Else
+    Begin
+      SetMix := False;
+      Exit;
+    End;
+  End;
+  If Mute <> 0 Then V := V Or $8000;
+  Case Voie Of
+    0 : CodecW($02, V);
+    1 : CodecW($18, V);
+    3 : CodecW($12, V);
+    4 : CodecW($10, V);
+    5 :
+      Begin
+        MicReg := V;
+        If InSrc = 0 Then V := V Or $0040;
+        CodecW($0E, V);
+      End;
+  End;
 End;
 
 Function AudioStrategy(P : LongInt) : LongInt;
@@ -407,6 +458,9 @@ Begin
         SetInput(InSrc);
       End
       Else WrL(P + 4, 3);
+    9 :
+      If RdL(P + 8) = -1 Then WrL(P + 12, $3B)
+      Else If Not SetMix(RdL(P + 8), RdL(P + 12), RdL(P + 16), RdL(P + 20)) Then WrL(P + 4, 3);
   Else
     WrL(P + 4, 3);
   End;
@@ -417,6 +471,6 @@ Exports
   AudioStrategy Index 1 Name 'AUDIOSTRATEGY';
 
 BEGIN
-  Found := 0; RingMem := 0; Running := 0; PciAddr := 0; InSrc := -1;
+  Found := 0; RingMem := 0; Running := 0; PciAddr := 0; InSrc := -1; MicReg := $8008;
   PutName('AC''97');
 END.

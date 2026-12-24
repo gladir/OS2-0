@@ -8972,6 +8972,10 @@ Begin
             .MOD en mode texte) ; ses exemples C:\ST sont copies comme tous
             les repertoires d'exemples (AddFiles) }
           (U = 'ST.EXE') Or
+          { Son (SOUND.PAS, objet de la Configuration du systeme : volume,
+            egaliseur, sons du systeme ; demande 174) : il importe MDM.DLL ;
+            les sons du systeme (SYS*.WAV) sont pris par '.WAV' }
+          (U = 'SOUND.EXE') Or
           { Manette de jeu (MANETTE.PAS) ; son pilote GAMEPAD.DLL est dans la
             base, car le Casse-Brique s'en sert aussi }
           (U = 'MANETTE.EXE') Or

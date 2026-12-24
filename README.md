@@ -49,7 +49,7 @@ La documentation complète d'OS2-Zero, partie par partie et avec les captures d'
 
 <table>
 	<tr>
-		<td align="center"><img src="IMAGE/ARCHITECTURE.png" width="400" alt="Architecture, vue d'ensemble"><br><i>L'application Architecture : 26 schémas du système</i></td>
+		<td align="center"><img src="IMAGE/ARCHITECTURE.png" width="400" alt="Architecture, vue d'ensemble"><br><i>L'application Architecture : 27 schémas du système</i></td>
 		<td align="center"><img src="IMAGE/JEUX.png" width="400" alt="Le dossier Jeux"><br><i>Le dossier Jeux et ses jeux de Presentation Manager</i></td>
 	</tr>
 </table>
