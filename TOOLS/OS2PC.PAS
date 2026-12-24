@@ -3788,6 +3788,7 @@ Type
     IsPacked    : Boolean;     { type PACKED ?                         }
     IsUnsigned  : Boolean;     { type non signe ?                      }
     Owner       : LongInt;     { routine qui le declare (-1 : global)   }
+    StrMax      : LongInt;     { String[n] : longueur maximale n (0 : 255) }
   End;
 
 Type
@@ -7536,6 +7537,7 @@ Begin
   TypeTab^[TypeCount]^.IsPacked    := False;
   TypeTab^[TypeCount]^.IsUnsigned  := AUnsigned;
   TypeTab^[TypeCount]^.Owner       := TypeOwnerCur;
+  TypeTab^[TypeCount]^.StrMax      := 0;
 
   TypeAdd := TypeCount;
   Inc(TypeCount);
@@ -7950,6 +7952,66 @@ Begin
     Inc(Depth);
   End;
   TypeResolve := Cur;
+End;
+
+{ ------------------------------------------------------------ }
+{ String[n] (programmes 32 bits : -COS2, -COS2KRNL, -COS2LX,    }
+{ DLL) : toute chaine courte y occupe 256 octets, mais une      }
+{ affectation doit garder au plus n caracteres, comme Turbo     }
+{ Pascal et Free Pascal. Le type String[n] (n de 1 a 254) est   }
+{ un type anonyme TYK_STRING dont le type de base est STRING    }
+{ (TypeResolve rend donc toujours STRING : le code produit pour }
+{ ces variables ne change pas) et dont StrMax vaut n.           }
+{ Avant, String[n] etait le type STRING lui-meme : la longueur  }
+{ n etait sautee et S := 'ABCDEFGH' gardait 8 caracteres dans   }
+{ un String[5].                                                 }
+{ ------------------------------------------------------------ }
+
+{ longueur maximale d une variable de type T : n d un String[n] (ou d un
+  type nomme TNom = String[n], ou d un alias de ce type), 255 sinon }
+Function StrMaxLenOf(T : LongInt) : LongInt;
+Var Depth : LongInt;
+Begin
+  StrMaxLenOf := 255;
+  Depth := 0;
+  While (T >= 0) And (T < TypeCount) And (Depth < 32) Do
+  Begin
+    If TypeTab^[T]^.Kind <> TYK_STRING Then Exit;
+    If (TypeTab^[T]^.StrMax > 0) And (TypeTab^[T]^.StrMax < 255) Then
+    Begin
+      StrMaxLenOf := TypeTab^[T]^.StrMax;
+      Exit;
+    End;
+    T := TypeTab^[T]^.BaseTypeIdx;
+    Inc(Depth);
+  End;
+End;
+
+Var
+  StrNTyp : Array[1..254] Of LongInt;   { type anonyme String[n] deja cree }
+
+{ type anonyme String[N] (1 <= N <= 254), partage par toutes les declarations
+  String[N] ; il n appartient a aucune routine (Owner -1) : un Type local
+  TNom = String[N] en fait une copie nommee (TypeCloneAs) }
+Function StrNTypeIdx(N : LongInt) : LongInt;
+Var TI : LongInt;
+Begin
+  StrNTypeIdx := TY_IDX_STRING;
+  If (N < 1) Or (N > 254) Then Exit;
+  TI := StrNTyp[N];
+  If (TI > TY_IDX_STRING) And (TI < TypeCount) Then
+    If (TypeTab^[TI]^.Kind = TYK_STRING) And (TypeTab^[TI]^.Name = '') And
+       (TypeTab^[TI]^.StrMax = N) And (TypeTab^[TI]^.BaseTypeIdx = TY_IDX_STRING) Then
+    Begin
+      StrNTypeIdx := TI;
+      Exit;
+    End;
+  TI := TypeAdd(TYK_STRING, '', TypeTab^[TY_IDX_STRING]^.Size, 1, False, TY_IDX_STRING);
+  If TI < 0 Then Exit;
+  TypeTab^[TI]^.StrMax := N;
+  TypeTab^[TI]^.Owner := -1;
+  StrNTyp[N] := TI;
+  StrNTypeIdx := TI;
 End;
 
 { ------------------------------------------------------------ }
@@ -10284,6 +10346,20 @@ Begin
   End;
 End;
 
+{ String[n] : type de la chaine dont le '[' est au jeton I (I ne bouge pas) ;
+  STRING si n n est pas une constante de 1 a 254, ou hors des cibles 32 bits }
+Function StrBracketTypeAt(I : LongInt) : LongInt;
+Var N : LongInt;
+Begin
+  StrBracketTypeAt := TY_IDX_STRING;
+  If Not W32Fpu Then Exit;
+  If Not TokIsPunct(I, '[') Then Exit;
+  Inc(I);
+  N := ConstTokExprAt(I);
+  If Not TokIsPunct(I, ']') Then Exit;
+  StrBracketTypeAt := StrNTypeIdx(N);
+End;
+
 Function ParseTypeExprAt(Var I : LongInt) : LongInt;
 Var
   Up, BaseTN : TString;
@@ -10446,8 +10522,8 @@ Begin
     Inc(I);
     If TokIsPunct(I, '[') Then
     Begin
+      ParseTypeExprAt := StrBracketTypeAt(I);
       SkipBalancedAt(I);
-      ParseTypeExprAt := TY_IDX_STRING;
     End
     Else If TokHPlus^[I - 1] And (TyAnsi > 0) Then
       ParseTypeExprAt := TyAnsi
@@ -11043,6 +11119,8 @@ Begin
     End;
     N := Length(SVal);
     If N > Sz - 2 Then N := Sz - 2;
+    { constante typee String[n] : n caracteres au plus }
+    If N > StrMaxLenOf(T) Then N := StrMaxLenOf(T);
     If N < 0 Then N := 0;
     DataInitPool^[Base] := N;
     For K := 1 To N Do DataInitPool^[Base + K] := Byte(SVal[K]);
@@ -11285,6 +11363,7 @@ Var
   Names   : Array[0..63] Of TString;
   NCount  : LongInt;
   TName   : TString;
+  StrNTI  : LongInt;   { type d une variable String[n] }
   TIdx    : LongInt;
   DIdx    : LongInt;
   SIdx    : LongInt;
@@ -11651,6 +11730,7 @@ Begin
           End;
 
           { Type simple : lire un identifiant ou mot-cle }
+          StrNTI := TY_IDX_STRING;
           If (I < TokenCount) And
              ((TokenPool^[I]^.Kind = TK_IDENT) Or
               (TokenPool^[I]^.Kind = TK_KEYWORD)) Then
@@ -11661,6 +11741,9 @@ Begin
             If (TName = 'STRING') And TokHPlus^[I - 1] And (TyAnsi > 0) And
                Not TokIsPunct(I, '[') Then
               TName := 'ANSISTRING';
+            { S : String[n] : type String[n] (longueur maximale n) }
+            If (TName = 'STRING') And TokIsPunct(I, '[') Then
+              StrNTI := StrBracketTypeAt(I);
           End;
           { File Of T : type fichier anonyme dont la base donne la taille d enregistrement }
           If (TName = 'FILE') And (I < TokenCount) And (TokenPool^[I]^.Kind = TK_KEYWORD) And
@@ -11710,6 +11793,7 @@ Begin
 
           { Trouver le type dans TypeTab }
           TIdx := TypeFindByName(TName);
+          If (TName = 'STRING') And (StrNTI > TY_IDX_STRING) Then TIdx := StrNTI;
 
           { ^T non nomme : type pointeur anonyme (la base peut etre declaree plus loin) }
           If (TIdx < 0) And (Length(TName) > 1) And (TName[1] = '^') Then
@@ -12767,6 +12851,7 @@ Begin
     TypeTab^[TI]^.IsOpenArr := TypeTab^[BT]^.IsOpenArr;
     TypeTab^[TI]^.EnumCount := TypeTab^[BT]^.EnumCount;
     TypeTab^[TI]^.IsPacked := TypeTab^[BT]^.IsPacked;
+    TypeTab^[TI]^.StrMax := TypeTab^[BT]^.StrMax;
     { types simples (String, LongInt...) : le type de base est l original,
       comme pour un alias global }
     If Not (TypeTab^[BT]^.Kind In [TYK_POINTER, TYK_PCHAR, TYK_ARRAY, TYK_SET,
@@ -15495,6 +15580,9 @@ Begin
                 TypeTab^[TIdx]^.EnumCount := TypeTab^[BTIdx]^.EnumCount;
                 TypeTab^[TIdx]^.IsPacked := TypeTab^[BTIdx]^.IsPacked;
               End;
+              { TNom = String[n] : longueur maximale n }
+              If (TIdx >= 0) And (BaseTN = 'STRING') And TokIsPunct(I, '[') Then
+                TypeTab^[TIdx]^.StrMax := TypeTab^[StrBracketTypeAt(I)]^.StrMax;
               If (TIdx >= 0) And (TypeTab^[BTIdx]^.Kind = TYK_RECORD) Then
               Begin
                 TypeTab^[TIdx]^.FieldCount := TypeTab^[BTIdx]^.FieldCount;
@@ -16646,6 +16734,28 @@ Begin
   EmitInstr('LEA ' + Reg + ',[' + LTab + ']');
 End;
 
+{ GenStrTruncN : la chaine Pascal a l adresse Reg (registre garde par
+  STRASSIGN / PSTRASSIGN) est ramenee a N caracteres au plus (String[n]) ;
+  rien pour N >= 255. La place de la variable fait toujours 256 octets :
+  la copie complete deja faite ne deborde pas, seule la longueur change
+  (et le NUL qui suit le dernier caractere garde). }
+Procedure GenStrTruncN(N : LongInt; Const Reg : TString);
+Var L : TString;
+Begin
+  If (N < 0) Or (N >= 255) Or (Not W32Fpu) Then Exit;
+  L := LabelGen;
+  EmitInstr('CMP BYTE PTR [' + Reg + '],' + IntToStr_(N));
+  EmitInstr('JBE ' + L);
+  EmitInstr('MOV BYTE PTR [' + Reg + '],' + IntToStr_(N));
+  EmitInstr('MOV BYTE PTR [' + Reg + '+' + IntToStr_(N + 1) + '],0');
+  EmitLabel(L);
+End;
+
+Procedure GenStrTrunc(T : LongInt; Const Reg : TString);
+Begin
+  GenStrTruncN(StrMaxLenOf(T), Reg);
+End;
+
 Procedure GenStoreToAddr(T : LongInt);
 Begin
   If (T >= 0) And (T < TypeCount) Then
@@ -16664,11 +16774,13 @@ Begin
         EmitInstr('MOV ESI,EAX');
         EmitInstr('MOV EDI,EBX');
         EmitInstr('CALL ' + TP_RT_PFX + 'PSTRASSIGN');
+        GenStrTrunc(T, 'EDI');   { String[n] : n caracteres au plus }
         Exit;
       End;
       GenStrSourceESI;
       EmitInstr('MOV EDI,EBX');
       EmitInstr('CALL ' + TP_RT_PFX + 'STRASSIGN');
+      GenStrTrunc(T, 'EDI');
       Exit;
     End;
     If W32IsAggregate(T) Then
@@ -16753,6 +16865,8 @@ Begin
             EmitInstr('MOV EDI,DWORD PTR ' + EBPOfs(ProcTab^[PI]^.RetOffset));
             EmitInstr('CALL ' + TP_RT_PFX + 'STRASSIGN');
           End;
+          { resultat de type TNom = String[n] : n caracteres au plus }
+          GenStrTrunc(ProcTab^[PI]^.RetTypeIdx, 'EDI');
           Exit;
         End;
         If LastExprIsPascalStr Then
@@ -16765,6 +16879,7 @@ Begin
           GenStrSourceESI;
           EmitInstr('CALL ' + TP_RT_PFX + 'STRRET');
         End;
+        GenStrTrunc(ProcTab^[PI]^.RetTypeIdx, 'EAX');
       End;
       If (TypeIsReal(ProcTab^[PI]^.RetTypeIdx) And W32Fpu) Or
          TypeIs64(ProcTab^[PI]^.RetTypeIdx) Or
@@ -30766,6 +30881,7 @@ Var
   FileByChar   : Boolean;   { Read(F, C) : caractere par caractere }
   FileByStr    : Boolean;   { Read(F, S) : chaine jusqu a la fin de ligne }
   LblLoop, LblDone : TString;
+  SMax         : LongInt;   { longueur maximale de la chaine lue (String[n]) }
 Begin
   FArgEP := -1;
   FileArgName := ''; FileArgTIdx := -1; FileByRecord := False; FileByChar := False; FileByStr := False;
@@ -30887,6 +31003,8 @@ Begin
       de la ligne (255 au plus), sans consommer la fin de ligne ; un
       Read suivant lit la suite de la ligne }
     VName := TokenPool^[EP]^.Val;
+    { String[n] : n caracteres au plus (le reste de la ligne reste a lire) }
+    SMax := StrMaxLenOf(FileVarType(PI, VName));
     Inc(EP);
     LblLoop := LabelGen;
     LblDone := LabelGen;
@@ -30900,7 +31018,7 @@ Begin
     EmitInstr('TEST EAX,EAX');
     EmitInstr('JNZ ' + LblDone);
     GenLoadAddr(PI, VName);
-    EmitInstr('CMP BYTE PTR [EAX],255');
+    EmitInstr('CMP BYTE PTR [EAX],' + IntToStr_(SMax));
     EmitInstr('JAE ' + LblDone);
     GenFileArgAddr(PI, FArgEP, FileArgName);
     EmitInstr('PUSH EAX');
@@ -30963,6 +31081,7 @@ Begin
 
       { Determiner le type de la variable }
       TIdx := TY_IDX_INTEGER;
+      SMax := 255;
       If PI >= 0 Then
       Begin
         LI := FindLocal(PI, Up);
@@ -30987,6 +31106,7 @@ Begin
         { Types nommes (TLine = String[255]), variables englobantes : type resolu }
         LI := GetVarTypeIdx(PI, Up);
         If LI >= 0 Then TIdx := LI;
+        SMax := StrMaxLenOf(TIdx);   { String[n] : n caracteres au plus }
         If (TIdx >= 0) And (TIdx < TypeCount) Then TIdx := TypeResolve(TIdx);
         If TypeIsString(TIdx) Then TIdx := TY_IDX_STRING;
       End;
@@ -30998,6 +31118,7 @@ Begin
         EmitInstr('MOV EDI,EAX');
         { Copier octet par octet }
         EmitInstr('CALL ' + TP_RT_PFX + 'STRASSIGN');
+        If TIdx = TY_IDX_STRING Then GenStrTruncN(SMax, 'EDI');
       End
       Else If TIdx = TY_IDX_CHAR Then
       Begin
@@ -31158,6 +31279,7 @@ Begin
     EmitInstr('MOV EDI,EAX');
     EmitInstr('POP ESI');
     EmitInstr('CALL ' + TP_RT_PFX + 'STRASSIGN');
+    GenStrTrunc(T, 'EDI');   { Str(X, S) dans un String[n] }
     End;
   End
   Else
@@ -33088,7 +33210,10 @@ Begin
           UsedRtMgd := True;
         End
         Else
+        Begin
           EmitInstr('CALL ' + TP_RT_PFX + 'PINSERT');
+          GenStrTrunc(TIdx, 'EBX');   { Insert dans un String[n] }
+        End;
         EPMatch(')');
       End
       Else If EPMatch('(') Then
@@ -39855,7 +39980,11 @@ Begin
           EmitInstr('MOV ESI,DWORD PTR ' + EBPOfs(ProcTab^[FI]^.Params^[PK].Offset));
           EmitInstr('LEA EDI,' + EBPOfs(-CopyOfs));
           If TypeIsString(ProcTab^[FI]^.Params^[PK].TypeIdx) Then
-            EmitInstr('CALL ' + TP_RT_PFX + 'PSTRASSIGN')   { copie selon l octet de longueur }
+          Begin
+            EmitInstr('CALL ' + TP_RT_PFX + 'PSTRASSIGN');   { copie selon l octet de longueur }
+            { parametre de type TNom = String[n] : n caracteres au plus }
+            GenStrTrunc(ProcTab^[FI]^.Params^[PK].TypeIdx, 'EDI');
+          End
           Else
           Begin
             If ProgUsesMgd And TypeHasMgd(ProcTab^[FI]^.Params^[PK].TypeIdx, 0) Then

@@ -8059,6 +8059,22 @@ Str, Val, Delete, Insert, ChDir, MkDir, RmDir, GetDir... OS2PC s'arrete
 maintenant sur l'erreur '"(" attendu apres Inc', comme Free Pascal et
 Turbo Pascal.
 
+OS2PC : affectation tronquee a la longueur d'un String[n] (corrige)
+-------------------------------------------------------------------
+Dans les programmes 32 bits (-COS2, -COS2KRNL, DLL, -COS2LX), une chaine
+affectee a un String[n] gardait tous ses caracteres : avec S : String[5],
+S := 'ABCDEFGH' donnait 'ABCDEFGH' (Length 8) au lieu de 'ABCDE' (5) comme
+Turbo Pascal et Free Pascal. OS2PC perdait la longueur n (le type devenait
+String) ; il la garde maintenant et tronque a n caracteres l'affectation
+(variable, champ, element de tableau, With, pointeur, resultat de fonction
+de type TNom = String[n], parametre par valeur), Str, Insert, ReadLn et les
+constantes typees ; Read(F, S) s'arrete apres n caracteres. String,
+ShortString, AnsiString et la place des chaines (256 octets) ne changent
+pas ; la cible DOS 16 bits (-CD) tronquait deja. Les programmes qui
+affectaient sans le savoir un texte trop long a un String[n] (24 sources :
+SSHSRV, WEBSRV, PMREXX, ZPSHELL, CLEORIUM, COBOLC, MODULA2C...) ont leur
+String[n] agrandi et gardent le meme comportement.
+
 Pascal Developer : Ctrl+F9 qui ne faisait que compiler (corrige)
 ----------------------------------------------------------------
 Une demande recue pendant la compilation lancee par Ctrl+F9 (un autre
