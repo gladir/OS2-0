@@ -150,6 +150,16 @@ Un message trop long pour la barre d'état (écran de 640 points) recouvre maint
 
 <b>Dans VirtualBox</b>, le <b>Ctrl droit</b> est d'habitude la touche hôte de VirtualBox (« Right Ctrl » dans la barre d'état de la fenêtre de la machine) : VirtualBox le garde pour lui, et OS2-Zero ne reçoit que F9. F9 seul est <b>Make</b>, qui compile sans exécuter. Pour Exécuter, utiliser le <b>Ctrl gauche</b> + F9, ou le menu Exécuter → Exécuter.
 
+<b>Corrigé (demande 155 : Ctrl+F9 tenu un peu longtemps).</b> Même avec le Ctrl gauche, Ctrl+F9 semblait encore ne faire que compiler dans VirtualBox, alors que le menu Exécuter → Exécuter fonctionnait. La barre d'état disait pourtant « Exécution de NOM.EXE (OS/2 Console) » : le programme était bien lancé, mais sa fenêtre se refermait aussitôt. Une touche tenue un peu longtemps se répète (sous VirtualBox, c'est l'hôte qui répète la touche). La répétition de F9 arrivait dans la fenêtre de la console à peine ouverte ; l'interpréteur de commandes la prenait pour la touche attendue par « Appuyez sur une touche pour fermer cette fenêtre... », et la fenêtre disparaissait avant qu'on la voie. Pascal Developer attend maintenant que F9 (et Entrée, pour le menu) soient relâchées, au plus 3 secondes, avant d'ouvrir la console. Les répétitions restent dans l'EDI, qui les ignore pendant cette attente.
+
+Essayé dans OS2-Zero (QEMU) :
+<ul>
+<li>la deuxième frappe de Ctrl+F9 arrivée dans la console refermait bien la fenêtre (défaut reproduit) ;</li>
+<li>avec la correction, Ctrl+F9 tenu 2,5 s : l'EDI attend, puis la console s'ouvre au relâchement et reste ouverte ;</li>
+<li>Ctrl+F9 court, après une compilation : le programme est exécuté ;</li>
+<li>le menu Exécuter → Exécuter fonctionne comme avant.</li>
+</ul>
+
 Essai dans QEMU : Ctrl+F9 sur <code>C:\PASCAL\02VARIAB.PAS</code> (console) et sur <code>C:\PASCAL\47PMDESS.PAS</code> (Presentation Manager) compile puis lance le programme ; un deuxième Ctrl+F9 sur un programme à jour le relance sans compiler. Dans QEMU, la compilation de ces exemples dure à peine une seconde, et l'Exécuter du menu est arrivé chaque fois après sa fin : la demande reçue pendant une compilation n'a pas pu être essayée.
 
 <img width="640" height="480" alt="Pascal Developer : Ctrl+F9 compile puis lance l'exemple 47 (Dessin GPI)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_CTRLF9.png" />

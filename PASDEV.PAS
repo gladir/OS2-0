@@ -315,6 +315,7 @@ Function DosSetDefaultDisk(Disk : LongInt) : LongInt; External 'DOSCALLS';
 Function DosSetCurrentDir(PName : LongInt) : LongInt; External 'DOSCALLS';
 Function SetStdHandle(N, H : LongInt) : LongInt; External 'DOSCALLS';
 Function KSes(Op, P1, P2 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnSesCtl';
+Function KKbd(Op, V : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnKbdCtl';
 Function KTicks : LongInt; External 'DOSCALLS' Name 'GetTickCount';
 Function DosWaitChild(Action, Option, PRes, PPid, Pid : LongInt) : LongInt; External 'DOSCALLS';
 Function DosKillProcess(Action, Pid : LongInt) : LongInt; External 'DOSCALLS';
@@ -2423,6 +2424,11 @@ Var
   PrimaryFile : String;                { fichier principal ('' : le source actif) }
   RunDir : String;                     { repertoire d'execution ('' : repertoire courant) }
   RunPid, RunKind : LongInt;           { dernier programme lance (Reinitialiser) }
+  { demande 155 : execution en console retardee tant que F9 ou Entree
+    sont tenues (minuterie 9) ; RunWaitN : tours restants, RunWaitOk :
+    tours de suite sans touche tenue }
+  RunWaitN, RunWaitOk : LongInt;
+  RunWaitSrc : String;
   PendDbg : LongInt;                   { debogage a lancer apres la compilation }
   DbgSym : String;                     { procedure du curseur (F4, Alt+F4) }
   CompMap : Boolean;                   { compilation demandee avec la carte .MAP (-GD) }
@@ -2864,9 +2870,31 @@ Begin
 End;
 
 { executer le programme compile de Src (LastExe) }
+{ demande 155 : une touche qui lance l'execution (F9 de Ctrl+F9, Entree
+  du menu) est-elle encore tenue ? KrnKbdCtl 10 : etat physique de la
+  touche (code de balayage du jeu 1) }
+Function RunKeyHeld : Boolean;
+Begin
+  RunKeyHeld := (KKbd(10, $43) <> 0) Or (KKbd(10, $1C) <> 0);
+End;
+
 Procedure RunExe(Src : String);
 Var Rc, P : LongInt; Res : Array[0..1] Of LongInt; Exe, Note, Note2, Old, Where : String;
 Begin
+  { demande 155 : Ctrl+F9 tenu un peu longtemps (repetition automatique
+    du clavier ; sous VirtualBox, c'est l'hote qui repete la touche) :
+    la repetition arrivait dans la fenetre de la console a peine ouverte,
+    l'interpreteur la prenait pour la touche du PAUSE final et la fenetre
+    se refermait aussitot : on ne voyait que la compilation. On attend
+    que F9 (et Entree) soient relachees, au plus 3 s, avant d'ouvrir la
+    console ; les repetitions restent dans l'EDI. }
+  If RunWaitN > 0 Then Exit;
+  If (RunWaitN = 0) And RunKeyHeld Then
+  Begin
+    RunWaitSrc := Src; RunWaitN := 60; RunWaitOk := 0;
+    Dummy := WinStartTimer(Hab, Client, 9, 50);
+    Exit;
+  End;
   Exe := LastExe;
   { repeindre l'EDI maintenant : sinon le dessin en attente (compilation)
     passerait par-dessus la fenetre du programme }
@@ -5256,7 +5284,20 @@ Begin
       End;
     WM_PAINT : PaintAll(H);
     WM_TIMER :
-      If (Mp1 And $FFFF) = 7 Then
+      If (Mp1 And $FFFF) = 9 Then
+      Begin
+        { demande 155 : execution retardee jusqu'au relachement de F9 }
+        If RunKeyHeld Then RunWaitOk := 0 Else Inc(RunWaitOk);
+        Dec(RunWaitN);
+        If (RunWaitOk >= 2) Or (RunWaitN <= 0) Then
+        Begin
+          Dummy := WinStopTimer(Hab, Client, 9);
+          RunWaitN := -1;
+          RunExe(RunWaitSrc);
+          RunWaitN := 0;
+        End;
+      End
+      Else If (Mp1 And $FFFF) = 7 Then
       Begin
         { fin du compilateur ; Ctrl+F9 : execution ensuite ; F7, F8, F4,
           Alt+F4 : debogueur ensuite }
@@ -5377,6 +5418,7 @@ BEGIN
   Drag := DG_NONE; DragWin := -1;
   PendCmd := 0; CurCmd := 0;
   PrimaryFile := ''; RunDir := ''; RunPid := 0; RunKind := RK_NONE; PendDbg := 0;
+  RunWaitN := 0; RunWaitOk := 0; RunWaitSrc := '';
   CompMap := False; LastMap := False; DbgSym := 'Main';
   { repertoires : celui du programme (OS2PC.EXE a cote), repertoire de travail }
   ExeDir := DirOf(FullPath(ParamStr(0)));

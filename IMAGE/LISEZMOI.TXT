@@ -6003,6 +6003,10 @@ du bureau, objet Pascal Developer (PASDEV fichier.pas le lance aussi).
     directement ; Console : dans une fenetre OS/2, pause a la fin ; un
     programme compile pour PM sans fenetre, un simple WriteLn, est aussi
     lance dans une fenetre OS/2) ; Parametres : arguments du programme ;
+    Ctrl+F9 tenu un peu longtemps (correction) : l'EDI attend que F9
+    soit relachee avant d'ouvrir la console ; la repetition de la touche
+    (repetee par l'hote sous VirtualBox) repondait sinon au PAUSE final
+    et la fenetre se refermait aussitot ;
   - Information : taille du code, des donnees, de la pile et du .EXE,
     importations, lignes compilees, duree, avertissements et erreurs ;
   - barre d'etat : ligne et colonne, Insertion ou Refrappe (Ins),
