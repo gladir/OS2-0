@@ -119,11 +119,12 @@
   PM, historique) avant d'arriver au programme : Coller et Copier se
   font alors par le menu Edition ou par Ctrl+K C / Ctrl+K V, et Maj+Inser
   colle le presse-papiers de PM comme s'il etait tape. Les touches du
-  systeme de PM y gardent aussi leur role : F10 (menu de la fenetre ;
-  Ctrl+F10 ouvre alors la barre de menus de l'EDI, ce que rappelle la
-  ligne d'etat), Alt+F9 (reduire ; Compiler par le menu ou par un clic
+  systeme de PM y gardent aussi leur role : Alt+F9 (reduire ; Compiler par le menu ou par un clic
   sur Alt+F9 dans la ligne d'etat), Alt+F10 (agrandir), Alt+F5
-  (restaurer) et Alt+F4 (fermer, apres confirmation). Les touches y sont
+  (restaurer) et Alt+F4 (fermer, apres confirmation). F10 arrive a l'EDI
+  depuis la demande 148 (PMVIOP le passe au programme ; Alt+Espace ouvre
+  le menu de la fenetre) : il ouvre la barre de menus, comme Ctrl+F10,
+  qui reste accepte. Les touches y sont
   lues dans la file de la console de PMVIOP (WinConsoleOpenKbd,
   WinConsoleReadKeyEvent) : la file de KbdCharIn de la session ne rend
   pas Ctrl, Maj et Alt avec les touches de fonction et de deplacement ;
@@ -8880,7 +8881,8 @@ Begin
   H('  Maj+fl^eche haut / bas, Maj+PgPr^ec / PgSuiv : d^efilement de la');
   H('              fen^xtre ; utilisez Ctrl+K B et Ctrl+K K pour marquer');
   H('              un bloc, ou la souris (glisser).');
-  H('  F10         menu de la fen^xtre : Ctrl+F10 ouvre la barre de menus');
+  H('  F10         ouvre la barre de menus (Ctrl+F10 aussi) ; Alt+Espace');
+  H('              ouvre le menu de la fen^xtre');
   H('  Alt+F9      r^eduit la fen^xtre : Compiler, Compiler (Alt+C C) ou');
   H('              un clic sur Alt+F9 dans la ligne d''^etat');
   H('  Alt+F10     agrandit la fen^xtre : bouton droit pour le menu local');
@@ -11052,9 +11054,9 @@ Begin
       AddSItem(X, '~F3~ Ouvrir', kbF3);
       AddSItem(X, '~Alt+F9~ Compiler', kbAlF9);
       AddSItem(X, '~F9~ Make', kbF9);
-      { fenetre OS/2 : F10 est pris par la fenetre (menu du systeme) }
-      If Hcon <> 0 Then AddSItem(X, '~Ctrl+F10~ Menu', kbCtF10)
-      Else AddSItem(X, '~F10~ Menu', kbF10);
+      { fenetre OS/2 : depuis la demande 148, PMVIOP passe F10 au
+        programme (le menu de la fenetre est sous Alt+Espace) }
+      AddSItem(X, '~F10~ Menu', kbF10);
     End;
   End;
 End;

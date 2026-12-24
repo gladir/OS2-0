@@ -113,8 +113,9 @@
   touches sont lues dans la console de PMVIOP (WinConsoleReadKeyEvent),
   qui garde Ctrl, Maj et Alt avec les touches de fonction. La souris :
   MOUCALLS en plein ecran, la console de PMVIOP dans une fenetre. Dans
-  une fenetre OS/2, PM garde F10, Alt+F4, Alt+F5, Alt+F9 et Alt+F10 :
-  Ctrl+F10 ouvre la barre de menus, Maj+F10 (ou le bouton droit) le menu
+  une fenetre OS/2, PM garde Alt+F4, Alt+F5, Alt+F9 et Alt+F10 ; F10
+  arrive au debogueur depuis la demande 148 (PMVIOP) et ouvre la barre de
+  menus, comme Ctrl+F10 ; Maj+F10 (ou le bouton droit) ouvre le menu
   local, et les commandes restent dans les menus.
 
   Echange d'ecran : pendant que le programme s'execute, son ecran
@@ -8163,7 +8164,7 @@ Begin
   HT('MENUS', 'Les menus');
   H('=Les menus');
   H('');
-  H('F10 (Ctrl+F10 dans une fen^xtre OS/2) ou Alt+lettre ouvre la barre');
+  H('F10 (ou Ctrl+F10) ou Alt+lettre ouvre la barre');
   H('des menus : ~=|SYSTEME~ (Alt+Espace), ~Fichier|FICHIER~, ~^Edition|EDITION~, ~Vue|VUE~,');
   H('~Ex^ecuter|EXECUTER~ (Alt+R), ~Arr^xts|ARRETS~ (Alt+T ou Alt+B), ~Donn^ees|DONNEES~,');
   H('~Options|OPTIONS~, ~Fen^xtre|FENETRE~ (Alt+N ou Alt+W) et ~Aide|AIDE~ (Alt+A ou Alt+H).');
@@ -8473,8 +8474,9 @@ Begin
   H('=Fen^xtre OS/2 et plein ^ecran');
   H('');
   H('TD est un programme en mode texte (VIO) : il tourne en plein ^ecran');
-  H('ou dans une fen^xtre OS/2 du bureau. Dans une fen^xtre, PM garde F10,');
-  H('Alt+F4, Alt+F5, Alt+F9 et Alt+F10 : Ctrl+F10 ouvre les menus, Maj+F10');
+  H('ou dans une fen^xtre OS/2 du bureau. Dans une fen^xtre, PM garde');
+  H('Alt+F4, Alt+F5, Alt+F9 et Alt+F10 ; F10 ou Ctrl+F10 ouvre les menus,');
+  H('Alt+Espace le menu de la fen^xtre, Maj+F10');
   H('(ou le bouton droit) le menu local ; les commandes de ces touches sont');
   H('dans les menus. Ctrl+Break n''arrive pas au d^ebogueur dans une');
   H('fen^xtre : Ctrl+C arr^xte le programme qui s''ex^ecute. Le programme');
