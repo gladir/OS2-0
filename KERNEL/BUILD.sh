@@ -1262,6 +1262,17 @@ for F in "$ROOT"/IMAGE/APPLE2/*.PAS; do
 done
 "$W/os2pc" -Q "$ROOT/APPS/APPLE2.PAS" "$W/cd/APPLE2.EXE" > "$W/APPLE2.log" 2>&1 || { cat "$W/APPLE2.log"; exit 1; }
 Exemples APPLE2 "$ROOT"/IMAGE/APPLE2/*.*
+# Configuration des unites (DDINSTAL.PAS de la racine, dossier Configuration
+# du systeme, demande 165 : installation de pilotes par leurs profils .DDP, a
+# la facon de Device Driver Install d'OS/2 Warp) : profils d'exemple
+# IMAGE/DDINSTAL/*.DDP (Sound Blaster 16, AMD PCnet) et les pilotes qu'ils
+# installent, recopies dans C:\DDINSTAL (le repertoire source a choisir pour
+# les essayer) ; les DLL restent aussi a la racine du CD (pas de Exemples,
+# qui les en retirerait)
+echo "== Configuration des unites : exemples C:\DDINSTAL (profils .DDP et pilotes)"
+mkdir -p "$W/cd/DDINSTAL"
+cp "$ROOT"/IMAGE/DDINSTAL/*.DDP "$W/cd/DDINSTAL/"
+cp "$W/cd/SBAUDIO.DLL" "$W/cd/PCNET.DLL" "$W/cd/DDINSTAL/"
 # OS-9 Level I en fenetre et OS-9 Level I plein ecran (dossier Systeme
 # OS2-Zero) : un seul source, APPS/OS9.PAS, terminal OS-9 Level I du Color
 # Computer d'apres le terminal OS-9 de DEVENV.PAS (depot DEV-COOLS) ;
