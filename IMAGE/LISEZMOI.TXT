@@ -5274,6 +5274,16 @@ EXPLORER [dossier] a l'invite.
   - bouton 2 sur un dossier ou un lecteur (ou sur le fond du dossier
     ouvert) : Rechercher avec Grep pour OS2Zero... ouvre ZGREP sur ce
     dossier.
+  - plus rapide (demande 173) : une fleche, Pg.suiv., une lettre, un clic,
+    Selectionner tout ne redessinent plus que la barre d'etat et les
+    elements qui ont change (ou le contenu s'il defile) ; en-tetes des
+    .EXE lus d'un coup ; dossiers lus 64 entrees a la fois ; {$R-} et
+    Register sur 19 routines de plus. Dans QEMU, sur C:\ du CD :
+    defilement -39 a -48 %, lettres -46 %, selection -41 %, en-tetes des
+    .EXE -36 %, lecture du dossier -12 % ; affichage identique.
+  - EXPLORER /BENCH [dossier] : trois tours de mesures ecrits sur COM1
+    ("BENCH nom ms details", puis "BENCH FIN") ; la fenetre se ferme a
+    la fin.
 
 Grep pour OS2Zero (ZGREP.EXE, dossier Systeme OS2-Zero)
 -------------------------------------------------------
