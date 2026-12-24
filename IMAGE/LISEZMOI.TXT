@@ -2470,6 +2470,20 @@ traditionnels, composant Jeux de l'installation) :
   effraie. Fleches (une case par appui), P pause, trois vitesses.
   Ecrit a partir des regles d'un clone en Turbo Pascal (DigMan In the
   Rock) ; dessins et niveaux propres a OS/2-0. /AUTO, /LEVEL:n.
+  Nouveau (demande 203) : sons (MDM.DLL ; creuser, chenilles, tir,
+  creature touchee ou ecrasee, sac qui se balance, tombe, se pose ou
+  s'ouvre, pierre, huit de suite, or, lanterne, vie supplementaire, vie
+  perdue, niveau fini, partie finie ; au plus trois sons par tic ;
+  Partie -> Sons) ; manette de jeu (menu Manette : croix, chapeau ou
+  stick gauche conduisent tant qu'ils sont tenus, l'excavatrice
+  s'arrete a la case suivante quand on les lache ; A ou B maintenu
+  tire, Start pause, Affichage nouvelle partie, X demonstration ;
+  vibration quand l'excavatrice est detruite) ; mode Demonstration
+  (Partie -> Demonstration ou D, ou /AUTO : l'excavatrice joue seule,
+  tire, va aux pierres et a l'or en evitant les creatures et les sacs,
+  poursuit les creatures effrayees ; partie suivante 4 s apres la fin ;
+  un clic, une touche, la manette ou le menu l'arrete). Reglages dans
+  EXCAVAT.INI. /NOSOUND ; /TEST : essais sur COM1.
   Machine a boule (PINBALL.EXE) : flipper a deux tables, Glace et Rat de
   l'espace, de 1 a 4 joueurs, trois balles chacun. Maj gauche et Maj
   droite tenues : batteurs ; Espace puis Espace (ou Ctrl tenu puis
