@@ -1121,6 +1121,22 @@ Exemples ATARIST "$ROOT"/IMAGE/ATARIST/*.*
 echo "== Amiga (OS2PC : APPS/AMIGA.PAS)"
 "$W/os2pc" -Q "$ROOT/APPS/AMIGA.PAS" "$W/cd/AMIGA.EXE" > "$W/AMIGA.log" 2>&1 || { cat "$W/AMIGA.log"; exit 1; }
 Exemples AMIGA "$ROOT"/IMAGE/AMIGA/*.*
+# Emulateur C64 (dossier Systeme OS2-Zero : Fenetre C64 et C64 plein
+# ecran) : un seul source, APPS/C64.PAS ; 6510, VIC-II, SID, deux CIA et le
+# lecteur 8 (repertoire C:\C64, images .D64). La ROM n'est pas celle du C64 :
+# c'est la ROM maison APPS/C64ROM.PAS (KERNAL, BASIC V2 en quatre banques et
+# caracteres, 45056 octets) compilee en code 6502 natif par OS2PC -CC64ROM,
+# donc apres OS2PC et avant l'emulateur, qui la lit dans C:\C64ROM.BIN.
+# Exemples IMAGE/C64 dans C:\C64 : sources, listings .BAS, BONJOUR.PRG
+# (OS2PC -CC64, lance par "C64 /TEST") et DEMO.PRG (OS2PC -CC64ROM)
+echo "== ROM maison du C64 (OS2PC -CC64ROM : APPS/C64ROM.PAS)"
+"$W/os2pc" -Q -CC64ROM "$ROOT/APPS/C64ROM.PAS" "$W/cd/C64ROM.BIN" > "$W/C64ROM.log" 2>&1 || { cat "$W/C64ROM.log"; exit 1; }
+[ "$(stat -c %s "$W/cd/C64ROM.BIN")" = 45056 ] || { cat "$W/C64ROM.log"; echo "C64ROM.BIN : taille inattendue"; exit 1; }
+echo "== Emulateur C64 (OS2PC : APPS/C64.PAS)"
+"$W/os2pc" -Q "$ROOT/APPS/C64.PAS" "$W/cd/C64.EXE" > "$W/C64.log" 2>&1 || { cat "$W/C64.log"; exit 1; }
+Exemples C64 "$ROOT"/IMAGE/C64/*.*
+"$W/os2pc" -Q -CC64 "$ROOT/IMAGE/C64/BONJOUR.PAS" "$W/cd/C64/BONJOUR.PRG" > "$W/C64BONJ.log" 2>&1 || { cat "$W/C64BONJ.log"; exit 1; }
+"$W/os2pc" -Q -CC64ROM "$ROOT/IMAGE/C64/DEMO.PAS" "$W/cd/C64/DEMO.PRG" > "$W/C64DEMO.log" 2>&1 || { cat "$W/C64DEMO.log"; exit 1; }
 # OS-9 Level I en fenetre et OS-9 Level I plein ecran (dossier Systeme
 # OS2-Zero) : un seul source, APPS/OS9.PAS, terminal OS-9 Level I du Color
 # Computer d'apres le terminal OS-9 de DEVENV.PAS (depot DEV-COOLS) ;
