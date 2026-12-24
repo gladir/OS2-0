@@ -3033,7 +3033,7 @@ Const
  ExtCmdName:Array[1..NExtCmd]of String[8]=(
  '123','ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','DEBUG','DISKCOMP','DISKCOPY','DISKPC','DOSKEY','EDIT','EDLIN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PING','PSCRIPT','PYTHON3','QP','REPLACE','RESTORE','RUSTC','SETVER','SHARE','SORT','SQLCMD','SUBST','SYS','TD','TREE','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
  ExtCmdDesc:Array[1..NExtCmd]of String[80]=(
-  'Zero 1-2-3 : tableur fa'#135'on Lotus 1-2-3 (fichiers .WK1, .WKS)',
+  'Zero 1-2-3 : tableur fa'#135'on Lotus 1-2-3 (fichiers .WK1, .WKS, .WK3, .WK4)',
   'Compilateur Ada (OS/2, Windows et DOS)',
   'Ouvrir des fichiers de r'#130'pertoires indiqu'#130's comme s''ils '#130'taient ici',
   'Cr'#130'er, lire et extraire des archives ARJ',
