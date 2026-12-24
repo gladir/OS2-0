@@ -2142,6 +2142,24 @@ traditionnels, composant Jeux de l'installation) :
   d'ordinateur en ligne ; "Nouvelle partie" demande d'abandonner
   (partie perdue). Mat, pat et abandon sont envoyes au serveur ; si
   l'adversaire quitte, on gagne par forfait.
+  Nouveau (demande 158) : Options -> Vue 3D (cochee, retenue dans
+  C:\ECHECS.INI avec le niveau, la couleur, Deux joueurs, les sons et
+  la manette) montre l'echiquier en perspective, vu de derriere les
+  blancs (ou les noirs quand on joue les noirs) : pieces en volume,
+  ombrees, avec leur ombre portee, dessinees dans une image en memoire
+  (GpiDrawBits, 16 couleurs, 640 x 480) ; un clic choisit la piece ou
+  la case (projection inverse). La vue 2D reste celle par defaut.
+  Options -> Sons (MDM.DLL) : piece posee, prise, echec, petit air de
+  fin de partie, son doux pour un coup refuse. Menu Manette
+  (GAMEPAD.DLL) et clavier : curseur de case rouge deplace par la
+  croix, le stick ou les fleches ; A, Entree ou Espace choisit la piece
+  puis la case ; B ou Echap annule la selection ; X annule le coup ;
+  Y vue 2D/3D ; Menu nouvelle partie (A pour confirmer) ; Affichage
+  demonstration. Partie -> Demonstration : l'ordinateur joue contre
+  lui-meme, un coup environ chaque seconde (minuterie), avec les sons ;
+  nouvelle partie apres un mat, une nulle ou 100 coups ; un clic, une
+  touche, un bouton ou le menu l'arrete. ECHECS /TEST : 48 essais sur
+  COM1.
   Mahjongg Solitaire (MAHJONGG.EXE) : 144 tuiles, disposition de la
   tortue (5 etages) ; retirer les paires de tuiles libres ; donnes
   toujours faisables ; I indice, Ctrl+Z annuler, recommencer.
