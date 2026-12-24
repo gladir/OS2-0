@@ -2263,6 +2263,16 @@ traditionnels, composant Jeux de l'installation) :
   blanc puis sa case d'arrivee (point jaune) ; Ctrl+Z annule le tour.
   Porte du prototype BACKGAM.PAS de 7iles. /AUTO : l'ordinateur joue
   les deux couleurs.
+  Nouveau (demande 191) : sons (des secoues puis lances, pion deplace,
+  pion frappe, pion sorti, aucun coup possible, coup refuse, victoire et
+  defaite ; Partie -> Sons) ; curseur de case (fleches, Entree, Tab) et
+  manette de jeu (menu Manette : croix ou stick deplacent le curseur, A
+  lance les des, choisit puis joue le pion, X pion suivant, B annule le
+  choix, Y remet le tour, Start nouvelle partie) ; mode Demonstration
+  (Partie -> Demonstration ou D, ou /AUTO : l'ordinateur joue les deux
+  couleurs, un pas toutes les 0,45 s ; un clic, une touche ou le menu
+  l'arrete). Reglages dans BACKGAM.INI. /NOSOUND ; /TEST : essais sur
+  COM1.
   En ligne : Partie -> Jouer en ligne... (identifiant BACKGAM) :
   chaque joueur voit ses pions en blanc, en bas a droite. Le lancer
   d'ouverture vient de la graine commune du salon ; ensuite le joueur
@@ -2295,6 +2305,16 @@ traditionnels, composant Jeux de l'installation) :
   et doit etre un coup permis (prise obligatoire, rafle complete) ; pas
   d'annulation ; abandonner = perdre ; un adversaire qui quitte perd par
   forfait.
+  Nouveau (demande 194) : sons (deplacement, prise, rafle avec un
+  claquement par pion pris, promotion en dame, coup refuse, victoire,
+  defaite et nulle ; Partie -> Sons) ; manette de jeu (menu Manette :
+  croix ou stick deplacent le curseur, diagonales comprises, A choisit
+  puis joue le pion, X pion jouable suivant, B annule le choix, Y annule
+  le coup, Start nouvelle partie) ; Tab au clavier ; mode Demonstration
+  (Partie -> Demonstration ou D, ou /AUTO : l'ordinateur joue les deux
+  couleurs, un coup toutes les 0,8 s ; un clic, une touche ou le menu
+  l'arrete). Reglages dans CHECKERS.INI. /NOSOUND ; /TEST : essais sur
+  COM1.
   Yahtzee (YATHZEE.EXE) : treize tours de trois lancers de cinq des ;
   garder des des d'un clic (ou 1 a 5), inscrire le resultat dans une case
   de la feuille (points possibles affiches) ; seul, contre l'ordinateur
