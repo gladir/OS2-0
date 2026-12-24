@@ -182,6 +182,8 @@ Essais faits dans QEMU sur le CD en direct :
 
 <b>Nouveau</b> : de même, un programme de l'Amiga (<b>.HNK</b>, type « Programme Amiga ») ouvre l'émulateur Amiga en fenêtre, qui démarre le Workbench puis lance le programme (voir <a href="Programmes-Système#amiga-appsamigapas">Amiga</a>).
 
+<b>Nouveau</b> : une image de disquette de l'Apple II (<b>.DSK</b>, <b>.DO</b> ou <b>.PO</b>, 140 Ko) ouvre l'émulateur Apple II en fenêtre, qui la met dans le lecteur 1 et démarre dessus (voir <a href="Programmes-Système#apple-ii-appsapple2pas">Apple II</a>).
+
 ## Paint (APPS/PAINT.PAS) : dessin bitmap
 
 

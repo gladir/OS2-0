@@ -29,6 +29,8 @@ $W/os2pc -Q FICHIER.PAS $W/cd/NOM.EXE
 
 Les options de destination les plus courantes sont `-COS2` (par défaut, programme 32 bits d'OS2-Zero), `-COS2LX` (exécutable LX qui tourne aussi sur un OS/2 d'origine), `-CD` (programme MS-DOS 16 bits), `-COS2KRNL`, `-COS2LDR` et `-COS2BOOT` (noyau et amorce). Les commandes autonomes plus anciennes, écrites pour Turbo Pascal et Free Pascal, se compilent aussi seules sous MS-DOS, Windows ou Linux (voir la dernière section). Les noms des fichiers livrés sont en 8.3 et tous placés à la racine du CD-ROM (ISO 9660 niveau 1), sauf les exemples d'une application, rangés dans un répertoire à son nom.
 
+<b>Nouveau (Apple II).</b> `-CAPPLEIIROM` et `-CAPPLEIIBIN` compilent un source Pascal en code 6502 : la ROM de 12 Ko de l'émulateur Apple II (`APPS/APPLEROM.PAS` → `C:\APPLE2\OS2ZERO.ROM`) et des binaires de DOS 3.3 (`.BIN`). Voir [OS2PC : compilateur Pascal -> 6502 pour l'Apple II (R65)](#os2pc--compilateur-pascal---6502-pour-lapple-ii-r65-nouveau).
+
 ## Conventions
 
 Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fichier inclus ; le source est en ASCII, les chaînes accentuées en page de code 850. Les conventions complètes sont dans [CLAUDE.md](https://github.com/gladir/OS2-0/blob/main/CLAUDE.md).
@@ -347,6 +349,29 @@ Essais (sorties comparées à celles de Free Pascal, identiques ligne pour ligne
 </ul>
 
 Dans OS2-Zero (QEMU), en ligne de commande, les programmes TPoint, TFigure, TAnimal et TListe compilés en exécutable PE (cible par défaut) et en exécutable LX (<code>-COS2LX</code>) affichent exactement ces sorties. Compilés en <code>-CW32</code>, ils donnent la même sortie, et OS2PC compilé par lui-même produit des exécutables identiques octet pour octet. Les 387 programmes du dépôt ont été compilés avec l'ancien et le nouvel OS2PC : 386 listages identiques ; DLL/TESTVDM.PAS est refusé de la même façon par les deux (<code>PrefixSeg</code> non déclaré). Aucun n'implémente de méthode ; les seuls types objet, les <code>Class(TObject) End</code> des exceptions de PAINT, NODE et ZPSHELL, sont traités comme avant.
+
+## OS2PC : compilateur Pascal -> 6502 pour l'Apple II (R65) (nouveau)
+
+L'émulateur [Apple II](Programmes-Système#apple-ii-appsapple2pas) n'utilise aucune ROM d'Apple : sa ROM (moniteur et BASIC compatible Applesoft) est écrite en Pascal, dans [`APPS/APPLEROM.PAS`](https://github.com/gladir/OS2-0/blob/main/APPS/APPLEROM.PAS), et compilée par OS2PC. La cible `-CAPPLEII` qui existait déjà ne fait qu'évaluer à la compilation les `Write`/`WriteLn` de littéraux ; OS2PC reçoit donc un vrai compilateur Pascal → 6502, **R65**, un bloc autonome de `TOOLS/OS2PC.PAS` (identificateurs préfixés par `R65`, placé avant le programme principal) :
+
+```bash
+$W/os2pc -Q -CAPPLEIIROM APPS/APPLEROM.PAS $W/cd/APPLE2/OS2ZERO.ROM
+$W/os2pc -Q -CAPPLEIIBIN IMAGE/APPLE2/BONJOUR.PAS $W/cd/APPLE2/BONJOUR.BIN
+$W/os2pc -CAPPLEIIROM -MAP source.pas sortie.rom     (carte : adresse et taille de chaque routine)
+```
+
+<ul>
+<li><code>-CAPPLEIIROM</code> écrit l'image brute de la zone <code>{$IMAGE lo,hi}</code> (par défaut $D000-$FFFF, 12 288 octets : la ROM de l'Apple II) ; <code>-CAPPLEIIBIN</code> écrit un binaire de DOS 3.3 (adresse et longueur sur 4 octets, puis le code ; zone par défaut $0803-$95FF), le programme principal au début, terminé par RTS, que l'émulateur charge et lance (Fichier → Ouvrir, ou <code>APPLE2 BONJOUR.BIN</code>).</li>
+<li>Langage : types <code>Byte</code>, <code>Char</code>, <code>Boolean</code> (8 bits), <code>Word</code>, <code>Integer</code>, <code>Pointer</code> (16 bits), tableaux d'une dimension ; constantes, constantes typées (tables en ROM ; <code>Array Of Byte</code> sans bornes, dont la taille vient de l'initialisation), variables <code>Absolute</code> ; procédures et fonctions <b>sans récursivité</b> (paramètres et variables locales statiques) ; <code>If</code>, <code>While</code>, <code>Repeat</code>, <code>For</code> (<code>To</code>, <code>DownTo</code>), <code>Case</code> (valeurs, intervalles, <code>Else</code>), <code>Exit</code>, <code>Break</code>, <code>Continue</code>, <code>Inc</code>, <code>Dec</code> ; opérateurs <code>+ - * Div Mod And Or Xor Not Shl Shr</code> et comparaisons ; <code>Mem[]</code>, <code>MemW[]</code>, <code>Hi</code>, <code>Lo</code>, <code>Ord</code>, <code>Chr</code>, transtypages, <code>@x</code>, <code>SizeOf</code>, <code>High</code>, <code>Low</code> ; chaînes littérales (adresse d'une copie terminée par 0).</li>
+<li><code>Asm ... End</code> et <code>Assembler</code> : l'assembleur 6502 complet, avec étiquettes locales (<code>@1:</code>), <code>DB</code>/<code>DW</code>, <code>#&lt;Nom</code> et <code>#&gt;Nom</code>, et l'accès aux variables et aux paramètres par leur nom.</li>
+<li>Convention d'appel : le premier paramètre arrive dans A (A et X sur 16 bits), les suivants sont écrits par l'appelant dans le cadre de l'appelé ; une fonction rend A (A/X). Une procédure Pascal peut ainsi servir de point d'entrée appelé par du code 6502 (COUT reçoit le caractère dans A).</li>
+<li>Les cadres des procédures de la région 1 <b>se recouvrent selon le graphe des appels</b> (deux procédures qui ne peuvent pas être actives en même temps partagent la même mémoire, comme les compilateurs du 8051) ; ceux de la région 2 (<code>{$REGION 2}</code> : routines appelables de l'extérieur) sont disjoints.</li>
+<li>Directives : <code>{$IMAGE lo,hi}</code>, <code>{$ORG adr}</code> (la routine ou la table suivante est placée à cette adresse : points d'entrée officiels du moniteur, $E000 et $E003 du BASIC, vecteurs $FFFA-$FFFF), <code>{$FRAME1 lo,hi}</code>, <code>{$FRAME2 lo,hi}</code>, <code>{$REGION 1|2}</code>, <code>{$RAM lo,hi}</code>, <code>{$TEMP t,p,u}</code> (temporaires du code produit). Le code est produit en instructions symboliques par routine, les branchements trop longs sont allongés (Bcc inversé + JMP), puis les routines à adresse fixe sont placées et les autres rangées dans les trous qui restent, la plus grande d'abord. Une image trop pleine est refusée (« image pleine : NOM (n octets) ne tient pas »).</li>
+</ul>
+
+La ROM maison fait 12 277 octets sur 12 288 (283 routines). `KERNEL/BUILD.sh` et `KERNEL/BUILD.BAT` la compilent juste après OS2PC, avec les exemples Pascal de `IMAGE/APPLE2` (`-CAPPLEIIBIN`), avant l'émulateur `APPS/APPLE2.PAS`. Aucune image de ROM n'est dans le dépôt : elle est refaite à chaque construction.
+
+Le bloc R65 ne touche à rien du reste du compilateur : le programme principal d'OS2PC l'appelle seulement quand la ligne de commande contient `-CAPPLEIIROM` ou `-CAPPLEIIBIN`. Vérification : les 394 sources de la racine, de `APPS/` et de `DLL/` (sauf la ROM) compilés par l'ancien et le nouvel OS2PC donnent des fichiers identiques octet pour octet (393 ; DLL/TESTVDM.PAS est refusé de la même façon par les deux, `PrefixSeg` non déclaré), de même que le noyau (`-COS2KRNL`) et la cible `-CAPPLEII` ; OS2PC se compile lui-même.
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 

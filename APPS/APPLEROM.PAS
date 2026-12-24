@@ -46,10 +46,12 @@
     leurs commandes qui appellent le BASIC ne marchent pas toutes.
 
   Le moniteur (CALL -151 ou ]CALL -151, invite *) : adresse (affiche un
-  octet), adr1.adr2 (zone), adr: octets (modifie), adrG (lance), adrL
-  (desassemble 20 instructions), destination<debut.finM (copie), Ctrl-E
-  (registres), Ctrl-Y ($3F8), Ctrl-C ou Ctrl-B (retour au BASIC), et
-  le Retour seul (suite de la zone).
+  octet), adr1.adr2 (zone), adr: octets (modifie), adrG (lance),
+  destination<debut.finM (copie), Ctrl-E (registres), Ctrl-Y ($3F8),
+  Ctrl-C ou Ctrl-B (retour au BASIC), et le Retour seul (suite de la
+  zone). Faute de place dans les 12 Ko, il n'y a ni desassembleur (L),
+  ni mini-assembleur, ni comparaison (V), ni lecture et ecriture sur
+  cassette (R, W) : ces commandes font sonner la cloche.
 
   Le BASIC (invite ]) : NEW, LIST, RUN, CONT, END, STOP, LET, PRINT
   (; , TAB( SPC(), INPUT, GET, IF ... THEN, GOTO, GOSUB, RETURN, POP,
@@ -62,6 +64,8 @@
   SQR RND LOG EXP SIN COS TAN ATN PEEK FRE POS PDL SCRN( USR LEN ASC VAL
   STR$ CHR$ LEFT$ RIGHT$ MID$ FN ; operateurs + - * / ^ = <> < > <= >=
   AND OR NOT ; nombres en virgule flottante de 5 octets (9 chiffres).
+  DRAW, XDRAW, ROT=, SCALE= (tables de formes), SHLOAD, STORE et
+  RECALL (cassette) sont reconnus mais sans effet (ignores comme DATA).
 
   Page zero propre a cette ROM (zones internes d'Applesoft, que les
   programmes n'utilisent pas) : $0D-$12 temporaires du compilateur,

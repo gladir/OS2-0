@@ -1,4 +1,4 @@
-Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Architecture, Outil de migration, Virtualisation, Émulateur PC, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement des disques, Grep pour OS2Zero, Éditeur Hex, Archive compressé, Cléorium, Émulateur NES, Émulateur PS1, Bash, WIN-OS/2, Zero PowerSheller, Atari ST, Amiga, OS-9 Level I et OS-9 Level II (plein écran et en fenêtre), Informations système et UPS. Bash est décrit avec les [Commandes](Commandes), Virtualisation et l'Émulateur PC dans [Compatibilité et virtualisation](Compatibilité-et-virtualisation) et Architecture dans [Architecture](Architecture).
+Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Architecture, Outil de migration, Virtualisation, Émulateur PC, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement des disques, Grep pour OS2Zero, Éditeur Hex, Archive compressé, Cléorium, Émulateur NES, Émulateur PS1, Bash, WIN-OS/2, Zero PowerSheller, Atari ST, Amiga, Apple II, OS-9 Level I et OS-9 Level II (plein écran et en fenêtre), Informations système et UPS. Bash est décrit avec les [Commandes](Commandes), Virtualisation et l'Émulateur PC dans [Compatibilité et virtualisation](Compatibilité-et-virtualisation) et Architecture dans [Architecture](Architecture).
 
 **Sur cette page :**
 
@@ -21,6 +21,7 @@ Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Arc
 - [Zero PowerSheller (ZPSHELL.PAS)](#zero-powersheller-zpshellpas)
 - [Atari ST (APPS/ATARIST.PAS)](#atari-st-appsataristpas)
 - [Amiga (APPS/AMIGA.PAS)](#amiga-appsamigapas)
+- [Apple II (APPS/APPLE2.PAS)](#apple-ii-appsapple2pas)
 - [OS-9 Level I (APPS/OS9.PAS)](#os-9-level-i-appsos9pas)
 - [OS-9 Level II et Multi-Vue (APPS/OS9.PAS /L2)](#os-9-level-ii-et-multi-vue-appsos9pas-l2)
 - [Informations système (SYSINFO.PAS)](#informations-système-sysinfopas)
@@ -354,6 +355,7 @@ Le dossier <b>Système OS2-Zero</b> contient <b>North Commander</b> (NC.EXE, ic�
 	<tr><td>CUE</td><td>Émulateur PS1 (PS1.EXE)</td><td>PS1.PAS : images .CUE</td></tr>
 	<tr><td>ADF</td><td>Amiga (AMIGA.EXE)</td><td>APPS/AMIGA.PAS : disquette .ADF</td></tr>
 	<tr><td>ST MSA</td><td>Atari ST (ATARIST.EXE)</td><td>APPS/ATARIST.PAS : disquette .ST ou .MSA</td></tr>
+	<tr><td>DSK DO PO</td><td>Apple II (APPLE2.EXE)</td><td>APPS/APPLE2.PAS : disquette de 140 Ko (ordre DOS 3.3 ou ProDOS)</td></tr>
 	<tr><td>ZIP ARJ LZH LHA ARC ZOO GZ TGZ TAR BZ2 TBZ Z XZ LZM PAK CPI CPIO</td><td>Archive compressé (ARCHIVE.EXE)</td><td>APPS/ARCHIVE.PAS : « ARCHIVE [nom] » (IsArcExt de l'Explorateur)</td></tr>
 	<tr><td>ISO GRV</td><td>Graveur CD/DVD (GRAVEUR.EXE)</td><td>GRAVEUR.PAS : « [projet.GRV | image.ISO] »</td></tr>
 	<tr><td>TORRENT TOR</td><td>Client Torrent (TORRENT.EXE)</td><td>APPS/TORRENT.PAS : « TORRENT fichier.torrent »</td></tr>
@@ -1049,6 +1051,59 @@ Essayé dans OS2-Zero (QEMU) : l'Explorateur ouvert dans <code>C:\AMIGA</code>, 
 **Nouveau (aide /?)** : <code>AMIGA /?</code> (aussi <code>/H</code>, <code>-h</code>, <code>-?</code>, <code>/HELP</code>, <code>--help</code>) affiche la syntaxe et les paramètres : <code>/FS</code>, <code>/VGA</code>, l'image de disquette <code>.ADF</code> (DF0:), un programme <code>.HNK</code> (copié au besoin dans <code>C:\AMIGA</code>, le disque DH0:), <code>/ASM source destination</code> (assembleur 68000) et <code>/TEST</code>, ainsi que les trois façons de quitter. Avant, <code>/?</code> était ignoré et l'émulateur démarrait. Essayé dans une Fenêtre OS/2 (QEMU), avec <code>AMIGA -h</code> :
 
 <img width="640" height="480" alt="AMIGA -h dans une Fenêtre OS/2 : syntaxe et paramètres de l'émulateur Amiga" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AMIGA_AIDE.png" />
+
+## Apple II (APPS/APPLE2.PAS)
+
+<img width="640" height="480" alt="OS2-Zero : Fenêtre Apple II : programme BASIC (carrés et racines carrées) puis LIST" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/APPLE2_FENETRE.png" />
+
+**APPLE2.EXE** (source [`APPS/APPLE2.PAS`](https://github.com/gladir/OS2-0/blob/main/APPS/APPLE2.PAS), un seul fichier) émule un Apple II+ de 48 Ko avec carte langage (64 Ko de RAM en tout). Il ne demande **aucune ROM d'Apple** : sa ROM, `C:\APPLE2\OS2ZERO.ROM`, est une **ROM maison écrite en Pascal** ([`APPS/APPLEROM.PAS`](https://github.com/gladir/OS2-0/blob/main/APPS/APPLEROM.PAS)) et compilée par OS2PC en code 6502 (option <code>-CAPPLEIIROM</code>, voir [Construction](Construction#os2pc--compilateur-pascal---6502-pour-lapple-ii-r65-nouveau)). À la mise sous tension, l'écran affiche « OS2-ZERO ][ » puis l'invite `]` du BASIC.
+
+La ROM maison (12 Ko, de $D000 à $FFFF, 12 277 octets utilisés) est compatible avec celle de l'Apple II+ :
+<ul>
+<li><b>Moniteur</b> : les points d'entrée officiels sont à leur adresse (COUT $FDED, RDKEY $FD0C, GETLN $FD6A, HOME $FC58, VTAB $FC22, PLOT $F800, HLINE, VLINE, SCRN, PRBYTE, BELL, WAIT, SETTXT, SETGR, SETINV, SETNORM, RESET $FA62, MON $FF65, MONZ $FF69, vecteurs $FFFA-$FFFF...), avec la même page zéro (WNDLFT ... CV, BASL, INVFLG, CSWL, KSWL, A1L...) et la même page 3 ($3F0 BRK, $3F2 RESET, $3F5 &amp;, $3F8 Ctrl-Y, $3FB NMI, $3FE IRQ). Le moniteur interactif (`CALL -151`, invite `*`) connaît l'examen d'un octet ou d'une zone (`300`, `300.32F`, Retour seul pour la suite), le dépôt (`300:A9 C1 20 ED FD 60`), `G` (lancer), `M` (copier), Ctrl-E (registres), Ctrl-Y, Ctrl-C et Ctrl-B (retour au BASIC). Faute de place, il n'y a ni désassembleur (`L`), ni mini-assembleur, ni cassette.</li>
+<li><b>BASIC compatible Applesoft</b> : mêmes jetons ($80-$EA), lignes rangées comme Applesoft à partir de $0801, mêmes pointeurs de la page zéro (TXTTAB $67, VARTAB $69, MEMSIZ $73, TXTPTR $B8 avec CHRGET en $B1...), variables au même format, nombres en virgule flottante de 5 octets (9 chiffres), mêmes messages d'erreur (`?SYNTAX ERROR`, `?DIVISION BY ZERO ERROR`...). Instructions : NEW, LIST, RUN, CONT, END, STOP, LET, PRINT (avec `;` `,` TAB( SPC(), INPUT, GET, IF ... THEN, GOTO, GOSUB, RETURN, POP, ON ... GOTO/GOSUB, FOR ... TO ... STEP, NEXT, DIM, DATA, READ, RESTORE, REM, DEF FN, CLEAR, DEL, HOME, HTAB, VTAB, TEXT, INVERSE, NORMAL, FLASH, GR, COLOR=, PLOT, HLIN, VLIN, HGR, HGR2, HCOLOR=, HPLOT ... TO, POKE, CALL, PR#, IN#, HIMEM:, LOMEM:, SPEED=, ONERR GOTO, RESUME, WAIT, &amp;, TRACE, NOTRACE, LOAD et SAVE ; fonctions ABS, SGN, INT, SQR, RND, LOG, EXP, SIN, COS, TAN, ATN, PEEK, FRE, POS, PDL, SCRN(, USR, LEN, ASC, VAL, STR$, CHR$, LEFT$, RIGHT$, MID$, FN. Ctrl-C interrompt un programme (`BREAK IN 10`, puis CONT). DRAW, XDRAW, ROT=, SCALE= (tables de formes), SHLOAD, STORE et RECALL (cassette) sont reconnus mais sans effet.</li>
+<li><b>LOAD NOM</b> et <b>SAVE NOM</b> passent par une carte de service propre à OS2-Zero (connecteur 7) : le programme est écrit et relu en texte, dans <code>C:\APPLE2\NOM.BAS</code>.</li>
+<li>Les sous-programmes internes d'Applesoft (appelés par certains programmes en langage machine et par DOS 3.3) ne sont pas aux mêmes adresses : DOS 3.3 et ProDOS peuvent démarrer, mais leurs commandes qui rappellent le BASIC ne marchent pas toutes.</li>
+</ul>
+
+L'émulateur reproduit :
+<ul>
+<li>le <b>6502</b> NMOS (toutes les instructions documentées, mode décimal, nombre de cycles exact, 1 MHz, 17 030 cycles par trame de 60 Hz ; vitesse double ou maximale au menu Machine) ;</li>
+<li>le <b>clavier</b> ($C000, $C010 ; minuscules changées en majuscules, flèches, Échap, Ctrl+lettre, <b>F12 = Ctrl+Reset</b>) et le collage du presse-papiers (Fichier → Coller le presse-papiers), tapé à la cadence où le programme lit le clavier ;</li>
+<li>la <b>vidéo</b> : texte 40 × 24 (inverse et clignotant, police maison), basse résolution 40 × 48 en 16 couleurs, haute résolution 280 × 192 en couleur (paires de points et bit 7 de chaque octet) ou monochrome vert ou blanc (menu Options), modes mixtes et pages 1 et 2 ; l'image fait 560 × 384 ;</li>
+<li>le <b>haut-parleur</b> ($C030, au cycle près) joué par MDM.DLL ;</li>
+<li>les <b>manettes</b> PDL(0) et PDL(1) et les deux boutons, par GAMEPAD.DLL ou par la souris dans la fenêtre ;</li>
+<li>le <b>Disk II</b> dans le connecteur 6, deux lecteurs, images de 140 Ko <b>.DSK</b> et <b>.DO</b> (ordre des secteurs de DOS 3.3) et <b>.PO</b> (ordre de ProDOS), en lecture et en écriture. La piste sous la tête est convertie en quartets (champs d'adresse D5 AA 96 et de données D5 AA AD, codage 6 et 2) que le programme du 6502 lit et écrit par le registre du contrôleur, comme avec une vraie carte ; le moteur pas à pas (demi-pistes), le moteur et le choix du lecteur sont émulés, et une piste écrite est décodée de nouveau en secteurs puis enregistrée dans le fichier de l'image (toutes les 5 secondes et à l'éjection). L'amorce suit celle de la carte d'origine (secteur 0 en $0800, saut en $0801, secteurs suivants par $C65C), qui est le chemin des secteurs d'amorce de DOS 3.3 et de ProDOS. <b>Niveau de compatibilité</b> : faute d'image de disquette libre de droits, DOS 3.3 et ProDOS n'ont pas été essayés ; seuls l'ont été une disquette maison qui démarre et le contrôle de <code>APPLE2 /TEST</code> (une piste lue puis réécrite quartet par quartet par le registre, sans différence). Les protections contre la copie (pistes non standard, minutage fin) ne sont pas reproduites ;</li>
+<li>les <b>programmes</b> : <b>.BIN</b> (en-tête de 4 octets, adresse et longueur, comme BSAVE), chargés puis lancés ; <b>.BAS</b> (texte), tapés puis lancés par RUN.</li>
+</ul>
+
+Deux objets du dossier Système OS2-Zero, affichés si <code>C:\APPLE2.EXE</code> existe, avec des icônes propres à OS2-Zero (moniteur à l'invite verte, boîtier-clavier et lecteurs ; pas de logo) :
+<ul>
+<li><b>Fenêtre Apple II</b> : une fenêtre de Presentation Manager, avec les menus Fichier (ouvrir un programme ou une disquette, insérer une disquette dans le lecteur 1 ou 2, éjecter, charger une autre ROM, Ctrl+Reset, coller le presse-papiers, quitter), Machine (pause, réinitialisation, mise sous tension, vitesse), Options (couleur, monochrome vert ou blanc, son, manette) et Aide (touches, utilisation, à propos).</li>
+<li><b>Apple II plein écran</b> (<code>APPLE2 /FS</code>) : sa propre session, en VESA 640 × 480 en 256 couleurs, ou en VGA 16 couleurs avec <code>/VGA</code>. Ctrl+Échap revient au bureau d'OS2-Zero, Ctrl+Fin quitte.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : objets Fenêtre Apple II et Apple II plein écran du dossier Système OS2-Zero" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/APPLE2_DOSSIER.png" />
+<img width="640" height="480" alt="OS2-Zero : menu Fichier de la Fenêtre Apple II" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/APPLE2_MENU.png" />
+<img width="640" height="480" alt="OS2-Zero : boîte Ouvrir un programme ou une disquette de la Fenêtre Apple II, dans C:\APPLE2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/APPLE2_OUVRIR.png" />
+<img width="640" height="480" alt="OS2-Zero : SPIRALE.BAS en haute résolution (HGR, HPLOT) dans la Fenêtre Apple II" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/APPLE2_HGR.png" />
+<img width="640" height="480" alt="OS2-Zero : la même spirale en monochrome vert (Options)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/APPLE2_MONO.png" />
+<img width="640" height="480" alt="OS2-Zero : Apple II plein écran : COULEURS.BAS, les 16 couleurs de la basse résolution" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/APPLE2_PLEINECRAN.png" />
+
+La ligne de commande : <code>APPLE2 [/FS [/VGA]] [/ROM:fichier] [fichier]</code>, où <i>fichier</i> est une disquette (.DSK, .DO, .PO : lecteur 1, puis démarrage), un binaire .BIN ou un programme .BAS ; <code>/ROM:</code> charge une autre ROM de 12 Ko (ou la fin d'une image de 16 ou 20 Ko) à la place de la ROM maison ; <code>APPLE2 /?</code> affiche l'aide. Le double clic sur une image .DSK, .DO ou .PO dans l'Explorateur OS2-Zero ou Entrée dans North Commander l'ouvre dans l'émulateur. Les réglages (vitesse, couleurs, son, manette, ROM, répertoire, position de la fenêtre) sont gardés dans OS2.INI (application APPLE2).
+
+Les exemples sont dans <code>C:\APPLE2</code> :
+<table>
+	<tr><th>Fichier</th><th>Contenu</th></tr>
+	<tr><td>BONJOUR.BIN (BONJOUR.PAS)</td><td>Programme Pascal compilé par <code>OS2PC -CAPPLEIIBIN</code> : message, carrés de 1 à 10, somme.</td></tr>
+	<tr><td>GAMME.BIN (GAMME.PAS)</td><td>Gamme jouée sur le haut-parleur ($C030), en Pascal avec une procédure en assembleur 6502.</td></tr>
+	<tr><td>BARRES.BIN (BARRES.PAS)</td><td>Les 16 couleurs de la basse résolution, écrites directement en mémoire vidéo par un programme Pascal.</td></tr>
+	<tr><td>BIENVENU.BAS, TABLES.BAS</td><td>Programmes BASIC (texte) : présentation, tables de multiplication.</td></tr>
+	<tr><td>SPIRALE.BAS, COULEURS.BAS</td><td>Haute résolution (HGR, HPLOT) et basse résolution (GR, COLOR=, HLIN, VLIN, PLOT, SCRN).</td></tr>
+	<tr><td>DEVINE.BAS</td><td>Jeu du nombre mystérieux (INPUT, RND, IF).</td></tr>
+</table>
+
+Essais faits dans OS2-Zero (QEMU) : <code>APPLE2 /TEST</code> (sortie sur COM1) passe ses 14 contrôles : invite du BASIC, programme FOR/PRINT/^, LIST, chaînes, binaire BONJOUR.BIN, moniteur (CALL -151, dépôt, examen, G), retour au BASIC par Ctrl+C, amorce d'une disquette maison par le Disk II, lecture d'une piste (16 champs d'adresse) et réécriture d'une piste par le registre (0 différence). La Fenêtre Apple II a été ouverte par la commande <code>APPLE2</code> dans une Fenêtre OS/2, avec un programme tapé au clavier, LOAD SPIRALE et RUN, le monochrome vert, la boîte Ouvrir (un programme .BAS, puis une disquette .DSK maison qui démarre) et la boîte À propos ; Apple II plein écran a été ouvert depuis son objet du dossier Système (LOAD COULEURS et RUN), et Ctrl+Fin revient au bureau. Ces essais ont fait corriger GR, qui ne quittait pas la haute résolution après un HGR (corrigé dans la ROM maison et vérifié ensuite sur le banc d'essai sous Linux). Les captures ci-dessus viennent de ces essais. N'ont pas été essayés : le son (QEMU sans sortie audio), la manette, le collage du presse-papiers, les associations de l'Explorateur et de North Commander, et de vraies disquettes DOS 3.3 ou ProDOS.
 
 ## OS-9 Level I (APPS/OS9.PAS)
 
