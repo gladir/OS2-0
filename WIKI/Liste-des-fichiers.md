@@ -503,6 +503,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Zero QBasic (dossier Developer Kit du bureau, commande QBASIC) : environnement compatible avec QBasic sur Presentation Manager (ce n'est pas le QBasic original de Microsoft), bâti sur l'interpréteur de GWBASIC.PAS : éditeur plein écran bleu sans numéros de ligne (menus Fichier, Édition, Affichage, Recherche, Exécution, Débogage, Options, Aide, fenêtre Immédiate), SUB et FUNCTION récursives, SELECT CASE, DO/LOOP, IF en bloc, TYPE, CONST, SCREEN 12 et 13, coloration syntaxique dans l'éditeur ; <code>QBASIC [/B] [/EDITOR] [/G] [/H] [/MBF] [/NOHI] [[/RUN]fichier]</code> ; programmes d'exemple dans C:\QBASIC ; tapé dans une session OS/2 plein écran, il reste en mode texte dans cette session (<code>/PM</code> force la fenêtre).</td>
 		</tr>
 		<tr>
+			<td><b>QP.PAS</b></td>
+			<td>Zero QuickPascal (dossier Developer Kit du bureau, commande QP) : environnement de développement en mode texte à la façon de QuickPascal (ce n'est pas le QuickPascal original), plein écran ou fenêtre OS/2, souris : menus Fichier, Edition, Vue, Recherche, Compiler, Exécuter, Débogage, Options, Aide, fenêtres d'édition numérotées avec coloration, presse-papiers du système, compilation par <code>OS2PC --quickpascal</code> (curseur sur l'erreur), écran de sortie, débogueur (points d'arrêt, pas à pas, espions) par une copie instrumentée du programme, aide en ligne de 300 rubriques ; <code>QP [fichier.PAS] [/TEST] [/?]</code> ; programmes d'exemple dans C:\QP.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/P4DEV.PAS</b></td>
 			<td>Pascal/4 Developer (dossier Developer Kit du bureau) : environnement de développement du langage Pascal/4 avec les menus et l'apparence d'OS/2 : éditeur à fenêtres multiples avec la coloration de Pascal et de Pascal/4, compilation par PASCAL4.EXE (fichier externe) suivie dans une boîte de progression, fenêtre Messages, exécution dans une fenêtre OS/2, modèles de programmes, concepteur d'écrans et de formulaires (SCREEN et FORM) et importation d'un programme ABAP/4 converti automatiquement en Pascal/4.</td>
 		</tr>

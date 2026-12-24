@@ -45,6 +45,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Logo (APPS/LOGO.PAS)](#logo-appslogopas)
 - [ZeroCode (APPS/ZEROCODE.PAS)](#zerocode-appszerocodepas)
 - [Zero Turbo Pascal (TURBO)](#zero-turbo-pascal-turbo)
+- [Zero QuickPascal (QP.PAS)](#zero-quickpascal-qppas)
 
 ## Test de charge (APPS/PMETER.PAS)
 
@@ -1838,5 +1839,43 @@ Le dossier <b>Developer Kit</b> contient l'objet <b>Zero Turbo Pascal</b> (TURBO
 	<tr>
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TURBO_DOSSIER.png" width="400" alt="L'objet Zero Turbo Pascal dans le dossier Developer Kit"><br><i>L'objet Zero Turbo Pascal dans le dossier Developer Kit</i></td>
 		<td></td>
+
+## Zero QuickPascal (QP.PAS)
+
+Le dossier <b>Developer Kit</b> contient <b>Zero QuickPascal</b> (QP.EXE, commande <code>QP</code>, source [QP.PAS](https://github.com/gladir/OS2-0/blob/main/QP.PAS), un seul fichier compilé par OS2PC ; icône d'un écran d'EDI : barre de menus grise, volet d'aide noir à flèches vertes, éditeur bleu) : un environnement de développement en <b>mode texte</b> à la façon de QuickPascal, avec ses menus et ses fenêtres, traduits en français. Ce n'est pas le QuickPascal d'origine : le compilateur est <b>OS2PC</b>, appelé avec le paramètre <code>--quickpascal</code> (unité MSGraph, type CSTRING) à la place de QPC. Zero QuickPascal est un programme OS/2 32 bits (PE) : il n'a pas la limite de mémoire de l'EDI d'origine pour DOS (fichiers de taille quelconque, 16 fenêtres d'édition).
+
+<ul>
+<li><b>Plein écran ou fenêtre</b> : lancé depuis une <i>Invite de commandes OS/2</i> (plein écran), une <i>Fenêtre OS/2</i> ou l'objet du dossier Developer Kit (fenêtre « Zero QuickPascal »), il s'affiche en 80 × 25 par VIOCALLS. Souris dans les deux cas : en plein écran par MOUCALLS (flèche dessinée par l'EDI), dans une fenêtre OS/2 par la console de PMVIOP.DLL.</li>
+<li><b>Menus</b> : <b>Fichier</b> (Nouveau, Ouvrir, Fusionner, Enregistrer, Enregistrer sous, Tout enregistrer, Imprimer, Invite de commandes, Quitter), <b>Edition</b> (Annuler, Couper, Copier, Coller, Effacer, Tout sélectionner, Lecture seule), <b>Vue</b> (Source, Écran de sortie F4, Instruction suivante, Fenêtre des espions, Fenêtre d'aide, Fenêtre suivante F6, Fermer la fenêtre, Options), <b>Recherche</b> (Rechercher, Texte sélectionné, Répéter la dernière F3, Modifier, Fonction/procédure, Erreur suivante / précédente Maj+F3 / Maj+F4), <b>Compiler</b> (Compiler le fichier, Construire et Reconstruire le fichier principal, Définir / Effacer le fichier principal), <b>Exécuter</b> (Redémarrer Maj+F5, Exécuter F5, Continuer jusqu'au curseur F7, Tracer F8, Pas à pas F10, Animer), <b>Débogage</b> (Appels, Point d'arrêt F9, Modifier les points d'arrêt, Espionner une valeur, Modifier une valeur), <b>Options</b> (Affichage, Environnement, Compilateur, Répertoires, Arguments du programme) et <b>Aide</b> (Index, Sommaire, Rubrique F1, Aide sur l'aide Maj+F1, A propos). Alt seul active la barre (plein écran) ; Alt+lettre ouvre un menu (les lettres d'origine F E V S M R D O H sont aussi acceptées).</li>
+<li><b>Éditeur</b> : fenêtres numérotées ([1], [2]...), coloration du Pascal (mots réservés, chaînes, nombres, commentaires, directives), insertion / refrappe (Inser), retrait automatique, blocs (Maj+flèches, souris, Ctrl+K B et Ctrl+K H), signets (Ctrl+K 0 à 3, Ctrl+Q 0 à 3), Tab et Maj+Tab sur un bloc, annulation de 4000 opérations, recherche et remplacement (respect de la casse, mot entier, expressions régulières simples), touches de WordStar (Ctrl+Y, Ctrl+T, Ctrl+Q F/A...). Le presse-papiers est <b>celui d'OS2-Zero</b> (KrnTaskCtl 140 à 142, 32 Ko ; un texte plus long reste aussi dans l'EDI) : un texte copié dans Zero QuickPascal se colle ailleurs, et inversement.</li>
+<li><b>Compiler</b> : le texte de l'éditeur (même non enregistré) est compilé par <code>OS2PC --quickpascal</code> (cible PE <code>-COS2</code> ou LX <code>-COS2LX</code>, avertissements, symboles et directives de la boîte Options → Compilateur) ; une boîte suit l'avancement (phases et lignes lues, par la mémoire partagée <code>\SHAREMEM\OS2PC.PRG</code>) et Échap l'arrête. En cas d'erreur, le curseur va à la <b>ligne et à la colonne</b> fautives (pour un identificateur inconnu, sur l'identificateur) et la barre d'état donne le message ; Maj+F3 / Maj+F4 passent d'une erreur à l'autre.</li>
+<li><b>Exécuter</b> (F5) compile si le source a changé, puis lance le programme dans la même session : son écran est l'<b>écran de sortie</b> (F4 le remontre). Un programme qui utilise <b>MSGraph</b> dessine dans une fenêtre du bureau.</li>
+<li><b>Débogueur</b> : Point d'arrêt (F9, ligne en rouge), Tracer (F8, entre dans les procédures), Pas à pas (F10), Continuer jusqu'au curseur (F7), Animer, Redémarrer ; la prochaine instruction est surlignée. Pour cela, Zero QuickPascal compile une <b>copie instrumentée</b> du programme : un appel devant la première instruction de chaque ligne, qui parle à l'EDI par la mémoire partagée <code>\SHAREMEM\QPDEBUG.MEM</code>. <b>Espionner une valeur</b> ouvre la fenêtre des espions (variables globales simples : entiers, réels, caractères, booléens, chaînes, énumérations, éléments de tableaux à une dimension) ; <b>Modifier une valeur</b> change une variable pendant l'arrêt ; <b>Appels</b> montre la pile des procédures. Ctrl+Maj interrompt un programme lancé par le débogueur (arrêt à la ligne suivante ; un programme qui attend le clavier est arrêté après 3 secondes).</li>
+<li><b>Aide en ligne</b> (300 rubriques, dans le programme) : Sommaire, Index alphabétique (A à Z), liens entre flèches vertes (Tab, Entrée, clic), Retour (Alt+F1), <b>Notes</b> de l'utilisateur (QPNOTES.TXT), F1 sur un mot de l'éditeur (mot réservé, routine, type), F1 dans un menu ou une boîte, Maj+F1 aide sur l'aide ; le langage (structure, instructions, types, opérateurs, directives), les routines des unités System, Crt, Dos, MSGraph et Printer avec leur syntaxe et un exemple, les touches de l'EDI, les exemples.</li>
+<li><b>Exemples</b> dans <code>C:\QP</code> : BONJOUR, DEVINE, TABLES, FICHIER, COULEURS (Crt), TRI (pour le débogueur), DESSIN (MSGraph) et RECURS. Lancé sans fichier, Zero QuickPascal se place dans <code>C:\QP</code> (s'il est en lecture seule, sur le CD, l'EDI travaille dans un répertoire où il peut écrire).</li>
+<li><b>Options</b> dans <code>QP.INI</code> (couleurs de l'éditeur, tabulations, barres de défilement, sauvegarde automatique, options du compilateur, répertoires des sources et des exécutables, chemin d'OS2PC, arguments du programme).</li>
+</ul>
+
+Ligne de commande : <code>QP [fichier.PAS ...]</code>, <code>QP /TEST</code> (essai automatique, résultats sur COM1 : compilation de C:\QP\BONJOUR.PAS, position d'une erreur volontaire, arrêt du débogueur à un point d'arrêt, lecture et modification d'une variable, écran de sortie, aide), <code>QP /?</code>.
+
+<b>Différences avec QuickPascal</b> (dites aussi dans l'aide, rubrique « Différences avec QuickPascal ») : l'écran reste en 80 × 25 (VIOCALLS n'a pas les modes 43 et 50 lignes) ; dans une fenêtre OS/2, Alt seul et F10 appartiennent au bureau (Alt+lettre ou la souris ouvrent les menus) et la souris ne signale que les clics ; Maj+Inser et Ctrl+Inser du plein écran sont des touches du système (collage et marquage) : les commandes du menu Edition font le même travail ; OS2PC ne connaît pas les unités de l'utilisateur ni les objets de QuickPascal au-delà de ce qu'il compile ; le débogueur avance par <b>ligne</b> (pas dans une ligne qui contient plusieurs instructions), n'espionne que les variables globales simples, et ne s'arrête pas dans un CASE, un bloc ASM ou une partie EXCEPT.
+
+Essayé dans OS2-Zero (QEMU), en plein écran et dans une fenêtre OS/2 : menus au clavier et à la souris, boîte Ouvrir sur <code>C:\QP</code>, compilation et exécution de TRI.PAS (écran de sortie), point d'arrêt et espions (Echanges, Nombre[2]) avec Continuer et Pas à pas, erreur de compilation (curseur en ligne 39 colonne 11), aide (Sommaire, Unité Crt, GotoXY, F1 sur Inc), DESSIN.PAS (MSGraph) dans une fenêtre, objet du dossier Developer Kit ; <code>QP /TEST</code> : 15 essais réussis, 0 échec.
+
+<img width="720" height="400" alt="Zero QuickPascal en plein écran : menu Fichier" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/QP_MENU.png" />
+<img width="640" height="480" alt="Zero QuickPascal dans une fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/QP_FENETRE.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/QP_DEBOGAGE.png" width="400" alt="Point d'arrêt et fenêtre des espions"><br><i>Point d'arrêt et fenêtre des espions</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/QP_AIDE.png" width="400" alt="F1 sur Inc : l'aide au-dessus de l'éditeur"><br><i>F1 sur Inc : l'aide au-dessus de l'éditeur</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/QP_ERREUR.png" width="400" alt="Erreur de compilation : curseur sur l'identificateur"><br><i>Erreur de compilation : curseur sur l'identificateur</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/QP_SORTIE.png" width="400" alt="Écran de sortie de TRI.PAS"><br><i>Écran de sortie de TRI.PAS</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/QP_MSGRAPH.png" width="400" alt="DESSIN.PAS : MSGraph dans une fenêtre"><br><i>DESSIN.PAS : MSGraph dans une fenêtre</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/QP_DEVKIT.png" width="400" alt="L'objet Zero QuickPascal dans le dossier Developer Kit"><br><i>L'objet Zero QuickPascal dans le dossier Developer Kit</i></td>
 	</tr>
 </table>

@@ -583,6 +583,11 @@ ECHO == QBASIC (OS2PC : APPS\QBASIC.PAS)
 IF NOT EXIST ..\BUILD\CD\QBASIC.EXE GOTO ERREUR
 IF NOT EXIST ..\BUILD\CD\QBASIC\NUL MD ..\BUILD\CD\QBASIC
 COPY ..\IMAGE\QBASIC\*.BAS ..\BUILD\CD\QBASIC > NUL
+REM Dossier Developer Kit : Zero QuickPascal (QP.PAS de la racine, compile
+REM avec les commandes), EDI texte qui compile avec OS2PC --quickpascal ;
+REM exemples IMAGE\QP (.PAS) dans C:\QP
+IF NOT EXIST ..\BUILD\CD\QP\NUL MD ..\BUILD\CD\QP
+COPY ..\IMAGE\QP\*.PAS ..\BUILD\CD\QP > NUL
 REM Dossier Developer Kit : MASM (MASM.PAS de la racine, compile avec les
 REM commandes), macro assembleur 8086 du depot DEV-COOLS ; exemples
 REM IMAGE\MASM (.ASM) dans C:\MASM
@@ -911,6 +916,9 @@ FOR %%D IN (SOUFFLE VCCTL CHAIRGUN COMSOL OPENVSP CEMGEMS MATH GWBASIC MASM PASC
 REM exemples d'OBERONC et d'Oberon Developer (C:\OBERON)
 IF NOT EXIST ..\BUILD\CDINST\OBERON\NUL MD ..\BUILD\CDINST\OBERON
 COPY ..\BUILD\CD\OBERON\*.* ..\BUILD\CDINST\OBERON > NUL
+REM exemples de Zero QuickPascal (C:\QP)
+IF NOT EXIST ..\BUILD\CDINST\QP\NUL MD ..\BUILD\CDINST\QP
+COPY ..\BUILD\CD\QP\*.* ..\BUILD\CDINST\QP > NUL
 REM exemples de F77C et de Fortran 77 Developer (C:\F77)
 IF NOT EXIST ..\BUILD\CDINST\F77\NUL MD ..\BUILD\CDINST\F77
 COPY ..\BUILD\CD\F77\*.* ..\BUILD\CDINST\F77 > NUL

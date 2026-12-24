@@ -801,6 +801,28 @@ en 256 couleurs ; SHELL s'execute dans la meme session ; Quitter rend
 l'invite de CMD.EXE. Lance du dossier Developer Kit ou d'une fenetre
 OS/2, il garde sa fenetre ; QBASIC /PM force la fenetre.
 
+QP (Zero QuickPascal)
+---------------------
+QP [fichier.PAS ...] [/TEST] [/?] (dossier Developer Kit, objet Zero
+QuickPascal) ouvre Zero QuickPascal, environnement de developpement en
+mode texte a la facon de QuickPascal (ce n'est pas le QuickPascal
+original), en plein ecran ou dans une fenetre OS/2, avec la souris :
+menus Fichier, Edition, Vue, Recherche, Compiler, Executer, Debogage,
+Options et Aide, fenetres d'edition numerotees avec coloration du
+Pascal, blocs, recherche et remplacement, annulation, presse-papiers du
+systeme. La compilation se fait par OS2PC --quickpascal (unite MSGraph,
+type CSTRING) ; une erreur place le curseur sur sa ligne et sa colonne.
+F5 compile si besoin et execute (F4 : ecran de sortie) ; F9 point
+d'arret, F8 tracer, F10 pas a pas, F7 jusqu'au curseur, Debogage ->
+Espionner une valeur (variables globales simples) et Modifier une
+valeur : le debogueur compile une copie instrumentee du programme.
+Aide en ligne (F1, Maj+F1, Sommaire, Index, Retour, Notes). Options dans
+QP.INI. Exemples dans C:\QP (BONJOUR, DEVINE, TABLES, FICHIER,
+COULEURS, TRI, DESSIN avec MSGraph, RECURS). /TEST fait un essai
+automatique (resultats sur COM1). Limites : 80 x 25 seulement ; dans
+une fenetre OS/2, Alt seul et F10 restent au bureau (Alt+lettre ou la
+souris ouvrent les menus).
+
 SETVER, SHARE et SUBST
 ----------------------
 SETVER [unite:chemin] liste la table des versions (C:\SETVER.DAT) ;

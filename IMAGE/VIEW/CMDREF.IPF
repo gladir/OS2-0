@@ -2468,6 +2468,32 @@ QBASIC [/B] [/EDITOR] [/G] [/H] [/MBF] [/NOHI] [[/RUN] [unit&ea.&colon.][chemin]
 :xmp.
 QBASIC /RUN JEU.BAS
 :exmp.
+:h2 res=538 id=C_QP.QP
+:i1.QP
+:i1.Zero QuickPascal
+:i1.QuickPascal
+:p.:hp2.QP:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+QP [fichier.PAS ...] [/TEST] [/?]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.fichier.PAS:ehp2.
+:pd.source(s) Pascal &ag. ouvrir dans des fen&ec.tres d'&ea.dition (cr&ea.&ea.s s'ils n'existent pas)
+:pt.:hp2./TEST:ehp2.
+:pd.essai automatique (compilation, position d'une erreur, d&ea.bogueur, aide), r&ea.sultats sur COM1
+:pt.:hp2./?:ehp2.
+:pd.syntaxe
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Zero QuickPascal, environnement de d&ea.veloppement en mode texte &ag. la fa&cc.on de QuickPascal (plein &ea.cran ou fen&ec.tre OS/2) &colon. menus Fichier, Edition, Vue, Recherche, Compiler, Ex&ea.cuter, D&ea.bogage, Options et Aide, fen&ec.tres d'&ea.dition, aide en ligne, d&ea.bogueur (points d'arr&ec.t, pas &ag. pas, espions).
+:p.Il compile avec :hp2.OS2PC --quickpascal:ehp2. (unit&ea. MSGraph, type CSTRING). Sans fichier, QP se place dans C&colon.\QP (exemples).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+QP TRI.PAS
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_OS2PC.OS2PC:elink..
 :h2 res=198 id=C_REPLACE.REPLACE
 :i1.REPLACE
 :p.:hp2.REPLACE:ehp2. (commande externe)
