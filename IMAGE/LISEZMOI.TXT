@@ -7737,3 +7737,12 @@ Compiler se choisit par le menu ou par un clic sur la ligne d'etat.
 TURBO /TEST : 61 essais (editeur, recherche, evaluateur, aide,
 compilation et execution par OS2PC, Grep, position d'une erreur) sur
 COM1.
+
+OS2-Zero Debugger : /ARRET:Main (corrige)
+-----------------------------------------
+OS2DBG /ARRET:Main programme (utilise par Pascal Developer pour F7 et
+F8) s'arretait toujours avec "symbole introuvable : Main" : le symbole
+Main de la carte .MAP a la meme adresse que le point d'entree du
+programme, et le tri des symboles n'en gardait qu'un nom. Les noms
+ecartes sont maintenant gardes comme alias et cherches par /ARRET: et
+Ctrl+G ; le nom Main est prefere a MODULE.Entry dans l'affichage.

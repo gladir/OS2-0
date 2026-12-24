@@ -360,6 +360,12 @@ Le <b>noyau</b> donne au débogueur ce qu'il faut (<code>KrnTaskCtl</code> 60 à
 
 <b>Nouveau</b> (options pour Pascal Developer) : <code>OS2DBG /ARRET:NOM programme [arguments]</code> exécute le programme depuis son point d'entrée jusqu'à l'entrée du symbole NOM (une procédure de la carte .MAP d'OS2PC, ou <code>Main</code> : le début du corps du programme Pascal), avec un point d'arrêt temporaire comme F4 ; <code>/RETOUR</code> continue ensuite jusqu'au retour de cette procédure dans l'appelant (comme Alt+F8). Un symbole introuvable (programme compilé sans <code>-GD</code>) laisse le programme arrêté à son point d'entrée, avec un message dans la barre d'état. Ce sont les commandes Tracer, Pas à pas, Aller au curseur et Jusqu'au retour du menu Exécuter de <a href="#pascal-developer-pasdevpas-et-dossier-developer-kit">Pascal Developer</a>.
 
+<b>Corrigé</b> (<code>/ARRET:Main</code> échouait toujours) : le corps d'un programme d'OS2PC commence à son point d'entrée, si bien que le symbole <code>Main</code> de la carte .MAP (<code>_TPF_Main</code>) a la même adresse que le symbole <code>MODULE.Entry</code> ajouté par le débogueur. Le tri des symboles ne garde qu'un nom par adresse et écartait parfois <code>Main</code> : <code>/ARRET:Main</code> (le menu Exécuter de Pascal Developer au début du programme) s'arrêtait alors avec « symbole introuvable : Main ». Les noms écartés sont maintenant gardés comme alias que la recherche par nom (<code>/ARRET:</code>, Ctrl+G) consulte aussi, et le nom de la carte est préféré à <code>MODULE.Entry</code> dans l'affichage (étiquette <code>Main:</code> dans le code, <code>Main+41h</code> dans la pile).
+
+Essai dans QEMU avec un petit programme compilé par <code>OS2PC -GD</code> (procédure <code>Carre</code> appelée par le programme) : <code>OS2DBG /ARRET:Main T.EXE</code> s'arrête à 00401033 (Main), « Arrêté : Point d'entrée du programme à 00401033 (Main) », sans message d'erreur ; <code>OS2DBG /ARRET:Carre T.EXE</code> s'arrête toujours à l'entrée de CARRE, avec <code>Main+41h</code> comme adresse de retour dans la pile.
+
+<img width="640" height="480" alt="OS2-Zero Debugger : /ARRET:Main arrêté au début du programme (Main)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS2DBG_MAIN.png" />
+
 ## Web Developer (APPS/WEBDEV.PAS)
 
 
@@ -1799,6 +1805,8 @@ Le dossier <b>Developer Kit</b> contient l'objet <b>Zero Turbo Pascal</b> (TURBO
 <b>Essais</b> : <code>TURBO /TEST</code> fait 61 essais sans fenêtre et écrit le résultat sur COM1 : éditeur (frappe, annulation, blocs, mots, lignes), recherche et expressions régulières, coloration, enregistrement, évaluateur, aide (111 rubriques, 280 liens valides), compilation par OS2PC d'un programme modifié dans l'éditeur et de sa sortie (<code>Somme=110</code>), Make, Grep, et position d'une erreur volontaire (ligne 4, colonne 8). Dans QEMU : <code>=== TURBO TEST : 61 reussi(s), 0 echec(s) ===</code>.
 
 <b>Défaut relevé dans OS2-Zero Debugger</b> : <code>OS2DBG /ARRET:Main</code> échoue (« symbole introuvable : Main ») parce que le symbole <code>_TPF_Main</code> de la carte a la même adresse que le point d'entrée et que le tri des symboles écarte les adresses en double ; Zero Turbo Pascal lance donc OS2DBG sans <code>/ARRET</code> pour s'arrêter au début du programme (le point d'entrée). <code>/ARRET:</code> sur une procédure fonctionne.
+
+<b>Corrigé</b> (demande 141) : ce défaut est corrigé dans OS2-Zero Debugger (voir sa section) : <code>OS2DBG /ARRET:Main</code> s'arrête maintenant au début du corps du programme. Zero Turbo Pascal continue de lancer OS2DBG sans <code>/ARRET</code> pour Main, ce qui revient au même puisque Main est le point d'entrée.
 
 <img width="720" height="400" alt="Zero Turbo Pascal : deux fenêtres d'édition en mosaïque, coloration syntaxique" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TURBO.png" />
 

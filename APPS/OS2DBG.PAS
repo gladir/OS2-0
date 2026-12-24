@@ -97,6 +97,7 @@ Const
   PnCode = 0; PnRegs = 1; PnMem = 2; PnStack = 3;
   MaxRows = 100;
   SymMax = 6000;
+  AliMax = 512;
   BpMax = 64;
 
 Type
@@ -1439,6 +1440,12 @@ Var
   SymS : Array[0..SymMax - 1] Of String[39];
   SymC : Array[0..SymMax - 1] Of Boolean;
   SymN : LongInt;
+  { alias : noms ecartes par SortSyms parce qu'un autre symbole a la meme
+    adresse (ex. Main et MODULE.Entry : le corps du programme Pascal
+    commence au point d'entree) ; SymLookup les cherche aussi }
+  AliA : Array[0..AliMax - 1] Of LongInt;
+  AliS : Array[0..AliMax - 1] Of String[39];
+  AliN : LongInt;
   SymOk : Boolean;
   ModBase : Array[0..31] Of LongInt;
   ModN : LongInt;
@@ -1581,10 +1588,30 @@ Begin
   Inc(SymN);
 End;
 
-{ tri de Shell par adresse, puis retrait des doublons }
+{ nom ecarte (meme adresse qu'un autre symbole) : garde comme alias }
+Procedure AddAlias(A : LongInt; S : String);
+Begin
+  If AliN < AliMax Then
+  Begin
+    AliA[AliN] := A; AliS[AliN] := S;
+    Inc(AliN);
+  End;
+End;
+
+{ nom de point d'entree (MODULE.Entry) : moins parlant qu'un nom de la
+  carte .MAP a la meme adresse }
+Function IsEntryName(S : String) : Boolean;
+Begin
+  IsEntryName := (Length(S) > 6) And (Copy(S, Length(S) - 5, 6) = '.Entry');
+End;
+
+{ tri de Shell par adresse, puis retrait des doublons ; le nom ecarte
+  devient un alias (corrige : /ARRET:Main echouait toujours, Main ayant
+  la meme adresse que le point d'entree) }
 Procedure SortSyms;
 Var Gap, I, J, A, N : LongInt; S : String[39]; C : Boolean;
 Begin
+  AliN := 0;
   Gap := SymN Div 2;
   While Gap > 0 Do
   Begin
@@ -1608,7 +1635,17 @@ Begin
       SymA[N] := SymA[I]; SymS[N] := SymS[I]; SymC[N] := SymC[I];
       Inc(N);
     End
-    Else If SymC[I] Then SymC[N - 1] := True;
+    Else
+    Begin
+      If SymC[I] Then SymC[N - 1] := True;
+      If IsEntryName(SymS[N - 1]) And Not IsEntryName(SymS[I]) Then
+      Begin
+        { le nom de la carte (Main) s'affiche plutot que MODULE.Entry }
+        AddAlias(SymA[I], SymS[N - 1]);
+        SymS[N - 1] := SymS[I];
+      End
+      Else AddAlias(SymA[I], SymS[I]);
+    End;
   SymN := N;
 End;
 
@@ -1667,6 +1704,16 @@ Begin
     If (U = S) Or ((Pos('.', U) > 0) And (Copy(U, Pos('.', U) + 1, 255) = S)) Then
     Begin
       SymLookup := I;
+      Exit;
+    End;
+  End;
+  { alias (nom ecarte par SortSyms) : indice du symbole de meme adresse }
+  For I := 0 To AliN - 1 Do
+  Begin
+    U := UpStr(AliS[I]);
+    If (U = S) Or ((Pos('.', U) > 0) And (Copy(U, Pos('.', U) + 1, 255) = S)) Then
+    Begin
+      SymLookup := SymFind(AliA[I]);
       Exit;
     End;
   End;
@@ -1769,7 +1816,7 @@ End;
 Procedure LoadSymbols;
 Var Pe, Opt, Imp, D, Th, Iat, J, V, Ns, Sec, I, Fl, Va : LongInt; Dll, Nm : String;
 Begin
-  SymN := 0; ModN := 0; RcLen := 0;
+  SymN := 0; AliN := 0; ModN := 0; RcLen := 0;
   CodeLo := ImgBase; CodeHi := ImgBase + ImgSize; DataVa := ImgBase;
   Pe := ImgBase + PrL(ImgBase + $3C);
   If PrL(Pe) = $4550 Then
@@ -2894,7 +2941,7 @@ Begin
   ImgEntry := Info[0]; ImgBase := Info[1]; ImgSize := Info[2]; ImgPhys := Info[3];
   If ImgBase = 0 Then ImgBase := $400000;
   CodeLo := ImgBase; CodeHi := ImgBase + ImgSize;
-  SymN := 0; SymOk := False; HaveOld := False; TmpBp := -1; BpIn := False; RcLen := 0; CLen := 0;
+  SymN := 0; AliN := 0; SymOk := False; HaveOld := False; TmpBp := -1; BpIn := False; RcLen := 0; CLen := 0;
   FillChar(Regs, SizeOf(Regs), 0);
   CodeTop := ImgEntry; CodeSel := ImgEntry;
   DState := 1;

@@ -168,8 +168,8 @@
   (F8) compilent avec la carte .MAP (-GD) et ouvrent le programme dans
   OS2-Zero Debugger (OS2DBG.EXE, sur le bureau de PM), arrete au debut du
   corps du programme (son point d'entree : OS2DBG s'y arrete de lui-meme,
-  sans /ARRET:Main, qui y echoue parce que Main et l'entree ont la meme
-  adresse dans sa table des symboles) ; Aller au curseur (F4) l'execute
+  sans /ARRET:Main, inutile puisque Main et l'entree ont la meme adresse ;
+  OS2DBG accepte /ARRET:Main depuis la demande 141) ; Aller au curseur (F4) l'execute
   jusqu'a l'entree de la procedure ou de la fonction du curseur
   (/ARRET:NOM, comme Pascal Developer).
   Points d'arret : gardes, montres en rouge, listes dans la boite Points
@@ -7415,8 +7415,8 @@ Begin
   If ProgramAlive Then If KillTree(RunPid) Then ;
   RunKind := 0; RunPid := 0;
   { le point d'entree d'un programme d'OS2PC est le debut de son corps
-    (_TPF_Main de la carte) : OS2-Zero Debugger s'y arrete de lui-meme ;
-    /ARRET:Main y echouerait (Main et l'entree ont la meme adresse) }
+    (_TPF_Main de la carte) : OS2-Zero Debugger s'y arrete de lui-meme,
+    /ARRET:Main est donc inutile (il fonctionne depuis la demande 141) }
   If UpStr(DbgSym) = 'MAIN' Then Args := LastExe
   Else Args := '/ARRET:' + DbgSym + ' ' + LastExe;
   If RunParams <> '' Then Args := Args + ' ' + RunParams;
