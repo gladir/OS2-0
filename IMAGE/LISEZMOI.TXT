@@ -5027,6 +5027,14 @@ Affichage : Actualiser (F5), frequence haute, normale, basse ou
 suspendue. Le noyau compte le temps du processeur (inactif, par
 processus, noyau) a chaque top de la minuterie : KrnTaskCtl 34 (etat
 du systeme) et 35 (processus).
+Corrige (demande 173) : le Gestionnaire des taches se mene entierement au
+clavier, comme un carnet d'OS/2 : Tab et Maj+Tab passent des onglets a
+la liste puis aux boutons (cadre pointille) ; Ctrl+PgSuiv, Ctrl+PgPrec
+et Ctrl+Tab changent d'onglet (fleches gauche et droite sur les
+onglets) ; haut, bas, PgPrec, PgSuiv, Debut et Fin parcourent la liste ;
+Entree ou Espace pressent le bouton choisi (sinon Basculer vers) ; Suppr
+termine, apres confirmation (Non par defaut : Echap n'arrete plus rien
+par megarde) ; F10, Alt et les lettres soulignees ouvrent les menus.
 
 Navigateur Web (BROWSER.EXE)
 ----------------------------

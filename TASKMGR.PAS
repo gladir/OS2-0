@@ -41,7 +41,17 @@ Program TASKMGR;
   inactif et temps du noyau comptes par la minuterie ; KrnTaskCtl 35 :
   processus), des sessions (KrnSesCtl 7) et de PMWIN (fenetres).
   Clavier : F5 actualiser, Suppr terminer, fleches, Ctrl+Tab onglet
-  suivant, F1 aide. }
+  suivant, F1 aide.
+  Demande 173 : tout se fait au clavier, comme dans un carnet d'OS/2 (la
+  souris peut manquer) : Tab et Maj+Tab passent des onglets a la liste
+  puis aux boutons (Focus, cadre pointille) ; Ctrl+PgSuiv, Ctrl+PgPrec,
+  Ctrl+Tab et Ctrl+Maj+Tab changent d'onglet, comme les fleches gauche
+  et droite quand les onglets ont le focus ; haut, bas, PgPrec, PgSuiv,
+  Debut et Fin parcourent la liste (defilement) ; Entree ou Espace
+  pressent le bouton qui a le focus, sinon Basculer vers ; Suppr : Fin de
+  tache (apres confirmation), Terminer le processus, Fermer la session ;
+  F10 ou Alt et les lettres soulignees : menus (PMWIN). Les questions
+  Oui / Non ont Non par defaut (Echap ou Entree n'arretent rien). }
 
 Const
   WM_CREATE = $0001; WM_SIZE = $0007; WM_COMMAND = $0020; WM_PAINT = $0023; WM_TIMER = $0024;
@@ -52,11 +62,13 @@ Const
   SWP_SIZE = 1; SWP_MOVE = 2; SWP_ZORDER = 4; SWP_SHOW = 8; SWP_ACTIVATE = $80; SWP_RESTORE = $1000;
   MIS_TEXT = 1; MIS_SEPARATOR = 4; MIS_SUBMENU = $10;
   MIA_CHECKED = $2000; MM_SETITEMATTR = $0192; FID_MENU = $8005;
-  MB_OK = 0; MB_YESNO = 4; MB_INFORMATION = $30; MB_WARNING = $20; MB_ERROR = $40; MB_MOVEABLE = $4000;
+  MB_OK = 0; MB_YESNO = 4; MB_DEFBUTTON2 = $100; MB_INFORMATION = $30; MB_WARNING = $20; MB_ERROR = $40; MB_MOVEABLE = $4000;
   MBID_YES = 6;
-  KC_VIRTUALKEY = 2; KC_CTRL = $10; KC_KEYUP = $40;
-  VK_TAB = $06; VK_NEWLINE = $08; VK_ESC = $0F; VK_PAGEUP = $11; VK_PAGEDOWN = $12; VK_END = $13; VK_HOME = $14;
-  VK_UP = $16; VK_DOWN = $18; VK_DELETE = $1B; VK_ENTER = $1E; VK_F1 = $20; VK_F5 = $24;
+  KC_VIRTUALKEY = 2; KC_SHIFT = 8; KC_CTRL = $10; KC_KEYUP = $40;
+  VK_TAB = $06; VK_BACKTAB = $07; VK_NEWLINE = $08; VK_ESC = $0F; VK_SPACE = $10; VK_PAGEUP = $11; VK_PAGEDOWN = $12;
+  VK_END = $13; VK_HOME = $14; VK_LEFT = $15; VK_UP = $16; VK_RIGHT = $17; VK_DOWN = $18; VK_DELETE = $1B;
+  VK_ENTER = $1E; VK_F1 = $20; VK_F5 = $24;
+  LINETYPE_DOT = 1; LINETYPE_DEFAULT = 0;
   WS_VISIBLE = $80000000; WS_TABSTOP = $00020000;
   WC_BUTTON = $FFFF0003; WC_ENTRYFIELD = $FFFF0006;
   BS_PUSHBUTTON = 0; BS_DEFAULT = $0400; ES_AUTOSCROLL = 4; ES_MARGIN = 8; EM_SETTEXTLIMIT = $0143;
@@ -121,6 +133,9 @@ Var
   NetCard : String;
   { fenetre Nouvelle tache }
   InFr, InCl, InEf : LongInt;
+  { demande 173 : element qui a le focus du clavier dans la page : 0 les
+    onglets, 1 la liste, 2 + K le bouton K (cadre pointille) }
+  Focus : LongInt;
 
 Function WinInitialize(Fl : LongInt) : LongInt; External 'PMWIN';
 Function WinCreateMsgQueue(Hab, N : LongInt) : LongInt; External 'PMWIN';
@@ -159,6 +174,7 @@ Function GpiSetColor(Hps, C : LongInt) : LongInt; External 'PMGPI';
 Function GpiMove(Hps, P : LongInt) : LongInt; External 'PMGPI';
 Function GpiBox(Hps, Fl, P, H, V : LongInt) : LongInt; External 'PMGPI';
 Function GpiLine(Hps, P : LongInt) : LongInt; External 'PMGPI';
+Function GpiSetLineType(Hps, T : LongInt) : LongInt; External 'PMGPI';
 Function GpiCreateLogColorTable(Hps, Opt, Fmt, St, N, P : LongInt) : LongInt; External 'PMGPI';
 Function GpiQueryColorData(Hps, N, P : LongInt) : LongInt; External 'PMGPI';
 Function DosLoadModule(PObj, Cb, PName, PH : LongInt) : LongInt; External 'DOSCALLS';
@@ -1276,6 +1292,47 @@ Begin
   Panel(B + 2, CW - 5, 'Charge : ' + IStr((MemUsedKb + 512) Div 1024) + ' / ' + IStr((LimitKb + 512) Div 1024) + ' Mo');
 End;
 
+{ --- focus du clavier (demande 173) : cadre pointille, comme les
+  controles d'OS/2 --- }
+Function HasList : Boolean;
+Begin
+  HasList := (Tab = TB_APPS) Or (Tab = TB_PROCS) Or (Tab = TB_USERS);
+End;
+
+Procedure DotRect(X1, Yt1, X2, Yt2, C : LongInt);
+Begin
+  Dummy := GpiSetLineType(Hps, LINETYPE_DOT);
+  GLn(X1, Yt1, X2, Yt1, C);
+  GLn(X2, Yt1, X2, Yt2, C);
+  GLn(X2, Yt2, X1, Yt2, C);
+  GLn(X1, Yt2, X1, Yt1, C);
+  Dummy := GpiSetLineType(Hps, LINETYPE_DEFAULT);
+End;
+
+Procedure DrawFocus;
+Var X1, X2, R, K : LongInt;
+Begin
+  If Focus = 0 Then
+  Begin
+    X1 := TabX(Tab); X2 := X1 + Length(TabName(Tab)) * 8 + 12;
+    DotRect(X1 + 3, 6, X2 - 3, 4 + TABH - 1, CLR_BLACK);
+  End
+  Else If (Focus = 1) And HasList Then
+  Begin
+    { ligne choisie (ou la premiere visible) }
+    R := Sel[Tab];
+    If (R < 0) Or Not RowVisible(R) Then R := Top[Tab];
+    { blanc sur la ligne choisie (fond bleu), noir ailleurs }
+    If R = Sel[Tab] Then K := CLR_WHITE Else K := CLR_BLACK;
+    DotRect(12, RowYt(R), CW - 21, RowYt(R) + ROWH - 1, K);
+  End
+  Else If Focus >= 2 Then
+  Begin
+    K := Focus - 2;
+    If K < BtnCount Then DotRect(BtnX(K) + 4, BtnYt + 4, BtnX(K) + BtnW_(K) - 6, BtnYt + BTNH - 6, CLR_BLACK);
+  End;
+End;
+
 Procedure PaintAll(H : LongInt);
 Var Rc : Array[0..3] Of LongInt;
 Begin
@@ -1294,6 +1351,7 @@ Begin
     TB_USERS : PaintUsers;
   End;
   PaintStatus;
+  DrawFocus;
   Dummy := WinEndPaint(Hps);
 End;
 
@@ -1348,9 +1406,11 @@ Begin
   LMsgBox := WinMessageBox(HWND_DESKTOP, Frame, LongInt(@LBuf), Z2(Cap), 0, Fl Or MB_MOVEABLE);
 End;
 
+{ question Oui / Non ; Non est le bouton par defaut (demande 173 : Entree
+  ou Echap ne terminent rien par megarde) }
 Function Ask(T, C : String) : Boolean;
 Begin
-  Ask := WinMessageBox(HWND_DESKTOP, Frame, Z(T), Z2(C), 0, MB_YESNO Or MB_WARNING Or MB_MOVEABLE) = MBID_YES;
+  Ask := WinMessageBox(HWND_DESKTOP, Frame, Z(T), Z2(C), 0, MB_YESNO Or MB_DEFBUTTON2 Or MB_WARNING Or MB_MOVEABLE) = MBID_YES;
 End;
 
 Procedure SetTimer;
@@ -1384,6 +1444,8 @@ Procedure SelectTab(T : LongInt);
 Begin
   If (T < 0) Or (T >= NTAB) Then Exit;
   Tab := T;
+  { focus sur un element que la nouvelle page n'a pas : les onglets }
+  If ((Focus = 1) And Not HasList) Or ((Focus >= 2) And (Focus - 2 >= BtnCount)) Then Focus := 0;
   If (Tab = TB_NET) And (NetOn = 0) Then
   Begin
     NetOn := 1;
@@ -1735,7 +1797,10 @@ Begin
       LAdd('' +
            'Applications : fen'#136'tres et sessions ; Processus : programmes en cours (cliquez un titre de ' +
            'colonne pour trier) ; Performances : processeur et m'#130'moire ; R'#130'seau : interface lan0 ; ');
-      LAdd('' + 'Utilisateurs : sessions. F5 actualise, Suppr termine, Ctrl+Tab change d''onglet.');
+      LAdd('' + 'Utilisateurs : sessions. Clavier : Tab et Maj+Tab passent des onglets ' +
+           #133' la liste et aux boutons ; Ctrl+PgSuiv, Ctrl+PgPrec ou Ctrl+Tab changent d''onglet ; ');
+      LAdd('' + 'fl'#138'ches, PgPrec, PgSuiv, D'#130'but, Fin dans la liste ; Entr'#130'e : bouton ou Basculer vers ; ' +
+           'Suppr termine ; F5 actualise ; F10 ou Alt : menu.');
       Dummy := LMsgBox('Gestionnaire des t'#131'ches - Aide', MB_OK Or MB_INFORMATION);
     End;
     CM_ABOUT : ShowMsg('Gestionnaire des t'#131'ches d''OS/2-0 : applications, processus, performances, r'#130'seau et ' +
@@ -1752,13 +1817,19 @@ Begin
   If (Yt >= 4) And (Yt < 4 + TABH) Then
   Begin
     For T := 0 To NTAB - 1 Do
-      If (X >= TabX(T)) And (X < TabX(T) + Length(TabName(T)) * 8 + 12) Then SelectTab(T);
+      If (X >= TabX(T)) And (X < TabX(T) + Length(TabName(T)) * 8 + 12) Then
+      Begin
+        Focus := 0;
+        SelectTab(T);
+      End;
     Exit;
   End;
   { boutons }
   For K := 0 To BtnCount - 1 Do
     If (X >= BtnX(K)) And (X < BtnX(K) + BtnW_(K)) And (Yt >= BtnYt) And (Yt < BtnYt + BTNH) Then
     Begin
+      Focus := 2 + K;
+      Redraw;
       PressButton(K);
       Exit;
     End;
@@ -1789,6 +1860,7 @@ Begin
     R := Top[Tab] + (Yt - ListTop - HDRH - 4) Div ROWH;
     If R < ListCount(Tab) Then
     Begin
+      Focus := 1;
       Sel[Tab] := R;
       SelKey[Tab] := RowKey(Tab, R);
       Redraw;
@@ -1810,8 +1882,77 @@ Begin
   Redraw;
 End;
 
+{ onglet suivant (D = 1) ou precedent (D = -1), en boucle }
+Procedure NextTab(D : LongInt);
+Begin
+  SelectTab((Tab + D + NTAB) Mod NTAB);
+End;
+
+{ Tab / Maj+Tab : onglets, liste (s'il y en a une), boutons }
+Procedure FocusMove(D : LongInt);
+Var N, K : LongInt; Ord2 : Array[0..7] Of LongInt;
+Begin
+  N := 0;
+  Ord2[N] := 0; Inc(N);
+  If HasList Then
+  Begin
+    Ord2[N] := 1; Inc(N);
+  End;
+  For K := 0 To BtnCount - 1 Do
+  Begin
+    Ord2[N] := 2 + K; Inc(N);
+  End;
+  K := 0;
+  While (K < N) And (Ord2[K] <> Focus) Do Inc(K);
+  If K >= N Then K := 0;
+  Focus := Ord2[(K + D + N) Mod N];
+  Redraw;
+End;
+
+{ fleches et pages dans la liste (le focus y va) }
+Procedure ListKey(D : LongInt);
+Begin
+  If Not HasList Then Exit;
+  Focus := 1;
+  MoveSel(D);
+End;
+
+{ Suppr : Fin de tache (avec confirmation), Terminer le processus,
+  Fermer la session }
+Procedure DelKey;
+Var R : LongInt;
+Begin
+  Case Tab Of
+    TB_APPS :
+      Begin
+        R := Sel[TB_APPS];
+        If (R < 0) Or (R >= NA) Then Exit;
+        If AHw[R] = 0 Then EndTask
+        Else If Ask('Fermer ' + ATitle[R] + ' ?', 'Fin de t'#131'che') Then EndTask;
+      End;
+    TB_PROCS : KillProc;
+    TB_USERS : SessClose;
+  End;
+End;
+
+{ Entree : bouton qui a le focus, sinon l'action par defaut de la page
+  (Basculer vers) ; sur les onglets : la page }
+Procedure EnterKey;
+Begin
+  If Focus >= 2 Then
+  Begin
+    If Focus - 2 < BtnCount Then PressButton(Focus - 2);
+  End
+  Else If Focus = 0 Then
+  Begin
+    If HasList Then ListKey(0) Else If BtnCount > 0 Then FocusMove(1);
+  End
+  Else If Tab = TB_APPS Then SwitchTo
+  Else If Tab = TB_USERS Then SessSwitch;
+End;
+
 Function MainProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
-Var Rc : Array[0..3] Of LongInt; Fl, Vk : LongInt;
+Var Rc : Array[0..3] Of LongInt; Fl, Vk, K : LongInt; Ctl : Boolean;
 Begin
   MainProc := 0;
   Case Msg Of
@@ -1843,21 +1984,50 @@ Begin
     WM_COMMAND : Command(Lo16(Mp1));
     WM_CHAR :
       Begin
+        { demande 173 : tout au clavier, comme un carnet d'OS/2 :
+          Tab / Maj+Tab : onglets -> liste -> boutons ; Ctrl+Tab,
+          Ctrl+PgSuiv / Ctrl+PgPrec : onglet suivant / precedent ;
+          fleches gauche et droite sur les onglets et les boutons ;
+          haut, bas, PgPrec, PgSuiv, Debut, Fin dans la liste ; Entree,
+          Espace : bouton ou action par defaut ; Suppr : fin de tache }
         Fl := Lo16(Mp1); Vk := Hi16(Mp2);
+        Ctl := (Fl And KC_CTRL) <> 0;
+        MainProc := 1;
         If ((Fl And KC_KEYUP) = 0) And ((Fl And KC_VIRTUALKEY) <> 0) Then
           Case Vk Of
-            VK_UP : MoveSel(-1);
-            VK_DOWN : MoveSel(1);
-            VK_PAGEUP : MoveSel(-VisRows);
-            VK_PAGEDOWN : MoveSel(VisRows);
-            VK_HOME : MoveSel(-1000);
-            VK_END : MoveSel(1000);
+            VK_TAB : If Ctl Then NextTab(1) Else FocusMove(1);
+            VK_BACKTAB : If Ctl Then NextTab(-1) Else FocusMove(-1);
+            VK_PAGEUP : If Ctl Then NextTab(-1) Else ListKey(-VisRows);
+            VK_PAGEDOWN : If Ctl Then NextTab(1) Else ListKey(VisRows);
+            VK_LEFT, VK_RIGHT :
+              Begin
+                If Vk = VK_LEFT Then K := -1 Else K := 1;
+                If Focus = 0 Then NextTab(K)
+                Else If (Focus >= 2) And (BtnCount > 0) Then
+                Begin
+                  Focus := 2 + (Focus - 2 + K + BtnCount) Mod BtnCount;
+                  Redraw;
+                End;
+              End;
+            VK_UP :
+              If Focus = 0 Then
+              Else If Focus >= 2 Then
+              Begin
+                If HasList Then Focus := 1 Else Focus := 0;
+                Redraw;
+              End
+              Else ListKey(-1);
+            VK_DOWN :
+              If (Focus = 0) And HasList Then ListKey(0)
+              Else If (Focus = 0) And (BtnCount > 0) Then FocusMove(1)
+              Else If Focus = 1 Then ListKey(1);
+            VK_HOME : If Focus = 0 Then SelectTab(0) Else ListKey(-1000);
+            VK_END : If Focus = 0 Then SelectTab(NTAB - 1) Else ListKey(1000);
             VK_F5 : Refresh;
             VK_F1 : Command(CM_HELP);
-            VK_DELETE : If Tab = TB_PROCS Then KillProc Else If Tab = TB_APPS Then EndTask;
-            VK_ENTER, VK_NEWLINE : If Tab = TB_APPS Then SwitchTo Else If Tab = TB_USERS Then SessSwitch;
-            VK_TAB : If (Fl And KC_CTRL) <> 0 Then SelectTab((Tab + 1) Mod NTAB)
-                     Else MainProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
+            VK_DELETE : DelKey;
+            VK_ENTER, VK_NEWLINE : EnterKey;
+            VK_SPACE : If Focus >= 2 Then EnterKey Else MainProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
           Else
             MainProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
           End
@@ -1920,7 +2090,7 @@ BEGIN
   LastT := 0; LastIdle := 0; LastKrn := 0; LastSys := 0; SysPct := 0; MemPeakKb := 0; HistCount := 0; GridOff := 0;
   NetOn := 0; NetFn := 0; NetLastPk := -1; NetPkS := 0; NetCard := '';
   SortCol := 2; SortDesc := 1;
-  InFr := 0; InCl := 0; InEf := 0; MenuHw := 0; RgbOk := -1;
+  InFr := 0; InCl := 0; InEf := 0; MenuHw := 0; RgbOk := -1; Focus := 0;
   For K := 0 To NTAB - 1 Do
   Begin
     Sel[K] := -1; Top[K] := 0; SelKey[K] := -1;
