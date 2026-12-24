@@ -2305,6 +2305,16 @@ traditionnels, composant Jeux de l'installation) :
   et doit etre un coup permis (prise obligatoire, rafle complete) ; pas
   d'annulation ; abandonner = perdre ; un adversaire qui quitte perd par
   forfait.
+  Nouveau (demande 194) : sons (deplacement, prise, rafle avec un
+  claquement par pion pris, promotion en dame, coup refuse, victoire,
+  defaite et nulle ; Partie -> Sons) ; manette de jeu (menu Manette :
+  croix ou stick deplacent le curseur, diagonales comprises, A choisit
+  puis joue le pion, X pion jouable suivant, B annule le choix, Y annule
+  le coup, Start nouvelle partie) ; Tab au clavier ; mode Demonstration
+  (Partie -> Demonstration ou D, ou /AUTO : l'ordinateur joue les deux
+  couleurs, un coup toutes les 0,8 s ; un clic, une touche ou le menu
+  l'arrete). Reglages dans CHECKERS.INI. /NOSOUND ; /TEST : essais sur
+  COM1.
   Yahtzee (YATHZEE.EXE) : treize tours de trois lancers de cinq des ;
   garder des des d'un clic (ou 1 a 5), inscrire le resultat dans une case
   de la feuille (points possibles affiches) ; seul, contre l'ordinateur
