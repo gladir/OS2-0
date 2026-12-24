@@ -4504,6 +4504,25 @@ parametres a zero. PYTHON3.EXE : 9363460 -> 9225888 octets. Dans QEMU
 -54 %, chaines -71 %, dictionnaires -39 %, import de json/re -38 %,
 grands entiers -15 %. Sorties identiques a celles de l'ancien programme
 (banc, essais du langage et de la bibliotheque, BONJOUR.PY).
+Corrige (demande 172) : str.join et str.replace (et %, format,
+f-strings, repr, encode/decode, re.sub, translate, bytes, fichiers...)
+construisent leur resultat en temps lineaire : le runtime d'OS2PC
+recopiait toute la chaine a chaque s := s + x ; ' '.join de 20 000 mots
+passe de 14,9 s a 10 ms dans QEMU, replace de 11,6 s a 29 ms, repr d'un
+texte de 168 889 caracteres de 79 s a 0,19 s ; banc de dix essais
+21,2 -> 18,4 s. time.time(), perf_counter() et monotonic() ne sautent
+plus d'une seconde (base lue une fois a l'horloge, puis compteur du
+systeme en millisecondes). (-2**63) * -1 et sum() d'entiers passent en
+grand entier au lieu de deborder. float('inf') valait 0.0 (OS2PC emet a
+zero une variable initialisee "Var X : T = valeur") : math.isinf est
+juste, exp, pow, fmod, erf, fsum et remainder suivent CPython pour les
+infinis et NaN. Les paquets a sous-modules (packaging, toml...)
+s'importent (OS2PC compilait [x] passe a un tableau dynamique comme un
+ensemble : __path__ n'etait pas une liste) ; PYTHONPATH accepte ";" et
+les lettres d'unite ; ajouts pour les paquets de CONDA : sys.meta_path,
+importlib.util.spec_from_loader, sous-classes de module, property,
+bytes et bytearray, sysconfig, sre_constants, codec punycode, winreg
+minimal. Sorties comparees avec CPython 3 (entiers, infinis, chaines).
 
 Sumy - Resume de texte (SUMY.EXE) : SUMY.PAS du depot OCR-0 (clone de la
 commande sumy) devenu une application de PM : editeur de texte mis en
@@ -8456,8 +8475,10 @@ PYTHONPATH et lance C:\PYTHON3.EXE. Exemple (CD en direct) :
 Limites : seuls les paquets noarch (Python pur) sont proposes ; format
 .conda non pris en charge ; lancer Python depuis l'unite de la racine
 (PYTHONPATH sans lettre d'unite) ; l'activation vaut pour tout le
-systeme (environnement commun) ; dans la version actuelle de PYTHON3,
-l'importation d'un paquet a sous-modules (packaging, toml...) echoue.
+systeme (environnement commun). Avant la demande 172, l'importation
+d'un paquet a sous-modules (packaging, toml...) echouait.
+Corrige (demande 172, PYTHON3) : les paquets a sous-modules
+s'importent ; PYTHONPATH accepte aussi ";" et les lettres d'unite.
   OS2PC CONDA.PAS                           -> CONDA.EXE
 
 ZeroConda (ZCONDA.EXE, dossier Developer Kit)
