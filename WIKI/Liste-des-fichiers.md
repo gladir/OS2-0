@@ -719,6 +719,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>SQLCMD : clone de SQL Server en ligne de commande (copie de SQLCMD.PAS de DEV-COOLS) qui lit et écrit directement les fichiers .MDF ; programme séparé, lancé par SQL Developer pour les bases .MDF.</td>
 		</tr>
 		<tr>
+			<td><b>ST.PAS</b></td>
+			<td>Commande ST (objet Zero Scream Tracker du dossier Multimédia, nouveau) : lecteur et éditeur de modules de musique .STM (Scream Tracker 2) et .MOD (M.K., FLT4/FLT8, 2CHN à 8CHN, 15 instruments) en mode texte, à la façon de Scream Tracker 2.2 ; plein écran ou fenêtre OS/2 ; éditeur de patterns, ordres, samples (.WAV, .SMP, brut), bibliothèque, écran de lecture à vumètres ; mixage dans un fil séparé (interpolation, stéréo de l'Amiga) joué par MDM.DLL ; enregistre en .STM et en .MOD ; modules d'exemple originaux <code>IMAGE/ST</code> dans <code>C:\ST</code> ; options <code>/PLAY</code>, <code>/WAV</code>, <code>/TEST</code>. Voir <a href="Programmes-Multimédia#zero-scream-tracker-stpas">Zero Scream Tracker</a>.</td>
+		</tr>
+		<tr>
+			<td><b>TOOLS/MKMODS.PY</b></td>
+			<td>Outil hôte (nouveau) : écrit les modules d'exemple originaux de Zero Scream Tracker dans <code>IMAGE/ST</code> (ETOILES.MOD, CASCADE.STM, HORIZON.MOD, RETRO.MOD : samples synthétisés, compositions faites par programme) avec <code>python3 TOOLS/MKMODS.PY</code> ; la construction n'en a pas besoin.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/VIRTUAL.PAS</b></td>
 			<td>Virtualisation (dossier Système OS2-Zero du bureau) : gestionnaire de machines virtuelles à la façon de VirtualBox, avec les menus et l'apparence d'OS/2 ; machines au format de VirtualBox (.vbox, disques VHD, VDI, IMG) exécutées directement sur le processeur par AMD-V, Intel VT-x ou le mode virtuel 8086 du 80386 (KrnVirt du noyau), menu Information de virtualisation ; type de système en liste déroulante, image ISO d'installation de MSDOS-0, UNIX-0, OS2-Zero ou Pasdows95 téléchargée de GitHub puis installée, CD-ROM El Torito, contrôleurs IDE ATA/ATAPI, modes VGA planaires émulés.</td>
 		</tr>

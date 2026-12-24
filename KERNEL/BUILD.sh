@@ -1236,6 +1236,14 @@ Exemples AMIGA "$ROOT"/IMAGE/AMIGA/*.*
 # feuilles d'exemple IMAGE/123/*.WK1 (BUDGET, PRET, CLIENTS, VENTES, ecrites
 # par "123 /EXEMPLES") vont dans C:\123, ou 123 se place lance sans fichier
 Exemples 123 "$ROOT"/IMAGE/123/*.WK1
+# Dossier Multimedia : Zero Scream Tracker (ST.PAS, a la racine : compile
+# avec les commandes ; aussi commande ST), lecteur et editeur de modules
+# .STM et .MOD en mode texte a la facon de Scream Tracker 2.2 (plein ecran
+# ou fenetre OS/2, son par MDM.DLL). Les modules d'exemple IMAGE/ST
+# (ETOILES.MOD, CASCADE.STM, HORIZON.MOD 8 canaux, RETRO.MOD 15
+# instruments : des compositions originales, samples synthetises, ecrits
+# par TOOLS/MKMODS.PY) vont dans C:\ST, ou ST se place lance sans fichier
+Exemples ST "$ROOT"/IMAGE/ST/*.MOD "$ROOT"/IMAGE/ST/*.STM
 # Emulateur C64 (dossier Systeme OS2-Zero : Fenetre C64 et C64 plein
 # ecran) : un seul source, APPS/C64.PAS ; 6510, VIC-II, SID, deux CIA et le
 # lecteur 8 (repertoire C:\C64, images .D64). La ROM n'est pas celle du C64 :

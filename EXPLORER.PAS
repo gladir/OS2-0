@@ -2213,6 +2213,26 @@ Begin
   IsPmProgram := R;
 End;
 
+{ .MOD : module de musique (Zero Scream Tracker) ou source Modula-2 ? Un
+  module a des octets nuls dans ses 600 premiers octets (titre et noms des
+  samples completes par des zeros), jamais un source }
+Function IsMusicMod(Path : String) : Boolean;
+Var H, A, I : LongInt; B : Array[0..599] Of Byte;
+Begin
+  IsMusicMod := False;
+  H := 0; A := 0;
+  If DosOpen(Z(Path), LongInt(@H), LongInt(@A), 0, 0, 1, $40, 0) <> 0 Then Exit;
+  A := 0;
+  If DosRead(H, LongInt(@B), 600, LongInt(@A)) <> 0 Then A := 0;
+  Dummy := DosClose(H);
+  For I := 0 To A - 1 Do
+    If B[I] = 0 Then
+    Begin
+      IsMusicMod := True;
+      Exit;
+    End;
+End;
+
 
 Procedure OpenFile(P : String);
 Var X, A : String;
@@ -2246,6 +2266,14 @@ Begin
       { feuille de Lotus 1-2-3 : Zero 1-2-3, programme en mode texte (VIO),
         lance dans sa propre session comme un .EXE, dans ce dossier }
       RunProgram(AppPath('123.EXE'), QArg(P), CurPath);
+      Exit;
+    End
+    Else If ((X = 'STM') Or ((X = 'MOD') And IsMusicMod(P))) And (AppPath('ST.EXE') <> '') Then
+    Begin
+      { module de musique (.STM, ou .MOD qui n'est pas un source Modula-2) :
+        Zero Scream Tracker, programme en mode texte (VIO), lance dans sa
+        propre session ; il charge le module et le joue }
+      RunProgram(AppPath('ST.EXE'), QArg(P), CurPath);
       Exit;
     End
     Else If ((X = 'MPP') Or (X = 'MPT') Or (X = 'MPX')) And (AppPath('DAVIDSON.EXE') <> '') Then

@@ -2944,6 +2944,42 @@ SQLCMD --createmdf[=fichier.mdf]
 SQLCMD -S VENTES.MDF -q "SELECT * FROM CLIENTS"
 :exmp.
 :p.Tapez :hp2.SQLCMD /?:ehp2. pour l'aide compl&eg.te.
+:h2 res=395 id=C_ST.ST
+:i1.ST
+:i1.Zero Scream Tracker
+:i1.STM
+:i1.MOD
+:p.:hp2.ST:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+ST [fichier.MOD | fichier.STM]
+ST /PLAY fichier
+ST /WAV fichier sortie.WAV
+ST /TEST
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2.fichier:ehp2.
+:pd.module &ag. charger et &ag. jouer dans l'interface
+:pt.:hp2./PLAY fichier:ehp2.
+:pd.joue le morceau en mode texte simple, jusqu'&ag. la fin du morceau ou &Ea.chap
+:pt.:hp2./WAV f s.WAV:ehp2.
+:pd.&ea.crit le morceau dans un fichier WAV (16 bits, 44,1 kHz, st&ea.r&ea.o)
+:pt.:hp2./TEST:ehp2.
+:pd.essais automatiques (r&ea.sultats sur le port s&ea.rie COM1)
+:pt.:hp2./?:ehp2.
+:pd.aide
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Zero Scream Tracker est un lecteur et un &ea.diteur de modules de musique en mode texte (80 x 25, session plein &ea.cran ou fen&ec.tre OS/2), &ag. la fa&cc.on de Scream Tracker 2.2 &colon. formats .STM (Scream Tracker 2, 4 canaux, effets A &ag. J) et .MOD (M.K., M!K!, FLT4, FLT8, 2CHN &ag. 8CHN, ancien format &ag. 15 instruments).
+:p.Le son est mix&ea. par un fil s&ea.par&ea. (44,1 kHz, 16 bits, st&ea.r&ea.o Amiga, interpolation lin&ea.aire) et envoy&ea. &ag. la carte son par MDM.DLL &colon. la musique continue pendant l'&ea.dition. Sans carte son, la lecture est muette mais l'affichage suit.
+:p.Touches &colon. F1 aide, F2 patterns, F3 samples, F4 ordres, F5 jouer le morceau, F6 jouer le pattern, F7 jouer depuis la ligne, F8 arr&ec.ter, F9 biblioth&eg.que, &Ea.chap ou Alt la barre de menus. Sans fichier, ST se place dans C&colon.\ST (modules d'exemple).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+ST C&colon.\ST\ETOILES.MOD
+ST /PLAY C&colon.\ST\CASCADE.STM
+:exmp.
+:p.Tapez :hp2.ST /?:ehp2. pour l'aide compl&eg.te.
 :h2 res=204 id=C_SUBST.SUBST
 :i1.SUBST
 :p.:hp2.SUBST:ehp2. (commande externe)
