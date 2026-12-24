@@ -2263,6 +2263,16 @@ traditionnels, composant Jeux de l'installation) :
   blanc puis sa case d'arrivee (point jaune) ; Ctrl+Z annule le tour.
   Porte du prototype BACKGAM.PAS de 7iles. /AUTO : l'ordinateur joue
   les deux couleurs.
+  Nouveau (demande 191) : sons (des secoues puis lances, pion deplace,
+  pion frappe, pion sorti, aucun coup possible, coup refuse, victoire et
+  defaite ; Partie -> Sons) ; curseur de case (fleches, Entree, Tab) et
+  manette de jeu (menu Manette : croix ou stick deplacent le curseur, A
+  lance les des, choisit puis joue le pion, X pion suivant, B annule le
+  choix, Y remet le tour, Start nouvelle partie) ; mode Demonstration
+  (Partie -> Demonstration ou D, ou /AUTO : l'ordinateur joue les deux
+  couleurs, un pas toutes les 0,45 s ; un clic, une touche ou le menu
+  l'arrete). Reglages dans BACKGAM.INI. /NOSOUND ; /TEST : essais sur
+  COM1.
   En ligne : Partie -> Jouer en ligne... (identifiant BACKGAM) :
   chaque joueur voit ses pions en blanc, en bas a droite. Le lancer
   d'ouverture vient de la graine commune du salon ; ensuite le joueur
