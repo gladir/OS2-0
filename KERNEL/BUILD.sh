@@ -1243,10 +1243,14 @@ Exemples C64 "$ROOT"/IMAGE/C64/*.*
 # Apple II (dossier Systeme OS2-Zero : Fenetre Apple II et Apple II plein
 # ecran) : la ROM maison d'abord, APPS/APPLEROM.PAS (moniteur et BASIC
 # compatible Applesoft ecrits en Pascal), compilee par OS2PC -CAPPLEIIROM
-# (compilateur Pascal -> 6502 R65 d'OS2PC) en une image de 12 Ko
-# ($D000-$FFFF) ; puis l'emulateur, APPS/APPLE2.PAS (6502, 48 Ko et carte
-# langage, texte, basse et haute resolution, haut-parleur, manettes,
-# Disk II). Les exemples de IMAGE/APPLE2 vont dans C:\APPLE2 avec la ROM :
+# (compilateur Pascal -> 6502 R65 d'OS2PC) en une image de 14 Ko
+# ($C800-$FFFF depuis la demande 153 : banque maison en $C800, points
+# d'entree d'Applesoft appeles par DOS 3.3 et ProDOS) ; puis l'emulateur,
+# APPS/APPLE2.PAS (6502, 48 Ko et carte langage, texte, basse et haute
+# resolution, haut-parleur, manettes, Disk II avec images .DSK .DO .PO
+# .NIB .WOZ .2MG, disque dur ProDOS .HDV en connecteur 5 ; une ROM
+# d'origine fournie par l'utilisateur, C:\APPLE2\APPLE2.ROM, est prise si
+# elle existe : aucune n'est livree). Les exemples de IMAGE/APPLE2 vont dans C:\APPLE2 avec la ROM :
 # programmes BASIC (.BAS, en texte) et programmes Pascal (.PAS) compiles
 # par OS2PC -CAPPLEIIBIN en binaires de DOS 3.3 (.BIN)
 echo "== Apple II (OS2PC -CAPPLEIIROM : APPS/APPLEROM.PAS ; OS2PC : APPS/APPLE2.PAS)"

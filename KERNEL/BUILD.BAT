@@ -912,8 +912,11 @@ IF NOT EXIST ..\BUILD\CD\C64\BONJOUR.PRG GOTO ERREUR
 IF NOT EXIST ..\BUILD\CD\C64\DEMO.PRG GOTO ERREUR
 REM Apple II (dossier Systeme OS2-Zero : Fenetre Apple II et Apple II plein
 REM ecran) : la ROM maison APPS\APPLEROM.PAS (moniteur et BASIC compatible
-REM Applesoft en Pascal) compilee par OS2PC -CAPPLEIIROM en 12 Ko ($D000-$FFFF),
-REM puis l'emulateur APPS\APPLE2.PAS ; exemples de IMAGE\APPLE2 (.BAS en
+REM Applesoft en Pascal) compilee par OS2PC -CAPPLEIIROM en 14 Ko ($C800-$FFFF
+REM depuis la demande 153 : banque maison en $C800, points d'entree pour DOS 3.3
+REM et ProDOS), puis l'emulateur APPS\APPLE2.PAS (Disk II .DSK .DO .PO .NIB .WOZ
+REM .2MG, disque dur ProDOS .HDV en connecteur 5, C:\APPLE2\APPLE2.ROM d'origine
+REM prise si l'utilisateur l'a mise) ; exemples de IMAGE\APPLE2 (.BAS en
 REM texte, .PAS compiles par OS2PC -CAPPLEIIBIN en .BIN) dans C:\APPLE2
 ECHO == Apple II (OS2PC -CAPPLEIIROM : APPS\APPLEROM.PAS ; OS2PC : APPS\APPLE2.PAS)
 IF NOT EXIST ..\BUILD\CD\APPLE2\NUL MD ..\BUILD\CD\APPLE2

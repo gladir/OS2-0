@@ -26,7 +26,10 @@ Fonctionnement
     trame de 60 Hz. Les codes non documentes avancent sans rien faire ;
     le code $02 (absent du 6502) sert aux services de l'emulateur
     (amorce du Disk II), ce qui ne gene aucun programme.
-  - ROM : 12 Ko de $D000 a $FFFF, lus dans C:\APPLE2\OS2ZERO.ROM. C'est
+  - ROM : 14 Ko de $C800 a $FFFF (demande 153 ; 12 Ko de $D000 a $FFFF
+    avant), lus dans C:\APPLE2\OS2ZERO.ROM : les 2 premiers Ko sont une
+    banque de ROM maison en $C800-$CFFF, toujours visible (aucune carte
+    emulee n'a de ROM d'extension $C800). C'est
     la ROM MAISON d'OS2-Zero, ecrite en Pascal (APPS/APPLEROM.PAS) et
     compilee par OS2PC -CAPPLEIIROM (compilateur Pascal -> 6502 R65,
     inclus dans OS2PC) : moniteur compatible (points d'entree COUT,
@@ -36,7 +39,9 @@ Fonctionnement
     memes messages d'erreur, nombres en 5 octets). Elle ne reprend
     aucun octet des ROM d'Apple ni de Microsoft. Une autre ROM de 12 Ko
     (ou la fin d'une image de 16 ou 20 Ko) se charge par /ROM: ou par
-    Fichier -> Charger une autre ROM.
+    Fichier -> Charger une autre ROM. Sans /ROM:, C:\APPLE2\APPLE2.ROM
+    est prise si elle existe : la ROM d'origine de l'Apple II+ (12 Ko),
+    que l'utilisateur fournit (OS2-Zero n'en livre aucune).
   - Clavier : $C000 (bit 7 : touche prete) et $C010 ; tampon de 64 Ko
     pour le collage du presse-papiers (Fichier -> Coller), tape a la
     cadence ou le programme lit le clavier. Minuscules -> majuscules,
@@ -65,9 +70,27 @@ Fonctionnement
     (connecteur 6) charge le secteur 0 en $0800 et saute en $0801 comme
     la carte d'origine, puis les secteurs suivants par le point d'entree
     $C65C : c'est le chemin pris par les secteurs d'amorce de DOS 3.3
-    et de ProDOS, mais faute d'images libres de droits, ce niveau de
-    compatibilite n'a ete essaye qu'avec des disquettes maison
-    (/TEST : amorce, lecture et ecriture d'une piste par le registre).
+    et de ProDOS. (Demande 153 : DOS 3.3 et ProDOS 2.4 avec BASIC.SYSTEM
+    ont ete essayes, avec la ROM maison et avec une ROM d'origine.) Le
+    moteur s'arrete une seconde apres $C088 (comme le vrai lecteur) et
+    une lecture sur deux rend 0 (registre vide entre deux quartets) :
+    la RWTS de DOS 3.3 reconnait ainsi un disque qui tourne. Le bloc
+    d'amorce de ProDOS recopie $C65C-$C6EA de la carte et le modifie :
+    un service (02 03 en $C663) lit alors un secteur de la piste sous
+    la tete comme le code d'origine.
+    Formats (demande 153) : .DSK/.DO, .PO (140 Ko, lecture et ecriture),
+    .NIB (35 pistes de 6656 quartets, lecture et ecriture : la piste est
+    rendue telle quelle), .WOZ 1 et 2 (lecture seule : les bits de chaque
+    piste passent par le registre a decalage pour donner les quartets,
+    longueur de piste propre), .2MG (en-tete de 64 octets, image DOS,
+    ProDOS ou NIB de 5,25 pouces ; l'en-tete est garde a l'ecriture).
+  - Connecteur 5 (demande 153) : disque dur ProDOS (carte de blocs
+    maison, sans ROM d'origine), image .HDV ou .PO (blocs de 512 octets
+    dans l'ordre de ProDOS, 32 Mo au plus) ou .2MG au format ProDOS, lue
+    et ecrite bloc par bloc dans le fichier. ProDOS le trouve par
+    l'empreinte de $C501-$C507 et appelle son pilote en $C50A (service
+    5) ; sans disquette dans le lecteur 1, l'amorce passe au disque dur
+    (service 4). Voir HdInsert et HostTrap.
     Les protections contre la copie (pistes non standard, minutage fin
     du registre a decalage) ne sont pas reproduites.
   - Connecteur 7 : carte de service d'OS2-Zero : SAVE NOM et LOAD NOM du
@@ -75,7 +98,8 @@ Fonctionnement
     texte (NOM.BAS) dans C:\APPLE2.
   - Programmes : .BIN (en-tete de 4 octets : adresse et longueur, comme
     BSAVE ; produits par OS2PC -CAPPLEIIBIN) charges puis lances ; .BAS
-    (texte) tapes puis RUN ; .DSK/.DO/.PO inseres puis demarrage.
+    (texte) tapes puis RUN ; .DSK/.DO/.PO/.NIB/.WOZ/.2MG inseres puis
+    demarrage ; .HDV monte dans le connecteur 5 puis demarrage.
 
   Le frontal reprend celui de l'emulateur Atari ST (APPS/ATARIST.PAS) :
   un fil d'emulation (trames de 1/60 s rythmees par DosSleep, vitesse
@@ -85,7 +109,9 @@ Fonctionnement
   640 x 480 en 256 couleurs, ou VGA 16 couleurs avec /VGA) : Ctrl+Echap
   revient au bureau, Ctrl+Fin quitte. Reglages dans OS2.INI
   (application APPLE2). APPLE2 /TEST fait les essais sur COM1 (BASIC,
-  LIST, chaines, binaire, moniteur, Disk II) ; /TRACE:n y ajoute la
+  LIST, chaines, binaire, moniteur, Disk II ; demande 153 : points
+  d'entree d'Applesoft appeles par DOS 3.3 et ProDOS, .NIB et .WOZ faits
+  en memoire, disque dur C:\APPLE2\ESSAI.HDV) ; /TRACE:n y ajoute la
   trace des n premieres instructions.
 
   Exemples (C:\APPLE2) : BONJOUR, GAMME et BARRES (Pascal compile par

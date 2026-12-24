@@ -2,12 +2,22 @@
   @created: 2026
   @website(https://www.gladir.com/os2-0)
   @abstract(Target: OS2PC -CAPPLEIIROM)
-  @description: APPLEROM - ROM maison de l'Apple II (12 Ko, $D000-$FFFF)
+  @description: APPLEROM - ROM maison de l'Apple II (14 Ko, $C800-$FFFF)
                 pour l'emulateur APPLE2 d'OS2-Zero : moniteur et BASIC
                 compatible Applesoft, ecrits en Pascal.
 }
 
 { Compilation : OS2PC -CAPPLEIIROM APPS\APPLEROM.PAS OS2ZERO.ROM
+
+  Taille (demande 153) : 14 Ko, de $C800 a $FFFF (directive IMAGE $C800,$FFFF).
+  Les 12 Ko de $D000-$FFFF etaient pleins (11 octets libres) ; les 2 Ko
+  de $C800-$CFFF sont une banque de ROM maison, toujours visible dans
+  l'emulateur (aucune carte de l'emulateur n'utilise sa ROM d'extension
+  $C800 : le Disk II n'a que $C600, le disque dur ProDOS que $C500). Le
+  compilateur y range les plus gros sous-programmes (PtrGet, les mots
+  cles, FOUT, la boucle du moniteur, le ramasse-miettes...). APPLE2
+  charge les 2 premiers Ko en $C800 et les 12 suivants en $D000 ; une
+  ROM d'origine de 12 Ko reste lue comme avant ($C800 vide).
 
   Cette ROM remplace les ROM d'origine de l'Apple II+ (proprietaires) :
   rien n'y est copie, tout est ecrit ici, en Pascal compile pour le 6502
@@ -40,16 +50,26 @@
     CHRGOT en $B7), les variables au meme format (7 octets, nombres de 5
     octets, entiers %, chaines $) ; HIMEM: est en $9600 au demarrage ;
     l'entree a froid est en $E000, a chaud en $E003, & passe par $3F5,
-    USR par $0A. Les adresses internes d'Applesoft (sous-programmes
-    appeles par certains programmes en langage machine, par DOS 3.3 pour
-    RUN et LOAD) ne sont pas reprises : DOS 3.3 et ProDOS demarrent, mais
-    leurs commandes qui appellent le BASIC ne marchent pas toutes.
+    USR par $0A. Les adresses internes d'Applesoft ne sont pas toutes
+    reprises, mais (demande 153) celles qu'appellent DOS 3.3 et
+    BASIC.SYSTEM de ProDOS le sont (voir la fin du fichier) : RESTART
+    $D43C/$D43F, FIX.LINKS $D4F2, FNDLIN $D61A, SETPTRS $D665, NEWSTT
+    $D7D2, la trace $D80E-$D812, EXECUTE.STATEMENT $D820, l'erreur
+    $D865 (X = numero, ONERR), LINPRT $ED24, NORMAL $F273 ; et dans le
+    moniteur INSDS2 $F88E (LENGTH $2F, relogeur de DOS 3.3), OLDBRK
+    $FA59, INPORT $FE8B, OUTPORT $FE95, IORTS $FF58, $FE1F (RTS) et
+    $FBB3 = $EA (Apple II+). Les memes adresses de page zero que l'Apple
+    II+ servent : REMSTK $F8 (pile a l'instruction), TRCFLG $F2 (TRACE),
+    LOCK $D6, ERRFLG $D8, ERRNUM $DE, ONERR $F4. Ainsi DOS 3.3 (CATALOG,
+    SAVE, LOAD, RUN, BLOAD, BSAVE, BRUN, INIT, erreurs par ONERR) et
+    ProDOS 2.4 avec BASIC.SYSTEM (CAT, PREFIX, CREATE, SAVE, LOAD, RUN,
+    -fichier, BSAVE, BRUN) marchent comme avec la ROM d'origine.
 
   Le moniteur (CALL -151 ou ]CALL -151, invite *) : adresse (affiche un
   octet), adr1.adr2 (zone), adr: octets (modifie), adrG (lance),
   destination<debut.finM (copie), Ctrl-E (registres), Ctrl-Y ($3F8),
   Ctrl-C ou Ctrl-B (retour au BASIC), et le Retour seul (suite de la
-  zone). Faute de place dans les 12 Ko, il n'y a ni desassembleur (L),
+  zone). Faute de place dans la ROM, il n'y a ni desassembleur (L),
   ni mini-assembleur, ni comparaison (V), ni lecture et ecriture sur
   cassette (R, W) : ces commandes font sonner la cloche.
 

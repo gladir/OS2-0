@@ -4504,8 +4504,9 @@ Begin
     l'Atari ST }
   DefAdd('D64 T64', 'C:\C64.EXE' + F);
   { images de disquette de l'Apple II (Disk II : .DSK et .DO ordre de
-    DOS 3.3, .PO ordre de ProDOS) : l'emulateur Apple II demarre dessus }
-  DefAdd('DSK DO PO', 'C:\APPLE2.EXE' + F);
+    DOS 3.3, .PO ordre de ProDOS ; .NIB, .WOZ, .2MG ; .HDV disque dur
+    ProDOS) : l'emulateur Apple II demarre dessus }
+  DefAdd('DSK DO PO NIB WOZ 2MG HDV', 'C:\APPLE2.EXE' + F);
   { archives, images de disque, telechargement }
   DefAdd('ZIP ARJ LZH LHA ARC ZOO GZ TGZ TAR BZ2 TBZ Z XZ LZM PAK CPI CPIO', 'C:\ARCHIVE.EXE' + F);
   DefAdd('ISO GRV', 'C:\GRAVEUR.EXE' + F);
