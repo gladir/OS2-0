@@ -66,7 +66,8 @@
     * defaut d'OS2PC contourne : une variable initialisee
       (Var X: T = valeur) est emise a zero ; Infinity lisait donc 0.0
       (float('inf') = 0.0, math.isinf faux). Constante typee a la
-      place (InfBits), et WinUmaskVal fixe a l'usage ;
+      place (InfBits), et WinUmaskVal fixe a l'usage (defaut corrige dans
+      OS2PC par la demande 177 ; le contournement reste, sans effet) ;
     * entiers de 64 bits : les raccourcis de IntMul et IntShl
       employaient Abs(), faux pour -2**63 ; sum() d'entiers passe par
       IntAdd (grands entiers au-dela de 64 bits, comme CPython) ;
@@ -81,7 +82,9 @@
     * paquets installes par CONDA : second defaut d'OS2PC contourne, un
       constructeur [x] passe a un parametre de type tableau dynamique
       (TValArr) est compile comme un ensemble ; __path__ d'un paquet
-      n'etait pas une liste ("unknown location"). PYTHONPATH accepte ';'
+      n'etait pas une liste ("unknown location") (defaut corrige dans OS2PC
+      par la demande 177 ; le tableau reste construit dans une variable).
+      PYTHONPATH accepte ';'
       et les lettres d'unite. Chercheurs de sys.meta_path (six),
       importlib.util.spec_from_loader, object.__new__ des sous-classes
       de module et de property, __get__ des methodes natives (attrs),
@@ -645,7 +648,9 @@ End;
   (Var X: T = valeur, syntaxe de Free Pascal) et la laisse a zero :
   Infinity valait 0.0, float('inf') aussi, d'ou math.isinf(float('inf'))
   = False. Les bits de l'infini sont maintenant une constante typee (qu'il
-  initialise bien) et Infinity une fonction. }
+  initialise bien) et Infinity une fonction. Demande 177 : OS2PC
+  initialise maintenant ces variables ; ce contournement reste, sans
+  effet sur le resultat. }
 Const
  InfBits: QWord = $7FF0000000000000;
 
@@ -35132,7 +35137,8 @@ Begin
   { demande 172 : tableau construit dans une variable. OS2PC compile mal
     un constructeur [x] passe a un parametre de type tableau dynamique
     (TValArr) : __path__ n'etait pas une liste et l'import d'un
-    sous-module du paquet echouait ("unknown location"). }
+    sous-module du paquet echouait ("unknown location"). Corrige dans
+    OS2PC (demande 177) ; la variable reste, sans effet. }
   SetLength(pa, 1);
   pa[0] := VStr(pkgdir);
   DictSetS(m.idict, '__path__', VObj(ListFromVals(pa)));
@@ -38152,7 +38158,7 @@ Var
    stockage pour que le script qui lit la valeur precedente ne soit pas
    surpris - aucune politique de creation de fichier n'en depend ici. }
  WinUmaskVal: Int64;
- WinUmaskSet: Boolean;   { demande 172 : OS2PC ignorait "= $1FF" }
+ WinUmaskSet: Boolean;   { demande 172 : OS2PC ignorait "= $1FF" (corrige, demande 177) }
 
 Function PxUmask(a: PVal; n: Integer; kw: TPyDict): TVal;
 Begin

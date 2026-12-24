@@ -11360,6 +11360,40 @@ Begin
   End;
 End;
 
+{ VarInitFollows : I sur le type d une declaration de variable
+  (apres ':') ; vrai si un '=' suit le type au premier niveau avant le
+  ';' (variable initialisee de Free Pascal : Var X : T = valeur ;).
+  Les '=' entre parentheses, crochets ou dans un Record ... End (valeurs
+  par defaut d un type procedural) ne comptent pas. }
+Function VarInitFollows(I : LongInt) : Boolean;
+Var D : LongInt; U : TString;
+Begin
+  VarInitFollows := False;
+  D := 0;
+  While I < TokenCount Do
+  Begin
+    If TokenPool^[I]^.Kind = TK_PUNCT Then
+    Begin
+      If TokIsP(I, '(') Or TokIsP(I, '[') Then Inc(D)
+      Else If TokIsP(I, ')') Or TokIsP(I, ']') Then Dec(D)
+      Else If TokIsP(I, ';') And (D <= 0) Then Exit;
+    End
+    Else If TokenPool^[I]^.Kind = TK_KEYWORD Then
+    Begin
+      U := StrUpperCase(TokenPool^[I]^.Val);
+      If (U = 'RECORD') Or (U = 'OBJECT') Or (U = 'CLASS') Then Inc(D)
+      Else If U = 'END' Then Dec(D)
+      Else If (D <= 0) And ((U = 'BEGIN') Or (U = 'VAR') Or (U = 'CONST') Or (U = 'TYPE')) Then Exit;
+    End
+    Else If (D <= 0) And (TokenPool^[I]^.Kind = TK_OP) And (TokenPool^[I]^.Val = '=') Then
+    Begin
+      VarInitFollows := True;
+      Exit;
+    End;
+    Inc(I);
+  End;
+End;
+
 Procedure ParseDataDecls;
 Var
   I       : LongInt;
@@ -11538,6 +11572,35 @@ Begin
           { Lire le type }
           TName := '';
           TIdx  := -1;
+
+          { Var X : T = valeur ; (Free Pascal) : variable initialisee, codee
+            comme une constante typee (donnee initialisee DK_INIT) ; le '=' et
+            la valeur etaient sautes et la variable restait a zero }
+          If (NCount = 1) And VarInitFollows(I) Then
+          Begin
+            TIdx := ParseTypeExprAt(I);
+            If TokIsOp(I, '=') Then Inc(I);
+            ElemSz := TypeSizeofIdx(TIdx);
+            If ElemSz < 1 Then ElemSz := 4;
+            ArrElem := DataInitAlloc(ElemSz);
+            EncodeConstInitAt(TIdx, I, ArrElem);
+            If ArrElem >= 0 Then
+              DIdx := DataAdd(TP_VAR_PFX + Names[0], DK_INIT, ArrElem, '', ElemSz, 0)
+            Else
+              DIdx := DataAddStruct(TP_VAR_PFX + Names[0], ElemSz);
+            SIdx := SymAdd(Names[0], SK_VAR, TIdx);
+            If SIdx >= 0 Then
+            Begin
+              SymTab^[SIdx]^.IsGlobal := True;
+              SymTab^[SIdx]^.Offset   := DIdx;
+            End;
+            While (I < TokenCount) And Not TokIsPunct(I, ';') Do
+            Begin
+              If TokIsPunct(I, '(') Or TokIsPunct(I, '[') Then SkipBalancedAt(I) Else Inc(I);
+            End;
+            If I < TokenCount Then Inc(I);
+            Continue;
+          End;
 
           { Verifier si c'est ARRAY[lo..hi] OF TypeElem (bornes constantes, element quelconque) }
           If (I < TokenCount) And (TokenPool^[I]^.Kind = TK_KEYWORD) And
@@ -12884,6 +12947,26 @@ Begin
     Not Is68kTarget And (Opts.DestTarget <> DEST_CRAY1) And (Not Opts.Dos16Mode);
 End;
 
+{ LocalVarInitAt : Var X : T = valeur ; dans une routine (Free Pascal) :
+  la valeur est codee une fois dans une donnee initialisee (_TPST_n, comme
+  une constante typee locale) et recopiee dans la variable a chaque entree
+  dans la routine (prologue, EmitProcedures) ; InitVal garde n. Avant, le
+  '=' et la valeur etaient sautes et la variable gardait le contenu du cadre }
+Procedure LocalVarInitAt(PI, LI, TI, Sz : LongInt; Var I : LongInt);
+Var Base : LongInt;
+Begin
+  If Not TokIsOp(I, '=') Then Exit;
+  Inc(I);
+  If Sz < 4 Then Sz := 4;
+  Base := DataInitAlloc(Sz);
+  If Base < 0 Then Exit;
+  EncodeConstInitAt(TI, I, Base);
+  Inc(StaticVarSeq);
+  DataAdd(TP_STA_PFX + IntToStr_(StaticVarSeq), DK_INIT, Base, '', Sz, 0);
+  ProcTab^[PI]^.Locals^[LI].HasInit := True;
+  ProcTab^[PI]^.Locals^[LI].InitVal := StaticVarSeq;
+End;
+
 Procedure ParseLocalConstType(PI : LongInt; Var I : LongInt; Var LC : LongInt);
 Var
   IsType : Boolean;
@@ -13548,6 +13631,8 @@ Var
                       ProcTab^[NI]^.Locals^[NK].Offset := -NLocalOfs;
                     End;
                   End;
+                  If (Not AbsFound) And (NLC = NGrpSt + 1) Then
+                    LocalVarInitAt(NI, NGrpSt, NLTIdx, NLSz, I);
                 End;
                 While (I < TokenCount) And
                       Not ((TokenPool^[I]^.Kind = TK_PUNCT) And
@@ -14008,6 +14093,8 @@ Begin
                     ProcTab^[PI]^.Locals^[J].Offset := -LocalOfs;
                   End;
                 End;
+                If (Not AbsFound) And (LC = GrpStart + 1) Then
+                  LocalVarInitAt(PI, GrpStart, LTIdx, LSz, I);
                 If AbsFound And AbsInd Then
                 Begin
                   For J := GrpStart To LC - 1 Do
@@ -17576,7 +17663,15 @@ End;
   (_TPRT_ASTRNEW, libere en fin d instruction) ; empile High puis l adresse.
   [] : High = -1. Les AnsiString sont copiees sans compteur (le bloc ne
   vit que le temps de l appel). }
-Procedure PushArrayCtor(PI, ElemT : LongInt);
+{ PushArrayCtor : [e1, e2, ...] passe a un parametre tableau ouvert
+  (Dyn faux : High puis adresse empiles) ou a un parametre tableau
+  dynamique (Dyn vrai : un vrai tableau dynamique temporaire, compteur 0,
+  [p-4] = High, inscrit dans ASTRLIST et libere en fin d instruction s il
+  n a pas ete garde ; les elements geres (AnsiString, tableaux
+  dynamiques) recoivent une reference ; seule son adresse est empilee).
+  Avant, le constructeur passe a un tableau dynamique etait compile comme
+  un ensemble (SETBUF) dont l adresse tenait lieu de tableau. }
+Procedure PushArrayCtor(PI, ElemT : LongInt; Dyn : Boolean);
 Var N, J, Depth, Sz, I : LongInt;
 Begin
   N := 0;
@@ -17599,7 +17694,7 @@ Begin
   If N = 0 Then
   Begin
     EPMatch(']');
-    EmitInstr('PUSH -1');
+    If Not Dyn Then EmitInstr('PUSH -1');
     EmitInstr('PUSH 0');
     Exit;
   End;
@@ -17608,13 +17703,22 @@ Begin
   EmitAnsiTemp;
   EmitInstr('MOV ECX,' + IntToStr_(N * Sz));
   EmitInstr('CALL ' + TP_RT_PFX + 'ASTRNEW');
+  If Dyn Then EmitInstr('MOV DWORD PTR [EAX-4],' + IntToStr_(N - 1));
   For I := 0 To N - 1 Do
   Begin
     EmitInstr('PUSH EAX');
     WantCharLit := (TypeResolve(ElemT) = TY_IDX_CHAR);
     ParseExpr(PI);
     WantCharLit := False;
-    If TypeIsAnsi(ElemT) Then
+    If Dyn And TypeIsManaged(ElemT) Then
+    Begin
+      If TypeIsAnsi(ElemT) Then GenToAnsi;
+      EmitInstr('CALL ' + TP_RT_PFX + 'MGADDREF');
+      EmitInstr('MOV EBX,DWORD PTR [ESP]');
+      If I > 0 Then EmitInstr('ADD EBX,' + IntToStr_(I * Sz));
+      EmitInstr('MOV DWORD PTR [EBX],EAX');
+    End
+    Else If TypeIsAnsi(ElemT) Then
     Begin
       GenToAnsi;
       EmitInstr('MOV EBX,DWORD PTR [ESP]');
@@ -17631,7 +17735,7 @@ Begin
     If TokIsPunct(EP, ',') Then Inc(EP);
   End;
   EPMatch(']');
-  EmitInstr('PUSH ' + IntToStr_(N - 1));
+  If Not Dyn Then EmitInstr('PUSH ' + IntToStr_(N - 1));
   EmitInstr('PUSH EAX');
 End;
 
@@ -17642,7 +17746,7 @@ Begin
   If W32Fpu And TokIsPunct(EP, '[') And (PT >= 0) And (PT < TypeCount) And
      (TypeTab^[PT]^.BaseTypeIdx >= 0) Then
   Begin
-    PushArrayCtor(PI, TypeTab^[PT]^.BaseTypeIdx);
+    PushArrayCtor(PI, TypeTab^[PT]^.BaseTypeIdx, False);
     Exit;
   End;
   Up := '';
@@ -17732,6 +17836,10 @@ Var
       PushOpenArrayArg(PI, PT);
       Sz := 8;
     End
+    Else If W32Fpu And (PT >= 0) And (Not IsVarArg) And TypeIsDyn(PT) And
+            TokIsPunct(EP, '[') And (TypeTab^[TypeResolve(PT)]^.BaseTypeIdx >= 0) Then
+      { [a, b, c] vers un parametre tableau dynamique (Const ou valeur) }
+      PushArrayCtor(PI, TypeTab^[TypeResolve(PT)]^.BaseTypeIdx, True)
     Else If IsVarArg Then
     Begin
       { Parametre VAR : pousser l adresse de la variable }
@@ -18786,8 +18894,11 @@ Begin
   { Litteral chaine }
   If TokenPool^[EP]^.Kind = TK_STRING Then
   Begin
-    { contexte Char (affectation a un Char, parametre Char) : 'x' est le code du caractere }
-    If WantCharLit And (Length(TokenPool^[EP]^.Val) = 1) And (Not Is68kTarget) And
+    { contexte Char (affectation a un Char, parametre Char) : 'x' est le code du caractere ;
+      de meme devant In ('b' In S : l element est un caractere ; l adresse de la
+      chaine 'b' etait testee dans l ensemble, toujours faux ou au hasard) }
+    If (WantCharLit Or ((EP + 1 < EPEnd) And TokIsKw(EP + 1, 'IN'))) And
+       (Length(TokenPool^[EP]^.Val) = 1) And (Not Is68kTarget) And
        (Opts.DestTarget <> DEST_CRAY1) Then
     Begin
       EmitInstr('MOV EAX,' + IntToStr_(Ord(TokenPool^[EP]^.Val[1])));
@@ -18848,11 +18959,16 @@ Begin
       CurrPos := Pos lisait l adresse de la primitive POS au lieu du champ
       (GWBASIC : NEXT donnait Erreur de syntaxe). Meme code que la lecture
       d un champ implicite plus bas. }
+    { Les sous-programmes predefinis traites par leur nom plus bas (Mark,
+      Release, MaxAvail, MemAvail... : absents de la table des symboles)
+      sont masques de meme : With Pkgs^[K] Do M := Mark ne lisait pas le
+      champ Mark (aucun code : EAX gardait l adresse calculee avant, d ou
+      Mark := Mark + 5 -> 234 ; ZeroConda, demande 170) }
     If (TokenPool^[EP]^.Kind = TK_IDENT) And (WithDepth > 0) And
        (Not Is68kTarget) And (Opts.DestTarget <> DEST_CRAY1) And (Not Opts.Dos16Mode) And
-       Not TokIsPunct(EP + 1, '(') And (SymFind(Up) >= 0) Then
+       Not TokIsPunct(EP + 1, '(') Then
     Begin
-      If SymTab^[SymFind(Up)]^.IsExternal Then
+      If (SymFind(Up) < 0) Or SymTab^[SymFind(Up)]^.IsExternal Then
       Begin
         WI := WithFieldIndex(Up, WFOfs);
         If WI >= 0 Then
@@ -38113,7 +38229,12 @@ Begin
             Exit;
           End;
         End;
-        WantCharLit := (FileVarType(PI, VName) = TY_IDX_CHAR);
+        { Char : un litteral d un caractere donne son code (et non l adresse
+          de la chaine) ; TIdx (GetVarTypeIdx) couvre aussi Result d une
+          fonction Char (mode OBJFPC) et la variable Char d une routine
+          englobante, que FileVarType ne voit pas : Result := '/' rangeait
+          l octet faible de l adresse de la chaine '/' }
+        WantCharLit := (FileVarType(PI, VName) = TY_IDX_CHAR) Or (TIdx = TY_IDX_CHAR);
         ParseExpr(PI);
         WantCharLit := False;
         If (PI >= 0) And ProcTab^[PI]^.IsFunction And (ProcTab^[PI]^.Name = Up) Then
@@ -39078,7 +39199,7 @@ Begin
 End;
 
 Procedure RvPeephole;
-Var I, J, K, L, NOp, NOp2, NOp3, LMin, LMax, LN, A : LongInt;
+Var I, J, K, L, NOp, NOp2, NOp3, LMin, LMax, LN, A, NI : LongInt;
     S, S2, S3, M, M2, M3, O1, O2, O3, P1, P2, P3, Q1, Q2, Q3, L1, L2, L3, Inv : TString;
     LRef : ^TProcLongArr;
     LPos : ^TProcLongArr;
@@ -39212,12 +39333,19 @@ Begin
     If (Copy(S, 1, 8) <> 'MOV EAX,') And (Copy(S, 1, 9) <> 'LEA EAX,[') Then Begin Inc(I); Continue; End;
     Ok := True;
     Idx[0] := I;
+    { NI : nombre d instructions relevees apres la premiere (Idx[1..NI]
+      valides) ; la regle e en lit 7 : elle lisait Idx[6] et Idx[7] meme
+      quand une etiquette ou la fin du code venait plus tot (Idx[6]
+      jamais rempli, RvGet hors du tampon : Runtime error 216 en
+      compilant BROWSER.PAS) }
+    NI := 7;
     For K := 1 To 7 Do
     Begin
       Idx[K] := RvNx(Idx[K - 1]);
       If Not RvIsIns(Idx[K]) Then
       Begin
         Ok := K > 4;
+        NI := K - 1;
         Break;
       End;
     End;
@@ -39242,7 +39370,7 @@ Begin
         Continue;
       End;
     End
-    Else
+    Else If NI >= 7 Then
     Begin
       O1 := Copy(S, 9, 255);   { [V] }
       O2 := Copy(S2, 9, 255);
@@ -40042,6 +40170,33 @@ Begin
           EmitInstr('MOV DWORD PTR ' + EBPOfs(ProcTab^[FI]^.Params^[PK].Offset) + ',EAX');
         End;
     End;
+
+    { variables locales initialisees (Var X : T = valeur) : copie de leur
+      valeur initiale (donnee _TPST_n) a chaque entree }
+    If Not Is68kTarget And (Opts.DestTarget <> DEST_CRAY1) And (Not Opts.Dos16Mode) Then
+      For PK := 0 To ProcTab^[FI]^.LocalCount - 1 Do
+        If ProcTab^[FI]^.Locals^[PK].HasInit And (ProcTab^[FI]^.Locals^[PK].Name <> '') Then
+        Begin
+          CopySz := (ProcTab^[FI]^.Locals^[PK].Size + 3) And (Not 3);
+          If CopySz <= 32 Then
+          Begin
+            CopyOfs := 0;
+            While CopyOfs < CopySz Do
+            Begin
+              EmitInstr('MOV EAX,DWORD PTR [' + TP_STA_PFX + IntToStr_(ProcTab^[FI]^.Locals^[PK].InitVal) +
+                        '+' + IntToStr_(CopyOfs) + ']');
+              EmitInstr('MOV DWORD PTR ' + EBPOfs(ProcTab^[FI]^.Locals^[PK].Offset + CopyOfs) + ',EAX');
+              CopyOfs := CopyOfs + 4;
+            End;
+          End
+          Else
+          Begin
+            EmitInstr('LEA ESI,[' + TP_STA_PFX + IntToStr_(ProcTab^[FI]^.Locals^[PK].InitVal) + ']');
+            EmitInstr('LEA EDI,' + EBPOfs(ProcTab^[FI]^.Locals^[PK].Offset));
+            EmitInstr('MOV ECX,' + IntToStr_(CopySz));
+            EmitInstr('REP MOVSB');
+          End;
+        End;
 
     { Initialiser la valeur de retour a 0 pour les fonctions (chaine : tampon vide de l anneau) }
     If ProcTab^[FI]^.IsFunction Then

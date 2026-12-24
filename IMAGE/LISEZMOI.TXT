@@ -8341,6 +8341,21 @@ affectaient sans le savoir un texte trop long a un String[n] (24 sources :
 SSHSRV, WEBSRV, PMREXX, ZPSHELL, CLEORIUM, COBOLC, MODULA2C...) ont leur
 String[n] agrandi et gardent le meme comportement.
 
+OS2PC : variables initialisees, tableau dynamique, fonction Char, With (corrige)
+-------------------------------------------------------------------------------
+Demande 177. Var X : T = valeur; (syntaxe de Free Pascal) donnait une
+variable a zero : elle est maintenant initialisee comme une constante
+typee (tous les types), et une variable locale initialisee recoit sa
+valeur a chaque appel. [7, 8, 9] passe a un parametre de type tableau
+dynamique etait compile comme un ensemble (Length = 1) : c'est maintenant
+un vrai tableau temporaire. Dans une fonction Char, Result := '/' rendait
+un octet faux. Dans un With, un champ nomme comme une routine predefinie
+(Mark, Release, MemAvail, MaxAvail) n'etait pas lu. 'b' In S comparait
+l'adresse de la chaine 'b'. La lucarne (regle e) ne lit plus hors de son
+tampon. Les 440 programmes du depot compiles par l'ancien et le nouvel
+OS2PC : 436 identiques ; SVN, SFCLIENT, AGENTIA et ZEROCODE recoivent
+enfin les valeurs initiales de leurs variables.
+
 Pascal Developer : Ctrl+F9 qui ne faisait que compiler (corrige)
 ----------------------------------------------------------------
 Une demande recue pendant la compilation lancee par Ctrl+F9 (un autre
