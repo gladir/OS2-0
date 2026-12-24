@@ -124,6 +124,7 @@ Const
   WM_BUTTON1DBLCLK = $0073; WM_BUTTON2DOWN = $0074; WM_BUTTON2UP = $0075; WM_BUTTON2CLICK = $0416;
   WM_CHAR = $007A; WM_REQUEST = $1001;
   WM_LANGRELOAD = $1002;            { carnet : reconstruit apres un changement de langue }
+  WM_SYSSOUND = $1174;              { son du systeme confie au bureau par MDM.DLL (demande 174) }
   SC_CLOSE = $8004;
   { styles et fenetres }
   WS_VISIBLE = $80000000; WS_MINIMIZED = $01000000;
@@ -477,6 +478,16 @@ Const
     grise et carte d'extension verte. Numeros pris a l'ecart de la suite }
   IC_CLOCKSET = 465; OB_CLOCKSET = 165; ClkTitle = 'Date et heure';
   IC_DDINSTAL = 466;
+  { Multimedia : Zero Scream Tracker (ST.PAS, lecteur et editeur de
+    modules .STM et .MOD en mode texte, demande 175) : petit moniteur
+    noir au bandeau rouge dont l'ecran montre les quatre colonnes d'un
+    pattern ; OB_STMOD : module .MOD ou .STM ouvert par lui. Numeros pris
+    a l'ecart de la suite }
+  IC_STRACKER = 475; OB_STMOD = 175;
+  { Configuration du systeme : Son (SOUND.EXE, demande 174 : volume,
+    egaliseur, sons du systeme, carte son) : haut-parleur gris et ondes
+    bleues. Numero pris a l'ecart de la suite }
+  IC_SOUND = 480;
   { Systeme OS2-Zero : OS-9 Level I en fenetre et OS-9 Level I plein ecran
     (APPS/OS9.PAS, terminal OS-9 du Color Computer, emulateur du 68B09E et
     noyau OS-9 recrits en Pascal) : televiseur gris dont l'ecran vert
@@ -505,6 +516,11 @@ Const
   { ZeroCode : agent de programmation (Developer Kit) : fenetre de terminal
     noire (invite > _ et lignes de code) et bulle de conversation blanche }
   IC_ZEROCODE = 263;
+  { ZeroConda : interface de gestion des environnements et des paquets
+    Python (Developer Kit, APPS/ZCONDA.PAS, par la commande CONDA) :
+    anneau vert enroule (serpent stylise) sur trois paquets empiles.
+    Numero pris a l'ecart de la suite (objets ajoutes en meme temps) }
+  IC_ZCONDA = 287;
   { Multimedia : Televiseur (TV.PAS), syntoniseur TV (cle USB Mygica A681B) :
     televiseur a antenne en V, ecran a barres de couleur, boutons }
   IC_TV = 241;
@@ -587,6 +603,11 @@ Const
     cellules aux nombres verts, pointeur de cellule gris et petit
     histogramme rouge et jaune }
   IC_LOTUS123 = 390;
+  { Productivite : Zero dBASE (DBASE.PAS, d'apres le prototype DBASE.PAS de
+    Corail), gestionnaire de bases de donnees en mode texte facon dBASE III
+    Plus : cylindre de base de donnees cyan a bandes bleues et petite grille
+    d'enregistrements blanche aux lignes noires, au champ choisi en bleu }
+  IC_DBASE = 397;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4; CBS_OWNERDRAW = $0100;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1828,7 +1849,8 @@ Begin
       If S = 'Viv'#$82'o' Then TrIdx := 394;
     370 :
       If S = 'Une unit'#$82' ne peut '#$88'tre ni d'#$82'plac'#$82'e ni copi'#$82'e ; Ctrl+Maj cr'#$82
-        + 'e un raccourci.' Then TrIdx := 381;
+        + 'e un raccourci.' Then TrIdx := 381
+      Else If S = 'Son' Then TrIdx := 557;
     371 :
       If S = 'Architecture' Then TrIdx := 29;
     375 :
@@ -12059,6 +12081,23 @@ Begin
         12 : R := #$A4#$A5#$AA#$A0#$A1#$E0#$EF;
         13 : R := #$D1#$C8#$E5#$D3#$EA#$CF;
         14 : R := 'decembrie';
+      End;
+    557 :
+      Case Lg Of
+        1 : R := 'Sound';
+        2 : R := 'Klang';
+        3 : R := 'Sonido';
+        4 : R := 'Suono';
+        5 : R := 'Z'#$89'ri';
+        6 : R := 'Som';
+        7 : R := 'Ljud';
+        8 : R := 'Lyd';
+        9 : R := #$83'T'#$83'E'#$83#$93#$83'h';
+        10 : R := #$C9#$F9#$D2#$F4;
+        11 : R := #$BB#$E7#$BF#$EE#$B5#$E5;
+        12 : R := #$87#$A2#$E3#$AA;
+        13 : R := #$AA#$E8#$D5#$E4#$C7;
+        14 : R := 'Sunet';
       End;
   End;
   TrGet := R;
@@ -22754,6 +22793,26 @@ Begin
 End;
 
 { type de l'objet d'apres le nom du fichier }
+{ .MOD : module de musique (Zero Scream Tracker) ou source Modula-2 ? Un
+  module a des octets nuls dans ses 600 premiers octets (titre et noms des
+  samples completes par des zeros, finetune...), jamais un source }
+Function IsMusicMod(Path : String) : Boolean;
+Var H, A, I : LongInt; B : Array[0..599] Of Byte;
+Begin
+  IsMusicMod := False;
+  H := 0; A := 0;
+  If DosOpen(Z(Path), LongInt(@H), LongInt(@A), 0, 0, 1, $40, 0) <> 0 Then Exit;
+  A := 0;
+  If DosRead(H, LongInt(@B), 600, LongInt(@A)) <> 0 Then A := 0;
+  Dummy := DosClose(H);
+  For I := 0 To A - 1 Do
+    If B[I] = 0 Then
+    Begin
+      IsMusicMod := True;
+      Exit;
+    End;
+End;
+
 Procedure FileKind(S : String; IsDir : Boolean; Var Icon, Obj : LongInt);
 Var E : String;
 Begin
@@ -22784,6 +22843,12 @@ Begin
   Begin
     { musique MP3 ou liste de lecture : ouverte par le Lecteur MP3 }
     Icon := IC_MP3PLAY; Obj := OB_MP3;
+  End
+  Else If (E = 'STM') And FileExists('C:\ST.EXE') Then
+  Begin
+    { module de Scream Tracker 2 (.STM) : ouvert par Zero Scream Tracker
+      (un .MOD n'y va que si c'est un module de musique, voir IsMusicMod) }
+    Icon := IC_STRACKER; Obj := OB_STMOD;
   End
   Else If ((E = 'BMP') Or (E = 'PCX') Or (E = 'GIF') Or (E = 'PNG') Or (E = 'JPG') Or (E = 'JPE') Or
            (E = 'TIF') Or (E = 'ICO') Or (E = 'CUR') Or (E = 'PPM') Or (E = 'LBM') Or (E = 'DIB')) And
@@ -22910,6 +22975,13 @@ Begin
   Begin
     S := Copy(Ent(K)^.Key, 2, 255);
     FileKind(S, Ent(K)^.Key[1] = '0', Icon, Obj);
+    { module de musique .MOD : Zero Scream Tracker (un source Modula-2
+      .MOD garde son icone) }
+    If (Obj <> OB_DIR) And (ExtOf(S) = 'MOD') And FileExists('C:\ST.EXE') Then
+      If IsMusicMod(Dir + S) Then
+      Begin
+        Icon := IC_STRACKER; Obj := OB_STMOD;
+      End;
     If Obj = OB_DIR Then J := NewItem(V, Icon, Obj, S, Dir + S + '\')
     Else J := NewItem(V, Icon, Obj, S, Dir + S);
     If J >= 0 Then It(J)^.Size := Ent(K)^.Size;
@@ -23244,7 +23316,7 @@ Begin
     OB_HTML : SortCat := 21;
     OB_WORDDOC, OB_XLSDOC, OB_PROJDOC, OB_MDBDOC, OB_SLNDOC, OB_LGODOC : SortCat := 22;
     OB_IMAGE : SortCat := 23;
-    OB_SOUND, OB_SONG, OB_MP3 : SortCat := 24;
+    OB_SOUND, OB_SONG, OB_MP3, OB_STMOD : SortCat := 24;
     OB_ARCFILE : SortCat := 25;
     OB_ATARIPRG, OB_AMIGAHNK, OB_C64DSK : SortCat := 10;
   Else
@@ -23545,6 +23617,13 @@ Begin
           Dummy := NewItem(V, IC_MP3PLAY, OB_GAME, 'Lecteur MP3', 'C:\MP3PLAY.EXE');
         If FileExists('C:\NOTATOR.EXE') Then
           Dummy := NewItem(V, IC_NOTATOR, OB_GAME, 'Notator for OS2-Zero', 'C:\NOTATOR.EXE');
+        { Zero Scream Tracker (ST.PAS, demande 175) : lecteur et editeur de
+          modules .STM et .MOD en mode texte, a la facon de Scream Tracker
+          2.2 ; programme VIO : lance dans une fenetre OS/2 (RunWindowOf),
+          aussi en plein ecran par la commande ST ; sans fichier, il se place
+          dans C:\ST (exemples) }
+        If FileExists('C:\ST.EXE') Then
+          Dummy := NewItem(V, IC_STRACKER, OB_GAME, 'Zero Scream Tracker', 'C:\ST.EXE');
         { Essai OpenGL : OPENGL.DLL (OpenGL 1.1, interface PGL) }
         If FileExists('C:\GLTEST.EXE') Then
           Dummy := NewItem(V, IC_SCREEN, OB_GAME, 'Essai OpenGL', 'C:\GLTEST.EXE');
@@ -23819,6 +23898,12 @@ Begin
           commande 123 ; sans fichier, il se place dans C:\123 (exemples) }
         If FileExists('C:\123.EXE') Then
           Dummy := NewItem(V, IC_LOTUS123, OB_GAME, 'Zero 1-2-3', 'C:\123.EXE');
+        { Zero dBASE : gestionnaire de bases de donnees facon dBASE III Plus
+          (DBASE.PAS, d'apres le prototype de Corail), apres Zero 1-2-3 ;
+          programme VIO lance dans une fenetre OS/2 ; sans programme, il se
+          place dans C:\DBASE (bases, index, rapports et .PRG d'exemple) }
+        If FileExists('C:\DBASE.EXE') Then
+          Dummy := NewItem(V, IC_DBASE, OB_GAME, 'Zero dBASE', 'C:\DBASE.EXE');
       End;
     VK_LEISURE :
       Begin
@@ -24188,6 +24273,10 @@ Begin
           et sessions dans C:\ZEROCODE }
         If FileExists('C:\ZEROCODE.EXE') Then
           Dummy := NewItem(V, IC_ZEROCODE, OB_GAME, 'ZeroCode', 'C:\ZEROCODE.EXE');
+        { ZeroConda : environnements et paquets Python (dans l'esprit
+          d'Anaconda Navigator), par la commande CONDA }
+        If FileExists('C:\ZCONDA.EXE') Then
+          Dummy := NewItem(V, IC_ZCONDA, OB_GAME, 'ZeroConda', 'C:\ZCONDA.EXE');
         { Logo : langage Logo a tortue (LOGO.PAS de DEV-COOLS), exemples
           dans C:\LOGO }
         If FileExists('C:\LOGO.EXE') Then
@@ -24211,6 +24300,11 @@ Begin
           demande 165) }
         If FileExists('C:\DDINSTAL.EXE') Then
           Dummy := NewItem(V, IC_DDINSTAL, OB_GAME, 'Configuration des unit'#130's', 'C:\DDINSTAL.EXE');
+        { Son : volume, egaliseur, sons du systeme, carte son (SOUND.PAS,
+          comme les objets Son, Controle du volume et Configuration
+          multimedia de Warp ; demande 174) }
+        If FileExists('C:\SOUND.EXE') Then
+          Dummy := NewItem(V, IC_SOUND, OB_GAME, 'Son', 'C:\SOUND.EXE');
         { Temperature et voltage : capteurs du processeur et de la carte
           mere (APPS/CAPTEURS.PAS ; aussi la commande CAPTEURS en mode texte) }
         If FileExists('C:\CAPTEURS.EXE') Then
@@ -25323,6 +25417,30 @@ Begin
         GLn(Hps, X + 24, Y + 9, X + 24, Y + 23, CLR_BLUE);
         GLn(Hps, X + 28, Y + 6, X + 28, Y + 26, CLR_BLUE);
       End;
+    IC_STRACKER :
+      Begin
+        { petit moniteur noir : bandeau rouge, barre de menus bleue et les
+          quatre colonnes d'un pattern (notes vertes, ligne du curseur
+          blanche), sur un pied gris }
+        GBox(Hps, X + 1, Y + 7, X + 30, Y + 30, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 3, Y + 9, X + 28, Y + 28, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 3, Y + 26, X + 28, Y + 28, CLR_RED, DRO_FILL);
+        GLn(Hps, X + 3, Y + 25, X + 28, Y + 25, CLR_BLUE);
+        For K := 0 To 3 Do
+        Begin
+          GLn(Hps, X + 9 + K * 6, Y + 10, X + 9 + K * 6, Y + 23, CLR_DARKGRAY);
+          For R := 0 To 5 Do
+            If ((K * 5 + R * 3) Mod 4) <> 1 Then
+            Begin
+              If R = 2 Then
+                GLn(Hps, X + 4 + K * 6, Y + 22 - R * 2, X + 7 + K * 6, Y + 22 - R * 2, CLR_WHITE)
+              Else
+                GLn(Hps, X + 4 + K * 6, Y + 22 - R * 2, X + 7 + K * 6, Y + 22 - R * 2, CLR_GREEN);
+            End;
+        End;
+        GBox(Hps, X + 12, Y + 4, X + 19, Y + 6, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 7, Y + 2, X + 24, Y + 3, CLR_PALEGRAY, DRO_FILL);
+      End;
     IC_MP3PLAY :
       Begin
         { disque compact argente et double croche bleue }
@@ -26126,6 +26244,39 @@ Begin
         GBox(Hps, X + 26, Y + 6, X + 27, Y + 17, CLR_YELLOW, DRO_FILL);
         GLn(Hps, X + 22, Y + 5, X + 28, Y + 5, CLR_WHITE);
       End;
+    IC_DBASE :
+      Begin
+        { cylindre : corps cyan fonce, dessus cyan clair en ellipse }
+        GBox(Hps, X + 4, Y + 8, X + 23, Y + 24, CLR_DARKCYAN, DRO_FILL);
+        GLn(Hps, X + 5, Y + 7, X + 22, Y + 7, CLR_DARKCYAN);
+        GLn(Hps, X + 8, Y + 6, X + 19, Y + 6, CLR_DARKCYAN);
+        GLn(Hps, X + 4, Y + 8, X + 4, Y + 24, CLR_BLACK);
+        GLn(Hps, X + 23, Y + 8, X + 23, Y + 24, CLR_BLACK);
+        GLn(Hps, X + 5, Y + 7, X + 7, Y + 6, CLR_BLACK);
+        GLn(Hps, X + 8, Y + 5, X + 19, Y + 5, CLR_BLACK);
+        GLn(Hps, X + 20, Y + 6, X + 22, Y + 7, CLR_BLACK);
+        GBox(Hps, X + 5, Y + 24, X + 22, Y + 26, CLR_CYAN, DRO_FILL);
+        GLn(Hps, X + 8, Y + 27, X + 19, Y + 27, CLR_CYAN);
+        GLn(Hps, X + 8, Y + 28, X + 19, Y + 28, CLR_BLACK);
+        GLn(Hps, X + 5, Y + 27, X + 7, Y + 28, CLR_BLACK);
+        GLn(Hps, X + 20, Y + 28, X + 22, Y + 27, CLR_BLACK);
+        GLn(Hps, X + 4, Y + 25, X + 4, Y + 26, CLR_BLACK);
+        GLn(Hps, X + 23, Y + 25, X + 23, Y + 26, CLR_BLACK);
+        GLn(Hps, X + 5, Y + 23, X + 22, Y + 23, CLR_BLACK);
+        { bandes bleues : les enregistrements empiles }
+        GLn(Hps, X + 5, Y + 18, X + 22, Y + 18, CLR_DARKBLUE);
+        GLn(Hps, X + 8, Y + 17, X + 19, Y + 17, CLR_DARKBLUE);
+        GLn(Hps, X + 5, Y + 13, X + 22, Y + 13, CLR_DARKBLUE);
+        GLn(Hps, X + 8, Y + 12, X + 19, Y + 12, CLR_DARKBLUE);
+        { petite grille d'enregistrements (BROWSE) devant, a droite }
+        FBox(Hps, X + 15, Y + 1, X + 30, Y + 14, CLR_WHITE, CLR_BLACK);
+        GBox(Hps, X + 16, Y + 11, X + 29, Y + 13, CLR_DARKBLUE, DRO_FILL);
+        GLn(Hps, X + 16, Y + 8, X + 29, Y + 8, CLR_BLACK);
+        GLn(Hps, X + 16, Y + 5, X + 29, Y + 5, CLR_BLACK);
+        GLn(Hps, X + 21, Y + 2, X + 21, Y + 10, CLR_BLACK);
+        GLn(Hps, X + 25, Y + 2, X + 25, Y + 10, CLR_BLACK);
+        GBox(Hps, X + 22, Y + 6, X + 24, Y + 7, CLR_BLUE, DRO_FILL);
+      End;
     IC_CMSADMIN :
       Begin
         { page Web : barre de titre bleu nuit, titre bleu, lignes de texte }
@@ -26219,6 +26370,27 @@ Begin
           GLn(Hps, X + 21 + K, Y + 27, X + 26 + K, Y + 18, CLR_RED);
         GLn(Hps, X + 22, Y + 19, X + 27, Y + 17, CLR_RED);
         GLn(Hps, X + 28, Y + 23, X + 27, Y + 17, CLR_RED);
+      End;
+    IC_SOUND :
+      Begin
+        { Son : haut-parleur (aimant gris fonce, pavillon gris clair borde
+          de noir) et trois ondes bleues de plus en plus grandes }
+        FBox(Hps, X + 2, Y + 11, X + 8, Y + 20, CLR_DARKGRAY, CLR_BLACK);
+        For K := 0 To 7 Do
+          GLn(Hps, X + 9 + K, Y + 11 - K, X + 9 + K, Y + 20 + K, CLR_PALEGRAY);
+        GLn(Hps, X + 9, Y + 11, X + 16, Y + 4, CLR_BLACK);
+        GLn(Hps, X + 9, Y + 20, X + 16, Y + 27, CLR_BLACK);
+        GLn(Hps, X + 16, Y + 4, X + 16, Y + 27, CLR_BLACK);
+        GLn(Hps, X + 10, Y + 15, X + 10, Y + 16, CLR_DARKGRAY);
+        For K := 0 To 1 Do
+        Begin
+          GLn(Hps, X + 19 + K, Y + 13, X + 19 + K, Y + 18, CLR_BLUE);
+          GLn(Hps, X + 23 + K, Y + 10, X + 23 + K, Y + 21, CLR_BLUE);
+          GLn(Hps, X + 27 + K, Y + 7, X + 27 + K, Y + 24, CLR_BLUE);
+        End;
+        GLn(Hps, X + 22, Y + 9, X + 22, Y + 9, CLR_BLUE); GLn(Hps, X + 22, Y + 22, X + 22, Y + 22, CLR_BLUE);
+        GLn(Hps, X + 26, Y + 6, X + 26, Y + 6, CLR_BLUE); GLn(Hps, X + 26, Y + 25, X + 26, Y + 25, CLR_BLUE);
+        GLn(Hps, X + 18, Y + 12, X + 18, Y + 12, CLR_BLUE); GLn(Hps, X + 18, Y + 19, X + 18, Y + 19, CLR_BLUE);
       End;
     IC_THERMO :
       Begin
@@ -28411,6 +28583,20 @@ Begin
         GBox(Hps, X + 19, Y + 5, X + 20, Y + 6, CLR_DARKBLUE, DRO_FILL);
         GBox(Hps, X + 23, Y + 5, X + 24, Y + 6, CLR_DARKBLUE, DRO_FILL);
         GBox(Hps, X + 27, Y + 5, X + 28, Y + 6, CLR_DARKBLUE, DRO_FILL);
+      End;
+    IC_ZCONDA :
+      Begin
+        { trois paquets empiles (vert, bleu-vert, olive) et, devant, un
+          anneau vert enroule : serpent stylise, tete et oeil a droite }
+        FBox(Hps, X + 2, Y + 1, X + 17, Y + 8, CLR_DARKGREEN, CLR_BLACK);
+        FBox(Hps, X + 2, Y + 9, X + 17, Y + 16, CLR_DARKCYAN, CLR_BLACK);
+        FBox(Hps, X + 2, Y + 17, X + 17, Y + 24, CLR_BROWN, CLR_BLACK);
+        GDisc(Hps, X + 20, Y + 14, 11, CLR_DARKGREEN);
+        GDisc(Hps, X + 20, Y + 14, 8, CLR_GREEN);
+        GDisc(Hps, X + 20, Y + 14, 5, CLR_PALEGRAY);
+        GDisc(Hps, X + 20, Y + 14, 3, CLR_DARKGREEN);
+        GBox(Hps, X + 26, Y + 12, X + 31, Y + 16, CLR_GREEN, DRO_FILL);
+        GBox(Hps, X + 28, Y + 15, X + 29, Y + 16, CLR_BLACK, DRO_FILL);
       End;
     IC_LOGO :
       Begin
@@ -31152,6 +31338,58 @@ Begin
       MB_OK Or MB_INFORMATION);
 End;
 
+{ ==================================================================== }
+{ Sons du systeme (demande 174) : MDM.DLL, chargee dynamiquement (elle  }
+{ fait partie du composant Multimedia) ; le bureau est l'hote des sons  }
+{ du systeme (MDMMIXER 11) : MDM.DLL lui envoie WM_SYSSOUND pour qu'un  }
+{ son demande par un programme qui se termine soit joue par un fil du   }
+{ bureau. Evenements : 0 demarrage, 1 arret, 10 debut d'un glisser,     }
+{ 11 depot, 12 suppression (les autres viennent de PMWIN.DLL)           }
+{ ==================================================================== }
+
+Var
+  SndMod, FnSysSnd, FnMixer, FnMdmState : LongInt;
+
+Procedure SndInit;
+Var A : LongInt;
+Begin
+  SndMod := 0; FnSysSnd := 0; FnMixer := 0; FnMdmState := 0;
+  If DosLoadModule(LongInt(@FailBuf), 64, Z('MDM'), LongInt(@SndMod)) <> 0 Then
+  Begin
+    SndMod := 0;
+    Exit;
+  End;
+  A := 0;
+  If DosQueryProcAddr(SndMod, 0, Z('MDMSYSSOUND'), LongInt(@A)) = 0 Then FnSysSnd := A;
+  A := 0;
+  If DosQueryProcAddr(SndMod, 0, Z('MDMMIXER'), LongInt(@A)) = 0 Then FnMixer := A;
+  A := 0;
+  If DosQueryProcAddr(SndMod, 0, Z('MDMSTATE'), LongInt(@A)) = 0 Then FnMdmState := A;
+  { MdmMixer(11, Desk, WM_SYSSOUND) : bureau hote des sons du systeme }
+  If (FnMixer <> 0) And (Desk <> 0) Then Dummy := DllCall(FnMixer, 11, Desk, WM_SYSSOUND, 0);
+End;
+
+{ jouer le son de l'evenement Ev ici (1000 + Ev : sans le renvoyer au
+  bureau) ; Ev = -1 : le fichier demande par un programme }
+Procedure SysSnd(Ev : LongInt);
+Begin
+  If FnSysSnd <> 0 Then Dummy := DllCall(FnSysSnd, 1000 + Ev, 0, 0, 0);
+End;
+
+{ arret : jouer le son et attendre sa fin (3 s au plus) }
+Procedure SysSndWait(Ev : LongInt);
+Var K : LongInt;
+Begin
+  If FnSysSnd = 0 Then Exit;
+  If DllCall(FnSysSnd, 1000 + Ev, 0, 0, 0) <> 0 Then Exit;
+  K := 0;
+  While (K < 60) And (FnMdmState <> 0) And (DllCall(FnMdmState, 0, 0, 0, 0) <> 0) Do
+  Begin
+    Dummy := DosSleep(50);
+    Inc(K);
+  End;
+End;
+
 Procedure Shutdown;
 Var Ki : Array[0..15] Of Byte; S : String; At : Byte; K : LongInt;
 Begin
@@ -31160,6 +31398,8 @@ Begin
                      'arr'#136'ter le syst'#138'me ?'), Z2('Arr'#136't'), 0, MB_OKCANCEL Or MB_QUERY Or MB_MOVEABLE) <> MBID_OK Then Exit;
   For K := 0 To ViewCap - 1 Do
     If (Vw(K)^.Use <> 0) And (Vw(K)^.Kind <> VK_DESK) Then CloseView(K);
+  { son de l'arret du systeme (objet Son) }
+  SysSndWait(1);
   Dummy := DosShutdown(0);
   HideAll;
   Dummy := WinSuspendScreen;
@@ -31530,6 +31770,7 @@ Procedure DoDrop(S, TV, TK, Kc : LongInt);
 Var Dest, Src, Nm, SrcDir : String; R : LongInt; Copy2 : Boolean;
 Begin
   If (S < 0) Or (TV < 0) Or (TK = S) Then Exit;
+  SysSnd(11);
   Dest := '';
   If TK >= 0 Then
   Begin
@@ -32489,6 +32730,14 @@ Begin
       If FileExists('C:\DIGAUDIO.EXE') Then RunPm('C:\DIGAUDIO.EXE', QArg(It(K)^.Path)) Else OpenViewer(It(K)^.Path);
     OB_SONG : RunPm('C:\NOTATOR.EXE', QArg(It(K)^.Path));
     OB_MP3 : RunPm('C:\MP3PLAY.EXE', QArg(It(K)^.Path));
+    { module .MOD ou .STM : Zero Scream Tracker (programme VIO) dans une
+      fenetre OS/2, le module en parametre (il le charge et le joue) }
+    OB_STMOD :
+      Begin
+        RunArgs := QArg(It(K)^.Path);
+        RunWindowOf('C:\ST.EXE', 'Zero Scream Tracker', DirOf(It(K)^.Path));
+        RunArgs := '';
+      End;
     OB_ARCFILE : RunPm('C:\ARCHIVE.EXE', QArg(It(K)^.Path));
     OB_ATARIPRG : RunPm('C:\ATARIST.EXE', QArg(It(K)^.Path));
     OB_AMIGAHNK : RunPm('C:\AMIGA.EXE', QArg(It(K)^.Path));
@@ -32570,7 +32819,11 @@ Begin
   Else R := DosDelete(Z(It(K)^.Path));
   If R <> 0 Then
     ShowMsg('Impossible de supprimer ' + T + ' (unit'#130' en lecture seule ?).', 'Supprimer', MB_OK Or MB_ERROR)
-  Else DoDelete := True;
+  Else
+  Begin
+    SysSnd(12);
+    DoDelete := True;
+  End;
 End;
 
 Procedure DeleteItem(K : LongInt);
@@ -33424,6 +33677,12 @@ Begin
   Else If Verb = 'SYS' Then OpenFolder(VK_SYS, '', 'Syst'#138'me OS2-Zero')
   Else If Verb = 'TEMPL' Then OpenFolder(VK_TEMPL, '', 'Mod'#138'les')
   Else If Verb = 'CMD' Then RunProgram(Comspec, '', Arg, False)
+  Else If (Verb = 'RUN') And (Pos(' /', Arg) > 0) Then
+  Begin
+    { programme suivi de parametres (LaunchPad : SOUND.EXE /VOLUME) }
+    P := Pos(' /', Arg);
+    RunProgram(Copy(Arg, 1, P - 1), Copy(Arg, P + 1, 255), DirOf(Copy(Arg, 1, P - 1)), True);
+  End
   Else If Verb = 'RUN' Then RunProgram(Arg, '', DirOf(Arg), True)
   Else If Verb = 'BATCH' Then RunProgram(Comspec, '/C ' + Arg, DirOf(Arg), True)
   Else If Verb = 'VIEW' Then OpenViewer(Arg)
@@ -37947,7 +38206,11 @@ Begin
         Begin
           X := S16(Mp1); Y := S16(Mp1 Shr 16);
           Dx := X - DragX0; Dy := Y - DragY0;
-          If (Dragging = 0) And (AbsI(Dx) + AbsI(Dy) > DragMin) Then Dragging := 1;
+          If (Dragging = 0) And (AbsI(Dx) + AbsI(Dy) > DragMin) Then
+          Begin
+            Dragging := 1;
+            SysSnd(10);
+          End;
           If Dragging <> 0 Then
           Begin
             InvalItem(DragItem);
@@ -38083,6 +38346,7 @@ Begin
       End;
     WM_COMMAND : Command(V, Lo16(Mp1));
     WM_REQUEST : If Vw(V)^.Kind = VK_DESK Then DoRequest(Mp1);
+    WM_SYSSOUND : If Vw(V)^.Kind = VK_DESK Then SysSnd(Mp1);
     WM_CHAR :
       If ViewKey(V, Mp1, Mp2) Then ViewProc := 1
       Else ViewProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
@@ -38304,6 +38568,9 @@ BEGIN
   Dummy := WinSetFocus(HWND_DESKTOP, Desk);
   Dummy := WinInvalidateRect(HWND_DESKTOP, 0, 1);
   PrfSet('PMSHELL', 'HWND', IStr(Desk));
+  { sons du systeme : le bureau en est l'hote ; son du demarrage }
+  SndInit;
+  SysSnd(0);
   { exceptions des programmes : verifiees chaque seconde }
   TrapSeen := KTrapCtl(21, 0, 0, 0);
   Dummy := WinStartTimer(Hab, Desk, 11, 1000);

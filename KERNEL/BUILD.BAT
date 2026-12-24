@@ -780,6 +780,15 @@ REM Commande CSCRIPT (CSCRIPT.PAS de la racine) : hote de script VBScript
 REM porte de DEV-COOLS ; exemples IMAGE\CSCRIPT dans C:\CSCRIPT
 IF NOT EXIST ..\BUILD\CD\CSCRIPT\NUL MD ..\BUILD\CD\CSCRIPT
 COPY ..\IMAGE\CSCRIPT\*.* ..\BUILD\CD\CSCRIPT > NUL
+REM Commande CONDA (CONDA.PAS de la racine) : clone de la commande conda
+REM (environnements et paquets Python) ; canal local IMAGE\CONDAPKG dans C:\CONDAPKG
+IF NOT EXIST ..\BUILD\CD\CONDAPKG\NUL MD ..\BUILD\CD\CONDAPKG
+COPY ..\IMAGE\CONDAPKG\*.* ..\BUILD\CD\CONDAPKG > NUL
+REM Dossier Developer Kit : ZeroConda (APPS\ZCONDA.PAS), interface de gestion
+REM des environnements et des paquets Python dans l'esprit d'Anaconda Navigator
+ECHO == ZeroConda (OS2PC : APPS\ZCONDA.PAS, interface de CONDA.EXE)
+..\BUILD\OS2PC -Q ..\APPS\ZCONDA.PAS ..\BUILD\CD\ZCONDA.EXE
+IF NOT EXIST ..\BUILD\CD\ZCONDA.EXE GOTO ERREUR
 REM Dossier Productivite : Davidson Project (APPS\DAVIDSON.PAS), gestion de
 REM projets portee de PROJECT.PAS du depot OFFICE-0 (menus et boites de PM) ;
 REM projets d'exemple IMAGE\DAVIDSON dans C:\DAVIDSON
@@ -892,6 +901,19 @@ REM du depot Corail) ; lit et ecrit les .WK1 et .WKS ; feuilles d'exemple
 REM IMAGE\123\*.WK1 dans C:\123, ou 123 se place lance sans fichier
 IF NOT EXIST ..\BUILD\CD\123\NUL MD ..\BUILD\CD\123
 COPY ..\IMAGE\123\*.WK1 ..\BUILD\CD\123 > NUL
+REM Dossier Multimedia : Zero Scream Tracker (ST.PAS, a la racine : compile
+REM avec les commandes), lecteur et editeur de modules .STM et .MOD en mode
+REM texte ; modules d'exemple originaux IMAGE\ST (TOOLS\MKMODS.PY) dans C:\ST
+IF NOT EXIST ..\BUILD\CD\ST\NUL MD ..\BUILD\CD\ST
+COPY ..\IMAGE\ST\*.MOD ..\BUILD\CD\ST > NUL
+COPY ..\IMAGE\ST\*.STM ..\BUILD\CD\ST > NUL
+REM Dossier Productivite : Zero dBASE (DBASE.PAS, a la racine : compile avec
+REM les commandes), bases de donnees en mode texte facon dBASE III Plus
+REM (prototype DBASE.PAS de Corail) ; les exemples IMAGE\DBASE\* (bases,
+REM index, rapports, etiquettes, programmes .PRG) dans C:\DBASE, ou DBASE se
+REM place lance sans programme
+IF NOT EXIST ..\BUILD\CD\DBASE\NUL MD ..\BUILD\CD\DBASE
+COPY ..\IMAGE\DBASE\*.* ..\BUILD\CD\DBASE > NUL
 REM Emulateur C64 (dossier Systeme OS2-Zero : Fenetre C64 et C64 plein
 REM ecran) : APPS\C64.PAS, 6510, VIC-II, SID, deux CIA et lecteur 8 (C:\C64,
 REM images .D64) ; la ROM est la ROM maison APPS\C64ROM.PAS (KERNAL, BASIC V2
@@ -984,6 +1006,12 @@ COPY ..\BUILD\CD\DDINSTAL\*.* ..\BUILD\CDINST\DDINSTAL > NUL
 REM feuilles d'exemple de Zero 1-2-3 (C:\123)
 IF NOT EXIST ..\BUILD\CDINST\123\NUL MD ..\BUILD\CDINST\123
 COPY ..\BUILD\CD\123\*.* ..\BUILD\CDINST\123 > NUL
+REM modules d'exemple de Zero Scream Tracker (C:\ST)
+IF NOT EXIST ..\BUILD\CDINST\ST\NUL MD ..\BUILD\CDINST\ST
+COPY ..\BUILD\CD\ST\*.* ..\BUILD\CDINST\ST > NUL
+REM bases, index, rapports et programmes d'exemple de Zero dBASE (C:\DBASE)
+IF NOT EXIST ..\BUILD\CDINST\DBASE\NUL MD ..\BUILD\CDINST\DBASE
+COPY ..\BUILD\CD\DBASE\*.* ..\BUILD\CDINST\DBASE > NUL
 REM exemples d'OBERONC et d'Oberon Developer (C:\OBERON)
 IF NOT EXIST ..\BUILD\CDINST\OBERON\NUL MD ..\BUILD\CDINST\OBERON
 COPY ..\BUILD\CD\OBERON\*.* ..\BUILD\CDINST\OBERON > NUL
@@ -1035,6 +1063,9 @@ COPY ..\BUILD\CD\ZEROCODE\*.* ..\BUILD\CDINST\ZEROCODE > NUL
 REM exemples de Logo (C:\LOGO)
 IF NOT EXIST ..\BUILD\CDINST\LOGO\NUL MD ..\BUILD\CDINST\LOGO
 COPY ..\BUILD\CD\LOGO\*.* ..\BUILD\CDINST\LOGO > NUL
+REM canal local de CONDA (C:\CONDAPKG)
+IF NOT EXIST ..\BUILD\CDINST\CONDAPKG\NUL MD ..\BUILD\CDINST\CONDAPKG
+COPY ..\BUILD\CD\CONDAPKG\*.* ..\BUILD\CDINST\CONDAPKG > NUL
 REM exemples du Convertisseur de format video (C:\ANYMP4)
 IF NOT EXIST ..\BUILD\CDINST\ANYMP4\NUL MD ..\BUILD\CDINST\ANYMP4
 COPY ..\BUILD\CD\ANYMP4\*.* ..\BUILD\CDINST\ANYMP4 > NUL

@@ -5597,6 +5597,9 @@ Begin
   DefAdd('MP3 M3U', 'C:\MP3PLAY.EXE' + F);
   DefAdd('WAV', 'C:\DIGAUDIO.EXE' + F);
   DefAdd('MID SON', 'C:\NOTATOR.EXE' + F);
+  { modules de musique : Zero Scream Tracker (.STM ; .MOD seulement si
+    Modula-2 Developer, qui a la ligne .MOD plus haut, est absent) }
+  DefAdd('STM MOD', 'C:\ST.EXE' + F);
   DefAdd('MP4 M4V MOV 3GP 3G2 F4V FLV AVI DIVX WMV ASF MKV WEBM', 'C:\VIDPLAY.EXE' + F);
   DefAdd('TS', 'C:\TV.EXE' + F);
   { emulateurs }

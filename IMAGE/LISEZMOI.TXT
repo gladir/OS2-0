@@ -40,7 +40,9 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               ASTRO.EXE,
               SIMUPLAN.EXE,
               CS3DA.EXE (et HUMAN.C3D, PHYSIO.CFG), ELEMENTS.EXE, CHEMDRAW.EXE,
-              DIGAUDIO.EXE, MP3PLAY.EXE (et AURORE.MP3), NOTATOR.EXE
+              DIGAUDIO.EXE, MP3PLAY.EXE (et AURORE.MP3), ST.EXE (et
+              C:\ST : ETOILES.MOD, CASCADE.STM, HORIZON.MOD, RETRO.MOD),
+              NOTATOR.EXE
               (et ses exemples .SON, .MID et
               NOTATOR.TXT), DEVMGR.EXE, TASKMGR.EXE, BROWSER.EXE, PASDEV.EXE, GETSRC.EXE,
               OS2PC.EXE, CALC.EXE, EXPLORER.EXE, OUTLINK.EXE, PAINT.EXE, PAYSAGE.BMP,
@@ -232,6 +234,7 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC DIGAUDIO.PAS                        -> DIGAUDIO.EXE (Audio numerique)
   OS2PC MP3PLAY.PAS                         -> MP3PLAY.EXE (Lecteur MP3)
   OS2PC NOTATOR.PAS                         -> NOTATOR.EXE (Notator for OS2-Zero)
+  OS2PC ST.PAS                              -> ST.EXE (Zero Scream Tracker)
   OS2PC DLL\MDM.PAS                         -> MDM.DLL (multimedia MMPM/2 : MCI, son)
   OS2PC DLL\SBAUDIO.PAS                     -> SBAUDIO.DLL (pilote Sound Blaster)
   OS2PC DLL\ICHAUDIO.PAS                    -> ICHAUDIO.DLL (pilote AC'97 Intel ICH)
@@ -2909,6 +2912,29 @@ decode en avance (anneau de 3 s, MDMSTREAM/MDMFEED) et cede le
 processeur par DosSleep(0) apres chaque trame : la fenetre reste
 active. Exemple : AURORE.MP3 (composition originale synthetisee).
 
+Zero Scream Tracker (ST.EXE, dossier Multimedia, commande ST)
+-------------------------------------------------------------
+Lecteur et editeur de modules de musique .STM (Scream Tracker 2) et .MOD
+(M.K., M!K!, FLT4, FLT8, 2CHN a 8CHN, ancien format a 15 instruments) en
+mode texte, a la facon de Scream Tracker 2.2 (source : ST.PAS, un seul
+fichier ; realisation propre a OS2-Zero, textes en francais). Plein
+ecran ou fenetre OS/2 : bandeau rouge (octave, sample, volume, tempo,
+pattern, canal, volume global, canaux actifs), menus Fichier, Jouer,
+Edition, Autres, Patterns, Samples, Bibliotheque ; editeur de patterns
+(notes par la position des touches, blocs par Alt+B, Alt+E, Alt+C,
+Alt+P...), liste des ordres, samples (.WAV, .SMP, brut), bibliotheque,
+ecran de lecture a vumetres, aide (F1). F5 joue le morceau, F6 le
+pattern, F8 arrete ; Echap ou Alt ouvre les menus, la musique continue.
+Le son est mixe par un fil separe (16 bits, 44,1 kHz, interpolation,
+stereo de l'Amiga) et joue par MDM.DLL ; sans carte son, la lecture est
+muette. Enregistre en .STM et en .MOD (effets convertis). Un .STM ou un
+.MOD de musique ouvert depuis un dossier du bureau s'ouvre dans Zero
+Scream Tracker. Exemples originaux dans C:\ST (TOOLS/MKMODS.PY).
+  ST [fichier.MOD | fichier.STM]
+  ST /PLAY fichier          lecture en mode texte simple
+  ST /WAV fichier s.WAV     rendu dans un fichier WAV
+  ST /TEST                  essais automatiques (COM1)
+
 Manettes de jeu USB (GAMEPAD.DLL, Manette de jeu MANETTE.EXE)
 -------------------------------------------------------------
 GAMEPAD.DLL (source DLL\GAMEPAD.PAS) est le pilote des manettes de jeu
@@ -4478,6 +4504,25 @@ parametres a zero. PYTHON3.EXE : 9363460 -> 9225888 octets. Dans QEMU
 -54 %, chaines -71 %, dictionnaires -39 %, import de json/re -38 %,
 grands entiers -15 %. Sorties identiques a celles de l'ancien programme
 (banc, essais du langage et de la bibliotheque, BONJOUR.PY).
+Corrige (demande 172) : str.join et str.replace (et %, format,
+f-strings, repr, encode/decode, re.sub, translate, bytes, fichiers...)
+construisent leur resultat en temps lineaire : le runtime d'OS2PC
+recopiait toute la chaine a chaque s := s + x ; ' '.join de 20 000 mots
+passe de 14,9 s a 10 ms dans QEMU, replace de 11,6 s a 29 ms, repr d'un
+texte de 168 889 caracteres de 79 s a 0,19 s ; banc de dix essais
+21,2 -> 18,4 s. time.time(), perf_counter() et monotonic() ne sautent
+plus d'une seconde (base lue une fois a l'horloge, puis compteur du
+systeme en millisecondes). (-2**63) * -1 et sum() d'entiers passent en
+grand entier au lieu de deborder. float('inf') valait 0.0 (OS2PC emet a
+zero une variable initialisee "Var X : T = valeur") : math.isinf est
+juste, exp, pow, fmod, erf, fsum et remainder suivent CPython pour les
+infinis et NaN. Les paquets a sous-modules (packaging, toml...)
+s'importent (OS2PC compilait [x] passe a un tableau dynamique comme un
+ensemble : __path__ n'etait pas une liste) ; PYTHONPATH accepte ";" et
+les lettres d'unite ; ajouts pour les paquets de CONDA : sys.meta_path,
+importlib.util.spec_from_loader, sous-classes de module, property,
+bytes et bytearray, sysconfig, sre_constants, codec punycode, winreg
+minimal. Sorties comparees avec CPython 3 (entiers, infinis, chaines).
 
 Sumy - Resume de texte (SUMY.EXE) : SUMY.PAS du depot OCR-0 (clone de la
 commande sumy) devenu une application de PM : editeur de texte mis en
@@ -4811,6 +4856,19 @@ Corrige (demande 152) : VBOXGST.DLL attendait l'hote jusqu'a 5 s (et
 cinq fois si le service ne repondait pas au demarrage) dans la boucle
 d'entree de PM : souris tres lente, clavier sans reponse. Il n'attend
 plus que 200 ms ; l'appel se termine ensuite en arriere-plan.
+Corrige (demande 152, suite) : la lenteur revenait apres une session
+plein ecran (North Commander, EDIT...), presse-papiers coupe ou non : le
+pointeur n'avancait plus que par saccades, le clavier restait rapide et
+le processeur inactif. MOUCALLS.DLL n'avait qu'un etat pour toutes les
+sessions : North Commander et EDIT y demandent les seuls evenements des
+boutons (masque 031Eh, sans les deplacements sans bouton), et ce masque
+restait a PM au retour au bureau. PM ne recevait plus les deplacements ;
+le pointeur ne bougeait que quand le LaunchPad demandait sa position
+(toutes les 400 ms). Chaque session a maintenant sa souris (masque,
+echelle, seuils, etat, forme, file), comme sous OS/2, et seule la
+session au premier plan lit la souris. Reproduit dans QEMU (souris
+PS/2) et verifie corrige ; le meme chemin sert a la souris de
+VirtualBox.
 
 Mode integre de VirtualBox (VBOXGST.DLL, PMWIN.DLL)
 ---------------------------------------------------
@@ -5014,6 +5072,14 @@ Affichage : Actualiser (F5), frequence haute, normale, basse ou
 suspendue. Le noyau compte le temps du processeur (inactif, par
 processus, noyau) a chaque top de la minuterie : KrnTaskCtl 34 (etat
 du systeme) et 35 (processus).
+Corrige (demande 173) : le Gestionnaire des taches se mene entierement au
+clavier, comme un carnet d'OS/2 : Tab et Maj+Tab passent des onglets a
+la liste puis aux boutons (cadre pointille) ; Ctrl+PgSuiv, Ctrl+PgPrec
+et Ctrl+Tab changent d'onglet (fleches gauche et droite sur les
+onglets) ; haut, bas, PgPrec, PgSuiv, Debut et Fin parcourent la liste ;
+Entree ou Espace pressent le bouton choisi (sinon Basculer vers) ; Suppr
+termine, apres confirmation (Non par defaut : Echap n'arrete plus rien
+par megarde) ; F10, Alt et les lettres soulignees ouvrent les menus.
 
 Navigateur Web (BROWSER.EXE)
 ----------------------------
@@ -5092,6 +5158,27 @@ User-Agent Mozilla/5.0 (OS/2; Warp 3) OS2-Zero/1.0 ; Alt+Fleche gauche
 et droite (Precedent, Suivant) fonctionnent. Sur Google, la recherche
 part ; depuis l'adresse d'un centre de donnees, Google peut repondre par
 sa page "trafic exceptionnel" (erreur 429), un blocage de l'adresse IP.
+
+Navigateur Web : optimisations d'OS2PC et mode de mesure (demande 174b)
+-----------------------------------------------------------------------
+BROWSER.PAS est compile avec l'optimiseur d'OS2PC ($OPTIMIZATION
+REGVAR,PEEPHOLE sur tout le source, moteur JavaScript compris), Register
+sur une cinquantaine de petites routines, les branches de la machine
+virtuelle JavaScript rangees par frequence et quelques algorithmes
+refaits sans changer le resultat (copies par Move et FillChar, IDCT du
+JPEG, conversion des couleurs, inflate). Dans QEMU (mode deterministe,
+mediane de 3 tours) : page de 126 Ko -46 %, scripts -47 %, images deux
+fois plus vite (JPEG -52 %, PNG -51 %), changement de taille -14 % ; le
+defilement ne change pas (-1 %, temps passe dans PMGPI.DLL). BROWSER.EXE
+passe de 1866752 a 1613824 octets. Affichage, images et console
+JavaScript identiques avant et apres.
+BROWSER /BENCH [dossier] lit BENCH.LST dans le dossier (C:\ par defaut),
+une ligne par essai : "P fichier N" (page chargee N fois ; fichier du
+dossier ou adresse http:// ou https://), "I fichier N" (images de la page
+decodees N fois), "S fichier N" (N defilements), "R fichier N" (N
+changements de taille) ; ";" commence un commentaire. Les temps (ms) et
+des empreintes de l'affichage sont ecrits sur COM1, puis le programme
+quitte.
 
 Bloc-notes (NOTEPAD.EXE, dossier Productivite)
 ----------------------------------------------
@@ -5274,6 +5361,16 @@ EXPLORER [dossier] a l'invite.
   - bouton 2 sur un dossier ou un lecteur (ou sur le fond du dossier
     ouvert) : Rechercher avec Grep pour OS2Zero... ouvre ZGREP sur ce
     dossier.
+  - plus rapide (demande 173) : une fleche, Pg.suiv., une lettre, un clic,
+    Selectionner tout ne redessinent plus que la barre d'etat et les
+    elements qui ont change (ou le contenu s'il defile) ; en-tetes des
+    .EXE lus d'un coup ; dossiers lus 64 entrees a la fois ; {$R-} et
+    Register sur 19 routines de plus. Dans QEMU, sur C:\ du CD :
+    defilement -39 a -48 %, lettres -46 %, selection -41 %, en-tetes des
+    .EXE -36 %, lecture du dossier -12 % ; affichage identique.
+  - EXPLORER /BENCH [dossier] : trois tours de mesures ecrits sur COM1
+    ("BENCH nom ms details", puis "BENCH FIN") ; la fenetre se ferme a
+    la fin.
 
 Grep pour OS2Zero (ZGREP.EXE, dossier Systeme OS2-Zero)
 -------------------------------------------------------
@@ -5753,6 +5850,40 @@ plus de 9 Mo, et ce temps-la (noyau, FillChar) n'est pas du ressort de
 l'optimiseur. Sorties, bases .MDF et SQLCMD --selftest (227 sur 227)
 identiques octet pour octet avec l'ancien programme.
 
+SQLCMD (SQLCMD.EXE) : UPDATE, DELETE et CREATE INDEX executes (demande 171)
+---------------------------------------------------------------------------
+UPDATE, DELETE et CREATE INDEX etaient analyses mais jamais executes :
+le .MDF ne changeait pas, et "Supprimer l'enregistrement" de SQL
+Developer n'avait aucun effet sur une base .MDF. Ils modifient
+maintenant le fichier : WHERE complet, plusieurs lignes, TOP (n),
+SET col = expr (aussi +=, -=, *=, /=), conversions et bornes du type de
+la colonne, index UNIQUE verifie (Msg 2601), message "(n lignes
+affectees)" et @@ROWCOUNT comme sqlcmd. Nouveaux aussi : TRUNCATE TABLE,
+DROP TABLE, DROP INDEX, INSERT ... SELECT, expressions dans VALUES.
+Chaque instruction est atomique (journal des pages) et BEGIN TRAN,
+COMMIT, ROLLBACK et SAVE TRAN sont reels. Un index n'est que declare
+(pas d'arbre B) : seule la contrainte UNIQUE est appliquee.
+Corrige aussi : DISTINCT retire les doublons ; HAVING calcule ses
+agregats sur le groupe (il donnait un resultat vide) ; SUBSTRING et les
+autres fonctions ne rendent plus NULL ; ORDER BY a plusieurs cles,
+TOP WITH TIES, OFFSET/FETCH, COUNT/SUM/AVG(DISTINCT), AVG d'entiers,
+comparaison chaine/nombre, calcul INT qui deborde (Msg 8115), lignes de
+script de plus de 255 caracteres (le DELETE de SQL Developer).
+Vitesse : trois zones de resultats reservees une seule fois au lieu de
+9 Mo par instruction, tris par fusion d'un tableau d'indices. Dans QEMU
+(mode deterministe, disque virtuel E:, mediane de 3 tours) :
+  - 1000 INSERT (6 colonnes)      : 39540 -> 950 ms
+  - 1000 INSERT (5 colonnes)      : 39570 -> 700 ms
+  - 8 SELECT                      :  1780 -> 640 ms
+  - UPDATE, DELETE, INDEX, SELECT :   850 -> 510 ms
+  - boucle WHILE de 50 tours      :  5960 -> 80 ms
+  - 20 lancements de SQLCMD -q    :  3160 -> 2070 ms
+  - total                         : 91170 -> 5040 ms
+SQLCMD --selftest : 259 sur 259 (Linux et OS2-Zero) ; 81 requetes
+comparees avec SQLite (meme resultat). Limites : 1000 lignes lues par
+table, chaines de 120 caracteres dans une expression, pas de
+sous-requete, de WITH (CTE) ni de SELECT INTO.
+
 PascalFlow (PF.EXE, dossier Developer Kit)
 -----------------------------------------
 Flux d'automatisation dans l'esprit de Power Automate, avec l'apparence
@@ -5886,6 +6017,29 @@ affiche les options.
     TASM ou de NASM (-f obj) ; LINK donne les memes programmes qu'avant
     (exemples de C:\MASM) et lit encore les anciens objets 1.0 ; un objet
     de NASM se lie avec un module de MASM.
+  - corrige (version 1.2, demande 168) : MASM ecrit maintenant une
+    correction (FIXUPP) pour toute valeur relogeable. Donnees :
+    DW etiquette, DW OFFSET x, DW SEG x, DW DGROUP, DD etiquette
+    (pointeur lointain seg:off), DB OFFSET x, adresses repetees par DUP.
+    EXTRN nom:NEAR/FAR/BYTE/WORD/DWORD/ABS : MASM ecrit l'EXTDEF et
+    chaque reference le vise (CALL et JMP proches ou lointains,
+    MOV AX,var_ext, MOV AX,OFFSET ext, MOV AX,SEG ext). Avant, CALL vers
+    un EXTRN sautait au debut du module et DW etiquette n'etait pas
+    relogee : le programme lie par LINK bouclait. Comme le MASM de
+    Microsoft, une reference a une variable de DGROUP est relative au
+    groupe quand un ASSUME le designe (.MODEL). Aussi : CALL/JMP
+    indirects (CALL DWORD PTR p, CALL tbl[BX]), RET d'une PROC FAR =
+    RETF, RETF et RETN justes, prefixe ES:/CS: ecrit avant l'opcode,
+    DW ? et DUP (?) acceptes, taille des DUP juste des la passe 1.
+    MASM /EXE applique ces corrections (table de relogement MZ) et
+    refuse un EXTRN (lier avec LINK). Nouvel exemple de deux modules
+    dans C:\MASM : MASM EXTMAIN, MASM EXTLIB, LINK EXTMAIN+EXTLIB;
+    puis EXTMAIN (dix verifications, "Fin : tout est juste."). Un
+    module de MASM et un module de NASM s'appellent l'un l'autre. Les
+    six autres exemples donnent les memes programmes qu'avant.
+    Limites : CALL vers une PROC FAR definie plus bas : ecrire
+    CALL FAR PTR nom ; pas de saut conditionnel vers un EXTRN ;
+    DQ/DT d'une adresse refuses.
 
 Editeur de liens LINK (LINK.EXE, commande de CMD.EXE)
 -----------------------------------------------------
@@ -7413,7 +7567,8 @@ et VIEW CMDREF les decrivent. Si la sortie ne peut pas etre ecrite
   DISDCU    unites Delphi .DCU -> .PAS (blocs asm)
   DISEXE    .EXE MZ et PE 32 bits -> .ASM (MASM)
   DISNT     images PE/COFF de Windows NT (EXE, DLL, .SYS)
-  DISOBJ    objets .OBJ OMF (16/32 bits) et COFF
+  DISOBJ    objets .OBJ OMF (16/32 bits) et COFF ; lit aussi les
+            anciens objets de MASM 1.0 (demande 168)
   DISOVL    overlays DOS .OVL (MZ) -> .ASM
   DISPAK    cartouches CoCo 3 .PAK (6809/6309)
   DISPCODE  p-code UCSD ; sortie relue par ASMPCODE
@@ -7425,6 +7580,15 @@ Desassembler puis reassembler (-S) redonne le fichier d'origine, octet
 pour octet, pour DIS6502, DIS6809, DIS8080, DISZ80 et DISPCODE. Corrige
 au passage : ASMZ80 refusait BIT, RES et SET n,r ("Trop d'operandes") ;
 ASM8080 codait RIM et SIM 30H et 38H au lieu de 20H et 30H.
+
+DISOBJ, corrige (demande 168) : un objet ecrit par MASM.PAS 1.0
+(commentaire "Assembled by MASM.PAS 1.0") s'affichait de travers ou
+etait refuse (code 2) ; il fallait le reassembler. DISOBJ le reconnait
+maintenant, comme LINK, ecrit "objet MASM 1.0 (ancien format)" et le
+lit a l'ancienne : mot LOCAT octet faible d'abord, cadre de la cible,
+deplacement repete dans le FIXUPP, corrections parasites de la passe 1
+signalees, nom vide de DGROUP, octet de trop du MODEND. Le code
+desassemble est le meme que celui de l'objet reassemble par MASM 1.2.
 
 Assembler Developer (ASMDEV.EXE, dossier Developer Kit)
 -------------------------------------------------------
@@ -8211,6 +8375,21 @@ affectaient sans le savoir un texte trop long a un String[n] (24 sources :
 SSHSRV, WEBSRV, PMREXX, ZPSHELL, CLEORIUM, COBOLC, MODULA2C...) ont leur
 String[n] agrandi et gardent le meme comportement.
 
+OS2PC : variables initialisees, tableau dynamique, fonction Char, With (corrige)
+-------------------------------------------------------------------------------
+Demande 177. Var X : T = valeur; (syntaxe de Free Pascal) donnait une
+variable a zero : elle est maintenant initialisee comme une constante
+typee (tous les types), et une variable locale initialisee recoit sa
+valeur a chaque appel. [7, 8, 9] passe a un parametre de type tableau
+dynamique etait compile comme un ensemble (Length = 1) : c'est maintenant
+un vrai tableau temporaire. Dans une fonction Char, Result := '/' rendait
+un octet faux. Dans un With, un champ nomme comme une routine predefinie
+(Mark, Release, MemAvail, MaxAvail) n'etait pas lu. 'b' In S comparait
+l'adresse de la chaine 'b'. La lucarne (regle e) ne lit plus hors de son
+tampon. Les 440 programmes du depot compiles par l'ancien et le nouvel
+OS2PC : 436 identiques ; SVN, SFCLIENT, AGENTIA et ZEROCODE recoivent
+enfin les valeurs initiales de leurs variables.
+
 Pascal Developer : Ctrl+F9 qui ne faisait que compiler (corrige)
 ----------------------------------------------------------------
 Une demande recue pendant la compilation lancee par Ctrl+F9 (un autre
@@ -8283,6 +8462,37 @@ formules de ces fichiers ; une formule venue d'une autre feuille ou
 d'une fonction de la version 3 sans equivalent garde sa valeur (un
 message le dit). Exemple : 123 /CONV VENTES.WK1 D:\VENTES.WK3.
 
+Zero dBASE (DBASE.EXE, dossier Productivite)
+--------------------------------------------
+DBASE est un gestionnaire de bases de donnees en mode texte a la maniere
+de dBASE III Plus pour MS-DOS, d'apres le prototype DBASE.PAS du depot
+Corail. Il fonctionne en session plein ecran (Invite de commandes OS/2,
+puis DBASE ; souris) et dans une fenetre OS/2 (objet Zero dBASE du
+dossier Productivite). Lance sans programme, il se place dans C:\DBASE,
+ou sont les exemples : CLIENTS.DBF (avec memos) et ses index CLINOM,
+CLICODE et CLIVILLE, PRODUITS.DBF, FACTURES.DBF, les rapports
+CLIENTS.FRM et FACTURES.FRM, les etiquettes CLIENTS.LBL, l'ecran de
+saisie CLIENTS.FMT et les programmes MENU.PRG (DO MENU), FACTURE.PRG,
+OUTILS.PRG et BONJOUR.PRG (donnees inventees).
+L'Assistant (menus Ajustement, Creer, Mise a jour, Position, Demande,
+Organise, Modifie, Outils, en francais ou en anglais) compose les
+commandes et les montre sur la ligne d'action ; Echap passe au point
+d'invite, ASSIST ou F2 y revient. Le point d'invite parle le langage de
+dBASE III Plus : USE, SELECT, APPEND, EDIT, BROWSE, REPLACE, DELETE,
+PACK, INDEX ON, SEEK, LOCATE, LIST, DISPLAY, COUNT, SUM, REPORT FORM,
+LABEL FORM, SORT, COPY, TOTAL, SET RELATION, SET FILTER, CREATE, MODIFY
+STRUCTURE, MODIFY COMMAND, DO, IF, DO WHILE, DO CASE, PROCEDURE, @ SAY
+GET, READ, variables, macros &, fonctions de dBASE III Plus ; messages
+d'erreur de dBASE et "Voulez-vous de l'aide ? (O/N)" ; HELP commande.
+Fichiers de dBASE III : .DBF, .DBT, .NDX, .FRM, .LBL, .MEM, .CAT, .FMT,
+.PRG (.QRY et .VUE sont ecrits en texte). Imprimante : SET PRINT ON,
+TO PRINT (spouleur PRN ou un fichier par SET PRINTER TO).
+  DBASE [programme[.PRG] | base.DBF] [/FR | /EN] [/INVITE]
+  DBASE /TEST [repertoire]      essais automatiques (resultats sur COM1)
+  DBASE /EXEMPLES [repertoire]  ecrit les exemples
+L'Explorateur OS2-Zero ouvre un fichier .DBF dans Zero dBASE.
+  OS2PC DBASE.PAS                           -> DBASE.EXE
+
 Irlandais et maltais (nouveau)
 ------------------------------
 L'installation, le bureau et le LaunchPad parlent maintenant 49 langues :
@@ -8338,3 +8548,86 @@ Limites : DEVICE= et BASEDEV= s'installent mais restent sans effet dans
 OS2-Zero ; :EXECUTE., :MODE. et les disquettes successives ne sont pas
 geres ; sur le CD en direct, les fichiers ecrits ne vivent qu'en memoire.
   OS2PC DDINSTAL.PAS                        -> DDINSTAL.EXE
+
+Commande CONDA (clone de conda)
+-------------------------------
+Clone de la commande conda 24 d'Anaconda (source CONDA.PAS, un seul
+fichier) : environnements Python et paquets conda (.tar.bz2), comme sur
+les autres systemes. conda create -n NOM [paquets], conda install,
+conda remove (--all : tout l'environnement), conda update, conda list,
+conda search, conda activate NOM / conda deactivate, conda env list,
+conda env export -f FICHIER.YML, conda env create -f FICHIER.YML,
+conda run -n NOM commande, conda info, conda config (--show, --add
+channels...), conda clean. Options -y (sans confirmation), -q, --json
+(reponse JSON comme conda), --dry-run, -c canal. CONDA --help, CONDA /?
+et CONDA COMMANDE --help donnent l'aide.
+Racine : C:\CONDA sur un systeme installe, D:\CONDA sur le CD en direct
+(variable CONDA_ROOT pour une autre). Canal local "zero" : C:\CONDAPKG
+(REPODATA.JSN et 13 paquets Python purs de conda-forge, plus le paquet
+python 3.8.20 qui represente C:\PYTHON3.EXE) ; "defaults" le designe.
+Les canaux distants (-c conda-forge, -c pkgs/main) passent par HTTPS.
+Le python.exe d'un environnement met son Lib\site-packages dans
+PYTHONPATH et lance C:\PYTHON3.EXE. Exemple (CD en direct) :
+  D:
+  conda create -n demo python=3.8 appdirs -y
+  conda activate demo
+  python -c "import appdirs"
+  conda deactivate
+Limites : seuls les paquets noarch (Python pur) sont proposes ; format
+.conda non pris en charge ; lancer Python depuis l'unite de la racine
+(PYTHONPATH sans lettre d'unite) ; l'activation vaut pour tout le
+systeme (environnement commun). Avant la demande 172, l'importation
+d'un paquet a sous-modules (packaging, toml...) echouait.
+Corrige (demande 172, PYTHON3) : les paquets a sous-modules
+s'importent ; PYTHONPATH accepte aussi ";" et les lettres d'unite.
+  OS2PC CONDA.PAS                           -> CONDA.EXE
+
+ZeroConda (ZCONDA.EXE, dossier Developer Kit)
+---------------------------------------------
+Interface de gestion des environnements et des paquets Python dans
+l'esprit d'Anaconda Navigator, aux menus d'OS/2 (source APPS/ZCONDA.PAS,
+un seul fichier). ZeroConda travaille par la commande CONDA : chaque
+action lance C:\CONDA.EXE avec --json et lit sa reponse, sans bloquer le
+bureau. Pages : Accueil (environnement choisi et applications a lancer :
+invite CMD.EXE et Python 3 avec l'environnement active, Vitrine Studio
+Code, Vitrine Studio, ZeroCode, Bloc-notes), Environnements (Creer,
+Cloner, Importer, Exporter, Supprimer ; paquets avec le filtre Installes,
+Non installes, Mises a jour ou Tous, recherche, case a cocher par paquet
+: installer, mettre a jour, retirer ; Appliquer, Effacer) et Canaux
+(.condarc : Ajouter, Retirer ; adresses consultees ; Recharger l'index).
+Clavier : Tab, fleches, Espace (marque), F5 (actualiser), F1 (aide).
+  OS2PC APPS\ZCONDA.PAS                     -> ZCONDA.EXE
+
+Son (SOUND.EXE, demande 174)
+----------------------------
+
+Systeme OS2-Zero -> Configuration du systeme -> Son (source SOUND.PAS)
+regle le son de tout le systeme dans un carnet de quatre pages a la
+Warp 3 (onglets, Ctrl+Pg.Suiv. / Ctrl+Pg.Prec., Tab, Alt + lettre, F1,
+Echap) :
+- Volume : general, balance, Couper le son, et par source : son
+  numerique (tout ce que joue MDM.DLL), synthe (MIDI), CD audio, ligne,
+  micro (ecoute). Une source absente de la carte est grisee.
+- Egaliseur : Activer, preamplification et dix bandes d'une octave
+  (31 Hz a 16 kHz, -12 a +12 dB), prereglages Plat, Rock, Pop, Jazz,
+  Classique, Voix, Graves +, Aigus + ; applique en temps reel par
+  MDM.DLL a tout le son, charge du processeur mesuree (RDTSC).
+- Sons : sons du systeme (demarrage, arret, avertissement, information,
+  erreur, question, ouverture, fermeture, reduction et agrandissement
+  d'une fenetre, glisser, deposer, supprimer), Ecouter, Parcourir...,
+  Aucun, Par defaut, volume des sons. Fichiers C:\SYS*.WAV (originaux,
+  ecrits par TOOLS/MKSONS.PY). Sans carte son : le bip habituel.
+- Materiel : carte, pilote, AUDIODRIVER, AUDIOLEAD, format, son
+  d'essai, Detecter a nouveau ; sans carte, la raison et quoi faire.
+Les reglages sont tenus par MDM.DLL (MDMMIXER, donnees globales) : ils
+valent tout de suite pour tous les programmes, et sont gardes dans
+OS2.INI (MMPM2_Son et MMPM2_AlarmSounds). Le LaunchPad recoit un objet
+Volume (haut-parleur) : petite fenetre du volume general.
+  SOUND [/VOLUME] [/PAGE:n] [/TEST]
+  /TEST : essai sans fenetre (son de 20 s regle pendant la lecture),
+  resultats sur COM1.
+Limites : essaye dans QEMU seulement (AC'97, SB16, ES1370) ; les
+sources analogiques n'ont pas pu etre ecoutees ; avec MDMPLAY un
+reglage s'entend environ 0,37 s apres le geste ; un LaunchPad deja
+personnalise ne recoit pas l'objet Volume.
+  OS2PC SOUND.PAS                           -> SOUND.EXE

@@ -1100,6 +1100,18 @@ Exemples PSCRIPT "$ROOT"/IMAGE/PSCRIPT/*
 # hote de script VBScript en mode console, porte de DEV-COOLS ; ses 14
 # exemples (.VBS) vont dans C:\CSCRIPT
 Exemples CSCRIPT "$ROOT"/IMAGE/CSCRIPT/*
+# Commande CONDA (CONDA.PAS de la racine, compile par la boucle des *.PAS) :
+# clone de la commande conda (environnements Python, paquets .tar.bz2,
+# repodata.json, resolution des dependances) ; son canal local "zero"
+# (IMAGE/CONDAPKG : REPODATA.JSN et paquets Python purs .TB2) va dans
+# C:\CONDAPKG
+Exemples CONDAPKG "$ROOT"/IMAGE/CONDAPKG/*
+# Dossier Developer Kit : ZeroConda (APPS/ZCONDA.PAS), interface de gestion
+# des environnements et des paquets Python dans l'esprit d'Anaconda
+# Navigator (Accueil, Environnements, Canaux) ; travaille en lancant
+# CONDA.EXE (--json) sans bloquer le bureau
+echo "== ZeroConda (OS2PC : APPS/ZCONDA.PAS, interface de CONDA.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/ZCONDA.PAS" "$W/cd/ZCONDA.EXE" > "$W/ZCONDA.log" 2>&1 || { cat "$W/ZCONDA.log"; exit 1; }
 # Dossier Productivite : Davidson Project (APPS/DAVIDSON.PAS), gestion de
 # projets (Gantt, reseau PERT, ressources, calendriers, nivellement, mesures
 # COSMIC et IFPUG), portage de PROJECT.PAS du depot OFFICE-0 : barre de menus
@@ -1224,6 +1236,23 @@ Exemples AMIGA "$ROOT"/IMAGE/AMIGA/*.*
 # feuilles d'exemple IMAGE/123/*.WK1 (BUDGET, PRET, CLIENTS, VENTES, ecrites
 # par "123 /EXEMPLES") vont dans C:\123, ou 123 se place lance sans fichier
 Exemples 123 "$ROOT"/IMAGE/123/*.WK1
+# Dossier Multimedia : Zero Scream Tracker (ST.PAS, a la racine : compile
+# avec les commandes ; aussi commande ST), lecteur et editeur de modules
+# .STM et .MOD en mode texte a la facon de Scream Tracker 2.2 (plein ecran
+# ou fenetre OS/2, son par MDM.DLL). Les modules d'exemple IMAGE/ST
+# (ETOILES.MOD, CASCADE.STM, HORIZON.MOD 8 canaux, RETRO.MOD 15
+# instruments : des compositions originales, samples synthetises, ecrits
+# par TOOLS/MKMODS.PY) vont dans C:\ST, ou ST se place lance sans fichier
+Exemples ST "$ROOT"/IMAGE/ST/*.MOD "$ROOT"/IMAGE/ST/*.STM
+# Dossier Productivite : Zero dBASE (DBASE.PAS, a la racine : compile avec les
+# commandes), gestionnaire de bases de donnees en mode texte facon dBASE III
+# Plus d'apres le prototype DBASE.PAS du depot Corail (Assistant, point
+# d'invite, langage de commandes et programmes .PRG) ; les exemples
+# IMAGE/DBASE/* (CLIENTS, PRODUITS, FACTURES .DBF/.DBT/.NDX, rapports .FRM,
+# etiquettes .LBL, ecran .FMT, requete .QRY, vue .VUE, programmes .PRG,
+# ecrits par "DBASE /EXEMPLES") vont dans C:\DBASE, ou DBASE se place lance
+# sans programme
+Exemples DBASE "$ROOT"/IMAGE/DBASE/*.*
 # Emulateur C64 (dossier Systeme OS2-Zero : Fenetre C64 et C64 plein
 # ecran) : un seul source, APPS/C64.PAS ; 6510, VIC-II, SID, deux CIA et le
 # lecteur 8 (repertoire C:\C64, images .D64). La ROM n'est pas celle du C64 :

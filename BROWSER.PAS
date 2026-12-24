@@ -12,6 +12,9 @@ Program BROWSER;
 
 {$R-,S-,I-}
 {$M 8388608}
+{ optimiseur d'OS2PC pour tout le programme, moteur Jx compris (voir plus
+  bas, "Optimisations") }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
 
 { Compilation : OS2PC BROWSER.PAS   (produit BROWSER.EXE)
 
@@ -113,7 +116,29 @@ Program BROWSER;
   barre d'etat le rappelle) ; avec un proxy HTTP (Options - Proxy, ou SET
   HTTP_PROXY=hote:port), tunnel CONNECT.
   SET BROWSER_TRACE=1 recopie la console et les etapes du chargement sur
-  la sortie standard (journal du port serie sous QEMU). }
+  la sortie standard (journal du port serie sous QEMU).
+
+  Optimisations (demande 174) : la directive $OPTIMIZATION REGVAR,PEEPHOLE
+  en tete du programme couvre tout le source, moteur Jx compris (le second
+  "Program Jx;" du moteur est sous $IFNDEF JXHOST : il n'existe que
+  quand le moteur est compile seul, comme programme d'essai). Directive
+  Register sur les petites routines appelees sans arret (memoire RdB,
+  WrB, RdL, WrL, MinI, MaxI ; decodeurs d'images IB, PutPel, HDecode,
+  JDecode... ; moteur Jx : morceaux du tas, chaines, proprietes, pile de
+  valeurs, analyseur lexical). Branches du Case de la machine virtuelle
+  (JxRun) rangees par frequence (OS2PC compile un Case en une suite de
+  comparaisons). Algorithmes : copies et remises a zero par Move et
+  FillChar (MemCopy, MemFill, JxCopy, JxZero), IDCT du JPEG sans les
+  lignes de coefficients nulles, conversion YCbCr calculee par ligne,
+  bits du Huffman de inflate lus sans appel, reste entier rapide dans
+  JxFMod, recherche des constantes du compilateur Jx par pointeur. Le
+  resultat est le meme, octet pour octet (BROWSER /BENCH : empreintes de
+  la mise en page et des images, console JavaScript).
+  Contournement d'un defaut de la lucarne d'OS2PC : "X := F;" (fonction
+  sans parametre) juste avant "Repeat" lui fait lire une ligne hors de son
+  tampon (RvPeephole, regle e, Idx[6] non initialise) ; JsRunTimers
+  passe par une variable intermediaire.
+  Mode de mesure : BROWSER /BENCH dossier (voir BenchRun, a la fin). }
 
 Const
   { --- messages et styles de PM --- }
@@ -382,73 +407,47 @@ Function TlsInfo(H : LongInt) : LongInt; External 'TLS32' Name 'TLSINFO';
 { Utilitaires                                                           }
 { ==================================================================== }
 
-Function RdB(A : LongInt) : LongInt;
+Function RdB(A : LongInt) : LongInt; Register;
 Var Q : PByteP;
 Begin
   Q := Pointer(A);
   RdB := Q^ And $FF;
 End;
 
-Procedure WrB(A, V : LongInt);
+Procedure WrB(A, V : LongInt); Register;
 Var Q : PByteP;
 Begin
   Q := Pointer(A);
   Q^ := V And $FF;
 End;
 
-Function RdL(A : LongInt) : LongInt;
+Function RdL(A : LongInt) : LongInt; Register;
 Var Q : PLong;
 Begin
   Q := Pointer(A);
   RdL := Q^;
 End;
 
-Procedure WrL(A, V : LongInt);
+Procedure WrL(A, V : LongInt); Register;
 Var Q : PLong;
 Begin
   Q := Pointer(A);
   Q^ := V;
 End;
 
-Procedure MemCopy(Src, Dst, N : LongInt);
-Var I : LongInt;
+{ copie avec recouvrement (comme memmove) : Move d'OS2PC (REP MOVSB, a
+  rebours si la destination recouvre la fin de la source) ; avant, une
+  boucle d'appels RdL / WrL, puis RdB / WrB, au meme resultat }
+Procedure MemCopy(Src, Dst, N : LongInt); Register;
 Begin
   If (N <= 0) Or (Src = 0) Or (Dst = 0) Then Exit;
-  If Dst <= Src Then
-  Begin
-    I := 0;
-    While I + 4 <= N Do
-    Begin
-      WrL(Dst + I, RdL(Src + I));
-      I := I + 4;
-    End;
-    While I < N Do
-    Begin
-      WrB(Dst + I, RdB(Src + I));
-      Inc(I);
-    End;
-  End
-  Else
-    For I := N - 1 DownTo 0 Do WrB(Dst + I, RdB(Src + I));
+  Move(PByteP(Src)^, PByteP(Dst)^, N);
 End;
 
-Procedure MemFill(Dst, N, V : LongInt);
-Var I, W : LongInt;
+Procedure MemFill(Dst, N, V : LongInt); Register;
 Begin
   If (N <= 0) Or (Dst = 0) Then Exit;
-  V := V And $FF;
-  W := V Or (V Shl 8) Or (V Shl 16) Or (V Shl 24);
-  I := 0;
-  While I + 4 <= N Do
-  Begin
-    WrL(Dst + I, W);
-    I := I + 4;
-  End;
-  While I < N Do
-  Begin
-    WrB(Dst + I, V);
-    Inc(I);
-  End;
+  FillChar(PByteP(Dst)^, N, V And $FF);
 End;
 
 { bloc de memoire (DosAllocMem), mis a zero comme VirtualAlloc sous
@@ -625,29 +624,29 @@ Begin
   SVal := V;
 End;
 
-Function Lo16(V : LongInt) : LongInt;
+Function Lo16(V : LongInt) : LongInt; Register;
 Begin
   Lo16 := V And $FFFF;
 End;
 
-Function Hi16(V : LongInt) : LongInt;
+Function Hi16(V : LongInt) : LongInt; Register;
 Begin
   Hi16 := (V Shr 16) And $FFFF;
 End;
 
-Function S16(V : LongInt) : LongInt;
+Function S16(V : LongInt) : LongInt; Register;
 Begin
   V := V And $FFFF;
   If V >= $8000 Then V := V - $10000;
   S16 := V;
 End;
 
-Function MinI(A, B : LongInt) : LongInt;
+Function MinI(A, B : LongInt) : LongInt; Register;
 Begin
   If A < B Then MinI := A Else MinI := B;
 End;
 
-Function MaxI(A, B : LongInt) : LongInt;
+Function MaxI(A, B : LongInt) : LongInt; Register;
 Begin
   If A > B Then MaxI := A Else MaxI := B;
 End;
@@ -3004,7 +3003,7 @@ Begin
   P^.Last := C;
 End;
 
-Function SrcCh(I : LongInt) : LongInt;
+Function SrcCh(I : LongInt) : LongInt; Register;
 Begin
   If (I < 0) Or (I >= SrcLen) Then SrcCh := 0 Else SrcCh := RdB(SrcBuf + I);
 End;
@@ -7372,7 +7371,7 @@ Begin
 End;
 
 { octet I du fichier image (0 et erreur au-dela de la fin) }
-Function IB(I : LongInt) : LongInt;
+Function IB(I : LongInt) : LongInt; Register;
 Begin
   If (I < 0) Or (I >= ImgLen) Then
   Begin
@@ -7444,17 +7443,17 @@ Begin
 End;
 
 { pel (X, Y depuis le haut) en RVB }
-Procedure PutPel(X, Y, Rgb : LongInt);
+Procedure PutPel(X, Y, Rgb : LongInt); Register;
 Var A : LongInt;
 Begin
   If (X < 0) Or (Y < 0) Or (X >= IW) Or (Y >= IH) Then Exit;
   If IMaskA <> 0 Then
   Begin
     A := IMaskA + (IH - 1 - Y) * IStride + X * 3;
-    WrB(A, 0); WrB(A + 1, 0); WrB(A + 2, 0);
+    PByteP(A)^ := 0; PByteP(A + 1)^ := 0; PByteP(A + 2)^ := 0;
   End;
   A := IPix + (IH - 1 - Y) * IStride + X * 3;
-  WrB(A, Rgb And 255); WrB(A + 1, (Rgb Shr 8) And 255); WrB(A + 2, (Rgb Shr 16) And 255);
+  PByteP(A)^ := Rgb And 255; PByteP(A + 1)^ := (Rgb Shr 8) And 255; PByteP(A + 2)^ := (Rgb Shr 16) And 255;
 End;
 
 { pel avec transparence A (0..255) sur le fond de la page }
@@ -7671,7 +7670,7 @@ Begin
   Dec(InCnt);
 End;
 
-Function GetBits(N : LongInt) : LongInt;
+Function GetBits(N : LongInt) : LongInt; Register;
 Var V, K : LongInt;
 Begin
   V := 0;
@@ -7698,13 +7697,29 @@ Begin
 End;
 
 { un symbole (D = 0 : longueurs et litteraux, D = 1 : distances) }
-Function HDecode(D : LongInt) : LongInt;
+Function HDecode(D : LongInt) : LongInt; Register;
 Var Code, First, Idx, Len, Count : LongInt;
 Begin
   Code := 0; First := 0; Idx := 0;
   For Len := 1 To 15 Do
   Begin
-    Code := Code Or GetBit;
+    { GetBit en ligne (meme effet, sans appel par bit) }
+    If InCnt = 0 Then
+    Begin
+      If InPos >= InLen Then IErr := True
+      Else
+      Begin
+        InBit := PByteP(InSrc + InPos)^;
+        Inc(InPos);
+        InCnt := 8;
+      End;
+    End;
+    If InCnt > 0 Then
+    Begin
+      Code := Code Or (InBit And 1);
+      InBit := InBit Shr 1;
+      Dec(InCnt);
+    End;
     If D = 0 Then Count := HLenCnt[Len] Else Count := HDstCnt[Len];
     If Code - Count < First Then
     Begin
@@ -7720,7 +7735,7 @@ Begin
   HDecode := -1;
 End;
 
-Procedure OutByte(B : LongInt);
+Procedure OutByte(B : LongInt); Register;
 Begin
   If OutPos < OutCap Then WrB(OutBuf + OutPos, B) Else IErr := True;
   Inc(OutPos);
@@ -7878,7 +7893,7 @@ End;
 
 { --- PNG --- }
 
-Function Paeth(A, B, C : LongInt) : LongInt;
+Function Paeth(A, B, C : LongInt) : LongInt; Register;
 Var P, Pa, Pb, Pc : LongInt;
 Begin
   P := A + B - C;
@@ -8194,7 +8209,7 @@ Begin
   JBit := (JBitBuf Shr JBitCnt) And 1;
 End;
 
-Function JBits(N : LongInt) : LongInt;
+Function JBits(N : LongInt) : LongInt; Register;
 Var V, K : LongInt;
 Begin
   V := 0;
@@ -8202,14 +8217,14 @@ Begin
   JBits := V;
 End;
 
-Function JExtend(V, N : LongInt) : LongInt;
+Function JExtend(V, N : LongInt) : LongInt; Register;
 Begin
   If N = 0 Then JExtend := 0
   Else If V < (1 Shl (N - 1)) Then JExtend := V - (1 Shl N) + 1
   Else JExtend := V;
 End;
 
-Function JDecode(T : LongInt) : LongInt;
+Function JDecode(T : LongInt) : LongInt; Register;
 Var Code, L : LongInt;
 Begin
   Code := JBit;
@@ -8230,21 +8245,34 @@ End;
 
 { IDCT 8 x 8 (separable, virgule fixe) de JBlk vers JTmp (0..255) }
 Procedure JIdct;
-Var X, Y, U, S : LongInt;
+Var X, Y, U, S, NNz : LongInt; Nz : Array[0..7] Of LongInt;
 Begin
+  { lignes de coefficients toutes nulles (la plupart apres la
+    quantification) : leur ligne de JRow est nulle et ne compte pas dans
+    le second passage ; elles sont sautees (meme resultat) }
+  NNz := 0;
   For Y := 0 To 7 Do
-    For X := 0 To 7 Do
+  Begin
+    U := 0;
+    While (U < 8) And (JBlk[Y * 8 + U] = 0) Do Inc(U);
+    If U < 8 Then
     Begin
-      S := 0;
-      For U := 0 To 7 Do
-        If JBlk[Y * 8 + U] <> 0 Then S := S + JBlk[Y * 8 + U] * JCos[X * 8 + U];
-      JRow[Y * 8 + X] := S Div 4096;
+      Nz[NNz] := Y;
+      Inc(NNz);
+      For X := 0 To 7 Do
+      Begin
+        S := 0;
+        For U := 0 To 7 Do
+          If JBlk[Y * 8 + U] <> 0 Then S := S + JBlk[Y * 8 + U] * JCos[X * 8 + U];
+        JRow[Y * 8 + X] := S Div 4096;
+      End;
     End;
+  End;
   For X := 0 To 7 Do
     For Y := 0 To 7 Do
     Begin
       S := 0;
-      For U := 0 To 7 Do S := S + JRow[U * 8 + X] * JCos[Y * 8 + U];
+      For U := 0 To NNz - 1 Do S := S + JRow[Nz[U] * 8 + X] * JCos[Y * 8 + Nz[U]];
       S := S Div 16384 + 128;
       If S < 0 Then S := 0 Else If S > 255 Then S := 255;
       JTmp[Y * 8 + X] := S;
@@ -8296,7 +8324,7 @@ End;
 
 Function DecodeJpeg(Ix : LongInt) : Boolean;
 Var P, M, L, K, J, T, N, C, Code, Cnt, Mx, My, Mcx, Mcy, X, Y, Yy, Cb, Cr, R, G, B, Sx, Sy, Restart,
-    W, H, Base : LongInt; Done : Boolean;
+    W, H, Base, R0, R1, R2 : LongInt; Done : Boolean;
 Begin
   DecodeJpeg := False;
   JInitCos;
@@ -8442,13 +8470,21 @@ Begin
   IErr := False;
   If Not NewImage(Ix, W, H) Then Exit;
   For Y := 0 To H - 1 Do
+  Begin
+    { debut de la ligne de chaque plan : calcule une fois par ligne }
+    R0 := JCplane[0] + ((Y * JCv[0]) Div JVmx) * JCw[0];
+    If JNComp = 3 Then
+    Begin
+      R1 := JCplane[1] + ((Y * JCv[1]) Div JVmx) * JCw[1];
+      R2 := JCplane[2] + ((Y * JCv[2]) Div JVmx) * JCw[2];
+    End;
     For X := 0 To W - 1 Do
     Begin
-      Yy := RdB(JCplane[0] + ((Y * JCv[0]) Div JVmx) * JCw[0] + (X * JCh[0]) Div JHmx);
+      Yy := RdB(R0 + (X * JCh[0]) Div JHmx);
       If JNComp = 3 Then
       Begin
-        Cb := RdB(JCplane[1] + ((Y * JCv[1]) Div JVmx) * JCw[1] + (X * JCh[1]) Div JHmx) - 128;
-        Cr := RdB(JCplane[2] + ((Y * JCv[2]) Div JVmx) * JCw[2] + (X * JCh[2]) Div JHmx) - 128;
+        Cb := RdB(R1 + (X * JCh[1]) Div JHmx) - 128;
+        Cr := RdB(R2 + (X * JCh[2]) Div JHmx) - 128;
         R := Yy + (91881 * Cr) Div 65536;
         G := Yy - (22554 * Cb + 46802 * Cr) Div 65536;
         B := Yy + (116130 * Cb) Div 65536;
@@ -8459,6 +8495,7 @@ Begin
       End
       Else PutPel(X, Y, (Yy Shl 16) Or (Yy Shl 8) Or Yy);
     End;
+  End;
   DecodeJpeg := True;
 End;
 
@@ -9234,60 +9271,37 @@ Asm
 End;
 {$ENDIF}
 
-Procedure JxCopy(Src, Dst, N : LongInt);
-Var I : LongInt;
+{ (OS2-Zero) Move et FillChar d'OS2PC (REP MOVSB, REP STOSB) : meme
+  resultat que les boucles par mots de l'original, recouvrement compris
+  (Move copie a rebours quand la destination recouvre la fin de la
+  source) ; la remise a zero du tas a chaque page en est 5 fois plus
+  rapide }
+Procedure JxCopy(Src, Dst, N : LongInt); Register;
 Begin
   If N <= 0 Then Exit;
-  If (Dst > Src) And (Dst < Src + N) Then
-  Begin
-    I := N;
-    While (I And 3) <> 0 Do
-    Begin
-      Dec(I);
-      PJxB(Dst + I)^ := PJxB(Src + I)^;
-    End;
-    While I >= 4 Do
-    Begin
-      I := I - 4;
-      PJxL(Dst + I)^ := PJxL(Src + I)^;
-    End;
-    Exit;
-  End;
-  I := 0;
-  While I + 4 <= N Do
-  Begin
-    PJxL(Dst + I)^ := PJxL(Src + I)^;
-    I := I + 4;
-  End;
-  While I < N Do
-  Begin
-    PJxB(Dst + I)^ := PJxB(Src + I)^;
-    Inc(I);
-  End;
+  {$IFDEF WPC}
+  Move(PJxB(Src)^, PJxB(Dst)^, N);
+  {$ELSE}
+  Move(Pointer(Src)^, Pointer(Dst)^, N);
+  {$ENDIF}
 End;
 
-Procedure JxZero(Dst, N : LongInt);
-Var I : LongInt;
+Procedure JxZero(Dst, N : LongInt); Register;
 Begin
-  I := 0;
-  While I + 4 <= N Do
-  Begin
-    PJxL(Dst + I)^ := 0;
-    I := I + 4;
-  End;
-  While I < N Do
-  Begin
-    PJxB(Dst + I)^ := 0;
-    Inc(I);
-  End;
+  If N <= 0 Then Exit;
+  {$IFDEF WPC}
+  FillChar(PJxB(Dst)^, N, 0);
+  {$ELSE}
+  FillChar(Pointer(Dst)^, N, 0);
+  {$ENDIF}
 End;
 
-Function JxChAt(A : LongInt) : LongInt;
+Function JxChAt(A : LongInt) : LongInt; Register;
 Begin
   JxChAt := PJxL(JxChTab + ((A Shr 16) And $FFFF) * 4)^;
 End;
 
-Procedure JxChSet(A, V : LongInt);
+Procedure JxChSet(A, V : LongInt); Register;
 Begin
   PJxL(JxChTab + ((A Shr 16) And $FFFF) * 4)^ := V;
 End;
@@ -9477,7 +9491,7 @@ Begin
 End;
 
 { adresse quelconque -> debut de sa cellule vivante (0 : aucune) }
-Function JxIsCell(A : LongInt) : LongInt;
+Function JxIsCell(A : LongInt) : LongInt; Register;
 Var B, Off, Sz, K, C : LongInt;
 Begin
   JxIsCell := 0;
@@ -9714,7 +9728,7 @@ Begin
 End;
 
 { cellule du tas de Size octets, remise a zero, de type Tag }
-Function JxGcAlloc(Size, Tag : LongInt) : LongInt;
+Function JxGcAlloc(Size, Tag : LongInt) : LongInt; Register;
 Var C, P, Ch, Sz, N, Try_ : LongInt;
 Begin
   JxGcAlloc := 0;
@@ -9807,13 +9821,13 @@ Begin
   JxStrNew := P;
 End;
 
-Function JxSLen(P : LongInt) : LongInt;
+Function JxSLen(P : LongInt) : LongInt; Register;
 Begin
   JxSLen := 0;
   If P = 0 Then JxSLen := 0 Else JxSLen := PJxL(P + 4)^;
 End;
 
-Function JxSCh(P, I : LongInt) : LongInt;
+Function JxSCh(P, I : LongInt) : LongInt; Register;
 Begin
   JxSCh := PJxW(P + JXS_HDR + I * 2)^;
 End;
@@ -9894,7 +9908,7 @@ Begin
   Else JxStrCmp := 0;
 End;
 
-Function JxStrHash(P : LongInt) : LongInt;
+Function JxStrHash(P : LongInt) : LongInt; Register;
 Var H, K, N : LongInt;
 Begin
   JxStrHash := 0;
@@ -10043,7 +10057,7 @@ Begin
 End;
 
 { chaine -> son atome (la meme adresse pour un meme texte) }
-Function JxAtom(P : LongInt) : LongInt;
+Function JxAtom(P : LongInt) : LongInt; Register;
 Var H, I, Q : LongInt;
 Begin
   JxAtom := 0;
@@ -11719,7 +11733,7 @@ End;
 
 Var UniIdStart, UniIdCont : LongInt;
 
-Function UniIsIdStart(Cp : LongInt) : Boolean;
+Function UniIsIdStart(Cp : LongInt) : Boolean; Register;
 Begin
   If Cp < 128 Then
     UniIsIdStart := ((Cp >= 65) And (Cp <= 90)) Or ((Cp >= 97) And (Cp <= 122)) Or (Cp = 36) Or (Cp = 95)
@@ -11730,7 +11744,7 @@ Begin
   End;
 End;
 
-Function UniIsIdCont(Cp : LongInt) : Boolean;
+Function UniIsIdCont(Cp : LongInt) : Boolean; Register;
 Begin
   If Cp < 128 Then
     UniIsIdCont := ((Cp >= 65) And (Cp <= 90)) Or ((Cp >= 97) And (Cp <= 122)) Or (Cp = 36) Or (Cp = 95) Or
@@ -11962,12 +11976,12 @@ Begin
   JxNewObject := JxObjNew(JC_OBJECT, JxIntr[JI_OBJPROTO]);
 End;
 
-Function JxSlot(O, I : LongInt) : PJx;
+Function JxSlot(O, I : LongInt) : PJx; Register;
 Begin
   JxSlot := PJx(O + JO_S1 + I * 16);
 End;
 
-Function JxIsObj(Var V : TJx) : Boolean;
+Function JxIsObj(Var V : TJx) : Boolean; Register;
 Begin
   JxIsObj := V.K = JX_OBJ;
 End;
@@ -11993,12 +12007,12 @@ Begin
   JxValsNew := P;
 End;
 
-Function JxValAt(P, I : LongInt) : PJx;
+Function JxValAt(P, I : LongInt) : PJx; Register;
 Begin
   JxValAt := PJx(P + 8 + I * 16);
 End;
 
-Function JxValsCap(P : LongInt) : LongInt;
+Function JxValsCap(P : LongInt) : LongInt; Register;
 Begin
   JxValsCap := 0;
   If P = 0 Then JxValsCap := 0 Else JxValsCap := PJxL(P + 4)^;
@@ -12019,7 +12033,7 @@ Begin
   JxIsSymKey := (PJxL(K)^ And 255) = JT_SYM;
 End;
 
-Function JxKeyHash(K : LongInt) : LongInt;
+Function JxKeyHash(K : LongInt) : LongInt; Register;
 Begin
   JxKeyHash := 0;
   If (PJxL(K)^ And 255) = JT_STR Then JxKeyHash := JxStrHash(K)
@@ -12093,7 +12107,7 @@ Begin
 End;
 
 { --- table des proprietes propres --- }
-Function JxPEnt(O, I : LongInt) : LongInt;
+Function JxPEnt(O, I : LongInt) : LongInt; Register;
 Begin
   JxPEnt := PJxL(O + JO_PROPS)^ + 8 + I * 24;
 End;
@@ -12124,7 +12138,7 @@ Begin
 End;
 
 { entree de la propriete propre K (table ordinaire), 0 si absente }
-Function JxOwnEnt(O, K : LongInt) : LongInt;
+Function JxOwnEnt(O, K : LongInt) : LongInt; Register;
 Var N, I, T, Cap, H, X, E : LongInt;
 Begin
   JxOwnEnt := 0;
@@ -13330,8 +13344,14 @@ Begin
   Else JxNumToStr := JxStrP(JxNumToPStr(D));
 End;
 
-Function JxIsWs(C : LongInt) : Boolean;
+Function JxIsWs(C : LongInt) : Boolean; Register;
 Begin
+  { (OS2-Zero) cas courant d'abord : caracteres imprimables du latin de base }
+  If (C > 32) And (C < 160) Then
+  Begin
+    JxIsWs := False;
+    Exit;
+  End;
   JxIsWs := (C = 9) Or (C = 10) Or (C = 11) Or (C = 12) Or (C = 13) Or (C = 32) Or (C = 160) Or
             (C = $1680) Or ((C >= $2000) And (C <= $200A)) Or (C = $2028) Or (C = $2029) Or
             (C = $202F) Or (C = $205F) Or (C = $3000) Or (C = $FEFF);
@@ -14227,29 +14247,29 @@ Begin
   LxTokT := T_EOF;
 End;
 
-Function LxCh(I : LongInt) : LongInt;
+Function LxCh(I : LongInt) : LongInt; Register;
 Begin
   LxCh := 0;
   If (I < 0) Or (I >= LxLen) Then LxCh := -1
   Else LxCh := PJxW(LxSrc + JXS_HDR + I * 2)^;
 End;
 
-Function LxIsLT(C : LongInt) : Boolean;
+Function LxIsLT(C : LongInt) : Boolean; Register;
 Begin
   LxIsLT := (C = 10) Or (C = 13) Or (C = $2028) Or (C = $2029);
 End;
 
-Function LxIsIdStart(C : LongInt) : Boolean;
+Function LxIsIdStart(C : LongInt) : Boolean; Register;
 Begin
   LxIsIdStart := UniIsIdStart(C);
 End;
 
-Function LxIsIdPart(C : LongInt) : Boolean;
+Function LxIsIdPart(C : LongInt) : Boolean; Register;
 Begin
   LxIsIdPart := UniIsIdCont(C);
 End;
 
-Function LxHexVal(C : LongInt) : LongInt;
+Function LxHexVal(C : LongInt) : LongInt; Register;
 Begin
   LxHexVal := 0;
   If (C >= 48) And (C <= 57) Then LxHexVal := C - 48
@@ -14436,7 +14456,7 @@ Begin
 End;
 
 { point de code a LxPos (paires de substitution) }
-Function LxCpAt(I : LongInt; Var W : LongInt) : LongInt;
+Function LxCpAt(I : LongInt; Var W : LongInt) : LongInt; Register;
 Var C, D : LongInt;
 Begin
   LxCpAt := 0;
@@ -19724,21 +19744,24 @@ End;
 Function CgConstV(Var V : TJx) : LongInt;
 Var I, Nw, Cap : LongInt; P : PJx;
 Begin
-  { reutilise les chaines (atomes) et les nombres identiques }
+  { reutilise les chaines (atomes) et les nombres identiques ; (OS2-Zero)
+    parcours par pointeur, genre et P compares d'abord : meme resultat
+    (premiere constante egale) sans appel par constante }
   If (V.K = JX_STR) Or (V.K = JX_NUM) Then
+  Begin
+    P := PJx(Cg.Consts + 8);
     For I := 0 To Cg.NConst - 1 Do
     Begin
-      P := JxValAt(Cg.Consts, I);
-      If (P^.K = V.K) And (P^.P = V.P) And ((V.K <> JX_NUM) Or ((P^.N = V.N) And
-         (JxIsNegZero(P^.N) = JxIsNegZero(V.N)))) Then
-      Begin
-        If (V.K = JX_STR) Or Not JxIsNaN(V.N) Then
-        Begin
-          CgConstV := I;
-          Exit;
-        End;
-      End;
+      If (P^.K = V.K) And (P^.P = V.P) Then
+        If (V.K <> JX_NUM) Or ((P^.N = V.N) And (JxIsNegZero(P^.N) = JxIsNegZero(V.N))) Then
+          If (V.K = JX_STR) Or Not JxIsNaN(V.N) Then
+          Begin
+            CgConstV := I;
+            Exit;
+          End;
+      P := PJx(LongInt(P) + 16);
     End;
+  End;
   Cap := JxValsCap(Cg.Consts);
   If Cg.NConst >= Cap Then
   Begin
@@ -22765,7 +22788,7 @@ Procedure JxModPaused(Fi : LongInt); Forward;
 Function JxImportMeta(Ref : LongInt) : LongInt; Forward;
 Procedure JxDynImport(Ref : LongInt; Var Spec, R : TJx); Forward;
 
-Function JxV(I : LongInt) : PJx;
+Function JxV(I : LongInt) : PJx; Register;
 Begin
   JxV := PJx(JxVs + I * 16);
 End;
@@ -22775,7 +22798,7 @@ Begin
   JxTop := PJx(JxVs + (JxSp - 1) * 16);
 End;
 
-Procedure JxPush(Var V : TJx);
+Procedure JxPush(Var V : TJx); Register;
 Begin
   PJx(JxVs + JxSp * 16)^ := V;
   Inc(JxSp);
@@ -23038,7 +23061,7 @@ Begin
   JxThrowRef('Cannot access ''' + JxPStr(Name) + ''' before initialization');
 End;
 
-Function JxGetGlobal(Name : LongInt; Var R : TJx; Typeof : Boolean) : Boolean;
+Function JxGetGlobal(Name : LongInt; Var R : TJx; Typeof : Boolean) : Boolean; Register;
 Var E, G : LongInt;
 Begin
   JxGetGlobal := False;
@@ -23077,7 +23100,7 @@ Begin
   JxGetGlobal := JxGet(G, Name, R);
 End;
 
-Function JxSetGlobal(Name : LongInt; Var V : TJx; Strict : Boolean) : Boolean;
+Function JxSetGlobal(Name : LongInt; Var V : TJx; Strict : Boolean) : Boolean; Register;
 Var E, G : LongInt;
 Begin
   JxSetGlobal := False;
@@ -23398,7 +23421,7 @@ Function JxBigUnary(Op : LongInt; Var A, R : TJx) : Boolean; Forward;
 
 { reste exact (fmod) }
 Function JxFMod(A, B : Double) : Double;
-Var Neg : Boolean; X, Y, T : Double;
+Var Neg : Boolean; X, Y, T : Double; Ia, Ib : LongInt;
 Begin
   If JxIsNaN(A) Or JxIsNaN(B) Or Not JxIsFinite(A) Or (B = 0) Then
   Begin
@@ -23417,6 +23440,14 @@ Begin
   End;
   Neg := A < 0;
   X := Abs(A); Y := Abs(B);
+  If (X < 1073741824.0) And (Y < 1073741824.0) And (X = Int(X)) And (Y = Int(Y)) Then
+  Begin
+    { (OS2-Zero) entiers de moins de 2^30 : reste entier, exact comme
+      les soustractions de la boucle ci-dessous }
+    Ia := Trunc(X); Ib := Trunc(Y);
+    X := Ia Mod Ib;
+  End
+  Else
   While X >= Y Do
   Begin
     T := Y;
@@ -24451,26 +24482,18 @@ Begin
     Inc(BwCnt);
     If (BwCnt And 2047) = 0 Then BwPulse;
     Case Op Of
+      { (OS2-Zero) branches dans l'ordre de frequence des instructions
+        (OS2PC compile un Case en une suite de comparaisons) }
       OP_GETR :
         Begin
           PJx(JxVs + JxSp * 16)^ := PJx(Ra + PJxL(Bc + Pc * 4)^ * 16)^;
           Inc(JxSp); Inc(Pc);
         End;
-      OP_PUTR :
+      OP_GETG :
         Begin
-          Dec(JxSp);
-          PJx(Ra + PJxL(Bc + Pc * 4)^ * 16)^ := PJx(JxVs + JxSp * 16)^;
+          K := PJx(Ca + PJxL(Bc + Pc * 4)^ * 16)^.P;
           Inc(Pc);
-        End;
-      OP_SETR :
-        Begin
-          PJx(Ra + PJxL(Bc + Pc * 4)^ * 16)^ := PJx(JxVs + (JxSp - 1) * 16)^;
-          Inc(Pc);
-        End;
-      OP_CONST :
-        Begin
-          PJx(JxVs + JxSp * 16)^ := PJx(Ca + PJxL(Bc + Pc * 4)^ * 16)^;
-          Inc(JxSp); Inc(Pc);
+          If JxGetGlobal(K, R, False) Then JxPush(R);
         End;
       OP_INT :
         Begin
@@ -24478,99 +24501,227 @@ Begin
           Inc(JxSp); Inc(Pc);
         End;
       OP_POP : Dec(JxSp);
+      OP_SETG, OP_STRICTSET :
+        Begin
+          K := PJx(Ca + PJxL(Bc + Pc * 4)^ * 16)^.P;
+          Inc(Pc);
+          V := JxTop^;
+          JxSetGlobal(K, V, Op = OP_STRICTSET);
+        End;
+      OP_PUTR :
+        Begin
+          Dec(JxSp);
+          PJx(Ra + PJxL(Bc + Pc * 4)^ * 16)^ := PJx(JxVs + JxSp * 16)^;
+          Inc(Pc);
+        End;
       OP_DUP :
         Begin
           PJx(JxVs + JxSp * 16)^ := PJx(JxVs + (JxSp - 1) * 16)^;
           Inc(JxSp);
         End;
-      OP_UNDEF : JxPushUndef;
-      OP_NULL :
+      OP_JMP :
         Begin
-          JxNull(PJx(JxVs + JxSp * 16)^); Inc(JxSp);
+          I := PJxL(Bc + Pc * 4)^;
+          If I < Pc Then
+          Begin
+            { saut arriere (boucle) : budget, crochet de l'hote, arret }
+            Dec(JxSteps);
+            If (JxSteps <= 0) Or JxTerm Or JxOutOfMem Then
+            Begin
+              JxSteps := JX_TICK;
+              JxTickHook;
+              If JxStopReq Or JxTerm Or JxOutOfMem Then
+              Begin
+                JxStopReq := False; JxTerm := True;
+                If JxOutOfMem Then JxThrowRange('memoire insuffisante')
+                Else JxThrowRange('script interrompu');
+                Continue;
+              End;
+            End;
+          End;
+          Pc := I;
         End;
-      OP_TRUE :
+      OP_JF :
         Begin
-          JxBool(PJx(JxVs + JxSp * 16)^, True); Inc(JxSp);
-        End;
-      OP_FALSE :
-        Begin
-          JxBool(PJx(JxVs + JxSp * 16)^, False); Inc(JxSp);
-        End;
-      OP_EMPTY :
-        Begin
+          Dec(JxSp);
           P := PJx(JxVs + JxSp * 16);
-          P^.K := JX_EMPTY; P^.P := 0; P^.N := 0;
-          Inc(JxSp);
+          If P^.K = JX_BOOL Then Bl := P^.N <> 0 Else Bl := JxToBool(P^);
+          If Not Bl Then Pc := PJxL(Bc + Pc * 4)^ Else Inc(Pc);
         End;
-      OP_THIS : JxPush(JxFr[Fi].This);
-      OP_DTHIS :
+      OP_ADD :
         Begin
-          If JxFr[Fi].This.K = JX_EMPTY Then
-            JxThrowRef('Must call super constructor in derived class before accessing ''this'' or returning from derived constructor')
-          Else JxPush(JxFr[Fi].This);
+          P := PJx(JxVs + (JxSp - 2) * 16);
+          If (P^.K = JX_NUM) And (JxTop^.K = JX_NUM) Then
+          Begin
+            P^.N := P^.N + JxTop^.N;
+            Dec(JxSp);
+          End
+          Else
+          Begin
+            T := P^; X := JxTop^;
+            If JxAddV(T, X, R) Then
+            Begin
+              Dec(JxSp);
+              JxTop^ := R;
+            End;
+          End;
         End;
-      OP_CHKTHIS :
-        If JxTop^.K = JX_EMPTY Then
-          JxThrowRef('Must call super constructor in derived class before accessing ''this'' or returning from derived constructor');
-      OP_NEWTARGET : JxPush(JxFr[Fi].NewT);
-      OP_SWAP :
+      OP_SUB, OP_MUL, OP_DIV, OP_MOD, OP_POW, OP_SHL, OP_SAR, OP_SHR, OP_BAND, OP_BOR, OP_BXOR :
         Begin
-          T := JxV(JxSp - 1)^; JxV(JxSp - 1)^ := JxV(JxSp - 2)^; JxV(JxSp - 2)^ := T;
+          P := PJx(JxVs + (JxSp - 2) * 16);
+          If (P^.K = JX_NUM) And (JxTop^.K = JX_NUM) And (Op <= OP_MUL) Then
+          Begin
+            If Op = OP_SUB Then P^.N := P^.N - JxTop^.N Else P^.N := P^.N * JxTop^.N;
+            Dec(JxSp);
+          End
+          Else
+          Begin
+            T := P^; X := JxTop^;
+            If JxArith(Op, T, X, R) Then
+            Begin
+              Dec(JxSp);
+              JxTop^ := R;
+            End;
+          End;
         End;
-      OP_ROT3 :
+      OP_LT, OP_GT, OP_LE, OP_GE :
         Begin
-          { a b c -> c a b }
-          T := JxV(JxSp - 1)^;
-          JxV(JxSp - 1)^ := JxV(JxSp - 2)^; JxV(JxSp - 2)^ := JxV(JxSp - 3)^; JxV(JxSp - 3)^ := T;
+          T := JxV(JxSp - 2)^; X := JxV(JxSp - 1)^;
+          If (T.K = JX_NUM) And (X.K = JX_NUM) Then
+          Begin
+            Case Op Of
+              OP_LT : Bl := T.N < X.N;
+              OP_GT : Bl := T.N > X.N;
+              OP_LE : Bl := T.N <= X.N;
+            Else
+              Bl := T.N >= X.N;
+            End;
+            Dec(JxSp);
+            JxBool(JxTop^, Bl);
+            Continue;
+          End;
+          Case Op Of
+            OP_LT : Ok := JxLess(T, X, True, I);
+            OP_GT : Ok := JxLess(X, T, False, I);
+            OP_LE : Ok := JxLess(X, T, False, I);
+          Else
+            Ok := JxLess(T, X, True, I);
+          End;
+          If Not Ok Then Continue;
+          If (Op = OP_LT) Or (Op = OP_GT) Then Bl := I = 1 Else Bl := I = 0;
+          Dec(JxSp);
+          JxBool(JxTop^, Bl);
         End;
-      OP_ROT4 :
+      OP_INC, OP_DEC :
         Begin
-          T := JxV(JxSp - 1)^;
-          JxV(JxSp - 1)^ := JxV(JxSp - 2)^; JxV(JxSp - 2)^ := JxV(JxSp - 3)^;
-          JxV(JxSp - 3)^ := JxV(JxSp - 4)^; JxV(JxSp - 4)^ := T;
+          P := JxTop;
+          If P^.K = JX_NUM Then
+          Begin
+            If Op = OP_INC Then P^.N := P^.N + 1 Else P^.N := P^.N - 1;
+          End
+          Else
+          Begin
+            T := P^;
+            If JxBigUnary(Op, T, R) Then JxTop^ := R;
+          End;
         End;
-      OP_OVER : JxPush(JxV(JxSp - 2)^);
-      OP_DUP2 :
+      OP_TONUM :
         Begin
-          JxPush(JxV(JxSp - 2)^); JxPush(JxV(JxSp - 2)^);
+          T := JxTop^;
+          If T.K <> JX_NUM Then
+            If JxToNumeric(T, R) Then JxTop^ := R;
         End;
-      OP_GETRC :
+      OP_CONST :
         Begin
-          P := PJx(Ra + PJxL(Bc + Pc * 4)^ * 16);
-          If P^.K = JX_EMPTY Then JxTdzErr(PJx(Ca + PJxL(Bc + Pc * 4 + 4)^ * 16)^.P)
-          Else JxPush(P^);
-          Pc := Pc + 2;
+          PJx(JxVs + JxSp * 16)^ := PJx(Ca + PJxL(Bc + Pc * 4)^ * 16)^;
+          Inc(JxSp); Inc(Pc);
         End;
-      OP_SETRC :
+      OP_SETR :
         Begin
-          P := PJx(Ra + PJxL(Bc + Pc * 4)^ * 16);
-          If P^.K = JX_EMPTY Then JxTdzErr(PJx(Ca + PJxL(Bc + Pc * 4 + 4)^ * 16)^.P)
-          Else P^ := JxTop^;
-          Pc := Pc + 2;
+          PJx(Ra + PJxL(Bc + Pc * 4)^ * 16)^ := PJx(JxVs + (JxSp - 1) * 16)^;
+          Inc(Pc);
         End;
-      OP_GETE :
+      OP_RET, OP_DERIVEDRET :
         Begin
-          JxPush(JxEnvSlot(JxFr[Fi].Env, PJxL(Bc + Pc * 4)^, PJxL(Bc + Pc * 4 + 4)^)^);
-          Pc := Pc + 2;
+          V := JxTop^;
+          If Op = OP_DERIVEDRET Then
+          Begin
+            X := V;
+            V := JxV(JxSp - 2)^;
+            If V.K <> JX_OBJ Then
+            Begin
+              If V.K <> JX_UNDEF Then
+              Begin
+                JxThrowType('Derived constructors may only return object or undefined');
+                Continue;
+              End;
+              If X.K = JX_EMPTY Then
+              Begin
+                JxThrowRef('Must call super constructor in derived class before accessing ''this'' or returning from derived constructor');
+                Continue;
+              End;
+              V := X;
+            End;
+          End
+          Else If ((JxFr[Fi].Flags And FR_CONSTRUCT) <> 0) And (V.K <> JX_OBJ) Then
+          Begin
+            If (V.K <> JX_UNDEF) And ((PJxL(JxFr[Fi].Code + JK_FL)^ And CF_CLASSCTOR) <> 0) Then
+            Begin
+              JxThrowType('Class constructors may only return object or undefined');
+              Continue;
+            End;
+            V := JxFr[Fi].This;
+          End;
+          If (JxFr[Fi].Flags And (FR_GEN Or FR_ASYNC)) <> 0 Then
+          Begin
+            JxFr[Fi].Pc := Pc;
+            If Not JxGenReturn(Fi, V) Then Continue;
+          End;
+          Bl := (JxFr[Fi].Flags And FR_BASE) <> 0;
+          Idx := JxFr[Fi].Bp - 2;
+          JxV(Idx)^ := V;
+          JxSp := Idx + 1;
+          Dec(JxNFr);
+          If Bl Or (JxNFr <= Base) Then Exit;
+          Reload := True;
         End;
-      OP_SETE :
+      OP_CALL, OP_EVAL :
         Begin
-          JxEnvSlot(JxFr[Fi].Env, PJxL(Bc + Pc * 4)^, PJxL(Bc + Pc * 4 + 4)^)^ := JxTop^;
-          Pc := Pc + 2;
-        End;
-      OP_GETEC :
-        Begin
-          P := JxEnvSlot(JxFr[Fi].Env, PJxL(Bc + Pc * 4)^, PJxL(Bc + Pc * 4 + 4)^);
-          If P^.K = JX_EMPTY Then JxTdzErr(PJx(Ca + PJxL(Bc + Pc * 4 + 8)^ * 16)^.P)
-          Else JxPush(P^);
-          Pc := Pc + 3;
-        End;
-      OP_SETEC :
-        Begin
-          P := JxEnvSlot(JxFr[Fi].Env, PJxL(Bc + Pc * 4)^, PJxL(Bc + Pc * 4 + 4)^);
-          If P^.K = JX_EMPTY Then JxTdzErr(PJx(Ca + PJxL(Bc + Pc * 4 + 8)^ * 16)^.P)
-          Else P^ := JxTop^;
-          Pc := Pc + 3;
+          N := PJxL(Bc + Pc * 4)^;
+          Inc(Pc);
+          Idx := JxSp - N - 2;
+          T := JxV(Idx)^;
+          If (Op = OP_EVAL) And (T.K = JX_OBJ) And (T.P = JxIntr[JI_EVAL]) Then
+          Begin
+            JxFr[Fi].Pc := Pc;
+            If N > 0 Then V := JxV(Idx + 2)^ Else JxUndef(V);
+            If JxDirectEval(V, Fi, R) Then
+            Begin
+              JxSp := Idx + 1;
+              JxV(Idx)^ := R;
+            End;
+            Continue;
+          End;
+          If (T.K = JX_OBJ) And (PJxL(T.P + JO_CLS)^ = JC_FUNCTION) And
+             ((PJxL(T.P + JO_FL)^ And JF_CLASSCTOR) = 0) Then
+          Begin
+            JxFr[Fi].Pc := Pc;
+            JxUndef(W);
+            If JxPushFrame(T.P, N, 0, W) Then Reload := True;
+            Continue;
+          End;
+          If Not JxIsCallable(T) Then
+          Begin
+            JxThrowType(JxNotFnMsg(T));
+            Continue;
+          End;
+          JxFr[Fi].Pc := Pc;
+          X := JxV(Idx + 1)^;
+          If JxCallFn(T, X, N, JxVs + (Idx + 2) * 16, R) Then
+          Begin
+            JxV(Idx)^ := R;
+            JxSp := Idx + 1;
+          End;
         End;
       OP_GETP :
         Begin
@@ -24624,43 +24775,131 @@ Begin
             JxTop^ := V;
           End;
         End;
-      OP_CALL, OP_EVAL :
+      OP_JT :
         Begin
-          N := PJxL(Bc + Pc * 4)^;
-          Inc(Pc);
-          Idx := JxSp - N - 2;
-          T := JxV(Idx)^;
-          If (Op = OP_EVAL) And (T.K = JX_OBJ) And (T.P = JxIntr[JI_EVAL]) Then
+          Dec(JxSp);
+          P := PJx(JxVs + JxSp * 16);
+          If P^.K = JX_BOOL Then Bl := P^.N <> 0 Else Bl := JxToBool(P^);
+          If Bl Then
           Begin
-            JxFr[Fi].Pc := Pc;
-            If N > 0 Then V := JxV(Idx + 2)^ Else JxUndef(V);
-            If JxDirectEval(V, Fi, R) Then
+            I := PJxL(Bc + Pc * 4)^;
+            If I < Pc Then
             Begin
-              JxSp := Idx + 1;
-              JxV(Idx)^ := R;
+              Dec(JxSteps);
+              If (JxSteps <= 0) Or JxTerm Or JxOutOfMem Then
+              Begin
+                JxSteps := JX_TICK;
+                JxTickHook;
+                If JxStopReq Or JxTerm Or JxOutOfMem Then
+                Begin
+                  JxStopReq := False; JxTerm := True;
+                  If JxOutOfMem Then JxThrowRange('memoire insuffisante')
+                  Else JxThrowRange('script interrompu');
+                  Continue;
+                End;
+              End;
             End;
-            Continue;
-          End;
-          If (T.K = JX_OBJ) And (PJxL(T.P + JO_CLS)^ = JC_FUNCTION) And
-             ((PJxL(T.P + JO_FL)^ And JF_CLASSCTOR) = 0) Then
-          Begin
-            JxFr[Fi].Pc := Pc;
-            JxUndef(W);
-            If JxPushFrame(T.P, N, 0, W) Then Reload := True;
-            Continue;
-          End;
-          If Not JxIsCallable(T) Then
-          Begin
-            JxThrowType(JxNotFnMsg(T));
-            Continue;
-          End;
-          JxFr[Fi].Pc := Pc;
-          X := JxV(Idx + 1)^;
-          If JxCallFn(T, X, N, JxVs + (Idx + 2) * 16, R) Then
-          Begin
-            JxV(Idx)^ := R;
-            JxSp := Idx + 1;
-          End;
+            Pc := I;
+          End
+          Else Inc(Pc);
+        End;
+      OP_SEQ, OP_SNE :
+        Begin
+          Bl := JxStrictEq(JxV(JxSp - 2)^, JxV(JxSp - 1)^);
+          If Op = OP_SNE Then Bl := Not Bl;
+          Dec(JxSp);
+          JxBool(JxTop^, Bl);
+        End;
+      OP_SWAP :
+        Begin
+          T := JxV(JxSp - 1)^; JxV(JxSp - 1)^ := JxV(JxSp - 2)^; JxV(JxSp - 2)^ := T;
+        End;
+      OP_UNDEF : JxPushUndef;
+      OP_GETRC :
+        Begin
+          P := PJx(Ra + PJxL(Bc + Pc * 4)^ * 16);
+          If P^.K = JX_EMPTY Then JxTdzErr(PJx(Ca + PJxL(Bc + Pc * 4 + 4)^ * 16)^.P)
+          Else JxPush(P^);
+          Pc := Pc + 2;
+        End;
+      OP_THIS : JxPush(JxFr[Fi].This);
+      OP_EMPTY :
+        Begin
+          P := PJx(JxVs + JxSp * 16);
+          P^.K := JX_EMPTY; P^.P := 0; P^.N := 0;
+          Inc(JxSp);
+        End;
+      OP_GETEC :
+        Begin
+          P := JxEnvSlot(JxFr[Fi].Env, PJxL(Bc + Pc * 4)^, PJxL(Bc + Pc * 4 + 4)^);
+          If P^.K = JX_EMPTY Then JxTdzErr(PJx(Ca + PJxL(Bc + Pc * 4 + 8)^ * 16)^.P)
+          Else JxPush(P^);
+          Pc := Pc + 3;
+        End;
+      OP_JFK :
+        If Not JxToBool(JxTop^) Then Pc := PJxL(Bc + Pc * 4)^ Else Inc(Pc);
+      OP_TRUE :
+        Begin
+          JxBool(PJx(JxVs + JxSp * 16)^, True); Inc(JxSp);
+        End;
+      OP_FALSE :
+        Begin
+          JxBool(PJx(JxVs + JxSp * 16)^, False); Inc(JxSp);
+        End;
+      OP_NULL :
+        Begin
+          JxNull(PJx(JxVs + JxSp * 16)^); Inc(JxSp);
+        End;
+      OP_DTHIS :
+        Begin
+          If JxFr[Fi].This.K = JX_EMPTY Then
+            JxThrowRef('Must call super constructor in derived class before accessing ''this'' or returning from derived constructor')
+          Else JxPush(JxFr[Fi].This);
+        End;
+      OP_CHKTHIS :
+        If JxTop^.K = JX_EMPTY Then
+          JxThrowRef('Must call super constructor in derived class before accessing ''this'' or returning from derived constructor');
+      OP_NEWTARGET : JxPush(JxFr[Fi].NewT);
+      OP_ROT3 :
+        Begin
+          { a b c -> c a b }
+          T := JxV(JxSp - 1)^;
+          JxV(JxSp - 1)^ := JxV(JxSp - 2)^; JxV(JxSp - 2)^ := JxV(JxSp - 3)^; JxV(JxSp - 3)^ := T;
+        End;
+      OP_ROT4 :
+        Begin
+          T := JxV(JxSp - 1)^;
+          JxV(JxSp - 1)^ := JxV(JxSp - 2)^; JxV(JxSp - 2)^ := JxV(JxSp - 3)^;
+          JxV(JxSp - 3)^ := JxV(JxSp - 4)^; JxV(JxSp - 4)^ := T;
+        End;
+      OP_OVER : JxPush(JxV(JxSp - 2)^);
+      OP_DUP2 :
+        Begin
+          JxPush(JxV(JxSp - 2)^); JxPush(JxV(JxSp - 2)^);
+        End;
+      OP_SETRC :
+        Begin
+          P := PJx(Ra + PJxL(Bc + Pc * 4)^ * 16);
+          If P^.K = JX_EMPTY Then JxTdzErr(PJx(Ca + PJxL(Bc + Pc * 4 + 4)^ * 16)^.P)
+          Else P^ := JxTop^;
+          Pc := Pc + 2;
+        End;
+      OP_GETE :
+        Begin
+          JxPush(JxEnvSlot(JxFr[Fi].Env, PJxL(Bc + Pc * 4)^, PJxL(Bc + Pc * 4 + 4)^)^);
+          Pc := Pc + 2;
+        End;
+      OP_SETE :
+        Begin
+          JxEnvSlot(JxFr[Fi].Env, PJxL(Bc + Pc * 4)^, PJxL(Bc + Pc * 4 + 4)^)^ := JxTop^;
+          Pc := Pc + 2;
+        End;
+      OP_SETEC :
+        Begin
+          P := JxEnvSlot(JxFr[Fi].Env, PJxL(Bc + Pc * 4)^, PJxL(Bc + Pc * 4 + 4)^);
+          If P^.K = JX_EMPTY Then JxTdzErr(PJx(Ca + PJxL(Bc + Pc * 4 + 8)^ * 16)^.P)
+          Else P^ := JxTop^;
+          Pc := Pc + 3;
         End;
       OP_CALLSPREAD :
         Begin
@@ -24736,186 +24975,12 @@ Begin
             JxSp := Idx + 1;
           End;
         End;
-      OP_RET, OP_DERIVEDRET :
-        Begin
-          V := JxTop^;
-          If Op = OP_DERIVEDRET Then
-          Begin
-            X := V;
-            V := JxV(JxSp - 2)^;
-            If V.K <> JX_OBJ Then
-            Begin
-              If V.K <> JX_UNDEF Then
-              Begin
-                JxThrowType('Derived constructors may only return object or undefined');
-                Continue;
-              End;
-              If X.K = JX_EMPTY Then
-              Begin
-                JxThrowRef('Must call super constructor in derived class before accessing ''this'' or returning from derived constructor');
-                Continue;
-              End;
-              V := X;
-            End;
-          End
-          Else If ((JxFr[Fi].Flags And FR_CONSTRUCT) <> 0) And (V.K <> JX_OBJ) Then
-          Begin
-            If (V.K <> JX_UNDEF) And ((PJxL(JxFr[Fi].Code + JK_FL)^ And CF_CLASSCTOR) <> 0) Then
-            Begin
-              JxThrowType('Class constructors may only return object or undefined');
-              Continue;
-            End;
-            V := JxFr[Fi].This;
-          End;
-          If (JxFr[Fi].Flags And (FR_GEN Or FR_ASYNC)) <> 0 Then
-          Begin
-            JxFr[Fi].Pc := Pc;
-            If Not JxGenReturn(Fi, V) Then Continue;
-          End;
-          Bl := (JxFr[Fi].Flags And FR_BASE) <> 0;
-          Idx := JxFr[Fi].Bp - 2;
-          JxV(Idx)^ := V;
-          JxSp := Idx + 1;
-          Dec(JxNFr);
-          If Bl Or (JxNFr <= Base) Then Exit;
-          Reload := True;
-        End;
-      OP_JMP :
-        Begin
-          I := PJxL(Bc + Pc * 4)^;
-          If I < Pc Then
-          Begin
-            { saut arriere (boucle) : budget, crochet de l'hote, arret }
-            Dec(JxSteps);
-            If (JxSteps <= 0) Or JxTerm Or JxOutOfMem Then
-            Begin
-              JxSteps := JX_TICK;
-              JxTickHook;
-              If JxStopReq Or JxTerm Or JxOutOfMem Then
-              Begin
-                JxStopReq := False; JxTerm := True;
-                If JxOutOfMem Then JxThrowRange('memoire insuffisante')
-                Else JxThrowRange('script interrompu');
-                Continue;
-              End;
-            End;
-          End;
-          Pc := I;
-        End;
-      OP_JF :
-        Begin
-          Dec(JxSp);
-          P := PJx(JxVs + JxSp * 16);
-          If P^.K = JX_BOOL Then Bl := P^.N <> 0 Else Bl := JxToBool(P^);
-          If Not Bl Then Pc := PJxL(Bc + Pc * 4)^ Else Inc(Pc);
-        End;
-      OP_JT :
-        Begin
-          Dec(JxSp);
-          P := PJx(JxVs + JxSp * 16);
-          If P^.K = JX_BOOL Then Bl := P^.N <> 0 Else Bl := JxToBool(P^);
-          If Bl Then
-          Begin
-            I := PJxL(Bc + Pc * 4)^;
-            If I < Pc Then
-            Begin
-              Dec(JxSteps);
-              If (JxSteps <= 0) Or JxTerm Or JxOutOfMem Then
-              Begin
-                JxSteps := JX_TICK;
-                JxTickHook;
-                If JxStopReq Or JxTerm Or JxOutOfMem Then
-                Begin
-                  JxStopReq := False; JxTerm := True;
-                  If JxOutOfMem Then JxThrowRange('memoire insuffisante')
-                  Else JxThrowRange('script interrompu');
-                  Continue;
-                End;
-              End;
-            End;
-            Pc := I;
-          End
-          Else Inc(Pc);
-        End;
-      OP_JFK :
-        If Not JxToBool(JxTop^) Then Pc := PJxL(Bc + Pc * 4)^ Else Inc(Pc);
       OP_JTK :
         If JxToBool(JxTop^) Then Pc := PJxL(Bc + Pc * 4)^ Else Inc(Pc);
       OP_JNNK :
         If (JxTop^.K <> JX_UNDEF) And (JxTop^.K <> JX_NULL) Then Pc := PJxL(Bc + Pc * 4)^ Else Inc(Pc);
       OP_JNUNDEF :
         If JxTop^.K <> JX_UNDEF Then Pc := PJxL(Bc + Pc * 4)^ Else Inc(Pc);
-      OP_ADD :
-        Begin
-          P := PJx(JxVs + (JxSp - 2) * 16);
-          If (P^.K = JX_NUM) And (JxTop^.K = JX_NUM) Then
-          Begin
-            P^.N := P^.N + JxTop^.N;
-            Dec(JxSp);
-          End
-          Else
-          Begin
-            T := P^; X := JxTop^;
-            If JxAddV(T, X, R) Then
-            Begin
-              Dec(JxSp);
-              JxTop^ := R;
-            End;
-          End;
-        End;
-      OP_SUB, OP_MUL, OP_DIV, OP_MOD, OP_POW, OP_SHL, OP_SAR, OP_SHR, OP_BAND, OP_BOR, OP_BXOR :
-        Begin
-          P := PJx(JxVs + (JxSp - 2) * 16);
-          If (P^.K = JX_NUM) And (JxTop^.K = JX_NUM) And (Op <= OP_MUL) Then
-          Begin
-            If Op = OP_SUB Then P^.N := P^.N - JxTop^.N Else P^.N := P^.N * JxTop^.N;
-            Dec(JxSp);
-          End
-          Else
-          Begin
-            T := P^; X := JxTop^;
-            If JxArith(Op, T, X, R) Then
-            Begin
-              Dec(JxSp);
-              JxTop^ := R;
-            End;
-          End;
-        End;
-      OP_LT, OP_GT, OP_LE, OP_GE :
-        Begin
-          T := JxV(JxSp - 2)^; X := JxV(JxSp - 1)^;
-          If (T.K = JX_NUM) And (X.K = JX_NUM) Then
-          Begin
-            Case Op Of
-              OP_LT : Bl := T.N < X.N;
-              OP_GT : Bl := T.N > X.N;
-              OP_LE : Bl := T.N <= X.N;
-            Else
-              Bl := T.N >= X.N;
-            End;
-            Dec(JxSp);
-            JxBool(JxTop^, Bl);
-            Continue;
-          End;
-          Case Op Of
-            OP_LT : Ok := JxLess(T, X, True, I);
-            OP_GT : Ok := JxLess(X, T, False, I);
-            OP_LE : Ok := JxLess(X, T, False, I);
-          Else
-            Ok := JxLess(T, X, True, I);
-          End;
-          If Not Ok Then Continue;
-          If (Op = OP_LT) Or (Op = OP_GT) Then Bl := I = 1 Else Bl := I = 0;
-          Dec(JxSp);
-          JxBool(JxTop^, Bl);
-        End;
-      OP_SEQ, OP_SNE :
-        Begin
-          Bl := JxStrictEq(JxV(JxSp - 2)^, JxV(JxSp - 1)^);
-          If Op = OP_SNE Then Bl := Not Bl;
-          Dec(JxSp);
-          JxBool(JxTop^, Bl);
-        End;
       OP_EQ, OP_NE :
         Begin
           T := JxV(JxSp - 2)^; X := JxV(JxSp - 1)^;
@@ -24952,25 +25017,6 @@ Begin
               JxBool(JxTop^, Bl);
             End;
           End;
-        End;
-      OP_INC, OP_DEC :
-        Begin
-          P := JxTop;
-          If P^.K = JX_NUM Then
-          Begin
-            If Op = OP_INC Then P^.N := P^.N + 1 Else P^.N := P^.N - 1;
-          End
-          Else
-          Begin
-            T := P^;
-            If JxBigUnary(Op, T, R) Then JxTop^ := R;
-          End;
-        End;
-      OP_TONUM :
-        Begin
-          T := JxTop^;
-          If T.K <> JX_NUM Then
-            If JxToNumeric(T, R) Then JxTop^ := R;
         End;
       OP_NEG :
         Begin
@@ -25022,12 +25068,6 @@ Begin
               Else JxStrV(JxTop^, K);
             End;
         End;
-      OP_GETG :
-        Begin
-          K := PJx(Ca + PJxL(Bc + Pc * 4)^ * 16)^.P;
-          Inc(Pc);
-          If JxGetGlobal(K, R, False) Then JxPush(R);
-        End;
       OP_TYPEOFG :
         Begin
           K := PJx(Ca + PJxL(Bc + Pc * 4)^ * 16)^.P;
@@ -25037,13 +25077,6 @@ Begin
             JxPush(R);
             JxStrV(JxTop^, JxTypeOfAtom(R));
           End;
-        End;
-      OP_SETG, OP_STRICTSET :
-        Begin
-          K := PJx(Ca + PJxL(Bc + Pc * 4)^ * 16)^.P;
-          Inc(Pc);
-          V := JxTop^;
-          JxSetGlobal(K, V, Op = OP_STRICTSET);
         End;
       OP_DELG :
         Begin
@@ -44041,7 +44074,7 @@ Begin
 End;
 
 { point de code a la position I (paires de substitution) }
-Function BwCp(S : LongInt; Var I : LongInt) : LongInt;
+Function BwCp(S : LongInt; Var I : LongInt) : LongInt; Register;
 Var C, D : LongInt;
 Begin
   C := JxSCh(S, I);
@@ -46968,7 +47001,10 @@ Var K, T, I, N, T0, Best : LongInt; F, A, U, R : TJx; Args : Array[0..15] Of TJx
 Begin
   JsRunTimers := False;
   If Not JsReady Or (BwRunning > 0) Then Exit;
-  T0 := KTicks;
+  { (T puis T0 : "T0 := KTicks" juste avant Repeat fait lire a la lucarne
+    d'OS2PC une ligne hors du tampon, voir "Optimisations") }
+  T := KTicks;
+  T0 := T;
   Repeat
     T := KTicks;
     Best := -1;
@@ -50639,7 +50675,7 @@ Var
   SigX, SigY, SigW, SigH, SigK : Array[0..SIG_MAX - 1] Of LongInt;
   SigN, DX0, DY0, DX1, DY1 : LongInt;
 
-Function SgMix(H, V : LongInt) : LongInt;
+Function SgMix(H, V : LongInt) : LongInt; Register;
 Begin
   SgMix := ((H And $FFFFFF) * 33) Xor V;
 End;
@@ -51232,6 +51268,13 @@ End;
 
 
 { page recue : conversion, analyse, mise en page, images }
+{ mode de mesure (BROWSER /BENCH) : instants des etapes du chargement
+  (0 moteur JavaScript remis a neuf, 1 analyse, 2 scripts, 3 feuilles de
+  style, 4 mise en page) }
+Var
+  BenchOn : Boolean;
+  BnT : Array[0..7] Of LongInt;
+
 Procedure PageLoaded;
 Var CT, S : String; K : LongInt; B : PNode; Cs : PStyle;
 Begin
@@ -51239,6 +51282,7 @@ Begin
   CT := FCType;
   ArenaReset;
   JsInit;
+  If BenchOn Then BnT[0] := KTicks;
   HoverElem := Nil;
   DevSel := Nil; DevColN := 0; DevPick := False; DevEditLine := -1; DevSrcSel := 0; DevScrSel := 0;
   For K := 1 To 5 Do If K <> DT_CONSOLE Then DevTop[K] := 0;
@@ -51297,6 +51341,7 @@ Begin
     { feuilles de style et scripts externes : charges d'abord }
     ResN := 0; ResNext := 0;
     CollectRes(Root);
+    If BenchOn Then BnT[1] := KTicks;
     If ResN > 0 Then
     Begin
       LoadingRes := 1;
@@ -51317,6 +51362,7 @@ Begin
   If (Not SrcMode) And (Not Plain) And (Root <> Nil) Then
   Begin
     RunPageScripts;
+    If BenchOn Then BnT[2] := KTicks;
     Trace('styles');
     NRules := 0;
     MediaW := MaxI(80, VW); MediaDW := WinQuerySysValue(HWND_DESKTOP, 20);
@@ -51340,6 +51386,7 @@ Begin
       Else B := B^.Next;
     End;
   End;
+  If BenchOn Then BnT[3] := KTicks;
   SetTitle;
   SetUrlText(CurUrl);
   CheckItem(CM_SOURCE, ViewSource);
@@ -51348,6 +51395,7 @@ Begin
   Trace('mise en page');
   Relayout;
   RedrawView;
+  If BenchOn Then BnT[4] := KTicks;
   Trace('mise en page faite ' + IStr(PageH));
   K := Pos('#', CurUrl);
   If K > 0 Then ScrollToAnchor(Copy(CurUrl, K + 1, 255));
@@ -54019,6 +54067,254 @@ Begin
   If CtxMenu <> 0 Then Dummy := WinPopupMenu(View, Client, CtxMenu, X, Y, 0, 0);
 End;
 
+{ ==================================================================== }
+{ Mode de mesure : BROWSER /BENCH dossier                              }
+{ ==================================================================== }
+{ Chronometre les operations du navigateur sur des fichiers locaux et
+  ecrit les resultats sur COM1 (journal du port serie sous QEMU), puis
+  quitte. Le dossier contient BENCH.LST, une ligne par essai :
+    P fichier N   page chargee N fois (fichier du dossier, ou adresse
+                  http:// ou https:// : lue par le reseau) : lecture, moteur
+                  JavaScript remis a neuf,
+                  analyse HTML, scripts, feuilles de style, mise en page
+                  et dessin (WinUpdateWindow) ; empreinte de la mise en
+                  page et lignes de la console JavaScript
+    I fichier N   page puis chacune de ses images lue et decodee N fois
+                  (GIF, PNG, JPEG, BMP) ; empreinte des pels ; page
+                  redessinee avec ses images
+    S fichier N   page puis N defilements (un tiers de vue) redessines
+    R fichier N   page puis N changements de taille de la fenetre
+  Le chargement se fait sans fil (lecture du fichier ou de l'adresse
+  comptee a part, "lecture", hors du total), les images ne sont pas
+  chargees par la page. Temps en millisecondes
+  (GetTickCount). Sert a comparer deux versions du navigateur (QEMU en
+  mode -icount : temps deterministes). }
+
+Var
+  BnDir : String;
+
+Procedure BnLog(S : String);
+Var I, C : LongInt;
+Begin
+  S := S + Chr(13) + Chr(10);
+  For I := 1 To Length(S) Do
+  Begin
+    C := Ord(S[I]);
+    asm
+      mov dx,3FDh
+      mov ecx,100000
+    @w:
+      in al,dx
+      test al,20h
+      jnz @ok
+      dec ecx
+      jnz @w
+    @ok:
+      mov dx,3F8h
+      mov eax,C
+      out dx,al
+    end;
+  End;
+End;
+
+{ empreinte de la liste d'affichage (positions, tailles, couleurs, textes) }
+Function BnSum : LongInt;
+Var O : POp; H, K : LongInt;
+Begin
+  H := 0;
+  O := OpFirst;
+  While O <> Nil Do
+  Begin
+    H := SgMix(H, O^.Kind); H := SgMix(H, O^.X); H := SgMix(H, O^.Y);
+    H := SgMix(H, O^.W); H := SgMix(H, O^.H); H := SgMix(H, O^.Color);
+    H := SgMix(H, O^.Back); H := SgMix(H, O^.Style * 256 + O^.Size); H := SgMix(H, O^.Len);
+    If O^.Kind = OP_TEXT Then
+      For K := 0 To O^.Len - 1 Do H := SgMix(H, RdB(O^.Data + K));
+    O := O^.Next;
+  End;
+  BnSum := H;
+End;
+
+Function BnOps : LongInt;
+Var O : POp; N : LongInt;
+Begin
+  N := 0;
+  O := OpFirst;
+  While O <> Nil Do
+  Begin
+    Inc(N);
+    O := O^.Next;
+  End;
+  BnOps := N;
+End;
+
+{ lecture sans fil : FTarget 0 document (SrcBuf), 1 image (ImgBuf) }
+Procedure BnFetch(U : String; Target : LongInt);
+Begin
+  FTarget := Target; FUrl := U; FPost := ''; FAbort := 0; FBusy := 1; FBytes := 0; FTotal := 0;
+  Dummy := FetchThread(0);
+  FDone := 0;
+End;
+
+Var
+  BnA : Array[0..7] Of LongInt;
+
+{ une page chargee (et dessinee) ; temps ajoutes a BnA }
+Procedure BnPage(U : String);
+Var T0, T5, T6 : LongInt;
+Begin
+  T0 := KTicks;
+  BnFetch(U, 0);
+  BnA[7] := BnA[7] + KTicks - T0;
+  LoadUrl := U; SrcMode := False; Pending := 0; HistMove := 0; ViewSource := False;
+  FillChar(BnT, SizeOf(BnT), 0);
+  T0 := KTicks;
+  PageLoaded;
+  T5 := KTicks;
+  Dummy := WinUpdateWindow(View);
+  T6 := KTicks;
+  If BnT[4] = 0 Then BnT[4] := T5;
+  If BnT[3] = 0 Then BnT[3] := BnT[4];
+  If BnT[2] = 0 Then BnT[2] := BnT[3];
+  If BnT[1] = 0 Then BnT[1] := BnT[2];
+  If BnT[0] = 0 Then BnT[0] := BnT[1];
+  BnA[0] := BnA[0] + BnT[0] - T0;
+  BnA[1] := BnA[1] + BnT[1] - BnT[0];
+  BnA[2] := BnA[2] + BnT[2] - BnT[1];
+  BnA[3] := BnA[3] + BnT[3] - BnT[2];
+  BnA[4] := BnA[4] + T5 - BnT[3];
+  BnA[5] := BnA[5] + T6 - T5;
+  BnA[6] := BnA[6] + T6 - T0;
+End;
+
+Procedure BnLine(Kind, F : String; N : LongInt);
+Var U, S : String; R, K, T, A, I, Save, Ok, Sz, Hs, Mx, W0, H0 : LongInt; Rc : Array[0..3] Of LongInt;
+Begin
+  U := 'file:///' + BnDir + F;
+  For K := 1 To Length(U) Do
+    If U[K] = '\' Then U[K] := '/';
+  { page d'un serveur (http://...) : lue par le reseau }
+  If StartsWith(F, 'http:') Or StartsWith(F, 'https:') Then U := F;
+  If N < 1 Then N := 1;
+  FillChar(BnA, SizeOf(BnA), 0);
+  If Kind = 'P' Then
+  Begin
+    For R := 1 To N Do BnPage(U);
+    BnLog('BENCH P ' + F + ' x' + IStr(N) + ' init=' + IStr(BnA[0]) + ' analyse=' + IStr(BnA[1]) +
+          ' scripts=' + IStr(BnA[2]) + ' styles=' + IStr(BnA[3]) + ' miseenpage=' + IStr(BnA[4]) +
+          ' dessin=' + IStr(BnA[5]) + ' total=' + IStr(BnA[6]) + ' lecture=' + IStr(BnA[7]));
+    BnLog('BENCH SIG ' + F + ' ops=' + IStr(BnOps) + ' h=' + IStr(PageH) + ' sig=' + IStr(BnSum) +
+          ' octets=' + IStr(SrcLen));
+    For K := 0 To JsConN - 1 Do BnLog('BENCH CONSOLE ' + Copy(JsConLine(K), 1, 200));
+  End
+  Else If Kind = 'I' Then
+  Begin
+    BnPage(U);
+    For I := 0 To NImgs - 1 Do
+    Begin
+      S := ImgUrlOf(I);
+      BnFetch(S, 1);
+      Save := ArUsed;
+      Ok := 0;
+      T := KTicks;
+      For R := 1 To N Do
+      Begin
+        ArUsed := Save;
+        If (ImgLen > 0) And DecodeImage(I) Then Ok := 1 Else Ok := 0;
+      End;
+      T := KTicks - T;
+      Hs := 0;
+      If Ok <> 0 Then
+      Begin
+        ImState[I] := 1;
+        Sz := ((ImW[I] * 3 + 3) Div 4) * 4 * ImH[I];
+        A := ImBits[I];
+        For K := 0 To Sz Div 4 - 1 Do Hs := SgMix(Hs, RdL(A + K * 4));
+      End
+      Else ImState[I] := 2;
+      BnLog('BENCH IMG ' + S + ' x' + IStr(N) + ' ' + IStr(ImW[I]) + 'x' + IStr(ImH[I]) + ' octets=' + IStr(ImgLen) +
+            ' decodage=' + IStr(T) + ' sig=' + IStr(Hs));
+    End;
+    T := KTicks;
+    Relayout;
+    Dummy := WinUpdateWindow(View);
+    T := KTicks - T;
+    BnLog('BENCH I ' + F + ' miseenpage+dessin=' + IStr(T) + ' ops=' + IStr(BnOps) + ' h=' + IStr(PageH) +
+          ' sig=' + IStr(BnSum));
+  End
+  Else If Kind = 'S' Then
+  Begin
+    BnPage(U);
+    Mx := MaxI(1, PageH - VH);
+    T := KTicks;
+    For R := 1 To N Do
+    Begin
+      ScrollTo((R * (VH Div 3)) Mod Mx);
+      Dummy := WinUpdateWindow(View);
+    End;
+    T := KTicks - T;
+    ScrollTo(0);
+    Dummy := WinUpdateWindow(View);
+    BnLog('BENCH S ' + F + ' x' + IStr(N) + ' defilement=' + IStr(T) + ' h=' + IStr(PageH));
+  End
+  Else If Kind = 'R' Then
+  Begin
+    BnPage(U);
+    Dummy := WinQueryWindowRect(Frame, LongInt(@Rc));
+    W0 := Rc[2] - Rc[0]; H0 := Rc[3] - Rc[1];
+    T := KTicks;
+    For R := 1 To N Do
+    Begin
+      If Odd(R) Then
+        Dummy := WinSetWindowPos(Frame, 0, 0, 0, W0 - 120, H0 - 40, SWP_SIZE)
+      Else
+        Dummy := WinSetWindowPos(Frame, 0, 0, 0, W0, H0, SWP_SIZE);
+      Dummy := WinUpdateWindow(Frame);
+    End;
+    T := KTicks - T;
+    Dummy := WinSetWindowPos(Frame, 0, 0, 0, W0, H0, SWP_SIZE);
+    Dummy := WinUpdateWindow(Frame);
+    BnLog('BENCH R ' + F + ' x' + IStr(N) + ' redimensionnement=' + IStr(T) + ' h=' + IStr(PageH) +
+          ' sig=' + IStr(BnSum));
+  End;
+End;
+
+Procedure BenchRun;
+Var Fi : Text; L, Kind, F : String; N, K, Code, T : LongInt;
+Begin
+  BenchOn := True;
+  LoadImages := False;
+  BnLog('BENCH DEBUT ' + BnDir);
+  T := KTicks;
+  Assign(Fi, BnDir + 'BENCH.LST');
+  Reset(Fi);
+  If IOResult <> 0 Then
+  Begin
+    BnLog('BENCH ERREUR ' + BnDir + 'BENCH.LST introuvable');
+    Exit;
+  End;
+  While Not Eof(Fi) Do
+  Begin
+    ReadLn(Fi, L);
+    L := TrimS(L);
+    If (L = '') Or (L[1] = ';') Then Continue;
+    Kind := UpCase(L[1]);
+    L := TrimS(Copy(L, 2, 255));
+    K := Pos(' ', L);
+    N := 1;
+    If K > 0 Then
+    Begin
+      F := Copy(L, 1, K - 1);
+      Val(TrimS(Copy(L, K + 1, 255)), N, Code);
+      If Code <> 0 Then N := 1;
+    End
+    Else F := L;
+    BnLine(Kind, F, N);
+  End;
+  Close(Fi);
+  BnLog('BENCH FIN total=' + IStr(KTicks - T));
+End;
+
 Var
   Fl, Sw, Sh, Ww, Wh, K : LongInt;
   StartUrl : String;
@@ -54060,7 +54356,7 @@ BEGIN
     la place }
   RawBuf := 0; RawLen := 0; QrFr := 0; QrCl := 0; CtxMenu := 0; CtxLink := '';
   If Not SmallMem Then Dummy := DosAllocMem(LongInt(@RawBuf), SRC_MAX + 16, $13);
-  JsConN := 0; JsConFirst := 0; NetN := 0; LoadingRes := 0; HoverElem := Nil;
+  JsConN := 0; JsConFirst := 0; NetN := 0; LoadingRes := 0; HoverElem := Nil; BenchOn := False;
   JsPendingOnload := False; JsReady := False; BwRqCur := -1; BwPreBuf := 0;
   SrcLen := 0; ImgLen := 0;
   FBusy := 0; FDone := 0; FAbort := 0; NetReady := 0;
@@ -54113,6 +54409,16 @@ BEGIN
   LayoutChildren;
   StartUrl := '';
   If ParamCount > 0 Then StartUrl := ParamStr(1);
+  { mode de mesure : BROWSER /BENCH dossier (resultats sur COM1) }
+  If LowStr(StartUrl) = '/bench' Then
+  Begin
+    BnDir := 'C:\';
+    If ParamCount > 1 Then BnDir := ParamStr(2);
+    If (BnDir <> '') And (BnDir[Length(BnDir)] <> '\') Then BnDir := BnDir + '\';
+    BenchRun;
+    Dummy := WinDestroyWindow(Frame);
+    Halt(0);
+  End;
   If StartUrl = '' Then StartUrl := HomeUrl;
   Navigate(StartUrl, '', True);
   { page d'accueil : on tape d'abord une adresse ; sinon la page a le focus }

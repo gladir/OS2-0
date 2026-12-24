@@ -1310,6 +1310,53 @@ COMP fichier1 fichier2 [/A] [/C] [/D] [/L] [/M]
 :exmp.
 :p.:hp7.Description:ehp7.
 :p.Compare deux fichiers et affiche leurs diff&ea.rences.
+:h2 res=1690 id=C_CONDA.CONDA
+:i1.CONDA
+:i1.conda
+:i1.environnements Python
+:i1.paquets Python
+:p.:hp2.CONDA:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+CONDA commande [options] [paquets]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.create -n nom:ehp2.
+:pd.cr&ea.e un environnement (paquets et contraintes de version, --clone)
+:pt.:hp2.install paquet:ehp2.
+:pd.installe des paquets (r&ea.solution des d&ea.pendances, plan de transaction)
+:pt.:hp2.remove paquet:ehp2.
+:pd.retire des paquets ; remove -n nom --all retire l'environnement
+:pt.:hp2.update paquet:ehp2.
+:pd.met des paquets &ag. jour
+:pt.:hp2.list:ehp2.
+:pd.paquets de l'environnement (--export, --explicit, --revisions)
+:pt.:hp2.search motif:ehp2.
+:pd.cherche dans les canaux (--info)
+:pt.:hp2.activate nom:ehp2.
+:pd.active un environnement (PATH, PYTHONPATH, invite) ; deactivate le quitte
+:pt.:hp2.env:ehp2.
+:pd.env list, env export, env create -f, env remove
+:pt.:hp2.run -n nom cmd:ehp2.
+:pd.ex&ea.cute une commande dans un environnement
+:pt.:hp2.info, config, clean:ehp2.
+:pd.informations, fichier .condarc, nettoyage des caches
+:pt.:hp2.-y, --json:ehp2.
+:pd.sans confirmation ; sortie JSON (comme conda)
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Clone de la commande conda 24 &colon. environnements Python, paquets .tar.bz2 et repodata.json. Le canal local C&colon.\CONDAPKG (canal zero) contient des paquets Python purs. Sur le CD en direct, la racine est D&colon.\CONDA ; sur le disque dur, C&colon.\CONDA (variable CONDA_ROOT).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+D&colon.
+CONDA create -n demo python=3.8 packaging -y
+CONDA activate demo
+python -c "import appdirs"
+CONDA deactivate
+:exmp.
+:p.Tapez :hp2.CONDA --help:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_PYTHON3.PYTHON3:elink..
 :h2 res=249 id=C_CPPC.CPPC
 :i1.CPPC
 :i1.C++
@@ -1481,6 +1528,42 @@ CV /C"BP CARRE;G" C&colon.\CV\CVDEMO.EXE
 :exmp.
 :p.Tapez :hp2.CV /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_DEBUG.DEBUG:elink., :link reftype=hd refid=C_OS2PC.OS2PC:elink..
+:h2 res=3176 id=C_DBASE.DBASE
+:i1.DBASE
+:i1.Zero dBASE
+:i1.bases de donn&ea.es (dBASE III Plus)
+:p.:hp2.DBASE:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+DBASE [programme[.PRG]] [/FR | /EN] [/INVITE]
+DBASE /TEST [r&ea.pertoire]
+DBASE /EXEMPLES [r&ea.pertoire]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.programme:ehp2.
+:pd.programme dBASE (.PRG) &ag. ex&ea.cuter (comme DO programme), puis le point d'invite
+:pt.:hp2./FR /EN:ehp2.
+:pd.langue des messages et des menus (sinon la variable LANGUAGE)
+:pt.:hp2./INVITE:ehp2.
+:pd.commence au point d'invite plut&oc. que dans l'Assistant
+:pt.:hp2./TEST:ehp2.
+:pd.essais automatiques (cr&ea.ation d'une base, ajouts, m&ea.mos, index, SEEK, LOCATE, COUNT/SUM, PACK, rapport, &ea.tiquettes, programme, fonctions, SAVE/RESTORE, SORT, COPY, TOTAL, index de 3000 cl&ea.s), r&ea.sultats et sommes de contr&oc.le sur le port s&ea.rie COM1
+:pt.:hp2./EXEMPLES:ehp2.
+:pd.&ea.crit les bases, index, rapports, &ea.tiquettes, &ea.cran de saisie et programmes d'exemple
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Gestionnaire de bases de donn&ea.es en mode texte &ag. la mani&eg.re de dBASE III Plus (d'apr&eg.s le prototype DBASE.PAS de Corail), en session plein &ea.cran ou dans une fen&ec.tre OS/2. L'Assistant (menus Installer, Cr&ea.er, Mettre &ag. jour, Position, Extraire, Organiser, Modifier, Outils) montre la commande qu'il construit &ag. la ligne d'action ; F2 ou ASSIST y revient, &Ea.chap passe au point d'invite.
+:p.Au point d'invite, le langage de commandes de dBASE III Plus &colon. USE, APPEND, EDIT, BROWSE, REPLACE, DELETE, PACK, INDEX ON, SEEK, LOCATE, LIST, REPORT FORM, LABEL FORM, SORT, COPY, TOTAL, SET RELATION, SET FILTER, CREATE, MODIFY STRUCTURE, MODIFY COMMAND, DO, IF, DO WHILE, DO CASE, PROCEDURE, @ SAY GET, READ, les variables m&ea.moire, les macros (&amp.) et les fonctions (SUBSTR, STR, DTOC, IIF, TRANSFORM, FOUND, RECNO...). HELP commande affiche l'aide d'une commande.
+:p.Les fichiers sont ceux de dBASE III Plus &colon. bases .DBF et m&ea.mos .DBT, index .NDX, rapports .FRM, &ea.tiquettes .LBL, &ea.crans .FMT, requ&ec.tes .QRY, vues .VUE, catalogues .CAT, variables .MEM, programmes .PRG. Sans programme, DBASE se place dans C&colon.\DBASE (exemples CLIENTS, PRODUITS, FACTURES, MENU.PRG, FACTURE.PRG).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+DBASE
+DBASE MENU
+DBASE /INVITE /EN
+:exmp.
+:p.Tapez :hp2.DBASE /?:ehp2. pour l'aide.
+:p.Voir aussi : :link reftype=hd refid=C_123.123:elink., :link reftype=hd refid=C_SQLCMD.SQLCMD:elink..
 :h2 res=158 id=C_DEBUG.DEBUG
 :i1.DEBUG
 :i1.d&ea.bogueur
@@ -2897,6 +2980,42 @@ SQLCMD --createmdf[=fichier.mdf]
 SQLCMD -S VENTES.MDF -q "SELECT * FROM CLIENTS"
 :exmp.
 :p.Tapez :hp2.SQLCMD /?:ehp2. pour l'aide compl&eg.te.
+:h2 res=395 id=C_ST.ST
+:i1.ST
+:i1.Zero Scream Tracker
+:i1.STM
+:i1.MOD
+:p.:hp2.ST:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+ST [fichier.MOD | fichier.STM]
+ST /PLAY fichier
+ST /WAV fichier sortie.WAV
+ST /TEST
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2.fichier:ehp2.
+:pd.module &ag. charger et &ag. jouer dans l'interface
+:pt.:hp2./PLAY fichier:ehp2.
+:pd.joue le morceau en mode texte simple, jusqu'&ag. la fin du morceau ou &Ea.chap
+:pt.:hp2./WAV f s.WAV:ehp2.
+:pd.&ea.crit le morceau dans un fichier WAV (16 bits, 44,1 kHz, st&ea.r&ea.o)
+:pt.:hp2./TEST:ehp2.
+:pd.essais automatiques (r&ea.sultats sur le port s&ea.rie COM1)
+:pt.:hp2./?:ehp2.
+:pd.aide
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Zero Scream Tracker est un lecteur et un &ea.diteur de modules de musique en mode texte (80 x 25, session plein &ea.cran ou fen&ec.tre OS/2), &ag. la fa&cc.on de Scream Tracker 2.2 &colon. formats .STM (Scream Tracker 2, 4 canaux, effets A &ag. J) et .MOD (M.K., M!K!, FLT4, FLT8, 2CHN &ag. 8CHN, ancien format &ag. 15 instruments).
+:p.Le son est mix&ea. par un fil s&ea.par&ea. (44,1 kHz, 16 bits, st&ea.r&ea.o Amiga, interpolation lin&ea.aire) et envoy&ea. &ag. la carte son par MDM.DLL &colon. la musique continue pendant l'&ea.dition. Sans carte son, la lecture est muette mais l'affichage suit.
+:p.Touches &colon. F1 aide, F2 patterns, F3 samples, F4 ordres, F5 jouer le morceau, F6 jouer le pattern, F7 jouer depuis la ligne, F8 arr&ec.ter, F9 biblioth&eg.que, &Ea.chap ou Alt la barre de menus. Sans fichier, ST se place dans C&colon.\ST (modules d'exemple).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+ST C&colon.\ST\ETOILES.MOD
+ST /PLAY C&colon.\ST\CASCADE.STM
+:exmp.
+:p.Tapez :hp2.ST /?:ehp2. pour l'aide compl&eg.te.
 :h2 res=204 id=C_SUBST.SUBST
 :i1.SUBST
 :p.:hp2.SUBST:ehp2. (commande externe)

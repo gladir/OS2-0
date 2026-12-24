@@ -84,6 +84,7 @@ Le Workplace Shell d'OS/2 montre les fichiers dans des dossiers d'objets, une fe
 	<li><b>Propriétés</b> d'un fichier ou d'un dossier (boîte de Presentation Manager) : icône et nom, <b>type</b>, <b>emplacement</b>, <b>taille</b> (« 126 Ko (129 024 octets) »), <b>contenu</b> d'un dossier (fichiers et sous-dossiers, taille totale), dates de <b>création</b>, de <b>modification</b> et de <b>dernier accès</b> (« samedi 21 novembre 2026 22:37:34 ») et <b>attributs</b> <i>Lecture seule</i>, <i>Masqué</i>, <i>Archive</i>, <i>Système</i>, modifiables (<code>DosSetPathInfo</code>) par OK ou Appliquer, grisés sur le CD-ROM. Pour plusieurs éléments : nombre de fichiers et de dossiers, dossier commun, taille totale, attributs communs.</li>
 	<li>Un fichier <code>.MP3</code>, <code>.M3U</code> ou <code>.PLS</code> s'ouvre dans le <b>Lecteur MP3</b> (il n'était associé à rien).</li>
 	<li><b>Nouveau : projets de Davidson Project.</b> Un fichier <code>.MPP</code>, <code>.MPT</code> ou <code>.MPX</code> (type « Projet (Davidson Project) ») s'ouvre dans <a href="Programmes-Productivité#davidson-project-appsdavidsonpas--gestion-de-projets-doffice-0">Davidson Project</a> (il n'était associé à rien).</li>
+	<li><b>Nouveau : bases dBASE.</b> Un fichier <code>.DBF</code> (type « Base de données (dBASE) ») s'ouvre dans <a href="Programmes-Productivité#zero-dbase-dbasepas--bases-de-données-en-mode-texte-façon-dbase-iii-plus">Zero dBASE</a>, dans sa propre session : la base est ouverte (USE) et l'Assistant attend (il n'était associé à rien).</li>
 	<li><b>Nouveau : archives compressées.</b> Une archive (<code>.ZIP</code>, <code>.ARJ</code>, <code>.LZH</code>, <code>.ARC</code>, <code>.ZOO</code>, <code>.GZ</code>, <code>.TAR</code>, <code>.TGZ</code>, <code>.BZ2</code>, <code>.XZ</code>, <code>.Z</code>...) est du type « Archive compressée » et s'ouvre dans l'<a href="Programmes-Système#archive-compressé-appsarchivepas">Archive compressé</a>. Son menu contextuel a <b>Visualiser l'archive</b>, <b>Décompresser ici</b>, <b>Décompresser...</b> et <b>Tester l'archive</b> ; celui de tout fichier ou dossier (ou d'une sélection) a <b>Ajouter à l'archive...</b> (une longue sélection passe par le fichier <code>C:\ARCADD.LST</code>). Après Décompresser ici, Décompresser... ou Ajouter à l'archive..., l'Explorateur surveille le dossier pendant deux minutes et actualise la vue dès qu'il change (sans F5).</li>
 </ul>
 
@@ -185,6 +186,10 @@ Essais faits dans QEMU sur le CD en direct :
 <b>Nouveau (optimiseur d'OS2PC).</b> EXPLORER.PAS est compilé avec <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> (variables locales des boucles dans ESI, EDI et EBX, optimisations à lucarne) et ses petites routines d'accès à la mémoire (<code>RdB</code>, <code>RdW</code>, <code>RdL</code>, <code>WrB</code>, <code>WrW</code>, <code>WrL</code>, <code>MinI</code>, <code>MaxI</code>) reçoivent leurs paramètres en registres (<code>Register</code>), comme PMWIN, PMGPI et PMSHELL : 309 248 → 279 552 octets (−10 %). Essai dans QEMU : arbre, 492 objets de C:\ en grandes icônes et en Détails, fin de liste, RAMDISK.
 
 <b>Nouveau</b> : une image de disquette de l'Apple II (<b>.DSK</b>, <b>.DO</b> ou <b>.PO</b>, 140 Ko) ouvre l'émulateur Apple II en fenêtre, qui la met dans le lecteur 1 et démarre dessus (voir <a href="Programmes-Système#apple-ii-appsapple2pas">Apple II</a>).
+
+<b>Nouveau (demande 173) : Explorateur plus rapide au clavier et à la souris.</b> Une flèche, Pg.suiv., une lettre tapée (objet suivant), un clic sur un élément ou sur la barre de défilement, Sélectionner tout et Inverser la sélection ne redessinent plus toute la fenêtre : seulement la barre d'état et les éléments qui ont changé, ou le volet du contenu quand il défile (l'arbre, les en-têtes et la barre d'adresse restent tels quels). Les en-têtes de sections d'un programme sont lus d'un coup quand l'Explorateur regarde s'il est un programme de PM (ouverture d'un .EXE), les dossiers sont lus 64 entrées à la fois, et EXPLORER.PAS est compilé avec <code>{$R-,S-,I-}</code> et <code>Register</code> sur 19 petites routines de plus. Mesuré dans QEMU (mode déterministe) sur C:\ du CD (522 entrées) : défilement en Détails −39 %, en Grandes icônes −48 %, lettres −46 %, sélection −41 %, lecture des en-têtes des 372 .EXE −36 %, lecture du dossier −12 % ; un dessin complet de la fenêtre ne change pas (son temps est dans PMWIN). L'affichage est le même : 29 captures d'une même suite de manipulations sont identiques au pixel près avec l'ancien et le nouvel EXE. EXPLORER.EXE : 272 896 → 268 800 octets. Le tableau complet est dans <a href="Construction#os2pc--optimiseur-optimization-regvar-et-directive-register-nouveau">Construction</a>.
+
+<b>Nouveau (demande 173) : mode d'essai <code>EXPLORER /BENCH [dossier]</code>.</b> L'Explorateur s'ouvre normalement sur le dossier (C: par défaut), puis fait trois tours de mesures et écrit sur COM1 une ligne par opération (<code>BENCH nom ms détails</code>) : ListDir (20 lectures du dossier), Ouvrir, Icones et Details (dessins complets), DefilDet et DefilIco (Pg.suiv. jusqu'à la fin puis 40 flèches), Select, Lettres, Arbre, TreeInit, Tailles (taille de l'arborescence), EnTetes (en-têtes des .EXE), Copie (8 petits fichiers collés dans D:\BENCH) et Suppr ; puis <code>BENCH FIN</code>, et la fenêtre se ferme. Les détails (nombre d'entrées, signature de la liste triée, texte de la barre d'état...) servent à vérifier qu'une version modifiée fait la même chose.
 
 ## Paint (APPS/PAINT.PAS) : dessin bitmap
 
@@ -325,6 +330,23 @@ L'OS/2 d'origine n'avait <b>pas de gestionnaire des tâches</b> : la Liste des f
 Le multitâche du noyau existait (tâches, ordonnanceur préemptif, sessions) ; pour le Gestionnaire des tâches, le noyau compte maintenant le temps du processeur à chaque interruption de la minuterie (100 Hz) : temps <b>inactif</b> (processeur arrêté par hlt dans la boucle d'attente), temps de chaque <b>processus</b>, temps du <b>noyau</b> (code interrompu hors du programme : noyau et DLL du système). Deux nouvelles fonctions le donnent aux programmes : <b>KrnTaskCtl 34</b> (état du système : tops, temps inactif et du noyau, mémoire physique et disponible, tas du noyau, fils, processus, handles, disque virtuel) et <b>KrnTaskCtl 35</b> (un processus : PID, parent, fils, temps du processeur, mémoire, session, type, nom et chemin). PMWIN détruit maintenant les fenêtres d'un processus terminé de force (au plus une fois par seconde, pendant l'attente des messages) et efface le curseur d'une fenêtre détruite. Les graphiques utilisent des couleurs RGB (GpiCreateLogColorTable, LCOLF_RGB) quand l'écran a plus de 16 couleurs.
 
 <b>Nouveau (optimiseur d'OS2PC).</b> TASKMGR.PAS est compilé avec <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> et ses routines <code>RdB</code>, <code>WrB</code>, <code>RdL</code>, <code>MinI</code>, <code>MaxI</code> sont en <code>Register</code> : 84 992 → 77 824 octets (−8 %). Essai dans QEMU : onglets Performances (graphiques) et Processus.
+
+<b>Corrigé (demande 173) : tout au clavier.</b> Quand la souris manquait (demande 152), le Gestionnaire des tâches ne se menait pas au clavier : Tab ne faisait rien, et les flèches et les pages ne servaient qu'à la liste de l'onglet affiché (rien sur Performances, l'onglet de départ). Il se mène maintenant comme un carnet d'OS/2 :
+
+<table>
+	<tr><th>Touches</th><th>Effet</th></tr>
+	<tr><td>Tab, Maj+Tab</td><td>Focus suivant ou précédent : onglets, liste (Applications, Processus, Utilisateurs), puis chaque bouton ; l'élément qui a le focus a un cadre pointillé (blanc sur la ligne choisie).</td></tr>
+	<tr><td>Ctrl+PgSuiv, Ctrl+PgPrec, Ctrl+Tab, Ctrl+Maj+Tab</td><td>Onglet suivant ou précédent (en boucle) ; avec le focus sur les onglets : flèches gauche et droite, Début et Fin.</td></tr>
+	<tr><td>Haut, Bas, PgPrec, PgSuiv, Début, Fin</td><td>Ligne choisie dans la liste, avec défilement (Bas depuis les onglets entre dans la liste).</td></tr>
+	<tr><td>Gauche, Droite</td><td>Entre les boutons quand l'un d'eux a le focus.</td></tr>
+	<tr><td>Entrée, Espace</td><td>Bouton qui a le focus ; dans la liste, l'action par défaut (Basculer vers pour Applications et Utilisateurs).</td></tr>
+	<tr><td>Suppr</td><td>Fin de tâche (avec confirmation), Terminer le processus, Fermer la session.</td></tr>
+	<tr><td>F10, Alt, Alt+lettre soulignée</td><td>Menus Fichier, Affichage, Aide (PMWIN) ; F1 aide, F5 actualiser.</td></tr>
+</table>
+
+Les questions Oui / Non du Gestionnaire des tâches ont maintenant <b>Non</b> comme bouton par défaut : dans une boîte Oui / Non sans Annuler, Échap rend le bouton par défaut de PMWIN, et Échap dans « Fin de tâche » fermait donc le programme. Essai dans QEMU au clavier seul (sendkey), le Gestionnaire étant ouvert : Tab des onglets à la liste et aux boutons, Ctrl+PgPrec et Ctrl+PgSuiv, flèches et Fin dans les listes Processus et Utilisateurs, Entrée sur « Terminer le processus » puis Entrée (Non : rien n'est arrêté), Suppr puis Échap, F10 et Alt+A (menu Affichage).
+
+<img width="640" height="480" alt="Gestionnaire des tâches mené au clavier : focus sur la liste des processus" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TASKMGR_CLAVIER.png" />
 
 ## Navigateur Web (BROWSER.PAS)
 
@@ -477,3 +499,20 @@ Vérifié dans QEMU avec un petit serveur d'écho : un formulaire GET (<code>/se
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WEB_FORMULAIRE_POST.png" width="400" alt="Navigateur Web : réponse du serveur au formulaire POST"><br><i>Réponse du serveur d'écho : le corps POST reçu</i></td>
 	</tr>
 </table>
+
+### Optimisations d'OS2PC et mode de mesure /BENCH
+
+<b>Nouveau (demande 174b)</b> : BROWSER.PAS est compilé avec l'optimiseur d'OS2PC (<code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> sur tout le source, moteur JavaScript Jx compris), <code>Register</code> sur une cinquantaine de petites routines, les branches de la machine virtuelle Jx rangées par fréquence et quelques algorithmes refaits sans changer le résultat (copies et remises à zéro par <code>Move</code> / <code>FillChar</code>, IDCT du JPEG qui saute les lignes nulles, conversion YCbCr par ligne, bits de inflate lus sur place, reste entier rapide). Dans QEMU en mode déterministe (médiane de 3 tours, ancien et nouvel EXE dans le même système) : une page de 126 Ko s'affiche en 2 440 ms au lieu de 4 520 pour trois chargements (−46 %), les scripts de la page JavaScript d'essai prennent 3 360 ms au lieu de 6 350 (−47 %), le décodage des images est deux fois plus rapide (JPEG −52 %, PNG −51 %, GIF −58 %, BMP −65 %), un changement de taille de la fenêtre −14 % ; le défilement ne change presque pas (−1 % : il passe son temps à redessiner la vue dans PMGPI.DLL). Les mêmes pages lues par HTTP sur le Serveur Web d'OS2-Zero donnent le même gain. BROWSER.EXE passe de 1 866 752 à 1 613 824 octets. Les empreintes de mise en page et d'images, la console JavaScript et les captures des pages sont identiques avant et après. Détails et tableau complet : <a href="Construction#os2pc--optimiseur-optimization-regvar-et-directive-register-nouveau">optimiseur d'OS2PC</a>.
+
+<b>Mode de mesure.</b> <code>BROWSER /BENCH [dossier]</code> (dossier par défaut <code>C:\</code>) lit <code>BENCH.LST</code> dans ce dossier, chronomètre chaque essai et écrit les résultats sur COM1 (le journal du port série sous QEMU), puis quitte. Une ligne par essai, <code>;</code> commence un commentaire :
+
+<table>
+	<tr><th>Ligne</th><th>Essai</th></tr>
+	<tr><td><code>P fichier N</code></td><td>Page chargée N fois : lecture (comptée à part), mise en route du moteur JavaScript, analyse HTML, scripts, feuilles de style, mise en page, dessin. <code>fichier</code> est un fichier du dossier ou une adresse <code>http://</code> ou <code>https://</code>. Écrit aussi une empreinte de la mise en page (<code>BENCH SIG</code>) et les lignes de la console JavaScript (<code>BENCH CONSOLE</code>).</td></tr>
+	<tr><td><code>I fichier N</code></td><td>Page, puis chacune de ses images (GIF, PNG, JPEG, BMP) lue et décodée N fois, avec une empreinte des points ; puis la page redessinée avec ses images.</td></tr>
+	<tr><td><code>S fichier N</code></td><td>Page, puis N défilements d'un tiers de vue, redessinés.</td></tr>
+	<tr><td><code>R fichier N</code></td><td>Page, puis N changements de taille de la fenêtre (empreinte de la mise en page).</td></tr>
+</table>
+
+Les temps sont en millisecondes ; avec QEMU en mode <code>-icount</code>, ils se répètent à 10 ms près d'un tour à l'autre, ce qui permet de comparer deux versions du navigateur. Les empreintes servent à vérifier qu'une optimisation ne change pas l'affichage.
+

@@ -71,6 +71,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande permet de comparer deux fichiers. Cette commande est un equivalent du <a href="https://www.gladir.com/OS/PCDOS/intro.htm">PC-DOS</a> ou <a href="https://www.gladir.com/OS/MSDOS/intro.htm">MS-DOS</a>.</td>
 		</tr>
 		<tr>
+			<td><b>CONDA.PAS</b></td>
+			<td>Commande CONDA (demande 169) : clone de la commande conda 24 d'Anaconda, en un seul fichier Pascal : environnements Python (<code>create</code>, <code>activate</code>, <code>deactivate</code>, <code>env list|export|create|remove</code>, <code>run</code>), paquets conda <code>.tar.bz2</code> (bzip2, tar et SHA-256 écrits dans le programme), <code>repodata.json</code>, résolution des dépendances et des contraintes de version, <code>install</code>, <code>remove</code>, <code>update</code>, <code>list</code>, <code>search</code>, <code>info</code>, <code>config</code> (.condarc), <code>clean</code>, <code>-y</code>, <code>--json</code> ; racine C:\CONDA (D:\CONDA sur le CD en direct), canal local C:\CONDAPKG, canaux distants en HTTPS. Se compile aussi avec Free Pascal pour Linux. Voir <a href="Commandes#commande-conda--clone-de-conda-condapas">CONDA</a>.</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/CONDAPKG/*.*</b></td>
+			<td>Canal local « zero » de CONDA, copié dans C:\CONDAPKG : <code>REPODATA.JSN</code> (repodata.json du canal, noms 8.3 dans <code>zero_fn</code>) et 13 paquets <code>.TB2</code> (.tar.bz2) : paquets Python purs de conda-forge (appdirs, colorama, idna, jmespath, packaging, ply, pyparsing, toml, tomli ; licences MIT, BSD, Apache, fichiers de licence inclus) et le paquet python 3.8.20 d'OS2-Zero (sous-répertoire os2-32) qui représente C:\PYTHON3.EXE.</td>
+		</tr>
+		<tr>
 			<td><b>COPYDISK.PAS</b></td>
 			<td>Copie de disque (dossier Système OS2-Zero du bureau, menu « Copier le disque... » des lecteurs) : copie secteur par secteur d'une disquette, d'une partition de disque dur ou de clé USB, ou d'un fichier image vers une autre unité ou un fichier image, avec un seul lecteur de disquettes (changement de disquette), vérification de la copie et progression sans figer le bureau.</td>
 		</tr>
@@ -89,6 +97,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>CV.PAS</b></td>
 			<td>Zero CodeView (dossier Developer Kit du bureau, commande CV) : débogueur en mode texte dans l'esprit de CodeView, porté et complété du prototype CV.PAS du dépôt DEV-COOLS ; il tourne en session plein écran ou dans une fenêtre OS/2 (souris dans les deux) ; menus Fichier, Edition, Vue, Recherche, Exécute, Surveille, Options, Appels, Aide ; fenêtres Source (source, mixte, assembleur 386), Mémoire, Registres, 8087, Locale, Surveille, Commande et Aide ; vrai débogage par le noyau (DosExecPgm EXEC_TRACE, KrnTaskCtl 60 à 71) ; symboles de la carte .MAP d'OS2PC (<code>-GD</code>) ; exemple IMAGE/CV/CVDEMO.PAS dans C:\CV ; mode <code>/TEST</code> sur COM1.</td>
+		</tr>
+		<tr>
+			<td><b>DBASE.PAS</b></td>
+			<td>Commande DBASE (objet Zero dBASE du dossier Productivité) : gestionnaire de bases de données en mode texte à la manière de dBASE III Plus pour MS-DOS, achèvement du prototype DBASE.PAS du dépôt Corail (Assistant et ses menus en français ou en anglais, point d'invite, langage de commandes et programmes .PRG, écrans de saisie, BROWSE, peintres d'écran, de rapport et d'étiquettes, impression) ; plein écran ou fenêtre OS/2 ; lit et écrit les fichiers .DBF, .DBT, .NDX, .FRM, .LBL, .MEM et .CAT de dBASE III ; exemples <code>IMAGE/DBASE/*</code> dans <code>C:\DBASE</code> ; options <code>/INVITE</code>, <code>/TEST</code>, <code>/EXEMPLES</code>. Voir <a href="Programmes-Productivité#zero-dbase-dbasepas--bases-de-données-en-mode-texte-façon-dbase-iii-plus">Zero dBASE</a>.</td>
 		</tr>
 		<tr>
 			<td><b>DDINSTAL.PAS</b></td>
@@ -476,7 +488,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>MASM.PAS</b></td>
-			<td>Macro assembleur 8086 compatible MASM 5.x, porté de MASM.PAS du dépôt DEV-COOLS (commande de CMD.EXE) : assemblage en deux passes, fichiers .OBJ (OMF) et .LST, macros, STRUC, blocs IF ; l'option /EXE écrit un exécutable MS-DOS que la machine virtuelle DOS lance directement ; exemples dans C:\MASM.</td>
+			<td>Macro assembleur 8086 compatible MASM 5.x, porté de MASM.PAS du dépôt DEV-COOLS (commande de CMD.EXE) : assemblage en deux passes, fichiers .OBJ (OMF) et .LST, macros, STRUC, blocs IF ; l'option /EXE écrit un exécutable MS-DOS que la machine virtuelle DOS lance directement ; exemples dans C:\MASM. Version 1.2 (demande 168) : corrections des EXTRN et des données relogeables ; exemple de deux modules EXTMAIN.ASM + EXTLIB.ASM (IMAGE/MASM).</td>
 		</tr>
 		<tr>
 			<td><b>MEM.PAS</b></td>
@@ -675,6 +687,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>ZeroCode (dossier Developer Kit du bureau) : agent de programmation dans l'esprit d'OpenCode, aux menus d'OS/2 : conversations enregistrées (sessions), outils du modèle (lire, lister, chercher, modifier et écrire des fichiers, commandes de CMD.EXE, compilation par OS2PC et les autres compilateurs) avec autorisation ; fournisseurs Anthropic, OpenAI, Google Gemini, serveur compatible OpenAI (Ollama, llama.cpp...) ou modèle GGUF local (Qwen, DeepSeek, Llama, téléchargés de Hugging Face) ; ligne de commande (<code>/P</code>, <code>/JSON</code>) et protocole JSON (<code>/STDIO</code>, tube nommé <code>/SERVEUR</code>) pour l'intégrer à un autre programme ; <code>/LISTE /JSON</code>, <code>/MODELES /JSON</code> et <code>/REJOUER</code> pour le menu Chat de Vitrine Studio Code. Exemples IMAGE/ZEROCODE (C:\ZEROCODE). Voir <a href="Programmes-Developer-Kit#zerocode-appszerocodepas">ZeroCode</a>.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/ZCONDA.PAS</b></td>
+			<td>ZeroConda (demande 170, dossier Developer Kit du bureau) : interface de gestion des environnements et des paquets Python dans l'esprit d'Anaconda Navigator, aux menus d'OS/2 : pages Accueil (applications à lancer dans l'environnement choisi : invite CMD.EXE et Python 3 avec l'environnement activé, Vitrine Studio Code, Vitrine Studio, ZeroCode, Bloc-notes), Environnements (Créer, Cloner, Importer, Exporter, Supprimer ; paquets avec filtre Installés, Non installés, Mises à jour, Tous, recherche, marques d'installation, de mise à jour et de suppression, Appliquer) et Canaux (.condarc, index) ; travaille en lançant CONDA.EXE avec <code>--json</code>, sans bloquer le bureau. Voir <a href="Programmes-Developer-Kit#zeroconda-appszcondapas">ZeroConda</a>.</td>
+		</tr>
+		<tr>
 			<td><b>NODE.PAS</b></td>
 			<td>Zero Node.js (commande NODE, dossier Developer Kit) : clone de la commande node, écrit en un seul fichier Pascal (environ 40 600 lignes) : moteur JavaScript ES2023 (lexeur, analyseur, bytecode, machine virtuelle à pile, ramasse-miettes) et environnement de Node.js v22 (boucle d'événements, CommonJS et modules ES, node_modules, modules de Node écrits en JavaScript et rangés en constantes dans le source, REPL, node:test) ; se compile aussi avec Free Pascal pour la comparaison avec le vrai Node sous Linux.</td>
 		</tr>
@@ -705,6 +721,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>SQLCMD.PAS</b></td>
 			<td>SQLCMD : clone de SQL Server en ligne de commande (copie de SQLCMD.PAS de DEV-COOLS) qui lit et écrit directement les fichiers .MDF ; programme séparé, lancé par SQL Developer pour les bases .MDF.</td>
+		</tr>
+		<tr>
+			<td><b>ST.PAS</b></td>
+			<td>Commande ST (objet Zero Scream Tracker du dossier Multimédia, nouveau) : lecteur et éditeur de modules de musique .STM (Scream Tracker 2) et .MOD (M.K., FLT4/FLT8, 2CHN à 8CHN, 15 instruments) en mode texte, à la façon de Scream Tracker 2.2 ; plein écran ou fenêtre OS/2 ; éditeur de patterns, ordres, samples (.WAV, .SMP, brut), bibliothèque, écran de lecture à vumètres ; mixage dans un fil séparé (interpolation, stéréo de l'Amiga) joué par MDM.DLL ; enregistre en .STM et en .MOD ; modules d'exemple originaux <code>IMAGE/ST</code> dans <code>C:\ST</code> ; options <code>/PLAY</code>, <code>/WAV</code>, <code>/TEST</code>. Voir <a href="Programmes-Multimédia#zero-scream-tracker-stpas">Zero Scream Tracker</a>.</td>
+		</tr>
+		<tr>
+			<td><b>TOOLS/MKMODS.PY</b></td>
+			<td>Outil hôte (nouveau) : écrit les modules d'exemple originaux de Zero Scream Tracker dans <code>IMAGE/ST</code> (ETOILES.MOD, CASCADE.STM, HORIZON.MOD, RETRO.MOD : samples synthétisés, compositions faites par programme) avec <code>python3 TOOLS/MKMODS.PY</code> ; la construction n'en a pas besoin.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/VIRTUAL.PAS</b></td>
@@ -978,6 +1002,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Outil hôte (nouveau) : traductions du bureau en 14 langues (anglais, allemand, espagnol, italien, albanais, portugais, suédois, danois, japonais, chinois, coréen, russe, arabe, roumain), écrites en octets de leur page de codes dans PMSHELL.PAS et LAUNCHPAD.PAS (fonctions <code>TrIdx</code> et <code>TrGet</code>) ; signale les textes affichés qui n'ont pas de traduction.</td>
 		</tr>
 		<tr>
+			<td><b>TOOLS/MKSONS.PY</b></td>
+			<td>Outil hôte (nouveau, demande 174) : écrit les sons du système originaux de <code>IMAGE/SONS</code> (22 050 Hz, 16 bits, mono, 128 Ko au plus) : SYSDEMAR (démarrage), SYSARRET (arrêt), SYSAVERT, SYSINFO, SYSERREU, SYSQUEST (boîtes de message), SYSOUVRE, SYSFERME, SYSREDUI, SYSAGRAN (fenêtres), SYSGLISS, SYSDEPOS, SYSSUPPR (glisser, déposer, supprimer). Lancé une fois ; les WAV sont dans le dépôt et copiés à la racine du CD.</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/SONS/SYS*.WAV</b></td>
+			<td>Sons du système (nouveau, demande 174) écrits par <code>TOOLS/MKSONS.PY</code>, joués par MDM.DLL (MDMSYSSOUND) pour PMWIN et PMSHELL et choisis dans l'objet Son ; installés avec le composant Multimédia.</td>
+		</tr>
+		<tr>
 			<td><b>TOOLS/MKCUISIN.PY</b></td>
 			<td>Outil hôte (nouveau) : écrit dans APPS/CUISINE.PAS (entre les lignes « Données : début » et « Données : fin ») le texte des pages de la section Cuisine de gladir.com et les vignettes de leurs photos (palette commune de 92 couleurs, un caractère par point) ; la page du pâté à la viande y est intégrée (<code>EXTRA</code>) et ses six photos brutes sont recadrées par la table <code>PREP</code> ; Python et Pillow, pas nécessaire à la construction.</td>
 		</tr>
@@ -1064,6 +1096,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>SYSINFO.PAS</b></td>
 			<td>Ce programme Presentation Manager permet d'afficher les informations du système (objet Informations système du dossier Système OS2-Zero) : système, processeur (CPUID, fréquence estimée), mémoire, disques, affichage, périphériques, pilotes et réseau, avec des barres d'occupation ; il enregistre un rapport en texte (<code>/TEST</code> : rapport sur COM1).</td>
+		</tr>
+		<tr>
+			<td><b>SOUND.PAS</b></td>
+			<td>Objet Son (dossier Configuration du système, SOUND.EXE, nouveau, demande 174) : carnet de quatre pages à la Warp 3. <b>Volume</b> (général, balance, couper le son, son numérique, synthé, CD, ligne, micro), <b>Égaliseur</b> (10 bandes de 31 Hz à 16 kHz, ±12 dB, préamplification, préréglages Plat, Rock, Pop, Jazz, Classique, Voix, Graves +, Aigus +, charge du processeur mesurée), <b>Sons</b> (sons du système : 13 événements, Écouter, Parcourir..., Aucun, Par défaut, volume) et <b>Matériel</b> (carte, pilote, format, AUDIOLEAD, son d'essai, nouvelle détection). Réglages de tout le système, tenus par MDM.DLL (MDMMIXER) et gardés dans OS2.INI ; <code>/VOLUME</code> (petite fenêtre Volume, objet Volume du LaunchPad), <code>/PAGE:n</code>, <code>/TEST</code> (COM1). Voir <a href="Programmes-Système#son-soundpas-nouveau-demande-174">Son</a>.</td>
 		</tr>
 		<tr>
 			<td><b>TASKMGR.PAS</b></td>

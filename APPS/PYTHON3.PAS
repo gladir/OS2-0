@@ -53,6 +53,46 @@
     OS2PC compile un Case en une suite de comparaisons (pas de table de
     sauts), un code place a la fin en faisait une centaine avant d'etre
     execute. L'ordre des branches ne change rien pour Free Pascal.
+  - demande 172 :
+    * chaines construites par ajouts : le runtime d'OS2PC recopie toute
+      la chaine a chaque s := s + x (ASTRCONCAT alloue toujours un
+      nouveau bloc), d'ou un cout quadratique (37 s pour joindre 20 000
+      mots). StrCat / StrCatC / StrCatSub ajoutent sur place dans la
+      reserve du bloc (HeapSize), agrandie par doublement ; StrCatFin
+      rend la reserve inutile. str.join et bytes.join calculent la
+      taille puis remplissent ; replace, %, format, f-strings, repr,
+      encode/decode, re.sub, expandtabs, translate, hex, fromhex,
+      bytearray, ecriture des fichiers... passent par StrCat ;
+    * defaut d'OS2PC contourne : une variable initialisee
+      (Var X: T = valeur) est emise a zero ; Infinity lisait donc 0.0
+      (float('inf') = 0.0, math.isinf faux). Constante typee a la
+      place (InfBits), et WinUmaskVal fixe a l'usage (defaut corrige dans
+      OS2PC par la demande 177 ; le contournement reste, sans effet) ;
+    * entiers de 64 bits : les raccourcis de IntMul et IntShl
+      employaient Abs(), faux pour -2**63 ; sum() d'entiers passe par
+      IntAdd (grands entiers au-dela de 64 bits, comme CPython) ;
+    * time : ClockNs compte les millisecondes du systeme
+      (GetTickCount) a partir d'une base lue une fois a l'horloge ;
+      time.time(), perf_counter() et monotonic() ne sautent plus d'une
+      seconde (les secondes de GetLocalTime viennent de l'horloge
+      temps reel, les centiemes des tops, pas en phase) ;
+    * infinis et NaN hors UNIX : OzKind, OzExp, OzPow, OzFmod suivent
+      C99 (exp(-inf) = 0, 2 ** inf = inf, fmod(1, inf) = 1) ; fsum et
+      remainder suivent l'algorithme de CPython.
+    * paquets installes par CONDA : second defaut d'OS2PC contourne, un
+      constructeur [x] passe a un parametre de type tableau dynamique
+      (TValArr) est compile comme un ensemble ; __path__ d'un paquet
+      n'etait pas une liste ("unknown location") (defaut corrige dans OS2PC
+      par la demande 177 ; le tableau reste construit dans une variable).
+      PYTHONPATH accepte ';'
+      et les lettres d'unite. Chercheurs de sys.meta_path (six),
+      importlib.util.spec_from_loader, object.__new__ des sous-classes
+      de module et de property, __get__ des methodes natives (attrs),
+      += en place sur une sous-classe de list (docopt), sous-classes de
+      bytes et bytearray, modules sysconfig, sre_constants, _punycode
+      et winreg (hors UNIX ; seule la cle Shell Folders existe) ;
+    * str.translate avec une table dict : plus d'exception par caractere
+      absent (le tas s'epuisait au-dela de 100 000 caracteres).
 
   sys.platform vaut 'win32' hors UNIX : la bibliotheque standard figee
   dans l'executable choisit ainsi les chemins a la facon d'OS/2 et de
@@ -604,9 +644,20 @@ End;
 { ------------------------------------------------------------
   Fonctions mathematiques internes (remplacent l'unite Math)
   ------------------------------------------------------------ }
-Var
+{ demande 172 : OS2PC ignore la valeur initiale d'une variable globale
+  (Var X: T = valeur, syntaxe de Free Pascal) et la laisse a zero :
+  Infinity valait 0.0, float('inf') aussi, d'ou math.isinf(float('inf'))
+  = False. Les bits de l'infini sont maintenant une constante typee (qu'il
+  initialise bien) et Infinity une fonction. Demande 177 : OS2PC
+  initialise maintenant ces variables ; ce contournement reste, sans
+  effet sur le resultat. }
+Const
  InfBits: QWord = $7FF0000000000000;
- Infinity: Double absolute InfBits;
+
+Function Infinity: Double;
+Begin
+ Move(InfBits, Result, 8);
+End;
 
 Function DblBits(d: Double): QWord;
 Var
@@ -1070,6 +1121,145 @@ Begin
   End;
 End;
 
+{ ------------------------------------------------------------
+  StrCat (demande 172) : s := s + x en temps amorti constant.
+
+  Free Pascal ajoute x au bout de s sur place quand s n'est pas
+  partagee : construire une chaine par ajouts successifs y coute un
+  temps proportionnel a sa longueur. Le runtime d'OS2PC, lui, cree une
+  nouvelle chaine a chaque concatenation et recopie tout s (au-dela de
+  64 Ko, chaque copie demande en plus un nouveau bloc a DosAllocMem) :
+  les boucles "r := r + ..." devenaient quadratiques (str.join de
+  20 000 mots : 15 s dans QEMU).
+
+  Sous OS2PC, StrCat garde donc une reserve au bout du bloc de la
+  chaine : le bloc d'une AnsiString d'OS2PC est [compteur de references]
+  [longueur][caracteres][#0], alloue par HeapAlloc avec 12 octets de plus
+  que la longueur demandee (voir MGALLOC et DYNSETLEN dans OS2PC.PAS) ;
+  HeapSize rend la taille demandee, donc la capacite est HeapSize - 12.
+  Quand x ne tient pas dans la reserve, la chaine est reallouee au double
+  de la longueur voulue (SetLength recopie l'ancien contenu), puis la
+  longueur notee dans l'en-tete est ramenee a la longueur reelle. Copy,
+  Length, Pos, comparaisons et liberation ne lisent que la longueur de
+  l'en-tete : la reserve est invisible. Une chaine partagee (compteur
+  different de 1) ou constante n'est jamais modifiee sur place.
+  StrCatFin rend la reserve d'une chaine terminee si elle est grande.
+  ------------------------------------------------------------ }
+{$IFDEF OS2PC}
+Function HeapSize(hp: THandle; fl: DWord; p: Pointer): DWord; StdCall;
+ External 'kernel32.dll' Name 'HeapSize';
+Function GetProcessHeap: THandle; StdCall;
+ External 'kernel32.dll' Name 'GetProcessHeap';
+
+Type
+ PStrHdr = ^TStrHdr;
+ TStrHdr = Record
+  refs, len: LongInt;
+ End;
+
+{ capacite du bloc de s (0 si s est vide, partagee ou constante) }
+Function StrCap(Const s: AnsiString): LongInt;
+Var
+ h: PStrHdr;
+Begin
+ Result := 0;
+ If Pointer(s) = Nil Then Exit;
+ h := PStrHdr(PtrUInt(Pointer(s)) - 8);
+ If h^.refs <> 1 Then Exit;
+ Result := LongInt(HeapSize(GetProcessHeap, 0, h)) - 12;
+ If Result < h^.len Then Result := 0;
+End;
+
+{ s := s + Copy(x, st, xl) sans chaine temporaire (st >= 1, xl > 0) }
+Procedure StrCatP(Var s: AnsiString; p: PChar; xl: LongInt);
+Var
+ l, cap: LongInt;
+ d: PChar;
+Begin
+ If xl <= 0 Then Exit;
+ l := Length(s);
+ cap := StrCap(s);
+ If l + xl > cap Then Begin
+  cap := (l + xl) * 2;
+  If cap < 64 Then cap := 64;
+  SetLength(s, cap);
+ End;
+ d := PChar(PtrUInt(Pointer(s)) + PtrUInt(l));
+ Move(p^, d^, xl);
+ PStrHdr(PtrUInt(Pointer(s)) - 8)^.len := l + xl;
+ PChar(PtrUInt(Pointer(s)) + PtrUInt(l + xl))^ := #0;
+End;
+
+Procedure StrCat(Var s: AnsiString; Const x: AnsiString);
+Var
+ t: AnsiString;
+Begin
+ If Length(x) = 0 Then Exit;
+ If Pointer(x) = Pointer(s) Then Begin
+  { s + s : x serait libere par la reallocation de s }
+  t := x;
+  StrCatP(s, Pointer(t), Length(t));
+ End
+ Else StrCatP(s, Pointer(x), Length(x));
+End;
+
+Procedure StrCatC(Var s: AnsiString; c: Char);
+Begin
+ StrCatP(s, @c, 1);
+End;
+
+Procedure StrCatFin(Var s: AnsiString);
+Var
+ cap: LongInt;
+Begin
+ cap := StrCap(s);
+ If cap - Length(s) > 256 + Length(s) Div 8 Then SetLength(s, Length(s));
+End;
+{$ELSE}
+Procedure StrCat(Var s: AnsiString; Const x: AnsiString); Inline;
+Begin
+ s := s + x;
+End;
+
+Procedure StrCatC(Var s: AnsiString; c: Char); Inline;
+Begin
+ s := s + c;
+End;
+
+Procedure StrCatP(Var s: AnsiString; p: PChar; xl: LongInt);
+Var
+ l: LongInt;
+Begin
+ If xl <= 0 Then Exit;
+ l := Length(s);
+ SetLength(s, l + xl);
+ Move(p^, s[l + 1], xl);
+End;
+
+Procedure StrCatFin(Var s: AnsiString); Inline;
+Begin
+End;
+{$ENDIF}
+
+{ s := s + Copy(x, st, n) sans chaine temporaire }
+Procedure StrCatSub(Var s: AnsiString; Const x: AnsiString; st, n: LongInt);
+Var
+ t: AnsiString;
+Begin
+ If Pointer(x) = Pointer(s) Then Begin
+  t := x;
+  StrCatSub(s, t, st, n);
+  Exit;
+ End;
+ If st < 1 Then Begin
+  n := n + st - 1;
+  st := 1;
+ End;
+ If n > Length(x) - st + 1 Then n := Length(x) - st + 1;
+ If n <= 0 Then Exit;
+ StrCatP(s, PChar(PtrUInt(Pointer(x)) + PtrUInt(st - 1)), n);
+End;
+
 Function StringReplace(Const s, oldp, newp: AnsiString;
  flags: TReplaceFlags): AnsiString;
 Var
@@ -1095,11 +1285,13 @@ Begin
  While i <= n Do Begin
   j := PosEx(pat, src, i);
   If j = 0 Then Break;
-  Result := Result + Copy(s, i, j - i) + newp;
+  StrCatSub(Result, s, i, j - i);
+  StrCat(Result, newp);
   i := j + m;
   If Not (rfReplaceAll In flags) Then Break;
  End;
- Result := Result + Copy(s, i, n - i + 1);
+ StrCatSub(Result, s, i, n - i + 1);
+ StrCatFin(Result);
 End;
 
 { Format restreint aux entiers (%d %x, largeur, precision) : 5 arguments }
@@ -2900,28 +3092,92 @@ Begin
  End;
 End;
 
+{ demande 172 : infinis et NaN. Les fonctions du FPU (F2XM1, FPREM)
+  donnent NaN pour un argument infini ; on suit ici les regles de C99
+  (Annexe F) comme la libm du Python d'origine : exp(-inf) = 0,
+  pow(2, inf) = inf, pow(0.5, inf) = 0, fmod(1, inf) = 1... }
+Function OzKind(x: Double): Integer;
+{ 0 fini, 1 +inf, -1 -inf, 2 NaN }
+Var
+ q: QWord;
+Begin
+ Move(x, q, 8);
+ If ((q Shr 52) And $7FF) <> $7FF Then Result := 0
+ Else If (q And QWord($000FFFFFFFFFFFFF)) <> 0 Then Result := 2
+ Else If (q Shr 63) <> 0 Then Result := -1
+ Else Result := 1;
+End;
+
+Function OzExp(x: Double): Double;
+Begin
+ Case OzKind(x) Of
+  2, 1: Result := x;
+  -1: Result := 0.0;
+ Else
+  If x > 709.79 Then Result := x * 1.0E308 * 1.0E308
+  Else If x < -745.2 Then Result := 0.0
+  Else Result := Exp(x);
+ End;
+End;
+
 Function OzPow(x, y: Double): Double;
-Var n: Double; neg: Boolean;
+Var n: Double; neg: Boolean; kx, ky: Integer;
 Begin
  If y = 0 Then Begin Result := 1; Exit; End;
  If x = 1 Then Begin Result := 1; Exit; End;
+ kx := OzKind(x);
+ ky := OzKind(y);
+ If (kx = 2) Or (ky = 2) Then Begin
+  If kx = 2 Then Result := x Else Result := y;
+  Exit;
+ End;
+ If ky <> 0 Then Begin
+  { exposant infini }
+  If Abs(x) = 1 Then Result := 1
+  Else If (Abs(x) > 1) = (ky = 1) Then Result := Abs(y)
+  Else Result := 0.0;
+  Exit;
+ End;
+ If kx <> 0 Then Begin
+  { base infinie, exposant fini non nul }
+  neg := (kx = -1) And (Int(y) = y) And (Frac(y / 2) <> 0);
+  If y > 0 Then Result := Abs(x) Else Result := 0.0;
+  If neg Then Result := -Result;
+  Exit;
+ End;
  If x = 0 Then
  Begin
   If y > 0 Then Result := 0 Else Result := 1 / x;
   Exit;
  End;
- If x > 0 Then Begin Result := Exp(y * Ln(x)); Exit; End;
+ { Exp(y * Ln(x)) en une seule expression : le produit reste en
+   precision etendue du FPU (passer par un Double perd un bit :
+   2 ** 0.5 donnait 1.414213562373095) ; un produit infini (depassement)
+   donne NaN avec F2XM1, remplace par inf ou 0 }
+ If x > 0 Then Begin
+  Result := Exp(y * Ln(x));
+  If OzKind(Result) = 2 Then
+   If (y > 0) = (x > 1) Then Result := OzExp(1000.0)
+   Else Result := 0.0;
+  Exit;
+ End;
  { base negative : exposant entier seulement }
  n := Int(y);
  If n <> y Then Begin Result := (x - x) / (x - x); Exit; End;
  neg := Frac(n / 2) <> 0;
  Result := Exp(y * Ln(-x));
+ If OzKind(Result) = 2 Then
+  If (y > 0) = (-x > 1) Then Result := OzExp(1000.0)
+  Else Result := 0.0;
  If neg Then Result := -Result;
 End;
 
 Function OzFmod(x, y: Double): Double;
 Begin
- If y = 0 Then Result := (x - x) / (y - y)
+ If (OzKind(x) = 2) Or (OzKind(y) = 2) Then Result := x + y
+ Else If OzKind(x) <> 0 Then Result := (x - x) / (x - x)
+ Else If OzKind(y) <> 0 Then Result := x
+ Else If y = 0 Then Result := (x - x) / (y - y)
  Else Result := x - Int(x / y) * y;
 End;
 {$ENDIF}
@@ -2997,7 +3253,7 @@ Function c_sinh(x: Double): Double; CDecl;
 {$ELSE}
 Function c_sinh(x: Double): Double;
 Begin
- Result := (Exp(x) - Exp(-x)) / 2;
+ Result := (OzExp(x) - OzExp(-x)) / 2;
 End;
 {$ENDIF}
 {$IFDEF UNIX}
@@ -3006,7 +3262,7 @@ Function c_cosh(x: Double): Double; CDecl;
 {$ELSE}
 Function c_cosh(x: Double): Double;
 Begin
- Result := (Exp(x) + Exp(-x)) / 2;
+ Result := (OzExp(x) + OzExp(-x)) / 2;
 End;
 {$ENDIF}
 {$IFDEF UNIX}
@@ -3024,7 +3280,7 @@ Function c_exp(x: Double): Double; CDecl;
 {$ELSE}
 Function c_exp(x: Double): Double;
 Begin
- Result := Exp(x);
+ Result := OzExp(x);
 End;
 {$ENDIF}
 {$IFDEF UNIX}
@@ -3319,7 +3575,8 @@ Var
  i: Integer;
 Begin
  Result := '';
- For i := lo To hi - 1 Do Result := Result + Utf8Enc(a[i]);
+ For i := lo To hi - 1 Do StrCat(Result, Utf8Enc(a[i]));
+ StrCatFin(Result);
 End;
 
 Function PyStrLen(o: TPyStr): Integer;
@@ -3762,7 +4019,7 @@ Begin
     Cardinal(radix)) + 1];
    r := r Div Cardinal(radix);
   End;
-  digs := digs + piece;
+  StrCat(digs, piece);
  End;
  { digs est a l'envers }
  SetLength(Result, Length(digs));
@@ -3918,7 +4175,10 @@ Begin
    Result := VInt(0);
    Exit;
   End;
-  If (Abs(a.i) < $80000000) And (Abs(b.i) < $80000000) Then Begin
+  { demande 172 : bornes ecrites sans Abs, car Abs(-2**63) = -2**63
+    (debordement) passait ce test : (-2**63) * -1 donnait -2**63 }
+  If (a.i > -2147483648) And (a.i < 2147483648) And
+   (b.i > -2147483648) And (b.i < 2147483648) Then Begin
    Result := VInt(a.i * b.i);
    Exit;
   End;
@@ -4135,7 +4395,9 @@ Var
  na: Boolean;
  ma, m: TMag;
 Begin
- If (a.k <> vkObj) And (n < 62) And (Abs(a.i) < (Int64(1) Shl (62 - n)))
+ { demande 172 : sans Abs (Abs(-2**63) est negatif : -2**63 << 1 donnait 0) }
+ If (a.k <> vkObj) And (n >= 0) And (n < 62) And
+  (a.i < (Int64(1) Shl (62 - n))) And (a.i > -(Int64(1) Shl (62 - n)))
   Then Begin
   Result := VInt(a.i Shl n);
   Exit;
@@ -10960,14 +11222,15 @@ Begin
   p0 := i;
   c := Utf8Dec(s, i);
   If c = $3A3 Then Begin
-   If UniFinalSigma(s, p0) Then Result := Result + Utf8Enc($3C2)
-   Else Result := Result + Utf8Enc($3C3);
+   If UniFinalSigma(s, p0) Then StrCat(Result, Utf8Enc($3C2))
+   Else StrCat(Result, Utf8Enc($3C3));
   End
   Else Begin
    n := UniMapFull(0, c, res);
-   For k := 0 To n - 1 Do Result := Result + Utf8Enc(res[k]);
+   For k := 0 To n - 1 Do StrCat(Result, Utf8Enc(res[k]));
   End;
  End;
+ StrCatFin(Result);
 End;
 
 Function Utf8Lower(Const s: AnsiString): AnsiString;
@@ -10995,8 +11258,9 @@ Begin
  While i <= Length(s) Do Begin
   c := Utf8Dec(s, i);
   n := UniMapFull(kind, c, res);
-  For k := 0 To n - 1 Do Result := Result + Utf8Enc(res[k]);
+  For k := 0 To n - 1 Do StrCat(Result, Utf8Enc(res[k]));
  End;
+ StrCatFin(Result);
 End;
 
 Function Utf8Upper(Const s: AnsiString): AnsiString;
@@ -11029,9 +11293,9 @@ Begin
  i := 1;
  c := Utf8Dec(s, i);
  n := UniMapFull(2, c, res);
- For k := 0 To n - 1 Do Result := Result + Utf8Enc(res[k]);
+ For k := 0 To n - 1 Do StrCat(Result, Utf8Enc(res[k]));
  p0 := i;
- Result := Result + Utf8LowerCtx(s, p0, Length(s) + 1);
+ StrCat(Result, Utf8LowerCtx(s, p0, Length(s) + 1));
 End;
 
 Function Utf8Swapcase(Const s: AnsiString): AnsiString;
@@ -11047,20 +11311,21 @@ Begin
   c := Utf8Dec(s, i);
   If CpIsUpper(c) Then Begin
    If c = $3A3 Then Begin
-    If UniFinalSigma(s, p0) Then Result := Result + Utf8Enc($3C2)
-    Else Result := Result + Utf8Enc($3C3);
+    If UniFinalSigma(s, p0) Then StrCat(Result, Utf8Enc($3C2))
+    Else StrCat(Result, Utf8Enc($3C3));
    End
    Else Begin
     n := UniMapFull(0, c, res);
-    For k := 0 To n - 1 Do Result := Result + Utf8Enc(res[k]);
+    For k := 0 To n - 1 Do StrCat(Result, Utf8Enc(res[k]));
    End;
   End
   Else If CpIsLower(c) Then Begin
    n := UniMapFull(1, c, res);
-   For k := 0 To n - 1 Do Result := Result + Utf8Enc(res[k]);
+   For k := 0 To n - 1 Do StrCat(Result, Utf8Enc(res[k]));
   End
-  Else Result := Result + Utf8Enc(c);
+  Else StrCat(Result, Utf8Enc(c));
  End;
+ StrCatFin(Result);
 End;
 
 Function Utf8Title(Const s: AnsiString): AnsiString;
@@ -11078,20 +11343,21 @@ Begin
   c := Utf8Dec(s, i);
   If prevCased Then Begin
    If c = $3A3 Then Begin
-    If UniFinalSigma(s, p0) Then Result := Result + Utf8Enc($3C2)
-    Else Result := Result + Utf8Enc($3C3);
+    If UniFinalSigma(s, p0) Then StrCat(Result, Utf8Enc($3C2))
+    Else StrCat(Result, Utf8Enc($3C3));
    End
    Else Begin
     n := UniMapFull(0, c, res);
-    For k := 0 To n - 1 Do Result := Result + Utf8Enc(res[k]);
+    For k := 0 To n - 1 Do StrCat(Result, Utf8Enc(res[k]));
    End;
   End
   Else Begin
    n := UniMapFull(2, c, res);
-   For k := 0 To n - 1 Do Result := Result + Utf8Enc(res[k]);
+   For k := 0 To n - 1 Do StrCat(Result, Utf8Enc(res[k]));
   End;
   prevCased := UniIsCased(c);
  End;
+ StrCatFin(Result);
 End;
 
 
@@ -11469,7 +11735,8 @@ Begin
   n := no;
  End;
  Result := '';
- For i := 0 To n - 1 Do Result := Result + Utf8Enc(cps[i]);
+ For i := 0 To n - 1 Do StrCat(Result, Utf8Enc(cps[i]));
+ StrCatFin(Result);
 End;
 
 
@@ -12158,7 +12425,8 @@ Var
  i: Integer;
 Begin
  Result := '';
- For i := 1 To n Do Result := Result + s;
+ For i := 1 To n Do StrCat(Result, s);
+ StrCatFin(Result);
 End;
 
 Function PadStr(Const body: AnsiString; width: Integer;
@@ -12356,20 +12624,22 @@ Begin
  i := 1;
  While i <= Length(s) Do Begin
   c := Utf8Dec(s, i);
-  If (c = Ord(q)) Or (c = 92) Then r := r + '\' + Chr(c)
-  Else If c = 10 Then r := r + '\n'
-  Else If c = 13 Then r := r + '\r'
-  Else If c = 9 Then r := r + '\t'
-  Else If (c < 32) Or (c = 127) Then r := r + '\x' + LowerCase(IntToHex(c,
-   2))
-  Else If c < 127 Then r := r + Chr(c)
-  Else If (c < 256) And (asciiOnly Or Not CpIsPrintable(c)) Then
-   r := r + '\x' + LowerCase(IntToHex(c, 2))
-  Else If asciiOnly Or Not CpIsPrintable(c) Then Begin
-   If c < $10000 Then r := r + '\u' + LowerCase(IntToHex(c, 4))
-   Else r := r + '\U' + LowerCase(IntToHex(c, 8));
+  If (c = Ord(q)) Or (c = 92) Then Begin StrCatC(r, '\'); StrCatC(r, Chr(c)); End
+  Else If c = 10 Then StrCat(r, '\n')
+  Else If c = 13 Then StrCat(r, '\r')
+  Else If c = 9 Then StrCat(r, '\t')
+  Else If (c < 32) Or (c = 127) Then Begin
+   StrCat(r, '\x');
+   StrCat(r, LowerCase(IntToHex(c, 2)));
   End
-  Else r := r + Utf8Enc(c);
+  Else If c < 127 Then StrCatC(r, Chr(c))
+  Else If (c < 256) And (asciiOnly Or Not CpIsPrintable(c)) Then
+   Begin StrCat(r, '\x'); StrCat(r, LowerCase(IntToHex(c, 2))); End
+  Else If asciiOnly Or Not CpIsPrintable(c) Then Begin
+   If c < $10000 Then Begin StrCat(r, '\u'); StrCat(r, LowerCase(IntToHex(c, 4))); End
+   Else Begin StrCat(r, '\U'); StrCat(r, LowerCase(IntToHex(c, 8))); End;
+  End
+  Else StrCat(r, Utf8Enc(c));
  End;
  Result := r + q;
 End;
@@ -12386,13 +12656,15 @@ Begin
  r := 'b' + q;
  For i := 1 To Length(s) Do Begin
   c := Ord(s[i]);
-  If (c = Ord(q)) Or (c = 92) Then r := r + '\' + Chr(c)
-  Else If c = 10 Then r := r + '\n'
-  Else If c = 13 Then r := r + '\r'
-  Else If c = 9 Then r := r + '\t'
-  Else If (c < 32) Or (c >= 127) Then r := r + '\x' + LowerCase(IntToHex(c,
-   2))
-  Else r := r + Chr(c);
+  If (c = Ord(q)) Or (c = 92) Then Begin StrCatC(r, '\'); StrCatC(r, Chr(c)); End
+  Else If c = 10 Then StrCat(r, '\n')
+  Else If c = 13 Then StrCat(r, '\r')
+  Else If c = 9 Then StrCat(r, '\t')
+  Else If (c < 32) Or (c >= 127) Then Begin
+   StrCat(r, '\x');
+   StrCat(r, LowerCase(IntToHex(c, 2)));
+  End
+  Else StrCatC(r, Chr(c));
  End;
  Result := r + q;
 End;
@@ -12757,7 +13029,8 @@ Var
    c := src[i];
    If c = '\' Then Begin
     If i < n Then Begin
-     raw := raw + c + src[i + 1];
+     StrCatC(raw, c);
+     StrCatC(raw, src[i + 1]);
      If src[i + 1] = #10 Then Begin
       Inc(line);
       ls := i + 1;
@@ -12765,7 +13038,7 @@ Var
      Inc(i, 2);
     End
     Else Begin
-     raw := raw + c;
+     StrCatC(raw, c);
      Inc(i);
     End;
     Continue;
@@ -12789,7 +13062,7 @@ Var
     Inc(line);
     ls := i + 1;
    End;
-   raw := raw + c;
+   StrCatC(raw, c);  { demande 172 : ajout en temps amorti constant }
    Inc(i);
   End;
   If Not closed Then Begin
@@ -13223,29 +13496,29 @@ Begin
   If c <> '\' Then Begin
    If isB And (Ord(c) >= 128) Then
     SynErr('bytes can only contain ASCII literal characters.', line, col);
-   r := r + c;
+   StrCatC(r, c);
    Inc(i);
    Continue;
   End;
   Inc(i);
   If i > n Then Begin
-   r := r + '\';
+   StrCatC(r, '\');
    Break;
   End;
   c := raw[i];
   Inc(i);
   Case c Of
    #10: ;
-   '\': r := r + '\';
-   '''': r := r + '''';
-   '"': r := r + '"';
-   'a': r := r + #7;
-   'b': r := r + #8;
-   'f': r := r + #12;
-   'n': r := r + #10;
-   'r': r := r + #13;
-   't': r := r + #9;
-   'v': r := r + #11;
+   '\': StrCatC(r, '\');
+   '''': StrCatC(r, '''');
+   '"': StrCatC(r, '"');
+   'a': StrCatC(r, #7);
+   'b': StrCatC(r, #8);
+   'f': StrCatC(r, #12);
+   'n': StrCatC(r, #10);
+   'r': StrCatC(r, #13);
+   't': StrCatC(r, #9);
+   'v': StrCatC(r, #11);
    '0'..'7': Begin
      cp := Ord(c) - 48;
      cnt := 1;
@@ -13254,7 +13527,7 @@ Begin
       Inc(i);
       Inc(cnt);
      End;
-     If isB Then r := r + Chr(cp And 255) Else r := r + Utf8Enc(cp);
+     If isB Then StrCatC(r, Chr(cp And 255)) Else StrCat(r, Utf8Enc(cp));
     End;
    'x': Begin
      k := 0;
@@ -13268,10 +13541,10 @@ Begin
      If k < 2 Then
       SynErr('(unicode error) ''unicodeescape'' codec can''t decode bytes' +
        ' in position 0-1: truncated \xXX escape', line, col);
-     If isB Then r := r + Chr(cp) Else r := r + Utf8Enc(cp);
+     If isB Then StrCatC(r, Chr(cp)) Else StrCat(r, Utf8Enc(cp));
     End;
    'u', 'U': Begin
-     If isB Then r := r + '\' + c
+     If isB Then Begin StrCatC(r, '\'); StrCatC(r, c); End
      Else Begin
       If c = 'u' Then k := 4 Else k := 8;
       cp := 0;
@@ -13285,11 +13558,11 @@ Begin
       If cnt < k Then
        SynErr('(unicode error) ''unicodeescape'' codec can''t decode ' +
         'bytes in position 0-1: truncated \uXXXX escape', line, col);
-      r := r + Utf8Enc(cp);
+      StrCat(r, Utf8Enc(cp));
      End;
     End;
    'N': Begin
-     If isB Then r := r + '\N'
+     If isB Then StrCat(r, '\N')
      Else Begin
       k := 0;
       If (i <= n) And (raw[i] = '{') Then Begin
@@ -13303,7 +13576,7 @@ Begin
         ': malformed \N character escape', line, col)
       Else Begin
        If UniLookup(Copy(raw, i + 1, k - i - 1), False, nameRes) Then
-        r := r + nameRes
+        StrCat(r, nameRes)
        Else
         SynErr('(unicode error) ''unicodeescape'' codec can''t decode ' +
          'bytes in position ' + IntToStr(i - 3) + '-' + IntToStr(k - 1) +
@@ -13313,9 +13586,10 @@ Begin
      End;
     End;
   Else
-   r := r + '\' + c;
+   StrCatC(r, '\'); StrCatC(r, c);
   End;
  End;
+ StrCatFin(r);
  Result := r;
 End;
 
@@ -16447,9 +16721,9 @@ Var
 Begin
  Result := '';
  For i := 1 To Length(s) Do
-  If s[i] = '{' Then Result := Result + '{{'
-  Else If s[i] = '}' Then Result := Result + '}}'
-  Else Result := Result + s[i];
+  If s[i] = '{' Then StrCat(Result, '{{')
+  Else If s[i] = '}' Then StrCat(Result, '}}')
+  Else StrCatC(Result, s[i]);
 End;
 
 Function FStringBody(nd: TNode): AnsiString;
@@ -17339,7 +17613,7 @@ Begin
     If Not ((dB = 0) And (dL = 0)) Then Begin
      If dB > 255 Then Begin
       nb := dB Div 255;
-      For j := 1 To nb Do lnotab := lnotab + #255 + #0;
+      For j := 1 To nb Do Begin StrCatC(lnotab, #255); StrCatC(lnotab, #0); End;
       Dec(dB, nb * 255);
      End;
      If (dL < -128) Or (dL > 127) Then Begin
@@ -17352,11 +17626,11 @@ Begin
        nb := dL Div 127;
       End;
       Dec(dL, nb * j);
-      lnotab := lnotab + Chr(dB) + Chr(j And 255);
+      StrCatC(lnotab, Chr(dB)); StrCatC(lnotab, Chr(j And 255));
       dB := 0;
-      For off := 2 To nb Do lnotab := lnotab + #0 + Chr(j And 255);
+      For off := 2 To nb Do Begin StrCatC(lnotab, #0); StrCatC(lnotab, Chr(j And 255)); End;
      End;
-     lnotab := lnotab + Chr(dB) + Chr(dL And 255);
+     StrCatC(lnotab, Chr(dB)); StrCatC(lnotab, Chr(dL And 255));
      aLineno := b.ins[i].line;
      aLinenoOff := aOff;
     End;
@@ -19034,7 +19308,7 @@ End;
 
 Function VBytesLike(src: TPyObj; Const s: AnsiString): TVal;
 Begin
- If src.cls = tyBytearray Then Result := VByteArray(s)
+ If TypeIsSub(src.cls, tyBytearray) Then Result := VByteArray(s)
  Else Result := VBytes(s);
 End;
 
@@ -20132,7 +20406,8 @@ Begin
      If Result = -1 Then Result := -2;
     End
     Else If IsK(v.o, okBytes) Then Begin
-     If v.o.cls = tyBytearray Then TypeErr('unhashable type: ''bytearray''');
+     If TypeIsSub(v.o.cls, tyBytearray) Then
+      TypeErr('unhashable type: ''' + v.o.cls.name + '''');
      Result := HashBytes(TPyBytes(v.o).s) Xor 7;
     End
     Else If (IsK(v.o, okSet)) And TPySet(v.o).frozen Then Begin
@@ -20795,11 +21070,11 @@ Var
 Begin
  Result := op;
  For i := 0 To High(items) Do Begin
-  If i > 0 Then Result := Result + ', ';
-  Result := Result + ReprVal(items[i]);
+  If i > 0 Then StrCat(Result, ', ');
+  StrCat(Result, ReprVal(items[i]));
  End;
- If trailingComma And (Length(items) = 1) Then Result := Result + ',';
- Result := Result + cl;
+ If trailingComma And (Length(items) = 1) Then StrCatC(Result, ',');
+ StrCat(Result, cl);
 End;
 
 Function ReprVal(Const v: TVal): AnsiString;
@@ -20828,6 +21103,7 @@ Begin
  o := v.o;
  If Not o.cls.userdef Then
   If ObjNativeRepr(o, s) Then Begin
+   StrCatFin(s);
    Result := s;
    Exit;
   End;
@@ -20835,6 +21111,7 @@ Begin
  If skipUser Then ReprSkipObj := Nil;
  If o.cls.userdef And Not skipUser Then
   If CallStrMethod(v, '__repr__', s) Then Begin
+   StrCatFin(s);
    Result := s;
    Exit;
   End;
@@ -20842,7 +21119,8 @@ Begin
  Else If IsK(o, okBigInt) Then Result := IntToStrVal(v)
  Else If IsK(o, okBytes) Then Begin
   Result := BytesReprEsc(TPyBytes(o).s);
-  If o.cls = tyBytearray Then Result := 'bytearray(' + Result + ')';
+  If TypeIsSub(o.cls, tyBytearray) Then
+   Result := o.cls.name + '(' + Result + ')';
  End
  Else If IsK(o, okList) Then Begin
   If ReprBusy(o) Then Result := '[...]'
@@ -20878,9 +21156,9 @@ Begin
     first := True;
     For i := 0 To d.nent - 1 Do
      If d.ent[i].key.k <> vkNull Then Begin
-      If Not first Then s := s + ', ';
+      If Not first Then StrCat(s, ', ');
       first := False;
-      s := s + ReprVal(d.ent[i].key) + ': ' + ReprVal(d.ent[i].val);
+      StrCat(s, ReprVal(d.ent[i].key)); StrCat(s, ': '); StrCat(s, ReprVal(d.ent[i].val));
      End;
     Result := s + '}';
    Finally
@@ -20980,8 +21258,8 @@ Begin
     s := ReprVal(TPyTuple(args.o).items[0])
    Else
     For i := 0 To High(TPyTuple(args.o).items) Do Begin
-     If i > 0 Then s := s + ', ';
-     s := s + ReprVal(TPyTuple(args.o).items[i]);
+     If i > 0 Then StrCat(s, ', ');
+     StrCat(s, ReprVal(TPyTuple(args.o).items[i]));
     End;
   End;
   Result := o.cls.name + '(' + s + ')';
@@ -21040,11 +21318,12 @@ Begin
  i := 1;
  While i <= Length(s) Do Begin
   c := Utf8Dec(s, i);
-  If c < 128 Then Result := Result + Chr(c)
-  Else If c < 256 Then Result := Result + '\x' + LowerCase(IntToHex(c, 2))
-  Else If c < $10000 Then Result := Result + '\u' + LowerCase(IntToHex(c, 4))
-  Else Result := Result + '\U' + LowerCase(IntToHex(c, 8));
+  If c < 128 Then StrCatC(Result, Chr(c))
+  Else If c < 256 Then Begin StrCat(Result, '\x'); StrCat(Result, LowerCase(IntToHex(c, 2))); End
+  Else If c < $10000 Then Begin StrCat(Result, '\u'); StrCat(Result, LowerCase(IntToHex(c, 4))); End
+  Else Begin StrCat(Result, '\U'); StrCat(Result, LowerCase(IntToHex(c, 8))); End;
  End;
+ StrCatFin(Result);
 End;
 
 Function FormatValue(Const v: TVal; Const spec: AnsiString): AnsiString;
@@ -22023,7 +22302,8 @@ Begin
  End;
  cps := StrToCps(s);
  Result := '';
- For i := 0 To count - 1 Do Result := Result + Utf8Enc(cps[start + i * step]);
+ For i := 0 To count - 1 Do StrCat(Result, Utf8Enc(cps[start + i * step]));
+ StrCatFin(Result);
 End;
 
 { ------------------------------------------------------------
@@ -22474,12 +22754,22 @@ End;
 
 Function InplaceOp(op: Integer; Const a, b: TVal): TVal;
 Var
- r: TVal;
+ r, f: TVal;
  i: Integer;
  d: TPyDict;
+ own: Boolean;
 Begin
  If a.k = vkObj Then Begin
-  If Not a.o.cls.userdef Then Begin
+  { demande 172 : une sous-classe de list, dict, set ou bytearray sans
+    __iadd__ (etc.) a elle garde l'operation en place de sa base :
+    "self += src" dans une sous-classe de list (docopt) rendait une
+    nouvelle liste ordinaire au lieu de modifier self }
+  own := False;
+  If a.o.cls.userdef Then
+   own := Not (IsK(a.o, okList) Or IsK(a.o, okDict) Or IsK(a.o, okSet) Or
+    IsK(a.o, okBytes)) Or (LookupType(a.o.cls, '__i' + BinNames[op] + '__', f)
+    And (f.k = vkObj) And ((IsK(f.o, okFunc)) Or (IsK(f.o, okMethod))));
+  If Not own Then Begin
    If (IsK(a.o, okList)) And (op = bopAdd) Then Begin
     If (b.k = vkObj) And (IsK(b.o, okList)) Then Begin
      For i := 0 To TPyList(b.o).cnt - 1 Do
@@ -22493,9 +22783,9 @@ Begin
     Result := a;
     Exit;
    End;
-   If (IsK(a.o, okBytes)) And (a.o.cls = tyBytearray) And
+   If (IsK(a.o, okBytes)) And TypeIsSub(a.o.cls, tyBytearray) And
     (op = bopAdd) And (b.k = vkObj) And (IsK(b.o, okBytes)) Then Begin
-    TPyBytes(a.o).s := TPyBytes(a.o).s + TPyBytes(b.o).s;
+    StrCat(TPyBytes(a.o).s, TPyBytes(b.o).s);
     Result := a;
     Exit;
    End;
@@ -22528,8 +22818,8 @@ Begin
      Exit;
     End;
    End;
-  End
-  Else If UserBinary(op, a, b, True, r) Then Begin
+  End;
+  If a.o.cls.userdef And UserBinary(op, a, b, True, r) Then Begin
    Result := r;
    Exit;
   End;
@@ -22912,10 +23202,16 @@ Var
  j: LongInt;
  vs, s, ns: AnsiString;
 Begin
- s := b.s;
  If (k.k = vkObj) And (IsK(k.o, okSlice)) Then Begin
-  SliceIndices(TPySlice(k.o), Length(s), start, stop, step, count);
+  SliceIndices(TPySlice(k.o), Length(b.s), start, stop, step, count);
   vs := BytesFromAny(v);
+  If (step = 1) And (start >= Length(b.s)) Then Begin
+   { demande 172 : ajout a la fin (ba[len(ba):] = x, BytesIO.write) sur
+     place, sans recopier tout le tableau }
+   StrCat(b.s, vs);
+   Exit;
+  End;
+  s := b.s;
   If step = 1 Then Begin
    If stop < start Then stop := start;
    b.s := Copy(s, 1, start) + vs + Copy(s, stop + 1, Length(s));
@@ -22930,12 +23226,14 @@ Begin
   End;
   Exit;
  End;
+ s := b.s;
  i := IndexVal(k);
  If i < 0 Then i := i + Length(s);
  If (i < 0) Or (i >= Length(s)) Then
   RaiseExc(exIndexError, 'bytearray index out of range');
  j := IndexVal(v);
  If (j < 0) Or (j > 255) Then ValueErr('byte must be in range(0, 256)');
+ s := '';
  b.s[i + 1] := Chr(j);
 End;
 
@@ -22957,7 +23255,7 @@ Begin
   For j := 0 To count - 1 Do keep[start + j * step] := False;
   ns := '';
   For j := 0 To High(keep) Do
-   If keep[j] Then ns := ns + s[j + 1];
+   If keep[j] Then StrCatC(ns, s[j + 1]);
   b.s := ns;
   Exit;
  End;
@@ -22993,7 +23291,7 @@ Begin
   DictSetItem(TPyDict(o.o), k, v);
   Exit;
  End;
- If (IsK(o.o, okBytes)) And (o.o.cls = tyBytearray) Then Begin
+ If (IsK(o.o, okBytes)) And TypeIsSub(o.o.cls, tyBytearray) Then Begin
   ByteArraySetItem(TPyBytes(o.o), k, v);
   Exit;
  End;
@@ -23060,7 +23358,7 @@ Begin
   If Not DictDelItem(TPyDict(o.o), k) Then RaiseKeyError(k);
   Exit;
  End;
- If (IsK(o.o, okBytes)) And (o.o.cls = tyBytearray) Then Begin
+ If (IsK(o.o, okBytes)) And TypeIsSub(o.o.cls, tyBytearray) Then Begin
   ByteArrayDelItem(TPyBytes(o.o), k);
   Exit;
  End;
@@ -24185,7 +24483,7 @@ Begin
  t := TypeOf(o);
  found := LookupTypeO(t, nm, tv);
  If found And (tv.k = vkObj) Then Begin
-  If IsK(tv.o, okProperty) Then Begin
+  If IsK(tv.o, okProperty) And Not tv.o.cls.userdef Then Begin
    If o.k = vkObj Then Begin
     If IsK(o.o, okType) Then Begin
      { acces a la classe via la metaclasse }
@@ -26748,7 +27046,8 @@ Begin
      End;
     BUILD_STRING: Begin
       s := '';
-      For i := 0 To arg - 1 Do s := s + TPyStr(sp[i - arg].o).s;
+      For i := 0 To arg - 1 Do StrCat(s, TPyStr(sp[i - arg].o).s);
+      StrCatFin(s);
       Dec(sp, arg);
       sp^ := VStr(s);
       Inc(sp);
@@ -27015,6 +27314,8 @@ Function ObjNew(a: PVal; n: Integer; kw: TPyDict): TVal;
 Var
  t: TPyType;
  o: TPyObj;
+ mo: TPyModule;
+ po: TPyProperty;
  f: TVal;
  items: TValArr;
  snames: Array Of AnsiString;
@@ -27047,6 +27348,26 @@ Begin
   SLFree(sl);
   TypeErr('Can''t instantiate abstract class ' + t.name +
    ' with abstract methods ' + js);
+ End;
+ { demande 172 : sous-classes de module (six : _LazyModule) et de
+   property (toolz : InstanceProperty) creees par object.__new__ ;
+   module.__init__ et property.__init__ les remplissent }
+ If TypeIsSub(t, tyModule) Then Begin
+  mo := AllocModule(t);
+  mo.idict := AllocDict;
+  mo.name := '';
+  Result := VObj(mo);
+  Exit;
+ End;
+ If TypeIsSub(t, tyProperty) Then Begin
+  po := AllocProperty(t);
+  po.idict := AllocDict;
+  po.fget := vNone;
+  po.fset := vNone;
+  po.fdel := vNone;
+  po.doc := vNone;
+  Result := VObj(po);
+  Exit;
  End;
  If t.native <> nkObject Then
   TypeErr('object.__new__(' + t.name + ') is not safe, use ' +
@@ -27919,32 +28240,40 @@ End;
 Procedure PutCpBytes(k: Integer; c: Cardinal; Var o: AnsiString);
 Begin
  Case k Of
-  ckUtf8, ckUtf8Sig: o := o + Utf8Enc(c);
-  ckAscii, ckLatin1: o := o + Chr(c And 255);
+  ckUtf8, ckUtf8Sig: StrCat(o, Utf8Enc(c));
+  ckAscii, ckLatin1: StrCatC(o, Chr(c And 255));
   ckUtf16, ckUtf16LE:
-   If c < $10000 Then o := o + Chr(c And 255) + Chr(c Shr 8)
+   If c < $10000 Then Begin StrCatC(o, Chr(c And 255)); StrCatC(o, Chr(c Shr 8)); End
    Else Begin
     c := c - $10000;
-    o := o + Chr((($D800 + (c Shr 10)) And 255)) +
-     Chr((($D800 + (c Shr 10)) Shr 8)) +
-     Chr((($DC00 + (c And $3FF)) And 255)) +
-     Chr((($DC00 + (c And $3FF)) Shr 8));
+    StrCatC(o, Chr((($D800 + (c Shr 10)) And 255)));
+    StrCatC(o, Chr((($D800 + (c Shr 10)) Shr 8)));
+    StrCatC(o, Chr((($DC00 + (c And $3FF)) And 255)));
+    StrCatC(o, Chr((($DC00 + (c And $3FF)) Shr 8)));
    End;
   ckUtf16BE:
-   If c < $10000 Then o := o + Chr(c Shr 8) + Chr(c And 255)
+   If c < $10000 Then Begin StrCatC(o, Chr(c Shr 8)); StrCatC(o, Chr(c And 255)); End
    Else Begin
     c := c - $10000;
-    o := o + Chr((($D800 + (c Shr 10)) Shr 8)) +
-     Chr((($D800 + (c Shr 10)) And 255)) +
-     Chr((($DC00 + (c And $3FF)) Shr 8)) +
-     Chr((($DC00 + (c And $3FF)) And 255));
+    StrCatC(o, Chr((($D800 + (c Shr 10)) Shr 8)));
+    StrCatC(o, Chr((($D800 + (c Shr 10)) And 255)));
+    StrCatC(o, Chr((($DC00 + (c And $3FF)) Shr 8)));
+    StrCatC(o, Chr((($DC00 + (c And $3FF)) And 255)));
    End;
   ckUtf32, ckUtf32LE:
-   o := o + Chr(c And 255) + Chr((c Shr 8) And 255) +
-    Chr((c Shr 16) And 255) + Chr(c Shr 24);
+   Begin
+    StrCatC(o, Chr(c And 255));
+    StrCatC(o, Chr((c Shr 8) And 255));
+    StrCatC(o, Chr((c Shr 16) And 255));
+    StrCatC(o, Chr(c Shr 24));
+   End;
   ckUtf32BE:
-   o := o + Chr(c Shr 24) + Chr((c Shr 16) And 255) +
-    Chr((c Shr 8) And 255) + Chr(c And 255);
+   Begin
+    StrCatC(o, Chr(c Shr 24));
+    StrCatC(o, Chr((c Shr 16) And 255));
+    StrCatC(o, Chr((c Shr 8) And 255));
+    StrCatC(o, Chr(c And 255));
+   End;
  End;
 End;
 
@@ -28056,7 +28385,7 @@ Begin
     If (cps[cnt] < $DC80) Or (cps[cnt] > $DCFF) Then
      RaisePy(MakeExcArgs(exUnicodeEncodeError, [VStr(ename),
       strv, VInt(runStart), VInt(j), VStr(reason)]));
-   For cnt := runStart To j - 1 Do o := o + Chr(cps[cnt] - $DC00);
+   For cnt := runStart To j - 1 Do StrCatC(o, Chr(cps[cnt] - $DC00));
    p := j;
    Continue;
   End;
@@ -28090,19 +28419,21 @@ Begin
  Result := True;
  If errs = 'ignore' Then Exit;
  If errs = 'replace' Then Begin
-  o := o + #$EF#$BF#$BD;
+  StrCat(o, #$EF#$BF#$BD);
   Exit;
  End;
  If errs = 'backslashreplace' Then Begin
-  For j := st To en - 1 Do o := o + '\x' + LowerCase(IntToHex(Ord(b[j + 1]),
-    2));
+  For j := st To en - 1 Do Begin
+   StrCat(o, '\x');
+   StrCat(o, LowerCase(IntToHex(Ord(b[j + 1]), 2)));
+  End;
   Exit;
  End;
  If (errs = 'surrogateescape') And ((k = ckUtf8) Or (k = ckAscii) Or
   (k = ckUtf8Sig)) Then Begin
   For j := st To en - 1 Do Begin
    If Ord(b[j + 1]) < 128 Then RaiseDecErr(ename, bv, st, en, reason);
-   o := o + Utf8Enc($DC00 + Ord(b[j + 1]));
+   StrCat(o, Utf8Enc($DC00 + Ord(b[j + 1])));
   End;
   Exit;
  End;
@@ -28128,7 +28459,7 @@ Begin
  While i <= l Do Begin
   c := Ord(b[i]);
   If c < $80 Then Begin
-   o := o + b[i];
+   StrCatC(o, b[i]);
    Inc(i);
    Continue;
   End;
@@ -28161,7 +28492,7 @@ Begin
    Inc(j);
   End;
   If j > need Then Begin
-   o := o + Utf8Enc(cp);
+   StrCat(o, Utf8Enc(cp));
    Inc(i, need + 1);
    Continue;
   End;
@@ -28171,6 +28502,7 @@ Begin
    DecHandle(errs, ename, bv, b, st, st + j, 'invalid continuation byte', o, k);
   Inc(i, j);
  End;
+ StrCatFin(o);
  Result := o;
 End;
 
@@ -28210,7 +28542,7 @@ Begin
   End;
   u := Rd(i);
   If (u < $D800) Or (u > $DFFF) Then Begin
-   o := o + Utf8Enc(u);
+   StrCat(o, Utf8Enc(u));
    Inc(i, 2);
    Continue;
   End;
@@ -28229,9 +28561,10 @@ Begin
    Inc(i, 2);
    Continue;
   End;
-  o := o + Utf8Enc($10000 + ((u - $D800) Shl 10) + (u2 - $DC00));
+  StrCat(o, Utf8Enc($10000 + ((u - $D800) Shl 10) + (u2 - $DC00)));
   Inc(i, 4);
  End;
+ StrCatFin(o);
  Result := o;
 End;
 
@@ -28278,7 +28611,7 @@ Begin
   Else If (u >= $D800) And (u <= $DFFF) Then
    DecHandle(errs, ename, bv, b, st, st + 4, 'code point in surrogate code ' +
     'point range(0xd800, 0xe000)', o, k)
-  Else o := o + Utf8Enc(u);
+  Else StrCat(o, Utf8Enc(u));
   Inc(i, 4);
  End;
  Result := o;
@@ -28304,17 +28637,20 @@ Begin
     o := '';
     i := 1;
     While i <= Length(b) Do Begin
-     If Ord(b[i]) < 128 Then o := o + b[i]
+     If Ord(b[i]) < 128 Then StrCatC(o, b[i])
      Else DecHandle(errs, ename, bv, b, i - 1, i, 'ordinal not in range(128)',
        o, k);
      Inc(i);
     End;
+    StrCatFin(o);
     Result := o;
    End;
   ckLatin1: Begin
     o := '';
     For i := 1 To Length(b) Do
-     If Ord(b[i]) < 128 Then o := o + b[i] Else o := o + Utf8Enc(Ord(b[i]));
+     If Ord(b[i]) < 128 Then StrCatC(o, b[i])
+     Else StrCat(o, Utf8Enc(Ord(b[i])));
+    StrCatFin(o);
     Result := o;
    End;
   ckUtf16, ckUtf16LE, ckUtf16BE: Result := DecodeUtf16Native(b, errs, ename,
@@ -28399,8 +28735,8 @@ Begin
  Else Begin
   s := '';
   For i := 0 To n - 1 Do Begin
-   If i > 0 Then s := s + sep;
-   s := s + StrVal(a[i]);
+   If i > 0 Then StrCat(s, sep);
+   StrCat(s, StrVal(a[i]));
   End;
  End;
  PyWriteTo(fv, s + endS);
@@ -29344,7 +29680,6 @@ End;
 Function BiSum(a: PVal; n: Integer; kw: TPyDict): TVal;
 Var
  it, x, acc: TVal;
- fsum: Double;
  allFloat: Boolean;
 Begin
  NeedArgs(n, 1, 2, 'sum()');
@@ -29355,11 +29690,11 @@ Begin
   TypeErr('sum() can''t sum strings [use ''''.join(seq) instead]');
  it := IterOf(a[0]);
  While IterNextVal(it, x) Do Begin
-  If (acc.k = vkInt) And (x.k = vkInt) Then Begin
-   fsum := acc.i + x.i;
-   If Abs(fsum) < 4.0e18 Then acc := VInt(acc.i + x.i)
-   Else acc := IntAdd(acc, x);
-  End
+  If (acc.k = vkInt) And (x.k = vkInt) Then
+   { demande 172 : IntAdd detecte le depassement de 64 bits (la somme
+     calculee en Int64 puis convertie en reel pouvait deja avoir deborde :
+     sum([2**63 - 1, 2**63 - 1]) donnait -2) }
+   acc := IntAdd(acc, x)
   Else If (acc.k = vkFloat) And (x.k = vkFloat) Then
    acc := VFloat(acc.d + x.d)
   Else acc := BinaryOp(bopAdd, acc, x);
@@ -29678,12 +30013,10 @@ Begin
  Result := VObj(sp);
 End;
 
-Function PropertyCtor(a: PVal; n: Integer; kw: TPyDict): TVal;
+Procedure PropFill(p: TPyProperty; a: PVal; n: Integer; kw: TPyDict);
 Var
- p: TPyProperty;
  v: TVal;
 Begin
- p := AllocProperty(tyProperty);
  p.fget := vNone;
  p.fset := vNone;
  p.fdel := vNone;
@@ -29694,7 +30027,32 @@ Begin
  If n > 3 Then p.doc := a[3] Else If KwGet(kw, 'doc', v) Then p.doc := v;
  If (p.doc.k = vkNone) And (p.fget.k = vkObj) And (IsK(p.fget.o, okFunc)) Then
   p.doc := NoneIfNull(TPyFunc(p.fget.o).doc);
+End;
+
+Function PropertyCtor(a: PVal; n: Integer; kw: TPyDict): TVal;
+Var
+ p: TPyProperty;
+Begin
+ p := AllocProperty(tyProperty);
+ PropFill(p, a, n, kw);
  Result := VObj(p);
+End;
+
+{ demande 172 : property.__init__ pour les sous-classes de property }
+Function PropInitM(a: PVal; n: Integer; kw: TPyDict): TVal;
+Begin
+ If (a[0].k = vkObj) And (IsK(a[0].o, okProperty)) Then
+  PropFill(TPyProperty(a[0].o), @a[1], n - 1, kw);
+ Result := vNone;
+End;
+
+{ demande 172 : __get__ d'une methode native (object.__setattr__.__get__,
+  employe par attrs) : la lie a l'objet comme le fait CPython }
+Function BuiltinGetM(a: PVal; n: Integer; kw: TPyDict): TVal;
+Begin
+ If (n < 2) Or (a[1].k = vkNone) Or Not TPyBuiltin(a[0].o).isMethod Then
+  Result := a[0]
+ Else Result := BindMethod(a[0], a[1]);
 End;
 
 Function PropGetter(a: PVal; n: Integer; kw: TPyDict): TVal;
@@ -29982,6 +30340,7 @@ Begin
    f := CodecsFallback('encode', a[0], StrOf(r), errs);
    s := TPyBytes(f.o).s;
   End;
+  StrCatFin(s);
   Result := VBytes(s);
   Exit;
  End;
@@ -30007,8 +30366,9 @@ Begin
  For i := 0 To High(arr) Do Begin
   If (IndexVal(arr[i]) < 0) Or (IndexVal(arr[i]) > 255) Then
    ValueErr('bytes must be in range(0, 256)');
-  s := s + Chr(IndexVal(arr[i]));
+  StrCatC(s, Chr(IndexVal(arr[i])));
  End;
+ StrCatFin(s);
  Result := VBytes(s);
 End;
 
@@ -30031,6 +30391,27 @@ Var
 Begin
  r := BiBytesCtor(a, n, kw);
  Result := VByteArray(TPyBytes(r.o).s);
+End;
+
+{ demande 172 : bytes.__new__ et bytearray.__new__, pour les sous-classes
+  (class BA(bytearray) : BA(b'ab') donnait "BA() takes no arguments") }
+Function BytesNewM(a: PVal; n: Integer; kw: TPyDict): TVal;
+Var
+ t: TPyType;
+ r: TVal;
+ o: TPyBytes;
+Begin
+ t := TPyType(a[0].o);
+ If TypeIsSub(t, tyBytearray) Then r := BiBytearrayCtor(a + 1, n - 1, kw)
+ Else r := BiBytesCtor(a + 1, n - 1, kw);
+ If (t = tyBytes) Or (t = tyBytearray) Then Begin
+  Result := r;
+  Exit;
+ End;
+ o := AllocBytes(TPyBytes(r.o).s);
+ o.cls := t;
+ o.idict := AllocDict;
+ Result := VObj(o);
 End;
 
 Procedure InitBuiltinFuncs;
@@ -30102,6 +30483,11 @@ Begin
  DefMethod(tyProperty, 'setter', @PropSetter);
  DefMethod(tyProperty, 'deleter', @PropDeleter);
  DefMethod(tyProperty, '__get__', @PropGetM);
+ DefMethod(tyProperty, '__init__', @PropInitM);
+ DefMethod(tyBuiltin, '__get__', @BuiltinGetM);
+ DictSetS(tyBytes.idict, '__new__', VObj(NewBuiltin('__new__', @BytesNewM)));
+ DictSetS(tyBytearray.idict, '__new__',
+  VObj(NewBuiltin('__new__', @BytesNewM)));
  DefMethod(tyProperty, '__set__', @PropSetM);
  DefMethod(tyProperty, '__delete__', @PropDelM);
  DefMethod(tyFunction, '__get__', @FuncGetM);
@@ -30167,7 +30553,7 @@ Begin
  While i <= n Do Begin
   c := fmt[i];
   If c <> '%' Then Begin
-   res := res + c;
+   StrCatC(res, c);
    Inc(i);
    Continue;
   End;
@@ -30229,7 +30615,7 @@ Begin
   conv := fmt[i];
   Inc(i);
   If conv = '%' Then Begin
-   res := res + '%';
+   StrCatC(res, '%');
    Continue;
   End;
   If key = '' Then v := NextArg;
@@ -30252,7 +30638,7 @@ Begin
      Else body := AsciiVal(v);
      If (prec >= 0) And (Utf8Len(body) > prec) Then
       body := CpSub(body, 0, prec);
-     res := res + PadIt(body);
+     StrCat(res, PadIt(body));
     End;
    'd', 'i', 'u': Begin
      If Not IsNumVal(v) Then Begin
@@ -30267,7 +30653,7 @@ Begin
      End;
      If v.k = vkBool Then v := VInt(v.i);
      fs.typ := 'd';
-     res := res + FormatIntSpec(v, fs);
+     StrCat(res, FormatIntSpec(v, fs));
     End;
    'o', 'x', 'X': Begin
      If Not IsNumVal(v) Then
@@ -30276,13 +30662,13 @@ Begin
      If v.k = vkFloat Then v := DoubleToInt(Int(v.d));
      If v.k = vkBool Then v := VInt(v.i);
      fs.typ := conv;
-     res := res + FormatIntSpec(v, fs);
+     StrCat(res, FormatIntSpec(v, fs));
     End;
    'e', 'E', 'f', 'F', 'g', 'G': Begin
      If Not IsNumVal(v) Then
       TypeErr('must be real number, not ' + TypeName(v));
      fs.typ := conv;
-     res := res + FormatFloatSpec(NumToDouble(v), fs);
+     StrCat(res, FormatFloatSpec(NumToDouble(v), fs));
     End;
    'c': Begin
      If IsStrVal(v) Then Begin
@@ -30300,7 +30686,7 @@ Begin
       TypeErr('%c requires int or char');
       body := '';
      End;
-     res := res + PadIt(body);
+     StrCat(res, PadIt(body));
     End;
   Else
    ValueErr('unsupported format character ''' + conv + ''' (0x' +
@@ -30313,6 +30699,7 @@ Begin
  dig := '';
  neg := False;
  d := 0;
+ StrCatFin(res);
  Result := res;
 End;
 
@@ -30341,7 +30728,7 @@ Begin
   c := fmt[i];
   If c = '{' Then Begin
    If (i < ln) And (fmt[i + 1] = '{') Then Begin
-    res := res + '{';
+    StrCatC(res, '{');
     Inc(i, 2);
     Continue;
    End;
@@ -30446,22 +30833,23 @@ Begin
    End;
    If Pos('{', spec) > 0 Then
     spec := FormatString(spec, a, n, kw, mapObj, useMap, depth + 1);
-   res := res + FormatValue(v, spec);
+   StrCat(res, FormatValue(v, spec));
    Continue;
   End;
   If c = '}' Then Begin
    If (i < ln) And (fmt[i + 1] = '}') Then Begin
-    res := res + '}';
+    StrCatC(res, '}');
     Inc(i, 2);
     Continue;
    End;
    ValueErr('Single ''}'' encountered in format string');
   End;
-  res := res + c;
+  StrCatC(res, c);
   Inc(i);
  End;
  p := 0;
  tmp := vNone;
+ StrCatFin(res);
  Result := res;
 End;
 
@@ -30895,7 +31283,7 @@ Var
  ePy: PXcPy;
  sep, r: AnsiString;
  arr: TValArr;
- i, total: Integer;
+ i, total, p, l, ls: Integer;
 Begin
  NeedArgs(n, 2, 2, 'join');
  sep := SelfStr(a);
@@ -30918,14 +31306,28 @@ Begin
   Inc(total, Length(TPyStr(arr[i].o).s) + Length(sep));
  End;
  r := '';
- SetLength(r, 0);
  If Length(arr) = 1 Then Begin
   Result := arr[0];
   Exit;
  End;
- For i := 0 To High(arr) Do Begin
-  If i > 0 Then r := r + sep;
-  r := r + TPyStr(arr[i].o).s;
+ { demande 172 : longueur finale connue, un seul bloc rempli par Move
+   (r := r + ... recopiait tout r a chaque mot sous OS2PC) }
+ If total > 0 Then Dec(total, Length(sep));
+ If total > 0 Then Begin
+  SetLength(r, total);
+  p := 1;
+  ls := Length(sep);
+  For i := 0 To High(arr) Do Begin
+   If (i > 0) And (ls > 0) Then Begin
+    Move(sep[1], r[p], ls);
+    Inc(p, ls);
+   End;
+   l := Length(TPyStr(arr[i].o).s);
+   If l > 0 Then Begin
+    Move(TPyStr(arr[i].o).s[1], r[p], l);
+    Inc(p, l);
+   End;
+  End;
  End;
  Result := VStr(r);
 End;
@@ -30944,17 +31346,22 @@ Begin
  cnt := -1;
  If n > 3 Then cnt := IndexVal(a[3]);
  If o = '' Then Begin
-  cps := StrToCps(s);
+  { demande 172 : StrCat (ajout en temps amorti constant) au lieu de
+    r := r + ..., quadratique sous OS2PC }
   r := '';
   c := 0;
-  For i := 0 To High(cps) Do Begin
+  i := 1;
+  While i <= Length(s) Do Begin
    If (cnt < 0) Or (c < cnt) Then Begin
-    r := r + nw;
+    StrCat(r, nw);
     Inc(c);
    End;
-   r := r + Utf8Enc(cps[i]);
+   st := i;
+   Utf8Dec(s, i);
+   StrCatSub(r, s, st, i - st);
   End;
-  If (cnt < 0) Or (c < cnt) Then r := r + nw;
+  If (cnt < 0) Or (c < cnt) Then StrCat(r, nw);
+  StrCatFin(r);
   Result := VStr(r);
   Exit;
  End;
@@ -30963,12 +31370,19 @@ Begin
  c := 0;
  p := PosEx(o, s, st);
  While (p > 0) And ((cnt < 0) Or (c < cnt)) Do Begin
-  r := r + Copy(s, st, p - st) + nw;
+  StrCatSub(r, s, st, p - st);
+  StrCat(r, nw);
   st := p + Length(o);
   Inc(c);
   p := PosEx(o, s, st);
  End;
- r := r + Copy(s, st, Length(s) - st + 1);
+ If st = 1 Then Begin
+  { aucun remplacement : la chaine d'origine, sans copie }
+  Result := VStr(s);
+  Exit;
+ End;
+ StrCatSub(r, s, st, Length(s) - st + 1);
+ StrCatFin(r);
  Result := VStr(r);
 End;
 
@@ -31237,15 +31651,16 @@ Begin
  For i := 1 To Length(s) Do Begin
   If s[i] = #9 Then Begin
    If ts > 0 Then Begin
-    r := r + StringOfChar(' ', ts - (col Mod ts));
+    StrCat(r, StringOfChar(' ', ts - (col Mod ts)));
     col := col + ts - (col Mod ts);
    End;
   End
   Else Begin
-   r := r + s[i];
+   StrCatC(r, s[i]);
    If (s[i] = #10) Or (s[i] = #13) Then col := 0 Else Inc(col);
   End;
  End;
+ StrCatFin(r);
  Result := VStr(r);
 End;
 
@@ -31278,30 +31693,50 @@ Var
  ePy: PXcPy;
  s, r: AnsiString;
  i: Integer;
+ isd: Boolean;
  c: Cardinal;
  v: TVal;
 Begin
  NeedArgs(n, 2, 2, 'translate');
  s := SelfStr(a);
  r := '';
+ { demande 172 : table de type dict exact lue sans exception. Avant,
+   chaque caractere absent de la table levait puis rattrapait un
+   KeyError (objet, dictionnaire et tuple d'arguments) ; ces objets ne
+   sont ramasses qu'entre deux instructions Python : sur un texte de
+   plus de 100 000 caracteres, le tas d'OS2-Zero s'epuisait et
+   l'interpreteur restait bloque. }
+ isd := (a[1].k = vkObj) And IsK(a[1].o, okDict) And
+  (TPyObj(a[1].o).cls = tyDict);
  i := 1;
  While i <= Length(s) Do Begin
   c := Utf8Dec(s, i);
+  If isd Then Begin
+   If Not DictGetItem(TPyDict(a[1].o), VInt(c), v) Then Begin
+    If c < $80 Then StrCatC(r, Chr(c)) Else StrCat(r, Utf8Enc(c));
+   End
+   Else If v.k = vkNone Then
+   Else If IsStrVal(v) Then StrCat(r, TPyStr(v.o).s)
+   Else If IsIntVal(v) Then StrCat(r, Utf8Enc(v.i))
+   Else TypeErr('character mapping must return integer, None or str');
+   Continue;
+  End;
   Try
    v := GetItem(a[1], VInt(c));
    If v.k = vkNone Then
-   Else If IsStrVal(v) Then r := r + TPyStr(v.o).s
-   Else If IsIntVal(v) Then r := r + Utf8Enc(v.i)
+   Else If IsStrVal(v) Then StrCat(r, TPyStr(v.o).s)
+   Else If IsIntVal(v) Then StrCat(r, Utf8Enc(v.i))
    Else TypeErr('character mapping must return integer, None or str');
   Except
    If XcTag = xtPy Then Begin
     ePy := PXcPy(XcObj);
-    If IsInstance(VObj(ePy.exc), exLookupError) Then r := r + Utf8Enc(c)
+    If IsInstance(VObj(ePy.exc), exLookupError) Then StrCat(r, Utf8Enc(c))
     Else Raise;
    End
    Else Raise;
   End;
  End;
+ StrCatFin(r);
  Result := VStr(r);
 End;
 
@@ -32629,7 +33064,7 @@ Begin
  For i := 0 To ln - 1 Do Begin
   If (i Div 4) < Length(m) Then b := (m[i Div 4] Shr (8 * (i Mod 4))) And 255
   Else b := 0;
-  r := r + Chr(b);
+  StrCatC(r, Chr(b));
  End;
  If order = 'big' Then Begin
   v := VBytes('');
@@ -32995,24 +33430,49 @@ Function BytesHexM(a: PVal; n: Integer; kw: TPyDict): TVal;
 Var
  s, r: AnsiString;
  i: Integer;
+ k: Integer;
 Begin
  s := TPyBytes(a[0].o).s;
- r := '';
- For i := 1 To Length(s) Do r := r + LowerCase(IntToHex(Ord(s[i]), 2));
+ { demande 172 : chaine du resultat allouee une fois et remplie (r := r +
+   LowerCase(IntToHex(...)) recopiait tout r a chaque octet) }
+ SetLength(r, 2 * Length(s));
+ For i := 1 To Length(s) Do Begin
+  k := Ord(s[i]) Shr 4;
+  If k < 10 Then r[2 * i - 1] := Chr(48 + k) Else r[2 * i - 1] := Chr(87 + k);
+  k := Ord(s[i]) And 15;
+  If k < 10 Then r[2 * i] := Chr(48 + k) Else r[2 * i] := Chr(87 + k);
+ End;
  Result := VStr(r);
+End;
+
+Function HexDigitVal(c: Char): Integer;
+Begin
+ Case c Of
+  '0'..'9': Result := Ord(c) - 48;
+  'a'..'f': Result := Ord(c) - 87;
+  'A'..'F': Result := Ord(c) - 55;
+ Else Result := -1;
+ End;
 End;
 
 Function BytesFromHexM(a: PVal; n: Integer; kw: TPyDict): TVal;
 Var
  s, r: AnsiString;
- i: Integer;
+ i, h, l: Integer;
 Begin
  s := StringReplace(StrOf(a[1]), ' ', '', [rfReplaceAll]);
  If Odd(Length(s)) Then ValueErr('non-hexadecimal number found in fromhex()');
- r := '';
+ { demande 172 : resultat alloue une fois, chiffres decodes sur place
+   (StrToInt('$' + Copy(...)) par octet etait lent) }
+ SetLength(r, Length(s) Div 2);
  i := 1;
  While i < Length(s) Do Begin
-  r := r + Chr(StrToInt('$' + Copy(s, i, 2)));
+  h := HexDigitVal(s[i]);
+  l := HexDigitVal(s[i + 1]);
+  If (h < 0) Or (l < 0) Then
+   ValueErr('non-hexadecimal number found in fromhex() arg at position ' +
+    IntToStr(i - 1));
+  r[(i + 1) Div 2] := Chr(h * 16 + l);
   Inc(i, 2);
  End;
  Result := VBytes(r);
@@ -33042,12 +33502,13 @@ Begin
  arr := IterToArr(a[1]);
  r := '';
  For i := 0 To High(arr) Do Begin
-  If i > 0 Then r := r + TPyBytes(a[0].o).s;
+  If i > 0 Then StrCat(r, TPyBytes(a[0].o).s);
   If Not ((arr[i].k = vkObj) And (IsK(arr[i].o, okBytes))) Then
    TypeErr('sequence item ' + IntToStr(i) + ': expected a bytes-like object, '
     + TypeName(arr[i]) + ' found');
-  r := r + TPyBytes(arr[i].o).s;
+  StrCat(r, TPyBytes(arr[i].o).s);
  End;
+ StrCatFin(r);
  Result := VBytes(r);
 End;
 
@@ -33224,13 +33685,14 @@ Var
 Begin
  x := IndexVal(a[1]);
  If (x < 0) Or (x > 255) Then ValueErr('byte must be in range(0, 256)');
- TPyBytes(a[0].o).s := TPyBytes(a[0].o).s + Chr(x);
+ { demande 172 : ajout sur place (StrCatC), plus de copie complete }
+ StrCatC(TPyBytes(a[0].o).s, Chr(x));
  Result := vNone;
 End;
 
 Function BaExtendM(a: PVal; n: Integer; kw: TPyDict): TVal;
 Begin
- TPyBytes(a[0].o).s := TPyBytes(a[0].o).s + BytesFromAny(a[1]);
+ StrCat(TPyBytes(a[0].o).s, BytesFromAny(a[1]));
  Result := vNone;
 End;
 
@@ -33305,7 +33767,7 @@ End;
 
 Function BaIAddM(a: PVal; n: Integer; kw: TPyDict): TVal;
 Begin
- TPyBytes(a[0].o).s := TPyBytes(a[0].o).s + BytesFromAny(a[1]);
+ StrCat(TPyBytes(a[0].o).s, BytesFromAny(a[1]));
  Result := a[0];
 End;
 
@@ -34035,7 +34497,7 @@ Begin
  SetLength(buf, 65536);
  Repeat
   n := FileRead(h, buf[1], 65536);
-  If n > 0 Then data := data + Copy(buf, 1, n);
+  If n > 0 Then StrCat(data, Copy(buf, 1, n));
  Until n <= 0;
  FileClose(h);
  Result := True;
@@ -34099,8 +34561,13 @@ Begin
   RaiseExc(TPyType(exOSError), 'not writable');
  If f.appendm Then f.pos := Length(f.data);
  n := Length(s);
- If f.pos >= Length(f.data) Then Begin
-  f.data := f.data + s;
+ If f.pos = Length(f.data) Then Begin
+  { demande 172 : ajout sur place (StrCat) ; f.data := f.data + s
+    recopiait tout le fichier a chaque write() sous OS2PC }
+  StrCat(f.data, s);
+ End
+ Else If f.pos > Length(f.data) Then Begin
+  f.data := f.data + StringOfChar(#0, f.pos - Length(f.data)) + s;
  End
  Else Begin
   If f.pos + n >= Length(f.data) Then
@@ -34243,7 +34710,7 @@ Begin
     s := '';
     For i := 1 To sz Do Begin
      e := Length(s);
-     s := s + StdinReadN(1);
+     StrCat(s, StdinReadN(1));
      If Length(s) = e Then Break;
      { completer un caractere UTF-8 }
      While (Length(s) > 0) And ((Ord(s[Length(s)]) And $C0) = $80) And False
@@ -34599,6 +35066,30 @@ Begin
  Result := VObj(m);
 End;
 
+{ demande 172 : module.__init__(name, doc=None), pour les sous-classes de
+  module creees par object.__new__ (six) }
+Function ModuleInitM(a: PVal; n: Integer; kw: TPyDict): TVal;
+Var
+ m: TPyModule;
+ v: TVal;
+Begin
+ Result := vNone;
+ If Not ((a[0].k = vkObj) And (IsK(a[0].o, okModule))) Then Exit;
+ m := TPyModule(a[0].o);
+ If m.idict = Nil Then m.idict := AllocDict;
+ If n > 1 Then v := a[1]
+ Else If Not KwGet(kw, 'name', v) Then
+  TypeErr('module.__init__() missing required argument ''name'' (pos 1)');
+ m.name := StrOf(v);
+ DictSetS(m.idict, '__name__', v);
+ If n > 2 Then DictSetS(m.idict, '__doc__', a[2])
+ Else If KwGet(kw, 'doc', v) Then DictSetS(m.idict, '__doc__', v)
+ Else DictSetS(m.idict, '__doc__', vNone);
+ DictSetS(m.idict, '__package__', vNone);
+ DictSetS(m.idict, '__loader__', vNone);
+ DictSetS(m.idict, '__spec__', vNone);
+End;
+
 Procedure RegNative(Const name: AnsiString; p: TModInit);
 Begin
  SLAddObject(NativeMods, name, PtrInt(Pointer(p)));
@@ -34636,13 +35127,21 @@ Var
  m: TPyModule;
  src: AnsiString;
  mv: TVal;
+ pa: TValArr;
 Begin
  If Not ReadWholeFile(path, src) Then
   RaiseExc(exImportError, 'cannot read ' + path);
  m := NewModule(fullname);
  DictSetS(m.idict, '__file__', VStr(path));
  If isPkg Then Begin
-  DictSetS(m.idict, '__path__', VObj(ListFromVals([VStr(pkgdir)])));
+  { demande 172 : tableau construit dans une variable. OS2PC compile mal
+    un constructeur [x] passe a un parametre de type tableau dynamique
+    (TValArr) : __path__ n'etait pas une liste et l'import d'un
+    sous-module du paquet echouait ("unknown location"). Corrige dans
+    OS2PC (demande 177) ; la variable reste, sans effet. }
+  SetLength(pa, 1);
+  pa[0] := VStr(pkgdir);
+  DictSetS(m.idict, '__path__', VObj(ListFromVals(pa)));
   DictSetS(m.idict, '__package__', VStr(fullname));
  End
  Else If Pos('.', fullname) > 0 Then
@@ -34691,7 +35190,7 @@ End;
 
 Function ImportByName(Const name: AnsiString): TVal;
 Var
- m, parent, pathv: TVal;
+ m, parent, pathv, mp: TVal;
  idx: Integer;
  pname, leaf: AnsiString;
  nm: TPyModule;
@@ -34753,7 +35252,7 @@ Begin
   Else DictSetS(nm.idict, '__package__', VStr(Copy(name, 1, LastDelimiter('.',
    name) - 1)));
   If Pos('#PACKAGE', Copy(src, 1, 12)) = 1 Then Begin
-   DictSetS(nm.idict, '__path__', VObj(ListFromVals([])));
+   DictSetS(nm.idict, '__path__', VObj(NewList));
    DictSetS(nm.idict, '__package__', VStr(name));
   End;
   m := VObj(nm);
@@ -34772,6 +35271,21 @@ Begin
   If parent.k = vkObj Then SetAttr(parent, leaf, m);
   Result := m;
   Exit;
+ End;
+ { demande 172 : chercheurs ajoutes a sys.meta_path par un paquet (six :
+   six.moves), apres les modules natifs, figes et les fichiers, comme
+   les chercheurs ajoutes en fin de liste dans CPython }
+ If DictGetS(SysDict, 'meta_path', mp) And (mp.k = vkObj) And
+  IsK(mp.o, okList) And (TPyList(mp.o).cnt > 0) Then Begin
+  If parent.k = vkObj Then pathv := GetAttr(parent, '__path__')
+  Else pathv := vNone;
+  m := CallValueKw(GetAttr(ImportByName('importlib'), '_meta_path_load'),
+   [VStr(name), pathv], Nil);
+  If m.k <> vkNone Then Begin
+   If parent.k = vkObj Then SetAttr(parent, leaf, m);
+   Result := m;
+   Exit;
+  End;
  End;
  e := MakeExc(exModuleNotFound, 'No module named ''' + name + '''');
  DictSetS(e.idict, 'name', VStr(name));
@@ -35080,6 +35594,7 @@ Var
  mv: TVal;
 Begin
  tyModule.ctor := @ModuleCtor;
+ DefMethod(tyModule, '__init__', @ModuleInitM);
  d := m.idict;
  DictSetS(d, 'modules', VObj(ModulesDict));
  DictSetS(d, 'path', VObj(SysPathList));
@@ -35757,12 +36272,23 @@ Var
  partials: Array Of Double;
  np, i, j: Integer;
  x, y, hi, lo, s: Double;
+ posInf, negInf, hasNan: Boolean;
 Begin
  arr := IterToArr(a[0]);
  SetLength(partials, 0);
  np := 0;
+ posInf := False;
+ negInf := False;
+ hasNan := False;
  For i := 0 To High(arr) Do Begin
   x := NumToDouble(arr[i]);
+  { demande 172 : infinis et NaN a part, comme CPython (inf - inf dans
+    les sommes partielles donnait nan au lieu de inf ou de ValueError) }
+  If IsNan(x) Then Begin hasNan := True; Continue; End;
+  If IsInfinite(x) Then Begin
+   If x > 0 Then posInf := True Else negInf := True;
+   Continue;
+  End;
   j := 0;
   For np := 0 To High(partials) Do Begin
    y := partials[np];
@@ -35779,9 +36305,15 @@ Begin
    End;
    x := hi;
   End;
+  If IsInfinite(x) Or IsNan(x) Then
+   RaiseExc(exOverflow, 'intermediate overflow in fsum');
   SetLength(partials, j + 1);
   partials[j] := x;
  End;
+ If hasNan Then Begin Result := VFloat(PyNaN); Exit; End;
+ If posInf And negInf Then ValueErr('-inf + inf in fsum');
+ If posInf Then Begin Result := VFloat(Infinity); Exit; End;
+ If negInf Then Begin Result := VFloat(-Infinity); Exit; End;
  s := 0;
  For i := High(partials) DownTo 0 Do s := s + partials[i];
  Result := VFloat(s);
@@ -36041,13 +36573,25 @@ End;
 
 Function MRemainder(a: PVal; n: Integer; kw: TPyDict): TVal;
 Var
- x, y, r: Double;
+ x, y, r, ax, ay, m, c: Double;
 Begin
  x := MathArg(a, 0, n, 'remainder');
  y := MathArg(a, 1, n, 'remainder');
- If y = 0 Then MathDomain;
- r := x - y * Round(x / y);
- Result := VFloat(r);
+ { demande 172 : algorithme de CPython (reste exact, arrondi au pair) ;
+   x - y * Round(x / y) debordait pour un grand quotient et rendait inf
+   pour remainder(inf, 1) au lieu de ValueError }
+ If IsNan(x) Then Begin Result := VFloat(x); Exit; End;
+ If IsNan(y) Then Begin Result := VFloat(y); Exit; End;
+ If IsInfinite(x) Or (y = 0) Then MathDomain;
+ If IsInfinite(y) Then Begin Result := VFloat(x); Exit; End;
+ ax := Abs(x);
+ ay := Abs(y);
+ m := FMod(ax, ay);
+ c := ay - m;
+ If m < c Then r := m
+ Else If m > c Then r := -c
+ Else r := m - 2.0 * FMod(0.5 * (ax - m), ay);
+ Result := VFloat(CopySignD(1.0, x) * r);
 End;
 
 Procedure InitMathModule(m: TPyModule);
@@ -36133,11 +36677,59 @@ Begin
  Result := ts.sec * 1000000000 + ts.nsec;
 End;
 {$ELSE}
+{ demande 172 : horloges coherentes et monotones. Avant, chaque appel
+  lisait la date (GetDate) et l'heure (GetTime) : les secondes viennent de
+  l'horloge CMOS et les centiemes du compteur du noyau, qui ne sont pas en
+  phase ; time.time() et time.perf_counter() faisaient des sauts d'environ
+  une seconde, en avant comme en arriere. Maintenant :
+  - le compteur de millisecondes du systeme (GetTickCount, c'est-a-dire
+    DosQuerySysInfo QSV_MS_COUNT, la source de os.times()[4]) donne le
+    temps ecoule ; il est accumule sur 64 bits (le compteur de 32 bits
+    repasse par zero tous les 49 jours) ;
+  - time.time() = date et heure lues une seule fois, au premier appel, plus
+    le temps ecoule. Toutes les 5 secondes, l'heure du systeme est relue :
+    si le compteur a pris plus de 2 secondes de retard sur elle (tics
+    perdus), la reference avance ; elle ne recule jamais ;
+  - perf_counter(), monotonic() et process_time() = temps ecoule seul. }
+Var
+ ClkInit: Boolean;
+ ClkBaseNs: Int64;      { heure locale (ns) au premier appel }
+ ClkLastTick: DWord;    { derniere lecture de GetTickCount }
+ ClkMs: Int64;          { millisecondes ecoulees depuis le premier appel }
+ ClkSyncMs: Int64;      { ClkMs lors de la derniere relecture de l'heure }
+
 Function ClockNs(clk: LongInt): Int64;
 Var
  hs: Word;
+ t: DWord;
+ d: LongInt;
+ wall, cur: Int64;
 Begin
- Result := DosLocalSeconds(hs) * 1000000000 + hs * 10000000;
+ t := GetTickCount;
+ If Not ClkInit Then Begin
+  ClkBaseNs := DosLocalSeconds(hs) * 1000000000 + Int64(hs) * 10000000;
+  ClkLastTick := t;
+  ClkMs := 0;
+  ClkSyncMs := 0;
+  ClkInit := True;
+ End;
+ d := LongInt(t - ClkLastTick);
+ If d > 0 Then ClkMs := ClkMs + d;
+ ClkLastTick := t;
+ If clk <> 0 Then Begin
+  Result := ClkMs * 1000000;
+  Exit;
+ End;
+ cur := ClkBaseNs + ClkMs * 1000000;
+ If ClkMs - ClkSyncMs >= 5000 Then Begin
+  ClkSyncMs := ClkMs;
+  wall := DosLocalSeconds(hs) * 1000000000;
+  If wall - cur > 2000000000 Then Begin
+   ClkBaseNs := ClkBaseNs + (wall - cur);
+   cur := wall;
+  End;
+ End;
+ Result := cur;
 End;
 {$ENDIF}
 
@@ -37565,10 +38157,15 @@ Var
  { pas d'application reelle sous Windows (pas de notion d'umask), simple
    stockage pour que le script qui lit la valeur precedente ne soit pas
    surpris - aucune politique de creation de fichier n'en depend ici. }
- WinUmaskVal: Int64 = $1FF;
+ WinUmaskVal: Int64;
+ WinUmaskSet: Boolean;   { demande 172 : OS2PC ignorait "= $1FF" (corrige, demande 177) }
 
 Function PxUmask(a: PVal; n: Integer; kw: TPyDict): TVal;
 Begin
+ If Not WinUmaskSet Then Begin
+  WinUmaskVal := $1FF;
+  WinUmaskSet := True;
+ End;
  Result := VInt(WinUmaskVal);
  WinUmaskVal := ToInt64(a[0]);
 End;
@@ -39677,8 +40274,14 @@ Begin
 End;
 
 Function GcGetCountM(a: PVal; n: Integer; kw: TPyDict): TVal;
+Var
+ pa: TValArr;
 Begin
- Result := VObj(TupleFromVals([VInt(GcCount - GcLastLive), VInt(0), VInt(0)]));
+ SetLength(pa, 3);
+ pa[0] := VInt(GcCount - GcLastLive);
+ pa[1] := VInt(0);
+ pa[2] := VInt(0);
+ Result := VObj(TupleFromVals(pa));
 End;
 
 Function GcGetObjectsM(a: PVal; n: Integer; kw: TPyDict): TVal;
@@ -42028,7 +42631,7 @@ Begin
  If IsK(strv.o, okBytes) Then Begin
   s := TPyBytes(strv.o).s;
   Result := VBytesLike(strv.o, Copy(s, lo + 1, hi - lo));
-  If strv.o.cls = tyBytearray Then Result := VBytes(Copy(s, lo + 1, hi - lo));
+  If TypeIsSub(strv.o.cls, tyBytearray) Then Result := VBytes(Copy(s, lo + 1, hi - lo));
  End
  Else If ascii Then Result := VStr(Copy(TPyStr(strv.o).s, lo + 1, hi - lo))
  Else Result := VStr(CpsToStr(cps, lo, hi));
@@ -42445,8 +43048,8 @@ Begin
    If Not ReStateSearch(st, pos, 1) Then Break;
    If st.caps[0] > last Then Begin
     v := ReSlice(p, strv, cps, ascii, last, st.caps[0]);
-    If p.isBytes Then outS := outS + TPyBytes(v.o).s
-    Else outS := outS + TPyStr(v.o).s;
+    If p.isBytes Then StrCat(outS, TPyBytes(v.o).s)
+    Else StrCat(outS, TPyStr(v.o).s);
    End;
    If isFn Then Begin
     mobj := ReMakeMatch(p, strv, st, cps, ascii, 0, Length(cps));
@@ -42455,22 +43058,22 @@ Begin
      If p.isBytes Then Begin
       If Not ((rv.k = vkObj) And (IsK(rv.o, okBytes))) Then
        TypeErr('expected bytes-like object');
-      outS := outS + TPyBytes(rv.o).s;
+      StrCat(outS, TPyBytes(rv.o).s);
      End
-     Else outS := outS + StrOf(rv);
+     Else StrCat(outS, StrOf(rv));
     End;
    End
    Else If simple Then Begin
-    If p.isBytes Then outS := outS + TPyBytes(repl.o).s
-    Else outS := outS + TPyStr(repl.o).s;
+    If p.isBytes Then StrCat(outS, TPyBytes(repl.o).s)
+    Else StrCat(outS, TPyStr(repl.o).s);
    End
    Else Begin
     For k := 0 To icnt - 1 Do
-     If items[k].group < 0 Then outS := outS + items[k].lit
+     If items[k].group < 0 Then StrCat(outS, items[k].lit)
      Else Begin
       grp := ReGroupVal(p, strv, st.caps, cps, ascii, items[k].group, emptyV);
-      If p.isBytes Then outS := outS + TPyBytes(grp.o).s
-      Else outS := outS + TPyStr(grp.o).s;
+      If p.isBytes Then StrCat(outS, TPyBytes(grp.o).s)
+      Else StrCat(outS, TPyStr(grp.o).s);
      End;
    End;
    last := st.caps[1];
@@ -42480,12 +43083,13 @@ Begin
   End;
   If last < Length(cps) Then Begin
    v := ReSlice(p, strv, cps, ascii, last, Length(cps));
-   If p.isBytes Then outS := outS + TPyBytes(v.o).s
-   Else outS := outS + TPyStr(v.o).s;
+   If p.isBytes Then StrCat(outS, TPyBytes(v.o).s)
+   Else StrCat(outS, TPyStr(v.o).s);
   End;
  Finally
   Dispose(st);
  End;
+ StrCatFin(outS);
  If p.isBytes Then Result := VBytes(outS) Else Result := VStr(outS);
  piece := '';
 End;
@@ -42685,11 +43289,11 @@ Begin
  e := ReEmptyOf(m.pattern);
  outS := '';
  For k := 0 To icnt - 1 Do
-  If items[k].group < 0 Then outS := outS + items[k].lit
+  If items[k].group < 0 Then StrCat(outS, items[k].lit)
   Else Begin
    grp := ReMatchGroup(m, items[k].group, e);
-   If m.pattern.isBytes Then outS := outS + TPyBytes(grp.o).s
-   Else outS := outS + TPyStr(grp.o).s;
+   If m.pattern.isBytes Then StrCat(outS, TPyBytes(grp.o).s)
+   Else StrCat(outS, TPyStr(grp.o).s);
   End;
  If m.pattern.isBytes Then Result := VBytes(outS) Else Result := VStr(outS);
 End;
@@ -43975,6 +44579,344 @@ End;
 { ------------------------------------------------------------
   Initialisation, ligne de commande, mode interactif
   ------------------------------------------------------------ }
+Const
+ Src_sre_constants_0: AnsiString =
+  '"""sre_constants -- constantes du ' + 'moteur d''expressions regulieres.' +
+  #10 + #10 + 'OS2-Zero : le moteur de re est ecr' +
+  'it en Pascal (module _re) ; ce mod' + 'ule' + #10 +
+  'donne les noms que des paquets imp' + 'ortent encore (pyparsing 2.x :' +
+  #10 + 'sre_constants.error)."""' + #10 + 'from re import error' + #10 +
+  #10 + 'MAGIC = 20171005' + #10 + 'MAXREPEAT = 4294967295' + #10 +
+  'MAXGROUPS = 2147483647' + #10 + #10 + 'SRE_FLAG_TEMPLATE = 1' + #10 +
+  'SRE_FLAG_IGNORECASE = 2' + #10 + 'SRE_FLAG_LOCALE = 4' + #10 +
+  'SRE_FLAG_MULTILINE = 8' + #10 + 'SRE_FLAG_DOTALL = 16' + #10 +
+  'SRE_FLAG_UNICODE = 32' + #10 + 'SRE_FLAG_VERBOSE = 64' + #10 +
+  'SRE_FLAG_DEBUG = 128' + #10 + 'SRE_FLAG_ASCII = 256' + #10 + #10 +
+  'SRE_INFO_PREFIX = 1' + #10 + 'SRE_INFO_LITERAL = 2' + #10 +
+  'SRE_INFO_CHARSET = 4' + #10;
+
+Function Src_sre_constants: AnsiString;
+Begin
+ Result := Src_sre_constants_0;
+End;
+
+Const
+ Src_sysconfig_0: AnsiString =
+  '"""sysconfig -- configuration de P' +
+  'ython (version simplifiee d''OS2-Ze' + 'ro).' + #10 + #10 +
+  'Donne les variables et les chemins' +
+  ' que demandent les paquets (packag' + 'ing,' + #10 +
+  'setuptools...) : get_config_var, g' + 'et_config_vars, get_platform,' +
+  #10 + 'get_python_version, get_paths, get' + '_path, get_scheme_names."""' +
+  #10 + 'import os' + #10 + 'import sys' + #10 + #10 +
+  '__all__ = [''get_config_h_filename''' +
+  ', ''get_config_var'', ''get_config_va' + 'rs'',' + #10 +
+  '           ''get_makefile_filename''' +
+  ', ''get_path'', ''get_path_names'', ''g' + 'et_paths'',' + #10 +
+  '           ''get_platform'', ''get_py' +
+  'thon_version'', ''get_scheme_names'',' + #10 +
+  '           ''parse_config_h'']' + #10 + #10 +
+  '_SCHEMES = (''nt'', ''posix_prefix'', ' +
+  '''posix_home'', ''posix_user'', ''nt_us' + 'er'')' + #10 +
+  '_PATH_NAMES = (''stdlib'', ''platstdl' +
+  'ib'', ''purelib'', ''platlib'', ''includ' + 'e'',' + #10 +
+  '               ''scripts'', ''data'')' + #10 + '_CONFIG_VARS = None' +
+  #10 + #10 + #10 + 'def get_python_version():' + #10 +
+  '    return ''%d.%d'' % sys.version_i' + 'nfo[:2]' + #10 + #10 + #10 +
+  'def get_platform():' + #10 + '    if os.name == ''nt'' or sys.plat' +
+  'form == ''win32'':' + #10 + '        return ''win32''' + #10 + '    try:' +
+  #10 + '        u = os.uname()' + #10 +
+  '        return ''%s-%s'' % (u.sysnam' + 'e.lower(), u.machine)' + #10 +
+  '    except (AttributeError, OSErro' + 'r):' + #10 +
+  '        return sys.platform' + #10 + #10 + #10 +
+  'def get_scheme_names():' + #10 + '    return _SCHEMES' + #10 + #10 + #10 +
+  'def get_path_names():' + #10 + '    return _PATH_NAMES' + #10 + #10 + #10 +
+  'def get_default_scheme():' + #10 + '    return ''nt'' if sys.platform ==' +
+  ' ''win32'' else ''posix_prefix''' + #10 + #10 + #10 +
+  'def get_paths(scheme=None, vars=No' + 'ne, expand=True):' + #10 +
+  '    v = get_config_vars()' + #10 + '    base = (vars or {}).get(''base''' +
+  ', v[''prefix''])' + #10 + '    if sys.platform == ''win32'':' + #10 +
+  '        lib = os.path.join(base, ''' + 'Lib'')' + #10 +
+  '        r = {''stdlib'': lib, ''plats' + 'tdlib'': lib,' + #10 +
+  '             ''purelib'': os.path.jo' + 'in(lib, ''site-packages''),' +
+  #10 + '             ''platlib'': os.path.jo' +
+  'in(lib, ''site-packages''),' + #10 +
+  '             ''include'': os.path.jo' + 'in(base, ''Include''),' + #10 +
+  '             ''scripts'': os.path.jo' +
+  'in(base, ''Scripts''), ''data'': base}' + #10 + '    else:' + #10 +
+  '        lib = os.path.join(base, ''' +
+  'lib'', ''python'' + get_python_versio' + 'n())' + #10 +
+  '        r = {''stdlib'': lib, ''plats' + 'tdlib'': lib,' + #10 +
+  '             ''purelib'': os.path.jo' + 'in(lib, ''site-packages''),' +
+  #10 + '             ''platlib'': os.path.jo' +
+  'in(lib, ''site-packages''),' + #10 +
+  '             ''include'': os.path.jo' + 'in(base, ''include'',' + #10 +
+  '                                  ' +
+  '   ''python'' + get_python_version()' + '),' + #10 +
+  '             ''scripts'': os.path.jo' +
+  'in(base, ''bin''), ''data'': base}' + #10 + '    return r' + #10 + #10 +
+  #10 + 'def get_path(name, scheme=None, va' + 'rs=None, expand=True):' +
+  #10 + '    return get_paths(scheme, vars,' + ' expand)[name]' + #10 + #10 +
+  #10 + 'def get_config_vars(*args):' + #10 + '    global _CONFIG_VARS' +
+  #10 + '    if _CONFIG_VARS is None:' + #10 +
+  '        prefix = getattr(sys, ''pre' + 'fix'', '''') or ''''' + #10 +
+  '        win = sys.platform == ''win' + '32''' + #10 +
+  '        ver = get_python_version()' + #10 + '        _CONFIG_VARS = {' +
+  #10 + '            ''prefix'': prefix, ''bas' +
+  'e'': prefix, ''installed_base'': pref' + 'ix,' + #10 +
+  '            ''exec_prefix'': getattr' +
+  '(sys, ''exec_prefix'', prefix) or pr' + 'efix,' + #10 +
+  '            ''platbase'': prefix,' + #10 +
+  '            ''py_version'': sys.vers' + 'ion.split()[0],' + #10 +
+  '            ''py_version_short'': ve' + 'r,' + #10 +
+  '            ''py_version_nodot'': ve' + 'r.replace(''.'', ''''),' + #10 +
+  '            ''VERSION'': ver, ''abifl' + 'ags'': '''',' + #10 +
+  '            ''EXT_SUFFIX'': ''.pyd'' i' + 'f win else ''.so'',' + #10 +
+  '            ''SO'': ''.pyd'' if win el' + 'se ''.so'',' + #10 +
+  '            ''SOABI'': None, ''MULTIA' + 'RCH'': None,' + #10 +
+  '            ''Py_DEBUG'': 0, ''Py_ENA' +
+  'BLE_SHARED'': 0, ''WITH_PYMALLOC'': 0' + ',' + #10 +
+  '            ''Py_UNICODE_SIZE'': Non' + 'e,' + #10 +
+  '            ''SIZEOF_VOID_P'': 8 if ' + 'sys.maxsize > 2 ** 32 else 4,' +
+  #10 + '            ''EXE'': ''.exe'' if win e' +
+  'lse '''', ''BINDIR'': os.path.dirname(' + #10 +
+  '                getattr(sys, ''exec' + 'utable'', '''') or ''''),' + #10 +
+  '            ''LIBDEST'': None,' + #10 +
+  '            ''userbase'': os.path.ex' + 'panduser(''~''),' + #10 +
+  '            ''projectbase'': prefix,' + ' ''srcdir'': prefix,' + #10 +
+  '        }' + #10 + '        _CONFIG_VARS[''LIBDEST''] = ' +
+  'os.path.join(' + #10 + '            prefix, ''Lib'' if win e' +
+  'lse os.path.join(''lib'', ''python'' +' + ' ver))' + #10 + '    if args:' +
+  #10 + '        return [_CONFIG_VARS.get(a' + ') for a in args]' + #10 +
+  '    return _CONFIG_VARS' + #10 + #10 + #10 + 'def get_config_var(name):' +
+  #10 + '    return get_config_vars().get(n' + 'ame)' + #10 + #10 + #10 +
+  'def get_config_h_filename():' + #10 +
+  '    return os.path.join(get_paths(' + ')[''include''], ''pyconfig.h'')' +
+  #10 + #10 + #10 + 'def get_makefile_filename():' + #10 +
+  '    return os.path.join(get_paths(' +
+  ')[''stdlib''], ''config'', ''Makefile'')' + #10 + #10 + #10 +
+  'def parse_config_h(fp, vars=None):' + #10 + '    import re' + #10 +
+  '    if vars is None:' + #10 + '        vars = {}' + #10 +
+  '    define_rx = re.compile(''#defin' + 'e ([A-Z][A-Za-z0-9_]+) (.*)\n'')' +
+  #10 + '    undef_rx = re.compile(''/[*] #u' +
+  'ndef ([A-Z][A-Za-z0-9_]+) [*]/\n'')' + #10 + '    for line in fp:' + #10 +
+  '        m = define_rx.match(line)' + #10 + '        if m:' + #10 +
+  '            n, v = m.group(1, 2)' + #10 + '            try:' + #10 +
+  '                v = int(v)' + #10 + '            except ValueError:' +
+  #10 + '                pass' + #10 + '            vars[n] = v' + #10 +
+  '        else:' + #10 + '            m = undef_rx.match(lin' + 'e)' + #10 +
+  '            if m:' + #10 + '                vars[m.group(1)] =' + ' 0' +
+  #10 + '    return vars' + #10;
+
+Function Src_sysconfig: AnsiString;
+Begin
+ Result := Src_sysconfig_0;
+End;
+
+Const
+ Src_winreg_0: AnsiString =
+  '"""winreg -- base de registre (ver' + 'sion minimale d''OS2-Zero).' + #10 +
+  #10 + 'OS2-Zero n''a pas de base de regist' +
+  're ; sys.platform vaut ''win32'' pou' + 'r' + #10 +
+  'que la bibliotheque prenne les che' +
+  'mins a la facon d''OS/2 (C:\\...), ' + 'si' + #10 +
+  'bien que des paquets (appdirs...) ' +
+  'lisent les dossiers de l''utilisate' + 'ur' + #10 +
+  'dans la cle Shell Folders. Seule c' + 'ette cle existe ici : ses valeurs' +
+  #10 + 'viennent des variables d''environne' +
+  'ment (APPDATA, LOCALAPPDATA,' + #10 +
+  'USERPROFILE, HOME), sinon de C:\\H' + 'OME. Toute autre cle donne' + #10 +
+  'FileNotFoundError, comme une cle a' +
+  'bsente sous Windows ; une cle raci' + 'ne' + #10 +
+  '(HKEY_CLASSES_ROOT...) s''ouvre et ' + 'ne contient rien (mimetypes)."""' +
+  #10 + 'import os' + #10 + #10 + 'HKEY_CLASSES_ROOT = 0x80000000' + #10 +
+  'HKEY_CURRENT_USER = 0x80000001' + #10 + 'HKEY_LOCAL_MACHINE = 0x80000002' +
+  #10 + 'HKEY_USERS = 0x80000003' + #10 +
+  'HKEY_PERFORMANCE_DATA = 0x80000004' + #10 +
+  'HKEY_CURRENT_CONFIG = 0x80000005' + #10 + 'HKEY_DYN_DATA = 0x80000006' +
+  #10 + #10 + 'KEY_QUERY_VALUE = 1' + #10 + 'KEY_SET_VALUE = 2' + #10 +
+  'KEY_CREATE_SUB_KEY = 4' + #10 + 'KEY_ENUMERATE_SUB_KEYS = 8' + #10 +
+  'KEY_NOTIFY = 16' + #10 + 'KEY_CREATE_LINK = 32' + #10 +
+  'KEY_WOW64_64KEY = 256' + #10 + 'KEY_WOW64_32KEY = 512' + #10 +
+  'KEY_READ = 0x20019' + #10 + 'KEY_WRITE = 0x20006' + #10 +
+  'KEY_EXECUTE = KEY_READ' + #10 + 'KEY_ALL_ACCESS = 0xF003F' + #10 + #10 +
+  'REG_NONE = 0' + #10 + 'REG_SZ = 1' + #10 + 'REG_EXPAND_SZ = 2' + #10 +
+  'REG_BINARY = 3' + #10 + 'REG_DWORD = 4' + #10 +
+  'REG_DWORD_LITTLE_ENDIAN = 4' + #10 + 'REG_DWORD_BIG_ENDIAN = 5' + #10 +
+  'REG_LINK = 6' + #10 + 'REG_MULTI_SZ = 7' + #10 + 'REG_QWORD = 11' + #10 +
+  #10 + 'error = OSError' + #10 + #10 +
+  '_SHELL = ''software\\microsoft\\win' +
+  'dows\\currentversion\\explorer\\sh' + 'ell folders''' + #10 + #10 + #10 +
+  'def _dossiers():' + #10 + '    home = (os.environ.get(''USERPR' +
+  'OFILE'') or os.environ.get(''HOME'')' + #10 +
+  '            or ''C:\\HOME'')' + #10 +
+  '    appdata = os.environ.get(''APPD' +
+  'ATA'') or os.path.join(home, ''APPDA' + 'TA'')' + #10 +
+  '    local = os.environ.get(''LOCALA' + 'PPDATA'') or appdata' + #10 +
+  '    common = os.environ.get(''ALLUS' +
+  'ERSPROFILE'') or os.path.join(home,' + ' ''COMMUN'')' + #10 +
+  '    return {''appdata'': appdata, ''l' + 'ocal appdata'': local,' + #10 +
+  '            ''common appdata'': comm' + 'on, ''personal'': home,' + #10 +
+  '            ''desktop'': os.path.joi' + 'n(home, ''DESKTOP'')}' + #10 +
+  #10 + #10 + 'class HKEYType:' + #10 + '    def __init__(self, chemin, val' +
+  'eurs):' + #10 + '        self.chemin = chemin' + #10 +
+  '        self._valeurs = valeurs' + #10 + '        self.handle = id(self)' +
+  #10 + #10 + '    def Close(self):' + #10 + '        pass' + #10 + #10 +
+  '    def Detach(self):' + #10 + '        return self.handle' + #10 + #10 +
+  '    def __enter__(self):' + #10 + '        return self' + #10 + #10 +
+  '    def __exit__(self, *a):' + #10 + '        return False' + #10 + #10 +
+  '    def __int__(self):' + #10 + '        return self.handle' + #10 + #10 +
+  '    def __bool__(self):' + #10 + '        return True' + #10 + #10 + #10 +
+  'def _absente():' + #10 + '    raise FileNotFoundError(2, ''Le' +
+  ' fichier specifie est introuvable''' + ')' + #10 + #10 + #10 +
+  'def OpenKey(key, sub_key, reserved' + '=0, access=KEY_READ):' + #10 +
+  '    base = key.chemin if isinstanc' + 'e(key, HKEYType) else ''''' + #10 +
+  '    chemin = (base + ''\\'' + sub_ke' +
+  'y if base else sub_key).strip(''\\''' + ').lower()' + #10 +
+  '    if key == HKEY_CURRENT_USER or' + ' isinstance(key, HKEYType):' + #10 +
+  '        if chemin == _SHELL or che' +
+  'min.replace(''user shell folders'',' + #10 +
+  '                                  ' +
+  '            ''shell folders'') == _S' + 'HELL:' + #10 +
+  '            return HKEYType(chemin' + ', _dossiers())' + #10 +
+  '    if chemin == '''' and not isinst' + 'ance(key, HKEYType):' + #10 +
+  '        return HKEYType('''', {})   ' +
+  '   # cle racine, vide (mimetypes)' + #10 + '    _absente()' + #10 + #10 +
+  #10 + 'OpenKeyEx = OpenKey' + #10 + #10 + #10 + 'def CloseKey(hkey):' +
+  #10 + '    pass' + #10 + #10 + #10 + 'def QueryValueEx(key, value_name):' +
+  #10 + '    if isinstance(key, HKEYType):' + #10 +
+  '        v = key._valeurs.get((valu' + 'e_name or '''').lower())' + #10 +
+  '        if v is not None:' + #10 + '            return v, REG_SZ' + #10 +
+  '    _absente()' + #10 + #10 + #10 + 'def QueryValue(key, sub_key):' + #10 +
+  '    _absente()' + #10 + #10 + #10 + 'def EnumKey(key, index):' + #10 +
+  '    raise OSError(259, ''Il n\''y a ' + 'plus de donnees disponibles'')' +
+  #10 + #10 + #10 + 'def EnumValue(key, index):' + #10 +
+  '    if isinstance(key, HKEYType):' + #10 +
+  '        items = sorted(key._valeur' + 's.items())' + #10 +
+  '        if index < len(items):' + #10 +
+  '            return items[index][0]' + ', items[index][1], REG_SZ' + #10 +
+  '    raise OSError(259, ''Il n\''y a ' + 'plus de donnees disponibles'')' +
+  #10 + #10 + #10 + 'def QueryInfoKey(key):' + #10 +
+  '    n = len(key._valeurs) if isins' + 'tance(key, HKEYType) else 0' + #10 +
+  '    return 0, n, 0' + #10 + #10 + #10 +
+  'def ExpandEnvironmentStrings(s):' + #10 +
+  '    return os.path.expandvars(s)' + #10 + #10 + #10 +
+  'def _lecture_seule(*a, **k):' + #10 +
+  '    raise PermissionError(5, ''Acce' +
+  's refuse (pas de base de registre)' + ''')' + #10 + #10 + #10 +
+  'CreateKey = CreateKeyEx = SetValue' +
+  ' = SetValueEx = DeleteKey = _lectu' + 're_seule' + #10 +
+  'DeleteKeyEx = DeleteValue = Connec' + 'tRegistry = _lecture_seule' + #10;
+
+Function Src_winreg: AnsiString;
+Begin
+ Result := Src_winreg_0;
+End;
+
+Const
+ Src__punycode_0: AnsiString =
+  '"""_punycode -- codec punycode (RF' + 'C 3492), ecrit pour OS2-Zero.' +
+  #10 + #10 + 'Employe par le paquet idna (noms d' +
+  'e domaine internationaux) :' + #10 +
+  '''ex\xe9mple''.encode(''punycode'') ==' + ' b''exmple-cva''."""' + #10 +
+  'import codecs' + #10 + #10 + '_BASE, _TMIN, _TMAX, _SKEW, _DAMP ' +
+  '= 36, 1, 26, 38, 700' + #10 + '_IBIAS, _INIT_N = 72, 128' + #10 + #10 +
+  #10 + 'def _adapt(delta, numpoints, first' + '):' + #10 +
+  '    delta = delta // _DAMP if firs' + 't else delta // 2' + #10 +
+  '    delta += delta // numpoints' + #10 + '    k = 0' + #10 +
+  '    while delta > ((_BASE - _TMIN)' + ' * _TMAX) // 2:' + #10 +
+  '        delta //= _BASE - _TMIN' + #10 + '        k += _BASE' + #10 +
+  '    return k + ((_BASE - _TMIN + 1' + ') * delta) // (delta + _SKEW)' +
+  #10 + #10 + #10 + 'def _seuil(k, bias):' + #10 + '    if k <= bias:' + #10 +
+  '        return _TMIN' + #10 + '    if k >= bias + _TMAX:' + #10 +
+  '        return _TMAX' + #10 + '    return k - bias' + #10 + #10 + #10 +
+  'def _chiffre(d):' + #10 + '    return chr(d + 97) if d < 26 e' +
+  'lse chr(d + 22)' + #10 + #10 + #10 + 'def punycode_encode(text):' + #10 +
+  '    cps = [ord(c) for c in text]' + #10 +
+  '    res = [c for c in text if ord(' + 'c) < 128]' + #10 +
+  '    b = h = len(res)' + #10 + '    if b:' + #10 +
+  '        res.append(''-'')' + #10 + '    n, delta, bias = _INIT_N, 0, _' +
+  'IBIAS' + #10 + '    while h < len(cps):' + #10 +
+  '        m = min(c for c in cps if ' + 'c >= n)' + #10 +
+  '        delta += (m - n) * (h + 1)' + #10 + '        n = m' + #10 +
+  '        for c in cps:' + #10 + '            if c < n:' + #10 +
+  '                delta += 1' + #10 + '            elif c == n:' + #10 +
+  '                q = delta' + #10 + '                k = _BASE' + #10 +
+  '                while True:' + #10 + '                    t = _seuil(k, ' +
+  'bias)' + #10 + '                    if q < t:' + #10 +
+  '                        break' + #10 +
+  '                    res.append(_ch' + 'iffre(t + (q - t) % (_BASE - t)))' +
+  #10 + '                    q = (q - t) //' + ' (_BASE - t)' + #10 +
+  '                    k += _BASE' + #10 +
+  '                res.append(_chiffr' + 'e(q))' + #10 +
+  '                bias = _adapt(delt' + 'a, h + 1, h == b)' + #10 +
+  '                delta = 0' + #10 + '                h += 1' + #10 +
+  '        delta += 1' + #10 + '        n += 1' + #10 +
+  '    return ''''.join(res).encode(''as' + 'cii'')' + #10 + #10 + #10 +
+  'def punycode_decode(data, errors=''' + 'strict''):' + #10 +
+  '    if isinstance(data, str):' + #10 +
+  '        data = data.encode(''ascii''' + ')' + #10 +
+  '    s = bytes(data).decode(''ascii''' + ')' + #10 +
+  '    pos = s.rfind(''-'')' + #10 + '    if pos < 0:' + #10 +
+  '        out, rest = [], s' + #10 + '    else:' + #10 +
+  '        out, rest = list(s[:pos]),' + ' s[pos + 1:]' + #10 +
+  '    n, i, bias, j = _INIT_N, 0, _I' + 'BIAS, 0' + #10 +
+  '    while j < len(rest):' + #10 + '        oldi, w, k = i, 1, _BASE' +
+  #10 + '        while True:' + #10 + '            if j >= len(rest):' + #10 +
+  '                if errors == ''stri' + 'ct'':' + #10 +
+  '                    raise UnicodeE' +
+  'rror(''incomplete punicode string'')' + #10 +
+  '                return ''''.join(out' + ')' + #10 +
+  '            c = ord(rest[j])' + #10 + '            j += 1' + #10 +
+  '            if 0x41 <= c <= 0x5A:' + #10 + '                d = c - 0x41' +
+  #10 + '            elif 0x61 <= c <= 0x7A' + ':' + #10 +
+  '                d = c - 0x61' + #10 +
+  '            elif 0x30 <= c <= 0x39' + ':' + #10 +
+  '                d = c - 22' + #10 + '            elif errors == ''strict' +
+  ''':' + #10 + '                raise UnicodeError' +
+  '(''Invalid extended code point %r'' ' + '% rest[j - 1])' + #10 +
+  '            else:' + #10 + '                return ''''.join(out' + ')' +
+  #10 + '            i += d * w' + #10 + '            t = _seuil(k, bias)' +
+  #10 + '            if d < t:' + #10 + '                break' + #10 +
+  '            w *= _BASE - t' + #10 + '            k += _BASE' + #10 +
+  '        bias = _adapt(i - oldi, le' + 'n(out) + 1, oldi == 0)' + #10 +
+  '        n += i // (len(out) + 1)' + #10 + '        i %= len(out) + 1' +
+  #10 + '        if n > 0x10FFFF:' + #10 +
+  '            if errors == ''strict'':' + #10 +
+  '                raise UnicodeError' + '(''Invalid character U+%x'' % n)' +
+  #10 + '            n = 0x3F' + #10 + '        out.insert(i, chr(n))' + #10 +
+  '        i += 1' + #10 + '    return ''''.join(out)' + #10 + #10 + #10 +
+  'def encode(input, errors=''strict'')' + ':' + #10 +
+  '    return punycode_encode(input),' + ' len(input)' + #10 + #10 + #10 +
+  'def decode(input, errors=''strict'')' + ':' + #10 +
+  '    if errors not in (''strict'', ''r' + 'eplace'', ''ignore''):' + #10 +
+  '        raise UnicodeError(''Unsupp' +
+  'orted error handling '' + errors)' + #10 +
+  '    return punycode_decode(input, ' + 'errors), len(input)' + #10 + #10 +
+  #10 + 'class IncrementalEncoder(codecs.In' + 'crementalEncoder):' + #10 +
+  '    def encode(self, input, final=' + 'False):' + #10 +
+  '        return punycode_encode(inp' + 'ut)' + #10 + #10 + #10 +
+  'class IncrementalDecoder(codecs.In' + 'crementalDecoder):' + #10 +
+  '    def decode(self, input, final=' + 'False):' + #10 +
+  '        return punycode_decode(inp' + 'ut, self.errors)' + #10 + #10 +
+  #10 + 'class StreamWriter(codecs.StreamWr' + 'iter):' + #10 +
+  '    def encode(self, input, errors' + '=''strict''):' + #10 +
+  '        return encode(input, error' + 's)' + #10 + #10 + #10 +
+  'class StreamReader(codecs.StreamRe' + 'ader):' + #10 +
+  '    def decode(self, input, errors' + '=''strict''):' + #10 +
+  '        return decode(input, error' + 's)' + #10 + #10 + #10 +
+  'def getregentry():' + #10 + '    return codecs.CodecInfo(' + #10 +
+  '        name=''punycode'', encode=en' + 'code, decode=decode,' + #10 +
+  '        incrementalencoder=Increme' + 'ntalEncoder,' + #10 +
+  '        incrementaldecoder=Increme' + 'ntalDecoder,' + #10 +
+  '        streamwriter=StreamWriter,' + ' streamreader=StreamReader,' + #10 +
+  '        _is_text_encoding=False)' + #10;
+
+Function Src__punycode: AnsiString;
+Begin
+ Result := Src__punycode_0;
+End;
+
 Procedure RegisterPrelude; Forward;
 
 Type
@@ -45044,7 +45986,17 @@ Begin
  If Not Opts.optE Then Begin
   s := GetEnv('PYTHONPATH');
   While s <> '' Do Begin
+   {$IFDEF UNIX}
    k := Pos(':', s);
+   {$ELSE}
+   { demande 172 : sous OS/2 le separateur est ';' (comme sous Windows) ;
+     ':' reste accepte, sauf apres une lettre d'unite (D:\...) }
+   k := 1;
+   While (k <= Length(s)) And (s[k] <> ';') And
+    Not ((s[k] = ':') And Not ((k = 2) And (UpCase(s[1]) In ['A'..'Z']))) Do
+    Inc(k);
+   If k > Length(s) Then k := 0;
+   {$ENDIF}
    If k = 0 Then Begin
     p := s;
     s := '';
@@ -48626,7 +49578,7 @@ Const
   ' -- return number of occurrences o' + 'f value''' + #10 +
   '        return sum(1 for v in self' + ' if v is value or v == value)' +
   #10 + #10 + 'Sequence.register(tuple)' + #10 + 'Sequence.register(str)' +
-  #10 + 'Sequence.register(range)' + #10 + 'Sequence.register(memoryview)' +
+  #10 + 'Sequence.register(range)' + #10 + 'if isinstance(memoryview, type):' + #10 + '    Sequence.register(memoryview)' +
   #10 + #10 + #10 + 'class ByteString(Sequence):' + #10 + #10 +
   '    """This unifies bytes and byte' + 'array.' + #10 + #10 +
   '    XXX Should add all their metho' + 'ds.' + #10 + '    """' + #10 + #10 +
@@ -55240,6 +56192,8 @@ Const
   '        cls.__abstractmethods__ = ' + 'frozenset(abstracts)' + #10 +
   '        cls._abc_registry = []' + #10 + '        return cls' + #10 + #10 +
   '    def register(cls, subclass):' + #10 +
+  '        if not isinstance(subclass' + ', type):' + #10 +
+  '            raise TypeError("Can o' + 'nly register classes")' + #10 +
   '        if subclass not in cls._ab' + 'c_registry:' + #10 +
   '            cls._abc_registry.appe' + 'nd(subclass)' + #10 +
   '        return subclass' + #10 + #10 +
@@ -61125,10 +62079,7 @@ Const
   '            else:' + #10 + '                raise exc' + #10 +
   '        return (bytes(out), exc.en' + 'd)' + #10 +
   '    if isinstance(exc, UnicodeDeco' + 'deError):' + #10 +
-  '        d = exc.object' + #10 + '        p = exc.start' + #10;
-
-Const
- Src_codecs_1: AnsiString =
+  '        d = exc.object' + #10 + '        p = exc.start' + #10 +
   '        if enc == ''utf-8'':' + #10 +
   '            if p + 3 <= len(d) and' +
   ' (d[p] & 0xF0) == 0xE0 and (d[p + ' +
@@ -61209,8 +62160,11 @@ Const
   '    if isinstance(data, (bytes, by' + 'tearray)):' + #10 +
   '        return bytes(data)' + #10 + '    if hasattr(data, ''tobytes''):' +
   #10 + '        return data.tobytes()' + #10 +
-  '    raise TypeError("a bytes-like ' +
-  'object is required, not ''%s''" % ty' + 'pe(data).__name__)' + #10 + #10 +
+  '    raise TypeError("a bytes-like ' + 'o';
+
+Const
+ Src_codecs_1: AnsiString =
+  'bject is required, not ''%s''" % typ' + 'e(data).__name__)' + #10 + #10 +
   #10 + 'def _as_str(s, fname):' + #10 + '    if not isinstance(s, str):' +
   #10 + '        raise TypeError("%s() argu' +
   'ment 1 must be str, not %s" % (fna' + 'me, type(s).__name__))' + #10 +
@@ -61300,10 +62254,7 @@ Const
   '                if b == 0xE0:' + #10 + '                    lo = 0xA0' +
   #10 + '                elif b == 0xED:' + #10 +
   '                    hi = 0x9F' + #10 + '                elif b == 0xF0:' +
-  #10 + '                    lo = 0x90' + #10;
-
-Const
- Src_codecs_2: AnsiString =
+  #10 + '                    lo = 0x90' + #10 +
   '                elif b == 0xF4:' + #10 + '                    hi = 0x8F' +
   #10 + '            if c < lo or c > hi:' + #10 + '                bad = 1' +
   #10 + '                break' + #10 + '            k += 1' + #10 +
@@ -61485,12 +62436,12 @@ Const
   '        if order == ''little'':' + #10 + '            ba[0::4] = b0' +
   #10 + '            ba[1::4] = b1' + #10 + '            ba[2::4] = b2' +
   #10 + '        else:' + #10 + '            ba[3::4] = b0' + #10 +
-  '            ba[2::4] = b1' + #10 + '            ba[1::4] = b2' + #10 +
-  '        out.append(bytes(ba))' + #10 +
-  '        return (b''''.join(out), n)' + #10 + '    i = 0' + #10;
+  '            ba[2::4] = b1' + #10;
 
 Const
- Src_codecs_3: AnsiString =
+ Src_codecs_2: AnsiString =
+  '            ba[1::4] = b2' + #10 + '        out.append(bytes(ba))' + #10 +
+  '        return (b''''.join(out), n)' + #10 + '    i = 0' + #10 +
   '    while i < n:' + #10 + '        x = cps[i]' + #10 +
   '        if not 0xD800 <= x < 0xE00' + '0:' + #10 +
   '            out.append(x.to_bytes(' + '4, order))' + #10 +
@@ -61690,10 +62641,7 @@ Const
   'e, data, i, k + 1, ''unknown Unicod' + 'e character name'')' + #10 +
   '                i = _handle_dec(er' + 'rors, exc, out)' + #10 +
   '        elif d in ''xuU'':' + #10 +
-  '            width = {''x'': 2, ''u'': ' + '4, ''U'': 8}[d]' + #10;
-
-Const
- Src_codecs_4: AnsiString =
+  '            width = {''x'': 2, ''u'': ' + '4, ''U'': 8}[d]' + #10 +
   '            h = s[i + 2:i + 2 + wi' + 'dth]' + #10 +
   '            if len(h) == width and' +
   ' all([x in ''0123456789abcdefABCDEF' + ''' for x in h]):' + #10 +
@@ -61769,15 +62717,19 @@ Const
   '----------------------------------' +
   ' bytes<->bytes and str<->str codec' + 's' + #10 + #10 +
   'def _hex_encode(data, errors=''stri' + 'ct''):' + #10 +
-  '    import binascii' + #10 + '    return (binascii.b2a_hex(data)' +
-  ', len(data))' + #10 + #10 + #10 + 'def _hex_decode(data, errors=''stri' +
-  'ct''):' + #10 + '    import binascii' + #10 +
-  '    return (binascii.a2b_hex(data)' + ', len(data))' + #10 + #10 + #10 +
-  'def _base64_encode(data, errors=''s' + 'trict''):' + #10 +
-  '    import base64' + #10 + '    return (base64.encodebytes(dat' +
-  'a), len(data))' + #10 + #10 + #10 + 'def _base64_decode(data, errors=''s' +
-  'trict''):' + #10 + '    import binascii' + #10 +
-  '    return (binascii.a2b_base64(da' + 'ta), len(data))' + #10 + #10 + #10 +
+  '    import binascii' + #10 + '    retu';
+
+Const
+ Src_codecs_3: AnsiString =
+  'rn (binascii.b2a_hex(data), len(da' + 'ta))' + #10 + #10 + #10 +
+  'def _hex_decode(data, errors=''stri' + 'ct''):' + #10 +
+  '    import binascii' + #10 + '    return (binascii.a2b_hex(data)' +
+  ', len(data))' + #10 + #10 + #10 + 'def _base64_encode(data, errors=''s' +
+  'trict''):' + #10 + '    import base64' + #10 +
+  '    return (base64.encodebytes(dat' + 'a), len(data))' + #10 + #10 + #10 +
+  'def _base64_decode(data, errors=''s' + 'trict''):' + #10 +
+  '    import binascii' + #10 + '    return (binascii.a2b_base64(da' +
+  'ta), len(data))' + #10 + #10 + #10 +
   'def _zlib_encode(data, errors=''str' + 'ict''):' + #10 +
   '    import zlib' + #10 + '    return (zlib.compress(data), l' +
   'en(data))' + #10 + #10 + #10 + 'def _zlib_decode(data, errors=''str' +
@@ -61860,10 +62812,7 @@ Const
   '        IncrementalEncoder.reset(s' + 'elf)' + #10 +
   '        self.buffer = ""' + #10 + #10 + '    def getstate(self):' + #10 +
   '        return self.buffer or 0' + #10 + #10 +
-  '    def setstate(self, state):' + #10;
-
-Const
- Src_codecs_5: AnsiString =
+  '    def setstate(self, state):' + #10 +
   '        self.buffer = state or ""' + #10 + #10 + #10 +
   'class IncrementalDecoder(object):' + #10 +
   '    def __init__(self, errors=''str' + 'ict''):' + #10 +
@@ -62029,10 +62978,7 @@ Const
   '    def write(self, data):' + #10 + '        return self.writer.write(d' +
   'ata)' + #10 + #10 + '    def writelines(self, list):' + #10 +
   '        return self.writer.writeli' + 'nes(list)' + #10 + #10 +
-  '    def reset(self):' + #10 + '        self.reader.reset()' + #10;
-
-Const
- Src_codecs_6: AnsiString =
+  '    def reset(self):' + #10 + '        self.reader.reset()' + #10 +
   '        self.writer.reset()' + #10 + #10 +
   '    def seek(self, offset, whence=' + '0):' + #10 +
   '        self.stream.seek(offset, w' + 'hence)' + #10 +
@@ -62046,8 +62992,11 @@ Const
   '    def __exit__(self, type, value' + ', tb):' + #10 +
   '        self.stream.close()' + #10 + #10 + #10 + 'class StreamRecoder:' +
   #10 + '    data_encoding = ''unknown''' + #10 +
-  '    file_encoding = ''unknown''' + #10 + #10 +
-  '    def __init__(self, stream, enc' +
+  '    file_encoding = ''unknown''';
+
+Const
+ Src_codecs_4: AnsiString =
+  #10 + #10 + '    def __init__(self, stream, enc' +
   'ode, decode, Reader, Writer, error' + 's=''strict''):' + #10 +
   '        self.stream = stream' + #10 + '        self.encode = encode' +
   #10 + '        self.decode = decode' + #10 +
@@ -62227,11 +63176,8 @@ Const
   '            return (output, consum' + 'ed)' + #10 +
   '        return self.decoder(input,' + ' self.errors, final)' + #10 + #10 +
   '    def reset(self):' + #10 + '        BufferedIncrementalDecoder' +
-  '.reset(self)' + #10 + '        self.decoder = None' + #10;
-
-Const
- Src_codecs_7: AnsiString =
-  #10 + #10 + 'class _UTF8SigIE(IncrementalEncode' + 'r):' + #10 +
+  '.reset(self)' + #10 + '        self.decoder = None' + #10 + #10 + #10 +
+  'class _UTF8SigIE(IncrementalEncode' + 'r):' + #10 +
   '    def __init__(self, errors=''str' + 'ict''):' + #10 +
   '        IncrementalEncoder.__init_' + '_(self, errors)' + #10 +
   '        self.first = 1' + #10 + #10 +
@@ -62326,9 +63272,12 @@ Const
   '    return CodecInfo(name=_PRETTY[' +
   'n], encode=enc, decode=_final(dec)' + ',' + #10 +
   '                     incrementalen' + 'coder=IE, incrementaldecoder=ID,' +
-  #10 + '                     streamreader=' + 'SR, streamwriter=SW,' + #10 +
-  '                     _is_text_enco' + 'ding=text)' + #10 + #10 + #10 +
-  'def register(search_function):' + #10 +
+  #10 + '                     streamreader=' + 'SR, st';
+
+Const
+ Src_codecs_5: AnsiString =
+  'reamwriter=SW,' + #10 + '                     _is_text_enco' +
+  'ding=text)' + #10 + #10 + #10 + 'def register(search_function):' + #10 +
   '    if not callable(search_functio' + 'n):' + #10 +
   '        raise TypeError("argument ' + 'must be callable")' + #10 +
   '    if search_function not in _sea' + 'rch_functions:' + #10 +
@@ -62392,8 +63341,11 @@ Const
   '    if result is None:' + #10 + '        for func in _search_functi' +
   'ons:' + #10 + '            result = func(key)' + #10 +
   '            if result is not None:' + #10 + '                break' + #10 +
-  '    if result is None:' + #10 + '        raise LookupError("unknown' +
-  ' encoding: %s" % encoding)' + #10 + '    if not isinstance(result, Code' +
+  '    if result is None and key == ''' + 'punycode'':' + #10 +
+  '        import _punycode' + #10 + '        result = _punycode.getrege' +
+  'ntry()' + #10 + '    if result is None:' + #10 +
+  '        raise LookupError("unknown' + ' encoding: %s" % encoding)' + #10 +
+  '    if not isinstance(result, Code' +
   'cInfo) and not (isinstance(result,' + ' tuple) and len(result) == 4):' +
   #10 + '        raise TypeError("codec sea' +
   'rch functions must return 4-tuples' + '")' + #10 +
@@ -62417,11 +63369,7 @@ Const
   #10 + #10 + #10 + 'def getencoder(encoding):' + #10 +
   '    return lookup(encoding).encode' + #10 + #10 + #10 +
   'def getdecoder(encoding):' + #10 + '    return lookup(encoding).decode' +
-  #10 + #10 + #10;
-
-Const
- Src_codecs_8: AnsiString =
-  'def getincrementalencoder(encoding' + '):' + #10 +
+  #10 + #10 + #10 + 'def getincrementalencoder(encoding' + '):' + #10 +
   '    encoder = lookup(encoding).inc' + 'rementalencoder' + #10 +
   '    if encoder is None:' + #10 + '        raise LookupError(encoding' +
   ')' + #10 + '    return encoder' + #10 + #10 + #10 +
@@ -62478,8 +63426,7 @@ Const
 
 Function Src_codecs: AnsiString;
 Begin
- Result := Src_codecs_0 + Src_codecs_1 + Src_codecs_2 + Src_codecs_3 +
-  Src_codecs_4 + Src_codecs_5 + Src_codecs_6 + Src_codecs_7 + Src_codecs_8;
+ Result := Src_codecs_0 + Src_codecs_1 + Src_codecs_2 + Src_codecs_3 + Src_codecs_4 + Src_codecs_5;
 End;
 
 Const
@@ -97322,7 +98269,48 @@ Const
   '    if not fn or fn.startswith(''<f' + 'rozen''):' + #10 +
   '        return module' + #10 + '    with open(fn) as f:' + #10 +
   '        src = f.read()' + #10 + '    exec(compile(src, fn, ''exec''),' +
-  ' module.__dict__)' + #10 + '    return module' + #10 + #10;
+  ' module.__dict__)' + #10 + '    return module' + #10 + #10 + #10 +
+  'def _meta_path_load(name, path):' + #10 +
+  '    """Appele par l''importateur qu' +
+  'and aucun fichier ne convient : es' + 'saie' + #10 +
+  '    les chercheurs de sys.meta_pat' +
+  'h (find_spec, puis find_module).""' + '"' + #10 +
+  '    for finder in list(sys.meta_pa' + 'th):' + #10 +
+  '        fs = getattr(finder, ''find' + '_spec'', None)' + #10 +
+  '        if fs is not None:' + #10 + '            spec = fs(name, path, ' +
+  'None)' + #10 + '            if spec is None or spe' + 'c.loader is None:' +
+  #10 + '                continue' + #10 +
+  '            loader = spec.loader' + #10 + '            module = None' +
+  #10 + '            if hasattr(loader, ''cr' + 'eate_module''):' + #10 +
+  '                module = loader.cr' + 'eate_module(spec)' + #10 +
+  '            if module is None:' + #10 +
+  '                if not hasattr(loa' + 'der, ''exec_module''):' + #10 +
+  '                    module = loade' + 'r.load_module(name)' + #10 +
+  '                    return sys.mod' + 'ules.get(name, module)' + #10 +
+  '                module = types.Mod' + 'uleType(spec.name)' + #10 +
+  '            try:' + #10 + '                module.__spec__ = ' + 'spec' +
+  #10 + '                if getattr(module,' +
+  ' ''__loader__'', None) is None:' + #10 +
+  '                    module.__loade' + 'r__ = loader' + #10 +
+  '            except AttributeError:' + #10 + '                pass' + #10 +
+  '            if spec.submodule_sear' +
+  'ch_locations is not None and not h' + 'asattr(module, ''__path__''):' +
+  #10 + '                try:' + #10 + '                    module.__path_' +
+  '_ = list(spec.submodule_search_loc' + 'ations)' + #10 +
+  '                except AttributeEr' + 'ror:' + #10 +
+  '                    pass' + #10 + '            sys.modules[name] = mo' +
+  'dule' + #10 + '            if hasattr(loader, ''ex' + 'ec_module''):' +
+  #10 + '                try:' + #10 + '                    loader.exec_mo' +
+  'dule(module)' + #10 + '                except BaseExcepti' + 'on:' + #10 +
+  '                    sys.modules.po' + 'p(name, None)' + #10 +
+  '                    raise' + #10 + '            return sys.modules.get' +
+  '(name, module)' + #10 + '        fm = getattr(finder, ''find' +
+  '_module'', None)' + #10 + '        if fm is not None:' + #10 +
+  '            loader = fm(name, path' + ')' + #10 +
+  '            if loader is not None:' + #10 +
+  '                module = loader.lo' + 'ad_module(name)' + #10 +
+  '                return sys.modules' + '.get(name, module)' + #10 +
+  '    return None' + #10;
 
 Function Src_importlib: AnsiString;
 Begin
@@ -97387,7 +98375,24 @@ Const
   #10 + '    return module' + #10 + #10 + 'def decode_source(source_bytes):' +
   #10 + '    return source_bytes.decode(''ut' + 'f-8'')' + #10 + #10 +
   'def source_hash(source_bytes):' + #10 + '    return b''\0'' * 8' + #10 +
-  #10;
+  #10 + #10 + 'def spec_from_loader(name, loader,' +
+  ' *, origin=None, is_package=None):' + #10 +
+  '    from importlib.machinery impor' + 't ModuleSpec' + #10 +
+  '    if origin is None:' + #10 + '        origin = getattr(loader, ''' +
+  '_ORIGIN'', None)' + #10 + '    if is_package is None and hasa' +
+  'ttr(loader, ''is_package''):' + #10 + '        try:' + #10 +
+  '            is_package = loader.is' + '_package(name)' + #10 +
+  '        except ImportError:' + #10 + '            is_package = None' +
+  #10 + '    spec = ModuleSpec(name, loader' + ', origin=origin)' + #10 +
+  '    if is_package:' + #10 + '        spec.submodule_search_loca' +
+  'tions = []' + #10 + '    return spec' + #10 + #10 + 'class LazyLoader:' +
+  #10 + '    def __init__(self, loader):' + #10 +
+  '        self.loader = loader' + #10 + #10 + '    @classmethod' + #10 +
+  '    def factory(cls, loader):' + #10 +
+  '        return lambda *args, **kwa' + 'rgs: cls(loader(*args, **kwargs))' +
+  #10 + #10 + '    def create_module(self, spec):' + #10 +
+  '        return None' + #10 + #10 + '    def exec_module(self, module):' +
+  #10 + '        self.loader.exec_module(mo' + 'dule)' + #10;
 
 Function Src_importlib_util: AnsiString;
 Begin
@@ -136582,6 +137587,15 @@ Begin
   RegSource('warnings', @Src_warnings);
   RegSource('weakref', @Src_weakref);
   RegSource('zlib', @Src_zlib);
+  { demande 172 : modules ajoutes pour les paquets installes par CONDA
+    (sysconfig : packaging ; sre_constants : pyparsing 2 ; _punycode :
+    idna ; winreg, hors UNIX seulement : appdirs, sys.platform = win32) }
+  RegSource('_punycode', @Src__punycode);
+  RegSource('sysconfig', @Src_sysconfig);
+  RegSource('sre_constants', @Src_sre_constants);
+  {$IFNDEF UNIX}
+  RegSource('winreg', @Src_winreg);
+  {$ENDIF}
 End;
 
 Begin

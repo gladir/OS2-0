@@ -1,0 +1,15 @@
+@ 1, 8 TO 17, 71 DOUBLE
+@ 2, 30 SAY "Fiche du client"
+@ 4, 12 SAY "Code        " GET CODE PICTURE "!!!!!!"
+@ 5, 12 SAY "Nom         " GET NOM
+@ 6, 12 SAY "Pr‚nom      " GET PRENOM
+@ 7, 12 SAY "Adresse     " GET ADRESSE
+@ 8, 12 SAY "Ville       " GET VILLE
+@ 9, 12 SAY "Province    " GET PROVINCE PICTURE "!!"
+@ 10, 12 SAY "Code postal " GET CODEPOST PICTURE "!9! 9!9"
+@ 11, 12 SAY "T‚l‚phone   " GET TELEPHONE
+@ 12, 12 SAY "Solde       " GET SOLDE
+@ 13, 12 SAY "Client depuis" GET DEPUIS
+@ 14, 12 SAY "Actif (O/N) " GET ACTIF
+@ 15, 12 SAY "Notes       " GET NOTES
+

@@ -8968,6 +8968,14 @@ Begin
   Else If (U = 'DIGAUDIO.EXE') Or (U = 'GLTEST.EXE') Or (U = 'MDM.DLL') Or (U = 'SBAUDIO.DLL') Or (U = 'ICHAUDIO.DLL') Or
           (U = 'ESAUDIO.DLL') Or (Pos('.WAV', U) > 0) Or (U = 'NOTATOR.EXE') Or (U = 'NOTATOR.TXT') Or
           (Pos('.SON', U) > 0) Or (Pos('.MID', U) > 0) Or (U = 'MP3PLAY.EXE') Or
+          { Zero Scream Tracker (ST.PAS, lecteur et editeur de modules .STM et
+            .MOD en mode texte) ; ses exemples C:\ST sont copies comme tous
+            les repertoires d'exemples (AddFiles) }
+          (U = 'ST.EXE') Or
+          { Son (SOUND.PAS, objet de la Configuration du systeme : volume,
+            egaliseur, sons du systeme ; demande 174) : il importe MDM.DLL ;
+            les sons du systeme (SYS*.WAV) sont pris par '.WAV' }
+          (U = 'SOUND.EXE') Or
           { Manette de jeu (MANETTE.PAS) ; son pilote GAMEPAD.DLL est dans la
             base, car le Casse-Brique s'en sert aussi }
           (U = 'MANETTE.EXE') Or
@@ -9087,6 +9095,11 @@ Begin
             Lotus 1-2-3, 123.PAS d'apres le prototype de Corail) ; ses
             feuilles d'exemple .WK1 sont dans C:\123 }
           (U = '123.EXE') Or
+          { dossier Productivite : Zero dBASE (gestionnaire de bases de
+            donnees facon dBASE III Plus, DBASE.PAS d'apres le prototype de
+            Corail) ; ses bases, index, rapports et programmes d'exemple
+            sont dans C:\DBASE }
+          (U = 'DBASE.EXE') Or
           { dossier Outils IA : Python 3 (DEV-COOLS), Sumy (OCR-0) et
             l'Agent conversationnel (LLAMA-CLI du depot VIE) }
           (U = 'PYTHON3.EXE') Or (U = 'SUMY.EXE') Or (U = 'AGENTIA.EXE') Or
@@ -9178,6 +9191,10 @@ Begin
           { dossier Developer Kit : ZeroCode (agent de programmation, clone
             d'OpenCode) ; exemples et sessions dans C:\ZEROCODE }
           (U = 'ZEROCODE.EXE') Or
+          { commande CONDA (clone de conda : environnements et paquets
+            Python ; canal local dans C:\CONDAPKG) et ZeroConda (ZCONDA,
+            interface de gestion dans l'esprit d'Anaconda Navigator) }
+          (U = 'CONDA.EXE') Or (U = 'ZCONDA.EXE') Or
           { dossier Developer Kit : Logo (langage a tortue de DEV-COOLS) ;
             ses exemples .LGO sont dans C:\LOGO }
           (U = 'LOGO.EXE') Or
