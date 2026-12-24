@@ -1528,6 +1528,42 @@ CV /C"BP CARRE;G" C&colon.\CV\CVDEMO.EXE
 :exmp.
 :p.Tapez :hp2.CV /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_DEBUG.DEBUG:elink., :link reftype=hd refid=C_OS2PC.OS2PC:elink..
+:h2 res=3176 id=C_DBASE.DBASE
+:i1.DBASE
+:i1.Zero dBASE
+:i1.bases de donn&ea.es (dBASE III Plus)
+:p.:hp2.DBASE:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+DBASE [programme[.PRG]] [/FR | /EN] [/INVITE]
+DBASE /TEST [r&ea.pertoire]
+DBASE /EXEMPLES [r&ea.pertoire]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.programme:ehp2.
+:pd.programme dBASE (.PRG) &ag. ex&ea.cuter (comme DO programme), puis le point d'invite
+:pt.:hp2./FR /EN:ehp2.
+:pd.langue des messages et des menus (sinon la variable LANGUAGE)
+:pt.:hp2./INVITE:ehp2.
+:pd.commence au point d'invite plut&oc. que dans l'Assistant
+:pt.:hp2./TEST:ehp2.
+:pd.essais automatiques (cr&ea.ation d'une base, ajouts, m&ea.mos, index, SEEK, LOCATE, COUNT/SUM, PACK, rapport, &ea.tiquettes, programme, fonctions, SAVE/RESTORE, SORT, COPY, TOTAL, index de 3000 cl&ea.s), r&ea.sultats et sommes de contr&oc.le sur le port s&ea.rie COM1
+:pt.:hp2./EXEMPLES:ehp2.
+:pd.&ea.crit les bases, index, rapports, &ea.tiquettes, &ea.cran de saisie et programmes d'exemple
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Gestionnaire de bases de donn&ea.es en mode texte &ag. la mani&eg.re de dBASE III Plus (d'apr&eg.s le prototype DBASE.PAS de Corail), en session plein &ea.cran ou dans une fen&ec.tre OS/2. L'Assistant (menus Installer, Cr&ea.er, Mettre &ag. jour, Position, Extraire, Organiser, Modifier, Outils) montre la commande qu'il construit &ag. la ligne d'action ; F2 ou ASSIST y revient, &Ea.chap passe au point d'invite.
+:p.Au point d'invite, le langage de commandes de dBASE III Plus &colon. USE, APPEND, EDIT, BROWSE, REPLACE, DELETE, PACK, INDEX ON, SEEK, LOCATE, LIST, REPORT FORM, LABEL FORM, SORT, COPY, TOTAL, SET RELATION, SET FILTER, CREATE, MODIFY STRUCTURE, MODIFY COMMAND, DO, IF, DO WHILE, DO CASE, PROCEDURE, @ SAY GET, READ, les variables m&ea.moire, les macros (&amp.) et les fonctions (SUBSTR, STR, DTOC, IIF, TRANSFORM, FOUND, RECNO...). HELP commande affiche l'aide d'une commande.
+:p.Les fichiers sont ceux de dBASE III Plus &colon. bases .DBF et m&ea.mos .DBT, index .NDX, rapports .FRM, &ea.tiquettes .LBL, &ea.crans .FMT, requ&ec.tes .QRY, vues .VUE, catalogues .CAT, variables .MEM, programmes .PRG. Sans programme, DBASE se place dans C&colon.\DBASE (exemples CLIENTS, PRODUITS, FACTURES, MENU.PRG, FACTURE.PRG).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+DBASE
+DBASE MENU
+DBASE /INVITE /EN
+:exmp.
+:p.Tapez :hp2.DBASE /?:ehp2. pour l'aide.
+:p.Voir aussi : :link reftype=hd refid=C_123.123:elink., :link reftype=hd refid=C_SQLCMD.SQLCMD:elink..
 :h2 res=158 id=C_DEBUG.DEBUG
 :i1.DEBUG
 :i1.d&ea.bogueur

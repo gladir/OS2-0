@@ -907,6 +907,13 @@ REM texte ; modules d'exemple originaux IMAGE\ST (TOOLS\MKMODS.PY) dans C:\ST
 IF NOT EXIST ..\BUILD\CD\ST\NUL MD ..\BUILD\CD\ST
 COPY ..\IMAGE\ST\*.MOD ..\BUILD\CD\ST > NUL
 COPY ..\IMAGE\ST\*.STM ..\BUILD\CD\ST > NUL
+REM Dossier Productivite : Zero dBASE (DBASE.PAS, a la racine : compile avec
+REM les commandes), bases de donnees en mode texte facon dBASE III Plus
+REM (prototype DBASE.PAS de Corail) ; les exemples IMAGE\DBASE\* (bases,
+REM index, rapports, etiquettes, programmes .PRG) dans C:\DBASE, ou DBASE se
+REM place lance sans programme
+IF NOT EXIST ..\BUILD\CD\DBASE\NUL MD ..\BUILD\CD\DBASE
+COPY ..\IMAGE\DBASE\*.* ..\BUILD\CD\DBASE > NUL
 REM Emulateur C64 (dossier Systeme OS2-Zero : Fenetre C64 et C64 plein
 REM ecran) : APPS\C64.PAS, 6510, VIC-II, SID, deux CIA et lecteur 8 (C:\C64,
 REM images .D64) ; la ROM est la ROM maison APPS\C64ROM.PAS (KERNAL, BASIC V2
@@ -1002,6 +1009,9 @@ COPY ..\BUILD\CD\123\*.* ..\BUILD\CDINST\123 > NUL
 REM modules d'exemple de Zero Scream Tracker (C:\ST)
 IF NOT EXIST ..\BUILD\CDINST\ST\NUL MD ..\BUILD\CDINST\ST
 COPY ..\BUILD\CD\ST\*.* ..\BUILD\CDINST\ST > NUL
+REM bases, index, rapports et programmes d'exemple de Zero dBASE (C:\DBASE)
+IF NOT EXIST ..\BUILD\CDINST\DBASE\NUL MD ..\BUILD\CDINST\DBASE
+COPY ..\BUILD\CD\DBASE\*.* ..\BUILD\CDINST\DBASE > NUL
 REM exemples d'OBERONC et d'Oberon Developer (C:\OBERON)
 IF NOT EXIST ..\BUILD\CDINST\OBERON\NUL MD ..\BUILD\CDINST\OBERON
 COPY ..\BUILD\CD\OBERON\*.* ..\BUILD\CDINST\OBERON > NUL

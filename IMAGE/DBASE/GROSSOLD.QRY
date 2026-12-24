@@ -1,0 +1,3 @@
+* Zero dBASE - requˆte sur CLIENTS.DBF
+SET FILTER TO SOLDE > 500 .AND. ACTIF
+

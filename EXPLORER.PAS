@@ -920,6 +920,9 @@ Begin
     Else If (X = 'MPP') Or (X = 'MPT') Or (X = 'MPX') Then
       TypeName := L('Projet (Davidson Project)', 'Project (Davidson Project)', 'Projekt (Davidson Project)',
                     'Progetto (Davidson Project)', 'Proyecto (Davidson Project)')
+    Else If X = 'DBF' Then
+      TypeName := L('Base de donn'#130'es (dBASE)', 'Database (dBASE)', 'Datenbank (dBASE)',
+                    'Database (dBASE)', 'Base de datos (dBASE)')
     Else If X = 'LGO' Then
       TypeName := L('Programme Logo', 'Logo Program', 'Logo-Programm', 'Programma Logo', 'Programa Logo')
     Else If X = 'MDB' Then
@@ -2274,6 +2277,14 @@ Begin
         Zero Scream Tracker, programme en mode texte (VIO), lance dans sa
         propre session ; il charge le module et le joue }
       RunProgram(AppPath('ST.EXE'), QArg(P), CurPath);
+      Exit;
+    End
+    Else If (X = 'DBF') And (AppPath('DBASE.EXE') <> '') Then
+    Begin
+      { base de donnees dBASE : Zero dBASE, programme en mode texte (VIO),
+        lance dans sa propre session ; la base est ouverte (USE) dans
+        l'Assistant, dans ce dossier }
+      RunProgram(AppPath('DBASE.EXE'), QArg(P), CurPath);
       Exit;
     End
     Else If ((X = 'MPP') Or (X = 'MPT') Or (X = 'MPX')) And (AppPath('DAVIDSON.EXE') <> '') Then

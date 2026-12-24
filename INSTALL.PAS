@@ -9095,6 +9095,11 @@ Begin
             Lotus 1-2-3, 123.PAS d'apres le prototype de Corail) ; ses
             feuilles d'exemple .WK1 sont dans C:\123 }
           (U = '123.EXE') Or
+          { dossier Productivite : Zero dBASE (gestionnaire de bases de
+            donnees facon dBASE III Plus, DBASE.PAS d'apres le prototype de
+            Corail) ; ses bases, index, rapports et programmes d'exemple
+            sont dans C:\DBASE }
+          (U = 'DBASE.EXE') Or
           { dossier Outils IA : Python 3 (DEV-COOLS), Sumy (OCR-0) et
             l'Agent conversationnel (LLAMA-CLI du depot VIE) }
           (U = 'PYTHON3.EXE') Or (U = 'SUMY.EXE') Or (U = 'AGENTIA.EXE') Or
