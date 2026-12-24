@@ -8321,6 +8321,9 @@ Var
   TxtBuf : Array[0..1023] Of Byte;
   Cols80, TxtWhite, BlinkOn : Boolean;
   BlinkT, DrawnCx, DrawnCy : LongInt;
+  { curseur du VDG en 32 colonnes : un pave qui change de couleur chaque
+    seconde (couleurs du VDG du CoCo, sauf le vert du fond) }
+  CurCol, CurColT : LongInt;
   CfgPath, LastDir : String;
   NeedFull : Boolean;
   { selection a la souris (ecran texte) : cellules SelA a SelB (indice
@@ -8396,6 +8399,32 @@ End;
 
 Function L2Rgb(I : LongInt) : LongInt; Forward;
 
+{ couleurs du curseur du VDG (jaune, bleu, rouge, chamois, cyan, magenta,
+  orange) : une par seconde, comme le pave du curseur du CoCo }
+Const
+  VDGCURN = 7;
+
+Function VdgCurRgb(I : LongInt) : LongInt;
+Begin
+  Case I Mod VDGCURN Of
+    0 : VdgCurRgb := $FFFF40;
+    1 : VdgCurRgb := $2020FF;
+    2 : VdgCurRgb := $FF2020;
+    3 : VdgCurRgb := $F0F0D0;
+    4 : VdgCurRgb := $20E0E0;
+    5 : VdgCurRgb := $FF20FF;
+  Else
+    VdgCurRgb := $FF8020;
+  End;
+End;
+
+{ curseur du VDG : Level I en 32 colonnes (pave de couleur, sans
+  clignotement) }
+Function VdgCursor : Boolean;
+Begin
+  VdgCursor := Not Level2 And Not Cols80;
+End;
+
 Procedure SetPal;
 Var A, C : LongInt;
 Begin
@@ -8417,6 +8446,8 @@ Begin
     PokeL(A, $40FF40);
     PokeL(A + 4, 0);
   End;
+  PokeL(A + 8, VdgCurRgb(CurCol));
+  PokeL(A + 12, 0);
 End;
 
 Procedure InitBmi;
@@ -8442,7 +8473,7 @@ Begin
 End;
 
 { dessine la cellule (X, Y) de l'ecran dans l'image }
-Procedure DrawCell(X, Y : LongInt; Inv : Boolean);
+Procedure DrawCell(X, Y : LongInt; Inv, Cur : Boolean);
 Var Ch, Py, Px, Fy, Bits, Base, C, R : LongInt;
 Begin
   Ch := Scr[Y * TCols + X];
@@ -8459,7 +8490,8 @@ Begin
     For Px := 0 To CellW - 1 Do
     Begin
       C := Ord((Bits And ($80 Shr ((Px * 8) Div CellW))) <> 0);
-      If Inv Then C := C Xor 1;
+      If Cur Then C := 2 + C
+      Else If Inv Then C := C Xor 1;
       Fb[Base + Px] := C;
     End;
   End;
@@ -8467,10 +8499,11 @@ End;
 
 { met a jour l'image ; rend les rangees changees (R1..R2) }
 Function RenderRows(Var R1, R2 : LongInt) : Boolean;
-Var Y, X : LongInt; Cv : Boolean;
+Var Y, X : LongInt; Cv, Vc : Boolean;
 Begin
   R1 := TRows; R2 := -1;
-  Cv := CurOn And BlinkOn;
+  Vc := VdgCursor;
+  If Vc Then Cv := CurOn Else Cv := CurOn And BlinkOn;
   If (DrawnCx <> CurX) Or (DrawnCy <> CurY) Or Cv Or True Then
   Begin
     If (DrawnCy >= 0) And (DrawnCy < TRows) Then RowDirty[DrawnCy] := True;
@@ -8479,7 +8512,9 @@ Begin
   For Y := 0 To TRows - 1 Do
     If RowDirty[Y] Then
     Begin
-      For X := 0 To TCols - 1 Do DrawCell(X, Y, (Cv And (X = CurX) And (Y = CurY)) <> InSel(X, Y));
+      For X := 0 To TCols - 1 Do
+        If Vc And Cv And (X = CurX) And (Y = CurY) Then DrawCell(X, Y, False, True)
+        Else DrawCell(X, Y, (Cv And Not Vc And (X = CurX) And (Y = CurY)) <> InSel(X, Y), False);
       RowDirty[Y] := False;
       If Y < R1 Then R1 := Y;
       If Y > R2 Then R2 := Y;
@@ -10875,7 +10910,19 @@ Begin
   If InDlg > 0 Then Exit;
   Os9Tick(15);
   PasteStep;
-  If NowMs - BlinkT >= 400 Then
+  If VdgCursor Then
+  Begin
+    { 32 colonnes : le pave du curseur change de couleur chaque seconde }
+    If NowMs - CurColT >= 1000 Then
+    Begin
+      CurColT := NowMs;
+      CurCol := (CurCol + 1) Mod VDGCURN;
+      SetPal;
+      RowDirty[CurY] := True;
+      ScrDirty := True;
+    End;
+  End
+  Else If NowMs - BlinkT >= 400 Then
   Begin
     BlinkT := NowMs;
     BlinkOn := Not BlinkOn;
@@ -11008,7 +11055,7 @@ End;
 Procedure PmMain(Arg : String);
 Var Flg, H0, H1, H2, H3, H4 : LongInt; S : String;
 Begin
-  InDlg := 0; Client := 0; Frame := 0; HMenu := 0; BlinkOn := True; BlinkT := 0; LastDir := ''; MenuGui := False;
+  InDlg := 0; Client := 0; Frame := 0; HMenu := 0; BlinkOn := True; BlinkT := 0; CurCol := 0; CurColT := 0; LastDir := ''; MenuGui := False;
   GDY1 := 0; GDY2 := -1; GScheme := 0; GListView := False; GSortName := True; L2PalReq := False; GPtrOn := False;
   GShadOk := False; GDblMsg := False;
   SelOn := False; SelDrag := False; PasteN := 0; PasteP := 0;

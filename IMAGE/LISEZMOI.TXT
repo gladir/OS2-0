@@ -6752,6 +6752,12 @@ finie ; Echap arrete le collage. Copier (Ctrl+Inser) prend la selection
 selectionner) ou tout l'ecran. Ctrl+C et Ctrl+E restent les signaux
 d'OS-9.
 
+Curseur de 32 colonnes (correction) : dans la fenetre d'OS-9 Level I
+en 32 colonnes, le curseur est un pave de couleur qui change chaque
+seconde (couleurs du VDG du CoCo : jaune, bleu, rouge, chamois, cyan,
+magenta, orange), comme sur le Color Computer, et non plus un carre
+noir. Le caractere sous le curseur reste visible en noir.
+
 OS-9 Level II (OS9.EXE /L2)
 ---------------------------
 Deux objets de plus dans le dossier Systeme OS2-Zero : "OS-9 Level II en
