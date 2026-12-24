@@ -4055,7 +4055,7 @@ BROWSER ; INF HLP -> VIEW ; WAB -> CARNET ; SDB -> SIMPLY ; KDBX KDB ->
 CLEORIUM ; images (BMP, GIF, PNG, JPG, PCX, TIF, TGA, ICO, LBM...) ->
 PAINT (sinon PSP) ; PSD -> PSP ; MET PIF SPL -> PICVIEW ; CDR WPG ->
 CORELDRW ; CDT MOL SDF SMI -> CHEMDRAW ; CUE -> PS1 ; ADF HNK -> AMIGA ;
-ST MSA PRG APP TOS TTP -> ATARIST ; ZIP ARJ LZH LHA ARC ZOO GZ TGZ TAR BZ2 TBZ Z XZ
+ST MSA PRG APP TOS TTP -> ATARIST ; D64 T64 -> C64 ; ZIP ARJ LZH LHA ARC ZOO GZ TGZ TAR BZ2 TBZ Z XZ
 LZM PAK CPI CPIO -> ARCHIVE ; ISO GRV -> GRAVEUR ; TORRENT TOR ->
 TORRENT ; BIN -> HEXEDIT ; VSP -> OPENVSP ; PRO -> SOUFFLE ; VCT ->
 VCCTL ; CGM -> CEMGEMS ; CSM -> COMSOL (-inputfile ... -graphics
@@ -6346,6 +6346,50 @@ enfoncee (relachement perdu dans le noyau, comme pour l'Atari ST).
 Nouveau : AMIGA /? (aussi /H et -h) affiche la syntaxe et les
 parametres (/FS, /VGA, disque .ADF, programme .HNK, /ASM source
 destination, /TEST) et les facons de quitter.
+
+Emulateur C64 (C64.EXE)
+-----------------------
+Emulateur du C64 (ordinateur 8 bits de 1982), dossier Systeme OS2-Zero :
+objets "Fenetre C64" (C64, fenetre de PM avec les menus Fichier, Machine,
+Options et Aide) et "C64 plein ecran" (C64 /FS, sa propre session en
+VESA 640 x 480, sinon VGA 320 x 200 ; F12 termine, Ctrl+Echap revient au
+bureau). Sont emules : le processeur 6510 (instructions officielles et
+non documentees, mode decimal, cycles), le VIC-II (texte, multicolore,
+couleur de fond etendue, haute resolution, bitmap multicolore, bordure,
+defilement fin, huit sprites et collisions, interruption de ligne), les
+deux CIA (clavier, manettes, minuteries, horloge TOD, IRQ et NMI), le
+SID (trois voix, quatre formes d'onde, synchronisation, modulation en
+anneau, enveloppes ADSR ; le filtre n'est pas imite ; son par MDM.DLL)
+et la memoire du C64 (port $01).
+
+La ROM n'est pas celle du C64 : c'est la ROM maison d'OS2-Zero,
+C:\C64ROM.BIN (45056 octets), ecrite en Pascal (APPS/C64ROM.PAS) et
+compilee en code 6502 natif par OS2PC -CC64ROM. Son KERNAL garde la
+table de sauts ($FF81-$FFF3), les vecteurs et les variables du C64 aux
+memes adresses ; son BASIC est compatible avec le BASIC V2 (lignes a
+$0801 au format du C64, PRINT, INPUT, GOTO, GOSUB, IF, FOR, DIM, DATA,
+READ, DEF FN, PEEK, POKE, SYS, LOAD, SAVE, OPEN, CLOSE, GET, CMD, CONT,
+variables reelles, entieres et chaines, fonctions de calcul et de
+chaines, TI, TI$, ST). Au demarrage : "**** OS2-ZERO 64 BASIC V2 ****",
+"64K RAM 38911 OCTETS BASIC LIBRES", READY. Fichier, Charger une autre
+ROM accepte une image de 20480 octets (BASIC, KERNAL, caracteres) ou de
+16384 (BASIC, KERNAL) ; elle n'est pas fournie.
+
+Lecteur 8 : le repertoire C:\C64 (LOAD"$",8 donne le catalogue,
+LOAD"NOM",8 et SAVE"NOM",8 lisent et ecrivent NOM.PRG), ou une image de
+disquette .D64 ouverte (lecture). L'imprimante (4) ecrit
+C:\C64\IMPRIM.TXT. Fichier, Ouvrir un programme (Ctrl+O) : .PRG (charge
+et lance), .D64 (LOAD"*",8,1 puis RUN), .T64 (premier programme de la
+bande), .BAS (listing tape au clavier) ; aussi "C64 fichier", un double
+clic sur un .D64 ou un .T64 (bureau, Explorateur, North Commander ; les
+.PRG restent a l'Atari ST) ou un fichier depose sur l'objet Fenetre C64.
+Maj+Inser tape le texte du presse-papiers. Clavier symbolique (par
+defaut) ou positionnel ; Echap = RUN/STOP, Page prec. = RESTORE ; manette
+sur le pave numerique (port 2 ou 1). Exemples dans C:\C64 : BONJOUR.PRG
+(OS2PC -CC64), DEMO.PRG (OS2PC -CC64ROM : bandes dans la bordure et un
+sprite), PREMIERS.BAS, COULEURS.BAS, GAMME.BAS, avec leurs sources.
+C64 /TEST : essais sur COM1 (ROM maison, BASIC, BONJOUR.PRG, lecteur 8).
+C64 /? : la syntaxe.
 
 OS-9 Level I (OS9.EXE)
 ----------------------
