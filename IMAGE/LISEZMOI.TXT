@@ -4234,7 +4234,7 @@ CLEORIUM ; images (BMP, GIF, PNG, JPG, PCX, TIF, TGA, ICO, LBM...) ->
 PAINT (sinon PSP) ; PSD -> PSP ; MET PIF SPL -> PICVIEW ; CDR WPG ->
 CORELDRW ; CDT MOL SDF SMI -> CHEMDRAW ; CUE -> PS1 ; ADF HNK -> AMIGA ;
 ST MSA PRG APP TOS TTP -> ATARIST ; D64 T64 -> C64 ; ZIP ARJ LZH LHA ARC ZOO GZ TGZ TAR BZ2 TBZ Z XZ
-CORELDRW ; CDT MOL SDF SMI -> CHEMDRAW ; CUE -> PS1 ; ADF HNK -> AMIGA ; DSK DO PO -> APPLE2 ;
+CORELDRW ; CDT MOL SDF SMI -> CHEMDRAW ; CUE -> PS1 ; ADF HNK -> AMIGA ; DSK DO PO NIB WOZ 2MG HDV -> APPLE2 ;
 ST MSA PRG APP TOS TTP -> ATARIST ; ZIP ARJ LZH LHA ARC ZOO GZ TGZ TAR BZ2 TBZ Z XZ
 LZM PAK CPI CPIO -> ARCHIVE ; ISO GRV -> GRAVEUR ; TORRENT TOR ->
 TORRENT ; BIN -> HEXEDIT ; VSP -> OPENVSP ; PRO -> SOUFFLE ; VCT ->
@@ -6636,12 +6636,30 @@ presse-papiers. APPLE2 /TEST : essais sur COM1. Exemples dans
 C:\APPLE2 : BONJOUR, GAMME, BARRES (.BIN, sources Pascal .PAS),
 BIENVENU, TABLES, SPIRALE, COULEURS, DEVINE (.BAS).
 
-Limites : DOS 3.3 et ProDOS n'ont pas ete essayes (pas d'image libre de
-droits) et leurs commandes qui rappellent le BASIC ne marchent pas
-toutes (sous-programmes internes d'Applesoft absents) ; ni
-desassembleur (L) ni mini-assembleur dans le moniteur ; DRAW, XDRAW,
-SHLOAD, STORE, RECALL sans effet ; protections contre la copie non
-reproduites.
+Limites : ni desassembleur (L) ni mini-assembleur dans le moniteur ;
+DRAW, XDRAW, SHLOAD, STORE, RECALL sans effet ; protections contre la
+copie non reproduites. (DOS 3.3 et ProDOS : voir ci-dessous.)
+
+Nouveau (demande 153) : DOS 3.3 et ProDOS. La ROM maison (14 Ko
+maintenant, de $C800 a $FFFF : banque maison de 2 Ko en $C800) a les
+points d'entree d'Applesoft qu'appellent DOS 3.3 et BASIC.SYSTEM de
+ProDOS, a leur adresse d'origine (RESTART $D43C, FIX.LINKS $D4F2,
+FNDLIN $D61A, SETPTRS $D665, NEWSTT $D7D2, trace $D810, $D820, erreur
+$D865, LINPRT $ED24, INSDS2 $F88E, OLDBRK $FA59...). Essaye avec la
+disquette System Master de DOS 3.3 et ProDOS 2.4.3 (gardees hors du
+CD : elles ne sont pas redistribuables) : CATALOG, SAVE, LOAD, RUN,
+BSAVE, BLOAD, BRUN, INIT, erreurs par ONERR GOTO ; BASIC.SYSTEM, CAT,
+PREFIX, CREATE, SAVE, LOAD, RUN. Formats du Disk II : .DSK/.DO, .PO,
+.NIB (lecture et ecriture), .WOZ (lecture seule), .2MG. Disque dur
+ProDOS dans le connecteur 5 (Fichier -> Disque dur ProDOS) : images
+.HDV, .PO ou .2MG de blocs de 512 octets ; sans disquette, l'Apple II
+demarre dessus. ROM d'origine : OS2-Zero n'en livre aucune ; si vous
+avez celle de l'Apple II+ (12 Ko), copiez-la dans C:\APPLE2\APPLE2.ROM,
+elle est prise au demarrage (/ROM: reste prioritaire). APPLE2 /TEST
+verifie aussi ces points d'entree, .NIB, .WOZ et le disque dur
+(C:\APPLE2\ESSAI.HDV). Limite : un programme lance par BRUN qui ecrit a
+l'ecran pendant la lecture de la commande bloque (comme avec la ROM
+d'origine).
 
 Nouveau : AMIGA /? (aussi /H et -h) affiche la syntaxe et les
 parametres (/FS, /VGA, disque .ADF, programme .HNK, /ASM source
