@@ -2400,6 +2400,20 @@ traditionnels, composant Jeux de l'installation) :
   la place 0 a les rouges et commence ; coups verifies (numero, tour,
   colonne pas pleine) ; pas d'annulation ; abandonner = perdre ; un
   adversaire qui quitte perd par forfait.
+  Nouveau (demande 197) : sons (jeton lache, jeton pose plus ou moins
+  fort selon la hauteur de la chute, avec ses rebonds ; colonne pleine
+  refusee ; carillon de l'alignement de quatre ; victoire, defaite,
+  nulle ; Partie -> Sons) ; manette de jeu (menu Manette : croix ou
+  stick deplacent le jeton, A ou bas le lache, X conseil, B colonne du
+  milieu, Y annuler, LB et RB premiere et derniere colonne, Start
+  nouvelle partie, Affichage demonstration) ; mode Demonstration
+  (Partie -> Demonstration, D ou /AUTO : l'ordinateur joue les deux
+  couleurs, un jeton toutes les 1,1 s, partie suivante 4 s apres la
+  fin ; un clic, une touche, la manette ou le menu l'arrete) ; touches
+  Debut, Fin, Espace, C (conseil). Corrige : l'ordinateur ne jouait plus
+  quand tous ses coups perdaient (Moyen, Difficile) ; sa recherche est
+  decoupee et ne fige plus le bureau. Reglages dans POWER4.INI.
+  /NOSOUND ; /TEST : essais sur COM1.
   Soko-Ban (SOKOBAN.EXE) : pousser les caisses sur les cibles ; 85
   etages ; fleches ou clic (le magasinier y va), Ctrl+Z annuler, F10
   recommencer, F8 et F9 etage precedent et suivant, F2 choisir l'etage,
