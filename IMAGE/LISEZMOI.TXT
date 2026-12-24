@@ -5822,6 +5822,16 @@ affiche les options.
     de GW-BASIC), noyau (millisecondes de l'heure ; un programme DOS lance
     dans une fenetre OS/2 commence a la ligne du curseur de CMD.EXE),
     MASM.PAS (LOCAL en minuscules, taille d'une variable DW sans PTR).
+  - corrige (version 1.1) : les .OBJ suivent la norme OMF. MASM 1.0
+    ecrivait le mot LOCAT des FIXUPP octet faible d'abord, annoncait le
+    cadre F0 sans indice de segment, laissait le nom de DGROUP vide dans
+    LNAMES, visait un segment (SEGDEF) et non le groupe DGROUP pour
+    MOV AX,@DATA, ajoutait un octet a MODEND et des corrections
+    parasites de sa passe 1 : DISOBJ (et tout editeur de liens conforme)
+    les lisait de travers. Les objets se lisent maintenant comme ceux de
+    TASM ou de NASM (-f obj) ; LINK donne les memes programmes qu'avant
+    (exemples de C:\MASM) et lit encore les anciens objets 1.0 ; un objet
+    de NASM se lie avec un module de MASM.
 
 Editeur de liens LINK (LINK.EXE, commande de CMD.EXE)
 -----------------------------------------------------
@@ -5838,6 +5848,9 @@ LINK /? affiche les options.
   - /MAP, /STACK, /TRACE, fichiers de reponse @fichier.LNK, variable LIB ;
   - exemple : MASM COMHELLO, LINK /TINY COMHELLO;, COMHELLO (C:\MASM) ;
   - pas de DLL, d'overlays ni d'EXEPACK.
+  - objets de MASM 1.1 : conformes a l'OMF, lus par le chemin ordinaire
+    de LINK (LOCAT, THREAD, cadre, cible), comme ceux de TASM, NASM ou
+    Turbo Pascal ; les objets de MASM 1.0 restent lus a part.
 
 Compilateur Pascal/4 (PASCAL4.EXE, commande de CMD.EXE)
 -------------------------------------------------------

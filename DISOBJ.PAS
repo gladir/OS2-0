@@ -73,10 +73,16 @@
   Code de retour : 0 succes, 1 ligne de commande ou objet introuvable,
   2 objet mal forme (l'analyse s'arrete a l'enregistrement fautif).
 
-  Note : les FIXUPP ecrits par MASM.EXE d'OS2-Zero (MASM.PAS) ne
-  suivent pas la norme OMF (mot LOCAT ecrit octet faible d'abord, cadre
-  F0 sans indice de segment) ; DISOBJ les decode selon la norme, comme
-  LINK : ils s'affichent donc de travers, souvent comme mal formes.
+  Note : les FIXUPP ecrits par MASM.EXE d'OS2-Zero jusqu'a la version
+  1.0 de MASM.PAS (commentaire "Assembled by MASM.PAS 1.0") ne suivaient
+  pas la norme OMF (mot LOCAT ecrit octet faible d'abord, cadre F0 sans
+  indice de segment, nom de DGROUP vide dans LNAMES, octet de trop dans
+  MODEND) ; DISOBJ, qui les decode selon la norme, les affichait de
+  travers ou les refusait (code 2). Corrige dans MASM.PAS 1.1 (demande
+  169) : les objets de MASM se lisent maintenant comme ceux de TASM, de
+  NASM (-f obj) ou de Turbo Pascal. Un ancien objet 1.0 s'affiche
+  toujours de travers : le reassembler avec le MASM actuel (LINK, lui,
+  sait encore lire les objets 1.0).
   ================================================================ }
 
 Program DISOBJ;
