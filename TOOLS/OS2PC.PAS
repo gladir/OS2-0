@@ -2840,6 +2840,8 @@ Begin
   WriteLn('  -CATARIST      Destination Atari ST (68000)');
   WriteLn('  -CAMIGA        Destination Amiga (68000)');
   WriteLn('  -CAPPLEII      Destination Apple II (6502)');
+  WriteLn('  -CAPPLEIIROM   Apple II : ROM de 12 Ko (Pascal -> 6502, compilateur R65)');
+  WriteLn('  -CAPPLEIIBIN   Apple II : binaire DOS 3.3 (Pascal -> 6502, compilateur R65)');
   WriteLn('  -CC64          Destination Commodore 64 (6502/6510)');
   WriteLn('  -CCOCO3        Destination Tandy CoCo 3 (6809)');
   WriteLn('  -CTRS80        Destination Tandy TRS-80 Model I (Z80)');
@@ -72086,7 +72088,4673 @@ Begin
 {$ENDIF}
 End;
 
+{ ==================================================================== }
+{ R65 : compilateur Pascal -> 6502 pour les ROM et les programmes      }
+{ binaires de l'Apple II (-CAPPLEIIROM, -CAPPLEIIBIN)                   }
+{ ==================================================================== }
+{ Bloc autonome (prefixe R65) : il ne touche a rien du reste d'OS2PC.
+  Le programme principal l'appelle avant ParseArgs quand la ligne de
+  commande contient -CAPPLEIIROM ou -CAPPLEIIBIN ; toutes les autres
+  cibles restent identiques, octet pour octet.
+
+  Contrairement a la cible -CAPPLEII (evaluation a la compilation des
+  Write/WriteLn de litteraux), R65 est un vrai compilateur pour un
+  sous-ensemble de Pascal adapte au 6502 :
+    - types Byte, Char, Boolean (8 bits), Word, Integer, Pointer
+      (16 bits) ; tableaux a une dimension de ces types ; constantes,
+      constantes typees (tables en ROM, Array Of Byte sans bornes : la
+      taille vient de l'initialisation), variables (Absolute adr, ou
+      placees dans la zone ($RAM)) ;
+    - procedures et fonctions sans recursivite : parametres et variables
+      locales sont statiques. Les cadres des procedures de la region 1
+      se recouvrent selon le graphe des appels (deux procedures qui ne
+      peuvent pas etre actives en meme temps partagent la meme memoire,
+      comme les compilateurs du 8051) ; ceux de la region 2 (routines
+      appelables de l'exterieur, ex. COUT de l'Apple II) sont disjoints ;
+    - convention d'appel : le premier parametre arrive dans A (A/X pour
+      16 bits), les suivants sont ecrits par l'appelant dans le cadre de
+      l'appele ; une fonction rend A (A/X) ; une procedure peut ainsi
+      etre appelee directement depuis l'assembleur (COUT : caractere
+      dans A) ;
+    - instructions : affectation, appel, If, While, Repeat, For (To,
+      DownTo), Case (valeurs et intervalles, Else), Begin/End, Exit,
+      Break, Continue, Inc, Dec, Asm ... End (assembleur 6502 complet,
+      etiquettes, DB/DW, acces aux variables et aux parametres par leur
+      nom, Proc.Param) ;
+    - expressions : + - * Div Mod And Or Xor Not Shl Shr, comparaisons,
+      Mem[a], MemW[a], Hi, Lo, Ord, Chr, Byte(), Word(), Integer(),
+      Char(), Boolean(), @x, SizeOf, High, Low, Push(x), Pop ; chaines
+      litterales (adresse d'une copie terminee par 0 en ROM) ;
+    - directives : ($IMAGE lo,hi) (zone de l'image), ($ORG adr) (la
+      procedure ou la constante typee suivante est placee a cette
+      adresse : points d'entree officiels d'une ROM), ($FRAME1 lo,hi),
+      ($FRAME2 lo,hi), ($REGION 1|2), ($RAM lo,hi), ($TEMP t,p,u)
+      (temporaires du code produit : 2 octets chacun, p en page zero).
+  Le code est produit en instructions symboliques par procedure
+  (morceaux), les branchements trop longs sont allonges (Bcc inverse +
+  JMP), puis les morceaux a adresse fixe sont places et les autres sont
+  ranges dans les trous restants (le plus grand d'abord).
+
+  Sorties : -CAPPLEIIROM : image brute de la zone ($IMAGE) (par defaut
+  $D000-$FFFF, 12 Ko : ROM de l'Apple II) ; -CAPPLEIIBIN : fichier
+  binaire de DOS 3.3 (adresse, longueur, octets ; zone par defaut
+  $0803-$95FF), le programme principal au debut, termine par RTS. }
+
+
+{ memoire de travail de R65 (mise a zero) }
+Function R65Alloc(Size : LongInt) : Pointer;
+Var P : Pointer;
+Begin
+  GetMem(P, Size);
+  FillChar(P^, Size, 0);
+  R65Alloc := P;
+End;
+
+Const
+  R65TkId = 1; R65TkNum = 2; R65TkStr = 3; R65TkSym = 4; R65TkEof = 5; R65TkDir = 6;
+  R65SyAssign = 256; R65SyLe = 257; R65SyGe = 258; R65SyNe = 259; R65SyDotDot = 260;
+  { symboles }
+  R65SkConst = 1; R65SkStrC = 2; R65SkVar = 3; R65SkType = 4; R65SkProc = 5; R65SkTConst = 6;
+  R65SkLabel = 7;
+  { types predefinis }
+  R65TByte = 1; R65TChar = 2; R65TBool = 3; R65TWord = 4; R65TInt = 5; R65TPtr = 6;
+  R65KScalar = 1; R65KArray = 2;
+  { noeuds }
+  R65NConst = 1; R65NVar = 2; R65NArr = 3; R65NMem = 4; R65NMemW = 5; R65NCall = 6; R65NUn = 7;
+  R65NBin = 8; R65NAddr = 9; R65NStr = 10; R65NHi = 11; R65NLo = 12; R65NPop = 13;
+  { operateurs }
+  R65OAdd = 1; R65OSub = 2; R65OMul = 3; R65ODiv = 4; R65OMod = 5; R65OAnd = 6; R65OOr = 7;
+  R65OXor = 8; R65OShl = 9; R65OShr = 10; R65OEq = 11; R65ONe = 12; R65OLt = 13; R65OGt = 14;
+  R65OLe = 15; R65OGe = 16; R65ONeg = 17; R65ONot = 18;
+  { elements des morceaux }
+  R65IIns = 1; R65ILbl = 2; R65IByte = 3; R65IWord = 4; R65IBr = 5;
+  { genres d'operandes }
+  R65VNone = 0; R65VConst = 1; R65VLbl = 2; R65VChunk = 3; R65VFrame = 4;
+  { modes d'adressage }
+  R65MImp = 0; R65MAcc = 1; R65MImm = 2; R65MZp = 3; R65MZpX = 4; R65MZpY = 5; R65MAbs = 6;
+  R65MAbX = 7; R65MAbY = 8; R65MInd = 9; R65MIzX = 10; R65MIzY = 11; R65MRel = 12;
+  R65NMn = 56;
+  R65MnNames : Array[0..R65NMn - 1] Of String[3] = (
+    'ADC','AND','ASL','BCC','BCS','BEQ','BIT','BMI','BNE','BPL','BRK','BVC','BVS','CLC',
+    'CLD','CLI','CLV','CMP','CPX','CPY','DEC','DEX','DEY','EOR','INC','INX','INY','JMP',
+    'JSR','LDA','LDX','LDY','LSR','NOP','ORA','PHA','PHP','PLA','PLP','ROL','ROR','RTI',
+    'RTS','SBC','SEC','SED','SEI','STA','STX','STY','TAX','TAY','TSX','TXA','TXS','TYA');
+  R65MnADC = 0; R65MnAND = 1; R65MnASL = 2; R65MnBCC = 3; R65MnBCS = 4; R65MnBEQ = 5;
+  R65MnBIT = 6; R65MnBMI = 7; R65MnBNE = 8; R65MnBPL = 9; R65MnBRK = 10; R65MnBVC = 11;
+  R65MnBVS = 12; R65MnCLC = 13; R65MnCLD = 14; R65MnCLI = 15; R65MnCLV = 16; R65MnCMP = 17;
+  R65MnCPX = 18; R65MnCPY = 19; R65MnDEC = 20; R65MnDEX = 21; R65MnDEY = 22; R65MnEOR = 23;
+  R65MnINC = 24; R65MnINX = 25; R65MnINY = 26; R65MnJMP = 27; R65MnJSR = 28; R65MnLDA = 29;
+  R65MnLDX = 30; R65MnLDY = 31; R65MnLSR = 32; R65MnNOP = 33; R65MnORA = 34; R65MnPHA = 35;
+  R65MnPHP = 36; R65MnPLA = 37; R65MnPLP = 38; R65MnROL = 39; R65MnROR = 40; R65MnRTI = 41;
+  R65MnRTS = 42; R65MnSBC = 43; R65MnSEC = 44; R65MnSED = 45; R65MnSEI = 46; R65MnSTA = 47;
+  R65MnSTX = 48; R65MnSTY = 49; R65MnTAX = 50; R65MnTAY = 51; R65MnTSX = 52; R65MnTXA = 53;
+  R65MnTXS = 54; R65MnTYA = 55;
+  { opcodes : Imp Acc Imm Zp ZpX ZpY Abs AbX AbY Ind IzX IzY Rel ; -1 absent }
+  R65Opc : Array[0..R65NMn - 1, 0..12] Of Integer = (
+    (-1,-1,$69,$65,$75,-1,$6D,$7D,$79,-1,$61,$71,-1),       { ADC }
+    (-1,-1,$29,$25,$35,-1,$2D,$3D,$39,-1,$21,$31,-1),       { AND }
+    (-1,$0A,-1,$06,$16,-1,$0E,$1E,-1,-1,-1,-1,-1),          { ASL }
+    (-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,$90),              { BCC }
+    (-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,$B0),              { BCS }
+    (-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,$F0),              { BEQ }
+    (-1,-1,-1,$24,-1,-1,$2C,-1,-1,-1,-1,-1,-1),             { BIT }
+    (-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,$30),              { BMI }
+    (-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,$D0),              { BNE }
+    (-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,$10),              { BPL }
+    ($00,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1),              { BRK }
+    (-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,$50),              { BVC }
+    (-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,$70),              { BVS }
+    ($18,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1),              { CLC }
+    ($D8,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1),              { CLD }
+    ($58,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1),              { CLI }
+    ($B8,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1),              { CLV }
+    (-1,-1,$C9,$C5,$D5,-1,$CD,$DD,$D9,-1,$C1,$D1,-1),       { CMP }
+    (-1,-1,$E0,$E4,-1,-1,$EC,-1,-1,-1,-1,-1,-1),            { CPX }
+    (-1,-1,$C0,$C4,-1,-1,$CC,-1,-1,-1,-1,-1,-1),            { CPY }
+    (-1,-1,-1,$C6,$D6,-1,$CE,$DE,-1,-1,-1,-1,-1),           { DEC }
+    ($CA,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1),              { DEX }
+    ($88,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1),              { DEY }
+    (-1,-1,$49,$45,$55,-1,$4D,$5D,$59,-1,$41,$51,-1),       { EOR }
+    (-1,-1,-1,$E6,$F6,-1,$EE,$FE,-1,-1,-1,-1,-1),           { INC }
+    ($E8,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1),              { INX }
+    ($C8,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1),              { INY }
+    (-1,-1,-1,-1,-1,-1,$4C,-1,-1,$6C,-1,-1,-1),             { JMP }
+    (-1,-1,-1,-1,-1,-1,$20,-1,-1,-1,-1,-1,-1),              { JSR }
+    (-1,-1,$A9,$A5,$B5,-1,$AD,$BD,$B9,-1,$A1,$B1,-1),       { LDA }
+    (-1,-1,$A2,$A6,-1,$B6,$AE,-1,$BE,-1,-1,-1,-1),          { LDX }
+    (-1,-1,$A0,$A4,$B4,-1,$AC,$BC,-1,-1,-1,-1,-1),          { LDY }
+    (-1,$4A,-1,$46,$56,-1,$4E,$5E,-1,-1,-1,-1,-1),          { LSR }
+    ($EA,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1),              { NOP }
+    (-1,-1,$09,$05,$15,-1,$0D,$1D,$19,-1,$01,$11,-1),       { ORA }
+    ($48,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1),              { PHA }
+    ($08,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1),              { PHP }
+    ($68,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1),              { PLA }
+    ($28,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1),              { PLP }
+    (-1,$2A,-1,$26,$36,-1,$2E,$3E,-1,-1,-1,-1,-1),          { ROL }
+    (-1,$6A,-1,$66,$76,-1,$6E,$7E,-1,-1,-1,-1,-1),          { ROR }
+    ($40,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1),              { RTI }
+    ($60,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1),              { RTS }
+    (-1,-1,$E9,$E5,$F5,-1,$ED,$FD,$F9,-1,$E1,$F1,-1),       { SBC }
+    ($38,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1),              { SEC }
+    ($F8,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1),              { SED }
+    ($78,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1),              { SEI }
+    (-1,-1,-1,$85,$95,-1,$8D,$9D,$99,-1,$81,$91,-1),        { STA }
+    (-1,-1,-1,$86,-1,$96,$8E,-1,-1,-1,-1,-1,-1),            { STX }
+    (-1,-1,-1,$84,$94,-1,$8C,-1,-1,-1,-1,-1,-1),            { STY }
+    ($AA,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1),              { TAX }
+    ($A8,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1),              { TAY }
+    ($BA,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1),              { TSX }
+    ($8A,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1),              { TXA }
+    ($9A,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1),              { TXS }
+    ($98,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1));             { TYA }
+  R65ModeSz : Array[0..12] Of Byte = (1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 2, 2, 2);
+  R65HMul = 0; R65HDivU = 1; R65HDivS = 2; R65HNeg = 3; R65HShl = 4; R65HShr = 5;
+  R65HModU = 6; R65HModS = 7; R65NHelp = 8;
+
+Type
+  TR65Bytes = Array[0..$3FFFFFF] Of Byte;
+  PR65Bytes = ^TR65Bytes;
+  TR65Tok = Record
+    K : Byte;
+    NL : Boolean;
+    H : Boolean;                     { chaine commencant par #nn (immediat en assembleur) }
+    Line : LongInt;
+    V : LongInt;
+    S : LongInt;
+  End;
+  TR65Toks = Array[0..9999999] Of TR65Tok;
+  PR65Toks = ^TR65Toks;
+  TR65Sym = Record
+    Name : String[39];
+    K : Byte;
+    Scope : LongInt;
+    Typ : LongInt;
+    Val : LongInt;
+    Fr : LongInt;
+    Chunk : LongInt;
+    Len : LongInt;
+    Next : LongInt;
+  End;
+  TR65Syms = Array[0..99999] Of TR65Sym;
+  PR65Syms = ^TR65Syms;
+  TR65Type = Record
+    K : Byte;
+    Size : LongInt;
+    Elem : LongInt;
+    Lo : LongInt;
+    Cnt : LongInt;
+  End;
+  TR65Proc = Record
+    Sym : LongInt;
+    NPar : LongInt;
+    Par : Array[0..11] Of LongInt;
+    ResVar : LongInt;
+    ResTyp : LongInt;
+    Asmb, Ext, Defined : Boolean;
+    ExtAddr : LongInt;
+    Region : LongInt;
+    FSize, FBase : LongInt;
+    Chunk : LongInt;
+    ExitLbl : LongInt;
+  End;
+  TR65Procs = Array[0..2999] Of TR65Proc;
+  PR65Procs = ^TR65Procs;
+  TR65Item = Record
+    K : Byte;
+    Op : Byte;
+    Sz : Byte;
+    VK : Byte;
+    Sel : Byte;
+    Sym : LongInt;
+    Off : LongInt;
+    Next : LongInt;
+    Line : LongInt;
+  End;
+  TR65Items = Array[0..9999999] Of TR65Item;
+  PR65Items = ^TR65Items;
+  TR65Chunk = Record
+    First, Last : LongInt;
+    Org : LongInt;
+    Size : LongInt;
+    Addr : LongInt;
+    Proc : LongInt;
+    Name : String[39];
+  End;
+  TR65Chunks = Array[0..19999] Of TR65Chunk;
+  PR65Chunks = ^TR65Chunks;
+  TR65Node = Record
+    K : Byte;
+    Op : Byte;
+    L, R : LongInt;
+    V : LongInt;
+    Sym : LongInt;
+    Typ : LongInt;
+    Nx : LongInt;
+  End;
+  TR65Nodes = Array[0..19999] Of TR65Node;
+  PR65Nodes = ^TR65Nodes;
+  TR65Opd = Record
+    Imm : Boolean;
+    VK : Byte;
+    Sel : Byte;
+    Sym : LongInt;
+    Off : LongInt;
+  End;
+  TR65N4 = Array[0..3] Of LongInt;
+  TR65LArr = Array[0..9999999] Of LongInt;
+  PR65LArr = ^TR65LArr;
+
+Var
+  R65FName : String;
+  R65Src : PR65Bytes;
+  R65SrcLen : LongInt;
+  R65Pool : PR65Bytes;
+  R65PoolLen : LongInt;
+  R65Tk : PR65Toks;
+  R65NTk, R65TkCap : LongInt;
+  R65P : LongInt;
+  R65Sy : PR65Syms;
+  R65NSy : LongInt;
+  R65Hash : Array[0..4095] Of LongInt;
+  R65Ty : Array[0..999] Of TR65Type;
+  R65NTy : LongInt;
+  R65Pr : PR65Procs;
+  R65NPr : LongInt;
+  R65It : PR65Items;
+  R65NIt, R65ItCap : LongInt;
+  R65Ch : PR65Chunks;
+  R65NCh : LongInt;
+  R65LblChunk, R65LblItem, R65LblAddr : PR65LArr;
+  R65NLbl : LongInt;
+  R65EFrom, R65ETo : PR65LArr;
+  R65NE : LongInt;
+  R65TcFrom, R65TcTo : PR65LArr;      { constantes typees -> procedures referencees }
+  R65NTc : LongInt;
+  R65Nd : PR65Nodes;
+  R65NNd : LongInt;
+  R65RomMode : Boolean;
+  R65ImgLo, R65ImgHi : LongInt;
+  R65RgLo, R65RgHi : Array[1..2] Of LongInt;
+  R65CurRegion : LongInt;
+  R65RamPtr, R65RamHi : LongInt;
+  R65TmpA, R65PtrA, R65T2A : LongInt;
+  R65NextOrg : LongInt;
+  R65Scope : LongInt;                { 0 global, sinon numero de procedure }
+  R65CurProc : LongInt;              { procedure dont on produit le code }
+  R65CurChunk : LongInt;
+  R65FlagsA : Boolean;
+  R65HelpChunk : Array[0..R65NHelp - 1] Of LongInt;
+  R65LoopBrk, R65LoopCont : Array[0..63] Of LongInt;
+  R65LoopN : LongInt;
+  R65Image : PR65Bytes;
+  R65Used : PR65Bytes;
+  R65Verbose : Boolean;
+  R65InAsm : Boolean;
+  R65LastIt : LongInt;
+
+{ ---------------------------------------------------------------- }
+{ Utilitaires                                                       }
+{ ---------------------------------------------------------------- }
+
+Function R65IStr(N : LongInt) : String;
+Var S : String;
+Begin
+  Str(N, S);
+  R65IStr := S;
+End;
+
+Function R65Hex(N, D : LongInt) : String;
+Const Hx : String[16] = '0123456789ABCDEF';
+Var S : String; I : LongInt;
+Begin
+  S := '';
+  For I := 1 To D Do
+  Begin
+    S := Hx[(N And 15) + 1] + S;
+    N := N Shr 4;
+  End;
+  R65Hex := S;
+End;
+
+Procedure R65Fatal(Msg : String);
+Var L : LongInt;
+Begin
+  L := 0;
+  If (R65Tk <> Nil) And (R65P >= 0) And (R65P < R65NTk) Then L := R65Tk^[R65P].Line;
+  WriteLn(R65FName, '(', Abs(L), ') : erreur : ', Msg);
+  Halt(1);
+End;
+
+Procedure R65FatalL(L : LongInt; Msg : String);
+Begin
+  WriteLn(R65FName, '(', Abs(L), ') : erreur : ', Msg);
+  Halt(1);
+End;
+
+Function R65Up(C : Char) : Char;
+Begin
+  If (C >= 'a') And (C <= 'z') Then R65Up := Chr(Ord(C) - 32) Else R65Up := C;
+End;
+
+{ ---------------------------------------------------------------- }
+{ Analyse lexicale                                                  }
+{ ---------------------------------------------------------------- }
+
+Procedure R65AddTok(K : Byte; NL : Boolean; Line, V, S : LongInt);
+Begin
+  If R65NTk >= R65TkCap Then R65Fatal('trop de jetons');
+  R65Tk^[R65NTk].K := K;
+  R65Tk^[R65NTk].NL := NL;
+  R65Tk^[R65NTk].Line := Line;
+  R65Tk^[R65NTk].V := V;
+  R65Tk^[R65NTk].S := S;
+  R65Tk^[R65NTk].H := False;
+  Inc(R65NTk);
+End;
+
+Procedure R65PoolAdd(B : Byte);
+Begin
+  R65Pool^[R65PoolLen] := B;
+  Inc(R65PoolLen);
+End;
+
+Function R65IsIdCh(C : Char) : Boolean;
+Begin
+  R65IsIdCh := ((C >= 'A') And (C <= 'Z')) Or ((C >= 'a') And (C <= 'z')) Or ((C >= '0') And (C <= '9')) Or (C = '_');
+End;
+
+Procedure R65Lex;
+Var I, Line, St, V, D, N : LongInt; C : Char; NL, InStr, Glued, HashSt : Boolean;
+
+  Function Ch(J : LongInt) : Char;
+  Begin
+    If J < R65SrcLen Then Ch := Chr(R65Src^[J]) Else Ch := #0;
+  End;
+
+Begin
+  I := 0; Line := 1; NL := True;
+  While I < R65SrcLen Do
+  Begin
+    C := Ch(I);
+    If C = #10 Then
+    Begin
+      Inc(Line); NL := True; Inc(I);
+    End
+    Else If (C = ' ') Or (C = #9) Or (C = #13) Or (C = #12) Then Inc(I)
+    Else If (C = '{') And (Ch(I + 1) = '$') Then
+    Begin
+      { directive : texte jusqu'a l'accolade fermante, dans le pool }
+      St := R65PoolLen;
+      I := I + 2;
+      While (I < R65SrcLen) And (Ch(I) <> '}') Do
+      Begin
+        If Ch(I) = #10 Then Inc(Line);
+        R65PoolAdd(Ord(R65Up(Ch(I))));
+        Inc(I);
+      End;
+      Inc(I);
+      R65AddTok(R65TkDir, False, Line, R65PoolLen - St, St);
+    End
+    Else If C = '{' Then
+    Begin
+      While (I < R65SrcLen) And (Ch(I) <> '}') Do
+      Begin
+        If Ch(I) = #10 Then Inc(Line);
+        Inc(I);
+      End;
+      Inc(I);
+    End
+    Else If (C = '(') And (Ch(I + 1) = '*') Then
+    Begin
+      I := I + 2;
+      While (I < R65SrcLen) And Not ((Ch(I) = '*') And (Ch(I + 1) = ')')) Do
+      Begin
+        If Ch(I) = #10 Then Inc(Line);
+        Inc(I);
+      End;
+      I := I + 2;
+    End
+    Else If (C = '/') And (Ch(I + 1) = '/') Then
+    Begin
+      While (I < R65SrcLen) And (Ch(I) <> #10) Do Inc(I);
+    End
+    Else If R65IsIdCh(C) And Not ((C >= '0') And (C <= '9')) Then
+    Begin
+      St := R65PoolLen;
+      While R65IsIdCh(Ch(I)) Do
+      Begin
+        R65PoolAdd(Ord(R65Up(Ch(I))));
+        Inc(I);
+      End;
+      R65AddTok(R65TkId, NL, Line, R65PoolLen - St, St);
+      NL := False;
+    End
+    Else If ((C >= '0') And (C <= '9')) Or ((C = '$') And (Pos(R65Up(Ch(I + 1)), '0123456789ABCDEF') > 0)) Or
+            ((C = '%') And ((Ch(I + 1) = '0') Or (Ch(I + 1) = '1'))) Then
+    Begin
+      V := 0;
+      If C = '$' Then
+      Begin
+        Inc(I);
+        While Pos(R65Up(Ch(I)), '0123456789ABCDEF') > 0 Do
+        Begin
+          V := V * 16 + Pos(R65Up(Ch(I)), '0123456789ABCDEF') - 1;
+          Inc(I);
+        End;
+      End
+      Else If C = '%' Then
+      Begin
+        Inc(I);
+        While (Ch(I) = '0') Or (Ch(I) = '1') Do
+        Begin
+          V := V * 2 + Ord(Ch(I)) - 48;
+          Inc(I);
+        End;
+      End
+      Else
+        While (Ch(I) >= '0') And (Ch(I) <= '9') Do
+        Begin
+          V := V * 10 + Ord(Ch(I)) - 48;
+          Inc(I);
+        End;
+      R65AddTok(R65TkNum, NL, Line, V, 0);
+      NL := False;
+    End
+    Else If (C = '''') Or ((C = '#') And ((Ch(I + 1) = '$') Or ((Ch(I + 1) >= '0') And (Ch(I + 1) <= '9')))) Then
+    Begin
+      { chaine : morceaux 'abc' et #nn colles }
+      HashSt := C = '#';
+      St := R65PoolLen;
+      InStr := True;
+      While InStr Do
+      Begin
+        If Ch(I) = '''' Then
+        Begin
+          Inc(I);
+          While True Do
+          Begin
+            If I >= R65SrcLen Then R65FatalL(Line, 'chaine non terminee');
+            If Ch(I) = '''' Then
+            Begin
+              If Ch(I + 1) = '''' Then
+              Begin
+                R65PoolAdd(39); I := I + 2;
+              End
+              Else
+              Begin
+                Inc(I);
+                Break;
+              End;
+            End
+            Else
+            Begin
+              If Ch(I) = #10 Then R65FatalL(Line, 'chaine non terminee');
+              R65PoolAdd(R65Src^[I]);
+              Inc(I);
+            End;
+          End;
+        End
+        Else
+        Begin
+          { #nn ou #$nn }
+          Inc(I);
+          N := 0;
+          If Ch(I) = '$' Then
+          Begin
+            Inc(I);
+            While Pos(R65Up(Ch(I)), '0123456789ABCDEF') > 0 Do
+            Begin
+              N := N * 16 + Pos(R65Up(Ch(I)), '0123456789ABCDEF') - 1;
+              Inc(I);
+            End;
+          End
+          Else
+            While (Ch(I) >= '0') And (Ch(I) <= '9') Do
+            Begin
+              N := N * 10 + Ord(Ch(I)) - 48;
+              Inc(I);
+            End;
+          R65PoolAdd(N And 255);
+        End;
+        Glued := (Ch(I) = '''') Or ((Ch(I) = '#') And ((Ch(I + 1) = '$') Or ((Ch(I + 1) >= '0') And (Ch(I + 1) <= '9'))));
+        InStr := Glued;
+      End;
+      R65AddTok(R65TkStr, NL, Line, R65PoolLen - St, St);
+      R65Tk^[R65NTk - 1].H := HashSt;
+      NL := False;
+    End
+    Else
+    Begin
+      D := Ord(C);
+      If (C = ':') And (Ch(I + 1) = '=') Then Begin D := R65SyAssign; Inc(I); End
+      Else If (C = '<') And (Ch(I + 1) = '=') Then Begin D := R65SyLe; Inc(I); End
+      Else If (C = '>') And (Ch(I + 1) = '=') Then Begin D := R65SyGe; Inc(I); End
+      Else If (C = '<') And (Ch(I + 1) = '>') Then Begin D := R65SyNe; Inc(I); End
+      Else If (C = '.') And (Ch(I + 1) = '.') Then Begin D := R65SyDotDot; Inc(I); End;
+      Inc(I);
+      R65AddTok(R65TkSym, NL, Line, D, 0);
+      NL := False;
+    End;
+  End;
+  R65AddTok(R65TkEof, True, Line, 0, 0);
+End;
+
+{ texte d'un jeton (identificateur ou chaine) }
+Function R65TokText(T : LongInt) : String;
+Var S : String; I, N : LongInt;
+Begin
+  S := '';
+  N := R65Tk^[T].V;
+  If N > 255 Then N := 255;
+  For I := 0 To N - 1 Do S := S + Chr(R65Pool^[R65Tk^[T].S + I]);
+  R65TokText := S;
+End;
+{ ---------------------------------------------------------------- }
+{ Directives                                                        }
+{ ---------------------------------------------------------------- }
+
+{ nombres d'une directive : "$D000,$FFFF" -> N[0..] }
+Function R65DirNums(S : String; Var N : TR65N4) : LongInt;
+Var I, K, V : LongInt; Hx, Any : Boolean;
+Begin
+  K := 0; I := 1;
+  While (I <= Length(S)) And (K <= 3) Do
+  Begin
+    While (I <= Length(S)) And Not ((S[I] = '$') Or ((S[I] >= '0') And (S[I] <= '9'))) Do Inc(I);
+    If I > Length(S) Then Break;
+    Hx := S[I] = '$';
+    If Hx Then Inc(I);
+    V := 0; Any := False;
+    While (I <= Length(S)) And (Pos(S[I], '0123456789ABCDEF') > 0) And (Hx Or ((S[I] >= '0') And (S[I] <= '9'))) Do
+    Begin
+      If Hx Then V := V * 16 + Pos(S[I], '0123456789ABCDEF') - 1 Else V := V * 10 + Ord(S[I]) - 48;
+      Inc(I); Any := True;
+    End;
+    If Any Then
+    Begin
+      N[K] := V;
+      Inc(K);
+    End;
+  End;
+  R65DirNums := K;
+End;
+
+Procedure R65Directive(T : LongInt);
+Var S, W : String; N : TR65N4; K, I : LongInt;
+Begin
+  S := R65TokText(T);
+  I := 1;
+  While (I <= Length(S)) And (((S[I] >= 'A') And (S[I] <= 'Z')) Or ((I > 1) And (S[I] >= '0') And (S[I] <= '9'))) Do
+    Inc(I);
+  W := Copy(S, 1, I - 1);
+  If (W = '') Or (I > Length(S)) Or (S[I] = '+') Or (S[I] = '-') Then Exit;   { $R-, $I+ ... }
+  S := Copy(S, I, 255);
+  K := R65DirNums(S, N);
+  If W = 'ORG' Then
+  Begin
+    If K < 1 Then R65Fatal('{$ORG adresse}');
+    R65NextOrg := N[0];
+  End
+  Else If W = 'IMAGE' Then
+  Begin
+    If K < 2 Then R65Fatal('{$IMAGE debut,fin}');
+    R65ImgLo := N[0]; R65ImgHi := N[1];
+  End
+  Else If (W = 'FRAME1') Or (W = 'FRAME2') Then
+  Begin
+    If K < 2 Then R65Fatal('{$FRAMEn debut,fin}');
+    R65RgLo[Ord(W[6]) - 48] := N[0]; R65RgHi[Ord(W[6]) - 48] := N[1];
+  End
+  Else If W = 'REGION' Then
+  Begin
+    If (K < 1) Or (N[0] < 1) Or (N[0] > 2) Then R65Fatal('{$REGION 1} ou {$REGION 2}');
+    R65CurRegion := N[0];
+  End
+  Else If W = 'RAM' Then
+  Begin
+    If K < 2 Then R65Fatal('{$RAM debut,fin}');
+    R65RamPtr := N[0]; R65RamHi := N[1];
+  End
+  Else If W = 'TEMP' Then
+  Begin
+    If K < 3 Then R65Fatal('{$TEMP tmp,ptr,t2}');
+    R65TmpA := N[0]; R65PtrA := N[1]; R65T2A := N[2];
+    If R65PtrA > $FE Then R65Fatal('{$TEMP} : le pointeur doit etre en page zero');
+  End;
+End;
+
+{ ---------------------------------------------------------------- }
+{ Acces aux jetons                                                  }
+{ ---------------------------------------------------------------- }
+
+Procedure R65SkipDirs;
+Begin
+  While R65Tk^[R65P].K = R65TkDir Do
+  Begin
+    R65Directive(R65P);
+    Inc(R65P);
+  End;
+End;
+
+Procedure R65Adv;
+Begin
+  If R65Tk^[R65P].K <> R65TkEof Then Inc(R65P);
+  R65SkipDirs;
+End;
+
+{ jeton suivant le courant (sans les directives) }
+Function R65PeekIdx : LongInt;
+Var J : LongInt;
+Begin
+  J := R65P + 1;
+  While (J < R65NTk) And (R65Tk^[J].K = R65TkDir) Do Inc(J);
+  If J >= R65NTk Then J := R65NTk - 1;
+  R65PeekIdx := J;
+End;
+
+Function R65IsSym(C : LongInt) : Boolean;
+Begin
+  R65IsSym := (R65Tk^[R65P].K = R65TkSym) And (R65Tk^[R65P].V = C);
+End;
+
+Function R65IsKw(Const W : String) : Boolean;
+Var I : LongInt;
+Begin
+  R65IsKw := False;
+  If R65Tk^[R65P].K <> R65TkId Then Exit;
+  If R65Tk^[R65P].V <> Length(W) Then Exit;
+  For I := 1 To Length(W) Do
+    If R65Pool^[R65Tk^[R65P].S + I - 1] <> Ord(W[I]) Then Exit;
+  R65IsKw := True;
+End;
+
+Function R65TkIsKw(T : LongInt; Const W : String) : Boolean;
+Var I : LongInt;
+Begin
+  R65TkIsKw := False;
+  If R65Tk^[T].K <> R65TkId Then Exit;
+  If R65Tk^[T].V <> Length(W) Then Exit;
+  For I := 1 To Length(W) Do
+    If R65Pool^[R65Tk^[T].S + I - 1] <> Ord(W[I]) Then Exit;
+  R65TkIsKw := True;
+End;
+
+Function R65SymName(C : LongInt) : String;
+Begin
+  Case C Of
+    R65SyAssign : R65SymName := ':=';
+    R65SyLe : R65SymName := '<=';
+    R65SyGe : R65SymName := '>=';
+    R65SyNe : R65SymName := '<>';
+    R65SyDotDot : R65SymName := '..';
+  Else
+    R65SymName := Chr(C);
+  End;
+End;
+
+Procedure R65Expect(C : LongInt);
+Begin
+  If Not R65IsSym(C) Then R65Fatal('''' + R65SymName(C) + ''' attendu');
+  R65Adv;
+End;
+
+Procedure R65ExpectKw(Const W : String);
+Begin
+  If Not R65IsKw(W) Then R65Fatal(W + ' attendu');
+  R65Adv;
+End;
+
+Function R65Reserved(Const S : String) : Boolean;
+Begin
+  R65Reserved := (S = 'BEGIN') Or (S = 'END') Or (S = 'IF') Or (S = 'THEN') Or (S = 'ELSE') Or
+    (S = 'WHILE') Or (S = 'DO') Or (S = 'REPEAT') Or (S = 'UNTIL') Or (S = 'FOR') Or (S = 'TO') Or
+    (S = 'DOWNTO') Or (S = 'CASE') Or (S = 'OF') Or (S = 'VAR') Or (S = 'CONST') Or (S = 'TYPE') Or
+    (S = 'PROCEDURE') Or (S = 'FUNCTION') Or (S = 'ARRAY') Or (S = 'DIV') Or (S = 'MOD') Or
+    (S = 'AND') Or (S = 'OR') Or (S = 'XOR') Or (S = 'NOT') Or (S = 'SHL') Or (S = 'SHR') Or
+    (S = 'ASM') Or (S = 'PROGRAM') Or (S = 'ABSOLUTE');
+End;
+
+Function R65GetIdent : String;
+Var S : String;
+Begin
+  If R65Tk^[R65P].K <> R65TkId Then R65Fatal('identificateur attendu');
+  S := R65TokText(R65P);
+  If R65Reserved(S) Then R65Fatal('identificateur attendu au lieu de ' + S);
+  R65Adv;
+  R65GetIdent := S;
+End;
+
+{ ---------------------------------------------------------------- }
+{ Symboles et types                                                 }
+{ ---------------------------------------------------------------- }
+
+Function R65HashOf(Const S : String) : LongInt;
+Var H, I : LongInt;
+Begin
+  H := 0;
+  For I := 1 To Length(S) Do H := (H * 31 + Ord(S[I])) And 4095;
+  R65HashOf := H;
+End;
+
+Function R65Find(Const S : String) : LongInt;
+Var I, G : LongInt;
+Begin
+  G := -1;
+  I := R65Hash[R65HashOf(S)];
+  While I >= 0 Do
+  Begin
+    If R65Sy^[I].Name = S Then
+    Begin
+      If (R65Scope <> 0) And (R65Sy^[I].Scope = R65Scope) Then
+      Begin
+        R65Find := I;
+        Exit;
+      End;
+      If (R65Sy^[I].Scope = 0) And (G < 0) Then G := I;
+    End;
+    I := R65Sy^[I].Next;
+  End;
+  R65Find := G;
+End;
+
+{ symbole local d'une procedure donnee (Proc.Param) }
+Function R65FindIn(Const S : String; Sc : LongInt) : LongInt;
+Var I : LongInt;
+Begin
+  R65FindIn := -1;
+  I := R65Hash[R65HashOf(S)];
+  While I >= 0 Do
+  Begin
+    If (R65Sy^[I].Name = S) And (R65Sy^[I].Scope = Sc) Then
+    Begin
+      R65FindIn := I;
+      Exit;
+    End;
+    I := R65Sy^[I].Next;
+  End;
+End;
+
+Function R65AddSym(Const S : String; K : Byte) : LongInt;
+Var I, H : LongInt;
+Begin
+  I := R65FindIn(S, R65Scope);
+  If I >= 0 Then
+  Begin
+    If Not ((R65Sy^[I].K = R65SkProc) And Not R65Pr^[R65Sy^[I].Val].Defined) Then
+      R65Fatal('identificateur deja declare : ' + S);
+  End;
+  If R65NSy > 99990 Then R65Fatal('trop de symboles');
+  I := R65NSy;
+  Inc(R65NSy);
+  FillChar(R65Sy^[I], SizeOf(TR65Sym), 0);
+  R65Sy^[I].Name := S;
+  R65Sy^[I].K := K;
+  R65Sy^[I].Scope := R65Scope;
+  H := R65HashOf(S);
+  R65Sy^[I].Next := R65Hash[H];
+  R65Hash[H] := I;
+  R65AddSym := I;
+End;
+
+Function R65TySize(T : LongInt) : LongInt;
+Begin
+  R65TySize := R65Ty[T].Size;
+End;
+
+Function R65IsSigned(T : LongInt) : Boolean;
+Begin
+  R65IsSigned := T = R65TInt;
+End;
+
+Function R65NewType(K : Byte; Size, Elem, Lo, Cnt : LongInt) : LongInt;
+Begin
+  If R65NTy > 990 Then R65Fatal('trop de types');
+  R65Ty[R65NTy].K := K; R65Ty[R65NTy].Size := Size; R65Ty[R65NTy].Elem := Elem;
+  R65Ty[R65NTy].Lo := Lo; R65Ty[R65NTy].Cnt := Cnt;
+  R65NewType := R65NTy;
+  Inc(R65NTy);
+End;
+
+{ ---------------------------------------------------------------- }
+{ Morceaux, elements, etiquettes                                    }
+{ ---------------------------------------------------------------- }
+
+Function R65NewChunk(Const Name : String; Org, Proc : LongInt) : LongInt;
+Begin
+  If R65NCh > 19990 Then R65Fatal('trop de morceaux');
+  R65Ch^[R65NCh].First := -1; R65Ch^[R65NCh].Last := -1;
+  R65Ch^[R65NCh].Org := Org; R65Ch^[R65NCh].Size := 0; R65Ch^[R65NCh].Addr := -1;
+  R65Ch^[R65NCh].Proc := Proc; R65Ch^[R65NCh].Name := Name;
+  R65NewChunk := R65NCh;
+  Inc(R65NCh);
+End;
+
+Function R65NewLbl : LongInt;
+Begin
+  If R65NLbl >= 400000 Then R65Fatal('trop d''etiquettes');
+  R65LblChunk^[R65NLbl] := -1;
+  R65LblItem^[R65NLbl] := -1;
+  R65NewLbl := R65NLbl;
+  Inc(R65NLbl);
+End;
+
+Procedure R65AddItem(C : LongInt; K, Op, Sz, VK, Sel : Byte; Sym, Off : LongInt);
+Var I : LongInt;
+Begin
+  If R65NIt >= R65ItCap Then R65Fatal('programme trop grand');
+  I := R65NIt;
+  Inc(R65NIt);
+  R65It^[I].K := K; R65It^[I].Op := Op; R65It^[I].Sz := Sz; R65It^[I].VK := VK;
+  R65It^[I].Sel := Sel; R65It^[I].Sym := Sym; R65It^[I].Off := Off; R65It^[I].Next := -1;
+  R65It^[I].Line := R65Tk^[R65P].Line;
+  If R65InAsm Then R65It^[I].Line := -R65It^[I].Line;
+  If R65Ch^[C].Last < 0 Then R65Ch^[C].First := I Else R65It^[R65Ch^[C].Last].Next := I;
+  R65Ch^[C].Last := I;
+  R65LastIt := I;
+End;
+
+Procedure R65PlaceLbl(L : LongInt);
+Var I : LongInt;
+Begin
+  If R65LblChunk^[L] >= 0 Then R65Fatal('etiquette definie deux fois');
+  R65AddItem(R65CurChunk, R65ILbl, 0, 0, 0, 0, L, 0);
+  I := R65LastIt;
+  R65LblChunk^[L] := R65CurChunk;
+  R65LblItem^[L] := I;
+  R65FlagsA := False;
+End;
+
+Procedure R65AddEdge(F, T : LongInt);
+Begin
+  If (F < 0) Or (T < 0) Then Exit;
+  If (R65NE > 0) And (R65EFrom^[R65NE - 1] = F) And (R65ETo^[R65NE - 1] = T) Then Exit;
+  If R65NE >= 200000 Then R65Fatal('trop d''appels');
+  R65EFrom^[R65NE] := F; R65ETo^[R65NE] := T;
+  Inc(R65NE);
+End;
+
+{ reference a un morceau : appel d'une procedure ou d'une table qui
+  contient des adresses de procedures (graphe des appels) }
+Procedure R65RefChunk(C : LongInt);
+Var I : LongInt;
+Begin
+  If (C < 0) Or (R65CurProc < 0) Then Exit;
+  { (JMP de l'assembleur vers la procedure elle-meme : pas un appel) }
+  If R65Ch^[C].Proc >= 0 Then
+  Begin
+    If Not (R65InAsm And (R65Ch^[C].Proc = R65CurProc)) Then R65AddEdge(R65CurProc, R65Ch^[C].Proc);
+  End
+  Else
+    For I := 0 To R65NTc - 1 Do
+      If R65TcFrom^[I] = C Then R65AddEdge(R65CurProc, R65TcTo^[I]);
+End;
+
+Function R65RegionZp(R : LongInt) : Boolean;
+Begin
+  R65RegionZp := R65RgHi[R] < $100;
+End;
+
+{ l'operande peut-il etre en page zero ? }
+Function R65OpdZp(Const O : TR65Opd) : Boolean;
+Begin
+  R65OpdZp := False;
+  If O.Imm Then Exit;
+  Case O.VK Of
+    R65VConst : R65OpdZp := (O.Off >= 0) And (O.Off < $100);
+    R65VFrame : R65OpdZp := R65RegionZp(R65Pr^[O.Sym].Region);
+  End;
+End;
+
+Procedure R65FlagsAfter(Mn : LongInt);
+Begin
+  Case Mn Of
+    R65MnLDA, R65MnAND, R65MnORA, R65MnEOR, R65MnADC, R65MnSBC, R65MnTXA, R65MnTYA, R65MnPLA :
+      R65FlagsA := True;
+    R65MnSTA, R65MnSTX, R65MnSTY, R65MnPHA, R65MnCLC, R65MnSEC, R65MnTAX, R65MnTAY, R65MnCMP,
+    R65MnCPX, R65MnCPY : ;
+  Else
+    R65FlagsA := False;
+  End;
+End;
+
+{ instruction sans operande (implicite ou accumulateur) }
+Procedure R65Imp(Mn : LongInt);
+Var Op : LongInt;
+Begin
+  Op := R65Opc[Mn, R65MImp];
+  If Op < 0 Then Op := R65Opc[Mn, R65MAcc];
+  If Op < 0 Then R65Fatal('mode d''adressage invalide pour ' + R65MnNames[Mn]);
+  R65AddItem(R65CurChunk, R65IIns, Op, 1, R65VNone, 0, 0, 0);
+  R65FlagsAfter(Mn);
+  If (Mn = R65MnASL) Or (Mn = R65MnLSR) Or (Mn = R65MnROL) Or (Mn = R65MnROR) Then R65FlagsA := True;
+End;
+
+{ instruction avec un operande (Idx : 0 aucun, 1 X, 2 Y) }
+Procedure R65Ins(Mn : LongInt; Const O : TR65Opd; Idx : LongInt);
+Var M, Op : LongInt;
+Begin
+  If O.Imm Then M := R65MImm
+  Else If R65OpdZp(O) Then
+  Begin
+    M := R65MZp + Idx;
+    If R65Opc[Mn, M] < 0 Then M := R65MAbs + Idx;
+  End
+  Else M := R65MAbs + Idx;
+  Op := R65Opc[Mn, M];
+  If Op < 0 Then R65Fatal('mode d''adressage invalide pour ' + R65MnNames[Mn]);
+  R65AddItem(R65CurChunk, R65IIns, Op, R65ModeSz[M], O.VK, O.Sel, O.Sym, O.Off);
+  R65FlagsAfter(Mn);
+End;
+
+{ instruction en mode explicite (assembleur) }
+Procedure R65InsMode(Mn, M : LongInt; Const O : TR65Opd);
+Var Op : LongInt;
+Begin
+  Op := R65Opc[Mn, M];
+  If Op < 0 Then R65Fatal('mode d''adressage invalide pour ' + R65MnNames[Mn]);
+  R65AddItem(R65CurChunk, R65IIns, Op, R65ModeSz[M], O.VK, O.Sel, O.Sym, O.Off);
+  R65FlagsAfter(Mn);
+End;
+
+Procedure R65OpdConst(Var O : TR65Opd; V : LongInt; Imm : Boolean);
+Begin
+  O.Imm := Imm; O.VK := R65VConst; O.Sel := 0; O.Sym := 0; O.Off := V;
+End;
+
+Procedure R65InsImm(Mn, V : LongInt);
+Var O : TR65Opd;
+Begin
+  R65OpdConst(O, V And $FF, True);
+  R65Ins(Mn, O, 0);
+End;
+
+Procedure R65InsAbs(Mn, A, Idx : LongInt);
+Var O : TR65Opd;
+Begin
+  R65OpdConst(O, A, False);
+  R65Ins(Mn, O, Idx);
+End;
+
+{ branchement conditionnel vers une etiquette (allonge si besoin) }
+Procedure R65Br(Mn, L : LongInt);
+Begin
+  R65AddItem(R65CurChunk, R65IBr, R65Opc[Mn, R65MRel], 2, R65VLbl, 0, L, 0);
+End;
+
+Procedure R65Jmp(L : LongInt);
+Begin
+  R65AddItem(R65CurChunk, R65IIns, $4C, 3, R65VLbl, 0, L, 0);
+  R65FlagsA := False;
+End;
+
+Procedure R65JsrChunk(C : LongInt);
+Begin
+  R65AddItem(R65CurChunk, R65IIns, $20, 3, R65VChunk, 0, C, 0);
+  R65RefChunk(C);
+  R65FlagsA := False;
+End;
+
+Procedure R65JsrHelp(H : LongInt);
+Begin
+  If R65HelpChunk[H] < 0 Then R65HelpChunk[H] := R65NewChunk('_aide' + R65IStr(H), -1, -1);
+  R65AddItem(R65CurChunk, R65IIns, $20, 3, R65VChunk, 0, R65HelpChunk[H], 0);
+  R65FlagsA := False;
+End;
+
+{ temporaires du code produit }
+Procedure R65InsT(Mn, Base, Ofs, Idx : LongInt);
+Begin
+  R65InsAbs(Mn, Base + Ofs, Idx);
+End;
+{ ---------------------------------------------------------------- }
+{ Expressions : arbre                                               }
+{ ---------------------------------------------------------------- }
+
+Function R65NewNode(K : Byte) : LongInt;
+Begin
+  If R65NNd > 19990 Then R65Fatal('expression trop complexe');
+  FillChar(R65Nd^[R65NNd], SizeOf(TR65Node), 0);
+  R65Nd^[R65NNd].K := K;
+  R65Nd^[R65NNd].L := -1; R65Nd^[R65NNd].R := -1; R65Nd^[R65NNd].Nx := -1;
+  R65NewNode := R65NNd;
+  Inc(R65NNd);
+End;
+
+Function R65ConstTyp(V : LongInt) : LongInt;
+Begin
+  If (V >= 0) And (V <= 255) Then R65ConstTyp := R65TByte
+  Else If V < 0 Then R65ConstTyp := R65TInt
+  Else R65ConstTyp := R65TWord;
+End;
+
+Function R65MkConst(V : LongInt) : LongInt;
+Var N : LongInt;
+Begin
+  N := R65NewNode(R65NConst);
+  R65Nd^[N].V := V;
+  R65Nd^[N].Typ := R65ConstTyp(V);
+  R65MkConst := N;
+End;
+
+Function R65NSize(N : LongInt) : LongInt;
+Begin
+  R65NSize := R65TySize(R65Nd^[N].Typ);
+End;
+
+Function R65IsConstN(N : LongInt) : Boolean;
+Begin
+  R65IsConstN := R65Nd^[N].K = R65NConst;
+End;
+
+Function R65IsCmpOp(Op : LongInt) : Boolean;
+Begin
+  R65IsCmpOp := (Op >= R65OEq) And (Op <= R65OGe);
+End;
+
+Function R65MkBin(Op, L, R : LongInt) : LongInt;
+Var N, A, B, V, TL, TR : LongInt;
+Begin
+  TL := R65Nd^[L].Typ; TR := R65Nd^[R].Typ;
+  If R65IsConstN(L) And R65IsConstN(R) Then
+  Begin
+    A := R65Nd^[L].V; B := R65Nd^[R].V; V := 0;
+    Case Op Of
+      R65OAdd : V := A + B;
+      R65OSub : V := A - B;
+      R65OMul : V := A * B;
+      R65ODiv : If B = 0 Then R65Fatal('division par zero') Else V := A Div B;
+      R65OMod : If B = 0 Then R65Fatal('division par zero') Else V := A Mod B;
+      R65OAnd : V := A And B;
+      R65OOr : V := A Or B;
+      R65OXor : V := A Xor B;
+      R65OShl : V := A Shl B;
+      R65OShr : V := A Shr B;
+      R65OEq : V := Ord(A = B);
+      R65ONe : V := Ord(A <> B);
+      R65OLt : V := Ord(A < B);
+      R65OGt : V := Ord(A > B);
+      R65OLe : V := Ord(A <= B);
+      R65OGe : V := Ord(A >= B);
+    End;
+    N := R65MkConst(V);
+    If R65IsCmpOp(Op) Or ((TL = R65TBool) And (TR = R65TBool)) Then R65Nd^[N].Typ := R65TBool
+    Else If ((TL = R65TChar) Or (TR = R65TChar)) And (V >= 0) And (V <= 255) Then R65Nd^[N].Typ := R65TChar;
+    R65MkBin := N;
+    Exit;
+  End;
+  N := R65NewNode(R65NBin);
+  R65Nd^[N].Op := Op; R65Nd^[N].L := L; R65Nd^[N].R := R;
+  If R65IsCmpOp(Op) Then R65Nd^[N].Typ := R65TBool
+  Else If ((Op = R65OAnd) Or (Op = R65OOr) Or (Op = R65OXor)) And (TL = R65TBool) And (TR = R65TBool) Then
+    R65Nd^[N].Typ := R65TBool
+  Else If (R65TySize(TL) = 2) Or (R65TySize(TR) = 2) Or (Op = R65OMul) Then
+  Begin
+    If (TL = R65TInt) Or (TR = R65TInt) Then R65Nd^[N].Typ := R65TInt Else R65Nd^[N].Typ := R65TWord;
+  End
+  Else R65Nd^[N].Typ := R65TByte;
+  R65MkBin := N;
+End;
+
+Function R65MkUn(Op, C : LongInt) : LongInt;
+Var N : LongInt;
+Begin
+  If R65IsConstN(C) Then
+  Begin
+    If Op = R65ONeg Then N := R65MkConst(-R65Nd^[C].V)
+    Else If R65Nd^[C].Typ = R65TBool Then
+    Begin
+      N := R65MkConst(Ord(R65Nd^[C].V = 0));
+      R65Nd^[N].Typ := R65TBool;
+    End
+    Else If R65TySize(R65Nd^[C].Typ) = 1 Then N := R65MkConst((Not R65Nd^[C].V) And $FF)
+    Else N := R65MkConst((Not R65Nd^[C].V) And $FFFF);
+    R65MkUn := N;
+    Exit;
+  End;
+  N := R65NewNode(R65NUn);
+  R65Nd^[N].Op := Op; R65Nd^[N].L := C;
+  If Op = R65ONeg Then R65Nd^[N].Typ := R65TInt Else R65Nd^[N].Typ := R65Nd^[C].Typ;
+  R65MkUn := N;
+End;
+
+{ chaine litterale -> morceau de donnees (octets + 0) }
+Function R65StrChunk(S, Len : LongInt) : LongInt;
+Var C, I : LongInt;
+Begin
+  C := R65NewChunk('_chaine', -1, -1);
+  For I := 0 To Len - 1 Do R65AddItem(C, R65IByte, R65Pool^[S + I], 1, 0, 0, 0, 0);
+  R65AddItem(C, R65IByte, 0, 1, 0, 0, 0, 0);
+  R65StrChunk := C;
+End;
+
+Function R65ParseExpr : LongInt; Forward;
+Procedure R65ParseCallArgs(PI, N : LongInt); Forward;
+Function R65ParseType : LongInt; Forward;
+
+Function R65ConstExpr : LongInt;
+Var N : LongInt;
+Begin
+  N := R65ParseExpr;
+  If Not R65IsConstN(N) Then R65Fatal('expression constante attendue');
+  R65ConstExpr := R65Nd^[N].V;
+End;
+
+{ variable / constante typee : noeud scalaire ou element de tableau }
+Function R65VarNode(S : LongInt) : LongInt;
+Var N, T, I : LongInt;
+Begin
+  T := R65Sy^[S].Typ;
+  If R65IsSym(Ord('[')) Then
+  Begin
+    If R65Ty[T].K <> R65KArray Then R65Fatal(R65Sy^[S].Name + ' n''est pas un tableau');
+    R65Adv;
+    I := R65ParseExpr;
+    R65Expect(Ord(']'));
+    N := R65NewNode(R65NArr);
+    R65Nd^[N].Sym := S; R65Nd^[N].L := I; R65Nd^[N].Typ := R65Ty[T].Elem;
+  End
+  Else
+  Begin
+    If R65Ty[T].K = R65KArray Then R65Fatal('index attendu pour le tableau ' + R65Sy^[S].Name);
+    N := R65NewNode(R65NVar);
+    R65Nd^[N].Sym := S; R65Nd^[N].Typ := T;
+  End;
+  R65VarNode := N;
+End;
+
+Function R65Cast(N, T : LongInt) : LongInt;
+Var C : LongInt;
+Begin
+  If R65IsConstN(N) Then
+  Begin
+    If R65TySize(T) = 1 Then R65Nd^[N].V := R65Nd^[N].V And $FF
+    Else If T = R65TInt Then
+    Begin
+      R65Nd^[N].V := R65Nd^[N].V And $FFFF;
+      If R65Nd^[N].V >= $8000 Then R65Nd^[N].V := R65Nd^[N].V - $10000;
+    End
+    Else R65Nd^[N].V := R65Nd^[N].V And $FFFF;
+    R65Nd^[N].Typ := T;
+    R65Cast := N;
+    Exit;
+  End;
+  If (R65TySize(T) = 1) And (R65NSize(N) = 2) Then
+  Begin
+    C := R65NewNode(R65NLo);
+    R65Nd^[C].L := N; R65Nd^[C].Typ := T;
+    R65Cast := C;
+    Exit;
+  End;
+  R65Nd^[N].Typ := T;
+  R65Cast := N;
+End;
+
+Function R65Factor : LongInt;
+Var N, S, T, PI, A : LongInt; Id, Bi : String;
+Begin
+  N := -1;
+  Case R65Tk^[R65P].K Of
+    R65TkNum :
+      Begin
+        N := R65MkConst(R65Tk^[R65P].V);
+        R65Adv;
+      End;
+    R65TkStr :
+      Begin
+        If R65Tk^[R65P].V = 1 Then
+        Begin
+          N := R65MkConst(R65Pool^[R65Tk^[R65P].S]);
+          R65Nd^[N].Typ := R65TChar;
+        End
+        Else
+        Begin
+          N := R65NewNode(R65NStr);
+          R65Nd^[N].Sym := R65StrChunk(R65Tk^[R65P].S, R65Tk^[R65P].V);
+          R65Nd^[N].Typ := R65TPtr;
+        End;
+        R65Adv;
+      End;
+    R65TkSym :
+      If R65IsSym(Ord('(')) Then
+      Begin
+        R65Adv;
+        N := R65ParseExpr;
+        R65Expect(Ord(')'));
+      End
+      Else If R65IsSym(Ord('@')) Then
+      Begin
+        R65Adv;
+        Id := R65GetIdent;
+        S := R65Find(Id);
+        If S < 0 Then R65Fatal('identificateur inconnu : ' + Id);
+        N := R65NewNode(R65NAddr);
+        R65Nd^[N].Sym := S; R65Nd^[N].Typ := R65TPtr;
+        If Not (R65Sy^[S].K In [R65SkVar, R65SkProc, R65SkTConst]) Then R65Fatal('@ : variable ou procedure attendue');
+      End
+      Else If R65IsSym(Ord('-')) Then
+      Begin
+        R65Adv;
+        N := R65MkUn(R65ONeg, R65Factor);
+      End
+      Else If R65IsSym(Ord('+')) Then
+      Begin
+        R65Adv;
+        N := R65Factor;
+      End
+      Else R65Fatal('expression attendue');
+    R65TkId :
+      Begin
+        Id := R65TokText(R65P);
+        If Id = 'NOT' Then
+        Begin
+          R65Adv;
+          N := R65MkUn(R65ONot, R65Factor);
+        End
+        Else If (Id = 'TRUE') Or (Id = 'FALSE') Then
+        Begin
+          N := R65MkConst(Ord(Id = 'TRUE'));
+          R65Nd^[N].Typ := R65TBool;
+          R65Adv;
+        End
+        Else If Id = 'NIL' Then
+        Begin
+          N := R65MkConst(0);
+          R65Nd^[N].Typ := R65TPtr;
+          R65Adv;
+        End
+        Else If (Id = 'MEM') Or (Id = 'MEMW') Then
+        Begin
+          R65Adv;
+          R65Expect(Ord('['));
+          A := R65ParseExpr;
+          R65Expect(Ord(']'));
+          If Id = 'MEM' Then
+          Begin
+            N := R65NewNode(R65NMem); R65Nd^[N].Typ := R65TByte;
+          End
+          Else
+          Begin
+            N := R65NewNode(R65NMemW); R65Nd^[N].Typ := R65TWord;
+          End;
+          R65Nd^[N].L := A;
+        End
+        Else If (Id = 'HI') Or (Id = 'LO') Then
+        Begin
+          R65Adv;
+          R65Expect(Ord('('));
+          A := R65ParseExpr;
+          R65Expect(Ord(')'));
+          If R65IsConstN(A) Then
+          Begin
+            If Id = 'HI' Then N := R65MkConst((R65Nd^[A].V Shr 8) And $FF)
+            Else N := R65MkConst(R65Nd^[A].V And $FF);
+          End
+          Else
+          Begin
+            If Id = 'HI' Then N := R65NewNode(R65NHi) Else N := R65NewNode(R65NLo);
+            R65Nd^[N].L := A; R65Nd^[N].Typ := R65TByte;
+          End;
+        End
+        Else If (Id = 'ORD') Or (Id = 'CHR') Or (Id = 'BYTE') Or (Id = 'CHAR') Or (Id = 'WORD') Or
+                (Id = 'INTEGER') Or (Id = 'BOOLEAN') Or (Id = 'POINTER') Then
+        Begin
+          R65Adv;
+          R65Expect(Ord('('));
+          A := R65ParseExpr;
+          R65Expect(Ord(')'));
+          If Id = 'ORD' Then
+          Begin
+            If R65NSize(A) = 1 Then T := R65TByte Else T := R65Nd^[A].Typ;
+          End
+          Else If Id = 'CHR' Then T := R65TChar
+          Else If Id = 'BYTE' Then T := R65TByte
+          Else If Id = 'CHAR' Then T := R65TChar
+          Else If Id = 'WORD' Then T := R65TWord
+          Else If Id = 'INTEGER' Then T := R65TInt
+          Else If Id = 'BOOLEAN' Then T := R65TBool
+          Else T := R65TPtr;
+          N := R65Cast(A, T);
+        End
+        Else If (Id = 'SIZEOF') Or (Id = 'HIGH') Or (Id = 'LOW') Then
+        Begin
+          Bi := Id;
+          R65Adv;
+          R65Expect(Ord('('));
+          Id := R65TokText(R65P);
+          S := R65Find(Id);
+          If S < 0 Then R65Fatal('identificateur inconnu : ' + Id);
+          R65Adv;
+          R65Expect(Ord(')'));
+          If R65Sy^[S].K = R65SkType Then T := R65Sy^[S].Val Else T := R65Sy^[S].Typ;
+          If Bi = 'SIZEOF' Then N := R65MkConst(R65TySize(T))
+          Else If R65Ty[T].K <> R65KArray Then R65Fatal('High/Low : tableau attendu')
+          Else If Bi = 'HIGH' Then N := R65MkConst(R65Ty[T].Lo + R65Ty[T].Cnt - 1)
+          Else N := R65MkConst(R65Ty[T].Lo);
+        End
+        Else If Id = 'POP' Then
+        Begin
+          R65Adv;
+          N := R65NewNode(R65NPop); R65Nd^[N].Typ := R65TByte;
+        End
+        Else
+        Begin
+          S := R65Find(Id);
+          If S < 0 Then R65Fatal('identificateur inconnu : ' + Id);
+          R65Adv;
+          Case R65Sy^[S].K Of
+            R65SkConst :
+              Begin
+                N := R65MkConst(R65Sy^[S].Val);
+                If R65Sy^[S].Typ <> 0 Then R65Nd^[N].Typ := R65Sy^[S].Typ;
+              End;
+            R65SkStrC :
+              If R65Sy^[S].Len = 1 Then
+              Begin
+                N := R65MkConst(R65Pool^[R65Sy^[S].Chunk]);
+                R65Nd^[N].Typ := R65TChar;
+              End
+              Else
+              Begin
+                N := R65NewNode(R65NStr);
+                If R65Sy^[S].Val < 0 Then R65Sy^[S].Val := R65StrChunk(R65Sy^[S].Chunk, R65Sy^[S].Len);
+                R65Nd^[N].Sym := R65Sy^[S].Val;
+                R65Nd^[N].Typ := R65TPtr;
+              End;
+            R65SkVar, R65SkTConst : N := R65VarNode(S);
+            R65SkType :
+              Begin
+                R65Expect(Ord('('));
+                A := R65ParseExpr;
+                R65Expect(Ord(')'));
+                N := R65Cast(A, R65Sy^[S].Val);
+              End;
+            R65SkProc :
+              Begin
+                PI := R65Sy^[S].Val;
+                If (R65Scope = PI) And Not R65IsSym(Ord('(')) And (R65Pr^[PI].ResVar >= 0) Then
+                  N := R65VarNode(R65Pr^[PI].ResVar)    { nom de la fonction = son resultat }
+                Else
+                Begin
+                  If R65Pr^[PI].ResTyp = 0 Then R65Fatal(Id + ' n''est pas une fonction');
+                  N := R65NewNode(R65NCall);
+                  R65Nd^[N].Sym := PI; R65Nd^[N].Typ := R65Pr^[PI].ResTyp;
+                  R65ParseCallArgs(PI, N);
+                End;
+              End;
+          Else
+            R65Fatal('identificateur inattendu dans une expression : ' + Id);
+          End;
+        End;
+      End;
+  Else
+    R65Fatal('expression attendue');
+  End;
+  R65Factor := N;
+End;
+
+Function R65Term : LongInt;
+Var N, Op : LongInt;
+Begin
+  N := R65Factor;
+  While True Do
+  Begin
+    Op := 0;
+    If R65IsSym(Ord('*')) Then Op := R65OMul
+    Else If R65IsSym(Ord('/')) Or R65IsKw('DIV') Then Op := R65ODiv
+    Else If R65IsKw('MOD') Then Op := R65OMod
+    Else If R65IsKw('AND') Then Op := R65OAnd
+    Else If R65IsKw('SHL') Then Op := R65OShl
+    Else If R65IsKw('SHR') Then Op := R65OShr;
+    If Op = 0 Then Break;
+    R65Adv;
+    N := R65MkBin(Op, N, R65Factor);
+  End;
+  R65Term := N;
+End;
+
+Function R65Simple2 : LongInt;
+Var N, Op : LongInt;
+Begin
+  N := R65Term;
+  While True Do
+  Begin
+    Op := 0;
+    If R65IsSym(Ord('+')) Then Op := R65OAdd
+    Else If R65IsSym(Ord('-')) Then Op := R65OSub
+    Else If R65IsKw('OR') Then Op := R65OOr
+    Else If R65IsKw('XOR') Then Op := R65OXor;
+    If Op = 0 Then Break;
+    R65Adv;
+    N := R65MkBin(Op, N, R65Term);
+  End;
+  R65Simple2 := N;
+End;
+
+Function R65ParseExpr : LongInt;
+Var N, Op : LongInt;
+Begin
+  N := R65Simple2;
+  Op := 0;
+  If R65IsSym(Ord('=')) Then Op := R65OEq
+  Else If R65IsSym(R65SyNe) Then Op := R65ONe
+  Else If R65IsSym(Ord('<')) Then Op := R65OLt
+  Else If R65IsSym(Ord('>')) Then Op := R65OGt
+  Else If R65IsSym(R65SyLe) Then Op := R65OLe
+  Else If R65IsSym(R65SyGe) Then Op := R65OGe;
+  If Op <> 0 Then
+  Begin
+    R65Adv;
+    N := R65MkBin(Op, N, R65Simple2);
+  End;
+  R65ParseExpr := N;
+End;
+
+{ arguments d'un appel : liste chainee par Nx a partir de L }
+Procedure R65ParseCallArgs(PI, N : LongInt);
+Var Last, A, K : LongInt;
+Begin
+  Last := -1; K := 0;
+  If R65IsSym(Ord('(')) Then
+  Begin
+    R65Adv;
+    If Not R65IsSym(Ord(')')) Then
+      Repeat
+        A := R65ParseExpr;
+        If Last < 0 Then R65Nd^[N].L := A Else R65Nd^[Last].Nx := A;
+        Last := A;
+        Inc(K);
+        If Not R65IsSym(Ord(',')) Then Break;
+        R65Adv;
+      Until False;
+    R65Expect(Ord(')'));
+  End;
+  If K <> R65Pr^[PI].NPar Then
+    R65Fatal('nombre de parametres incorrect pour ' + R65Sy^[R65Pr^[PI].Sym].Name);
+End;
+{ ---------------------------------------------------------------- }
+{ Production du code : valeurs (A, ou A/X sur 16 bits)              }
+{ ---------------------------------------------------------------- }
+
+Procedure R65GenVal(N, W : LongInt); Forward;
+Procedure R65GenCond(N, L : LongInt; Jt : Boolean); Forward;
+Procedure R65GenCall(PI, N : LongInt); Forward;
+
+{ operande d'une variable (ou constante typee), decalage Ofs }
+Procedure R65VarOpd(S, Ofs : LongInt; Var O : TR65Opd);
+Begin
+  O.Imm := False; O.Sel := 0;
+  If R65Sy^[S].K = R65SkTConst Then
+  Begin
+    O.VK := R65VChunk; O.Sym := R65Sy^[S].Chunk; O.Off := Ofs;
+    R65RefChunk(R65Sy^[S].Chunk);
+  End
+  Else If R65Sy^[S].Fr > 0 Then
+  Begin
+    O.VK := R65VFrame; O.Sym := R65Sy^[S].Fr; O.Off := R65Sy^[S].Val + Ofs;
+  End
+  Else
+  Begin
+    O.VK := R65VConst; O.Sym := 0; O.Off := R65Sy^[S].Val + Ofs;
+  End;
+End;
+
+{ adresse d'un symbole en valeur immediate (Sel 1 bas, 2 haut) }
+Procedure R65AddrOpd(S, Sel : LongInt; Var O : TR65Opd);
+Begin
+  O.Imm := True; O.Sel := Sel; O.Off := 0; O.Sym := 0;
+  Case R65Sy^[S].K Of
+    R65SkVar :
+      If R65Sy^[S].Fr > 0 Then
+      Begin
+        O.VK := R65VFrame; O.Sym := R65Sy^[S].Fr; O.Off := R65Sy^[S].Val;
+      End
+      Else
+      Begin
+        O.VK := R65VConst;
+        If Sel = 1 Then O.Off := R65Sy^[S].Val And $FF Else O.Off := (R65Sy^[S].Val Shr 8) And $FF;
+        O.Sel := 0;
+      End;
+    R65SkTConst :
+      Begin
+        O.VK := R65VChunk; O.Sym := R65Sy^[S].Chunk;
+        R65RefChunk(R65Sy^[S].Chunk);
+      End;
+    R65SkProc :
+      If R65Pr^[R65Sy^[S].Val].Ext Then
+      Begin
+        O.VK := R65VConst;
+        If Sel = 1 Then O.Off := R65Pr^[R65Sy^[S].Val].ExtAddr And $FF
+        Else O.Off := (R65Pr^[R65Sy^[S].Val].ExtAddr Shr 8) And $FF;
+        O.Sel := 0;
+      End
+      Else
+      Begin
+        O.VK := R65VChunk; O.Sym := R65Pr^[R65Sy^[S].Val].Chunk;
+        R65RefChunk(O.Sym);
+      End;
+  End;
+End;
+
+Function R65ElemSize(S : LongInt) : LongInt;
+Begin
+  R65ElemSize := R65TySize(R65Ty[R65Sy^[S].Typ].Elem);
+End;
+
+{ le noeud peut-il servir directement d'operande (octet bas Lo, haut Hi) ? }
+Function R65Simple(N : LongInt; Var Lo, Hi : TR65Opd) : Boolean;
+Var S, E, Ix, T : LongInt;
+Begin
+  R65Simple := True;
+  R65OpdConst(Hi, 0, True);
+  Case R65Nd^[N].K Of
+    R65NConst :
+      Begin
+        R65OpdConst(Lo, R65Nd^[N].V And $FF, True);
+        R65OpdConst(Hi, (R65Nd^[N].V Shr 8) And $FF, True);
+      End;
+    R65NStr :
+      Begin
+        Lo.Imm := True; Lo.VK := R65VChunk; Lo.Sym := R65Nd^[N].Sym; Lo.Off := 0; Lo.Sel := 1;
+        Hi := Lo; Hi.Sel := 2;
+      End;
+    R65NAddr :
+      Begin
+        R65AddrOpd(R65Nd^[N].Sym, 1, Lo);
+        R65AddrOpd(R65Nd^[N].Sym, 2, Hi);
+      End;
+    R65NVar :
+      Begin
+        S := R65Nd^[N].Sym;
+        R65VarOpd(S, 0, Lo);
+        If R65TySize(R65Sy^[S].Typ) = 2 Then R65VarOpd(S, 1, Hi);
+      End;
+    R65NArr :
+      Begin
+        Ix := R65Nd^[N].L;
+        If Not R65IsConstN(Ix) Then
+        Begin
+          R65Simple := False;
+          Exit;
+        End;
+        S := R65Nd^[N].Sym;
+        T := R65Sy^[S].Typ;
+        E := R65ElemSize(S);
+        R65VarOpd(S, (R65Nd^[Ix].V - R65Ty[T].Lo) * E, Lo);
+        If E = 2 Then R65VarOpd(S, (R65Nd^[Ix].V - R65Ty[T].Lo) * E + 1, Hi);
+      End;
+    R65NMem, R65NMemW :
+      Begin
+        Ix := R65Nd^[N].L;
+        If Not R65IsConstN(Ix) Then
+        Begin
+          R65Simple := False;
+          Exit;
+        End;
+        R65OpdConst(Lo, R65Nd^[Ix].V And $FFFF, False);
+        If R65Nd^[N].K = R65NMemW Then R65OpdConst(Hi, (R65Nd^[Ix].V + 1) And $FFFF, False);
+      End;
+    R65NHi, R65NLo :
+      Begin
+        Ix := R65Nd^[N].L;
+        If (R65Nd^[Ix].K = R65NVar) And (R65NSize(Ix) = 2) Then
+        Begin
+          If R65Nd^[N].K = R65NHi Then R65VarOpd(R65Nd^[Ix].Sym, 1, Lo)
+          Else R65VarOpd(R65Nd^[Ix].Sym, 0, Lo);
+        End
+        Else R65Simple := False;
+      End;
+  Else
+    R65Simple := False;
+  End;
+End;
+
+Function R65HasCall(N : LongInt) : Boolean;
+Var A : LongInt;
+Begin
+  R65HasCall := False;
+  If N < 0 Then Exit;
+  If R65Nd^[N].K = R65NCall Then
+  Begin
+    R65HasCall := True;
+    Exit;
+  End;
+  If R65Nd^[N].K = R65NPop Then
+  Begin
+    R65HasCall := True;
+    Exit;
+  End;
+  If R65HasCall(R65Nd^[N].L) Or ((R65Nd^[N].K <> R65NCall) And R65HasCall(R65Nd^[N].R)) Then
+    R65HasCall := True;
+  A := 0;
+End;
+
+Procedure R65Push(W : LongInt);
+Begin
+  R65Imp(R65MnPHA);
+  If W = 2 Then
+  Begin
+    R65Imp(R65MnTXA);
+    R65Imp(R65MnPHA);
+  End;
+End;
+
+Procedure R65Pull(W : LongInt);
+Begin
+  R65Imp(R65MnPLA);
+  If W = 2 Then
+  Begin
+    R65Imp(R65MnTAX);
+    R65Imp(R65MnPLA);
+  End;
+End;
+
+{ A (A/X) := L ; Lo/Hi := operande de R (direct ou temporaire) }
+Procedure R65GenPair(L, R, W : LongInt; Var Lo, Hi : TR65Opd);
+Begin
+  If R65Simple(R, Lo, Hi) Then
+  Begin
+    R65GenVal(L, W);
+    Exit;
+  End;
+  R65GenVal(L, W);
+  R65Push(W);
+  R65GenVal(R, W);
+  R65InsAbs(R65MnSTA, R65TmpA, 0);
+  If W = 2 Then R65InsAbs(R65MnSTX, R65TmpA + 1, 0);
+  R65Pull(W);
+  R65OpdConst(Lo, R65TmpA, False);
+  R65OpdConst(Hi, R65TmpA + 1, False);
+  If W = 1 Then R65OpdConst(Hi, 0, True);
+End;
+
+{ R dans le temporaire TMP (16 bits), L dans A/X }
+Procedure R65GenToTmp(L, R : LongInt);
+Var Lo, Hi : TR65Opd;
+Begin
+  If R65Simple(R, Lo, Hi) Then
+  Begin
+    R65GenVal(L, 2);
+    R65Ins(R65MnLDY, Lo, 0);
+    R65InsAbs(R65MnSTY, R65TmpA, 0);
+    R65Ins(R65MnLDY, Hi, 0);
+    R65InsAbs(R65MnSTY, R65TmpA + 1, 0);
+    Exit;
+  End;
+  R65GenVal(L, 2);
+  R65Push(2);
+  R65GenVal(R, 2);
+  R65InsAbs(R65MnSTA, R65TmpA, 0);
+  R65InsAbs(R65MnSTX, R65TmpA + 1, 0);
+  R65Pull(2);
+End;
+
+Function R65Log2(V : LongInt) : LongInt;
+Var K : LongInt;
+Begin
+  R65Log2 := -1;
+  For K := 0 To 15 Do
+    If V = (1 Shl K) Then R65Log2 := K;
+End;
+
+{ decalage constant de A (A/X) }
+Procedure R65ShiftConst(Left : Boolean; K, W : LongInt);
+Var I : LongInt;
+Begin
+  If K <= 0 Then Exit;
+  If W = 1 Then
+  Begin
+    If K >= 8 Then R65InsImm(R65MnLDA, 0)
+    Else
+      For I := 1 To K Do
+        If Left Then R65Imp(R65MnASL) Else R65Imp(R65MnLSR);
+    Exit;
+  End;
+  If K >= 16 Then
+  Begin
+    R65InsImm(R65MnLDA, 0);
+    R65InsImm(R65MnLDX, 0);
+    Exit;
+  End;
+  If K >= 8 Then
+  Begin
+    If Left Then
+    Begin
+      R65Imp(R65MnTAX);
+      R65InsImm(R65MnLDA, 0);
+    End
+    Else
+    Begin
+      R65Imp(R65MnTXA);
+      R65InsImm(R65MnLDX, 0);
+    End;
+    K := K - 8;
+    If K > 0 Then
+    Begin
+      { il reste un octet significatif }
+      If Left Then
+      Begin
+        R65Imp(R65MnTXA);
+        For I := 1 To K Do R65Imp(R65MnASL);
+        R65Imp(R65MnTAX);
+        R65InsImm(R65MnLDA, 0);
+      End
+      Else
+        For I := 1 To K Do R65Imp(R65MnLSR);
+    End;
+    Exit;
+  End;
+  If K <= 3 Then
+  Begin
+    R65InsAbs(R65MnSTX, R65T2A, 0);
+    For I := 1 To K Do
+      If Left Then
+      Begin
+        R65Imp(R65MnASL);
+        R65InsAbs(R65MnROL, R65T2A, 0);
+      End
+      Else
+      Begin
+        R65InsAbs(R65MnLSR, R65T2A, 0);
+        R65Imp(R65MnROR);
+      End;
+    R65InsAbs(R65MnLDX, R65T2A, 0);
+    Exit;
+  End;
+  R65InsImm(R65MnLDY, K);
+  If Left Then R65JsrHelp(R65HShl) Else R65JsrHelp(R65HShr);
+End;
+
+{ adresse calculee d'un element de tableau dans PTR (index general) }
+Procedure R65ArrPtr(N : LongInt);
+Var S, T, E : LongInt; O : TR65Opd;
+Begin
+  S := R65Nd^[N].Sym; T := R65Sy^[S].Typ; E := R65ElemSize(S);
+  R65GenVal(R65Nd^[N].L, 2);
+  If E = 2 Then R65ShiftConst(True, 1, 2);
+  R65Imp(R65MnCLC);
+  R65AddrOpd(S, 1, O);
+  O.Off := O.Off - R65Ty[T].Lo * E;
+  If O.VK = R65VConst Then O.Off := (R65Sy^[S].Val - R65Ty[T].Lo * E) And $FF;
+  R65Ins(R65MnADC, O, 0);
+  R65InsAbs(R65MnSTA, R65PtrA, 0);
+  R65Imp(R65MnTXA);
+  R65AddrOpd(S, 2, O);
+  O.Off := O.Off - R65Ty[T].Lo * E;
+  If O.VK = R65VConst Then O.Off := ((R65Sy^[S].Val - R65Ty[T].Lo * E) Shr 8) And $FF;
+  R65Ins(R65MnADC, O, 0);
+  R65InsAbs(R65MnSTA, R65PtrA + 1, 0);
+End;
+
+{ le tableau tient-il dans un index de 8 bits ? }
+Function R65ArrSmall(S : LongInt) : Boolean;
+Var T : LongInt;
+Begin
+  T := R65Sy^[S].Typ;
+  R65ArrSmall := R65Ty[T].Cnt * R65ElemSize(S) <= 256;
+End;
+
+{ Mem[V + i] / Mem[V] avec V mot en page zero : (V),Y possible ? }
+Function R65ZpIndir(A : LongInt; Var VS, IxN : LongInt) : Boolean;
+Var L, R : LongInt; O : TR65Opd;
+Begin
+  R65ZpIndir := False;
+  VS := -1; IxN := -1;
+  If (R65Nd^[A].K = R65NVar) And (R65NSize(A) = 2) Then
+  Begin
+    R65VarOpd(R65Nd^[A].Sym, 0, O);
+    If R65OpdZp(O) And (O.Off < $FF) Then
+    Begin
+      VS := R65Nd^[A].Sym;
+      R65ZpIndir := True;
+    End;
+    Exit;
+  End;
+  If (R65Nd^[A].K = R65NBin) And (R65Nd^[A].Op = R65OAdd) Then
+  Begin
+    L := R65Nd^[A].L; R := R65Nd^[A].R;
+    If (R65Nd^[L].K = R65NVar) And (R65NSize(L) = 2) And (R65NSize(R) = 1) Then
+    Begin
+      R65VarOpd(R65Nd^[L].Sym, 0, O);
+      If R65OpdZp(O) And (O.Off < $FF) Then
+      Begin
+        VS := R65Nd^[L].Sym; IxN := R;
+        R65ZpIndir := True;
+      End;
+    End;
+  End;
+End;
+
+{ Y := index (noeud octet ou rien) }
+Procedure R65LoadY(IxN, Plus : LongInt);
+Var Lo, Hi : TR65Opd;
+Begin
+  If IxN < 0 Then
+  Begin
+    R65InsImm(R65MnLDY, Plus);
+    Exit;
+  End;
+  If R65IsConstN(IxN) Then
+  Begin
+    R65InsImm(R65MnLDY, R65Nd^[IxN].V + Plus);
+    Exit;
+  End;
+  If R65Simple(IxN, Lo, Hi) Then R65Ins(R65MnLDY, Lo, 0)
+  Else
+  Begin
+    R65GenVal(IxN, 1);
+    R65Imp(R65MnTAY);
+  End;
+  If Plus = 1 Then R65Imp(R65MnINY);
+End;
+
+Procedure R65GenVal(N, W : LongInt);
+Var Lo, Hi, O : TR65Opd; K, Op, CW, L, R, S, E, T, VS, IxN, Lb1, Lb2 : LongInt; Sg : Boolean;
+Begin
+  K := R65Nd^[N].K;
+  { operandes directs }
+  If (K <> R65NArr) Or R65IsConstN(R65Nd^[N].L) Then
+    If (K In [R65NConst, R65NStr, R65NAddr, R65NVar, R65NArr, R65NMem, R65NMemW, R65NHi, R65NLo]) And
+       R65Simple(N, Lo, Hi) Then
+    Begin
+      If (K = R65NHi) Or (K = R65NLo) Then R65OpdConst(Hi, 0, True);
+      R65Ins(R65MnLDA, Lo, 0);
+      If W = 2 Then R65Ins(R65MnLDX, Hi, 0);
+      Exit;
+    End;
+  Case K Of
+    R65NArr :
+      Begin
+        S := R65Nd^[N].Sym; T := R65Sy^[S].Typ; E := R65ElemSize(S);
+        If R65ArrSmall(S) Then
+        Begin
+          R65GenVal(R65Nd^[N].L, 1);
+          If E = 2 Then R65Imp(R65MnASL);
+          R65Imp(R65MnTAY);
+          R65VarOpd(S, -R65Ty[T].Lo * E, O);
+          If O.VK = R65VConst Then O.Off := O.Off And $FFFF;
+          { (zp),Y n'existe pas pour LDA zp,Y : forme absolue }
+          If R65OpdZp(O) Then
+          Begin
+            R65AddItem(R65CurChunk, R65IIns, $B9, 3, O.VK, 0, O.Sym, O.Off);
+            R65FlagsA := True;
+            If (W = 2) And (E = 2) Then
+            Begin
+              O.Off := O.Off + 1;
+              R65Ins(R65MnLDX, O, 2);
+            End;
+          End
+          Else
+          Begin
+            R65Ins(R65MnLDA, O, 2);
+            If (W = 2) And (E = 2) Then
+            Begin
+              O.Off := O.Off + 1;
+              R65Ins(R65MnLDX, O, 2);
+            End;
+          End;
+          If (W = 2) And (E = 1) Then R65InsImm(R65MnLDX, 0);
+        End
+        Else
+        Begin
+          R65ArrPtr(N);
+          If (W = 2) And (E = 2) Then
+          Begin
+            R65InsImm(R65MnLDY, 1);
+            R65AddItem(R65CurChunk, R65IIns, $B1, 2, R65VConst, 0, 0, R65PtrA);
+            R65Imp(R65MnTAX);
+            R65Imp(R65MnDEY);
+            R65AddItem(R65CurChunk, R65IIns, $B1, 2, R65VConst, 0, 0, R65PtrA);
+          End
+          Else
+          Begin
+            R65InsImm(R65MnLDY, 0);
+            R65AddItem(R65CurChunk, R65IIns, $B1, 2, R65VConst, 0, 0, R65PtrA);
+            If W = 2 Then R65InsImm(R65MnLDX, 0);
+          End;
+          R65FlagsA := True;
+        End;
+      End;
+    R65NMem, R65NMemW :
+      Begin
+        If R65ZpIndir(R65Nd^[N].L, VS, IxN) Then
+        Begin
+          R65VarOpd(VS, 0, O);
+          If K = R65NMemW Then
+          Begin
+            R65LoadY(IxN, 1);
+            R65AddItem(R65CurChunk, R65IIns, $B1, 2, O.VK, 0, O.Sym, O.Off);
+            R65Imp(R65MnTAX);
+            R65Imp(R65MnDEY);
+          End
+          Else R65LoadY(IxN, 0);
+          R65AddItem(R65CurChunk, R65IIns, $B1, 2, O.VK, 0, O.Sym, O.Off);
+        End
+        Else
+        Begin
+          R65GenVal(R65Nd^[N].L, 2);
+          R65InsAbs(R65MnSTA, R65PtrA, 0);
+          R65InsAbs(R65MnSTX, R65PtrA + 1, 0);
+          If K = R65NMemW Then
+          Begin
+            R65InsImm(R65MnLDY, 1);
+            R65AddItem(R65CurChunk, R65IIns, $B1, 2, R65VConst, 0, 0, R65PtrA);
+            R65Imp(R65MnTAX);
+            R65Imp(R65MnDEY);
+          End
+          Else R65InsImm(R65MnLDY, 0);
+          R65AddItem(R65CurChunk, R65IIns, $B1, 2, R65VConst, 0, 0, R65PtrA);
+        End;
+        R65FlagsA := True;
+        If (W = 2) And (K = R65NMem) Then R65InsImm(R65MnLDX, 0);
+      End;
+    R65NCall :
+      Begin
+        R65GenCall(R65Nd^[N].Sym, N);
+        R65FlagsA := False;
+        If (W = 2) And (R65NSize(N) = 1) Then R65InsImm(R65MnLDX, 0);
+      End;
+    R65NPop :
+      Begin
+        R65Imp(R65MnPLA);
+        If W = 2 Then R65InsImm(R65MnLDX, 0);
+      End;
+    R65NHi :
+      Begin
+        R65GenVal(R65Nd^[N].L, 2);
+        R65Imp(R65MnTXA);
+        If W = 2 Then R65InsImm(R65MnLDX, 0);
+      End;
+    R65NLo :
+      Begin
+        R65GenVal(R65Nd^[N].L, 1);
+        If W = 2 Then R65InsImm(R65MnLDX, 0);
+      End;
+    R65NUn :
+      If R65Nd^[N].Op = R65ONeg Then
+      Begin
+        R65GenVal(R65Nd^[N].L, W);
+        If W = 1 Then
+        Begin
+          R65InsImm(R65MnEOR, $FF);
+          R65Imp(R65MnCLC);
+          R65InsImm(R65MnADC, 1);
+        End
+        Else R65JsrHelp(R65HNeg);
+      End
+      Else If R65Nd^[N].Typ = R65TBool Then
+      Begin
+        R65GenVal(R65Nd^[N].L, 1);
+        R65InsImm(R65MnEOR, 1);
+        If W = 2 Then R65InsImm(R65MnLDX, 0);
+      End
+      Else
+      Begin
+        R65GenVal(R65Nd^[N].L, W);
+        R65InsImm(R65MnEOR, $FF);
+        If W = 2 Then
+        Begin
+          R65Imp(R65MnPHA);
+          R65Imp(R65MnTXA);
+          R65InsImm(R65MnEOR, $FF);
+          R65Imp(R65MnTAX);
+          R65Imp(R65MnPLA);
+        End;
+      End;
+    R65NBin :
+      Begin
+        Op := R65Nd^[N].Op; L := R65Nd^[N].L; R := R65Nd^[N].R;
+        If R65IsCmpOp(Op) Then
+        Begin
+          Lb1 := R65NewLbl; Lb2 := R65NewLbl;
+          R65GenCond(N, Lb1, True);
+          R65InsImm(R65MnLDA, 0);
+          R65Br(R65MnBEQ, Lb2);
+          R65PlaceLbl(Lb1);
+          R65InsImm(R65MnLDA, 1);
+          R65PlaceLbl(Lb2);
+          If W = 2 Then R65InsImm(R65MnLDX, 0);
+          Exit;
+        End;
+        Case Op Of
+          R65OAdd, R65OSub, R65OAnd, R65OOr, R65OXor :
+            Begin
+              CW := W;
+              { operation commutative : l'operande simple a droite }
+              If (Op <> R65OSub) And R65Simple(L, Lo, Hi) And Not R65Simple(R, O, O) Then
+              Begin
+                S := L; L := R; R := S;
+              End;
+              R65GenPair(L, R, CW, Lo, Hi);
+              Case Op Of
+                R65OAdd : Begin R65Imp(R65MnCLC); R65Ins(R65MnADC, Lo, 0); End;
+                R65OSub : Begin R65Imp(R65MnSEC); R65Ins(R65MnSBC, Lo, 0); End;
+                R65OAnd : R65Ins(R65MnAND, Lo, 0);
+                R65OOr : R65Ins(R65MnORA, Lo, 0);
+                R65OXor : R65Ins(R65MnEOR, Lo, 0);
+              End;
+              If CW = 2 Then
+              Begin
+                If Hi.Imm And (Hi.VK = R65VConst) And (Hi.Off = 0) Then
+                Begin
+                  Case Op Of
+                    R65OAdd :
+                      Begin
+                        Lb1 := R65NewLbl;
+                        R65Br(R65MnBCC, Lb1);
+                        R65Imp(R65MnINX);
+                        R65PlaceLbl(Lb1);
+                      End;
+                    R65OSub :
+                      Begin
+                        Lb1 := R65NewLbl;
+                        R65Br(R65MnBCS, Lb1);
+                        R65Imp(R65MnDEX);
+                        R65PlaceLbl(Lb1);
+                      End;
+                    R65OAnd : R65InsImm(R65MnLDX, 0);
+                  End;
+                End
+                Else
+                Begin
+                  R65Imp(R65MnPHA);
+                  R65Imp(R65MnTXA);
+                  Case Op Of
+                    R65OAdd : R65Ins(R65MnADC, Hi, 0);
+                    R65OSub : R65Ins(R65MnSBC, Hi, 0);
+                    R65OAnd : R65Ins(R65MnAND, Hi, 0);
+                    R65OOr : R65Ins(R65MnORA, Hi, 0);
+                    R65OXor : R65Ins(R65MnEOR, Hi, 0);
+                  End;
+                  R65Imp(R65MnTAX);
+                  R65Imp(R65MnPLA);
+                End;
+              End;
+            End;
+          R65OMul :
+            Begin
+              If R65IsConstN(R) And (R65Log2(R65Nd^[R].V) >= 0) Then
+              Begin
+                R65GenVal(L, W);
+                R65ShiftConst(True, R65Log2(R65Nd^[R].V), W);
+              End
+              Else If R65IsConstN(L) And (R65Log2(R65Nd^[L].V) >= 0) Then
+              Begin
+                R65GenVal(R, W);
+                R65ShiftConst(True, R65Log2(R65Nd^[L].V), W);
+              End
+              Else
+              Begin
+                R65GenToTmp(L, R);
+                R65JsrHelp(R65HMul);
+              End;
+            End;
+          R65ODiv, R65OMod :
+            Begin
+              Sg := R65IsSigned(R65Nd^[L].Typ) Or R65IsSigned(R65Nd^[R].Typ);
+              CW := W;
+              If R65NSize(N) > CW Then CW := R65NSize(N);
+              If Not Sg And R65IsConstN(R) And (R65Log2(R65Nd^[R].V) >= 0) Then
+              Begin
+                R65GenVal(L, CW);
+                If Op = R65ODiv Then R65ShiftConst(False, R65Log2(R65Nd^[R].V), CW)
+                Else
+                Begin
+                  R65InsImm(R65MnAND, (R65Nd^[R].V - 1) And $FF);
+                  If CW = 2 Then
+                  Begin
+                    R65Imp(R65MnPHA);
+                    R65Imp(R65MnTXA);
+                    R65InsImm(R65MnAND, ((R65Nd^[R].V - 1) Shr 8) And $FF);
+                    R65Imp(R65MnTAX);
+                    R65Imp(R65MnPLA);
+                  End;
+                End;
+              End
+              Else
+              Begin
+                R65GenToTmp(L, R);
+                If Op = R65ODiv Then
+                Begin
+                  If Sg Then R65JsrHelp(R65HDivS) Else R65JsrHelp(R65HDivU);
+                End
+                Else If Sg Then R65JsrHelp(R65HModS) Else R65JsrHelp(R65HModU);
+              End;
+              If (W = 2) And (CW = 1) Then R65InsImm(R65MnLDX, 0);
+            End;
+          R65OShl, R65OShr :
+            Begin
+              CW := W;
+              If (Op = R65OShr) And (R65NSize(L) > CW) Then CW := R65NSize(L);
+              If R65IsConstN(R) Then
+              Begin
+                R65GenVal(L, CW);
+                R65ShiftConst(Op = R65OShl, R65Nd^[R].V, CW);
+              End
+              Else
+              Begin
+                R65GenToTmp(L, R);
+                R65InsAbs(R65MnLDY, R65TmpA, 0);
+                If Op = R65OShl Then R65JsrHelp(R65HShl) Else R65JsrHelp(R65HShr);
+              End;
+              If (W = 2) And (CW = 1) Then R65InsImm(R65MnLDX, 0);
+            End;
+        End;
+      End;
+  Else
+    R65Fatal('expression non prise en charge');
+  End;
+End;
+
+{ ---------------------------------------------------------------- }
+{ Conditions                                                         }
+{ ---------------------------------------------------------------- }
+
+Function R65NegOp(Op : LongInt) : LongInt;
+Begin
+  Case Op Of
+    R65OEq : R65NegOp := R65ONe;
+    R65ONe : R65NegOp := R65OEq;
+    R65OLt : R65NegOp := R65OGe;
+    R65OGe : R65NegOp := R65OLt;
+    R65OGt : R65NegOp := R65OLe;
+  Else
+    R65NegOp := R65OGt;
+  End;
+End;
+
+Function R65RevOp(Op : LongInt) : LongInt;
+Begin
+  Case Op Of
+    R65OLt : R65RevOp := R65OGt;
+    R65OGt : R65RevOp := R65OLt;
+    R65OLe : R65RevOp := R65OGe;
+    R65OGe : R65RevOp := R65OLe;
+  Else
+    R65RevOp := Op;
+  End;
+End;
+
+Procedure R65BrOp1(Op, L : LongInt);
+Var Sk : LongInt;
+Begin
+  Case Op Of
+    R65OEq : R65Br(R65MnBEQ, L);
+    R65ONe : R65Br(R65MnBNE, L);
+    R65OLt : R65Br(R65MnBCC, L);
+    R65OGe : R65Br(R65MnBCS, L);
+    R65OGt :
+      Begin
+        Sk := R65NewLbl;
+        R65Br(R65MnBEQ, Sk);
+        R65Br(R65MnBCS, L);
+        R65PlaceLbl(Sk);
+      End;
+    R65OLe :
+      Begin
+        R65Br(R65MnBCC, L);
+        R65Br(R65MnBEQ, L);
+      End;
+  End;
+End;
+
+Function R65NodeSigned(N : LongInt) : Boolean;
+Begin
+  R65NodeSigned := R65IsSigned(R65Nd^[N].Typ) Or (R65IsConstN(N) And (R65Nd^[N].V < 0));
+End;
+
+Procedure R65GenCmp(Op, L, R, Lb : LongInt);
+Var CW, T : LongInt; Sg : Boolean; Lo, Hi, O2 : TR65Opd; Sk : LongInt;
+Begin
+  CW := R65NSize(L);
+  If R65NSize(R) > CW Then CW := R65NSize(R);
+  Sg := R65NodeSigned(L) Or R65NodeSigned(R);
+  If R65IsConstN(R) And Not R65NodeSigned(R) And (R65Nd^[R].V > $FF) Then CW := 2;
+  If R65IsConstN(L) And Not R65NodeSigned(L) And (R65Nd^[L].V > $FF) Then CW := 2;
+  If Sg Then CW := 2;
+  If CW = 1 Then
+  Begin
+    If R65Simple(R, Lo, Hi) Then
+    Begin
+      R65GenVal(L, 1);
+      If Not (R65IsConstN(R) And (R65Nd^[R].V = 0) And ((Op = R65OEq) Or (Op = R65ONe)) And R65FlagsA) Then
+        R65Ins(R65MnCMP, Lo, 0);
+    End
+    Else If R65Simple(L, Lo, Hi) Then
+    Begin
+      R65GenVal(R, 1);
+      R65Ins(R65MnCMP, Lo, 0);
+      Op := R65RevOp(Op);
+    End
+    Else
+    Begin
+      R65GenPair(L, R, 1, Lo, Hi);
+      R65Ins(R65MnCMP, Lo, 0);
+    End;
+    R65BrOp1(Op, Lb);
+    Exit;
+  End;
+  If (Op = R65OEq) Or (Op = R65ONe) Then
+  Begin
+    If R65Simple(L, Lo, Hi) And Not R65Simple(R, O2, O2) Then
+    Begin
+      T := L; L := R; R := T;
+    End;
+    R65GenPair(L, R, 2, Lo, Hi);
+    R65Ins(R65MnCMP, Lo, 0);
+    If Op = R65OEq Then
+    Begin
+      Sk := R65NewLbl;
+      R65Br(R65MnBNE, Sk);
+      R65Ins(R65MnCPX, Hi, 0);
+      R65Br(R65MnBEQ, Lb);
+      R65PlaceLbl(Sk);
+    End
+    Else
+    Begin
+      R65Br(R65MnBNE, Lb);
+      R65Ins(R65MnCPX, Hi, 0);
+      R65Br(R65MnBNE, Lb);
+    End;
+    Exit;
+  End;
+  If (Op = R65OGt) Or (Op = R65OLe) Then
+  Begin
+    T := L; L := R; R := T;
+    Op := R65RevOp(Op);
+  End;
+  R65GenPair(L, R, 2, Lo, Hi);
+  R65Ins(R65MnCMP, Lo, 0);
+  R65Imp(R65MnTXA);
+  R65Ins(R65MnSBC, Hi, 0);
+  If Not Sg Then
+  Begin
+    If Op = R65OLt Then R65Br(R65MnBCC, Lb) Else R65Br(R65MnBCS, Lb);
+  End
+  Else
+  Begin
+    Sk := R65NewLbl;
+    R65Br(R65MnBVC, Sk);
+    R65InsImm(R65MnEOR, $80);
+    R65PlaceLbl(Sk);
+    If Op = R65OLt Then R65Br(R65MnBMI, Lb) Else R65Br(R65MnBPL, Lb);
+  End;
+End;
+
+Procedure R65GenCond(N, L : LongInt; Jt : Boolean);
+Var Op, Sk : LongInt; IsB : Boolean;
+Begin
+  Case R65Nd^[N].K Of
+    R65NConst :
+      Begin
+        If (R65Nd^[N].V <> 0) = Jt Then R65Jmp(L);
+        Exit;
+      End;
+    R65NUn :
+      If (R65Nd^[N].Op = R65ONot) And (R65Nd^[N].Typ = R65TBool) Then
+      Begin
+        R65GenCond(R65Nd^[N].L, L, Not Jt);
+        Exit;
+      End;
+    R65NBin :
+      Begin
+        Op := R65Nd^[N].Op;
+        If R65IsCmpOp(Op) Then
+        Begin
+          If Not Jt Then Op := R65NegOp(Op);
+          R65GenCmp(Op, R65Nd^[N].L, R65Nd^[N].R, L);
+          Exit;
+        End;
+        IsB := R65Nd^[N].Typ = R65TBool;
+        If IsB And (Op = R65OAnd) Then
+        Begin
+          If Jt Then
+          Begin
+            Sk := R65NewLbl;
+            R65GenCond(R65Nd^[N].L, Sk, False);
+            R65GenCond(R65Nd^[N].R, L, True);
+            R65PlaceLbl(Sk);
+          End
+          Else
+          Begin
+            R65GenCond(R65Nd^[N].L, L, False);
+            R65GenCond(R65Nd^[N].R, L, False);
+          End;
+          Exit;
+        End;
+        If IsB And (Op = R65OOr) Then
+        Begin
+          If Jt Then
+          Begin
+            R65GenCond(R65Nd^[N].L, L, True);
+            R65GenCond(R65Nd^[N].R, L, True);
+          End
+          Else
+          Begin
+            Sk := R65NewLbl;
+            R65GenCond(R65Nd^[N].L, Sk, True);
+            R65GenCond(R65Nd^[N].R, L, False);
+            R65PlaceLbl(Sk);
+          End;
+          Exit;
+        End;
+      End;
+  End;
+  { valeur quelconque : vrai si non nulle }
+  If R65NSize(N) = 1 Then
+  Begin
+    R65GenVal(N, 1);
+    If Not R65FlagsA Then R65InsImm(R65MnCMP, 0);
+  End
+  Else
+  Begin
+    R65GenVal(N, 2);
+    R65InsAbs(R65MnSTX, R65TmpA, 0);
+    R65InsAbs(R65MnORA, R65TmpA, 0);
+  End;
+  If Jt Then R65Br(R65MnBNE, L) Else R65Br(R65MnBEQ, L);
+End;
+
+{ ---------------------------------------------------------------- }
+{ Appels                                                             }
+{ ---------------------------------------------------------------- }
+
+Procedure R65StoreFrame(PI, ParIdx, W : LongInt);
+Var O : TR65Opd; S : LongInt;
+Begin
+  S := R65Pr^[PI].Par[ParIdx];
+  R65VarOpd(S, 0, O);
+  R65Ins(R65MnSTA, O, 0);
+  If W = 2 Then
+  Begin
+    R65VarOpd(S, 1, O);
+    R65Ins(R65MnSTX, O, 0);
+  End;
+End;
+
+Procedure R65GenCall(PI, N : LongInt);
+Var A : Array[0..11] Of LongInt; W : Array[0..11] Of LongInt; NA, I, LastCall : LongInt;
+    O : TR65Opd; Deferred : Boolean;
+Begin
+  NA := 0;
+  I := R65Nd^[N].L;
+  While I >= 0 Do
+  Begin
+    A[NA] := I;
+    W[NA] := R65TySize(R65Sy^[R65Pr^[PI].Par[NA]].Typ);
+    Inc(NA);
+    I := R65Nd^[I].Nx;
+  End;
+  LastCall := -1;
+  For I := 0 To NA - 1 Do
+    If R65HasCall(A[I]) Then LastCall := I;
+  Deferred := False;
+  For I := 0 To NA - 1 Do
+  Begin
+    If (I < LastCall) Or ((I = 0) And (LastCall >= 0)) Then
+    Begin
+      R65GenVal(A[I], W[I]);
+      R65Push(W[I]);
+    End
+    Else If I = 0 Then Deferred := True
+    Else
+    Begin
+      R65GenVal(A[I], W[I]);
+      R65StoreFrame(PI, I, W[I]);
+    End;
+  End;
+  For I := LastCall - 1 DownTo 1 Do
+  Begin
+    R65Imp(R65MnPLA);
+    If W[I] = 2 Then
+    Begin
+      R65VarOpd(R65Pr^[PI].Par[I], 1, O);
+      R65Ins(R65MnSTA, O, 0);
+      R65Imp(R65MnPLA);
+    End;
+    R65VarOpd(R65Pr^[PI].Par[I], 0, O);
+    R65Ins(R65MnSTA, O, 0);
+  End;
+  If NA > 0 Then
+  Begin
+    If Deferred Then R65GenVal(A[0], W[0]) Else R65Pull(W[0]);
+  End;
+  If R65Pr^[PI].Ext Then
+  Begin
+    R65InsAbs(R65MnJSR, R65Pr^[PI].ExtAddr, 0);
+    R65FlagsA := False;
+  End
+  Else R65JsrChunk(R65Pr^[PI].Chunk);
+End;
+{ ---------------------------------------------------------------- }
+{ Assembleur 6502 (blocs Asm ... End)                               }
+{ ---------------------------------------------------------------- }
+
+Function R65MnIndex(Const S : String) : LongInt;
+Var I : LongInt;
+Begin
+  R65MnIndex := -1;
+  If Length(S) <> 3 Then Exit;
+  For I := 0 To R65NMn - 1 Do
+    If R65MnNames[I] = S Then
+    Begin
+      R65MnIndex := I;
+      Exit;
+    End;
+End;
+
+{ etiquette de l'assembleur (portee : la procedure courante) }
+Function R65AsmLabel(Const S : String) : LongInt;
+Var I : LongInt;
+Begin
+  I := R65FindIn(S, R65Scope);
+  If (I >= 0) And (R65Sy^[I].K = R65SkLabel) Then
+  Begin
+    R65AsmLabel := R65Sy^[I].Val;
+    Exit;
+  End;
+  If (I >= 0) Then R65Fatal('etiquette en conflit avec un identificateur : ' + S);
+  I := R65AddSym(S, R65SkLabel);
+  R65Sy^[I].Val := R65NewLbl;
+  R65AsmLabel := R65Sy^[I].Val;
+End;
+
+{ texte d'une etiquette locale apres @ : identificateur ou nombre (@1) }
+Function R65AtText : String;
+Begin
+  If R65Tk^[R65P].K = R65TkId Then R65AtText := R65TokText(R65P)
+  Else If R65Tk^[R65P].K = R65TkNum Then R65AtText := R65IStr(R65Tk^[R65P].V)
+  Else
+  Begin
+    R65Fatal('etiquette attendue apres @');
+    R65AtText := '';
+  End;
+End;
+
+Function R65AsmEnd : Boolean;
+Begin
+  R65AsmEnd := (R65Tk^[R65P].K = R65TkEof) Or R65IsKw('END') Or R65IsSym(Ord(';')) Or R65Tk^[R65P].NL;
+End;
+
+{ expression de l'assembleur : symbole relogeable + constante }
+Procedure R65AsmTerm(Var O : TR65Opd);
+Var S, P2, V : LongInt; Id : String;
+Begin
+  O.Imm := False; O.VK := R65VConst; O.Sym := 0; O.Off := 0; O.Sel := 0;
+  If R65Tk^[R65P].K = R65TkNum Then
+  Begin
+    O.Off := R65Tk^[R65P].V;
+    R65Adv;
+  End
+  Else If R65Tk^[R65P].K = R65TkStr Then
+  Begin
+    If R65Tk^[R65P].V <> 1 Then R65Fatal('caractere attendu');
+    O.Off := R65Pool^[R65Tk^[R65P].S];
+    R65Adv;
+  End
+  Else If R65IsSym(Ord('@')) Then
+  Begin
+    R65Adv;
+    Id := '@' + R65AtText;
+    R65Adv;
+    O.VK := R65VLbl; O.Sym := R65AsmLabel(Id);
+  End
+  Else If R65IsSym(Ord('(')) Then
+  Begin
+    R65Adv;
+    R65AsmTerm(O);
+    While R65IsSym(Ord('+')) Or R65IsSym(Ord('-')) Do
+    Begin
+      If R65IsSym(Ord('+')) Then V := 1 Else V := -1;
+      R65Adv;
+      If R65Tk^[R65P].K <> R65TkNum Then R65Fatal('nombre attendu');
+      O.Off := O.Off + V * R65Tk^[R65P].V;
+      R65Adv;
+    End;
+    R65Expect(Ord(')'));
+  End
+  Else If R65Tk^[R65P].K = R65TkId Then
+  Begin
+    Id := R65TokText(R65P);
+    R65Adv;
+    S := R65Find(Id);
+    If S < 0 Then
+    Begin
+      { etiquette definie plus loin }
+      O.VK := R65VLbl; O.Sym := R65AsmLabel(Id);
+      Exit;
+    End;
+    Case R65Sy^[S].K Of
+      R65SkConst : O.Off := R65Sy^[S].Val;
+      R65SkLabel : Begin O.VK := R65VLbl; O.Sym := R65Sy^[S].Val; End;
+      R65SkVar, R65SkTConst : R65VarOpd(S, 0, O);
+      R65SkStrC :
+        Begin
+          If R65Sy^[S].Val < 0 Then R65Sy^[S].Val := R65StrChunk(R65Sy^[S].Chunk, R65Sy^[S].Len);
+          O.VK := R65VChunk; O.Sym := R65Sy^[S].Val;
+        End;
+      R65SkProc :
+        Begin
+          P2 := R65Sy^[S].Val;
+          If R65IsSym(Ord('.')) Then
+          Begin
+            R65Adv;
+            Id := R65GetIdent;
+            S := R65FindIn(Id, P2);
+            If (S < 0) Or (R65Sy^[S].K <> R65SkVar) Then R65Fatal('parametre inconnu : ' + Id);
+            R65VarOpd(S, 0, O);
+          End
+          Else If R65Pr^[P2].Ext Then O.Off := R65Pr^[P2].ExtAddr
+          Else
+          Begin
+            O.VK := R65VChunk; O.Sym := R65Pr^[P2].Chunk;
+            R65RefChunk(O.Sym);
+          End;
+        End;
+    Else
+      R65Fatal('symbole inattendu : ' + Id);
+    End;
+  End
+  Else R65Fatal('operande attendu');
+End;
+
+Procedure R65AsmExpr(Var O : TR65Opd);
+Var O2 : TR65Opd; Neg : Boolean;
+Begin
+  R65AsmTerm(O);
+  While (R65IsSym(Ord('+')) Or R65IsSym(Ord('-'))) And Not R65Tk^[R65P].NL Do
+  Begin
+    Neg := R65IsSym(Ord('-'));
+    R65Adv;
+    R65AsmTerm(O2);
+    If O2.VK <> R65VConst Then R65Fatal('expression de l''assembleur trop complexe');
+    If Neg Then O.Off := O.Off - O2.Off Else O.Off := O.Off + O2.Off;
+  End;
+End;
+
+Procedure R65AsmData(IsWord : Boolean);
+Var O : TR65Opd; I, Sel : LongInt;
+Begin
+  Repeat
+    If (R65Tk^[R65P].K = R65TkStr) And Not IsWord And (R65Tk^[R65P].V <> 1) Then
+    Begin
+      For I := 0 To R65Tk^[R65P].V - 1 Do
+        R65AddItem(R65CurChunk, R65IByte, R65Pool^[R65Tk^[R65P].S + I], 1, 0, 0, 0, 0);
+      R65Adv;
+    End
+    Else
+    Begin
+      Sel := 0;
+      If R65IsSym(Ord('<')) Then Begin Sel := 1; R65Adv; End
+      Else If R65IsSym(Ord('>')) Then Begin Sel := 2; R65Adv; End;
+      R65AsmExpr(O);
+      If IsWord Then R65AddItem(R65CurChunk, R65IWord, 0, 2, O.VK, 0, O.Sym, O.Off)
+      Else If (O.VK = R65VConst) And (Sel = 0) Then
+        R65AddItem(R65CurChunk, R65IByte, O.Off And $FF, 1, 0, 0, 0, 0)
+      Else
+      Begin
+        If Sel = 0 Then Sel := 1;
+        R65AddItem(R65CurChunk, R65IByte, 0, 1, O.VK, Sel, O.Sym, O.Off);
+      End;
+    End;
+    If Not R65IsSym(Ord(',')) Then Break;
+    R65Adv;
+  Until False;
+End;
+
+Procedure R65AsmBlock;
+Var Id : String; Mn, M, L : LongInt; O : TR65Opd; Zp, HashI : Boolean;
+Begin
+  { R65P est sur le mot ASM }
+  R65Adv;
+  R65FlagsA := False;
+  R65InAsm := True;
+  While Not R65IsKw('END') Do
+  Begin
+    If R65Tk^[R65P].K = R65TkEof Then R65Fatal('fin de fichier dans un bloc Asm');
+    If R65IsSym(Ord(';')) Then
+    Begin
+      R65Adv;
+      Continue;
+    End;
+    { etiquette : nom: ou @nom: }
+    If R65IsSym(Ord('@')) Then
+    Begin
+      R65Adv;
+      Id := '@' + R65AtText;
+      R65Adv;
+      R65Expect(Ord(':'));
+      R65PlaceLbl(R65AsmLabel(Id));
+      Continue;
+    End;
+    If R65Tk^[R65P].K <> R65TkId Then R65Fatal('instruction attendue');
+    Id := R65TokText(R65P);
+    If (R65Tk^[R65PeekIdx].K = R65TkSym) And (R65Tk^[R65PeekIdx].V = Ord(':')) Then
+    Begin
+      R65Adv; R65Adv;
+      R65PlaceLbl(R65AsmLabel(Id));
+      Continue;
+    End;
+    R65Adv;
+    If (Id = 'DB') Or (Id = 'DW') Or (Id = 'BYTE') Or (Id = 'WORD') Then
+    Begin
+      R65AsmData((Id = 'DW') Or (Id = 'WORD'));
+      Continue;
+    End;
+    Mn := R65MnIndex(Id);
+    If Mn < 0 Then R65Fatal('instruction 6502 inconnue : ' + Id);
+    If R65Opc[Mn, R65MRel] >= 0 Then
+    Begin
+      R65AsmExpr(O);
+      If O.VK <> R65VLbl Then R65Fatal('etiquette attendue apres ' + Id);
+      R65Br(Mn, O.Sym);
+      Continue;
+    End;
+    If R65AsmEnd Then
+    Begin
+      R65Imp(Mn);
+      Continue;
+    End;
+    If R65IsKw('A') And (R65Opc[Mn, R65MAcc] >= 0) Then
+    Begin
+      R65Adv;
+      R65Imp(Mn);
+      Continue;
+    End;
+    HashI := (R65Tk^[R65P].K = R65TkStr) And R65Tk^[R65P].H;
+    If HashI Then
+    Begin
+      { #$12 ou #12 : lu par l'analyseur comme un caractere Pascal }
+      If R65Tk^[R65P].V <> 1 Then R65Fatal('valeur immediate invalide');
+      R65Tk^[R65P].K := R65TkNum;
+      R65Tk^[R65P].V := R65Pool^[R65Tk^[R65P].S];
+    End;
+    If R65IsSym(Ord('#')) Or HashI Then
+    Begin
+      If Not HashI Then R65Adv;
+      L := 0;
+      If R65IsSym(Ord('<')) Then Begin L := 1; R65Adv; End
+      Else If R65IsSym(Ord('>')) Then Begin L := 2; R65Adv; End;
+      R65AsmExpr(O);
+      O.Imm := True;
+      If O.VK = R65VConst Then
+      Begin
+        If L = 2 Then O.Off := (O.Off Shr 8) And $FF Else O.Off := O.Off And $FF;
+      End
+      Else
+      Begin
+        If L = 0 Then L := 1;
+        O.Sel := L;
+      End;
+      R65InsMode(Mn, R65MImm, O);
+      Continue;
+    End;
+    If R65IsSym(Ord('(')) Then
+    Begin
+      { indirect : (zp,X) (zp),Y (abs) -- (expr) seul pour JMP }
+      R65Adv;
+      R65AsmExpr(O);
+      If R65IsSym(Ord(',')) Then
+      Begin
+        R65Adv;
+        R65ExpectKw('X');
+        R65Expect(Ord(')'));
+        R65InsMode(Mn, R65MIzX, O);
+      End
+      Else
+      Begin
+        R65Expect(Ord(')'));
+        If R65IsSym(Ord(',')) Then
+        Begin
+          R65Adv;
+          R65ExpectKw('Y');
+          R65InsMode(Mn, R65MIzY, O);
+        End
+        Else R65InsMode(Mn, R65MInd, O);
+      End;
+      Continue;
+    End;
+    R65AsmExpr(O);
+    Zp := R65OpdZp(O);
+    M := 0;
+    If R65IsSym(Ord(',')) Then
+    Begin
+      R65Adv;
+      If R65IsKw('X') Then M := 1
+      Else If R65IsKw('Y') Then M := 2
+      Else R65Fatal('X ou Y attendu');
+      R65Adv;
+    End;
+    If Zp And (R65Opc[Mn, R65MZp + M] >= 0) Then R65InsMode(Mn, R65MZp + M, O)
+    Else R65InsMode(Mn, R65MAbs + M, O);
+    If (Mn = R65MnJSR) Or (Mn = R65MnJMP) Then R65FlagsA := False;
+  End;
+  R65Adv;
+  R65FlagsA := False;
+  R65InAsm := False;
+End;
+{ ---------------------------------------------------------------- }
+{ Instructions                                                       }
+{ ---------------------------------------------------------------- }
+
+Procedure R65Statement; Forward;
+Procedure R65PlaceVar(S, T : LongInt; Abs : LongInt); Forward;
+
+{ variable cachee (limite d'une boucle, selecteur d'un Case) }
+Function R65HiddenVar(T : LongInt) : LongInt;
+Var S : LongInt;
+Begin
+  S := R65AddSym('$T' + R65IStr(R65NSy), R65SkVar);
+  R65PlaceVar(S, T, -1);
+  R65HiddenVar := S;
+End;
+
+Procedure R65StoreVar(S, W : LongInt);
+Var O : TR65Opd;
+Begin
+  R65VarOpd(S, 0, O);
+  R65Ins(R65MnSTA, O, 0);
+  If W = 2 Then
+  Begin
+    R65VarOpd(S, 1, O);
+    R65Ins(R65MnSTX, O, 0);
+  End;
+End;
+
+{ cible := valeur de V }
+Procedure R65GenAssign(T, V : LongInt);
+Var W, S, E, Ty, VS, IxN, K : LongInt; O, Lo, Hi : TR65Opd; Small : Boolean;
+Begin
+  K := R65Nd^[T].K;
+  W := R65NSize(T);
+  Case K Of
+    R65NVar :
+      Begin
+        S := R65Nd^[T].Sym;
+        { V := V + 1 / V := V - 1 }
+        If (R65Nd^[V].K = R65NBin) And ((R65Nd^[V].Op = R65OAdd) Or (R65Nd^[V].Op = R65OSub)) And
+           (R65Nd^[R65Nd^[V].L].K = R65NVar) And (R65Nd^[R65Nd^[V].L].Sym = S) And
+           R65IsConstN(R65Nd^[V].R) And (R65Nd^[R65Nd^[V].R].V = 1) Then
+        Begin
+          R65VarOpd(S, 0, O);
+          If R65Nd^[V].Op = R65OAdd Then
+          Begin
+            R65Ins(R65MnINC, O, 0);
+            If W = 2 Then
+            Begin
+              E := R65NewLbl;
+              R65Br(R65MnBNE, E);
+              R65VarOpd(S, 1, O);
+              R65Ins(R65MnINC, O, 0);
+              R65PlaceLbl(E);
+            End;
+          End
+          Else
+          Begin
+            If W = 2 Then
+            Begin
+              E := R65NewLbl;
+              R65Ins(R65MnLDA, O, 0);
+              R65Br(R65MnBNE, E);
+              R65VarOpd(S, 1, O);
+              R65Ins(R65MnDEC, O, 0);
+              R65PlaceLbl(E);
+              R65VarOpd(S, 0, O);
+            End;
+            R65Ins(R65MnDEC, O, 0);
+          End;
+          R65FlagsA := False;
+          Exit;
+        End;
+        R65GenVal(V, W);
+        R65StoreVar(S, W);
+      End;
+    R65NArr :
+      Begin
+        S := R65Nd^[T].Sym; Ty := R65Sy^[S].Typ; E := R65ElemSize(S);
+        If R65Sy^[S].K = R65SkTConst Then R65Fatal('affectation d''une constante');
+        If R65Simple(T, Lo, Hi) Then
+        Begin
+          R65GenVal(V, W);
+          R65Ins(R65MnSTA, Lo, 0);
+          If W = 2 Then R65Ins(R65MnSTX, Hi, 0);
+          Exit;
+        End;
+        Small := R65ArrSmall(S);
+        If Small Then
+        Begin
+          { index dans Y : simple -> charge apres la valeur }
+          R65VarOpd(S, -R65Ty[Ty].Lo * E, O);
+          If O.VK = R65VConst Then O.Off := O.Off And $FFFF;
+          If R65Simple(R65Nd^[T].L, Lo, Hi) And (E = 1) Then
+          Begin
+            R65GenVal(V, W);
+            R65Ins(R65MnLDY, Lo, 0);
+          End
+          Else
+          Begin
+            R65GenVal(R65Nd^[T].L, 1);
+            If E = 2 Then R65Imp(R65MnASL);
+            R65Imp(R65MnPHA);
+            R65GenVal(V, W);
+            R65InsAbs(R65MnSTA, R65TmpA, 0);
+            R65Imp(R65MnPLA);
+            R65Imp(R65MnTAY);
+            R65InsAbs(R65MnLDA, R65TmpA, 0);
+          End;
+          If R65OpdZp(O) Then
+          Begin
+            R65AddItem(R65CurChunk, R65IIns, $99, 3, O.VK, 0, O.Sym, O.Off);
+            If W = 2 Then
+            Begin
+              R65Imp(R65MnTXA);
+              R65AddItem(R65CurChunk, R65IIns, $99, 3, O.VK, 0, O.Sym, O.Off + 1);
+            End;
+          End
+          Else
+          Begin
+            R65Ins(R65MnSTA, O, 2);
+            If W = 2 Then
+            Begin
+              R65Imp(R65MnTXA);
+              O.Off := O.Off + 1;
+              R65Ins(R65MnSTA, O, 2);
+            End;
+          End;
+        End
+        Else
+        Begin
+          R65GenVal(V, W);
+          R65Push(W);
+          R65ArrPtr(T);
+          R65Pull(W);
+          If W = 2 Then
+          Begin
+            R65InsImm(R65MnLDY, 0);
+            R65AddItem(R65CurChunk, R65IIns, $91, 2, R65VConst, 0, 0, R65PtrA);
+            R65Imp(R65MnTXA);
+            R65Imp(R65MnINY);
+            R65AddItem(R65CurChunk, R65IIns, $91, 2, R65VConst, 0, 0, R65PtrA);
+          End
+          Else
+          Begin
+            R65InsImm(R65MnLDY, 0);
+            R65AddItem(R65CurChunk, R65IIns, $91, 2, R65VConst, 0, 0, R65PtrA);
+          End;
+        End;
+      End;
+    R65NMem, R65NMemW :
+      Begin
+        If R65IsConstN(R65Nd^[T].L) Then
+        Begin
+          R65GenVal(V, W);
+          R65InsAbs(R65MnSTA, R65Nd^[R65Nd^[T].L].V And $FFFF, 0);
+          If W = 2 Then R65InsAbs(R65MnSTX, (R65Nd^[R65Nd^[T].L].V + 1) And $FFFF, 0);
+          Exit;
+        End;
+        If R65ZpIndir(R65Nd^[T].L, VS, IxN) And ((IxN < 0) Or R65Simple(IxN, Lo, Hi)) Then
+        Begin
+          R65GenVal(V, W);
+          R65VarOpd(VS, 0, O);
+          R65LoadY(IxN, 0);
+          R65AddItem(R65CurChunk, R65IIns, $91, 2, O.VK, 0, O.Sym, O.Off);
+          If W = 2 Then
+          Begin
+            R65Imp(R65MnTXA);
+            R65Imp(R65MnINY);
+            R65AddItem(R65CurChunk, R65IIns, $91, 2, O.VK, 0, O.Sym, O.Off);
+          End;
+          Exit;
+        End;
+        R65GenVal(V, W);
+        R65Push(W);
+        R65GenVal(R65Nd^[T].L, 2);
+        R65InsAbs(R65MnSTA, R65PtrA, 0);
+        R65InsAbs(R65MnSTX, R65PtrA + 1, 0);
+        R65Pull(W);
+        R65InsImm(R65MnLDY, 0);
+        R65AddItem(R65CurChunk, R65IIns, $91, 2, R65VConst, 0, 0, R65PtrA);
+        If W = 2 Then
+        Begin
+          R65Imp(R65MnTXA);
+          R65Imp(R65MnINY);
+          R65AddItem(R65CurChunk, R65IIns, $91, 2, R65VConst, 0, 0, R65PtrA);
+        End;
+      End;
+  Else
+    R65Fatal('cible d''affectation invalide');
+  End;
+  R65FlagsA := False;
+End;
+
+{ cible d'une affectation ou de Inc/Dec }
+Function R65Target : LongInt;
+Var N, S, A, PI : LongInt; Id : String;
+Begin
+  Id := R65TokText(R65P);
+  If (Id = 'MEM') Or (Id = 'MEMW') Then
+  Begin
+    R65Adv;
+    R65Expect(Ord('['));
+    A := R65ParseExpr;
+    R65Expect(Ord(']'));
+    If Id = 'MEM' Then
+    Begin
+      N := R65NewNode(R65NMem); R65Nd^[N].Typ := R65TByte;
+    End
+    Else
+    Begin
+      N := R65NewNode(R65NMemW); R65Nd^[N].Typ := R65TWord;
+    End;
+    R65Nd^[N].L := A;
+    R65Target := N;
+    Exit;
+  End;
+  S := R65Find(Id);
+  If S < 0 Then R65Fatal('identificateur inconnu : ' + Id);
+  R65Adv;
+  If R65Sy^[S].K = R65SkProc Then
+  Begin
+    PI := R65Sy^[S].Val;
+    If (PI <> R65CurProc) Or (R65Pr^[PI].ResVar < 0) Then R65Fatal('affectation invalide : ' + Id);
+    S := R65Pr^[PI].ResVar;
+  End;
+  If R65Sy^[S].K <> R65SkVar Then R65Fatal('variable attendue : ' + Id);
+  R65Target := R65VarNode(S);
+End;
+
+Procedure R65IncDec(IsInc : Boolean);
+Var T, V, Mk, Op : LongInt;
+Begin
+  R65Adv;
+  R65Expect(Ord('('));
+  Mk := R65NNd;
+  T := R65Target;
+  If R65IsSym(Ord(',')) Then
+  Begin
+    R65Adv;
+    V := R65ParseExpr;
+  End
+  Else V := R65MkConst(1);
+  R65Expect(Ord(')'));
+  If IsInc Then Op := R65OAdd Else Op := R65OSub;
+  R65GenAssign(T, R65MkBin(Op, T, V));
+  R65NNd := Mk;
+End;
+
+Procedure R65CallStmt(PI : LongInt);
+Var N : LongInt;
+Begin
+  N := R65NewNode(R65NCall);
+  R65Nd^[N].Sym := PI;
+  R65ParseCallArgs(PI, N);
+  R65GenCall(PI, N);
+End;
+
+Procedure R65IfStmt;
+Var C, LElse, LEnd, Mk : LongInt;
+Begin
+  R65Adv;
+  Mk := R65NNd;
+  C := R65ParseExpr;
+  R65ExpectKw('THEN');
+  LElse := R65NewLbl;
+  R65GenCond(C, LElse, False);
+  R65NNd := Mk;
+  R65Statement;
+  If R65IsKw('ELSE') Then
+  Begin
+    R65Adv;
+    LEnd := R65NewLbl;
+    R65Jmp(LEnd);
+    R65PlaceLbl(LElse);
+    R65Statement;
+    R65PlaceLbl(LEnd);
+  End
+  Else R65PlaceLbl(LElse);
+End;
+
+Procedure R65PushLoop(B, C : LongInt);
+Begin
+  If R65LoopN > 63 Then R65Fatal('boucles trop imbriquees');
+  R65LoopBrk[R65LoopN] := B; R65LoopCont[R65LoopN] := C;
+  Inc(R65LoopN);
+End;
+
+Procedure R65WhileStmt;
+Var C, LTop, LEnd, Mk : LongInt;
+Begin
+  R65Adv;
+  LTop := R65NewLbl; LEnd := R65NewLbl;
+  R65PlaceLbl(LTop);
+  Mk := R65NNd;
+  C := R65ParseExpr;
+  R65ExpectKw('DO');
+  R65GenCond(C, LEnd, False);
+  R65NNd := Mk;
+  R65PushLoop(LEnd, LTop);
+  R65Statement;
+  Dec(R65LoopN);
+  R65Jmp(LTop);
+  R65PlaceLbl(LEnd);
+End;
+
+Procedure R65RepeatStmt;
+Var C, LTop, LEnd, LCont, Mk : LongInt;
+Begin
+  R65Adv;
+  LTop := R65NewLbl; LEnd := R65NewLbl; LCont := R65NewLbl;
+  R65PlaceLbl(LTop);
+  R65PushLoop(LEnd, LCont);
+  While Not R65IsKw('UNTIL') Do
+  Begin
+    R65Statement;
+    If R65IsSym(Ord(';')) Then R65Adv
+    Else If Not R65IsKw('UNTIL') Then R65Fatal('; ou UNTIL attendu');
+  End;
+  Dec(R65LoopN);
+  R65Adv;
+  R65PlaceLbl(LCont);
+  Mk := R65NNd;
+  C := R65ParseExpr;
+  R65GenCond(C, LTop, False);
+  R65NNd := Mk;
+  R65PlaceLbl(LEnd);
+End;
+
+Procedure R65ForStmt;
+Var S, VN, A, B, LTop, LEnd, LCont, Lim, W, Mk, LimV : LongInt; Down, ConstLim : Boolean;
+    O : TR65Opd; Id : String;
+Begin
+  R65Adv;
+  Id := R65GetIdent;
+  S := R65Find(Id);
+  If (S < 0) Or (R65Sy^[S].K <> R65SkVar) Or (R65Ty[R65Sy^[S].Typ].K <> R65KScalar) Then
+    R65Fatal('variable de boucle attendue : ' + Id);
+  W := R65TySize(R65Sy^[S].Typ);
+  R65Expect(R65SyAssign);
+  Mk := R65NNd;
+  A := R65ParseExpr;
+  If R65IsKw('TO') Then Down := False
+  Else If R65IsKw('DOWNTO') Then Down := True
+  Else R65Fatal('TO ou DOWNTO attendu');
+  R65Adv;
+  B := R65ParseExpr;
+  R65ExpectKw('DO');
+  LTop := R65NewLbl; LEnd := R65NewLbl; LCont := R65NewLbl;
+  ConstLim := R65IsConstN(B);
+  LimV := 0;
+  If ConstLim Then LimV := R65Nd^[B].V;
+  Lim := -1;
+  If Not ConstLim Then
+  Begin
+    Lim := R65HiddenVar(R65Sy^[S].Typ);
+    R65GenVal(B, W);
+    R65StoreVar(Lim, W);
+  End;
+  R65GenVal(A, W);
+  R65StoreVar(S, W);
+  { boucle vide ? }
+  VN := R65NewNode(R65NVar);
+  R65Nd^[VN].Sym := S; R65Nd^[VN].Typ := R65Sy^[S].Typ;
+  If ConstLim Then B := R65MkConst(LimV)
+  Else
+  Begin
+    B := R65NewNode(R65NVar);
+    R65Nd^[B].Sym := Lim; R65Nd^[B].Typ := R65Sy^[S].Typ;
+  End;
+  R65Nd^[B].Typ := R65Sy^[S].Typ;
+  If Not (R65IsConstN(A) And ConstLim) Then
+  Begin
+    If Down Then R65GenCmp(R65OLt, VN, B, LEnd) Else R65GenCmp(R65OGt, VN, B, LEnd);
+  End
+  Else If (Not Down And (R65Nd^[A].V > LimV)) Or (Down And (R65Nd^[A].V < LimV)) Then R65Jmp(LEnd);
+  R65NNd := Mk;
+  R65PlaceLbl(LTop);
+  R65PushLoop(LEnd, LCont);
+  R65Statement;
+  Dec(R65LoopN);
+  R65PlaceLbl(LCont);
+  Mk := R65NNd;
+  VN := R65NewNode(R65NVar);
+  R65Nd^[VN].Sym := S; R65Nd^[VN].Typ := R65Sy^[S].Typ;
+  If ConstLim Then B := R65MkConst(LimV)
+  Else
+  Begin
+    B := R65NewNode(R65NVar);
+    R65Nd^[B].Sym := Lim; R65Nd^[B].Typ := R65Sy^[S].Typ;
+  End;
+  R65Nd^[B].Typ := R65Sy^[S].Typ;
+  R65GenCmp(R65OEq, VN, B, LEnd);
+  R65NNd := Mk;
+  R65VarOpd(S, 0, O);
+  If Not Down Then
+  Begin
+    R65Ins(R65MnINC, O, 0);
+    If W = 2 Then
+    Begin
+      R65Br(R65MnBNE, LTop);
+      R65VarOpd(S, 1, O);
+      R65Ins(R65MnINC, O, 0);
+    End;
+  End
+  Else
+  Begin
+    If W = 2 Then
+    Begin
+      R65Ins(R65MnLDA, O, 0);
+      A := R65NewLbl;
+      R65Br(R65MnBNE, A);
+      R65VarOpd(S, 1, O);
+      R65Ins(R65MnDEC, O, 0);
+      R65PlaceLbl(A);
+      R65VarOpd(S, 0, O);
+    End;
+    R65Ins(R65MnDEC, O, 0);
+  End;
+  R65Jmp(LTop);
+  R65PlaceLbl(LEnd);
+End;
+
+Procedure R65CaseStmt;
+Var Sel, SV, W, LEnd, LNext, LBody, LSkip, A, B, Mk, Mk2 : LongInt; Ty : LongInt; N1, N2 : LongInt;
+    More : Boolean;
+Begin
+  R65Adv;
+  Mk := R65NNd;
+  Sel := R65ParseExpr;
+  R65ExpectKw('OF');
+  W := R65NSize(Sel);
+  Ty := R65Nd^[Sel].Typ;
+  If Ty = R65TBool Then Ty := R65TByte;
+  If (R65Nd^[Sel].K = R65NVar) And (R65TySize(R65Nd^[Sel].Typ) = W) Then
+    SV := R65Nd^[Sel].Sym                 { variable simple : pas de copie }
+  Else
+  Begin
+    SV := R65HiddenVar(Ty);
+    R65GenVal(Sel, W);
+    R65StoreVar(SV, W);
+  End;
+  R65NNd := Mk;
+  LEnd := R65NewLbl;
+  While Not R65IsKw('END') And Not R65IsKw('ELSE') Do
+  Begin
+    LNext := R65NewLbl; LBody := R65NewLbl;
+    More := True;
+    While More Do
+    Begin
+      Mk2 := R65NNd;
+      A := R65ConstExpr;
+      B := A;
+      If R65IsSym(R65SyDotDot) Then
+      Begin
+        R65Adv;
+        B := R65ConstExpr;
+      End;
+      More := R65IsSym(Ord(','));
+      If More Then R65Adv;
+      N1 := R65NewNode(R65NVar);
+      R65Nd^[N1].Sym := SV; R65Nd^[N1].Typ := Ty;
+      If A = B Then
+      Begin
+        N2 := R65MkConst(A);
+        If More Then R65GenCmp(R65OEq, N1, N2, LBody) Else R65GenCmp(R65ONe, N1, N2, LNext);
+      End
+      Else If More Then
+      Begin
+        LSkip := R65NewLbl;
+        R65GenCmp(R65OLt, N1, R65MkConst(A), LSkip);
+        N1 := R65NewNode(R65NVar);
+        R65Nd^[N1].Sym := SV; R65Nd^[N1].Typ := Ty;
+        R65GenCmp(R65OLe, N1, R65MkConst(B), LBody);
+        R65PlaceLbl(LSkip);
+      End
+      Else
+      Begin
+        R65GenCmp(R65OLt, N1, R65MkConst(A), LNext);
+        N1 := R65NewNode(R65NVar);
+        R65Nd^[N1].Sym := SV; R65Nd^[N1].Typ := Ty;
+        R65GenCmp(R65OGt, N1, R65MkConst(B), LNext);
+      End;
+      R65NNd := Mk2;
+    End;
+    R65Expect(Ord(':'));
+    R65PlaceLbl(LBody);
+    R65Statement;
+    R65Jmp(LEnd);
+    R65PlaceLbl(LNext);
+    If R65IsSym(Ord(';')) Then R65Adv;
+  End;
+  If R65IsKw('ELSE') Then
+  Begin
+    R65Adv;
+    While Not R65IsKw('END') Do
+    Begin
+      R65Statement;
+      If R65IsSym(Ord(';')) Then R65Adv
+      Else If Not R65IsKw('END') Then R65Fatal('; ou END attendu');
+    End;
+  End;
+  R65ExpectKw('END');
+  R65PlaceLbl(LEnd);
+End;
+
+Procedure R65Compound;
+Begin
+  R65ExpectKw('BEGIN');
+  While Not R65IsKw('END') Do
+  Begin
+    R65Statement;
+    If R65IsSym(Ord(';')) Then R65Adv
+    Else If Not R65IsKw('END') Then R65Fatal('; ou END attendu');
+  End;
+  R65Adv;
+End;
+
+Procedure R65Statement;
+Var Id : String; S, T, V, Mk : LongInt;
+Begin
+  R65SkipDirs;
+  If R65IsSym(Ord(';')) Or R65IsKw('END') Or R65IsKw('UNTIL') Or R65IsKw('ELSE') Then Exit;
+  If R65Tk^[R65P].K <> R65TkId Then R65Fatal('instruction attendue');
+  Id := R65TokText(R65P);
+  If Id = 'BEGIN' Then R65Compound
+  Else If Id = 'IF' Then R65IfStmt
+  Else If Id = 'WHILE' Then R65WhileStmt
+  Else If Id = 'REPEAT' Then R65RepeatStmt
+  Else If Id = 'FOR' Then R65ForStmt
+  Else If Id = 'CASE' Then R65CaseStmt
+  Else If Id = 'ASM' Then R65AsmBlock
+  Else If (Id = 'EXIT') And (R65Find(Id) < 0) Then
+  Begin
+    R65Adv;
+    If R65CurProc >= 0 Then R65Jmp(R65Pr^[R65CurProc].ExitLbl);
+  End
+  Else If (Id = 'BREAK') And (R65Find(Id) < 0) Then
+  Begin
+    R65Adv;
+    If R65LoopN = 0 Then R65Fatal('Break hors d''une boucle');
+    R65Jmp(R65LoopBrk[R65LoopN - 1]);
+  End
+  Else If (Id = 'CONTINUE') And (R65Find(Id) < 0) Then
+  Begin
+    R65Adv;
+    If R65LoopN = 0 Then R65Fatal('Continue hors d''une boucle');
+    R65Jmp(R65LoopCont[R65LoopN - 1]);
+  End
+  Else If ((Id = 'INC') Or (Id = 'DEC')) And (R65Find(Id) < 0) Then R65IncDec(Id = 'INC')
+  Else If (Id = 'PUSH') And (R65Find(Id) < 0) Then
+  Begin
+    R65Adv;
+    R65Expect(Ord('('));
+    Mk := R65NNd;
+    V := R65ParseExpr;
+    R65Expect(Ord(')'));
+    R65GenVal(V, 1);
+    R65Imp(R65MnPHA);
+    R65NNd := Mk;
+  End
+  Else
+  Begin
+    S := R65Find(Id);
+    If (S >= 0) And (R65Sy^[S].K = R65SkProc) And Not ((R65Sy^[S].Val = R65CurProc) And
+       (R65Tk^[R65PeekIdx].K = R65TkSym) And (R65Tk^[R65PeekIdx].V = R65SyAssign)) Then
+    Begin
+      R65Adv;
+      Mk := R65NNd;
+      R65CallStmt(R65Sy^[S].Val);
+      R65NNd := Mk;
+    End
+    Else
+    Begin
+      Mk := R65NNd;
+      T := R65Target;
+      R65Expect(R65SyAssign);
+      V := R65ParseExpr;
+      R65GenAssign(T, V);
+      R65NNd := Mk;
+    End;
+  End;
+End;
+{ ---------------------------------------------------------------- }
+{ Declarations                                                       }
+{ ---------------------------------------------------------------- }
+
+Function R65ParseType : LongInt;
+Var Id : String; S, Lo, Hi, E : LongInt;
+Begin
+  If R65IsKw('ARRAY') Then
+  Begin
+    R65Adv;
+    Lo := 0; Hi := -1;
+    If R65IsSym(Ord('[')) Then
+    Begin
+      R65Adv;
+      Lo := R65ConstExpr;
+      R65Expect(R65SyDotDot);
+      Hi := R65ConstExpr;
+      R65Expect(Ord(']'));
+      If Hi < Lo Then R65Fatal('bornes de tableau invalides');
+    End;
+    R65ExpectKw('OF');
+    E := R65ParseType;
+    If R65Ty[E].K <> R65KScalar Then R65Fatal('tableaux a une dimension seulement');
+    R65ParseType := R65NewType(R65KArray, (Hi - Lo + 1) * R65TySize(E), E, Lo, Hi - Lo + 1);
+    Exit;
+  End;
+  Id := R65GetIdent;
+  S := R65Find(Id);
+  If (S < 0) Or (R65Sy^[S].K <> R65SkType) Then R65Fatal('type inconnu : ' + Id);
+  R65ParseType := R65Sy^[S].Val;
+End;
+
+{ initialisation d'une constante typee : elements ajoutes au morceau C }
+Procedure R65InitElem(C, ET : LongInt; Var Count : LongInt);
+Var I, S, N, Mk, Sel : LongInt; Id : String;
+Begin
+  { chaine : un octet par caractere }
+  If (R65Tk^[R65P].K = R65TkStr) And (R65TySize(ET) = 1) And
+     Not ((R65Tk^[R65PeekIdx].K = R65TkSym) And (R65Tk^[R65PeekIdx].V <> Ord(',')) And
+          (R65Tk^[R65PeekIdx].V <> Ord(')')) And (R65Tk^[R65PeekIdx].V <> Ord(';'))) Then
+  Begin
+    For I := 0 To R65Tk^[R65P].V - 1 Do
+      R65AddItem(C, R65IByte, R65Pool^[R65Tk^[R65P].S + I], 1, 0, 0, 0, 0);
+    Count := Count + R65Tk^[R65P].V;
+    R65Adv;
+    Exit;
+  End;
+  { adresse d'une procedure, d'une constante typee ou d'une variable }
+  Sel := 0;
+  If R65IsSym(Ord('<')) Then Begin Sel := 1; R65Adv; End
+  Else If R65IsSym(Ord('>')) Then Begin Sel := 2; R65Adv; End;
+  If R65IsSym(Ord('@')) Or ((R65Tk^[R65P].K = R65TkId) And (R65Find(R65TokText(R65P)) >= 0) And
+     (R65Sy^[R65Find(R65TokText(R65P))].K In [R65SkProc, R65SkTConst])) Then
+  Begin
+    If R65IsSym(Ord('@')) Then R65Adv;
+    Id := R65GetIdent;
+    S := R65Find(Id);
+    If S < 0 Then R65Fatal('identificateur inconnu : ' + Id);
+    N := 0;
+    If R65IsSym(Ord('+')) Then
+    Begin
+      R65Adv;
+      N := R65ConstExpr;
+    End
+    Else If R65IsSym(Ord('-')) Then
+    Begin
+      R65Adv;
+      N := -R65ConstExpr;
+    End;
+    Case R65Sy^[S].K Of
+      R65SkProc :
+        If R65Pr^[R65Sy^[S].Val].Ext Then
+        Begin
+          If Sel = 0 Then R65AddItem(C, R65IWord, 0, 2, R65VConst, 0, 0, R65Pr^[R65Sy^[S].Val].ExtAddr + N)
+          Else R65AddItem(C, R65IByte, 0, 1, R65VConst, Sel, 0, R65Pr^[R65Sy^[S].Val].ExtAddr + N);
+        End
+        Else
+        Begin
+          If Sel = 0 Then R65AddItem(C, R65IWord, 0, 2, R65VChunk, 0, R65Pr^[R65Sy^[S].Val].Chunk, N)
+          Else R65AddItem(C, R65IByte, 0, 1, R65VChunk, Sel, R65Pr^[R65Sy^[S].Val].Chunk, N);
+          If R65NTc < 100000 Then
+          Begin
+            R65TcFrom^[R65NTc] := C; R65TcTo^[R65NTc] := R65Sy^[S].Val;
+            Inc(R65NTc);
+          End;
+        End;
+      R65SkTConst :
+        If Sel = 0 Then R65AddItem(C, R65IWord, 0, 2, R65VChunk, 0, R65Sy^[S].Chunk, N)
+        Else R65AddItem(C, R65IByte, 0, 1, R65VChunk, Sel, R65Sy^[S].Chunk, N);
+      R65SkVar :
+        If R65Sy^[S].Fr <> 0 Then R65Fatal('adresse d''une variable locale')
+        Else If Sel = 0 Then R65AddItem(C, R65IWord, 0, 2, R65VConst, 0, 0, R65Sy^[S].Val + N)
+        Else R65AddItem(C, R65IByte, 0, 1, R65VConst, Sel, 0, R65Sy^[S].Val + N);
+    Else
+      R65Fatal('adresse attendue');
+    End;
+    If (Sel = 0) And (R65TySize(ET) <> 2) Then R65Fatal('une adresse demande un element de 16 bits');
+    If Sel = 0 Then Count := Count + 1 Else Count := Count + 1;
+    Exit;
+  End;
+  Mk := R65NNd;
+  N := R65ConstExpr;
+  R65NNd := Mk;
+  If Sel = 1 Then N := N And $FF Else If Sel = 2 Then N := (N Shr 8) And $FF;
+  If R65TySize(ET) = 1 Then R65AddItem(C, R65IByte, N And $FF, 1, 0, 0, 0, 0)
+  Else R65AddItem(C, R65IWord, 0, 2, R65VConst, 0, 0, N And $FFFF);
+  Inc(Count);
+End;
+
+Procedure R65TypedConst(S : LongInt);
+Var T, C, Cnt, ET : LongInt;
+Begin
+  T := R65ParseType;
+  R65Expect(Ord('='));
+  C := R65NewChunk(R65Sy^[S].Name, R65NextOrg, -1);
+  R65NextOrg := -1;
+  R65Sy^[S].K := R65SkTConst;
+  R65Sy^[S].Chunk := C;
+  Cnt := 0;
+  If R65Ty[T].K = R65KArray Then
+  Begin
+    ET := R65Ty[T].Elem;
+    If R65Tk^[R65P].K = R65TkStr Then R65InitElem(C, ET, Cnt)
+    Else
+    Begin
+      R65Expect(Ord('('));
+      Repeat
+        R65InitElem(C, ET, Cnt);
+        If Not R65IsSym(Ord(',')) Then Break;
+        R65Adv;
+      Until False;
+      R65Expect(Ord(')'));
+    End;
+    If R65Ty[T].Cnt = 0 Then
+    Begin
+      { Array Of T : la taille vient de l'initialisation }
+      T := R65NewType(R65KArray, Cnt * R65TySize(ET), ET, 0, Cnt);
+    End
+    Else If Cnt <> R65Ty[T].Cnt Then
+      R65Fatal('nombre d''elements incorrect (' + R65IStr(Cnt) + ' au lieu de ' + R65IStr(R65Ty[T].Cnt) + ')');
+  End
+  Else R65InitElem(C, T, Cnt);
+  R65Sy^[S].Typ := T;
+End;
+
+Procedure R65ConstSection;
+Var Id : String; S, N, Mk : LongInt;
+Begin
+  R65Adv;
+  While (R65Tk^[R65P].K = R65TkId) And Not R65Reserved(R65TokText(R65P)) Do
+  Begin
+    Id := R65GetIdent;
+    If R65IsSym(Ord(':')) Then
+    Begin
+      R65Adv;
+      S := R65AddSym(Id, R65SkTConst);
+      R65TypedConst(S);
+    End
+    Else
+    Begin
+      R65Expect(Ord('='));
+      If (R65Tk^[R65P].K = R65TkStr) And (R65Tk^[R65P].V <> 1) And
+         ((R65Tk^[R65PeekIdx].K = R65TkSym) And (R65Tk^[R65PeekIdx].V = Ord(';'))) Then
+      Begin
+        S := R65AddSym(Id, R65SkStrC);
+        R65Sy^[S].Chunk := R65Tk^[R65P].S;
+        R65Sy^[S].Len := R65Tk^[R65P].V;
+        R65Sy^[S].Val := -1;
+        R65Adv;
+      End
+      Else
+      Begin
+        Mk := R65NNd;
+        N := R65ParseExpr;
+        If Not R65IsConstN(N) Then R65Fatal('expression constante attendue');
+        S := R65AddSym(Id, R65SkConst);
+        R65Sy^[S].Val := R65Nd^[N].V;
+        If (R65Nd^[N].Typ = R65TChar) Or (R65Nd^[N].Typ = R65TBool) Then R65Sy^[S].Typ := R65Nd^[N].Typ;
+        R65NNd := Mk;
+      End;
+    End;
+    R65Expect(Ord(';'));
+  End;
+End;
+
+Procedure R65TypeSection;
+Var Id : String; S : LongInt;
+Begin
+  R65Adv;
+  While (R65Tk^[R65P].K = R65TkId) And Not R65Reserved(R65TokText(R65P)) Do
+  Begin
+    Id := R65GetIdent;
+    R65Expect(Ord('='));
+    S := R65AddSym(Id, R65SkType);
+    R65Sy^[S].Val := R65ParseType;
+    R65Expect(Ord(';'));
+  End;
+End;
+
+{ variable : Absolute, sinon cadre de la procedure ou zone $RAM }
+Procedure R65PlaceVar(S, T : LongInt; Abs : LongInt);
+Begin
+  R65Sy^[S].Typ := T;
+  If Abs >= 0 Then
+  Begin
+    R65Sy^[S].Fr := 0; R65Sy^[S].Val := Abs;
+  End
+  Else If R65CurProc > 0 Then
+  Begin
+    R65Sy^[S].Fr := R65CurProc;
+    R65Sy^[S].Val := R65Pr^[R65CurProc].FSize;
+    R65Pr^[R65CurProc].FSize := R65Pr^[R65CurProc].FSize + R65TySize(T);
+  End
+  Else
+  Begin
+    R65Sy^[S].Fr := 0; R65Sy^[S].Val := R65RamPtr;
+    R65RamPtr := R65RamPtr + R65TySize(T);
+    If R65RamPtr > R65RamHi + 1 Then R65Fatal('zone {$RAM} pleine');
+  End;
+End;
+
+Procedure R65VarSection;
+Var Names : Array[0..31] Of String[39]; N, I, T, S, Abs : LongInt;
+Begin
+  R65Adv;
+  While (R65Tk^[R65P].K = R65TkId) And Not R65Reserved(R65TokText(R65P)) Do
+  Begin
+    N := 0;
+    Repeat
+      If N > 31 Then R65Fatal('trop de variables dans une declaration');
+      Names[N] := R65GetIdent;
+      Inc(N);
+      If Not R65IsSym(Ord(',')) Then Break;
+      R65Adv;
+    Until False;
+    R65Expect(Ord(':'));
+    T := R65ParseType;
+    Abs := -1;
+    If R65IsKw('ABSOLUTE') Then
+    Begin
+      R65Adv;
+      Abs := R65ConstExpr;
+    End;
+    For I := 0 To N - 1 Do
+    Begin
+      S := R65AddSym(Names[I], R65SkVar);
+      R65PlaceVar(S, T, Abs);
+      If Abs >= 0 Then Abs := Abs + R65TySize(T);
+    End;
+    R65Expect(Ord(';'));
+  End;
+End;
+
+Function R65NewProc(S : LongInt) : LongInt;
+Var I : LongInt;
+Begin
+  If R65NPr > 2990 Then R65Fatal('trop de procedures');
+  I := R65NPr;
+  Inc(R65NPr);
+  FillChar(R65Pr^[I], SizeOf(TR65Proc), 0);
+  R65Pr^[I].Sym := S;
+  R65Pr^[I].ResVar := -1;
+  R65Pr^[I].Region := R65CurRegion;
+  R65Pr^[I].ExitLbl := -1;
+  R65Pr^[I].Chunk := R65NewChunk(R65Sy^[S].Name, R65NextOrg, I);
+  R65NextOrg := -1;
+  R65NewProc := I;
+End;
+
+Procedure R65Block; Forward;
+
+Procedure R65ProcDecl;
+Var IsFunc, Again : Boolean; Id : String; S, PI, OldScope, N, I, T, K, SaveChunk, SaveProc : LongInt;
+    Names : Array[0..11] Of String[39]; NN : LongInt; O : TR65Opd;
+Begin
+  IsFunc := R65IsKw('FUNCTION');
+  R65Adv;
+  Id := R65GetIdent;
+  S := R65FindIn(Id, 0);
+  Again := (S >= 0) And (R65Sy^[S].K = R65SkProc) And Not R65Pr^[R65Sy^[S].Val].Defined;
+  If Again Then
+  Begin
+    PI := R65Sy^[S].Val;
+    If R65NextOrg >= 0 Then
+    Begin
+      R65Ch^[R65Pr^[PI].Chunk].Org := R65NextOrg;
+      R65NextOrg := -1;
+    End;
+  End
+  Else
+  Begin
+    S := R65AddSym(Id, R65SkProc);
+    PI := R65NewProc(S);
+    R65Sy^[S].Val := PI;
+  End;
+  OldScope := R65Scope;
+  R65Scope := PI;
+  SaveProc := R65CurProc;
+  R65CurProc := PI;
+  { parametres }
+  N := 0;
+  If R65IsSym(Ord('(')) Then
+  Begin
+    R65Adv;
+    Repeat
+      NN := 0;
+      Repeat
+        Names[NN] := R65GetIdent;
+        Inc(NN);
+        If Not R65IsSym(Ord(',')) Then Break;
+        R65Adv;
+      Until False;
+      R65Expect(Ord(':'));
+      T := R65ParseType;
+      If R65Ty[T].K <> R65KScalar Then R65Fatal('parametre scalaire attendu');
+      For K := 0 To NN - 1 Do
+      Begin
+        If N > 11 Then R65Fatal('trop de parametres');
+        If Not Again Then
+        Begin
+          I := R65AddSym(Names[K], R65SkVar);
+          R65PlaceVar(I, T, -1);
+          R65Pr^[PI].Par[N] := I;
+        End;
+        Inc(N);
+      End;
+      If Not R65IsSym(Ord(';')) Then Break;
+      R65Adv;
+    Until False;
+    R65Expect(Ord(')'));
+  End;
+  If Again Then
+  Begin
+    If (N <> 0) And (N <> R65Pr^[PI].NPar) Then R65Fatal('parametres differents de la declaration Forward');
+  End
+  Else R65Pr^[PI].NPar := N;
+  If IsFunc Then
+  Begin
+    R65Expect(Ord(':'));
+    T := R65ParseType;
+    If Not Again Then R65Pr^[PI].ResTyp := T;
+  End;
+  R65Expect(Ord(';'));
+  { modificateurs }
+  While True Do
+  Begin
+    If R65IsKw('ASSEMBLER') Then
+    Begin
+      R65Adv; R65Pr^[PI].Asmb := True; R65Expect(Ord(';'));
+    End
+    Else If R65IsKw('EXTERNAL') Then
+    Begin
+      R65Adv;
+      R65Pr^[PI].Ext := True;
+      R65Pr^[PI].ExtAddr := R65ConstExpr;
+      R65Pr^[PI].Defined := True;
+      If R65Pr^[PI].NPar > 1 Then R65Fatal('External : un seul parametre (dans A)');
+      R65Expect(Ord(';'));
+      R65Scope := OldScope; R65CurProc := SaveProc;
+      Exit;
+    End
+    Else If R65IsKw('FORWARD') Then
+    Begin
+      R65Adv;
+      R65Expect(Ord(';'));
+      R65Scope := OldScope; R65CurProc := SaveProc;
+      Exit;
+    End
+    Else Break;
+  End;
+  If R65Pr^[PI].Defined Then R65Fatal('procedure deja definie : ' + Id);
+  { variable du resultat (pas pour une fonction Assembler : resultat dans A/X) }
+  If IsFunc And (R65Pr^[PI].ResVar < 0) And Not R65Pr^[PI].Asmb Then
+  Begin
+    I := R65AddSym('$RESULT', R65SkVar);
+    R65PlaceVar(I, R65Pr^[PI].ResTyp, -1);
+    R65Pr^[PI].ResVar := I;
+  End;
+  R65Pr^[PI].Defined := True;
+  { declarations locales }
+  While R65IsKw('VAR') Or R65IsKw('CONST') Or R65IsKw('TYPE') Do
+  Begin
+    If R65IsKw('VAR') Then R65VarSection
+    Else If R65IsKw('CONST') Then R65ConstSection
+    Else R65TypeSection;
+  End;
+  SaveChunk := R65CurChunk;
+  R65CurChunk := R65Pr^[PI].Chunk;
+  R65FlagsA := False;
+  R65LoopN := 0;
+  R65Pr^[PI].ExitLbl := R65NewLbl;
+  If R65Pr^[PI].Asmb Then
+  Begin
+    If Not R65IsKw('ASM') Then R65Fatal('ASM attendu (procedure Assembler)');
+    R65AsmBlock;
+    R65PlaceLbl(R65Pr^[PI].ExitLbl);
+    { RTS final sauf apres JMP, RTS ou RTI }
+    { dernier element reel (liste chainee) }
+    { (une etiquette de l'utilisateur en fin de bloc demande aussi le RTS) }
+    I := R65Ch^[R65CurChunk].First; T := -1;
+    While I >= 0 Do
+    Begin
+      If (R65It^[I].K <> R65ILbl) Or (R65It^[I].Sym <> R65Pr^[PI].ExitLbl) Then T := I;
+      I := R65It^[I].Next;
+    End;
+    If (T < 0) Or Not ((R65It^[T].K = R65IIns) And ((R65It^[T].Op = $4C) Or (R65It^[T].Op = $6C) Or
+       (R65It^[T].Op = $60) Or (R65It^[T].Op = $40))) Then R65Imp(R65MnRTS);
+  End
+  Else
+  Begin
+    { prologue : le premier parametre arrive dans A (A/X) }
+    If R65Pr^[PI].NPar > 0 Then
+      R65StoreFrame(PI, 0, R65TySize(R65Sy^[R65Pr^[PI].Par[0]].Typ));
+    R65Compound;
+    R65PlaceLbl(R65Pr^[PI].ExitLbl);
+    If R65Pr^[PI].ResVar >= 0 Then
+    Begin
+      R65VarOpd(R65Pr^[PI].ResVar, 0, O);
+      R65Ins(R65MnLDA, O, 0);
+      If R65TySize(R65Pr^[PI].ResTyp) = 2 Then
+      Begin
+        R65VarOpd(R65Pr^[PI].ResVar, 1, O);
+        R65Ins(R65MnLDX, O, 0);
+      End;
+    End;
+    R65Imp(R65MnRTS);
+  End;
+  R65Expect(Ord(';'));
+  { etiquettes de l'assembleur non definies }
+  For I := 0 To R65NSy - 1 Do
+    If (R65Sy^[I].Scope = PI) And (R65Sy^[I].K = R65SkLabel) And (R65LblChunk^[R65Sy^[I].Val] < 0) Then
+      R65Fatal('etiquette non definie : ' + R65Sy^[I].Name);
+  R65CurChunk := SaveChunk;
+  R65Scope := OldScope;
+  R65CurProc := SaveProc;
+End;
+
+Procedure R65Block;
+Begin
+  While True Do
+  Begin
+    R65SkipDirs;
+    If R65IsKw('CONST') Then R65ConstSection
+    Else If R65IsKw('TYPE') Then R65TypeSection
+    Else If R65IsKw('VAR') Then R65VarSection
+    Else If R65IsKw('PROCEDURE') Or R65IsKw('FUNCTION') Then R65ProcDecl
+    Else Break;
+  End;
+End;
+{ ---------------------------------------------------------------- }
+{ Routines d'aide (multiplication, division, decalages)             }
+{ ---------------------------------------------------------------- }
+
+Procedure R65HelpZ(Mn, A : LongInt);
+Begin
+  R65InsAbs(Mn, A, 0);
+End;
+
+Procedure R65EmitHelpers;
+Var L1, L2, L3, L4 : LongInt;
+Begin
+  R65CurProc := -1;
+  { DIVU : A/X / TMP -> A/X, reste dans PTR }
+  If (R65HelpChunk[R65HModU] >= 0) Or (R65HelpChunk[R65HDivS] >= 0) Or (R65HelpChunk[R65HModS] >= 0) Then
+    If R65HelpChunk[R65HDivU] < 0 Then R65HelpChunk[R65HDivU] := R65NewChunk('_aide1', -1, -1);
+  If R65HelpChunk[R65HModS] >= 0 Then
+    If R65HelpChunk[R65HDivS] < 0 Then R65HelpChunk[R65HDivS] := R65NewChunk('_aide2', -1, -1);
+  If R65HelpChunk[R65HDivS] >= 0 Then
+    If R65HelpChunk[R65HNeg] < 0 Then R65HelpChunk[R65HNeg] := R65NewChunk('_aide3', -1, -1);
+  If R65HelpChunk[R65HMul] >= 0 Then
+  Begin
+    R65CurChunk := R65HelpChunk[R65HMul];
+    L1 := R65NewLbl; L2 := R65NewLbl;
+    R65HelpZ(R65MnSTA, R65T2A); R65HelpZ(R65MnSTX, R65T2A + 1);
+    R65InsImm(R65MnLDA, 0);
+    R65HelpZ(R65MnSTA, R65PtrA); R65HelpZ(R65MnSTA, R65PtrA + 1);
+    R65InsImm(R65MnLDY, 16);
+    R65PlaceLbl(L1);
+    R65HelpZ(R65MnLSR, R65TmpA + 1); R65HelpZ(R65MnROR, R65TmpA);
+    R65Br(R65MnBCC, L2);
+    R65Imp(R65MnCLC);
+    R65HelpZ(R65MnLDA, R65PtrA); R65HelpZ(R65MnADC, R65T2A); R65HelpZ(R65MnSTA, R65PtrA);
+    R65HelpZ(R65MnLDA, R65PtrA + 1); R65HelpZ(R65MnADC, R65T2A + 1); R65HelpZ(R65MnSTA, R65PtrA + 1);
+    R65PlaceLbl(L2);
+    R65HelpZ(R65MnASL, R65T2A); R65HelpZ(R65MnROL, R65T2A + 1);
+    R65Imp(R65MnDEY);
+    R65Br(R65MnBNE, L1);
+    R65HelpZ(R65MnLDA, R65PtrA); R65HelpZ(R65MnLDX, R65PtrA + 1);
+    R65Imp(R65MnRTS);
+  End;
+  If R65HelpChunk[R65HDivU] >= 0 Then
+  Begin
+    R65CurChunk := R65HelpChunk[R65HDivU];
+    L1 := R65NewLbl; L2 := R65NewLbl;
+    R65HelpZ(R65MnSTA, R65T2A); R65HelpZ(R65MnSTX, R65T2A + 1);
+    R65InsImm(R65MnLDA, 0);
+    R65HelpZ(R65MnSTA, R65PtrA); R65HelpZ(R65MnSTA, R65PtrA + 1);
+    R65InsImm(R65MnLDY, 16);
+    R65PlaceLbl(L1);
+    R65HelpZ(R65MnASL, R65T2A); R65HelpZ(R65MnROL, R65T2A + 1);
+    R65HelpZ(R65MnROL, R65PtrA); R65HelpZ(R65MnROL, R65PtrA + 1);
+    R65HelpZ(R65MnLDA, R65PtrA); R65Imp(R65MnSEC); R65HelpZ(R65MnSBC, R65TmpA); R65Imp(R65MnTAX);
+    R65HelpZ(R65MnLDA, R65PtrA + 1); R65HelpZ(R65MnSBC, R65TmpA + 1);
+    R65Br(R65MnBCC, L2);
+    R65HelpZ(R65MnSTA, R65PtrA + 1); R65HelpZ(R65MnSTX, R65PtrA);
+    R65HelpZ(R65MnINC, R65T2A);
+    R65PlaceLbl(L2);
+    R65Imp(R65MnDEY);
+    R65Br(R65MnBNE, L1);
+    R65HelpZ(R65MnLDA, R65T2A); R65HelpZ(R65MnLDX, R65T2A + 1);
+    R65Imp(R65MnRTS);
+  End;
+  If R65HelpChunk[R65HModU] >= 0 Then
+  Begin
+    R65CurChunk := R65HelpChunk[R65HModU];
+    R65JsrHelp(R65HDivU);
+    R65HelpZ(R65MnLDA, R65PtrA); R65HelpZ(R65MnLDX, R65PtrA + 1);
+    R65Imp(R65MnRTS);
+  End;
+  If R65HelpChunk[R65HNeg] >= 0 Then
+  Begin
+    R65CurChunk := R65HelpChunk[R65HNeg];
+    R65InsImm(R65MnEOR, $FF); R65Imp(R65MnCLC); R65InsImm(R65MnADC, 1); R65Imp(R65MnPHA);
+    R65Imp(R65MnTXA); R65InsImm(R65MnEOR, $FF); R65InsImm(R65MnADC, 0); R65Imp(R65MnTAX);
+    R65Imp(R65MnPLA);
+    R65Imp(R65MnRTS);
+  End;
+  If R65HelpChunk[R65HDivS] >= 0 Then
+  Begin
+    R65CurChunk := R65HelpChunk[R65HDivS];
+    L1 := R65NewLbl; L2 := R65NewLbl; L3 := R65NewLbl; L4 := R65NewLbl;
+    R65HelpZ(R65MnSTA, R65T2A);
+    R65Imp(R65MnTXA); R65Imp(R65MnPHA);
+    R65HelpZ(R65MnEOR, R65TmpA + 1); R65Imp(R65MnPHA);
+    R65HelpZ(R65MnLDA, R65TmpA + 1);
+    R65Br(R65MnBPL, L1);
+    R65InsImm(R65MnLDA, 0); R65Imp(R65MnSEC); R65HelpZ(R65MnSBC, R65TmpA); R65HelpZ(R65MnSTA, R65TmpA);
+    R65InsImm(R65MnLDA, 0); R65HelpZ(R65MnSBC, R65TmpA + 1); R65HelpZ(R65MnSTA, R65TmpA + 1);
+    R65PlaceLbl(L1);
+    R65HelpZ(R65MnLDA, R65T2A);
+    R65InsImm(R65MnCPX, $80);
+    R65Br(R65MnBCC, L2);
+    R65JsrHelp(R65HNeg);
+    R65PlaceLbl(L2);
+    R65JsrHelp(R65HDivU);
+    R65HelpZ(R65MnSTA, R65T2A);
+    R65Imp(R65MnPLA);
+    R65Br(R65MnBPL, L3);
+    R65HelpZ(R65MnLDA, R65T2A);
+    R65JsrHelp(R65HNeg);
+    R65HelpZ(R65MnSTA, R65T2A);
+    R65PlaceLbl(L3);
+    R65Imp(R65MnPLA);
+    R65Br(R65MnBPL, L4);
+    R65InsImm(R65MnLDA, 0); R65Imp(R65MnSEC); R65HelpZ(R65MnSBC, R65PtrA); R65HelpZ(R65MnSTA, R65PtrA);
+    R65InsImm(R65MnLDA, 0); R65HelpZ(R65MnSBC, R65PtrA + 1); R65HelpZ(R65MnSTA, R65PtrA + 1);
+    R65PlaceLbl(L4);
+    R65HelpZ(R65MnLDA, R65T2A);
+    R65Imp(R65MnRTS);
+  End;
+  If R65HelpChunk[R65HModS] >= 0 Then
+  Begin
+    R65CurChunk := R65HelpChunk[R65HModS];
+    R65JsrHelp(R65HDivS);
+    R65HelpZ(R65MnLDA, R65PtrA); R65HelpZ(R65MnLDX, R65PtrA + 1);
+    R65Imp(R65MnRTS);
+  End;
+  { SHL / SHR : A/X decale de Y positions }
+  If R65HelpChunk[R65HShl] >= 0 Then
+  Begin
+    R65CurChunk := R65HelpChunk[R65HShl];
+    L1 := R65NewLbl; L2 := R65NewLbl;
+    R65InsImm(R65MnCPY, 0);
+    R65Br(R65MnBEQ, L2);
+    R65HelpZ(R65MnSTX, R65T2A);
+    R65PlaceLbl(L1);
+    R65Imp(R65MnASL); R65HelpZ(R65MnROL, R65T2A);
+    R65Imp(R65MnDEY);
+    R65Br(R65MnBNE, L1);
+    R65HelpZ(R65MnLDX, R65T2A);
+    R65PlaceLbl(L2);
+    R65Imp(R65MnRTS);
+  End;
+  If R65HelpChunk[R65HShr] >= 0 Then
+  Begin
+    R65CurChunk := R65HelpChunk[R65HShr];
+    L1 := R65NewLbl; L2 := R65NewLbl;
+    R65InsImm(R65MnCPY, 0);
+    R65Br(R65MnBEQ, L2);
+    R65HelpZ(R65MnSTX, R65T2A);
+    R65PlaceLbl(L1);
+    R65HelpZ(R65MnLSR, R65T2A); R65Imp(R65MnROR);
+    R65Imp(R65MnDEY);
+    R65Br(R65MnBNE, L1);
+    R65HelpZ(R65MnLDX, R65T2A);
+    R65PlaceLbl(L2);
+    R65Imp(R65MnRTS);
+  End;
+End;
+{ ---------------------------------------------------------------- }
+{ Cadres, placement, encodage, fichier                               }
+{ ---------------------------------------------------------------- }
+
+Var
+  R65ItOff : PR65LArr;
+  R65DbgF : Text;
+
+Procedure R65AllocFrames;
+Var I, E, F, T, Pass, Need, Top : LongInt; Changed : Boolean;
+Begin
+  { region 1 : cadres superposes selon le graphe des appels }
+  For I := 0 To R65NPr - 1 Do R65Pr^[I].FBase := 0;
+  Pass := 0;
+  Repeat
+    Changed := False;
+    For E := 0 To R65NE - 1 Do
+    Begin
+      F := R65EFrom^[E]; T := R65ETo^[E];
+      If (F = T) And (R65Pr^[F].FSize > 0) And Not R65Pr^[F].Asmb Then
+        R65FatalL(0, 'appel recursif de ' + R65Sy^[R65Pr^[F].Sym].Name + ' (cadres statiques)');
+      If (F <> T) And (R65Pr^[F].Region = 1) And (R65Pr^[T].Region = 1) Then
+      Begin
+        Need := R65Pr^[F].FBase + R65Pr^[F].FSize;
+        If R65Pr^[T].FBase < Need Then
+        Begin
+          R65Pr^[T].FBase := Need;
+          Changed := True;
+          If Pass > R65NPr Then
+          Begin
+            Assign(R65DbgF, 'r65edges.txt'); Rewrite(R65DbgF);
+            For I := 0 To R65NE - 1 Do
+              WriteLn(R65DbgF, R65Sy^[R65Pr^[R65EFrom^[I]].Sym].Name, ' ', R65Sy^[R65Pr^[R65ETo^[I]].Sym].Name, ' ',
+                R65Pr^[R65EFrom^[I]].FSize);
+            Close(R65DbgF);
+          End;
+          If Pass > R65NPr Then
+            R65FatalL(0, 'appels recursifs (cadres statiques) : ' + R65Sy^[R65Pr^[F].Sym].Name + ' -> ' +
+                      R65Sy^[R65Pr^[T].Sym].Name);
+        End;
+      End;
+      If (R65Pr^[F].Region = 2) And (R65Pr^[T].Region = 1) And (R65Pr^[T].FSize > 0) Then
+        R65FatalL(0, R65Sy^[R65Pr^[F].Sym].Name + ' (region 2) appelle ' + R65Sy^[R65Pr^[T].Sym].Name +
+                  ' (region 1)');
+    End;
+    Inc(Pass);
+    If Pass > R65NPr + 2 Then R65FatalL(0, 'appels recursifs (cadres statiques)');
+  Until Not Changed;
+  Top := 0;
+  For I := 0 To R65NPr - 1 Do
+    If (R65Pr^[I].Region = 1) And (R65Pr^[I].FBase + R65Pr^[I].FSize > Top) Then
+      Top := R65Pr^[I].FBase + R65Pr^[I].FSize;
+  If R65RgLo[1] + Top > R65RgHi[1] + 1 Then
+    R65FatalL(0, 'cadres de la region 1 trop grands : ' + R65IStr(Top) + ' octets');
+  If R65Verbose Then WriteLn('  region 1 : ', Top, ' octets de cadres a $', R65Hex(R65RgLo[1], 4));
+  { region 2 : cadres disjoints }
+  Top := 0;
+  For I := 0 To R65NPr - 1 Do
+    If R65Pr^[I].Region = 2 Then
+    Begin
+      R65Pr^[I].FBase := Top;
+      Top := Top + R65Pr^[I].FSize;
+    End;
+  If R65RgLo[2] + Top > R65RgHi[2] + 1 Then
+    R65FatalL(0, 'cadres de la region 2 trop grands : ' + R65IStr(Top) + ' octets');
+  If R65Verbose Then WriteLn('  region 2 : ', Top, ' octets de cadres a $', R65Hex(R65RgLo[2], 4));
+End;
+
+{ optimisation a lucarne (code produit par le compilateur seulement, pas
+  les blocs Asm) : chargements inutiles de A, X, Y (valeur deja connue),
+  JMP ou branchement vers l'instruction suivante, JSR + RTS -> JMP }
+Function R65SameOpd(I, J : LongInt) : Boolean;
+Begin
+  R65SameOpd := (R65It^[I].VK = R65It^[J].VK) And (R65It^[I].Sym = R65It^[J].Sym) And
+                (R65It^[I].Off = R65It^[J].Off) And (R65It^[I].Sel = R65It^[J].Sel);
+End;
+
+Function R65OpMn(Op : LongInt) : LongInt;
+Var M, K : LongInt;
+Begin
+  R65OpMn := -1;
+  For M := 0 To R65NMn - 1 Do
+    For K := 0 To 12 Do
+      If R65Opc[M, K] = Op Then
+      Begin
+        R65OpMn := M;
+        Exit;
+      End;
+End;
+
+Function R65OpMode(Op : LongInt) : LongInt;
+Var M, K : LongInt;
+Begin
+  R65OpMode := -1;
+  For M := 0 To R65NMn - 1 Do
+    For K := 0 To 12 Do
+      If R65Opc[M, K] = Op Then
+      Begin
+        R65OpMode := K;
+        Exit;
+      End;
+End;
+
+Var
+  R65OpMnT, R65OpMdT : Array[0..255] Of Integer;
+
+Procedure R65Peephole;
+Var C, I, Prev, Nx, Mn, Md, R, N, Del : LongInt;
+    Kn : Array[0..2] Of LongInt;     { 0 inconnu, 1 constante, 2 memoire (element Ref) }
+    KV : Array[0..2] Of LongInt;
+    Ok, Removed, Asm1 : Boolean;
+  Procedure Forget;
+  Begin
+    Kn[0] := 0; Kn[1] := 0; Kn[2] := 0;
+  End;
+  Procedure ForgetMem;
+  Var Q : LongInt;
+  Begin
+    For Q := 0 To 2 Do If Kn[Q] = 2 Then Kn[Q] := 0;
+  End;
+  Function NextIns(J : LongInt) : LongInt;
+  Begin
+    NextIns := R65It^[J].Next;
+  End;
+  Procedure Unlink(J : LongInt);
+  Begin
+    { J est l'element qui suit Prev }
+    If Prev < 0 Then R65Ch^[C].First := R65It^[J].Next Else R65It^[Prev].Next := R65It^[J].Next;
+    If R65Ch^[C].Last = J Then R65Ch^[C].Last := Prev;
+    Inc(Del);
+  End;
+Begin
+  For I := 0 To 255 Do
+  Begin
+    R65OpMnT[I] := R65OpMn(I);
+    R65OpMdT[I] := R65OpMode(I);
+  End;
+  Del := 0;
+  { JMP vers un JMP ou un RTS (sauts generes par le compilateur) }
+  For C := 0 To R65NCh - 1 Do
+  Begin
+    I := R65Ch^[C].First;
+    While I >= 0 Do
+    Begin
+      If (R65It^[I].K = R65IIns) And (R65It^[I].Op = $4C) And (R65It^[I].VK = R65VLbl) And
+         (R65It^[I].Line >= 0) Then
+      Begin
+        R := 0;
+        Repeat
+          Ok := False;
+          N := R65It^[I].Sym;
+          If R65LblChunk^[N] = C Then
+          Begin
+            N := R65It^[R65LblItem^[N]].Next;
+            While (N >= 0) And (R65It^[N].K = R65ILbl) Do N := R65It^[N].Next;
+            If (N >= 0) And (R65It^[N].K = R65IIns) Then
+            Begin
+              If R65It^[N].Op = $60 Then
+              Begin
+                R65It^[I].Op := $60; R65It^[I].Sz := 1; R65It^[I].VK := R65VNone;
+                Inc(Del);
+              End
+              Else If (R65It^[N].Op = $4C) And (R65It^[N].VK = R65VLbl) And (R65It^[N].Sym <> R65It^[I].Sym) Then
+              Begin
+                R65It^[I].Sym := R65It^[N].Sym;
+                Ok := True;
+              End;
+            End;
+          End;
+          Inc(R);
+        Until Not Ok Or (R > 8);
+      End;
+      I := R65It^[I].Next;
+    End;
+  End;
+  For C := 0 To R65NCh - 1 Do
+  Begin
+    Forget;
+    Prev := -1;
+    I := R65Ch^[C].First;
+    While I >= 0 Do
+    Begin
+      Removed := False;
+      Nx := R65It^[I].Next;
+      Asm1 := R65It^[I].Line < 0;
+      Case R65It^[I].K Of
+        R65ILbl : Forget;
+        R65IByte, R65IWord : Forget;
+        R65IBr :
+          Begin
+            { branchement vers l'element suivant (etiquettes seulement entre les deux) }
+            N := Nx;
+            Ok := False;
+            While (N >= 0) And (R65It^[N].K = R65ILbl) Do
+            Begin
+              If R65It^[N].Sym = R65It^[I].Sym Then Ok := True;
+              N := R65It^[N].Next;
+            End;
+            If Ok And Not Asm1 Then
+            Begin
+              Unlink(I);
+              Removed := True;
+            End;
+          End;
+        R65IIns :
+          Begin
+            Mn := R65OpMnT[R65It^[I].Op];
+            Md := R65OpMdT[R65It^[I].Op];
+            If Asm1 Then Forget
+            Else
+            Begin
+              { JMP vers l'element suivant }
+              If (Mn = R65MnJMP) And (Md = R65MAbs) And (R65It^[I].VK = R65VLbl) Then
+              Begin
+                N := Nx; Ok := False;
+                While (N >= 0) And (R65It^[N].K = R65ILbl) Do
+                Begin
+                  If R65It^[N].Sym = R65It^[I].Sym Then Ok := True;
+                  N := R65It^[N].Next;
+                End;
+                If Ok Then
+                Begin
+                  Unlink(I);
+                  Removed := True;
+                End;
+              End;
+              { JSR x / RTS -> JMP x }
+              If Not Removed And (Mn = R65MnJSR) And (Nx >= 0) And (R65It^[Nx].K = R65IIns) And
+                 (R65It^[Nx].Op = $60) And (R65It^[Nx].Line >= 0) Then
+              Begin
+                R65It^[I].Op := $4C;
+                Mn := R65MnJMP;
+                R65It^[I].Next := R65It^[Nx].Next;
+                If R65Ch^[C].Last = Nx Then R65Ch^[C].Last := I;
+                Inc(Del);
+                Nx := R65It^[I].Next;
+              End;
+              { CMP #0 apres une instruction qui a deja mis N et Z selon A, suivi de BEQ/BNE/BMI/BPL }
+              If Not Removed And (R65It^[I].Op = $C9) And (R65It^[I].VK = R65VConst) And (R65It^[I].Sel = 0) And
+                 ((R65It^[I].Off And $FF) = 0) And (Prev >= 0) And (R65It^[Prev].K = R65IIns) And
+                 (R65It^[Prev].Line >= 0) And (Nx >= 0) And (R65It^[Nx].K = R65IBr) And
+                 ((R65It^[Nx].Op = $F0) Or (R65It^[Nx].Op = $D0) Or (R65It^[Nx].Op = $30) Or (R65It^[Nx].Op = $10)) Then
+              Begin
+                N := R65OpMnT[R65It^[Prev].Op];
+                If ((N = R65MnLDA) Or (N = R65MnTXA) Or (N = R65MnTYA) Or (N = R65MnPLA) Or (N = R65MnAND) Or
+                   (N = R65MnORA) Or (N = R65MnEOR) Or (N = R65MnADC) Or (N = R65MnSBC)) Then
+                Begin
+                  Unlink(I);
+                  Removed := True;
+                End;
+              End;
+              { chargement d'une valeur deja presente }
+              If Not Removed And ((Mn = R65MnLDA) Or (Mn = R65MnLDX) Or (Mn = R65MnLDY)) Then
+              Begin
+                If Mn = R65MnLDA Then R := 0 Else If Mn = R65MnLDX Then R := 1 Else R := 2;
+                Ok := False;
+                If (Md = R65MImm) And (Kn[R] = 1) And (R65It^[I].VK = R65VConst) And (R65It^[I].Sel = 0) And
+                   (KV[R] = (R65It^[I].Off And $FF)) Then Ok := True;
+                If ((Md = R65MZp) Or (Md = R65MAbs)) And (Kn[R] = 2) And R65SameOpd(I, KV[R]) Then Ok := True;
+                { les drapeaux N et Z ne doivent pas servir ensuite }
+                If Ok And (Nx >= 0) And (R65It^[Nx].K = R65IIns) And (R65It^[Nx].Op <> $08) And
+                   (R65It^[Nx].Line >= 0) Then
+                Begin
+                  Unlink(I);
+                  Removed := True;
+                End;
+              End;
+            End;
+            If Not Removed And Not Asm1 Then
+            Begin
+              { effet de l'instruction sur ce qui est connu }
+              Case Mn Of
+                R65MnLDA, R65MnLDX, R65MnLDY :
+                  Begin
+                    If Mn = R65MnLDA Then R := 0 Else If Mn = R65MnLDX Then R := 1 Else R := 2;
+                    Kn[R] := 0;
+                    If (Md = R65MImm) And (R65It^[I].VK = R65VConst) And (R65It^[I].Sel = 0) Then
+                    Begin
+                      Kn[R] := 1; KV[R] := R65It^[I].Off And $FF;
+                    End
+                    Else If ((Md = R65MZp) Or (Md = R65MAbs)) And Not ((R65It^[I].VK = R65VConst) And
+                            (R65It^[I].Off >= $C000)) Then
+                    Begin
+                      Kn[R] := 2; KV[R] := I;
+                    End;
+                  End;
+                R65MnSTA, R65MnSTX, R65MnSTY :
+                  Begin
+                    If Mn = R65MnSTA Then R := 0 Else If Mn = R65MnSTX Then R := 1 Else R := 2;
+                    ForgetMem;
+                    If ((Md = R65MZp) Or (Md = R65MAbs)) And Not ((R65It^[I].VK = R65VConst) And
+                       (R65It^[I].Off >= $C000)) Then
+                    Begin
+                      If Kn[R] <> 1 Then
+                      Begin
+                        Kn[R] := 2; KV[R] := I;
+                      End;
+                    End;
+                  End;
+                R65MnTAX : Begin Kn[1] := Kn[0]; KV[1] := KV[0]; End;
+                R65MnTAY : Begin Kn[2] := Kn[0]; KV[2] := KV[0]; End;
+                R65MnTXA : Begin Kn[0] := Kn[1]; KV[0] := KV[1]; End;
+                R65MnTYA : Begin Kn[0] := Kn[2]; KV[0] := KV[2]; End;
+                R65MnINX, R65MnDEX, R65MnTSX : Kn[1] := 0;
+                R65MnINY, R65MnDEY : Kn[2] := 0;
+                R65MnCMP, R65MnCPX, R65MnCPY, R65MnBIT, R65MnCLC, R65MnSEC, R65MnCLI, R65MnSEI,
+                R65MnCLV, R65MnCLD, R65MnSED, R65MnNOP, R65MnPHA, R65MnPHP, R65MnTXS : ;
+                R65MnINC, R65MnDEC :
+                  Begin
+                    If Md = R65MAcc Then Kn[0] := 0 Else ForgetMem;
+                  End;
+                R65MnASL, R65MnLSR, R65MnROL, R65MnROR :
+                  Begin
+                    If Md = R65MAcc Then Kn[0] := 0 Else ForgetMem;
+                  End;
+                R65MnADC, R65MnSBC, R65MnAND, R65MnORA, R65MnEOR, R65MnPLA : Kn[0] := 0;
+              Else
+                Forget;
+              End;
+            End;
+          End;
+      End;
+      If Not Removed Then Prev := I;
+      I := Nx;
+    End;
+  End;
+  If R65Verbose And (Del > 0) Then WriteLn('  lucarne : ', Del, ' instructions retirees');
+End;
+
+{ tailles et branchements allonges, par morceau }
+Procedure R65SizeChunks;
+Var C, I, Ofs, D, T : LongInt; Changed : Boolean;
+Begin
+  For C := 0 To R65NCh - 1 Do
+  Begin
+    Repeat
+      Ofs := 0;
+      I := R65Ch^[C].First;
+      While I >= 0 Do
+      Begin
+        R65ItOff^[I] := Ofs;
+        Ofs := Ofs + R65It^[I].Sz;
+        I := R65It^[I].Next;
+      End;
+      R65Ch^[C].Size := Ofs;
+      Changed := False;
+      I := R65Ch^[C].First;
+      While I >= 0 Do
+      Begin
+        If (R65It^[I].K = R65IBr) And (R65It^[I].Sz = 2) Then
+        Begin
+          T := R65It^[I].Sym;
+          If R65LblChunk^[T] <> C Then R65FatalL(R65It^[I].Line, 'branchement hors de la procedure');
+          D := R65ItOff^[R65LblItem^[T]] - (R65ItOff^[I] + 2);
+          If (D < -128) Or (D > 127) Then
+          Begin
+            R65It^[I].Sz := 5;
+            Changed := True;
+          End;
+        End;
+        I := R65It^[I].Next;
+      End;
+    Until Not Changed;
+  End;
+End;
+
+Procedure R65Place;
+Var C, K, A, Sz, Best, J, N, Run : LongInt; Order : PR65LArr; Ok : Boolean;
+Begin
+  N := R65ImgHi - R65ImgLo + 1;
+  FillChar(R65Used^, N, 0);
+  { morceaux a adresse fixe }
+  For C := 0 To R65NCh - 1 Do
+    If (R65Ch^[C].Org >= 0) And (R65Ch^[C].Size > 0) Then
+    Begin
+      A := R65Ch^[C].Org - R65ImgLo;
+      If (A < 0) Or (A + R65Ch^[C].Size > N) Then
+        R65FatalL(0, R65Ch^[C].Name + ' : adresse $' + R65Hex(R65Ch^[C].Org, 4) + ' hors de l''image');
+      For K := A To A + R65Ch^[C].Size - 1 Do
+      Begin
+        If R65Used^[K] <> 0 Then
+          R65FatalL(0, R65Ch^[C].Name + ' ($' + R65Hex(R65Ch^[C].Org, 4) + ', ' + R65IStr(R65Ch^[C].Size) +
+                    ' octets) chevauche une autre routine en $' + R65Hex(K + R65ImgLo, 4));
+        R65Used^[K] := 1;
+      End;
+      R65Ch^[C].Addr := R65Ch^[C].Org;
+    End;
+  { les autres : du plus grand au plus petit, premier trou assez grand }
+  Order := R65Alloc((R65NCh + 1) * 4);
+  K := 0;
+  For C := 0 To R65NCh - 1 Do
+    If (R65Ch^[C].Org < 0) And (R65Ch^[C].Size > 0) Then
+    Begin
+      Order^[K] := C;
+      Inc(K);
+    End;
+  { tri par insertion (taille decroissante) }
+  For C := 1 To K - 1 Do
+  Begin
+    J := C;
+    A := Order^[C];
+    While (J > 0) And (R65Ch^[Order^[J - 1]].Size < R65Ch^[A].Size) Do
+    Begin
+      Order^[J] := Order^[J - 1];
+      Dec(J);
+    End;
+    Order^[J] := A;
+  End;
+  For J := 0 To K - 1 Do
+  Begin
+    C := Order^[J];
+    Sz := R65Ch^[C].Size;
+    Best := -1; Run := 0;
+    For A := 0 To N - 1 Do
+    Begin
+      If R65Used^[A] = 0 Then Inc(Run) Else Run := 0;
+      If Run = Sz Then
+      Begin
+        Best := A - Sz + 1;
+        Break;
+      End;
+    End;
+    If Best < 0 Then R65FatalL(0, 'image pleine : ' + R65Ch^[C].Name + ' (' + R65IStr(Sz) + ' octets) ne tient pas');
+    For A := Best To Best + Sz - 1 Do R65Used^[A] := 1;
+    R65Ch^[C].Addr := Best + R65ImgLo;
+  End;
+  Ok := True;
+End;
+
+Function R65Resolve(VK : Byte; Sym, Off, Line : LongInt) : LongInt;
+Var V : LongInt;
+Begin
+  V := 0;
+  Case VK Of
+    R65VConst : V := Off;
+    R65VLbl :
+      Begin
+        If R65LblChunk^[Sym] < 0 Then R65FatalL(Line, 'etiquette non definie');
+        V := R65Ch^[R65LblChunk^[Sym]].Addr + R65ItOff^[R65LblItem^[Sym]] + Off;
+      End;
+    R65VChunk :
+      Begin
+        If R65Ch^[Sym].Addr < 0 Then R65FatalL(Line, 'routine non placee : ' + R65Ch^[Sym].Name);
+        V := R65Ch^[Sym].Addr + Off;
+      End;
+    R65VFrame : V := R65RgLo[R65Pr^[Sym].Region] + R65Pr^[Sym].FBase + Off;
+  End;
+  R65Resolve := V;
+End;
+
+Procedure R65Encode;
+Var C, I, A, V, D, T : LongInt;
+  Procedure Put(B : LongInt);
+  Begin
+    If (A < R65ImgLo) Or (A > R65ImgHi) Then R65FatalL(0, 'ecriture hors de l''image');
+    R65Image^[A - R65ImgLo] := B And $FF;
+    Inc(A);
+  End;
+Begin
+  For C := 0 To R65NCh - 1 Do
+  Begin
+    If R65Ch^[C].Size = 0 Then Continue;
+    A := R65Ch^[C].Addr;
+    I := R65Ch^[C].First;
+    While I >= 0 Do
+    Begin
+      Case R65It^[I].K Of
+        R65IIns :
+          Begin
+            Put(R65It^[I].Op);
+            If R65It^[I].Sz > 1 Then
+            Begin
+              V := R65Resolve(R65It^[I].VK, R65It^[I].Sym, R65It^[I].Off, R65It^[I].Line);
+              If R65It^[I].Sel = 1 Then V := V And $FF
+              Else If R65It^[I].Sel = 2 Then V := (V Shr 8) And $FF;
+              If R65It^[I].Sz = 2 Then
+              Begin
+                If (V < -128) Or (V > 255) Then
+                  R65FatalL(R65It^[I].Line, 'operande sur un octet hors limites ($' + R65Hex(V, 4) + ')');
+                Put(V);
+              End
+              Else
+              Begin
+                Put(V); Put(V Shr 8);
+              End;
+            End;
+          End;
+        R65IBr :
+          Begin
+            T := R65Resolve(R65VLbl, R65It^[I].Sym, 0, R65It^[I].Line);
+            If R65It^[I].Sz = 2 Then
+            Begin
+              D := T - (A + 2);
+              Put(R65It^[I].Op); Put(D);
+            End
+            Else
+            Begin
+              Put(R65It^[I].Op Xor $20); Put(3); Put($4C); Put(T); Put(T Shr 8);
+            End;
+          End;
+        R65IByte :
+          If R65It^[I].VK = R65VNone Then Put(R65It^[I].Op)
+          Else
+          Begin
+            V := R65Resolve(R65It^[I].VK, R65It^[I].Sym, R65It^[I].Off, R65It^[I].Line);
+            If R65It^[I].Sel = 2 Then V := V Shr 8;
+            Put(V);
+          End;
+        R65IWord :
+          Begin
+            V := R65Resolve(R65It^[I].VK, R65It^[I].Sym, R65It^[I].Off, R65It^[I].Line);
+            Put(V); Put(V Shr 8);
+          End;
+      End;
+      I := R65It^[I].Next;
+    End;
+  End;
+End;
+
+Procedure R65WriteMap(Const FN : String);
+Var F : Text; C, I : LongInt;
+Begin
+  Assign(F, FN);
+  Rewrite(F);
+  WriteLn(F, 'Carte de ', R65FName);
+  For C := 0 To R65NCh - 1 Do
+    If R65Ch^[C].Size > 0 Then
+      WriteLn(F, '$', R65Hex(R65Ch^[C].Addr, 4), ' ', R65Ch^[C].Size : 5, ' ', R65Ch^[C].Name);
+  WriteLn(F);
+  WriteLn(F, 'Cadres');
+  For I := 0 To R65NPr - 1 Do
+    If R65Pr^[I].FSize > 0 Then
+      WriteLn(F, '$', R65Hex(R65RgLo[R65Pr^[I].Region] + R65Pr^[I].FBase, 4), ' ', R65Pr^[I].FSize : 3, ' ',
+              R65Sy^[R65Pr^[I].Sym].Name);
+  Close(F);
+End;
+
+Procedure R65AddBaseType(Const N : String; T : LongInt);
+Var S : LongInt;
+Begin
+  S := R65AddSym(N, R65SkType);
+  R65Sy^[S].Val := T;
+End;
+
+Procedure R65Main;
+Var I, K, Last, N, Mk, S : LongInt; A, Src, Dst : String; F : File; Hdr : Array[0..3] Of Byte;
+    MapOn : Boolean; O : TR65Opd;
+Begin
+  R65RomMode := True; Src := ''; Dst := ''; R65Verbose := True; MapOn := False;
+  For I := 1 To ParamCount Do
+  Begin
+    A := ParamStr(I);
+    If (A <> '') And (A[1] = '-') Then
+    Begin
+      For K := 1 To Length(A) Do A[K] := R65Up(A[K]);
+      If A = '-CAPPLEIIBIN' Then R65RomMode := False
+      Else If A = '-Q' Then R65Verbose := False
+      Else If A = '-MAP' Then MapOn := True;
+    End
+    Else If Src = '' Then Src := A
+    Else If Dst = '' Then Dst := A;
+  End;
+  If Src = '' Then
+  Begin
+    WriteLn('Syntaxe : OS2PC -CAPPLEIIROM|-CAPPLEIIBIN [-Q] [-MAP] source.pas [sortie]');
+    Halt(1);
+  End;
+  If Dst = '' Then
+  Begin
+    Dst := Src;
+    K := Length(Dst);
+    While (K > 0) And (Dst[K] <> '.') And (Dst[K] <> '/') And (Dst[K] <> '\') Do Dec(K);
+    If (K > 0) And (Dst[K] = '.') Then Dst := Copy(Dst, 1, K - 1);
+    If R65RomMode Then Dst := Dst + '.rom' Else Dst := Dst + '.bin';
+  End;
+  R65FName := Src;
+  R65Tk := Nil;
+  { lecture du source }
+  Assign(F, Src);
+  {$I-}
+  Reset(F, 1);
+  {$I+}
+  If IOResult <> 0 Then
+  Begin
+    WriteLn('OS2PC : fichier introuvable : ', Src);
+    Halt(1);
+  End;
+  R65SrcLen := FileSize(F);
+  R65Src := R65Alloc(R65SrcLen + 16);
+  BlockRead(F, R65Src^, R65SrcLen);
+  Close(F);
+  R65Pool := R65Alloc(R65SrcLen + 1024);
+  R65PoolLen := 0;
+  R65TkCap := R65SrcLen Div 2 + 1000;
+  R65Tk := R65Alloc(R65TkCap * SizeOf(TR65Tok));
+  R65NTk := 0;
+  R65Lex;
+  { tables }
+  R65Sy := R65Alloc(100000 * SizeOf(TR65Sym));
+  R65NSy := 0;
+  For I := 0 To 4095 Do R65Hash[I] := -1;
+  R65Pr := R65Alloc(3000 * SizeOf(TR65Proc));
+  R65NPr := 0;
+  R65ItCap := R65NTk * 3 + 10000;
+  R65It := R65Alloc(R65ItCap * SizeOf(TR65Item));
+  R65ItOff := R65Alloc(R65ItCap * 4);
+  R65NIt := 0;
+  R65Ch := R65Alloc(20000 * SizeOf(TR65Chunk));
+  R65NCh := 0;
+  R65LblChunk := R65Alloc(400000 * 4); R65LblItem := R65Alloc(400000 * 4);
+  R65NLbl := 0;
+  R65EFrom := R65Alloc(200000 * 4); R65ETo := R65Alloc(200000 * 4);
+  R65NE := 0;
+  R65TcFrom := R65Alloc(100000 * 4); R65TcTo := R65Alloc(100000 * 4);
+  R65NTc := 0;
+  R65Nd := R65Alloc(20000 * SizeOf(TR65Node));
+  R65NNd := 0;
+  For I := 0 To R65NHelp - 1 Do R65HelpChunk[I] := -1;
+  { reglages par defaut }
+  If R65RomMode Then
+  Begin
+    R65ImgLo := $D000; R65ImgHi := $FFFF;
+    R65RgLo[1] := $50; R65RgHi[1] := $9F; R65RgLo[2] := $0100; R65RgHi[2] := $013F;
+    R65RamPtr := $0140; R65RamHi := $017F;
+    R65TmpA := $2C; R65PtrA := $2E; R65T2A := $34;
+  End
+  Else
+  Begin
+    R65ImgLo := $0803; R65ImgHi := $95FF;
+    R65RgLo[1] := $0300; R65RgHi[1] := $037F; R65RgLo[2] := $0380; R65RgHi[2] := $039F;
+    R65RamPtr := $03A0; R65RamHi := $03CF;
+    R65TmpA := $06; R65PtrA := $08; R65T2A := $EB;
+  End;
+  R65CurRegion := 1; R65NextOrg := -1; R65Scope := 0; R65CurProc := 0; R65LoopN := 0;
+  { types de base }
+  R65NTy := 0;
+  K := R65NewType(0, 0, 0, 0, 0);
+  K := R65NewType(R65KScalar, 1, 0, 0, 0);    { BYTE }
+  K := R65NewType(R65KScalar, 1, 0, 0, 0);    { CHAR }
+  K := R65NewType(R65KScalar, 1, 0, 0, 0);    { BOOLEAN }
+  K := R65NewType(R65KScalar, 2, 0, 0, 0);    { WORD }
+  K := R65NewType(R65KScalar, 2, 0, 0, 0);    { INTEGER }
+  K := R65NewType(R65KScalar, 2, 0, 0, 0);    { POINTER }
+  R65AddBaseType('BYTE', R65TByte); R65AddBaseType('CHAR', R65TChar); R65AddBaseType('BOOLEAN', R65TBool);
+  R65AddBaseType('WORD', R65TWord); R65AddBaseType('INTEGER', R65TInt); R65AddBaseType('POINTER', R65TPtr);
+  R65AddBaseType('SHORTINT', R65TByte); R65AddBaseType('CARDINAL', R65TWord);
+  { programme principal : procedure 0 }
+  R65P := 0;
+  R65SkipDirs;
+  S := R65AddSym('$PRINCIPAL', R65SkProc);
+  K := R65NewProc(S);
+  R65Sy^[S].Val := K;
+  R65Pr^[0].Defined := True;
+  R65CurChunk := R65Pr^[0].Chunk;
+  If R65IsKw('PROGRAM') Then
+  Begin
+    R65Adv;
+    A := R65GetIdent;
+    R65Expect(Ord(';'));
+  End;
+  R65Block;
+  { corps du programme principal }
+  R65CurProc := 0; R65Scope := 0;
+  R65CurChunk := R65Pr^[0].Chunk;
+  If Not R65RomMode Then R65Ch^[R65CurChunk].Org := R65ImgLo;
+  R65Pr^[0].ExitLbl := R65NewLbl;
+  R65Compound;
+  R65PlaceLbl(R65Pr^[0].ExitLbl);
+  If Not R65IsSym(Ord('.')) Then R65Fatal('. attendu a la fin du programme');
+  If Not R65RomMode Then R65Imp(R65MnRTS)
+  Else If R65Ch^[R65CurChunk].First >= 0 Then
+  Begin
+    { ROM : le corps principal ne contient que des etiquettes ? }
+    I := R65Ch^[R65CurChunk].First; N := 0;
+    While I >= 0 Do
+    Begin
+      If R65It^[I].K <> R65ILbl Then Inc(N);
+      I := R65It^[I].Next;
+    End;
+    If N > 0 Then R65Imp(R65MnRTS);
+  End;
+  { procedures declarees Forward et jamais definies }
+  For I := 1 To R65NPr - 1 Do
+    If Not R65Pr^[I].Defined Then
+      R65FatalL(0, 'procedure Forward non definie : ' + R65Sy^[R65Pr^[I].Sym].Name);
+  R65EmitHelpers;
+  R65AllocFrames;
+  R65Peephole;
+  R65SizeChunks;
+  R65Image := R65Alloc(R65ImgHi - R65ImgLo + 16);
+  R65Used := R65Alloc(R65ImgHi - R65ImgLo + 16);
+  FillChar(R65Image^, R65ImgHi - R65ImgLo + 1, 0);
+  R65Place;
+  R65Encode;
+  Last := R65ImgLo;
+  N := 0;
+  For I := 0 To R65ImgHi - R65ImgLo Do
+    If R65Used^[I] <> 0 Then
+    Begin
+      Last := I + R65ImgLo;
+      Inc(N);
+    End;
+  Assign(F, Dst);
+  Rewrite(F, 1);
+  If R65RomMode Then BlockWrite(F, R65Image^, R65ImgHi - R65ImgLo + 1)
+  Else
+  Begin
+    K := Last - R65ImgLo + 1;
+    Hdr[0] := R65ImgLo And $FF; Hdr[1] := R65ImgLo Shr 8;
+    Hdr[2] := K And $FF; Hdr[3] := K Shr 8;
+    BlockWrite(F, Hdr, 4);
+    BlockWrite(F, R65Image^, K);
+  End;
+  Close(F);
+  If MapOn Then R65WriteMap(Dst + '.map');
+  If R65Verbose Then
+    WriteLn('  ', Dst, ' : ', N, ' octets utilises sur ', R65ImgHi - R65ImgLo + 1, ' ($', R65Hex(R65ImgLo, 4),
+            '-$', R65Hex(R65ImgHi, 4), '), ', R65NPr - 1, ' procedures');
+  Halt(0);
+End;
+
+{ vrai si la ligne de commande demande une cible de R65 }
+Function R65Wanted : Boolean;
+Var I, K : LongInt; A : String;
+Begin
+  R65Wanted := False;
+  For I := 1 To ParamCount Do
+  Begin
+    A := ParamStr(I);
+    For K := 1 To Length(A) Do A[K] := R65Up(A[K]);
+    If (A = '-CAPPLEIIROM') Or (A = '-CAPPLEIIBIN') Then R65Wanted := True;
+  End;
+End;
+
+{ ==================================================================== }
+{ fin du bloc R65                                                      }
+{ ==================================================================== }
+
 BEGIN
+  { -CAPPLEIIROM / -CAPPLEIIBIN : compilateur 6502 R65 (bloc autonome) }
+  If R65Wanted Then R65Main;
   AllocTables;
   ErrorCount := 0;
   WarnCount  := 0;
