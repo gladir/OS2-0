@@ -79,7 +79,7 @@
 Program AppleRom;
 
 {$R-,S-,I-}
-{$IMAGE $D000,$FFFF}
+{$IMAGE $C800,$FFFF}
 {$TEMP $0D,$0F,$11}
 {$FRAME1 $8A,$98}
 {$FRAME2 $13,$18}
@@ -318,8 +318,10 @@ Asm
 End;
 
 { GETLN1 : lit une ligne dans $0200 (fin : $8D) ; X = longueur.
-  Gauche (Ctrl-H) recule, droite (Ctrl-U) reprend le caractere de
-  l'ecran, Ctrl-X annule la ligne. }
+  Gauche (Ctrl-H) recule (au debut de la ligne : nouvelle ligne et invite,
+  comme le moniteur d'origine ; BASIC.SYSTEM de ProDOS rend ce code apres
+  chacune de ses commandes pour faire reafficher l'invite), droite
+  (Ctrl-U) reprend le caractere de l'ecran, Ctrl-X annule la ligne. }
 Procedure GetLn1Impl; Assembler;
 Asm
 @Start:
@@ -342,7 +344,9 @@ Asm
   CMP #$88
   BNE @NoBs
   TXA
-  BEQ @Next
+  BNE @Bs1
+  JMP $FD67
+@Bs1:
   DEX
   LDA #$88
   JSR $FDED
@@ -616,6 +620,54 @@ Asm
 @1:
   JMP ClrSc2Impl
 End;
+{ INSDS2 ($F88E) : longueur de l'instruction dont A est le code ;
+  LENGTH ($2F) = nombre d'octets apres le code (0 a 2 ; 0 pour un code
+  inconnu). Le relogeur de DOS 3.3 (disquette System Master) s'en sert
+  pour deplacer le DOS en haut de la memoire. Calcul par les champs du
+  code (aaabbbcc) : table des longueurs par cc et bbb. }
+Const InsLen : Array Of Byte = (
+  0, 1, 0, 2, 1, 1, 0, 2,
+  1, 1, 1, 2, 1, 1, 2, 2,
+  1, 1, 0, 2, 0, 1, 0, 2);
+{ $F88C : LDA (PCL,X), puis INSDS2 }
+{$ORG $F88C}
+Const InsDs1End : Array Of Byte = ($A1, $3A);
+{$ORG $F88E}
+Procedure EInsDs2; Assembler;
+Asm
+  TAY
+  AND #3
+  CMP #3
+  BEQ @Bad
+  ASL A
+  ASL A
+  ASL A
+  STA $2F
+  TYA
+  LSR A
+  LSR A
+  AND #7
+  ORA $2F
+  TAX
+  LDA InsLen,X
+  CPX #0
+  BNE @1
+  CPY #$20
+  BEQ @Jsr
+  CPY #$A0
+  LDA #0
+  ROL A
+  BPL @1
+@Jsr:
+  LDA #2
+  BNE @1
+@Bad:
+  LDA #0
+@1:
+  STA $2F
+  TYA
+End;
+
 {$ORG $F940}
 Procedure EPrntYX; Assembler;
 Asm
@@ -641,7 +693,7 @@ Asm
   JMP SetWndImpl
 End;
 {$ORG $FBB3}
-Const IdByte : Array Of Byte = ($38);
+Const IdByte : Array Of Byte = ($EA);         { Apple II+ (ProDOS le lit) }
 {$ORG $FC22}
 Procedure EVTab; Assembler; Asm LDA $25; JMP VTabZ End;
 {$ORG $FC42}
@@ -728,22 +780,24 @@ Asm
 @1:
   STY $32
 End;
+{ SETKBD $FE89 (LDA #0 puis INPORT $FE8B : KSW = emplacement A) et
+  SETVID $FE93 (LDA #0 puis OUTPORT $FE95 : CSW = emplacement A) ; DOS 3.3
+  s'en sert pour IN# et PR# }
+Procedure PortSet; Forward;
 {$ORG $FE89}
-Procedure ESetKbd; Assembler;
-Asm
-  LDA #$1B
-  STA $38
-  LDA #$FD
-  STA $39
-End;
+Const SetKbdCode : Array Of Byte = ($A9, $00);
+{$ORG $FE8B}
+Procedure EInPort; Assembler; Asm LDX #2; JMP PortSet End;
 {$ORG $FE93}
-Procedure ESetVid; Assembler;
-Asm
-  LDA #$F0
-  STA $36
-  LDA #$FD
-  STA $37
-End;
+Const SetVidCode : Array Of Byte = ($A9, $00);
+{$ORG $FE95}
+Procedure EOutPort; Assembler; Asm LDX #0; JMP PortSet End;
+{ IDROUTINE de l'Apple IIgs : SEC / JSR $FE1F laisse C = 1 sur un II+ }
+{$ORG $FE1F}
+Const IdRts : Array Of Byte = ($60);
+{ IORTS : un RTS (les cartes y trouvent leur adresse par JSR $FF58) }
+{$ORG $FF58}
+Const IoRts : Array Of Byte = ($60);
 {$ORG $FF3A}
 Procedure EBell; Assembler; Asm LDA #$87; JMP ($0036) End;
 
@@ -1017,6 +1071,7 @@ Asm
 End;
 
 { interruption : BRK (bit B du registre P empile) ou IRQ ($3FE) }
+Procedure BrkSave; Forward;
 {$ORG $FA40}
 Procedure EIrq; Assembler;
 Asm
@@ -1028,6 +1083,15 @@ Asm
   LDA $45
   JMP ($03FE)
 @Brk:
+  JMP BrkSave
+End;
+{ OLDBRK ($FA59) : affiche PC et registres, puis le moniteur (DOS 3.3 met
+  JMP $FA59 dans le vecteur BRK $3F0) }
+{$ORG $FA59}
+Procedure EOldBrk; Assembler; Asm JMP MonBrk End;
+
+Procedure BrkSave; Assembler;
+Asm
   PLA
   STA $48
   PLA
@@ -3105,7 +3169,7 @@ Asm
   LDX $82
   BNE @L2
   STA $82
-  BNE @L2
+  JMP @L2
 @L4:
   CMP #$24
   BNE @L5
@@ -5451,8 +5515,11 @@ End;
 { ==================================================================== }
 
 Procedure ExecLoop; Forward;
+Procedure ExecStm; Forward;
+Procedure ETrace; Forward;
 Procedure MainLoop; Forward;
 Procedure MainKeep; Forward;
+Procedure MainIn; Forward;
 
 { fin de l'instruction : ':' ou 0 (guillemets respectes) }
 Procedure DoData; Assembler;
@@ -5712,6 +5779,7 @@ Asm
   STA $B0
   LDA #0
   STA $7A
+  STA $D6
   JMP ClearVars
 End;
 
@@ -5729,6 +5797,7 @@ Asm
 End;
 
 { RUN [ligne] : la pile est remise a zero, retour par EXECLOOP }
+Procedure TxtStart; Forward;
 Procedure DoRun; Assembler;
 Asm
   JSR ClearVars
@@ -5743,6 +5812,13 @@ Asm
   LDA #0
   STA $75
   STA $76
+  JSR TxtStart
+  JMP ($E008)
+End;
+
+{ TXTPTR := TXTTAB - 1 (l'octet nul avant la premiere ligne) }
+Procedure TxtStart; Assembler;
+Asm
   LDA $67
   SEC
   SBC #1
@@ -5750,7 +5826,6 @@ Asm
   LDA $68
   SBC #0
   STA $B9
-  JMP ($E008)
 End;
 
 Procedure DoIf; Assembler;
@@ -6826,15 +6901,10 @@ End;
 
 { PR# n et IN# n : n = 0 ecran / clavier, 1 a 7 carte de l'emplacement }
 { PR#n (A = 0) et IN#n (A = 2) }
-Procedure DoPrIn; Assembler;
+{ A = emplacement (0 : ecran ou clavier), X = 0 (CSW) ou 2 (KSW) }
+Procedure PortSet; Assembler;
 Asm
-  PHA
-  JSR GetByte
   AND #7
-  TAY
-  PLA
-  TAX
-  TYA
   BNE @1
   LDA #$F0
   LDY #$FD
@@ -6849,6 +6919,17 @@ Asm
 @2:
   STA $36,X
   STY $37,X
+End;
+
+Procedure DoPrIn; Assembler;
+Asm
+  PHA
+  JSR GetByte
+  TAY
+  PLA
+  TAX
+  TYA
+  JMP PortSet
 End;
 
 Procedure DoPr; Assembler;
@@ -7406,6 +7487,8 @@ End;
 Procedure ExecLoop; Assembler;
 Asm
 @Top:
+  TSX
+  STX $F8
   LDA $C000
   CMP #$83
   BNE @1
@@ -7451,15 +7534,9 @@ Asm
   BCC @L3
   INC $B9
 @L3:
-  LDA $F2
-  BEQ @3
-  LDA #$23
-  JSR Out
-  LDA $75
-  LDX $76
-  JSR PrDec
-  LDA #$20
-  JSR Out
+  BIT $F2
+  BPL @3
+  JSR ETrace
   JMP @3
 @2:
   CMP #$C4
@@ -7467,10 +7544,20 @@ Asm
 @Syn:
   JMP SynErr
 @3:
+  JSR $00B1
+  JMP ExecStm
+End;
+
+{ une instruction : A = son premier caractere (TXTPTR dessus), Z = 1 si
+  c'est ':' ou la fin de la ligne (EXECUTE.STATEMENT d'Applesoft, entree
+  $D820 : BASIC.SYSTEM de ProDOS y rend la main apres ses commandes) }
+Procedure ExecStm; Assembler;
+Asm
+  BNE @1
+  JMP ExecLoop
+@1:
   TSX
   STX $55
-  JSR $00B1
-  BEQ @Top
   CMP #$80
   BCC @Let
   CMP #$C0
@@ -7483,10 +7570,12 @@ Asm
   STA $ED
   JSR $00B1
   JSR CallStm
-  JMP @Top
+  JMP ExecLoop
+@Syn:
+  JMP SynErr
 @Let:
   JSR DoLetS
-  JMP @Top
+  JMP ExecLoop
 End;
 
 { erreur : message (ou ONERR GOTO), puis retour a l'invite }
@@ -7580,14 +7669,20 @@ End;
 { invite ] : lignes numerotees rangees, les autres executees }
 Procedure MainKeep; Assembler;
 Asm
-@Lp:
-  LDA #$FF
-  STA $75
-  STA $76
   LDA $24
   BEQ @1
   JSR OutCr
 @1:
+  JMP MainIn
+End;
+
+{ invite ] sans retour a la ligne (entree $D43F, utilisee par BASIC.SYSTEM
+  apres ses commandes) }
+Procedure MainIn; Assembler;
+Asm
+  LDA #$FF
+  STA $75
+  STA $76
   LDA #$DD
   STA $33
   JSR $FD6A
@@ -7610,7 +7705,7 @@ Asm
   LDA $B8
   STA $62
   JSR StoreLine
-  JMP @Lp
+  JMP MainKeep
 End;
 
 { demarrage a chaud : pile remise a vide }
@@ -7711,6 +7806,128 @@ Asm
   DEY
 @2:
 End;
+
+{ ==================================================================== }
+{ Points d'entree d'Applesoft appeles par DOS 3.3 et ProDOS            }
+{ ==================================================================== }
+{ DOS 3.3 (vecteurs de sa page $9D56) et BASIC.SYSTEM de ProDOS appellent
+  quelques sous-programmes d'Applesoft par leur adresse. Chacun a ici une
+  entree au meme endroit, qui fait la meme chose avec le code de cette
+  ROM (memes cellules de la page zero : CURLIN $75, ERRFLG $D8, ERRNUM
+  $DE, LINNUM $50, LOWTR $9B, TXTPTR $B8, PRGEND $AF). }
+
+{ RESTART ($D43C) : retour a la ligne si besoin, puis l'invite ] }
+{$ORG $D43C}
+Procedure ERestart; Assembler; Asm JMP MainKeep End;
+{ $D43F : l'invite ] sans retour a la ligne }
+{$ORG $D43F}
+Procedure ERestart2; Assembler; Asm JMP MainIn End;
+
+{ FIX.LINKS ($D4F2) : apres le LOAD d'un programme par le DOS, refait les
+  liens des lignes (et PRGEND, VARTAB), efface les variables, invite ] }
+{$ORG $D4F2}
+Procedure EFixLinks; Assembler;
+Asm
+  JSR Relink
+  JSR ClearVars
+  JMP MainLoop
+End;
+
+{ FNDLIN ($D61A) : cherche la ligne LINNUM ($50) ; C = 1 trouvee, LOWTR
+  ($9B) = son adresse (sinon celle de la ligne suivante) }
+{$ORG $D61A}
+Procedure EFndLin; Assembler;
+Asm
+  LDA $50
+  STA $D0
+  LDA $51
+  STA $D1
+  JSR FindLin
+  LSR A
+  LDA $58
+  STA $9B
+  LDA $59
+  STA $9C
+End;
+
+{ SETPTRS ($D665) : variables effacees, TXTPTR au debut du programme,
+  pile du 6502 remise a vide (l'adresse de retour est gardee) ; A = 0 }
+{$ORG $D665}
+Procedure ESetPtrs; Assembler;
+Asm
+  JSR ClearVars
+  JSR TxtStart
+  LDA #0
+  STA $7A
+  JMP StkReset
+End;
+
+{ NEWSTT ($D7D2) : execution a partir de TXTPTR (RUN de DOS 3.3 et de
+  BASIC.SYSTEM) ; hors du tampon de saisie, le programme est en cours }
+{$ORG $D7D2}
+Procedure ENewStt; Assembler;
+Asm
+  LDA $B9
+  CMP #$03
+  BCC @1
+  LDX $76
+  INX
+  BNE @1
+  STX $76
+@1:
+  JMP ExecLoop
+End;
+
+{ TRACE : # et le numero de la ligne. Le JSR de '#' est en $D810, comme
+  dans Applesoft : BASIC.SYSTEM reconnait a cette adresse de retour ($D812,
+  deux niveaux sous sa routine de sortie) le passage d'une ligne a
+  l'autre (il met TRCFLG $F2 a $A5 pour reprendre la main a chaque ligne,
+  puis il relance l'instruction par $D820) }
+{$ORG $D80E}
+Procedure ETrace; Assembler;
+Asm
+  LDA #$23
+  JSR Out
+  LDA $75
+  LDX $76
+  JSR PrDec
+  LDA #$20
+  JMP Out
+End;
+
+{ $D820 : execute l'instruction dont A est le premier caractere }
+{$ORG $D820}
+Procedure EExecStm; Assembler; Asm JMP ExecStm End;
+
+{ $D865 : erreur X du DOS. ONERR GOTO actif : saut a la ligne prevue ;
+  sinon, A = 3 : arret comme STOP (BREAK IN ...) }
+{$ORG $D865}
+Procedure EDosErr; Assembler;
+Asm
+  STX $DE
+  BIT $D8
+  BPL @1
+  JMP ($E006)
+@1:
+  CMP #3
+  BNE @2
+  JMP DoStop
+@2:
+End;
+
+{ LINPRT ($ED24) : ecrit en decimal le nombre A (fort) X (faible) }
+{$ORG $ED24}
+Procedure ELinPrt; Assembler;
+Asm
+  STX $0D
+  TAX
+  LDA $0D
+  JMP PrDec
+End;
+
+{ NORMAL ($F273) }
+{$ORG $F273}
+Procedure ENormal; Assembler; Asm JMP DoNormal End;
 
 Begin
 End.

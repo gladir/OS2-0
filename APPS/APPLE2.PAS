@@ -227,7 +227,8 @@ Var
   Ram : Array[0..$FFFF] Of Byte;      { 48 Ko utilises ($0000-$BFFF) }
   Rom : Array[0..$2FFF] Of Byte;      { ROM de $D000-$FFFF (12 Ko) }
   LcRam : Array[0..$3FFF] Of Byte;    { carte langage : $D000 banque 1, $D000 banque 2, $E000-$FFFF }
-  SlotRom : Array[0..$7FF] Of Byte;   { $C000-$C7FF : pages des cartes ($C600 Disk II) }
+  SlotRom : Array[0..$FFF] Of Byte;   { $C000-$C7FF : pages des cartes ($C600 Disk II) ;
+                                        $C800-$CFFF : extension de la ROM maison }
   LcOn : Boolean;                     { carte langage presente }
   LcRead, LcWrite, LcBank2, LcPre : Boolean;
   RomName : String;
@@ -259,7 +260,9 @@ Var
   DkPhase : Array[0..1] Of LongInt;
   DkCur : LongInt;                    { lecteur choisi }
   DkMotor : Boolean;
+  DkOffCyc : LongInt;                 { cycle de l'arret du moteur (il tourne encore 1 s) }
   DkQ6, DkQ7 : Boolean;
+  DkHold : Boolean;                   { lecture suivante : registre vide }
   DkLatch : LongInt;
   DkTrk : LongInt;                    { piste dans le tampon (-1 aucune) }
   DkTrkDrv : LongInt;
@@ -1261,6 +1264,17 @@ Begin
   DkInsert := True;
 End;
 
+Function NowCyc : LongInt; Forward;
+
+{ le moteur tourne encore pendant 1 s apres $C0E8 (DOS 3.3 et ProDOS
+  regardent si les quartets changent pour eviter d'attendre le demarrage) }
+Function DkSpin : Boolean;
+Var D : LongInt;
+Begin
+  D := NowCyc - DkOffCyc;
+  DkSpin := DkMotor Or ((D >= 0) And (D < 1000000));
+End;
+
 Function DkIo(N : LongInt; IsWr : Boolean; V : LongInt) : LongInt;
 Var P, D : LongInt;
 Begin
@@ -1280,7 +1294,11 @@ Begin
         End
         Else DkPhase[DkCur] := DkPhase[DkCur] And Not (1 Shl P);
       End;
-    8 : DkMotor := False;
+    8 :
+      Begin
+        If DkMotor Then DkOffCyc := NowCyc;
+        DkMotor := False;
+      End;
     9 : DkMotor := True;
     10 : DkCur := 0;
     11 : DkCur := 1;
@@ -1296,7 +1314,7 @@ Begin
     If DkQ7 Then
     Begin
       { ecriture : le registre a decalage part sur le disque }
-      If DkPresent[DkCur] And Not DkProt[DkCur] And DkMotor Then
+      If DkPresent[DkCur] And Not DkProt[DkCur] And DkSpin Then
       Begin
         DkBuf[DkPos] := DkLatch;
         DkTrkDirty := True;
@@ -1305,10 +1323,22 @@ Begin
     End
     Else
     Begin
-      If DkPresent[DkCur] And DkMotor Then
+      If DkPresent[DkCur] And DkSpin Then
       Begin
-        DkIo := DkBuf[DkPos];
-        DkPos := (DkPos + 1) Mod TrkNib;
+        { un quartet complet une lecture sur deux : entre deux quartets, le
+          registre a decalage de la carte se vide (bit 7 a 0) ; DOS 3.3 sait
+          ainsi que le disque tourne, meme dans une suite d'octets $FF }
+        If DkHold Then
+        Begin
+          DkIo := 0;
+          DkHold := False;
+        End
+        Else
+        Begin
+          DkIo := DkBuf[DkPos];
+          DkPos := (DkPos + 1) Mod TrkNib;
+          DkHold := True;
+        End;
       End
       Else DkIo := 0;
     End;
@@ -1330,6 +1360,7 @@ Begin
     DkHalf[I] := 0; DkPhase[I] := 0;
   End;
   DkCur := 0; DkMotor := False; DkQ6 := False; DkQ7 := False; DkTrk := -1; DkTrkDirty := False;
+  DkOffCyc := -2000000;
 End;
 
 { ==================================================================== }
@@ -1354,13 +1385,14 @@ End;
 
 Procedure SlotInit;
 Begin
-  FillChar(SlotRom, SizeOf(SlotRom), 0);
+  FillChar(SlotRom, $800, 0);
   SlotRom[$600] := $A2; SlotRom[$601] := $20;     { LDX #$20 }
   SlotRom[$602] := $A0; SlotRom[$603] := $00;     { LDY #$00 }
   SlotRom[$604] := $A2; SlotRom[$605] := $03;     { LDX #$03 }
   SlotRom[$606] := $86; SlotRom[$607] := $3C;     { STX $3C }
   SlotRom[$608] := $02; SlotRom[$609] := $01;     { service 1 : amorce }
   SlotRom[$65C] := $02; SlotRom[$65D] := $02;     { service 2 : secteurs suivants }
+  SlotRom[$663] := $02; SlotRom[$664] := $03;     { service 3 : un secteur (amorce ProDOS) }
   SlotRom[$6FF] := $00;
   SlotRom[$700] := $02; SlotRom[$701] := $4F; SlotRom[$702] := $32; SlotRom[$703] := $5A;
   SlotRom[$704] := $60;
@@ -1374,7 +1406,7 @@ Begin
 End;
 
 Procedure HostTrap;
-Var F : LongInt;
+Var F, T, D, O, I : LongInt;
 Begin
   F := Fetch;
   Case F Of
@@ -1388,7 +1420,9 @@ Begin
           DkCur := 0; DkHalf[0] := 0; DkMotor := True;
           ReadBootSector(0, $08);
           Ram[$26] := 0; Ram[$27] := $09; Ram[$3D] := 1; Ram[$2B] := $60; Ram[$41] := 0;
-          RX := $60;
+          { comme la carte d'origine : A = secteur suivant, C = 1 (ProDOS
+            s'en sert pour savoir combien de secteurs sont deja lus) }
+          RX := $60; RA := 1; FC := 1; FN := 0; FZ := 1;
           RPC := $0801;
         End;
     2 : Begin
@@ -1402,8 +1436,31 @@ Begin
             Ram[$27] := (Ram[$27] + 1) And $FF;
             Ram[$3D] := (Ram[$3D] + 1) And $FF;
           Until Ram[$3D] >= Ram[$0800];
-          RX := Ram[$2B];
+          RX := Ram[$2B]; RA := Ram[$3D]; FC := 1; FN := RA; FZ := RA;
           RPC := $0801;
+        End;
+    3 : Begin
+          { lecture d'un secteur pour le secteur d'amorce de ProDOS, qui
+            recopie la page $C663-$C6EA dans sa propre memoire et la
+            complete : ce service peut donc s'executer a une autre adresse.
+            La tete est deja sur la piste voulue ($41) ; le secteur physique
+            ($3D) va dans la page ($27) ; $40 recoit la piste lue. Retour
+            par le code que ProDOS ajoute apres la page copiee (+$88 :
+            LDX $2B / CLC / RTS ; +$8C : nouvelle recherche de la piste). }
+          T := RPC - 2;
+          RS := (RS + 1) And $FF;      { le PHP fait avant l'entree (champ cherche) }
+          DkFlushTrack;
+          D := DkHalf[DkCur] Shr 1;
+          If D > 34 Then D := 34;
+          Ram[$40] := D;
+          If Not DkPresent[DkCur] Then RPC := (T + $8C) And $FFFF
+          Else If D <> Ram[$41] Then RPC := (T + $8C) And $FFFF
+          Else
+          Begin
+            O := DkSecOfs(DkCur, D, Ram[$3D] And 15);
+            For I := 0 To 255 Do Wr((Ram[$27] Shl 8) + I, DkData[DkCur]^[O + I]);
+            RPC := (T + $88) And $FFFF;
+          End;
         End;
   Else
     CpuJam := True;
@@ -1922,6 +1979,19 @@ Begin
   Buf := BigMem(20480);
   If Buf = Nil Then Exit;
   N := ReadFile(Name, Buf^, 20480);
+  { 14 Ko : la ROM maison, $C800-$FFFF (ses 2 premiers Ko sont l'extension
+    vue en $C800-$CFFF, toujours presente : aucune carte de cet Apple II ne
+    s'y place) ; les autres tailles : une ROM sans extension }
+  If N = 14336 Then
+  Begin
+    Move(Buf^, SlotRom[$800], 2048);
+    Move(Buf^[2048], Rom, 12288);
+    RomName := Name;
+    LoadRom := True;
+    Exit;
+  End;
+  If (N <> 12288) And (N <> 16384) And (N <> 20480) Then Exit;
+  FillChar(SlotRom[$800], 2048, 0);
   If N = 12288 Then Move(Buf^, Rom, 12288)
   Else If N = 20480 Then Move(Buf^[8192], Rom, 12288)     { image $B000-$FFFF : les 12 Ko du haut }
   Else If N = 16384 Then Move(Buf^[4096], Rom, 12288)     { image $C000-$FFFF }
@@ -1952,7 +2022,7 @@ Begin
   { la page 3 et les vecteurs du DOS invalides : demarrage a froid }
   Ram[$3F4] := 0; Ram[$3F3] := 0; Ram[$3F2] := 0;
   KbdLatch := 0; KeyQh := 0; KeyQt := 0; SpkN := 0;
-  Cyc := 0; TotCyc := 0;
+  Cyc := 0; TotCyc := 0; DkOffCyc := -2000000;
   RA := 0; RX := 0; RY := 0; SetP($24);
   For I := 0 To 3 Do Pdl[I] := 128;
   For I := 0 To 2 Do Btn[I] := False;
@@ -2000,6 +2070,7 @@ Begin
     TotCyc := TotCyc - 900000000;
     KeyStrobeCyc := KeyStrobeCyc - 900000000;
     PdlTrig := PdlTrig - 900000000;
+    DkOffCyc := DkOffCyc - 900000000;
   End;
   Cyc := 0;
   Inc(FrameNo);
@@ -4076,9 +4147,15 @@ Var
   Tf : Text;
   L, Cmd : String;
   P, N, K : LongInt;
+  Bf : File;
+  Q, CallsAll : LongInt;
+  Hb : Array[0..255] Of Byte;
+  HistPc : Array[0..63] Of LongInt;
+  HistN : LongInt;
 
 Begin
   TestMode := True;
+  HistN := 0; CallsAll := 0;
   MachineInit;
   HostDir := '';
   If ParamCount < 2 Then
@@ -4147,7 +4224,7 @@ Begin
       ColorsInit;
     End
     Else If Cmd = 'pc' Then WriteLn('PC=$', Hx(RPC, 4), ' A=', Hx(RA, 2), ' X=', Hx(RX, 2), ' Y=', Hx(RY, 2),
-                                    ' S=', Hx(RS, 2), ' P=', Hx(GetP, 2), ' jam=', CpuJam)
+                                    ' S=', Hx(RS, 2), ' P=', Hx(GetP, 2), ' jam=', CpuJam, ' moteur=', DkMotor, ' arret=', NowCyc - DkOffCyc, ' demi-piste=', DkHalf[DkCur])
     Else If Cmd = 'mem' Then
     Begin
       P := SVal('$' + L, 0);
@@ -4162,9 +4239,74 @@ Begin
       Begin
         WriteLn('PC=$', Hx(RPC, 4), ' op=', Hx(Rd(RPC), 2), ' A=', Hx(RA, 2), ' X=', Hx(RX, 2), ' Y=', Hx(RY, 2),
                 ' S=', Hx(RS, 2), ' P=', Hx(GetP, 2));
-        Cyc := 0;
+        TotCyc := TotCyc + Cyc; Cyc := 0;
         CpuRun(1);
       End;
+    End
+    Else If Cmd = 'd2' Then
+    Begin
+      If Not DkInsert(1, L) Then WriteLn('DSK illisible : ', L);
+    End
+    Else If Cmd = 'ram' Then
+    Begin
+      { ram fichier : les 64 Ko vus par le 6502 ($C000-$CFFF : 0) }
+      Assign(Bf, L); Rewrite(Bf, 1);
+      For K := 0 To 65535 Do
+      Begin
+        If (K >= $C000) And (K < $D000) Then Hb[K And 255] := 0 Else Hb[K And 255] := Rd(K);
+        If (K And 255) = 255 Then BlockWrite(Bf, Hb, 256);
+      End;
+      Close(Bf);
+    End
+    Else If Cmd = 'until' Then
+    Begin
+      { until n adr : pas a pas (n trames au plus) jusqu'a PC = adr ; garde
+        les 64 derniers PC (commande hist) }
+      P := Pos(' ', L);
+      N := SVal(Copy(L, 1, P - 1), 10) * 17030;
+      P := SVal('$' + Copy(L, P + 1, 255), 0);
+      K := 0;
+      While (K < N) And (RPC <> P) And Not CpuJam Do
+      Begin
+        HistPc[HistN And 63] := RPC; Inc(HistN);
+        TotCyc := TotCyc + Cyc; Cyc := 0;
+        CpuRun(1);
+        Inc(K);
+      End;
+      If RPC = P Then WriteLn('PC=$', Hx(P, 4), ' atteint apres ', K, ' instructions')
+      Else WriteLn('PC=$', Hx(P, 4), ' non atteint (PC=$', Hx(RPC, 4), ')');
+    End
+    Else If Cmd = 'callsall' Then CallsAll := 1
+    Else If Cmd = 'calls' Then
+    Begin
+      { calls n : n trames pas a pas ; affiche chaque premier passage de la
+        RAM vers la ROM ($C100-$FFFF) : adresse d'appel -> adresse en ROM }
+      N := SVal(L, 10) * 17030;
+      K := 0; HistN := 0;
+      While (K < N) And Not CpuJam Do
+      Begin
+        P := RPC;
+        TotCyc := TotCyc + Cyc; Cyc := 0;
+        CpuRun(1);
+        If ((P < $C000) And (RPC >= $C100)) Or ((P >= $D000) And (RPC < $C000) And (RPC > $00FF)) Then
+        Begin
+          Q := 0;
+          While (Q < HistN) And (HistPc[Q] <> RPC) And (CallsAll = 0) Do Inc(Q);
+          If ((Q = HistN) And (HistN < 64)) Or ((CallsAll > 0) And (HistN < 2000)) Then
+          Begin
+            HistPc[HistN And 63] := RPC; Inc(HistN);
+            WriteLn(Hx(P, 4), ' -> ', Hx(RPC, 4));
+          End;
+        End;
+        Inc(K);
+      End;
+      HistN := 0;
+    End
+    Else If Cmd = 'hist' Then
+    Begin
+      For K := HistN - 64 To HistN - 1 Do
+        If K >= 0 Then Write(Hx(HistPc[K And 63], 4), ' ');
+      WriteLn;
     End
     Else If Cmd = 'q' Then Break;
   End;
