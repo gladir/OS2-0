@@ -8283,6 +8283,37 @@ formules de ces fichiers ; une formule venue d'une autre feuille ou
 d'une fonction de la version 3 sans equivalent garde sa valeur (un
 message le dit). Exemple : 123 /CONV VENTES.WK1 D:\VENTES.WK3.
 
+Zero dBASE (DBASE.EXE, dossier Productivite)
+--------------------------------------------
+DBASE est un gestionnaire de bases de donnees en mode texte a la maniere
+de dBASE III Plus pour MS-DOS, d'apres le prototype DBASE.PAS du depot
+Corail. Il fonctionne en session plein ecran (Invite de commandes OS/2,
+puis DBASE ; souris) et dans une fenetre OS/2 (objet Zero dBASE du
+dossier Productivite). Lance sans programme, il se place dans C:\DBASE,
+ou sont les exemples : CLIENTS.DBF (avec memos) et ses index CLINOM,
+CLICODE et CLIVILLE, PRODUITS.DBF, FACTURES.DBF, les rapports
+CLIENTS.FRM et FACTURES.FRM, les etiquettes CLIENTS.LBL, l'ecran de
+saisie CLIENTS.FMT et les programmes MENU.PRG (DO MENU), FACTURE.PRG,
+OUTILS.PRG et BONJOUR.PRG (donnees inventees).
+L'Assistant (menus Ajustement, Creer, Mise a jour, Position, Demande,
+Organise, Modifie, Outils, en francais ou en anglais) compose les
+commandes et les montre sur la ligne d'action ; Echap passe au point
+d'invite, ASSIST ou F2 y revient. Le point d'invite parle le langage de
+dBASE III Plus : USE, SELECT, APPEND, EDIT, BROWSE, REPLACE, DELETE,
+PACK, INDEX ON, SEEK, LOCATE, LIST, DISPLAY, COUNT, SUM, REPORT FORM,
+LABEL FORM, SORT, COPY, TOTAL, SET RELATION, SET FILTER, CREATE, MODIFY
+STRUCTURE, MODIFY COMMAND, DO, IF, DO WHILE, DO CASE, PROCEDURE, @ SAY
+GET, READ, variables, macros &, fonctions de dBASE III Plus ; messages
+d'erreur de dBASE et "Voulez-vous de l'aide ? (O/N)" ; HELP commande.
+Fichiers de dBASE III : .DBF, .DBT, .NDX, .FRM, .LBL, .MEM, .CAT, .FMT,
+.PRG (.QRY et .VUE sont ecrits en texte). Imprimante : SET PRINT ON,
+TO PRINT (spouleur PRN ou un fichier par SET PRINTER TO).
+  DBASE [programme[.PRG] | base.DBF] [/FR | /EN] [/INVITE]
+  DBASE /TEST [repertoire]      essais automatiques (resultats sur COM1)
+  DBASE /EXEMPLES [repertoire]  ecrit les exemples
+L'Explorateur OS2-Zero ouvre un fichier .DBF dans Zero dBASE.
+  OS2PC DBASE.PAS                           -> DBASE.EXE
+
 Irlandais et maltais (nouveau)
 ------------------------------
 L'installation, le bureau et le LaunchPad parlent maintenant 49 langues :

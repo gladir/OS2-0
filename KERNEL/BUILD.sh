@@ -1224,6 +1224,15 @@ Exemples AMIGA "$ROOT"/IMAGE/AMIGA/*.*
 # feuilles d'exemple IMAGE/123/*.WK1 (BUDGET, PRET, CLIENTS, VENTES, ecrites
 # par "123 /EXEMPLES") vont dans C:\123, ou 123 se place lance sans fichier
 Exemples 123 "$ROOT"/IMAGE/123/*.WK1
+# Dossier Productivite : Zero dBASE (DBASE.PAS, a la racine : compile avec les
+# commandes), gestionnaire de bases de donnees en mode texte facon dBASE III
+# Plus d'apres le prototype DBASE.PAS du depot Corail (Assistant, point
+# d'invite, langage de commandes et programmes .PRG) ; les exemples
+# IMAGE/DBASE/* (CLIENTS, PRODUITS, FACTURES .DBF/.DBT/.NDX, rapports .FRM,
+# etiquettes .LBL, ecran .FMT, requete .QRY, vue .VUE, programmes .PRG,
+# ecrits par "DBASE /EXEMPLES") vont dans C:\DBASE, ou DBASE se place lance
+# sans programme
+Exemples DBASE "$ROOT"/IMAGE/DBASE/*.*
 # Emulateur C64 (dossier Systeme OS2-Zero : Fenetre C64 et C64 plein
 # ecran) : un seul source, APPS/C64.PAS ; 6510, VIC-II, SID, deux CIA et le
 # lecteur 8 (repertoire C:\C64, images .D64). La ROM n'est pas celle du C64 :

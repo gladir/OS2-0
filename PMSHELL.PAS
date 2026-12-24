@@ -587,6 +587,11 @@ Const
     cellules aux nombres verts, pointeur de cellule gris et petit
     histogramme rouge et jaune }
   IC_LOTUS123 = 390;
+  { Productivite : Zero dBASE (DBASE.PAS, d'apres le prototype DBASE.PAS de
+    Corail), gestionnaire de bases de donnees en mode texte facon dBASE III
+    Plus : cylindre de base de donnees cyan a bandes bleues et petite grille
+    d'enregistrements blanche aux lignes noires, au champ choisi en bleu }
+  IC_DBASE = 397;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4; CBS_OWNERDRAW = $0100;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -23819,6 +23824,12 @@ Begin
           commande 123 ; sans fichier, il se place dans C:\123 (exemples) }
         If FileExists('C:\123.EXE') Then
           Dummy := NewItem(V, IC_LOTUS123, OB_GAME, 'Zero 1-2-3', 'C:\123.EXE');
+        { Zero dBASE : gestionnaire de bases de donnees facon dBASE III Plus
+          (DBASE.PAS, d'apres le prototype de Corail), apres Zero 1-2-3 ;
+          programme VIO lance dans une fenetre OS/2 ; sans programme, il se
+          place dans C:\DBASE (bases, index, rapports et .PRG d'exemple) }
+        If FileExists('C:\DBASE.EXE') Then
+          Dummy := NewItem(V, IC_DBASE, OB_GAME, 'Zero dBASE', 'C:\DBASE.EXE');
       End;
     VK_LEISURE :
       Begin
@@ -26125,6 +26136,39 @@ Begin
         GBox(Hps, X + 23, Y + 6, X + 24, Y + 12, CLR_RED, DRO_FILL);
         GBox(Hps, X + 26, Y + 6, X + 27, Y + 17, CLR_YELLOW, DRO_FILL);
         GLn(Hps, X + 22, Y + 5, X + 28, Y + 5, CLR_WHITE);
+      End;
+    IC_DBASE :
+      Begin
+        { cylindre : corps cyan fonce, dessus cyan clair en ellipse }
+        GBox(Hps, X + 4, Y + 8, X + 23, Y + 24, CLR_DARKCYAN, DRO_FILL);
+        GLn(Hps, X + 5, Y + 7, X + 22, Y + 7, CLR_DARKCYAN);
+        GLn(Hps, X + 8, Y + 6, X + 19, Y + 6, CLR_DARKCYAN);
+        GLn(Hps, X + 4, Y + 8, X + 4, Y + 24, CLR_BLACK);
+        GLn(Hps, X + 23, Y + 8, X + 23, Y + 24, CLR_BLACK);
+        GLn(Hps, X + 5, Y + 7, X + 7, Y + 6, CLR_BLACK);
+        GLn(Hps, X + 8, Y + 5, X + 19, Y + 5, CLR_BLACK);
+        GLn(Hps, X + 20, Y + 6, X + 22, Y + 7, CLR_BLACK);
+        GBox(Hps, X + 5, Y + 24, X + 22, Y + 26, CLR_CYAN, DRO_FILL);
+        GLn(Hps, X + 8, Y + 27, X + 19, Y + 27, CLR_CYAN);
+        GLn(Hps, X + 8, Y + 28, X + 19, Y + 28, CLR_BLACK);
+        GLn(Hps, X + 5, Y + 27, X + 7, Y + 28, CLR_BLACK);
+        GLn(Hps, X + 20, Y + 28, X + 22, Y + 27, CLR_BLACK);
+        GLn(Hps, X + 4, Y + 25, X + 4, Y + 26, CLR_BLACK);
+        GLn(Hps, X + 23, Y + 25, X + 23, Y + 26, CLR_BLACK);
+        GLn(Hps, X + 5, Y + 23, X + 22, Y + 23, CLR_BLACK);
+        { bandes bleues : les enregistrements empiles }
+        GLn(Hps, X + 5, Y + 18, X + 22, Y + 18, CLR_DARKBLUE);
+        GLn(Hps, X + 8, Y + 17, X + 19, Y + 17, CLR_DARKBLUE);
+        GLn(Hps, X + 5, Y + 13, X + 22, Y + 13, CLR_DARKBLUE);
+        GLn(Hps, X + 8, Y + 12, X + 19, Y + 12, CLR_DARKBLUE);
+        { petite grille d'enregistrements (BROWSE) devant, a droite }
+        FBox(Hps, X + 15, Y + 1, X + 30, Y + 14, CLR_WHITE, CLR_BLACK);
+        GBox(Hps, X + 16, Y + 11, X + 29, Y + 13, CLR_DARKBLUE, DRO_FILL);
+        GLn(Hps, X + 16, Y + 8, X + 29, Y + 8, CLR_BLACK);
+        GLn(Hps, X + 16, Y + 5, X + 29, Y + 5, CLR_BLACK);
+        GLn(Hps, X + 21, Y + 2, X + 21, Y + 10, CLR_BLACK);
+        GLn(Hps, X + 25, Y + 2, X + 25, Y + 10, CLR_BLACK);
+        GBox(Hps, X + 22, Y + 6, X + 24, Y + 7, CLR_BLUE, DRO_FILL);
       End;
     IC_CMSADMIN :
       Begin

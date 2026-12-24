@@ -892,6 +892,13 @@ REM du depot Corail) ; lit et ecrit les .WK1 et .WKS ; feuilles d'exemple
 REM IMAGE\123\*.WK1 dans C:\123, ou 123 se place lance sans fichier
 IF NOT EXIST ..\BUILD\CD\123\NUL MD ..\BUILD\CD\123
 COPY ..\IMAGE\123\*.WK1 ..\BUILD\CD\123 > NUL
+REM Dossier Productivite : Zero dBASE (DBASE.PAS, a la racine : compile avec
+REM les commandes), bases de donnees en mode texte facon dBASE III Plus
+REM (prototype DBASE.PAS de Corail) ; les exemples IMAGE\DBASE\* (bases,
+REM index, rapports, etiquettes, programmes .PRG) dans C:\DBASE, ou DBASE se
+REM place lance sans programme
+IF NOT EXIST ..\BUILD\CD\DBASE\NUL MD ..\BUILD\CD\DBASE
+COPY ..\IMAGE\DBASE\*.* ..\BUILD\CD\DBASE > NUL
 REM Emulateur C64 (dossier Systeme OS2-Zero : Fenetre C64 et C64 plein
 REM ecran) : APPS\C64.PAS, 6510, VIC-II, SID, deux CIA et lecteur 8 (C:\C64,
 REM images .D64) ; la ROM est la ROM maison APPS\C64ROM.PAS (KERNAL, BASIC V2
@@ -984,6 +991,9 @@ COPY ..\BUILD\CD\DDINSTAL\*.* ..\BUILD\CDINST\DDINSTAL > NUL
 REM feuilles d'exemple de Zero 1-2-3 (C:\123)
 IF NOT EXIST ..\BUILD\CDINST\123\NUL MD ..\BUILD\CDINST\123
 COPY ..\BUILD\CD\123\*.* ..\BUILD\CDINST\123 > NUL
+REM bases, index, rapports et programmes d'exemple de Zero dBASE (C:\DBASE)
+IF NOT EXIST ..\BUILD\CDINST\DBASE\NUL MD ..\BUILD\CDINST\DBASE
+COPY ..\BUILD\CD\DBASE\*.* ..\BUILD\CDINST\DBASE > NUL
 REM exemples d'OBERONC et d'Oberon Developer (C:\OBERON)
 IF NOT EXIST ..\BUILD\CDINST\OBERON\NUL MD ..\BUILD\CDINST\OBERON
 COPY ..\BUILD\CD\OBERON\*.* ..\BUILD\CDINST\OBERON > NUL
