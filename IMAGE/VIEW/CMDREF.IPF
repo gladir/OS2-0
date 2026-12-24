@@ -693,13 +693,13 @@ VOL [unit&ea.&colon.]
 :p.:hp7.Param&eg.tres:ehp7.
 :parml tsize=14 break=fit compact.
 :pt.:hp2.fichier:ehp2.
-:pd.feuille &ag. ouvrir &colon. .WK1 (1-2-3 version 2), .WKS (1-2-3 version 1A), .WK3 et .WK4 (lecture), .CSV ; sans extension, .WK1 est ajout&ea.
+:pd.feuille &ag. ouvrir &colon. .WK1 (1-2-3 version 2), .WKS (1-2-3 version 1A), .WK3 (1-2-3 version 3), .WK4 (1-2-3 version 4), .CSV ; sans extension, .WK1 est ajout&ea.
 :pt.:hp2./TEST:ehp2.
 :pd.essais automatiques (formules, fonctions, recalcul, recopie, tri, fichiers .WK1 et .WKS, fichiers ab&ic.m&ea.s, macro), r&ea.sultats sur le port s&ea.rie COM1 ; les fichiers d'essai vont dans le r&ea.pertoire indiqu&ea.
 :pt.:hp2./DUMP:ehp2.
 :pd.liste les cellules d'une feuille (contenu, format, valeur) et l'image de l'&ea.cran
 :pt.:hp2./CONV:ehp2.
-:pd.convertit une feuille d'un format &ag. l'autre (.WK1, .WKS, .CSV) d'apr&eg.s les extensions
+:pd.convertit une feuille d'un format &ag. l'autre (.WK1, .WKS, .WK3, .WK4, .CSV) d'apr&eg.s les extensions
 :pt.:hp2./EXEMPLES:ehp2.
 :pd.&ea.crit les feuilles d'exemple (BUDGET, PRET, CLIENTS, VENTES)
 :eparml.
@@ -710,7 +710,11 @@ VOL [unit&ea.&colon.]
 :xmp.
 123 BUDGET
 123 /CONV D&colon.\VENTES.WK1 D&colon.\VENTES.CSV
+123 /CONV D&colon.\VENTES.WK1 D&colon.\VENTES.WK3
 :exmp.
+:p.:hp7.Fichiers .WK3 et .WK4:ehp7.
+:p.Transfert Sauve et Transfert Extrait &ea.crivent un vrai fichier de 1-2-3 version 3 (.WK3) ou version 4 (.WK4) quand le nom a cette extension &colon. une feuille (A), libell&ea.s, nombres (r&ea.els de 10 octets et petits nombres), formules en code 3.x, r&ea.sultats texte, ERR et NA, noms de plages, largeurs des colonnes et formats. Une formule dont une adresse sortirait de la feuille (Extrait) est &ea.crite par sa valeur, avec un avertissement.
+:p.Transfert Charge relit les formules de ces fichiers (et non plus leur seule valeur), avec les noms, les largeurs et les formats ; une formule qui vient d'une autre feuille ou qui utilise une fonction de la version 3 sans &ea.quivalent garde sa valeur (avertissement).
 :p.Tapez :hp2.123 /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_EDIT.EDIT:elink..
 :h2 res=143 id=C_ADAC.ADAC

@@ -4,8 +4,8 @@
   @abstract(Target: OS2PC -COS2, Free Pascal (essais sous Linux))
   @description: 123 - Zero 1-2-3, tableur en mode texte a la maniere de
                 Lotus 1-2-3 version DOS (2.x) : portage et achevement de
-                123.PAS du depot Corail ; lit et ecrit les fichiers .WK1
-                et .WKS de Lotus 1-2-3 et lit les fichiers .WK3.
+                123.PAS du depot Corail ; lit et ecrit les fichiers .WK1,
+                .WKS, .WK3 et .WK4 de Lotus 1-2-3.
 }
 
 (* Compilation : OS2PC -Q 123.PAS 123.EXE   (programme OS/2 PE 32 bits)
@@ -140,6 +140,25 @@
       venues avec la version 2 sont ecrites par leur valeur ;
     - lecture des .WK3 et .WK4 (1-2-3 3.x et 4) : libelles, nombres et
       valeur des formules de la premiere feuille ;
+    - ecriture des .WK3 et .WK4 (Sauve et Extrait avec l'extension .WK3
+      ou .WK4 ; BOF de 26 octets, code 1000h ou 1002h, 0004h) : une
+      feuille (A), cellules reperees par ligne, feuille et colonne ;
+      LABEL (0016h), NUMBER (0017h, reel de 10 octets du x87, fabrique
+      sans instruction du x87), petit nombre (0018h), FORMULA (0019h)
+      avec le code des formules 3.x (operateurs renumerotes, references
+      absolues avec bits de relativite, reel de 10 octets, DSUM a DSTD
+      et INDEX avec leur nombre d'arguments), resultat texte (001Ah),
+      ERR et NA (0014h, 0015h), noms de plages (0009h), largeurs (0006h,
+      0007h), formats (0013h : global et ligne par ligne, repetitions
+      groupees), position du pointeur (0005h) ; texte en LMBCS groupe 1
+      (= page de code 850, sans conversion). Une formule dont une
+      adresse sortirait de la feuille (Extrait) est ecrite par sa valeur,
+      avec un avertissement ;
+    - relecture des formules des .WK3 et .WK4 (et non plus de leur seule
+      valeur) : le code 3.x est traduit dans la forme interne (references
+      d'une autre feuille, fonctions de la version 3 sans equivalent :
+      la valeur est gardee, avec un avertissement) ; noms, largeurs et
+      formats relus ;
     - lecture robuste : un enregistrement inconnu est saute, une longueur
       incoherente, un fichier tronque ou une formule invalide ne font pas
       planter (la formule devient sa valeur, un avertissement compte les
@@ -187,7 +206,7 @@
     123 /TEST             essais automatiques (resultats sur COM1 ; sous
                           Linux, sur la sortie standard)
     123 /DUMP fichier     liste des cellules d'un fichier (sortie standard)
-    123 /CONV source cible   conversion (.WK1, .WKS, .WK3, .CSV)
+    123 /CONV source cible   conversion (.WK1, .WKS, .WK3, .WK4, .CSV)
     123 /EXEMPLES [rep]   ecrit les feuilles d'exemple (budget, pret,
                           base de donnees, graphique)
   Lance sans fichier, le tableur se place dans C:\123 (exemples). *)
@@ -839,7 +858,9 @@ Begin
   E := Trunc(FloorD(Log10D(D)));
   Pass := 0;
   Repeat
-    If 14 - E >= 0 Then X := D * Pow10(14 - E) Else X := D / Pow10(E - 14);
+    { tres petits nombres : en deux fois (10^314 depasserait un Double) }
+    If 14 - E > 290 Then X := (D * Pow10(290)) * Pow10(14 - E - 290)
+    Else If 14 - E >= 0 Then X := D * Pow10(14 - E) Else X := D / Pow10(E - 14);
     X := Int(X + 0.5);
     Inc(Pass);
     If (X >= 1.0E15) And (Pass < 3) Then Inc(E)
@@ -7675,8 +7696,8 @@ Begin
 End;
 
 { ==================================================================== }
-{ Partie 10 - Fichiers : .WK1, .WKS (lecture et ecriture), .WK3 et     }
-{             .WK4 (lecture), .CSV, importation des .PRN               }
+{ Partie 10 - Fichiers : .WK1, .WKS, .WK3 et .WK4 (lecture et         }
+{             ecriture), .CSV, importation des .PRN                    }
 { ==================================================================== }
 { Un fichier de Lotus 1-2-3 est une suite d'enregistrements : type
   (mot), longueur (mot), donnees. Le fichier est lu en entier en memoire
@@ -7684,7 +7705,7 @@ End;
   depassement de la fin du fichier) avant d'etre lu. }
 
 Const
-  ftWK1 = 1; ftWKS = 2; ftWK3 = 3; ftCSV = 4; ftUnknown = 0;
+  ftWK1 = 1; ftWKS = 2; ftWK3 = 3; ftCSV = 4; ftWK4 = 5; ftUnknown = 0;
   MaxFileBytes = 16777216;
 
 Var
@@ -8101,6 +8122,438 @@ Begin
   WriteLotus := OutSave(N);
 End;
 
+{ ---- .WK3 / .WK4 (1-2-3 version 3 et 4) : ecriture ---- }
+{ Un .WK3 (ou .WK4) est aussi une suite d'enregistrements type, longueur,
+  donnees, mais les cellules y sont reperees par ligne (mot), feuille
+  (octet) et colonne (octet). Zero 1-2-3 n'a qu'une feuille : la feuille
+  A (numero 0).
+    0000h BOF        code 1000h (.WK3) ou 1002h (.WK4), 0004h, etendue
+                     (ligne, feuille, colonne, deux fois), compteur,
+                     identifiants, groupe LMBCS (1 = page de code 850),
+                     drapeaux, 8 octets a zero : 26 octets
+    0005h position du pointeur (16 octets)
+    0006h largeur par defaut des colonnes (5 octets, la largeur en 4)
+    0007h largeurs : feuille, 0, 0, 0 puis des paires colonne, largeur
+    0009h nom de plage : type (0), nom sur 16 octets, plage (8 octets)
+    0013h formats : sous-type 1 = format global ; sous-type 0 = une
+          ligne : un mot de 32 bits par colonne (l'octet bas est le
+          format des .WK1), bit 31 a 1 = suivi d'un octet de repetition
+    0014h ERR, 0015h NA (adresse seule)
+    0016h libelle : adresse, prefixe, texte termine par 0
+    0017h nombre : adresse, reel de 10 octets (format du x87)
+    0018h petit nombre : adresse, mot (entier x 2 s'il est pair)
+    0019h formule : adresse, valeur (10 octets), code (sans longueur)
+    001Ah resultat texte de la formule qui precede
+    0001h EOF
+  Le code des formules 3.x reprend celui des .WK1 avec d'autres numeros
+  pour les operateurs (+6) et d'autres references :
+    00h reel de 10 octets   01h cellule : bits, ligne, feuille, colonne
+    02h plage (bits puis deux adresses)   05h petit nombre (mot)
+    0Eh moins unaire, 0Fh a 1Bh + - * / ^ = <> <= >= < > #AND# #OR#,
+    1Ch #NOT#, 1Dh plus unaire, 1Eh &, fonctions aux memes numeros
+    (DSUM a DSTD et INDEX y prennent un nombre d'arguments).
+  Les adresses sont absolues dans le fichier ; les bits disent ce qui
+  est relatif (1 colonne, 2 ligne, 4 feuille ; 3 bits de plus pour la
+  fin d'une plage). Les chaines sont en LMBCS : avec le groupe 1, les
+  caracteres sont ceux de la page de code 850, sans conversion. }
+
+Var
+  C3 : Array[0..MaxCode * 2 + 63] Of Byte;
+  C3Len : LongInt;
+  C3Ok : Boolean;
+  SaveMsg : String;
+
+{ Double -> reel de 10 octets (x87), sans instruction du x87 }
+Procedure ExtBytes(D : Double; Var X : TByte10);
+Var B : TByte8; Q : Array[0..7] Of Byte; E, K, Cy, V : LongInt; Neg : Boolean;
+Begin
+  FillChar(X, SizeOf(X), 0);
+  Move(D, B, 8);
+  Neg := (B[7] And $80) <> 0;
+  E := ((B[7] And $7F) Shl 4) Or (B[6] Shr 4);
+  If E = 0 Then Exit;                    { zero (et les tres petits nombres) }
+  If E = $7FF Then
+  Begin
+    X[7] := $C0; X[8] := $FF; X[9] := $7F;
+    Exit;
+  End;
+  For K := 0 To 5 Do Q[K] := B[K];
+  Q[6] := (B[6] And $0F) Or $10;         { bit entier explicite }
+  Q[7] := 0;
+  { mantisse de 53 bits decalee de 11 bits : un octet puis 3 bits }
+  X[0] := 0;
+  For K := 1 To 7 Do X[K] := Q[K - 1];
+  Cy := 0;
+  For K := 0 To 7 Do
+  Begin
+    V := (X[K] Shl 3) Or Cy;
+    X[K] := V And 255;
+    Cy := V Shr 8;
+  End;
+  E := E - 1023 + 16383;
+  If Neg Then E := E Or $8000;
+  X[8] := E And 255; X[9] := (E Shr 8) And 255;
+End;
+
+Procedure WExt(D : Double);
+Var X : TByte10; K : LongInt;
+Begin
+  ExtBytes(D, X);
+  For K := 0 To 9 Do WB(X[K]);
+End;
+
+{ valeur d'une formule sans resultat numerique : ERR (7FFFh) ou NA
+  (FFFFh) dans l'exposant }
+Procedure WExtSpecial(NA : Boolean);
+Var K : LongInt;
+Begin
+  For K := 1 To 7 Do WB(0);
+  WB($C0);
+  If NA Then WW($FFFF) Else WW($7FFF);
+End;
+
+Procedure WAddr3(C, R : LongInt);
+Begin
+  WW(R); WB(0); WB(C);
+End;
+
+{ chaine LMBCS (groupe 1 = page 850) ; les codes de controle (prefixes
+  de groupe du LMBCS) sont remplaces par ? }
+Function Lmbcs(S : String) : String;
+Var K : LongInt;
+Begin
+  For K := 1 To Length(S) Do
+    If Ord(S[K]) < 32 Then S[K] := '?';
+  Lmbcs := S;
+End;
+
+Procedure WStr3(S : String);
+Var K : LongInt;
+Begin
+  S := Lmbcs(S);
+  For K := 1 To Length(S) Do WB(Ord(S[K]));
+  WB(0);
+End;
+
+Procedure C3B(B : LongInt);
+Begin
+  If C3Len <= High(C3) Then
+  Begin
+    C3[C3Len] := B And 255;
+    Inc(C3Len);
+  End
+  Else C3Ok := False;
+End;
+
+Procedure C3W(W : LongInt);
+Begin
+  C3B(W And 255);
+  C3B((W Shr 8) And 255);
+End;
+
+Procedure C3Ext(D : Double);
+Var X : TByte10; K : LongInt;
+Begin
+  ExtBytes(D, X);
+  For K := 0 To 9 Do C3B(X[K]);
+End;
+
+{ code interne (.WK1) de la cellule (CC, CR) -> code 3.x dans C3 ; la
+  cellule va en (CC - OC, CR - OR2) dans le fichier (Extrait) ; faux si
+  une adresse sort de la feuille ou si le code est illisible }
+Function Wk1ToWk3(Var B : Array Of Byte; N, CC, CR, OC, OR2 : LongInt) : Boolean;
+Var P, L, Op, K, V, Bits, Bits2, C1, R1, C2, R2 : LongInt; AC1, AR1, AC2, AR2, Done : Boolean;
+    Bt : TByte8; D : Double;
+
+  Function Fix(Var C, R : LongInt; AC, AR : Boolean; Var Bt3 : LongInt) : Boolean;
+  Begin
+    Bt3 := 4;                            { feuille relative (la meme) }
+    If Not AC Then
+    Begin
+      C := C - OC; Bt3 := Bt3 Or 1;
+    End;
+    If Not AR Then
+    Begin
+      R := R - OR2; Bt3 := Bt3 Or 2;
+    End;
+    Fix := (C >= 0) And (C < MaxC) And (R >= 0) And (R < MaxR);
+  End;
+
+Begin
+  Wk1ToWk3 := False;
+  C3Len := 0; C3Ok := True; Done := False;
+  P := 0;
+  While (P < N) And C3Ok And Not Done Do
+  Begin
+    L := OpLen(B, P, N);
+    If L < 0 Then Exit;
+    Op := B[P];
+    Case Op Of
+      $00 :
+        Begin
+          For K := 0 To 7 Do Bt[K] := B[P + 1 + K];
+          Move(Bt, D, 8);
+          If Not IsFinite(D) Then Exit;
+          C3B($00); C3Ext(D);
+        End;
+      $01 :
+        Begin
+          DecodeRef(RdW(B, P + 1), RdW(B, P + 3), CC, CR, C1, R1, AC1, AR1);
+          If Not Fix(C1, R1, AC1, AR1, Bits) Then Exit;
+          C3B($01); C3B(Bits); C3W(R1); C3B(0); C3B(C1);
+        End;
+      $02 :
+        Begin
+          DecodeRef(RdW(B, P + 1), RdW(B, P + 3), CC, CR, C1, R1, AC1, AR1);
+          DecodeRef(RdW(B, P + 5), RdW(B, P + 7), CC, CR, C2, R2, AC2, AR2);
+          If Not Fix(C1, R1, AC1, AR1, Bits) Then Exit;
+          If Not Fix(C2, R2, AC2, AR2, Bits2) Then Exit;
+          C3B($02); C3B(Bits Or (Bits2 Shl 3));
+          C3W(R1); C3B(0); C3B(C1);
+          C3W(R2); C3B(0); C3B(C2);
+        End;
+      $03 :
+        Begin
+          C3B($03); Done := True;
+        End;
+      $04 : C3B($04);
+      $05 :
+        Begin
+          V := RdSW(B, P + 1);
+          If (V >= -16384) And (V <= 16383) Then
+          Begin
+            C3B($05); C3W((V * 2) And $FFFF);
+          End
+          Else
+          Begin
+            C3B($00); C3Ext(V);
+          End;
+        End;
+      $06 :
+        Begin
+          C3B($06);
+          For K := P + 1 To P + L - 2 Do
+            If B[K] < 32 Then C3B(Ord('?')) Else C3B(B[K]);
+          C3B(0);
+        End;
+      $08 : C3B($0E);
+      $09..$15 : C3B(Op + 6);
+      $16 : C3B($1C);
+      $17 : C3B($1D);
+      $18 : C3B($1E);
+    Else
+      If (Op >= $5B) And (Op <= $62) Then
+      Begin
+        { fonctions des bases de donnees et INDEX : nombre d'arguments }
+        C3B(Op); C3B(3);
+      End
+      Else
+        For K := P To P + L - 1 Do C3B(B[K]);
+    End;
+    P := P + L;
+  End;
+  Wk1ToWk3 := Done And C3Ok;
+End;
+
+{ ecrit la feuille (ou la plage X, ramenee en A1 pour Extrait) en .WK3
+  (Kind = ftWK3) ou .WK4 (ftWK4) }
+Function WriteLotus3(N : String; Kind : LongInt; X : TRng; Offset, Values : Boolean) : Boolean;
+Var R, C, LC, LR, K, OC, OR2, L, F, Run, FMax, V, NW : LongInt; P : PCell; S : String;
+    AsVal : Boolean; D : Double; Code : Array[0..MaxCode + 15] Of Byte;
+    FmtRow : Array[0..MaxC - 1] Of Byte;
+
+  Procedure WNum(C0, R0 : LongInt; D0 : Double);
+  Begin
+    If (Frac(D0) = 0) And (D0 >= -16384.0) And (D0 <= 16383.0) Then
+    Begin
+      WRec($18, 6); WAddr3(C0, R0); WW((Trunc(D0) * 2) And $FFFF);
+    End
+    Else
+    Begin
+      WRec($17, 14); WAddr3(C0, R0); WExt(D0);
+    End;
+  End;
+
+  Procedure WLabel3(C0, R0 : LongInt; S0 : String);
+  Begin
+    If Length(S0) > 240 Then S0 := Copy(S0, 1, 240);
+    WRec($16, 4 + Length(S0) + 1); WAddr3(C0, R0); WStr3(S0);
+  End;
+
+Begin
+  WriteLotus3 := False;
+  SaveMsg := '';
+  V := 0;
+  If NeedCalc And Values Then Recalc;
+  OutReset;
+  OC := 0; OR2 := 0;
+  If Offset Then
+  Begin
+    OC := X.C1; OR2 := X.R1;
+  End;
+  LC := 0; LR := 0;
+  For R := X.R1 To X.R2 Do
+    If Rows[R] <> Nil Then
+      For C := X.C1 To X.C2 Do
+        If Rows[R]^[C] <> Nil Then
+        Begin
+          If R - OR2 > LR Then LR := R - OR2;
+          If C - OC > LC Then LC := C - OC;
+        End;
+  { BOF : 26 octets }
+  WRec($00, 26);
+  If Kind = ftWK4 Then WW($1002) Else WW($1000);
+  WW($0004);
+  WAddr3(0, 0);
+  WAddr3(LC, LR);
+  WW(1);                       { compteur de sauvegardes }
+  WB(0); WB(0);                { identifiants }
+  WB(1);                       { groupe LMBCS 1 : page de code 850 }
+  WB(0);                       { drapeaux }
+  For K := 1 To 8 Do WB(0);
+  { position du pointeur et coin de la fenetre }
+  WRec($05, 16);
+  WB(0); WB(0); WW(0);
+  If Offset Then
+  Begin
+    WW(0); WB(0); WB(0); WW(0);
+  End
+  Else
+  Begin
+    WW(CurR); WB(CurC); WB(PaneLeft[0]); WW(PaneTop[0]);
+  End;
+  For K := 1 To 6 Do WB(0);
+  { largeur par defaut }
+  WRec($06, 5); WB(0); WB(0); WB(0); WB(0); WB(DefColW);
+  { largeurs des colonnes }
+  NW := 0;
+  For C := OC To MaxC - 1 Do
+    If ColW[C] <> 0 Then Inc(NW);
+  If NW > 0 Then
+  Begin
+    WRec($07, 4 + 2 * NW); WB(0); WB(0); WW(0);
+    For C := OC To MaxC - 1 Do
+      If ColW[C] <> 0 Then
+      Begin
+        WB(C - OC); WB(ColW[C]);
+      End;
+  End;
+  { format global }
+  WRec($13, 12); WB(0); WB(1); WW(0); WB(GlobFmt); WB(0); WW(0); WW(0); WW(0);
+  { noms de plages }
+  If Not Offset Then
+    For K := 0 To NNames - 1 Do
+    Begin
+      WRec($09, 26);
+      WW(0);
+      S := Lmbcs(NmName[K]);
+      If Length(S) > 15 Then S := Copy(S, 1, 15);
+      For C := 1 To 16 Do
+        If C <= Length(S) Then WB(Ord(S[C])) Else WB(0);
+      WAddr3(NmR[K].C1, NmR[K].R1);
+      WAddr3(NmR[K].C2, NmR[K].R2);
+    End;
+  { formats des cellules, ligne par ligne (repetitions groupees) ; un
+    mot par colonne du fichier, de la colonne 0 a la derniere formatee }
+  For R := X.R1 To X.R2 Do
+  Begin
+    If Rows[R] = Nil Then Continue;
+    FMax := -1;
+    For K := 0 To MaxC - 1 - OC Do
+    Begin
+      C := K + OC;
+      P := Nil;
+      If (C >= X.C1) And (C <= X.C2) Then P := Rows[R]^[C];
+      If P = Nil Then F := FmtDefault Else F := P^.Fmt;
+      FmtRow[K] := F;
+      If F <> FmtDefault Then FMax := K;
+    End;
+    If FMax < 0 Then Continue;
+    L := 4;
+    K := 0;
+    While K <= FMax Do
+    Begin
+      Run := 1;
+      While (K + Run <= FMax) And (FmtRow[K + Run] = FmtRow[K]) And (Run < 256) Do Inc(Run);
+      If Run > 1 Then L := L + 5 Else L := L + 4;
+      K := K + Run;
+    End;
+    WRec($13, L); WB(0); WB(0); WW(R - OR2);
+    K := 0;
+    While K <= FMax Do
+    Begin
+      Run := 1;
+      While (K + Run <= FMax) And (FmtRow[K + Run] = FmtRow[K]) And (Run < 256) Do Inc(Run);
+      WB(FmtRow[K]); WB(0); WB(0);
+      If Run > 1 Then
+      Begin
+        WB($80); WB(Run - 1);
+      End
+      Else WB(0);
+      K := K + Run;
+    End;
+  End;
+  { cellules, ligne par ligne }
+  For R := X.R1 To X.R2 Do
+  Begin
+    If Rows[R] = Nil Then Continue;
+    For C := X.C1 To X.C2 Do
+    Begin
+      P := Rows[R]^[C];
+      If P = Nil Then Continue;
+      AsVal := Values;
+      Case P^.Kind Of
+        ckNumber : WNum(C - OC, R - OR2, P^.Num);
+        ckLabel : WLabel3(C - OC, R - OR2, CellTxt(P));
+        ckFormula :
+          Begin
+            If Not AsVal Then
+            Begin
+              L := P^.CodeLen;
+              If L > MaxCode Then L := MaxCode;
+              Move(P^.Code^[0], Code, L);
+              If Wk1ToWk3(Code, L, C, R, OC, OR2) Then
+              Begin
+                WRec($19, 14 + C3Len); WAddr3(C - OC, R - OR2);
+                Case P^.RK Of
+                  vNum : WExt(P^.Num);
+                  vStr : WExt(0);
+                  vNA : WExtSpecial(True);
+                Else
+                  WExtSpecial(False);
+                End;
+                For K := 0 To C3Len - 1 Do WB(C3[K]);
+                If P^.RK = vStr Then
+                Begin
+                  S := CellTxt(P);
+                  If Length(S) > 240 Then S := Copy(S, 1, 240);
+                  WRec($1A, 4 + Length(S) + 1); WAddr3(C - OC, R - OR2); WStr3(S);
+                End;
+              End
+              Else
+              Begin
+                AsVal := True;
+                Inc(V);
+              End;
+            End;
+            If AsVal Then
+              Case P^.RK Of
+                vNum : WNum(C - OC, R - OR2, P^.Num);
+                vStr : WLabel3(C - OC, R - OR2, '''' + CellTxt(P));
+                vNA : Begin WRec($15, 4); WAddr3(C - OC, R - OR2); End;
+              Else
+                Begin WRec($14, 4); WAddr3(C - OC, R - OR2); End;
+              End;
+          End;
+      End;
+    End;
+  End;
+  WRec($01, 0);
+  If V > 0 Then
+    SaveMsg := IStr(V) + ' formule(s) ' + #130 + 'crite(s) comme valeur (adresse hors de la feuille)';
+  WriteLotus3 := OutSave(N);
+End;
+
 { ---- CSV ---- }
 
 Function WriteCSV(N : String; X : TRng) : Boolean;
@@ -8314,17 +8767,18 @@ Begin
   End;
   E := E - 16383 - 63;
   F := M;
+  { sans depasser la capacite d'un Double (exceptions du x87 actives) }
   While E > 0 Do
   Begin
-    If E >= 30 Then
+    If (E >= 30) And (F < 1.0E298) Then
     Begin
       F := F * 1073741824.0; E := E - 30;
     End
-    Else
+    Else If F < 8.0E307 Then
     Begin
       F := F * 2.0; Dec(E);
-    End;
-    If F > 1.0E300 Then
+    End
+    Else
     Begin
       RdInExt := NaNValue;
       Exit;
@@ -8432,6 +8886,288 @@ Begin
   LoadTarget := P;
 End;
 
+{ place une formule lue (code de fichier .WK1 : adresses relatives a la
+  cellule (C, R) du fichier) ; Fm < 0 : garde le format de la cellule }
+Procedure PlaceFormula(C, R, Fm : LongInt; Var Code : Array Of Byte; N : LongInt; D : Double; IsNA : Boolean);
+Var TC, TR : LongInt; Cell : PCell;
+Begin
+  { adresses du fichier -> forme interne ; Associe : nouvelle place }
+  TC := C; TR := R;
+  If LoadMode = 1 Then
+  Begin
+    If RngOk(LoadFilter) Then
+    Begin
+      TC := C - LoadFilter.C1; TR := R - LoadFilter.R1;
+    End;
+    TC := TC + LoadOffC; TR := TR + LoadOffR;
+  End;
+  TfKind := tfNorm; TfWks := LoadKind = ftWKS;
+  TfCode(Code, N, C, R, TC, TR);
+  N := CLen;
+  Move(CBuf, Code[0], N);
+  Cell := LoadTarget(C, R, IsFinite(D), D);
+  If Cell <> Nil Then
+  Begin
+    Cell^.Kind := ckFormula;
+    If Fm >= 0 Then Cell^.Fmt := Fm;
+    SetCellCode(Cell, Code, N);
+    If IsFinite(D) Then
+    Begin
+      Cell^.RK := vNum; Cell^.Num := D;
+    End
+    Else
+    Begin
+      Cell^.Num := 0;
+      If IsNA Then Cell^.RK := vNA Else Cell^.RK := vErr;
+    End;
+  End;
+End;
+
+{ cellule deja lue en (C, R) du fichier (resultat texte d'une formule) }
+Function LoadedCell(C, R : LongInt) : PCell;
+Var TC, TR : LongInt;
+Begin
+  LoadedCell := Nil;
+  If LoadMode = 0 Then LoadedCell := GetCell(C, R)
+  Else If LoadMode = 1 Then
+  Begin
+    TC := C; TR := R;
+    If RngOk(LoadFilter) Then
+    Begin
+      TC := C - LoadFilter.C1; TR := R - LoadFilter.R1;
+    End;
+    LoadedCell := GetCell(TC + LoadOffC, TR + LoadOffR);
+  End;
+End;
+
+{ chaine LMBCS d'un .WK3/.WK4 : groupe 1 = page 850 (sans conversion) ;
+  01h annonce un caractere du groupe 1 ; un autre prefixe de groupe
+  donne ? }
+Function RdInStr3(P, MaxL : LongInt) : String;
+Var S : String; K, B : LongInt;
+Begin
+  S := '';
+  K := 0;
+  While (K < MaxL) And (P + K < InLen) And (InB^[P + K] <> 0) And (Length(S) < 254) Do
+  Begin
+    B := InB^[P + K];
+    If B = 1 Then Inc(K)
+    Else If B < 32 Then
+    Begin
+      S := S + '?';
+      K := K + 2;
+    End
+    Else
+    Begin
+      S := S + Chr(B);
+      Inc(K);
+    End;
+  End;
+  RdInStr3 := S;
+End;
+
+Var
+  LoadVer : LongInt;           { code du BOF (1000h .WK3, 1002h .WK4...) }
+
+{ code d'une formule 3.x (InB, de P0, N octets ; cellule (FC, FR) du
+  fichier) -> code de fichier .WK1 ; faux si une instruction n'a pas
+  d'equivalent (autre feuille, fonction inconnue...) }
+Function Wk3Code(P0, N, FC, FR : LongInt; Var Code : Array Of Byte; Var NOut : LongInt) : Boolean;
+Var P, E, Op, K, V, Bits, R1, C1, R2, C2, S1, S2, Ix : LongInt; D : Double; Done, Bad : Boolean;
+    S : String; Bt : TByte8;
+Const Fct : Array[0..7] Of Double = (5000, 500, 0.05, 0.005, 0.0005, 0.00005, 0.0625, 0.015625);
+
+  Procedure O(B : LongInt);
+  Begin
+    If NOut < MaxCode Then
+    Begin
+      Code[NOut] := B And 255;
+      Inc(NOut);
+    End
+    Else Bad := True;
+  End;
+
+  Procedure OW(W : LongInt);
+  Begin
+    O(W And 255); O((W Shr 8) And 255);
+  End;
+
+  Procedure ONum(X : Double);
+  Var J : LongInt;
+  Begin
+    If (Frac(X) = 0) And (X >= -32768.0) And (X <= 32767.0) Then
+    Begin
+      O($05); OW(Trunc(X) And $FFFF);
+    End
+    Else
+    Begin
+      O($00);
+      Move(X, Bt, 8);
+      For J := 0 To 7 Do O(Bt[J]);
+    End;
+  End;
+
+  { adresse du fichier .WK1 : relative = decalage sur 8 bits (colonne)
+    ou 13 bits (ligne), bit 15 a 1 }
+  Procedure ORef(B3, R0, C0 : LongInt);
+  Begin
+    If (B3 And 1) <> 0 Then OW($8000 Or ((C0 - FC) And $FF)) Else OW(C0);
+    If (B3 And 2) <> 0 Then OW($8000 Or ((R0 - FR) And $1FFF)) Else OW(R0);
+  End;
+
+  Function Need(K0 : LongInt) : Boolean;
+  Begin
+    Need := P + K0 <= E;
+    If P + K0 > E Then Bad := True;
+  End;
+
+Begin
+  Wk3Code := False;
+  NOut := 0; Bad := False; Done := False;
+  P := P0; E := P0 + N;
+  If E > InLen Then E := InLen;
+  While (P < E) And Not Done And Not Bad Do
+  Begin
+    Op := RdB(P);
+    Inc(P);
+    Case Op Of
+      $00 :
+        If Need(10) Then
+        Begin
+          D := RdInExt(P); P := P + 10;
+          If IsFinite(D) Then ONum(D) Else Bad := True;
+        End;
+      $01 :
+        If Need(5) Then
+        Begin
+          Bits := RdB(P); R1 := RdInW(P + 1); S1 := RdB(P + 3); C1 := RdB(P + 4);
+          P := P + 5;
+          If (S1 <> 0) Or (R1 >= MaxR) Then Bad := True
+          Else
+          Begin
+            O($01); ORef(Bits, R1, C1);
+          End;
+        End;
+      $02 :
+        If Need(9) Then
+        Begin
+          Bits := RdB(P);
+          R1 := RdInW(P + 1); S1 := RdB(P + 3); C1 := RdB(P + 4);
+          R2 := RdInW(P + 5); S2 := RdB(P + 7); C2 := RdB(P + 8);
+          P := P + 9;
+          If (S1 <> 0) Or (S2 <> 0) Or (R1 >= MaxR) Or (R2 >= MaxR) Then Bad := True
+          Else
+          Begin
+            O($02); ORef(Bits, R1, C1); ORef(Bits Shr 3, R2, C2);
+          End;
+        End;
+      $03 :
+        Begin
+          O($03); Done := True;
+        End;
+      $04 : O($04);
+      $05 :
+        If LoadVer > $1002 Then Bad := True      { nombre sur 32 bits }
+        Else If Need(2) Then
+        Begin
+          V := RdInW(P); P := P + 2;
+          If (V And 1) = 0 Then
+          Begin
+            V := V Shr 1;
+            If V >= 16384 Then V := V - 32768;
+            D := V;
+          End
+          Else
+          Begin
+            Ix := (V Shr 1) And 7;
+            V := V Shr 4;
+            If V >= 2048 Then V := V - 4096;
+            D := V * Fct[Ix];
+          End;
+          ONum(D);
+        End;
+      $06 :
+        Begin
+          K := P;
+          While (K < E) And (RdB(K) <> 0) Do Inc(K);
+          If K >= E Then Bad := True
+          Else
+          Begin
+            S := RdInStr3(P, K - P);
+            O($06);
+            For V := 1 To Length(S) Do O(Ord(S[V]));
+            O(0);
+            P := K + 1;
+          End;
+        End;
+      $07, $08 :
+        Begin
+          { nom de plage : cherche dans les noms du fichier }
+          K := P;
+          While (K < E) And (RdB(K) <> 0) Do Inc(K);
+          If K >= E Then Bad := True
+          Else
+          Begin
+            S := UpStr(Trim(RdInStr3(P, K - P)));
+            If (S <> '') And (S[1] = '$') Then Delete(S, 1, 1);
+            P := K + 1;
+            Ix := -1;
+            For K := 0 To FNNames - 1 Do
+              If FNames[K] = S Then Ix := K;
+            If Ix < 0 Then Bad := True
+            Else
+            Begin
+              If Op = $07 Then Bits := 3 Or (3 Shl 3) Else Bits := 0;
+              If (FNameR[Ix].C1 = FNameR[Ix].C2) And (FNameR[Ix].R1 = FNameR[Ix].R2) Then
+              Begin
+                O($01); ORef(Bits, FNameR[Ix].R1, FNameR[Ix].C1);
+              End
+              Else
+              Begin
+                O($02); ORef(Bits, FNameR[Ix].R1, FNameR[Ix].C1);
+                ORef(Bits Shr 3, FNameR[Ix].R2, FNameR[Ix].C2);
+              End;
+            End;
+          End;
+        End;
+      $09 : If Need(4) Then Begin P := P + 4; O($20); End;   { plage ERR }
+      $0A : If Need(5) Then Begin P := P + 5; O($20); End;   { cellule ERR }
+      $0E : O($08);
+      $0F..$1B : O(Op - 6);
+      $1C : O($16);
+      $1D : O($17);
+      $1E : O($18);
+      $1F..$79 :
+        If (Op >= $5B) And (Op <= $62) Then
+        Begin
+          { DSUM a DSTD, INDEX : 3 arguments seulement }
+          If Need(1) Then
+          Begin
+            If RdB(P) <> 3 Then Bad := True Else O(Op);
+            Inc(P);
+          End;
+        End
+        Else If FnIndex(Op) < 0 Then Bad := True
+        Else If FnVariable(Op) Then
+        Begin
+          If Need(1) Then
+          Begin
+            O(Op); O(RdB(P)); Inc(P);
+          End;
+        End
+        Else O(Op);
+      $83 :
+        Begin
+          { @TODAY : @INT(@NOW) }
+          O($37); O($22);
+        End;
+    Else
+      Bad := True;
+    End;
+  End;
+  Wk3Code := Done And Not Bad;
+End;
+
 Procedure LoadCellRec(T, P, L : LongInt);
 Var C, R, Fm, N, K, Ok2 : LongInt; Cell : PCell; D : Double; S : String; Code : Array[0..MaxCode + 15] Of Byte;
     TC, TR : LongInt; Valid : Boolean;
@@ -8492,36 +9228,7 @@ Begin
         If Valid Then
         Begin
           ConvCode(Code, N, False);
-          { adresses du fichier -> forme interne ; Associe : nouvelle place }
-          TC := C; TR := R;
-          If LoadMode = 1 Then
-          Begin
-            If RngOk(LoadFilter) Then
-            Begin
-              TC := C - LoadFilter.C1; TR := R - LoadFilter.R1;
-            End;
-            TC := TC + LoadOffC; TR := TR + LoadOffR;
-          End;
-          TfKind := tfNorm; TfWks := LoadKind = ftWKS;
-          TfCode(Code, N, C, R, TC, TR);
-          N := CLen;
-          Move(CBuf, Code, N);
-          If Not IsFinite(D) Then Ok2 := 0 Else Ok2 := 1;
-          Cell := LoadTarget(C, R, Ok2 = 1, D);
-          If Cell <> Nil Then
-          Begin
-            Cell^.Kind := ckFormula; Cell^.Fmt := Fm;
-            SetCellCode(Cell, Code, N);
-            If IsFinite(D) Then
-            Begin
-              Cell^.RK := vNum; Cell^.Num := D;
-            End
-            Else
-            Begin
-              Cell^.RK := vErr; Cell^.Num := 0;
-              If (RdInW(P + 11) = $FFF8) Then Cell^.RK := vNA;
-            End;
-          End;
+          PlaceFormula(C, R, Fm, Code, N, D, RdInW(P + 11) = $FFF8);
         End
         Else
         Begin
@@ -8558,9 +9265,10 @@ Begin
   End;
 End;
 
-{ enregistrements des .WK3/.WK4 : premiere feuille, valeurs }
+{ enregistrements de cellules des .WK3/.WK4 : premiere feuille }
 Procedure LoadWK3Rec(T, P, L : LongInt);
-Var R, Sh, C, V, Ix : LongInt; D : Double; Cell : PCell; S : String;
+Var R, Sh, C, V, Ix, N : LongInt; D : Double; Cell : PCell; S : String; IsNA : Boolean;
+    Code : Array[0..MaxCode + 15] Of Byte;
 Const Fct : Array[0..7] Of Double = (5000, 500, 0.05, 0.005, 0.0005, 0.00005, 0.0625, 0.015625);
 Begin
   R := RdInW(P); Sh := RdB(P + 2); C := RdB(P + 3);
@@ -8571,9 +9279,22 @@ Begin
   End;
   Inc(LoadCells);
   Case T Of
+    $14, $15 :
+      Begin
+        { cellule ERR ou NA : la formule @ERR ou @NA }
+        Cell := LoadTarget(C, R, False, 0);
+        If Cell <> Nil Then
+        Begin
+          If T = $15 Then Code[0] := $1F Else Code[0] := $20;
+          Code[1] := $03;
+          Cell^.Kind := ckFormula;
+          SetCellCode(Cell, Code, 2);
+          If T = $15 Then Cell^.RK := vNA Else Cell^.RK := vErr;
+        End;
+      End;
     $16 :
       Begin
-        S := RdInStr(P + 4, L - 4);
+        S := RdInStr3(P + 4, L - 4);
         If (S = '') Or Not (S[1] In ['''', '"', '^', '\', '|']) Then S := '''' + S;
         Cell := LoadTarget(C, R, False, 0);
         If Cell <> Nil Then
@@ -8581,7 +9302,7 @@ Begin
           Cell^.Kind := ckLabel; SetCellTxt(Cell, S);
         End;
       End;
-    $17, $19 :
+    $17 :
       Begin
         D := RdInExt(P + 4);
         If Not IsFinite(D) Then D := 0;
@@ -8590,7 +9311,24 @@ Begin
         Begin
           Cell^.Kind := ckNumber; Cell^.Num := D;
         End;
-        If T = $19 Then Inc(LoadBadFormulas);
+      End;
+    $19 :
+      Begin
+        D := RdInExt(P + 4);
+        IsNA := (RdInW(P + 12) And $8000) <> 0;
+        If Wk3Code(P + 14, L - 14, C, R, Code, N) And CodeValid(Code, N) Then
+          PlaceFormula(C, R, -1, Code, N, D, IsNA)
+        Else
+        Begin
+          { formule sans equivalent : on garde sa valeur }
+          Inc(LoadBadFormulas);
+          If Not IsFinite(D) Then D := 0;
+          Cell := LoadTarget(C, R, True, D);
+          If Cell <> Nil Then
+          Begin
+            Cell^.Kind := ckNumber; Cell^.Num := D;
+          End;
+        End;
       End;
     $18 :
       Begin
@@ -8606,11 +9344,7 @@ Begin
           Ix := (V Shr 1) And 7;
           V := V Shr 4;
           If V >= 2048 Then V := V - 4096;
-          If Ix < 6 Then
-          Begin
-            If Ix < 2 Then D := V * Fct[Ix] Else D := V * Fct[Ix];
-          End
-          Else D := V * Fct[Ix];
+          D := V * Fct[Ix];
         End;
         Cell := LoadTarget(C, R, True, D);
         If Cell <> Nil Then
@@ -8620,12 +9354,97 @@ Begin
       End;
     $1A :
       Begin
-        S := RdInStr(P + 4, L - 4);
-        Cell := LoadTarget(C, R, False, 0);
-        If Cell <> Nil Then
+        { resultat texte de la formule qui precede ; sinon un libelle }
+        S := RdInStr3(P + 4, L - 4);
+        Cell := LoadedCell(C, R);
+        If (Cell <> Nil) And (Cell^.Kind = ckFormula) Then
         Begin
-          Cell^.Kind := ckLabel; SetCellTxt(Cell, '''' + S);
+          Cell^.RK := vStr;
+          SetCellTxt(Cell, S);
+        End
+        Else
+        Begin
+          Cell := LoadTarget(C, R, False, 0);
+          If Cell <> Nil Then
+          Begin
+            Cell^.Kind := ckLabel; SetCellTxt(Cell, '''' + S);
+          End;
         End;
+      End;
+  End;
+End;
+
+{ format d'une cellule lue (enregistrement 0013h) : ne vide pas la
+  cellule (l'ordre des enregistrements n'est pas fixe) }
+Procedure FmtTarget(C, R, F : LongInt);
+Var P : PCell; TC, TR : LongInt;
+Begin
+  If (LoadMode <> 0) And (LoadMode <> 1) Then Exit;
+  TC := C; TR := R;
+  If LoadMode = 1 Then
+  Begin
+    If RngOk(LoadFilter) Then
+    Begin
+      If Not InRng(LoadFilter, C, R) Then Exit;
+      TC := C - LoadFilter.C1; TR := R - LoadFilter.R1;
+    End;
+    TC := TC + LoadOffC; TR := TR + LoadOffR;
+    If GlobProt And Not CanWrite(TC, TR) Then Exit;
+  End;
+  If (TC < 0) Or (TC >= MaxC) Or (TR < 0) Or (TR >= MaxR) Then Exit;
+  P := GetCell(TC, TR);
+  If (P = Nil) And (F = FmtDefault) Then Exit;
+  P := PutCell(TC, TR);
+  If P <> Nil Then P^.Fmt := F;
+End;
+
+{ enregistrement 0013h : formats (sous-type 0 une ligne, 1 global,
+  2 copie des formats d'une autre ligne) }
+Procedure LoadWK3Fmt(P, L : LongInt);
+Var Sub, R, C, O, E, F, N, K, R2 : LongInt; Rep : Boolean; Q : PCell;
+Begin
+  If RdB(P) <> 0 Then Exit;                 { autre feuille }
+  Sub := RdB(P + 1);
+  E := P + L;
+  Case Sub Of
+    0 :
+      Begin
+        R := RdInW(P + 2);
+        If R >= MaxR Then Exit;
+        C := 0;
+        O := P + 4;
+        While (O + 4 <= E) And (C < MaxC) Do
+        Begin
+          F := RdB(O);
+          Rep := ((RdB(O + 3) And $80) <> 0) And (O + 4 < E);
+          If Rep Then
+          Begin
+            N := 1 + RdB(O + 4);
+            Inc(O);
+          End
+          Else N := 1;
+          For K := 0 To N - 1 Do
+            If C + K < MaxC Then FmtTarget(C + K, R, F);
+          C := C + N;
+          O := O + 4;
+        End;
+      End;
+    1 :
+      If (L >= 12) And (LoadMode = 0) Then
+      Begin
+        GlobFmt := RdB(P + 4);
+        If (GlobFmt And $7F) = $7F Then GlobFmt := $71;
+      End;
+    2 :
+      If (L >= 8) And (LoadMode = 0) And (RdInW(P + 4) = 0) Then
+      Begin
+        R := RdInW(P + 2); R2 := RdInW(P + 6);
+        If (R < MaxR) And (R2 < MaxR) And (Rows[R2] <> Nil) Then
+          For C := 0 To MaxC - 1 Do
+          Begin
+            Q := Rows[R2]^[C];
+            If (Q <> Nil) And (Q^.Fmt <> FmtDefault) Then FmtTarget(C, R, Q^.Fmt);
+          End;
       End;
   End;
 End;
@@ -8676,7 +9495,7 @@ End;
 
 { lit un fichier de Lotus (Charge ou Associe) ; rend un message ou '' }
 Function LoadLotusFile(N : String) : String;
-Var P, T, L, Kind, K, C, R, Cnt : LongInt; Truncated, Pwd, GotEOF : Boolean; S : String; X : TRng;
+Var P, T, L, Kind, K, C, R, Cnt, C2, R2, Tmp : LongInt; Truncated, Pwd, GotEOF : Boolean; S : String; X : TRng;
     WinCC, WinCR, TCols, TRows, TC0, TR0 : LongInt;
 Begin
   LoadLotusFile := '';
@@ -8688,10 +9507,11 @@ Begin
   Kind := DetectKind;
   If Kind = ftUnknown Then
   Begin
-    LoadLotusFile := 'Ce n''est pas un fichier de Lotus 1-2-3 (.WK1, .WKS, .WK3)';
+    LoadLotusFile := 'Ce n''est pas un fichier de Lotus 1-2-3 (.WK1, .WKS, .WK3, .WK4)';
     Exit;
   End;
   LoadKind := Kind;
+  LoadVer := RdInW(4);
   LoadCells := 0; LoadSkipped := 0; LoadBadFormulas := 0;
   FNNames := 0;
   LoadCalcAuto := True;
@@ -8713,6 +9533,49 @@ Begin
     Begin
       Case T Of
         $01 : GotEOF := True;
+        $02 : Pwd := True;
+        $05 :
+          If (L >= 10) And (LoadMode = 0) And (RdB(P) = 0) Then
+          Begin
+            WinCR := RdInW(P + 4); WinCC := RdB(P + 6);
+            K := RdB(P + 7); If K < MaxC Then PaneLeft[0] := K;
+            K := RdInW(P + 8); If K < MaxR Then PaneTop[0] := K;
+          End;
+        $06 :
+          If (L >= 5) And (LoadMode = 0) And (RdB(P) = 0) Then
+          Begin
+            K := RdB(P + 4);
+            If (K >= 1) And (K <= 240) Then DefColW := K;
+          End;
+        $07 :
+          If (L >= 4) And (LoadMode = 0) And (RdB(P) = 0) And (RdB(P + 1) = 0) Then
+            For K := 0 To (L - 4) Div 2 - 1 Do
+            Begin
+              C := RdB(P + 4 + 2 * K); R := RdB(P + 5 + 2 * K);
+              If (R >= 1) And (R <= 240) Then ColW[C] := R;
+            End;
+        $09 :
+          If (L >= 26) And (RdInW(P) = 0) And (RdB(P + 20) = 0) And (RdB(P + 24) = 0) Then
+          Begin
+            S := UpStr(Trim(RdInStr3(P + 2, 16)));
+            C := RdB(P + 21); R := RdInW(P + 18);
+            C2 := RdB(P + 25); R2 := RdInW(P + 22);
+            If (S <> '') And (R < MaxR) And (R2 < MaxR) Then
+            Begin
+              If C > C2 Then Begin Tmp := C; C := C2; C2 := Tmp; End;
+              If R > R2 Then Begin Tmp := R; R := R2; R2 := Tmp; End;
+              SetRng(X, C, R, C2, R2);
+              If FNNames < MaxNames Then
+              Begin
+                FNames[FNNames] := Copy(S, 1, 15); FNameR[FNNames] := X;
+                Inc(FNNames);
+              End;
+              If LoadMode = 0 Then
+                If Not AddName(S, X.C1, X.R1, X.C2, X.R2) Then Inc(LoadSkipped);
+            End;
+          End;
+        $13 : If L >= 2 Then LoadWK3Fmt(P, L);
+        $14, $15 : If L >= 4 Then LoadWK3Rec(T, P, L) Else Inc(LoadSkipped);
         $16, $1A : If L >= 5 Then LoadWK3Rec(T, P, L) Else Inc(LoadSkipped);
         $17, $19 : If L >= 14 Then LoadWK3Rec(T, P, L) Else Inc(LoadSkipped);
         $18 : If L >= 6 Then LoadWK3Rec(T, P, L) Else Inc(LoadSkipped);
@@ -8880,7 +9743,8 @@ Var E : String;
 Begin
   E := ExtOf(N);
   If E = '.WKS' Then KindOfName := ftWKS
-  Else If (E = '.WK3') Or (E = '.WK4') Then KindOfName := ftWK3
+  Else If E = '.WK3' Then KindOfName := ftWK3
+  Else If E = '.WK4' Then KindOfName := ftWK4
   Else If (E = '.CSV') Or (E = '.TXT') Or (E = '.PRN') Then KindOfName := ftCSV
   Else KindOfName := ftWK1;
 End;
@@ -8896,6 +9760,7 @@ Begin
       If FileExists(N + '.WK1') Then N := N + '.WK1'
       Else If FileExists(N + '.WKS') Then N := N + '.WKS'
       Else If FileExists(N + '.WK3') Then N := N + '.WK3'
+      Else If FileExists(N + '.WK4') Then N := N + '.WK4'
       Else N := N + '.WK1';
     End;
   If Not FileExists(N) Then
@@ -8919,7 +9784,7 @@ Begin
     Exit;
   End;
   FileName := N;
-  If (KindOfName(N) = ftWK3) Or (KindOfName(N) = ftCSV) Then FileName := ChangeExt(N, '.WK1');
+  If KindOfName(N) = ftCSV Then FileName := ChangeExt(N, '.WK1');
   Recalc;
   If Not LoadCalcAuto Then NeedCalc := False;
   Modified := False;
@@ -8989,8 +9854,9 @@ Function SaveSheetAs(N : String; X : TRng; Offset, Values : Boolean) : Boolean;
 Var Kind : LongInt;
 Begin
   Kind := KindOfName(N);
+  SaveMsg := '';
   If Kind = ftCSV Then SaveSheetAs := WriteCSV(N, X)
-  Else If Kind = ftWK3 Then SaveSheetAs := False
+  Else If (Kind = ftWK3) Or (Kind = ftWK4) Then SaveSheetAs := WriteLotus3(N, Kind, X, Offset, Values)
   Else SaveSheetAs := WriteLotus(N, Kind, X, Offset, Values);
 End;
 
@@ -9034,12 +9900,12 @@ Var
   FileItems : Array[0..MaxFiles - 1] Of String;
 
 Procedure ListSheetFiles;
-Var K, N : LongInt; Masks : Array[0..2] Of String[8]; Save : Array[0..MaxFiles - 1] Of String[40];
+Var K, N : LongInt; Masks : Array[0..3] Of String[8]; Save : Array[0..MaxFiles - 1] Of String[40];
     T : LongInt;
 Begin
-  Masks[0] := '*.WK1'; Masks[1] := '*.WKS'; Masks[2] := '*.WK3';
+  Masks[0] := '*.WK1'; Masks[1] := '*.WKS'; Masks[2] := '*.WK3'; Masks[3] := '*.WK4';
   N := 0;
-  For T := 0 To 2 Do
+  For T := 0 To 3 Do
   Begin
     ListFiles(Masks[T]);
     For K := 0 To NFList - 1 Do
@@ -11250,7 +12116,7 @@ End;
   le sujet du mode actuel (PRET, VALEUR, POINT, MENU...). }
 
 Const
-  NHelpSrc = 223;
+  NHelpSrc = 230;
   HelpSrc : Array[0..NHelpSrc - 1] Of String[78] = (
 '@SOMMAIRE Sommaire de l''aide',
 'Choisissez un sujet avec les fl'#138'ches puis Entr'#130'e ; Echap revient',
@@ -11390,9 +12256,15 @@ Const
 'Transfert Sauve '#130'crit un fichier .WK1 (Lotus 1-2-3 2.x) : cellules,',
 'formules, formats, largeurs, noms de champs, r'#130'glages de l''impression',
 'et des graphiques. Avec l''extension .WKS, le fichier est au format de',
-'1-2-3 1A ; avec .CSV, un texte s'#130'par'#130' par des virgules.',
-'Transfert Charge lit les .WK1, .WKS, .WK3/.WK4 (valeurs de la premi'#138're',
-'feuille) et .CSV. Un fichier ab'#140'm'#130' ou tronqu'#130' est lu autant que possible',
+'1-2-3 1A ; avec .CSV, un texte s'#130'par'#130' par des virgules. Avec .WK3 ou',
+'.WK4, c''est un fichier de 1-2-3 version 3 ou 4 (une feuille, la A) :',
+'valeurs, libell'#130's, formules (code des formules 3.x), formats, largeurs',
+'et noms. Une formule qu''on ne peut pas '#130'crire (adresse hors de la',
+'feuille dans un Extrait) est '#130'crite par sa valeur (avertissement).',
+'Transfert Charge lit les .WK1, .WKS, .WK3/.WK4 (premi'#138're feuille :',
+'valeurs, formules, formats, largeurs, noms) et .CSV. Une formule 3.x',
+'sans '#130'quivalent (autre feuille, fonction de la version 3) est lue par',
+'sa valeur. Un fichier ab'#140'm'#130' ou tronqu'#130' est lu autant que possible',
 '(message sur la ligne d'''#130'tat). Associe ajoute un fichier (Copie, Ajoute,',
 'Soustrait) '#133' partir du pointeur ; Extrait '#130'crit un champ (formules ou',
 'valeurs) ; Importe lit un texte .PRN (Texte : une ligne par libell'#130' ;',
@@ -11473,7 +12345,8 @@ Const
 'Zero 1-2-3 version 1.0 pour OS2-Zero.',
 '(c) 2026 Sylvain Maltais - www.gladir.com',
 'D''apr'#138's le prototype 123.PAS du d'#130'p'#147't Corail de l''auteur.',
-'Lit et '#130'crit les fichiers de Lotus 1-2-3 (.WK1, .WKS) ; Lotus 1-2-3 est',
+'Lit et '#130'crit les fichiers de Lotus 1-2-3 (.WK1, .WKS, .WK3, .WK4) ;',
+'Lotus 1-2-3 est',
 'une marque de son propri'#130'taire, cit'#130'e ici pour d'#130'signer le format.');
 
 Procedure InitHelp;
@@ -12269,17 +13142,14 @@ Begin
       RenFile(N, ChangeExt(N, '.BAK'));
     End;
   End;
-  If KindOfName(N) = ftWK3 Then
-  Begin
-    ErrorMsg('Le format .WK3 est lu seulement ; sauvez en .WK1');
-    Exit;
-  End;
   Mode := mdWait;
   DrawAll;
   If SaveSheet(N) Then
   Begin
     If KindOfName(N) <> ftCSV Then FileName := N;
     Modified := False;
+    Mode := mdReady;
+    If SaveMsg <> '' Then InfoMsg(SaveMsg);
   End
   Else ErrorMsg('Erreur d''' + #130 + 'criture : ' + N);
   Mode := mdReady;
@@ -12594,7 +13464,8 @@ Begin
         Begin
           If FileExists(M) And Not (TestMode Or ConsoleOut) Then
             If Not NoYes('Ne remplace pas le fichier', 'Remplace le fichier sur le disque') Then Exit;
-          If Not SaveSheetAs(M, X, True, Cmd = cFXValues) Then ErrorMsg('Erreur d''' + #130 + 'criture : ' + M);
+          If Not SaveSheetAs(M, X, True, Cmd = cFXValues) Then ErrorMsg('Erreur d''' + #130 + 'criture : ' + M)
+          Else If SaveMsg <> '' Then InfoMsg(SaveMsg);
         End;
       End;
     cFEraseW, cFEraseP, cFEraseG, cFEraseO :
@@ -13334,18 +14205,37 @@ Begin
   OutSave(N);
 End;
 
-{ fichier .WK3 (1-2-3 version 3) construit octet par octet : libelle,
-  nombre en virgule flottante etendue (10 octets), petits nombres codes
-  sur 16 bits et formule (seule sa valeur est lue) }
+{ fichier .WK3 (1-2-3 version 3) construit octet par octet d'apres la
+  description du format (et non par le code d'ecriture du programme) :
+  libelle, nombre en virgule flottante etendue (10 octets), petits
+  nombres codes sur 16 bits, format, largeur, nom de plage, formules
+  3.x (reference relative, petit nombre, nom, chaine) et une formule
+  sans equivalent (seule sa valeur est lue) }
 Procedure BuildWK3File(N : String);
 Var K : LongInt;
 Begin
   OutReset;
-  WW($00); WW(26); WW($1000);
-  For K := 1 To 24 Do WB(0);
+  { BOF : 1000h, 0004h, etendue A1..B8, compteur, ids, groupe LMBCS 1 }
+  WW($00); WW(26); WW($1000); WW($0004);
+  WW(0); WB(0); WB(0); WW(7); WB(0); WB(1);
+  WW(1); WB(0); WB(0); WB(1); WB(0);
+  For K := 1 To 8 Do WB(0);
+  { largeur : colonne A de 15 }
+  WW($07); WW(4 + 2); WB(0); WB(0); WW(0); WB(0); WB(15);
+  { nom DEUX = A2..A3 }
+  WW($09); WW(26); WW(0);
+  WB(Ord('D')); WB(Ord('E')); WB(Ord('U')); WB(Ord('X'));
+  For K := 1 To 12 Do WB(0);
+  WW(1); WB(0); WB(0); WW(2); WB(0); WB(0);
+  { format de la ligne 1 : A par defaut (FFh), B pourcent 1 (B1h) }
+  WW($13); WW(4 + 8); WB(0); WB(0); WW(0);
+  WB($FF); WB(0); WB(0); WB(0);
+  WB($B1); WB(0); WB(0); WB(0);
   { LABEL A1 'Trois }
   WW($16); WW(4 + 7); WW(0); WB(0); WB(0);
   WB(Ord('''')); WB(Ord('T')); WB(Ord('r')); WB(Ord('o')); WB(Ord('i')); WB(Ord('s')); WB(0);
+  { petit nombre B1 0.05 (1 x 0.05 : index 2) }
+  WW($18); WW(6); WW(0); WB(0); WB(1); WW((1 Shl 4) Or (2 Shl 1) Or 1);
   { NUMBER A2 3.5 : mantisse E000000000000000h, exposant 4000h }
   WW($17); WW(4 + 10); WW(1); WB(0); WB(0);
   For K := 1 To 7 Do WB(0);
@@ -13354,11 +14244,28 @@ Begin
   WW($18); WW(6); WW(2); WB(0); WB(0); WW(84);
   { petit nombre A4 0.35 (7 x 0.05 : index 2) }
   WW($18); WW(6); WW(3); WB(0); WB(0); WW((7 Shl 4) Or (2 Shl 1) Or 1);
-  { FORMULA A5 de valeur 2 (le code de la formule n'est pas lu) }
-  WW($19); WW(4 + 10 + 4); WW(4); WB(0); WB(0);
+  { FORMULA A5 = +A2*2 (valeur 7) : 01 bits 7 ligne 1 feuille 0
+    colonne 0, 05 petit nombre 4 (= 2), 11h (*), 03 }
+  WW($19); WW(4 + 10 + 11); WW(4); WB(0); WB(0);
   For K := 1 To 7 Do WB(0);
-  WB($80); WW($4000);
-  WB($05); WW(2); WB($03);
+  WB($E0); WW($4001);
+  WB($01); WB($07); WW(1); WB(0); WB(0);
+  WB($05); WW(4); WB($11); WB($03);
+  { FORMULA A6 = @SUMPRODUCT(A2) (7Dh : sans equivalent ; valeur 3.5) }
+  WW($19); WW(4 + 10 + 9); WW(5); WB(0); WB(0);
+  For K := 1 To 7 Do WB(0);
+  WB($E0); WW($4000);
+  WB($01); WB($07); WW(1); WB(0); WB(0);
+  WB($7D); WB(1); WB($03);
+  { FORMULA A7 = "ab"&"c" et son resultat texte (001Ah) }
+  WW($19); WW(4 + 10 + 9); WW(6); WB(0); WB(0);
+  For K := 1 To 10 Do WB(0);
+  WB($06); WB(Ord('a')); WB(Ord('b')); WB(0); WB($06); WB(Ord('c')); WB(0); WB($1E); WB($03);
+  WW($1A); WW(4 + 4); WW(6); WB(0); WB(0); WB(Ord('a')); WB(Ord('b')); WB(Ord('c')); WB(0);
+  { FORMULA A8 = @SUM(DEUX) : 07 "DEUX", 50h 1 (valeur 45.5) }
+  WW($19); WW(4 + 10 + 9); WW(7); WB(0); WB(0);
+  For K := 1 To 10 Do WB(0);
+  WB($07); WB(Ord('D')); WB(Ord('E')); WB(Ord('U')); WB(Ord('X')); WB(0); WB($50); WB(1); WB($03);
   { feuille B (ignoree) }
   WW($17); WW(4 + 10); WW(0); WB(1); WB(0);
   For K := 1 To 7 Do WB(0);
@@ -13368,7 +14275,8 @@ Begin
 End;
 
 Procedure RunTests;
-Var S, Info, N : String; K, C, R, Len, Pos0 : LongInt; X, Y : TRng; F : File; B : Array[0..63] Of Byte;
+Var Dv : Array[0..7] Of Double;
+    S, Info, N : String; K, C, R, Len, Pos0 : LongInt; X, Y : TRng; F : File; B : Array[0..63] Of Byte;
     V : TVal; Ok : Boolean;
 Begin
   TestOk := 0; TestBad := 0;
@@ -13653,9 +14561,72 @@ Begin
   TExpect('A2', '3.5');
   TExpect('A3', '42');
   TExpect('A4', '0.35');
-  TExpect('A5', '2');
-  Check('.WK3 : formule lue comme valeur (avertissement)', LoadMsg <> '', '');
-  Check('.WK3 : autre feuille ignoree', CountCells = 5, IStr(CountCells));
+  TExpect('A5', '7');
+  TExpect('A6', '3.5');
+  TExpect('A7', '"abc');
+  TExpect('A8', '45.5');
+  Addr('A5', C, R);
+  Check('.WK3 : formule 3.x lue (+A2*2)', FormulaText(GetCell(C, R), C, R) = '+A2*2', FormulaText(GetCell(C, R), C, R));
+  Addr('A8', C, R);
+  Check('.WK3 : nom dans une formule 3.x', FormulaText(GetCell(C, R), C, R) = '@SUM(DEUX)', FormulaText(GetCell(C, R), C, R));
+  Addr('A7', C, R);
+  Check('.WK3 : formule texte', FormulaText(GetCell(C, R), C, R) = '+"ab"&"c"', FormulaText(GetCell(C, R), C, R));
+  Check('.WK3 : format lu (Pourcent 1)', CellPanelText(1, 0) = 'B1: (P1) 0.05', CellPanelText(1, 0));
+  Check('.WK3 : largeur lue (A = 15)', ColWidth(0) = 15, IStr(ColWidth(0)));
+  Check('.WK3 : formule sans equivalent lue comme valeur (avertissement)', LoadMsg <> '', '');
+  Check('.WK3 : autre feuille ignoree', CountCells = 9, IStr(CountCells));
+  { .WK3 et .WK4 ecrits puis relus : valeurs, libelles, formules,
+    formats, largeurs, noms }
+  For K := 0 To 1 Do
+  Begin
+    If K = 0 Then N := '.WK3' Else N := '.WK4';
+    S := TestFile('T123H' + N);
+    BuildSample;
+    TakeSnap;
+    Ok := SaveSheet(S);
+    Check('sauvegarde ' + N, Ok And (SaveMsg = ''), S + ' ' + SaveMsg);
+    If Ok And ReadFileBytes(S) Then
+      Check(N + ' : en-t' + #136 + 'te (BOF 0000h de 26 octets, ' + IStr(1000 + 2 * K) + 'h, 0004h) et EOF',
+        (RdInW(0) = 0) And (RdInW(2) = 26) And (RdInW(4) = $1000 + 2 * K) And (RdInW(6) = 4) And
+        (RdInW(InLen - 4) = 1) And (RdInW(InLen - 2) = 0), '');
+    ResetSheet;
+    Info := LoadSheet(S);
+    Check('relecture ' + N, Info = '', Info);
+    Check(N + ' relu cellule par cellule (valeurs, formules, formats)', SameAsSnap(Info), Info);
+    Check(N + ' : largeurs (A = 12, E = 6)', (ColWidth(0) = 12) And (ColWidth(4) = 6), IStr(ColWidth(0)) + ' ' + IStr(ColWidth(4)));
+    Check(N + ' : noms de champs', (FindName('TOTAL') >= 0) And (FindName('LIGNES') >= 0), '');
+    Check(N + ' : le nom du fichier garde son extension', ExtOf(FileName) = N, FileName);
+  End;
+  { nombres en virgule flottante etendue (10 octets) : aller-retour exact
+    (compares a des variables Double, pas a des constantes) }
+  ResetSheet;
+  Dv[0] := 1; Dv[0] := Dv[0] / 3;
+  Dv[1] := -1.0E300; Dv[2] := 1.0E-300; Dv[3] := 123456.789;
+  Dv[4] := -20000; Dv[5] := 16383; Dv[6] := -16384; Dv[7] := 1.5E308;
+  For K := 0 To 7 Do SetNumber(0, K, Dv[K]);
+  S := TestFile('T123K.WK3');
+  Ok := SaveSheet(S);
+  ResetSheet;
+  Info := LoadSheet(S);
+  Ok := Ok And (Info = '');
+  For K := 0 To 7 Do
+    If Ok Then
+      Ok := (GetCell(0, K) <> Nil) And (GetCell(0, K)^.Num = Dv[K]);
+  Check('.WK3 : reels de 10 octets et petits nombres relus exactement', Ok, Info);
+  { Extrait en .WK3 : une formule dont une adresse sort de la feuille
+    est ecrite comme valeur, avec un avertissement }
+  BuildSample;
+  S := TestFile('T123J.WK3');
+  X := SetRngR(3, 1, 3, 9);
+  Ok := SaveSheetAs(S, X, True, False);
+  Check('Extrait .WK3 : avertissement (formules ' + #130 + 'crites comme valeur)', Ok And (SaveMsg <> ''), SaveMsg);
+  ResetSheet;
+  Info := LoadSheet(S);
+  TExpect('A1', '12.5');
+  Addr('A1', C, R);
+  Check('Extrait .WK3 : +B2*C2 hors de l''extrait devient une valeur', GetCell(C, R)^.Kind = ckNumber, '');
+  Addr('A5', C, R);
+  Check('Extrait .WK3 : @SUM(D2..D4) devient @SUM(A1..A3)', FormulaText(GetCell(C, R), C, R) = '@SUM(A1..A3)', FormulaText(GetCell(C, R), C, R));
   { fichiers abimes : tronques ou alteres, sans planter }
   If ReadFileBytes(TestFile('T123A.WK1')) Then
   Begin
@@ -13705,6 +14676,46 @@ Begin
     Info := LoadSheet(TestFile('T123E.WK1'));
     Check('fichier qui n''est pas du Lotus refuse', Info <> '', Info);
     DelFile(TestFile('T123E.WK1'));
+  End;
+  { .WK3 abimes : tronques ou alteres (codes des formules 3.x compris) }
+  If ReadFileBytes(TestFile('T123H.WK3')) Then
+  Begin
+    Len := InLen;
+    For K := 0 To 39 Do
+    Begin
+      Pos0 := (Len * K) Div 40;
+      Assign(F, TestFile('T123E.WK3'));
+      Rewrite(F, 1);
+      BlockWrite(F, InB^[0], Pos0);
+      Close(F);
+      Dummy := IOResult;
+      ResetSheet;
+      Info := LoadSheet(TestFile('T123E.WK3'));
+    End;
+    Check('40 fichiers .WK3 tronques lus sans planter', True, '');
+    RandSeed2 := 54321;
+    If ReadFileBytes(TestFile('T123H.WK3')) Then
+      For K := 1 To 100 Do
+      Begin
+        Len := InLen;
+        For C := 1 To 6 Do
+        Begin
+          RandSeed2 := RandSeed2 * 1103515245 + 12345;
+          R := ((RandSeed2 Shr 8) And $FFFFFF) Mod Len;
+          RandSeed2 := RandSeed2 * 1103515245 + 12345;
+          If R > 8 Then InB^[R] := (RandSeed2 Shr 16) And 255;
+        End;
+        Assign(F, TestFile('T123E.WK3'));
+        Rewrite(F, 1);
+        BlockWrite(F, InB^[0], Len);
+        Close(F);
+        Dummy := IOResult;
+        ResetSheet;
+        Info := LoadSheet(TestFile('T123E.WK3'));
+        If ReadFileBytes(TestFile('T123H.WK3')) Then ;
+      End;
+    Check('100 fichiers .WK3 alteres lus sans planter', True, '');
+    DelFile(TestFile('T123E.WK3'));
   End;
   { impression dans un fichier }
   BuildSample;
@@ -13778,7 +14789,7 @@ Begin
   { pret : tableau d'amortissement avec @PMT }
   ResetSheet;
   ColW[0] := 8; ColW[1] := 12; ColW[2] := 12; ColW[3] := 12; ColW[4] := 14;
-  Ex('A1', 'Tableau d''amortissement d''un pr'#130't');
+  Ex('A1', 'Tableau d''amortissement d''un pr'#136't');
   Ex('A3', 'Capital'); Ex('C3', '150000');
   Ex('A4', 'Taux annuel'); Ex('C4', '0.054');
   Ex('A5', 'Dur'#130'e (ann'#130'es)'); Ex('C5', '20');
