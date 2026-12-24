@@ -597,6 +597,13 @@ IF NOT EXIST ..\BUILD\CD\CV\NUL MD ..\BUILD\CD\CV
 ..\BUILD\OS2PC -Q -GD ..\IMAGE\CV\CVDEMO.PAS ..\BUILD\CD\CV\CVDEMO.EXE
 IF NOT EXIST ..\BUILD\CD\CV\CVDEMO.EXE GOTO ERREUR
 COPY ..\IMAGE\CV\CVDEMO.PAS ..\BUILD\CD\CV > NUL
+REM Zero CodeView (demande 148) : second exemple IMAGE\CV\CVEXC.PAS (division
+REM par zero : arret sur l'exception, correction R EBX 4 puis reprise), lui
+REM aussi compile avec -GD (carte CVEXC.MAP avec les lignes "LINE n adresse")
+ECHO == Zero CodeView : exemple CVEXC (OS2PC -GD : IMAGE\CV\CVEXC.PAS)
+..\BUILD\OS2PC -Q -GD ..\IMAGE\CV\CVEXC.PAS ..\BUILD\CD\CV\CVEXC.EXE
+IF NOT EXIST ..\BUILD\CD\CV\CVEXC.EXE GOTO ERREUR
+COPY ..\IMAGE\CV\CVEXC.PAS ..\BUILD\CD\CV > NUL
 REM Dossier Developer Kit : MASM (MASM.PAS de la racine, compile avec les
 REM commandes), macro assembleur 8086 du depot DEV-COOLS ; exemples
 REM IMAGE\MASM (.ASM) dans C:\MASM

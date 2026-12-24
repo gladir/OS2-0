@@ -56,6 +56,7 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : méthodes d'objet (nouveau)](#os2pc--méthodes-dobjet-nouveau)
 - [OS2PC : optimiseur ({$OPTIMIZATION REGVAR}) et directive Register (nouveau)](#os2pc--optimiseur-optimization-regvar-et-directive-register-nouveau)
 - [OS2PC : champ d'un With qui porte le nom d'une routine prédéfinie, Line (corrigé)](#os2pc--champ-dun-with-qui-porte-le-nom-dune-routine-prédéfinie-line-corrigé)
+- [OS2PC : lignes du source dans la carte -GD (nouveau)](#os2pc--lignes-du-source-dans-la-carte--gd-nouveau)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -407,6 +408,20 @@ Essai dans OS2-Zero (QEMU) d'un programme qui affecte <code>Line</code>, <code>C
 ## OS2PC : Inc Total sans parenthèses (corrigé)
 
 <b>Corrigé.</b> OS2PC acceptait sans rien dire une procédure prédéfinie écrite sans ses parenthèses : <code>Inc Total;</code> se compilait, mais ne faisait rien. Le nom de la procédure était sauté, puis <code>Total</code> était lu comme une expression perdue. Le défaut touchait toutes les procédures prédéfinies à arguments obligatoires : <code>Inc</code>, <code>Dec</code>, <code>New</code>, <code>Dispose</code>, <code>GetMem</code>, <code>FreeMem</code>, <code>Move</code>, <code>FillChar</code>, <code>Mark</code>, <code>Release</code>, <code>SetTextBuf</code>, <code>ChDir</code>, <code>MkDir</code>, <code>RmDir</code>, <code>GetDir</code>, <code>Include</code>, <code>Exclude</code>, <code>Str</code>, <code>Val</code>, <code>Delete</code>, <code>Insert</code> et <code>SetLength</code>. Comme Free Pascal et Turbo Pascal, OS2PC s'arrête maintenant sur une erreur : « ligne 5 : "(" attendu apres Inc (procedure predefinie : Inc(...)) » (fonctions <code>StdProcNeedsArgs</code> et <code>CheckStdProcParen</code>, appelées par <code>ParseStmtCore</code>). Un nom suivi de <code>:=</code>, <code>.</code>, <code>[</code> ou <code>^</code> (une variable du même nom) passe toujours. Une procédure ou une méthode du programme qui porte le même nom passe aussi : <code>Insert;</code> ou <code>Close;</code> dans une méthode d'objet, <code>Delete;</code> d'une procédure déclarée par le programme. Les routines dont les arguments sont facultatifs ne changent pas (<code>Halt</code>, <code>Exit</code>, <code>WriteLn</code>...). La cible DOS 16 bits (<code>-CD</code>) refusait déjà <code>Inc Total</code>. Essai : les 402 sources du dépôt (racine, <code>APPS/</code>, <code>DLL/</code>) compilés par l'ancien et le nouvel OS2PC donnent le même résultat, succès ou échec, et des exécutables identiques octet pour octet. Le défaut avait été relevé en écrivant Zero QuickPascal.
+
+## OS2PC : lignes du source dans la carte -GD (nouveau)
+
+Pour le pas à pas par ligne de [Zero CodeView](Programmes-Developer-Kit#corrigé-demande-148--les-limites-de-zero-codeview) (demande 148), la carte <code>.MAP</code> qu'écrit <code>-GD</code> (programmes PE <code>-COS2</code> et Win32) se termine maintenant par les <b>lignes du source</b> : une ligne <code>LINES NOM.PAS</code> (le nom du fichier seul, sans le répertoire de la construction), puis une ligne <code>LINE numéro adresse</code> (adresse hexadécimale sur 8 chiffres, comme les symboles) pour chaque début d'instruction Pascal du programme principal ; les adresses vont croissant, une même ligne peut revenir (le code d'une boucle <code>For</code> est coupé en deux). Les lignes du runtime incorporé ne sont pas écrites. Les lecteurs qui attendent une adresse en tête de ligne (OS2-Zero Debugger, Pascal Developer...) les sautent.
+
+Le relevé se fait dans <code>ParseStmt</code> (<code>LnMark</code> note la ligne du jeton avec la longueur du code à cet instant) ; avec l'optimiseur (<code>{$OPTIMIZATION}</code>, <code>-O</code>), la ligne est attachée à la première instruction mise dans le tampon (<code>RvLn</code>) et notée quand le tampon est vidé, après les suppressions de l'optimiseur. <b>Le code produit ne change pas</b> : vérifié en compilant avec l'OS2PC d'avant et celui-ci, avec et sans <code>-GD</code>, PMSHELL, CMD, PASDEV, CV, TD, QP et TURBO (EXE identiques octet pour octet) ; OS2PC se compile toujours lui-même (Free Pascal, puis OS2PC par OS2PC). Exemple (CVDEMO) :
+
+<pre>
+LINES CVDEMO.PAS
+LINE 30 0040100D
+LINE 36 0040102A
+LINE 36 00401044
+LINE 42 0040108D
+</pre>
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 

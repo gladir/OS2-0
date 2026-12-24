@@ -871,6 +871,13 @@ mkdir -p "$W/cd/CV"
 "$W/os2pc" -Q -GD "$ROOT/IMAGE/CV/CVDEMO.PAS" "$W/cd/CV/CVDEMO.EXE" > "$W/CVDEMO.log" 2>&1 || { cat "$W/CVDEMO.log"; exit 1; }
 mv -f "$W/cd/CV/CVDEMO.map" "$W/cd/CV/CVDEMO.MAP"
 Exemples CV "$ROOT"/IMAGE/CV/CVDEMO.PAS
+# Zero CodeView (demande 148) : second exemple IMAGE/CV/CVEXC.PAS (division
+# par zero : arret sur l'exception, correction R EBX 4 puis reprise), lui
+# aussi compile avec -GD (carte CVEXC.MAP avec les lignes "LINE n adresse")
+echo "== Zero CodeView : exemple CVEXC (OS2PC -GD : IMAGE/CV/CVEXC.PAS)"
+"$W/os2pc" -Q -GD "$ROOT/IMAGE/CV/CVEXC.PAS" "$W/cd/CV/CVEXC.EXE" > "$W/CVEXC.log" 2>&1 || { cat "$W/CVEXC.log"; exit 1; }
+mv -f "$W/cd/CV/CVEXC.map" "$W/cd/CV/CVEXC.MAP"
+Exemples CV "$ROOT"/IMAGE/CV/CVEXC.PAS
 # Dossier Developer Kit : MASM (MASM.PAS de la racine, compile par la boucle
 # des commandes), macro assembleur 8086 compatible MASM 5.x porte du depot
 # DEV-COOLS ; MASM /EXE ecrit un executable MS-DOS lance par la machine

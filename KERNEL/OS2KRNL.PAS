@@ -296,6 +296,12 @@ Type
     DbgCr2    : LongInt;
     DbgEOff   : LongInt;      { 4 : code d'erreur empile avant EIP }
     DbgHw     : LongInt;      { point d'arret materiel temporaire (DR0) }
+    { demande 148 (Zero CodeView) : points d'arret materiels permanents
+      (KrnTaskCtl 73, jusqu'a 4 adresses, 0 : libre) pour le code partage
+      des DLL ; DbgExcGo : reprendre l'instruction apres une exception
+      (KrnTaskCtl 74) au lieu de terminer le programme }
+    DbgHwB    : Array[0..3] Of LongInt;
+    DbgExcGo  : Boolean;
   End;
 
 Var
@@ -316,6 +322,7 @@ Var
   TrapFrame        : LongInt;
   DbgArm           : LongInt;       { debogueur (indice + 1) du prochain processus lance }
   DrOn             : Boolean;       { DR7 arme (point d'arret materiel) }
+  DrTemp           : LongInt;       { registre DRn du point d'arret temporaire (-1 : aucun) }
   CdLetter         : LongInt;       { demarrage d'un disque dur : lettre du CD-ROM (-1 aucune) }
   DbgBuf           : Array[0..4095] Of Byte;   { copie de la memoire d'un processus debogue }
 
@@ -331,6 +338,11 @@ Var
   KbdDown          : Array[0..127] Of Byte;   { touches physiquement enfoncees (codes de balayage sans E0h) }
   KbdBrk           : Array[0..15] Of Byte;    { Ctrl+C ou Ctrl+Break recu par la session (KrnKbdCtl 11) }
   KbdE1            : LongInt;
+  { demande 148 : Alt seul (Alt enfonce puis relache sans autre touche),
+    compte pour PMVIOP (KrnKbdCtl 12) : dans une fenetre OS/2, Alt seul va
+    au programme en mode texte comme en plein ecran }
+  KbdAltArm        : Boolean;
+  KbdAltTaps       : LongInt;
   KbdMonOn         : Boolean;       { moniteurs KBD$ actifs (MONCALLS.DLL) }
   KbdMonPid        : LongInt;
   MonKV, MonKX, MonKT : Array[0..63] Of LongInt;   { frappes pour les moniteurs }
@@ -1324,6 +1336,7 @@ Const
 { debogage : pas a pas (INT 1) et point d'arret (INT 3) d'un programme
   debogue ; exception d'un programme debogue (montree au debogueur) }
 Function DbgTrap(Vec : LongInt) : Boolean; Forward;
+Function DbgHwAt(P, A : LongInt) : Boolean; Forward;
 Procedure DbgHold(F, Vec : LongInt); Forward;
 
 { DUMPPROCESS=unite : fichier de vidage du processus (partie 13) }
@@ -1379,7 +1392,39 @@ Begin
   If (CurProc >= 0) And (Procs[CurProc].DbgOwner <> 0) Then
   Begin
     Procs[CurProc].DbgEOff := Ord(HasErr) * 4;
+    Procs[CurProc].DbgExcGo := False;
     DbgHold(F, Vec);
+    { demande 148 : le debogueur a corrige la cause (registres, EIP,
+      memoire) et demande la reprise (KrnTaskCtl 74) : retour a
+      l'instruction du cadre F, au lieu de terminer le programme. Le code
+      d'erreur eventuel est retire en remontant de 4 octets ES, DS et les
+      registres de PUSHAD ; puis POP ES, POP DS, POPAD et IRETD, comme a la
+      fin de la procedure Interrupt (la pile du noyau au-dessous du cadre,
+      celle de Trap, est abandonnee). Sinon (Go sans correction),
+      l'exception suit son cours : SYS3175 comme avant. }
+    If Procs[CurProc].Running And Procs[CurProc].DbgExcGo Then
+    Begin
+      Procs[CurProc].DbgExcGo := False;
+      K := F + 44 + Ord(HasErr) * 4;          { EFLAGS }
+      If Procs[CurProc].DbgStep Then MemL[0:K] := MemL[0:K] Or $100
+      Else MemL[0:K] := MemL[0:K] And Not $100;
+      If DbgHwAt(CurProc, MemL[0:F + 36 + Ord(HasErr) * 4]) Then MemL[0:K] := MemL[0:K] Or $10000;
+      Esp0 := F - 4;
+      If HasErr Then
+      Begin
+        For K := 9 DownTo 0 Do MemL[0:F + K * 4] := MemL[0:F - 4 + K * 4];
+        Esp0 := F;
+      End;
+      asm
+        cli
+        mov eax,Esp0
+        db 89h,0C4h          { mov esp,eax }
+        db 07h               { pop es }
+        db 1Fh               { pop ds }
+        db 61h               { popad }
+        db 0CFh              { iretd }
+      end;
+    End;
   End;
   If SplOn And (CurProc < 0) Then SplToText;
   If CurProc >= 0 Then
@@ -2367,6 +2412,21 @@ Begin
   Sc := Sc And $7F;
   Ext := 0;
   If KbdE0 Then Ext := $10000;
+  { Alt seul (KrnKbdCtl 12) : arme a l'enfoncement d'Alt (pas a sa
+    repetition), desarme par toute autre touche enfoncee }
+  If Sc = $38 Then
+  Begin
+    If Up = 0 Then
+    Begin
+      If (KbdState And $0008) = 0 Then KbdAltArm := True;
+    End
+    Else If KbdAltArm Then
+    Begin
+      KbdAltArm := False;
+      Inc(KbdAltTaps);
+    End;
+  End
+  Else If Up = 0 Then KbdAltArm := False;
   { touches enfoncees (KrnKbdCtl 10 : essai du clavier dans Configuration
     du systeme -> Clavier, qui ne recoit pas les relachements) }
   If Not KbdE0 Then
@@ -3084,7 +3144,9 @@ End;
   balayage V (lettres des mnemoniques Alt+lettre de PM) ; 9 cadence de
   repetition ; 10 touche V enfoncee (1) ou non (0) ; 11 Ctrl+C ou
   Ctrl+Break recu par la session de l'appelant depuis le dernier appel
-  (1, remis a 0 ; V = 1 : remettre a 0 seulement) }
+  (1, remis a 0 ; V = 1 : remettre a 0 seulement) ; 12 nombre de fois
+  qu'Alt a ete enfonce puis relache seul depuis le demarrage (demande
+  148 : PMVIOP le passe a la session d'une fenetre OS/2 qui a le focus) }
 Function KrnKbdCtl(Op, V : LongInt) : LongInt;
 Var R, I : LongInt;
 Begin
@@ -3198,6 +3260,7 @@ Begin
            If V <> 1 Then R := KbdBrk[CurSess];
            KbdBrk[CurSess] := 0;
          End;
+    12 : R := KbdAltTaps;
   End;
   KrnKbdCtl := R;
 End;
@@ -3695,7 +3758,7 @@ End;
 
 { Installer la fenetre du processus Pid (ou aucune si Pid < 0) }
 Procedure MapWindow(Pid : LongInt);
-Var A : LongInt;
+Var A, N, K, D7 : LongInt;
 Begin
   If (Pid >= 0) And Procs[Pid].Used And (Procs[Pid].PageTable <> 0) Then
     MemL[0:PageDir + 4] := Procs[Pid].PageTable Or $07
@@ -3705,13 +3768,45 @@ Begin
   { point d'arret materiel d'un programme debogue (code partage des DLL,
     ou INT 3 tuerait les autres processus) : DR0 et DR7 seulement pendant
     que ce processus s'execute }
-  If (Pid >= 0) And Procs[Pid].Used And (Procs[Pid].DbgHw <> 0) Then
+  { demande 148 : DR0 a DR3 recoivent le point d'arret temporaire (op 70)
+    puis les points d'arret permanents (op 73), quatre au plus ; DR7 : L0 a
+    L3 (bits 0, 2, 4, 6), execution d'un octet (champs R/W et LEN a 0) }
+  If (Pid >= 0) And Procs[Pid].Used And ((Procs[Pid].DbgHw <> 0) Or (Procs[Pid].DbgHwB[0] <> 0) Or
+     (Procs[Pid].DbgHwB[1] <> 0) Or (Procs[Pid].DbgHwB[2] <> 0) Or (Procs[Pid].DbgHwB[3] <> 0)) Then
   Begin
-    A := Procs[Pid].DbgHw;
+    N := 0; D7 := 0; DrTemp := -1;
+    For K := -1 To 3 Do
+    Begin
+      If K < 0 Then A := Procs[Pid].DbgHw Else A := Procs[Pid].DbgHwB[K];
+      If (A = 0) Or (N > 3) Then Continue;
+      If K < 0 Then DrTemp := N;
+      Case N Of
+        0 :
+          asm
+            mov eax,A
+            db 0Fh,23h,0C0h
+          end;
+        1 :
+          asm
+            mov eax,A
+            db 0Fh,23h,0C8h
+          end;
+        2 :
+          asm
+            mov eax,A
+            db 0Fh,23h,0D0h
+          end;
+        3 :
+          asm
+            mov eax,A
+            db 0Fh,23h,0D8h
+          end;
+      End;
+      D7 := D7 Or (1 Shl (N * 2));
+      Inc(N);
+    End;
     asm
-      mov eax,A
-      db 0Fh,23h,0C0h
-      mov eax,1
+      mov eax,D7
       db 0Fh,23h,0F8h
     end;
     DrOn := True;
@@ -3723,6 +3818,7 @@ Begin
       db 0Fh,23h,0F8h
     end;
     DrOn := False;
+    DrTemp := -1;
   End;
 End;
 
@@ -11692,6 +11788,8 @@ Begin
   Procs[Pid].DbgOwner := 0; Procs[Pid].DbgEntry := 0; Procs[Pid].DbgEvent := -1;
   Procs[Pid].DbgFrame := 0; Procs[Pid].DbgTask := -1; Procs[Pid].DbgStep := False;
   Procs[Pid].DbgEOff := 0; Procs[Pid].DbgHw := 0;
+  Procs[Pid].DbgHwB[0] := 0; Procs[Pid].DbgHwB[1] := 0; Procs[Pid].DbgHwB[2] := 0;
+  Procs[Pid].DbgHwB[3] := 0; Procs[Pid].DbgExcGo := False;
   If (DbgArm <> 0) And (DbgArm - 1 = CurProc) Then
   Begin
     Procs[Pid].DbgOwner := DbgArm;
@@ -12282,6 +12380,18 @@ Begin
   Procs[P].DbgFrame := 0;
 End;
 
+{ demande 148 : l'adresse A est-elle un point d'arret materiel du
+  processus P (temporaire ou permanent) ? Au depart de cette adresse, le
+  drapeau RF (bit 16) des drapeaux repris evite que le point d'arret se
+  redeclenche avant d'avoir execute l'instruction }
+Function DbgHwAt(P, A : LongInt) : Boolean;
+Var K : LongInt;
+Begin
+  DbgHwAt := (A <> 0) And (Procs[P].DbgHw = A);
+  For K := 0 To 3 Do
+    If (A <> 0) And (Procs[P].DbgHwB[K] = A) Then DbgHwAt := True;
+End;
+
 Function DbgTrap(Vec : LongInt) : Boolean;
 Var F, P, Eip, D6 : LongInt;
 Begin
@@ -12304,16 +12414,17 @@ Begin
       xor eax,eax
       db 0Fh,23h,0F0h
     end;
-    If ((D6 And 1) <> 0) And (Procs[P].DbgHw <> 0) Then
+    { B0 a B3 : un des points d'arret materiels ; celui de DrTemp est le
+      point d'arret temporaire (op 70), retire une fois atteint ; les
+      autres (op 73) restent en place (demande 148) }
+    If ((D6 And $0F) <> 0) And (DrTemp >= 0) And ((D6 And (1 Shl DrTemp)) <> 0) And (Procs[P].DbgHw <> 0) Then
     Begin
       Procs[P].DbgHw := 0;
-      asm
-        xor eax,eax
-        db 0Fh,23h,0F8h
-      end;
-      DrOn := False;
+      MapWindow(P);
       Vec := 3;
     End
+    Else If (D6 And $0F) <> 0 Then
+      Vec := 3
     { depart : pas a pas jusqu'au point d'entree du programme }
     Else If Procs[P].DbgEntry <> 0 Then
     Begin
@@ -12328,6 +12439,7 @@ Begin
   DbgHold(F, Vec);
   If Procs[P].DbgStep Then MemL[0:F + 44] := MemL[0:F + 44] Or $100
   Else MemL[0:F + 44] := MemL[0:F + 44] And Not $100;
+  If DbgHwAt(P, MemL[0:F + 36]) Then MemL[0:F + 44] := MemL[0:F + 44] Or $10000;
 End;
 
 { adresse A lisible ou modifiable dans le processus P (N octets) }
@@ -12365,7 +12477,7 @@ Begin
   DbgProc := P;
 End;
 
-{ KrnTaskCtl 60 a 72 : 60 armer (le prochain processus lance par l'appelant
+{ KrnTaskCtl 60 a 74 : 60 armer (le prochain processus lance par l'appelant
   est debogue) ; 61 etat (0 s'execute, 1 arrete : evenement en P2 (256 point
   d'entree, 1 pas, 3 point d'arret, sinon exception), 2
   termine : code de sortie en P2) ; 62 registres (16 x 4 octets en P2 :
@@ -12378,7 +12490,15 @@ End;
   octets en P2, format de FNSAVE : mot de commande, d'etat, etiquettes,
   pointeurs, ST(0) a ST(7), sauve par CtxSwitch au sommet de sa pile,
   TkEsp ; repris par FRSTOR quand il repart ; Zero CodeView, fenetre
-  8087 ; Zero Turbo Debugger, fenetre Coprocesseur) }
+  8087 ; Zero Turbo Debugger, fenetre Coprocesseur) ;
+  73 points d'arret materiels permanents : P2 pointe sur 4 adresses (0 :
+  libre), chargees dans DR0 a DR3 apres le temporaire (quatre registres en
+  tout) quand le processus s'execute ; atteints, ils donnent l'evenement 3
+  et restent en place (demande 148, BP dans une DLL partagee) ;
+  74 apres une exception : P2 = 1, reprendre l'instruction du cadre (les
+  registres et la memoire ont ete corriges) a la prochaine reprise (66) ;
+  P2 = 0, l'exception suit son cours (SYS3175) ; resultat : 1 si le fil est
+  arrete sur une exception, 0 sinon (demande 148) }
 Function KrnDebug(Op, P1, P2 : LongInt) : LongInt;
 Var P, F, A, N, B, K, T, E : LongInt;
 Begin
@@ -12506,6 +12626,22 @@ Begin
       End;
     68 : If Procs[P].Running Then KillOther(P, 1);
     70 : Procs[P].DbgHw := P2;
+    73 :
+      Begin
+        If P2 = 0 Then Begin KrnDebug := -1; Exit; End;
+        For K := 0 To 3 Do Procs[P].DbgHwB[K] := MemL[0:P2 + K * 4];
+        KrnDebug := 4;
+      End;
+    74 :
+      Begin
+        E := Procs[P].DbgEvent;
+        If (Procs[P].DbgTask >= 0) And (TkUsed[Procs[P].DbgTask] = 3) And (E <> 1) And (E <> 3) And
+           (E <> 256) And (E >= 0) Then
+        Begin
+          Procs[P].DbgExcGo := P2 <> 0;
+          KrnDebug := 1;
+        End;
+      End;
     71, 72 :
       Begin
         T := Procs[P].DbgTask;
@@ -12611,7 +12747,7 @@ End;
 Function KrnTaskCtl(Op, P1, P2, P3 : LongInt) : LongInt;
 Var P, S, Sz, T0, K, J, M : LongInt; T : String;
 Begin
-  If (Op >= 60) And (Op <= 72) Then
+  If (Op >= 60) And (Op <= 74) Then
   Begin
     KrnTaskCtl := KrnDebug(Op, P1, P2);
     Exit;
@@ -13677,7 +13813,9 @@ Begin
           asm
             cli
           end;
-          If VmOn And (P1 = VmSess) Then
+          If VmOn And (P1 = VmSess) And ((MemL[0:P2 + 4] And $20000) <> 0) Then
+            KrnSesCtl := 1   { demande 148 : relachement d'Alt seul (PMVIOP) : deja donne }
+          Else If VmOn And (P1 = VmSess) Then
           Begin
             { session DOS dans une fenetre : enfoncement puis relachement }
             S := VmRawScan((MemL[0:P2] Shr 8) And $FF);

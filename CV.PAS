@@ -68,18 +68,14 @@
 
   Le debogage (repris d'OS2-Zero Debugger, APPS/OS2DBG.PAS) : le
   programme est lance par DosExecPgm (EXEC_TRACE) et s'arrete a son point
-  d'entree ; le noyau (KrnTaskCtl 60 a 71) donne son etat, ses registres
+  d'entree ; le noyau (KrnTaskCtl 60 a 74) donne son etat, ses registres
   et sa memoire. Zero CodeView pose les points d'arret (INT 3, CCh), fait
   le pas a pas (drapeau TF), saute les appels (point d'arret temporaire
   apres le CALL, point d'arret materiel du noyau dans une DLL partagee),
   voit les exceptions du programme et sa fin. Les symboles viennent de la
   table des importations (DOSCALLS.DosWrite...), des exportations des
   DLL et de la carte .MAP du programme (OS2PC -GD PROG.PAS : les
-  procedures et fonctions, Main pour le corps du programme). OS2PC
-  n'ecrit pas d'informations de ligne : le mode Source montre le fichier
-  et la procedure ou se trouve EIP (ligne de son en-tete), le pas a pas
-  se fait par instruction (message CV0101 si le programme n'a pas de
-  carte .MAP). Tous les symboles d'une meme adresse sont gardes : "BP
+  procedures et fonctions, Main pour le corps du programme). Tous les symboles d'une meme adresse sont gardes : "BP
   Main" et "G Main" marchent meme si Main est aussi le point d'entree.
 
   Touches (celles de CodeView) : F1 aide, F2 registres, F3 mode de la
@@ -112,9 +108,28 @@
   fenetre (WinConsoleAttachMouseUser, WinConsoleReadPointerEvent) ;
   presse-papiers du systeme par KrnTaskCtl 140 et 141.
 
-  Dans une fenetre OS/2, F10 ouvre le menu de la fenetre de PM : le pas
-  se fait alors par un clic sur <F10=Pas> dans la ligne d'etat ou par la
-  commande P.
+  Demande 148 (limites levees) :
+    - lignes du source : OS2PC -GD ecrit dans la carte des lignes
+      "LINE n adresse" (le code produit ne change pas) ; LoadMap les lit
+      (LiL, LiA), LineOfAddr et AddrOfLine s'en servent : la ligne d'EIP
+      est surlignee, T/P/F8/F10 en mode Source avancent d'une ligne
+      (DoLineStep : instructions jusqu'au debut d'une autre ligne, ou
+      retour au debut de la meme : boucle), F7 et BP .123 visent une ligne ;
+    - assembleur integre A (AsmLine : instructions courantes du 386,
+      registres de 8, 16 et 32 bits, [base+index*n+dep]) : les octets sont
+      ecrits dans le programme par KrnTaskCtl 65 ;
+    - RM (MMX, d'apres l'image FNSAVE), DI (table IDT : vecteurs du noyau),
+      DM (blocs de memoire : sections, modules, pile), Z (double mot a
+      zero) ; DX reste sans objet (pas d'EMS/XMS en modele plat) ;
+    - points d'arret dans une DLL partagee : registres DR0 a DR3
+      (KrnTaskCtl 73), quatre au plus ;
+    - exception du programme : il reste arrete sur l'instruction ; une
+      correction (R, E...) demande sa reprise (KrnTaskCtl 74), sinon
+      l'exception suit son cours ;
+    - dans une fenetre OS/2, F10 et Alt seul arrivent au programme
+      (PMVIOP), Alt+Espace ouvre le menu de la fenetre.
+    Reste : 43 et 50 lignes (l'ecran texte d'OS2-Zero, VIOCALLS et
+    PMVIOP sont en 80 x 25 : message CV0105).
 
   Syntaxe :
     CV [options] [programme [arguments]]
@@ -219,9 +234,9 @@ Const
     'Comparer',
     'Sortir des octets',
     'Sortir des doubles mots',
-    'Sortir une interruption',
+    'Vecteurs d''interruption (IDT)',
     'Sortir des r'#130'els longs',
-    'Sortir une cha'#140'ne MCB',
+    'Blocs de m'#130'moire du programme',
     'Sortir des mots',
     'Sortir la m'#130'moire '#130'tendue',
     'Entrer',
@@ -257,7 +272,7 @@ Const
     'Ajouter une expression surveill'#130'e',
     'Examiner les symboles',
     'Ouvrir une carte .MAP',
-    'Mettre '#133' z'#130'ro',
+    'Mettre '#133' z'#130'ro (double mot)',
     'Sortir la m'#130'moire');
 
   CommandSyntax : Array[0..48] Of String[44] = (
@@ -270,7 +285,7 @@ Const
     'C intervalle adresse',
     'DB [intervalle]',
     'DD [intervalle]',
-    'DI interruption [compteur]',
+    'DI [vecteur [compteur]]',
     'DL [intervalle]',
     'DM',
     'DW [intervalle]',
@@ -308,7 +323,7 @@ Const
     'W? expression',
     'X [motif]',
     'XO fichier.MAP',
-    'Z symbole valeur',
+    'Z adresse [valeur]',
     'D[A|B|W|D|S|L] [intervalle]');
 
 Type
@@ -348,7 +363,7 @@ Function DosBeep(F, D : LongInt) : LongInt; External 'DOSCALLS';
 Function KSes(Op, P1, P2 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnSesCtl';
 Function KKbdCtl(Op, V : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnKbdCtl';
 Function KTicks : LongInt; External 'DOSCALLS' Name 'GetTickCount';
-{ KrnTaskCtl : debogage (60 a 71), presse-papiers (140, 141) }
+{ KrnTaskCtl : debogage (60 a 74), presse-papiers (140, 141) }
 Function KDbg(Op, P1, P2, P3 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnTaskCtl';
 
 { ==================================================================== }
@@ -440,6 +455,8 @@ Var
   { essais (/TEST) }
   TestOk, TestFail : LongInt;
   StatusMsg : String;
+  AsmOn : Boolean;            { mode assemblage de la fenetre Commande (A) }
+  AsmAt : LongInt;            { adresse de la prochaine instruction assemblee }
 
 { ==================================================================== }
 { Utilitaires                                                          }
@@ -914,6 +931,13 @@ Begin
     FillChar(KI, SizeOf(KI), 0);
     If WinConsoleReadKeyEvent(Hcon, LongInt(@KI), 0) <> 0 Then Exit;
     St := (KI[4] Or (KI[5] Shl 8)) And $0E;
+    { Alt seul dans la fenetre (PMVIOP, demande 148) : code 38h sans
+      caractere ni etat }
+    If (KI[0] = 0) And (KI[1] = $38) And (St = 0) Then
+    Begin
+      PollKey := kAltAlone;
+      Exit;
+    End;
   End
   Else
   Begin
@@ -1938,11 +1962,17 @@ End;
 
 
 { ==================================================================== }
-{ Debogueur : programme debogue (KrnTaskCtl 60 a 71), d'apres         }
+{ Debogueur : programme debogue (KrnTaskCtl 60 a 74), d'apres         }
 { OS2-Zero Debugger (APPS/OS2DBG.PAS)                                 }
 { ==================================================================== }
 
+Type
+  TLongArr = Array[0..262143] Of LongInt;
+  PLongArr = ^TLongArr;
+
 Const
+  LiMax = 262144;                { lignes du source au plus (carte .MAP) }
+  HwMax = 4;                     { points d'arret materiels (DR0 a DR3) }
   { ordre des registres rendus par le noyau (KrnTaskCtl 62) }
   rEAX = 0; rEBX = 1; rECX = 2; rEDX = 3; rESI = 4; rEDI = 5; rEBP = 6; rESP = 7;
   rEIP = 8; rEFL = 9; rCS = 10; rDS = 11; rES = 12; rFS = 13;
@@ -1992,6 +2022,21 @@ Var
   { coprocesseur (KrnTaskCtl 71) }
   Fpu : Array[0..107] Of Byte;
   FpuOk : Boolean;
+  { demande 148 : lignes du source de la carte .MAP (OS2PC -GD : lignes
+    "LINE numero adresse", adresses croissantes) : LiL ligne (0 = la
+    premiere du fichier), LiA adresse de son debut ; LiOk : le pas a pas
+    du mode Source avance d'une ligne }
+  LiN, LiCap : LongInt;
+  LiL, LiA : PLongArr;
+  LiOk : Boolean;
+  LiSrc : String;                  { fichier source nomme par la carte (LINES) }
+  { points d'arret materiels permanents (BP dans une DLL partagee,
+    KrnTaskCtl 73) }
+  HwA : Array[0..HwMax - 1] Of LongInt;
+  { exception en attente : ExcPend tant que le programme est arrete sur
+    une exception ; ExcFixed quand une correction (registre, memoire)
+    demande la reprise de l'instruction (KrnTaskCtl 74) }
+  ExcPend, ExcFixed : Boolean;
   { pile des appels }
   CallA, CallF : Array[0..15] Of LongInt;
   CallN : LongInt;
@@ -2293,11 +2338,46 @@ Begin
 End;
 
 { carte .MAP d'OS2PC : "00401000 _TPF_NOM" ; rend le nombre de symboles }
+{ ligne "LINE numero adresse" de la carte (demande 148) }
+Procedure MapLine(S : String);
+Var P, L, A, K, D : LongInt;
+Begin
+  S := Trim(Copy(S, 6, 255));
+  P := Pos(' ', S);
+  If P = 0 Then Exit;
+  L := 0;
+  For K := 1 To P - 1 Do
+    If (S[K] >= '0') And (S[K] <= '9') Then L := L * 10 + Ord(S[K]) - 48 Else Exit;
+  S := Trim(Copy(S, P + 1, 20));
+  A := 0;
+  For K := 1 To Length(S) Do
+  Begin
+    D := Pos(UpCase(S[K]), '0123456789ABCDEF') - 1;
+    If D < 0 Then Exit;
+    A := (A Shl 4) Or D;
+  End;
+  If (L <= 0) Or (LiN >= LiMax) Then Exit;
+  If LiN >= LiCap Then
+  Begin
+    { tableaux agrandis par blocs de 16384 lignes }
+    If LiCap = 0 Then
+    Begin
+      GetMem(LiL, LiMax * 4);
+      GetMem(LiA, LiMax * 4);
+    End;
+    LiCap := LiMax;
+  End;
+  LiL^[LiN] := L - 1;
+  LiA^[LiN] := A;
+  Inc(LiN);
+End;
+
 Function LoadMap(Path : String) : LongInt;
 Var F : File; N, I, K, A, D, Cnt : LongInt; S, Nm : String; Buf : Array[0..1023] Of Byte;
 Begin
   LoadMap := 0;
   Cnt := 0;
+  LiN := 0; LiOk := False; LiSrc := '';
   Assign(F, Path);
   Reset(F, 1);
   If IOResult <> 0 Then Exit;
@@ -2309,7 +2389,9 @@ Begin
     For I := 0 To N - 1 Do
       If (Buf[I] = 10) Or (Buf[I] = 13) Then
       Begin
-        If Length(S) > 10 Then
+        If Copy(S, 1, 6) = 'LINES ' Then LiSrc := Trim(Copy(S, 7, 200))
+        Else If Copy(S, 1, 5) = 'LINE ' Then MapLine(S)
+        Else If Length(S) > 10 Then
         Begin
           A := 0; K := 1;
           While K <= 8 Do
@@ -2396,6 +2478,7 @@ Begin
     ModBase[0] := ImgBase; ModNm[0] := Copy(ModName, 1, 12); ModN := 1;
   End;
   MapOk := LoadMap(NoExt(ExePath) + '.MAP') > 0;
+  LiOk := LiN > 0;
   AddSym(ImgEntry, ModName + '.Entry', True);
   SortSyms;
   MapSource;
@@ -2425,12 +2508,24 @@ Begin
 End;
 
 Procedure InsertBps;
-Var I : LongInt; B : Byte;
+Var I, K : LongInt; B : Byte;
 Begin
   If BpIn Then Exit;
   B := $CC;
+  { demande 148 : points d'arret dans une DLL partagee (hors de l'image du
+    programme) : registres DR0 a DR3 du noyau (KrnTaskCtl 73), un INT 3
+    dans leur code tuerait les autres processus }
+  K := 0;
+  For I := 0 To HwMax - 1 Do HwA[I] := 0;
   For I := 0 To BpN - 1 Do
-    If BpEn[I] And (BpA[I] <> -1) Then
+    If BpEn[I] And (BpA[I] <> -1) And Not InImage(BpA[I]) And (K < HwMax) Then
+    Begin
+      HwA[K] := BpA[I];
+      Inc(K);
+    End;
+  If K > 0 Then Dummy := KDbg(73, Pid, LongInt(@HwA), 0);
+  For I := 0 To BpN - 1 Do
+    If BpEn[I] And (BpA[I] <> -1) And InImage(BpA[I]) Then
     Begin
       If ReadMem(BpA[I], 1, LongInt(@BpOrig[I])) = 1 Then Dummy := WriteMem(BpA[I], 1, LongInt(@B))
       Else BpOrig[I] := $CC;
@@ -2455,8 +2550,13 @@ Begin
     Else Dummy := WriteMem(TmpBp, 1, LongInt(@BpOrig[BpMax]));
   End;
   For I := BpN - 1 DownTo 0 Do
-    If BpEn[I] And (BpA[I] <> -1) And (BpOrig[I] <> $CC) Then
+    If BpEn[I] And (BpA[I] <> -1) And InImage(BpA[I]) And (BpOrig[I] <> $CC) Then
       Dummy := WriteMem(BpA[I], 1, LongInt(@BpOrig[I]));
+  If (HwA[0] Or HwA[1] Or HwA[2] Or HwA[3]) <> 0 Then
+  Begin
+    For I := 0 To HwMax - 1 Do HwA[I] := 0;
+    Dummy := KDbg(73, Pid, LongInt(@HwA), 0);
+  End;
   BpIn := False;
 End;
 
@@ -2603,6 +2703,8 @@ Begin
   Resume := False;
   If (DState <> 2) Or (Pid = 0) Then Exit;
   Resume := True;
+  { exception : reprise de l'instruction (corrigee) ou fin du programme }
+  ExcPend := False; ExcFixed := False;
   If Step Then
   Begin
     DState := 1;
@@ -2821,6 +2923,7 @@ End;
 
 Function ExExpr : LongInt; Forward;
 Function ExCmp : LongInt; Forward;
+Function AddrOfLine(L : LongInt) : LongInt; Forward;
 
 Function ExPrim : LongInt;
 Var S : String; V, K : LongInt;
@@ -2851,6 +2954,21 @@ Begin
     Else If ExErr = '' Then ExErr := T('] manquant', 'missing ]');
     If Not PrOk(V) And (ExErr = '') Then ExErr := T('adresse illisible ', 'unreadable address ') + Hex8(V);
     ExPrim := PrL(V);
+    Exit;
+  End;
+  { .123 : debut de la ligne 123 du source (comme CodeView ; carte -GD) }
+  If (ExS[ExP] = '.') And (ExP < Length(ExS)) And (ExS[ExP + 1] >= '0') And (ExS[ExP + 1] <= '9') Then
+  Begin
+    Inc(ExP);
+    V := 0;
+    While (ExP <= Length(ExS)) And (ExS[ExP] >= '0') And (ExS[ExP] <= '9') Do
+    Begin
+      V := V * 10 + Ord(ExS[ExP]) - 48;
+      Inc(ExP);
+    End;
+    K := AddrOfLine(V - 1);
+    If (K = -1) And (ExErr = '') Then ExErr := T('pas de code '#133' la ligne ', 'no code at line ') + IStr(V);
+    ExPrim := K;
     Exit;
   End;
   If (ExS[ExP] = '.') And ((ExP = Length(ExS)) Or Not IsIdCh(ExS[ExP + 1], False)) Then
@@ -3170,22 +3288,90 @@ Begin
   End;
 End;
 
-{ ligne du source de la procedure qui contient A (-1) }
+{ demande 148 : indice de la derniere ligne de la carte dont l'adresse
+  est <= A, dans la meme procedure que A (aucun symbole de code entre les
+  deux) ; -1 sinon (prologue, code du runtime, DLL) }
+Function LiIndex(A : LongInt) : LongInt;
+Var Lo, Hi, M, K : LongInt;
+Begin
+  LiIndex := -1;
+  If Not LiOk Or (LiN = 0) Or (A < LiA^[0]) Then Exit;
+  Lo := 0; Hi := LiN - 1;
+  While Lo < Hi Do
+  Begin
+    M := (Lo + Hi + 1) Div 2;
+    If LiA^[M] <= A Then Lo := M Else Hi := M - 1;
+  End;
+  K := SymNearK(A, $100000);
+  If (K >= 0) And (SymA[K] > LiA^[Lo]) Then Exit;
+  { au-dela de la derniere ligne : seulement jusqu'au symbole suivant }
+  LiIndex := Lo;
+End;
+
+{ A est-il le debut d'une ligne du source ? }
+Function LiStart(A : LongInt) : Boolean;
+Var K : LongInt;
+Begin
+  K := LiIndex(A);
+  LiStart := (K >= 0) And (LiA^[K] = A);
+End;
+
+{ ligne du source de A : la ligne exacte (carte -GD), sinon l'en-tete de
+  la procedure qui contient A (-1) }
 Function LineOfAddr(A : LongInt) : LongInt;
 Var K : LongInt;
 Begin
   LineOfAddr := -1;
+  K := LiIndex(A);
+  If K >= 0 Then
+  Begin
+    LineOfAddr := LiL^[K];
+    Exit;
+  End;
   K := SymNearK(A, $100000);
   If K < 0 Then Exit;
   While (K < SymN - 1) And (SymA[K + 1] = SymA[K]) And (SymL[K] < 0) Do Inc(K);
   LineOfAddr := SymL[K];
 End;
 
-{ adresse de la procedure dont l'en-tete est a la ligne L (-1) }
+{ adresse du debut de la ligne L (carte -GD) : la premiere adresse de la
+  ligne, sinon celle de la ligne suivante qui a du code (une ligne sans
+  code, comme Begin, donne la suivante, comme dans CodeView) ; -1 }
+Function LiAddrOfLine(L : LongInt) : LongInt;
+Var I, Best, BestL : LongInt;
+Begin
+  LiAddrOfLine := -1;
+  If Not LiOk Then Exit;
+  Best := -1; BestL := MaxLongInt;
+  For I := 0 To LiN - 1 Do
+    If (LiL^[I] >= L) And (LiL^[I] < BestL) Then
+    Begin
+      Best := I;
+      BestL := LiL^[I];
+      If BestL = L Then Break;
+    End;
+  If (Best >= 0) And (BestL - L <= 3) Then LiAddrOfLine := LiA^[Best];
+End;
+
+{ adresse de la ligne L : debut de ligne (carte -GD), sinon la procedure
+  dont l'en-tete est a la ligne L ou avant (-1) }
 Function AddrOfLine(L : LongInt) : LongInt;
 Var I, Best : LongInt;
 Begin
   AddrOfLine := -1;
+  { en-tete d'une procedure : son adresse }
+  For I := 0 To SymN - 1 Do
+    If (SymL[I] = L) And SymC[I] Then
+    Begin
+      AddrOfLine := SymA[I];
+      Exit;
+    End;
+  I := LiAddrOfLine(L);
+  If I <> -1 Then
+  Begin
+    AddrOfLine := I;
+    Exit;
+  End;
   Best := -1;
   For I := 0 To SymN - 1 Do
     If (SymL[I] >= 0) And (SymL[I] <= L) Then
@@ -3560,7 +3746,7 @@ Var
   SrcHx : LongInt;
 
 Procedure DrawSource0;
-Var Y, R, A, L, E, Pos1 : LongInt; Attr : Byte; S : String;
+Var Y, R, A, L, E, Pos1, K : LongInt; Attr : Byte; S : String;
 Begin
   R := WRows[wSrc];
   E := EffMode;
@@ -3581,6 +3767,10 @@ Begin
       Attr := $17;
       A := AddrOfLine(SrcTop + Y);
       If (A <> -1) And (LineOfAddr(A) = SrcTop + Y) And BpActive(A) Then Attr := $4F;
+      { carte -GD : un point d'arret n'importe ou dans la ligne la colore }
+      If LiOk And (Attr = $17) Then
+        For K := 0 To BpN - 1 Do
+          If BpEn[K] And (BpA[K] <> -1) And (LineOfAddr(BpA[K]) = SrcTop + Y) Then Attr := $4F;
       If SrcTop + Y = L Then Attr := $3F;
       If (SrcTop + Y = SrcCur) And (Act = wSrc) And (Attr = $17) Then Attr := $1F;
       WLine(wSrc, Y, Copy(S, SrcHx + 1, 255), Attr);
@@ -4199,6 +4389,7 @@ Begin
     If First + Y < CmdN - CmdScroll Then WLine(wCmd, Y, CmdLines[First + Y], $17) Else WLine(wCmd, Y, '', $17);
   { ligne de saisie }
   S := '>' + CmdLine;
+  If AsmOn Then S := Hex8(AsmAt) + ' ' + CmdLine;
   X0 := 0;
   If Length(S) > WWidth(wCmd) - 1 Then X0 := Length(S) - WWidth(wCmd) + 1;
   WLine(wCmd, R - 1, Copy(S, X0 + 1, 255), $17);
@@ -5273,7 +5464,7 @@ End;
   arriere : rubrique precedente). }
 
 Const
-  NHelp = 276;
+  NHelp = 289;
   HelpL : Array[1..NHelp] Of String[78] = (
   '@Sommaire',
   'Zero CodeView - sommaire de l''aide',
@@ -5333,10 +5524,11 @@ Const
   ' F5         ex'#130'cuter jusqu''au prochain point d''arr'#136't',
   ' F6         fen'#136'tre suivante (Maj+F6 : pr'#130'c'#130'dente)',
   ' F7         ex'#130'cuter jusqu''au curseur',
-  ' F8         trace : une instruction (entre dans les appels)',
+  ' F8         trace : une ligne (mode Source) ou une instruction, entre dans',
+  '            les proc'#130'dures du programme',
   ' F9         point d''arr'#136't sur la ligne du curseur (oui / non)',
   ' Maj+F9     surveillance rapide',
-  ' F10        pas : une instruction, les appels sont ex'#130'cut'#130's d''un coup',
+  ' F10        pas : une ligne ou une instruction, les appels d''un coup',
   ' Ctrl+F10   agrandir   Ctrl+F8 taille   Ctrl+F4 fermer la fen'#136'tre',
   ' Ctrl+W     ajouter une expression     Ctrl+U  la retirer',
   ' Ctrl+Alt   arr'#136'ter le programme qui s''ex'#130'cute ('#144'chap dans une fen'#136'tre)',
@@ -5444,6 +5636,10 @@ Const
   ' X [motif]         symboles            XO fichier.MAP   charger une carte',
   ' N [8|10|16]       base des nombres    V [proc]  voir le source',
   ' I port, O port val   ports d''E/S (le programme est en anneau 0)',
+  ' A [adr [instr]]   assembler (sans instruction : une par ligne, ligne vide',
+  '                   pour finir)          RM  registres MMX',
+  ' DI [vec [n]]      vecteurs (IDT)       DM  blocs de m'#130'moire du programme',
+  ' Z adr [val]       double mot '#133' z'#130'ro (ou '#133' val)',
   ' . (EIP)  @ (redessiner)  \ ('#130'cran du programme)  H [cmd] aide  Q quitter',
   '',
   'Plusieurs commandes sur une ligne : s'#130'par'#130'es par ; .',
@@ -5455,6 +5651,7 @@ Const
   'd'#130'cimal, 0o37 octal, 0y11111 binaire, 1Fh, $1F ; ''A'' un caract'#138're.',
   'Registres : EAX..EDI, ESP, EBP, EIP, EFL, AX..DI, AL..DH, CS DS ES FS.',
   'Symboles : CARRE, Main, DOSCALLS.DosWrite (voir ^Symboles^) ; . = EIP.',
+  'Lignes : .43 = d'#130'but de la ligne 43 du source (carte -GD) : BP .43, G .43.',
   'Op'#130'rateurs : + - * / % (reste) & | ^ ~ (non), parenth'#138'ses.',
   'M'#130'moire : BY x (octet), WO x (mot), DW x ou [x] (double mot).',
   '',
@@ -5469,9 +5666,11 @@ Const
   'fonctions, Main (corps du programme), les routines du runtime. Sans carte,',
   'le message CV0101 le rappelle.',
   '',
-  'OS2PC n'''#130'crit ni informations de ligne ni noms de variables : le mode',
-  'Source montre la proc'#130'dure o'#250' est EIP (ligne de son en-t'#136'te), le mode',
-  'Mixte met l''en-t'#136'te des proc'#130'dures dans le d'#130'sassemblage, et la',
+  'OS2PC -GD '#130'crit aussi les lignes du source (LINE n adresse) : le mode',
+  'Source surligne la ligne d''EIP, T, P, F8 et F10 avancent d''une ligne, F7',
+  'va '#133' la ligne du curseur et BP .43 arr'#136'te '#133' la ligne 43 ; le mode Mixte',
+  'met les lignes dans le d'#130'sassemblage. Sans elles, la proc'#130'dure est',
+  'situ'#130'e sur son en-t'#136'te. OS2PC ne donne pas le nom des variables : la',
   'fen'#136'tre Locale montre le cadre (param'#138'tres et locales sans leur nom).',
   'X [motif] liste les symboles (X CAR*), XO charge une autre carte.',
   '@Points d''arr'#136't',
@@ -5482,22 +5681,26 @@ Const
   'nombre = passages avant l''arr'#136't, ?expression = arr'#136't si elle est non',
   'nulle. Surveille, Fixe le point d''arr'#136't propose aussi : arr'#136't si',
   'l''expression a chang'#130', et arr'#136't quand une expression est vraie ou',
-  'change n''importe o'#250' (le programme est alors ex'#130'cut'#130' pas '#133' pas : lent).',
+  'change n''importe o'#151' (le programme est alors ex'#130'cut'#130' pas '#133' pas : lent).',
   'BL liste, BC retire, BD d'#130'sactive, BE active (n ou * pour tous).',
   '',
   'Un point d''arr'#136't est une instruction INT 3 (CCh) '#130'crite dans le code du',
-  'programme ; dans une DLL partag'#130'e, seul le point d''arr'#136't temporaire de F7',
-  'et de F10 est possible (registre de d'#130'bogage du processeur).',
+  'programme ; dans une DLL partag'#130'e (code commun '#133' tous les processus), il',
+  'passe par les registres DR0 '#133' DR3 du processeur (KrnTaskCtl 73) : quatre',
+  'au plus, celui de F7 et F10 compris.',
   '@Ex'#130'cution',
   'Ex'#130'cution du programme',
   '',
   'Le programme est lanc'#130' par DosExecPgm (EXEC_TRACE) et s''arr'#136'te '#133' son',
   'point d''entr'#130'e. F5 (G) ex'#130'cute jusqu'''#133' un point d''arr'#136't, une exception',
-  'ou la fin ; F8 (T) trace une instruction ; F10 (P) aussi mais ex'#130'cute',
-  'les CALL, INT, LOOP et REP d''un coup ; F7 va au curseur ; PR va au retour.',
+  'ou la fin ; F8 (T) trace une ligne en mode Source (carte -GD), sinon une',
+  'instruction ; F10 (P) aussi mais ex'#130'cute les CALL, INT, LOOP et REP d''un',
+  'coup ; F7 va au curseur ; PR va au retour.',
   'Ctrl+Alt ('#144'chap dans une fen'#136'tre OS/2) arr'#136'te le programme qui s''ex'#130'cute.',
-  'Une exception (page, protection...) est montr'#130'e ; continuer termine le',
-  'programme.',
+  'Une exception (division, page, protection...) arr'#136'te le programme sur',
+  'l''instruction fautive : corrigez la cause (R, E, EIP) et G, T ou P la',
+  'reprend (KrnTaskCtl 74) ; sans correction, le programme re'#135'oit',
+  'l''exception (son gestionnaire ou SYS3175).',
   '',
   'Anime trace sans arr'#136't (Options, Vitesse de tra'#135'age) ; L relance.',
   'Historique : Ex'#130'cute, Active l''historique ; Rejouer relance et refait les',
@@ -5506,11 +5709,12 @@ Const
   'Fen'#136'tre 8087',
   '',
   'L'''#130'tat du coprocesseur du programme arr'#136't'#130' : l''image FNSAVE que le',
-  'noyau range '#224' chaque changement de t'#131'che (KrnTaskCtl 71). Commande :',
+  'noyau range '#133' chaque changement de t'#131'che (KrnTaskCtl 71). Commande :',
   'mot de commande (arrondi, pr'#130'cision, exceptions masqu'#130'es), '#130'tat (codes',
   'de condition, sommet de pile TOP, exceptions), '#130'tiquettes, adresse de la',
   'derni'#138're instruction, puis ST(0) '#133' ST(7) : '#130'tiquette (valide, z'#130'ro,',
-  'sp'#130'cial, vide), exposant, mantisse et valeur. Commande 7.',
+  'sp'#130'cial, vide), exposant, mantisse et valeur. Commande 7 ; RM montre les',
+  'registres MMX (MM0 '#133' MM7 : les 64 bits bas des registres physiques).',
   '@Messages',
   'Messages',
   '',
@@ -5522,21 +5726,22 @@ Const
   ' CV1003  le programme ne s''arr'#136'te pas '#133' son point d''entr'#130'e',
   ' CV1010  commande inconnue           CV1011  erreur dans l''expression',
   ' CV1012  adresse illisible           CV1013  le programme n''est pas arr'#136't'#130,
-  ' CV1014  trop de points d''arr'#136't      CV1015  pas d''assembleur int'#130'gr'#130,
-  ' CV1016  point d''arr'#136't impossible dans une DLL partag'#130'e (F7, G adresse)',
+  ' CV1014  trop de points d''arr'#136't      CV1015  erreur d''assemblage (A)',
+  ' CV1016  plus de 4 points d''arr'#136't dans les DLL (registres DR0 '#133' DR3)',
   ' CV1020  exception du programme      CV1021  programme termin'#130,
-  ' CV0104  commande sans objet sous OS2-Zero (LDT, MCB, XMS, MMX)',
-  ' CV0105  nombre de lignes demand'#130' (/43, /50) impossible dans la session',
+  ' CV1023  pas par ligne arr'#136't'#130' apr'#138's 100000 instructions',
+  ' CV0104  DX : pas de m'#130'moire EMS/XMS (mod'#138'le plat ; D adresse et DM)',
+  ' CV0105  /43, /50 : l'''#130'cran texte d''OS2-Zero a 25 lignes (VIO, PMVIOP)',
   '@Fen'#136'tre OS/2',
   'Plein '#130'cran et fen'#136'tre OS/2',
   '',
   'Zero CodeView marche dans une session plein '#130'cran comme dans une fen'#136'tre',
   'OS/2. Dans une fen'#136'tre, les touches sont lues dans la console de PMVIOP',
-  '(Ctrl, Maj et Alt avec les touches de fonction), la souris aussi. Mais F10',
-  'ouvre le menu de la fen'#136'tre de PM : pour un pas, cliquez sur <F10=Pas>',
-  'dans la ligne d'''#130'tat ou tapez P ; Alt seul va aussi '#133' la fen'#136'tre : utilisez',
-  'Alt+lettre ou la souris pour les menus. Maj+Inser et Ctrl+Inser sont',
-  'pris par la fen'#136'tre (Edition, Coller et Copier font la m'#136'me chose).',
+  '(Ctrl, Maj et Alt avec les touches de fonction), la souris aussi. F10 et',
+  'Alt seul vont '#133' Zero CodeView comme en plein '#130'cran (PMVIOP) ; le menu',
+  'de la fen'#136'tre s''ouvre '#133' la souris ou par Alt+Espace. Maj+Inser et',
+  'Ctrl+Inser sont pris par la fen'#136'tre (Edition, Coller et Copier font la',
+  'm'#136'me chose).',
   '@Syntaxe',
   'Syntaxe',
   '',
@@ -5991,8 +6196,12 @@ Begin
   Begin
     CmdOut('CV1020 ' + EventName(LastEv) + T(' '#133' ', ' at ') + AddrStr(Regs[rEIP]) + ' ' + SymNear(Regs[rEIP], $100000));
     If LastEv = 14 Then CmdOut('        CR2 = ' + Hex8(Regs[15]));
-    CmdOut('        ' + T('Si on le continue, le syst'#138'me arr'#136'te le programme (SYS3175).',
-                          'If continued, the system stops the program (SYS3175).'));
+    { demande 148 : le programme reste arrete sur l'instruction fautive }
+    ExcPend := True; ExcFixed := False;
+    CmdOut('  ' + T('Corriger (R, E, EIP) puis G, T ou P : l''instruction est reprise ;',
+                    'Fix it (R, E, EIP) then G, T or P: the instruction is resumed;'));
+    CmdOut('  ' + T('sans correction, le programme re'#135'oit l''exception (SYS3175).',
+                    'without a fix, the program gets the exception (SYS3175).'));
   End;
   UNext := Regs[rEIP];
   CodeShow(Regs[rEIP]);
@@ -6120,12 +6329,136 @@ Begin
   AfterRun;
 End;
 
+{ execution jusqu'a Target ou un point d'arret, sans AfterRun (pas a pas
+  par ligne) }
+Procedure GoRaw(Target : LongInt);
+Var Stop : Boolean;
+Begin
+  Repeat
+    TmpBp := Target;
+    If Not Resume(False) Then Break;
+    WaitRun;
+    Stop := True;
+    If (DState = 2) And (LastEv = 3) And Not UserBroke Then Stop := BpShouldStop;
+  Until Stop;
+End;
+
+{ demande 148 : la cible T d'un appel est-elle du code du programme qui a
+  des lignes dans la carte (procedure de l'utilisateur) ? }
+Function UserCode(T : LongInt) : Boolean;
+Var Lo, Hi, M, K : LongInt;
+Begin
+  UserCode := False;
+  If Not LiOk Or (LiN = 0) Then Exit;
+  If LiIndex(T) >= 0 Then
+  Begin
+    UserCode := True;
+    Exit;
+  End;
+  { premiere ligne a partir de T : dans la procedure qui commence en T ? }
+  Lo := 0; Hi := LiN;
+  While Lo < Hi Do
+  Begin
+    M := (Lo + Hi) Div 2;
+    If LiA^[M] < T Then Lo := M + 1 Else Hi := M;
+  End;
+  If Lo >= LiN Then Exit;
+  K := SymNearK(LiA^[Lo], $100000);
+  UserCode := (K >= 0) And (SymA[K] = T);
+End;
+
+{ une instruction (Into : entre dans les appels du programme) ; rend
+  False si le pas s'est arrete pour une autre raison (point d'arret,
+  exception, fin, Ctrl+Alt) }
+Function LineSub(Into : Boolean) : Boolean;
+Var A, N, Op, I, Tg : LongInt; Over : Boolean;
+Begin
+  LineSub := False;
+  A := Regs[rEIP];
+  Over := False; N := 1;
+  If CodeAt(A) Then
+  Begin
+    N := Disasm(A);
+    I := 0;
+    While (I < N - 1) And (DBuf[I] In [$66, $67, $F0, $2E, $36, $3E, $26, $64, $65]) Do Inc(I);
+    Op := DBuf[I];
+    If DIsCall Then
+    Begin
+      Over := True;
+      { T, F8 : entrer dans un appel direct d'une procedure du programme ;
+        les appels du runtime et des DLL sont executes d'un coup }
+      If Into And (Op = $E8) Then
+      Begin
+        Tg := A + N + (DBuf[I + 1] Or (DBuf[I + 2] Shl 8) Or (DBuf[I + 3] Shl 16) Or (DBuf[I + 4] Shl 24));
+        If UserCode(Tg) Then Over := False;
+      End;
+    End
+    Else If (Op = $CD) Or (Op = $CE) Then Over := True
+    Else If (Op >= $E0) And (Op <= $E2) Then Over := True
+    Else If ((Op = $F2) Or (Op = $F3)) And (N > I + 1) Then Over := True;
+  End;
+  If Over Then GoRaw(A + N)
+  Else
+  Begin
+    If Not Resume(True) Then Exit;
+    WaitRun;
+  End;
+  LineSub := (DState = 2) And (LastEv = 1) And Not UserBroke;
+End;
+
+{ demande 148 : pas a pas par ligne du source (mode Source, carte -GD) :
+  les instructions s'enchainent jusqu'au debut d'une autre ligne, ou au
+  retour au debut de la meme ligne (boucle) ; P et F10 executent les
+  appels d'un coup, T et F8 entrent dans les procedures du programme }
+Procedure DoLineStep(Into : Boolean);
+Var StartL, StartLA, SeenA, K, N : LongInt; Done : Boolean;
+Begin
+  PrepRun(False);
+  K := LiIndex(Regs[rEIP]);
+  StartL := LineOfAddr(Regs[rEIP]);
+  If K >= 0 Then StartLA := LiA^[K] Else StartLA := -1;
+  N := 0; SeenA := -1;
+  StatusMsg := T('Pas '#133' pas par ligne... Ctrl+Alt : arr'#136't', 'Stepping by line... Ctrl+Alt: stop');
+  Repeat
+    If Not LineSub(Into) Then Break;
+    Inc(N);
+    Done := False;
+    If LiStart(Regs[rEIP]) Then
+    Begin
+      K := LiIndex(Regs[rEIP]);
+      If (LiL^[K] <> StartL) Or (Regs[rEIP] = StartLA) Or (Regs[rEIP] = SeenA) Then Done := True
+      Else If SeenA = -1 Then SeenA := Regs[rEIP];   { autre morceau de la ligne : boucle au retour }
+    End;
+    If Done Then Break;
+    If N >= 100000 Then
+    Begin
+      CmdOut('CV1023 ' + T('Avertissement : pas arr'#136't'#130' apr'#138's 100000 instructions.',
+                           'Warning: step stopped after 100000 instructions.'));
+      Break;
+    End;
+    If (N And 255) = 0 Then
+      If UserBreak Then
+      Begin
+        UserBroke := True;
+        Break;
+      End;
+  Until False;
+  StatusMsg := '';
+  AfterRun;
+End;
+
 { un pas : Into (trace) entre dans les appels ; sinon CALL, INT, LOOP et
-  REP sont executes d'un coup (point d'arret temporaire apres) }
+  REP sont executes d'un coup (point d'arret temporaire apres) ; en mode
+  Source avec les lignes de la carte (-GD), le pas est d'une ligne }
 Procedure DoStep(Into : Boolean);
 Var A, N, Op, I : LongInt; Over : Boolean;
 Begin
   If Not NeedStopped Then Exit;
+  If (EffMode = 0) And LiOk And (LineOfAddr(Regs[rEIP]) >= 0) Then
+  Begin
+    DoLineStep(Into);
+    Exit;
+  End;
   A := Regs[rEIP];
   Over := False; N := 1;
   If CodeAt(A) Then
@@ -6225,11 +6558,18 @@ Begin
     CmdOut('CV1014 ' + T('Erreur : trop de points d''arr'#136't.', 'Error: too many breakpoints.'));
     Exit;
   End;
+  { demande 148 : dans une DLL partagee, point d'arret materiel (DR0 a
+    DR3) : quatre au plus }
   If (A <> -1) And (DState = 2) And Not InImage(A) Then
   Begin
-    CmdOut('CV1016 ' + T('Erreur : point d''arr'#136't impossible hors du programme (DLL partag'#130'e) : F7 ou G adresse.',
-                         'Error: no breakpoint outside the program (shared DLL): use F7 or G address.'));
-    Exit;
+    V := 0;
+    For K := 0 To BpN - 1 Do If (BpA[K] <> -1) And Not InImage(BpA[K]) Then Inc(V);
+    If V >= HwMax Then
+    Begin
+      CmdOut('CV1016 ' + T('Erreur : 4 points d''arr'#136't au plus dans les DLL (registres DR0 '#133' DR3).',
+                           'Error: at most 4 breakpoints in DLLs (registers DR0 to DR3).'));
+      Exit;
+    End;
   End;
   If (A <> -1) And (DState = 2) And Not PrOk(A) Then
   Begin
@@ -6293,6 +6633,20 @@ End;
 { Modification de la memoire et des registres (avec Retablir)          }
 { ==================================================================== }
 
+{ demande 148 : une correction (registre, memoire) pendant l'arret sur
+  une exception : l'instruction sera reprise (KrnTaskCtl 74) au lieu de
+  laisser le systeme terminer le programme }
+Procedure ExcFix;
+Begin
+  If Not ExcPend Or ExcFixed Then Exit;
+  If KDbg(74, Pid, 1, 0) = 1 Then
+  Begin
+    ExcFixed := True;
+    CmdOut(T('Exception corrig'#130'e : l''instruction sera reprise (G, T, P).',
+             'Exception fixed: the instruction will be resumed (G, T, P).'));
+  End;
+End;
+
 Function PokeMem(A, N : LongInt; Var Src) : Boolean;
 Begin
   PokeMem := False;
@@ -6310,6 +6664,7 @@ Begin
   End;
   { la memoire du programme a change : etat du coprocesseur inchange }
   PokeMem := True;
+  ExcFix;
 End;
 
 Procedure SetReg(K, V : LongInt);
@@ -6320,6 +6675,7 @@ Begin
   Regs[K] := V;
   Dummy := KDbg(63, Pid, LongInt(@Regs), 0);
   Dummy := KDbg(62, Pid, LongInt(@Regs), 0);
+  ExcFix;
   If K = rEIP Then CodeShow(Regs[rEIP]);
 End;
 
@@ -6955,6 +7311,703 @@ Begin
   If WatchN = 0 Then WOpen[wWat] := False;
 End;
 
+{ ---------------------------------------------- assembleur integre (A) }
+
+{ demande 148 : mini-assembleur 386 de la commande A. "A adresse
+  instruction" assemble une instruction ; "A [adresse]" seul passe la
+  fenetre Commande en mode assemblage (l'invite montre l'adresse, chaque
+  ligne est assemblee a la suite, une ligne vide termine), comme dans
+  CodeView. Les octets sont ecrits dans le code du programme debogue par
+  l'ecriture memoire du noyau (KrnTaskCtl 65, PokeMem : U annule) ; la
+  fenetre Source (modes mixte et assembleur) et U les desassemblent.
+  Instructions : MOV, ADD, OR, ADC, SBB, AND, SUB, XOR, CMP, TEST, INC,
+  DEC, NOT, NEG, MUL, IMUL (1, 2 ou 3 operandes), DIV, IDIV, ROL, ROR,
+  RCL, RCR, SHL, SAL, SHR, SAR, PUSH, POP, LEA, XCHG, MOVZX, MOVSX, JMP,
+  Jcc, CALL, RET, RETF, LOOP, LOOPE, LOOPNE, JECXZ, SETcc, INT, INT 3,
+  NOP et les instructions sans operande (CLC, STC, CLD, CLI, PUSHAD,
+  CDQ, LEAVE, MOVSB...), prefixes REP, REPE, REPNE, LOCK. Operandes :
+  registres de 8, 16 et 32 bits, valeurs (expressions de CodeView),
+  memoire [base+index*n+deplacement] avec BYTE, WORD ou DWORD PTR. }
+
+Const
+  AsmR32 : Array[0..7] Of String[3] = ('EAX', 'ECX', 'EDX', 'EBX', 'ESP', 'EBP', 'ESI', 'EDI');
+  AsmR16 : Array[0..7] Of String[2] = ('AX', 'CX', 'DX', 'BX', 'SP', 'BP', 'SI', 'DI');
+  AsmR8 : Array[0..7] Of String[2] = ('AL', 'CL', 'DL', 'BL', 'AH', 'CH', 'DH', 'BH');
+  AsmCc : Array[0..29] Of String[3] = ('O', 'NO', 'B', 'C', 'NAE', 'AE', 'NB', 'NC', 'E', 'Z',
+    'NE', 'NZ', 'BE', 'NA', 'A', 'NBE', 'S', 'NS', 'P', 'PE', 'NP', 'PO', 'L', 'NGE',
+    'GE', 'NL', 'LE', 'NG', 'G', 'NLE');
+  AsmCcV : Array[0..29] Of Byte = (0, 1, 2, 2, 2, 3, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 9, 10, 10,
+    11, 11, 12, 12, 13, 13, 14, 14, 15, 15);
+  { instructions sans operande }
+  AsmNoOpN = 38;
+  AsmNoOp : Array[0..37] Of String[6] = ('NOP', 'CLC', 'STC', 'CMC', 'CLD', 'STD', 'CLI', 'STI',
+    'PUSHAD', 'POPAD', 'PUSHFD', 'POPFD', 'PUSHF', 'POPF', 'CDQ', 'CWDE', 'LEAVE', 'HLT',
+    'MOVSB', 'MOVSD', 'STOSB', 'STOSD', 'LODSB', 'LODSD', 'SCASB', 'SCASD', 'CMPSB', 'CMPSD',
+    'MOVSW', 'STOSW', 'LODSW', 'SCASW', 'CMPSW', 'CWD', 'CBW', 'SAHF', 'LAHF', 'INTO');
+  AsmNoOpB : Array[0..37] Of Byte = ($90, $F8, $F9, $F5, $FC, $FD, $FA, $FB,
+    $60, $61, $9C, $9D, $9C, $9D, $99, $98, $C9, $F4,
+    $A4, $A5, $AA, $AB, $AC, $AD, $AE, $AF, $A6, $A7,
+    $A5, $AB, $AD, $AF, $A7, $99, $98, $9E, $9F, $CE);
+
+Type
+  TAsmOp = Record
+    K : LongInt;        { 0 aucun, 1 registre, 2 valeur, 3 memoire }
+    Sz : LongInt;       { 1, 2, 4 ; 0 inconnu }
+    R : LongInt;        { registre }
+    Bs, Ix, Sc : LongInt;
+    D : LongInt;        { deplacement ou valeur }
+  End;
+
+Var
+  AB : Array[0..31] Of Byte;
+  AN : LongInt;
+  AErr : String;
+
+Procedure AE(B : LongInt);
+Begin
+  If AN < 32 Then AB[AN] := B And $FF;
+  Inc(AN);
+End;
+
+Procedure AE4(V : LongInt);
+Begin
+  AE(V); AE(V Shr 8); AE(V Shr 16); AE(V Shr 24);
+End;
+
+Procedure AEImm(V, Sz : LongInt);
+Begin
+  Case Sz Of
+    1 : AE(V);
+    2 : Begin AE(V); AE(V Shr 8); End;
+  Else AE4(V);
+  End;
+End;
+
+Function AsmRegOf(S : String; Var R, Sz : LongInt) : Boolean;
+Var I : LongInt;
+Begin
+  AsmRegOf := True;
+  For I := 0 To 7 Do
+  Begin
+    If S = AsmR32[I] Then Begin R := I; Sz := 4; Exit; End;
+    If S = AsmR16[I] Then Begin R := I; Sz := 2; Exit; End;
+    If S = AsmR8[I] Then Begin R := I; Sz := 1; Exit; End;
+  End;
+  AsmRegOf := False;
+End;
+
+Function Fits8(V : LongInt) : Boolean;
+Begin
+  Fits8 := (V >= -128) And (V <= 127);
+End;
+
+{ un operande : registre, [memoire] avec taille, ou expression }
+Function AsmParseOp(S : String; Var O : TAsmOp) : Boolean;
+Var U, Tm : String; P, I, Sg, R, Sz, V, Q : LongInt; C : Char;
+Begin
+  AsmParseOp := False;
+  FillChar(O, SizeOf(O), 0);
+  O.Bs := -1; O.Ix := -1; O.Sc := 1;
+  S := Trim(S);
+  U := UpStr(S);
+  If S = '' Then
+  Begin
+    AErr := T('op'#130'rande manquante', 'missing operand');
+    Exit;
+  End;
+  { taille : BYTE / WORD / DWORD [PTR] }
+  If Copy(U, 1, 5) = 'BYTE ' Then Begin O.Sz := 1; Delete(S, 1, 5); End
+  Else If Copy(U, 1, 5) = 'WORD ' Then Begin O.Sz := 2; Delete(S, 1, 5); End
+  Else If Copy(U, 1, 6) = 'DWORD ' Then Begin O.Sz := 4; Delete(S, 1, 6); End;
+  S := Trim(S);
+  U := UpStr(S);
+  If Copy(U, 1, 4) = 'PTR ' Then Begin Delete(S, 1, 4); S := Trim(S); U := UpStr(S); End;
+  { segment de donnees ignore (modele plat) : DS:[...] }
+  If (Length(U) > 3) And (U[3] = ':') And (Pos(Copy(U, 1, 2), 'DSESSSCSFSGS') > 0) Then
+  Begin
+    Delete(S, 1, 3); S := Trim(S); U := UpStr(S);
+  End;
+  If AsmRegOf(U, R, Sz) Then
+  Begin
+    O.K := 1; O.R := R; O.Sz := Sz;
+    AsmParseOp := True;
+    Exit;
+  End;
+  If (S <> '') And (S[1] = '[') Then
+  Begin
+    If S[Length(S)] <> ']' Then
+    Begin
+      AErr := T('] manquant', 'missing ]');
+      Exit;
+    End;
+    S := Copy(S, 2, Length(S) - 2) + '+';
+    O.K := 3;
+    Tm := ''; Sg := 1; Q := 0;
+    For I := 1 To Length(S) Do
+    Begin
+      C := S[I];
+      If C = '(' Then Inc(Q) Else If C = ')' Then Dec(Q);
+      If ((C = '+') Or (C = '-')) And (Q = 0) And (Trim(Tm) <> '') Then
+      Begin
+        Tm := UpStr(Trim(Tm));
+        P := Pos('*', Tm);
+        If AsmRegOf(Tm, R, Sz) And (Sz = 4) And (Sg = 1) Then
+        Begin
+          If O.Bs < 0 Then O.Bs := R
+          Else If O.Ix < 0 Then O.Ix := R
+          Else Begin AErr := T('trop de registres', 'too many registers'); Exit; End;
+        End
+        Else If (P > 0) And (Sg = 1) And (AsmRegOf(Trim(Copy(Tm, 1, P - 1)), R, Sz) Or AsmRegOf(Trim(Copy(Tm, P + 1, 9)), R, Sz)) Then
+        Begin
+          If AsmRegOf(Trim(Copy(Tm, 1, P - 1)), R, Sz) Then Tm := Trim(Copy(Tm, P + 1, 9)) Else Tm := Trim(Copy(Tm, 1, P - 1));
+          If (Sz <> 4) Or (O.Ix >= 0) Or (R = 4) Then Begin AErr := T('index invalide', 'bad index'); Exit; End;
+          If (Tm = '1') Or (Tm = '2') Or (Tm = '4') Or (Tm = '8') Then O.Sc := Ord(Tm[1]) - 48
+          Else Begin AErr := T('facteur 1, 2, 4 ou 8', 'scale 1, 2, 4 or 8'); Exit; End;
+          O.Ix := R;
+        End
+        Else
+        Begin
+          If Not Eval(Tm, V) Then
+          Begin
+            AErr := ExErr;
+            Exit;
+          End;
+          O.D := O.D + Sg * V;
+        End;
+        Tm := '';
+        If C = '-' Then Sg := -1 Else Sg := 1;
+      End
+      Else If ((C = '+') Or (C = '-')) And (Q = 0) Then
+      Begin
+        If C = '-' Then Sg := -Sg;
+      End
+      Else Tm := Tm + C;
+    End;
+    { ESP ne peut pas servir d'index : il devient la base }
+    If (O.Ix = 4) And (O.Sc = 1) Then Begin O.Ix := O.Bs; O.Bs := 4; End;
+    If O.Ix = 4 Then Begin AErr := T('ESP ne peut pas '#136'tre un index', 'ESP cannot be an index'); Exit; End;
+    AsmParseOp := True;
+    Exit;
+  End;
+  If Not Eval(S, V) Then
+  Begin
+    AErr := ExErr;
+    Exit;
+  End;
+  O.K := 2; O.D := V;
+  AsmParseOp := True;
+End;
+
+{ octet ModRM (et SIB, deplacement) : Rg = registre ou extension /n }
+Procedure AsmModRM(Rg : LongInt; Var O : TAsmOp);
+Var Md : LongInt;
+Begin
+  If O.K = 1 Then
+  Begin
+    AE($C0 Or (Rg Shl 3) Or O.R);
+    Exit;
+  End;
+  If (O.Bs < 0) And (O.Ix < 0) Then
+  Begin
+    AE((Rg Shl 3) Or 5);
+    AE4(O.D);
+    Exit;
+  End;
+  If O.Bs < 0 Then
+  Begin
+    { index sans base : SIB, base 101, deplacement de 32 bits }
+    AE((Rg Shl 3) Or 4);
+    Case O.Sc Of 2 : Md := 1; 4 : Md := 2; 8 : Md := 3; Else Md := 0; End;
+    AE((Md Shl 6) Or (O.Ix Shl 3) Or 5);
+    AE4(O.D);
+    Exit;
+  End;
+  If (O.D = 0) And (O.Bs <> 5) Then Md := 0
+  Else If Fits8(O.D) Then Md := 1
+  Else Md := 2;
+  If (O.Ix >= 0) Or (O.Bs = 4) Then
+  Begin
+    AE((Md Shl 6) Or (Rg Shl 3) Or 4);
+    If O.Ix < 0 Then AE($20 Or O.Bs)
+    Else
+    Begin
+      Case O.Sc Of 2 : AE($40 Or (O.Ix Shl 3) Or O.Bs); 4 : AE($80 Or (O.Ix Shl 3) Or O.Bs);
+        8 : AE($C0 Or (O.Ix Shl 3) Or O.Bs); Else AE((O.Ix Shl 3) Or O.Bs); End;
+    End;
+  End
+  Else AE((Md Shl 6) Or (Rg Shl 3) Or O.Bs);
+  If Md = 1 Then AE(O.D) Else If Md = 2 Then AE4(O.D);
+End;
+
+{ prefixe 66h et opcode selon la taille (Op8 : forme de 8 bits ; la forme
+  16/32 bits est Op8 + 1 sauf si W = False) }
+Procedure AsmOpSz(Sz, Op8 : LongInt);
+Begin
+  If Sz = 2 Then AE($66);
+  If Sz = 1 Then AE(Op8) Else AE(Op8 + 1);
+End;
+
+Function AsmSize(Var A, B : TAsmOp) : LongInt;
+Begin
+  If A.Sz <> 0 Then AsmSize := A.Sz Else AsmSize := B.Sz;
+End;
+
+{ assembler une instruction S a l'adresse At dans AB/AN ; rend False et
+  AErr en cas d'erreur }
+Function AsmLine(S : String; At : LongInt) : Boolean;
+Var U, M, Rest : String; Ops : Array[0..2] Of String; NOps, I, Q, Sz, N, Cc, V, Rel : LongInt;
+  A, B, C3 : TAsmOp; Ok : Boolean;
+Begin
+  AsmLine := False;
+  AN := 0; AErr := '';
+  S := Trim(S);
+  { prefixes }
+  Repeat
+    U := UpStr(S);
+    Ok := False;
+    If (Copy(U, 1, 4) = 'REP ') Or (Copy(U, 1, 5) = 'REPE ') Or (Copy(U, 1, 5) = 'REPZ ') Then
+    Begin AE($F3); Delete(S, 1, Pos(' ', S)); Ok := True; End
+    Else If (Copy(U, 1, 6) = 'REPNE ') Or (Copy(U, 1, 6) = 'REPNZ ') Then
+    Begin AE($F2); Delete(S, 1, Pos(' ', S)); Ok := True; End
+    Else If Copy(U, 1, 5) = 'LOCK ' Then
+    Begin AE($F0); Delete(S, 1, Pos(' ', S)); Ok := True; End;
+    S := Trim(S);
+  Until Not Ok;
+  I := Pos(' ', S);
+  If I = 0 Then Begin M := UpStr(S); Rest := ''; End
+  Else Begin M := UpStr(Copy(S, 1, I - 1)); Rest := Trim(Copy(S, I + 1, 255)); End;
+  If M = '' Then Begin AErr := T('instruction attendue', 'instruction expected'); Exit; End;
+  { operandes separes par des virgules (hors de [] et ()) }
+  NOps := 0; Ops[0] := ''; Ops[1] := ''; Ops[2] := ''; Q := 0;
+  If Rest <> '' Then
+  Begin
+    NOps := 1;
+    For I := 1 To Length(Rest) Do
+    Begin
+      If (Rest[I] = '[') Or (Rest[I] = '(') Then Inc(Q) Else If (Rest[I] = ']') Or (Rest[I] = ')') Then Dec(Q);
+      If (Rest[I] = ',') And (Q = 0) And (NOps < 3) Then Inc(NOps)
+      Else Ops[NOps - 1] := Ops[NOps - 1] + Rest[I];
+    End;
+  End;
+  FillChar(A, SizeOf(A), 0); FillChar(B, SizeOf(B), 0); FillChar(C3, SizeOf(C3), 0);
+  { sauts : SHORT / NEAR ignores }
+  If NOps >= 1 Then
+  Begin
+    U := UpStr(Trim(Ops[0]));
+    If Copy(U, 1, 6) = 'SHORT ' Then Ops[0] := Copy(Trim(Ops[0]), 7, 255)
+    Else If Copy(U, 1, 5) = 'NEAR ' Then Ops[0] := Copy(Trim(Ops[0]), 6, 255);
+  End;
+  If NOps >= 1 Then If Not AsmParseOp(Ops[0], A) Then Exit;
+  If NOps >= 2 Then If Not AsmParseOp(Ops[1], B) Then Exit;
+  If NOps >= 3 Then If Not AsmParseOp(Ops[2], C3) Then Exit;
+  AsmLine := True;
+  { sans operande }
+  If NOps = 0 Then
+  Begin
+    For I := 0 To AsmNoOpN - 1 Do
+      If M = AsmNoOp[I] Then
+      Begin
+        If (M = 'MOVSW') Or (M = 'STOSW') Or (M = 'LODSW') Or (M = 'SCASW') Or (M = 'CMPSW') Or (M = 'CWD') Or (M = 'CBW') Or
+           (M = 'PUSHF') Or (M = 'POPF') Then AE($66);
+        AE(AsmNoOpB[I]);
+        Exit;
+      End;
+    If M = 'RET' Then Begin AE($C3); Exit; End;
+    If M = 'RETF' Then Begin AE($CB); Exit; End;
+    If M = 'INT3' Then Begin AE($CC); Exit; End;
+  End;
+  { INT n }
+  If (M = 'INT') And (NOps = 1) And (A.K = 2) Then
+  Begin
+    If A.D = 3 Then AE($CC) Else Begin AE($CD); AE(A.D); End;
+    Exit;
+  End;
+  If ((M = 'RET') Or (M = 'RETF')) And (NOps = 1) And (A.K = 2) Then
+  Begin
+    If M = 'RET' Then AE($C2) Else AE($CA);
+    AE(A.D); AE(A.D Shr 8);
+    Exit;
+  End;
+  { groupe ADD OR ADC SBB AND SUB XOR CMP }
+  N := -1;
+  If M = 'ADD' Then N := 0 Else If M = 'OR' Then N := 1 Else If M = 'ADC' Then N := 2 Else If M = 'SBB' Then N := 3
+  Else If M = 'AND' Then N := 4 Else If M = 'SUB' Then N := 5 Else If M = 'XOR' Then N := 6 Else If M = 'CMP' Then N := 7;
+  If (N >= 0) And (NOps = 2) Then
+  Begin
+    Sz := AsmSize(A, B);
+    If (A.K In [1, 3]) And (B.K = 1) Then
+    Begin
+      AsmOpSz(B.Sz, N * 8); AsmModRM(B.R, A); Exit;
+    End;
+    If (A.K = 1) And (B.K = 3) Then
+    Begin
+      AsmOpSz(A.Sz, N * 8 + 2); AsmModRM(A.R, B); Exit;
+    End;
+    If (A.K In [1, 3]) And (B.K = 2) And (Sz <> 0) Then
+    Begin
+      If Sz = 2 Then AE($66);
+      If Sz = 1 Then Begin AE($80); AsmModRM(N, A); AE(B.D); End
+      Else If Fits8(B.D) Then Begin AE($83); AsmModRM(N, A); AE(B.D); End
+      Else Begin AE($81); AsmModRM(N, A); AEImm(B.D, Sz); End;
+      Exit;
+    End;
+  End;
+  If (M = 'MOV') And (NOps = 2) Then
+  Begin
+    Sz := AsmSize(A, B);
+    If (A.K In [1, 3]) And (B.K = 1) Then Begin AsmOpSz(B.Sz, $88); AsmModRM(B.R, A); Exit; End;
+    If (A.K = 1) And (B.K = 3) Then Begin AsmOpSz(A.Sz, $8A); AsmModRM(A.R, B); Exit; End;
+    If (A.K = 1) And (B.K = 2) Then
+    Begin
+      If A.Sz = 2 Then AE($66);
+      If A.Sz = 1 Then AE($B0 + A.R) Else AE($B8 + A.R);
+      AEImm(B.D, A.Sz);
+      Exit;
+    End;
+    If (A.K = 3) And (B.K = 2) And (Sz <> 0) Then
+    Begin
+      AsmOpSz(Sz, $C6); AsmModRM(0, A); AEImm(B.D, Sz); Exit;
+    End;
+  End;
+  If (M = 'TEST') And (NOps = 2) Then
+  Begin
+    Sz := AsmSize(A, B);
+    If (A.K In [1, 3]) And (B.K = 1) Then Begin AsmOpSz(B.Sz, $84); AsmModRM(B.R, A); Exit; End;
+    If (A.K = 1) And (B.K = 3) Then Begin AsmOpSz(A.Sz, $84); AsmModRM(A.R, B); Exit; End;
+    If (A.K In [1, 3]) And (B.K = 2) And (Sz <> 0) Then
+    Begin
+      AsmOpSz(Sz, $F6); AsmModRM(0, A); AEImm(B.D, Sz); Exit;
+    End;
+  End;
+  If ((M = 'XCHG') And (NOps = 2)) Then
+  Begin
+    If (A.K = 1) And (B.K In [1, 3]) Then Begin AsmOpSz(A.Sz, $86); AsmModRM(A.R, B); Exit; End;
+    If (A.K = 3) And (B.K = 1) Then Begin AsmOpSz(B.Sz, $86); AsmModRM(B.R, A); Exit; End;
+  End;
+  If ((M = 'INC') Or (M = 'DEC')) And (NOps = 1) Then
+  Begin
+    If M = 'INC' Then N := 0 Else N := 1;
+    If (A.K = 1) And (A.Sz <> 1) Then
+    Begin
+      If A.Sz = 2 Then AE($66);
+      AE($40 + N * 8 + A.R);
+      Exit;
+    End;
+    If (A.K In [1, 3]) And (A.Sz <> 0) Then Begin AsmOpSz(A.Sz, $FE); AsmModRM(N, A); Exit; End;
+  End;
+  N := -1;
+  If M = 'NOT' Then N := 2 Else If M = 'NEG' Then N := 3 Else If M = 'MUL' Then N := 4
+  Else If M = 'IMUL' Then N := 5 Else If M = 'DIV' Then N := 6 Else If M = 'IDIV' Then N := 7;
+  If (N >= 0) And (NOps = 1) And (A.K In [1, 3]) And (A.Sz <> 0) Then
+  Begin
+    AsmOpSz(A.Sz, $F6); AsmModRM(N, A); Exit;
+  End;
+  If (M = 'IMUL') And (NOps >= 2) And (A.K = 1) And (A.Sz <> 1) Then
+  Begin
+    { IMUL r, valeur = IMUL r, r, valeur }
+    If (NOps = 2) And (B.K = 2) Then Begin C3 := B; B := A; NOps := 3; End;
+    If (NOps = 2) And (B.K In [1, 3]) Then
+    Begin
+      If A.Sz = 2 Then AE($66);
+      AE($0F); AE($AF); AsmModRM(A.R, B); Exit;
+    End;
+    If (NOps = 3) And (B.K In [1, 3]) And (C3.K = 2) Then
+    Begin
+      If A.Sz = 2 Then AE($66);
+      If Fits8(C3.D) Then Begin AE($6B); AsmModRM(A.R, B); AE(C3.D); End
+      Else Begin AE($69); AsmModRM(A.R, B); AEImm(C3.D, A.Sz); End;
+      Exit;
+    End;
+  End;
+  N := -1;
+  If M = 'ROL' Then N := 0 Else If M = 'ROR' Then N := 1 Else If M = 'RCL' Then N := 2 Else If M = 'RCR' Then N := 3
+  Else If (M = 'SHL') Or (M = 'SAL') Then N := 4 Else If M = 'SHR' Then N := 5 Else If M = 'SAR' Then N := 7;
+  If (N >= 0) And (A.K In [1, 3]) And (A.Sz <> 0) And (NOps In [1, 2]) Then
+  Begin
+    If (NOps = 1) Or ((B.K = 2) And (B.D = 1)) Then Begin AsmOpSz(A.Sz, $D0); AsmModRM(N, A); Exit; End;
+    If (B.K = 1) And (B.Sz = 1) And (B.R = 1) Then Begin AsmOpSz(A.Sz, $D2); AsmModRM(N, A); Exit; End;
+    If B.K = 2 Then Begin AsmOpSz(A.Sz, $C0); AsmModRM(N, A); AE(B.D); Exit; End;
+  End;
+  If (M = 'PUSH') And (NOps = 1) Then
+  Begin
+    If (A.K = 1) And (A.Sz <> 1) Then Begin If A.Sz = 2 Then AE($66); AE($50 + A.R); Exit; End;
+    If A.K = 2 Then
+    Begin
+      If Fits8(A.D) Then Begin AE($6A); AE(A.D); End Else Begin AE($68); AE4(A.D); End;
+      Exit;
+    End;
+    If A.K = 3 Then Begin If A.Sz = 2 Then AE($66); AE($FF); AsmModRM(6, A); Exit; End;
+  End;
+  If (M = 'POP') And (NOps = 1) Then
+  Begin
+    If (A.K = 1) And (A.Sz <> 1) Then Begin If A.Sz = 2 Then AE($66); AE($58 + A.R); Exit; End;
+    If A.K = 3 Then Begin If A.Sz = 2 Then AE($66); AE($8F); AsmModRM(0, A); Exit; End;
+  End;
+  If (M = 'LEA') And (NOps = 2) And (A.K = 1) And (A.Sz <> 1) And (B.K = 3) Then
+  Begin
+    If A.Sz = 2 Then AE($66);
+    AE($8D); AsmModRM(A.R, B); Exit;
+  End;
+  If ((M = 'MOVZX') Or (M = 'MOVSX')) And (NOps = 2) And (A.K = 1) And (A.Sz <> 1) And (B.K In [1, 3]) And (B.Sz In [1, 2]) Then
+  Begin
+    If A.Sz = 2 Then AE($66);
+    AE($0F);
+    If M = 'MOVZX' Then N := $B6 Else N := $BE;
+    If B.Sz = 2 Then Inc(N);
+    AE(N); AsmModRM(A.R, B); Exit;
+  End;
+  { sauts et appels : cible absolue (adresse, symbole) }
+  If ((M = 'JMP') Or (M = 'CALL')) And (NOps = 1) Then
+  Begin
+    If A.K In [1, 3] Then
+    Begin
+      AE($FF);
+      If M = 'JMP' Then AsmModRM(4, A) Else AsmModRM(2, A);
+      Exit;
+    End;
+    If M = 'CALL' Then Begin AE($E8); AE4(A.D - (At + 5)); Exit; End;
+    Rel := A.D - (At + 2);
+    If Fits8(Rel) Then Begin AE($EB); AE(Rel); End Else Begin AE($E9); AE4(A.D - (At + 5)); End;
+    Exit;
+  End;
+  If ((M = 'LOOP') Or (M = 'LOOPE') Or (M = 'LOOPZ') Or (M = 'LOOPNE') Or (M = 'LOOPNZ') Or (M = 'JECXZ')) And (NOps = 1) And (A.K = 2) Then
+  Begin
+    Rel := A.D - (At + 2);
+    If Not Fits8(Rel) Then Begin AErr := T('saut trop loin (128 octets)', 'jump out of range (128 bytes)'); AsmLine := False; Exit; End;
+    If M = 'LOOP' Then AE($E2) Else If (M = 'LOOPE') Or (M = 'LOOPZ') Then AE($E1)
+    Else If M = 'JECXZ' Then AE($E3) Else AE($E0);
+    AE(Rel);
+    Exit;
+  End;
+  { Jcc et SETcc }
+  If (Length(M) >= 2) And ((M[1] = 'J') Or (Copy(M, 1, 3) = 'SET')) Then
+  Begin
+    If M[1] = 'J' Then U := Copy(M, 2, 9) Else U := Copy(M, 4, 9);
+    Cc := -1;
+    For I := 0 To 29 Do If U = AsmCc[I] Then Cc := AsmCcV[I];
+    If (Cc >= 0) And (M[1] = 'J') And (NOps = 1) And (A.K = 2) Then
+    Begin
+      Rel := A.D - (At + 2);
+      If Fits8(Rel) Then Begin AE($70 + Cc); AE(Rel); End
+      Else Begin AE($0F); AE($80 + Cc); AE4(A.D - (At + 6)); End;
+      Exit;
+    End;
+    If (Cc >= 0) And (M[1] = 'S') And (NOps = 1) And (A.K In [1, 3]) And (A.Sz In [0, 1]) Then
+    Begin
+      AE($0F); AE($90 + Cc); AsmModRM(0, A); Exit;
+    End;
+  End;
+  AsmLine := False;
+  If AErr = '' Then
+  Begin
+    If (NOps = 2) And (A.K = 3) And (B.K = 2) And (AsmSize(A, B) = 0) Then
+      AErr := T('taille inconnue : BYTE, WORD ou DWORD PTR', 'unknown size: BYTE, WORD or DWORD PTR')
+    Else If (NOps = 2) And (A.K = 1) And (B.K = 1) And (A.Sz <> B.Sz) Then
+      AErr := T('registres de tailles diff'#130'rentes', 'register sizes differ')
+    Else AErr := T('instruction ou op'#130'randes non reconnues', 'unknown instruction or operands');
+  End;
+End;
+
+{ assembler S a AsmAt et l'ecrire dans le programme }
+Procedure AsmPut(S : String);
+Var I : LongInt; H : String;
+Begin
+  If Not NeedStopped Then
+  Begin
+    AsmOn := False;
+    Exit;
+  End;
+  If Not AsmLine(S, AsmAt) Then
+  Begin
+    CmdOut('CV1015 ' + T('Erreur d''assemblage : ', 'Assembly error: ') + AErr);
+    Exit;
+  End;
+  If AN > 16 Then
+  Begin
+    CmdOut('CV1015 ' + T('Erreur d''assemblage : instruction trop longue', 'Assembly error: instruction too long'));
+    Exit;
+  End;
+  If Not PokeMem(AsmAt, AN, AB) Then Exit;
+  H := '';
+  For I := 0 To AN - 1 Do H := H + Hex2(AB[I]);
+  CmdOut(Hex8(AsmAt) + '  ' + PadR(H, 14) + ' ' + Trim(S));
+  AsmAt := AsmAt + AN;
+  Invalidate;
+End;
+
+{ commande A [adresse [instruction]] }
+Procedure CmdAssemble;
+Var S : String; A : LongInt;
+Begin
+  If Not NeedStopped Then Exit;
+  A := Regs[rEIP];
+  If AsmAt <> 0 Then A := AsmAt;
+  If MoreArgs Then
+  Begin
+    S := NextArg;
+    If Not EvalArg(S, A) Then Exit;
+  End;
+  AsmAt := A;
+  If MoreArgs Then
+  Begin
+    AsmPut(RestArgs);
+    Exit;
+  End;
+  AsmOn := True;
+  CmdOut(T('Assemblage '#133' ', 'Assembling at ') + Hex8(AsmAt) + T(' (ligne vide : fin).', ' (empty line: end).'));
+End;
+
+{ ------------------------------------- RM, DI, DM, Z (demande 148) }
+
+{ RM : registres MMX du programme arrete. MMi est la mantisse (64 bits
+  bas) du registre physique Ri du coprocesseur ; l'image FNSAVE du noyau
+  (KrnTaskCtl 71) range ST(0) a ST(7) a partir de l'octet 28, et
+  ST(j) = R((TOP + j) mod 8), TOP etant les bits 11 a 13 du mot d'etat }
+Procedure CmdMmx;
+Var I, J, K, Top : LongInt; S : String;
+Begin
+  If Not NeedStopped Then Exit;
+  ReadFpu;
+  If Not FpuOk Then
+  Begin
+    CmdOut('CV0104 ' + T('Etat du coprocesseur illisible (KrnTaskCtl 71).', 'Coprocessor state unreadable (KrnTaskCtl 71).'));
+    Exit;
+  End;
+  Top := (FpuW(4) Shr 11) And 7;
+  For I := 0 To 7 Do
+  Begin
+    J := (I - Top + 8) And 7;
+    S := 'MM' + Chr(48 + I) + ' = ';
+    For K := 7 DownTo 0 Do S := S + Hex2(Fpu[28 + J * 10 + K]);
+    S := S + '   (ST(' + Chr(48 + J) + '))';
+    CmdOut(S);
+  End;
+End;
+
+{ DI : vecteurs d'interruption d'OS2-Zero. Pas de table d'interruptions
+  du DOS pour un programme 32 bits : on montre la table IDT du processeur
+  (SIDT ; les programmes s'executent en anneau 0) : selecteur, adresse du
+  gestionnaire, type de porte, et le nom de l'exception (00h a 13h) ou de
+  l'IRQ (20h a 2Fh, controleur 8259 reprogramme par le noyau) }
+Var
+  IdtR : Array[0..7] Of Byte;
+
+Function VecName(V : LongInt) : String;
+Const
+  ExcN : Array[0..19] Of String[28] = ('Division par z'#130'ro', 'Pas '#133' pas (TF, DR0-DR3)', 'NMI',
+    'Point d''arr'#136't (INT 3)', 'D'#130'bordement (INTO)', 'BOUND', 'Code invalide', 'Coprocesseur absent',
+    'Faute double', 'Segment du coprocesseur', 'TSS invalide', 'Segment absent', 'Faute de pile',
+    'Protection g'#130'n'#130'rale', 'Faute de page', '(r'#130'serv'#130')', 'Erreur du coprocesseur',
+    'Alignement', 'Machine Check', 'Exception SIMD');
+  ExcE : Array[0..19] Of String[24] = ('Divide error', 'Single step (TF, DR0-DR3)', 'NMI',
+    'Breakpoint (INT 3)', 'Overflow (INTO)', 'BOUND', 'Invalid opcode', 'No coprocessor',
+    'Double fault', 'Coprocessor segment', 'Invalid TSS', 'Segment not present', 'Stack fault',
+    'General protection', 'Page fault', '(reserved)', 'Coprocessor error',
+    'Alignment check', 'Machine check', 'SIMD exception');
+Begin
+  If V <= 19 Then
+  Begin
+    If Language = _English Then VecName := ExcE[V] Else VecName := ExcN[V];
+  End
+  Else If (V >= $20) And (V <= $2F) Then VecName := 'IRQ ' + IStr(V - $20)
+  Else VecName := '';
+End;
+
+Procedure CmdIdt;
+Var S : String; V, N, I, Base, Lim, P, Off, Sel, Ty : LongInt; Q : PByte; E : Array[0..7] Of Byte;
+Begin
+  V := 0; N := 32;
+  If MoreArgs Then
+  Begin
+    S := NextArg;
+    If Not EvalArg(S, V) Then Exit;
+    N := 1;
+    If MoreArgs Then
+    Begin
+      S := NextArg;
+      If Not EvalArg(S, N) Then Exit;
+    End;
+  End;
+  asm
+    sidt IdtR
+  end;
+  Lim := IdtR[0] Or (IdtR[1] Shl 8);
+  Base := IdtR[2] Or (IdtR[3] Shl 8) Or (IdtR[4] Shl 16) Or (IdtR[5] Shl 24);
+  CmdOut(T('Table IDT ', 'IDT ') + Hex8(Base) + T(', limite ', ', limit ') + Hex4(Lim) +
+         T(' (vecteurs du noyau d''OS2-Zero)', ' (OS2-Zero kernel vectors)'));
+  For I := V To V + N - 1 Do
+  Begin
+    If (I < 0) Or (I > 255) Or (I * 8 + 7 > Lim) Then Break;
+    Q := Pointer(Base + I * 8);
+    For P := 0 To 7 Do Begin E[P] := Q^; Inc(Q); End;
+    Off := E[0] Or (E[1] Shl 8) Or (E[6] Shl 16) Or (E[7] Shl 24);
+    Sel := E[2] Or (E[3] Shl 8);
+    Ty := E[5];
+    If (Ty And $80) = 0 Then S := T('absent', 'not present')
+    Else If (Ty And $0F) = $0E Then S := T('interruption', 'interrupt')
+    Else If (Ty And $0F) = $0F Then S := T('trappe', 'trap')
+    Else S := '?';
+    If (Ty And $0F) = $05 Then S := T('t'#131'che', 'task');
+    CmdOut('  ' + Hex2(I) + 'h  ' + Hex4(Sel) + ':' + Hex8(Off) + '  ' + PadR(S, 12) + ' ' + VecName(I));
+  End;
+End;
+
+{ DM : blocs de memoire du programme (equivalent OS2-Zero de la chaine
+  des MCB du DOS) : image du programme et ses sections (en-tete PE lu
+  dans sa memoire), modules (DLL) charges, pile (ESP) }
+Procedure CmdMemMap;
+Var Pe, NSec, OptSz, I, Va, Vs, Ch, K : LongInt; Nm, Fl : String; Hd : Array[0..39] Of Byte;
+Begin
+  If Not NeedStopped Then Exit;
+  CmdOut(T('Blocs de m'#130'moire du programme (fen'#136'tre de 4 Mo '#133' 00400000h) :', 'Program memory blocks (4 MB window at 00400000h):'));
+  CmdOut('  ' + Hex8(ImgBase) + '-' + Hex8(ImgBase + ImgSize - 1) + '  ' + PadR(ModName, 12) + T(' image du programme', ' program image'));
+  Pe := PrL(ImgBase + $3C);
+  If (Pe > 0) And (Pe < $1000) And (PrW(ImgBase + Pe) = $4550) Then
+  Begin
+    NSec := PrW(ImgBase + Pe + 6);
+    OptSz := PrW(ImgBase + Pe + 20);
+    For I := 0 To MinL(NSec, 16) - 1 Do
+    Begin
+      If ReadMem(ImgBase + Pe + 24 + OptSz + I * 40, 40, LongInt(@Hd)) <> 40 Then Break;
+      Nm := '';
+      For K := 0 To 7 Do If Hd[K] <> 0 Then Nm := Nm + Chr(Hd[K]);
+      Vs := Hd[8] Or (Hd[9] Shl 8) Or (Hd[10] Shl 16) Or (Hd[11] Shl 24);
+      Va := Hd[12] Or (Hd[13] Shl 8) Or (Hd[14] Shl 16) Or (Hd[15] Shl 24);
+      Ch := Hd[36] Or (Hd[37] Shl 8) Or (Hd[38] Shl 16) Or (Hd[39] Shl 24);
+      Fl := '';
+      If (Ch And $20000000) <> 0 Then Fl := Fl + T('ex'#130'cution ', 'execute ');
+      If (Ch And $40000000) <> 0 Then Fl := Fl + T('lecture ', 'read ');
+      If (Ch And $80000000) <> 0 Then Fl := Fl + T(#130'criture', 'write');
+      CmdOut('    ' + Hex8(ImgBase + Va) + '-' + Hex8(ImgBase + Va + MaxL(Vs, 1) - 1) + '  ' + PadR(Nm, 10) + Fl);
+    End;
+  End;
+  For I := 0 To ModN - 1 Do
+    If ModBase[I] <> ImgBase Then
+      CmdOut('  ' + Hex8(ModBase[I]) + '           ' + PadR(ModNm[I], 12) + T(' module (DLL partag'#130'e)', ' module (shared DLL)'));
+  CmdOut('  ' + Hex8(Regs[rESP]) + '           ' + PadR(T('pile', 'stack'), 12) + ' ESP, EBP = ' + Hex8(Regs[rEBP]));
+End;
+
+{ Z adresse [valeur] : mettre a zero (ou a la valeur) le double mot }
+Procedure CmdZero;
+Var S : String; A, V : LongInt;
+Begin
+  If Not NeedStopped Then Exit;
+  If Not MoreArgs Then
+  Begin
+    CmdOut('CV1011 ' + T('Erreur : adresse attendue.', 'Error: address expected.'));
+    Exit;
+  End;
+  S := NextArg;
+  If Not EvalArg(S, A) Then Exit;
+  V := 0;
+  If MoreArgs Then
+  Begin
+    S := RestArgs;
+    If Not EvalArg(S, V) Then Exit;
+  End;
+  If PokeMem(A, 4, V) Then CmdOut(Hex8(A) + ' = ' + ValueStr(V));
+End;
+
 Function IsExecCmd(W : String) : Boolean;
 Begin
   IsExecCmd := (W = 'G') Or (W = 'T') Or (W = 'P') Or (W = 'PR');
@@ -7175,14 +8228,20 @@ Begin
   Else If W = 'MC' Then CmdOut(T('Coprocesseur : celui du processeur (pas d'''#130'mulation).', 'Coprocessor: the processor''s own (no emulation).'))
   Else If (W = 'H') Then CmdHelp(RestArgs)
   Else If (W = 'Q') Or (W = 'QUIT') Or (W = 'EXIT') Then Quit := True
-  Else If W = 'A' Then
-    CmdOut('CV1015 ' + T('Avertissement : Zero CodeView n''a pas d''assembleur int'#130'gr'#130' : utiliser E (octets).',
-                         'Warning: Zero CodeView has no built-in assembler: use E (bytes).'))
-  Else If W = 'RM' Then
-    CmdOut('CV0104 ' + T('Avertissement : le noyau ne garde pas les registres MMX du programme.', 'Warning: the kernel does not keep MMX registers.'))
-  Else If (W = 'DI') Or (W = 'DM') Or (W = 'DX') Or (W = 'Z') Then
-    CmdOut('CV0104 ' + T('Avertissement : commande sans objet sous OS2-Zero (pas de LDT, de MCB ni de m'#130'moire XMS).',
-                         'Warning: command not applicable to OS2-Zero (no LDT, MCB or XMS memory).'))
+  Else If W = 'A' Then CmdAssemble
+  Else If W = 'RM' Then CmdMmx
+  Else If W = 'DI' Then CmdIdt
+  Else If W = 'DM' Then CmdMemMap
+  Else If W = 'Z' Then CmdZero
+  Else If W = 'DX' Then
+  Begin
+    { pas de memoire EMS ni XMS pour un programme 32 bits : toute sa memoire
+      est dans son espace d'adresses (D, DB, DD...) }
+    CmdOut('CV0104 ' + T('Avertissement : pas de m'#130'moire EMS/XMS sous OS2-Zero (mod'#138'le plat 32 bits) :',
+                         'Warning: no EMS/XMS memory in OS2-Zero (flat 32-bit model):'));
+    CmdOut('       ' + T('toute la m'#130'moire du programme se lit par D adresse ; DM montre ses blocs.',
+                         'all program memory is read with D address; DM shows its blocks.'));
+  End
   Else If W = '.' Then
   Begin
     If NeedStopped Then CodeShow(Regs[rEIP]);
@@ -7207,6 +8266,17 @@ End;
 Procedure DoCommand(S : String; Echo : Boolean);
 Var I : LongInt; Q : Boolean; Part : String;
 Begin
+  { mode assemblage (A) : la ligne est une instruction ; vide : fin }
+  If AsmOn Then
+  Begin
+    If Trim(S) = '' Then
+    Begin
+      AsmOn := False;
+      Exit;
+    End;
+    AsmPut(S);
+    Exit;
+  End;
   Part := ''; Q := False;
   For I := 1 To Length(S) Do
   Begin
@@ -8124,6 +9194,12 @@ Begin
   Begin
     S := CmdLine;
     CmdLine := ''; CmdPos := 0;
+    { mode assemblage : une ligne vide le termine }
+    If AsmOn Then
+    Begin
+      If Trim(S) = '' Then AsmOn := False Else DoCommand(S, True);
+      Exit;
+    End;
     If Trim(S) = '' Then S := LastCmd;
     If Trim(S) = '' Then Exit;
     If CmdHistN < 32 Then Inc(CmdHistN) Else Move(CmdHist[1], CmdHist[0], 31 * SizeOf(CmdHist[0]));
@@ -8618,7 +9694,9 @@ Begin
   Check((DState = 2) And (Regs[rEIP] = Carre) And (PrL(Regs[rESP] + 4) = 0), 'G : arret dans CARRE, parametre 0');
   DoCommand('G', True);
   Check((DState = 2) And (Regs[rEIP] = Carre) And (PrL(Regs[rESP] + 4) = 1), 'G : deuxieme arret, parametre 1');
+  SrcMode := 2;        { T par instruction (mode assembleur) }
   DoCommand('T 2', True);
+  SrcMode := 0;
   If (PrB(Carre) = $55) And (PrB(Carre + 1) = $89) Then
     Check((Regs[rEIP] = Carre + 3) And (Regs[rEBP] = Regs[rESP]), 'T 2 : PUSH EBP, MOV EBP,ESP (EIP ' + Hex8(Regs[rEIP]) + ')')
   Else Check(Regs[rEIP] > Carre, 'T 2 : deux pas (EIP ' + Hex8(Regs[rEIP]) + ')');
@@ -8643,7 +9721,9 @@ Begin
     DoCommand('G', True);
     Check((DState = 2) And (Regs[rEIP] = A), 'G : arret sur le CALL');
     V := PrL(Regs[rESP]);
+    SrcMode := 2;
     DoCommand('P', True);
+    SrcMode := 0;
     Check((DState = 2) And (Regs[rEIP] = A + 5) And (Regs[rEAX] = V * V),
           'P : appel saute, EAX = ' + IStr(V) + ' * ' + IStr(V) + ' = ' + IStr(Regs[rEAX]));
     DoCommand('BC *', True);
@@ -8667,7 +9747,9 @@ Begin
     DoCommand('G 0x' + Hex8(A), True);
     Check((DState = 2) And (Regs[rEIP] = A), 'G adresse : arret sur FSQRT');
     Check(FpuOk And FpuSt(0, D) And (D > 284.999) And (D < 285.001), '8087 (KrnTaskCtl 71) : ST(0) = 285 avant FSQRT');
+    SrcMode := 2;
     DoCommand('T', True);
+    SrcMode := 0;
     Check(FpuSt(0, D) And (D > 16.8818) And (D < 16.8821), '8087 : ST(0) = racine de 285 = 16.8819 apres FSQRT');
     DoCommand('7', True);
     DoMenu(cmV8087);
@@ -8732,6 +9814,109 @@ Begin
   DoCommand('BC *', True);
   DoAnimate;
   Check(DState = 2, 'Execute, Anime : 5 pas');
+  { demande 148 : lignes du source (carte -GD : LINE), pas a pas par ligne }
+  Check(LiOk, 'carte -GD : ' + IStr(LiN) + ' lignes du source (LINE)');
+  DoCommand('L', True);
+  SrcMode := 0;
+  DoCommand('G CARRE', True);
+  DoCommand('T', True);
+  Check((DState = 2) And LiStart(Regs[rEIP]) And (LineOfAddr(Regs[rEIP]) = 29),
+        'T (mode Source) : une ligne, EIP au debut de la ligne 30 (' + Hex8(Regs[rEIP]) + ')');
+  DoCommand('BC *', True);
+  DoCommand('BP .43', True);
+  Check((BpN = 1) And (BpA[0] = LiAddrOfLine(42)), 'BP .43 : point d''arret sur la ligne 43 (' + Hex8(BpA[0]) + ')');
+  DoCommand('G', True);
+  Check((DState = 2) And (LineOfAddr(Regs[rEIP]) = 42), 'G : arret sur la ligne 43 ' + Trim(SrcLine(LineOfAddr(Regs[rEIP]))));
+  DoCommand('BC *', True);
+  A := Regs[rEIP];
+  DoCommand('P', True);
+  Check((DState = 2) And LiStart(Regs[rEIP]) And (Regs[rEIP] <> A), 'P (mode Source) : ligne suivante, ligne ' +
+        IStr(LineOfAddr(Regs[rEIP]) + 1) + ' (' + Hex8(Regs[rEIP]) + ')');
+  SrcCur := 43;
+  DoCommand('G 0x' + Hex8(CursorAddr), True);
+  Check((DState = 2) And (LineOfAddr(Regs[rEIP]) = 43) And (Pos('Somme', SrcLine(43)) > 0),
+        'F7 (aller au curseur) : ligne 44 ' + Trim(SrcLine(43)));
+  SrcTop := 42; Act := wSrc;
+  DrawAll;
+  Check(ScrHas('Somme := S;'), 'fenetre Source : la ligne 44 dessinee');
+  { assembleur integre }
+  Check(AsmLine('MOV EAX,[EBP+8]', 0) And (AN = 3) And (AB[0] = $8B) And (AB[1] = $45) And (AB[2] = 8), 'A : MOV EAX,[EBP+8] = 8B 45 08');
+  Check(AsmLine('ADD DWORD PTR [EBX+ESI*4+0x10],5', 0) And (AN = 5) And (AB[0] = $83) And (AB[1] = $44) And (AB[2] = $B3) And
+        (AB[3] = $10) And (AB[4] = 5), 'A : ADD DWORD PTR [EBX+ESI*4+10],5 = 83 44 B3 10 05');
+  Check(AsmLine('LEA ECX,[ESP+0x0C]', 0) And (AN = 4) And (AB[0] = $8D) And (AB[1] = $4C) And (AB[2] = $24) And (AB[3] = $0C),
+        'A : LEA ECX,[ESP+0C] = 8D 4C 24 0C');
+  Check(AsmLine('MOV WORD PTR [EAX],0x1234', 0) And (AN = 5) And (AB[0] = $66) And (AB[1] = $C7) And (AB[2] = 0) And (AB[3] = $34),
+        'A : MOV WORD PTR [EAX],1234 = 66 C7 00 34 12');
+  Check(AsmLine('JNE 0x401010', $401000) And (AN = 2) And (AB[0] = $75) And (AB[1] = $0E), 'A : JNE 401010 (en 401000) = 75 0E');
+  Check(AsmLine('CALL 0x401080', $401000) And (AN = 5) And (AB[0] = $E8) And (AB[1] = $7B), 'A : CALL 401080 = E8 7B 00 00 00');
+  Check(AsmLine('IMUL EAX,ECX', 0) And (AN = 3) And (AB[0] = $0F) And (AB[1] = $AF) And (AB[2] = $C1), 'A : IMUL EAX,ECX = 0F AF C1');
+  Check(AsmLine('SHL EDX,3', 0) And (AN = 3) And (AB[0] = $C1) And (AB[1] = $E2) And (AB[2] = 3), 'A : SHL EDX,3 = C1 E2 03');
+  Check(AsmLine('MOVZX EAX,BYTE PTR [ESI]', 0) And (AN = 3) And (AB[0] = $0F) And (AB[1] = $B6) And (AB[2] = 6),
+        'A : MOVZX EAX,BYTE PTR [ESI] = 0F B6 06');
+  Check(AsmLine('PUSH EBP', 0) And (AN = 1) And (AB[0] = $55) And AsmLine('INT 3', 0) And (AB[0] = $CC), 'A : PUSH EBP = 55, INT 3 = CC');
+  Check(Not AsmLine('MOV [EAX],5', 0), 'A : MOV [EAX],5 refuse (taille inconnue : ' + AErr + ')');
+  A := Regs[rEIP];
+  DoCommand('A . MOV EAX,0x12345678', True);
+  SrcMode := 2;
+  CodeTop := A;
+  BuildLines(2);
+  S := '';
+  For I := 0 To LnN - 1 Do If Pos('12345678', LnTxt[I]) > 0 Then S := Trim(LnTxt[I]);
+  Check((PrB(A) = $B8) And (PrL(A + 1) = $12345678) And (S <> ''),
+        'A . MOV EAX,12345678 : ecrit dans le programme, desassemble ' + S);
+  DoCommand('T', True);
+  Check((DState = 2) And (Regs[rEAX] = $12345678) And (Regs[rEIP] = A + 5), 'T : l''instruction assemblee s''execute (EAX = 12345678)');
+  SrcMode := 0;
+  { RM, DI, DM, Z }
+  DoCommand('RM', True);
+  Check(Copy(CmdLines[CmdN - 1], 1, 6) = 'MM7 = ', 'RM : MM0 a MM7 (' + CmdLines[CmdN - 1] + ')');
+  DoCommand('DI 0 1', True);
+  Check(Pos('Division', CmdLines[CmdN - 1]) > 0, 'DI 0 1 : ' + Trim(CmdLines[CmdN - 1]));
+  DoCommand('DI 0x0E 1', True);
+  Check(Pos('page', CmdLines[CmdN - 1]) > 0, 'DI E 1 : ' + Trim(CmdLines[CmdN - 1]));
+  DoCommand('DM', True);
+  Check(Pos('ESP', CmdLines[CmdN - 1]) > 0, 'DM : blocs de memoire, ' + Trim(CmdLines[CmdN - 1]));
+  DoCommand('Z ESP-0x40 0x55AA', True);
+  Check(PrL(Regs[rESP] - $40) = $55AA, 'Z ESP-40 55AA : double mot ecrit');
+  { point d'arret dans une DLL partagee (registres DR0 a DR3) }
+  DoCommand('L', True);
+  V := -1;
+  For I := 0 To SymN - 1 Do
+    If SymC[I] And (Pos('.WriteFile', SymS[I]) > 0) And Not InImage(SymA[I]) Then V := SymA[I];
+  Check(V <> -1, 'symbole WriteFile hors du programme : ' + Hex8(V));
+  If V <> -1 Then
+  Begin
+    DoCommand('BP 0x' + Hex8(V), True);
+    Check((BpN = 1) And (BpA[0] = V), 'BP dans DOSCALLS (WriteFile) accepte');
+    DoCommand('G', True);
+    Check((DState = 2) And (Regs[rEIP] = V), 'G : arret sur WriteFile (point d''arret materiel, KrnTaskCtl 73)');
+    DoCommand('G', True);
+    Check((DState = 2) And (Regs[rEIP] = V), 'G : deuxieme arret sur WriteFile');
+    DoCommand('BC *', True);
+    DoCommand('G', True);
+    Check((DState = 3) And (ExitCode = 0), 'BC * puis G : programme termine, code 0');
+  End;
+  { exception : correction et reprise (KrnTaskCtl 74) }
+  DoCommand('L C:\CV\CVEXC.EXE', True);
+  DoCommand('G', True);
+  Check((DState = 2) And (LastEv = 0) And ExcPend, 'CVEXC : G, arret sur la division par zero (' + Hex8(Regs[rEIP]) + ')');
+  If (DState = 2) And (LastEv = 0) Then
+  Begin
+    DoCommand('R EBX 4', True);
+    Check(ExcFixed, 'R EBX 4 : exception corrigee, reprise demandee');
+    DoCommand('T', True);
+    Check((DState = 2) And (Regs[rEAX] = 25), 'T : IDIV repris, EAX = 100 div 4 = 25');
+    DoCommand('G', True);
+    Check((DState = 3) And (ExitCode = 0), 'G : CVEXC termine normalement, code 0');
+  End;
+  DoCommand('L', True);
+  DoCommand('G', True);
+  If (DState = 2) And (LastEv = 0) Then
+  Begin
+    DoCommand('G', True);
+    Check(DState = 3, 'G sans correction : le systeme termine CVEXC (code ' + IStr(ExitCode) + ')');
+  End
+  Else Check(False, 'CVEXC : deuxieme arret sur l''exception');
   DoCommand('X CAR*', True);
   DoCommand('H BP', True);
   DoCommand('A', True);
