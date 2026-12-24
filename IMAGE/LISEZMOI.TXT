@@ -2309,6 +2309,16 @@ traditionnels, composant Jeux de l'installation) :
   garder des des d'un clic (ou 1 a 5), inscrire le resultat dans une case
   de la feuille (points possibles affiches) ; seul, contre l'ordinateur
   ou a deux. Porte du prototype YATHZEE.PAS de 7iles. /AUTO.
+  Nouveau (demande 195) : sons (MDM.DLL ; des qui roulent, de garde,
+  points inscrits, Yahtzee, prime, fin de partie ; Partie -> Sons) ;
+  curseurs de de et de case : fleches, G (garder), I (inscrire) ;
+  manette de jeu (menu Manette) : croix ou stick gauche et droite
+  (de), haut et bas (case), A lancer, X garder, Y inscrire, B liberer
+  les des, Start nouvelle partie, Affichage demonstration ; Partie ->
+  Demonstration (ou D) : l'ordinateur joue seul (il calcule la moyenne
+  de chaque facon de garder les des) ; un clic, une touche ou la
+  manette l'arrete. Reglages dans YATHZEE.INI. /AUTO demarre en
+  demonstration ; /NOSOUND ; /TEST : essais sur COM1.
   Bataille navale (BATTLE.EXE) : placer sa flotte (5 navires, chacun sa
   silhouette) a la souris ou au hasard (A), R pivote ; puis tirer sur la
   grille adverse ; tir en salve ; humain contre ordinateur, deux joueurs
