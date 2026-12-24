@@ -2302,15 +2302,28 @@ traditionnels, composant Jeux de l'installation) :
   Bataille navale (BATTLE.EXE) : placer sa flotte (5 navires, chacun sa
   silhouette) a la souris ou au hasard (A), R pivote ; puis tirer sur la
   grille adverse ; tir en salve ; humain contre ordinateur, deux joueurs
-  (rideau entre les tours) ou ordinateur contre ordinateur ; en francais,
-  anglais, espagnol, italien et allemand (menu Langue, SET LANGUAGE= ou
-  /LANG:FR, EN, ES, IT, DE). /AUTO.
+  (rideau entre les tours) ou ordinateur contre ordinateur (devenu le
+  mode Demonstration) ; en francais, anglais, espagnol, italien et
+  allemand selon SET LANGUAGE= de CONFIG.SYS (plus de menu Langue ;
+  /LANG:FR, EN, ES, IT, DE force une langue). /AUTO : demonstration.
   En ligne (Partie -> Jouer en ligne..., GAMENET.DLL et Serveur de jeux) :
   chacun place sa flotte, qui reste cachee ; c'est son proprietaire qui
   annonce eau, touche ou coule (le navire coule est devoile) ; la place 0
   tire la premiere, un tir par tour ; tirs et reponses verifies, flottes
   devoilees et comparees aux reponses a la fin ; abandonner = perdre ; un
   adversaire qui quitte perd par forfait. Dans les cinq langues du jeu.
+  Nouveau (demande 196) : la langue vient toujours de SET LANGUAGE=
+  (FR, EN, ES ou SP, IT, DE ou GR ; sans LANGUAGE : francais ; une
+  autre langue du systeme : anglais ; rien dans BATTLE.INI) ; sons
+  (canon, plouf, explosion, navire coule, navire pose, clic, refus, air
+  de victoire ou de defaite ; Partie -> Effets sonores) ; manette de jeu
+  (menu Manette : croix ou stick deplacent le curseur de case, A pose ou
+  tire, B pivote, X au hasard, Y efface, Start nouvelle partie,
+  Affichage demonstration) ; mode Demonstration (Partie ->
+  Demonstration ou D : l'ordinateur joue les deux flottes, un tir toutes
+  les 1,4 s, partie suivante 5 s apres la fin ; un clic, une touche ou
+  le menu l'arrete). Reglages dans BATTLE.INI. /NOSOUND ; /TEST : essais
+  sur COM1.
   Puissance 4 (POWER4.EXE) : aligner quatre jetons ; cliquer une colonne
   ou fleches et Entree ; contre l'ordinateur (alpha-beta, trois niveaux)
   ou a deux ; Ctrl+Z annuler. Porte du prototype POWER4.PAS de 7iles.
