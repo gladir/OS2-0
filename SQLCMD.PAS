@@ -13,7 +13,21 @@
   resultat.txt). Adaptations pour OS2PC : pile de 8 Mo (directive M), jeux de
   resultats de 32 colonnes et 1000 lignes (chaque String coute 256 octets),
   separateur -s 0xNN ou -s #NN (les caracteres de controle et accentues ne
-  passent pas sur la ligne de commande). }
+  passent pas sur la ligne de commande).
+
+  Demande 171 : UPDATE, DELETE, TRUNCATE TABLE, CREATE [UNIQUE] INDEX,
+  DROP TABLE et DROP INDEX sont executes sur le .MDF (avant : analyses
+  seulement). Les pages touchees sont reecrites (QEDmlRewritePage) ; un
+  journal des pages (JrnBeforeWrite) garde leur image d origine, ce qui
+  rend chaque instruction atomique et les transactions reelles (ROLLBACK,
+  SAVE TRAN). Le SELECT est refait (QEExecSelect) : trois zones de
+  resultats reservees une seule fois (QEPool) au lieu de 9 Mo par
+  instruction, tri par fusion d un tableau d indices (ORDER BY a plusieurs
+  cles, GROUP BY, DISTINCT), agregats de HAVING calcules sur le groupe,
+  fonctions scalaires non NULL, TOP / PERCENT / WITH TIES, OFFSET / FETCH,
+  depassement d un calcul INT (Msg 8115), script lu par blocs (lignes de
+  plus de 255 caracteres). Les sous-requetes, WITH (CTE) et SELECT INTO ne
+  sont pas pris en charge (message explicite). }
 
 (* ============================================================
   SQLCMD.PAS - Clone SQL Server en ligne de commande
@@ -559,6 +573,10 @@ Program SQLCMD;
 {$IFDEF OS2PC}
 {$OPTIMIZATION REGVAR,PEEPHOLE}
 {$ENDIF}
+
+{ Unite Dos : GetDate et GetTime pour GETDATE() (demande 171 : la date
+  etait figee au 2026-01-01 00:00:00) }
+Uses Dos;
 
 { ============================================================
   CONSTANTES
@@ -1214,8 +1232,13 @@ Const
   { Taille max du pool de noeuds AST }
   MAX_AST_NODES   = 1024;
 
-  { Taille max des enfants par noeud }
-  MAX_AST_CHILDREN = 16;
+  { Taille max des enfants par noeud (demande 171 : 64 au lieu de 16 ;
+    un SELECT de 15 colonnes ou un VALUES de 17 valeurs perdait les
+    suivantes sans message, c est maintenant une erreur de syntaxe) }
+  MAX_AST_CHILDREN = 64;
+
+  { Taille max du texte d un lot (entre deux GO) }
+  MAX_LEX_SRC = 60000;
 
   { ---- Constantes du moteur d execution (TODO 15) -------------- }
   MAX_QE_COLS     = {$IFDEF OS2PC}32{$ELSE}{$IFDEF FPC}64{$ELSE}16{$ENDIF}{$ENDIF};
@@ -1457,6 +1480,10 @@ Type
     Col      : Integer;        { colonne source                       }
   End;
 
+  { ---- Texte d un lot SQL (demande 171) ---------------------- }
+  TLexBuf    = Array[1..MAX_LEX_SRC] Of Char;
+  TLexBufPtr = ^TLexBuf;
+
   { ---- Options de la ligne de commande ---------------------- }
   TOptions = Record
     MdfFile    : TString;   { -S : fichier .MDF principal          }
@@ -1484,6 +1511,7 @@ Type
     Scale    : Byte;           { echelle                               }
     ColIdx   : Integer;        { index dans SysColumns (source)        }
     Width    : Integer;        { largeur d affichage                   }
+    Qual     : TQEColName;     { alias ou nom de la table (t.colonne)  }
   End;
 
   { ---- Ligne d un result set (TODO 15) ----------------------- }
@@ -1529,9 +1557,13 @@ Var
   SysRsCount  : Integer;
   CatalogValid : Boolean;
   { ---- Lexer SQL (TODO 07) ------------------------------------- }
-  LexSrc      : TString;        { source SQL en cours d analyse       }
-  LexPos      : Integer;        { position courante dans LexSrc (1..) }
-  LexLen      : Integer;        { longueur de LexSrc                  }
+  { Demande 171 : le texte d un lot n est plus une String de 255
+    caracteres (un lot plus long etait coupe sans message : 10 INSERT
+    sans GO entre eux n en inseraient que 6) mais une zone de
+    MAX_LEX_SRC caracteres. }
+  LexSrcP     : TLexBufPtr;     { source SQL en cours d analyse       }
+  LexPos      : LongInt;        { position courante dans LexSrc (1..) }
+  LexLen      : LongInt;        { longueur de LexSrc                  }
   LexLine     : Integer;        { ligne courante (base 1)             }
   LexCol      : Integer;        { colonne courante (base 1)           }
   LexCurTok   : TToken;         { dernier token lu                    }
@@ -1930,6 +1962,15 @@ Begin
     WriteLn(S);
 End;
 
+{ Morceau de ligne (sans fin de ligne) - demande 171 }
+Procedure OutputPart(Const S : String);
+Begin
+  If OutFOpen Then
+    Write(OutF, S)
+  Else
+    Write(S);
+End;
+
 { ============================================================
   TODO 02 - LECTURE DU FORMAT MDF (EN-TETE) [IMPLEMENTE]
   ============================================================ }
@@ -2064,6 +2105,195 @@ Begin
   ReadPage := (BytesRead = MDF_PAGE_SIZE);
 End;
 
+{ ---- Journal des pages (demande 171) ---------------------------
+  Les transactions n etaient qu affichees : ROLLBACK n annulait rien.
+  Pendant une transaction (BEGIN TRAN ... COMMIT/ROLLBACK), WritePage
+  garde l image d origine de chaque page avant sa premiere ecriture
+  depuis la derniere marque (debut de la transaction, SAVE TRAN, ou
+  debut d une instruction qui doit etre annulee en bloc si elle
+  echoue). ROLLBACK recopie ces images dans l ordre inverse (la plus
+  ancienne gagne), raccourcit le fichier a sa taille du moment de la
+  marque (pages ajoutees depuis) et relit le catalogue. Les images
+  sont en memoire (MAX_JRN pages de 8 Ko) ; au-dela, la transaction
+  continue mais ne peut plus etre annulee (avertissement). ---- }
+
+Const
+  MAX_JRN       = {$IFDEF FPC}2048{$ELSE}256{$ENDIF};
+  MAX_JRN_MARKS = 24;
+
+Type
+  TMdfPageBufPtr = ^TMdfPageBuf;
+
+Var
+  JrnActive    : Boolean;
+  JrnFull      : Boolean;
+  JrnCnt       : Integer;
+  JrnPage      : Array[0..MAX_JRN - 1] Of LongInt;
+  JrnImg       : Array[0..MAX_JRN - 1] Of TMdfPageBufPtr;
+  JrnMarkCnt   : Integer;
+  JrnMarkStart : Array[0..MAX_JRN_MARKS - 1] Of Integer;
+  JrnMarkPages : Array[0..MAX_JRN_MARKS - 1] Of LongInt;
+  JrnSpMark    : Array[0..MAX_SAVEPOINTS - 1] Of Integer; { marque de chaque SAVE TRAN }
+
+{ Garder l image d une page avant de l ecrire }
+Procedure JrnBeforeWrite(PageNum : LongInt);
+Var
+  I : Integer;
+  P : TMdfPageBufPtr;
+Begin
+  If (Not JrnActive) Or (JrnMarkCnt = 0) Then Exit;
+  { page ajoutee depuis la marque : le raccourcissement suffit }
+  If PageNum >= JrnMarkPages[JrnMarkCnt - 1] Then Exit;
+  For I := JrnMarkStart[JrnMarkCnt - 1] To JrnCnt - 1 Do
+    If JrnPage[I] = PageNum Then Exit;
+  If JrnCnt >= MAX_JRN Then
+  Begin
+    If (Not JrnFull) And (TranCount > 0) Then
+      OutputLine('-- Avertissement : journal de transaction plein (' +
+                 IntToStr(MAX_JRN) + ' pages) : ROLLBACK ne pourra pas tout annuler');
+    JrnFull := True;
+    Exit;
+  End;
+  New(P);
+  If Not ReadPage(PageNum, P^) Then
+  Begin
+    Dispose(P);
+    Exit;
+  End;
+  JrnPage[JrnCnt] := PageNum;
+  JrnImg[JrnCnt] := P;
+  Inc(JrnCnt);
+End;
+
+{ ---- Derniere page de donnees connue de chaque table (demande 171) :
+  INSERT la regarde avant de parcourir tout le fichier. Une entree
+  est toujours verifiee (type, ObjId, place libre) avant usage. ---- }
+
+Const
+  MAX_PG_HINT = 16;
+
+Var
+  PgHintObj  : Array[0..MAX_PG_HINT - 1] Of LongInt;
+  PgHintPage : Array[0..MAX_PG_HINT - 1] Of LongInt;
+  PgHintNext : Integer;
+
+Procedure MdfPageHintClear;
+Var
+  I : Integer;
+Begin
+  For I := 0 To MAX_PG_HINT - 1 Do
+  Begin
+    PgHintObj[I] := 0;
+    PgHintPage[I] := -1;
+  End;
+  PgHintNext := 0;
+End;
+
+Function MdfPageHintGet(ObjId : LongInt) : LongInt;
+Var
+  I : Integer;
+Begin
+  MdfPageHintGet := -1;
+  For I := 0 To MAX_PG_HINT - 1 Do
+    If PgHintObj[I] = ObjId Then
+    Begin
+      MdfPageHintGet := PgHintPage[I];
+      Exit;
+    End;
+End;
+
+Procedure MdfPageHintSet(ObjId, PageNum : LongInt);
+Var
+  I : Integer;
+Begin
+  For I := 0 To MAX_PG_HINT - 1 Do
+    If PgHintObj[I] = ObjId Then
+    Begin
+      PgHintPage[I] := PageNum;
+      Exit;
+    End;
+  PgHintObj[PgHintNext] := ObjId;
+  PgHintPage[PgHintNext] := PageNum;
+  PgHintNext := (PgHintNext + 1) Mod MAX_PG_HINT;
+End;
+
+{ ---- Journal des pages : marques et annulation (demande 171) ---- }
+
+Procedure JrnPush;
+Begin
+  If JrnMarkCnt >= MAX_JRN_MARKS Then Exit;
+  If JrnMarkCnt = 0 Then JrnFull := False;
+  JrnMarkStart[JrnMarkCnt] := JrnCnt;
+  JrnMarkPages[JrnMarkCnt] := MdfPageCnt;
+  Inc(JrnMarkCnt);
+  JrnActive := True;
+End;
+
+{ Oublier les images d apres la marque M (et la marque elle-meme
+  si Keep est faux) }
+Procedure JrnDrop(M : Integer; Keep : Boolean);
+Var
+  I : Integer;
+Begin
+  If M < 0 Then M := 0;
+  If M >= JrnMarkCnt Then Exit;
+  If M = 0 Then
+  Begin
+    For I := 0 To JrnCnt - 1 Do Dispose(JrnImg[I]);
+    JrnCnt := 0;
+  End;
+  If Keep Then JrnMarkCnt := M + 1 Else JrnMarkCnt := M;
+  If JrnMarkCnt = 0 Then JrnActive := False;
+End;
+
+{ Fin d une marque sans annulation : les images restent (elles valent
+  pour la marque precedente, qui est plus ancienne) }
+Procedure JrnPop;
+Begin
+  If JrnMarkCnt > 0 Then Dec(JrnMarkCnt);
+  If JrnMarkCnt = 0 Then JrnDrop(0, False);
+  If JrnMarkCnt = 0 Then
+  Begin
+    JrnActive := False;
+  End;
+End;
+
+Procedure ReadSystemCatalog; Forward;
+
+{ Revenir a l etat de la marque M (la marque reste) }
+Function JrnRollback(M : Integer) : Boolean;
+Var
+  I  : Integer;
+  Sv : Boolean;
+  BytesWritten : {$IFDEF FPC}LongInt{$ELSE}Word{$ENDIF};
+Begin
+  JrnRollback := False;
+  If (M < 0) Or (M >= JrnMarkCnt) Or (Not MdfOpen) Then Exit;
+  Sv := JrnActive;
+  JrnActive := False;
+  For I := JrnCnt - 1 DownTo JrnMarkStart[M] Do
+  Begin
+    Seek(MdfF, JrnPage[I] * MDF_PAGE_SIZE);
+    If IOResult = 0 Then
+      BlockWrite(MdfF, JrnImg[I]^, MDF_PAGE_SIZE, BytesWritten);
+    If IOResult <> 0 Then ;
+    Dispose(JrnImg[I]);
+  End;
+  JrnCnt := JrnMarkStart[M];
+  If MdfPageCnt > JrnMarkPages[M] Then
+  Begin
+    Seek(MdfF, JrnMarkPages[M] * MDF_PAGE_SIZE);
+    If IOResult = 0 Then Truncate(MdfF);
+    If IOResult <> 0 Then ;
+    MdfPageCnt := JrnMarkPages[M];
+  End;
+  JrnMarkCnt := M + 1;
+  JrnActive := Sv;
+  MdfPageHintClear;
+  ReadSystemCatalog;
+  JrnRollback := Not JrnFull;
+End;
+
 { ---- Ecrire une page par numero - pendant symetrique de ReadPage,
   a portee GLOBALE, sur le MEME handle MdfF ouvert pour toute la
   duree du processus (contrairement au WritePage prive de
@@ -2079,6 +2309,7 @@ Begin
   WritePage := False;
   If Not MdfOpen Then Exit;
   If PageNum < 0 Then Exit;
+  If JrnActive Then JrnBeforeWrite(PageNum);
 
   TargetOfs := PageNum * MDF_PAGE_SIZE;
   Seek(MdfF, TargetOfs);
@@ -3085,6 +3316,9 @@ Begin
     (LongInt(Hdr.SlotCnt) * MDF_SLOT_ENTRY_SIZE) - Hdr.FreeData;
 End;
 
+Const
+  MDF_FREED_MARK = $0F2E;       { page de donnees liberee par SQLCMD (DROP) }
+
 Function FindOrAllocateDataPage(ObjId : LongInt;
                                  NeededBytes : Word) : LongInt;
 Var
@@ -3092,10 +3326,26 @@ Var
   Hdr  : TMdfPageHeader;
   I    : LongInt;
   NewPg: LongInt;
+  Freed: LongInt;
 Begin
   FindOrAllocateDataPage := -1;
   If Not MdfOpen Then Exit;
 
+  { Demande 171 : la derniere page utilisee pour cette table d abord
+    (avant, chaque INSERT relisait tout le fichier depuis la page 0) }
+  I := MdfPageHintGet(ObjId);
+  If (I >= 0) And SeekPage(I, Buf) Then
+  Begin
+    ParsePageHeader(Buf, Hdr);
+    If (Hdr.PageType = MDF_PT_DATA) And (Hdr.ObjId = ObjId) And
+       (MdfPageFreeSpace(Hdr) >= LongInt(NeededBytes) + MDF_SLOT_ENTRY_SIZE) Then
+    Begin
+      FindOrAllocateDataPage := I;
+      Exit;
+    End;
+  End;
+
+  Freed := -1;
   For I := 0 To MdfPageCnt - 1 Do
     If SeekPage(I, Buf) Then
     Begin
@@ -3103,16 +3353,24 @@ Begin
       If (Hdr.PageType = MDF_PT_DATA) And (Hdr.ObjId = ObjId) And
          (MdfPageFreeSpace(Hdr) >= LongInt(NeededBytes) + MDF_SLOT_ENTRY_SIZE) Then
       Begin
+        MdfPageHintSet(ObjId, I);
         FindOrAllocateDataPage := I;
         Exit;
       End;
+      If (Freed < 0) And (Hdr.PageType = 0) And (Hdr.HeaderVer = 1) And
+         (Hdr.FlagBits = MDF_FREED_MARK) Then
+        Freed := I;
     End;
 
-  { Aucune page existante avec assez de place : en allouer une neuve,
-    initialisee vide pour cet ObjId (meme WritePageHeaderBuf que
-    partout ailleurs dans ce chantier, jamais un format different). }
-  NewPg := AllocatePageAtEnd;
+  { Aucune page existante avec assez de place : reprendre une page
+    liberee par DROP TABLE / TRUNCATE (demande 171) ou en allouer une
+    neuve, initialisee vide pour cet ObjId. }
+  If Freed >= 0 Then
+    NewPg := Freed
+  Else
+    NewPg := AllocatePageAtEnd;
   If NewPg < 0 Then Exit;
+  MdfPageHintSet(ObjId, NewPg);
 
   FillChar(Buf, SizeOf(Buf), 0);
   Hdr.HeaderVer    := 1;
@@ -3707,7 +3965,10 @@ Begin
     End;
   End;
 
-  CatalogValid := (SysObjCount > 0);
+  { Demande 171 : une base sans table utilisateur a aussi un catalogue
+    valide (sinon "catalogue systeme non charge" au lieu de "table
+    introuvable") }
+  CatalogValid := True;
 
   If Opts.Verbose Then
   Begin
@@ -3951,6 +4212,17 @@ Begin
       V.Scale  := ColScale;
       V.IsNull := False;
       V.Valid  := True;
+      { Demande 171 : valeur numerique (avant : seulement IntVal brut,
+        affiche "7543 (scale=2)" et compte pour 0 dans les calculs) }
+      If V.IntVal < 0 Then
+        V.FloatVal := V.IntVal + 4294967296.0
+      Else
+        V.FloatVal := V.IntVal;
+      If V.HiVal <> 0 Then
+        V.FloatVal := V.FloatVal + V.HiVal * 4294967296.0;
+      For I := 1 To ColScale Do
+        V.FloatVal := V.FloatVal / 10;
+      If V.Sign = 0 Then V.FloatVal := -V.FloatVal;
     End;
   End;
 End;
@@ -4942,14 +5214,22 @@ Begin
         End;
         XT_DECIMAL, XT_NUMERIC :
         Begin
-          If V.Sign = 0 Then S := '-'
-          Else S := '';
-          If V.HiVal <> 0 Then
-            S := S + IntToStr(V.HiVal) + ':' + IntToStr(V.IntVal)
+          { Demande 171 : 75.43 (avant : "7543 (scale=2)") ; le nombre
+            de decimales est l echelle de la colonne }
+          If (V.FloatVal < 1.0E15) And (V.FloatVal > -1.0E15) Then
+          Begin
+            Str(V.FloatVal:0:V.Scale, S);
+            If (Length(S) > 1) And (S[1] = '-') Then
+            Begin
+              { -0.00 -> 0.00 }
+              Whole := 2;
+              While (Whole <= Length(S)) And (S[Whole] In ['0', '.']) Do
+                Inc(Whole);
+              If Whole > Length(S) Then Delete(S, 1, 1);
+            End;
+          End
           Else
-            S := S + IntToStr(V.IntVal);
-          If V.Scale > 0 Then
-            S := S + ' (scale=' + IntToStr(V.Scale) + ')';
+            Str(V.FloatVal, S);
         End;
       Else
         S := IntToStr(V.IntVal);
@@ -4999,9 +5279,52 @@ End;
 
 { ---- Initialiser le lexer depuis une chaine SQL -------------- }
 
-Procedure LexInit(Const SQL : TString);
+Var
+  LexBufs  : Array[0..8] Of TLexBufPtr; { textes des lots imbriques     }
+  ExecDepth : Integer;                   { profondeur d ExecuteQuery      }
+
+Function LexGetBuf(I : Integer) : TLexBufPtr;
 Begin
-  LexSrc  := SQL;
+  If LexBufs[I] = Nil Then New(LexBufs[I]);
+  LexGetBuf := LexBufs[I];
+End;
+
+Procedure LexInitBuf(P : TLexBufPtr; Len : LongInt);
+Begin
+  LexSrcP := P;
+  LexLen  := Len;
+  LexPos  := 1;
+  LexLine := 1;
+  LexCol  := 1;
+  LexCurTok.Kind := TOK_EOF;
+  LexCurTok.Text := '';
+  LexCurTok.Line := 1;
+  LexCurTok.Col  := 1;
+  LexCurTok.KwId := 0;
+End;
+
+{ Debut du texte du lot courant (255 caracteres au plus) }
+Function LexSrcStr : TString;
+Var
+  S : TString;
+  I : LongInt;
+Begin
+  S := '';
+  I := 1;
+  While (I <= LexLen) And (Length(S) < 255) Do
+  Begin
+    S := S + LexSrcP^[I];
+    Inc(I);
+  End;
+  LexSrcStr := S;
+End;
+
+Procedure LexInit(Const SQL : TString);
+Var
+  I : Integer;
+Begin
+  LexSrcP := LexGetBuf(8);
+  For I := 1 To Length(SQL) Do LexSrcP^[I] := SQL[I];
   LexLen  := Length(SQL);
   LexPos  := 1;
   LexLine := 1;
@@ -5018,7 +5341,7 @@ End;
 Function LexPeek : Char;
 Begin
   If LexPos <= LexLen Then
-    LexPeek := LexSrc[LexPos]
+    LexPeek := LexSrcP^[LexPos]
   Else
     LexPeek := #0;
 End;
@@ -5028,7 +5351,7 @@ End;
 Function LexPeek2 : Char;
 Begin
   If LexPos + 1 <= LexLen Then
-    LexPeek2 := LexSrc[LexPos + 1]
+    LexPeek2 := LexSrcP^[LexPos + 1]
   Else
     LexPeek2 := #0;
 End;
@@ -5039,7 +5362,7 @@ Procedure LexAdvance;
 Begin
   If LexPos <= LexLen Then
   Begin
-    If LexSrc[LexPos] = #10 Then
+    If LexSrcP^[LexPos] = #10 Then
     Begin
       Inc(LexLine);
       LexCol := 1;
@@ -5058,7 +5381,7 @@ Var
 Begin
   While LexPos <= LexLen Do
   Begin
-    C := LexSrc[LexPos];
+    C := LexSrcP^[LexPos];
     If (C = ' ') Or (C = #9) Or (C = #13) Or (C = #10) Then
       LexAdvance
     Else
@@ -5074,7 +5397,7 @@ Begin
   If (LexPeek = '-') And (LexPeek2 = '-') Then
   Begin
     LexAdvance; LexAdvance;  { sauter -- }
-    While (LexPos <= LexLen) And (LexSrc[LexPos] <> #10) Do
+    While (LexPos <= LexLen) And (LexSrcP^[LexPos] <> #10) Do
       LexAdvance;
     LexSkipLineComment := True;
   End;
@@ -5093,14 +5416,14 @@ Begin
     Depth := 1;
     While (LexPos <= LexLen) And (Depth > 0) Do
     Begin
-      If (LexSrc[LexPos] = '/') And
-         (LexPos + 1 <= LexLen) And (LexSrc[LexPos + 1] = '*') Then
+      If (LexSrcP^[LexPos] = '/') And
+         (LexPos + 1 <= LexLen) And (LexSrcP^[LexPos + 1] = '*') Then
       Begin
         Inc(Depth);
         LexAdvance; LexAdvance;
       End
-      Else If (LexSrc[LexPos] = '*') And
-              (LexPos + 1 <= LexLen) And (LexSrc[LexPos + 1] = '/') Then
+      Else If (LexSrcP^[LexPos] = '*') And
+              (LexPos + 1 <= LexLen) And (LexSrcP^[LexPos + 1] = '/') Then
       Begin
         Dec(Depth);
         LexAdvance; LexAdvance;
@@ -5137,7 +5460,7 @@ Begin
   LexCurTok.Text := '';
   While LexPos <= LexLen Do
   Begin
-    C := LexSrc[LexPos];
+    C := LexSrcP^[LexPos];
     If ((C >= 'A') And (C <= 'Z')) Or
        ((C >= 'a') And (C <= 'z')) Or
        ((C >= '0') And (C <= '9')) Or
@@ -5169,11 +5492,11 @@ Begin
   LexAdvance;  { sauter le delimiteur ouvrant }
   While LexPos <= LexLen Do
   Begin
-    C := LexSrc[LexPos];
+    C := LexSrcP^[LexPos];
     If C = CloseC Then
     Begin
       { Double delimiteur = echappement }
-      If (LexPos + 1 <= LexLen) And (LexSrc[LexPos + 1] = CloseC) Then
+      If (LexPos + 1 <= LexLen) And (LexSrcP^[LexPos + 1] = CloseC) Then
       Begin
         If Length(LexCurTok.Text) < MAX_TOK_LEN Then
           LexCurTok.Text := LexCurTok.Text + C;
@@ -5209,16 +5532,16 @@ Begin
   HasExp := False;
 
   { Cas special : 0x... (hexadecimal) }
-  If (LexSrc[LexPos] = '0') And
+  If (LexSrcP^[LexPos] = '0') And
      (LexPos + 1 <= LexLen) And
-     ((LexSrc[LexPos + 1] = 'x') Or (LexSrc[LexPos + 1] = 'X')) Then
+     ((LexSrcP^[LexPos + 1] = 'x') Or (LexSrcP^[LexPos + 1] = 'X')) Then
   Begin
     LexCurTok.Kind := TOK_HEX;
     LexCurTok.Text := '0x';
     LexAdvance; LexAdvance;  { sauter 0x }
     While LexPos <= LexLen Do
     Begin
-      C := LexSrc[LexPos];
+      C := LexSrcP^[LexPos];
       If ((C >= '0') And (C <= '9')) Or
          ((C >= 'A') And (C <= 'F')) Or
          ((C >= 'a') And (C <= 'f')) Then
@@ -5236,7 +5559,7 @@ Begin
   { Nombre decimal normal }
   While LexPos <= LexLen Do
   Begin
-    C := LexSrc[LexPos];
+    C := LexSrcP^[LexPos];
     If (C >= '0') And (C <= '9') Then
     Begin
       If Length(LexCurTok.Text) < MAX_TOK_LEN Then
@@ -5247,7 +5570,7 @@ Begin
     Begin
       { Verifier que c est un point decimal, pas un separateur }
       If (LexPos + 1 <= LexLen) And
-         (LexSrc[LexPos + 1] >= '0') And (LexSrc[LexPos + 1] <= '9') Then
+         (LexSrcP^[LexPos + 1] >= '0') And (LexSrcP^[LexPos + 1] <= '9') Then
       Begin
         HasDot := True;
         LexCurTok.Kind := TOK_FLOAT;
@@ -5267,10 +5590,10 @@ Begin
       LexAdvance;
       { Signe optionnel apres E }
       If (LexPos <= LexLen) And
-         ((LexSrc[LexPos] = '+') Or (LexSrc[LexPos] = '-')) Then
+         ((LexSrcP^[LexPos] = '+') Or (LexSrcP^[LexPos] = '-')) Then
       Begin
         If Length(LexCurTok.Text) < MAX_TOK_LEN Then
-          LexCurTok.Text := LexCurTok.Text + LexSrc[LexPos];
+          LexCurTok.Text := LexCurTok.Text + LexSrcP^[LexPos];
         LexAdvance;
       End;
     End
@@ -5291,11 +5614,11 @@ Begin
   LexAdvance;  { sauter le ' ouvrant }
   While LexPos <= LexLen Do
   Begin
-    C := LexSrc[LexPos];
+    C := LexSrcP^[LexPos];
     If C = '''' Then
     Begin
       { Apostrophe doublee ? }
-      If (LexPos + 1 <= LexLen) And (LexSrc[LexPos + 1] = '''') Then
+      If (LexPos + 1 <= LexLen) And (LexSrcP^[LexPos + 1] = '''') Then
       Begin
         If Length(LexCurTok.Text) < MAX_TOK_LEN Then
           LexCurTok.Text := LexCurTok.Text + '''';
@@ -5326,7 +5649,7 @@ Begin
   LexCurTok.Text := '@';
   LexAdvance;  { sauter le premier @ }
   { Double @@ pour les variables globales }
-  If (LexPos <= LexLen) And (LexSrc[LexPos] = '@') Then
+  If (LexPos <= LexLen) And (LexSrcP^[LexPos] = '@') Then
   Begin
     LexCurTok.Text := '@@';
     LexAdvance;
@@ -5334,7 +5657,7 @@ Begin
   { Lire le nom de la variable }
   While LexPos <= LexLen Do
   Begin
-    C := LexSrc[LexPos];
+    C := LexSrcP^[LexPos];
     If ((C >= 'A') And (C <= 'Z')) Or
        ((C >= 'a') And (C <= 'z')) Or
        ((C >= '0') And (C <= '9')) Or
@@ -5362,14 +5685,14 @@ Begin
   LexCurTok.Text := '#';
   LexAdvance;  { sauter le premier # }
   { Double ## pour les tables temporaires globales }
-  If (LexPos <= LexLen) And (LexSrc[LexPos] = '#') Then
+  If (LexPos <= LexLen) And (LexSrcP^[LexPos] = '#') Then
   Begin
     LexCurTok.Text := '##';
     LexAdvance;
   End;
   While LexPos <= LexLen Do
   Begin
-    C := LexSrc[LexPos];
+    C := LexSrcP^[LexPos];
     If ((C >= 'A') And (C <= 'Z')) Or
        ((C >= 'a') And (C <= 'z')) Or
        ((C >= '0') And (C <= '9')) Or
@@ -5405,9 +5728,9 @@ Begin
 
   If LexPos > LexLen Then Exit;
 
-  C := LexSrc[LexPos];
+  C := LexSrcP^[LexPos];
   If LexPos + 1 <= LexLen Then
-    C2 := LexSrc[LexPos + 1]
+    C2 := LexSrcP^[LexPos + 1]
   Else
     C2 := #0;
 
@@ -5712,31 +6035,31 @@ Begin
         LexCurTok.Text := '.';
         LexAdvance;  { sauter le point }
         While (LexPos <= LexLen) And
-              (LexSrc[LexPos] >= '0') And (LexSrc[LexPos] <= '9') Do
+              (LexSrcP^[LexPos] >= '0') And (LexSrcP^[LexPos] <= '9') Do
         Begin
           If Length(LexCurTok.Text) < MAX_TOK_LEN Then
-            LexCurTok.Text := LexCurTok.Text + LexSrc[LexPos];
+            LexCurTok.Text := LexCurTok.Text + LexSrcP^[LexPos];
           LexAdvance;
         End;
         { Exposant optionnel }
         If (LexPos <= LexLen) And
-           ((LexSrc[LexPos] = 'E') Or (LexSrc[LexPos] = 'e')) Then
+           ((LexSrcP^[LexPos] = 'E') Or (LexSrcP^[LexPos] = 'e')) Then
         Begin
           If Length(LexCurTok.Text) < MAX_TOK_LEN Then
-            LexCurTok.Text := LexCurTok.Text + LexSrc[LexPos];
+            LexCurTok.Text := LexCurTok.Text + LexSrcP^[LexPos];
           LexAdvance;
           If (LexPos <= LexLen) And
-             ((LexSrc[LexPos] = '+') Or (LexSrc[LexPos] = '-')) Then
+             ((LexSrcP^[LexPos] = '+') Or (LexSrcP^[LexPos] = '-')) Then
           Begin
             If Length(LexCurTok.Text) < MAX_TOK_LEN Then
-              LexCurTok.Text := LexCurTok.Text + LexSrc[LexPos];
+              LexCurTok.Text := LexCurTok.Text + LexSrcP^[LexPos];
             LexAdvance;
           End;
           While (LexPos <= LexLen) And
-                (LexSrc[LexPos] >= '0') And (LexSrc[LexPos] <= '9') Do
+                (LexSrcP^[LexPos] >= '0') And (LexSrcP^[LexPos] <= '9') Do
           Begin
             If Length(LexCurTok.Text) < MAX_TOK_LEN Then
-              LexCurTok.Text := LexCurTok.Text + LexSrc[LexPos];
+              LexCurTok.Text := LexCurTok.Text + LexSrcP^[LexPos];
             LexAdvance;
           End;
         End;
@@ -6220,11 +6543,18 @@ End;
 
 { ---- Ajouter un enfant a un noeud AST ----------------------- }
 
+Procedure ParseError(Const Msg : TString); Forward;
+
 Procedure AddChild(Parent, Child : Integer); Register;
 Begin
   If (Parent < 0) Or (Parent >= ASTCount) Then Exit;
   If Child < 0 Then Exit;
-  If ASTPool[Parent].ChildCnt >= MAX_AST_CHILDREN Then Exit;
+  If ASTPool[Parent].ChildCnt >= MAX_AST_CHILDREN Then
+  Begin
+    ParseError('trop d''elements dans une liste (' +
+               IntToStr(MAX_AST_CHILDREN) + ' au plus)');
+    Exit;
+  End;
   ASTPool[Parent].Children[ASTPool[Parent].ChildCnt] := Child;
   Inc(ASTPool[Parent].ChildCnt);
 End;
@@ -6414,8 +6744,11 @@ Procedure ParseError(Const Msg : TString);
 Begin
   If ParseOk Then
   Begin
-    WarnMsg('ligne ' + IntToStr(LexCurTok.Line) + ' col ' +
-            IntToStr(LexCurTok.Col) + ': ' + Msg);
+    { Demande 171 : dans la sortie (-o), ou SQL Developer la lit ;
+      avant, seulement a l ecran (SQLCMD:warning) }
+    OutputLine('-- Erreur : syntaxe, ligne ' + IntToStr(LexCurTok.Line) +
+               ' col ' + IntToStr(LexCurTok.Col) + ' : ' + Msg);
+    Inc(WarnCount);
     ParseOk := False;
   End;
 End;
@@ -7155,6 +7488,15 @@ Begin
       N := NewNode(ND_FUNC_CALL, FnName, ASTPool[E].Line, ASTPool[E].Col);
       AddChild(N, E); { nom de la fonction }
       Advance; { skip ( }
+      { COUNT(DISTINCT x), SUM(ALL x) (demande 171) }
+      If KwIs(KW_DISTINCT) Then
+      Begin
+        C := NewNode(ND_IDENT, 'DISTINCT', LexCurTok.Line, LexCurTok.Col);
+        AddChild(N, C);
+        Advance;
+      End
+      Else If KwIs(KW_ALL) Then
+        Advance;
       If Not TokIs(TOK_RPAREN) Then
       Begin
         C := ParseSqlExpr;
@@ -8547,6 +8889,14 @@ Begin
       ASTPool[N].Text := ASTPool[N].Text + ' AS ' + LexCurTok.Text;
       Advance;
     End;
+  End
+  Else If (LexCurTok.Kind = TOK_IDENT) And
+          (Pos(' ' + StrUpperCase(LexCurTok.Text) + ' ',
+               ' OPTION OUTPUT GO PRINT RETURN BREAK CONTINUE RAISERROR THROW ') = 0) Then
+  Begin
+    { Demande 171 : alias sans AS (DELETE FROM Clients c WHERE c.Id = 1) }
+    ASTPool[N].Text := ASTPool[N].Text + ' AS ' + LexCurTok.Text;
+    Advance;
   End;
 
   ParseTableName := N;
@@ -8846,6 +9196,14 @@ Begin
       { Operateurs d assignation : =, +=, -=, *=, /=, %=, &=, |=, ^= }
       If TokIs(TOK_EQ) Then
         Advance
+      Else If TokIs(TOK_PLUS_EQ) Or TokIs(TOK_MINUS_EQ) Or
+              TokIs(TOK_STAR_EQ) Or TokIs(TOK_SLASH_EQ) Or
+              TokIs(TOK_PERCENT_EQ) Then
+      Begin
+        { col += expr : un seul jeton (demande 171) }
+        ASTPool[Item].Text := ASTPool[Item].Text + ' ' + LexCurTok.Text;
+        Advance;
+      End
       Else
       Begin
         { Supporter +=, -=, etc. (combines en un seul token ou 2) }
@@ -11295,9 +11653,27 @@ Begin
     End;
   End;
 
-  { Nom de l objet }
+  { Nom de l objet (plusieurs : DROP TABLE a, b) }
   N := ParseObjectName;
   AddChild(DS, N);
+  While TokIs(TOK_COMMA) And ParseOk Do
+  Begin
+    Advance;
+    N := ParseObjectName;
+    AddChild(DS, N);
+  End;
+
+  { DROP INDEX ix ON table (demande 171 : ON restait non lu) }
+  If KwIs(KW_ON) Then
+  Begin
+    Advance;
+    N := ParseObjectName;
+    If N >= 0 Then
+    Begin
+      ASTPool[N].Kind := ND_TABLE_REF;
+      AddChild(DS, N);
+    End;
+  End;
 
   If TokIs(TOK_SEMICOL) Then
     Advance;
@@ -12788,6 +13164,7 @@ Begin
       Res.Cols[Cnt].Scale  := SysColumns[I].Scale;
       Res.Cols[Cnt].ColIdx := I;
       Res.Cols[Cnt].Width  := Length(SysColumns[I].Name);
+      Res.Cols[Cnt].Qual   := '';
       If Res.Cols[Cnt].Width < 4 Then
         Res.Cols[Cnt].Width := 4;
       If Res.Cols[Cnt].Width > MAX_QE_COLWIDTH Then
@@ -12956,40 +13333,121 @@ Begin
   End;
 End;
 
+{ ---- Demande 171 : conversions implicites ---------------------- }
+{ Comme SQL Server, une chaine comparee a un nombre est convertie en  }
+{ nombre ('5' = 5, '75.43' = 75.43 : c est ce que fait SQL Developer  }
+{ pour Supprimer l enregistrement, toutes les valeurs entre        }
+{ apostrophes).                                                       }
+
+Function QEStrToNum(Const S : TSqlValueStr; Var R : Real) : Boolean;
+Var
+  T  : TSqlValueStr;
+  C  : Integer;
+  I  : Integer;
+  Ok : Boolean;
+Begin
+  QEStrToNum := False;
+  R := 0;
+  T := S;
+  While (Length(T) > 0) And (T[1] = ' ') Do Delete(T, 1, 1);
+  While (Length(T) > 0) And (T[Length(T)] = ' ') Do Dec(T[0]);
+  If (Length(T) = 0) Or (Length(T) > 30) Then Exit;
+  { chiffres, signe, point et exposant seulement (Val accepte aussi
+    $1F ou des espaces, que SQL Server refuse) }
+  Ok := True;
+  For I := 1 To Length(T) Do
+    If Not (T[I] In ['0'..'9', '+', '-', '.', 'e', 'E']) Then Ok := False;
+  If Not Ok Then Exit;
+  If T[Length(T)] = '.' Then T := T + '0';
+  If T[1] = '.' Then T := '0' + T;
+  If (Length(T) > 1) And (T[1] In ['+', '-']) And (T[2] = '.') Then
+    Insert('0', T, 2);
+  Val(T, R, C);
+  QEStrToNum := (C = 0);
+End;
+
+Function QEValToFloat(Const V : TSqlValue) : Real;
+Var
+  R : Real;
+Begin
+  If V.IsNull Then
+    QEValToFloat := 0
+  Else If V.Category = SQLCAT_INTEGER Then
+    QEValToFloat := V.IntVal
+  Else If V.Category = SQLCAT_DECIMAL Then
+    QEValToFloat := V.FloatVal
+  Else If QEStrToNum(SqlValueToStr(V), R) Then
+    QEValToFloat := R
+  Else
+    QEValToFloat := 0;
+End;
+
+{ Texte de comparaison : collation insensible a la casse et aux espaces
+  de fin (SQL_Latin1_General_CP1_CI_AS, la collation par defaut). }
+Function QECmpText(Const V : TSqlValue) : TSqlValueStr;
+Var
+  S : TSqlValueStr;
+  I : Integer;
+Begin
+  If V.Category = SQLCAT_STRING Then S := V.StrVal Else S := SqlValueToStr(V);
+  While (Length(S) > 0) And (S[Length(S)] = ' ') Do Dec(S[0]);
+  For I := 1 To Length(S) Do
+    If (S[I] >= 'a') And (S[I] <= 'z') Then S[I] := Chr(Ord(S[I]) - 32);
+  QECmpText := S;
+End;
+
 { ---- Comparer deux valeurs SQL ------------------------------- }
-{ Retourne <0, 0, >0 comme une comparaison standard.             }
+{ Retourne <0, 0, >0 comme une comparaison standard ; NULL est le  }
+{ plus petit (ORDER BY ASC : NULL en premier, comme SQL Server).   }
+{ Demande 171 : entier et decimal se comparent en nombres (avant,  }
+{ seule la categorie de A comptait : 5 = 5.0 etait faux), une      }
+{ chaine numerique face a un nombre est convertie, et les chaines  }
+{ se comparent sans tenir compte de la casse ni des espaces de fin. }
 
 Function QECompareValues(Const A, B : TSqlValue) : Integer;
 Var
   SA, SB : TSqlValueStr;
+  FA, FB, D, M : Real;
+  NA, NB : Boolean;
 Begin
   { NULL en premier }
   If A.IsNull And B.IsNull Then Begin QECompareValues := 0; Exit; End;
   If A.IsNull Then Begin QECompareValues := -1; Exit; End;
   If B.IsNull Then Begin QECompareValues := 1; Exit; End;
 
-  Case A.Category Of
-    SQLCAT_INTEGER :
-    Begin
-      If A.IntVal < B.IntVal Then QECompareValues := -1
-      Else If A.IntVal > B.IntVal Then QECompareValues := 1
-      Else QECompareValues := 0;
-    End;
-    SQLCAT_DECIMAL :
-    Begin
-      If A.FloatVal < B.FloatVal Then QECompareValues := -1
-      Else If A.FloatVal > B.FloatVal Then QECompareValues := 1
-      Else QECompareValues := 0;
-    End;
-  Else
-    Begin
-      SA := SqlValueToStr(A);
-      SB := SqlValueToStr(B);
-      If SA < SB Then QECompareValues := -1
-      Else If SA > SB Then QECompareValues := 1
-      Else QECompareValues := 0;
-    End;
+  If (A.Category = SQLCAT_INTEGER) And (B.Category = SQLCAT_INTEGER) Then
+  Begin
+    If A.IntVal < B.IntVal Then QECompareValues := -1
+    Else If A.IntVal > B.IntVal Then QECompareValues := 1
+    Else QECompareValues := 0;
+    Exit;
   End;
+
+  NA := (A.Category = SQLCAT_INTEGER) Or (A.Category = SQLCAT_DECIMAL);
+  NB := (B.Category = SQLCAT_INTEGER) Or (B.Category = SQLCAT_DECIMAL);
+  If NA And (Not NB) And (B.Category = SQLCAT_STRING) Then
+    NB := QEStrToNum(B.StrVal, FB);
+  If NB And (Not NA) And (A.Category = SQLCAT_STRING) Then
+    NA := QEStrToNum(A.StrVal, FA);
+  If NA And NB Then
+  Begin
+    If A.Category <> SQLCAT_STRING Then FA := QEValToFloat(A);
+    If B.Category <> SQLCAT_STRING Then FB := QEValToFloat(B);
+    D := FA - FB;
+    M := Abs(FA);
+    If Abs(FB) > M Then M := Abs(FB);
+    If M < 1 Then M := 1;
+    If Abs(D) <= M * 1.0E-12 Then QECompareValues := 0
+    Else If D < 0 Then QECompareValues := -1
+    Else QECompareValues := 1;
+    Exit;
+  End;
+
+  SA := QECmpText(A);
+  SB := QECmpText(B);
+  If SA < SB Then QECompareValues := -1
+  Else If SA > SB Then QECompareValues := 1
+  Else QECompareValues := 0;
 End;
 
 { ===== TODO 23 : Fonctions utilitaires JSON ===== }
@@ -13357,6 +13815,22 @@ End;
 { comparaisons, AND, OR, NOT, IS NULL, IS NOT NULL, BETWEEN,     }
 { LIKE (prefixe simple), IN.                                      }
 
+{ Date et heure du systeme (GETDATE, SYSDATETIME...) - demande 171 }
+Procedure QENow(Var V : TSqlValue);
+Var
+  Y, Mo, D, Dw, H, Mi, Se, Cs : Word;
+Begin
+  GetDate(Y, Mo, D, Dw);
+  GetTime(H, Mi, Se, Cs);
+  V.Year   := Y;
+  V.Month  := Mo;
+  V.Day    := D;
+  V.Hour   := H;
+  V.Minute := Mi;
+  V.Second := Se;
+  V.Frac   := LongInt(Cs) * 10;
+End;
+
 Function QEEvalExpr(Node : Integer;
                      Const Row : TQERow;
                      Const Res : TQEResult) : TSqlValue; Forward;
@@ -13383,6 +13857,207 @@ Procedure ExecWhile(Node : Integer); Forward;
 Procedure ExecIf(Node : Integer); Forward;
 Procedure ExecBlock(Node : Integer); Forward;
 Procedure ExecPrint(Node : Integer); Forward;
+
+{ ---- Demande 171 : contexte de groupe et utilitaires ------------ }
+Var
+  QEGrpActive : Boolean;      { agregats evalues sur le groupe courant  }
+  QEGrpRes    : TQEResultPtr; { lignes du groupe : QEGrpRes^ [S..E]     }
+  QEGrpS      : Integer;
+  QEGrpE      : Integer;
+  QERowCount  : LongInt;      { @@ROWCOUNT                              }
+  QEDivZero   : Boolean;      { division par zero dans l instruction    }
+  QEIntOvf    : Boolean;      { depassement d un calcul entier (8115)  }
+
+{ Messages 8134 (division par zero) et 8115 (depassement) de
+  l instruction en cours, ecrits une seule fois }
+Procedure QEArithMsg;
+Begin
+  If QEDivZero Then
+  Begin
+    {$IFDEF OS2PC}
+    OutputLine('Msg 8134, Niveau 16, Etat 1 : Erreur de division par z'#130'ro.');
+    {$ELSE}
+    OutputLine('Msg 8134, Niveau 16, Etat 1 : Erreur de division par zero.');
+    {$ENDIF}
+    QEDivZero := False;
+  End;
+  If QEIntOvf Then
+  Begin
+    {$IFDEF OS2PC}
+    OutputLine('Msg 8115, Niveau 16, Etat 2 : D'#130'passement arithm'#130'tique ' +
+               'lors de la conversion de l''expression en type int.');
+    {$ELSE}
+    OutputLine('Msg 8115, Niveau 16, Etat 2 : Depassement arithmetique ' +
+               'lors de la conversion de l''expression en type int.');
+    {$ENDIF}
+    QEIntOvf := False;
+  End;
+End;
+
+Function QEIsAggrFunc(Const FnName : TTokenText) : Boolean; Forward;
+
+Var
+  QEUnsupMsg : Boolean;       { message "non supporte" deja ecrit       }
+
+Procedure QEUnsupported(Const What : TString);
+Begin
+  If QEUnsupMsg Then Exit;
+  QEUnsupMsg := True;
+  OutputLine('-- Erreur : non supporte par SQLCMD : ' + What);
+End;
+Function QEEvalAggregate(Node : Integer;
+                          Const SrcRes : TQEResult;
+                          StartR, EndR : Integer) : TSqlValue; Forward;
+
+{ Message "(n lignes affectees)" de sqlcmd (en francais, comme un SQL
+  Server francais ; SQL Developer y lit le nombre de lignes). }
+Procedure QERowsAffected(N : LongInt);
+Begin
+  QERowCount := N;
+  If ShowNoCount Then Exit;
+  {$IFDEF OS2PC}
+  If N = 1 Then
+    OutputLine('(1 ligne affect'#130'e)')
+  Else
+    OutputLine('(' + IntToStr(N) + ' lignes affect'#130'es)');
+  {$ELSE}
+  If N = 1 Then
+    OutputLine('(1 ligne affectee)')
+  Else
+    OutputLine('(' + IntToStr(N) + ' lignes affectees)');
+  {$ENDIF}
+End;
+
+{ LIKE de SQL Server : % (0 a n caracteres), _ (un caractere),
+  [abc], [a-z], [^abc] ; sans tenir compte de la casse. Avant la
+  demande 171, '%' ne revenait jamais en arriere ('%ab' ne trouvait
+  pas 'aab') et les crochets n etaient pas reconnus. }
+Function QELikeOne(Const P : TSqlValueStr; Var PPos : Integer;
+                   C : Char) : Boolean;
+Var
+  J      : Integer;
+  Neg, M : Boolean;
+  Lo, Hi : Char;
+Begin
+  QELikeOne := False;
+  If P[PPos] = '_' Then
+  Begin
+    Inc(PPos);
+    QELikeOne := True;
+    Exit;
+  End;
+  If P[PPos] = '[' Then
+  Begin
+    { chercher le crochet fermant }
+    J := PPos + 1;
+    If (J <= Length(P)) And (P[J] = '^') Then Inc(J);
+    If (J <= Length(P)) And (P[J] = ']') Then Inc(J);
+    While (J <= Length(P)) And (P[J] <> ']') Do Inc(J);
+    If J <= Length(P) Then
+    Begin
+      J := PPos + 1;
+      Neg := False;
+      If P[J] = '^' Then Begin Neg := True; Inc(J); End;
+      M := False;
+      C := UpCase(C);
+      Repeat
+        Lo := UpCase(P[J]);
+        Hi := Lo;
+        If (J + 2 <= Length(P)) And (P[J + 1] = '-') And (P[J + 2] <> ']') Then
+        Begin
+          Hi := UpCase(P[J + 2]);
+          J := J + 2;
+        End;
+        If (C >= Lo) And (C <= Hi) Then M := True;
+        Inc(J);
+      Until (J > Length(P)) Or (P[J] = ']');
+      PPos := J + 1;
+      QELikeOne := M <> Neg;
+      Exit;
+    End;
+  End;
+  If UpCase(P[PPos]) = UpCase(C) Then
+  Begin
+    Inc(PPos);
+    QELikeOne := True;
+  End;
+End;
+
+Function QELikeMatch(Const S, P : TSqlValueStr) : Boolean;
+Var
+  SI, PPos, StarP, StarS, NP : Integer;
+Begin
+  SI := 1; PPos := 1; StarP := 0; StarS := 0;
+  While SI <= Length(S) Do
+  Begin
+    If (PPos <= Length(P)) And (P[PPos] = '%') Then
+    Begin
+      StarP := PPos;
+      Inc(PPos);
+      StarS := SI;
+      Continue;
+    End;
+    NP := PPos;
+    If (PPos <= Length(P)) And QELikeOne(P, NP, S[SI]) Then
+    Begin
+      PPos := NP;
+      Inc(SI);
+      Continue;
+    End;
+    If StarP > 0 Then
+    Begin
+      PPos := StarP + 1;
+      Inc(StarS);
+      SI := StarS;
+      Continue;
+    End;
+    QELikeMatch := False;
+    Exit;
+  End;
+  While (PPos <= Length(P)) And (P[PPos] = '%') Do Inc(PPos);
+  QELikeMatch := PPos > Length(P);
+End;
+
+{ Colonne t.nom : Qual = alias (ou nom) de la table ; sans Qual, ou si
+  aucune colonne ne porte ce Qual, la premiere colonne de ce nom. }
+Function QEFindQualCol(Const Qual, ColName : TTokenText;
+                        Const Res : TQEResult) : Integer;
+Var
+  I    : Integer;
+  U, Q : TString;
+Begin
+  QEFindQualCol := -1;
+  U := StrUpperCase(ColName);
+  If Qual <> '' Then
+  Begin
+    Q := StrUpperCase(Qual);
+    For I := 0 To Res.ColCnt - 1 Do
+      If (StrUpperCase(Res.Cols[I].Name) = U) And
+         (StrUpperCase(Res.Cols[I].Qual) = Q) Then
+      Begin
+        QEFindQualCol := I;
+        Exit;
+      End;
+  End;
+  For I := 0 To Res.ColCnt - 1 Do
+    If StrUpperCase(Res.Cols[I].Name) = U Then
+    Begin
+      QEFindQualCol := I;
+      Exit;
+    End;
+End;
+
+{ Valeur de verite (logique a trois valeurs de SQL) : 1 vrai, 0 faux,
+  -1 inconnu (NULL). }
+Function QETruth(Const V : TSqlValue) : Integer;
+Begin
+  If (Not V.Valid) Or V.IsNull Then
+    QETruth := -1
+  Else If V.Category = SQLCAT_DECIMAL Then
+    QETruth := Ord(V.FloatVal <> 0)
+  Else
+    QETruth := Ord(V.IntVal <> 0);
+End;
 
 Function QEEvalBool(Node : Integer;
                      Const Row : TQERow;
@@ -13540,7 +14215,15 @@ Begin
         I := ASTPool[Node].Children[ASTPool[Node].ChildCnt - 1];
         If (I >= 0) And (I < ASTCount) Then
         Begin
-          CI := QEFindColByName(ASTPool[I].Text, Res);
+          { Demande 171 : le qualificatif (alias de table) compte :
+            r.Nom et c.Nom sont deux colonnes differentes }
+          STmp := '';
+          If ASTPool[Node].ChildCnt > 1 Then
+          Begin
+            J := ASTPool[Node].Children[ASTPool[Node].ChildCnt - 2];
+            If (J >= 0) And (J < ASTCount) Then STmp := ASTPool[J].Text;
+          End;
+          CI := QEFindQualCol(STmp, ASTPool[I].Text, Res);
           If (CI >= 0) And (CI < Row.ColCnt) Then
             V := Row.Vals[CI]
           Else
@@ -13587,22 +14270,26 @@ Begin
         End;
       End;
     End;
+    { Demande 171 : logique a trois valeurs (NULL = inconnu) ; AND et
+      OR n evaluent le second terme que si le premier ne decide pas. }
     ND_AND :
     Begin
       V.Category := SQLCAT_INTEGER;
       V.XType    := XT_INT;
       V.Valid    := True;
       V.IsNull   := False;
+      V.IntVal   := 0;
       If (Child0 >= 0) And (Child1 >= 0) Then
       Begin
-        If QEEvalBool(Child0, Row, Res) And
-           QEEvalBool(Child1, Row, Res) Then
-          V.IntVal := 1
-        Else
-          V.IntVal := 0;
-      End
-      Else
-        V.IntVal := 0;
+        I := QETruth(QEEvalExpr(Child0, Row, Res));
+        If I <> 0 Then
+        Begin
+          J := QETruth(QEEvalExpr(Child1, Row, Res));
+          If J = 0 Then V.IntVal := 0
+          Else If (I < 0) Or (J < 0) Then V.IsNull := True
+          Else V.IntVal := 1;
+        End;
+      End;
     End;
     ND_OR :
     Begin
@@ -13610,16 +14297,18 @@ Begin
       V.XType    := XT_INT;
       V.Valid    := True;
       V.IsNull   := False;
+      V.IntVal   := 0;
       If (Child0 >= 0) And (Child1 >= 0) Then
       Begin
-        If QEEvalBool(Child0, Row, Res) Or
-           QEEvalBool(Child1, Row, Res) Then
-          V.IntVal := 1
+        I := QETruth(QEEvalExpr(Child0, Row, Res));
+        If I = 1 Then V.IntVal := 1
         Else
-          V.IntVal := 0;
-      End
-      Else
-        V.IntVal := 0;
+        Begin
+          J := QETruth(QEEvalExpr(Child1, Row, Res));
+          If J = 1 Then V.IntVal := 1
+          Else If (I < 0) Or (J < 0) Then V.IsNull := True;
+        End;
+      End;
     End;
     ND_NOT :
     Begin
@@ -13627,10 +14316,13 @@ Begin
       V.XType    := XT_INT;
       V.Valid    := True;
       V.IsNull   := False;
+      V.IntVal   := 0;
       If Child0 >= 0 Then
-        V.IntVal := Ord(Not QEEvalBool(Child0, Row, Res))
-      Else
-        V.IntVal := 0;
+      Begin
+        I := QETruth(QEEvalExpr(Child0, Row, Res));
+        If I < 0 Then V.IsNull := True
+        Else V.IntVal := 1 - I;
+      End;
     End;
     ND_IS_NULL :
     Begin
@@ -13670,16 +14362,13 @@ Begin
       Begin
         VL := QEEvalExpr(Child0, Row, Res);
         VR := QEEvalExpr(Child1, Row, Res);
+        VT := QEEvalExpr(Child2, Row, Res);
         V.IntVal := 0;
-        If (Not VL.IsNull) And (Not VR.IsNull) Then
-        Begin
-          If QECompareValues(VL, VR) >= 0 Then
-          Begin
-            VR := QEEvalExpr(Child2, Row, Res);
-            If (Not VR.IsNull) And (QECompareValues(VL, VR) <= 0) Then
-              V.IntVal := 1;
-          End;
-        End;
+        If VL.IsNull Or VR.IsNull Or VT.IsNull Then
+          V.IsNull := True
+        Else If (QECompareValues(VL, VR) >= 0) And
+                (QECompareValues(VL, VT) <= 0) Then
+          V.IntVal := 1;
       End
       Else
         V.IntVal := 0;
@@ -13694,16 +14383,23 @@ Begin
       If (Child0 >= 0) And (Child1 >= 0) Then
       Begin
         VL := QEEvalExpr(Child0, Row, Res);
-        If Not VL.IsNull Then
+        If ASTPool[Child1].Kind = ND_SUBQUERY Then
+          QEUnsupported('sous-requete (IN (SELECT ...))')
+        Else If VL.IsNull Then
+          V.IsNull := True
+        Else
         Begin
-          { Child1 est un ND_ARG_LIST }
+          { Child1 est un ND_ARG_LIST ; x IN (1, NULL) sans egalite :
+            inconnu (NULL), comme SQL Server }
           If (Child1 >= 0) And (Child1 < ASTCount) Then
             For I := 0 To ASTPool[Child1].ChildCnt - 1 Do
             Begin
               VR := QEEvalExpr(ASTPool[Child1].Children[I], Row, Res);
-              If (Not VR.IsNull) And (QECompareValues(VL, VR) = 0) Then
+              If VR.IsNull Then V.IsNull := True
+              Else If QECompareValues(VL, VR) = 0 Then
               Begin
                 V.IntVal := 1;
+                V.IsNull := False;
                 Break;
               End;
             End;
@@ -13721,11 +14417,10 @@ Begin
       Begin
         VL := QEEvalExpr(Child0, Row, Res);
         VR := QEEvalExpr(Child1, Row, Res);
-        If (Not VL.IsNull) And (Not VR.IsNull) Then
-        Begin
-          If QESimpleLike(SqlValueToStr(VL), SqlValueToStr(VR)) Then
-            V.IntVal := 1;
-        End;
+        If VL.IsNull Or VR.IsNull Then
+          V.IsNull := True
+        Else If QELikeMatch(SqlValueToStr(VL), SqlValueToStr(VR)) Then
+          V.IntVal := 1;
       End;
     End;
     ND_BINOP :
@@ -13753,24 +14448,65 @@ Begin
         Begin
           V.Category := SQLCAT_INTEGER;
           V.XType    := XT_INT;
-          If Op = '+' Then V.IntVal := VL.IntVal + VR.IntVal
-          Else If Op = '-' Then V.IntVal := VL.IntVal - VR.IntVal
-          Else If Op = '*' Then V.IntVal := VL.IntVal * VR.IntVal
-          Else If (Op = '/') And (VR.IntVal <> 0) Then
+          { Demande 171 : un calcul entier qui sort de l INT n est plus
+            replie sur 32 bits (3 000 000 000 devenait -1294967296) :
+            Msg 8115, resultat NULL, comme SQL Server }
+          If (Op = '+') Or (Op = '-') Or (Op = '*') Then
+          Begin
+            If Op = '+' Then VL.FloatVal := 1.0 * VL.IntVal + VR.IntVal
+            Else If Op = '-' Then VL.FloatVal := 1.0 * VL.IntVal - VR.IntVal
+            Else VL.FloatVal := 1.0 * VL.IntVal * VR.IntVal;
+            If (VL.FloatVal > 2147483647.0) Or (VL.FloatVal < -2147483648.0) Then
+            Begin
+              V.IsNull := True;
+              QEIntOvf := True;
+            End
+            Else If Op = '+' Then V.IntVal := VL.IntVal + VR.IntVal
+            Else If Op = '-' Then V.IntVal := VL.IntVal - VR.IntVal
+            Else V.IntVal := VL.IntVal * VR.IntVal;
+          End
+          Else If ((Op = '/') Or (Op = '%')) And (VR.IntVal = -1) And
+                  (VL.IntVal = -2147483647 - 1) Then
+          Begin
+            V.IsNull := True;
+            QEIntOvf := True;
+          End
+          Else If ((Op = '/') Or (Op = '%')) And (VR.IntVal = 0) Then
+          Begin
+            { Msg 8134 de SQL Server : resultat NULL, message d erreur }
+            V.IsNull := True;
+            QEDivZero := True;
+          End
+          Else If Op = '/' Then
             V.IntVal := VL.IntVal Div VR.IntVal
-          Else If (Op = '%') And (VR.IntVal <> 0) Then
+          Else If Op = '%' Then
             V.IntVal := VL.IntVal Mod VR.IntVal
+          Else If Op = '&' Then V.IntVal := VL.IntVal And VR.IntVal
+          Else If Op = '|' Then V.IntVal := VL.IntVal Or VR.IntVal
+          Else If Op = '^' Then V.IntVal := VL.IntVal Xor VR.IntVal
           Else V.IntVal := 0;
         End
         Else
         Begin
+          { Demande 171 : entier et decimal melanges (avant, la valeur
+            entiere comptait pour 0 : Solde * 1.5 donnait 0) }
           V.Category := SQLCAT_DECIMAL;
           V.XType    := XT_FLOAT;
+          VL.FloatVal := QEValToFloat(VL);
+          VR.FloatVal := QEValToFloat(VR);
           If Op = '+' Then V.FloatVal := VL.FloatVal + VR.FloatVal
           Else If Op = '-' Then V.FloatVal := VL.FloatVal - VR.FloatVal
           Else If Op = '*' Then V.FloatVal := VL.FloatVal * VR.FloatVal
-          Else If (Op = '/') And (VR.FloatVal <> 0) Then
+          Else If ((Op = '/') Or (Op = '%')) And (VR.FloatVal = 0) Then
+          Begin
+            V.IsNull := True;
+            QEDivZero := True;
+          End
+          Else If Op = '/' Then
             V.FloatVal := VL.FloatVal / VR.FloatVal
+          Else If Op = '%' Then
+            V.FloatVal := VL.FloatVal - VR.FloatVal *
+                          Int(VL.FloatVal / VR.FloatVal)
           Else V.FloatVal := 0;
         End;
       End;
@@ -13784,7 +14520,13 @@ Begin
         Op := ASTPool[Node].Text;
         If Op = '-' Then
         Begin
-          If V.Category = SQLCAT_INTEGER Then
+          If (V.Category = SQLCAT_INTEGER) And (Not V.IsNull) And
+             (V.IntVal = -2147483647 - 1) Then
+          Begin
+            V.IsNull := True;
+            QEIntOvf := True;
+          End
+          Else If V.Category = SQLCAT_INTEGER Then
             V.IntVal := -V.IntVal
           Else If V.Category = SQLCAT_DECIMAL Then
             V.FloatVal := -V.FloatVal;
@@ -13795,7 +14537,17 @@ Begin
     Begin
       { Fonctions scalaires simples }
       Op := StrUpperCase(ASTPool[Node].Text);
-      If (Op = 'UPPER') And (Child1 >= 0) Then
+      { Demande 171 : la plupart des branches ci-dessous ne remettaient
+        pas IsNull a False (InitSqlValue le met a True) : SUBSTRING,
+        RIGHT, LTRIM, REPLACE, CHARINDEX... rendaient NULL. Une branche
+        qui veut NULL le dit elle-meme (V.IsNull := True). }
+      V.IsNull := False;
+      V.Valid  := True;
+      { Agregat (COUNT, SUM...) evalue sur le groupe courant (GROUP BY,
+        HAVING, ORDER BY d une requete groupee) }
+      If QEGrpActive And QEIsAggrFunc(Op) Then
+        V := QEEvalAggregate(Node, QEGrpRes^, QEGrpS, QEGrpE)
+      Else If (Op = 'UPPER') And (Child1 >= 0) Then
       Begin
         VL := QEEvalExpr(Child1, Row, Res);
         V := VL;
@@ -14392,13 +15144,7 @@ Begin
         V.XType    := XT_DATETIME;
         V.Valid    := True;
         V.IsNull   := False;
-        V.Year     := 2026;
-        V.Month    := 1;
-        V.Day      := 1;
-        V.Hour     := 0;
-        V.Minute   := 0;
-        V.Second   := 0;
-        V.Frac     := 0;
+        QENow(V);
         { Format as string for display }
         Str(V.Year:4, STmp);
         V.StrVal := STmp + '-';
@@ -14426,15 +15172,8 @@ Begin
         V.XType    := XT_DATETIME;
         V.Valid    := True;
         V.IsNull   := False;
-        V.Year     := 2026;
-        V.Month    := 1;
-        V.Day      := 1;
-        V.Hour     := 0;
-        V.Minute   := 0;
-        V.Second   := 0;
-        V.Frac     := 0;
-        Str(V.Year:4, STmp);
-        V.StrVal := STmp + '-01-01 00:00:00.000';
+        QENow(V);
+        V.StrVal := SqlValueToStr(V);
       End
       Else If (Op = 'YEAR') And (Child1 >= 0) Then
       Begin
@@ -16741,7 +17480,7 @@ Begin
         V.Category := SQLCAT_INTEGER;
         V.XType    := XT_INT;
         V.IsNull   := False;
-        V.IntVal   := 0;
+        V.IntVal   := QERowCount;   { demande 171 : valeur reelle }
       End
       Else If Op = '@@ERROR' Then
       Begin
@@ -16804,6 +17543,12 @@ Begin
         End;
       End;
     End;
+    ND_SUBQUERY, ND_EXISTS :
+    Begin
+      QEUnsupported('sous-requete (SELECT ...) dans une expression');
+      V.IsNull := True;
+      V.Valid  := True;
+    End;
   Else
     Begin
       V.IsNull := True;
@@ -16814,9 +17559,13 @@ Begin
   QEEvalExpr := V;
 End;
 
-{ ---- Scanner une table et collecter les lignes --------------- }
+Var
+  QEScanCut   : Boolean;        { QETableScan s est arrete a MAX_QE_ROWS }
+
+{ ---- Balayage d une table ------------------------------------ }
 { Parcourt toutes les pages de donnees du MDF dont l ObjId        }
 { correspond a la table demandee. Retourne le nombre de lignes.   }
+{ QEScanCut : la table a plus de MAX_QE_ROWS lignes.              }
 
 Function QETableScan(ObjId : LongInt;
                       Var Res : TQEResult) : Integer;
@@ -16832,11 +17581,11 @@ Var
 Begin
   Res.RowCnt := 0;
   PageCount := 0;
+  QEScanCut := False;
 
   For I := 0 To MdfPageCnt - 1 Do
   Begin
-    If Res.RowCnt >= MAX_QE_ROWS Then Break;
-    If PageCount >= MAX_QE_PAGES Then Break;
+    If QEScanCut Then Break;
 
     If Not SeekPage(I, TmpBuf) Then Continue;
     ParsePageHeader(TmpBuf, Hdr);
@@ -16844,6 +17593,11 @@ Begin
     { Filtrer : pages de donnees (type 1) avec le bon ObjId }
     If Hdr.PageType <> MDF_PT_DATA Then Continue;
     If Hdr.ObjId <> ObjId Then Continue;
+    If PageCount >= MAX_QE_PAGES Then
+    Begin
+      QEScanCut := True;
+      Break;
+    End;
 
     Inc(PageCount);
     SC := Hdr.SlotCnt;
@@ -16852,7 +17606,6 @@ Begin
 
     For J := 0 To SC - 1 Do
     Begin
-      If Res.RowCnt >= MAX_QE_ROWS Then Break;
       RowOfs := Slots[J];
       If (RowOfs < MDF_PAGE_HDR_SIZE) Or
          (RowOfs >= MDF_PAGE_SIZE) Then Continue;
@@ -16862,6 +17615,11 @@ Begin
       { Ignorer les ghost records (bit 0 de StatusA) }
       If (RH.StatusA And $01) <> 0 Then Continue;
 
+      If Res.RowCnt >= MAX_QE_ROWS Then
+      Begin
+        QEScanCut := True;
+        Break;
+      End;
       QEDecodeRow(TmpBuf, RowOfs, Res, Res.Rows[Res.RowCnt]);
       Inc(Res.RowCnt);
     End;
@@ -18147,6 +18905,8 @@ Procedure ExecOpenCursor(Node : Integer); Forward;
 { Lit la ligne suivante du curseur et assigne les valeurs aux        }
 { variables @var1, @var2, ...                                        }
 
+Procedure QEShowCursorRow(Idx, R : Integer); Forward;
+
 Procedure ExecFetchCursor(Node : Integer);
 Var
   CName   : TTokenText;
@@ -18225,6 +18985,8 @@ Begin
   If (TargRow < 0) Or (TargRow >= CursorRes[Idx]^.RowCnt) Then
   Begin
     FetchStatus := -1;  { fin du curseur }
+    { FETCH sans INTO : jeu de resultats vide (demande 171) }
+    If ASTPool[Node].ChildCnt = 0 Then QEShowCursorRow(Idx, -1);
     { Mettre les variables INTO a NULL }
     For I := 0 To ASTPool[Node].ChildCnt - 1 Do
     Begin
@@ -18240,6 +19002,9 @@ Begin
   { Fetch reussi }
   FetchStatus := 0;
   CursorRow[Idx] := TargRow;
+  { FETCH sans INTO : la ligne est affichee, comme SQL Server (demande
+    171 ; avant, OPEN affichait tout le resultat et FETCH rien) }
+  If ASTPool[Node].ChildCnt = 0 Then QEShowCursorRow(Idx, TargRow);
 
   { Assigner les valeurs aux variables INTO }
   For I := 0 To ASTPool[Node].ChildCnt - 1 Do
@@ -18658,7 +19423,7 @@ Begin
       End;
     End;
   End;
-  RegisterStoredProc(PName, LexSrc, 0, PParams, '');
+  RegisterStoredProc(PName, LexSrcStr, 0, PParams, '');
   OutputLine('-- Procedure ' + PName + ' creee');
 End;
 
@@ -18730,7 +19495,7 @@ Begin
         Kind := 2;
     End;
   End;
-  RegisterStoredProc(FName, LexSrc, Kind, FParams, FRetType);
+  RegisterStoredProc(FName, LexSrcStr, Kind, FParams, FRetType);
   OutputLine('-- Fonction ' + FName + ' creee');
 End;
 
@@ -18955,7 +19720,7 @@ Begin
   { Current token is TRANSACTION or TRAN }
   Advance; { skip TRANSACTION/TRAN }
   TName := '';
-  If (LexCurTok.Kind = TOK_IDENT) Or (LexCurTok.Kind = TOK_KEYWORD) Then
+  If (LexCurTok.Kind = TOK_IDENT) Or (LexCurTok.Kind = TOK_DELIM_IDENT) Or (LexCurTok.Kind = TOK_VARIABLE) Then { demande 171 : pas un mot-cle (BEGIN TRAN puis UPDATE) }
   Begin
     TName := LexCurTok.Text;
     Advance;
@@ -19091,7 +19856,7 @@ Begin
       (StrUpperCase(LexCurTok.Text) = 'TRAN')) Then
   Begin
     Advance; { skip TRANSACTION/TRAN }
-    If (LexCurTok.Kind = TOK_IDENT) Or (LexCurTok.Kind = TOK_KEYWORD) Then
+    If (LexCurTok.Kind = TOK_IDENT) Or (LexCurTok.Kind = TOK_DELIM_IDENT) Or (LexCurTok.Kind = TOK_VARIABLE) Then { demande 171 : pas un mot-cle (BEGIN TRAN puis UPDATE) }
     Begin
       TName := LexCurTok.Text;
       Advance;
@@ -19121,7 +19886,7 @@ Begin
       (StrUpperCase(LexCurTok.Text) = 'TRAN')) Then
   Begin
     Advance; { skip TRANSACTION/TRAN }
-    If (LexCurTok.Kind = TOK_IDENT) Or (LexCurTok.Kind = TOK_KEYWORD) Then
+    If (LexCurTok.Kind = TOK_IDENT) Or (LexCurTok.Kind = TOK_DELIM_IDENT) Or (LexCurTok.Kind = TOK_VARIABLE) Then { demande 171 : pas un mot-cle (BEGIN TRAN puis UPDATE) }
     Begin
       TName := LexCurTok.Text;
       Advance;
@@ -19150,7 +19915,7 @@ Begin
       (StrUpperCase(LexCurTok.Text) = 'TRAN')) Then
     Advance; { skip TRANSACTION/TRAN }
   TName := '';
-  If (LexCurTok.Kind = TOK_IDENT) Or (LexCurTok.Kind = TOK_KEYWORD) Then
+  If (LexCurTok.Kind = TOK_IDENT) Or (LexCurTok.Kind = TOK_DELIM_IDENT) Or (LexCurTok.Kind = TOK_VARIABLE) Then { demande 171 : pas un mot-cle (BEGIN TRAN puis UPDATE) }
   Begin
     TName := LexCurTok.Text;
     Advance;
@@ -19165,6 +19930,12 @@ Var
   TName : TTokenText;
 Begin
   TName := ASTPool[Root].Text;
+  { Demande 171 : journal des pages a partir de la transaction externe }
+  If TranCount = 0 Then
+  Begin
+    JrnDrop(0, False);
+    JrnPush;
+  End;
   If TranCount < 16 Then
   Begin
     TranNames[TranCount] := TName;
@@ -19196,6 +19967,7 @@ Begin
   If TranCount = 0 Then
   Begin
     { Transaction externe validee : vider le journal }
+    JrnDrop(0, False);
     XactState    := 0;
     TranLogCount := 0;
     SavePointCount := 0;
@@ -19236,14 +20008,23 @@ Begin
         SpIdx := I;
     If SpIdx >= 0 Then
     Begin
-      { Rollback vers le savepoint : supprimer les savepoints ulterieurs }
-      SavePointCount := SpIdx;
+      { Rollback vers le savepoint : les pages reprennent leur etat du
+        SAVE TRAN (demande 171) ; les savepoints ulterieurs disparaissent }
+      If Not JrnRollback(JrnSpMark[SpIdx]) Then
+        OutputLine('-- Avertissement : journal plein, annulation incomplete');
+      SavePointCount := SpIdx + 1;
       TranLogAdd('ROLLBACK_SP', TName);
       OutputLine('-- Rollback vers savepoint ''' + TName + '''');
       Exit;
     End;
   End;
-  { Rollback complet }
+  { Rollback complet : les pages reprennent leur etat du BEGIN TRAN }
+  If JrnMarkCnt > 0 Then
+  Begin
+    If Not JrnRollback(0) Then
+      OutputLine('-- Avertissement : journal plein, annulation incomplete');
+    JrnDrop(0, False);
+  End;
   TranLogAdd('ROLLBACK', TName);
   TranCount      := 0;
   XactState      := 0;
@@ -19269,6 +20050,8 @@ Begin
   If SavePointCount < MAX_SAVEPOINTS Then
   Begin
     SavePointNames[SavePointCount] := TName;
+    JrnSpMark[SavePointCount] := JrnMarkCnt;
+    JrnPush;
     Inc(SavePointCount);
   End;
   TranLogAdd('SAVEPOINT', TName);
@@ -19338,8 +20121,7 @@ Begin
     End;
     OutputLine('');
   End;
-  If Not ShowNoCount Then
-    OutputLine('(' + IntToStr(Res.RowCnt) + ' ligne(s) affectee(s))');
+  QERowsAffected(Res.RowCnt);
 End;
 
 { ===== Fin TODO 29 ===== }
@@ -19972,12 +20754,12 @@ Begin
   Root := ParseSelectStmt;
   TestAssert('SUM AVG MIN MAX parse ok', ParseOk);
 
-  { COUNT DISTINCT - syntaxe non supportee par le parseur }
-  { LexInit('SELECT COUNT(DISTINCT col1) FROM t1');
+  { COUNT DISTINCT (demande 171) }
+  LexInit('SELECT COUNT(DISTINCT col1) FROM t1');
   LexNextToken;
   ASTInit;
   Root := ParseSelectStmt;
-  TestAssert('COUNT DISTINCT parse ok', ParseOk); }
+  TestAssert('COUNT DISTINCT parse ok', ParseOk);
 
   { GROUP BY multiple }
   LexInit('SELECT col1, col2, COUNT(*) FROM t1 GROUP BY col1, col2');
@@ -20646,6 +21428,8 @@ Begin
 End;
 
 { ---- RunSelfTests : pilote principal des tests --------------- }
+Procedure TestDml171; Forward;
+
 Procedure RunSelfTests;
 Begin
   WriteLn('SQLCMD v', SQLCMD_VERSION, ' - Suite de tests internes');
@@ -20697,6 +21481,11 @@ Begin
   { Tests de persistance (chantier CREATE TABLE/INSERT, 2026-09-05) }
   WriteLn('[5] Tests de persistance');
   TestRowEncodeDecode;
+  WriteLn;
+
+  { Demande 171 : UPDATE, DELETE, index, SELECT sur un vrai .MDF }
+  WriteLn('[6] Tests du moteur (demande 171)');
+  TestDml171;
   WriteLn;
 
   { Resume }
@@ -20797,12 +21586,16 @@ End;
 { Affiche les colonnes avec separateurs et largeurs ajustees.     }
 
 Procedure QEFormatResult(Var Res : TQEResult);
+{ Demande 171 : ecrit chaque ligne par morceaux (OutputPart) : une ligne
+  n est plus limitee a 255 caracteres, et une valeur n est plus coupee a
+  40 caracteres (avec -W, comme SQL Developer, rien n est coupe ni
+  complete d espaces). }
 Var
   I, J     : Integer;
-  S, Cell  : TString;
+  Cell     : TSqlValueStr;
   W        : Integer;
   Len      : Integer;
-  Sep      : TString;
+  Pad      : Integer;
 Begin
   If Res.ColCnt = 0 Then
   Begin
@@ -20817,75 +21610,61 @@ Begin
     Exit;
   End;
 
-  Sep := ColumnSeparator;
-
   { Ajuster les largeurs selon les donnees }
-  For I := 0 To Res.RowCnt - 1 Do
-    For J := 0 To Res.ColCnt - 1 Do
-    Begin
-      Len := Length(SqlValueToStr(Res.Rows[I].Vals[J]));
-      If Len > Res.Cols[J].Width Then
+  If Not TrimTrailingSpaces Then
+    For I := 0 To Res.RowCnt - 1 Do
+      For J := 0 To Res.ColCnt - 1 Do
       Begin
-        If Len > MAX_QE_COLWIDTH Then
-          Res.Cols[J].Width := MAX_QE_COLWIDTH
-        Else
-          Res.Cols[J].Width := Len;
+        Len := Length(SqlValueToStr(Res.Rows[I].Vals[J]));
+        If Len > Res.Cols[J].Width Then Res.Cols[J].Width := Len;
       End;
-    End;
 
   { En-tete des colonnes }
-  S := '';
   For J := 0 To Res.ColCnt - 1 Do
   Begin
-    If J > 0 Then S := S + Sep;
+    If J > 0 Then OutputPart(ColumnSeparator);
     Cell := Res.Cols[J].Name;
-    W := Res.Cols[J].Width;
+    OutputPart(Cell);
     If Not TrimTrailingSpaces Then
-      While Length(Cell) < W Do Cell := Cell + ' ';
-    If Length(Cell) > W Then Cell[0] := Chr(W);
-    S := S + Cell;
+      For Pad := Length(Cell) + 1 To Res.Cols[J].Width Do OutputPart(' ');
   End;
-  If TrimTrailingSpaces Then
-    S := TrimRight(S);
-  OutputLine(S);
+  OutputLine('');
 
   { Ligne de separation }
-  S := '';
   For J := 0 To Res.ColCnt - 1 Do
   Begin
-    If J > 0 Then S := S + Sep;
+    If J > 0 Then OutputPart(ColumnSeparator);
     W := Res.Cols[J].Width;
-    Cell := '';
-    For I := 1 To W Do Cell := Cell + '-';
-    S := S + Cell;
+    If TrimTrailingSpaces Then
+    Begin
+      W := Length(Res.Cols[J].Name);
+      If W < 1 Then W := 1;
+    End;
+    For Pad := 1 To W Do OutputPart('-');
   End;
-  OutputLine(S);
+  OutputLine('');
 
   { Lignes de donnees }
   For I := 0 To Res.RowCnt - 1 Do
   Begin
-    S := '';
     For J := 0 To Res.ColCnt - 1 Do
     Begin
-      If J > 0 Then S := S + Sep;
+      If J > 0 Then OutputPart(ColumnSeparator);
       Cell := SqlValueToStr(Res.Rows[I].Vals[J]);
-      W := Res.Cols[J].Width;
+      If TrimTrailingSpaces Then
+        While (Length(Cell) > 0) And (Cell[Length(Cell)] = ' ') Do
+          Dec(Cell[0]);
+      OutputPart(Cell);
       If Not TrimTrailingSpaces Then
-        While Length(Cell) < W Do Cell := Cell + ' ';
-      If Length(Cell) > W Then Cell[0] := Chr(W);
-      S := S + Cell;
+        For Pad := Length(Cell) + 1 To Res.Cols[J].Width Do OutputPart(' ');
     End;
-    If TrimTrailingSpaces Then
-      S := TrimRight(S);
-    OutputLine(S);
+    OutputLine('');
   End;
 
   { Compteur de lignes }
   If Not ShowNoCount Then
-  Begin
     OutputLine('');
-    OutputLine('(' + IntToStr(Res.RowCnt) + ' ligne(s) affectee(s))');
-  End;
+  QERowsAffected(Res.RowCnt);
 End;
 
 { ============================================================
@@ -20903,7 +21682,8 @@ Var
   ObjId  : LongInt;
 Begin
   QELoadTable := False;
-  FillChar(Res, SizeOf(Res), 0);
+  Res.ColCnt := 0;
+  Res.RowCnt := 0;
   If Not CatalogValid Then Exit;
   TblIdx := QEFindTable(TblName);
   If TblIdx < 0 Then Exit;
@@ -21022,6 +21802,11 @@ End;
 { Pour chaque ligne de Left, genere une ligne pour chaque ligne   }
 { de Right. Complexite O(n*m).                                    }
 
+{ Demande 171 : vrai si une jointure a du laisser des lignes de cote
+  (resultat plein, MAX_QE_ROWS) }
+Var
+  QEJoinCut : Boolean;
+
 Procedure QECrossJoin(Const Left, Right : TQEResult;
                        Var Res : TQEResult);
 Var
@@ -21032,7 +21817,11 @@ Begin
   For I := 0 To Left.RowCnt - 1 Do
     For J := 0 To Right.RowCnt - 1 Do
     Begin
-      If Res.RowCnt >= MAX_QE_ROWS Then Break;
+      If Res.RowCnt >= MAX_QE_ROWS Then
+      Begin
+        QEJoinCut := True;
+        Break;
+      End;
       QEMergeRow(Left.Rows[I], Left.ColCnt,
                   Right.Rows[J], Right.ColCnt,
                   Res.Rows[Res.RowCnt]);
@@ -21079,7 +21868,6 @@ Begin
     Matched := False;
     For J := 0 To Right.RowCnt - 1 Do
     Begin
-      If Res.RowCnt >= MAX_QE_ROWS Then Break;
       { Construire la ligne fusionnee pour evaluer ON }
       QEMergeRow(Left.Rows[I], Left.ColCnt,
                   Right.Rows[J], Right.ColCnt, Row);
@@ -21087,6 +21875,13 @@ Begin
       { Evaluer la condition ON }
       If (OnNode < 0) Or QEEvalBool(OnNode, Row, Res) Then
       Begin
+        { Demande 171 : resultat plein -> coupe signalee seulement si
+          une ligne de plus devait vraiment y entrer }
+        If Res.RowCnt >= MAX_QE_ROWS Then
+        Begin
+          QEJoinCut := True;
+          Break;
+        End;
         Res.Rows[Res.RowCnt] := Row;
         Inc(Res.RowCnt);
         Matched := True;
@@ -21102,19 +21897,24 @@ Begin
         QEMergeRowNullRight(Left.Rows[I], Left.ColCnt,
                              Right.ColCnt, Res.Rows[Res.RowCnt]);
         Inc(Res.RowCnt);
-      End;
+      End
+      Else QEJoinCut := True;
     End;
   End;
 
   { RIGHT JOIN : emettre les lignes droites non matchees }
   If IsRight Then
     For J := 0 To Right.RowCnt - 1 Do
-      If (Not RMatched[J]) And (Res.RowCnt < MAX_QE_ROWS) Then
+      If Not RMatched[J] Then
       Begin
-        QEMergeRowNullLeft(Left.ColCnt,
-                            Right.Rows[J], Right.ColCnt,
-                            Res.Rows[Res.RowCnt]);
-        Inc(Res.RowCnt);
+        If Res.RowCnt < MAX_QE_ROWS Then
+        Begin
+          QEMergeRowNullLeft(Left.ColCnt,
+                              Right.Rows[J], Right.ColCnt,
+                              Res.Rows[Res.RowCnt]);
+          Inc(Res.RowCnt);
+        End
+        Else QEJoinCut := True;
       End;
 End;
 
@@ -21263,10 +22063,14 @@ Begin
     Idx := HashTab[H];
     While Idx >= 0 Do
     Begin
-      If Res.RowCnt >= MAX_QE_ROWS Then Break;
       If QECompareValues(Left.Rows[I].Vals[LeftCol],
                           Right.Rows[Idx].Vals[RightCol]) = 0 Then
       Begin
+        If Res.RowCnt >= MAX_QE_ROWS Then
+        Begin
+          QEJoinCut := True;
+          Break;
+        End;
         QEMergeRow(Left.Rows[I], Left.ColCnt,
                     Right.Rows[Idx], Right.ColCnt,
                     Res.Rows[Res.RowCnt]);
@@ -21284,18 +22088,23 @@ Begin
         QEMergeRowNullRight(Left.Rows[I], Left.ColCnt,
                              Right.ColCnt, Res.Rows[Res.RowCnt]);
         Inc(Res.RowCnt);
-      End;
+      End
+      Else QEJoinCut := True;
     End;
   End;
 
   If IsRight Then
     For J := 0 To Right.RowCnt - 1 Do
-      If (Not RMatched[J]) And (Res.RowCnt < MAX_QE_ROWS) Then
+      If Not RMatched[J] Then
       Begin
-        QEMergeRowNullLeft(Left.ColCnt,
-                            Right.Rows[J], Right.ColCnt,
-                            Res.Rows[Res.RowCnt]);
-        Inc(Res.RowCnt);
+        If Res.RowCnt < MAX_QE_ROWS Then
+        Begin
+          QEMergeRowNullLeft(Left.ColCnt,
+                              Right.Rows[J], Right.ColCnt,
+                              Res.Rows[Res.RowCnt]);
+          Inc(Res.RowCnt);
+        End
+        Else QEJoinCut := True;
       End;
 End;
 
@@ -21526,89 +22335,6 @@ Procedure QEExecSetOp(Root : Integer); Forward;
 
 Procedure QEExecSelect(Root : Integer); Forward;
 
-Procedure QEExecSetOp(Root : Integer);
-Var
-  LeftChild  : Integer;
-  RightChild : Integer;
-  LeftRes    : TQEResultPtr;
-  RightRes   : TQEResultPtr;
-  SavedQERes : TQEResultPtr;
-Begin
-  If (Root < 0) Or (Root >= ASTCount) Then
-  Begin
-    OutputLine('-- Erreur : noeud operateur ensembliste invalide');
-    Exit;
-  End;
-
-  If ASTPool[Root].ChildCnt < 2 Then
-  Begin
-    OutputLine('-- Erreur : operateur ensembliste necessite 2 operandes');
-    Exit;
-  End;
-
-  LeftChild  := ASTPool[Root].Children[0];
-  RightChild := ASTPool[Root].Children[1];
-
-  { Executer la branche gauche }
-  New(LeftRes);
-  FillChar(LeftRes^, SizeOf(TQEResult), 0);
-  SavedQERes := QERes;
-  QERes := LeftRes;
-  If ASTPool[LeftChild].Kind = ND_SELECT_STMT Then
-    QEExecSelect(LeftChild)
-  Else If (ASTPool[LeftChild].Kind = ND_UNION) Or
-          (ASTPool[LeftChild].Kind = ND_INTERSECT_OP) Or
-          (ASTPool[LeftChild].Kind = ND_EXCEPT_OP) Then
-    QEExecSetOp(LeftChild);
-  LeftRes := QERes;
-  QERes := SavedQERes;
-
-  { Executer la branche droite }
-  New(RightRes);
-  FillChar(RightRes^, SizeOf(TQEResult), 0);
-  SavedQERes := QERes;
-  QERes := RightRes;
-  If ASTPool[RightChild].Kind = ND_SELECT_STMT Then
-    QEExecSelect(RightChild)
-  Else If (ASTPool[RightChild].Kind = ND_UNION) Or
-          (ASTPool[RightChild].Kind = ND_INTERSECT_OP) Or
-          (ASTPool[RightChild].Kind = ND_EXCEPT_OP) Then
-    QEExecSetOp(RightChild);
-  RightRes := QERes;
-  QERes := SavedQERes;
-
-  { Verifier compatibilite }
-  If Not QESetOpCompatible(LeftRes^, RightRes^) Then
-  Begin
-    OutputLine('-- Erreur : nombre de colonnes incompatible pour ' +
-               ASTPool[Root].Text);
-    Dispose(LeftRes);
-    Dispose(RightRes);
-    Exit;
-  End;
-
-  { Combiner les resultats }
-  If QERes = Nil Then New(QERes);
-  FillChar(QERes^, SizeOf(TQEResult), 0);
-
-  Case ASTPool[Root].Kind Of
-    ND_UNION :
-      QEExecUnion(LeftRes^, RightRes^,
-                   Pos('ALL', StrUpperCase(ASTPool[Root].Text)) > 0,
-                   QERes^);
-    ND_INTERSECT_OP :
-      QEExecIntersect(LeftRes^, RightRes^, QERes^);
-    ND_EXCEPT_OP :
-      QEExecExcept(LeftRes^, RightRes^, QERes^);
-  End;
-
-  Dispose(LeftRes);
-  Dispose(RightRes);
-
-  { Afficher le result set }
-  QEFormatResult(QERes^);
-End;
-
 { ---- Fonctions d agregation et GROUP BY (TODO 17) ------------ }
 { Detecte si un nom de fonction est un agregat SQL.                }
 
@@ -21653,6 +22379,11 @@ End;
 { Evalue une fonction agregat sur un ensemble de lignes.           }
 { StartR..EndR definissent la plage de lignes dans SrcRes.         }
 
+{ Cles deja vues par COUNT(DISTINCT ...) : globales (demande 171 ;
+  avant, 121 Ko de pile a chaque appel d un agregat) }
+Var
+  QEAggDistKeys : Array[0..MAX_QE_ROWS - 1] Of TSqlValueStr;
+
 Function QEEvalAggregate(Node : Integer;
                           Const SrcRes : TQEResult;
                           StartR, EndR : Integer) : TSqlValue;
@@ -21667,11 +22398,12 @@ Var
   HasMin      : Boolean;
   HasMax      : Boolean;
   UseFloat    : Boolean;
+  AllDec      : Boolean;
+  DecScale    : Byte;
   CmpR        : Integer;
   Sep         : TSqlValueStr;
   Concat      : TSqlValueStr;
   FirstConcat : Boolean;
-  DistKeys    : Array[0..MAX_QE_ROWS - 1] Of TSqlValueStr;
   DistCnt     : Integer;
   Found       : Boolean;
   J           : Integer;
@@ -21679,6 +22411,32 @@ Var
   MeanF       : Real;
   IsDistinct  : Boolean;
   DistNode    : Integer;
+
+  { Demande 171 : valeur pas encore vue (agregat DISTINCT) ; chaines
+    comparees sans la casse ni les espaces de fin, comme SELECT DISTINCT }
+  Function DistNew(Const A : TSqlValue) : Boolean;
+  Var
+    K   : Integer;
+    Key : TSqlValueStr;
+  Begin
+    DistNew := False;
+    Key := SqlValueToStr(A);
+    If A.Category = SQLCAT_STRING Then
+    Begin
+      While (Length(Key) > 0) And (Key[Length(Key)] = ' ') Do
+        Delete(Key, Length(Key), 1);
+      Key := StrUpperCase(Key);
+    End;
+    For K := 0 To DistCnt - 1 Do
+      If QEAggDistKeys[K] = Key Then Exit;
+    If DistCnt < MAX_QE_ROWS Then
+    Begin
+      QEAggDistKeys[DistCnt] := Key;
+      Inc(DistCnt);
+    End;
+    DistNew := True;
+  End;
+
 Begin
   V.IsNull   := True;
   V.Valid    := True;
@@ -21700,9 +22458,10 @@ Begin
   If ASTPool[Node].ChildCnt > 1 Then
     ArgNode := ASTPool[Node].Children[1];
 
-  { Verifier COUNT(DISTINCT ...) }
+  { Verifier COUNT(DISTINCT ...), SUM(DISTINCT ...), AVG(DISTINCT ...) }
   IsDistinct := False;
-  If (Op = 'COUNT') And (ArgNode >= 0) And (ArgNode < ASTCount) And
+  DistCnt := 0;
+  If (ArgNode >= 0) And (ArgNode < ASTCount) And
      (StrUpperCase(ASTPool[ArgNode].Text) = 'DISTINCT') Then
   Begin
     IsDistinct := True;
@@ -21742,30 +22501,7 @@ Begin
       End;
       If Not AV.IsNull Then
       Begin
-        If IsDistinct Then
-        Begin
-          { Verifier l unicite }
-          Sep := SqlValueToStr(AV);
-          Found := False;
-          For J := 0 To DistCnt - 1 Do
-          Begin
-            If DistKeys[J] = Sep Then
-            Begin
-              Found := True;
-              Break;
-            End;
-          End;
-          If Not Found Then
-          Begin
-            If DistCnt < MAX_QE_ROWS Then
-            Begin
-              DistKeys[DistCnt] := Sep;
-              Inc(DistCnt);
-            End;
-            Inc(Cnt);
-          End;
-        End
-        Else
+        If (Not IsDistinct) Or DistNew(AV) Then
           Inc(Cnt);
       End;
     End;
@@ -21783,6 +22519,8 @@ Begin
     SumF := 0.0;
     SumI := 0;
     UseFloat := False;
+    AllDec := True;
+    DecScale := 0;
     Cnt := 0;
     For I := StartR To EndR Do
     Begin
@@ -21790,13 +22528,20 @@ Begin
         AV := QEEvalExpr(ArgNode, SrcRes.Rows[I], SrcRes)
       Else
         AV.IsNull := True;
-      If Not AV.IsNull Then
+      If (Not AV.IsNull) And ((Not IsDistinct) Or DistNew(AV)) Then
       Begin
         Inc(Cnt);
         If AV.Category = SQLCAT_DECIMAL Then
         Begin
           UseFloat := True;
           SumF := SumF + AV.FloatVal;
+          { demande 171 : SUM d un DECIMAL reste DECIMAL (meme echelle) }
+          If (AV.XType = XT_DECIMAL) Or (AV.XType = XT_NUMERIC) Then
+          Begin
+            If AV.Scale > DecScale Then DecScale := AV.Scale;
+          End
+          Else
+            AllDec := False;
         End
         Else
         Begin
@@ -21816,6 +22561,12 @@ Begin
       V.Category := SQLCAT_DECIMAL;
       V.XType    := XT_FLOAT;
       V.FloatVal := SumF;
+      If AllDec Then
+      Begin
+        V.XType := XT_DECIMAL;
+        V.Scale := DecScale;
+        V.Prec  := 38;
+      End;
     End
     Else
     Begin
@@ -21833,17 +22584,29 @@ Begin
   Begin
     SumF := 0.0;
     Cnt := 0;
+    UseFloat := False;
+    AllDec := True;
+    DecScale := 6;
     For I := StartR To EndR Do
     Begin
       If ArgNode >= 0 Then
         AV := QEEvalExpr(ArgNode, SrcRes.Rows[I], SrcRes)
       Else
         AV.IsNull := True;
-      If Not AV.IsNull Then
+      If (Not AV.IsNull) And ((Not IsDistinct) Or DistNew(AV)) Then
       Begin
         Inc(Cnt);
         If AV.Category = SQLCAT_DECIMAL Then
-          SumF := SumF + AV.FloatVal
+        Begin
+          UseFloat := True;
+          SumF := SumF + AV.FloatVal;
+          If (AV.XType = XT_DECIMAL) Or (AV.XType = XT_NUMERIC) Then
+          Begin
+            If AV.Scale > DecScale Then DecScale := AV.Scale;
+          End
+          Else
+            AllDec := False;
+        End
         Else
           SumF := SumF + AV.IntVal;
       End;
@@ -21853,12 +22616,27 @@ Begin
       V.IsNull := True;
       V.Valid  := True;
     End
+    Else If Not UseFloat Then
+    Begin
+      { demande 171 : AVG d un entier rend un entier (tronque), comme
+        SQL Server (avant : 2977.079208 au lieu de 2977) }
+      V.IsNull   := False;
+      V.Category := SQLCAT_INTEGER;
+      V.XType    := XT_INT;
+      V.IntVal   := Trunc(SumF / Cnt);
+    End
     Else
     Begin
       V.IsNull   := False;
       V.Category := SQLCAT_DECIMAL;
       V.XType    := XT_FLOAT;
       V.FloatVal := SumF / Cnt;
+      If AllDec Then
+      Begin
+        V.XType := XT_DECIMAL;
+        V.Scale := DecScale;
+        V.Prec  := 38;
+      End;
     End;
     QEEvalAggregate := V;
     Exit;
@@ -22171,216 +22949,6 @@ Begin
   End;
   QEGroupKey := Key;
 End;
-
-{ Effectue le GROUP BY + agregation sur SrcRes.                    }
-{ GroupNode = noeud ND_GROUP_BY (-1 si pas de GROUP BY mais avec   }
-{ des agregats => un seul groupe sur toutes les lignes).           }
-{ HavingNode = noeud ND_HAVING (-1 si pas de HAVING).             }
-{ Root = noeud ND_SELECT_STMT.                                     }
-{ Resultat ecrit dans QERes^.                                      }
-
-Procedure QEExecGroupBy(Const SrcRes : TQEResult;
-                         Root, GroupNode, HavingNode : Integer);
-Var
-  I, J, K, N      : Integer;
-  GrpKeys          : Array[0..MAX_QE_GROUPS - 1] Of TSqlValueStr;
-  GrpCnt           : Integer;
-  Key              : TSqlValueStr;
-  Found            : Boolean;
-  SortedPtr        : TQEResultPtr;
-  NbCols           : Integer;
-  CI               : Integer;
-  V                : TSqlValue;
-  ProjNames        : Array[0..MAX_QE_COLS - 1] Of TQEColName;
-Begin
-  New(SortedPtr);
-  If QERes = Nil Then New(QERes);
-  QERes^.ColCnt := 0;
-  QERes^.RowCnt := 0;
-
-  { Phase 1 : Identifier les groupes }
-  GrpCnt := 0;
-
-  If GroupNode < 0 Then
-  Begin
-    { Pas de GROUP BY : un seul groupe = toutes les lignes }
-    GrpCnt := 1;
-    GrpKeys[0] := '';
-  End
-  Else
-  Begin
-    { Hacher chaque ligne pour trouver son groupe }
-    For I := 0 To SrcRes.RowCnt - 1 Do
-    Begin
-      Key := QEGroupKey(SrcRes.Rows[I], SrcRes, GroupNode);
-      Found := False;
-      For J := 0 To GrpCnt - 1 Do
-      Begin
-        If GrpKeys[J] = Key Then
-        Begin
-          Found := True;
-          Break;
-        End;
-      End;
-      If Not Found Then
-      Begin
-        If GrpCnt < MAX_QE_GROUPS Then
-        Begin
-          GrpKeys[GrpCnt] := Key;
-          Inc(GrpCnt);
-        End;
-      End;
-    End;
-  End;
-
-  { Phase 2 : Determiner les colonnes de sortie (SELECT items) }
-  NbCols := 0;
-  For I := 0 To ASTPool[Root].ChildCnt - 1 Do
-  Begin
-    N := ASTPool[Root].Children[I];
-    If (N < 0) Or (N >= ASTCount) Then Continue;
-    If ASTPool[N].Kind = ND_SELECT_ITEM Then
-    Begin
-      If NbCols >= MAX_QE_COLS Then Break;
-      ProjNames[NbCols] := '(expr)';
-      If ASTPool[N].ChildCnt > 0 Then
-      Begin
-        CI := ASTPool[N].Children[0];
-        If (CI >= 0) And (CI < ASTCount) Then
-        Begin
-          If ASTPool[CI].Kind = ND_IDENT Then
-            ProjNames[NbCols] := ASTPool[CI].Text
-          Else If (ASTPool[CI].Kind = ND_FUNC_CALL) Then
-            ProjNames[NbCols] := ASTPool[CI].Text;
-        End;
-        { Chercher alias }
-        For K := 0 To ASTPool[N].ChildCnt - 1 Do
-        Begin
-          J := ASTPool[N].Children[K];
-          If (J >= 0) And (J < ASTCount) And
-             (ASTPool[J].Kind = ND_ALIAS) Then
-            ProjNames[NbCols] := ASTPool[J].Text;
-        End;
-      End;
-      Inc(NbCols);
-    End;
-  End;
-
-  { Configurer les colonnes du result set }
-  QERes^.ColCnt := NbCols;
-  For J := 0 To NbCols - 1 Do
-  Begin
-    QERes^.Cols[J].Name   := ProjNames[J];
-    QERes^.Cols[J].XType  := 0;
-    QERes^.Cols[J].MaxLen := 0;
-    QERes^.Cols[J].Prec   := 0;
-    QERes^.Cols[J].Scale  := 0;
-    QERes^.Cols[J].ColIdx := -1;
-    QERes^.Cols[J].Width  := Length(ProjNames[J]);
-  End;
-
-  { Phase 3 : Pour chaque groupe, evaluer les expressions SELECT }
-  { avec les agregate calcules sur le groupe.                      }
-  For I := 0 To GrpCnt - 1 Do
-  Begin
-    If QERes^.RowCnt >= MAX_QE_ROWS Then Break;
-
-    { Construire la copie temporaire du sous-ensemble pour les       }
-    { groupes non contigus. On passe la plage originale.             }
-    { Pour GROUP BY, les lignes ne sont pas forcement contigues.     }
-    { On collecte les indices des lignes du groupe.                  }
-    SortedPtr^.ColCnt := SrcRes.ColCnt;
-    For J := 0 To SrcRes.ColCnt - 1 Do
-      SortedPtr^.Cols[J] := SrcRes.Cols[J];
-    SortedPtr^.RowCnt := 0;
-    If GroupNode < 0 Then
-    Begin
-      { Un seul groupe = toutes les lignes }
-      SortedPtr^ := SrcRes;
-    End
-    Else
-    Begin
-      For J := 0 To SrcRes.RowCnt - 1 Do
-      Begin
-        Key := QEGroupKey(SrcRes.Rows[J], SrcRes, GroupNode);
-        If Key = GrpKeys[I] Then
-        Begin
-          If SortedPtr^.RowCnt < MAX_QE_ROWS Then
-          Begin
-            SortedPtr^.Rows[SortedPtr^.RowCnt] := SrcRes.Rows[J];
-            Inc(SortedPtr^.RowCnt);
-          End;
-        End;
-      End;
-    End;
-
-    If SortedPtr^.RowCnt = 0 Then Continue;
-
-    { Evaluer chaque colonne SELECT pour ce groupe }
-    QERes^.Rows[QERes^.RowCnt].ColCnt := NbCols;
-    K := 0;
-    For J := 0 To ASTPool[Root].ChildCnt - 1 Do
-    Begin
-      N := ASTPool[Root].Children[J];
-      If (N < 0) Or (N >= ASTCount) Then Continue;
-      If ASTPool[N].Kind <> ND_SELECT_ITEM Then Continue;
-      If K >= NbCols Then Break;
-
-      If ASTPool[N].ChildCnt > 0 Then
-      Begin
-        CI := ASTPool[N].Children[0];
-        QERes^.Rows[QERes^.RowCnt].Vals[K] :=
-          QEEvalExprAggr(CI, SortedPtr^.Rows[0], SortedPtr^,
-                          0, SortedPtr^.RowCnt - 1);
-      End
-      Else
-      Begin
-        V.IsNull := True;
-        V.Valid  := True;
-        QERes^.Rows[QERes^.RowCnt].Vals[K] := V;
-      End;
-      Inc(K);
-    End;
-
-    Inc(QERes^.RowCnt);
-  End;
-
-  { Phase 4 : Appliquer le filtre HAVING }
-  If (HavingNode >= 0) And (ASTPool[HavingNode].ChildCnt > 0) Then
-  Begin
-    { HAVING fonctionne sur le result set agrege }
-    { On re-evalue la condition HAVING pour chaque ligne de resultat }
-    J := 0;
-    For I := 0 To QERes^.RowCnt - 1 Do
-    Begin
-      { Evaluer la condition HAVING avec les valeurs de la ligne }
-      N := ASTPool[HavingNode].Children[0];
-      V := QEEvalExpr(N, QERes^.Rows[I], QERes^);
-      If (Not V.IsNull) And V.Valid And
-         ((V.Category = SQLCAT_INTEGER) And (V.IntVal <> 0)) Then
-      Begin
-        If J <> I Then
-          QERes^.Rows[J] := QERes^.Rows[I];
-        Inc(J);
-      End
-      Else If (Not V.IsNull) And V.Valid And
-              (V.Category = SQLCAT_STRING) And
-              (StrUpperCase(V.StrVal) = 'TRUE') Then
-      Begin
-        If J <> I Then
-          QERes^.Rows[J] := QERes^.Rows[I];
-        Inc(J);
-      End;
-    End;
-    QERes^.RowCnt := J;
-  End;
-  Dispose(SortedPtr);
-End;
-
-{ ---- Executer un SELECT ------------------------------------- }
-{ Pipeline : Scan -> Join -> Filter(WHERE) -> GroupBy/Aggregate   }
-{            -> Having -> Project -> Window -> Sort -> Distinct    }
-{            -> Top -> Output                                      }
 
 { ---- Fonctions de fenetre (Window Functions) (TODO 18) ------- }
 { Detecte et evalue les fonctions de fenetre (ROW_NUMBER, RANK,    }
@@ -22927,657 +23495,1054 @@ End;
 
 { ---- Executer un SELECT ------------------------------------- }
 
-Procedure QEExecSelect(Root : Integer);
+{ ---- Nom simple (sans prefixe de schema) d un identificateur
+  eventuellement qualifie ('dbo.Clients' -> 'Clients') - meme
+  convention que QEFindTable/QEGetTableCols, qui ne comparent
+  jamais que le nom simple (aucune gestion de schema nulle part
+  ailleurs dans ce moteur - une reference qualifiee resterait de
+  toute facon introuvable si on gardait le prefixe). ---- }
+
+Function SimpleObjectName(Const FullName : TString) : TCatName;
 Var
-  N          : Integer;
-  TblNode    : Integer;
-  WhereNode  : Integer;
-  OrderNode  : Integer;
-  TopNode    : Integer;
-  GroupNode  : Integer;
-  HavingNode : Integer;
-  HasDistinct: Boolean;
-  HasAggr    : Boolean;
-  I, J, K    : Integer;
-  TblName    : TTokenText;
-  CI         : Integer;
-  Row        : TQERow;
-  V          : TSqlValue;
-  TopN       : Integer;
-  IsPercent  : Boolean;
-  NbCols     : Integer;
-  ProjCols   : Array[0..MAX_QE_COLS - 1] Of Integer;
-  ProjNames  : Array[0..MAX_QE_COLS - 1] Of TQEColName;
-  ProjAll    : Boolean;
-  OrdCol     : Integer;
-  OrdDesc    : Boolean;
-  SrcResPtr  : TQEResultPtr;
-  JoinResPtr : TQEResultPtr;
-  TmpResPtr  : TQEResultPtr;
-  OnNode     : Integer;
-  MainTblName: TTokenText;   { TODO 25 : nom de la table principale }
+  P : Integer;
 Begin
-  New(SrcResPtr); New(JoinResPtr); New(TmpResPtr);
-  If QERes = Nil Then New(QERes);
+  P := Length(FullName);
+  While (P > 0) And (FullName[P] <> '.') Do Dec(P);
+  If P > 0 Then
+    SimpleObjectName := Copy(FullName, P + 1, Length(FullName) - P)
+  Else
+    SimpleObjectName := FullName;
+End;
+
+{ ---- Executer un SELECT (demande 171 : reecrit) -------------- }
+{ Pipeline : Scan -> Join -> Filtre (WHERE) -> Groupes (GROUP BY,   }
+{ agregats, HAVING) -> Projection + cles de tri -> DISTINCT ->      }
+{ ORDER BY (plusieurs cles, stable) -> OFFSET/FETCH, TOP -> Sortie. }
+{ Avant la demande 171 : DISTINCT ne retirait rien (le parseur ecrit }
+{ 'SELECT DISTINCT', l executeur cherchait 'DISTINCT'), HAVING       }
+{ comparait des agregats recalcules sur la ligne deja agregee (vide), }
+{ ORDER BY ne prenait que sa premiere cle et seulement un nom de la   }
+{ liste du SELECT, et chaque SELECT reservait puis effacait trois     }
+{ zones de resultats de 9 Mo.                                         }
+
+Const
+  QE_POOL = 3;                  { zones de travail des SELECT           }
+  QE_MAX_KEYS = 16;             { cles d ORDER BY / de GROUP BY         }
+
+Type
+  { En-tete d un TQEResult sans ses lignes : jeu vide pour evaluer une
+    expression sans colonne (SET, PRINT, IF, VALUES). Les champs Cols
+    et ColCnt sont au meme endroit que dans TQEResult ; seul ColCnt (0)
+    est lu. }
+  TQEColsOnly = Record
+    Cols   : Array[0..MAX_QE_COLS - 1] Of TQEColumn;
+    ColCnt : Integer;
+  End;
+
+Var
+  QEPool      : Array[0..QE_POOL - 1] Of TQEResultPtr;
+  QEEmptyHdr  : TQEColsOnly;
+  QEEmptyRow  : TQERow;
+  QEEmptyP    : TQEResultPtr;   { = @QEEmptyHdr (jeu vide, 0 colonne) }
+  QESelQuiet  : Boolean;        { ne pas afficher (INSERT...SELECT, curseur, UNION) }
+  QEOrdIdx    : Array[0..MAX_QE_ROWS - 1] Of Integer;
+  QEOrdTmp    : Array[0..MAX_QE_ROWS - 1] Of Integer;
+  QEOrdKeep   : Array[0..MAX_QE_ROWS - 1] Of Boolean;
+  QESKCol     : Array[0..QE_MAX_KEYS - 1] Of Integer;
+  QESKDesc    : Array[0..QE_MAX_KEYS - 1] Of Boolean;
+  QESKCnt     : Integer;
+  QESKRes     : TQEResultPtr;
+
+Function QEPoolGet(I : Integer) : TQEResultPtr;
+Begin
+  If QEPool[I] = Nil Then
+  Begin
+    New(QEPool[I]);
+    QEPool[I]^.ColCnt := 0;
+    QEPool[I]^.RowCnt := 0;
+  End;
+  QEPoolGet := QEPool[I];
+End;
+
+Procedure QEPoolSwap(I, J : Integer);
+Var
+  P : TQEResultPtr;
+Begin
+  P := QEPool[I];
+  QEPool[I] := QEPool[J];
+  QEPool[J] := P;
+End;
+
+
+Procedure QEEnsureRes;
+Begin
+  If QERes = Nil Then
+  Begin
+    New(QERes);
+    QERes^.ColCnt := 0;
+    QERes^.RowCnt := 0;
+  End;
+End;
+
+{ Copie des N premieres valeurs d une ligne (une ligne entiere fait
+  plus de 9 Ko ; la plupart des requetes n en utilisent que quelques
+  colonnes) }
+Procedure QECopyRow(Const Src : TQERow; Var Dst : TQERow; N : Integer);
+Var
+  J : Integer;
+Begin
+  For J := 0 To N - 1 Do Dst.Vals[J] := Src.Vals[J];
+  Dst.ColCnt := N;
+End;
+
+{ Comparaison de deux lignes de QESKRes^ selon les cles de tri }
+Function QESortCmp(A, B : Integer) : Integer;
+Var
+  K, C : Integer;
+Begin
+  For K := 0 To QESKCnt - 1 Do
+  Begin
+    C := QECompareValues(QESKRes^.Rows[A].Vals[QESKCol[K]],
+                         QESKRes^.Rows[B].Vals[QESKCol[K]]);
+    If C <> 0 Then
+    Begin
+      If QESKDesc[K] Then C := -C;
+      QESortCmp := C;
+      Exit;
+    End;
+  End;
+  QESortCmp := 0;
+End;
+
+{ Tri par fusion (stable) de QEOrdIdx[Lo..Hi] }
+Procedure QEMergeSortIdx(Lo, Hi : Integer);
+Var
+  Mid, I, J, K : Integer;
+Begin
+  If Lo >= Hi Then Exit;
+  Mid := (Lo + Hi) Div 2;
+  QEMergeSortIdx(Lo, Mid);
+  QEMergeSortIdx(Mid + 1, Hi);
+  If QESortCmp(QEOrdIdx[Mid], QEOrdIdx[Mid + 1]) <= 0 Then Exit;
+  I := Lo; J := Mid + 1; K := Lo;
+  While (I <= Mid) And (J <= Hi) Do
+  Begin
+    If QESortCmp(QEOrdIdx[J], QEOrdIdx[I]) < 0 Then
+    Begin
+      QEOrdTmp[K] := QEOrdIdx[J];
+      Inc(J);
+    End
+    Else
+    Begin
+      QEOrdTmp[K] := QEOrdIdx[I];
+      Inc(I);
+    End;
+    Inc(K);
+  End;
+  While I <= Mid Do Begin QEOrdTmp[K] := QEOrdIdx[I]; Inc(I); Inc(K); End;
+  While J <= Hi Do Begin QEOrdTmp[K] := QEOrdIdx[J]; Inc(J); Inc(K); End;
+  For K := Lo To Hi Do QEOrdIdx[K] := QEOrdTmp[K];
+End;
+
+{ Ranger les lignes de Res dans l ordre QEOrdIdx[0..Res.RowCnt-1] (une
+  permutation), sur place, cycle par cycle (une seule ligne de travail,
+  pas de deuxieme zone de 9 Mo) ; N colonnes copiees }
+Var
+  QEPermRow : TQERow;
+
+Procedure QEPermuteRows(Var Res : TQEResult; N : Integer);
+Var
+  I, J, K : Integer;
+Begin
+  For I := 0 To Res.RowCnt - 1 Do QEOrdKeep[I] := False;
+  For I := 0 To Res.RowCnt - 1 Do
+  Begin
+    If QEOrdKeep[I] Or (QEOrdIdx[I] = I) Then Continue;
+    QECopyRow(Res.Rows[I], QEPermRow, N);
+    J := I;
+    Repeat
+      QEOrdKeep[J] := True;
+      K := QEOrdIdx[J];
+      If K = I Then
+      Begin
+        QECopyRow(QEPermRow, Res.Rows[J], N);
+        Break;
+      End;
+      QECopyRow(Res.Rows[K], Res.Rows[J], N);
+      J := K;
+    Until False;
+  End;
+End;
+
+{ Nom et alias d une reference de table : "Clients", "dbo.Clients",
+  "Clients AS c" (ParseTableName) ou TABLE_REF avec un enfant ALIAS }
+Procedure QETableRefNames(RefNode : Integer; Var TblName, Alias : TTokenText);
+Var
+  I, C, P : Integer;
+  T       : TTokenText;
+Begin
+  T := ASTPool[RefNode].Text;
+  Alias := '';
+  P := Pos(' AS ', StrUpperCase(T));
+  If P > 0 Then
+  Begin
+    Alias := Copy(T, P + 4, Length(T) - P - 3);
+    T := Copy(T, 1, P - 1);
+  End;
+  If (T = '') And (ASTPool[RefNode].ChildCnt > 0) Then
+  Begin
+    C := ASTPool[RefNode].Children[0];
+    If (C >= 0) And (C < ASTCount) And (ASTPool[C].Kind <> ND_ALIAS) Then
+      T := ASTPool[C].Text;
+  End;
+  For I := 0 To ASTPool[RefNode].ChildCnt - 1 Do
+  Begin
+    C := ASTPool[RefNode].Children[I];
+    If (C >= 0) And (C < ASTCount) And (ASTPool[C].Kind = ND_ALIAS) Then
+      Alias := ASTPool[C].Text;
+  End;
+  TblName := SimpleObjectName(T);
+  If Alias = '' Then Alias := TblName;
+End;
+
+{ Charger une table d une clause FROM (avec son alias) }
+Function QELoadTableRef(RefNode : Integer; Var Res : TQEResult) : Boolean;
+Var
+  TblName, Alias : TTokenText;
+  TblIdx, I      : Integer;
+Begin
+  QELoadTableRef := False;
+  Res.ColCnt := 0;
+  Res.RowCnt := 0;
+  QETableRefNames(RefNode, TblName, Alias);
+  TblIdx := QEFindTable(TblName);
+  If TblIdx < 0 Then
+  Begin
+    OutputLine('-- Erreur : table ''' + TblName + ''' introuvable');
+    Exit;
+  End;
+  QEGetTableCols(SysObjects[TblIdx].ObjectId, Res);
+  If Res.ColCnt = 0 Then Exit;
+  For I := 0 To Res.ColCnt - 1 Do Res.Cols[I].Qual := Alias;
+  QETableScan(SysObjects[TblIdx].ObjectId, Res);
+  If QEScanCut Then
+    OutputLine('-- Avertissement : table ''' + TblName + ''' : seules les ' +
+               IntToStr(MAX_QE_ROWS) + ' premieres lignes sont lues');
+  If Opts.Verbose Then
+    OutputLine('-- Table scan : ' + IntToStr(Res.RowCnt) +
+               ' ligne(s) trouvee(s) dans ' + TblName);
+  QELoadTableRef := True;
+End;
+
+{ Valeur entiere d une expression constante (TOP, OFFSET, FETCH) }
+Function QEConstInt(Node : Integer) : LongInt;
+Var
+  V : TSqlValue;
+Begin
+  QEConstInt := 0;
+  If (Node < 0) Or (Node >= ASTCount) Then Exit;
+  V := QEEvalExpr(Node, QEEmptyRow, QEEmptyP^);
+  If V.IsNull Then Exit;
+  If V.Category = SQLCAT_INTEGER Then QEConstInt := V.IntVal
+  Else If (V.FloatVal < 2.0E9) And (V.FloatVal > -2.0E9) Then
+    QEConstInt := Trunc(QEValToFloat(V));
+End;
+
+{ Nom d en-tete d une expression du SELECT sans alias }
+Function QEExprName(E : Integer) : TQEColName;
+Var
+  C : Integer;
+Begin
+  QEExprName := '(expr)';
+  If (E < 0) Or (E >= ASTCount) Then Exit;
+  Case ASTPool[E].Kind Of
+    ND_IDENT, ND_DELIM_IDENT : QEExprName := ASTPool[E].Text;
+    ND_DOT_REF :
+      If ASTPool[E].ChildCnt > 0 Then
+      Begin
+        C := ASTPool[E].Children[ASTPool[E].ChildCnt - 1];
+        If (C >= 0) And (C < ASTCount) Then QEExprName := ASTPool[C].Text;
+      End;
+    ND_FUNC_CALL : QEExprName := ASTPool[E].Text;
+  End;
+End;
+
+Procedure QEExecSelect(Root : Integer);
+Const
+  MAXI = MAX_QE_COLS;
+Var
+  I, J, K, N, C, G : Integer;
+  FromNode, WhereNode, OrderNode, TopNode, GroupNode, HavingNode : Integer;
+  OffsetNode : Integer;
+  HasDistinct, Grouped, HasWin : Boolean;
+  Src, Jn, Tmp : TQEResultPtr;
+  OnNode     : Integer;
+  JType      : TTokenText;
+  { colonnes visibles : source directe (SrcCol >= 0) ou expression }
+  NVis       : Integer;
+  VisSrc     : Array[0..MAXI - 1] Of Integer;
+  VisExpr    : Array[0..MAXI - 1] Of Integer;
+  VisName    : Array[0..MAXI - 1] Of TQEColName;
+  VisVar     : Array[0..MAXI - 1] Of TTokenText; { SELECT @v = expr }
+  AnyVar     : Boolean;
+  { cles d ORDER BY : colonne de QERes^ (visible ou cachee) }
+  NKey       : Integer;
+  KeyCol     : Array[0..QE_MAX_KEYS - 1] Of Integer;
+  KeyDesc    : Array[0..QE_MAX_KEYS - 1] Of Boolean;
+  NHid       : Integer;
+  HidExpr    : Array[0..QE_MAX_KEYS - 1] Of Integer;
+  NCol       : Integer;
+  { GROUP BY }
+  NGrp       : Integer;
+  GrpExpr    : Array[0..QE_MAX_KEYS - 1] Of Integer;
+  GS, GE     : Integer;
+  Same       : Boolean;
+  TopN, Offs, FetchN : LongInt;
+  RowsOut    : Integer;
+  Qual, Nm   : TTokenText;
+  E          : Integer;
+  TblName, Alias : TTokenText;
+  V          : TSqlValue;
+  Ok         : Boolean;
+  MainObj    : Integer;
+
+  Procedure AddVis(SrcC, Ex : Integer; Const Name : TQEColName);
+  Begin
+    If NVis >= MAXI Then Exit;
+    VisVar[NVis] := '';
+    VisSrc[NVis] := SrcC;
+    VisExpr[NVis] := Ex;
+    VisName[NVis] := Name;
+    Inc(NVis);
+  End;
+
+  { Remplir la ligne R de QERes^ depuis la ligne SrcRow de Rs }
+  Procedure FillOut(R : Integer; Const SrcRow : TQERow; Const Rs : TQEResult);
+  Var
+    X : Integer;
+  Begin
+    For X := 0 To NVis - 1 Do
+      If VisSrc[X] >= 0 Then
+        QERes^.Rows[R].Vals[X] := SrcRow.Vals[VisSrc[X]]
+      Else
+        QERes^.Rows[R].Vals[X] := QEEvalExpr(VisExpr[X], SrcRow, Rs);
+    For X := 0 To NHid - 1 Do
+      QERes^.Rows[R].Vals[NVis + X] := QEEvalExpr(HidExpr[X], SrcRow, Rs);
+    QERes^.Rows[R].ColCnt := NCol;
+  End;
+
+Begin
+  QEEnsureRes;
   QERes^.ColCnt := 0;
   QERes^.RowCnt := 0;
-
-  If (Root < 0) Or (Root >= ASTCount) Then
+  If (Root < 0) Or (Root >= ASTCount) Or
+     (ASTPool[Root].Kind <> ND_SELECT_STMT) Then
   Begin
     OutputLine('-- Erreur : noeud SELECT invalide');
-    Dispose(SrcResPtr); Dispose(JoinResPtr); Dispose(TmpResPtr);
     Exit;
   End;
-
-  If ASTPool[Root].Kind <> ND_SELECT_STMT Then
+  If ASTPool[Root].Text = 'WITH' Then
   Begin
-    OutputLine('-- Erreur : noeud n''est pas un SELECT');
-    Dispose(SrcResPtr); Dispose(JoinResPtr); Dispose(TmpResPtr);
+    QEUnsupported('WITH (expression de table commune)');
     Exit;
   End;
 
-  { Extraire les sous-noeuds du SELECT }
-  TblNode    := -1;
-  WhereNode  := -1;
-  OrderNode  := -1;
-  TopNode    := -1;
-  GroupNode  := -1;
-  HavingNode := -1;
-  HasDistinct := False;
-  HasAggr    := False;
-
-  { Verifier DISTINCT dans le texte du noeud SELECT }
-  If StrUpperCase(ASTPool[Root].Text) = 'DISTINCT' Then
-    HasDistinct := True;
-
-  { Parcourir les enfants du SELECT }
+  { ---- Clauses ---- }
+  FromNode := -1; WhereNode := -1; OrderNode := -1; TopNode := -1;
+  GroupNode := -1; HavingNode := -1; OffsetNode := -1;
+  HasDistinct := Pos('DISTINCT', StrUpperCase(ASTPool[Root].Text)) > 0;
   For I := 0 To ASTPool[Root].ChildCnt - 1 Do
   Begin
     N := ASTPool[Root].Children[I];
     If (N < 0) Or (N >= ASTCount) Then Continue;
     Case ASTPool[N].Kind Of
-      ND_FROM_CLAUSE  : TblNode    := N;
+      ND_FROM_CLAUSE  : FromNode   := N;
       ND_WHERE_CLAUSE : WhereNode  := N;
       ND_ORDER_BY     : OrderNode  := N;
       ND_TOP_CLAUSE   : TopNode    := N;
       ND_GROUP_BY     : GroupNode  := N;
       ND_HAVING       : HavingNode := N;
-    End;
-  End;
-
-  { Verifier qu on a un FROM }
-  If TblNode < 0 Then
-  Begin
-    { SELECT sans FROM : evaluer les expressions directement }
-    QERes^.ColCnt := 0;
-    QERes^.RowCnt := 1;
-    Row.ColCnt := 0;
-    J := 0;
-    For I := 0 To ASTPool[Root].ChildCnt - 1 Do
-    Begin
-      N := ASTPool[Root].Children[I];
-      If (N < 0) Or (N >= ASTCount) Then Continue;
-      If ASTPool[N].Kind = ND_SELECT_ITEM Then
+      ND_SELECT_INTO  :
       Begin
-        If J < MAX_QE_COLS Then
-        Begin
-          V := QEEvalExpr(N, Row, QERes^);
-          { Chercher alias }
-          If ASTPool[N].ChildCnt > 0 Then
-          Begin
-            CI := ASTPool[N].Children[0];
-            V := QEEvalExpr(CI, Row, QERes^);
-          End;
-          QERes^.Cols[J].Name := '(expr)';
-          { Chercher un alias dans les enfants }
-          For K := 0 To ASTPool[N].ChildCnt - 1 Do
-          Begin
-            CI := ASTPool[N].Children[K];
-            If (CI >= 0) And (CI < ASTCount) And
-               (ASTPool[CI].Kind = ND_ALIAS) Then
-              QERes^.Cols[J].Name := ASTPool[CI].Text;
-          End;
-          QERes^.Cols[J].Width := Length(QERes^.Cols[J].Name);
-          If QERes^.Cols[J].Width < 4 Then
-            QERes^.Cols[J].Width := 4;
-          QERes^.Rows[0].Vals[J] := V;
-          Inc(J);
-        End;
+        QEUnsupported('SELECT ... INTO');
+        Exit;
       End;
     End;
-    QERes^.ColCnt := J;
-    QERes^.Rows[0].ColCnt := J;
-    QEFormatResult(QERes^);
-    Dispose(SrcResPtr); Dispose(JoinResPtr); Dispose(TmpResPtr);
-    Exit;
   End;
-
-  { Trouver le nom de la premiere table dans le FROM }
-  TblName := '';
-  For I := 0 To ASTPool[TblNode].ChildCnt - 1 Do
-  Begin
-    N := ASTPool[TblNode].Children[I];
-    If (N >= 0) And (N < ASTCount) And
-       (ASTPool[N].Kind = ND_TABLE_REF) Then
+  If OrderNode >= 0 Then
+    For I := 0 To ASTPool[OrderNode].ChildCnt - 1 Do
     Begin
-      TblName := ASTPool[N].Text;
-      { Si le nom est vide, chercher dans les enfants }
-      If (TblName = '') And (ASTPool[N].ChildCnt > 0) Then
-      Begin
-        CI := ASTPool[N].Children[0];
-        If (CI >= 0) And (CI < ASTCount) Then
-          TblName := ASTPool[CI].Text;
-      End;
-      Break;
+      N := ASTPool[OrderNode].Children[I];
+      If (N >= 0) And (N < ASTCount) And (ASTPool[N].Kind = ND_OFFSET) Then
+        OffsetNode := N;
     End;
-  End;
 
-  If TblName = '' Then
+  { ---- Plan (SET SHOWPLAN_TEXT ON) : la requete n est pas executee ---- }
+  If ShowPlanText And (FromNode >= 0) Then
   Begin
-    OutputLine('-- Erreur : table introuvable dans le FROM');
-    Exit;
-  End;
-
-  { ---- TODO 25 : Afficher le plan d execution si SHOWPLAN_TEXT ON ---- }
-  If ShowPlanText Then
-  Begin
-    { Compter les jointures }
     J := 0;
-    For I := 0 To ASTPool[TblNode].ChildCnt - 1 Do
+    TblName := '';
+    For I := 0 To ASTPool[FromNode].ChildCnt - 1 Do
     Begin
-      N := ASTPool[TblNode].Children[I];
+      N := ASTPool[FromNode].Children[I];
       If (N >= 0) And (N < ASTCount) Then
-        If (ASTPool[N].Kind = ND_JOIN) Or (ASTPool[N].Kind = ND_APPLY) Or
-           ((ASTPool[N].Kind = ND_TABLE_REF) And (I > 0)) Then
+      Begin
+        If (ASTPool[N].Kind = ND_TABLE_REF) And (TblName = '') Then
+          QETableRefNames(N, TblName, Alias)
+        Else If (ASTPool[N].Kind = ND_JOIN) Or (ASTPool[N].Kind = ND_APPLY) Or
+           (ASTPool[N].Kind = ND_TABLE_REF) Then
           Inc(J);
+      End;
     End;
     QEShowPlan(Root, TblName, WhereNode, OrderNode, GroupNode,
                HasDistinct, J);
-    { En mode SHOWPLAN_TEXT, on ne execute pas la requete }
-    Dispose(SrcResPtr); Dispose(JoinResPtr); Dispose(TmpResPtr);
-    Exit;
-  End;
-  { ---- Fin TODO 25 SHOWPLAN_TEXT ---- }
-
-  { Chercher la table dans le catalogue }
-  If Not CatalogValid Then
-  Begin
-    OutputLine('-- Erreur : catalogue systeme non charge');
-    Dispose(SrcResPtr); Dispose(JoinResPtr); Dispose(TmpResPtr);
     Exit;
   End;
 
-  { Charger la premiere table }
-  MainTblName := TblName;  { TODO 25 : sauvegarder pour STATISTICS IO }
-  If Not QELoadTable(TblName, SrcResPtr^) Then
+  Src := QEPoolGet(0);
+  Src^.ColCnt := 0;
+  Src^.RowCnt := 0;
+  MainObj := -1;
+
+  { ---- FROM et jointures ---- }
+  If FromNode >= 0 Then
   Begin
-    OutputLine('-- Erreur : table ''' + TblName + ''' introuvable');
-    Dispose(SrcResPtr); Dispose(JoinResPtr); Dispose(TmpResPtr);
-    Exit;
-  End;
-
-  If Opts.Verbose Then
-    OutputLine('-- Table scan : ' + IntToStr(SrcResPtr^.RowCnt) +
-               ' ligne(s) trouvee(s) dans ' + TblName);
-
-  { ---- Traitement des JOINs (TODO 16) ---- }
-  { Parcourir les enfants du FROM pour les jointures et les        }
-  { tables supplementaires (virgule = CROSS JOIN implicite).       }
-  For I := 0 To ASTPool[TblNode].ChildCnt - 1 Do
-  Begin
-    N := ASTPool[TblNode].Children[I];
-    If (N < 0) Or (N >= ASTCount) Then Continue;
-
-    { Tables supplementaires separees par virgule (CROSS JOIN) }
-    If (ASTPool[N].Kind = ND_TABLE_REF) And (I > 0) Then
+    If Not CatalogValid Then
     Begin
-      TblName := ASTPool[N].Text;
-      If (TblName = '') And (ASTPool[N].ChildCnt > 0) Then
-      Begin
-        CI := ASTPool[N].Children[0];
-        If (CI >= 0) And (CI < ASTCount) Then
-          TblName := ASTPool[CI].Text;
-      End;
-      If TblName <> '' Then
-      Begin
-        If QELoadTable(TblName, JoinResPtr^) Then
-        Begin
-          If Opts.Verbose Then
-            OutputLine('-- Cross join avec ' + TblName +
-                       ' (' + IntToStr(JoinResPtr^.RowCnt) + ' ligne(s))');
-          QECrossJoin(SrcResPtr^, JoinResPtr^, TmpResPtr^);
-          SrcResPtr^ := TmpResPtr^;
-        End;
-      End;
+      OutputLine('-- Erreur : catalogue systeme non charge');
+      Exit;
     End;
-
-    { Jointures explicites (INNER, LEFT, RIGHT, FULL, CROSS JOIN) }
-    If ASTPool[N].Kind = ND_JOIN Then
+    N := -1;
+    For I := 0 To ASTPool[FromNode].ChildCnt - 1 Do
     Begin
-      { La table a joindre est le premier enfant du ND_JOIN }
-      If ASTPool[N].ChildCnt > 0 Then
-      Begin
-        CI := ASTPool[N].Children[0];
-        If (CI >= 0) And (CI < ASTCount) And
-           (ASTPool[CI].Kind = ND_TABLE_REF) Then
-        Begin
-          TblName := ASTPool[CI].Text;
-          If (TblName = '') And (ASTPool[CI].ChildCnt > 0) Then
-          Begin
-            K := ASTPool[CI].Children[0];
-            If (K >= 0) And (K < ASTCount) Then
-              TblName := ASTPool[K].Text;
-          End;
-          If (TblName <> '') And QELoadTable(TblName, JoinResPtr^) Then
-          Begin
-            { Determiner la condition ON (deuxieme enfant) }
-            OnNode := -1;
-            If ASTPool[N].ChildCnt > 1 Then
-            Begin
-              OnNode := ASTPool[N].Children[1];
-              If (OnNode < 0) Or (OnNode >= ASTCount) Then
-                OnNode := -1;
-            End;
-            If Opts.Verbose Then
-              OutputLine('-- ' + ASTPool[N].Text + ' avec ' + TblName +
-                         ' (' + IntToStr(JoinResPtr^.RowCnt) + ' ligne(s))');
-            QEExecJoin(SrcResPtr^, JoinResPtr^, OnNode, ASTPool[N].Text, TmpResPtr^);
-            SrcResPtr^ := TmpResPtr^;
-          End;
-        End;
-      End;
+      N := ASTPool[FromNode].Children[I];
+      If (N >= 0) And (N < ASTCount) And (ASTPool[N].Kind = ND_TABLE_REF) Then
+        Break;
+      N := -1;
     End;
-
-    { CROSS APPLY / OUTER APPLY }
-    If ASTPool[N].Kind = ND_APPLY Then
+    If N < 0 Then
     Begin
-      If ASTPool[N].ChildCnt > 0 Then
-      Begin
-        CI := ASTPool[N].Children[0];
-        If (CI >= 0) And (CI < ASTCount) And
-           (ASTPool[CI].Kind = ND_TABLE_REF) Then
-        Begin
-          TblName := ASTPool[CI].Text;
-          If (TblName = '') And (ASTPool[CI].ChildCnt > 0) Then
-          Begin
-            K := ASTPool[CI].Children[0];
-            If (K >= 0) And (K < ASTCount) Then
-              TblName := ASTPool[K].Text;
-          End;
-          If (TblName <> '') And QELoadTable(TblName, JoinResPtr^) Then
-          Begin
-            If Opts.Verbose Then
-              OutputLine('-- ' + ASTPool[N].Text + ' avec ' + TblName +
-                         ' (' + IntToStr(JoinResPtr^.RowCnt) + ' ligne(s))');
-            If Pos('OUTER', StrUpperCase(ASTPool[N].Text)) > 0 Then
-              QENestedLoopJoin(SrcResPtr^, JoinResPtr^, -1, 'LEFT', TmpResPtr^)
-            Else
-              QECrossJoin(SrcResPtr^, JoinResPtr^, TmpResPtr^);
-            SrcResPtr^ := TmpResPtr^;
-          End;
-        End;
-      End;
+      OutputLine('-- Erreur : table introuvable dans le FROM');
+      Exit;
     End;
-  End;
-
-  { Appliquer le filtre WHERE }
-  If WhereNode >= 0 Then
-  Begin
-    If ASTPool[WhereNode].ChildCnt > 0 Then
+    If Not QELoadTableRef(N, QEPoolGet(0)^) Then Exit;
+    QETableRefNames(N, TblName, Alias);
+    MainObj := QEFindTable(TblName);
+    E := N;
+    For I := 0 To ASTPool[FromNode].ChildCnt - 1 Do
     Begin
-      N := ASTPool[WhereNode].Children[0];
-      J := 0;
-      For I := 0 To SrcResPtr^.RowCnt - 1 Do
+      N := ASTPool[FromNode].Children[I];
+      If (N < 0) Or (N >= ASTCount) Or (N = E) Then Continue;
+      Jn := QEPoolGet(1);
+      Tmp := QEPoolGet(2);
+      QEJoinCut := False;
+      If ASTPool[N].Kind = ND_TABLE_REF Then
       Begin
-        If QEEvalBool(N, SrcResPtr^.Rows[I], SrcResPtr^) Then
-        Begin
-          If J <> I Then
-            SrcResPtr^.Rows[J] := SrcResPtr^.Rows[I];
-          Inc(J);
-        End;
-      End;
-      SrcResPtr^.RowCnt := J;
-    End;
-  End;
-
-  { Detecter si des agregats sont utilises dans les SELECT items }
-  If GroupNode < 0 Then
-  Begin
-    For I := 0 To ASTPool[Root].ChildCnt - 1 Do
-    Begin
-      N := ASTPool[Root].Children[I];
-      If (N >= 0) And (N < ASTCount) And
-         (ASTPool[N].Kind = ND_SELECT_ITEM) Then
-      Begin
-        If ASTPool[N].ChildCnt > 0 Then
-        Begin
-          If QEHasAggregate(ASTPool[N].Children[0]) Then
-          Begin
-            HasAggr := True;
-            Break;
-          End;
-        End;
-      End;
-    End;
-  End
-  Else
-    HasAggr := True;
-
-  { GROUP BY / Agregation (TODO 17) }
-  If (GroupNode >= 0) Or HasAggr Then
-  Begin
-    QEExecGroupBy(SrcResPtr^, Root, GroupNode, HavingNode);
-    { QEExecGroupBy a ecrit dans QERes^, continuer avec ORDER BY etc. }
-    { Copier le resultat dans SrcResPtr^ pour la suite du pipeline }
-    SrcResPtr^.ColCnt := QERes^.ColCnt;
-    For J := 0 To QERes^.ColCnt - 1 Do
-      SrcResPtr^.Cols[J] := QERes^.Cols[J];
-    SrcResPtr^.RowCnt := QERes^.RowCnt;
-    For I := 0 To QERes^.RowCnt - 1 Do
-      SrcResPtr^.Rows[I] := QERes^.Rows[I];
-
-    { Copier directement dans QERes pour la suite }
-    { (pas besoin de reprojeter, QEExecGroupBy l a deja fait) }
-
-    { ORDER BY : trier le result set }
-    If OrderNode >= 0 Then
-    Begin
-      If ASTPool[OrderNode].ChildCnt > 0 Then
-      Begin
-        N := ASTPool[OrderNode].Children[0];
-        If (N >= 0) And (N < ASTCount) And
-           (ASTPool[N].Kind = ND_ORDER_ITEM) Then
-        Begin
-          OrdDesc := (StrUpperCase(ASTPool[N].Text) = 'DESC');
-          OrdCol := -1;
-          If ASTPool[N].ChildCnt > 0 Then
-          Begin
-            CI := ASTPool[N].Children[0];
-            If (CI >= 0) And (CI < ASTCount) Then
-              OrdCol := QEFindColByName(ASTPool[CI].Text, QERes^);
-          End;
-          If (OrdCol >= 0) And (QERes^.RowCnt > 1) Then
-          Begin
-            QESortCol  := OrdCol;
-            QESortDesc := OrdDesc;
-            QEQuickSort(QERes^, 0, QERes^.RowCnt - 1);
-          End;
-        End;
-      End;
-    End;
-
-    { DISTINCT : eliminer les doublons }
-    If HasDistinct And (QERes^.RowCnt > 1) Then
-    Begin
-      If QERes^.ColCnt > 0 Then
-      Begin
-        QESortCol  := 0;
-        QESortDesc := False;
-        QEQuickSort(QERes^, 0, QERes^.RowCnt - 1);
-      End;
-      QEDistinct(QERes^);
-    End;
-
-    { TOP n : limiter le nombre de lignes }
-    If TopNode >= 0 Then
-    Begin
-      TopN := 0;
-      IsPercent := (StrUpperCase(ASTPool[TopNode].Text) = 'PERCENT');
-      If ASTPool[TopNode].ChildCnt > 0 Then
-      Begin
-        N := ASTPool[TopNode].Children[0];
-        If (N >= 0) And (N < ASTCount) Then
-          Val(ASTPool[N].Text, TopN, CI);
+        { FROM a, b : produit cartesien }
+        If Not QELoadTableRef(N, Jn^) Then Exit;
+        QECrossJoin(QEPool[0]^, Jn^, Tmp^);
+        If QEJoinCut Then
+          OutputLine('-- Avertissement : jointure limitee a ' +
+                     IntToStr(MAX_QE_ROWS) + ' lignes');
+        QEPoolSwap(0, 2);
       End
-      Else
-        Val(ASTPool[TopNode].Text, TopN, CI);
-      If IsPercent Then
-        TopN := (QERes^.RowCnt * TopN + 99) Div 100;
-      If (TopN >= 0) And (TopN < QERes^.RowCnt) Then
-        QERes^.RowCnt := TopN;
+      Else If (ASTPool[N].Kind = ND_JOIN) Or (ASTPool[N].Kind = ND_APPLY) Then
+      Begin
+        If ASTPool[N].ChildCnt < 1 Then Continue;
+        C := ASTPool[N].Children[0];
+        If (C < 0) Or (C >= ASTCount) Or (ASTPool[C].Kind <> ND_TABLE_REF) Then
+        Begin
+          QEUnsupported('jointure sur une sous-requete');
+          Exit;
+        End;
+        If Not QELoadTableRef(C, Jn^) Then Exit;
+        OnNode := -1;
+        If ASTPool[N].ChildCnt > 1 Then OnNode := ASTPool[N].Children[1];
+        JType := StrUpperCase(ASTPool[N].Text);
+        If ASTPool[N].Kind = ND_APPLY Then
+        Begin
+          If Pos('OUTER', JType) > 0 Then
+            QENestedLoopJoin(QEPool[0]^, Jn^, -1, 'LEFT', Tmp^)
+          Else
+            QECrossJoin(QEPool[0]^, Jn^, Tmp^);
+        End
+        Else
+          QEExecJoin(QEPool[0]^, Jn^, OnNode, JType, Tmp^);
+        If QEJoinCut Then
+          OutputLine('-- Avertissement : jointure limitee a ' +
+                     IntToStr(MAX_QE_ROWS) + ' lignes');
+        QEPoolSwap(0, 2);
+      End;
     End;
+  End;
+  Src := QEPool[0];
+  Tmp := Nil;
 
-    { Afficher le result set }
-    QEFormatResult(QERes^);
-    Dispose(SrcResPtr); Dispose(JoinResPtr); Dispose(TmpResPtr);
-    Exit;
+  { ---- WHERE ---- }
+  If FromNode < 0 Then
+  Begin
+    { SELECT sans FROM : une ligne sans colonne }
+    Src^.ColCnt := 0;
+    Src^.RowCnt := 1;
+    Src^.Rows[0].ColCnt := 0;
+  End;
+  If (WhereNode >= 0) And (ASTPool[WhereNode].ChildCnt > 0) Then
+  Begin
+    N := ASTPool[WhereNode].Children[0];
+    J := 0;
+    For I := 0 To Src^.RowCnt - 1 Do
+      If QEEvalBool(N, Src^.Rows[I], Src^) Then
+      Begin
+        If J <> I Then QECopyRow(Src^.Rows[I], Src^.Rows[J], Src^.ColCnt);
+        Inc(J);
+      End;
+    Src^.RowCnt := J;
   End;
 
-  { Determiner la projection (colonnes SELECT) }
-  NbCols := 0;
-  ProjAll := False;
+  { ---- Colonnes du SELECT ---- }
+  NVis := 0;
+  AnyVar := False;
+  HasWin := False;
+  Grouped := (GroupNode >= 0) Or (HavingNode >= 0);
   For I := 0 To ASTPool[Root].ChildCnt - 1 Do
   Begin
     N := ASTPool[Root].Children[I];
-    If (N < 0) Or (N >= ASTCount) Then Continue;
-    If ASTPool[N].Kind = ND_SELECT_ITEM Then
+    If (N < 0) Or (N >= ASTCount) Or (ASTPool[N].Kind <> ND_SELECT_ITEM) Then
+      Continue;
+    E := -1;
+    If ASTPool[N].ChildCnt > 0 Then E := ASTPool[N].Children[0];
+    Nm := '';
+    For K := 0 To ASTPool[N].ChildCnt - 1 Do
     Begin
-      If NbCols >= MAX_QE_COLS Then Break;
-      { Verifier si c est un * (SELECT *) }
-      If (ASTPool[N].ChildCnt > 0) Then
-      Begin
-        CI := ASTPool[N].Children[0];
-        If (CI >= 0) And (CI < ASTCount) And
-           (ASTPool[CI].Kind = ND_STAR) Then
-        Begin
-          ProjAll := True;
-          Break;
-        End;
-        { Chercher le nom de la colonne }
-        If ASTPool[CI].Kind = ND_IDENT Then
-        Begin
-          ProjCols[NbCols] := QEFindColByName(ASTPool[CI].Text, SrcResPtr^);
-          ProjNames[NbCols] := ASTPool[CI].Text;
-          { Chercher alias }
-          For K := 0 To ASTPool[N].ChildCnt - 1 Do
-          Begin
-            J := ASTPool[N].Children[K];
-            If (J >= 0) And (J < ASTCount) And
-               (ASTPool[J].Kind = ND_ALIAS) Then
-              ProjNames[NbCols] := ASTPool[J].Text;
-          End;
-          Inc(NbCols);
-        End
-        Else If ASTPool[CI].Kind = ND_DOT_REF Then
-        Begin
-          { table.colonne : utiliser le dernier enfant }
-          If ASTPool[CI].ChildCnt > 0 Then
-          Begin
-            J := ASTPool[CI].Children[ASTPool[CI].ChildCnt - 1];
-            If (J >= 0) And (J < ASTCount) Then
-            Begin
-              ProjCols[NbCols] := QEFindColByName(ASTPool[J].Text,
-                                                    SrcResPtr^);
-              ProjNames[NbCols] := ASTPool[J].Text;
-            End;
-          End
-          Else
-          Begin
-            ProjCols[NbCols] := -1;
-            ProjNames[NbCols] := '(expr)';
-          End;
-          Inc(NbCols);
-        End
-        Else
-        Begin
-          { Expression calculee }
-          ProjCols[NbCols] := -1;
-          ProjNames[NbCols] := '(expr)';
-          { Chercher alias }
-          For K := 0 To ASTPool[N].ChildCnt - 1 Do
-          Begin
-            J := ASTPool[N].Children[K];
-            If (J >= 0) And (J < ASTCount) And
-               (ASTPool[J].Kind = ND_ALIAS) Then
-              ProjNames[NbCols] := ASTPool[J].Text;
-          End;
-          Inc(NbCols);
-        End;
-      End
-      Else
-      Begin
-        { SELECT item sans enfant, essayer le texte du noeud }
-        If ASTPool[N].Text = '*' Then
-        Begin
-          ProjAll := True;
-          Break;
-        End;
-        ProjCols[NbCols] := QEFindColByName(ASTPool[N].Text, SrcResPtr^);
-        ProjNames[NbCols] := ASTPool[N].Text;
-        Inc(NbCols);
-      End;
+      C := ASTPool[N].Children[K];
+      If (C >= 0) And (C < ASTCount) And (ASTPool[C].Kind = ND_ALIAS) Then
+        Nm := ASTPool[C].Text;
     End;
+    If (E < 0) And (ASTPool[N].Text = '*') Then
+    Begin
+      E := -1;
+      For K := 0 To Src^.ColCnt - 1 Do AddVis(K, -1, Src^.Cols[K].Name);
+      Continue;
+    End;
+    If (E >= 0) And (ASTPool[E].Kind = ND_STAR) Then
+    Begin
+      { SELECT * }
+      For K := 0 To Src^.ColCnt - 1 Do AddVis(K, -1, Src^.Cols[K].Name);
+      Continue;
+    End;
+    If (E >= 0) And (ASTPool[E].Kind = ND_DOT_REF) And
+       (ASTPool[E].ChildCnt > 1) And
+       (ASTPool[ASTPool[E].Children[ASTPool[E].ChildCnt - 1]].Kind = ND_STAR) Then
+    Begin
+      { t.* }
+      Qual := StrUpperCase(ASTPool[ASTPool[E].Children[ASTPool[E].ChildCnt - 2]].Text);
+      For K := 0 To Src^.ColCnt - 1 Do
+        If StrUpperCase(Src^.Cols[K].Qual) = Qual Then
+          AddVis(K, -1, Src^.Cols[K].Name);
+      Continue;
+    End;
+    If E < 0 Then
+    Begin
+      { item sans enfant : nom de colonne dans le texte }
+      C := QEFindColByName(ASTPool[N].Text, Src^);
+      If Nm = '' Then Nm := ASTPool[N].Text;
+      AddVis(C, -1, Nm);
+      Continue;
+    End;
+    { SELECT @v = expr : affectation d une variable (demande 171) }
+    Qual := '';
+    If (ASTPool[E].Kind = ND_COMPARE) And (ASTPool[E].Text = '=') And
+       (ASTPool[E].ChildCnt >= 2) And
+       (ASTPool[ASTPool[E].Children[0]].Kind = ND_VARIABLE) Then
+    Begin
+      Qual := ASTPool[ASTPool[E].Children[0]].Text;
+      E := ASTPool[E].Children[1];
+      AnyVar := True;
+    End;
+    If Nm = '' Then Nm := QEExprName(E);
+    If QEHasAggregate(E) Then Grouped := True;
+    If QEHasWindowFunc(E) Or (ASTPool[E].Kind = ND_OVER_CLAUSE) Then
+      HasWin := True;
+    { colonne simple : copie directe (plus rapide), sauf requete groupee }
+    C := -1;
+    If ASTPool[E].Kind In [ND_IDENT, ND_DELIM_IDENT] Then
+      C := QEFindColByName(ASTPool[E].Text, Src^)
+    Else If ASTPool[E].Kind = ND_DOT_REF Then
+    Begin
+      Qual := '';
+      If ASTPool[E].ChildCnt > 1 Then
+        Qual := ASTPool[ASTPool[E].Children[ASTPool[E].ChildCnt - 2]].Text;
+      If ASTPool[E].ChildCnt > 0 Then
+        C := QEFindQualCol(Qual,
+               ASTPool[ASTPool[E].Children[ASTPool[E].ChildCnt - 1]].Text, Src^);
+    End;
+    If C >= 0 Then AddVis(C, -1, Nm) Else AddVis(-1, E, Nm);
+    If (Qual <> '') And (NVis > 0) Then VisVar[NVis - 1] := Qual;
+  End;
+  If NVis = 0 Then
+  Begin
+    OutputLine('-- Erreur : aucune colonne dans le SELECT');
+    Exit;
+  End;
+  If Grouped Then
+    For K := 0 To NVis - 1 Do
+      If VisSrc[K] >= 0 Then
+      Begin
+        { dans un groupe, une colonne est lue sur la premiere ligne du
+          groupe : passer par l expression }
+        If VisExpr[K] < 0 Then VisExpr[K] := -2 - VisSrc[K];
+      End;
+
+  { ---- Cles d ORDER BY ---- }
+  NKey := 0; NHid := 0;
+  If OrderNode >= 0 Then
+    For I := 0 To ASTPool[OrderNode].ChildCnt - 1 Do
+    Begin
+      N := ASTPool[OrderNode].Children[I];
+      If (N < 0) Or (N >= ASTCount) Or (ASTPool[N].Kind <> ND_ORDER_ITEM) Then
+        Continue;
+      If (NKey >= QE_MAX_KEYS) Or (ASTPool[N].ChildCnt = 0) Then Continue;
+      E := ASTPool[N].Children[0];
+      KeyDesc[NKey] := StrUpperCase(ASTPool[N].Text) = 'DESC';
+      C := -1;
+      If ASTPool[E].Kind = ND_INT_LIT Then
+      Begin
+        { ORDER BY 2 : deuxieme colonne du SELECT }
+        Val(ASTPool[E].Text, J, K);
+        If (J >= 1) And (J <= NVis) Then C := J - 1;
+      End
+      Else If ASTPool[E].Kind In [ND_IDENT, ND_DELIM_IDENT] Then
+      Begin
+        { alias ou nom d une colonne du SELECT }
+        For K := 0 To NVis - 1 Do
+          If (C < 0) And (StrUpperCase(VisName[K]) = StrUpperCase(ASTPool[E].Text)) Then
+            C := K;
+      End
+      Else If ASTPool[E].Kind = ND_DOT_REF Then
+      Begin
+        Qual := '';
+        If ASTPool[E].ChildCnt > 1 Then
+          Qual := ASTPool[ASTPool[E].Children[ASTPool[E].ChildCnt - 2]].Text;
+        J := QEFindQualCol(Qual,
+               ASTPool[ASTPool[E].Children[ASTPool[E].ChildCnt - 1]].Text, Src^);
+        For K := 0 To NVis - 1 Do
+          If (C < 0) And (J >= 0) And (VisSrc[K] = J) Then C := K;
+      End;
+      If C < 0 Then
+      Begin
+        If NVis + NHid >= MAX_QE_COLS Then Continue;
+        HidExpr[NHid] := E;
+        C := NVis + NHid;
+        Inc(NHid);
+      End;
+      KeyCol[NKey] := C;
+      Inc(NKey);
+    End;
+  NCol := NVis + NHid;
+
+  { ---- Colonnes du resultat ---- }
+  QERes^.ColCnt := NCol;
+  For K := 0 To NCol - 1 Do
+  Begin
+    If (K < NVis) And (VisSrc[K] >= 0) Then
+      QERes^.Cols[K] := Src^.Cols[VisSrc[K]]
+    Else
+    Begin
+      QERes^.Cols[K].XType  := 0;
+      QERes^.Cols[K].MaxLen := 0;
+      QERes^.Cols[K].Prec   := 0;
+      QERes^.Cols[K].Scale  := 0;
+      QERes^.Cols[K].ColIdx := -1;
+      QERes^.Cols[K].Qual   := '';
+    End;
+    If K < NVis Then QERes^.Cols[K].Name := VisName[K]
+    Else QERes^.Cols[K].Name := '';
+    QERes^.Cols[K].Width := Length(QERes^.Cols[K].Name);
+    If QERes^.Cols[K].Width < 1 Then QERes^.Cols[K].Width := 1;
   End;
 
-  { Construire le result set projete }
-  If ProjAll Then
+  RowsOut := 0;
+  If Not Grouped Then
   Begin
-    { SELECT * : copier toutes les colonnes }
-    QERes^.ColCnt := SrcResPtr^.ColCnt;
-    For J := 0 To SrcResPtr^.ColCnt - 1 Do
-      QERes^.Cols[J] := SrcResPtr^.Cols[J];
-    QERes^.RowCnt := SrcResPtr^.RowCnt;
-    For I := 0 To SrcResPtr^.RowCnt - 1 Do
-      QERes^.Rows[I] := SrcResPtr^.Rows[I];
-  End
-  Else If NbCols > 0 Then
-  Begin
-    QERes^.ColCnt := NbCols;
-    For J := 0 To NbCols - 1 Do
+    { ---- Une ligne de resultat par ligne source ---- }
+    For I := 0 To Src^.RowCnt - 1 Do
     Begin
-      If ProjCols[J] >= 0 Then
-        QERes^.Cols[J] := SrcResPtr^.Cols[ProjCols[J]]
-      Else
-      Begin
-        QERes^.Cols[J].Name   := ProjNames[J];
-        QERes^.Cols[J].XType  := 0;
-        QERes^.Cols[J].MaxLen := 0;
-        QERes^.Cols[J].Prec   := 0;
-        QERes^.Cols[J].Scale  := 0;
-        QERes^.Cols[J].ColIdx := -1;
-        QERes^.Cols[J].Width  := Length(ProjNames[J]);
-      End;
-      QERes^.Cols[J].Name := ProjNames[J];
+      FillOut(I, Src^.Rows[I], Src^);
+      Inc(RowsOut);
     End;
-    QERes^.RowCnt := SrcResPtr^.RowCnt;
-    For I := 0 To SrcResPtr^.RowCnt - 1 Do
+    QERes^.RowCnt := RowsOut;
+    If HasWin Then
     Begin
-      QERes^.Rows[I].ColCnt := NbCols;
-      For J := 0 To NbCols - 1 Do
-      Begin
-        If ProjCols[J] >= 0 Then
-          QERes^.Rows[I].Vals[J] := SrcResPtr^.Rows[I].Vals[ProjCols[J]]
-        Else
-        Begin
-          { Evaluer l expression }
-          N := ASTPool[Root].Children[0]; { premier SELECT_ITEM }
-          K := 0;
-          For CI := 0 To ASTPool[Root].ChildCnt - 1 Do
-          Begin
-            N := ASTPool[Root].Children[CI];
-            If (N >= 0) And (N < ASTCount) And
-               (ASTPool[N].Kind = ND_SELECT_ITEM) Then
-            Begin
-              If K = J Then
-              Begin
-                If ASTPool[N].ChildCnt > 0 Then
-                  QERes^.Rows[I].Vals[J] :=
-                    QEEvalExpr(ASTPool[N].Children[0],
-                               SrcResPtr^.Rows[I], SrcResPtr^);
-                Break;
-              End;
-              Inc(K);
-            End;
-          End;
-        End;
-      End;
+      QERes^.ColCnt := NVis;
+      QEApplyWindowFuncs(QERes^, Root);
+      QERes^.ColCnt := NCol;
     End;
   End
   Else
   Begin
-    { Pas de colonnes trouvees, copier tout }
-    QERes^.ColCnt := SrcResPtr^.ColCnt;
-    For J := 0 To SrcResPtr^.ColCnt - 1 Do
-      QERes^.Cols[J] := SrcResPtr^.Cols[J];
-    QERes^.RowCnt := SrcResPtr^.RowCnt;
-    For I := 0 To SrcResPtr^.RowCnt - 1 Do
-      QERes^.Rows[I] := SrcResPtr^.Rows[I];
-  End;
-
-  { ORDER BY : trier le result set }
-  If OrderNode >= 0 Then
-  Begin
-    If ASTPool[OrderNode].ChildCnt > 0 Then
-    Begin
-      N := ASTPool[OrderNode].Children[0];
-      If (N >= 0) And (N < ASTCount) And
-         (ASTPool[N].Kind = ND_ORDER_ITEM) Then
+    { ---- Groupes : tri des lignes par cle de groupe ---- }
+    NGrp := 0;
+    If GroupNode >= 0 Then
+      For I := 0 To ASTPool[GroupNode].ChildCnt - 1 Do
       Begin
-        OrdDesc := (StrUpperCase(ASTPool[N].Text) = 'DESC');
-        OrdCol := -1;
-        If ASTPool[N].ChildCnt > 0 Then
+        N := ASTPool[GroupNode].Children[I];
+        If (N >= 0) And (N < ASTCount) And (NGrp < QE_MAX_KEYS) Then
         Begin
-          CI := ASTPool[N].Children[0];
-          If (CI >= 0) And (CI < ASTCount) Then
-            OrdCol := QEFindColByName(ASTPool[CI].Text, QERes^);
-        End;
-        If (OrdCol >= 0) And (QERes^.RowCnt > 1) Then
-        Begin
-          QESortCol  := OrdCol;
-          QESortDesc := OrdDesc;
-          QEQuickSort(QERes^, 0, QERes^.RowCnt - 1);
+          GrpExpr[NGrp] := N;
+          Inc(NGrp);
         End;
       End;
+    If Src^.ColCnt + NGrp > MAX_QE_COLS Then
+    Begin
+      OutputLine('-- Erreur : trop de colonnes pour GROUP BY (' +
+                 IntToStr(MAX_QE_COLS) + ' au plus)');
+      Exit;
     End;
+    { valeurs des cles apres les colonnes de chaque ligne }
+    For I := 0 To Src^.RowCnt - 1 Do
+      For G := 0 To NGrp - 1 Do
+        Src^.Rows[I].Vals[Src^.ColCnt + G] :=
+          QEEvalExpr(GrpExpr[G], Src^.Rows[I], Src^);
+    For I := 0 To Src^.RowCnt - 1 Do QEOrdIdx[I] := I;
+    If (NGrp > 0) And (Src^.RowCnt > 1) Then
+    Begin
+      QESKCnt := NGrp;
+      For G := 0 To NGrp - 1 Do
+      Begin
+        QESKCol[G] := Src^.ColCnt + G;
+        QESKDesc[G] := False;
+      End;
+      QESKRes := Src;
+      QEMergeSortIdx(0, Src^.RowCnt - 1);
+    End;
+    { lignes rangees par groupe dans Tmp (colonnes + cles) }
+    Tmp := QEPoolGet(2);
+    Tmp^.ColCnt := Src^.ColCnt;
+    For K := 0 To Src^.ColCnt - 1 Do Tmp^.Cols[K] := Src^.Cols[K];
+    For I := 0 To Src^.RowCnt - 1 Do
+    Begin
+      QECopyRow(Src^.Rows[QEOrdIdx[I]], Tmp^.Rows[I], Src^.ColCnt + NGrp);
+      Tmp^.Rows[I].ColCnt := Src^.ColCnt;
+    End;
+    Tmp^.RowCnt := Src^.RowCnt;
+
+    GS := 0;
+    While (GS < Tmp^.RowCnt) Or ((GS = 0) And (NGrp = 0)) Do
+    Begin
+      { fin du groupe }
+      GE := GS;
+      If NGrp = 0 Then
+        GE := Tmp^.RowCnt - 1
+      Else
+        While GE + 1 < Tmp^.RowCnt Do
+        Begin
+          Same := True;
+          For G := 0 To NGrp - 1 Do
+            If QECompareValues(Tmp^.Rows[GE + 1].Vals[Tmp^.ColCnt + G],
+                               Tmp^.Rows[GS].Vals[Tmp^.ColCnt + G]) <> 0 Then
+              Same := False;
+          If Not Same Then Break;
+          Inc(GE);
+        End;
+      QEGrpActive := True;
+      QEGrpRes := Tmp;
+      QEGrpS := GS;
+      QEGrpE := GE;
+      If GE < GS Then
+      Begin
+        { aucun ligne et pas de GROUP BY : une ligne (COUNT = 0) }
+        For K := 0 To Src^.ColCnt - 1 Do
+        Begin
+          InitSqlValue(QEEmptyRow.Vals[K]);
+          QEEmptyRow.Vals[K].Valid := True;
+        End;
+        QEEmptyRow.ColCnt := Src^.ColCnt;
+        Ok := True;
+        If (HavingNode >= 0) And (ASTPool[HavingNode].ChildCnt > 0) Then
+          Ok := QEEvalBool(ASTPool[HavingNode].Children[0], QEEmptyRow, Tmp^);
+        If Ok Then
+        Begin
+          For K := 0 To NVis - 1 Do
+            If VisExpr[K] <= -2 Then
+              QERes^.Rows[RowsOut].Vals[K] := QEEmptyRow.Vals[-2 - VisExpr[K]]
+            Else
+              QERes^.Rows[RowsOut].Vals[K] := QEEvalExpr(VisExpr[K], QEEmptyRow, Tmp^);
+          For K := 0 To NHid - 1 Do
+            QERes^.Rows[RowsOut].Vals[NVis + K] := QEEvalExpr(HidExpr[K], QEEmptyRow, Tmp^);
+          QERes^.Rows[RowsOut].ColCnt := NCol;
+          Inc(RowsOut);
+        End;
+        QEEmptyRow.ColCnt := 0;
+      End
+      Else
+      Begin
+        Ok := True;
+        If (HavingNode >= 0) And (ASTPool[HavingNode].ChildCnt > 0) Then
+          Ok := QEEvalBool(ASTPool[HavingNode].Children[0], Tmp^.Rows[GS], Tmp^);
+        If Ok And (RowsOut < MAX_QE_ROWS) Then
+        Begin
+          For K := 0 To NVis - 1 Do
+            If VisExpr[K] <= -2 Then
+              QERes^.Rows[RowsOut].Vals[K] := Tmp^.Rows[GS].Vals[-2 - VisExpr[K]]
+            Else
+              QERes^.Rows[RowsOut].Vals[K] := QEEvalExpr(VisExpr[K], Tmp^.Rows[GS], Tmp^);
+          For K := 0 To NHid - 1 Do
+            QERes^.Rows[RowsOut].Vals[NVis + K] := QEEvalExpr(HidExpr[K], Tmp^.Rows[GS], Tmp^);
+          QERes^.Rows[RowsOut].ColCnt := NCol;
+          Inc(RowsOut);
+        End;
+      End;
+      QEGrpActive := False;
+      GS := GE + 1;
+      If NGrp = 0 Then Break;
+    End;
+    QERes^.RowCnt := RowsOut;
   End;
 
-  { DISTINCT : eliminer les doublons }
+  { ---- DISTINCT : premiere occurrence de chaque ligne ---- }
   If HasDistinct And (QERes^.RowCnt > 1) Then
   Begin
-    { Trier d abord par la premiere colonne pour grouper les doublons }
-    If QERes^.ColCnt > 0 Then
+    For I := 0 To QERes^.RowCnt - 1 Do QEOrdIdx[I] := I;
+    QESKCnt := NVis;
+    If QESKCnt > QE_MAX_KEYS Then QESKCnt := QE_MAX_KEYS;
+    For K := 0 To QESKCnt - 1 Do
     Begin
-      QESortCol  := 0;
-      QESortDesc := False;
-      QEQuickSort(QERes^, 0, QERes^.RowCnt - 1);
+      QESKCol[K] := K;
+      QESKDesc[K] := False;
     End;
-    QEDistinct(QERes^);
+    QESKRes := QERes;
+    QEMergeSortIdx(0, QERes^.RowCnt - 1);
+    For I := 0 To QERes^.RowCnt - 1 Do QEOrdKeep[I] := True;
+    For I := 1 To QERes^.RowCnt - 1 Do
+    Begin
+      Same := True;
+      For K := 0 To NVis - 1 Do
+        If QECompareValues(QERes^.Rows[QEOrdIdx[I]].Vals[K],
+                           QERes^.Rows[QEOrdIdx[I - 1]].Vals[K]) <> 0 Then
+        Begin
+          Same := False;
+          Break;
+        End;
+      { la ligne la plus tot dans le tri stable est gardee }
+      If Same Then QEOrdKeep[QEOrdIdx[I]] := False;
+    End;
+    J := 0;
+    For I := 0 To QERes^.RowCnt - 1 Do
+      If QEOrdKeep[I] Then
+      Begin
+        If J <> I Then QECopyRow(QERes^.Rows[I], QERes^.Rows[J], NCol);
+        Inc(J);
+      End;
+    QERes^.RowCnt := J;
   End;
 
-  { TOP n : limiter le nombre de lignes }
+  { ---- ORDER BY ---- }
+  For I := 0 To QERes^.RowCnt - 1 Do QEOrdIdx[I] := I;
+  If (NKey > 0) And (QERes^.RowCnt > 1) Then
+  Begin
+    QESKCnt := NKey;
+    For K := 0 To NKey - 1 Do
+    Begin
+      QESKCol[K] := KeyCol[K];
+      QESKDesc[K] := KeyDesc[K];
+    End;
+    QESKRes := QERes;
+    QEMergeSortIdx(0, QERes^.RowCnt - 1);
+  End;
+
+  { ---- OFFSET n ROWS FETCH NEXT m ROWS ONLY, TOP n [PERCENT] [WITH TIES] ---- }
+  Offs := 0;
+  FetchN := QERes^.RowCnt;
+  If OffsetNode >= 0 Then
+  Begin
+    If ASTPool[OffsetNode].ChildCnt > 0 Then
+      Offs := QEConstInt(ASTPool[OffsetNode].Children[0]);
+    If ASTPool[OffsetNode].ChildCnt > 1 Then
+      FetchN := QEConstInt(ASTPool[OffsetNode].Children[1]);
+    If Offs < 0 Then Offs := 0;
+    If Offs > QERes^.RowCnt Then Offs := QERes^.RowCnt;
+    If FetchN < 0 Then FetchN := 0;
+    If FetchN > QERes^.RowCnt - Offs Then FetchN := QERes^.RowCnt - Offs;
+  End;
   If TopNode >= 0 Then
   Begin
     TopN := 0;
-    IsPercent := (StrUpperCase(ASTPool[TopNode].Text) = 'PERCENT');
     If ASTPool[TopNode].ChildCnt > 0 Then
-    Begin
-      N := ASTPool[TopNode].Children[0];
-      If (N >= 0) And (N < ASTCount) Then
-        Val(ASTPool[N].Text, TopN, CI);
-    End
+      TopN := QEConstInt(ASTPool[TopNode].Children[0])
     Else
-      Val(ASTPool[TopNode].Text, TopN, CI);
-    If IsPercent Then
-      TopN := (QERes^.RowCnt * TopN + 99) Div 100;
-    If (TopN >= 0) And (TopN < QERes^.RowCnt) Then
-      QERes^.RowCnt := TopN;
+      Val(ASTPool[TopNode].Text, TopN, I);
+    If Pos('PERCENT', StrUpperCase(ASTPool[TopNode].Text)) > 0 Then
+      TopN := (LongInt(FetchN) * TopN + 99) Div 100;
+    If TopN < 0 Then TopN := 0;
+    If TopN < FetchN Then
+    Begin
+      If (Pos('TIES', StrUpperCase(ASTPool[TopNode].Text)) > 0) And
+         (NKey > 0) And (TopN > 0) Then
+      Begin
+        { WITH TIES : les lignes egales a la derniere selon ORDER BY }
+        QESKRes := QERes;
+        While (TopN < FetchN) And
+              (QESortCmp(QEOrdIdx[Offs + TopN], QEOrdIdx[Offs + TopN - 1]) = 0) Do
+          Inc(TopN);
+      End;
+      FetchN := TopN;
+    End;
   End;
+
+  { lignes dans l ordre final (seulement si l ordre a change) }
+  Same := True;
+  For I := 0 To QERes^.RowCnt - 1 Do
+    If QEOrdIdx[I] <> I Then Same := False;
+  If Not Same Then QEPermuteRows(QERes^, NCol);
+  If Offs > 0 Then
+    For I := 0 To FetchN - 1 Do
+      QECopyRow(QERes^.Rows[Offs + I], QERes^.Rows[I], NCol);
+  QERes^.RowCnt := FetchN;
+
+  { colonnes cachees (cles de tri) retirees }
+  QERes^.ColCnt := NVis;
+  For I := 0 To QERes^.RowCnt - 1 Do QERes^.Rows[I].ColCnt := NVis;
+
+  QERowCount := QERes^.RowCnt;
+
+  { SELECT @v = expr : la derniere ligne donne les valeurs, rien n est
+    affiche (aucune ligne : les variables gardent leur valeur) }
+  If AnyVar Then
+  Begin
+    If QERes^.RowCnt > 0 Then
+      For K := 0 To NVis - 1 Do
+        If VisVar[K] <> '' Then
+          SetUserVar(VisVar[K], QERes^.Rows[QERes^.RowCnt - 1].Vals[K]);
+    Exit;
+  End;
+  If QESelQuiet Then Exit;
 
   { Afficher le result set }
   QEFormatResult(QERes^);
 
-  { ---- TODO 25 : Afficher les statistiques I/O si STATISTICS IO ON ---- }
-  If StatisticsIO Then
+  { ---- STATISTICS IO ---- }
+  If StatisticsIO And (MainObj >= 0) Then
+    QEShowStatsIO(SysObjects[MainObj].Name,
+                   QECountTablePages(SysObjects[MainObj].ObjectId),
+                   QERes^.RowCnt);
+End;
+
+
+
+{ Ligne R d un curseur affichee comme un jeu de resultats (R < 0 : vide) }
+Procedure QEShowCursorRow(Idx, R : Integer);
+Var
+  K : Integer;
+Begin
+  QEEnsureRes;
+  QERes^.ColCnt := CursorRes[Idx]^.ColCnt;
+  For K := 0 To QERes^.ColCnt - 1 Do
   Begin
-    { Compter les pages de la table principale }
-    I := QEFindTable(MainTblName);
-    If I >= 0 Then
-      QEShowStatsIO(MainTblName,
-                     QECountTablePages(SysObjects[I].ObjectId),
-                     QERes^.RowCnt);
+    QERes^.Cols[K] := CursorRes[Idx]^.Cols[K];
+    QERes^.Cols[K].Width := Length(QERes^.Cols[K].Name);
+    If QERes^.Cols[K].Width < 1 Then QERes^.Cols[K].Width := 1;
   End;
-  { ---- Fin TODO 25 STATISTICS IO ---- }
-  Dispose(SrcResPtr); Dispose(JoinResPtr); Dispose(TmpResPtr);
+  QERes^.RowCnt := 0;
+  If (R >= 0) And (R < CursorRes[Idx]^.RowCnt) Then
+  Begin
+    QECopyRow(CursorRes[Idx]^.Rows[R], QERes^.Rows[0], QERes^.ColCnt);
+    QERes^.RowCnt := 1;
+  End;
+  QEFormatResult(QERes^);
+End;
+
+{ ---- UNION / INTERSECT / EXCEPT (demande 171) -------------------
+  Avant : chaque branche affichait son propre resultat avant le
+  resultat combine, et chaque operation reservait deux zones de 9 Mo.
+  Les branches s executent maintenant sans affichage (QESelQuiet) ;
+  leurs resultats sont gardes dans des zones reutilisees (echange de
+  pointeurs, pas de copie). }
+
+Const
+  QE_SETOP_DEPTH = 4;
+
+Var
+  QESetBuf   : Array[0..QE_SETOP_DEPTH * 2 - 1] Of TQEResultPtr;
+  QESetDepth : Integer;
+
+Procedure QEExecSetOp(Root : Integer);
+Var
+  LeftChild, RightChild : Integer;
+  L, R, T : TQEResultPtr;
+  SvQuiet : Boolean;
+  D       : Integer;
+
+  Procedure RunBranch(N : Integer);
+  Begin
+    If ASTPool[N].Kind = ND_SELECT_STMT Then
+      QEExecSelect(N)
+    Else If (ASTPool[N].Kind = ND_UNION) Or
+            (ASTPool[N].Kind = ND_INTERSECT_OP) Or
+            (ASTPool[N].Kind = ND_EXCEPT_OP) Then
+      QEExecSetOp(N);
+  End;
+
+Begin
+  If (Root < 0) Or (Root >= ASTCount) Or (ASTPool[Root].ChildCnt < 2) Then
+  Begin
+    OutputLine('-- Erreur : operateur ensembliste necessite 2 operandes');
+    Exit;
+  End;
+  If QESetDepth >= QE_SETOP_DEPTH Then
+  Begin
+    QEUnsupported('plus de ' + IntToStr(QE_SETOP_DEPTH) + ' UNION imbriques');
+    Exit;
+  End;
+  D := QESetDepth;
+  Inc(QESetDepth);
+  LeftChild  := ASTPool[Root].Children[0];
+  RightChild := ASTPool[Root].Children[1];
+  SvQuiet := QESelQuiet;
+  QESelQuiet := True;
+
+  { branche gauche : son resultat (QERes) passe dans QESetBuf[2D] }
+  QEEnsureRes;
+  RunBranch(LeftChild);
+  QEEnsureRes;
+  If QESetBuf[2 * D] = Nil Then New(QESetBuf[2 * D]);
+  L := QERes;
+  QERes := QESetBuf[2 * D];
+  QESetBuf[2 * D] := L;
+  QERes^.ColCnt := 0;
+  QERes^.RowCnt := 0;
+
+  { branche droite }
+  RunBranch(RightChild);
+  QEEnsureRes;
+  If QESetBuf[2 * D + 1] = Nil Then New(QESetBuf[2 * D + 1]);
+  R := QERes;
+  QERes := QESetBuf[2 * D + 1];
+  QESetBuf[2 * D + 1] := R;
+  QESelQuiet := SvQuiet;
+  Dec(QESetDepth);
+
+  If Not QESetOpCompatible(L^, R^) Then
+  Begin
+    OutputLine('-- Erreur : nombre de colonnes incompatible pour ' +
+               ASTPool[Root].Text);
+    Exit;
+  End;
+
+  QERes^.ColCnt := 0;
+  QERes^.RowCnt := 0;
+  Case ASTPool[Root].Kind Of
+    ND_UNION :
+      QEExecUnion(L^, R^, Pos('ALL', StrUpperCase(ASTPool[Root].Text)) > 0,
+                  QERes^);
+    ND_INTERSECT_OP :
+      QEExecIntersect(L^, R^, QERes^);
+    ND_EXCEPT_OP :
+      QEExecExcept(L^, R^, QERes^);
+  End;
+  T := Nil;
+  If T <> Nil Then ;
+  QERowCount := QERes^.RowCnt;
+  If Not QESelQuiet Then QEFormatResult(QERes^);
 End;
 
 { ---- TODO 26 : Implementations des fonctions Forward ----------- }
@@ -23589,6 +24554,7 @@ Var
   CName : TTokenText;
   Idx   : Integer;
   Sel   : Integer;
+  T     : TQEResultPtr;
 Begin
   CName := ASTPool[Node].Text;
   Idx := FindCursorByName(CName);
@@ -23614,25 +24580,16 @@ Begin
     Exit;
   End;
 
-  { Executer le SELECT et capturer le result set }
-  If CursorRes[Idx] <> Nil Then
-  Begin
-    Dispose(CursorRes[Idx]);
-    CursorRes[Idx] := Nil;
-  End;
-
-  New(CursorRes[Idx]);
-  FillChar(CursorRes[Idx]^, SizeOf(TQEResult), 0);
-
-  { Sauvegarder et remplacer le result set global }
-  If QERes <> Nil Then
-    Dispose(QERes);
-  New(QERes);
-  FillChar(QERes^, SizeOf(TQEResult), 0);
+  { Executer le SELECT sans l afficher ; le curseur garde la zone de
+    resultats (echange de pointeurs : pas de copie de 9 Mo) }
+  QEEnsureRes;
+  QESelQuiet := True;
   QEExecSelect(Sel);
-
-  { Copier le result set dans le curseur }
-  CursorRes[Idx]^ := QERes^;
+  QESelQuiet := False;
+  T := CursorRes[Idx];
+  CursorRes[Idx] := QERes;
+  QERes := T;
+  QEEnsureRes;
   CursorRow[Idx]  := -1;  { avant la premiere ligne }
   CursorOpen[Idx] := True;
   FetchStatus     := -1;  { pas encore fetche }
@@ -23645,6 +24602,8 @@ End;
 
 Procedure ExecSetVar(Node : Integer);
 Var
+  P, Id, B : Integer;
+  Op      : TTokenText;
   VName   : TTokenText;
   V       : TSqlValue;
   DummyR  : TQERow;
@@ -23654,12 +24613,23 @@ Begin
   { Evaluer l expression enfant }
   If ASTPool[Node].ChildCnt > 0 Then
   Begin
-    FillChar(DummyR, SizeOf(DummyR), 0);
-    New(DRS);
-    FillChar(DRS^, SizeOf(TQEResult), 0);
+    DummyR.ColCnt := 0;
+    DRS := QEEmptyP;
     V := QEEvalExpr(ASTPool[Node].Children[0], DummyR, DRS^);
+    { SET @v += expr (demande 171 : le nom gardait ' +=') }
+    P := Pos(' ', VName);
+    If P > 0 Then
+    Begin
+      Op := Copy(VName, P + 1, 1);
+      VName := Copy(VName, 1, P - 1);
+      Id := NewNode(ND_VARIABLE, VName, ASTPool[Node].Line, ASTPool[Node].Col);
+      B := NewNode(ND_BINOP, Op, ASTPool[Node].Line, ASTPool[Node].Col);
+      AddChild(B, Id);
+      AddChild(B, ASTPool[Node].Children[0]);
+      V := QEEvalExpr(B, DummyR, DRS^);
+      If Id >= 0 Then ASTCount := Id;
+    End;
     SetUserVar(VName, V);
-    Dispose(DRS);
   End
   Else
   Begin
@@ -23685,9 +24655,8 @@ Var
 Begin
   If ASTPool[Node].ChildCnt > 0 Then
   Begin
-    FillChar(DummyR, SizeOf(DummyR), 0);
-    New(DRS);
-    FillChar(DRS^, SizeOf(TQEResult), 0);
+    DummyR.ColCnt := 0;
+    DRS := QEEmptyP;
     V := QEEvalExpr(ASTPool[Node].Children[0], DummyR, DRS^);
     If V.Valid And (Not V.IsNull) Then
       OutputLine(SqlValueToStr(V))
@@ -23695,7 +24664,6 @@ Begin
       OutputLine('NULL')
     Else
       OutputLine('');
-    Dispose(DRS);
   End;
 End;
 
@@ -23726,11 +24694,9 @@ Begin
   BodyNode := ASTPool[Node].Children[1];
   
   { Evaluer la condition }
-  FillChar(DummyR, SizeOf(DummyR), 0);
-  New(DRS);
-  FillChar(DRS^, SizeOf(TQEResult), 0);
+  DummyR.ColCnt := 0;
+  DRS := QEEmptyP;
   CondVal := QEEvalBool(CondNode, DummyR, DRS^);
-  Dispose(DRS);
   
   If CondVal Then
     ExecStatement(BodyNode)
@@ -23750,7 +24716,7 @@ Var
   CondVal            : Boolean;
   DummyR             : TQERow;
   DRS                : TQEResultPtr;
-  Iterations         : Integer;
+  Iterations         : LongInt;
 Const
   MAX_WHILE_ITERATIONS = 100000;
 Begin
@@ -23761,9 +24727,8 @@ Begin
   Iterations := 0;
   
   { Evaluer la condition initiale }
-  FillChar(DummyR, SizeOf(DummyR), 0);
-  New(DRS);
-  FillChar(DRS^, SizeOf(TQEResult), 0);
+  DummyR.ColCnt := 0;
+  DRS := QEEmptyP;
   CondVal := QEEvalBool(CondNode, DummyR, DRS^);
   
   While CondVal And (Iterations < MAX_WHILE_ITERATIONS) Do
@@ -23774,8 +24739,6 @@ Begin
     { Re-evaluer la condition }
     CondVal := QEEvalBool(CondNode, DummyR, DRS^);
   End;
-  
-  Dispose(DRS);
   
   If Iterations >= MAX_WHILE_ITERATIONS Then
     OutputLine('-- Avertissement : boucle WHILE interrompue apres ' +
@@ -23815,25 +24778,6 @@ Begin
   Else
     XTypeSupportedForCreate := False;
   End;
-End;
-
-{ ---- Nom simple (sans prefixe de schema) d un identificateur
-  eventuellement qualifie ('dbo.Clients' -> 'Clients') - meme
-  convention que QEFindTable/QEGetTableCols, qui ne comparent
-  jamais que le nom simple (aucune gestion de schema nulle part
-  ailleurs dans ce moteur - une reference qualifiee resterait de
-  toute facon introuvable si on gardait le prefixe). ---- }
-
-Function SimpleObjectName(Const FullName : TString) : TCatName;
-Var
-  P : Integer;
-Begin
-  P := Length(FullName);
-  While (P > 0) And (FullName[P] <> '.') Do Dec(P);
-  If P > 0 Then
-    SimpleObjectName := Copy(FullName, P + 1, Length(FullName) - P)
-  Else
-    SimpleObjectName := FullName;
 End;
 
 { ---- Prochain ObjectId libre - hors de la plage systeme reservee
@@ -24150,70 +25094,1385 @@ Begin
   End;
 End;
 
-{ ---- Adapte une valeur litterale evaluee (QEEvalExpr) a la colonne
-  cible : NULL toujours accepte (les contraintes NOT NULL ne sont
-  PAS appliquees dans cette portee, voir le plan) ; sinon la
-  categorie (SqlTypeCategory - deja utilisee par DecodeSqlValue)
-  doit correspondre, avec un seul elargissement implicite admis
-  (entier litteral vers colonne DECIMAL/FLOAT/REAL, cas courant) -
-  jamais une chaine vers une colonne numerique ou l inverse. ---- }
+{ ============================================================
+  DEMANDE 171 - CONVERSION D UNE VALEUR VERS LE TYPE D UNE COLONNE
+  ============================================================
+  Avant : CoerceLiteralForColumn refusait une chaine pour une colonne
+  numerique ou date, et ne remplissait pas la valeur entiere mise a
+  l echelle d une colonne DECIMAL : toute valeur DECIMAL etait
+  ecrite 0. QEPrepareForColumn suit SQL Server : chaine -> nombre ou
+  date si elle en a la forme, nombre -> chaine, DECIMAL arrondi a son
+  echelle, depassement et troncature de chaine signales (rien n est
+  alors ecrit), NOT NULL respecte. }
 
-Function CoerceLiteralForColumn(Const Src : TSqlValue; TargetXT : Byte;
-                                 Var Dst : TSqlValue) : Boolean;
+Function QEDigits(Const S : TString; P, N : Integer; Var R : Integer) : Boolean;
 Var
-  TargetCat : Byte;
+  I : Integer;
 Begin
-  Dst := Src;
-  Dst.XType := TargetXT;
-  CoerceLiteralForColumn := True;
-  If Src.IsNull Then Exit;
-
-  TargetCat := SqlTypeCategory(TargetXT);
-  If TargetCat = Src.Category Then Exit;
-  If (TargetCat = SQLCAT_DECIMAL) And (Src.Category = SQLCAT_INTEGER) Then
+  QEDigits := False;
+  R := 0;
+  If (P < 1) Or (P + N - 1 > Length(S)) Then Exit;
+  For I := P To P + N - 1 Do
   Begin
-    Dst.FloatVal := Src.IntVal;
+    If (S[I] < '0') Or (S[I] > '9') Then Exit;
+    R := R * 10 + Ord(S[I]) - 48;
+  End;
+  QEDigits := True;
+End;
+
+{ 'AAAA-MM-JJ', 'AAAAMMJJ', suivis ou non de ' HH:MM[:SS[.fff]]' ou 'T' }
+Function QEStrToDateTime(Const S0 : TString; Var V : TSqlValue) : Boolean;
+Var
+  S : TString;
+  Y, Mo, D, H, Mi, Se, P, Dim : Integer;
+Begin
+  QEStrToDateTime := False;
+  S := S0;
+  While (Length(S) > 0) And (S[1] = ' ') Do Delete(S, 1, 1);
+  While (Length(S) > 0) And (S[Length(S)] = ' ') Do Dec(S[0]);
+  H := 0; Mi := 0; Se := 0; Y := 0; Mo := 0; D := 0;
+  If (Length(S) >= 10) And (S[5] = '-') And (S[8] = '-') And
+     QEDigits(S, 1, 4, Y) And QEDigits(S, 6, 2, Mo) And QEDigits(S, 9, 2, D) Then
+    P := 11
+  Else If (Length(S) >= 8) And QEDigits(S, 1, 4, Y) And
+          QEDigits(S, 5, 2, Mo) And QEDigits(S, 7, 2, D) Then
+    P := 9
+  Else
+    Exit;
+  If P <= Length(S) Then
+  Begin
+    If (S[P] <> ' ') And (S[P] <> 'T') Then Exit;
+    Inc(P);
+    If Not QEDigits(S, P, 2, H) Then Exit;
+    If (P + 2 > Length(S)) Or (S[P + 2] <> ':') Then Exit;
+    If Not QEDigits(S, P + 3, 2, Mi) Then Exit;
+    P := P + 5;
+    If (P <= Length(S)) And (S[P] = ':') Then
+    Begin
+      If Not QEDigits(S, P + 1, 2, Se) Then Exit;
+      P := P + 3;
+      If (P <= Length(S)) And (S[P] = '.') Then
+      Begin
+        Inc(P);
+        While (P <= Length(S)) And (S[P] >= '0') And (S[P] <= '9') Do Inc(P);
+      End;
+    End;
+    If P <= Length(S) Then Exit;
+  End;
+  If (Y < 1) Or (Mo < 1) Or (Mo > 12) Or (D < 1) Or
+     (H > 23) Or (Mi > 59) Or (Se > 59) Then Exit;
+  Case Mo Of
+    4, 6, 9, 11 : Dim := 30;
+    2 :
+      If ((Y Mod 4 = 0) And (Y Mod 100 <> 0)) Or (Y Mod 400 = 0) Then
+        Dim := 29
+      Else
+        Dim := 28;
+  Else
+    Dim := 31;
+  End;
+  If D > Dim Then Exit;
+  V.IsNull   := False;
+  V.Valid    := True;
+  V.Category := SQLCAT_DATETIME;
+  V.XType    := XT_DATETIME;
+  V.Year     := Y;
+  V.Month    := Mo;
+  V.Day      := D;
+  V.Hour     := H;
+  V.Minute   := Mi;
+  V.Second   := Se;
+  V.Frac     := 0;
+  QEStrToDateTime := True;
+End;
+
+Var
+  QEConvErr : TString;          { message de la derniere conversion refusee }
+
+Function QETypeLabel(XT : Byte; MaxLen : Word; Prec, Scale : Byte) : TString;
+Var
+  N : TString;
+Begin
+  N := XTypeToName(XT);
+  Case XT Of
+    XT_CHAR, XT_VARCHAR : N := N + '(' + IntToStr(MaxLen) + ')';
+    XT_NCHAR, XT_NVARCHAR : N := N + '(' + IntToStr(MaxLen Div 2) + ')';
+    XT_DECIMAL, XT_NUMERIC :
+      N := N + '(' + IntToStr(Prec) + ',' + IntToStr(Scale) + ')';
+  End;
+  QETypeLabel := N;
+End;
+
+Function QEPrepareForColumn(Const Src : TSqlValue; XT : Byte; MaxLen : Word;
+                             Prec, Scale : Byte; Nullable : Boolean;
+                             Const ColName : TString;
+                             Var Dst : TSqlValue) : Boolean;
+Var
+  F, Lim, Pw : Real;
+  R          : Real;
+  L, I       : Integer;
+  Cat        : Byte;
+  S          : TString;
+  Ok         : Boolean;
+  Big        : Boolean;
+
+  Procedure Fail(Const Why : TString);
+  Begin
+    QEConvErr := '-- Erreur : colonne ''' + ColName + ''' (' +
+                 QETypeLabel(XT, MaxLen, Prec, Scale) + ') : ' + Why;
+  End;
+
+Begin
+  QEPrepareForColumn := False;
+  InitSqlValue(Dst);
+  Dst.XType := XT;
+  Dst.Valid := True;
+  Dst.IsNull := True;
+  If Src.IsNull Then
+  Begin
+    If Not Nullable Then
+    Begin
+      Fail('NULL refuse (NOT NULL)');
+      Exit;
+    End;
+    QEPrepareForColumn := True;
     Exit;
   End;
-  CoerceLiteralForColumn := False;
+  Dst.IsNull := False;
+  Cat := SqlTypeCategory(XT);
+  Dst.Category := Cat;
+
+  Case Cat Of
+    SQLCAT_INTEGER :
+    Begin
+      Big := (Src.XType = XT_BIGINT) And (Src.Category = SQLCAT_INTEGER);
+      If Src.Category = SQLCAT_INTEGER Then
+      Begin
+        F := Src.IntVal;
+        If Big Then F := Src.HiVal * 4294967296.0 +
+          (Src.IntVal And $7FFFFFFF) + Ord(Src.IntVal < 0) * 2147483648.0;
+      End
+      Else If Src.Category = SQLCAT_DECIMAL Then
+      Begin
+        F := QEValToFloat(Src);
+        If (F >= 1.0E18) Or (F <= -1.0E18) Then
+        Begin
+          Fail('depassement arithmetique');
+          Exit;
+        End;
+        F := Int(F);              { vers zero, comme SQL Server }
+      End
+      Else If Src.Category = SQLCAT_STRING Then
+      Begin
+        S := StrUpperCase(Src.StrVal);
+        While (Length(S) > 0) And (S[Length(S)] = ' ') Do Dec(S[0]);
+        While (Length(S) > 0) And (S[1] = ' ') Do Delete(S, 1, 1);
+        If (XT = XT_BIT) And (S = 'TRUE') Then S := '1';
+        If (XT = XT_BIT) And (S = 'FALSE') Then S := '0';
+        Ok := QEStrToNum(S, F);
+        For I := 1 To Length(S) Do
+          If (S[I] = '.') Or (S[I] = 'E') Then Ok := False;
+        If Not Ok Then
+        Begin
+          Fail('conversion impossible de ''' + Src.StrVal + '''');
+          Exit;
+        End;
+      End
+      Else
+      Begin
+        Fail('conversion impossible');
+        Exit;
+      End;
+      Case XT Of
+        XT_BIT :
+          If F <> 0 Then F := 1;
+        XT_TINYINT :
+          Ok := (F >= 0) And (F <= 255);
+        XT_SMALLINT :
+          Ok := (F >= -32768.0) And (F <= 32767.0);
+        XT_INT :
+          Ok := (F >= -2147483648.0) And (F <= 2147483647.0);
+        XT_BIGINT :
+          Ok := (F >= -9.2233720368547758E18) And (F <= 9.2233720368547758E18);
+      End;
+      If (XT <> XT_BIT) And Not Ok Then
+      Begin
+        Fail('depassement arithmetique');
+        Exit;
+      End;
+      If XT = XT_BIGINT Then
+      Begin
+        If Big Then
+        Begin
+          Dst.IntVal := Src.IntVal;
+          Dst.HiVal := Src.HiVal;
+        End
+        Else If (F >= -2147483648.0) And (F <= 2147483647.0) Then
+        Begin
+          Dst.IntVal := Trunc(F);
+          If Dst.IntVal < 0 Then Dst.HiVal := -1 Else Dst.HiVal := 0;
+        End
+        Else
+        Begin
+          R := Int(F / 4294967296.0);
+          If R * 4294967296.0 > F Then R := R - 1;
+          Dst.HiVal := Trunc(R);
+          F := F - R * 4294967296.0;
+          If F >= 2147483648.0 Then
+            Dst.IntVal := Trunc(F - 4294967296.0)
+          Else
+            Dst.IntVal := Trunc(F);
+        End;
+      End
+      Else
+        Dst.IntVal := Trunc(F);
+    End;
+
+    SQLCAT_DECIMAL :
+    Begin
+      If Src.Category = SQLCAT_STRING Then
+      Begin
+        S := Src.StrVal;
+        While (Length(S) > 0) And (S[Length(S)] = ' ') Do Dec(S[0]);
+        While (Length(S) > 0) And (S[1] = ' ') Do Delete(S, 1, 1);
+        If Not QEStrToNum(S, F) Then
+        Begin
+          Fail('conversion impossible de ''' + Src.StrVal + '''');
+          Exit;
+        End;
+      End
+      Else If (Src.Category = SQLCAT_INTEGER) Or
+              (Src.Category = SQLCAT_DECIMAL) Then
+        F := QEValToFloat(Src)
+      Else
+      Begin
+        Fail('conversion impossible');
+        Exit;
+      End;
+      If (XT = XT_DECIMAL) Or (XT = XT_NUMERIC) Then
+      Begin
+        Pw := 1;
+        For I := 1 To Scale Do Pw := Pw * 10;
+        Lim := 1;
+        For I := 1 To Prec Do Lim := Lim * 10;
+        If (F * Pw >= Lim - 0.5) Or (F * Pw <= -(Lim - 0.5)) Then
+        Begin
+          Fail('depassement arithmetique');
+          Exit;
+        End;
+        If F >= 0 Then R := Int(F * Pw + 0.5)
+        Else R := -Int(-F * Pw + 0.5);
+        Dst.IntVal := Trunc(R);
+        Dst.FloatVal := R / Pw;
+        Dst.Scale := Scale;
+        Dst.Prec := Prec;
+        If R < 0 Then Dst.Sign := 0 Else Dst.Sign := 1;
+      End
+      Else
+      Begin
+        If (XT = XT_REAL) And ((F > 3.4E38) Or (F < -3.4E38)) Then
+        Begin
+          Fail('depassement arithmetique');
+          Exit;
+        End;
+        Dst.FloatVal := F;
+      End;
+    End;
+
+    SQLCAT_STRING :
+    Begin
+      If Src.Category = SQLCAT_STRING Then
+        S := Src.StrVal
+      Else
+        S := SqlValueToStr(Src);
+      L := Length(S);
+      While (L > 0) And (S[L] = ' ') Do Dec(L);
+      I := MaxLen;
+      If (XT = XT_NCHAR) Or (XT = XT_NVARCHAR) Then I := MaxLen Div 2;
+      If (MaxLen > 0) And (MaxLen < 8001) And (L > I) Then
+      Begin
+        Fail('chaine trop longue (' + IntToStr(L) + ' caracteres)');
+        Exit;
+      End;
+      If (Length(S) > I) And (MaxLen > 0) And (MaxLen < 8001) Then
+        S[0] := Chr(I);
+      Dst.StrVal := S;
+    End;
+
+    SQLCAT_DATETIME :
+    Begin
+      If (XT <> XT_DATE) And (XT <> XT_DATETIME) Then
+      Begin
+        Fail('type non modifiable par SQLCMD');
+        Exit;
+      End;
+      If Src.Category = SQLCAT_DATETIME Then
+      Begin
+        Dst := Src;
+        Dst.Category := SQLCAT_DATETIME;
+      End
+      Else If (Src.Category = SQLCAT_STRING) And
+              QEStrToDateTime(Src.StrVal, Dst) Then
+      Else
+      Begin
+        Fail('conversion impossible de ''' + SqlValueToStr(Src) + '''');
+        Exit;
+      End;
+      Dst.XType := XT;
+      If XT = XT_DATE Then
+      Begin
+        Dst.Hour := 0; Dst.Minute := 0; Dst.Second := 0; Dst.Frac := 0;
+      End
+      Else If Dst.Year < 1753 Then
+      Begin
+        Fail('date hors de la plage du type datetime');
+        Exit;
+      End;
+    End;
+  Else
+    Fail('type non modifiable par SQLCMD');
+    Exit;
+  End;
+  QEPrepareForColumn := True;
+End;
+
+{ ============================================================
+  DEMANDE 171 - UPDATE, DELETE, TRUNCATE, CREATE/DROP INDEX, DROP TABLE
+  ============================================================
+  Avant la demande 171, ces instructions etaient analysees puis
+  ignorees : rien n etait ecrit dans le .MDF (et la commande
+  "Supprimer l enregistrement" de SQL Developer, qui envoie un
+  DELETE TOP (1), restait sans effet).
+
+  UPDATE et DELETE parcourent les pages de donnees de la table (meme
+  parcours que QETableScan), decodent chaque ligne (QEDecodeRow),
+  evaluent le WHERE complet (QEEvalBool : AND/OR/NOT, LIKE, IN,
+  BETWEEN, IS NULL, fonctions...) et reconstruisent la page : les
+  lignes gardees sont recopiees telles quelles, les lignes supprimees
+  disparaissent (la place est recuperee), les lignes modifiees sont
+  reencodees par BuildDataRow. Une ligne modifiee qui ne tient plus
+  dans sa page est mise de cote puis ajoutee apres le parcours (elle
+  n est donc jamais modifiee deux fois). Une instruction UPDATE est
+  atomique : en cas d erreur (conversion, depassement, cle en double)
+  le journal des pages remet la base dans son etat d avant.
+
+  Index : CREATE INDEX ecrit l index dans le catalogue (sysidxstats +
+  sysiscols), relu par sp_helpindex, SHOWPLAN et la commande .indexes.
+  SQLCMD ne construit pas d arbre B : les SELECT lisent toujours la
+  table entiere, et il n y a donc rien d autre a tenir a jour quand
+  les donnees changent. Un index UNIQUE est verifie a sa creation et
+  a chaque INSERT / UPDATE (Msg 2601 et annulation de l instruction). }
+
+Const
+  MAX_OVF_PG = {$IFDEF FPC}256{$ELSE}64{$ENDIF};
+  DML_DELETE = 1;
+  DML_UPDATE = 2;
+  DML_CATKEY = 3;               { lignes du catalogue d un objet }
+
+Var
+  QEDmlHdr   : TQEColsOnly;     { colonnes de la table modifiee   }
+  QEDmlRow   : TQERow;          { ligne decodee                   }
+  QEDmlPage  : TMdfPageBuf;     { page lue                        }
+  QEDmlNew   : TMdfPageBuf;     { page reconstruite               }
+  QEDmlRowBuf: TMdfPageBuf;     { ligne encodee                   }
+  QEDmlCInfo : TEncColArr;
+  QEDmlVals  : TEncValArr;
+  QEOvfPg    : Array[0..MAX_OVF_PG - 1] Of TMdfPageBufPtr;
+  QEOvfCnt   : Integer;         { pages de debordement utilisees  }
+  QEOvfPos   : Word;            { position libre dans la derniere }
+  QEOvfRows  : LongInt;
+  { parametres du parcours }
+  QEDmlMode  : Integer;
+  QEDmlWhere : Integer;
+  QEDmlLeft  : LongInt;         { TOP : lignes encore permises (-1 : pas de limite) }
+  QEDmlKey4, QEDmlKey8 : LongInt;
+  QEDmlUseK8 : Boolean;
+  QEDmlSetN  : Integer;
+  QEDmlSetCol: Array[0..MAX_QE_COLS - 1] Of Integer;
+  QEDmlSetExp: Array[0..MAX_QE_COLS - 1] Of Integer;
+  QEDmlErr   : Boolean;
+
+Type
+  TQEKeyPos = Array[0..QE_MAX_KEYS - 1] Of Integer;
+
+Function QEDmlHdrPtr : TQEResultPtr;
+Begin
+  QEDmlHdrPtr := TQEResultPtr(@QEDmlHdr);
+End;
+
+{ Colonnes d une table dans QEDmlHdr (avec alias) ; False si absente }
+Function QEDmlOpenTable(Const TblName, Alias : TTokenText; Var ObjId : LongInt) : Boolean;
+Var
+  TblIdx, I : Integer;
+Begin
+  QEDmlOpenTable := False;
+  If Not CatalogValid Then
+  Begin
+    OutputLine('-- Erreur : catalogue systeme non charge (option -S base.mdf)');
+    Exit;
+  End;
+  TblIdx := QEFindTable(TblName);
+  If TblIdx < 0 Then
+  Begin
+    OutputLine('-- Erreur : table ''' + TblName + ''' introuvable');
+    Exit;
+  End;
+  ObjId := SysObjects[TblIdx].ObjectId;
+  QEGetTableCols(ObjId, QEDmlHdrPtr^);
+  For I := 0 To QEDmlHdr.ColCnt - 1 Do QEDmlHdr.Cols[I].Qual := Alias;
+  If QEDmlHdr.ColCnt = 0 Then
+  Begin
+    OutputLine('-- Erreur : aucune colonne trouvee pour la table ''' + TblName + '''');
+    Exit;
+  End;
+  QEDmlOpenTable := True;
+End;
+
+{ ---- Lignes mises de cote (ne tiennent plus dans leur page) ---- }
+Procedure QEOvfReset;
+Begin
+  QEOvfCnt := 0;
+  QEOvfPos := 0;
+  QEOvfRows := 0;
+End;
+
+Function QEOvfAdd(Const Buf : TMdfPageBuf; Ofs, Len : Word) : Boolean;
+Var
+  I : Word;
+Begin
+  QEOvfAdd := False;
+  If (QEOvfCnt = 0) Or (LongInt(QEOvfPos) + Len + 2 > MDF_PAGE_SIZE) Then
+  Begin
+    If QEOvfCnt >= MAX_OVF_PG Then Exit;
+    If QEOvfPg[QEOvfCnt] = Nil Then New(QEOvfPg[QEOvfCnt]);
+    FillChar(QEOvfPg[QEOvfCnt]^, MDF_PAGE_SIZE, 0);
+    Inc(QEOvfCnt);
+    QEOvfPos := 0;
+  End;
+  WriteWord(QEOvfPg[QEOvfCnt - 1]^, QEOvfPos, Len);
+  For I := 0 To Len - 1 Do
+    QEOvfPg[QEOvfCnt - 1]^[QEOvfPos + 2 + I] := Buf[Ofs + I];
+  QEOvfPos := QEOvfPos + 2 + Len;
+  Inc(QEOvfRows);
+  QEOvfAdd := True;
+End;
+
+{ Ajouter toutes les lignes mises de cote a la table }
+Function QEOvfFlush(ObjId : LongInt) : Boolean;
+Var
+  P, I    : Integer;
+  RP, Len : Word;
+  PageNum : LongInt;
+  Last    : Word;
+Begin
+  QEOvfFlush := False;
+  For P := 0 To QEOvfCnt - 1 Do
+  Begin
+    RP := 0;
+    If P = QEOvfCnt - 1 Then Last := QEOvfPos Else Last := MDF_PAGE_SIZE;
+    While RP + 2 <= Last Do
+    Begin
+      Len := ReadWord(QEOvfPg[P]^, RP);
+      If (Len = 0) Or (RP + 2 + Len > Last) Then Break;
+      For I := 0 To Len - 1 Do QEDmlRowBuf[I] := QEOvfPg[P]^[RP + 2 + I];
+      PageNum := FindOrAllocateDataPage(ObjId, Len);
+      If (PageNum < 0) Or (Not AppendRowToPage(PageNum, QEDmlRowBuf, Len)) Then
+        Exit;
+      RP := RP + 2 + Len;
+    End;
+  End;
+  QEOvfReset;
+  QEOvfFlush := True;
+End;
+
+{ Valeurs d une ligne, converties pour l encodage (QEDmlVals) ; les
+  colonnes de SET recoivent leur nouvelle valeur. False si une valeur
+  est refusee (message dans QEConvErr). }
+Function QEDmlPrepareRow(ForUpdate : Boolean) : Boolean;
+Var
+  K, S, CI : Integer;
+  V        : TSqlValue;
+  SC       : Integer;
+  IsSet    : Boolean;
+Begin
+  QEDmlPrepareRow := False;
+  For K := 0 To QEDmlHdr.ColCnt - 1 Do
+  Begin
+    SC := QEDmlHdr.Cols[K].ColIdx;
+    V := QEDmlRow.Vals[K];
+    IsSet := False;
+    If ForUpdate Then
+      For S := 0 To QEDmlSetN - 1 Do
+        If QEDmlSetCol[S] = K Then
+        Begin
+          V := QEEvalExpr(QEDmlSetExp[S], QEDmlRow, QEDmlHdrPtr^);
+          IsSet := True;
+          If QEDivZero Or QEIntOvf Then
+          Begin
+            { division par zero ou depassement : l instruction est
+              arretee (et annulee), comme dans SQL Server ; le message
+              Msg 8134 / 8115 est ecrit par ExecStatement }
+            QEConvErr := '';
+            Exit;
+          End;
+        End;
+    If (Not V.IsNull) And (V.Category = SQLCAT_STRING) And
+       (Length(V.StrVal) >= MAX_SQL_VALUE_STR) And
+       (SysColumns[SC].MaxLen > MAX_SQL_VALUE_STR) Then
+    Begin
+      QEConvErr := '-- Erreur : colonne ''' + SysColumns[SC].Name +
+        ''' : valeur de plus de ' + IntToStr(MAX_SQL_VALUE_STR) +
+        ' caracteres, que SQLCMD ne sait pas reecrire';
+      Exit;
+    End;
+    CI := SC;
+    QEDmlCInfo[K].XType  := SysColumns[CI].XType;
+    QEDmlCInfo[K].MaxLen := SysColumns[CI].MaxLen;
+    QEDmlCInfo[K].Prec   := SysColumns[CI].Prec;
+    QEDmlCInfo[K].Scale  := SysColumns[CI].Scale;
+    If Not QEPrepareForColumn(V, SysColumns[CI].XType, SysColumns[CI].MaxLen,
+             SysColumns[CI].Prec, SysColumns[CI].Scale,
+             SysColumns[CI].Nullable Or (Not IsSet),
+             SysColumns[CI].Name, QEDmlVals[K]) Then
+      Exit;
+  End;
+  QEDmlPrepareRow := True;
+End;
+
+{ ---- Reconstruire une page --------------------------------------
+  Retourne le nombre de lignes supprimees / modifiees, -1 en cas
+  d erreur (rien n est alors ecrit pour cette page). }
+Function QEDmlRewritePage(PageNum : LongInt) : LongInt;
+Var
+  Hdr     : TMdfPageHeader;
+  Slots   : TMdfSlotArray;
+  RH      : TMdfRowHeader;
+  SC, J   : Integer;
+  RowOfs  : Word;
+  NFree   : Word;
+  NSlot   : Word;
+  Changed : Boolean;
+  Match   : Boolean;
+  Cnt     : LongInt;
+  RowLen  : Word;
+
+  { Placer une ligne (Buf[Ofs..Ofs+Len-1]) dans la nouvelle page, ou
+    la mettre de cote si elle n y tient plus }
+  Function Place(Const Buf : TMdfPageBuf; Ofs, Len : Word) : Boolean;
+  Begin
+    Place := True;
+    If LongInt(NFree) + Len + LongInt(NSlot + 1) * MDF_SLOT_ENTRY_SIZE <= MDF_PAGE_SIZE Then
+    Begin
+      Move(Buf[Ofs], QEDmlNew[NFree], Len);
+      WriteWord(QEDmlNew, MDF_PAGE_SIZE - MDF_SLOT_ENTRY_SIZE * (NSlot + 1), NFree);
+      NFree := NFree + Len;
+      Inc(NSlot);
+    End
+    Else If Not QEOvfAdd(Buf, Ofs, Len) Then
+    Begin
+      QEConvErr := '-- Erreur : trop de lignes agrandies par UPDATE (' +
+                   IntToStr(MAX_OVF_PG) + ' pages au plus)';
+      Place := False;
+    End;
+  End;
+
+Begin
+  QEDmlRewritePage := -1;
+  If Not SeekPage(PageNum, QEDmlPage) Then Exit;
+  ParsePageHeader(QEDmlPage, Hdr);
+  SC := Hdr.SlotCnt;
+  If SC > MDF_MAX_SLOTS Then SC := MDF_MAX_SLOTS;
+  ReadSlotArray(QEDmlPage, SC, Slots);
+  FillChar(QEDmlNew, SizeOf(QEDmlNew), 0);
+  Move(QEDmlPage[0], QEDmlNew[0], MDF_PAGE_HDR_SIZE);
+  NFree := MDF_PAGE_HDR_SIZE;
+  NSlot := 0;
+  Changed := False;
+  Cnt := 0;
+  For J := 0 To SC - 1 Do
+  Begin
+    RowOfs := Slots[J];
+    If (RowOfs < MDF_PAGE_HDR_SIZE) Or (RowOfs >= MDF_PAGE_SIZE) Then
+    Begin
+      Changed := True;
+      Continue;
+    End;
+    ParseRowHeader(QEDmlPage, RowOfs, RH);
+    If (Not RH.Valid) Or (RH.RowSize < 4) Or
+       (LongInt(RowOfs) + RH.RowSize > MDF_PAGE_SIZE) Then
+    Begin
+      QEConvErr := '-- Erreur : ligne illisible (page ' + IntToStr(PageNum) +
+                   ', slot ' + IntToStr(J) + ') : page laissee intacte';
+      Exit;
+    End;
+    Match := False;
+    If (RH.StatusA And $01) <> 0 Then
+    Begin
+      { ghost record : retire si la page est reecrite }
+      Changed := True;
+      Continue;
+    End;
+    If QEDmlMode = DML_CATKEY Then
+      Match := (ReadLong(QEDmlPage, RowOfs + 4) = QEDmlKey4) And
+               ((Not QEDmlUseK8) Or (ReadLong(QEDmlPage, RowOfs + 8) = QEDmlKey8))
+    Else If QEDmlLeft <> 0 Then
+    Begin
+      QEDecodeRow(QEDmlPage, RowOfs, QEDmlHdrPtr^, QEDmlRow);
+      If QEDmlWhere < 0 Then Match := True
+      Else Match := QEEvalBool(QEDmlWhere, QEDmlRow, QEDmlHdrPtr^);
+    End;
+    If Match Then
+    Begin
+      Changed := True;
+      Inc(Cnt);
+      If QEDmlLeft > 0 Then Dec(QEDmlLeft);
+      If QEDmlMode = DML_UPDATE Then
+      Begin
+        If Not QEDmlPrepareRow(True) Then Exit;
+        BuildDataRow(QEDmlCInfo, QEDmlVals, QEDmlHdr.ColCnt, QEDmlRowBuf, RowLen);
+        If Not Place(QEDmlRowBuf, 0, RowLen) Then Exit;
+      End;
+    End
+    Else
+      If Not Place(QEDmlPage, RowOfs, RH.RowSize) Then Exit;
+  End;
+  If Changed Then
+  Begin
+    Hdr.SlotCnt  := NSlot;
+    Hdr.FreeData := NFree;
+    Hdr.FreeCnt  := MDF_PAGE_SIZE - NFree - NSlot * MDF_SLOT_ENTRY_SIZE;
+    WritePageHeaderBuf(QEDmlNew, Hdr);
+    If Not WritePage(PageNum, QEDmlNew) Then
+    Begin
+      QEConvErr := '-- Erreur : echec d ecriture de la page ' + IntToStr(PageNum);
+      Exit;
+    End;
+  End;
+  QEDmlRewritePage := Cnt;
+End;
+
+{ Parcourir toutes les pages de donnees d un objet ; -1 si erreur }
+Function QEDmlScan(ObjId : LongInt) : LongInt;
+Var
+  Hdr   : TMdfPageHeader;
+  P, N  : LongInt;
+  Total : LongInt;
+  Last  : LongInt;
+Begin
+  QEDmlScan := -1;
+  Total := 0;
+  QEOvfReset;
+  Last := MdfPageCnt - 1;
+  For P := 0 To Last Do
+  Begin
+    If QEDmlMode <> DML_CATKEY Then
+      If QEDmlLeft = 0 Then Break;
+    If Not SeekPage(P, QEDmlPage) Then Continue;
+    ParsePageHeader(QEDmlPage, Hdr);
+    If (Hdr.PageType <> MDF_PT_DATA) Or (Hdr.ObjId <> ObjId) Then Continue;
+    N := QEDmlRewritePage(P);
+    If N < 0 Then Exit;
+    Total := Total + N;
+  End;
+  If QEOvfCnt > 0 Then
+    If Not QEOvfFlush(ObjId) Then
+    Begin
+      QEConvErr := '-- Erreur : echec d ecriture d une ligne deplacee';
+      Exit;
+    End;
+  QEDmlScan := Total;
+End;
+
+{ Retirer du catalogue les lignes (ObjId a +4, et +8 = K8 si UseK8)
+  d une table systeme }
+Procedure QECatRemove(SysObj, K4 : LongInt; UseK8 : Boolean; K8 : LongInt);
+Begin
+  QEDmlMode := DML_CATKEY;
+  QEDmlKey4 := K4;
+  QEDmlKey8 := K8;
+  QEDmlUseK8 := UseK8;
+  QEDmlScan(SysObj);
+End;
+
+{ Liberer toutes les pages de donnees d une table (TRUNCATE, DROP) }
+Function QEFreeTablePages(ObjId : LongInt) : LongInt;
+Var
+  Hdr : TMdfPageHeader;
+  P   : LongInt;
+  N   : LongInt;
+Begin
+  N := 0;
+  For P := 0 To MdfPageCnt - 1 Do
+  Begin
+    If Not SeekPage(P, QEDmlPage) Then Continue;
+    ParsePageHeader(QEDmlPage, Hdr);
+    If (Hdr.PageType <> MDF_PT_DATA) Or (Hdr.ObjId <> ObjId) Then Continue;
+    FillChar(QEDmlPage, SizeOf(QEDmlPage), 0);
+    Hdr.PageType := 0;
+    Hdr.ObjId := 0;
+    Hdr.SlotCnt := 0;
+    Hdr.FreeData := MDF_PAGE_HDR_SIZE;
+    Hdr.FreeCnt := MDF_PAGE_SIZE - MDF_PAGE_HDR_SIZE;
+    Hdr.FlagBits := MDF_FREED_MARK;
+    Hdr.HeaderVer := 1;
+    WritePageHeaderBuf(QEDmlPage, Hdr);
+    If WritePage(P, QEDmlPage) Then Inc(N);
+  End;
+  MdfPageHintClear;
+  QEFreeTablePages := N;
+End;
+
+{ ---- Index UNIQUE : verification des cles en double ---- }
+
+{ Positions (dans QEDmlHdr) des colonnes de l index IndId de ObjId }
+Function QEIndexColPos(ObjId, IndId : LongInt; Var KPos : TQEKeyPos) : Integer;
+Var
+  I, K, N, Sub : Integer;
+Begin
+  N := 0;
+  For Sub := 1 To QE_MAX_KEYS Do
+    For I := 0 To SysIcCount - 1 Do
+      If SysIdxCols[I].Valid And (SysIdxCols[I].ObjectId = ObjId) And
+         (SysIdxCols[I].IndexId = IndId) And (SysIdxCols[I].SubId = Sub) Then
+        For K := 0 To QEDmlHdr.ColCnt - 1 Do
+          If (SysColumns[QEDmlHdr.Cols[K].ColIdx].ColumnId = SysIdxCols[I].ColumnId) And
+             (N < QE_MAX_KEYS) Then
+          Begin
+            KPos[N] := K;
+            Inc(N);
+          End;
+  QEIndexColPos := N;
+End;
+
+{ Cle en double pour les colonnes KPos[0..N-1] ? (lignes lues dans un
+  jeu de travail : MAX_QE_ROWS lignes au plus). Le texte de la cle en
+  double est rendu dans Dup. }
+Function QEHasDuplicate(ObjId : LongInt; Const KPos : TQEKeyPos;
+                        N : Integer; Var Dup : TString) : Boolean;
+Var
+  W     : TQEResultPtr;
+  I, K  : Integer;
+  Same  : Boolean;
+Begin
+  QEHasDuplicate := False;
+  Dup := '';
+  W := QEPoolGet(1);
+  W^.ColCnt := QEDmlHdr.ColCnt;
+  For K := 0 To QEDmlHdr.ColCnt - 1 Do W^.Cols[K] := QEDmlHdr.Cols[K];
+  QETableScan(ObjId, W^);
+  If W^.RowCnt < 2 Then Exit;
+  For I := 0 To W^.RowCnt - 1 Do QEOrdIdx[I] := I;
+  QESKCnt := N;
+  For K := 0 To N - 1 Do
+  Begin
+    QESKCol[K] := KPos[K];
+    QESKDesc[K] := False;
+  End;
+  QESKRes := W;
+  QEMergeSortIdx(0, W^.RowCnt - 1);
+  For I := 1 To W^.RowCnt - 1 Do
+  Begin
+    Same := QESortCmp(QEOrdIdx[I], QEOrdIdx[I - 1]) = 0;
+    If Same Then
+    Begin
+      For K := 0 To N - 1 Do
+      Begin
+        If K > 0 Then Dup := Dup + ', ';
+        Dup := Dup + SqlValueToStr(W^.Rows[QEOrdIdx[I]].Vals[KPos[K]]);
+      End;
+      QEHasDuplicate := True;
+      Exit;
+    End;
+  End;
+End;
+
+{ Verifier tous les index UNIQUE d une table (QEDmlHdr ouvert) ;
+  affiche Msg 2601 et rend False s il y a une cle en double }
+Function QECheckUniqueIdx(ObjId : LongInt; Const TblName : TString) : Boolean;
+Var
+  I, N : Integer;
+  KPos  : TQEKeyPos;
+  Dup  : TString;
+Begin
+  QECheckUniqueIdx := True;
+  For I := 0 To SysIdxCount - 1 Do
+    If SysIndexes[I].Valid And (SysIndexes[I].ObjectId = ObjId) And
+       ((SysIndexes[I].Status And 8) <> 0) Then
+    Begin
+      N := QEIndexColPos(ObjId, SysIndexes[I].IndexId, KPos);
+      If N = 0 Then Continue;
+      If QEHasDuplicate(ObjId, KPos, N, Dup) Then
+      Begin
+        OutputLine('Msg 2601, Niveau 14, Etat 1 : impossible d''inserer une ' +
+          'cle en double dans ''' + TblName + ''' (index unique ''' +
+          SysIndexes[I].Name + '''). Valeur en double : (' + Dup + ').');
+        QECheckUniqueIdx := False;
+        Exit;
+      End;
+    End;
+End;
+
+Function QETableHasUnique(ObjId : LongInt) : Boolean;
+Var
+  I : Integer;
+Begin
+  QETableHasUnique := False;
+  For I := 0 To SysIdxCount - 1 Do
+    If SysIndexes[I].Valid And (SysIndexes[I].ObjectId = ObjId) And
+       ((SysIndexes[I].Status And 8) <> 0) Then
+      QETableHasUnique := True;
+End;
+
+{ ---- Debut / fin d une instruction atomique (journal des pages) ---- }
+Var
+  QEStmtMark : Integer;
+
+Procedure QEStmtBegin;
+Begin
+  QEStmtMark := JrnMarkCnt;
+  JrnPush;
+End;
+
+{ Ok : garder les changements ; sinon les annuler }
+Procedure QEStmtEnd(Ok : Boolean);
+Begin
+  If QEStmtMark >= JrnMarkCnt Then Exit;
+  If Not Ok Then
+  Begin
+    If Not JrnRollback(QEStmtMark) Then
+      OutputLine('-- Avertissement : l''instruction n''a pas pu etre ' +
+                 'entierement annulee (journal plein)');
+  End;
+  { retirer la marque de l instruction }
+  If QEStmtMark = 0 Then
+    JrnDrop(0, False)
+  Else
+    JrnMarkCnt := QEStmtMark;
+End;
+
+{ ---- Nom et alias de la table d un UPDATE / DELETE ---- }
+Function QEDmlTarget(Root : Integer; Var TblName, Alias : TTokenText) : Boolean;
+Var
+  I, C : Integer;
+Begin
+  QEDmlTarget := False;
+  For I := 0 To ASTPool[Root].ChildCnt - 1 Do
+  Begin
+    C := ASTPool[Root].Children[I];
+    If (C >= 0) And (C < ASTCount) And (ASTPool[C].Kind = ND_TABLE_REF) Then
+    Begin
+      QETableRefNames(C, TblName, Alias);
+      QEDmlTarget := True;
+      Exit;
+    End;
+  End;
+End;
+
+{ Clauses TOP, WHERE et FROM d un UPDATE / DELETE ; False si non pris
+  en charge (FROM avec jointure) }
+Function QEDmlClauses(Root : Integer; Var TblName, Alias : TTokenText) : Boolean;
+Var
+  I, C, F : Integer;
+  T, A    : TTokenText;
+Begin
+  QEDmlClauses := False;
+  QEDmlWhere := -1;
+  QEDmlLeft := -1;
+  For I := 0 To ASTPool[Root].ChildCnt - 1 Do
+  Begin
+    C := ASTPool[Root].Children[I];
+    If (C < 0) Or (C >= ASTCount) Then Continue;
+    Case ASTPool[C].Kind Of
+      ND_WHERE_CLAUSE :
+        If ASTPool[C].ChildCnt > 0 Then QEDmlWhere := ASTPool[C].Children[0];
+      ND_TOP_CLAUSE :
+      Begin
+        QEDmlLeft := 0;
+        If ASTPool[C].ChildCnt > 0 Then
+          QEDmlLeft := QEConstInt(ASTPool[C].Children[0]);
+        If QEDmlLeft < 0 Then QEDmlLeft := 0;
+        If Pos('PERCENT', ASTPool[C].Text) > 0 Then
+        Begin
+          QEUnsupported('TOP ... PERCENT dans UPDATE / DELETE');
+          Exit;
+        End;
+      End;
+      ND_FROM_CLAUSE :
+      Begin
+        { UPDATE t SET ... FROM t [alias], UPDATE a SET ... FROM t a,
+          DELETE a FROM t a : une seule table, la cible (par son nom
+          ou par son alias) }
+        F := -1;
+        If ASTPool[C].ChildCnt = 1 Then F := ASTPool[C].Children[0];
+        If (F < 0) Or (ASTPool[F].Kind <> ND_TABLE_REF) Then
+        Begin
+          QEUnsupported('FROM avec jointure dans UPDATE / DELETE');
+          Exit;
+        End;
+        QETableRefNames(F, T, A);
+        If StrUpperCase(TblName) = StrUpperCase(A) Then TblName := T
+        Else If StrUpperCase(TblName) <> StrUpperCase(T) Then
+        Begin
+          QEUnsupported('FROM avec une autre table que la cible dans UPDATE / DELETE');
+          Exit;
+        End;
+        Alias := A;
+      End;
+      ND_OUTPUT_CLAUSE :
+      Begin
+        QEUnsupported('clause OUTPUT');
+        Exit;
+      End;
+    End;
+  End;
+  QEDmlClauses := True;
+End;
+
+{ ---- DELETE [TOP (n)] [FROM] table [WHERE ...] ---- }
+Procedure ExecDeleteStmt(Root : Integer);
+Var
+  TblName, Alias : TTokenText;
+  ObjId : LongInt;
+  N     : LongInt;
+Begin
+  QERowCount := 0;
+  If Not QEDmlTarget(Root, TblName, Alias) Then Exit;
+  If Not QEDmlClauses(Root, TblName, Alias) Then Exit;
+  If Not QEDmlOpenTable(TblName, Alias, ObjId) Then Exit;
+  For N := 0 To QEDmlHdr.ColCnt - 1 Do QEDmlHdr.Cols[N].Qual := Alias;
+  QEDmlMode := DML_DELETE;
+  QEConvErr := '';
+  QEStmtBegin;
+  N := QEDmlScan(ObjId);
+  QEStmtEnd(N >= 0);
+  If N < 0 Then
+  Begin
+    If QEConvErr <> '' Then OutputLine(QEConvErr) Else QEArithMsg;
+    OutputLine('L''instruction a ete arretee.');
+    Exit;
+  End;
+  MdfPageHintClear;
+  QERowsAffected(N);
+End;
+
+{ ---- UPDATE [TOP (n)] table SET col = expr, ... [FROM t] [WHERE ...] ---- }
+Procedure ExecUpdateStmt(Root : Integer);
+Var
+  TblName, Alias : TTokenText;
+  ObjId  : LongInt;
+  N      : LongInt;
+  I, C, K, It, E, P : Integer;
+  CName  : TTokenText;
+  Op     : TTokenText;
+  B, Id  : Integer;
+  Ok     : Boolean;
+Begin
+  QERowCount := 0;
+  If Not QEDmlTarget(Root, TblName, Alias) Then Exit;
+  If Not QEDmlClauses(Root, TblName, Alias) Then Exit;
+  If Not QEDmlOpenTable(TblName, Alias, ObjId) Then Exit;
+  For K := 0 To QEDmlHdr.ColCnt - 1 Do QEDmlHdr.Cols[K].Qual := Alias;
+
+  { colonnes de SET }
+  QEDmlSetN := 0;
+  For I := 0 To ASTPool[Root].ChildCnt - 1 Do
+  Begin
+    C := ASTPool[Root].Children[I];
+    If (C < 0) Or (C >= ASTCount) Or (ASTPool[C].Kind <> ND_SET_CLAUSE) Then
+      Continue;
+    For It := 0 To ASTPool[C].ChildCnt - 1 Do
+    Begin
+      E := ASTPool[C].Children[It];
+      If (E < 0) Or (E >= ASTCount) Then Continue;
+      CName := ASTPool[E].Text;
+      Op := '';
+      P := Pos(' ', CName);
+      If P > 0 Then
+      Begin
+        Op := Copy(CName, P + 1, Length(CName) - P);
+        CName := Copy(CName, 1, P - 1);
+        If (Length(Op) > 1) And (Op[Length(Op)] = '=') Then Dec(Op[0]);
+      End;
+      If (Length(CName) > 0) And (CName[1] = '@') Then
+      Begin
+        QEUnsupported('SET @variable dans UPDATE');
+        Exit;
+      End;
+      CName := SimpleObjectName(CName);
+      K := QEFindColByName(CName, QEDmlHdrPtr^);
+      If K < 0 Then
+      Begin
+        OutputLine('Msg 207, Niveau 16, Etat 1 : nom de colonne non valide ''' +
+                   CName + '''.');
+        Exit;
+      End;
+      If (ASTPool[E].ChildCnt < 1) Or (QEDmlSetN >= MAX_QE_COLS) Then Continue;
+      B := ASTPool[E].Children[0];
+      If Op <> '' Then
+      Begin
+        { col += expr : col + (expr) }
+        Id := NewNode(ND_IDENT, CName, ASTPool[E].Line, ASTPool[E].Col);
+        P := NewNode(ND_BINOP, Op, ASTPool[E].Line, ASTPool[E].Col);
+        AddChild(P, Id);
+        AddChild(P, B);
+        B := P;
+      End;
+      QEDmlSetCol[QEDmlSetN] := K;
+      QEDmlSetExp[QEDmlSetN] := B;
+      Inc(QEDmlSetN);
+    End;
+  End;
+  If QEDmlSetN = 0 Then
+  Begin
+    OutputLine('-- Erreur : UPDATE sans SET');
+    Exit;
+  End;
+
+  QEDmlMode := DML_UPDATE;
+  QEConvErr := '';
+  QEStmtBegin;
+  N := QEDmlScan(ObjId);
+  Ok := N >= 0;
+  If Not Ok Then
+  Begin
+    If QEConvErr <> '' Then OutputLine(QEConvErr) Else QEArithMsg;
+  End;
+  If Ok And (N > 0) And QETableHasUnique(ObjId) Then
+    Ok := QECheckUniqueIdx(ObjId, TblName);
+  QEStmtEnd(Ok);
+  MdfPageHintClear;
+  If Not Ok Then
+  Begin
+    OutputLine('L''instruction a ete arretee.');
+    Exit;
+  End;
+  QERowsAffected(N);
+End;
+
+{ ---- TRUNCATE TABLE t ---- }
+Procedure ExecTruncateStmt(Root : Integer);
+Var
+  TblName, Alias : TTokenText;
+  ObjId : LongInt;
+Begin
+  If Not QEDmlTarget(Root, TblName, Alias) Then Exit;
+  If Not QEDmlOpenTable(TblName, Alias, ObjId) Then Exit;
+  QEFreeTablePages(ObjId);
+  QERowCount := 0;
+End;
+
+{ Positions des colonnes nommees dans un CREATE INDEX }
+Procedure ExecCreateIndex(Root : Integer);
+Var
+  I, C, K, N, P   : Integer;
+  IdxName, TblName, CName : TTokenText;
+  ObjId, IndId    : LongInt;
+  IsUnique, IsClu : Boolean;
+  KPos             : TQEKeyPos;
+  Dup             : TString;
+  Nm              : Integer;
+  RowLen          : Word;
+  PageNum         : LongInt;
+  Status          : LongInt;
+Begin
+  IsUnique := Pos('UNIQUE', StrUpperCase(ASTPool[Root].Text)) > 0;
+  IsClu := False;
+  IdxName := '';
+  TblName := '';
+  N := 0;
+  Nm := 0;
+  For I := 0 To ASTPool[Root].ChildCnt - 1 Do
+  Begin
+    C := ASTPool[Root].Children[I];
+    If (C < 0) Or (C >= ASTCount) Then Continue;
+    If ASTPool[C].Kind = ND_IDENT Then
+    Begin
+      If ASTPool[C].Text = 'CLUSTERED' Then IsClu := True
+      Else If ASTPool[C].Text = 'NONCLUSTERED' Then
+      Else
+      Begin
+        If Nm = 0 Then IdxName := SimpleObjectName(ASTPool[C].Text)
+        Else TblName := SimpleObjectName(ASTPool[C].Text);
+        Inc(Nm);
+      End;
+    End;
+  End;
+  If (IdxName = '') Or (TblName = '') Then Exit;
+  If Not QEDmlOpenTable(TblName, TblName, ObjId) Then Exit;
+  For I := 0 To SysIdxCount - 1 Do
+    If SysIndexes[I].Valid And (SysIndexes[I].ObjectId = ObjId) And
+       (StrUpperCase(SysIndexes[I].Name) = StrUpperCase(IdxName)) Then
+    Begin
+      OutputLine('Msg 1913, Niveau 16, Etat 1 : l''index ''' + IdxName +
+                 ''' existe deja sur la table ''' + TblName + '''.');
+      Exit;
+    End;
+  For I := 0 To ASTPool[Root].ChildCnt - 1 Do
+  Begin
+    C := ASTPool[Root].Children[I];
+    If (C < 0) Or (C >= ASTCount) Or (ASTPool[C].Kind <> ND_INDEX_COL) Then
+      Continue;
+    CName := ASTPool[C].Text;
+    P := Length(CName);
+    While (P > 0) And (CName[P] <> ' ') Do Dec(P);
+    If P > 1 Then CName := Copy(CName, 1, P - 1);
+    K := QEFindColByName(CName, QEDmlHdrPtr^);
+    If K < 0 Then
+    Begin
+      OutputLine('Msg 1911, Niveau 16, Etat 1 : colonne ''' + CName +
+                 ''' introuvable dans la table ''' + TblName + '''.');
+      Exit;
+    End;
+    If N < QE_MAX_KEYS Then
+    Begin
+      KPos[N] := K;
+      Inc(N);
+    End;
+  End;
+  If N = 0 Then
+  Begin
+    OutputLine('-- Erreur : CREATE INDEX sans colonne');
+    Exit;
+  End;
+  If IsClu Then
+    For I := 0 To SysIdxCount - 1 Do
+      If SysIndexes[I].Valid And (SysIndexes[I].ObjectId = ObjId) And
+         (SysIndexes[I].IndexId = 1) Then
+      Begin
+        OutputLine('Msg 1902, Niveau 16, Etat 3 : la table ''' + TblName +
+                   ''' a deja un index cluster.');
+        Exit;
+      End;
+  If IsUnique Then
+    If QEHasDuplicate(ObjId, KPos, N, Dup) Then
+    Begin
+      OutputLine('Msg 1505, Niveau 16, Etat 1 : CREATE UNIQUE INDEX ' +
+        'arrete : cle en double dans ''' + TblName + ''' (' + Dup + ').');
+      Exit;
+    End;
+
+  { numero d index : 1 pour un index cluster, sinon a partir de 2 }
+  If IsClu Then IndId := 1
+  Else
+  Begin
+    IndId := 2;
+    For I := 0 To SysIdxCount - 1 Do
+      If SysIndexes[I].Valid And (SysIndexes[I].ObjectId = ObjId) And
+         (SysIndexes[I].IndexId >= IndId) Then
+        IndId := SysIndexes[I].IndexId + 1;
+  End;
+  Status := 0;
+  If IsUnique Then Status := 8;
+
+  { sysidxstats : id @4, indid @8, status @12, (4 octets) @16, type @20, nom }
+  FillChar(QEDmlCInfo, SizeOf(QEDmlCInfo), 0);
+  QEDmlCInfo[0].XType := XT_INT;
+  QEDmlCInfo[1].XType := XT_INT;
+  QEDmlCInfo[2].XType := XT_INT;
+  QEDmlCInfo[3].XType := XT_INT;
+  QEDmlCInfo[4].XType := XT_TINYINT;
+  QEDmlCInfo[5].XType := XT_NVARCHAR;
+  For I := 0 To 5 Do
+  Begin
+    InitSqlValue(QEDmlVals[I]);
+    QEDmlVals[I].IsNull := False;
+    QEDmlVals[I].XType := QEDmlCInfo[I].XType;
+  End;
+  QEDmlVals[0].IntVal := ObjId;
+  QEDmlVals[1].IntVal := IndId;
+  QEDmlVals[2].IntVal := Status;
+  QEDmlVals[3].IntVal := 0;
+  If IsClu Then QEDmlVals[4].IntVal := 1 Else QEDmlVals[4].IntVal := 2;
+  QEDmlVals[5].StrVal := IdxName;
+  BuildDataRow(QEDmlCInfo, QEDmlVals, 6, QEDmlRowBuf, RowLen);
+  PageNum := FindOrAllocateDataPage(MDF_SYSOBJ_SYSIDXSTATS, RowLen);
+  If (PageNum < 0) Or Not AppendRowToPage(PageNum, QEDmlRowBuf, RowLen) Then
+  Begin
+    OutputLine('-- Erreur : echec d ecriture de l index dans le catalogue');
+    Exit;
+  End;
+  If SysIdxCount < MAX_SYS_INDEXES Then
+  Begin
+    SysIndexes[SysIdxCount].ObjectId := ObjId;
+    SysIndexes[SysIdxCount].IndexId  := IndId;
+    SysIndexes[SysIdxCount].Name     := IdxName;
+    If IsClu Then SysIndexes[SysIdxCount].IdxType := 1
+    Else SysIndexes[SysIdxCount].IdxType := 2;
+    SysIndexes[SysIdxCount].Status   := Status;
+    SysIndexes[SysIdxCount].Valid    := True;
+    Inc(SysIdxCount);
+  End;
+
+  { sysiscols : idmajor @4, idminor @8, subid @12, status @16, intprop @20 }
+  For K := 0 To N - 1 Do
+  Begin
+    FillChar(QEDmlCInfo, SizeOf(QEDmlCInfo), 0);
+    For I := 0 To 4 Do
+    Begin
+      QEDmlCInfo[I].XType := XT_INT;
+      InitSqlValue(QEDmlVals[I]);
+      QEDmlVals[I].IsNull := False;
+      QEDmlVals[I].XType := XT_INT;
+    End;
+    QEDmlVals[0].IntVal := ObjId;
+    QEDmlVals[1].IntVal := IndId;
+    QEDmlVals[2].IntVal := K + 1;
+    QEDmlVals[3].IntVal := 0;
+    QEDmlVals[4].IntVal := SysColumns[QEDmlHdr.Cols[KPos[K]].ColIdx].ColumnId;
+    BuildDataRow(QEDmlCInfo, QEDmlVals, 5, QEDmlRowBuf, RowLen);
+    PageNum := FindOrAllocateDataPage(MDF_SYSOBJ_SYSISCOLS, RowLen);
+    If (PageNum >= 0) Then AppendRowToPage(PageNum, QEDmlRowBuf, RowLen);
+    If SysIcCount < MAX_SYS_IDXCOLS Then
+    Begin
+      SysIdxCols[SysIcCount].ObjectId := ObjId;
+      SysIdxCols[SysIcCount].IndexId  := IndId;
+      SysIdxCols[SysIcCount].SubId    := K + 1;
+      SysIdxCols[SysIcCount].ColumnId := QEDmlVals[4].IntVal;
+      SysIdxCols[SysIcCount].Status   := 0;
+      SysIdxCols[SysIcCount].Valid    := True;
+      Inc(SysIcCount);
+    End;
+  End;
+  CatalogValid := True;
+End;
+
+{ ---- DROP TABLE t [, t2...] / DROP INDEX ix ON t | t.ix ---- }
+Procedure ExecDropStmt(Root : Integer);
+Var
+  I, J, C   : Integer;
+  Kind      : TTokenText;
+  IfExists  : Boolean;
+  Nm, TblName, IdxName : TTokenText;
+  ObjId     : LongInt;
+  TblIdx    : Integer;
+  OnTbl     : TTokenText;
+  Found     : Boolean;
+Begin
+  Kind := StrUpperCase(ASTPool[Root].Text);
+  IfExists := False;
+  OnTbl := '';
+  For I := 0 To ASTPool[Root].ChildCnt - 1 Do
+  Begin
+    C := ASTPool[Root].Children[I];
+    If (C >= 0) And (C < ASTCount) Then
+    Begin
+      If (ASTPool[C].Kind = ND_IDENT) And (ASTPool[C].Text = 'IF EXISTS') Then
+        IfExists := True;
+      If ASTPool[C].Kind = ND_TABLE_REF Then
+        OnTbl := SimpleObjectName(ASTPool[C].Text);
+    End;
+  End;
+  If (Kind <> 'DROP TABLE') And (Kind <> 'DROP INDEX') Then
+  Begin
+    QEUnsupported(Kind);
+    Exit;
+  End;
+  For I := 0 To ASTPool[Root].ChildCnt - 1 Do
+  Begin
+    C := ASTPool[Root].Children[I];
+    If (C < 0) Or (C >= ASTCount) Or (ASTPool[C].Kind <> ND_IDENT) Or
+       (ASTPool[C].Text = 'IF EXISTS') Then Continue;
+    Nm := ASTPool[C].Text;
+    If Not CatalogValid Then
+    Begin
+      OutputLine('-- Erreur : catalogue systeme non charge (option -S base.mdf)');
+      Exit;
+    End;
+    If Kind = 'DROP TABLE' Then
+    Begin
+      TblName := SimpleObjectName(Nm);
+      TblIdx := QEFindTable(TblName);
+      If (TblIdx < 0) Or (SysObjects[TblIdx].ObjectId < 100) Then
+      Begin
+        If Not IfExists Then
+          OutputLine('Msg 3701, Niveau 11, Etat 5 : impossible de supprimer ' +
+            'la table ''' + TblName + ''' : elle n''existe pas.');
+        Continue;
+      End;
+      ObjId := SysObjects[TblIdx].ObjectId;
+      QEFreeTablePages(ObjId);
+      QECatRemove(MDF_SYSOBJ_SYSISCOLS, ObjId, False, 0);
+      QECatRemove(MDF_SYSOBJ_SYSIDXSTATS, ObjId, False, 0);
+      QECatRemove(MDF_SYSOBJ_SYSCOLPARS, ObjId, False, 0);
+      QECatRemove(MDF_SYSOBJ_SYSSCHOBJS, ObjId, False, 0);
+      SysObjects[TblIdx].Valid := False;
+      For J := 0 To SysColCount - 1 Do
+        If SysColumns[J].ObjectId = ObjId Then SysColumns[J].Valid := False;
+      For J := 0 To SysIdxCount - 1 Do
+        If SysIndexes[J].ObjectId = ObjId Then SysIndexes[J].Valid := False;
+      For J := 0 To SysIcCount - 1 Do
+        If SysIdxCols[J].ObjectId = ObjId Then SysIdxCols[J].Valid := False;
+    End
+    Else
+    Begin
+      { DROP INDEX ix ON t, ou DROP INDEX t.ix }
+      IdxName := SimpleObjectName(Nm);
+      TblName := OnTbl;
+      If (TblName = '') And (Pos('.', Nm) > 0) Then
+      Begin
+        TblName := Copy(Nm, 1, Length(Nm) - Length(IdxName) - 1);
+        TblName := SimpleObjectName(TblName);
+      End;
+      TblIdx := QEFindTable(TblName);
+      Found := False;
+      If TblIdx >= 0 Then
+      Begin
+        ObjId := SysObjects[TblIdx].ObjectId;
+        For J := 0 To SysIdxCount - 1 Do
+          If (Not Found) And SysIndexes[J].Valid And
+             (SysIndexes[J].ObjectId = ObjId) And
+             (StrUpperCase(SysIndexes[J].Name) = StrUpperCase(IdxName)) Then
+          Begin
+            Found := True;
+            QECatRemove(MDF_SYSOBJ_SYSISCOLS, ObjId, True, SysIndexes[J].IndexId);
+            QECatRemove(MDF_SYSOBJ_SYSIDXSTATS, ObjId, True, SysIndexes[J].IndexId);
+            For C := 0 To SysIcCount - 1 Do
+              If (SysIdxCols[C].ObjectId = ObjId) And
+                 (SysIdxCols[C].IndexId = SysIndexes[J].IndexId) Then
+                SysIdxCols[C].Valid := False;
+            SysIndexes[J].Valid := False;
+          End;
+      End;
+      If (Not Found) And (Not IfExists) Then
+        OutputLine('Msg 3701, Niveau 11, Etat 7 : impossible de supprimer ' +
+          'l''index ''' + Nm + ''' : il n''existe pas.');
+    End;
+  End;
+  MdfPageHintClear;
 End;
 
 { ---- ExecInsertStmt ---------------------------------------------- }
-{ Les enfants de ND_INSERT_STMT sont a des POSITIONS VARIABLES (TOP/
-  hint/liste de colonnes/OUTPUT sont tous optionnels, voir
-  ParseInsertStmt) - on les retrouve donc par KIND, jamais par index
-  fixe. ---- }
+{ INSERT INTO table [(cols)] VALUES (...), (...) | SELECT ...
+  Demande 171 : une valeur peut etre une expression (variable,
+  fonction, calcul) ; INSERT ... SELECT est pris en charge ; toutes
+  les lignes sont converties et encodees avant d ecrire (une erreur
+  sur la troisieme ligne n en laisse pas deux d ecrites) ; une cle en
+  double dans un index UNIQUE annule l instruction (Msg 2601) ; le
+  message est "(n lignes affectees)" comme sqlcmd. ---- }
 
 Procedure ExecInsertStmt(Root : Integer);
 Var
   I, J, K, K2   : Integer;
-  TblNode, ColListNode, ValsNode, RowNode : Integer;
-  HasValsClause : Boolean;
+  TblNode, ColListNode, ValsNode, RowNode, SelNode : Integer;
   SimpleName    : TCatName;
+  Alias         : TTokenText;
   ObjId         : LongInt;
-  TblIdx        : Integer;
   NumTblCols    : Integer;
-  TblColIdx     : Array[0..MAX_QE_COLS - 1] Of Integer;
-  { SuppliedColSysIdx[i] = index dans SysColumns de la colonne visee
-    par la i-eme VALEUR fournie par l utilisateur (ordre de la liste
-    explicite, ou ordre physique de la table si aucune liste). }
-  SuppliedCnt      : Integer;
-  SuppliedColSysIdx: Array[0..MAX_QE_COLS - 1] Of Integer;
+  SuppliedCnt   : Integer;
+  SuppliedPos   : Array[0..MAX_QE_COLS - 1] Of Integer; { colonne de la table }
   ValIdx        : Integer;
-  ColInfos      : TEncColArr;
-  Vals          : TEncValArr;
-  RowBuf        : TMdfPageBuf;
   RowLen        : Word;
-  PageNum       : LongInt;
-  DummyRow      : TQERow;
-  DummyRes      : TQEResultPtr;
-  SrcVal, CoercedVal : TSqlValue;
-  RowsInserted  : Integer;
+  NRows         : LongInt;
+  R             : LongInt;
+  SrcVal        : TSqlValue;
   ColName       : TCatName;
-  Found         : Boolean;
+  Found, Ok     : Boolean;
+  SC            : Integer;
+  Src           : TQEResultPtr;
+  TN, TA        : TTokenText;
 Begin
-  TblNode := -1; ColListNode := -1; ValsNode := -1;
-  HasValsClause := False;
+  QERowCount := 0;
+  TblNode := -1; ColListNode := -1; ValsNode := -1; SelNode := -1;
   For I := 0 To ASTPool[Root].ChildCnt - 1 Do
   Begin
     K := ASTPool[Root].Children[I];
@@ -24221,66 +26480,41 @@ Begin
     Case ASTPool[K].Kind Of
       ND_TABLE_REF : TblNode := K;
       ND_COL_LIST  : ColListNode := K;
-      ND_VALUES_CLAUSE :
+      ND_VALUES_CLAUSE : ValsNode := K;
+      ND_SELECT_STMT : SelNode := K;
+      ND_DEFAULT_VALUES :
       Begin
-        ValsNode := K;
-        HasValsClause := True;
+        QEUnsupported('INSERT ... DEFAULT VALUES');
+        Exit;
       End;
-      ND_DEFAULT_VALUES, ND_SELECT_STMT, ND_EXEC_INSERT :
+      ND_EXEC_INSERT :
       Begin
-        OutputLine('-- Erreur : seul INSERT INTO ... VALUES (...) est ' +
-                   'supporte (persistance reelle - voir la portee disclosee)');
+        QEUnsupported('INSERT ... EXEC');
+        Exit;
+      End;
+      ND_OUTPUT_CLAUSE :
+      Begin
+        QEUnsupported('clause OUTPUT');
         Exit;
       End;
     End;
   End;
 
   If TblNode < 0 Then Exit;
-  If Not HasValsClause Then
+  If (ValsNode < 0) And (SelNode < 0) Then
   Begin
-    OutputLine('-- Erreur : clause VALUES requise (persistance reelle)');
+    OutputLine('-- Erreur : clause VALUES ou SELECT requise');
     Exit;
   End;
 
-  SimpleName := SimpleObjectName(ASTPool[TblNode].Text);
-  TblIdx := QEFindTable(SimpleName);
-  If TblIdx < 0 Then
-  Begin
-    OutputLine('-- Erreur : table ''' + SimpleName + ''' introuvable');
-    Exit;
-  End;
-  ObjId := SysObjects[TblIdx].ObjectId;
+  QETableRefNames(TblNode, TN, TA);
+  SimpleName := TN;
+  If Not QEDmlOpenTable(SimpleName, SimpleName, ObjId) Then Exit;
+  NumTblCols := QEDmlHdr.ColCnt;
 
-  { Colonnes de la table dans l ordre PHYSIQUE - meme ordre que
-    QEGetTableCols/QEDecodeRow (ordre d insertion dans SysColumns,
-    jamais trie par ColNum - voir la note de ce chantier a ce sujet). }
-  NumTblCols := 0;
-  For I := 0 To SysColCount - 1 Do
-    If SysColumns[I].Valid And (SysColumns[I].ObjectId = ObjId) And
-       (NumTblCols < MAX_QE_COLS) Then
-    Begin
-      TblColIdx[NumTblCols] := I;
-      Inc(NumTblCols);
-    End;
-
-  If NumTblCols = 0 Then
-  Begin
-    OutputLine('-- Erreur : aucune colonne trouvee pour la table ''' +
-               SimpleName + '''');
-    Exit;
-  End;
-
-  { Colonnes VISEES PAR CHAQUE VALEUR fournie, dans l ordre de la
-    liste explicite si presente, sinon l ordre physique complet de
-    la table. NOTE IMPORTANTE : la ligne physique elle-meme sera
-    TOUJOURS construite plus bas dans l ordre PHYSIQUE COMPLET de la
-    table (NumTblCols colonnes, jamais seulement celles fournies) -
-    une colonne omise de la liste devient NULL - parce que
-    QEDecodeRow (code de lecture EXISTANT, INCHANGE) decode TOUJOURS
-    une ligne selon l ordre physique DECLARE de la table, jamais
-    selon l ordre d une liste INSERT particuliere. Construire la
-    ligne dans l ordre de la liste romprait donc le decodage des
-    qu une liste explicite reordonne ou omet des colonnes. }
+  { Colonnes visees par chaque valeur : liste explicite ou toutes les
+    colonnes dans l ordre de la table (la ligne est toujours construite
+    dans l ordre physique complet ; une colonne omise vaut NULL). }
   SuppliedCnt := 0;
   If ColListNode >= 0 Then
   Begin
@@ -24290,18 +26524,17 @@ Begin
       ColName := ASTPool[ASTPool[ColListNode].Children[I]].Text;
       Found := False;
       For J := 0 To NumTblCols - 1 Do
-        If StrUpperCase(SysColumns[TblColIdx[J]].Name) =
-           StrUpperCase(ColName) Then
+        If StrUpperCase(QEDmlHdr.Cols[J].Name) = StrUpperCase(ColName) Then
         Begin
-          SuppliedColSysIdx[SuppliedCnt] := TblColIdx[J];
+          SuppliedPos[SuppliedCnt] := J;
           Inc(SuppliedCnt);
           Found := True;
           Break;
         End;
       If Not Found Then
       Begin
-        OutputLine('-- Erreur : colonne ''' + ColName +
-                   ''' introuvable dans ''' + SimpleName + '''');
+        OutputLine('Msg 207, Niveau 16, Etat 1 : nom de colonne non valide ''' +
+                   ColName + '''.');
         Exit;
       End;
     End;
@@ -24309,118 +26542,259 @@ Begin
   Else
     For J := 0 To NumTblCols - 1 Do
     Begin
-      SuppliedColSysIdx[SuppliedCnt] := TblColIdx[J];
+      SuppliedPos[SuppliedCnt] := J;
       Inc(SuppliedCnt);
     End;
 
-  FillChar(DummyRow, SizeOf(DummyRow), 0);
-  New(DummyRes);
-  FillChar(DummyRes^, SizeOf(DummyRes^), 0);
-
-  RowsInserted := 0;
-  For I := 0 To ASTPool[ValsNode].ChildCnt - 1 Do
+  { Source des lignes }
+  Src := Nil;
+  NRows := 0;
+  If SelNode >= 0 Then
   Begin
-    RowNode := ASTPool[ValsNode].Children[I];
-    If ASTPool[RowNode].Kind <> ND_VALUES_ROW Then Continue;
-
-    If ASTPool[RowNode].ChildCnt <> SuppliedCnt Then
+    QESelQuiet := True;
+    QEExecSelect(SelNode);
+    QESelQuiet := False;
+    If QEUnsupMsg Then Exit;
+    QEEnsureRes;
+    Src := QERes;
+    If Src^.ColCnt <> SuppliedCnt Then
     Begin
-      OutputLine('-- Erreur : nombre de valeurs (' +
-                 IntToStr(ASTPool[RowNode].ChildCnt) +
-                 ') different du nombre de colonnes (' +
-                 IntToStr(SuppliedCnt) + ')');
-      Dispose(DummyRes);
+      OutputLine('Msg 121, Niveau 15, Etat 1 : le SELECT rend ' +
+                 IntToStr(Src^.ColCnt) + ' colonne(s) pour ' +
+                 IntToStr(SuppliedCnt) + ' colonne(s) a remplir.');
       Exit;
     End;
+    NRows := Src^.RowCnt;
+  End
+  Else
+    NRows := ASTPool[ValsNode].ChildCnt;
 
-    FillChar(ColInfos, SizeOf(ColInfos), 0);
-    FillChar(Vals, SizeOf(Vals), 0);
+  { Passe 1 : convertir et encoder toutes les lignes (rien n est ecrit) }
+  QEOvfReset;
+  For R := 0 To NRows - 1 Do
+  Begin
+    If Src = Nil Then
+    Begin
+      RowNode := ASTPool[ValsNode].Children[R];
+      If ASTPool[RowNode].Kind <> ND_VALUES_ROW Then Continue;
+      If ASTPool[RowNode].ChildCnt <> SuppliedCnt Then
+      Begin
+        OutputLine('Msg 110, Niveau 15, Etat 1 : la liste VALUES a ' +
+                   IntToStr(ASTPool[RowNode].ChildCnt) + ' valeur(s) pour ' +
+                   IntToStr(SuppliedCnt) + ' colonne(s).');
+        Exit;
+      End;
+    End;
 
-    { Construire la ligne dans l ordre PHYSIQUE COMPLET de la table -
-      voir la note ci-dessus. }
     For J := 0 To NumTblCols - 1 Do
     Begin
-      ColInfos[J].XType  := SysColumns[TblColIdx[J]].XType;
-      ColInfos[J].MaxLen := SysColumns[TblColIdx[J]].MaxLen;
-      ColInfos[J].Prec   := SysColumns[TblColIdx[J]].Prec;
-      ColInfos[J].Scale  := SysColumns[TblColIdx[J]].Scale;
+      SC := QEDmlHdr.Cols[J].ColIdx;
+      QEDmlCInfo[J].XType  := SysColumns[SC].XType;
+      QEDmlCInfo[J].MaxLen := SysColumns[SC].MaxLen;
+      QEDmlCInfo[J].Prec   := SysColumns[SC].Prec;
+      QEDmlCInfo[J].Scale  := SysColumns[SC].Scale;
 
-      { Cette colonne de la table apparait-elle parmi les valeurs
-        fournies, et a quelle position ? }
       ValIdx := -1;
       For K2 := 0 To SuppliedCnt - 1 Do
-        If SuppliedColSysIdx[K2] = TblColIdx[J] Then
+        If SuppliedPos[K2] = J Then
         Begin
           ValIdx := K2;
           Break;
         End;
 
-      If ValIdx < 0 Then
+      InitSqlValue(SrcVal);
+      SrcVal.IsNull := True;
+      SrcVal.Valid := True;
+      If ValIdx >= 0 Then
       Begin
-        { Colonne omise de la liste explicite -> NULL (aucune valeur
-          DEFAULT de contrainte appliquee - portee exclue disclosee). }
-        InitSqlValue(Vals[J]);
-        Vals[J].IsNull := True;
-        Vals[J].XType  := ColInfos[J].XType;
-        Vals[J].Valid  := True;
-        Continue;
+        If Src <> Nil Then
+          SrcVal := Src^.Rows[R].Vals[ValIdx]
+        Else
+        Begin
+          K := ASTPool[RowNode].Children[ValIdx];
+          If ASTPool[K].Kind = ND_DEFAULT_LIT Then
+          Begin
+            QEUnsupported('DEFAULT dans VALUES');
+            Exit;
+          End;
+          SrcVal := QEEvalExpr(K, QEEmptyRow, QEEmptyP^);
+          If QEDivZero Or QEIntOvf Then
+          Begin
+            QEArithMsg;
+            OutputLine('L''instruction a ete arretee.');
+            Exit;
+          End;
+        End;
       End;
-
-      K := ASTPool[RowNode].Children[ValIdx];
-      If ASTPool[K].Kind = ND_DEFAULT_LIT Then
+      If Not QEPrepareForColumn(SrcVal, SysColumns[SC].XType,
+               SysColumns[SC].MaxLen, SysColumns[SC].Prec,
+               SysColumns[SC].Scale, SysColumns[SC].Nullable,
+               SysColumns[SC].Name, QEDmlVals[J]) Then
       Begin
-        OutputLine('-- Erreur : DEFAULT non supporte dans VALUES ' +
-                   '(persistance reelle - voir la portee disclosee)');
-        Dispose(DummyRes);
+        OutputLine(QEConvErr);
+        OutputLine('L''instruction a ete arretee.');
         Exit;
       End;
-      If Not IsLiteralValueExpr(K) Then
-      Begin
-        OutputLine('-- Erreur : seules les valeurs litterales sont ' +
-                   'supportees dans VALUES (persistance reelle - voir ' +
-                   'la portee disclosee)');
-        Dispose(DummyRes);
-        Exit;
-      End;
-
-      SrcVal := QEEvalExpr(K, DummyRow, DummyRes^);
-      If Not CoerceLiteralForColumn(SrcVal, ColInfos[J].XType, CoercedVal) Then
-      Begin
-        OutputLine('-- Erreur : valeur incompatible avec le type de la ' +
-                   'colonne ''' + SysColumns[TblColIdx[J]].Name + '''');
-        Dispose(DummyRes);
-        Exit;
-      End;
-      Vals[J] := CoercedVal;
     End;
 
-    BuildDataRow(ColInfos, Vals, NumTblCols, RowBuf, RowLen);
-    PageNum := FindOrAllocateDataPage(ObjId, RowLen);
-    If (PageNum < 0) Or (Not AppendRowToPage(PageNum, RowBuf, RowLen)) Then
+    BuildDataRow(QEDmlCInfo, QEDmlVals, NumTblCols, QEDmlRowBuf, RowLen);
+    If Not QEOvfAdd(QEDmlRowBuf, 0, RowLen) Then
     Begin
-      OutputLine('-- Erreur : echec d ecriture de la ligne sur disque');
-      Dispose(DummyRes);
+      OutputLine('-- Erreur : trop de lignes dans un seul INSERT (' +
+                 IntToStr(MAX_OVF_PG) + ' pages au plus)');
       Exit;
     End;
-    Inc(RowsInserted);
   End;
 
-  Dispose(DummyRes);
-  If Not ShowNoCount Then
-    OutputLine('(' + IntToStr(RowsInserted) + ' row(s) affected)');
+  { Passe 2 : ecrire }
+  R := QEOvfRows;
+  Ok := True;
+  If QETableHasUnique(ObjId) Then
+  Begin
+    QEStmtBegin;
+    Ok := QEOvfFlush(ObjId);
+    If Not Ok Then OutputLine('-- Erreur : echec d ecriture de la ligne sur disque');
+    If Ok Then Ok := QECheckUniqueIdx(ObjId, SimpleName);
+    QEStmtEnd(Ok);
+    If Not Ok Then
+    Begin
+      MdfPageHintClear;
+      OutputLine('L''instruction a ete arretee.');
+      Exit;
+    End;
+  End
+  Else If Not QEOvfFlush(ObjId) Then
+  Begin
+    OutputLine('-- Erreur : echec d ecriture de la ligne sur disque');
+    Exit;
+  End;
+  QERowsAffected(R);
+End;
+
+{ ---- Options SET (SHOWPLAN, STATISTICS, NOCOUNT...) ------------ }
+
+Procedure ExecSetOption(Root : Integer);
+Begin
+    If ASTPool[Root].Text = 'SHOWPLAN_TEXT ON' Then
+    Begin
+      ShowPlanText := True;
+      OutputLine('-- SET SHOWPLAN_TEXT ON');
+    End
+    Else If ASTPool[Root].Text = 'SHOWPLAN_TEXT OFF' Then
+    Begin
+      ShowPlanText := False;
+      OutputLine('-- SET SHOWPLAN_TEXT OFF');
+    End
+    Else If ASTPool[Root].Text = 'SHOWPLAN_ALL ON' Then
+    Begin
+      ShowPlanText := True;
+      OutputLine('-- SET SHOWPLAN_ALL ON');
+    End
+    Else If ASTPool[Root].Text = 'SHOWPLAN_ALL OFF' Then
+    Begin
+      ShowPlanText := False;
+      OutputLine('-- SET SHOWPLAN_ALL OFF');
+    End
+    Else If ASTPool[Root].Text = 'STATISTICS IO ON' Then
+    Begin
+      StatisticsIO := True;
+      OutputLine('-- SET STATISTICS IO ON');
+    End
+    Else If ASTPool[Root].Text = 'STATISTICS IO OFF' Then
+    Begin
+      StatisticsIO := False;
+      OutputLine('-- SET STATISTICS IO OFF');
+    End
+    Else If ASTPool[Root].Text = 'STATISTICS TIME ON' Then
+    Begin
+      StatisticsTime := True;
+      OutputLine('-- SET STATISTICS TIME ON');
+    End
+    Else If ASTPool[Root].Text = 'STATISTICS TIME OFF' Then
+    Begin
+      StatisticsTime := False;
+      OutputLine('-- SET STATISTICS TIME OFF');
+    End
+    Else If ASTPool[Root].Text = 'NOCOUNT ON' Then
+    Begin
+      ShowNoCount := True;
+      OutputLine('-- SET NOCOUNT ON');
+    End
+    Else If ASTPool[Root].Text = 'NOCOUNT OFF' Then
+    Begin
+      ShowNoCount := False;
+      OutputLine('-- SET NOCOUNT OFF');
+    End
+    { ---- TODO 29 : SET QUOTED_IDENTIFIER / ANSI_NULLS / DATEFORMAT / LANGUAGE ---- }
+    Else If ASTPool[Root].Text = 'QUOTED_IDENTIFIER ON' Then
+    Begin
+      QuotedIdentifier := True;
+      OutputLine('-- SET QUOTED_IDENTIFIER ON');
+    End
+    Else If ASTPool[Root].Text = 'QUOTED_IDENTIFIER OFF' Then
+    Begin
+      QuotedIdentifier := False;
+      OutputLine('-- SET QUOTED_IDENTIFIER OFF');
+    End
+    Else If ASTPool[Root].Text = 'ANSI_NULLS ON' Then
+    Begin
+      AnsiNulls := True;
+      OutputLine('-- SET ANSI_NULLS ON');
+    End
+    Else If ASTPool[Root].Text = 'ANSI_NULLS OFF' Then
+    Begin
+      AnsiNulls := False;
+      OutputLine('-- SET ANSI_NULLS OFF');
+    End
+    Else If Copy(ASTPool[Root].Text, 1, 11) = 'DATEFORMAT ' Then
+    Begin
+      DateFormatStr := Copy(ASTPool[Root].Text, 12,
+                            Length(ASTPool[Root].Text) - 11);
+      OutputLine('-- SET DATEFORMAT ' + DateFormatStr);
+    End
+    Else If Copy(ASTPool[Root].Text, 1, 9) = 'LANGUAGE ' Then
+    Begin
+      SetLanguageStr := Copy(ASTPool[Root].Text, 10,
+                             Length(ASTPool[Root].Text) - 9);
+      OutputLine('-- SET LANGUAGE ' + SetLanguageStr);
+    End
+    { ---- Fin TODO 29 SET options ---- }
+    Else If Copy(ASTPool[Root].Text, 1, 9) = 'ISOLATION' Then
+    Begin
+      If Pos('READ UNCOMMITTED', ASTPool[Root].Text) > 0 Then
+        IsolationLevel := ISO_READ_UNCOMMITTED
+      Else If Pos('READ COMMITTED', ASTPool[Root].Text) > 0 Then
+        IsolationLevel := ISO_READ_COMMITTED
+      Else If Pos('REPEATABLE READ', ASTPool[Root].Text) > 0 Then
+        IsolationLevel := ISO_REPEATABLE_READ
+      Else If Pos('SERIALIZABLE', ASTPool[Root].Text) > 0 Then
+        IsolationLevel := ISO_SERIALIZABLE
+      Else If Pos('SNAPSHOT', ASTPool[Root].Text) > 0 Then
+        IsolationLevel := ISO_SNAPSHOT;
+      OutputLine('-- Isolation level set to ' +
+                IsolationLevelName(IsolationLevel));
+    End
+    Else
+      OutputLine('-- SET ' + ASTPool[Root].Text + ' (acknowledged)');
 End;
 
 { ---- ExecStatement ---------------------------------------------- }
-{ Execute recursivement une instruction de controle de flux.          }
+{ Execute une instruction (au niveau du lot ou dans BEGIN...END, IF,  }
+{ WHILE). Demande 171 : un seul aiguillage pour les deux cas (avant,  }
+{ UPDATE, DELETE, CREATE INDEX... n etaient executes nulle part, et   }
+{ un SET NOCOUNT ou un curseur dans un BEGIN...END etait ignore).     }
 
 Procedure ExecStatement(Node : Integer);
 Var
   Kind : Integer;
 Begin
   If Node < 0 Then Exit;
-  
+  QEUnsupMsg := False;
+  QEDivZero  := False;
+  QEIntOvf   := False;
+
   Kind := ASTPool[Node].Kind;
-  
+
   Case Kind Of
     ND_WHILE_STMT   : ExecWhile(Node);
     ND_IF_STMT      : ExecIf(Node);
@@ -24430,18 +26804,79 @@ Begin
     ND_SET_VAR      : ExecSetVar(Node);
     ND_DECLARE_TABLE: ExecDeclareTable(Node);
     ND_SELECT_STMT  : QEExecSelect(Node);
+    ND_UNION, ND_INTERSECT_OP, ND_EXCEPT_OP : QEExecSetOp(Node);
+    ND_SET_OPTION   : ExecSetOption(Node);
+    ND_DECLARE_CURSOR    : ExecDeclareCursor(Node);
+    ND_OPEN_CURSOR       : ExecOpenCursor(Node);
+    ND_FETCH_CURSOR      : ExecFetchCursor(Node);
+    ND_CLOSE_CURSOR      : ExecCloseCursor(Node);
+    ND_DEALLOCATE_CURSOR : ExecDeallocateCursor(Node);
+    ND_CREATE_PROC  : ExecCreateProc(Node);
+    ND_CREATE_FUNC  : ExecCreateFunc(Node);
+    ND_EXEC_STMT    : ExecExecStmt(Node);
+    ND_EXEC_SQL     : ExecExecSql(Node);
+    ND_BEGIN_TRAN   : ExecBeginTran(Node);
+    ND_COMMIT_TRAN  : ExecCommitTran(Node);
+    ND_ROLLBACK_TRAN: ExecRollbackTran(Node);
+    ND_SAVE_TRAN    : ExecSaveTran(Node);
+    ND_USE_STMT     :
+      If Not ShowNoCount Then
+        OutputLine('Changed database context to ''' +
+                   ASTPool[Node].Text + '''.');
+    { Persistance reelle (2026-09-05 ; demande 171 : UPDATE, DELETE,
+      TRUNCATE, CREATE INDEX, DROP) }
     ND_CREATE_TABLE : ExecCreateTable(Node);
     ND_INSERT_STMT  : ExecInsertStmt(Node);
+    ND_UPDATE_STMT  : ExecUpdateStmt(Node);
+    ND_DELETE_STMT  : ExecDeleteStmt(Node);
+    ND_TRUNCATE_STMT: ExecTruncateStmt(Node);
+    ND_CREATE_INDEX : ExecCreateIndex(Node);
+    ND_DROP_STMT    : ExecDropStmt(Node);
+    { Demande 171 : instructions qui modifieraient la base mais que
+      SQLCMD n execute pas : le dire au lieu de ne rien faire }
+    ND_MERGE_STMT   : QEUnsupported('MERGE');
+    ND_ALTER_TABLE  : QEUnsupported('ALTER TABLE');
+    ND_ALTER_INDEX  : QEUnsupported('ALTER INDEX');
+    ND_CREATE_VIEW  : QEUnsupported('CREATE VIEW');
+    ND_CREATE_TRIGGER : QEUnsupported('CREATE TRIGGER');
   Else
     { Pour les autres types, ne rien faire pour l instant }
   End;
+
+  QEArithMsg;
 End;
 
-{ ---- Fin des instructions de controle de flux ---- }
+{ Instructions dont l arbre peut etre libere apres execution (rien ne
+  garde de reference a leurs noeuds) : un lot de 1 000 INSERT sans GO
+  n epuise plus les MAX_AST_NODES noeuds. }
+Function StmtTreeIsTransient(Kind : Integer) : Boolean;
+Begin
+  Case Kind Of
+    ND_INSERT_STMT, ND_UPDATE_STMT, ND_DELETE_STMT, ND_TRUNCATE_STMT,
+    ND_SELECT_STMT, ND_UNION, ND_INTERSECT_OP, ND_EXCEPT_OP,
+    ND_SET_VAR, ND_PRINT_STMT, ND_SET_OPTION, ND_CREATE_TABLE,
+    ND_CREATE_INDEX, ND_DROP_STMT, ND_USE_STMT, ND_BEGIN_TRAN,
+    ND_COMMIT_TRAN, ND_ROLLBACK_TRAN, ND_SAVE_TRAN :
+      StmtTreeIsTransient := True;
+  Else
+    StmtTreeIsTransient := False;
+  End;
+End;
 
-Procedure ExecuteQuery(Const SQL : TString);
+{ ---- Executer le texte d un lot (P^[1..Len]) -------------------- }
+{ Un appel imbrique (EXEC procedure, EXEC('...')) garde l etat du    }
+{ lexeur et les noeuds du lot appelant (avant : ASTInit les effacait). }
+
+Procedure ExecuteText(P : TLexBufPtr; Len : LongInt);
 Var
-  Root : Integer;
+  Root       : Integer;
+  SvSrc      : TLexBufPtr;
+  SvPos, SvLen : LongInt;
+  SvLine, SvCol : Integer;
+  SvTok      : TToken;
+  SvAST      : Integer;
+  SvOk       : Boolean;
+  Before     : Integer;
 
   { ParseOneStatement - parse une seule instruction et retourne son noeud }
   Function ParseOneStatement : Integer;
@@ -24546,258 +26981,230 @@ Var
   End;
 
 Begin
-  LexInit(SQL);
+  If ExecDepth >= 7 Then
+  Begin
+    OutputLine('-- Erreur : trop d''appels imbriques (EXEC)');
+    Exit;
+  End;
+  SvSrc := LexSrcP; SvPos := LexPos; SvLen := LexLen;
+  SvLine := LexLine; SvCol := LexCol; SvTok := LexCurTok;
+  SvAST := ASTCount; SvOk := ParseOk;
+  Inc(ExecDepth);
+
+  LexInitBuf(P, Len);
   LexNextToken;
-  ASTInit;
-  
+  If ExecDepth = 1 Then
+    ASTInit
+  Else
+    ParseOk := True;
+
   { Boucle pour traiter toutes les instructions du batch }
   While ParseOk And (LexCurTok.Kind <> TOK_EOF) Do
   Begin
+    { ';' entre deux instructions }
+    While TokIs(TOK_SEMICOL) Do Advance;
+    If LexCurTok.Kind = TOK_EOF Then Break;
+    Before := ASTCount;
     Root := ParseOneStatement;
     If Root < 0 Then Break;
-  If ParseOk And (Root >= 0) Then
+    If ParseOk And (Root >= 0) Then
+    Begin
+      If Opts.Verbose Then
+      Begin
+        OutputLine('-- AST :');
+        DumpExpr(Root, 0);
+      End;
+      ExecStatement(Root);
+      If StmtTreeIsTransient(ASTPool[Root].Kind) Then
+        ASTCount := Before;
+    End;
+  End;
+
+  Dec(ExecDepth);
+  LexSrcP := SvSrc; LexPos := SvPos; LexLen := SvLen;
+  LexLine := SvLine; LexCol := SvCol; LexCurTok := SvTok;
+  If ExecDepth > 0 Then
   Begin
-    If Opts.Verbose Then
-    Begin
-      OutputLine('-- AST :');
-      DumpExpr(Root, 0);
-    End;
-    { Executer le SELECT via le moteur de requetes (TODO 15) }
-    If ASTPool[Root].Kind = ND_SELECT_STMT Then
-      QEExecSelect(Root);
-    { Executer les operateurs ensemblistes (TODO 16) }
-    If (ASTPool[Root].Kind = ND_UNION) Or
-       (ASTPool[Root].Kind = ND_INTERSECT_OP) Or
-       (ASTPool[Root].Kind = ND_EXCEPT_OP) Then
-      QEExecSetOp(Root);
-    { ---- TODO 25 : Execution des SET options ---- }
-    If ASTPool[Root].Kind = ND_SET_OPTION Then
-    Begin
-      If ASTPool[Root].Text = 'SHOWPLAN_TEXT ON' Then
-      Begin
-        ShowPlanText := True;
-        OutputLine('-- SET SHOWPLAN_TEXT ON');
-      End
-      Else If ASTPool[Root].Text = 'SHOWPLAN_TEXT OFF' Then
-      Begin
-        ShowPlanText := False;
-        OutputLine('-- SET SHOWPLAN_TEXT OFF');
-      End
-      Else If ASTPool[Root].Text = 'SHOWPLAN_ALL ON' Then
-      Begin
-        ShowPlanText := True;
-        OutputLine('-- SET SHOWPLAN_ALL ON');
-      End
-      Else If ASTPool[Root].Text = 'SHOWPLAN_ALL OFF' Then
-      Begin
-        ShowPlanText := False;
-        OutputLine('-- SET SHOWPLAN_ALL OFF');
-      End
-      Else If ASTPool[Root].Text = 'STATISTICS IO ON' Then
-      Begin
-        StatisticsIO := True;
-        OutputLine('-- SET STATISTICS IO ON');
-      End
-      Else If ASTPool[Root].Text = 'STATISTICS IO OFF' Then
-      Begin
-        StatisticsIO := False;
-        OutputLine('-- SET STATISTICS IO OFF');
-      End
-      Else If ASTPool[Root].Text = 'STATISTICS TIME ON' Then
-      Begin
-        StatisticsTime := True;
-        OutputLine('-- SET STATISTICS TIME ON');
-      End
-      Else If ASTPool[Root].Text = 'STATISTICS TIME OFF' Then
-      Begin
-        StatisticsTime := False;
-        OutputLine('-- SET STATISTICS TIME OFF');
-      End
-      Else If ASTPool[Root].Text = 'NOCOUNT ON' Then
-      Begin
-        ShowNoCount := True;
-        OutputLine('-- SET NOCOUNT ON');
-      End
-      Else If ASTPool[Root].Text = 'NOCOUNT OFF' Then
-      Begin
-        ShowNoCount := False;
-        OutputLine('-- SET NOCOUNT OFF');
-      End
-      { ---- TODO 29 : SET QUOTED_IDENTIFIER / ANSI_NULLS / DATEFORMAT / LANGUAGE ---- }
-      Else If ASTPool[Root].Text = 'QUOTED_IDENTIFIER ON' Then
-      Begin
-        QuotedIdentifier := True;
-        OutputLine('-- SET QUOTED_IDENTIFIER ON');
-      End
-      Else If ASTPool[Root].Text = 'QUOTED_IDENTIFIER OFF' Then
-      Begin
-        QuotedIdentifier := False;
-        OutputLine('-- SET QUOTED_IDENTIFIER OFF');
-      End
-      Else If ASTPool[Root].Text = 'ANSI_NULLS ON' Then
-      Begin
-        AnsiNulls := True;
-        OutputLine('-- SET ANSI_NULLS ON');
-      End
-      Else If ASTPool[Root].Text = 'ANSI_NULLS OFF' Then
-      Begin
-        AnsiNulls := False;
-        OutputLine('-- SET ANSI_NULLS OFF');
-      End
-      Else If Copy(ASTPool[Root].Text, 1, 11) = 'DATEFORMAT ' Then
-      Begin
-        DateFormatStr := Copy(ASTPool[Root].Text, 12,
-                              Length(ASTPool[Root].Text) - 11);
-        OutputLine('-- SET DATEFORMAT ' + DateFormatStr);
-      End
-      Else If Copy(ASTPool[Root].Text, 1, 9) = 'LANGUAGE ' Then
-      Begin
-        SetLanguageStr := Copy(ASTPool[Root].Text, 10,
-                               Length(ASTPool[Root].Text) - 9);
-        OutputLine('-- SET LANGUAGE ' + SetLanguageStr);
-      End
-      { ---- Fin TODO 29 SET options ---- }
-      Else If Copy(ASTPool[Root].Text, 1, 9) = 'ISOLATION' Then
-      Begin
-        If Pos('READ UNCOMMITTED', ASTPool[Root].Text) > 0 Then
-          IsolationLevel := ISO_READ_UNCOMMITTED
-        Else If Pos('READ COMMITTED', ASTPool[Root].Text) > 0 Then
-          IsolationLevel := ISO_READ_COMMITTED
-        Else If Pos('REPEATABLE READ', ASTPool[Root].Text) > 0 Then
-          IsolationLevel := ISO_REPEATABLE_READ
-        Else If Pos('SERIALIZABLE', ASTPool[Root].Text) > 0 Then
-          IsolationLevel := ISO_SERIALIZABLE
-        Else If Pos('SNAPSHOT', ASTPool[Root].Text) > 0 Then
-          IsolationLevel := ISO_SNAPSHOT;
-        OutputLine('-- Isolation level set to ' +
-                  IsolationLevelName(IsolationLevel));
-      End
-      Else
-        OutputLine('-- SET ' + ASTPool[Root].Text + ' (acknowledged)');
-    End;
-    { ---- Fin TODO 25 SET options ---- }
-    { ---- TODO 26 : Execution des curseurs ---- }
-    If ASTPool[Root].Kind = ND_DECLARE_CURSOR Then
-      ExecDeclareCursor(Root);
-    If ASTPool[Root].Kind = ND_OPEN_CURSOR Then
-      ExecOpenCursor(Root);
-    If ASTPool[Root].Kind = ND_FETCH_CURSOR Then
-      ExecFetchCursor(Root);
-    If ASTPool[Root].Kind = ND_CLOSE_CURSOR Then
-      ExecCloseCursor(Root);
-    If ASTPool[Root].Kind = ND_DEALLOCATE_CURSOR Then
-      ExecDeallocateCursor(Root);
-    { Execution de DECLARE @var et SET @var (TODO 26) }
-    If ASTPool[Root].Kind = ND_DECLARE_VAR Then
-      ExecDeclareVar(Root);
-    If ASTPool[Root].Kind = ND_SET_VAR Then
-      ExecSetVar(Root);
-    If ASTPool[Root].Kind = ND_DECLARE_TABLE Then
-      ExecDeclareTable(Root);
-    { ---- Fin TODO 26 : Execution des curseurs ---- }
-    { ---- TODO 27 : Procedures stockees et fonctions ---- }
-    If ASTPool[Root].Kind = ND_CREATE_PROC Then
-      ExecCreateProc(Root);
-    If ASTPool[Root].Kind = ND_CREATE_FUNC Then
-      ExecCreateFunc(Root);
-    If ASTPool[Root].Kind = ND_EXEC_STMT Then
-      ExecExecStmt(Root);
-    If ASTPool[Root].Kind = ND_EXEC_SQL Then
-      ExecExecSql(Root);
-    { ---- Fin TODO 27 ---- }
-    { ---- TODO 28 : Transactions ---- }
-    If ASTPool[Root].Kind = ND_BEGIN_TRAN Then
-      ExecBeginTran(Root);
-    If ASTPool[Root].Kind = ND_COMMIT_TRAN Then
-      ExecCommitTran(Root);
-    If ASTPool[Root].Kind = ND_ROLLBACK_TRAN Then
-      ExecRollbackTran(Root);
-    If ASTPool[Root].Kind = ND_SAVE_TRAN Then
-      ExecSaveTran(Root);
-    { ---- Fin TODO 28 ---- }
-    { ---- Instructions de controle de flux ---- }
-    If ASTPool[Root].Kind = ND_WHILE_STMT Then
-      ExecWhile(Root);
-    If ASTPool[Root].Kind = ND_IF_STMT Then
-      ExecIf(Root);
-    If ASTPool[Root].Kind = ND_BLOCK_STMT Then
-      ExecBlock(Root);
-    If ASTPool[Root].Kind = ND_PRINT_STMT Then
-      ExecPrint(Root);
-    { ---- Fin instructions de controle de flux ---- }
-    { ---- USE database ---- }
-    If ASTPool[Root].Kind = ND_USE_STMT Then
-    Begin
-      If Not ShowNoCount Then
-        OutputLine('Changed database context to ''' +
-                   ASTPool[Root].Text + '''.');
-    End;
-    { ---- Persistance reelle CREATE TABLE/INSERT (2026-09-05, Etapes 4-5) ---- }
-    If ASTPool[Root].Kind = ND_CREATE_TABLE Then
-      ExecCreateTable(Root);
-    If ASTPool[Root].Kind = ND_INSERT_STMT Then
-      ExecInsertStmt(Root);
-  End; { If ParseOk And (Root >= 0) }
-  End; { While ParseOk }
+    ASTCount := SvAST;
+    ParseOk := SvOk;
+  End;
+End;
+
+Procedure ExecuteQuery(Const SQL : TString);
+Var
+  P : TLexBufPtr;
+  I : Integer;
+Begin
+  P := LexGetBuf(ExecDepth + 1);
+  For I := 1 To Length(SQL) Do P^[I] := SQL[I];
+  ExecuteText(P, Length(SQL));
+End;
+
+{ ---- Lot en cours de lecture (script -i, invite) ---------------- }
+
+Var
+  BatchLen : LongInt;
+
+Procedure BatchAddLine(Const Line : TString);
+Var
+  P : TLexBufPtr;
+  I : Integer;
+Begin
+  P := LexGetBuf(0);
+  If BatchLen + Length(Line) + 1 > MAX_LEX_SRC Then
+  Begin
+    OutputLine('-- Erreur : lot trop long (' + IntToStr(MAX_LEX_SRC) +
+               ' caracteres au plus entre deux GO) : ligne ignoree');
+    Exit;
+  End;
+  { fin de ligne conservee : un commentaire -- s arrete a la ligne
+    (avant, les lignes etaient jointes par un espace et un commentaire
+    effacait la fin du lot) }
+  If BatchLen > 0 Then
+  Begin
+    Inc(BatchLen);
+    P^[BatchLen] := #10;
+  End;
+  For I := 1 To Length(Line) Do P^[BatchLen + I] := Line[I];
+  BatchLen := BatchLen + Length(Line);
+End;
+
+Procedure BatchRun;
+Begin
+  If BatchLen > 0 Then ExecuteText(LexGetBuf(0), BatchLen);
+  BatchLen := 0;
+End;
+
+{ Ligne GO (separateur de lots), espaces permis autour }
+Function IsGoLine(Const Line : TString) : Boolean;
+Var
+  T : TString;
+Begin
+  T := StrUpperCase(Line);
+  While (Length(T) > 0) And (T[1] In [' ', #9]) Do Delete(T, 1, 1);
+  While (Length(T) > 0) And (T[Length(T)] In [' ', #9, ';']) Do Dec(T[0]);
+  IsGoLine := T = 'GO';
 End;
 
 { ---- Execution d un script SQL ------------------------------- }
 
+{ Lecture d un script -i (demande 171) : le script est lu par blocs
+  (BlockRead) et ses caracteres vont directement dans le texte du lot ;
+  les lignes sont separees par LF ou CR LF. Une ligne n a plus de
+  longueur maximale : ReadLn s arretait a 255 caracteres (254 avec
+  OS2PC), ce qui coupait le DELETE que SQL Developer ecrit sur une seule
+  ligne pour une table de plusieurs colonnes. Une ligne courte est
+  comparee a GO (separateur de lots). Etat en variables globales et
+  routines de premier niveau (pas de routine imbriquee : l optimiseur
+  REGVAR d OS2PC garde des variables locales dans des registres). }
+Var
+  ScrP       : TLexBufPtr;
+  ScrLineBeg : LongInt;   { BatchLen avant la ligne (et avant son #10) }
+  ScrCharBeg : LongInt;   { BatchLen avant le premier caractere }
+  ScrInLine  : Boolean;
+  ScrOver    : Boolean;
+
+Procedure ScrBeginLine;
+Begin
+  ScrLineBeg := BatchLen;
+  If (BatchLen > 0) And (BatchLen < MAX_LEX_SRC) Then
+  Begin
+    { fin de ligne conservee : un commentaire -- s arrete a la ligne }
+    Inc(BatchLen);
+    ScrP^[BatchLen] := #10;
+  End;
+  ScrCharBeg := BatchLen;
+  ScrInLine := True;
+  ScrOver := False;
+End;
+
+Procedure ScrEndLine;
+Var
+  T : TString;
+  K : LongInt;
+Begin
+  If ScrOver Then
+    OutputLine('-- Erreur : lot trop long (' + IntToStr(MAX_LEX_SRC) +
+               ' caracteres au plus entre deux GO) : fin de ligne ignoree');
+  If BatchLen - ScrCharBeg <= 32 Then
+  Begin
+    T := '';
+    For K := ScrCharBeg + 1 To BatchLen Do T := T + ScrP^[K];
+    { GO = separateur de batch }
+    If IsGoLine(T) Then
+    Begin
+      BatchLen := ScrLineBeg;
+      BatchRun;
+      ScrP := LexGetBuf(0);
+    End;
+  End;
+  ScrInLine := False;
+End;
+
 Procedure ExecuteScript(Const FileName : TString);
 Var
-  F    : Text;
-  Line : TString;
-  Buf  : TString;
+  F   : File;
+  Buf : Array[0..4095] Of Char;
+  N   : {$IFDEF FPC}LongInt{$ELSE}Word{$ENDIF};
+  I   : Integer;
+  C   : Char;
 Begin
   Assign(F, FileName);
-  Reset(F);
+  Reset(F, 1);
   If IOResult <> 0 Then
     FatalError('impossible d''ouvrir le script: ' + FileName);
 
-  Buf := '';
-  While Not Eof(F) Do
-  Begin
-    ReadLn(F, Line);
-    { GO = separateur de batch }
-    If StrUpperCase(Line) = 'GO' Then
+  BatchLen := 0;
+  ScrP := LexGetBuf(0);
+  ScrInLine := False;
+  ScrOver := False;
+  ScrLineBeg := 0;
+  ScrCharBeg := 0;
+  Repeat
+    N := 0;
+    BlockRead(F, Buf, SizeOf(Buf), N);
+    If IOResult <> 0 Then N := 0;
+    For I := 0 To Integer(N) - 1 Do
     Begin
-      If Buf <> '' Then
+      C := Buf[I];
+      If Not ScrInLine Then ScrBeginLine;
+      If C = #10 Then
+        ScrEndLine
+      Else If (C <> #13) And (C <> #26) Then
       Begin
-        ExecuteQuery(Buf);
-        Buf := '';
+        If BatchLen < MAX_LEX_SRC Then
+        Begin
+          Inc(BatchLen);
+          ScrP^[BatchLen] := C;
+        End
+        Else
+          ScrOver := True;
       End;
-    End
-    Else
-    Begin
-      If Buf <> '' Then
-        Buf := Buf + ' ';
-      Buf := Buf + Line;
     End;
-  End;
+  Until N = 0;
+  If ScrInLine Then ScrEndLine;
   Close(F);
+  If IOResult <> 0 Then ;
 
   { Executer le dernier batch s il reste du contenu }
-  If Buf <> '' Then
-    ExecuteQuery(Buf);
+  BatchRun;
 End;
 
 { ---- Boucle REPL interactive --------------------------------- }
 
 Procedure RunREPL;
 Var
-  Line : TString;
-  Buf  : TString;
+  Line  : TString;
+  NLine : Integer;
 Begin
   WriteLn('SQLCMD v', SQLCMD_VERSION,
           ' - tapez vos requetes SQL, GO pour executer, EXIT pour quitter.');
   WriteLn;
 
-  Buf := '';
+  BatchLen := 0;
+  NLine := 1;
   Repeat
-    If Buf = '' Then
-      Write('1> ')
-    Else
-      Write(IntToStr(Length(Buf) Div 40 + 2), '> ');
+    Write(IntToStr(NLine), '> ');
 
     ReadLn(Line);
     If IOResult <> 0 Then
@@ -24812,19 +27219,15 @@ Begin
       Exit;
 
     { GO = executer le batch accumule }
-    If StrUpperCase(Line) = 'GO' Then
+    If IsGoLine(Line) Then
     Begin
-      If Buf <> '' Then
-      Begin
-        ExecuteQuery(Buf);
-        Buf := '';
-      End;
+      BatchRun;
+      NLine := 1;
     End
     Else
     Begin
-      If Buf <> '' Then
-        Buf := Buf + ' ';
-      Buf := Buf + Line;
+      BatchAddLine(Line);
+      Inc(NLine);
     End;
   Until False;
 End;
@@ -25000,9 +27403,176 @@ Begin
   End;
 End;
 
+{ ---- Tests de la demande 171 : moteur sur un .MDF temporaire ----
+  UPDATE, DELETE, TRUNCATE, CREATE/DROP INDEX, index UNIQUE, DISTINCT,
+  GROUP BY / HAVING, ORDER BY a plusieurs cles, TOP, LIKE, SUBSTRING,
+  DECIMAL, transactions (ROLLBACK, SAVE TRAN), @@ROWCOUNT. Le fichier
+  SQLT171$.MDF est cree dans le dossier courant puis efface. }
+
+Procedure TestDml171;
+Const
+  TF = 'SQLT171$.MDF';
+  TO_ = 'SQLT171$.TXT';
+  TS  = 'SQLT171$.SQL';
+Var
+  F         : File;
+  SF        : Text;
+  I         : Integer;
+  SvNoCount : Boolean;
+  SvOut     : Boolean;
+
+  Procedure Run(Const SQL : TString);
+  Begin
+    ExecuteQuery(SQL);
+  End;
+
+  { Valeur (ligne R, colonne C) du resultat d un SELECT ; '#' si absente }
+  Function Q(Const SQL : TString; R, C : Integer) : TString;
+  Begin
+    QESelQuiet := True;
+    QEEnsureRes;
+    QERes^.RowCnt := 0;
+    QERes^.ColCnt := 0;
+    ExecuteQuery(SQL);
+    QESelQuiet := False;
+    If (R < QERes^.RowCnt) And (C < QERes^.ColCnt) Then
+      Q := SqlValueToStr(QERes^.Rows[R].Vals[C])
+    Else
+      Q := '#';
+  End;
+
+  Function NRows(Const SQL : TString) : Integer;
+  Begin
+    Q(SQL, 0, 0);
+    NRows := QERes^.RowCnt;
+  End;
+
+Begin
+  WriteLn('  [Demande 171 - UPDATE, DELETE, INDEX, DISTINCT, HAVING sur un .MDF]');
+  Assign(F, TF);
+  Rewrite(F, 1);
+  If IOResult <> 0 Then
+  Begin
+    WriteLn('    (dossier courant non inscriptible : tests sautes)');
+    Exit;
+  End;
+  Close(F);
+  If IOResult <> 0 Then ;
+  CreateMinimalMdf(TF);
+  OpenMdfFile(TF);
+  ReadSystemCatalog;
+  SvNoCount := ShowNoCount;
+  SvOut := OutFOpen;
+  { messages des instructions dans un fichier jetable }
+  If Not OutFOpen Then
+  Begin
+    Assign(OutF, TO_);
+    Rewrite(OutF);
+    OutFOpen := IOResult = 0;
+  End;
+
+  Run('CREATE TABLE T (Id INT, Nom VARCHAR(20), Note DECIMAL(6,2))');
+  Run('INSERT INTO T VALUES (1, ''a'', 1.25), (2, ''b'', 2.5), (3, ''b'', -3.75), (4, ''c'', NULL), (5, ''ab'', ''7'')');
+  TestAssert('INSERT 5 lignes : @@ROWCOUNT = 5', QERowCount = 5);
+  TestAssert('COUNT(*) = 5', Q('SELECT COUNT(*) FROM T', 0, 0) = '5');
+  TestAssert('DECIMAL ecrit (SUM = 7.00)', Q('SELECT SUM(Note) FROM T', 0, 0) = '7.00');
+  TestAssert('chaine vers DECIMAL', Q('SELECT Note FROM T WHERE Id = 5', 0, 0) = '7.00');
+  TestAssert('AVG d un INT reste entier', Q('SELECT AVG(Id) FROM T', 0, 0) = '3');
+  TestAssert('DISTINCT retire les doublons', NRows('SELECT DISTINCT Nom FROM T') = 4);
+  TestAssert('HAVING COUNT(*) > 1', (NRows('SELECT Nom FROM T GROUP BY Nom HAVING COUNT(*) > 1') = 1) And
+             (Q('SELECT Nom FROM T GROUP BY Nom HAVING COUNT(*) > 1', 0, 0) = 'b'));
+  TestAssert('HAVING SUM', Q('SELECT Nom, SUM(Id) FROM T GROUP BY Nom HAVING SUM(Id) >= 5 ORDER BY 2 DESC, 1 DESC', 1, 0) = 'ab');
+  TestAssert('SUBSTRING', Q('SELECT SUBSTRING(''abcdef'', 2, 3)', 0, 0) = 'bcd');
+  TestAssert('RIGHT / REPLACE', Q('SELECT RIGHT(''abcdef'', 2) + REPLACE(''aXa'', ''X'', ''-'')', 0, 0) = 'efa-a');
+  TestAssert('ORDER BY Nom DESC, Id', (Q('SELECT Id FROM T ORDER BY Nom DESC, Id', 0, 0) = '4') And
+             (Q('SELECT Id FROM T ORDER BY Nom DESC, Id', 1, 0) = '2'));
+  TestAssert('TOP 2 ... ORDER BY Note (NULL en premier)', Q('SELECT TOP 2 Id FROM T ORDER BY Note', 1, 0) = '3');
+  TestAssert('LIKE [ab]%', NRows('SELECT Id FROM T WHERE Nom LIKE ''[ab]%''') = 4);
+  TestAssert('comparaison chaine / nombre', NRows('SELECT Id FROM T WHERE Id = ''3''') = 1);
+  TestAssert('COUNT(DISTINCT)', Q('SELECT COUNT(DISTINCT Nom) FROM T', 0, 0) = '4');
+
+  Run('UPDATE T SET Note = Note + 1, Nom = Nom + ''!'' WHERE Nom = ''b''');
+  TestAssert('UPDATE : 2 lignes', QERowCount = 2);
+  TestAssert('UPDATE ecrit', Q('SELECT SUM(Note) FROM T WHERE Nom = ''b!''', 0, 0) = '0.75');
+  Run('DELETE TOP (1) FROM T WHERE Nom = ''b!''');
+  TestAssert('DELETE TOP (1)', (QERowCount = 1) And (Q('SELECT COUNT(*) FROM T', 0, 0) = '4'));
+  Run('DELETE FROM T WHERE Note IS NULL');
+  TestAssert('DELETE WHERE IS NULL', Q('SELECT COUNT(*) FROM T', 0, 0) = '3');
+
+  Run('BEGIN TRAN');
+  Run('DELETE FROM T');
+  TestAssert('DELETE dans une transaction', Q('SELECT COUNT(*) FROM T', 0, 0) = '0');
+  Run('ROLLBACK');
+  TestAssert('ROLLBACK remet les lignes', Q('SELECT COUNT(*) FROM T', 0, 0) = '3');
+  Run('BEGIN TRAN');
+  Run('UPDATE T SET Id = Id * 10');
+  Run('SAVE TRAN s1');
+  Run('DELETE FROM T');
+  Run('ROLLBACK TRAN s1');
+  Run('COMMIT');
+  TestAssert('ROLLBACK vers SAVE TRAN', Q('SELECT SUM(Id) FROM T', 0, 0) = '90');
+  Run('UPDATE T SET Id = Id * 100000000');
+  TestAssert('depassement INT : UPDATE arrete et annule', Q('SELECT SUM(Id) FROM T', 0, 0) = '90');
+  TestAssert('SUM(DISTINCT) / AVG(DISTINCT)', (Q('SELECT SUM(DISTINCT Id % 20) FROM T', 0, 0) = '10') And
+             (Q('SELECT AVG(DISTINCT Note) FROM T', 0, 0) = '1.833333'));
+  Run('INSERT INTO T VALUES (77, ''z'', 0)');
+  Run('DELETE x FROM T x WHERE x.Id = 77');
+  TestAssert('DELETE alias FROM table alias', (QERowCount = 1) And (Q('SELECT COUNT(*) FROM T', 0, 0) = '3'));
+  { script -i dont une ligne depasse 255 caracteres }
+  Assign(SF, TS);
+  Rewrite(SF);
+  If IOResult = 0 Then
+  Begin
+    Write(SF, 'INSERT INTO T VALUES (');
+    For I := 1 To 300 Do Write(SF, ' ');
+    WriteLn(SF, '88, ''long'', 0)');
+    WriteLn(SF, 'GO');
+    Close(SF);
+    ExecuteScript(TS);
+    Erase(SF);
+  End;
+  If IOResult <> 0 Then ;
+  TestAssert('script -i : ligne de plus de 255 caracteres', Q('SELECT COUNT(*) FROM T WHERE Id = 88', 0, 0) = '1');
+  Run('DELETE FROM T WHERE Id = 88');
+
+  Run('CREATE UNIQUE INDEX ux_t ON T (Nom)');
+  TestAssert('CREATE UNIQUE INDEX dans le catalogue', SysIdxCount > 0);
+  Run('INSERT INTO T VALUES (9, ''a'', 0)');
+  TestAssert('cle en double refusee', Q('SELECT COUNT(*) FROM T', 0, 0) = '3');
+  Run('DROP INDEX ux_t ON T');
+  Run('INSERT INTO T VALUES (9, ''a'', 0)');
+  TestAssert('DROP INDEX puis INSERT', Q('SELECT COUNT(*) FROM T', 0, 0) = '4');
+  Run('TRUNCATE TABLE T');
+  TestAssert('TRUNCATE TABLE', Q('SELECT COUNT(*) FROM T', 0, 0) = '0');
+  Run('DROP TABLE T');
+  TestAssert('DROP TABLE', QEFindTable('T') < 0);
+
+  ShowNoCount := SvNoCount;
+  If Not SvOut Then
+  Begin
+    Close(OutF);
+    If IOResult <> 0 Then ;
+    OutFOpen := False;
+    Assign(OutF, TO_);
+    Erase(OutF);
+    If IOResult <> 0 Then ;
+  End;
+  CloseMdfFile;
+  Erase(F);
+  If IOResult <> 0 Then ;
+  SysObjCount := 0;
+  SysColCount := 0;
+  SysIdxCount := 0;
+  SysIcCount  := 0;
+  CatalogValid := False;
+End;
+
 { ============================================================
   PROGRAMME PRINCIPAL
   ============================================================ }
+Var
+  InitI : Integer;
+
 Begin
   ErrorCount := 0;
   WarnCount  := 0;
@@ -25017,6 +27587,25 @@ Begin
   SysRsCount   := 0;
   CatalogValid := False;
   QERes        := Nil;
+  { ---- Demande 171 : zones de travail, journal, lexeur ---- }
+  For InitI := 0 To QE_POOL - 1 Do QEPool[InitI] := Nil;
+  For InitI := 0 To MAX_OVF_PG - 1 Do QEOvfPg[InitI] := Nil;
+  For InitI := 0 To 8 Do LexBufs[InitI] := Nil;
+  QEEmptyHdr.ColCnt := 0;
+  QEEmptyRow.ColCnt := 0;
+  QEEmptyP     := TQEResultPtr(@QEEmptyHdr);
+  QESelQuiet   := False;
+  QEGrpActive  := False;
+  QERowCount   := 0;
+  JrnActive    := False;
+  JrnCnt       := 0;
+  JrnMarkCnt   := 0;
+  JrnFull      := False;
+  ExecDepth    := 0;
+  MdfPageHintClear;
+  QEOvfReset;
+  For InitI := 0 To QE_SETOP_DEPTH * 2 - 1 Do QESetBuf[InitI] := Nil;
+  QESetDepth   := 0;
   { ---- TODO 25 : initialisation des variables d optimiseur ---- }
   ShowPlanText   := False;
   StatisticsIO   := False;
