@@ -74,7 +74,54 @@ Library MDM;
   MDMSTREAM (flux en anneau alimente par le programme pendant la
   lecture), MDMFEED, MDMDETECT (111) et MDMINPUT (112 : source de
   l'enregistrement, micro ou entree ligne, commande 8 ENTREE du pilote ;
-  Compteur de decibels). }
+  Compteur de decibels).
+
+  Melangeur du systeme (demande 174 : objet Son de la Configuration du
+  systeme, SOUND.EXE) : les donnees d'une DLL d'OS2-Zero sont globales
+  (memoire partagee, DLL residente) : l'etat du melangeur est donc celui
+  de tout le systeme, y compris des programmes deja lances. MDMMIXER
+  (113) lit et change les reglages (Mix[]) : volume general, balance,
+  coupure du son, volumes du son numerique, du synthe (MIDI/FM), du CD
+  audio, de l'entree ligne et du micro, egaliseur (10 bandes, 31 Hz a
+  16 kHz, +-12 dB, preamplification), sons du systeme (marche, volume).
+  Ils sont gardes dans OS2.INI (application MMPM2_Son, cle MELANGEUR :
+  nombres separes par des espaces), lus au premier appel de MDM et
+  ecrits par MDMMIXER 2 (PrfQueryProfileString et PrfWriteProfileString
+  de PMMERGE.DLL, appeles par leur adresse).
+    - Son numerique (tout ce que MDM joue) : volume logiciel applique a
+      chaque trame de la carte (PutDev) : volume du programme (MDMVOLUME,
+      lineaire) x general x son numerique (loi en carre : 50 = -12 dB)
+      x balance, coupure ; puis l'egaliseur, puis l'ecretage. Le reglage
+      s'entend donc des que la trame suivante est ecrite (avance du flux,
+      40 ms environ), sur toutes les cartes de la meme facon.
+    - Sources analogiques (synthe FM, CD, ligne, micro) : melangeur de la
+      carte, commande 9 MELANGEUR du pilote (voie, gauche, droite, coupe) ;
+      general x source x balance ; la coupure du son coupe aussi la voie
+      generale de la carte. Un pilote sans melangeur rend l'etat 3.
+    - Egaliseur graphique : cascade de filtres en cloche (biquads de
+      R. Bristow-Johnson, Q = 1,41 : une octave) en arithmetique entiere
+      (coefficients en virgule fixe 4.28, echantillons x 256, produits
+      sur 64 bits par IMUL, EqRun en assembleur) : pas de virgule
+      flottante dans le fil du flux. Les bandes a 0 dB ne coutent rien.
+      Les coefficients sont calcules (en flottant, une fois) a chaque
+      changement et a l'ouverture de la carte (frequence de la carte).
+      MDMMIXER 6 et 7 rendent la part du processeur (pour mille) prise
+      par l'egaliseur et par tout le remplissage de la carte (RDTSC).
+  Sons du systeme : MDMSYSSOUND (114) joue le son d'un evenement
+  (0 demarrage, 1 arret, 2 avertissement, 3 information, 4 erreur,
+  5 question, 6 ouverture et 7 fermeture d'une fenetre, 8 reduction,
+  9 agrandissement, 10 debut d'un glisser, 11 depot, 12 suppression),
+  le fichier WAV etant dans OS2.INI (application MMPM2_AlarmSounds, cle
+  = numero, comme MMPM.INI de Warp ; sans cle : son par defaut C:\SYS*.WAV,
+  chaine vide : aucun son) ; MDMSOUNDFILE (115) lit et change ce fichier.
+  Le son est charge dans un tampon de MDM (128 Ko, memoire globale) :
+  sans flux en cours, MDM le joue comme un flux (fil de MDM) ; pendant
+  la lecture d'un programme, il est mele a son son (superposition) au
+  lieu de l'interrompre ; et quand un programme commence a jouer pendant
+  un son du systeme, la fin de celui-ci passe en superposition. Rend 0
+  (joue), 1 (sons coupes ou pas de son pour cet evenement), 2 (carte
+  occupee : enregistrement ou pause) ou MCIERR_NO_CARD (PMWIN fait alors
+  le bip du haut-parleur). }
 
 Const
   MAXDEV = 8;
@@ -98,6 +145,24 @@ Const
   MM_MCINOTIFY = $0500;
   MCI_PLAY = 4; MCI_RECORD = 14;
   NEWCAP = 4194304;                 { capacite d'un appareil vide (4 Mo) }
+  { melangeur du systeme (demande 174) : indices de Mix[] }
+  MX_MASTER = 0; MX_BAL = 1; MX_MUTE = 2; MX_WAVE = 3; MX_SYNTH = 4; MX_CD = 5;
+  MX_LINE = 6; MX_MIC = 7; MX_EQON = 8; MX_PREAMP = 9; MX_EQ0 = 10; MX_SYSON = 20;
+  MX_SYSVOL = 21; MX_N = 22;
+  MixDef : Array[0..MX_N - 1] Of LongInt = (
+    80, 50, 0, 100, 80, 80, 60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 80);
+  MixLo : Array[0..MX_N - 1] Of LongInt = (
+    0, 0, 0, 0, 0, 0, 0, 0, 0, -12, -12, -12, -12, -12, -12, -12, -12, -12, -12, -12, 0, 0);
+  MixHi : Array[0..MX_N - 1] Of LongInt = (
+    100, 100, 1, 100, 100, 100, 100, 100, 1, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 1, 100);
+  { frequences des bandes de l'egaliseur (Hz) }
+  EqFreq : Array[0..9] Of LongInt = (31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000);
+  EQMAX = 11;                       { etages : preamplification + 10 bandes }
+  NSYSEV = 13;                      { evenements des sons du systeme }
+  SysDefFile : Array[0..NSYSEV - 1] Of String[12] = (
+    'SYSDEMAR.WAV', 'SYSARRET.WAV', 'SYSAVERT.WAV', 'SYSINFO.WAV', 'SYSERREU.WAV', 'SYSQUEST.WAV',
+    '', '', '', '', '', 'SYSDEPOS.WAV', 'SYSSUPPR.WAV');
+  SYSMAX = 131072;                  { tampon des sons du systeme (octets) }
 
 Var
   { pilote }
@@ -144,6 +209,47 @@ Var
   NameZ, FailBuf : Array[0..259] Of Byte;
   Hdr : Array[0..63] Of Byte;
   Dummy : LongInt;
+  { melangeur du systeme (demande 174) : reglages, lus dans OS2.INI au
+    premier appel (MixDone) ; gains du son numerique en virgule fixe
+    (16384 = 1) : GainL/GainR pour le son des programmes (avec leur
+    volume, MDMVOLUME), SysGL/SysGR pour les sons du systeme ; HwMask :
+    voies que le melangeur de la carte sait regler (commande 9) ;
+    HwFixed : voies generale et numerique deja mises a 0 dB }
+  Mix : Array[0..31] Of LongInt;
+  MixDone, GainL, GainR, SysGL, SysGR, HwMask, HwFixed : LongInt;
+  PrfQ, PrfW, PmmH : LongInt;
+  IniBuf : Array[0..299] Of Byte;
+  IniApp, IniKey, IniDat : Array[0..63] Of Byte;
+  { egaliseur : EqN etages actifs, 5 coefficients chacun (b0, b1, b2,
+    -a1, -a2 en virgule fixe 4.28), etat de chaque canal (x1, x2, y1, y2
+    en echantillons x 256) ; EqRate : frequence des coefficients }
+  EqCo : Array[0..EQMAX * 5 - 1] Of LongInt;
+  EqStL, EqStR : Array[0..EQMAX * 4 - 1] Of LongInt;
+  EqN, EqRate : LongInt;
+  { mesure du cout (RDTSC) : cycles passes dans l'egaliseur et dans le
+    remplissage de la carte, depuis CycT0 }
+  CycEq, CycFill, CycT0 : Int64;
+  { sons du systeme : tampon global (format SysRate, SysBits, SysCh),
+    SysFrames trames ; SysPlay : le flux en cours est un son du systeme ;
+    superposition : OvOn, trame OvIdx, OvFrac (changement de frequence) }
+  SysBuf : Array[0..SYSMAX - 1] Of Byte;
+  SysRate, SysBits, SysCh, SysFB, SysFrames, SysPlay : LongInt;
+  OvOn, OvIdx, OvFrac, OvL, OvR : LongInt;
+  SysName : String[79];
+  { fichier de chaque evenement, garde en memoire (SysKnown) : PMWIN.DLL
+    demande un son a chaque fenetre ouverte ou fermee ; OS2.INI n'est lu
+    qu'une fois par evenement (MDMSOUNDFILE et MDMMIXER 3 l'oublient) }
+  SysKnown : Array[0..NSYSEV - 1] Of Byte;
+  { hote des sons du systeme (MDMMIXER 11) : le son est joue par un fil
+    de lecture, qui appartient au processus qui l'a lance ; un programme
+    qui se termine juste apres sa boite de message emporterait ce fil
+    (la carte rejouerait son anneau en boucle). Un son qui demande un fil
+    est donc envoye a l'hote (le bureau, PMSHELL, toujours present) par
+    un message : SysReq = fichier, mp1 = -1 ; l'hote rappelle
+    MDMSYSSOUND(999, 0). Superposition au son d'un programme : sur place }
+  SysHost, SysHostMsg : LongInt;
+  SysReq : String[79];
+  SysCache : Array[0..NSYSEV - 1] Of String[79];
 
 Function DosLoadModule(PObj, Cb, PName, PH : LongInt) : LongInt; External 'DOSCALLS';
 Function DosQueryProcAddr(H, Ord, PName, PPfn : LongInt) : LongInt; External 'DOSCALLS';
@@ -297,8 +403,12 @@ Begin
   CallPtr1 := R;
 End;
 
-{ appel d'une fonction d'une DLL d'OS2PC a quatre parametres (empiles
-  dans l'ordre, pile nettoyee par l'appelant) }
+{ appel d'une fonction exportee par une DLL d'OS2PC, a quatre parametres
+  (l'adresse rendue par DosQueryProcAddr est celle de l'entree exportee :
+  le premier parametre en [ebp+8], donc empile en dernier ; pile
+  nettoyee par l'appelant). Demande 174 : l'ordre etait inverse (A1
+  empile en premier) ; vu au desassemblage des entrees de PMMERGE et
+  de MDM : push [ebp+8], push [ebp+0Ch]... puis appel de la fonction }
 Function CallPas4(F, A1, A2, A3, A4 : LongInt) : LongInt;
 Var R : LongInt;
 Begin
@@ -306,13 +416,13 @@ Begin
     push ebx
     push esi
     push edi
-    mov eax,A1
-    push eax
-    mov eax,A2
+    mov eax,A4
     push eax
     mov eax,A3
     push eax
-    mov eax,A4
+    mov eax,A2
+    push eax
+    mov eax,A1
     push eax
     mov eax,F
     call eax
@@ -323,6 +433,63 @@ Begin
     pop ebx
   end;
   CallPas4 := R;
+End;
+
+{ meme chose a six parametres (PrfQueryProfileString de PMMERGE) }
+Function CallPas6(F, A1, A2, A3, A4, A5, A6 : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  asm
+    push ebx
+    push esi
+    push edi
+    mov eax,A6
+    push eax
+    mov eax,A5
+    push eax
+    mov eax,A4
+    push eax
+    mov eax,A3
+    push eax
+    mov eax,A2
+    push eax
+    mov eax,A1
+    push eax
+    mov eax,F
+    call eax
+    add esp,24
+    mov R,eax
+    pop edi
+    pop esi
+    pop ebx
+  end;
+  CallPas6 := R;
+End;
+
+{ compteur de cycles du processeur (32 bits faibles) }
+Function Tsc : LongInt;
+Var R : LongInt;
+Begin
+  asm
+    push edx
+    db $0F, $31
+    mov R,eax
+    pop edx
+  end;
+  Tsc := R;
+End;
+
+Function Tsc64 : Int64;
+Var Lo, Hi : LongInt;
+Begin
+  asm
+    push edx
+    db $0F, $31
+    mov Lo,eax
+    mov Hi,edx
+    pop edx
+  end;
+  Tsc64 := (Int64(Hi) Shl 32) Or (Int64(Lo) And $FFFFFFFF);
 End;
 
 { ==================================================================== }
@@ -346,6 +513,305 @@ Begin
   If DrvWhy <> '' Then S := ' ; ' + S;
   If Length(DrvWhy) + Length(S) > 255 Then S := Copy(S, 1, 255 - Length(DrvWhy));
   DrvWhy := DrvWhy + S;
+End;
+
+{ ==================================================================== }
+{ Melangeur du systeme (demande 174)                                    }
+{ ==================================================================== }
+
+{ PMMERGE.DLL (profils, OS2.INI) : adresses de PrfQueryProfileString et
+  PrfWriteProfileString (DLL residente : deja chargee par le bureau) }
+Function PrfReady : Boolean;
+Var H, F : LongInt;
+Begin
+  If PmmH = 0 Then
+  Begin
+    PmmH := -1;
+    H := 0;
+    If DosLoadModule(LongInt(@FailBuf), 128, Z('PMMERGE'), LongInt(@H)) = 0 Then
+    Begin
+      F := 0;
+      If DosQueryProcAddr(H, 0, Z('PrfQueryProfileString'), LongInt(@F)) = 0 Then PrfQ := F;
+      F := 0;
+      If DosQueryProcAddr(H, 0, Z('PrfWriteProfileString'), LongInt(@F)) = 0 Then PrfW := F;
+      If (PrfQ <> 0) And (PrfW <> 0) Then PmmH := H;
+    End;
+  End;
+  PrfReady := PmmH > 0;
+End;
+
+{ OS2.INI (profil de l'utilisateur, HINI_USERPROFILE = -1) : valeur de la
+  cle Key de l'application App, Def si elle n'existe pas }
+Function IniGet(App, Key, Def : String) : String;
+Begin
+  IniGet := Def;
+  If Not PrfReady Then Exit;
+  PutZ(LongInt(@IniApp), App); PutZ(LongInt(@IniKey), Key); PutZ(LongInt(@IniDat), Def);
+  IniBuf[0] := 0;
+  If CallPas6(PrfQ, -1, LongInt(@IniApp), LongInt(@IniKey), LongInt(@IniDat), LongInt(@IniBuf), 256) > 0 Then
+    IniGet := GetZ(LongInt(@IniBuf));
+End;
+
+Procedure IniPut(App, Key, V : String);
+Begin
+  If Not PrfReady Then Exit;
+  PutZ(LongInt(@IniApp), App); PutZ(LongInt(@IniKey), Key); PutZ(LongInt(@IniBuf), V);
+  Dummy := CallPas4(PrfW, -1, LongInt(@IniApp), LongInt(@IniKey), LongInt(@IniBuf));
+End;
+
+Function MixClamp(K, V : LongInt) : LongInt;
+Begin
+  If V < MixLo[K] Then V := MixLo[K];
+  If V > MixHi[K] Then V := MixHi[K];
+  MixClamp := V;
+End;
+
+{ reglages lus dans OS2.INI (MMPM2_Son, MELANGEUR), sinon par defaut }
+Procedure MixLoad;
+Var S, W : String; K, V, E : LongInt;
+Begin
+  For K := 0 To MX_N - 1 Do Mix[K] := MixDef[K];
+  S := IniGet('MMPM2_Son', 'MELANGEUR', '');
+  K := 0;
+  While (K < MX_N) And (S <> '') Do
+  Begin
+    While (S <> '') And (S[1] = ' ') Do Delete(S, 1, 1);
+    If S = '' Then Exit;
+    If Pos(' ', S) > 0 Then
+    Begin
+      W := Copy(S, 1, Pos(' ', S) - 1);
+      Delete(S, 1, Pos(' ', S));
+    End
+    Else
+    Begin
+      W := S;
+      S := '';
+    End;
+    Val(W, V, E);
+    If E = 0 Then Mix[K] := MixClamp(K, V);
+    Inc(K);
+  End;
+End;
+
+Procedure MixSave;
+Var S : String; K : LongInt;
+Begin
+  S := '';
+  For K := 0 To MX_N - 1 Do
+  Begin
+    If K > 0 Then S := S + ' ';
+    S := S + IStr(Mix[K]);
+  End;
+  IniPut('MMPM2_Son', 'MELANGEUR', S);
+End;
+
+{ gains du son numerique (16384 = 1) : volume du programme (lineaire) x
+  general x son numerique (en carre) x balance ; coupure }
+Procedure MixGains;
+Var G, BL, BR, S : LongInt;
+Begin
+  BL := (100 - Mix[MX_BAL]) * 2;
+  If BL > 100 Then BL := 100;
+  BR := Mix[MX_BAL] * 2;
+  If BR > 100 Then BR := 100;
+  If Mix[MX_MUTE] <> 0 Then G := 0
+  Else
+  Begin
+    G := (16384 * Mix[MX_MASTER] * Mix[MX_MASTER]) Div 10000;
+    G := (G * Mix[MX_WAVE] * Mix[MX_WAVE]) Div 10000;
+  End;
+  GainL := (((G * Volume) Div 100) * BL) Div 100;
+  GainR := (((G * Volume) Div 100) * BR) Div 100;
+  S := (G * Mix[MX_SYSVOL] * Mix[MX_SYSVOL]) Div 10000;
+  SysGL := (S * BL) Div 100;
+  SysGR := (S * BR) Div 100;
+End;
+
+{ coefficients d'un etage (virgule fixe 4.28) }
+Procedure EqSet(N : LongInt; B0, B1, B2, NA1, NA2 : Double);
+Begin
+  EqCo[N * 5] := Round(B0 * 268435456.0);
+  EqCo[N * 5 + 1] := Round(B1 * 268435456.0);
+  EqCo[N * 5 + 2] := Round(B2 * 268435456.0);
+  EqCo[N * 5 + 3] := Round(NA1 * 268435456.0);
+  EqCo[N * 5 + 4] := Round(NA2 * 268435456.0);
+End;
+
+{ egaliseur : etages actifs pour la frequence de la carte (DevRate, ou
+  48 000 Hz avant la premiere ouverture) : preamplification (gain pur),
+  puis un filtre en cloche par bande qui n'est pas a 0 dB (et dont la
+  frequence est sous 0,45 fois celle de la carte). Calcul en flottant :
+  seulement ici, jamais dans le fil du flux. }
+Procedure EqBuild;
+Var K, N, Rate : LongInt; A, W, Al, Cw, A0 : Double;
+Begin
+  N := 0;
+  Rate := DevRate;
+  If Rate <= 0 Then Rate := 48000;
+  If Mix[MX_EQON] <> 0 Then
+  Begin
+    If Mix[MX_PREAMP] <> 0 Then
+    Begin
+      A := Exp(Mix[MX_PREAMP] * Ln(10.0) / 20.0);
+      EqSet(N, A, 0.0, 0.0, 0.0, 0.0);
+      Inc(N);
+    End;
+    For K := 0 To 9 Do
+      If (Mix[MX_EQ0 + K] <> 0) And (EqFreq[K] * 100 < Rate * 45) Then
+      Begin
+        A := Exp(Mix[MX_EQ0 + K] * Ln(10.0) / 40.0);
+        W := 2.0 * Pi * EqFreq[K] / Rate;
+        Cw := Cos(W);
+        Al := Sin(W) / (2.0 * 1.41);
+        A0 := 1.0 + Al / A;
+        EqSet(N, (1.0 + Al * A) / A0, (-2.0 * Cw) / A0, (1.0 - Al * A) / A0, (2.0 * Cw) / A0, -(1.0 - Al / A) / A0);
+        Inc(N);
+      End;
+  End;
+  For K := 0 To EQMAX * 4 - 1 Do
+  Begin
+    EqStL[K] := 0; EqStR[K] := 0;
+  End;
+  EqRate := Rate;
+  EqN := N;
+End;
+
+{ un echantillon X (x 256) a travers les N etages de coefficients PCo,
+  etat PSt : y = (b0 x + b1 x1 + b2 x2 - a1 y1 - a2 y2) / 2^28, sommes
+  sur 64 bits (IMUL : EDX:EAX, accumulees sur la pile), arrondi ; la
+  sortie d'un etage est l'entree du suivant }
+Function EqRun(X, PSt, PCo, N : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  asm
+    push ebx
+    push esi
+    push edi
+    mov esi,PCo
+    mov edi,PSt
+    mov ecx,N
+    mov eax,X
+  @et:
+    push ecx
+    push eax
+    xor edx,edx
+    push edx
+    mov edx,$08000000
+    push edx
+    mov ecx,[esi]
+    imul ecx
+    add [esp],eax
+    adc [esp+4],edx
+    mov eax,[edi]
+    mov ecx,[esi+4]
+    imul ecx
+    add [esp],eax
+    adc [esp+4],edx
+    mov eax,[edi+4]
+    mov ecx,[esi+8]
+    imul ecx
+    add [esp],eax
+    adc [esp+4],edx
+    mov eax,[edi+8]
+    mov ecx,[esi+12]
+    imul ecx
+    add [esp],eax
+    adc [esp+4],edx
+    mov eax,[edi+12]
+    mov ecx,[esi+16]
+    imul ecx
+    add [esp],eax
+    adc [esp+4],edx
+    pop ebx
+    pop ecx
+    shr ebx,28
+    shl ecx,4
+    or ebx,ecx
+    mov eax,[edi]
+    mov [edi+4],eax
+    pop eax
+    mov [edi],eax
+    mov eax,[edi+8]
+    mov [edi+12],eax
+    mov [edi+8],ebx
+    mov eax,ebx
+    add esi,20
+    add edi,16
+    pop ecx
+    dec ecx
+    jnz @et
+    mov R,eax
+    pop edi
+    pop esi
+    pop ebx
+  end;
+  EqRun := R;
+End;
+
+{ melangeur de la carte : commande 9 MELANGEUR du pilote (voie, gauche,
+  droite 0 a 100, coupe) }
+Procedure HwSet(Voie, L, R, Mute : LongInt);
+Begin
+  Req[2] := Voie; Req[3] := L; Req[4] := R; Req[5] := Mute;
+  Dummy := CallDrv(9);
+End;
+
+{ voies que le melangeur de la carte sait regler (bit n : voie n) }
+Procedure HwQuery;
+Begin
+  HwMask := 0; HwFixed := 0;
+  If DrvFn = 0 Then Exit;
+  Req[2] := -1; Req[3] := 0;
+  If (CallDrv(9) = 0) And (Req[1] = 0) Then HwMask := Req[3];
+End;
+
+{ le son numerique est regle par MDM (voies generale et numerique de la
+  carte mises a 0 dB une seule fois, a l'ouverture du pilote : la coupure
+  du son numerique est faite par MDM) ; les sources analogiques (2 synthe,
+  3 CD, 4 ligne, 5 micro) par la carte : source x general x balance.
+  Ne pas reecrire les voies 0 et 1 pendant le son : l'AC'97 de QEMU lit
+  le registre PCM 18h comme une attenuation de 0 a 31 pas (08h, 0 dB
+  pour la norme AC'97, y donne -2,6 dB) et ne l'applique qu'a une
+  ecriture faite pendant que la voie de sortie est ouverte (mesure) }
+Procedure MixHw;
+Var BL, BR, K, V, L, R, M : LongInt;
+Begin
+  If (DrvFn = 0) Or (HwMask = 0) Then Exit;
+  BL := (100 - Mix[MX_BAL]) * 2;
+  If BL > 100 Then BL := 100;
+  BR := Mix[MX_BAL] * 2;
+  If BR > 100 Then BR := 100;
+  M := Mix[MX_MUTE];
+  If HwFixed = 0 Then
+  Begin
+    HwFixed := 1;
+    If (HwMask And 1) <> 0 Then HwSet(0, 100, 100, 0);
+    If (HwMask And 2) <> 0 Then HwSet(1, 100, 100, 0);
+  End;
+  For K := 2 To 5 Do
+    If (HwMask And (1 Shl K)) <> 0 Then
+    Begin
+      V := Mix[MX_SYNTH + K - 2];
+      L := (((V * Mix[MX_MASTER]) Div 100) * BL) Div 100;
+      R := (((V * Mix[MX_MASTER]) Div 100) * BR) Div 100;
+      If (V = 0) Or (M <> 0) Or (Mix[MX_MASTER] = 0) Then HwSet(K, L, R, 1) Else HwSet(K, L, R, 0);
+    End;
+End;
+
+Procedure MixApply;
+Begin
+  MixGains;
+  EqBuild;
+  MixHw;
+End;
+
+{ premier appel : reglages de OS2.INI }
+Procedure MixInit;
+Begin
+  If MixDone <> 0 Then Exit;
+  MixDone := 1;
+  MixLoad;
+  MixApply;
 End;
 
 Function TryDriver(N : String) : Boolean;
@@ -377,6 +843,9 @@ Begin
     CardName := GetZ(Req[4]);
     DrvName := UpStr(N);
     TryDriver := True;
+    { melangeur de la carte : voies reglables, reglages du systeme }
+    HwQuery;
+    MixHw;
   End
   Else
   Begin
@@ -416,6 +885,7 @@ End;
 
 Function DriverReady : Boolean;
 Begin
+  MixInit;
   If DrvTried = 0 Then Detect
   Else If (DrvFn = 0) And (DrvTries < 6) And (KGetTickCount - DrvLast >= 10000) Then Detect;
   DriverReady := DrvFn <> 0;
@@ -453,14 +923,65 @@ Begin
   Clip := V;
 End;
 
-{ SmpL, SmpR -> une trame de la carte a l'adresse A }
-Procedure PutDev(A : LongInt);
-Var L, R : LongInt;
+{ trame OvIdx du son du systeme en superposition -> OvL, OvR, puis
+  trame suivante (a la frequence de la carte) }
+Procedure OvGet;
+Var A : LongInt;
 Begin
-  L := Clip((SmpL * Volume) Div 100); R := Clip((SmpR * Volume) Div 100);
+  If OvIdx >= SysFrames Then
+  Begin
+    OvOn := 0; OvL := 0; OvR := 0;
+    Exit;
+  End;
+  A := LongInt(@SysBuf) + OvIdx * SysFB;
+  If SysBits = 8 Then
+  Begin
+    OvL := (RdB(A) - 128) * 256;
+    If SysCh = 2 Then OvR := (RdB(A + 1) - 128) * 256 Else OvR := OvL;
+  End
+  Else
+  Begin
+    OvL := RdSW(A);
+    If SysCh = 2 Then OvR := RdSW(A + 2) Else OvR := OvL;
+  End;
+  OvFrac := OvFrac + SysRate;
+  While OvFrac >= DevRate Do
+  Begin
+    OvFrac := OvFrac - DevRate;
+    Inc(OvIdx);
+  End;
+End;
+
+{ SmpL, SmpR -> une trame de la carte a l'adresse A : gains du melangeur
+  (son d'un programme ou du systeme), son du systeme en superposition,
+  egaliseur, ecretage }
+Procedure PutDev(A : LongInt);
+Var L, R, T : LongInt;
+Begin
+  If SysPlay <> 0 Then
+  Begin
+    L := (SmpL * SysGL) Div 16384; R := (SmpR * SysGR) Div 16384;
+  End
+  Else
+  Begin
+    L := (SmpL * GainL) Div 16384; R := (SmpR * GainR) Div 16384;
+  End;
+  If OvOn <> 0 Then
+  Begin
+    OvGet;
+    L := L + (OvL * SysGL) Div 16384; R := R + (OvR * SysGR) Div 16384;
+  End;
+  If DevCh = 1 Then L := (L + R) Div 2;
+  If EqN > 0 Then
+  Begin
+    T := Tsc;
+    L := EqRun(L * 256, LongInt(@EqStL), LongInt(@EqCo), EqN) Div 256;
+    If DevCh = 2 Then R := EqRun(R * 256, LongInt(@EqStR), LongInt(@EqCo), EqN) Div 256;
+    CycEq := CycEq + (Tsc - T);
+  End;
+  L := Clip(L); R := Clip(R);
   If DevCh = 1 Then
   Begin
-    L := (L + R) Div 2;
     If DevBits = 8 Then WrB(A, (L + 32768) Shr 8) Else WrW(A, L);
   End
   Else If DevBits = 8 Then
@@ -571,7 +1092,7 @@ End;
   depasser StrRoom octets d'avance), puis, s'il manque, du silence
   jusqu'a StrPad octets d'avance seulement }
 Procedure FillStream;
-Var N : LongInt;
+Var N, K : LongInt;
 Begin
   While (SrcIdx < StrFed) And (Filled + DevFB <= StrRoom) Do
   Begin
@@ -593,7 +1114,17 @@ Begin
   If (SrcIdx >= StrFed) And (Filled + DevFB <= StrPad) Then
   Begin
     N := (StrPad - Filled) Div DevFB;
-    ZeroDev(WritePos, N * DevFB);
+    If OvOn <> 0 Then
+    Begin
+      { son du systeme en superposition : il se joue aussi dans le
+        silence ajoute au flux }
+      For K := 0 To N - 1 Do
+      Begin
+        SmpL := 0; SmpR := 0;
+        PutDev(RingA + (WritePos + K * DevFB) Mod RingSz);
+      End;
+    End
+    Else ZeroDev(WritePos, N * DevFB);
     SilAdd(DevWritten, N);
     DevWritten := DevWritten + N;
     WritePos := (WritePos + N * DevFB) Mod RingSz;
@@ -602,7 +1133,7 @@ Begin
 End;
 
 { remplir N octets du tampon circulaire (lecture) }
-Procedure FillRing(N : LongInt);
+Procedure FillRing0(N : LongInt);
 Begin
   If StrOn <> 0 Then
   Begin
@@ -629,6 +1160,15 @@ Begin
       Inc(SrcIdx);
     End;
   End;
+End;
+
+{ remplissage mesure (MDMMIXER 7 : part du processeur) }
+Procedure FillRing(N : LongInt);
+Var T : LongInt;
+Begin
+  T := Tsc;
+  FillRing0(N);
+  CycFill := CycFill + (Tsc - T);
 End;
 
 { ==================================================================== }
@@ -751,17 +1291,23 @@ Begin
   End;
 End;
 
-Procedure Notify(Code : LongInt);
+{ WinPostMsg de PMWIN (charge une fois) }
+Function PostReady : Boolean;
 Var H : LongInt;
 Begin
-  If NotHwnd = 0 Then Exit;
   If PostFn = 0 Then
   Begin
     H := 0;
     If DosLoadModule(LongInt(@FailBuf), 128, Z('PMWIN'), LongInt(@H)) = 0 Then
       If DosQueryProcAddr(H, 0, Z('WinPostMsg'), LongInt(@PostFn)) <> 0 Then PostFn := 0;
   End;
-  If PostFn <> 0 Then
+  PostReady := PostFn <> 0;
+End;
+
+Procedure Notify(Code : LongInt);
+Begin
+  If NotHwnd = 0 Then Exit;
+  If PostReady Then
     Dummy := CallPas4(PostFn, NotHwnd, MM_MCINOTIFY, Code Or (NotUser Shl 16), NotDev Or (NotCmd Shl 16));
   NotHwnd := 0;
 End;
@@ -809,6 +1355,7 @@ Begin
   Else If (Done <> 0) And (StopReq = 0) Then Notify(1)
   Else If NotHwnd <> 0 Then Notify(4);
   State := 0; Paused := 0;
+  OvOn := 0; SysPlay := 0;
   ThreadOn := 0;
   AudioThread := 0;
 End;
@@ -835,6 +1382,7 @@ Begin
     ThreadOn := 0; State := 0;
   End;
   Paused := 0;
+  OvOn := 0; SysPlay := 0;
 End;
 
 { ouvrir la carte au format du son et demarrer (lecture : depuis la
@@ -842,11 +1390,24 @@ End;
 Function StartDev(Dir : LongInt) : LongInt;
 Begin
   StartDev := MCIERR_NO_CARD;
+  { lecture : la carte en stereo meme pour un son mono, pour que la
+    balance du melangeur (demande 174) s'entende ; si la carte devait
+    pour cela baisser sa frequence (Sound Blaster Pro : 22 050 Hz en
+    stereo), elle est rouverte en mono }
   Req[2] := Dir; Req[3] := SrcRate; Req[4] := SrcBits; Req[5] := SrcCh;
+  If Dir = 0 Then Req[5] := 2;
   If (CallDrv(2) <> 0) Or (Req[1] <> 0) Then Exit;
+  If (Dir = 0) And (SrcCh = 1) And (Req[8] = 2) And (Req[6] < SrcRate) And (Req[6] < 44100) Then
+  Begin
+    Req[2] := Dir; Req[3] := SrcRate; Req[4] := SrcBits; Req[5] := 1;
+    If (CallDrv(2) <> 0) Or (Req[1] <> 0) Then Exit;
+  End;
   DevRate := Req[6]; DevBits := Req[7]; DevCh := Req[8]; RingA := Req[9]; RingSz := Req[10];
   If (DevRate <= 0) Or (RingA = 0) Or (RingSz <= 0) Then Exit;
   DevFB := (DevBits Div 8) * DevCh;
+  { egaliseur : coefficients pour la frequence de la carte }
+  MixInit;
+  If DevRate <> EqRate Then EqBuild;
   RingSz := RingSz - RingSz Mod DevFB;
   LastHw := 0; WritePos := 0; Filled := 0; DevDone := 0; RecAcc := 0;
   DevWritten := 0; UnderDev := 0; EndDev := -1; SqHead := 0; SqN := 0;
@@ -943,7 +1504,9 @@ End;
 
 { jouer Bytes octets du son en PData (format Rate, Bits, Ch) }
 Function MdmPlay(PData, Bytes, Rate, Bits, Ch : LongInt) : LongInt;
+Var K : LongInt;
 Begin
+  K := SysKeep;
   StopStream;
   If Not DriverReady Then
   Begin
@@ -955,6 +1518,7 @@ Begin
   StartFrame := 0; EndFrame := SrcFrames;
   NotHwnd := 0;
   MdmPlay := Launch(1);
+  SysResume(K);
 End;
 
 { jouer un flux : le programme ecrit le son (format Rate, Bits, Ch) dans
@@ -962,8 +1526,9 @@ End;
   n mod RingBytes), et annonce par MdmFeed ce qu'il a ecrit. Il ne doit
   pas recouvrir ce qui n'a pas encore ete joue (MdmPosition, MdmFeed). }
 Function MdmStream(PRing, RingBytes, Rate, Bits, Ch : LongInt) : LongInt;
-Var S : String; V, E : LongInt;
+Var S : String; V, E, K : LongInt;
 Begin
+  K := SysKeep;
   StopStream;
   If Not DriverReady Then
   Begin
@@ -991,6 +1556,7 @@ Begin
   End;
   NotHwnd := 0;
   MdmStream := Launch(1);
+  SysResume(K);
 End;
 
 { flux : TotalBytes octets ecrits depuis le debut ; EndFlag <> 0 : fin du
@@ -1012,6 +1578,7 @@ End;
 Function MdmRecord(PData, MaxBytes, Rate, Bits, Ch : LongInt) : LongInt;
 Begin
   StopStream;
+  OvOn := 0; SysPlay := 0;
   If Not DriverReady Then
   Begin
     MdmRecord := MCIERR_NO_CARD;
@@ -1080,6 +1647,7 @@ Begin
   Begin
     If V > 100 Then V := 100;
     Volume := V;
+    MixGains;
   End;
   MdmVolume := Volume;
 End;
@@ -1108,6 +1676,300 @@ Begin
   If PBits <> 0 Then WrL(PBits, DevBits);
   If PCh <> 0 Then WrL(PCh, DevCh);
   MdmCardFormat := State;
+End;
+
+{ ==================================================================== }
+{ Melangeur et sons du systeme : points d'entree (demande 174)          }
+{ ==================================================================== }
+
+{ MDMMIXER(Cmd, Idx, Val) :
+    0 lire le reglage Idx (MX_*, 0 a 21)
+    1 le changer (Val, borne) : s'applique tout de suite a tout le
+      systeme (gains, egaliseur, melangeur de la carte), sans l'ecrire
+    2 ecrire les reglages dans OS2.INI     3 les relire d'OS2.INI
+    4 voies du melangeur de la carte (bit n : voie n du pilote ; 0 :
+      pas de carte ou pas de melangeur : tout est logiciel)
+    5 reglages par defaut (non ecrits)
+    6 part du processeur prise par l'egaliseur, pour mille, depuis la
+      derniere remise a zero (cycles RDTSC)
+    7 meme chose pour tout le remplissage de la carte (conversion,
+      melange, egaliseur)        8 remise a zero des mesures 6 et 7
+    9 etages actifs de l'egaliseur  10 frequence des coefficients
+    11 hote des sons du systeme : fenetre Idx (0 : aucun), message Val
+      (PMSHELL.EXE, fenetre du bureau) }
+Function MdmMixer(Cmd, Idx, Val : LongInt) : LongInt;
+Var K : LongInt; W : Int64;
+Begin
+  MixInit;
+  MdmMixer := 0;
+  Case Cmd Of
+    0 : If (Idx >= 0) And (Idx < MX_N) Then MdmMixer := Mix[Idx] Else MdmMixer := -1;
+    1 :
+      If (Idx >= 0) And (Idx < MX_N) Then
+      Begin
+        Mix[Idx] := MixClamp(Idx, Val);
+        MixGains;
+        If (Idx >= MX_EQON) And (Idx <= MX_EQ0 + 9) Then EqBuild Else MixHw;
+        MdmMixer := Mix[Idx];
+      End
+      Else MdmMixer := -1;
+    2 : MixSave;
+    3 :
+      Begin
+        MixLoad;
+        MixApply;
+        For K := 0 To NSYSEV - 1 Do SysKnown[K] := 0;
+      End;
+    4 :
+      Begin
+        If DrvFn <> 0 Then MdmMixer := HwMask;
+      End;
+    5 :
+      Begin
+        For K := 0 To MX_N - 1 Do Mix[K] := MixDef[K];
+        MixApply;
+      End;
+    6, 7 :
+      Begin
+        W := Tsc64 - CycT0;
+        If W > 0 Then
+        Begin
+          If Cmd = 6 Then MdmMixer := LongInt((CycEq * 1000) Div W)
+          Else MdmMixer := LongInt((CycFill * 1000) Div W);
+        End;
+      End;
+    8 :
+      Begin
+        CycEq := 0; CycFill := 0; CycT0 := Tsc64;
+      End;
+    9 : MdmMixer := EqN;
+    10 : MdmMixer := EqRate;
+    11 :
+      Begin
+        SysHost := Idx; SysHostMsg := Val;
+      End;
+  Else
+    MdmMixer := -1;
+  End;
+End;
+
+{ fichier WAV d'un evenement (OS2.INI, MMPM2_AlarmSounds ; sans cle : son
+  par defaut C:\SYS*.WAV ; chaine vide : aucun) }
+Function SysFile(Ev : LongInt) : String;
+Var S : String;
+Begin
+  SysFile := '';
+  If (Ev < 0) Or (Ev >= NSYSEV) Then Exit;
+  If SysKnown[Ev] <> 0 Then
+  Begin
+    SysFile := SysCache[Ev];
+    Exit;
+  End;
+  S := IniGet('MMPM2_AlarmSounds', IStr(Ev), '*');
+  If S = '*' Then
+  Begin
+    If SysDefFile[Ev] <> '' Then S := 'C:\' + SysDefFile[Ev] Else S := '';
+  End;
+  SysCache[Ev] := Copy(S, 1, 79); SysKnown[Ev] := 1;
+  SysFile := S;
+End;
+
+{ charger un WAV (PCM 8 ou 16 bits, mono ou stereo) dans le tampon des
+  sons du systeme (tronque a SYSMAX octets) }
+Function SysLoad(F : String) : LongInt;
+Var H, A, N, Id, Sz, Pos0, Fmt, Got, Rate, Bits, Ch : LongInt; HaveFmt : Boolean;
+Begin
+  SysLoad := MCIERR_FILE_NOT_FOUND;
+  SysName := ''; SysFrames := 0;
+  H := 0; A := 0;
+  If DosOpen(Z(F), LongInt(@H), LongInt(@A), 0, 0, $01, $40, 0) <> 0 Then Exit;
+  SysLoad := MCIERR_INVALID_FILE;
+  N := 0;
+  If (DosRead(H, LongInt(@Hdr), 12, LongInt(@N)) <> 0) Or (N <> 12) Or (RdL(LongInt(@Hdr)) <> $46464952) Or
+     (RdL(LongInt(@Hdr) + 8) <> $45564157) Then
+  Begin
+    Dummy := DosClose(H);
+    Exit;
+  End;
+  Pos0 := 12; HaveFmt := False; Rate := 0; Bits := 0; Ch := 0; Id := 0;
+  Repeat
+    N := 0;
+    If (DosRead(H, LongInt(@Hdr), 8, LongInt(@N)) <> 0) Or (N <> 8) Then
+    Begin
+      Dummy := DosClose(H);
+      Exit;
+    End;
+    Id := RdL(LongInt(@Hdr)); Sz := RdL(LongInt(@Hdr) + 4);
+    Pos0 := Pos0 + 8;
+    If Id = $20746D66 Then
+    Begin
+      N := 0;
+      Dummy := DosRead(H, LongInt(@Hdr) + 8, 16, LongInt(@N));
+      Fmt := RdW(LongInt(@Hdr) + 8);
+      Ch := RdW(LongInt(@Hdr) + 10);
+      Rate := RdL(LongInt(@Hdr) + 12);
+      Bits := RdW(LongInt(@Hdr) + 22);
+      If (Fmt <> 1) Or ((Bits <> 8) And (Bits <> 16)) Or (Ch < 1) Or (Ch > 2) Or (Rate < 1000) Then
+      Begin
+        Dummy := DosClose(H);
+        Exit;
+      End;
+      HaveFmt := True;
+    End;
+    If Id <> $61746164 Then
+    Begin
+      Pos0 := Pos0 + ((Sz + 1) And Not 1);
+      Dummy := DosSetFilePtr(H, Pos0, 0, LongInt(@N));
+    End;
+  Until Id = $61746164;
+  If Not HaveFmt Then
+  Begin
+    Dummy := DosClose(H);
+    Exit;
+  End;
+  If (Sz < 0) Or (Sz > SYSMAX) Then Sz := SYSMAX;
+  Got := 0;
+  Dummy := DosRead(H, LongInt(@SysBuf), Sz, LongInt(@Got));
+  Dummy := DosClose(H);
+  SysRate := Rate; SysBits := Bits; SysCh := Ch;
+  SysFB := (Bits Div 8) * Ch;
+  SysFrames := Got Div SysFB;
+  If SysFrames <= 0 Then Exit;
+  SysName := UpStr(F);
+  SysLoad := 0;
+End;
+
+{ un programme commence a jouer : la fin du son du systeme en cours
+  (joue comme un flux) continuera en superposition ; rend sa trame, -1 }
+Function SysKeep : LongInt;
+Begin
+  SysKeep := -1;
+  If (SysPlay <> 0) And (State = 1) And (Done = 0) And (SrcIdx < SysFrames) Then SysKeep := SrcIdx
+  Else If (OvOn <> 0) And (State = 1) Then SysKeep := OvIdx;
+End;
+
+Procedure SysResume(K : LongInt);
+Begin
+  If (K >= 0) And (State = 1) Then
+  Begin
+    OvIdx := K; OvFrac := 0; OvOn := 1;
+  End;
+End;
+
+{ jouer le tampon des sons du systeme comme un flux (pas de son en cours) }
+Function SysStart : LongInt;
+Var R : LongInt;
+Begin
+  StrOn := 1;
+  SetFormat(LongInt(@SysBuf), SysFrames * SysFB, SysRate, SysBits, SysCh);
+  StrRing := SrcFrames; StrFed := SrcFrames; StrEnd := 1;
+  StartFrame := 0; EndFrame := $7FFFFFFF;
+  If DrvName = 'SBAUDIO' Then PadMs := 60 Else PadMs := 40;
+  NotHwnd := 0;
+  OvOn := 0;
+  SysPlay := 1;
+  R := Launch(1);
+  If R <> 0 Then SysPlay := 0;
+  SysStart := R;
+End;
+
+{ MDMSYSSOUND(Ev, PFile) : jouer le son de l'evenement Ev (0 a 12) ou,
+  Ev = -1, le fichier WAV PFile (Ecouter de l'objet Son) ; 1000 + Ev :
+  appel de l'hote (joue ici, sans le renvoyer), 999 : fichier SysReq }
+Function MdmSysSound(Ev, PFile : LongInt) : LongInt;
+Var F : String; R : LongInt; Direct : Boolean;
+Begin
+  MixInit;
+  MdmSysSound := 1;
+  Direct := Ev >= 999;
+  If Ev = 999 Then F := SysReq
+  Else
+  Begin
+    If Direct Then Ev := Ev - 1000;
+    If Ev >= 0 Then
+    Begin
+      If (Ev >= NSYSEV) Or (Mix[MX_SYSON] = 0) Then Exit;
+      F := SysFile(Ev);
+    End
+    Else If PFile <> 0 Then F := GetZ(PFile)
+    Else F := '';
+  End;
+  If F = '' Then Exit;
+  If Not DriverReady Then
+  Begin
+    MdmSysSound := MCIERR_NO_CARD;
+    Exit;
+  End;
+  { carte occupee par un enregistrement ou un son en pause }
+  If (State <> 0) And (SysPlay = 0) And ((State <> 1) Or (Paused <> 0)) Then
+  Begin
+    MdmSysSound := 2;
+    Exit;
+  End;
+  { un fil de lecture est necessaire : l'hote s'en charge }
+  If (Not Direct) And (SysHost <> 0) And Not ((State = 1) And (SysPlay = 0)) Then
+  Begin
+    SysReq := Copy(F, 1, 79);
+    If PostReady Then
+      If CallPas4(PostFn, SysHost, SysHostMsg, -1, 0) <> 0 Then
+      Begin
+        MdmSysSound := 0;
+        Exit;
+      End;
+    SysHost := 0;
+  End;
+  If (UpStr(F) <> SysName) Or (SysFrames = 0) Then
+  Begin
+    OvOn := 0;
+    R := SysLoad(F);
+    If R <> 0 Then
+    Begin
+      MdmSysSound := R;
+      Exit;
+    End;
+  End;
+  MdmSysSound := 0;
+  If (State = 1) And (SysPlay = 0) Then
+  Begin
+    { un programme joue : superposition }
+    OvIdx := 0; OvFrac := 0; OvOn := 1;
+    Exit;
+  End;
+  If (State = 1) And (SysPlay <> 0) And (Done = 0) And (StopReq = 0) And (ThreadOn <> 0) Then
+  Begin
+    { un son du systeme joue deja : il est remplace (le fil continue) }
+    SetFormat(LongInt(@SysBuf), SysFrames * SysFB, SysRate, SysBits, SysCh);
+    StrRing := SrcFrames; StrFed := SrcFrames; StrEnd := 1;
+    SrcIdx := 0; SrcFrac := 0; EndDev := -1;
+    Exit;
+  End;
+  StopStream;
+  MdmSysSound := SysStart;
+End;
+
+{ MDMSOUNDFILE(Ev, PBuf, Len, SetIt) : fichier WAV de l'evenement Ev
+  (SetIt = 0 : copie dans PBuf ; 1 : PBuf devient le fichier, ecrit
+  dans OS2.INI ; chaine vide : aucun son ; 2 : son par defaut). Rend la
+  longueur du nom, -1 si Ev est invalide. }
+Function MdmSoundFile(Ev, PBuf, Len, SetIt : LongInt) : LongInt;
+Var S : String;
+Begin
+  MdmSoundFile := -1;
+  If (Ev < 0) Or (Ev >= NSYSEV) Then Exit;
+  If SetIt <> 0 Then SysKnown[Ev] := 0;
+  If SetIt = 1 Then IniPut('MMPM2_AlarmSounds', IStr(Ev), GetZ(PBuf))
+  Else If (SetIt = 2) And PrfReady Then
+  Begin
+    PutZ(LongInt(@IniApp), 'MMPM2_AlarmSounds'); PutZ(LongInt(@IniKey), IStr(Ev));
+    Dummy := CallPas4(PrfW, -1, LongInt(@IniApp), LongInt(@IniKey), 0);
+  End;
+  S := SysFile(Ev);
+  If (SetIt = 0) And (PBuf <> 0) And (Len > 0) Then
+  Begin
+    If Length(S) > Len - 1 Then S := Copy(S, 1, Len - 1);
+    PutZ(PBuf, S);
+  End;
+  MdmSoundFile := Length(S);
 End;
 
 { ==================================================================== }
@@ -1757,7 +2619,10 @@ Exports
   MdmStream Index 109 Name 'MDMSTREAM',
   MdmFeed Index 110 Name 'MDMFEED',
   MdmDetect Index 111 Name 'MDMDETECT',
-  MdmInput Index 112 Name 'MDMINPUT';
+  MdmInput Index 112 Name 'MDMINPUT',
+  MdmMixer Index 113 Name 'MDMMIXER',
+  MdmSysSound Index 114 Name 'MDMSYSSOUND',
+  MdmSoundFile Index 115 Name 'MDMSOUNDFILE';
 
 Var
   InitK : LongInt;
@@ -1767,6 +2632,13 @@ BEGIN
   DrvWhy := ''; DrvTries := 0; DrvLast := 0;
   State := 0; Paused := 0; StopReq := 0; ThreadOn := 0; Done := 0; PollLock := 0;
   Volume := 80; NotHwnd := 0; PostFn := 0; StrOn := 0; InputSrc := -1; PadMs := 40;
+  { melangeur du systeme : reglages lus au premier appel (MixInit) }
+  MixDone := 0; PmmH := 0; PrfQ := 0; PrfW := 0; HwMask := 0; HwFixed := 0; SysHost := 0; SysHostMsg := 0; SysReq := ''; EqN := 0; EqRate := 0;
+  For InitK := 0 To NSYSEV - 1 Do SysKnown[InitK] := 0;
+  SysPlay := 0; OvOn := 0; SysFrames := 0; SysName := '';
+  CycEq := 0; CycFill := 0; CycT0 := 0;
+  For InitK := 0 To MX_N - 1 Do Mix[InitK] := MixDef[InitK];
+  MixGains;
   For InitK := 0 To MAXDEV - 1 Do
   Begin
     DUse[InitK] := 0; DData[InitK] := 0;

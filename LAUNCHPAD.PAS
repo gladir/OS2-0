@@ -2450,6 +2450,8 @@ Begin
   If FileExists('C:\README.TXT') Then Dummy := NewObj(K_FILE, K, 'Readme', 'C:\README.TXT');
   K := NewObj(K_PRINTER, -1, 'Imprimante', '');
   Dummy := NewObj(K_PRINTFILE, K, 'Imprimer un fichier...', '');
+  { Volume : petite fenetre du volume general (objet Son, demande 174) }
+  If FileExists('C:\SOUND.EXE') Then Dummy := NewObj(K_PROG, -1, 'Volume', 'C:\SOUND.EXE /VOLUME');
 End;
 
 Procedure LoadObjs;
@@ -2570,6 +2572,7 @@ End;
 
 { grande icone (32 x 32) d'un objet }
 Procedure BigIcon(Hps, Kind : LongInt; Path : String; X, Y : LongInt);
+Var K : LongInt;
 Begin
   Case Kind Of
     K_FOLDER :
@@ -2605,6 +2608,24 @@ Begin
         GText(Hps, X + 2, Y + 6, 'OS/2', CLR_WHITE, CLR_BLACK);
       End;
     K_PROG :
+      If Pos('SOUND.EXE', UpStr(Path)) > 0 Then
+      Begin
+        { Volume (SOUND.EXE /VOLUME, demande 174) : haut-parleur gris et
+          ondes bleues, comme l'objet Son du bureau }
+        FBox(Hps, X + 2, Y + 11, X + 8, Y + 20, CLR_DARKGRAY, CLR_BLACK);
+        For K := 0 To 7 Do
+          GLn(Hps, X + 9 + K, Y + 11 - K, X + 9 + K, Y + 20 + K, CLR_PALEGRAY);
+        GLn(Hps, X + 9, Y + 11, X + 16, Y + 4, CLR_BLACK);
+        GLn(Hps, X + 9, Y + 20, X + 16, Y + 27, CLR_BLACK);
+        GLn(Hps, X + 16, Y + 4, X + 16, Y + 27, CLR_BLACK);
+        For K := 0 To 1 Do
+        Begin
+          GLn(Hps, X + 19 + K, Y + 13, X + 19 + K, Y + 18, CLR_BLUE);
+          GLn(Hps, X + 23 + K, Y + 10, X + 23 + K, Y + 21, CLR_BLUE);
+          GLn(Hps, X + 27 + K, Y + 7, X + 27 + K, Y + 24, CLR_BLUE);
+        End;
+      End
+      Else
       Begin
         FBox(Hps, X + 2, Y + 4, X + 29, Y + 28, CLR_PALEGRAY, CLR_BLACK);
         FBox(Hps, X + 3, Y + 23, X + 28, Y + 27, CLR_DARKBLUE, CLR_DARKBLUE);

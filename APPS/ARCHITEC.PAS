@@ -611,7 +611,7 @@ Begin
     '00h, KBDCALLS 0C80000h|MOUCALLS 00F40000h, MONCALLS|SESMGR 41, NLS, MSG, QUECALLS|NAMPIPES' +
     ', FKA, RMINFO, LIBUNI');
   ArCmd('B|320|96|306|97|T|R'#130'seau et multim'#130'dia|TCPIP32 29 exp. -> NETREQUEST (ord 1)|  E1000, PCNE' +
-    'T, ENA, XENNET|TLS32 7 exp. : client TLS 1.3 / 1.2|MDM 15 exp. -> AUDIOSTRATEGY (ord. 1)|' +
+    'T, ENA, XENNET|TLS32 7 exp. : client TLS 1.3 / 1.2|MDM 18 exp. -> AUDIOSTRATEGY (ord. 1)|' +
     'ICH/ES/SB ; GAMEPAD->CAMERA ; GAMERS');
   ArCmd('B|6|200|306|82|Y|Syst'#138'mes de fichiers (.IFS)|HPFS 00E00000h, NTFS 00A60000h|  43 points FS' +
     '_* chacun|SMB (TCPIP32), VBOXSF (HGCM)|appellent FSH_DoVolIO du noyau');
@@ -1114,7 +1114,7 @@ Begin
 End;
 
 Const
-  NVues = 26;
+  NVues = 27;
 
 { 23. Systemes de fichiers : FAT32 }
 Procedure Vue23;
@@ -1212,6 +1212,32 @@ Begin
   ArCmd('B|6|337|620|61|K|Gestionnaire de programmes (t'#131'che 0, fen'#136'tres en Pascal)|Principal, Accessoires, Jeux, Applications ; Bloc-notes, Horloge,|Calculatrice, Taquin, Gestionnaire de fichiers, Liste des t'#131'ches');
 End;
 
+{ 27. DLL : Son (MDM.DLL : melangeur, egaliseur, sons du systeme ;
+  demande 174) }
+Procedure Vue27;
+Begin
+  ArCmd('H|Son : m'#130'langeur, '#130'galiseur et sons du syst'#138'me (MDM.DLL)');
+  ArCmd('B|6|22|196|97|B|Programmes|MP3PLAY, DIGAUDIO, jeux|MDMPLAY, MDMSTREAM|MDMVOLUME : volume|  du programme|MCI : waveaudio');
+  ArCmd('B|214|22|196|97|M|SOUND.EXE (objet Son)|Volume, '#144'galiseur,|  Sons, Mat'#130'riel|MDMMIXER 0 '#133' 11|MDMSOUNDFILE|/VOLUME : LaunchPad');
+  ArCmd('B|422|22|204|97|O|OS2.INI (PMMERGE)|MMPM2_Son :|  MELANGEUR (22 nb)|MMPM2_AlarmSounds :|  un WAV / '#130'v'#130'nement|lus au 1er appel');
+  ArCmd('A|K|104|119|104|127');
+  ArCmd('A|K|312|119|312|127');
+  ArCmd('A|K|524|127|524|119');
+  ArCmd('B|6|127|620|97|N|MDM.DLL : donn'#130'es globales (une copie pour tout le syst'#138'me)');
+  ArCmd('+|PutDev, '#133' chaque trame : gain G/D = g'#130'n'#130'ral'#253' x num'#130'rique'#253' x balance x volume');
+  ArCmd('+|  du programme, + son du syst'#138'me superpos'#130', '#130'galiseur, '#130'cr'#136'tage, carte');
+  ArCmd('+|'#144'galiseur : 10 cloches RBJ (31 Hz '#133' 16 kHz, '#241'12 dB, Q 1,41) + pr'#130'ampli');
+  ArCmd('+|  coefficients Q28, sommes sur 64 bits (EqRun) ; processeur mesur'#130' (RDTSC)');
+  ArCmd('B|6|232|306|82|R|Sons du syst'#138'me (MDMSYSSOUND)|PMWIN : WinAlarm 2-4, question 5,|  fen'#136'tres 6-9 (cadres FCF_TASKLIST)|PMSHELL : d'#130'marrage 0, arr'#136't 1,|  glisser 10, d'#130'p'#147't 11, suppr. 12');
+  ArCmd('B|320|232|306|82|K|H'#147'te : le bureau (MDMMIXER 11)|son seul : WM_SYSSOUND (1174h)|  -> fil de lecture de PMSHELL|un programme joue : superposition|sans carte : bip du haut-parleur');
+  ArCmd('A|N|159|224|159|232');
+  ArCmd('A|N|473|224|473|232');
+  ArCmd('B|6|322|620|76|Y|Pilotes : AUDIOSTRATEGY (ord. 1), commande 9 MELANGEUR');
+  ArCmd('+|ICHAUDIO (AC''97) : 02h g'#130'n'#130'ral, 12h CD, 10h ligne, 0Eh micro (voies 3Bh)|' +
+    'SBAUDIO (SB16 30h-3Fh, SB Pro) ; ESAUDIO (AK4531) : voies 3Fh|' +
+    'g'#130'n'#130'ral et num'#130'rique mis '#133' 0 dB une fois ; sources analogiques : la carte');
+End;
+
 Procedure Vue(N : LongInt);
 Begin
   Case N Of
@@ -1241,6 +1267,7 @@ Begin
     24 : Vue24;
     25 : Vue25;
     26 : Vue26;
+    27 : Vue27;
   End;
 End;
 
@@ -1274,6 +1301,7 @@ Begin
     24 : VueNom := 'Jeux en ligne';
     25 : VueNom := 'Programmes compress'#130's';
     26 : VueNom := 'Application Windows 3.x';
+    27 : VueNom := 'Son (MDM.DLL)';
   End;
 End;
 
@@ -1307,6 +1335,7 @@ Begin
     24 : VueMenu := 'Jeux';
     25 : VueMenu := 'Applications';
     26 : VueMenu := 'Applications';
+    27 : VueMenu := 'DLL';
   End;
 End;
 
