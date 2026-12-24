@@ -37,6 +37,8 @@
   boite seule (dossier Lecteurs du bureau) ; EXPLORER /FPROPS fichier...
   ouvre seule la boite Proprietes de fichiers ou de dossiers (menu
   contextuel du bureau et des dossiers).
+  EXPLORER /BENCH [dossier] : essais de vitesse (trois tours de mesures
+  ecrits sur COM1, voir "Mode /BENCH" plus bas).
   Edition et bouton 2 : Couper, Copier, Coller (fichiers et dossiers,
   d'un lecteur a l'autre), Supprimer, Renommer, Nouveau dossier,
   Selectionner tout ; Ctrl+clic, Maj+clic, Ctrl+A, Ctrl+X, Ctrl+C,
@@ -62,10 +64,15 @@ Program Explorer;
 { Optimiseur d OS2PC : variables locales et parametres de 32 bits dans
   ESI, EDI ou EBX, optimisations a lucarne (voir OS2PC.PAS, RvFlush) }
 {$OPTIMIZATION REGVAR,PEEPHOLE}
+{ sans verification des bornes (comme les autres programmes du depot) :
+  OS2PC la met par defaut quand le source n'a pas $R-, avec une garde
+  (comparaisons et appel de _TPRT_RANGEERR) a chaque indice de tableau
+  et a chaque affectation d'un octet ou d'un mot (demande 173) }
+{$R-,S-,I-}
 
 Const
   WM_SIZE = $0007; WM_COMMAND = $0020; WM_PAINT = $0023; WM_CLOSE = $0029; WM_QUIT = $002A;
-  WM_BUTTON1DOWN = $0071; WM_BUTTON1DBLCLK = $0073; WM_BUTTON2DOWN = $0074;
+  WM_MOUSEMOVE = $0070; WM_BUTTON1DOWN = $0071; WM_BUTTON1DBLCLK = $0073; WM_BUTTON2DOWN = $0074;
   WM_CHAR = $007A;
   FCF_TITLEBAR = 1; FCF_SYSMENU = 2; FCF_SIZEBORDER = 8; FCF_MINBUTTON = $10; FCF_MAXBUTTON = $20;
   FCF_DLGBORDER = $100; FCF_TASKLIST = $800;
@@ -313,20 +320,25 @@ Begin
 End;
 
 Function GetZ(A : LongInt) : String;
-Var S : String; C : LongInt;
+Var S : String; N : LongInt;
 Begin
-  S := '';
+  { longueur d'abord, puis une seule copie (au plus 250 caracteres) }
+  N := 0;
   If A <> 0 Then
-  Begin
-    C := RdB(A);
-    While (C <> 0) And (Length(S) < 250) Do
-    Begin
-      S := S + Chr(C);
-      Inc(A);
-      C := RdB(A);
-    End;
-  End;
+    While (N < 250) And (RdB(A + N) <> 0) Do Inc(N);
+  S[0] := Chr(N);
+  If N > 0 Then Move(Pointer(A)^, S[1], N);
   GetZ := S;
+End;
+
+{ nom d'une entree FILEFINDBUF3 (octet de longueur en +28, nom en +29) }
+Function FindName(P : LongInt) : String;
+Var S : String; N : LongInt;
+Begin
+  N := RdB(P + 28);
+  S[0] := Chr(N);
+  If N > 0 Then Move(Pointer(P + 29)^, S[1], N);
+  FindName := S;
 End;
 
 Function Z(S : String) : LongInt;
@@ -341,17 +353,17 @@ Begin
   Z2 := LongInt(@NameZ2);
 End;
 
-Function Lo16(V : LongInt) : LongInt;
+Function Lo16(V : LongInt) : LongInt Register;
 Begin
   Lo16 := V And $FFFF;
 End;
 
-Function Hi16(V : LongInt) : LongInt;
+Function Hi16(V : LongInt) : LongInt Register;
 Begin
   Hi16 := (V Shr 16) And $FFFF;
 End;
 
-Function S16(V : LongInt) : LongInt;
+Function S16(V : LongInt) : LongInt Register;
 Begin
   V := V And $FFFF;
   If V >= $8000 Then V := V - $10000;
@@ -641,18 +653,18 @@ End;
 { Contenu d'un dossier                                                  }
 { ==================================================================== }
 
-Function E(I : LongInt) : PEnt;
+Function E(I : LongInt) : PEnt Register;
 Begin
   E := Pointer(EntBase + Idx[I] * SizeOf(TEnt));
 End;
 
-Function Slot(N : LongInt) : PEnt;
+Function Slot(N : LongInt) : PEnt Register;
 Begin
   Slot := Pointer(EntBase + N * SizeOf(TEnt));
 End;
 
 { comparaison sans distinction des majuscules : dossiers d'abord }
-Function Before(A, B : LongInt) : Boolean;
+Function Before(A, B : LongInt) : Boolean Register;
 Var Pa, Pb : PEnt; K, N, Ca, Cb : LongInt;
 Begin
   Pa := Slot(A); Pb := Slot(B);
@@ -718,7 +730,7 @@ Begin
   Sel := -1;
 End;
 
-Procedure SelOne(I : LongInt);
+Procedure SelOne(I : LongInt) Register;
 Begin
   ClearSel;
   If (I >= 0) And (I < NEnt) Then
@@ -760,7 +772,7 @@ Begin
   Sel := I;
 End;
 
-Function KeyDown(Vk : LongInt) : Boolean;
+Function KeyDown(Vk : LongInt) : Boolean Register;
 Begin
   KeyDown := (WinGetKeyState(HWND_DESKTOP, Vk) And $8000) <> 0;
 End;
@@ -776,7 +788,9 @@ Begin
       If (DrvMap And (1 Shl K)) <> 0 Then AddEnt(Chr(65 + K) + ':', DrvKind[K], 0, 0, 0, 0);
     Exit;
   End;
-  H := -1; N := 1;
+  { plusieurs entrees par appel (le tampon de 4 Ko en tient une
+    soixantaine) }
+  H := -1; N := 64;
   Rc := DosFindFirst(Z(P + '\*.*'), LongInt(@H), $37, LongInt(@FindBuf), 4096, LongInt(@N), 1);
   While (Rc = 0) And (N > 0) Do
   Begin
@@ -784,8 +798,7 @@ Begin
     While N > 0 Do
     Begin
       A := RdL(LongInt(@FindBuf) + Off + 24);
-      S := '';
-      For K := 0 To RdB(LongInt(@FindBuf) + Off + 28) - 1 Do S := S + Chr(RdB(LongInt(@FindBuf) + Off + 29 + K));
+      S := FindName(LongInt(@FindBuf) + Off);
       If (S <> '.') And (S <> '..') And (S <> '') Then
         If (A And $10) <> 0 Then
           AddEnt(S, ekDir, 0, RdW(LongInt(@FindBuf) + Off + 12), RdW(LongInt(@FindBuf) + Off + 14), A)
@@ -796,7 +809,7 @@ Begin
       If RdL(LongInt(@FindBuf) + Off) = 0 Then N := 0
       Else Off := Off + RdL(LongInt(@FindBuf) + Off);
     End;
-    N := 1;
+    N := 64;
     Rc := DosFindNext(H, LongInt(@FindBuf), 4096, LongInt(@N));
   End;
   If H <> -1 Then Dummy := DosFindClose(H);
@@ -818,7 +831,7 @@ Begin
   S := 0;
   If P <> '' Then
   Begin
-    H := -1; N := 1;
+    H := -1; N := 64;
     Rc := DosFindFirst(Z(P + '\*.*'), LongInt(@H), $37, LongInt(@FindBuf), 4096, LongInt(@N), 1);
     While (Rc = 0) And (N > 0) Do
     Begin
@@ -831,7 +844,7 @@ Begin
         If RdL(LongInt(@FindBuf) + Off) = 0 Then N := 0
         Else Off := Off + RdL(LongInt(@FindBuf) + Off);
       End;
-      N := 1;
+      N := 64;
       Rc := DosFindNext(H, LongInt(@FindBuf), 4096, LongInt(@N));
     End;
     If H <> -1 Then Dummy := DosFindClose(H);
@@ -949,7 +962,7 @@ Begin
   FBar(X, Y1, X, Y2, C);
 End;
 
-Procedure Pix(X, Y, C : LongInt);
+Procedure Pix(X, Y, C : LongInt) Register;
 Begin
   FBar(X, Y, X, Y, C);
 End;
@@ -1042,7 +1055,7 @@ End;
 
 { --- icones de Pasdows 95 : grille de 32 x 32 mise a l'echelle S --- }
 
-Function IcP(V : LongInt) : LongInt;
+Function IcP(V : LongInt) : LongInt Register;
 Begin
   IcP := V * IcS Div 32;
 End;
@@ -1062,7 +1075,7 @@ Begin
   DLine(IcX + IcP(X1), IcY + IcP(Y1), IcX + IcP(X2), IcY + IcP(Y2), C);
 End;
 
-Function ISqrt(V : LongInt) : LongInt;
+Function ISqrt(V : LongInt) : LongInt Register;
 Var R : LongInt;
 Begin
   R := 0;
@@ -1220,10 +1233,10 @@ End;
 
 { sous-dossiers de P dans DirNames (ordre alphabetique, 128 au plus) }
 Procedure ListDirNames(P : String; Var N : LongInt);
-Var H, C, Off, A, K, J, Rc : LongInt; S, T : String;
+Var H, C, Off, A, K, J, Rc : LongInt; S, T, U : String; Up : Array[0..127] Of String[40];
 Begin
   N := 0;
-  H := -1; C := 1;
+  H := -1; C := 64;
   Rc := DosFindFirst(Z(P + '\*.*'), LongInt(@H), $37, LongInt(@FindBuf), 4096, LongInt(@C), 1);
   While (Rc = 0) And (C > 0) Do
   Begin
@@ -1231,8 +1244,7 @@ Begin
     While C > 0 Do
     Begin
       A := RdL(LongInt(@FindBuf) + Off + 24);
-      S := '';
-      For K := 0 To RdB(LongInt(@FindBuf) + Off + 28) - 1 Do S := S + Chr(RdB(LongInt(@FindBuf) + Off + 29 + K));
+      S := FindName(LongInt(@FindBuf) + Off);
       If ((A And $10) <> 0) And (S <> '.') And (S <> '..') And (S <> '') And (N < 128) And (Length(S) <= 40) Then
       Begin
         DirNames[N] := S;
@@ -1242,19 +1254,24 @@ Begin
       If RdL(LongInt(@FindBuf) + Off) = 0 Then C := 0
       Else Off := Off + RdL(LongInt(@FindBuf) + Off);
     End;
-    C := 1;
+    C := 64;
     Rc := DosFindNext(H, LongInt(@FindBuf), 4096, LongInt(@C));
   End;
   If H <> -1 Then Dummy := DosFindClose(H);
+  { tri par insertion sur les noms en majuscules, calcules une seule fois
+    (UpStr etait appele deux fois a chaque comparaison) }
+  For J := 0 To N - 1 Do Up[J] := UpStr(DirNames[J]);
   For J := 1 To N - 1 Do
   Begin
-    T := DirNames[J]; K := J - 1;
-    While (K >= 0) And (UpStr(DirNames[K]) > UpStr(T)) Do
+    T := DirNames[J]; U := Up[J]; K := J - 1;
+    While (K >= 0) And (Up[K] > U) Do
     Begin
       DirNames[K + 1] := DirNames[K];
+      Up[K + 1] := Up[K];
       Dec(K);
     End;
     DirNames[K + 1] := T;
+    Up[K + 1] := U;
   End;
 End;
 
@@ -1285,7 +1302,7 @@ Begin
   If AdrEf <> 0 Then Dummy := WinSetWindowText(AdrEf, Z(AdrText(CurPath)));
 End;
 
-Procedure NodeCopy(Dst, Src : LongInt);
+Procedure NodeCopy(Dst, Src : LongInt) Register;
 Begin
   NdP[Dst] := NdP[Src]; NdD[Dst] := NdD[Src]; NdF[Dst] := NdF[Src];
 End;
@@ -1406,7 +1423,7 @@ Begin
 End;
 
 { le noeud R a-t-il un frere apres lui au niveau D ? (traits) }
-Function TreeNext(R, D : LongInt) : Boolean;
+Function TreeNext(R, D : LongInt) : Boolean Register;
 Var J : LongInt;
 Begin
   J := R + 1;
@@ -1414,7 +1431,7 @@ Begin
   TreeNext := (J < TN) And (NdD[J] = D);
 End;
 
-Procedure DotV(X, Y1, Y2 : LongInt);
+Procedure DotV(X, Y1, Y2 : LongInt) Register;
 Var Y : LongInt;
 Begin
   Y := Y1;
@@ -1425,7 +1442,7 @@ Begin
   End;
 End;
 
-Procedure DotH(X1, X2, Y : LongInt);
+Procedure DotH(X1, X2, Y : LongInt) Register;
 Var X : LongInt;
 Begin
   For X := X1 To X2 Do
@@ -1479,19 +1496,34 @@ Begin
   Else NodeIcon := icFolder;
 End;
 
+{ zone a redessiner du WM_PAINT en cours (coordonnees du haut, bornes
+  incluses), rendue par WinBeginPaint : PM ne dessine rien hors d'elle
+  (decoupage de l'espace de presentation), PaintAll saute donc ce qui ne
+  la touche pas (demande 173) }
+Var
+  UX1, UY1, UX2, UY2 : LongInt;
+
+Function Vis(X1, Y1, X2, Y2 : LongInt) : Boolean;
+Begin
+  Vis := (X2 >= UX1) And (X1 <= UX2) And (Y2 >= UY1) And (Y1 <= UY2);
+End;
+
 Procedure PaintTree(X1, Y1, X2, Y2 : LongInt);
 Var R, Y, D, C, K, Fg, Bg, XR : LongInt; Nm : String; Sb : Boolean;
 Begin
-  Sunken(X1, Y1, X2, Y2, cWhite);
   TVis := MaxI(1, (Y2 - Y1 - 4) Div TreeRow);
   If TTop > MaxI(0, TN - TVis) Then TTop := MaxI(0, TN - TVis);
   If TTop < 0 Then TTop := 0;
+  If Not Vis(X1, Y1, X2, Y2) Then Exit;
+  Sunken(X1, Y1, X2, Y2, cWhite);
   Sb := TN > TVis;
   XR := X2 - 2;
   If Sb Then XR := X2 - 2 - SbW;
   For R := TTop To MinI(TN - 1, TTop + TVis - 1) Do
   Begin
     Y := Y1 + 2 + (R - TTop) * TreeRow;
+    { ligne hors de la zone a redessiner }
+    If Not Vis(X1, Y, X2, Y + TreeRow - 1) Then Continue;
     D := NdD[R];
     { traits pointilles des niveaux superieurs, puis vers l'icone }
     For K := 1 To D - 1 Do
@@ -1618,9 +1650,10 @@ End;
 Procedure PaintContents;
 Var CX, CY, X, Y, I, R, C, N, NC, VR, W1, W2, W3, W4, XR, Fg, Bg : LongInt; S : String; Sb : Boolean;
 Begin
+  ClampTop;
+  If Not Vis(PX1, PY1, PX2, PY2) Then Exit;
   Sunken(PX1, PY1, PX2, PY2, cWhite);
   CX := PX1; CY := PY1;
-  ClampTop;
   NC := Cols; VR := VisRows;
   Sb := TotRows > VR;
   XR := PX2 - 2;
@@ -1657,9 +1690,9 @@ Begin
     For R := 0 To VR - 1 Do
     Begin
       I := Top + R;
-      If I < NEnt Then
+      Y := CY + 21 + R * RowH;
+      If (I < NEnt) And Vis(PX1, Y, PX2, Y + RowH - 1) Then
       Begin
-        Y := CY + 21 + R * RowH;
         PaintIcon(FileIcon(E(I)^.Nm, E(I)^.Kind), CX + 5, Y + 1, 16);
         S := Fit(EntName(I), W1 - 30);
         Fg := cBlack; Bg := cWhite;
@@ -1685,10 +1718,10 @@ Begin
       For C := 0 To NC - 1 Do
       Begin
         I := (Top + R) * NC + C;
-        If I < NEnt Then
+        X := CX + 6 + C * CellW;
+        Y := CY + 6 + R * CellH;
+        If (I < NEnt) And Vis(X - 2, Y - 2, X + CellW + 1, Y + CellH + 1) Then
         Begin
-          X := CX + 6 + C * CellW;
-          Y := CY + 6 + R * CellH;
           PaintIcon(FileIcon(E(I)^.Nm, E(I)^.Kind), X + 32, Y, 32);
           DrawLabel(X, Y + 34, CellW - 4, EntName(I), SelF[I]);
         End;
@@ -1741,43 +1774,150 @@ Begin
 End;
 
 Procedure PaintAll(H : LongInt);
-Var Tw : LongInt; S, S2 : String; Fr, Tot : Double;
+Var Tw : LongInt; S, S2 : String; Fr, Tot : Double; Rc : Array[0..3] Of LongInt;
 Begin
-  Hps := WinBeginPaint(H, 0, 0);
+  Rc[0] := 0; Rc[1] := 0; Rc[2] := 0; Rc[3] := 0;
+  Hps := WinBeginPaint(H, 0, LongInt(@Rc));
   Geometry;
+  { zone a redessiner, en coordonnees du haut (Rc : coordonnees de PM,
+    bornes hautes exclues) }
+  UX1 := Rc[0]; UX2 := Rc[2] - 1; UY1 := CH - Rc[3]; UY2 := CH - 1 - Rc[1];
   Tw := TX2;
   { barre d'adresse : bande grise au-dessus des en-tetes (Y negatifs,
     CH est la hauteur sous la bande) ; la zone de saisie AdrEf s'y place }
-  FBar(0, -AdrH, CW - 1, -1, cSilver);
-  OutTxt(6, -AdrH + 6, L('Adresse', 'Address', 'Adresse', 'Indirizzo', 'Direcci'#162'n'), cBlack, cSilver);
-  HLine(0, CW - 1, -1, cGray);
+  If Vis(0, -AdrH, CW - 1, -1) Then
+  Begin
+    FBar(0, -AdrH, CW - 1, -1, cSilver);
+    OutTxt(6, -AdrH + 6, L('Adresse', 'Address', 'Adresse', 'Indirizzo', 'Direcci'#162'n'), cBlack, cSilver);
+    HLine(0, CW - 1, -1, cGray);
+  End;
   { en-tetes "Tous les dossiers" et "Contenu de" }
-  FBar(0, 0, CW - 1, 21, cSilver);
-  Raised(0, 1, Tw, 20, False);
-  OutTxt(4, 3, Fit(L('Tous les dossiers', 'All Folders', 'Alle Ordner', 'Tutte le cartelle', 'Todas las carpetas'),
-                   Tw - 8), cBlack, cSilver);
-  Raised(Tw + 3, 1, CW - 1, 20, False);
-  OutTxt(Tw + 7, 3, Fit(L('Contenu de ''', 'Contents of ''', 'Inhalt von ''', 'Contenuto di ''', 'Contenido de ''') +
-                        PathTitle(CurPath) + '''', CW - Tw - 14), cBlack, cSilver);
+  If Vis(0, 0, CW - 1, 21) Then
+  Begin
+    FBar(0, 0, CW - 1, 21, cSilver);
+    Raised(0, 1, Tw, 20, False);
+    OutTxt(4, 3, Fit(L('Tous les dossiers', 'All Folders', 'Alle Ordner', 'Tutte le cartelle', 'Todas las carpetas'),
+                     Tw - 8), cBlack, cSilver);
+    Raised(Tw + 3, 1, CW - 1, 20, False);
+    OutTxt(Tw + 7, 3, Fit(L('Contenu de ''', 'Contents of ''', 'Inhalt von ''', 'Contenuto di ''', 'Contenido de ''') +
+                          PathTitle(CurPath) + '''', CW - Tw - 14), cBlack, cSilver);
+  End;
   FBar(Tw + 1, 22, Tw + 2, CH - 23, cSilver);
   PaintTree(TX1, TY1, TX2, TY2);
   PaintContents;
   { barre d'etat en deux parties : objets, espace libre du lecteur }
-  FBar(0, CH - 22, CW - 1, CH - 1, cSilver);
-  Edge(0, CH - 20, Tw, CH - 1, cGray, cWhite);
-  OutTxt(4, CH - 18, Fit(StatusText, Tw - 8), cBlack, cSilver);
-  Edge(Tw + 3, CH - 20, CW - 1, CH - 1, cGray, cWhite);
-  S2 := '';
-  If (CurPath <> '') And DriveSpace(CurPath[1], Fr, Tot) Then
-    S2 := L('Espace disque libre : ', 'Disk free space: ', 'Freier Speicher: ', 'Spazio libero: ', 'Espacio libre: ') +
-          SizeKb(Fr);
-  OutTxt(Tw + 7, CH - 18, Fit(S2, CW - Tw - 14), cBlack, cSilver);
+  If Vis(0, CH - 22, CW - 1, CH - 1) Then
+  Begin
+    FBar(0, CH - 22, CW - 1, CH - 1, cSilver);
+    Edge(0, CH - 20, Tw, CH - 1, cGray, cWhite);
+    If Vis(0, CH - 20, Tw, CH - 1) Then OutTxt(4, CH - 18, Fit(StatusText, Tw - 8), cBlack, cSilver);
+    Edge(Tw + 3, CH - 20, CW - 1, CH - 1, cGray, cWhite);
+    If Vis(Tw + 3, CH - 20, CW - 1, CH - 1) Then
+    Begin
+      S2 := '';
+      If (CurPath <> '') And DriveSpace(CurPath[1], Fr, Tot) Then
+        S2 := L('Espace disque libre : ', 'Disk free space: ', 'Freier Speicher: ', 'Spazio libero: ',
+                'Espacio libre: ') + SizeKb(Fr);
+      OutTxt(Tw + 7, CH - 18, Fit(S2, CW - Tw - 14), cBlack, cSilver);
+    End;
+  End;
   Dummy := WinEndPaint(Hps);
 End;
 
 Procedure Redraw;
 Begin
   Dummy := WinInvalidateRect(Client, 0, 0);
+End;
+
+{ --- dessin partiel apres un changement de la selection (demande 173) :
+  au lieu de toute la fenetre (arbre, en-tetes, contenu, barre d'etat),
+  seulement la barre d'etat et les elements qui ont change, ou le volet
+  du contenu s'il a defile --- }
+
+Function WinUpdateWindow(H : LongInt) : LongInt; External 'PMWIN';
+
+{ rectangle a redessiner, en coordonnees du haut (bornes incluses) }
+Procedure InvalTop(X1, Y1, X2, Y2 : LongInt);
+Var Rc : Array[0..3] Of LongInt;
+Begin
+  If (X2 < X1) Or (Y2 < Y1) Then Exit;
+  Rc[0] := X1; Rc[1] := CH - 1 - Y2; Rc[2] := X2 + 1; Rc[3] := CH - Y1;
+  Dummy := WinInvalidateRect(Client, LongInt(@Rc), 0);
+End;
+
+Var
+  PvTop, PvFocus, PvView, PvOne, PvCnt : LongInt;
+
+{ etat du contenu avant un changement de la selection ou du defilement }
+Procedure SelMark;
+Var K : LongInt;
+Begin
+  PvTop := Top; PvFocus := Focus; PvView := View; PvCnt := 0; PvOne := -1;
+  For K := 0 To NEnt - 1 Do
+    If SelF[K] Then
+    Begin
+      Inc(PvCnt);
+      PvOne := K;
+    End;
+End;
+
+{ case d'un element visible du contenu (faux s'il est hors de la vue) }
+Function ItemBox(I : LongInt; Var X1, Y1, X2, Y2 : LongInt) : Boolean;
+Var R, C, NC : LongInt;
+Begin
+  ItemBox := False;
+  If (I < 0) Or (I >= NEnt) Then Exit;
+  NC := Cols;
+  If View = 1 Then
+  Begin
+    R := I - Top;
+    X1 := PX1 + 2; X2 := PX2 - 2;
+    Y1 := PY1 + 21 + R * RowH; Y2 := Y1 + RowH - 1;
+  End
+  Else
+  Begin
+    R := I Div NC - Top; C := I Mod NC;
+    X1 := PX1 + 4 + C * CellW; Y1 := PY1 + 4 + R * CellH;
+    X2 := X1 + CellW + 3; Y2 := Y1 + CellH + 3;
+  End;
+  If (R < 0) Or (R >= VisRows) Then Exit;
+  X2 := MinI(X2, PX2); Y2 := MinI(Y2, PY2);
+  ItemBox := True;
+End;
+
+{ apres le changement : la partie gauche de la barre d'etat est dessinee
+  tout de suite (PM ne garde qu'un rectangle a redessiner : reunie a une
+  ligne du contenu, elle couvrirait presque toute la fenetre), puis les
+  elements dont l'etat a change sont marques a redessiner, ou le volet du
+  contenu s'il a defile ou si plusieurs elements ont change ; tout est
+  redessine si le volet actif ou l'affichage a change }
+Procedure SelRedraw;
+Var K, N, One, X1, Y1, X2, Y2 : LongInt;
+Begin
+  If (Focus <> PvFocus) Or (View <> PvView) Or (Client = 0) Then
+  Begin
+    Redraw;
+    Exit;
+  End;
+  Geometry;
+  N := 0; One := -1;
+  For K := 0 To NEnt - 1 Do
+    If SelF[K] Then
+    Begin
+      Inc(N);
+      One := K;
+    End;
+  InvalTop(0, CH - 22, TX2, CH - 1);
+  Dummy := WinUpdateWindow(Client);
+  If (Top = PvTop) And (PvCnt <= 1) And (N <= 1) Then
+  Begin
+    If PvOne <> One Then
+    Begin
+      If ItemBox(PvOne, X1, Y1, X2, Y2) Then InvalTop(X1, Y1, X2, Y2);
+      If ItemBox(One, X1, Y1, X2, Y2) Then InvalTop(X1, Y1, X2, Y2);
+    End;
+  End
+  Else InvalTop(PX1, PY1, PX2, PY2);
 End;
 
 { ==================================================================== }
@@ -1929,39 +2069,66 @@ Var
   PmZip : Boolean;
   PmZName : Array[0..259] Of Byte;
   PmZBlk : Array[0..2] Of LongInt;
+  { en-tetes de sections du PE, lus d'un coup (demande 173 : PmFileOfs
+    relisait les PmNSec en-tetes, un appel DosSetFilePtr + DosRead ou
+    KrnTaskCtl 130 chacun, pour chaque descripteur d'importation) }
+  PmSec : Array[0..64 * 40 - 1] Of Byte;
+  PmSecOk : Boolean;
 
-Function PmReadAt(Pos, N : LongInt) : Boolean;
+{ N octets a la position Pos du programme dans Dst }
+Function PmReadTo(Pos, N, Dst : LongInt) : Boolean;
 Var A : LongInt;
 Begin
   A := 0;
-  PmReadAt := False;
+  PmReadTo := False;
   If PmZip Then
   Begin
-    PmZBlk[0] := Pos; PmZBlk[1] := LongInt(@PmB); PmZBlk[2] := N;
-    PmReadAt := KExeCtl(130, LongInt(@PmZName), LongInt(@PmZBlk), 0) = N;
+    PmZBlk[0] := Pos; PmZBlk[1] := Dst; PmZBlk[2] := N;
+    PmReadTo := KExeCtl(130, LongInt(@PmZName), LongInt(@PmZBlk), 0) = N;
     Exit;
   End;
   If DosSetFilePtr(PmH, Pos, 0, LongInt(@A)) <> 0 Then Exit;
   A := 0;
-  If DosRead(PmH, LongInt(@PmB), N, LongInt(@A)) <> 0 Then Exit;
-  PmReadAt := A = N;
+  If DosRead(PmH, Dst, N, LongInt(@A)) <> 0 Then Exit;
+  PmReadTo := A = N;
 End;
 
-Function PmW(I : LongInt) : LongInt;
+Function PmReadAt(Pos, N : LongInt) : Boolean; Register;
+Begin
+  PmReadAt := PmReadTo(Pos, N, LongInt(@PmB));
+End;
+
+Function PmW(I : LongInt) : LongInt Register;
 Begin
   PmW := PmB[I] Or (PmB[I + 1] Shl 8);
 End;
 
-Function PmD(I : LongInt) : LongInt;
+Function PmD(I : LongInt) : LongInt Register;
 Begin
   PmD := PmW(I) Or (PmW(I + 2) Shl 16);
 End;
 
 { deplacement dans le fichier d'une adresse virtuelle relative (PE) }
 Function PmFileOfs(R : LongInt) : LongInt;
-Var I, VS, VA, Raw, RS : LongInt;
+Var I, VS, VA, Raw, RS, Q : LongInt;
 Begin
   PmFileOfs := -1;
+  If PmSecOk Then
+  Begin
+    { en-tetes deja lus (le resultat est celui de la boucle ci-dessous) }
+    For I := 0 To PmNSec - 1 Do
+    Begin
+      Q := LongInt(@PmSec) + I * 40;
+      VS := RdL(Q + 8); VA := RdL(Q + 12); RS := RdL(Q + 16); Raw := RdL(Q + 20);
+      If VS < RS Then VS := RS;
+      If (R >= VA) And (R < VA + VS) Then
+      Begin
+        PmFileOfs := R - VA + Raw;
+        Exit;
+      End;
+    End;
+    Exit;
+  End;
   For I := 0 To PmNSec - 1 Do
     If PmReadAt(PmOptEnd + I * 40, 40) Then
     Begin
@@ -1981,7 +2148,7 @@ Begin
   IsPmProgram := False;
   R := False;
   PmH := 0; A := 0;
-  PmZip := False;
+  PmZip := False; PmSecOk := False;
   If DosOpen(Z(Path), LongInt(@PmH), LongInt(@A), 0, 0, 1, $40, 0) <> 0 Then Exit;
   If PmReadAt(0, 64) And (PmB[0] = Ord('M')) And (PmB[1] = Ord('Z')) Then
   Begin
@@ -2003,6 +2170,10 @@ Begin
       Begin
         PmNSec := PmW(6); Opt := Ne + 24; PmOptEnd := Opt + PmW(20);
         If PmW(24) = $20B Then Imp := PmD(24 + 120) Else Imp := PmD(24 + 104);
+        { tous les en-tetes de sections d'un coup ; sinon (fichier tronque)
+          PmFileOfs les lit un a un comme avant }
+        If (Imp <> 0) And (PmNSec > 0) And (PmNSec < 64) Then
+          PmSecOk := PmReadTo(PmOptEnd, PmNSec * 40, LongInt(@PmSec));
         Off := -1;
         If (Imp <> 0) And (PmNSec > 0) And (PmNSec < 64) Then Off := PmFileOfs(Imp);
         K := 0;
@@ -4377,8 +4548,7 @@ Begin
     If DosFindFirst(Z(P + '\*'), LongInt(@H), $37, LongInt(@B), 300, LongInt(@N), 1) = 0 Then
     Begin
       Repeat
-        S := '';
-        For A := 0 To RdB(LongInt(@B) + 28) - 1 Do S := S + Chr(RdB(LongInt(@B) + 29 + A));
+        S := FindName(LongInt(@B));
         If (S <> '.') And (S <> '..') And (S <> '') Then Found := True
         Else
         Begin
@@ -4401,8 +4571,7 @@ Begin
   H := -1; N := 1;
   If DosFindFirst(Z(P + '\*'), LongInt(@H), $37, LongInt(@B), 300, LongInt(@N), 1) = 0 Then
     Repeat
-      S := '';
-      For K := 0 To RdB(LongInt(@B) + 28) - 1 Do S := S + Chr(RdB(LongInt(@B) + 29 + K));
+      S := FindName(LongInt(@B));
       A := RdL(LongInt(@B) + 24);
       If (S <> '.') And (S <> '..') And (S <> '') Then
       Begin
@@ -5493,8 +5662,7 @@ Begin
   Rc := DosFindFirst(Z(JoinP(P, '*.*')), LongInt(@H), $37, LongInt(@FindBuf), 4096, LongInt(@N), 1);
   While (Rc = 0) And (N > 0) Do
   Begin
-    S := '';
-    For K := 0 To RdB(LongInt(@FindBuf) + 28) - 1 Do S := S + Chr(RdB(LongInt(@FindBuf) + 29 + K));
+    S := FindName(LongInt(@FindBuf));
     If (S <> '.') And (S <> '..') Then
     Begin
       DirEmptyP := False;
@@ -5885,8 +6053,7 @@ Begin
   Rc := DosFindFirst(Z(P + '\' + N), LongInt(@H), $37, LongInt(@FindBuf), 4096, LongInt(@C), 1);
   If H <> -1 Then Dummy := DosFindClose(H);
   If (Rc <> 0) Or (C < 1) Then Exit;
-  S := '';
-  For K := 0 To RdB(LongInt(@FindBuf) + 28) - 1 Do S := S + Chr(RdB(LongInt(@FindBuf) + 29 + K));
+  S := FindName(LongInt(@FindBuf));
   A := RdL(LongInt(@FindBuf) + 24);
   AdrFind := S;
 End;
@@ -6058,15 +6225,17 @@ Begin
     cmNewDir : DoNewDir;
     cmSelAll :
     Begin
+      SelMark;
       Focus := 0;
       SelAll;
-      Redraw;
+      SelRedraw;
     End;
     cmInvSel :
     Begin
+      SelMark;
       Focus := 0;
       SelInvert;
-      Redraw;
+      SelRedraw;
     End;
     cmMapNet : MapDialog;
     cmUnmapNet : UnmapDialog(' ');
@@ -6149,7 +6318,7 @@ Begin
   If UpStr(P) <> UpStr(CurPath) Then Navigate(P) Else Redraw;
 End;
 
-Function HitItem(X, Y : LongInt) : LongInt;
+Function HitItem(X, Y : LongInt) : LongInt Register;
 Var I, C : LongInt;
 Begin
   HitItem := -1;
@@ -6173,13 +6342,14 @@ End;
 Procedure ContentClick(X, Y : LongInt; Dbl, Btn2 : Boolean);
 Var I, Hh : LongInt;
 Begin
+  SelMark;
   Focus := 0;
   If (TotRows > VisRows) And (X >= PX2 - 1 - SbW) And Not Btn2 Then
   Begin
     Hh := ScrollHit(Y, PY1 + 2, PY2 - 2, Top, TotRows - VisRows);
     If Abs(Hh) = 1 Then Top := Top + Hh Else Top := Top + (Hh Div 2) * VisRows;
     ClampTop;
-    Redraw;
+    SelRedraw;
     Exit;
   End;
   I := HitItem(X, Y);
@@ -6201,7 +6371,7 @@ Begin
   End
   Else If KeyDown(VK_SHIFTK) And Not Dbl Then SelRange(I)
   Else SelOne(I);
-  Redraw;
+  SelRedraw;
   If Dbl And (I >= 0) Then OpenItem(I);
 End;
 
@@ -6266,6 +6436,7 @@ Procedure ContentKey(Vk : LongInt);
 Var C, N : LongInt;
 Begin
   If NEnt = 0 Then Exit;
+  SelMark;
   C := Cols; N := Sel;
   Case Vk Of
     VK_LEFT : If View = 0 Then N := N - 1;
@@ -6283,7 +6454,7 @@ Begin
   If N >= NEnt Then N := NEnt - 1;
   If KeyDown(VK_SHIFTK) Then SelRange(N) Else SelOne(N);
   ShowSel;
-  Redraw;
+  SelRedraw;
 End;
 
 Function KeyChar(Mp1, Mp2 : LongInt) : Boolean;
@@ -6371,9 +6542,10 @@ Begin
       J := (MaxI(Sel, -1) + K) Mod NEnt;
       If UpCase(EntName(J)[1]) = UpCase(Chr(Ch)) Then
       Begin
+        SelMark;
         SelOne(J);
         ShowSel;
-        Redraw;
+        SelRedraw;
         Exit;
       End;
     End;
@@ -6382,25 +6554,281 @@ Begin
   KeyChar := False;
 End;
 
+{ ==================================================================== }
+{ Mode /BENCH (essais de vitesse, demande 173)                          }
+{ ==================================================================== }
+
+{ EXPLORER /BENCH [dossier] : ouvre la fenetre normalement sur le dossier
+  (C: par defaut), puis, une demi-seconde plus tard, fait trois tours de
+  mesures et ecrit sur COM1 (port serie, comme TV /TEST) une ligne par
+  operation : "BENCH nom ms details", puis "BENCH FIN" et ferme la
+  fenetre. Les operations sont celles de l'utilisateur, appelees par les
+  memes routines que la souris et le clavier, et chaque dessin est fait
+  aussitot par WinUpdateWindow :
+    ListDir   20 lectures du dossier (DosFindFirst/DosFindNext et tri) ;
+    Ouvrir    5 ouvertures du dossier (lecture, arbre, titre, dessin) ;
+    Icones    10 dessins complets en Grandes icones ;
+    Details   10 dessins complets en Details ;
+    DefilDet  Pg.suiv. jusqu'a la fin puis 40 fleches vers le haut, en
+              Details, avec un dessin a chaque touche ;
+    DefilIco  la meme chose en Grandes icones ;
+    Select    5 fois Selectionner tout puis Inverser la selection, et
+              Maj+clic du premier au dernier element (barre d'etat) ;
+    Lettres   les 26 lettres tapees dans le contenu (objet suivant dont
+              le nom commence par la lettre) ;
+    Arbre     le dossier deplie dans l'arbre (fleche droite), puis 15
+              fleches vers le bas et 15 vers le haut (le contenu suit le
+              dossier choisi) ;
+    TreeInit  3 reconstructions de l'arbre (comme F5) ;
+    Tailles   taille de l'arborescence du dossier (boite Proprietes) ;
+    EnTetes   lecture de l'en-tete de chaque .EXE du dossier (programme
+              de PM ou non, IsPmProgram) ;
+    Copie     Copier 8 petits fichiers puis Coller dans D:\BENCH ;
+    Suppr     suppression de D:\BENCH.
+  Les details (nombre d'entrees, signature de la liste triee, texte de la
+  barre d'etat, nombre de programmes de PM...) servent a verifier qu'une
+  version optimisee fait exactement la meme chose. }
+
+Var
+  BnOn : Boolean;
+  BnPath : String;
+
+{ une ligne sur COM1 }
+Procedure ComOut(S : String);
+Var I, C : LongInt;
+Begin
+  S := S + Chr(13) + Chr(10);
+  For I := 1 To Length(S) Do
+  Begin
+    C := Ord(S[I]);
+    asm
+      mov dx,3FDh
+      mov ecx,100000
+    @w:
+      in al,dx
+      test al,20h
+      jnz @ok
+      dec ecx
+      jnz @w
+    @ok:
+      mov dx,3F8h
+      mov eax,C
+      out dx,al
+    end;
+  End;
+End;
+
+{ signature de la liste affichee : noms, ordre, types et tailles }
+Function BnHash : LongInt;
+Var K, J, H : LongInt; P : PEnt;
+Begin
+  H := NEnt;
+  For K := 0 To NEnt - 1 Do
+  Begin
+    P := E(K);
+    For J := 1 To Length(P^.Nm) Do H := (H * 31 + Ord(P^.Nm[J])) And $FFFFFFF;
+    H := (H * 7 + (P^.Size And $FFFF) + P^.Kind + P^.FDate) And $FFFFFFF;
+  End;
+  BnHash := H;
+End;
+
+Procedure BnOut(Nm : String; T0 : LongInt; Det : String);
+Begin
+  ComOut('BENCH ' + Nm + ' ' + IStr(KTicks - T0) + ' ms ' + Det);
+End;
+
+Procedure BnUpd;
+Begin
+  Dummy := WinInvalidateRect(Client, 0, 0);
+  Dummy := WinUpdateWindow(Client);
+End;
+
+Procedure BnRound(R : LongInt);
+Var T, K, N, N2, F, D, H : LongInt; Sz : Double;
+Begin
+  ComOut('BENCH tour ' + IStr(R));
+  { lecture du dossier }
+  T := KTicks;
+  For K := 1 To 20 Do ListDir(BnPath, False);
+  BnOut('ListDir', T, 'n=' + IStr(NEnt) + ' h=' + IStr(BnHash));
+  { ouverture complete, Grandes icones }
+  Focus := 0;
+  If View <> 0 Then SetView(0);
+  T := KTicks;
+  For K := 1 To 5 Do
+  Begin
+    Navigate(BnPath);
+    Dummy := WinUpdateWindow(Client);
+  End;
+  BnOut('Ouvrir', T, 'n=' + IStr(NEnt) + ' tn=' + IStr(TN) + ' tsel=' + IStr(TSel));
+  T := KTicks;
+  For K := 1 To 10 Do BnUpd;
+  BnOut('Icones', T, '');
+  SetView(1);
+  Dummy := WinUpdateWindow(Client);
+  T := KTicks;
+  For K := 1 To 10 Do BnUpd;
+  BnOut('Details', T, '');
+  { defilement en Details }
+  SelOne(0); Top := 0;
+  BnUpd;
+  T := KTicks; N := 0; H := 0;
+  While (Sel < NEnt - 1) And (N < 300) Do
+  Begin
+    ContentKey(VK_PAGEDOWN);
+    Dummy := WinUpdateWindow(Client);
+    H := H * 3 + Top;
+    Inc(N);
+  End;
+  For K := 1 To 40 Do
+  Begin
+    ContentKey(VK_UP);
+    Dummy := WinUpdateWindow(Client);
+    H := (H * 3 + Top + Sel) And $FFFFFFF;
+  End;
+  BnOut('DefilDet', T, 'pages=' + IStr(N) + ' h=' + IStr(H));
+  { defilement en Grandes icones }
+  SetView(0);
+  SelOne(0); Top := 0;
+  BnUpd;
+  T := KTicks; N := 0; H := 0;
+  While (Sel < NEnt - 1) And (N < 300) Do
+  Begin
+    ContentKey(VK_PAGEDOWN);
+    Dummy := WinUpdateWindow(Client);
+    H := H * 3 + Top;
+    Inc(N);
+  End;
+  For K := 1 To 40 Do
+  Begin
+    ContentKey(VK_UP);
+    Dummy := WinUpdateWindow(Client);
+    H := (H * 3 + Top + Sel) And $FFFFFFF;
+  End;
+  BnOut('DefilIco', T, 'pages=' + IStr(N) + ' h=' + IStr(H));
+  { selection multiple }
+  T := KTicks;
+  For K := 1 To 5 Do
+  Begin
+    Command(cmSelAll);
+    Dummy := WinUpdateWindow(Client);
+    Command(cmInvSel);
+    Dummy := WinUpdateWindow(Client);
+  End;
+  SelOne(0);
+  SelRange(NEnt - 1);
+  BnUpd;
+  BnOut('Select', T, 'sel=' + IStr(SelCount) + ' [' + StatusText + ']');
+  { lettres }
+  SelOne(0);
+  T := KTicks; H := 0;
+  For K := 0 To 25 Do
+  Begin
+    Dummy := Ord(KeyChar(KC_CHAR, 65 + K));
+    Dummy := WinUpdateWindow(Client);
+    H := (H * 5 + Sel) And $FFFFFFF;
+  End;
+  BnOut('Lettres', T, 'h=' + IStr(H));
+  { arbre }
+  Focus := 1;
+  Navigate(BnPath);
+  TreeKey(VK_RIGHT);
+  Dummy := WinUpdateWindow(Client);
+  T := KTicks; H := 0;
+  For K := 1 To 15 Do
+  Begin
+    TreeKey(VK_DOWN);
+    Dummy := WinUpdateWindow(Client);
+    H := (H * 3 + NEnt + TSel) And $FFFFFFF;
+  End;
+  For K := 1 To 15 Do
+  Begin
+    TreeKey(VK_UP);
+    Dummy := WinUpdateWindow(Client);
+    H := (H * 3 + NEnt + TSel) And $FFFFFFF;
+  End;
+  BnOut('Arbre', T, 'h=' + IStr(H) + ' tn=' + IStr(TN) + ' ' + CurPath);
+  T := KTicks;
+  For K := 1 To 3 Do
+  Begin
+    TreeInit;
+    TreeSync;
+  End;
+  BnOut('TreeInit', T, 'tn=' + IStr(TN) + ' tsel=' + IStr(TSel));
+  { taille de l'arborescence }
+  F := 0; D := 0; Sz := 0;
+  T := KTicks;
+  TreeStats(BnPath, F, D, Sz);
+  BnOut('Tailles', T, 'f=' + IStr(F) + ' d=' + IStr(D) + ' ko=' + IStr(Trunc(Sz / 1024)));
+  { en-tetes des programmes }
+  Focus := 0;
+  Navigate(BnPath);
+  Dummy := WinUpdateWindow(Client);
+  T := KTicks; N := 0; N2 := 0; H := 0;
+  For K := 0 To NEnt - 1 Do
+    If ExtOf(E(K)^.Nm) = 'EXE' Then
+    Begin
+      Inc(N2);
+      If IsPmProgram(EntPath(K)) Then
+      Begin
+        Inc(N);
+        H := (H * 3 + K) And $FFFFFFF;
+      End;
+    End;
+  BnOut('EnTetes', T, 'exe=' + IStr(N2) + ' pm=' + IStr(N) + ' h=' + IStr(H));
+  { copie de 8 petits fichiers dans D:\BENCH }
+  Dummy := DeleteTree('D:\BENCH');
+  Dummy := DosCreateDir(Z('D:\BENCH'), 0);
+  ClearSel; N := 0;
+  For K := 0 To NEnt - 1 Do
+    If (N < 8) And (E(K)^.Kind = ekFile) And (E(K)^.Size > 0) And (E(K)^.Size < 40000) Then
+    Begin
+      SelF[K] := True;
+      Sel := K;
+      Inc(N);
+    End;
+  Command(cmCopy);
+  Navigate('D:\BENCH');
+  Dummy := WinUpdateWindow(Client);
+  T := KTicks;
+  Command(cmPaste);
+  Dummy := WinUpdateWindow(Client);
+  BnOut('Copie', T, 'n=' + IStr(NEnt) + ' h=' + IStr(BnHash));
+  Navigate(BnPath);
+  T := KTicks;
+  Dummy := DeleteTree('D:\BENCH');
+  BnOut('Suppr', T, 'existe=' + IStr(Ord(PathExists('D:\BENCH'))));
+  Dummy := WinUpdateWindow(Client);
+End;
+
+Procedure Bench;
+Var R : LongInt;
+Begin
+  ComOut('BENCH debut ' + BnPath);
+  For R := 1 To 3 Do BnRound(R);
+  ComOut('BENCH FIN');
+  Dummy := WinPostMsg(Client, WM_QUIT, 0, 0);
+End;
+
 Function ClientProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
 Var Rc : Array[0..3] Of LongInt;
 Begin
   ClientProc := 0;
+  { OS2PC compile un Case en une suite de comparaisons : les messages les
+    plus frequents d'abord (WM_MOUSEMOVE, laisse a PM, arrive a chaque
+    deplacement de la souris) }
   Case Msg Of
-    WM_SIZE :
-    Begin
-      Dummy := WinQueryWindowRect(H, LongInt(@Rc));
-      CW := Rc[2]; CH := MaxI(Rc[3] - AdrH, 60);
-      { la barre d'adresse occupe la bande du haut (AdrH points) }
-      If AdrEf <> 0 Then
-        Dummy := WinSetWindowPos(AdrEf, 0, AdrLabW, CH + 4, MaxI(CW - AdrLabW - 6, 40), AdrH - 8,
-                                 SWP_MOVE Or SWP_SIZE);
-      Geometry;
-      ShowSel;
-    End;
+    WM_MOUSEMOVE : ClientProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
     WM_PAINT : PaintAll(H);
     WM_TIMER :
-      If Lo16(Mp1) = 11 Then
+      If BnOn And (Lo16(Mp1) = 12) Then
+      Begin
+        { mode /BENCH : une seule fois }
+        Dummy := WinStopTimer(Hab, H, 12);
+        BnOn := False;
+        Bench;
+      End
+      Else If Lo16(Mp1) = 11 Then
       Begin
         Dec(ArcWatch);
         If DirSig(CurPath) <> ArcSig Then
@@ -6438,6 +6866,17 @@ Begin
       Else If KeyChar(Mp1, Mp2) Then ClientProc := 1
       Else ClientProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
     WM_COMMAND : Command(Lo16(Mp1));
+    WM_SIZE :
+    Begin
+      Dummy := WinQueryWindowRect(H, LongInt(@Rc));
+      CW := Rc[2]; CH := MaxI(Rc[3] - AdrH, 60);
+      { la barre d'adresse occupe la bande du haut (AdrH points) }
+      If AdrEf <> 0 Then
+        Dummy := WinSetWindowPos(AdrEf, 0, AdrLabW, CH + 4, MaxI(CW - AdrLabW - 6, 40), AdrH - 8,
+                                 SWP_MOVE Or SWP_SIZE);
+      Geometry;
+      ShowSel;
+    End;
     WM_CLOSE : Dummy := WinPostMsg(H, WM_QUIT, 0, 0);
   Else
     ClientProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
@@ -6466,6 +6905,16 @@ BEGIN
   Start := '';
   PFrame := 0; PClient := 0; PAlone := False;
   If ParamCount > 0 Then Start := UpStr(ParamStr(1));
+  { EXPLORER /BENCH [dossier] : essais de vitesse sur COM1 }
+  BnOn := False;
+  If Start = '/BENCH' Then
+  Begin
+    BnOn := True;
+    Start := 'C:';
+    If ParamCount >= 2 Then Start := UpStr(ParamStr(2));
+    While (Length(Start) > 2) And (Start[Length(Start)] = '\') Do Delete(Start, Length(Start), 1);
+    BnPath := Start;
+  End;
   { EXPLORER /PROPS:C: : seulement la boite des proprietes du lecteur }
   If (Copy(Start, 1, 7) = '/PROPS:') And (Length(Start) >= 8) Then
   Begin
@@ -6526,6 +6975,7 @@ BEGIN
                            SWP_ACTIVATE);
   Dummy := WinSetActiveWindow(HWND_DESKTOP, Frame);
   Dummy := WinSetFocus(HWND_DESKTOP, Client);
+  If BnOn Then Dummy := WinStartTimer(Hab, Client, 12, 500);
   While WinGetMsg(Hab, LongInt(@Qmsg), 0, 0, 0) <> 0 Do Dummy := WinDispatchMsg(Hab, LongInt(@Qmsg));
   Dummy := WinDestroyWindow(Frame);
 END.
