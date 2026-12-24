@@ -784,6 +784,11 @@ REM Commande CONDA (CONDA.PAS de la racine) : clone de la commande conda
 REM (environnements et paquets Python) ; canal local IMAGE\CONDAPKG dans C:\CONDAPKG
 IF NOT EXIST ..\BUILD\CD\CONDAPKG\NUL MD ..\BUILD\CD\CONDAPKG
 COPY ..\IMAGE\CONDAPKG\*.* ..\BUILD\CD\CONDAPKG > NUL
+REM Dossier Developer Kit : ZeroConda (APPS\ZCONDA.PAS), interface de gestion
+REM des environnements et des paquets Python dans l'esprit d'Anaconda Navigator
+ECHO == ZeroConda (OS2PC : APPS\ZCONDA.PAS, interface de CONDA.EXE)
+..\BUILD\OS2PC -Q ..\APPS\ZCONDA.PAS ..\BUILD\CD\ZCONDA.EXE
+IF NOT EXIST ..\BUILD\CD\ZCONDA.EXE GOTO ERREUR
 REM Dossier Productivite : Davidson Project (APPS\DAVIDSON.PAS), gestion de
 REM projets portee de PROJECT.PAS du depot OFFICE-0 (menus et boites de PM) ;
 REM projets d'exemple IMAGE\DAVIDSON dans C:\DAVIDSON

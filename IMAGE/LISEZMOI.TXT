@@ -8369,3 +8369,19 @@ Limites : seuls les paquets noarch (Python pur) sont proposes ; format
 systeme (environnement commun) ; dans la version actuelle de PYTHON3,
 l'importation d'un paquet a sous-modules (packaging, toml...) echoue.
   OS2PC CONDA.PAS                           -> CONDA.EXE
+
+ZeroConda (ZCONDA.EXE, dossier Developer Kit)
+---------------------------------------------
+Interface de gestion des environnements et des paquets Python dans
+l'esprit d'Anaconda Navigator, aux menus d'OS/2 (source APPS/ZCONDA.PAS,
+un seul fichier). ZeroConda travaille par la commande CONDA : chaque
+action lance C:\CONDA.EXE avec --json et lit sa reponse, sans bloquer le
+bureau. Pages : Accueil (environnement choisi et applications a lancer :
+invite CMD.EXE et Python 3 avec l'environnement active, Vitrine Studio
+Code, Vitrine Studio, ZeroCode, Bloc-notes), Environnements (Creer,
+Cloner, Importer, Exporter, Supprimer ; paquets avec le filtre Installes,
+Non installes, Mises a jour ou Tous, recherche, case a cocher par paquet
+: installer, mettre a jour, retirer ; Appliquer, Effacer) et Canaux
+(.condarc : Ajouter, Retirer ; adresses consultees ; Recharger l'index).
+Clavier : Tab, fleches, Espace (marque), F5 (actualiser), F1 (aide).
+  OS2PC APPS\ZCONDA.PAS                     -> ZCONDA.EXE

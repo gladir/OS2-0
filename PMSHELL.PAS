@@ -505,6 +505,11 @@ Const
   { ZeroCode : agent de programmation (Developer Kit) : fenetre de terminal
     noire (invite > _ et lignes de code) et bulle de conversation blanche }
   IC_ZEROCODE = 263;
+  { ZeroConda : interface de gestion des environnements et des paquets
+    Python (Developer Kit, APPS/ZCONDA.PAS, par la commande CONDA) :
+    anneau vert enroule (serpent stylise) sur trois paquets empiles.
+    Numero pris a l'ecart de la suite (objets ajoutes en meme temps) }
+  IC_ZCONDA = 287;
   { Multimedia : Televiseur (TV.PAS), syntoniseur TV (cle USB Mygica A681B) :
     televiseur a antenne en V, ecran a barres de couleur, boutons }
   IC_TV = 241;
@@ -24188,6 +24193,10 @@ Begin
           et sessions dans C:\ZEROCODE }
         If FileExists('C:\ZEROCODE.EXE') Then
           Dummy := NewItem(V, IC_ZEROCODE, OB_GAME, 'ZeroCode', 'C:\ZEROCODE.EXE');
+        { ZeroConda : environnements et paquets Python (dans l'esprit
+          d'Anaconda Navigator), par la commande CONDA }
+        If FileExists('C:\ZCONDA.EXE') Then
+          Dummy := NewItem(V, IC_ZCONDA, OB_GAME, 'ZeroConda', 'C:\ZCONDA.EXE');
         { Logo : langage Logo a tortue (LOGO.PAS de DEV-COOLS), exemples
           dans C:\LOGO }
         If FileExists('C:\LOGO.EXE') Then
@@ -28411,6 +28420,20 @@ Begin
         GBox(Hps, X + 19, Y + 5, X + 20, Y + 6, CLR_DARKBLUE, DRO_FILL);
         GBox(Hps, X + 23, Y + 5, X + 24, Y + 6, CLR_DARKBLUE, DRO_FILL);
         GBox(Hps, X + 27, Y + 5, X + 28, Y + 6, CLR_DARKBLUE, DRO_FILL);
+      End;
+    IC_ZCONDA :
+      Begin
+        { trois paquets empiles (vert, bleu-vert, olive) et, devant, un
+          anneau vert enroule : serpent stylise, tete et oeil a droite }
+        FBox(Hps, X + 2, Y + 1, X + 17, Y + 8, CLR_DARKGREEN, CLR_BLACK);
+        FBox(Hps, X + 2, Y + 9, X + 17, Y + 16, CLR_DARKCYAN, CLR_BLACK);
+        FBox(Hps, X + 2, Y + 17, X + 17, Y + 24, CLR_BROWN, CLR_BLACK);
+        GDisc(Hps, X + 20, Y + 14, 11, CLR_DARKGREEN);
+        GDisc(Hps, X + 20, Y + 14, 8, CLR_GREEN);
+        GDisc(Hps, X + 20, Y + 14, 5, CLR_PALEGRAY);
+        GDisc(Hps, X + 20, Y + 14, 3, CLR_DARKGREEN);
+        GBox(Hps, X + 26, Y + 12, X + 31, Y + 16, CLR_GREEN, DRO_FILL);
+        GBox(Hps, X + 28, Y + 15, X + 29, Y + 16, CLR_BLACK, DRO_FILL);
       End;
     IC_LOGO :
       Begin
