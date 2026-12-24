@@ -42,7 +42,70 @@ Program EXCAVAT;
   Clavier : fleches (creuser), Espace (tirer), P (pause), F2 (nouvelle
   partie), F1 (regles).
   Parametres : /SEED:n ; /AUTO (l'excavatrice joue seule : demonstration) ;
-  /LEVEL:n (niveau de depart). }
+  /LEVEL:n (niveau de depart).
+
+  Parametres (demande 203) : /AUTO demarre en mode Demonstration ;
+  /NOSOUND (sans les sons) ; /TEST (essais sans fenetre, resultat sur le
+  port serie COM1).
+
+  Sons (demande 203). MDM.DLL (composant Multimedia) est chargee a
+  l'execution par DosLoadModule (point d'entree MDMPLAY), comme dans le
+  Billard et Othello : sans elle, ou sans carte son (MDMPLAY rend 5053,
+  et le jeu cesse alors de l'appeler), le jeu reste muet et rien
+  n'attend. Les sons sont fabriques en memoire au demarrage (8 bits,
+  11025 Hz, aucun fichier) : notes en onde triangulaire et bruit
+  (percussif ou filtre), additionnes dans un accumulateur puis ramenes
+  sur 8 bits. Creuser (grattement de terre et note sourde, au plus un
+  toutes les quatre tics tant que le foret entame la terre), chenilles
+  dans une galerie deja creusee (petit cliquetis, un tous les cinq
+  tics), tir (souffle qui monte), tir eteint contre la paroi, creature
+  touchee par le tir (eclat et cri qui descend), creature ecrasee par un
+  sac (choc sourd), sac qui se balance (grincements), sac qui tombe
+  (sifflement qui descend), sac pose (choc), sac qui s'ouvre (choc et
+  pieces), pierre ramassee (deux notes claires), huit pierres de suite
+  (arpege), or ramasse (pieces), creature qui sort du repaire
+  (grognement), lanterne qui parait, lanterne prise (carillon),
+  creature attrapee sous la lanterne (note qui monte), vie
+  supplementaire, debut de niveau, vie perdue (explosion et glissando),
+  niveau fini (fanfare), partie finie (arpege descendant). Melange : les
+  sons d'un tic sont places dans une ligne de temps (Live) et rejoues
+  avec la fin des sons deja partis (MDM ne joue qu'un son a la fois ; au
+  plus un depart tous les deux tics, tout de suite si rien ne jouait ;
+  les deux tampons de sortie servent a tour de role) ; au plus trois sons
+  par tic, les petits sons (creuser, chenilles, grincements, repaire,
+  tir eteint) passant apres les autres. Partie -> Sons coupe ou remet
+  les sons.
+
+  Manette de jeu (demande 203, menu Manette) : GAMEPAD.DLL est chargee
+  au demarrage par DosLoadModule et ses fonctions cherchees par nom ;
+  sans elle, le menu Manette est grise (sauf "Etat de la manette...").
+  GpPoll est appele a chaque tic. La croix, le chapeau ou le stick
+  gauche (zone morte au centre ; l'axe le plus incline l'emporte)
+  conduisent l'excavatrice tant qu'ils sont tenus : contrairement au
+  clavier (Presentation Manager ne signale pas le relachement des
+  touches), elle s'arrete a la case suivante quand on les lache ; une
+  direction nouvellement poussee l'emporte sur celle deja tenue (pour
+  tourner a un croisement). A ou B maintenu : tirer (un tir des qu'il
+  est recharge) ; Start (Menu) : pause ; Affichage (View) : nouvelle
+  partie ; X : demonstration ; A apres la fin : nouvelle partie.
+  Vibration quand l'excavatrice est detruite (option Vibrations).
+
+  Demonstration (demande 203, Partie -> Demonstration, ou D ; /AUTO) :
+  l'excavatrice joue seule, au rythme du jeu : elle tire sur une
+  creature dans l'axe d'une galerie, cherche le plus court chemin (en
+  creusant) vers une pierre, l'or ou la lanterne en evitant les cases
+  voisines d'une creature et celles sous un sac (sous un sac qui se
+  balance ou tombe : toujours), poursuit les creatures effrayees par la
+  lanterne, sinon s'eloigne des creatures. La partie finie, la suivante
+  commence 4 s plus tard. Le titre devient "Excavateur - Demonstration"
+  et la barre d'etat le rappelle. Un clic, une touche, un bouton (la
+  croix ou le stick) de la manette, ou une commande du menu Partie
+  l'arrete : une nouvelle partie commence.
+
+  Reglages : EXCAVAT.INI, a cote de EXCAVAT.EXE (sons, manette,
+  vibrations, numero de la manette, vitesse), lu au demarrage et ecrit a
+  chaque changement ; sur le CD-ROM (lecture seule), l'ecriture echoue
+  sans bruit. Pendant une boite de message, la minuterie est arretee. }
 
 Const
   WM_SIZE = $0007; WM_COMMAND = $0020; WM_PAINT = $0023; WM_TIMER = $0024; WM_CLOSE = $0029; WM_QUIT = $002A;
@@ -63,6 +126,22 @@ Const
   CM_NEW = 101; CM_PAUSE = 102; CM_QUIT = 104;
   CM_SLOW = 201; CM_NORMAL = 202; CM_FAST = 203;
   CM_RULES = 301; CM_ABOUT = 302;
+  { demande 203 : demonstration, sons, manette, commandes }
+  CM_DEMO = 105; CM_SOUND = 106; CM_KEYS = 303;
+  CM_PADUSE = 401; CM_PADVIB = 402; CM_PAD1 = 421; CM_PAD2 = 422; CM_PAD3 = 423; CM_PAD4 = 424; CM_PADINFO = 431;
+  { manette (GAMEPAD.DLL) : boutons de TGpState, stick (seuil : zone morte) }
+  GB_A = $1; GB_B = $2; GB_X = $4; GB_Y = $8; GB_LB = $10; GB_RB = $20; GB_VIEW = $40; GB_MENU = $80;
+  GB_UP = $800; GB_DOWN = $1000; GB_LEFT = $2000; GB_RIGHT = $4000;
+  PadStick = 12000;
+  { demonstration : partie suivante apres 100 tics (4 s a la vitesse normale) }
+  DemoWaitGame = 100;
+  { sons (8 bits, 11025 Hz, MDM) }
+  SndRate = 11025; MCIERR_NO_CARD = 5053; MaxSndTick = 3;
+  SN_DIG = 0; SN_STEP = 1; SN_FIRE = 2; SN_FIZZ = 3; SN_HIT = 4; SN_CRUSH = 5; SN_WOBBLE = 6; SN_FALL = 7;
+  SN_THUD = 8; SN_OPEN = 9; SN_GEM = 10; SN_CHAIN = 11; SN_GOLD = 12; SN_SPAWN = 13; SN_LAMPON = 14;
+  SN_LAMP = 15; SN_EAT = 16; SN_LIFE = 17; SN_START = 18; SN_DIE = 19; SN_LEVEL = 20; SN_OVER = 21;
+  NSnd = 22;
+  AccMax = 16000; LiveMax = 44100;
   BW = 456; BH = 400; OX = 8; OY = 8;
   PnX = 472; PW = 146;
   CWant = 624; CHWant = 436;
@@ -261,6 +340,10 @@ Var
   QX, QY, QVX, QVY, QLife, QCol : Array[0..MaxPart - 1] Of LongInt;
   Level, Lives, Score, Best, NextLife, MonLeft, MonTotal, MonKilled, SpawnT, GemsLeft, Chain, ChainT : LongInt;
   State, Wait, Seed, AutoAll, Tick, SpeedMs, KeyDir, KeyNew, StartLevel0 : LongInt;
+  { demande 203 : essais, boites de message, creuser / rouler (sons),
+    compteurs des essais }
+  TestMode, InDlg, CarveCnt, PDug, PMoved, DigCool, StepCool, LastEnd, RumbleN, NDeaths, NLevels : LongInt;
+  NShots, NKills, PadLock : LongInt;
   Banner, Banner2, Msg : String;
   BannerC : LongInt;
   NameZ, NameZ2, TxtBuf : Array[0..1023] Of Byte;
@@ -297,6 +380,14 @@ Function WinAlarm(HD, Typ : LongInt) : LongInt; External 'PMWIN';
 Function WinCalcFrameRect(H, P, FClient : LongInt) : LongInt; External 'PMWIN';
 Function VioGetFont(PInfo, H : LongInt) : LongInt; External 'VIOCALLS' Name 'VioGetFont';
 Function DosGetDateTime(P : LongInt) : LongInt; External 'DOSCALLS';
+Function WinStopTimer(Hab, H, Id : LongInt) : LongInt; External 'PMWIN';
+Function WinSetWindowText(H, P : LongInt) : LongInt; External 'PMWIN';
+Function DosLoadModule(PObj, CbObj, PName, PHmod : LongInt) : LongInt; External 'DOSCALLS';
+Function DosQueryProcAddr(H, Ord, PName, PPfn : LongInt) : LongInt; External 'DOSCALLS';
+Function DosOpen(PName, PHf, PAction, Cb, Attr, Flags, Mode, PEa : LongInt) : LongInt; External 'DOSCALLS';
+Function DosRead(H, Buf, Cb, PActual : LongInt) : LongInt; External 'DOSCALLS';
+Function DosWrite(H, Buf, Cb, PActual : LongInt) : LongInt; External 'DOSCALLS';
+Function DosClose(H : LongInt) : LongInt; External 'DOSCALLS';
 
 { ==================================================================== }
 { Utilitaires                                                           }
@@ -382,10 +473,494 @@ End;
 Function WinGetPS(H : LongInt) : LongInt; External 'PMWIN';
 Function WinReleasePS(Hps : LongInt) : LongInt; External 'PMWIN';
 
-Function Ask(Text, Cap : String; Fl : LongInt) : LongInt;
+{ journal : port serie COM1 (mode /TEST) }
+Procedure ComLog(S : String);
+Var I, C : LongInt;
 Begin
-  Ask := WinMessageBox(HWND_DESKTOP, Frame, Z(Text), Z2(Cap), 0, Fl Or MB_MOVEABLE);
+  S := S + Chr(13) + Chr(10);
+  For I := 1 To Length(S) Do
+  Begin
+    C := Ord(S[I]);
+    asm
+      mov dx,3FDh
+      mov ecx,100000
+    @w:
+      in al,dx
+      test al,20h
+      jnz @ok
+      dec ecx
+      jnz @w
+    @ok:
+      mov dx,3F8h
+      mov eax,C
+      out dx,al
+    end;
+  End;
 End;
+
+{ ==================================================================== }
+{ Sons : fabriques en memoire (8 bits, 11025 Hz), melanges, joues par   }
+{ MDM.DLL (demande 203)                                                 }
+{ ==================================================================== }
+
+Var
+  SndBuf : Array[0..119999] Of Byte;    { les sons de base, a la suite }
+  SndOfs, SndLen : Array[0..NSnd - 1] Of LongInt;
+  NSndBuf, SoundOn, MdmFn, NoiseR, LpPrev : LongInt;
+  Acc : Array[0..AccMax - 1] Of LongInt; { accumulateur d'un son en fabrication }
+  AccLen : LongInt;
+  { ligne de temps du melange : l'indice 0 est le dernier depart de MDM
+    (LiveTicks tics plus tot) ; LiveEnd : fin des sons places }
+  Live : Array[0..LiveMax - 1] Of LongInt;
+  LiveOut : Array[0..2 * LiveMax - 1] Of Byte;  { deux tampons joues a tour de role }
+  LiveEnd, LiveTicks, LivePend, LiveMin, LiveCur, LiveLen, LivePeak, LivePlays, LiveFresh : LongInt;
+  SndTick, SndDrop : LongInt;                  { sons places pendant ce tic ; petits sons refuses }
+  SndCount : Array[0..NSnd - 1] Of LongInt;    { sons places (essais) }
+
+{ onde triangulaire : phase sur 16 bits, amplitude Vol }
+Function Tri(Ph, Vol : LongInt) : LongInt;
+Begin
+  Ph := Ph And $FFFF;
+  If Ph < 32768 Then Tri := Ph * Vol Div 16384 - Vol
+  Else Tri := Vol - (Ph - 32768) * Vol Div 16384;
+End;
+
+Procedure AccClear(Ms : LongInt);
+Var K : LongInt;
+Begin
+  AccLen := SndRate * Ms Div 1000;
+  If AccLen > AccMax Then AccLen := AccMax;
+  For K := 0 To AccLen - 1 Do Acc[K] := 0;
+End;
+
+{ ajoute une note (ou un bruit) a l'accumulateur, a AtMs, pendant Ms ;
+  frequence de F1 a F2 ; Kind : 0 note percussive (decroissance rapide),
+  1 note tenue (attaque, puis extinction sur le dernier tiers), 2 bruit
+  percussif, 3 souffle (bruit filtre qui monte puis descend), 4 bruit
+  filtre percussif (choc sourd, terre) }
+Procedure AccTone(AtMs, Ms, F1, F2, Vol, Kind : LongInt);
+Var K, I, St, Len, F, Ph, V, Env, Rel : LongInt;
+Begin
+  St := SndRate * AtMs Div 1000; Len := SndRate * Ms Div 1000;
+  If Len < 2 Then Exit;
+  Ph := 0; Rel := Len * 65 Div 100;
+  For K := 0 To Len - 1 Do
+  Begin
+    I := St + K;
+    If I >= AccLen Then Break;
+    F := F1 + (F2 - F1) * K Div Len;
+    Ph := (Ph + F * 65536 Div SndRate) And $FFFF;
+    If Kind = 1 Then
+    Begin
+      If K < 60 Then Env := K * 255 Div 60
+      Else If K > Rel Then Env := 255 * (Len - K) Div (Len - Rel)
+      Else Env := 255 - (K * 40 Div Len);
+    End
+    Else If Kind = 3 Then
+    Begin
+      { souffle : enveloppe en cloche }
+      If K < Len Div 2 Then Env := K * 510 Div Len Else Env := (Len - K) * 510 Div Len;
+    End
+    Else
+    Begin
+      Env := 255 * (Len - K) Div Len;
+      Env := Env * Env Div 255;
+      If K < 16 Then Env := Env * K Div 16;
+    End;
+    If Kind >= 2 Then
+    Begin
+      NoiseR := (NoiseR * 1103515245 + 12345) And $7FFFFFFF;
+      V := (((NoiseR Shr 16) And 255) - 128) * Vol Div 128;
+      If Kind >= 3 Then
+      Begin
+        { filtre passe-bas (moyenne glissante) : bruit plus doux }
+        LpPrev := (LpPrev * 3 + V * 2) Div 4;
+        V := LpPrev;
+      End;
+    End
+    Else V := Tri(Ph, Vol);
+    Acc[I] := Acc[I] + V * Env Div 255;
+  End;
+End;
+
+{ l'accumulateur devient le son N (8 bits non signes) }
+Procedure AccBake(N : LongInt);
+Var K, V : LongInt;
+Begin
+  SndOfs[N] := NSndBuf; SndLen[N] := 0;
+  If NSndBuf + AccLen > SizeOf(SndBuf) Then Exit;
+  For K := 0 To AccLen - 1 Do
+  Begin
+    V := Acc[K];
+    If V > 127 Then V := 127;
+    If V < -127 Then V := -127;
+    SndBuf[NSndBuf + K] := 128 + V;
+  End;
+  SndLen[N] := AccLen;
+  NSndBuf := NSndBuf + AccLen;
+End;
+
+{ une piece qui tinte }
+Procedure Coin(At, F, Vol : LongInt);
+Begin
+  AccTone(At, 30, F, F, Vol, 0);
+  AccTone(At, 22, F * 3 Div 2, F * 3 Div 2, Vol Div 2, 0);
+End;
+
+Procedure MakeSounds;
+Var K : LongInt;
+Begin
+  NSndBuf := 0; NoiseR := 7919; LpPrev := 0;
+  { creuser : grattement de terre (bruit filtre), note sourde, second grain }
+  AccClear(120);
+  AccTone(0, 70, 0, 0, 85, 4);
+  AccTone(0, 80, 150, 95, 60, 0);
+  AccTone(55, 55, 0, 0, 60, 4);
+  AccBake(SN_DIG);
+  { chenilles dans une galerie : petit cliquetis }
+  AccClear(50);
+  AccTone(0, 10, 0, 0, 40, 2);
+  AccTone(0, 30, 330, 270, 55, 0);
+  AccTone(22, 20, 300, 260, 35, 0);
+  AccBake(SN_STEP);
+  { tir : souffle qui monte et note qui s'eleve }
+  AccClear(230);
+  AccTone(0, 200, 0, 0, 60, 3);
+  AccTone(0, 150, 320, 1400, 75, 1);
+  AccTone(60, 120, 640, 2400, 30, 0);
+  AccBake(SN_FIRE);
+  { tir eteint contre la paroi : petite bouffee }
+  AccClear(80);
+  AccTone(0, 70, 0, 0, 55, 3);
+  AccTone(0, 40, 260, 180, 40, 0);
+  AccBake(SN_FIZZ);
+  { creature touchee : eclat, cri qui descend }
+  AccClear(280);
+  AccTone(0, 60, 0, 0, 95, 4);
+  AccTone(0, 50, 1500, 1800, 60, 0);
+  AccTone(30, 220, 950, 260, 85, 1);
+  AccBake(SN_HIT);
+  { creature ecrasee : choc sourd, petit cri etouffe }
+  AccClear(320);
+  AccTone(0, 120, 0, 0, 115, 4);
+  AccTone(0, 220, 130, 55, 110, 0);
+  AccTone(25, 70, 1250, 800, 50, 0);
+  AccBake(SN_CRUSH);
+  { sac qui se balance : trois grincements }
+  AccClear(320);
+  For K := 0 To 2 Do
+  Begin
+    AccTone(K * 100, 70, 560 - (K Mod 2) * 80, 500 - (K Mod 2) * 80, 45, 1);
+    AccTone(K * 100, 12, 0, 0, 30, 2);
+  End;
+  AccBake(SN_WOBBLE);
+  { sac qui tombe : sifflement qui descend }
+  AccClear(320);
+  AccTone(0, 310, 950, 320, 55, 1);
+  AccTone(0, 300, 0, 0, 25, 3);
+  AccBake(SN_FALL);
+  { sac pose : choc }
+  AccClear(220);
+  AccTone(0, 90, 0, 0, 105, 4);
+  AccTone(0, 180, 115, 70, 110, 0);
+  AccBake(SN_THUD);
+  { sac qui s'ouvre : choc, puis des pieces qui roulent }
+  AccClear(460);
+  AccTone(0, 70, 0, 0, 100, 4);
+  AccTone(0, 130, 105, 70, 100, 0);
+  For K := 0 To 6 Do Coin(60 + K * 50, 2500 + (K Mod 3) * 380, 60 - K * 6);
+  AccBake(SN_OPEN);
+  { pierre ramassee : deux notes claires (mi, si) }
+  AccClear(220);
+  AccTone(0, 70, 1319, 1319, 80, 0);
+  AccTone(50, 160, 1976, 1976, 85, 0);
+  AccTone(50, 90, 3951, 3951, 25, 0);
+  AccBake(SN_GEM);
+  { huit pierres de suite : arpege de do }
+  AccClear(520);
+  AccTone(0, 90, 1047, 1047, 65, 1);
+  AccTone(85, 90, 1319, 1319, 65, 1);
+  AccTone(170, 90, 1568, 1568, 65, 1);
+  AccTone(255, 260, 2093, 2093, 70, 1);
+  AccTone(255, 260, 1047, 1047, 30, 1);
+  AccBake(SN_CHAIN);
+  { or ramasse : pieces qui tintent en montant }
+  AccClear(380);
+  For K := 0 To 7 Do Coin(K * 40, 2200 + K * 160, 70 - K * 4);
+  AccTone(0, 30, 0, 0, 30, 2);
+  AccBake(SN_GOLD);
+  { creature qui sort du repaire : grognement }
+  AccClear(180);
+  AccTone(0, 170, 85, 135, 55, 1);
+  AccTone(0, 160, 0, 0, 35, 3);
+  AccBake(SN_SPAWN);
+  { lanterne qui parait : deux notes de cloche }
+  AccClear(260);
+  AccTone(0, 120, 1175, 1175, 60, 0);
+  AccTone(110, 150, 1568, 1568, 60, 0);
+  AccBake(SN_LAMPON);
+  { lanterne prise : carillon et note tenue }
+  AccClear(520);
+  For K := 0 To 3 Do AccTone(K * 60, 140, 1568 + K * 523, 1568 + K * 523, 55, 0);
+  AccTone(0, 500, 784, 784, 35, 1);
+  AccBake(SN_LAMP);
+  { creature attrapee sous la lanterne : note qui monte, puis aigue }
+  AccClear(220);
+  AccTone(0, 120, 400, 1600, 75, 1);
+  AccTone(115, 90, 1600, 1600, 60, 0);
+  AccBake(SN_EAT);
+  { vie supplementaire : sol si re sol }
+  AccClear(420);
+  AccTone(0, 90, 784, 784, 65, 1);
+  AccTone(90, 90, 988, 988, 65, 1);
+  AccTone(180, 90, 1175, 1175, 65, 1);
+  AccTone(270, 140, 1568, 1568, 65, 1);
+  AccBake(SN_LIFE);
+  { debut de niveau : do mi sol }
+  AccClear(260);
+  AccTone(0, 80, 523, 523, 65, 0);
+  AccTone(75, 80, 659, 659, 65, 0);
+  AccTone(150, 110, 784, 784, 65, 0);
+  AccBake(SN_START);
+  { vie perdue : explosion, glissando qui descend en tremblant }
+  AccClear(820);
+  AccTone(0, 220, 0, 0, 120, 4);
+  AccTone(0, 120, 0, 0, 60, 2);
+  For K := 0 To 5 Do AccTone(80 + K * 120, 120, 620 - K * 90, 560 - K * 90, 75, 1);
+  AccBake(SN_DIE);
+  { niveau fini : sol do mi sol, puis accord de do tenu }
+  AccClear(1200);
+  AccTone(0, 110, 392, 392, 70, 1);
+  AccTone(110, 110, 523, 523, 70, 1);
+  AccTone(220, 110, 659, 659, 70, 1);
+  AccTone(330, 160, 784, 784, 70, 1);
+  AccTone(500, 680, 1047, 1047, 45, 1);
+  AccTone(500, 680, 784, 784, 28, 1);
+  AccTone(500, 680, 523, 523, 28, 1);
+  AccBake(SN_LEVEL);
+  { partie finie : arpege descendant, plus lent }
+  AccClear(1300);
+  AccTone(0, 200, 523, 523, 65, 1);
+  AccTone(210, 200, 440, 440, 65, 1);
+  AccTone(420, 200, 349, 349, 65, 1);
+  AccTone(630, 200, 294, 294, 65, 1);
+  AccTone(840, 440, 196, 196, 70, 1);
+  AccBake(SN_OVER);
+End;
+
+Procedure MdmInit;
+Var H : LongInt; Fail : Array[0..63] Of Byte;
+Begin
+  MdmFn := 0; H := 0;
+  If DosLoadModule(LongInt(@Fail), 64, Z('MDM'), LongInt(@H)) <> 0 Then Exit;
+  If DosQueryProcAddr(H, 0, Z('MDMPLAY'), LongInt(@MdmFn)) <> 0 Then MdmFn := 0;
+End;
+
+{ appel MDM : debut }
+Function MdmPlay(PData, Bytes, Rate, Bits, Ch : LongInt) : LongInt;
+Var F, R : LongInt;
+Begin
+  F := MdmFn; R := 0;
+  If F <> 0 Then
+    asm
+      push ebx
+      mov ebx,esp
+      mov eax,Ch
+      push eax
+      mov eax,Bits
+      push eax
+      mov eax,Rate
+      push eax
+      mov eax,Bytes
+      push eax
+      mov eax,PData
+      push eax
+      mov eax,F
+      call eax
+      mov esp,ebx
+      pop ebx
+      mov R,eax
+    end;
+  MdmPlay := R;
+End;
+{ appel MDM : fin }
+
+{ temps ecoule depuis le dernier depart de MDM (echantillons ; un tic
+  dure SpeedMs) }
+Function LiveNow : LongInt;
+Begin
+  LiveNow := LiveTicks * SpeedMs * SndRate Div 1000;
+End;
+
+{ petit son : refuse quand le tic en a deja trois }
+Function SndSmall(N : LongInt) : Boolean;
+Begin
+  SndSmall := (N = SN_DIG) Or (N = SN_STEP) Or (N = SN_WOBBLE) Or (N = SN_SPAWN) Or (N = SN_FIZZ);
+End;
+
+{ place le son N dans le melange, DelayMs apres maintenant, au volume
+  Vol (256 : plein) ; SndFlush le fait entendre }
+Procedure SndAt(N, DelayMs, Vol : LongInt);
+Var K, At, I : LongInt;
+Begin
+  If (N < 0) Or (N >= NSnd) Then Exit;
+  If (SoundOn = 0) Or ((MdmFn = 0) And (TestMode = 0)) Or (SndLen[N] = 0) Then Exit;
+  If (SndTick >= MaxSndTick) And SndSmall(N) Then
+  Begin
+    Inc(SndDrop);
+    Exit;
+  End;
+  Inc(SndTick);
+  Inc(SndCount[N]);
+  If Vol > 256 Then Vol := 256;
+  If Vol <= 0 Then Exit;
+  { plus rien ne joue : la ligne de temps repart de maintenant }
+  If (LivePend = 0) And (LiveNow >= LiveEnd) Then
+  Begin
+    For K := 0 To LiveEnd - 1 Do Live[K] := 0;
+    LiveEnd := 0; LiveTicks := 0; LiveFresh := 1;
+  End;
+  At := LiveNow + DelayMs * SndRate Div 1000;
+  If (LivePend = 0) Or (At < LiveMin) Then LiveMin := At;
+  LivePend := 1;
+  For K := 0 To SndLen[N] - 1 Do
+  Begin
+    I := At + K;
+    If I >= LiveMax Then Break;
+    Live[I] := Live[I] + (SndBuf[SndOfs[N] + K] - 128) * Vol Div 256;
+  End;
+  I := At + SndLen[N];
+  If I > LiveMax Then I := LiveMax;
+  If I > LiveEnd Then LiveEnd := I;
+End;
+
+{ joue le melange a partir de maintenant (avec la fin des sons deja
+  partis) ; l'indice 0 devient maintenant }
+Procedure SndFlush;
+Var S, K, V, L, Base, Pk : LongInt;
+Begin
+  If LivePend = 0 Then Exit;
+  S := LiveNow;
+  If LiveMin < S Then S := LiveMin;
+  If S < 0 Then S := 0;
+  If S > LiveEnd Then S := LiveEnd;
+  L := LiveEnd - S;
+  For K := 0 To L - 1 Do Live[K] := Live[K + S];
+  For K := L To LiveEnd - 1 Do Live[K] := 0;
+  LiveEnd := L; LiveTicks := 0; LivePend := 0; LiveFresh := 0;
+  Base := LiveCur * LiveMax; Pk := 0;
+  For K := 0 To L - 1 Do
+  Begin
+    V := Live[K];
+    If V > 127 Then V := 127;
+    If V < -127 Then V := -127;
+    If Abs(V) > Pk Then Pk := Abs(V);
+    LiveOut[Base + K] := 128 + V;
+  End;
+  LiveLen := L; LivePeak := Pk; Inc(LivePlays);
+  If (TestMode = 0) And (MdmFn <> 0) And (L > 0) Then
+  Begin
+    { sans carte son, MDM rend 5053 : on cesse de l'appeler }
+    If MdmPlay(LongInt(@LiveOut[Base]), L, SndRate, 8, 1) = MCIERR_NO_CARD Then MdmFn := 0;
+    LiveCur := 1 - LiveCur;
+  End;
+End;
+
+{ un son au plein volume, joue au plus tard au tic suivant }
+Procedure Snd(N : LongInt);
+Begin
+  SndAt(N, 0, 256);
+End;
+
+{ ==================================================================== }
+{ Manette de jeu : GAMEPAD.DLL chargee si elle est la (demande 203)     }
+{ ==================================================================== }
+
+Var
+  GpMod, FnOpen, FnClose, FnCount, FnPoll, FnInfo, FnRumble, FnHosts : LongInt;
+  PadOk, PadErr, PadUse, PadVib, PadIdx, PadConn, PadPrev, RumbleT, PadDir, PadMove, PadOwn : LongInt;
+  GpSt : Array[0..15] Of LongInt;      { TGpState (64 octets) }
+  GpInf : Array[0..511] Of Byte;       { TGpInfo }
+
+{ appel d'une fonction de GAMEPAD.DLL par son adresse ; trois parametres
+  sont toujours empiles (les derniers sont ignores par une fonction qui en
+  prend moins) et ESP est remis en place apres l'appel }
+Function GpCall(F, P1, P2, P3 : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  R := -1;
+  If F <> 0 Then
+    asm
+      push ebx
+      mov ebx,esp
+      mov eax,P3
+      push eax
+      mov eax,P2
+      push eax
+      mov eax,P1
+      push eax
+      mov eax,F
+      call eax
+      mov esp,ebx
+      pop ebx
+      mov R,eax
+    end;
+  GpCall := R;
+End;
+
+Function GpProc(S : String) : LongInt;
+Var A : LongInt;
+Begin
+  A := 0;
+  If DosQueryProcAddr(GpMod, 0, Z(S), LongInt(@A)) <> 0 Then A := 0;
+  GpProc := A;
+End;
+
+{ chargement de GAMEPAD.DLL et GpOpen (une seule fois, au demarrage) ;
+  sans la DLL, PadOk reste a 0 et le jeu se passe de la manette }
+Procedure PadLoad;
+Var Fail : Array[0..63] Of Byte; R : LongInt;
+Begin
+  PadOk := 0; PadErr := 0; GpMod := 0;
+  FnOpen := 0; FnClose := 0; FnCount := 0; FnPoll := 0; FnInfo := 0; FnRumble := 0; FnHosts := 0;
+  If DosLoadModule(LongInt(@Fail), 64, Z('GAMEPAD'), LongInt(@GpMod)) <> 0 Then
+  Begin
+    GpMod := 0;
+    Exit;
+  End;
+  FnOpen := GpProc('GpOpen'); FnClose := GpProc('GpClose'); FnCount := GpProc('GpCount');
+  FnPoll := GpProc('GpPoll'); FnInfo := GpProc('GpInfo'); FnRumble := GpProc('GpRumble');
+  FnHosts := GpProc('GpHostCount');
+  If (FnOpen = 0) Or (FnClose = 0) Or (FnPoll = 0) Then
+  Begin
+    PadErr := -1000;
+    Exit;
+  End;
+  R := GpCall(FnOpen, 0, 0, 0);
+  If R < 0 Then
+  Begin
+    PadErr := R;
+    Exit;
+  End;
+  PadOk := 1;
+End;
+
+{ coupe les vibrations en cours }
+Procedure PadQuiet;
+Begin
+  If (PadOk <> 0) And (RumbleT > 0) Then Dummy := GpCall(FnRumble, PadIdx, 0, 0);
+  RumbleT := 0;
+End;
+
+{ vibration de T tics ; rien pendant la demonstration }
+Procedure PadRumble(L, R, T : LongInt);
+Begin
+  If (PadOk = 0) Or (PadUse = 0) Or (PadVib = 0) Or (PadConn = 0) Or (AutoAll <> 0) Then Exit;
+  Inc(RumbleN);
+  Dummy := GpCall(FnRumble, PadIdx, L, R);
+  RumbleT := T;
+End;
+
 
 
 Function GpiDrawBits(Hps, PBits, Pbmi, N, P, Rop, Fl : LongInt) : LongInt; External 'PMGPI';
@@ -420,9 +995,33 @@ Begin
   LBuf[LLen] := 0;
 End;
 
+{ boite de message : la minuterie est arretee pendant qu'elle est
+  ouverte (sinon PM redessine sans arret), les vibrations coupees }
+Procedure DlgBegin;
+Begin
+  Inc(InDlg);
+  PadQuiet;
+  If (InDlg = 1) And (Client <> 0) Then Dummy := WinStopTimer(Hab, Client, 1);
+End;
+
+Procedure DlgEnd;
+Begin
+  Dec(InDlg);
+  If (InDlg = 0) And (Client <> 0) Then Dummy := WinStartTimer(Hab, Client, 1, SpeedMs);
+End;
+
+Function Ask(Text, Cap : String; Fl : LongInt) : LongInt;
+Begin
+  DlgBegin;
+  Ask := WinMessageBox(HWND_DESKTOP, Frame, Z(Text), Z2(Cap), 0, Fl Or MB_MOVEABLE);
+  DlgEnd;
+End;
+
 Function LMsgBox(Cap : String; Fl : LongInt) : LongInt;
 Begin
+  DlgBegin;
   LMsgBox := WinMessageBox(HWND_DESKTOP, Frame, LongInt(@LBuf), Z2(Cap), 0, Fl Or MB_MOVEABLE);
+  DlgEnd;
 End;
 { ==================================================================== }
 
@@ -994,6 +1593,7 @@ Begin
             If (V <> C_TUN) And (V <> C_TUN2) And (V <> C_CAVE) Then
             Begin
               If (X * 7 + Y * 13) Mod 11 = 0 Then Back[B] := C_TUN2 Else Back[B] := C_TUN;
+              Inc(CarveCnt);
             End;
           End
           Else If (V >= C_E1) And (V <= C_ROCKL) Then Back[B] := C_RIM;
@@ -1286,6 +1886,12 @@ Begin
   OutTxt(PnX, 324, 'P : pause', CLR_DARKGRAY, CLR_PALEGRAY);
   OutTxt(PnX, 340, 'F2 : nouvelle', CLR_DARKGRAY, CLR_PALEGRAY);
   OutTxt(PnX, 356, 'F1 : r' + Chr(138) + 'gles', CLR_DARKGRAY, CLR_PALEGRAY);
+  OutTxt(PnX, 372, 'D : d' + Chr(130) + 'monstration', CLR_DARKGRAY, CLR_PALEGRAY);
+  { manette (demande 203) }
+  FBar(PnX, 392, PnX + PW - 1, 407, CLR_PALEGRAY);
+  If (PadOk = 0) Or (PadConn = 0) Then OutTxt(PnX, 392, 'Manette : aucune', CLR_DARKBLUE, CLR_PALEGRAY)
+  Else If PadUse = 0 Then OutTxt(PnX, 392, 'Manette : coup' + Chr(130) + 'e', CLR_DARKBLUE, CLR_PALEGRAY)
+  Else OutTxt(PnX, 392, 'Manette ' + IStr(PadIdx + 1) + ' : pr' + Chr(136) + 'te', CLR_DARKBLUE, CLR_PALEGRAY);
 End;
 
 Procedure DrawStatus;
@@ -1361,6 +1967,7 @@ Begin
     NextLife := NextLife + 20000;
     If Lives < 6 Then Inc(Lives);
     Msg := 'Vie suppl' + Chr(130) + 'mentaire !';
+    Snd(SN_LIFE);
   End;
 End;
 
@@ -1378,7 +1985,9 @@ End;
 
 Procedure PlayMsg;
 Begin
-  Msg := 'Fl' + Chr(138) + 'ches : creuser, Espace : tirer. Ramassez les ' + GemName + ' !';
+  If AutoAll <> 0 Then
+    Msg := 'D' + Chr(130) + 'monstration : un clic, une touche ou la manette l''arr' + Chr(136) + 'te.'
+  Else Msg := 'Fl' + Chr(138) + 'ches : creuser, Espace : tirer. Ramassez les ' + GemName + ' !';
 End;
 
 Procedure ClearMonsters;
@@ -1412,6 +2021,7 @@ Begin
   Show('Niveau ' + IStr(Level), 'Ramassez les ' + GemName + ' !', C_YELLOW);
   Wait := 45;
   PlayMsg;
+  Snd(SN_START);
   Redraw;
 End;
 
@@ -1431,6 +2041,7 @@ Begin
   Show('Partie termin' + Chr(130) + 'e', 'Pointage : ' + IStr(Score) + '   F2 : nouvelle partie', C_RED);
   Msg := 'Partie termin' + Chr(130) + 'e. Pointage : ' + IStr(Score) + '. F2 : nouvelle partie.';
   Wait := 0;
+  Snd(SN_OVER); LastEnd := SN_OVER;
   Redraw;
 End;
 
@@ -1440,8 +2051,11 @@ Begin
   Burst(PlX, PlY, 26, C_YEL, C_STEEL);
   Burst(PlX, PlY, 14, C_FIRE, C_FIRED);
   Dec(Lives);
+  Inc(NDeaths);
   State := S_DIE; Wait := 0;
   Msg := 'L''excavatrice est d' + Chr(130) + 'truite !';
+  Snd(SN_DIE); LastEnd := SN_DIE;
+  PadRumble(255, 255, 14);
 End;
 
 { apres la perte d'une vie : creatures au repaire, excavatrice au depart }
@@ -1470,13 +2084,14 @@ Procedure KillMonster(K, Pts : LongInt);
 Begin
   If MonA[K] = 0 Then Exit;
   MonA[K] := 0;
-  Inc(MonKilled);
+  Inc(MonKilled); Inc(NKills);
   AddScore(Pts);
   Burst(MonX[K], MonY[K], 18, C_FUR, C_NOSE);
   If (LampDone = 0) And (MonKilled >= MonTotal Div 2) Then
   Begin
     LampOn := 1; LampT := 320; LampDone := 1;
     Msg := 'Une lanterne est apparue au repaire !';
+    SndAt(SN_LAMPON, 120, 220);
   End;
 End;
 
@@ -1486,6 +2101,8 @@ Begin
   FirOn := 1; FirX := PlX; FirY := PlY;
   If PDir <> 0 Then FirD := PDir Else FirD := PFace;
   FireCool := FireMax;
+  Inc(NShots);
+  SndAt(SN_FIRE, 0, 220);
 End;
 
 { case (C, R) atteinte par l'excavatrice : pierre ou or }
@@ -1500,6 +2117,7 @@ Begin
     RemoveGem(C, R);
     AddScore(25);
     Burst(CellX(C), CellY(R), 6, C_GEML, C_WHITE);
+    Snd(SN_GEM);
     If ChainT > 0 Then Inc(Chain) Else Chain := 1;
     ChainT := 40;
     If Chain >= 8 Then
@@ -1507,6 +2125,7 @@ Begin
       AddScore(250);
       Chain := 0;
       Msg := 'Huit pierres de suite : 250 points de plus !';
+      SndAt(SN_CHAIN, 140, 256);
       Burst(CellX(C), CellY(R), 16, C_YELLOW, C_WHITE);
     End;
   End;
@@ -1517,6 +2136,7 @@ Begin
     AddScore(500);
     Burst(BagX[K], BagY[K], 14, C_GOLD, C_GOLDL);
     Msg := 'Or ramass' + Chr(130) + ' : 500 points.';
+    Snd(SN_GOLD);
   End;
 End;
 
@@ -1591,7 +2211,9 @@ Begin
       Pushing := -1;
     End;
   End;
+  K := CarveCnt;
   Carve(PlX, PlY);
+  If CarveCnt > K + 2 Then PDug := 1 Else PMoved := 1;
   If (ColOf(PlX) <> Oc) Or (RowOf(PlY) <> Or2) Then EnterCell(ColOf(PlX), RowOf(PlY));
 End;
 
@@ -1618,6 +2240,7 @@ Begin
       Begin
         KillMonster(J, 250);
         Msg := 'Une cr' + Chr(130) + 'ature est ' + Chr(130) + 'cras' + Chr(130) + 'e : 250 points.';
+        Snd(SN_CRUSH);
       End;
   If (State = S_PLAY) And (Abs(PlX - BagX[K]) < 20) And (PlY - BagY[K] >= 0) And (PlY - BagY[K] < 26) Then
   Begin
@@ -1634,11 +2257,13 @@ Begin
       Begin
         BagS[K] := B_GOLD; BagT[K] := 240;
         Burst(BagX[K], BagY[K] + 6, 12, C_GOLD, C_DUST);
+        Snd(SN_OPEN);
       End
       Else
       Begin
         BagS[K] := B_REST;
         Burst(BagX[K], BagY[K] + 10, 6, C_DUST, C_SACKD);
+        Snd(SN_THUD);
       End;
     End;
   End;
@@ -1653,6 +2278,7 @@ Begin
         If (K <> Pushing) And BagLoose(K) Then
         Begin
           BagS[K] := B_WOB; BagT[K] := 22;
+          Snd(SN_WOBBLE);
         End;
       B_WOB :
         If Not BagLoose(K) Then BagS[K] := B_REST
@@ -1665,6 +2291,7 @@ Begin
           If BagT[K] <= 0 Then
           Begin
             BagS[K] := B_FALL; BagF[K] := R;
+            Snd(SN_FALL);
           End;
         End;
       B_FALL :
@@ -1858,6 +2485,7 @@ Begin
       MonA[K] := 2; MonT[K] := 0; MonK[K] := 1; MonD[K] := 0; MonAcc[K] := 0; MonF[K] := 1;
       MonLc[K] := LairC; MonLr[K] := LairR;
       Dec(MonLeft);
+      SndAt(SN_SPAWN, 0, 160);
       SpawnT := 80 - Level * 5;
       If SpawnT < 30 Then SpawnT := 30;
     End;
@@ -1899,6 +2527,7 @@ Begin
       Begin
         FirOn := 0;
         Burst(FirX, FirY, 6, C_FIRE, C_FIRED);
+        SndAt(SN_FIZZ, 0, 200);
         Exit;
       End;
     End;
@@ -1909,6 +2538,7 @@ Begin
         KillMonster(K, 250);
         FirOn := 0;
         Burst(FirX, FirY, 8, C_FIRE, C_FIREC);
+        Snd(SN_HIT);
         Exit;
       End;
   End;
@@ -1926,6 +2556,8 @@ Begin
         Inc(EatChain);
         KillMonster(K, Pts);
         Msg := 'Cr' + Chr(130) + 'ature attrap' + Chr(130) + 'e : ' + IStr(Pts) + ' points.';
+        Snd(SN_EAT);
+        If EatChain >= 3 Then SndAt(SN_EAT, 110, 200);
       End
       Else
       Begin
@@ -1939,6 +2571,7 @@ Begin
     BonusT := BonusMax; EatChain := 0;
     AddScore(100);
     Show('Lanterne !', 'Les cr' + Chr(130) + 'atures ont peur : attrapez-les !', C_LAMP);
+    Snd(SN_LAMP);
     Wait := 40;
     Msg := 'Lanterne : attrapez les cr' + Chr(130) + 'atures !';
   End;
@@ -1953,29 +2586,64 @@ Begin
     State := S_LEVEL; Wait := 0;
     Show('Niveau ' + IStr(Level) + ' termin' + Chr(130), 'Bonus : 500 points', C_GREEN);
     Msg := 'Niveau termin' + Chr(130) + ' !';
+    Snd(SN_LEVEL); LastEnd := SN_LEVEL;
+    Inc(NLevels);
   End;
 End;
 
 { ==================================================================== }
-{ Demonstration (/AUTO)                                                 }
+{ Demonstration (/AUTO, Partie -> Demonstration, D)                    }
 { ==================================================================== }
 
-Function NearMonster(C, R : LongInt) : Boolean;
+Function NearMonster(C, R, Dm : LongInt) : Boolean;
 Var K : LongInt;
 Begin
   NearMonster := False;
   For K := 0 To MaxMon - 1 Do
     If MonA[K] <> 0 Then
-      If Abs(ColOf(MonX[K]) - C) + Abs(RowOf(MonY[K]) - R) <= 1 Then
+      If Abs(ColOf(MonX[K]) - C) + Abs(RowOf(MonY[K]) - R) <= Dm Then
       Begin
         NearMonster := True;
         Exit;
       End;
 End;
 
+{ case sous un sac qui se balance ou qui tombe (trois cases au plus) }
+Function UnderLoose(C, R : LongInt) : Boolean;
+Var K, Br : LongInt;
+Begin
+  UnderLoose := False;
+  For K := 0 To NBag - 1 Do
+    If ((BagS[K] = B_WOB) Or (BagS[K] = B_FALL)) And (ColOf(BagX[K]) = C) Then
+    Begin
+      Br := RowOf(BagY[K]);
+      If (R > Br) And (R - Br <= 3) Then
+      Begin
+        UnderLoose := True;
+        Exit;
+      End;
+    End;
+End;
+
+{ creature effrayee (lanterne) dans la case (C, R), assez de temps pour
+  l'attraper }
+Function PreyAt(C, R : LongInt) : Boolean;
+Var K : LongInt;
+Begin
+  PreyAt := False;
+  If BonusT < 40 Then Exit;
+  For K := 0 To MaxMon - 1 Do
+    If (MonA[K] = 1) And (ColOf(MonX[K]) = C) And (RowOf(MonY[K]) = R) Then
+    Begin
+      PreyAt := True;
+      Exit;
+    End;
+End;
+
 Function IsTarget(C, R : LongInt) : Boolean;
 Begin
-  IsTarget := (Gem[CI(C, R)] <> 0) Or (GoldAt(C, R) >= 0) Or ((LampOn <> 0) And (C = LairC) And (R = LairR));
+  IsTarget := (Gem[CI(C, R)] <> 0) Or (GoldAt(C, R) >= 0) Or ((LampOn <> 0) And (C = LairC) And (R = LairR)) Or
+              PreyAt(C, R);
 End;
 
 { chemin le plus court (en creusant) vers une pierre, de l'or ou la
@@ -1998,8 +2666,9 @@ Begin
       If InGrid(Nc, Nr) And (Found < 0) Then
       Begin
         N := CI(Nc, Nr);
-        Ok := (Par[N] < 0) And (BagAt(Nc, Nr, -1) < 0);
-        If Ok And (BonusT = 0) And NearMonster(Nc, Nr) Then Ok := False;
+        Ok := (Par[N] < 0) And (BagAt(Nc, Nr, -1) < 0) And Not UnderLoose(Nc, Nr);
+        If Ok And (BonusT = 0) And Strict And NearMonster(Nc, Nr, 2) Then Ok := False;
+        If Ok And (BonusT = 0) And NearMonster(Nc, Nr, 1) Then Ok := False;
         If Ok And Strict And (Nr > 0) And (BagAt(Nc, Nr - 1, -1) >= 0) Then Ok := False;
         If Ok Then
         Begin
@@ -2050,7 +2719,8 @@ Begin
     { rien a atteindre sans danger : s'eloigner des creatures }
     Best0 := 0; Bd := -1;
     For K := 1 To 4 Do
-      If InGrid(C + DirX(K), R + DirY(K)) And (BagAt(C + DirX(K), R + DirY(K), -1) < 0) Then
+      If InGrid(C + DirX(K), R + DirY(K)) And (BagAt(C + DirX(K), R + DirY(K), -1) < 0) And
+         Not UnderLoose(C + DirX(K), R + DirY(K)) Then
       Begin
         V := 99;
         For N := 0 To MaxMon - 1 Do
@@ -2098,7 +2768,22 @@ Begin
   End;
   ComputeDist;
   If AutoAll <> 0 Then AutoPlay Else PWant := KeyDir;
+  PDug := 0; PMoved := 0;
+  If DigCool > 0 Then Dec(DigCool);
+  If StepCool > 0 Then Dec(StepCool);
   For K := 1 To 3 Do If State = S_PLAY Then PlayerPx;
+  { sons : le foret entame la terre, ou les chenilles roulent dans une
+    galerie }
+  If (PDug <> 0) And (DigCool = 0) Then
+  Begin
+    SndAt(SN_DIG, 0, 160);
+    DigCool := 4; StepCool := 3;
+  End
+  Else If (PDug = 0) And (PMoved <> 0) And (StepCool = 0) Then
+  Begin
+    SndAt(SN_STEP, 0, 120);
+    StepCool := 5;
+  End;
   If State <> S_PLAY Then Exit;
   BagsStep;
   If State <> S_PLAY Then Exit;
@@ -2148,8 +2833,9 @@ Begin
     S_OVER :
       If AutoAll <> 0 Then
       Begin
+        { demonstration : la partie suivante 4 s plus tard }
         Inc(Wait);
-        If Wait > 60 Then NewGame;
+        If Wait > DemoWaitGame Then NewGame;
       End;
   End;
   If Tick Mod 5 = 0 Then C := True;
@@ -2176,31 +2862,334 @@ End;
 Procedure SetMark(Id : LongInt; On : Boolean);
 Var M : LongInt;
 Begin
+  If Frame = 0 Then Exit;
   M := WinWindowFromID(Frame, $8005);
   If M = 0 Then Exit;
   If On Then Dummy := WinSendMsg(M, MM_SETITEMATTR, Id Or $10000, MIA_CHECKED Or (MIA_CHECKED Shl 16))
   Else Dummy := WinSendMsg(M, MM_SETITEMATTR, Id Or $10000, MIA_CHECKED);
 End;
 
+Procedure SetMarks;
+Begin
+  SetMark(CM_SLOW, SpeedMs = 55); SetMark(CM_NORMAL, SpeedMs = 40); SetMark(CM_FAST, SpeedMs = 30);
+  SetMark(CM_DEMO, AutoAll <> 0); SetMark(CM_SOUND, SoundOn <> 0);
+  SetMark(CM_PADUSE, PadUse <> 0); SetMark(CM_PADVIB, PadVib <> 0);
+  SetMark(CM_PAD1, PadIdx = 0); SetMark(CM_PAD2, PadIdx = 1);
+  SetMark(CM_PAD3, PadIdx = 2); SetMark(CM_PAD4, PadIdx = 3);
+End;
+
 Procedure SetSpeed(Ms : LongInt);
 Begin
   SpeedMs := Ms;
-  SetMark(CM_SLOW, Ms = 55); SetMark(CM_NORMAL, Ms = 40); SetMark(CM_FAST, Ms = 30);
-  If Client <> 0 Then Dummy := WinStartTimer(Hab, Client, 1, SpeedMs);
+  SetMarks;
+  If (Client <> 0) And (InDlg = 0) Then Dummy := WinStartTimer(Hab, Client, 1, SpeedMs);
+End;
+
+{ titre de la fenetre : rappelle le mode Demonstration }
+Procedure SetTitle;
+Begin
+  If Frame = 0 Then Exit;
+  If AutoAll <> 0 Then Dummy := WinSetWindowText(Frame, Z('Excavateur - D' + Chr(130) + 'monstration'))
+  Else Dummy := WinSetWindowText(Frame, Z('Excavateur'));
+End;
+
+{ ==================================================================== }
+{ Reglages : EXCAVAT.INI, a cote de EXCAVAT.EXE (sinon C:\)             }
+{ ==================================================================== }
+
+{ Le fichier est lu et ecrit par DosOpen / DosRead / DosWrite : sur le
+  CD-ROM (lecture seule) l'ecriture echoue sans bruit et la lecture d'un
+  fichier absent rend une erreur franche (reglages par defaut). }
+
+Var
+  IniPath : String;
+  IniBuf : Array[0..1023] Of Byte;
+  IniLen : LongInt;
+
+Procedure IniPathSet;
+Var S : String; K : LongInt;
+Begin
+  S := ParamStr(0);
+  K := Length(S);
+  While (K > 0) And (S[K] <> '\') And (S[K] <> ':') Do Dec(K);
+  If K > 0 Then S := Copy(S, 1, K) Else S := 'C:\';
+  IniPath := S + 'EXCAVAT.INI';
+End;
+
+Procedure IniPut(S : String);
+Var K : LongInt;
+Begin
+  S := S + Chr(13) + Chr(10);
+  For K := 1 To Length(S) Do
+    If IniLen < SizeOf(IniBuf) Then
+    Begin
+      IniBuf[IniLen] := Ord(S[K]);
+      Inc(IniLen);
+    End;
+End;
+
+{ IniBuf recoit les reglages ; ils ne sont pas ecrits pendant les essais }
+Procedure SaveIni;
+Var H, Act : LongInt;
+Begin
+  IniLen := 0;
+  IniPut('[Excavateur]');
+  IniPut('Son=' + IStr(SoundOn));
+  IniPut('Manette=' + IStr(PadUse));
+  IniPut('Vibrations=' + IStr(PadVib));
+  IniPut('NumManette=' + IStr(PadIdx + 1));
+  IniPut('Vitesse=' + IStr(SpeedMs));
+  If TestMode <> 0 Then Exit;
+  H := 0; Act := 0;
+  If DosOpen(Z(IniPath), LongInt(@H), LongInt(@Act), 0, 0, $12, $41, 0) <> 0 Then Exit;
+  Dummy := DosWrite(H, LongInt(@IniBuf), IniLen, LongInt(@Act));
+  Dummy := DosClose(H);
+End;
+
+Procedure IniLine(S : String);
+Var Key : String; P, V, E, K : LongInt;
+Begin
+  P := Pos('=', S);
+  If P < 2 Then Exit;
+  Key := Copy(S, 1, P - 1);
+  For K := 1 To Length(Key) Do Key[K] := UpCase(Key[K]);
+  Val(Copy(S, P + 1, 10), V, E);
+  If E <> 0 Then Exit;
+  If Key = 'SON' Then SoundOn := Ord(V <> 0)
+  Else If Key = 'MANETTE' Then PadUse := Ord(V <> 0)
+  Else If Key = 'VIBRATIONS' Then PadVib := Ord(V <> 0)
+  Else If Key = 'NUMMANETTE' Then
+  Begin
+    If V < 1 Then V := 1;
+    If V > 4 Then V := 4;
+    PadIdx := V - 1;
+  End
+  Else If Key = 'VITESSE' Then
+  Begin
+    If (V = 55) Or (V = 40) Or (V = 30) Then SpeedMs := V;
+  End;
+End;
+
+{ les lignes de IniBuf (IniLen octets) }
+Procedure IniParse;
+Var K : LongInt; S : String;
+Begin
+  S := '';
+  For K := 0 To IniLen Do
+    If (K = IniLen) Or (IniBuf[K] = 13) Or (IniBuf[K] = 10) Then
+    Begin
+      If S <> '' Then IniLine(S);
+      S := '';
+    End
+    Else If Length(S) < 60 Then S := S + Chr(IniBuf[K]);
+End;
+
+Procedure LoadIni;
+Var H, Act : LongInt;
+Begin
+  H := 0; Act := 0; IniLen := 0;
+  If DosOpen(Z(IniPath), LongInt(@H), LongInt(@Act), 0, 0, 1, $40, 0) <> 0 Then Exit;
+  If DosRead(H, LongInt(@IniBuf), SizeOf(IniBuf), LongInt(@IniLen)) <> 0 Then IniLen := 0;
+  Dummy := DosClose(H);
+  If (IniLen < 0) Or (IniLen > SizeOf(IniBuf)) Then IniLen := 0;
+  IniParse;
+End;
+
+{ ==================================================================== }
+{ Demonstration                                                         }
+{ ==================================================================== }
+
+{ Partie -> Demonstration, D, X de la manette : l'excavatrice joue seule }
+Procedure StartDemo;
+Begin
+  If AutoAll <> 0 Then Exit;
+  AutoAll := 1;
+  PadQuiet;
+  PadMove := 0; PadOwn := 0;
+  SetMarks;
+  SetTitle;
+  NewGame;
+End;
+
+{ un clic, une touche, la manette ou le menu Partie : fin de la
+  demonstration, une nouvelle partie commence }
+Procedure StopDemo;
+Begin
+  If AutoAll = 0 Then Exit;
+  AutoAll := 0; PadLock := 1;
+  SetMarks;
+  SetTitle;
+  NewGame;
+End;
+
+{ ==================================================================== }
+{ Manette : etat, choix                                                 }
+{ ==================================================================== }
+
+{ chaine ASCIIZ de TGpInfo (64 octets au plus) }
+Function GpZStr(Ofs : LongInt) : String;
+Var S : String; K : LongInt;
+Begin
+  S := ''; K := 0;
+  While (K < 63) And (GpInf[Ofs + K] <> 0) Do
+  Begin
+    S := S + Chr(GpInf[Ofs + K]);
+    Inc(K);
+  End;
+  GpZStr := S;
+End;
+
+{ nom de la manette choisie, entre parentheses, ou rien }
+Function PadName : String;
+Var S : String;
+Begin
+  PadName := '';
+  If (FnInfo = 0) Or (GpCall(FnInfo, PadIdx, LongInt(@GpInf), 0) <> 0) Then Exit;
+  S := GpZStr(192);
+  If Length(S) > 24 Then S := Copy(S, 1, 24);
+  If S <> '' Then PadName := ' (' + S + ')';
+End;
+
+Function Hex4(V : LongInt) : String;
+Var S : String; K : LongInt;
+Begin
+  S := '';
+  For K := 3 DownTo 0 Do S := S + Copy('0123456789ABCDEF', ((V Shr (K * 4)) And 15) + 1, 1);
+  Hex4 := S;
+End;
+
+{ Manette -> Etat de la manette... }
+Procedure PadStatus;
+Var R, N, Cn : LongInt;
+Begin
+  LClr;
+  If GpMod = 0 Then
+  Begin
+    LAdd('GAMEPAD.DLL est introuvable : la manette de jeu n''est pas utilisable. Le jeu se joue au ' +
+         'clavier et ' + Chr(133) + ' la souris.');
+    Dummy := LMsgBox(Chr(144) + 'tat de la manette', MB_OK Or MB_INFORMATION);
+    Exit;
+  End;
+  If PadOk = 0 Then
+  Begin
+    If PadErr = -1000 Then LAdd('GAMEPAD.DLL est charg' + Chr(130) + 'e, mais il lui manque des fonctions ' +
+                               '(GpOpen, GpPoll ou GpClose).')
+    Else LAdd('GAMEPAD.DLL est charg' + Chr(130) + 'e, mais GpOpen a ' + Chr(130) + 'chou' + Chr(130) +
+              ' (code ' + IStr(PadErr) + ') : pas de contr' + Chr(147) + 'leur USB utilisable.');
+    Dummy := LMsgBox(Chr(144) + 'tat de la manette', MB_OK Or MB_INFORMATION);
+    Exit;
+  End;
+  FillChar(GpSt, SizeOf(GpSt), 0);
+  R := GpCall(FnPoll, PadIdx, LongInt(@GpSt), 0);
+  If (R = 0) And (GpSt[0] = 1) Then Cn := 1 Else Cn := 0;
+  N := GpCall(FnCount, 0, 0, 0);
+  LAdd('Manette choisie : ' + IStr(PadIdx + 1));
+  If PadUse <> 0 Then LAdd(' (utilis' + Chr(130) + 'e par le jeu).' + Chr(10))
+  Else LAdd(' (le jeu ne l''utilise pas : menu Manette).' + Chr(10));
+  If Cn <> 0 Then LAdd('Connexion : branch' + Chr(130) + 'e et pr' + Chr(136) + 'te (' + IStr(GpSt[8]) +
+                       ' rapports re' + Chr(135) + 'us).' + Chr(10))
+  Else If PadIdx < N Then LAdd('Connexion : d' + Chr(130) + 'branch' + Chr(130) + 'e.' + Chr(10))
+  Else LAdd('Connexion : aucune manette ' + IStr(PadIdx + 1) + ' d' + Chr(130) + 'tect' + Chr(130) + 'e.' + Chr(10));
+  If (PadIdx < N) And (FnInfo <> 0) And (GpCall(FnInfo, PadIdx, LongInt(@GpInf), 0) = 0) Then
+  Begin
+    LAdd('Nom : ' + GpZStr(192) + Chr(10));
+    If GpZStr(128) <> '' Then LAdd('Fabricant : ' + GpZStr(128) + Chr(10));
+    LAdd('Protocole : ' + GpZStr(320) + Chr(10));
+    LAdd('Identifiant USB : ' + Hex4(RdL(LongInt(@GpInf))) + ':' + Hex4(RdL(LongInt(@GpInf) + 4)));
+    If RdL(LongInt(@GpInf) + 64) <> 0 Then LAdd(' ; vibreur : oui' + Chr(10)) Else LAdd(' ; vibreur : non' + Chr(10));
+    LAdd('Contr' + Chr(147) + 'leur : ' + GpZStr(384) + ', port ' + IStr(RdL(LongInt(@GpInf) + 20)) + Chr(10));
+  End;
+  LAdd(Chr(10) + 'Manettes connues : ' + IStr(N));
+  If FnHosts <> 0 Then LAdd(' ; contr' + Chr(147) + 'leurs USB : ' + IStr(GpCall(FnHosts, 0, 0, 0)));
+  LAdd('.');
+  Dummy := LMsgBox(Chr(144) + 'tat de la manette', MB_OK Or MB_INFORMATION);
+End;
+
+{ changement de manette ou arret : on repart sans etat ni vibration }
+Procedure PadReset;
+Begin
+  PadQuiet;
+  PadConn := 0; PadPrev := 0; PadDir := 0; PadMove := 0;
+  If PadOwn <> 0 Then KeyDir := 0;
+  PadOwn := 0;
+End;
+
+{ Aide -> Commandes }
+Procedure ShowKeys;
+Begin
+  LClr;
+  LAdd('Clavier : fl' + Chr(138) + 'ches (creuser ; une case par appui, la r' + Chr(130) + 'p' + Chr(130) +
+       'tition de la touche fait continuer), Espace (tirer), P (pause), F2 ou N (nouvelle partie), D (d' +
+       Chr(130) + 'monstration), F1 (r' + Chr(138) + 'gles).' + Chr(10));
+  LAdd('Souris : un clic dans le terrain tire (ou reprend apr' + Chr(138) + 's une pause) ; boutons Nouvelle ' +
+       'partie et Pause du panneau.' + Chr(10) + Chr(10));
+  LAdd('Manette de jeu (menu Manette, avec GAMEPAD.DLL) : croix, chapeau ou stick gauche (conduire tant qu''ils ' +
+       'sont tenus ; l''excavatrice s''arr' + Chr(136) + 'te ' + Chr(133) + ' la case suivante quand on les l' +
+       Chr(131) + 'che), ');
+  LAdd('A ou B maintenu (tirer d' + Chr(138) + 's que le tir est recharg' + Chr(130) + '), Start (pause), ' +
+       'Affichage (nouvelle partie), X (d' + Chr(130) + 'monstration), A apr' + Chr(138) + 's la fin (nouvelle ' +
+       'partie). Vibration quand l''excavatrice est d' + Chr(130) + 'truite.' + Chr(10) + Chr(10));
+  LAdd('D' + Chr(130) + 'monstration (menu Partie) : l''excavatrice joue seule ; une autre partie suit la fin. ' +
+       'Un clic, une touche, un bouton de la manette ou le menu Partie l''arr' + Chr(136) + 'te.');
+  Dummy := LMsgBox('Excavateur - Commandes', MB_OK Or MB_INFORMATION);
 End;
 
 Procedure Command(Id : LongInt);
 Begin
+  { Nouvelle partie ou Pause du menu Partie arretent la demonstration
+    (une nouvelle partie commence) }
+  If (AutoAll <> 0) And ((Id = CM_NEW) Or (Id = CM_PAUSE)) Then
+  Begin
+    StopDemo;
+    Exit;
+  End;
   Case Id Of
     CM_NEW : NewGame;
     CM_PAUSE : TogglePause;
     CM_QUIT : Dummy := WinPostMsg(Client, WM_CLOSE, 0, 0);
-    CM_SLOW : SetSpeed(55);
-    CM_NORMAL : SetSpeed(40);
-    CM_FAST : SetSpeed(30);
+    CM_SLOW : Begin SetSpeed(55); SaveIni; End;
+    CM_NORMAL : Begin SetSpeed(40); SaveIni; End;
+    CM_FAST : Begin SetSpeed(30); SaveIni; End;
+    CM_DEMO : If AutoAll <> 0 Then StopDemo Else StartDemo;
+    CM_SOUND :
+      Begin
+        SoundOn := 1 - SoundOn;
+        SetMarks;
+        SaveIni;
+      End;
+    CM_PADUSE :
+      If PadOk <> 0 Then
+      Begin
+        PadReset;
+        PadUse := 1 - PadUse;
+        If PadUse <> 0 Then Msg := 'Manette de jeu activ' + Chr(130) + 'e.'
+        Else Msg := 'Manette de jeu d' + Chr(130) + 'sactiv' + Chr(130) + 'e.';
+        SetMarks;
+        SaveIni;
+        Redraw;
+      End;
+    CM_PADVIB :
+      Begin
+        PadVib := 1 - PadVib;
+        PadQuiet;
+        SetMarks;
+        SaveIni;
+      End;
+    CM_PAD1, CM_PAD2, CM_PAD3, CM_PAD4 :
+      If PadIdx <> Id - CM_PAD1 Then
+      Begin
+        PadReset;
+        PadIdx := Id - CM_PAD1;
+        Msg := 'Manette ' + IStr(PadIdx + 1) + ' choisie.';
+        SetMarks;
+        SaveIni;
+        Redraw;
+      End;
+    CM_PADINFO : PadStatus;
+    CM_KEYS : ShowKeys;
     CM_RULES :
       Begin
-        If State = S_PLAY Then TogglePause;
+        If (State = S_PLAY) And (AutoAll = 0) Then TogglePause;
         LClr;
         LAdd('Votre excavatrice creuse des galeries l' + Chr(133) + ' o' + Chr(151) + ' elle va et ramasse les ' +
              'pierres pr' + Chr(130) + 'cieuses (25 points ; huit ' + Chr(133) + ' la suite : 250 de plus). ');
@@ -2217,14 +3206,171 @@ Begin
              'cr' + Chr(130) + 'atures sont vaincues, les effraie un moment : attrapez-les (200, 400, 800, ' +
              '1600 points).' + Chr(10) + Chr(10));
         LAdd('Trois vies, une de plus tous les 20000 points. Clavier : fl' + Chr(138) + 'ches (creuser), ' +
-             'Espace (tirer), P (pause), F2 (nouvelle partie). Menu Options : vitesse du jeu.');
+             'Espace (tirer), P (pause), F2 (nouvelle partie), D (d' + Chr(130) + 'monstration). Menu Options : ' +
+             'vitesse du jeu.' + Chr(10));
+        LAdd('Manette : croix ou stick (conduire), A ou B (tirer). D' + Chr(130) + 'tails : Aide, Commandes. ' +
+             'Sons : menu Partie, Sons.');
         Dummy := LMsgBox('Excavateur - R' + Chr(138) + 'gles', MB_OK Or MB_INFORMATION);
       End;
     CM_ABOUT : Dummy := Ask('Excavateur pour OS/2-0 (Presentation Manager) : creusez, ramassez les pierres ' +
-                            'pr' + Chr(130) + 'cieuses et l''or, ' + Chr(130) + 'chappez aux taupes.' + Chr(10) +
+                            'pr' + Chr(130) + 'cieuses et l''or, ' + Chr(130) + 'chappez aux taupes ; sons, ' +
+                            'manette de jeu et d' + Chr(130) + 'monstration.' + Chr(10) +
                             'Programme ' + Chr(130) + 'crit en Pascal et compil' + Chr(130) + ' par OS2PC.',
                             'A propos d''Excavateur', MB_OK Or MB_INFORMATION);
   End;
+End;
+
+{ ==================================================================== }
+{ Manette : lecture et commandes                                        }
+{ ==================================================================== }
+
+{ premiere direction des bits Dir (1 gauche, 2 droite, 4 haut, 8 bas) }
+Function DirOfBits(Dir : LongInt) : LongInt;
+Begin
+  If (Dir And 1) <> 0 Then DirOfBits := D_LEFT
+  Else If (Dir And 2) <> 0 Then DirOfBits := D_RIGHT
+  Else If (Dir And 4) <> 0 Then DirOfBits := D_UP
+  Else If (Dir And 8) <> 0 Then DirOfBits := D_DOWN
+  Else DirOfBits := 0;
+End;
+
+Function BitOfDir(D : LongInt) : LongInt;
+Begin
+  Case D Of
+    D_LEFT : BitOfDir := 1;
+    D_RIGHT : BitOfDir := 2;
+    D_UP : BitOfDir := 4;
+    D_DOWN : BitOfDir := 8;
+  Else
+    BitOfDir := 0;
+  End;
+End;
+
+{ etat de la manette (boutons B, chapeau Hat, stick gauche LX, LY ; LY > 0
+  vers le haut) -> deplacement, tir, commandes ; appele a chaque tic par
+  PadPoll (et par les essais /TEST avec des etats fabriques) }
+Procedure PadApply(B, Hat, LX, LY : LongInt);
+Var Nw, Dir, Nd, D : LongInt;
+Begin
+  Nw := B And Not PadPrev;
+  PadPrev := B;
+  Dir := 0;
+  If ((B And GB_LEFT) <> 0) Or ((Hat >= 5) And (Hat <= 7)) Then Dir := Dir Or 1;
+  If ((B And GB_RIGHT) <> 0) Or ((Hat >= 1) And (Hat <= 3)) Then Dir := Dir Or 2;
+  If ((B And GB_UP) <> 0) Or (Hat = 7) Or (Hat = 0) Or (Hat = 1) Then Dir := Dir Or 4;
+  If ((B And GB_DOWN) <> 0) Or ((Hat >= 3) And (Hat <= 5)) Then Dir := Dir Or 8;
+  { stick gauche : hors de la zone morte, l'axe le plus incline }
+  If (Abs(LX) > PadStick) Or (Abs(LY) > PadStick) Then
+  Begin
+    If Abs(LX) >= Abs(LY) Then
+    Begin
+      If LX < 0 Then Dir := Dir Or 1 Else Dir := Dir Or 2;
+    End
+    Else If LY > 0 Then Dir := Dir Or 4 Else Dir := Dir Or 8;
+  End;
+  Nd := Dir And Not PadDir;
+  PadDir := Dir;
+  { demonstration : un bouton ou une nouvelle direction l'arrete }
+  If AutoAll <> 0 Then
+  Begin
+    If (Nw <> 0) Or (Nd <> 0) Then StopDemo;
+    Exit;
+  End;
+  If (B And (GB_A Or GB_B)) = 0 Then PadLock := 0;
+  If (Nw And GB_MENU) <> 0 Then
+  Begin
+    If State = S_OVER Then NewGame Else TogglePause;
+    PadLock := 1;
+    Exit;
+  End;
+  If (Nw And GB_VIEW) <> 0 Then
+  Begin
+    NewGame;
+    PadLock := 1;
+    Exit;
+  End;
+  If (Nw And GB_X) <> 0 Then
+  Begin
+    StartDemo;
+    Exit;
+  End;
+  If State = S_OVER Then
+  Begin
+    If (Nw And GB_A) <> 0 Then
+    Begin
+      NewGame;
+      PadLock := 1;
+    End;
+    Exit;
+  End;
+  If State = S_PAUSE Then
+  Begin
+    If (Nw And GB_A) <> 0 Then
+    Begin
+      TogglePause;
+      PadLock := 1;
+    End;
+    Exit;
+  End;
+  { direction : une direction nouvellement poussee l'emporte sur celle
+    deja tenue (tourner a un croisement) }
+  If Nd <> 0 Then D := DirOfBits(Nd)
+  Else If (PadMove <> 0) And ((Dir And BitOfDir(PadMove)) <> 0) Then D := PadMove
+  Else D := DirOfBits(Dir);
+  PadMove := D;
+  If D <> 0 Then
+  Begin
+    { tenue : l'excavatrice continue (KeyNew a chaque tic) }
+    KeyDir := D; KeyNew := 1; PadOwn := 1;
+  End
+  Else If PadOwn <> 0 Then
+  Begin
+    { lachee : elle s'arrete a la case suivante }
+    KeyDir := 0; KeyNew := 0; PadOwn := 0;
+  End;
+  { A ou B maintenu : un tir des qu'il est recharge }
+  If ((B And (GB_A Or GB_B)) <> 0) And (PadLock = 0) And (State = S_PLAY) Then Fire;
+End;
+
+Procedure PadPoll;
+Var R, Cn : LongInt;
+Begin
+  If (PadOk = 0) Or (PadUse = 0) Or (TestMode <> 0) Then Exit;
+  If RumbleT > 0 Then
+  Begin
+    Dec(RumbleT);
+    If RumbleT = 0 Then Dummy := GpCall(FnRumble, PadIdx, 0, 0);
+  End;
+  FillChar(GpSt, SizeOf(GpSt), 0);
+  R := GpCall(FnPoll, PadIdx, LongInt(@GpSt), 0);
+  If (R = 0) And (GpSt[0] = 1) Then Cn := 1 Else Cn := 0;
+  { branchement, debranchement }
+  If Cn <> PadConn Then
+  Begin
+    PadConn := Cn; PadDir := 0; PadMove := 0; RumbleT := 0;
+    If PadOwn <> 0 Then KeyDir := 0;
+    PadOwn := 0;
+    If Cn <> 0 Then
+    Begin
+      PadPrev := GpSt[1];
+      Msg := 'Manette ' + IStr(PadIdx + 1) + ' branch' + Chr(130) + 'e' + PadName + '.';
+    End
+    Else Msg := 'Manette ' + IStr(PadIdx + 1) + ' d' + Chr(130) + 'branch' + Chr(130) + 'e.';
+    Redraw;
+  End;
+  If PadConn = 0 Then Exit;
+  PadApply(GpSt[1], GpSt[10], GpSt[2], GpSt[3]);
+End;
+
+{ tic de la minuterie : manette, jeu, sons (au plus un depart de MDM tous
+  les deux tics, tout de suite si rien ne jouait) }
+Procedure GameTick;
+Begin
+  If LiveTicks < 1000000 Then Inc(LiveTicks);
+  SndTick := 0;
+  If InDlg = 0 Then PadPoll;
+  TimerTick;
+  If (LivePend <> 0) And ((LiveTicks >= 2) Or (LiveFresh <> 0)) Then SndFlush;
 End;
 
 Function KeyDirOf(Vk : LongInt) : LongInt;
@@ -2249,6 +3395,12 @@ Begin
     KeyChar := False;
     Exit;
   End;
+  { une touche arrete la demonstration (Alt reste aux menus) }
+  If AutoAll <> 0 Then
+  Begin
+    If (Fl And KC_ALT) <> 0 Then KeyChar := False Else StopDemo;
+    Exit;
+  End;
   If (Fl And (KC_CTRL Or KC_ALT)) <> 0 Then
   Begin
     KeyChar := False;
@@ -2262,7 +3414,7 @@ Begin
     D := KeyDirOf(Vk);
     If D <> 0 Then
     Begin
-      KeyDir := D; KeyNew := 1;
+      KeyDir := D; KeyNew := 1; PadOwn := 0;
       If State = S_PAUSE Then TogglePause;
       Exit;
     End;
@@ -2279,6 +3431,7 @@ Begin
     Case UpCase(Chr(Ch)) Of
       'P' : TogglePause;
       'N' : NewGame;
+      'D' : StartDemo;
       ' ' : If State = S_PLAY Then Fire Else If State = S_PAUSE Then TogglePause;
     Else
       KeyChar := False;
@@ -2291,6 +3444,12 @@ End;
 Procedure Click(Mx, My : LongInt);
 Var X, Y : LongInt;
 Begin
+  { un clic arrete la demonstration }
+  If AutoAll <> 0 Then
+  Begin
+    StopDemo;
+    Exit;
+  End;
   X := Mx; Y := CH - 1 - My;
   If (X >= PnX) And (X < PnX + PW) Then
   Begin
@@ -2317,7 +3476,7 @@ Begin
         CW := Rc[2]; CH := Rc[3];
       End;
     WM_PAINT : PaintAll(H);
-    WM_TIMER : If Lo16(Mp1) = 1 Then TimerTick;
+    WM_TIMER : If (Lo16(Mp1) = 1) And (InDlg = 0) Then GameTick;
     WM_BUTTON1DOWN :
       Begin
         Dummy := WinSetFocus(HWND_DESKTOP, H);
@@ -2331,6 +3490,461 @@ Begin
   Else
     MainProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
   End;
+End;
+
+{ ==================================================================== }
+{ Essais (/TEST) : sans fenetre, resultat sur COM1                      }
+{ ==================================================================== }
+
+Var
+  TOk, TBad, TN : LongInt;
+
+Procedure Bad(S : String);
+Begin
+  Inc(TBad);
+  ComLog('  erreur : ' + S);
+End;
+
+Procedure Verdict(S : String);
+Begin
+  Inc(TN);
+  If TBad = 0 Then
+  Begin
+    Inc(TOk);
+    ComLog('TEST' + IStr(TN) + ' OK ' + S);
+  End
+  Else ComLog('TEST' + IStr(TN) + ' ECHEC ' + S + ' (' + IStr(TBad) + ' erreurs)');
+  TBad := 0;
+End;
+
+{ amplitude la plus forte du son N (ecart a 128) }
+Function SndPeak(N : LongInt) : LongInt;
+Var K, Pk, V : LongInt;
+Begin
+  Pk := 0;
+  For K := 0 To SndLen[N] - 1 Do
+  Begin
+    V := Abs(SndBuf[SndOfs[N] + K] - 128);
+    If V > Pk Then Pk := V;
+  End;
+  SndPeak := Pk;
+End;
+
+{ energie moyenne du dernier melange entre A et B ms }
+Function MixEnergy(A, B : LongInt) : LongInt;
+Var K, S, Base, I1, I2 : LongInt;
+Begin
+  I1 := A * SndRate Div 1000; I2 := B * SndRate Div 1000;
+  If I2 > LiveLen Then I2 := LiveLen;
+  Base := LiveCur * LiveMax; S := 0;
+  For K := I1 To I2 - 1 Do S := S + Abs(LiveOut[Base + K] - 128);
+  If I2 > I1 Then MixEnergy := S Div (I2 - I1) Else MixEnergy := 0;
+End;
+
+{ melange vide (rien ne joue) }
+Procedure LiveReset;
+Var K : LongInt;
+Begin
+  For K := 0 To LiveMax - 1 Do Live[K] := 0;
+  LiveEnd := 0; LiveTicks := 0; LivePend := 0; LiveLen := 0; LivePeak := 0; LiveFresh := 0; SndTick := 0;
+End;
+
+Procedure SndZero;
+Var K : LongInt;
+Begin
+  For K := 0 To NSnd - 1 Do SndCount[K] := 0;
+  SndDrop := 0;
+End;
+
+Procedure Pad(B, Hat, LX, LY : LongInt);
+Begin
+  PadApply(B, Hat, LX, LY);
+End;
+
+Procedure Press(B : LongInt);
+Begin
+  PadApply(B, -1, 0, 0);
+  PadApply(0, -1, 0, 0);
+End;
+
+Procedure Ticks(N : LongInt);
+Var K : LongInt;
+Begin
+  For K := 1 To N Do GameTick;
+End;
+
+{ une touche tenue (repetition) pendant N tics }
+Procedure KeyHold(Vk, N : LongInt);
+Var K : LongInt;
+Begin
+  For K := 1 To N Do
+  Begin
+    Dummy := Ord(KeyChar(KC_VIRTUALKEY, Vk Shl 16));
+    GameTick;
+  End;
+End;
+
+{ terrain d'essai : terre vierge, excavatrice en (2, 2), une pierre au
+  loin (le niveau ne finit pas), pas de creature }
+Procedure TClear;
+Var K : LongInt;
+Begin
+  FillChar(Gem, SizeOf(Gem), 0); FillChar(Dug, SizeOf(Dug), 0);
+  FillChar(EH, SizeOf(EH), 0); FillChar(EV, SizeOf(EV), 0);
+  Move(Ground, Back, SizeOf(Back));
+  NBag := 0;
+  For K := 0 To MaxMon - 1 Do MonA[K] := 0;
+  MonLeft := 0; MonTotal := 6; MonKilled := 0; SpawnT := 30000;
+  GemsLeft := 1; Gem[CI(14, 10)] := 1;
+  LampOn := 0; LampDone := 0; BonusT := 0; FirOn := 0; FireCool := 0; Chain := 0; ChainT := 0; EatChain := 0;
+  StartC := 2; StartR := 2; LairC := 12; LairR := 8;
+  Dug[CI(2, 2)] := 1;
+  Carve(CellX(2), CellY(2));
+  PlacePlayer;
+  State := S_PLAY; Wait := 0; Banner := '';
+  PadMove := 0; PadOwn := 0; PadDir := 0; PadPrev := 0; PadLock := 0;
+End;
+
+{ galerie horizontale de (C1, R) a (C2, R) }
+Procedure TTunnel(C1, C2, R : LongInt);
+Var C : LongInt;
+Begin
+  For C := C1 To C2 Do
+  Begin
+    Dug[CI(C, R)] := 1;
+    Carve(CellX(C), CellY(R));
+    If C < C2 Then EH[CI(C, R)] := 1;
+  End;
+End;
+
+{ creature K en (C, R) ; A : 1 vivante, 2 sortant du repaire (immobile
+  pendant -T + 30 tics) }
+Procedure TMon(K, C, R, A, T : LongInt);
+Begin
+  MonX[K] := CellX(C); MonY[K] := CellY(R); MonA[K] := A; MonT[K] := T; MonK[K] := 1; MonD[K] := 0;
+  MonAcc[K] := 0; MonF[K] := 1; MonLc[K] := C; MonLr[K] := R;
+End;
+
+Procedure TBag(C, R, S : LongInt);
+Begin
+  BagX[NBag] := CellX(C); BagY[NBag] := CellY(R); BagS[NBag] := S; BagT[NBag] := 200; BagF[NBag] := R;
+  Inc(NBag);
+End;
+
+Procedure RunTests;
+Var K, A, E, P1, P2, T, Games, L, S0, X0, Y0, MaxMv, Over0, Lv0, Gm0, Kl0, Dt0, Sc0, Wt : LongInt;
+Begin
+  TOk := 0; TBad := 0; TN := 0;
+  ComLog('EXCAVAT /TEST : Excavateur (sons, manette, demonstration)');
+  Frame := 0; Client := 0; InDlg := 0; AutoAll := 0; SoundOn := 1; SpeedMs := 40; CH := CHWant; CW := CWant;
+  MakeSounds;
+  InitBmi;
+  RenderGround;
+
+  { TEST1 : sons fabriques, aucun muet ; limite par tic ; melange }
+  For K := 0 To NSnd - 1 Do
+  Begin
+    If SndLen[K] = 0 Then Bad('son ' + IStr(K) + ' vide')
+    Else If SndPeak(K) < 20 Then Bad('son ' + IStr(K) + ' presque muet (crete ' + IStr(SndPeak(K)) + ')');
+  End;
+  ComLog('  sons : ' + IStr(NSnd) + ' sons, ' + IStr(NSndBuf) + ' octets ; cretes creuser ' + IStr(SndPeak(SN_DIG)) +
+         ', chenilles ' + IStr(SndPeak(SN_STEP)) + ', tir ' + IStr(SndPeak(SN_FIRE)) + ', touche ' +
+         IStr(SndPeak(SN_HIT)) + ', ecrase ' + IStr(SndPeak(SN_CRUSH)) + ', sac ' + IStr(SndPeak(SN_FALL)) + '/' +
+         IStr(SndPeak(SN_THUD)) + ', pierre ' + IStr(SndPeak(SN_GEM)) + ', or ' + IStr(SndPeak(SN_GOLD)) +
+         ', vie perdue ' + IStr(SndPeak(SN_DIE)));
+  For K := 0 To NSnd - 1 Do
+    If SndLen[K] * 1000 Div SndRate > 1300 Then Bad('son ' + IStr(K) + ' trop long');
+  { au plus trois sons par tic : les petits sons sont refuses ensuite }
+  LiveReset; SndZero;
+  For K := 1 To 6 Do SndAt(SN_DIG, 0, 200);
+  If (SndCount[SN_DIG] <> 3) Or (SndDrop <> 3) Then Bad('limite par tic : ' + IStr(SndCount[SN_DIG]) + ' places, ' +
+    IStr(SndDrop) + ' refuses');
+  SndAt(SN_GEM, 0, 256);
+  If SndCount[SN_GEM] <> 1 Then Bad('son important refuse apres trois petits sons');
+  SndFlush;
+  P1 := LivePeak;
+  LiveReset; SndAt(SN_DIG, 0, 200); SndFlush; P2 := LivePeak;
+  If P1 <= P2 Then Bad('melange : ' + IStr(P1) + ' pas plus fort qu''un son seul (' + IStr(P2) + ')');
+  { la fin de la vie perdue reste quand une pierre arrive trois tics plus
+    tard }
+  LiveReset; SndAt(SN_DIE, 0, 256); SndFlush;
+  LiveTicks := 3; SndAt(SN_GEM, 0, 200); SndFlush;
+  E := SndLen[SN_DIE] - 3 * SpeedMs * SndRate Div 1000;
+  If Abs(LiveLen - E) > 2 Then Bad('fin du son precedent perdue : ' + IStr(LiveLen) + ' au lieu de ' + IStr(E));
+  E := MixEnergy(300, 600);
+  LiveReset; SndAt(SN_GEM, 0, 200); SndFlush;
+  If (E < 1) Or (E <= MixEnergy(300, 600)) Then Bad('fin de la vie perdue muette apres la pierre (' + IStr(E) + ')');
+  { au plus un depart tous les deux tics (sauf si rien ne jouait) }
+  State := S_PAUSE; LiveReset; A := LivePlays;
+  Snd(SN_THUD); GameTick;
+  If LivePlays <> A + 1 Then Bad('premier son pas joue tout de suite');
+  Snd(SN_GEM); GameTick;
+  If LivePlays <> A + 1 Then Bad('deux departs en un tic');
+  GameTick;
+  If LivePlays <> A + 2 Then Bad('son en attente pas joue au tic suivant');
+  SoundOn := 0; SndZero; Snd(SN_GEM);
+  If SndCount[SN_GEM] <> 0 Then Bad('son joue sans les sons');
+  SoundOn := 1;
+  Verdict('sons (' + IStr(NSnd) + ' sons, au plus trois par tic, melange, un depart tous les deux tics)');
+
+  { TEST2 : le jeu et ses sons (terrain d'essai) }
+  StartLevel0 := 1; NewGame; TClear; SndZero;
+  X0 := PlX;
+  KeyHold(VK_RIGHT, 30);
+  ComLog('  creuser 3 cases : ' + IStr(SndCount[SN_DIG]) + ' sons de terre, ' + IStr(SndCount[SN_STEP]) +
+         ' de chenilles ; excavatrice ' + IStr(PlX - X0) + ' pixels plus loin');
+  If PlX <> CellX(5) Then Bad('l''excavatrice n''a pas creuse 3 cases (' + IStr(PlX - X0) + ' pixels)');
+  If (SndCount[SN_DIG] < 6) Or (SndCount[SN_DIG] > 9) Then Bad('sons de terre : ' + IStr(SndCount[SN_DIG]));
+  If SndCount[SN_STEP] <> 0 Then Bad('chenilles en creusant');
+  A := SndCount[SN_DIG];
+  KeyHold(VK_LEFT, 30);
+  ComLog('  retour par la galerie : ' + IStr(SndCount[SN_DIG] - A) + ' sons de terre, ' + IStr(SndCount[SN_STEP]) +
+         ' de chenilles');
+  If PlX <> CellX(2) Then Bad('retour par la galerie');
+  If SndCount[SN_DIG] <> A Then Bad('terre dans une galerie deja creusee');
+  If SndCount[SN_STEP] < 4 Then Bad('chenilles dans la galerie : ' + IStr(SndCount[SN_STEP]));
+  { pierre, huit de suite, or }
+  Gem[CI(2, 3)] := 1; Inc(GemsLeft); S0 := Score;
+  KeyHold(VK_DOWN, 10);
+  If (SndCount[SN_GEM] <> 1) Or (Score <> S0 + 25) Then Bad('pierre ramassee (son ' + IStr(SndCount[SN_GEM]) + ')');
+  Chain := 7; ChainT := 10; Gem[CI(3, 3)] := 1; Inc(GemsLeft);
+  EnterCell(3, 3);
+  If SndCount[SN_CHAIN] <> 1 Then Bad('huit pierres de suite sans son');
+  TBag(4, 4, B_GOLD); S0 := Score;
+  EnterCell(4, 4);
+  If (SndCount[SN_GOLD] <> 1) Or (Score <> S0 + 500) Then Bad('or ramasse');
+  { tir : une creature touchee, puis un tir contre la paroi }
+  TClear; TTunnel(2, 6, 2); TMon(0, 6, 2, 1, 0);
+  PFace := D_RIGHT; L := Lives; A := NShots;
+  Fire;
+  T := 0;
+  While (FirOn <> 0) And (T < 40) Do
+  Begin
+    GameTick; Inc(T);
+  End;
+  If (MonKilled <> 1) Or (SndCount[SN_FIRE] <> 1) Or (SndCount[SN_HIT] <> 1) Or (Lives <> L) Then
+    Bad('tir sur une creature (tues ' + IStr(MonKilled) + ', tir ' + IStr(SndCount[SN_FIRE]) + ', touche ' +
+        IStr(SndCount[SN_HIT]) + ')');
+  FireCool := 0; FirOn := 0; PFace := D_LEFT; PDir := 0;
+  Fire; Ticks(3);
+  If (FirOn <> 0) Or (SndCount[SN_FIZZ] <> 1) Then Bad('tir contre la paroi');
+  { sacs : un etage (pose), deux etages (ouvert) sur une creature }
+  TClear; SndZero;
+  TBag(8, 1, B_REST); Dug[CI(8, 2)] := 1;
+  TBag(10, 0, B_REST); Dug[CI(10, 1)] := 1; Dug[CI(10, 2)] := 1;
+  TMon(0, 10, 2, 2, -60);
+  Ticks(70);
+  ComLog('  sacs : ' + IStr(SndCount[SN_WOBBLE]) + ' balancements, ' + IStr(SndCount[SN_FALL]) + ' chutes, ' +
+         IStr(SndCount[SN_THUD]) + ' pose, ' + IStr(SndCount[SN_OPEN]) + ' ouvert, ' + IStr(SndCount[SN_CRUSH]) +
+         ' creature ecrasee');
+  If (BagS[0] <> B_REST) Or (RowOf(BagY[0]) <> 2) Or (SndCount[SN_THUD] <> 1) Then Bad('sac tombe d''un etage');
+  If (BagS[1] <> B_GOLD) Or (SndCount[SN_OPEN] <> 1) Then Bad('sac tombe de deux etages');
+  If (SndCount[SN_WOBBLE] <> 2) Or (SndCount[SN_FALL] <> 2) Then Bad('balancements ou chutes');
+  If (MonA[0] <> 0) Or (SndCount[SN_CRUSH] <> 1) Then Bad('creature ecrasee');
+  { lanterne, creature attrapee, vie supplementaire }
+  TClear; SndZero; MonTotal := 2;
+  TMon(0, 12, 8, 2, 0);
+  KillMonster(0, 250);
+  If (LampOn = 0) Or (SndCount[SN_LAMPON] <> 1) Then Bad('lanterne qui parait');
+  MonTotal := 6;   { le niveau ne finit pas quand la creature est attrapee }
+  LairC := 2; LairR := 2;
+  GameTick;
+  If (BonusT = 0) Or (SndCount[SN_LAMP] <> 1) Then Bad('lanterne prise');
+  TMon(1, 2, 2, 1, 0); L := Lives;
+  GameTick;
+  If (MonA[1] <> 0) Or (SndCount[SN_EAT] <> 1) Or (Lives <> L) Then Bad('creature attrapee sous la lanterne');
+  Score := 19990; NextLife := 20000; L := Lives;
+  AddScore(25);
+  If (Lives <> L + 1) Or (SndCount[SN_LIFE] <> 1) Then Bad('vie supplementaire');
+  { vie perdue, niveau fini, partie finie }
+  BonusT := 0; LairC := 12; LairR := 8;
+  TMon(2, 2, 2, 1, 0); L := Lives;
+  GameTick;
+  If (State <> S_DIE) Or (Lives <> L - 1) Or (SndCount[SN_DIE] <> 1) Then
+    Bad('vie perdue (etat ' + IStr(State) + ', vies ' + IStr(Lives) + ' au lieu de ' + IStr(L - 1) + ', son ' +
+        IStr(SndCount[SN_DIE]) + ')');
+  Ticks(55);
+  If State <> S_PLAY Then Bad('pas de reprise apres la vie perdue');
+  GemsLeft := 0; Lv0 := Level;
+  GameTick;
+  If (State <> S_LEVEL) Or (SndCount[SN_LEVEL] <> 1) Then Bad('niveau fini');
+  A := SndCount[SN_START];
+  Ticks(62);
+  If (Level <> Lv0 + 1) Or (State <> S_PLAY) Or (SndCount[SN_START] <> A + 1) Then Bad('niveau suivant');
+  Lives := 1; PlayerDie;
+  Ticks(55);
+  If (State <> S_OVER) Or (SndCount[SN_OVER] <> 1) Or (LastEnd <> SN_OVER) Then Bad('partie finie');
+  Verdict('jeu et sons (creuser, chenilles, pierres, or, tir, sacs, lanterne, vie, niveau, fin)');
+
+  { TEST3 : manette (etats fabriques passes a PadApply) }
+  PadOk := 1; PadUse := 1; PadConn := 1; PadVib := 1; PadPrev := 0; PadDir := 0; RumbleN := 0;
+  AutoAll := 0; NewGame; TClear;
+  Pad(GB_RIGHT, -1, 0, 0);
+  If (KeyDir <> D_RIGHT) Or (KeyNew <> 1) Then Bad('croix droite');
+  Pad(0, -1, 0, 0);
+  If KeyDir <> 0 Then Bad('croix lachee');
+  Pad(0, 2, 0, 0);
+  If KeyDir <> D_RIGHT Then Bad('chapeau droite');
+  Pad(0, 4, 0, 0);
+  If KeyDir <> D_DOWN Then Bad('chapeau bas');
+  Pad(0, 6, 0, 0);
+  If KeyDir <> D_LEFT Then Bad('chapeau gauche');
+  Pad(0, 0, 0, 0);
+  If KeyDir <> D_UP Then Bad('chapeau haut');
+  Pad(0, -1, 0, 0);
+  Pad(0, -1, 30000, 0);
+  If KeyDir <> D_RIGHT Then Bad('stick droite');
+  Pad(0, -1, 8000, -9000);
+  If KeyDir <> 0 Then Bad('zone morte du stick');
+  Pad(0, -1, 0, -30000);
+  If KeyDir <> D_DOWN Then Bad('stick bas');
+  Pad(0, -1, 20000, 25000);
+  If KeyDir <> D_UP Then Bad('stick : l''axe le plus incline');
+  Pad(0, -1, 0, 0);
+  Pad(GB_RIGHT, -1, 0, 0); Pad(GB_RIGHT Or GB_UP, -1, 0, 0);
+  If KeyDir <> D_UP Then Bad('la direction nouvellement poussee ne l''emporte pas');
+  Pad(GB_RIGHT Or GB_UP, -1, 0, 0);
+  If KeyDir <> D_UP Then Bad('direction tenue perdue');
+  Pad(GB_RIGHT, -1, 0, 0);
+  If KeyDir <> D_RIGHT Then Bad('retour a la direction encore tenue');
+  Pad(0, -1, 0, 0);
+  { conduite : tenue 25 tics (75 pixels), lachee : arret a la case
+    suivante }
+  TClear; X0 := PlX;
+  For K := 1 To 25 Do
+  Begin
+    Pad(GB_RIGHT, -1, 0, 0); GameTick;
+  End;
+  If PlX <> X0 + 75 Then Bad('conduite a la manette : ' + IStr(PlX - X0) + ' pixels en 25 tics');
+  For K := 1 To 15 Do
+  Begin
+    Pad(0, -1, 0, 0); GameTick;
+  End;
+  If PlX <> CellX(5) Then Bad('arret a la case suivante : ' + IStr(PlX - X0) + ' pixels');
+  { A maintenu : un tir des qu'il est recharge ; B aussi }
+  TClear; A := NShots;
+  Pad(GB_A, -1, 0, 0);
+  If NShots <> A + 1 Then Bad('A : tir');
+  Pad(GB_A, -1, 0, 0);
+  If NShots <> A + 1 Then Bad('A tenu : deux tirs sans recharge');
+  FirOn := 0; FireCool := 0;
+  Pad(GB_A, -1, 0, 0);
+  If NShots <> A + 2 Then Bad('A tenu : pas de tir apres la recharge');
+  Pad(0, -1, 0, 0); FirOn := 0; FireCool := 0;
+  Press(GB_B);
+  If NShots <> A + 3 Then Bad('B : tir');
+  { Start : pause ; Affichage : nouvelle partie }
+  Press(GB_MENU);
+  If State <> S_PAUSE Then Bad('Start : pause');
+  Press(GB_MENU);
+  If State <> S_PLAY Then Bad('Start : reprise');
+  Score := 1234;
+  Press(GB_VIEW);
+  If (Score <> 0) Or (State <> S_PLAY) Then Bad('Affichage : nouvelle partie');
+  { vibrations : vie perdue (pas sans l'option, pas en demonstration) }
+  TClear; L := RumbleN;
+  PlayerDie;
+  If RumbleN <> L + 1 Then Bad('pas de vibration a la vie perdue');
+  PadVib := 0; State := S_PLAY;
+  PlayerDie;
+  If RumbleN <> L + 1 Then Bad('vibration sans l''option');
+  PadVib := 1;
+  { X : demonstration ; A l'arrete sans tirer }
+  Press(GB_X);
+  If AutoAll <> 1 Then Bad('X : demonstration');
+  State := S_PLAY; PlayerDie;
+  If RumbleN <> L + 1 Then Bad('vibration pendant la demonstration');
+  NewGame; A := NShots;
+  Pad(GB_A, -1, 0, 0);
+  If (AutoAll <> 0) Or (NShots <> A) Then Bad('A n''a pas arrete la demonstration (ou a tire)');
+  Pad(GB_A, -1, 0, 0);
+  If NShots <> A Then Bad('A encore tenu apres l''arret : tir');
+  Pad(0, -1, 0, 0); Press(GB_A);
+  If NShots <> A + 1 Then Bad('A apres l''arret de la demonstration');
+  Press(GB_X); Pad(0, -1, 0, 30000); Pad(0, -1, 0, 0);
+  If AutoAll <> 0 Then Bad('le stick n''a pas arrete la demonstration');
+  Press(GB_X); Pad(0, 2, 0, 0); Pad(0, -1, 0, 0);
+  If AutoAll <> 0 Then Bad('la croix n''a pas arrete la demonstration');
+  { A apres la fin : nouvelle partie }
+  GameOver; Score := 77;
+  Press(GB_A);
+  If (State <> S_PLAY) Or (Score <> 0) Then Bad('A apres la fin');
+  PadOk := 0; PadUse := 0; PadConn := 0;
+  Verdict('manette (croix, chapeau, stick et zone morte, priorite, conduite, A/B tenus, Start, Affichage, X, ' +
+          'vibrations)');
+
+  { TEST4 : demonstration (minuterie simulee, trois parties completes) }
+  Seed := 4321; StartLevel0 := 1;
+  StartDemo; SndZero;
+  NLevels := 0; NDeaths := 0; NKills := 0; NShots := 0;
+  T := 0; Games := 0; MaxMv := 0; Over0 := 0; Wt := 99999;
+  Lv0 := 0; Gm0 := 0; Kl0 := 0; Dt0 := 0; Sc0 := 0;
+  While (Games < 3) And (T < 200000) Do
+  Begin
+    X0 := PlX; Y0 := PlY; S0 := State;
+    GameTick; Inc(T);
+    If (S0 = S_PLAY) And (State = S_PLAY) And (Abs(PlX - X0) + Abs(PlY - Y0) > MaxMv) Then
+      MaxMv := Abs(PlX - X0) + Abs(PlY - Y0);
+    If (Over0 = 0) And (State = S_OVER) Then
+    Begin
+      Inc(Games);
+      ComLog('  partie ' + IStr(Games) + ' : ' + IStr(Score) + ' points, niveau ' + IStr(Level) + ', ' +
+             IStr(NLevels - Lv0) + ' niveaux finis, ' + IStr(SndCount[SN_GEM] - Gm0) + ' pierres, ' +
+             IStr(NKills - Kl0) + ' creatures vaincues, ' + IStr(NDeaths - Dt0) + ' vies perdues, ' +
+             IStr(T - Sc0) + ' tics');
+      Lv0 := NLevels; Gm0 := SndCount[SN_GEM]; Kl0 := NKills; Dt0 := NDeaths; Sc0 := T;
+      If LastEnd <> SN_OVER Then Bad('son de fin de la demonstration');
+      E := 0;
+      While (State = S_OVER) And (E < DemoWaitGame + 10) Do
+      Begin
+        GameTick; Inc(E); Inc(T);
+      End;
+      If (E < DemoWaitGame) Or (State = S_OVER) Then Bad('partie suivante apres ' + IStr(E) + ' tics');
+      If AutoAll = 0 Then Bad('la demonstration s''est arretee seule');
+      Sc0 := T;
+    End;
+    If State = S_OVER Then Over0 := 1 Else Over0 := 0;
+  End;
+  ComLog('  demonstration : ' + IStr(Games) + ' parties, ' + IStr(T) + ' tics (' + IStr(T * SpeedMs Div 1000) +
+         ' s), ' + IStr(NLevels) + ' niveaux finis, ' + IStr(SndCount[SN_GEM]) + ' pierres, ' + IStr(NKills) +
+         ' creatures, ' + IStr(NShots) + ' tirs ; au plus ' + IStr(MaxMv) + ' pixels par tic');
+  ComLog('  sons de la demonstration : creuser ' + IStr(SndCount[SN_DIG]) + ', chenilles ' + IStr(SndCount[SN_STEP]) +
+         ', tir ' + IStr(SndCount[SN_FIRE]) + ', touche ' + IStr(SndCount[SN_HIT]) + ', sacs ' +
+         IStr(SndCount[SN_FALL]) + ', or ' + IStr(SndCount[SN_GOLD]) + ', refuses ' + IStr(SndDrop));
+  If Games < 3 Then Bad('trois parties de demonstration non finies');
+  If NLevels < 1 Then Bad('aucun niveau fini en demonstration');
+  If MaxMv > 3 Then Bad('plus vite que le jeu : ' + IStr(MaxMv) + ' pixels par tic');
+  If (SndCount[SN_DIG] = 0) Or (SndCount[SN_GEM] < 20) Or (SndCount[SN_FIRE] = 0) Then Bad('sons de la demonstration');
+  If NKills = 0 Then Bad('aucune creature vaincue');
+  Dummy := Ord(KeyChar(KC_CHAR, Ord('x')));
+  If AutoAll <> 0 Then Bad('une touche n''a pas arrete la demonstration');
+  Dummy := Ord(KeyChar(KC_CHAR, Ord('d')));
+  If AutoAll <> 1 Then Bad('D : demonstration');
+  Ticks(3);
+  Click(100, 100);
+  If AutoAll <> 0 Then Bad('un clic n''a pas arrete la demonstration');
+  StartDemo; Command(CM_SOUND);
+  If (AutoAll <> 1) Or (SoundOn <> 0) Then Bad('Sons pendant la demonstration');
+  Command(CM_SOUND);
+  Command(CM_NEW);
+  If (AutoAll <> 0) Or (State <> S_PLAY) Then Bad('Nouvelle partie n''a pas arrete la demonstration');
+  StartDemo; Command(CM_DEMO);
+  If AutoAll <> 0 Then Bad('Partie -> Demonstration ne l''arrete pas');
+  Verdict('demonstration (3 parties completes, rythme du jeu, partie suivante apres 4 s, arret)');
+
+  { TEST5 : reglages (EXCAVAT.INI) }
+  SoundOn := 0; PadUse := 0; PadVib := 0; PadIdx := 2; SpeedMs := 55;
+  SaveIni;
+  SoundOn := 1; PadUse := 1; PadVib := 1; PadIdx := 0; SpeedMs := 40;
+  IniParse;
+  If (SoundOn <> 0) Or (PadUse <> 0) Or (PadVib <> 0) Or (PadIdx <> 2) Or (SpeedMs <> 55) Then
+    Bad('reglages ecrits puis relus');
+  IniLine('Vitesse=12'); IniLine('Son=x'); IniLine('son=1'); IniLine('NumManette=9');
+  If (SpeedMs <> 55) Or (SoundOn <> 1) Or (PadIdx <> 3) Then Bad('reglage invalide accepte (ou minuscules refusees)');
+  SpeedMs := 40;
+  Verdict('reglages (EXCAVAT.INI)');
+
+  ComLog('EXCAVAT /TEST : ' + IStr(TOk) + '/' + IStr(TN) + ' essais reussis');
 End;
 
 { ==================================================================== }
@@ -2388,7 +4002,7 @@ End;
 
 
 Var
-  Fl, H0, H1, H2, H3, Sw, Sh, Fw, Fh, M, K, E, X, Y : LongInt;
+  Fl, H0, H1, H2, H3, H4, Sw, Sh, Fw, Fh, M, K, E, X, Y, Dis : LongInt;
   Dt : Array[0..15] Of Byte;
   Rc : Array[0..3] Of LongInt;
   S : String;
@@ -2398,25 +4012,60 @@ BEGIN
   Dummy := DosGetDateTime(LongInt(@Dt));
   Seed := Dt[0] * 3600 + Dt[1] * 60 + Dt[2] + Dt[3] * 7919;
   Msg := ''; AutoAll := 0; Banner := ''; Banner2 := ''; NSpr := 0; NDirty := 0; Best := 0; Tick := 0;
-  Client := 0; Lives := 3; Level := 1; StartLevel0 := 1; State := S_PLAY; SpeedMs := 40; KeyDir := 0;
+  Client := 0; Frame := 0; Lives := 3; Level := 1; StartLevel0 := 1; State := S_PLAY; SpeedMs := 40; KeyDir := 0;
+  TestMode := 0; InDlg := 0; CarveCnt := 0; PDug := 0; PMoved := 0; DigCool := 0; StepCool := 0; LastEnd := -1;
+  RumbleN := 0; NDeaths := 0; NLevels := 0; NShots := 0; NKills := 0; PadLock := 0;
+  SoundOn := 1; MdmFn := 0; LiveEnd := 0; LiveTicks := 0; LivePend := 0; LiveMin := 0; LiveCur := 0;
+  LiveLen := 0; LivePeak := 0; LivePlays := 0; LiveFresh := 0; SndTick := 0; SndDrop := 0;
+  For K := 0 To NSnd - 1 Do SndCount[K] := 0;
+  { manette : rien tant que GAMEPAD.DLL n'est pas chargee (pas en /TEST) }
+  GpMod := 0; PadOk := 0; PadErr := 0; PadUse := 1; PadVib := 1; PadIdx := 0; PadConn := 0; PadPrev := 0;
+  RumbleT := 0; PadDir := 0; PadMove := 0; PadOwn := 0;
+  IniPathSet;
   For K := 1 To ParamCount Do
   Begin
     S := ParamStr(K);
-    If (Length(S) > 6) And ((Copy(S, 1, 6) = '/SEED:') Or (Copy(S, 1, 6) = '/seed:')) Then
-      Val(Copy(S, 7, 20), Seed, E);
-    If (Length(S) > 7) And ((Copy(S, 1, 7) = '/LEVEL:') Or (Copy(S, 1, 7) = '/level:')) Then
+    For E := 1 To Length(S) Do S[E] := UpCase(S[E]);
+    If S = '/TEST' Then TestMode := 1;
+  End;
+  If TestMode = 0 Then LoadIni;
+  For K := 1 To ParamCount Do
+  Begin
+    S := ParamStr(K);
+    For E := 1 To Length(S) Do S[E] := UpCase(S[E]);
+    If (Length(S) > 6) And (Copy(S, 1, 6) = '/SEED:') Then Val(Copy(S, 7, 20), Seed, E);
+    If (Length(S) > 7) And (Copy(S, 1, 7) = '/LEVEL:') Then
     Begin
       Val(Copy(S, 8, 20), StartLevel0, E);
       If (StartLevel0 < 1) Or (StartLevel0 > 99) Then StartLevel0 := 1;
     End;
-    If (S = '/AUTO') Or (S = '/auto') Then AutoAll := 1;
+    If S = '/AUTO' Then AutoAll := 1;
+    If S = '/NOSOUND' Then SoundOn := 0;
+  End;
+  For K := 0 To MaxPart - 1 Do QLife[K] := 0;
+  For K := 0 To MaxMon - 1 Do MonA[K] := 0;
+  If TestMode <> 0 Then
+  Begin
+    RunTests;
+    Halt(0);
+  End;
+  MakeSounds;
+  MdmInit;
+  PadLoad;
+  If PadOk <> 0 Then
+  Begin
+    { manette deja branchee }
+    FillChar(GpSt, SizeOf(GpSt), 0);
+    If (GpCall(FnPoll, PadIdx, LongInt(@GpSt), 0) = 0) And (GpSt[0] = 1) Then
+    Begin
+      PadConn := 1;
+      PadPrev := GpSt[1];
+    End;
   End;
   Hab := WinInitialize(0);
   Hmq := WinCreateMsgQueue(Hab, 64);
   LoadFont;
   InitBmi;
-  For K := 0 To MaxPart - 1 Do QLife[K] := 0;
-  For K := 0 To MaxMon - 1 Do MonA[K] := 0;
   RenderGround;
   Dummy := WinRegisterClass(Hab, Z('EXCAVAT'), LongInt(@MainProc), 0, 0);
   Fl := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_MINBUTTON Or FCF_DLGBORDER Or FCF_TASKLIST;
@@ -2428,21 +4077,35 @@ BEGIN
   H1 := MenuOpen;
   MItem(MIS_TEXT, 0, CM_NEW, '~Nouvelle partie' + Chr(9) + 'F2');
   MItem(MIS_TEXT, 0, CM_PAUSE, '~Pause' + Chr(9) + 'P');
+  MItem(MIS_TEXT, 0, CM_DEMO, 'D' + Chr(130) + '~monstration' + Chr(9) + 'D');
+  MItem(MIS_SEPARATOR, 0, 0, '');
+  MItem(MIS_TEXT, 0, CM_SOUND, '~Sons');
   MItem(MIS_SEPARATOR, 0, 0, '');
   MItem(MIS_TEXT, 0, CM_QUIT, '~Quitter');
-  MenuClose(H1, 4);
+  MenuClose(H1, 7);
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 200, '~Options');
   H3 := MenuOpen;
   MItem(MIS_TEXT, 0, CM_SLOW, 'Vitesse ~lente');
-  MItem(MIS_TEXT, MIA_CHECKED, CM_NORMAL, 'Vitesse ~normale');
+  MItem(MIS_TEXT, 0, CM_NORMAL, 'Vitesse ~normale');
   MItem(MIS_TEXT, 0, CM_FAST, 'Vitesse ~rapide');
   MenuClose(H3, 3);
+  MItem(MIS_TEXT Or MIS_SUBMENU, 0, 400, 'M~anette');
+  H4 := MenuOpen;
+  If PadOk <> 0 Then Dis := 0 Else Dis := MIA_DISABLED;
+  MItem(MIS_TEXT, Dis, CM_PADUSE, '~Utiliser la manette de jeu');
+  MItem(MIS_TEXT, Dis, CM_PADVIB, '~Vibrations');
+  MItem(MIS_SEPARATOR, 0, 0, '');
+  For K := 0 To 3 Do MItem(MIS_TEXT, Dis, CM_PAD1 + K, 'Manette ~' + IStr(K + 1));
+  MItem(MIS_SEPARATOR, 0, 0, '');
+  MItem(MIS_TEXT, 0, CM_PADINFO, Chr(144) + 'tat de la ~manette...');
+  MenuClose(H4, 9);
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 300, 'A~ide');
   H2 := MenuOpen;
   MItem(MIS_TEXT, 0, CM_RULES, '~R' + Chr(138) + 'gles du jeu' + Chr(9) + 'F1');
+  MItem(MIS_TEXT, 0, CM_KEYS, '~Commandes');
   MItem(MIS_TEXT, 0, CM_ABOUT, '~A propos d''Excavateur');
-  MenuClose(H2, 2);
-  MenuClose(H0, 3);
+  MenuClose(H2, 3);
+  MenuClose(H0, 4);
   M := WinCreateMenu(Frame, LongInt(@MenuT));
   Rc[0] := 0; Rc[1] := 0; Rc[2] := CWant; Rc[3] := CHWant;
   Dummy := WinCalcFrameRect(Frame, LongInt(@Rc), 0);
@@ -2453,9 +4116,16 @@ BEGIN
   If Y < 0 Then Y := Sh - Fh;
   Dummy := WinSetWindowPos(Frame, HWND_TOP, X, Y, Fw, Fh, SWP_SIZE Or SWP_MOVE Or SWP_ZORDER Or SWP_SHOW Or
                            SWP_ACTIVATE);
+  SetMarks;
+  SetTitle;
   NewGame;
   Dummy := WinStartTimer(Hab, Client, 1, SpeedMs);
   Dummy := WinSetFocus(HWND_DESKTOP, Client);
   While WinGetMsg(Hab, LongInt(@Qmsg), 0, 0, 0) <> 0 Do Dummy := WinDispatchMsg(Hab, LongInt(@Qmsg));
+  If PadOk <> 0 Then
+  Begin
+    PadQuiet;
+    Dummy := GpCall(FnClose, 0, 0, 0);
+  End;
   Dummy := WinDestroyWindow(Frame);
 END.
