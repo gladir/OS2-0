@@ -40,6 +40,16 @@ Library MOUCALLS;
   lisait plus la souris et ne dessinait plus le pointeur (boite modale
   qui ne rend pas la main : pointeur disparu, clics perdus).
 
+  Sessions (demande 152) : comme sous OS/2, chaque session (groupe
+  d'ecrans) a sa souris : position, echelle, seuils, masque des
+  evenements, etat, forme du pointeur et file d'evenements sont gardes
+  par session (SesTab, SesSelect : session de l'appelant, KrnSesCtl 1) ;
+  la premiere ouverture d'une session repart des valeurs par defaut.
+  Seule la session au premier plan lit les paquets du noyau. Avant, un
+  programme plein ecran (North Commander, EDIT : masque 031Eh, sans les
+  deplacements sans bouton) laissait son masque a PM : de retour au
+  bureau, le pointeur n'avancait plus que par saccades.
+
   Convention _System (comme DOSCALLS.DLL) : valeurs de 32 bits, pointeurs
   lineaires. Un pointeur vers une valeur simple (pcButtons, pfsEvents,
   pfWait...) designe un LongInt ; les structures gardent leur
@@ -123,6 +133,7 @@ Const
   NRows     = 25;
   MaxH      = 64;              { handles (ouvertures) }
   QMax      = 64;              { evenements en file }
+  MaxSes    = 16;              { sessions du noyau }
 
   { etat du peripherique }
   MOUSE_QUEUEBUSY  = $0001;
@@ -144,6 +155,15 @@ Type
   PLong = ^LongInt;
   PWord = ^Word;
   PByte = ^Byte;
+  { etat de la souris d'une session (demande 152) }
+  TMouSes = Record
+    PosX, PosY, RowScale, ColScale, Lev1, Mult1, Lev2, Mult2 : LongInt;
+    EvMask, DevStatus, HotKey, AndMask, XorMask : LongInt;
+    DrawOn, ExclOn, Shown : Boolean;
+    ExRow, ExCol, ExRows, ExCols, ShownAddr, SavedCell, DrawnCell : LongInt;
+    GrW, GrH, QHead, QCount, Lost : LongInt;
+    QFs, QTime, QRow, QCol : Array[0..QMax - 1] Of LongInt;
+  End;
 
 Var
   { ouvertures : handle = numero 1..MaxH }
@@ -192,6 +212,16 @@ Var
   VbPk      : Array[0..7] Of LongInt;
   VbName    : Array[0..15] Of Byte;
   RealDrv   : String;
+
+  { demande 152 : etat de la souris propre a chaque session (comme les
+    groupes d'ecrans d'OS/2). Les variables ci-dessus (position, echelle,
+    seuils, masque des evenements, etat, forme, pointeur du mode texte,
+    file) sont celles de la session chargee (SesNo) ; SesSelect les range
+    dans SesTab et charge celles de la session de l'appelant. }
+  HSes      : Array[1..MaxH] Of LongInt;  { session de chaque ouverture }
+  SesNo     : LongInt;                    { session chargee (-1 : aucune) }
+  SesInit   : Array[0..MaxSes - 1] Of Boolean;
+  SesTab    : Array[0..MaxSes - 1] Of TMouSes;
 
 { ==================================================================== }
 { Partie 2 - Services du noyau et de DOSCALLS.DLL                      }
@@ -269,10 +299,14 @@ Begin
   MyPid := KGetCurrentProcessId;
 End;
 
-{ Le handle appartient-il au processus ? }
+Procedure SesSelect; Forward;
+
+{ Le handle appartient-il au processus ? (l'etat de la session de
+  l'appelant est charge) }
 Function HErr(Hmou : LongInt) : LongInt;
 Var R : LongInt;
 Begin
+  SesSelect;
   R := ERROR_MOUSE_INV_HANDLE;
   If (Hmou >= 1) And (Hmou <= MaxH) Then
     If HUsed[Hmou] And (HPid[Hmou] = MyPid) Then R := NO_ERROR;
@@ -357,6 +391,100 @@ Begin
   End;
 End;
 
+{ --- etat propre a chaque session (demande 152) ---
+  Avant, une seule copie servait a toutes les sessions : North Commander
+  ou EDIT en plein ecran demandaient les seuls evenements des boutons
+  (MouSetEventMask 031Eh, sans 01h : deplacement sans bouton) et, de
+  retour au bureau, le masque de PM restait celui-la. PM ne recevait plus
+  les deplacements de la souris : le pointeur n'avancait plus que quand
+  un programme demandait sa position (WinQueryPointerPos du LaunchPad,
+  toutes les 400 ms) : pointeur par saccades, clavier normal. }
+Procedure SesSave(S : LongInt);
+Var I : LongInt;
+Begin
+  SesTab[S].PosX := PosX; SesTab[S].PosY := PosY;
+  SesTab[S].RowScale := RowScale; SesTab[S].ColScale := ColScale;
+  SesTab[S].Lev1 := Lev1; SesTab[S].Mult1 := Mult1; SesTab[S].Lev2 := Lev2; SesTab[S].Mult2 := Mult2;
+  SesTab[S].EvMask := EvMask; SesTab[S].DevStatus := DevStatus; SesTab[S].HotKey := HotKey;
+  SesTab[S].AndMask := AndMask; SesTab[S].XorMask := XorMask;
+  SesTab[S].DrawOn := DrawOn; SesTab[S].ExclOn := ExclOn; SesTab[S].Shown := Shown;
+  SesTab[S].ExRow := ExRow; SesTab[S].ExCol := ExCol; SesTab[S].ExRows := ExRows; SesTab[S].ExCols := ExCols;
+  SesTab[S].ShownAddr := ShownAddr; SesTab[S].SavedCell := SavedCell; SesTab[S].DrawnCell := DrawnCell;
+  SesTab[S].GrW := GrW; SesTab[S].GrH := GrH;
+  SesTab[S].QHead := QHead; SesTab[S].QCount := QCount; SesTab[S].Lost := Lost;
+  For I := 0 To QMax - 1 Do
+  Begin
+    SesTab[S].QFs[I] := QFs[I]; SesTab[S].QTime[I] := QTime[I];
+    SesTab[S].QRow[I] := QRow[I]; SesTab[S].QCol[I] := QCol[I];
+  End;
+End;
+
+Procedure SesLoad(S : LongInt);
+Var I : LongInt;
+Begin
+  PosX := SesTab[S].PosX; PosY := SesTab[S].PosY;
+  RowScale := SesTab[S].RowScale; ColScale := SesTab[S].ColScale;
+  Lev1 := SesTab[S].Lev1; Mult1 := SesTab[S].Mult1; Lev2 := SesTab[S].Lev2; Mult2 := SesTab[S].Mult2;
+  EvMask := SesTab[S].EvMask; DevStatus := SesTab[S].DevStatus; HotKey := SesTab[S].HotKey;
+  AndMask := SesTab[S].AndMask; XorMask := SesTab[S].XorMask;
+  DrawOn := SesTab[S].DrawOn; ExclOn := SesTab[S].ExclOn; Shown := SesTab[S].Shown;
+  ExRow := SesTab[S].ExRow; ExCol := SesTab[S].ExCol; ExRows := SesTab[S].ExRows; ExCols := SesTab[S].ExCols;
+  ShownAddr := SesTab[S].ShownAddr; SavedCell := SesTab[S].SavedCell; DrawnCell := SesTab[S].DrawnCell;
+  GrW := SesTab[S].GrW; GrH := SesTab[S].GrH;
+  QHead := SesTab[S].QHead; QCount := SesTab[S].QCount; Lost := SesTab[S].Lost;
+  For I := 0 To QMax - 1 Do
+  Begin
+    QFs[I] := SesTab[S].QFs[I]; QTime[I] := SesTab[S].QTime[I];
+    QRow[I] := SesTab[S].QRow[I]; QCol[I] := SesTab[S].QCol[I];
+  End;
+End;
+
+{ valeurs par defaut d'une session (masque 7Fh : deplacements et boutons,
+  echelle 16 x 8, pointeur au centre, file vide) }
+Procedure SesDefaults;
+Begin
+  RowScale := 16; ColScale := 8;
+  Lev1 := 4; Mult1 := 1; Lev2 := 12; Mult2 := 1;
+  EvMask := $7F;
+  DevStatus := 0;
+  HotKey := 0;
+  AndMask := $FFFF; XorMask := $7700;
+  DrawOn := False;
+  ExclOn := False;
+  Shown := False;
+  GrW := 0; GrH := 0;
+  PosY := RowPos(MaxRows Div 2);
+  PosX := ColPos(MaxCols Div 2);
+  QHead := 0; QCount := 0; Lost := 0;
+End;
+
+{ charger l'etat de la session de l'appelant (KrnSesCtl 1) }
+Procedure SesSelect;
+Var S : LongInt;
+Begin
+  S := KrnSesCtl(1, 0, 0);
+  If (S < 0) Or (S >= MaxSes) Then S := 0;
+  If S = SesNo Then Exit;
+  If SesNo >= 0 Then SesSave(SesNo);
+  If SesInit[S] Then SesLoad(S)
+  Else
+  Begin
+    SesDefaults;
+    SesInit[S] := True;
+  End;
+  SesNo := S;
+End;
+
+{ ouvertures de la session chargee }
+Function SesOpen : LongInt;
+Var I, N : LongInt;
+Begin
+  N := 0;
+  For I := 1 To MaxH Do
+    If HUsed[I] And (HSes[I] = SesNo) Then Inc(N);
+  SesOpen := N;
+End;
+
 { ==================================================================== }
 { Partie 4 - Pointeur (dessin dans l'ecran texte)                      }
 { ==================================================================== }
@@ -374,7 +502,7 @@ End;
 Function PtrVisible : Boolean;
 Var R, C : LongInt; V : Boolean;
 Begin
-  V := (OpenCount > 0) And DrawOn And ((DevStatus And MOUSE_DISABLED) = 0);
+  V := (SesOpen > 0) And DrawOn And ((DevStatus And MOUSE_DISABLED) = 0);
   If V And ExclOn Then
   Begin
     R := CurRow; C := CurCol;
@@ -551,13 +679,16 @@ Procedure Poll;
 Var Dx, Dy, B, T, Fs, OldR, OldC, Ax, Ay, Px, Py, Wz, K : LongInt; Moved : Boolean;
 Begin
   { souris arrivee depuis (souris rendue par le Serveur Bureau a distance) }
+  SesSelect;
   If Not Present Then Present := KrnMouInfo(LongInt(@InfoK)) <> 0;
   If Not Present Then Exit;
-  { la file du noyau est commune a toutes les sessions : un programme de
-    la session de PM ne la vide pas quand une session plein ecran
-    (WIN-OS/2, OS/2, DOS) a l'ecran, sinon les deplacements de la souris
-    se partageraient entre PM et le programme au premier plan }
-  If (KrnSesCtl(9, 0, 0) = 0) And (KrnSesCtl(1, 0, 0) = KrnSesCtl(10, 0, 0)) Then Exit;
+  { la file du noyau est commune a toutes les sessions : un programme
+    d'une session qui n'a pas l'ecran ne la vide pas (session de PM
+    pendant qu'une session plein ecran - WIN-OS/2, OS/2, DOS - a l'ecran,
+    et, demande 152, programme reste dans une session plein ecran mise en
+    arriere-plan), sinon les deplacements de la souris se partageraient
+    entre le programme au premier plan et lui }
+  If KrnSesCtl(9, 0, 0) = 0 Then Exit;
   ModeCheck;
   OldR := CurRow; OldC := CurCol;
   While KrnMouRead(LongInt(@Pk)) <> 0 Do
@@ -612,7 +743,7 @@ Begin
       If (B And 2) <> 0 Then Fs := Fs Or $10;
       If (B And 4) <> 0 Then Fs := Fs Or $40;
     End;
-    If OpenCount > 0 Then
+    If SesOpen > 0 Then
     Begin
       If (DevStatus And MOUSE_MICKEYS) <> 0 Then
       Begin
@@ -623,7 +754,7 @@ Begin
     End;
     Buttons := B;
     { molette : un evenement par cran (vers le haut : Z negatif) }
-    If (Wz <> 0) And (OpenCount > 0) And ((EvMask And $0300) <> 0) Then
+    If (Wz <> 0) And (SesOpen > 0) And ((EvMask And $0300) <> 0) Then
       For K := 1 To MinW(Abs(Wz), 8) Do
         If Wz < 0 Then Enqueue($0100, T, CurRow, CurCol) Else Enqueue($0200, T, CurRow, CurCol);
   End;
@@ -688,7 +819,7 @@ End;
   pszDvrName : pilote de dessin du pointeur ("POINTER$") ou 0 ;
   *phmou <- handle }
 Function MouOpen(PDrv, PHmou : LongInt) : LongInt;
-Var R, I, F : LongInt; S : String;
+Var R, I, F, R0, C0 : LongInt; S : String; Alone : Boolean;
 Begin
   If Hooked(MB_OPEN, 2, PDrv, PHmou, 0) Then
   Begin
@@ -720,8 +851,29 @@ Begin
     Else
     Begin
       Poll;
+      { premiere ouverture de la session (aucune autre ouverture d'un
+        processus vivant de cette session) : valeurs par defaut, celles
+        d'un programme precedent de la session (ou d'une ancienne session
+        du meme numero) ne restent pas (demande 152) }
+      Alone := True;
+      For I := 1 To MaxH Do
+        If HUsed[I] And (HSes[I] = SesNo) And (KrnMonIo(0, 4, HPid[I]) <> 0) Then Alone := False;
+      If Alone Then
+      Begin
+        HidePtr;
+        R0 := CurRow; C0 := CurCol;
+        RowScale := 16; ColScale := 8;
+        Lev1 := 4; Mult1 := 1; Lev2 := 12; Mult2 := 1;
+        EvMask := $7F; DevStatus := 0; HotKey := 0;
+        AndMask := $FFFF; XorMask := $7700;
+        DrawOn := False; ExclOn := False;
+        QHead := 0; QCount := 0;
+        PosY := RowPos(R0); PosX := ColPos(C0);
+        ClampPos;
+      End;
       HUsed[F] := True;
       HPid[F] := MyPid;
+      HSes[F] := SesNo;
       If OpenCount = 0 Then
       Begin
         QHead := 0; QCount := 0;
@@ -752,9 +904,10 @@ Begin
     Poll;
     HUsed[Hmou] := False;
     Dec(OpenCount);
-    If OpenCount <= 0 Then
+    If OpenCount < 0 Then OpenCount := 0;
+    { derniere ouverture de la session : le pointeur disparait }
+    If SesOpen = 0 Then
     Begin
-      OpenCount := 0;
       HidePtr;
       DrawOn := False;
     End;
@@ -1319,6 +1472,7 @@ End;
 Function MouFree(Reserved : LongInt) : LongInt;
 Var I, Pid : LongInt;
 Begin
+  SesSelect;
   Pid := MyPid;
   For I := 1 To MaxH Do
     If HUsed[I] And (HPid[I] = Pid) Then
@@ -1326,9 +1480,9 @@ Begin
       HUsed[I] := False;
       Dec(OpenCount);
     End;
-  If OpenCount <= 0 Then
+  If OpenCount < 0 Then OpenCount := 0;
+  If SesOpen = 0 Then
   Begin
-    OpenCount := 0;
     HidePtr;
     DrawOn := False;
   End;
@@ -1395,7 +1549,13 @@ Var
 
 BEGIN
   VbFn := 0;
-  For InitI := 1 To MaxH Do HUsed[InitI] := False;
+  For InitI := 1 To MaxH Do
+  Begin
+    HUsed[InitI] := False;
+    HSes[InitI] := -1;
+  End;
+  SesNo := -1;
+  For InitI := 0 To MaxSes - 1 Do SesInit[InitI] := False;
   OpenCount := 0;
   Shown := False;
   RegEntry := 0; RegFuns := 0;

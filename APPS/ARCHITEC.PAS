@@ -685,7 +685,7 @@ Begin
   ArCmd('B|6|337|196|61|G|Programme|WinGetMsg ->|WinDispatchMsg -> proc');
   ArCmd('B|214|22|196|52|R|IRQ 12 (2Ch)|IrqMouse, 3 ou 4 octets|IntelliMouse (molette)');
   ArCmd('B|214|82|196|52|M|KrnMouRead|dx, dy, boutons, temps|invit'#130' : pos. absolue');
-  ArCmd('B|214|142|196|52|N|MOUCALLS|MouReadEventQue|VBOXGST ou VMWTOOLS');
+  ArCmd('B|214|142|196|52|N|MOUCALLS|MouReadEventQue|VBOXGST ; '#130'tat/session');
   ArCmd('B|214|202|196|67|P|PMWIN : MouseInput|fen'#136'tre sous la souris|capture, glisser|pointeur des' +
     'sin'#130);
   ArCmd('B|214|277|196|52|B|Messages|WM_BUTTON1DOWN...|WM_COMMAND (menus)');

@@ -326,6 +326,23 @@ Le multitâche du noyau existait (tâches, ordonnanceur préemptif, sessions) ; 
 
 <b>Nouveau (optimiseur d'OS2PC).</b> TASKMGR.PAS est compilé avec <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> et ses routines <code>RdB</code>, <code>WrB</code>, <code>RdL</code>, <code>MinI</code>, <code>MaxI</code> sont en <code>Register</code> : 84 992 → 77 824 octets (−8 %). Essai dans QEMU : onglets Performances (graphiques) et Processus.
 
+<b>Corrigé (demande 173) : tout au clavier.</b> Quand la souris manquait (demande 152), le Gestionnaire des tâches ne se menait pas au clavier : Tab ne faisait rien, et les flèches et les pages ne servaient qu'à la liste de l'onglet affiché (rien sur Performances, l'onglet de départ). Il se mène maintenant comme un carnet d'OS/2 :
+
+<table>
+	<tr><th>Touches</th><th>Effet</th></tr>
+	<tr><td>Tab, Maj+Tab</td><td>Focus suivant ou précédent : onglets, liste (Applications, Processus, Utilisateurs), puis chaque bouton ; l'élément qui a le focus a un cadre pointillé (blanc sur la ligne choisie).</td></tr>
+	<tr><td>Ctrl+PgSuiv, Ctrl+PgPrec, Ctrl+Tab, Ctrl+Maj+Tab</td><td>Onglet suivant ou précédent (en boucle) ; avec le focus sur les onglets : flèches gauche et droite, Début et Fin.</td></tr>
+	<tr><td>Haut, Bas, PgPrec, PgSuiv, Début, Fin</td><td>Ligne choisie dans la liste, avec défilement (Bas depuis les onglets entre dans la liste).</td></tr>
+	<tr><td>Gauche, Droite</td><td>Entre les boutons quand l'un d'eux a le focus.</td></tr>
+	<tr><td>Entrée, Espace</td><td>Bouton qui a le focus ; dans la liste, l'action par défaut (Basculer vers pour Applications et Utilisateurs).</td></tr>
+	<tr><td>Suppr</td><td>Fin de tâche (avec confirmation), Terminer le processus, Fermer la session.</td></tr>
+	<tr><td>F10, Alt, Alt+lettre soulignée</td><td>Menus Fichier, Affichage, Aide (PMWIN) ; F1 aide, F5 actualiser.</td></tr>
+</table>
+
+Les questions Oui / Non du Gestionnaire des tâches ont maintenant <b>Non</b> comme bouton par défaut : dans une boîte Oui / Non sans Annuler, Échap rend le bouton par défaut de PMWIN, et Échap dans « Fin de tâche » fermait donc le programme. Essai dans QEMU au clavier seul (sendkey), le Gestionnaire étant ouvert : Tab des onglets à la liste et aux boutons, Ctrl+PgPrec et Ctrl+PgSuiv, flèches et Fin dans les listes Processus et Utilisateurs, Entrée sur « Terminer le processus » puis Entrée (Non : rien n'est arrêté), Suppr puis Échap, F10 et Alt+A (menu Affichage).
+
+<img width="640" height="480" alt="Gestionnaire des tâches mené au clavier : focus sur la liste des processus" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TASKMGR_CLAVIER.png" />
+
 ## Navigateur Web (BROWSER.PAS)
 
 

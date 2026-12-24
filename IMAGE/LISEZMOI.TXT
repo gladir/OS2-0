@@ -4811,6 +4811,19 @@ Corrige (demande 152) : VBOXGST.DLL attendait l'hote jusqu'a 5 s (et
 cinq fois si le service ne repondait pas au demarrage) dans la boucle
 d'entree de PM : souris tres lente, clavier sans reponse. Il n'attend
 plus que 200 ms ; l'appel se termine ensuite en arriere-plan.
+Corrige (demande 152, suite) : la lenteur revenait apres une session
+plein ecran (North Commander, EDIT...), presse-papiers coupe ou non : le
+pointeur n'avancait plus que par saccades, le clavier restait rapide et
+le processeur inactif. MOUCALLS.DLL n'avait qu'un etat pour toutes les
+sessions : North Commander et EDIT y demandent les seuls evenements des
+boutons (masque 031Eh, sans les deplacements sans bouton), et ce masque
+restait a PM au retour au bureau. PM ne recevait plus les deplacements ;
+le pointeur ne bougeait que quand le LaunchPad demandait sa position
+(toutes les 400 ms). Chaque session a maintenant sa souris (masque,
+echelle, seuils, etat, forme, file), comme sous OS/2, et seule la
+session au premier plan lit la souris. Reproduit dans QEMU (souris
+PS/2) et verifie corrige ; le meme chemin sert a la souris de
+VirtualBox.
 
 Mode integre de VirtualBox (VBOXGST.DLL, PMWIN.DLL)
 ---------------------------------------------------
@@ -5014,6 +5027,14 @@ Affichage : Actualiser (F5), frequence haute, normale, basse ou
 suspendue. Le noyau compte le temps du processeur (inactif, par
 processus, noyau) a chaque top de la minuterie : KrnTaskCtl 34 (etat
 du systeme) et 35 (processus).
+Corrige (demande 173) : le Gestionnaire des taches se mene entierement au
+clavier, comme un carnet d'OS/2 : Tab et Maj+Tab passent des onglets a
+la liste puis aux boutons (cadre pointille) ; Ctrl+PgSuiv, Ctrl+PgPrec
+et Ctrl+Tab changent d'onglet (fleches gauche et droite sur les
+onglets) ; haut, bas, PgPrec, PgSuiv, Debut et Fin parcourent la liste ;
+Entree ou Espace pressent le bouton choisi (sinon Basculer vers) ; Suppr
+termine, apres confirmation (Non par defaut : Echap n'arrete plus rien
+par megarde) ; F10, Alt et les lettres soulignees ouvrent les menus.
 
 Navigateur Web (BROWSER.EXE)
 ----------------------------
