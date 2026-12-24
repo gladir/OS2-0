@@ -532,6 +532,10 @@ Const
   { Developer Kit : Reference des API d'OS2-Zero (APIREF.INF, lu par VIEW) :
     livre bleu ferme, titre API en blanc, onglets de couleur sur la tranche }
   IC_APIREF = 320;
+  { Productivite : Edit (EDIT.PAS, portage d'EDIT.PAS de Pasdows95),
+    editeur de texte en mode texte : petit ecran noir avec barre de menus
+    et ligne d'etat grises, cadre, lignes de texte et curseur }
+  IC_EDIT = 330;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4; CBS_OWNERDRAW = $0100;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -22421,6 +22425,12 @@ Begin
           CloneDRAW), apres Acces ; dessins d'exemple dans C:\AUTRACAD }
         If FileExists('C:\AUTRACAD.EXE') Then
           Dummy := NewItem(V, IC_AUTRACAD, OB_GAME, 'AutraCAD', 'C:\AUTRACAD.EXE');
+        { Edit : editeur de texte en mode texte (EDIT.PAS, portage d'EDIT.PAS
+          de Pasdows95), apres Acces ; programme VIO : lance dans une
+          fenetre OS/2 (RunWindowOf), aussi utilisable en plein ecran par
+          la commande EDIT de l'Invite de commandes }
+        If FileExists('C:\EDIT.EXE') Then
+          Dummy := NewItem(V, IC_EDIT, OB_GAME, 'Edit (mode texte)', 'C:\EDIT.EXE');
       End;
     VK_LEISURE :
       Begin
@@ -24649,6 +24659,31 @@ Begin
         GBox(Hps, X + 15, Y + 4, X + 19, Y + 6, CLR_DARKCYAN, DRO_FILL);
         GBox(Hps, X + 21, Y + 4, X + 25, Y + 6, CLR_DARKCYAN, DRO_FILL);
         GBox(Hps, X + 27, Y + 4, X + 28, Y + 6, CLR_DARKCYAN, DRO_FILL);
+      End;
+    IC_EDIT :
+      Begin
+        { petit ecran en mode texte : fond noir borde de gris fonce }
+        FBox(Hps, X + 2, Y + 3, X + 29, Y + 28, CLR_BLACK, CLR_DARKGRAY);
+        { barre de menus grise et ses titres }
+        GBox(Hps, X + 3, Y + 24, X + 28, Y + 27, CLR_PALEGRAY, DRO_FILL);
+        GLn(Hps, X + 5, Y + 25, X + 9, Y + 25, CLR_BLACK);
+        GLn(Hps, X + 12, Y + 25, X + 16, Y + 25, CLR_BLACK);
+        GLn(Hps, X + 19, Y + 25, X + 23, Y + 25, CLR_BLACK);
+        { cadre de la fenetre d'edition et nom du fichier au centre }
+        GLn(Hps, X + 4, Y + 22, X + 27, Y + 22, CLR_PALEGRAY);
+        GLn(Hps, X + 4, Y + 8, X + 4, Y + 22, CLR_PALEGRAY);
+        GLn(Hps, X + 27, Y + 8, X + 27, Y + 22, CLR_PALEGRAY);
+        GBox(Hps, X + 12, Y + 21, X + 19, Y + 23, CLR_PALEGRAY, DRO_FILL);
+        { lignes de texte gris clair et curseur blanc }
+        GLn(Hps, X + 6, Y + 19, X + 20, Y + 19, CLR_PALEGRAY);
+        GLn(Hps, X + 6, Y + 16, X + 24, Y + 16, CLR_PALEGRAY);
+        GLn(Hps, X + 8, Y + 13, X + 18, Y + 13, CLR_PALEGRAY);
+        GLn(Hps, X + 8, Y + 10, X + 15, Y + 10, CLR_PALEGRAY);
+        GBox(Hps, X + 17, Y + 10, X + 18, Y + 11, CLR_WHITE, DRO_FILL);
+        { ligne d'etat grise }
+        GBox(Hps, X + 3, Y + 4, X + 28, Y + 6, CLR_PALEGRAY, DRO_FILL);
+        GLn(Hps, X + 5, Y + 5, X + 12, Y + 5, CLR_DARKGRAY);
+        GLn(Hps, X + 18, Y + 5, X + 26, Y + 5, CLR_DARKGRAY);
       End;
     IC_CMSADMIN :
       Begin

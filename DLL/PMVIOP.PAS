@@ -661,6 +661,40 @@ Begin
   CPH[I] := N;
 End;
 
+{ code etendu du BIOS d'une touche sans caractere (celui du WM_CHAR de
+  PM : Ctrl+fleches 73h, 74h, 8Dh, 91h, Ctrl+Debut 77h, Ctrl+Fin 75h,
+  Ctrl+Pg.prec. 84h, Ctrl+Pg.suiv. 76h, Ctrl+Inser 92h, Ctrl+Suppr 93h,
+  Ctrl+Tab 94h, Alt+touches de deplacement 97h-A3h, Maj/Ctrl/Alt+F1..F10
+  54h-71h, F11/F12 avec Maj, Ctrl ou Alt 85h-8Ch) -> code de balayage
+  de la touche : la file du clavier de la session attend le code de la
+  touche, que KBDCALLS traduit avec l'etat des touches (Ctrl, Alt, Maj) ;
+  un code etendu y etait pris pour une touche inconnue et perdu }
+Function RawScan(Sc : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  R := Sc;
+  Case Sc Of
+    $73 : R := $4B;
+    $74 : R := $4D;
+    $75 : R := $4F;
+    $76 : R := $51;
+    $77 : R := $47;
+    $84 : R := $49;
+    $8D : R := $48;
+    $91 : R := $50;
+    $92 : R := $52;
+    $93 : R := $53;
+    $94 : R := $0F;
+    $97..$A3 : R := Sc - $50;
+    $54..$5D : R := Sc - $19;
+    $5E..$67 : R := Sc - $23;
+    $68..$71 : R := Sc - $2D;
+    $85, $87, $89, $8B : R := $57;
+    $86, $88, $8A, $8C : R := $58;
+  End;
+  RawScan := R;
+End;
+
 { touche (caractere + code Shl 8, etat) : a la session, et aux lecteurs
   de la console (WinConsoleReadKeyEvent) }
 Procedure KeyTo(I, V, Xt : LongInt);
@@ -1244,6 +1278,7 @@ Begin
         If (Fl And KC_SHIFT) <> 0 Then Xt := Xt Or 2;
         If (Fl And KC_CTRL) <> 0 Then Xt := Xt Or 4;
         If (Fl And KC_ALT) <> 0 Then Xt := Xt Or 8;
+        If Ch = 0 Then Sc := RawScan(Sc);
         If (Ch = 0) And (Sc >= $47) And (Sc <= $53) Then Xt := Xt Or $10000;
         If CMark[I] <> 0 Then
         Begin

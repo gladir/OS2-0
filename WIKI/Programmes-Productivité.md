@@ -14,6 +14,7 @@ Le dossier **Productivité** du bureau regroupe les applications de bureautique 
 - [Davidson Project (APPS/DAVIDSON.PAS) : gestion de projets d'OFFICE-0](#davidson-project-appsdavidsonpas--gestion-de-projets-doffice-0)
 - [Accès (APPS/ACCES.PAS) : bases de données d'OFFICE-0](#accès-appsaccespas--bases-de-données-doffice-0)
 - [AutraCAD (APPS/AUTRACAD.PAS) : dessin assisté par ordinateur de CloneDRAW](#autracad-appsautracadpas--dessin-assisté-par-ordinateur-de-clonedraw)
+- [Edit (EDIT.PAS) : éditeur en mode texte de Pasdows95](#edit-editpas--éditeur-en-mode-texte-de-pasdows95)
 
 ## Productivité : Maximilien CRM, Sample Accounting, Acrodoc, News Master et PresentPoint (APPS)
 
@@ -531,3 +532,13 @@ Essais dans QEMU : <code>AUTRACAD /TEST</code> réussissait ses 24 essais (27 de
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AUTRACAD_ENREG.png" width="400" alt="Ouvrir sur un dessin modifié : Oui / Non / Annuler"><br><i>Ouvrir sur un dessin modifié : Oui / Non / Annuler</i></td>
 	</tr>
 </table>
+
+## Edit (EDIT.PAS) : éditeur en mode texte de Pasdows95
+
+Le dossier <b>Productivité</b> contient, après Accès, l'objet <b>Edit (mode texte)</b> (<code>EDIT.EXE</code>, source [EDIT.PAS](https://github.com/gladir/OS2-0/blob/main/EDIT.PAS), un seul fichier ; icône d'un petit écran noir en mode texte, avec barre de menus et ligne d'état grises). C'est la commande <b>EDIT</b>, portage d'<code>EDIT.PAS</code> du dépôt [Pasdows95](https://github.com/gladir/Pasdows95), un clone de l'éditeur de texte de MS-DOS : il est rangé à côté du Bloc-notes, autre éditeur de texte venu de Pasdows95, mais il reste en mode texte. L'objet l'ouvre dans une <b>fenêtre OS/2</b> ; la même commande tapée dans l'« Invite de commandes OS/2 » l'ouvre en <b>plein écran</b> (avec la souris). Menus Fichier, Edition, Recherche, Vue, Options et Aide, sélection, presse-papiers du système (celui de Presentation Manager), recherche et remplacement, fenêtre fragmentée : tout est décrit dans <a href="Commandes#commande-edit--éditeur-de-texte-plein-écran-editpas">Commande EDIT</a>.
+
+<img width="640" height="480" alt="L'objet Edit (mode texte) dans le dossier Productivité" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EDIT_PRODUCTIVITE.png" />
+
+<img width="640" height="480" alt="Edit lancé par son objet : fenêtre OS/2, HELLO.PAS dans une fenêtre fragmentée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EDIT_FENETRE.png" />
+
+Essai dans QEMU : l'objet apparaît à la fin du dossier Productivité quand <code>C:\EDIT.EXE</code> existe ; Entrée sur l'objet ouvre EDIT dans une fenêtre OS/2 (titre « Edit (mode texte) ») ; Fichier → Ouvrir, <code>C:\HELLO.PAS</code>, Vue → Fragmente une fenêtre, F6, Ctrl+Fin ; Échap ferme la fenêtre.
