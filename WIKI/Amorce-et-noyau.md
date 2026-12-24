@@ -9,6 +9,7 @@ Le démarrage d'OS2-Zero se fait en trois fichiers, comme sous OS/2 : **OS2BOOT*
 - [Écran de démarrage graphique](#écran-de-démarrage-graphique)
 - [Éditeur de ligne : complétion des noms par Tab (nouveau)](#éditeur-de-ligne--complétion-des-noms-par-tab-nouveau)
 - [Initialisation des DLL et virgule flottante (corrigé)](#initialisation-des-dll-et-virgule-flottante-corrigé)
+- [Débogage : état du coprocesseur d'un programme arrêté (nouveau)](#débogage--état-du-coprocesseur-dun-programme-arrêté-nouveau)
 
 ## Noyau OS/2 32 bits et CD-ROM amorçable
 
@@ -129,3 +130,7 @@ Cause : un fil créé par <code>DosCreateThread</code> commence avec l'état x87
 Correction : <code>CallEntry</code> garde l'environnement x87 du fil (<code>FNSTENV</code>, sur la pile), efface les indicateurs (<code>FNCLEX</code>) avant d'appeler l'entrée de la DLL, puis rend l'environnement (<code>FNCLEX</code>, <code>FLDENV</code>). L'initialisation d'une DLL ne dépend plus des calculs du fil qui la charge, et elle ne change plus son mot de contrôle. Cela vaut pour les DLL importées au chargement d'un programme comme pour <code>DosLoadModule</code>.
 
 Essais : QEMU sans KVM ne lève pas ces exceptions x87 ; la faute ne s'y reproduit donc pas. Le mécanisme a été vérifié sur le processeur de la machine de construction, avec un petit programme de Free Pascal qui fait la même suite d'instructions : sans la correction, erreur 208 ; avec la correction (FNSTENV, FNCLEX, FLDENV), pas de faute et le mot de contrôle du fil est rendu. Avec le noyau corrigé, OS2-Zero démarre dans QEMU, et ZeroCode charge E1000.DLL, liste les fichiers d'un dépôt Hugging Face, télécharge le modèle de 100 Mo et le charge (voir [ZeroCode](Programmes-Developer-Kit#zerocode-appszerocodepas)).
+
+## Débogage : état du coprocesseur d'un programme arrêté (nouveau)
+
+Le débogage du noyau (<code>KrnDebug</code>, appelé par <code>KrnTaskCtl</code> 60 à 72) a deux opérations de plus, ajoutées pour la fenêtre Coprocesseur de [Zero Turbo Debugger](Programmes-Developer-Kit#zero-turbo-debugger-tdpas) : <b>71</b> lit et <b>72</b> écrit l'état x87 (zone <code>FNSAVE</code> de 108 octets : mots de contrôle, d'état et d'étiquettes, adresses de l'instruction et de la donnée, ST(0) à ST(7)) du fil arrêté du programme débogué. <code>CtxSwitch</code> sauve cette zone sur la pile du fil quand il le quitte (à l'adresse <code>TkEsp</code>, sous les registres de <code>PUSHAD</code> et les drapeaux) : le noyau la copie depuis ou vers la fenêtre de 4 Mo du programme (<code>DbgCopy</code>), seulement si le fil est arrêté (état 3), et rend 108. Les opérations 60 à 70 ne changent pas. Essai : <code>TD /TEST</code> lit par 71 le mot de contrôle 1332h que le runtime d'OS2PC charge dans le programme.

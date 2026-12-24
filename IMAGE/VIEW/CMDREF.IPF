@@ -2763,6 +2763,39 @@ SYS /IMG&colon.DOS.IMG /INFO
 :exmp.
 :p.Tapez :hp2.SYS /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_FORMAT.FORMAT:elink., :link reftype=hd refid=C_DISKPC.DISKPC:elink., :link reftype=hd refid=C_UNDISKPC.UNDISKPC:elink., :link reftype=hd refid=C_FDISK.FDISK:elink..
+:h2 res=290 id=C_TD.TD
+:i1.TD
+:i1.Zero Turbo Debugger
+:i1.d&ea.bogueur
+:p.:hp2.TD:ehp2. (commande externe) &colon. Zero Turbo Debugger
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+TD [options] [programme [arguments]]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=12 break=fit compact.
+:pt.:hp2.-sd<r&ea.p>:ehp2.
+:pd.r&ea.pertoires des sources (s&ea.par&ea.s par ;)
+:pt.:hp2.-c<fichier>:ehp2.
+:pd.fichier de configuration (TD.CFG par d&ea.faut)
+:pt.:hp2.-p:ehp2.
+:pd.sans souris
+:pt.:hp2.-ds, -dn, -dp:ehp2.
+:pd.&ea.change d'&ea.cran toujours, jamais, intelligent (d&ea.faut)
+:pt.:hp2./TEST:ehp2.
+:pd.essais automatiques (r&ea.sultats sur COM1)
+:pt.:hp2.-h, -?:ehp2.
+:pd.aide de la syntaxe
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.D&ea.bogueur en mode texte d'OS2-Zero, dans l'esprit de Turbo Debugger &colon. plein &ea.cran ou fen&ec.tre OS/2, barre de menus (Syst&eg.me, Fichier, Edition, Vue, Ex&ea.cuter, Arr&ec.ts, Donn&ea.es, Options, Fen&ec.tre, Aide), menus locaux (Alt+F10 ou bouton droit), fen&ec.tre CPU (code d&ea.sassembl&ea., registres, indicateurs, m&ea.moire, pile), Module, Espions, Points d'arr&ec.t, Pile, Journal, Variables, Coprocesseur, Historique, Inspecteurs.
+:p.Le programme (PE 32 bits d'OS2PC, ou LX) est charg&ea. et arr&ec.t&ea. par le noyau (DosExecPgm en mode tra&cc.age, KrnTaskCtl 60 &ag. 72) &colon. F9 Ex&ea.cuter, F7 Tracer, F8 Pas &ag. pas, F4 Jusqu'au curseur, Alt+F8 Jusqu'au retour, F2 point d'arr&ec.t, Ctrl+F2 R&ea.initialiser, Ctrl+Pause pour l'arr&ec.ter. Les symboles viennent des exportations, des importations et de la carte .MAP d'OS2PC (option -GD).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+OS2PC -GD CARRE.PAS
+TD CARRE
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_OS2PC.OS2PC:elink., :link reftype=hd refid=C_DEBUG.DEBUG:elink..
 :h2 res=207 id=C_TRACEFMT.TRACEFMT
 :i1.TRACEFMT
 :p.:hp2.TRACEFMT:ehp2. (commande externe)

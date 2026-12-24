@@ -7737,3 +7737,38 @@ Compiler se choisit par le menu ou par un clic sur la ligne d'etat.
 TURBO /TEST : 61 essais (editeur, recherche, evaluateur, aide,
 compilation et execution par OS2PC, Grep, position d'une erreur) sur
 COM1.
+
+Zero Turbo Debugger (TD.EXE, dossier Developer Kit)
+---------------------------------------------------
+
+Debogueur en mode texte (source TD.PAS, un seul fichier compile par
+OS2PC) dans l'esprit de Turbo Debugger : memes fenetres, menus, menus
+locaux et touches, en francais, sur les programmes 32 bits d'OS2-Zero
+(PE d'OS2PC ; un LX se charge aussi, sans les symboles de ses
+importations). TD [options] [programme [arguments]] : -sd<rep> sources,
+-c<fichier> configuration (TD.CFG), -p sans souris, -ds/-dn/-dp echange
+d'ecran, -h ou /? syntaxe, /TEST essais. Il tourne en session OS/2 plein
+ecran ou dans une fenetre OS/2 (objet Zero Turbo Debugger du dossier
+Developer Kit).
+  - menus =, Fichier, Edition, Vue, Executer, Arrets, Donnees, Options,
+    Fenetre, Aide ; menus locaux (Alt+F10 ou bouton droit) ; souris ;
+  - fenetre CPU : code desassemble avec les symboles, registres et
+    drapeaux modifiables, memoire, pile ; assembleur integre ;
+  - fenetres Module (niveau des procedures : OS2PC n'ecrit pas de
+    numeros de ligne), Espions, Points d'arret, Pile, Journal, Variables,
+    Memoire, Registres, Coprocesseur, Historique, Fichier, Inspecteurs ;
+  - Executer (F9), Tracer (F7), Pas a pas (F8), Aller au curseur (F4),
+    Jusqu'au retour (Alt+F8), Retour arriere (Alt+F4), Animer ; points
+    d'arret (F2) avec condition, nombre de passages et action, memoire
+    changee, expression vraie, materiel (DR0) ; Ctrl+Break (Ctrl+C dans
+    une fenetre) arrete le programme ;
+  - debogage reel : DosExecPgm en mode tracage et KrnTaskCtl 60 a 72 du
+    noyau (71 et 72, ajoutes pour TD, lisent et ecrivent l'etat du
+    coprocesseur du fil arrete) ; symboles des DLL et de la carte .MAP
+    d'OS2PC (-GD), Main trouve comme alias du point d'entree ;
+  - aide integree a liens (F1) ; configuration dans TD.CFG.
+Dans une fenetre OS/2, F10, Alt+F10, Alt+F4, Alt+F5 et Alt+F9 restent
+les touches de la fenetre : Ctrl+F10 ouvre la barre de menus, Maj+F10 le
+menu local. TD /TEST : 35 essais sur un programme compile par OS2PC
+(point d'arret, Tracer, Jusqu'au retour, memoire, coprocesseur, fin du
+programme) sur COM1.

@@ -12373,7 +12373,11 @@ End;
   63 changer les registres (memes 10 premiers) ; 64 lire, 65 ecrire la
   memoire (P2 : adresse, longueur, tampon) ; 66 reprendre (P2 : 1 pas a pas) ;
   67 arreter ; 68 terminer ; 69 informations (entree, base, taille, LX) ;
-  70 point d'arret materiel temporaire en P2 (0 : aucun ; une DLL partagee) }
+  70 point d'arret materiel temporaire en P2 (0 : aucun ; une DLL partagee) ;
+  71 lire, 72 changer l'etat du coprocesseur x87 du fil arrete (108
+  octets en P2, format de FNSAVE : sauve par CtxSwitch au sommet de sa
+  pile, TkEsp ; repris par FRSTOR quand il repart ; Zero Turbo Debugger,
+  fenetre Coprocesseur) }
 Function KrnDebug(Op, P1, P2 : LongInt) : LongInt;
 Var P, F, A, N, B, K, T, E : LongInt;
 Begin
@@ -12501,6 +12505,27 @@ Begin
       End;
     68 : If Procs[P].Running Then KillOther(P, 1);
     70 : Procs[P].DbgHw := P2;
+    71, 72 :
+      Begin
+        T := Procs[P].DbgTask;
+        If (P2 = 0) Or (T < 0) Or (TkUsed[T] <> 3) Then
+        Begin
+          KrnDebug := -1;
+          Exit;
+        End;
+        A := TkEsp[T];
+        If Op = 71 Then
+        Begin
+          DbgCopy(P, A, 108, True);
+          MoveMem(LongInt(@DbgBuf), P2, 108);
+        End
+        Else
+        Begin
+          MoveMem(P2, LongInt(@DbgBuf), 108);
+          DbgCopy(P, A, 108, False);
+        End;
+        KrnDebug := 108;
+      End;
     69 :
       If P2 <> 0 Then
       Begin
@@ -12585,7 +12610,7 @@ End;
 Function KrnTaskCtl(Op, P1, P2, P3 : LongInt) : LongInt;
 Var P, S, Sz, T0, K, J, M : LongInt; T : String;
 Begin
-  If (Op >= 60) And (Op <= 70) Then
+  If (Op >= 60) And (Op <= 72) Then
   Begin
     KrnTaskCtl := KrnDebug(Op, P1, P2);
     Exit;
