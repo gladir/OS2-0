@@ -2212,6 +2212,10 @@ traditionnels, composant Jeux de l'installation) :
   inactive. Menu Options : Sons, Musique de fond, manette, vibrations,
   Etat de la manette ; reglages gardes dans OS2.INI. /NOSOUND,
   /NOMUSIC, /TEST (33 essais sur COM1).
+  Corrige (demande 167) : avec la musique, un bruitage arrive environ
+  0,13 s apres la touche (0,5 s avant) : MDM.DLL corrigee, 91 ms
+  d'avance ecrites, horloge recalee sur la position jouee, son nourri
+  pendant les grands dessins et la donne.
   Sudoku (SUDOKU.EXE) : grille de 9 x 9 a solution unique, construite au
   hasard (Facile, Moyen, Difficile) ; cliquer une case puis un chiffre du
   pave ou taper 1 a 9 ; bouton 2, Suppr ou Espace : effacer ; chiffres
@@ -2543,6 +2547,8 @@ traditionnels, composant Jeux de l'installation) :
   (environ 55 s) en boucle, melangees aux bruitages dans un flux de
   MDM.DLL (MDMSTREAM). Options -> Musique (case a cocher, independante
   de Son) ; /NOMUSIC : sans musique ; /NOSOUND coupe les deux.
+  Corrige (demande 167) : une bulle s'entend 0,26 s apres la touche
+  (0,52 s avant) ; horloge du son recalee sur la position jouee.
   Maitre des mots (MAITMOTS.EXE) : grille de mots croises a completer
   lettre par lettre, dans le genre de Master Word. La grille couvre tout
   le plateau de 15 x 15 cases (une trentaine de mots) et elle est
@@ -2869,6 +2875,20 @@ ajouter a C:\CONFIG.SYS les lignes
   SET BLASTER=A220 I5 D1 H5 T6
 MDMINPUT (112) choisit l'entree de l'enregistrement (micro ou entree
 ligne) : voir Compteur de decibels.
+Corrige (demande 167) : retard des flux MDMSTREAM. MDM.DLL remplissait
+de silence tout l'anneau de la carte (0,37 s) quand le programme
+n'avait pas encore ecrit la suite : les bruitages d'un jeu avec musique
+arrivaient environ 0,5 s apres la touche. MDM copie maintenant dans la
+carte tout le son deja annonce par MDMFEED, mais n'ajoute du silence
+que pour garder 40 ms d'avance (60 ms avec la Sound Blaster ; reglage :
+SET AUDIOLEAD=ms dans CONFIG.SYS, de 10 a 300) ; le son joue est efface
+derriere la carte, la position rendue compte exactement le silence
+ajoute, et une position de la carte qui recule est ecartee (ICHAUDIO
+relit PICB si CIV change : cause probable des trous de 0,37 s dans la
+musique). Mesure dans QEMU, Mahjongg avec la musique, touche ->
+bruitage : AC97 488 -> 127 ms, Sound Blaster 16 580 -> 140 ms, ES1370
+568 -> 124 ms ; Les bulles du marsien 522 -> 261 ms ; plus de trous
+de 0,37 s ; le Lecteur MP3 ne saccade plus.
 
 Lecteur MP3 (MP3PLAY.EXE, dossier Multimedia ; source : MP3PLAY.PAS,
 tout en un seul fichier, decodeur de PLAYMP3.PAS du depot

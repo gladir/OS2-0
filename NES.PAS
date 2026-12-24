@@ -159,11 +159,12 @@
   trames par echantillon, la premiere a mi-chemin) : c'est le format ou
   l'anneau de la carte dure le moins. L'ecriture suit l'horloge du
   systeme (DosQuerySysInfo, millisecondes) et non la position rendue par
-  MDMFEED : celle-ci ne compte pas le silence que MDM ajoute quand
-  l'anneau est vide, et elle reste a 0 tant que le fil de MDM n'a pas pu
-  tourner. Le but est 0,2 s d'avance sur l'horloge ; plus de 0,1 s
-  au-dela, le son d'une image est laisse de cote ; plus de 0,1 s en
-  deca (emulation plus lente que 60 images par seconde), du silence
+  MDMFEED (depuis la demande 167, MDM copie aussitot dans la carte ce
+  qui a ete ecrit, compte exactement le silence qu'il ajoute quand
+  l'anneau est vide et n'en ajoute que 40 a 60 ms d'avance). Le but est
+  0,2 s d'avance sur l'horloge ; plus de 0,1 s au-dela, le son d'une
+  image est laisse de cote ; plus de 0,1 s en deca (emulation plus
+  lente que 60 images par seconde), du silence
   comble le trou. Le flux s'arrete en pause, a une vitesse autre que
   100 % et pendant les menus. Essai dans QEMU (Sound Blaster 16, sortie
   WAV) : son continu tant que l'emulation tient 59-60 images par
@@ -3180,9 +3181,9 @@ Begin
 End;
 
 { position que devrait avoir l'ecriture d'apres l'horloge du systeme :
-  0,2 s d'avance. La position jouee rendue par MDMFEED ne sert pas : elle
-  ne compte pas le silence des manques, et MDM remplit l'anneau de la
-  carte (0,37 s) des qu'il le peut, en ajoutant du silence s'il n'a rien. }
+  0,2 s d'avance. La position jouee rendue par MDMFEED ne sert pas. MDM
+  copie dans la carte tout ce qui a ete ecrit, et n'ajoute du silence
+  s'il n'a rien que pour garder 40 a 60 ms d'avance (demande 167). }
 Function SndTarget : LongInt;
 Var Now : LongInt;
 Begin
