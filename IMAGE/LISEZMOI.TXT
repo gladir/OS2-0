@@ -8020,3 +8020,24 @@ de plages, largeurs des colonnes et formats. Transfert Charge relit les
 formules de ces fichiers ; une formule venue d'une autre feuille ou
 d'une fonction de la version 3 sans equivalent garde sa valeur (un
 message le dit). Exemple : 123 /CONV VENTES.WK1 D:\VENTES.WK3.
+
+Irlandais et maltais (nouveau)
+------------------------------
+L'installation, le bureau et le LaunchPad parlent maintenant 49 langues :
+s'y ajoutent l'irlandais (GA, Gaeilge, aussi GLE ; page 850, pays 353
+Eire) et le maltais (MT, Malti, aussi MLT ; page 853, pays 356 Malta).
+INSTALL /LANG:GA ou /LANG:MT, SET LANGUAGE=GA ou MT, ou la liste de
+l'icone Langue (installation) et l'onglet Langue du bureau. CONFIG.SYS
+recoit COUNTRY=353 ou 356, CODEPAGE=850,437 (irlandais) ou
+CODEPAGE=850,853 (maltais) et DEVINFO=KBD,UK (clavier UK English 166).
+La page 853 (Latin-3 d'IBM, ISO 8859-3) est nouvelle : PMWIN et PMGPI
+dessinent les lettres du maltais (c, g et z pointes, h barre), DOSCALLS
+l'accepte (CHCP 853) et en connait les majuscules ; TOOLS/CP853.PY en
+donne le codec aux outils hotes. Traductions : TOOLS/TRAD/GA.TXT et
+TOOLS/TRAD/MT.TXT (MKLANGS.PY). Corrige : le noyau refusait la ligne
+CODEPAGE= avec une page des nouvelles langues (853, 857, 869, 57002...)
+et la sautait (SYS1721) ; il accepte maintenant toutes les pages que
+DOSCALLS connait. Limites : les sessions texte (fenetres OS/2 et plein
+ecran) n'ont pas la page 853 (police du VGA) ; KEYB n'a pas de clavier
+maltais ni irlandais (clavier UK) ; les noms propres des jeux et des
+programmes ne sont pas traduits.

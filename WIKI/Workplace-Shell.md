@@ -12,6 +12,7 @@ Le **Workplace Shell** est le bureau d'OS/2 : des dossiers d'objets, des icônes
 - [Bureau en quatorze langues (nouveau)](#bureau-en-quatorze-langues-nouveau)
 - [Bureau en roumain (nouveau)](#bureau-en-roumain-nouveau)
 - [Bureau en quarante-sept langues (nouveau)](#bureau-en-quarante-sept-langues-nouveau)
+- [Bureau en irlandais et en maltais (nouveau, demande 162)](#bureau-en-irlandais-et-en-maltais-nouveau-demande-162)
 - [Accents des noms français du bureau (corrigé)](#accents-des-noms-français-du-bureau-corrigé)
 - [Nouveau : arrière-plan du bureau](#nouveau--arrière-plan-du-bureau)
 - [Nouveau : Aide du bureau (livre illustré)](#nouveau--aide-du-bureau-livre-illustré)
@@ -72,7 +73,7 @@ L'écran de Presentation Manager n'est plus limité au VGA 640 x 480 x 16 couleu
 	<tr><td>Entrée</td><td>Délai du double clic, boutons de la souris inversés (gaucher : SV_SWAPBUTTON, géré par PMWIN).</td></tr>
 	<tr><td>Logo</td><td>Logo au démarrage du bureau : aucun, 3 ou 5 secondes, jusqu'à un clic.</td></tr>
 	<tr><td>Général</td><td>Couleur du fond du bureau (16 couleurs).</td></tr>
-	<tr><td>Langue</td><td>Langue des programmes (<code>SET LANGUAGE=</code> de CONFIG.SYS et environnement du système) : français, anglais, allemand, espagnol, italien, albanais, portugais, suédois, danois, japonais (romaji), chinois (CN, nouveau), coréen (KR, nouveau), russe (RU, nouveau), arabe (AR, nouveau), roumain (RO, nouveau), et trente-deux langues de plus, du bengali au vietnamien (nouveau, voir <a href="#bureau-en-quarante-sept-langues-nouveau">Bureau en quarante-sept langues</a>). Le bureau et le LaunchPad changent aussitôt de langue (voir <a href="#bureau-en-quatorze-langues-nouveau">Bureau en quatorze langues</a>). Aussi par l'objet Langue de Configuration du système. Pour le japonais, le chinois et le coréen, la ligne <code>CODEPAGE=</code> de CONFIG.SYS devient <code>850,932</code>, <code>850,1381</code> ou <code>850,949</code> (page à double octet préparée, voir <a href="Presentation-Manager#caractères-à-double-octet-japonais-chinois-coréen-nouveau">Caractères à double octet</a>) ; pour le russe, l'arabe et le roumain, <code>850,866</code>, <code>850,864</code> ou <code>850,852</code> ; elle revient à <code>850,437</code> pour une langue latine ; pour les trente-deux nouvelles langues, <code>850,&lt;page de la langue&gt;</code> (<code>850,852</code>, <code>850,874</code>, <code>850,57002</code>...), ou <code>850,437</code> si la langue s'écrit en page 850 (catalan, finnois, indonésien, malais, néerlandais, norvégien).</td></tr>
+	<tr><td>Langue</td><td>Langue des programmes (<code>SET LANGUAGE=</code> de CONFIG.SYS et environnement du système) : français, anglais, allemand, espagnol, italien, albanais, portugais, suédois, danois, japonais (romaji), chinois (CN, nouveau), coréen (KR, nouveau), russe (RU, nouveau), arabe (AR, nouveau), roumain (RO, nouveau), et trente-deux langues de plus, du bengali au vietnamien (nouveau, voir <a href="#bureau-en-quarante-sept-langues-nouveau">Bureau en quarante-sept langues</a>), puis l'irlandais (GA) et le maltais (MT) (nouveau, voir <a href="#bureau-en-irlandais-et-en-maltais-nouveau-demande-162">Bureau en irlandais et en maltais</a>). Le bureau et le LaunchPad changent aussitôt de langue (voir <a href="#bureau-en-quatorze-langues-nouveau">Bureau en quatorze langues</a>). Aussi par l'objet Langue de Configuration du système. Pour le japonais, le chinois et le coréen, la ligne <code>CODEPAGE=</code> de CONFIG.SYS devient <code>850,932</code>, <code>850,1381</code> ou <code>850,949</code> (page à double octet préparée, voir <a href="Presentation-Manager#caractères-à-double-octet-japonais-chinois-coréen-nouveau">Caractères à double octet</a>) ; pour le russe, l'arabe et le roumain, <code>850,866</code>, <code>850,864</code> ou <code>850,852</code> ; elle revient à <code>850,437</code> pour une langue latine ; pour les trente-deux nouvelles langues, <code>850,&lt;page de la langue&gt;</code> (<code>850,852</code>, <code>850,874</code>, <code>850,57002</code>...), ou <code>850,437</code> si la langue s'écrit en page 850 (catalan, finnois, indonésien, malais, néerlandais, norvégien, irlandais) ; <code>850,853</code> pour le maltais.</td></tr>
 	<tr><td>Arrière-plan</td><td>Nouveau : image BMP du fond du bureau (Normal, Mosaïque, Étirée, Ajustée), avec miniature ; aussi par le menu du bureau « Arrière-plan du bureau... ». Voir <a href="#nouveau--arrière-plan-du-bureau">Nouveau : arrière-plan du bureau</a>.</td></tr>
 </table>
 
@@ -278,7 +279,7 @@ Limites : celles des [écritures de l'Inde, du thaï et du vietnamien](Presentat
 <ul>
 <li><b>LaunchPad</b> : dans <code>LAUNCHPAD.PAS</code>, la table des numéros de textes (écrite par <code>TOOLS/MKSHELTX.PY</code>) n'avait pas été refaite après l'ajout des trente-deux langues. Elle ne suivait plus l'ordre des textes écrits par <code>TOOLS/MKLANGS.PY</code> : un même numéro y désignait un autre texte. Les deux outils ont été relancés l'un après l'autre et leurs tables concordent de nouveau. Il faut toujours les lancer dans cet ordre : MKSHELTX, puis MKLANGS.</li>
 <li><b>Nouveaux objets traduits</b> : les objets du dossier Système OS2-Zero Bash, WIN-OS/2 et Zero PowerSheller (plein écran et en fenêtre) sont traduits dans les trente-deux langues, sur le modèle de « DOS plein écran » et « Fenêtre DOS ». WIN-OS/2 et Zero PowerSheller le sont aussi dans les quinze premières langues.</li>
-<li><b>« DOS à partir de A: »</b> n'avait de traduction dans aucune langue : il restait en français, et le « à » s'affichait en « ů » en page 852 (polonais, tchèque, roumain...). Il est maintenant traduit dans les 47 langues (par exemple <i>DOS z dyskietki A:</i>, <i>A: से DOS</i>).</li>
+<li><b>« DOS à partir de A: »</b> n'avait de traduction dans aucune langue : il restait en français, et le « à » s'affichait en « ů » en page 852 (polonais, tchèque, roumain...). Il est maintenant traduit dans les 49 langues (par exemple <i>DOS z dyskietki A:</i>, <i>A: से DOS</i>).</li>
 </ul>
 Essais (QEMU) :
 <ul>
@@ -287,6 +288,24 @@ Essais (QEMU) :
 </ul>
 
 <img width="640" height="480" alt="OS2-Zero : dossier Système OS2-Zero en hindi : objets DOS, Bash, WIN-OS/2 et Zero PowerSheller traduits" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SYSTEME_HI.png" />
+
+## Bureau en irlandais et en maltais (nouveau, demande 162)
+
+<b>Nouveau.</b> Le bureau et le LaunchPad parlent aussi l'**irlandais** (`SET LANGUAGE=GA`, Gaeilge) et le **maltais** (`SET LANGUAGE=MT`, Malti), comme le [programme d'installation](Installation#irlandais-et-maltais-nouveau-demande-162) : quarante-neuf langues en tout.
+
+<ul>
+	<li><b>Onglet Langue</b> (carnet Système, objet Langue de Configuration du système) : « (GA) Gaeilge » et « (MT) Malti » sont dans la liste, parmi les écritures latines ; le bureau change aussitôt de langue, sans redémarrer.</li>
+	<li><b>Maltais</b> : le bureau passe la file de messages à la page <b>853</b> (`WinSetCp`) et PMWIN dessine les lettres ċ ġ ħ ż (voir [Page de codes 853](Presentation-Manager#page-de-codes-853-maltais-nouveau-demande-162)) ; `CODEPAGE=850,853` est écrit dans CONFIG.SYS. <b>Irlandais</b> : page 850 (á é í ó ú), `CODEPAGE=850,437`.</li>
+	<li><b>Textes</b> : dossiers (« Córas OS2-Zero », « Cluichí », « Uirlisí Líonra » ; « Sistema OS2-Zero », « Logħob », « Għodod tan-Netwerk »), objets, menus du bureau et du LaunchPad, carnets des paramètres, Carnet d'adresses (« Leabhar Seoltaí », « Ktieb tal-Indirizzi »), « DOS à partir de A: » (« DOS ó A: », « DOS minn A: »)... tirés de `TOOLS/TRAD/GA.TXT` et `TOOLS/TRAD/MT.TXT` par [TOOLS/MKLANGS.PY](https://github.com/gladir/OS2-0/blob/main/TOOLS/MKLANGS.PY) (fonction `NtText`, langues 47 et 48). Les noms propres des programmes et des jeux restent tels quels.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : bureau en irlandais (disque dur installé en irlandais)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BUREAU_GA.png" />
+<img width="640" height="480" alt="OS2-Zero : bureau en maltais, dossier Logħob (Ċess, Ċentopiedi)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BUREAU_MT.png" />
+<img width="640" height="480" alt="OS2-Zero : onglet Langue en maltais, liste avec Gaeilge et Malti" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LANGUE_GA_MT.png" />
+
+<b>Essais (QEMU)</b> : CD en direct avec `SET LANGUAGE=MT` puis `SET LANGUAGE=GA` dans CONFIG.SYS (bureau, dossiers Logħob, Sistema OS2-Zero et Konfigurazzjoni tas-Sistema, menu du LaunchPad « Żid programm jew folder... ») ; dans l'onglet Langue, passage du maltais à l'irlandais puis retour au maltais : le carnet et le bureau changent aussitôt de langue ; disques durs installés en maltais et en irlandais : le bureau démarre dans la langue choisie.
+
+Limites : le carnet Pays du bureau garde sa liste de pays (Irlande 353 et Malte 356 sont dans l'installation et dans DOSCALLS) ; pas de clavier maltais ni irlandais dans KEYB ; les fenêtres OS/2 (sessions texte) n'ont pas la page 853 (voir [Irlandais et maltais](Installation#irlandais-et-maltais-nouveau-demande-162)).
 
 ## Nouveau : arrière-plan du bureau
 
@@ -321,7 +340,7 @@ Le fond du bureau n'était qu'une couleur unie (onglet Général). Comme sous OS
 <li><b>Texte des icônes</b> : le nom des objets du bureau est écrit sur un rectangle de la couleur du bureau (onglet Général) : il reste lisible sur n'importe quelle image.</li>
 <li><b>OS2.INI</b> (application PMSHELL) : <code>FOND_IMAGE</code> (0 couleur unie, 1 image), <code>FOND_FICHIER</code> (chemin), <code>FOND_MODE</code> (0 Normal, 1 Mosaïque, 2 Étirée, 3 Ajustée), relus au démarrage du bureau comme la couleur du fond.</li>
 <li><b>Images d'exemple</b> (originales, <code>IMAGE/EXEMPLES</code>, copiées à la racine du CD-ROM avec les autres BMP) : <b>FONDOS2.BMP</b> (paysage au crépuscule, 400 x 300, 24 bits) et <b>TUILE.BMP</b> (motif bleu de 64 x 64, 256 couleurs, qui se raccorde en mosaïque). PAYSAGE.BMP de PAINT convient aussi.</li>
-<li>Les textes de l'onglet sont traduits dans les 47 langues du bureau (<code>TOOLS/MKSHELTX.PY</code> et <code>TOOLS/TRAD/*.TXT</code>).</li>
+<li>Les textes de l'onglet sont traduits dans les 49 langues du bureau (<code>TOOLS/MKSHELTX.PY</code> et <code>TOOLS/TRAD/*.TXT</code>).</li>
 </ul>
 
 <img width="640" height="480" alt="OS2-Zero : FONDOS2.BMP étirée sur l'écran VGA 640 x 480 en 16 couleurs (diffusion d'erreur)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BUREAU_ARRIEREPLAN_16COULEURS.png" />
@@ -382,7 +401,7 @@ Choisir une disposition (clic ou flèches dans la liste) l'applique <b>tout de s
 
 La disposition est aussi écrite dans <code>C:\CONFIG.SYS</code>, sur la ligne <code>DEVINFO=KBD,xx,C:\KEYBOARD.DCP</code> (celle qu'écrit l'installation) ; au démarrage, le bureau relit cette ligne et recharge la disposition (le noyau démarre avec le clavier américain). <b>Corrigé</b> du même coup : la ligne <code>DEVINFO=KBD</code> écrite par l'installation (clavier du pays choisi) n'était lue par personne et le clavier restait américain après l'installation ; elle sert maintenant. Une disposition chargée par <code>KEYB</code> (par exemple dans STARTUP.CMD) n'est pas remplacée. Le carnet dit sous le dessin ce qu'il en est : « Changée tout de suite, gardée dans CONFIG.SYS. » sur un disque dur, ou « Pour cette session seulement (CONFIG.SYS non gardé). » au démarrage du CD-ROM (le C: du CD garde ses fichiers changés en mémoire seulement) ou si CONFIG.SYS ne peut pas être écrit. Le minutage est gardé dans OS2.INI (application PMSHELL, clef <code>CLAVIER_CADENCE</code>) et remis au démarrage du bureau ; c'est le même réglage que <code>MODE CON RATE= DELAY=</code> (<code>KrnKbdCtl 9</code>).
 
-Les caractères d'une touche sont ceux que le noyau peut vraiment donner dans la page de codes du clavier (437, 850, 852, 860, 863 ou 865 ; le signe € n'existe dans aucune et n'est pas dessiné) ; ils sont dessinés avec la police de PM en page 850, ou 852 pour les lettres d'Europe centrale (ě, š, č, ř, ž, ů, ő, ł...). Les tables sont celles de KEYB : <b>TOOLS/MKKEYB.PY</b> les écrit maintenant dans <code>KEYB.PAS</code> et dans <code>PMSHELL.PAS</code> (chaque programme reste autonome). Les textes du carnet sont traduits dans les 47 langues du bureau (TOOLS/MKSHELTX.PY et TOOLS/TRAD/*.TXT) ; l'onglet Minutage, mal traduit par « météo » dans 27 des trente-deux langues ajoutées (aussi dans le carnet Souris), est corrigé.
+Les caractères d'une touche sont ceux que le noyau peut vraiment donner dans la page de codes du clavier (437, 850, 852, 860, 863 ou 865 ; le signe € n'existe dans aucune et n'est pas dessiné) ; ils sont dessinés avec la police de PM en page 850, ou 852 pour les lettres d'Europe centrale (ě, š, č, ř, ž, ů, ő, ł...). Les tables sont celles de KEYB : <b>TOOLS/MKKEYB.PY</b> les écrit maintenant dans <code>KEYB.PAS</code> et dans <code>PMSHELL.PAS</code> (chaque programme reste autonome). Les textes du carnet sont traduits dans les 49 langues du bureau (TOOLS/MKSHELTX.PY et TOOLS/TRAD/*.TXT) ; l'onglet Minutage, mal traduit par « météo » dans 27 des trente-deux langues ajoutées (aussi dans le carnet Souris), est corrigé.
 
 <img width="640" height="480" alt="OS2-Zero : carnet Clavier, disposition canadienne française (page 863), Alt Gr en bleu et touches mortes en rouge" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLAVIER_CANADA.png" />
 
