@@ -8915,7 +8915,11 @@ Begin
     (surveillance des onduleurs, dossier Systeme OS2-Zero), qui doit pouvoir
     arreter proprement un systeme installe, et son pilote GAMEPAD.DLL ;
     de meme CAPTEURS.EXE (Temperature et voltage, dossier Configuration du
-    systeme, aussi commande CAPTEURS en mode texte) }
+    systeme, aussi commande CAPTEURS en mode texte) ; et DDINSTAL.EXE
+    (Configuration des unites, dossier Configuration du systeme, demande
+    165 : pilotes installes par leurs profils .DDP), dont les exemples
+    C:\DDINSTAL (profils et pilotes) sont copies comme tous les
+    repertoires d'exemples (AddFiles) }
   { CARTOGRA.PAK (cartes de Cartographium) n'est pas recopie : il est
     deplie dans C:\CARTOGRA (etape CS_PAK, PakStep) }
   If (U = 'CONFIG.SYS') Or (U = 'OS2BOOT') Or (U = 'INSTALL.EXE') Or (U = 'CARTOGRA.PAK') Then Wanted := False
