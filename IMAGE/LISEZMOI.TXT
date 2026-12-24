@@ -2436,8 +2436,20 @@ traditionnels, composant Jeux de l'installation) :
   Mille-pattes (CENTIPED.EXE) : tirer sur le mille-pattes avant qu'il
   descende sur terre ; touche au milieu, il se coupe en deux ; l'araignee
   est invincible. Fleches ou souris, Espace ou clic pour tirer, P pause ;
-  bruitages (menu Options, Son). Porte du prototype CENTIPED.PAS de
+  bruitages (menu Partie, Sons). Porte du prototype CENTIPED.PAS de
   7iles (mode texte) en graphique. /AUTO, /NOSOUND.
+  Nouveau (demande 201) : sons (MDM.DLL ; tir, champignon entame ou
+  detruit, anneau touche, araignee, canon perdu, vagues, fin de partie ;
+  trois sons par tic au plus ; Partie -> Sons, avant Options -> Son) ;
+  manette de jeu (menu Manette) : stick gauche (vitesse selon
+  l'inclinaison) ou croix, A, gachette droite ou croix haut tenus pour
+  tirer, Start pause, Y nouvelle partie, Affichage demonstration ;
+  Partie -> Demonstration (ou D) : l'ordinateur pilote le canon (vise
+  l'anneau le plus bas, esquive l'araignee), la partie reprend apres un
+  canon perdu et les parties s'enchainent ; un clic, une touche ou la
+  manette l'arrete. Reglages et record dans CENTIPED.INI. /AUTO demarre
+  maintenant en demonstration (avant : canon automatique, toujours dans
+  Options) ; /NOSOUND ; /TEST : essais sur COM1.
   Asteroide (ASTEROID.EXE) : le vaisseau au centre tourne et tire sur
   les asteroides qui arrivent des bords, par vagues de plus en plus
   rapides ; trois vies, record. Fleches gauche et droite, Espace, souris
