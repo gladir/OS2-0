@@ -2422,6 +2422,17 @@ traditionnels, composant Jeux de l'installation) :
   421 (421.EXE) : trois lancers de trois des par manche, en gardant des
   des (clic ou 1 2 3) ; 421, brelans, suites ; 21 jetons, 11 manches,
   contre 1 a 3 ordinateurs. Porte du prototype 421.PAS de 7iles. /AUTO.
+  Nouveau (demande 200) : sons (MDM.DLL ; cornet et des qui roulent,
+  de garde, 421, brelan, suite, jetons payes, manche et partie gagnees
+  ou perdues ; Partie -> Sons) ; curseur de de : fleches, G (garder) ;
+  manette de jeu (menu Manette) : croix ou stick gauche et droite (de),
+  A lancer, X garder, Y garder la main, B relancer les des gardes,
+  Start nouvelle partie, Affichage demonstration ; l'ordinateur compte
+  en jetons (moyenne exacte de chaque facon de garder les des) ;
+  Partie -> Demonstration (ou D) : l'ordinateur joue tous les joueurs,
+  les manches et les parties s'enchainent ; un clic, une touche ou la
+  manette l'arrete. Reglages dans 421.INI. /AUTO demarre maintenant en
+  demonstration ; /NOSOUND ; /TEST : essais sur COM1.
   Mille-pattes (CENTIPED.EXE) : tirer sur le mille-pattes avant qu'il
   descende sur terre ; touche au milieu, il se coupe en deux ; l'araignee
   est invincible. Fleches ou souris, Espace ou clic pour tirer, P pause ;
