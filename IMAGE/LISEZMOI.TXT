@@ -4234,6 +4234,8 @@ CLEORIUM ; images (BMP, GIF, PNG, JPG, PCX, TIF, TGA, ICO, LBM...) ->
 PAINT (sinon PSP) ; PSD -> PSP ; MET PIF SPL -> PICVIEW ; CDR WPG ->
 CORELDRW ; CDT MOL SDF SMI -> CHEMDRAW ; CUE -> PS1 ; ADF HNK -> AMIGA ;
 ST MSA PRG APP TOS TTP -> ATARIST ; D64 T64 -> C64 ; ZIP ARJ LZH LHA ARC ZOO GZ TGZ TAR BZ2 TBZ Z XZ
+CORELDRW ; CDT MOL SDF SMI -> CHEMDRAW ; CUE -> PS1 ; ADF HNK -> AMIGA ; DSK DO PO -> APPLE2 ;
+ST MSA PRG APP TOS TTP -> ATARIST ; ZIP ARJ LZH LHA ARC ZOO GZ TGZ TAR BZ2 TBZ Z XZ
 LZM PAK CPI CPIO -> ARCHIVE ; ISO GRV -> GRAVEUR ; TORRENT TOR ->
 TORRENT ; BIN -> HEXEDIT ; VSP -> OPENVSP ; PRO -> SOUFFLE ; VCT ->
 VCCTL ; CGM -> CEMGEMS ; CSM -> COMSOL (-inputfile ... -graphics
@@ -6605,6 +6607,37 @@ ses fichiers de meme nom.
 
 Corrige : en plein ecran (AMIGA /FS), une touche pouvait rester
 enfoncee (relachement perdu dans le noyau, comme pour l'Atari ST).
+
+Apple II (APPLE2.EXE)
+---------------------
+Emulateur de l'Apple II+, dossier Systeme OS2-Zero : objets "Fenetre
+Apple II" (APPLE2) et "Apple II plein ecran" (APPLE2 /FS, VESA 640 x
+480, /VGA pour 16 couleurs ; Ctrl+Echap revient au bureau, Ctrl+Fin
+quitte). Aucune ROM d'Apple : la ROM C:\APPLE2\OS2ZERO.ROM est une ROM
+maison ecrite en Pascal (APPS/APPLEROM.PAS) et compilee par OS2PC
+-CAPPLEIIROM (compilateur Pascal -> 6502 R65) : moniteur compatible
+(COUT $FDED, RDKEY, GETLN, HOME... a leur adresse ; CALL -151 : examen,
+depot, G, M) et BASIC compatible Applesoft (memes jetons et page zero,
+nombres de 5 octets, texte, GR, HGR, ONERR, LOAD et SAVE dans
+C:\APPLE2). Au demarrage : "OS2-ZERO ][" puis l'invite ].
+Emule : 6502 au cycle pres (vitesse normale, double ou maximale), 48 Ko
+et carte langage, clavier (F12 = Ctrl+Reset), texte, basse et haute
+resolution (couleur, monochrome vert ou blanc), haut-parleur (MDM.DLL),
+manettes (GAMEPAD.DLL ou souris), Disk II dans le connecteur 6 (deux
+lecteurs, images .DSK/.DO et .PO de 140 Ko en lecture et en ecriture,
+au niveau des quartets). Fichier -> Ouvrir charge une disquette, un
+binaire .BIN (en-tete de 4 octets, ex. produit par OS2PC -CAPPLEIIBIN)
+ou un programme BASIC en texte (.BAS) ; Fichier -> Coller tape le
+presse-papiers. APPLE2 /TEST : essais sur COM1. Exemples dans
+C:\APPLE2 : BONJOUR, GAMME, BARRES (.BIN, sources Pascal .PAS),
+BIENVENU, TABLES, SPIRALE, COULEURS, DEVINE (.BAS).
+
+Limites : DOS 3.3 et ProDOS n'ont pas ete essayes (pas d'image libre de
+droits) et leurs commandes qui rappellent le BASIC ne marchent pas
+toutes (sous-programmes internes d'Applesoft absents) ; ni
+desassembleur (L) ni mini-assembleur dans le moniteur ; DRAW, XDRAW,
+SHLOAD, STORE, RECALL sans effet ; protections contre la copie non
+reproduites.
 
 Nouveau : AMIGA /? (aussi /H et -h) affiche la syntaxe et les
 parametres (/FS, /VGA, disque .ADF, programme .HNK, /ASM source

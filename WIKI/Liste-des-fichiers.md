@@ -677,6 +677,17 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>IMAGE/C64</b></td>
 			<td>Exemples de l'émulateur C64, copiés dans <code>C:\C64</code> (le lecteur 8) : BONJOUR.PAS (compilé par <code>OS2PC -CC64</code> en BONJOUR.PRG, lancé par <code>C64 /TEST</code>), DEMO.PAS (compilé par <code>OS2PC -CC64ROM</code> en DEMO.PRG : bandes de couleur dans la bordure et une balle en sprite), PREMIERS.BAS, COULEURS.BAS et GAMME.BAS (listings BASIC tapés par l'émulateur).</td>
+
+			<td><b>APPS/APPLE2.PAS</b></td>
+			<td>Apple II (dossier Système OS2-Zero, objets « Fenêtre Apple II » et « Apple II plein écran ») : émulateur de l'Apple II+ (6502 au cycle près, 48 Ko et carte langage, clavier, texte, basse et haute résolution en couleur ou monochrome, haut-parleur par MDM.DLL, manettes par GAMEPAD.DLL ou la souris, Disk II dans le connecteur 6 : images .DSK, .DO et .PO de 140 Ko en lecture et en écriture). Charge les binaires .BIN (en-tête de 4 octets) et les programmes BASIC en texte (.BAS), colle le presse-papiers au clavier ; <code>/FS</code> (plein écran), <code>/ROM:</code>, <code>/TEST</code> (essais sur COM1), <code>/?</code>. Aucune ROM d'Apple : il démarre sur la ROM maison <code>C:\APPLE2\OS2ZERO.ROM</code>.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/APPLEROM.PAS</b></td>
+			<td>ROM maison de l'Apple II, écrite en Pascal et compilée par <code>OS2PC -CAPPLEIIROM</code> (compilateur Pascal → 6502 R65) en une image de 12 Ko ($D000-$FFFF) : moniteur compatible (points d'entrée officiels COUT, RDKEY, GETLN, HOME, PLOT..., page zéro et page 3, moniteur interactif) et BASIC compatible Applesoft (jetons, page zéro, format des lignes et des variables, nombres de 5 octets, messages d'erreur, texte, GR et HGR, ONERR, LOAD et SAVE vers C:\APPLE2). Message de démarrage « OS2-ZERO ][ ».</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/APPLE2/*.*</b></td>
+			<td>Exemples de l'Apple II installés dans <code>C:\APPLE2</code> : BONJOUR.PAS, GAMME.PAS et BARRES.PAS (Pascal compilé en BONJOUR.BIN, GAMME.BIN et BARRES.BIN par <code>OS2PC -CAPPLEIIBIN</code> pendant la construction), BIENVENU.BAS, TABLES.BAS, SPIRALE.BAS, COULEURS.BAS et DEVINE.BAS (BASIC en texte).</td>
 		</tr>
 		<tr>
 			<td><b>APPS/OS9.PAS</b></td>

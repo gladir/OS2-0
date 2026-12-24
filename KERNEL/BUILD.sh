@@ -1240,6 +1240,24 @@ echo "== Emulateur C64 (OS2PC : APPS/C64.PAS)"
 Exemples C64 "$ROOT"/IMAGE/C64/*.*
 "$W/os2pc" -Q -CC64 "$ROOT/IMAGE/C64/BONJOUR.PAS" "$W/cd/C64/BONJOUR.PRG" > "$W/C64BONJ.log" 2>&1 || { cat "$W/C64BONJ.log"; exit 1; }
 "$W/os2pc" -Q -CC64ROM "$ROOT/IMAGE/C64/DEMO.PAS" "$W/cd/C64/DEMO.PRG" > "$W/C64DEMO.log" 2>&1 || { cat "$W/C64DEMO.log"; exit 1; }
+# Apple II (dossier Systeme OS2-Zero : Fenetre Apple II et Apple II plein
+# ecran) : la ROM maison d'abord, APPS/APPLEROM.PAS (moniteur et BASIC
+# compatible Applesoft ecrits en Pascal), compilee par OS2PC -CAPPLEIIROM
+# (compilateur Pascal -> 6502 R65 d'OS2PC) en une image de 12 Ko
+# ($D000-$FFFF) ; puis l'emulateur, APPS/APPLE2.PAS (6502, 48 Ko et carte
+# langage, texte, basse et haute resolution, haut-parleur, manettes,
+# Disk II). Les exemples de IMAGE/APPLE2 vont dans C:\APPLE2 avec la ROM :
+# programmes BASIC (.BAS, en texte) et programmes Pascal (.PAS) compiles
+# par OS2PC -CAPPLEIIBIN en binaires de DOS 3.3 (.BIN)
+echo "== Apple II (OS2PC -CAPPLEIIROM : APPS/APPLEROM.PAS ; OS2PC : APPS/APPLE2.PAS)"
+mkdir -p "$W/cd/APPLE2"
+"$W/os2pc" -Q -CAPPLEIIROM "$ROOT/APPS/APPLEROM.PAS" "$W/cd/APPLE2/OS2ZERO.ROM" > "$W/APPLEROM.log" 2>&1 || { cat "$W/APPLEROM.log"; exit 1; }
+for F in "$ROOT"/IMAGE/APPLE2/*.PAS; do
+  B=$(basename "$F" .PAS)
+  "$W/os2pc" -Q -CAPPLEIIBIN "$F" "$W/cd/APPLE2/$B.BIN" > "$W/APPLE2_$B.log" 2>&1 || { cat "$W/APPLE2_$B.log"; exit 1; }
+done
+"$W/os2pc" -Q "$ROOT/APPS/APPLE2.PAS" "$W/cd/APPLE2.EXE" > "$W/APPLE2.log" 2>&1 || { cat "$W/APPLE2.log"; exit 1; }
+Exemples APPLE2 "$ROOT"/IMAGE/APPLE2/*.*
 # OS-9 Level I en fenetre et OS-9 Level I plein ecran (dossier Systeme
 # OS2-Zero) : un seul source, APPS/OS9.PAS, terminal OS-9 Level I du Color
 # Computer d'apres le terminal OS-9 de DEVENV.PAS (depot DEV-COOLS) ;

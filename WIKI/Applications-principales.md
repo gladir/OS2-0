@@ -184,6 +184,8 @@ Essais faits dans QEMU sur le CD en direct :
 
 <b>Nouveau (optimiseur d'OS2PC).</b> EXPLORER.PAS est compilé avec <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> (variables locales des boucles dans ESI, EDI et EBX, optimisations à lucarne) et ses petites routines d'accès à la mémoire (<code>RdB</code>, <code>RdW</code>, <code>RdL</code>, <code>WrB</code>, <code>WrW</code>, <code>WrL</code>, <code>MinI</code>, <code>MaxI</code>) reçoivent leurs paramètres en registres (<code>Register</code>), comme PMWIN, PMGPI et PMSHELL : 309 248 → 279 552 octets (−10 %). Essai dans QEMU : arbre, 492 objets de C:\ en grandes icônes et en Détails, fin de liste, RAMDISK.
 
+<b>Nouveau</b> : une image de disquette de l'Apple II (<b>.DSK</b>, <b>.DO</b> ou <b>.PO</b>, 140 Ko) ouvre l'émulateur Apple II en fenêtre, qui la met dans le lecteur 1 et démarre dessus (voir <a href="Programmes-Système#apple-ii-appsapple2pas">Apple II</a>).
+
 ## Paint (APPS/PAINT.PAS) : dessin bitmap
 
 
