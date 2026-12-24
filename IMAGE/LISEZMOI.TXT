@@ -5753,6 +5753,40 @@ plus de 9 Mo, et ce temps-la (noyau, FillChar) n'est pas du ressort de
 l'optimiseur. Sorties, bases .MDF et SQLCMD --selftest (227 sur 227)
 identiques octet pour octet avec l'ancien programme.
 
+SQLCMD (SQLCMD.EXE) : UPDATE, DELETE et CREATE INDEX executes (demande 171)
+---------------------------------------------------------------------------
+UPDATE, DELETE et CREATE INDEX etaient analyses mais jamais executes :
+le .MDF ne changeait pas, et "Supprimer l'enregistrement" de SQL
+Developer n'avait aucun effet sur une base .MDF. Ils modifient
+maintenant le fichier : WHERE complet, plusieurs lignes, TOP (n),
+SET col = expr (aussi +=, -=, *=, /=), conversions et bornes du type de
+la colonne, index UNIQUE verifie (Msg 2601), message "(n lignes
+affectees)" et @@ROWCOUNT comme sqlcmd. Nouveaux aussi : TRUNCATE TABLE,
+DROP TABLE, DROP INDEX, INSERT ... SELECT, expressions dans VALUES.
+Chaque instruction est atomique (journal des pages) et BEGIN TRAN,
+COMMIT, ROLLBACK et SAVE TRAN sont reels. Un index n'est que declare
+(pas d'arbre B) : seule la contrainte UNIQUE est appliquee.
+Corrige aussi : DISTINCT retire les doublons ; HAVING calcule ses
+agregats sur le groupe (il donnait un resultat vide) ; SUBSTRING et les
+autres fonctions ne rendent plus NULL ; ORDER BY a plusieurs cles,
+TOP WITH TIES, OFFSET/FETCH, COUNT/SUM/AVG(DISTINCT), AVG d'entiers,
+comparaison chaine/nombre, calcul INT qui deborde (Msg 8115), lignes de
+script de plus de 255 caracteres (le DELETE de SQL Developer).
+Vitesse : trois zones de resultats reservees une seule fois au lieu de
+9 Mo par instruction, tris par fusion d'un tableau d'indices. Dans QEMU
+(mode deterministe, disque virtuel E:, mediane de 3 tours) :
+  - 1000 INSERT (6 colonnes)      : 39540 -> 950 ms
+  - 1000 INSERT (5 colonnes)      : 39570 -> 700 ms
+  - 8 SELECT                      :  1780 -> 640 ms
+  - UPDATE, DELETE, INDEX, SELECT :   850 -> 510 ms
+  - boucle WHILE de 50 tours      :  5960 -> 80 ms
+  - 20 lancements de SQLCMD -q    :  3160 -> 2070 ms
+  - total                         : 91170 -> 5040 ms
+SQLCMD --selftest : 259 sur 259 (Linux et OS2-Zero) ; 81 requetes
+comparees avec SQLite (meme resultat). Limites : 1000 lignes lues par
+table, chaines de 120 caracteres dans une expression, pas de
+sous-requete, de WITH (CTE) ni de SELECT INTO.
+
 PascalFlow (PF.EXE, dossier Developer Kit)
 -----------------------------------------
 Flux d'automatisation dans l'esprit de Power Automate, avec l'apparence
