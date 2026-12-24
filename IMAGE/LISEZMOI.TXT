@@ -5975,6 +5975,27 @@ fichier : DIR | GREP -i "\.exe$", TYPE A.TXT | GREP -c mot, GREP mot <
 A.TXT. Code de retour 0 trouve, 1 rien, 2 erreur. Dans CMD.EXE, un | ou
 un > entre guillemets n'est plus un tube ni une redirection.
 
+Commande EDIT
+-------------
+EDIT [/ASCII128] [fichier] est un editeur de texte plein ecran en mode
+texte, a la maniere de l'editeur de MS-DOS : portage d'EDIT.PAS du depot
+Pasdows95. Il fonctionne en session plein ecran (Invite de commandes
+OS/2, puis EDIT ; souris dans les menus et le texte) et dans une fenetre
+OS/2 (Fenetre OS/2, puis EDIT, ou l'objet Edit (mode texte) du dossier
+Productivite). Menus Fichier (Nouveau, Ouvrir, Sauvegarde, Sauvegarde
+sous, Fermer, Imprimer, Sortir), Edition (Couper, Copier, Coller,
+Efface), Recherche (Recherche, F3, Remplace), Vue (fenetre fragmentee,
+F6), Options (Ajustements, Couleurs) et Aide (F1). Alt, F10 ou
+Alt+lettre ouvrent les menus ; Maj+deplacement selectionne ; Ctrl+X,
+Ctrl+C, Ctrl+V utilisent le presse-papiers du systeme ; Echap quitte.
+Noms longs, fichiers de toute taille, lignes de 254 caracteres au plus.
+Dans une fenetre OS/2, Maj+Inser, Ctrl+Inser, Maj+Haut/Bas et F10
+appartiennent a la fenetre. EDIT /? : aide ; EDIT /TEST : essais
+automatiques (resultats sur COM1).
+Corrige : dans une fenetre OS/2, Ctrl+fleches, Ctrl+Debut, Ctrl+Fin et
+Maj/Ctrl/Alt+F1..F12 arrivent maintenant aux programmes en mode texte
+(PMVIOP.DLL).
+
 Bash
 ----
 BASH.EXE est l'interpreteur de commandes bash d'Unix (compatible bash 5.2),

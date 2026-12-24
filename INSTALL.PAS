@@ -8975,6 +8975,10 @@ Begin
           { commande GREP (portee de LINUX-0 : motifs dans les fichiers ou
             l'entree standard, a droite d'un tube) }
           (U = 'GREP.EXE') Or
+          { commande EDIT (EDIT.PAS, portage d'EDIT.PAS de Pasdows95) :
+            editeur de texte en mode texte, plein ecran ou fenetre OS/2 ;
+            objet Edit du dossier Productivite }
+          (U = 'EDIT.EXE') Or
           { dossier Systeme OS2-Zero : Bash plein ecran et Bash en fenetre
             (BASH.PAS, interpreteur bash) }
           (U = 'BASH.EXE') Or

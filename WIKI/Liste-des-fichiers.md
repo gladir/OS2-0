@@ -103,6 +103,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande (portée du dépôt corail) copie des fichiers dans une image de disquette ou de disque FAT12/FAT16 (fichier .IMG brut, format lu dans le secteur d'amorce) : <code>DISKPC image.img fichier1 [fichier2 ...] [/SYS:fichier]</code>.</td>
 		</tr>
 		<tr>
+			<td><b>EDIT.PAS</b></td>
+			<td>Commande EDIT (objet Edit (mode texte) du dossier Productivité) : éditeur de texte plein écran en mode texte, portage d'EDIT.PAS du dépôt Pasdows95 (clone de l'éditeur de MS-DOS) avec ses menus Fichier, Edition, Recherche, Vue, Options et Aide ; en session plein écran (souris) ou dans une fenêtre OS/2 ; sélection, presse-papiers du système, recherche et remplacement, fenêtre fragmentée, impression ; <code>EDIT /TEST</code> (essais sur COM1).</td>
+		</tr>
+		<tr>
 			<td><b>EDLIN.PAS</b></td>
 			<td>Cette commande permet de lancer l'éditeur en ligne de commande.</td>
 		</tr>

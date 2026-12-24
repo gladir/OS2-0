@@ -1483,6 +1483,32 @@ DOSKEY /SHELL
 :p.Rappel et &ea.dition des commandes tap&ea.es. Le mode r&ea.sident de DOS n'existe pas sous OS2-Zero &colon. seul DOSKEY /SHELL est gard&ea..
 :p.Tapez :hp2.DOSKEY /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_KEYS.KEYS:elink..
+:h2 res=270 id=C_EDIT.EDIT
+:i1.EDIT
+:i1.&ea.diteur de texte plein &ea.cran
+:p.:hp2.EDIT:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+EDIT [/ASCII128] [[unit&ea.&colon.][chemin]nomfich]
+EDIT /TEST
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.nomfich:ehp2.
+:pd.fichier &ag. ouvrir (noms longs accept&ea.s) ; un fichier qui n'existe pas est cr&ea.&ea. &ag. la premi&eg.re sauvegarde
+:pt.:hp2./ASCII128:ehp2.
+:pd.cadres dessin&ea.s avec les caract&eg.res - | +
+:pt.:hp2./TEST:ehp2.
+:pd.essais automatiques, r&ea.sultats sur le port s&ea.rie COM1
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.&Ea.diteur de texte en mode texte &ag. la mani&eg.re de l'&ea.diteur de MS-DOS (portage d'EDIT.PAS de Pasdows95), en session plein &ea.cran ou dans une fen&ec.tre OS/2 &colon. menus Fichier, Edition, Recherche, Vue, Options et Aide (Alt, F10 ou Alt+lettre), s&ea.lection par Maj+d&ea.placement, presse-papiers du syst&eg.me (Ctrl+X, Ctrl+C, Ctrl+V), recherche et remplacement (F3), fen&ec.tre fragment&ea.e (F6), souris en plein &ea.cran. F1 affiche les touches.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+EDIT D&colon.\NOTES.TXT
+:exmp.
+:p.Tapez :hp2.EDIT /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_EDLIN.EDLIN:elink..
 :h2 res=163 id=C_EDLIN.EDLIN
 :i1.EDLIN
 :i1.&ea.diteur de lignes
