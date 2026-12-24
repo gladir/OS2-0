@@ -824,6 +824,11 @@ REM Aide du bureau (BUREAU.INF) : livre illustre ouvert par le bouton Aide (?)
 REM du LaunchPad, F1 sur le bureau, l'article Aide du menu du bureau et l'objet
 REM Aide du bureau ; images : captures en BMP de 16 couleurs de IMAGE\VIEW\BUREAU\
 ..\BUILD\IPFC /Q ..\IMAGE\VIEW\BUREAU.IPF ..\BUILD\CD\BUREAU.INF
+REM Reference des API d'OS2-Zero (APIREF.INF) : chaque DLL et pilote du
+REM systeme et chaque fonction exportee (declaration Pascal, parametres, valeur
+REM rendue, ce que fait OS2-Zero, exemples), d'apres DLL\*.PAS et le noyau ;
+REM objet Reference des API du dossier Developer Kit (VIEW APIREF)
+..\BUILD\IPFC /Q ..\IMAGE\VIEW\APIREF.IPF ..\BUILD\CD\APIREF.INF
 IF ERRORLEVEL 1 GOTO ERREUR
 REM Dossier Loisirs : Flight (APPS\FLIGHT.PAS), simulateur de vol de FLIGHT.PAS
 REM du depot AVIONIX porte sur Presentation Manager (menus et boites de dialogue

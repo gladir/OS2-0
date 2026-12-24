@@ -1147,6 +1147,11 @@ echo "== VIEW (OS2PC : APPS/VIEW.PAS ; IPFC : CMDREF.INF, VIEW.INF)"
 # Aide du bureau ; images (:artwork.) : captures en BMP de 16 couleurs de
 # IMAGE/VIEW/BUREAU/, rangees dans le .INF par IPFC
 "$W/ipfc" /Q "$ROOT/IMAGE/VIEW/BUREAU.IPF" "$W/cd/BUREAU.INF" || exit 1
+# Reference des API d'OS2-Zero (APIREF.INF) : chaque DLL et pilote du
+# systeme et chaque fonction exportee (declaration Pascal, parametres, valeur
+# rendue, ce que fait OS2-Zero, exemples), d'apres DLL/*.PAS et le noyau ;
+# objet Reference des API du dossier Developer Kit (VIEW APIREF)
+"$W/ipfc" /Q "$ROOT/IMAGE/VIEW/APIREF.IPF" "$W/cd/APIREF.INF" || exit 1
 # Dossier Loisirs : Flight (APPS/FLIGHT.PAS), simulateur de vol de FLIGHT.PAS
 # du depot AVIONIX porte sur Presentation Manager : vue 3D (cockpit, exterieure,
 # tour de controle, carte), instruments, physique des fiches .FLT, pilote et

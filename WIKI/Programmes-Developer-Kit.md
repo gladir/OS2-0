@@ -6,6 +6,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Pascal Developer (PASDEV.PAS) et dossier Developer Kit](#pascal-developer-pasdevpas-et-dossier-developer-kit)
 - [Pascal Developer : 55 exemples (IMAGE/PASCAL, C:\PASCAL)](#pascal-developer--55-exemples-imagepascal-cpascal)
 - [Pascal Developer : Aide → Index, référence du langage (IMAGE/VIEW/PASCAL.IPF)](#pascal-developer--aide--index-référence-du-langage-imageviewpascalipf)
+- [Référence des API d'OS2-Zero (IMAGE/VIEW/APIREF.IPF)](#référence-des-api-dos2-zero-imageviewapirefipf)
 - [Télécharger le code source d'OS2-Zero (GETSRC.PAS)](#télécharger-le-code-source-dos2-zero-getsrcpas)
 - [OS2-Zero Debugger (APPS/OS2DBG.PAS)](#os2-zero-debugger-appsos2dbgpas)
 - [Web Developer (APPS/WEBDEV.PAS)](#web-developer-appswebdevpas)
@@ -250,6 +251,35 @@ Un message trop long pour la barre d'état (écran de 640 points) recouvre maint
 <img width="640" height="480" alt="OS2-Zero : le programme Presentation Manager minimal du livre, compilé et exécuté" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EXEMPLE_PM_MINIMAL.png" />
 
 <b>Essais dans QEMU</b> : Aide → Index puis une entrée (LongInt, Append) ; Ctrl+F1 sur WriteLn, Crt, Begin, <code>$R</code> et sur un mot inconnu (l'index s'affiche avec le message) ; Mots réservés puis le lien For ; Sommaire ; recherche Ctrl+S « DosError » ; le programme PM minimal du livre s'ouvre et se ferme par Alt+F4. Non essayé : le message « PASCAL.INF introuvable » (le CD d'essai est en lecture seule).
+
+## Référence des API d'OS2-Zero (IMAGE/VIEW/APIREF.IPF)
+
+<img width="640" height="480" alt="Référence des API d'OS2-Zero ouverte dans VIEW : page d'introduction et table des matières des DLL" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/APIREF.png" />
+
+**Nouveau** : le dossier Developer Kit contient l'objet **Référence des API**, un livre en ligne (**APIREF.INF**, ouvert par VIEW) qui décrit chacune des bibliothèques (DLL), des familles de pilotes et des systèmes de fichiers d'OS2-Zero, et **chacune des fonctions qu'ils exportent** : 59 pages de bibliothèques et 3 007 pages de fonctions (3 162 sujets, 3 782 entrées d'index, environ 1,9 Mo). Les pages ont été écrites d'après le code source de chaque DLL (`DLL/*.PAS`) et du noyau (`KERNEL/OS2KRNL.PAS`) : elles documentent ce que fait vraiment OS2-Zero, et une fonction qui n'est qu'un bouchon (qui rend 0 ou une erreur sans rien faire) le dit.
+
+Pour chaque fonction, la page donne :
+
+<ul>
+<li>la <b>déclaration Pascal</b> telle qu'un programme d'OS2-Zero l'écrit pour OS2PC (<code>Function DosOpen(...) : LongInt; External 'DOSCALLS';</code>, paramètres de 32 bits, importation par nom) ;</li>
+<li>les <b>paramètres</b> et la <b>valeur rendue</b> ;</li>
+<li>la <b>description</b>, puis <b>Dans OS2-Zero</b> : ce que fait l'implantation, ses limites, les codes d'erreur ;</li>
+<li>pour les fonctions d'usage courant, un ou deux <b>exemples</b> ;</li>
+<li>des liens <b>Voir aussi</b> vers les fonctions voisines.</li>
+</ul>
+
+La page de chaque DLL présente son rôle, la façon de l'importer, ses limites, et la liste de toutes ses fonctions par thème. Le livre couvre : DOSCALLS.DLL et le noyau (exports Win32, <code>Krn*</code> et <code>FSH_*</code> sous le nom DOSCALLS.DLL), API16, SESMGR, OS2SM, QUECALLS, NAMPIPES, MSG, NLS, MONCALLS, RMINFO, FKA, PMWIN, PMGPI, PMMERGE, PMSHAPI, PMDRAG, PMWP, PMCTLS, PMPIC, HELPMGR, PMSPL, SPOOLCP, VIOCALLS, KBDCALLS, MOUCALLS, PMVIOP, LIBUNI, W32GUI, les polices à double octet (DBCSCHS, DBCSJPN, DBCSKOR), ISCII, OPENGL, TCPIP32, TLS32, les pilotes réseau (interface <code>NETREQUEST</code> : E1000, ENA, PCNET, XENNET), les systèmes de fichiers installables (interface FSD : HPFS.IFS, FAT32.IFS, NTFS.IFS, SMB.IFS, VBOXSF.IFS), GAMEPAD, GAMERS, GAMENET, CAMERA, MDM et les pilotes de cartes son (SBAUDIO, ESAUDIO, ICHAUDIO), VBOXGST et VMWTOOLS.
+
+Pages générales en tête du livre : **Appeler une API** (directive <code>External</code>, convention d'appel, importation par nom, chargement des DLL, <code>DosLoadModule</code>), **Types et handles** (HWND, HPS, PSZ, POINTL, RECTL, QMSG... tous de 32 bits), **Codes d'erreur** (tableau des codes rendus par le noyau et DOSCALLS), **Programme PM minimal** (un programme Presentation Manager complet, qui se compile tel quel avec OS2PC) et **Liste des DLL**.
+
+<img width="640" height="480" alt="Objet Référence des API dans le dossier Developer Kit" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/APIREF_DEVKIT.png" />
+
+Utilisation : double clic sur l'objet du Developer Kit (ou `VIEW APIREF`) ; `VIEW APIREF DosOpen` ouvre directement la page d'une fonction ; l'onglet Index (ou `VIEW APIREF /INDEX`) liste toutes les fonctions par ordre alphabétique, et Services → Rechercher trouve un mot dans tout le livre.
+
+<img width="640" height="480" alt="VIEW APIREF DosOpen : page de la fonction DosOpen (syntaxe, paramètres)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/APIREF_DOSOPEN.png" />
+<img width="640" height="480" alt="Page Programme PM minimal : programme Presentation Manager complet" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/APIREF_PM.png" />
+
+Le livre est compilé à la construction par IPFC (`IMAGE/VIEW/APIREF.IPF` → `APIREF.INF`, une ligne dans `KERNEL/BUILD.sh` et `KERNEL/BUILD.BAT`) ; la taille maximale d'une source d'IPFC passe de 4 à 8 millions d'octets pour lui. VIEW n'affiche pas plus de 250 liens par page : la liste des fonctions de PMGPI.DLL est donc coupée en deux pages. Essayé dans OS2-Zero (QEMU) : l'objet du Developer Kit ouvre le livre, `VIEW APIREF DosOpen` ouvre la page de DosOpen, et le programme de la page Programme PM minimal, compilé par OS2PC, ouvre bien sa fenêtre « Bonjour, OS2-Zero ! ».
 
 ## Télécharger le code source d'OS2-Zero (GETSRC.PAS)
 

@@ -529,6 +529,9 @@ Const
     CloneDRAW), dessin assiste par ordinateur : plan bleu nuit quadrille,
     maison en traits blancs, ligne de cote rouge et crayon jaune }
   IC_AUTRACAD = 309;
+  { Developer Kit : Reference des API d'OS2-Zero (APIREF.INF, lu par VIEW) :
+    livre bleu ferme, titre API en blanc, onglets de couleur sur la tranche }
+  IC_APIREF = 320;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4; CBS_OWNERDRAW = $0100;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -22710,6 +22713,10 @@ Begin
           exemples dans C:\QBASIC }
         If FileExists('C:\QBASIC.EXE') Then
           Dummy := NewItem(V, IC_QBASIC, OB_GAME, 'Zero QBasic', 'C:\QBASIC.EXE');
+        { Reference des API d'OS2-Zero : livre APIREF.INF (chaque DLL et
+          chaque fonction exportee, avec des exemples), ouvert par VIEW }
+        If FileExists('C:\APIREF.INF') And FileExists('C:\VIEW.EXE') Then
+          Dummy := NewItem(V, IC_APIREF, OB_GAME, 'R'#130'f'#130'rence des API', 'C:\APIREF.INF');
         { Zero C# Developer : EDI du compilateur Zero C# (CSC.EXE, cibles
           OS/2, Windows et DOS), exemples dans C:\CSHARP }
         If FileExists('C:\CSDEV.EXE') Then
@@ -25531,6 +25538,28 @@ Begin
         GLn(Hps, X + 18, Y + 17, X + 25, Y + 17, CLR_DARKGRAY);
         GLn(Hps, X + 18, Y + 14, X + 26, Y + 14, CLR_DARKGRAY);
         GLn(Hps, X + 18, Y + 11, X + 24, Y + 11, CLR_DARKGRAY);
+      End;
+    IC_APIREF :
+      Begin
+        { livre de reference ferme : couverture bleu fonce, tranche de
+          pages blanches, titre API en blanc, onglets rouge, jaune et vert }
+        GBox(Hps, X + 5, Y + 2, X + 27, Y + 4, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 4, Y + 4, X + 26, Y + 29, CLR_DARKBLUE, DRO_FILL);
+        GBox(Hps, X + 4, Y + 2, X + 27, Y + 29, CLR_BLACK, DRO_OUTLINE);
+        GLn(Hps, X + 7, Y + 4, X + 7, Y + 29, CLR_BLUE);
+        GBox(Hps, X + 27, Y + 22, X + 30, Y + 25, CLR_RED, DRO_FILL);
+        GBox(Hps, X + 27, Y + 16, X + 30, Y + 19, CLR_YELLOW, DRO_FILL);
+        GBox(Hps, X + 27, Y + 10, X + 30, Y + 13, CLR_GREEN, DRO_FILL);
+        { lettres A P I en traits blancs }
+        GLn(Hps, X + 10, Y + 14, X + 12, Y + 22, CLR_WHITE);
+        GLn(Hps, X + 12, Y + 22, X + 14, Y + 14, CLR_WHITE);
+        GLn(Hps, X + 11, Y + 17, X + 13, Y + 17, CLR_WHITE);
+        GLn(Hps, X + 16, Y + 14, X + 16, Y + 22, CLR_WHITE);
+        GLn(Hps, X + 16, Y + 22, X + 19, Y + 22, CLR_WHITE);
+        GLn(Hps, X + 19, Y + 22, X + 19, Y + 18, CLR_WHITE);
+        GLn(Hps, X + 19, Y + 18, X + 16, Y + 18, CLR_WHITE);
+        GLn(Hps, X + 22, Y + 14, X + 22, Y + 22, CLR_WHITE);
+        GLn(Hps, X + 10, Y + 9, X + 22, Y + 9, CLR_PALEGRAY);
       End;
     IC_MANETTE :
       Begin
@@ -30688,6 +30717,10 @@ Begin
         CMDREF.INF (sans argument, il n'affichait que sa syntaxe) }
       If (UpStr(It(K)^.Path) = 'C:\VIEW.EXE') And FileExists('C:\CMDREF.INF') Then
         RunPm(It(K)^.Path, 'C:\CMDREF.INF')
+      { livre en ligne (.INF, ex. Reference des API) : ouvert par VIEW }
+      Else If (Length(It(K)^.Path) > 4) And
+              (UpStr(Copy(It(K)^.Path, Length(It(K)^.Path) - 3, 4)) = '.INF') Then
+        RunPm('C:\VIEW.EXE', It(K)^.Path)
       Else If IsPmProgram(It(K)^.Path) Then RunPm(It(K)^.Path, '')
       Else RunWindowOf(It(K)^.Path, It(K)^.Name, DirOf(It(K)^.Path));
     End;

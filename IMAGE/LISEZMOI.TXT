@@ -5992,6 +5992,19 @@ les directives de compilation, les erreurs et l'appel de l'API d'OS/2
 ce qui ne fonctionne pas encore : Exit(Valeur), routine passee en
 parametre, $H+, NewStr, SANE, Graph.
 
+Reference des API d'OS2-Zero (APIREF.INF, source IMAGE\VIEW\APIREF.IPF)
+---------------------------------------------------------------------
+Objet Reference des API du dossier Developer Kit (VIEW APIREF) : chacune
+des 59 bibliotheques, familles de pilotes et systemes de fichiers du
+systeme (DOSCALLS, noyau, PMWIN, PMGPI, PMMERGE, VIOCALLS, TCPIP32,
+TLS32, HPFS.IFS, FAT32.IFS...) et chacune des 3 007 fonctions qu'ils
+exportent, d'apres leur code source : declaration Pascal pour OS2PC,
+parametres, valeur rendue, ce que fait vraiment OS2-Zero (une fonction
+qui n'est qu'un bouchon le dit), exemples et liens. Pages generales :
+appeler une API, types et handles, codes d'erreur, programme PM minimal
+(complet, se compile tel quel), liste des DLL. VIEW APIREF DosOpen ouvre
+directement la page d'une fonction ; VIEW APIREF /INDEX ouvre l'index.
+
 LaunchPad (LAUNCHPD.EXE)
 ------------------------
 Le LaunchPad d'OS/2 Warp 3 (source LAUNCHPAD.PAS) est lance par
