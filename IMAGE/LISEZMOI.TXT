@@ -2175,6 +2175,20 @@ traditionnels, composant Jeux de l'installation) :
   Mahjongg Solitaire (MAHJONGG.EXE) : 144 tuiles, disposition de la
   tortue (5 etages) ; retirer les paires de tuiles libres ; donnes
   toujours faisables ; I indice, Ctrl+Z annuler, recommencer.
+  Nouveau (demande 157) : curseur rouge d'une tuile libre a l'autre
+  (fleches, Entree ou Espace pour choisir, Echap pour annuler) ;
+  manette de jeu (GAMEPAD.DLL) : croix ou stick le curseur, A choisir,
+  B annuler le choix, X indice, Y annuler, LB/RB tuile libre
+  precedente/suivante, Menu (Start) nouvelle partie, Affichage
+  recommencer (confirmation par A dans la barre d'etat), vibrations ;
+  sons (claquement, carillon de paire, erreur douce, tuile bloquee,
+  melange, airs de victoire et de fin sans coup) ; musique de fond
+  originale de style chinois (gamme pentatonique de re, guzheng, flute
+  de bambou, bourdon, bol chantant, 51 s en boucle), melangee aux sons
+  dans un flux de MDM.DLL, arretee quand la fenetre est reduite ou
+  inactive. Menu Options : Sons, Musique de fond, manette, vibrations,
+  Etat de la manette ; reglages gardes dans OS2.INI. /NOSOUND,
+  /NOMUSIC, /TEST (33 essais sur COM1).
   Sudoku (SUDOKU.EXE) : grille de 9 x 9 a solution unique, construite au
   hasard (Facile, Moyen, Difficile) ; cliquer une case puis un chiffre du
   pave ou taper 1 a 9 ; bouton 2, Suppr ou Espace : effacer ; chiffres
