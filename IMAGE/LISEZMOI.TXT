@@ -2155,6 +2155,14 @@ traditionnels, composant Jeux de l'installation) :
   ou a deux joueurs ; cliquer une case ou fleches et Entree ; H indices,
   Ctrl+Z annuler, F2 nouvelle partie ; passe automatique. Porte du
   prototype OTHELLO.PAS de 7iles. /AUTO : l'ordinateur joue seul.
+  Nouveau (demande 160) : sons (pion pose, retournements en cascade,
+  coup refuse, passe, air de fin de partie ; Partie -> Sons) ; manette
+  de jeu (menu Manette : croix ou stick deplacent le curseur de case,
+  A joue, B annule, X ou Y indices, Start nouvelle partie) ; mode
+  Demonstration (Partie -> Demonstration ou D : l'ordinateur joue contre
+  lui-meme, un coup toutes les 0,8 s ; un clic, une touche ou le menu
+  l'arrete). Reglages dans OTHELLO.INI. /NOSOUND ; /TEST : essais sur
+  COM1.
   TileMan (TILEMAN.EXE) : conquete de terrain ; sortir de son
   territoire (bleu) en laissant une trace (cyan) et y revenir : les
   zones fermees sans ennemi sont conquises ; eviter les ennemis rouges ;
