@@ -664,7 +664,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/C64.PAS</b></td>
-			<td>Émulateur C64 (dossier Système OS2-Zero, objets « Fenêtre C64 » et « C64 plein écran ») : 6510 (instructions officielles et non documentées, mode décimal, cycles), VIC-II (texte, bitmap, multicolore, sprites, interruption de ligne), SID (trois voix, ADSR, son par MDM.DLL), deux CIA ; lecteur 8 = <code>C:\C64</code> ou une image <code>.D64</code> ; ouvre les <code>.PRG</code>, <code>.D64</code>, <code>.T64</code> et <code>.BAS</code> ; démarre sur la ROM maison <code>C:\C64ROM.BIN</code> (une autre ROM peut être chargée). <code>C64 /TEST</code> : essais sur COM1. Voir <a href="Programmes-Système#émulateur-c64-appsc64pas">Émulateur C64</a>.</td>
+			<td>Émulateur C64 (dossier Système OS2-Zero, objets « Fenêtre C64 » et « C64 plein écran ») : 6510 (instructions officielles et non documentées, mode décimal, cycles), VIC-II (texte, bitmap, multicolore, sprites, interruption de ligne), SID (trois voix, ADSR, son par MDM.DLL), deux CIA ; lecteur 8 = <code>C:\C64</code> ou une image <code>.D64</code> (lue et écrite : SAVE, fichiers SEQ, canal 15 S:, R:, C:, N:, V ; Nouvelle image .D64, protection en écriture) ; ouvre les <code>.PRG</code>, <code>.D64</code>, <code>.T64</code> et <code>.BAS</code> ; démarre sur la ROM maison <code>C:\C64ROM.BIN</code> (une autre ROM peut être chargée). <code>C64 /TEST</code> : essais sur COM1. Voir <a href="Programmes-Système#émulateur-c64-appsc64pas">Émulateur C64</a>.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/C64ROM.PAS</b></td>

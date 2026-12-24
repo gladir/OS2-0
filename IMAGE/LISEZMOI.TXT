@@ -6631,7 +6631,7 @@ ROM accepte une image de 20480 octets (BASIC, KERNAL, caracteres) ou de
 
 Lecteur 8 : le repertoire C:\C64 (LOAD"$",8 donne le catalogue,
 LOAD"NOM",8 et SAVE"NOM",8 lisent et ecrivent NOM.PRG), ou une image de
-disquette .D64 ouverte (lecture). L'imprimante (4) ecrit
+disquette .D64 ouverte (lecture et ecriture). L'imprimante (4) ecrit
 C:\C64\IMPRIM.TXT. Fichier, Ouvrir un programme (Ctrl+O) : .PRG (charge
 et lance), .D64 (LOAD"*",8,1 puis RUN), .T64 (premier programme de la
 bande), .BAS (listing tape au clavier) ; aussi "C64 fichier", un double
@@ -6644,6 +6644,23 @@ sur le pave numerique (port 2 ou 1). Exemples dans C:\C64 : BONJOUR.PRG
 sprite), PREMIERS.BAS, COULEURS.BAS, GAMME.BAS, avec leurs sources.
 C64 /TEST : essais sur COM1 (ROM maison, BASIC, BONJOUR.PRG, lecteur 8).
 C64 /? : la syntaxe.
+
+Nouveau (demande 151) : ecriture des images .D64. Une image .D64 du
+lecteur 8 se lit et s'ecrit comme une disquette du 1541 : SAVE"NOM",8
+(SAVE"@0:NOM",8 remplace), OPEN 2,8,2,"NOM,S,W" puis PRINT#2 et CLOSE 2
+(,A ajoute), canal 15 : S:NOM (effacer, blocs rendus a la BAM),
+R:NOUVEAU=ANCIEN, C:COPIE=NOM, N:NOM,ID (formater), V (valider), I, UJ.
+Messages du lecteur sur le canal 15 : 26 WRITE PROTECT ON, 62 FILE NOT
+FOUND, 63 FILE EXISTS, 72 DISK FULL... (la ligne d'etat les affiche
+aussi). Format du 1541 : BAM en 18/0, repertoire en 18/1, entrelacement
+de 10 secteurs a partir des pistes 17 et 19, 664 blocs libres sur une
+image vide ; images de 35 pistes (174848 octets, 175531 avec les octets
+d'erreur) et de 40 pistes (196608, 197376). Chaque fichier ferme est
+recopie aussitot dans l'image (fichier temporaire NOM.D6$, puis
+remplacement). Fichier, Nouvelle image .D64 cree une image vide ;
+Proteger la disquette en ecriture l'interdit (d'office pour une image
+sur CD-ROM ou sur la disquette A:). C64 /TEST essaie tout cela sur une
+image de 35 et de 40 pistes.
 
 OS-9 Level I (OS9.EXE)
 ----------------------
