@@ -5676,6 +5676,24 @@ de colonnes) peut etre ainsi modifie ; sinon une boite le dit. Si le
 serveur ne supprime rien (ligne modifiee entre-temps) ou refuse, la
 grille ne change pas.
 
+SQLCMD (SQLCMD.EXE) : optimiseur d'OS2PC (nouveau, demande 167)
+---------------------------------------------------------------
+SQLCMD.EXE (source SQLCMD.PAS, copie de DEV-COOLS) lit et ecrit les
+fichiers .MDF de SQL Server sans serveur : SQLCMD -S base.mdf -q
+"requete" ou -i script.sql [-o sortie.txt], SQLCMD --createmdf=base.mdf,
+SQLCMD --selftest. SQL Developer le lance pour chaque instruction.
+Il est maintenant compile avec l'optimiseur d'OS2PC ({$OPTIMIZATION
+REGVAR,PEEPHOLE}, ignore par Free Pascal) et quinze petites routines
+(types SQL, valeurs NULL, ecriture des pages, jetons du parseur, tris)
+recoivent leurs parametres en registres (Register). SQLCMD.EXE : 749568
+-> 672768 octets. Dans QEMU (mode deterministe, disque virtuel E:) :
+8 SELECT 1840 -> 1780 ms (-3 %), 20 lancements de SQLCMD -q 3230 ->
+3160 ms (-2 %) ; 1000 INSERT (40 s) et une boucle WHILE ne changent pas :
+chaque INSERT, SET ou PRINT cree et remet a zero un jeu de resultats de
+plus de 9 Mo, et ce temps-la (noyau, FillChar) n'est pas du ressort de
+l'optimiseur. Sorties, bases .MDF et SQLCMD --selftest (227 sur 227)
+identiques octet pour octet avec l'ancien programme.
+
 PascalFlow (PF.EXE, dossier Developer Kit)
 -----------------------------------------
 Flux d'automatisation dans l'esprit de Power Automate, avec l'apparence
@@ -7040,6 +7058,13 @@ l'optimiseur : connexion HTTPS -24 %, chiffrement AES-GCM -31 %, pages
 PSP -15 % et PHP -12 %. Dans les tres grandes routines (boucle de la
 machine des pages), le generateur de code se sert deja d'EBX, ESI et
 EDI : aucune variable n'y va dans un registre (lucarne seulement).
+Corrige (demande 167) : avec la verification des bornes ({$R+}, le
+reglage par defaut sans {$R-}), Inc d'une variable de 8 ou 16 bits dans
+une routine optimisee ecrivait a une adresse quelconque (EBX) au lieu de
+la variable : la garde des bornes, placee entre la lecture et
+l'ecriture, etait prise pour la fin de l'instruction (RvNormalize).
+OS2PC la reconnait maintenant (RvRangeGuard). SQLCMD.EXE en avait 41 ;
+les autres modules optimises (avec {$R-}) ne changent pas.
 
 Mariage (MARIAGE.EXE ; source APPS\MARIAGE.PAS)
 -----------------------------------------------

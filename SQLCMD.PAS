@@ -536,6 +536,30 @@ Program SQLCMD;
 {$ENDIF}
 {$I-}
 
+{ Optimiseur d OS2PC (demande 167) : dans les routines qui contiennent une
+  boucle, les variables locales et les parametres de 32 bits les plus
+  employes restent dans ESI, EDI ou EBX (REGVAR), et les optimisations a
+  lucarne (PEEPHOLE) retirent les relectures et les transferts inutiles
+  (voir OS2PC.PAS, RvFlush). Les petites routines appelees sans arret
+  recoivent leurs parametres dans EAX, EDX et ECX (directive Register) :
+  categorie, taille et longueur variable d un type SQL (SqlTypeCategory,
+  SqlTypeFixedSize, SqlTypeIsVariable), mise a NULL d une valeur
+  (InitSqlValue), ecriture des mots dans une page (WriteWord, WriteLong),
+  lecture et ecriture d une page (ReadPage, WritePage), ajout d une ligne
+  (AppendRowToPage), jetons et mots-cles du parseur (TokIs, KwIs), arbre
+  syntaxique (AddChild), tris des lignes et des fonctions de fenetre
+  (QEQuickSort, QEWinQuickSort, QEWinCompare). Free Pascal ne voit pas la
+  directive (essais sous Linux : meme code qu avant) ; il accepte Register,
+  sa convention par defaut. SQLCMD garde la verification des bornes
+  (pas de directive R-) : il faut l OS2PC de la demande 167, qui traverse la garde
+  des bornes au milieu d un Inc (RvRangeGuard) ; l ancien optimiseur
+  ecrivait Inc(I) d un Integer de 16 bits a l adresse contenue dans EBX
+  (ParseArgs ne finissait pas). Mesures et limites : WIKI/Commandes.md
+  (SQLCMD, demande 167). }
+{$IFDEF OS2PC}
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
+
 { ============================================================
   CONSTANTES
   ============================================================ }
@@ -1931,13 +1955,13 @@ End;
   prives de CreateMinimalMdf, qui operent sur un PageBuf local et
   restent inchanges). ------------------------------------------- }
 
-Procedure WriteWord(Var Buf : TMdfPageBuf; Ofs : Integer; Val : Word);
+Procedure WriteWord(Var Buf : TMdfPageBuf; Ofs : Integer; Val : Word); Register;
 Begin
   Buf[Ofs]     := Val And $FF;
   Buf[Ofs + 1] := (Val Shr 8) And $FF;
 End;
 
-Procedure WriteLong(Var Buf : TMdfPageBuf; Ofs : Integer; Val : LongInt);
+Procedure WriteLong(Var Buf : TMdfPageBuf; Ofs : Integer; Val : LongInt); Register;
 Begin
   Buf[Ofs]     := Val And $FF;
   Buf[Ofs + 1] := (Val Shr 8) And $FF;
@@ -2021,7 +2045,7 @@ End;
 { ---- Lire une page par numero -------------------------------- }
 
 Function ReadPage(PageNum : LongInt;
-                  Var Buf : TMdfPageBuf) : Boolean;
+                  Var Buf : TMdfPageBuf) : Boolean; Register;
 Var
   BytesRead : {$IFDEF FPC}LongInt{$ELSE}Word{$ENDIF};
   TargetOfs : LongInt;
@@ -2047,7 +2071,7 @@ End;
   Persistance reelle CREATE TABLE/INSERT (2026-09-05). ----------- }
 
 Function WritePage(PageNum : LongInt;
-                   Var Buf : TMdfPageBuf) : Boolean;
+                   Var Buf : TMdfPageBuf) : Boolean; Register;
 Var
   BytesWritten : {$IFDEF FPC}LongInt{$ELSE}Word{$ENDIF};
   TargetOfs : LongInt;
@@ -3122,7 +3146,7 @@ End;
 
 Function AppendRowToPage(PageNum : LongInt;
                           Var RowBuf : TMdfPageBuf;
-                          RowLen : Word) : Boolean;
+                          RowLen : Word) : Boolean; Register;
 Var
   Buf      : TMdfPageBuf;
   Hdr      : TMdfPageHeader;
@@ -3705,7 +3729,7 @@ End;
 
 { ---- Categorie d un type SQL Server par xtype ---------------- }
 
-Function SqlTypeCategory(XT : Byte) : Byte;
+Function SqlTypeCategory(XT : Byte) : Byte; Register;
 Begin
   Case XT Of
     XT_TINYINT, XT_SMALLINT, XT_INT, XT_BIGINT, XT_BIT :
@@ -3731,7 +3755,7 @@ End;
 
 { ---- Taille fixe d un type SQL Server (0 si variable) -------- }
 
-Function SqlTypeFixedSize(XT : Byte) : Word;
+Function SqlTypeFixedSize(XT : Byte) : Word; Register;
 Begin
   Case XT Of
     XT_BIT         : SqlTypeFixedSize := 1;
@@ -3755,7 +3779,7 @@ End;
 
 { ---- Type a longueur variable ? ------------------------------ }
 
-Function SqlTypeIsVariable(XT : Byte) : Boolean;
+Function SqlTypeIsVariable(XT : Byte) : Boolean; Register;
 Begin
   Case XT Of
     XT_VARCHAR, XT_NVARCHAR, XT_VARBINARY,
@@ -3769,7 +3793,7 @@ End;
 
 { ---- Initialiser une valeur SQL a NULL ----------------------- }
 
-Procedure InitSqlValue(Var V : TSqlValue);
+Procedure InitSqlValue(Var V : TSqlValue); Register;
 Begin
   V.IsNull   := True;
   V.Category := SQLCAT_UNKNOWN;
@@ -6196,7 +6220,7 @@ End;
 
 { ---- Ajouter un enfant a un noeud AST ----------------------- }
 
-Procedure AddChild(Parent, Child : Integer);
+Procedure AddChild(Parent, Child : Integer); Register;
 Begin
   If (Parent < 0) Or (Parent >= ASTCount) Then Exit;
   If Child < 0 Then Exit;
@@ -6371,12 +6395,12 @@ End;
 
 { ---- Helpers du parseur -------------------------------------- }
 
-Function TokIs(K : Byte) : Boolean;
+Function TokIs(K : Byte) : Boolean; Register;
 Begin
   TokIs := (LexCurTok.Kind = K);
 End;
 
-Function KwIs(K : Integer) : Boolean;
+Function KwIs(K : Integer) : Boolean; Register;
 Begin
   KwIs := (LexCurTok.Kind = TOK_KEYWORD) And (LexCurTok.KwId = K);
 End;
@@ -20699,7 +20723,7 @@ Var
   QESortCol   : Integer;         { index colonne de tri                 }
   QESortDesc  : Boolean;         { True si DESC                         }
 
-Procedure QEQuickSort(Var Res : TQEResult; Lo, Hi : Integer);
+Procedure QEQuickSort(Var Res : TQEResult; Lo, Hi : Integer); Register;
 Var
   I, J    : Integer;
   Pivot   : TQERow;
@@ -22440,7 +22464,7 @@ Begin
 End;
 
 { Compare deux lignes par partition + ORDER BY }
-Function QEWinCompare(A, B : Integer) : Integer;
+Function QEWinCompare(A, B : Integer) : Integer; Register;
 Var
   KA, KB    : TTokenText;
   I, E, N   : Integer;
@@ -22489,7 +22513,7 @@ Begin
 End;
 
 { Tri rapide de l index de fenetre }
-Procedure QEWinQuickSort(Lo, Hi : Integer);
+Procedure QEWinQuickSort(Lo, Hi : Integer); Register;
 Var
   I, J, Pivot, Tmp : Integer;
 Begin
