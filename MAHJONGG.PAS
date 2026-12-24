@@ -73,15 +73,19 @@ Program MAHJONGG;
   chantant (partiels inharmoniques) au debut des phrases ; echo stereo a
   0,3 s. Avec la musique, le son est un flux de MDM.DLL (MDMSTREAM,
   MDMFEED) fabrique a 11 025 Hz et joue a 44 100 Hz, 16 bits, stereo : le
-  jeu ecrit 0,15 s d'avance dans un anneau de 8192 echantillons en
+  jeu ecrit 91 ms d'avance (au plus 0,13 s, recale sur la position jouee)
+  dans un anneau de 8192 echantillons en
   melangeant la musique et le bruitage en cours (MDM ne joue qu'un son a
   la fois). Le flux est nourri a chaque tic, apres chaque touche et
-  pendant un grand dessin (PM ne donne WM_TIMER que si la file est vide) ;
+  pendant un grand dessin (toutes les 8 tuiles) et pendant la donne (PM
+  ne donne WM_TIMER que si la file est vide) ;
   le curseur et le choix ne redessinent que les tuiles touchees (zone
   rendue par WinBeginPaint). Le flux s'arrete quand une autre fenetre est
   active ou que la fenetre est reduite, et en quittant. Sans musique (ou
-  sans MDMSTREAM), les bruitages sont joues par MDMPLAY, sans le retard
-  de l'anneau du flux.
+  sans MDMSTREAM), les bruitages sont joues par MDMPLAY. Retard d'un
+  bruitage avec la musique, mesure dans QEMU : environ 0,13 s (0,49 s
+  avant que MDM.DLL cesse de remplir l'anneau de la carte de silence,
+  demande 167).
 
   Reglages retenus dans OS2.INI (application MAHJONGG : SOUND, MUSIC,
   PAD, PADVIB). Parametres : /NOSOUND (ni sons ni musique), /NOMUSIC,
@@ -119,7 +123,8 @@ Const
   OutRate = 44100;
   RingS = 8192;                   { anneau : 8192 echantillons (0,74 s) }
   RingBytes = RingS * 16;         { 4 trames de 4 octets par echantillon }
-  SndLead = 1600;                 { avance ecrite a chaque tic : 0,15 s }
+  SndLead = 1000;                 { avance ecrite a chaque tic : 91 ms }
+  SndSlack = 400;                 { avance toleree en plus (36 ms) }
   SN_CLICK = 0; SN_UNSEL = 1; SN_PAIR = 2; SN_ERR = 3; SN_BLOCK = 4; SN_WIN = 5; SN_NOMOVE = 6; SN_UNDO = 7;
   SN_HINT = 8; SN_SHUFFLE = 9;
   NSND = 10;
@@ -948,7 +953,7 @@ Begin
   End;
 End;
 
-{ a chaque tic : ecrire le son 0,22 s en avance (sur l'horloge, sans
+{ a chaque tic : ecrire le son 91 ms en avance (sur l'horloge, sans
   jamais recouvrir ce qui n'a pas ete joue). Want : le jeu veut du son
   maintenant (fenetre active, menu ou boite du jeu) }
 Procedure SndPump(Want : Boolean);
@@ -984,7 +989,12 @@ Begin
     Target := Played + SndLead;
     SndT0 := NowMs - (Target - SndLead) * 40 Div (SndRate Div 25);
   End;
-  Lim := Played + RingS - 256;
+  { ni trop en avance : depuis que MDM.DLL rend la position exacte
+    (demande 167), l'horloge est recalee sur la position jouee si elle
+    la devance de plus d'un tic (demarrage de la carte, derive), sinon
+    l'avance (donc le retard des bruitages) grandirait }
+  Lim := Played + SndLead + SndSlack;
+  If Lim > Played + RingS - 256 Then Lim := Played + RingS - 256;
   If Target > Lim Then
   Begin
     Target := Lim;
@@ -1173,6 +1183,8 @@ End;
 
 { donne faisable : on vide un plateau plein en retirant des paires de
   tuiles libres, auxquelles on donne les figures dans cet ordre }
+Procedure SndTick; Forward;
+
 Procedure Deal;
 Var K, J, T, N, A, B, Tries : LongInt; Ok : Boolean;
 Begin
@@ -1224,6 +1236,8 @@ Begin
         { deux tuiles libres en meme temps : la seconde ne doit pas
           devenir libre seulement apres le retrait de la premiere }
         Inc(K);
+        { la donne prend du temps : le son est nourri en cours de route }
+        If (K And 7) = 0 Then SndTick;
       End;
     End;
   Until Ok Or (Tries > 200);
@@ -1460,7 +1474,6 @@ Begin
   End;
 End;
 
-Procedure SndTick; Forward;
 
 Procedure PaintAll(H : LongInt);
 Var Hps, K, I, N, M, X, Y : LongInt; Rc, Up : Array[0..3] Of LongInt; S : String;
@@ -1487,7 +1500,7 @@ Begin
         DrawTile(Hps, I);
     End;
     { tout le plateau : le son est nourri en cours de dessin }
-    If (K And 31) = 31 Then SndTick;
+    If (K And 7) = 7 Then SndTick;
   End;
   { curseur du clavier et de la manette : cadre rouge par-dessus tout }
   If (CurOn <> 0) And (Cur >= 0) And (Cur < NT) Then

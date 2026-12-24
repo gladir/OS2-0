@@ -134,7 +134,7 @@
   Objets de MASM.PAS (OS2-Zero)
   -----------------------------
   Le MASM d'OS2-Zero (version 1.0, commentaire "Assembled by MASM.PAS
-  1.0") ecrit des corrections qui s'ecartent de l'OMF : mot LOCAT dans
+  1.0") ecrivait des corrections qui s'ecartent de l'OMF : mot LOCAT dans
   l'ordre Intel (octet de poids faible en premier), pas de donnee de
   trame, deplacement deja ecrit dans les donnees, MODEND avec un octet de
   plus, et en tete du premier FIXUPP des corrections a l'offset 0
@@ -142,6 +142,14 @@
   commentaire et les lit en consequence (trame = cible, corrections non
   additives, corrections parasites ignorees) : MASM HELLO puis
   LINK HELLO; donne le meme programme que MASM /EXE HELLO.
+  Depuis la version 1.1 de MASM.PAS (commentaire "Assembled by MASM.PAS
+  1.1", demande 169), MASM ecrit des objets OMF conformes (LOCAT octet
+  fort d'abord, cadre F5, groupe DGROUP nomme, MODEND normal) : LINK les
+  lit par le chemin ordinaire, comme ceux de TASM, de NASM (-f obj) ou
+  de Turbo Pascal, et donne les memes programmes qu'avec les objets 1.0
+  (exemples de C:\MASM : HELLO, ARITH, FIBO, MACRO, CALLSUB, COMHELLO,
+  en MS-DOS, .COM et NE). La lecture a l'ancienne ne sert plus qu'aux
+  objets 1.0 deja ecrits.
 
   Limites
   -------

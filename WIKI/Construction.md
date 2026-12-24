@@ -400,6 +400,31 @@ Résultats, mesurés dans OS2-Zero sous QEMU en mode déterministe (<code>-icoun
 
 <b>Nouveau (demande 163, Serveur Web)</b> : la directive est active dans le Serveur Web (APPS/WEBSRV.PAS, entourée de <code>{$IFDEF OS2PC}</code> pour que la version Free Pascal des essais sous Linux reste la même), avec <code>Register</code> sur 38 routines appelées sans arrêt (rotations et blocs de SHA-256, AES-GCM, X25519 et P-256, tampons, lecture des champs TLS, Btrieve et PostgreSQL, pile de la machine des pages). WEBSRV.EXE passe de 1 245 696 à 1 070 080 octets (−14 %). Dans QEMU en mode déterministe, temps relevé par le serveur : connexion HTTPS 2 170 → 1 650 ms (−24 %), 64 Ko en HTTPS 1 080 → 750 ms (−31 %), page PSP de calcul 820 → 700 ms (−15 %), page PHP 980 → 860 ms (−12 %) ; les fichiers servis en clair ne changent pas. Limite observée : seules 141 des 1 076 routines du serveur reçoivent des variables en registres. <code>RvChoose</code> ne prend un registre que si la routine ne s'en sert pas déjà ; dans une grande routine (la boucle <code>VmRun</code> de la machine des pages, 700 lignes), le générateur emploie EBX comme registre d'adresse et ESI/EDI pour copier les enregistrements, et il ne reste aucun registre libre : seules les optimisations à lucarne s'y appliquent. Voir <a href="Serveurs#outils-réseau--serveur-web-appswebsrvpas">Serveur Web</a> pour les mesures et les essais d'exactitude.
 
+<b>Nouveau (demande 167, SQLCMD)</b> : la directive est active dans SQLCMD.PAS (entourée de <code>{$IFDEF OS2PC}</code> ; le binaire Free Pascal est identique à celui d'avant), avec <code>Register</code> sur quinze petites routines (types SQL, mise à NULL d'une valeur, écriture des mots d'une page, lecture et écriture des pages, jetons du parseur, arbre syntaxique, tris). SQLCMD.EXE passe de 749 568 à 672 768 octets (−10 %). Dans QEMU en mode déterministe : SELECT −3 %, lancement d'un <code>-q</code> −2 %, INSERT et boucle WHILE inchangés. Limites : <code>Integer</code> fait 16 bits en <code>{$MODE TP}</code> et REGVAR ne place que des variables de 32 bits (22 routines sur 353 gardent des variables dans les registres) ; le temps de SQLCMD est passé dans le noyau et dans la remise à zéro d'un jeu de résultats de plus de 9 Mo à chaque INSERT ou SET ; <code>Register</code> reste sans effet sur <code>ReadWord</code> et <code>ReadLong</code>, dont la page est un paramètre <code>Const</code> de type tableau (<code>RegProcOk</code> refuse les agrégats qui ne sont pas <code>Var</code>, même passés par adresse). Voir <a href="Commandes#commande-sqlcmd--clone-de-sql-server-pour-les-fichiers-mdf-sqlcmdpas">SQLCMD</a> pour les mesures et les essais d'exactitude.
+
+<b>Corrigé (demande 167) : Inc d'une variable de 8 ou 16 bits avec la vérification des bornes.</b> Dans une routine optimisée d'un programme compilé avec la vérification des bornes (<code>{$R+}</code>, le réglage par défaut d'OS2PC quand le source n'a pas <code>{$R-}</code>), <code>Inc(I)</code> sur une variable de 8 ou 16 bits (Byte, Word, SmallInt, <code>Integer</code> en <code>{$MODE TP}</code>) était faux. Le code de départ est <code>LEA EAX,[EBP-4]</code>, <code>PUSH EAX</code>, <code>MOV ECX,1</code>, <code>POP EBX</code>, <code>MOVSX EAX,WORD PTR [EBX]</code>, <code>ADD EAX,ECX</code>, puis deux gardes des bornes (<code>CMP EAX,-32768</code>, <code>JGE L1</code>, <code>CALL _TPRT_RANGEERR</code>, <code>L1:</code>, et de même pour 32767) et enfin <code>MOV WORD PTR [EBX],AX</code>. <code>RvNormalize</code> s'arrêtait au premier saut, qu'il prenait pour la fin de l'instruction Pascal : la lecture devenait <code>MOVSX EAX,WORD PTR [EBP-4]</code> et <code>LEA</code>, <code>PUSH</code> et <code>POP EBX</code> étaient retirés, mais l'écriture restait <code>MOV WORD PTR [EBX],AX</code> avec la valeur qu'EBX avait par hasard : la variable ne changeait pas et deux octets étaient écrits n'importe où (en anneau 0). Cas minimal (sortie attendue : 15 ; le programme compilé par l'ancien OS2PC tourne sans fin dans OS2-Zero) :
+
+<pre>
+Program T;
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+Procedure P;
+Var I : SmallInt; N : LongInt;
+Begin
+  I := 1; N := 0;
+  While I &lt;= 5 Do
+  Begin
+    N := N + I;
+    Inc(I);
+  End;
+  WriteLn(N);
+End;
+Begin
+  P;
+End.
+</pre>
+
+Correction : la nouvelle fonction <code>RvRangeGuard</code> reconnaît une garde (<code>Jcc L</code>, <code>CALL _TPRT_RANGEERR</code>, <code>L:</code> ; l'appel ne revient pas) ; <code>RvNormalize</code> et <code>RvDeadAfter</code> la traversent au lieu de s'y arrêter, et l'écriture devient aussi <code>MOV WORD PTR [EBP-4],AX</code>. Vérifié : le cas minimal affiche 15 dans OS2-Zero (comme compilé sans optimisation) ; SQLCMD.EXE n'a plus aucune écriture fautive (41 avant) ; les treize autres modules optimisés (PMWIN, PMGPI, PMSHELL, TASKMGR, EXPLORER, WEBCAM, CAMERA, TV, AMIGA, ATARIST, ANYMP4, VIDPLAY, WEBSRV) sont identiques octet pour octet avec l'ancien et le nouveau compilateur (ils ont <code>{$R-}</code> ; dans EXPLORER, aucune garde des bornes ne tombe entre la lecture et l'écriture d'une variable) ; un programme sans la directive ne passe pas par l'optimiseur et ne change pas ; OS2PC se compile encore lui-même.
+
 La directive est décrite dans la référence du langage (PASCAL.INF, menu Aide de Pascal Developer) : sections <b>$OPTIMIZATION</b> et <b>Register</b>.
 
 ## OS2PC : champ d'un With qui porte le nom d'une routine prédéfinie, Line (corrigé)

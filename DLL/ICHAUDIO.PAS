@@ -313,10 +313,19 @@ End;
 
 { octet du tampon en cours de transfert ; garde la liste en boucle }
 Function Position : LongInt;
-Var Civ, Picb, Sr : LongInt;
+Var Civ, Picb, Sr, C2 : LongInt;
 Begin
+  { CIV et PICB se lisent l'un apres l'autre : si le controleur passe au
+    descripteur suivant entre les deux, la position reculerait d'un bloc
+    (MDM croirait a un tour d'anneau) ; on relit PICB dans ce cas }
   Civ := InB(Regs + $04) And 31;
   Picb := InW(Regs + $08);
+  C2 := InB(Regs + $04) And 31;
+  If C2 <> Civ Then
+  Begin
+    Civ := C2;
+    Picb := InW(Regs + $08);
+  End;
   If Picb > CHUNK Div 2 Then Picb := CHUNK Div 2;
   { le dernier descripteur valide reste juste derriere le courant }
   OutB(Regs + $05, (Civ + NDESC - 1) And 31);

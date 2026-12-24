@@ -34,6 +34,9 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               OS2INST.ISO seulement),
               ML.EXE, ASM68.EXE, ASM8080.EXE, ASMZ80.EXE, ASM6502.EXE, ASMZ8000.EXE,
               OS9ASM.EXE, ASM430.EXE, ASM89.EXE, ASMPCODE.EXE, ASMARM.EXE (et ASMDEV\*.*),
+              DIS6502.EXE, DIS6809.EXE, DIS8080.EXE, DISZ80.EXE, DISCRAY1.EXE,
+              DISPCODE.EXE, DISPRG.EXE, DISDCU.EXE, DISOVL.EXE, DISPAK.EXE,
+              DISEXE.EXE, DISNT.EXE, DISOBJ.EXE, DISSYS.EXE,
               ASTRO.EXE,
               SIMUPLAN.EXE,
               CS3DA.EXE (et HUMAN.C3D, PHYSIO.CFG), ELEMENTS.EXE, CHEMDRAW.EXE,
@@ -199,6 +202,20 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC ASM89.PAS                           -> ASM89.EXE (assembleur 8089)
   OS2PC ASMPCODE.PAS                        -> ASMPCODE.EXE (assembleur p-code UCSD)
   OS2PC ASMARM.PAS                          -> ASMARM.EXE (assembleur ARM et Thumb)
+  OS2PC DIS6502.PAS                         -> DIS6502.EXE (desassembleur)
+  OS2PC DIS6809.PAS                         -> DIS6809.EXE (desassembleur)
+  OS2PC DIS8080.PAS                         -> DIS8080.EXE (desassembleur)
+  OS2PC DISCRAY1.PAS                        -> DISCRAY1.EXE (desassembleur)
+  OS2PC DISDCU.PAS                          -> DISDCU.EXE (desassembleur)
+  OS2PC DISEXE.PAS                          -> DISEXE.EXE (desassembleur)
+  OS2PC DISNT.PAS                           -> DISNT.EXE (desassembleur)
+  OS2PC DISOBJ.PAS                          -> DISOBJ.EXE (desassembleur)
+  OS2PC DISOVL.PAS                          -> DISOVL.EXE (desassembleur)
+  OS2PC DISPAK.PAS                          -> DISPAK.EXE (desassembleur)
+  OS2PC DISPCODE.PAS                        -> DISPCODE.EXE (desassembleur)
+  OS2PC DISPRG.PAS                          -> DISPRG.EXE (desassembleur)
+  OS2PC DISSYS.PAS                          -> DISSYS.EXE (desassembleur)
+  OS2PC DISZ80.PAS                          -> DISZ80.EXE (desassembleur)
   OS2PC TCPCFG.PAS                          -> TCPCFG.EXE (Configuration TCP/IP)
   OS2PC GETSRC.PAS                          -> GETSRC.EXE (Telecharger le code source)
   OS2PC APPS\ASTROMAN.PAS                   -> ASTROMAN.EXE (Astromancie)
@@ -2195,6 +2212,10 @@ traditionnels, composant Jeux de l'installation) :
   inactive. Menu Options : Sons, Musique de fond, manette, vibrations,
   Etat de la manette ; reglages gardes dans OS2.INI. /NOSOUND,
   /NOMUSIC, /TEST (33 essais sur COM1).
+  Corrige (demande 167) : avec la musique, un bruitage arrive environ
+  0,13 s apres la touche (0,5 s avant) : MDM.DLL corrigee, 91 ms
+  d'avance ecrites, horloge recalee sur la position jouee, son nourri
+  pendant les grands dessins et la donne.
   Sudoku (SUDOKU.EXE) : grille de 9 x 9 a solution unique, construite au
   hasard (Facile, Moyen, Difficile) ; cliquer une case puis un chiffre du
   pave ou taper 1 a 9 ; bouton 2, Suppr ou Espace : effacer ; chiffres
@@ -2526,6 +2547,8 @@ traditionnels, composant Jeux de l'installation) :
   (environ 55 s) en boucle, melangees aux bruitages dans un flux de
   MDM.DLL (MDMSTREAM). Options -> Musique (case a cocher, independante
   de Son) ; /NOMUSIC : sans musique ; /NOSOUND coupe les deux.
+  Corrige (demande 167) : une bulle s'entend 0,26 s apres la touche
+  (0,52 s avant) ; horloge du son recalee sur la position jouee.
   Maitre des mots (MAITMOTS.EXE) : grille de mots croises a completer
   lettre par lettre, dans le genre de Master Word. La grille couvre tout
   le plateau de 15 x 15 cases (une trentaine de mots) et elle est
@@ -2852,6 +2875,20 @@ ajouter a C:\CONFIG.SYS les lignes
   SET BLASTER=A220 I5 D1 H5 T6
 MDMINPUT (112) choisit l'entree de l'enregistrement (micro ou entree
 ligne) : voir Compteur de decibels.
+Corrige (demande 167) : retard des flux MDMSTREAM. MDM.DLL remplissait
+de silence tout l'anneau de la carte (0,37 s) quand le programme
+n'avait pas encore ecrit la suite : les bruitages d'un jeu avec musique
+arrivaient environ 0,5 s apres la touche. MDM copie maintenant dans la
+carte tout le son deja annonce par MDMFEED, mais n'ajoute du silence
+que pour garder 40 ms d'avance (60 ms avec la Sound Blaster ; reglage :
+SET AUDIOLEAD=ms dans CONFIG.SYS, de 10 a 300) ; le son joue est efface
+derriere la carte, la position rendue compte exactement le silence
+ajoute, et une position de la carte qui recule est ecartee (ICHAUDIO
+relit PICB si CIV change : cause probable des trous de 0,37 s dans la
+musique). Mesure dans QEMU, Mahjongg avec la musique, touche ->
+bruitage : AC97 488 -> 127 ms, Sound Blaster 16 580 -> 140 ms, ES1370
+568 -> 124 ms ; Les bulles du marsien 522 -> 261 ms ; plus de trous
+de 0,37 s ; le Lecteur MP3 ne saccade plus.
 
 Lecteur MP3 (MP3PLAY.EXE, dossier Multimedia ; source : MP3PLAY.PAS,
 tout en un seul fichier, decodeur de PLAYMP3.PAS du depot
@@ -5682,6 +5719,24 @@ de colonnes) peut etre ainsi modifie ; sinon une boite le dit. Si le
 serveur ne supprime rien (ligne modifiee entre-temps) ou refuse, la
 grille ne change pas.
 
+SQLCMD (SQLCMD.EXE) : optimiseur d'OS2PC (nouveau, demande 167)
+---------------------------------------------------------------
+SQLCMD.EXE (source SQLCMD.PAS, copie de DEV-COOLS) lit et ecrit les
+fichiers .MDF de SQL Server sans serveur : SQLCMD -S base.mdf -q
+"requete" ou -i script.sql [-o sortie.txt], SQLCMD --createmdf=base.mdf,
+SQLCMD --selftest. SQL Developer le lance pour chaque instruction.
+Il est maintenant compile avec l'optimiseur d'OS2PC ({$OPTIMIZATION
+REGVAR,PEEPHOLE}, ignore par Free Pascal) et quinze petites routines
+(types SQL, valeurs NULL, ecriture des pages, jetons du parseur, tris)
+recoivent leurs parametres en registres (Register). SQLCMD.EXE : 749568
+-> 672768 octets. Dans QEMU (mode deterministe, disque virtuel E:) :
+8 SELECT 1840 -> 1780 ms (-3 %), 20 lancements de SQLCMD -q 3230 ->
+3160 ms (-2 %) ; 1000 INSERT (40 s) et une boucle WHILE ne changent pas :
+chaque INSERT, SET ou PRINT cree et remet a zero un jeu de resultats de
+plus de 9 Mo, et ce temps-la (noyau, FillChar) n'est pas du ressort de
+l'optimiseur. Sorties, bases .MDF et SQLCMD --selftest (227 sur 227)
+identiques octet pour octet avec l'ancien programme.
+
 PascalFlow (PF.EXE, dossier Developer Kit)
 -----------------------------------------
 Flux d'automatisation dans l'esprit de Power Automate, avec l'apparence
@@ -5805,6 +5860,16 @@ affiche les options.
     de GW-BASIC), noyau (millisecondes de l'heure ; un programme DOS lance
     dans une fenetre OS/2 commence a la ligne du curseur de CMD.EXE),
     MASM.PAS (LOCAL en minuscules, taille d'une variable DW sans PTR).
+  - corrige (version 1.1) : les .OBJ suivent la norme OMF. MASM 1.0
+    ecrivait le mot LOCAT des FIXUPP octet faible d'abord, annoncait le
+    cadre F0 sans indice de segment, laissait le nom de DGROUP vide dans
+    LNAMES, visait un segment (SEGDEF) et non le groupe DGROUP pour
+    MOV AX,@DATA, ajoutait un octet a MODEND et des corrections
+    parasites de sa passe 1 : DISOBJ (et tout editeur de liens conforme)
+    les lisait de travers. Les objets se lisent maintenant comme ceux de
+    TASM ou de NASM (-f obj) ; LINK donne les memes programmes qu'avant
+    (exemples de C:\MASM) et lit encore les anciens objets 1.0 ; un objet
+    de NASM se lie avec un module de MASM.
 
 Editeur de liens LINK (LINK.EXE, commande de CMD.EXE)
 -----------------------------------------------------
@@ -5821,6 +5886,9 @@ LINK /? affiche les options.
   - /MAP, /STACK, /TRACE, fichiers de reponse @fichier.LNK, variable LIB ;
   - exemple : MASM COMHELLO, LINK /TINY COMHELLO;, COMHELLO (C:\MASM) ;
   - pas de DLL, d'overlays ni d'EXEPACK.
+  - objets de MASM 1.1 : conformes a l'OMF, lus par le chemin ordinaire
+    de LINK (LOCAT, THREAD, cadre, cible), comme ceux de TASM, NASM ou
+    Turbo Pascal ; les objets de MASM 1.0 restent lus a part.
 
 Compilateur Pascal/4 (PASCAL4.EXE, commande de CMD.EXE)
 -------------------------------------------------------
@@ -7046,6 +7114,13 @@ l'optimiseur : connexion HTTPS -24 %, chiffrement AES-GCM -31 %, pages
 PSP -15 % et PHP -12 %. Dans les tres grandes routines (boucle de la
 machine des pages), le generateur de code se sert deja d'EBX, ESI et
 EDI : aucune variable n'y va dans un registre (lucarne seulement).
+Corrige (demande 167) : avec la verification des bornes ({$R+}, le
+reglage par defaut sans {$R-}), Inc d'une variable de 8 ou 16 bits dans
+une routine optimisee ecrivait a une adresse quelconque (EBX) au lieu de
+la variable : la garde des bornes, placee entre la lecture et
+l'ecriture, etait prise pour la fin de l'instruction (RvNormalize).
+OS2PC la reconnait maintenant (RvRangeGuard). SQLCMD.EXE en avait 41 ;
+les autres modules optimises (avec {$R-}) ne changent pas.
 
 Mariage (MARIAGE.EXE ; source APPS\MARIAGE.PAS)
 -----------------------------------------------
@@ -7289,6 +7364,34 @@ processeur (386, 68K, 85, Z80, 65, Z8K, 69, 430, 89, PC, ARM).
 
 OS9ASM ecrit maintenant son module sur C: (C:\ASMDEV\69HELLO.OBJ, 73
 octets) : le defaut venait d'OS2PC (voir plus haut).
+
+Desassembleurs de DEV-COOLS (commandes de CMD.EXE, demande 164)
+----------------------------------------------------------------
+
+Quatorze desassembleurs portes du depot DEV-COOLS, chacun un seul
+fichier Pascal a la racine du depot ; /? donne l'aide de chacun, HELP
+et VIEW CMDREF les decrivent. Si la sortie ne peut pas etre ecrite
+(CD-ROM), elle va dans le repertoire courant, puis D:\, puis C:\.
+
+  DIS6502   MOS 6502 ; -S : source pour ASM6502
+  DIS6809   Motorola 6809, modules OS-9 ; -S : source pour OS9ASM
+  DIS8080   Intel 8080/8085 ; -S : source pour ASM8080
+  DISCRAY1  Cray-1 (parcelles de 16 bits, octal)
+  DISDCU    unites Delphi .DCU -> .PAS (blocs asm)
+  DISEXE    .EXE MZ et PE 32 bits -> .ASM (MASM)
+  DISNT     images PE/COFF de Windows NT (EXE, DLL, .SYS)
+  DISOBJ    objets .OBJ OMF (16/32 bits) et COFF
+  DISOVL    overlays DOS .OVL (MZ) -> .ASM
+  DISPAK    cartouches CoCo 3 .PAK (6809/6309)
+  DISPCODE  p-code UCSD ; sortie relue par ASMPCODE
+  DISPRG    programmes Atari ST (.PRG, .TOS, .TTP) -> .S
+  DISSYS    noyaux et pilotes DOS 16 bits (IO.SYS...)
+  DISZ80    Zilog Z80 complet ; -S : source pour ASMZ80
+
+Desassembler puis reassembler (-S) redonne le fichier d'origine, octet
+pour octet, pour DIS6502, DIS6809, DIS8080, DISZ80 et DISPCODE. Corrige
+au passage : ASMZ80 refusait BIT, RES et SET n,r ("Trop d'operandes") ;
+ASM8080 codait RIM et SIM 30H et 38H au lieu de 20H et 30H.
 
 Assembler Developer (ASMDEV.EXE, dossier Developer Kit)
 -------------------------------------------------------
@@ -8167,3 +8270,38 @@ DOSCALLS connait. Limites : les sessions texte (fenetres OS/2 et plein
 ecran) n'ont pas la page 853 (police du VGA) ; KEYB n'a pas de clavier
 maltais ni irlandais (clavier UK) ; les noms propres des jeux et des
 programmes ne sont pas traduits.
+
+Date et heure, Configuration des unites (nouveau, demande 165)
+--------------------------------------------------------------
+Le dossier Systeme OS2-Zero > Configuration du systeme contient deux
+nouveaux objets, avec leurs icones dessinees :
+Date et heure ouvre le carnet "Date et heure - Parametres" du bureau
+(comme Souris, Clavier et Pays). Page Date/Heure : heures, minutes,
+secondes, jour, mois et annee, chacun avec ses fleches (ou Haut et Bas),
+et la date en toutes lettres ; les cases suivent l'horloge tant que rien
+n'a change. Appliquer donne la date et l'heure au systeme
+(DosSetDateTime) et a l'horloge CMOS : elles restent apres un
+redemarrage ; Annuler remet l'heure d'avant l'ouverture du carnet (plus
+le temps ecoule) ; Par defaut revient a l'heure du systeme. Annees 1980
+a 2079. Page Affichage : reglages de l'Horloge du dossier Productivite
+(C:\HORLOGE.INI : cadran ou affichage numerique, trotteuse, date,
+chiffres, secondes, 12 ou 24 heures), bouton Ouvrir l'Horloge. Le noyau
+ecrit aussi le jour de la semaine dans l'horloge CMOS (registre 06h).
+Configuration des unites (DDINSTAL.EXE, source DDINSTAL.PAS) installe
+des pilotes decrits par un profil .DDP, comme Device Driver Install
+d'OS/2 Warp : repertoire source (A:\ par defaut) et de destination
+(C:\), boutons Parcourir..., Installer, Annuler et Aide. Installer lit
+les profils (balises :TITLE., :KEY., :FILES., :CONFIG.SYS., macro
+$PATH$ ; les autres balises sont sans effet) et montre la liste des
+pilotes a cocher ; les fichiers sont copies, CONFIG.SYS est garde sous
+CONFIG.001, CONFIG.002... puis mis a jour (SET, IFS=, DEVICE=, RUN=...
+remplacees ou ajoutees, jamais en double). Redemarrer ensuite.
+Exemples : C:\DDINSTAL (SBLASTER.DDP : Sound Blaster 16, SBAUDIO.DLL,
+SET AUDIODRIVER=SBAUDIO et SET BLASTER=... ; PCNET.DDP : AMD PCnet,
+PCNET.DLL, SET NETDRIVER=PCNET).
+  DDINSTAL [/SOURCE:rep] [/DEST:rep] [/TEST]
+  /TEST : essais sans fenetre, resultats sur COM1.
+Limites : DEVICE= et BASEDEV= s'installent mais restent sans effet dans
+OS2-Zero ; :EXECUTE., :MODE. et les disquettes successives ne sont pas
+geres ; sur le CD en direct, les fichiers ecrits ne vivent qu'en memoire.
+  OS2PC DDINSTAL.PAS                        -> DDINSTAL.EXE

@@ -20,6 +20,7 @@ Le **Workplace Shell** est le bureau d'OS/2 : des dossiers d'objets, des icônes
   - [Nouveau : essai du clavier (touches en vert)](#nouveau--essai-du-clavier-touches-en-vert)
 - [Dossiers plus rapides (corrigé)](#dossiers-plus-rapides-corrigé)
 - [Nouveau : objet Température et voltage](#nouveau--objet-température-et-voltage)
+- [Nouveau (demande 165) : objets Date et heure et Configuration des unités](#nouveau-demande-165--objets-date-et-heure-et-configuration-des-unités)
 
 ## Bureau PMSHELL.EXE (Workplace Shell)
 
@@ -432,3 +433,26 @@ Les dossiers pleins d'icônes (Developer Kit, Jeux...) étaient devenus lents à
 Le dossier <b>Configuration du système</b> a un objet <b>Température et voltage</b> (<code>C:\CAPTEURS.EXE</code>, affiché seulement si le fichier existe), placé avant Pays, avec son icône dessinée en GPI (un thermomètre au bulbe rouge et un éclair jaune). Son nom est traduit dans les langues du bureau comme les autres objets (table de <code>TOOLS/MKSHELTX.PY</code> et section [BUREAU] de <code>TOOLS/TRAD/*.TXT</code>). L'application est décrite dans [Programmes du dossier Système](Programmes-Système#température-et-voltage-appscapteurspas-nouveau).
 
 <img width="640" height="480" alt="OS2-Zero : dossier Configuration du système avec l'objet Température et voltage" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CAPTEURS_DOSSIER.png" />
+
+## Nouveau (demande 165) : objets Date et heure et Configuration des unités
+
+Le dossier <b>Configuration du système</b> n'avait ni l'objet « Date et heure » (l'horloge système de Warp) ni « Configuration des unités » (Device Driver Install). Il a maintenant les deux, avec leurs icônes dessinées en GPI : <b>Date et heure</b> (une page de calendrier à bandeau rouge et une petite horloge ronde), placé après Langue, et <b>Configuration des unités</b> (une disquette, une flèche rouge et une carte verte, <code>C:\DDINSTAL.EXE</code>, affiché seulement si le fichier existe), placé après le Gestionnaire de périphériques. Pays reste le dernier objet. Leurs noms, les onglets et les textes du carnet sont traduits dans les quatorze langues de <code>TOOLS/MKSHELTX.PY</code> (les trente-deux autres langues les montrent en anglais tant que <code>TOOLS/TRAD/*.TXT</code> ne les a pas).
+
+<img width="640" height="480" alt="OS2-Zero : dossier Configuration du système avec les objets Date et heure et Configuration des unités" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CONFIG_SYSTEME_165.png" />
+
+<b>Date et heure</b> ouvre le carnet « Date et heure - Paramètres » de PMSHELL (reliure à spirale et onglets, comme Souris, Clavier et Pays). C'est un carnet du bureau et non un programme à part : c'est un objet de réglage du système comme les autres carnets de Configuration du système, il n'ajoute pas d'EXE, garde exactement la même apparence (pages, boutons Annuler, Par défaut, Aide) et profite de la minuterie du carnet pour suivre l'heure. Deux pages :
+
+<ul>
+	<li><b>Date/Heure</b> : cases Heures, Minutes, Secondes et Jour, Mois, Année, chacune avec ses flèches (clic sur une flèche, ou clic sur une case puis Haut et Bas ; Gauche et Droite changent de case), et la date en toutes lettres (« jeudi 24 décembre 2026 », jour de la semaine calculé). Tant qu'on n'a rien changé, les cases suivent l'horloge du système ; dès qu'une valeur change, les cases s'arrêtent et passent en rouge (« Modifiée : Appliquer pour changer l'heure »). <b>Appliquer</b> donne la date et l'heure au système (<code>DosSetDateTime</code> de DOSCALLS.DLL, puis <code>SetLocalTime</code> du noyau, qui les écrit dans l'horloge CMOS : elles restent après un redémarrage) ; <b>Annuler</b> abandonne les changements et, si l'heure a déjà été appliquée, remet celle d'avant l'ouverture du carnet plus le temps écoulé (« Date et heure d'avant remises. ») ; <b>Par défaut</b> revient à l'heure du système ; <b>Aide</b>. Les années permises sont celles de <code>DosSetDateTime</code> (1980 à 2079).</li>
+	<li><b>Affichage</b> : les réglages de l'Horloge du dossier Productivité (fichier <code>C:\HORLOGE.INI</code>) : cadran à aiguilles ou affichage numérique, trotteuse, date, chiffres sur le cadran, secondes, 12 ou 24 heures ; ils sont écrits aussitôt et pris en compte à l'ouverture suivante de l'Horloge (bouton <b>Ouvrir l'Horloge</b>) ; Annuler remet les réglages trouvés à l'ouverture du carnet, Par défaut ceux de l'Horloge.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : carnet Date et heure - Paramètres, page Date/Heure" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DATEHEURE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : carnet Date et heure - Paramètres, page Affichage (réglages de l'Horloge)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DATEHEURE_AFF.png" />
+
+<b>Noyau</b> : <code>SetLocalTime</code> (<code>KERNEL/OS2KRNL.PAS</code>) écrit maintenant aussi le jour de la semaine dans le registre 06h de l'horloge CMOS (calculé par la méthode de Sakamoto), pour que le BIOS et les autres systèmes qui le lisent restent d'accord avec la date donnée.
+
+L'objet Configuration des unités et son programme sont décrits dans [Programmes du dossier Système](Programmes-Système#configuration-des-unités-ddinstalpas-nouveau-demande-165).
+
+Essais (QEMU, CD en direct) : dossier Configuration du système avec les deux nouveaux objets (en français et en anglais : « Date and Time », « Device Driver Install », carnet « Date and Time - Settings », onglets Date/Time et Display, « Thursday 24 December 2026 ») ; carnet Date et heure : heure +2, minute -1, jour +1, année -1 par les flèches, Appliquer (« Date et heure du système changées. ») ; dans une session OS/2 plein écran, <code>DATE</code> et <code>TIME</code> donnent la nouvelle date et la nouvelle heure ; après <code>system_reset</code> de QEMU, elles sont toujours là (horloge CMOS) ; Annuler avant Appliquer (retour à l'heure du système), Appliquer puis Annuler (heure d'avant remise) ; page Affichage : affichage numérique et 12 heures choisis, Ouvrir l'Horloge l'ouvre en affichage numérique « 02:12 PM », Par défaut et Annuler remettent les cases. Il n'y a pas d'horloge dans une barre du bureau d'OS2-Zero (seul le LaunchPad est en bas de l'écran) : la vérification s'est faite par <code>DATE</code>, <code>TIME</code> et l'Horloge.

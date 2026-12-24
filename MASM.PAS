@@ -39,6 +39,20 @@
       dans C:\MASM ; ils terminent par INT 21h fonction 4Ch, qui convient
       a un .EXE (INT 20h demande CS = segment du PSP, vrai seulement
       pour un .COM).
+    - version 1.1 (demande 169) : les .OBJ suivent la norme OMF et se
+      lisent comme ceux de TASM, de NASM (-f obj) ou de Turbo Pascal
+      (DISOBJ, LINK, editeurs de liens conformes). Corrige par rapport
+      a la version 1.0 : mot LOCAT des FIXUPP ecrit octet de poids fort
+      d'abord (il l'etait octet faible d'abord), cadre F5 (celui de la
+      cible) au lieu de F0 sans donnee de cadre, bit M = 1 pour les
+      corrections de segment, deplacement laisse dans les seules donnees
+      du LEDATA (LINK l'ajoute ; il n'est plus repete dans le FIXUPP),
+      MOV AX,@DATA corrige le groupe DGROUP (cible GRPDEF), nom DGROUP
+      dans LNAMES (il etait vide), MODEND sans octet de trop, plus de
+      corrections parasites de la passe 1 en tete du premier FIXUPP,
+      un emplacement corrige jamais a cheval sur deux LEDATA. Le
+      commentaire de l'objet dit "Assembled by MASM.PAS 1.1" : LINK
+      reconnait les objets 1.0 au leur et les lit encore a l'ancienne.
 
   Syntaxe : MASM [options] source[.ASM] [obj[.OBJ] [lst[.LST] [crf]]]
 
@@ -61,7 +75,7 @@ Program MASM;
 Uses Dos;
 
 Const
-  VERSION      = '1.0';
+  VERSION      = '1.1';
   MAX_SYM      = 4096; { max symboles (heap, compte seulement) }
   MAX_SEG      = 16;   { max segments definis }
   MAX_GRP      = 8;    { max groupes definis }
@@ -176,6 +190,7 @@ Type
     val        : TLong;    { valeur numerique de l expression }
     is_reloc   : Boolean;  { True = adresse relocalisable dans un segment }
     is_seg_ref : Boolean;  { True = valeur de segment (vs offset) - pour FIXUP_SEG DOS }
+    is_grp     : Boolean;  { True = seg_idx designe un groupe (@DATA, @STACK) }
     seg_idx    : Integer;  { index 1-base dans seg_table (si is_reloc=True) }
     is_undef   : Boolean;  { True = symbole inconnu en passe 1 (reporter passe 2) }
     ptr_size   : Integer;  { 0=non specifie,1=BYTE,2=WORD/NEAR,4=DWORD/FAR,8=QWORD,10=TBYTE }
@@ -1429,6 +1444,8 @@ End;
     bit 1 = is_extern   (declare EXTRN)
     bit 2 = is_defined  (valeur connue)
     bit 3 = is_redefin  (EQU redefinissable via =)
+    bit 5 = SK_SEG dont seg_idx est un index de GROUPE (@DATA,
+            @STACK -> DGROUP) et non de segment
   ============================================================ }
 
 { ============================================================
@@ -1599,7 +1616,8 @@ End;
 
 { Creer/mettre a jour un symbole predefini de type segment (SK_SEG).
   sidx = index dans seg_table ou grp_table (selon is_grp). }
-Procedure SymAddSegPred(Const name : TSymString; sidx : Integer);
+Procedure SymAddSegPred(Const name : TSymString; sidx : Integer;
+                        est_grp : Boolean);
 Var
   p : PSymbol;
 Begin
@@ -1608,7 +1626,13 @@ Begin
     p := SymEnter(name, SK_SEG, 0, 0, 2);
   p^.kind    := SK_SEG;
   p^.seg_idx := sidx;
-  p^.flags   := (p^.flags Or 4) And Not 8;
+  p^.flags   := (p^.flags Or 4) And Not 8 And Not $20;
+  { CORRIGE (OS2-Zero, demande 169) : @DATA et @STACK designent le
+    GROUPE DGROUP ; la correction de MOV AX,@DATA doit viser ce groupe
+    (cible GRPDEF), pas le SEGDEF de meme numero (en 1.0, le groupe
+    sans nom etait recree a chaque passe et son numero 2 designait par
+    hasard _DATA ; une fois le nom corrige, il valait 1 : _TEXT). }
+  If est_grp Then p^.flags := p^.flags Or $20;
 End;
 
 { ============================================================
@@ -1915,12 +1939,15 @@ Begin
   ObjBeginRecord(OMF_MODEND);
   If is_main And (seg_idx > 0) Then
   Begin
-    ObjPutByte($C1);          { bit 7 = main module, bit 6 = entry present }
-    ObjPutByte($00);          { FRAME: segment (00h) }
-    ObjPutIndex(seg_idx);     { index SEGDEF cible }
-    ObjPutByte($00);          { TARGET: segment (00h) }
-    ObjPutIndex(seg_idx);
-    ObjPutWord(start_off);
+    ObjPutByte($C1);          { bit 7 = main module, bit 6 = entry present,
+                                bit 0 = adresse logique }
+    ObjPutByte($00);          { END DATA : F=0 cadre F0 (SEGDEF), T=0 cible
+                                T0 (SEGDEF), P=0 (deplacement present) }
+    ObjPutIndex(seg_idx);     { donnee de cadre : index SEGDEF }
+    ObjPutIndex(seg_idx);     { donnee de cible : index SEGDEF (CORRIGE,
+                                OS2-Zero : MASM.PAS 1.0 ecrivait ici un
+                                octet 00h de trop) }
+    ObjPutWord(start_off);    { deplacement de la cible }
   End
   Else If is_main Then
   Begin
@@ -2170,8 +2197,38 @@ End;
 
 { ============================================================
   ObjFIXUPP : ecrire les fixups accumules dans fixup_table
-  en un ou plusieurs records FIXUPP OMF.
-  Format simplifie : un fixup explicite par entree.
+  en un ou plusieurs records FIXUPP OMF (un FIXUPP suit le
+  LEDATA auquel il se rapporte ; s il deborde, plusieurs
+  FIXUPP se suivent, ce que l OMF permet).
+  Un sous-enregistrement FIXUP explicite par entree, au format
+  Intel OMF (TIS OMF 1.1) que lisent LINK, TLINK, WLINK, DISOBJ :
+
+    LOCAT  (2 octets, octet de POIDS FORT EN PREMIER) :
+      1er octet : bit 7    = 1 (FIXUP, 0 = THREAD)
+                  bit 6    = M : 1 relatif au segment (cadre),
+                                 0 relatif a l emplacement (self)
+                  bits 5-2 = type d emplacement : 0 octet bas,
+                             1 offset 16, 2 base 16 (segment),
+                             3 pointeur 16:16, 4 octet haut
+                  bits 1-0 = bits 9-8 de l offset dans le LEDATA
+      2e octet  : bits 7-0 de l offset dans le LEDATA
+    FIXDAT (1 octet) : F(7) FRAME(6-4) T(3) P(2) TARGT(1-0)
+      F=0, FRAME=5 (F5 : cadre donne par la cible, pas de donnee
+      de cadre a ecrire), T=0, TARGT = 0 SEGDEF, 1 GRPDEF,
+      2 EXTDEF, P=1 : pas de deplacement de cible.
+    Donnee de cible : index SEGDEF/GRPDEF/EXTDEF.
+
+  Le deplacement de la cible n est PAS repete dans le FIXUPP :
+  il est deja dans les octets du LEDATA (comme le MASM de
+  Microsoft) et l editeur de liens y AJOUTE la valeur calculee.
+
+  CORRIGE (OS2-Zero, demande 169) : MASM.PAS 1.0 ecrivait le mot
+  LOCAT octet faible en premier (ObjPutWord), annoncait la methode
+  de cadre F0 sans ecrire l index du cadre, mettait le deplacement
+  a la fois dans les donnees et dans le FIXUPP et laissait M = 0
+  pour les corrections de segment : DISOBJ et les editeurs de liens
+  conformes lisaient ces FIXUPP de travers (LINK d OS2-Zero
+  reconnait encore les objets 1.0 a leur COMENT).
   ============================================================ }
 Procedure ObjFIXUPP;
 Var
@@ -2184,41 +2241,37 @@ Begin
   ObjBeginRecord(OMF_FIXUPP);
   For i := 0 To fixup_count - 1 Do
   Begin
+    { un FIXUP fait au plus 2+1+2 octets : nouveau record si plein }
+    If obj_rec_pos > OBJ_REC_MAX - 8 Then
+    Begin
+      ObjEndRecord;
+      ObjBeginRecord(OMF_FIXUPP);
+    End;
     fr := fixup_table^[i];
-    { LOCAT word :
-        bit 15     = 1 (c est un Fixup, pas un Thread)
-        bit 14     = 1 si SEGREL, 0 si SELFREL
-        bits 13-10 = Location type :
-                       0=lobyte, 1=offset16, 2=base, 3=pointer32
-                       4=offset8 (SHORT), 5=loffset16
-        bits 9-0   = data record offset de l octet dans le LEDATA }
     locat := $8000; { bit 15 = fixup }
-    If fr.is_seg_rel Then
+    { une base ou un pointeur est toujours relatif au cadre (M=1) }
+    If fr.is_seg_rel Or (fr.fix_type = FIXUP_SEG) Or
+       (fr.fix_type = FIXUP_FAR) Then
       locat := locat Or $4000;
     Case fr.fix_type Of
-      FIXUP_SHORT  : locat := locat Or ($0 Shl 10); { lobyte = 0 }
+      FIXUP_SHORT  : locat := locat Or ($0 Shl 10); { octet bas = 0 }
       FIXUP_OFFSET : locat := locat Or ($1 Shl 10); { offset16 = 1 }
       FIXUP_SEG    : locat := locat Or ($2 Shl 10); { base16 = 2 }
       FIXUP_FAR    : locat := locat Or ($3 Shl 10); { pointer32 = 3 }
     End;
     locat := locat Or (fr.ledata_offset And $03FF);
-    ObjPutWord(locat);
-    { FIXDAT :
-        bits 7-4 = F T (frame/target thread + method)
-        F=0, frame_method=0 (segment index), T=0, target_method=0 (SEGDEF)
-        si T=1, target_method=2 (EXTDEF) }
-    fixdat := $00;
+    { octet de poids fort d abord (et non ObjPutWord) }
+    ObjPutByte(Byte((locat Shr 8) And $FF));
+    ObjPutByte(Byte(locat And $FF));
+    { FIXDAT : F=0, cadre F5 (celui de la cible), T=0, P=1 }
+    fixdat := $54;
     Case fr.target_kind Of
-      FIXUP_TARGET_SEG : fixdat := $00;  { target = SEGDEF }
-      FIXUP_TARGET_GRP : fixdat := $01;  { target = GRPDEF }
-      FIXUP_TARGET_EXT : fixdat := $02;  { target = EXTDEF }
+      FIXUP_TARGET_SEG : fixdat := fixdat Or $00;  { cible = SEGDEF }
+      FIXUP_TARGET_GRP : fixdat := fixdat Or $01;  { cible = GRPDEF }
+      FIXUP_TARGET_EXT : fixdat := fixdat Or $02;  { cible = EXTDEF }
     End;
-    If fr.displacement = 0 Then
-      fixdat := fixdat Or $04; { bit 2 = P : pas de champ displacement }
     ObjPutByte(fixdat);
     ObjPutIndex(fr.target_idx);
-    If fr.displacement <> 0 Then
-      ObjPutWord(fr.displacement);
   End;
   ObjEndRecord;
   fixup_count := 0;
@@ -2336,7 +2389,21 @@ Procedure GenFixup(fix_type : Byte; target_kind : Byte;
                    seg_rel : Boolean);
 Var
   fr : TFixupRec;
+  sz : Integer;
 Begin
+  { CORRIGE (OS2-Zero, demande 169) : en passe 1 (no_emit) rien n est
+    emis ; les fixups notes alors restaient dans la table (offset 0) et
+    sortaient en tete du premier FIXUPP de la passe 2. }
+  If no_emit Then Exit;
+  { l emplacement corrige doit tenir entier dans le LEDATA courant }
+  Case fix_type Of
+    FIXUP_SHORT : sz := 1;
+    FIXUP_FAR   : sz := 4;
+  Else
+    sz := 2;
+  End;
+  If ledata_buf_len + sz > LEDATA_BUF_MAX Then
+    FlushLEDATA;
   If fixup_count >= MAX_FIXUP Then
   Begin
     ErrorMsg('Table de fixups interne pleine - FlushLEDATA avant GenFixup');
@@ -2358,7 +2425,7 @@ Begin
     exe_fixup_tbl^[exe_fixup_cnt].src_ofs :=
       TWord(ledata_start + ledata_buf_len);
     exe_fixup_tbl^[exe_fixup_cnt].tgt_seg := target_idx;
-    exe_fixup_tbl^[exe_fixup_cnt].is_grp  := False;
+    exe_fixup_tbl^[exe_fixup_cnt].is_grp  := (target_kind = FIXUP_TARGET_GRP);
     Inc(exe_fixup_cnt);
   End;
 End;
@@ -2549,12 +2616,13 @@ Begin
     Exit;
   End;
   Inc(grp_count);
-  With grp_table[grp_count] Do
-  Begin
-    name      := name;
-    seg_count := 0;
-    defined   := True;
-  End;
+  { CORRIGE (OS2-Zero, demande 169) : l ancien "With grp_table[..] Do
+    name := name" copiait le champ sur lui-meme (le parametre etait
+    masque par le champ du With) : le groupe restait sans nom et LNAMES
+    recevait un nom vide pour DGROUP. }
+  grp_table[grp_count].name      := name;
+  grp_table[grp_count].seg_count := 0;
+  grp_table[grp_count].defined   := True;
   LNamesRegister(name);
   p := SymFind(name);
   If p = Nil Then
@@ -2705,9 +2773,9 @@ Begin
   assume_es        := 0;              assume_es_is_grp := False;
 
   { symboles predefinis @DATA @CODE @STACK : references de segment pour FIXUP_SEG }
-  SymAddSegPred('@DATA',  grp_idx_dgroup);
-  SymAddSegPred('@CODE',  seg_idx_text);
-  SymAddSegPred('@STACK', grp_idx_dgroup);
+  SymAddSegPred('@DATA',  grp_idx_dgroup, True);
+  SymAddSegPred('@CODE',  seg_idx_text,   False);
+  SymAddSegPred('@STACK', grp_idx_dgroup, True);
 
   { mettre a jour le symbole @MODEL }
   SymSetValue(SymFind('@MODEL'), mem_model);
@@ -2933,6 +3001,7 @@ Begin
   e.is_reloc   := False;
   e.is_seg_ref := False;
   e.seg_idx    := 0;
+  e.is_grp     := False;
   e.is_undef   := False;
   e.ptr_size   := 0;
 End;
@@ -2943,6 +3012,7 @@ Begin
   e.is_reloc   := True;
   e.is_seg_ref := False;
   e.seg_idx    := sidx;
+  e.is_grp     := False;
   e.is_undef   := False;
   e.ptr_size   := 0;
 End;
@@ -2953,6 +3023,7 @@ Begin
   e.is_reloc   := False;
   e.is_seg_ref := False;
   e.seg_idx    := 0;
+  e.is_grp     := False;
   e.is_undef   := True;
   e.ptr_size   := 0;
 End;
@@ -2964,6 +3035,7 @@ Begin
   e.is_reloc   := True;
   e.is_seg_ref := True;
   e.seg_idx    := sidx;
+  e.is_grp     := False;
   e.is_undef   := False;
   e.ptr_size   := 2;
 End;
@@ -3073,16 +3145,21 @@ Begin
       SK_EXTERN :
         Begin
           { les EXTERN sont relocalisables, le fixup sera emis a l emit }
-          e.val      := 0;
-          e.is_reloc := True;
-          e.seg_idx  := 0;
-          e.is_undef := False;
-          e.ptr_size := sym^.size;
+          e.val        := 0;
+          e.is_reloc   := True;
+          e.is_seg_ref := False;
+          e.is_grp     := False;
+          e.seg_idx    := 0;
+          e.is_undef   := False;
+          e.ptr_size   := sym^.size;
         End;
       SK_EQU :
         ExprMakeNum(e, sym^.value);
       SK_SEG :
-        ExprMakeSegRef(e, sym^.seg_idx);
+        Begin
+          ExprMakeSegRef(e, sym^.seg_idx);
+          e.is_grp := (sym^.flags And $20) <> 0;
+        End;
       SK_UNDEF :
         Begin
           If pass_num = 1 Then
@@ -3123,6 +3200,7 @@ Const
   ============================================================ }
 Procedure EvalUnary(Var e : TExpr);
 Var
+  seg_grp : Boolean;
   tok   : TString;
   sz    : Integer;
   u_idx : Integer;
@@ -3145,7 +3223,11 @@ Begin
         Begin
           LexNext; EvalPrimary(e);
           If e.is_reloc Then
-            ExprMakeSegRef(e, e.seg_idx)  { reference de segment relocalisable }
+          Begin
+            seg_grp := e.is_seg_ref And e.is_grp; { SEG @DATA : groupe }
+            ExprMakeSegRef(e, e.seg_idx); { reference de segment relocalisable }
+            e.is_grp := seg_grp;
+          End
           Else
             ExprMakeNum(e, 0);
           Exit;
@@ -4581,6 +4663,7 @@ Type
     imm        : TLong;
     imm_reloc  : Boolean;
     imm_seg_ref: Boolean;   { True = fixup de type segment (FIXUP_SEG) }
+    imm_rgrp   : Boolean;   { True = imm_rseg est un groupe (@DATA) }
     imm_rseg   : Integer;
     { taille forcee par PTR }
     ptr_size   : Integer;  { 0=non force, 1, 2, 4 }
@@ -4610,6 +4693,7 @@ Begin
   op.imm         := 0;
   op.imm_reloc   := False;
   op.imm_seg_ref := False;
+  op.imm_rgrp    := False;
   op.imm_rseg    := 0;
   op.ptr_size  := 0;
 End;
@@ -4986,6 +5070,7 @@ Begin
     op.imm         := e.val;
     op.imm_reloc   := e.is_reloc;
     op.imm_seg_ref := e.is_seg_ref;
+    op.imm_rgrp    := e.is_seg_ref And e.is_grp;
     op.imm_rseg    := e.seg_idx;
     op.ptr_size    := sz_hint;
   End;
@@ -5168,8 +5253,10 @@ Begin
     Begin
       EmitByte(Byte($B8 Or dst.reg));
       If src.imm_reloc Then Begin
-        If src.imm_seg_ref Then
-          GenFixup(FIXUP_SEG, FIXUP_TARGET_SEG, src.imm_rseg, 0, False)
+        If src.imm_seg_ref And src.imm_rgrp Then
+          GenFixup(FIXUP_SEG, FIXUP_TARGET_GRP, src.imm_rseg, 0, True)
+        Else If src.imm_seg_ref Then
+          GenFixup(FIXUP_SEG, FIXUP_TARGET_SEG, src.imm_rseg, 0, True)
         Else
           GenFixup(FIXUP_OFFSET, FIXUP_TARGET_SEG, src.imm_rseg,
                    Word(src.imm), True);
@@ -5192,8 +5279,10 @@ Begin
       EmitByte($C7);
       EmitModRM(0, dst);
       If src.imm_reloc Then Begin
-        If src.imm_seg_ref Then
-          GenFixup(FIXUP_SEG, FIXUP_TARGET_SEG, src.imm_rseg, 0, False)
+        If src.imm_seg_ref And src.imm_rgrp Then
+          GenFixup(FIXUP_SEG, FIXUP_TARGET_GRP, src.imm_rseg, 0, True)
+        Else If src.imm_seg_ref Then
+          GenFixup(FIXUP_SEG, FIXUP_TARGET_SEG, src.imm_rseg, 0, True)
         Else
           GenFixup(FIXUP_OFFSET, FIXUP_TARGET_SEG, src.imm_rseg,
                    Word(src.imm), True);
@@ -9130,9 +9219,10 @@ Begin
     seg_table[i].cur_lc := 0;
     seg_table[i].size   := 0;
   End;
-  { vider le buffer LEDATA }
+  { vider le buffer LEDATA et la table des fixups }
   ledata_buf_len := 0;
   ledata_start   := 0;
+  fixup_count    := 0;
   { reinitialiser les piles conditionnelles et proc }
   IfInit;
   ProcInit;
