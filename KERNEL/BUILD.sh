@@ -788,6 +788,12 @@ Exemples GWBASIC "$ROOT"/IMAGE/GWBASIC/*.BAS
 echo "== QBASIC (OS2PC : APPS/QBASIC.PAS)"
 "$W/os2pc" -Q "$ROOT/APPS/QBASIC.PAS" "$W/cd/QBASIC.EXE" > "$W/QBASIC.log" 2>&1 || { cat "$W/QBASIC.log"; exit 1; }
 Exemples QBASIC "$ROOT"/IMAGE/QBASIC/*.BAS
+# Dossier Developer Kit : Zero QuickPascal (QP.PAS de la racine, compile par
+# la boucle des commandes), EDI texte a la facon de QuickPascal (plein ecran
+# et fenetre OS/2, menus, fenetres d'edition, aide, debogueur) qui compile
+# avec OS2PC --quickpascal ; exemples IMAGE/QP (.PAS, dont DESSIN.PAS avec
+# MSGraph) dans C:\QP
+Exemples QP "$ROOT"/IMAGE/QP/*.PAS
 # Dossier Developer Kit : MASM (MASM.PAS de la racine, compile par la boucle
 # des commandes), macro assembleur 8086 compatible MASM 5.x porte du depot
 # DEV-COOLS ; MASM /EXE ecrit un executable MS-DOS lance par la machine
