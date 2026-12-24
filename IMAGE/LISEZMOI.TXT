@@ -2257,12 +2257,32 @@ traditionnels, composant Jeux de l'installation) :
   des directions) font glisser les tuiles dans une des six directions ;
   Ctrl+Z annuler. Porte du prototype HEX2048.PAS de 7iles. /AUTO :
   l'ordinateur joue seul.
+  Nouveau (demande 190) : sons (MDM.DLL ; souffle du glissement, note
+  de fusion plus aigue pour une tuile plus forte, nouvelle tuile,
+  fanfare de 2048, partie perdue ; Partie -> Sons) ; manette de jeu
+  (menu Manette) : croix ou chapeau haut = haut (W), bas = bas (S),
+  diagonales = Q E A D ; LB haut gauche, RB haut droite, LT bas gauche,
+  RT bas droite ; stick gauche : six secteurs ; B annuler, Start
+  nouvelle partie, Affichage demonstration ; Partie -> Demonstration
+  (ou M) : l'ordinateur joue seul, un glissement toutes les 0,4 s ; un
+  clic, une touche ou la manette l'arrete. Reglages dans HEX2048.INI.
+  /AUTO demarre en demonstration ; /NOSOUND ; /TEST : essais sur COM1.
   Backgammon (BACKGAM.EXE) : regles completes (barre, pions frappes,
   sortie, des obligatoires, doubles, gammon et backgammon) contre
   l'ordinateur (Facile, Normal) ; Espace lance les des, cliquer un pion
   blanc puis sa case d'arrivee (point jaune) ; Ctrl+Z annule le tour.
   Porte du prototype BACKGAM.PAS de 7iles. /AUTO : l'ordinateur joue
   les deux couleurs.
+  Nouveau (demande 191) : sons (des secoues puis lances, pion deplace,
+  pion frappe, pion sorti, aucun coup possible, coup refuse, victoire et
+  defaite ; Partie -> Sons) ; curseur de case (fleches, Entree, Tab) et
+  manette de jeu (menu Manette : croix ou stick deplacent le curseur, A
+  lance les des, choisit puis joue le pion, X pion suivant, B annule le
+  choix, Y remet le tour, Start nouvelle partie) ; mode Demonstration
+  (Partie -> Demonstration ou D, ou /AUTO : l'ordinateur joue les deux
+  couleurs, un pas toutes les 0,45 s ; un clic, une touche ou le menu
+  l'arrete). Reglages dans BACKGAM.INI. /NOSOUND ; /TEST : essais sur
+  COM1.
   En ligne : Partie -> Jouer en ligne... (identifiant BACKGAM) :
   chaque joueur voit ses pions en blanc, en bas a droite. Le lancer
   d'ouverture vient de la graine commune du salon ; ensuite le joueur
@@ -2275,6 +2295,21 @@ traditionnels, composant Jeux de l'installation) :
   (10 a 100 $), cartes a echanger (clic ou 1 a 5), puis Abattre,
   Relancer ou Se coucher ; mains nommees, hauteurs departagent. Porte du
   prototype POKER.PAS de 7iles.
+  Nouveau (demande 192) : sons (MDM.DLL ; cartes battues, cartes
+  donnees une a une, carte levee ou rabaissee, jetons a la mise et au
+  pot, echange, coucher, coup refuse, donne gagnee, perdue ou egalite,
+  fanfare pour une grosse main ; Partie -> Sons) ; donne animee (une
+  carte toutes les 100 ms) ; clavier : fleches (curseur de carte, cadre
+  jaune), Espace ou Entree ; manette de jeu (menu Manette : croix
+  gauche/droite deplace le curseur, A ou haut choisit la carte a
+  echanger, bas la garde, B garde tout ou se couche, X action
+  principale, Y relance,
+  LB/RB mise, Start nouvelle partie, Affichage demonstration) ; mode
+  Demonstration (Partie -> Demonstration ou D : l'ordinateur joue votre
+  main, echange carte par carte, relance avec une double paire ou une
+  paire de valets, se couche avec moins qu'un roi ; un clic, une touche,
+  la manette ou le menu l'arrete). Reglages dans POKER.INI. /AUTO,
+  /NOSOUND ; /TEST : essais sur COM1.
   Billard (BILLARD.EXE) : billard americain a 8 boules contre
   l'ordinateur ou a deux ; viser a la souris, maintenir le bouton pour la
   puissance, relacher pour tirer (ou fleches, Espace, Entree) ; ligne de
@@ -2286,6 +2321,20 @@ traditionnels, composant Jeux de l'installation) :
   le tireur envoie les positions finales des boules pour recaler
   l'autre poste. Un tir hors de son tour ou une boule hors de la table
   arrete la partie.
+  Nouveau (demande 193) : sons (MDM.DLL ; queue plus forte selon la
+  puissance, choc de boules selon leur vitesse, bande, boule empochee,
+  faute, victoire ou defaite, triangle ; Partie -> Sons) ; manette de
+  jeu (menu Manette : croix ou stick gauche tournent la queue, LB/RB un
+  petit cran, B maintenu visee fine, haut/bas la force de 1 a 30, A
+  tire, X ligne de visee, Start nouvelle partie, Affichage
+  demonstration ; vibration au tir et sur une faute) ; mode
+  Demonstration (Partie -> Demonstration ou D : l'ordinateur joue les
+  deux joueurs, vise 0,9 s avant chaque tir, partie suivante 4 s apres
+  la fin ; un clic, une touche, la manette ou le menu l'arrete ; pas en
+  ligne). Corrige : l'ordinateur calcule la puissance avec le
+  frottement du tapis et ecarte les coups hors de portee (ses coups
+  longs s'arretaient avant la boule). Reglages dans BILLARD.INI.
+  /NOSOUND ; /TEST : essais sur COM1.
   Dames (CHECKERS.EXE) : dames anglaises contre l'ordinateur (Facile,
   Moyen, Difficile : alpha-beta) ou a deux ; prise obligatoire, rafles,
   dames ; cliquer un pion puis une case marquee ; Ctrl+Z annuler. Porte du
@@ -2295,22 +2344,55 @@ traditionnels, composant Jeux de l'installation) :
   et doit etre un coup permis (prise obligatoire, rafle complete) ; pas
   d'annulation ; abandonner = perdre ; un adversaire qui quitte perd par
   forfait.
+  Nouveau (demande 194) : sons (deplacement, prise, rafle avec un
+  claquement par pion pris, promotion en dame, coup refuse, victoire,
+  defaite et nulle ; Partie -> Sons) ; manette de jeu (menu Manette :
+  croix ou stick deplacent le curseur, diagonales comprises, A choisit
+  puis joue le pion, X pion jouable suivant, B annule le choix, Y annule
+  le coup, Start nouvelle partie) ; Tab au clavier ; mode Demonstration
+  (Partie -> Demonstration ou D, ou /AUTO : l'ordinateur joue les deux
+  couleurs, un coup toutes les 0,8 s ; un clic, une touche ou le menu
+  l'arrete). Reglages dans CHECKERS.INI. /NOSOUND ; /TEST : essais sur
+  COM1.
   Yahtzee (YATHZEE.EXE) : treize tours de trois lancers de cinq des ;
   garder des des d'un clic (ou 1 a 5), inscrire le resultat dans une case
   de la feuille (points possibles affiches) ; seul, contre l'ordinateur
   ou a deux. Porte du prototype YATHZEE.PAS de 7iles. /AUTO.
+  Nouveau (demande 195) : sons (MDM.DLL ; des qui roulent, de garde,
+  points inscrits, Yahtzee, prime, fin de partie ; Partie -> Sons) ;
+  curseurs de de et de case : fleches, G (garder), I (inscrire) ;
+  manette de jeu (menu Manette) : croix ou stick gauche et droite
+  (de), haut et bas (case), A lancer, X garder, Y inscrire, B liberer
+  les des, Start nouvelle partie, Affichage demonstration ; Partie ->
+  Demonstration (ou D) : l'ordinateur joue seul (il calcule la moyenne
+  de chaque facon de garder les des) ; un clic, une touche ou la
+  manette l'arrete. Reglages dans YATHZEE.INI. /AUTO demarre en
+  demonstration ; /NOSOUND ; /TEST : essais sur COM1.
   Bataille navale (BATTLE.EXE) : placer sa flotte (5 navires, chacun sa
   silhouette) a la souris ou au hasard (A), R pivote ; puis tirer sur la
   grille adverse ; tir en salve ; humain contre ordinateur, deux joueurs
-  (rideau entre les tours) ou ordinateur contre ordinateur ; en francais,
-  anglais, espagnol, italien et allemand (menu Langue, SET LANGUAGE= ou
-  /LANG:FR, EN, ES, IT, DE). /AUTO.
+  (rideau entre les tours) ou ordinateur contre ordinateur (devenu le
+  mode Demonstration) ; en francais, anglais, espagnol, italien et
+  allemand selon SET LANGUAGE= de CONFIG.SYS (plus de menu Langue ;
+  /LANG:FR, EN, ES, IT, DE force une langue). /AUTO : demonstration.
   En ligne (Partie -> Jouer en ligne..., GAMENET.DLL et Serveur de jeux) :
   chacun place sa flotte, qui reste cachee ; c'est son proprietaire qui
   annonce eau, touche ou coule (le navire coule est devoile) ; la place 0
   tire la premiere, un tir par tour ; tirs et reponses verifies, flottes
   devoilees et comparees aux reponses a la fin ; abandonner = perdre ; un
   adversaire qui quitte perd par forfait. Dans les cinq langues du jeu.
+  Nouveau (demande 196) : la langue vient toujours de SET LANGUAGE=
+  (FR, EN, ES ou SP, IT, DE ou GR ; sans LANGUAGE : francais ; une
+  autre langue du systeme : anglais ; rien dans BATTLE.INI) ; sons
+  (canon, plouf, explosion, navire coule, navire pose, clic, refus, air
+  de victoire ou de defaite ; Partie -> Effets sonores) ; manette de jeu
+  (menu Manette : croix ou stick deplacent le curseur de case, A pose ou
+  tire, B pivote, X au hasard, Y efface, Start nouvelle partie,
+  Affichage demonstration) ; mode Demonstration (Partie ->
+  Demonstration ou D : l'ordinateur joue les deux flottes, un tir toutes
+  les 1,4 s, partie suivante 5 s apres la fin ; un clic, une touche ou
+  le menu l'arrete). Reglages dans BATTLE.INI. /NOSOUND ; /TEST : essais
+  sur COM1.
   Puissance 4 (POWER4.EXE) : aligner quatre jetons ; cliquer une colonne
   ou fleches et Entree ; contre l'ordinateur (alpha-beta, trois niveaux)
   ou a deux ; Ctrl+Z annuler. Porte du prototype POWER4.PAS de 7iles.
@@ -8630,4 +8712,20 @@ Limites : essaye dans QEMU seulement (AC'97, SB16, ES1370) ; les
 sources analogiques n'ont pas pu etre ecoutees ; avec MDMPLAY un
 reglage s'entend environ 0,37 s apres le geste ; un LaunchPad deja
 personnalise ne recoit pas l'objet Volume.
+Corrige (demande 188) : un clic sur un onglet change de page, et
+Pg.Suiv. / Pg.Prec. passent a la page suivante ou precedente meme quand
+un curseur a le focus (Ctrl+fleches : grand pas sur un curseur).
+Nouveau (demande 189) : reglages en ligne de commande, sans fenetre,
+appliques par MDM.DLL et gardes dans OS2.INI, puis l'etat est affiche :
+  SOUND /?                       aide
+  SOUND /GENERAL:60 /BALANCE:50  volume general et balance (+n/-n relatif)
+  SOUND /MUET[:OUI|NON]          couper ou rendre le son
+  SOUND /NUMERIQUE:n /SYNTHE:n /CD:n /LIGNE:n /MICRO:n
+  SOUND /EGALISEUR:OUI /PREAMPLI:-3 /EQ:b1,...,b10 /BANDE:1K:-3
+  SOUND /PREREGLAGE:ROCK         Plat Rock Pop Jazz Classique Voix
+                                 Graves+ Aigus+
+  SOUND /SONS:OUI /VOLSONS:80    sons du systeme
+  SOUND /DEFAUT                  reglages d'origine
+  SOUND /ETAT                    afficher l'etat
+Un parametre faux ne change rien (code de retour 1).
   OS2PC SOUND.PAS                           -> SOUND.EXE
