@@ -7777,3 +7777,20 @@ titre de la fenetre, banniere "Zero GW-BASIC 0.83", menu Aide et boite
 A propos. La commande reste GWBASIC (GWBASIC.EXE) et le langage reste
 compatible GW-BASIC. Corrige : le texte de la boite A propos, trop long,
 etait coupe ; il s'affiche en entier.
+
+OS2PC : Inc Total sans parentheses (corrige)
+--------------------------------------------
+OS2PC acceptait "Inc Total;" sans parentheses : le programme se
+compilait mais l'instruction ne faisait rien. Il en allait de meme pour
+Dec, New, Dispose, GetMem, FreeMem, Move, FillChar, Include, Exclude,
+Str, Val, Delete, Insert, ChDir, MkDir, RmDir, GetDir... OS2PC s'arrete
+maintenant sur l'erreur '"(" attendu apres Inc', comme Free Pascal et
+Turbo Pascal.
+
+Pascal Developer : Ctrl+F9 qui ne faisait que compiler (corrige)
+----------------------------------------------------------------
+Une demande recue pendant la compilation lancee par Ctrl+F9 (un autre
+Executer, F9, Alt+F9 ou une commande du debogueur) annulait l'execution
+du programme. L'execution demandee est maintenant gardee. Dans
+VirtualBox, le Ctrl droit est la touche hote : OS2-Zero ne recoit que
+F9 (Make, qui compile sans executer) ; utiliser le Ctrl gauche.

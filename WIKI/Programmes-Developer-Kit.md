@@ -143,6 +143,14 @@ Le débogueur reçoit les nouvelles options <code>/ARRET:NOM</code> et <code>/RE
 Un message trop long pour la barre d'état (écran de 640 points) recouvre maintenant les champs de la position jusqu'à la touche suivante.
 
 
+<b>Corrigé (Ctrl+F9 qui ne faisait que compiler).</b> Exécuter (Ctrl+F9) compile d'abord le programme s'il a changé, puis le lance à la fin de la compilation. Une deuxième demande arrivée <i>pendant</i> la compilation annulait cette exécution, sans aucun message : un autre Exécuter (Ctrl+F9 répété, menu Exécuter → Exécuter), un Make (F9), un Compiler (Alt+F9) ou une commande du débogueur (F7, F8, F4). La compilation se terminait alors sur « Compilation réussie : NOM.EXE (... octets) », sans lancer le programme. Pendant une compilation, Exécuter garde maintenant l'exécution demandée (« Compilation en cours : le programme sera exécuté ensuite »). Make, Compiler et le débogueur ne l'annulent plus ; ils rappellent seulement que la compilation est en cours. Après un Compiler ou un Make, la fenêtre Messages (F12) le dit : « Le programme n'est pas exécuté (Compiler, Alt+F9, ou Make, F9) : Ctrl+F9 compile et exécute ».
+
+<b>Dans VirtualBox</b>, le <b>Ctrl droit</b> est d'habitude la touche hôte de VirtualBox (« Right Ctrl » dans la barre d'état de la fenêtre de la machine) : VirtualBox le garde pour lui, et OS2-Zero ne reçoit que F9. F9 seul est <b>Make</b>, qui compile sans exécuter. Pour Exécuter, utiliser le <b>Ctrl gauche</b> + F9, ou le menu Exécuter → Exécuter.
+
+Essai dans QEMU : Ctrl+F9 sur <code>C:\PASCAL\02VARIAB.PAS</code> (console) et sur <code>C:\PASCAL\47PMDESS.PAS</code> (Presentation Manager) compile puis lance le programme ; un deuxième Ctrl+F9 sur un programme à jour le relance sans compiler. Dans QEMU, la compilation de ces exemples dure à peine une seconde, et l'Exécuter du menu est arrivé chaque fois après sa fin : la demande reçue pendant une compilation n'a pas pu être essayée.
+
+<img width="640" height="480" alt="Pascal Developer : Ctrl+F9 compile puis lance l'exemple 47 (Dessin GPI)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_CTRLF9.png" />
+
 ## Pascal Developer : 55 exemples (IMAGE/PASCAL, C:\PASCAL)
 
 <b>Nouveau.</b> Pascal Developer, l'EDI d'OS2PC, est livré avec <b>55 programmes d'exemple</b> pour apprendre le Pascal d'OS2-Zero : du premier <code>WriteLn</code> aux programmes Presentation Manager, en passant par les algorithmes classiques, les fichiers et les unités Dos, Crt, Strings, Graph et SANE. Ils sont dans <code>IMAGE/PASCAL</code> du dépôt, sur le CD dans <b>C:\PASCAL</b> (sur le disque dur après l'installation, comme les autres répertoires d'exemples). Chaque fichier (noms 8.3, numérotés dans l'ordre où les lire) commence par un commentaire dont la première ligne dit ce qu'il montre, suivie d'une explication ; le source lui-même est commenté.

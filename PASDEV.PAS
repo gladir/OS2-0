@@ -2700,6 +2700,10 @@ Begin
     MsgAdd(Acc('Compilation r^eussie : ') + NStr(LastLines) + Acc(' lignes, ') + NameOf(Exe) + ' (' +
            NStr(LastSize) + ' octets), ' + IStr(LastWarns) + ' avertissement(s).', -1);
     StatusMsg := Acc('Compilation r^eussie : ') + NameOf(Exe) + ' (' + NStr(LastSize) + ' octets)';
+    { Compiler (Alt+F9) ou Make (F9) : compiler seulement ; le dire dans
+      la fenetre Messages (F12), pour qui attendait l'execution }
+    If (Not PendRun) And (PendDbg = 0) Then
+      MsgAdd(Acc('Le programme n''est pas ex^ecut^e (Compiler, Alt+F9, ou Make, F9) : Ctrl+F9 compile et ex^ecute.'), -1);
   End
   Else
   Begin
@@ -2912,12 +2916,27 @@ Begin
 End;
 
 { Executer (Ctrl+F9) : le fichier principal ou le source actif ; compile
-  d'abord s'il n'est pas a jour (l'execution suit la compilation) }
+  d'abord s'il n'est pas a jour (l'execution suit la compilation).
+  Pendant une compilation (Ctrl+F9 repete, menu Executer) : l'execution
+  reste demandee. Avant, CompileFile refusait (compilation deja en cours)
+  et PendRun repassait a Faux : la compilation finissait par "Compilation
+  reussie" sans lancer le programme. }
 Procedure RunProgram;
 Var Src : String;
 Begin
   Src := SourceFor(True);
   If Src = '' Then Exit;
+  If CompBusy Then
+  Begin
+    If Src = LastSrc Then
+    Begin
+      PendRun := True; PendDbg := 0;
+      StatusMsg := Acc('Compilation en cours : le programme sera ex^ecut^e ensuite');
+      InvRect(0, WorkH, CW, CH);
+    End
+    Else If CompileFile(Src) Then ;
+    Exit;
+  End;
   If Not UpToDate(Src, False) Then
   Begin
     PendRun := True; PendDbg := 0;
@@ -2937,7 +2956,11 @@ Var Src : String;
 Begin
   Src := SourceFor(True);
   If Src = '' Then Exit;
-  PendRun := False; PendDbg := 0;
+  { pendant une compilation : ne pas annuler l'execution demandee }
+  If Not CompBusy Then
+  Begin
+    PendRun := False; PendDbg := 0;
+  End;
   If (Not Build) And (Not CompBusy) And UpToDate(Src, False) Then
   Begin
     MsgClear;
@@ -3204,7 +3227,13 @@ Begin
       Exit;
     End;
   End;
-  If (Not UpToDate(Src, True)) Or CompBusy Then
+  { compilation deja en cours : le dire, sans annuler ce qui suit }
+  If CompBusy Then
+  Begin
+    If CompileFile(Src) Then ;
+    Exit;
+  End;
+  If Not UpToDate(Src, True) Then
   Begin
     { compilation avec la carte .MAP ; le debogueur suit sa fin }
     PendRun := False; PendDbg := Mode;
@@ -4659,7 +4688,10 @@ Begin
     CM_RESET : ResetProgram;
     CM_COMPILE :
       Begin
-        PendRun := False; PendDbg := 0;
+        If Not CompBusy Then
+        Begin
+          PendRun := False; PendDbg := 0;
+        End;
         CompMap := False;
         If Compile Then ;
       End;
