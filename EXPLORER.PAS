@@ -2119,6 +2119,9 @@ Begin
     { programme de l'Amiga (executable hunk) : l'emulateur Amiga en fenetre
       ouvre le Workbench puis lance le programme }
     Else If X = 'HNK' Then A := AppPath('AMIGA.EXE')
+    { image de disquette de l'Apple II (.DSK, .DO : ordre de DOS 3.3 ;
+      .PO : ordre de ProDOS) : l'emulateur Apple II demarre dessus }
+    Else If (X = 'DSK') Or (X = 'DO') Or (X = 'PO') Then A := AppPath('APPLE2.EXE')
     Else If IsArcExt(X) Then A := AppPath('ARCHIVE.EXE')
     Else If (X = 'MP3') Or (X = 'M3U') Or (X = 'PLS') Then
     Begin

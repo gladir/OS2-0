@@ -405,6 +405,14 @@ Const
     (barre de titre blanche, fenetre a titre bleu, icones) pose sur un
     ordinateur-clavier blanc ; plein ecran : le moniteur seul sur son pied }
   OB_AMIGAFS = 67; OB_AMIGAWIN = 68; IC_AMIGA = 238; IC_AMIGAFS = 239;
+  { Systeme OS2-Zero : Fenetre Apple II et Apple II plein ecran
+    (APPS/APPLE2.PAS, emulateur de l'Apple II+ ; ROM maison, moniteur et
+    BASIC compatible Applesoft, ecrite en Pascal : APPS/APPLEROM.PAS) :
+    moniteur gris fonce a ecran noir ou s'affichent en vert l'invite ] et
+    le curseur, pose sur un boitier-clavier beige a bandeau brun et deux
+    lecteurs de disquette ; plein ecran : le moniteur seul sur son pied,
+    l'ecran montrant ][ et deux lignes de texte vert }
+  OB_APPLE2WIN = 95; OB_APPLE2FS = 96; IC_APPLE2 = 365; IC_APPLE2FS = 366;
   { Jeux : Zeroxder (ZEROXDER.PAS), jeu d'action, robot qui se transforme
     en avion : caverne sombre, robot argente qui tire un laser cyan vers
     une meduse rose, l'avion passe en haut }
@@ -21317,6 +21325,8 @@ Begin
     OB_ATARIWIN : Icon := IC_ATARIST;
     OB_AMIGAFS : Icon := IC_AMIGAFS;
     OB_AMIGAWIN : Icon := IC_AMIGA;
+    OB_APPLE2WIN : Icon := IC_APPLE2;
+    OB_APPLE2FS : Icon := IC_APPLE2FS;
     OB_OS9WIN : Icon := IC_OS9;
     OB_OS9FS : Icon := IC_OS9FS;
     OB_OS9L2WIN : Icon := IC_OS9L2;
@@ -21872,6 +21882,15 @@ Begin
         Begin
           Dummy := NewItem(V, IC_AMIGA, OB_AMIGAWIN, 'Fen'#136'tre Amiga', '');
           Dummy := NewItem(V, IC_AMIGAFS, OB_AMIGAFS, 'Amiga plein '#130'cran', '');
+        End;
+        { Apple II (APPS/APPLE2.PAS) : emulateur de l'Apple II+ dont la ROM
+          (moniteur et BASIC compatible Applesoft) est ecrite en Pascal et
+          compilee par OS2PC -CAPPLEIIROM ; fenetre de PM ou sa propre
+          session plein ecran (VESA 640 x 480) }
+        If FileExists('C:\APPLE2.EXE') Then
+        Begin
+          Dummy := NewItem(V, IC_APPLE2, OB_APPLE2WIN, 'Fen'#136'tre Apple II', '');
+          Dummy := NewItem(V, IC_APPLE2FS, OB_APPLE2FS, 'Apple II plein '#130'cran', '');
         End;
         { OS-9 Level I (APPS/OS9.PAS) : terminal OS-9 du Color Computer,
           emulateur du 68B09E et noyau OS-9 recrits en Pascal ; fenetre de
@@ -26512,6 +26531,51 @@ Begin
           GBox(Hps, X + 26, Y + 4, X + 29, Y + 8, CLR_DARKGRAY, DRO_FILL);
         End;
       End;
+    IC_APPLE2, IC_APPLE2FS :
+      Begin
+        { moniteur gris fonce a ecran noir : invite ] et curseur verts ;
+          fenetre : pose sur un boitier-clavier beige (dessus gris clair,
+          bandeau brun, rangees de touches) avec deux lecteurs de disquette
+          a cote ; plein ecran : le moniteur seul, plus grand, sur son pied,
+          l'ecran montrant ][ et deux lignes de texte }
+        If Icon = IC_APPLE2FS Then
+        Begin
+          FBox(Hps, X + 1, Y + 7, X + 30, Y + 30, CLR_DARKGRAY, CLR_BLACK);
+          GBox(Hps, X + 12, Y + 4, X + 19, Y + 6, CLR_DARKGRAY, DRO_FILL);
+          GBox(Hps, X + 7, Y + 2, X + 24, Y + 3, CLR_DARKGRAY, DRO_FILL);
+          GBox(Hps, X + 3, Y + 9, X + 28, Y + 28, CLR_BLACK, DRO_FILL);
+          { ][ en haut de l'ecran }
+          GLn(Hps, X + 11, Y + 21, X + 11, Y + 26, CLR_GREEN);
+          GLn(Hps, X + 9, Y + 26, X + 11, Y + 26, CLR_GREEN);
+          GLn(Hps, X + 9, Y + 21, X + 11, Y + 21, CLR_GREEN);
+          GLn(Hps, X + 14, Y + 21, X + 14, Y + 26, CLR_GREEN);
+          GLn(Hps, X + 14, Y + 26, X + 16, Y + 26, CLR_GREEN);
+          GLn(Hps, X + 14, Y + 21, X + 16, Y + 21, CLR_GREEN);
+          GLn(Hps, X + 5, Y + 17, X + 24, Y + 17, CLR_GREEN);
+          GLn(Hps, X + 5, Y + 14, X + 18, Y + 14, CLR_GREEN);
+          GBox(Hps, X + 5, Y + 10, X + 7, Y + 12, CLR_GREEN, DRO_FILL);
+        End
+        Else
+        Begin
+          FBox(Hps, X + 5, Y + 14, X + 22, Y + 30, CLR_DARKGRAY, CLR_BLACK);
+          GBox(Hps, X + 7, Y + 16, X + 20, Y + 28, CLR_BLACK, DRO_FILL);
+          GLn(Hps, X + 9, Y + 20, X + 9, Y + 25, CLR_GREEN);
+          GLn(Hps, X + 8, Y + 25, X + 9, Y + 25, CLR_GREEN);
+          GLn(Hps, X + 8, Y + 20, X + 9, Y + 20, CLR_GREEN);
+          GBox(Hps, X + 11, Y + 20, X + 13, Y + 22, CLR_GREEN, DRO_FILL);
+          { deux lecteurs de disquette empiles a droite }
+          FBox(Hps, X + 23, Y + 21, X + 31, Y + 26, CLR_PALEGRAY, CLR_BLACK);
+          GLn(Hps, X + 24, Y + 24, X + 30, Y + 24, CLR_BLACK);
+          FBox(Hps, X + 23, Y + 14, X + 31, Y + 19, CLR_PALEGRAY, CLR_BLACK);
+          GLn(Hps, X + 24, Y + 17, X + 30, Y + 17, CLR_BLACK);
+          { boitier-clavier : dessus gris clair, bandeau brun, touches }
+          FBox(Hps, X + 0, Y + 1, X + 31, Y + 12, CLR_PALEGRAY, CLR_BLACK);
+          GBox(Hps, X + 1, Y + 10, X + 30, Y + 11, CLR_BROWN, DRO_FILL);
+          For R := 0 To 2 Do
+            GLn(Hps, X + 3 + R, Y + 7 - R * 2, X + 26 - R, Y + 7 - R * 2, CLR_DARKGRAY);
+          GBox(Hps, X + 10, Y + 2, X + 21, Y + 2, CLR_DARKGRAY, DRO_FILL);
+        End;
+      End;
     IC_AMIGA, IC_AMIGAFS :
       Begin
         { moniteur blanc a ecran gris du Workbench : barre de titre blanche,
@@ -29313,6 +29377,8 @@ Begin
     OB_ATARIFS : T := T + ' : '#130'mulateur Atari ST C:\ATARIST.EXE dans sa propre session plein '#130'cran (Ctrl+'#144'chap revient au bureau).';
     OB_AMIGAWIN : T := T + ' : '#130'mulateur Amiga C:\AMIGA.EXE (AmigaOS, AmigaDOS et Workbench) dans une fen'#136'tre de PM.';
     OB_AMIGAFS : T := T + ' : '#130'mulateur Amiga C:\AMIGA.EXE dans sa propre session plein '#130'cran (Ctrl+'#144'chap revient au bureau).';
+    OB_APPLE2WIN : T := T + ' : '#130'mulateur Apple II C:\APPLE2.EXE (ROM maison : moniteur et BASIC) dans une fen'#136'tre de PM.';
+    OB_APPLE2FS : T := T + ' : '#130'mulateur Apple II C:\APPLE2.EXE dans sa propre session plein '#130'cran (Ctrl+'#144'chap revient au bureau).';
     OB_OS9WIN : T := T + ' : terminal OS-9 Level I C:\OS9.EXE ('#130'mulateur du 68B09E, shell et disques RBF) dans une fen'#136'tre de PM.';
     OB_OS9FS : T := T + ' : terminal OS-9 Level I C:\OS9.EXE dans sa propre session plein '#130'cran (Alt+F4 ou bye pour quitter).';
     OB_OS9L2WIN : T := T + ' : OS-9 Level II du CoCo 3 (C:\OS9.EXE /L2) dans une fen'#136'tre de PM : control -e et gshell lanc'#130's d''office (Multi-Vue).';
@@ -30179,6 +30245,20 @@ Begin
         If Vw(V)^.Kind = VK_DIR Then P := Vw(V)^.Path Else P := '';
         RunTitle := 'OS-9 Level II';
         RunProgram('C:\OS9.EXE', '/L2 /PLEIN', P, False);
+        RunTitle := '';
+      End;
+    OB_APPLE2WIN :
+      Begin
+        { Fenetre Apple II : APPLE2.EXE, programme de PM }
+        RunPm('C:\APPLE2.EXE', '');
+      End;
+    OB_APPLE2FS :
+      Begin
+        { Apple II plein ecran : APPLE2.EXE /FS dans sa propre session
+          (VESA 640 x 480 en 256 couleurs ; Ctrl+Echap revient au bureau) }
+        If Vw(V)^.Kind = VK_DIR Then P := Vw(V)^.Path Else P := '';
+        RunTitle := 'Apple II';
+        RunProgram('C:\APPLE2.EXE', '/FS', P, False);
         RunTitle := '';
       End;
     OB_AMIGAFS :
