@@ -2430,9 +2430,21 @@ traditionnels, composant Jeux de l'installation) :
   Asteroide (ASTEROID.EXE) : le vaisseau au centre tourne et tire sur
   les asteroides qui arrivent des bords, par vagues de plus en plus
   rapides ; trois vies, record. Fleches gauche et droite, Espace, souris
-  (viser et cliquer), P pause ; bruitages (menu Options, Son). Porte du
-  prototype ASTEROID.PAS de 7iles (mode texte) en graphique. /AUTO,
-  /NOSOUND.
+  (viser et cliquer), P pause ; sons (Partie -> Sons, autrefois menu
+  Options, Son). Porte du prototype ASTEROID.PAS de 7iles (mode texte)
+  en graphique. /AUTO, /NOSOUND.
+  Nouveau (demande 202) : sons refaits (MDM.DLL chargee a l'execution,
+  muet sans elle ; tir, asteroide brise en trois sons selon sa taille,
+  le gros plus grave, vaisseau detruit, bouclier, vague finie, debut et
+  fin de partie ; melanges, au plus un tir et trois asteroides entendus
+  par tic) ; manette completee (LB et RB tournent, Y lance la
+  demonstration, pas de vibration en demonstration) ; mode
+  Demonstration (Partie -> Demonstration, D, Y ou /AUTO : l'ordinateur
+  vise l'asteroide le plus menacant en anticipant, au rythme reel ;
+  partie suivante 4 s apres la fin ; un clic, une touche, la manette ou
+  le menu l'arrete ; le record n'est pas change). Le vaisseau reste au
+  centre (ni propulsion ni hyperespace). Reglages dans ASTEROID.INI ;
+  Aide -> Commandes ; /TEST : essais sur COM1.
   Badugi (BADUGI.EXE) : poker coreen a quatre cartes contre trois
   ordinateurs ; blindes, quatre tours de mise et trois echanges ; la
   meilleure main a quatre couleurs et quatre rangs differents, la plus
@@ -3099,7 +3111,8 @@ perdue.
 
 Asteroide : le stick vise, la croix tourne, A ou la gachette droite
 tire (tir continu). Vibrations quand le vaisseau est touche ou qu'un
-asteroide explose.
+asteroide explose. LB et RB tournent aussi, Y lance la demonstration
+(demande 202).
 
 Baseball : A lance ou frappe, stick ou croix haut/bas (ou LB/RB) :
 puissance ; P met aussi en pause. Vibrations au contact du baton, au
