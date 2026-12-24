@@ -2257,6 +2257,16 @@ traditionnels, composant Jeux de l'installation) :
   des directions) font glisser les tuiles dans une des six directions ;
   Ctrl+Z annuler. Porte du prototype HEX2048.PAS de 7iles. /AUTO :
   l'ordinateur joue seul.
+  Nouveau (demande 190) : sons (MDM.DLL ; souffle du glissement, note
+  de fusion plus aigue pour une tuile plus forte, nouvelle tuile,
+  fanfare de 2048, partie perdue ; Partie -> Sons) ; manette de jeu
+  (menu Manette) : croix ou chapeau haut = haut (W), bas = bas (S),
+  diagonales = Q E A D ; LB haut gauche, RB haut droite, LT bas gauche,
+  RT bas droite ; stick gauche : six secteurs ; B annuler, Start
+  nouvelle partie, Affichage demonstration ; Partie -> Demonstration
+  (ou M) : l'ordinateur joue seul, un glissement toutes les 0,4 s ; un
+  clic, une touche ou la manette l'arrete. Reglages dans HEX2048.INI.
+  /AUTO demarre en demonstration ; /NOSOUND ; /TEST : essais sur COM1.
   Backgammon (BACKGAM.EXE) : regles completes (barre, pions frappes,
   sortie, des obligatoires, doubles, gammon et backgammon) contre
   l'ordinateur (Facile, Normal) ; Espace lance les des, cliquer un pion
