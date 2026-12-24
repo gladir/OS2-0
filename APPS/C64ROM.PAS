@@ -971,6 +971,8 @@ Begin
   Inc(Ldtnd);
   If IsHost(Fa) Then
   Begin
+    { comme le KERNAL d'origine : ST remis a zero a l'ouverture }
+    Status := 0;
     HostFile;
     Mem[HD_CMD] := HC_OPEN;
     R := Mem[HD_RES];
@@ -1015,6 +1017,8 @@ Begin
   If D = 4 Then Begin KChkIn := KE_NOTINPUT; Exit; End;
   If IsHost(D) Then
   Begin
+    { nouvel echange avec le lecteur : ST repart de zero }
+    Status := 0;
     Mem[HD_LFN] := L;
     Mem[HD_CMD] := HC_CHKIN;
     D := Mem[HD_RES];
@@ -1034,6 +1038,8 @@ Begin
   If D = 0 Then Begin KChkOut := KE_NOTOUTPUT; Exit; End;
   If IsHost(D) Then
   Begin
+    { nouvel echange avec le lecteur : ST repart de zero }
+    Status := 0;
     Mem[HD_LFN] := L;
     Mem[HD_CMD] := HC_CHKOUT;
     D := Mem[HD_RES];

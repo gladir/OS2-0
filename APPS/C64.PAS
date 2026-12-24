@@ -42,8 +42,27 @@
   etat (ST), $DF0E banque du BASIC, $DF0F signature 'Z'. Les unites 8 a
   11 sont le repertoire C:\C64 (NOM.PRG, NOM.SEQ ; LOAD"$",8 donne le
   catalogue en programme BASIC, avec les jokers * et ?), ou l'image .D64
-  ouverte (lecture seule) ; l'unite 4 (imprimante) ecrit C:\C64\IMPRIM.TXT.
-  Le canal 15 accepte S:NOM (effacer) et rend le message d'etat.
+  ouverte (lue et ecrite) ; l'unite 4 (imprimante) ecrit C:\C64\IMPRIM.TXT.
+  Le canal 15 accepte S:NOM (effacer), R:NOUVEAU=ANCIEN, C:COPIE=NOM,
+  N:NOM,ID, V, I, UJ et rend le message d'etat (lu une fois, puis 00, OK).
+
+  Images .D64 en ecriture (demande 151). Le lecteur suit le DOS du 1541 :
+  BAM en 18/0, repertoire en 18/1 puis entrelacement 3 sur la piste 18,
+  fichiers commences sur la piste la plus proche du repertoire (17, 19,
+  16, 20...) avec un entrelacement de 10 secteurs, chainage piste/secteur
+  (les chaines sont celles que donne c1541 de VICE pour les memes
+  fichiers) ; images de 35 pistes (174848 octets, 175531 avec les octets
+  d'erreur, gardes tels quels) et de 40 pistes (196608, 197376 ; pistes 36
+  a 40 dans la BAM en $C0, comme SpeedDOS). SAVE, OPEN ...,S,W / ,P,W /
+  ,A (ajout) et @ (remplacement) ecrivent le fichier a sa fermeture, puis
+  l'image entiere est recopiee dans le fichier de l'hote (fichier
+  temporaire NOM.D6$, puis remplacement : un arret d'OS2-Zero ne laisse
+  pas d'image a moitie ecrite). Erreurs du lecteur : 26 WRITE PROTECT ON
+  (Fichier - Proteger la disquette, ou image sur CD-ROM), 62 FILE NOT
+  FOUND, 63 FILE EXISTS, 72 DISK FULL (plus de blocs, ou 144 fichiers),
+  25 WRITE ERROR, 30 a 34 SYNTAX ERROR ; comme sur le C64 elles n'arretent
+  pas le programme et se lisent sur le canal 15 (la fenetre les affiche
+  aussi). Fichier - Nouvelle image .D64 cree et formate une image vide.
 
   ROM d'origine. Fichier - Charger une autre ROM accepte une image de
   20 480 octets (BASIC, KERNAL, caracteres) ou de 16 384 (BASIC, KERNAL :
@@ -904,6 +923,11 @@ Function HostReadFile(Path : String) : LongInt; Forward;
 Function HostWriteFile(Path : String; N : LongInt) : LongInt; Forward;
 Procedure HostAppendFile(Path : String; N : LongInt); Forward;
 Procedure HostDelete(Path : String); Forward;
+{ ecriture de N octets depuis l'adresse Adr ; renommage ; fichier existant
+  qui peut etre modifie (image .D64) }
+Function HostWriteMem(Path : String; Adr, N : LongInt) : LongInt; Forward;
+Function HostRename(Old, New : String) : Boolean; Forward;
+Function HostWritable(Path : String) : Boolean; Forward;
 
 { ==================================================================== }
 { Interface disque de l'hote (ROM maison, $DF00-$DF0F) et lecteur 8     }
@@ -919,7 +943,10 @@ Type
   TChan = Record
     Used : Boolean;
     Lfn, Dev, Sa : LongInt;
-    Mode : LongInt;           { 0 lecture, 1 ecriture, 2 canal de commande }
+    Mode : LongInt;           { 0 lecture, 1 ecriture, 2 canal de commande,
+                                3 ecriture refusee (erreur du lecteur) }
+    Typ : LongInt;            { ecriture dans une image : $81 SEQ, $82 PRG, $83 USR }
+    Repl : Boolean;           { @ (remplacer) ou ,A (ajouter) }
     Name : String;
     Buf : PBytes;
     Len, Pos, Cap : LongInt;
@@ -932,11 +959,37 @@ Var
   FileBuf : Array[0..MaxFile - 1] Of Byte;
   D64 : PBytes;
   D64Len : LongInt;
+  D64Img : Array[0..197375] Of Byte;  { image montee (40 pistes et erreurs au plus) }
+  D64Name : String;                   { son fichier sur l'hote }
+  D64Tracks : LongInt;                { 35 ou 40 }
+  D64WP : Boolean;                    { Fichier, Proteger en ecriture }
+  D64HostRo : Boolean;                { fichier de l'hote non modifiable }
+  D64Kind : LongInt;                  { type (1 SEQ, 2 PRG, 3 USR) du dernier lu }
+  CmdStr : String;                    { commande en cours sur le canal 15 }
+  DiskErr : Boolean;                  { erreur a signaler (voyant du lecteur) }
+  DiskErrMsg : String[40];
   DiskStatus : String;
   DirNames : Array[0..143] Of String[16];
   DirSizes : Array[0..143] Of LongInt;
   DirKind : Array[0..143] Of Byte;    { 0 PRG, 1 SEQ, 2 USR, 3 REL }
   DirCnt : LongInt;
+
+{ le message du lecteur est une erreur (20 et plus, sauf 73) }
+Function DiskBad : Boolean;
+Var C : LongInt;
+Begin
+  C := 0;
+  If (Length(DiskStatus) >= 2) And (DiskStatus[1] In ['0'..'9']) And (DiskStatus[2] In ['0'..'9']) Then
+    C := (Ord(DiskStatus[1]) - 48) * 10 + Ord(DiskStatus[2]) - 48;
+  DiskBad := (C >= 20) And (C <> 73);
+End;
+
+{ erreur du lecteur : la fenetre l'affiche (le voyant du 1541 clignote) }
+Procedure DiskErrSet;
+Begin
+  DiskErr := True;
+  DiskErrMsg := DiskStatus;
+End;
 
 Function HexB(V : LongInt) : String;
 Const H : String[16] = '0123456789ABCDEF';
@@ -984,57 +1037,71 @@ Begin
   NameMatch := Length(N) = Length(Pat);
 End;
 
-{ --- image .D64 (lecture) --- }
+{ --- image .D64 : lecture et ecriture (format du lecteur 1541) ---
+  Pistes 1 a 17 : 21 secteurs, 18 a 24 : 19, 25 a 30 : 18, 31 a 40 : 17.
+  Image de 35 pistes : 174848 octets (175531 avec un octet d'erreur par
+  secteur) ; 40 pistes : 196608 (197376). BAM en 18/0 : octets 0-1 lien
+  vers le repertoire (18/1), 2 'A', 4 + 4 * (piste - 1) : nombre de
+  secteurs libres puis 3 octets (bit a 1 = libre) ; pistes 36 a 40 en
+  $C0 (extension SpeedDOS) ; $90 nom du disque (16 octets, $A0 de
+  remplissage), $A2-$A3 identificateur, $A5-$A6 '2A'. Repertoire : 18/1,
+  puis entrelacement 3 sur la piste 18 ; 8 entrees de 32 octets par
+  secteur (+2 type, +3/+4 premier secteur, +5 nom, +30/+31 blocs).
+  Fichiers : premier secteur pris sur la piste 17, 19, 16, 20... (la plus
+  proche du repertoire), les suivants a 10 secteurs d'ecart sur la meme
+  piste, puis sur les pistes voisines en s'eloignant du repertoire,
+  comme le DOS du 1541 ; chaque secteur : piste et secteur suivants (0
+  et l'indice du dernier octet pour le dernier), puis 254 octets.
+  Toute modification est recopiee aussitot dans le fichier de l'hote
+  (D64Flush : fichier temporaire puis remplacement). }
+
+Function SecCount(T : LongInt) : LongInt;
+Begin
+  If T <= 17 Then SecCount := 21
+  Else If T <= 24 Then SecCount := 19
+  Else If T <= 30 Then SecCount := 18
+  Else SecCount := 17;
+End;
 
 Function D64Ofs(T, S : LongInt) : LongInt;
 Var O, I : LongInt;
 Begin
   O := 0;
-  For I := 1 To T - 1 Do
-  Begin
-    If I <= 17 Then Inc(O, 21)
-    Else If I <= 24 Then Inc(O, 19)
-    Else If I <= 30 Then Inc(O, 18)
-    Else Inc(O, 17);
-  End;
+  For I := 1 To T - 1 Do Inc(O, SecCount(I));
   D64Ofs := (O + S) * 256;
 End;
 
 Function D64Ok(T, S : LongInt) : Boolean;
 Begin
-  D64Ok := (D64 <> Nil) And (T >= 1) And (T <= 40) And (S >= 0) And (S < 21) And
-           (D64Ofs(T, S) + 256 <= D64Len);
+  D64Ok := (D64 <> Nil) And (T >= 1) And (T <= D64Tracks) And (S >= 0) And
+           (S < SecCount(T)) And (D64Ofs(T, S) + 256 <= D64Len);
 End;
 
 { liste du repertoire de l'image ou du dossier de l'hote }
 Procedure HostList(Pat : String); Forward;
 
-Procedure D64List;
-Var T, S, O, I, K, N, J, Ty : LongInt; Nm : String;
+{ entrees du repertoire de l'image : EntOfs (decalage de l'entree dans
+  l'image), EntCnt ; Free : aussi les entrees libres }
+Var
+  EntOfs : Array[0..161] Of LongInt;
+  EntCnt : LongInt;
+
+Procedure D64Entries(Free : Boolean);
+Var T, S, O, I, K, N : LongInt;
 Begin
-  DirCnt := 0;
+  EntCnt := 0;
   T := 18; S := 1; N := 0;
-  While D64Ok(T, S) And (N < 40) Do
+  While D64Ok(T, S) And (N < 19) Do
   Begin
     O := D64Ofs(T, S);
     For I := 0 To 7 Do
     Begin
       K := O + I * 32;
-      If (D64^[K + 2] And $07) <> 0 Then
-        If DirCnt < 144 Then
-        Begin
-          Nm := '';
-          For J := 0 To 15 Do
-            If D64^[K + 5 + J] <> $A0 Then Nm := Nm + Chr(D64^[K + 5 + J]);
-          DirNames[DirCnt] := Nm;
-          DirSizes[DirCnt] := D64^[K + 30] + D64^[K + 31] * 256;
-          Ty := D64^[K + 2] And 7;
-          If Ty = 1 Then DirKind[DirCnt] := 1
-          Else If Ty = 3 Then DirKind[DirCnt] := 2
-          Else If Ty = 4 Then DirKind[DirCnt] := 3
-          Else DirKind[DirCnt] := 0;
-          Inc(DirCnt);
-        End;
+      If (Free Or (D64^[K + 2] <> 0)) And (EntCnt < 162) Then
+      Begin
+        EntOfs[EntCnt] := K;
+        Inc(EntCnt);
+      End;
     End;
     T := D64^[O]; S := D64^[O + 1];
     If T = 0 Then Break;
@@ -1042,42 +1109,66 @@ Begin
   End;
 End;
 
-{ lit le fichier Nm de l'image dans FileBuf ; rend la taille ou -1 }
-Function D64Read(Pat : String) : LongInt;
-Var T, S, O, I, K, N, L, Ft, Fs : LongInt; Nm : String;
+Function EntName(K : LongInt) : String;
+Var J : LongInt; Nm : String;
 Begin
-  D64Read := -1;
-  T := 18; S := 1; N := 0; Ft := 0; Fs := 0;
-  While D64Ok(T, S) And (N < 40) And (Ft = 0) Do
+  Nm := '';
+  For J := 0 To 15 Do
+    If D64^[K + 5 + J] <> $A0 Then Nm := Nm + Chr(D64^[K + 5 + J]);
+  EntName := Nm;
+End;
+
+Procedure D64List;
+Var I, K, Ty : LongInt;
+Begin
+  DirCnt := 0;
+  D64Entries(False);
+  For I := 0 To EntCnt - 1 Do
   Begin
-    O := D64Ofs(T, S);
-    For I := 0 To 7 Do
-      If Ft = 0 Then
-      Begin
-        K := O + I * 32;
-        If (D64^[K + 2] And $07) <> 0 Then
-        Begin
-          Nm := '';
-          For L := 0 To 15 Do
-            If D64^[K + 5 + L] <> $A0 Then Nm := Nm + Chr(D64^[K + 5 + L]);
-          If NameMatch(Pat, Nm) Then
-          Begin
-            Ft := D64^[K + 3]; Fs := D64^[K + 4];
-          End;
-        End;
-      End;
-    T := D64^[O]; S := D64^[O + 1];
-    If T = 0 Then Break;
-    Inc(N);
+    K := EntOfs[I];
+    If ((D64^[K + 2] And $07) <> 0) And (DirCnt < 144) Then
+    Begin
+      DirNames[DirCnt] := EntName(K);
+      DirSizes[DirCnt] := D64^[K + 30] + D64^[K + 31] * 256;
+      Ty := D64^[K + 2] And 7;
+      If Ty = 1 Then DirKind[DirCnt] := 1
+      Else If Ty = 3 Then DirKind[DirCnt] := 2
+      Else If Ty = 4 Then DirKind[DirCnt] := 3
+      Else DirKind[DirCnt] := 0;
+      Inc(DirCnt);
+    End;
   End;
-  If Ft = 0 Then Exit;
+End;
+
+{ entree d'un fichier ferme dont le nom correspond au motif (-1 : aucune) }
+Function D64Find(Pat : String) : LongInt;
+Var I, K : LongInt;
+Begin
+  D64Find := -1;
+  D64Entries(False);
+  For I := 0 To EntCnt - 1 Do
+  Begin
+    K := EntOfs[I];
+    If ((D64^[K + 2] And $07) <> 0) And NameMatch(Pat, EntName(K)) Then
+    Begin
+      D64Find := K;
+      Exit;
+    End;
+  End;
+End;
+
+{ lit le fichier de l'entree K dans FileBuf ; rend la taille }
+Function D64ReadEnt(K : LongInt) : LongInt;
+Var T, S, O, I, M, L, N : LongInt;
+Begin
   L := 0; N := 0;
-  T := Ft; S := Fs;
+  T := D64^[K + 3]; S := D64^[K + 4];
   While D64Ok(T, S) And (N < 800) Do
   Begin
     O := D64Ofs(T, S);
-    If D64^[O] = 0 Then K := D64^[O + 1] - 1 Else K := 254;
-    For I := 0 To K - 1 Do
+    If D64^[O] = 0 Then M := D64^[O + 1] - 1 Else M := 254;
+    If M > 254 Then M := 254;
+    For I := 0 To M - 1 Do
       If L < MaxFile Then
       Begin
         FileBuf[L] := D64^[O + 2 + I];
@@ -1087,7 +1178,680 @@ Begin
     T := D64^[O]; S := D64^[O + 1];
     Inc(N);
   End;
-  D64Read := L;
+  D64ReadEnt := L;
+End;
+
+{ lit le fichier Pat de l'image dans FileBuf ; rend la taille ou -1 }
+Function D64Read(Pat : String) : LongInt;
+Var K : LongInt;
+Begin
+  D64Read := -1;
+  K := D64Find(Pat);
+  If K < 0 Then Exit;
+  D64Kind := D64^[K + 2] And 7;
+  D64Read := D64ReadEnt(K);
+End;
+
+{ --- BAM --- }
+
+Function BamPos(T : LongInt) : LongInt;
+Begin
+  If T <= 35 Then BamPos := D64Ofs(18, 0) + 4 * T
+  Else BamPos := D64Ofs(18, 0) + $C0 + 4 * (T - 36);
+End;
+
+Function BamIsFree(T, S : LongInt) : Boolean;
+Begin
+  BamIsFree := (D64^[BamPos(T) + 1 + S Shr 3] And (1 Shl (S And 7))) <> 0;
+End;
+
+Procedure BamCount(T : LongInt);
+Var S, N : LongInt;
+Begin
+  N := 0;
+  For S := 0 To SecCount(T) - 1 Do
+    If BamIsFree(T, S) Then Inc(N);
+  D64^[BamPos(T)] := N;
+End;
+
+Procedure BamSet(T, S : LongInt; Free : Boolean);
+Var P : LongInt;
+Begin
+  P := BamPos(T) + 1 + S Shr 3;
+  If Free Then D64^[P] := D64^[P] Or (1 Shl (S And 7))
+  Else D64^[P] := D64^[P] And Not (1 Shl (S And 7));
+  BamCount(T);
+End;
+
+{ blocs libres (hors piste 18), comme la ligne BLOCKS FREE du 1541 }
+Function D64FreeBlocks : LongInt;
+Var T, N : LongInt;
+Begin
+  N := 0;
+  For T := 1 To D64Tracks Do
+    If T <> 18 Then Inc(N, D64^[BamPos(T)]);
+  D64FreeBlocks := N;
+End;
+
+{ prend le premier secteur libre de la piste T a partir de S (en tournant) }
+Function AllocIn(T : LongInt; Var S : LongInt) : Boolean;
+Var D, M : LongInt;
+Begin
+  AllocIn := False;
+  M := SecCount(T);
+  If S >= M Then S := 0;
+  For D := 0 To M - 1 Do
+  Begin
+    If BamIsFree(T, S) Then
+    Begin
+      BamSet(T, S, False);
+      AllocIn := True;
+      Exit;
+    End;
+    Inc(S);
+    If S >= M Then S := 0;
+  End;
+End;
+
+{ premier secteur d'un fichier : piste la plus proche du repertoire }
+Function AllocFirst(Var T, S : LongInt) : Boolean;
+Var D : LongInt;
+Begin
+  AllocFirst := True;
+  For D := 1 To D64Tracks Do
+  Begin
+    T := 18 - D; S := 0;
+    If T >= 1 Then
+      If AllocIn(T, S) Then Exit;
+    T := 18 + D; S := 0;
+    If T <= D64Tracks Then
+      If AllocIn(T, S) Then Exit;
+  End;
+  AllocFirst := False;
+End;
+
+{ secteur a 10 de distance du precedent sur la piste T (au tour suivant,
+  un de moins, comme le DOS du 1541) }
+Function Interl(S, T : LongInt) : LongInt;
+Var N : LongInt;
+Begin
+  N := S + 10;
+  If N >= SecCount(T) Then
+  Begin
+    N := N - SecCount(T);
+    If N <> 0 Then Dec(N);
+  End;
+  Interl := N;
+End;
+
+{ secteur suivant : sur la meme piste, puis sur les pistes en s'eloignant
+  du repertoire, puis sur l'autre moitie du disque ; le secteur de depart
+  est calcule pour chaque piste (resultat identique a c1541 de VICE) }
+Function AllocNext(Var T, S : LongInt) : Boolean;
+Var N, Tr, P : LongInt;
+Begin
+  AllocNext := True;
+  P := S;
+  N := Interl(P, T);
+  If AllocIn(T, N) Then
+  Begin
+    S := N;
+    Exit;
+  End;
+  If T < 18 Then
+  Begin
+    For Tr := T - 1 DownTo 1 Do
+    Begin
+      S := Interl(P, Tr);
+      If AllocIn(Tr, S) Then Begin T := Tr; Exit; End;
+    End;
+    For Tr := 19 To D64Tracks Do
+    Begin
+      S := Interl(P, Tr);
+      If AllocIn(Tr, S) Then Begin T := Tr; Exit; End;
+    End;
+  End
+  Else
+  Begin
+    For Tr := T + 1 To D64Tracks Do
+    Begin
+      S := Interl(P, Tr);
+      If AllocIn(Tr, S) Then Begin T := Tr; Exit; End;
+    End;
+    For Tr := 17 DownTo 1 Do
+    Begin
+      S := Interl(P, Tr);
+      If AllocIn(Tr, S) Then Begin T := Tr; Exit; End;
+    End;
+  End;
+  AllocNext := False;
+End;
+
+{ libere la chaine de secteurs qui commence en T/S }
+Procedure FreeChain(T, S : LongInt);
+Var O, N : LongInt;
+Begin
+  N := 0;
+  While D64Ok(T, S) And (T <> 18) And (N < 800) Do
+  Begin
+    If BamIsFree(T, S) Then Exit;
+    BamSet(T, S, True);
+    O := D64Ofs(T, S);
+    T := D64^[O]; S := D64^[O + 1];
+    Inc(N);
+  End;
+End;
+
+{ ecriture de l'image dans le fichier de l'hote ; Faux si impossible }
+Function D64Flush : Boolean;
+Var Tmp : String;
+Begin
+  D64Flush := False;
+  If D64Name = '' Then Exit;
+  Tmp := Copy(D64Name, 1, Length(D64Name) - 1) + '$';
+  If HostWriteMem(Tmp, LongInt(D64), D64Len) <> D64Len Then
+  Begin
+    HostDelete(Tmp);
+    D64HostRo := True;
+    Exit;
+  End;
+  HostDelete(D64Name);
+  If Not HostRename(Tmp, D64Name) Then
+  Begin
+    { renommage refuse : ecriture directe }
+    If HostWriteMem(D64Name, LongInt(D64), D64Len) <> D64Len Then Exit;
+    HostDelete(Tmp);
+  End;
+  D64Flush := True;
+End;
+
+{ l'image peut-elle etre modifiee ? (sinon 26, WRITE PROTECT ON) }
+Function D64CanWrite : Boolean;
+Begin
+  D64CanWrite := (D64 <> Nil) And Not D64WP And Not D64HostRo;
+  If D64WP Or D64HostRo Then DiskStatus := '26,WRITE PROTECT ON,18,00';
+End;
+
+{ fin d'une modification : recopie dans le fichier de l'hote }
+Procedure D64Done;
+Begin
+  If Not D64Flush Then DiskStatus := '25,WRITE ERROR,18,00';
+End;
+
+{ entree libre du repertoire (un secteur de plus sur la piste 18 au
+  besoin, entrelacement 3) ; -1 : repertoire plein }
+Function DirSlot : LongInt;
+Var T, S, O, I, K, N, Ns : LongInt;
+Begin
+  DirSlot := -1;
+  T := 18; S := 1; N := 0; O := 0;
+  While D64Ok(T, S) And (N < 19) Do
+  Begin
+    O := D64Ofs(T, S);
+    For I := 0 To 7 Do
+    Begin
+      K := O + I * 32;
+      If D64^[K + 2] = 0 Then
+      Begin
+        DirSlot := K;
+        Exit;
+      End;
+    End;
+    If D64^[O] = 0 Then Break;
+    T := D64^[O]; S := D64^[O + 1];
+    Inc(N);
+  End;
+  If (N >= 18) Or (T <> 18) Then Exit;
+  Ns := S + 3;
+  If Ns >= 19 Then
+  Begin
+    Ns := Ns - 19;
+    If Ns <> 0 Then Dec(Ns);
+  End;
+  If Not AllocIn(18, Ns) Then Exit;
+  D64^[O] := 18; D64^[O + 1] := Ns;
+  K := D64Ofs(18, Ns);
+  For I := 0 To 255 Do D64^[K + I] := 0;
+  D64^[K + 1] := $FF;
+  DirSlot := K;
+End;
+
+{ nom d'un fichier dans l'entree K (16 caracteres, $A0 de remplissage) }
+Procedure PutName(K : LongInt; Nm : String);
+Var J : LongInt;
+Begin
+  For J := 0 To 15 Do
+    If J < Length(Nm) Then D64^[K + J] := Ord(Nm[J + 1]) Else D64^[K + J] := $A0;
+End;
+
+{ ecrit FileBuf[0..N-1] dans l'image sous le nom Nm (type $81 SEQ, $82
+  PRG, $83 USR) ; Faux et DiskStatus en cas d'erreur }
+Function D64Write(Nm : String; Typ, N : LongInt) : Boolean;
+Var Blocks, K, T, S, Ft, Fs, P, O, M, I, Nt, Ns, Cnt : LongInt;
+Begin
+  D64Write := False;
+  If Nm = '' Then
+  Begin
+    DiskStatus := '34,SYNTAX ERROR,00,00';
+    Exit;
+  End;
+  If Length(Nm) > 16 Then Nm := Copy(Nm, 1, 16);
+  Blocks := (N + 253) Div 254;
+  If Blocks = 0 Then Blocks := 1;
+  If Blocks > D64FreeBlocks Then
+  Begin
+    DiskStatus := '72,DISK FULL,00,00';
+    Exit;
+  End;
+  K := DirSlot;
+  If K < 0 Then
+  Begin
+    DiskStatus := '72,DISK FULL,00,00';
+    Exit;
+  End;
+  If Not AllocFirst(T, S) Then
+  Begin
+    DiskStatus := '72,DISK FULL,00,00';
+    Exit;
+  End;
+  Ft := T; Fs := S; P := 0; Cnt := 1;
+  Repeat
+    O := D64Ofs(T, S);
+    M := N - P;
+    If M > 254 Then M := 254;
+    For I := 0 To 253 Do
+      If I < M Then D64^[O + 2 + I] := FileBuf[P + I] Else D64^[O + 2 + I] := 0;
+    Inc(P, M);
+    If P >= N Then
+    Begin
+      D64^[O] := 0;
+      D64^[O + 1] := M + 1;
+    End
+    Else
+    Begin
+      Nt := T; Ns := S;
+      If Not AllocNext(Nt, Ns) Then
+      Begin
+        { ne devrait pas arriver (place verifiee) }
+        D64^[O] := 0; D64^[O + 1] := M + 1;
+        FreeChain(Ft, Fs);
+        DiskStatus := '72,DISK FULL,00,00';
+        Exit;
+      End;
+      D64^[O] := Nt; D64^[O + 1] := Ns;
+      T := Nt; S := Ns;
+      Inc(Cnt);
+    End;
+  Until P >= N;
+  D64^[K + 2] := Typ;
+  D64^[K + 3] := Ft; D64^[K + 4] := Fs;
+  PutName(K + 5, Nm);
+  For I := 21 To 29 Do D64^[K + I] := 0;
+  D64^[K + 30] := Cnt And $FF; D64^[K + 31] := Cnt Shr 8;
+  DiskStatus := '00, OK,00,00';
+  D64Write := True;
+End;
+
+{ efface l'entree K (blocs rendus a la BAM) }
+Procedure D64Scratch(K : LongInt);
+Begin
+  FreeChain(D64^[K + 3], D64^[K + 4]);
+  D64^[K + 2] := 0;
+End;
+
+{ BAM et repertoire neufs ; Id = '' : garde l'identificateur (N:NOM) }
+Procedure D64Format(Nm, Id : String);
+Var T, S, B, I, Err : LongInt; OldId : String[2];
+Begin
+  B := D64Ofs(18, 0);
+  OldId := Chr(D64^[B + $A2]) + Chr(D64^[B + $A3]);
+  If Id <> '' Then
+  Begin
+    { formatage complet : toutes les pistes remises a zero }
+    For I := 0 To D64Ofs(D64Tracks + 1, 0) - 1 Do D64^[I] := 0;
+    Err := D64Ofs(D64Tracks + 1, 0);
+    For I := Err To D64Len - 1 Do D64^[I] := 1;
+  End
+  Else Id := OldId;
+  While Length(Id) < 2 Do Id := Id + ' ';
+  For I := 0 To 255 Do D64^[B + I] := 0;
+  D64^[B] := 18; D64^[B + 1] := 1; D64^[B + 2] := $41;
+  For T := 1 To D64Tracks Do
+  Begin
+    For S := 0 To SecCount(T) - 1 Do BamSet(T, S, True);
+  End;
+  BamSet(18, 0, False);
+  BamSet(18, 1, False);
+  PutName(B + $90, Nm);
+  D64^[B + $A0] := $A0; D64^[B + $A1] := $A0;
+  D64^[B + $A2] := Ord(Id[1]); D64^[B + $A3] := Ord(Id[2]);
+  D64^[B + $A4] := $A0; D64^[B + $A5] := Ord('2'); D64^[B + $A6] := Ord('A');
+  For I := $A7 To $AA Do D64^[B + I] := $A0;
+  I := D64Ofs(18, 1);
+  For S := 0 To 255 Do D64^[I + S] := 0;
+  D64^[I + 1] := $FF;
+End;
+
+{ V : BAM refaite d'apres le repertoire, fichiers non fermes effaces }
+Procedure D64Validate;
+Var T, S, I, K, O, N : LongInt;
+Begin
+  For T := 1 To D64Tracks Do
+    For S := 0 To SecCount(T) - 1 Do BamSet(T, S, True);
+  BamSet(18, 0, False);
+  T := 18; S := 1; N := 0;
+  While D64Ok(T, S) And (N < 19) Do
+  Begin
+    BamSet(T, S, False);
+    O := D64Ofs(T, S);
+    T := D64^[O]; S := D64^[O + 1];
+    If T <> 18 Then Break;
+    Inc(N);
+  End;
+  D64Entries(False);
+  For I := 0 To EntCnt - 1 Do
+  Begin
+    K := EntOfs[I];
+    If (D64^[K + 2] And $80) = 0 Then D64^[K + 2] := 0
+    Else
+    Begin
+      T := D64^[K + 3]; S := D64^[K + 4]; N := 0;
+      While D64Ok(T, S) And (N < 800) Do
+      Begin
+        If Not BamIsFree(T, S) Then Break;
+        BamSet(T, S, False);
+        O := D64Ofs(T, S);
+        T := D64^[O]; S := D64^[O + 1];
+        Inc(N);
+      End;
+    End;
+  End;
+End;
+
+{ analyseur de l'image (C64 /TEST) : repertoire, chaines de secteurs,
+  nombre de blocs, BAM ; rend '' si l'image est coherente }
+Function D64Check : String;
+Var Used : Array[0..767] Of Byte;
+    T, S, O, K, I, N, Cnt, Idx, Nd : LongInt; E : String;
+
+  Function SecIdx(Tr, Se : LongInt) : LongInt;
+  Begin
+    SecIdx := D64Ofs(Tr, Se) Div 256;
+  End;
+
+Begin
+  E := '';
+  For I := 0 To 767 Do Used[I] := 0;
+  Used[SecIdx(18, 0)] := 1;
+  T := 18; S := 1; Nd := 0;
+  While (T <> 0) And (E = '') Do
+  Begin
+    If Not D64Ok(T, S) Or (T <> 18) Or (Nd > 18) Then E := 'repertoire ' + IStr(T) + '/' + IStr(S)
+    Else
+    Begin
+      Idx := SecIdx(T, S);
+      If Used[Idx] <> 0 Then E := 'repertoire en boucle';
+      Used[Idx] := 1;
+      O := D64Ofs(T, S);
+      For I := 0 To 7 Do
+      Begin
+        K := O + I * 32;
+        If (E = '') And (D64^[K + 2] <> 0) Then
+        Begin
+          If (D64^[K + 2] And $80) = 0 Then E := EntName(K) + ' non ferme';
+          T := D64^[K + 3]; S := D64^[K + 4]; Cnt := 0;
+          While E = '' Do
+          Begin
+            If Not D64Ok(T, S) Or (T = 18) Then
+            Begin
+              E := EntName(K) + ' : secteur ' + IStr(T) + '/' + IStr(S);
+              Break;
+            End;
+            Idx := SecIdx(T, S);
+            If Used[Idx] <> 0 Then
+            Begin
+              E := EntName(K) + ' : ' + IStr(T) + '/' + IStr(S) + ' deja pris';
+              Break;
+            End;
+            Used[Idx] := 2;
+            Inc(Cnt);
+            N := D64Ofs(T, S);
+            If D64^[N] = 0 Then Break;
+            T := D64^[N]; S := D64^[N + 1];
+          End;
+          If (E = '') And (Cnt <> D64^[K + 30] + D64^[K + 31] * 256) Then
+            E := EntName(K) + ' : ' + IStr(Cnt) + ' blocs';
+        End;
+      End;
+      T := D64^[O]; S := D64^[O + 1];
+      Inc(Nd);
+    End;
+  End;
+  { BAM : un secteur est libre si et seulement s'il n'est pas utilise }
+  If E = '' Then
+    For T := 1 To D64Tracks Do
+    Begin
+      N := 0;
+      For S := 0 To SecCount(T) - 1 Do
+      Begin
+        If BamIsFree(T, S) Then Inc(N);
+        If (E = '') And (BamIsFree(T, S) = (Used[SecIdx(T, S)] <> 0)) Then
+          E := 'BAM ' + IStr(T) + '/' + IStr(S);
+      End;
+      If (E = '') And (N <> D64^[BamPos(T)]) Then E := 'compte de la piste ' + IStr(T);
+    End;
+  D64Check := E;
+End;
+
+{ image vide neuve (35 pistes) dans D64Img : pour Fichier, Nouvelle image }
+Procedure D64Blank(Nm, Id : String);
+Begin
+  D64 := @D64Img;
+  D64Len := 174848;
+  D64Tracks := 35;
+  D64Format(Nm, Id);
+End;
+
+{ --- canal de commande du lecteur (15) --- }
+
+Function Two(N : LongInt) : String;
+Begin
+  If N < 10 Then Two := '0' + IStr(N) Else Two := IStr(N);
+End;
+
+{ retire le numero de lecteur d'un nom ("0:NOM" -> "NOM") }
+Function NoDrive(S : String) : String;
+Begin
+  If (Length(S) >= 2) And (S[2] = ':') And (S[1] In ['0', '1']) Then S := Copy(S, 3, 255);
+  If (S <> '') And (S[1] = ':') Then S := Copy(S, 2, 255);
+  NoDrive := S;
+End;
+
+{ fichier du dossier de l'hote : 0 PRG, 1 SEQ, -1 absent }
+Function HostKind(Nm : String) : LongInt;
+Begin
+  HostKind := -1;
+  If HostReadFile(HdDir + HostName(Nm, 0)) >= 0 Then HostKind := 0
+  Else If HostReadFile(HdDir + HostName(Nm, 1)) >= 0 Then HostKind := 1;
+End;
+
+{ S:NOM1,NOM2... : effacer (jokers * et ?) }
+Procedure CmdScratch(Arg : String);
+Var N, K, I, E, Ty : LongInt; A : String;
+Begin
+  If Arg = '' Then
+  Begin
+    DiskStatus := '34,SYNTAX ERROR,00,00';
+    Exit;
+  End;
+  If (D64 <> Nil) And Not D64CanWrite Then Exit;
+  N := 0;
+  Repeat
+    K := Pos(',', Arg);
+    If K > 0 Then
+    Begin
+      A := Copy(Arg, 1, K - 1);
+      Arg := Copy(Arg, K + 1, 255);
+    End
+    Else
+    Begin
+      A := Arg;
+      Arg := '';
+    End;
+    A := NoDrive(A);
+    If A <> '' Then
+    Begin
+      If D64 <> Nil Then
+      Begin
+        D64Entries(False);
+        For I := 0 To EntCnt - 1 Do
+        Begin
+          E := EntOfs[I];
+          Ty := D64^[E + 2];
+          { les fichiers proteges (bit 6) ne sont pas effaces }
+          If (Ty <> 0) And ((Ty And $40) = 0) And NameMatch(A, EntName(E)) Then
+          Begin
+            D64Scratch(E);
+            Inc(N);
+          End;
+        End;
+      End
+      Else
+      Begin
+        HostList(A);
+        For I := 0 To DirCnt - 1 Do
+        Begin
+          HostDelete(HdDir + HostName(DirNames[I], DirKind[I]));
+          Inc(N);
+        End;
+      End;
+    End;
+  Until Arg = '';
+  DiskStatus := '01, FILES SCRATCHED,' + Two(N) + ',00';
+  If (D64 <> Nil) And (N > 0) Then D64Done;
+End;
+
+{ R:NOUVEAU=ANCIEN et C:NOUVEAU=ANCIEN (copie) }
+Procedure CmdRename(Arg : String; Copie : Boolean);
+Var Q, K, N, Ty : LongInt; A, B : String;
+Begin
+  Q := Pos('=', Arg);
+  If Q = 0 Then
+  Begin
+    DiskStatus := '34,SYNTAX ERROR,00,00';
+    Exit;
+  End;
+  A := NoDrive(Copy(Arg, 1, Q - 1));
+  B := NoDrive(Copy(Arg, Q + 1, 255));
+  If (A = '') Or (B = '') Or (Pos('*', A) > 0) Or (Pos('?', A) > 0) Then
+  Begin
+    DiskStatus := '33,SYNTAX ERROR,00,00';
+    Exit;
+  End;
+  If D64 <> Nil Then
+  Begin
+    If Not D64CanWrite Then Exit;
+    If D64Find(A) >= 0 Then
+    Begin
+      DiskStatus := '63,FILE EXISTS,00,00';
+      Exit;
+    End;
+    K := D64Find(B);
+    If K < 0 Then
+    Begin
+      DiskStatus := '62,FILE NOT FOUND,00,00';
+      Exit;
+    End;
+    If Copie Then
+    Begin
+      Ty := D64^[K + 2] And $87;
+      N := D64ReadEnt(K);
+      If Not D64Write(A, Ty, N) Then Exit;
+    End
+    Else
+    Begin
+      If Length(A) > 16 Then A := Copy(A, 1, 16);
+      PutName(K + 5, A);
+    End;
+    DiskStatus := '00, OK,00,00';
+    D64Done;
+  End
+  Else
+  Begin
+    If HostKind(A) >= 0 Then
+    Begin
+      DiskStatus := '63,FILE EXISTS,00,00';
+      Exit;
+    End;
+    Ty := HostKind(B);
+    If Ty < 0 Then
+    Begin
+      DiskStatus := '62,FILE NOT FOUND,00,00';
+      Exit;
+    End;
+    If Copie Then
+    Begin
+      N := HostReadFile(HdDir + HostName(B, Ty));
+      If HostWriteFile(HdDir + HostName(A, Ty), N) <> N Then DiskStatus := '25,WRITE ERROR,00,00';
+    End
+    Else If Not HostRename(HdDir + HostName(B, Ty), HdDir + HostName(A, Ty)) Then
+      DiskStatus := '25,WRITE ERROR,00,00';
+  End;
+End;
+
+{ execute une commande du lecteur (OPEN 15,8,15,"..." ou PRINT#15) }
+Procedure DiskCommand(C : String);
+Var P, K : LongInt; Arg, Nm, Id : String;
+Begin
+  While (C <> '') And ((C[Length(C)] = #13) Or (C[Length(C)] = ' ')) Do Delete(C, Length(C), 1);
+  If C = '' Then Exit;
+  DiskStatus := '00, OK,00,00';
+  P := Pos(':', C);
+  If P > 0 Then Arg := Copy(C, P + 1, 255) Else Arg := '';
+  Case UpCase(C[1]) Of
+    'S' : CmdScratch(Arg);
+    'R' : CmdRename(Arg, False);
+    'C' : CmdRename(Arg, True);
+    'N' :
+    Begin
+      K := Pos(',', Arg);
+      If K > 0 Then
+      Begin
+        Nm := Copy(Arg, 1, K - 1);
+        Id := Copy(Arg, K + 1, 2);
+        If Id = '' Then Id := '  ';
+      End
+      Else
+      Begin
+        Nm := Arg;
+        Id := '';
+      End;
+      If Nm = '' Then DiskStatus := '34,SYNTAX ERROR,00,00'
+      Else If D64 <> Nil Then
+      Begin
+        If D64CanWrite Then
+        Begin
+          D64Format(Nm, Id);
+          D64Done;
+        End;
+      End;
+      { le dossier de l'hote (sans image) n'est jamais efface }
+    End;
+    'V' :
+      If D64 <> Nil Then
+        If D64CanWrite Then
+        Begin
+          D64Validate;
+          D64Done;
+        End;
+    'I' : ;
+    'U' :
+      If (Length(C) >= 2) And (UpCase(C[2]) In ['J', 'I', ':', ';']) Then
+        DiskStatus := '73,OS2-ZERO DOS V2.6 1541,00,00'
+      Else DiskStatus := '31,SYNTAX ERROR,00,00';
+  Else
+    DiskStatus := '31,SYNTAX ERROR,00,00';
+  End;
 End;
 
 { --- repertoire "$" en programme BASIC --- }
@@ -1108,7 +1872,7 @@ Begin
 End;
 
 Function DirProgram : LongInt;
-Var P, I, Free, Used : LongInt; S, Hd : String; Q : String[3];
+Var P, I, Free, Used : LongInt; S, Hd, Id : String; Q : String[3];
 Begin
   If D64 <> Nil Then
   Begin
@@ -1117,16 +1881,18 @@ Begin
     I := D64Ofs(18, 0);
     For P := 0 To 15 Do
       If D64^[I + $90 + P] <> $A0 Then Hd := Hd + Chr(D64^[I + $90 + P]);
+    Id := Chr(D64^[I + $A2]) + Chr(D64^[I + $A3]) + ' ' + Chr(D64^[I + $A5]) + Chr(D64^[I + $A6]);
   End
   Else
   Begin
     HostList('*');
     Hd := 'OS2-ZERO C64';
+    Id := '00 2A';
   End;
   While Length(Hd) < 16 Do Hd := Hd + ' ';
   FileBuf[0] := $01; FileBuf[1] := $04;
   P := 2;
-  DirLine(P, 0, #18'"' + Hd + '" 00 2A');
+  DirLine(P, 0, #18'"' + Hd + '" ' + Id);
   Used := 0;
   For I := 0 To DirCnt - 1 Do
   Begin
@@ -1146,7 +1912,9 @@ Begin
     DirLine(P, DirSizes[I], S + Q);
     If P > MaxFile - 200 Then Break;
   End;
-  Free := 664 - Used;
+  { image : blocs libres de la BAM ; dossier : 664 moins les blocs pris }
+  If D64 <> Nil Then Free := D64FreeBlocks
+  Else Free := 664 - Used;
   If Free < 0 Then Free := 0;
   DirLine(P, Free, 'BLOCKS FREE.');
   FileBuf[P] := 0; FileBuf[P + 1] := 0;
@@ -1171,7 +1939,9 @@ Begin
   End;
   If D64 <> Nil Then
   Begin
-    FindRead := D64Read(Nm);
+    N := D64Read(Nm);
+    If (N >= 0) And (D64Kind = 1) Then Kind := 1;
+    FindRead := N;
     Exit;
   End;
   If (Pos('*', Nm) = 0) And (Pos('?', Nm) = 0) Then
@@ -1239,18 +2009,25 @@ Begin
 End;
 
 Function DoHostSave(Nm : String; A, E : LongInt) : LongInt;
-Var N : LongInt;
+Var N, K, Old : LongInt; Repl : Boolean;
 Begin
   DoHostSave := 0;
-  If (Length(Nm) > 2) And (Nm[1] = '@') Then Nm := Copy(Nm, 2, 255);
-  If (Length(Nm) >= 2) And (Nm[2] = ':') Then Nm := Copy(Nm, 3, 255);
-  If D64 <> Nil Then
+  Repl := False;
+  If (Length(Nm) > 1) And (Nm[1] = '@') Then
   Begin
-    DiskStatus := '26,WRITE PROTECT ON,00,00';
-    DoHostSave := 5;
+    Nm := Copy(Nm, 2, 255);
+    Repl := True;
+  End;
+  Nm := NoDrive(Nm);
+  K := Pos(',', Nm);
+  If K > 0 Then Nm := Copy(Nm, 1, K - 1);
+  { dossier de l'hote : NOM.PRG existe deja (avant de remplir FileBuf) }
+  If (D64 = Nil) And (Not Repl) And (HostKind(Nm) = 0) Then
+  Begin
+    DiskStatus := '63,FILE EXISTS,00,00';
+    DiskErrSet;
     Exit;
   End;
-  N := 0;
   FileBuf[0] := A And $FF; FileBuf[1] := A Shr 8;
   N := 2;
   While (A <> E) And (N < MaxFile) Do
@@ -1259,10 +2036,36 @@ Begin
     A := (A + 1) And $FFFF;
     Inc(N);
   End;
+  If D64 <> Nil Then
+  Begin
+    { comme sur le C64, une erreur du lecteur n'arrete pas SAVE : elle se
+      lit sur le canal 15 (et le voyant du lecteur clignote) }
+    If Not D64CanWrite Then Begin DiskErrSet; Exit; End;
+    Old := D64Find(Nm);
+    If (Old >= 0) And Not Repl Then
+    Begin
+      DiskStatus := '63,FILE EXISTS,00,00';
+      DiskErrSet;
+      Exit;
+    End;
+    If Old >= 0 Then
+    Begin
+      If (N + 253) Div 254 > D64FreeBlocks + D64^[Old + 30] + D64^[Old + 31] * 256 Then
+      Begin
+        DiskStatus := '72,DISK FULL,00,00';
+        DiskErrSet;
+        Exit;
+      End;
+      D64Scratch(Old);
+    End;
+    If D64Write(Nm, $82, N) Then D64Done Else DiskErrSet;
+    If DiskBad Then DiskErrSet;
+    Exit;
+  End;
   If HostWriteFile(HdDir + HostName(Nm, 0), N) <> N Then
   Begin
     DiskStatus := '25,WRITE ERROR,00,00';
-    DoHostSave := 5;
+    DiskErrSet;
   End
   Else DiskStatus := '00, OK,00,00';
 End;
@@ -1295,8 +2098,26 @@ Begin
   Chan[I].Pos := 0;
 End;
 
+{ le message des canaux de commande sera relu (etat courant) }
+Procedure StatusStale;
+Var I : LongInt;
+Begin
+  For I := 0 To 9 Do
+    If Chan[I].Used And (Chan[I].Mode = 2) Then Chan[I].Pos := Chan[I].Len;
+End;
+
+{ commande du canal 15 recue en entier }
+Procedure CmdFlush;
+Begin
+  If CmdStr = '' Then Exit;
+  DiskCommand(CmdStr);
+  CmdStr := '';
+  If DiskBad Then DiskErrSet;
+  StatusStale;
+End;
+
 Function HostOpen : LongInt;
-Var I, N, Kind, K : LongInt; Nm, Md : String;
+Var I, N, Kind, K, Old : LongInt; Nm, Md, Opt : String;
 Begin
   HostOpen := 0;
   I := 0;
@@ -1312,6 +2133,8 @@ Begin
   Chan[I].Sa := HReg[6] And $0F;
   Chan[I].Pos := 0;
   Chan[I].Len := 0;
+  Chan[I].Typ := $81;
+  Chan[I].Repl := False;
   Nm := FName;
   Chan[I].Name := Nm;
   If Chan[I].Dev = 4 Then
@@ -1323,31 +2146,38 @@ Begin
   If (Chan[I].Sa = 15) Or (HReg[6] = $FF) And (Nm = '') Then
   Begin
     Chan[I].Mode := 2;
-    If Nm <> '' Then
-    Begin
-      If (Nm[1] = 'S') And (Pos(':', Nm) > 0) And (D64 = Nil) Then
-      Begin
-        { S:NOM efface le programme (.PRG) et le fichier sequentiel (.SEQ) }
-        HostDelete(HdDir + HostName(Copy(Nm, Pos(':', Nm) + 1, 255), 0));
-        HostDelete(HdDir + HostName(Copy(Nm, Pos(':', Nm) + 1, 255), 1));
-        DiskStatus := '01, FILES SCRATCHED,01,00';
-      End
-      Else DiskStatus := '00, OK,00,00';
-    End;
-    StatusText(I);
+    ChanAlloc(I, 64);
+    CmdStr := Nm;
+    CmdFlush;
+    Chan[I].Pos := 0;
+    Chan[I].Len := 0;
     Exit;
   End;
+  { NOM,type,mode : type S, P, U ; mode R, W, A }
   Md := 'R';
+  If Chan[I].Sa = 1 Then
+  Begin
+    Md := 'W';
+    Chan[I].Typ := $82;
+  End;
   K := Pos(',', Nm);
   If K > 0 Then
   Begin
-    If Pos(',W', Nm) > 0 Then Md := 'W';
-    If Pos(',A', Nm) > 0 Then Md := 'A';
+    Opt := Copy(Nm, K, 255);
     Nm := Copy(Nm, 1, K - 1);
+    If Pos(',P', Opt) > 0 Then Chan[I].Typ := $82;
+    If Pos(',U', Opt) > 0 Then Chan[I].Typ := $83;
+    If Pos(',S', Opt) > 0 Then Chan[I].Typ := $81;
+    If Pos(',W', Opt) > 0 Then Md := 'W';
+    If Pos(',A', Opt) > 0 Then Md := 'A';
+    If Pos(',R', Opt) > 0 Then Md := 'R';
   End;
-  If Chan[I].Sa = 1 Then Md := 'W';
-  If (Length(Nm) > 1) And (Nm[1] = '@') Then Nm := Copy(Nm, 2, 255);
-  If (Length(Nm) >= 2) And (Nm[2] = ':') Then Nm := Copy(Nm, 3, 255);
+  If (Length(Nm) > 1) And (Nm[1] = '@') Then
+  Begin
+    Nm := Copy(Nm, 2, 255);
+    If Md = 'W' Then Chan[I].Repl := True;
+  End;
+  Nm := NoDrive(Nm);
   Chan[I].Name := Nm;
   If Md = 'R' Then
   Begin
@@ -1356,46 +2186,74 @@ Begin
     If N < 0 Then
     Begin
       Chan[I].Used := False;
-      DiskStatus := '62, FILE NOT FOUND,00,00';
+      DiskStatus := '62,FILE NOT FOUND,00,00';
+      DiskErrSet;
       HostOpen := 4;
       Exit;
     End;
     ChanAlloc(I, N);
     For K := 0 To N - 1 Do Chan[I].Buf^[K] := FileBuf[K];
     Chan[I].Len := N;
-    If Nm = '$' Then Chan[I].Pos := 0;
     DiskStatus := '00, OK,00,00';
+    Exit;
+  End;
+  { ecriture : les erreurs du lecteur laissent le canal ouvert, mais ce
+    qui y est ecrit est perdu (comme sur le C64) }
+  Chan[I].Mode := 1;
+  ChanAlloc(I, 4096);
+  DiskStatus := '00, OK,00,00';
+  If D64 <> Nil Then
+  Begin
+    If Not D64CanWrite Then
+    Begin
+      Chan[I].Mode := 3;
+      DiskErrSet;
+      Exit;
+    End;
+    Old := D64Find(Nm);
   End
   Else
   Begin
-    If D64 <> Nil Then
+    Old := HostKind(Nm);
+    If (Old >= 0) And (Old <> Ord(Chan[I].Typ = $81)) And (Md = 'A') Then Old := -1;
+  End;
+  If Md = 'A' Then
+  Begin
+    If Old < 0 Then
     Begin
-      Chan[I].Used := False;
-      DiskStatus := '26,WRITE PROTECT ON,00,00';
-      HostOpen := 5;
+      Chan[I].Mode := 3;
+      DiskStatus := '62,FILE NOT FOUND,00,00';
+      DiskErrSet;
       Exit;
     End;
-    Chan[I].Mode := 1;
-    ChanAlloc(I, 4096);
-    If Md = 'A' Then
+    If D64 <> Nil Then
     Begin
-      N := FindRead(Nm, Kind);
-      If N > 0 Then
-      Begin
-        ChanAlloc(I, N + 4096);
-        For K := 0 To N - 1 Do Chan[I].Buf^[K] := FileBuf[K];
-        Chan[I].Len := N;
-      End;
+      Chan[I].Typ := D64^[Old + 2] And $87;
+      N := D64ReadEnt(Old);
+    End
+    Else N := HostReadFile(HdDir + HostName(Nm, Old));
+    If N > 0 Then
+    Begin
+      ChanAlloc(I, N + 4096);
+      For K := 0 To N - 1 Do Chan[I].Buf^[K] := FileBuf[K];
+      Chan[I].Len := N;
     End;
-    DiskStatus := '00, OK,00,00';
+    Chan[I].Repl := True;
+  End
+  Else If (Old >= 0) And Not Chan[I].Repl Then
+  Begin
+    Chan[I].Mode := 3;
+    DiskStatus := '63,FILE EXISTS,00,00';
+    DiskErrSet;
   End;
 End;
 
 Procedure HostClose;
-Var I, K, Kind : LongInt; Path : String;
+Var I, K, Kind, Old : LongInt; Path : String;
 Begin
   I := ChanOf(HReg[11]);
   If I < 0 Then Exit;
+  If Chan[I].Mode = 2 Then CmdFlush;
   If Chan[I].Mode = 1 Then
   Begin
     For K := 0 To Chan[I].Len - 1 Do
@@ -1407,13 +2265,41 @@ Begin
         If FileBuf[K] = 13 Then FileBuf[K] := 10;
       HostAppendFile(HdDir + 'IMPRIM.TXT', Chan[I].Len);
     End
+    Else If D64 <> Nil Then
+    Begin
+      { image : le fichier est ecrit a la fermeture, puis l'image est
+        recopiee dans le fichier de l'hote }
+      If D64CanWrite Then
+      Begin
+        DiskStatus := '00, OK,00,00';
+        Old := D64Find(Chan[I].Name);
+        If (Old >= 0) And Chan[I].Repl Then
+        Begin
+          If (Chan[I].Len + 253) Div 254 > D64FreeBlocks + D64^[Old + 30] + D64^[Old + 31] * 256 Then
+            DiskStatus := '72,DISK FULL,00,00'
+          Else
+          Begin
+            D64Scratch(Old);
+            Old := -1;
+          End;
+        End;
+        If Old >= 0 Then
+        Begin
+          If Not DiskBad Then DiskStatus := '63,FILE EXISTS,00,00';
+        End
+        Else If D64Write(Chan[I].Name, Chan[I].Typ, Chan[I].Len) Then D64Done;
+      End;
+      If DiskBad Then DiskErrSet;
+    End
     Else
     Begin
-      Kind := 1;
-      If (Chan[I].Sa = 1) Or (Pos(',P', Chan[I].Name) > 0) Then Kind := 0;
-      If Chan[I].Sa = 1 Then Kind := 0;
+      If Chan[I].Typ = $81 Then Kind := 1 Else Kind := 0;
       Path := HdDir + HostName(Chan[I].Name, Kind);
-      K := HostWriteFile(Path, Chan[I].Len);
+      If HostWriteFile(Path, Chan[I].Len) <> Chan[I].Len Then
+      Begin
+        DiskStatus := '25,WRITE ERROR,00,00';
+        DiskErrSet;
+      End;
     End;
   End;
   If ChIn = I Then ChIn := -1;
@@ -1432,13 +2318,14 @@ Begin
     SetSt($42);
     Exit;
   End;
+  If (Chan[I].Mode = 2) And (Chan[I].Pos >= Chan[I].Len) Then
+  Begin
+    { canal 15 : le message du lecteur, puis 00, OK }
+    StatusText(I);
+    DiskStatus := '00, OK,00,00';
+  End;
   If Chan[I].Pos >= Chan[I].Len Then
   Begin
-    If Chan[I].Mode = 2 Then
-    Begin
-      StatusText(I);
-      DiskStatus := '00, OK,00,00';
-    End;
     SetSt($42);
     Exit;
   End;
@@ -1453,7 +2340,14 @@ Begin
   SetSt(0);
   I := ChOut;
   If (I < 0) Or Not Chan[I].Used Then Exit;
-  If Chan[I].Mode = 2 Then Exit;
+  If Chan[I].Mode = 3 Then Exit;
+  If Chan[I].Mode = 2 Then
+  Begin
+    { PRINT#15,"commande" : executee au retour chariot }
+    If V = 13 Then CmdFlush
+    Else If Length(CmdStr) < 250 Then CmdStr := CmdStr + Chr(V);
+    Exit;
+  End;
   If Chan[I].Len >= Chan[I].Cap Then
   Begin
     GetMem(P, Chan[I].Cap * 2);
@@ -1491,7 +2385,7 @@ Begin
       If N < 0 Then
       Begin
         HReg[1] := 4;
-        DiskStatus := '62, FILE NOT FOUND,00,00';
+        DiskStatus := '62,FILE NOT FOUND,00,00';
         Exit;
       End;
       E := 0;
@@ -1523,6 +2417,7 @@ Begin
     End;
     HC_CLRCHN :
     Begin
+      CmdFlush;
       ChIn := -1;
       ChOut := -1;
     End;
@@ -2765,8 +3660,6 @@ End;
 { ==================================================================== }
 
 Var
-  D64Img : Array[0..197375] Of Byte;
-  D64Name : String;
   PendKind : LongInt;      { 0 rien, 1 .PRG dans FileBuf (PendLen), 2 texte a taper }
   PendLen : LongInt;
   PendText : Array[0..65599] Of Byte;
@@ -2792,6 +3685,11 @@ Begin
   For I := 0 To N - 1 Do D64Img[I] := FileBuf[I];
   D64 := @D64Img;
   D64Len := N;
+  { 35 pistes (174848 octets, 175531 avec les octets d'erreur) ou 40
+    (196608, 197376) }
+  If N >= 196608 Then D64Tracks := 40 Else D64Tracks := 35;
+  D64WP := False;
+  D64HostRo := False;
   MountD64 := True;
 End;
 
@@ -2863,6 +3761,8 @@ Begin
   Begin
     If Not MountD64(N) Then Exit;
     D64Name := Path;
+    { image sur un CD-ROM ou en lecture seule : protegee en ecriture }
+    D64HostRo := Not HostWritable(Path);
     { premier programme de la disquette, puis RUN }
     PendTLen := 0;
     PendAdd('LOAD"*",8,1'#13'RUN'#13);
@@ -2972,7 +3872,7 @@ Const
   ID_OK = 1; ID_CANCEL = 2;
   { menus }
   idFile = 100; idOpen = 101; idRom = 102; idHouseRom = 103; idFReset = 104; idExit = 105;
-  idPaste = 106;
+  idPaste = 106; idNewD64 = 107; idWProt = 108;
   idMach = 200; idPause = 201; idReset = 202; idPower = 203; idSpeedM = 204; idRestore = 205;
   idVideoM = 206; idFull = 207; idEject = 208;
   idSpd0 = 210;                        { 210 a 212 : normale, double, maximale }
@@ -3041,6 +3941,7 @@ Function DosWrite(H, B, Cb, PA : LongInt) : LongInt; External 'DOSCALLS';
 Function DosClose(H : LongInt) : LongInt; External 'DOSCALLS';
 Function DosSetFilePtr(H, Ib, Method, PActual : LongInt) : LongInt; External 'DOSCALLS';
 Function DosDelete(PName : LongInt) : LongInt; External 'DOSCALLS';
+Function DosMove(POld, PNew : LongInt) : LongInt; External 'DOSCALLS';
 Function DosCreateDir(PName, PEa : LongInt) : LongInt; External 'DOSCALLS';
 Function DosFindFirst(PSpec, PHDir, Attr, PBuf, CbBuf, PCount, Level : LongInt) : LongInt; External 'DOSCALLS';
 Function DosFindNext(HDir, PBuf, CbBuf, PCount : LongInt) : LongInt; External 'DOSCALLS';
@@ -3362,6 +4263,35 @@ End;
 Procedure HostDelete(Path : String);
 Begin
   Dummy := DosDelete(Z(Path));
+End;
+
+Function HostWriteMem(Path : String; Adr, N : LongInt) : LongInt;
+Var H, A, Put : LongInt;
+Begin
+  HostWriteMem := -1;
+  H := 0; A := 0;
+  If DosOpen(Z(Path), LongInt(@H), LongInt(@A), 0, 0, $12, $41, 0) <> 0 Then Exit;
+  Put := 0;
+  If DosWrite(H, Adr, N, LongInt(@Put)) <> 0 Then Put := -1;
+  If DosClose(H) <> 0 Then Put := -1;
+  HostWriteMem := Put;
+End;
+
+Function HostRename(Old, New : String) : Boolean;
+Begin
+  HostRename := DosMove(Z(Old), Z2(New)) = 0;
+End;
+
+{ ouverture d'un fichier existant en lecture et ecriture (42h : partage
+  permis) : refusee sur un CD-ROM ou un fichier en lecture seule }
+Function HostWritable(Path : String) : Boolean;
+Var H, A : LongInt;
+Begin
+  H := 0; A := 0;
+  HostWritable := False;
+  If DosOpen(Z(Path), LongInt(@H), LongInt(@A), 0, 0, 1, $42, 0) <> 0 Then Exit;
+  Dummy := DosClose(H);
+  HostWritable := True;
 End;
 
 { fichiers .PRG et .SEQ du repertoire du lecteur 8 (FILEFINDBUF3 :
@@ -4464,6 +5394,9 @@ Begin
   FdChoose := True;
 End;
 
+Var
+  FdOkLbl : String[20];         { texte du bouton (Ouvrir, ou Creer) }
+
 Function FileDialog(Title, Mask : String; Var Name : String) : Boolean;
 Var W, H : LongInt; S : String;
 Begin
@@ -4476,7 +5409,8 @@ Begin
   Dummy := Lbl('R'#130'pertoire :', 10, H - 78, 100, 20, 11);
   DlgDl := Lbl('', 110, H - 78, W - 120, 20, 12);
   DlgLb := Ctl(WC_LISTBOX, 0, WS_TABSTOP, 10, 44, W - 20, H - 44 - 86, ID_LIST);
-  Dummy := Btn('Ouvrir', BS_PUSHBUTTON Or BS_DEFAULT, W - 208, 8, 96, 26, ID_OK);
+  Dummy := Btn(FdOkLbl, BS_PUSHBUTTON Or BS_DEFAULT, W - 208, 8, 96, 26, ID_OK);
+  FdOkLbl := 'Ouvrir';
   Dummy := Btn('Annuler', BS_PUSHBUTTON, W - 104, 8, 96, 26, ID_CANCEL);
   FdMask := Mask;
   FdDir := DirOf(Name);
@@ -4605,6 +5539,9 @@ Begin
   H1 := MenuOpen;
   MItem(MIS_TEXT, 0, idOpen, '~Ouvrir un programme (.PRG, .D64)...' + Chr(9) + 'Ctrl+O');
   MItem(MIS_TEXT, 0, idEject, '~Ejecter la disquette .D64');
+  MItem(MIS_TEXT, 0, idNewD64, '~Nouvelle image .D64...');
+  MItem(MIS_TEXT, 0, idWProt, 'Pro~t'#130'ger la disquette en '#130'criture');
+  MItem(MIS_SEPARATOR, 0, 0, '');
   MItem(MIS_TEXT, 0, idPaste, '~Taper le texte du presse-papiers' + Chr(9) + 'Maj+Inser');
   MItem(MIS_SEPARATOR, 0, 0, '');
   MItem(MIS_TEXT, 0, idRom, '~Charger une autre ROM...');
@@ -4612,7 +5549,7 @@ Begin
   MItem(MIS_SEPARATOR, 0, 0, '');
   MItem(MIS_TEXT, 0, idFReset, '~R'#130'initialiser' + Chr(9) + 'Ctrl+R');
   MItem(MIS_TEXT, 0, idExit, '~Quitter' + Chr(9) + 'Alt+F4');
-  MenuClose(H1, 9);
+  MenuClose(H1, 12);
   { Machine }
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, idMach, '~Machine');
   H1 := MenuOpen;
@@ -4769,6 +5706,42 @@ Begin
   ResetClock;
 End;
 
+{ Fichier, Nouvelle image .D64 : 35 pistes formatees (BAM et repertoire
+  neufs, 664 blocs libres), mise dans le lecteur 8 }
+Procedure DoNewD64;
+Var S, Nm : String; I : LongInt; Go : Boolean;
+Begin
+  If DirExists('C:\C64') Then S := 'C:\C64\NOUVEAU.D64' Else S := CurDir + 'NOUVEAU.D64';
+  Inc(InDlg);
+  MonSet(False);
+  FdOkLbl := 'Cr'#130'er';
+  Go := FileDialog('Nouvelle image .D64', '*.D64', S);
+  If Go And (ExtOf(S) = '') Then S := S + '.D64';
+  If Go And FileExists(S) Then
+    Go := MsgBox('Remplacer l''image existante ?|' + S, MB_YESNO Or MB_WARNING) = MBID_YES;
+  If Go Then
+  Begin
+    { nom du disque : le nom du fichier, sans extension }
+    Nm := UpStr(BaseName(S));
+    I := Pos('.', Nm);
+    If I > 0 Then Nm := Copy(Nm, 1, I - 1);
+    If Length(Nm) > 16 Then Nm := Copy(Nm, 1, 16);
+    HostCloseAll;
+    D64Blank(Nm, '01');
+    D64Name := S;
+    D64WP := False;
+    D64HostRo := False;
+    If D64Flush Then Osd('Disquette ' + BaseName(S) + ' format'#130'e dans le lecteur 8')
+    Else
+    Begin
+      EjectD64;
+      Dummy := MsgBox('Impossible d'''#130'crire :|' + S, MB_OK Or MB_ERROR);
+    End;
+  End;
+  Dec(InDlg);
+  ResetClock;
+End;
+
 Procedure DoRom;
 Var S : String;
 Begin
@@ -4838,6 +5811,11 @@ Begin
   LAdd('.T64 (bande), .BAS (listing tap'#130'). On peut aussi d'#130'poser un fichier sur l''objet Fen'#136'tre C64 du bureau.||');
   LAdd('Le lecteur 8 est le r'#130'pertoire C:\C64 : LOAD"$",8 liste les programmes, LOAD"NOM",8 et ');
   LAdd('SAVE"NOM",8 lisent et '#130'crivent NOM.PRG. L''imprimante (4) '#130'crit IMPRIM.TXT.||');
+  LAdd('Une image .D64 mise dans le lecteur 8 se lit et s'''#130'crit comme une disquette du 1541 : SAVE, ');
+  LAdd('OPEN 2,8,2,"NOM,S,W" (et ,A), canal 15 : S:NOM (effacer), R:NOUVEAU=ANCIEN, C:COPIE=NOM, ');
+  LAdd('N:NOM,ID (formater), V (valider). Chaque fichier ferm'#130' est recopi'#130' aussit'#147't dans l''image. ');
+  LAdd('Fichier - Nouvelle image .D64 en cr'#130'e une vide (664 blocs) ; Prot'#130'ger la disquette en '#130'criture ');
+  LAdd('rend l''erreur 26, WRITE PROTECT ON (de m'#136'me pour une image sur CD-ROM).||');
   LAdd('Fichier - Charger une autre ROM accepte une image de 20 480 octets (BASIC, KERNAL, caract'#138'res).');
   Dummy := LMsgBox('Utilisation', MB_OK Or MB_INFORMATION);
 End;
@@ -4936,6 +5914,14 @@ Begin
   Case Id Of
     idOpen : DoOpen;
     idEject : Begin EjectD64; Osd('Lecteur 8 : C:\C64'); End;
+    idNewD64 : DoNewD64;
+    idWProt :
+      If (D64 <> Nil) And Not D64HostRo Then
+      Begin
+        D64WP := Not D64WP;
+        If D64WP Then Osd('Disquette prot'#130'g'#130'e en '#130'criture')
+        Else Osd('Disquette accessible en '#130'criture');
+      End;
     idPaste : DoPaste;
     idRom : DoRom;
     idHouseRom : DoHouseRom;
@@ -4995,6 +5981,10 @@ Var K : LongInt;
 Begin
   MenuAttr(idPause, MIA_CHECKED, Paused);
   MenuAttr(idEject, MIA_DISABLED, D64 = Nil);
+  { protection : cochee pour une image protegee, grisee sans image ou
+    pour une image que l'hote ne laisse pas modifier (CD-ROM) }
+  MenuAttr(idWProt, MIA_CHECKED, (D64 <> Nil) And (D64WP Or D64HostRo));
+  MenuAttr(idWProt, MIA_DISABLED, (D64 = Nil) Or D64HostRo);
   MenuAttr(idHouseRom, MIA_CHECKED, HouseRom And RomOk);
   For K := 0 To 2 Do MenuAttr(idSpd0 + K, MIA_CHECKED, K = SpeedIdx);
   MenuAttr(idPal, MIA_CHECKED, PalMode);
@@ -5066,9 +6056,20 @@ Begin
 End;
 
 Procedure Tick;
-Var Now, Due, N, I, Lim, Hps : LongInt; Want, Go, Snd : Boolean;
+Var Now, Due, N, I, Lim, Hps : LongInt; Want, Go, Snd : Boolean; S : String;
 Begin
   Now := NowMs;
+  If DiskErr Then
+  Begin
+    DiskErr := False;
+    { le texte du message (WRITE PROTECT ON, DISK FULL...), qui tient
+      dans la ligne d'etat ; le code se lit sur le canal 15 }
+    I := Pos(',', DiskErrMsg);
+    S := Copy(DiskErrMsg, I + 1, 255);
+    I := Pos(',', S);
+    If I > 0 Then S := Copy(S, 1, I - 1);
+    Osd(S);
+  End;
   Go := RomOk And Not Paused And Not MenuOn And (InDlg = 0) And (DlgFr = 0);
   Want := Go And (WinQueryActiveWindow(HWND_DESKTOP) = Frame) And (KbdPositional Or (JoyMode <> 0));
   MonSet(Want);
@@ -5497,6 +6498,124 @@ Begin
   TestType(Chr(147), 5);
 End;
 
+{ image .D64 vide (que des zeros) de N octets, mise dans le lecteur 8 }
+Function TestMount(Path : String; N : LongInt) : Boolean;
+Var I : LongInt;
+Begin
+  TestMount := False;
+  HostCloseAll;
+  For I := 0 To N - 1 Do D64Img[I] := 0;
+  If HostWriteMem(Path, LongInt(@D64Img), N) <> N Then Exit;
+  N := HostReadFile(Path);
+  If Not MountD64(N) Then Exit;
+  D64Name := Path;
+  D64HostRo := Not HostWritable(Path);
+  TestMount := True;
+End;
+
+{ l'image en memoire est coherente et identique au fichier de l'hote }
+Procedure TestImage(Name, Path : String);
+Var E : String; N, I : LongInt;
+Begin
+  E := D64Check;
+  If E = '' Then
+  Begin
+    N := HostReadFile(Path);
+    If N <> D64Len Then E := 'fichier de ' + IStr(N) + ' octets'
+    Else
+      For I := 0 To N - 1 Do
+        If (E = '') And (FileBuf[I] <> D64Img[I]) Then E := 'fichier different (octet ' + IStr(I) + ')';
+  End;
+  If E = '' Then
+  Begin
+    Out('C64 /TEST : ' + Name + ' : REUSSI (image valide, ' + IStr(D64FreeBlocks) + ' blocs libres)');
+    Inc(TestOk);
+  End
+  Else
+  Begin
+    Out('C64 /TEST : ' + Name + ' : ECHEC (' + E + ')');
+    Inc(TestBad);
+  End;
+End;
+
+Procedure TestD64(Path : String; Size : LongInt);
+Var Pre, Free : String; I, Sum, Sum2 : LongInt; Same : Boolean;
+Begin
+  If Size > 174848 Then Pre := '.D64 40 pistes : ' Else Pre := '.D64 : ';
+  If Not TestMount(Path, Size) Then
+  Begin
+    Out('C64 /TEST : ' + Pre + 'ECHEC (image ' + Path + ' non creee)');
+    Inc(TestBad);
+    Exit;
+  End;
+  ResetMachine(True);
+  TestRun(150);
+  If Size > 174848 Then Free := '749 BLOCKS FREE.' Else Free := '664 BLOCKS FREE.';
+  { sous-programme : message du canal 15 }
+  TestType('900 INPUT#15,E,E$,T,S:PRINT "ETAT";E;E$;T:RETURN'#13, 60);
+  TestType('10 OPEN 15,8,15,"N:ESSAI OS2,ZZ":GOSUB 900:CLOSE 15:END'#13'RUN'#13, 120);
+  TestType('NEW'#13'LOAD"$",8'#13, 120);
+  TestClear;
+  TestType('LIST'#13, 120);
+  TestCheck(Pre + 'formatage (N:)', '"ESSAI OS2       " ZZ 2A');
+  TestCheck(Pre + 'blocs libres', Free);
+  TestImage(Pre + 'BAM du formatage', Path);
+  TestClear;
+  TestType('NEW'#13'10 PRINT "DANS L''IMAGE"'#13'SAVE"PROG",8'#13, 150);
+  TestType('NEW'#13'LOAD"PROG",8'#13, 150);
+  TestType('RUN'#13, 60);
+  TestCheck(Pre + 'SAVE et LOAD', 'DANS L''IMAGE');
+  TestClear;
+  TestType('NEW'#13'900 INPUT#15,E,E$,T,S:PRINT "ETAT";E;E$;T:RETURN'#13, 60);
+  TestType('10 OPEN 15,8,15:OPEN 2,8,2,"DONNEES,S,W"'#13, 30);
+  TestType('20 FOR I=1 TO 300:PRINT#2,"LIGNE";I:NEXT:CLOSE 2:GOSUB 900'#13, 30);
+  TestType('30 OPEN 2,8,2,"DONNEES,S,A":PRINT#2,"FIN":CLOSE 2'#13, 30);
+  TestType('40 OPEN 2,8,2,"DONNEES,S,R":FOR I=1 TO 301:INPUT#2,A$:NEXT'#13, 30);
+  TestType('50 PRINT "LU ";A$:CLOSE 2:SAVE"PROG",8:GOSUB 900:CLOSE 15:END'#13'RUN'#13, 700);
+  TestCheck(Pre + 'fichier SEQ (W, A, R)', 'LU FIN');
+  TestCheck(Pre + 'SAVE sur un nom pris', 'ETAT 63 FILE EXISTS');
+  TestClear;
+  TestType('NEW'#13'900 INPUT#15,E,E$,T,S:PRINT "ETAT";E;E$;T:RETURN'#13, 60);
+  TestType('10 OPEN 15,8,15,"S:PROG":GOSUB 900'#13, 30);
+  TestType('20 PRINT#15,"R:NOUVEAU=DONNEES":GOSUB 900'#13, 30);
+  TestType('30 PRINT#15,"V":GOSUB 900:CLOSE 15:END'#13'RUN'#13, 200);
+  TestCheck(Pre + 'effacement (S:)', 'ETAT 1 FILES SCRATCHED 1');
+  TestCheck(Pre + 'renommage (R:)', 'ETAT 0 OK 0');
+  TestType('NEW'#13'LOAD"$",8'#13, 120);
+  TestClear;
+  TestType('LIST'#13, 120);
+  TestCheck(Pre + 'catalogue apres renommage', '"NOUVEAU"');
+  TestImage(Pre + 'image apres SEQ, effacement et renommage', Path);
+  { disque plein : cinq SAVE de 154 blocs ($0801-$A000, pointeur de fin
+    du programme force a $A000), le cinquieme ne tient plus }
+  TestClear;
+  TestType('NEW'#13'POKE 46,160:SAVE"A1",8:SAVE"A2",8:SAVE"A3",8'#13, 300);
+  TestType('SAVE"A4",8:SAVE"A5",8'#13, 300);
+  TestType('NEW'#13'10 OPEN 15,8,15:INPUT#15,E,E$:PRINT "ETAT";E;E$:CLOSE 15'#13'RUN'#13, 100);
+  TestCheck(Pre + 'disque plein', 'ETAT 72 DISK FULL');
+  TestImage(Pre + 'image apres DISK FULL', Path);
+  { protection en ecriture : l'image ne change pas }
+  D64WP := True;
+  { somme de controle de l'image (FileBuf sert au SAVE) }
+  Sum := 0;
+  For I := 0 To D64Len - 1 Do Sum := (Sum * 31 + D64Img[I]) And $FFFFFF;
+  TestClear;
+  TestType('NEW'#13'10 SAVE"X",8:OPEN 15,8,15:INPUT#15,E,E$:PRINT "ETAT";E;E$:CLOSE 15'#13'RUN'#13, 150);
+  TestCheck(Pre + 'protection en ecriture', 'ETAT 26 WRITE PROTECT ON');
+  Sum2 := 0;
+  For I := 0 To D64Len - 1 Do Sum2 := (Sum2 * 31 + D64Img[I]) And $FFFFFF;
+  Same := Sum = Sum2;
+  D64WP := False;
+  If Same Then TestImage(Pre + 'image protegee inchangee', Path)
+  Else
+  Begin
+    Out('C64 /TEST : ' + Pre + 'image protegee inchangee : ECHEC');
+    Inc(TestBad);
+  End;
+  EjectD64;
+  HostDelete(Path);
+End;
+
 Procedure TestMain(Arg : String);
 Var T, I : LongInt; S : String;
 Begin
@@ -5586,6 +6705,7 @@ Begin
   { lecteur 8 : SAVE, catalogue, LOAD }
   ResetMachine(True);
   TestRun(150);
+  HostDelete('C:\C64\ESSAI64.PRG');
   TestType('10 PRINT "LU DU DISQUE"'#13'SAVE"ESSAI64",8'#13, 120);
   TestType('NEW'#13'LOAD"$",8'#13, 120);
   TestType('LIST'#13, 120);
@@ -5595,6 +6715,12 @@ Begin
   TestType('RUN'#13, 60);
   TestCheck('SAVE et LOAD', 'LU DU DISQUE');
   HostDelete('C:\C64\ESSAI64.PRG');
+  { image .D64 en ecriture : formatage, SAVE et LOAD, fichier SEQ,
+    effacement, renommage, disque plein, protection ; l'analyseur
+    D64Check controle le repertoire, les chaines et la BAM, et l'image
+    est relue dans le fichier }
+  TestD64('C:\C64\ESSAI.D64', 174848);
+  TestD64('C:\C64\ESSAI40.D64', 196608);
   Out('C64 /TEST : ' + IStr(TestOk) + ' reussis, ' + IStr(TestBad) + ' echecs');
   Out('C64 /TEST : fin');
 End;
@@ -5612,7 +6738,9 @@ BEGIN
   InitOps;
   InitPosMap;
   InitPal;
-  D64 := Nil; D64Len := 0; D64Name := '';
+  D64 := Nil; D64Len := 0; D64Name := ''; D64WP := False; D64HostRo := False;
+  FdOkLbl := 'Ouvrir';
+  D64Tracks := 35; CmdStr := ''; DiskErr := False; DiskStatus := '73,OS2-ZERO DOS V2.6 1541,00,00';
   PendKind := 0; ProgName := '';
   AudOn := False; AudVol := 100;
   TraceN := 0;
@@ -5779,6 +6907,41 @@ Begin
   If IOResult <> 0 Then ;
 End;
 
+Function HostWriteMem(Path : String; Adr, N : LongInt) : LongInt;
+Var F : File; W : LongInt;
+Begin
+  HostWriteMem := -1;
+  Assign(F, Path);
+  Rewrite(F, 1);
+  If IOResult <> 0 Then Exit;
+  W := 0;
+  BlockWrite(F, Pointer(Adr)^, N, W);
+  Close(F);
+  If IOResult <> 0 Then W := -1;
+  HostWriteMem := W;
+End;
+
+Function HostRename(Old, New : String) : Boolean;
+Var F : File;
+Begin
+  Assign(F, Old);
+  Rename(F, New);
+  HostRename := IOResult = 0;
+End;
+
+Function HostWritable(Path : String) : Boolean;
+Var F : File; M : Byte;
+Begin
+  M := FileMode;
+  FileMode := 2;
+  Assign(F, Path);
+  Reset(F, 1);
+  HostWritable := IOResult = 0;
+  Close(F);
+  If IOResult <> 0 Then ;
+  FileMode := M;
+End;
+
 Procedure HostList(Pat : String);
 Var SR : SearchRec; B, E, Disp : String; K, I : LongInt;
 Begin
@@ -5843,7 +7006,7 @@ End;
 Var
   WavF : String; WavFile : File; WavN, WavW : LongInt;
   Ks : String; TrF : Text; TrN, MemA, MemN, KAt : LongInt; TyF : String; Ch : Char; TF : Text;
-  Arg, RomF, Ty, Ppm, Prg : String;
+  Arg, RomF, Ty, Ppm, Prg, MntF : String; WpOn : Boolean;
   Frames, I, N, K, MinSp : LongInt;
 Begin
   InitOps;
@@ -5851,7 +7014,8 @@ Begin
   Frames := 200;
   Ty := '';
   Ppm := '';
-  Prg := ''; KAt := 0;
+  Prg := ''; KAt := 0; MntF := ''; WpOn := False;
+  DiskStatus := '73,OS2-ZERO DOS V2.6 1541,00,00';
   HdDir := './disk/';
   SetVideo(True);
   I := 1;
@@ -5870,6 +7034,8 @@ Begin
     Else If Arg = '-prg' Then Begin Inc(I); Prg := ParamStr(I); End
     Else If Arg = '-mem' Then Begin Inc(I); Val(ParamStr(I), MemA, K); Inc(I); Val(ParamStr(I), MemN, K); End
     Else If Arg = '-wav' Then Begin Inc(I); WavF := ParamStr(I); End
+    Else If Arg = '-mount' Then Begin Inc(I); MntF := ParamStr(I); End
+    Else If Arg = '-wp' Then WpOn := True
     Else If Arg = '-ntsc' Then SetVideo(False)
     Else If Arg = '-trace' Then Begin Inc(I); Val(ParamStr(I), TrN, K); End;
     Inc(I);
@@ -5886,6 +7052,15 @@ Begin
     Halt(1);
   End;
   ResetMachine(True);
+  If MntF <> '' Then
+  Begin
+    { image .D64 dans le lecteur 8, sans lancer de programme }
+    N := HostReadFile(MntF);
+    If Not MountD64(N) Then WriteLn('image : ', OpenErr);
+    D64Name := MntF;
+    D64HostRo := Not HostWritable(MntF);
+    D64WP := WpOn;
+  End;
   If TrN > 0 Then Begin Assign(TraceF, 'trace.txt'); Rewrite(TraceF); TraceLeft := TrN; End;
   MinSp := 255;
   WavN := 0;
@@ -5931,6 +7106,7 @@ Begin
   If WavF <> '' Then Begin Close(WavFile); WriteLn('echantillons : ', WavN); End;
   DumpScreen;
   WriteLn('PC=$', HexB(RPC Shr 8), HexB(RPC), ' SP=$', HexB(RS), ' banque=', BasBank, ' images=', FrameNo);
+  If D64 <> Nil Then WriteLn('analyse de l''image : ', D64Check, ' (', D64FreeBlocks, ' blocs libres)');
   If Ppm <> '' Then SavePpm(Ppm);
   For I := 0 To MemN - 1 Do
   Begin
