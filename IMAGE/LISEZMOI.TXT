@@ -8392,3 +8392,50 @@ Limites : DEVICE= et BASEDEV= s'installent mais restent sans effet dans
 OS2-Zero ; :EXECUTE., :MODE. et les disquettes successives ne sont pas
 geres ; sur le CD en direct, les fichiers ecrits ne vivent qu'en memoire.
   OS2PC DDINSTAL.PAS                        -> DDINSTAL.EXE
+
+Commande CONDA (clone de conda)
+-------------------------------
+Clone de la commande conda 24 d'Anaconda (source CONDA.PAS, un seul
+fichier) : environnements Python et paquets conda (.tar.bz2), comme sur
+les autres systemes. conda create -n NOM [paquets], conda install,
+conda remove (--all : tout l'environnement), conda update, conda list,
+conda search, conda activate NOM / conda deactivate, conda env list,
+conda env export -f FICHIER.YML, conda env create -f FICHIER.YML,
+conda run -n NOM commande, conda info, conda config (--show, --add
+channels...), conda clean. Options -y (sans confirmation), -q, --json
+(reponse JSON comme conda), --dry-run, -c canal. CONDA --help, CONDA /?
+et CONDA COMMANDE --help donnent l'aide.
+Racine : C:\CONDA sur un systeme installe, D:\CONDA sur le CD en direct
+(variable CONDA_ROOT pour une autre). Canal local "zero" : C:\CONDAPKG
+(REPODATA.JSN et 13 paquets Python purs de conda-forge, plus le paquet
+python 3.8.20 qui represente C:\PYTHON3.EXE) ; "defaults" le designe.
+Les canaux distants (-c conda-forge, -c pkgs/main) passent par HTTPS.
+Le python.exe d'un environnement met son Lib\site-packages dans
+PYTHONPATH et lance C:\PYTHON3.EXE. Exemple (CD en direct) :
+  D:
+  conda create -n demo python=3.8 appdirs -y
+  conda activate demo
+  python -c "import appdirs"
+  conda deactivate
+Limites : seuls les paquets noarch (Python pur) sont proposes ; format
+.conda non pris en charge ; lancer Python depuis l'unite de la racine
+(PYTHONPATH sans lettre d'unite) ; l'activation vaut pour tout le
+systeme (environnement commun) ; dans la version actuelle de PYTHON3,
+l'importation d'un paquet a sous-modules (packaging, toml...) echoue.
+  OS2PC CONDA.PAS                           -> CONDA.EXE
+
+ZeroConda (ZCONDA.EXE, dossier Developer Kit)
+---------------------------------------------
+Interface de gestion des environnements et des paquets Python dans
+l'esprit d'Anaconda Navigator, aux menus d'OS/2 (source APPS/ZCONDA.PAS,
+un seul fichier). ZeroConda travaille par la commande CONDA : chaque
+action lance C:\CONDA.EXE avec --json et lit sa reponse, sans bloquer le
+bureau. Pages : Accueil (environnement choisi et applications a lancer :
+invite CMD.EXE et Python 3 avec l'environnement active, Vitrine Studio
+Code, Vitrine Studio, ZeroCode, Bloc-notes), Environnements (Creer,
+Cloner, Importer, Exporter, Supprimer ; paquets avec le filtre Installes,
+Non installes, Mises a jour ou Tous, recherche, case a cocher par paquet
+: installer, mettre a jour, retirer ; Appliquer, Effacer) et Canaux
+(.condarc : Ajouter, Retirer ; adresses consultees ; Recharger l'index).
+Clavier : Tab, fleches, Espace (marque), F5 (actualiser), F1 (aide).
+  OS2PC APPS\ZCONDA.PAS                     -> ZCONDA.EXE

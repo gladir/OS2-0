@@ -50,6 +50,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Zero Turbo Pascal (TURBO)](#zero-turbo-pascal-turbo)
 - [Zero QuickPascal (QP.PAS)](#zero-quickpascal-qppas)
 - [Zero Turbo Debugger (TD.PAS)](#zero-turbo-debugger-tdpas)
+- [ZeroConda (APPS/ZCONDA.PAS)](#zeroconda-appszcondapas)
 
 ## Test de charge (APPS/PMETER.PAS)
 
@@ -2191,3 +2192,25 @@ Le dossier <b>Developer Kit</b> contient l'objet <b>Zero Turbo Debugger</b> (TD.
 		<td></td>
 	</tr>
 </table>
+
+## ZeroConda (APPS/ZCONDA.PAS)
+
+<b>Nouveau (demande 170).</b> Le dossier Developer Kit contient l'objet <b>ZeroConda</b> (ZCONDA.EXE, icône : anneau vert enroulé devant trois paquets empilés) : une interface de gestion des environnements et des paquets Python dans l'esprit d'<b>Anaconda Navigator</b>, avec les menus et l'apparence d'OS/2 (Fichier, Affichage, Environnements, Paquets, Aide). Comme Navigator, ZeroConda ne gère rien lui-même : chaque action lance la commande <a href="Commandes#commande-conda--clone-de-conda-condapas">CONDA</a> (<code>C:\CONDA.EXE ... --json -y</code>), sa sortie redirigée dans un fichier de travail, puis lit la réponse JSON. Ce que montre ZeroConda est donc exactement ce que donne CONDA à l'invite (même racine, mêmes environnements, même <code>.condarc</code>).
+
+<ul>
+	<li><b>Accueil</b> : l'environnement choisi (clic : liste des environnements) et les tuiles des applications présentes sur le disque, chacune avec son bouton <b>Lancer</b> : <b>Invite CMD.EXE</b> et <b>Python 3</b> s'ouvrent dans une fenêtre OS/2 où l'environnement est activé (<code>CMD /K CONDA activate NOM</code>, puis <code>python</code>), dans le dossier de l'environnement ; Vitrine Studio Code, Vitrine Studio, ZeroCode et le Bloc-notes se lancent comme depuis le bureau.</li>
+	<li><b>Environnements</b> : la liste des environnements (base et <code>envs\*</code>) et les boutons <b>Créer</b> (nom, case Python 3.8), <b>Cloner</b>, <b>Importer</b> (fichier <code>.yml</code> de <code>conda env export</code>) et <b>Supprimer</b> ; le menu Environnements ajoute <b>Exporter</b> et l'ouverture d'une invite ou de Python. A droite, les paquets de l'environnement : filtre <b>Installés</b>, <b>Non installés</b>, <b>Mises à jour</b> (version plus récente dans les canaux) ou <b>Tous</b>, zone de recherche, nom, version et description (le <code>summary</code> du canal). Un clic sur la case d'un paquet le marque : installation (flèche verte vers le bas), mise à jour (flèche bleue vers le haut) ou suppression (croix rouge) ; le bouton droit ouvre le menu des marques. <b>Appliquer</b> demande confirmation puis lance <code>conda install</code>, <code>conda update</code> et <code>conda remove</code> (CONDA résout les dépendances : packaging entraîne pyparsing) ; <b>Effacer</b> retire les marques.</li>
+	<li><b>Canaux</b> : les canaux du fichier <code>.condarc</code> (<b>Ajouter...</b>, <b>Retirer</b>), les adresses réellement consultées (<code>conda info</code>) et <b>Recharger l'index</b> (<code>conda search * --json</code>).</li>
+	<li><b>Le bureau reste libre</b> : CONDA.EXE est lancé sans attente (DosExecPgm, sorties héritées du fichier de travail), une minuterie demande <code>DosWaitChild</code> toutes les 200 ms ; les commandes attendent dans une file et passent une à une ; la barre d'état montre la commande en cours et une barre de progression. Fichier de travail : <code>%TEMP%\ZCONDA.OUT</code>, sinon <code>D:\ZCONDA.OUT</code> sur le CD en direct et <code>C:\ZCONDA.OUT</code> sur un système installé.</li>
+	<li><b>Clavier</b> : Tab passe de la liste des environnements à celle des paquets, flèches et Page préc./suiv. déplacent, Espace marque le paquet, F5 actualise, F1 l'aide.</li>
+</ul>
+
+Essais dans QEMU (CD en direct, 640 × 480) : ZeroConda ouvert depuis le dossier Developer Kit ; création de l'environnement <code>demo</code> avec Python 3.8 ; marques posées à la souris et au clavier (appdirs, packaging, toml) puis Appliquer : les quatre paquets sont installés (pyparsing en dépendance), ce que confirme <code>conda list</code> dans l'invite ouverte par la tuile Invite CMD.EXE (invite <code>(demo) [D:\CONDA\envs\demo]</code>) ; toml ramené à 0.10.1 à l'invite puis montré par le filtre Mises à jour et mis à jour par ZeroConda ; suppression d'un paquet (filtre Installés et recherche « to ») ; Cloner, Exporter (<code>D:\DEMO-COP.YML</code>), Supprimer, Importer sous un autre nom ; ajout et retrait du canal conda-forge ; Recharger l'index ; tuile Python 3 (<code>import appdirs</code> depuis le <code>site-packages</code> de l'environnement) ; tuile Bloc-notes.
+
+<b>Limites</b> : l'activation de CONDA vaut pour tout le système (l'environnement des processus d'OS2-Zero est commun) ; les applications de PM (Vitrine Studio Code...) sont lancées sans activer l'environnement ; avec la version actuelle de PYTHON3, un paquet à sous-modules s'installe mais ne s'importe pas (voir <a href="Commandes#commande-conda--clone-de-conda-condapas">CONDA</a>).
+
+<img width="640" height="480" alt="OS2-Zero : ZeroConda, page Accueil (applications de l'environnement demo)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZCONDA.png" />
+<img width="640" height="480" alt="OS2-Zero : ZeroConda, page Environnements, trois paquets marqués pour l'installation" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZCONDA_ENV.png" />
+<img width="640" height="480" alt="OS2-Zero : ZeroConda, page Canaux" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZCONDA_CANAUX.png" />
+<img width="640" height="480" alt="OS2-Zero : Python 3 ouvert par ZeroConda dans l'environnement demo" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZCONDA_PYTHON.png" />
+<img width="640" height="480" alt="OS2-Zero : l'objet ZeroConda dans le dossier Developer Kit" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZCONDA_DEVKIT.png" />

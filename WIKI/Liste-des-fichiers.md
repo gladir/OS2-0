@@ -71,6 +71,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande permet de comparer deux fichiers. Cette commande est un equivalent du <a href="https://www.gladir.com/OS/PCDOS/intro.htm">PC-DOS</a> ou <a href="https://www.gladir.com/OS/MSDOS/intro.htm">MS-DOS</a>.</td>
 		</tr>
 		<tr>
+			<td><b>CONDA.PAS</b></td>
+			<td>Commande CONDA (demande 169) : clone de la commande conda 24 d'Anaconda, en un seul fichier Pascal : environnements Python (<code>create</code>, <code>activate</code>, <code>deactivate</code>, <code>env list|export|create|remove</code>, <code>run</code>), paquets conda <code>.tar.bz2</code> (bzip2, tar et SHA-256 écrits dans le programme), <code>repodata.json</code>, résolution des dépendances et des contraintes de version, <code>install</code>, <code>remove</code>, <code>update</code>, <code>list</code>, <code>search</code>, <code>info</code>, <code>config</code> (.condarc), <code>clean</code>, <code>-y</code>, <code>--json</code> ; racine C:\CONDA (D:\CONDA sur le CD en direct), canal local C:\CONDAPKG, canaux distants en HTTPS. Se compile aussi avec Free Pascal pour Linux. Voir <a href="Commandes#commande-conda--clone-de-conda-condapas">CONDA</a>.</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/CONDAPKG/*.*</b></td>
+			<td>Canal local « zero » de CONDA, copié dans C:\CONDAPKG : <code>REPODATA.JSN</code> (repodata.json du canal, noms 8.3 dans <code>zero_fn</code>) et 13 paquets <code>.TB2</code> (.tar.bz2) : paquets Python purs de conda-forge (appdirs, colorama, idna, jmespath, packaging, ply, pyparsing, toml, tomli ; licences MIT, BSD, Apache, fichiers de licence inclus) et le paquet python 3.8.20 d'OS2-Zero (sous-répertoire os2-32) qui représente C:\PYTHON3.EXE.</td>
+		</tr>
+		<tr>
 			<td><b>COPYDISK.PAS</b></td>
 			<td>Copie de disque (dossier Système OS2-Zero du bureau, menu « Copier le disque... » des lecteurs) : copie secteur par secteur d'une disquette, d'une partition de disque dur ou de clé USB, ou d'un fichier image vers une autre unité ou un fichier image, avec un seul lecteur de disquettes (changement de disquette), vérification de la copie et progression sans figer le bureau.</td>
 		</tr>
@@ -673,6 +681,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>APPS/ZEROCODE.PAS</b></td>
 			<td>ZeroCode (dossier Developer Kit du bureau) : agent de programmation dans l'esprit d'OpenCode, aux menus d'OS/2 : conversations enregistrées (sessions), outils du modèle (lire, lister, chercher, modifier et écrire des fichiers, commandes de CMD.EXE, compilation par OS2PC et les autres compilateurs) avec autorisation ; fournisseurs Anthropic, OpenAI, Google Gemini, serveur compatible OpenAI (Ollama, llama.cpp...) ou modèle GGUF local (Qwen, DeepSeek, Llama, téléchargés de Hugging Face) ; ligne de commande (<code>/P</code>, <code>/JSON</code>) et protocole JSON (<code>/STDIO</code>, tube nommé <code>/SERVEUR</code>) pour l'intégrer à un autre programme ; <code>/LISTE /JSON</code>, <code>/MODELES /JSON</code> et <code>/REJOUER</code> pour le menu Chat de Vitrine Studio Code. Exemples IMAGE/ZEROCODE (C:\ZEROCODE). Voir <a href="Programmes-Developer-Kit#zerocode-appszerocodepas">ZeroCode</a>.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/ZCONDA.PAS</b></td>
+			<td>ZeroConda (demande 170, dossier Developer Kit du bureau) : interface de gestion des environnements et des paquets Python dans l'esprit d'Anaconda Navigator, aux menus d'OS/2 : pages Accueil (applications à lancer dans l'environnement choisi : invite CMD.EXE et Python 3 avec l'environnement activé, Vitrine Studio Code, Vitrine Studio, ZeroCode, Bloc-notes), Environnements (Créer, Cloner, Importer, Exporter, Supprimer ; paquets avec filtre Installés, Non installés, Mises à jour, Tous, recherche, marques d'installation, de mise à jour et de suppression, Appliquer) et Canaux (.condarc, index) ; travaille en lançant CONDA.EXE avec <code>--json</code>, sans bloquer le bureau. Voir <a href="Programmes-Developer-Kit#zeroconda-appszcondapas">ZeroConda</a>.</td>
 		</tr>
 		<tr>
 			<td><b>NODE.PAS</b></td>

@@ -1,0 +1,272 @@
+{
+ "info": {
+  "subdir": "noarch"
+ },
+ "packages": {
+  "appdirs-1.4.4-pyh9f0ad1d_0.tar.bz2": {
+   "arch": null,
+   "build": "pyh9f0ad1d_0",
+   "build_number": 0,
+   "depends": [
+    "python"
+   ],
+   "license": "MIT",
+   "md5": "5f095bc6454094e96f146491fd03633b",
+   "name": "appdirs",
+   "noarch": "python",
+   "platform": null,
+   "sha256": "ae9fb8f68281f84482f2c234379aa12405a9e365151d43af20b3ae1f17312111",
+   "size": 12840,
+   "subdir": "noarch",
+   "summary": "A small Python module for determining appropriate platform-specific dirs.",
+   "timestamp": 1603108499239,
+   "version": "1.4.4",
+   "zero_fn": "APPDIR14.TB2"
+  },
+  "colorama-0.4.5-pyhd8ed1ab_0.tar.bz2": {
+   "arch": null,
+   "build": "pyhd8ed1ab_0",
+   "build_number": 0,
+   "depends": [
+    "python >=3.6"
+   ],
+   "license": "BSD-3-Clause",
+   "md5": "c267da48ce208905d7d976d49dfd9433",
+   "name": "colorama",
+   "noarch": "python",
+   "platform": null,
+   "sha256": "fcab1a16af5daf3a1ea9b0a7ed15615f0d5fff05ff4925ed570988868bb29e38",
+   "size": 18578,
+   "subdir": "noarch",
+   "summary": "Cross-platform colored terminal text",
+   "timestamp": 1655412612345,
+   "version": "0.4.5",
+   "zero_fn": "COLOR045.TB2"
+  },
+  "colorama-0.4.6-pyhd8ed1ab_0.tar.bz2": {
+   "arch": null,
+   "build": "pyhd8ed1ab_0",
+   "build_number": 0,
+   "depends": [
+    "python >=3.7"
+   ],
+   "license": "BSD-3-Clause",
+   "md5": "3faab06a954c2a04039983f2c4a50d99",
+   "name": "colorama",
+   "noarch": "python",
+   "platform": null,
+   "sha256": "2c1b2e9755ce3102bca8d69e8f26e4f087ece73f50418186aee7c74bef8e1698",
+   "size": 25170,
+   "subdir": "noarch",
+   "summary": "Cross-platform colored terminal text",
+   "timestamp": 1666700778190,
+   "version": "0.4.6",
+   "zero_fn": "COLOR046.TB2"
+  },
+  "idna-2.10-pyh9f0ad1d_0.tar.bz2": {
+   "arch": null,
+   "build": "pyh9f0ad1d_0",
+   "build_number": 0,
+   "depends": [
+    "python"
+   ],
+   "license": "BSD Like",
+   "md5": "f95a12b4f435aae6680fe55ae2eb1b06",
+   "name": "idna",
+   "noarch": "python",
+   "platform": null,
+   "sha256": "0ce5f732abdcc40a6f995d8c5021dfdff1b6be2f192895aa6101904869714102",
+   "size": 53718,
+   "subdir": "noarch",
+   "summary": "Internationalized Domain Names in Applications (IDNA).",
+   "timestamp": 1593328193407,
+   "version": "2.10",
+   "zero_fn": "IDNA210.TB2"
+  },
+  "idna-3.4-pyhd8ed1ab_0.tar.bz2": {
+   "arch": null,
+   "build": "pyhd8ed1ab_0",
+   "build_number": 0,
+   "depends": [
+    "python >=3.6"
+   ],
+   "license": "BSD-3-Clause",
+   "md5": "34272b248891bddccc64479f9a7fffed",
+   "name": "idna",
+   "noarch": "python",
+   "platform": null,
+   "sha256": "9887c35c374ec1847f167292d3fde023cb4c994a4ceeec283072b95440131f09",
+   "size": 56742,
+   "subdir": "noarch",
+   "summary": "Internationalized Domain Names in Applications (IDNA).",
+   "timestamp": 1663625484114,
+   "version": "3.4",
+   "zero_fn": "IDNA34.TB2"
+  },
+  "jmespath-1.0.1-pyhd8ed1ab_0.tar.bz2": {
+   "arch": null,
+   "build": "pyhd8ed1ab_0",
+   "build_number": 0,
+   "depends": [
+    "python >=3.7"
+   ],
+   "license": "MIT",
+   "license_family": "MIT",
+   "md5": "2cfa3e1cf3fb51bb9b17acc5b5e9ea11",
+   "name": "jmespath",
+   "noarch": "python",
+   "platform": null,
+   "sha256": "95ac5f9ee95fd4e34dc051746fc86016d3d4f6abefed113e2ede049d59ec2991",
+   "size": 21003,
+   "subdir": "noarch",
+   "summary": "JSON Matching Expressions",
+   "timestamp": 1655568358125,
+   "version": "1.0.1",
+   "zero_fn": "JMESP101.TB2"
+  },
+  "packaging-21.3-pyhd8ed1ab_0.tar.bz2": {
+   "arch": null,
+   "build": "pyhd8ed1ab_0",
+   "build_number": 0,
+   "depends": [
+    "pyparsing >=2.0.2,!=3.0.5",
+    "python >=3.6"
+   ],
+   "license": "Apache-2.0",
+   "md5": "71f1ab2de48613876becddd496371c85",
+   "name": "packaging",
+   "noarch": "python",
+   "platform": null,
+   "sha256": "8322a9e93e2e09fbf2103f0d37c9287b7b97387125abadd6db26686084893540",
+   "size": 36373,
+   "subdir": "noarch",
+   "summary": "Core utilities for Python packages",
+   "timestamp": 1637239780091,
+   "version": "21.3",
+   "zero_fn": "PACKG213.TB2"
+  },
+  "ply-3.11-py_1.tar.bz2": {
+   "arch": null,
+   "build": "py_1",
+   "build_number": 1,
+   "depends": [
+    "python"
+   ],
+   "license": "BSD 3-clause",
+   "license_family": "BSD",
+   "md5": "7205635cd71531943440fbfe3b6b5727",
+   "name": "ply",
+   "noarch": "python",
+   "platform": null,
+   "sha256": "2cd6fae8f9cbc806b7f828f006ae4a83c23fac917cacfd73c37ce322d4324e53",
+   "size": 44837,
+   "subdir": "noarch",
+   "summary": "Python Lex-Yacc",
+   "timestamp": 1530963184592,
+   "version": "3.11",
+   "zero_fn": "PLY311.TB2"
+  },
+  "pyparsing-3.0.9-pyhd8ed1ab_0.tar.bz2": {
+   "arch": null,
+   "build": "pyhd8ed1ab_0",
+   "build_number": 0,
+   "depends": [
+    "python >=3.6"
+   ],
+   "license": "MIT",
+   "md5": "e8fbc1b54b25f4b08281467bc13b70cc",
+   "name": "pyparsing",
+   "noarch": "python",
+   "platform": null,
+   "sha256": "4acc7151cef5920d130f2e0a7615559cce8bfb037aeecb14d4d359ae3d9bc51b",
+   "size": 81321,
+   "subdir": "noarch",
+   "summary": "Create and execute simple grammars",
+   "timestamp": 1652235496915,
+   "version": "3.0.9",
+   "zero_fn": "PYPARS39.TB2"
+  },
+  "python-3.8.20-0_os2zero.tar.bz2": {
+   "arch": "x86",
+   "build": "0_os2zero",
+   "build_number": 0,
+   "depends": [],
+   "license": "PSF-2.0",
+   "md5": "6e1447cf75a7344a980469fab67ea063",
+   "name": "python",
+   "platform": "os2",
+   "sha256": "4cc49f79ecd1eefa9eebe70aad6a132bd83a345cd036c700751853562b3ba8ac",
+   "size": 452,
+   "subdir": "os2-32",
+   "summary": "Python 3.8 d'OS2-Zero (PYTHON3.EXE) : lanceur python.exe de l'environnement",
+   "timestamp": 1766534400000,
+   "version": "3.8.20",
+   "zero_fn": "PYTHON38.TB2"
+  },
+  "toml-0.10.1-pyh9f0ad1d_0.tar.bz2": {
+   "arch": null,
+   "build": "pyh9f0ad1d_0",
+   "build_number": 0,
+   "depends": [
+    "python"
+   ],
+   "license": "MIT",
+   "license_family": "MIT",
+   "md5": "ca47d0ef822fd23b7ec9771a36645e5e",
+   "name": "toml",
+   "noarch": "python",
+   "platform": null,
+   "sha256": "ee9afa7814b2d71b2e44f0a9ff1219bfe135e8fc695b3862da35aad9ae156237",
+   "size": 18241,
+   "subdir": "noarch",
+   "summary": "Python lib for TOML.",
+   "timestamp": 1589469485065,
+   "version": "0.10.1",
+   "zero_fn": "TOML0101.TB2"
+  },
+  "toml-0.10.2-pyhd8ed1ab_0.tar.bz2": {
+   "arch": null,
+   "build": "pyhd8ed1ab_0",
+   "build_number": 0,
+   "depends": [
+    "python >=2.7"
+   ],
+   "license": "MIT",
+   "license_family": "MIT",
+   "md5": "f832c45a477c78bebd107098db465095",
+   "name": "toml",
+   "noarch": "python",
+   "platform": null,
+   "sha256": "f0f3d697349d6580e4c2f35ba9ce05c65dc34f9f049e85e45da03800b46139c1",
+   "size": 18433,
+   "subdir": "noarch",
+   "summary": "Python lib for TOML.",
+   "timestamp": 1604308660817,
+   "version": "0.10.2",
+   "zero_fn": "TOML0102.TB2"
+  },
+  "tomli-2.0.1-pyhd8ed1ab_0.tar.bz2": {
+   "arch": null,
+   "build": "pyhd8ed1ab_0",
+   "build_number": 0,
+   "depends": [
+    "python >=3.7"
+   ],
+   "license": "MIT",
+   "md5": "5844808ffab9ebdb694585b50ba02a96",
+   "name": "tomli",
+   "noarch": "python",
+   "platform": null,
+   "sha256": "4cd48aba7cd026d17e86886af48d0d2ebc67ed36f87f6534f4b67138f5a5a58f",
+   "size": 15940,
+   "subdir": "noarch",
+   "summary": "A simple TOML parser",
+   "timestamp": 1644342331069,
+   "version": "2.0.1",
+   "zero_fn": "TOMLI201.TB2"
+  }
+ },
+ "packages.conda": {},
+ "removed": [],
+ "repodata_version": 1
+}
