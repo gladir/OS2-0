@@ -2130,6 +2130,18 @@ traditionnels, composant Jeux de l'installation) :
   cliquer la carte puis sa destination, double clic vers la fondation ;
   tirage de 1 ou 3 cartes ; F2 nouvelle partie, Ctrl+Z annuler,
   Terminer automatiquement ; score.
+  Nouveau (demande 159) : sons par MDM.DLL (carte prise, posee, pioche,
+  carte retournee, fondation, coup refuse, petit air a la victoire avec
+  les cartes qui rebondissent ; Options -> Sons) ; curseur jaune au
+  clavier (fleches, Entree prendre ou poser, Echap lacher, Espace
+  piocher, F vers la fondation) et a la manette (menu Manette : croix ou
+  stick, A prendre ou poser, B lacher, X piocher, Y fondation, LB annuler,
+  RB terminer, Menu nouvelle partie) ; Partie -> Demonstration (F3,
+  parametre /DEMO) : l'ordinateur joue seul un coup toutes les 0,7 s, un
+  clic ou une touche l'arrete ; Options -> Apparence des cartes... : huit
+  dos dessines par le programme, faces classiques ou a grands indices,
+  tapis vert, bleu, rouge ou gris, avec apercu. Reglages dans
+  KLONDIKE.INI. /TEST : 51 essais sur COM1. Regles et score inchanges.
   Echecs (ECHECS.EXE) : regles completes (roque, prise en passant,
   promotion, mat, pat, 50 coups) ; l'ordinateur (alpha-beta, niveaux
   facile, moyen, difficile) joue les noirs, les blancs ou personne ;
