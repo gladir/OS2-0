@@ -424,7 +424,11 @@ Const
     'End;');
   { Cible -COS2LX : couche d'execution OS/2 native, en Pascal. Ces lignes
     sont lues par le lexeur et inserees apres Program/Uses du programme ;
-    chaque fonction LXW_Nom remplace l'API Win32 Nom du runtime. }
+    chaque fonction LXW_Nom remplace l'API Win32 Nom du runtime.
+    Demande 167 : LxrMove et LxrZero (copie et mise a zero des blocs du
+    tas, appelees a chaque allocation) ecrivent directement par pointeur,
+    sans un appel de LxrSL / LxrGL par mot ; LxrGL, LxrSL, LxrGW, LxrSW,
+    LxrGB et LxrSB recoivent leurs parametres en registres (Register). }
   LX_RT_COUNT = 2006;
   LX_RT_LINES : Array[1..LX_RT_COUNT] Of String[140] = (
     '{ ------------------------------------------------------------------',
@@ -515,32 +519,32 @@ Const
     '  LxrWBuf : Array[0..1023] Of Char;',
     '  LxrEntEnv, LxrEntCmd : LongInt;',
     '',
-    'Function LxrGL(A : LongInt) : LongInt;',
+    'Function LxrGL(A : LongInt) : LongInt; Register;',
     'Begin',
     '  LxrGL := LxrPL(Pointer(A))^;',
     'End;',
     '',
-    'Procedure LxrSL(A, V : LongInt);',
+    'Procedure LxrSL(A, V : LongInt); Register;',
     'Begin',
     '  LxrPL(Pointer(A))^ := V;',
     'End;',
     '',
-    'Function LxrGW(A : LongInt) : LongInt;',
+    'Function LxrGW(A : LongInt) : LongInt; Register;',
     'Begin',
     '  LxrGW := LxrPW(Pointer(A))^;',
     'End;',
     '',
-    'Procedure LxrSW(A, V : LongInt);',
+    'Procedure LxrSW(A, V : LongInt); Register;',
     'Begin',
     '  LxrPW(Pointer(A))^ := V And $FFFF;',
     'End;',
     '',
-    'Function LxrGB(A : LongInt) : LongInt;',
+    'Function LxrGB(A : LongInt) : LongInt; Register;',
     'Begin',
     '  LxrGB := LxrPB(Pointer(A))^;',
     'End;',
     '',
-    'Procedure LxrSB(A, V : LongInt);',
+    'Procedure LxrSB(A, V : LongInt); Register;',
     'Begin',
     '  LxrPB(Pointer(A))^ := V And $FF;',
     'End;',
@@ -558,12 +562,12 @@ Const
     '    K := 0;',
     '    While K + 4 <= N Do',
     '    Begin',
-    '      LxrSL(Dst + K, LxrGL(Src + K));',
+    '      LxrPL(Pointer(Dst + K))^ := LxrPL(Pointer(Src + K))^;',
     '      K := K + 4;',
     '    End;',
     '    While K < N Do',
     '    Begin',
-    '      LxrSB(Dst + K, LxrGB(Src + K));',
+    '      LxrPB(Pointer(Dst + K))^ := LxrPB(Pointer(Src + K))^;',
     '      Inc(K);',
     '    End;',
     '  End;',
@@ -578,12 +582,12 @@ Const
     '  K := 0;',
     '  While K + 4 <= N Do',
     '  Begin',
-    '    LxrSL(Dst + K, 0);',
+    '    LxrPL(Pointer(Dst + K))^ := 0;',
     '    K := K + 4;',
     '  End;',
     '  While K < N Do',
     '  Begin',
-    '    LxrSB(Dst + K, 0);',
+    '    LxrPB(Pointer(Dst + K))^ := 0;',
     '    Inc(K);',
     '  End;',
     'End;',
@@ -39766,7 +39770,7 @@ Procedure EmitProcedures;
 Var
   FI       : LongInt;
   PK       : LongInt;
-  Extra, CopyOfs, CopySz, NFor : LongInt;
+  Extra, CopyOfs, CopySz, NFor, ZLen : LongInt;
   RvOpt : Byte;
 Begin
   RvTablesInit;
@@ -39863,10 +39867,15 @@ Begin
       { variables locales mises a zero (AnsiString, tableaux dynamiques,
         records qui en contiennent), marque des temporaires, references
         des parametres AnsiString par valeur }
-      If ProcTab^[FI]^.LocalSize > 0 Then
+      { procedure Register : ses parametres, deja copies depuis EAX, EDX
+        et ECX dans les 4 * ParamCount octets du bas du cadre (voir
+        RegProcsConvert), ne sont pas effaces }
+      ZLen := ProcTab^[FI]^.LocalSize;
+      If ProcReg^[FI] Then ZLen := ZLen - 4 * ProcTab^[FI]^.ParamCount;
+      If ZLen > 0 Then
       Begin
-        EmitInstr('LEA EDI,' + EBPOfs(-ProcTab^[FI]^.LocalSize));
-        EmitInstr('MOV ECX,' + IntToStr_(ProcTab^[FI]^.LocalSize));
+        EmitInstr('LEA EDI,' + EBPOfs(-ZLen));
+        EmitInstr('MOV ECX,' + IntToStr_(ZLen));
         EmitInstr('XOR EAX,EAX');
         EmitInstr('REP STOSB');
       End;

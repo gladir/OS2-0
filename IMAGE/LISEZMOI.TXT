@@ -4462,6 +4462,22 @@ ordinal, donc utilisable aussi sur un OS/2 d'origine. Un double-clic sur
 l'icone ouvre l'invite interactive (>>>) dans une fenetre OS/2 titree
 "Python 3" (bouclier VIO) ; le clavier va a cette fenetre.
   OS2PC -COS2LX APPS\PYTHON3.PAS            -> PYTHON3.EXE
+Nouveau (demande 167) : Python 3 est compile avec l'optimiseur d'OS2PC
+({$OPTIMIZATION REGVAR,PEEPHOLE}, ignore par Free Pascal), place avant
+Uses pour que la couche LXRT d'OS2PC en profite ; 22 petites routines
+recoivent leurs parametres en registres (Register). Dans la boucle
+d'evaluation, les codes les plus frequents (LOAD_FAST, LOAD_CONST,
+STORE_FAST, appels, sauts...) sont en tete du Case : OS2PC le compile en
+une suite de comparaisons (70 en moyenne avant, 11 maintenant). La
+couche LXRT met a zero et copie les blocs du tas par pointeur au lieu
+d'un appel par mot. Corrige dans OS2PC : une routine Register d'un
+programme avec AnsiString ou tableaux dynamiques recevait ses
+parametres a zero. PYTHON3.EXE : 9363761 -> 9225856 octets. Dans QEMU
+(mode deterministe), un banc de dix essais passe de 42,6 a 21,2 s
+(-50 %) : boucle arithmetique -53 %, fib recursif -55 %, comprehensions
+-54 %, chaines -71 %, dictionnaires -39 %, import de json/re -38 %,
+grands entiers -15 %. Sorties identiques a celles de l'ancien programme
+(banc, essais du langage et de la bibliotheque, BONJOUR.PY).
 
 Sumy - Resume de texte (SUMY.EXE) : SUMY.PAS du depot OCR-0 (clone de la
 commande sumy) devenu une application de PM : editeur de texte mis en
@@ -7121,6 +7137,23 @@ la variable : la garde des bornes, placee entre la lecture et
 l'ecriture, etait prise pour la fin de l'instruction (RvNormalize).
 OS2PC la reconnait maintenant (RvRangeGuard). SQLCMD.EXE en avait 41 ;
 les autres modules optimises (avec {$R-}) ne changent pas.
+Nouveau (demande 167) : Python 3 (PYTHON3.EXE, cible -COS2LX) utilise
+aussi l'optimiseur : banc de dix essais -50 % (42,6 -> 21,2 s). La
+directive seule donne -19 % ; Register n'y change rien de mesurable :
+dans un programme avec AnsiString et tableaux dynamiques, EBX, ESI et
+EDI servent deja a effacer les variables locales et a copier les
+enregistrements (2 routines sur plus de 2000 gardent une variable dans
+un registre). Le reste vient de l'ordre du Case de la boucle
+d'evaluation (OS2PC compile un Case en une suite de comparaisons) et de
+la couche LXRT : LxrZero et LxrMove ecrivent par pointeur au lieu d'un
+appel de LxrSL par mot.
+Corrige (demande 167) : dans un programme avec AnsiString ou tableaux
+dynamiques, le prologue d'une routine Register effacait ses variables
+locales et, avec elles, les parametres deja recopies depuis EAX, EDX et
+ECX (la routine les voyait a zero), dans toutes les cibles 32 bits.
+L'effacement s'arrete maintenant au-dessus des parametres. Les autres
+modules compiles (PMWIN, PMSHELL, WEBSRV, SQLCMD, CMD...) ne changent
+pas d'un octet.
 
 Mariage (MARIAGE.EXE ; source APPS\MARIAGE.PAS)
 -----------------------------------------------
