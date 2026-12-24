@@ -2400,6 +2400,20 @@ traditionnels, composant Jeux de l'installation) :
   la place 0 a les rouges et commence ; coups verifies (numero, tour,
   colonne pas pleine) ; pas d'annulation ; abandonner = perdre ; un
   adversaire qui quitte perd par forfait.
+  Nouveau (demande 197) : sons (jeton lache, jeton pose plus ou moins
+  fort selon la hauteur de la chute, avec ses rebonds ; colonne pleine
+  refusee ; carillon de l'alignement de quatre ; victoire, defaite,
+  nulle ; Partie -> Sons) ; manette de jeu (menu Manette : croix ou
+  stick deplacent le jeton, A ou bas le lache, X conseil, B colonne du
+  milieu, Y annuler, LB et RB premiere et derniere colonne, Start
+  nouvelle partie, Affichage demonstration) ; mode Demonstration
+  (Partie -> Demonstration, D ou /AUTO : l'ordinateur joue les deux
+  couleurs, un jeton toutes les 1,1 s, partie suivante 4 s apres la
+  fin ; un clic, une touche, la manette ou le menu l'arrete) ; touches
+  Debut, Fin, Espace, C (conseil). Corrige : l'ordinateur ne jouait plus
+  quand tous ses coups perdaient (Moyen, Difficile) ; sa recherche est
+  decoupee et ne fige plus le bureau. Reglages dans POWER4.INI.
+  /NOSOUND ; /TEST : essais sur COM1.
   Soko-Ban (SOKOBAN.EXE) : pousser les caisses sur les cibles ; 85
   etages ; fleches ou clic (le magasinier y va), Ctrl+Z annuler, F10
   recommencer, F8 et F9 etage precedent et suivant, F2 choisir l'etage,
@@ -2408,6 +2422,18 @@ traditionnels, composant Jeux de l'installation) :
   l'Egalite (cases du tapis ou 1 2 3), + et - la mise, Espace
   distribuer ; naturel, troisieme carte, sabot de six jeux, historique.
   Porte du prototype BACCARAT.PAS de 7iles.
+  Nouveau (demande 198) : sons (cartes battues et distribuees, troisieme
+  carte, jetons mises, naturel, Joueur, Banquier ou Egalite gagnant,
+  gain, mise rendue, perte ; Partie -> Sons) ; manette de jeu (menu
+  Manette : croix gauche et droite la case, haut et bas la mise, LB et
+  RB 100 $, B mise minimale, A distribuer, X donne rapide, Start
+  nouvelle partie, Affichage demonstration) ; mode Demonstration
+  (Partie -> Demonstration, D ou /AUTO : l'ordinateur mise environ 5 %
+  de l'argent, surtout sur le Banquier ou le Joueur, rarement sur
+  l'Egalite, un coup toutes les 6 a 7 s ; un clic, une touche, la
+  manette ou le menu l'arrete) ; fleches (case, mise), Page haut et
+  Page bas (100 $). La mise et la case restent d'une partie a l'autre.
+  Reglages dans BACCARAT.INI. /NOSOUND ; /TEST : essais sur COM1.
   Tours de Hanoi (HANOIS.EXE) : deplacer la pile de la tige 2 vers la
   tige 1 ou 3 ; clic ou 1 2 3 pour prendre puis poser, Ctrl+Z annuler,
   F3 solution animee, 3 a 8 disques. Porte du prototype HANOIS.PAS de
