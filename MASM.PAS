@@ -53,6 +53,28 @@
       un emplacement corrige jamais a cheval sur deux LEDATA. Le
       commentaire de l'objet dit "Assembled by MASM.PAS 1.1" : LINK
       reconnait les objets 1.0 au leur et les lit encore a l'ancienne.
+    - version 1.2 (demande 168) : corrections pour toute valeur
+      relogeable et pour les EXTRN. DW etiquette, DD etiquette (pointeur
+      lointain seg:off, POINTER), DW SEG x, DW OFFSET x, DW groupe, DB
+      OFFSET x (LOBYTE), DUP d'adresses ; OFFSET x dans un immediat (MOV
+      AX,OFFSET x, PUSH, ADD, CMP, TEST) ; EXTRN nom:NEAR/FAR/BYTE/WORD/
+      DWORD/ABS ecrit un EXTDEF et chaque reference une correction qui
+      vise cet EXTDEF : CALL/JMP proches (deplacement relatif, M = 0),
+      CALL FAR / JMP FAR (POINTER), MOV AX,var_ext, MOV AX,OFFSET ext,
+      MOV AX,SEG ext. Un CALL/JMP proche vers un autre segment est aussi
+      corrige. Frame : le groupe (F1, comme MASM) quand le segment de la
+      cible est dans un groupe designe par ASSUME (DGROUP de .MODEL),
+      sinon celui de la cible (F5). CALL/JMP indirects (CALL DWORD PTR
+      p, CALL tbl[BX], JMP WORD PTR [BX]) ; RETF et RETN (RET dans une
+      PROC FAR = RETF) ; le prefixe de segment (ES:, CS:) est ecrit
+      avant l'opcode (il l'etait apres, ou perdu pour ES:[BX]) ; DW ?
+      et DUP (?) reconnus ; la taille d'un DUP est juste des la passe 1
+      (le SEGDEF annoncait le seul premier bloc) ; un segment cite par
+      GROUP avant sa directive SEGMENT en prend les attributs ; trou
+      d'un ORG rempli de zeros. MASM /EXE applique ces corrections
+      (table de relogement MZ pour SEG et les pointeurs lointains,
+      segments ranges code, autres, DGROUP) ; un EXTRN y est refuse
+      (lier avec LINK).
 
   Syntaxe : MASM [options] source[.ASM] [obj[.OBJ] [lst[.LST] [crf]]]
 
@@ -75,7 +97,7 @@ Program MASM;
 Uses Dos;
 
 Const
-  VERSION      = '1.1';
+  VERSION      = '1.2';
   MAX_SYM      = 4096; { max symboles (heap, compte seulement) }
   MAX_SEG      = 16;   { max segments definis }
   MAX_GRP      = 8;    { max groupes definis }
@@ -194,6 +216,15 @@ Type
     seg_idx    : Integer;  { index 1-base dans seg_table (si is_reloc=True) }
     is_undef   : Boolean;  { True = symbole inconnu en passe 1 (reporter passe 2) }
     ptr_size   : Integer;  { 0=non specifie,1=BYTE,2=WORD/NEAR,4=DWORD/FAR,8=QWORD,10=TBYTE }
+    { OS2-Zero, demande 168 : references externes et frames }
+    ext_idx    : Integer;  { index EXTDEF (1-base) si la cible est un EXTRN,
+                             0 sinon ; seg_idx est alors le segment ou
+                             l EXTRN a ete declare (0 = hors segment) }
+    is_off     : Boolean;  { True = operateur OFFSET : valeur immediate
+                             (et non operande memoire) }
+    frm_grp    : Integer;  { frame imposee par GROUPE:expr (> 0, index de
+                             groupe) ou SEGMENT:expr (< 0, -index de
+                             segment) ; 0 = frame choisie par ASSUME }
   End;
 
 { ---- Variables globales ---- }
@@ -250,6 +281,8 @@ Var
   entry_seg  : Integer;  { segment du point d entree }
   entry_off  : TWord;    { offset  du point d entree }
   asm_end_seen : Boolean; { True apres directive END -> arreter la lecture }
+  cur_proc_far : Boolean; { OS2-Zero (demande 168) : PROC FAR ouverte (RET
+                            y est un RETF, comme avec MASM) }
 
   { Fichier de listing .LST }
   lst_file         : Text;           { fichier de listing ouvert }
@@ -1446,6 +1479,11 @@ End;
     bit 3 = is_redefin  (EQU redefinissable via =)
     bit 5 = SK_SEG dont seg_idx est un index de GROUPE (@DATA,
             @STACK -> DGROUP) et non de segment
+    Ajouts OS2-Zero (demande 168) :
+    bit 3 = aussi : etiquette ou EXTRN de donnee (BYTE..TBYTE) ;
+    bit 4 = EXTRN nom:ABS (constante) ;
+    bit 6 = procedure ou EXTRN FAR (CALL -> 9A, RET -> RETF) ;
+    bit 7 = cible de CALL/JMP encore inconnue en passe 1
   ============================================================ }
 
 { ============================================================
@@ -2130,6 +2168,13 @@ Const
   FIXUP_TARGET_EXT = 1; { cible = index EXTDEF }
   FIXUP_TARGET_GRP = 2; { cible = index GRPDEF }
 
+  { methode de frame (OMF) : F0 segment, F1 groupe, F5 celle de la cible
+    (OS2-Zero, demande 168 : F1 quand le segment de la cible appartient
+    a un groupe que designe un ASSUME, comme MASM) }
+  FRAME_SEG    = 0;
+  FRAME_GRP    = 1;
+  FRAME_TARGET = 5;
+
 { Buffer LEDATA par segment }
 Const
   LEDATA_BUF_MAX = 1020; { max octets de donnees par record LEDATA }
@@ -2142,6 +2187,8 @@ Type
     target_idx    : Integer;  { index SEGDEF, EXTDEF ou GRPDEF (1-base) }
     displacement  : TWord;    { deplacement ajoute a la cible }
     is_seg_rel    : Boolean;  { True = relatif au segment (SELFREL=0), False = non }
+    frame_kind    : Byte;     { FRAME_SEG / FRAME_GRP / FRAME_TARGET }
+    frame_idx     : Integer;  { index SEGDEF ou GRPDEF du frame (F0, F1) }
   End;
   TFixupTable = Array[0..MAX_FIXUP-1] Of TFixupRec;
   PFixupTable  = ^TFixupTable;
@@ -2156,6 +2203,13 @@ Type
     src_ofs : TWord;    { offset du mot dans le segment source }
     tgt_seg : Integer;  { segment/groupe cible (index) }
     is_grp  : Boolean;  { True si tgt_seg est un index de groupe }
+    { OS2-Zero (demande 168) : toutes les corrections sont notees pour
+      /EXE (et plus seulement les bases) }
+    fix_type : Byte;    { FIXUP_OFFSET / SEG / SHORT / FAR }
+    tgt_kind : Byte;    { FIXUP_TARGET_SEG / EXT / GRP }
+    frm_kind : Byte;    { FRAME_SEG / GRP / TARGET }
+    frm_idx  : Integer;
+    seg_rel  : Boolean; { False = relative a l emplacement (saut) }
   End;
   TExeFixupTable = Array[0..MAX_FIXUP-1] Of TExeFixup;
   PExeFixupTable = ^TExeFixupTable;
@@ -2177,6 +2231,17 @@ Var
   { Table de fixups EXE (relocations MZ) }
   exe_fixup_tbl  : PExeFixupTable;
   exe_fixup_cnt  : Integer;
+
+  { Debut de l instruction en cours (OS2-Zero, demande 168) : le
+    prefixe de segment (ES:, CS:...) d un operande memoire est connu
+    apres l opcode ; EmitModRM l insere a cette position }
+  ins_buf        : Integer;    { ledata_buf_len au debut }
+  ins_ledata     : TWord;      { ledata_start au debut }
+  ins_seg        : Integer;    { segment courant au debut }
+  ins_lc         : TWord;      { LC au debut }
+  ins_fix        : Integer;    { fixup_count au debut }
+  ins_exe        : Integer;    { exe_fixup_cnt au debut }
+  ins_lst        : Integer;    { lst_nbytes au debut }
 
 { ============================================================
   FixupInit : vider la table de fixups
@@ -2242,7 +2307,7 @@ Begin
   For i := 0 To fixup_count - 1 Do
   Begin
     { un FIXUP fait au plus 2+1+2 octets : nouveau record si plein }
-    If obj_rec_pos > OBJ_REC_MAX - 8 Then
+    If obj_rec_pos > OBJ_REC_MAX - 10 Then
     Begin
       ObjEndRecord;
       ObjBeginRecord(OMF_FIXUPP);
@@ -2263,14 +2328,23 @@ Begin
     { octet de poids fort d abord (et non ObjPutWord) }
     ObjPutByte(Byte((locat Shr 8) And $FF));
     ObjPutByte(Byte(locat And $FF));
-    { FIXDAT : F=0, cadre F5 (celui de la cible), T=0, P=1 }
-    fixdat := $54;
+    { FIXDAT : F=0, cadre F5 (celui de la cible) ou F1 (groupe) ou F0
+      (segment), T=0, P=1 }
+    Case fr.frame_kind Of
+      FRAME_SEG : fixdat := $04;
+      FRAME_GRP : fixdat := $14;
+    Else
+      fixdat := $54;
+    End;
     Case fr.target_kind Of
       FIXUP_TARGET_SEG : fixdat := fixdat Or $00;  { cible = SEGDEF }
       FIXUP_TARGET_GRP : fixdat := fixdat Or $01;  { cible = GRPDEF }
       FIXUP_TARGET_EXT : fixdat := fixdat Or $02;  { cible = EXTDEF }
     End;
     ObjPutByte(fixdat);
+    { donnee de frame (F0, F1), puis donnee de cible }
+    If (fr.frame_kind = FRAME_SEG) Or (fr.frame_kind = FRAME_GRP) Then
+      ObjPutIndex(fr.frame_idx);
     ObjPutIndex(fr.target_idx);
   End;
   ObjEndRecord;
@@ -2328,7 +2402,13 @@ Begin
   Inc(ledata_buf_len);
   { Buffering pour sortie EXE }
   If exe_mode And (cur_seg >= 1) And (cur_seg <= MAX_SEG) Then Begin
-    If seg_image[cur_seg] = Nil Then New(seg_image[cur_seg]);
+    If seg_image[cur_seg] = Nil Then
+    Begin
+      New(seg_image[cur_seg]);
+      { OS2-Zero (demande 168) : image remise a zero (un trou laisse par
+        ORG 100h contenait le contenu precedent du tas) }
+      FillChar(seg_image[cur_seg]^, SizeOf(TSegBuf), 0);
+    End;
     If seg_table[cur_seg].cur_lc < 65535 Then
       seg_image[cur_seg]^[seg_table[cur_seg].cur_lc] := b;
   End;
@@ -2384,9 +2464,10 @@ End;
     disp        : deplacement additionnel
     seg_rel     : True = correction par rapport au segment courant
   ============================================================ }
-Procedure GenFixup(fix_type : Byte; target_kind : Byte;
-                   target_idx : Integer; disp : TWord;
-                   seg_rel : Boolean);
+Procedure GenFixupF(fix_type : Byte; target_kind : Byte;
+                    target_idx : Integer; disp : TWord;
+                    seg_rel : Boolean;
+                    frm_kind : Byte; frm_idx : Integer);
 Var
   fr : TFixupRec;
   sz : Integer;
@@ -2416,18 +2497,35 @@ Begin
   fr.target_idx    := target_idx;
   fr.displacement  := disp;
   fr.is_seg_rel    := seg_rel;
+  fr.frame_kind    := frm_kind;
+  fr.frame_idx     := frm_idx;
   fixup_table^[fixup_count] := fr;
   Inc(fixup_count);
-  { Pour la sortie EXE : enregistrer les fixups de type segment (relocation MZ) }
-  If exe_mode And (fix_type = FIXUP_SEG) And Not no_emit And
-     (exe_fixup_cnt < MAX_FIXUP) Then Begin
-    exe_fixup_tbl^[exe_fixup_cnt].src_seg := cur_seg;
-    exe_fixup_tbl^[exe_fixup_cnt].src_ofs :=
+  { Pour la sortie EXE : enregistrer toutes les corrections (les bases
+    deviennent des relocations MZ, les offsets sont calcules par
+    WriteDosExe) }
+  If exe_mode And Not no_emit And (exe_fixup_cnt < MAX_FIXUP) Then Begin
+    exe_fixup_tbl^[exe_fixup_cnt].src_seg  := cur_seg;
+    exe_fixup_tbl^[exe_fixup_cnt].src_ofs  :=
       TWord(ledata_start + ledata_buf_len);
-    exe_fixup_tbl^[exe_fixup_cnt].tgt_seg := target_idx;
-    exe_fixup_tbl^[exe_fixup_cnt].is_grp  := (target_kind = FIXUP_TARGET_GRP);
+    exe_fixup_tbl^[exe_fixup_cnt].tgt_seg  := target_idx;
+    exe_fixup_tbl^[exe_fixup_cnt].is_grp   := (target_kind = FIXUP_TARGET_GRP);
+    exe_fixup_tbl^[exe_fixup_cnt].fix_type := fix_type;
+    exe_fixup_tbl^[exe_fixup_cnt].tgt_kind := target_kind;
+    exe_fixup_tbl^[exe_fixup_cnt].frm_kind := frm_kind;
+    exe_fixup_tbl^[exe_fixup_cnt].frm_idx  := frm_idx;
+    exe_fixup_tbl^[exe_fixup_cnt].seg_rel  := seg_rel;
     Inc(exe_fixup_cnt);
   End;
+End;
+
+{ GenFixup : correction dont le frame est celui de la cible (F5) }
+Procedure GenFixup(fix_type : Byte; target_kind : Byte;
+                   target_idx : Integer; disp : TWord;
+                   seg_rel : Boolean);
+Begin
+  GenFixupF(fix_type, target_kind, target_idx, disp, seg_rel,
+            FRAME_TARGET, 0);
 End;
 
 { ============================================================
@@ -2696,6 +2794,8 @@ Begin
     Begin
       { segment pas encore defini : le creer (sera rempli plus tard) }
       si := SegEnter(sn, '', SC_PUBLIC, SA_PARA);
+      { OS2-Zero (demande 168) : ses attributs viendront de SEGMENT }
+      seg_table[si].defined := False;
     End;
     GrpAddSeg(gi, si);
     { consommer la virgule optionnelle }
@@ -2854,6 +2954,18 @@ Begin
   idx := SegFind(LexUpperCase(name));
   If idx = 0 Then
     idx := SegEnter(LexUpperCase(name), LexUpperCase(cls), comb, aln)
+  Else If Not seg_table[idx].defined Then
+  Begin
+    { CORRIGE (OS2-Zero, demande 168) : segment cree par GROUP avant sa
+      directive SEGMENT : il prend ses attributs (classe, combinaison,
+      alignement) ; avant, il restait PUBLIC sans classe (PILE STACK
+      'STACK' cite par DGROUP GROUP DONNEES, PILE) }
+    seg_table[idx].class_name := LexUpperCase(cls);
+    seg_table[idx].combine    := comb;
+    seg_table[idx].align      := aln;
+    seg_table[idx].defined    := True;
+    If cls <> '' Then LNamesRegister(LexUpperCase(cls));
+  End
   Else
   Begin
     { re-ouverture d un segment existant : coherence des attributs }
@@ -2985,6 +3097,218 @@ Begin
 End;
 
 { ============================================================
+  CORRECTIONS RELOGEABLES (OS2-Zero, demande 168)
+  ============================================================
+
+  MASM.PAS 1.1 n ecrivait de correction (FIXUPP) que pour MOV AX,@DATA
+  et les operandes memoire directs (LEA DX,msg) : une donnee relogeable
+  (DW etiquette, DD etiquette, DW SEG x, DW OFFSET x), un OFFSET dans un
+  immediat et toute reference a un EXTRN restaient sans correction (ou
+  visaient le SEGDEF 0). Les routines suivantes ecrivent une valeur
+  relogeable et sa correction :
+
+    EmitFixWord  mot : OFFSET (offset 16 bits) ou BASE (segment) ;
+    EmitFixFar   double mot seg:off (POINTER 16:16) : DD etiquette,
+                 CALL FAR / JMP FAR ;
+    EmitFixByte  octet bas d un offset (LOBYTE) : DB OFFSET x ;
+    EmitRelFix   deplacement relatif a l emplacement (M = 0) : CALL et
+                 JMP proches vers un EXTRN ou un autre segment.
+
+  Cible : EXTDEF (EXTRN, methode T2/T6 de l OMF), GRPDEF (DGROUP,
+  @DATA) ou SEGDEF. Frame (comme MASM) : F1 = le groupe quand le
+  segment de la cible appartient a un groupe que designe un ASSUME (le
+  registre de segment de l operande memoire ; pour OFFSET, DW et DD,
+  n importe quel registre) ; pour un EXTRN, le segment est celui ou
+  l EXTRN est declare, et seulement pour un operande memoire ;
+  GROUPE:expr ou SEGMENT:expr impose le frame ; sinon F5 (le frame de
+  la cible : son segment, ou pour un EXTRN le groupe ou le segment de
+  son PUBDEF). Le deplacement reste
+  dans les donnees du LEDATA (l editeur de liens y ajoute la valeur
+  calculee) ; pour un saut relatif, les donnees valent le deplacement
+  de la cible dans son segment (0 pour un EXTRN).
+  ============================================================ }
+
+{ AssumeGroup : True si le registre sreg (0 ES, 1 CS, 2 SS, 3 DS ; -1 =
+  n importe lequel) est ASSUME sur le groupe g }
+Function AssumeGroup(sreg : Integer; g : Integer) : Boolean;
+Begin
+  AssumeGroup := False;
+  If g <= 0 Then Exit;
+  If ((sreg = 0) Or (sreg = -1)) And assume_es_is_grp And (assume_es = g) Then
+    AssumeGroup := True;
+  If ((sreg = 1) Or (sreg = -1)) And assume_cs_is_grp And (assume_cs = g) Then
+    AssumeGroup := True;
+  If ((sreg = 2) Or (sreg = -1)) And assume_ss_is_grp And (assume_ss = g) Then
+    AssumeGroup := True;
+  If ((sreg = 3) Or (sreg = -1)) And assume_ds_is_grp And (assume_ds = g) Then
+    AssumeGroup := True;
+End;
+
+{ FrameFor : frame d une reference au segment seg_i par le registre sreg }
+Procedure FrameFor(seg_i : Integer; sreg : Integer;
+                   Var fk : Byte; Var fi : Integer);
+Var
+  g : Integer;
+Begin
+  fk := FRAME_TARGET;
+  fi := 0;
+  If seg_i <= 0 Then Exit;
+  g := SegGetGroup(seg_i);
+  If (g > 0) And AssumeGroup(sreg, g) Then
+  Begin
+    fk := FRAME_GRP;
+    fi := g;
+  End;
+End;
+
+{ ExprFrame : frame d une expression relogeable (offset) }
+Procedure ExprFrame(Const x : TExpr; sreg : Integer;
+                    Var fk : Byte; Var fi : Integer);
+Begin
+  If x.frm_grp > 0 Then
+  Begin
+    fk := FRAME_GRP;
+    fi := x.frm_grp;
+  End
+  Else If x.frm_grp < 0 Then
+  Begin
+    fk := FRAME_SEG;
+    fi := -x.frm_grp;
+  End
+  Else If (x.ext_idx > 0) And (sreg < 0) Then
+  Begin
+    { OFFSET, DW, DD d un EXTRN : le frame de son PUBDEF (son groupe ou
+      son segment, connus de l editeur de liens) }
+    fk := FRAME_TARGET;
+    fi := 0;
+  End
+  Else
+    FrameFor(x.seg_idx, sreg, fk, fi);
+End;
+
+{ ExprTarget : methode et index de la cible d une expression }
+Procedure ExprTarget(Const x : TExpr; Var tk : Byte; Var ti : Integer);
+Begin
+  If x.ext_idx > 0 Then
+  Begin
+    tk := FIXUP_TARGET_EXT;
+    ti := x.ext_idx;
+  End
+  Else If x.is_seg_ref And x.is_grp Then
+  Begin
+    tk := FIXUP_TARGET_GRP;
+    ti := x.seg_idx;
+  End
+  Else
+  Begin
+    tk := FIXUP_TARGET_SEG;
+    ti := x.seg_idx;
+  End;
+End;
+
+{ OpSegReg : registre de segment d un operande memoire (0 ES, 1 CS,
+  2 SS, 3 DS) : prefixe, sinon SS pour [BP...], sinon DS }
+Function OpSegReg(seg_ovr : Integer; mod_bits : Integer; rm : Integer) : Integer;
+Begin
+  Case seg_ovr Of
+    $26 : OpSegReg := 0;
+    $2E : OpSegReg := 1;
+    $36 : OpSegReg := 2;
+    $3E : OpSegReg := 3;
+  Else
+    If (rm = 2) Or (rm = 3) Or ((rm = 6) And (mod_bits <> 0)) Then
+      OpSegReg := 2
+    Else
+      OpSegReg := 3;
+  End;
+End;
+
+{ EmitFixWord : emettre le mot w ; si x est relogeable, avec sa
+  correction (BASE pour une valeur de segment, OFFSET sinon) }
+Procedure EmitFixWord(Const x : TExpr; sreg : Integer; w : TWord);
+Var
+  tk : Byte;
+  ti : Integer;
+  fk : Byte;
+  fi : Integer;
+Begin
+  If x.is_reloc And ((x.ext_idx > 0) Or (x.seg_idx > 0)) Then
+  Begin
+    ExprTarget(x, tk, ti);
+    If x.is_seg_ref Then
+    Begin
+      { base : le frame donne la valeur ; SEG etiquette -> frm_grp }
+      fk := FRAME_TARGET;
+      fi := 0;
+      If x.frm_grp > 0 Then Begin fk := FRAME_GRP; fi := x.frm_grp; End;
+      GenFixupF(FIXUP_SEG, tk, ti, 0, True, fk, fi);
+    End
+    Else
+    Begin
+      ExprFrame(x, sreg, fk, fi);
+      GenFixupF(FIXUP_OFFSET, tk, ti, 0, True, fk, fi);
+    End;
+  End;
+  EmitWord(w);
+End;
+
+{ EmitFixFar : pointeur lointain seg:off (off = deplacement de la
+  cible) ; correction POINTER 16:16 }
+Procedure EmitFixFar(Const x : TExpr; off : TWord);
+Var
+  tk : Byte;
+  ti : Integer;
+  fk : Byte;
+  fi : Integer;
+Begin
+  If x.is_reloc And x.is_seg_ref Then
+  Begin
+    { DD SEG x / DD @DATA : base dans le mot bas }
+    EmitFixWord(x, -1, 0);
+    EmitWord(0);
+    Exit;
+  End;
+  If x.is_reloc And ((x.ext_idx > 0) Or (x.seg_idx > 0)) Then
+  Begin
+    ExprTarget(x, tk, ti);
+    ExprFrame(x, -1, fk, fi);
+    GenFixupF(FIXUP_FAR, tk, ti, 0, True, fk, fi);
+  End;
+  EmitWord(off);
+  EmitWord(0);
+End;
+
+{ EmitFixByte : octet bas d un offset relogeable (LOBYTE) }
+Procedure EmitFixByte(Const x : TExpr; b : Byte);
+Var
+  tk : Byte;
+  ti : Integer;
+  fk : Byte;
+  fi : Integer;
+Begin
+  If x.is_reloc And Not x.is_seg_ref And
+     ((x.ext_idx > 0) Or (x.seg_idx > 0)) Then
+  Begin
+    ExprTarget(x, tk, ti);
+    ExprFrame(x, -1, fk, fi);
+    GenFixupF(FIXUP_SHORT, tk, ti, 0, True, fk, fi);
+  End;
+  EmitByte(b);
+End;
+
+{ EmitRelFix : mot relatif a l emplacement (CALL/JMP proche) vers la
+  cible de x ; w = deplacement de la cible dans son segment }
+Procedure EmitRelFix(Const x : TExpr; w : TWord);
+Var
+  tk : Byte;
+  ti : Integer;
+Begin
+  ExprTarget(x, tk, ti);
+  GenFixupF(FIXUP_OFFSET, tk, ti, 0, False, FRAME_TARGET, 0);
+  EmitWord(w);
+End;
+
+{ ============================================================
   EVALUATEUR D EXPRESSIONS ASSEMBLEUR (DEUX PASSES)
   ============================================================
 
@@ -2993,6 +3317,20 @@ End;
     EvalAdd -> EvalMul -> EvalPTR -> EvalUnary -> EvalPrimary
   EvalPrimary appelle EvalExpr pour les parentheses.
   ============================================================ }
+
+{ ---- GrpIndexOf : index (1-base) d un groupe par son nom, 0 si absent ---- }
+Function GrpIndexOf(Const name : TSymString) : Integer;
+Var
+  gi : Integer;
+Begin
+  GrpIndexOf := 0;
+  For gi := 1 To grp_count Do
+    If grp_table[gi].name = name Then
+    Begin
+      GrpIndexOf := gi;
+      Exit;
+    End;
+End;
 
 { ---- Helpers TExpr ---- }
 Procedure ExprMakeNum(Var e : TExpr; v : TLong);
@@ -3003,6 +3341,9 @@ Begin
   e.seg_idx    := 0;
   e.is_grp     := False;
   e.is_undef   := False;
+  e.ext_idx    := 0;
+  e.is_off     := False;
+  e.frm_grp    := 0;
   e.ptr_size   := 0;
 End;
 
@@ -3014,6 +3355,9 @@ Begin
   e.seg_idx    := sidx;
   e.is_grp     := False;
   e.is_undef   := False;
+  e.ext_idx    := 0;
+  e.is_off     := False;
+  e.frm_grp    := 0;
   e.ptr_size   := 0;
 End;
 
@@ -3025,6 +3369,9 @@ Begin
   e.seg_idx    := 0;
   e.is_grp     := False;
   e.is_undef   := True;
+  e.ext_idx    := 0;
+  e.is_off     := False;
+  e.frm_grp    := 0;
   e.ptr_size   := 0;
 End;
 
@@ -3037,6 +3384,9 @@ Begin
   e.seg_idx    := sidx;
   e.is_grp     := False;
   e.is_undef   := False;
+  e.ext_idx    := 0;
+  e.is_off     := False;
+  e.frm_grp    := 0;
   e.ptr_size   := 2;
 End;
 
@@ -3056,8 +3406,9 @@ Procedure EvalPrimary(Var e : TExpr); Forward;
   ============================================================ }
 Procedure EvalPrimary(Var e : TExpr);
 Var
-  tok : TString;
-  sym : PSymbol;
+  tok  : TString;
+  sym  : PSymbol;
+  fovr : Integer;
 Begin
   { ---- nombre ---- }
   If LexPeekKind = TK_NUMBER Then
@@ -3144,21 +3495,51 @@ Begin
         End;
       SK_EXTERN :
         Begin
-          { les EXTERN sont relocalisables, le fixup sera emis a l emit }
-          e.val        := 0;
-          e.is_reloc   := True;
-          e.is_seg_ref := False;
-          e.is_grp     := False;
-          e.seg_idx    := 0;
-          e.is_undef   := False;
+          { les EXTERN sont relocalisables, le fixup sera emis a l emit.
+            OS2-Zero (demande 168) : la cible est l EXTDEF (valeur du
+            symbole) ; seg_idx garde le segment de la declaration EXTRN
+            (frame par ASSUME, comme MASM). Une variable COMM n a pas
+            encore d index en passe 1 (0) : elle reste sans correction. }
+          ExprMakeReloc(e, 0, sym^.seg_idx);
+          e.ext_idx    := Integer(sym^.value);
+          If e.ext_idx <= 0 Then
+          Begin
+            e.ext_idx  := 0;
+            e.is_reloc := False;
+          End;
           e.ptr_size   := sym^.size;
+          { EXTRN nom:ABS : une constante (MOV AX,nom = immediat) }
+          If (sym^.flags And $10) <> 0 Then
+          Begin
+            e.is_off   := True;
+            e.ptr_size := 0;
+          End;
         End;
       SK_EQU :
         ExprMakeNum(e, sym^.value);
-      SK_SEG :
+      SK_SEG, SK_GROUP :
         Begin
-          ExprMakeSegRef(e, sym^.seg_idx);
-          e.is_grp := (sym^.flags And $20) <> 0;
+          If sym^.kind = SK_GROUP Then
+          Begin
+            { OS2-Zero (demande 168) : un nom de groupe (DGROUP) vaut sa
+              base, comme @DATA (il valait 0, sans correction) }
+            ExprMakeSegRef(e, GrpIndexOf(sym^.name));
+            e.is_grp := True;
+          End
+          Else
+          Begin
+            ExprMakeSegRef(e, sym^.seg_idx);
+            e.is_grp := (sym^.flags And $20) <> 0;
+          End;
+          { GROUPE:expr ou SEGMENT:expr : frame imposee }
+          If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ':') Then
+          Begin
+            If e.is_grp Then fovr := e.seg_idx Else fovr := -e.seg_idx;
+            LexNext;
+            EvalUnary(e);
+            If e.is_reloc And Not e.is_seg_ref And (fovr <> 0) Then
+              e.frm_grp := fovr;
+          End;
         End;
       SK_UNDEF :
         Begin
@@ -3200,6 +3581,10 @@ Const
   ============================================================ }
 Procedure EvalUnary(Var e : TExpr);
 Var
+  ext_i   : Integer;
+  lbl     : Boolean;
+  fk      : Byte;
+  fi      : Integer;
   seg_grp : Boolean;
   tok   : TString;
   sz    : Integer;
@@ -3217,7 +3602,19 @@ Begin
     Case u_idx Of
       EU_OFFSET :
         Begin
-          LexNext; EvalPrimary(e); e.is_reloc := False; Exit;
+          LexNext; EvalPrimary(e);
+          { CORRIGE (OS2-Zero, demande 168) : OFFSET etiquette reste
+            relogeable (correction OFFSET dans le .OBJ) ; c est une
+            valeur immediate (is_off), pas un operande memoire. Une
+            reference avant (passe 1) est notee is_off elle aussi : la
+            forme longue (imm16) est reservee des la passe 1. }
+          If e.is_reloc And Not e.is_seg_ref Then
+            e.is_off := True
+          Else If e.is_undef Then
+            e.is_off := True
+          Else
+            e.is_reloc := False;
+          Exit;
         End;
       EU_SEG :
         Begin
@@ -3225,9 +3622,21 @@ Begin
           If e.is_reloc Then
           Begin
             seg_grp := e.is_seg_ref And e.is_grp; { SEG @DATA : groupe }
+            ext_i   := e.ext_idx;                 { SEG externe }
+            lbl     := Not e.is_seg_ref And (e.ext_idx = 0);
             ExprMakeSegRef(e, e.seg_idx); { reference de segment relocalisable }
-            e.is_grp := seg_grp;
+            e.is_grp  := seg_grp;
+            e.ext_idx := ext_i;
+            { SEG etiquette : base du groupe du segment quand un ASSUME
+              le designe (comme MASM), sinon celle du segment }
+            If lbl Then
+            Begin
+              FrameFor(e.seg_idx, -1, fk, fi);
+              If fk = FRAME_GRP Then e.frm_grp := fi;
+            End;
           End
+          Else If e.is_undef Then
+            e.is_off := True     { reference avant : imm16 en passe 1 }
           Else
             ExprMakeNum(e, 0);
           Exit;
@@ -3408,10 +3817,24 @@ Begin
         End
         Else If r.is_reloc Then
         Begin
-          e.is_reloc := True;
-          e.seg_idx  := r.seg_idx;
+          { constante + adresse : la cible est celle de l adresse }
+          e.is_reloc   := True;
+          e.seg_idx    := r.seg_idx;
+          e.is_seg_ref := r.is_seg_ref;
+          e.is_grp     := r.is_grp;
+          e.ext_idx    := r.ext_idx;
+          e.is_off     := r.is_off;
+          e.frm_grp    := r.frm_grp;
+          If e.ptr_size = 0 Then e.ptr_size := r.ptr_size;
+        End;
+        If Not e.is_reloc Then
+        Begin
+          e.ext_idx := 0;
+          e.frm_grp := 0;
+          If Not e.is_undef Then e.is_off := False;
         End;
         If r.is_undef Then e.is_undef := True;
+        If r.is_off And r.is_undef Then e.is_off := True;
       End
       Else
         Break;
@@ -3706,6 +4129,12 @@ Var
   can_copy   : Boolean;
   i          : Integer;
   j          : TLong;
+  pre_lc     : TWord;     { LC avant le 1er bloc }
+  pre_fix    : Integer;   { fixup_count avant le 1er bloc }
+  pre_exe    : Integer;   { exe_fixup_cnt avant le 1er bloc }
+  nfix, nexe : Integer;
+  k          : Integer;
+  fr         : TFixupRec;
 Begin
   If count <= 0 Then
   Begin
@@ -3716,9 +4145,25 @@ Begin
 
   pre_start := ledata_start;
   pre_len   := ledata_buf_len;
+  pre_fix   := fixup_count;
+  pre_exe   := exe_fixup_cnt;
+  pre_lc    := lc;
 
   { emettre le premier bloc }
   ParseDataList(size, depth);
+
+  { CORRIGE (OS2-Zero, demande 168) : en passe 1 rien n entre dans le
+    tampon LEDATA (blk_len valait 0) : seul le premier bloc etait
+    compte, d ou une taille de segment fausse dans le SEGDEF (ecrit
+    avec les tailles de la passe 1) et une erreur de phase pour les
+    etiquettes suivantes. La taille du bloc vient du LC. }
+  If no_emit Then
+  Begin
+    blk_len := Integer(lc - pre_lc);
+    For j := 2 To count Do
+      EmitZeros(blk_len);
+    Exit;
+  End;
 
   blk_len  := Integer(lc - (pre_start + TWord(pre_len)));
   { re-calculer : apres emission, si pas de flush, blk_len = diff ledata_buf_len }
@@ -3729,6 +4174,12 @@ Begin
               (blk_len > 0) And
               (blk_len <= DUP_BLK_MAX);
 
+  { corrections du premier bloc (DW 4 DUP(etiquette)) : recopiees a
+    chaque repetition (OS2-Zero, demande 168) }
+  nfix := fixup_count - pre_fix;
+  nexe := exe_fixup_cnt - pre_exe;
+  If no_emit Or Not can_copy Then nfix := 0;
+
   If can_copy Then
   Begin
     { copier les octets du bloc depuis ledata_buf }
@@ -3736,12 +4187,44 @@ Begin
       blk_buf[i] := ledata_buf[pre_len + i];
     { repeter count-1 fois }
     For j := 2 To count Do
+    Begin
+      If nfix > 0 Then
+      Begin
+        { le bloc entier dans un meme LEDATA : ses corrections aussi }
+        If ledata_buf_len + blk_len > LEDATA_BUF_MAX Then FlushLEDATA;
+        If fixup_count + nfix > MAX_FIXUP Then
+          ErrorMsg('Table de fixups interne pleine (DUP)')
+        Else
+        Begin
+          For k := 0 To nfix - 1 Do
+          Begin
+            fr := fixup_table^[pre_fix + k];
+            fr.ledata_offset := TWord(ledata_buf_len +
+                                (fr.ledata_offset - pre_len));
+            fixup_table^[fixup_count] := fr;
+            Inc(fixup_count);
+          End;
+          For k := 0 To nexe - 1 Do
+            If exe_fixup_cnt < MAX_FIXUP Then
+            Begin
+              exe_fixup_tbl^[exe_fixup_cnt] := exe_fixup_tbl^[pre_exe + k];
+              exe_fixup_tbl^[exe_fixup_cnt].src_ofs :=
+                TWord(exe_fixup_tbl^[pre_exe + k].src_ofs +
+                      ((ledata_start + ledata_buf_len) -
+                       (pre_start + pre_len)));
+              Inc(exe_fixup_cnt);
+            End;
+        End;
+      End;
       For i := 0 To blk_len - 1 Do
         EmitByte(blk_buf[i]);
+    End;
   End
   Else
   Begin
     { flush intermediaire ou bloc trop grand : remplir avec zeros }
+    If (fixup_count <> pre_fix) And Not no_emit Then
+      ErrorMsg('DUP trop grand pour des adresses relogeables');
     If blk_len < 0 Then blk_len := 0;
     For j := 2 To count Do
       EmitZeros(blk_len);
@@ -3758,8 +4241,11 @@ Var
   i    : Integer;
   cnt  : TLong;
 Begin
-  { ? = espace non initialise -> zeros }
-  If (LexPeekKind = TK_PUNCT) And (LexPeekVal = '?') Then
+  { ? = espace non initialise -> zeros (CORRIGE, demande 168 : le
+    lexeur rend ? comme un identificateur, DW ? et DUP(?) donnaient
+    "Symbole indefini : ?") }
+  If ((LexPeekKind = TK_PUNCT) Or (LexPeekKind = TK_IDENT)) And
+     (LexPeekVal = '?') Then
   Begin
     LexNext;
     EmitZeros(size);
@@ -3806,6 +4292,25 @@ Begin
   { valeur numerique simple }
   If e.is_undef And (pass_num = 2) Then
     ErrorMsg('Symbole indefini dans directive de donnees');
+  { CORRIGE (OS2-Zero, demande 168) : une donnee relogeable recoit sa
+    correction : DW etiquette / DW OFFSET x / DW EXTRN (OFFSET), DW SEG x
+    / DW groupe / DW segment (BASE), DD etiquette ou EXTRN (pointeur
+    lointain seg:off, POINTER), DB OFFSET x (LOBYTE). }
+  If e.is_reloc And ((e.ext_idx > 0) Or (e.seg_idx > 0)) Then
+  Begin
+    Case size Of
+      1 : EmitFixByte(e, Lo(Word(e.val)));
+      2 : EmitFixWord(e, -1, Word(e.val));
+      4 : EmitFixFar(e, Word(e.val));
+    Else
+      Begin
+        If pass_num = 2 Then
+          ErrorMsg('Adresse relogeable dans DQ/DT : non prise en charge');
+        EmitDataVal(e.val, size);
+      End;
+    End;
+    Exit;
+  End;
   EmitDataVal(e.val, size);
 End;
 
@@ -4023,7 +4528,12 @@ Begin
   If p <> Nil Then
   Begin
     p^.size := sz;
-    If (sz = 1) Or (sz = 2) Or (sz = 4) Then p^.flags := p^.flags Or 8;
+    { CORRIGE (OS2-Zero, demande 168) : seuls BYTE/WORD/DWORD/QWORD/TBYTE
+      font une etiquette de donnee (bit 3) ; NEAR/PROC/FAR une etiquette
+      de code (bit 6 = FAR : CALL lointain) }
+    If (ll_idx >= 1) And (ll_idx <= 5) Then p^.flags := p^.flags Or 8;
+    If (ll_idx = 8) Or ((ll_idx = 7) And call_far) Then
+      p^.flags := p^.flags Or $40;
   End;
 End;
 
@@ -4242,6 +4752,7 @@ Var
   extdef_names : Array[1..MAX_EXTDEF] Of TSymString;
   extdef_types : Array[1..MAX_EXTDEF] Of Integer;
   extdef_count : Integer;
+  comm_seen    : Integer;  { COMM deja vus dans la passe (demande 168) }
 
   pubdef_syms  : Array[1..MAX_PUBDEF] Of PSymbol;
   pubdef_count : Integer;
@@ -4369,6 +4880,7 @@ Begin
     LexNext;
     tok := lex_tok.val;
     sz  := 0;
+    tnam := '';
     { consommer :type }
     If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ':') Then
     Begin
@@ -4405,6 +4917,17 @@ Begin
     End;
     SymSetExtern(p);
     SymSetValue(p, idx); { valeur = index EXTDEF pour GenFixup }
+    { OS2-Zero (demande 168) : segment de la declaration (frame par
+      ASSUME), bit 3 = donnee (BYTE/WORD/DWORD... : CALL var est
+      indirect), bit 6 = code FAR (CALL -> 9A) }
+    p^.seg_idx := cur_seg;
+    p^.flags := p^.flags And Not ($08 Or $10 Or $40);
+    If tnam = 'ABS' Then p^.flags := p^.flags Or $10;
+    If (tnam = 'BYTE') Or (tnam = 'WORD') Or (tnam = 'DWORD') Or
+       (tnam = 'QWORD') Or (tnam = 'TBYTE') Or (tnam = 'FWORD') Then
+      p^.flags := p^.flags Or $08;
+    If (tnam = 'FAR') Or ((tnam = 'PROC') And call_far) Then
+      p^.flags := p^.flags Or $40;
 
     If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ',') Then
       LexNext
@@ -4430,6 +4953,7 @@ Begin
     LexNext;
     tok := lex_tok.val;
     sz  := 0;
+    tnam := '';
     If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ':') Then
     Begin
       LexNext;
@@ -4462,6 +4986,15 @@ Begin
       End;
       SymSetExtern(p);
       SymSetValue(p, idx);
+      { comme EXTRN (demande 168) }
+      p^.seg_idx := cur_seg;
+      p^.flags := p^.flags And Not ($08 Or $10 Or $40);
+      If tnam = 'ABS' Then p^.flags := p^.flags Or $10;
+      If (tnam = 'BYTE') Or (tnam = 'WORD') Or (tnam = 'DWORD') Or
+         (tnam = 'QWORD') Or (tnam = 'TBYTE') Or (tnam = 'FWORD') Then
+        p^.flags := p^.flags Or $08;
+      If (tnam = 'FAR') Or ((tnam = 'PROC') And call_far) Then
+        p^.flags := p^.flags Or $40;
     End;
 
     If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ',') Then
@@ -4553,6 +5086,13 @@ Begin
     If p = Nil Then
       p := SymEnter(tok, SK_EXTERN, 0, 0, sz);
     SymSetExtern(p);
+    { OS2-Zero (demande 168) : un COMDEF prend l index externe qui suit
+      les EXTDEF (ecrits avant la passe 2) : les references a la
+      variable recoivent une correction de cible EXTDEF }
+    Inc(comm_seen);
+    SymSetValue(p, extdef_count + comm_seen);
+    p^.seg_idx := cur_seg;
+    p^.flags := p^.flags Or $08;
 
     { ecrire le record COMDEF }
     ObjBeginRecord(OMF_COMDEF);
@@ -4667,6 +5207,13 @@ Type
     imm_rseg   : Integer;
     { taille forcee par PTR }
     ptr_size   : Integer;  { 0=non force, 1, 2, 4 }
+    { OS2-Zero (demande 168) : expressions completes des parties
+      relogeables (cible segment/groupe/EXTDEF, frame), pour les
+      corrections ; imm_wide = immediat a garder sur 16 bits (OFFSET,
+      meme en reference avant) }
+    mem_x      : TExpr;    { deplacement relogeable d un operande memoire }
+    imm_x      : TExpr;    { immediat relogeable }
+    imm_wide   : Boolean;
   End;
 
 { ---- Registres ---- }
@@ -4696,6 +5243,9 @@ Begin
   op.imm_rgrp    := False;
   op.imm_rseg    := 0;
   op.ptr_size  := 0;
+  ExprMakeNum(op.mem_x, 0);
+  ExprMakeNum(op.imm_x, 0);
+  op.imm_wide  := False;
 End;
 
 { ---- Table des registres pour RegIndex ---- }
@@ -4819,10 +5369,11 @@ Var
 Begin
   has_bx := False; has_bp := False;
   has_si := False; has_di := False;
-  disp   := 0;
-  disp_sz := 0;
+  { OS2-Zero (demande 168) : un deplacement deja lu par l appelant
+    (etiquette[BX]) sert de depart }
+  disp   := op.disp;
+  disp_sz := op.disp_size;
   sign   := 1;
-  op.seg_ovr := 0;
 
   { consommer les composantes jusqu au ] }
   While True Do
@@ -4869,15 +5420,20 @@ Begin
     End;
 
     { expression numerique (deplacement) }
-    If LexPeekKind <> TK_PUNCT Then
+    { CORRIGE (OS2-Zero, demande 168) : un terme est lu par EvalMul (et
+      non EvalExpr) : le + qui suit appartient a l adressage, sinon
+      [table+BX] lisait BX comme un symbole. }
+    If (LexPeekKind <> TK_PUNCT) Or (LexPeekVal = '(') Or
+       (LexPeekVal = '$') Then
     Begin
-      EvalExpr(e);
+      EvalMul(e);
       disp    := disp + sign * e.val;
       disp_sz := 2;
-      If e.is_reloc Then
+      If e.is_reloc And (sign = 1) Then
       Begin
         op.is_reloc  := True;
         op.reloc_seg := e.seg_idx;
+        op.mem_x     := e;
       End;
       sign := 1;
       Continue;
@@ -5046,7 +5602,10 @@ Begin
 
   { expression -> immediat ou adresse directe }
   EvalExpr(e);
-  If e.is_reloc And Not e.is_seg_ref And (sz_hint = 0) Then
+  { CORRIGE (OS2-Zero, demande 168) : une etiquette (ou un EXTRN) sans
+    OFFSET est un operande memoire, meme avec WORD PTR / BYTE PTR (qui
+    en faisaient un immediat) ; etiquette[BX] est accepte. }
+  If e.is_reloc And Not e.is_seg_ref And Not e.is_off Then
   Begin
     { adresse de label sans [] -> OK_MEM direct }
     op.kind      := OK_MEM;
@@ -5056,13 +5615,41 @@ Begin
     op.disp_size := 2;
     op.is_reloc  := True;
     op.reloc_seg := e.seg_idx;
+    op.mem_x     := e;
     op.seg_ovr   := ovr;
+    If sz_hint > 0 Then
+    Begin
+      op.ptr_size := sz_hint;
+      op.is_word  := (sz_hint >= 2);
+    End
     { taille de la variable (DB, DW, DD) quand PTR ne la force pas }
-    If (e.ptr_size = 1) Or (e.ptr_size = 2) Or (e.ptr_size = 4) Then
+    Else If (e.ptr_size = 1) Or (e.ptr_size = 2) Or (e.ptr_size = 4) Then
     Begin
       op.ptr_size := e.ptr_size;
       op.is_word  := (e.ptr_size >= 2);
     End;
+    { etiquette[BX+SI] : adressage indexe a partir de l etiquette }
+    If (LexPeekKind = TK_PUNCT) And (LexPeekVal = '[') Then
+    Begin
+      LexNext;
+      ParseEA(op);
+    End;
+  End
+  Else If (LexPeekKind = TK_PUNCT) And (LexPeekVal = '[') And
+          Not e.is_reloc And Not e.is_off Then
+  Begin
+    { constante[BX] : deplacement constant }
+    LexNext;
+    op.kind      := OK_MEM;
+    op.seg_ovr   := ovr;
+    op.disp      := e.val;
+    op.disp_size := 2;
+    If sz_hint > 0 Then
+    Begin
+      op.ptr_size := sz_hint;
+      op.is_word  := (sz_hint >= 2);
+    End;
+    ParseEA(op);
   End
   Else
   Begin
@@ -5072,6 +5659,8 @@ Begin
     op.imm_seg_ref := e.is_seg_ref;
     op.imm_rgrp    := e.is_seg_ref And e.is_grp;
     op.imm_rseg    := e.seg_idx;
+    op.imm_x       := e;
+    op.imm_wide    := e.is_off And (e.is_reloc Or e.is_undef);
     op.ptr_size    := sz_hint;
   End;
 End;
@@ -5081,13 +5670,60 @@ End;
   deplacement pour l operande memoire/registre.
   reg_fld = bits 5-3 de ModRM (code registre ou opcode etendu).
   ============================================================ }
+{ ============================================================
+  InsertSegPrefix : inserer le prefixe de segment au debut de
+  l instruction courante (CORRIGE, OS2-Zero, demande 168 : il etait
+  emis apres l opcode, MOV AX,ES:[BX] donnait 8B 26 07... ; et
+  ParseEA l effacait pour ES:[BX]). Les octets deja emis de
+  l instruction (opcode) sont decales d un octet, avec leurs
+  corrections, l image /EXE et le listing.
+  ============================================================ }
+Procedure InsertSegPrefix(pfx : Byte);
+Var
+  k : Integer;
+  a : LongInt;
+Begin
+  If no_emit Or (ledata_start <> ins_ledata) Or (cur_seg <> ins_seg) Or
+     (ledata_buf_len >= LEDATA_BUF_MAX) Or (ins_buf > ledata_buf_len) Then
+  Begin
+    EmitByte(pfx);   { passe 1 (seule la longueur compte) ou repli }
+    Exit;
+  End;
+  EmitByte(pfx);     { comptabilite (LC, taille, image, listing) }
+  For k := ledata_buf_len - 1 DownTo ins_buf + 1 Do
+    ledata_buf[k] := ledata_buf[k - 1];
+  ledata_buf[ins_buf] := pfx;
+  For k := ins_fix To fixup_count - 1 Do
+    Inc(fixup_table^[k].ledata_offset);
+  For k := ins_exe To exe_fixup_cnt - 1 Do
+    Inc(exe_fixup_tbl^[k].src_ofs);
+  If exe_mode And (cur_seg >= 1) And (cur_seg <= MAX_SEG) And
+     (seg_image[cur_seg] <> Nil) Then
+  Begin
+    a := LongInt(seg_table[cur_seg].cur_lc) - 1;
+    While (a > LongInt(ins_lc)) And (a < 65535) Do
+    Begin
+      seg_image[cur_seg]^[a] := seg_image[cur_seg]^[a - 1];
+      Dec(a);
+    End;
+    If ins_lc < 65535 Then seg_image[cur_seg]^[ins_lc] := pfx;
+  End;
+  If do_listing And lst_active And (lst_nbytes <= 256) And
+     (ins_lst < lst_nbytes) Then
+  Begin
+    For k := lst_nbytes - 1 DownTo ins_lst + 1 Do
+      lst_bytes[k] := lst_bytes[k - 1];
+    lst_bytes[ins_lst] := pfx;
+  End;
+End;
+
 Procedure EmitModRM(reg_fld : Integer; Const op : TOperand);
 Var
   modrm : Byte;
 Begin
-  { prefixe de segment }
+  { prefixe de segment : avant l opcode (voir InsertSegPrefix) }
   If op.seg_ovr > 0 Then
-    EmitByte(op.seg_ovr);
+    InsertSegPrefix(op.seg_ovr);
 
   If op.kind = OK_REG Then
   Begin
@@ -5103,10 +5739,13 @@ Begin
       EmitByte(Byte(op.disp And $FF))
     Else If op.disp_size = 2 Then
     Begin
+      { OS2-Zero (demande 168) : cible SEGDEF ou EXTDEF, frame selon
+        l ASSUME du registre de segment de l operande }
       If op.is_reloc Then
-        GenFixup(FIXUP_OFFSET, FIXUP_TARGET_SEG, op.reloc_seg,
-                 Word(op.disp), True);
-      EmitWord(Word(op.disp));
+        EmitFixWord(op.mem_x, OpSegReg(op.seg_ovr, op.mod_bits, op.rm),
+                    Word(op.disp))
+      Else
+        EmitWord(Word(op.disp));
     End;
   End;
 End;
@@ -5169,14 +5808,17 @@ Begin
   { immediat : choisir forme courte (83) si imm8 signee en 16 bits }
   If src.kind = OK_IMM Then
   Begin
-    imm8sign := is_word And (src.imm >= -128) And (src.imm <= 127);
+    { OS2-Zero (demande 168) : un immediat relogeable (OFFSET x, SEG x)
+      garde la forme 16 bits et recoit sa correction }
+    imm8sign := is_word And (src.imm >= -128) And (src.imm <= 127) And
+                Not src.imm_reloc And Not src.imm_wide;
     { forme accumulateur court }
     If (dst.kind = OK_REG) And (dst.reg = 0) And (Not imm8sign) Then
     Begin
       If is_word Then
       Begin
         EmitByte(Byte((op_grp Shl 3) Or $05)); { OP AX, imm16 }
-        EmitWord(Word(src.imm));
+        EmitFixWord(src.imm_x, -1, Word(src.imm));
       End
       Else
       Begin
@@ -5196,7 +5838,7 @@ Begin
     Begin
       EmitByte($81); { OP r/m16, imm16 }
       EmitModRM(op_grp, dst);
-      EmitWord(Word(src.imm));
+      EmitFixWord(src.imm_x, -1, Word(src.imm));
     End
     Else
     Begin
@@ -5252,16 +5894,8 @@ Begin
     If is_word Then
     Begin
       EmitByte(Byte($B8 Or dst.reg));
-      If src.imm_reloc Then Begin
-        If src.imm_seg_ref And src.imm_rgrp Then
-          GenFixup(FIXUP_SEG, FIXUP_TARGET_GRP, src.imm_rseg, 0, True)
-        Else If src.imm_seg_ref Then
-          GenFixup(FIXUP_SEG, FIXUP_TARGET_SEG, src.imm_rseg, 0, True)
-        Else
-          GenFixup(FIXUP_OFFSET, FIXUP_TARGET_SEG, src.imm_rseg,
-                   Word(src.imm), True);
-      End;
-      EmitWord(Word(src.imm));
+      { base (@DATA, SEG x, groupe) ou OFFSET x, x local ou EXTRN }
+      EmitFixWord(src.imm_x, -1, Word(src.imm));
     End
     Else
     Begin
@@ -5278,16 +5912,7 @@ Begin
     Begin
       EmitByte($C7);
       EmitModRM(0, dst);
-      If src.imm_reloc Then Begin
-        If src.imm_seg_ref And src.imm_rgrp Then
-          GenFixup(FIXUP_SEG, FIXUP_TARGET_GRP, src.imm_rseg, 0, True)
-        Else If src.imm_seg_ref Then
-          GenFixup(FIXUP_SEG, FIXUP_TARGET_SEG, src.imm_rseg, 0, True)
-        Else
-          GenFixup(FIXUP_OFFSET, FIXUP_TARGET_SEG, src.imm_rseg,
-                   Word(src.imm), True);
-      End;
-      EmitWord(Word(src.imm));
+      EmitFixWord(src.imm_x, -1, Word(src.imm));
     End
     Else
     Begin
@@ -5460,7 +6085,7 @@ Begin
       If is_word Then
       Begin
         EmitByte($A9);
-        EmitWord(Word(src.imm));
+        EmitFixWord(src.imm_x, -1, Word(src.imm));
       End
       Else
       Begin
@@ -5472,7 +6097,7 @@ Begin
     Begin
       If is_word Then EmitByte($F7) Else EmitByte($F6);
       EmitModRM(0, dst);
-      If is_word Then EmitWord(Word(src.imm))
+      If is_word Then EmitFixWord(src.imm_x, -1, Word(src.imm))
       Else            EmitByte(Byte(src.imm));
     End;
     Exit;
@@ -5690,6 +6315,13 @@ Begin
     ResolveRelTarget := 0;
     Exit;
   End;
+  { OS2-Zero (demande 168) : un saut court ne peut viser ni un EXTRN ni
+    un autre segment (il n y a pas de correction de 8 bits relative) }
+  If (pass_num = 2) And
+     ((p^.kind = SK_EXTERN) Or
+      (((p^.kind = SK_LABEL) Or (p^.kind = SK_PUBLIC)) And
+       (p^.seg_idx <> cur_seg))) Then
+    ErrorMsg('Saut court vers un autre segment ou un EXTRN : ' + label_name);
   ResolveRelTarget := TLong(p^.offset) - TLong(instr_end);
 End;
 
@@ -5714,32 +6346,47 @@ Begin
 End;
 
 { ============================================================
-  EncodeJMP : JMP [SHORT|NEAR PTR|FAR PTR] cible
-             ou JMP r/m16
+  EncodeBranch : JMP et CALL (OS2-Zero, demande 168 : reecrit)
+    JMP|CALL [SHORT|NEAR PTR|FAR PTR] cible     direct
+    JMP|CALL FAR PTR off:seg                    direct, valeurs
+    JMP|CALL reg16 | [mem] | variable[BX]       indirect (FF /2 /4)
+    JMP|CALL DWORD PTR [mem] | var_DD           indirect lointain (/3 /5)
+  Direct proche (E8/E9, EB) : deplacement calcule dans le segment
+  courant ; vers un EXTRN NEAR ou une etiquette d un autre segment, une
+  correction relative a l emplacement (M = 0, cible EXTDEF ou SEGDEF).
+  Direct lointain (9A/EA) : FAR PTR, EXTRN nom:FAR, PROC FAR ou LABEL
+  FAR : pointeur 16:16 avec sa correction POINTER (le deplacement de la
+  cible dans les donnees, le segment calcule par l editeur de liens).
+  Une procedure FAR citee avant sa definition demande FAR PTR (en passe
+  1 le saut a ete compte proche, 3 octets), comme avec MASM.
   ============================================================ }
-Procedure EncodeJMP;
+Procedure EncodeBranch(is_call : Boolean);
 Var
   is_short  : Boolean;
   is_far    : Boolean;
   is_near   : Boolean;
+  tgt_far   : Boolean;
   op        : TOperand;
   disp      : TLong;
   lbl       : TString;
-  far_off   : TWord;
-  far_seg   : TWord;
-  e         : TExpr;
+  e, e2     : TExpr;
+  sym       : PSymbol;
   ridx      : Integer;
   rw        : Boolean;
   rs        : Boolean;
+  ext_far   : Integer;  { /n de FF pour un saut indirect lointain }
+  ext_near  : Integer;  { /n de FF pour un saut indirect proche }
 Begin
   is_short := False;
   is_far   := False;
   is_near  := False;
+  If is_call Then Begin ext_near := 2; ext_far := 3; End
+  Else            Begin ext_near := 4; ext_far := 5; End;
 
   { qualifier SHORT / NEAR PTR / FAR PTR }
   If LexPeekKind = TK_IDENT Then
   Begin
-    If LexPeekVal = 'SHORT' Then
+    If (LexPeekVal = 'SHORT') And Not is_call Then
     Begin
       LexNext; is_short := True;
     End
@@ -5757,151 +6404,131 @@ Begin
     End;
   End;
 
-  { JMP FAR PTR off:seg (EA cw cw) }
-  If is_far Then
+  { ---- indirect : [mem], WORD/DWORD PTR, registre, variable ---- }
+  sym := Nil;
+  lbl := '';
+  If LexPeekKind = TK_IDENT Then
   Begin
-    EvalExpr(e);
-    far_off := Word(e.val);
-    { consommer : }
-    If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ':') Then LexNext;
-    EvalExpr(e);
-    far_seg := Word(e.val);
-    EmitByte($EA);
-    EmitWord(far_off);
-    EmitWord(far_seg);
-    Exit;
+    lbl := LexPeekVal;
+    sym := SymFind(lbl);
   End;
-
-  { JMP r/m16 : si l operande est un registre ou [mem] et pas un label }
-  If (LexPeekKind = TK_PUNCT) And (LexPeekVal = '[') Then
+  If ((LexPeekKind = TK_PUNCT) And (LexPeekVal = '[')) Or
+     ((LexPeekKind = TK_IDENT) And
+      ((lbl = 'WORD') Or (lbl = 'DWORD'))) Or
+     ((sym <> Nil) And ((sym^.flags And 8) <> 0) And
+      ((sym^.kind = SK_LABEL) Or (sym^.kind = SK_PUBLIC) Or
+       (sym^.kind = SK_EXTERN))) Then
   Begin
     ParseOperand(op);
+    If op.kind = OK_REG Then
+    Begin
+      EmitByte($FF);
+      EmitModRM(ext_near, op);
+      Exit;
+    End;
     EmitByte($FF);
-    EmitModRM(4, op);
+    If is_far Or (op.ptr_size = 4) Then
+      EmitModRM(ext_far, op)
+    Else
+      EmitModRM(ext_near, op);
     Exit;
   End;
   If LexPeekKind = TK_IDENT Then
   Begin
-    lbl := LexPeekVal;
-    { si c est un nom de registre, JMP r/m16 }
     RegIndex(lbl, ridx, rw, rs);
     If (ridx >= 0) And (Not rs) Then
     Begin
       LexNext;
+      ClearOp(op);
       op.kind    := OK_REG;
       op.reg     := ridx;
       op.is_word := True;
       EmitByte($FF);
-      EmitModRM(4, op);
+      EmitModRM(ext_near, op);
       Exit;
     End;
-    { sinon c est un label }
+    { reference avant (passe 1) : notee pour refuser en passe 2 un
+      appel proche (compte 3 octets) d une procedure FAR }
+    If (pass_num = 1) And (sym = Nil) Then
+    Begin
+      sym := SymLookupOrEnter(lbl);
+      sym^.flags := sym^.flags Or $80;
+    End;
+  End;
+
+  { ---- direct ---- }
+  EvalExpr(e);
+
+  { FAR PTR off:seg (valeurs) }
+  If is_far And (LexPeekKind = TK_PUNCT) And (LexPeekVal = ':') Then
+  Begin
     LexNext;
-    If is_short Then    Begin
-      { EB cb }
-      EmitByte($EB);
-      disp := ResolveRelTarget(lbl, lc + 1);
-      EmitByte(Byte(disp And $FF));
-    End
+    EvalExpr(e2);
+    If is_call Then EmitByte($9A) Else EmitByte($EA);
+    EmitWord(Word(e.val));
+    EmitFixWord(e2, -1, Word(e2.val));
+    Exit;
+  End;
+
+  { cible lointaine ? }
+  tgt_far := is_far;
+  If Not is_far And Not is_near And Not is_short And (sym <> Nil) And
+     ((sym^.flags And $40) <> 0) And e.is_reloc And
+     ((sym^.kind = SK_LABEL) Or (sym^.kind = SK_PUBLIC) Or
+      (sym^.kind = SK_EXTERN)) Then
+  Begin
+    If (sym^.flags And $80) <> 0 Then
+      ErrorMsg('Procedure FAR citee avant sa definition : ecrire ' +
+               'FAR PTR ' + lbl)
+    Else
+      tgt_far := True;
+  End;
+
+  If tgt_far Then
+  Begin
+    If is_call Then EmitByte($9A) Else EmitByte($EA);
+    If e.is_reloc Then
+      EmitFixFar(e, Word(e.val))
     Else
     Begin
-      { E9 cw (NEAR par defaut, meme si is_near=False) }
-      EmitByte($E9);
-      disp := ResolveRelTarget(lbl, lc + 2);
-      EmitWord(Word(disp));
+      If (pass_num = 2) And Not e.is_undef Then
+        ErrorMsg('Saut lointain : adresse relogeable ou off:seg attendu');
+      EmitWord(Word(e.val));
+      EmitWord(0);
     End;
     Exit;
   End;
-  { expression numerique : JMP NEAR }
-  EvalExpr(e);
-  EmitByte($E9);
-  disp := TLong(e.val) - TLong(lc + 2);
-  EmitWord(Word(disp));
+
+  { proche ou court }
+  If is_short Then
+  Begin
+    EmitByte($EB);
+    disp := TLong(e.val) - TLong(lc + 1);
+    If e.is_reloc And ((e.ext_idx > 0) Or (e.seg_idx <> cur_seg)) And
+       (pass_num = 2) Then
+      ErrorMsg('Saut court vers un autre segment ou un EXTRN : ' + lbl);
+    EmitByte(Byte(disp And $FF));
+    Exit;
+  End;
+  If is_call Then EmitByte($E8) Else EmitByte($E9);
+  If e.is_reloc And ((e.ext_idx > 0) Or (e.seg_idx <> cur_seg)) Then
+    { EXTRN NEAR ou etiquette d un autre segment : correction relative }
+    EmitRelFix(e, Word(e.val))
+  Else
+  Begin
+    disp := TLong(e.val) - TLong(lc + 2);
+    EmitWord(Word(disp));
+  End;
 End;
 
-{ ============================================================
-  EncodeCALL : CALL [NEAR PTR|FAR PTR] cible
-              ou CALL r/m16
-  ============================================================ }
-Procedure EncodeCALL;
-Var
-  is_far  : Boolean;
-  op      : TOperand;
-  disp    : TLong;
-  lbl     : TString;
-  far_off : TWord;
-  far_seg : TWord;
-  e       : TExpr;
-  ridx    : Integer;
-  rw, rs  : Boolean;
+Procedure EncodeJMP;
 Begin
-  is_far := False;
+  EncodeBranch(False);
+End;
 
-  If LexPeekKind = TK_IDENT Then
-  Begin
-    If LexPeekVal = 'NEAR' Then
-    Begin
-      LexNext;
-      If (LexPeekKind = TK_IDENT) And (LexPeekVal = 'PTR') Then LexNext;
-    End
-    Else If LexPeekVal = 'FAR' Then
-    Begin
-      LexNext;
-      If (LexPeekKind = TK_IDENT) And (LexPeekVal = 'PTR') Then LexNext;
-      is_far := True;
-    End;
-  End;
-
-  { CALL FAR PTR off:seg (9A cw cw) }
-  If is_far Then
-  Begin
-    EvalExpr(e);
-    far_off := Word(e.val);
-    If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ':') Then LexNext;
-    EvalExpr(e);
-    far_seg := Word(e.val);
-    EmitByte($9A);
-    EmitWord(far_off);
-    EmitWord(far_seg);
-    Exit;
-  End;
-
-  { CALL r/m16 memoire }
-  If (LexPeekKind = TK_PUNCT) And (LexPeekVal = '[') Then
-  Begin
-    ParseOperand(op);
-    EmitByte($FF);
-    EmitModRM(2, op);
-    Exit;
-  End;
-
-  { CALL label ou CALL registre }
-  If LexPeekKind = TK_IDENT Then
-  Begin
-    lbl := LexPeekVal;
-    RegIndex(lbl, ridx, rw, rs);
-    If (ridx >= 0) And (Not rs) Then
-    Begin
-      LexNext;
-      op.kind    := OK_REG;
-      op.reg     := ridx;
-      op.is_word := True;
-      EmitByte($FF);
-      EmitModRM(2, op);
-      Exit;
-    End;
-    LexNext;
-    EmitByte($E8);
-    disp := ResolveRelTarget(lbl, lc + 2);
-    EmitWord(Word(disp));
-    Exit;
-  End;
-
-  { expression }
-  EvalExpr(e);
-  EmitByte($E8);
-  disp := TLong(e.val) - TLong(lc + 2);
-  EmitWord(Word(disp));
+Procedure EncodeCALL;
+Begin
+  EncodeBranch(True);
 End;
 
 { ============================================================
@@ -5987,6 +6614,12 @@ Begin
   End;
   lbl_off := p^.offset;
   disp := TLong(lbl_off) - TLong(lc + 2);
+  { OS2-Zero (demande 168) : pas de saut conditionnel vers un EXTRN ou
+    un autre segment }
+  If (p^.kind = SK_EXTERN) Or
+     (((p^.kind = SK_LABEL) Or (p^.kind = SK_PUBLIC)) And
+      (p^.seg_idx <> cur_seg)) Then
+    ErrorMsg('Saut conditionnel vers un autre segment ou un EXTRN : ' + lbl);
 
   If is_short Or ((disp >= -128) And (disp <= 127)) Then
   Begin
@@ -6200,7 +6833,8 @@ Begin
   If op.kind = OK_IMM Then
   Begin
     WarnMsg('PUSH imm : necessite 80186+');
-    If (op.imm >= -128) And (op.imm <= 127) Then
+    If (op.imm >= -128) And (op.imm <= 127) And Not op.imm_reloc And
+       Not op.imm_wide Then
     Begin
       EmitByte($6A);
       EmitByte(Byte(op.imm));
@@ -6208,7 +6842,7 @@ Begin
     Else
     Begin
       EmitByte($68);
-      EmitWord(Word(op.imm));
+      EmitFixWord(op.imm_x, -1, Word(op.imm));
     End;
     Exit;
   End;
@@ -6360,6 +6994,17 @@ Begin
   ParseInstr := True;
   rep_pfx   := 0;
   instr_idx := 0;
+  { debut de l instruction (prefixe de segment, demande 168) ; une
+    instruction ne chevauche pas deux LEDATA }
+  If Not no_emit And (ledata_buf_len > LEDATA_BUF_MAX - 16) Then
+    FlushLEDATA;
+  ins_buf    := ledata_buf_len;
+  ins_ledata := ledata_start;
+  ins_seg    := cur_seg;
+  ins_lc     := lc;
+  ins_fix    := fixup_count;
+  ins_exe    := exe_fixup_cnt;
+  ins_lst    := lst_nbytes;
   For i := 1 To IN_COUNT Do
     If IN_NAMES[i] = mnem Then Begin instr_idx := i; Break; End;
   Case instr_idx Of
@@ -6387,8 +7032,11 @@ Begin
     { --- Groupe 13 : sauts, appels, Jcc --- }
     IN_JMP               : EncodeJMP;
     IN_CALL              : EncodeCALL;
-    IN_RET               : EncodeRET(False);
-    IN_RETF, IN_RETN     : EncodeRET(True);
+    { CORRIGE (OS2-Zero, demande 168) : RET dans une PROC FAR est un
+      RETF ; RETN est toujours proche (il donnait un RETF) }
+    IN_RET               : EncodeRET(cur_proc_far);
+    IN_RETF              : EncodeRET(True);
+    IN_RETN              : EncodeRET(False);
     IN_JCXZ              : EncodeJCXZ;
     IN_LOOP              : EncodeLoop($E2);
     IN_LOOPE,  IN_LOOPZ  : EncodeLoop($E1);
@@ -6673,8 +7321,10 @@ Begin
       Continue;
     End;
 
-    { valeur par defaut : ? ou expression }
-    If (LexPeekKind = TK_PUNCT) And (LexPeekVal = '?') Then
+    { valeur par defaut : ? ou expression (? est lu comme un
+      identificateur, demande 168) }
+    If ((LexPeekKind = TK_PUNCT) Or (LexPeekKind = TK_IDENT)) And
+       (LexPeekVal = '?') Then
     Begin
       LexNext;
       has_def := False;
@@ -8089,6 +8739,7 @@ Var
 Procedure ProcInit;
 Begin
   proc_stack_top := Nil;
+  cur_proc_far   := False;
 End;
 
 { ============================================================
@@ -8207,6 +8858,9 @@ Begin
   Begin
     p^.kind := SK_LABEL;
     p^.size := sz;
+    { bit 6 : etiquette de code FAR (CALL -> 9A, demande 168) }
+    If pi.is_far Then p^.flags := p^.flags Or $40
+    Else p^.flags := p^.flags And Not $40;
   End;
 
   { ---- emettre les PUSH des registres USES ---- }
@@ -8284,6 +8938,7 @@ Begin
   pi.prev := proc_stack_top;
   New(proc_stack_top);
   proc_stack_top^ := pi;
+  cur_proc_far := pi.is_far;
 End;
 
 { ============================================================
@@ -8312,6 +8967,8 @@ Begin
   prev_proc      := proc_stack_top^.prev;
   Dispose(proc_stack_top);
   proc_stack_top := prev_proc;
+  If proc_stack_top <> Nil Then cur_proc_far := proc_stack_top^.is_far
+  Else cur_proc_far := False;
 End;
 
 { ============================================================
@@ -9247,6 +9904,7 @@ Begin
   local_unique_id := 0;
   ledata_start := 0;
   cur_lineno   := 0;
+  comm_seen    := 0;
 
   { lire et assembler chaque ligne }
   While GetNextLine Do
@@ -9280,6 +9938,19 @@ End;
   WriteDosExe : produire un executable DOS MZ (.EXE) depuis les
   segments et fixups accumules lors de la passe 2 (exe_mode=True).
   Layout : _TEXT (code) suivi de DGROUP (_DATA+_BSS+CONST+STACK).
+
+  OS2-Zero (demande 168) : les autres segments (SEGMENT ... ENDS hors
+  DGROUP) sont places entre le code et DGROUP (ils etaient omis), et
+  toutes les corrections sont appliquees comme le ferait LINK :
+    OFFSET   offset de la cible dans son frame (groupe ou segment)
+             ajoute au mot ;
+    LOBYTE   idem, octet bas ;
+    relatif  (CALL/JMP vers un autre segment) cible - (emplacement+2) ;
+    BASE     paragraphe du frame + une relocation MZ ;
+    POINTER  offset dans le frame, puis base + relocation MZ ;
+  (avant, seules les bases etaient traitees, et toutes recevaient le
+  paragraphe de DGROUP). Une reference a un EXTRN ne peut pas etre
+  resolue sans editeur de liens : MASM /EXE la refuse (utiliser LINK).
   ============================================================ }
 Procedure WriteDosExe(Const fname : TString);
 Type
@@ -9302,86 +9973,222 @@ Type
 Var
   hdr     : TMZHdr;
   f       : File;
-  i, j    : Integer;
+  i, j, k : Integer;
   paras   : Array[1..MAX_SEG] Of LongInt;  { paragraphe debut de chaque segment }
+  placed  : Array[1..MAX_SEG] Of Boolean;
+  order   : Array[1..MAX_SEG] Of Integer;  { ordre des segments dans l image }
+  ocnt    : Integer;
+  gpara   : Array[1..MAX_GRP] Of LongInt;  { paragraphe de chaque groupe }
   total   : LongInt;
+  dg          : Integer;   { index de DGROUP (0 = pas de .MODEL) }
   dgroup_start: LongInt;   { paragraphe de debut de DGROUP }
   code_seg    : Integer;   { index _TEXT }
-  code_size   : LongInt;
   dgroup_size : LongInt;
-  stack_size  : TWord;
   stack_seg   : Integer;
   img_size    : LongInt;
   reloc_cnt   : Word;
   rel_off     : TWord;
   rel_seg     : TWord;
-  rel_para    : LongInt;
   w           : Word;
   zero        : Byte;
+  tl, fp      : LongInt;   { cible lineaire, paragraphe du frame }
+  v           : LongInt;
+  ofs         : LongInt;
+
+  Function GetW(sg : Integer; o : LongInt) : Word;
+  Begin
+    GetW := 0;
+    If (seg_image[sg] <> Nil) And (o >= 0) And (o + 1 < 65535) Then
+      GetW := Word(seg_image[sg]^[o]) Or (Word(seg_image[sg]^[o + 1]) Shl 8);
+  End;
+
+  Procedure PutW(sg : Integer; o : LongInt; x : Word);
+  Begin
+    If seg_image[sg] = Nil Then
+    Begin
+      New(seg_image[sg]);
+      FillChar(seg_image[sg]^, SizeOf(TSegBuf), 0);
+    End;
+    If (o >= 0) And (o + 1 < 65535) Then
+    Begin
+      seg_image[sg]^[o]     := Lo(x);
+      seg_image[sg]^[o + 1] := Hi(x);
+    End;
+  End;
+
+  { une relocation MZ par base (BASE, ou segment d un POINTER) : la
+    table est ecrite plus bas en reparcourant les corrections }
+  Procedure AddReloc;
+  Begin
+    Inc(reloc_cnt);
+  End;
+
 Begin
+  { une reference externe ne peut pas etre resolue ici }
+  For i := 0 To exe_fixup_cnt - 1 Do
+    If exe_fixup_tbl^[i].tgt_kind = FIXUP_TARGET_EXT Then
+    Begin
+      k := exe_fixup_tbl^[i].tgt_seg;
+      If (k >= 1) And (k <= extdef_count) Then
+        ErrorMsg('/EXE : reference a l''externe ' + extdef_names[k] +
+                 ' : assembler sans /EXE puis lier avec LINK')
+      Else
+        ErrorMsg('/EXE : reference externe : lier avec LINK');
+      Exit;
+    End;
+
   { Identifier le segment de code et les segments DGROUP }
   code_seg   := seg_idx_text;
   stack_seg  := seg_idx_stack;
-  code_size  := 0;
+  dg         := grp_idx_dgroup;
+  If (dg < 1) Or (dg > grp_count) Then dg := 0;
+  If (code_seg < 1) Or (code_seg > seg_count) Then code_seg := 0;
   dgroup_size:= 0;
-  stack_size := 512;  { valeur par defaut }
-  If (code_seg >= 1) And (code_seg <= seg_count) Then
-    code_size := seg_table[code_seg].size;
   { Calculer la taille de DGROUP = data + bss + const + stack }
-  For i := 1 To grp_table[grp_idx_dgroup].seg_count Do Begin
-    j := grp_table[grp_idx_dgroup].segs[i];
-    If (j >= 1) And (j <= seg_count) Then
-      dgroup_size := dgroup_size + seg_table[j].size;
-  End;
+  If dg > 0 Then
+    For i := 1 To grp_table[dg].seg_count Do Begin
+      j := grp_table[dg].segs[i];
+      If (j >= 1) And (j <= seg_count) Then
+        dgroup_size := dgroup_size + seg_table[j].size;
+    End;
   If dgroup_size < 4 Then dgroup_size := 4;  { minimum pour le stack pointer }
-  If (stack_seg >= 1) And (stack_seg <= seg_count) And
-     (seg_table[stack_seg].size > 0) Then
-    stack_size := seg_table[stack_seg].size;
+
+  { Ordre : code, autres segments hors DGROUP, puis DGROUP }
+  FillChar(placed, SizeOf(placed), 0);
+  ocnt := 0;
+  If code_seg > 0 Then
+  Begin
+    Inc(ocnt); order[ocnt] := code_seg; placed[code_seg] := True;
+  End;
+  For j := 1 To seg_count Do
+    If Not placed[j] And ((dg = 0) Or (SegGetGroup(j) <> dg)) Then
+    Begin
+      Inc(ocnt); order[ocnt] := j; placed[j] := True;
+    End;
+  If dg > 0 Then
+    For i := 1 To grp_table[dg].seg_count Do Begin
+      j := grp_table[dg].segs[i];
+      If (j >= 1) And (j <= seg_count) And Not placed[j] Then
+      Begin
+        Inc(ocnt); order[ocnt] := j; placed[j] := True;
+      End;
+    End;
+
   { Calculer les paragraphes de debut de chaque segment dans l image }
   FillChar(paras, SizeOf(paras), 0);
   total := 0;
-  { Code en premier }
-  If (code_seg >= 1) And (code_seg <= seg_count) Then Begin
-    paras[code_seg] := 0;
-    total := (code_size + 15) Shr 4;
+  dgroup_start := -1;
+  For k := 1 To ocnt Do
+  Begin
+    j := order[k];
+    If (dg > 0) And (dgroup_start < 0) And (SegGetGroup(j) = dg) Then
+      dgroup_start := total;
+    paras[j] := total;
+    total := total + ((LongInt(seg_table[j].size) + 15) Shr 4);
   End;
-  { Segments de DGROUP ensuite }
-  dgroup_start := total;
-  For i := 1 To grp_table[grp_idx_dgroup].seg_count Do Begin
-    j := grp_table[grp_idx_dgroup].segs[i];
-    If (j >= 1) And (j <= seg_count) And (j <> code_seg) Then Begin
-      paras[j] := total;
-      total := total + ((seg_table[j].size + 15) Shr 4);
-    End;
+  If dgroup_start < 0 Then dgroup_start := total;
+  { paragraphe de chaque groupe : celui de son premier segment place }
+  For i := 1 To grp_count Do
+  Begin
+    gpara[i] := -1;
+    For k := 1 To ocnt Do
+      If (gpara[i] < 0) And (SegGetGroup(order[k]) = i) Then
+        gpara[i] := paras[order[k]];
+    If gpara[i] < 0 Then gpara[i] := 0;
   End;
-  { Appliquer les fixups FIXUP_SEG dans les images de segments }
+  If dg > 0 Then gpara[dg] := dgroup_start;
+
+  { Appliquer les corrections dans les images de segments }
+  reloc_cnt := 0;
   For i := 0 To exe_fixup_cnt - 1 Do Begin
     j := exe_fixup_tbl^[i].src_seg;
-    If (j >= 1) And (j <= seg_count) And (seg_image[j] <> Nil) Then Begin
-      { Calculer la valeur de segment cible = paragraphe dans l image }
-      { Pour DGROUP (grp), utiliser dgroup_start }
-      rel_para := dgroup_start;
-      { Ecrire le Word (little-endian) dans le buffer image }
-      w := Word(rel_para And $FFFF);
-      If exe_fixup_tbl^[i].src_ofs + 1 < 65535 Then Begin
-        seg_image[j]^[exe_fixup_tbl^[i].src_ofs]     := Lo(w);
-        seg_image[j]^[exe_fixup_tbl^[i].src_ofs + 1] := Hi(w);
-      End;
+    If (j < 1) Or (j > seg_count) Then Continue;
+    ofs := exe_fixup_tbl^[i].src_ofs;
+    k := exe_fixup_tbl^[i].tgt_seg;
+    { cible (adresse lineaire dans l image) }
+    tl := 0;
+    If exe_fixup_tbl^[i].tgt_kind = FIXUP_TARGET_GRP Then
+    Begin
+      If (k >= 1) And (k <= grp_count) Then tl := gpara[k] * 16;
+    End
+    Else If (k >= 1) And (k <= seg_count) Then
+      tl := paras[k] * 16;
+    { frame (paragraphe) }
+    Case exe_fixup_tbl^[i].frm_kind Of
+      FRAME_GRP :
+        If (exe_fixup_tbl^[i].frm_idx >= 1) And
+           (exe_fixup_tbl^[i].frm_idx <= grp_count) Then
+          fp := gpara[exe_fixup_tbl^[i].frm_idx]
+        Else fp := tl Shr 4;
+      FRAME_SEG :
+        If (exe_fixup_tbl^[i].frm_idx >= 1) And
+           (exe_fixup_tbl^[i].frm_idx <= seg_count) Then
+          fp := paras[exe_fixup_tbl^[i].frm_idx]
+        Else fp := tl Shr 4;
+    Else
+      fp := tl Shr 4;
+    End;
+    Case exe_fixup_tbl^[i].fix_type Of
+      FIXUP_OFFSET :
+        Begin
+          If exe_fixup_tbl^[i].seg_rel Then
+            v := tl - fp * 16
+          Else
+            v := tl - (paras[j] * 16 + ofs + 2);
+          PutW(j, ofs, Word(LongInt(GetW(j, ofs)) + v));
+        End;
+      FIXUP_SHORT :
+        If exe_fixup_tbl^[i].seg_rel And (seg_image[j] <> Nil) Then
+          seg_image[j]^[ofs] := Byte(seg_image[j]^[ofs] + (tl - fp * 16));
+      FIXUP_SEG :
+        Begin
+          { Calculer la valeur de segment cible = paragraphe dans l image }
+          PutW(j, ofs, Word(LongInt(GetW(j, ofs)) + fp));
+          AddReloc;
+        End;
+      FIXUP_FAR :
+        Begin
+          PutW(j, ofs, Word(LongInt(GetW(j, ofs)) + (tl - fp * 16)));
+          PutW(j, ofs + 2, Word(LongInt(GetW(j, ofs + 2)) + fp));
+          AddReloc;
+        End;
     End;
   End;
   { Construire le header MZ }
   FillChar(hdr, SizeOf(hdr), 0);
   hdr.Sign[0]   := 'M';
   hdr.Sign[1]   := 'Z';
-  reloc_cnt     := exe_fixup_cnt;
   hdr.NmReloc   := reloc_cnt;
   hdr.RelocOfs  := SizeOf(hdr);  { table de relocation juste apres le header fixe }
   hdr.HdrSize   := Word((SizeOf(hdr) + reloc_cnt * 4 + 15) Div 16);
   hdr.InitCS    := 0;    { CS = 0 = debut de l image }
+  If has_entry And (entry_seg >= 1) And (entry_seg <= seg_count) Then
+    hdr.InitCS  := Word(paras[entry_seg]);
   hdr.InitIP    := entry_off;
-  hdr.InitSS    := Word(dgroup_start);
-  hdr.InitSP    := Word(dgroup_size);  { SP = taille DGROUP }
-  hdr.MinPara   := 0;
+  If dg > 0 Then
+  Begin
+    hdr.InitSS  := Word(dgroup_start);
+    hdr.InitSP  := Word(dgroup_size);  { SP = taille DGROUP }
+  End
+  Else
+  Begin
+    { sans .MODEL : un segment STACK s il y en a un, sinon 256 octets
+      apres l image }
+    k := 0;
+    For j := 1 To seg_count Do
+      If (k = 0) And (seg_table[j].combine = SC_STACK) Then k := j;
+    If (k > 0) And (seg_table[k].size > 0) Then
+    Begin
+      hdr.InitSS := Word(paras[k]);
+      hdr.InitSP := seg_table[k].size;
+    End
+    Else
+    Begin
+      hdr.InitSS  := Word(total);
+      hdr.InitSP  := 256;
+      hdr.MinPara := 16;
+    End;
+  End;
   hdr.MaxPara   := $FFFF;
   { Calculer taille totale de l image }
   img_size := LongInt(hdr.HdrSize) * 16 + total * 16;
@@ -9401,8 +10208,14 @@ Begin
   BlockWrite(f, hdr, SizeOf(hdr));
   { Table de relocation (4 octets par entree : offset Word + segment Word) }
   For i := 0 To exe_fixup_cnt - 1 Do Begin
+    j := exe_fixup_tbl^[i].src_seg;
+    If (j < 1) Or (j > seg_count) Then Continue;
     rel_off := exe_fixup_tbl^[i].src_ofs;
-    rel_seg := Word(paras[exe_fixup_tbl^[i].src_seg]);
+    If exe_fixup_tbl^[i].fix_type = FIXUP_FAR Then
+      rel_off := rel_off + 2
+    Else If exe_fixup_tbl^[i].fix_type <> FIXUP_SEG Then
+      Continue;
+    rel_seg := Word(paras[j]);
     BlockWrite(f, rel_off, 2);
     BlockWrite(f, rel_seg, 2);
   End;
@@ -9412,38 +10225,22 @@ Begin
     zero := 0;
     For i := j To 15 Do BlockWrite(f, zero, 1);
   End;
-  { Image : code en premier }
-  If (code_seg >= 1) And (code_seg <= seg_count) Then Begin
-    If seg_image[code_seg] <> Nil Then
-      BlockWrite(f, seg_image[code_seg]^, seg_table[code_seg].size)
-    Else Begin
-      zero := 0;
-      For i := 1 To seg_table[code_seg].size Do BlockWrite(f, zero, 1);
-    End;
-    { Padding a paragraphe }
-    j := seg_table[code_seg].size Mod 16;
-    If j > 0 Then Begin
-      zero := 0;
-      For i := j To 15 Do BlockWrite(f, zero, 1);
-    End;
-  End;
-  { Segments DGROUP }
-  For i := 1 To grp_table[grp_idx_dgroup].seg_count Do Begin
-    j := grp_table[grp_idx_dgroup].segs[i];
-    If (j >= 1) And (j <= seg_count) And (j <> code_seg) Then Begin
-      If seg_table[j].size > 0 Then Begin
-        If seg_image[j] <> Nil Then
-          BlockWrite(f, seg_image[j]^, seg_table[j].size)
-        Else Begin
-          zero := 0;
-          For w := 1 To seg_table[j].size Do BlockWrite(f, zero, 1);
-        End;
-        { Padding a paragraphe }
-        w := Word(seg_table[j].size Mod 16);
-        If w > 0 Then Begin
-          zero := 0;
-          For w := w To 15 Do BlockWrite(f, zero, 1);
-        End;
+  { Image : les segments dans l ordre, chacun aligne au paragraphe }
+  For k := 1 To ocnt Do
+  Begin
+    j := order[k];
+    If seg_table[j].size > 0 Then Begin
+      If seg_image[j] <> Nil Then
+        BlockWrite(f, seg_image[j]^, seg_table[j].size)
+      Else Begin
+        zero := 0;
+        For w := 1 To seg_table[j].size Do BlockWrite(f, zero, 1);
+      End;
+      { Padding a paragraphe }
+      w := Word(seg_table[j].size Mod 16);
+      If w > 0 Then Begin
+        zero := 0;
+        For w := w To 15 Do BlockWrite(f, zero, 1);
       End;
     End;
   End;

@@ -5886,6 +5886,29 @@ affiche les options.
     TASM ou de NASM (-f obj) ; LINK donne les memes programmes qu'avant
     (exemples de C:\MASM) et lit encore les anciens objets 1.0 ; un objet
     de NASM se lie avec un module de MASM.
+  - corrige (version 1.2, demande 168) : MASM ecrit maintenant une
+    correction (FIXUPP) pour toute valeur relogeable. Donnees :
+    DW etiquette, DW OFFSET x, DW SEG x, DW DGROUP, DD etiquette
+    (pointeur lointain seg:off), DB OFFSET x, adresses repetees par DUP.
+    EXTRN nom:NEAR/FAR/BYTE/WORD/DWORD/ABS : MASM ecrit l'EXTDEF et
+    chaque reference le vise (CALL et JMP proches ou lointains,
+    MOV AX,var_ext, MOV AX,OFFSET ext, MOV AX,SEG ext). Avant, CALL vers
+    un EXTRN sautait au debut du module et DW etiquette n'etait pas
+    relogee : le programme lie par LINK bouclait. Comme le MASM de
+    Microsoft, une reference a une variable de DGROUP est relative au
+    groupe quand un ASSUME le designe (.MODEL). Aussi : CALL/JMP
+    indirects (CALL DWORD PTR p, CALL tbl[BX]), RET d'une PROC FAR =
+    RETF, RETF et RETN justes, prefixe ES:/CS: ecrit avant l'opcode,
+    DW ? et DUP (?) acceptes, taille des DUP juste des la passe 1.
+    MASM /EXE applique ces corrections (table de relogement MZ) et
+    refuse un EXTRN (lier avec LINK). Nouvel exemple de deux modules
+    dans C:\MASM : MASM EXTMAIN, MASM EXTLIB, LINK EXTMAIN+EXTLIB;
+    puis EXTMAIN (dix verifications, "Fin : tout est juste."). Un
+    module de MASM et un module de NASM s'appellent l'un l'autre. Les
+    six autres exemples donnent les memes programmes qu'avant.
+    Limites : CALL vers une PROC FAR definie plus bas : ecrire
+    CALL FAR PTR nom ; pas de saut conditionnel vers un EXTRN ;
+    DQ/DT d'une adresse refuses.
 
 Editeur de liens LINK (LINK.EXE, commande de CMD.EXE)
 -----------------------------------------------------
@@ -7413,7 +7436,8 @@ et VIEW CMDREF les decrivent. Si la sortie ne peut pas etre ecrite
   DISDCU    unites Delphi .DCU -> .PAS (blocs asm)
   DISEXE    .EXE MZ et PE 32 bits -> .ASM (MASM)
   DISNT     images PE/COFF de Windows NT (EXE, DLL, .SYS)
-  DISOBJ    objets .OBJ OMF (16/32 bits) et COFF
+  DISOBJ    objets .OBJ OMF (16/32 bits) et COFF ; lit aussi les
+            anciens objets de MASM 1.0 (demande 168)
   DISOVL    overlays DOS .OVL (MZ) -> .ASM
   DISPAK    cartouches CoCo 3 .PAK (6809/6309)
   DISPCODE  p-code UCSD ; sortie relue par ASMPCODE
@@ -7425,6 +7449,15 @@ Desassembler puis reassembler (-S) redonne le fichier d'origine, octet
 pour octet, pour DIS6502, DIS6809, DIS8080, DISZ80 et DISPCODE. Corrige
 au passage : ASMZ80 refusait BIT, RES et SET n,r ("Trop d'operandes") ;
 ASM8080 codait RIM et SIM 30H et 38H au lieu de 20H et 30H.
+
+DISOBJ, corrige (demande 168) : un objet ecrit par MASM.PAS 1.0
+(commentaire "Assembled by MASM.PAS 1.0") s'affichait de travers ou
+etait refuse (code 2) ; il fallait le reassembler. DISOBJ le reconnait
+maintenant, comme LINK, ecrit "objet MASM 1.0 (ancien format)" et le
+lit a l'ancienne : mot LOCAT octet faible d'abord, cadre de la cible,
+deplacement repete dans le FIXUPP, corrections parasites de la passe 1
+signalees, nom vide de DGROUP, octet de trop du MODEND. Le code
+desassemble est le meme que celui de l'objet reassemble par MASM 1.2.
 
 Assembler Developer (ASMDEV.EXE, dossier Developer Kit)
 -------------------------------------------------------

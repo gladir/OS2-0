@@ -80,9 +80,21 @@
   MODEND) ; DISOBJ, qui les decode selon la norme, les affichait de
   travers ou les refusait (code 2). Corrige dans MASM.PAS 1.1 (demande
   169) : les objets de MASM se lisent maintenant comme ceux de TASM, de
-  NASM (-f obj) ou de Turbo Pascal. Un ancien objet 1.0 s'affiche
-  toujours de travers : le reassembler avec le MASM actuel (LINK, lui,
-  sait encore lire les objets 1.0).
+  NASM (-f obj) ou de Turbo Pascal. Un ancien objet 1.0 s'affichait
+  encore de travers (il fallait le reassembler).
+
+  Corrige (OS2-Zero, demande 168) : DISOBJ reconnait un objet 1.0 a son
+  commentaire, comme LINK, et le lit a l'ancienne (procedure FIXUPP10) :
+  mot LOCAT octet faible d'abord, cadre F0 sans donnee lu comme le
+  cadre de la cible, deplacement ecrit apres la cible (signale "aussi
+  dans les donnees"), bit M a 0 des corrections BASE signale,
+  corrections parasites de la passe 1 en tete du premier FIXUPP
+  marquees "ignoree par LINK", nom vide du groupe affiche DGROUP,
+  octet de trop du MODEND saute. La mention "objet MASM 1.0 (ancien
+  format)" suit le commentaire. Le desassemblage d'un objet 1.0 et
+  celui du meme source assemble par MASM 1.2 donnent les memes
+  instructions ; seules les notes de correction different (BASE
+  SEG(_DATA) au lieu de BASE GRP(DGROUP), MASM 1.0 visant le segment).
   ================================================================ }
 
 Program DISOBJ;
@@ -156,6 +168,10 @@ Var
  FixLoc:Array[0..MaxFix-1] Of String[8];
  LocN:Integer;
  LocAdr:Array[0..MaxLoc-1] Of LongInt;
+ { Objets de MASM.PAS 1.0 (demande 168) : reconnus a leur COMENT }
+ Masm10:Boolean;      { module ecrit par MASM.PAS 1.0 (ancien format) }
+ Masm10Fix:Boolean;   { aucun FIXUPP encore lu dans ce module }
+ LastDataLen:LongInt; { taille des donnees du dernier LEDATA }
 
 Function UpperStr(S:String):String;
 Var
@@ -234,6 +250,9 @@ End;
 
 Function GN(I:Integer):String;Begin
  If(I>=0)And(I<=gi)And(I<=MaxNames)Then GN:=gname[I] Else GN:='????';
+ { MASM.PAS 1.0 laissait vide le nom de DGROUP dans LNAMES }
+ If Masm10 And (I>=1) And (I<=gi) And (I<=MaxNames) And (gname[I]='') Then
+  GN:='DGROUP';
 End;
 
 Function EN(I:Integer):String;Begin
@@ -1571,6 +1590,8 @@ Begin
  RLen:=GetI;
  RLeft:=RLen;
  S:=GetName;
+ Masm10:=False;
+ Masm10Fix:=True;
  If OutputLanguage<>LangTurboPascal Then Begin
   Write(FileOutput,rlen:6,' T-MODULE: ':15);
   Write(FileOutput,S);
@@ -1584,6 +1605,8 @@ Begin
  RLen:=GetI;
  RLeft:=RLen;
  S:=GetName;
+ Masm10:=False;
+ Masm10Fix:=True;
  If OutputLanguage<>LangTurboPascal Then Begin
   Write(FileOutput,rlen:6,' L-MODULE: ':15);
   Write(FileOutput,S);
@@ -1613,9 +1636,24 @@ Procedure PIDATA;Begin
  End;
 End;
 
-Procedure COMENT;Begin
+Procedure COMENT;
+Var
+ Txt:String;
+ Cl:Byte;
+Begin
+ Txt:='';
  If OutputLanguage=LangTurboPascal Then Begin
-  SkipRecord;
+  { le commentaire est lu quand meme : il dit si l'objet vient de
+    MASM.PAS 1.0 }
+  rlen:=geti;
+  rleft:=rlen;
+  d:=getb;
+  Cl:=getb;
+  While rleft>1 Do Begin
+   d:=getb;
+   If (d>=32) And (Length(Txt)<255) Then Txt:=Txt+char(d);
+  End;
+  If (Cl=0) And (Pos('MASM.PAS 1.0',UpperStr(Txt))>0) Then Masm10:=True;
   Exit;
  End;
  rlen:=geti;
@@ -1623,11 +1661,22 @@ Procedure COMENT;Begin
  d:=getb;
  If($80 and d)<>0 Then Write(FileOutput,'NoPurge, ');
  If($40 and d)<>0 Then Write(FileOutput,'NoList, ');
- Write(FileOutput,'Class=',getb,': ');
+ Cl:=getb;
+ Write(FileOutput,'Class=',Cl,': ');
  { Texte du commentaire (un octet de longueur eventuel n'est pas affiche) }
  For i:=4 to rlen do Begin
   d:=getb;
-  If d>=32 Then Write(FileOutput,char(d));
+  If d>=32 Then Begin
+   Write(FileOutput,char(d));
+   If Length(Txt)<255 Then Txt:=Txt+char(d);
+  End;
+ End;
+ { OS2-Zero (demande 168) : un objet de MASM.PAS 1.0 est lu a part
+   (corrections, groupe et MODEND de l'ancien format) }
+ If (Cl=0) And (Pos('MASM.PAS 1.0',UpperStr(Txt))>0) Then Begin
+  Masm10:=True;
+  WriteLn(FileOutput);
+  Write(FileOutput,'        -> objet MASM 1.0 (ancien format), lu comme LINK le lit');
  End;
 End;
 
@@ -1643,6 +1692,16 @@ Procedure MODEND;Begin
  If bit(d,8)Then Write(FileOutput,'PRINCIPAL, ')
             Else Write(FileOutput,'NON_PRINCIPAL');
  If fld(d,2,5)<>0 Then Error('Erreur de format de type de module');
+ If bit(d,7) And Masm10 And (RLeft>1) Then Begin
+  { MASM.PAS 1.0 : 00h, segment du cadre, un octet 00h de trop, segment
+    de la cible, deplacement }
+  d:=getb;
+  Write(FileOutput,'  FR: SEG(',SN(getx),')');
+  d:=getb;
+  Write(FileOutput,'   TG: SEG(',SN(getx),'),',DispStr(GetI));
+  Write(FileOutput,'  (MASM 1.0 : octet 00h de trop ignor'#130')');
+  Exit;
+ End;
  If bit(d,7) Then Begin
   If bit(d,1)Then LogicalRef
              Else Write(FileOutput,'  adresse physique ',HexWord2Str(GetI),':',DispStr(GetD(Rec32)));
@@ -1963,9 +2022,105 @@ Procedure GRPDEF;Begin
  rleft:=rlen;
  If gi<MaxNames Then gi:=gi+1;
  gname[gi]:=LN(getx);
- Write(FileOutput, rlen:6,' GROUPE: ',gname[gi],' de ');
+ If Masm10 And (gname[gi]='') Then
+  Write(FileOutput, rlen:6,' GROUPE: DGROUP (nom vide dans l''objet MASM 1.0) de ')
+ Else
+  Write(FileOutput, rlen:6,' GROUPE: ',gname[gi],' de ');
  While rleft>1 do If getb<>$FF Then Error('Mauvais descripteur de groupe')
                                Else Write(FileOutput,SN(getx),' ');
+End;
+
+{ ============================================================
+  FIXUPP10 : corrections d'un objet de MASM.PAS 1.0 (demande 168)
+  ------------------------------------------------------------
+  MASM.PAS 1.0 (commentaire "Assembled by MASM.PAS 1.0") ecrivait
+  chaque correction ainsi, hors de la norme OMF :
+    - le mot LOCAT octet de POIDS FAIBLE d'abord (bits 7-0 de
+      l'emplacement, puis 1 M type bits 9-8) : lu selon la norme, son
+      premier octet passait pour un THREAD ;
+    - FIXDAT annoncait le cadre F0 (segment) sans donnee de cadre : le
+      cadre est en fait celui de la cible (LINK le lit ainsi) ;
+    - bit M a 0 pour les corrections de segment (BASE) ;
+    - le deplacement de la cible, s'il n'est pas nul, est ecrit apres
+      l'index de la cible ET deja dans les donnees du LEDATA (LINK
+      n'ajoute pas pour ces objets) ;
+    - en tete du premier FIXUPP du module, des corrections a
+      l'emplacement 0 laissees par la passe 1 (LINK les ignore) ;
+    - un emplacement pouvait etre coupe entre deux LEDATA.
+  DISOBJ decode ce format et l'affiche avec les memes mots que les
+  corrections ordinaires, plus ces remarques.
+  ============================================================ }
+Procedure FIXUPP10;
+Var
+ B1,B2,Fd,Lt:Byte;
+ Locat:LongInt;
+ Dro,Sz:Integer;
+ Ti:Integer;
+ Disp:LongInt;
+ HasDisp,Parasite,Lead:Boolean;
+ LocS:String[12];
+ Tg:String;
+Begin
+ Lead:=Masm10Fix;
+ Masm10Fix:=False;
+ RLen:=GetI;
+ RLeft:=RLen;
+ Write(FileOutput,rlen:6,' FIXUPP:  (ancien format MASM 1.0 : cadre = celui de la cible)');
+ While rleft>1 do Begin
+  WriteLn(FileOutput);
+  B1:=GetB;
+  B2:=GetB;
+  Locat:=LongInt(B1)+256*LongInt(B2);
+  Lt:=(Locat Shr 10) And 15;
+  Dro:=Locat And $3FF;
+  Fd:=GetB;
+  Ti:=GetX;
+  HasDisp:=(Fd And 4)=0;
+  Disp:=0;
+  If HasDisp Then Disp:=GetI;
+  { corrections parasites de la passe 1 : en tete du premier FIXUPP }
+  Parasite:=Lead And (Dro=0);
+  If Not Parasite Then Lead:=False;
+  Write(FileOutput,' FIXUP: ');
+  { une base ou un pointeur est toujours relatif au cadre }
+  If ((Locat And $4000)<>0) Or (Lt=2) Or (Lt=3) Then Write(FileOutput,' SEGM-REL,')
+                                                 Else Write(FileOutput,' SELF-REL,');
+  Sz:=2;
+  Case Lt of
+   0:Begin LocS:='LOBYTE'; Sz:=1; End;
+   1:LocS:='OFFSET';
+   2:LocS:='BASE';
+   3:Begin LocS:='POINTER'; Sz:=4; End;
+   4:Begin LocS:='HIBYTE'; Sz:=1; End;
+   5:LocS:='OFFSET-C';
+   Else LocS:='TYPE'+Chr(48+(Lt Mod 10));
+  End;
+  While Length(LocS)<8 Do LocS:=LocS+' ';
+  Write(FileOutput,LocS,',');
+  Write(FileOutput,'DRO=',HexWord2Str(Dro):4,'  ');
+  Case Fd And 3 Of
+   0:Tg:='SEG('+SN(Ti)+')';
+   1:Tg:='GRP('+GN(Ti)+')';
+   2:Tg:='EXT('+EN(Ti)+')';
+   Else Tg:='AT '+HexWord2Str(Ti);
+  End;
+  If HasDisp Then Write(FileOutput,'  FR: TARGET     TG: ',Tg,',',DispStr(Disp))
+             Else Write(FileOutput,'  FR: TARGET     TG: ',Tg);
+  If (Lt=2) And ((Locat And $4000)=0) Then Write(FileOutput,'  (M=0 dans l''objet)');
+  If HasDisp Then Write(FileOutput,'  (d'#130'placement aussi dans les donn'#130'es)');
+  If Parasite Then
+   Write(FileOutput,'  <- parasite de la passe 1 de MASM 1.0 (ignor'#130'e par LINK)')
+  Else If (LastDataLen>0) And (Dro+Sz>LastDataLen) Then
+   Write(FileOutput,'  (emplacement coup'#130' entre deux LEDATA)');
+  { Correction retenue pour annoter le code desassemble }
+  If PendCode And (FixN<MaxFix) And Not Parasite Then Begin
+   FixOfs[FixN]:=Dro;
+   While (LocS<>'') And (LocS[Length(LocS)]=' ') Do Delete(LocS,Length(LocS),1);
+   FixLoc[FixN]:=LocS;
+   FixTxt[FixN]:=Tg;
+   Inc(FixN);
+  End;
+ End;
 End;
 
 Procedure FIXUPP;
@@ -1977,6 +2132,10 @@ Var
 Begin
  If OutputLanguage=LangTurboPascal Then Begin
   SkipRecord;
+  Exit;
+ End;
+ If Masm10 Then Begin
+  FIXUPP10;
   Exit;
  End;
  RLen:=GetI;
@@ -2097,6 +2256,7 @@ Begin
  CodeBase:=ofs;
  CodeLen:=rleft-1;
  If CodeLen<0 Then CodeLen:=0;
+ LastDataLen:=CodeLen;
  While rleft>1 Do Begin
   cn:=0;st:='';
   If Rec32 Then Write(FileOutput,LongHex2Str(ofs),': ')
@@ -2691,6 +2851,9 @@ BEGIN
   sclass[i]:='';
  End;
  ErrCount:=0;
+ Masm10:=False;
+ Masm10Fix:=True;
+ LastDataLen:=0;
  CodeFromObj:=False;
  CodeSym:=0;
  LocN:=0;
