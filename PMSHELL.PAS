@@ -208,7 +208,7 @@ Const
   IC_NNTPCLI = 144;
   { Outils reseau : Client Gopher (APPS/GOPHERCL.PAS) }
   IC_GOPHERCL = 145;
-  { Developer Kit : GW-BASIC (APPS/GWBASIC.PAS, depot GWBASIC-0) }
+  { Developer Kit : Zero GW-BASIC (APPS/GWBASIC.PAS, depot GWBASIC-0) }
   IC_GWBASIC = 146;
   { Developer Kit : Pascal/4 Developer (APPS/P4DEV.PAS, EDI de PASCAL4) }
   IC_P4DEV = 147;
@@ -1529,8 +1529,6 @@ Begin
     240 :
       If S = '~Copier' Then TrIdx := 465
       Else If S = #$90'tir'#$82'e' Then TrIdx := 480;
-    241 :
-      If S = 'GW-BASIC' Then TrIdx := 186;
     242 :
       If S = 'Titre' Then TrIdx := 371
       Else If S = '~Gestionnaire des t'#$83'ches' Then TrIdx := 444;
@@ -1674,7 +1672,8 @@ Begin
       If S = 'Zero PowerSheller en fen'#$88'tre' Then TrIdx := 61
       Else If S = 'Hex 2048' Then TrIdx := 203;
     329 :
-      If S = 'noir, bord blanc' Then TrIdx := 432;
+      If S = 'noir, bord blanc' Then TrIdx := 432
+      Else If S = 'Zero GW-BASIC' Then TrIdx := 186;
     330 :
       If S = 'Acc'#$8A's' Then TrIdx := 6;
     331 :
@@ -5235,20 +5234,20 @@ Begin
       End;
     186 :
       Case Lg Of
-        1 : R := 'GW-BASIC';
-        2 : R := 'GW-BASIC';
-        3 : R := 'GW-BASIC';
-        4 : R := 'GW-BASIC';
-        5 : R := 'GW-BASIC';
-        6 : R := 'GW-BASIC';
-        7 : R := 'GW-BASIC';
-        8 : R := 'GW-BASIC';
-        9 : R := 'GW-BASIC';
-        10 : R := 'GW-BASIC';
-        11 : R := 'GW-BASIC';
-        12 : R := 'GW-BASIC';
-        13 : R := 'GW-BASIC';
-        14 : R := 'GW-BASIC';
+        1 : R := 'Zero GW-BASIC';
+        2 : R := 'Zero GW-BASIC';
+        3 : R := 'Zero GW-BASIC';
+        4 : R := 'Zero GW-BASIC';
+        5 : R := 'Zero GW-BASIC';
+        6 : R := 'Zero GW-BASIC';
+        7 : R := 'Zero GW-BASIC';
+        8 : R := 'Zero GW-BASIC';
+        9 : R := 'Zero GW-BASIC';
+        10 : R := 'Zero GW-BASIC';
+        11 : R := 'Zero GW-BASIC';
+        12 : R := 'Zero GW-BASIC';
+        13 : R := 'Zero GW-BASIC';
+        14 : R := 'Zero GW-BASIC';
       End;
     187 :
       Case Lg Of
@@ -22703,10 +22702,10 @@ Begin
           Dummy := NewItem(V, IC_GITCLI, OB_GAME, 'Client GitHub', 'C:\GITCLI.EXE');
         If FileExists('C:\SVNCLI.EXE') Then
           Dummy := NewItem(V, IC_SVNCLI, OB_GAME, 'Client SVN', 'C:\SVNCLI.EXE');
-        { GW-BASIC : interpreteur BASIC (depot GWBASIC-0), exemples dans
+        { Zero GW-BASIC : interpreteur BASIC (depot GWBASIC-0), exemples dans
           C:\GWBASIC }
         If FileExists('C:\GWBASIC.EXE') Then
-          Dummy := NewItem(V, IC_GWBASIC, OB_GAME, 'GW-BASIC', 'C:\GWBASIC.EXE');
+          Dummy := NewItem(V, IC_GWBASIC, OB_GAME, 'Zero GW-BASIC', 'C:\GWBASIC.EXE');
         { Pascal/4 Developer : EDI du langage Pascal/4 (compilateur
           PASCAL4.EXE), concepteur de formulaires, importation ABAP/4 }
         If FileExists('C:\P4DEV.EXE') Then

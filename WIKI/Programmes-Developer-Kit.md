@@ -13,7 +13,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [SQL Developer (APPS/SQLDEV.PAS)](#sql-developer-appssqldevpas)
 - [PascalFlow (PF.PAS)](#pascalflow-pfpas)
 - [Visual Pascal (VP.PAS)](#visual-pascal-vppas)
-- [GW-BASIC (APPS/GWBASIC.PAS)](#gw-basic-appsgwbasicpas)
+- [Zero GW-BASIC (APPS/GWBASIC.PAS)](#zero-gw-basic-appsgwbasicpas)
 - [Macro Assembler (MASM.PAS)](#macro-assembler-masmpas)
 - [Compilateur Pascal/4 (PASCAL4.PAS)](#compilateur-pascal4-pascal4pas)
 - [Pascal/4 Developer (APPS/P4DEV.PAS)](#pascal4-developer-appsp4devpas)
@@ -548,10 +548,10 @@ Comme en Visual Basic, le code accède aux contrôles par leurs propriétés et 
 
 Écrire Visual Pascal a montré un autre piège d'OS2PC : le résultat d'une fonction de type <code>String</code> affecté en tête de la fonction (<code>LoadFromBuf := '';</code>) est écrasé par les appels de fonctions de chaînes qui suivent ; le résultat est donc gardé dans une variable locale et affecté à la fin. Et <code>SetStdHandle</code>, qui redirige la sortie d'OS2PC vers un fichier, n'accepte que les descripteurs ouverts par l'unité d'exécution Pascal (<code>Rewrite</code>), pas ceux de <code>DosOpen</code>.
 
-## GW-BASIC (APPS/GWBASIC.PAS)
+## Zero GW-BASIC (APPS/GWBASIC.PAS)
 
 
-Le dossier <b>Developer Kit</b> contient <b>GW-BASIC</b> (GWBASIC.EXE, icône d'un moniteur d'ordinateur personnel avec l'invite Ok), l'interpréteur GW-BASIC du dépôt <b>GWBASIC-0</b> (GWBASIC.PAS, version 0.83) porté sur Presentation Manager. Le programme d'origine, écrit pour Turbo Pascal et Free Pascal, s'appuyait sur les unités Crt, Graph et Printer ; dans OS2-Zero, une couche placée dans le même fichier les remplace :
+Le dossier <b>Developer Kit</b> contient <b>Zero GW-BASIC</b> (GWBASIC.EXE, icône d'un moniteur d'ordinateur personnel avec l'invite Ok), l'interpréteur GW-BASIC du dépôt <b>GWBASIC-0</b> (GWBASIC.PAS, version 0.83) porté sur Presentation Manager. Le programme d'origine, écrit pour Turbo Pascal et Free Pascal, s'appuyait sur les unités Crt, Graph et Printer ; dans OS2-Zero, une couche placée dans le même fichier les remplace :
 
 <ul>
 	<li><b>Écran</b> : une image en mémoire de 640 × 400 points en 16 couleurs (palette EGA modifiable par PALETTE et COLOR), recopiée dans la fenêtre par GpiDrawBits ; le mode texte de 80 ou 40 colonnes sur 25 lignes avec la police de la carte VGA (VioGetFont), la ligne des touches de fonction en bas et le curseur clignotant ; les graphiques SCREEN 1 et 7 (320 × 200), 2 et 8 (640 × 200) et 9 (640 × 350) avec PSET, LINE, CIRCLE, PAINT, DRAW, GET, PUT, VIEW et WINDOW.</li>
@@ -592,6 +592,14 @@ Essais dans QEMU, depuis une session plein écran :
 <img width="640" height="480" alt="GW-BASIC en plein écran : programme en couleurs dans le mode texte de la session" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GWBASIC_PLEIN.png" />
 <img width="640" height="480" alt="GW-BASIC en plein écran : SCREEN 9 en VGA 640 x 480" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GWBASIC_PLEIN9.png" />
 <img width="640" height="480" alt="GW-BASIC en plein écran : SCREEN 0, SHELL &quot;VER&quot; dans la même session" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GWBASIC_SHELL.png" />
+
+<b>Nouveau nom : Zero GW-BASIC.</b> Comme Zero QBasic, l'interpréteur s'appelle maintenant <b>Zero GW-BASIC</b> partout où son nom est visible : objet du dossier Developer Kit (et ses traductions dans les langues du bureau), titre de la fenêtre, bannière de l'écran (« Zero GW-BASIC 0.83 »), menu Aide (Utilisation de Zero GW-BASIC, À propos de Zero GW-BASIC) et boîtes de message. La commande reste <code>GWBASIC</code> (GWBASIC.EXE) et le langage reste compatible GW-BASIC.
+
+<b>Corrigé</b> : le texte de la boîte À propos dépassait 255 caractères et était coupé (« … sur Pres ») ; il est raccourci et s'affiche en entier.
+
+<img width="640" height="480" alt="OS2-Zero : dossier Developer Kit avec l'objet Zero GW-BASIC" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GWBASIC_ZERO_DEVKIT.png" />
+
+<img width="640" height="480" alt="OS2-Zero : la boîte À propos de Zero GW-BASIC" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GWBASIC_ZERO_APROPOS.png" />
 
 ## Macro Assembler (MASM.PAS)
 

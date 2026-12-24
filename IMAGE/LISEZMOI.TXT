@@ -7746,3 +7746,12 @@ Main de la carte .MAP a la meme adresse que le point d'entree du
 programme, et le tri des symboles n'en gardait qu'un nom. Les noms
 ecartes sont maintenant gardes comme alias et cherches par /ARRET: et
 Ctrl+G ; le nom Main est prefere a MODULE.Entry dans l'affichage.
+
+Zero GW-BASIC (nouveau nom)
+---------------------------
+L'objet GW-BASIC du dossier Developer Kit s'appelle maintenant Zero
+GW-BASIC, comme Zero QBasic : objet du bureau (et ses traductions),
+titre de la fenetre, banniere "Zero GW-BASIC 0.83", menu Aide et boite
+A propos. La commande reste GWBASIC (GWBASIC.EXE) et le langage reste
+compatible GW-BASIC. Corrige : le texte de la boite A propos, trop long,
+etait coupe ; il s'affiche en entier.
