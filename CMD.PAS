@@ -308,6 +308,7 @@ Function DosQueryCp(Cb,PCp,PcbActual:LongInt):LongInt; External 'DOSCALLS';
 Function DosSetProcessCp(Cp:LongInt):LongInt; External 'DOSCALLS';
 Function KTaskCtl(Op,P1,P2,P3:LongInt):LongInt; External 'DOSCALLS' Name 'KrnTaskCtl';
 Function KKbdCtl(Op,V:LongInt):LongInt; External 'DOSCALLS' Name 'KrnKbdCtl';
+Function KSesCtl(Op,P1,P2:LongInt):LongInt; External 'DOSCALLS' Name 'KrnSesCtl';
 
 { Ctrl+C ou Ctrl+Break pendant une longue sortie (DIR, TYPE) : le noyau
   note l'appui pour la session (KrnKbdCtl 11) sans consommer les touches
@@ -626,6 +627,21 @@ Begin
  ExtractParam:=Temp;
 End;
 
+{ Premiere ligne de la fenetre de defilement : 2 (la ligne d'aide du haut
+  reste fixe). Demande 166 : dans un terminal (SSH, console serie COM1),
+  1 : le texte ecrit dans une fenetre de Crt plus petite que l'ecran est
+  pose cellule par cellule (FillConsoleOutputCharacter), sans passer par
+  le terminal ; l'invite [C:\], les messages et la sortie des commandes
+  n'arrivaient donc pas au client SSH. En plein ecran entier, Write passe
+  par WriteFile, que le noyau renvoie au terminal (KrnSesCtl 30 : la
+  session a-t-elle un terminal ?). }
+Function ScrollTop:Byte;Begin
+ ScrollTop:=2;
+ {$IFDEF OS2PC}
+  If KSesCtl(30,0,0)=1 Then ScrollTop:=1;
+ {$ENDIF}
+End;
+
 Procedure HomeMessage;Begin
  Window(1,1,Lo(WindMax)+1,CmdRows);
  TextBackground(0);
@@ -637,7 +653,7 @@ Procedure HomeMessage;Begin
  ClrEol;
  GotoXY(63,1);
  Write('Type HELP = aide');
- Window(1,2,Lo(WindMax)+1,CmdRows);
+ Window(1,ScrollTop,Lo(WindMax)+1,CmdRows);
  TextBackground(0);
  TextColor(7);
  WriteLn;
@@ -660,7 +676,7 @@ Begin
  ClrEol;
  GotoXY(63,1);
  Write('Type HELP = aide');
- Window(1,2,Lo(WindMax)+1,R);
+ Window(1,ScrollTop,Lo(WindMax)+1,R);
  TextBackground(0);
  TextColor(7);
  GotoXY(X,Y);

@@ -3757,6 +3757,11 @@ Nouveau : troisieme interpreteur, Zero PowerSheller plein ecran
 ZPSHELL.EXE -NoLogo -Command commande, ou -File C:\SSHSRV\SSHEXEC.PS1 si
 la commande contient un guillemet). SSHSRV.CFG : Interpreter=ZPSHELL.
 OS/2 Plein ecran (CMD.EXE) reste le choix par defaut.
+Corrige (demande 166) : l'invite [C:\] de CMD.EXE, et la sortie des
+commandes, n'arrivaient pas au client SSH (texte ecrit cellule par
+cellule dans la fenetre de Crt). Dans un terminal (SSH, COM1), CMD.EXE
+se sert maintenant de tout l'ecran ; en plein ecran, la ligne du haut
+reste fixe comme avant.
 
 Serveur FTP (FTPSRV.EXE, dossier Outils reseau)
 -----------------------------------------------
