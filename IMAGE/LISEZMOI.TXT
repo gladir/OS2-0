@@ -2161,6 +2161,15 @@ traditionnels, composant Jeux de l'installation) :
   75 % du terrain pour passer au niveau suivant ; trois vies ; fleches,
   Espace (s'arreter), P pause, vitesse ; F2 nouvelle partie. Porte du
   prototype TILEMAN.PAS de 7iles. /AUTO : pilote automatique.
+  Nouveau (demande 161) : sons (MDM.DLL ; tic discret pendant le
+  trace, zone conquise plus riche si elle est grande, vie perdue,
+  niveau reussi, fin de partie ; Options -> Sons) ; manette de jeu
+  (croix ou stick : direction, Menu : pause, A : s'arreter, reprendre
+  ou rejouer apres la fin, Affichage : nouvelle partie ; menu Manette) ;
+  Partie -> Demonstration : l'ordinateur trace de petits rectangles et
+  rentre si un ennemi approche, recommence apres la fin ; un clic, une
+  touche ou le menu l'arrete. Reglages dans TILEMAN.INI. /NOSOUND ;
+  /TEST : essais sur COM1.
   Hex 2048 (HEX2048.EXE) : le 2048 sur une grille hexagonale de 19
   cases ; Q W E A S D (ou 7 8 9 1 2 3, ou clic sur le plateau ou la rose
   des directions) font glisser les tuiles dans une des six directions ;
