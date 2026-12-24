@@ -7345,8 +7345,13 @@ Begin
   Port[$71] := V;
 End;
 
+{ SetLocalTime : la date et l'heure vont dans l'horloge CMOS (elles
+  restent apres un redemarrage) ; le jour de la semaine (registre 06h,
+  1 = dimanche, que lit ReadRtc) est recalcule de la date : il restait
+  celui d'avant le changement (DosSetDateTime, carnet Date et heure du
+  bureau, commandes DATE et TIME) }
 Function SetLocalTime(P : LongInt) : LongInt;
-Var Y : LongInt;
+Var Y, M, D, W : LongInt;
 Begin
   Y := MemW[0:P];
   If (Y >= 1980) And (MemW[0:P + 2] >= 1) And (MemW[0:P + 2] <= 12) And
@@ -7355,6 +7360,22 @@ Begin
     CmosWrite($09, ToBcd(Y Mod 100));
     CmosWrite($08, ToBcd(MemW[0:P + 2]));
     CmosWrite($07, ToBcd(MemW[0:P + 6]));
+    { jour de la semaine (0 dimanche), methode de Sakamoto }
+    M := MemW[0:P + 2]; D := MemW[0:P + 6];
+    If M < 3 Then Y := Y - 1;
+    Case M Of
+      1, 5 : W := 0;
+      2, 6 : W := 3;
+      3, 11 : W := 2;
+      4, 7 : W := 5;
+      8 : W := 1;
+      9, 12 : W := 4;
+      10 : W := 6;
+    Else
+      W := 0;
+    End;
+    W := (Y + Y Div 4 - Y Div 100 + Y Div 400 + W + D) Mod 7;
+    CmosWrite($06, ToBcd(W + 1));
   End;
   If (MemW[0:P + 8] <= 23) And (MemW[0:P + 10] <= 59) And (MemW[0:P + 12] <= 59) Then
   Begin
