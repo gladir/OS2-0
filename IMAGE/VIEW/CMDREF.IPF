@@ -2946,6 +2946,67 @@ commande | SORT [/R]
 DIR /B | SORT
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_FIND.FIND:elink., :link reftype=hd refid=C_MORE.MORE:elink..
+:h2 res=3177 id=C_SOUND.SOUND
+:i1.SOUND
+:i1.Son
+:i1.Volume
+:i1.&Ea.galiseur
+:p.:hp2.SOUND:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+SOUND [/PAGE&colon.n]
+SOUND /VOLUME
+SOUND r&ea.glages...
+SOUND /ETAT
+SOUND /TEST
+SOUND /?
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=22 break=fit compact.
+:pt.:hp2./PAGE&colon.n:ehp2.
+:pd.ouvre le carnet Son &ag. la page n (1 Volume, 2 &Ea.galiseur, 3 Sons, 4 Mat&ea.riel)
+:pt.:hp2./VOLUME:ehp2.
+:pd.petite fen&ec.tre Volume (bouton du haut-parleur du LaunchPad)
+:pt.:hp2./GENERAL&colon.n:ehp2.
+:pd.volume g&ea.n&ea.ral, 0 &ag. 100 (aussi /VOL&colon.n)
+:pt.:hp2./BALANCE&colon.n:ehp2.
+:pd.0 = gauche, 50 = centre, 100 = droite
+:pt.:hp2./MUET[&colon.OUI|NON]:ehp2.
+:pd.couper ou rendre le son
+:pt.:hp2./NUMERIQUE&colon.n:ehp2.
+:pd.volume du son num&ea.rique (aussi /SYNTHE, /CD, /LIGNE, /MICRO pour les autres sources)
+:pt.:hp2./EGALISEUR&colon.OUI|NON:ehp2.
+:pd.activer l'&ea.galiseur
+:pt.:hp2./PREAMPLI&colon.n:ehp2.
+:pd.pr&ea.amplification, -12 &ag. +12 dB
+:pt.:hp2./EQ&colon.b1,...,b10:ehp2.
+:pd.les dix bandes de 31 Hz &ag. 16 kHz, -12 &ag. +12 dB
+:pt.:hp2./BANDE&colon.f&colon.n:ehp2.
+:pd.une bande (f = 31, 62, 125, 250, 500, 1k, 2k, 4k, 8k, 16k ou 1 &ag. 10)
+:pt.:hp2./PREREGLAGE&colon.nom:ehp2.
+:pd.Plat, Rock, Pop, Jazz, Classique, Voix, Graves+ ou Aigus+ (active l'&ea.galiseur)
+:pt.:hp2./SONS&colon.OUI|NON:ehp2.
+:pd.sons du syst&eg.me ; /VOLSONS&colon.n leur volume
+:pt.:hp2./DEFAUT:ehp2.
+:pd.volumes et &ea.galiseur d'origine
+:pt.:hp2./ETAT:ehp2.
+:pd.affiche les r&ea.glages sans rien changer
+:pt.:hp2./TEST:ehp2.
+:pd.essai sans fen&ec.tre (r&ea.sultats sur le port s&ea.rie COM1)
+:pt.:hp2./?:ehp2.
+:pd.aide
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Sans param&eg.tre, SOUND ouvre l'objet Son du dossier Configuration du syst&eg.me &colon. un carnet de quatre pages (Volume, &Ea.galiseur, Sons, Mat&ea.riel). Un clic sur un onglet, ou Pg.Suiv. et Pg.Pr&ea.c., change de page.
+:p.Avec des r&ea.glages, SOUND n'ouvre pas de fen&ec.tre &colon. les r&ea.glages sont appliqu&ea.s dans l'ordre par MDM.DLL (pour tout le syst&eg.me, programmes d&ea.j&ag. lanc&ea.s compris), &ea.crits dans OS2.INI, puis l'&ea.tat est affich&ea.. Un volume pr&ea.c&ea.d&ea. de + ou - est relatif (/GENERAL&colon.+10). Si un param&eg.tre est faux, un message le dit, rien n'est chang&ea. et le code de retour est 1.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+SOUND /GENERAL&colon.60 /BALANCE&colon.50
+SOUND /PREREGLAGE&colon.ROCK
+SOUND /EQ&colon.4,3,2,0,0,0,0,2,3,4
+SOUND /BANDE&colon.1K&colon.-3 /MUET&colon.NON
+SOUND /GENERAL&colon.-10
+:exmp.
 :h2 res=203 id=C_SQLCMD.SQLCMD
 :i1.SQLCMD
 :i1.SQL Server

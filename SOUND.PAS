@@ -63,11 +63,37 @@ Program SOUND;
   d'origine.
 
   Clavier : Tab et Maj+Tab passent d'un controle a l'autre ; sur un
-  curseur, fleches (1 cran), Pg.Prec./Pg.Suiv. (10 crans, 3 dB), Debut
-  et Fin ; Ctrl+Pg.Suiv. et Ctrl+Pg.Prec. (ou Alt) changent de page ;
+  curseur, fleches (1 cran), Ctrl+fleches (10 crans, 3 dB), Debut et
+  Fin ; Pg.Suiv. et Pg.Prec. (seules ou avec Ctrl ou Alt) changent de
+  page, quel que soit le controle qui a le focus (demande 188) ; un clic
+  sur un onglet aussi ;
   Alt + lettre soulignee : controle ; F1 : aide ; Echap : fermer.
 
-  Parametres :
+  Parametres (demande 189 : /? et reglages depuis la ligne de commande) :
+    /?       aide des parametres (dans la fenetre de commandes, et dans
+             une boite de message pour un lancement sans console) ;
+    reglages, sans ouvrir de fenetre (tapes dans l'ordre ; chacun est
+    applique tout de suite par MDM.DLL et ecrit dans OS2.INI, puis
+    l'etat est affiche) :
+      /GENERAL:n   (ou /VOL:n) volume general, 0 a 100
+      /BALANCE:n   0 = gauche, 50 = centre, 100 = droite
+      /MUET:OUI|NON  couper ou rendre le son (aussi /MUET seul)
+      /NUMERIQUE:n /SYNTHE:n /CD:n /LIGNE:n /MICRO:n  volume d'une source
+      /EGALISEUR:OUI|NON  activer l'egaliseur
+      /PREAMPLI:n  preamplification, -12 a +12 dB
+      /EQ:b1,b2,...,b10   les dix bandes (31 Hz a 16 kHz), -12 a +12 dB
+      /BANDE:f:n   une bande : f = 31, 62, 125, 250, 500, 1k, 2k, 4k,
+                   8k ou 16k (aussi 1 a 10), n de -12 a +12 dB
+      /PREREGLAGE:nom  Plat, Rock, Pop, Jazz, Classique, Voix, Graves+,
+                   Aigus+ (comme la liste de la page Egaliseur ; active
+                   l'egaliseur et regle la preamplification)
+      /SONS:OUI|NON  sons du systeme ; /VOLSONS:n leur volume (0 a 100)
+      /DEFAUT      valeurs d'origine (volumes et egaliseur)
+      /ETAT        affiche les reglages sans rien changer
+    Un signe + ou - devant le nombre d'un volume (0 a 100) l'ajoute a la
+    valeur actuelle (/GENERAL:+10, /GENERAL:-10, borne a 0 et 100) ; pour
+    les dB (-12 a +12), le signe fait partie de la valeur. Une erreur (parametre inconnu, valeur hors
+    bornes) affiche un message et rend le code 1, sans rien changer.
     /VOLUME  petite fenetre "Volume" (volume general et coupure), ouverte
              par le bouton du haut-parleur du LaunchPad ;
     /PAGE:n  page de depart (1 a 4) ;
@@ -194,6 +220,7 @@ Function WinStopTimer(Hab, H, Id : LongInt) : LongInt; External 'PMWIN';
 Function WinQueryWindowRect(H, P : LongInt) : LongInt; External 'PMWIN';
 Function WinWindowFromID(H, Id : LongInt) : LongInt; External 'PMWIN';
 Function WinAlarm(HD, Typ : LongInt) : LongInt; External 'PMWIN';
+Function WinIsChild(H, HPar : LongInt) : LongInt; External 'PMWIN';
 Function DosOpen(PName, PH, PAct, Size, Attr, OFlag, OMode, Ea : LongInt) : LongInt; External 'DOSCALLS';
 Function DosClose(H : LongInt) : LongInt; External 'DOSCALLS';
 Function DosSleep(Ms : LongInt) : LongInt; External 'DOSCALLS';
@@ -761,16 +788,17 @@ Begin
       Begin
         Fl := Lo16(Mp1); Vk := Hi16(Mp2);
         If (K >= 0) And Not SlDis[K] And ((Fl And KC_KEYUP) = 0) And ((Fl And KC_VIRTUALKEY) <> 0) And
-           ((Fl And (KC_CTRL Or KC_ALT)) = 0) And
-           ((Vk = VK_LEFT) Or (Vk = VK_RIGHT) Or (Vk = VK_UP) Or (Vk = VK_DOWN) Or (Vk = VK_PAGEUP) Or
-            (Vk = VK_PAGEDOWN) Or (Vk = VK_HOME) Or (Vk = VK_END)) Then
+           ((Fl And KC_ALT) = 0) And
+           ((Vk = VK_LEFT) Or (Vk = VK_RIGHT) Or (Vk = VK_UP) Or (Vk = VK_DOWN) Or
+            (Vk = VK_HOME) Or (Vk = VK_END)) Then
         Begin
-          If SlMax[K] - SlMin[K] > 40 Then St := 10 Else St := 3;
+          { Pg.Prec./Pg.Suiv. changent de page du carnet (boucle de messages,
+            demande 188) ; le grand pas est Ctrl + fleche }
+          If (Fl And KC_CTRL) = 0 Then St := 1
+          Else If SlMax[K] - SlMin[K] > 40 Then St := 10 Else St := 3;
           Case Vk Of
-            VK_LEFT, VK_DOWN : SlSet(K, SlV[K] - 1);
-            VK_RIGHT, VK_UP : SlSet(K, SlV[K] + 1);
-            VK_PAGEUP : SlSet(K, SlV[K] + St);
-            VK_PAGEDOWN : SlSet(K, SlV[K] - St);
+            VK_LEFT, VK_DOWN : SlSet(K, SlV[K] - St);
+            VK_RIGHT, VK_UP : SlSet(K, SlV[K] + St);
             VK_HOME : SlSet(K, SlMin[K]);
             VK_END : SlSet(K, SlMax[K]);
           End;
@@ -1474,7 +1502,8 @@ Begin
           'accord de trois notes (le format de la carte s''affiche). D'#130'tecter '#133' nouveau : apr'#138's un ' +
           'changement de carte ou de CONFIG.SYS (SET AUDIODRIVER, BLASTER). ');
   End;
-  MAddS('Clavier : Tab, fl'#138'ches et Pg.Pr'#130'c./Pg.Suiv. sur un curseur, Ctrl+Pg.Suiv. : page suivante, ' +
+  MAddS('Clavier : Tab, fl'#138'ches et Ctrl+fl'#138'ches sur un curseur, Pg.Suiv./Pg.Pr'#130'c. : page suivante ' +
+        'ou pr'#130'c'#130'dente (ou clic sur un onglet), ' +
         'Alt + lettre soulign'#130'e, '#144'chap : fermer.');
   Dummy := MShow(Frame, 'Aide - ' + AppName, MB_OK Or MB_INFORMATION);
 End;
@@ -1640,7 +1669,11 @@ Begin
 End;
 
 Function MainProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
-Var Fl, Vk, Ch, K, X, Y, Fo : LongInt; S : String;
+{ la touche tapee s'appelle Cc et non Ch : Pascal ne distingue pas les
+  majuscules, une variable Ch masquait la constante CH (hauteur de la
+  zone cliente) et le clic sur un onglet etait compare a une valeur au
+  hasard (demande 188) }
+Var Fl, Vk, Cc, K, X, Y, Fo : LongInt; S : String;
 Begin
   MainProc := 0;
   Case Msg Of
@@ -1689,7 +1722,7 @@ Begin
     WM_CONTROL : If Not Modal Then DoControl(Lo16(Mp1), Hi16(Mp1));
     WM_CHAR :
       Begin
-        Fl := Lo16(Mp1); Vk := Hi16(Mp2); Ch := Lo16(Mp2);
+        Fl := Lo16(Mp1); Vk := Hi16(Mp2); Cc := Lo16(Mp2);
         If (Fl And KC_KEYUP) <> 0 Then MainProc := WinDefWindowProc(H, Msg, Mp1, Mp2)
         Else If ((Fl And KC_VIRTUALKEY) <> 0) And (Vk = VK_F1) Then ShowHelp
         Else If ((Fl And KC_VIRTUALKEY) <> 0) And (Vk = VK_ESC) Then Dummy := WinPostMsg(H, WM_CLOSE, 0, 0)
@@ -1697,7 +1730,7 @@ Begin
           ShowPage((Page + 1) Mod NPAGE)
         Else If ((Fl And KC_VIRTUALKEY) <> 0) And ((Fl And (KC_CTRL Or KC_ALT)) <> 0) And (Vk = VK_PAGEUP) Then
           ShowPage((Page + NPAGE - 1) Mod NPAGE)
-        Else If ((Fl And KC_ALT) <> 0) And ((Fl And KC_CHAR) <> 0) And (Ch > 32) And DoMnem(Chr(Ch And 255)) Then
+        Else If ((Fl And KC_ALT) <> 0) And ((Fl And KC_CHAR) <> 0) And (Cc > 32) And DoMnem(Chr(Cc And 255)) Then
           MainProc := 1
         Else If (Page = 2) And ((Fl And KC_VIRTUALKEY) <> 0) And ((Vk = VK_ENTER) Or (Vk = VK_NEWLINE)) And
                 (WinQueryFocus(HWND_DESKTOP) = EvFile) And (EvFile <> 0) Then
@@ -1907,16 +1940,283 @@ Begin
 End;
 
 { ==================================================================== }
+{ Ligne de commande (demande 189) : SOUND /? et les reglages            }
+{ ==================================================================== }
+
+{ Les reglages sont d'abord faits dans une copie (CliV) : si un
+  parametre est faux, rien n'est change ; sinon seules les valeurs qui
+  different sont envoyees a MDM.DLL, puis ecrites dans OS2.INI. }
+
+Var
+  CliV, CliOld : Array[0..MX_N - 1] Of LongInt;
+  CliErr : Boolean;
+
+Procedure CliMsg(S : String);
+Begin
+  WriteLn(S);
+End;
+
+Procedure CliBad(S : String);
+Begin
+  If Not CliErr Then CliMsg('SOUND : ' + S);
+  CliErr := True;
+End;
+
+Function OnOff(V : LongInt) : String;
+Begin
+  If V <> 0 Then OnOff := 'oui' Else OnOff := 'non';
+End;
+
+Procedure CliHelp;
+Begin
+  { 21 lignes de 79 colonnes au plus : tient dans un ecran de 25 lignes }
+  CliMsg('SOUND [/PAGE:n]   carnet Son (page 1 Volume, 2 '#144'galiseur, 3 Sons, 4 Mat'#130'riel)');
+  CliMsg('SOUND /VOLUME     petite fen'#136'tre Volume (bouton du LaunchPad)');
+  CliMsg('SOUND r'#130'glages... change les r'#130'glages sans fen'#136'tre, puis affiche l'''#130'tat :');
+  CliMsg('  /GENERAL:n  (ou /VOL:n)  volume g'#130'n'#130'ral, 0 '#133' 100');
+  CliMsg('  /BALANCE:n              0 = gauche, 50 = centre, 100 = droite');
+  CliMsg('  /MUET[:OUI|NON]         couper ou rendre le son');
+  CliMsg('  /NUMERIQUE:n /SYNTHE:n /CD:n /LIGNE:n /MICRO:n   volume d''une source');
+  CliMsg('  /EGALISEUR:OUI|NON      activer l'''#130'galiseur');
+  CliMsg('  /PREAMPLI:n             pr'#130'amplification, -12 '#133' +12 dB');
+  CliMsg('  /EQ:b1,b2,...,b10       les dix bandes (31 Hz '#133' 16 kHz), -12 '#133' +12 dB');
+  CliMsg('  /BANDE:f:n              une bande : f = 31 62 125 250 500 1k 2k 4k 8k 16k');
+  CliMsg('  /PREREGLAGE:nom         Plat Rock Pop Jazz Classique Voix Graves+ Aigus+');
+  CliMsg('  /SONS:OUI|NON           sons du syst'#138'me ; /VOLSONS:n leur volume');
+  CliMsg('  /DEFAUT                 volumes et '#130'galiseur d''origine');
+  CliMsg('  /ETAT                   affiche les r'#130'glages sans rien changer');
+  CliMsg('Un volume pr'#130'c'#130'd'#130' de + ou - est relatif : /GENERAL:+10, /GENERAL:-10.');
+  CliMsg('Exemples : SOUND /GENERAL:60 /BALANCE:50   SOUND /PREREGLAGE:ROCK');
+  CliMsg('           SOUND /EQ:4,3,2,0,0,0,0,2,3,4   SOUND /BANDE:1K:-3 /MUET:NON');
+  CliMsg('SOUND /TEST : essai sans fen'#136'tre (r'#130'sultats sur COM1) ; SOUND /? : cette aide.');
+End;
+
+Procedure CliState;
+Var K : LongInt; S : String;
+Begin
+  CliMsg('Son - r'#130'glages (MDM.DLL) :');
+  CliMsg('  Volume g'#130'n'#130'ral : ' + IStr(MixGet(MX_MASTER)) + ' %   balance : ' + IStr(MixGet(MX_BAL)) +
+         '   muet : ' + OnOff(MixGet(MX_MUTE)));
+  CliMsg('  Sources : num'#130'rique ' + IStr(MixGet(MX_WAVE)) + ' %, synth'#130' ' + IStr(MixGet(MX_SYNTH)) +
+         ' %, CD ' + IStr(MixGet(MX_CD)) + ' %, ligne ' + IStr(MixGet(MX_LINE)) + ' %, micro ' +
+         IStr(MixGet(MX_MIC)) + ' %');
+  CliMsg('  '#144'galiseur : ' + OnOff(MixGet(MX_EQON)) + ', pr'#130'amplification ' + DbStr(MixGet(MX_PREAMP)) + ' dB');
+  S := '  Bandes (dB) :';
+  For K := 0 To 4 Do S := S + ' ' + EqLabel[K] + ' ' + DbStr(MixGet(MX_EQ0 + K)) + ',';
+  CliMsg(S);
+  S := '               ';
+  For K := 5 To 9 Do
+  Begin
+    S := S + ' ' + EqLabel[K] + ' ' + DbStr(MixGet(MX_EQ0 + K));
+    If K < 9 Then S := S + ',';
+  End;
+  CliMsg(S);
+  CliMsg('  Sons du syst'#138'me : ' + OnOff(MixGet(MX_SYSON)) + ', volume ' + IStr(MixGet(MX_SYSVOL)) + ' %');
+End;
+
+{ entier signe ; Ok faux si le texte n'est pas un nombre }
+Function CliInt(A : String; Var V : LongInt) : Boolean;
+Var C : Integer;
+Begin
+  V := 0;
+  If (A <> '') And (A[1] = '+') Then Delete(A, 1, 1);
+  If A = '' Then
+  Begin
+    CliInt := False;
+    Exit;
+  End;
+  Val(A, V, C);
+  CliInt := C = 0;
+End;
+
+{ volume 0 a 100, absolu ou relatif (+n, -n) }
+Procedure CliVol(K : LongInt; Nom, A : String);
+Var V : LongInt;
+Begin
+  If Not CliInt(A, V) Then
+  Begin
+    CliBad(Nom + ' : nombre attendu (0 '#133' 100), et non "' + A + '".');
+    Exit;
+  End;
+  If (A[1] = '+') Or (A[1] = '-') Then
+  Begin
+    V := CliV[K] + V;
+    If V < 0 Then V := 0;
+    If V > 100 Then V := 100;
+  End
+  Else If (V < 0) Or (V > 100) Then
+  Begin
+    CliBad(Nom + ' : ' + IStr(V) + ' hors de 0 '#133' 100.');
+    Exit;
+  End;
+  CliV[K] := V;
+End;
+
+{ dB de -12 a +12 }
+Procedure CliDb(K : LongInt; Nom, A : String);
+Var V : LongInt;
+Begin
+  If Not CliInt(A, V) Then CliBad(Nom + ' : nombre de dB attendu (-12 '#133' +12), et non "' + A + '".')
+  Else If (V < -12) Or (V > 12) Then CliBad(Nom + ' : ' + DbStr(V) + ' dB hors de -12 '#133' +12.')
+  Else CliV[K] := V;
+End;
+
+{ OUI/NON (vide = OUI) }
+Procedure CliYes(K : LongInt; Nom, A : String);
+Begin
+  If (A = '') Or (A = 'OUI') Or (A = 'O') Or (A = 'ON') Or (A = '1') Or (A = 'YES') Then CliV[K] := 1
+  Else If (A = 'NON') Or (A = 'N') Or (A = 'OFF') Or (A = '0') Or (A = 'NO') Then CliV[K] := 0
+  Else CliBad(Nom + ' : OUI ou NON attendu, et non "' + A + '".');
+End;
+
+{ bande : 31 ... 16K, ou 1 a 10 }
+Function CliBand(A : String) : LongInt;
+Var K, V : LongInt;
+Begin
+  CliBand := -1;
+  For K := 0 To 9 Do
+    If A = UpStr(EqLabel[K]) Then CliBand := K;
+  If (A = '16000') Then CliBand := 9;
+  If (A = '1000') Then CliBand := 5;
+  If (A = '2000') Then CliBand := 6;
+  If (A = '4000') Then CliBand := 7;
+  If (A = '8000') Then CliBand := 8;
+  If (A = '63') Then CliBand := 1;
+  If CliInt(A, V) And (V >= 1) And (V <= 10) Then CliBand := V - 1;
+End;
+
+Function NoSpace(S : String) : String;
+Var R : String; K : LongInt;
+Begin
+  R := '';
+  For K := 1 To Length(S) Do
+    If S[K] <> ' ' Then R := R + S[K];
+  NoSpace := R;
+End;
+
+{ rend le code de sortie : 0 bon, 1 erreur }
+Function RunCli : LongInt;
+Var K, J, P, M, B : LongInt; S, Nom, A, T : String; Show : Boolean;
+Begin
+  CliErr := False; Show := False;
+  For K := 0 To MX_N - 1 Do
+  Begin
+    CliOld[K] := MixGet(K);
+    CliV[K] := CliOld[K];
+  End;
+  For K := 1 To ParamCount Do
+  Begin
+    S := UpStr(ParamStr(K));
+    P := Pos(':', S);
+    If P > 0 Then
+    Begin
+      Nom := Copy(S, 1, P - 1);
+      A := Copy(S, P + 1, 255);
+    End
+    Else
+    Begin
+      Nom := S;
+      A := '';
+    End;
+    If (Nom = '/TEST') Or (Nom = '/VOLUME') Or (Nom = '/PAGE') Then
+      CliBad(Nom + ' ne se combine pas avec les r'#130'glages.')
+    Else If (Nom = '/GENERAL') Or (Nom = '/VOL') Then CliVol(MX_MASTER, 'Volume g'#130'n'#130'ral', A)
+    Else If Nom = '/BALANCE' Then CliVol(MX_BAL, 'Balance', A)
+    Else If (Nom = '/MUET') Or (Nom = '/MUTE') Then CliYes(MX_MUTE, 'Muet', A)
+    Else If Nom = '/NUMERIQUE' Then CliVol(MX_WAVE, 'Son num'#130'rique', A)
+    Else If Nom = '/SYNTHE' Then CliVol(MX_SYNTH, 'Synth'#130, A)
+    Else If Nom = '/CD' Then CliVol(MX_CD, 'CD audio', A)
+    Else If Nom = '/LIGNE' Then CliVol(MX_LINE, 'Ligne', A)
+    Else If Nom = '/MICRO' Then CliVol(MX_MIC, 'Micro', A)
+    Else If Nom = '/EGALISEUR' Then CliYes(MX_EQON, #144'galiseur', A)
+    Else If Nom = '/PREAMPLI' Then CliDb(MX_PREAMP, 'Pr'#130'amplification', A)
+    Else If Nom = '/EQ' Then
+    Begin
+      { dix valeurs separees par des virgules }
+      J := 0;
+      A := A + ',';
+      While (A <> '') And Not CliErr Do
+      Begin
+        P := Pos(',', A);
+        T := Copy(A, 1, P - 1);
+        Delete(A, 1, P);
+        If J > 9 Then CliBad('/EQ : plus de dix bandes.')
+        Else CliDb(MX_EQ0 + J, 'Bande ' + EqLabel[J], T);
+        Inc(J);
+      End;
+      If Not CliErr And (J <> 10) Then CliBad('/EQ : dix bandes attendues (' + IStr(J) + ' donn'#130'es).');
+    End
+    Else If Nom = '/BANDE' Then
+    Begin
+      P := Pos(':', A);
+      If P = 0 Then CliBad('/BANDE:f:n attendu (ex. /BANDE:1K:+3).')
+      Else
+      Begin
+        B := CliBand(Copy(A, 1, P - 1));
+        If B < 0 Then CliBad('/BANDE : bande "' + Copy(A, 1, P - 1) + '" inconnue (31 62 125 250 500 1K 2K 4K 8K 16K).')
+        Else CliDb(MX_EQ0 + B, 'Bande ' + EqLabel[B], Copy(A, P + 1, 255));
+      End;
+    End
+    Else If Nom = '/PREREGLAGE' Then
+    Begin
+      B := -1;
+      For J := 0 To NPRESET - 1 Do
+        If NoSpace(A) = NoSpace(UpStr(PresetName[J])) Then B := J;
+      If B < 0 Then CliBad('pr'#130'r'#130'glage "' + A + '" inconnu (Plat Rock Pop Jazz Classique Voix Graves+ Aigus+).')
+      Else
+      Begin
+        M := 0;
+        For J := 0 To 9 Do
+        Begin
+          CliV[MX_EQ0 + J] := PresetDb[B, J];
+          If PresetDb[B, J] > M Then M := PresetDb[B, J];
+        End;
+        CliV[MX_PREAMP] := -((M + 1) Div 2);
+        CliV[MX_EQON] := 1;
+      End;
+    End
+    Else If Nom = '/SONS' Then CliYes(MX_SYSON, 'Sons du syst'#138'me', A)
+    Else If Nom = '/VOLSONS' Then CliVol(MX_SYSVOL, 'Volume des sons', A)
+    Else If (Nom = '/DEFAUT') Or (Nom = '/DEFAULT') Then
+    Begin
+      CliV[MX_MASTER] := 80; CliV[MX_BAL] := 50; CliV[MX_MUTE] := 0; CliV[MX_WAVE] := 100;
+      CliV[MX_SYNTH] := 80; CliV[MX_CD] := 80; CliV[MX_LINE] := 60; CliV[MX_MIC] := 0;
+      CliV[MX_EQON] := 0; CliV[MX_PREAMP] := 0;
+      For J := 0 To 9 Do CliV[MX_EQ0 + J] := 0;
+    End
+    Else If (Nom = '/ETAT') Or (Nom = '/STATUS') Then Show := True
+    Else CliBad('param'#138'tre inconnu : ' + ParamStr(K) + ' (SOUND /? pour l''aide).');
+    If CliErr Then
+    Begin
+      CliMsg('Aucun r'#130'glage n''a '#130't'#130' chang'#130'.');
+      RunCli := 1;
+      Exit;
+    End;
+  End;
+  M := 0;
+  For K := 0 To MX_N - 1 Do
+    If CliV[K] <> CliOld[K] Then
+    Begin
+      Dummy := MdmMixer(1, K, CliV[K]);
+      Inc(M);
+    End;
+  If M > 0 Then Dummy := MdmMixer(2, 0, 0);
+  CliState;
+  If (M = 0) And Not Show Then CliMsg('(aucun changement)');
+  RunCli := 0;
+End;
+
+{ ==================================================================== }
 { Programme principal                                                   }
 { ==================================================================== }
 
 Var
   Fl, K : LongInt;
   S : String;
-  TestMode : Boolean;
+  TestMode, HelpMode, CliMode : Boolean;
 
 BEGIN
-  TestMode := False; VolMode := False; StartPage := 0;
+  TestMode := False; VolMode := False; StartPage := 0; HelpMode := False; CliMode := False;
   Frame := 0; Client := 0; NSl := 0; NCt := 0; SlDrag := -1; Busy := 0; Modal := False;
   EvSel := 0; EvList := 0; EvFile := 0; TestBuf := 0; TestOn := 0; FmtRate := 0; Dirty := False;
   For K := 1 To ParamCount Do
@@ -1924,8 +2224,17 @@ BEGIN
     S := UpStr(ParamStr(K));
     If S = '/TEST' Then TestMode := True
     Else If S = '/VOLUME' Then VolMode := True
-    Else If Copy(S, 1, 6) = '/PAGE:' Then StartPage := Ord(S[7]) - 49;
+    Else If Copy(S, 1, 6) = '/PAGE:' Then StartPage := Ord(S[7]) - 49
+    Else If (S = '/?') Or (S = '-?') Or (S = '/H') Or (S = '/AIDE') Then HelpMode := True
+    Else CliMode := True;
   End;
+  { SOUND /? : aide ; SOUND /GENERAL:60 ... : reglages sans fenetre (demande 189) }
+  If HelpMode Then
+  Begin
+    CliHelp;
+    Halt(0);
+  End;
+  If CliMode Then Halt(RunCli);
   If TestMode Then
   Begin
     RunTests;
@@ -1966,7 +2275,20 @@ BEGIN
     If NCt > 0 Then Dummy := WinSetFocus(HWND_DESKTOP, CtH[0]);
     Dummy := WinStartTimer(Hab, Client, TM_LOAD, 1000);
   End;
-  While WinGetMsg(Hab, LongInt(@Qmsg), 0, 0, 0) <> 0 Do Dummy := WinDispatchMsg(Hab, LongInt(@Qmsg));
+  { Pg.Prec. et Pg.Suiv. (avec ou sans Ctrl/Alt) changent de page du carnet,
+    quel que soit le controle qui a le focus (curseur, case, bouton, liste) :
+    la touche est prise ici, avant d'etre remise au controle (demande 188) ;
+    pas dans la fenetre Volume ni pendant une boite modale }
+  While WinGetMsg(Hab, LongInt(@Qmsg), 0, 0, 0) <> 0 Do
+    If Not VolMode And Not Modal And (Qmsg[1] = WM_CHAR) And ((Lo16(Qmsg[2]) And KC_KEYUP) = 0) And
+       ((Lo16(Qmsg[2]) And KC_VIRTUALKEY) <> 0) And
+       ((Hi16(Qmsg[3]) = VK_PAGEUP) Or (Hi16(Qmsg[3]) = VK_PAGEDOWN)) And
+       (WinIsChild(Qmsg[0], Frame) <> 0) Then
+    Begin
+      If Hi16(Qmsg[3]) = VK_PAGEDOWN Then ShowPage((Page + 1) Mod NPAGE)
+      Else ShowPage((Page + NPAGE - 1) Mod NPAGE);
+    End
+    Else Dummy := WinDispatchMsg(Hab, LongInt(@Qmsg));
   SaveNow;
   If TestOn <> 0 Then Dummy := MdmVolume(TestOld);
   Dummy := WinDestroyWindow(Frame);

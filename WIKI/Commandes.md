@@ -100,6 +100,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 	<tr><td><b>SETVER</b></td><td>Cette commande permet de gérer la table des versions de DOS (C:\SETVER.DAT) : <code>SETVER [lecteur:chemin]</code> liste la table, <code>SETVER fichier n.nn</code> ajoute une entrée, <code>SETVER fichier /DELETE [/QUIET]</code> l'enlève ; le noyau relit la table et la session DOS rend cette version (INT 21h fonction 30h) au programme nommé.</td></tr>
 	<tr><td><b>SHARE</b></td><td>Cette commande permet d'activer le contrôle du partage des fichiers dans le noyau : <code>SHARE [/F:espace] [/L:verrous]</code> (modes de partage d'OS/2 pour tous les systèmes de fichiers, espace des noms et nombre de verrous limités) ; sans paramètre, elle affiche l'état et les fichiers ouverts.</td></tr>
 	<tr><td><b>SORT</b></td><td>Cette commande permet de trier une fichier texte ASCII et de retourner le résultat. Cette commande est un équivalent de la commande du DOS.</td></tr>
+	<tr><td><b>SOUND</b></td><td>Objet Son du dossier Configuration du système (nouveau, demande 174) ; en ligne de commande (nouveau, demande 189) : règle le volume général, la balance, le son coupé, le volume de chaque source, l'égaliseur (préamplification, dix bandes, préréglages) et les sons du système sans ouvrir de fenêtre, puis affiche l'état ; <code>SOUND /?</code> donne l'aide. Voir <a href="#commande-sound--régler-le-son-et-légaliseur-soundpas">Commande SOUND</a>.</td></tr>
 	<tr><td><b>SQLCMD</b></td><td>SQLCMD : clone de SQL Server en ligne de commande (copie de SQLCMD.PAS de DEV-COOLS) qui lit et écrit directement les fichiers .MDF ; programme séparé, lancé par SQL Developer pour les bases .MDF.</td></tr>
 	<tr><td><b>ST</b></td><td>Zero Scream Tracker (nouveau) : lecteur et éditeur de modules de musique .STM et .MOD en mode texte, à la façon de Scream Tracker 2.2 (plein écran ou fenêtre OS/2, son par MDM.DLL) : <code>ST [fichier]</code>, <code>ST /PLAY fichier</code>, <code>ST /WAV fichier sortie.WAV</code>, <code>ST /TEST</code> ; voir <a href="Programmes-Multimédia#zero-scream-tracker-stpas">Zero Scream Tracker</a>.</td></tr>
 	<tr><td><b>SUBST</b></td><td>Cette commande permet d'associer une lettre d'unité à un répertoire : <code>SUBST X: C:\CHEMIN</code>, <code>SUBST X: /D</code> pour l'enlever, <code>SUBST</code> seul pour la liste (même table du noyau que JOIN), d'après SUBST.PAS de MSDOS-0.</td></tr>
@@ -146,6 +147,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 - [Masques sans extension : DIR A*. et DIR *. (corrigé)](#masques-sans-extension--dir-a-et-dir--corrigé)
 - [Complétion des noms par Tab dans CMD.EXE (nouveau)](#complétion-des-noms-par-tab-dans-cmdexe-nouveau)
 - [Commande SQLCMD : clone de SQL Server pour les fichiers .MDF (SQLCMD.PAS)](#commande-sqlcmd--clone-de-sql-server-pour-les-fichiers-mdf-sqlcmdpas)
+- [Commande SOUND : régler le son et l'égaliseur (SOUND.PAS)](#commande-sound--régler-le-son-et-légaliseur-soundpas)
 
 ## Commande CHKDSK : vérification et correction des disques (CHKDSK.PAS)
 
@@ -1508,3 +1510,35 @@ HELP de CMD.EXE liste maintenant aussi <b>CONDA</b> (111 commandes externes), et
 Description complète : [Zero dBASE](Programmes-Productivité#zero-dbase-dbasepas--bases-de-données-en-mode-texte-façon-dbase-iii-plus).
 
 HELP de CMD.EXE liste maintenant aussi <b>DBASE</b> (113 commandes externes, avec CONDA et ST), et la Référence des commandes (VIEW CMDREF DBASE) a sa page.
+
+## Commande SOUND : régler le son et l'égaliseur (SOUND.PAS)
+
+<b>Nouveau (demande 189).</b> <code>SOUND</code> sans paramètre ouvre toujours l'objet Son (carnet Volume, Égaliseur, Sons, Matériel). Avec des réglages, la commande n'ouvre plus de fenêtre : elle les applique par MDM.DLL (pour tout le système, programmes qui jouent déjà compris), les garde dans OS2.INI comme le carnet, puis affiche l'état. <code>SOUND /?</code> (ou <code>/H</code>, <code>/AIDE</code>) affiche l'aide en un écran.
+
+<img width="720" height="400" alt="SOUND /? dans une session OS/2 plein écran" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SOUND_AIDE.png" />
+
+<table>
+	<tr><th>Paramètre</th><th>Effet</th></tr>
+	<tr><td><code>/GENERAL:n</code> (ou <code>/VOL:n</code>)</td><td>volume général, 0 à 100 ; <code>+n</code> ou <code>-n</code> : relatif (<code>/GENERAL:-10</code>)</td></tr>
+	<tr><td><code>/BALANCE:n</code></td><td>0 = gauche, 50 = centre, 100 = droite (relatif aussi)</td></tr>
+	<tr><td><code>/MUET[:OUI|NON]</code> (ou <code>/MUTE</code>)</td><td>couper ou rendre le son (sans valeur : couper)</td></tr>
+	<tr><td><code>/NUMERIQUE:n</code>, <code>/SYNTHE:n</code>, <code>/CD:n</code>, <code>/LIGNE:n</code>, <code>/MICRO:n</code></td><td>volume de chaque source, 0 à 100</td></tr>
+	<tr><td><code>/EGALISEUR:OUI|NON</code></td><td>activer l'égaliseur</td></tr>
+	<tr><td><code>/PREAMPLI:n</code></td><td>préamplification, -12 à +12 dB</td></tr>
+	<tr><td><code>/EQ:b1,...,b10</code></td><td>les dix bandes (31, 62, 125, 250, 500 Hz, 1, 2, 4, 8, 16 kHz), -12 à +12 dB</td></tr>
+	<tr><td><code>/BANDE:f:n</code></td><td>une seule bande : <code>f</code> = 31, 62, 125, 250, 500, 1K, 2K, 4K, 8K, 16K (ou 1000, 16000...) ou son rang 1 à 10</td></tr>
+	<tr><td><code>/PREREGLAGE:nom</code></td><td>Plat, Rock, Pop, Jazz, Classique, Voix, Graves+, Aigus+ : bandes et préamplification du préréglage du carnet, égaliseur activé</td></tr>
+	<tr><td><code>/SONS:OUI|NON</code>, <code>/VOLSONS:n</code></td><td>sons du système et leur volume</td></tr>
+	<tr><td><code>/DEFAUT</code></td><td>volumes d'origine (80, balance 50, son rendu, numérique 100, synthé et CD 80, ligne 60, micro 0), égaliseur arrêté et à plat</td></tr>
+	<tr><td><code>/ETAT</code> (ou <code>/STATUS</code>)</td><td>affiche les réglages sans rien changer</td></tr>
+</table>
+
+Les paramètres sont lus dans l'ordre (<code>/DEFAUT /GENERAL:60</code> remet tout à l'origine puis met le volume à 60) ; les mots OUI/NON acceptent aussi O, N, ON, OFF, 1, 0. Si un paramètre est faux (valeur hors limites, bande inconnue, dix bandes attendues, paramètre inconnu), un message le dit, suivi de « Aucun réglage n'a été changé. » : rien n'est appliqué, même les paramètres justes de la même ligne, et le code de retour est 1 (0 sinon, utilisable dans un .CMD avec <code>&amp;&amp;</code> et <code>||</code>). <code>/TEST</code>, <code>/VOLUME</code> et <code>/PAGE:n</code> gardent leur sens et ne se mêlent pas aux réglages.
+
+<img width="720" height="400" alt="SOUND /GENERAL:45 /BALANCE:30 /MUET /PREREGLAGE:JAZZ et l'état affiché" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SOUND_REGLAGES.png" />
+
+Le carnet ouvert ensuite (<code>SOUND /PAGE:2</code>) montre les réglages faits en ligne de commande : égaliseur activé, préamplification -2 dB, bandes du préréglage Jazz.
+
+<img width="640" height="480" alt="Page Égaliseur de l'objet Son après SOUND /PREREGLAGE:JAZZ" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SOUND_CLI_JAZZ.png" />
+
+Essais (QEMU, session OS/2 plein écran) : <code>SOUND /?</code> ; <code>SOUND /GENERAL:60 /BALANCE:+10 /PREREGLAGE:ROCK</code> (général 60, balance 60, égaliseur activé, préamplification -3 dB, bandes Rock) ; <code>SOUND /BANDE:1K:-3 /MUET /VOLSONS:-30</code> ; les erreurs <code>/GENERAL:150</code>, <code>/EQ:1,2,3</code> et <code>/BIDON</code> (message, rien de changé) ; <code>SOUND /ETAT</code>. HELP de CMD.EXE liste maintenant <b>SOUND</b> (114 commandes externes) et la Référence des commandes (VIEW CMDREF SOUND) a sa page. Description de l'objet : [Son](Programmes-Système#son-soundpas-nouveau-demande-174).

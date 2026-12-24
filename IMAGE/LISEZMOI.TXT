@@ -8630,4 +8630,20 @@ Limites : essaye dans QEMU seulement (AC'97, SB16, ES1370) ; les
 sources analogiques n'ont pas pu etre ecoutees ; avec MDMPLAY un
 reglage s'entend environ 0,37 s apres le geste ; un LaunchPad deja
 personnalise ne recoit pas l'objet Volume.
+Corrige (demande 188) : un clic sur un onglet change de page, et
+Pg.Suiv. / Pg.Prec. passent a la page suivante ou precedente meme quand
+un curseur a le focus (Ctrl+fleches : grand pas sur un curseur).
+Nouveau (demande 189) : reglages en ligne de commande, sans fenetre,
+appliques par MDM.DLL et gardes dans OS2.INI, puis l'etat est affiche :
+  SOUND /?                       aide
+  SOUND /GENERAL:60 /BALANCE:50  volume general et balance (+n/-n relatif)
+  SOUND /MUET[:OUI|NON]          couper ou rendre le son
+  SOUND /NUMERIQUE:n /SYNTHE:n /CD:n /LIGNE:n /MICRO:n
+  SOUND /EGALISEUR:OUI /PREAMPLI:-3 /EQ:b1,...,b10 /BANDE:1K:-3
+  SOUND /PREREGLAGE:ROCK         Plat Rock Pop Jazz Classique Voix
+                                 Graves+ Aigus+
+  SOUND /SONS:OUI /VOLSONS:80    sons du systeme
+  SOUND /DEFAUT                  reglages d'origine
+  SOUND /ETAT                    afficher l'etat
+Un parametre faux ne change rien (code de retour 1).
   OS2PC SOUND.PAS                           -> SOUND.EXE
