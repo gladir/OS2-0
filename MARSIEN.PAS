@@ -140,6 +140,8 @@ Const
   OutRate = 44100;
   RingS = 8192;                   { anneau : 8192 echantillons (0,74 s) }
   RingBytes = RingS * 16;         { 4 trames de 4 octets par echantillon }
+  SndLead = 2400;                 { avance ecrite a chaque tic : 0,22 s }
+  SndSlack = 400;                 { avance toleree en plus (36 ms) }
   { musique : une croche = 3150 echantillons (105 a la noire) }
   MStep = 3150;
   NBar = 24;
@@ -1272,8 +1274,8 @@ Begin
   If ((SoundOn = 0) And (MusicOn = 0)) Or (TestMode <> 0) Or (FnStream = 0) Then Exit;
   FillChar(SRing, RingBytes, 0); LastL := 0; LastR := 0;
   { un peu de son d'avance avant de lancer le flux }
-  Synth(2400);
-  Fed := 2400;
+  Synth(SndLead);
+  Fed := SndLead;
   SndT0 := NowMs;
   If DllCall5(FnStream, LongInt(@SRing), RingBytes, OutRate, 16, 2) = 0 Then
   Begin
@@ -1312,17 +1314,22 @@ Begin
     Exit;
   End;
   Played := Played Div 16;
-  Target := (NowMs - SndT0) * (SndRate Div 25) Div 40 + 2400;
-  If Target < Played + 2400 Then
+  Target := (NowMs - SndT0) * (SndRate Div 25) Div 40 + SndLead;
+  If Target < Played + SndLead Then
   Begin
-    Target := Played + 2400;
-    SndT0 := NowMs - (Target - 2400) * 40 Div (SndRate Div 25);
+    Target := Played + SndLead;
+    SndT0 := NowMs - (Target - SndLead) * 40 Div (SndRate Div 25);
   End;
-  Lim := Played + RingS - 256;
+  { ni trop en avance : MDM.DLL rend la position exacte (demande 167),
+    l'horloge est recalee si elle devance la position jouee de plus de
+    SndSlack (demarrage de la carte, derive), sinon le retard des
+    bruitages grandirait }
+  Lim := Played + SndLead + SndSlack;
+  If Lim > Played + RingS - 256 Then Lim := Played + RingS - 256;
   If Target > Lim Then
   Begin
     Target := Lim;
-    SndT0 := NowMs - (Target - 2400) * 40 Div (SndRate Div 25);
+    SndT0 := NowMs - (Target - SndLead) * 40 Div (SndRate Div 25);
   End;
   N := Target - Fed;
   If N > 4000 Then N := 4000;

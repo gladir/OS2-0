@@ -230,6 +230,35 @@ qemu-system-i386 -m 64 -cdrom IMAGE/OS2CD.ISO -boot d -audiodev pa,id=son -devic
 
 Les sons <b>DEMARRE.WAV</b> (carillon, 22 050 Hz, 16 bits, mono) et <b>CLOCHE.WAV</b> (11 025 Hz, 8 bits, stéréo) de <b>IMAGE/SONS</b> sont des sons originaux synthétisés. Écrire ces programmes a fait apparaître d'autres pièges d'OS2PC : <code>Detect</code> (constante de l'unité Graph) et <code>Mem</code> (tableau de Turbo Pascal) sont des noms réservés qui ne peuvent pas nommer une fonction ou une variable.
 
+<b>Corrigé (demande 167) : retard des flux MDMSTREAM.</b> Un programme qui joue en flux (<code>MDMSTREAM</code>, <code>MDMFEED</code> : jeux avec musique, émulateurs, lecteurs) entendait ses bruitages avec près d'une demi-seconde de retard. MDM.DLL remplissait <b>tout</b> l'anneau de la carte (64 Ko, soit 0,37 s à 44 100 Hz, 16 bits, stéréo) : quand le programme n'avait pas encore écrit la suite, il complétait par du silence, et le son écrit ensuite passait derrière ce silence. Le retard était donc celui de l'anneau de la carte plus l'avance du programme. MDM.DLL fait maintenant ceci :
+
+<ul>
+	<li>Tout le son que le programme a déjà annoncé par <code>MDMFEED</code> est copié aussitôt dans la carte (jusqu'aux 7/8 de l'anneau). Le silence, en revanche, n'est ajouté que pour garder une <b>petite avance</b> : <b>40 ms</b> par défaut (AC'97, AudioPCI), <b>60 ms</b> avec la Sound Blaster, dont le DMA avance par blocs. Cette marge se règle par <code>SET AUDIOLEAD=ms</code> dans CONFIG.SYS (de 10 à 300). Le retard d'un bruitage est donc l'avance que le programme choisit lui-même, et le son déjà écrit protège autant qu'avant contre un dessin qui prive le fil du flux du processeur.</li>
+	<li>Le son déjà joué est effacé derrière la carte. Si le fil de MDM passe trop tard, la carte joue ce silence (et non un vieux morceau de l'anneau), puis l'écriture repart de la position de la carte.</li>
+	<li>La position rendue par <code>MDMFEED</code> et <code>MDMPOSITION</code> compte exactement le silence ajouté. MDM garde la liste des silences pas encore joués, alors qu'avant il les retirait dès leur écriture, avec jusqu'à 0,37 s d'erreur.</li>
+	<li>Une position de la carte qui recule est écartée : si la carte semble avoir avancé de plus des 7/8 de l'anneau d'un coup alors qu'elle n'a pas pu jouer autant depuis la lecture précédente (horloge du système, + 0,1 s), MDM ignore cette lecture. ICHAUDIO.DLL lisait CIV puis PICB ; si le contrôleur changeait de descripteur entre les deux lectures, la position reculait d'un bloc et MDM croyait que la carte avait fait un tour d'anneau entier. Il réécrivait alors 0,37 s, presque tout en silence : c'est l'explication la plus probable des trous de 0,36 à 0,37 s (exactement un anneau) entendus de temps en temps dans la musique, qui ont disparu. ICHAUDIO relit maintenant PICB si CIV a changé.</li>
+</ul>
+
+L'interface ne change pas (mêmes points d'entrée, mêmes paramètres). <code>MDMPLAY</code> et les commandes MCI gardent leur fonctionnement (seul l'écart des positions qui reculent les concerne aussi) : TESTMDM donne le même résultat qu'avant (36 essais réussis ; les 4 essais d'enregistrement échouent avant comme après, la sortie WAV de QEMU n'ayant pas d'entrée). Mesures réelles dans QEMU (sortie <code>-audiodev wav</code>), Mahjongg avec la musique, 10 touches Entrée et Échap. Le retard est compté depuis la touche jusqu'au bruitage dans le fichier WAV ; sans musique, par <code>MDMPLAY</code>, il est de 25 ms. « Après » comprend aussi le réglage de Mahjongg (91 ms d'avance au lieu de 0,15 s) ; avec la seule correction de MDM, il était de 230 ms (AC97) :
+
+<table>
+	<tr><th>Carte (pilote)</th><th>Avant</th><th>Après</th></tr>
+	<tr><td>AC97 (ICHAUDIO)</td><td>488 ms (442 à 512)</td><td>127 ms (120 à 140)</td></tr>
+	<tr><td>Sound Blaster 16 (SBAUDIO)</td><td>580 ms (569 à 592)</td><td>137 et 146 ms (115 à 160)</td></tr>
+	<tr><td>ES1370 (ESAUDIO)</td><td>568 ms (554 à 582)</td><td>124 ms (113 à 140)</td></tr>
+</table>
+
+Continuité (silences de plus de 3 ms dans le fichier WAV) :
+
+<ul>
+	<li><b>Mahjongg laissé seul 200 s</b> (AC97) : avant, 3 trous de 361 à 370 ms ; après, aucun.</li>
+	<li><b>Essai de 52 s</b> (touches, trois nouvelles donnes, menus) : avant, un trou de 44 ms (AC97) ; après, aucun avec les trois cartes.</li>
+	<li><b>Les bulles du marsien</b> : retard d'une bulle de 522 ms avant et de 261 ms après (325 ms avec la seule correction de MDM). Les 40 premières secondes de jeu avec la musique avaient 8 trous (jusqu'à 331 ms) ; il n'y en a plus aucun.</li>
+	<li><b>Lecteur MP3</b> (AURORE.MP3, AC97) : avant, 407 ms de silence au départ et 198 silences pendant le morceau (saccades) ; après, 75 ms au départ et seulement les 14 silences de la musique elle-même, qu'on retrouve aux mêmes endroits avant la correction. La fin du morceau est toujours détectée.</li>
+</ul>
+
+Les programmes à flux profitent de la correction sans que leur source change : L'Apocalypse des Smilings, Test de conduite, émulateurs (NES, PS1, Amiga, Apple II, Atari ST, C64), Lecteur MP3, Visionneuse vidéo, Téléviseur. Avec la seule correction de MDM, le retard a baissé de 0,26 s dans Mahjongg (de 488 à 230 ms) et de 0,2 s dans Les bulles du marsien ; ces deux jeux ont aussi été ajustés (voir [Jeux](Programmes-Jeux)). Parmi les programmes non modifiés, seul le Lecteur MP3 a été essayé (plus haut).
+
 ## Carte son : détection, Gestionnaire de périphériques et installation
 
 
