@@ -172,7 +172,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>EDIT.PAS</b></td>
-			<td>Commande EDIT (objet Edit (mode texte) du dossier Productivité) : éditeur de texte plein écran en mode texte, portage d'EDIT.PAS du dépôt Pasdows95 (clone de l'éditeur de MS-DOS) avec ses menus Fichier, Edition, Recherche, Vue, Options et Aide ; en session plein écran (souris) ou dans une fenêtre OS/2 ; sélection, presse-papiers du système, recherche et remplacement, fenêtre fragmentée, impression ; <code>EDIT /TEST</code> (essais sur COM1).</td>
+			<td>Commande EDIT (objet Edit (mode texte) du dossier Productivité) : éditeur de texte plein écran en mode texte, portage d'EDIT.PAS du dépôt Pasdows95 (clone de l'éditeur de MS-DOS) avec ses menus Fichier, Edition, Recherche, Vue, Options et Aide ; en session plein écran ou dans une fenêtre OS/2, avec la souris dans les deux cas (menus, texte, barres de défilement, boîtes : demande 207) ; sélection, presse-papiers du système, recherche et remplacement, fenêtre fragmentée, impression ; <code>EDIT /TEST</code> (essais sur COM1).</td>
 		</tr>
 		<tr>
 			<td><b>EDLIN.PAS</b></td>
