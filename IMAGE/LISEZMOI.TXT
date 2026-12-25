@@ -8168,6 +8168,37 @@ TURBO /TEST : 61 essais (editeur, recherche, evaluateur, aide,
 compilation et execution par OS2PC, Grep, position d'une erreur) sur
 COM1.
 
+Boreal Pascal (BP.EXE, dossier Developer Kit)
+---------------------------------------------
+
+Environnement de developpement integre en mode texte (source BP.PAS, un
+seul fichier compile par OS2PC) dans l'esprit de BP.EXE de Borland
+Pascal 7, en francais, version 7.0 ; il compile avec OS2PC.EXE.
+BP [fichier...] [/TEST] [/NAVTEST:fichier [/TRACE[:NOM]]]. Il reprend
+tout Zero Turbo Pascal et ajoute :
+  - le menu systeme (Alt+Espace) : A propos, Rafraichir, Effacer le
+    bureau, Grep et les outils ; Outils MASM (Maj+F3) et Zero Turbo
+    Debugger (Maj+F4) ;
+  - le navigateur d'objets : Chercher -> Objets (arbre de l'heritage),
+    Unites, Globaux, Symbole... ; fenetre d'un symbole avec les volets
+    Portee, Heritage ou Dependances, References (chaque occurrence, avec
+    saut au source) ; Retour arriere = navigateur precedent ; Options ->
+    Navigateur. Un analyseur Pascal ecrit dans BP.PAS suit les Uses, les
+    inclusions et la compilation conditionnelle de la cible ; le projet
+    MonsterBook (262 fichiers, 212983 lignes) donne 38140 symboles et
+    294281 references en 21 secondes ;
+  - Compiler -> Cible : OS/2 PE, OS/2 LX, MS-DOS mode reel (-CD :
+    demande l'OS2PC hote, construit par Free Pascal ; OS2PC.EXE
+    d'OS2-Zero n'a pas le moteur DOS 16 bits, BP le dit et ne lance pas
+    la compilation), mode protege (-CP, symbole DPMI), Windows 3.0, Win32 ;
+  - les programmes a unites : OS2PC ne compile pas les unites d'un
+    projet ; BP les reunit dans un seul source (BP$$$.PAS) et ramene
+    chaque message d'erreur a la ligne de son unite ;
+  - Ctrl+Entree ouvre le fichier sous le curseur (inclusion, unite) ;
+    le bureau BP.DSK garde aussi les navigateurs ouverts.
+BP /TEST : 88 essais sur COM1 (ceux de TURBO, un programme a unite
+compile et execute, le navigateur, le bureau, la cible -CD).
+
 OS2-Zero Debugger : /ARRET:Main (corrige)
 -----------------------------------------
 OS2DBG /ARRET:Main programme (utilise par Pascal Developer pour F7 et

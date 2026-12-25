@@ -567,6 +567,10 @@ Const
     OS2PC : ecran bleu a double cadre blanc, barre de menus grise, lignes de
     code et boite grise de compilation au bouton vert }
   IC_TURBO = 310;
+  { Developer Kit : Boreal Pascal (BP.PAS), EDI texte a la facon de BP.EXE
+    de Borland Pascal 7 : ecran bleu, barre de menus grise, fenetre du
+    navigateur d'objets cyan (arbre de l'heritage en blanc et jaune) }
+  IC_BP = 311;
   { Developer Kit : Zero QuickPascal (QP.PAS), EDI texte qui compile avec
     OS2PC --quickpascal : ecran de l'EDI (barre de menus grise, aide noire
     a fleches vertes en haut, editeur bleu en bas) }
@@ -24123,6 +24127,11 @@ Begin
           qui compile par OS2PC }
         If FileExists('C:\TURBO.EXE') Then
           Dummy := NewItem(V, IC_TURBO, OB_GAME, 'Zero Turbo Pascal', 'C:\TURBO.EXE');
+        { Boreal Pascal : EDI texte a la facon de BP.EXE (Borland Pascal 7),
+          compile par OS2PC, navigateur d'objets (unites, objets, symboles,
+          references croisees) }
+        If FileExists('C:\BP.EXE') Then
+          Dummy := NewItem(V, IC_BP, OB_GAME, 'Bor'#130'al Pascal', 'C:\BP.EXE');
         { Zero QuickPascal : EDI texte a la facon de QuickPascal (plein
           ecran ou fenetre OS/2), compile avec OS2PC --quickpascal,
           exemples dans C:\QP }
@@ -27975,6 +27984,32 @@ Begin
         GLn(Hps, X + 7, Y + 12, X + 12, Y + 12, CLR_WHITE);
         FBox(Hps, X + 14, Y + 9, X + 29, Y + 15, CLR_PALEGRAY, CLR_BLACK);
         GBox(Hps, X + 18, Y + 10, X + 25, Y + 11, CLR_GREEN, DRO_FILL);
+        GBox(Hps, X + 2, Y + 4, X + 29, Y + 4, CLR_CYAN, DRO_FILL);
+      End;
+    IC_BP :
+      Begin
+        { ecran bleu de Boreal Pascal : barre de menus grise, fenetre du
+          navigateur d'objets cyan a double cadre blanc, arbre de
+          l'heritage (racine jaune, branches blanches) }
+        FBox(Hps, X + 1, Y + 3, X + 30, Y + 28, CLR_DARKBLUE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 24, X + 29, Y + 27, CLR_PALEGRAY, DRO_FILL);
+        GLn(Hps, X + 3, Y + 26, X + 4, Y + 26, CLR_BLACK);
+        GLn(Hps, X + 8, Y + 26, X + 9, Y + 26, CLR_RED);
+        GLn(Hps, X + 14, Y + 26, X + 15, Y + 26, CLR_RED);
+        GLn(Hps, X + 20, Y + 26, X + 21, Y + 26, CLR_RED);
+        GLn(Hps, X + 4, Y + 20, X + 12, Y + 20, CLR_WHITE);
+        GLn(Hps, X + 4, Y + 17, X + 9, Y + 17, CLR_YELLOW);
+        GBox(Hps, X + 9, Y + 5, X + 29, Y + 22, CLR_CYAN, DRO_FILL);
+        GBox(Hps, X + 9, Y + 5, X + 29, Y + 22, CLR_WHITE, DRO_OUTLINE);
+        GBox(Hps, X + 10, Y + 6, X + 28, Y + 21, CLR_WHITE, DRO_OUTLINE);
+        GLn(Hps, X + 12, Y + 18, X + 18, Y + 18, CLR_YELLOW);
+        GLn(Hps, X + 13, Y + 17, X + 13, Y + 9, CLR_BLACK);
+        GLn(Hps, X + 13, Y + 15, X + 16, Y + 15, CLR_BLACK);
+        GLn(Hps, X + 17, Y + 15, X + 25, Y + 15, CLR_WHITE);
+        GLn(Hps, X + 13, Y + 12, X + 16, Y + 12, CLR_BLACK);
+        GLn(Hps, X + 17, Y + 12, X + 23, Y + 12, CLR_WHITE);
+        GLn(Hps, X + 13, Y + 9, X + 16, Y + 9, CLR_BLACK);
+        GLn(Hps, X + 17, Y + 9, X + 26, Y + 9, CLR_WHITE);
         GBox(Hps, X + 2, Y + 4, X + 29, Y + 4, CLR_CYAN, DRO_FILL);
       End;
     IC_QP :
