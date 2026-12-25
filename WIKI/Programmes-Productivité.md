@@ -541,13 +541,17 @@ Essais dans QEMU : <code>AUTRACAD /TEST</code> réussissait ses 24 essais (27 de
 
 ## Edit (EDIT.PAS) : éditeur en mode texte de Pasdows95
 
-Le dossier <b>Productivité</b> contient, après Accès, l'objet <b>Edit (mode texte)</b> (<code>EDIT.EXE</code>, source [EDIT.PAS](https://github.com/gladir/OS2-0/blob/main/EDIT.PAS), un seul fichier ; icône d'un petit écran noir en mode texte, avec barre de menus et ligne d'état grises). C'est la commande <b>EDIT</b>, portage d'<code>EDIT.PAS</code> du dépôt [Pasdows95](https://github.com/gladir/Pasdows95), un clone de l'éditeur de texte de MS-DOS : il est rangé à côté du Bloc-notes, autre éditeur de texte venu de Pasdows95, mais il reste en mode texte. L'objet l'ouvre dans une <b>fenêtre OS/2</b> ; la même commande tapée dans l'« Invite de commandes OS/2 » l'ouvre en <b>plein écran</b> (avec la souris). Menus Fichier, Edition, Recherche, Vue, Options et Aide, sélection, presse-papiers du système (celui de Presentation Manager), recherche et remplacement, fenêtre fragmentée : tout est décrit dans <a href="Commandes#commande-edit--éditeur-de-texte-plein-écran-editpas">Commande EDIT</a>.
+Le dossier <b>Productivité</b> contient, après Accès, l'objet <b>Edit (mode texte)</b> (<code>EDIT.EXE</code>, source [EDIT.PAS](https://github.com/gladir/OS2-0/blob/main/EDIT.PAS), un seul fichier ; icône d'un petit écran noir en mode texte, avec barre de menus et ligne d'état grises). C'est la commande <b>EDIT</b>, portage d'<code>EDIT.PAS</code> du dépôt [Pasdows95](https://github.com/gladir/Pasdows95), un clone de l'éditeur de texte de MS-DOS : il est rangé à côté du Bloc-notes, autre éditeur de texte venu de Pasdows95, mais il reste en mode texte. L'objet l'ouvre dans une <b>fenêtre OS/2</b> ; la même commande tapée dans l'« Invite de commandes OS/2 » l'ouvre en <b>plein écran</b>. La souris marche dans les deux cas (dans la fenêtre depuis la demande 207). Menus Fichier, Edition, Recherche, Vue, Options et Aide, sélection, presse-papiers du système (celui de Presentation Manager), recherche et remplacement, fenêtre fragmentée : tout est décrit dans <a href="Commandes#commande-edit--éditeur-de-texte-plein-écran-editpas">Commande EDIT</a>.
 
 <img width="640" height="480" alt="L'objet Edit (mode texte) dans le dossier Productivité" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EDIT_PRODUCTIVITE.png" />
 
 <img width="640" height="480" alt="Edit lancé par son objet : fenêtre OS/2, HELLO.PAS dans une fenêtre fragmentée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EDIT_FENETRE.png" />
 
 Essai dans QEMU : l'objet apparaît à la fin du dossier Productivité quand <code>C:\EDIT.EXE</code> existe ; Entrée sur l'objet ouvre EDIT dans une fenêtre OS/2 (titre « Edit (mode texte) ») ; Fichier → Ouvrir, <code>C:\HELLO.PAS</code>, Vue → Fragmente une fenêtre, F6, Ctrl+Fin ; Échap ferme la fenêtre.
+
+<b>Nouveau (demande 207) : la souris dans la fenêtre.</b> L'objet ouvre EDIT dans une fenêtre OS/2, où la souris ne faisait rien : elle sert maintenant comme en plein écran (menus au clic ou en glissant, curseur, sélection en glissant avec défilement automatique, double clic sur un mot, molette, barres de défilement verticale et horizontale, séparation des vues, <code>F1=Aide</code>, boutons, cases et listes des boîtes, double clic dans la liste de la boîte Ouvrir). Détails et captures : <a href="Commandes#commande-edit--éditeur-de-texte-plein-écran-editpas">Commande EDIT</a>.
+
+<img width="640" height="480" alt="Edit (mode texte) dans une fenêtre OS/2 : sélection faite en glissant la souris" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EDIT_SOURIS_FENETRE.png" />
 
 ## Zero 1-2-3 (123.PAS) : tableur en mode texte façon Lotus 1-2-3
 

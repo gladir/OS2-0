@@ -6740,6 +6740,21 @@ automatiques (resultats sur COM1).
 Corrige : dans une fenetre OS/2, Ctrl+fleches, Ctrl+Debut, Ctrl+Fin et
 Maj/Ctrl/Alt+F1..F12 arrivent maintenant aux programmes en mode texte
 (PMVIOP.DLL).
+Nouveau (demande 207) : la souris marche aussi dans une fenetre OS/2
+(file de la console de PMVIOP.DLL ; en plein ecran, MOUCALLS). Clic ou
+glisser sur la barre de menus (relacher sur un article), clic hors du
+menu pour le fermer ; dans le texte : clic (curseur), glisser
+(selection, defilement automatique au bord, meme hors de la fenetre),
+double clic (mot), Maj+clic (etendre), molette. Barres de defilement
+verticale (une par vue) et horizontale (ligne 24, comme l'editeur de
+MS-DOS) : fleches repetees tant que le bouton est tenu, piste = page,
+curseur glisse. Ligne de titre de la vue du bas glissee : taille des
+deux vues. Ligne d'etat : F1=Aide ouvre l'aide, Mode change de mode.
+Boites : boutons (au relachement), cases, choix, champs, listes (clic,
+glisser, double clic = Entree, barre de defilement, molette). EDIT
+/TEST : 40 essais, dont 26 a la souris. PMVIOP.DLL rend maintenant aux
+programmes le relachement, le glisser et la molette, et le second
+appui d'un double clic (WM_BUTTON1DBLCLK, perdu jusqu'ici).
 
 Bash
 ----

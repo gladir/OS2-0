@@ -41,6 +41,17 @@ Library PMVIOP;
   (tout l'ecran s'il n'y en a pas). Le presse-papiers de PM est celui du
   systeme (noyau) et celui de l'hote VirtualBox : voir PMWIN.
 
+  Souris du programme (WinConsoleAttachMouseUser, puis
+  WinConsoleReadPointerEvent) : evenements MOUEVENTINFO comme ceux de
+  MOUCALLS en plein ecran (demande 207) : enfoncement (4, 10h, 40h),
+  deplacement sans bouton (1) ou bouton tenu (2, 8, 20h), relachement
+  (0 : plus aucun bouton ; jamais filtre), molette (100h, 200h : le
+  WM_VSCROLL sans barre de PMWIN, sauf pendant la lecture de
+  l'historique). Pendant un glisser la fenetre retient la souris
+  (WinSetCapture) : hors de la zone client la position est ramenee au
+  bord, et le relachement arrive toujours. Deux deplacements de suite
+  de meme nature sont fondus en un seul dans la file (32 evenements).
+
   Handle de console : 56430001h + rang (16 consoles au plus). Codes
   d'erreur : 0, 6 (handle), 50 (non pris en charge : sessions WIN-OS/2
   "seamless" absentes), 87 (parametre), 170 (focus du clavier pris par un
@@ -111,7 +122,8 @@ Const
   WM_CREATE = $0001; WM_DESTROY = $0002; WM_SIZE = $0007; WM_SETFOCUS = $000F; WM_COMMAND = $0020;
   WM_PAINT = $0023; WM_TIMER = $0024; WM_CLOSE = $0029; WM_MOUSEMOVE = $0070; WM_BUTTON1DOWN = $0071;
   WM_BUTTON1UP = $0072; WM_BUTTON1DBLCLK = $0073; WM_BUTTON2DOWN = $0074; WM_BUTTON2UP = $0075;
-  WM_BUTTON3DOWN = $0077; WM_BUTTON3UP = $0078; WM_CHAR = $007A; WM_BUTTON2CLICK = $0416; WM_CONTEXTMENU = $0424;
+  WM_BUTTON3DOWN = $0077; WM_BUTTON3UP = $0078; WM_CHAR = $007A;
+  WM_BUTTON2DBLCLK = $0076; WM_BUTTON3DBLCLK = $0079; WM_BUTTON2CLICK = $0416; WM_CONTEXTMENU = $0424;
   KC_CHAR = 1; KC_VIRTUALKEY = 2; KC_SHIFT = 8; KC_CTRL = $10; KC_ALT = $20; KC_KEYUP = $40;
   VK_INSERT = $1A;
   VK_BACKSPACE = 5; VK_TAB = 6; VK_BACKTAB = 7; VK_NEWLINE = 8; VK_ESC = $0F; VK_ENTER = $1E;
@@ -141,6 +153,10 @@ Var
   CUse, CPid, CFrame, CClient, CSess, CRows, CCols, CCurR, CCurC, CStatus, CCp, CKbd, CFocus : Array[0..MaxCon - 1] Of LongInt;
   CLock, CMou, CFilter, CPtrR, CPtrC, CXlt, CKH, CKT, CPH, CPT, CMark, CMR1, CMC1, CMR2, CMC2 : Array[0..MaxCon - 1] Of LongInt;
   CBtn : Array[0..MaxCon - 1] Of LongInt;   { boutons (fenetre DOS) }
+  { boutons logiques tenus (1, 2, 4 : boutons 1 a 3 d'OS/2) et souris
+    retenue (WinSetCapture) pendant un glisser, pour la file des
+    evenements de la souris du programme (demande 207) }
+  CPB, CCapt : Array[0..MaxCon - 1] Of LongInt;
   CPLen, CPPos, COldFrame, CSnapR, CSnapC, CFull, CVisR, CVisC, COrgR, COrgC : Array[0..MaxCon - 1] Of LongInt;
   { hauteur de la bande libre sous le texte quand la zone client est plus
     haute que les lignes visibles (fenetre agrandie) : le texte reste en
@@ -659,10 +675,27 @@ Begin
   CKH[I] := N;
 End;
 
+{ evenement de la souris pour le programme (MOUEVENTINFO d'OS/2) : fs
+  1 deplacement sans bouton, 2, 8, 20h deplacement bouton 1, 2, 3 tenu,
+  4, 10h, 40h bouton 1, 2, 3 enfonce (sans deplacement), 0 relachement
+  (plus aucun bouton), 100h et 200h molette vers le haut, vers le bas.
+  Le relachement (0) n'est jamais filtre. Deux deplacements de suite de
+  meme nature n'en font qu'un (la position du dernier) : la file de 32
+  evenements ne se remplit pas pendant un glisser et le relachement
+  n'est pas perdu. }
 Procedure PtrQueue(I, Fs : LongInt);
-Var N : LongInt;
+Var N, L : LongInt;
 Begin
-  If (CMou[I] = 0) Or ((Fs And CFilter[I]) = Fs) Then Exit;
+  If (CMou[I] = 0) Or ((Fs <> 0) And ((Fs And CFilter[I]) = Fs)) Then Exit;
+  If ((Fs And $2B) <> 0) And ((Fs And Not $2B) = 0) And (CPH[I] <> CPT[I]) Then
+  Begin
+    L := I * 32 + ((CPH[I] + 31) And 31);
+    If CPF[L] = Fs Then
+    Begin
+      CPTm[L] := KGetTickCount; CPR[L] := CPtrR[I]; CPC[L] := CPtrC[I];
+      Exit;
+    End;
+  End;
   N := (CPH[I] + 1) And 31;
   If N = CPT[I] Then Exit;
   CPF[I * 32 + CPH[I]] := Fs; CPTm[I * 32 + CPH[I]] := KGetTickCount;
@@ -1234,7 +1267,7 @@ Begin
 End;
 
 Function VioShieldWindowProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
-Var I, Fl, Ch, Sc, Vk, Xt, Fs : LongInt; Mv : Array[0..2] Of LongInt;
+Var I, Fl, Ch, Sc, Vk, Xt, Fs, B : LongInt; Mv : Array[0..2] Of LongInt;
 Begin
   VioShieldWindowProc := 0;
   I := ConOfClient(H);
@@ -1247,6 +1280,15 @@ Begin
   Begin
     VioShieldWindowProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
     Exit;
+  End;
+  { second appui d'un double clic : PMWIN envoie WM_BUTTONxDBLCLK a la
+    place de WM_BUTTONxDOWN ; c'est un appui pour le programme de la
+    session, la machine DOS et le marquage (il etait perdu, et le
+    relachement suivant arrivait sans appui ; demande 207) }
+  Case Msg Of
+    WM_BUTTON1DBLCLK : Msg := WM_BUTTON1DOWN;
+    WM_BUTTON2DBLCLK : Msg := WM_BUTTON2DOWN;
+    WM_BUTTON3DBLCLK : Msg := WM_BUTTON3DOWN;
   End;
   { marquage en cours : souris a MarkingWindowProc }
   If ((CStatus[I] And CS_MARKING) <> 0) And ((Msg = WM_BUTTON1DOWN) Or (Msg = WM_BUTTON1UP) Or (Msg = WM_MOUSEMOVE)) Then
@@ -1348,14 +1390,55 @@ Begin
     WM_MOUSEMOVE, WM_BUTTON1DOWN, WM_BUTTON1UP, WM_BUTTON2DOWN, WM_BUTTON2UP, WM_BUTTON3DOWN, WM_BUTTON3UP :
       Begin
         CPtrC[I] := CellC(I, Mp1); CPtrR[I] := CellR(I, Mp1 Shr 16);
-        Fs := 0;
+        { boutons logiques tenus (bouton 1 et 2 inverses par SwapBtn) }
+        B := 0;
         Case Msg Of
-          WM_MOUSEMOVE : Fs := 1;
-          WM_BUTTON1DOWN : If SwapBtn <> 0 Then Fs := 16 Else Fs := 4;
-          WM_BUTTON2DOWN : If SwapBtn <> 0 Then Fs := 4 Else Fs := 16;
-          WM_BUTTON3DOWN : Fs := 64;
+          WM_BUTTON1DOWN, WM_BUTTON1UP : If SwapBtn <> 0 Then B := 2 Else B := 1;
+          WM_BUTTON2DOWN, WM_BUTTON2UP : If SwapBtn <> 0 Then B := 1 Else B := 2;
+          WM_BUTTON3DOWN, WM_BUTTON3UP : B := 4;
         End;
-        If Fs <> 0 Then PtrQueue(I, Fs);
+        Fs := -1;
+        Case Msg Of
+          WM_MOUSEMOVE :
+            Begin
+              Fs := 0;
+              If (CPB[I] And 1) <> 0 Then Fs := Fs Or 2;
+              If (CPB[I] And 2) <> 0 Then Fs := Fs Or 8;
+              If (CPB[I] And 4) <> 0 Then Fs := Fs Or 32;
+              If Fs = 0 Then Fs := 1;
+            End;
+          WM_BUTTON1DOWN, WM_BUTTON2DOWN, WM_BUTTON3DOWN :
+            Begin
+              CPB[I] := CPB[I] Or B;
+              If B = 1 Then Fs := 4 Else If B = 2 Then Fs := 16 Else Fs := 64;
+            End;
+          WM_BUTTON1UP, WM_BUTTON2UP, WM_BUTTON3UP :
+            If (CPB[I] And B) <> 0 Then
+            Begin
+              CPB[I] := CPB[I] And Not B;
+              { boutons encore tenus (enfonces, sans deplacement), 0 : aucun }
+              Fs := 0;
+              If (CPB[I] And 1) <> 0 Then Fs := Fs Or 4;
+              If (CPB[I] And 2) <> 0 Then Fs := Fs Or 16;
+              If (CPB[I] And 4) <> 0 Then Fs := Fs Or 64;
+            End;
+        End;
+        If Fs >= 0 Then PtrQueue(I, Fs);
+        { glisser : la souris reste a la fenetre hors de la zone client
+          (position ramenee au bord), jusqu'au relachement }
+        If CMou[I] > 0 Then
+        Begin
+          If (CPB[I] <> 0) And (CCapt[I] = 0) Then
+          Begin
+            Dummy := WinSetCapture(HWND_DESKTOP, H);
+            CCapt[I] := 1;
+          End;
+        End;
+        If (CPB[I] = 0) And (CCapt[I] <> 0) Then
+        Begin
+          Dummy := WinSetCapture(HWND_DESKTOP, 0);
+          CCapt[I] := 0;
+        End;
         { session DOS (machine virtuelle) : position et boutons au pilote
           de souris de la machine (INT 33h) }
         If CSess[I] >= 0 Then
@@ -1395,6 +1478,16 @@ Begin
       End;
     WM_VSCROLL :
       Begin
+        { molette (mp1 = 0 : pas la barre de defilement) : au programme qui
+          lit la souris de la console (evenements 100h et 200h), sauf
+          pendant la lecture de l'historique }
+        If (Lo16(Mp1) = 0) And (CMou[I] > 0) And (CBack[I] = 0) And
+           ((Hi16(Mp2) = SB_LINEUP) Or (Hi16(Mp2) = SB_LINEDOWN)) Then
+        Begin
+          If Hi16(Mp2) = SB_LINEUP Then PtrQueue(I, $100) Else PtrQueue(I, $200);
+          VioShieldWindowProc := 1;
+          Exit;
+        End;
         Case Hi16(Mp2) Of
           SB_LINEUP : ScrollBack(I, CBack[I] + 1);
           SB_LINEDOWN : ScrollBack(I, CBack[I] - 1);
@@ -1499,7 +1592,7 @@ Begin
     CRows[F] := MinI(MaxRows, Inf[3]); CCols[F] := MinI(MaxCols, Inf[4]);
   End;
   CCurR[F] := 0; CCurC[F] := 0; CStatus[F] := 0; CCp[F] := 850; CKbd[F] := 0; CFocus[F] := 0; CLock[F] := 0;
-  CMou[F] := 0; CFilter[F] := 0; CPtrR[F] := 0; CPtrC[F] := 0; CBtn[F] := 0; CXlt[F] := 0; CKH[F] := 0; CKT[F] := 0;
+  CMou[F] := 0; CFilter[F] := 0; CPtrR[F] := 0; CPtrC[F] := 0; CBtn[F] := 0; CPB[F] := 0; CCapt[F] := 0; CXlt[F] := 0; CKH[F] := 0; CKT[F] := 0;
   CPH[F] := 0; CPT[F] := 0; CMark[F] := 0; CPLen[F] := 0; CPPos[F] := 0; CSnapR[F] := -1; CSnapC[F] := 0;
   CFull[F] := 1;
   If (Fl And CON_KBD) <> 0 Then CKbd[F] := 1;

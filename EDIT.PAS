@@ -21,8 +21,10 @@
       blanc sur noir) ;
     - ligne 2 : cadre du haut, nom du fichier au centre (SANSNOM1 pour
       un nouveau texte), etoile en colonne 3 quand le texte est modifie ;
-    - lignes 3 a 24 : le texte (78 colonnes) entre deux traits
-      verticaux, gris clair sur noir ;
+    - lignes 3 a 23 : le texte (78 colonnes) entre un trait vertical
+      et la barre de defilement verticale, gris clair sur noir ;
+      ligne 24 : barre de defilement horizontale (comme l'editeur de
+      MS-DOS ; demande 207) ;
     - ligne 25 : ligne d'etat grise : Mode : Insertion ou Ecrasement,
       | Colonne : n, Ligne : n ;
     - menus deroulants encadres, article choisi en blanc sur noir, les
@@ -86,14 +88,30 @@
       du BIOS (00h ou E0h + code de balayage) et etat des touches Maj,
       Ctrl et Alt (fsState) pour la selection par Maj+fleches ; la lettre
       d'Alt+lettre vient de la disposition du clavier (KrnKbdCtl 8) ;
-    - souris (plein ecran) : MouOpen, MouReadEventQue, MouDrawPtr
-      (MOUCALLS.DLL) : clic sur un menu ou un article, curseur place
-      dans le texte, selection en glissant, double clic sur un mot,
-      molette ; boutons et listes des boites ;
-    - la souris et Alt seul (qui ouvre la barre de menus) ne sont lus que
-      lorsque la session a l'ecran (KrnSesCtl 9) : dans une fenetre
-      OS/2, la file de la souris du noyau appartient a Presentation
-      Manager et l'etat des touches est celui de tout le clavier ;
+    - souris en plein ecran : MouOpen, MouReadEventQue, MouDrawPtr
+      (MOUCALLS.DLL, pointeur dessine par MOUCALLS) ; dans une fenetre
+      OS/2 (demande 207) : file de la console de PMVIOP.DLL
+      (ScreenGroupToFPConsole, WinConsoleAttachMouseUser,
+      WinConsoleReadPointerEvent), qui rend les memes evenements
+      (appui, glisser, relachement, molette) en cellules et retient la
+      souris pendant un glisser. Les deux sources passent par MouDecode
+      (appui, glisser, relachement, double clic, molette) et, bouton
+      tenu sans mouvement, WaitEvent rend une repetition toutes les
+      60 ms (apres 350 ms). Ce que fait la souris : clic ou glisser sur
+      la barre de menus (changer de menu bouton enfonce, relacher sur un
+      article), clic hors du menu pour le fermer ; dans le texte, clic
+      (curseur), glisser (selection, defilement automatique au bord),
+      double clic (mot), Maj+clic (etendre la selection), molette (la
+      vue sous le pointeur) ; barres de defilement verticale (une par
+      vue) et horizontale (fleches repetees, piste = page, curseur
+      glisse) ; ligne de titre de la vue du bas glissee (taille des deux
+      vues) ; ligne d'etat (F1=Aide, Mode) ; boites : boutons (actifs au
+      relachement sur le bouton), cases, boutons radio, choix (fleches),
+      champs (curseur), listes (clic, glisser, double clic = Entree,
+      barre de defilement, molette) ; aide : molette et barre ;
+    - Alt seul (qui ouvre la barre de menus) n'est lu que lorsque la
+      session a l'ecran (KrnSesCtl 9) : dans une fenetre OS/2, l'etat
+      des touches est celui de tout le clavier ;
     - fichiers : noms longs et chemins d'OS/2, lecture par blocs de
       32 Ko (CR LF, LF seul ou CR seul, Ctrl+Z final, tabulations
       developpees en espaces comme l'editeur de MS-DOS), ecriture en
@@ -121,8 +139,12 @@
                   fichier avec tabulation et ligne trop longue, frappe,
                   Entree, selection, copier et coller, ecrasement, menus,
                   Recherche, Remplace (tout), fenetre fragmentee, puis
-                  Sauvegarde et verification du fichier ecrit, Sortir
-                  avec la question d'enregistrement (fichiers D:\EDT*.TXT,
+                  Sauvegarde et verification du fichier ecrit ; souris
+                  (evenements bruts simules, decodes comme les vrais :
+                  clic, glisser, double clic, Maj+clic, menus, vues,
+                  molette, barres de defilement, ligne d'etat, aide,
+                  boites, liste de la boite Ouvrir), Sortir avec la
+                  question d'enregistrement (fichiers D:\EDT*.TXT,
                   disque virtuel du CD) *)
 
 Program EDIT;
@@ -259,15 +281,15 @@ Const
   'Light magenta','Yellow','White'
  );
 
- NHelp=40;
+ NHelp=48;
  HelpFr:Array[1..NHelp]of String[80]=(
   'EDIT - touches de l'''#130'diteur',
   '',
   'Menus',
-  '  Alt, F10 ou Alt+lettre   menu : Alt+F Fichier, Alt+E Edition, Alt+R Recherche,',
+  '  Alt, F10 ou Alt+lettre   Alt+F Fichier, Alt+E Edition, Alt+R Recherche,',
   '                           Alt+V Vue, Alt+O Options, Alt+A Aide',
   '  Fl'#138'ches, Entr'#130'e, '#144'chap   choisir un article, fermer le menu',
-  '  Souris (plein '#130'cran)     clic sur un titre ou sur un article',
+  '  Souris                   cliquer/glisser sur un titre, puis sur un article',
   '',
   'D'#130'placements',
   '  Fl'#138'ches                  caract'#138're, ligne',
@@ -277,7 +299,7 @@ Const
   '  Ctrl+D'#130'but, Ctrl+Fin     d'#130'but, fin du texte',
   '  Ctrl+Haut, Ctrl+Bas      faire d'#130'filer le texte d''une ligne',
   '  Ctrl+Pg.Pr'#130'c/Pg.Suiv     faire d'#130'filer d''un '#130'cran '#133' gauche, '#133' droite',
-  '  Souris (plein '#130'cran)     clic : placer le curseur ; molette : d'#130'filer',
+  '  Souris                   clic : placer le curseur ; molette : d'#130'filer',
   '',
   #144'dition',
   '  Inser                    mode Insertion ou '#144'crasement',
@@ -300,6 +322,14 @@ Const
   '  '#144'chap                    annuler la s'#130'lection, sinon quitter (comme Sortir)',
   '  F1                       cette aide',
   '',
+  'Souris (plein '#130'cran et fen'#136'tre OS/2)',
+  '  Clic, glisser            curseur, s'#130'lection (d'#130'filement au bord du texte)',
+  '  Double clic, Maj+clic    s'#130'lectionner le mot, '#130'tendre la s'#130'lection',
+  '  Barres de d'#130'filement    fl'#138'ches (tenues : r'#130'p'#130'tition), piste, curseur gliss'#130,
+  '  Titre de la vue du bas   glisser : taille des deux vues',
+  '  Ligne d'''#130'tat            F1=Aide : aide ; Mode : Insertion ou '#144'crasement',
+  '  Bo'#140'tes                   boutons, cases, listes (double clic = Entr'#130'e)',
+  '',
   'Portage d''EDIT.PAS de Pasdows95 pour OS2-Zero (plein '#130'cran et fen'#136'tre OS/2)'
  );
 
@@ -310,7 +340,7 @@ Const
   '  Alt, F10 or Alt+letter   open a menu: Alt+F File, Alt+E Edit,',
   '                           Alt+S Search, Alt+V View, Alt+O Options, Alt+H Help',
   '  Arrows, Enter, Esc       choose an item, close the menu',
-  '  Mouse (full screen)      click on a title or an item',
+  '  Mouse                    click or drag on a title, release on an item',
   '',
   'Moving',
   '  Arrows                   character, line',
@@ -320,7 +350,7 @@ Const
   '  Ctrl+Home, Ctrl+End      start, end of the text',
   '  Ctrl+Up, Ctrl+Down       scroll the text one line',
   '  Ctrl+PgUp, Ctrl+PgDn     scroll one screen left, right',
-  '  Mouse (full screen)      click: place the cursor; wheel: scroll',
+  '  Mouse                    click: place the cursor; wheel: scroll',
   '',
   'Editing',
   '  Ins                      Insert or Overwrite mode',
@@ -342,6 +372,14 @@ Const
   '  F6                       go to the other view (View - Split Window)',
   '  Esc                      cancel the selection, otherwise exit (like Exit)',
   '  F1                       this help',
+  '',
+  'Mouse (full screen and OS/2 window)',
+  '  Click, drag              place the cursor, select (scrolls at the edge)',
+  '  Double click, Shift+click select the word, extend the selection',
+  '  Scroll bars              arrows (held: repeat), track, dragged thumb',
+  '  Lower view title bar     drag: size of the two views',
+  '  Status line              F1=Help: this help; Mode: Insert or Overwrite',
+  '  Dialog boxes             buttons, check boxes, lists (double click = Enter)',
   '',
   'Port of EDIT.PAS from Pasdows95 to OS2-Zero (full screen and OS/2 window)'
  );
@@ -370,6 +408,11 @@ Function MouGetNumQueEl(PQue,Hmou:LongInt):LongInt; External 'MOUCALLS' Name 'Mo
 Function MouSetEventMask(PMask,Hmou:LongInt):LongInt; External 'MOUCALLS' Name 'MouSetEventMask';
 Function MouDrawPtr(Hmou:LongInt):LongInt; External 'MOUCALLS' Name 'MouDrawPtr';
 Function MouRemovePtr(PRect,Hmou:LongInt):LongInt; External 'MOUCALLS' Name 'MouRemovePtr';
+{ souris dans une fenetre OS/2 : file de la console de PMVIOP.DLL }
+Function ScreenGroupToFPConsole(Sg:LongInt):LongInt; External 'PMVIOP' Name 'SCREENGROUPTOFPCONSOLE';
+Function WinConsoleAttachMouseUser(Hc:LongInt):LongInt; External 'PMVIOP' Name 'WINCONSOLEATTACHMOUSEUSER';
+Function WinConsoleDetachMouseUser(Hc:LongInt):LongInt; External 'PMVIOP' Name 'WINCONSOLEDETACHMOUSEUSER';
+Function WinConsoleReadPointerEvent(Hc,PEv,Wait:LongInt):LongInt; External 'PMVIOP' Name 'WINCONSOLEREADPOINTEREVENT';
 Function KSesCtl(Op,P1,P2:LongInt):LongInt; External 'DOSCALLS' Name 'KrnSesCtl';
 Function KTaskCtl(Op,P1,P2,P3:LongInt):LongInt; External 'DOSCALLS' Name 'KrnTaskCtl';
 Function KKbdCtl(Op,V:LongInt):LongInt; External 'DOSCALLS' Name 'KrnKbdCtl';
@@ -420,10 +463,19 @@ Var
 
  { evenements : 1 touche, 2 souris }
  EvType,EvCh,EvSc,EvSt:LongInt;
- EvMx,EvMy,EvMk:LongInt;  { EvMk : 1 bouton enfonce, 2 glisser, 3 relache, 4 molette haut, 5 molette bas, 6 double clic }
+ EvMx,EvMy,EvMk:LongInt;  { EvMk : 1 bouton enfonce, 2 glisser, 3 relache, 4 molette haut, 5 molette bas, 6 double clic,
+                            7 bouton tenu (repetition toutes les 60 ms), 0 rien ; EvSt : Maj (bits 0 et 1) }
  MouH:LongInt;
  MouOk,MouTried,MouBtn:Boolean;
  MouRow,MouCol,LastClkT,LastClkX,LastClkY:LongInt;
+ RepT:LongInt;            { prochaine repetition du bouton tenu }
+ Hcon,HconT,MySes:LongInt; { console de PMVIOP (fenetre OS/2) }
+ ConAtt:Boolean;
+ { souris : glisser en cours (1 curseur de la barre verticale, 2 de la
+   barre horizontale, 3 fleche ou piste verticale tenue, 4 horizontale,
+   5 separation des deux vues), partie tenue, bouton de boite enfonce }
+ SbDrag,SbHeld,BtnDown,ListDrag,ListHeld:LongInt;
+ HelpTopLast:LongInt;
  AltWasDown,AltArmed:Boolean;
 
  { recherche }
@@ -440,9 +492,15 @@ Var
  LI:Array[0..MaxList-1]of String;
  LIDir:Array[0..MaxList-1]of Boolean;
 
- { essais (/TEST) }
- TQCh,TQSc,TQSt:Array[0..MaxTQ-1]of LongInt;
+ { essais (/TEST) : file principale et file prioritaire (evenements
+   ajoutes par un essai pendant qu'une boite est ouverte) ; un evenement
+   de la souris a TQCh = -1, TQSc = fs (+ 10000h : Maj), TQSt = ligne *
+   1000 + colonne, TQDt = temps ecoule depuis le precedent (ms) }
+ TQCh,TQSc,TQSt,TQDt:Array[0..MaxTQ-1]of LongInt;
  TQHead,TQTail,TestOk,TestFail:LongInt;
+ PQCh,PQSc,PQSt,PQDt:Array[0..63]of LongInt;
+ PQHead,PQTail,TClock:LongInt;
+ TFront:Boolean;
 
 { ==================================================================== }
 { Utilitaires                                                          }
@@ -793,6 +851,82 @@ Procedure Box(X1,Y1,X2,Y2:LongInt;Couleur:Byte);Begin
  FillR(X1,Y1,X2,Y2,' ',Couleur);
 End;
 
+{ barres de defilement (souris) : fleche du debut en P1, fleche de la
+  fin en P2, piste entre les deux avec le curseur ; Pos de 0 a Max }
+Function SbThumb(P1,P2,Pos,Max:LongInt):LongInt;
+Var
+ TL:LongInt;
+Begin
+ TL:=P2-P1-1;
+ If TL<=0 Then SbThumb:=-1 Else
+ If Max<=0 Then SbThumb:=P1+1 Else
+ SbThumb:=P1+1+(MaxL(0,MinL(Pos,Max))*(TL-1))div Max;
+End;
+
+{ partie sous P : 1 fleche du debut, 2 piste avant le curseur, 3
+  curseur, 4 piste apres le curseur, 5 fleche de la fin, 0 hors de la
+  barre }
+Function SbPart(P,P1,P2,Pos,Max:LongInt):LongInt;
+Var
+ Th:LongInt;
+Begin
+ SbPart:=0;
+ If(P<P1)or(P>P2)Then Exit;
+ If P=P1 Then SbPart:=1 Else
+ If P=P2 Then SbPart:=5 Else Begin
+  Th:=SbThumb(P1,P2,Pos,Max);
+  If P<Th Then SbPart:=2 Else
+  If P=Th Then SbPart:=3 Else SbPart:=4;
+ End;
+End;
+
+{ valeur pour le curseur glisse en P }
+Function SbValue(P,P1,P2,Max:LongInt):LongInt;
+Var
+ TL,R:LongInt;
+Begin
+ TL:=P2-P1-1;
+ If(TL<=1)or(Max<=0)Then Begin
+  If(Max>0)and(P>=P2)Then SbValue:=Max Else SbValue:=0;
+  Exit;
+ End;
+ R:=((P-P1-1)*Max+(TL-1)div 2)div(TL-1);
+ SbValue:=MaxL(0,MinL(Max,R));
+End;
+
+{ dessin d'une barre (verticale : colonne Fix, lignes P1 a P2 ;
+  horizontale : ligne Fix, colonnes P1 a P2) ; A : couleur de la piste }
+Procedure DrawSb(Vert:Boolean;Fix,P1,P2,Pos,Max:LongInt;A:Byte);
+Var
+ P,Th:LongInt;
+ C:Char;
+ CA:Byte;
+Begin
+ If P2<P1 Then Exit;
+ Th:=SbThumb(P1,P2,Pos,Max);
+ For P:=P1 to P2 do Begin
+  CA:=A;
+  If P=P1 Then Begin
+   CA:=$70;
+   If ShowASCII128 Then Begin If Vert Then C:='^' Else C:='<';End
+                   Else Begin If Vert Then C:=#24 Else C:=#27;End;
+  End
+   Else
+  If P=P2 Then Begin
+   CA:=$70;
+   If ShowASCII128 Then Begin If Vert Then C:='v' Else C:='>';End
+                   Else Begin If Vert Then C:=#25 Else C:=#26;End;
+  End
+   Else
+  If P=Th Then Begin
+   If ShowASCII128 Then C:='#' Else C:=#219;
+  End
+   Else
+  If ShowASCII128 Then C:='.' Else C:=#177;
+  If Vert Then PutC(Fix,P,C,CA)Else PutC(P,Fix,C,CA);
+ End;
+End;
+
 Procedure PushScr;Begin
  If SaveDepth<MaxSave Then Move(Scr[0],SaveBuf[SaveDepth*MaxCells],ScrW*ScrH*2);
  Inc(SaveDepth);
@@ -877,6 +1011,8 @@ Procedure MouseDone;
 Var
  R:Array[0..3]of Word;
 Begin
+ If(Hcon<>0)and ConAtt Then WinConsoleDetachMouseUser(Hcon);
+ ConAtt:=False;Hcon:=0;
  If Not MouOk Then Exit;
  If IsForeground Then Begin
   R[0]:=0;R[1]:=0;R[2]:=ScrH;R[3]:=ScrW;
@@ -886,10 +1022,21 @@ Begin
  MouOk:=False;
 End;
 
-Procedure TPush(Ch,Sc,St:LongInt);Begin
+Procedure TPush4(Ch,Sc,St,Dt:LongInt);Begin
+ If TFront Then Begin
+  { essai pendant une boite : file prioritaire, lue avant la principale }
+  If(PQTail+1)mod 64=PQHead Then Exit;
+  PQCh[PQTail]:=Ch;PQSc[PQTail]:=Sc;PQSt[PQTail]:=St;PQDt[PQTail]:=Dt;
+  PQTail:=(PQTail+1)mod 64;
+  Exit;
+ End;
  If(TQTail+1)mod MaxTQ=TQHead Then Exit;
- TQCh[TQTail]:=Ch;TQSc[TQTail]:=Sc;TQSt[TQTail]:=St;
+ TQCh[TQTail]:=Ch;TQSc[TQTail]:=Sc;TQSt[TQTail]:=St;TQDt[TQTail]:=Dt;
  TQTail:=(TQTail+1)mod MaxTQ;
+End;
+
+Procedure TPush(Ch,Sc,St:LongInt);Begin
+ TPush4(Ch,Sc,St,0);
 End;
 
 Procedure TKey(Sc,St:LongInt);Begin
@@ -907,13 +1054,89 @@ Procedure TCheck(Id:LongInt);Begin
  TPush(0,kCheck,Id);
 End;
 
-{ lecture d'un evenement de la souris : rend True si un evenement est pret }
+{ evenement brut de la souris simule (MOUEVENTINFO : fs, ligne, colonne),
+  Dt ms apres le precedent }
+Procedure TMou(Fs,X,Y,Dt:LongInt);Begin
+ TPush4(-1,Fs,Y*1000+X,Dt);
+End;
+
+{ clic (appui puis relachement), Maj tenue si Sh }
+Procedure TClick(X,Y:LongInt;Sh:Boolean);
+Var
+ F:LongInt;
+Begin
+ F:=0;
+ If Sh Then F:=$10000;
+ TMou(4+F,X,Y,700);
+ TMou(0+F,X,Y,80);
+End;
+
+Procedure TDbl(X,Y:LongInt);Begin
+ TMou(4,X,Y,700);TMou(0,X,Y,60);
+ TMou(4,X,Y,120);TMou(0,X,Y,60);
+End;
+
+{ bouton tenu : une repetition }
+Procedure TRepeat;Begin
+ TPush4(-1,$8000,0,60);
+End;
+
+{ evenement brut de la souris (MOUEVENTINFO : fs, temps en ms, ligne,
+  colonne) venu de MOUCALLS (plein ecran), de la console de PMVIOP
+  (fenetre OS/2) ou des essais : rend True s'il donne un evenement de
+  l'editeur (EvType 2, EvMk, EvMx, EvMy, EvSt = Maj). fs : 1 deplacement
+  sans bouton, 2 deplacement bouton 1 tenu, 4 bouton 1 enfonce, 0
+  relachement, 100h et 200h molette ; le bouton 2 est ignore. }
+Function MouDecode(Fs,Tm,R,C,Sh:LongInt):Boolean;
+Var
+ Down:Boolean;
+Begin
+ MouDecode:=False;
+ If R<0 Then R:=0;
+ If R>ScrH-1 Then R:=ScrH-1;
+ If C<0 Then C:=0;
+ If C>ScrW-1 Then C:=ScrW-1;
+ EvMx:=C;EvMy:=R;EvSt:=Sh and 3;
+ If(Fs and $0100)<>0 Then Begin
+  EvType:=2;EvMk:=4;MouDecode:=True;Exit;
+ End;
+ If(Fs and $0200)<>0 Then Begin
+  EvType:=2;EvMk:=5;MouDecode:=True;Exit;
+ End;
+ Down:=(Fs and $06)<>0;
+ If Down and Not MouBtn Then Begin
+  MouBtn:=True;MouRow:=R;MouCol:=C;
+  EvType:=2;EvMk:=1;
+  If(Tm-LastClkT<500)and(Tm-LastClkT>=0)and(LastClkX=C)and(LastClkY=R)Then Begin
+   EvMk:=6;LastClkT:=-10000;
+  End
+   Else
+  LastClkT:=Tm;
+  LastClkX:=C;LastClkY:=R;
+  { premiere repetition apres 350 ms (comme le clavier), puis 60 ms }
+  RepT:=KTicks+350;
+  MouDecode:=True;
+  Exit;
+ End;
+ If Down and MouBtn and((R<>MouRow)or(C<>MouCol))Then Begin
+  MouRow:=R;MouCol:=C;
+  EvType:=2;EvMk:=2;MouDecode:=True;
+  Exit;
+ End;
+ If(Not Down)and MouBtn Then Begin
+  MouBtn:=False;MouRow:=R;MouCol:=C;
+  EvType:=2;EvMk:=3;MouDecode:=True;
+  Exit;
+ End;
+End;
+
+{ lecture d'un evenement de la souris en plein ecran (MOUCALLS) : rend
+  True si un evenement est pret }
 Function MouseEvent:Boolean;
 Var
  Ev:Array[0..11]of Byte;
  Q:Array[0..3]of Word;
  W,Fs,Tm,R,C:LongInt;
- Down:Boolean;
 Begin
  MouseEvent:=False;
  Q[0]:=0;Q[1]:=0;
@@ -927,34 +1150,47 @@ Begin
   Tm:=Ev[2]+Ev[3]*256+Ev[4]*65536+Ev[5]*16777216;
   R:=Ev[6]+Ev[7]*256;
   C:=Ev[8]+Ev[9]*256;
-  EvMx:=C;EvMy:=R;
-  If(Fs and $0100)<>0 Then Begin
-   EvType:=2;EvMk:=4;MouseEvent:=True;Exit;
-  End;
-  If(Fs and $0200)<>0 Then Begin
-   EvType:=2;EvMk:=5;MouseEvent:=True;Exit;
-  End;
-  Down:=(Fs and $06)<>0;
-  If Down and Not MouBtn Then Begin
-   MouBtn:=True;MouRow:=R;MouCol:=C;
-   EvType:=2;EvMk:=1;
-   If(Tm-LastClkT<500)and(Tm-LastClkT>=0)and(LastClkX=C)and(LastClkY=R)Then Begin
-    EvMk:=6;LastClkT:=-10000;
-   End
-    Else
-   LastClkT:=Tm;
-   LastClkX:=C;LastClkY:=R;
+  If MouDecode(Fs,Tm,R,C,KKbdCtl(0,0))Then Begin
    MouseEvent:=True;
    Exit;
   End;
-  If Down and MouBtn and((R<>MouRow)or(C<>MouCol))Then Begin
-   MouRow:=R;MouCol:=C;
-   EvType:=2;EvMk:=2;MouseEvent:=True;
-   Exit;
+ End;
+End;
+
+{ souris dans une fenetre OS/2 : la console de PMVIOP.DLL qui montre la
+  session (ScreenGroupToFPConsole, cherchee toutes les 300 ms : la
+  session peut passer du plein ecran a la fenetre) rend les evenements
+  de la souris du programme qui s'y est attache
+  (WinConsoleAttachMouseUser), en cellules : appui, glisser, relachement
+  (la fenetre retient la souris pendant le glisser), molette }
+Function ConEvent:Boolean;
+Var
+ Ev:Array[0..11]of Byte;
+ N,Fs,Tm,R,C:LongInt;
+Begin
+ ConEvent:=False;
+ If(HconT=0)or(KTicks-HconT>300)Then Begin
+  HconT:=KTicks;
+  If HconT=0 Then HconT:=1;
+  R:=ScreenGroupToFPConsole(MySes);
+  If R<>Hcon Then Begin
+   If(Hcon<>0)and ConAtt Then WinConsoleDetachMouseUser(Hcon);
+   ConAtt:=False;Hcon:=R;MouBtn:=False;
   End;
-  If(Not Down)and MouBtn Then Begin
-   MouBtn:=False;MouRow:=R;MouCol:=C;
-   EvType:=2;EvMk:=3;MouseEvent:=True;
+  If(Hcon<>0)and Not ConAtt Then ConAtt:=WinConsoleAttachMouseUser(Hcon)=0;
+ End;
+ If(Hcon=0)or Not ConAtt Then Exit;
+ N:=0;
+ While N<32 do Begin
+  Inc(N);
+  FillChar(Ev,SizeOf(Ev),0);
+  If WinConsoleReadPointerEvent(Hcon,LongInt(@Ev),0)<>0 Then Exit;
+  Fs:=Ev[0]+Ev[1]*256;
+  Tm:=Ev[2]+Ev[3]*256+Ev[4]*65536+Ev[5]*16777216;
+  R:=Ev[6]+Ev[7]*256;
+  C:=Ev[8]+Ev[9]*256;
+  If MouDecode(Fs,Tm,R,C,KKbdCtl(0,0))Then Begin
+   ConEvent:=True;
    Exit;
   End;
  End;
@@ -963,21 +1199,37 @@ End;
 Procedure WaitEvent;
 Var
  Ki:Array[0..15]of Byte;
- St:LongInt;
- Fg:Boolean;
+ St,Fs:LongInt;
+ Fg,Got:Boolean;
 Begin
  EvType:=0;
  Repeat
   Flush;
   If TestMode Then Begin
    EvType:=1;
+   If PQHead<>PQTail Then Begin
+    EvCh:=PQCh[PQHead];EvSc:=PQSc[PQHead];EvSt:=PQSt[PQHead];TClock:=TClock+PQDt[PQHead];
+    PQHead:=(PQHead+1)mod 64;
+   End
+    Else
    If TQHead<>TQTail Then Begin
-    EvCh:=TQCh[TQHead];EvSc:=TQSc[TQHead];EvSt:=TQSt[TQHead];
+    EvCh:=TQCh[TQHead];EvSc:=TQSc[TQHead];EvSt:=TQSt[TQHead];TClock:=TClock+TQDt[TQHead];
     TQHead:=(TQHead+1)mod MaxTQ;
    End
     Else
    Begin
     EvCh:=27;EvSc:=1;EvSt:=0;
+   End;
+   If EvCh=-1 Then Begin
+    { evenement de la souris simule, decode comme un vrai }
+    Fs:=EvSc;St:=EvSt;
+    If Fs=$8000 Then Begin
+     EvType:=2;EvMk:=7;EvMx:=MouCol;EvMy:=MouRow;EvSt:=0;
+    End
+     Else
+    If Not MouDecode(Fs and $FFFF,TClock,St div 1000,St mod 1000,(Fs shr 16)and 3)Then Begin
+     EvType:=2;EvMk:=0;
+    End;
    End;
    Exit;
   End;
@@ -1008,6 +1260,7 @@ Begin
    Exit;
   End;
   Fg:=IsForeground;
+  Got:=False;
   If Fg Then Begin
    { Alt seul (enfonce puis relache sans autre touche) : barre de menus }
    St:=KKbdCtl(0,0);
@@ -1025,13 +1278,22 @@ Begin
     AltWasDown:=False;AltArmed:=False;
    End;
    MouseOpen;
-   If MouOk Then Begin
-    If MouseEvent Then Exit;
-   End;
+   If MouOk Then Got:=MouseEvent;
   End
    Else
   Begin
-   AltWasDown:=False;AltArmed:=False;MouBtn:=False;
+   AltWasDown:=False;AltArmed:=False;
+   { fenetre OS/2 : souris de la console de PMVIOP }
+   Got:=ConEvent;
+   If(Not Got)and(Hcon=0)Then MouBtn:=False;
+  End;
+  If Got Then Exit;
+  { bouton tenu sans mouvement : repetition (defilement automatique au
+    bord du texte, fleches et pistes des barres de defilement) }
+  If MouBtn and(KTicks-RepT>=0)Then Begin
+   RepT:=KTicks+60;
+   EvType:=2;EvMk:=7;EvMx:=MouCol;EvMy:=MouRow;EvSt:=KKbdCtl(0,0)and 3;
+   Exit;
   End;
   DosSleep(10);
  Until False;
@@ -1377,16 +1639,28 @@ Begin
    End;
   End
    Else
-  If EvType=2 Then Begin
+  If(EvType=2)and(EvMk in[1,2,3,6])Then Begin
+   { souris : clic sur un titre (ouvre ce menu, ferme le menu ouvert),
+     glisser bouton enfonce sur la barre (change de menu) et dans le
+     menu (article en surbrillance), relacher sur un article le choisit ;
+     un clic hors du menu le ferme }
    X0:=MenuBoxX(M);W:=MenuInnerW(M);
    If EvMy=0 Then Begin
-    If(EvMk in[1,6])and(MenuAtX(EvMx)>0)Then Begin
-     If MenuAtX(EvMx)=M Then Done:=True
+    If MenuAtX(EvMx)>0 Then Begin
+     If EvMk in[1,6]Then Begin
+      If MenuAtX(EvMx)=M Then Done:=True
+       Else
+      Begin
+       M:=MenuAtX(EvMx);Y:=0;
+      End;
+     End
       Else
-     Begin
+     If(EvMk=2)and(MenuAtX(EvMx)<>M)Then Begin
       M:=MenuAtX(EvMx);Y:=0;
      End;
-    End;
+    End
+     Else
+    If EvMk in[1,6]Then Done:=True;
    End
     Else
    If(EvMx>X0)and(EvMx<X0+W+1)and(EvMy>=2)and(EvMy<=2+YMenuMax[M])Then Begin
@@ -1394,6 +1668,10 @@ Begin
     If(EvMk=3)and ItemEnabled(M,Y)and(ItemName(M,EvMy-2)<>'')Then Begin
      R:=M*100+Y;Done:=True;
     End;
+   End
+    Else
+   If(EvMx>=X0)and(EvMx<=X0+W+1)and(EvMy>=1)and(EvMy<=3+YMenuMax[M])Then Begin
+    { cadre du menu : rien }
    End
     Else
    If EvMk in[1,6]Then Done:=True;
@@ -1406,6 +1684,9 @@ End;
 { ==================================================================== }
 { Boites de dialogue (mode texte)                                      }
 { ==================================================================== }
+
+{ essais (/TEST) : verification ou evenements ajoutes pendant une boite }
+Procedure TestCheck(Id:LongInt);Forward;
 
 Procedure DlgInit(Title:String;W,H:LongInt);Begin
  DlgTitle:=Title;
@@ -1545,6 +1826,8 @@ Begin
      A:=$70;
      PutS(X,Y+J,PadRight(' '+Copy(S,1,W-1),W),A);
     End;
+    { barre de defilement de la liste (souris) dans le cadre de droite }
+    If(NLI>CHt[K])and(CHt[K]>=2)Then DrawSb(True,X+W,Y,Y+CHt[K]-1,CV[K],NLI-1,$70);
    End;
   End;
  End;
@@ -1584,6 +1867,135 @@ Begin
  CV[K]:=1;
 End;
 
+{ controle de la boite sous la cellule (X, Y) de l'ecran, ou -1 }
+Function CtlAt(X,Y:LongInt):LongInt;
+Var
+ K,X0,Y0,W:LongInt;
+Begin
+ CtlAt:=-1;
+ For K:=0 to NCtl-1 do If Focusable(K)Then Begin
+  X0:=DlgX+CX[K];Y0:=DlgY+CY[K];
+  Case CK[K]of
+   ckCheck,ckRadio:W:=4+Length(CT[K]);
+   ckList:W:=CW[K]+1;  { avec la barre de defilement }
+   Else W:=CW[K];
+  End;
+  If(Y>=Y0)and(Y<Y0+CHt[K])and(X>=X0)and(X<X0+W)Then CtlAt:=K;
+ End;
+End;
+
+{ liste K : barre de defilement sous la cellule (X, Y) (partie 1 a 5) }
+Function ListSbPart(K,X,Y:LongInt):LongInt;Begin
+ ListSbPart:=0;
+ If(NLI<=CHt[K])or(CHt[K]<2)or(X<>DlgX+CX[K]+CW[K])Then Exit;
+ ListSbPart:=SbPart(Y,DlgY+CY[K],DlgY+CY[K]+CHt[K]-1,CV[K],NLI-1);
+End;
+
+Procedure ListSbDo(K,Part:LongInt);
+Var
+ J:LongInt;
+Begin
+ J:=CV[K];
+ Case Part of
+  1:If CV[K]>0 Then Dec(CV[K]);
+  2:CV[K]:=MaxL(0,CV[K]-CHt[K]+1);
+  4:CV[K]:=MaxL(0,MinL(NLI-1,CV[K]+CHt[K]-1));
+  5:If CV[K]<NLI-1 Then Inc(CV[K]);
+ End;
+ If J<>CV[K]Then ListChanged(K);
+End;
+
+{ souris dans une boite : boutons (relacher sur le bouton enfonce),
+  cases a cocher, boutons radio, choix (fleches), champs (curseur),
+  listes (clic, glisser, double clic = Entree, barre de defilement,
+  molette) ; hors de la boite : rien (boite modale) }
+Procedure DlgMouse(Var R:LongInt;Var Done:Boolean);
+Var
+ K,J,P,X0:LongInt;
+Begin
+ Case EvMk of
+  1,6:Begin
+   BtnDown:=-1;ListDrag:=-1;ListHeld:=0;
+   K:=CtlAt(EvMx,EvMy);
+   If K<0 Then Exit;
+   Focus:=K;
+   X0:=DlgX+CX[K];
+   Case CK[K]of
+    ckButton:BtnDown:=K;
+    ckCheck:CV[K]:=1-CV[K];
+    ckRadio:RadioSet(K);
+    ckChoice:Begin
+     { fleche de gauche : couleur precedente, ailleurs : suivante }
+     If EvMx<X0+3 Then CV[K]:=(CV[K]+15)and 15 Else CV[K]:=(CV[K]+1)and 15;
+    End;
+    ckInput:CP[K]:=MinL(Length(CT[K]),CS[K]+EvMx-X0);
+    ckList:Begin
+     P:=ListSbPart(K,EvMx,EvMy);
+     If P=3 Then ListDrag:=K Else
+     If P>0 Then Begin
+      ListSbDo(K,P);ListHeld:=P;ListDrag:=K;
+     End
+      Else
+     If EvMx<X0+CW[K]Then Begin
+      J:=CS[K]+EvMy-DlgY-CY[K];
+      If J<NLI Then Begin
+       CV[K]:=J;
+       ListChanged(K);
+       ListDrag:=K;
+       If EvMk=6 Then Begin
+        R:=DlgList;Done:=True;
+       End;
+      End;
+     End;
+    End;
+   End;
+  End;
+  2,7:If(ListDrag>=0)and(ListDrag<NCtl)Then Begin
+   K:=ListDrag;
+   If ListHeld>0 Then Begin
+    { fleche ou piste tenue : repetition tant que la souris y reste }
+    If(EvMk=7)and(ListSbPart(K,EvMx,EvMy)=ListHeld)Then ListSbDo(K,ListHeld);
+   End
+    Else
+   If EvMx=DlgX+CX[K]+CW[K]Then Begin
+    { curseur de la barre glisse }
+    J:=CV[K];
+    CV[K]:=SbValue(EvMy,DlgY+CY[K],DlgY+CY[K]+CHt[K]-1,NLI-1);
+    If J<>CV[K]Then ListChanged(K);
+   End
+    Else
+   Begin
+    { glisser dans la liste : l'entree suit, defilement au bord }
+    J:=CV[K];
+    If EvMy<DlgY+CY[K]Then Begin
+     If CV[K]>0 Then Dec(CV[K]);
+    End
+     Else
+    If EvMy>=DlgY+CY[K]+CHt[K]Then Begin
+     If CV[K]<NLI-1 Then Inc(CV[K]);
+    End
+     Else
+    If EvMk=2 Then CV[K]:=MaxL(0,MinL(NLI-1,CS[K]+EvMy-DlgY-CY[K]));
+    If J<>CV[K]Then ListChanged(K);
+   End;
+  End;
+  3:Begin
+   If(BtnDown>=0)and(CtlAt(EvMx,EvMy)=BtnDown)Then Begin
+    R:=BtnDown;Done:=True;
+   End;
+   BtnDown:=-1;ListDrag:=-1;ListHeld:=0;
+  End;
+  4,5:Begin
+   K:=CtlAt(EvMx,EvMy);
+   If K<0 Then K:=Focus Else If CK[K]<>ckList Then K:=Focus;
+   If K>=0 Then If CK[K]=ckList Then Begin
+    If EvMk=4 Then CV[K]:=MaxL(0,CV[K]-3)Else CV[K]:=MaxL(0,MinL(NLI-1,CV[K]+3));
+    ListChanged(K);
+   End;
+  End;
+ End;
+End;
+
 { boucle de la boite : rend le numero du bouton, DlgList ou -1 (Echap) }
 Function DlgRun:LongInt;
 Var
@@ -1592,12 +2004,14 @@ Var
  C:Char;
 Begin
  R:=-1;Done:=False;
+ BtnDown:=-1;ListDrag:=-1;ListHeld:=0;
  PushScr;
  Repeat
   DrawDlg;
   WaitEvent;
   If(EvType=1)and(Focus>=0)Then Begin
    K:=Focus;
+   If(EvCh=0)and(EvSc=kCheck)and(EvSt>=100)Then TestCheck(EvSt)Else
    If(EvCh=0)and(EvSc=kCheck)Then Done:=True Else
    If EvCh=27 Then Done:=True Else
    If EvCh=9 Then FocusMove(1)Else
@@ -1685,40 +2099,7 @@ Begin
    End;
   End
    Else
-  If EvType=2 Then Begin
-   If EvMk in[1,6]Then Begin
-    For K:=0 to NCtl-1 do Begin
-     If Focusable(K)and(EvMy>=DlgY+CY[K])and(EvMy<DlgY+CY[K]+CHt[K])and
-       (EvMx>=DlgX+CX[K])and(EvMx<DlgX+CX[K]+CW[K]+4)Then Begin
-      Focus:=K;
-      Case CK[K]of
-       ckButton:Begin
-        R:=K;Done:=True;
-       End;
-       ckCheck:CV[K]:=1-CV[K];
-       ckRadio:RadioSet(K);
-       ckChoice:CV[K]:=(CV[K]+1)and 15;
-       ckInput:CP[K]:=MinL(Length(CT[K]),CS[K]+EvMx-DlgX-CX[K]);
-       ckList:Begin
-        J:=CS[K]+EvMy-DlgY-CY[K];
-        If J<NLI Then Begin
-         CV[K]:=J;
-         ListChanged(K);
-         If EvMk=6 Then Begin
-          R:=DlgList;Done:=True;
-         End;
-        End;
-       End;
-      End;
-     End;
-    End;
-   End
-    Else
-   If(EvMk in[4,5])and(Focus>=0)and(CK[Focus]=ckList)Then Begin
-    If EvMk=4 Then CV[Focus]:=MaxL(0,CV[Focus]-3)Else CV[Focus]:=MaxL(0,MinL(NLI-1,CV[Focus]+3));
-    ListChanged(Focus);
-   End;
-  End;
+  If EvType=2 Then DlgMouse(R,Done);
  Until Done;
  PopScr;
  CurOn:=False;
@@ -1819,6 +2200,9 @@ Begin
    Scr[B+X]:=Ord(Ch)or(A shl 8);
   End;
  End;
+ { barre de defilement verticale (souris) : position de la ligne du
+   curseur dans le texte }
+ If V[N].H>=2 Then DrawSb(True,ScrW-1,V[N].Y0,V[N].Y0+V[N].H-1,V[N].Line,NLines-1,TxtAttr);
 End;
 
 Procedure DrawStatus;
@@ -1849,6 +2233,11 @@ Procedure ShowEditor;Begin
   DrawTitleBar(V[0].Y0+V[0].H,True);
   DrawPane(1);
  End;
+ { barre de defilement horizontale (souris) de la vue active, sous le
+   texte : position de la colonne du curseur }
+ PutC(0,ScrH-2,BoxCh(1),TxtAttr);
+ PutC(ScrW-1,ScrH-2,BoxCh(1),TxtAttr);
+ DrawSb(False,ScrH-2,1,ScrW-2,V[Act].Col,MaxLineLen,TxtAttr);
  DrawStatus;
  CurOn:=True;
  CurX:=1+V[Act].Col-V[Act].Left;
@@ -2954,7 +3343,7 @@ Begin
   End
    Else
   If(EvType=2)and(EvMk in[1,2])Then Begin
-   If(EvMy>2)and(EvMy<ScrH-2)Then V[0].H:=EvMy-V[0].Y0;
+   If(EvMy>V[0].Y0)and(EvMy-V[0].Y0<=TxtRows-2)Then V[0].H:=EvMy-V[0].Y0;
   End;
  Until Done;
  V[1].Y0:=V[0].Y0+V[0].H+1;
@@ -3037,6 +3426,8 @@ Begin
   End;
   S:=T(' Haut, Bas, Pg.Pr'#130'c, Pg.Suiv : d'#130'filer   '#144'chap : fermer ',' Up, Down, PgUp, PgDn: scroll   Esc: close ');
   PutS(X+(W-Length(S))div 2,Y+H-1,S,$70);
+  { barre de defilement (souris) dans le cadre de droite }
+  DrawSb(True,X+W-1,Y+1,Y+H-2,Top,MaxL(0,NHelp-(H-2)),$70);
   CurOn:=False;
   WaitEvent;
   If EvType=1 Then Begin
@@ -3053,11 +3444,37 @@ Begin
   End
    Else
   If EvType=2 Then Begin
+   { souris : molette, barre de defilement (fleches et pistes repetees
+     tant que le bouton est tenu, curseur glisse) ; un clic hors de la
+     boite ou sur sa ligne du bas la ferme }
    If EvMk=4 Then Top:=MaxL(0,Top-3) Else
    If EvMk=5 Then Top:=MaxL(0,MinL(NHelp-(H-2),Top+3)) Else
-   If EvMk in[1,6]Then Done:=True;
+   If EvMk in[1,6]Then Begin
+    SbHeld:=0;SbDrag:=0;
+    If EvMx=X+W-1 Then J:=SbPart(EvMy,Y+1,Y+H-2,Top,MaxL(0,NHelp-(H-2)))Else J:=0;
+    If J=3 Then SbDrag:=1 Else
+    If J>0 Then SbHeld:=J Else
+    If(EvMx<X)or(EvMx>=X+W)or(EvMy<Y)or(EvMy>=Y+H-1)Then Done:=True;
+   End
+    Else
+   If EvMk=3 Then Begin
+    SbHeld:=0;SbDrag:=0;
+   End
+    Else
+   If(EvMk in[2,7])and(SbDrag=1)Then Top:=SbValue(EvMy,Y+1,Y+H-2,MaxL(0,NHelp-(H-2)));
+   If(SbHeld>0)and(EvMk in[1,6,7])Then Begin
+    If(EvMk in[1,6])or(SbPart(EvMy,Y+1,Y+H-2,Top,MaxL(0,NHelp-(H-2)))=SbHeld)and(EvMx=X+W-1)Then
+     Case SbHeld of
+      1:If Top>0 Then Dec(Top);
+      2:Top:=MaxL(0,Top-(H-3));
+      4:Top:=MaxL(0,MinL(NHelp-(H-2),Top+(H-3)));
+      5:If Top<NHelp-(H-2)Then Inc(Top);
+     End;
+   End;
   End;
  Until Done;
+ HelpTopLast:=Top;
+ SbHeld:=0;SbDrag:=0;
  PopScr;
 End;
 
@@ -3176,10 +3593,91 @@ Begin
  TClip:=S;
 End;
 
+{ essais pendant une boite : controle du genre Kind (le N-ieme, 0..) ou
+  bouton de texte S }
+Function TCtl(Kind,N:LongInt):LongInt;
+Var
+ J:LongInt;
+Begin
+ TCtl:=-1;
+ For J:=0 to NCtl-1 do If CK[J]=Kind Then Begin
+  If N=0 Then Begin
+   TCtl:=J;
+   Exit;
+  End;
+  Dec(N);
+ End;
+End;
+
+Function TBtn(S:String):LongInt;
+Var
+ J:LongInt;
+Begin
+ TBtn:=-1;
+ For J:=0 to NCtl-1 do If(CK[J]=ckButton)and(CT[J]=S)Then TBtn:=J;
+End;
+
+{ clic sur le controle K de la boite ouverte (file prioritaire) }
+Procedure TClickCtl(K:LongInt);Begin
+ If K<0 Then Begin
+  LogCom('EDIT /TEST : controle introuvable dans la boite');
+  Exit;
+ End;
+ TClick(DlgX+CX[K]+1,DlgY+CY[K],False);
+End;
+
 Procedure TestCheck(Id:LongInt);
 Var
  Ok:Boolean;
+ J,K,Th,Y0,H:LongInt;
 Begin
+ Y0:=V[Act].Y0;H:=V[Act].H;
+ { essais qui ajoutent des evenements (positions connues seulement
+   maintenant) : file prioritaire }
+ TFront:=True;
+ Case Id of
+  150:Begin
+   Th:=SbThumb(Y0,Y0+H-1,V[Act].Line,NLines-1);
+   TMou(4,ScrW-1,Th,700);TMou(2,ScrW-1,Th-2,40);TMou(2,ScrW-1,Y0+1,40);TMou(0,ScrW-1,Y0+1,40);
+  End;
+  151:Begin
+   Th:=SbThumb(1,ScrW-2,V[Act].Col,MaxLineLen);
+   TMou(4,Th,ScrH-2,700);TMou(2,Th-5,ScrH-2,40);TMou(2,2,ScrH-2,40);TMou(0,2,ScrH-2,40);
+  End;
+  160:Begin
+   { Ajustements : case Retrait automatique ; Annuler enfonce puis
+     relache hors du bouton (rien) ; OK }
+   TClickCtl(TCtl(ckCheck,0));
+   K:=TBtn(T('Annuler','Cancel'));
+   If K>=0 Then Begin
+    TMou(4,DlgX+CX[K]+2,DlgY+CY[K],700);TMou(2,DlgX+2,DlgY+1,40);TMou(0,DlgX+2,DlgY+1,40);
+   End;
+   TClickCtl(TBtn('OK'));
+  End;
+  161,162:Begin
+   { Couleurs : fleche de droite (161) ou de gauche (162) du texte, OK }
+   K:=TCtl(ckChoice,0);
+   If K>=0 Then Begin
+    If Id=161 Then TClick(DlgX+CX[K]+CW[K]-2,DlgY+CY[K],False)
+              Else TClick(DlgX+CX[K]+1,DlgY+CY[K],False);
+   End;
+   TClickCtl(TBtn('OK'));
+  End;
+  170:TClickCtl(TBtn(T('Non','No')));
+  171,173:Begin
+   { Ouvrir : clic (171) puis double clic (173) sur EDT1.TXT dans la liste }
+   K:=TCtl(ckList,0);
+   J:=-1;
+   For Th:=0 to NLI-1 do If LI[Th]='EDT1.TXT'Then J:=Th;
+   If(K>=0)and(J>=CS[K])and(J<CS[K]+CHt[K])Then Begin
+    If Id=171 Then TClick(DlgX+CX[K]+2,DlgY+CY[K]+J-CS[K],False)
+              Else TDbl(DlgX+CX[K]+2,DlgY+CY[K]+J-CS[K]);
+   End
+    Else
+   LogCom('EDIT /TEST : EDT1.TXT absent de la liste ('+IStr(NLI)+' entree(s))');
+  End;
+ End;
+ TFront:=False;
  Case Id of
   2:TResult('frappe et Entree (ligne 7 = "Ajout OS2")',(NLines=7)and(GetLn(6)='Ajout OS2')and(V[Act].Line=6)and(V[Act].Col=9));
   3:TResult('Maj+Fin et Ctrl+Inser : presse-papiers = "Ajout OS2"',TClip='Ajout OS2');
@@ -3194,12 +3692,45 @@ Begin
   End;
   10:TResult('Fragmenter : deux vues',Split and(Act=1));
   11:TResult('Couper (Maj+Suppr) puis Coller (Ctrl+V)',(GetLn(5)='Fin')and Modified);
+  { souris (demande 207) }
+  20:TResult('souris : clic dans le texte (ligne 2, colonne 4)',(V[Act].Line=1)and(V[Act].Col=3)and Not HasSel and Not MouBtn);
+  21:TResult('souris : glisser = selection "bonjour"',HasSel and(SelL=0)and(SelC=0)and(V[Act].Line=0)and(V[Act].Col=7));
+  22:TResult('souris : menu Edition, Copier : presse-papiers = "bonjour"',TClip='bonjour');
+  23:TResult('souris : glisser de Fichier a Vue puis sur Fragmente, relacher',Split and(Act=0));
+  24:TResult('souris : clic dans la vue du bas (vue active)',(Act=1)and(V[1].Line=V[1].Top+1));
+  25:TResult('souris : separation des vues glissee de 3 lignes',Split and(V[0].H=(TxtRows-1)div 2+3)and(V[1].H=TxtRows-V[0].H-1));
+  26:TResult('souris : Vue, Ferme la fenetre',(Not Split)and(V[0].H=TxtRows));
+  27:TResult('souris : molette (bas, bas, haut)',(NLines=47)and(V[Act].Top=3)and(V[Act].Line=6));
+  28:TResult('souris : fleche du bas de la barre verticale',(V[Act].Top=4)and(V[Act].Line=6));
+  29:TResult('souris : fleche tenue (3 repetitions)',(V[Act].Top=8)and(V[Act].Line=8)and Not MouBtn);
+  30:TResult('souris : piste sous le curseur = page suivante',(V[Act].Top=8+H-1)and(V[Act].Line=MinL(NLines-1,8+H-1)));
+  31:TResult('souris : curseur de la barre verticale glisse en haut',(V[Act].Line=0)and(V[Act].Top=0));
+  32:TResult('souris : fleche de droite de la barre horizontale',(V[Act].Left=1)and(V[Act].Col=1));
+  33:TResult('souris : piste de droite = un ecran a droite',(V[Act].Left=1+ScrW-2)and(V[Act].Col=V[Act].Left));
+  34:TResult('souris : curseur de la barre horizontale glisse a gauche',(V[Act].Left=0)and(V[Act].Col=0));
+  35:TResult('souris : double clic = mot "Deuxieme"',HasSel and(SelL=1)and(SelC=0)and(V[Act].Line=1)and(V[Act].Col=8));
+  36:TResult('souris : Maj+clic etend la selection',HasSel and(SelL=0)and(SelC=0)and(V[Act].Line=1)and(V[Act].Col=4));
+  37:TResult('souris : glisser sous le texte = defilement automatique',HasSel and(V[Act].Top=4)and(V[Act].Line=4+H-1)and Not MouBtn);
+  38:TResult('souris : clic sur Mode (ligne d''etat) = Ecrasement',Not InsMode);
+  39:TResult('souris : second clic sur Mode = Insertion',InsMode);
+  40:TResult('souris : F1=Aide, molette, fleche de la barre, clic dehors',HelpTopLast=4);
+  41:TResult('souris : Ajustements, case cochee, Annuler relache dehors, OK',Not AutoIndent);
+  42:TResult('souris : Couleurs, fleche de droite, OK (texte gris fonce)',TxtAttr=$08);
+  43:TResult('souris : Couleurs, fleche de gauche, OK (texte gris clair)',TxtAttr=$07);
+  172:Begin
+   K:=TCtl(ckList,0);
+   Ok:=(K>=0)and(DlgLinkInput>=0);
+   If Ok Then Ok:=(CV[K]>=0)and(CV[K]<NLI)and(LI[CV[K]]='EDT1.TXT')and(CT[DlgLinkInput]='EDT1.TXT');
+   TResult('souris : Ouvrir, clic dans la liste = nom du fichier',Ok);
+  End;
+  174:TResult('souris : double clic dans la liste = ouvrir D:\EDT1.TXT',(StrToUpper(FileName)='D:\EDT1.TXT')and
+               Not Modified and(NLines=7)and(GetLn(6)='Ajout OS2'));
  End;
 End;
 
 Procedure TestRun;
 Var
- J:LongInt;
+ J,Y0,Y1,H,HX:LongInt;
  Ok:Boolean;
  T0:LongInt;
 Begin
@@ -3247,6 +3778,41 @@ Begin
  { Couper la ligne "Fin" (Maj+Bas, Maj+Suppr) puis Ctrl+V }
  TKey(kCtHome,4);For J:=1 to 5 do TKey(kDown,0);
  TKey(kHome,0);TKey(kDown,1);TKey(kDel,1);TPush(22,$2F,4);TCheck(11);
+ { 4. souris (demande 207) : evenements bruts simules (MOUEVENTINFO),
+   decodes comme ceux de MOUCALLS (plein ecran) et de la console de
+   PMVIOP (fenetre OS/2) ; positions calculees comme a l'ecran }
+ ChDir('D:\');
+ If IOResult<>0 Then LogCom('EDIT /TEST : D:\ inaccessible');
+ Y0:=2;H:=TxtRows;
+ Y1:=Y0+(TxtRows-1)div 2+1;   { ligne du haut de la vue du bas }
+ HX:=(ScrW-MinL(ScrW,80))div 2+MinL(ScrW,80)-1;
+ TKey(kCtHome,4);
+ TClick(1+3,Y0+1,False);TCheck(20);
+ TMou(4,1,Y0,700);TMou(2,4,Y0,40);TMou(2,8,Y0,40);TMou(0,8,Y0,40);TCheck(21);
+ TClick(MenuTitleX(2)+1,0,False);TClick(MenuBoxX(2)+3,2+1,False);TCheck(22);
+ TMou(4,MenuTitleX(1)+1,0,700);TMou(2,MenuTitleX(4)+1,0,60);TMou(2,MenuBoxX(4)+3,2,60);TMou(0,MenuBoxX(4)+3,2,60);TCheck(23);
+ TClick(5,Y1+1,False);TCheck(24);
+ TMou(4,10,Y1-1,700);TMou(2,10,Y1+1,60);TMou(2,10,Y1+2,60);TMou(0,10,Y1+2,60);TCheck(25);
+ TClick(MenuTitleX(4)+1,0,False);TClick(MenuBoxX(4)+3,2+2,False);TCheck(26);
+ TKey(kCtEnd,4);For J:=1 to 40 do TPush(13,$1C,0);TKey(kCtHome,4);
+ TMou($200,10,5,50);TMou($200,10,5,50);TMou($100,10,5,50);TCheck(27);
+ TClick(ScrW-1,Y0+H-1,False);TCheck(28);
+ TMou(4,ScrW-1,Y0+H-1,700);TRepeat;TRepeat;TRepeat;TMou(0,ScrW-1,Y0+H-1,40);TCheck(29);
+ TClick(ScrW-1,Y0+H-2,False);TCheck(30);
+ TCheck(150);TCheck(31);
+ TClick(ScrW-2,ScrH-2,False);TCheck(32);
+ TClick(ScrW-3,ScrH-2,False);TCheck(33);
+ TCheck(151);TCheck(34);
+ TDbl(3,Y0+1);TCheck(35);
+ TClick(1,Y0,False);TClick(5,Y0+1,True);TCheck(36);
+ TMou(4,10,Y0+H-1,700);TMou(2,10,ScrH-1,40);TRepeat;TRepeat;TRepeat;TMou(0,10,ScrH-1,40);TCheck(37);
+ TClick(20,ScrH-1,False);TCheck(38);TClick(20,ScrH-1,False);TCheck(39);
+ TClick(2,ScrH-1,False);TMou($200,10,10,50);TClick(HX,ScrH-4,False);TClick(10,0,False);TCheck(40);
+ TClick(MenuTitleX(5)+1,0,False);TClick(MenuBoxX(5)+3,2,False);TCheck(160);TCheck(41);
+ TClick(MenuTitleX(5)+1,0,False);TClick(MenuBoxX(5)+3,3,False);TCheck(161);TCheck(42);
+ TClick(MenuTitleX(5)+1,0,False);TClick(MenuBoxX(5)+3,3,False);TCheck(162);TCheck(43);
+ TClick(MenuTitleX(1)+1,0,False);TClick(MenuBoxX(1)+3,3,False);
+ TCheck(170);TCheck(171);TCheck(172);TCheck(173);TCheck(174);
  { Sortir : Echap -> "Sauvegarder ?" -> Tab (Non), Entree }
  TPush(27,1,0);TPush(9,$0F,0);TPush(13,$1C,0);
 End;
@@ -3389,7 +3955,7 @@ Begin
    8:BackSpaceLetter;
    9:KbdTab;
    13:KbdEnter;
-   27:If SelOn Then SelOn:=False Else DoCommand(108);
+   27:If HasSel Then SelOn:=False Else DoCommand(108);
    3:CopySel;
    22:PasteClip;
    24:CutSel;
@@ -3412,27 +3978,188 @@ Begin
  End;
 End;
 
+{ barre verticale de la vue N : action de la partie P (1 fleche du haut,
+  2 piste au-dessus du curseur, 4 au-dessous, 5 fleche du bas) }
+Procedure VSbDo(N,P:LongInt);
+Var
+ H,OL:LongInt;
+Begin
+ H:=V[N].H;OL:=V[N].Line;
+ Case P of
+  1:If V[N].Top>0 Then Dec(V[N].Top);
+  5:If V[N].Top<NLines-1 Then Inc(V[N].Top);
+  2:Begin
+   V[N].Top:=MaxL(0,V[N].Top-(H-1));
+   V[N].Line:=MaxL(0,V[N].Line-(H-1));
+  End;
+  4:Begin
+   If V[N].Top+(H-1)<NLines Then V[N].Top:=V[N].Top+(H-1);
+   V[N].Line:=MinL(NLines-1,V[N].Line+(H-1));
+  End;
+ End;
+ If V[N].Line<V[N].Top Then V[N].Line:=MinL(NLines-1,V[N].Top);
+ If V[N].Line>=V[N].Top+H Then V[N].Line:=V[N].Top+H-1;
+ { le curseur deplace par le defilement n'etend pas la selection }
+ If(V[N].Line<>OL)and(N=Act)Then SelOn:=False;
+End;
+
+{ barre horizontale de la vue active : action de la partie P }
+Procedure HSbDo(P:LongInt);
+Var
+ WT,OC:LongInt;
+Begin
+ WT:=ScrW-2;OC:=V[Act].Col;
+ Case P of
+  1:If V[Act].Left>0 Then Dec(V[Act].Left);
+  5:If V[Act].Left<MaxLineLen-(WT-1)Then Inc(V[Act].Left);
+  2:V[Act].Left:=MaxL(0,V[Act].Left-WT);
+  4:V[Act].Left:=MaxL(0,MinL(MaxLineLen-(WT-1),V[Act].Left+WT));
+ End;
+ If V[Act].Col<V[Act].Left Then V[Act].Col:=V[Act].Left;
+ If V[Act].Col>=V[Act].Left+WT Then V[Act].Col:=V[Act].Left+WT-1;
+ If V[Act].Col<>OC Then SelOn:=False;
+End;
+
+Function VSbPartAt(N,X,Y:LongInt):LongInt;Begin
+ VSbPartAt:=0;
+ If(X<>ScrW-1)or(V[N].H<2)Then Exit;
+ VSbPartAt:=SbPart(Y,V[N].Y0,V[N].Y0+V[N].H-1,V[N].Line,NLines-1);
+End;
+
+Function HSbPartAt(X,Y:LongInt):LongInt;Begin
+ HSbPartAt:=0;
+ If Y<>ScrH-2 Then Exit;
+ HSbPartAt:=SbPart(X,1,ScrW-2,V[Act].Col,MaxLineLen);
+End;
+
+{ selection a la souris : le curseur suit le pointeur ; hors du texte,
+  le texte defile d'une ligne ou d'une colonne (a chaque deplacement et,
+  bouton tenu, toutes les 60 ms) }
+Procedure MouseSelTo(X,Y:LongInt);
+Var
+ WT:LongInt;
+Begin
+ WT:=ScrW-2;
+ If Y<V[Act].Y0 Then Begin
+  If V[Act].Top>0 Then Dec(V[Act].Top);
+  Y:=V[Act].Y0;
+ End;
+ If Y>=V[Act].Y0+V[Act].H Then Begin
+  If V[Act].Top+V[Act].H<NLines Then Inc(V[Act].Top);
+  Y:=V[Act].Y0+V[Act].H-1;
+ End;
+ If X<1 Then Begin
+  If V[Act].Left>0 Then Dec(V[Act].Left);
+  X:=1;
+ End;
+ If X>WT Then Begin
+  If V[Act].Left<MaxLineLen-(WT-1)Then Inc(V[Act].Left);
+  X:=WT;
+ End;
+ V[Act].Line:=MinL(NLines-1,V[Act].Top+Y-V[Act].Y0);
+ V[Act].Col:=MaxL(0,MinL(MaxLineLen,V[Act].Left+X-1));
+ EnsureVisible;
+End;
+
+{ separation des deux vues glissee sur la ligne Y }
+Procedure SplitTo(Y:LongInt);
+Var
+ H,K:LongInt;
+Begin
+ H:=Y-V[0].Y0;
+ If H<1 Then H:=1;
+ If H>TxtRows-2 Then H:=TxtRows-2;
+ If H=V[0].H Then Exit;
+ V[0].H:=H;
+ V[1].Y0:=V[0].Y0+V[0].H+1;
+ V[1].H:=TxtRows-V[0].H-1;
+ K:=Act;
+ Act:=0;EnsureVisible;Act:=1;EnsureVisible;
+ Act:=K;
+End;
+
 Procedure HandleMouse;
 Var
- N,Y:LongInt;
+ N,P,X0,WM,WT:LongInt;
 Begin
+ WT:=ScrW-2;
  If EvMk in[4,5]Then Begin
-  If EvMk=4 Then V[Act].Top:=MaxL(0,V[Act].Top-3)
-            Else V[Act].Top:=MaxL(0,MinL(NLines-1,V[Act].Top+3));
-  If V[Act].Line<V[Act].Top Then V[Act].Line:=MinL(NLines-1,V[Act].Top);
-  If V[Act].Line>=V[Act].Top+V[Act].H Then V[Act].Line:=V[Act].Top+V[Act].H-1;
+  { molette : la vue sous le pointeur defile de trois lignes }
+  N:=PaneAt(EvMx,EvMy);
+  If(N<0)and(EvMx=ScrW-1)Then Begin
+   N:=Act;
+   If Split and(EvMy>=V[1].Y0)Then N:=1 Else If Split Then N:=0;
+  End;
+  If N<0 Then N:=Act;
+  X0:=V[N].Line;
+  If EvMk=4 Then V[N].Top:=MaxL(0,V[N].Top-3)
+            Else V[N].Top:=MaxL(0,MinL(NLines-1,V[N].Top+3));
+  If V[N].Line<V[N].Top Then V[N].Line:=MinL(NLines-1,V[N].Top);
+  If V[N].Line>=V[N].Top+V[N].H Then V[N].Line:=V[N].Top+V[N].H-1;
+  If(V[N].Line<>X0)and(N=Act)Then SelOn:=False;
   Exit;
  End;
  If EvMk in[1,6]Then Begin
+  SbDrag:=0;SbHeld:=0;MouseSel:=False;
+  { barre de menus }
   If EvMy=0 Then Begin
    N:=MenuAtX(EvMx);
    If N>0 Then DoCommand(RunMenu(N));
    Exit;
   End;
+  { ligne d'etat : F1=Aide ouvre l'aide, Mode : change de mode }
+  If EvMy=ScrH-1 Then Begin
+   If StatusMsg<>''Then Exit;
+   If(EvMx>=1)and(EvMx<1+Length(T('F1=Aide','F1=Help')))Then DoHelp Else
+   If(EvMx>=17)and(EvMx<38)Then InsMode:=Not InsMode;
+   Exit;
+  End;
+  { barre de defilement horizontale }
+  P:=HSbPartAt(EvMx,EvMy);
+  If P>0 Then Begin
+   SelOn:=False;
+   If P=3 Then SbDrag:=2 Else Begin
+    HSbDo(P);SbDrag:=4;SbHeld:=P;
+   End;
+   EnsureVisible;
+   Exit;
+  End;
+  { separation des deux vues (ligne de titre de la vue du bas) }
+  If Split and(EvMy=V[1].Y0-1)Then Begin
+   SbDrag:=5;
+   Exit;
+  End;
+  { barres de defilement verticales }
+  For N:=0 to 1 do If(N=0)or Split Then Begin
+   P:=VSbPartAt(N,EvMx,EvMy);
+   If P>0 Then Begin
+    If N<>Act Then Begin
+     Act:=N;
+    End;
+    SelOn:=False;
+    If P=3 Then SbDrag:=1 Else Begin
+     VSbDo(Act,P);SbDrag:=3;SbHeld:=P;
+    End;
+    EnsureVisible;
+    Exit;
+   End;
+  End;
+  { le texte : clic = curseur, double clic = mot, Maj+clic = etendre la
+    selection, glisser = selectionner }
   N:=PaneAt(EvMx,EvMy);
   If N<0 Then Exit;
   If N<>Act Then Begin
    Act:=N;SelOn:=False;
+  End;
+  If(EvMk=1)and((EvSt and 3)<>0)Then Begin
+   If Not SelOn Then Begin
+    SelOn:=True;SelL:=V[Act].Line;SelC:=V[Act].Col;
+   End;
+   V[Act].Line:=MinL(NLines-1,V[Act].Top+EvMy-V[Act].Y0);
+   V[Act].Col:=MinL(MaxLineLen,V[Act].Left+EvMx-1);
+   MouseSel:=True;
+   EnsureVisible;
+   Exit;
   End;
   V[Act].Line:=MinL(NLines-1,V[Act].Top+EvMy-V[Act].Y0);
   V[Act].Col:=MinL(MaxLineLen,V[Act].Left+EvMx-1);
@@ -3446,22 +4173,36 @@ Begin
   EnsureVisible;
  End
   Else
- If(EvMk=2)and MouseSel Then Begin
-  Y:=EvMy;
-  If Y<V[Act].Y0 Then Begin
-   If V[Act].Top>0 Then Dec(V[Act].Top);
-   Y:=V[Act].Y0;
+ If EvMk in[2,7]Then Begin
+  Case SbDrag of
+   1:If EvMk=2 Then Begin
+    V[Act].Line:=SbValue(EvMy,V[Act].Y0,V[Act].Y0+V[Act].H-1,NLines-1);
+    EnsureVisible;
+   End;
+   2:If EvMk=2 Then Begin
+    V[Act].Col:=SbValue(EvMx,1,ScrW-2,MaxLineLen);
+    EnsureVisible;
+   End;
+   3:If(EvMk=7)and(VSbPartAt(Act,EvMx,EvMy)=SbHeld)Then Begin
+    VSbDo(Act,SbHeld);EnsureVisible;
+   End;
+   4:If(EvMk=7)and(HSbPartAt(EvMx,EvMy)=SbHeld)Then Begin
+    HSbDo(SbHeld);EnsureVisible;
+   End;
+   5:SplitTo(EvMy);
+   Else If MouseSel Then Begin
+    { au repos dans le texte, la repetition ne change rien }
+    X0:=EvMx;WM:=EvMy;
+    If(EvMk=2)or(WM<V[Act].Y0)or(WM>=V[Act].Y0+V[Act].H)or(X0<1)or(X0>WT)Then MouseSelTo(X0,WM);
+   End;
   End;
-  If Y>=V[Act].Y0+V[Act].H Then Begin
-   If V[Act].Top+V[Act].H<NLines Then Inc(V[Act].Top);
-   Y:=V[Act].Y0+V[Act].H-1;
-  End;
-  V[Act].Line:=MinL(NLines-1,V[Act].Top+Y-V[Act].Y0);
-  V[Act].Col:=MaxL(0,MinL(MaxLineLen,V[Act].Left+EvMx-1));
-  EnsureVisible;
  End
   Else
- If EvMk=3 Then MouseSel:=False;
+ If EvMk=3 Then Begin
+  { simple clic : pas de selection vide (Echap quitte aussitot) }
+  If MouseSel and Not HasSel Then SelOn:=False;
+  MouseSel:=False;SbDrag:=0;SbHeld:=0;
+ End;
 End;
 
 Procedure RunEditor;Begin
@@ -3487,7 +4228,9 @@ Begin
   If(Mode[2]>=80)and(Mode[2]<=MaxCols)Then ScrW:=Mode[2];
   If(Mode[3]>=25)and(Mode[3]<=MaxRows)Then ScrH:=Mode[3];
  End;
- TxtRows:=ScrH-3;
+ { lignes 3 a 24 (80 x 25) : le texte, puis la barre de defilement
+   horizontale, comme l'editeur de MS-DOS }
+ TxtRows:=ScrH-4;
  { fond intense au lieu du clignotement (VIOINTENSITY) }
  St[0]:=6;St[1]:=2;St[2]:=1;
  VioSetState(LongInt(@St),0);
@@ -3570,6 +4313,9 @@ BEGIN
   FindStr:='';ReplStr:='';MatchCase:=False;WholeWord:=False;
   DlgForceY:=-1;StatusMsg:='';
   MouOk:=False;MouTried:=False;MouBtn:=False;MouseSel:=False;LastClkT:=-10000;
+  RepT:=0;Hcon:=0;HconT:=0;ConAtt:=False;MySes:=KSesCtl(1,0,0);
+  SbDrag:=0;SbHeld:=0;BtnDown:=-1;ListDrag:=-1;ListHeld:=0;HelpTopLast:=-1;
+  PQHead:=0;PQTail:=0;TClock:=100000;TFront:=False;
   AltWasDown:=False;AltArmed:=False;
   TQHead:=0;TQTail:=0;TestOk:=0;TestFail:=0;
   FileName:='';
