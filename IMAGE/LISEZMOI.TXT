@@ -3093,8 +3093,8 @@ fichier ; realisation propre a OS2-Zero, textes en francais). Plein
 ecran ou fenetre OS/2 : bandeau rouge (octave, sample, volume, tempo,
 pattern, canal, volume global, canaux actifs), menus Fichier, Jouer,
 Edition, Autres, Patterns, Samples, Bibliotheque ; editeur de patterns
-(notes par la position des touches, blocs par Alt+B, Alt+E, Alt+C,
-Alt+P...), liste des ordres, samples (.WAV, .SMP, brut), bibliotheque,
+(notes par la position des touches, blocs par Alt+D, Alt+T, Alt+C,
+Alt+I...), liste des ordres, samples (.WAV, .SMP, brut), bibliotheque,
 ecran de lecture a vumetres, aide (F1). F5 joue le morceau, F6 le
 pattern, F8 arrete ; Echap ou Alt ouvre les menus, la musique continue.
 Le son est mixe par un fil separe (16 bits, 44,1 kHz, interpolation,
@@ -3106,6 +3106,12 @@ Scream Tracker. Exemples originaux dans C:\ST (TOOLS/MKMODS.PY).
   ST /PLAY fichier          lecture en mode texte simple
   ST /WAV fichier s.WAV     rendu dans un fichier WAV
   ST /TEST                  essais automatiques (COM1)
+Corrige (demande 204) : Alt + la lettre en surbrillance ouvre le menu
+depuis tous les ecrans (Alt+F Fichier, Alt+J Jouer, Alt+E Edition, Alt+A
+Autres, Alt+P Patterns, Alt+S Samples, Alt+B Bibliotheque). Les commandes
+de bloc qui prenaient ces lettres passent a Alt+D (debut), Alt+T (fin),
+Alt+I (coller), Alt+N (instrument courant) et Alt+R (retirer un
+demi-ton).
 
 Manettes de jeu USB (GAMEPAD.DLL, Manette de jeu MANETTE.EXE)
 -------------------------------------------------------------

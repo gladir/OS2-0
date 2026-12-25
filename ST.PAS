@@ -74,10 +74,16 @@
     arriere inserent ou retirent une ligne du canal, Tab / Maj+Tab canal
     suivant ou precedent, Ctrl+Gauche/Droite sample precedent ou suivant,
     Ctrl+Haut/Bas octave, + et - (pave numerique) pattern suivant ou
-    precedent ; blocs : Alt+B debut, Alt+E fin, Alt+L pattern entier,
-    Alt+K canal entier, Alt+C copier, Alt+Z effacer, Alt+P coller,
-    Alt+O ecraser, Alt+Q et Alt+A transposer d'un demi-ton, Alt+S et
+    precedent ; blocs : Alt+D debut, Alt+T fin, Alt+L pattern entier,
+    Alt+K canal entier, Alt+C copier, Alt+Z effacer, Alt+I coller,
+    Alt+O ecraser, Alt+Q et Alt+R transposer d'un demi-ton, Alt+N et
     Alt+V instrument et volume courants, Alt+U demarquer.
+    Menus (demande 204) : Alt + la lettre en surbrillance ouvre le menu,
+    depuis tous les ecrans et meme barre ouverte, comme dans les
+    programmes d'OS/2 : Alt+F Fichier, Alt+J Jouer, Alt+E Edition, Alt+A
+    Autres, Alt+P Patterns, Alt+S Samples, Alt+B Bibliotheque. Les
+    commandes de bloc qui prenaient ces lettres (B, E, P, S et A, a la
+    Scream Tracker 2) passent a D, T, I, N et R.
     F1/F10 aide, F2 patterns, F3 samples, F4 ordres, F5 jouer le
     morceau, F6 jouer le pattern, F7 jouer depuis la ligne, F8 arreter,
     F9 bibliotheque, Echap ou Alt seul : barre de menus, H haute qualite
@@ -2970,12 +2976,12 @@ Const
     ('Jouer le ~morceau|F5', 'Jouer le ~pattern|F6', 'Jouer depuis la ~ligne|F7', '~Arr'#136'ter|F8',
      '-', '~Ecran de lecture|', '~Haute qualit'#130' (interpolation)|H',
      '', '', '', '', '', ''),
-    ('Marquer le ~d'#130'but du bloc|Alt+B', 'Marquer la ~fin du bloc|Alt+E',
+    ('Marquer le ~d'#130'but du bloc|Alt+D', 'Marquer la ~fin du bloc|Alt+T',
      'Marquer le ~pattern entier|Alt+L', 'Marquer le ~canal entier|Alt+K',
      'C~opier le bloc|Alt+C', '~Effacer le bloc|Alt+Z',
-     'Mettre l''~instrument courant|Alt+S', 'Mettre le ~volume courant|Alt+V',
-     'D'#130'~marquer|Alt+U', 'Co~ller (ins'#130'rer)|Alt+P', 'Coller par-dessus (~remplacer)|Alt+O',
-     '~Ajouter un demi-ton|Alt+Q', 'Re~tirer un demi-ton|Alt+A'),
+     'Mettre l''~instrument courant|Alt+N', 'Mettre le ~volume courant|Alt+V',
+     'D'#130'~marquer|Alt+U', 'Co~ller (ins'#130'rer)|Alt+I', 'Coller par-dessus (~remplacer)|Alt+O',
+     '~Ajouter un demi-ton|Alt+Q', 'Re~tirer un demi-ton|Alt+R'),
     ('~Liste des ordres|F4', '~Nom du morceau...|', '~Tempo et vitesse...|', '~Volume global...|',
      '~S'#130'paration st'#130'r'#130'o...|', '~Fr'#130'quence de sortie|', 'Nombre de ~canaux...|',
      'Con~vertir STM / MOD|', '~A propos...|', '', '', '', ''),
@@ -2987,7 +2993,7 @@ Const
     ('~Ouvrir la biblioth'#138'que|F9', 'Changer d''~unit'#130'...|', '~Exemples (C:\ST)|',
      '', '', '', '', '', '', '', '', '', ''));
 
-  NHelp = 58;
+  NHelp = 60;
   HelpTxt : Array[1..NHelp] Of String[78] = (
     'Zero Scream Tracker - aide',
     '',
@@ -2998,6 +3004,8 @@ Const
     '  F7           jouer depuis la ligne     F8  arr'#136'ter la lecture',
     '  F9           biblioth'#138'que (charger)     Ctrl+S  enregistrer',
     '  Echap ou Alt barre de menus (lettre en surbrillance : ouvrir un menu)',
+    '  Alt+F Fichier, Alt+J Jouer, Alt+E Edition, Alt+A Autres, Alt+P Patterns,',
+    '  Alt+S Samples, Alt+B Biblioth'#138'que  (ouvrir directement le menu)',
     '  Alt+1 '#133' Alt+8 canal actif ou coup'#130' (Chan.on)      Alt+X quitter',
     '',
     'Editeur de patterns',
@@ -3016,10 +3024,10 @@ Const
     '  Entr'#130'e        reprendre l''instrument de la cellule',
     '',
     'Blocs',
-    '  Alt+B d'#130'but, Alt+E fin, Alt+L pattern entier, Alt+K canal entier',
-    '  Alt+C copier, Alt+Z effacer, Alt+P coller, Alt+O coller par-dessus',
-    '  Alt+Q / Alt+A  monter / descendre d''un demi-ton, Alt+U d'#130'marquer',
-    '  Alt+S / Alt+V  mettre l''instrument / le volume courant',
+    '  Alt+D d'#130'but, Alt+T fin, Alt+L pattern entier, Alt+K canal entier',
+    '  Alt+C copier, Alt+Z effacer, Alt+I coller, Alt+O coller par-dessus',
+    '  Alt+Q / Alt+R  monter / descendre d''un demi-ton, Alt+U d'#130'marquer',
+    '  Alt+N / Alt+V  mettre l''instrument / le volume courant',
     '',
     'Effets .STM (Scream Tracker 2)',
     '  A vitesse/tempo (chiffre haut : tics par ligne)  B saut '#133' l''ordre',
@@ -4341,7 +4349,24 @@ Begin
                MenuOpen := MenuSel; MenuSel := 0;
              End;
   Else
-    If (K > 32) And (K < 256) Then
+    If (K >= $110) And (K <= $135) And (AltLetter(K) <> #0) Then
+    Begin
+      { Alt + lettre d'un menu, barre deja ouverte : passer a ce menu }
+      Ch := AltLetter(K);
+      If Ch = 'X' Then
+      Begin
+        MenuOpen := -1; MenuBar := False;
+        CmdQuit;
+        Exit;
+      End;
+      For I := 0 To NMenu - 1 Do
+        If HiKey(MenuTitle[I]) = Ch Then
+        Begin
+          MenuBar := True; MenuOpen := I; MenuSel := 0;
+          Exit;
+        End;
+    End
+    Else If (K > 32) And (K < 256) Then
     Begin
       Ch := UpCase(Chr(K));
       If MenuOpen >= 0 Then
@@ -4694,7 +4719,7 @@ Begin
 End;
 
 Procedure HandleKey(K : LongInt);
-Var C : Char;
+Var C : Char; I : LongInt;
 Begin
   If (MenuOpen >= 0) Or MenuBar Then
   Begin
@@ -4735,22 +4760,34 @@ Begin
     CmdQuit;
     Exit;
   End;
+  { Alt + lettre en surbrillance d'un menu (F J E A P S B) : ouvrir ce
+    menu, depuis tous les ecrans, comme dans les programmes d'OS/2 }
+  If C <> #0 Then
+    For I := 0 To NMenu - 1 Do
+      If HiKey(MenuTitle[I]) = C Then
+      Begin
+        MenuBar := True; MenuOpen := I; MenuSel := 0;
+        Exit;
+      End;
   If (C <> #0) And (View = vPat) Then
   Begin
+    { commandes de bloc : les lettres prises par les menus (B E P S A)
+      sont deplacees (demande 204) : D debut, T fin, I coller, N
+      instrument, R retirer un demi-ton }
     Case C Of
-      'B' : DoMenu(2, 0);
-      'E' : DoMenu(2, 1);
+      'D' : DoMenu(2, 0);
+      'T' : DoMenu(2, 1);
       'L' : DoMenu(2, 2);
       'K' : DoMenu(2, 3);
       'C' : DoMenu(2, 4);
       'Z' : DoMenu(2, 5);
-      'S' : DoMenu(2, 6);
+      'N' : DoMenu(2, 6);
       'V' : DoMenu(2, 7);
       'U' : DoMenu(2, 8);
-      'P' : DoMenu(2, 9);
+      'I' : DoMenu(2, 9);
       'O' : DoMenu(2, 10);
       'Q' : DoMenu(2, 11);
-      'A' : DoMenu(2, 12);
+      'R' : DoMenu(2, 12);
     End;
     Exit;
   End;
@@ -5157,6 +5194,22 @@ Begin
     DrawAll;
   End;
   TestLog((MenuOpen = -1) And Not MenuBar, 'menus au clavier');
+  { Alt + lettre d'un menu (demande 204) : Alt+F ouvre Fichier, Alt+B
+    passe a Bibliotheque, barre ouverte ; Alt+S depuis les samples ouvre
+    Samples ; Echap ferme }
+  View := vPat;
+  HandleKey($100 + $21); K := MenuOpen;
+  HandleKey($100 + $30); I := MenuOpen;
+  HandleKey(kEsc); HandleKey(kEsc);
+  View := vSmp;
+  HandleKey($100 + $1F); E := IStr(MenuOpen);
+  HandleKey(kEsc); HandleKey(kEsc);
+  View := vPat;
+  HandleKey($100 + $12); HandleKey($100 + $1E); HandleKey($100 + $19);
+  TestLog((K = 0) And (I = 6) And (E = '5') And (MenuOpen = 4) And MenuBar,
+          'Alt+F, Alt+B, Alt+S, Alt+E, Alt+A, Alt+P ouvrent leur menu : ' + IStr(K) + ' ' + IStr(I) + ' ' + E +
+          ' ' + IStr(MenuOpen));
+  MenuOpen := -1; MenuBar := False;
   For I := vPat To vHelp Do
   Begin
     View := I;
