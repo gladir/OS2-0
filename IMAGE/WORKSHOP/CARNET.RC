@@ -1,0 +1,142 @@
+// Script de ressources CARNET.RC
+// écrit par l'Atelier de ressources OS2-Zero
+
+#pragma code_page(1252)
+#include "CARNET.H"
+
+LANGUAGE LANG_FRENCH, SUBLANG_FRENCH_CANADIAN
+
+IDM_PRINCIPAL MENU
+BEGIN
+  POPUP "&Fichier"
+  BEGIN
+    MENUITEM "&Nouveau\tCtrl+N", IDM_NOUVEAU
+    MENUITEM "&Ouvrir...\tCtrl+O", IDM_OUVRIR
+    MENUITEM "&Enregistrer\tCtrl+S", IDM_ENREGISTRER
+    MENUITEM SEPARATOR
+    MENUITEM "&Quitter", IDM_QUITTER
+  END
+  POPUP "&Edition"
+  BEGIN
+    MENUITEM "Co&uper\tCtrl+X", IDM_COUPER
+    MENUITEM "&Copier\tCtrl+C", IDM_COPIER
+    MENUITEM "C&oller\tCtrl+V", IDM_COLLER, GRAYED
+  END
+  POPUP "&Options"
+  BEGIN
+    MENUITEM "&Police...", IDM_POLICE
+    MENUITEM "&Barre d'état", IDM_ETAT, CHECKED
+    MENUITEM SEPARATOR
+    MENUITEM "Pré&férences...", IDM_OPTIONS
+  END
+  POPUP "&Aide"
+  BEGIN
+    MENUITEM "&Sommaire\tF1", IDM_SOMMAIRE
+    MENUITEM "&A propos de Carnet...", IDM_APROPOS
+  END
+END
+
+IDA_PRINCIPAL ACCELERATORS
+BEGIN
+  "N", IDM_NOUVEAU, VIRTKEY, CONTROL
+  "O", IDM_OUVRIR, VIRTKEY, CONTROL
+  "S", IDM_ENREGISTRER, VIRTKEY, CONTROL
+  "X", IDM_COUPER, VIRTKEY, CONTROL
+  "C", IDM_COPIER, VIRTKEY, CONTROL
+  "V", IDM_COLLER, VIRTKEY, CONTROL
+  VK_F1, IDM_SOMMAIRE, VIRTKEY
+END
+
+IDD_APROPOS DIALOG 20, 20, 180, 84
+STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME
+CAPTION "A propos de Carnet"
+FONT 8, "Helv"
+BEGIN
+    ICON            IDI_ATELIER, -1, 10, 10
+    LTEXT           "Carnet 1.0", -1, 44, 10, 120, 8
+    LTEXT           "Exemple de l'Atelier de ressources OS2-Zero.", -1, 44, 22, 128, 18
+    CTEXT           "(C) 2026", -1, 44, 44, 120, 8
+    DEFPUSHBUTTON   "OK", IDOK, 65, 62, 50, 14
+END
+
+IDD_OPTIONS DIALOG 30, 30, 200, 150
+STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME
+CAPTION "Préférences"
+FONT 8, "Helv"
+BEGIN
+    LTEXT           "&Nom de l'auteur :", -1, 8, 10, 70, 8
+    EDITTEXT        IDC_NOM, 80, 8, 112, 12, ES_AUTOHSCROLL
+    GROUPBOX        "Taille du texte", -1, 8, 26, 92, 52
+    AUTORADIOBUTTON "&Petit", IDC_PETIT, 16, 38, 76, 10, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "&Moyen", IDC_MOYEN, 16, 50, 76, 10
+    AUTORADIOBUTTON "&Grand", IDC_GRAND, 16, 62, 76, 10
+    AUTOCHECKBOX    "&Sauvegarde auto", IDC_SAUVER, 108, 30, 84, 10
+    AUTOCHECKBOX    "Signal so&nore", IDC_SON, 108, 44, 84, 10
+    LTEXT           "&Police :", -1, 108, 60, 40, 8
+    COMBOBOX        IDC_POLICE, 108, 70, 84, 60, CBS_DROPDOWNLIST | WS_VSCROLL
+    LTEXT           "&Fichiers récents :", -1, 8, 84, 92, 8
+    LISTBOX         IDC_LISTE, 8, 94, 92, 40, WS_VSCROLL | WS_TABSTOP
+    LTEXT           "&Volume :", -1, 108, 94, 40, 8
+    SCROLLBAR       IDC_VOLUME, 108, 104, 84, 10
+    DEFPUSHBUTTON   "OK", IDOK, 88, 130, 50, 14
+    PUSHBUTTON      "Annuler", IDCANCEL, 142, 130, 50, 14
+END
+
+STRINGTABLE
+BEGIN
+  IDS_TITRE, "Carnet"
+  IDS_PRET, "Prêt"
+  IDS_ENREG, "Le carnet a été enregistré."
+  IDS_ERREUR, "Impossible d'ouvrir le fichier :\n%s"
+END
+
+1 VERSIONINFO
+FILEVERSION 1, 0, 0, 1
+PRODUCTVERSION 1, 0, 0, 1
+FILEFLAGSMASK 0x3F
+FILEFLAGS 0x0
+FILEOS VOS__WINDOWS32
+FILETYPE VFT_APP
+FILESUBTYPE 0x0
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "0C0C04E4"
+    BEGIN
+      VALUE "CompanyName", "Gladir.com"
+      VALUE "FileDescription", "Carnet de notes"
+      VALUE "FileVersion", "1.0.0.1"
+      VALUE "InternalName", "CARNET"
+      VALUE "LegalCopyright", "(C) 2026"
+      VALUE "OriginalFilename", "CARNET.EXE"
+      VALUE "ProductName", "Carnet"
+      VALUE "ProductVersion", "1.0"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0xC0C, 1252
+  END
+END
+
+IDR_DONNEES RCDATA
+BEGIN
+  "\x01\x00\x02\x00\x03\x00\x34\x12\x00\x00\x43\x61rnet"
+  "\x00"
+END
+
+AIDE TEXTE
+BEGIN
+  "Carnet : tapez v"
+  "os notes, puis F"
+  "ichier -> Enregi"
+  "strer.\x00"
+END
+
+IDI_ATELIER ICON "ATELIER.ICO"
+
+IDC_CRAYON CURSOR "CRAYON.CUR"
+
+IDC_ATTENTE ANICURSOR "ATTENTE.ANI"
+
+IDB_MAISON BITMAP "MAISON.BMP"

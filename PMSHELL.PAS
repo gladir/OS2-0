@@ -488,6 +488,11 @@ Const
     egaliseur, sons du systeme, carte son) : haut-parleur gris et ondes
     bleues. Numero pris a l'ecart de la suite }
   IC_SOUND = 480;
+  { Developer Kit : Atelier de ressources (APPS/WORKSHOP.PAS, portage de
+    WORKSHOP.PAS du depot DEV-COOLS) : une boite de dialogue grise en
+    construction, barre de titre bleue, un bouton choisi (poignees noires)
+    et un marteau }
+  IC_WORKSHOP = 467;
   { Systeme OS2-Zero : OS-9 Level I en fenetre et OS-9 Level I plein ecran
     (APPS/OS9.PAS, terminal OS-9 du Color Computer, emulateur du 68B09E et
     noyau OS-9 recrits en Pascal) : televiseur gris dont l'ecran vert
@@ -583,6 +588,10 @@ Const
     OS2PC : ecran bleu a double cadre blanc, barre de menus grise, lignes de
     code et boite grise de compilation au bouton vert }
   IC_TURBO = 310;
+  { Developer Kit : Boreal Pascal (BP.PAS), EDI texte a la facon de BP.EXE
+    de Borland Pascal 7 : ecran bleu, barre de menus grise, fenetre du
+    navigateur d'objets cyan (arbre de l'heritage en blanc et jaune) }
+  IC_BP = 311;
   { Developer Kit : Zero QuickPascal (QP.PAS), EDI texte qui compile avec
     OS2PC --quickpascal : ecran de l'EDI (barre de menus grise, aide noire
     a fleches vertes en haut, editeur bleu en bas) }
@@ -24196,6 +24205,11 @@ Begin
           (REXX.PAS du depot DEV-COOLS) }
         If FileExists('C:\PMREXX.EXE') Then
           Dummy := NewItem(V, IC_PMREXX, OB_GAME, 'PMREXX', 'C:\PMREXX.EXE');
+        { Atelier de ressources : editeur de ressources a la Resource
+          Workshop (WORKSHOP.PAS du depot DEV-COOLS) : dialogues, menus,
+          chaines, icones, .RC et .RES ; exemples dans C:\WORKSHOP }
+        If FileExists('C:\WORKSHOP.EXE') Then
+          Dummy := NewItem(V, IC_WORKSHOP, OB_GAME, 'Atelier de ressources', 'C:\WORKSHOP.EXE');
         { Zero QBasic : environnement QBASIC (editeur bleu, interpreteur),
           exemples dans C:\QBASIC }
         If FileExists('C:\QBASIC.EXE') Then
@@ -24208,6 +24222,11 @@ Begin
           qui compile par OS2PC }
         If FileExists('C:\TURBO.EXE') Then
           Dummy := NewItem(V, IC_TURBO, OB_GAME, 'Zero Turbo Pascal', 'C:\TURBO.EXE');
+        { Boreal Pascal : EDI texte a la facon de BP.EXE (Borland Pascal 7),
+          compile par OS2PC, navigateur d'objets (unites, objets, symboles,
+          references croisees) }
+        If FileExists('C:\BP.EXE') Then
+          Dummy := NewItem(V, IC_BP, OB_GAME, 'Bor'#130'al Pascal', 'C:\BP.EXE');
         { Zero QuickPascal : EDI texte a la facon de QuickPascal (plein
           ecran ou fenetre OS/2), compile avec OS2PC --quickpascal,
           exemples dans C:\QP }
@@ -28149,6 +28168,32 @@ Begin
         GBox(Hps, X + 18, Y + 10, X + 25, Y + 11, CLR_GREEN, DRO_FILL);
         GBox(Hps, X + 2, Y + 4, X + 29, Y + 4, CLR_CYAN, DRO_FILL);
       End;
+    IC_BP :
+      Begin
+        { ecran bleu de Boreal Pascal : barre de menus grise, fenetre du
+          navigateur d'objets cyan a double cadre blanc, arbre de
+          l'heritage (racine jaune, branches blanches) }
+        FBox(Hps, X + 1, Y + 3, X + 30, Y + 28, CLR_DARKBLUE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 24, X + 29, Y + 27, CLR_PALEGRAY, DRO_FILL);
+        GLn(Hps, X + 3, Y + 26, X + 4, Y + 26, CLR_BLACK);
+        GLn(Hps, X + 8, Y + 26, X + 9, Y + 26, CLR_RED);
+        GLn(Hps, X + 14, Y + 26, X + 15, Y + 26, CLR_RED);
+        GLn(Hps, X + 20, Y + 26, X + 21, Y + 26, CLR_RED);
+        GLn(Hps, X + 4, Y + 20, X + 12, Y + 20, CLR_WHITE);
+        GLn(Hps, X + 4, Y + 17, X + 9, Y + 17, CLR_YELLOW);
+        GBox(Hps, X + 9, Y + 5, X + 29, Y + 22, CLR_CYAN, DRO_FILL);
+        GBox(Hps, X + 9, Y + 5, X + 29, Y + 22, CLR_WHITE, DRO_OUTLINE);
+        GBox(Hps, X + 10, Y + 6, X + 28, Y + 21, CLR_WHITE, DRO_OUTLINE);
+        GLn(Hps, X + 12, Y + 18, X + 18, Y + 18, CLR_YELLOW);
+        GLn(Hps, X + 13, Y + 17, X + 13, Y + 9, CLR_BLACK);
+        GLn(Hps, X + 13, Y + 15, X + 16, Y + 15, CLR_BLACK);
+        GLn(Hps, X + 17, Y + 15, X + 25, Y + 15, CLR_WHITE);
+        GLn(Hps, X + 13, Y + 12, X + 16, Y + 12, CLR_BLACK);
+        GLn(Hps, X + 17, Y + 12, X + 23, Y + 12, CLR_WHITE);
+        GLn(Hps, X + 13, Y + 9, X + 16, Y + 9, CLR_BLACK);
+        GLn(Hps, X + 17, Y + 9, X + 26, Y + 9, CLR_WHITE);
+        GBox(Hps, X + 2, Y + 4, X + 29, Y + 4, CLR_CYAN, DRO_FILL);
+      End;
     IC_QP :
       Begin
         { ecran de Zero QuickPascal : barre de menus grise, volet d'aide
@@ -28972,6 +29017,22 @@ Begin
         GBox(Hps, X + 2, Y + 25, X + 29, Y + 27, CLR_DARKGRAY, DRO_FILL);
         GText(Hps, X + 5, Y + 9, '$', CLR_GREEN, CLR_BLACK);
         GBox(Hps, X + 15, Y + 9, X + 22, Y + 10, CLR_GREEN, DRO_FILL);
+      End;
+    IC_WORKSHOP :
+      Begin
+        { dialogue en construction : cadre gris, titre bleu, champ blanc,
+          bouton choisi avec ses poignees, marteau en travers }
+        FBox(Hps, X + 1, Y + 4, X + 27, Y + 29, CLR_PALEGRAY, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 24, X + 26, Y + 28, CLR_DARKBLUE, DRO_FILL);
+        FBox(Hps, X + 4, Y + 17, X + 24, Y + 21, CLR_WHITE, CLR_DARKGRAY);
+        FBox(Hps, X + 5, Y + 7, X + 15, Y + 12, CLR_PALEGRAY, CLR_BLACK);
+        GBox(Hps, X + 3, Y + 5, X + 4, Y + 6, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 16, Y + 5, X + 17, Y + 6, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 3, Y + 13, X + 4, Y + 14, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 16, Y + 13, X + 17, Y + 14, CLR_BLACK, DRO_FILL);
+        GLn(Hps, X + 18, Y + 1, X + 28, Y + 13, CLR_BROWN);
+        GLn(Hps, X + 19, Y + 1, X + 29, Y + 13, CLR_BROWN);
+        FBox(Hps, X + 24, Y + 12, X + 31, Y + 17, CLR_DARKGRAY, CLR_BLACK);
       End;
     IC_HEXEDIT :
       Begin

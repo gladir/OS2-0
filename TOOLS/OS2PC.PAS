@@ -71,6 +71,12 @@ Program OS2PC;
   {$MODE TP}
   {$H-}
 {$ENDIF}
+{ compilateur hote sous Linux : unite Dos pour retrouver un fichier
+  sans tenir compte de la casse (HostPath ; sources DOS de Borland Pascal
+  ecrits DEF.INC, Def.Inc ou def.inc pour le meme fichier) }
+{$IFDEF UNIX}
+Uses Dos;
+{$ENDIF}
 {$I-}
 {$R-}  { comme la construction FPC (sans -Cr) : OS2PC verifie les bornes par defaut }
 
@@ -2545,6 +2551,7 @@ Type
     TO7         : Boolean;   { True si la plateforme est Thomson TO7 (CPU = 6809) }
     Os2Flat     : LongInt;   { OS2F_BOOT / OS2F_LDR : image brute 16 bits (D16) }
     Os2Lx       : Boolean;   { -COS2LX : executable LX, runtime sur DOSCALLS }
+    DosRoot     : TString;   { --dosroot=REP : racine \ des chemins DOS absolus (hote Linux) }
   End;
 
 Type
@@ -2753,6 +2760,113 @@ Begin
 End;
 
 { ------------------------------------------------------------ }
+{ HostPath : chemin d un fichier du source sur la machine hote   }
+{ ------------------------------------------------------------ }
+{ Les sources ecrits pour Borland Pascal sous DOS nomment leurs fichiers
+  sans tenir compte de la casse (DEF.INC, Def.Inc), avec des \ et parfois
+  un chemin absolu (\Source\Chantal\Library\AddStr.Inc). Sous OS2-Zero
+  (FAT, HPFS) le chemin est pris tel quel. Sur un hote Linux (compilateur
+  construit par Free Pascal), les \ deviennent des /, la lettre d unite
+  est retiree, un chemin absolu est cherche sous la racine --dosroot=REP
+  (si elle est donnee), et chaque partie du chemin est cherchee sans tenir
+  compte de la casse. Le chemin rendu est celui du fichier trouve, ou le
+  chemin converti si rien ne correspond. Un nom absent est aussi cherche
+  tronque en 8.3, comme le fait MS-DOS (OctWord2Str.Inc = OCTWORD2.INC). }
+{ Nom tronque comme le fait MS-DOS : 8 caracteres, point, 3 caracteres
+  (une seule composante, sans repertoire) }
+Function HostTrunc83(Const N : TString) : TString;
+Var P, I : LongInt; B, E : TString;
+Begin
+  P := 0;
+  For I := Length(N) DownTo 1 Do If N[I] = '.' Then Begin P := I; Break End;
+  If P > 0 Then Begin B := Copy(N, 1, P - 1); E := Copy(N, P + 1, 255) End
+  Else Begin B := N; E := '' End;
+  B := Copy(B, 1, 8); E := Copy(E, 1, 3);
+  If E <> '' Then HostTrunc83 := B + '.' + E Else HostTrunc83 := B;
+End;
+{$IFDEF UNIX}
+
+Function HostCIName(Const Dir, Name : TString; Var Found : TString) : Boolean;
+Var SR : SearchRec; D, UN : TString; Ok : Boolean;
+Begin
+  Ok := False; Found := '';
+  D := Dir; If D = '' Then D := './';
+  UN := StrUpperCase(Name);
+  FindFirst(D + '*', AnyFile, SR);
+  While DosError = 0 Do
+  Begin
+    If SR.Name = Name Then Begin Found := SR.Name; Ok := True; Break End;
+    If (Not Ok) And (Found = '') And (StrUpperCase(SR.Name) = UN) Then Found := SR.Name;
+    FindNext(SR);
+  End;
+  FindClose(SR);
+  If Found <> '' Then Ok := True;
+  HostCIName := Ok;
+End;
+
+Function HostPathCI(Const S : TString; Var R : TString) : Boolean;
+Var Cur, Comp, F : TString; I : LongInt;
+Begin
+  HostPathCI := False;
+  Cur := ''; I := 1;
+  If (Length(S) > 0) And (S[1] = '/') Then Begin Cur := '/'; I := 2 End;
+  While I <= Length(S) Do
+  Begin
+    Comp := '';
+    While (I <= Length(S)) And (S[I] <> '/') Do Begin Comp := Comp + S[I]; Inc(I) End;
+    If (I <= Length(S)) And (S[I] = '/') Then Inc(I);
+    If Comp = '' Then Continue;
+    If (Comp = '.') Or (Comp = '..') Then F := Comp
+    Else If Not HostCIName(Cur, Comp, F) Then
+    Begin
+      { DOS tronque les noms longs en 8.3 : OctWord2Str.Inc = OCTWORD2.INC }
+      If Not HostCIName(Cur, HostTrunc83(Comp), F) Then Exit;
+    End;
+    Cur := Cur + F;
+    If I <= Length(S) Then Cur := Cur + '/';
+  End;
+  R := Cur;
+  HostPathCI := True;
+End;
+{$ENDIF}
+
+Function HostPath(Const P : TString) : TString;
+{$IFDEF UNIX}
+Var S, R, Rt : TString; I : LongInt;
+Begin
+  S := P;
+  For I := 1 To Length(S) Do If S[I] = '\' Then S[I] := '/';
+  If (Length(S) >= 2) And (S[2] = ':') And (UpCase(S[1]) >= 'A') And (UpCase(S[1]) <= 'Z') Then
+  Begin
+    Delete(S, 1, 2);
+    If (S = '') Or (S[1] <> '/') Then S := '/' + S;
+  End;
+  If (Length(S) > 0) And (S[1] = '/') And (Opts.DosRoot <> '') Then
+  Begin
+    Rt := Opts.DosRoot;
+    For I := 1 To Length(Rt) Do If Rt[I] = '\' Then Rt[I] := '/';
+    While (Length(Rt) > 1) And (Rt[Length(Rt)] = '/') Do Delete(Rt, Length(Rt), 1);
+    If HostPathCI(Rt + S, R) Then Begin HostPath := R; Exit End;
+  End;
+  If HostPathCI(S, R) Then HostPath := R Else HostPath := S;
+End;
+{$ELSE}
+Var F : File; I, J : LongInt; R : TString;
+Begin
+  HostPath := P;
+  { fichier absent : essayer le nom tronque en 8.3 (comme MS-DOS) }
+  Assign(F, P); {$I-} Reset(F, 1); {$I+}
+  If IOResult = 0 Then Begin Close(F); Exit End;
+  J := 0;
+  For I := 1 To Length(P) Do If (P[I] = '') Or (P[I] = '/') Or (P[I] = ':') Then J := I;
+  R := Copy(P, 1, J) + HostTrunc83(Copy(P, J + 1, 255));
+  If R = P Then Exit;
+  Assign(F, R); {$I-} Reset(F, 1); {$I+}
+  If IOResult = 0 Then Begin Close(F); HostPath := R End;
+End;
+{$ENDIF}
+
+{ ------------------------------------------------------------ }
 { InitOptions                                                  }
 { ------------------------------------------------------------ }
 
@@ -2792,6 +2906,7 @@ Begin
   Opts.LinkDisk    := False;
   Opts.MakeUnits   := False;
   Opts.ObjDirs     := '';
+  Opts.DosRoot     := '';
   Opts.Quiet       := False;
   Opts.ResDirs     := '';
   Opts.TurboDir    := '';
@@ -2894,6 +3009,7 @@ Begin
   WriteLn('  -R<path>       Repertoires Resource (DOS 16 bits seulement)');
   WriteLn('  -T<path>       Repertoire Turbo (DOS 16 bits seulement)');
   WriteLn('  -U<path>       Repertoires des unites');
+  WriteLn('  --dosroot=REP  Racine des chemins DOS absolus (C:\..., \...) des $I et $L');
   WriteLn('  -V             Informations de debogage dans l''EXE');
   WriteLn('  -$<sw>         Directives de compilateur ($A+, $B-, etc.)');
   WriteLn;
@@ -3014,6 +3130,8 @@ Begin
       Opts.TPVersion := TP_VER_7
     Else If Arg = '-tp8' Then
       Opts.TPVersion := TP_VER_8
+    Else If Copy(Arg, 1, 10) = '--dosroot=' Then
+      Opts.DosRoot := Copy(Arg, 11, Length(Arg) - 10)
     Else If (Arg = '--quickpascal') Then
       Opts.QuickPascal := True
     Else If (Arg = '--applepascal') Then
@@ -3424,13 +3542,25 @@ Var
   LexMemCount    : LongInt;
   TokenPoolLimit : LongInt;      { capacite utilisee du pool de tokens          }
   TokCap         : LongInt;      { jetons alloues dans TokenPool                }
+  LexInUnit      : Boolean;      { -CD : lecture d une unite du source (dollar M, dollar L) }
+
+Const
+  { marques de fichier : premier jeton lu de chaque fichier (programme,
+    unites, fichiers inclus) pour nommer le fichier dans les messages }
+  LEX_MAX_FMARK = {$IFDEF OS2PC}16{$ELSE}65536{$ENDIF};
+Var
+  LexFMarkTok  : Array[0..LEX_MAX_FMARK - 1] Of LongInt;
+  LexFMarkName : Array[0..LEX_MAX_FMARK - 1] Of String[127];
+  LexFMarkCnt  : LongInt;
 
 { Forward declarations TODO 03 }
+Procedure LexFileMark(Const FName : TString); Forward;
 Procedure LexHandleDollarDirective; Forward;
 Procedure IncludePop; Forward;
 Function  D16MemLine(N : LongInt) : TString; Forward;
 Procedure D16RecordSwitch(Ch : Char; Onn : Boolean); Forward;
 Procedure D16MDirective(Const Arg : TString); Forward;
+Procedure D16RecordLink(Const Arg : TString); Forward;
 Function  D16Selected : Boolean; Forward;
 
 { ============================================================ }
@@ -4423,6 +4553,22 @@ Begin
       Str(N, CurToken.Val);
       Exit;
     End;
+    { 00111100b (suffixe b) = entier binaire des blocs asm (TASM, BASM ;
+      demande 205) : jamais du Pascal valide non plus }
+    ExpVal := LexColNo;
+    While (ExpVal <= Length(LexLine)) And ((LexLine[ExpVal] = '0') Or (LexLine[ExpVal] = '1')) Do Inc(ExpVal);
+    If (ExpVal > LexColNo) And (ExpVal <= Length(LexLine)) And
+       ((LexColNo = 1) Or (LexLine[LexColNo - 1] <> '@')) And   { label @@1B }
+       ((LexLine[ExpVal] = 'b') Or (LexLine[ExpVal] = 'B')) And
+       ((ExpVal = Length(LexLine)) Or Not IsIdentCont(LexLine[ExpVal + 1])) Then
+    Begin
+      While LexColNo < ExpVal Do
+      Begin N := N * 2 + Ord(LexLine[LexColNo]) - 48; Inc(LexColNo) End;
+      Inc(LexColNo);
+      CurToken.Kind := TK_INTEGER; CurToken.IntVal := N; CurToken.RealVal := 0.0;
+      Str(N, CurToken.Val);
+      Exit;
+    End;
     ExpVal := 0;
   End;
   { Partie entiere decimale }
@@ -4603,15 +4749,37 @@ End;
 { (ex. #0#27'abc'#8#9'def'#13'ghi')                              }
 { ------------------------------------------------------------ }
 
+{ Caractere de controle ^X colle a un litteral ('Texte'^Z, #13^J) :
+  Borland Pascal le concatene au litteral ; une chaine n est jamais
+  dereferencee, ce ^ ne peut donc pas etre un pointeur }
+Function LexCaretCharAt(P : LongInt) : Boolean;
+Var C : Char;
+Begin
+  LexCaretCharAt := False;
+  If (P + 1 > Length(LexLine)) Or (LexLine[P] <> '^') Then Exit;
+  C := UpCase(LexLine[P + 1]);
+  If Not (((C >= 'A') And (C <= 'Z')) Or (C = '@') Or (C = '[') Or (C = '') Or (C = ']') Or (C = '_')) Then Exit;
+  If (P + 2 <= Length(LexLine)) And (LexLine[P + 2] In ['A'..'Z', 'a'..'z', '0'..'9', '_']) Then Exit;
+  LexCaretCharAt := True;
+End;
+
 Procedure LexLitTail(Var S : TString);
 Var
   V  : LongInt;
   Ch : Char;
+  Any : Boolean;
 Begin
+  Any := Length(S) > 0;
   While (LexColNo <= Length(LexLine)) And
-        ((LexLine[LexColNo] = '#') Or (LexLine[LexColNo] = '''')) Do
+        ((LexLine[LexColNo] = '#') Or (LexLine[LexColNo] = '''') Or (Any And LexCaretCharAt(LexColNo))) Do
   Begin
-    If LexLine[LexColNo] = '#' Then
+    Any := True;
+    If LexLine[LexColNo] = '^' Then
+    Begin
+      If Length(S) < MAX_STR Then AddCh(S, Chr(Ord(UpCase(LexLine[LexColNo + 1])) Xor 64));
+      Inc(LexColNo, 2);
+    End
+    Else If LexLine[LexColNo] = '#' Then
     Begin
       Inc(LexColNo); { sauter '#' }
       V := 0;
@@ -5012,6 +5180,7 @@ Procedure IncludePush(Const FileName : TString);
 Var
   FullPath : TString;
   SrcDir   : TString;
+  Dirs     : TString;
   Res, I   : LongInt;
   Busy     : Boolean;
 Begin
@@ -5020,7 +5189,7 @@ Begin
                ' niveaux au plus, inclusion recursive ?) : ' + FileName);
   { Ouvrir d abord le fichier inclus dans une autre variable : le fichier
     courant reste ouvert et a sa place si l inclusion echoue }
-  FullPath := FileName;
+  FullPath := HostPath(FileName);
   {$I-}
   Assign(IncTryF, FullPath);
   Reset(IncTryF);
@@ -5032,7 +5201,27 @@ Begin
     SrcDir := ExtractDir(LexSrcFName);
     If Length(SrcDir) > 0 Then
     Begin
-      FullPath := SrcDir + FileName;
+      FullPath := HostPath(SrcDir + FileName);
+      {$I-}
+      Assign(IncTryF, FullPath);
+      Reset(IncTryF);
+      {$I+}
+      Res := IOResult;
+    End;
+  End;
+  { puis dans les repertoires Include (-I, separes par ;) et le
+    repertoire du programme principal, comme Borland Pascal }
+  If Res <> 0 Then
+  Begin
+    Dirs := Opts.IncDirs + ';' + ExtractDir(Opts.SrcFile);
+    While (Res <> 0) And (Length(Dirs) > 0) Do
+    Begin
+      I := Pos(';', Dirs);
+      If I > 0 Then Begin SrcDir := Copy(Dirs, 1, I - 1); Delete(Dirs, 1, I) End
+      Else Begin SrcDir := Dirs; Dirs := '' End;
+      If SrcDir = '' Then Continue;
+      If (SrcDir[Length(SrcDir)] <> '\') And (SrcDir[Length(SrcDir)] <> '/') Then SrcDir := SrcDir + '/';
+      FullPath := HostPath(SrcDir + FileName);
       {$I-}
       Assign(IncTryF, FullPath);
       Reset(IncTryF);
@@ -5067,6 +5256,7 @@ Begin
   LexLineNo := 0;
   LexColNo  := 1;
   LexEOF    := False;
+  LexFileMark(FullPath);
   LexNextLine;
 End;
 
@@ -5092,6 +5282,33 @@ Begin
   LexColNo    := IncSavedColNo[IncTop];
   LexEOF      := IncSavedEOF[IncTop];
   Dec(IncTop);
+  LexFileMark(LexSrcFName);
+End;
+
+{ Marquer le debut des jetons du fichier FName (suite du pool) }
+Procedure LexFileMark(Const FName : TString);
+Begin
+  If (LexFMarkCnt > 0) And (LexFMarkTok[LexFMarkCnt - 1] = TokenCount) Then
+  Begin
+    LexFMarkName[LexFMarkCnt - 1] := FName; Exit;
+  End;
+  If LexFMarkCnt >= LEX_MAX_FMARK Then Exit;
+  LexFMarkTok[LexFMarkCnt] := TokenCount;
+  LexFMarkName[LexFMarkCnt] := FName;
+  Inc(LexFMarkCnt);
+End;
+
+{ Fichier d ou vient le jeton Tok ('' : inconnu) }
+Function LexFileOfTok(Tok : LongInt) : TString;
+Var Lo, Hi, Mid, R : LongInt;
+Begin
+  R := -1; Lo := 0; Hi := LexFMarkCnt - 1;
+  While Lo <= Hi Do
+  Begin
+    Mid := (Lo + Hi) Div 2;
+    If LexFMarkTok[Mid] <= Tok Then Begin R := Mid; Lo := Mid + 1 End Else Hi := Mid - 1;
+  End;
+  If R < 0 Then LexFileOfTok := '' Else LexFileOfTok := LexFMarkName[R];
 End;
 
 { ---- LexSkipCondFalse : sauter le code dans un IFDEF faux ---- }
@@ -5444,7 +5661,13 @@ Begin
     If LexHTop > 0 Then Begin Dec(LexHTop); LexHPlus := LexHStack[LexHTop] End;
   End
   Else If (Dir = 'M') And D16Selected Then
-    D16MDirective(Arg)
+  Begin
+    { comme Borland Pascal : la directive M d une unite est ignoree }
+    If Not LexInUnit Then D16MDirective(Arg);
+  End
+  Else If ((Dir = 'L') Or (Dir = 'LINK')) And D16Selected And (Arg <> '') Then
+    { fichier objet OMF a lier (D16LinkObj) }
+    D16RecordLink(Arg)
   Else If Dir = 'M' Then
     { Win32 : taille de la pile du fil principal ; les valeurs de Turbo
       Pascal (16 Ko...) sont ignorees, le minimum reste 1 Mo }
@@ -5607,20 +5830,32 @@ Begin
   If Opts.Os2Lx Then
     DefineAdd('OS2LX');
 
+  { -COS2BOOT / -COS2LDR : les variables de compatibilite Borland Pascal du
+    SYSTEM DOS (FreeList, HeapError, Ovr...) ne sont pas declarees : l image
+    brute de l amorce reste identique (demande 205) }
+  If D16Selected And (Opts.Os2Flat <> OS2F_NONE) Then
+    DefineAdd('__FLAT__');
+
   { Symboles MSDOS, CPU86, CPU87 }
   DefineAdd('MSDOS');
   DefineAdd('CPU86');
   DefineAdd('CPU87');
 
-  { Symboles de version selon TPVersion }
-  If TPVersionAtLeast(TP_VER_1) Then DefineAdd('VER10');
-  If TPVersionAtLeast(TP_VER_2) Then DefineAdd('VER20');
-  If TPVersionAtLeast(TP_VER_4) Then DefineAdd('VER40');
-  If TPVersionAtLeast(TP_VER_5) Then DefineAdd('VER50');
-  If TPVersionAtLeast(TP_VER_55) Then DefineAdd('VER55');
-  If TPVersionAtLeast(TP_VER_6) Then DefineAdd('VER60');
-  If TPVersionAtLeast(TP_VER_7) Then DefineAdd('VER70');
-  If TPVersionAtLeast(TP_VER_8) Then DefineAdd('VER80');
+  { Symbole de version : comme Borland Pascal, seul celui de la version
+    ciblee est defini (VER70 pour TP 7). Autrefois toutes les versions
+    anterieures l etaient aussi (VER10, VER50...) : un source qui teste
+    IFDEF VER50 pour se passer de l assembleur (MonsterBook, DEF.INC)
+    prenait la mauvaise branche. }
+  Case Opts.TPVersion Of
+    TP_VER_1  : DefineAdd('VER10');
+    TP_VER_2  : DefineAdd('VER20');
+    TP_VER_4  : DefineAdd('VER40');
+    TP_VER_5  : DefineAdd('VER50');
+    TP_VER_55 : DefineAdd('VER55');
+    TP_VER_6  : DefineAdd('VER60');
+    TP_VER_7  : DefineAdd('VER70');
+    TP_VER_8  : DefineAdd('VER80');
+  End;
 End;
 
 { ============================================================ }
@@ -60237,13 +60472,13 @@ End;
 { ============================================================ }
 
 Const
-  D16_MAX_CODE   = {$IFDEF OS2PC}4096{$ELSE}{$IFDEF FPC}1048576{$ELSE}32768{$ENDIF}{$ENDIF};
+  D16_MAX_CODE   = {$IFDEF OS2PC}4096{$ELSE}{$IFDEF FPC}8388608{$ELSE}32768{$ENDIF}{$ENDIF};
   D16_MAX_DATA   = 65536;
-  D16_MAX_LABEL  = {$IFDEF OS2PC}256{$ELSE}{$IFDEF FPC}65536{$ELSE}1024{$ENDIF}{$ENDIF};
-  D16_MAX_FIXUP  = {$IFDEF OS2PC}256{$ELSE}{$IFDEF FPC}131072{$ELSE}2048{$ENDIF}{$ENDIF};
-  D16_MAX_SEG    = 16;
-  D16_MAX_RELOC  = {$IFDEF OS2PC}64{$ELSE}{$IFDEF FPC}32768{$ELSE}512{$ENDIF}{$ENDIF};
-  D16_LBL_HASH   = {$IFDEF OS2PC}256{$ELSE}{$IFDEF FPC}16384{$ELSE}256{$ENDIF}{$ENDIF};
+  D16_MAX_LABEL  = {$IFDEF OS2PC}256{$ELSE}{$IFDEF FPC}4194304{$ELSE}1024{$ENDIF}{$ENDIF};
+  D16_MAX_FIXUP  = {$IFDEF OS2PC}256{$ELSE}{$IFDEF FPC}8388608{$ELSE}2048{$ENDIF}{$ENDIF};
+  D16_MAX_SEG    = {$IFDEF OS2PC}16{$ELSE}{$IFDEF FPC}200{$ELSE}16{$ENDIF}{$ENDIF};  { < 253 : 253..255 = absolu, BSS, donnees }
+  D16_MAX_RELOC  = {$IFDEF OS2PC}64{$ELSE}{$IFDEF FPC}1048576{$ELSE}512{$ENDIF}{$ENDIF};
+  D16_LBL_HASH   = {$IFDEF OS2PC}256{$ELSE}{$IFDEF FPC}1048576{$ELSE}256{$ENDIF}{$ENDIF};
   D16_SEG_LIMIT  = 61440;   { au-dela, ouvrir un nouveau segment de code }
 
   { Types de fixups }
@@ -60303,6 +60538,7 @@ Var
   D16FixupCnt : LongInt;
   D16AsmLine  : LongInt;                         { ligne source courante    }
   D16AsmErrors: LongInt;
+  D16AsmTok   : LongInt;   { jeton en cours d analyse (-1 apres l analyse) }
   D16Active   : Boolean;                         { EmitInstr -> D16Asm      }
   D16Listing  : Boolean;
 
@@ -60314,7 +60550,14 @@ Procedure D16AsmError(Const Msg, S : TString);
 Begin
   Inc(D16AsmErrors);
   If D16AsmErrors <= 20 Then
+  Begin
+    { pendant l analyse : le fichier et la ligne du source (demande 205) }
+    If (D16AsmTok >= 0) And (D16AsmTok < TokenCount) Then
+      WriteLn('OS2PC: ', LexFileOfTok(D16AsmTok), '(', TokenPool^[D16AsmTok]^.Line,
+              ') erreur interne asm 8086: ', Msg, ' : ', S)
+    Else
     WriteLn('OS2PC: erreur interne asm 8086: ', Msg, ' : ', S);
+  End;
 End;
 
 { ------------------------------------------------------------ }
@@ -60481,7 +60724,7 @@ End;
   far, OFFSET/SEG, saut) situee dans du code conserve ou hors plage rend la
   plage cible vivante.  Le code hors plage (noyau asm) est toujours conserve. }
 Const
-  D16_MAX_RANGE = {$IFDEF OS2PC}64{$ELSE}{$IFDEF FPC}16384{$ELSE}512{$ENDIF}{$ENDIF};
+  D16_MAX_RANGE = {$IFDEF OS2PC}64{$ELSE}{$IFDEF FPC}524288{$ELSE}512{$ENDIF}{$ENDIF};
 Type
   TD16Range = Record
     Seg      : LongInt;
@@ -60539,10 +60782,12 @@ Begin
   D16RangeBefore := R;
 End;
 
+Var
+  D16ElBefore, D16ElAfter : Array[0..D16_MAX_RANGE - 1] Of LongInt;  { octets retires avant / apres la plage, dans son segment }
+
 Procedure D16Eliminate;
 Var
   I, R, T, L, N : LongInt; Changed : Boolean;
-  Before, After : Array[0..D16_MAX_RANGE - 1] Of LongInt;  { octets retires avant / apres la plage, dans son segment }
   NewStart : Array[0..D16_MAX_SEG] Of LongInt;
   P, Cur, SegEnd, A, Sz, Removed : LongInt; S : LongInt;
   NewOfs : LongInt; Dead : Boolean;
@@ -60556,12 +60801,12 @@ Var
     If Rg >= 0 Then
     Begin
       If Not D16Ranges[Rg].Keep Then Begin IsDead := True; Exit End;
-      NewO := Ofs - Before[Rg];
+      NewO := Ofs - D16ElBefore[Rg];
     End
     Else
     Begin
       Rg := D16RangeBefore(Seg, Ofs);
-      If Rg >= 0 Then NewO := Ofs - After[Rg];
+      If Rg >= 0 Then NewO := Ofs - D16ElAfter[Rg];
     End;
   End;
 
@@ -60604,10 +60849,10 @@ Begin
   For I := 0 To D16RangeCnt - 1 Do
   Begin
     If D16Ranges[I].Seg <> S Then Begin S := D16Ranges[I].Seg; Removed := 0 End;
-    Before[I] := Removed;
+    D16ElBefore[I] := Removed;
     If Not D16Ranges[I].Keep Then
       Removed := Removed + (D16Ranges[I].EndOfs - D16Ranges[I].StartOfs);
-    After[I] := Removed;
+    D16ElAfter[I] := Removed;
   End;
   { relocaliser les labels et les fixups (avant de deplacer le code) }
   For I := 0 To D16LabelCnt - 1 Do
@@ -61148,7 +61393,7 @@ Var
   Var Sz : LongInt;
   Begin
     Sz := OpSize;
-    If (NOps <> 1) Or (Sz = 0) Then Begin D16AsmError('operande invalide', Line); Exit End;
+    If (NOps <> 1) Or (Sz = 0) Or (Sz > 2) Then Begin D16AsmError('operande invalide', Line); Exit End;
     If IsMem(O1) Then D16EmitSegPrefix(O1);
     D16EmitB(Base + (Sz - 1)); D16EmitModRM(Sub, O1);
   End;
@@ -61198,15 +61443,16 @@ Var
   Var L : LongInt; D : LongInt;
   Begin
     L := O1.Lbl;
+    { JMP @Label+2 : O1.Disp s ajoute a la cible }
     If D16Labels[L].Seg = D16CurSeg Then
     Begin
-      D := D16Labels[L].Ofs - (D16CurOfs + 2);
+      D := D16Labels[L].Ofs + O1.Disp - (D16CurOfs + 2);
       If (D >= -128) And (D <= 127) Then
       Begin D16EmitB($EB); D16EmitB(Byte(D And $FF)); Exit End;
     End;
     If O1.Short Then
-    Begin D16EmitB($EB); D16AddFixup(D16_FX_REL8, L, 0); D16EmitB(0); Exit End;
-    D16EmitB($E9); D16AddFixup(D16_FX_REL16, L, 0); D16EmitW(0);
+    Begin D16EmitB($EB); D16AddFixup(D16_FX_REL8, L, O1.Disp); D16EmitB(0); Exit End;
+    D16EmitB($E9); D16AddFixup(D16_FX_REL16, L, O1.Disp); D16EmitW(0);
   End;
 
   Procedure DataDirective(Sz : LongInt);
@@ -61545,7 +61791,7 @@ Begin
       End
       Else
       Begin
-        D16EmitB($E8); D16AddFixup(D16_FX_REL16, O1.Lbl, 0); D16EmitW(0);
+        D16EmitB($E8); D16AddFixup(D16_FX_REL16, O1.Lbl, O1.Disp); D16EmitW(0);
       End;
     End
     Else If IsRM(O1) Then
@@ -61649,12 +61895,12 @@ Begin
       Begin
         If D16Labels[L].Seg <> D16Fixups[I].Seg Then
           D16AsmError('saut near vers un autre segment', D16Labels[L].Name);
-        V := D16LabelOfs(L) - (D16Fixups[I].Ofs + 2);
+        V := D16LabelOfs(L) + D16Fixups[I].Addend - (D16Fixups[I].Ofs + 2);
         D16PutW(D16Fixups[I].Seg, D16Fixups[I].Ofs, V);
       End;
       D16_FX_REL8 :
       Begin
-        V := D16LabelOfs(L) - (D16Fixups[I].Ofs + 1);
+        V := D16LabelOfs(L) + D16Fixups[I].Addend - (D16Fixups[I].Ofs + 1);
         If (V < -128) Or (V > 127) Then
           D16AsmError('saut court trop long', D16Labels[L].Name);
         If D16Fixups[I].Seg <> 255 Then
@@ -61744,6 +61990,12 @@ Begin
   FileBytes := HeaderBytes + ImageBytes;
   { Memoire supplementaire : BSS + pile (en paragraphes) }
   MinAlloc := (D16BssLen + 15) Div 16 + (D16StackSize + 15) Div 16 + 1;
+  If D16DataLen + D16BssLen > 65520 Then
+    FatalError('segment de donnees trop gros : ' + IntToStr_(D16DataLen) + ' octets initialises + ' +
+               IntToStr_(D16BssLen) + ' octets non initialises (64 Ko au plus)');
+  If FileBytes + D16BssLen + D16StackSize > 655360 Then
+    FatalError('programme trop gros pour la memoire conventionnelle : ' + IntToStr_(CodeBytes) +
+               ' octets de code, ' + IntToStr_(D16DataLen + D16BssLen) + ' octets de donnees');
   L := D16FindLabel(D16EntryLbl);
   Assign(F, FileName);
   {$I-}
@@ -61787,7 +62039,7 @@ Var I : LongInt;
 Begin
   D16CodeLen := 0; D16DataLen := 0; D16BssLen := 0;
   D16LabelCnt := 0; D16FixupCnt := 0; D16RelocCnt := 0;
-  D16SegCount := 0; D16CurSeg := 0; D16AsmErrors := 0; D16AsmLine := 0;
+  D16SegCount := 0; D16CurSeg := 0; D16AsmErrors := 0; D16AsmLine := 0; D16AsmTok := -1;
   D16StackSize := 16384; D16HeapMin := 0; D16HeapMax := 655360;
   D16RangeCnt := 0; D16ElimBytes := 0;
   D16EntryLbl := 'START';
@@ -61801,15 +62053,16 @@ End;
 { ------------------------------------------------------------ }
 
 Const
-  D16_MAX_TYPES  = {$IFDEF OS2PC}32{$ELSE}{$IFDEF FPC}8192{$ELSE}256{$ENDIF}{$ENDIF};
-  D16_MAX_SYMS   = {$IFDEF OS2PC}64{$ELSE}{$IFDEF FPC}32768{$ELSE}512{$ENDIF}{$ENDIF};
-  D16_MAX_FIELDS = {$IFDEF OS2PC}64{$ELSE}{$IFDEF FPC}32768{$ELSE}512{$ENDIF}{$ENDIF};
-  D16_SYM_HASH   = {$IFDEF FPC}8192{$ELSE}256{$ENDIF};
+  D16_MAX_TYPES  = {$IFDEF OS2PC}32{$ELSE}{$IFDEF FPC}131072{$ELSE}256{$ENDIF}{$ENDIF};
+  D16_MAX_SYMS   = {$IFDEF OS2PC}64{$ELSE}{$IFDEF FPC}524288{$ELSE}512{$ENDIF}{$ENDIF};
+  D16_MAX_FIELDS = {$IFDEF OS2PC}64{$ELSE}{$IFDEF FPC}524288{$ELSE}512{$ENDIF}{$ENDIF};
+  D16_SYM_HASH   = {$IFDEF OS2PC}8192{$ELSE}{$IFDEF FPC}131072{$ELSE}256{$ENDIF}{$ENDIF};
   D16_MAX_WITH   = 16;
-  D16_MAX_UNITS  = 16;
+  D16_MAX_UNITS  = {$IFDEF OS2PC}16{$ELSE}{$IFDEF FPC}1024{$ELSE}16{$ENDIF}{$ENDIF};
+  D16_BUILTIN_UNITS = 7;       { unites integrees : SYSTEM .. OVERLAY }
   D16_MAX_LOOP   = 32;
-  D16_MAX_SWITCH = {$IFDEF OS2PC}32{$ELSE}{$IFDEF FPC}4096{$ELSE}128{$ENDIF}{$ENDIF};
-  D16_MAX_LIT    = {$IFDEF OS2PC}64{$ELSE}{$IFDEF FPC}16384{$ELSE}256{$ENDIF}{$ENDIF};
+  D16_MAX_SWITCH = {$IFDEF OS2PC}32{$ELSE}{$IFDEF FPC}262144{$ELSE}128{$ENDIF}{$ENDIF};
+  D16_MAX_LIT    = {$IFDEF OS2PC}64{$ELSE}{$IFDEF FPC}131072{$ELSE}256{$ENDIF}{$ENDIF};
 
   { Genres de types }
   DT_NONE     = 0;
@@ -61890,6 +62143,9 @@ Type
     Name    : String[63];
     TypeIdx : LongInt;
     Offset  : LongInt;
+    Owner   : LongInt;     { type record proprietaire (un record imbrique
+                             range ses champs au milieu de ceux du record
+                             qui le contient) }
   End;
   TD16Sym = Record
     Name    : String[63];
@@ -61931,6 +62187,8 @@ Type
     LocalSize : LongInt;
     SymIdx    : LongInt;
     ResultOfs : LongInt;    { offset BP du resultat (ordinal) ou du pointeur (grands types) }
+    ResLocal  : LongInt;    { fonction Real dont le code asm nomme @Result : copie
+                              locale (offset BP, 0 = aucune), recopiee au retour }
     BodyTok   : LongInt;
     InlineStart : LongInt;  { tokens du code Inline(...) }
     UnitId    : LongInt;
@@ -61996,7 +62254,27 @@ Var
   D16SwitchCnt : LongInt;
   D16SwitchPos : LongInt;
   D16UnitUsed  : Array[0..D16_MAX_UNITS] Of Boolean;
-  D16UnitNames : Array[0..D16_MAX_UNITS] Of String[15];
+  D16UnitNames : Array[0..D16_MAX_UNITS] Of String[63];
+  { unites du source (demande 205) : fichier, etat (0 a lire, 1 interface
+    en cours, 2 implementation en cours, 3 compilee), ordre d
+    initialisation, visibilite (Uses de chaque unite) }
+  D16UnitFile  : Array[0..D16_MAX_UNITS] Of String[127];
+  D16UnitState : Array[0..D16_MAX_UNITS] Of Byte;
+  D16UnitSwFrom: Array[0..D16_MAX_UNITS] Of LongInt;
+  D16UnitResume: Array[0..D16_MAX_UNITS] Of LongInt;   { etat 4 : jeton ou reprendre le Uses }
+  D16UnitWait  : Array[0..D16_MAX_UNITS] Of LongInt;   { etat 4 : unite attendue }
+  D16InitOrder : Array[0..D16_MAX_UNITS] Of LongInt;
+  D16InitCnt   : LongInt;
+  { D16UVis[Cur * (MAX + 1) + U] : rang (1, 2...) de l unite U dans les
+    Uses de l unite Cur (0 = absente) : a nom egal, l unite nommee la plus
+    loin dans les Uses l emporte (Borland Pascal) }
+  D16UVis      : Array[0..(D16_MAX_UNITS + 1) * (D16_MAX_UNITS + 1) - 1] Of LongInt;
+  D16UVisSeq   : LongInt;
+  D16UserUnits : LongInt;      { unites du source compilees }
+  D16UnitOnly  : Boolean;      { le source est une unite : rien a ecrire }
+  D16UnitOnlyId : LongInt;     { ... son numero }
+  D16UnitStart, D16UnitEnd : Array[0..D16_MAX_UNITS] Of LongInt;
+  D16UnitCompiled : Array[0..D16_MAX_UNITS] Of Boolean;
   D16UnitCount : LongInt;
   D16CurUnit   : LongInt;      { 0 = programme, 1.. = unite en cours }
 
@@ -62029,6 +62307,7 @@ Var
   D16HasAsmBlocks : Boolean;
   D16UnitHasInit : Array[0..D16_MAX_UNITS] Of Boolean;
   D16ProcFirstSym : LongInt;
+  D16ConstLine : LongInt;  { blocs asm : l expression constante ne depasse pas cette ligne (-1 = libre) }
 
 { ------------------------------------------------------------ }
 { Erreurs                                                      }
@@ -62040,8 +62319,12 @@ Begin
   If (Tok >= 0) And (Tok < TokenCount) Then
   Begin L := TokenPool^[Tok]^.Line; C := TokenPool^[Tok]^.Col End
   Else Begin L := 0; C := 0 End;
-  If (Tok >= D16TokLimit) And (D16TokLimit > 0) Then
+  If (Tok >= D16TokLimit) And (D16TokLimit > 0) And (D16CurUnit > D16_BUILTIN_UNITS) Then
+    WriteLn('OS2PC: ', LexFileOfTok(Tok), '(', L, ',', C, ') Erreur: ', Msg)
+  Else If (Tok >= D16TokLimit) And (D16TokLimit > 0) Then
     WriteLn('OS2PC: ', D16UnitNames[D16CurUnit], ' (unite integree) (', L, ',', C, ') Erreur: ', Msg)
+  Else If (LexFileOfTok(Tok) <> '') And (LexFileOfTok(Tok) <> Opts.SrcFile) Then
+    WriteLn('OS2PC: ', LexFileOfTok(Tok), '(', L, ',', C, ') Erreur: ', Msg)
   Else
     WriteLn('OS2PC: ', Opts.SrcFile, '(', L, ',', C, ') Erreur: ', Msg);
   Inc(ErrorCount);
@@ -62162,6 +62445,20 @@ Begin
   If Not D16IsIdent Then D16Error('identificateur attendu');
   D16ExpectIdent := StrUpperCase(TokenPool^[D16Pos]^.Val);
   D16Next;
+End;
+
+{ Sauter un mot-cle suivi d une liste entre parentheses (imbriquees) :
+  INLINE( ... Byte('@') ... ) }
+Procedure D16SkipParens;
+Var Depth : LongInt;
+Begin
+  While (D16Pos < D16End) And Not D16IsPunct('(') Do D16Next;
+  Depth := 0;
+  Repeat
+    If D16IsPunct('(') Then Inc(Depth)
+    Else If D16IsPunct(')') Then Dec(Depth);
+    D16Next;
+  Until (Depth <= 0) Or (D16Pos >= D16End);
 End;
 
 Procedure D16SkipSemis;
@@ -62332,6 +62629,11 @@ End;
 { Symboles                                                     }
 { ------------------------------------------------------------ }
 
+Function D16UVisGet(Cur, U : LongInt) : Boolean;
+Begin
+  D16UVisGet := D16UVis[Cur * (D16_MAX_UNITS + 1) + U] > 0;
+End;
+
 Function D16SymHashOf(Const S : TString) : LongInt;
 Var I : LongInt; H : LongInt;
 Begin
@@ -62341,21 +62643,51 @@ Begin
 End;
 
 Function D16SymVisible(I : LongInt) : Boolean;
+Var U : LongInt;
 Begin
-  D16SymVisible := (Not D16Syms[I].Hidden) And
-                   ((D16Syms[I].UnitId = 0) Or (D16Syms[I].UnitId = D16CurUnit) Or
-                    D16UnitUsed[D16Syms[I].UnitId]);
+  U := D16Syms[I].UnitId;
+  If D16Syms[I].Hidden Then D16SymVisible := False
+  Else If (U = 0) Or (U = D16CurUnit) Then D16SymVisible := True
+  { nom d unite (Dos.GetDate) : propre a l unite qui l a dans son Uses,
+    sauf SYSTEM, visible partout }
+  Else If D16Syms[I].Kind = DSK_UNIT Then D16SymVisible := U = 1
+  { unites du source (demande 205) : seules celles du Uses de l unite en
+    cours sont visibles, comme dans Borland Pascal }
+  Else If D16CurUnit > D16_BUILTIN_UNITS Then D16SymVisible := (U = 1) Or D16UVisGet(D16CurUnit, U)
+  Else D16SymVisible := D16UnitUsed[U] Or ((D16CurUnit = 0) And D16UVisGet(0, U));
 End;
 
 { Recherche d un symbole visible (le plus recent d abord) }
 Function D16Lookup(Const Name : TString) : LongInt;
-Var I : LongInt;
+Var I, Best, R, BR, U : LongInt;
 Begin
   I := D16SymHash[D16SymHashOf(Name)];
   While I >= 0 Do
   Begin
     If (D16Syms[I].Name = Name) And D16SymVisible(I) Then
-    Begin D16Lookup := I; Exit End;
+    Begin
+      D16Lookup := I;
+      U := D16Syms[I].UnitId;
+      { symbole importe d une unite du source : s il est aussi dans une
+        autre unite du Uses, celle nommee la derniere l emporte }
+      If (U = 0) Or (U = D16CurUnit) Or ((D16CurUnit > 0) And (D16CurUnit <= D16_BUILTIN_UNITS)) Or
+         (D16UnitCount <= D16_BUILTIN_UNITS) Then Exit;
+      Best := I; BR := D16UVis[D16CurUnit * (D16_MAX_UNITS + 1) + U];
+      I := D16Syms[I].Next;
+      While I >= 0 Do
+      Begin
+        If (D16Syms[I].Name = Name) And D16SymVisible(I) Then
+        Begin
+          U := D16Syms[I].UnitId;
+          If (U = 0) Or (U = D16CurUnit) Then Break;
+          R := D16UVis[D16CurUnit * (D16_MAX_UNITS + 1) + U];
+          If R > BR Then Begin Best := I; BR := R End;
+        End;
+        I := D16Syms[I].Next;
+      End;
+      D16Lookup := Best;
+      Exit;
+    End;
     I := D16Syms[I].Next;
   End;
   D16Lookup := -1;
@@ -62374,6 +62706,26 @@ Begin
     I := D16Syms[I].Next;
   End;
   D16LookupSys := -1;
+End;
+
+{ Nom qualifie Unite.Nom (demande 205) : le symbole d interface de cette
+  unite (Systems.FileSize quand un parametre local s appelle aussi
+  FileSize ; System.FileSize : la fonction standard meme si une unite en
+  declare une autre) }
+Function D16LookupQ(Const Name : TString; UnitId : LongInt) : LongInt;
+Var I : LongInt;
+Begin
+  If UnitId <= 0 Then Begin D16LookupQ := D16Lookup(Name); Exit End;
+  I := D16SymHash[D16SymHashOf(Name)];
+  While I >= 0 Do
+  Begin
+    { (les noms d unites de son Uses ne font pas partie de son interface) }
+    If (D16Syms[I].Name = Name) And (D16Syms[I].UnitId = UnitId) And Not D16Syms[I].Hidden And
+       (D16Syms[I].Level = 0) And (D16Syms[I].Kind <> DSK_UNIT) Then
+    Begin D16LookupQ := I; Exit End;
+    I := D16Syms[I].Next;
+  End;
+  D16LookupQ := -1;
 End;
 
 { Recherche limitee au niveau courant (redeclaration) }
@@ -62445,9 +62797,36 @@ End;
 { Chaines litterales (donnees)                                 }
 { ------------------------------------------------------------ }
 
+{ Chaines litterales dans le code (demande 205) : Borland Pascal range les
+  chaines constantes dans le segment de code, apres la procedure qui les
+  utilise. OS2PC les met dans le segment de donnees tant qu il reste de la
+  place (D16_LIT_DS_MAX), puis, pour les gros programmes (MonsterBook),
+  comme BP : en attente dans D16CLit puis ecrites apres le RETF de la
+  procedure (D16FlushCodeLits) ; l adresse est alors SEG:OFFSET du label. }
+Const
+  D16_LIT_DS_MAX = 32768;
+  D16_MAX_CLIT   = {$IFDEF OS2PC}32{$ELSE}4096{$ENDIF};
+Var
+  D16CLit    : Array[0..D16_MAX_CLIT - 1] Of String[255];
+  D16CLitLbl : Array[0..D16_MAX_CLIT - 1] Of LongInt;
+  D16CLitCnt : LongInt;
+  D16CLitSeq : LongInt;
+
 Function D16StrLitLabel(Const S : TString) : LongInt;
 Var I, J : LongInt; H : LongInt; Same : Boolean; Nm : TString;
 Begin
+  If D16DataLen + Length(S) >= D16_LIT_DS_MAX Then
+  Begin
+    For I := 0 To D16CLitCnt - 1 Do
+      If D16CLit[I] = S Then Begin D16StrLitLabel := D16CLitLbl[I]; Exit End;
+    If D16CLitCnt >= D16_MAX_CLIT Then D16Error('trop de chaines litterales dans une procedure');
+    Nm := 'CS' + IntToStr_(D16CLitSeq); Inc(D16CLitSeq);
+    D16CLit[D16CLitCnt] := S;
+    D16CLitLbl[D16CLitCnt] := D16LabelRef(Nm);
+    D16StrLitLabel := D16CLitLbl[D16CLitCnt];
+    Inc(D16CLitCnt);
+    Exit;
+  End;
   H := 0;
   For I := 1 To Length(S) Do H := (H * 31 + Ord(S[I])) And $7FFFFFFF;
   For I := 0 To D16LitCnt - 1 Do
@@ -62477,6 +62856,14 @@ End;
 Function D16LblName(L : LongInt) : TString;
 Begin
   D16LblName := D16Labels[L].Name;
+End;
+
+{ Registre de segment d une chaine litterale : DS (donnees) ou SEG du
+  label (chaine rangee dans le code) }
+Function D16LitSeg(L : LongInt) : TString;
+Begin
+  If D16Labels[L].Seg = 255 Then D16LitSeg := 'DS'
+  Else D16LitSeg := 'SEG ' + D16Labels[L].Name;
 End;
 
 { ------------------------------------------------------------ }
@@ -62529,6 +62916,28 @@ End;
 { Declarations anticipees                                      }
 { ------------------------------------------------------------ }
 
+{ ^c (caractere de controle de Borland Pascal) : le jeton qui suit le ^
+  courant est un seul caractere colle au ^ (lettre, @, [, \, ], ^, _, ?) ;
+  sa valeur est Ord(UpCase(c)) Xor 64 (^@ = #0, ^[ = #27, ^? = #127) }
+Function D16CtrlAhead : Boolean;
+Var V : TString;
+Begin
+  D16CtrlAhead := False;
+  If Not D16IsOp('^') Or (D16Pos + 1 >= D16End) Then Exit;
+  V := TokenPool^[D16Pos + 1]^.Val;
+  If Length(V) <> 1 Then Exit;
+  If TokenPool^[D16Pos + 1]^.Kind = TK_IDENT Then Begin D16CtrlAhead := True; Exit End;
+  If (TokenPool^[D16Pos + 1]^.Line = TokenPool^[D16Pos]^.Line) And
+     (TokenPool^[D16Pos + 1]^.Col = TokenPool^[D16Pos]^.Col + 1) And
+     (TokenPool^[D16Pos + 1]^.Kind In [TK_OP, TK_PUNCT]) And (V[1] In ['@', '[', '\', ']', '^', '_', '?']) Then
+    D16CtrlAhead := True;
+End;
+
+Function D16CtrlCurVal : LongInt;
+Begin
+  D16CtrlCurVal := Ord(UpCase(D16Val[1])) Xor 64;
+End;
+
 Function D16ParseType : LongInt; Forward;
 Procedure D16ConstExpr(Var C : TD16Const); Forward;
 Procedure D16Block(ProcIdx : LongInt); Forward;
@@ -62572,17 +62981,30 @@ Begin
   D16ConstSetBit := True;
 End;
 
+Function D16AsmNumber : LongInt; Forward;
+Function D16FindField(T : LongInt; Const U : TString) : LongInt; Forward;
+Function D16PeekDesigType(P, T : LongInt) : LongInt; Forward;
+
 Procedure D16ConstFactor(Var C : TD16Const);
 Var
-  S : LongInt; U : TString; T : LongInt; C2 : TD16Const; I : LongInt;
+  S : LongInt; U : TString; T : LongInt; C2 : TD16Const; I : LongInt; U2 : TString;
   Lo, Hi : LongInt;
 Begin
   C.Kind := DT_INT; C.IVal := 0; C.RVal := 0; C.SVal := ''; C.TypeIdx := DTI_INTEGER; C.Lbl := -1;
   Case D16Kind Of
     TK_INTEGER :
     Begin
+      If D16ConstLine >= 0 Then
+      Begin
+        { asm : 0FFh (lexe 0 suivi de FFh) }
+        I := D16AsmNumber;
+        D16ConstInt(C, I, D16IntTypeFor(I));
+      End
+      Else
+      Begin
       D16ConstInt(C, TokenPool^[D16Pos]^.IntVal, D16IntTypeFor(TokenPool^[D16Pos]^.IntVal));
       D16Next;
+      End;
     End;
     TK_REAL :
     Begin
@@ -62666,18 +63088,31 @@ Begin
       Else If D16IsOp('^') Then
       Begin
         { ^M : caractere de controle }
+        If Not D16CtrlAhead Then D16Error('caractere de controle invalide');
         D16Next;
-        If D16IsIdent And (Length(D16Val) = 1) Then
-        Begin
-          D16ConstInt(C, Ord(UpCase(D16Val[1])) - 64, DTI_CHAR); D16Next;
-        End
-        Else D16Error('caractere de controle invalide');
+        D16ConstInt(C, D16CtrlCurVal, DTI_CHAR); D16Next;
       End
       Else D16Error('expression constante invalide');
     End;
     TK_KEYWORD :
     Begin
-      If D16IsKw('not') Then
+      If (D16ConstLine >= 0) And D16IsKw('type') Then
+      Begin
+        { asm : TYPE x = taille du type de x (type, variable, champ) }
+        D16Next;
+        S := D16Lookup(D16UVal);
+        If S < 0 Then D16Error('identificateur inconnu: ' + D16UVal);
+        D16Next;
+        T := D16Syms[S].TypeIdx;
+        While D16IsPunct('.') Do
+        Begin
+          D16Next; I := D16FindField(T, D16UVal);
+          If I < 0 Then D16Error('champ inconnu: ' + D16UVal);
+          T := D16Fields[I].TypeIdx; D16Next;
+        End;
+        D16ConstInt(C, D16Types[T].Size, DTI_INTEGER);
+      End
+      Else If D16IsKw('not') Then
       Begin
         D16Next; D16ConstFactor(C);
         If C.Kind <> DT_INT Then D16Error('operande invalide pour NOT');
@@ -62703,6 +63138,35 @@ Begin
     Begin
       U := D16UVal;
       S := D16Lookup(U);
+      If (S < 0) And ((U = 'OFS') Or (U = 'SEG')) And (D16PeekKind(1) = TK_PUNCT) And (D16PeekVal(1) = '(') Then
+      Begin
+        { Ofs(Procedure) / Seg(Variable) dans une constante typee : mot
+          reloge (C.SVal = OFS ou SEG, C.Lbl = label) }
+        D16Next; D16Next;
+        U2 := D16ExpectIdent;
+        S := D16Lookup(U2);
+        If (S >= 0) And (D16Syms[S].Kind = DSK_VAR) And (D16Syms[S].Loc = LOC_GLOBAL) Then
+          C.Lbl := D16Syms[S].Lbl
+        Else If (S >= 0) And (D16Syms[S].Kind = DSK_PROC) And Not D16Procs^[D16Syms[S].ProcIdx].IsInline Then
+          C.Lbl := D16LabelRef(D16Procs^[D16Syms[S].ProcIdx].Lbl)
+        Else D16Error('procedure ou variable globale attendue dans ' + U);
+        D16ExpectPunct(')');
+        C.Kind := DT_INT; C.TypeIdx := DTI_WORD; C.IVal := 0; C.SVal := U;
+        Exit;
+      End;
+      If (S < 0) And (U = 'OFFSET') And (D16ConstLine >= 0) Then
+      Begin
+        { asm : Offset TRec.Champ = l offset du champ }
+        D16Next; D16ConstFactor(C);
+        Exit;
+      End;
+      If (S < 0) And (U = 'PI') Then
+      Begin
+        { Pi dans une expression constante (RadToDeg = 180 / Pi) }
+        D16Next;
+        C.Kind := DT_REAL; C.TypeIdx := DTI_REAL; C.RVal := 3.1415926535897932;
+        Exit;
+      End;
       If S < 0 Then
       Begin
         { Fonctions standard autorisees dans les constantes }
@@ -62716,11 +63180,23 @@ Begin
           Begin
             { argument : type ou variable }
             T := -1;
-            If D16IsIdent Then
+            If D16IsKw('string') And (D16PeekKind(1) = TK_PUNCT) And (D16PeekVal(1) = ')') Then
+            Begin
+              { SizeOf(String) }
+              D16Next; T := DTI_STRING;
+            End
+            Else If D16IsIdent Then
             Begin
               S := D16Lookup(D16UVal);
               If (S >= 0) And (D16Syms[S].Kind In [DSK_TYPE, DSK_VAR]) Then
-              Begin T := D16Syms[S].TypeIdx; D16Next;
+              Begin T := D16Syms[S].TypeIdx;
+                { SizeOf(Rec.Champ), SizeOf(Tab[1]) : le type du designateur }
+                If D16Syms[S].Kind = DSK_VAR Then
+                Begin
+                  I := D16PeekDesigType(D16Pos, T);
+                  If I >= 0 Then T := I;
+                End;
+                D16Next;
                 { champs / indices : sauter jusqu a la parenthese }
                 While Not D16IsPunct(')') Do D16Next;
               End;
@@ -62808,14 +63284,42 @@ Begin
         End;
         DSK_TYPE :
         Begin
-          { Transtypage : Type(constante) }
           T := D16Syms[S].TypeIdx; D16Next;
+          If D16IsPunct('.') Then
+          Begin
+            { TRecord.Champ (asm) : offset du champ }
+            I := 0;
+            While D16IsPunct('.') Do
+            Begin
+              D16Next; U := D16ExpectIdent;
+              Lo := D16FindField(T, U);
+              If Lo < 0 Then D16Error('champ inconnu: ' + U);
+              I := I + D16Fields[Lo].Offset; T := D16Fields[Lo].TypeIdx;
+            End;
+            D16ConstInt(C, I, DTI_INTEGER);
+            Exit;
+          End;
+          { Transtypage : Type(constante) }
           D16ExpectPunct('('); D16ConstExpr(C); D16ExpectPunct(')');
           If (C.Kind = DT_INT) And D16IsOrdinal(T) Then C.TypeIdx := T
           Else If (C.Kind = DT_INT) And (D16Types[T].Kind = DT_POINTER) Then
           Begin C.Kind := DT_POINTER; C.TypeIdx := T End
           Else If (C.Kind = DT_STRING) And (D16Types[T].Kind = DT_STRING) Then C.TypeIdx := T
+          { PChr(@Var), Pointer(Nil) : adresse constante d un autre type de pointeur }
+          Else If (C.Kind In [DT_POINTER, DT_NIL]) And (D16Types[T].Kind In [DT_POINTER, DT_PROCVAR]) Then
+          Begin
+            If C.Kind = DT_NIL Then Begin C.Kind := DT_POINTER; C.IVal := 0; C.Lbl := -1 End;
+            C.TypeIdx := T;
+          End
           Else D16Error('transtypage constant invalide');
+        End;
+        DSK_PROC :
+        Begin
+          { Const F : Function : Boolean = NomDeFonction (variable procedurale) }
+          If D16Procs^[D16Syms[S].ProcIdx].IsInline Then D16Error('procedure Inline sans adresse: ' + U);
+          D16Next;
+          C.Kind := DT_POINTER; C.TypeIdx := DTI_PROC;
+          C.Lbl := D16LabelRef(D16Procs^[D16Syms[S].ProcIdx].Lbl);
         End;
       Else D16Error('constante attendue: ' + U);
       End;
@@ -62824,11 +63328,19 @@ Begin
   End;
 End;
 
+{ Dans un bloc asm, l expression constante s arrete a la fin de la ligne
+  (MOV CX,-1 suivi de XOR AL,AL a la ligne suivante) }
+Function D16ConstSameLine : Boolean;
+Begin
+  D16ConstSameLine := (D16ConstLine < 0) Or (D16Pos >= D16End) Or
+                      (TokenPool^[D16Pos]^.Line = D16ConstLine);
+End;
+
 Procedure D16ConstTerm(Var C : TD16Const);
 Var C2 : TD16Const; Op : TString; I : LongInt;
 Begin
   D16ConstFactor(C);
-  While (D16IsOp('*') Or D16IsOp('/') Or D16IsKw('div') Or D16IsKw('mod') Or
+  While D16ConstSameLine And (D16IsOp('*') Or D16IsOp('/') Or D16IsKw('div') Or D16IsKw('mod') Or
          D16IsKw('and') Or D16IsKw('shl') Or D16IsKw('shr')) Do
   Begin
     Op := StrLowerCase(D16Val); D16Next;
@@ -62876,7 +63388,7 @@ Procedure D16ConstSimple(Var C : TD16Const);
 Var C2 : TD16Const; Op : TString; I : LongInt;
 Begin
   D16ConstTerm(C);
-  While D16IsOp('+') Or D16IsOp('-') Or D16IsKw('or') Or D16IsKw('xor') Do
+  While D16ConstSameLine And (D16IsOp('+') Or D16IsOp('-') Or D16IsKw('or') Or D16IsKw('xor')) Do
   Begin
     Op := StrLowerCase(D16Val); D16Next;
     D16ConstTerm(C2);
@@ -63119,6 +63631,8 @@ Begin
 End;
 
 { Champs d un record (avec partie variable) ; retourne la taille }
+Var D16FieldOwner : LongInt;
+
 Procedure D16ParseFields(Var Size : LongInt; BaseOfs : LongInt; Var FStart : LongInt;
                          Var FCount : LongInt);
 Var
@@ -63144,6 +63658,7 @@ Begin
       D16Fields[D16FieldCnt].Name := Names[I];
       D16Fields[D16FieldCnt].TypeIdx := T;
       D16Fields[D16FieldCnt].Offset := BaseOfs + Size;
+      D16Fields[D16FieldCnt].Owner := D16FieldOwner;
       Inc(D16FieldCnt); Inc(FCount);
       Size := Size + D16Types[T].Size;
     End;
@@ -63165,6 +63680,7 @@ Begin
       D16Fields[D16FieldCnt].Name := U;
       D16Fields[D16FieldCnt].TypeIdx := TagType;
       D16Fields[D16FieldCnt].Offset := BaseOfs + Size;
+      D16Fields[D16FieldCnt].Owner := D16FieldOwner;
       Inc(D16FieldCnt); Inc(FCount);
       Size := Size + D16Types[TagType].Size;
     End
@@ -63203,12 +63719,12 @@ Var
   Lo, Hi : LongInt; C : TD16Const; LT : LongInt;
   Idx : Array[0..15] Of LongInt; NIdx, K : LongInt;
   Sz : LongInt; PS : LongInt; PC : LongInt; PB : LongInt;
-  SaveLevel : LongInt;
+  SaveLevel : LongInt; Sg : LongInt; SaveOwner : LongInt;
 Begin
   { Packed : ignore }
   If D16IsKw('packed') Then D16Next;
 
-  If D16IsOp('^') Then
+  If D16IsOp('^') And Not (D16CtrlAhead And (D16PeekKind(2) = TK_PUNCT) And (D16PeekVal(2) = '..')) Then
   Begin
     D16Next;
     If D16IsKw('string') Then
@@ -63220,7 +63736,14 @@ Begin
     U := D16ExpectIdent;
     S := D16Lookup(U);
     T := D16TypeAdd(DT_POINTER, 4, DTI_NONE);
-    If (S >= 0) And (D16Syms[S].Kind = DSK_TYPE) Then D16Types[T].Base := D16Syms[S].TypeIdx
+    If (S >= 0) And (D16Syms[S].Kind = DSK_TYPE) Then
+    Begin
+      D16Types[T].Base := D16Syms[S].TypeIdx;
+      { type d une autre portee (TFreeRec de System) : celui de la meme
+        section Type, declare plus loin, l emporte (Borland Pascal) }
+      If (D16Syms[S].UnitId <> D16CurUnit) Or (D16Syms[S].Level <> D16Level) Then
+        D16Types[T].FwdName := U;
+    End
     Else D16Types[T].FwdName := U;  { resolu a la fin de la section Type }
     D16ParseType := T; Exit;
   End;
@@ -63273,7 +63796,9 @@ Begin
     T := D16TypeAdd(DT_RECORD, 0, 0);
     D16Types[T].FStart := D16FieldCnt;
     PC := 0;
+    SaveOwner := D16FieldOwner; D16FieldOwner := T;
     D16ParseFields(Sz, 0, PS, PC);
+    D16FieldOwner := SaveOwner;
     D16Types[T].FCount := D16FieldCnt - D16Types[T].FStart;
     D16Types[T].Size := Sz;
     D16ExpectKw('end');
@@ -63356,8 +63881,9 @@ Begin
     If (S >= 0) And (D16Syms[S].Kind = DSK_UNIT) Then
     Begin
       { Unite.Type }
+      Sg := D16Syms[S].Val;
       D16Next; D16ExpectPunct('.');
-      U := D16ExpectIdent; S := D16Lookup(U);
+      U := D16ExpectIdent; S := D16LookupQ(U, Sg);
       If (S < 0) Or (D16Syms[S].Kind <> DSK_TYPE) Then D16Error('type inconnu: ' + U);
       D16ParseType := D16Syms[S].TypeIdx; Exit;
     End;
@@ -63424,6 +63950,14 @@ Begin
     Begin
       D16ConstExpr(C);
       If C.Kind <> DT_INT Then D16Error('constante ordinale attendue');
+      If (C.Lbl >= 0) And ((C.SVal = 'OFS') Or (C.SVal = 'SEG')) Then
+      Begin
+        If D16Types[T].Size <> 2 Then D16Error('Ofs/Seg : constante de type Word attendue');
+        If C.SVal = 'OFS' Then D16AddDataFixup(D16_FX_OFS16, C.Lbl, 0)
+        Else D16AddDataFixup(D16_FX_SEG, C.Lbl, 0);
+        D16DataW(0);
+        Exit;
+      End;
       Case D16Types[T].Size Of
         1 : D16DataB(Byte(C.IVal And $FF));
         2 : D16DataW(C.IVal);
@@ -63483,7 +64017,7 @@ Begin
     DT_ARRAY :
     Begin
       { chaine pour un tableau de caracteres }
-      If D16IsCharArray(T) And ((D16Kind = TK_STRING) Or (D16Kind = TK_CHAR)) Then
+      If D16IsCharArray(T) And Not D16IsPunct('(') Then
       Begin
         D16ConstExpr(C); D16ConstToStr(C);
         For I := 1 To D16Types[T].Hi - D16Types[T].Lo + 1 Do
@@ -63509,7 +64043,7 @@ Begin
         D16ExpectPunct(':');
         Fnd := False;
         For F := D16Types[T].FStart To D16Types[T].FStart + D16Types[T].FCount - 1 Do
-          If D16Fields[F].Name = U Then
+          If (D16Fields[F].Name = U) And (D16Fields[F].Owner = T) Then
           Begin
             Fnd := True;
             { ecrire le champ a sa position : emettre a la fin puis deplacer }
@@ -63705,11 +64239,11 @@ Var
   D16PendCC : LongInt;     { condition en attente (-1 aucune) : le resultat
                              booleen n a pas encore ete materialise dans AL }
   D16FoldOK : Boolean;     { le prochain facteur est en tete d expression }
-  D16ConstLine : LongInt;  { blocs asm : l expression constante ne depasse pas cette ligne (-1 = libre) }
 
 { Emettre une instruction (listing + assemblage) }
 Procedure D16E(Const S : TString);
 Begin
+  D16AsmTok := D16Pos;
   If OutFOpen Then WriteLn(OutF, '        ', S);
   D16Asm(S);
 End;
@@ -64214,6 +64748,26 @@ Begin
 End;
 
 { Analyse d un argument effectif et empilement selon le mode }
+Function D16ProcAhead : LongInt; Forward;
+
+{ Le jeton courant nomme une procedure (Proc ou Unite.Proc) suivie de ,
+  ou ) : argument procedure }
+Function D16ProcArgAhead : Boolean;
+Var S, K : LongInt;
+Begin
+  D16ProcArgAhead := False;
+  S := D16Lookup(D16UVal); K := 1;
+  If S < 0 Then Exit;
+  If (D16Syms[S].Kind = DSK_UNIT) And (D16PeekKind(1) = TK_PUNCT) And (D16PeekVal(1) = '.') Then
+  Begin
+    S := D16LookupQ(StrUpperCase(D16PeekVal(2)), D16Syms[S].Val); K := 3;
+    If S < 0 Then Exit;
+  End;
+  If (D16Syms[S].Kind <> DSK_PROC) Or D16Procs^[D16Syms[S].ProcIdx].IsInline Then Exit;
+  If (D16PeekKind(K) = TK_PUNCT) And ((D16PeekVal(K) = ',') Or (D16PeekVal(K) = ')')) Then
+    D16ProcArgAhead := True;
+End;
+
 Procedure D16PushArg(PType : LongInt; Mode : Byte);
 Var
   T : LongInt; A : TD16Addr; IsConst : Boolean; O : LongInt; SaveCC : LongInt; AtVar : Boolean;
@@ -64338,6 +64892,16 @@ Begin
     D16E('PUSH DX'); D16E('PUSH AX');
     Exit;
   End;
+  If (D16Types[PType].Kind = DT_PROCVAR) And D16IsIdent And D16ProcArgAhead Then
+  Begin
+    { FileUnzip(..., ZipReport, ...) : une procedure passee a un parametre
+      procedure (Borland Pascal) : son adresse }
+    O := D16ProcAhead;
+    D16E('MOV AX,OFFSET ' + D16Procs^[D16Syms[O].ProcIdx].Lbl);
+    D16E('MOV DX,SEG ' + D16Procs^[D16Syms[O].ProcIdx].Lbl);
+    D16E('PUSH DX'); D16E('PUSH AX');
+    Exit;
+  End;
   T := D16ExprTo(PType);
   D16Push(PType);
 End;
@@ -64346,6 +64910,7 @@ End;
 Function D16CallProc(P : LongInt) : LongInt;
 Var
   I : LongInt; RT : LongInt; O : LongInt; A : TD16Addr; HasArgs : Boolean; Save : LongInt;
+  SaveEnd, SaveSw, SaveUnit : LongInt;
 Begin
   RT := D16Procs^[P].RetType;
   If D16Procs^[P].IsInline Then
@@ -64361,10 +64926,14 @@ Begin
       End;
       D16ExpectPunct(')');
     End;
-    Save := D16Pos;
-    D16Pos := D16Procs^[P].InlineStart;
+    { les octets sont lus dans le source de l unite qui declare la
+      procedure, avec la visibilite de cette unite ; les commutateurs de
+      la position courante sont gardes }
+    Save := D16Pos; SaveEnd := D16End; SaveSw := D16SwitchPos; SaveUnit := D16CurUnit;
+    D16Pos := D16Procs^[P].InlineStart; D16End := TokenCount; D16SwitchPos := D16SwitchCnt;
+    D16CurUnit := D16Procs^[P].UnitId;
     D16InlineStmt;
-    D16Pos := Save;
+    D16Pos := Save; D16End := SaveEnd; D16SwitchPos := SaveSw; D16CurUnit := SaveUnit;
     D16PendCC := -1;
     D16CallProc := RT; Exit;
   End;
@@ -64482,7 +65051,7 @@ Begin
   D16FindField := -1;
   If D16Types[T].Kind <> DT_RECORD Then Exit;
   For F := D16Types[T].FStart To D16Types[T].FStart + D16Types[T].FCount - 1 Do
-    If D16Fields[F].Name = U Then Begin D16FindField := F; Exit End;
+    If (D16Fields[F].Name = U) And (D16Fields[F].Owner = T) Then Begin D16FindField := F; Exit End;
 End;
 
 { Indexation : A = adresse du tableau de type T ; analyse [i,j,...] }
@@ -64594,6 +65163,29 @@ Begin
   D16Selectors := T;
 End;
 
+{ Apres PType( : la parenthese fermante correspondante n est pas suivie
+  de ^ (et le contenu commence par un identificateur) }
+Function D16CastNoDeref : Boolean;
+Var P, Depth : LongInt;
+Begin
+  D16CastNoDeref := False;
+  If Not D16IsIdent Then Exit;
+  P := D16Pos; Depth := 0;
+  While P < D16End Do
+  Begin
+    If TokIsP(P, '(') Then Inc(Depth)
+    Else If TokIsP(P, ')') Then
+    Begin
+      If Depth = 0 Then Break;
+      Dec(Depth);
+    End;
+    Inc(P);
+  End;
+  If P + 1 >= D16End Then Exit;
+  If (TokenPool^[P + 1]^.Kind = TK_OP) And (TokenPool^[P + 1]^.Val = '^') Then Exit;
+  D16CastNoDeref := True;
+End;
+
 { Designateur complet a partir d un identificateur ; retourne le type.
   IsConst : vrai si c est une constante (non affectable). Pour une
   constante chaine / ordinale, l adresse ou la valeur est fournie. }
@@ -64603,6 +65195,15 @@ Var
 Begin
   IsConst := False;
   D16AddrClear(A);
+  If D16IsPunct('(') Then
+  Begin
+    { (Variable) : With(Rec)do, (P^).Champ (Borland Pascal l accepte) }
+    D16Next;
+    T := D16Designator(A, IsConst);
+    D16ExpectPunct(')');
+    D16Designator := D16Selectors(A, T);
+    Exit;
+  End;
   If Not D16IsIdent Then D16Error('variable attendue');
   U := D16UVal;
   { Champs des blocs With (du plus interne au plus externe) }
@@ -64648,7 +65249,7 @@ Begin
   If D16Syms[S].Kind = DSK_UNIT Then
   Begin
     D16Next; D16ExpectPunct('.');
-    U := D16UVal; S := D16Lookup(U);
+    U := D16UVal; S := D16LookupQ(U, D16Syms[S].Val);
     If S < 0 Then D16Error('identificateur inconnu: ' + U);
   End;
   Case D16Syms[S].Kind Of
@@ -64667,6 +65268,12 @@ Begin
       If D16Types[T].Kind = DT_STRING Then
       Begin
         A.Seg := 0; A.Lbl := D16StrLitLabel(D16Syms[S].SVal);
+        If D16Labels[A.Lbl].Seg <> 255 Then
+        Begin
+          { chaine rangee dans le code : ES:label }
+          D16E('MOV AX,SEG ' + D16Labels[A.Lbl].Name); D16E('MOV ES,AX');
+          A.Seg := 2;
+        End;
       End;
       D16Designator := T;
     End;
@@ -64676,6 +65283,14 @@ Begin
       D16Next;
       T := D16Syms[S].TypeIdx;
       D16ExpectPunct('(');
+      If (D16Types[T].Kind = DT_POINTER) And D16CastNoDeref Then
+      Begin
+        { Pointer(Q.Buffer) en parametre Var : transtypage de la variable }
+        D16Designator(A, IsConst);
+        D16ExpectPunct(')');
+        D16Designator := D16Selectors(A, T);
+        Exit;
+      End;
       If D16Types[T].Kind = DT_POINTER Then
       Begin
         D16Expr; D16Flush;
@@ -64690,6 +65305,19 @@ Begin
       D16ExpectPunct(')');
       D16Designator := D16Selectors(A, T);
     End;
+    DSK_PROC :
+    Begin
+      { Fonction(...)^ : la variable pointee par le resultat (Seg(F^),
+        Move(F^[2], ...)) }
+      W := D16Syms[S].ProcIdx;
+      If Not D16IsPointer(D16Procs^[W].RetType) Then D16Error('variable attendue: ' + U);
+      D16Next;
+      T := D16CallProc(W); D16Flush;
+      If Not D16IsOp('^') Then D16Error('"^" attendu apres l appel de ' + U);
+      D16Next;
+      D16PtrToAddr(A);
+      D16Designator := D16Selectors(A, D16Types[T].Base);
+    End;
   Else D16Error('variable attendue: ' + U);
   End;
 End;
@@ -64697,6 +65325,133 @@ End;
 { ------------------------------------------------------------ }
 { Expressions                                                  }
 { ------------------------------------------------------------ }
+
+{ Procedure nommee au jeton courant (Proc ou Unite.Proc, sans
+  parentheses d appel) : rend son symbole et passe ses jetons ; -1 sinon }
+Function D16ProcAhead : LongInt;
+Var S, S2 : LongInt;
+Begin
+  D16ProcAhead := -1;
+  S := D16Lookup(D16UVal);
+  If S < 0 Then Exit;
+  If (D16Syms[S].Kind = DSK_UNIT) And (D16PeekKind(1) = TK_PUNCT) And (D16PeekVal(1) = '.') And
+     (D16PeekKind(2) = TK_IDENT) Then
+  Begin
+    S2 := D16LookupQ(StrUpperCase(D16PeekVal(2)), D16Syms[S].Val);
+    If (S2 >= 0) And (D16Syms[S2].Kind = DSK_PROC) Then
+    Begin
+      D16Next; D16Next; D16Next; D16ProcAhead := S2;
+    End;
+    Exit;
+  End;
+  If D16Syms[S].Kind = DSK_PROC Then Begin D16Next; D16ProcAhead := S End;
+End;
+
+{ Type(Var) au jeton courant (identificateur de type T2) : la variable
+  entre parentheses est un parametre Var non type (et le type cible n est
+  pas un pointeur) : transtypage de variable }
+{ Type d un designateur (variable et ses selecteurs [i] .champ ^) qui
+  commence au jeton P, sans rien generer ; -2 si inconnu }
+Function D16PeekDesigType(P, T : LongInt) : LongInt;
+Var Depth, F, K : LongInt;
+Begin
+  D16PeekDesigType := -2;
+  Inc(P);
+  While P < D16End Do
+  Begin
+    If TokIsP(P, '[') Then
+    Begin
+      { un indice par virgule de niveau 0 }
+      Inc(P); Depth := 0; K := 1;
+      While (P < D16End) And Not ((Depth = 0) And TokIsP(P, ']')) Do
+      Begin
+        If TokIsP(P, '(') Or TokIsP(P, '[') Then Inc(Depth)
+        Else If TokIsP(P, ')') Or TokIsP(P, ']') Then Dec(Depth)
+        Else If (Depth = 0) And TokIsP(P, ',') Then Inc(K);
+        Inc(P);
+      End;
+      Inc(P);
+      While K > 0 Do
+      Begin
+        If D16Types[T].Kind = DT_ARRAY Then T := D16Types[T].Base
+        Else If (D16Types[T].Kind = DT_POINTER) And (D16Types[T].Base <> DTI_NONE) Then T := D16Types[T].Base
+        Else If D16Types[T].Kind = DT_STRING Then T := DTI_CHAR
+        Else Exit;
+        Dec(K);
+      End;
+    End
+    Else If TokIsP(P, '.') And (P + 1 < D16End) And (D16Types[T].Kind = DT_RECORD) Then
+    Begin
+      F := D16FindField(T, StrUpperCase(TokenPool^[P + 1]^.Val));
+      If F < 0 Then Exit;
+      T := D16Fields[F].TypeIdx; Inc(P, 2);
+    End
+    Else If (TokenPool^[P]^.Kind = TK_OP) And (TokenPool^[P]^.Val = '^') Then
+    Begin
+      If D16Types[T].Kind <> DT_POINTER Then Exit;
+      T := D16Types[T].Base; Inc(P);
+    End
+    Else Break;
+  End;
+  D16PeekDesigType := T;
+End;
+
+Function D16TypeCastOfVar(T2 : LongInt) : Boolean;
+Var S2, TV, P, Depth : LongInt;
+Begin
+  D16TypeCastOfVar := False;
+  If D16Types[T2].Kind In [DT_POINTER, DT_PROCVAR] Then Exit;
+  If (D16PeekKind(1) <> TK_PUNCT) Or (D16PeekVal(1) <> '(') Or (D16PeekKind(2) <> TK_IDENT) Then Exit;
+  S2 := D16Lookup(StrUpperCase(D16PeekVal(2)));
+  If (S2 >= 0) And (((D16Syms[S2].Kind = DSK_TYPE) And (D16Types[D16Syms[S2].TypeIdx].Kind = DT_POINTER) And
+     (D16PeekKind(3) = TK_PUNCT) And (D16PeekVal(3) = '(')) Or
+     ((D16Syms[S2].Kind = DSK_PROC) And D16IsPointer(D16Procs^[D16Syms[S2].ProcIdx].RetType))) Then
+  Begin
+    { Long(Pointer(@H.Fill[14])^), HWin(_ALGetCurrBuf(Q.X)^).Champ : la
+      variable pointee, retypee }
+    P := D16Pos + 2;
+    If (D16PeekKind(3) = TK_PUNCT) And (D16PeekVal(3) = '(') Then
+    Begin
+      P := D16Pos + 4; Depth := 0;
+      While P < D16End Do
+      Begin
+        If TokIsP(P, '(') Then Inc(Depth)
+        Else If TokIsP(P, ')') Then
+        Begin
+          If Depth = 0 Then Break;
+          Dec(Depth);
+        End;
+        Inc(P);
+      End;
+    End;
+    If (P + 1 < D16End) And (TokenPool^[P + 1]^.Kind = TK_OP) And (TokenPool^[P + 1]^.Val = '^') Then
+      D16TypeCastOfVar := True;
+    Exit;
+  End;
+  If (S2 < 0) Or (D16Syms[S2].Kind <> DSK_VAR) Then Exit;
+  TV := D16PeekDesigType(D16Pos + 2, D16Syms[S2].TypeIdx);
+  If TV < -1 Then Exit;
+  { les autres cas sont traites par D16Factor ; PtrRec(P).Seg (grand type
+    applique a une variable d un petit type) y etait refuse }
+  If Not ((TV = DTI_NONE) Or (D16IsLarge(T2) And Not D16IsLarge(TV))) Then Exit;
+  { la variable doit etre seule (avec ses selecteurs) entre les parentheses :
+    pas d operateur au niveau 0 }
+  P := D16Pos + 3; Depth := 0;
+  While P < D16End Do
+  Begin
+    If TokIsP(P, '(') Or TokIsP(P, '[') Then Inc(Depth)
+    Else If TokIsP(P, ']') Then Dec(Depth)
+    Else If TokIsP(P, ')') Then
+    Begin
+      If Depth = 0 Then Break;
+      Dec(Depth);
+    End
+    Else If (Depth = 0) And (TokenPool^[P]^.Kind In [TK_OP, TK_KEYWORD]) And
+            Not ((TokenPool^[P]^.Kind = TK_OP) And (TokenPool^[P]^.Val = '^')) Then Exit;
+    Inc(P);
+  End;
+  D16TypeCastOfVar := True;
+End;
 
 { Une expression entiere purement constante suit-elle (au moins un operateur) ?
   Permet de replier 32767 + 1 en Longint comme Turbo Pascal. }
@@ -64785,10 +65540,10 @@ Begin
       Lit := TokenPool^[D16Pos]^.Val;
       D16Next;
       { suite de ^X ou de litteraux adjacents : concatenation implicite }
-      While (D16IsOp('^') And (D16PeekKind(1) = TK_IDENT) And (Length(D16PeekVal(1)) = 1)) Or
+      While D16CtrlAhead Or
             (D16Kind = TK_STRING) Or (D16Kind = TK_CHAR) Do
       Begin
-        If D16IsOp('^') Then Begin D16Next; Lit := Lit + Chr(Ord(UpCase(D16Val[1])) - 64) End
+        If D16IsOp('^') Then Begin D16Next; Lit := Lit + Chr(D16CtrlCurVal) End
         Else Lit := Lit + TokenPool^[D16Pos]^.Val;
         D16Next;
       End;
@@ -64798,7 +65553,7 @@ Begin
         D16Factor := DTI_CHAR; Exit;
       End;
       L := D16StrLitLabel(Lit);
-      D16E('MOV AX,OFFSET ' + D16Labels[L].Name); D16E('MOV DX,DS');
+      D16E('MOV AX,OFFSET ' + D16Labels[L].Name); D16E('MOV DX,' + D16LitSeg(L));
       D16Factor := DTI_STRING;
     End;
     TK_REAL :
@@ -64915,10 +65670,13 @@ Begin
         { @variable ou @procedure }
         If D16IsIdent Then
         Begin
-          S := D16Lookup(D16UVal);
-          If (S >= 0) And (D16Syms[S].Kind = DSK_PROC) Then
+          { @F^ / @F(X)^ : adresse de la variable pointee (D16Designator) }
+          If ((D16PeekKind(1) = TK_OP) And (D16PeekVal(1) = '^')) Or
+             ((D16PeekKind(1) = TK_PUNCT) And (D16PeekVal(1) = '(')) Then S := -1
+          Else S := D16ProcAhead;
+          If S >= 0 Then
           Begin
-            D16Next;
+            If D16Procs^[D16Syms[S].ProcIdx].IsInline Then D16Error('procedure Inline sans adresse');
             D16E('MOV AX,OFFSET ' + D16Procs^[D16Syms[S].ProcIdx].Lbl);
             D16E('MOV DX,SEG ' + D16Procs^[D16Syms[S].ProcIdx].Lbl);
             D16Factor := DTI_POINTER; Exit;
@@ -64930,14 +65688,14 @@ Begin
       End
       Else If D16IsOp('^') Then
       Begin
-        D16Next;
-        If D16IsIdent And (Length(D16Val) = 1) Then
+        If D16CtrlAhead Then
         Begin
-          Lit := Chr(Ord(UpCase(D16Val[1])) - 64); D16Next;
-          While (D16IsOp('^') And (D16PeekKind(1) = TK_IDENT) And (Length(D16PeekVal(1)) = 1)) Or
+          D16Next;
+          Lit := Chr(D16CtrlCurVal); D16Next;
+          While D16CtrlAhead Or
                 (D16Kind = TK_STRING) Or (D16Kind = TK_CHAR) Do
           Begin
-            If D16IsOp('^') Then Begin D16Next; Lit := Lit + Chr(Ord(UpCase(D16Val[1])) - 64) End
+            If D16IsOp('^') Then Begin D16Next; Lit := Lit + Chr(D16CtrlCurVal) End
             Else Lit := Lit + TokenPool^[D16Pos]^.Val;
             D16Next;
           End;
@@ -64948,7 +65706,7 @@ Begin
           Else
           Begin
             L := D16StrLitLabel(Lit);
-            D16E('MOV AX,OFFSET ' + D16Labels[L].Name); D16E('MOV DX,DS');
+            D16E('MOV AX,OFFSET ' + D16Labels[L].Name); D16E('MOV DX,' + D16LitSeg(L));
             D16Factor := DTI_STRING;
           End;
         End
@@ -65015,7 +65773,7 @@ Begin
       If D16Syms[S].Kind = DSK_UNIT Then
       Begin
         D16Next; D16ExpectPunct('.');
-        U := D16UVal; S := D16Lookup(U);
+        U := D16UVal; S := D16LookupQ(U, D16Syms[S].Val);
         If S < 0 Then
         Begin
           T := D16Builtin(U, IsFunc);
@@ -65032,7 +65790,7 @@ Begin
             DT_STRING :
             Begin
               L := D16StrLitLabel(D16Syms[S].SVal);
-              D16E('MOV AX,OFFSET ' + D16Labels[L].Name); D16E('MOV DX,DS');
+              D16E('MOV AX,OFFSET ' + D16Labels[L].Name); D16E('MOV DX,' + D16LitSeg(L));
             End;
             DT_REAL :
             Begin
@@ -65078,6 +65836,11 @@ Begin
         End;
         DSK_VAR :
         Begin
+          { Unite.Variable : D16Designator relit le nom qualifie }
+          If (D16Pos >= 2) And TokIsP(D16Pos - 1, '.') And (D16Syms[S].UnitId > D16_BUILTIN_UNITS) And
+             (D16Lookup(StrUpperCase(TokenPool^[D16Pos - 2]^.Val)) >= 0) And
+             (D16Syms[D16Lookup(StrUpperCase(TokenPool^[D16Pos - 2]^.Val))].Kind = DSK_UNIT) Then
+            D16Pos := D16Pos - 2;
           T := D16Designator(A, IsConst);
           If (D16Types[T].Kind = DT_PROCVAR) And (Not D16IsOp(':=')) And
              (D16IsPunct('(') Or (D16Types[T].FCount = 0)) And (D16Types[T].RetType <> 0) Then
@@ -65093,15 +65856,44 @@ Begin
           D16Next;
           P := D16Syms[S].ProcIdx;
           If D16Procs^[P].RetType = 0 Then D16Error('une procedure ne retourne pas de valeur: ' + U);
-          D16Factor := D16CallProc(P);
+          T := D16CallProc(P);
+          If D16IsOp('^') And D16IsPointer(T) Then
+          Begin
+            { Fonction^ : la valeur pointee }
+            D16Flush; D16Next;
+            D16PtrToAddr(A);
+            T := D16Selectors(A, D16Types[T].Base);
+            D16Load(A, T);
+          End;
+          D16Factor := T;
         End;
         DSK_TYPE :
         Begin
+          { Transtypage de variable : TB(Data)[I], Word(Rec), Byte(Data) ou
+            Data est un parametre Var non type ou une variable d un grand
+            type : l adresse de la variable, retypee (D16Designator) }
+          If D16TypeCastOfVar(D16Syms[S].TypeIdx) Then
+          Begin
+            T := D16Designator(A, IsConst);
+            D16Load(A, T);
+            D16Factor := T; Exit;
+          End;
           { Transtypage Type(expr) }
           D16Next;
           T2 := D16Syms[S].TypeIdx;
           D16ExpectPunct('(');
           T := D16Expr;
+          If D16IsOp('^') And D16IsPointer(T) And Not D16IsPointer(T2) Then
+          Begin
+            { Word(Ptr(PrefixSeg,$2C)^) : la variable pointee, retypee }
+            D16Flush;
+            D16Next;
+            D16PtrToAddr(A);
+            D16ExpectPunct(')');
+            T := D16Selectors(A, T2);
+            D16Load(A, T);
+            D16Factor := T; Exit;
+          End;
           D16ExpectPunct(')');
           D16Flush;
           If D16IsLarge(T2) Then
@@ -65906,24 +66698,126 @@ Begin
   D16AsmNumber := V;
 End;
 
+{ Operande immediat d une instruction asm qui est une expression
+  constante de Borland Pascal : 1+Byte('\')shl 8, TRec.Champ+2,
+  Ord('A')-1, NOT(16+32)... (jusqu a la virgule ou la fin de la ligne ;
+  un crochet en fait un operande memoire) }
 Function D16AsmConstAhead(Line : LongInt) : Boolean;
+Var P, S, Ops, Depth : LongInt; U : TString; K : TTokenKind; Fn : Boolean;
 Begin
   D16ConstLine := Line;
   D16AsmConstAhead := D16ConstAhead;
   D16ConstLine := -1;
+  If D16ConstAhead Then Exit;
+  P := D16Pos; Ops := 0; Depth := 0;
+  While (P < D16End) And (TokenPool^[P]^.Line = Line) Do
+  Begin
+    K := TokenPool^[P]^.Kind;
+    If (K = TK_PUNCT) And (Depth = 0) And (TokIsP(P, ',') Or TokIsP(P, ';')) Then Break;
+    If (K = TK_KEYWORD) And (TokenPool^[P]^.Val = 'end') Then Break;
+    Case K Of
+      TK_INTEGER, TK_CHAR : ;
+      TK_STRING : If Length(TokenPool^[P]^.Val) <> 1 Then Exit;
+      TK_IDENT :
+      Begin
+        U := StrUpperCase(TokenPool^[P]^.Val);
+        S := D16Lookup(U);
+        Fn := (U = 'ORD') Or (U = 'CHR') Or (U = 'LO') Or (U = 'HI') Or (U = 'SIZEOF') Or
+              (U = 'LOW') Or (U = 'HIGH') Or (U = 'LENGTH') Or (U = 'SUCC') Or (U = 'PRED') Or
+              (U = 'SWAP') Or (U = 'ABS') Or (U = 'ODD');
+        If (S < 0) And Fn And (P + 1 < D16End) And TokIsP(P + 1, '(') Then Inc(Ops)
+        Else If (S >= 0) And (D16Syms[S].Kind = DSK_TYPE) And (P + 1 < D16End) And
+                (TokIsP(P + 1, '(') Or TokIsP(P + 1, '.')) Then
+        Begin
+          Inc(Ops);
+          If TokIsP(P + 1, '.') Then
+          Begin
+            { Type.Champ.Champ }
+            While (P + 2 < D16End) And TokIsP(P + 1, '.') And (TokenPool^[P + 2]^.Kind = TK_IDENT) Do Inc(P, 2);
+          End;
+        End
+        Else If (S >= 0) And (D16Syms[S].Kind = DSK_CONST) And D16IsOrdinal(D16Syms[S].TypeIdx) Then
+        Else If (S < 0) And (P > D16Pos) And (TokenPool^[P - 1]^.Kind = TK_INTEGER) And
+                (Length(U) > 0) And (U[Length(U)] = 'H') Then  { 0FFh }
+        Else Exit;
+      End;
+      TK_OP :
+        If (TokenPool^[P]^.Val = '+') Or (TokenPool^[P]^.Val = '-') Or (TokenPool^[P]^.Val = '*') Then Inc(Ops)
+        Else Exit;
+      TK_KEYWORD :
+        If (TokenPool^[P]^.Val = 'div') Or (TokenPool^[P]^.Val = 'mod') Or (TokenPool^[P]^.Val = 'shl') Or
+           (TokenPool^[P]^.Val = 'shr') Or (TokenPool^[P]^.Val = 'and') Or (TokenPool^[P]^.Val = 'or') Or
+           (TokenPool^[P]^.Val = 'xor') Or (TokenPool^[P]^.Val = 'not') Then Inc(Ops)
+        Else If TokenPool^[P]^.Val = 'type' Then
+        Begin
+          { TYPE x }
+          Inc(Ops); Inc(P);
+          While (P + 2 < D16End) And TokIsP(P + 1, '.') Do Inc(P, 2);
+        End
+        Else Exit;
+      TK_PUNCT :
+        If TokIsP(P, '(') Then Begin Inc(Depth); Inc(Ops) End
+        Else If TokIsP(P, ')') Then
+        Begin
+          If Depth = 0 Then Exit;
+          Dec(Depth);
+        End
+        Else Exit;
+    Else Exit;
+    End;
+    Inc(P);
+  End;
+  If (Depth <> 0) Or (Ops = 0) Or (P = D16Pos) Then Exit;
+  D16AsmConstAhead := True;
 End;
 
 Var D16AsmBlockSeq : LongInt;
+
+{ Nom d un label local apres @ ou @@ : @@1B est lexe 1 puis B, @@3a2
+  3 puis A2 : coller les jetons contigus de la meme ligne }
+Function D16AsmLocalTail(Var U : TString) : TString;
+Var Ln, Cl : LongInt; W : TString;
+Begin
+  If D16Kind = TK_INTEGER Then W := TokenPool^[D16Pos]^.Val Else W := D16UVal;
+  If W = '' Then W := IntToStr_(TokenPool^[D16Pos]^.IntVal);
+  Ln := TokenPool^[D16Pos]^.Line; Cl := TokenPool^[D16Pos]^.Col + Length(W);
+  U := StrUpperCase(W);
+  D16Next;
+  While (D16Pos < D16End) And (TokenPool^[D16Pos]^.Line = Ln) And (TokenPool^[D16Pos]^.Col = Cl) And
+        ((D16Kind = TK_IDENT) Or (D16Kind = TK_INTEGER) Or (D16Kind = TK_KEYWORD)) Do
+  Begin
+    W := TokenPool^[D16Pos]^.Val;
+    U := U + StrUpperCase(W); Cl := Cl + Length(W);
+    D16Next;
+  End;
+  D16AsmLocalTail := U;
+End;
 
 Function D16AsmLabelName(Const Nm : TString) : TString;
 Begin
   D16AsmLabelName := 'A' + IntToStr_(D16AsmBlockSeq) + '_' + Nm;
 End;
 
+{ Taille d un operande memoire d apres son type : un ensemble a la taille
+  de Borland Pascal (octets de Lo div 8 a Hi div 8) ; OS2PC range les
+  ensembles sur 32 octets, mais les premiers octets coincident quand
+  Lo < 8 (OR Jump.FlagsMethod,flgNotDirKey) }
+Function D16AsmSizeOf(T : LongInt) : LongInt;
+Var Lo, Hi : LongInt;
+Begin
+  D16AsmSizeOf := D16Types[T].Size;
+  If D16Types[T].Kind = DT_SET Then
+  Begin
+    D16OrdBounds(D16Types[T].Base, Lo, Hi);
+    If Lo < 8 Then D16AsmSizeOf := Hi Div 8 + 1;
+  End;
+End;
+
 { Un operande : retourne son texte pour D16Asm }
 Function D16AsmOperand(Line : LongInt) : TString;
 Var
-  U, Res, Pre, Ovr, Regs, Lbl : TString; Size : LongInt; IsOffset, IsSeg, IsMem, HasBP : Boolean;
+  U, Res, Pre, Ovr, Regs, Lbl, W2 : TString; Size : LongInt; IsOffset, IsSeg, IsMem, HasBP : Boolean;
+  NearP, FarP : Boolean;
   Disp : LongInt; S, F : LongInt; T : LongInt; Sym : LongInt; Sg : LongInt; V : LongInt;
   C : TD16Const;
 
@@ -65954,16 +66848,35 @@ Var
       If AtEnd Then D16Error('asm: "]" attendu');
       If D16IsOp('+') Then Begin Sign := 1; D16Next End
       Else If D16IsOp('-') Then Begin Sign := -1; D16Next End
-      Else If D16Kind = TK_INTEGER Then AddDisp(Sign * D16AsmNumber)
+      Else If (D16Kind = TK_INTEGER) Or D16IsPunct('(') Or D16IsCharTok Or
+              ((D16Kind = TK_IDENT) And (D16RegIndex16(D16UVal) < 0) And (D16Lookup(D16UVal) >= 0) And
+               (D16Syms[D16Lookup(D16UVal)].Kind = DSK_CONST)) Then
+      Begin
+        { terme constant : $8C*4, (N+1)*2, Taille shl 1 ... }
+        D16ConstLine := Line; D16ConstTerm(C); D16ConstLine := -1;
+        If C.Kind <> DT_INT Then D16Error('asm: constante entiere attendue');
+        AddDisp(Sign * C.IVal);
+      End
       Else If D16Kind = TK_IDENT Then
       Begin
         U2 := D16UVal;
         If D16RegIndex16(U2) >= 0 Then Begin AddReg(U2); D16Next End
+        Else If (U2 = 'OFFSET') And (D16PeekKind(1) = TK_IDENT) Then
+          D16Next   { [DI-Offset TRec.Champ] : l offset est la valeur du terme suivant }
         Else
         Begin
           S2 := D16Lookup(U2);
           If S2 < 0 Then D16Error('asm: identificateur inconnu: ' + U2);
           If D16Syms[S2].Kind = DSK_CONST Then Begin AddDisp(Sign * D16Syms[S2].Val); D16Next End
+          Else If (D16Syms[S2].Kind = DSK_TYPE) And (D16PeekKind(1) = TK_PUNCT) And (D16PeekVal(1) = '(') Then
+          Begin
+            { [BX+Byte('0')] : le transtypage donne aussi le type de
+              l operande memoire (BASM) }
+            If Size = 0 Then Size := D16AsmSizeOf(D16Syms[S2].TypeIdx);
+            D16ConstLine := Line; D16ConstTerm(C); D16ConstLine := -1;
+            If C.Kind <> DT_INT Then D16Error('asm: constante entiere attendue');
+            AddDisp(Sign * C.IVal);
+          End
           Else If D16Syms[S2].Kind = DSK_TYPE Then
           Begin
             T := D16Syms[S2].TypeIdx; D16Next;
@@ -66008,9 +66921,19 @@ Var
         Else
         Begin
           F2 := D16FindField(T, U2);
-          If F2 < 0 Then D16Error('asm: champ inconnu: ' + U2);
+          If F2 < 0 Then
+          Begin
+            { [DI].TRecord.Champ : le type qualifie la suite (comme TASM) }
+            S := D16Lookup(U2);
+            { [SI].Variable.Champ : le type de la variable, sans son adresse }
+            If (S >= 0) And (D16Syms[S].Kind In [DSK_TYPE, DSK_VAR]) Then
+            Begin
+              T := D16Syms[S].TypeIdx; Size := D16AsmSizeOf(T); D16Next; Continue;
+            End;
+            D16Error('asm: champ inconnu: ' + U2);
+          End;
           AddDisp(D16Fields[F2].Offset); T := D16Fields[F2].TypeIdx;
-          Size := D16Types[T].Size;
+          Size := D16AsmSizeOf(T);
           D16Next;
         End;
       End
@@ -66029,20 +66952,38 @@ Begin
   Res := ''; Pre := ''; Ovr := ''; Regs := ''; Lbl := ''; Size := 0; Disp := 0;
   IsOffset := False; IsSeg := False; IsMem := False; HasBP := False;
   If AtEnd Then D16Error('asm: operande attendu');
-  { prefixes de taille : BYTE PTR / WORD PTR / DWORD PTR }
+  { prefixes de taille : BYTE PTR / WORD PTR / DWORD PTR ; NEAR PTR et
+    FAR PTR (appel d une procedure : PUSH CS ; CALL NEAR PTR Proc) }
+  NearP := False; FarP := False;
+  { DS:Byte Ptr [06EBh] : prefixe de segment devant la taille (TASM) }
+  If D16IsIdent And (D16SRegIndex(D16UVal) >= 0) And (D16PeekKind(1) = TK_PUNCT) And (D16PeekVal(1) = ':') And
+     (D16PeekKind(2) = TK_IDENT) And (D16PeekKind(3) = TK_IDENT) And (StrUpperCase(D16PeekVal(3)) = 'PTR') Then
+  Begin
+    Ovr := D16UVal + ':'; D16Next; D16Next;
+  End;
   If D16IsIdent Then
   Begin
     U := D16UVal;
-    If ((U = 'BYTE') Or (U = 'WORD') Or (U = 'DWORD')) And (D16PeekKind(1) = TK_IDENT) And
-       (StrUpperCase(D16PeekVal(1)) = 'PTR') Then
+    If ((U = 'BYTE') Or (U = 'WORD') Or (U = 'DWORD') Or (U = 'NEAR') Or (U = 'FAR')) And
+       (D16PeekKind(1) = TK_IDENT) And (StrUpperCase(D16PeekVal(1)) = 'PTR') Then
     Begin
-      If U = 'BYTE' Then Size := 1 Else If U = 'WORD' Then Size := 2 Else Size := 4;
+      If U = 'BYTE' Then Size := 1 Else If U = 'WORD' Then Size := 2
+      Else If U = 'NEAR' Then NearP := True Else If U = 'FAR' Then FarP := True
+      Else Size := 4;
       D16Next; D16Next;
     End;
   End;
   If D16IsIdent Then
   Begin
     U := D16UVal;
+    If (U = 'OFFSET') And (D16PeekKind(1) = TK_IDENT) And (D16Lookup(StrUpperCase(D16PeekVal(1))) >= 0) And
+       (D16Syms[D16Lookup(StrUpperCase(D16PeekVal(1)))].Kind = DSK_TYPE) Then
+    Begin
+      { Offset TRec.Y - Offset TRec.W : expression constante }
+      D16ConstLine := Line; D16ConstExpr(C); D16ConstLine := -1;
+      If C.Kind <> DT_INT Then D16Error('asm: constante entiere attendue');
+      D16AsmOperand := IntToStr_(C.IVal); Exit;
+    End;
     If U = 'OFFSET' Then Begin IsOffset := True; D16Next End
     Else If U = 'SEG' Then Begin IsSeg := True; D16Next End;
   End;
@@ -66055,35 +66996,72 @@ Begin
   If D16IsOp('@') Then
   Begin
     D16Next;
-    If D16IsOp('@') Then D16Next;
+    W2 := '';
+    If D16IsOp('@') Then Begin D16Next; W2 := '_' End;
     If D16IsIdentU('RESULT') Then
     Begin
       D16Next;
       If (D16CurProc < 0) Or (D16Procs^[D16CurProc].RetType = 0) Then D16Error('asm: @Result hors d une fonction');
       T := D16Procs^[D16CurProc].RetType;
-      If D16IsLarge(T) Then
+      If D16IsLarge(T) And (D16Procs^[D16CurProc].ResLocal = 0) Then
       Begin
         { pointeur vers le resultat }
         D16AsmOperand := 'DWORD PTR SS:[BP+' + IntToStr_(D16Procs^[D16CurProc].ResultOfs) + ']';
       End
       Else
       Begin
-        Case D16Types[T].Size Of
+        { @Result[2], WORD PTR @Result : deplacement et taille explicites }
+        V := D16Procs^[D16CurProc].ResultOfs;
+        If D16Procs^[D16CurProc].ResLocal <> 0 Then V := D16Procs^[D16CurProc].ResLocal;
+        While Not AtEnd And (D16IsPunct('[') Or D16IsPunct('.')) Do
+          If D16IsPunct('.') Then
+          Begin
+            { @Result.Word }
+            D16Next;
+            If D16UVal = 'BYTE' Then Size := 1
+            Else If D16UVal = 'WORD' Then Size := 2
+            Else If D16UVal = 'DWORD' Then Size := 4
+            Else D16Error('asm: BYTE, WORD ou DWORD attendu apres @Result.');
+            D16Next;
+          End
+          Else
+          Begin
+            D16Next; D16ConstLine := Line; D16ConstExpr(C); D16ConstLine := -1;
+            D16ExpectPunct(']');
+            V := V + C.IVal;
+          End;
+        F := Size;
+        If F = 0 Then F := D16Types[T].Size;
+        Case F Of
           1 : Pre := 'BYTE PTR ';
           2 : Pre := 'WORD PTR ';
         Else Pre := 'DWORD PTR ';
         End;
-        D16AsmOperand := Pre + 'SS:[BP' + IntToStr_(D16Procs^[D16CurProc].ResultOfs) + ']';
+        If V >= 0 Then D16AsmOperand := Pre + 'SS:[BP+' + IntToStr_(V) + ']'
+        Else D16AsmOperand := Pre + 'SS:[BP' + IntToStr_(V) + ']';
       End;
       Exit;
     End;
-    If D16Kind = TK_INTEGER Then U := IntToStr_(TokenPool^[D16Pos]^.IntVal) Else U := D16UVal;
-    D16Next;
+    U := W2 + D16AsmLocalTail(U);   { @@1 et @1 sont deux labels distincts }
     D16AsmOperand := D16AsmLabelName(U);
-    Exit;
+    If Not AtEnd And D16IsOp('+') And (D16PeekKind(1) = TK_INTEGER) Then
+    Begin
+      { JMP @NoStep+2 }
+      D16Next; V := D16AsmNumber;
+      D16AsmOperand := D16AsmLabelName(U) + '+' + IntToStr_(V);
+      Exit;
+    End;
+    If (Size = 0) And (AtEnd Or Not (D16IsPunct('[') Or D16IsPunct('.'))) Then Exit;
+    { WORD PTR @Table[SI], @Table.Word[BX] : donnee dans le code (CS:
+      implicite) }
+    Lbl := D16AsmLabelName(U);
+    Suffixes(DTI_NONE);
+    If Ovr = '' Then Ovr := 'CS:';
+    IsMem := True;
   End;
   { registre }
-  If D16IsIdent And D16AsmIsReg(D16UVal) And Not IsOffset And Not IsSeg Then
+  If IsMem Then
+  Else If D16IsIdent And D16AsmIsReg(D16UVal) And Not IsOffset And Not IsSeg Then
   Begin
     U := D16UVal; D16Next;
     If Not AtEnd And Not D16IsPunct('[') Then D16Error('asm: operande inattendu apres ' + U);
@@ -66095,7 +67073,7 @@ Begin
     Else Begin D16AsmOperand := U; Exit End;
   End
   Else If D16IsPunct('[') Then Begin Bracket; Suffixes(DTI_NONE) End
-  Else If D16IsKw('not') Or D16IsPunct('(') Or D16AsmConstAhead(Line) Then
+  Else If D16IsKw('not') Or D16IsKw('type') Or D16IsPunct('(') Or D16AsmConstAhead(Line) Then
   Begin
     { expression constante : NOT(16+32), (A+B)*2 ... }
     D16ConstLine := Line;
@@ -66126,6 +67104,14 @@ Begin
     V := D16CharTokVal; D16Next;
     D16AsmOperand := IntToStr_(V); Exit;
   End
+  Else If (D16Kind = TK_STRING) And (Length(TokenPool^[D16Pos]^.Val) >= 2) And
+          (Length(TokenPool^[D16Pos]^.Val) <= 4) Then
+  Begin
+    { constante chaine de 2 a 4 caracteres (BASM) : 'AB' = 4142h }
+    U := TokenPool^[D16Pos]^.Val; D16Next; V := 0;
+    For F := 1 To Length(U) Do V := (V Shl 8) Or Ord(U[F]);
+    D16AsmOperand := IntToStr_(V); Exit;
+  End
   Else If D16IsOp('-') Then
   Begin
     D16Next;
@@ -66137,6 +67123,15 @@ Begin
   Begin
     U := D16UVal;
     Sym := D16Lookup(U);
+    If (Sym >= 0) And (D16Syms[Sym].Kind = DSK_UNIT) And (D16PeekKind(1) = TK_PUNCT) And
+       (D16PeekVal(1) = '.') And (D16PeekKind(2) = TK_IDENT) Then
+    Begin
+      { Unite.Identificateur }
+      D16Next; D16Next;
+      U := D16UVal;
+      Sym := D16LookupQ(U, D16Syms[Sym].Val);
+      If Sym < 0 Then D16Error('identificateur inconnu: ' + U);
+    End;
     If Sym < 0 Then
     Begin
       { label Pascal ou identificateur de label asm sans @ }
@@ -66152,8 +67147,25 @@ Begin
       End;
       DSK_TYPE :
       Begin
-        { Type.Champ : offset du champ }
         T := D16Syms[Sym].TypeIdx; D16Next;
+        If D16IsPunct('(') Then
+        Begin
+          { Type(ES:[DI]).Champ : operande memoire retype (comme BASM) }
+          D16Next;
+          If D16IsIdent And (D16SRegIndex(D16UVal) >= 0) And (D16PeekKind(1) = TK_PUNCT) And (D16PeekVal(1) = ':') Then
+          Begin
+            Ovr := D16UVal + ':'; D16Next; D16Next;
+          End;
+          If D16IsPunct('[') Then Bracket
+          Else D16Error('asm: [ attendu dans le transtypage');
+          D16ExpectPunct(')');
+          If Size = 0 Then Size := D16AsmSizeOf(T);
+          IsMem := True;
+          Suffixes(T);
+        End
+        Else
+        Begin
+        { Type.Champ : offset du champ }
         While D16IsPunct('.') Do
         Begin
           D16Next; U := D16UVal;
@@ -66162,11 +67174,15 @@ Begin
           AddDisp(D16Fields[F].Offset); T := D16Fields[F].TypeIdx; D16Next;
         End;
         D16AsmOperand := IntToStr_(Disp); Exit;
+        End;
       End;
       DSK_LABEL :
       Begin
         D16Next;
-        D16AsmOperand := D16Syms[Sym].SVal; Exit;
+        { MOV OutputIPOfs,Offset Xit : offset d une etiquette Pascal }
+        If IsOffset Then D16AsmOperand := 'OFFSET ' + D16Syms[Sym].SVal
+        Else D16AsmOperand := D16Syms[Sym].SVal;
+        Exit;
       End;
       DSK_PROC :
       Begin
@@ -66178,13 +67194,34 @@ Begin
           D16Next; U := D16UVal; S := D16Lookup(U);
           If (S < 0) Or (D16Syms[S].Kind <> DSK_TYPE) Then D16Error('asm: type attendu: ' + U);
           T := D16Syms[S].TypeIdx; D16Next;
-          Size := D16Types[T].Size;
+          Size := D16AsmSizeOf(T);
           Suffixes(T);
           If Ovr = '' Then Ovr := 'CS:';
           IsMem := True;
         End
         Else If IsOffset Then D16AsmOperand := 'OFFSET ' + D16Procs^[D16Syms[Sym].ProcIdx].Lbl
         Else If IsSeg Then D16AsmOperand := 'SEG ' + D16Procs^[D16Syms[Sym].ProcIdx].Lbl
+        Else If (Size > 0) And Not D16Procs^[D16Syms[Sym].ProcIdx].IsInline Then
+        Begin
+          { BYTE PTR Proc : donnee rangee dans le code de la procedure
+            (Procedure Actif;Assembler;ASM DB 0 END) : CS: implicite }
+          Lbl := D16Procs^[D16Syms[Sym].ProcIdx].Lbl;
+          Suffixes(DTI_NONE);
+          If Ovr = '' Then Ovr := 'CS:';
+          IsMem := True;
+        End
+        Else If NearP Then
+        Begin
+          Res := 'NEAR PTR ' + D16Procs^[D16Syms[Sym].ProcIdx].Lbl;
+          If Not AtEnd And D16IsPunct('[') Then
+          Begin
+            { JMP NEAR PTR Proc[3] : dans la procedure, apres son prologue }
+            D16Next; D16ConstLine := Line; D16ConstExpr(C); D16ConstLine := -1;
+            D16ExpectPunct(']');
+            Res := Res + '+' + IntToStr_(C.IVal);
+          End;
+          D16AsmOperand := Res;
+        End
         Else D16AsmOperand := 'FAR PTR ' + D16Procs^[D16Syms[Sym].ProcIdx].Lbl;
         If Not IsMem Then Exit;
       End;
@@ -66192,20 +67229,20 @@ Begin
       Begin
         D16Next;
         T := D16Syms[Sym].TypeIdx;
-        If Size = 0 Then Size := D16Types[T].Size;
+        If Size = 0 Then Size := D16AsmSizeOf(T);
         Case D16Syms[Sym].Loc Of
           LOC_GLOBAL : Begin Lbl := D16Labels[D16Syms[Sym].Lbl].Name; AddDisp(D16Syms[Sym].Ofs) End;
           LOC_LOCAL, LOC_REFPARAM, LOC_RESULT :
           Begin
             If D16Syms[Sym].Level <> D16Level Then D16Error('asm: variable d un niveau englobant');
             AddReg('BP'); AddDisp(D16Syms[Sym].Ofs);
-            If D16Syms[Sym].Loc <> LOC_LOCAL Then Size := 4;
+            { parametre par adresse : le pointeur (sauf WORD PTR explicite) }
+            If (D16Syms[Sym].Loc <> LOC_LOCAL) And (Size = 0) Then Size := 4;
           End;
           LOC_ABS :
-          Begin
-            Ovr := 'ES:'; AddDisp(D16Syms[Sym].Ofs);
-            D16Error('asm: variable ABSOLUTE non supportee');
-          End;
+            { Var X : Word Absolute $40:$6C ; MOV DX,ES:X : l offset seul,
+              le segment est celui que l instruction nomme (BASM) }
+            AddDisp(D16Syms[Sym].Ofs);
         End;
         IsMem := True;
         Suffixes(T);
@@ -66255,7 +67292,7 @@ End;
 { Bloc asm ... end }
 Procedure D16AsmBlock;
 Var
-  Line : LongInt; Mnem, Ops, Op : TString; U : TString; N : LongInt;
+  Line : LongInt; Mnem, Ops, Op : TString; U, W : TString; N : LongInt;
 Begin
   D16Next; { asm }
   D16HasAsmBlocks := True;
@@ -66274,9 +67311,9 @@ Begin
     If D16IsOp('@') Then
     Begin
       D16Next;
-      If D16IsOp('@') Then D16Next;
-      If D16Kind = TK_INTEGER Then U := IntToStr_(TokenPool^[D16Pos]^.IntVal) Else U := D16UVal;
-      D16Next;
+      W := '';
+      If D16IsOp('@') Then Begin D16Next; W := '_' End;
+      U := W + D16AsmLocalTail(U);   { @@1 et @1 sont deux labels distincts }
       D16ExpectPunct(':');
       D16L(D16AsmLabelName(U));
       Continue;
@@ -66323,6 +67360,7 @@ Begin
       If (Mnem = 'JMP') Or (Mnem = 'CALL') Then
       Begin
         If Copy(Op, 1, 8) = 'FAR PTR ' Then
+        Else If Copy(Op, 1, 9) = 'NEAR PTR ' Then Op := Copy(Op, 10, 255)
         Else If (Mnem = 'CALL') And (Pos('[', Op) = 0) And (Pos('P_', Op) = 1) Then Op := 'FAR PTR ' + Op;
       End;
       If N > 0 Then Ops := Ops + ',' + Op Else Ops := Op;
@@ -66330,6 +67368,10 @@ Begin
     End;
     { ; : separateur d instructions, la suite de la ligne est traitee au tour suivant }
     If D16IsPunct(';') Then D16Next;
+    { RET suit le modele d appel de la procedure (lointain pour -CD) ;
+      RETN est toujours proche, RETF toujours lointain (BASM) }
+    If Mnem = 'RETN' Then Mnem := 'RET'
+    Else If Mnem = 'RET' Then Mnem := 'RETF';
     If Ops <> '' Then D16E(Mnem + ' ' + Ops) Else D16E(Mnem);
   End;
   D16Next; { end }
@@ -66338,43 +67380,56 @@ End;
 
 { Inline(octets / mots) : emission directe }
 Procedure D16InlineStmt;
-Var V : LongInt; Wide : Boolean; S : LongInt; U : TString;
+Var V, Ofs : LongInt; Wide, Narrow : Boolean; S : LongInt; U : TString; C : TD16Const;
 Begin
   D16Next; { inline }
   D16ExpectPunct('(');
   Repeat
-    Wide := False;
+    Wide := False; Narrow := False;
     If D16IsOp('>') Then Begin Wide := True; D16Next End
-    Else If D16IsOp('<') Then D16Next;
-    If D16Kind = TK_INTEGER Then
+    Else If D16IsOp('<') Then Begin Narrow := True; D16Next End;
+    S := -1;
+    If D16IsIdent Then
     Begin
-      V := TokenPool^[D16Pos]^.IntVal; D16Next;
-      { +/- constante }
+      S := D16Lookup(D16UVal);
+      If (S >= 0) And (D16Syms[S].Kind <> DSK_VAR) Then S := -1;
+    End;
+    If S >= 0 Then
+    Begin
+      { variable : son offset (DS pour une globale, BP pour une locale),
+        suivi de +/- constante }
+      D16Next;
+      Ofs := 0;
       While D16IsOp('+') Or D16IsOp('-') Do
       Begin
-        If D16IsOp('+') Then Begin D16Next; V := V + TokenPool^[D16Pos]^.IntVal End
-        Else Begin D16Next; V := V - TokenPool^[D16Pos]^.IntVal End;
-        D16Next;
+        If D16IsOp('+') Then Begin D16Next; D16ConstFactor(C); Ofs := Ofs + C.IVal End
+        Else Begin D16Next; D16ConstFactor(C); Ofs := Ofs - C.IVal End;
       End;
-      If Wide Or (V > 255) Or (V < 0) Then D16E('DW ' + IntToStr_(V And $FFFF))
-      Else D16E('DB ' + IntToStr_(V));
+      If D16Syms[S].Loc = LOC_GLOBAL Then
+      Begin
+        If Ofs <> 0 Then D16E('DW ' + D16Labels[D16Syms[S].Lbl].Name + '+' + IntToStr_(Ofs))
+        Else D16E('DW ' + D16Labels[D16Syms[S].Lbl].Name);
+      End
+      Else If Narrow Then D16E('DB ' + IntToStr_((D16Syms[S].Ofs + Ofs) And $FF))
+      Else D16E('DW ' + IntToStr_((D16Syms[S].Ofs + Ofs) And $FFFF));
     End
-    Else If D16IsIdent Then
+    Else
     Begin
-      U := D16UVal; S := D16Lookup(U); D16Next;
-      If (S >= 0) And (D16Syms[S].Kind = DSK_CONST) Then
+      { constante (Borland Pascal : facteur constant, $58, Byte('@'),
+        ciCLI, Ord('A')..., suivi de +/- constante ; le / separe les
+        elements) }
+      D16ConstFactor(C);
+      If C.Kind <> DT_INT Then D16Error('inline: constante ordinale attendue');
+      V := C.IVal;
+      While D16IsOp('+') Or D16IsOp('-') Do
       Begin
-        V := D16Syms[S].Val;
-        If Wide Or (V > 255) Then D16E('DW ' + IntToStr_(V And $FFFF)) Else D16E('DB ' + IntToStr_(V));
-      End
-      Else If (S >= 0) And (D16Syms[S].Kind = DSK_VAR) Then
-      Begin
-        If D16Syms[S].Loc = LOC_GLOBAL Then D16E('DW ' + D16Labels[D16Syms[S].Lbl].Name)
-        Else D16E('DW ' + IntToStr_(D16Syms[S].Ofs And $FFFF));
-      End
-      Else D16Error('inline: identificateur invalide: ' + U);
-    End
-    Else D16Error('inline: element invalide');
+        If D16IsOp('+') Then Begin D16Next; D16ConstFactor(C); V := V + C.IVal End
+        Else Begin D16Next; D16ConstFactor(C); V := V - C.IVal End;
+      End;
+      If Narrow Then D16E('DB ' + IntToStr_(V And $FF))
+      Else If Wide Or (V > 255) Or (V < 0) Then D16E('DW ' + IntToStr_(V And $FFFF))
+      Else D16E('DB ' + IntToStr_(V));
+    End;
     If D16IsOp('/') Then D16Next Else Break;
   Until False;
   D16ExpectPunct(')');
@@ -66707,7 +67762,7 @@ End;
 
 { Val(s, v, code) }
 Procedure D16ValProc;
-Var T, T2 : LongInt; A, A2 : TD16Addr; IsConst : Boolean; O : LongInt;
+Var T, T2 : LongInt; A, A2 : TD16Addr; IsConst : Boolean; O, O2 : LongInt;
 Begin
   D16ExpectPunct('(');
   T := D16Expr; D16Flush;
@@ -66718,20 +67773,30 @@ Begin
   If D16AddrDynamic(A) Then D16AddrPush(A);
   D16ExpectPunct(',');
   T2 := D16Designator(A2, IsConst);
-  If D16AddrDynamic(A2) And D16AddrDynamic(A) Then D16Error('Val: cibles trop complexes');
+  { deux cibles calculees (variables d une procedure englobante, P^...) :
+    l adresse du code d erreur est gardee dans un temporaire }
+  O2 := 0;
+  If D16AddrDynamic(A2) And D16AddrDynamic(A) Then
+  Begin
+    O2 := D16AllocTemp(4);
+    D16AddrToDXAX(A2, 0);
+    D16E('MOV SS:[BP' + D16Str(O2) + '],AX'); D16E('MOV SS:[BP' + D16Str(O2 + 2) + '],DX');
+  End;
   D16ExpectPunct(')');
   If D16IsReal(T) Then
   Begin
     If D16AddrDynamic(A) Then D16AddrPop(A);
     D16AddrToDXAX(A, 0); D16E('PUSH DX'); D16E('PUSH AX');
-    D16AddrToDXAX(A2, 0); D16E('PUSH DX'); D16E('PUSH AX');
+    If O2 <> 0 Then Begin D16E('PUSH WORD PTR SS:[BP' + D16Str(O2 + 2) + ']'); D16E('PUSH WORD PTR SS:[BP' + D16Str(O2) + ']') End
+    Else Begin D16AddrToDXAX(A2, 0); D16E('PUSH DX'); D16E('PUSH AX') End;
     D16CallSys('__VALREAL');
   End
   Else
   Begin
     O := D16AllocTemp(4);
     D16E('LEA AX,SS:[BP' + D16Str(O) + ']'); D16E('PUSH SS'); D16E('PUSH AX');
-    D16AddrToDXAX(A2, 0); D16E('PUSH DX'); D16E('PUSH AX');
+    If O2 <> 0 Then Begin D16E('PUSH WORD PTR SS:[BP' + D16Str(O2 + 2) + ']'); D16E('PUSH WORD PTR SS:[BP' + D16Str(O2) + ']') End
+    Else Begin D16AddrToDXAX(A2, 0); D16E('PUSH DX'); D16E('PUSH AX') End;
     D16E('MOV AX,' + D16Str(D16Types[T].Size)); D16E('PUSH AX');
     If D16IsSigned(T) Then D16E('MOV AX,1') Else D16E('MOV AX,0');
     D16E('PUSH AX');
@@ -67107,9 +68172,12 @@ Begin
   Else If (U = 'SEG') Or (U = 'OFS') Then
   Begin
     D16ExpectPunct('(');
-    If D16IsIdent And (D16Lookup(D16UVal) >= 0) And (D16Syms[D16Lookup(D16UVal)].Kind = DSK_PROC) Then
+    S := -1;
+    { Seg(Fonction^) / Ofs(Fonction(X)^) : la variable pointee }
+    If D16IsIdent And Not ((D16PeekKind(1) = TK_OP) And (D16PeekVal(1) = '^')) And
+       Not ((D16PeekKind(1) = TK_PUNCT) And (D16PeekVal(1) = '(')) Then S := D16ProcAhead;
+    If S >= 0 Then
     Begin
-      S := D16Lookup(D16UVal); D16Next;
       If U = 'SEG' Then D16E('MOV AX,SEG ' + D16Procs^[D16Syms[S].ProcIdx].Lbl)
       Else D16E('MOV AX,OFFSET ' + D16Procs^[D16Syms[S].ProcIdx].Lbl);
     End
@@ -67536,12 +68604,44 @@ Begin
   D16Store(B, T);
 End;
 
+{ @ProcVar := Pointeur : l adresse rangee dans une variable procedure
+  (Borland Pascal) }
+Procedure D16AddrAssignStmt;
+Var A : TD16Addr; IsConst : Boolean; T, T2 : LongInt; Dyn : Boolean; B : TD16Addr;
+Begin
+  D16Next; { @ }
+  T := D16Designator(A, IsConst);
+  If D16Types[T].Kind <> DT_PROCVAR Then D16Error('variable procedure attendue apres @');
+  If Not D16IsOp(':=') Then D16Error('":=" attendu');
+  D16Next;
+  Dyn := D16AddrDynamic(A); B := A;
+  If Dyn Then D16AddrPush(A);
+  T2 := D16Expr; D16Flush;
+  If Not (D16IsPointer(T2) Or (D16Types[T2].Kind = DT_PROCVAR)) Then D16Error('pointeur attendu');
+  If Dyn Then D16AddrPop(B);
+  D16E('MOV ' + D16Opnd(B, 2, 0) + ',AX');
+  D16E('MOV ' + D16Opnd(B, 2, 2) + ',DX');
+End;
+
 { Affectation au resultat d une fonction (ProcIdx) }
 Procedure D16AssignResult(P : LongInt);
 Var A : TD16Addr; RT : LongInt;
 Begin
   RT := D16Procs^[P].RetType;
   D16AddrClear(A);
+  If D16Procs^[P].ResLocal <> 0 Then
+  Begin
+    { fonction Real avec @Result en asm : la copie locale }
+    If D16Procs^[P].Level = D16Level Then
+    Begin A.Seg := 1; A.UseBP := True; A.Disp := D16Procs^[P].ResLocal End
+    Else
+    Begin
+      D16LoadFrame(D16Procs^[P].Level, A);
+      A.Disp := D16Procs^[P].ResLocal;
+    End;
+    D16AssignTo(A, RT);
+    Exit;
+  End;
   If D16Procs^[P].Level = D16Level Then
   Begin A.Seg := 1; A.UseBP := True; A.Disp := D16Procs^[P].ResultOfs End
   Else
@@ -67890,7 +68990,7 @@ Begin
   If D16Syms[S].Kind = DSK_UNIT Then
   Begin
     D16Next; D16ExpectPunct('.');
-    U := D16UVal; S := D16Lookup(U);
+    U := D16UVal; S := D16LookupQ(U, D16Syms[S].Val);
     If S < 0 Then
     Begin
       { System.Move, System.Halt ... : procedure standard qualifiee }
@@ -67916,6 +69016,11 @@ Begin
     End;
     DSK_VAR :
     Begin
+      { Unite.Variable : D16Designator relit le nom qualifie }
+      If (D16Pos >= 2) And TokIsP(D16Pos - 1, '.') And (D16Syms[S].UnitId > D16_BUILTIN_UNITS) And
+         (D16Lookup(StrUpperCase(TokenPool^[D16Pos - 2]^.Val)) >= 0) And
+         (D16Syms[D16Lookup(StrUpperCase(TokenPool^[D16Pos - 2]^.Val))].Kind = DSK_UNIT) Then
+        D16Pos := D16Pos - 2;
       T := D16Designator(A, IsConst);
       If D16Types[T].Kind = DT_PROCVAR Then
       Begin
@@ -67991,6 +69096,7 @@ Begin
   Else If D16IsKw('goto') Then D16GotoStmt
   Else If D16IsKw('asm') Then D16AsmBlock
   Else If D16IsKw('inline') Then D16InlineStmt
+  Else If D16IsOp('@') Then D16AddrAssignStmt
   Else If D16IsPunct(';') Or D16IsKw('end') Or D16IsKw('until') Or D16IsKw('else') Then
   Else D16Error('instruction attendue');
   D16LocalOfs := Mark;
@@ -68009,6 +69115,12 @@ End;
 { ------------------------------------------------------------ }
 { Procedures et fonctions                                      }
 { ------------------------------------------------------------ }
+
+{ Label d un nom public d un fichier objet OMF (dollar L) }
+Function D16ExtLabel(Const Name : TString) : TString;
+Begin
+  D16ExtLabel := 'X_' + Copy(StrUpperCase(Name), 1, 36);
+End;
 
 Function D16ProcLabel(Const Name : TString; Idx : LongInt) : TString;
 Var S : TString; I : LongInt;
@@ -68153,6 +69265,15 @@ Begin
       Begin D16Next; D16ExpectPunct(';'); D16Procs^[P].IsAsm := True End
       Else If D16IsIdentU('NEAR') Or D16IsIdentU('FAR') Then
       Begin D16Next; D16ExpectPunct(';') End
+      Else If D16IsIdentU('EXTERNAL') And (D16CurUnit <> 1) Then
+      Begin
+        { routine d un fichier objet (dollar L) : son nom public }
+        D16Next; D16ExpectPunct(';');
+        D16Procs^[P].IsExternal := True; D16Procs^[P].Defined := True;
+        { le label de l interface (deja appele) est rattache au nom public
+          du fichier objet par D16LinkUnitObjs }
+        Exit;
+      End
       Else Break;
     End;
   End
@@ -68171,6 +69292,7 @@ Begin
     D16Procs^[P].IsAsm := False;
     D16Procs^[P].IsInline := False;
     D16Procs^[P].IsExternal := False;
+    D16Procs^[P].ResLocal := 0;
     D16Procs^[P].SymIdx := S;
     D16Procs^[P].RetType := 0;
     D16Procs^[P].UnitId := D16CurUnit;
@@ -68219,25 +69341,43 @@ Begin
         D16Next; D16ExpectPunct(';');
         D16Procs^[P].IsExternal := True;
         D16Procs^[P].Defined := True;
+        If D16CurUnit > D16_BUILTIN_UNITS Then
+          D16Procs^[P].Lbl := D16ExtLabel(U)        { routine d un fichier objet (dollar L) }
+        Else If (D16CurUnit = 0) And (Copy(U, 1, 2) <> '__') Then
+          D16Procs^[P].Lbl := D16ExtLabel(U)
+        Else
         D16Procs^[P].Lbl := 'RT_' + Copy(U, 3, 255);  { __Nom -> RT_NOM }
         Exit;
       End
       Else Break;
     End;
-    If D16InInterface Then Begin D16Procs^[P].IsForward := True; Exit End;
-    If D16Procs^[P].IsForward Then Exit;
     If D16IsKw('inline') Then
     Begin
-      { procedure Inline(...) : octets inseres a chaque appel }
+      { procedure Inline(...) : octets inseres a chaque appel (aussi dans
+        l interface d une unite, comme Borland Pascal) }
       D16Procs^[P].IsInline := True; D16Procs^[P].Defined := True;
       D16Procs^[P].InlineStart := D16Pos;
-      While Not D16IsPunct(')') Do D16Next;
-      D16Next; D16ExpectPunct(';');
+      D16SkipParens;
+      D16ExpectPunct(';');
       Exit;
     End;
+    If D16InInterface Then Begin D16Procs^[P].IsForward := True; Exit End;
+    If D16Procs^[P].IsForward Then Exit;
   End;
   If D16Procs^[P].IsInterrupt And (D16Procs^[P].PCount > 0) Then
-    D16Error('parametres de procedure INTERRUPT non supportes');
+  Begin
+    { Procedure X(Flags,CS,IP,AX,BX,CX,DX,SI,DI,DS,ES,BP : Word); Interrupt :
+      comme Borland Pascal, les parametres sont les registres sauves par le
+      prologue (PUSH AX..BP ; MOV BP,SP) : le dernier est en [BP+0], le
+      precedent en [BP+2]... ; les modifier change les registres rendus }
+    For I := 0 To D16Procs^[P].PCount - 1 Do
+    Begin
+      If (D16Params^[D16Procs^[P].PStart + I].Mode <> PM_VALUE) Or
+         (D16Types[D16Params^[D16Procs^[P].PStart + I].TypeIdx].Size <> 2) Then
+        D16Error('parametres de procedure INTERRUPT : registres de type Word attendus');
+      D16Params^[D16Procs^[P].PStart + I].Ofs := (D16Procs^[P].PCount - 1 - I) * 2;
+    End;
+  End;
 
   { ---- Corps ---- }
   D16Procs^[P].Defined := True;
@@ -68266,6 +69406,44 @@ Begin
 End;
 
 { Bloc : declarations + corps ; ProcIdx = -1 pour le programme principal }
+{ Ecrire dans le code les chaines litterales en attente }
+Procedure D16FlushCodeLits;
+Var I, J : LongInt;
+Begin
+  For I := 0 To D16CLitCnt - 1 Do
+  Begin
+    D16L(D16Labels[D16CLitLbl[I]].Name);
+    D16EmitB(Length(D16CLit[I]));
+    For J := 1 To Length(D16CLit[I]) Do D16EmitB(Ord(D16CLit[I][J]));
+  End;
+  D16CLitCnt := 0;
+End;
+
+{ Le corps (begin/asm ... end au jeton courant) nomme-t-il @Result ? }
+Function D16BodyUsesResult : Boolean;
+Var P, Depth : LongInt; V : TString;
+Begin
+  D16BodyUsesResult := False;
+  P := D16Pos; Depth := 0;
+  While P < D16End Do
+  Begin
+    If TokenPool^[P]^.Kind = TK_KEYWORD Then
+    Begin
+      V := TokenPool^[P]^.Val;
+      If (V = 'begin') Or (V = 'asm') Or (V = 'case') Or (V = 'record') Or (V = 'try') Then Inc(Depth)
+      Else If V = 'end' Then
+      Begin
+        Dec(Depth);
+        If Depth <= 0 Then Exit;
+      End;
+    End
+    Else If (TokenPool^[P]^.Kind = TK_OP) And (TokenPool^[P]^.Val = '@') And (P + 1 < D16End) And
+            (StrUpperCase(TokenPool^[P + 1]^.Val) = 'RESULT') Then
+    Begin D16BodyUsesResult := True; Exit End;
+    Inc(P);
+  End;
+End;
+
 Procedure D16Block(ProcIdx : LongInt);
 Var
   FirstSym : LongInt; FrameLbl : TString; P : LongInt; RT : LongInt; A : TD16Addr;
@@ -68394,11 +69572,25 @@ Begin
         D16E('MOV ' + D16Opnd(A, 2, 0) + ',' + D16Str((D16HeapMax + 15) Div 16));
       End;
       D16CallSys('__SYSINIT');
-      For S := 2 To D16UnitCount Do
-        If D16UnitUsed[S] And D16UnitHasInit[S] Then
+      { unites integrees (dans l ordre de leur numero), puis unites du
+        source dans l ordre de leur compilation (demande 205) }
+      For S := 2 To D16_BUILTIN_UNITS Do
+        If D16UnitCompiled[S] And D16UnitHasInit[S] Then
           D16E('CALL FAR PTR INIT_' + D16UnitNames[S]);
+      For S := 0 To D16InitCnt - 1 Do
+        If (D16InitOrder[S] > D16_BUILTIN_UNITS) And D16UnitHasInit[D16InitOrder[S]] Then
+          D16E('CALL FAR PTR INIT_' + D16UnitNames[D16InitOrder[S]]);
       End;
     End;
+  End;
+  If (ProcIdx >= 0) And (D16Procs^[ProcIdx].RetType <> 0) And
+     (D16Types[D16Procs^[ProcIdx].RetType].Kind = DT_REAL) And D16BodyUsesResult Then
+  Begin
+    { MOV Word Ptr @Result[2],AX dans une fonction Real : comme Borland
+      Pascal, @Result est une variable locale de 6 octets }
+    D16LocalOfs := D16LocalOfs - 6;
+    If -D16LocalOfs > D16MaxLocal Then D16MaxLocal := -D16LocalOfs;
+    D16Procs^[ProcIdx].ResLocal := D16LocalOfs;
   End;
   If (ProcIdx >= 0) And D16Procs^[ProcIdx].IsAsm Then
   Begin
@@ -68417,6 +69609,16 @@ Begin
   Begin
     P := ProcIdx;
     RT := D16Procs^[P].RetType;
+    If D16Procs^[P].ResLocal <> 0 Then
+    Begin
+      { copie locale du resultat Real -> resultat de l appelant }
+      D16E('LES DI,DWORD PTR SS:[BP+' + D16Str(D16Procs^[P].ResultOfs) + ']');
+      For S := 0 To 2 Do
+      Begin
+        D16E('MOV AX,SS:[BP' + D16Str(D16Procs^[P].ResLocal + S * 2) + ']');
+        D16E('MOV ES:[DI+' + D16Str(S * 2) + '],AX');
+      End;
+    End;
     If (RT <> 0) And Not D16IsLarge(RT) And Not D16Procs^[P].IsAsm Then
     Begin
       D16AddrClear(A); A.Seg := 1; A.UseBP := True; A.Disp := D16Procs^[P].ResultOfs;
@@ -68463,6 +69665,8 @@ Begin
     D16DefineDataLabel('FMAIN', D16MaxLocal);
     D16Labels[D16FindLabel('FMAIN')].Seg := 253;
   End;
+  { chaines litterales du bloc rangees dans le code (apres le retour) }
+  D16FlushCodeLits;
   { une procedure volumineuse a fait deborder le segment : la deplacer dans un nouveau }
   If D16SegSize(D16CurSeg) > 65535 Then D16SplitSegmentAt(BodyStart);
   { plage de code du bloc, pour l elimination du code mort (racine : programme, init d unite) }
@@ -68967,12 +70171,12 @@ Const
     '  HeapOrg, HeapPtr, HeapEnd, FreePtr : Pointer;',
     '  RandSeed : Longint;',
     '  FileMode : Byte;',
-    '  Test8087 : Byte;',
-    '  Test8086 : Byte;',
-    '  __HeapStartSeg : Word;',
-    '  __HeapMaxParas : Word;',
+    '  Test8087 : Byte; Test8086 : Byte;',
+    '  __HeapStartSeg : Word; __HeapMaxParas : Word;',
     '  __StackLimit : Word;',
-    '  __FreeList : PFreeRec;',
+    '  __FreeList : PFreeRec; {$IFNDEF __FLAT__}FreeList, FreeZero, HeapError, OvrDebugPtr : Pointer;',
+    '  OvrCodeList, OvrHeapSize, OvrDosHandle, OvrEmsHandle, OvrHeapOrg, OvrHeapPtr : Word;',
+    '  OvrHeapEnd, OvrLoadList : Word;{$ENDIF}',
     'Procedure __Intr(N : Byte; Var R : TRegs); External;',
     'Procedure __SysInit;',
     'Procedure __Halt(Code : Word);',
@@ -70426,7 +71630,7 @@ Const
     '  If (__HeapMaxParas <> 0) And (Longint(__HeapStartSeg) + __HeapMaxParas <',
     ' Longint(Seg(HeapEnd^))) Then',
     '    HeapEnd := Ptr(__HeapStartSeg + __HeapMaxParas, 0);',
-    '  FreePtr := HeapEnd;',
+    '  FreePtr := HeapEnd; {$IFNDEF __FLAT__}FreeList := HeapPtr;{$ENDIF}',
     '  __StackLimit := 128;',
     '  { vecteur INT 0 : sauvegarde puis installation de __DivZero }',
     '  R.AX := $3500; __Intr($21, R);',
@@ -71423,6 +72627,59 @@ Begin
 End;
 
 Const
+  D16SRC_OVERLAY_N = 37;
+{$IFNDEF OS2PC}
+  D16SrcOverlay1 : Array[1..37] Of String[96] = (
+    'Unit Overlay;',
+    '{ Unite OVERLAY de Borland Pascal 7 (demande 205) : le moteur DOS 16 bits',
+    '  d OS2PC lie toutes les unites dans l executable (les directives $O sont',
+    '  acceptees et ignorees) ; les routines du gestionnaire de recouvrements',
+    '  reussissent donc sans rien charger. }',
+    'Interface',
+    'Const',
+    '  ovrOk = 0; ovrError = -1; ovrNotFound = -2; ovrNoMemory = -3;',
+    '  ovrIOError = -4; ovrNoEMSDriver = -5; ovrNoEMSMemory = -6;',
+    '  OvrResult : Integer = 0;',
+    '  OvrEmsPages : Word = 0;',
+    '  OvrTrapCount : Word = 0;',
+    '  OvrLoadCount : Word = 0;',
+    '  OvrFileMode : Byte = 0;',
+    'Type',
+    '  OvrReadFunc = Function(OvrSeg : Word) : Integer;',
+    'Var',
+    '  OvrReadBuf : OvrReadFunc;',
+    'Procedure OvrInit(FileName : String);',
+    'Procedure OvrInitEMS;',
+    'Procedure OvrInitXMS;',
+    'Procedure OvrSetBuf(Size : LongInt);',
+    'Function OvrGetBuf : LongInt;',
+    'Procedure OvrSetRetry(Size : LongInt);',
+    'Function OvrGetRetry : LongInt;',
+    'Procedure OvrClearBuf;',
+    'Implementation',
+    'Var OvrBufSz, OvrRetrySz : LongInt;',
+    'Procedure OvrInit(FileName : String); Begin OvrResult := ovrOk End;',
+    'Procedure OvrInitEMS; Begin OvrResult := ovrOk End;',
+    'Procedure OvrInitXMS; Begin OvrResult := ovrOk End;',
+    'Procedure OvrSetBuf(Size : LongInt); Begin OvrBufSz := Size; OvrResult := ovrOk End;',
+    'Function OvrGetBuf : LongInt; Begin OvrGetBuf := OvrBufSz End;',
+    'Procedure OvrSetRetry(Size : LongInt); Begin OvrRetrySz := Size End;',
+    'Function OvrGetRetry : LongInt; Begin OvrGetRetry := OvrRetrySz End;',
+    'Procedure OvrClearBuf; Begin OvrResult := ovrOk End;',
+    'End.'
+  );
+{$ENDIF}
+
+Function D16SrcOverlayLine(N : LongInt) : TString;
+Begin
+{$IFDEF OS2PC}
+  D16SrcOverlayLine := '';
+{$ELSE}
+  If N < D16SRC_OVERLAY_N Then D16SrcOverlayLine := D16SrcOverlay1[N + 1] Else D16SrcOverlayLine := '';
+{$ENDIF}
+End;
+
+Const
   D16SRC_PRINTER_N = 10;
 {$IFNDEF OS2PC}   { sources du RTL DOS 16 bits : pas dans OS2PC natif }
   D16SrcPrinter1 : Array[1..10] Of String[96] = (
@@ -72185,8 +73442,6 @@ End;
 Var
   D16EmbSel : LongInt;                      { source integre en cours de lecture }
   SuSelLine : ^TLongArr;                    { lignes de SU_RT_LINES retenues (SuInjectPrelude) }
-  D16UnitStart, D16UnitEnd : Array[0..D16_MAX_UNITS] Of LongInt;
-  D16UnitCompiled : Array[0..D16_MAX_UNITS] Of Boolean;
 
 { Nombre de lignes et texte d une ligne d un source integre }
 Function D16EmbCount(Sel : LongInt) : LongInt;
@@ -72197,6 +73452,7 @@ Begin
     3 : D16EmbCount := D16SRC_DOS_N;
     4 : D16EmbCount := D16SRC_STRINGS_N;
     5 : D16EmbCount := D16SRC_PRINTER_N;
+    8 : D16EmbCount := D16SRC_OVERLAY_N;
     6 : D16EmbCount := D16SRC_GRAPH_N;
   Else D16EmbCount := 0;
   End;
@@ -72212,8 +73468,35 @@ Begin
     5 : D16MemLine := D16SrcPrinterLine(N);
     6 : D16MemLine := D16SrcGraphLine(N);
     7 : D16MemLine := SU_RT_LINES[SuSelLine^[N]];
+    8 : D16MemLine := D16SrcOverlayLine(N);
   Else D16MemLine := '';
   End;
+End;
+
+{ Directive dollar L fichier.OBJ : fichier objet a lier (D16LinkObjs) }
+Const
+  D16_MAX_LINK = {$IFDEF OS2PC}8{$ELSE}2048{$ENDIF};
+Var
+  D16LinkTok  : Array[0..D16_MAX_LINK - 1] Of LongInt;
+  D16LinkName : Array[0..D16_MAX_LINK - 1] Of String[127];
+  D16LinkDir  : Array[0..D16_MAX_LINK - 1] Of String[127];
+  D16LinkCnt  : LongInt;
+
+Procedure D16RecordLink(Const Arg : TString);
+Var A : TString;
+Begin
+  A := Arg;
+  If (Length(A) >= 2) And (A[1] = '''') Then
+  Begin
+    Delete(A, 1, 1);
+    If (Length(A) > 0) And (A[Length(A)] = '''') Then Delete(A, Length(A), 1);
+  End;
+  While (Length(A) > 0) And (A[Length(A)] = ' ') Do Delete(A, Length(A), 1);
+  If D16LinkCnt >= D16_MAX_LINK Then Exit;
+  D16LinkTok[D16LinkCnt] := TokenCount;
+  D16LinkName[D16LinkCnt] := A;
+  D16LinkDir[D16LinkCnt] := ExtractDir(LexSrcFName);
+  Inc(D16LinkCnt);
 End;
 
 Procedure D16RecordSwitch(Ch : Char; Onn : Boolean);
@@ -76992,7 +78275,7 @@ Begin
   S := D16SymAdd('SEGA000', DSK_CONST, DTI_WORD); D16Syms[S].Val := $A000;
   S := D16SymAdd('SEGB000', DSK_CONST, DTI_WORD); D16Syms[S].Val := $B000;
   S := D16SymAdd('SEGB800', DSK_CONST, DTI_WORD); D16Syms[S].Val := $B800;
-  S := D16SymAdd('SYSTEM', DSK_UNIT, 0);
+  S := D16SymAdd('SYSTEM', DSK_UNIT, 0); D16Syms[S].Val := 1;
   D16CurUnit := 0;
 End;
 
@@ -77029,7 +78312,6 @@ Begin
   End;
 End;
 
-{ Compiler une unite integree }
 { Positionner l etat des directives (dollar I etc.) au debut d une zone de tokens }
 Procedure D16SwitchSeek(StartTok : LongInt);
 Begin
@@ -77040,9 +78322,717 @@ Begin
   D16ApplySwitches;
 End;
 
-Procedure D16CompileUnit(UnitId : LongInt);
-Var U : TString; FirstImpl : LongInt; P : LongInt; SaveEnd : LongInt;
+{ ------------------------------------------------------------ }
+{ Unites du source (demande 205)                               }
+{ ------------------------------------------------------------ }
+{ Comme Borland Pascal, une unite nommee dans un Uses qui n est pas
+  integree (System, Crt, Dos, Strings, Printer, Graph, Overlay) est
+  cherchee en source : NOM.PAS dans le repertoire du programme, le
+  repertoire courant puis les repertoires des unites (-U). Elle est lue
+  (avec les symboles conditionnels de la ligne de commande seulement,
+  comme une compilation separee) a la suite du pool de jetons, puis
+  compilee aussitot : interface, Uses de l interface (compiles avant),
+  Uses de l implementation (compiles apres l interface : references
+  circulaires permises), implementation et bloc d initialisation. Les
+  symboles d une unite ne sont visibles que des unites qui l ont dans
+  leur Uses ; les initialisations s executent dans l ordre ou les unites
+  ont ete compilees (les unites utilisees d abord). }
+
+Function D16FileExists(Const F : TString) : Boolean;
+Var TF : File; R : LongInt;
 Begin
+  {$I-} Assign(TF, F); Reset(TF, 1); R := IOResult; {$I+}
+  If R = 0 Then Close(TF);
+  D16FileExists := R = 0;
+End;
+
+{ Chercher NOM.EXT dans le repertoire du programme, le repertoire courant
+  et la liste de repertoires Dirs (separes par ;) }
+Function D16SearchFile(Const Name, Dirs0 : TString) : TString;
+Var Dirs, D, F : TString; I : LongInt;
+Begin
+  D16SearchFile := '';
+  Dirs := ExtractDir(Opts.SrcFile) + ';;' + Dirs0;
+  While Length(Dirs) > 0 Do
+  Begin
+    I := Pos(';', Dirs);
+    If I > 0 Then Begin D := Copy(Dirs, 1, I - 1); Delete(Dirs, 1, I) End
+    Else Begin D := Dirs; Dirs := '' End;
+    If (D <> '') And (D[Length(D)] <> '\') And (D[Length(D)] <> '/') Then D := D + '/';
+    F := HostPath(D + Name);
+    If D16FileExists(F) Then Begin D16SearchFile := F; Exit End;
+  End;
+End;
+
+Procedure D16CompileUnit(UnitId : LongInt); Forward;
+
+{ Lire le source d une unite a la suite du pool de jetons }
+Procedure D16LexUnitFile(Id : LongInt);
+Var SaveFName : TString; R : LongInt;
+Begin
+  SaveFName := LexSrcFName;
+  If LexOpened Then Begin Close(LexSrcF); LexOpened := False End;
+  { symboles conditionnels et commutateurs : ceux de la ligne de commande }
+  PPInitDefines;
+  LexInUnit := True;
+  {$I-} Assign(LexSrcF, D16UnitFile[Id]); Reset(LexSrcF); R := IOResult; {$I+}
+  If R <> 0 Then D16Error('unite ' + D16UnitNames[Id] + ' : fichier illisible ' + D16UnitFile[Id]);
+  LexOpened := True;
+  LexSrcFName := D16UnitFile[Id];
+  D16UnitStart[Id] := TokenCount;
+  D16UnitSwFrom[Id] := D16SwitchCnt;
+  LexFileMark(D16UnitFile[Id]);
+  LexInit;
+  Repeat
+    LexNextToken;
+    If CurToken.Kind <> TK_EOF Then TokenPoolAdd(CurToken);
+    If (CurToken.Kind = TK_PUNCT) And (CurToken.Val = '.') And (TokenCount - D16UnitStart[Id] >= 2) And
+       (TokenPool^[TokenCount - 2]^.Kind = TK_KEYWORD) And
+       (StrUpperCase(TokenPool^[TokenCount - 2]^.Val) = 'END') Then Break;
+  Until CurToken.Kind = TK_EOF;
+  Close(LexSrcF); LexOpened := False;
+  IncTop := -1;
+  LexInUnit := False;
+  D16UnitEnd[Id] := TokenCount;
+  LexSrcFName := SaveFName;
+End;
+
+{ Rendre l unite U visible de l unite en cours (la compiler au besoin) }
+Function D16UseUnit(Const U : TString; InImpl : Boolean) : LongInt;
+Var
+  I, Id : LongInt; F : TString; S : LongInt;
+  SPos, SEnd, SUnit : LongInt; SIsUnit, SInIntf : Boolean;
+Begin
+  Id := -1;
+  For I := 1 To D16UnitCount Do
+    If D16UnitNames[I] = U Then Begin Id := I; Break End;
+  If Id < 0 Then
+  Begin
+    F := D16SearchFile(U + '.PAS', Opts.UnitDirs);
+    If F = '' Then
+      D16Error('unite introuvable: ' + U + ' (ni integree - System, Crt, Dos, Strings, Printer, Graph, Overlay - ni ' + U + '.PAS)');
+    If D16UnitCount >= D16_MAX_UNITS Then D16Error('trop d unites (' + IntToStr_(D16_MAX_UNITS) + ' au plus)');
+    Inc(D16UnitCount); Id := D16UnitCount;
+    D16UnitNames[Id] := U; D16UnitFile[Id] := F; D16UnitState[Id] := 0;
+    D16UnitUsed[Id] := False; D16UnitCompiled[Id] := False; D16UnitHasInit[Id] := False;
+  End;
+  If Id = D16CurUnit Then D16Error('une unite ne peut pas s utiliser elle-meme: ' + U);
+  If (Id > D16_BUILTIN_UNITS) And (D16UnitState[Id] = 1) Then
+    D16Error('reference circulaire entre unites: ' + U);
+  If Not D16UnitCompiled[Id] And Not ((Id > D16_BUILTIN_UNITS) And (D16UnitState[Id] In [2, 4])) Then
+  Begin
+    SPos := D16Pos; SEnd := D16End; SUnit := D16CurUnit; SIsUnit := D16IsUnit; SInIntf := D16InInterface;
+    If (Id > D16_BUILTIN_UNITS) And (D16UnitState[Id] = 0) Then D16LexUnitFile(Id);
+    D16CompileUnit(Id);
+    D16Pos := SPos; D16End := SEnd; D16CurUnit := SUnit; D16IsUnit := SIsUnit; D16InInterface := SInIntf;
+    D16Level := 0; D16CurProc := -1;
+    { etat des commutateurs a la position courante de l unite appelante }
+    If SUnit > D16_BUILTIN_UNITS Then D16SwitchSeek(D16UnitStart[SUnit]) Else D16SwitchSeek(0);
+    D16ApplySwitches;
+  End;
+  Inc(D16UVisSeq);
+  D16UVis[D16CurUnit * (D16_MAX_UNITS + 1) + Id] := D16UVisSeq;
+  If D16CurUnit = 0 Then D16UnitUsed[Id] := True;
+  { le nom de l unite, pour les noms qualifies (Unite.Nom) }
+  If D16LookupLevel(U, D16Level) < 0 Then
+  Begin
+    S := D16SymAdd(U, DSK_UNIT, 0); D16Syms[S].Val := Id;
+  End;
+  D16UseUnit := Id;
+End;
+
+{ Clause Uses : USES u1, u2 ... ; }
+Procedure D16UsesClause(InImpl : Boolean);
+Var U : TString; Id : LongInt;
+Begin
+  D16Next;
+  Repeat
+    U := D16ExpectIdent;
+    Id := D16UseUnit(U, InImpl);
+    If D16IsPunct(',') Then D16Next Else Break;
+  Until False;
+  D16ExpectPunct(';');
+End;
+
+{ Uses de l implementation d une unite du source. Une unite dont l
+  interface est encore en cours de compilation (A, dont l interface
+  utilise B, B dont l implementation utilise A) ne peut pas etre lue
+  maintenant : comme Borland Pascal, l implementation de B attend la fin
+  de l interface de A (etat 4, reprise par D16ResumeWaiting). Rend False
+  dans ce cas. }
+Function D16ImplUses(UnitId : LongInt) : Boolean;
+Var U : TString; Id, P0, I : LongInt;
+Begin
+  D16ImplUses := True;
+  Repeat
+    P0 := D16Pos;
+    U := D16ExpectIdent;
+    Id := -1;
+    For I := D16_BUILTIN_UNITS + 1 To D16UnitCount Do
+      If D16UnitNames[I] = U Then Id := I;
+    If (Id > 0) And (Id <> UnitId) And (D16UnitState[Id] = 1) Then
+    Begin
+      D16UnitResume[UnitId] := P0; D16UnitWait[UnitId] := Id; D16UnitState[UnitId] := 4;
+      D16ImplUses := False; Exit;
+    End;
+    Id := D16UseUnit(U, True);
+    If D16IsPunct(',') Then D16Next Else Break;
+  Until False;
+  D16ExpectPunct(';');
+End;
+
+{ Implementation d une unite (apres sa clause Uses) }
+{ ------------------------------------------------------------ }
+{ Fichiers objets OMF (dollar L, demande 205)                  }
+{ ------------------------------------------------------------ }
+{ Comme Borland Pascal, OS2PC lie les fichiers .OBJ (format OMF de
+  TASM, MASM...) nommes par la directive dollar L d une unite ou du
+  programme. Les enregistrements lus : LNAMES, SEGDEF, GRPDEF, EXTDEF,
+  PUBDEF, LEDATA, LIDATA, FIXUPP (fils et fixups), MODEND ; les autres
+  (THEADR, COMENT, LINNUM...) sont sautes. Un segment de classe CODE
+  (ou de nom CODE, CSEG, _TEXT) est copie dans le code, a la suite du
+  code de l unite ; un segment de donnees (DATA, BSS, CONST, _DATA,
+  DSEG) est ajoute au segment de donnees (DGROUP). Les noms publics
+  (PUBDEF) definissent les routines declarees External ; les noms
+  externes (EXTDEF) sont cherches parmi les procedures, fonctions et
+  variables globales visibles de l unite, puis parmi les noms publics
+  des autres fichiers objets. Les fixups 16 bits (offset, segment,
+  pointeur far, relatif) deviennent des fixups D16 ; un appel near du
+  fichier objet vers une procedure Pascal (toujours far pour OS2PC)
+  passe par un petit relais. Les routines External sont appelees far
+  (comme toutes les routines d OS2PC) : le fichier objet doit revenir
+  par RETF, ce que fait le code ecrit pour F+ (MonsterBook). }
+
+Const
+  D16O_MAXN   = {$IFDEF OS2PC}64{$ELSE}1024{$ENDIF};    { LNAMES }
+  D16O_MAXS   = {$IFDEF OS2PC}16{$ELSE}64{$ENDIF};      { SEGDEF }
+  D16O_MAXE   = {$IFDEF OS2PC}64{$ELSE}2048{$ENDIF};    { EXTDEF }
+  D16O_MAXP   = {$IFDEF OS2PC}64{$ELSE}2048{$ENDIF};    { PUBDEF }
+  D16O_MAXF   = {$IFDEF OS2PC}256{$ELSE}16384{$ENDIF};  { FIXUPP }
+  D16O_MAXG   = 16;                                     { GRPDEF }
+
+Type
+  TD16OByte = Array[0..65519] Of Byte;
+  PD16OByte = ^TD16OByte;
+
+Var
+  D16OName    : Array[1..D16O_MAXN] Of String[63];
+  D16ONameCnt : LongInt;
+  D16OSegName : Array[1..D16O_MAXS] Of String[63];
+  D16OSegLen  : Array[1..D16O_MAXS] Of LongInt;
+  D16OSegKind : Array[1..D16O_MAXS] Of LongInt;   { 0 code, 1 donnees, 2 ignore }
+  D16OSegBuf  : Array[1..D16O_MAXS] Of PD16OByte;
+  D16OSegLbl  : Array[1..D16O_MAXS] Of LongInt;
+  D16OSegBase : Array[1..D16O_MAXS] Of LongInt;   { offset dans le segment D16 }
+  D16OSegD16  : Array[1..D16O_MAXS] Of LongInt;   { segment D16 (255 donnees) }
+  D16OSegCnt  : LongInt;
+  D16OGrpCnt  : LongInt;
+  D16OExt     : Array[1..D16O_MAXE] Of String[63];
+  D16OExtCnt  : LongInt;
+  D16OPubName : Array[1..D16O_MAXP] Of String[63];
+  D16OPubSeg  : Array[1..D16O_MAXP] Of LongInt;
+  D16OPubOfs  : Array[1..D16O_MAXP] Of LongInt;
+  D16OPubCnt  : LongInt;
+  D16OFxSeg   : Array[1..D16O_MAXF] Of LongInt;   { segment de l OBJ }
+  D16OFxLoc   : Array[1..D16O_MAXF] Of LongInt;   { offset dans ce segment }
+  D16OFxType  : Array[1..D16O_MAXF] Of LongInt;   { type d emplacement 0..5 }
+  D16OFxRel   : Array[1..D16O_MAXF] Of Boolean;   { M = 0 : relatif }
+  D16OFxTMeth : Array[1..D16O_MAXF] Of LongInt;   { 0 SEGDEF, 1 GRPDEF, 2 EXTDEF }
+  D16OFxTIdx  : Array[1..D16O_MAXF] Of LongInt;
+  D16OFxDisp  : Array[1..D16O_MAXF] Of LongInt;
+  D16OFxCnt   : LongInt;
+  D16OTThMeth : Array[0..3] Of LongInt;            { fils de cible }
+  D16OTThIdx  : Array[0..3] Of LongInt;
+  D16OBuf     : PD16OByte;
+  D16OBufLen  : LongInt;
+  D16OSeq     : LongInt;
+  D16ONearSeq : LongInt;
+
+Procedure D16AddFixupAt(Seg, Ofs, Kind, Lbl, Addend : LongInt);
+Begin
+  If D16FixupCnt >= D16_MAX_FIXUP Then Begin D16AsmError('trop de fixups', ''); Exit End;
+  D16Fixups[D16FixupCnt].Seg := Seg;
+  D16Fixups[D16FixupCnt].Ofs := Ofs;
+  D16Fixups[D16FixupCnt].Kind := Kind;
+  D16Fixups[D16FixupCnt].Lbl := Lbl;
+  D16Fixups[D16FixupCnt].Addend := Addend;
+  D16Fixups[D16FixupCnt].Line := D16AsmLine;
+  Inc(D16FixupCnt);
+End;
+
+{ Index OMF (1 ou 2 octets) }
+Function D16OIndex(Var P : LongInt) : LongInt;
+Var B : LongInt;
+Begin
+  B := D16OBuf^[P]; Inc(P);
+  If B >= $80 Then Begin B := ((B And $7F) Shl 8) + D16OBuf^[P]; Inc(P) End;
+  D16OIndex := B;
+End;
+
+Function D16OWord(Var P : LongInt) : LongInt;
+Begin
+  D16OWord := D16OBuf^[P] + D16OBuf^[P + 1] * 256; Inc(P, 2);
+End;
+
+Function D16OStr(Var P : LongInt) : TString;
+Var N, I : LongInt; S : TString;
+Begin
+  N := D16OBuf^[P]; Inc(P); S := '';
+  For I := 1 To N Do Begin S := S + Chr(D16OBuf^[P]); Inc(P) End;
+  D16OStr := S;
+End;
+
+{ LIDATA : bloc itere (recursif), ecrit a partir de Dst }
+Procedure D16OIterBlock(Seg : LongInt; Var P : LongInt; Var Dst : LongInt; Big : Boolean);
+Var Rep, Blk, I, J, N, Save : LongInt;
+Begin
+  If Big Then Begin Rep := D16OWord(P); Inc(P, 2) End Else Rep := D16OWord(P);
+  Blk := D16OWord(P);
+  If Blk = 0 Then
+  Begin
+    N := D16OBuf^[P]; Inc(P);
+    For I := 1 To Rep Do
+      For J := 0 To N - 1 Do
+      Begin
+        If Dst < D16OSegLen[Seg] Then D16OSegBuf[Seg]^[Dst] := D16OBuf^[P + J];
+        Inc(Dst);
+      End;
+    Inc(P, N);
+  End
+  Else
+  Begin
+    Save := P;
+    For I := 1 To Rep Do
+    Begin
+      P := Save;
+      For J := 1 To Blk Do D16OIterBlock(Seg, P, Dst, Big);
+    End;
+  End;
+End;
+
+Function D16OSegClass(Const SN, CN : TString) : LongInt;
+Var L : LongInt;
+Begin
+  L := Length(SN);
+  If (CN = 'CODE') Or (SN = 'CODE') Or (SN = 'CSEG') Or
+     ((L >= 4) And (Copy(SN, L - 3, 4) = 'TEXT')) Then D16OSegClass := 0
+  Else If (CN = 'STACK') Or (SN = 'STACK') Or (CN = 'DEBSYM') Or (CN = 'DEBTYP') Or
+          (Copy(SN, 1, 2) = '$$') Then D16OSegClass := 2
+  Else D16OSegClass := 1;
+End;
+
+{ Lire un fichier OMF ; Faux en cas d erreur (message deja affiche) }
+Function D16OParse(Const FN : TString) : Boolean;
+Var
+  F : File; R, P, E, RLen, Typ, I, A, SL, NI, CI, Seg, Ofs, LastSeg, LastOfs, Cnt : LongInt;
+  B, Locat, Fixdat, Meth, Idx, Disp, FM : LongInt; S : TString; Big : Boolean;
+Begin
+  D16OParse := False;
+  Assign(F, FN); {$I-} Reset(F, 1); {$I+}
+  If IOResult <> 0 Then Begin D16Error('fichier objet illisible: ' + FN); Exit End;
+  D16OBufLen := FileSize(F);
+  If (D16OBufLen <= 0) Or (D16OBufLen > 65519) Then
+  Begin Close(F); D16Error('fichier objet trop gros (ou vide): ' + FN); Exit End;
+  GetMem(D16OBuf, D16OBufLen + 16);
+  BlockRead(F, D16OBuf^, D16OBufLen, R);
+  Close(F);
+  D16ONameCnt := 0; D16OSegCnt := 0; D16OGrpCnt := 0; D16OExtCnt := 0; D16OPubCnt := 0; D16OFxCnt := 0;
+  For I := 0 To 3 Do Begin D16OTThMeth[I] := 0; D16OTThIdx[I] := 0 End;
+  LastSeg := 0; LastOfs := 0;
+  P := 0;
+  While P + 3 <= D16OBufLen Do
+  Begin
+    Typ := D16OBuf^[P]; RLen := D16OBuf^[P + 1] + D16OBuf^[P + 2] * 256;
+    E := P + 3 + RLen - 1;      { fin du contenu (avant la somme de controle) }
+    Big := Odd(Typ);
+    P := P + 3;
+    If E > D16OBufLen Then Break;
+    Case Typ Of
+      $96 : { LNAMES }
+        While P < E Do
+        Begin
+          S := D16OStr(P);
+          If D16ONameCnt < D16O_MAXN Then Begin Inc(D16ONameCnt); D16OName[D16ONameCnt] := StrUpperCase(S) End;
+        End;
+      $98, $99 : { SEGDEF }
+      Begin
+        A := D16OBuf^[P]; Inc(P);
+        If (A Shr 5) = 0 Then Inc(P, 3);   { segment absolu : frame + offset }
+        If Big Then Begin SL := D16OWord(P) + D16OWord(P) * 65536 End Else SL := D16OWord(P);
+        If (A And 2) <> 0 Then SL := 65536;
+        NI := D16OIndex(P); CI := D16OIndex(P);
+        If D16OSegCnt >= D16O_MAXS Then D16Error('fichier objet : trop de segments: ' + FN);
+        Inc(D16OSegCnt);
+        If (NI >= 1) And (NI <= D16ONameCnt) Then D16OSegName[D16OSegCnt] := D16OName[NI]
+        Else D16OSegName[D16OSegCnt] := '';
+        If (CI >= 1) And (CI <= D16ONameCnt) Then S := D16OName[CI] Else S := '';
+        D16OSegKind[D16OSegCnt] := D16OSegClass(D16OSegName[D16OSegCnt], S);
+        If SL > 65520 Then SL := 65520;
+        D16OSegLen[D16OSegCnt] := SL;
+        GetMem(D16OSegBuf[D16OSegCnt], SL + 4);
+        For I := 0 To SL + 3 Do D16OSegBuf[D16OSegCnt]^[I] := 0;
+        D16OSegLbl[D16OSegCnt] := -1;
+      End;
+      $9A : Inc(D16OGrpCnt);   { GRPDEF : DGROUP, les donnees }
+      $8C, $B4 : { EXTDEF / LEXTDEF }
+        While P < E Do
+        Begin
+          S := D16OStr(P); I := D16OIndex(P);
+          If D16OExtCnt < D16O_MAXE Then Begin Inc(D16OExtCnt); D16OExt[D16OExtCnt] := StrUpperCase(S) End;
+        End;
+      $90, $91, $B6, $B7 : { PUBDEF / LPUBDEF }
+      Begin
+        I := D16OIndex(P); Seg := D16OIndex(P);
+        If Seg = 0 Then Inc(P, 2);
+        While P < E Do
+        Begin
+          S := D16OStr(P);
+          If Big Then Begin Ofs := D16OWord(P); Inc(P, 2) End Else Ofs := D16OWord(P);
+          I := D16OIndex(P);
+          If (D16OPubCnt < D16O_MAXP) And (Seg >= 1) Then
+          Begin
+            Inc(D16OPubCnt); D16OPubName[D16OPubCnt] := StrUpperCase(S);
+            D16OPubSeg[D16OPubCnt] := Seg; D16OPubOfs[D16OPubCnt] := Ofs;
+          End;
+        End;
+      End;
+      $A0, $A1 : { LEDATA }
+      Begin
+        Seg := D16OIndex(P);
+        If Big Then Begin Ofs := D16OWord(P); Inc(P, 2) End Else Ofs := D16OWord(P);
+        LastSeg := Seg; LastOfs := Ofs;
+        If (Seg >= 1) And (Seg <= D16OSegCnt) Then
+          While P < E Do
+          Begin
+            If Ofs < D16OSegLen[Seg] Then D16OSegBuf[Seg]^[Ofs] := D16OBuf^[P];
+            Inc(Ofs); Inc(P);
+          End;
+      End;
+      $A2, $A3 : { LIDATA }
+      Begin
+        Seg := D16OIndex(P);
+        If Big Then Begin Ofs := D16OWord(P); Inc(P, 2) End Else Ofs := D16OWord(P);
+        LastSeg := Seg; LastOfs := Ofs;
+        If (Seg >= 1) And (Seg <= D16OSegCnt) Then
+          While P < E Do D16OIterBlock(Seg, P, Ofs, Big);
+      End;
+      $9C, $9D : { FIXUPP }
+        While P < E Do
+        Begin
+          B := D16OBuf^[P];
+          If (B And $80) = 0 Then
+          Begin
+            { fil : bit 6 = frame, methode bits 4..2, numero bits 1..0 }
+            Inc(P);
+            Meth := (B Shr 2) And 7;
+            If (B And $40) <> 0 Then
+            Begin
+              If Meth < 3 Then D16OIndex(P);
+            End
+            Else
+            Begin
+              Idx := 0;
+              If (Meth And 3) < 3 Then Idx := D16OIndex(P);
+              D16OTThMeth[B And 3] := Meth And 3; D16OTThIdx[B And 3] := Idx;
+            End;
+          End
+          Else
+          Begin
+            Locat := B * 256 + D16OBuf^[P + 1]; Inc(P, 2);
+            Fixdat := D16OBuf^[P]; Inc(P);
+            { frame }
+            If (Fixdat And $80) = 0 Then
+            Begin
+              FM := (Fixdat Shr 4) And 7;
+              If FM < 3 Then D16OIndex(P);
+            End;
+            { cible }
+            If (Fixdat And 8) <> 0 Then
+            Begin
+              Meth := D16OTThMeth[Fixdat And 3]; Idx := D16OTThIdx[Fixdat And 3];
+            End
+            Else
+            Begin
+              Meth := Fixdat And 3;
+              Idx := D16OIndex(P);
+            End;
+            Disp := 0;
+            If (Fixdat And 4) = 0 Then
+            Begin
+              If Big Then Begin Disp := D16OWord(P); Inc(P, 2) End Else Disp := D16OWord(P);
+            End;
+            If D16OFxCnt >= D16O_MAXF Then D16Error('fichier objet : trop de fixups: ' + FN);
+            Inc(D16OFxCnt);
+            D16OFxSeg[D16OFxCnt] := LastSeg;
+            D16OFxLoc[D16OFxCnt] := LastOfs + (Locat And $3FF);
+            D16OFxType[D16OFxCnt] := (Locat Shr 10) And 15;
+            D16OFxRel[D16OFxCnt] := (Locat And $4000) = 0;
+            D16OFxTMeth[D16OFxCnt] := Meth;
+            D16OFxTIdx[D16OFxCnt] := Idx;
+            D16OFxDisp[D16OFxCnt] := Disp;
+          End;
+        End;
+      $8A, $8B : Break;  { MODEND }
+    End;
+    P := E + 1;
+  End;
+  FreeMem(D16OBuf, D16OBufLen + 16);
+  D16OParse := True;
+End;
+
+{ Label et deplacement de la cible d un nom externe }
+Procedure D16OExtTarget(Const Nm : TString; Var Lbl, Addend : LongInt; Var IsPas : Boolean);
+Var S : LongInt;
+Begin
+  Addend := 0; IsPas := False;
+  S := D16Lookup(Nm);
+  If (S >= 0) And (D16Syms[S].Kind = DSK_PROC) And Not D16Procs^[D16Syms[S].ProcIdx].IsInline Then
+  Begin
+    Lbl := D16LabelRef(D16Procs^[D16Syms[S].ProcIdx].Lbl);
+    IsPas := Not D16Procs^[D16Syms[S].ProcIdx].IsExternal;
+    Exit;
+  End;
+  If (S >= 0) And (D16Syms[S].Kind = DSK_VAR) And (D16Syms[S].Loc = LOC_GLOBAL) Then
+  Begin
+    Lbl := D16Syms[S].Lbl; Addend := D16Syms[S].Ofs;
+    Exit;
+  End;
+  { nom public d un autre fichier objet }
+  Lbl := D16LabelRef('X_' + Copy(Nm, 1, 36));
+End;
+
+{ Lier un fichier OMF a la suite du code courant }
+Procedure D16LinkObj(Const FN : TString);
+Var
+  I, J, K, Seg, Loc, W, Lbl, Add, FS, FO, Kind : LongInt; IsPas : Boolean; Nm, NT : TString;
+  CodeStart, CodeSeg : LongInt;
+Begin
+  If Not D16OParse(FN) Then Exit;
+  Inc(D16OSeq);
+  If Opts.Verbose Then WriteLn('  fichier objet ', FN, ' : ', D16OSegCnt, ' segments, ',
+                               D16OPubCnt, ' publics, ', D16OExtCnt, ' externes, ', D16OFxCnt, ' fixups');
+  { segments de code : a la suite du code (un seul segment D16) }
+  K := 0;
+  For I := 1 To D16OSegCnt Do If D16OSegKind[I] = 0 Then K := K + D16OSegLen[I] + 16;
+  If D16CurOfs + K + 256 > 65535 Then D16NewSegment;
+  CodeStart := D16CurOfs; CodeSeg := D16CurSeg;
+  For I := 1 To D16OSegCnt Do
+  Begin
+    Nm := 'O' + IntToStr_(D16OSeq) + '_S' + IntToStr_(I);
+    Case D16OSegKind[I] Of
+      0 :
+      Begin
+        While (D16CodeLen And 1) <> 0 Do D16EmitB($90);
+        D16L(Nm);
+        D16OSegLbl[I] := D16FindLabel(Nm);
+        D16OSegBase[I] := D16CurOfs; D16OSegD16[I] := D16CurSeg;
+        For J := 0 To D16OSegLen[I] - 1 Do D16EmitB(D16OSegBuf[I]^[J]);
+      End;
+      1 :
+      Begin
+        If Odd(D16DataLen) Then D16DataB(0);
+        D16DefineDataLabel(Nm, D16DataLen);
+        D16OSegLbl[I] := D16FindLabel(Nm);
+        D16OSegBase[I] := D16DataLen; D16OSegD16[I] := 255;
+        For J := 0 To D16OSegLen[I] - 1 Do D16DataB(D16OSegBuf[I]^[J]);
+      End;
+    Else
+      D16OSegLbl[I] := -1;
+    End;
+  End;
+  { noms publics : X_NOM }
+  For I := 1 To D16OPubCnt Do
+  Begin
+    Seg := D16OPubSeg[I];
+    If (Seg < 1) Or (Seg > D16OSegCnt) Or (D16OSegLbl[Seg] < 0) Then Continue;
+    Lbl := D16LabelRef('X_' + Copy(D16OPubName[I], 1, 36));
+    If D16Labels[Lbl].Seg >= 0 Then
+    Begin D16Error('nom public defini deux fois (fichiers objets): ' + D16OPubName[I]); Continue End;
+    D16Labels[Lbl].Seg := D16OSegD16[Seg];
+    D16Labels[Lbl].Ofs := D16OSegBase[Seg] + D16OPubOfs[I];
+  End;
+  { fixups }
+  For I := 1 To D16OFxCnt Do
+  Begin
+    Seg := D16OFxSeg[I]; Loc := D16OFxLoc[I];
+    If (Seg < 1) Or (Seg > D16OSegCnt) Or (D16OSegLbl[Seg] < 0) Then Continue;
+    If Loc + 1 < D16OSegLen[Seg] Then W := D16OSegBuf[Seg]^[Loc] + D16OSegBuf[Seg]^[Loc + 1] * 256
+    Else W := 0;
+    If W >= 32768 Then W := W - 65536;
+    IsPas := False; Add := 0;
+    Case D16OFxTMeth[I] Of
+      0 :
+      Begin
+        J := D16OFxTIdx[I];
+        If (J < 1) Or (J > D16OSegCnt) Or (D16OSegLbl[J] < 0) Then
+        Begin D16Error('fichier objet : fixup vers un segment inconnu: ' + FN); Continue End;
+        Lbl := D16OSegLbl[J];
+      End;
+      1 :
+      Begin
+        { DGROUP : offset 0 du segment de donnees }
+        Lbl := D16FindLabel('OBJ_DGROUP');
+        If Lbl < 0 Then Begin D16DefineDataLabel('OBJ_DGROUP', 0); Lbl := D16FindLabel('OBJ_DGROUP') End;
+      End;
+      2 :
+      Begin
+        J := D16OFxTIdx[I];
+        If (J < 1) Or (J > D16OExtCnt) Then
+        Begin D16Error('fichier objet : nom externe inconnu: ' + FN); Continue End;
+        D16OExtTarget(D16OExt[J], Lbl, Add, IsPas);
+      End;
+    Else
+      Begin D16Error('fichier objet : methode de fixup non supportee: ' + FN); Continue End;
+    End;
+    Add := Add + D16OFxDisp[I];
+    FS := D16OSegD16[Seg]; FO := D16OSegBase[Seg] + Loc;
+    Kind := D16OFxType[I];
+    If D16OFxRel[I] Then
+    Begin
+      { relatif (CALL / JMP near) }
+      If Kind = 0 Then
+        D16AddFixupAt(FS, FO, D16_FX_REL8, Lbl, Add + W)
+      Else If (Kind = 1) Or (Kind = 5) Then
+      Begin
+        If IsPas Then
+        Begin
+          { appel near vers une procedure Pascal (far) : relais
+            POP CS:[t] ; PUSH CS ; PUSH CS:[t] ; JMP FAR proc }
+          Inc(D16ONearSeq);
+          NT := 'NT' + IntToStr_(D16ONearSeq);
+          D16AddFixupAt(FS, FO, D16_FX_REL16, D16LabelRef(NT), W);
+          D16L(NT);
+          D16E('POP WORD PTR CS:[' + NT + 'T]');
+          D16E('PUSH CS');
+          D16E('PUSH WORD PTR CS:[' + NT + 'T]');
+          D16E('JMP FAR PTR ' + D16Labels[Lbl].Name);
+          D16L(NT + 'T');
+          D16E('DW 0');
+        End
+        Else D16AddFixupAt(FS, FO, D16_FX_REL16, Lbl, Add + W);
+      End
+      Else D16Error('fichier objet : fixup relatif non supporte: ' + FN);
+    End
+    Else
+      Case Kind Of
+        1, 5 : D16AddFixupAt(FS, FO, D16_FX_OFS16, Lbl, Add + W);
+        2    : D16AddFixupAt(FS, FO, D16_FX_SEG, Lbl, 0);
+        3    :
+        Begin
+          D16AddFixupAt(FS, FO, D16_FX_OFS16, Lbl, Add + W);
+          D16AddFixupAt(FS, FO + 2, D16_FX_SEG, Lbl, 0);
+        End;
+      Else D16Error('fichier objet : type de fixup non supporte (' + IntToStr_(Kind) + '): ' + FN);
+      End;
+  End;
+  { le code d un fichier objet reste hors plage : toujours conserve }
+  For I := 1 To D16OSegCnt Do FreeMem(D16OSegBuf[I], D16OSegLen[I] + 4);
+End;
+
+{ Lier les fichiers objets d une unite (ou du programme : U = 0) et
+  rattacher ses routines External a leurs noms publics }
+Procedure D16LinkUnitObjs(U : LongInt);
+Var I, P, L, X, Lo, Hi : LongInt; F, Nm, Dirs, T : TString;
+Begin
+  If U = 0 Then Begin Lo := 0; Hi := D16TokLimit End
+  Else Begin Lo := D16UnitStart[U]; Hi := D16UnitEnd[U] End;
+  For I := 0 To D16LinkCnt - 1 Do
+    If (D16LinkTok[I] >= Lo) And (D16LinkTok[I] <= Hi) Then
+    Begin
+      Nm := D16LinkName[I];
+      If Pos('.', Nm) = 0 Then Nm := Nm + '.OBJ';
+      Dirs := D16LinkDir[I] + ';' + Opts.ObjDirs + ';' + Opts.UnitDirs;
+      F := '';
+      If D16FileExists(HostPath(Nm)) Then F := HostPath(Nm)
+      Else F := D16SearchFile(Nm, Dirs);
+      If F = '' Then D16Error('fichier objet introuvable: ' + D16LinkName[I])
+      Else D16LinkObj(F);
+    End;
+  { routines External de l unite : leur nom public }
+  For P := 0 To D16ProcCnt - 1 Do
+    If (D16Procs^[P].UnitId = U) And D16Procs^[P].IsExternal And (Copy(D16Procs^[P].Lbl, 1, 3) <> 'RT_') Then
+    Begin
+      Nm := D16Syms[D16Procs^[P].SymIdx].Name;
+      X := D16FindLabel('X_' + Copy(Nm, 1, 36));
+      If (X < 0) Or (D16Labels[X].Seg < 0) Then
+      Begin
+        D16Error('routine External absente des fichiers objets: ' + Nm);
+        Continue;
+      End;
+      L := D16LabelRef(D16Procs^[P].Lbl);
+      If L = X Then Continue;
+      Begin
+        If D16Labels[L].Seg >= 0 Then Continue;
+        D16Labels[L].Seg := D16Labels[X].Seg;
+        D16Labels[L].Ofs := D16Labels[X].Ofs;
+      End;
+    End;
+End;
+
+Procedure D16UnitImplRest(UnitId : LongInt);
+Var FirstImpl, P : LongInt; User : Boolean;
+Begin
+  User := UnitId > D16_BUILTIN_UNITS;
+  FirstImpl := D16SymCnt;
+  D16UnitHasInit[UnitId] := False;
+  { comme Borland Pascal, une unite de l utilisateur a son propre segment
+    de code : ses CALL NEAR PTR Proc (precedes de PUSH CS) et les appels
+    near de ses fichiers objets restent dans le meme segment }
+  If User And (D16SegSize(D16CurSeg) > 0) Then D16NewSegment;
+  D16Block(-1);
+  D16ExpectPunct('.');
+  D16LinkUnitObjs(UnitId);
+  { verifier les procedures d interface sans corps }
+  For P := 0 To D16ProcCnt - 1 Do
+    If (D16Procs^[P].UnitId = UnitId) And D16Procs^[P].IsForward And Not D16Procs^[P].Defined Then
+      D16Error('procedure declaree sans corps: ' + D16Syms[D16Procs^[P].SymIdx].Name);
+  D16HideFrom(FirstImpl);
+  D16UnitCompiled[UnitId] := True;
+  If User Then Begin D16UnitState[UnitId] := 3; Inc(D16UserUnits) End;
+  { ordre d initialisation : une unite apres celles qu elle utilise }
+  If D16InitCnt <= D16_MAX_UNITS Then
+  Begin
+    D16InitOrder[D16InitCnt] := UnitId; Inc(D16InitCnt);
+  End;
+  If Opts.Verbose Then WriteLn('  unite ', D16UnitNames[UnitId], ' compilee');
+End;
+
+{ Reprendre l implementation d une unite en attente (etat 4) }
+Procedure D16ResumeUnit(W : LongInt);
+Var SPos, SEnd, SUnit : LongInt; SIsUnit, SInIntf : Boolean;
+Begin
+  SPos := D16Pos; SEnd := D16End; SUnit := D16CurUnit; SIsUnit := D16IsUnit; SInIntf := D16InInterface;
+  D16CurUnit := W; D16End := D16UnitEnd[W]; D16IsUnit := True; D16InInterface := False;
+  D16Level := 0; D16CurProc := -1; D16WithCnt := 0; D16LoopCnt := 0;
+  D16LocalOfs := 0; D16MaxLocal := 0;
+  D16UnitState[W] := 2;
+  D16Pos := D16UnitResume[W];
+  D16SwitchSeek(D16UnitStart[W]); D16Pos := D16UnitResume[W]; D16ApplySwitches;
+  If D16ImplUses(W) Then D16UnitImplRest(W);
+  D16Pos := SPos; D16End := SEnd; D16CurUnit := SUnit; D16IsUnit := SIsUnit; D16InInterface := SInIntf;
+  D16Level := 0; D16CurProc := -1;
+  If SUnit > D16_BUILTIN_UNITS Then D16SwitchSeek(D16UnitStart[SUnit]) Else D16SwitchSeek(0);
+  D16ApplySwitches;
+End;
+
+{ L interface de U est terminee : reprendre les unites qui l attendaient }
+Procedure D16ResumeWaiting(U : LongInt);
+Var W : LongInt; Again : Boolean;
+Begin
+  Repeat
+    Again := False;
+    For W := D16_BUILTIN_UNITS + 1 To D16UnitCount Do
+      If (D16UnitState[W] = 4) And (D16UnitWait[W] = U) Then
+      Begin
+        D16ResumeUnit(W); Again := True;
+      End;
+  Until Not Again;
+End;
+
+Procedure D16CompileUnit(UnitId : LongInt);
+Var U : TString; SaveEnd : LongInt; User : Boolean; S : LongInt;
+Begin
+  User := UnitId > D16_BUILTIN_UNITS;
   D16CurUnit := UnitId;
   D16Pos := D16UnitStart[UnitId];
   D16SwitchSeek(D16Pos);
@@ -77051,14 +79041,22 @@ Begin
   D16IsUnit := True;
   D16Level := 0; D16CurProc := -1; D16WithCnt := 0; D16LoopCnt := 0;
   D16LocalOfs := 0; D16MaxLocal := 0;
+  If User Then D16UnitState[UnitId] := 1;
   If Not (D16IsKw('unit') Or D16IsIdentU('UNIT')) Then D16Error('UNIT attendu');
   D16Next;
   U := D16ExpectIdent;
+  If User And (U <> D16UnitNames[UnitId]) Then
+    D16Error('le fichier ' + D16UnitFile[UnitId] + ' contient l unite ' + U + ' et non ' + D16UnitNames[UnitId]);
   D16ExpectPunct(';');
   If Not (D16IsKw('interface') Or D16IsIdentU('INTERFACE')) Then D16Error('INTERFACE attendu');
   D16Next;
-  { clause Uses de l unite : ignoree (toutes les unites integrees voient SYSTEM) }
-  If D16IsKw('uses') Or D16IsIdentU('USES') Then
+  If User Then
+  Begin
+    S := D16SymAdd(U, DSK_UNIT, 0); D16Syms[S].Val := UnitId;
+    If D16IsKw('uses') Or D16IsIdentU('USES') Then D16UsesClause(False);
+  End
+  { clause Uses d une unite integree : ignoree (toutes les unites integrees voient SYSTEM) }
+  Else If D16IsKw('uses') Or D16IsIdentU('USES') Then
   Begin
     While Not D16IsPunct(';') Do D16Next;
     D16Next;
@@ -77067,22 +79065,30 @@ Begin
   D16UnitDecls;
   D16InInterface := False;
   If Not (D16IsKw('implementation') Or D16IsIdentU('IMPLEMENTATION')) Then D16Error('IMPLEMENTATION attendu');
+  If User Then
+  Begin
+    D16UnitState[UnitId] := 2;
+    D16ResumeWaiting(UnitId);
+  End;
   D16Next;
   If D16IsKw('uses') Or D16IsIdentU('USES') Then
   Begin
-    While Not D16IsPunct(';') Do D16Next;
-    D16Next;
+    If User Then
+    Begin
+      D16Next;
+      If Not D16ImplUses(UnitId) Then
+      Begin
+        { en attente de la fin d une interface : reprise par D16ResumeWaiting }
+        D16End := SaveEnd; D16IsUnit := False; Exit;
+      End;
+    End
+    Else
+    Begin
+      While Not D16IsPunct(';') Do D16Next;
+      D16Next;
+    End;
   End;
-  FirstImpl := D16SymCnt;
-  D16UnitHasInit[UnitId] := False;
-  D16Block(-1);
-  D16ExpectPunct('.');
-  { verifier les procedures d interface sans corps }
-  For P := 0 To D16ProcCnt - 1 Do
-    If (D16Procs^[P].UnitId = UnitId) And D16Procs^[P].IsForward And Not D16Procs^[P].Defined Then
-      D16Error('procedure declaree sans corps: ' + D16Syms[D16Procs^[P].SymIdx].Name);
-  D16HideFrom(FirstImpl);
-  D16UnitCompiled[UnitId] := True;
+  D16UnitImplRest(UnitId);
   D16End := SaveEnd;
   D16IsUnit := False;
 End;
@@ -77110,36 +79116,24 @@ Begin
     D16ExpectPunct(';');
   End
   Else If D16IsKw('unit') Or D16IsIdentU('UNIT') Then
-    D16Error('la compilation d unites en .TPU n est pas supportee par la cible DOS 16 bits');
-  If D16IsKw('uses') Then
   Begin
-    D16Next;
-    Repeat
-      U := D16ExpectIdent;
-      Found := False;
-      For I := 1 To D16UnitCount Do
-        If D16UnitNames[I] = U Then
-        Begin
-          Found := True;
-          If Not D16UnitCompiled[I] Then
-          Begin
-            { compiler l unite integree a la demande }
-            S := D16Pos;
-            D16CompileUnit(I);
-            D16CurUnit := 0; D16Pos := S; D16End := D16TokLimit;
-            D16Level := 0; D16CurProc := -1;
-            D16SwitchSeek(0); D16ApplySwitches;
-          End;
-          D16UnitUsed[I] := True;
-          S := D16SymAdd(U, DSK_UNIT, 0);
-        End;
-      If Not Found Then D16Error('unite introuvable: ' + U + ' (seules les unites integrees System, Crt, Dos, Strings, Printer et Graph sont disponibles)');
-      If D16IsPunct(',') Then D16Next Else Break;
-    Until False;
-    D16ExpectPunct(';');
+    { source d une unite : la compiler (avec les unites qu elle utilise)
+      pour verifier qu elle est correcte ; aucun executable n est produit
+      (Borland Pascal produirait un .TPU) }
+    D16UnitNames[D16UnitCount + 1] := StrUpperCase(TokenPool^[D16Pos + 1]^.Val);
+    Inc(D16UnitCount);
+    D16UnitFile[D16UnitCount] := Opts.SrcFile;
+    D16UnitStart[D16UnitCount] := 0; D16UnitEnd[D16UnitCount] := D16TokLimit;
+    D16UnitSwFrom[D16UnitCount] := 0;
+    D16UnitOnlyId := D16UnitCount;
+    D16CompileUnit(D16UnitCount);
+    D16UnitOnly := True;
+    Exit;
   End;
+  If D16IsKw('uses') Then D16UsesClause(False);
   D16Block(-1);
   D16ExpectPunct('.');
+  D16LinkUnitObjs(0);
 End;
 
 Procedure D16Run;
@@ -77162,8 +79156,8 @@ Begin
   If Opts.Os2Flat <> OS2F_NONE Then
     D16E('JMP FAR PTR START');
   { tables }
-  D16TypeCnt := 0; D16SymCnt := 0; D16FieldCnt := 0; D16ParamCnt := 0; D16ProcCnt := 0;
-  D16LitCnt := 0; D16LabelSeq := 0; D16DataSeq := 0; D16PendingZCnt := 0; D16WithCnt := 0; D16LoopCnt := 0;
+  D16TypeCnt := 0; D16SymCnt := 0; D16FieldCnt := 0; D16FieldOwner := -1; D16ParamCnt := 0; D16ProcCnt := 0;
+  D16LitCnt := 0; D16CLitCnt := 0; D16CLitSeq := 0; D16LabelSeq := 0; D16DataSeq := 0; D16PendingZCnt := 0; D16WithCnt := 0; D16LoopCnt := 0;
   D16Level := 0; D16CurProc := -1; D16CurUnit := 0; D16InInterface := False;
   D16IoCheck := True; D16RangeCheck := False; D16OvfCheck := False; D16StackCheck := True;
   D16SwitchPos := 0; D16PendCC := -1; D16ExitLbl := ''; D16ConstLine := -1; D16AsmBlockSeq := 0;
@@ -77171,17 +79165,22 @@ Begin
   For I := 0 To D16_MAX_UNITS Do
   Begin
     D16UnitUsed[I] := False; D16UnitCompiled[I] := False; D16UnitHasInit[I] := False;
-    D16UnitNames[I] := '';
+    D16UnitNames[I] := ''; D16UnitFile[I] := ''; D16UnitState[I] := 0;
   End;
+  For I := 0 To (D16_MAX_UNITS + 1) * (D16_MAX_UNITS + 1) - 1 Do D16UVis[I] := 0;
+  D16UVisSeq := 0;
+  D16InitCnt := 0; D16UserUnits := 0; D16UnitOnly := False;
   D16TokLimit := TokenCount;
   TotalLinesSrc := TotalLines;
   { lexer les unites integrees a la suite du programme }
   D16UnitNames[1] := 'SYSTEM'; D16UnitNames[2] := 'CRT'; D16UnitNames[3] := 'DOS';
   D16UnitNames[4] := 'STRINGS'; D16UnitNames[5] := 'PRINTER'; D16UnitNames[6] := 'GRAPH';
-  D16UnitCount := 6;
+  D16UnitNames[7] := 'OVERLAY';
+  D16UnitCount := D16_BUILTIN_UNITS;
   For I := 1 To D16UnitCount Do
   Begin
-    D16LexEmbedded(I, S, E);
+    LexFileMark('(unite integree ' + D16UnitNames[I] + ')');
+    If I = 7 Then D16LexEmbedded(8, S, E) Else D16LexEmbedded(I, S, E);
     D16UnitStart[I] := S; D16UnitEnd[I] := E;
   End;
   D16Pos := 0; D16End := D16TokLimit;
@@ -77192,11 +79191,27 @@ Begin
   D16UnitUsed[1] := True;
   D16SysUnit := 1;
   D16CompileProgram;
+  If D16UnitOnly Then
+  Begin
+    { source d une unite : compilee, rien a ecrire }
+    If OutFOpen Then Begin Close(OutF); OutFOpen := False End;
+    D16AsmTok := -1;
+    If D16AsmErrors > 0 Then FatalError('erreurs internes dans l assembleur 8086');
+    If Not Opts.Quiet Then
+    Begin
+      WriteLn(Opts.SrcFile, '(', TotalLines, ')');
+      WriteLn('unite ', D16UnitNames[D16UnitOnlyId], ' compilee (', D16UserUnits, ' unites du source, ',
+              TotalLines, ' lignes, ', D16CodeLen, ' octets de code, ', D16DataLen + D16BssLen,
+              ' octets de donnees) ; pas de fichier .TPU produit.');
+    End;
+    Exit;
+  End;
   D16EmitRuntime;
   { taille du BSS (label absolu) }
   D16DefineDataLabel('BSSSIZEW', (D16BssLen + 1) Div 2);
   D16Labels[D16FindLabel('BSSSIZEW')].Seg := 253;
   If OutFOpen Then Begin Close(OutF); OutFOpen := False End;
+  D16AsmTok := -1;
   If D16AsmErrors > 0 Then FatalError('erreurs internes dans l assembleur 8086');
   { retirer les procedures jamais referencees (unites integrees surtout) }
   D16Eliminate;
@@ -77209,6 +79224,9 @@ Begin
   If Not Opts.Quiet Then
   Begin
     WriteLn(Opts.SrcFile, '(', TotalLinesSrc, ')');
+    If D16UserUnits > 0 Then
+      WriteLn(TotalLines, ' lignes (', D16UserUnits, ' unites du source), ', TotalCode, ' octets de code, ', TotalData, ' octets de donnees.')
+    Else
     WriteLn(TotalLinesSrc, ' lignes, ', TotalCode, ' octets de code, ', TotalData, ' octets de donnees.');
   End;
 End;

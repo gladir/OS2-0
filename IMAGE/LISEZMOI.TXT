@@ -674,6 +674,27 @@ bord HTML. Le test tourne dans un fil separe : le bureau reste libre.
 48 unites au plus ; les requetes HTTPS passent l'une apres l'autre.
 PMETER /TEST plan.pmt execute un plan sans fenetre (resume sur COM1).
 
+Atelier de ressources (WORKSHOP)
+--------------------------------
+Le dossier Developer Kit contient l'Atelier de ressources
+(WORKSHOP.EXE), portage sur Presentation Manager de WORKSHOP.PAS du
+depot DEV-COOLS, un editeur de ressources dans l'esprit de Resource
+Workshop. A gauche, l'arbre du projet (dialogues, menus, tables de
+chaines, accelerateurs, version, bitmaps, icones, curseurs, curseurs
+animes, donnees) ; a droite, l'editeur de la ressource choisie :
+dialogues a la souris (boite a outils de 13 boutons, poignees,
+alignement, ordre de tabulation, Essayer avec de vrais controles de
+PM), menus (apercu et Essayer), chaines, accelerateurs, VERSIONINFO,
+RCDATA en hexadecimal, images a la loupe (10 outils, palette, masque
+des icones, point chaud, .ANI anime). Fichiers : scripts .RC avec leur
+.H, binaires .RES 16 et 32 bits, .ICO, .CUR, .ANI, .BMP ; importation
+des ressources Macintosh (.RSRC, AppleDouble, MacBinary) et GEM (.RSC) ;
+Fichier -> Exporter un script OS/2 ecrit un .RC pour OS/2. Annuler et
+Retablir sur 32 niveaux, identificateurs (Ctrl+I), verification du
+projet (Ctrl+E). Exemples dans C:\WORKSHOP (CARNET.RC et ses images,
+CARNET.RES, CARNET16.RES, CARNETO2.RC, GEMDEMO.RSC, MACDEMO.RSR).
+WORKSHOP /TEST fait 100 essais du moteur et ecrit le resultat sur COM1.
+
 Commandes APPEND, CACHE, CALL, CODEPAGE, DETACH, DPATH, DUMPPROCESS...
 ---------------------------------------------------------------------
 APPEND [chemin[;...]] [/X[:ON|:OFF]] [/PATH:ON|/PATH:OFF] [/E] : les
@@ -3093,8 +3114,8 @@ fichier ; realisation propre a OS2-Zero, textes en francais). Plein
 ecran ou fenetre OS/2 : bandeau rouge (octave, sample, volume, tempo,
 pattern, canal, volume global, canaux actifs), menus Fichier, Jouer,
 Edition, Autres, Patterns, Samples, Bibliotheque ; editeur de patterns
-(notes par la position des touches, blocs par Alt+B, Alt+E, Alt+C,
-Alt+P...), liste des ordres, samples (.WAV, .SMP, brut), bibliotheque,
+(notes par la position des touches, blocs par Alt+D, Alt+T, Alt+C,
+Alt+I...), liste des ordres, samples (.WAV, .SMP, brut), bibliotheque,
 ecran de lecture a vumetres, aide (F1). F5 joue le morceau, F6 le
 pattern, F8 arrete ; Echap ou Alt ouvre les menus, la musique continue.
 Le son est mixe par un fil separe (16 bits, 44,1 kHz, interpolation,
@@ -3106,6 +3127,12 @@ Scream Tracker. Exemples originaux dans C:\ST (TOOLS/MKMODS.PY).
   ST /PLAY fichier          lecture en mode texte simple
   ST /WAV fichier s.WAV     rendu dans un fichier WAV
   ST /TEST                  essais automatiques (COM1)
+Corrige (demande 204) : Alt + la lettre en surbrillance ouvre le menu
+depuis tous les ecrans (Alt+F Fichier, Alt+J Jouer, Alt+E Edition, Alt+A
+Autres, Alt+P Patterns, Alt+S Samples, Alt+B Bibliotheque). Les commandes
+de bloc qui prenaient ces lettres passent a Alt+D (debut), Alt+T (fin),
+Alt+I (coller), Alt+N (instrument courant) et Alt+R (retirer un
+demi-ton).
 
 Manettes de jeu USB (GAMEPAD.DLL, Manette de jeu MANETTE.EXE)
 -------------------------------------------------------------
@@ -6734,6 +6761,21 @@ automatiques (resultats sur COM1).
 Corrige : dans une fenetre OS/2, Ctrl+fleches, Ctrl+Debut, Ctrl+Fin et
 Maj/Ctrl/Alt+F1..F12 arrivent maintenant aux programmes en mode texte
 (PMVIOP.DLL).
+Nouveau (demande 207) : la souris marche aussi dans une fenetre OS/2
+(file de la console de PMVIOP.DLL ; en plein ecran, MOUCALLS). Clic ou
+glisser sur la barre de menus (relacher sur un article), clic hors du
+menu pour le fermer ; dans le texte : clic (curseur), glisser
+(selection, defilement automatique au bord, meme hors de la fenetre),
+double clic (mot), Maj+clic (etendre), molette. Barres de defilement
+verticale (une par vue) et horizontale (ligne 24, comme l'editeur de
+MS-DOS) : fleches repetees tant que le bouton est tenu, piste = page,
+curseur glisse. Ligne de titre de la vue du bas glissee : taille des
+deux vues. Ligne d'etat : F1=Aide ouvre l'aide, Mode change de mode.
+Boites : boutons (au relachement), cases, choix, champs, listes (clic,
+glisser, double clic = Entree, barre de defilement, molette). EDIT
+/TEST : 40 essais, dont 26 a la souris. PMVIOP.DLL rend maintenant aux
+programmes le relachement, le glisser et la molette, et le second
+appui d'un double clic (WM_BUTTON1DBLCLK, perdu jusqu'ici).
 
 Bash
 ----
@@ -8505,6 +8547,37 @@ TURBO /TEST : 61 essais (editeur, recherche, evaluateur, aide,
 compilation et execution par OS2PC, Grep, position d'une erreur) sur
 COM1.
 
+Boreal Pascal (BP.EXE, dossier Developer Kit)
+---------------------------------------------
+
+Environnement de developpement integre en mode texte (source BP.PAS, un
+seul fichier compile par OS2PC) dans l'esprit de BP.EXE de Borland
+Pascal 7, en francais, version 7.0 ; il compile avec OS2PC.EXE.
+BP [fichier...] [/TEST] [/NAVTEST:fichier [/TRACE[:NOM]]]. Il reprend
+tout Zero Turbo Pascal et ajoute :
+  - le menu systeme (Alt+Espace) : A propos, Rafraichir, Effacer le
+    bureau, Grep et les outils ; Outils MASM (Maj+F3) et Zero Turbo
+    Debugger (Maj+F4) ;
+  - le navigateur d'objets : Chercher -> Objets (arbre de l'heritage),
+    Unites, Globaux, Symbole... ; fenetre d'un symbole avec les volets
+    Portee, Heritage ou Dependances, References (chaque occurrence, avec
+    saut au source) ; Retour arriere = navigateur precedent ; Options ->
+    Navigateur. Un analyseur Pascal ecrit dans BP.PAS suit les Uses, les
+    inclusions et la compilation conditionnelle de la cible ; le projet
+    MonsterBook (262 fichiers, 212983 lignes) donne 38140 symboles et
+    294281 references en 21 secondes ;
+  - Compiler -> Cible : OS/2 PE, OS/2 LX, MS-DOS mode reel (-CD :
+    demande l'OS2PC hote, construit par Free Pascal ; OS2PC.EXE
+    d'OS2-Zero n'a pas le moteur DOS 16 bits, BP le dit et ne lance pas
+    la compilation), mode protege (-CP, symbole DPMI), Windows 3.0, Win32 ;
+  - les programmes a unites : OS2PC ne compile pas les unites d'un
+    projet ; BP les reunit dans un seul source (BP$$$.PAS) et ramene
+    chaque message d'erreur a la ligne de son unite ;
+  - Ctrl+Entree ouvre le fichier sous le curseur (inclusion, unite) ;
+    le bureau BP.DSK garde aussi les navigateurs ouverts.
+BP /TEST : 88 essais sur COM1 (ceux de TURBO, un programme a unite
+compile et execute, le navigateur, le bureau, la cible -CD).
+
 OS2-Zero Debugger : /ARRET:Main (corrige)
 -----------------------------------------
 OS2DBG /ARRET:Main programme (utilise par Pascal Developer pour F7 et
@@ -8562,6 +8635,25 @@ l'adresse de la chaine 'b'. La lucarne (regle e) ne lit plus hors de son
 tampon. Les 440 programmes du depot compiles par l'ancien et le nouvel
 OS2PC : 436 identiques ; SVN, SFCLIENT, AGENTIA et ZEROCODE recoivent
 enfin les valeurs initiales de leurs variables.
+
+OS2PC : programmes Borland Pascal 7 en mode reel (nouveau, demande 205)
+------------------------------------------------------------------------
+La cible DOS 16 bits (OS2PC -CD) compile maintenant des programmes ecrits
+pour Borland Pascal 7 : dizaines d'unites (Uses de l'interface et de
+l'implementation, ordre d'initialisation de Borland Pascal, un segment de
+code par unite, noms tronques a 8.3, Unite.Nom), fichiers objets {$L} au
+format OMF (TASM, MASM), unite Overlay (sans vrai chargement a la
+demande), procedures Interrupt a parametres, PtrRec(P).Seg, Ofs/Seg dans
+les constantes typees, 'Texte'^Z, et l'assembleur integre de Borland
+Pascal (@@1, RET far, CALL NEAR PTR, donnees dans le segment de code,
+Type(ES:[DI]).Champ, @Result, constantes 0101b...). Option
+--dosroot=REP : racine des chemins DOS absolus ({$I C:\...}) quand OS2PC
+tourne sous Linux. Banc d'essai : le depot MonsterBook de l'auteur,
+compile sans modification ; le programme principal passe ses 143 unites
+et ses 7 fichiers objets mais fait 2,2 Mo de code (il faudrait les
+recouvrements de Borland Pascal) ; PC.EXE (compilateur Pascal de
+MonsterBook, 88 unites) tourne dans une Fenetre DOS d'OS2-Zero. Les
+objets ne sont pas encore acceptes par la cible -CD.
 
 Pascal Developer : Ctrl+F9 qui ne faisait que compiler (corrige)
 ----------------------------------------------------------------
