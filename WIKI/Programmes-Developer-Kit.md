@@ -51,6 +51,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Zero QuickPascal (QP.PAS)](#zero-quickpascal-qppas)
 - [Zero Turbo Debugger (TD.PAS)](#zero-turbo-debugger-tdpas)
 - [ZeroConda (APPS/ZCONDA.PAS)](#zeroconda-appszcondapas)
+- [Atelier de ressources (APPS/WORKSHOP.PAS)](#atelier-de-ressources-appsworkshoppas)
 
 ## Test de charge (APPS/PMETER.PAS)
 
@@ -2226,3 +2227,54 @@ Essais dans QEMU (CD en direct, 640 × 480) : ZeroConda ouvert depuis le dossier
 <img width="640" height="480" alt="OS2-Zero : ZeroConda, page Canaux" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZCONDA_CANAUX.png" />
 <img width="640" height="480" alt="OS2-Zero : Python 3 ouvert par ZeroConda dans l'environnement demo" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZCONDA_PYTHON.png" />
 <img width="640" height="480" alt="OS2-Zero : l'objet ZeroConda dans le dossier Developer Kit" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZCONDA_DEVKIT.png" />
+
+## Atelier de ressources (APPS/WORKSHOP.PAS)
+
+
+Le dossier <b>Developer Kit</b> contient l'objet <b>Atelier de ressources</b> (WORKSHOP.EXE) : le portage sur Presentation Manager de <b>WORKSHOP.PAS</b> du dépôt <b>DEV-COOLS</b>, un éditeur de ressources Windows dans l'esprit de Resource Workshop. L'original était une charpente en mode graphique VGA (fenêtres, menus et souris dessinés à la main, lecture partielle des .RC et des .RES 32 bits, 25 points marqués TODO) ; le portage remplace l'interface par celle d'OS/2 Warp 3 (barre de menus d'OS/2 avec mnémoniques et raccourcis, boîtes de dialogue grises, menus contextuels au bouton 2) et termine les 25 points. La fenêtre tient dans 640 × 480 en 16 couleurs ; tout est dessiné dans une image en mémoire recopiée par <code>GpiDrawBits</code>.
+
+<img width="640" height="480" alt="L'Atelier de ressources : l'arbre du projet CARNET.RC et l'éditeur de dialogues (IDD_OPTIONS), un bouton radio choisi" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WORKSHOP_DIALOGUE.png" />
+
+<ul>
+	<li><b>Fenêtre</b> : à gauche l'arbre du projet (Dialogues, Menus, Tables de chaînes, Accélérateurs, Version, Bitmaps, Icônes, Curseurs, Curseurs animés, Données et types définis par l'utilisateur, avec leur nombre), branches ouvertes par [+]/[-], Entrée ou les flèches, ressource déplacée à la souris ou par Ctrl+Haut / Ctrl+Bas, menu contextuel ; à droite l'éditeur de la ressource choisie, avec sa barre de titre (type, nom, langue) ; en bas la ligne d'état. Le menu <b>Fenêtre</b> garde les huit dernières ressources ouvertes (Ctrl+F6 : suivante).</li>
+	<li><b>Dialogues</b> : éditeur visuel (une unité de dialogue = 2 points ; un dialogue trop grand pour l'éditeur est montré à l'échelle 1, texte en 4 × 8 points), boîte à outils de 13 boutons (choix, bouton, bouton par défaut, case à cocher, bouton radio, groupe, texte, zone de saisie, liste, liste déroulante, barre de défilement, icône, contrôle personnalisé), déplacement et poignées (aussi pour le dialogue lui-même), sélection multiple (Maj+clic, rectangle élastique), flèches du clavier, grille avec magnétisme, alignements, même largeur ou hauteur, ordre de tabulation, propriétés du contrôle (double-clic) et du dialogue. <b>Contrôle → Essayer</b> (Ctrl+T) construit le dialogue avec de vrais contrôles de PM.</li>
+	<li><b>Menus</b> : liste des articles avec leur niveau, aperçu de la barre et du menu déroulant, propriétés (texte, raccourci après <code>\t</code>, identificateur, GRAYED, INACTIVE, CHECKED, MENUBREAK, MENUBARBREAK, HELP), insertion d'un article, d'un sous-menu ou d'un séparateur, déplacement, niveau (Ctrl+Gauche / Ctrl+Droite), tri ; <b>Essayer</b> ouvre une fenêtre de PM avec le vrai menu et dit quelle commande a été choisie.</li>
+	<li><b>Tables de chaînes</b>, <b>accélérateurs</b> (VIRTKEY ou ASCII, ALT, CONTROL, SHIFT, NOINVERT), <b>VERSIONINFO</b> (champs fixes, blocs StringFileInfo, Translation) et <b>données</b> (RCDATA, types personnalisés, HTML, manifeste... en hexadécimal, ligne de 16 octets modifiée, insérée ou supprimée).</li>
+	<li><b>Bitmaps, icônes et curseurs</b> : dix outils (crayon, ligne, rectangle, rectangle plein, ellipse, ellipse pleine, remplissage, pipette, gomme, point chaud), loupe automatique ou par + et -, palette de l'image (double-clic : changer une couleur), couleur des deux boutons de la souris, couleurs transparente (T) et inverse (I) des icônes, 1 à 32 bits par point, plusieurs images par icône ou curseur (onglets), curseurs animés .ANI avec aperçu animé ; Image → Taille, Nombre de couleurs, Retourner, Rotation, Inverser, Effacer.</li>
+	<li><b>Identificateurs</b> (Ctrl+I) : les <code>#define</code> du script et du .H, ajout, modification, suppression, références ; un nom nouveau tapé dans une boîte de propriétés devient un identificateur. <b>Rechercher</b> (Ctrl+F) dans tout le projet ; <b>Vérifier le projet</b> (Ctrl+E) : identificateurs, commandes, touches et chaînes en double, contrôles hors du dialogue, icônes ou menus absents...</li>
+	<li><b>Fichiers</b> : scripts .RC (préprocesseur <code>#include</code>, <code>#define</code>, <code>#if</code>..., <code>#pragma code_page</code> 1252 ou 850, DIALOG/DIALOGEX, MENU/MENUEX et tous les types), écrits avec leur .H et les images à côté (ou en hexadécimal dans le script) ; binaires .RES 16 bits (Windows 3.x) et 32 bits (Win32), lus et écrits (<b>Fichier → Compiler en .RES</b>, F9) ; .ICO, .CUR, .ANI, .BMP ouverts comme projet d'une ressource ; <b>importation</b> des ressources Macintosh (fourche brute, AppleDouble, MacBinary : ICON, ICN#, icl4/8, ics, CURS, PICT, MENU, DLOG/DITL, STR, STR#, vers) et des fichiers GEM .RSC (arbres de dialogue, barre de menus, icônes, images, chaînes libres) ; <b>Fichier → Exporter un script OS/2</b> écrit un .RC pour le compilateur de ressources d'OS/2 (DLGTEMPLATE, MENU, STRINGTABLE, ACCELTABLE, POINTER, ICON, BITMAP, coordonnées retournées).</li>
+	<li><b>Édition</b> : Annuler et Rétablir sur 32 niveaux (une copie de la ressource par modification), Couper, Copier, Coller de ressources entières, de contrôles, d'articles de menu, de chaînes, d'accélérateurs et d'images ; le script .RC d'une ressource copiée va aussi dans le presse-papiers de PM. Quatre fichiers récents et les options (grille, magnétisme, .RES 32 bits, page de codes, images dans le script) sont gardés dans WORKSHOP.INI.</li>
+</ul>
+
+Lancé sans fichier, le programme se place dans <b>C:\WORKSHOP</b>, où se trouvent les exemples (<code>IMAGE/WORKSHOP</code> du dépôt) : le projet <b>CARNET.RC</b> (avec CARNET.H, ATELIER.ICO, CRAYON.CUR, ATTENTE.ANI et MAISON.BMP : deux dialogues, un menu, des accélérateurs, une table de chaînes, VERSIONINFO, RCDATA et une ressource personnalisée), le même projet compilé en CARNET.RES (32 bits) et CARNET16.RES (16 bits) et exporté pour OS/2 en CARNETO2.RC, un fichier GEM (GEMDEMO.RSC) et des ressources Macintosh (MACDEMO.RSR).
+
+<b>Essais</b> : <code>WORKSHOP /TEST</code> fait 100 essais du moteur sans fenêtre et écrit le résultat sur COM1 : lecture et réécriture identique des .RC et des .RES 16 et 32 bits pour chaque type, préprocesseur, pages de codes, icônes, curseurs, .ANI et bitmaps, importation Macintosh et GEM (puis RC → RES identique), export OS/2, vérification, éditions simulées (contrôle ajouté, annulation, menu, chaînes, remplissage d'une icône), WORKSHOP.INI. Dans QEMU : <b>100 réussis, 0 échec</b>. Le même moteur se compile aussi avec Free Pascal (<code>fpc -Mtp</code>) pour un essai sous Linux, et <code>WORKSHOP /EXEMPLES dossier</code> (version Free Pascal) écrit les exemples.
+
+<b>Limites</b> : 400 ressources, 120 contrôles par dialogue, 250 articles par menu, 1000 chaînes par table (une table par langue), 16 images par icône, images jusqu'à 256 × 256 (une image PNG d'icône est gardée telle quelle mais ne se modifie pas). L'essai d'un dialogue montre des contrôles de PM, qui ressemblent aux contrôles de Windows sans en avoir tous les styles. Le collage d'une image ne vient que du presse-papiers de l'atelier (pas de bitmap de PM).
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WORKSHOP_ESSAI.png" width="400" alt="Contrôle → Essayer : le dialogue Préférences construit avec de vrais contrôles de PM"><br><i>Essayer un dialogue (Ctrl+T) : de vrais contrôles de PM</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WORKSHOP_PROPRIETES.png" width="400" alt="Propriétés d'un bouton radio : texte, identificateur, classe, position, styles"><br><i>Propriétés d'un contrôle (double-clic)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WORKSHOP_MENU.png" width="400" alt="L'éditeur de menus : aperçu de la barre et du menu Fichier, liste des articles"><br><i>L'éditeur de menus et son aperçu</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WORKSHOP_ESSAIMENU.png" width="400" alt="Essai du menu IDM_PRINCIPAL : le menu Edition ouvert dans une fenêtre de PM"><br><i>Essayer le menu (Ctrl+T)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WORKSHOP_ICONE.png" width="400" alt="L'éditeur d'icônes : IDI_ATELIER à la loupe, palette, couleurs transparente et inverse, aperçu"><br><i>L'éditeur d'icônes (deux images : 32 × 32 et 16 × 16)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WORKSHOP_VERSION.png" width="400" alt="La ressource VERSIONINFO : champs fixes et bloc 0C0C04E4"><br><i>VERSIONINFO</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WORKSHOP_CHAINES.png" width="400" alt="La table de chaînes en français (Canada)"><br><i>Une table de chaînes</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WORKSHOP_IDENT.png" width="400" alt="Ressource → Identificateurs : les 34 #define du projet et leurs références"><br><i>Les identificateurs du projet (Ctrl+I)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WORKSHOP_FICHIER.png" width="400" alt="Le menu Fichier : compiler en .RES, exporter un script OS/2, importer, fichiers récents"><br><i>Le menu Fichier</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WORKSHOP_GEM.png" width="400" alt="GEMDEMO.RSC ouvert : le formulaire GEM devenu dialogue"><br><i>Un fichier GEM (.RSC) ouvert</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WORKSHOP_BUREAU.png" width="400" alt="L'objet Atelier de ressources dans le dossier Developer Kit"><br><i>L'objet Atelier de ressources dans le dossier Developer Kit</i></td>
+		<td></td>
+	</tr>
+</table>

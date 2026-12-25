@@ -674,6 +674,27 @@ bord HTML. Le test tourne dans un fil separe : le bureau reste libre.
 48 unites au plus ; les requetes HTTPS passent l'une apres l'autre.
 PMETER /TEST plan.pmt execute un plan sans fenetre (resume sur COM1).
 
+Atelier de ressources (WORKSHOP)
+--------------------------------
+Le dossier Developer Kit contient l'Atelier de ressources
+(WORKSHOP.EXE), portage sur Presentation Manager de WORKSHOP.PAS du
+depot DEV-COOLS, un editeur de ressources dans l'esprit de Resource
+Workshop. A gauche, l'arbre du projet (dialogues, menus, tables de
+chaines, accelerateurs, version, bitmaps, icones, curseurs, curseurs
+animes, donnees) ; a droite, l'editeur de la ressource choisie :
+dialogues a la souris (boite a outils de 13 boutons, poignees,
+alignement, ordre de tabulation, Essayer avec de vrais controles de
+PM), menus (apercu et Essayer), chaines, accelerateurs, VERSIONINFO,
+RCDATA en hexadecimal, images a la loupe (10 outils, palette, masque
+des icones, point chaud, .ANI anime). Fichiers : scripts .RC avec leur
+.H, binaires .RES 16 et 32 bits, .ICO, .CUR, .ANI, .BMP ; importation
+des ressources Macintosh (.RSRC, AppleDouble, MacBinary) et GEM (.RSC) ;
+Fichier -> Exporter un script OS/2 ecrit un .RC pour OS/2. Annuler et
+Retablir sur 32 niveaux, identificateurs (Ctrl+I), verification du
+projet (Ctrl+E). Exemples dans C:\WORKSHOP (CARNET.RC et ses images,
+CARNET.RES, CARNET16.RES, CARNETO2.RC, GEMDEMO.RSC, MACDEMO.RSR).
+WORKSHOP /TEST fait 100 essais du moteur et ecrit le resultat sur COM1.
+
 Commandes APPEND, CACHE, CALL, CODEPAGE, DETACH, DPATH, DUMPPROCESS...
 ---------------------------------------------------------------------
 APPEND [chemin[;...]] [/X[:ON|:OFF]] [/PATH:ON|/PATH:OFF] [/E] : les

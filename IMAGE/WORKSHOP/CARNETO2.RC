@@ -1,0 +1,152 @@
+/* Script de ressources d'OS/2 */
+/* ‚crit par l'Atelier de ressources OS2-Zero */
+
+#include <os2.h>
+
+#define IDI_ATELIER 1
+#define IDC_CRAYON 2
+#define IDC_ATTENTE 3
+#define IDB_MAISON 4
+#define IDM_PRINCIPAL 10
+#define IDA_PRINCIPAL 11
+#define IDD_APROPOS 20
+#define IDD_OPTIONS 21
+#define IDM_NOUVEAU 101
+#define IDM_OUVRIR 102
+#define IDM_ENREGISTRER 103
+#define IDM_QUITTER 104
+#define IDM_COUPER 111
+#define IDM_COPIER 112
+#define IDM_COLLER 113
+#define IDM_POLICE 121
+#define IDM_ETAT 122
+#define IDM_OPTIONS 123
+#define IDM_SOMMAIRE 131
+#define IDM_APROPOS 132
+#define IDC_NOM 201
+#define IDC_PETIT 202
+#define IDC_MOYEN 203
+#define IDC_GRAND 204
+#define IDC_SAUVER 205
+#define IDC_SON 206
+#define IDC_LISTE 207
+#define IDC_POLICE 208
+#define IDC_VOLUME 209
+#define IDS_TITRE 1
+#define IDS_PRET 2
+#define IDS_ENREG 3
+#define IDS_ERREUR 4
+#define IDR_DONNEES 300
+
+MENU IDM_PRINCIPAL LOADONCALL MOVEABLE DISCARDABLE
+BEGIN
+  SUBMENU "~Fichier", 9001
+  BEGIN
+    MENUITEM "~Nouveau\tCtrl+N", IDM_NOUVEAU
+    MENUITEM "~Ouvrir...\tCtrl+O", IDM_OUVRIR
+    MENUITEM "~Enregistrer\tCtrl+S", IDM_ENREGISTRER
+    MENUITEM SEPARATOR
+    MENUITEM "~Quitter", IDM_QUITTER
+  END
+  SUBMENU "~Edition", 9007
+  BEGIN
+    MENUITEM "Co~uper\tCtrl+X", IDM_COUPER
+    MENUITEM "~Copier\tCtrl+C", IDM_COPIER
+    MENUITEM "C~oller\tCtrl+V", IDM_COLLER, , MIA_DISABLED
+  END
+  SUBMENU "~Options", 9011
+  BEGIN
+    MENUITEM "~Police...", IDM_POLICE
+    MENUITEM "~Barre d'‚tat", IDM_ETAT, , MIA_CHECKED
+    MENUITEM SEPARATOR
+    MENUITEM "Pr‚~f‚rences...", IDM_OPTIONS
+  END
+  SUBMENU "~Aide", 9016
+  BEGIN
+    MENUITEM "~Sommaire\tF1", IDM_SOMMAIRE
+    MENUITEM "~A propos de Carnet...", IDM_APROPOS
+  END
+END
+
+ACCELTABLE IDA_PRINCIPAL
+BEGIN
+  "N", IDM_NOUVEAU, CHAR, CONTROL
+  "O", IDM_OUVRIR, CHAR, CONTROL
+  "S", IDM_ENREGISTRER, CHAR, CONTROL
+  "X", IDM_COUPER, CHAR, CONTROL
+  "C", IDM_COPIER, CHAR, CONTROL
+  "V", IDM_COLLER, CHAR, CONTROL
+  VK_F1, IDM_SOMMAIRE, VIRTUALKEY
+END
+
+DLGTEMPLATE IDD_APROPOS LOADONCALL MOVEABLE DISCARDABLE
+BEGIN
+  DIALOG "A propos de Carnet", IDD_APROPOS, 20, 20, 180, 84, WS_VISIBLE, FCF_TITLEBAR | FCF_SYSMENU | FCF_DLGBORDER
+  PRESPARAMS PP_FONTNAMESIZE, "8.Helv"
+  BEGIN
+    ICON IDI_ATELIER, -1, 10, 74, 0, 0
+    LTEXT "Carnet 1.0", -1, 44, 66, 120, 8, WS_GROUP
+    LTEXT "Exemple de l'Atelier de ressources OS2-Zero.", -1, 44, 44, 128, 18, WS_GROUP
+    CTEXT "(C) 2026", -1, 44, 32, 120, 8, WS_GROUP
+    DEFPUSHBUTTON "OK", DID_OK, 65, 8, 50, 14
+  END
+END
+
+DLGTEMPLATE IDD_OPTIONS LOADONCALL MOVEABLE DISCARDABLE
+BEGIN
+  DIALOG "Pr‚f‚rences", IDD_OPTIONS, 30, 30, 200, 150, WS_VISIBLE, FCF_TITLEBAR | FCF_SYSMENU | FCF_DLGBORDER
+  PRESPARAMS PP_FONTNAMESIZE, "8.Helv"
+  BEGIN
+    LTEXT "~Nom de l'auteur :", -1, 8, 132, 70, 8, WS_GROUP
+    ENTRYFIELD "", IDC_NOM, 80, 130, 112, 12, ES_MARGIN
+    GROUPBOX "Taille du texte", -1, 8, 72, 92, 52
+    AUTORADIOBUTTON "~Petit", IDC_PETIT, 16, 102, 76, 10, WS_GROUP
+    AUTORADIOBUTTON "~Moyen", IDC_MOYEN, 16, 90, 76, 10
+    AUTORADIOBUTTON "~Grand", IDC_GRAND, 16, 78, 76, 10
+    AUTOCHECKBOX "~Sauvegarde auto", IDC_SAUVER, 108, 110, 84, 10
+    AUTOCHECKBOX "Signal so~nore", IDC_SON, 108, 96, 84, 10
+    LTEXT "~Police :", -1, 108, 82, 40, 8, WS_GROUP
+    COMBOBOX "", IDC_POLICE, 108, 20, 84, 60, CBS_DROPDOWNLIST
+    LTEXT "~Fichiers r‚cents :", -1, 8, 58, 92, 8, WS_GROUP
+    LISTBOX IDC_LISTE, 8, 16, 92, 40
+    LTEXT "~Volume :", -1, 108, 48, 40, 8, WS_GROUP
+    CONTROL "", IDC_VOLUME, 108, 36, 84, 10, WC_SCROLLBAR, SBS_HORZ | WS_VISIBLE
+    DEFPUSHBUTTON "OK", DID_OK, 88, 6, 50, 14
+    PUSHBUTTON "Annuler", DID_CANCEL, 142, 6, 50, 14
+  END
+END
+
+STRINGTABLE LOADONCALL MOVEABLE DISCARDABLE
+BEGIN
+  IDS_TITRE, "Carnet"
+  IDS_PRET, "Prˆt"
+  IDS_ENREG, "Le carnet a ‚t‚ enregistr‚."
+  IDS_ERREUR, "Impossible d'ouvrir le fichier :\n%s"
+END
+
+/* VERSIONINFO 1 : sans ‚quivalent dans les ressources d'OS/2 */
+
+RCDATA IDR_DONNEES   /* RCDATA */
+BEGIN
+  "\x01\x00\x02\x00\x03\x00\x34\x12\x00\x00\x43\x61rnet"
+  "\x00"
+END
+
+RCDATA AIDE   /* TEXTE */
+BEGIN
+  "Carnet : tapez v"
+  "os notes, puis F"
+  "ichier -> Enregi"
+  "strer.\x00"
+END
+
+/* fichier de Windows : a convertir avec l'editeur d'icones d'OS/2 */
+ICON IDI_ATELIER "ATELIER.ICO"
+
+/* fichier de Windows : a convertir avec l'editeur d'icones d'OS/2 */
+POINTER IDC_CRAYON "CRAYON.CUR"
+
+/* fichier de Windows : a convertir avec l'editeur d'icones d'OS/2 */
+POINTER IDC_ATTENTE "ATTENTE.ANI"
+
+BITMAP IDB_MAISON "MAISON.BMP"

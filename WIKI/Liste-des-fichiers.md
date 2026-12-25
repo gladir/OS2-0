@@ -555,6 +555,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>PMREXX (dossier Developer Kit du bureau) : exécute une procédure REXX dans une fenêtre de Presentation Manager (<code>PMREXX fichier arguments</code>), avec l'interpréteur REXX de REXX.PAS du dépôt DEV-COOLS dans un fil séparé : sortie dans la fenêtre, ligne de saisie pour PULL et les questions, menus Fichier, Édition (copier la sortie), Options (Pause, Arrêter, Relancer) et Aide ; exemples dans C:\PMREXX.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/WORKSHOP.PAS</b></td>
+			<td>Atelier de ressources (dossier Developer Kit du bureau) : portage sur Presentation Manager de WORKSHOP.PAS du dépôt DEV-COOLS, éditeur de ressources Windows dans l'esprit de Resource Workshop (<code>WORKSHOP [fichier] [/TEST]</code>) : arbre du projet, éditeurs de dialogues (boîte à outils, essai avec de vrais contrôles de PM), de menus, de chaînes, d'accélérateurs, de VERSIONINFO, de données et d'images (bitmaps, icônes, curseurs, .ANI) ; scripts .RC et .H, .RES 16 et 32 bits, importation Macintosh et GEM (.RSC), exportation d'un script de ressources d'OS/2 ; exemples dans C:\WORKSHOP (<code>IMAGE/WORKSHOP</code>).</td>
+		</tr>
+		<tr>
 			<td><b>GETSRC.PAS</b></td>
 			<td>Télécharger le code source d'OS2-Zero (dossier Developer Kit du bureau) : copie le code source actuel d'OS/2-0 depuis GitHub dans C:\SOURCE\OS2-0\ (sans les données de Git), avec barre de progression ; Mettre à jour ne copie que les fichiers modifiés.</td>
 		</tr>

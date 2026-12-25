@@ -9138,6 +9138,9 @@ Begin
           { dossier Developer Kit : SolderRun-BPM (diagrammes de flux de
             donnees, SR.PAS de CloneDRAW) }
           (U = 'SOLDERUN.EXE') Or
+          { dossier Developer Kit : Atelier de ressources (WORKSHOP.PAS de
+            DEV-COOLS ; exemples dans C:\WORKSHOP, repertoire toujours copie) }
+          (U = 'WORKSHOP.EXE') Or
           { commandes d'OS/2 du systeme de base : MAKEINI (et INI.RC,
             INISYS.RC), MEM, MODE, PATCH ; dossier Productivite : PICVIEW
             (metafichiers, exemples C:\PICVIEW) ; Developer Kit : PMREXX
