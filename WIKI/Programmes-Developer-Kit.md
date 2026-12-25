@@ -48,6 +48,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Logo (APPS/LOGO.PAS)](#logo-appslogopas)
 - [ZeroCode (APPS/ZEROCODE.PAS)](#zerocode-appszerocodepas)
 - [Zero Turbo Pascal (TURBO)](#zero-turbo-pascal-turbo)
+- [Boréal Pascal (BP.PAS)](#boréal-pascal-bppas)
 - [Zero QuickPascal (QP.PAS)](#zero-quickpascal-qppas)
 - [Zero Turbo Debugger (TD.PAS)](#zero-turbo-debugger-tdpas)
 - [ZeroConda (APPS/ZCONDA.PAS)](#zeroconda-appszcondapas)
@@ -2088,6 +2089,85 @@ Le dossier <b>Developer Kit</b> contient l'objet <b>Zero Turbo Pascal</b> (TURBO
 	<tr>
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TURBO_DOSSIER.png" width="400" alt="L'objet Zero Turbo Pascal dans le dossier Developer Kit"><br><i>L'objet Zero Turbo Pascal dans le dossier Developer Kit</i></td>
 		<td></td>
+
+## Boréal Pascal (BP.PAS)
+
+Le dossier <b>Developer Kit</b> contient l'objet <b>Boréal Pascal</b> (BP.EXE, source [BP.PAS](https://github.com/gladir/OS2-0/blob/main/BP.PAS), un seul fichier d'environ 19 000 lignes compilé par OS2PC ; icône d'un écran bleu à la barre de menus grise, avec la fenêtre cyan du navigateur et son arbre d'héritage) : un <b>environnement de développement intégré en mode texte</b> (80 × 25) à la façon de BP.EXE, l'EDI de Borland Pascal 7, traduit en français, qui compile avec <b>OS2PC</b>. Il reprend tout ce que fait <a href="#zero-turbo-pascal-turbo">Zero Turbo Pascal</a> (d'où il est dérivé) et y ajoute ce que BP.EXE avait de plus que l'EDI de Turbo Pascal 7 : surtout le <b>navigateur d'objets</b> (ObjectBrowser), avec la référence croisée complète de chaque identificateur, mais aussi le menu système, les cibles mode réel / mode protégé / Windows, la compilation des programmes à unités, l'ouverture du fichier sous le curseur et les navigateurs gardés dans le bureau. Il tourne dans une session OS/2 plein écran (<code>BP</code> depuis l'invite de commandes) ou dans une fenêtre OS/2 du bureau (l'objet du Developer Kit). Version 7.0 ; la boîte À propos est verte, comme celle de l'EDI d'origine, avec son propre texte.
+
+<code>BP [fichier...] [/TEST] [/NAVTEST:fichier [/TRACE[:NOM]]]</code> : chaque fichier s'ouvre dans sa fenêtre d'édition ; <code>/TEST</code> lance les essais automatiques ; <code>/NAVTEST:fichier</code> analyse un projet comme le navigateur et écrit le nombre de fichiers, de lignes, de symboles et de références sur COM1 (<code>/TRACE</code> y ajoute les modules et les inclusions lus, <code>/TRACE:NOM</code> chaque ligne des fichiers dont le nom commence par NOM).
+
+<ul>
+<li><b>Barre de menus</b> (onze titres en 80 colonnes) : <b>≡</b> (menu système, Alt+Espace en plein écran : À propos, Rafraîchir l'affichage, Effacer le bureau, Grep et les outils), <b>Fichier</b>, <b>Éditer</b>, <b>Chercher</b>, <b>Exécuter</b>, <b>Compiler</b>, <b>Déboguer</b>, <b>Outils</b>, <b>Options</b>, <b>Fenêtre</b>, <b>Aide</b> ; Alt+lettre ouvre chaque menu (Alt+S et Alt+W aussi, comme à l'origine).</li>
+<li><b>Fenêtres numérotées</b> : zoom (F5), mosaïque, cascade, taille et déplacement au clavier (Ctrl+F5) et à la souris, suivante (F6), liste (Alt+0) ; 64 fenêtres et 64 fichiers ouverts au plus (32 dans Zero Turbo Pascal).</li>
+<li><b>Éditeur</b> de Zero Turbo Pascal (coloration syntaxique, blocs, marques, chercher et remplacer avec expressions régulières, annulation multiple, presse-papiers) ; <b>Ctrl+Entrée</b> ouvre le fichier sous le curseur : un nom de fichier, l'inclusion <code>{$I ...}</code> de la ligne, ou le source d'une unité nommée dans un Uses. Le menu local (Alt+F10, bouton droit) ajoute Parcourir le symbole, Déclaration dans ce fichier et Ouvrir le fichier au curseur.</li>
+<li><b>Compiler → Cible</b> : OS/2 PE 32 bits (<code>-COS2</code>, défaut), OS/2 LX (<code>-COS2LX</code>), MS-DOS mode réel (<code>-CD</code>, voir ci-dessous), MS-DOS mode protégé (<code>-CP</code>, avec le symbole DPMI comme dans l'EDI d'origine), Windows 3.0 (<code>-CW</code>), Win32 (<code>-CW32</code>). Fichier principal, Destination, Make (F9), Build, Informations (avec la taille de l'analyse du navigateur). <b>Cible MS-DOS mode réel</b> : le moteur DOS 16 bits d'OS2PC (programmes de Borland Pascal 7 à unités, objets OMF par <code>{$L}</code>, Overlay, Interrupt, BASM, option <code>--dosroot=</code> ; voir [Construction](Construction)) n'existe que dans l'OS2PC hôte, construit par Free Pascal ; OS2PC.EXE d'OS2-Zero ne le contient pas. Boréal Pascal ne fait donc pas semblant : la boîte Cible indique « OS2PC hôte », la choisir l'explique, et Compiler, Make ou Build sur cette cible mettent l'explication dans la fenêtre Messages et une boîte d'erreur, sans lancer OS2PC. Le navigateur, lui, suit les symboles de cette cible (<code>MSDOS</code>, sans <code>WIN32</code>). Les cibles réelles dans OS2-Zero sont OS/2 PE et OS/2 LX.</li>
+<li><b>Programmes à unités</b> : OS2PC ne compile pas les unités d'un projet à partir de leur source (seulement ses unités standard System, Crt, Dos, Strings...). Boréal Pascal les réunit donc dans le source temporaire <code>BP$$$.PAS</code>, comme un Make de l'EDI d'origine compilait chaque unité : il trouve chaque unité du projet (NOM.PAS dans le répertoire du programme ou de l'unité qui l'utilise, dans les répertoires des unités et des inclusions, ou <code>Uses NOM In 'chemin'</code> ; le texte de l'éditeur si le fichier est ouvert), les place après celles qu'elles utilisent (toutes les interfaces, puis toutes les implémentations), efface les en-têtes <code>Unit</code>, <code>Interface</code>, <code>Implementation</code> et les <code>Uses</code> (par des espaces, les colonnes ne bougent pas), ajoute <code>Forward</code> aux routines de l'interface, fait de chaque partie d'initialisation une procédure appelée au début du programme (et de <code>Finalization</code> une procédure appelée à la fin), enlève le préfixe d'un nom qualifié par une unité (<code>Formes.NbFormes</code>), suit la compilation conditionnelle (y compris les <code>{$DEFINE}</code> des fichiers inclus) et donne leur chemin complet aux inclusions. Une table relie chaque ligne du source réuni à son fichier : une erreur dans une unité s'affiche sur la bonne ligne de l'unité, dans sa fenêtre. Make recompile aussi quand une unité a changé. Limite : deux unités qui déclarent chacune un identificateur privé de même nom donnent une erreur de déclaration double.</li>
+<li><b>Outils</b> (menu Outils et menu ≡) : Grep (Maj+F2), Assembleur MASM (<code>MASM.EXE $EDNAME $CAP</code>, Maj+F3), Zero Turbo Debugger (<code>TD.EXE $EXENAME</code>, Maj+F4), et ceux d'Options → Outils. Il n'y a pas de profileur dans OS2-Zero : l'outil de profilage de Borland Pascal n'a pas d'équivalent.</li>
+<li><b>Déboguer</b>, <b>Exécuter</b>, <b>Messages</b> cliquables, Espions, Évaluer/modifier, Pile des appels, Registres, Points d'arrêt, écran utilisateur (Alt+F5) : comme dans Zero Turbo Pascal.</li>
+<li><b>Configuration</b> <code>BP.TP</code> (avec les options du navigateur) et bureau <code>BP.DSK</code> (fenêtres d'édition, points d'arrêt, espions et <b>navigateurs ouverts</b>, rouverts après une nouvelle analyse) ; aide intégrée (F1, Ctrl+F1, Maj+F1, rubriques du navigateur et du menu système).</li>
+</ul>
+
+### Le navigateur d'objets
+
+Comme l'ObjectBrowser de Borland Pascal, le navigateur parcourt les unités, les objets et les symboles du projet pendant que l'on modifie son source, avec la <b>référence croisée complète</b> de chaque identificateur. Les informations ne viennent pas d'un compilateur : un <b>analyseur Pascal écrit dans BP.PAS</b> (parties 18 et 19 du source) lit le fichier principal (Compiler → Fichier principal, sinon le fichier de la fenêtre active ; un fichier déjà analysé, unité ou inclusion, garde le programme comme fichier principal), suit ses Uses, ses inclusions <code>$I</code> et sa compilation conditionnelle avec les symboles de la cible (les mêmes qu'OS2PC : <code>OS2PC</code>, <code>WIN32</code>, <code>MSDOS</code>, <code>VER70</code>, <code>DPMI</code> en mode protégé...), et note chaque déclaration (constantes, types, enregistrements, objets et classes avec leur ancêtre, variables, champs, paramètres, procédures, fonctions, méthodes, étiquettes, propriétés) et chaque occurrence de chaque identificateur, résolue par la portée (routine, méthode et champs de son objet, <code>With</code>, unité, unités utilisées, System). Le texte de l'éditeur est pris quand le fichier est ouvert ; l'analyse est refaite dès qu'un fichier a changé.
+
+<ul>
+<li><b>Chercher → Objets</b> : l'arbre de l'héritage de tous les objets et classes (chaque descendant sous son ancêtre).</li>
+<li><b>Chercher → Unités</b> : le programme et toutes ses unités (standard, ou source introuvable).</li>
+<li><b>Chercher → Globaux</b> : tous les symboles globaux, triés (programme, interfaces des unités, symboles des unités standard que le projet utilise).</li>
+<li><b>Chercher → Symbole...</b> : un nom (<code>Compteur</code>), qualifié par son unité (<code>Formes.NbFormes</code>) ou par son objet (<code>TCercle.Aire</code>) ; une liste départage les homonymes. Dans l'éditeur : menu local → Parcourir le symbole, ou Ctrl+bouton droit (Options → Environnement → Souris → Parcourir le symbole).</li>
+<li><b>Fenêtre d'un symbole</b> : sa déclaration (genre, nom qualifié, type ou en-tête, fichier et ligne) et trois volets : <b>Portée</b> (membres d'un objet ou d'un enregistrement, avec les membres hérités si l'option le demande ; interface puis implémentation d'une unité ; paramètres et variables locales d'une routine), <b>Héritage</b> (ancêtres et descendants) ou <b>Dépendances</b> (« Utilise » et « Utilisé par » d'une unité), <b>Références</b> (chaque occurrence, triée par fichier et ligne, avec le texte de la ligne ; <code>décl</code> = déclaration, <code>impl</code> = corps d'une routine).</li>
+<li><b>Touches</b> : Entrée parcourt la ligne (sur une référence : va au source), Ctrl+Entrée va au source, Espace suit le source (le navigateur reste devant), Tab et Maj+Tab changent de volet, Retour arrière revient au navigateur précédent (Chercher → Navigateur précédent), la frappe d'un nom va au premier qui commence ainsi, Alt+F10 ou le bouton droit ouvre le menu local, Échap ferme ; double clic : parcourir, clic sur un onglet : ce volet.</li>
+<li><b>Options → Navigateur</b> : symboles montrés (étiquettes, constantes, types, variables, procédures et fonctions, membres hérités), sous-navigation (nouveau navigateur ou remplacer le navigateur), volet préféré (portée ou références), noms qualifiés, tri, suivre le source dans les références, fermer le navigateur en allant au source. Gardées dans BP.TP.</li>
+<li><b>Gros projets</b> : les tables sont faites de blocs de 8192 éléments dans le tas, les noms sont mis en commun, les lignes des références sont relues à la demande (petit cache) ; une boîte montre la progression. Le projet MonsterBook de l'auteur (MB.PAS et ses unités, en Borland Pascal 7) : 262 fichiers, 212 983 lignes, 38 140 symboles, 294 281 références, 160 modules dans la fenêtre Unités et 8 156 symboles globaux, analysés en 21 secondes dans QEMU (mesure de <code>BP /NAVTEST:C:\MB\MB.PAS</code>).</li>
+</ul>
+
+<b>Essais</b> : <code>BP /TEST</code> fait 88 essais sans fenêtre et écrit le résultat sur COM1 (dans QEMU : 88 réussis, 0 échec) : ceux de Zero Turbo Pascal (éditeur, recherche, évaluateur, aide, compilation et exécution par OS2PC, Grep, position d'une erreur), puis un programme à unité écrit par l'essai (unité <code>BptForm</code> : objets <code>TForme</code>, <code>TCercle</code>, <code>TCarre</code>, une constante privée, une partie d'initialisation ; programme <code>BptDess</code>) : compilation par la réunion des unités, exécution (sortie attendue), erreur placée dans l'unité sur la bonne ligne ; le navigateur : analyse, arbre des objets, unités, portée interface et implémentation de l'unité, dépendances, globaux, portée et héritage de <code>TCercle</code>, références de <code>Compteur</code> dans les deux fichiers et saut au source, symbole sous le curseur ; l'enregistrement et la relecture des navigateurs dans le bureau ; et le refus expliqué de la cible <code>-CD</code>. <code>BP /NAVTEST:C:\MB\MB.PAS</code> mesure l'analyse de MonsterBook (chiffres ci-dessus).
+
+<b>Corrigé pendant la mise au point</b> : l'analyse de MonsterBook arrêtait BP.EXE (SYS3175, TRAP 0006) : la pile de 256 Ko donnée par le noyau ne suffisait pas aux appels récursifs de l'analyseur et débordait sur les variables globales. BP.PAS demande maintenant 4 Mo (<code>{$M 4194304}</code>). La directive n'agissait pas au début, car OS2PC lit une directive même dans un commentaire : deux commentaires de TURBO.PAS repris dans BP.PAS contenaient <code>{$M pile,tasmin,tasmax}</code> (qui remettait la pile à 1 Mo, donc 256 Ko dans le noyau) et <code>{$R+,I-,...}</code> ; ils sont réécrits sans accolades.
+
+<b>Limites</b> : le navigateur ne lit pas les unités compilées (.TPU) : une unité sans source est montrée « source introuvable », ses symboles restent non résolus ; les symboles des unités standard d'OS2PC sont déclarés par une liste dans BP.PAS (sans leur en-tête complet). La réunion des unités ne sait pas renommer deux identificateurs privés de même nom dans deux unités. MonsterBook lui-même est un programme MS-DOS 16 bits (assembleur, Overlay, interruptions) : on l'analyse et on le parcourt, mais il ne se compile pas dans OS2-Zero (cible <code>-CD</code>, OS2PC hôte seulement).
+
+<img width="720" height="400" alt="Boréal Pascal : le programme DESSIN.PAS dans l'éditeur, barre de menus avec le menu système" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_ECRAN.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_DOSSIER.png" width="400" alt="L'objet Boréal Pascal dans le dossier Developer Kit"><br><i>L'objet Boréal Pascal du dossier Developer Kit</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_APROPOS.png" width="400" alt="La boîte À propos, verte"><br><i>La boîte À propos (menu ≡)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_SYSTEME.png" width="400" alt="Le menu système"><br><i>Le menu système (Alt+Espace)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_CHERCHER.png" width="400" alt="Le menu Chercher et les commandes du navigateur"><br><i>Chercher : Objets, Unités, Globaux, Symbole...</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_OBJETS.png" width="400" alt="Arbre de l'héritage des objets"><br><i>Chercher, Objets : l'arbre de l'héritage</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_SYMBOLE.png" width="400" alt="Portée de TCercle avec les membres hérités"><br><i>TCercle : volet Portée (membres hérités compris)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_HERITAGE.png" width="400" alt="Volet Héritage de TCercle"><br><i>TCercle : volet Héritage</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_REFERENCES.png" width="400" alt="Références de Formes.NbFormes dans deux fichiers"><br><i>Formes.NbFormes : références dans les deux fichiers</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_UNITES.png" width="400" alt="Le programme et ses unités"><br><i>Chercher, Unités</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_OPTNAV.png" width="400" alt="Options du navigateur"><br><i>Options, Navigateur</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_COMPILATION.png" width="400" alt="Make d'un programme à deux unités par OS2PC"><br><i>Make (F9) d'un programme à deux unités</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_MESSAGES.png" width="400" alt="Fenêtre Messages : unités réunies pour OS2PC"><br><i>Messages : les unités réunies pour OS2PC</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_CIBLE.png" width="400" alt="Compiler, Cible"><br><i>Compiler, Cible</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_OUTILS.png" width="400" alt="Menu Outils : Grep, MASM, Zero Turbo Debugger"><br><i>Outils : Messages, Grep, MASM, Zero Turbo Debugger</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_MB_UNITES.png" width="400" alt="MonsterBook : 160 modules"><br><i>MonsterBook : 212 983 lignes, 38 140 symboles, 294 281 références</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_MB_GLOBAUX.png" width="400" alt="MonsterBook : 8156 symboles globaux"><br><i>MonsterBook : Chercher, Globaux</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_MB_REFERENCES.png" width="400" alt="MonsterBook : références de la procédure About"><br><i>MonsterBook : références de About</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_CIBLE_CD.png" width="400" alt="Cible MS-DOS mode réel : explication dans la fenêtre Messages"><br><i>Cible -CD : OS2PC hôte seulement, expliqué dans Messages</i></td>
+	</tr>
+</table>
 
 ## Zero QuickPascal (QP.PAS)
 

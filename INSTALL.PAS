@@ -9047,7 +9047,7 @@ Begin
             sont dans le sous-repertoire PASCAL du CD, toujours copie (C:\PASCAL) ;
             Zero Turbo Pascal (EDI texte du meme compilateur) et Zero Turbo
             Debugger (debogueur texte) }
-          (U = 'PASDEV.EXE') Or (U = 'OS2PC.EXE') Or (U = 'TURBO.EXE') Or (U = 'TD.EXE') Or (U = 'GETSRC.EXE') Or (U = 'CALC.EXE') Or (U = 'EXPLORER.EXE') Or
+          (U = 'PASDEV.EXE') Or (U = 'OS2PC.EXE') Or (U = 'TURBO.EXE') Or (U = 'BP.EXE') Or (U = 'TD.EXE') Or (U = 'GETSRC.EXE') Or (U = 'CALC.EXE') Or (U = 'EXPLORER.EXE') Or
           (U = 'PAINT.EXE') Or (U = 'WORDIUM.EXE') Or (U = 'EXCELSIO.EXE') Or
           { dossier Science du bureau, et donnees de l'Anatomie 3D }
           (U = 'ASTRO.EXE') Or (U = 'SIMUPLAN.EXE') Or (U = 'CS3DA.EXE') Or (U = 'ELEMENTS.EXE') Or
