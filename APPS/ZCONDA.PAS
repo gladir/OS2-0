@@ -21,8 +21,11 @@
   - Accueil : l'environnement choisi (clic : liste des environnements)
     et les tuiles des applications presentes sur le disque, chacune avec
     son bouton Lancer : Invite CMD.EXE et Python 3 (fenetre OS/2 dans
-    laquelle l'environnement est active par CONDA activate), Vitrine
-    Studio Code, Vitrine Studio, ZeroCode, Bloc-notes ;
+    laquelle l'environnement est active par CONDA activate ; sans le
+    paquet python dans l'environnement, le Python 3 du systeme,
+    C:\PYTHON3.EXE, demande 208), Vitrine Studio Code, Vitrine Studio,
+    ZeroCode, Bloc-notes (programmes de PM lances dans la session de PM,
+    sans session plein ecran : demande 209) ;
   - Environnements : la liste des environnements (base et envs\*), les
     boutons Creer, Cloner, Importer, Supprimer ; a droite les paquets de
     l'environnement choisi, avec le filtre (Installes, Non installes,
@@ -48,7 +51,14 @@
   DosWaitChild sans attente. Le bureau reste donc libre pendant une
   creation d'environnement ou une installation. Les commandes attendent
   dans une file (16 au plus) et passent une a une ; la barre d'etat
-  montre la commande en cours.
+  montre la commande en cours, le temps ecoule, le bouton Annuler (aussi
+  Echap et Paquets -> Annuler la commande en cours : DosKillProcess,
+  puis relecture de l'environnement) et une barre de progression.
+  Demande 210 : a chaque tic, seule la barre d'etat est redessinee (le
+  dessin de toute la fenetre pouvait durer plus que la periode de la
+  minuterie : le fil de PM ne s'arretait plus, CONDA.EXE n'avait plus le
+  processeur, le systeme semblait gele) ; PMWIN.DLL cede en plus le
+  processeur toutes les 100 ms a un programme de PM tres occupe.
 
   Fichier de travail : %TEMP%\ZCONDA.OUT si TEMP est defini, sinon
   D:\ZCONDA.OUT sur le CD en direct (C:\OS2BOOT existe) et C:\ZCONDA.OUT
@@ -111,6 +121,7 @@ Const
   MB_ICONQUESTION = $10; MB_ICONWARNING = $20; MB_ICONINFO = $30;
   MB_ICONERROR = $40; MB_MOVEABLE = $4000;
   MBID_YES = 6;
+  MB_DEFBUTTON2 = $0100;
   { clavier }
   KC_CHAR = 1; KC_VIRTUALKEY = 2; KC_SHIFT = 8; KC_CTRL = $10; KC_KEYUP = $40;
   PVK_TAB = $06; PVK_BACKTAB = $07; PVK_NEWLINE = $08; PVK_ESC = $0F;
@@ -131,6 +142,7 @@ Const
   CM_ENVDEL = 145; CM_ENVCMD = 146; CM_ENVPY = 147;
   CM_FILT0 = 161;                       { 161 a 164 : filtres }
   CM_APPLY = 166; CM_CLEAR = 167; CM_INDEX = 168; CM_CHADD = 169; CM_CHDEL = 170;
+  CM_CANCEL = 171;                      { arreter la commande conda en cours }
   CM_HELPUSE = 301; CM_ABOUT = 302;
   SM_FILE = 900; SM_VIEW = 901; SM_ENV = 902; SM_PKG = 903; SM_HELP = 904;
   { zones cliquables sans menu }
@@ -177,6 +189,7 @@ Function DosSetDefaultDisk(Disk : LongInt) : LongInt; External 'DOSCALLS';
 Function DosSetCurrentDir(PName : LongInt) : LongInt; External 'DOSCALLS';
 Function SetStdHandle(N, H : LongInt) : LongInt; External 'DOSCALLS';
 Function KSes(Op, P1, P2 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnSesCtl';
+Function KTick : LongInt; External 'DOSCALLS' Name 'GetTickCount';
 { ---- PMWIN ---- }
 Function WinInitialize(Fl : LongInt) : LongInt; External 'PMWIN';
 Function WinTerminate(Hab : LongInt) : LongInt; External 'PMWIN';
@@ -858,10 +871,38 @@ Var
   BusyArgs : String;
   OutF : File;
   ModalDepth : LongInt;
+  { demande 210 : debut de la commande (ms), arret demande (Annuler),
+    bouton Annuler de la barre d'etat (coordonnees vers le bas) }
+  BusyT0 : LongInt;
+  Cancelled : Boolean;
+  CnX1, CnY1, CnX2, CnY2 : LongInt;
+  StatOk : Boolean;                     { la fenetre a deja ete dessinee en entier }
+  CW, CH : LongInt;                     { taille de la zone client (dernier dessin) }
 
 Procedure Invalidate;
 Begin
   If MainWnd <> 0 Then Dummy := WinInvalidateRect(MainWnd, 0, 0);
+End;
+
+{ demande 210 : seulement la barre d'etat (barre de progression, temps
+  ecoule). Redessiner toute la fenetre a chaque tic de la minuterie
+  (200 ms) occupait le fil de PM plus de 200 ms sur une machine lente :
+  le message WM_TIMER suivant etait deja la quand le dessin finissait,
+  le fil de PM ne s'arretait plus jamais (PMWIN ne cede le processeur
+  qu'a une file vide), CONDA.EXE n'avait plus le processeur et ne
+  finissait jamais : ecran fige, pointeur efface, bureau sans reponse. }
+Procedure InvalStatus;
+Var Rc : Array[0..3] Of LongInt;
+Begin
+  If MainWnd = 0 Then Exit;
+  If Not StatOk Then
+  Begin
+    Invalidate;
+    Exit;
+  End;
+  { rectangle de PM (origine en bas a gauche) }
+  Rc[0] := 0; Rc[1] := 0; Rc[2] := CW; Rc[3] := StH;
+  Dummy := WinInvalidateRect(MainWnd, LongInt(@Rc), 0);
 End;
 
 Procedure Enqueue(K : LongInt; A : String);
@@ -1002,6 +1043,8 @@ Begin
   BusyPid := Res[0];
   Busy := True;
   BusyTick := 0;
+  BusyT0 := KTick;
+  Cancelled := False;
   Dummy := WinStartTimer(Hab, MainWnd, 1, 200);
   Invalidate;
 End;
@@ -1023,12 +1066,27 @@ Begin
   If R = 129 Then
   Begin
     Inc(BusyTick);
-    If ModalDepth = 0 Then Invalidate;
+    { barre d'etat seule (demande 210) }
+    If ModalDepth = 0 Then InvalStatus;
     Exit;
   End;
   Busy := False;
   Close(OutF);
   If IOResult <> 0 Then ;
+  If Cancelled Then
+  Begin
+    { commande arretee par Annuler : sa sortie est incomplete ; les
+      commandes suivantes en dependaient. Relire l'etat reel. }
+    Cancelled := False;
+    NJob := 0;
+    StatusMsg := 'Annul'#130' : conda ' + BusyArgs;
+    Enqueue(JK_INFO, 'info --json');
+    Enqueue(JK_LIST, 'list -n ' + CurEnvName + ' --json');
+    RunNext;
+    UpdateMenus;
+    Invalidate;
+    Exit;
+  End;
   If R <> 0 Then Code := -1
   Else If Res[0] <> 0 Then Code := -1
   Else Code := Res[1];
@@ -1052,6 +1110,38 @@ Begin
   Invalidate;
 End;
 
+{ Annuler (demande 210) : bouton de la barre d'etat, Echap, menu
+  Paquets. CONDA.EXE est arrete (DosKillProcess) ; la minuterie voit sa
+  fin, puis ZeroConda relit les environnements et les paquets. Comme un
+  Ctrl+C dans conda, une installation arretee en cours de route peut
+  laisser des fichiers : Actualiser montre ce qui est installe, et
+  conda install ou conda remove remet l'environnement en ordre. }
+Procedure CancelJob;
+Var A : String; P0 : LongInt;
+Begin
+  If Not Busy Then Exit;
+  P0 := BusyPid;
+  A := Copy('conda ' + BusyArgs, 1, 120);
+  Inc(ModalDepth);
+  { (une chaine fait 255 caracteres au plus ; Non par defaut : Echap ou
+    Entree ne coupent pas la commande) }
+  If Ask('Arr'#136'ter la commande en cours ?'#10#10 + A + #10#10 +
+         'L''environnement peut rester incomplet : refaites ensuite l''installation.',
+         AppName, MB_YESNO Or MB_ICONQUESTION Or MB_DEFBUTTON2) <> MBID_YES Then
+  Begin
+    Dec(ModalDepth);
+    Exit;
+  End;
+  Dec(ModalDepth);
+  { la commande a pu finir pendant la question (la suivante n'est pas
+    arretee) }
+  If Not Busy Or (BusyPid <> P0) Then Exit;
+  Cancelled := True;
+  Dummy := DosKillProcess(1, BusyPid);
+  StatusMsg := 'Arr'#136't de conda ' + BusyArgs + '...';
+  InvalStatus;
+End;
+
 { ==================================================================== }
 { Lancement des applications (fenetre OS/2 ou programme de PM)          }
 { ==================================================================== }
@@ -1064,8 +1154,8 @@ Begin
   Dummy := DosSetCurrentDir(Z(D));
 End;
 
-{ Win : fenetre OS/2 (bouclier VIO), sinon nouvelle session plein ecran
-  ou programme de PM }
+{ Win : fenetre OS/2 (bouclier VIO), sinon nouvelle session plein ecran.
+  Les programmes de PM passent par LaunchPm (demande 209). }
 Procedure Launch(Prog, Params, Title, Dir : String; Win : Boolean);
 Var Res : Array[0..1] Of LongInt; Rc, K, S, Hc : LongInt;
 Begin
@@ -1111,6 +1201,37 @@ Begin
   Invalidate;
 End;
 
+{ programme de Presentation Manager (Vitrine Studio Code, Vitrine Studio,
+  ZeroCode, Bloc-notes) : lance en arriere-plan dans la session de PM,
+  comme le bureau le fait (RunPm de PMSHELL). Demande 209 : il etait lance
+  dans une nouvelle session plein ecran, puis ZeroConda basculait sur
+  elle (KrnSesCtl 3) : l'ecran passait en mode texte (session vide)
+  jusqu'a ce que le programme rejoigne Presentation Manager (KrnSesCtl 5
+  de WinCreateMsgQueue), qui reprenait l'ecran : un eclair d'ecran a
+  chaque Lancer. }
+Procedure LaunchPm(Prog, Title : String);
+Var Res : Array[0..1] Of LongInt; Rc : LongInt;
+Begin
+  If Not FileExists(Prog) Then
+  Begin
+    Dummy := Ask(Prog + ' est introuvable.', AppName, MB_OK Or MB_ICONERROR);
+    Exit;
+  End;
+  { arguments : programme, nul, (pas de parametres) nul, nul }
+  PutZ(LongInt(@ArgBuf), Prog);
+  PByt(LongInt(@ArgBuf) + Length(Prog) + 1)^ := 0;
+  PByt(LongInt(@ArgBuf) + Length(Prog) + 2)^ := 0;
+  Res[0] := 0; Res[1] := 0;
+  Rc := DosExecPgm(LongInt(@FailBuf), 64, 4, LongInt(@ArgBuf), 0, LongInt(@Res), Z2(Prog));
+  If Rc <> 0 Then
+  Begin
+    Dummy := Ask('Impossible de lancer ' + Prog + ' (erreur ' + IStr(Rc) + ').', AppName, MB_OK Or MB_ICONERROR);
+    Exit;
+  End;
+  StatusMsg := 'Lanc'#130' : ' + Title;
+  Invalidate;
+End;
+
 Function CmdExe : String;
 Var S : String;
 Begin
@@ -1119,20 +1240,47 @@ Begin
   CmdExe := S;
 End;
 
-{ invite de commandes dans l'environnement (CONDA activate), Py : puis python }
+Const
+  SysPython = 'C:\PYTHON3.EXE';
+
+{ Python de l'environnement : le paquet python (lanceur <env>\python.exe),
+  sinon le Python 3 du systeme }
+Function EnvHasPython : Boolean;
+Begin
+  EnvHasPython := Installed('python');
+End;
+
+{ invite de commandes dans l'environnement (CONDA activate), Py : puis python.
+  Demande 208 : la tuile Python 3 est affichee des que C:\PYTHON3.EXE
+  existe, mais Lancer refusait quand le paquet conda python n'etait pas
+  dans l'environnement (cas de base sur un systeme neuf) : "Python n'est
+  pas installe", alors que Python 3 se lance du bureau. Le paquet python
+  d'OS2-Zero n'est qu'un lanceur de C:\PYTHON3.EXE ; conda activate place
+  deja les paquets de l'environnement (Lib\site-packages) dans
+  PYTHONPATH. Sans le paquet, ZeroConda lance donc le Python 3 du systeme
+  dans l'invite ou l'environnement est active : les paquets installes
+  dans l'environnement sont importables de la meme facon. Le titre de la
+  fenetre, la tuile et la barre d'etat disent "Python 3 du systeme". }
 Procedure OpenPrompt(Py : Boolean);
-Var P, T : String;
+Var P, T : String; Sys : Boolean;
 Begin
   If Not HaveConda Then Exit;
-  If Py And Not Installed('python') Then
+  Sys := Py And Not EnvHasPython;
+  If Sys And Not FileExists(SysPython) Then
   Begin
-    Dummy := Ask('Python n''est pas install'#130' dans l''environnement ' + CurEnvName + '.'#10#10 +
+    Dummy := Ask('Python n''est pas install'#130' dans l''environnement ' + CurEnvName + ', et ' + SysPython +
+                 ' est absent.'#10#10 +
                  'Choisissez le paquet python dans la page Environnements (filtre Non install'#130's), puis Appliquer.',
                  AppName, MB_OK Or MB_ICONINFO);
     Exit;
   End;
   P := '/K ' + CondaExe + ' activate ' + CurEnvName;
-  If Py Then
+  If Sys Then
+  Begin
+    P := P + ' & ' + SysPython;
+    T := 'Python 3 du syst'#138'me (' + CurEnvName + ')';
+  End
+  Else If Py Then
   Begin
     P := P + ' & python';
     T := 'Python 3 (' + CurEnvName + ')';
@@ -1141,6 +1289,8 @@ Begin
   { le dossier de l'environnement est le dossier courant : PYTHONPATH est
     ecrit sans unite par CONDA }
   Launch(CmdExe, P, T, CurEnvPath, True);
+  If Sys And (Copy(StatusMsg, 1, 5) = 'Lanc'#130) Then
+    StatusMsg := 'Lanc'#130' : Python 3 du syst'#138'me (pas de paquet python dans ' + CurEnvName + ')';
 End;
 
 { ==================================================================== }
@@ -1179,8 +1329,8 @@ Begin
   Case K * 2 + L Of
     0 : S := 'Invite de commandes';
     1 : S := 'env. activ'#130;
-    2 : S := 'Interpr'#130'teur Python';
-    3 : S := 'de l''environnement';
+    2 : If EnvHasPython Then S := 'Interpr'#130'teur Python' Else S := 'Python 3 du syst'#138'me';
+    3 : If EnvHasPython Then S := 'de l''environnement' Else S := 'sans paquet python';
     4 : S := 'Editeur de code :';
     5 : S := 'Python, Pascal, C';
     6 : S := 'Environnement de';
@@ -1205,7 +1355,8 @@ Begin
     0 : OpenPrompt(False);
     1 : OpenPrompt(True);
   Else
-    Launch(TileProg(K), '', TileName(K), '', False);
+    { programmes de PM : pas de session plein ecran (demande 209) }
+    LaunchPm(TileProg(K), TileName(K));
   End;
 End;
 
@@ -1217,7 +1368,7 @@ Const
   MaxZ = 96;
 
 Var
-  PaintH, CW, CH, NRowsV, ListX, ListY, ListW : LongInt;
+  PaintH, NRowsV, ListX, ListY, ListW : LongInt;
   NZ : LongInt;
   ZX1, ZY1, ZX2, ZY2, ZId : Array[0..MaxZ - 1] Of LongInt;
 
@@ -1539,20 +1690,34 @@ Begin
   Line(Hps, 0, TopH - 1, CW - 1, TopH - 1, ClrHi);
 End;
 
+{ barre d'etat. Pendant une commande (demande 210) : la commande, le
+  temps ecoule, le bouton Annuler et la barre de progression qui va et
+  vient ; seule cette bande est redessinee a chaque tic de la minuterie }
 Procedure PaintStatus(Hps : LongInt);
-Var S : String; K : LongInt;
+Var S, T : String; K, X : LongInt;
 Begin
   Bar(Hps, 0, CH - StH, CW, CH, ClrFace);
   Bevel(Hps, 2, CH - StH + 2, CW - 2, CH - 2, False);
+  CnX1 := 0; CnY1 := 0; CnX2 := 0; CnY2 := 0;
   If Busy Then
   Begin
-    S := 'conda ' + BusyArgs;
+    If Cancelled Then S := StatusMsg Else S := 'conda ' + BusyArgs;
     { barre de progression qui va et vient }
     K := (BusyTick Mod 20);
     If K >= 10 Then K := 20 - K;
     Bar(Hps, CW - 90, CH - StH + 6, CW - 10, CH - 6, ClrWhite);
     Bar(Hps, CW - 88 + K * 6, CH - StH + 7, CW - 88 + K * 6 + 16, CH - 7, ClrNavy);
-    Txt(Hps, 8, CH - StH + 4, Fit(S, CW - 110), ClrBlack);
+    { bouton Annuler }
+    CnX1 := CW - 172; CnY1 := CH - StH + 3; CnX2 := CW - 100; CnY2 := CH - 3;
+    Bar(Hps, CnX1, CnY1, CnX2, CnY2, ClrFace);
+    Bevel(Hps, CnX1, CnY1, CnX2, CnY2, True);
+    If Cancelled Then K := ClrGray Else K := ClrBlack;
+    Txt(Hps, CnX1 + (CnX2 - CnX1 - 7 * ChW) Div 2, CnY1 + 1, 'Annuler', K);
+    { temps ecoule }
+    T := IStr((KTick - BusyT0) Div 1000) + ' s';
+    X := CnX1 - 6 - Length(T) * ChW;
+    Txt(Hps, X, CH - StH + 4, T, ClrNavy);
+    Txt(Hps, 8, CH - StH + 4, Fit(S, X - 16), ClrBlack);
   End
   Else Txt(Hps, 8, CH - StH + 4, Fit(StatusMsg, CW - 16), ClrBlack);
 End;
@@ -1809,14 +1974,26 @@ Begin
 End;
 
 Procedure PaintAll(H : LongInt);
-Var Hps : LongInt; Rc : Array[0..3] Of LongInt;
+Var Hps : LongInt; Rc, Up : Array[0..3] Of LongInt;
 Begin
-  Hps := WinBeginPaint(H, 0, 0);
+  Up[0] := 0; Up[1] := 0; Up[2] := 0; Up[3] := 0;
+  Hps := WinBeginPaint(H, 0, LongInt(@Up));
   If Hps = 0 Then Exit;
   Rc[2] := 0; Rc[3] := 0;
   Dummy := WinQueryWindowRect(H, LongInt(@Rc));
-  CW := Rc[2]; CH := Rc[3]; PaintH := CH;
   Dummy := GpiCreateLogColorTable(Hps, 0, 3, 0, 0, 0);
+  { demande 210 : seule la barre d'etat est a refaire (tic de la
+    minuterie pendant une commande) : les zones cliquables du reste de la
+    fenetre restent valables }
+  If StatOk And (Rc[2] = CW) And (Rc[3] = CH) And (Up[3] <= StH) Then
+  Begin
+    PaintH := CH;
+    PaintStatus(Hps);
+    Dummy := WinEndPaint(Hps);
+    Exit;
+  End;
+  CW := Rc[2]; CH := Rc[3]; PaintH := CH;
+  StatOk := (CW > 0) And (CH > StH);
   NZ := 0;
   Bar(Hps, NavW + 2, TopH, CW, CH - StH, ClrFace);
   PaintTop(Hps);
@@ -1943,6 +2120,8 @@ Begin
   MSep;
   MItem(CM_INDEX, 'Mettre '#133' jour l''in~dex');
   MItem(CM_CHADD, 'Ajouter un ~canal...');
+  MSep;
+  MItem(CM_CANCEL, 'A~nnuler la commande en cours'#9'Echap');
   MSubEnd;
   MSubBegin(SM_HELP, 'Ai~de');
   MItem(CM_HELPUSE, '~Utilisation'#9'F1');
@@ -2002,6 +2181,7 @@ Begin
   MEnable(CM_CLEAR, NMarks > 0);
   MEnable(CM_INDEX, Free);
   MEnable(CM_CHADD, Free);
+  MEnable(CM_CANCEL, Busy);
 End;
 
 Procedure PopupAt(X, Y : LongInt);
@@ -2421,6 +2601,14 @@ Begin
   Invalidate;
 End;
 
+{ liste de paquets coupee a 60 caracteres pour la confirmation, avec ".."
+  quand elle est coupee (le dernier paquet n'etait pas montre) }
+Function Short60(S : String) : String;
+Begin
+  If Length(S) > 60 Then S := Copy(S, 1, 58) + '..';
+  Short60 := S;
+End;
+
 Procedure ApplyMarks;
 Var K, N : LongInt; I, U, R, T : String;
 Begin
@@ -2435,9 +2623,9 @@ Begin
     End;
   If N = 0 Then Exit;
   T := 'Environnement ' + CurEnvName + ' :'#10;
-  If I <> '' Then T := T + #10'Installer :' + Copy(I, 1, 60);
-  If U <> '' Then T := T + #10'Mettre '#133' jour :' + Copy(U, 1, 60);
-  If R <> '' Then T := T + #10'Retirer :' + Copy(R, 1, 60);
+  If I <> '' Then T := T + #10'Installer :' + Short60(I);
+  If U <> '' Then T := T + #10'Mettre '#133' jour :' + Short60(U);
+  If R <> '' Then T := T + #10'Retirer :' + Short60(R);
   T := T + #10#10'Les d'#130'pendances sont r'#130'solues par conda. Continuer ?';
   If Ask(T, 'Appliquer les marques', MB_YESNO Or MB_ICONQUESTION) <> MBID_YES Then Exit;
   If I <> '' Then Enqueue(JK_ACT, 'install -n ' + CurEnvName + I + ' -y --json');
@@ -2515,11 +2703,13 @@ Begin
   LbLen := 0;
   LbAdd('ZeroConda g'#138're les environnements et les paquets Python d''OS2-Zero par la commande CONDA.'#10#10);
   LbAdd('Accueil : choisissez l''environnement, puis Lancer une application. L''invite CMD.EXE et Python 3 ');
-  LbAdd('s''ouvrent dans une fen'#136'tre OS/2 o'#151' l''environnement est activ'#130'.'#10#10);
+  LbAdd('s''ouvrent dans une fen'#136'tre OS/2 o'#151' l''environnement est activ'#130' (sans paquet python : ');
+  LbAdd('le Python 3 du syst'#138'me).'#10#10);
   LbAdd('Environnements : Cr'#130'er, Cloner, Importer (.yml), Supprimer. A droite, cliquez sur la case ');
   LbAdd('d''un paquet pour le marquer (installer, mettre '#133' jour, retirer), puis Appliquer. ');
   LbAdd('Bouton droit : menu des marques. Le filtre choisit Install'#130's, Non install'#130's, Mises '#133' jour ou Tous.'#10#10);
   LbAdd('Canaux : canaux du fichier .condarc et mise '#133' jour de l''index.'#10#10);
+  LbAdd('Commande en cours : bouton Annuler de la barre d'''#130'tat, ou Echap.'#10#10);
   LbAdd('Clavier : Tab change de liste, fl'#138'ches et Page pr'#130'c./suiv. d'#130'placent, Espace marque, F5 actualise.');
   Dummy := WinMessageBox(HWND_DESKTOP, Frame, LongInt(@LongBuf), Z2('Utilisation de ZeroConda'), 0,
                          MB_OK Or MB_ICONINFO Or MB_MOVEABLE);
@@ -2606,6 +2796,7 @@ Begin
     CM_INDEX : UpdateIndex;
     CM_CHADD : AddChannel;
     CM_CHDEL : DelChannel;
+    CM_CANCEL : CancelJob;
     CM_HELPUSE : HelpUse;
     CM_ABOUT : About;
     PM_MARK0..PM_MARK0 + 3 :
@@ -2631,6 +2822,12 @@ End;
 Procedure MouseDown(X, Y, B : LongInt);
 Var Id, R : LongInt;
 Begin
+  { bouton Annuler de la barre d'etat (demande 210) }
+  If Busy And (B = 1) And (CnX2 > CnX1) And (X >= CnX1) And (X < CnX2) And (Y >= CnY1) And (Y < CnY2) Then
+  Begin
+    CancelJob;
+    Exit;
+  End;
   Id := ZoneAt(X, Y);
   If Id = 0 Then Exit;
   If (Id >= PM_ENV + 500) And (Id < PM_ENV + 500 + MaxEnv) Then
@@ -2682,6 +2879,7 @@ Begin
   If (Fl And KC_VIRTUALKEY) <> 0 Then
     Case Vk Of
       PVK_F1 : Begin HelpUse; Exit; End;
+      PVK_ESC : If Busy Then Begin CancelJob; Exit; End;
       PVK_F5 : Begin DoMenu(CM_REFRESH); Exit; End;
       PVK_TAB, PVK_BACKTAB :
         If Panel = 1 Then
@@ -2796,6 +2994,7 @@ BEGIN
   Filter := 0; NChanCfg := 0; NChanUrl := 0; SelChan := -1;
   CondaVer := ''; RootPfx := ''; Platform := ''; SearchTxt := ''; StatusMsg := ''; PendSel := '';
   Panel := 0; Focus := 1; NJob := 0; Busy := False; IndexDone := False;
+  Cancelled := False; BusyT0 := 0; StatOk := False; CnX1 := 0; CnX2 := 0; CnY1 := 0; CnY2 := 0;
   CW := 620; CH := 400; PaintH := CH; NRowsV := 10; NZ := 0;
   GetMem(Pkgs, SizeOf(TPkgs));
   GetMem(View, SizeOf(TIdx));
