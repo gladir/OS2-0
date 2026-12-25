@@ -21,6 +21,7 @@ Le **Workplace Shell** est le bureau d'OS/2 : des dossiers d'objets, des icônes
 - [Dossiers plus rapides (corrigé)](#dossiers-plus-rapides-corrigé)
 - [Nouveau : objet Température et voltage](#nouveau--objet-température-et-voltage)
 - [Nouveau (demande 165) : objets Date et heure et Configuration des unités](#nouveau-demande-165--objets-date-et-heure-et-configuration-des-unités)
+- [PMSHELL /? : aide en texte (corrigé, demande 211)](#pmshell---aide-en-texte-corrigé-demande-211)
 
 ## Bureau PMSHELL.EXE (Workplace Shell)
 
@@ -456,3 +457,13 @@ Le dossier <b>Configuration du système</b> n'avait ni l'objet « Date et heure 
 L'objet Configuration des unités et son programme sont décrits dans [Programmes du dossier Système](Programmes-Système#configuration-des-unités-ddinstalpas-nouveau-demande-165).
 
 Essais (QEMU, CD en direct) : dossier Configuration du système avec les deux nouveaux objets (en français et en anglais : « Date and Time », « Device Driver Install », carnet « Date and Time - Settings », onglets Date/Time et Display, « Thursday 24 December 2026 ») ; carnet Date et heure : heure +2, minute -1, jour +1, année -1 par les flèches, Appliquer (« Date et heure du système changées. ») ; dans une session OS/2 plein écran, <code>DATE</code> et <code>TIME</code> donnent la nouvelle date et la nouvelle heure ; après <code>system_reset</code> de QEMU, elles sont toujours là (horloge CMOS) ; Annuler avant Appliquer (retour à l'heure du système), Appliquer puis Annuler (heure d'avant remise) ; page Affichage : affichage numérique et 12 heures choisis, Ouvrir l'Horloge l'ouvre en affichage numérique « 02:12 PM », Par défaut et Annuler remettent les cases. Il n'y a pas d'horloge dans une barre du bureau d'OS2-Zero (seul le LaunchPad est en bas de l'écran) : la vérification s'est faite par <code>DATE</code>, <code>TIME</code> et l'Horloge.
+
+## PMSHELL /? : aide en texte (corrigé, demande 211)
+
+<b>Corrigé (demande 211).</b> Tapé à l'invite de commandes, <code>PMSHELL /?</code> ouvrait le bureau au lieu de donner les paramètres de la commande. PMSHELL lit maintenant sa ligne de commande avant d'ouvrir Presentation Manager : <code>/?</code> (ou <code>-?</code>, <code>/H</code>, <code>/AIDE</code>, <code>/HELP</code>) affiche l'aide en texte dans la session qui l'a lancé, puis rend l'invite. L'aide donne la syntaxe (<code>PMSHELL [/?]</code> : sans paramètre, le bureau s'ouvre), les lignes de CONFIG.SYS qui lancent le bureau (<code>PROTSHELL=C:\PMSHELL.EXE</code>, relancé à sa fin par le noyau, et <code>SET RUNWORKPLACE=C:\PMSHELL.EXE</code>), les réglages lus au démarrage (<code>SET LANGUAGE=</code>, <code>SET PMRESOLUTION=</code> si OS2.INI n'a pas de résolution, <code>STARTUP.CMD</code>, le dossier <code>C:\DESKTOP</code> ou <code>D:\DESKTOP</code>) et rappelle que Ctrl+Alt+Suppr ouvre la boîte Sécurité. Un paramètre inconnu est refusé de la même façon (<code>PMSHELL : paramètre inconnu : /x (PMSHELL /? pour l'aide).</code>, code de retour 1), sans ouvrir le bureau. Le bureau du démarrage n'est pas touché : le noyau lance le PROTSHELL sans paramètre.
+
+PMSHELL entre aussi dans la liste des commandes externes de <code>HELP</code> (CMD.EXE : « Bureau de Presentation Manager (Workplace Shell) ») et <code>HELP PMSHELL</code> donne la même aide que <code>PMSHELL /?</code>.
+
+Essais (QEMU, CD en direct, invite de commandes plein écran) : <code>pmshell /?</code> affiche l'aide et l'invite <code>[C:\]</code> revient, en mode texte ; <code>pmshell /x</code> affiche le refus ; <code>help pmshell</code> affiche l'aide ; le bureau démarre normalement.
+
+<img width="720" height="400" alt="PMSHELL /? dans une session OS/2 plein écran" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_AIDE.png" />

@@ -382,6 +382,7 @@ Var
   Susp, SuspPid, SuspTook : LongInt;      { ecran prete a un programme (WINSUSPENDSCREEN) }
   SesAddr, PmEpoch : LongInt;              { sessions du noyau (KrnSesCtl 15) }
   LastClean : LongInt;                     { dernier nettoyage des processus termines (ms) }
+  PmYieldT : LongInt;                      { dernier abandon du processeur par un fil de PM (ms) }
   ScrCols, ScrRows, ScrCX, ScrCY : LongInt;
   GCx1, GCy1, GCx2, GCy2 : LongInt;       { decoupage (pels de l'ecran, x2 et y2 exclus) }
   { rectangles exclus du decoupage : fenetres placees au-dessus de celle
@@ -9117,6 +9118,22 @@ Begin
     End;
     PollInput(Q);
     GShow(Q);
+    { equite (demande 210) : un programme de PM n'est pas preempte et ne
+      cedait le processeur qu'a une file vide. Un programme dont la file
+      ne se vide jamais (WM_TIMER deja echu a la fin d'un WM_PAINT plus
+      long que sa minuterie : ZeroConda pendant conda install) gardait le
+      processeur pour toujours : les autres taches (CONDA.EXE qu'il
+      attendait), le bureau (boite Securite de Ctrl+Alt+Suppr) et l'ecran
+      fantome (pointeur efface, ecran fige) ne tournaient plus. Entre deux
+      messages, apres 100 ms sans pause, l'ecran fantome va au VGA et les
+      autres taches pretes passent une fois (DosSleep(0)), comme a une
+      file vide. }
+    If Wait And (KGetTickCount - PmYieldT >= 100) Then
+    Begin
+      If (GShad <> 0) And (GDirty <> 0) Then GFlush;
+      Dummy := DcSleep(0);
+      PmYieldT := KGetTickCount;
+    End;
     Got := QTake(Q, HF, First, Last, Remove, P);
     If Not Got Then
     Begin
@@ -9161,6 +9178,7 @@ Begin
       { plus rien a traiter : l'ecran fantome va au VGA }
       If (GShad <> 0) And ((GDirty <> 0) Or (KGetTickCount - GFlushT >= 250)) Then GFlush;
       Dummy := DcSleep(10);
+      PmYieldT := KGetTickCount;
     End;
   Until Got Or Not Wait;
   If Got Then
