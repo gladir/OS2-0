@@ -28,7 +28,8 @@
     conda remove|uninstall [-n nom] paquets... | --all
     conda update|upgrade [-n nom] paquets... | --all
     conda list [-n nom] [motif] [--explicit] [--export] [--json]
-    conda search [motif] [--json]
+    conda search [motif] [--info] [--json]  (--info : fiche complete
+                                          du paquet, demande 212)
     conda clean --all | --packages | --tarballs | --index-cache
     conda config --show [cle] | --add|--append|--prepend|--remove cle valeur
                  | --set cle valeur | --get [cle] | --remove-key cle
@@ -1674,7 +1675,10 @@ Begin
   End;
 End;
 
-Function Utf8ToCon(Const S : AnsiString) : AnsiString;
+{ Json : le texte est du JSON (sortie --json) : un caractere converti en
+  " ou \ (guillemets typographiques U+201C, U+201D...) est echappe, sinon
+  il fermerait la chaine (demande 212 : description d'idna) }
+Function Utf8ToConX(Const S : AnsiString; Json : Boolean) : AnsiString;
 Var K, U, N, C : LongInt;
 Begin
   Result := '';
@@ -1714,8 +1718,15 @@ Begin
       Inc(K);
       Dec(N);
     End;
-    Result := Result + Chr(UnicodeTo850(U));
+    C := UnicodeTo850(U);
+    If Json And ((C = 34) Or (C = 92)) Then Result := Result + '\';
+    Result := Result + Chr(C);
   End;
+End;
+
+Function Utf8ToCon(Const S : AnsiString) : AnsiString;
+Begin
+  Result := Utf8ToConX(S, False);
 End;
 
 { ecrit sur la sortie (Fd 1) ou l'erreur (Fd 2) : UTF-8 tel quel, ou
@@ -1727,6 +1738,13 @@ Procedure OutText(Fd : LongInt; Const S : AnsiString);
 Begin
   If IS_OS2 And Not ConUtf8 Then OutRaw(Fd, Utf8ToCon(S))
   Else OutRaw(Fd, S);
+End;
+
+{ texte JSON : converti comme OutText, guillemets proteges }
+Procedure EmitJson(Const S : AnsiString);
+Begin
+  If IS_OS2 And Not ConUtf8 Then OutRaw(1, Utf8ToConX(S + #10, True))
+  Else OutRaw(1, S + #10);
 End;
 
 Procedure StdOut(Const S : AnsiString);
@@ -6495,7 +6513,7 @@ Begin
     A := JArrV;
     For K := 0 To High(L) Do JAdd(A, JStrV(L[K]));
     JSet(O, 'envs', A);
-    Emit(JStringify(O, '  '));
+    EmitJson(JStringify(O, '  '));
     JFree(O);
     Exit;
   End;
@@ -6760,9 +6778,265 @@ Begin
     Two(Rem Mod 60) + ' UTC';
 End;
 
-Procedure SearchInfo(Const P : TPkg);
-Var Head : AnsiString; L : TStrArr; K : LongInt;
+{ ---- demande 212 : fiche d'un paquet (conda search --info) ----
+  Le repodata ne donne que le resume et la licence. La fiche complete
+  vient du paquet lui-meme : info/about.json (home, dev_url, doc_url,
+  license, summary, description) et, pour un paquet Python,
+  site-packages/<nom>-<version>.dist-info/METADATA (Author,
+  Author-email, Maintainer, Home-page, Summary, Description ou texte
+  apres la ligne vide de l'en-tete). Le paquet est lu dans le cache
+  (pkgs\<nom-version-build>, deja extrait par une installation), sinon
+  dans son archive locale (.tar.bz2 du canal, decompressee en memoire,
+  rien n'est ecrit). Une archive distante qui n'est pas dans le cache
+  n'est pas telechargee pour cela : la fiche se limite alors au
+  repodata. }
+
+Type
+  TAbout = Record
+    Home, DevUrl, DocUrl, License, Summary, Descr : AnsiString;
+    Author, Email, Maint, MaintEmail, Source : AnsiString;
+  End;
+
+Procedure ClearAbout(Var A : TAbout);
 Begin
+  A.Home := ''; A.DevUrl := ''; A.DocUrl := ''; A.License := ''; A.Summary := ''; A.Descr := '';
+  A.Author := ''; A.Email := ''; A.Maint := ''; A.MaintEmail := ''; A.Source := '';
+End;
+
+{ "Nom <adresse>" : separe le nom et l'adresse (plusieurs personnes :
+  "A <a>, B <b>" donne "A, B" et "a, b") }
+Procedure SplitPerson(Const S : AnsiString; Var Name, Mail : AnsiString);
+Var L : TStrArr; K, P, Q : LongInt; It, N, M : AnsiString;
+Begin
+  Name := ''; Mail := '';
+  L := SplitStr(S, ',');
+  For K := 0 To High(L) Do
+  Begin
+    It := TrimS(L[K]);
+    If It = '' Then Continue;
+    P := Pos('<', It);
+    Q := Pos('>', It);
+    If (P > 0) And (Q > P) Then
+    Begin
+      N := TrimS(Copy(It, 1, P - 1));
+      M := TrimS(Copy(It, P + 1, Q - P - 1));
+    End
+    Else If Pos('@', It) > 0 Then
+    Begin
+      N := ''; M := It;
+    End
+    Else
+    Begin
+      N := It; M := '';
+    End;
+    If (Length(N) >= 2) And (N[1] = '"') And (N[Length(N)] = '"') Then N := Copy(N, 2, Length(N) - 2);
+    If N <> '' Then
+    Begin
+      If Name <> '' Then Name := Name + ', ';
+      Name := Name + N;
+    End;
+    If M <> '' Then
+    Begin
+      If Mail <> '' Then Mail := Mail + ', ';
+      Mail := Mail + M;
+    End;
+  End;
+End;
+
+{ en-tete RFC 822 de METADATA (PEP 566) et description longue }
+Procedure ParseMetadata(Const T0 : AnsiString; Var A : TAbout);
+Var T, Ln, Key, Val, LastKey, Au, AuMail, Mt, MtMail, Desc, N, M, Home : AnsiString;
+    P, E, C : LongInt;
+
+  Procedure Field(Const K, V : AnsiString);
+  Var Lk : AnsiString; Cc : LongInt;
+  Begin
+    Lk := LowerS(K);
+    If Lk = 'author' Then Au := V
+    Else If Lk = 'author-email' Then AuMail := V
+    Else If Lk = 'maintainer' Then Mt := V
+    Else If Lk = 'maintainer-email' Then MtMail := V
+    Else If Lk = 'home-page' Then Home := V
+    Else If (Lk = 'summary') And (A.Summary = '') Then A.Summary := V
+    Else If (Lk = 'license') And (A.License = '') And (Pos(#10, V) = 0) And (Length(V) < 80) Then A.License := V
+    Else If Lk = 'description' Then Desc := V
+    Else If Lk = 'project-url' Then
+    Begin
+      Cc := Pos(',', V);
+      If Cc > 0 Then
+      Begin
+        N := LowerS(TrimS(Copy(V, 1, Cc - 1)));
+        M := TrimS(Copy(V, Cc + 1, Length(V)));
+        If ((N = 'homepage') Or (N = 'home')) And (Home = '') Then Home := M
+        Else If ((N = 'source') Or (N = 'source code') Or (N = 'repository')) And (A.DevUrl = '') Then A.DevUrl := M
+        Else If (N = 'documentation') And (A.DocUrl = '') Then A.DocUrl := M;
+      End;
+    End;
+  End;
+
+Begin
+  T := ReplaceAll(T0, #13#10, #10);
+  Au := ''; AuMail := ''; Mt := ''; MtMail := ''; Desc := ''; Home := '';
+  Key := ''; Val := ''; LastKey := '';
+  P := 1;
+  While P <= Length(T) Do
+  Begin
+    E := P;
+    While (E <= Length(T)) And (T[E] <> #10) Do Inc(E);
+    Ln := Copy(T, P, E - P);
+    P := E + 1;
+    If TrimS(Ln) = '' Then
+    Begin
+      { fin de l'en-tete : la suite est la description }
+      If Key <> '' Then Field(Key, Val);
+      Key := '';
+      If P <= Length(T) Then Desc := Copy(T, P, Length(T));
+      Break;
+    End;
+    If (Ln[1] = ' ') Or (Ln[1] = #9) Then
+    Begin
+      { suite du champ precedent (Description : 8 blancs ou "       |") }
+      If Key <> '' Then
+      Begin
+        If StartsWith(Ln, '        ') Then Ln := Copy(Ln, 9, Length(Ln))
+        Else If StartsWith(TrimS(Ln), '|') Then Ln := Copy(TrimS(Ln), 2, Length(Ln))
+        Else Ln := TrimS(Ln);
+        Val := Val + #10 + Ln;
+      End;
+      Continue;
+    End;
+    If Key <> '' Then Field(Key, Val);
+    C := Pos(':', Ln);
+    If C = 0 Then
+    Begin
+      Key := '';
+      Continue;
+    End;
+    Key := TrimS(Copy(Ln, 1, C - 1));
+    Val := TrimS(Copy(Ln, C + 1, Length(Ln)));
+  End;
+  If Key <> '' Then Field(Key, Val);
+  If LastKey = '' Then;
+  { auteur : champ Author, sinon le nom de Author-email (PEP 621) }
+  SplitPerson(AuMail, N, M);
+  If TrimS(Au) <> '' Then A.Author := TrimS(Au) Else A.Author := N;
+  A.Email := M;
+  If (A.Email = '') And (Pos('@', Au) > 0) Then SplitPerson(Au, N, A.Email);
+  SplitPerson(MtMail, N, M);
+  If TrimS(Mt) <> '' Then A.Maint := TrimS(Mt) Else A.Maint := N;
+  A.MaintEmail := M;
+  If LowerS(A.Author) = 'unknown' Then A.Author := '';
+  If LowerS(A.Maint) = 'unknown' Then A.Maint := '';
+  If (A.Home = '') And (LowerS(Home) <> 'unknown') Then A.Home := Home;
+  Desc := TrimRightS(Desc);
+  While (Desc <> '') And (Desc[1] = #10) Do Delete(Desc, 1, 1);
+  If (Desc <> '') And (LowerS(Desc) <> 'unknown') Then A.Descr := Desc;
+End;
+
+Procedure ParseAboutJson(Const T : AnsiString; Var A : TAbout);
+Var O : PJ;
+Begin
+  O := JParse(T);
+  If O = Nil Then Exit;
+  A.Home := JS(O, 'home');
+  A.DevUrl := JS(O, 'dev_url');
+  A.DocUrl := JS(O, 'doc_url');
+  A.License := JS(O, 'license');
+  A.Summary := JS(O, 'summary');
+  A.Descr := TrimRightS(JS(O, 'description'));
+  JFree(O);
+End;
+
+{ METADATA d'un paquet Python : premier <x>.dist-info (ou .egg-info) de
+  site-packages ou Lib\site-packages }
+Function CacheMetadata(Const D : AnsiString; Var T : AnsiString) : Boolean;
+Var Names : TStrArr; Kinds : TIntArr; K, J : LongInt; Sp, F : AnsiString;
+Begin
+  Result := False;
+  T := '';
+  For J := 0 To 1 Do
+  Begin
+    If J = 0 Then Sp := D + DIRSEP + 'site-packages'
+    Else Sp := D + DIRSEP + 'Lib' + DIRSEP + 'site-packages';
+    If Not DirExists(Sp) Then Continue;
+    If Not ListDir(Sp, Names, Kinds) Then Continue;
+    For K := 0 To High(Names) Do
+      If Kinds[K] = 2 Then
+      Begin
+        If EndsWith(LowerS(Names[K]), '.dist-info') Then F := Sp + DIRSEP + Names[K] + DIRSEP + 'METADATA'
+        Else If EndsWith(LowerS(Names[K]), '.egg-info') Then F := Sp + DIRSEP + Names[K] + DIRSEP + 'PKG-INFO'
+        Else Continue;
+        If FileRead(F, T) Then
+        Begin
+          Result := True;
+          Exit;
+        End;
+      End;
+  End;
+End;
+
+Function PkgAbout(Const P : TPkg; Var A : TAbout) : Boolean;
+Var D, T, Raw, AboutT, MetaT, Nm, Ln : AnsiString; Ents : TTarEntries; K : LongInt;
+Begin
+  Result := False;
+  ClearAbout(A);
+  AboutT := ''; MetaT := '';
+  D := ExtractedDir(P);
+  If FileExists(D + DIRSEP + 'info' + DIRSEP + 'index.json') Then
+  Begin
+    If Not FileRead(D + DIRSEP + 'info' + DIRSEP + 'about.json', AboutT) Then AboutT := '';
+    If Not CacheMetadata(D, MetaT) Then MetaT := '';
+    A.Source := 'cache';
+  End
+  Else
+  Begin
+    If (P.Src = '') Or StartsWith(P.Src, 'http://') Or StartsWith(P.Src, 'https://') Then Exit;
+    If EndsWith(LowerS(P.Fn), '.conda') Then Exit;
+    If Not FileRead(P.Src, Raw) Then Exit;
+    T := '';
+    If Not BzDecompress(Raw, T) Then Exit;
+    Raw := '';
+    If Not TarList(T, Ents) Then Exit;
+    For K := 0 To High(Ents) Do
+    Begin
+      If Not ((Ents[K].Kind = '0') Or (Ents[K].Kind = '7')) Then Continue;
+      Nm := ToSlash(Ents[K].Name);
+      While StartsWith(Nm, './') Do Delete(Nm, 1, 2);
+      Ln := LowerS(Nm);
+      If Ln = 'info/about.json' Then AboutT := Copy(T, Ents[K].Ofs + 1, Ents[K].Size)
+      Else If (MetaT = '') And (Pos('site-packages/', Ln) > 0) And
+              (EndsWith(Ln, '.dist-info/metadata') Or EndsWith(Ln, '.egg-info/pkg-info')) Then
+        MetaT := Copy(T, Ents[K].Ofs + 1, Ents[K].Size);
+    End;
+    T := '';
+    A.Source := 'archive';
+  End;
+  If AboutT <> '' Then ParseAboutJson(AboutT, A);
+  If MetaT <> '' Then ParseMetadata(MetaT, A);
+  If A.License = '' Then A.License := P.License;
+  Result := True;
+End;
+
+Function AboutJson(Const A : TAbout) : PJ;
+Begin
+  Result := JObjV;
+  If A.Author <> '' Then JSetS(Result, 'author', A.Author);
+  If A.Email <> '' Then JSetS(Result, 'author_email', A.Email);
+  If A.Descr <> '' Then JSetS(Result, 'description', A.Descr);
+  If A.DevUrl <> '' Then JSetS(Result, 'dev_url', A.DevUrl);
+  If A.DocUrl <> '' Then JSetS(Result, 'doc_url', A.DocUrl);
+  If A.Home <> '' Then JSetS(Result, 'home', A.Home);
+  If A.License <> '' Then JSetS(Result, 'license', A.License);
+  If A.Maint <> '' Then JSetS(Result, 'maintainer', A.Maint);
+  If A.MaintEmail <> '' Then JSetS(Result, 'maintainer_email', A.MaintEmail);
+  JSetS(Result, 'source', A.Source);
+  If A.Summary <> '' Then JSetS(Result, 'summary', A.Summary);
+End;
+
+Procedure SearchInfo(Const P : TPkg);
+Var Head : AnsiString; L : TStrArr; K : LongInt; A : TAbout; Have : Boolean;
+Begin
+  Have := PkgAbout(P, A);
   Head := P.Name + ' ' + P.Version + ' ' + P.Build;
   Emit(Head);
   Emit(RepStr('-', Length(Head)));
@@ -6778,6 +7052,21 @@ Begin
   Emit('md5              : ' + P.Md5);
   If P.TimeStamp <> '' Then Emit('date             : ' + TsText(P.TimeStamp));
   If P.Summary <> '' Then Emit('r'#130'sum'#130'           : ' + P.Summary);
+  { demande 212 : fiche du paquet (about.json, METADATA) }
+  If Have Then
+  Begin
+    If A.Author <> '' Then
+    Begin
+      If A.Email <> '' Then Emit('auteur           : ' + A.Author + ' <' + A.Email + '>')
+      Else Emit('auteur           : ' + A.Author);
+    End
+    Else If A.Email <> '' Then Emit('auteur           : <' + A.Email + '>')
+    Else Emit('auteur           : (non fourni)');
+    If A.Maint <> '' Then Emit('responsable      : ' + A.Maint);
+    If A.Home <> '' Then Emit('site             : ' + A.Home);
+    If A.DevUrl <> '' Then Emit('sources          : ' + A.DevUrl);
+    If A.DocUrl <> '' Then Emit('documentation    : ' + A.DocUrl);
+  End;
   Emit('d'#130'pendances :');
   If P.Depends <> '' Then
   Begin
@@ -6789,6 +7078,12 @@ Begin
     Emit('contraintes :');
     L := SplitStr(P.Constrains, #1);
     For K := 0 To High(L) Do Emit('  - ' + L[K]);
+  End;
+  If Have And (A.Descr <> '') Then
+  Begin
+    Emit('description :');
+    L := SplitStr(ReplaceAll(A.Descr, #13#10, #10), #10);
+    For K := 0 To High(L) Do Emit('  ' + L[K]);
   End;
   Emit('');
   Emit('');
@@ -6808,7 +7103,7 @@ Begin
 End;
 
 Procedure CmdSearch(Const A : TStrArr);
-Var Sp : TSpec; L : TIntArr; K, J : LongInt; O, Arr : PJ; S, Last : AnsiString; Miss : TStrArr;
+Var Sp : TSpec; L : TIntArr; K, J : LongInt; O, Arr, R : PJ; S, Last : AnsiString; Miss : TStrArr; Ab : TAbout;
 Begin
   ParseOpts(A, 1, COMMON_ALIAS + '-i:--info|', COMMON_VAL, False);
   CommonFlags;
@@ -6864,9 +7159,17 @@ Begin
         JSet(O, Index[L[K]].Name, Arr);
         Last := Index[L[K]].Name;
       End;
-      JAdd(Arr, PkgJson(Index[L[K]], True));
+      R := PkgJson(Index[L[K]], True);
+      { demande 212 : --info --json ajoute le nom du canal et la fiche
+        du paquet (objet "about" : auteur, site, description...) }
+      If OptHas('--info') Then
+      Begin
+        JSetS(R, 'channel_name', Index[L[K]].ChanName);
+        If PkgAbout(Index[L[K]], Ab) Then JSet(R, 'about', AboutJson(Ab));
+      End;
+      JAdd(Arr, R);
     End;
-    Emit(JStringify(O, '  '));
+    EmitJson(JStringify(O, '  '));
     JFree(O);
     Exit;
   End;
@@ -7042,8 +7345,12 @@ Begin
     H('Cherche des paquets dans les canaux (motifs * et ?, sp'#130'cifications).');
     H('');
     H('exemples : conda search toml   conda search "*idna*"   conda search "toml>=0.10"');
+    H('           conda search appdirs==1.4.4 --info');
     H('');
-    H('  -i, --info                  Informations d'#130'taill'#130'es de chaque paquet.');
+    H('  -i, --info                  Informations d'#130'taill'#130'es de chaque paquet : avec');
+    H('                              l''auteur, le site et la description compl'#138'te,');
+    H('                              lus dans le paquet (info/about.json, METADATA) ;');
+    H('                              avec --json : objet "about" de chaque paquet.');
     HelpChanOpts;
     H('  --json                      Sortie en JSON.');
   End
@@ -7995,7 +8302,7 @@ Begin
     For K := 0 To High(Keys) Do ShowKey(Keys[K], O);
     If O <> Nil Then
     Begin
-      Emit(JStringify(O, '  '));
+      EmitJson(JStringify(O, '  '));
       JFree(O);
     End;
     Exit;

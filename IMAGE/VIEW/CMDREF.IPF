@@ -1333,7 +1333,7 @@ CONDA commande [options] [paquets]
 :pt.:hp2.list:ehp2.
 :pd.paquets de l'environnement (--export, --explicit, --revisions)
 :pt.:hp2.search motif:ehp2.
-:pd.cherche dans les canaux (--info)
+:pd.cherche dans les canaux ; --info : fiche compl&ea.te (auteur, site, description lus dans le paquet)
 :pt.:hp2.activate nom:ehp2.
 :pd.active un environnement (PATH, PYTHONPATH, invite) ; deactivate le quitte
 :pt.:hp2.env:ehp2.

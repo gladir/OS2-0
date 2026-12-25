@@ -8554,6 +8554,9 @@ Compiler se choisit par le menu ou par un clic sur la ligne d'etat.
 TURBO /TEST : 61 essais (editeur, recherche, evaluateur, aide,
 compilation et execution par OS2PC, Grep, position d'une erreur) sur
 COM1.
+Corrige (demande 211) : TURBO /? (ou /H, /AIDE) affiche l'aide de la
+ligne de commande en texte, sans ouvrir l'EDI ; une option inconnue est
+refusee ("TURBO : option inconnue") ; HELP TURBO donne la meme aide.
 
 Boreal Pascal (BP.EXE, dossier Developer Kit)
 ---------------------------------------------
@@ -8585,6 +8588,10 @@ tout Zero Turbo Pascal et ajoute :
     le bureau BP.DSK garde aussi les navigateurs ouverts.
 BP /TEST : 88 essais sur COM1 (ceux de TURBO, un programme a unite
 compile et execute, le navigateur, le bureau, la cible -CD).
+Corrige (demande 211) : BP /? (ou /H, /AIDE) affiche l'aide de la ligne
+de commande en texte (un ecran), sans ouvrir l'EDI ; une option
+inconnue est refusee ("BP : option inconnue") ; BP est dans la liste de
+HELP et HELP BP donne la meme aide.
 
 OS2-Zero Debugger : /ARRET:Main (corrige)
 -----------------------------------------
@@ -8853,6 +8860,12 @@ systeme (environnement commun). Avant la demande 172, l'importation
 d'un paquet a sous-modules (packaging, toml...) echouait.
 Corrige (demande 172, PYTHON3) : les paquets a sous-modules
 s'importent ; PYTHONPATH accepte aussi ";" et les lettres d'unite.
+Nouveau (demande 212) : conda search --info ajoute a la fiche de chaque
+paquet l'auteur et son courriel, le site, les sources, la documentation
+et la description complete, lus dans le paquet (info/about.json et
+METADATA du .dist-info, dans le cache pkgs ou l'archive .tar.bz2 du
+canal) ; avec --json, un objet "about" par paquet (lu par ZeroConda,
+Proprietes du paquet). Exemple : conda search appdirs==1.4.4 --info.
   OS2PC CONDA.PAS                           -> CONDA.EXE
 
 ZeroConda (ZCONDA.EXE, dossier Developer Kit)
@@ -8892,6 +8905,19 @@ Annuler (aussi Echap et Paquets -> Annuler la commande en cours). De
 plus, PMWIN.DLL fait passer les autres taches toutes les 100 ms quand un
 programme de PM ne vide jamais sa file de messages. L'index des paquets
 est local (canal zero, C:\CONDAPKG du CD) : aucun acces au reseau.
+Nouveau (demande 212) : Proprietes d'un paquet. Page Environnements, le
+menu du bouton droit d'un paquet commence par "Proprietes..." (aussi
+double clic sur le nom, Entree dans la liste, menu Paquets), pour un
+paquet installe ou non. La boite "Proprietes de NOM" montre le nom, la
+version, le build, le canal, l'etat dans l'environnement, l'auteur et
+son courriel, la licence, la taille, la date du paquet, le site, le
+fichier, les dependances, le resume et la description complete dans une
+zone de texte defilante (fleches, Page prec./suiv., Debut, Fin), et OK
+(Entree ou Echap). Les donnees viennent de "conda search NOM==VERSION
+--info --json" : repodata du canal, et info/about.json et METADATA lus
+dans le paquet (cache pkgs ou archive .tar.bz2). Paquet sans METADATA
+(python) : auteur "(non fourni)". ZCONDA /TEST verifie ces fiches
+(resultats sur COM1).
   OS2PC APPS\ZCONDA.PAS                     -> ZCONDA.EXE
 
 Son (SOUND.EXE, demande 174)
