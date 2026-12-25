@@ -16,7 +16,8 @@ Program TESTVIOP;
   depuis un espace AVIO de VIOCALLS (WinSyncWithPS, dessin dans la
   fenetre), l'etat, la page de codes, la traduction du clavier, le focus,
   les evenements du clavier (WM_CHAR, KeyboardEvent, lecture, vidage) et
-  de la souris (filtre, position), le marquage a la souris et la copie
+  de la souris (appui, relachement, glisser, double clic, filtre,
+  position : demande 207), le marquage a la souris et la copie
   dans le presse-papiers, le menu de la console, les entrees "seamless"
   et des VDM, les donnees 101 a 122, puis une vraie fenetre OS/2 : CMD.EXE
   lance dans une nouvelle session, montree dans une console (CON_SESSION,
@@ -154,13 +155,16 @@ Const
   SWP_SIZE = 1; SWP_MOVE = 2; SWP_ZORDER = 4; SWP_SHOW = 8;
   CON_VISIBLE = 1; CON_SESSION = 2; CON_KBD = 4;
   CS_FROZEN = 1; CS_MARKING = 2; CS_SELECTED = 4;
-  WM_COMMAND = $0020; WM_MOUSEMOVE = $0070; WM_BUTTON1DOWN = $0071; WM_BUTTON1UP = $0072; WM_CHAR = $007A;
+  WM_COMMAND = $0020; WM_MOUSEMOVE = $0070; WM_BUTTON1DOWN = $0071; WM_BUTTON1UP = $0072; WM_BUTTON1DBLCLK = $0073; WM_CHAR = $007A;
   WM_USER = $1000;
   KC_CHAR = 1; KC_SCANCODE = 4;
   CF_TEXT = 1; CFI_POINTER = $400;
 
 Var
   Ok, Fail, R, R2, I, N, A, B, P, Hmod, Hab, Hmq, Hc, Hc2, Hvps, Frame, Client, Frame2, Client2, S, Pid : LongInt;
+  { largeur d'une cellule de la console : 7 points quand les 80 colonnes
+    ne tiennent pas en 8 points (ecran de 640 points), comme PMVIOP }
+  CellW : LongInt;
   Info, Info2 : Array[0..15] Of LongInt;
   Kk : Array[0..15] Of Byte;
   Xt : Array[0..255] Of Byte;
@@ -357,9 +361,15 @@ Begin
   End;
 End;
 
+{ point de la cellule (Row, Col) dans la zone client de la console : le
+  texte est cale en haut (bande libre en bas quand la zone est plus
+  haute que les lignes) }
 Function Cell(Row, Col : LongInt) : LongInt;
+Var Rc : Array[0..3] Of LongInt;
 Begin
-  Cell := (Col * 8 + 2) Or (((24 - Row) * 16 + 4) Shl 16);
+  Rc[3] := 25 * 16;
+  R2 := WinQueryWindowRect(Client, LongInt(@Rc));
+  Cell := (Col * CellW + 2) Or ((Rc[3] - (Row + 1) * 16 + 4) Shl 16);
 End;
 
 { fenetre AVIO d'un programme : WM_PAINT redessine le PS (VioShowPS) ;
@@ -425,6 +435,8 @@ BEGIN
   Hab := WinInitialize(0);
   Hmq := WinCreateMsgQueue(Hab, 0);
   ScrH := WinQuerySysValue(HWND_DESKTOP, 21);
+  CellW := 8;
+  If 80 * 8 + 8 > WinQuerySysValue(HWND_DESKTOP, 20) Then CellW := 7;
   R := WinInitShield(Hab, Hmq);
   Check('WinInitShield, HMQTaskmgr, HMyModuleHandle', (R = 1) And (HMQTaskmgr = Hmq) And (HMyModuleHandle = Hmod));
 
@@ -523,10 +535,40 @@ BEGIN
   Pump(200);
   A := WinConsoleQueuedPointerEvents(Hc);
   R := WinConsoleReadPointerEvent(Hc, LongInt(@Info2), 0);
-  Check('bouton 1 dans la fenetre -> WinConsoleReadPointerEvent (ligne 5, colonne 10)', (A = 1) And (R = 0) And
+  Check('bouton 1 dans la fenetre -> WinConsoleReadPointerEvent (ligne 5, colonne 10)', (A = 2) And (R = 0) And
         (RdW(LongInt(@Info2)) = 4) And (RdW(LongInt(@Info2) + 6) = 5) And (RdW(LongInt(@Info2) + 8) = 10));
+  R := WinConsoleReadPointerEvent(Hc, LongInt(@Info2), 0);
+  Check('relachement du bouton 1 -> evenement 0 (demande 207)', (R = 0) And (RdW(LongInt(@Info2)) = 0) And
+        (RdW(LongInt(@Info2) + 6) = 5) And (RdW(LongInt(@Info2) + 8) = 10));
+  { glisser : appui, deux deplacements bouton tenu (fondus en un), relachement }
+  R2 := WinPostMsg(Client, WM_BUTTON1DOWN, Cell(2, 4), 0);
+  R2 := WinPostMsg(Client, WM_MOUSEMOVE, Cell(3, 6), 0);
+  R2 := WinPostMsg(Client, WM_MOUSEMOVE, Cell(4, 8), 0);
+  R2 := WinPostMsg(Client, WM_BUTTON1UP, Cell(4, 8), 0);
+  Pump(200);
+  A := WinConsoleQueuedPointerEvents(Hc);
+  R := WinConsoleReadPointerEvent(Hc, LongInt(@Info2), 0);
+  R2 := WinConsoleReadPointerEvent(Hc, LongInt(@Info2) + 12, 0);
+  Check('glisser : appui (4), deplacement bouton tenu (2) en (4, 8), relachement (0)', (A = 3) And (R = 0) And (R2 = 0) And
+        (RdW(LongInt(@Info2)) = 4) And (RdW(LongInt(@Info2) + 12) = 2) And (RdW(LongInt(@Info2) + 18) = 4) And
+        (RdW(LongInt(@Info2) + 20) = 8) And (WinConsoleReadPointerEvent(Hc, LongInt(@Info2), 0) = 0) And
+        (RdW(LongInt(@Info2)) = 0));
+  { double clic : PMWIN envoie WM_BUTTON1DBLCLK pour le second appui }
+  R2 := WinPostMsg(Client, WM_BUTTON1DOWN, Cell(6, 2), 0);
+  R2 := WinPostMsg(Client, WM_BUTTON1UP, Cell(6, 2), 0);
+  R2 := WinPostMsg(Client, WM_BUTTON1DBLCLK, Cell(6, 2), 0);
+  R2 := WinPostMsg(Client, WM_BUTTON1UP, Cell(6, 2), 0);
+  Pump(200);
+  A := WinConsoleQueuedPointerEvents(Hc);
+  R := WinConsoleReadPointerEvent(Hc, LongInt(@Info2), 0);
+  R := WinConsoleReadPointerEvent(Hc, LongInt(@Info2) + 12, 0);
+  R2 := WinConsoleReadPointerEvent(Hc, LongInt(@Info2) + 24, 0);
+  Check('double clic : WM_BUTTON1DBLCLK = second appui (4, 0, 4, 0)', (A = 4) And (R = 0) And (R2 = 0) And
+        (RdW(LongInt(@Info2)) = 4) And (RdW(LongInt(@Info2) + 12) = 0) And (RdW(LongInt(@Info2) + 24) = 4) And
+        (WinConsoleReadPointerEvent(Hc, LongInt(@Info2), 0) = 0) And (RdW(LongInt(@Info2)) = 0));
   R := WinConsoleGetPtrPos(Hc, LongInt(@Info2));
-  Check('WinConsoleGetPtrPos (5, 10)', (R = 0) And (RdW(LongInt(@Info2)) = 5) And (RdW(LongInt(@Info2) + 2) = 10));
+  { position du dernier evenement : celle du double clic }
+  Check('WinConsoleGetPtrPos (6, 2)', (R = 0) And (RdW(LongInt(@Info2)) = 6) And (RdW(LongInt(@Info2) + 2) = 2));
   WrW(LongInt(@Info2), 7); WrW(LongInt(@Info2) + 2, 40);
   R := WinConsoleSetPtrPos(Hc, LongInt(@Info2));
   R2 := WinConsoleGetPtrPos(Hc, LongInt(@Info2) + 8);
@@ -540,7 +582,7 @@ BEGIN
   R2 := WinPostMsg(Client, WM_BUTTON1DOWN, Cell(3, 3), 0);
   R2 := WinPostMsg(Client, WM_BUTTON1UP, Cell(3, 3), 0);
   Pump(200);
-  Check('filtre : seul le clic est garde', WinConsoleQueuedPointerEvents(Hc) = 1);
+  Check('filtre : seuls l''appui et le relachement sont gardes', WinConsoleQueuedPointerEvents(Hc) = 2);
   R := WinConsoleFlushPointerEvents(Hc);
   Check('WinConsoleFlushPointerEvents', (R = 0) And (WinConsoleQueuedPointerEvents(Hc) = 0) And
         (WinConsoleReadPointerEvent(Hc, LongInt(@Info2), 0) = 232));
@@ -624,7 +666,7 @@ BEGIN
   Hv3 := 0;
   R := WinDestroyWindow(Frame3);
   Check('VioAssociate(0), VioDestroyPS, WinDestroyWindow', (A = 0) And (B = 0) And (R <> 0));
-  A := WinSetWindowPos(Frame, HWND_TOP, 0, 0, 40 * 8 + 8, 10 * 16 + 28, SWP_SIZE);
+  A := WinSetWindowPos(Frame, HWND_TOP, 0, 0, 40 * CellW + 8, 10 * 16 + 28, SWP_SIZE);
   Pump(200);
   R := QueryConsole(Hc, LongInt(@Info));
   Check('console redimensionnee : WM_SIZE -> 10 lignes, 40 colonnes visibles', (R = 0) And (Info[9] = 10) And
