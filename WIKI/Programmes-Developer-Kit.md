@@ -2090,6 +2090,10 @@ Le dossier <b>Developer Kit</b> contient l'objet <b>Zero Turbo Pascal</b> (TURBO
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TURBO_DOSSIER.png" width="400" alt="L'objet Zero Turbo Pascal dans le dossier Developer Kit"><br><i>L'objet Zero Turbo Pascal dans le dossier Developer Kit</i></td>
 		<td></td>
 
+<b>Corrigé (demande 211).</b> <code>TURBO /?</code> (ou <code>-?</code>, <code>/H</code>, <code>/AIDE</code>, <code>/HELP</code>) tapé à l'invite de commandes affiche maintenant l'aide de la ligne de commande en texte et rend l'invite, sans ouvrir l'EDI : syntaxe <code>TURBO [fichier...] [/TEST] [/?]</code>, rôle de chaque option, bureau rouvert sans fichier (case Bureau de Options, Environnement, Préférences), configuration TURBO.TP, emplacement d'OS2PC.EXE, touches principales et exemples. Une option inconnue est refusée (<code>TURBO : option inconnue : /x (TURBO /? pour l'aide).</code>, code de retour 1) au lieu d'être ignorée. <code>HELP TURBO</code> donne la même aide. Essai (QEMU, invite de commandes plein écran) : <code>turbo /?</code> et <code>turbo /x</code>.
+
+<img width="720" height="400" alt="TURBO /? dans une session OS/2 plein écran" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TURBO_AIDE.png" />
+
 ## Boréal Pascal (BP.PAS)
 
 Le dossier <b>Developer Kit</b> contient l'objet <b>Boréal Pascal</b> (BP.EXE, source [BP.PAS](https://github.com/gladir/OS2-0/blob/main/BP.PAS), un seul fichier d'environ 19 000 lignes compilé par OS2PC ; icône d'un écran bleu à la barre de menus grise, avec la fenêtre cyan du navigateur et son arbre d'héritage) : un <b>environnement de développement intégré en mode texte</b> (80 × 25) à la façon de BP.EXE, l'EDI de Borland Pascal 7, traduit en français, qui compile avec <b>OS2PC</b>. Il reprend tout ce que fait <a href="#zero-turbo-pascal-turbo">Zero Turbo Pascal</a> (d'où il est dérivé) et y ajoute ce que BP.EXE avait de plus que l'EDI de Turbo Pascal 7 : surtout le <b>navigateur d'objets</b> (ObjectBrowser), avec la référence croisée complète de chaque identificateur, mais aussi le menu système, les cibles mode réel / mode protégé / Windows, la compilation des programmes à unités, l'ouverture du fichier sous le curseur et les navigateurs gardés dans le bureau. Il tourne dans une session OS/2 plein écran (<code>BP</code> depuis l'invite de commandes) ou dans une fenêtre OS/2 du bureau (l'objet du Developer Kit). Version 7.0 ; la boîte À propos est verte, comme celle de l'EDI d'origine, avec son propre texte.
@@ -2168,6 +2172,10 @@ Comme l'ObjectBrowser de Borland Pascal, le navigateur parcourt les unités, les
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_CIBLE_CD.png" width="400" alt="Cible MS-DOS mode réel : explication dans la fenêtre Messages"><br><i>Cible -CD : OS2PC hôte seulement, expliqué dans Messages</i></td>
 	</tr>
 </table>
+
+<b>Corrigé (demande 211).</b> <code>BP /?</code> (ou <code>-?</code>, <code>/H</code>, <code>/AIDE</code>, <code>/HELP</code>) affiche maintenant l'aide de la ligne de commande en texte, sans ouvrir l'EDI : syntaxe <code>BP [fichier...] [/TEST] [/NAVTEST:fichier [/TRACE[:NOM]]] [/?]</code>, rôle de chaque option, bureau rouvert avec ses navigateurs, configuration BP.TP, emplacement d'OS2PC.EXE, menus du navigateur d'objets et exemples ; l'aide tient dans un écran de 25 lignes. Une option inconnue est refusée (<code>BP : option inconnue : /zz (BP /? pour l'aide).</code>, code de retour 1) ; <code>/TEST</code>, <code>/NAVTEST:</code> et <code>/TRACE[:NOM]</code> sont acceptées comme avant. BP entre aussi dans la liste des commandes externes de <code>HELP</code> (CMD.EXE) et <code>HELP BP</code> donne la même aide. Essai (QEMU, invite de commandes plein écran) : <code>bp /?</code>, <code>bp /zz</code>, <code>bp /navtest:nul /trace:XX /qq</code> (seul <code>/qq</code> est refusé) et <code>help bp</code>.
+
+<img width="720" height="400" alt="BP /? dans une session OS/2 plein écran" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_AIDE.png" />
 
 ## Zero QuickPascal (QP.PAS)
 

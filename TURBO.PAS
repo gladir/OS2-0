@@ -11,9 +11,11 @@
 
   Syntaxe :
 
-    TURBO [fichier...] [/TEST]
+    TURBO [fichier...] [/TEST] [/?]
 
     fichier   sources ouverts chacun dans une fenetre d'edition
+    /?        aide de la ligne de commande en texte (aussi /H, /AIDE),
+              sans ouvrir l'EDI ; une option inconnue est refusee
     /TEST     essais automatiques (editeur, recherche, expressions,
               aide, compilation d'un programme correct et d'un programme
               qui contient une erreur volontaire) ; resultat sur le port
@@ -13077,6 +13079,52 @@ Begin
   OpenMask := '*.PAS';
 End;
 
+{ TURBO /? : aide de la ligne de commande en texte, sans ouvrir l'EDI
+  (demande 211) ; une option inconnue est refusee de la meme facon }
+Procedure CliHelp;
+Begin
+  WriteLn('TURBO - Zero Turbo Pascal : EDI en mode texte fa'#135'on Turbo Pascal 7');
+  WriteLn('        (compilateur OS2PC)');
+  WriteLn;
+  WriteLn('Syntaxe : TURBO [fichier...] [/TEST] [/?]');
+  WriteLn;
+  WriteLn('  fichier   source ouvert dans une fen'#136'tre d'''#130'dition ; .PAS est ajout'#130' si le');
+  WriteLn('            nom n''a pas d''extension et n''existe pas tel quel');
+  WriteLn('  /TEST     essais automatiques (r'#130'sultats sur le port s'#130'rie COM1), puis fin');
+  WriteLn('  /?        cette aide (aussi /H, /AIDE) sans ouvrir l''EDI');
+  WriteLn;
+  WriteLn('Sans fichier, le bureau de la session pr'#130'c'#130'dente est rouvert (case Bureau');
+  WriteLn('de Options, Environnement, Pr'#130'f'#130'rences), sinon une fen'#136'tre vide.');
+  WriteLn('Configuration : TURBO.TP du r'#130'pertoire courant, sinon celui de TURBO.EXE.');
+  WriteLn('Compilateur   : OS2PC.EXE du r'#130'pertoire de TURBO.EXE, sinon C:\OS2PC.EXE.');
+  WriteLn('Dans l''EDI : F1 aide, F10 menus, Ctrl+F9 compiler et ex'#130'cuter, Alt+X quitter.');
+  WriteLn;
+  WriteLn('Exemples : TURBO   TURBO HELLO   TURBO C:\PASCAL\DEMO.PAS UNITE.PAS');
+End;
+
+Procedure CliArgs;
+Var K : LongInt; S : String;
+Begin
+  For K := 1 To ParamCount Do
+  Begin
+    S := UpStr(ParamStr(K));
+    If (S = '/?') Or (S = '-?') Or (S = '/H') Or (S = '-H') Or (S = '/AIDE') Or (S = '/HELP') Or (S = '--HELP') Then
+    Begin
+      CliHelp;
+      Halt(0);
+    End;
+  End;
+  For K := 1 To ParamCount Do
+  Begin
+    S := UpStr(ParamStr(K));
+    If (S <> '') And (S[1] = '/') And (S <> '/TEST') Then
+    Begin
+      WriteLn('TURBO : option inconnue : ' + ParamStr(K) + ' (TURBO /? pour l''aide).');
+      Halt(1);
+    End;
+  End;
+End;
+
 Var
   Mi : Array[0..17] Of Word;
   Ev0 : TEvent;
@@ -13085,6 +13133,7 @@ Var
   HasFile : Boolean;
 
 BEGIN
+  CliArgs;
   FileMode := 2;
   TestMode := False;
   For ArgI := 1 To ParamCount Do

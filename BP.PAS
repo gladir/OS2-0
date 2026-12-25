@@ -12,9 +12,11 @@
 
   Syntaxe :
 
-    BP [fichier...] [/TEST] [/NAVTEST:fichier [/TRACE[:NOM]]]
+    BP [fichier...] [/TEST] [/NAVTEST:fichier [/TRACE[:NOM]]] [/?]
 
     fichier   sources ouverts chacun dans une fenetre d'edition
+    /?        aide de la ligne de commande en texte (aussi /H, /AIDE),
+              sans ouvrir l'EDI ; une option inconnue est refusee
     /TEST     essais automatiques (editeur, recherche, expressions,
               aide, compilation d'un programme correct, d'un programme
               qui contient une erreur volontaire et d'un programme a
@@ -19277,6 +19279,56 @@ Begin
   OpenMask := '*.PAS';
 End;
 
+{ BP /? : aide de la ligne de commande en texte, sans ouvrir l'EDI
+  (demande 211) ; une option inconnue est refusee de la meme facon }
+Procedure CliHelp;
+Begin
+  WriteLn('BP - Bor'#130'al Pascal : EDI texte fa'#135'on Borland Pascal 7 et navigateur d''objets');
+  WriteLn;
+  WriteLn('Syntaxe : BP [fichier...] [/TEST] [/NAVTEST:fichier [/TRACE[:NOM]]] [/?]');
+  WriteLn;
+  WriteLn('  fichier   source ouvert dans une fen'#136'tre d'''#130'dition ; .PAS est ajout'#130' si le');
+  WriteLn('            nom n''a pas d''extension et n''existe pas tel quel');
+  WriteLn('  /TEST     essais automatiques (r'#130'sultats sur le port s'#130'rie COM1), puis fin');
+  WriteLn('  /NAVTEST:fichier  analyse le projet comme le navigateur d''objets et '#130'crit sur');
+  WriteLn('            COM1 les fichiers, lignes, symboles, r'#130'f'#130'rences et la dur'#130'e');
+  WriteLn('  /TRACE[:NOM]  avec /NAVTEST : modules et inclusions lus (et chaque ligne des');
+  WriteLn('            fichiers dont le nom commence par NOM)');
+  WriteLn('  /?        cette aide (aussi /H, /AIDE) sans ouvrir l''EDI');
+  WriteLn;
+  WriteLn('Sans fichier : bureau pr'#130'c'#130'dent rouvert, navigateurs compris (case Bureau de');
+  WriteLn('Options, Environnement, Pr'#130'f'#130'rences), sinon une fen'#136'tre vide.');
+  WriteLn('Configuration : BP.TP du r'#130'pertoire courant, sinon celui de BP.EXE.');
+  WriteLn('Compilateur   : OS2PC.EXE du r'#130'pertoire de BP.EXE, sinon C:\OS2PC.EXE.');
+  WriteLn('Dans l''EDI : F1 aide, F10 menus, Ctrl+F9 ex'#130'cuter, Alt+X quitter ; navigateur');
+  WriteLn('d''objets : menu Chercher, Objets / Unit'#130's / Globaux / Symbole.');
+  WriteLn('Exemples : BP   BP HELLO   BP /NAVTEST:C:\PROJET\MB.PAS');
+End;
+
+Procedure CliArgs;
+Var K : LongInt; S : String;
+Begin
+  For K := 1 To ParamCount Do
+  Begin
+    S := UpStr(ParamStr(K));
+    If (S = '/?') Or (S = '-?') Or (S = '/H') Or (S = '-H') Or (S = '/AIDE') Or (S = '/HELP') Or (S = '--HELP') Then
+    Begin
+      CliHelp;
+      Halt(0);
+    End;
+  End;
+  For K := 1 To ParamCount Do
+  Begin
+    S := UpStr(ParamStr(K));
+    If (S <> '') And (S[1] = '/') And (S <> '/TEST') And (Copy(S, 1, 9) <> '/NAVTEST:') And
+       (S <> '/TRACE') And (Copy(S, 1, 7) <> '/TRACE:') Then
+    Begin
+      WriteLn('BP : option inconnue : ' + ParamStr(K) + ' (BP /? pour l''aide).');
+      Halt(1);
+    End;
+  End;
+End;
+
 Var
   Mi : Array[0..17] Of Word;
   Ev0 : TEvent;
@@ -19285,6 +19337,7 @@ Var
   HasFile : Boolean;
 
 BEGIN
+  CliArgs;
   FileMode := 2;
   TestMode := False;
   For ArgI := 1 To ParamCount Do

@@ -8554,6 +8554,9 @@ Compiler se choisit par le menu ou par un clic sur la ligne d'etat.
 TURBO /TEST : 61 essais (editeur, recherche, evaluateur, aide,
 compilation et execution par OS2PC, Grep, position d'une erreur) sur
 COM1.
+Corrige (demande 211) : TURBO /? (ou /H, /AIDE) affiche l'aide de la
+ligne de commande en texte, sans ouvrir l'EDI ; une option inconnue est
+refusee ("TURBO : option inconnue") ; HELP TURBO donne la meme aide.
 
 Boreal Pascal (BP.EXE, dossier Developer Kit)
 ---------------------------------------------
@@ -8585,6 +8588,10 @@ tout Zero Turbo Pascal et ajoute :
     le bureau BP.DSK garde aussi les navigateurs ouverts.
 BP /TEST : 88 essais sur COM1 (ceux de TURBO, un programme a unite
 compile et execute, le navigateur, le bureau, la cible -CD).
+Corrige (demande 211) : BP /? (ou /H, /AIDE) affiche l'aide de la ligne
+de commande en texte (un ecran), sans ouvrir l'EDI ; une option
+inconnue est refusee ("BP : option inconnue") ; BP est dans la liste de
+HELP et HELP BP donne la meme aide.
 
 OS2-Zero Debugger : /ARRET:Main (corrige)
 -----------------------------------------
