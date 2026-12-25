@@ -8211,6 +8211,25 @@ affectaient sans le savoir un texte trop long a un String[n] (24 sources :
 SSHSRV, WEBSRV, PMREXX, ZPSHELL, CLEORIUM, COBOLC, MODULA2C...) ont leur
 String[n] agrandi et gardent le meme comportement.
 
+OS2PC : programmes Borland Pascal 7 en mode reel (nouveau, demande 205)
+------------------------------------------------------------------------
+La cible DOS 16 bits (OS2PC -CD) compile maintenant des programmes ecrits
+pour Borland Pascal 7 : dizaines d'unites (Uses de l'interface et de
+l'implementation, ordre d'initialisation de Borland Pascal, un segment de
+code par unite, noms tronques a 8.3, Unite.Nom), fichiers objets {$L} au
+format OMF (TASM, MASM), unite Overlay (sans vrai chargement a la
+demande), procedures Interrupt a parametres, PtrRec(P).Seg, Ofs/Seg dans
+les constantes typees, 'Texte'^Z, et l'assembleur integre de Borland
+Pascal (@@1, RET far, CALL NEAR PTR, donnees dans le segment de code,
+Type(ES:[DI]).Champ, @Result, constantes 0101b...). Option
+--dosroot=REP : racine des chemins DOS absolus ({$I C:\...}) quand OS2PC
+tourne sous Linux. Banc d'essai : le depot MonsterBook de l'auteur,
+compile sans modification ; le programme principal passe ses 143 unites
+et ses 7 fichiers objets mais fait 2,2 Mo de code (il faudrait les
+recouvrements de Borland Pascal) ; PC.EXE (compilateur Pascal de
+MonsterBook, 88 unites) tourne dans une Fenetre DOS d'OS2-Zero. Les
+objets ne sont pas encore acceptes par la cible -CD.
+
 Pascal Developer : Ctrl+F9 qui ne faisait que compiler (corrige)
 ----------------------------------------------------------------
 Une demande recue pendant la compilation lancee par Ctrl+F9 (un autre
