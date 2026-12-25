@@ -2092,7 +2092,7 @@ Le dossier <b>Developer Kit</b> contient l'objet <b>Zero Turbo Pascal</b> (TURBO
 
 <b>Corrigé (demande 211).</b> <code>TURBO /?</code> (ou <code>-?</code>, <code>/H</code>, <code>/AIDE</code>, <code>/HELP</code>) tapé à l'invite de commandes affiche maintenant l'aide de la ligne de commande en texte et rend l'invite, sans ouvrir l'EDI : syntaxe <code>TURBO [fichier...] [/TEST] [/?]</code>, rôle de chaque option, bureau rouvert sans fichier (case Bureau de Options, Environnement, Préférences), configuration TURBO.TP, emplacement d'OS2PC.EXE, touches principales et exemples. Une option inconnue est refusée (<code>TURBO : option inconnue : /x (TURBO /? pour l'aide).</code>, code de retour 1) au lieu d'être ignorée. <code>HELP TURBO</code> donne la même aide. Essai (QEMU, invite de commandes plein écran) : <code>turbo /?</code> et <code>turbo /x</code>.
 
-<img width="720" height="400" alt="TURBO /? dans une session OS/2 plein écran" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TURBO_AIDE.png" />
+<img width="720" height="400" alt="TURBO /? dans une session OS/2 plein écran" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TURBO_LIGNECMD.png" />
 
 ## Boréal Pascal (BP.PAS)
 
@@ -2175,7 +2175,7 @@ Comme l'ObjectBrowser de Borland Pascal, le navigateur parcourt les unités, les
 
 <b>Corrigé (demande 211).</b> <code>BP /?</code> (ou <code>-?</code>, <code>/H</code>, <code>/AIDE</code>, <code>/HELP</code>) affiche maintenant l'aide de la ligne de commande en texte, sans ouvrir l'EDI : syntaxe <code>BP [fichier...] [/TEST] [/NAVTEST:fichier [/TRACE[:NOM]]] [/?]</code>, rôle de chaque option, bureau rouvert avec ses navigateurs, configuration BP.TP, emplacement d'OS2PC.EXE, menus du navigateur d'objets et exemples ; l'aide tient dans un écran de 25 lignes. Une option inconnue est refusée (<code>BP : option inconnue : /zz (BP /? pour l'aide).</code>, code de retour 1) ; <code>/TEST</code>, <code>/NAVTEST:</code> et <code>/TRACE[:NOM]</code> sont acceptées comme avant. BP entre aussi dans la liste des commandes externes de <code>HELP</code> (CMD.EXE) et <code>HELP BP</code> donne la même aide. Essai (QEMU, invite de commandes plein écran) : <code>bp /?</code>, <code>bp /zz</code>, <code>bp /navtest:nul /trace:XX /qq</code> (seul <code>/qq</code> est refusé) et <code>help bp</code>.
 
-<img width="720" height="400" alt="BP /? dans une session OS/2 plein écran" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_AIDE.png" />
+<img width="720" height="400" alt="BP /? dans une session OS/2 plein écran" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_LIGNECMD.png" />
 
 ## Zero QuickPascal (QP.PAS)
 
