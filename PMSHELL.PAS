@@ -38576,7 +38576,53 @@ Begin
   End;
 End;
 
+{ PMSHELL /? : aide en texte dans la session de commandes qui l'a lance,
+  sans ouvrir Presentation Manager (comme SOUND /?) ; un parametre inconnu
+  est refuse de la meme facon. Le noyau lance le PROTSHELL sans parametre :
+  le bureau du demarrage n'est pas touche. }
+Procedure ShellHelp;
+Begin
+  WriteLn('PMSHELL - Workplace Shell d''OS2-Zero (bureau de Presentation Manager)');
+  WriteLn;
+  WriteLn('Syntaxe : PMSHELL [/?]');
+  WriteLn;
+  WriteLn('  (sans param'#138'tre)  ouvre le bureau : dossiers, ic'#147'nes, LaunchPad,');
+  WriteLn('                     menus contextuels, sons du syst'#138'me.');
+  WriteLn('  /?  (ou /H, /AIDE) affiche cette aide sans ouvrir le bureau.');
+  WriteLn;
+  WriteLn('Le bureau est lanc'#130' au d'#130'marrage par CONFIG.SYS :');
+  WriteLn('  PROTSHELL=C:\PMSHELL.EXE        processeur de commandes (relanc'#130' '#133' sa fin)');
+  WriteLn('  SET RUNWORKPLACE=C:\PMSHELL.EXE');
+  WriteLn('R'#130'glages lus au d'#130'marrage :');
+  WriteLn('  SET LANGUAGE=xx                 langue du bureau (FR, EN, DE, ES...)');
+  WriteLn('  SET PMRESOLUTION=1024x768x16    r'#130'solution, si OS2.INI (PM_Display,');
+  WriteLn('                                  RESOLUTION) n''en donne pas');
+  WriteLn('  C:\STARTUP.CMD (ou D:\)         lanc'#130' apr'#138's l''ouverture du bureau');
+  WriteLn('  C:\DESKTOP (D:\DESKTOP si C: est en lecture seule)  objets du bureau');
+  WriteLn('Ctrl+Alt+Suppr ouvre la bo'#140'te S'#130'curit'#130' du bureau.');
+End;
+
+Procedure ShellArgs;
+Var K : LongInt; S : String;
+Begin
+  For K := 1 To ParamCount Do
+  Begin
+    S := UpStr(ParamStr(K));
+    If (S = '/?') Or (S = '-?') Or (S = '/H') Or (S = '-H') Or (S = '/AIDE') Or (S = '/HELP') Or (S = '--HELP') Then
+    Begin
+      ShellHelp;
+      Halt(0);
+    End;
+  End;
+  If ParamCount > 0 Then
+  Begin
+    WriteLn('PMSHELL : param'#138'tre inconnu : ' + ParamStr(1) + ' (PMSHELL /? pour l''aide).');
+    Halt(1);
+  End;
+End;
+
 BEGIN
+  ShellArgs;
   Creating := -1; MenuH := 0; Desk := 0; DragItem := -1; Dragging := 0; MenuItem := -1; MenuView := 0;
   ItemBuf := 0; ItemCap := 0; ViewBuf := 0; ViewCap := 0; EntBuf := 0; EntCap := 0;
   DSrc := -1; DActive := 0; NoMenu := 0; PendSingle := -1; ObjN := 0; RnReg := False; RnFr := 0;

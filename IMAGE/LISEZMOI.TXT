@@ -1439,6 +1439,14 @@ IPFC et VIEW comprennent pour cela la balise :artwork name='x.bmp'
 [align=left|center|right] (images BMP de 1, 4 ou 8 bits non
 compressees, rangees dans le .INF ; reduites a la largeur du volet).
 Les listes numerotees ont maintenant une espace apres le numero.
+  Corrige (demande 211) : PMSHELL /? (ou /H, /AIDE) tape a l'invite
+de commandes affiche maintenant l'aide du bureau en texte (syntaxe,
+PROTSHELL et RUNWORKPLACE de CONFIG.SYS, SET LANGUAGE, SET
+PMRESOLUTION, STARTUP.CMD, C:\DESKTOP, Ctrl+Alt+Suppr) puis rend
+l'invite, sans ouvrir le bureau ; un parametre inconnu est refuse
+("PMSHELL : parametre inconnu"). HELP PMSHELL donne la meme aide et
+PMSHELL figure dans la liste des commandes de HELP. Le bureau du
+demarrage n'est pas touche : le noyau lance le PROTSHELL sans parametre.
 
 Ecran VESA et parametres du systeme
 -----------------------------------
