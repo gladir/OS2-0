@@ -18,8 +18,8 @@ Program ASTEROID;
   image en memoire (GpiDrawBits, seules les parties qui bougent sont
   recopiees), espace etoile avec une planete, asteroides en roches
   crateres, vaisseau en relief, tirs lumineux, explosions, panneau du
-  pointage, pause, bruitages (tir, explosions ; menu Options, Son),
-  barre d'etat et apparence d'OS/2.
+  pointage, pause, sons (demande 202 : voir plus bas), barre d'etat et
+  apparence d'OS/2.
 
   Regles du prototype : le vaisseau reste au centre et tourne ; les
   asteroides arrivent des bords en ligne droite ; un tir detruit un
@@ -29,10 +29,12 @@ Program ASTEROID;
   sont plus nombreux et plus rapides), le record de la seance, la souris.
 
   Clavier : fleches gauche et droite (tourner), Espace (tirer ; maintenue :
-  tir continu), P (pause), F2 (nouvelle partie), F1 (regles).
+  tir continu), P (pause), F2 (nouvelle partie), D (demonstration), F1
+  (regles).
   Souris : le vaisseau vise le pointeur, clic : tirer.
-  Parametres : /SEED:n ; /AUTO (le vaisseau joue seul : demonstration) ;
-  /NOSOUND (sans bruitages).
+  Parametres : /SEED:n ; /AUTO (demarre en mode Demonstration) ;
+  /NOSOUND (sans les sons) ; /TEST (essais sans fenetre, resultat sur le
+  port serie COM1 ; demande 202).
 
   Manette de jeu (menu Manette) : GAMEPAD.DLL est chargee au demarrage
   par DosLoadModule et ses fonctions sont cherchees par nom
@@ -44,19 +46,71 @@ Program ASTEROID;
   chaque tic de la minuterie du jeu (WM_TIMER, 40 ms) et GpClose en
   sortant. Commandes : stick gauche (ou droit) : le vaisseau vise la
   direction du stick (il tourne vers elle, plus ou moins vite selon la
-  sensibilite ; zone morte au centre) ; croix gauche et droite : tourner
-  (comme les fleches) ; A ou gachette droite (RT) : tirer, maintenu : tir
-  continu ; A reprend aussi apres une pause et rejoue apres la fin de la
-  partie ; Menu (Start) : pause ; Affichage (View/Back) : nouvelle
-  partie, confirmee dans le jeu par A (B ou Menu : non) si une partie est
-  en cours. Vibrations : une forte secousse quand le vaisseau est touche,
-  une petite pour un asteroide detruit (un peu plus forte pour un gros),
-  une breve a chaque nouvelle vague. Une manette debranchee pendant la
-  partie la met en pause avec un message ; rebranchee, Menu, A ou P
-  reprend. Reglages (en memoire, comme les autres options) : utiliser la
-  manette, vibrations, sensibilite lente, normale ou rapide (vitesse de
-  rotation), manette 1 a 4. Pendant une boite de message, la minuterie ne
-  fait rien (InDlg) et les vibrations sont coupees. }
+  sensibilite ; zone morte au centre) ; croix gauche et droite, ou LB et
+  RB : tourner (comme les fleches) ; A ou gachette droite (RT) : tirer,
+  maintenu : tir continu ; A reprend aussi apres une pause et rejoue apres
+  la fin de la partie ; Menu (Start) : pause ; Affichage (View/Back) :
+  nouvelle partie, confirmee dans le jeu par A (B ou Menu : non) si une
+  partie est en cours ; Y : demonstration (demande 202). Vibrations : une
+  forte secousse quand le vaisseau est touche, une petite pour un
+  asteroide detruit (un peu plus forte pour un gros), une breve a chaque
+  nouvelle vague ; aucune en demonstration. Une manette debranchee
+  pendant la partie la met en pause avec un message ; rebranchee, Menu, A
+  ou P reprend. Reglages : utiliser la manette, vibrations, sensibilite
+  lente, normale ou rapide (vitesse de rotation), manette 1 a 4. Pendant
+  une boite de message, la minuterie ne fait rien (InDlg) et les
+  vibrations sont coupees. La lecture de la manette (PadPoll) passe par
+  PadApply, que les essais /TEST appellent avec des etats fabriques.
+
+  Sons (demande 202). MDM.DLL (composant Multimedia) est chargee a
+  l'execution par DosLoadModule (point d'entree MDMPLAY), comme dans le
+  Billard et Hex 2048 (avant, elle etait importee) : sans elle, ou sans
+  carte son (MDMPLAY rend 5053, et le jeu cesse alors de l'appeler), le
+  jeu reste muet et rien n'attend. Les sons sont fabriques en memoire au
+  demarrage (8 bits, 11025 Hz, aucun fichier) : notes en onde
+  triangulaire et bruits (percussif, filtre, ou "tenu" : plus chaque
+  echantillon de bruit est tenu longtemps, plus le bruit est grave),
+  additionnes dans un accumulateur puis ramenes sur 8 bits. Tir (un
+  "piou" qui descend), asteroide brise (trois sons selon sa taille : un
+  gros est plus long et plus grave qu'un moyen, un moyen qu'un petit),
+  vaisseau detruit (grondement et note qui tombe), bouclier (le vaisseau
+  revient, protege : note qui monte en scintillant), vague finie (quatre
+  notes qui montent), nouvelle partie, partie finie (arpege descendant).
+  Le vaisseau d'origine ne se deplace pas (il reste au centre et n'a ni
+  propulsion ni hyperespace) : pas de son de propulsion ; les regles
+  n'ont pas de vie gagnee. Melange (comme le Billard) : les sons sont
+  places dans une ligne de temps (Live), au plus un tir et trois
+  asteroides brises par tic de 40 ms ; MDM ne jouant qu'un son a la fois,
+  le melange est rejoue a partir de maintenant avec la fin des sons deja
+  partis (tout de suite si rien ne jouait, sinon au plus un depart tous
+  les deux tics ; les deux tampons de sortie servent a tour de role).
+  Partie -> Sons coupe ou remet les sons (avant : Options -> Son).
+
+  Demonstration (demande 202, Partie -> Demonstration, D, Y de la
+  manette, ou /AUTO) : l'ordinateur pilote le vaisseau au rythme reel
+  (minuterie de 40 ms). A chaque tic, il cherche l'asteroide le plus
+  menacant : celui qui passera le plus pres du vaisseau (distance au
+  point le plus proche de sa trajectoire inferieure a son rayon plus une
+  marge) le plus tot ; a defaut, le plus proche. Il anticipe : le point
+  de visee est la ou l'asteroide sera quand le tir l'atteindra (trois
+  approximations du temps de vol, tir de 9 points par tic parti du nez a
+  24 points). Il tourne de 7 degres par tic au plus, tire quand il est
+  aligne a la taille apparente de l'asteroide pres et que le point de
+  rencontre est dans le ciel, et laisse de cote un asteroide deja vise par
+  un tir en vol. Il n'est pas parfait : un petit ecart de visee et un
+  temps de reaction tires au hasard a chaque nouvelle cible, si bien que
+  les vagues rapides finissent par l'emporter. La partie finie, la
+  suivante commence 4 s plus tard. Le titre devient "Asteroide -
+  Demonstration" et la barre d'etat le rappelle ; le record n'est pas
+  change par la demonstration. Un clic, une touche, un bouton (la croix,
+  ou le stick sorti de sa zone morte) de la manette, ou une commande du
+  menu Partie l'arrete : une nouvelle partie attend le joueur.
+
+  Reglages (demande 202) : ASTEROID.INI, a cote d'ASTEROID.EXE (sons,
+  manette, vibrations, sensibilite, numero de la manette), lu au
+  demarrage et ecrit a chaque changement ; sur le CD-ROM (lecture
+  seule), l'ecriture echoue sans bruit. Aide -> Commandes resume la
+  souris, le clavier, la manette et la demonstration. }
 
 Const
   WM_SIZE = $0007; WM_COMMAND = $0020; WM_PAINT = $0023; WM_TIMER = $0024; WM_CLOSE = $0029; WM_QUIT = $002A;
@@ -75,15 +129,25 @@ Const
   CLR_DARKCYAN = 13; CLR_BROWN = 14; CLR_PALEGRAY = 15;
   VK_UP = $16; VK_PAUSE = $0D;
   CM_NEW = 101; CM_PAUSE = 102; CM_QUIT = 104;
-  CM_SOUND = 201;
   CM_RULES = 301; CM_ABOUT = 302;
+  { demande 202 : demonstration, sons (menu Partie), commandes }
+  CM_DEMO = 105; CM_SOUND = 106; CM_KEYS = 303;
   { menu Manette }
   CM_PADUSE = 401; CM_PADVIB = 402; CM_SENS1 = 411; CM_SENS2 = 412; CM_SENS3 = 413;
   CM_PAD1 = 421; CM_PAD2 = 422; CM_PAD3 = 423; CM_PAD4 = 424; CM_PADINFO = 431;
   { manette (GAMEPAD.DLL) : boutons de TGpState, zone morte du stick (visee) }
-  GB_A = $1; GB_B = $2; GB_VIEW = $40; GB_MENU = $80; GB_LEFT = $2000; GB_RIGHT = $4000;
+  GB_A = $1; GB_B = $2; GB_X = $4; GB_Y = $8; GB_LB = $10; GB_RB = $20; GB_VIEW = $40; GB_MENU = $80;
+  GB_LEFT = $2000; GB_RIGHT = $4000;
   GP_DZ = 12000;
-  SndRate = 11025;
+  { minuterie : 40 ms ; demonstration : partie suivante 4 s apres la fin,
+    rotation de 7 degres par tic au plus }
+  TickMs = 40; DemoWaitGame = 100; DemoRot = 7;
+  { sons (8 bits, 11025 Hz, MDM) }
+  SndRate = 11025; MCIERR_NO_CARD = 5053;
+  SN_SHOT = 0; SN_BIG = 1; SN_MED = 2; SN_SMALL = 3; SN_SHIP = 4; SN_SHIELD = 5; SN_WAVE = 6; SN_OVER = 7;
+  SN_START = 8; NSnd = 9;
+  AccMax = 22000; LiveMax = 44100;
+  MaxExpTick = 3;                  { asteroides brises entendus par tic }
   BW = 456; BH = 400; OX = 8; OY = 8;
   PnX = 472; PW = 146;
   CWant = 624; CHWant = 436;
@@ -130,10 +194,10 @@ Var
   Font : Array[0..4095] Of Byte;
   FontH : LongInt;
   Qmsg : Array[0..7] Of LongInt;
-  { bruitages }
-  SndBuf : Array[0..29999] Of Byte;
-  SndOfs, SndLen, SndPri : Array[0..15] Of LongInt;
-  NSndBuf, SndPrio, SndCur, SndEnd, SoundOn : LongInt;
+  { demande 202 : essais, demonstration, compteurs }
+  TestMode, InTick, ShotTick, ExpTick, NShots, NHits, NRumble : LongInt;
+  DemoTgt, DemoErr, DemoReact, DemoUntil : LongInt;
+  DemoCov : Array[0..MaxRock - 1] Of LongInt;   { asteroide deja vise jusqu'au tic }
 
 Function WinInitialize(Fl : LongInt) : LongInt; External 'PMWIN';
 Function WinCreateMsgQueue(Hab, N : LongInt) : LongInt; External 'PMWIN';
@@ -162,6 +226,13 @@ Function WinAlarm(HD, Typ : LongInt) : LongInt; External 'PMWIN';
 Function WinCalcFrameRect(H, P, FClient : LongInt) : LongInt; External 'PMWIN';
 Function VioGetFont(PInfo, H : LongInt) : LongInt; External 'VIOCALLS' Name 'VioGetFont';
 Function DosGetDateTime(P : LongInt) : LongInt; External 'DOSCALLS';
+Function WinSetWindowText(H, P : LongInt) : LongInt; External 'PMWIN';
+Function DosLoadModule(PObj, CbObj, PName, PHmod : LongInt) : LongInt; External 'DOSCALLS';
+Function DosQueryProcAddr(H, Ord, PName, PPfn : LongInt) : LongInt; External 'DOSCALLS';
+Function DosOpen(PName, PHf, PAction, Cb, Attr, Flags, Mode, PEa : LongInt) : LongInt; External 'DOSCALLS';
+Function DosRead(H, Buf, Cb, PActual : LongInt) : LongInt; External 'DOSCALLS';
+Function DosWrite(H, Buf, Cb, PActual : LongInt) : LongInt; External 'DOSCALLS';
+Function DosClose(H : LongInt) : LongInt; External 'DOSCALLS';
 
 { ==================================================================== }
 { Utilitaires                                                           }
@@ -251,9 +322,6 @@ Function WinReleasePS(Hps : LongInt) : LongInt; External 'PMWIN';
 { Manette de jeu : GAMEPAD.DLL chargee si elle est la                   }
 { ==================================================================== }
 
-Function DosLoadModule(PObj, CbObj, PName, PHmod : LongInt) : LongInt; External 'DOSCALLS';
-Function DosQueryProcAddr(H, Ord, PName, PPfn : LongInt) : LongInt; External 'DOSCALLS';
-
 Var
   InDlg : LongInt;                     { boite de message ouverte : minuterie au repos }
   GpMod, FnOpen, FnClose, FnCount, FnPoll, FnInfo, FnRumble, FnHosts : LongInt;
@@ -342,8 +410,9 @@ End;
   grande }
 Procedure PadRumble(L, R, T, Big : LongInt);
 Begin
-  If (PadOk = 0) Or (PadUse = 0) Or (PadVib = 0) Or (PadConn = 0) Then Exit;
+  If (PadOk = 0) Or (PadUse = 0) Or (PadVib = 0) Or (PadConn = 0) Or (AutoAll <> 0) Then Exit;
   If (RumbleT > 0) And (RumbleBig <> 0) And (Big = 0) Then Exit;
+  Inc(NRumble);
   Dummy := GpCall(FnRumble, PadIdx, L, R);
   RumbleT := T; RumbleBig := Big;
 End;
@@ -360,84 +429,331 @@ End;
 Function GpiDrawBits(Hps, PBits, Pbmi, N, P, Rop, Fl : LongInt) : LongInt; External 'PMGPI';
 
 { ==================================================================== }
-{ Bruitages (fabriques au demarrage, 8 bits, 11025 Hz, joues par MDM)   }
+{ Sons (demande 202) : fabriques en memoire (8 bits, 11025 Hz),         }
+{ melanges, joues par MDM.DLL chargee a l'execution                     }
 { ==================================================================== }
 
-Function MdmPlay(PData, Bytes, Rate, Bits, Ch : LongInt) : LongInt; External 'MDM' Name 'MDMPLAY';
-
-{ son N : onde carree de F1 vers F2 (Hz), duree Ms, volume Vol (0..100) }
-Procedure MakeTone(N, F1, F2, Ms, Vol : LongInt);
-Var K, Len, F, Ph, V, Env : LongInt;
+{ journal : port serie COM1 (mode /TEST) }
+Procedure ComLog(S : String);
+Var I, C : LongInt;
 Begin
-  Len := SndRate * Ms Div 1000;
-  If NSndBuf + Len > SizeOf(SndBuf) Then Exit;
-  SndOfs[N] := NSndBuf; SndLen[N] := Len; SndPri[N] := SndPrio;
-  Ph := 0;
+  S := S + Chr(13) + Chr(10);
+  For I := 1 To Length(S) Do
+  Begin
+    C := Ord(S[I]);
+    asm
+      mov dx,3FDh
+      mov ecx,100000
+    @w:
+      in al,dx
+      test al,20h
+      jnz @ok
+      dec ecx
+      jnz @w
+    @ok:
+      mov dx,3F8h
+      mov eax,C
+      out dx,al
+    end;
+  End;
+End;
+
+Var
+  SndBuf : Array[0..89999] Of Byte;     { les sons de base, a la suite }
+  SndOfs, SndLen : Array[0..NSnd - 1] Of LongInt;
+  NSndBuf, SoundOn, MdmFn, NoiseR, LpPrev : LongInt;
+  Acc : Array[0..AccMax - 1] Of LongInt; { accumulateur d'un son en fabrication }
+  AccLen : LongInt;
+  { ligne de temps du melange : l'indice 0 est le dernier depart de MDM
+    (LiveTicks tics plus tot) ; LiveEnd : fin des sons places }
+  Live : Array[0..LiveMax - 1] Of LongInt;
+  LiveOut : Array[0..2 * LiveMax - 1] Of Byte;  { deux tampons joues a tour de role }
+  LiveEnd, LiveTicks, LivePend, LiveMin, LiveCur, LiveLen, LivePeak, LivePlays, LiveFresh, NFastFlush : LongInt;
+  SndCount : Array[0..NSnd - 1] Of LongInt;    { sons places (essais) }
+
+{ onde triangulaire : phase sur 16 bits, amplitude Vol }
+Function Tri(Ph, Vol : LongInt) : LongInt;
+Begin
+  Ph := Ph And $FFFF;
+  If Ph < 32768 Then Tri := Ph * Vol Div 16384 - Vol
+  Else Tri := Vol - (Ph - 32768) * Vol Div 16384;
+End;
+
+Procedure AccClear(Ms : LongInt);
+Var K : LongInt;
+Begin
+  AccLen := SndRate * Ms Div 1000;
+  If AccLen > AccMax Then AccLen := AccMax;
+  For K := 0 To AccLen - 1 Do Acc[K] := 0;
+End;
+
+{ ajoute une note (ou un bruit) a l'accumulateur, a AtMs, pendant Ms ;
+  frequence de F1 a F2 ; Kind : 0 note percussive (decroissance rapide),
+  1 note tenue (attaque, puis extinction sur le dernier tiers), 2 bruit
+  percussif, 4 bruit filtre percussif, 5 bruit "tenu" (grondement) :
+  chaque valeur de bruit est tenue de F1 a F2 echantillons (plus c'est
+  long, plus c'est grave), decroissance lineaire }
+Procedure AccTone(AtMs, Ms, F1, F2, Vol, Kind : LongInt);
+Var K, I, St, Len, F, Ph, V, Env, Rel, H, Nv : LongInt;
+Begin
+  St := SndRate * AtMs Div 1000; Len := SndRate * Ms Div 1000;
+  If Len < 2 Then Exit;
+  Ph := 0; Rel := Len * 65 Div 100; H := 0; Nv := 0;
   For K := 0 To Len - 1 Do
   Begin
+    I := St + K;
+    If I >= AccLen Then Break;
     F := F1 + (F2 - F1) * K Div Len;
     Ph := (Ph + F * 65536 Div SndRate) And $FFFF;
-    If K < 40 Then Env := K * 255 Div 40 Else Env := 255 * (Len - K) Div (Len - 40 + 1);
-    If Ph < 32768 Then V := Vol Else V := -Vol;
-    If (Ph < 2048) Or ((Ph >= 32768) And (Ph < 34816)) Then V := V Div 2;
-    SndBuf[NSndBuf + K] := 128 + V * Env Div 255;
-  End;
-  NSndBuf := NSndBuf + Len;
-End;
-
-{ son N : bruit (explosion, choc) ; Hold : echantillons tenus (grave si grand) }
-Procedure MakeNoise(N, Ms, Vol, Hold : LongInt);
-Var K, Len, V, Env, R, H : LongInt;
-Begin
-  Len := SndRate * Ms Div 1000;
-  If NSndBuf + Len > SizeOf(SndBuf) Then Exit;
-  SndOfs[N] := NSndBuf; SndLen[N] := Len; SndPri[N] := SndPrio;
-  R := 12345; V := 0; H := 0;
-  For K := 0 To Len - 1 Do
-  Begin
-    If H <= 0 Then
+    If Kind = 1 Then
     Begin
-      R := (R * 1103515245 + 12345) And $7FFFFFFF;
-      V := ((R Shr 16) And 255) - 128;
-      H := Hold + K * Hold Div Len;
+      If K < 60 Then Env := K * 255 Div 60
+      Else If K > Rel Then Env := 255 * (Len - K) Div (Len - Rel)
+      Else Env := 255 - (K * 40 Div Len);
+    End
+    Else If Kind = 5 Then
+    Begin
+      Env := 255 * (Len - K) Div Len;
+      If K < 30 Then Env := Env * K Div 30;
+    End
+    Else
+    Begin
+      Env := 255 * (Len - K) Div Len;
+      Env := Env * Env Div 255;
+      If K < 16 Then Env := Env * K Div 16;
     End;
-    Dec(H);
-    If K < 30 Then Env := K * 255 Div 30 Else Env := 255 * (Len - K) Div (Len - 30 + 1);
-    Env := Env * Env Div 255;
-    SndBuf[NSndBuf + K] := 128 + V * Vol Div 128 * Env Div 255;
+    If Kind = 5 Then
+    Begin
+      If H <= 0 Then
+      Begin
+        NoiseR := (NoiseR * 1103515245 + 12345) And $7FFFFFFF;
+        Nv := ((NoiseR Shr 16) And 255) - 128;
+        H := F;
+        If H < 1 Then H := 1;
+      End;
+      Dec(H);
+      V := Nv * Vol Div 128;
+    End
+    Else If Kind >= 2 Then
+    Begin
+      NoiseR := (NoiseR * 1103515245 + 12345) And $7FFFFFFF;
+      V := (((NoiseR Shr 16) And 255) - 128) * Vol Div 128;
+      If Kind = 4 Then
+      Begin
+        { filtre passe-bas (moyenne glissante) : bruit plus doux }
+        LpPrev := (LpPrev * 3 + V * 2) Div 4;
+        V := LpPrev;
+      End;
+    End
+    Else V := Tri(Ph, Vol);
+    Acc[I] := Acc[I] + V * Env Div 255;
   End;
-  NSndBuf := NSndBuf + Len;
 End;
 
-{ heure en millisecondes (le son en cours se termine a SndEnd) }
-Function SndNow : LongInt;
-Var T : Array[0..15] Of Byte;
+{ l'accumulateur devient le son N (8 bits non signes) }
+Procedure AccBake(N : LongInt);
+Var K, V : LongInt;
 Begin
-  Dummy := DosGetDateTime(LongInt(@T));
-  SndNow := ((T[0] * 60 + T[1]) * 60 + T[2]) * 1000 + T[3] * 10;
-End;
-
-{ un nouveau son coupe celui qui joue : un son moins important (Pri)
-  n'interrompt pas un son plus important qui n'est pas termine }
-Procedure PlaySnd(N : LongInt);
-Var T : LongInt;
-Begin
-  If (SoundOn = 0) Or (SndLen[N] = 0) Then Exit;
-  T := SndNow;
-  If (SndPri[N] < SndCur) And (T < SndEnd) And (T >= SndEnd - 60000) Then Exit;
-  SndCur := SndPri[N];
-  SndEnd := T + SndLen[N] * 1000 Div SndRate;
-  Dummy := MdmPlay(LongInt(@SndBuf[SndOfs[N]]), SndLen[N], SndRate, 8, 1);
+  SndOfs[N] := NSndBuf; SndLen[N] := 0;
+  If NSndBuf + AccLen > SizeOf(SndBuf) Then Exit;
+  For K := 0 To AccLen - 1 Do
+  Begin
+    V := Acc[K];
+    If V > 127 Then V := 127;
+    If V < -127 Then V := -127;
+    SndBuf[NSndBuf + K] := 128 + V;
+  End;
+  SndLen[N] := AccLen;
+  NSndBuf := NSndBuf + AccLen;
 End;
 
 Procedure MakeSounds;
+Var K : LongInt;
 Begin
-  NSndBuf := 0;
-  SndPrio := 0; MakeTone(0, 1800, 700, 80, 40);          { tir }
-  SndPrio := 2; MakeNoise(1, 260, 110, 4);                { asteroide detruit }
-  SndPrio := 5; MakeNoise(2, 900, 120, 10);               { vaisseau touche }
-  SndPrio := 4; MakeTone(3, 330, 990, 400, 50);           { nouvelle vague }
-  SndPrio := 0;
+  NSndBuf := 0; NoiseR := 7177; LpPrev := 0;
+  { tir : un "piou" qui descend (deux partiels) et un petit claquement }
+  AccClear(110);
+  AccTone(0, 8, 0, 0, 40, 2);
+  AccTone(0, 100, 1900, 520, 90, 0);
+  AccTone(0, 60, 3800, 1040, 25, 0);
+  AccBake(SN_SHOT);
+  { asteroide brise : grondement d'autant plus long et grave qu'il est gros }
+  AccClear(600);
+  AccTone(0, 30, 0, 0, 70, 2);
+  AccTone(0, 600, 7, 16, 110, 5);
+  AccTone(0, 360, 120, 45, 80, 0);
+  AccBake(SN_BIG);
+  AccClear(380);
+  AccTone(0, 25, 0, 0, 65, 2);
+  AccTone(0, 380, 4, 8, 105, 5);
+  AccTone(0, 220, 210, 95, 70, 0);
+  AccBake(SN_MED);
+  AccClear(230);
+  AccTone(0, 20, 0, 0, 60, 2);
+  AccTone(0, 230, 2, 4, 100, 5);
+  AccTone(0, 130, 340, 160, 60, 0);
+  AccBake(SN_SMALL);
+  { vaisseau detruit : choc, long grondement et note qui tombe }
+  AccClear(1300);
+  AccTone(0, 40, 0, 0, 110, 2);
+  AccTone(0, 1300, 6, 22, 110, 5);
+  AccTone(0, 900, 300, 50, 75, 1);
+  AccTone(260, 520, 10, 18, 70, 5);
+  AccBake(SN_SHIP);
+  { bouclier : le vaisseau revient, protege (notes qui montent et
+    scintillent) }
+  AccClear(460);
+  AccTone(0, 420, 440, 1320, 55, 1);
+  AccTone(40, 400, 660, 1980, 30, 1);
+  For K := 0 To 5 Do AccTone(60 + K * 60, 30, 2200 + K * 200, 2400 + K * 200, 25, 0);
+  AccBake(SN_SHIELD);
+  { vague finie : do mi sol, puis do aigu avec sol tenus }
+  AccClear(780);
+  AccTone(0, 110, 523, 523, 65, 1);
+  AccTone(110, 110, 659, 659, 65, 1);
+  AccTone(220, 110, 784, 784, 65, 1);
+  AccTone(330, 440, 1047, 1047, 55, 1);
+  AccTone(330, 440, 784, 784, 30, 1);
+  AccBake(SN_WAVE);
+  { partie finie : arpege descendant, plus lent }
+  AccClear(1520);
+  AccTone(0, 240, 392, 392, 65, 1);
+  AccTone(260, 240, 330, 330, 65, 1);
+  AccTone(520, 240, 262, 262, 65, 1);
+  AccTone(780, 720, 196, 196, 70, 1);
+  AccBake(SN_OVER);
+  { nouvelle partie : mi si mi (quinte, octave) }
+  AccClear(520);
+  AccTone(0, 90, 330, 330, 60, 1);
+  AccTone(100, 90, 494, 494, 60, 1);
+  AccTone(200, 300, 659, 659, 60, 1);
+  AccTone(200, 300, 988, 988, 22, 1);
+  AccBake(SN_START);
+End;
+
+Procedure MdmInit;
+Var H : LongInt; Fail : Array[0..63] Of Byte;
+Begin
+  MdmFn := 0; H := 0;
+  If DosLoadModule(LongInt(@Fail), 64, Z('MDM'), LongInt(@H)) <> 0 Then Exit;
+  If DosQueryProcAddr(H, 0, Z('MDMPLAY'), LongInt(@MdmFn)) <> 0 Then MdmFn := 0;
+End;
+
+{ appel MDM : debut }
+Function MdmPlay(PData, Bytes, Rate, Bits, Ch : LongInt) : LongInt;
+Var F, R : LongInt;
+Begin
+  F := MdmFn; R := 0;
+  If F <> 0 Then
+    asm
+      push ebx
+      mov ebx,esp
+      mov eax,Ch
+      push eax
+      mov eax,Bits
+      push eax
+      mov eax,Rate
+      push eax
+      mov eax,Bytes
+      push eax
+      mov eax,PData
+      push eax
+      mov eax,F
+      call eax
+      mov esp,ebx
+      pop ebx
+      mov R,eax
+    end;
+  MdmPlay := R;
+End;
+{ appel MDM : fin }
+
+{ temps ecoule depuis le dernier depart de MDM (echantillons) }
+Function LiveNow : LongInt;
+Begin
+  LiveNow := LiveTicks * TickMs * SndRate Div 1000;
+End;
+
+{ place le son N dans le melange, DelayMs apres maintenant, au volume
+  Vol (256 : plein) ; SndFlush le fait entendre }
+Procedure SndAt(N, DelayMs, Vol : LongInt);
+Var K, At, I : LongInt;
+Begin
+  If (N < 0) Or (N >= NSnd) Then Exit;
+  Inc(SndCount[N]);
+  If (SoundOn = 0) Or ((MdmFn = 0) And (TestMode = 0)) Or (SndLen[N] = 0) Then Exit;
+  If Vol > 256 Then Vol := 256;
+  If Vol <= 0 Then Exit;
+  { plus rien ne joue : la ligne de temps repart de maintenant }
+  If (LivePend = 0) And (LiveNow >= LiveEnd) Then
+  Begin
+    For K := 0 To LiveEnd - 1 Do Live[K] := 0;
+    LiveEnd := 0; LiveTicks := 0; LiveFresh := 1;
+  End;
+  At := LiveNow + DelayMs * SndRate Div 1000;
+  If (LivePend = 0) Or (At < LiveMin) Then LiveMin := At;
+  LivePend := 1;
+  For K := 0 To SndLen[N] - 1 Do
+  Begin
+    I := At + K;
+    If I >= LiveMax Then Break;
+    Live[I] := Live[I] + (SndBuf[SndOfs[N] + K] - 128) * Vol Div 256;
+  End;
+  I := At + SndLen[N];
+  If I > LiveMax Then I := LiveMax;
+  If I > LiveEnd Then LiveEnd := I;
+End;
+
+{ joue le melange a partir de maintenant (avec la fin des sons deja
+  partis) ; l'indice 0 devient maintenant }
+Procedure SndFlush;
+Var S, K, V, L, Base, Pk : LongInt;
+Begin
+  If LivePend = 0 Then Exit;
+  If (LiveTicks < 2) And (LiveFresh = 0) Then Inc(NFastFlush);
+  S := LiveNow;
+  If LiveMin < S Then S := LiveMin;
+  If S < 0 Then S := 0;
+  If S > LiveEnd Then S := LiveEnd;
+  L := LiveEnd - S;
+  For K := 0 To L - 1 Do Live[K] := Live[K + S];
+  For K := L To LiveEnd - 1 Do Live[K] := 0;
+  LiveEnd := L; LiveTicks := 0; LivePend := 0; LiveFresh := 0;
+  Base := LiveCur * LiveMax; Pk := 0;
+  For K := 0 To L - 1 Do
+  Begin
+    V := Live[K];
+    If V > 127 Then V := 127;
+    If V < -127 Then V := -127;
+    If Abs(V) > Pk Then Pk := Abs(V);
+    LiveOut[Base + K] := 128 + V;
+  End;
+  LiveLen := L; LivePeak := Pk; Inc(LivePlays);
+  If (TestMode = 0) And (MdmFn <> 0) And (L > 0) Then
+  Begin
+    { sans carte son, MDM rend 5053 : on cesse de l'appeler }
+    If MdmPlay(LongInt(@LiveOut[Base]), L, SndRate, 8, 1) = MCIERR_NO_CARD Then MdmFn := 0;
+    LiveCur := 1 - LiveCur;
+  End;
+End;
+
+{ un son tout de suite : si rien ne jouait, il part aussitot (pendant un
+  tic, a la fin du tic, avec les autres sons du tic) }
+Procedure PlaySnd(N : LongInt);
+Begin
+  SndAt(N, 0, 256);
+  If (InTick = 0) And (LiveFresh <> 0) Then SndFlush;
+End;
+
+{ asteroide brise de rayon R : son selon la taille, au plus MaxExpTick
+  par tic }
+Procedure RockSnd(R : LongInt);
+Begin
+  If ExpTick >= MaxExpTick Then Exit;
+  Inc(ExpTick);
+  If R >= 18 Then PlaySnd(SN_BIG)
+  Else If R >= 13 Then PlaySnd(SN_MED)
+  Else PlaySnd(SN_SMALL);
 End;
 
 Procedure WrL(A, V : LongInt);
@@ -1014,6 +1330,7 @@ Begin
   OutTxt(PnX, 316, 'Souris : viser', CLR_DARKGRAY, CLR_PALEGRAY);
   OutTxt(PnX, 332, 'Clic : tirer', CLR_DARKGRAY, CLR_PALEGRAY);
   OutTxt(PnX, 348, 'P : pause', CLR_DARKGRAY, CLR_PALEGRAY);
+  OutTxt(PnX, 364, 'D : d' + Chr(130) + 'monstration', CLR_DARKGRAY, CLR_PALEGRAY);
   DrawPadLine;
 End;
 
@@ -1040,6 +1357,7 @@ End;
 
 Procedure Redraw;
 Begin
+  If Client = 0 Then Exit;
   Dummy := WinInvalidateRect(Client, 0, 0);
 End;
 
@@ -1070,6 +1388,11 @@ End;
 { ligne d'etat pendant le jeu }
 Procedure PlayMsg;
 Begin
+  If AutoAll <> 0 Then
+  Begin
+    Msg := 'D' + Chr(130) + 'monstration : un clic, une touche ou un bouton l''arr' + Chr(136) + 'te.';
+    Exit;
+  End;
   If PadReady Then
   Begin
     Msg := 'Manette : stick : viser, croix : tourner, A : tirer, Menu : pause.';
@@ -1091,10 +1414,15 @@ Begin
   ClearSky;
   For K := 0 To MaxPart - 1 Do PLife[K] := 0;
   Score := 0; Lives := 3; Wave := 1; Killed := 0; SpawnWait := 20; ShipA := 0; Invul := 0;
-  RotDir := 0; RotTime := 0; FireHeld := 0; FireCool := 0;
+  RotDir := 0; RotTime := 0; FireHeld := 0; FireCool := 0; MouseAim := 0;
   State := S_PLAY; Banner := '';
-  Show('Vague 1', 'D' + Chr(130) + 'truisez les ast' + Chr(130) + 'ro' + Chr(139) + 'des !', C_YELLOW);
+  For K := 0 To MaxRock - 1 Do DemoCov[K] := 0;
+  DemoTgt := -1; DemoErr := 0; DemoReact := 0; DemoUntil := 0;
+  If AutoAll <> 0 Then
+    Show('Vague 1', 'D' + Chr(130) + 'monstration : l''ordinateur joue', C_YELLOW)
+  Else Show('Vague 1', 'D' + Chr(130) + 'truisez les ast' + Chr(130) + 'ro' + Chr(139) + 'des !', C_YELLOW);
   Wait := 40;
+  PlaySnd(SN_START);
   PlayMsg;
   Redraw;
 End;
@@ -1147,7 +1475,7 @@ Begin
     CrR[K, J] := 1 + Rnd(R Div 5 + 1);
     CrX[K, J] := Rnd(R) - R Div 2; CrY[K, J] := Rnd(R) - R Div 2;
   End;
-  RAlive[K] := 1;
+  RAlive[K] := 1; DemoCov[K] := 0;
 End;
 
 Procedure Burst(X, Y, N : LongInt);
@@ -1184,12 +1512,27 @@ Begin
   TVX[K] := 9 * SinT[ShipA] * 16 Div 1024; TVY[K] := -9 * CosT[ShipA] * 16 Div 1024;
   TLife[K] := 60;
   FireCool := 5;
-  PlaySnd(0);
+  Inc(NShots);
+  { au plus un son de tir par tic }
+  If ShotTick = 0 Then PlaySnd(SN_SHOT);
+  Inc(ShotTick);
 End;
 
 Procedure GameOver;
 Begin
   State := S_OVER;
+  { le son de fin suit celui du vaisseau detruit }
+  SndAt(SN_OVER, 700, 256);
+  Wait := 0;
+  If AutoAll <> 0 Then
+  Begin
+    { demonstration : le record ne change pas, la partie suivante suit }
+    Show('Partie termin' + Chr(130) + 'e', 'Pointage : ' + IStr(Score) + '   partie suivante dans 4 s', C_RED);
+    Msg := 'D' + Chr(130) + 'monstration : partie termin' + Chr(130) + 'e (pointage ' + IStr(Score) +
+           ') ; la suivante commence dans 4 s.';
+    Redraw;
+    Exit;
+  End;
   If Score > Best Then Best := Score;
   If PadReady Then
   Begin
@@ -1208,7 +1551,7 @@ End;
 Procedure ShipHit;
 Begin
   Burst(SCX, SCY, 40);
-  PlaySnd(2);
+  PlaySnd(SN_SHIP);
   PadRumble(230, 170, 12, 1);
   Dec(Lives);
   ClearSky;
@@ -1222,24 +1565,83 @@ Begin
   Show('Touch' + Chr(130) + ' !', 'Vous avez ' + Chr(130) + 't' + Chr(130) + ' touch' + Chr(130) + ' ; il reste ' +
        IStr(Lives) + ' vie(s)', C_RED);
   Msg := 'Vous avez ' + Chr(130) + 't' + Chr(130) + ' touch' + Chr(130) + ' !';
+  If AutoAll <> 0 Then Msg := 'D' + Chr(130) + 'monstration : le vaisseau a ' + Chr(130) + 't' + Chr(130) +
+                              ' touch' + Chr(130) + ' !';
 End;
 
-{ demonstration : viser l'asteroide le plus proche }
-Procedure AutoAim;
-Var K, D, Bd, Bk, A, Df : LongInt;
+{ demonstration (demande 202) : l'ordinateur pilote le vaisseau. Cible :
+  l'asteroide le plus menacant (sa trajectoire passe pres du vaisseau, et
+  le plus tot), sinon le plus proche ; un asteroide deja vise par un tir
+  en vol passe apres les autres. Visee anticipee (point de rencontre du
+  tir et de l'asteroide), rotation de DemoRot degres par tic au plus, tir
+  quand le vaisseau est aligne a la taille apparente pres. Un petit ecart
+  de visee et un temps de reaction tires au hasard a chaque cible. }
+Procedure DemoPilot;
+Var K, Bk, Bs, Sc, Px, Py, Vx, Vy, Pv, Vv, Tc, Dx, Dy, Dm, T, J, Qx, Qy, A, Df, Tol, N0, Sx, Sy : LongInt;
+    D : Real;
 Begin
-  Bd := MaxLongInt; Bk := -1;
+  Bk := -1; Bs := MaxLongInt;
   For K := 0 To MaxRock - 1 Do
     If RAlive[K] <> 0 Then
     Begin
-      D := Sqr(RX[K] Div 16 - SCX) + Sqr(RY[K] Div 16 - SCY);
-      If D < Bd Then Begin Bd := D; Bk := K; End;
+      { position (1/16 de point) et vitesse par rapport au vaisseau }
+      Px := RX[K] - SCX * 16; Py := RY[K] - SCY * 16;
+      Vx := RVX[K]; Vy := RVY[K];
+      Pv := Px * Vx + Py * Vy; Vv := Vx * Vx + Vy * Vy;
+      If (Vv > 0) And (Pv < 0) Then Tc := -Pv Div Vv Else Tc := 0;
+      Dx := (Px + Vx * Tc) Div 16; Dy := (Py + Vy * Tc) Div 16;
+      Dm := Dx * Dx + Dy * Dy;
+      If (Pv < 0) And (Dm <= Sqr(RR[K] + 26)) Then Sc := Tc
+      Else Sc := 100000 + Sqr(Px Div 16) + Sqr(Py Div 16);
+      If DemoCov[K] > Tick Then Sc := Sc + 1000000;
+      If Sc < Bs Then
+      Begin
+        Bs := Sc; Bk := K;
+      End;
     End;
   If Bk < 0 Then Exit;
-  A := AngleTo(RX[Bk] Div 16 + RVX[Bk] Div 2 - SCX, RY[Bk] Div 16 + RVY[Bk] Div 2 - SCY);
+  If Bk <> DemoTgt Then
+  Begin
+    DemoTgt := Bk; DemoErr := Rnd(7) - 3; DemoReact := 2 + Rnd(5);
+  End;
+  { point de rencontre : le tir part du nez (24 points) a 9 points par tic }
+  Px := RX[Bk] - SCX * 16; Py := RY[Bk] - SCY * 16;
+  T := 0;
+  For J := 1 To 3 Do
+  Begin
+    Qx := Px + RVX[Bk] * T; Qy := Py + RVY[Bk] * T;
+    D := Sqrt(Sqr(Qx / 16.0) + Sqr(Qy / 16.0));
+    T := Round((D - 24) / 9);
+    If T < 0 Then T := 0;
+    If T > 90 Then T := 90;
+  End;
+  Qx := Px + RVX[Bk] * T; Qy := Py + RVY[Bk] * T;
+  A := Norm(AngleTo(Qx Div 16, Qy Div 16) + DemoErr);
   Df := Norm(A - ShipA + 180) - 180;
-  If Df > 6 Then ShipA := Norm(ShipA + 6) Else If Df < -6 Then ShipA := Norm(ShipA - 6) Else ShipA := A;
-  If Abs(Df) < 12 Then Fire;
+  If Df > DemoRot Then ShipA := Norm(ShipA + DemoRot)
+  Else If Df < -DemoRot Then ShipA := Norm(ShipA - DemoRot)
+  Else ShipA := A;
+  Df := Norm(A - ShipA + 180) - 180;
+  If DemoReact > 0 Then
+  Begin
+    Dec(DemoReact);
+    Exit;
+  End;
+  D := Sqrt(Sqr(Qx / 16.0) + Sqr(Qy / 16.0));
+  Tol := Round(ArcTan((RR[Bk] - 1) / (D + 1.0)) * 180 / Pi);
+  If Tol < 1 Then Tol := 1;
+  Sx := SCX + Qx Div 16; Sy := SCY + Qy Div 16;
+  If (Abs(Df) <= Tol) And (T <= 55) And (Sx >= 0) And (Sx < BW) And (Sy >= 0) And (Sy < BH) And
+     (FireCool = 0) Then
+  Begin
+    N0 := NShots;
+    Fire;
+    If NShots <> N0 Then
+    Begin
+      DemoCov[Bk] := Tick + T + 3;
+      DemoTgt := -1;
+    End;
+  End;
 End;
 
 Procedure Step;
@@ -1259,7 +1661,7 @@ Begin
     Df := Norm(AimA - ShipA + 180) - 180;
     If Df > 8 Then ShipA := Norm(ShipA + 8) Else If Df < -8 Then ShipA := Norm(ShipA - 8) Else ShipA := AimA;
   End;
-  If AutoAll <> 0 Then AutoAim;
+  If (AutoAll <> 0) And (State = S_PLAY) Then DemoPilot;
   If FireHeld > 0 Then
   Begin
     Dec(FireHeld);
@@ -1312,14 +1714,15 @@ Begin
           Begin
             RAlive[K] := 0; TLife[J] := 0;
             Burst(RX[K] Div 16, RY[K] Div 16, 8 + RR[K] Div 2);
-            PlaySnd(1);
+            RockSnd(RR[K]);
+            Inc(NHits);
             If RR[K] >= 18 Then PadRumble(0, 110, 3, 0) Else PadRumble(0, 60, 2, 0);
             Score := Score + 10;
             Inc(Killed);
             If Killed Mod 15 = 0 Then
             Begin
               Inc(Wave);
-              PlaySnd(3);
+              SndAt(SN_WAVE, 150, 256);
               PadRumble(90, 90, 4, 0);
               Show('Vague ' + IStr(Wave), 'Les ast' + Chr(130) + 'ro' + Chr(139) + 'des acc' + Chr(130) +
                    'l' + Chr(138) + 'rent !', C_YELLOW);
@@ -1348,6 +1751,7 @@ Begin
         If Wait > 45 Then
         Begin
           State := S_PLAY; Banner := ''; Wait := 0; Invul := 60; SpawnWait := 30;
+          PlaySnd(SN_SHIELD);
           PlayMsg;
           C := True;
         End;
@@ -1355,8 +1759,9 @@ Begin
     S_OVER :
       If AutoAll <> 0 Then
       Begin
+        { demonstration : la partie suivante 4 s plus tard }
         Inc(Wait);
-        If Wait > 60 Then NewGame;
+        If Wait > DemoWaitGame Then NewGame;
       End;
   End;
   If Tick Mod 5 = 0 Then C := True;
@@ -1433,8 +1838,161 @@ Begin
   Frame1(True);
 End;
 
+Procedure SetMark(Id : LongInt; On : Boolean);
+Var M : LongInt;
+Begin
+  If Frame = 0 Then Exit;
+  M := WinWindowFromID(Frame, $8005);
+  If M = 0 Then Exit;
+  If On Then Dummy := WinSendMsg(M, MM_SETITEMATTR, Id Or $10000, MIA_CHECKED Or (MIA_CHECKED Shl 16))
+  Else Dummy := WinSendMsg(M, MM_SETITEMATTR, Id Or $10000, MIA_CHECKED);
+End;
+
+Procedure SetMarks;
+Var K : LongInt;
+Begin
+  SetMark(CM_SOUND, SoundOn <> 0); SetMark(CM_DEMO, AutoAll <> 0);
+  SetMark(CM_PADUSE, PadUse <> 0); SetMark(CM_PADVIB, PadVib <> 0);
+  For K := 0 To 2 Do SetMark(CM_SENS1 + K, PadSens = K);
+  For K := 0 To 3 Do SetMark(CM_PAD1 + K, PadIdx = K);
+End;
+
+{ titre de la fenetre : rappelle le mode Demonstration }
+Procedure SetTitle;
+Begin
+  If Frame = 0 Then Exit;
+  If AutoAll <> 0 Then
+    Dummy := WinSetWindowText(Frame, Z('Ast' + Chr(130) + 'ro' + Chr(139) + 'de - D' + Chr(130) + 'monstration'))
+  Else Dummy := WinSetWindowText(Frame, Z('Ast' + Chr(130) + 'ro' + Chr(139) + 'de'));
+End;
+
+{ ==================================================================== }
+{ Demonstration (demande 202)                                           }
+{ ==================================================================== }
+
+{ Partie -> Demonstration, D, Y de la manette, /AUTO : l'ordinateur
+  pilote le vaisseau }
+Procedure StartDemo;
+Begin
+  If AutoAll <> 0 Then Exit;
+  AutoAll := 1;
+  MouseAim := 0; FireHeld := 0; RotTime := 0; PadAsk := 0; PadAskPend := 0; PadPend := 0;
+  PadQuiet;
+  SetMarks;
+  SetTitle;
+  NewGame;
+End;
+
+{ un clic, une touche, la manette ou le menu : fin de la demonstration,
+  une nouvelle partie attend le joueur }
+Procedure StopDemo;
+Begin
+  If AutoAll = 0 Then Exit;
+  AutoAll := 0;
+  SetMarks;
+  SetTitle;
+  NewGame;
+End;
+
+Var
+  TestUnplug : LongInt;  { essais : manette debranchee }
+  PadIdle : LongInt;     { croix au centre et sticks dans la zone morte (tic precedent) }
+
+{ etat de la manette (boutons B, chapeau Hat, stick gauche LX, LY, stick
+  droit RX2, RY2, gachette droite RTrig) -> visee, tir et commandes ; appele
+  a chaque tic par PadPoll (et par les essais /TEST avec des etats
+  fabriques) }
+Procedure PadApply(B, Hat, LX, LY, RX2, RY2, RTrig : LongInt);
+Var Nw, X, Y, A, Df, D, Rt, Idle : LongInt;
+Begin
+  Nw := B And Not PadPrev;
+  PadPrev := B;
+  If ((B And (GB_LEFT Or GB_RIGHT Or $1800)) = 0) And ((Hat < 0) Or (Hat > 7)) And
+     (Sqr(LX Div 64) + Sqr(LY Div 64) <= Sqr(GP_DZ Div 64)) And
+     (Sqr(RX2 Div 64) + Sqr(RY2 Div 64) <= Sqr(GP_DZ Div 64)) Then Idle := 1 Else Idle := 0;
+  { demonstration : un bouton, la croix ou un stick qui sort de sa zone
+    morte l'arrete (sans tirer ni tourner) }
+  If AutoAll <> 0 Then
+  Begin
+    If (Nw <> 0) Or ((Idle = 0) And (PadIdle <> 0)) Then StopDemo;
+    PadIdle := Idle;
+    Exit;
+  End;
+  PadIdle := Idle;
+  { question "Nouvelle partie ?" }
+  If (PadAsk <> 0) And (State <> S_PAUSE) Then PadAsk := 0;
+  If PadAsk <> 0 Then
+  Begin
+    If (Nw And (GB_A Or GB_VIEW)) <> 0 Then
+    Begin
+      PadAsk := 0;
+      NewGame;
+    End
+    Else If (Nw And (GB_B Or GB_MENU)) <> 0 Then
+    Begin
+      PadAsk := 0;
+      TogglePause;
+    End;
+    Exit;
+  End;
+  If State = S_OVER Then PadAskPend := 0;
+  If (PadAskPend <> 0) And (State = S_PLAY) Then
+  Begin
+    PadAskNew;
+    Exit;
+  End;
+  { visee : croix gauche/droite ou LB/RB (tourner, comme les fleches),
+    sinon stick gauche (ou droit) : le vaisseau tourne vers la direction
+    du stick, de Rt degres par tic au plus }
+  If State = S_PLAY Then
+  Begin
+    Case PadSens Of
+      0 : Rt := 5;
+      2 : Rt := 12;
+    Else
+      Rt := 8;
+    End;
+    D := 0;
+    If ((B And (GB_LEFT Or GB_LB)) <> 0) Or ((Hat >= 5) And (Hat <= 7)) Then D := -1;
+    If ((B And (GB_RIGHT Or GB_RB)) <> 0) Or ((Hat >= 1) And (Hat <= 3)) Then D := 1;
+    X := LX; Y := LY;
+    If Sqr(X Div 64) + Sqr(Y Div 64) <= Sqr(GP_DZ Div 64) Then
+    Begin
+      X := RX2; Y := RY2;
+    End;
+    If D <> 0 Then
+    Begin
+      MouseAim := 0; RotTime := 0;
+      ShipA := Norm(ShipA + D * (Rt * 3 Div 4));
+    End
+    Else If Sqr(X Div 64) + Sqr(Y Div 64) > Sqr(GP_DZ Div 64) Then
+    Begin
+      { LY : haut > 0 ; l'ecran : Y vers le bas }
+      MouseAim := 0; RotTime := 0;
+      A := AngleTo(X Div 16, -(Y Div 16));
+      Df := Norm(A - ShipA + 180) - 180;
+      If Df > Rt Then ShipA := Norm(ShipA + Rt) Else If Df < -Rt Then ShipA := Norm(ShipA - Rt) Else ShipA := A;
+    End;
+    { tir : A ou gachette droite tenus (cadence du tir continu) }
+    If ((B And GB_A) <> 0) Or (RTrig > 100) Then Fire;
+  End;
+  { boutons (a l'appui) : A comme Espace, Menu comme P, Affichage :
+    nouvelle partie, Y : demonstration }
+  If (Nw And GB_A) <> 0 Then
+  Begin
+    If State = S_PAUSE Then TogglePause
+    Else If State = S_OVER Then NewGame;
+  End
+  Else If (Nw And GB_MENU) <> 0 Then TogglePause
+  Else If (Nw And GB_VIEW) <> 0 Then
+  Begin
+    If GameRunning Then PadAskNew Else NewGame;
+  End
+  Else If (Nw And GB_Y) <> 0 Then StartDemo;
+End;
+
 Procedure PadPoll;
-Var R, B, Nw, X, Y, A, Df, D, Rt, Cn, Hat : LongInt;
+Var R, Cn : LongInt;
 Begin
   If (PadOk = 0) Or (PadUse = 0) Then Exit;
   If RumbleT > 0 Then
@@ -1447,7 +2005,14 @@ Begin
     End;
   End;
   FillChar(GpSt, SizeOf(GpSt), 0);
-  R := GpCall(FnPoll, PadIdx, LongInt(@GpSt), 0);
+  If TestMode <> 0 Then
+  Begin
+    { essais : l'etat de la manette vient de PadApply ; TestUnplug simule
+      une manette debranchee }
+    If TestUnplug = 0 Then Exit;
+    R := -1;
+  End
+  Else R := GpCall(FnPoll, PadIdx, LongInt(@GpSt), 0);
   If (R = 0) And (GpSt[0] = 1) Then Cn := 1 Else Cn := 0;
   { branchement, debranchement }
   If Cn <> PadConn Then
@@ -1455,7 +2020,7 @@ Begin
     PadConn := Cn;
     If Cn <> 0 Then
     Begin
-      PadPend := 0; PadPrev := GpSt[1];
+      PadPend := 0; PadPrev := GpSt[1]; PadIdle := 0;
       Msg := 'Manette ' + IStr(PadIdx + 1) + ' branch' + Chr(130) + 'e' + PadName + '.';
       If State = S_PAUSE Then Msg := Msg + ' Menu ou A : reprendre.';
     End
@@ -1482,97 +2047,7 @@ Begin
     End;
     Exit;
   End;
-  B := GpSt[1];
-  Nw := B And Not PadPrev;
-  PadPrev := B;
-  { question "Nouvelle partie ?" }
-  If (PadAsk <> 0) And (State <> S_PAUSE) Then PadAsk := 0;
-  If PadAsk <> 0 Then
-  Begin
-    If (Nw And (GB_A Or GB_VIEW)) <> 0 Then
-    Begin
-      PadAsk := 0;
-      NewGame;
-    End
-    Else If (Nw And (GB_B Or GB_MENU)) <> 0 Then
-    Begin
-      PadAsk := 0;
-      TogglePause;
-    End;
-    Exit;
-  End;
-  If State = S_OVER Then PadAskPend := 0;
-  If (PadAskPend <> 0) And (State = S_PLAY) Then
-  Begin
-    PadAskNew;
-    Exit;
-  End;
-  { visee : croix gauche/droite (tourner, comme les fleches), sinon stick
-    gauche (ou droit) : le vaisseau tourne vers la direction du stick, de
-    Rt degres par tic au plus }
-  If State = S_PLAY Then
-  Begin
-    Case PadSens Of
-      0 : Rt := 5;
-      2 : Rt := 12;
-    Else
-      Rt := 8;
-    End;
-    Hat := GpSt[10];
-    D := 0;
-    If ((B And GB_LEFT) <> 0) Or ((Hat >= 5) And (Hat <= 7)) Then D := -1;
-    If ((B And GB_RIGHT) <> 0) Or ((Hat >= 1) And (Hat <= 3)) Then D := 1;
-    X := GpSt[2]; Y := GpSt[3];
-    If Sqr(X Div 64) + Sqr(Y Div 64) <= Sqr(GP_DZ Div 64) Then
-    Begin
-      X := GpSt[4]; Y := GpSt[5];
-    End;
-    If D <> 0 Then
-    Begin
-      MouseAim := 0; RotTime := 0;
-      ShipA := Norm(ShipA + D * (Rt * 3 Div 4));
-    End
-    Else If Sqr(X Div 64) + Sqr(Y Div 64) > Sqr(GP_DZ Div 64) Then
-    Begin
-      { LY : haut > 0 ; l'ecran : Y vers le bas }
-      MouseAim := 0; RotTime := 0;
-      A := AngleTo(X Div 16, -(Y Div 16));
-      Df := Norm(A - ShipA + 180) - 180;
-      If Df > Rt Then ShipA := Norm(ShipA + Rt) Else If Df < -Rt Then ShipA := Norm(ShipA - Rt) Else ShipA := A;
-    End;
-    { tir : A ou gachette droite tenus (cadence du tir continu) }
-    If ((B And GB_A) <> 0) Or (GpSt[7] > 100) Then Fire;
-  End;
-  { boutons (a l'appui) : A comme Espace, Menu comme P, Affichage :
-    nouvelle partie }
-  If (Nw And GB_A) <> 0 Then
-  Begin
-    If State = S_PAUSE Then TogglePause
-    Else If State = S_OVER Then NewGame;
-  End
-  Else If (Nw And GB_MENU) <> 0 Then TogglePause
-  Else If (Nw And GB_VIEW) <> 0 Then
-  Begin
-    If GameRunning Then PadAskNew Else NewGame;
-  End;
-End;
-
-Procedure SetMark(Id : LongInt; On : Boolean);
-Var M : LongInt;
-Begin
-  M := WinWindowFromID(Frame, $8005);
-  If M = 0 Then Exit;
-  If On Then Dummy := WinSendMsg(M, MM_SETITEMATTR, Id Or $10000, MIA_CHECKED Or (MIA_CHECKED Shl 16))
-  Else Dummy := WinSendMsg(M, MM_SETITEMATTR, Id Or $10000, MIA_CHECKED);
-End;
-
-Procedure SetMarks;
-Var K : LongInt;
-Begin
-  SetMark(CM_SOUND, SoundOn <> 0);
-  SetMark(CM_PADUSE, PadUse <> 0); SetMark(CM_PADVIB, PadVib <> 0);
-  For K := 0 To 2 Do SetMark(CM_SENS1 + K, PadSens = K);
-  For K := 0 To 3 Do SetMark(CM_PAD1 + K, PadIdx = K);
+  PadApply(GpSt[1], GpSt[10], GpSt[2], GpSt[3], GpSt[4], GpSt[5], GpSt[7]);
 End;
 
 Function Hex4(V : LongInt) : String;
@@ -1637,15 +2112,151 @@ Begin
   PadConn := 0; PadPend := 0; PadAsk := 0; PadAskPend := 0; PadPrev := 0;
 End;
 
+{ ==================================================================== }
+{ Reglages (demande 202) : ASTEROID.INI, a cote d'ASTEROID.EXE          }
+{ ==================================================================== }
+
+{ Le fichier est lu et ecrit par DosOpen / DosRead / DosWrite : sur le
+  CD-ROM (lecture seule) l'ecriture echoue sans bruit et la lecture d'un
+  fichier absent rend une erreur franche (reglages par defaut). }
+
+Var
+  IniPath : String;
+  IniBuf : Array[0..1023] Of Byte;
+  IniLen : LongInt;
+
+Procedure IniPathSet;
+Var S : String; K : LongInt;
+Begin
+  S := ParamStr(0);
+  K := Length(S);
+  While (K > 0) And (S[K] <> '\') And (S[K] <> ':') Do Dec(K);
+  If K > 0 Then S := Copy(S, 1, K) Else S := 'C:\';
+  IniPath := S + 'ASTEROID.INI';
+End;
+
+Procedure IniPut(S : String);
+Var K : LongInt;
+Begin
+  S := S + Chr(13) + Chr(10);
+  For K := 1 To Length(S) Do
+    If IniLen < SizeOf(IniBuf) Then
+    Begin
+      IniBuf[IniLen] := Ord(S[K]);
+      Inc(IniLen);
+    End;
+End;
+
+{ contenu du fichier (IniBuf, IniLen) }
+Procedure IniBuild;
+Begin
+  IniLen := 0;
+  IniPut('[Asteroide]');
+  IniPut('Son=' + IStr(SoundOn));
+  IniPut('Manette=' + IStr(PadUse));
+  IniPut('Vibrations=' + IStr(PadVib));
+  IniPut('Sensibilite=' + IStr(PadSens));
+  IniPut('NumManette=' + IStr(PadIdx + 1));
+End;
+
+Procedure SaveIni;
+Var H, Act : LongInt;
+Begin
+  If TestMode <> 0 Then Exit;
+  IniBuild;
+  H := 0; Act := 0;
+  If DosOpen(Z(IniPath), LongInt(@H), LongInt(@Act), 0, 0, $12, $41, 0) <> 0 Then Exit;
+  Dummy := DosWrite(H, LongInt(@IniBuf), IniLen, LongInt(@Act));
+  Dummy := DosClose(H);
+End;
+
+Procedure IniLine(S : String);
+Var Key : String; P, V, E, K : LongInt;
+Begin
+  P := Pos('=', S);
+  If P < 2 Then Exit;
+  Key := Copy(S, 1, P - 1);
+  For K := 1 To Length(Key) Do Key[K] := UpCase(Key[K]);
+  Val(Copy(S, P + 1, 10), V, E);
+  If E <> 0 Then Exit;
+  If Key = 'SON' Then SoundOn := Ord(V <> 0)
+  Else If Key = 'MANETTE' Then PadUse := Ord(V <> 0)
+  Else If Key = 'VIBRATIONS' Then PadVib := Ord(V <> 0)
+  Else If Key = 'SENSIBILITE' Then
+  Begin
+    If (V >= 0) And (V <= 2) Then PadSens := V;
+  End
+  Else If Key = 'NUMMANETTE' Then
+  Begin
+    If V < 1 Then V := 1;
+    If V > 4 Then V := 4;
+    PadIdx := V - 1;
+  End;
+End;
+
+{ lignes de IniBuf (IniLen octets) }
+Procedure IniParse;
+Var K : LongInt; S : String;
+Begin
+  S := '';
+  For K := 0 To IniLen Do
+    If (K = IniLen) Or (IniBuf[K] = 13) Or (IniBuf[K] = 10) Then
+    Begin
+      If S <> '' Then IniLine(S);
+      S := '';
+    End
+    Else If Length(S) < 60 Then S := S + Chr(IniBuf[K]);
+End;
+
+Procedure LoadIni;
+Var H, Act : LongInt;
+Begin
+  H := 0; Act := 0; IniLen := 0;
+  If DosOpen(Z(IniPath), LongInt(@H), LongInt(@Act), 0, 0, 1, $40, 0) <> 0 Then Exit;
+  If DosRead(H, LongInt(@IniBuf), SizeOf(IniBuf), LongInt(@IniLen)) <> 0 Then IniLen := 0;
+  Dummy := DosClose(H);
+  If (IniLen < 0) Or (IniLen > SizeOf(IniBuf)) Then IniLen := 0;
+  IniParse;
+End;
+
+{ Aide -> Commandes }
+Procedure ShowKeys;
+Begin
+  LClr;
+  LAdd('Clavier : fl' + Chr(138) + 'ches gauche et droite (tourner), Espace ou fl' + Chr(138) + 'che haut ' +
+       '(tirer ; maintenue : tir continu), P ou Pause (pause), F2 ou N (nouvelle partie), D (d' + Chr(130) +
+       'monstration), F1 (r' + Chr(138) + 'gles).' + Chr(10) + Chr(10));
+  LAdd('Souris : le vaisseau vise le pointeur ; clic : tirer. Boutons du panneau : Nouvelle partie, Pause.' +
+       Chr(10) + Chr(10));
+  LAdd('Manette de jeu (menu Manette, avec GAMEPAD.DLL) : stick gauche (ou droit) : viser (zone morte au ' +
+       'centre, vitesse selon la sensibilit' + Chr(130) + ') ; croix gauche et droite, LB et RB : tourner ; ');
+  LAdd('A ou g' + Chr(131) + 'chette droite : tirer (maintenu : tir continu), reprendre ou rejouer ; Menu ' +
+       '(Start) : pause ; Affichage : nouvelle partie (confirm' + Chr(130) + 'e par A, B : non) ; Y : ' +
+       'd' + Chr(130) + 'monstration.' + Chr(10) + Chr(10));
+  LAdd('D' + Chr(130) + 'monstration (menu Partie) : l''ordinateur pilote le vaisseau ; une autre partie suit ' +
+       'la fin. Un clic, une touche, un bouton de la manette ou le menu Partie l''arr' + Chr(136) + 'te.');
+  Dummy := LMsgBox('Ast' + Chr(130) + 'ro' + Chr(139) + 'de - Commandes', MB_OK Or MB_INFORMATION);
+End;
+
 Procedure Command(Id : LongInt);
 Begin
+  { une commande du menu Partie arrete la demonstration (sauf Sons et
+    Quitter) ; Nouvelle partie et Pause n'ont alors rien d'autre a faire }
+  If (AutoAll <> 0) And (Id < 200) And (Id <> CM_DEMO) And (Id <> CM_SOUND) And (Id <> CM_QUIT) Then
+  Begin
+    StopDemo;
+    If (Id = CM_NEW) Or (Id = CM_PAUSE) Then Exit;
+  End;
   Case Id Of
     CM_NEW : NewGame;
+    CM_DEMO : If AutoAll <> 0 Then StopDemo Else StartDemo;
     CM_SOUND :
       Begin
         SoundOn := 1 - SoundOn;
-        SetMark(CM_SOUND, SoundOn <> 0);
+        SetMarks;
+        SaveIni;
       End;
+    CM_KEYS : ShowKeys;
     CM_PAUSE : TogglePause;
     CM_QUIT : Dummy := WinPostMsg(Client, WM_CLOSE, 0, 0);
     CM_PADUSE :
@@ -1663,6 +2274,7 @@ Begin
           Msg := 'Manette de jeu activ' + Chr(130) + 'e.';
         End;
         SetMarks;
+        SaveIni;
         Redraw;
       End;
     CM_PADVIB :
@@ -1670,11 +2282,13 @@ Begin
         If PadVib <> 0 Then PadVib := 0 Else PadVib := 1;
         PadQuiet;
         SetMarks;
+        SaveIni;
       End;
     CM_SENS1, CM_SENS2, CM_SENS3 :
       Begin
         PadSens := Id - CM_SENS1;
         SetMarks;
+        SaveIni;
       End;
     CM_PAD1, CM_PAD2, CM_PAD3, CM_PAD4 :
       If PadIdx <> Id - CM_PAD1 Then
@@ -1683,6 +2297,7 @@ Begin
         PadIdx := Id - CM_PAD1;
         Msg := 'Manette ' + IStr(PadIdx + 1) + ' choisie.';
         SetMarks;
+        SaveIni;
         Redraw;
       End;
     CM_PADINFO : PadStatus;
@@ -1705,14 +2320,37 @@ Begin
         LAdd('Affichage (View/Back) : nouvelle partie, confirm' + Chr(130) + 'e par A (B : non) si une partie ' +
              'est en cours. Vibrations quand le vaisseau est touch' + Chr(130) + ' et, l' + Chr(130) + 'g' +
              Chr(138) + 'res, pour chaque ast' + Chr(130) + 'ro' + Chr(139) + 'de d' + Chr(130) + 'truit. ');
-        LAdd('Une manette d' + Chr(130) + 'branch' + Chr(130) + 'e met la partie en pause.');
+        LAdd('Une manette d' + Chr(130) + 'branch' + Chr(130) + 'e met la partie en pause. Y : d' + Chr(130) +
+             'monstration.' + Chr(10) + Chr(10));
+        LAdd('D' + Chr(130) + 'monstration (D, menu Partie) : l''ordinateur pilote le vaisseau. Sons : tir, ' +
+             'ast' + Chr(130) + 'ro' + Chr(139) + 'des bris' + Chr(130) + 's (selon leur taille), vaisseau ' +
+             'd' + Chr(130) + 'truit, bouclier, vague, partie (menu Partie, Sons). D' + Chr(130) +
+             'tails : Aide, Commandes.');
         Dummy := LMsgBox('Ast' + Chr(130) + 'ro' + Chr(139) + 'de - R' + Chr(138) + 'gles', MB_OK Or MB_INFORMATION);
       End;
     CM_ABOUT : Dummy := Ask('Ast' + Chr(130) + 'ro' + Chr(139) + 'de pour OS/2-0 (Presentation Manager), port' +
-                            Chr(130) + ' du prototype ASTEROID.PAS de 7iles.' + Chr(10) + 'Programme ' + Chr(130) +
+                            Chr(130) + ' du prototype ASTEROID.PAS de 7iles ; sons, manette de jeu et ' +
+                            'd' + Chr(130) + 'monstration.' + Chr(10) + 'Programme ' + Chr(130) +
                             'crit en Pascal et compil' + Chr(130) + ' par OS2PC.',
                             'A propos d''Ast' + Chr(130) + 'ro' + Chr(139) + 'de', MB_OK Or MB_INFORMATION);
   End;
+End;
+
+{ tic de la minuterie (40 ms) : sons, manette, jeu (rien pendant une
+  boite de message, sauf la fin des sons) }
+Procedure OnTimer;
+Begin
+  If LiveTicks < 1000000 Then Inc(LiveTicks);
+  ShotTick := 0; ExpTick := 0; InTick := 1;
+  If InDlg = 0 Then
+  Begin
+    PadPoll;
+    TimerTick;
+  End;
+  InTick := 0;
+  { sons : au plus un depart de MDM tous les deux tics, tout de suite si
+    rien ne jouait }
+  If (LivePend <> 0) And ((LiveTicks >= 2) Or (LiveFresh <> 0)) Then SndFlush;
 End;
 
 Procedure StartRot(D : LongInt);
@@ -1734,9 +2372,15 @@ Begin
     If (Fl And KC_VIRTUALKEY) <> 0 Then
     Begin
       If (Vk = VK_LEFT) Or (Vk = VK_RIGHT) Then RotTime := 0;
-      If Vk = VK_SPACE Then FireHeld := 0;
+      If (Vk = VK_SPACE) Or (Vk = VK_UP) Then FireHeld := 0;
     End;
     KeyChar := False;
+    Exit;
+  End;
+  { une touche arrete la demonstration (Alt reste aux menus) }
+  If AutoAll <> 0 Then
+  Begin
+    If (Fl And KC_ALT) <> 0 Then KeyChar := False Else StopDemo;
     Exit;
   End;
   If (Fl And (KC_CTRL Or KC_ALT)) <> 0 Then
@@ -1768,6 +2412,7 @@ Begin
     Case UpCase(Chr(Ch)) Of
       'P' : TogglePause;
       'N' : NewGame;
+      'D' : StartDemo;
       ' ' : If State = S_PLAY Then Begin Fire; FireHeld := 14; End Else If State = S_PAUSE Then TogglePause;
     Else
       KeyChar := False;
@@ -1780,6 +2425,12 @@ End;
 Procedure Click(Mx, My : LongInt);
 Var X, Y : LongInt;
 Begin
+  { un clic arrete la demonstration (sans tirer) }
+  If AutoAll <> 0 Then
+  Begin
+    StopDemo;
+    Exit;
+  End;
   X := Mx; Y := CH - 1 - My;
   If (X >= PnX) And (X < PnX + PW) Then
   Begin
@@ -1813,15 +2464,11 @@ Begin
       End;
     WM_PAINT : PaintAll(H);
     WM_TIMER :
-      If (Lo16(Mp1) = 1) And (InDlg = 0) Then
-      Begin
-        PadPoll;
-        TimerTick;
-      End;
+      If Lo16(Mp1) = 1 Then OnTimer;
     WM_MOUSEMOVE :
       Begin
         X := S16(Mp1); Y := CH - 1 - S16(Mp1 Shr 16);
-        If (X >= OX) And (X < OX + BW) And (Y >= OY) And (Y < OY + BH) And (State = S_PLAY) Then
+        If (X >= OX) And (X < OX + BW) And (Y >= OY) And (Y < OY + BH) And (State = S_PLAY) And (AutoAll = 0) Then
         Begin
           MouseAim := 1;
           AimA := AngleTo(X - OX - SCX, Y - OY - SCY);
@@ -1841,6 +2488,395 @@ Begin
   Else
     MainProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
   End;
+End;
+
+{ ==================================================================== }
+{ Essais (/TEST, demande 202) : sans fenetre, resultat sur COM1         }
+{ ==================================================================== }
+
+Var
+  TOk, TBad, TN : LongInt;
+
+Procedure Bad(S : String);
+Begin
+  Inc(TBad);
+  ComLog('  erreur : ' + S);
+End;
+
+Procedure Verdict(S : String);
+Begin
+  Inc(TN);
+  If TBad = 0 Then
+  Begin
+    Inc(TOk);
+    ComLog('TEST' + IStr(TN) + ' OK ' + S);
+  End
+  Else ComLog('TEST' + IStr(TN) + ' ECHEC ' + S + ' (' + IStr(TBad) + ' erreurs)');
+  TBad := 0;
+End;
+
+{ amplitude la plus forte du son N (ecart a 128) }
+Function SndPeak(N : LongInt) : LongInt;
+Var K, Pk, V : LongInt;
+Begin
+  Pk := 0;
+  For K := 0 To SndLen[N] - 1 Do
+  Begin
+    V := Abs(SndBuf[SndOfs[N] + K] - 128);
+    If V > Pk Then Pk := V;
+  End;
+  SndPeak := Pk;
+End;
+
+{ passages par zero par seconde du son N (plus c'est grave, moins il y en a) }
+Function SndZc(N : LongInt) : LongInt;
+Var K, C, P, V : LongInt;
+Begin
+  C := 0; P := 0;
+  For K := 0 To SndLen[N] - 1 Do
+  Begin
+    V := SndBuf[SndOfs[N] + K] - 128;
+    If V <> 0 Then
+    Begin
+      If (P <> 0) And ((V > 0) <> (P > 0)) Then Inc(C);
+      P := V;
+    End;
+  End;
+  If SndLen[N] > 0 Then SndZc := C * SndRate Div SndLen[N] Else SndZc := 0;
+End;
+
+{ energie moyenne du dernier melange entre A et B ms }
+Function MixEnergy(A, B : LongInt) : LongInt;
+Var K, S, Base, I1, I2 : LongInt;
+Begin
+  I1 := A * SndRate Div 1000; I2 := B * SndRate Div 1000;
+  If I2 > LiveLen Then I2 := LiveLen;
+  Base := LiveCur * LiveMax; S := 0;
+  For K := I1 To I2 - 1 Do S := S + Abs(LiveOut[Base + K] - 128);
+  If I2 > I1 Then MixEnergy := S Div (I2 - I1) Else MixEnergy := 0;
+End;
+
+{ melange vide (rien ne joue) }
+Procedure LiveReset;
+Var K : LongInt;
+Begin
+  For K := 0 To LiveMax - 1 Do Live[K] := 0;
+  LiveEnd := 0; LiveTicks := 0; LivePend := 0; LiveLen := 0; LivePeak := 0; LiveFresh := 0;
+End;
+
+Procedure Ticks(N : LongInt);
+Var K : LongInt;
+Begin
+  For K := 1 To N Do OnTimer;
+End;
+
+{ touche : Fl (KC_*), caractere Ch, touche virtuelle Vk }
+Procedure Key(Fl, Ch, Vk : LongInt);
+Begin
+  Dummy := Ord(KeyChar(Fl, Ch Or (Vk Shl 16)));
+End;
+
+{ bouton de manette appuye puis relache }
+Procedure Press(B : LongInt);
+Begin
+  PadApply(B, -1, 0, 0, 0, 0, 0);
+  PadApply(0, -1, 0, 0, 0, 0, 0);
+End;
+
+{ ciel vide, sans nouvel asteroide }
+Procedure Empty;
+Var K : LongInt;
+Begin
+  ClearSky;
+  For K := 0 To MaxPart - 1 Do PLife[K] := 0;
+  SpawnWait := 1000000; Banner := ''; Wait := 0;
+End;
+
+{ asteroide K de rayon R en (X, Y) points, vitesse (Vx, Vy) en 1/16 }
+Procedure PutRock(K, X, Y, R, Vx, Vy : LongInt);
+Var Dy : LongInt;
+Begin
+  RX[K] := X * 16; RY[K] := Y * 16; RVX[K] := Vx; RVY[K] := Vy; RR[K] := R; RAlive[K] := 1;
+  DemoCov[K] := 0;
+  For Dy := 0 To 2 * R Do
+  Begin
+    RowL[K, Dy] := R; RowR[K, Dy] := R;
+  End;
+End;
+
+{ un asteroide de rayon R detruit par un tir : son attendu N }
+Procedure ShootRock(R, N : LongInt);
+Var C, S0 : LongInt;
+Begin
+  Empty;
+  PutRock(0, SCX, SCY - 150, R, 0, 0);
+  ShipA := 0; FireCool := 0; S0 := Score;
+  C := SndCount[N];
+  Key(KC_VIRTUALKEY, 0, VK_SPACE);
+  Key(KC_VIRTUALKEY Or KC_KEYUP, 0, VK_SPACE);
+  Ticks(20);
+  If RAlive[0] <> 0 Then Bad('asteroide de rayon ' + IStr(R) + ' pas detruit');
+  If Score <> S0 + 10 Then Bad('pointage ' + IStr(Score) + ' au lieu de ' + IStr(S0 + 10));
+  If SndCount[N] <> C + 1 Then Bad('son de l''asteroide de rayon ' + IStr(R));
+End;
+
+Procedure RunTests;
+Var K, A, E, P1, P2, T, G, A0, Mx, Gap, LastShot, Sh0, Over0, OverT, Games, Sc0, Rot, Tk0, Hi0,
+    Wv, Best0 : LongInt;
+Begin
+  TOk := 0; TBad := 0; TN := 0;
+  ComLog('ASTEROID /TEST : Asteroide (sons, manette, demonstration)');
+  Frame := 0; Client := 0; InDlg := 0; AutoAll := 0; SoundOn := 1; CW := CWant; CH := CHWant;
+  InitTrig;
+  MakeSounds;
+
+  { TEST1 : sons fabriques, aucun muet, gros plus grave que petit,
+    melange, nombre limite par tic }
+  For K := 0 To NSnd - 1 Do
+  Begin
+    If SndLen[K] = 0 Then Bad('son ' + IStr(K) + ' vide')
+    Else If SndPeak(K) < 20 Then Bad('son ' + IStr(K) + ' presque muet (crete ' + IStr(SndPeak(K)) + ')');
+  End;
+  ComLog('  sons : ' + IStr(NSndBuf) + ' octets ; cretes tir ' + IStr(SndPeak(SN_SHOT)) + ', gros ' +
+         IStr(SndPeak(SN_BIG)) + ', moyen ' + IStr(SndPeak(SN_MED)) + ', petit ' + IStr(SndPeak(SN_SMALL)) +
+         ', vaisseau ' + IStr(SndPeak(SN_SHIP)) + ', bouclier ' + IStr(SndPeak(SN_SHIELD)) + ', vague ' +
+         IStr(SndPeak(SN_WAVE)) + ', fin ' + IStr(SndPeak(SN_OVER)) + ', debut ' + IStr(SndPeak(SN_START)));
+  ComLog('  durees (ms) gros ' + IStr(SndLen[SN_BIG] * 1000 Div SndRate) + ', moyen ' +
+         IStr(SndLen[SN_MED] * 1000 Div SndRate) + ', petit ' + IStr(SndLen[SN_SMALL] * 1000 Div SndRate) +
+         ' ; passages par zero/s gros ' + IStr(SndZc(SN_BIG)) + ', moyen ' + IStr(SndZc(SN_MED)) + ', petit ' +
+         IStr(SndZc(SN_SMALL)) + ', tir ' + IStr(SndZc(SN_SHOT)));
+  If Not ((SndLen[SN_BIG] > SndLen[SN_MED]) And (SndLen[SN_MED] > SndLen[SN_SMALL])) Then
+    Bad('durees des asteroides brises');
+  If Not ((SndZc(SN_BIG) < SndZc(SN_MED)) And (SndZc(SN_MED) < SndZc(SN_SMALL))) Then
+    Bad('le gros asteroide n''est pas le plus grave');
+  LiveReset; SndAt(SN_SHOT, 0, 256); SndFlush; P1 := MixEnergy(0, 80);
+  LiveReset; SndAt(SN_SHOT, 0, 256); SndAt(SN_BIG, 0, 256); SndFlush; P2 := MixEnergy(0, 80);
+  If LiveLen <> SndLen[SN_BIG] Then Bad('melange tir + gros : ' + IStr(LiveLen) + ' echantillons');
+  If P2 <= P1 Then Bad('melange : energie ' + IStr(P2) + ' pas plus forte que le tir seul ' + IStr(P1));
+  ComLog('  melange : energie 0-80 ms tir seul ' + IStr(P1) + ', tir + gros asteroide ' + IStr(P2));
+  { la fin d'un son deja parti est gardee sous le suivant }
+  LiveReset; SndAt(SN_SHIP, 0, 256); SndFlush;
+  LiveTicks := 5; SndAt(SN_SHOT, 0, 256); SndFlush;
+  If LiveLen <> SndLen[SN_SHIP] - 5 * TickMs * SndRate Div 1000 Then
+    Bad('fin du son du vaisseau perdue (' + IStr(LiveLen) + ')');
+  { au plus MaxExpTick asteroides brises entendus par tic }
+  LiveReset; ExpTick := 0; A := SndCount[SN_BIG] + SndCount[SN_MED] + SndCount[SN_SMALL];
+  For K := 1 To 6 Do RockSnd(10 + K * 2);
+  E := SndCount[SN_BIG] + SndCount[SN_MED] + SndCount[SN_SMALL] - A;
+  If E <> MaxExpTick Then Bad(IStr(E) + ' asteroides entendus dans un tic');
+  ExpTick := 0;
+  { sans les sons : rien n'est place }
+  LiveReset; SoundOn := 0; PlaySnd(SN_SHOT);
+  If LivePend <> 0 Then Bad('son place sans les sons');
+  SoundOn := 1;
+  Verdict('sons');
+
+  { TEST2 : regles, clavier et souris }
+  Seed := 4242; NewGame; Ticks(1);
+  If (State <> S_PLAY) Or (Lives <> 3) Or (Wave <> 1) Or (Score <> 0) Then Bad('nouvelle partie');
+  If SndCount[SN_START] < 1 Then Bad('son de nouvelle partie');
+  Empty; ShipA := 0;
+  Key(KC_VIRTUALKEY, 0, VK_LEFT);
+  If ShipA <> 348 Then Bad('fleche gauche : angle ' + IStr(ShipA));
+  Ticks(3);
+  If ShipA <> 330 Then Bad('fleche gauche tenue : angle ' + IStr(ShipA));
+  Key(KC_VIRTUALKEY Or KC_KEYUP, 0, VK_LEFT); A := ShipA; Ticks(2);
+  If ShipA <> A Then Bad('la rotation continue apres la fleche relachee');
+  Key(KC_VIRTUALKEY, 0, VK_RIGHT); Key(KC_VIRTUALKEY Or KC_KEYUP, 0, VK_RIGHT);
+  If ShipA <> Norm(A + 12) Then Bad('fleche droite');
+  { tir continu : Espace tenu }
+  Empty; FireCool := 0; Sh0 := NShots; A := SndCount[SN_SHOT];
+  Key(KC_VIRTUALKEY, 0, VK_SPACE);
+  If NShots <> Sh0 + 1 Then Bad('Espace ne tire pas');
+  Ticks(12);
+  If NShots < Sh0 + 3 Then Bad('tir continu : ' + IStr(NShots - Sh0) + ' tirs en 12 tics');
+  Key(KC_VIRTUALKEY Or KC_KEYUP, 0, VK_SPACE); P1 := NShots; Ticks(12);
+  If NShots <> P1 Then Bad('le tir continue apres Espace relache');
+  If SndCount[SN_SHOT] - A <> NShots - Sh0 Then Bad('un son par tir');
+  ComLog('  tir continu : ' + IStr(P1 - Sh0) + ' tirs en 12 tics');
+  { asteroides brises : son selon la taille }
+  ShootRock(20, SN_BIG); ShootRock(15, SN_MED); ShootRock(11, SN_SMALL);
+  { souris : viser et tirer }
+  Empty; FireCool := 0; Sh0 := NShots;
+  Click(OX + SCX + 100, CH - 1 - (OY + SCY));
+  If (ShipA <> 90) Or (NShots <> Sh0 + 1) Then Bad('clic : angle ' + IStr(ShipA) + ', tirs ' + IStr(NShots - Sh0));
+  { nouvelle vague au 15e asteroide }
+  A := SndCount[SN_WAVE]; Killed := 14; Wv := Wave;
+  ShootRock(18, SN_BIG);
+  If (Wave <> Wv + 1) Or (SndCount[SN_WAVE] <> A + 1) Then Bad('nouvelle vague');
+  { pause }
+  Key(KC_CHAR, Ord('p'), 0);
+  If State <> S_PAUSE Then Bad('P : pas de pause');
+  T := Tick; Ticks(5);
+  If Tick <> T Then Bad('le jeu avance pendant la pause');
+  Key(KC_CHAR, Ord('p'), 0);
+  If State <> S_PLAY Then Bad('P : pas de reprise');
+  { vaisseau touche, bouclier, fin de partie }
+  Empty; Invul := 0; A := SndCount[SN_SHIP]; E := SndCount[SN_SHIELD];
+  PutRock(0, SCX + 30, SCY, 12, -32, 0);
+  Ticks(3);
+  If (Lives <> 2) Or (State <> S_HIT) Or (SndCount[SN_SHIP] <> A + 1) Then Bad('vaisseau touche');
+  Ticks(47);
+  If (State <> S_PLAY) Or (Invul = 0) Or (SndCount[SN_SHIELD] <> E + 1) Then Bad('retour du vaisseau et bouclier');
+  Lives := 1; Invul := 0; Empty; A := SndCount[SN_OVER]; Best0 := Best;
+  PutRock(0, SCX, SCY + 30, 12, 0, -32);
+  Ticks(3);
+  If (State <> S_OVER) Or (SndCount[SN_OVER] <> A + 1) Then Bad('fin de partie');
+  If Best <> Score Then Bad('record ' + IStr(Best) + ' au lieu de ' + IStr(Score));
+  Key(KC_VIRTUALKEY, 0, VK_SPACE);
+  If State <> S_PLAY Then Bad('Espace ne rejoue pas apres la fin');
+  If NFastFlush <> 0 Then Bad(IStr(NFastFlush) + ' departs de MDM trop rapproches');
+  Verdict('regles, clavier et souris');
+
+  { TEST3 : manette (etats fabriques) }
+  PadOk := 1; PadUse := 1; PadConn := 1; PadVib := 1; PadSens := 1; PadIdx := 0; FnRumble := 0; FnPoll := 0;
+  PadPrev := 0; PadIdle := 1;
+  NewGame; Empty; ShipA := 0;
+  PadApply(0, -1, 5000, 3000, 0, 0, 0);
+  If ShipA <> 0 Then Bad('zone morte du stick : angle ' + IStr(ShipA));
+  PadApply(0, -1, 30000, 0, 0, 0, 0);
+  If ShipA <> 8 Then Bad('stick a droite : ' + IStr(ShipA) + ' au lieu de 8');
+  For K := 1 To 12 Do PadApply(0, -1, 30000, 0, 0, 0, 0);
+  If ShipA <> 90 Then Bad('stick a droite : ' + IStr(ShipA) + ' au lieu de 90');
+  For K := 1 To 30 Do PadApply(0, -1, -30000, 30000, 0, 0, 0);
+  If ShipA <> 315 Then Bad('stick en haut a gauche : ' + IStr(ShipA));
+  For K := 1 To 30 Do PadApply(0, -1, 0, 0, 0, -30000, 0);
+  If ShipA <> 180 Then Bad('stick droit vers le bas : ' + IStr(ShipA));
+  PadApply(0, -1, 0, 0, 0, 0, 0);
+  A := ShipA; PadApply(GB_LEFT, 6, 0, 0, 0, 0, 0);
+  If ShipA <> Norm(A - 6) Then Bad('croix gauche');
+  A := ShipA; PadApply(0, 2, 0, 0, 0, 0, 0);
+  If ShipA <> Norm(A + 6) Then Bad('chapeau a droite');
+  A := ShipA; PadApply(GB_LB, -1, 0, 0, 0, 0, 0);
+  If ShipA <> Norm(A - 6) Then Bad('LB');
+  A := ShipA; PadApply(GB_RB, -1, 0, 0, 0, 0, 0);
+  If ShipA <> Norm(A + 6) Then Bad('RB');
+  PadApply(0, -1, 0, 0, 0, 0, 0);
+  PadSens := 2; ShipA := 0; PadApply(0, -1, 30000, 0, 0, 0, 0);
+  If ShipA <> 12 Then Bad('sensibilite rapide : ' + IStr(ShipA));
+  PadSens := 0; ShipA := 0; PadApply(0, -1, 30000, 0, 0, 0, 0);
+  If ShipA <> 5 Then Bad('sensibilite lente : ' + IStr(ShipA));
+  PadSens := 1; PadApply(0, -1, 0, 0, 0, 0, 0);
+  { A tenu et gachette droite : tir continu }
+  Empty; FireCool := 0; Sh0 := NShots;
+  For K := 1 To 20 Do Begin PadApply(GB_A, -1, 0, 0, 0, 0, 0); OnTimer; End;
+  PadApply(0, -1, 0, 0, 0, 0, 0);
+  If NShots - Sh0 < 3 Then Bad('A tenu : ' + IStr(NShots - Sh0) + ' tirs');
+  P1 := NShots - Sh0; Sh0 := NShots;
+  For K := 1 To 20 Do Begin PadApply(0, -1, 0, 0, 0, 0, 200); OnTimer; End;
+  PadApply(0, -1, 0, 0, 0, 0, 0);
+  If NShots - Sh0 < 3 Then Bad('gachette droite : ' + IStr(NShots - Sh0) + ' tirs');
+  ComLog('  manette : en 20 tics, A tenu ' + IStr(P1) + ' tirs, gachette droite ' + IStr(NShots - Sh0) + ' tirs');
+  { Menu : pause et reprise ; Affichage : nouvelle partie confirmee }
+  Press(GB_MENU);
+  If State <> S_PAUSE Then Bad('Menu : pas de pause');
+  Press(GB_MENU);
+  If State <> S_PLAY Then Bad('Menu : pas de reprise');
+  Score := 50; Press(GB_VIEW);
+  If (PadAsk = 0) Or (State <> S_PAUSE) Then Bad('Affichage : pas de question');
+  Press(GB_B);
+  If (PadAsk <> 0) Or (State <> S_PLAY) Or (Score <> 50) Then Bad('B : la partie ne reprend pas');
+  Press(GB_VIEW); Press(GB_A);
+  If (State <> S_PLAY) Or (Score <> 0) Then Bad('Affichage puis A : pas de nouvelle partie');
+  { vibrations : asteroide detruit (pas en demonstration) }
+  A := NRumble; ShootRock(20, SN_BIG);
+  If NRumble <= A Then Bad('pas de vibration pour un asteroide detruit');
+  { Y : demonstration ; un stick ou un bouton l'arrete sans tirer }
+  Press(GB_Y);
+  If AutoAll <> 1 Then Bad('Y : pas de demonstration');
+  Ticks(3); PadApply(0, -1, 0, 0, 0, 0, 0);
+  PadApply(0, -1, 30000, 0, 0, 0, 0);
+  If AutoAll <> 0 Then Bad('le stick n''arrete pas la demonstration');
+  PadApply(0, -1, 0, 0, 0, 0, 0);
+  Press(GB_Y); Ticks(2); Sh0 := NShots;
+  PadApply(GB_A, -1, 0, 0, 0, 0, 0);
+  If (AutoAll <> 0) Or (NShots <> Sh0) Then Bad('A n''arrete pas la demonstration (ou tire)');
+  PadApply(0, -1, 0, 0, 0, 0, 0);
+  { manette debranchee : pause }
+  NewGame; Ticks(1); TestUnplug := 1; PadPoll;
+  If (PadConn <> 0) Or (State <> S_PAUSE) Then Bad('manette debranchee : pas de pause');
+  TestUnplug := 0; PadOk := 0; PadUse := 1; PadConn := 0; TogglePause;
+  Verdict('manette');
+
+  { TEST4 : demonstration (trois parties completes, au rythme de la
+    minuterie : un tic = 40 ms) }
+  Seed := 2026; Best := 0; Best0 := 0; NRumble := 0;
+  PadOk := 1; PadConn := 1; PadVib := 1;
+  StartDemo;
+  If AutoAll <> 1 Then Bad('demonstration pas lancee');
+  Games := 0; T := 0; Over0 := 0; OverT := 0; Mx := 0; Gap := 1000; LastShot := -1000;
+  Sh0 := NShots; Hi0 := NHits; Sc0 := 0; Tk0 := 0; G := 0;
+  While (Games < 3) And (T < 400000) Do
+  Begin
+    A0 := ShipA; P1 := NShots; E := State;
+    OnTimer; Inc(T);
+    If E = S_PLAY Then
+    Begin
+      Rot := Abs(Norm(ShipA - A0 + 180) - 180);
+      If Rot > Mx Then Mx := Rot;
+    End;
+    If NShots <> P1 Then
+    Begin
+      If Tick - LastShot < Gap Then Gap := Tick - LastShot;
+      LastShot := Tick;
+    End;
+    If (State = S_OVER) And (Over0 = 0) Then
+    Begin
+      Over0 := 1; OverT := T; Inc(Games);
+      ComLog('  partie ' + IStr(Games) + ' : pointage ' + IStr(Score) + ', vague ' + IStr(Wave) + ', ' +
+             IStr((T - Tk0) * TickMs Div 1000) + ' s, tirs ' + IStr(NShots - Sh0) + ', au but ' +
+             IStr(NHits - Hi0));
+      If Score < 150 Then Bad('partie ' + IStr(Games) + ' : pointage trop faible');
+      Sc0 := Sc0 + Score;
+    End;
+    If (State = S_PLAY) And (Over0 <> 0) Then
+    Begin
+      If T - OverT <> DemoWaitGame Then Bad('partie suivante apres ' + IStr(T - OverT) + ' tics');
+      Over0 := 0; Tk0 := T; Sh0 := NShots; Hi0 := NHits;
+      If Score <> 0 Then Bad('la partie suivante ne repart pas de zero');
+    End;
+  End;
+  If Games < 3 Then Bad('seulement ' + IStr(Games) + ' parties en ' + IStr(T) + ' tics');
+  If Mx > DemoRot Then Bad('rotation de ' + IStr(Mx) + ' degres en un tic');
+  If Gap < 5 Then Bad('deux tirs a ' + IStr(Gap) + ' tics');
+  If Best <> Best0 Then Bad('la demonstration a change le record');
+  If NRumble <> 0 Then Bad('vibrations en demonstration');
+  If NFastFlush <> 0 Then Bad(IStr(NFastFlush) + ' departs de MDM trop rapproches');
+  ComLog('  demonstration : ' + IStr(Games) + ' parties en ' + IStr(T * TickMs Div 60000) + ' min, ' +
+         'pointage moyen ' + IStr(Sc0 Div 3) + ', rotation max ' + IStr(Mx) + ' degres par tic, ' + IStr(Gap) +
+         ' tics au moins entre deux tirs, ' + IStr(LivePlays) + ' departs de MDM');
+  { arret : touche, clic, menu ; Sons ne l'arrete pas }
+  Key(KC_CHAR, Ord('x'), 0);
+  If (AutoAll <> 0) Or (State <> S_PLAY) Or (Score <> 0) Then Bad('une touche n''arrete pas la demonstration');
+  Key(KC_CHAR, Ord('d'), 0);
+  If AutoAll <> 1 Then Bad('D ne lance pas la demonstration');
+  Sh0 := NShots; Click(OX + SCX + 50, CH - 1 - (OY + SCY));
+  If (AutoAll <> 0) Or (NShots <> Sh0) Then Bad('un clic n''arrete pas la demonstration (ou tire)');
+  StartDemo; Command(CM_SOUND);
+  If AutoAll <> 1 Then Bad('Sons a arrete la demonstration');
+  Command(CM_SOUND);
+  Command(CM_NEW);
+  If AutoAll <> 0 Then Bad('Nouvelle partie n''arrete pas la demonstration');
+  StartDemo; Command(CM_DEMO);
+  If AutoAll <> 0 Then Bad('Partie, Demonstration n''arrete pas la demonstration');
+  PadOk := 0; PadConn := 0;
+  Verdict('demonstration');
+
+  { TEST5 : reglages (ASTEROID.INI) }
+  SoundOn := 0; PadUse := 0; PadVib := 0; PadSens := 2; PadIdx := 2;
+  IniBuild;
+  SoundOn := 1; PadUse := 1; PadVib := 1; PadSens := 1; PadIdx := 0;
+  IniParse;
+  If (SoundOn <> 0) Or (PadUse <> 0) Or (PadVib <> 0) Or (PadSens <> 2) Or (PadIdx <> 2) Then
+    Bad('relecture des reglages');
+  IniLen := 0; IniPut('sensibilite=7'); IniPut('NumManette=9'); IniPut('Son=1'); IniParse;
+  If (PadSens <> 2) Or (PadIdx <> 3) Or (SoundOn <> 1) Then Bad('valeurs hors limites');
+  A := SoundOn; Command(CM_SOUND);
+  If SoundOn = A Then Bad('Partie, Sons');
+  Command(CM_SOUND);
+  Verdict('reglages');
+
+  ComLog('ASTEROID /TEST : ' + IStr(TOk) + ' essais reussis sur ' + IStr(TN));
 End;
 
 { ==================================================================== }
@@ -1908,22 +2944,39 @@ BEGIN
   Dummy := DosGetDateTime(LongInt(@Dt));
   Seed := Dt[0] * 3600 + Dt[1] * 60 + Dt[2] + Dt[3] * 7919;
   Msg := ''; AutoAll := 0; Banner := ''; Banner2 := ''; NSpr := 0; NDirty := 0; Best := 0; Tick := 0;
-  MouseAim := 0; Client := 0; Lives := 3; Wave := 1; State := S_TITLE;
-  SoundOn := 1; SndCur := 0; SndEnd := 0;
+  MouseAim := 0; Client := 0; Frame := 0; Lives := 3; Wave := 1; State := S_TITLE;
+  SoundOn := 1; MdmFn := 0; LiveEnd := 0; LiveTicks := 0; LivePend := 0; LiveMin := 0; LiveCur := 0;
+  LiveLen := 0; LivePeak := 0; LivePlays := 0; LiveFresh := 0; NFastFlush := 0;
+  For K := 0 To NSnd - 1 Do SndCount[K] := 0;
+  TestMode := 0; InTick := 0; ShotTick := 0; ExpTick := 0; NShots := 0; NHits := 0; NRumble := 0;
+  DemoTgt := -1; DemoErr := 0; DemoReact := 0; DemoUntil := 0; PadIdle := 1; TestUnplug := 0;
+  InDlg := 0; PadUse := 1; PadVib := 1; PadSens := 1; PadIdx := 0;
+  PadConn := 0; PadPrev := 0; PadPend := 0; PadAsk := 0; PadAskPend := 0;
+  RumbleT := 0; RumbleBig := 0; GpMod := 0; PadOk := 0; PadErr := 0;
+  IniPathSet;
   For K := 1 To ParamCount Do
   Begin
     S := ParamStr(K);
-    If (Length(S) > 6) And ((Copy(S, 1, 6) = '/SEED:') Or (Copy(S, 1, 6) = '/seed:')) Then
-      Val(Copy(S, 7, 20), Seed, E);
-    If (S = '/AUTO') Or (S = '/auto') Then AutoAll := 1;
-    If (S = '/NOSOUND') Or (S = '/nosound') Then SoundOn := 0;
+    For E := 1 To Length(S) Do S[E] := UpCase(S[E]);
+    If S = '/TEST' Then TestMode := 1;
   End;
-  InDlg := 0; PadUse := 1; PadVib := 1; PadSens := 1; PadIdx := 0;
-  PadConn := 0; PadPrev := 0; PadPend := 0; PadAsk := 0; PadAskPend := 0;
-  RumbleT := 0; RumbleBig := 0;
+  If TestMode = 0 Then LoadIni;
+  For K := 1 To ParamCount Do
+  Begin
+    S := ParamStr(K);
+    For E := 1 To Length(S) Do S[E] := UpCase(S[E]);
+    If (Length(S) > 6) And (Copy(S, 1, 6) = '/SEED:') Then Val(Copy(S, 7, 20), Seed, E);
+    If S = '/AUTO' Then AutoAll := 1;
+    If S = '/NOSOUND' Then SoundOn := 0;
+  End;
+  If TestMode <> 0 Then
+  Begin
+    RunTests;
+    Halt(0);
+  End;
+  MdmInit;
   PadLoad;
-  If PadOk = 0 Then PadUse := 0
-  Else
+  If PadOk <> 0 Then
   Begin
     { manette deja branchee : les messages de la premiere partie la citent }
     FillChar(GpSt, SizeOf(GpSt), 0);
@@ -1952,15 +3005,13 @@ BEGIN
   H1 := MenuOpen;
   MItem(MIS_TEXT, 0, CM_NEW, '~Nouvelle partie' + Chr(9) + 'F2');
   MItem(MIS_TEXT, 0, CM_PAUSE, '~Pause' + Chr(9) + 'P');
+  MItem(MIS_TEXT, 0, CM_DEMO, 'D' + Chr(130) + '~monstration' + Chr(9) + 'D');
+  MItem(MIS_SEPARATOR, 0, 0, '');
+  MItem(MIS_TEXT, 0, CM_SOUND, '~Sons');
   MItem(MIS_SEPARATOR, 0, 0, '');
   MItem(MIS_TEXT, 0, CM_QUIT, '~Quitter');
-  MenuClose(H1, 4);
-  MItem(MIS_TEXT Or MIS_SUBMENU, 0, 200, '~Options');
-  H3 := MenuOpen;
-  If SoundOn <> 0 Then MItem(MIS_TEXT, MIA_CHECKED, CM_SOUND, '~Son')
-  Else MItem(MIS_TEXT, 0, CM_SOUND, '~Son');
-  MenuClose(H3, 1);
-  MItem(MIS_TEXT Or MIS_SUBMENU, 0, 400, '~Manette');
+  MenuClose(H1, 7);
+  MItem(MIS_TEXT Or MIS_SUBMENU, 0, 400, 'M~anette');
   H4 := MenuOpen;
   If PadOk <> 0 Then Dis := 0 Else Dis := MIA_DISABLED;
   MItem(MIS_TEXT, Dis, CM_PADUSE, '~Utiliser la manette de jeu');
@@ -1977,9 +3028,10 @@ BEGIN
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 300, 'A~ide');
   H2 := MenuOpen;
   MItem(MIS_TEXT, 0, CM_RULES, '~R' + Chr(138) + 'gles du jeu' + Chr(9) + 'F1');
+  MItem(MIS_TEXT, 0, CM_KEYS, '~Commandes');
   MItem(MIS_TEXT, 0, CM_ABOUT, '~A propos d''Ast' + Chr(130) + 'ro' + Chr(139) + 'de');
-  MenuClose(H2, 2);
-  MenuClose(H0, 4);
+  MenuClose(H2, 3);
+  MenuClose(H0, 3);
   M := WinCreateMenu(Frame, LongInt(@MenuT));
   Rc[0] := 0; Rc[1] := 0; Rc[2] := CWant; Rc[3] := CHWant;
   Dummy := WinCalcFrameRect(Frame, LongInt(@Rc), 0);
@@ -1991,8 +3043,9 @@ BEGIN
   Dummy := WinSetWindowPos(Frame, HWND_TOP, X, Y, Fw, Fh, SWP_SIZE Or SWP_MOVE Or SWP_ZORDER Or SWP_SHOW Or
                            SWP_ACTIVATE);
   SetMarks;
+  SetTitle;
   NewGame;
-  Dummy := WinStartTimer(Hab, Client, 1, 40);
+  Dummy := WinStartTimer(Hab, Client, 1, TickMs);
   Dummy := WinSetFocus(HWND_DESKTOP, Client);
   While WinGetMsg(Hab, LongInt(@Qmsg), 0, 0, 0) <> 0 Do Dummy := WinDispatchMsg(Hab, LongInt(@Qmsg));
   If PadOk <> 0 Then
