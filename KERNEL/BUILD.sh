@@ -1150,6 +1150,17 @@ echo "== PMREXX (OS2PC : APPS/PMREXX.PAS, REXX.PAS de DEV-COOLS sur PM)"
 Exemples PMREXX "$ROOT"/IMAGE/PMREXX/*.CMD
 Exemples PICVIEW "$ROOT"/IMAGE/PICVIEW/*.PIF
 cp "$ROOT"/IMAGE/OS2INI/INI.RC "$ROOT"/IMAGE/OS2INI/INISYS.RC "$W/cd/"
+# Dossier Developer Kit : Atelier de ressources (APPS/WORKSHOP.PAS), portage
+# sur Presentation Manager de WORKSHOP.PAS du depot DEV-COOLS (editeur de
+# ressources dans l'esprit de Resource Workshop) : arbre du projet, editeurs
+# de dialogues, menus, chaines, accelerateurs, VERSIONINFO, RCDATA, bitmaps,
+# icones et curseurs (animes) ; .RC/.H, .RES 16 et 32 bits, importation des
+# ressources Macintosh et GEM (.RSC), exportation d'un script OS/2 ; WORKSHOP
+# /TEST sur COM1 ; exemples IMAGE/WORKSHOP (projet CARNET.RC, CARNET.H et ses images,
+# .RES, GEMDEMO.RSC, MACDEMO.RSR) dans C:\WORKSHOP
+echo "== Atelier de ressources (OS2PC : APPS/WORKSHOP.PAS, WORKSHOP.PAS de DEV-COOLS)"
+"$W/os2pc" -Q "$ROOT/APPS/WORKSHOP.PAS" "$W/cd/WORKSHOP.EXE" > "$W/WORKSHOP.log" 2>&1 || { cat "$W/WORKSHOP.log"; exit 1; }
+Exemples WORKSHOP "$ROOT"/IMAGE/WORKSHOP/*.*
 # Commandes d'OS/2 : VIEW (APPS/VIEW.PAS), visualiseur des documents en ligne
 # .INF/.HLP de l'IPF (table des matieres, index, recherche, liens) ; IPFC
 # compile IMAGE/VIEW/CMDREF.IPF (Reference des commandes : VIEW CMDREF DIR,
