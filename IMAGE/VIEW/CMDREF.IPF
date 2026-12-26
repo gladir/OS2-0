@@ -2814,6 +2814,8 @@ OS2PC [options] source.pas [sortie.EXE] [options]
 :pd.programme Linux ELF 32 bits i386, statique (aussi -CLINUX, -CELF32)
 :pt.:hp2.-CLINUX64:ehp2.
 :pd.programme Linux ELF 64 bits x86-64, statique (aussi -CELF64)
+:pt.:hp2.-CMACOS64:ehp2.
+:pd.programme macOS Mach-O 64 bits x86-64 en mode console (aussi -CMACHO64, -CMACOS)
 :pt.:hp2.-obj, -asm:ehp2.
 :pd.objet COFF seulement ; liste .ASM en plus
 :pt.:hp2.-tp1 ... -tp8:ehp2.
@@ -2826,11 +2828,14 @@ OS2PC [options] source.pas [sortie.EXE] [options]
 :p.:hp7.Description:ehp7.
 :p.Compilateur Pascal d'OS2-Zero (d&ea.riv&ea. de TPCW32), celui qui compile tout le syst&eg.me &colon. noyau, DLL, programmes OS/2, et aussi des programmes MS-DOS, Windows et de plusieurs ordinateurs 8 bits et 68000.
 :p.-CLINUX32 et -CLINUX64 produisent un ex&ea.cutable de Linux (ELF li&ea. statiquement, sans extension) &colon. il tourne sous Linux et dans OS2-Zero, o&ug. le noyau le fait ex&ea.cuter par :link reftype=hd refid=C_ELFRUN.ELFRUN:elink.. Symboles LINUX et UNIX, avec LINUX32 ou LINUX64 ; unit&ea.s Crt (s&ea.quences ANSI), Dos et Strings ; pas de Graph, Printer, Overlay ni de DLL d'OS/2.
+:p.-CMACOS64 (nouveau) produit un ex&ea.cutable Mach-O 64 bits x86-64 de macOS en mode console (sans extension, appels syst&eg.me BSD directs par SYSCALL) &colon. dans OS2-Zero, MACHORUN.EXE, la couche macOS, l'ex&ea.cute (MACHORUN programme param&eg.tres). Symboles DARWIN, MACOS, MACOS64 et UNIX ; unit&ea.s Crt, Dos et Strings ; pas de Graph, Printer, Overlay, Exec ni de DLL d'OS/2.
 :p.:hp7.Exemple:ehp7.
 :xmp.
 OS2PC -Q BONJOUR.PAS BONJOUR.EXE
 OS2PC -CLINUX64 C:\PASCAL\56LINUX.PAS BONJOUR
 BONJOUR un deux
+OS2PC -CMACOS64 C:\PASCAL\58MACOS.PAS D:\M58
+MACHORUN D:\M58 un deux
 :exmp.
 :p.Tapez :hp2.OS2PC /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_PASCAL4.PASCAL4:elink..
