@@ -92,6 +92,11 @@
                (macOS n'a ni brk ni MAP_32BIT). Symboles DARWIN, MACOS,
                MACOS64, UNIX, CPUX86_64, CPUAMD64, CPU64, FPC et OS2PC
                (pas LINUX, MSDOS, WIN32 ni OS2LX). Voir WriteMachoFile.
+               Sans fichier de sortie sur la ligne de commande, les
+               cibles -CARM, -CLINUX32, -CLINUX64 et -CMACOS64 ecrivent
+               le programme sans extension (58MACOS.PAS -> 58MACOS),
+               comme sous Linux et macOS (demande 248 ; elles ajoutaient
+               .exe auparavant).
 
   Les autres destinations de TPCW32 (Win32, DOS 16 bits, Z80,
   6502, 6809, 68000, Cray-1...) sont conservees.
@@ -5905,6 +5910,10 @@ Begin
       Opts.OutFile := ReplaceExt(Opts.SrcFile, '.bin')
     Else If (Opts.Os2Flat <> OS2F_NONE) Or (Opts.DestTarget = DEST_OS2KRNL) Then
       { OS2BOOT, OS2LDR et OS2KRNL n ont pas d extension (comme sous OS/2) }
+      Opts.OutFile := ReplaceExt(Opts.SrcFile, '')
+    Else If Opts.LnxElf Then
+      { -CARM, -CLINUX32, -CLINUX64 et -CMACOS64 (demande 248) : comme sous
+        Linux et macOS, l executable n a pas d extension (56LINUX, 58MACOS) }
       Opts.OutFile := ReplaceExt(Opts.SrcFile, '')
     Else
       Opts.OutFile := ReplaceExt(Opts.SrcFile, '.exe');
@@ -87357,7 +87366,8 @@ Begin
     If Opts.Verbose Then
       WriteLn('  Mode unite : pas de generation d''executable');
     { Si le fichier de sortie est .exe, le changer en .tpu }
-    If StrUpperCase(ExtractExt(Opts.OutFile)) = '.EXE' Then
+    If (StrUpperCase(ExtractExt(Opts.OutFile)) = '.EXE') Or
+       (Opts.LnxElf And (ExtractExt(Opts.OutFile) = '')) Then
       Opts.OutFile := ReplaceExt(Opts.OutFile, '.tpu');
   End;
 

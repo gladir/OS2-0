@@ -9659,6 +9659,10 @@ Boreal Pascal (BP) et Zero Turbo Pascal (TURBO) : Compiler, Cible, macOS
 64 bits ; Ctrl+F9 fait executer le programme par MACHORUN.EXE. Nouvel
 exemple de Pascal Developer : C:\PASCAL\58MACOS.PAS.
 Voir la page Construction du wiki (OS2PC : cible macOS 64 bits).
+Corrige (demande 248) : sans fichier de sortie sur la ligne de commande,
+OS2PC ecrit maintenant les programmes macOS et Linux (-CMACOS64,
+-CLINUX32, -CLINUX64, -CARM) sans extension, comme sous ces systemes :
+OS2PC -CMACOS64 58MACOS.PAS donne 58MACOS (et non plus 58MACOS.EXE).
 
 Pascal Developer : choix de la cible (nouveau, demande 243)
 -----------------------------------------------------------
