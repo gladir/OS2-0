@@ -9554,3 +9554,31 @@ Nouveaux exemples de Pascal Developer : C:\PASCAL\56LINUX.PAS et
 (touches lues une a une, touches speciales en sequences d'echappement)
 et interprete PUSHAD et POPAD en mode 32 bits.
 Voir la page Construction du wiki (OS2PC : cibles Linux 32 et 64 bits).
+
+Boreal Pascal : Fichier, Telecharger des projets (nouveau, demande 239)
+-----------------------------------------------------------------------
+Le menu Fichier de Boreal Pascal (BP.EXE) a une commande de plus,
+"Telecharger des projets...", entre Tout enregistrer et Changer de
+repertoire, separee par des barres. Elle copie sur le disque des projets
+externes (depots de sources). Le MonsterBook est predefini
+(https://github.com/gladir/MonsterBook) : il va dans C:\SOURCE\CHANTAL\
+et ne peut etre ni modifie ni supprime. Le bouton Ajouter demande le nom
+du projet, l'adresse du depot et une branche (vide : par defaut) ; un
+projet ajoute va dans C:\SOURCE\<nom du projet>\ (accents retires,
+espaces et caracteres non permis remplaces par _, 32 caracteres au plus,
+noms de peripherique comme CON ou LPT1 suivis d'un _, nom court de 8
+lettres si le systeme de fichiers refuse le nom long).
+Un depot GitHub (ou une adresse .zip) est telecharge par Boreal Pascal
+lui-meme : archive HEAD.zip en HTTPS (TCPIP32.DLL et TLS32.DLL, composant
+Reseau), decompressee au fil de la reception (stockee et Deflate,
+CRC-32), avec une fenetre de progression ; Echap interrompt (le projet
+est alors "Incomplet"). Un autre depot Git est copie par GIT.EXE clone.
+Un repertoire deja rempli est mis a jour (les fichiers du depot
+remplacent les siens, les autres restent). HTTPS_PROXY=hote:port fait
+passer la connexion par un mandataire. Les projets ajoutes et leur etat
+sont gardes dans BPPROJET.LST, a cote de BP.EXE. Limites : certificat
+du serveur non verifie, ZIP64 refuse ; le MonsterBook (2 184 fichiers,
+62,6 Mo) demande OS2-Zero installe sur le disque dur (le disque virtuel
+C: du CD en direct n'a que 128 fichiers).
+Voir la page Developer Kit du wiki (Boreal Pascal, Telecharger des
+projets).

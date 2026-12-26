@@ -50,6 +50,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Zero Turbo Pascal (TURBO)](#zero-turbo-pascal-turbo)
 - [Zero Turbo C++ (TC.PAS)](#zero-turbo-c-tcpas)
 - [Boréal Pascal (BP.PAS)](#boréal-pascal-bppas)
+  - [Télécharger des projets (nouveau, demande 239)](#télécharger-des-projets-nouveau-demande-239)
 - [Zero QuickPascal (QP.PAS)](#zero-quickpascal-qppas)
 - [Zero Turbo Debugger (TD.PAS)](#zero-turbo-debugger-tdpas)
 - [ZeroConda (APPS/ZCONDA.PAS)](#zeroconda-appszcondapas)
@@ -2352,6 +2353,43 @@ Comme l'ObjectBrowser de Borland Pascal, le navigateur parcourt les unités, les
 	<tr>
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_LINUX_INFO.png" width="400" alt="Compiler, Informations : cible Linux 64 bits, taille du code et des données"><br><i>Compiler, Informations : cible Linux 64 bits</i></td>
 		<td></td>
+	</tr>
+</table>
+
+### Télécharger des projets (nouveau, demande 239)
+
+<b>Nouveau (demande 239).</b> Le menu <b>Fichier</b> a une commande de plus, <b>Télécharger des projets...</b> (mnémonique L), entre <b>Tout enregistrer</b> et <b>Changer de répertoire...</b>, séparée des deux par une barre horizontale. Elle copie sur le disque des <b>projets externes</b> (dépôts de sources) pour les ouvrir et les compiler dans Boréal Pascal.
+
+<ul>
+<li><b>La boîte</b> montre la liste des projets (nom, répertoire de destination, état : <i>Téléchargé</i>, <i>Incomplet</i>, <i>Présent</i> pour un répertoire déjà rempli, <i>Non téléchargé</i>) et, sous la liste, l'adresse du dépôt, la destination et l'état détaillé (date, nombre de fichiers, début de l'empreinte du commit). Boutons <b>Télécharger</b> (aussi Entrée ou double clic sur la liste), <b>Ajouter...</b>, <b>Modifier...</b>, <b>Supprimer</b>, <b>Fermer</b> et <b>Aide</b> (rubrique « Télécharger des projets »).</li>
+<li><b>MonsterBook</b> est prédéfini : dépôt <code>https://github.com/gladir/MonsterBook</code>, copié dans <b><code>C:\SOURCE\CHANTAL\</code></b> (le lecteur du système). Il est toujours en tête de la liste ; on ne peut ni le modifier ni le supprimer.</li>
+<li><b>Ajouter...</b> demande le nom du projet, l'adresse du dépôt (<code>https://github.com/propriétaire/dépôt</code>, ou une adresse <code>.zip</code>, ou un autre dépôt Git) et une branche (vide : la branche par défaut). Un projet ajouté va dans <b><code>C:\SOURCE\&lt;nom du projet&gt;\</code></b>. Le nom devient un nom de répertoire valable : lettres, chiffres, <code>-</code>, <code>_</code> et <code>.</code> sont gardés, les accents retirés, les espaces et les autres caractères remplacés par un seul <code>_</code> (« Mon projet: v2* » → <code>Mon_projet_v2</code>), 32 caractères au plus ; un nom de périphérique (<code>CON</code>, <code>PRN</code>, <code>AUX</code>, <code>NUL</code>, <code>COM1</code>, <code>LPT1</code>...) reçoit un <code>_</code> de plus, un nom vide devient <code>PROJET</code>, et <code>CHANTAL</code> reste réservé au MonsterBook. Si le système de fichiers refuse le nom long (FAT sans noms longs), le projet va dans un nom court de 8 lettres (<code>PROJETLO</code>), et la boîte le dit. Deux projets ne peuvent pas avoir le même nom ni le même répertoire.</li>
+<li><b>Le téléchargement</b> d'un dépôt GitHub (ou d'une adresse <code>.zip</code>) se fait dans Boréal Pascal même : il demande l'archive <code>…/archive/HEAD.zip</code> (ou <code>refs/heads/branche.zip</code>) en HTTPS par TCPIP32.DLL et TLS32.DLL (chargées seulement à ce moment-là : sans le composant Réseau, un message le dit), suit les redirections vers <code>codeload.github.com</code>, et <b>décompresse l'archive au fil de la réception</b> (méthodes stockée et Deflate, contrôle CRC-32 de chaque fichier), sans la garder sur le disque. Le répertoire de tête de l'archive est retiré, les noms UTF-8 accentués passent en page de code 850, un chemin absolu ou avec <code>..</code> est refusé. Une fenêtre montre la progression : projet, serveur, destination, barre (un bloc qui avance, GitHub ne donnant pas la taille ; pourcentage estimé d'après le téléchargement précédent), octets reçus et débit, nombre de fichiers écrits et fichier en cours. <b>Échap</b> (ou Ctrl+C) propose d'interrompre ; les fichiers déjà écrits restent et le projet est marqué <i>Incomplet</i>. L'empreinte du commit (commentaire de l'archive GitHub) est gardée. Un autre dépôt (adresse <code>git://</code>, <code>file:</code> ou dépôt Git qui n'est pas sur GitHub) est copié par <code>GIT.EXE clone</code> (ou <code>pull</code> si le répertoire est déjà un dépôt), sur l'écran utilisateur.</li>
+<li><b>Répertoire déjà rempli</b> : Boréal Pascal propose de le <b>mettre à jour</b> ; les fichiers du dépôt remplacent ceux du répertoire, les autres sont gardés. <b>Erreurs</b> : réseau absent (carte, DHCP), dépôt ou branche introuvable (404), tunnel refusé par le mandataire, disque plein, fichier non écrit (50 échecs de suite arrêtent le téléchargement) : chacune a son message, et un répertoire créé pour un téléchargement qui n'a écrit aucun fichier est retiré.</li>
+<li><b>Mandataire</b> : la variable <code>HTTPS_PROXY</code> (ou <code>HTTP_PROXY</code>), sous la forme <code>hôte:port</code>, fait passer la connexion par un tunnel <code>CONNECT</code>.</li>
+<li>Les projets ajoutés et l'état de chaque projet sont gardés d'une session à l'autre dans <b><code>BPPROJET.LST</code></b>, à côté de <code>BP.EXE</code> (format INI : une section par projet, clefs <code>Adresse</code>, <code>Branche</code>, <code>Repertoire</code>, <code>Etat</code>, <code>Empreinte</code>, <code>Date</code>, <code>Taille</code>, <code>Fichiers</code>). Supprimer un projet le retire de la liste sans effacer ses fichiers.</li>
+</ul>
+
+<b>Limites.</b> Le certificat du serveur n'est pas vérifié (TLS32.DLL ne le fait pas, comme pour les autres programmes réseau d'OS2-Zero). Les archives ZIP64 et les fichiers chiffrés sont refusés. Sur le CD en direct, <code>C:</code> est un disque virtuel de 128 fichiers : le MonsterBook (2 184 fichiers, 62,6 Mo) demande OS2-Zero installé sur le disque dur.
+
+<b>Essais dans QEMU</b> (OS2-Zero installé sur un disque HPFS de 600 Mo, carte E1000, accès à Internet par le mandataire <code>HTTPS_PROXY</code>) : le MonsterBook est téléchargé en entier dans <code>C:\SOURCE\CHANTAL\</code> — <b>2 184 fichiers, 62,6 Mo, commit <code>e7e409c7e06f</code></b>, en un peu moins de 4 minutes à environ 280 Ko/s ; <code>DIR C:\SOURCE\CHANTAL</code> montre les 548 fichiers et 11 répertoires de la racine du projet (12 585 049 octets, comme dans l'archive), avec les noms longs (<code>SamplesGenesisWindows.pas</code>) et les sous-répertoires (<code>TOOLS\GRIFORM\GRIFORM\650MB\DISK1\_SETUP.1</code>, 3 408 959 octets). Un projet ajouté (« Projet VIE », <code>https://github.com/gladir/VIE</code>) va dans <code>C:\SOURCE\Projet_VIE\</code> (56 fichiers, 10,8 Mo) ; un second téléchargement propose la mise à jour ; Échap interrompt le MonsterBook (état <i>Incomplet</i>, 27 fichiers) ; un dépôt inexistant donne « Dépôt ou branche introuvable (github.com : 404) » ; la liste est retrouvée après avoir quitté et relancé Boréal Pascal. <code>BP /TEST</code> ajoute douze essais (noms de répertoire, noms réservés, nom court, MonsterBook prédéfini, adresses d'archive, décompression d'une archive d'essai par morceaux de 7 octets avec méthodes stockée, Deflate fixe et dynamique, empreinte, chemin <code>..</code> refusé) : <b>106 essais réussis, 0 échec</b>.
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_PROJETS_MENU.png" width="400" alt="Menu Fichier : Télécharger des projets, entre Tout enregistrer et Changer de répertoire"><br><i>Fichier → Télécharger des projets...</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_PROJETS_AJOUT.png" width="400" alt="Ajouter un projet : nom, adresse du dépôt, branche"><br><i>Ajouter un projet (destination C:\SOURCE\&lt;nom&gt;\)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_PROJETS_PROGRES.png" width="400" alt="Téléchargement du MonsterBook : octets reçus, débit, fichiers écrits, fichier en cours"><br><i>Téléchargement du MonsterBook en cours</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_PROJETS_FIN.png" width="400" alt="MonsterBook : 2 184 fichiers (62,6 Mo) dans C:\SOURCE\CHANTAL, commit e7e409c7e06f"><br><i>Fin : 2 184 fichiers (62,6 Mo) dans C:\SOURCE\CHANTAL\</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_PROJETS.png" width="400" alt="La boîte Télécharger des projets : MonsterBook téléchargé"><br><i>La liste des projets : MonsterBook téléchargé</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_PROJETS_DIR.png" width="400" alt="DIR de fichiers du MonsterBook dans C:\SOURCE\CHANTAL"><br><i>Vérification par DIR dans C:\SOURCE\CHANTAL\</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_PROJETS_ESC.png" width="400" alt="Échap : interrompre le téléchargement ?"><br><i>Échap : interrompre le téléchargement</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_PROJETS_AIDE.png" width="400" alt="Aide : rubrique Télécharger des projets"><br><i>Rubrique d'aide « Télécharger des projets »</i></td>
 	</tr>
 </table>
 
