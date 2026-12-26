@@ -739,7 +739,8 @@ chaine1==chaine2, IF [NOT] EXIST fichier, LIBPATH (sans parametre :
 afficher ; LIBPATH = C:\;C:\OS2\DLL : changer le chemin des DLL du
 noyau) et LOADHIGH ou LH (lance le programme ; /L et /S sont ignores).
 KEYS ON | OFF | LIST regle le rappel des commandes de l'editeur de ligne
-(fleches haut et bas, 16 lignes ; F3 redonne la derniere ligne).
+(fleches haut et bas, 64 lignes depuis la demande 234 ; F3 redonne la
+derniere ligne ; HISTORY de CMD.EXE affiche et modifie l'historique).
 
 LABEL, JOIN et FSACCESS
 -----------------------
@@ -1752,6 +1753,35 @@ CMD.EXE : %VARIABLE% a l'invite et avec CMD /C (nouveau)
 Les %VARIABLE% sont maintenant remplacees aussi a l'invite et dans
 CMD /C (avant : seulement dans les fichiers de commandes) : ECHO %PATH%,
 et les scripts npm de style Windows (echo %npm_package_name%).
+
+CMD.EXE : ALIAS et UNALIAS (nouveau, demande 233)
+-------------------------------------------------
+Comme dans 4DOS : ALIAS [/P] [/R fichier...] [nom[=][valeur]] et
+UNALIAS [/Q] [/R fichier...] nom... | *. ALIAS seul : liste triee
+nom=valeur (/P : pause par page) ; ALIAS nom : la valeur ; ALIAS nom= ou
+UNALIAS nom : supprimer ; /R : lignes nom=valeur d'un fichier (lignes
+vides et commentaires ; # REM :: ignores). Quand le premier mot d'une
+commande est un alias (invite, CMD /C, fichiers .CMD, apres & && ||, IF,
+FOR, a droite d'un |), il est remplace par sa valeur : %1 a %9 (%0 : le
+nom), %& ou %* (tous), %n& (n et suivants), %% (un %) ; les parametres
+non utilises suivent ; redirections et tubes restent a la fin. Plusieurs
+commandes : ALIAS CC=`CLS & DIR /W` (accents graves) ou ^&. Un alias ne
+se remplace pas lui-meme (ALIAS DIR=DIR /P), 8 niveaux au plus ; *DIR :
+sans alias. Alias predefinis : EXCEL=EXCELSIO, WORD=WORDIUM, ..=CD ..,
+...=CD ..\.. ; puis le fichier de la variable ALIASFILE, sinon
+C:\ALIAS.LST (ALIAS > C:\ALIAS.LST garde les alias de la session).
+
+CMD.EXE : HISTORY (nouveau, demande 234)
+----------------------------------------
+HISTORY [/A commande] [/F] [/P] [/R fichier] : l'historique est celui
+des fleches haut et bas (editeur de ligne du noyau, 64 lignes, commun aux
+sessions en mode texte). Seul : la liste (/P : pause par page) ; /A
+ajoute une commande ; /F efface ; /R ajoute les lignes d'un fichier
+(HISTORY > F puis HISTORY /R F). KrnTaskCtl 98 : P1 = -2 ajoute une
+ligne, -3 vide l'historique.
+Corrige : dans une fenetre OS/2 et en plein ecran, les commandes
+internes se redirigent maintenant (SET | FIND "PATH", VER > F,
+HISTORY | FIND "DIR") ; avant, seule la console serie redirigeait.
 
 Souris (carnet Souris - Parametres)
 -----------------------------------

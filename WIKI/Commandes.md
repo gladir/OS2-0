@@ -1,4 +1,4 @@
-L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre dans une session plein écran, dans une fenêtre OS/2 du bureau ou sur la console série (COM1). Il a ses commandes internes (`CD`, `CLS`, `COPY`, `DATE`, `DEL`, `DIR`, `ECHO`, `EXIT`, `HELP`, `MD`, `PATH`, `PAUSE`, `RD`, `REN`, `SET`, `SETLOCAL`, `TIME`, `TYPE`, `VER`, `VOL`...), les fichiers de commandes (`.CMD`, avec `CALL`, `FOR`, `GOTO`, `IF`), les **tubes** (`A | B | C`) et les **redirections** (`>`, `>>`, `<`). **Bash** (`BASH.EXE`) offre en plus un interpréteur à la Unix. Chaque commande externe est un programme `.EXE` écrit dans un seul fichier Pascal ; la plupart affichent leur aide avec `/?`.
+L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre dans une session plein écran, dans une fenêtre OS/2 du bureau ou sur la console série (COM1). Il a ses commandes internes (`ALIAS`, `CD`, `CLS`, `COPY`, `DATE`, `DEL`, `DIR`, `ECHO`, `EXIT`, `HELP`, `HISTORY`, `MD`, `PATH`, `PAUSE`, `RD`, `REN`, `SET`, `SETLOCAL`, `TIME`, `TYPE`, `UNALIAS`, `VER`, `VOL`...), les fichiers de commandes (`.CMD`, avec `CALL`, `FOR`, `GOTO`, `IF`), les **tubes** (`A | B | C`) et les **redirections** (`>`, `>>`, `<`). **Bash** (`BASH.EXE`) offre en plus un interpréteur à la Unix. Chaque commande externe est un programme `.EXE` écrit dans un seul fichier Pascal ; la plupart affichent leur aide avec `/?`.
 
 ## Liste des commandes
 
@@ -154,6 +154,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 - [Commandes enchaînées de CMD.EXE : &, && et || (nouveau)](#commandes-enchaînées-de-cmdexe----et--nouveau)
 - [Masques sans extension : DIR A*. et DIR *. (corrigé)](#masques-sans-extension--dir-a-et-dir--corrigé)
 - [Complétion des noms par Tab dans CMD.EXE (nouveau)](#complétion-des-noms-par-tab-dans-cmdexe-nouveau)
+- [Commandes ALIAS, UNALIAS et HISTORY de CMD.EXE (nouveau, demandes 233 et 234)](#commandes-alias-unalias-et-history-de-cmdexe-nouveau-demandes-233-et-234)
 - [Commande SQLCMD : clone de SQL Server pour les fichiers .MDF (SQLCMD.PAS)](#commande-sqlcmd--clone-de-sql-server-pour-les-fichiers-mdf-sqlcmdpas)
 - [Commande SOUND : régler le son et l'égaliseur (SOUND.PAS)](#commande-sound--régler-le-son-et-légaliseur-soundpas)
 
@@ -363,7 +364,7 @@ KEYB [xx[,[yyy][,[lecteur:][chemin]fichier]]] [/E] [/ID:nnn]
 <ul>
 	<li><b>FOR, GOTO, IF</b> (commandes internes de CMD.EXE) : le groupe de FOR accepte les jokers (<code>*.SYS</code> donne les fichiers trouvés) ; GOTO relit le fichier de commandes depuis le début et cherche <code>:étiquette</code> (8 caractères significatifs, SYS1739 si elle manque) ; IF ERRORLEVEL compare le code de retour du dernier programme (<code>DosExitCode</code>, 1 pour une commande inconnue).</li>
 	<li><b>LIBPATH</b> (interne) : sans paramètre, affiche le chemin des DLL ; <code>LIBPATH = ...</code> le change dans le noyau (KrnTaskCtl 92/93), qui s'en sert pour charger les DLL. <b>LOADHIGH</b> (ou <b>LH</b>, interne de CMD.EXE et de COMMAND.COM) lance le programme ; /L et /S sont acceptés et ignorés, il n'y a pas de mémoire supérieure à gérer.</li>
-	<li><b>KEYS</b> : l'éditeur de ligne du noyau garde les 16 dernières commandes (une ligne tapée deux fois de suite n'est gardée qu'une fois) ; <code>KEYS OFF</code> vide l'historique, <b>F3</b> redonne toujours la dernière ligne.</li>
+	<li><b>KEYS</b> : l'éditeur de ligne du noyau garde les 64 dernières commandes (16 avant la demande 234 ; la commande interne HISTORY les affiche, voir <a href="#commandes-alias-unalias-et-history-de-cmdexe-nouveau-demandes-233-et-234">ALIAS, UNALIAS et HISTORY</a>) (une ligne tapée deux fois de suite n'est gardée qu'une fois) ; <code>KEYS OFF</code> vide l'historique, <b>F3</b> redonne toujours la dernière ligne.</li>
 	<li><b>LABEL</b> était un portage pour Windows (SetVolumeLabelA) : il est refait pour OS/2 avec DosQueryFSInfo et DosSetFSInfo (niveau 2), que DOSCALLS passe à FS_FSINFO du système de fichiers. <code>LABEL</code> seul affiche le nom et le numéro de série puis demande le nouveau nom ; Entrée sans nom propose de supprimer le nom actuel (O/N). VOL et DIR de CMD.EXE lisent maintenant le nom par DosQueryFSInfo (le nom d'un volume HPFS n'était pas trouvé).</li>
 	<li><b>JOIN</b> : la lettre créée n'est pas une unité réelle ; chaque chemin complet est traduit par le noyau avant d'aller au système de fichiers (<code>X:\PACMAN</code> → <code>C:\JEUX\PACMAN</code>), mais le répertoire courant, l'invite et GetFullPathName gardent la lettre <code>X:</code>. L'unité compte dans les unités logiques et dure jusqu'au redémarrage.</li>
 	<li><b>FSACCESS</b> : sous OS/2, il se tape dans une session DOS démarrée d'une image de disquette ; dans OS2-Zero, les sessions DOS sont servies par le DOS du noyau et la table vaut pour toutes. Une lettre cachée donne « Lecteur non valide » ; une lettre associée à un répertoire crée une unité virtuelle de la session (<code>FSACCESS F = C:\JEUX</code>).</li>
@@ -1328,6 +1329,80 @@ Essais dans QEMU, en plein écran, avec le nouveau noyau et le nouveau CMD.EXE :
 
 <img width="640" height="480" alt="CMD.EXE plein écran : DIR C:\ sur les 25 lignes après plusieurs CLS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMD_DIR25.png" />
 <img width="640" height="480" alt="CMD.EXE plein écran : DIR C:\ interrompu par Ctrl+C (^C)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMD_CTRLC.png" />
+
+## Commandes ALIAS, UNALIAS et HISTORY de CMD.EXE (nouveau, demandes 233 et 234)
+
+<b>Nouveau (demande 233).</b> CMD.EXE (session plein écran, fenêtre OS/2, console série COM1 et SSH) a maintenant les commandes internes <b>ALIAS</b> et <b>UNALIAS</b>, comme 4DOS. Un alias est un raccourci de commande : quand le premier mot d'une commande est le nom d'un alias, CMD.EXE le remplace par la valeur de l'alias avant de l'exécuter.
+
+<pre>
+ALIAS [/P] [/R fichier [fichier...]] [nom[=][valeur]]
+UNALIAS [/Q] [/R fichier [fichier...]] nom [nom...] | *
+</pre>
+
+<table>
+	<tr><th>Ligne</th><th>Effet</th></tr>
+	<tr><td><code>ALIAS</code></td><td>la liste triée des alias, sous la forme <code>nom=valeur</code> ; <code>/P</code> : pause à chaque page (« Presse une touche pour continuer (Echap : fin)... », Échap ou Q arrête la liste ; pas de pause quand la sortie est redirigée)</td></tr>
+	<tr><td><code>ALIAS nom=valeur</code> ou <code>ALIAS nom valeur</code></td><td>définit (ou redéfinit) l'alias ; majuscules et minuscules confondues dans le nom</td></tr>
+	<tr><td><code>ALIAS nom</code></td><td>affiche la valeur de l'alias (« Alias introuvable : nom » et code de retour 1 s'il n'existe pas)</td></tr>
+	<tr><td><code>ALIAS nom=</code>, <code>UNALIAS nom</code></td><td>supprime l'alias ; <code>UNALIAS *</code> les supprime tous, <code>UNALIAS /Q</code> ne signale pas un alias introuvable, <code>UNALIAS /R fichier</code> supprime les alias nommés dans le fichier</td></tr>
+	<tr><td><code>ALIAS /R fichier [...]</code></td><td>charge les lignes <code>nom=valeur</code> des fichiers ; les lignes vides et les commentaires (<code>;</code>, <code>#</code>, <code>REM</code>, <code>::</code>) sont ignorés, une ligne peut commencer par <code>ALIAS </code></td></tr>
+	<tr><td><code>*nom</code></td><td>exécute la commande <code>nom</code> sans remplacer d'alias (<code>*DIR</code> quand DIR est un alias)</td></tr>
+</table>
+
+Règles du remplacement (relevées dans <code>AliasExpand</code> et <code>RunSeg</code> de CMD.PAS) :
+<ul>
+	<li>Le remplacement se fait à l'invite, avec <code>CMD /C</code> et <code>CMD /K</code>, dans les fichiers de commandes, pour chaque commande d'une ligne enchaînée (<code>&amp;</code>, <code>&amp;&amp;</code>, <code>||</code>), après <code>IF</code> et <code>FOR</code>, et à droite d'un tube (<code>TYPE F | MAJ</code> avec <code>ALIAS MAJ=SORT</code>).</li>
+	<li><code>%1</code> à <code>%9</code> dans la valeur sont les paramètres de la commande, <code>%0</code> le nom de l'alias. Comme dans 4DOS, les paramètres jusqu'au plus grand <code>%n</code> utilisé sont consommés et les suivants sont ajoutés à la fin (<code>ALIAS E2=ECHO [%2]</code> puis <code>E2 un deux trois</code> affiche « [deux] trois »). <code>%&amp;</code> ou <code>%*</code> : tous les paramètres ; <code>%n&amp;</code> : le paramètre n et les suivants (rien n'est alors ajouté) ; <code>%%</code> : un %. Sans %, les paramètres suivent la valeur. Les <code>%VARIABLE%</code> de la valeur sont remplacées au moment de l'exécution.</li>
+	<li>Les redirections et le tube de la commande (<code>&lt;</code>, <code>&gt;</code>, <code>&gt;&gt;</code>, <code>|</code>) restent à la fin de la commande obtenue : <code>D C:\*.SYS &gt; LISTE.TXT</code>.</li>
+	<li>Une valeur peut contenir plusieurs commandes séparées par <code>&amp;</code>, <code>&amp;&amp;</code> ou <code>||</code>. Pour les taper avec ALIAS, mettre la valeur entre accents graves, comme dans 4DOS : <code>ALIAS CC=`CLS &amp; DIR /W`</code> (les accents graves protègent aussi <code>|</code>, <code>&lt;</code> et <code>&gt;</code> : <code>ALIAS VOIR=`TYPE %1 | MORE`</code>), ou écrire <code>^&amp;</code>. Sur une ligne ALIAS, <code>%&amp;</code> et <code>%n&amp;</code> ne séparent pas les commandes.</li>
+	<li>Un alias peut en appeler un autre (8 niveaux au plus), mais jamais lui-même : le nom d'un alias en cours de remplacement n'est plus remplacé. <code>ALIAS DIR=DIR /P</code> donne donc la commande interne DIR /P, et deux alias qui s'appellent l'un l'autre s'arrêtent sur « Programme introuvable » au lieu de boucler.</li>
+	<li>Le nom d'un alias ne contient ni espace ni <code>= &lt; &gt; | " / &amp; % ^ `</code>, ne commence pas par <code>*</code> et a 40 caractères au plus ; 128 alias au plus.</li>
+</ul>
+
+<b>Alias prédéfinis.</b> Au démarrage, CMD.EXE définit quatre alias ; aucun ne cache une commande existante, et on peut les redéfinir ou les supprimer :
+<table>
+	<tr><th>Alias</th><th>Valeur</th></tr>
+	<tr><td><code>EXCEL</code></td><td><code>EXCELSIO</code> : lance le tableur Excelsior (demandé)</td></tr>
+	<tr><td><code>WORD</code></td><td><code>WORDIUM</code> : lance le traitement de texte WorDium</td></tr>
+	<tr><td><code>..</code></td><td><code>CD ..</code> : remonte d'un répertoire</td></tr>
+	<tr><td><code>...</code></td><td><code>CD ..\..</code> : remonte de deux répertoires</td></tr>
+</table>
+
+<b>Fichier d'alias.</b> Ensuite, CMD.EXE lit le fichier nommé par la variable <code>ALIASFILE</code>, sinon <code>C:\ALIAS.LST</code> s'il existe (même format que <code>ALIAS /R</code>). <code>ALIAS &gt; C:\ALIAS.LST</code> garde donc les alias de la session pour les suivantes. Les alias valent pour l'interpréteur courant : un CMD.EXE lancé depuis celui-ci (<code>CMD /C</code>, une autre fenêtre) repart des alias prédéfinis et du fichier ; les alias tapés dans une session ne passent pas aux autres sans ce fichier.
+
+<img width="640" height="480" alt="OS2-Zero : ALIAS dans une fenêtre OS/2 (alias avec %1 et deux commandes, UNALIAS, liste triée)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMD_ALIAS.png" />
+
+<img width="640" height="480" alt="OS2-Zero : EXCEL tapé dans une fenêtre OS/2 ouvre Excelsior (alias prédéfini EXCEL=EXCELSIO)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMD_ALIAS_EXCEL.png" />
+
+<img width="720" height="400" alt="OS2-Zero : ALIAS /P en plein écran, pause à la fin de la première page" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMD_ALIAS_P.png" />
+
+<b>Nouveau (demande 234).</b> La commande interne <b>HISTORY</b>, comme celle de 4DOS, affiche et modifie l'historique des commandes. C'est celui de l'éditeur de ligne du noyau : les flèches haut et bas rappellent exactement les lignes que HISTORY montre, y compris celles ajoutées par <code>/A</code> et <code>/R</code>.
+
+<pre>
+HISTORY [/A commande] [/F] [/P] [/R fichier]
+</pre>
+
+<ul>
+	<li><code>HISTORY</code> : la liste, la plus ancienne en premier (la ligne HISTORY qui vient d'être tapée est la dernière) ; <code>/P</code> : pause à chaque page.</li>
+	<li><code>/A commande</code> : ajoute la commande (le reste de la ligne) à l'historique, comme si elle avait été tapée.</li>
+	<li><code>/F</code> : efface l'historique (le rappel reste actif).</li>
+	<li><code>/R fichier</code> : ajoute les lignes du fichier (une commande par ligne, lignes vides ignorées). <code>HISTORY &gt; fichier</code> garde l'historique, <code>HISTORY /R fichier</code> le reprend.</li>
+	<li>Les options se suivent : <code>HISTORY /F /R C:\HIST.TXT</code> remplace l'historique par le fichier.</li>
+</ul>
+
+L'historique garde maintenant les <b>64</b> dernières lignes (16 avant), de 127 caractères au plus ; une ligne égale à la précédente n'est gardée qu'une fois. Il est commun aux sessions en mode texte (plein écran, fenêtres OS/2, console série) ; <code>KEYS OFF</code> le vide et arrête le rappel. Côté noyau, <code>KrnTaskCtl 98</code> (qui servait déjà à <code>KEYS LIST</code>) accepte deux nouvelles valeurs de P1 : <code>-2</code> ajoute la ligne ASCIIZ donnée en P2 (procédure <code>HistAdd</code>, la même que celle de l'éditeur de ligne) et <code>-3</code> vide l'historique.
+
+<img width="640" height="480" alt="OS2-Zero : HISTORY, HISTORY /A et HISTORY | FIND dans une fenêtre OS/2 ; la flèche haut rappelle la ligne ajoutée par /A" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMD_HISTORY.png" />
+
+<img width="720" height="400" alt="OS2-Zero : HISTORY /P en plein écran après HISTORY /R" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMD_HISTORY_P.png" />
+
+HELP liste ALIAS, HISTORY et UNALIAS ; <code>ALIAS /?</code>, <code>UNALIAS /?</code> et <code>HISTORY /?</code> donnent leur aide, et la Référence des commandes a une page pour chacune (<code>VIEW CMDREF ALIAS</code>, <code>VIEW CMDREF HISTORY</code>, <code>VIEW CMDREF UNALIAS</code>).
+
+<img width="640" height="480" alt="OS2-Zero : VIEW CMDREF ALIAS, page ALIAS de la Référence des commandes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMD_ALIAS_VIEW.png" />
+
+<b>Corrigé (redirection des commandes internes dans une fenêtre OS/2 et en plein écran).</b> En essayant <code>HISTORY | FIND "DIR"</code>, on a vu qu'aucune commande interne ne se redirigeait dans une fenêtre OS/2 ni en plein écran : <code>SET | FIND "PATH"</code> affichait toutes les variables, <code>VER &gt; C:\V.TXT</code> écrivait à l'écran et laissait le fichier vide (l'image ISO précédente fait de même). Seule la console série redirigeait. Cause : sous la ligne bleue d'aide, CMD.EXE écrit dans une fenêtre de texte (<code>Window</code> de Crt) plus petite que l'écran ; le runtime d'OS2PC y pose alors le texte cellule par cellule sur la console, sans passer par la sortie standard que le noyau redirige. Correction : pendant une redirection (<code>&gt;</code>, <code>&gt;&gt;</code>, <code>|</code>), CMD.EXE met la fenêtre de texte à tout l'écran (<code>WindMin</code>/<code>WindMax</code>, sans déplacer le curseur), puis la remet après avoir vidé le tampon de sortie (le dernier morceau d'un <code>DIR /W</code> va encore dans le fichier). Et <code>FOR %v IN (...) DO ECHO %v &gt;&gt; F</code> n'écrit plus l'écho de chaque commande dans le fichier, seulement la sortie des ECHO.
+
+Essayé dans OS2-Zero (QEMU), dans une fenêtre OS/2, en plein écran et sur la console série : <code>ALIAS</code> (les quatre alias prédéfinis, triés) ; <code>EXCEL</code> ouvre Excelsior (fenêtre OS/2 et plein écran ; <code>EXCEL /?</code> affiche l'aide d'EXCELSIO) ; <code>ALIAS VOIR=ECHO premier=%1 tous=%&amp; fin</code> puis <code>VOIR a b c</code> → « premier=a tous=a b c fin » ; <code>%2&amp;</code>, <code>%*</code> ; <code>ALIAS CC=`ECHO un &amp; ECHO deux`</code> puis <code>CC</code> ; <code>ALIAS DIR=DIR /B</code> puis <code>DIR</code> et <code>*DIR</code> ; deux alias qui s'appellent l'un l'autre (pas de boucle) ; <code>ALIAS &gt; C:\AL.TXT</code>, <code>UNALIAS *</code>, <code>ALIAS /R C:\AL.TXT</code> ; <code>ALIAS /R</code> d'un fichier de 27 lignes puis <code>ALIAS /P</code> (pause, Échap) ; <code>UNALIAS LS ZZZ</code> (« Alias introuvable : ZZZ », <code>%ERRORLEVEL%</code> 1), <code>UNALIAS /Q</code>, <code>ALIAS nom=</code> ; <code>ALIAS | FIND "EXCEL"</code> ; un alias défini et utilisé dans un fichier .CMD, aussi après <code>IF EXIST</code> ; <code>TYPE C:\T.CMD | MAJ</code> (alias à droite d'un tube) ; <code>..</code> dans <code>C:\MATH</code> ; <code>C:\ALIAS.LST</code> lu par <code>CMD /C ALIAS</code>, et <code>SET ALIASFILE=C:\MES.LST</code> puis <code>CMD /C QQ</code> ; <code>HISTORY</code>, <code>/F</code>, <code>/A</code>, <code>HISTORY &gt; C:\H.TXT</code> puis <code>HISTORY /F /R C:\H.TXT</code>, flèches haut après <code>/R</code> (fenêtre, plein écran et console série), <code>HISTORY /P</code> (pause, Échap), <code>HISTORY | FIND "ECHO"</code>, <code>HISTORY /X</code> et <code>HISTORY /R</code> d'un fichier absent ; 70 lignes ajoutées par <code>HISTORY /A</code> : 64 gardées. Toujours bons : <code>&amp;&amp;</code> et <code>||</code>, un fichier .CMD, la complétion par Tab, <code>HELP</code>, <code>DIR /W &gt; F</code>, <code>VER &gt;&gt; F</code>.
 
 ## Commande EDIT : éditeur de texte plein écran (EDIT.PAS)
 
