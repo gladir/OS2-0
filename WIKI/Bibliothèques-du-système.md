@@ -82,6 +82,8 @@ Le fichier <b>DLL/VIOCALLS.PAS</b> est le sous-système vidéo OS/2 <b>VIOCALLS.
 
 Le programme <b>DLL/TESTVIO.PAS</b> vérifie ces fonctions (127 vérifications, relues par VIO, directement dans la mémoire de l'écran et dans les registres du VGA, dont les modes graphiques) avec la DLL de remplacement <b>DLL/TESTVIOR.PAS</b>.
 
+<b>Nouveau (demande 258) : taille de l'écran d'une session SSH.</b> Dans une session à terminal (SSH), l'écran a la taille de la fenêtre du client, de 80 × 25 à 160 × 64 (<code>KrnSesCtl</code> 34) : <code>VioGetMode</code> la rend, les fonctions d'écriture, de lecture et de défilement l'utilisent comme bornes, et <code>VioSetMode</code> en mode texte accepte cette taille ou 80 × 25. Les tampons de réserve (écran surgissant, sauvegarde, <code>VioSrfBlock</code>) restent de 80 × 25 : <code>VioSrfBlock</code> rend ERROR_VIO_MODE pour un écran plus grand. Ailleurs (plein écran, console série), rien ne change.
+
 ## Bibliothèque MOUCALLS.DLL
 
  La <b>molette</b> d'une souris PS/2 IntelliMouse est reconnue (paquets de 4 octets) : MouReadEventQue rend les événements $0100 (cran vers le haut) et $0200 (cran vers le bas) quand le masque des événements (MouSetEventMask, jusqu'à $37F) les demande, et PMWIN les change en <code>WM_VSCROLL</code> pour la fenêtre sous le pointeur.
@@ -102,6 +104,8 @@ Le fichier <b>DLL/MOUCALLS.PAS</b> est le sous-système souris OS/2 <b>MOUCALLS.
 </table>
 
 Le programme <b>DLL/TESTMOU.PAS</b> vérifie ces fonctions (60 vérifications ; la seconde partie attend des événements de la souris, envoyés sous QEMU par <code>mouse_move</code> et <code>mouse_button</code>).
+
+<b>Nouveau (demande 258) : souris d'un terminal SSH.</b> Dans une session à terminal qui n'est pas au premier plan (<code>KrnSesCtl</code> 9 rend 2 : session SSH, console série COM1), <code>MouOpen</code> marche même sans souris PS/2 et demande au noyau le suivi de la souris du terminal (<code>KrnSesCtl</code> 35) ; le dernier <code>MouClose</code> l'arrête. Les événements viennent alors des séquences du client décodées par le noyau (<code>KrnSesCtl</code> 36 : ligne, colonne, boutons, molette), avec les mêmes bits que la souris PS/2 (01h à 40h, molette 0100h et 0200h) ; le pointeur n'est pas dessiné, le terminal montre le sien. Lignes et colonnes suivent la taille de l'écran de la session (<code>KrnSesCtl</code> 34) au lieu de 80 × 25 fixes. Voir [Serveur SSH](Serveurs#outils-réseau--serveur-ssh-appssshsrvpas).
 
 MOUCALLS tient <b>64 ouvertures</b> (une par file de messages de Presentation Manager, 64 processus au plus). Une ouverture que son processus n'a pas rendue (programme terminé sans <code>WinDestroyMsgQueue</code> ni <code>MouClose</code>, ou arrêté) est reprise par <code>MouOpen</code> quand il n'en reste plus de libre (<code>KrnMonIo</code> 4 : le processus est-il actif ?). Avant cette correction, il n'y avait que 8 ouvertures, jamais rendues : après quelques programmes lancés puis fermés, un nouveau programme de PM ne pouvait plus ouvrir la souris ; sa file ne lisait plus la souris et ne dessinait plus le pointeur. Les autres programmes le faisaient à sa place tant qu'il leur laissait la main, mais une boîte modale qui ne rend pas la main (la boîte <i>À propos de Excelsior</i>, lancée depuis North Commander sous VirtualBox) faisait disparaître le pointeur, et les clics étaient perdus jusqu'à la fermeture de la boîte au clavier. Le cas a été reproduit dans QEMU (huit programmes de PM lancés puis terminés avant Excelsior), puis vérifié corrigé, avec aussi neuf calculatrices ouvertes en même temps.
 

@@ -20,6 +20,7 @@ Le démarrage d'OS2-Zero se fait en trois fichiers, comme sous OS/2 : **OS2BOOT*
 - [Éditeur de ligne : alias de touches, KrnTaskCtl 125 ; environnement et disque virtuel plus rapides (nouveau, demande 236)](#éditeur-de-ligne--alias-de-touches-krntaskctl-125--environnement-et-disque-virtuel-plus-rapides-nouveau-demande-236)
 - [Clavier : Verr num au démarrage et pavé numérique dans Presentation Manager (corrigé, demande 244)](#clavier--verr-num-au-démarrage-et-pavé-numérique-dans-presentation-manager-corrigé-demande-244)
 - [Terminaux : écran des programmes VIO et touches Alt, KrnSesCtl 31 et 32 (nouveau, demande 249)](#terminaux--écran-des-programmes-vio-et-touches-alt-krnsesctl-31-et-32-nouveau-demande-249)
+- [Terminaux : taille de l'écran, souris, « ≡ » et curseur, KrnSesCtl 33 à 36 (nouveau, demande 258)](#terminaux--taille-de-lécran-souris----et-curseur-krnsesctl-33-à-36-nouveau-demande-258)
 
 ## Noyau OS/2 32 bits et CD-ROM amorçable
 
@@ -232,3 +233,17 @@ Le chargeur du noyau reconnaît aussi les programmes <b>macOS</b>. Dans <code>Lo
 	<li>Décodeur des touches du terminal (<code>SerRxByte</code>, commun à la console série et aux pseudo-terminaux) : <code>ESC</code> suivi tout de suite d'une lettre ou d'un chiffre donne <b>Alt+lettre</b> / Alt+chiffre (code du BIOS, caractère 0, état Alt) ; les modificateurs xterm (<code>ESC[1;2P</code> Maj+F1, <code>ESC[15;5~</code> Ctrl+F5, <code>ESC[1;3S</code> Alt+F4, <code>ESC[1;5D</code> Ctrl+flèche gauche...) donnent les codes du plein écran (5400h, 6200h, 6B00h, 7300h...). Échap seule reste Échap (après 50 ms sans autre octet).</li>
 </ul>
 Essais et limites : [Serveur SSH](Serveurs#outils-réseau--serveur-ssh-appssshsrvpas).
+
+## Terminaux : taille de l'écran, souris, « ≡ » et curseur, KrnSesCtl 33 à 36 (nouveau, demande 258)
+
+<b>Nouveau.</b> Une session à terminal avait toujours un écran de 80 × 25, sans souris. Quatre opérations s'ajoutent à <code>KrnSesCtl</code>, et l'opération 9 change :
+<ul>
+	<li><code>KrnSesCtl</code> 33 : taille du terminal (p2 = lignes Shl 16 + colonnes). p1 = -1 : taille du prochain pseudo-terminal (SSHSRV, avant l'opération 25, d'après <code>pty-req</code>) ; p1 = pseudo-terminal : nouvelle taille (<code>window-change</code>). Le noyau la ramène entre 80 × 25 et 160 × 64 (<code>SVRows</code>, <code>SVCols</code> de la session) ; tant que le terminal est dans son écran secondaire (programme plein écran en cours), le changement attend la fin du programme. La console de la session (<code>ConRows</code>, sortie standard de CMD.EXE) prend la même hauteur, sauf si un programme l'a réduite (<code>SetConsoleScreenBufferSize</code>) : elle défile comme le terminal ; ses colonnes restent 80. L'écran d'une session (32 Ko) tient 160 × 64 cellules ; la console série COM1, le plein écran et les sessions de PM restent en 80 × 25.</li>
+	<li><code>KrnSesCtl</code> 34 : taille de l'écran de la session de l'appelant (lignes Shl 16 + colonnes). VIOCALLS la rend par <code>VioGetMode</code> et s'en sert pour ses bornes, MOUCALLS pour les siennes. <code>TermMirror</code> et <code>SetConsoleCursorPosition</code> s'en servent aussi.</li>
+	<li><code>KrnSesCtl</code> 35 : suivi de la souris du terminal (p1 = 1 : <code>ESC[?1000h</code>, <code>ESC[?1002h</code>, <code>ESC[?1006h</code> ; p1 = 0 : arrêt). Le processus qui l'a demandé est noté : à sa fin, le noyau arrête le suivi.</li>
+	<li><code>KrnSesCtl</code> 36 : événement suivant de la souris du terminal (p2 : quatre LongInt, ligne, colonne, boutons — bit 0 gauche, bit 1 droit, bit 2 milieu — et molette, -1 haut, 1 bas) ; rend 1, 0 si la file (16 événements) est vide. Le décodeur des touches (<code>SerRxByte</code>, commun aux pseudo-terminaux et à la console série) reconnaît <code>ESC[&lt;b;x;yM</code> / <code>m</code> (mode SGR 1006) et <code>ESC[M</code> suivi de trois octets (X10) ; <code>SerMouse</code> range l'événement dans la file du terminal qui l'a reçu.</li>
+	<li><code>KrnSesCtl</code> 9 rend 2 (au lieu de 0) pour une session qui n'est pas au premier plan mais qui a un terminal : les EDI (BP, TURBO, TC, TD, CV, EDIT, QP...), qui testent « différent de 0 », ouvrent la souris ; les programmes qui testent « égal à 1 » (émulateurs, QBASIC, North Commander) ne changent pas.</li>
+	<li>Page de codes du terminal : <code>TmGlyph</code> traduit 80h-AFh selon la page 850 et B0h-FFh selon la page 437 (table <code>Cp437Hi</code>), la police du VGA : F0h est « ≡ » (U+2261).</li>
+	<li>Curseur à la sortie de l'écran secondaire : <code>TermMirror</code> garde le curseur de la console à l'entrée (<code>TmSvRow</code>, <code>TmSvCol</code>), <code>TmAltStop</code> le remet à la sortie (avec <code>ESC[?1049l</code>), puis applique une taille en attente. <code>TmProcEnd</code>, appelé par <code>KillCurrentProcess</code>, le fait dès la fin du programme. Dans l'écran secondaire, <code>SerMove</code> place le curseur en position absolue.</li>
+</ul>
+Essais : [Serveur SSH](Serveurs#outils-réseau--serveur-ssh-appssshsrvpas).
