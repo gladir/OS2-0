@@ -1,0 +1,8 @@
+LIBRARY MADLL
+EXPORTS
+  Addition      @1
+  Puissance     @2
+  Moyenne       @3
+  Majuscules    @4
+  NombreAppels  @5
+  Salut         @6

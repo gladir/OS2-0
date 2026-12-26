@@ -1535,6 +1535,14 @@ CPPC [options] source.cpp [autres sources]
 :pd.ex&ea.cutable LX 32 bits pour OS/2 et OS2-Zero (d&ea.faut)
 :pt.:hp2./T&colon.WIN:ehp2.
 :pd.ex&ea.cutable PE 32 bits pour Windows (console) et OS2-Zero
+:pt.:hp2./T&colon.WINDLL, /DLL:ehp2.
+:pd.DLL PE 32 bits pour Windows et OS2-Zero (NOM.DLL) &colon. exportations par __declspec(dllexport), _export ou un fichier .DEF, DllMain facultatif, relocalisations
+:pt.:hp2./DEF&colon.fichier:ehp2.
+:pd.fichier de d&ea.finition de module (EXPORTS, LIBRARY) d'une DLL
+:pt.:hp2./BASE&colon.adresse:ehp2.
+:pd.adresse de base d'une DLL (d&ea.faut 10000000h)
+:pt.:hp2.NOM.DLL, NOM.LIB:ehp2.
+:pd.DLL appel&ea.e par le programme (ses exportations sont lues) ; aussi #pragma comment(lib, "NOM")
 :pt.:hp2./T&colon.DOS:ehp2.
 :pd.ex&ea.cutable MZ 8086 pour MS-DOS
 :pt.:hp2./O&colon.fichier:ehp2.
@@ -1568,6 +1576,8 @@ CPPC [options] source.cpp [autres sources]
 :xmp.
 CPPC BONJOUR.CPP
 CPPC /T&colon.WIN PRINCIP.CPP GEOM.CPP
+CPPC --turbocpp /T&colon.WINDLL MADLL.CPP MADLL.DEF
+CPPC --turbocpp /T&colon.WIN UTILDLL.CPP MADLL.DLL
 :exmp.
 :p.Tapez :hp2.CPPC /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_TC.TC:elink., :link reftype=hd refid=C_CSC.CSC:elink., :link reftype=hd refid=C_COBOLC.COBOLC:elink..
@@ -3512,7 +3522,7 @@ TC [fichier...|projet.PRJ] [/TEST] [/?]
 :eparml.
 :p.:hp7.Description:ehp7.
 :p.Environnement de d&ea.veloppement int&ea.gr&ea. C/C++ en mode texte, &ag. la fa&cc.on de Turbo C++ 3.0 &colon. plein &ea.cran ou fen&ec.tre OS/2, barre de menus (Syst&eg.me, Fichier, &Ea.diter, Chercher, Ex&ea.cuter, Compiler, D&ea.boguer, Projet, Options, Fen&ec.tre, Aide), &ea.diteur avec coloration du C/C++, blocs, recherche et remplacement, fen&ec.tres Messages, Sortie, Espions, Projet, aide par liens (langage, extensions de Turbo C++, en-t&ec.tes, biblioth&eg.que).
-:p.Il compile avec CPPC.EXE et l'option --turbocpp (mots r&ea.serv&ea.s et extensions de Turbo C++ 3.0) pour les cibles DOS (pseudo-registres _AX..., geninterrupt, asm, fonctions interrupt, conio.h, dos.h), Windows et OS/2 (Options, Application). Ctrl+F9 compile et ex&ea.cute, Alt+F9 compile, F9 Make ; les erreurs vont dans la fen&ec.tre Messages. F7 et F8 ouvrent Zero Turbo Debugger (TD) pour les cibles OS/2 et Windows. Configuration TCCONFIG.TC, bureau TC.DSK, projets .PRJ ; exemples dans C&colon.\TCPP.
+:p.Il compile avec CPPC.EXE et l'option --turbocpp (mots r&ea.serv&ea.s et extensions de Turbo C++ 3.0) pour les cibles DOS (pseudo-registres _AX..., geninterrupt, asm, fonctions interrupt, conio.h, dos.h), Windows, DLL Windows (NOM.DLL, fonctions _export) et OS/2 (Options, Application). Ctrl+F9 compile et ex&ea.cute, Alt+F9 compile, F9 Make ; les erreurs vont dans la fen&ec.tre Messages. F7 et F8 ouvrent Zero Turbo Debugger (TD) pour les cibles OS/2 et Windows. Configuration TCCONFIG.TC, bureau TC.DSK, projets .PRJ ; exemples dans C&colon.\TCPP.
 :p.:hp7.Exemple:ehp7.
 :xmp.
 TC C&colon.\TCPP\BONJOUR.CPP
