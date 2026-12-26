@@ -40,7 +40,8 @@ Program WebSrv;
     WEBSRV /STOP      arrete le serveur en marche ;
     WEBSRV /STATUS    etat du serveur (texte) ;
     WEBSRV /PSP page  execute une page PSP, ASP ou PHP et ecrit le resultat
-                      (essais) ;
+                      (essais ; PHP Developer) ; code de sortie 1 si la
+                      page a une erreur de compilation ou d'execution ;
     WEBSRV /PSPOUT fichier page [requete]
                       la meme chose, le resultat dans un fichier (Executer la
                       page de Web Developer) ;
@@ -32089,6 +32090,9 @@ Begin
   Else If Conns[0].State <> csVm Then WriteLn('*** compilation : ', CErr, ' (', ErrWhere(CErrLine, -1), ')');
   For K := 0 To VmOut.Len - 1 Do Write(Chr(VmOut.P^[K]));
   WriteLn;
+  { /PSP : code de sortie 1 si la page a echoue (PHP Developer, scripts
+    .CMD : IF ERRORLEVEL 1) }
+  If (VmErr <> '') Or (Conns[0].State <> csVm) Then Halt(1);
 End;
 
 { WEBSRV /SITE nom racine port [unites [url_virtuelle chemin]] : ajoute ou

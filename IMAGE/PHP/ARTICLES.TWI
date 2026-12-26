@@ -1,0 +1,20 @@
+{# ARTICLES.TWI - gabarit Twig (.twig ; .TWI sur le CD-ROM, noms 8.3) :
+   PHP Developer le colore et l'edite ; le Serveur Web ne l'execute pas #}
+{% extends 'base.twig' %}
+{% block contenu %}
+  <h1>{{ titre|e }}</h1>
+  {% if articles is not empty %}
+    <ul>
+    {% for a in articles %}
+      <li class="{{ loop.index is odd ? 'impair' : 'pair' }}">
+        <a href="{{ a.url }}">{{ a.titre|upper }}</a> ({{ a.date|date('d/m/Y') }})
+      </li>
+    {% endfor %}
+    </ul>
+  {% else %}
+    <p>Aucun article.</p>
+  {% endif %}
+  {% set total = articles|length %}
+  <p>{{ total }} article(s).</p>
+  {% include 'pied.twig' with {'annee': 2026} %}
+{% endblock %}

@@ -763,6 +763,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Exemples de Zero Perl et de Perl Developer installés dans C:\PERL (BONJOUR, ENTREE, REGEX, HACHAGES, OBJETS, FICHIERS, TRI, JSON, CPANDEMO, ERREUR).</td>
 		</tr>
 		<tr>
+			<td><b>APPS/PHPDEV.PAS</b></td>
+			<td>PHP Developer (dossier Developer Kit du bureau, demande 251) : environnement de développement PHP avec les menus et l'apparence d'OS/2 : éditeur à fenêtres multiples (MDI) avec la coloration du PHP (mots réservés, fonctions du Serveur Web, variables, chaînes interpolées, heredoc et nowdoc, <code>&lt;?php ?&gt;</code>), du HTML autour (balises, attributs, entités, <code>&lt;script&gt;</code>, <code>&lt;style&gt;</code>) et des gabarits Smarty (.tpl) et Twig (.twig) ; exécution des scripts par le PHP du Serveur Web (<code>WEBSRV /PSP fichier [requête]</code>) dans un pseudo-terminal du noyau, résultat HTML dans une fenêtre (<code>WEBSRV /PSPOUT</code>), requête <code>$_GET</code>, évaluation d'une ligne, liens vers la ligne des erreurs ; exemples dans C:\PHP.</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/PHP/*</b></td>
+			<td>Exemples de PHP Developer installés dans C:\PHP : scripts PHP (BONJOUR, PAGE, FORMUL, TABLEAUX, CHAINES, FONCTION, ERREUR), un gabarit Smarty (ARTICLES.TPL) et un gabarit Twig (ARTICLES.TWI, forme 8.3 de .twig sur le CD-ROM).</td>
+		</tr>
+		<tr>
 			<td><b>APPS/PYDEV.PAS</b></td>
 			<td>Python Developer (dossier Developer Kit du bureau, demande 226) : environnement de développement Python avec les menus et l'apparence d'OS/2 : fenêtres multiples (MDI : sources, Sortie, Console Python, Explorateur), coloration de Python (f-strings, chaînes triples, décorateurs), retrait automatique, exécution de PYTHON3.EXE (F5, arguments, <code>-m</code>, <code>py_compile</code>) dans un pseudo-terminal du noyau, zone Entrée pour <code>input()</code>, tracebacks cliquables, console <code>python -i</code>, aide F1 sur les mots, ZeroConda dans Outils ; exemples dans C:\PYTHON.</td>
 		</tr>
