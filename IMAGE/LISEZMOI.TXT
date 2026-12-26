@@ -867,6 +867,14 @@ COULEURS, TRI, DESSIN avec MSGraph, RECURS). /TEST fait un essai
 automatique (resultats sur COM1). Limites : 80 x 25 seulement ; dans
 une fenetre OS/2, Alt seul et F10 restent au bureau (Alt+lettre ou la
 souris ouvrent les menus).
+Corrige (demande 247) : comme dans QuickPascal, la fenetre d'edition
+s'ouvre a sa taille de depart, le bureau visible autour (1 ligne sous la
+barre de menus, 1 colonne a gauche, 3 a droite, 2 lignes au-dessus de la
+ligne d'etat, ombre a droite et en bas). Vue -> Agrandir (Ctrl+F10), un
+clic sur la fleche du cadre ou un double-clic sur la barre de titre
+l'agrandissent et la restaurent ; le choix est garde dans QP.INI
+(Agrandie=). Les cases a cocher (Coloration, Barres, Retrait,
+indicateurs du compilateur...) sont maintenant bien ecrites dans QP.INI.
 
 CV (Zero CodeView)
 ------------------
@@ -8310,6 +8318,20 @@ sizeof(void *) == 8 ne convient pas ; le code est environ deux fois
 plus gros qu'en 32 bits. Pas de fork, de fils, de signaux, de sockets
 ni de bibliotheque partagee. Exemples C:\TCPP\LINUX.CPP et LINUXARG.CPP
 (arguments et fichiers ; code de sortie = nombre de lignes).
+Nouveau (demande 241) : cible macOS. CPPC /T:MACOS64 (aussi /T:MACHO64,
+/T:MACOS) ecrit un executable Mach-O 64 bits pour macOS x86-64 en mode
+console, sans extension (MACOS.CPP -> MACOS). Meme code et meme modele
+que /T:LINUX64 (long de 64 bits, pointeurs de 32 bits, tout le
+programme sous 2 Go). Le fichier demande dyld et libSystem (comme tout
+programme de macOS) mais n'en appelle aucune fonction : la bibliotheque
+integree fait elle-meme ses appels systeme (SYSCALL, numeros BSD de
+macOS : read, write, open, close, lseek, unlink, rename, access, ioctl,
+gettimeofday, exit). __PAGEZERO reduit a 4 Ko, segments __TEXT a
+400000h, __DATA (donnees, zone a zero, pile, tas) et __LINKEDIT ; tas de
+64 Mo dans le programme (/HEAP:octets pour le changer). Macros
+__APPLE__, __MACH__, __x86_64__ (ni __linux__ ni __unix__). Sous
+OS2-Zero, la couche macOS MACHORUN.EXE execute le programme. Exemple
+C:\TCPP\MACOS.CPP.
 
 C++ Developer (CPPDEV.EXE, dossier Developer Kit)
 -------------------------------------------------
@@ -8330,6 +8352,10 @@ bits (ELF i386) et Linux 64 bits (ELF x86-64) : F9 compile par CPPC
 dans une fenetre par la couche Linux ELFRUN, avec les parametres
 d'execution. Corrige au passage : dans les Options du compilateur, un
 seul bouton de cible reste coche (OS/2 (LX) ne se decochait pas).
+Nouveau (demande 241) : Projet -> Cible (et les Options du compilateur,
+Cible=MACOS64 dans un projet .CPJ) propose macOS 64 bits (Mach-O
+x86-64) : F9 compile par CPPC /T:MACOS64 un programme sans extension ;
+Ctrl+F9 le lance dans une fenetre par la couche macOS MACHORUN.
 
 RUSTC (RUSTC.EXE, compilateur Rust, dossier Developer Kit)
 ---------------------------------------------------------
@@ -8910,6 +8936,13 @@ utilisateur). Pas de debogueur pour ces cibles (comme pour DOS). Aide,
 rubrique Programmes Linux. Exemples C:\TCPP\LINUX.CPP et LINUXARG.CPP ;
 CIBLE.CPP reconnait aussi les deux cibles Linux. TC /TEST compile et
 execute un programme pour chacune des deux cibles (77 essais).
+Nouveau (demande 241) : cible macOS 64 bits. Options -> Application
+propose macOS 64 bits (Mach-O x86-64, CPPC /T:MACOS64) : programme sans
+extension, en mode console ; Executer (Ctrl+F9) le lance par la couche
+macOS MACHORUN.EXE (MACHORUN programme arguments). Pas de debogueur.
+Aide, rubrique Programmes macOS. Exemple C:\TCPP\MACOS.CPP ; CIBLE.CPP
+reconnait aussi macOS. TC /TEST compile aussi pour macOS et verifie la
+signature Mach-O du fichier (et l'execute si MACHORUN.EXE est la).
 
 Boreal Pascal (BP.EXE, dossier Developer Kit)
 ---------------------------------------------
@@ -9582,3 +9615,13 @@ du serveur non verifie, ZIP64 refuse ; le MonsterBook (2 184 fichiers,
 C: du CD en direct n'a que 128 fichiers).
 Voir la page Developer Kit du wiki (Boreal Pascal, Telecharger des
 projets).
+
+Clavier : Verr num et pave numerique (corrige, demande 244)
+-----------------------------------------------------------
+Avec Verr num allume, le pave numerique donnait Debut, fleches, Pg prec...
+au lieu des chiffres. Le noyau reprend maintenant l'etat de Verr num,
+Verr maj et Arret defil du BIOS au demarrage et envoie les voyants au
+clavier (VirtualBox resynchronise ensuite avec le clavier de l'hote).
+Dans Presentation Manager, une touche du pave qui donne un chiffre ou le
+point n'a plus de touche virtuelle de deplacement : les champs de saisie
+et le Bloc-notes ecrivent bien 7, 8, 9...
