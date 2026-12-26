@@ -8134,6 +8134,13 @@ memory, stdexcept... Options /I:, /D:, /E (preprocesseur), /SYNTAX.
 Trente-cinq exemples dans C:\CPP. CPPC /H donne l'aide. Porte des
 compilateurs C et C++ du depot DEV-COOLS ; C++ Developer l'utilise pour
 compiler.
+Nouveau (demande 228) : CPPC --turbocpp accepte les extensions de Turbo
+C++ 3.0 (mots reserves near, far, huge, cdecl, pascal, interrupt...,
+__TURBOC__, /MODEL:, /CPU:, /PASCAL, /OVERLAY, /ANSIKW, /NESTED, en-tetes
+conio.h, dos.h, bios.h, mem.h, alloc.h, process.h) ; pour la cible DOS :
+pseudo-registres _AX..., geninterrupt, assembleur en ligne 8086 et
+fonctions interrupt (erreur claire pour OS/2 et Windows). Sans
+--turbocpp, rien ne change. Zero Turbo C++ (TC.EXE) l'utilise.
 
 C++ Developer (CPPDEV.EXE, dossier Developer Kit)
 -------------------------------------------------
@@ -8672,6 +8679,40 @@ COM1.
 Corrige (demande 211) : TURBO /? (ou /H, /AIDE) affiche l'aide de la
 ligne de commande en texte, sans ouvrir l'EDI ; une option inconnue est
 refusee ("TURBO : option inconnue") ; HELP TURBO donne la meme aide.
+
+Zero Turbo C++ (TC.EXE, dossier Developer Kit)
+----------------------------------------------
+
+Nouveau (demande 228). Environnement de developpement integre C/C++ en
+mode texte (source TC.PAS, un seul fichier compile par OS2PC) dans
+l'esprit de l'EDI de Turbo C++ 3.0, en francais ; il compile avec
+CPPC.EXE et son option --turbocpp. TC [fichier...|projet.PRJ] [/TEST]
+[/?] ; il tourne en session OS/2 plein ecran ou dans une fenetre OS/2
+(objet Zero Turbo C++ du dossier Developer Kit). Tous les textes (menus,
+boites, aide) sont propres a OS2-Zero.
+  - menus Systeme, Fichier, Editer, Chercher, Executer, Compiler,
+    Deboguer, Projet, Options, Fenetre, Aide ; editeur de Zero Turbo
+    Pascal avec la coloration du C/C++ (mots de Turbo C++, asm,
+    pseudo-registres, preprocesseur) ;
+  - cibles (Options -> Application) : DOS (MZ 8086, machine virtuelle
+    DOS), DOS avec recouvrements, Windows (PE 32 bits), OS/2 (LX 32
+    bits) ; DLL Windows refusee (CPPC ne produit pas de DLL) ;
+  - extensions de Turbo C++ : near, far, huge, cdecl, pascal, interrupt,
+    __TURBOC__, conio.h, dos.h, bios.h... ; pour la cible DOS :
+    pseudo-registres _AX..._DH _FLAGS, geninterrupt, asm 8086, fonctions
+    interrupt, getvect/setvect, peek/poke, inportb/outportb ;
+  - Compiler (Alt+F9), Make (F9), Build all, Executer (Ctrl+F9), ecran
+    utilisateur (Alt+F5) ; erreurs dans la fenetre Messages ; projets
+    .PRJ (fenetre Projet, options locales) ;
+  - Tracer, Pas a pas et Aller au curseur ouvrent Zero Turbo Debugger
+    (cibles OS/2 et Windows ; pas de debogueur pour DOS) ; Evaluer,
+    Inspecter et Espions pour les expressions constantes du C ;
+  - aide integree a liens (123 rubriques) ; configuration TCCONFIG.TC.
+Les reglages de Turbo C++ que CPPC ne suit pas (optimisations, virgule
+flottante, segments, bibliothecaire, .LIB) sont grises, "sans effet".
+Exemples dans C:\TCPP (BONJOUR, CIBLE, REGISTRE, HORLOGE, COULEURS,
+projet DEMO.PRJ). TC /TEST : 70 essais sur COM1. TC /? et HELP TC
+donnent l'aide de la ligne de commande.
 
 Boreal Pascal (BP.EXE, dossier Developer Kit)
 ---------------------------------------------
