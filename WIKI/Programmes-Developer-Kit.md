@@ -1636,7 +1636,7 @@ Essais dans QEMU avec COBOLC : BONJOUR.CBL compilé et exécuté en cible OS/2, 
 
 ## CPPC, compilateur C++ (CPPC.PAS)
 
-<b>CPPC</b> (CPPC.EXE, source [CPPC.PAS](https://github.com/gladir/OS2-0/blob/main/CPPC.PAS), un seul fichier d'environ 22 800 lignes compilé par OS2PC, sans <code>{$I}</code>) est un compilateur <b>C++</b> d'après les compilateurs C et C++ du dépôt DEV-COOLS (CPP86, CCW32, CC8086). Il compile aussi le C. Les bibliothèques de base du C et du C++ sont intégrées (écrites en C++ dans CPPC.PAS et compilées seulement si le programme s'en sert). Il écrit lui-même l'exécutable, sans assembleur ni éditeur de liens :
+<b>CPPC</b> (CPPC.EXE, source [CPPC.PAS](https://github.com/gladir/OS2-0/blob/main/CPPC.PAS), un seul fichier d'environ 26 000 lignes compilé par OS2PC, sans <code>{$I}</code>) est un compilateur <b>C++</b> d'après les compilateurs C et C++ du dépôt DEV-COOLS (CPP86, CCW32, CC8086). Il compile aussi le C. Les bibliothèques de base du C et du C++ sont intégrées (écrites en C++ dans CPPC.PAS et compilées seulement si le programme s'en sert). Il écrit lui-même l'exécutable, sans assembleur ni éditeur de liens :
 
 <ul>
 <li><code>/T:OS2</code> (par défaut) : exécutable <b>LX</b> 32 bits qui n'importe que DOSCALLS.DLL ;</li>
@@ -1680,6 +1680,24 @@ Essais : les 296 compilations des exemples de <code>C:\CPP</code> et <code>C:\TC
 
 <img width="640" height="480" alt="CPPC : MADLL.DLL compilée (/T:WINDLL) puis appelée par UTILDLL.EXE dans une Fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPC_DLL.png" />
 
+<b>Nouveau (demande 237) : programmes Linux (<code>/T:LINUX32</code> et <code>/T:LINUX64</code>).</b> CPPC écrit des exécutables <b>ELF</b> pour Linux, que la couche <a href="Compatibilité-et-virtualisation#programmes-linux-elf--couche-elfrun-nouveau">ELFRUN</a> exécute sous OS2-Zero et qui tournent tels quels sur un vrai Linux :
+
+<ul>
+	<li><code>CPPC /T:LINUX32 prog.cpp</code> (aussi <code>/T:LINUX</code>, <code>/T:ELF32</code>) : ELF 32 bits pour i386 (ET_EXEC, un segment PT_LOAD à 08048000h), même code 80386 que les autres cibles, ABI i386 (<code>int</code>, <code>long</code> et pointeurs de 32 bits) ;</li>
+	<li><code>CPPC /T:LINUX64 prog.cpp</code> (aussi <code>/T:ELF64</code>) : ELF 64 bits pour x86-64 (PT_LOAD à 00400000h). Le code 80386 de chaque fonction est <b>traduit instruction par instruction en code x86-64</b> (partie 10 ter bis du source : PUSH, POP, CALL et RET imités sur des mots de 4 octets, adressage par R11, INT 80h → SYSCALL avec les numéros de x86-64) ; une amorce de 174 octets en code 64 bits place la pile sous 2 Go et y recopie argc, argv et l'environnement ;</li>
+	<li>liés statiquement, <b>sans interprète</b> (pas de PT_INTERP) ni bibliothèque partagée : la bibliothèque C et C++ intégrée appelle directement Linux (read, write, open, close, lseek, unlink, rename, access, brk pour <code>malloc</code> et <code>new</code>, ioctl TCGETS pour <code>isatty</code>, gettimeofday, nanosleep, exit) ;</li>
+	<li>le nom par défaut n'a <b>pas d'extension</b> (<code>LINUX.CPP</code> → <code>LINUX</code>) ; sous Linux (Free Pascal hôte), CPPC donne au fichier le droit d'exécution ; sous OS2-Zero, le noyau confie tout fichier ELF à ELFRUN, et CMD.EXE le lance sous son nom ;</li>
+	<li>macros : <code>__linux__</code>, <code>__linux</code>, <code>__unix__</code>, <code>__unix</code>, <code>__ELF__</code>, <code>__gnu_linux__</code>, et <code>__i386__</code> (32 bits) ou <code>__x86_64__</code>, <code>__amd64__</code>, <code>__CPPC_LINUX64__</code>, <code>__SIZEOF_LONG__</code> = 8 (64 bits).</li>
+</ul>
+
+<b>Modèle de données de <code>/T:LINUX64</code></b> : <code>long</code> et <code>unsigned long</code> ont 64 bits comme sous Linux (LP64 : <code>printf("%ld")</code>, <code>strtol</code>, <code>LONG_MAX</code>, <code>numeric_limits&lt;long&gt;</code>), et <code>long</code>, <code>long long</code> et <code>double</code> sont alignés sur 8 octets dans les structures (même disposition que g++) ; mais les <b>pointeurs, <code>size_t</code>, <code>ptrdiff_t</code> et <code>intptr_t</code> restent de 32 bits</b> (comme l'ABI x32 de Linux) : <code>sizeof(void *)</code> vaut 4 et toute la mémoire du programme (code, données, pile, tas) est sous 2 Go. Un programme qui range un pointeur dans un <code>long</code> fonctionne ; un programme qui suppose <code>sizeof(void *) == 8</code> ne convient pas. Le code 64 bits est environ <b>deux fois plus gros</b> que le code 32 bits (exemple : 55 879 contre 112 107 octets) et, sous ELFRUN qui interprète le x86-64, environ 1,5 fois plus lent.
+
+<b>Limites</b> (32 et 64 bits) : pas de <code>fork</code>, de fils d'exécution, de signaux, de sockets ni de <code>mmap</code> dans la bibliothèque ; <code>system()</code> rend -1 ; pas de bibliothèque partagée (le programme n'appelle que la bibliothèque de CPPC) ; <code>--turbocpp</code> reste possible, mais <code>asm</code>, pseudo-registres et <code>geninterrupt</code> sont réservés à la cible DOS ; <code>__syscall(n, a, b, c)</code> passe trois arguments au plus.
+
+<b>Essais</b> : sous Linux, les programmes d'essai (iostream, STL, exceptions, fonctions virtuelles, lambdas, fichiers, arguments, <code>setjmp</code>, <code>qsort</code>, <code>math</code>, <code>sprintf</code>/<code>sscanf</code>, <code>long long</code>, 4 Mo de <code>malloc</code>) et les 35 exemples de C:\CPP, compilés pour les deux cibles, donnent la même sortie en natif, sous qemu-i386/qemu-x86_64 et sous ELFRUN (compilé par Free Pascal) ; en 64 bits, la sortie d'un essai sur la sémantique de <code>long</code> est identique à celle du même source compilé par g++. Les cibles OS/2, Windows, DOS et DLL ne changent pas : exécutables identiques octet pour octet à ceux de la version précédente (sauf la date de l'en-tête LX). Dans OS2-Zero (QEMU) : <code>CPPC /T:LINUX32</code> et <code>/T:LINUX64</code> depuis CMD.EXE, puis exécution par ELFRUN (arguments, fichier écrit et relu, code de sortie lu par <code>%ERRORLEVEL%</code>).
+
+<img width="640" height="480" alt="CPPC : LINUX.CPP compilé pour Linux 64 bits (/T:LINUX64) puis exécuté par ELFRUN dans une Fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPC_LINUX.png" />
+
 ## C++ Developer (APPS/CPPDEV.PAS)
 
 Le dossier <b>Developer Kit</b> contient <b>C++ Developer</b> (CPPDEV.EXE, source [APPS/CPPDEV.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/CPPDEV.PAS), icône d'une fenêtre d'éditeur et d'une plaque bleue « C++ »), l'environnement de développement du C++ d'OS2-Zero, aux menus d'OS/2 (Fichier, Édition, Recherche, Projet, Compiler, Exécuter, Outils, Fenêtre, Aide). Tout l'EDI est dans ce fichier ; pour compiler, il n'appelle que <b>CPPC.EXE</b> (cherché dans les Options, à côté de CPPDEV.EXE, dans <code>C:\</code> puis dans le PATH), lancé en arrière-plan : le bureau reste disponible pendant la compilation, une boîte non modale en montre la progression (Échap arrête CPPC).
@@ -1709,6 +1727,12 @@ Essais dans QEMU avec CPPC : FORMES.CPP compilé (F9) et exécuté (Ctrl+F9) en 
 <b>Nouveau (demande 229) : cible DLL Windows.</b> Projet → Cible propose <b>DLL Windows (PE)</b> (aussi dans les Options du compilateur ; <code>Cible=WINDLL</code> dans un projet <code>.CPJ</code>) : F9 compile <code>NOM.DLL</code> par <code>CPPC /T:WINDLL</code> ; Exécuter (Ctrl+F9) compile la DLL et rappelle qu'elle se lance par le programme qui l'appelle. Voir <a href="#cppc-compilateur-c-cppcpas">CPPC</a> pour les exportations et le client. <code>CPPDEV /TEST</code> : 76 essais réussis sur 76 dans QEMU.
 
 <img width="640" height="480" alt="C++ Developer : Projet, Cible, DLL Windows (PE)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_DLL.png" />
+
+<b>Nouveau (demande 237) : cibles Linux.</b> Projet → Cible propose <b>Linux 32 bits (ELF i386)</b> et <b>Linux 64 bits (ELF x86-64)</b> (aussi dans les Options du compilateur, sur une seconde rangée ; <code>Cible=LINUX32</code> ou <code>Cible=LINUX64</code> dans un projet <code>.CPJ</code>) : F9 compile par <code>CPPC /T:LINUX32</code> ou <code>/T:LINUX64</code> un programme <b>sans extension</b> ; Exécuter (Ctrl+F9) le lance dans une fenêtre, avec les paramètres d'exécution et la pause de fin, par la couche Linux ELFRUN. La ligne d'état montre la cible (champ élargi pour « Linux 64 bits »). <b>Corrigé au passage</b> : dans les Options du compilateur, cocher une cible décoche maintenant toutes les autres (OS/2 (LX) restait coché, car le groupe de boutons de PMWIN suit l'ordre des fenêtres sœurs). Essai dans QEMU : LINUXARG.CPP (cible Linux 64 bits, paramètres <code>NOTES.TXT un "deux mots" trois</code>) et LINUX.CPP (cible Linux 32 bits) compilés et exécutés par Ctrl+F9.
+
+<img width="640" height="480" alt="C++ Developer : Projet, Cible, Linux 64 bits (ELF x86-64)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_LINUX.png" />
+<img width="640" height="480" alt="C++ Developer : Options du compilateur, cible Linux 32 bits" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_OPTIONS_LINUX.png" />
+<img width="640" height="480" alt="C++ Developer : LINUXARG exécuté par Ctrl+F9 (Linux 64 bits, ELFRUN)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_LINUX_EXEC.png" />
 
 ## RUSTC, compilateur Rust (RUSTC.PAS)
 
@@ -2211,6 +2235,15 @@ Essais (QEMU) : <code>TC /TEST</code> donne 70 essais réussis sur 70 (73 sur 73
 	<tr>
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TC_DLL_INFO.png" width="400" alt="Ctrl+F9 sur une DLL : message"><br><i>Ctrl+F9 sur une DLL</i></td>
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TC_DLL_SORTIE.png" width="400" alt="UTILDLL.EXE appelle MADLL.DLL (écran utilisateur)"><br><i>UTILDLL.CPP (cible Windows) appelle MADLL.DLL, recompilée</i></td>
+	</tr>
+</table>
+
+<b>Nouveau (demande 237) : cibles Linux 32 bits et Linux 64 bits.</b> Options → Application propose <b>Linux 32 bits (ELF i386, /T:LINUX32)</b> et <b>Linux 64 bits (ELF x86-64, /T:LINUX64)</b> : TC compile par <code>CPPC --turbocpp /T:LINUX32</code> ou <code>/T:LINUX64</code> un programme <b>sans extension</b> (<code>LINUX.CPP</code> → <code>LINUX</code>), lié statiquement, qui tourne aussi sur un vrai Linux. Exécuter (Ctrl+F9) le lance sous OS2-Zero par la couche Linux ELFRUN ; sa sortie est sur l'écran utilisateur (Fenêtre → Écran utilisateur ; dans une Fenêtre OS/2, Alt+F5 est pris par PM). Pas de débogueur pour ces cibles (comme pour DOS). L'aide a une rubrique <b>Programmes Linux</b> (modèle de données, macros <code>__linux__</code>, <code>__i386__</code>, <code>__x86_64__</code>, limites : voir <a href="#cppc-compilateur-c-cppcpas">CPPC</a>). Exemples : <code>C:\TCPP\LINUX.CPP</code> (taille de <code>long</code>, STL, <code>getenv</code>) et <code>C:\TCPP\LINUXARG.CPP</code> (arguments et fichiers, code de sortie = nombre de lignes) ; <code>CIBLE.CPP</code> reconnaît aussi les deux cibles. <code>TC /TEST</code> compile et exécute le programme d'essai pour chacune des deux cibles Linux : 77 essais réussis dans QEMU.
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TC_LINUX_APP.png" width="400" alt="Options, Application : Linux 64 bits"><br><i>Options → Application : Linux 64 bits</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TC_LINUX_ECRAN.png" width="400" alt="Écran utilisateur : LINUX.CPP exécuté par Ctrl+F9 en 64 puis en 32 bits"><br><i>Ctrl+F9 de LINUX.CPP : Linux 64 bits, puis Linux 32 bits</i></td>
 	</tr>
 </table>
 

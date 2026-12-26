@@ -780,6 +780,8 @@ REM Dossier Developer Kit : Zero Turbo C++ (TC.PAS de la racine, compile par
 REM la boucle des *.PAS ; demande 228), EDI texte a la facon de Turbo C++ 3.0
 REM qui compile avec CPPC.EXE --turbocpp (cibles DOS, Windows et OS/2) ;
 REM exemples IMAGE\TCPP dans C:\TCPP
+REM demande 237 : cibles Linux 32 et 64 bits (CPPC /T:LINUX32, /T:LINUX64),
+REM exemples LINUX.CPP et LINUXARG.CPP
 IF NOT EXIST ..\BUILD\CD\TCPP\NUL MD ..\BUILD\CD\TCPP
 COPY ..\IMAGE\TCPP\*.* ..\BUILD\CD\TCPP > NUL
 REM Dossier Developer Kit : RUSTC (RUSTC.PAS de la racine), compilateur Rust

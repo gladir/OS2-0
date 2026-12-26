@@ -1106,7 +1106,9 @@ Exemples CPP "$ROOT"/IMAGE/CPP/*
 # Turbo C++ : pseudo-registres, asm, interrupt, conio.h, dos.h ; cibles DOS,
 # Windows et OS/2) et debogue par TD.EXE ; exemples IMAGE/TCPP (BONJOUR.CPP,
 # REGISTRE.CPP, HORLOGE.CPP, COULEURS.CPP, CIBLE.CPP, projet DEMO.PRJ) dans
-# C:\TCPP
+# C:\TCPP ; demande 237 : cibles Linux 32 et 64 bits (CPPC /T:LINUX32 et
+# /T:LINUX64, programmes ELF lances par ELFRUN.EXE), exemples LINUX.CPP et
+# LINUXARG.CPP
 Exemples TCPP "$ROOT"/IMAGE/TCPP/*
 # Dossier Developer Kit : RUSTC (RUSTC.PAS de la racine, compile par la boucle
 # des *.PAS), compilateur Rust (edition 2021 : proprietaire et emprunts,
