@@ -867,6 +867,14 @@ COULEURS, TRI, DESSIN avec MSGraph, RECURS). /TEST fait un essai
 automatique (resultats sur COM1). Limites : 80 x 25 seulement ; dans
 une fenetre OS/2, Alt seul et F10 restent au bureau (Alt+lettre ou la
 souris ouvrent les menus).
+Corrige (demande 247) : comme dans QuickPascal, la fenetre d'edition
+s'ouvre a sa taille de depart, le bureau visible autour (1 ligne sous la
+barre de menus, 1 colonne a gauche, 3 a droite, 2 lignes au-dessus de la
+ligne d'etat, ombre a droite et en bas). Vue -> Agrandir (Ctrl+F10), un
+clic sur la fleche du cadre ou un double-clic sur la barre de titre
+l'agrandissent et la restaurent ; le choix est garde dans QP.INI
+(Agrandie=). Les cases a cocher (Coloration, Barres, Retrait,
+indicateurs du compilateur...) sont maintenant bien ecrites dans QP.INI.
 
 CV (Zero CodeView)
 ------------------
@@ -8310,6 +8318,20 @@ sizeof(void *) == 8 ne convient pas ; le code est environ deux fois
 plus gros qu'en 32 bits. Pas de fork, de fils, de signaux, de sockets
 ni de bibliotheque partagee. Exemples C:\TCPP\LINUX.CPP et LINUXARG.CPP
 (arguments et fichiers ; code de sortie = nombre de lignes).
+Nouveau (demande 241) : cible macOS. CPPC /T:MACOS64 (aussi /T:MACHO64,
+/T:MACOS) ecrit un executable Mach-O 64 bits pour macOS x86-64 en mode
+console, sans extension (MACOS.CPP -> MACOS). Meme code et meme modele
+que /T:LINUX64 (long de 64 bits, pointeurs de 32 bits, tout le
+programme sous 2 Go). Le fichier demande dyld et libSystem (comme tout
+programme de macOS) mais n'en appelle aucune fonction : la bibliotheque
+integree fait elle-meme ses appels systeme (SYSCALL, numeros BSD de
+macOS : read, write, open, close, lseek, unlink, rename, access, ioctl,
+gettimeofday, exit). __PAGEZERO reduit a 4 Ko, segments __TEXT a
+400000h, __DATA (donnees, zone a zero, pile, tas) et __LINKEDIT ; tas de
+64 Mo dans le programme (/HEAP:octets pour le changer). Macros
+__APPLE__, __MACH__, __x86_64__ (ni __linux__ ni __unix__). Sous
+OS2-Zero, la couche macOS MACHORUN.EXE execute le programme. Exemple
+C:\TCPP\MACOS.CPP.
 
 C++ Developer (CPPDEV.EXE, dossier Developer Kit)
 -------------------------------------------------
@@ -8330,6 +8352,10 @@ bits (ELF i386) et Linux 64 bits (ELF x86-64) : F9 compile par CPPC
 dans une fenetre par la couche Linux ELFRUN, avec les parametres
 d'execution. Corrige au passage : dans les Options du compilateur, un
 seul bouton de cible reste coche (OS/2 (LX) ne se decochait pas).
+Nouveau (demande 241) : Projet -> Cible (et les Options du compilateur,
+Cible=MACOS64 dans un projet .CPJ) propose macOS 64 bits (Mach-O
+x86-64) : F9 compile par CPPC /T:MACOS64 un programme sans extension ;
+Ctrl+F9 le lance dans une fenetre par la couche macOS MACHORUN.
 
 RUSTC (RUSTC.EXE, compilateur Rust, dossier Developer Kit)
 ---------------------------------------------------------
@@ -8910,6 +8936,13 @@ utilisateur). Pas de debogueur pour ces cibles (comme pour DOS). Aide,
 rubrique Programmes Linux. Exemples C:\TCPP\LINUX.CPP et LINUXARG.CPP ;
 CIBLE.CPP reconnait aussi les deux cibles Linux. TC /TEST compile et
 execute un programme pour chacune des deux cibles (77 essais).
+Nouveau (demande 241) : cible macOS 64 bits. Options -> Application
+propose macOS 64 bits (Mach-O x86-64, CPPC /T:MACOS64) : programme sans
+extension, en mode console ; Executer (Ctrl+F9) le lance par la couche
+macOS MACHORUN.EXE (MACHORUN programme arguments). Pas de debogueur.
+Aide, rubrique Programmes macOS. Exemple C:\TCPP\MACOS.CPP ; CIBLE.CPP
+reconnait aussi macOS. TC /TEST compile aussi pour macOS et verifie la
+signature Mach-O du fichier (et l'execute si MACHORUN.EXE est la).
 
 Boreal Pascal (BP.EXE, dossier Developer Kit)
 ---------------------------------------------
@@ -9554,3 +9587,93 @@ Nouveaux exemples de Pascal Developer : C:\PASCAL\56LINUX.PAS et
 (touches lues une a une, touches speciales en sequences d'echappement)
 et interprete PUSHAD et POPAD en mode 32 bits.
 Voir la page Construction du wiki (OS2PC : cibles Linux 32 et 64 bits).
+
+Boreal Pascal : Fichier, Telecharger des projets (nouveau, demande 239)
+-----------------------------------------------------------------------
+Le menu Fichier de Boreal Pascal (BP.EXE) a une commande de plus,
+"Telecharger des projets...", entre Tout enregistrer et Changer de
+repertoire, separee par des barres. Elle copie sur le disque des projets
+externes (depots de sources). Le MonsterBook est predefini
+(https://github.com/gladir/MonsterBook) : il va dans C:\SOURCE\CHANTAL\
+et ne peut etre ni modifie ni supprime. Le bouton Ajouter demande le nom
+du projet, l'adresse du depot et une branche (vide : par defaut) ; un
+projet ajoute va dans C:\SOURCE\<nom du projet>\ (accents retires,
+espaces et caracteres non permis remplaces par _, 32 caracteres au plus,
+noms de peripherique comme CON ou LPT1 suivis d'un _, nom court de 8
+lettres si le systeme de fichiers refuse le nom long).
+Un depot GitHub (ou une adresse .zip) est telecharge par Boreal Pascal
+lui-meme : archive HEAD.zip en HTTPS (TCPIP32.DLL et TLS32.DLL, composant
+Reseau), decompressee au fil de la reception (stockee et Deflate,
+CRC-32), avec une fenetre de progression ; Echap interrompt (le projet
+est alors "Incomplet"). Un autre depot Git est copie par GIT.EXE clone.
+Un repertoire deja rempli est mis a jour (les fichiers du depot
+remplacent les siens, les autres restent). HTTPS_PROXY=hote:port fait
+passer la connexion par un mandataire. Les projets ajoutes et leur etat
+sont gardes dans BPPROJET.LST, a cote de BP.EXE. Limites : certificat
+du serveur non verifie, ZIP64 refuse ; le MonsterBook (2 184 fichiers,
+62,6 Mo) demande OS2-Zero installe sur le disque dur (le disque virtuel
+C: du CD en direct n'a que 128 fichiers).
+Voir la page Developer Kit du wiki (Boreal Pascal, Telecharger des
+projets).
+
+Boreal Pascal : Corail, second projet predefini (nouveau, demande 239B)
+-----------------------------------------------------------------------
+La liste de Fichier, Telecharger des projets contient maintenant deux
+projets predefinis : le MonsterBook (C:\SOURCE\CHANTAL\) puis Corail
+(https://github.com/gladir/corail, commandes et prototypes d'applications
+en Pascal de l'auteur), copie dans C:\SOURCE\CORAIL\. Comme le
+MonsterBook, il ne peut etre ni modifie ni supprime et son repertoire
+est reserve. Corail compte environ 1 500 fichiers (59 Mo) : il demande
+OS2-Zero installe sur le disque dur.
+
+Clavier : Verr num et pave numerique (corrige, demande 244)
+-----------------------------------------------------------
+Avec Verr num allume, le pave numerique donnait Debut, fleches, Pg prec...
+au lieu des chiffres. Le noyau reprend maintenant l'etat de Verr num,
+Verr maj et Arret defil du BIOS au demarrage et envoie les voyants au
+clavier (VirtualBox resynchronise ensuite avec le clavier de l'hote).
+Dans Presentation Manager, une touche du pave qui donne un chiffre ou le
+point n'a plus de touche virtuelle de deplacement : les champs de saisie
+et le Bloc-notes ecrivent bien 7, 8, 9...
+
+OS2PC : cible macOS 64 bits (nouveau, demande 242)
+--------------------------------------------------
+OS2PC -CMACOS64 (aussi -CMACHO64 et -CMACOS) produit un executable
+Mach-O 64 bits x86-64 de macOS en mode console : MH_EXECUTE, LC_MAIN,
+dyld et libSystem nommes comme le demande macOS, mais le programme fait
+lui-meme ses appels systeme BSD par l'instruction SYSCALL. Le code est
+celui de -CLINUX64 (chaque instruction 386 recopiee en 64 bits, tout
+sous 2 Go : la page zero du fichier fait 4 Mo au lieu de 4 Go). Le
+fichier produit n'a pas d'extension. Dans OS2-Zero, MACHORUN.EXE, la
+couche macOS, l'execute :
+  OS2PC -CMACOS64 C:\PASCAL\58MACOS.PAS D:\M58
+  MACHORUN D:\M58 un deux                   (code de sortie 2)
+Symboles DARWIN, MACOS, MACOS64 et UNIX (pas LINUX ni MSDOS). Unites Dos,
+Strings et Crt ; refuses comme pour Linux : Graph, Printer, Overlay,
+WinCrt, les External de DLL d'OS/2, Library. Exec, DiskFree et SetFTime
+ne sont pas disponibles ; une faute du processeur arrete le programme
+par le signal de macOS. Le fichier a ete verifie par les outils de LLVM
+(otool, objdump) et execute par un banc d'essai sous Linux ; il n'a pas
+ete essaye sur un vrai Mac.
+Boreal Pascal (BP) et Zero Turbo Pascal (TURBO) : Compiler, Cible, macOS
+64 bits ; Ctrl+F9 fait executer le programme par MACHORUN.EXE. Nouvel
+exemple de Pascal Developer : C:\PASCAL\58MACOS.PAS.
+Voir la page Construction du wiki (OS2PC : cible macOS 64 bits).
+
+Pascal Developer : choix de la cible (nouveau, demande 243)
+-----------------------------------------------------------
+Menu Compiler, Cible... : une boite a boutons radio choisit le programme
+produit par OS2PC : OS/2 PE 32 bits (-COS2, defaut), OS/2 LX (-COS2LX),
+Windows 32 bits (-CW32), MS-DOS 16 bits (-CD), Linux ARM (-CARM), Linux
+32 bits (-CLINUX32), Linux 64 bits (-CLINUX64) ou macOS 64 bits
+(-CMACOS64). Le choix est montre dans la barre d'etat et garde dans
+PASDEV.INI (a cote de PASDEV.EXE, sinon D:\PASDEV.INI). Les programmes
+Linux et macOS sont ecrits sans extension. Ctrl+F9 lance le programme
+dans une fenetre de console OS/2 : ELFRUN pour Linux, MACHORUN pour
+macOS ; un programme Linux ARM ne s'execute pas dans OS2-Zero (un
+message le dit). La cible MS-DOS 16 bits est refusee avec un message,
+comme dans Boreal Pascal : OS2PC.EXE d'OS2-Zero n'a pas le moteur DOS 16
+bits de l'OS2PC hote. Le debogueur (F7, F8,
+F4, Alt+F4) ne suit que les programmes OS/2 PE : ses commandes sont
+grisees pour les autres cibles. Le bouton Aide de la boite decrit chaque
+cible.

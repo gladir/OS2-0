@@ -8466,6 +8466,12 @@ Begin
     $A3 : V := VK_DELETE;
   End;
   If (Ch = $E0) And (Sc = $1C) Then V := VK_ENTER;
+  { demande 244 : pave numerique avec Verr num (le noyau rend le chiffre ou
+    le point) : caractere seul, sans touche virtuelle, comme sous OS/2 ;
+    avec VK_HOME, VK_UP... les fenetres (champs de saisie, Bloc-notes)
+    deplacaient le curseur au lieu d'ecrire 7, 8, 9... }
+  If (Sc >= $47) And (Sc <= $53) And (Sc <> $4A) And (Sc <> $4E) And
+     (((Ch >= Ord('0')) And (Ch <= Ord('9'))) Or (Ch = Ord('.')) Or (Ch = Ord(','))) Then V := 0;
   ScanVk := V;
 End;
 
