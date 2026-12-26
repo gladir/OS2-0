@@ -53,7 +53,10 @@
      IO::File, IO::Handle, English, FindBin, Config. Les autres modules se
      cherchent dans @INC (C:\PERL\LIB, C:\PERL\SITE\LIB, ou installes par
      CPAN.EXE) ; les modules XS (code C) ne peuvent pas etre charges.
-   - Systeme : system, exec, qx et les tubes d'open passent par CMD.EXE ;
+   - Systeme : system, exec, qx et les tubes d'open passent par CMD.EXE /C
+     (une commande simple, sans tube ni redirection, lance directement le
+     programme ; la ligne vide que CMD ajoute apres ses commandes internes
+     est retiree de qx) ;
      %ENV, @ARGV, $0, $$, exit, stat, opendir, glob, unlink, rename...
      fork, alarm, les signaux autres que __WARN__ et __DIE__, les sockets
      et les formats (format/write) ne sont pas pris en charge.
@@ -63,6 +66,13 @@
    sur la sortie d'erreur ; PERL.EXE fichier.pl args execute le programme,
    les entrees et sorties standard sont redirigeables et le code de sortie
    est celui d'exit ; PERL.EXE -v donne la version.
+
+   OS2-Zero ne dit pas a un processus ou sa sortie standard est redirigee
+   (GetStdHandle rend toujours la console) : apres un fils redirige
+   (qx, system avec >, open3), PERL.EXE rouvre le fichier que son parent
+   Zero Perl ou Zero CPAN lui a donne (variable ZPERL_STDOUT "chemin*tic"),
+   sinon il revient a la console. Une redirection faite par CMD.EXE
+   (PERL x.pl > f) est donc perdue apres le premier qx ou system.
 
    Le meme source se compile avec Free Pascal pour des essais sous Linux
    (fpc PERL.PAS) : les sorties se comparent alors a celles de perl.
@@ -172,6 +182,10 @@ Var
   StdOutIsTTY, StdErrIsTTY, StdInIsTTY : Boolean;
   ExePath : AnsiString;        { chemin de ce programme }
   SpawnErrFile : AnsiString;   { sortie d'erreur du prochain processus ('*' : avec la sortie) }
+  OuterOut : AnsiString;       { OS2-Zero : fichier ou notre sortie standard est redirigee (par un
+                                 parent Zero Perl ou Zero CPAN, variable ZPERL_STDOUT) }
+  OuterOutH : LongInt;         { poignee rouverte sur OuterOut apres un fils redirige }
+  StdInAfterCR : Boolean;      { ReadStdLine : la ligne precedente finissait par CR }
 
 { copie ASCIIZ d'une chaine dans un des quatre tampons tournants ; rend
   son adresse (les appels du noyau recoivent des adresses 32 bits) }
@@ -288,10 +302,22 @@ Begin
       Result := Length(S) > 0;
       Exit;
     End;
+    { CR LF : le LF qui suit un CR deja rendu comme fin de ligne n'est pas
+      une ligne vide de plus (console serie, fichiers DOS) }
+    If (C = #10) And StdInAfterCR And (S = '') Then
+    Begin
+      StdInAfterCR := False;
+      Continue;
+    End;
+    StdInAfterCR := False;
     Result := True;
     If C = #10 Then Break;
     If C <> #13 Then S := S + C
-    Else If IS_OS2 Then Break;
+    Else If IS_OS2 Then
+    Begin
+      StdInAfterCR := True;
+      Break;
+    End;
   End;
 End;
 
@@ -922,9 +948,66 @@ End;
 {$IFDEF OS2PC}
 { lance la ligne de commande Cmd (programme .EXE) dans Cwd ; OutFile :
   sortie standard redirigee ; rend le code de sortie (-1 : impossible) }
+{ OS2-Zero : GetStdHandle(-11) rend toujours la console, meme quand la
+  sortie standard du processus est redirigee ; apres un fils redirige,
+  SetStdHandle(-11, console) perdrait donc la redirection que nous avait
+  donnee notre parent (fil de test lance par le harnais de CPAN qui
+  appelle lui-meme open3, system avec >, ``...). Le parent Zero Perl ou
+  Zero CPAN publie le fichier dans ZPERL_STDOUT ("chemin*tic") juste avant
+  de lancer le fils ; le fils le lit au demarrage (InitPlatform) et, apres
+  ses propres fils rediriges, rouvre ce fichier en ajout au lieu de revenir
+  a la console. Le tic (GetTickCount) ecarte une valeur perimee (parent
+  interrompu). }
+Function KFullPath(Const S : AnsiString) : AnsiString;
+Var B : Array[0..511] Of Char; N : LongInt;
+Begin
+  N := KGetFullPathName(ZStr(S), 512, LongInt(@B[0]), 0);
+  If (N <= 0) Or (N >= 512) Then Result := S
+  Else
+  Begin
+    SetLength(Result, N);
+    Move(B[0], Pointer(Result)^, N);
+  End;
+End;
+
+Procedure InitOuterOut;
+Var V : AnsiString; P, T, E : LongInt;
+Begin
+  OuterOut := '';
+  OuterOutH := -1;
+  V := GetEnvVar('ZPERL_STDOUT');
+  P := Pos('*', V);
+  If P = 0 Then Exit;
+  Val(Copy(V, P + 1, 12), T, E);
+  If E <> 0 Then Exit;
+  If Abs(KGetTickCount - T) > 60000 Then Exit;
+  OuterOut := Copy(V, 1, P - 1);
+End;
+
+{ remettre la sortie standard ou elle etait avant un fils redirige }
+Procedure RestoreStdOut;
+Var H : LongInt;
+Begin
+  If OuterOut = '' Then
+  Begin
+    KSetStdHandle(-11, KGetStdHandle(-11));
+    Exit;
+  End;
+  H := KCreateFile(ZStr(OuterOut), LongInt($40000000), 3, 0, 3, $80, 0);
+  If H = -1 Then
+  Begin
+    KSetStdHandle(-11, KGetStdHandle(-11));
+    Exit;
+  End;
+  KSetFilePointer(H, 0, 0, 2);
+  KSetStdHandle(-11, H);
+  If OuterOutH <> -1 Then KCloseHandle(OuterOutH);
+  OuterOutH := H;
+End;
+
 Function RunCmdLine(Const Cmd, Cwd, OutFile, InFile : AnsiString) : LongInt;
 Var PInfo : Array[0..3] Of LongInt; SInfo : Array[0..16] Of LongInt;
-    Code, H, HI, HE, Old, SavOut, SavIn, SavErr : LongInt; Line : AnsiString;
+    Code, H, HI, HE, Old, SavOut, SavIn, SavErr : LongInt; Line, Pub : AnsiString;
 Begin
   Result := -1;
   Line := Cmd;
@@ -937,9 +1020,17 @@ Begin
   SavIn := KGetStdHandle(-10);
   If OutFile <> '' Then
   Begin
-    H := KCreateFile(ZStr(OutFile), LongInt($40000000), 0, 0, 2, $80, 0);
+    H := KCreateFile(ZStr(OutFile), LongInt($40000000), 3, 0, 2, $80, 0);
     If H <> -1 Then KSetStdHandle(-11, H);
   End;
+  Pub := '';
+  If H <> -1 Then
+  Begin
+    Str(KGetTickCount, Pub);
+    Pub := KFullPath(OutFile) + '*' + Pub;
+    KSetEnvironmentVariable(ZStr('ZPERL_STDOUT'), ZStr(Pub));
+  End
+  Else KSetEnvironmentVariable(ZStr('ZPERL_STDOUT'), 0);
   HE := -1;
   SavErr := KGetStdHandle(-12);
   If SpawnErrFile = '*' Then
@@ -967,9 +1058,11 @@ Begin
     KCloseHandle(PInfo[0]);
     Result := Code;
   End;
+  KSetEnvironmentVariable(ZStr('ZPERL_STDOUT'), 0);
   If H <> -1 Then
   Begin
-    KSetStdHandle(-11, SavOut);
+    SavOut := 0;
+    RestoreStdOut;
     KCloseHandle(H);
   End;
   If HI <> -1 Then
@@ -1171,6 +1264,9 @@ Begin
   StdErrIsTTY := DetectTTY(2);
   StdInIsTTY := DetectTTY(0);
   ExePath := GetExePath;
+{$IFDEF OS2PC}
+  InitOuterOut;
+{$ENDIF}
 End;
 { ==================================================================== }
 { Partie 2 - Chaines, chemins, encodages                                }
@@ -1595,13 +1691,48 @@ End;
 
 { execute une ligne de commande par l'interpreteur de commandes, avec
   entree et sortie eventuellement redirigees vers des fichiers }
+Var
+  ShellInternal : Boolean;     { OS2-Zero : dernier ShellRun = commande interne de CMD }
+
 Function ShellRun(Const Cmd, OutFile, InFile : AnsiString) : LongInt;
 {$IFNDEF OS2PC}
 Var A : TStrArr;
+{$ELSE}
+Var C, First, Rest, W, Ext : AnsiString; K : LongInt; Simple : Boolean;
 {$ENDIF}
 Begin
 {$IFDEF OS2PC}
-  Result := RunCmdLine('CMD.EXE /C ' + Cmd, '', OutFile, InFile);
+  { commande simple (un programme, sans tube ni redirection ni variable) :
+    lancee directement, sans CMD.EXE /C, plus rapide, et sans la ligne vide
+    que CMD ajoute apres une commande ; sinon par CMD.EXE /C }
+  C := Cmd;
+  While (C <> '') And (C[1] = ' ') Do Delete(C, 1, 1);
+  While (C <> '') And (C[Length(C)] = ' ') Do Delete(C, Length(C), 1);
+  Simple := C <> '';
+  For K := 1 To Length(C) Do
+    If C[K] In ['|', '<', '>', '&', '%', '^', '"'] Then Simple := False;
+  If Simple Then
+  Begin
+    K := Pos(' ', C);
+    If K = 0 Then K := Length(C) + 1;
+    First := Copy(C, 1, K - 1);
+    Rest := Copy(C, K, Length(C));
+    W := WhichProg(First);
+    Ext := Copy(W, Length(W) - 3, 4);
+    For K := 1 To Length(Ext) Do Ext[K] := UpCase(Ext[K]);
+    If (W = '') Or (Ext <> '.EXE') Then Simple := False
+    Else Result := RunCmdLine(QuoteArg(W) + Rest, '', OutFile, InFile);
+  End;
+  { commande interne de CMD (ECHO, DIR, TYPE...) : CMD ajoute une ligne
+    vide apres elle ; RunCapture la retire }
+  ShellInternal := False;
+  If Not Simple Then
+  Begin
+    K := Pos(' ', C);
+    If K = 0 Then K := Length(C) + 1;
+    ShellInternal := (C <> '') And (WhichProg(Copy(C, 1, K - 1)) = '');
+    Result := RunCmdLine('CMD.EXE /C ' + Cmd, '', OutFile, InFile);
+  End;
 {$ELSE}
   SetLength(A, 3);
   A[0] := '/bin/sh'; A[1] := '-c'; A[2] := Cmd;
@@ -14757,9 +14888,17 @@ For K := 0 To High(N^.L) Do EvalL(N^.L[K], Alias);
 End;
 
 Procedure EvL1(N : PNode; Alias : Boolean);
-Var V : TValue;
+Var S : PSV;
 Begin
-Push(N^.V);
+  If Alias Then
+  Begin
+    { constante passee par alias (arguments, foreach) : lecture seule,
+      comme perl ("Modification of a read-only value attempted") }
+    S := SvNew(N^.V);
+    S^.H.Flags := S^.H.Flags Or ofReadOnly;
+    PushAlias(S);
+  End
+  Else Push(N^.V);
 End;
 
 Procedure EvL2(N : PNode; Alias : Boolean);
@@ -15740,11 +15879,13 @@ End;
 Function ExecBareBlock(N : PNode) : LongInt;
 Var R : LongInt;
 Begin
-  R := RunBody(N^.A, N^.Fl = 1, N^.S);
+  { bloc etiquete (SKIP: ...) : un "last SKIP" peut venir d'une sous-routine
+    appelee (skip de Test::More) : on l'attrape toujours }
+  R := RunBody(N^.A, (N^.Fl = 1) Or (N^.S <> ''), N^.S);
   While (R = crRedo) And LabelOk(N^.S) Do
   Begin
     CtlLabel := '';
-    R := RunBody(N^.A, N^.Fl = 1, N^.S);
+    R := RunBody(N^.A, (N^.Fl = 1) Or (N^.S <> ''), N^.S);
   End;
   If ((R = crNext) Or (R = crLast)) And LabelOk(N^.S) Then
   Begin
@@ -16042,9 +16183,27 @@ Res := ExecFinal(N, Ctx);
 End;
 
 Procedure ExL2(N : PNode; Ctx : LongInt; Var Res : LongInt);
+Var M : TMachState;
 Begin
+      If (N^.Fl = 1) Or (N^.S <> '') Then
       Begin
-        Res := ExecFinal(N^.A, Ctx);
+        { comme ExecBareBlock : next/last venant d'une expression ou d'une
+          sous-routine appelee (skip de Test::More) }
+        SaveMach(M);
+        Res := crNormal;
+        Try
+          Res := ExecFinal(N^.A, Ctx);
+        Except
+          If (ExcKind = ekCtl) And (CtlCode <> crReturn) And LabelOk(N^.S) Then
+          Begin
+            RestoreMach(M);
+            Res := CtlCode;
+          End
+          Else ThrowExc(ExcKind);
+        End;
+      End
+      Else Res := ExecFinal(N^.A, Ctx);
+      Begin
         If ((Res = crNext) Or (Res = crLast)) And LabelOk(N^.S) Then
         Begin
           CtlLabel := '';
@@ -16511,8 +16670,10 @@ Function FindInInc(Const Rel : AnsiString; Var Full : AnsiString) : Boolean;
 Var A : PAV; K : LongInt; D, R : AnsiString;
 Begin
   Result := False;
-  R := Rel;
-  If IS_OS2 Then R := ReplaceAll(R, '/', '\');
+  { pas de "R := Rel" suivi d'une nouvelle affectation : sous OS2PC, si Rel
+    est une chaine temporaire de l'appelant (compteur 0), la liberation de
+    R la detruirait (voir RequireFile) }
+  If IS_OS2 Then R := ReplaceAll(Rel, '/', '\') Else R := Rel;
   If (Pos(':', R) = 2) Or StartsWith(R, '/') Or StartsWith(R, '\') Or StartsWith(R, './') Or StartsWith(R, '.\') Then
   Begin
     If FileExists(R) Then
@@ -16538,10 +16699,14 @@ Begin
 End;
 
 { charge un module ; rend False s'il est introuvable }
-Function RequireFile(Const Rel : AnsiString; MustExist : Boolean) : Boolean;
-Var H : PHV; S : PSV; Full, Src, Msg : AnsiString; R : LongInt; A : PAV; K : LongInt; V : TValue;
+Function RequireFile(Const Rel0 : AnsiString; MustExist : Boolean) : Boolean;
+Var H : PHV; S : PSV; Full, Src, Msg, Rel : AnsiString; R : LongInt; A : PAV; K : LongInt; V : TValue;
     M : TMachState;
 Begin
+  { copie locale : RequireFile(ModuleToFile(M)) passe une chaine temporaire
+    (compteur 0 sous OS2PC) ; une routine appelee qui en prendrait puis
+    rendrait une reference la liberait pendant que nous l'utilisons encore }
+  Rel := Rel0;
   Result := True;
   H := GvHV(GvIncH);
   S := HvFetch(H, Rel);
@@ -17954,6 +18119,8 @@ Begin
   Output := '';
   FileRead(Tmp, Output);
   RemoveFile(Tmp);
+  If IS_OS2 And ShellInternal And (Length(Output) >= 2) And
+     (Copy(Output, Length(Output) - 1, 2) = #13#10) Then SetLength(Output, Length(Output) - 2);
   If IS_OS2 And (Pos(#13, Output) > 0) Then Output := ReplaceAll(Output, #13#10, #10);
   SetChildStatus(Result);
 End;
@@ -18230,6 +18397,20 @@ Begin
     If Vec And (C In ['d', 'i', 'u', 'x', 'X', 'o', 'b', 'B']) Then
     Begin
       S := ValStr(V);
+      { $^V vaut la chaine "v5.38.2" : on la traite comme la v-chaine }
+      If (Length(S) > 1) And (S[1] = 'v') And (S[2] In ['0'..'9']) Then
+      Begin
+        Num := '';
+        Idx := 0;
+        For J := 2 To Length(S) + 1 Do
+          If (J > Length(S)) Or (S[J] = '.') Then
+          Begin
+            Num := Num + Chr(Idx And 255);
+            Idx := 0;
+          End
+          Else If S[J] In ['0'..'9'] Then Idx := Idx * 10 + Ord(S[J]) - 48;
+        S := Num;
+      End;
       Num := '';
       For J := 1 To Length(S) Do
       Begin
@@ -21462,6 +21643,27 @@ Begin
 End;
 
 Procedure ModSrc3(Var S : AnsiString);
+{ ExtUtils/MakeMaker.pm }
+Begin
+  S := '';
+  ZA(S, 'package ExtUtils::MakeMaker;'#10'our $VERSION = ''7.70'';'#10'# ExtUtils::MakeMaker reduit de Zero Perl : il n''y a pas de make sous'#10'# OS2-Zero ; CPAN.EXE construit et installe lui-meme les modules en Perl'#10);
+  ZA(S, '# pur. Ce module sert aux tests (MM->parse_version, prompt) et aux'#10'# Makefile.PL lances a la main : WriteMakefile ecrit MYMETA.json.'#10'use strict;'#10'require Exporter;'#10'our @ISA = (''Exporter'');'#10);
+  ZA(S, 'our @EXPORT = qw(WriteMakefile prompt);'#10'our @EXPORT_OK = qw(neatvalue os_unsupported);'#10'our %Args;'#10'sub prompt {'#10'    my ($msg, $def) = @_;'#10'    $def = '''' unless defined $def;'#10);
+  ZA(S, '    print "$msg [$def] $def\n";'#10'    return $def;'#10'}'#10'sub os_unsupported { die "OS unsupported\n" }'#10'sub neatvalue { my $v = shift; return defined $v ? "q[$v]" : ''undef'' }'#10);
+  ZA(S, 'sub _q { my $s = shift; $s =~ s/(["\\])/\\$1/g; return qq{"$s"} }'#10'sub _hash {'#10'    my ($h) = @_;'#10'    return ''{}'' unless ref $h eq ''HASH'';'#10);
+  ZA(S, '    return ''{'' . join('','', map { _q($_) . '':'' . _q(defined $h->{$_} ? $h->{$_} : 0) } sort keys %$h) . ''}'';'#10'}'#10'sub WriteMakefile {'#10'    %Args = @_;'#10'    my $name = $Args{NAME} || ''Unknown'';'#10);
+  ZA(S, '    (my $dist = $name) =~ s/::/-/g;'#10'    my $ver = $Args{VERSION};'#10'    if (!defined $ver && $Args{VERSION_FROM}) { $ver = MM->parse_version($Args{VERSION_FROM}) }'#10'    $ver = ''0'' unless defined $ver;'#10);
+  ZA(S, '    print "Checking if your kit is complete...\nLooks good\n";'#10'    print "Zero Perl : pas de make ; utilisez CPAN.EXE pour installer $name.\n";'#10'    if (open my $fh, ''>'', ''MYMETA.json'') {'#10);
+  ZA(S, '        print $fh ''{"name":'' . _q($dist) . '',"version":'' . _q($ver) . '',"x_module":'' . _q($name)'#10'          . '',"prereqs":{"runtime":{"requires":'' . _hash($Args{PREREQ_PM})'#10);
+  ZA(S, '          . ''},"build":{"requires":'' . _hash($Args{BUILD_REQUIRES})'#10'          . ''},"test":{"requires":'' . _hash($Args{TEST_REQUIRES})'#10);
+  ZA(S, '          . ''},"configure":{"requires":'' . _hash($Args{CONFIGURE_REQUIRES}) . "}}}\n";'#10'        close $fh;'#10'        print "Writing MYMETA.json\n";'#10'    }'#10'    return bless { %Args }, ''MM'';'#10'}'#10);
+  ZA(S, 'package MM;'#10'our @ISA = ();'#10'sub parse_version {'#10'    my ($self, $file) = @_;'#10'    open my $fh, ''<'', $file or return undef;'#10'    my $inpod = 0;'#10'    my $result;'#10'    while (my $line = <$fh>) {'#10);
+  ZA(S, '        $inpod = $line =~ /^=(?!cut)/ ? 1 : $line =~ /^=cut/ ? 0 : $inpod;'#10'        next if $inpod || $line =~ /^\s*#/;'#10'        if ($line =~ /^\s*package\s+[\w:]+\s+(v?[\d._]+)\s*[;{]/) { $result = $1; last }'#10);
+  ZA(S, '        next unless $line =~ /(?<![\w\$])\$(?:[\w:]*::)?VERSION\b.*?=(?!=)/;'#10'        if ($line =~ /=\s*[''"]?(v?[\d._]+)[''"]?/) { $result = $1; last }'#10'    }'#10'    close $fh;'#10);
+  ZA(S, '    $result = ''undef'' unless defined $result;'#10'    return $result;'#10'}'#10'sub maybe_command { my ($self, $f) = @_; return -x $f ? $f : undef }'#10'1;'#10#10);
+End;
+
+Procedure ModSrc4(Var S : AnsiString);
 { File/Basename.pm }
 Begin
   S := '';
@@ -21480,7 +21682,7 @@ Begin
   ZA(S, '    }'#10'    $dirname = ''.'' if $dirname eq ''./'';'#10'    return $dirname;'#10'}'#10'1;'#10#10);
 End;
 
-Procedure ModSrc4(Var S : AnsiString);
+Procedure ModSrc5(Var S : AnsiString);
 { File/Copy.pm }
 Begin
   S := '';
@@ -21492,7 +21694,7 @@ Begin
   ZA(S, '    unlink $from or return 0;'#10'    return 1;'#10'}'#10'sub cp { copy(@_) }'#10'sub mv { move(@_) }'#10'1;'#10#10);
 End;
 
-Procedure ModSrc5(Var S : AnsiString);
+Procedure ModSrc6(Var S : AnsiString);
 { File/Find.pm }
 Begin
   S := '';
@@ -21515,7 +21717,7 @@ Begin
   ZA(S, '        chdir $start;'#10'    }'#10'    chdir $start;'#10'}'#10#10'sub finddepth {'#10'    my $o = shift;'#10'    $o = { wanted => $o } if ref($o) eq ''CODE'';'#10'    $o->{bydepth} = 1;'#10'    find($o, @_);'#10'}'#10'1;'#10#10);
 End;
 
-Procedure ModSrc6(Var S : AnsiString);
+Procedure ModSrc7(Var S : AnsiString);
 { File/Path.pm }
 Begin
   S := '';
@@ -21533,7 +21735,7 @@ Begin
   ZA(S, '    if (@_ && ref($_[0]) eq ''ARRAY'') { my ($p, $v) = @_; return remove_tree(@$p, { verbose => $v }) }'#10'    return remove_tree(@_);'#10'}'#10'1;'#10#10);
 End;
 
-Procedure ModSrc7(Var S : AnsiString);
+Procedure ModSrc8(Var S : AnsiString);
 { File/Spec.pm }
 Begin
   S := '';
@@ -21558,7 +21760,7 @@ Begin
   ZA(S, '    while (@p && @b && ($OS2 ? lc($p[0]) eq lc($b[0]) : $p[0] eq $b[0])) { shift @p; shift @b }'#10'    my @r = ((map { ''..'' } @b), @p);'#10'    return @r ? join(''/'', @r) : ''.'';'#10'}'#10'require Cwd;'#10'1;'#10#10);
 End;
 
-Procedure ModSrc8(Var S : AnsiString);
+Procedure ModSrc9(Var S : AnsiString);
 { File/Spec/Functions.pm }
 Begin
   S := '';
@@ -21567,7 +21769,7 @@ Begin
   ZA(S, '1;'#10#10);
 End;
 
-Procedure ModSrc9(Var S : AnsiString);
+Procedure ModSrc10(Var S : AnsiString);
 { File/Temp.pm }
 Begin
   S := '';
@@ -21583,7 +21785,7 @@ Begin
   ZA(S, 'package File::Temp::Dir;'#10'sub dirname { $_[0]{dirname} }'#10'package File::Temp;'#10'END { unlink $_ foreach @Cleanup }'#10'1;'#10#10);
 End;
 
-Procedure ModSrc10(Var S : AnsiString);
+Procedure ModSrc11(Var S : AnsiString);
 { Getopt/Long.pm }
 Begin
   S := '';
@@ -21628,7 +21830,7 @@ Begin
   ZA(S, 'sub VersionMessage { my $v = defined $main::VERSION ? $main::VERSION : ''?''; print "$0 version $v\n"; exit 0 }'#10'1;'#10#10);
 End;
 
-Procedure ModSrc11(Var S : AnsiString);
+Procedure ModSrc12(Var S : AnsiString);
 { Getopt/Std.pm }
 Begin
   S := '';
@@ -21646,7 +21848,7 @@ Begin
   ZA(S, '            if ($rest ne '''') { $ARGV[0] = "-$rest" } else { shift @ARGV }'#10'        }'#10'    }'#10'    return $errs == 0;'#10'}'#10'1;'#10#10);
 End;
 
-Procedure ModSrc12(Var S : AnsiString);
+Procedure ModSrc13(Var S : AnsiString);
 { IPC/Open2.pm }
 Begin
   S := '';
@@ -21654,7 +21856,7 @@ Begin
   ZA(S, '# open2($rdr, $wtr, @cmd) : voir IPC::Open3 (execution immediate, entree'#10'# standard vide)'#10'sub open2 {'#10'    my $pid = IPC::Open3::open3($_[1], $_[0], undef, @_[2 .. $#_]);'#10'    return $pid;'#10'}'#10'1;'#10#10);
 End;
 
-Procedure ModSrc13(Var S : AnsiString);
+Procedure ModSrc14(Var S : AnsiString);
 { IPC/Open3.pm }
 Begin
   S := '';
@@ -21673,7 +21875,7 @@ Begin
   ZA(S, '        if (ref $wtr) { open($wtr, ''>'', $sink) } else { open(my $w, ''>'', $sink); $_[0] = $w }'#10'    }'#10'    return $pid;'#10'}'#10'1;'#10#10);
 End;
 
-Procedure ModSrc14(Var S : AnsiString);
+Procedure ModSrc15(Var S : AnsiString);
 { JSON/PP.pm }
 Begin
   S := '';
@@ -21711,7 +21913,7 @@ Begin
   ZA(S, 'use overload ''0+'' => sub { ${$_[0]} }, ''""'' => sub { ${$_[0]} ? ''true'' : ''false'' }, ''bool'' => sub { ${$_[0]} }, fallback => 1;'#10'1;'#10#10);
 End;
 
-Procedure ModSrc15(Var S : AnsiString);
+Procedure ModSrc16(Var S : AnsiString);
 { Symbol.pm }
 Begin
   S := '';
@@ -21723,7 +21925,7 @@ Begin
   ZA(S, '    return 1;'#10'}'#10'1;'#10#10);
 End;
 
-Procedure ModSrc16(Var S : AnsiString);
+Procedure ModSrc17(Var S : AnsiString);
 { Term/ANSIColor.pm }
 Begin
   S := '';
@@ -21738,7 +21940,7 @@ Begin
   ZA(S, 'sub colorstrip { my @s = @_; s/\e\[[\d;]*m//g foreach @s; return wantarray ? @s : join('''', @s) }'#10'sub colorvalid { foreach my $c (map { split } @_) { return 0 unless exists $ATTR{lc $c} } return 1 }'#10'1;'#10#10);
 End;
 
-Procedure ModSrc17(Var S : AnsiString);
+Procedure ModSrc18(Var S : AnsiString);
 { Test/More.pm }
 Begin
   S := '';
@@ -21793,7 +21995,7 @@ Begin
   ZA(S, '            $? = $Failed > 254 ? 254 : $Failed;'#10'        }'#10'    }'#10'}'#10'1;'#10#10);
 End;
 
-Procedure ModSrc18(Var S : AnsiString);
+Procedure ModSrc19(Var S : AnsiString);
 { Test/Simple.pm }
 Begin
   S := '';
@@ -21801,7 +22003,7 @@ Begin
   ZA(S, '    *{"${caller}::ok"} = \&Test::More::ok;'#10'}'#10'1;'#10#10);
 End;
 
-Procedure ModSrc19(Var S : AnsiString);
+Procedure ModSrc20(Var S : AnsiString);
 { Text/ParseWords.pm }
 Begin
   S := '';
@@ -21819,7 +22021,7 @@ Begin
   ZA(S, 'sub old_shellwords { return shellwords(@_) }'#10'1;'#10#10);
 End;
 
-Procedure ModSrc20(Var S : AnsiString);
+Procedure ModSrc21(Var S : AnsiString);
 { Text/Wrap.pm }
 Begin
   S := '';
@@ -21833,36 +22035,47 @@ Begin
   ZA(S, '        $pp =~ s/\s+/ /g;'#10'        push @para, wrap($ip, $xp, $pp);'#10'    }'#10'    return join("\n\n", @para);'#10'}'#10'1;'#10#10);
 End;
 
+Procedure ModSrc22(Var S : AnsiString);
+{ blib.pm }
+Begin
+  S := '';
+  ZA(S, 'package blib;'#10'our $VERSION = ''1.07'';'#10'# use blib / -Mblib : ajoute blib/lib et blib/arch a @INC (cherche blib'#10'# dans le repertoire courant et jusqu''a cinq repertoires parents)'#10'sub import {'#10);
+  ZA(S, '    my ($class, $dir) = @_;'#10'    $dir = ''.'' unless defined $dir;'#10'    my $try = $dir;'#10'    for my $i (0 .. 5) {'#10'        if (-d "$try/blib") {'#10'            unshift @INC, "$try/blib/arch", "$try/blib/lib";'#10);
+  ZA(S, '            return;'#10'        }'#10'        $try = "$try/..";'#10'    }'#10'    die "Cannot find blib even in $dir/../../../../..\n";'#10'}'#10'1;'#10#10);
+End;
+
 Function BuiltinModuleSrc(Const Name : AnsiString; Var Src : AnsiString) : Boolean;
 Begin
   Result := True;
   If Name = 'Carp.pm' Then Begin ModSrc0(Src); Exit; End;
   If Name = 'Data/Dumper.pm' Then Begin ModSrc1(Src); Exit; End;
   If Name = 'Digest/MD5.pm' Then Begin ModSrc2(Src); Exit; End;
-  If Name = 'File/Basename.pm' Then Begin ModSrc3(Src); Exit; End;
-  If Name = 'File/Copy.pm' Then Begin ModSrc4(Src); Exit; End;
-  If Name = 'File/Find.pm' Then Begin ModSrc5(Src); Exit; End;
-  If Name = 'File/Path.pm' Then Begin ModSrc6(Src); Exit; End;
-  If Name = 'File/Spec.pm' Then Begin ModSrc7(Src); Exit; End;
-  If Name = 'File/Spec/Functions.pm' Then Begin ModSrc8(Src); Exit; End;
-  If Name = 'File/Temp.pm' Then Begin ModSrc9(Src); Exit; End;
-  If Name = 'Getopt/Long.pm' Then Begin ModSrc10(Src); Exit; End;
-  If Name = 'Getopt/Std.pm' Then Begin ModSrc11(Src); Exit; End;
-  If Name = 'IPC/Open2.pm' Then Begin ModSrc12(Src); Exit; End;
-  If Name = 'IPC/Open3.pm' Then Begin ModSrc13(Src); Exit; End;
-  If Name = 'JSON/PP.pm' Then Begin ModSrc14(Src); Exit; End;
-  If Name = 'Symbol.pm' Then Begin ModSrc15(Src); Exit; End;
-  If Name = 'Term/ANSIColor.pm' Then Begin ModSrc16(Src); Exit; End;
-  If Name = 'Test/More.pm' Then Begin ModSrc17(Src); Exit; End;
-  If Name = 'Test/Simple.pm' Then Begin ModSrc18(Src); Exit; End;
-  If Name = 'Text/ParseWords.pm' Then Begin ModSrc19(Src); Exit; End;
-  If Name = 'Text/Wrap.pm' Then Begin ModSrc20(Src); Exit; End;
+  If Name = 'ExtUtils/MakeMaker.pm' Then Begin ModSrc3(Src); Exit; End;
+  If Name = 'File/Basename.pm' Then Begin ModSrc4(Src); Exit; End;
+  If Name = 'File/Copy.pm' Then Begin ModSrc5(Src); Exit; End;
+  If Name = 'File/Find.pm' Then Begin ModSrc6(Src); Exit; End;
+  If Name = 'File/Path.pm' Then Begin ModSrc7(Src); Exit; End;
+  If Name = 'File/Spec.pm' Then Begin ModSrc8(Src); Exit; End;
+  If Name = 'File/Spec/Functions.pm' Then Begin ModSrc9(Src); Exit; End;
+  If Name = 'File/Temp.pm' Then Begin ModSrc10(Src); Exit; End;
+  If Name = 'Getopt/Long.pm' Then Begin ModSrc11(Src); Exit; End;
+  If Name = 'Getopt/Std.pm' Then Begin ModSrc12(Src); Exit; End;
+  If Name = 'IPC/Open2.pm' Then Begin ModSrc13(Src); Exit; End;
+  If Name = 'IPC/Open3.pm' Then Begin ModSrc14(Src); Exit; End;
+  If Name = 'JSON/PP.pm' Then Begin ModSrc15(Src); Exit; End;
+  If Name = 'Symbol.pm' Then Begin ModSrc16(Src); Exit; End;
+  If Name = 'Term/ANSIColor.pm' Then Begin ModSrc17(Src); Exit; End;
+  If Name = 'Test/More.pm' Then Begin ModSrc18(Src); Exit; End;
+  If Name = 'Test/Simple.pm' Then Begin ModSrc19(Src); Exit; End;
+  If Name = 'Text/ParseWords.pm' Then Begin ModSrc20(Src); Exit; End;
+  If Name = 'Text/Wrap.pm' Then Begin ModSrc21(Src); Exit; End;
+  If Name = 'blib.pm' Then Begin ModSrc22(Src); Exit; End;
   Result := False;
 End;
 
 Function BuiltinModuleList : AnsiString;
 Begin
-  Result := 'Carp Data::Dumper Digest::MD5 File::Basename File::Copy File::Find File::Path File::Spec File::Spec::Functions File::Temp Getopt::Long Getopt::Std IPC::Open2 IPC::Open3 JSON::PP Symbol Term::ANSIColor Test::More Test::Simple Text::ParseWords Text::Wrap';
+  Result := 'Carp Data::Dumper Digest::MD5 ExtUtils::MakeMaker File::Basename File::Copy File::Find File::Path File::Spec File::Spec::Functions File::Temp Getopt::Long Getopt::Std IPC::Open2 IPC::Open3 JSON::PP Symbol Term::ANSIColor Test::More Test::Simple Text::ParseWords Text::Wrap blib';
 End;
 
 { ==================================================================== }
