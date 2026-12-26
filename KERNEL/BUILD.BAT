@@ -446,6 +446,12 @@ REM mode demonstration ; commande CAPTEURS : rapport en mode texte
 ECHO == Temperature et voltage (OS2PC : APPS\CAPTEURS.PAS, capteurs du processeur et de la carte mere)
 ..\BUILD\OS2PC -Q ..\APPS\CAPTEURS.PAS ..\BUILD\CD\CAPTEURS.EXE
 IF NOT EXIST ..\BUILD\CD\CAPTEURS.EXE GOTO ERREUR
+REM Gestion de l'alimentation (dossier Configuration du systeme, demande
+REM 225) : situation relevee dans le noyau (KrnDiskCtl 40), reglages de
+REM POWER, extinction de l'ecran, arret et redemarrage comme SHUTDOWN
+ECHO == Gestion de l'alimentation (OS2PC : APPS\ALIMENT.PAS, situation et reglages de l'alimentation)
+..\BUILD\OS2PC -Q ..\APPS\ALIMENT.PAS ..\BUILD\CD\ALIMENT.EXE
+IF NOT EXIST ..\BUILD\CD\ALIMENT.EXE GOTO ERREUR
 REM Dossier Technologie : Soufflerie (SOUFFLE.PAS du depot AVIONIX, profils
 REM d'aile .PRO) et VCCTL (VCCTL.PAS du depot CIMENT-0, ciment et beton, projets
 REM .VCT) portes sur Presentation Manager ; exemples IMAGE\SOUFFLERIE et IMAGE\VCCTL

@@ -9140,3 +9140,60 @@ Options (OS2.INI) : chemins de PERL.EXE et CPAN.EXE, dossiers -I, options
 de perl, repertoire de travail, police normale ou grasse, tabulations.
 Fichier, Exemples ouvre C:\PERL.
   OS2PC APPS\PERLDEV.PAS                    -> PERLDEV.EXE
+
+Commande SHUTDOWN (fermer l'ordinateur, demande 222)
+----------------------------------------------------
+SHUTDOWN.EXE ferme l'ordinateur depuis la ligne de commande. Sans
+parametre, elle demande "Voulez-vous fermer l'ordinateur (O/N) ?" et
+n'arrete l'ordinateur que sur O (ou Y) ; N ou Echap annule.
+  SHUTDOWN [/S | /R | /L | /A | /W] [/T:n | now | +m | hh:mm] [/F] [/Y]
+           [/C "texte"]
+  /S  arreter (hors tension)      /R  redemarrer
+  /L  fermer la session (programmes arretes, sauf le bureau)
+  /A  annuler l'arret programme par un autre SHUTDOWN /T
+  /W  ecrire seulement les fichiers sur les disques
+  /T:n  attendre n secondes (Echap ou A annule) ; now, +m (minutes),
+        hh:mm (heure) aussi
+  /F  forcer (pas de confirmation, pas d'annulation au clavier)
+  /Y  sans confirmation           /C "texte"  message affiche
+Meme chemin que l'objet Arret du bureau : DosShutdown ecrit les
+fichiers, le noyau vide les tampons et coupe l'alimentation par l'ACPI
+(etat S5, KrnDiskCtl 16) ; redemarrage par KrnDiskCtl 9. Un arret
+programme est decrit dans la memoire partagee \SHAREMEM\SHUTDOWN, ou
+SHUTDOWN /A leve le drapeau d'annulation. Codes de sortie : 0 fait,
+1 annule ou impossible, 2 parametre incorrect.
+
+Commande POWER (gestion de l'alimentation, demande 223)
+-------------------------------------------------------
+POWER.EXE est le portage de POWER.PAS de MSDOS-0, avec les memes
+parametres et la meme aide :
+  POWER                 etat (reglage, economie d'energie, temps de
+                        repos du processeur, ecran, APM, ACPI)
+  POWER ADV:REG         defaut : processeur arrete (HLT) au repos
+  POWER ADV:STD         comme REG (pas de pilote APM)
+  POWER ADV:MIN         comme REG, et ecran eteint apres 5 minutes sans
+                        clavier ni souris (pas de mise en veille)
+  POWER ADV:MAX         aucune economie : processeur jamais arrete
+  POWER ADV:OFF         eteindre l'ordinateur (comme SHUTDOWN /S)
+L'original appelait le BIOS APM (INT 15h) ; le noyau 32 bits d'OS2-Zero
+ne l'appelle jamais : le reglage est garde par le noyau (KrnDiskCtl 40)
+jusqu'au redemarrage. La charge d'une batterie n'est pas lue.
+
+Gestion de l'alimentation (dossier Configuration du systeme, demande 225)
+-------------------------------------------------------------------------
+ALIMENT.EXE (objet Gestion de l'alimentation du dossier Configuration
+du systeme) montre la situation reelle de l'alimentation, relevee dans
+le noyau (KrnDiskCtl 40, comme POWER) : source (secteur si les tables
+ACPI ne declarent aucune batterie ; la charge d'une batterie n'est pas
+lue), economie d'energie active ou non, reglage, temps de repos du
+processeur, ecran allume ou eteint, APM (absent), ACPI, mise hors
+tension. Carnet a trois pages :
+  Situation   l'etat, mis a jour chaque seconde
+  Economie    ADV:REG, STD, MIN, MAX (les reglages de POWER : les deux
+              disent toujours la meme chose), eteindre l'ecran apres
+              n minutes sans clavier ni souris, eteindre l'ecran tout
+              de suite (une touche ou la souris le rallume)
+  Arret       arreter ou redemarrer l'ordinateur, comme SHUTDOWN
+Boutons Appliquer, Annuler, Par defaut, Aide. La mise en veille et le
+bouton d'alimentation (pas d'interruption SCI) sont non disponibles.
+ALIMENT /PAGE:n ouvre la page n (1 a 3).

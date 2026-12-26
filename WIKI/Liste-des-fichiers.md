@@ -223,6 +223,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Commande CSCRIPT : hôte de script VBScript en mode console (compatible Windows Script Host 5.812 : scripts .VBS, objets WScript et Err), porté de DEV-COOLS ; exemples IMAGE/CSCRIPT (C:\CSCRIPT).</td>
 		</tr>
 		<tr>
+			<td><b>POWER.PAS</b></td>
+			<td>Commande POWER (nouveau, demande 223), portée de POWER.PAS de MSDOS-0 avec les mêmes paramètres : <code>ADV:MAX</code> (processeur jamais arrêté au repos), <code>ADV:REG</code> (défaut) et <code>ADV:STD</code> (HLT au repos), <code>ADV:MIN</code> (HLT et écran éteint après 5 minutes sans entrée), <code>ADV:OFF</code> (mise hors tension ACPI) ; sans paramètre, l'état réel (temps de repos, écran, APM absent, tables ACPI). Réglage gardé par le noyau (KrnDiskCtl 40).</td>
+		</tr>
+		<tr>
 			<td><b>PSCRIPT.PAS</b></td>
 			<td>Commande PSCRIPT : interpréteur de PascalScript en mode console (scripts .PSC, objet WScript), porté de DEV-COOLS ; exemples IMAGE/PSCRIPT (C:\PSCRIPT).</td>
 		</tr>
@@ -942,6 +946,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette application, Température et voltage (dossier Configuration du système, CAPTEURS.EXE), lit les capteurs du matériel : températures des cœurs et du boîtier des processeurs Intel (MSR 19Ch, 1B1h, TjMax du MSR 1A2h, seulement si CPUID 06h annonce le capteur numérique) et AMD (familles 10h à 16h : registre A4h de PCI 00:18.3 ; Ryzen, Threadripper et EPYC, familles 17h à 1Ah : SMN 00059800h, Tctl, Tdie et CCD), tension du cœur Intel (MSR 198h), puces Super I/O de la carte mère (ITE IT87xx, Winbond W836xx, Nuvoton NCT67xx, Fintek F718xx/F818xx : températures, tensions, ventilateurs) ; liste groupée avec actuel, minimum, maximum et jauge, historique de 5 minutes, Celsius ou Fahrenheit, rapport C:\CAPTEURS.TXT, mode démonstration (valeurs simulées, indiqué partout) ; tapée dans une invite (commande CAPTEURS), elle écrit le rapport sur la console ; <code>/TEST</code> sur COM1.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/ALIMENT.PAS</b></td>
+			<td>Cette application, Gestion de l'alimentation (dossier Configuration du système, ALIMENT.EXE ; nouveau, demande 225), montre la situation réelle de l'alimentation relevée dans le noyau (<code>KrnDiskCtl 40</code>) : source (secteur, batterie déclarée par l'ACPI, inconnue), économie d'énergie active ou non, réglage de POWER, temps de repos du processeur, écran allumé ou éteint, APM, ACPI, mise hors tension, bouton d'alimentation et mise en veille (non disponibles) ; carnet à trois pages (Situation, Économie, Arrêt) pour choisir le réglage (ADV:REG, STD, MIN, MAX, partagé avec la commande POWER), l'extinction de l'écran après n minutes, éteindre l'écran tout de suite, arrêter ou redémarrer l'ordinateur comme SHUTDOWN.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/WEBSRV.PAS</b></td>
 			<td>Serveur Web (dossier Outils réseau du bureau) : un seul fichier source pour le serveur (<code>WEBSRV /SERVICE</code> : HTTP/1.1, HTTPS en TLS 1.3, hôtes virtuels, pages <b>.psp</b> (Pascal Server Pages), <b>.asp</b> (VBScript) et <b>.php</b> (PHP) compilées et exécutées dans le serveur) et sa console de Presentation Manager dans le style d'IIS (arbre des sites et des fonctionnalités, panneau qui suit l'arbre, volet Actions, menus déroulants) ; démarrage avec OS/2 par une ligne <code>RUN=</code> de CONFIG.SYS, désactivé par défaut.</td>
 		</tr>
@@ -1104,6 +1112,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>SHARE.PAS</b></td>
 			<td>Cette commande permet d'activer le contrôle du partage des fichiers dans le noyau : <code>SHARE [/F:espace] [/L:verrous]</code> (modes de partage d'OS/2 pour tous les systèmes de fichiers, espace des noms et nombre de verrous limités) ; sans paramètre, elle affiche l'état et les fichiers ouverts.</td>
+		</tr>
+		<tr>
+			<td><b>SHUTDOWN.PAS</b></td>
+			<td>Commande SHUTDOWN (nouveau, demande 222) : fermer l'ordinateur ; sans paramètre, demande « Voulez-vous fermer l'ordinateur (O/N) ? » ; <code>/S</code> arrêt, <code>/R</code> redémarrage, <code>/L</code> fermeture de la session, <code>/T:n</code> (ou <code>now</code>, <code>+m</code>, <code>hh:mm</code>) délai avec compte à rebours annulable par Échap, <code>/A</code> annulation d'un arrêt programmé (mémoire partagée <code>\SHAREMEM\SHUTDOWN</code>), <code>/W</code> écriture des fichiers seulement, <code>/F</code>, <code>/Y</code>, <code>/C "texte"</code> ; même chemin que l'objet Arrêt (DosShutdown, KrnDiskCtl 16 ACPI S5, KrnDiskCtl 9).</td>
 		</tr>
 		<tr>
 			<td><b>SORT.PAS</b></td>

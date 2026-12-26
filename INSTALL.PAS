@@ -9156,6 +9156,14 @@ Begin
           (U = 'SETVER.EXE') Or (U = 'SHARE.EXE') Or (U = 'SUBST.EXE') Or (U = 'UNDELETE.EXE') Or
           (U = 'UNPACK.EXE') Or (U = 'VMDISK.EXE') Or (U = 'XDFCOPY.EXE') Or (U = 'TRACEFMT.EXE') Or
           (U = 'VIEW.EXE') Or (Copy(U, Length(U) - 3, 4) = '.INF') Or (U = 'QBASIC.EXE') Or
+          { commandes du systeme de base : SHUTDOWN (fermer l'ordinateur :
+            arret, redemarrage, delai, annulation) et POWER (gestion de
+            l'alimentation, portage de MSDOS-0) }
+          (U = 'SHUTDOWN.EXE') Or (U = 'POWER.EXE') Or
+          { dossier Configuration du systeme : Gestion de l'alimentation
+            (situation de l'alimentation, reglages de POWER, arret ;
+            demande 225) }
+          (U = 'ALIMENT.EXE') Or
           { dossier Developer Kit : Zero QuickPascal (QP.PAS, EDI texte a la
             facon de QuickPascal qui compile avec OS2PC --quickpascal ;
             exemples .PAS dans C:\QP) }
