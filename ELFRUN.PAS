@@ -7094,7 +7094,7 @@ Begin
   TChk('division sign'#130'e', Ok And (Q = -3) And (R = -1));
   TChk('d'#130'bordement de division', Not UDiv128(5, 0, 3, Q, R));
   FA80 := 0.5; HostX87(1);
-  TChk('x87 de l''h'#244'te (F2XM1)', Abs(FA80 - 0.41421356237309504880) < 1.0E-15);
+  TChk('x87 de l''h'#147'te (F2XM1)', Abs(FA80 - 0.41421356237309504880) < 1.0E-15);
   TChk('conversion r'#130'el -> entier 64 bits', ExtToI64(2.5, $037F) = 2);
   TChk('conversion r'#130'el -> entier 64 bits (troncature)', ExtToI64(-2.7, $0F7F) = -2);
   Q := 1; Q := Q Shl 40;
