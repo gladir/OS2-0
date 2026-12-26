@@ -9723,3 +9723,25 @@ moins d'une a deux secondes dans QEMU).
   MACHORUN /ARCH:ARM64 programme   MACHORUN /ARCH:X86_64 programme
   OS2PC MACHORUN.PAS                        -> MACHORUN.EXE
 Voir la page Compatibilite et virtualisation du wiki (Programmes macOS).
+
+PHP Developer (dossier Developer Kit, demande 251)
+--------------------------------------------------
+PHP Developer (PHPDEV.EXE, APPS/PHPDEV.PAS) est l'environnement de
+developpement PHP d'OS2-Zero, avec les menus et l'apparence d'OS/2 :
+plusieurs fenetres d'edition (Fenetre, Cascade, Mosaique), coloration du
+PHP (mots reserves, fonctions, variables, chaines, heredoc et nowdoc,
+commentaires, <?php ?>), du HTML autour (balises, attributs, entites,
+<script>, <style>) et des gabarits Smarty (.tpl : {$var}, {if},
+{foreach}, {* *}) et Twig (.twig, .twi sur le CD-ROM : {{ }}, {% %},
+{# #}, filtres |). L'EDI n'a pas d'interprete : il execute les scripts
+par le PHP du Serveur Web, WEBSRV /PSP fichier.php [requete], sans geler
+le bureau (F5 ou Ctrl+F9) ; Ctrl+F5 montre le resultat HTML dans une
+fenetre (WEBSRV /PSPOUT) ; Ctrl+R : requete ($_GET, ex. a=6&b=7) ;
+Ctrl+E : evaluer une ligne de PHP. Un double-clic sur "*** compilation :
+... (ligne N)" ou "*** erreur ligne N : ..." place le curseur sur la
+ligne N. Les gabarits Smarty et Twig sont colores et edites mais pas
+executes (le Serveur Web n'a pas de moteur de gabarits). Outils : etat,
+console et analyse de la securite du Serveur Web, version du PHP.
+WEBSRV /PSP rend maintenant le code de sortie 1 si la page a une erreur.
+Fichier, Exemples ouvre C:\PHP. PHPDEV /TEST : essais internes sur COM1.
+  OS2PC APPS\PHPDEV.PAS                     -> PHPDEV.EXE
