@@ -9677,3 +9677,45 @@ bits de l'OS2PC hote. Le debogueur (F7, F8,
 F4, Alt+F4) ne suit que les programmes OS/2 PE : ses commandes sont
 grisees pour les autres cibles. Le bouton Aide de la boite decrit chaque
 cible.
+
+Programmes macOS (MACHORUN.EXE, couche macOS, demande 240)
+----------------------------------------------------------
+OS2-Zero execute les programmes macOS en mode console : executables
+Mach-O 64 bits pour Mac Intel (x86-64) et pour Apple Silicon (arm64), et
+fichiers universels (fat). Le chargeur du noyau reconnait un fichier
+Mach-O (CF FA ED FE, ou CA FE BA BE pour un fichier universel) et le
+confie a MACHORUN.EXE : il suffit de taper le nom du programme dans
+CMD.EXE ou dans Bash (./CPPX), d'appuyer sur Entree dans North Commander
+ou dans l'Explorateur OS2-Zero (type "macOS Mach-O"), ou de cliquer deux
+fois dans un dossier du bureau. Redirections et tubes marchent,
+%ERRORLEVEL% et $? recoivent le code de sortie.
+Fichier universel : la tranche x86_64 est prise si elle est la (son
+interprete est environ deux fois plus rapide), sinon la tranche arm64 ;
+MACHORUN /ARCH:ARM64 programme ou /ARCH:X86_64 force le choix.
+Le code est interprete : processeur x86-64 d'ELFRUN (avec SSE3, SSSE3,
+SSE4.1 et POPCNT en plus) ou processeur AArch64 (entiers, virgule
+flottante, NEON) ecrits en Pascal. MACHORUN tient lieu de dyld et de la
+libSystem : liaisons classiques (LC_DYLD_INFO) et pointeurs chaines
+(LC_DYLD_CHAINED_FIXUPS), 421 fonctions de la bibliotheque C (printf,
+scanf, fopen, malloc, qsort, strtod, math, temps, opendir, setjmp,
+getopt, locale "C", le minimum du C++ pour iostream de libc++ lie
+statiquement...). Appels systeme BSD de XNU : SYSCALL 2000000h+n en
+x86-64, SVC #80h avec le numero dans X16 en arm64 ; erreur par la
+retenue et errno positif, comme sous macOS. Une fonction absente est
+signalee au moment de son appel ("dyld: Symbol not found: _kqueue",
+code 134). Fautes avec les messages du shell de macOS ("Segmentation
+fault: 11", code 139...).
+Les programmes produits par CPPC /T:MACOS64 et par OS2PC -CMACOS64 (aussi
+par Ctrl+F9 dans Boreal Pascal, Zero Turbo Pascal, Zero Turbo C++ et
+Pascal Developer) s'executent maintenant dans OS2-Zero.
+Limites : pas de fork, de pipe ni de sockets, un seul fil d'execution,
+pas d'Objective-C ni de Cocoa, pas d'autre bibliotheque que la
+libSystem, pas de .dylib, pas d'arm64e ni de Mach-O 32 bits, pas d'AVX ;
+en arm64, pas d'instructions de cryptographie ni de SVE. L'interpretation
+est bien plus lente que le code natif (une petite commande repond en
+moins d'une a deux secondes dans QEMU).
+  MACHORUN programme [arguments]   MACHORUN /INFO programme
+  MACHORUN /TRACE programme        MACHORUN /TEST
+  MACHORUN /ARCH:ARM64 programme   MACHORUN /ARCH:X86_64 programme
+  OS2PC MACHORUN.PAS                        -> MACHORUN.EXE
+Voir la page Compatibilite et virtualisation du wiki (Programmes macOS).

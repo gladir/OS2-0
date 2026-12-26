@@ -195,6 +195,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Couche Linux (demande 230) : exécute un programme Linux lié statiquement (ELF 64 bits x86-64 ou ELF 32 bits i386, ex. les commandes <code>BINLINUX</code> de DEV-COOLS) en interprétant son code (processeur x86-64 écrit en Pascal : entiers, SSE, SSE2, x87) et en traduisant ses appels système de Linux vers OS2-Zero. Le chargeur du noyau la lance tout seul pour un fichier ELF : il suffit de taper le nom du programme dans CMD.EXE ou Bash, d'appuyer sur Entrée dans North Commander ou de cliquer deux fois dans l'Explorateur ou un dossier du bureau. <code>ELFRUN /INFO</code>, <code>/TRACE</code>, <code>/TEST</code> ; voir <a href="Compatibilité-et-virtualisation#programmes-linux-elf--couche-elfrun-nouveau">Programmes Linux (ELF)</a>. Demande 238 : mode caractère du terminal (ReadKey de Crt : touches lues une à une, touches spéciales en séquences d'échappement) et PUSHAD/POPAD en 32 bits, pour les programmes <code>-CLINUX32</code>/<code>-CLINUX64</code> d'OS2PC.</td>
 		</tr>
 		<tr>
+			<td><b>MACHORUN.PAS</b></td>
+			<td>Couche macOS (nouveau, demande 240) : exécute un programme macOS en mode console, Mach-O 64 bits pour <b>x86-64</b> ou pour <b>arm64</b> (Apple Silicon), ou fichier universel, en interprétant son code (processeur x86-64 d'ELFRUN avec SSE3 à SSE4.1 ; processeur AArch64 avec virgule flottante et NEON, écrits en Pascal), en tenant lieu de dyld et de la libSystem (liaisons classiques et pointeurs chaînés, 421 fonctions de la bibliothèque C) et en traduisant ses appels système BSD de XNU vers OS2-Zero. Le chargeur du noyau la lance tout seul pour un fichier Mach-O. <code>MACHORUN /INFO</code>, <code>/TRACE</code>, <code>/TEST</code>, <code>/ARCH:ARM64</code>, <code>/ARCH:X86_64</code> ; voir <a href="Compatibilité-et-virtualisation#programmes-macos-mach-o-64-bits-x86-64-et-arm64--couche-machorun-nouveau">Programmes macOS (Mach-O)</a>.</td>
+		</tr>
+		<tr>
 			<td><b>EXE2BIN.PAS</b></td>
 			<td>Cette commande permet de convertir un fichier EXE en binaire (COM).</td>
 		</tr>

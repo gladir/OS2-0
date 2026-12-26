@@ -951,6 +951,8 @@ MH_MAGIC_64  X86_64        ALL  0x00     EXECUTE    12        840   NOUNDEFS DYL
 
 <img width="640" height="480" alt="OS2PC -CMACOS64 dans une Fenêtre OS/2 : 58MACOS compilé en D:\M58" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS2PC_MACOS_CMD.png" />
 
+<b>Nouveau (demande 240) : exécution dans OS2-Zero.</b> La couche macOS <a href="Compatibilité-et-virtualisation#programmes-macos-mach-o-64-bits-x86-64-et-arm64--couche-machorun-nouveau">MACHORUN</a> exécute maintenant ces programmes : dans QEMU, <code>OS2PC -CMACOS64 58MACOS.PAS D:\P58</code> (l'OS2PC.EXE du CD, 7,5 s) puis <code>D:\P58 alpha</code> : sortie juste (fichier écrit, relu et effacé, FindFirst, date), code de sortie 1 ; de même par Ctrl+F9 dans Boréal Pascal.
+
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 

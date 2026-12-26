@@ -23,6 +23,7 @@ Le **Workplace Shell** est le bureau d'OS/2 : des dossiers d'objets, des icônes
 - [Nouveau (demande 165) : objets Date et heure et Configuration des unités](#nouveau-demande-165--objets-date-et-heure-et-configuration-des-unités)
 - [PMSHELL /? : aide en texte (corrigé, demande 211)](#pmshell---aide-en-texte-corrigé-demande-211)
 - [Dossiers : programmes Linux (ELF) (nouveau, demande 230)](#dossiers--programmes-linux-elf-nouveau-demande-230)
+- [Dossiers : programmes macOS (Mach-O) (nouveau, demande 240)](#dossiers--programmes-macos-mach-o-nouveau-demande-240)
 
 ## Bureau PMSHELL.EXE (Workplace Shell)
 
@@ -476,3 +477,13 @@ Dans un dossier du bureau qui montre un répertoire (Lecteurs → Lecteur C → 
 <img width="640" height="480" alt="Dossier C:\LINUX du bureau : programmes Linux avec l'icône de programme" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ELF_DOSSIER.png" />
 
 Essai (QEMU) : Lecteurs → Lecteur C → LINUX, double clic sur ARGS (programme Free Pascal qui affiche ses arguments) : fenêtre « ARGS », <code>0 [/LINUX/ARGS]</code>, « Presse une touche pour continuer... ».
+
+## Dossiers : programmes macOS (Mach-O) (nouveau, demande 240)
+
+Dans un dossier du bureau qui montre un répertoire, un fichier sans extension qui est un programme macOS (Mach-O 64 bits x86-64 ou arm64, ou fichier universel) a aussi l'icône d'un programme (même objet que les programmes Linux, <code>OB_ELFPRG</code>). Un double clic ou Entrée l'exécute dans une fenêtre OS/2 à son nom (la couche macOS MACHORUN est lancée par le noyau ; voir <a href="Compatibilité-et-virtualisation#programmes-macos-mach-o-64-bits-x86-64-et-arm64--couche-machorun-nouveau">Programmes macOS (Mach-O)</a>), qui reste ouverte à la fin (« Presse une touche pour continuer... »).
+
+<img width="640" height="480" alt="Dossier C:\MACTEST du bureau : programmes macOS avec l'icône de programme" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MACHO_DOSSIER.png" />
+
+<img width="640" height="480" alt="BONJOURA, programme macOS arm64 lancé du dossier" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MACHO_ARM64_DOSSIER.png" />
+
+Essai (QEMU) : Lecteurs → Lecteur C → MACTEST (touche M), Entrée sur BONJOURA (programme arm64) : fenêtre « BONJOURA », « Processeur : MACHORUN arm64 (interprete) », « Presse une touche pour continuer... ».

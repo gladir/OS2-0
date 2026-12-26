@@ -237,6 +237,14 @@ Essais faits dans QEMU sur le CD en direct :
 
 Essai (QEMU) : <code>EXPLORER C:\LINUX</code>, vue Détails, double clic sur ASM68, ADA2C et HC (programme C lié statiquement avec glibc).
 
+<b>Nouveau (demande 240) : programmes macOS.</b> Un fichier sans extension qui commence par <code>CFh FAh EDh FEh</code> (Mach-O 64 bits) ou <code>CAh FEh BAh BEh</code> (fichier universel de moins de 20 tranches) est un programme macOS : icône d'une application et, en vue Détails, le type « macOS Mach-O ». Un double clic (ou Entrée, ou Ouvrir) l'exécute dans une fenêtre OS/2 comme un programme Linux ; le noyau le confie à la couche macOS MACHORUN (voir <a href="Compatibilité-et-virtualisation#programmes-macos-mach-o-64-bits-x86-64-et-arm64--couche-machorun-nouveau">Programmes macOS (Mach-O)</a>).
+
+<img width="640" height="480" alt="Explorateur OS2-Zero : programmes macOS de type « macOS Mach-O » dans C:\MACTEST" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MACHO_EXPLORER.png" />
+
+<img width="640" height="480" alt="Explorateur OS2-Zero : Entrée sur BONJOURU, fichier universel exécuté" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MACHO_EXPLORER2.png" />
+
+Essai (QEMU) : <code>EXPLORER C:\MACTEST</code> (programmes d'essai x86-64 et arm64), vue Détails, Entrée sur BONJOURU (fichier universel : la tranche x86_64 est exécutée).
+
 ## Paint (APPS/PAINT.PAS) : dessin bitmap
 
 
