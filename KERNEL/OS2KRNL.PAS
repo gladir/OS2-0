@@ -1579,6 +1579,7 @@ Function W16Ctl(Op, P1, P2, P3 : LongInt) : LongInt; Forward;
 Procedure W16Kill(Pid : LongInt); Forward;
 Function W16IsWin(Buf, Size : LongInt) : Boolean; Forward;
 Function W16Launch(Path, CmdLine : String) : LongInt; Forward;
+Function ElfLaunch(Path, CmdLine : String) : LongInt; Forward;
 Function NeFlat(Sel, Ofs : LongInt) : LongInt; Forward;
 Function GetLogicalDrives : LongInt; Forward;
 
@@ -10886,6 +10887,16 @@ Begin
   Buf := ExeUnpack(Buf, Size);
   If Buf = 0 Then Exit;
   LastError := ErrBadFormat;
+  { programme Linux (ELF, 7Fh 'ELF') : la couche Linux ELFRUN.EXE (partie
+    13h) l'execute ; toutes les facons de lancer un programme (CMD, Bash,
+    North Commander, Explorateur, DosExecPgm) en profitent }
+  If (Size >= 4) And (Mem[0:Buf] = $7F) And (Mem[0:Buf + 1] = $45) And
+     (Mem[0:Buf + 2] = $4C) And (Mem[0:Buf + 3] = $46) Then
+  Begin
+    KFree(Buf);
+    LoadProgram := ElfLaunch(Path, CmdLine);
+    Exit;
+  End;
   { programme 16 bits d'OS/2 1.x (NE) }
   If NeIsOs2(Buf, Size) <> 0 Then
   Begin
@@ -12900,6 +12911,14 @@ Begin
   KrnTaskCtl := 0;
   Case Op Of
     0 : Yield;
+    { redirections du processus courant (ELFRUN : isatty de Linux) :
+      bit 0 entree standard redirigee, bit 1 sortie standard redirigee }
+    133 : Begin
+            K := 0;
+            If StdInTarget <> 0 Then K := K Or 1;
+            If StdOutTarget <> 0 Then K := K Or 2;
+            KrnTaskCtl := K;
+          End;
     { TCPIP32 : routine de lecture des trames appelee pendant les attentes }
     150 : Begin
             NetHook := P1;
@@ -26073,7 +26092,8 @@ Begin
       LE, NE, PE sans talon) n'en est pas un }
     IsDosFile := (Got >= 2) And Not
       (((B[0] = $4C) And ((B[1] = $58) Or (B[1] = $45))) Or
-       ((B[1] = $45) And ((B[0] = $4E) Or (B[0] = $50))));
+       ((B[1] = $45) And ((B[0] = $4E) Or (B[0] = $50))) Or
+       ((B[0] = $7F) And (B[1] = $45)));   { programme Linux (ELF) }
   If H <> INVALID_HANDLE Then CloseHandle(H);
 End;
 
@@ -28759,6 +28779,47 @@ Begin
   Args := Trim(Args);
   If Pos(' ', Path) > 0 Then Path := '"' + Path + '"';
   W16Launch := LoadProgram(W, W + ' ' + Path + ' ' + Args);
+End;
+
+{ ==================================================================== }
+{ Partie 13h - Programmes Linux (ELF) : ELFRUN.EXE                      }
+{ ==================================================================== }
+{ Un fichier qui commence par 7Fh 'ELF' est un programme Linux. Le noyau
+  ne l'execute pas lui-meme : il lance ELFRUN.EXE (la couche Linux, un
+  programme OS2-Zero ordinaire) avec le chemin du programme et ses
+  arguments, comme W16Launch le fait pour WINOS2.EXE. ELFRUN charge les
+  segments ELF (x86-64 ou i386, lies statiquement), interprete le code
+  et traduit les appels systeme de Linux vers les fonctions du noyau ;
+  il herite des entrees et sorties du processus (redirections < > |),
+  et son code de sortie est celui du programme Linux. }
+Function ElfLaunch(Path, CmdLine : String) : LongInt;
+Var W, Args : String; K : LongInt;
+Begin
+  ElfLaunch := -1;
+  W := FindProgram('ELFRUN.EXE');
+  If W = '' Then
+  Begin
+    ConPutLn('SYS1804: ' + Path + ' est un programme Linux : ELFRUN.EXE est introuvable.');
+    LastError := ErrFileNotFound;
+    Exit;
+  End;
+  { le nom du programme (premier mot de CmdLine) est remplace par son
+    chemin ; le reste passe tel quel }
+  Args := Trim(CmdLine);
+  If (Length(Args) > 0) And (Args[1] = '"') Then
+  Begin
+    Args := Copy(Args, 2, 255);
+    K := Pos('"', Args);
+    If K > 0 Then Args := Copy(Args, K + 1, 255) Else Args := '';
+  End
+  Else
+  Begin
+    K := Pos(' ', Args);
+    If K > 0 Then Args := Copy(Args, K, 255) Else Args := '';
+  End;
+  Args := Trim(Args);
+  If Pos(' ', Path) > 0 Then Path := '"' + Path + '"';
+  ElfLaunch := LoadProgram(W, W + ' ' + Path + ' ' + Args);
 End;
 
 { ==================================================================== }
