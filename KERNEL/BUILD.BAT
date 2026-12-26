@@ -666,6 +666,15 @@ REM OS/2 ; Fichier, Exemples ouvre C:\PERL
 ECHO == Perl Developer (OS2PC : APPS\PERLDEV.PAS, EDI de PERL.EXE et CPAN.EXE)
 ..\BUILD\OS2PC -Q ..\APPS\PERLDEV.PAS ..\BUILD\CD\PERLDEV.EXE
 IF NOT EXIST ..\BUILD\CD\PERLDEV.EXE GOTO ERREUR
+REM Python Developer (APPS\PYDEV.PAS, dossier Developer Kit, demande 226) :
+REM EDI multifenetre (MDI) de PYTHON3.EXE, menus OS/2, coloration Python ;
+REM PYTHON3.EXE dans un pseudo-terminal du noyau (Sortie, console Python) ;
+REM exemples IMAGE\PYTHON dans C:\PYTHON
+ECHO == Python Developer (OS2PC : APPS\PYDEV.PAS, EDI de PYTHON3.EXE)
+..\BUILD\OS2PC -Q ..\APPS\PYDEV.PAS ..\BUILD\CD\PYDEV.EXE
+IF NOT EXIST ..\BUILD\CD\PYDEV.EXE GOTO ERREUR
+IF NOT EXIST ..\BUILD\CD\PYTHON\NUL MD ..\BUILD\CD\PYTHON
+COPY ..\IMAGE\PYTHON\*.PY ..\BUILD\CD\PYTHON > NUL
 REM Grep pour OS2Zero (APPS\ZGREP.PAS, dossier Systeme OS2-Zero) : recherche
 REM de texte ou d'expressions regulieres dans les fichiers d'un dossier,
 REM avec remplacement ; ouvert aussi par le menu contextuel de l'Explorateur.
@@ -1049,6 +1058,9 @@ REM (C:\PICVIEW) et du simulateur de vol (C:\FLIGHT) : BUILD.sh copie tout
 REM le CD en direct, ces repertoires manquaient ici (demande 145)
 FOR %%D IN (QBASIC CSHARP NODEJS PMREXX PICVIEW FLIGHT) DO IF NOT EXIST ..\BUILD\CDINST\%%D\NUL MD ..\BUILD\CDINST\%%D
 FOR %%D IN (QBASIC CSHARP NODEJS PMREXX PICVIEW FLIGHT) DO COPY ..\BUILD\CD\%%D\*.* ..\BUILD\CDINST\%%D > NUL
+REM exemples de Python Developer (C:\PYTHON, demande 226)
+IF NOT EXIST ..\BUILD\CDINST\PYTHON\NUL MD ..\BUILD\CDINST\PYTHON
+COPY ..\BUILD\CD\PYTHON\*.* ..\BUILD\CDINST\PYTHON > NUL
 REM exemples de l'Atelier de ressources (C:\WORKSHOP)
 IF NOT EXIST ..\BUILD\CDINST\WORKSHOP\NUL MD ..\BUILD\CDINST\WORKSHOP
 COPY ..\BUILD\CD\WORKSHOP\*.* ..\BUILD\CDINST\WORKSHOP > NUL

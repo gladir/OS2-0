@@ -952,6 +952,16 @@ Exemples NODEJS "$ROOT"/IMAGE/NODEJS/*.JS
 # (commandes CPAN grisees sans CPAN.EXE) ; Fichier, Exemples ouvre C:\PERL
 echo "== Perl Developer (OS2PC : APPS/PERLDEV.PAS, EDI de PERL.EXE et CPAN.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/PERLDEV.PAS" "$W/cd/PERLDEV.EXE" > "$W/PERLDEV.log" 2>&1 || { cat "$W/PERLDEV.log"; exit 1; }
+# Python Developer (APPS/PYDEV.PAS, dossier Developer Kit, demande 226) :
+# EDI multifenetre (MDI) de PYTHON3.EXE, menus OS/2, coloration Python
+# (f-strings, chaines triples, decorateurs), retrait automatique ; il lance
+# PYTHON3.EXE dans un pseudo-terminal du noyau (Sortie avec zone Entree
+# pour input(), tracebacks cliquables) et une console Python (python -i) ;
+# explorateur de dossier, ZeroConda dans le menu Outils.
+# Exemples IMAGE/PYTHON (.PY) dans C:\PYTHON
+echo "== Python Developer (OS2PC : APPS/PYDEV.PAS, EDI de PYTHON3.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/PYDEV.PAS" "$W/cd/PYDEV.EXE" > "$W/PYDEV.log" 2>&1 || { cat "$W/PYDEV.log"; exit 1; }
+Exemples PYTHON "$ROOT"/IMAGE/PYTHON/*.PY
 # Grep pour OS2Zero (APPS/ZGREP.PAS, dossier Systeme OS2-Zero) : recherche
 # de texte ou d'expressions regulieres dans les fichiers d'un dossier, dans
 # l'esprit de grepWin, avec remplacement ; l'Explorateur OS2-Zero l'ouvre sur

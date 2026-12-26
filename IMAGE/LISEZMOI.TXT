@@ -9140,3 +9140,21 @@ Options (OS2.INI) : chemins de PERL.EXE et CPAN.EXE, dossiers -I, options
 de perl, repertoire de travail, police normale ou grasse, tabulations.
 Fichier, Exemples ouvre C:\PERL.
   OS2PC APPS\PERLDEV.PAS                    -> PERLDEV.EXE
+
+Python Developer (dossier Developer Kit, demande 226)
+-----------------------------------------------------
+Python Developer (PYDEV.EXE, APPS/PYDEV.PAS) est l'environnement de
+developpement Python d'OS2-Zero, avec les menus et l'apparence d'OS/2 :
+plusieurs fenetres (sources, Sortie, Console Python, Explorateur ;
+Fenetre, Cascade, Mosaique), coloration de Python (f-strings, chaines
+triples, decorateurs), retrait automatique (apres ":", else/elif/except
+realignes), Couper/Copier/Coller, Annuler, Rechercher/Remplacer. Il lance
+PYTHON3.EXE sans geler le bureau : F5 (python fichier.py), Ctrl+F5
+(arguments), python -m module, Ctrl+F9 (python -m py_compile), Maj+F5
+(arreter). La Sortie recoit la frappe pour input() ; un clic sur une
+ligne File "...", line N d'un traceback ouvre le fichier a la ligne N,
+marquee en rouge. F11 : console Python (python -i) ; Ctrl+Entree envoie
+la selection a la console. F1 sur un mot : signature et role. Outils :
+ZeroConda, conda, version de Python, Options (OS2.INI, application
+PYDEV). Fichier, Exemples ouvre C:\PYTHON.
+  OS2PC APPS\PYDEV.PAS                      -> PYDEV.EXE

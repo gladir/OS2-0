@@ -727,6 +727,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Perl Developer (dossier Developer Kit du bureau, demande 220) : environnement de développement Perl avec les menus et l'apparence d'OS/2 : éditeur à fenêtres multiples (MDI) avec la coloration du Perl (variables, chaînes interpolées, here-docs, POD, expressions régulières), exécution de PERL.EXE (perl -c, perl -w, perl -e, arguments, fichier d'entrée standard) dans un pseudo-terminal du noyau, fenêtre Sortie avec zone d'entrée (STDIN), liens « at fichier.pl line N » et code de sortie, CPAN.EXE dans une fenêtre OS/2, aide F1 sur les fonctions Perl ; exemples dans C:\PERL.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/PYDEV.PAS</b></td>
+			<td>Python Developer (dossier Developer Kit du bureau, demande 226) : environnement de développement Python avec les menus et l'apparence d'OS/2 : fenêtres multiples (MDI : sources, Sortie, Console Python, Explorateur), coloration de Python (f-strings, chaînes triples, décorateurs), retrait automatique, exécution de PYTHON3.EXE (F5, arguments, <code>-m</code>, <code>py_compile</code>) dans un pseudo-terminal du noyau, zone Entrée pour <code>input()</code>, tracebacks cliquables, console <code>python -i</code>, aide F1 sur les mots, ZeroConda dans Outils ; exemples dans C:\PYTHON.</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/PYTHON/*.PY</b></td>
+			<td>Exemples de Python Developer installés dans C:\PYTHON (BONJOUR, FIBO, CLASSES, ERREUR, QUESTION, FICHIERS, MOTS, PREMIERS, TRI, TESTS, PAS).</td>
+		</tr>
+		<tr>
 			<td><b>IMAGE/NODEJS/*.JS</b></td>
 			<td>Exemples de Zero Node.js installés dans C:\NODEJS (BONJOUR, ASYNC, CLASSES, ERREUR, EVENEMNT, LIREFICH, MATH, QUESTION, SERVEUR, TESTS).</td>
 		</tr>

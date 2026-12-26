@@ -9169,6 +9169,9 @@ Begin
           { dossier Developer Kit : Perl Developer (PERLDEV, demande 220),
             EDI multifenetre qui lance PERL.EXE et CPAN.EXE }
           (U = 'PERLDEV.EXE') Or
+          { dossier Developer Kit : Python Developer (PYDEV, demande 226),
+            EDI multifenetre de PYTHON3.EXE, exemples .PY dans C:\PYTHON }
+          (U = 'PYDEV.EXE') Or
           { dossier Developer Kit : compilateur Ada (ADAC), son EDI Ada
             Developer (ADADEV) et les exemples .ADB/.ADS (C:\ADA) }
           (U = 'ADAC.EXE') Or (U = 'ADADEV.EXE') Or (Copy(U, Length(U) - 3, 4) = '.ADB') Or
