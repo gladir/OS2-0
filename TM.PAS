@@ -6725,7 +6725,7 @@ Procedure DialPump;Begin
  If Not Dialing Then Exit;
  Case DialStage of
   1:If KTicks-DialT0>DialLimit*1000 Then Begin
-   ComPutS(CancelStr);
+   MacroSend(CancelStr);
    DialMsg(T('D'#130'lai d'#130'pass'#130,'Time out'));
    DialStage:=2;DialT0:=KTicks;
   End;
@@ -9036,6 +9036,7 @@ Begin
    If TokS='COM' Then Begin ScRxTail:=ScRxHead;ScWin:='';End Else
    If TokS='KEY' Then Begin ScKbdTail:=ScKbdHead;ScWantKbd:=False;End Else
    If TokS='TEXT' Then ScOp('C',0,0);
+   NextTok;
   End;
   Exit;
  End;
@@ -10433,9 +10434,9 @@ End;
 Procedure DialKey;Begin
  If Dialing and(EvCh<>0)Then Begin
   Case EvCh of
-   32:Begin ComPutS(CancelStr);DialNextEntry(True);End;
+   32:Begin MacroSend(CancelStr);DialNextEntry(True);End;
    13:Begin DialStop;DialMsg(T('Arr'#136't (appel vocal)','Stopped (voice call)'));End;
-   27:Begin ComPutS(CancelStr);DialStop;DialMsg(T('Annul'#130,'Cancelled'));End;
+   27:Begin MacroSend(CancelStr);DialStop;DialMsg(T('Annul'#130,'Cancelled'));End;
    43:DialLimit:=DialLimit+10;
    45:If DialLimit>10 Then DialLimit:=DialLimit-10;
   End;
@@ -11054,6 +11055,8 @@ Begin
  TestRes('Script REPEAT/UNTIL',(VarI('N')=0)and(VarI('R')=9),IStr(VarI('N'))+' '+IStr(VarI('R')));
  RunScriptText('n=42|SWITCH n|CASE 41: k=1|CASE 42: k=2|OTHERWISE: k=3|ENDSWITCH|r=7');
  TestRes('Script SWITCH/CASE',(VarI('K')=2)and(VarI('R')=7),IStr(VarI('K'))+' '+IStr(VarI('R')));
+ RunScriptText('CLEAR TEXT|INPUTCH c|w=SUCCESS|CLEAR KEY|z=5');
+ TestRes('Script CLEAR TEXT, INPUTCH sans attente',(VarI('Z')=5)and(VarI('W')=0),IStr(VarI('Z'))+' '+IStr(VarI('W')));
  RunScriptText('s="abcxyz"|STRPOS s,"xy",p');
  TestRes('Script STRPOS',VarI('P')=4,IStr(VarI('P')));
  RunScriptText('d="01-15-91"|e="12-31-90"|IF d>e|r=1|ENDIF|WAITFOR "bonjour",1|fnd=FOUND');
@@ -11310,6 +11313,7 @@ BEGIN
  J0:=KTicks;
  While(XfActive or ScRunning)and(KTicks-J0<3000)do DosSleep(20);
  LogClose;
+ If(DosOutName<>'')and(DosChildPid=0)Then Erase_File(DosOutName);
  If Learning Then Begin Close(LearnF);IOResult;End;
  LnCmd:=9;
  J0:=KTicks;
