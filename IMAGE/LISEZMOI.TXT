@@ -867,6 +867,14 @@ COULEURS, TRI, DESSIN avec MSGraph, RECURS). /TEST fait un essai
 automatique (resultats sur COM1). Limites : 80 x 25 seulement ; dans
 une fenetre OS/2, Alt seul et F10 restent au bureau (Alt+lettre ou la
 souris ouvrent les menus).
+Corrige (demande 247) : comme dans QuickPascal, la fenetre d'edition
+s'ouvre a sa taille de depart, le bureau visible autour (1 ligne sous la
+barre de menus, 1 colonne a gauche, 3 a droite, 2 lignes au-dessus de la
+ligne d'etat, ombre a droite et en bas). Vue -> Agrandir (Ctrl+F10), un
+clic sur la fleche du cadre ou un double-clic sur la barre de titre
+l'agrandissent et la restaurent ; le choix est garde dans QP.INI
+(Agrandie=). Les cases a cocher (Coloration, Barres, Retrait,
+indicateurs du compilateur...) sont maintenant bien ecrites dans QP.INI.
 
 CV (Zero CodeView)
 ------------------
