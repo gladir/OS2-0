@@ -1618,10 +1618,88 @@ Procedure Preempt; Forward;
 Procedure PasteFeed; Forward;
 Procedure MarkSync; Forward;
 
+{ Gestion de l'alimentation (commande POWER, objet Gestion de
+  l'alimentation du dossier Configuration du systeme ; KrnDiskCtl 40) :
+    PwrMode   0 ADV:REG (defaut), 1 ADV:MAX, 2 ADV:MIN, 3 ADV:STD
+    - REG, STD, MIN : le processeur est arrete (hlt) dans Idle des que
+      toutes les taches attendent ;
+    - MAX : jamais d'arret du processeur (Idle cede sans hlt) : aucune
+      economie, temps de repos a 0 % ;
+    - extinction de l'ecran apres PwrDelay minutes sans clavier ni souris
+      (0 : jamais ; en MIN, 5 minutes si aucun delai n'est regle ; jamais
+      en MAX) : la minuterie le demande (PwrOff), la premiere touche ou le
+      premier mouvement de la souris (KbdScanIn, KbdPushRaw, MouPush : clavier,
+      souris PS/2, Bureau a distance) demande de le rallumer ; Idle applique la
+      demande (PwrApply) quand toutes les taches attendent, donc jamais au
+      milieu d'un dessin ou d'un changement de palette d'un programme :
+      bit 5 (PAS) de l'index du controleur d'attributs a 0 : la carte
+      VGA n'affiche plus que la couleur du bord (noir) ; QEMU, Bochs et
+      VirtualBox le suivent aussi en mode VESA. La memoire de la carte
+      n'est pas touchee ; au rallumage, PM redessine quand meme tout
+      l'ecran (compteur Epoch des bascules de session). (Le bit 5 du
+      registre 1 du sequenceur n'est pas employe : QEMU laisse alors
+      l'ecran noir apres le rallumage jusqu'a ce que chaque ligne soit
+      redessinee.) }
+Var
+  PwrMode, PwrDelay, PwrLast : LongInt;
+  PwrOff, PwrHw : Boolean;
+
+Function PwrDelayEff : LongInt;
+Begin
+  If PwrMode = 1 Then PwrDelayEff := 0
+  Else If (PwrMode = 2) And (PwrDelay = 0) Then PwrDelayEff := 5
+  Else PwrDelayEff := PwrDelay;
+End;
+
+{ appliquer a la carte VGA l'etat demande (Idle : toutes les taches
+  attendent) ; l'index du sequenceur est remis tel quel }
+Procedure PwrApply;
+Var V : LongInt;
+Begin
+  If PwrOff = PwrHw Then Exit;
+  asm
+    pushfd
+    cli
+  end;
+  V := Port[$3DA];
+  If PwrOff Then Port[$3C0] := 0 Else Port[$3C0] := $20;
+  V := Port[$3DA];
+  PwrHw := PwrOff;
+  { rallumage : le compteur des bascules de session avance, comme au
+    retour d'une session plein ecran : PM (et les emulateurs plein ecran)
+    redessinent tout l'ecran. QEMU, en mode VESA, ne remontre apres
+    l'extinction que les lignes redessinees ensuite. }
+  If Not PwrOff Then
+  Begin
+    Inc(Epoch);
+    SyncFlags;
+  End;
+  asm
+    popfd
+  end;
+End;
+
+{ une entree (touche, souris) : rallumer l'ecran }
+Procedure PwrInput;
+Begin
+  PwrLast := Ticks;
+  PwrOff := False;
+End;
+
+{ minuterie : eteindre l'ecran apres le delai }
+Procedure PwrTick;
+Var D : LongInt;
+Begin
+  If PwrOff Then Exit;
+  D := PwrDelayEff;
+  If (D > 0) And (Ticks - PwrLast >= D * 6000) Then PwrOff := True;
+End;
+
 Procedure IrqTimer;
 Begin
   Inc(Ticks);
   Port[$20] := $20;
+  PwrTick;
   IdleStreak := 0;
   asm
     mov eax,ebp
@@ -1728,24 +1806,47 @@ Begin
     Begin
       IdleStreak := 0;
       HdFlushIdle;
-      InHlt := True;
-      asm
-        sti
-        hlt
-      end;
-      InHlt := False;
+      PwrApply;
+      If PwrMode = 1 Then
+      Begin
+        asm
+          sti
+          nop
+        end;
+      End
+      Else
+      Begin
+        InHlt := True;
+        asm
+          sti
+          hlt
+        end;
+        InHlt := False;
+      End;
     End
     Else Yield;
   End
   Else
   Begin
     HdFlushIdle;
-    InHlt := True;
-    asm
-      sti
-      hlt
-    end;
-    InHlt := False;
+    PwrApply;
+    { ADV:MAX (POWER) : pas d'arret du processeur }
+    If PwrMode = 1 Then
+    Begin
+      asm
+        sti
+        nop
+      end;
+    End
+    Else
+    Begin
+      InHlt := True;
+      asm
+        sti
+        hlt
+      end;
+      InHlt := False;
+    End;
   End;
 End;
 
@@ -1851,6 +1952,7 @@ End;
 Function KbdPushRaw(V, Xt, Tm : LongInt) : Boolean;
 Var N, B : LongInt;
 Begin
+  PwrInput;
   KbdPushRaw := False;
   If FgSess <> CurSess Then
   Begin
@@ -2386,6 +2488,7 @@ End;
 Procedure KbdScanIn(Sc : LongInt);
 Var Ch, Up, Old, Ext, B : LongInt; Toggle : Boolean;
 Begin
+  PwrInput;
   If SplOn And (Sc = 1) Then SplWantText := True;
   If Sc = $E0 Then
   Begin
@@ -2923,6 +3026,7 @@ Var
 Function MouPush(Dx, Dy, Btn, Tm : LongInt) : Boolean;
 Var N : LongInt;
 Begin
+  PwrInput;
   MouPush := False;
   N := (MouTail + 1) Mod MouQSize;
   If N = MouHead Then Exit;
@@ -15127,6 +15231,110 @@ Begin
   end;
 End;
 
+{ Gestion de l'alimentation : ce que les tables ACPI declarent (lu une
+  fois) ; bits : 0 RSDP, 1 FADT, 2 objet \_S5_ (mise hors tension), 3 mode
+  ACPI actif (SCI_EN de PM1a_CNT), 4 batterie declaree dans la DSDT
+  (EISAID PNP0C0A), 5 adaptateur secteur declare (ACPI0003), 6 bouton
+  d'alimentation fixe (drapeau PWR_BUTTON de la FADT a 0). La charge de la
+  batterie demanderait un interpreteur AML (_BST) : elle n'est pas lue. }
+Var
+  PwrAcpiDone : Boolean;
+  PwrAcpi, PwrProfile, PwrRev, PwrPm1a : LongInt;
+  PwrOem : String[6];
+
+Procedure PwrAcpiScan;
+Var R, F, D, E, A, TA, TB : LongInt;
+Begin
+  If PwrAcpiDone Then Exit;
+  PwrAcpiDone := True;
+  PwrAcpi := 0; PwrProfile := 0; PwrRev := 0; PwrPm1a := 0; PwrOem := '';
+  R := AcpiRsdp;
+  If R = 0 Then Exit;
+  PwrAcpi := 1;
+  PwrRev := Mem[0:R + 15];
+  For A := 0 To 5 Do
+    If Mem[0:R + 9 + A] >= 32 Then PwrOem := PwrOem + Chr(Mem[0:R + 9 + A]);
+  F := AcpiTable('FACP');
+  If F = 0 Then Exit;
+  PwrAcpi := PwrAcpi Or 2;
+  If MemL[0:F + 4] > 45 Then PwrProfile := Mem[0:F + 45];
+  PwrPm1a := MemL[0:F + 64];
+  If (PwrPm1a > 0) And (PwrPm1a < $10000) Then
+    If (PortW[PwrPm1a] And 1) <> 0 Then PwrAcpi := PwrAcpi Or 8;
+  If (MemL[0:F + 4] >= 116) And ((MemL[0:F + 112] And $10) = 0) Then PwrAcpi := PwrAcpi Or 64;
+  D := MemL[0:F + 40];
+  If AcpiS5(D, TA, TB) Then PwrAcpi := PwrAcpi Or 4;
+  If (D = 0) Or Not AcpiSig(D, 'DSDT') Then Exit;
+  E := D + MemL[0:D + 4] - 8;
+  A := D + 36;
+  While A < E Do
+  Begin
+    { DWordPrefix + EISAID("PNP0C0A") : 0C 41 D0 0C 0A }
+    If (Mem[0:A] = $0C) And (Mem[0:A + 1] = $41) And (Mem[0:A + 2] = $D0) And (Mem[0:A + 3] = $0C) And
+       (Mem[0:A + 4] = $0A) Then PwrAcpi := PwrAcpi Or 16;
+    If AcpiSig(A, 'ACPI0003') Then PwrAcpi := PwrAcpi Or 32;
+    Inc(A);
+  End;
+End;
+
+{ KrnDiskCtl 40 : gestion de l'alimentation (POWER, objet Gestion de
+  l'alimentation)
+    p1 = 0 : etat dans p2 (32 LongInt) : +0 mode (0 REG, 1 MAX, 2 MIN,
+      3 STD), +4 delai d'extinction de l'ecran regle (minutes, 0 jamais),
+      +8 delai applique, +12 ecran eteint (1), +16 secondes depuis la
+      derniere touche ou le dernier mouvement de la souris, +20 arret du
+      processeur au repos (hlt) actif (1), +24 tops de la minuterie,
+      +28 tops passes processeur arrete, +32 bits ACPI (PwrAcpiScan),
+      +36 profil de la FADT (0 non precise, 1 bureau, 2 portable,
+      3 station...), +40 revision de la RSDP, +44 port PM1a_CNT,
+      +48 constructeur (OEMID, 6 caracteres ASCIIZ), +60 APM (toujours 0 :
+      le BIOS APM n'est jamais appele)
+    p1 = 1 : mode p2 (0 a 3) ; 2 : delai p2 (0 a 240 minutes) ;
+    3 : eteindre l'ecran maintenant (il se rallume a la premiere entree)
+  rend 0, ou 87 (parametre incorrect) }
+Function PwrCtl(P1, P2 : LongInt) : LongInt;
+Var K : LongInt;
+Begin
+  PwrCtl := 0;
+  Case P1 Of
+    0 : If P2 = 0 Then PwrCtl := 87
+        Else
+        Begin
+          PwrAcpiScan;
+          For K := 0 To 31 Do MemL[0:P2 + K * 4] := 0;
+          MemL[0:P2] := PwrMode;
+          MemL[0:P2 + 4] := PwrDelay;
+          MemL[0:P2 + 8] := PwrDelayEff;
+          MemL[0:P2 + 12] := Ord(PwrHw);
+          MemL[0:P2 + 16] := (Ticks - PwrLast) Div 100;
+          MemL[0:P2 + 20] := Ord(PwrMode <> 1);
+          MemL[0:P2 + 24] := Ticks;
+          MemL[0:P2 + 28] := IdleTicks;
+          MemL[0:P2 + 32] := PwrAcpi;
+          MemL[0:P2 + 36] := PwrProfile;
+          MemL[0:P2 + 40] := PwrRev;
+          MemL[0:P2 + 44] := PwrPm1a;
+          For K := 1 To Length(PwrOem) Do Mem[0:P2 + 47 + K] := Ord(PwrOem[K]);
+        End;
+    1 : If (P2 < 0) Or (P2 > 3) Then PwrCtl := 87
+        Else
+        Begin
+          PwrMode := P2;
+          PwrLast := Ticks;
+          PwrOff := False;
+        End;
+    2 : If (P2 < 0) Or (P2 > 240) Then PwrCtl := 87
+        Else
+        Begin
+          PwrDelay := P2;
+          PwrLast := Ticks;
+          PwrOff := False;
+        End;
+    3 : PwrOff := True;
+    Else PwrCtl := 87;
+  End;
+End;
+
 { KrnDiskCtl(op, p1, p2) : disques durs (INSTALL.EXE, DOSCALLS.DLL)
     0 nombre de disques durs IDE
     1 description du disque p1 dans p2 : secteurs, ports, esclave (0/1),
@@ -15153,6 +15361,7 @@ End;
     9 redemarrer l'ordinateur (apres vidage)
    16 mettre l'ordinateur hors tension (apres vidage ; ACPI, etat S5) ;
       rend 1 si l'alimentation n'a pas pu etre coupee
+   40 gestion de l'alimentation : p1 sous-operation, p2 (voir PwrCtl)
    10 demarrage : rend 1 si le systeme a demarre d'un disque dur (p2 :
       debut de la partition d'amorcage)
    20 disquette A: (FORMAT, Formatage, Copie de disque) : p1 operation
@@ -15291,6 +15500,7 @@ Begin
           PowerOff;
           KrnDiskCtl := 1;
         End;
+   40 : KrnDiskCtl := PwrCtl(P1, P2);
    { 17 a 19 : verification des volumes (CHKDSK, SCANDISK) par lettre d'unite
      P1 (0 = A:, 2 = C:...) ; seules les unites locales montees par un FSD
      (HPFS, NTFS, FAT32) sont acceptees, sinon erreur 15 (unite invalide).

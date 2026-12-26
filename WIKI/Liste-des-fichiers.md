@@ -223,6 +223,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Commande CSCRIPT : hôte de script VBScript en mode console (compatible Windows Script Host 5.812 : scripts .VBS, objets WScript et Err), porté de DEV-COOLS ; exemples IMAGE/CSCRIPT (C:\CSCRIPT).</td>
 		</tr>
 		<tr>
+			<td><b>POWER.PAS</b></td>
+			<td>Commande POWER (nouveau, demande 223), portée de POWER.PAS de MSDOS-0 avec les mêmes paramètres : <code>ADV:MAX</code> (processeur jamais arrêté au repos), <code>ADV:REG</code> (défaut) et <code>ADV:STD</code> (HLT au repos), <code>ADV:MIN</code> (HLT et écran éteint après 5 minutes sans entrée), <code>ADV:OFF</code> (mise hors tension ACPI) ; sans paramètre, l'état réel (temps de repos, écran, APM absent, tables ACPI). Réglage gardé par le noyau (KrnDiskCtl 40).</td>
+		</tr>
+		<tr>
 			<td><b>PSCRIPT.PAS</b></td>
 			<td>Commande PSCRIPT : interpréteur de PascalScript en mode console (scripts .PSC, objet WScript), porté de DEV-COOLS ; exemples IMAGE/PSCRIPT (C:\PSCRIPT).</td>
 		</tr>
@@ -1100,6 +1104,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>SHARE.PAS</b></td>
 			<td>Cette commande permet d'activer le contrôle du partage des fichiers dans le noyau : <code>SHARE [/F:espace] [/L:verrous]</code> (modes de partage d'OS/2 pour tous les systèmes de fichiers, espace des noms et nombre de verrous limités) ; sans paramètre, elle affiche l'état et les fichiers ouverts.</td>
+		</tr>
+		<tr>
+			<td><b>SHUTDOWN.PAS</b></td>
+			<td>Commande SHUTDOWN (nouveau, demande 222) : fermer l'ordinateur ; sans paramètre, demande « Voulez-vous fermer l'ordinateur (O/N) ? » ; <code>/S</code> arrêt, <code>/R</code> redémarrage, <code>/L</code> fermeture de la session, <code>/T:n</code> (ou <code>now</code>, <code>+m</code>, <code>hh:mm</code>) délai avec compte à rebours annulable par Échap, <code>/A</code> annulation d'un arrêt programmé (mémoire partagée <code>\SHAREMEM\SHUTDOWN</code>), <code>/W</code> écriture des fichiers seulement, <code>/F</code>, <code>/Y</code>, <code>/C "texte"</code> ; même chemin que l'objet Arrêt (DosShutdown, KrnDiskCtl 16 ACPI S5, KrnDiskCtl 9).</td>
 		</tr>
 		<tr>
 			<td><b>SORT.PAS</b></td>
