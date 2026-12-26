@@ -177,7 +177,9 @@
   sans extension, que Ctrl+F9 fait executer par MACHORUN.EXE, la couche
   macOS d'OS2-Zero, lancee explicitement avec le nom du programme et ses
   parametres : cela marche que le noyau connaisse ou non le format
-  Mach-O), les symboles (-D), la carte (-GS, -GP,
+  Mach-O ; -CMACOSARM64, demande 253 : executable Mach-O 64 bits arm64
+  de macOS (Apple Silicon), sans extension et signe ad hoc, que Ctrl+F9
+  fait executer de la meme facon par MACHORUN.EXE), les symboles (-D), la carte (-GS, -GP,
   -GD), -V, les repertoires (-U, -I, -O) ; sa sortie standard va dans un
   fichier (SetStdHandle). La boite Compilation montre le fichier
   principal, la ligne en cours (memoire partagee \SHAREMEM\OS2PC.PRG
@@ -561,7 +563,8 @@ Var
   DestMemory : Boolean;
   TargetKind : LongInt;        { 0 -COS2, 1 -COS2LX, 2 -CD, 3 -CP, 4 -CW, 5 -CW32,
                                  6 -CLINUX32, 7 -CLINUX64 (demande 238),
-                                 8 -CMACOS64 (demande 242) }
+                                 8 -CMACOS64 (demande 242),
+                                 9 -CMACOSARM64 (demande 253) }
   TPVer : LongInt;             { 0 tp7, 1 tp6, 2 tp55, 3 tp5, 4 tp4 }
   SwR, SwS, SwI, SwQ, SwB, SwX, SwV, SwT, SwP, SwA, SwN, SwG, SwE, SwL, SwD, SwH : Boolean;
   CondDefs : String;
@@ -6628,6 +6631,7 @@ Begin
     6 : TargetName := 'Linux 32 bits';
     7 : TargetName := 'Linux 64 bits';
     8 : TargetName := 'macOS 64 bits';
+    9 : TargetName := 'macOS 64 bits ARM';
   Else
     TargetName := 'OS/2 PE';
   End;
@@ -6675,6 +6679,7 @@ Begin
     6 : A := A + '-CLINUX32 ';
     7 : A := A + '-CLINUX64 ';
     8 : A := A + '-CMACOS64 ';
+    9 : A := A + '-CMACOSARM64 ';
   End;
   A := A + TPVerSw(TPVer) + ' ';
   { mode protege du DOS : le symbole DPMI, comme le compilateur d'origine }
@@ -6724,8 +6729,9 @@ Var E, Dir : String;
 Begin
   If TargetKind = 2 Then E := ChangeExt(NameOf(Src), '.EXE')
   { cibles Linux : pas d'extension, comme sous Linux ; le noyau d'OS2-Zero
-    reconnait le format ELF et lance le programme par ELFRUN ; cible
-    macOS (8) : pas d'extension non plus, comme sous macOS }
+    reconnait le format ELF et lance le programme par ELFRUN ; cibles
+    macOS (8, et 9 : arm64, demande 253) : pas d'extension non plus,
+    comme sous macOS }
   Else If TargetKind >= 6 Then E := ChangeExt(NameOf(Src), '')
   Else E := ChangeExt(NameOf(Src), '.EXE');
   If DestMemory Then Dir := TempDir
@@ -8040,10 +8046,12 @@ Begin
     LastData := NumAfter(S, 'data=');
     LastImports := NumAfter(S, 'imports=');
   End
-  Else If (Pos('ELF32 i386 :', S) = 1) Or (Pos('ELF64 x86-64 :', S) = 1) Or (Pos('Mach-O x86-64 :', S) = 1) Then
+  Else If (Pos('ELF32 i386 :', S) = 1) Or (Pos('ELF64 x86-64 :', S) = 1) Or (Pos('Mach-O x86-64 :', S) = 1) Or
+          (Pos('Mach-O arm64 :', S) = 1) Then
   Begin
     { cibles Linux : "ELF32 i386 : N octets de code, M octets de donnees" ;
-      cible macOS : "Mach-O x86-64 : N octets de code, ..." }
+      cible macOS : "Mach-O x86-64 : N octets de code, ..." ; cible macOS
+      ARM (demande 253) : "Mach-O arm64 : N octets de code, ..." }
     LastCode := NumAfter(S, ' : ');
     LastData := NumAfter(S, 'code, ');
   End
@@ -8380,10 +8388,10 @@ Begin
   Begin
     { programme MS-DOS : la machine virtuelle du noyau le lance }
   End;
-  { programme macOS (demande 242) : MACHORUN.EXE l'execute (nom du
-    programme, puis ses parametres) }
+  { programme macOS (demande 242 ; arm64, demande 253) : MACHORUN.EXE
+    l'execute (nom du programme, puis ses parametres) }
   RunProg := LastExe;
-  If TargetKind = 8 Then
+  If (TargetKind = 8) Or (TargetKind = 9) Then
   Begin
     RunProg := MachoRunPath;
     If RunProg = '' Then
@@ -10486,6 +10494,13 @@ Begin
   H('                     d''OS2-Zero ; symboles DARWIN, MACOS, MACOS64, UNIX.');
   H('                     Unit^es Crt, Dos, Strings ; pas de Graph, Printer,');
   H('                     Overlay, Exec ni de DLL d''OS/2');
+  H('  macOS 64 bits ARM  ex^ecutable Mach-O 64 bits arm64 pour macOS sur');
+  H('                     processeur Apple (M1 et suivants), en mode console');
+  H('                     (-CMACOSARM64), sans extension, sign^e ad hoc ;');
+  H('                     Ctrl+F9 le fait ex^ecuter par MACHORUN.EXE (qui');
+  H('                     interpr^ete le code arm64) ; symboles DARWIN, MACOS,');
+  H('                     MACOS64, UNIX, CPUAARCH64, CPUARM64. M^emes unit^es');
+  H('                     que macOS 64 bits.');
   H('Les symboles conditionnels de la cible servent aussi au ~navigateur|NAVIGATEUR~.');
 
   HT('CMD_PRINCIPAL', 'Fichier principal');
@@ -12094,7 +12109,7 @@ Begin
     Else If Key = 'SWV' Then SwV := B Else If Key = 'SWT' Then SwT := B Else If Key = 'SWP' Then SwP := B
     Else If Key = 'SWE' Then SwE := B Else If Key = 'SWL' Then SwL := B Else If Key = 'SWD' Then SwD := B
     Else If Key = 'TPVER' Then TPVer := StrVal(V, 0) Mod 5
-    Else If Key = 'TARGET' Then TargetKind := StrVal(V, 0) Mod 9
+    Else If Key = 'TARGET' Then TargetKind := StrVal(V, 0) Mod 10
     Else If Key = 'BROWSERFILTER' Then BrFilter := StrVal(V, BrFilter) And 63
     Else If Key = 'BROWSERVIEW' Then BrView := StrVal(V, BrView) And 3
     Else If Key = 'BROWSERSUB' Then BrSub := StrVal(V, BrSub) Mod 2
@@ -17035,6 +17050,7 @@ Begin
   If TPVer <= 1 Then S := S + 'VER60 ';
   If TPVer = 0 Then S := S + 'VER70 ';
   If TargetKind = 8 Then S := S + 'FPC DARWIN MACOS MACOS64 UNIX OS2PC CPUX86_64 CPUAMD64 CPU64 '
+  Else If TargetKind = 9 Then S := S + 'FPC DARWIN MACOS MACOS64 UNIX OS2PC CPUAARCH64 CPUARM64 CPU64 '
   Else If TargetKind >= 6 Then S := S + 'FPC LINUX UNIX OS2PC '
   Else If TargetKind <> 2 Then S := S + 'WIN32 FPC WINDOWS MSWINDOWS ';
   Case TargetKind Of
@@ -19530,8 +19546,8 @@ End;
 Procedure TargetDlg;
 Var I, R : LongInt;
 Begin
-  DlgBegin(52, 18, 'Cible', 'CMD_CIBLE');
-  I := AddCluster(ckRadio, 3, 2, 46, '~P~rogramme produit', TargetKind);
+  DlgBegin(56, 18, 'Cible', 'CMD_CIBLE');
+  I := AddCluster(ckRadio, 3, 2, 50, '~P~rogramme produit', TargetKind);
   AddItemTo(I, 'OS/2 PE 32 bits (-COS2, d^efaut)');
   AddItemTo(I, 'OS/2 LX (-COS2LX, aussi OS/2 d''origine)');
   AddItemTo(I, 'MS-DOS mode r^eel (-CD, OS2PC h^ote)');
@@ -19541,9 +19557,10 @@ Begin
   AddItemTo(I, 'Linux 32 bits (-CLINUX32, ELF i386)');
   AddItemTo(I, 'Linux 64 bits (-CLINUX64, ELF x86-64)');
   AddItemTo(I, 'macOS 64 bits (-CMACOS64, Mach-O x86-64)');
-  Dummy := AddButton(6, 14, 12, '  ~O~K  ', cmOK, True);
-  Dummy := AddButton(20, 14, 12, 'Annuler', cmCancel, False);
-  Dummy := AddButton(34, 14, 12, 'Aide', cmHelpBtn, False);
+  AddItemTo(I, 'macOS 64 bits ARM (-CMACOSARM64, Mach-O arm64)');
+  Dummy := AddButton(8, 14, 12, '  ~O~K  ', cmOK, True);
+  Dummy := AddButton(22, 14, 12, 'Annuler', cmCancel, False);
+  Dummy := AddButton(36, 14, 12, 'Aide', cmHelpBtn, False);
   Repeat
     R := DlgExec;
     If R = cmHelpBtn Then ShowHelpTopic('CMD_CIBLE');
@@ -21405,6 +21422,72 @@ Begin
   EraseFile(P);
 End;
 
+{ cible macOS ARM (demande 253) : -CMACOSARM64 donne un Mach-O 64 bits
+  arm64 (MH_MAGIC_64 FEEDFACFh, CPU_TYPE_ARM64 0100000Ch, MH_EXECUTE,
+  MH_PIE) sans extension, signe ad hoc (LC_CODE_SIGNATURE, 1Dh) ;
+  MACHORUN.EXE (s'il est present) interprete son code arm64 }
+Procedure TestCibleMacArm;
+Var Old, Rc, Code, Got, K, Ofs, NCmd : LongInt; Okb, Sig : Boolean; P, M : String; F : File;
+    Hd : Array[0..2047] Of Byte;
+Begin
+  P := TempDir + 'BPTA.PAS';
+  WriteTestFile(P, 'Program BptA;|Var I, S : LongInt; R : Real;|Begin|  S := 0;|  For I := 1 To 10 Do S := S + I;|' +
+                   '  R := S / 4;|  {$IFDEF CPUAARCH64} WriteLn(''arm64='', S, '' '', R:0:2); {$ENDIF}|' +
+                   '  {$IFDEF CPUX86_64} WriteLn(''x86-64''); {$ENDIF}|End.');
+  Old := TargetKind;
+  TargetKind := 9;
+  Okb := CompileFile(P, -1, False);
+  Check('Cible macOS ARM : compilation', Okb And LastOk And FileExists(LastExe) And
+        (Pos('.', NameOf(LastExe)) = 0), LastErrText + ' ' + LastExe);
+  Check('Cible macOS ARM : argument -CMACOSARM64', Pos('-CMACOSARM64', CompilerArgs(False)) > 0, CompilerArgs(False));
+  Check('Cible macOS ARM : nom de la cible', TargetName(9) = 'macOS 64 bits ARM', TargetName(9));
+  If Okb Then
+  Begin
+    FillChar(Hd, SizeOf(Hd), 0);
+    Got := 0;
+    Assign(F, LastExe);
+    FileMode := 0;
+    {$I-} Reset(F, 1); {$I+}
+    FileMode := 2;
+    If IOResult = 0 Then
+    Begin
+      {$I-} BlockRead(F, Hd, 2048, Got); {$I+}
+      Close(F);
+    End;
+    Check('Cible macOS ARM : en-tete Mach-O arm64', (Got = 2048) And (Hd[0] = $CF) And (Hd[1] = $FA) And
+          (Hd[2] = $ED) And (Hd[3] = $FE) And (Hd[4] = $0C) And (Hd[7] = 1) And (Hd[12] = 2) And
+          (Hd[26] = $20),
+          IStr(Hd[0]) + ' ' + IStr(Hd[4]) + ' ' + IStr(Hd[12]) + ' ' + IStr(Hd[26]));
+    { commande LC_CODE_SIGNATURE parmi les commandes de chargement }
+    Sig := False;
+    NCmd := Hd[16] + 256 * Hd[17];
+    Ofs := 32;
+    K := 0;
+    While (K < NCmd) And (Ofs + 8 <= Got) And Not Sig Do
+    Begin
+      If (Hd[Ofs] = $1D) And (Hd[Ofs + 1] = 0) And (Hd[Ofs + 2] = 0) And (Hd[Ofs + 3] = 0) Then Sig := True;
+      If Hd[Ofs + 4] + 256 * Hd[Ofs + 5] = 0 Then K := NCmd;
+      Ofs := Ofs + Hd[Ofs + 4] + 256 * Hd[Ofs + 5];
+      Inc(K);
+    End;
+    Check('Cible macOS ARM : signature ad hoc (LC_CODE_SIGNATURE)', Sig, IStr(NCmd) + ' commandes');
+    M := MachoRunPath;
+    If M = '' Then Log('Cible macOS ARM : MACHORUN.EXE absent, execution non essayee')
+    Else
+    Begin
+      SetArgs(M, LastExe);
+      Code := RunCapture(M, TempDir + 'BP$$$.RUN', False, Rc);
+      Check('Cible macOS ARM : ex'#130'cution (MACHORUN)', (Code = 0) And
+            (FileText(TempDir + 'BP$$$.RUN') = 'arm64=55 13.75'),
+            'code ' + IStr(Code) + ' sortie "' + FileText(TempDir + 'BP$$$.RUN') + '"');
+      EraseFile(TempDir + 'BP$$$.RUN');
+    End;
+    EraseFile(LastExe);
+  End;
+  TargetKind := Old;
+  EraseFile(P);
+End;
+
 { Fichier, Telecharger des projets (demande 239) : noms de repertoires,
   adresses, et l'archive zip d'essai ci-dessous (repertoire Demo-main/, un
   fichier en Huffman dynamique, un fichier stocke, un en Huffman fixe ;
@@ -21516,6 +21599,7 @@ Begin
   TestCibleCD;
   TestCibleLinux;
   TestCibleMac;
+  TestCibleMacArm;
   TestProjets;
   Log('=== BP TEST : ' + IStr(TestOk) + ' reussi(s), ' + IStr(TestBad) + ' echec(s) ===');
 End;

@@ -145,7 +145,9 @@
   de Linux sans extension, lance par ELFRUN, demande 238 ; -CMACOS64 :
   executable Mach-O 64 bits x86-64 de macOS sans extension, que Ctrl+F9
   fait executer par MACHORUN.EXE, la couche macOS d'OS2-Zero, demande
-  242), les symboles (-D), la carte (-GS, -GP,
+  242 ; -CMACOSARM64 : executable Mach-O 64 bits arm64 de macOS (Apple
+  Silicon), signe ad hoc, execute de meme par MACHORUN.EXE, demande
+  253), les symboles (-D), la carte (-GS, -GP,
   -GD), -V, les repertoires (-U, -I, -O) ; sa sortie standard va dans un
   fichier (SetStdHandle). La boite Compilation montre le fichier
   principal, la ligne en cours (memoire partagee \SHAREMEM\OS2PC.PRG
@@ -484,7 +486,7 @@ Var
   PrimaryFile : String;
   DestMemory : Boolean;
   TargetKind : LongInt;        { 0 -COS2, 1 -COS2LX, 2 -CD, 3 -CLINUX32, 4 -CLINUX64 (demande 238),
-                                 5 -CMACOS64 (demande 242) }
+                                 5 -CMACOS64 (demande 242), 6 -CMACOSARM64 (demande 253) }
   TPVer : LongInt;             { 0 tp7, 1 tp6, 2 tp55, 3 tp5, 4 tp4 }
   SwR, SwS, SwI, SwQ, SwB, SwX, SwV, SwT, SwP, SwA, SwN, SwG, SwE, SwL, SwD, SwH : Boolean;
   CondDefs : String;
@@ -6497,6 +6499,7 @@ Begin
     3 : TargetName := 'Linux 32 bits';
     4 : TargetName := 'Linux 64 bits';
     5 : TargetName := 'macOS 64 bits';
+    6 : TargetName := 'macOS 64 bits ARM';
   Else
     TargetName := 'OS/2 PE';
   End;
@@ -6541,6 +6544,7 @@ Begin
     3 : A := A + '-CLINUX32 ';
     4 : A := A + '-CLINUX64 ';
     5 : A := A + '-CMACOS64 ';
+    6 : A := A + '-CMACOSARM64 ';
   End;
   A := A + TPVerSw(TPVer) + ' ';
   If CondDefs <> '' Then A := A + '-D' + CondDefs + ' ';
@@ -6907,10 +6911,12 @@ Begin
     LastData := NumAfter(S, 'data=');
     LastImports := NumAfter(S, 'imports=');
   End
-  Else If (Pos('ELF32 i386 :', S) = 1) Or (Pos('ELF64 x86-64 :', S) = 1) Or (Pos('Mach-O x86-64 :', S) = 1) Then
+  Else If (Pos('ELF32 i386 :', S) = 1) Or (Pos('ELF64 x86-64 :', S) = 1) Or (Pos('Mach-O x86-64 :', S) = 1) Or
+          (Pos('Mach-O arm64 :', S) = 1) Then
   Begin
     { cibles Linux : "ELF32 i386 : N octets de code, M octets de donnees" ;
-      cible macOS : "Mach-O x86-64 : N octets de code, ..." }
+      cible macOS : "Mach-O x86-64 : N octets de code, ..." ; macOS ARM
+      (demande 253) : "Mach-O arm64 : N octets de code, ..." }
     LastCode := NumAfter(S, ' : ');
     LastData := NumAfter(S, 'code, ');
   End
@@ -7213,10 +7219,10 @@ Begin
   Begin
     { programme MS-DOS : la machine virtuelle du noyau le lance }
   End;
-  { programme macOS (demande 242) : MACHORUN.EXE l'execute (nom du
-    programme, puis ses parametres) }
+  { programme macOS (demande 242 ; arm64, demande 253) : MACHORUN.EXE
+    l'execute (nom du programme, puis ses parametres) }
   RunProg := LastExe;
-  If TargetKind = 5 Then
+  If (TargetKind = 5) Or (TargetKind = 6) Then
   Begin
     RunProg := MachoRunPath;
     If RunProg = '' Then
@@ -9244,6 +9250,10 @@ Begin
   H('  macOS 64 bits      ex^ecutable Mach-O 64 bits x86-64 pour macOS en mode');
   H('                     console (-CMACOS64), sans extension ; Ctrl+F9 le fait');
   H('                     ex^ecuter par MACHORUN.EXE, la couche macOS d''OS2-Zero');
+  H('  macOS 64 bits ARM  ex^ecutable Mach-O 64 bits arm64 pour macOS sur');
+  H('                     processeur Apple (M1 et suivants), en mode console');
+  H('                     (-CMACOSARM64), sans extension, sign^e ad hoc ;');
+  H('                     Ctrl+F9 le fait ex^ecuter par MACHORUN.EXE');
 
   HT('CMD_PRINCIPAL', 'Fichier principal');
   H('=Compiler, Fichier principal');
@@ -10735,7 +10745,7 @@ Begin
     Else If Key = 'SWV' Then SwV := B Else If Key = 'SWT' Then SwT := B Else If Key = 'SWP' Then SwP := B
     Else If Key = 'SWE' Then SwE := B Else If Key = 'SWL' Then SwL := B Else If Key = 'SWD' Then SwD := B
     Else If Key = 'TPVER' Then TPVer := StrVal(V, 0) Mod 5
-    Else If Key = 'TARGET' Then TargetKind := StrVal(V, 0) Mod 6
+    Else If Key = 'TARGET' Then TargetKind := StrVal(V, 0) Mod 7
     Else If Key = 'DEFINES' Then CondDefs := V
     Else If Key = 'DEBUGINFO' Then OptDebugInfo := B
     Else If Key = 'STACK' Then StackSize := StrVal(V, StackSize)
@@ -11657,7 +11667,7 @@ End;
 Procedure TargetDlg;
 Var I, R : LongInt;
 Begin
-  DlgBegin(48, 15, 'Cible', 'CMD_CIBLE');
+  DlgBegin(48, 16, 'Cible', 'CMD_CIBLE');
   I := AddCluster(ckRadio, 3, 2, 42, '~P~rogramme produit', TargetKind);
   AddItemTo(I, 'OS/2 PE 32 bits (-COS2, d^efaut)');
   AddItemTo(I, 'OS/2 LX (-COS2LX, aussi OS/2 d''origine)');
@@ -11665,9 +11675,10 @@ Begin
   AddItemTo(I, 'Linux 32 bits (-CLINUX32, ELF i386)');
   AddItemTo(I, 'Linux 64 bits (-CLINUX64, ELF x86-64)');
   AddItemTo(I, 'macOS 64 bits (-CMACOS64, Mach-O)');
-  Dummy := AddButton(5, 11, 11, '  ~O~K  ', cmOK, True);
-  Dummy := AddButton(18, 11, 11, 'Annuler', cmCancel, False);
-  Dummy := AddButton(31, 11, 11, 'Aide', cmHelpBtn, False);
+  AddItemTo(I, 'macOS ARM (-CMACOSARM64, Mach-O arm64)');
+  Dummy := AddButton(5, 12, 11, '  ~O~K  ', cmOK, True);
+  Dummy := AddButton(18, 12, 11, 'Annuler', cmCancel, False);
+  Dummy := AddButton(31, 12, 11, 'Aide', cmHelpBtn, False);
   Repeat
     R := DlgExec;
     If R = cmHelpBtn Then ShowHelpTopic('CMD_CIBLE');
@@ -13119,6 +13130,40 @@ Begin
   EraseFile(P);
 End;
 
+{ cible macOS ARM (demande 253) : -CMACOSARM64 donne un Mach-O 64 bits
+  arm64 (FEEDFACFh, 0100000Ch, MH_EXECUTE, MH_PIE) sans extension }
+Procedure TestCibleMacArm;
+Var Old, Got : LongInt; Okb : Boolean; P : String; F : File; Hd : Array[0..31] Of Byte;
+Begin
+  P := TempDir + 'TURBOTA.PAS';
+  WriteTestFile(P, 'Program TurboTA;|Begin|  {$IFDEF CPUAARCH64} WriteLn(''macOS arm64''); {$ENDIF}|End.');
+  Old := TargetKind;
+  TargetKind := 6;
+  Okb := CompileFile(P, -1, False);
+  Check('Cible macOS ARM : compilation', Okb And LastOk And FileExists(LastExe) And
+        (Pos('.', NameOf(LastExe)) = 0), LastErrText + ' ' + LastExe);
+  If Okb Then
+  Begin
+    FillChar(Hd, SizeOf(Hd), 0);
+    Got := 0;
+    Assign(F, LastExe);
+    FileMode := 0;
+    {$I-} Reset(F, 1); {$I+}
+    FileMode := 2;
+    If IOResult = 0 Then
+    Begin
+      {$I-} BlockRead(F, Hd, 32, Got); {$I+}
+      Close(F);
+    End;
+    Check('Cible macOS ARM : en-tete Mach-O arm64', (Got = 32) And (Hd[0] = $CF) And (Hd[1] = $FA) And
+          (Hd[2] = $ED) And (Hd[3] = $FE) And (Hd[4] = $0C) And (Hd[7] = 1) And (Hd[12] = 2) And (Hd[26] = $20),
+          IStr(Hd[0]) + ' ' + IStr(Hd[4]) + ' ' + IStr(Hd[12]) + ' ' + IStr(Hd[26]));
+    EraseFile(LastExe);
+  End;
+  TargetKind := Old;
+  EraseFile(P);
+End;
+
 Procedure RunTests;
 Begin
   TestOk := 0; TestBad := 0;
@@ -13130,6 +13175,7 @@ Begin
   TestHelp;
   TestCompile;
   TestCibleMac;
+  TestCibleMacArm;
   Log('=== TURBO TEST : ' + IStr(TestOk) + ' reussi(s), ' + IStr(TestBad) + ' echec(s) ===');
 End;
 
