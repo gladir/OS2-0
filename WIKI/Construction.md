@@ -65,6 +65,7 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : affectation tronquée à la longueur d'un String[n] (corrigé)](#os2pc--affectation-tronquée-à-la-longueur-dun-stringn-corrigé)
 - [OS2PC : quatre défauts corrigés (variables initialisées, constructeur de tableau dynamique, fonction Char, With)](#os2pc--quatre-défauts-corrigés-variables-initialisées-constructeur-de-tableau-dynamique-fonction-char-with)
 - [OS2PC : Cible ARM (nouveau, demande 213)](#os2pc--cible-arm-nouveau-demande-213)
+- [OS2PC : FindFirst rendait « .. » sous le nom « . » (corrigé, demande 216)](#os2pc--findfirst-rendait----sous-le-nom----corrigé-demande-216)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -793,6 +794,14 @@ Programmes d'essai compilés par <code>os2pc -CARM</code>, lancés sous <code>qe
 <b>OS2PC lui-même</b> (87 000 lignes) se compile avec <code>-CARM</code> : le compilateur tourne alors sur ARM (essayé sous <code>qemu-arm</code>) et produit, à partir des mêmes sources, les mêmes fichiers que l'OS2PC du PC, octet pour octet : BONJOUR (<code>-COS2</code>, et <code>-CARM</code> : l'OS2PC ARM sait produire des programmes ARM), XCOPY, TURBO, 123, PINBALL, ASM68 et SQLCMD. WORDIUM diffère d'une adresse de chaîne : comme l'OS2PC natif d'OS2-Zero, un OS2PC compilé par OS2PC compare ses chaînes jusqu'au premier <code>#0</code> et réunit la constante <code>'WorDium'#0</code> à <code>'WorDium'</code>. CMD ne passe pas : une ligne de CMD.PAS a 961 caractères, et un OS2PC compilé par OS2PC lit des lignes de 255 caractères au plus (même limite que l'OS2PC natif, voir plus haut).
 
 Régression : les autres cibles ne changent pas. CMD, PMSHELL, TURBO et XCOPY (<code>-COS2</code>), BONJOUR et PYTHON3 (<code>-COS2LX</code>) produits par l'ancien et le nouvel OS2PC sont identiques octet pour octet, ainsi que OS2PC.EXE (le nouveau source compilé pour OS2-Zero par l'ancien et par le nouvel OS2PC).
+
+## OS2PC : FindFirst rendait « .. » sous le nom « . » (corrigé, demande 216)
+
+Dans un sous-répertoire du CD-ROM (par exemple <code>C:\TM</code> du système en direct), <code>FindFirst</code> / <code>FindNext</code> de l'unité Dos rendaient deux entrées « . » : la seconde était le répertoire parent « .. ». Zero TeleMate avait contourné le défaut dans sa commande DIR (le second « . » était renommé).
+
+<b>Cause</b> : pas dans le runtime d'OS2PC, qui recopie tel quel le nom rendu par <code>FindFirstFileA</code> / <code>FindNextFileA</code> du noyau (cibles <code>-COS2</code> et, par <code>DosFindFirst</code>, <code>-COS2LX</code>), mais dans le noyau : <code>IsoDirEntry</code> (lecture d'un répertoire ISO 9660) retire le point final des noms sans extension (<code>LISEZMOI.</code> → <code>LISEZMOI</code>) et le retirait aussi de « .. ». Le noyau garde maintenant les deux points de « .. » ; voir <a href="Amorce-et-noyau#recherche-de-fichiers-sur-le-cd-rom-----rendu-sous-le-nom----corrigé-demande-216">Amorce et noyau</a>. Les programmes MS-DOS (<code>-CD</code>, fonctions 4Eh et 4Fh de l'interruption 21h dans la machine virtuelle) passent par les mêmes fonctions du noyau et sont corrigés de la même façon ; la cible ARM lit les répertoires par Linux et n'était pas touchée. OS2PC lui-même ne change pas.
+
+<b>Essai</b> dans QEMU, avec un petit programme qui liste <code>C:\TM\*.*</code> par <code>FindFirst</code> / <code>FindNext</code> (sortie sur COM1) : avec l'ancien noyau, <code>[.]</code> puis <code>[.]</code> ; avec le nouveau, <code>[.]</code> puis <code>[..]</code>, puis les fichiers. La racine du CD ne rend toujours ni « . » ni « .. », et les répertoires créés dans le disque virtuel (<code>MD C:\FFT</code>) n'en rendent pas non plus (comportement inchangé).
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 

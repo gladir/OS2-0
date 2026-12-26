@@ -2989,6 +2989,9 @@ traditionnels, composant Jeux de l'installation) :
   (D, ou LORENZO /DEMO /TOUT), manette par GAMEPAD.DLL (menu Manette),
   meilleurs scores dans LORENZO.INI. /SEED:n, /NOSOUND, /DEMO, /TOUT,
   /VITE:n, /NIVEAU:m-n, /COL:n, /ECRAN:n, /NOINI, /TEST (44 essais).
+  Corrige (demande 216) : le jeu restait fige apres Echap quand on
+  avait ouvert un sous-menu ou passe d'un menu a l'autre (un
+  WM_INITMENU par menu ouvert, un seul WM_MENUEND) ; il reprend.
   Lorenzo Kart (LORENZOK.EXE) : "le Grand Prix de la Pompe", course de
   karts en pseudo-3D (sol en perspective) dans l'univers de Lorenzo.
   Huit pilotes (Lorenzo, Grand Caiman, Taupiot, Cistude, Crocodile, Rat,
@@ -7421,6 +7424,10 @@ laser ; B : bouclier ; Entree ou P : pause ; F2 : nouvelle partie ;
 F1 : regles. Manette de jeu par GAMEPAD.DLL. Energie a zero : fin de
 la mission. Scores et options dans ZEROXDER.INI. Parametres : /REGION:n,
 /DEMO, /NOSOUND, /TEST.
+Corrige (demande 216) : comme Lorenzo, le jeu restait fige apres Echap
+quand on avait ouvert un sous-menu (Options -> Region de depart) ou
+passe d'un menu a l'autre : le compteur des menus ouverts est remis a
+zero a la fermeture du menu (WM_MENUEND), le jeu reprend.
 
 Televiseur (TV.EXE, dossier Multimedia)
 ---------------------------------------
@@ -8735,6 +8742,19 @@ WinCrt, Graph, Graph3, MSGraph, Printer, Overlay, les fonctions External
 des DLL d'OS/2, les Library et l'assembleur privilegie du PC (IN, OUT,
 CLI...). OS2PC lui-meme se compile avec -CARM et tourne alors sur ARM.
 Voir la page Construction du wiki (OS2PC : Cible ARM).
+
+Recherche de fichiers : '..' rendu sous le nom '.' (corrige, demande 216)
+-------------------------------------------------------------------------
+Dans un sous-repertoire du CD-ROM (ex. C:\TM du systeme en direct),
+FindFirst et FindNext (unite Dos d'OS2PC, DosFindFirst, fonctions 4Eh
+et 4Fh de l'interruption 21h des programmes MS-DOS) rendaient deux
+entrees '.' : la seconde etait le repertoire parent '..'. Le defaut
+etait dans le noyau (lecture d'un repertoire ISO 9660 : le point final
+des noms sans extension, LISEZMOI. -> LISEZMOI, etait aussi retire de
+'..'), pas dans le runtime d'OS2PC. Le noyau rend maintenant '.' puis
+'..'. La commande DIR de Zero TeleMate, qui renommait le second '.',
+n'a plus besoin de ce contournement ; TM /TEST fait un essai de plus
+(DIR : . et ..), 26 essais.
 
 Pascal Developer : Ctrl+F9 qui ne faisait que compiler (corrige)
 ----------------------------------------------------------------
