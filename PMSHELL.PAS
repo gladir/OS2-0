@@ -596,6 +596,11 @@ Const
     OS2PC : ecran bleu a double cadre blanc, barre de menus grise, lignes de
     code et boite grise de compilation au bouton vert }
   IC_TURBO = 310;
+  { Developer Kit : Zero Turbo C++ (TC.PAS, demande 228), EDI texte de
+    CPPC --turbocpp : ecran bleu, barre de menus grise avec le menu
+    systeme, fenetre d'edition a double cadre (lignes de C colorees, deux
+    croix jaunes du ++) et fenetre Messages cyan avec une ligne rouge }
+  IC_TC = 573;
   { Developer Kit : Boreal Pascal (BP.PAS), EDI texte a la facon de BP.EXE
     de Borland Pascal 7 : ecran bleu, barre de menus grise, fenetre du
     navigateur d'objets cyan (arbre de l'heritage en blanc et jaune) }
@@ -24239,6 +24244,10 @@ Begin
           qui compile par OS2PC }
         If FileExists('C:\TURBO.EXE') Then
           Dummy := NewItem(V, IC_TURBO, OB_GAME, 'Zero Turbo Pascal', 'C:\TURBO.EXE');
+        { Zero Turbo C++ : EDI en mode texte a la facon de Turbo C++ 3.0,
+          compile par CPPC --turbocpp (cibles DOS, Windows et OS/2) }
+        If FileExists('C:\TC.EXE') Then
+          Dummy := NewItem(V, IC_TC, OB_GAME, 'Zero Turbo C++', 'C:\TC.EXE');
         { Boreal Pascal : EDI texte a la facon de BP.EXE (Borland Pascal 7),
           compile par OS2PC, navigateur d'objets (unites, objets, symboles,
           references croisees) }
@@ -28228,6 +28237,35 @@ Begin
         FBox(Hps, X + 14, Y + 9, X + 29, Y + 15, CLR_PALEGRAY, CLR_BLACK);
         GBox(Hps, X + 18, Y + 10, X + 25, Y + 11, CLR_GREEN, DRO_FILL);
         GBox(Hps, X + 2, Y + 4, X + 29, Y + 4, CLR_CYAN, DRO_FILL);
+      End;
+    IC_TC :
+      Begin
+        { ecran bleu de Zero Turbo C++ : barre de menus grise (menu
+          systeme noir, lettres rouges), fenetre d'edition a double cadre
+          blanc avec des lignes de C (preprocesseur jaune, code blanc,
+          commentaire vert), les deux croix jaunes du ++, fenetre Messages
+          cyan avec une ligne d'erreur rouge }
+        FBox(Hps, X + 1, Y + 3, X + 30, Y + 28, CLR_DARKBLUE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 24, X + 29, Y + 27, CLR_PALEGRAY, DRO_FILL);
+        GLn(Hps, X + 3, Y + 26, X + 4, Y + 26, CLR_BLACK);
+        GLn(Hps, X + 3, Y + 25, X + 4, Y + 25, CLR_BLACK);
+        GLn(Hps, X + 8, Y + 26, X + 9, Y + 26, CLR_RED);
+        GLn(Hps, X + 14, Y + 26, X + 15, Y + 26, CLR_RED);
+        GLn(Hps, X + 20, Y + 26, X + 21, Y + 26, CLR_RED);
+        GBox(Hps, X + 2, Y + 10, X + 29, Y + 23, CLR_WHITE, DRO_OUTLINE);
+        GBox(Hps, X + 4, Y + 12, X + 27, Y + 21, CLR_WHITE, DRO_OUTLINE);
+        GLn(Hps, X + 6, Y + 19, X + 14, Y + 19, CLR_YELLOW);
+        GLn(Hps, X + 6, Y + 17, X + 12, Y + 17, CLR_WHITE);
+        GLn(Hps, X + 8, Y + 15, X + 13, Y + 15, CLR_WHITE);
+        GLn(Hps, X + 8, Y + 13, X + 14, Y + 13, CLR_GREEN);
+        { les deux croix du ++ }
+        GLn(Hps, X + 16, Y + 16, X + 20, Y + 16, CLR_YELLOW);
+        GLn(Hps, X + 18, Y + 14, X + 18, Y + 18, CLR_YELLOW);
+        GLn(Hps, X + 22, Y + 16, X + 26, Y + 16, CLR_YELLOW);
+        GLn(Hps, X + 24, Y + 14, X + 24, Y + 18, CLR_YELLOW);
+        GBox(Hps, X + 2, Y + 4, X + 29, Y + 8, CLR_CYAN, DRO_FILL);
+        GLn(Hps, X + 4, Y + 7, X + 20, Y + 7, CLR_RED);
+        GLn(Hps, X + 4, Y + 5, X + 16, Y + 5, CLR_BLACK);
       End;
     IC_BP :
       Begin

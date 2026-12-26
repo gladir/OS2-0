@@ -739,6 +739,12 @@ ECHO == C++ Developer (OS2PC : APPS\CPPDEV.PAS, EDI de CPPC.EXE)
 IF NOT EXIST ..\BUILD\CD\CPPDEV.EXE GOTO ERREUR
 IF NOT EXIST ..\BUILD\CD\CPP\NUL MD ..\BUILD\CD\CPP
 COPY ..\IMAGE\CPP\*.* ..\BUILD\CD\CPP > NUL
+REM Dossier Developer Kit : Zero Turbo C++ (TC.PAS de la racine, compile par
+REM la boucle des *.PAS ; demande 228), EDI texte a la facon de Turbo C++ 3.0
+REM qui compile avec CPPC.EXE --turbocpp (cibles DOS, Windows et OS/2) ;
+REM exemples IMAGE\TCPP dans C:\TCPP
+IF NOT EXIST ..\BUILD\CD\TCPP\NUL MD ..\BUILD\CD\TCPP
+COPY ..\IMAGE\TCPP\*.* ..\BUILD\CD\TCPP > NUL
 REM Dossier Developer Kit : RUSTC (RUSTC.PAS de la racine), compilateur Rust
 REM de DEV-COOLS (cibles OS/2, Windows et DOS) ; Rust Developer
 REM (APPS\RUSTDEV.PAS) est son EDI MDI ; exemples IMAGE\RUST dans C:\RUST
