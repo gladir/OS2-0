@@ -976,6 +976,15 @@ Exemples NODEJS "$ROOT"/IMAGE/NODEJS/*.JS
 # (commandes CPAN grisees sans CPAN.EXE) ; Fichier, Exemples ouvre C:\PERL
 echo "== Perl Developer (OS2PC : APPS/PERLDEV.PAS, EDI de PERL.EXE et CPAN.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/PERLDEV.PAS" "$W/cd/PERLDEV.EXE" > "$W/PERLDEV.log" 2>&1 || { cat "$W/PERLDEV.log"; exit 1; }
+# PHP Developer (APPS/PHPDEV.PAS, dossier Developer Kit, demande 251) : EDI
+# multifenetre (MDI) de PHP, menus OS/2, coloration PHP (variables, chaines,
+# heredoc, <?php ?>), HTML, gabarits Smarty (.tpl) et Twig (.twig) ; il
+# execute les scripts par le PHP du Serveur Web (WEBSRV /PSP fichier
+# requete) dans un pseudo-terminal du noyau, et Ctrl+F5 montre le resultat
+# HTML (WEBSRV /PSPOUT) ; exemples IMAGE/PHP dans C:\PHP (Fichier, Exemples)
+echo "== PHP Developer (OS2PC : APPS/PHPDEV.PAS, EDI de PHP, Smarty et Twig)"
+"$W/os2pc" -Q "$ROOT/APPS/PHPDEV.PAS" "$W/cd/PHPDEV.EXE" > "$W/PHPDEV.log" 2>&1 || { cat "$W/PHPDEV.log"; exit 1; }
+Exemples PHP "$ROOT"/IMAGE/PHP/*
 # Python Developer (APPS/PYDEV.PAS, dossier Developer Kit, demande 226) :
 # EDI multifenetre (MDI) de PYTHON3.EXE, menus OS/2, coloration Python
 # (f-strings, chaines triples, decorateurs), retrait automatique ; il lance

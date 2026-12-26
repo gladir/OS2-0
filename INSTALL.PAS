@@ -9182,6 +9182,10 @@ Begin
           { dossier Developer Kit : Perl Developer (PERLDEV, demande 220),
             EDI multifenetre qui lance PERL.EXE et CPAN.EXE }
           (U = 'PERLDEV.EXE') Or
+          { dossier Developer Kit : PHP Developer (PHPDEV, demande 251), EDI
+            multifenetre de PHP, Smarty et Twig qui execute les scripts par
+            le PHP du Serveur Web (WEBSRV /PSP) ; exemples dans C:\PHP }
+          (U = 'PHPDEV.EXE') Or
           { dossier Developer Kit : Zero Perl (PERL.EXE, interprete Perl 5)
             et Zero CPAN (CPAN.EXE, modules du CPAN), demande 219 ; leurs
             exemples .PL sont dans C:\PERL }

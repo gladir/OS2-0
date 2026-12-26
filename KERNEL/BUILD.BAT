@@ -686,6 +686,15 @@ REM OS/2 ; Fichier, Exemples ouvre C:\PERL
 ECHO == Perl Developer (OS2PC : APPS\PERLDEV.PAS, EDI de PERL.EXE et CPAN.EXE)
 ..\BUILD\OS2PC -Q ..\APPS\PERLDEV.PAS ..\BUILD\CD\PERLDEV.EXE
 IF NOT EXIST ..\BUILD\CD\PERLDEV.EXE GOTO ERREUR
+REM PHP Developer (APPS\PHPDEV.PAS, dossier Developer Kit, demande 251) :
+REM EDI multifenetre (MDI) de PHP, Smarty et Twig (coloration, menus OS/2)
+REM qui execute les scripts par le PHP du Serveur Web (WEBSRV /PSP) dans un
+REM pseudo-terminal du noyau ; exemples IMAGE\PHP dans C:\PHP
+ECHO == PHP Developer (OS2PC : APPS\PHPDEV.PAS, EDI de PHP, Smarty et Twig)
+..\BUILD\OS2PC -Q ..\APPS\PHPDEV.PAS ..\BUILD\CD\PHPDEV.EXE
+IF NOT EXIST ..\BUILD\CD\PHPDEV.EXE GOTO ERREUR
+IF NOT EXIST ..\BUILD\CD\PHP\NUL MD ..\BUILD\CD\PHP
+COPY ..\IMAGE\PHP\*.* ..\BUILD\CD\PHP > NUL
 REM Python Developer (APPS\PYDEV.PAS, dossier Developer Kit, demande 226) :
 REM EDI multifenetre (MDI) de PYTHON3.EXE, menus OS/2, coloration Python ;
 REM PYTHON3.EXE dans un pseudo-terminal du noyau (Sortie, console Python) ;
@@ -1099,6 +1108,9 @@ FOR %%D IN (QBASIC CSHARP NODEJS PMREXX PICVIEW FLIGHT) DO COPY ..\BUILD\CD\%%D\
 REM exemples de Python Developer (C:\PYTHON, demande 226)
 IF NOT EXIST ..\BUILD\CDINST\PYTHON\NUL MD ..\BUILD\CDINST\PYTHON
 COPY ..\BUILD\CD\PYTHON\*.* ..\BUILD\CDINST\PYTHON > NUL
+REM exemples de PHP Developer (C:\PHP, demande 251)
+IF NOT EXIST ..\BUILD\CDINST\PHP\NUL MD ..\BUILD\CDINST\PHP
+COPY ..\BUILD\CD\PHP\*.* ..\BUILD\CDINST\PHP > NUL
 REM exemples de l'Atelier de ressources (C:\WORKSHOP)
 IF NOT EXIST ..\BUILD\CDINST\WORKSHOP\NUL MD ..\BUILD\CDINST\WORKSHOP
 COPY ..\BUILD\CD\WORKSHOP\*.* ..\BUILD\CDINST\WORKSHOP > NUL
