@@ -68,6 +68,21 @@ Program PYDEV;
   SyntaxError (Verifier la syntaxe), la colonne est tiree de la ligne du
   chapeau "^" et soulignee.
 
+  Debogueur pas a pas (demande 227) : menu Deboguer et fenetres MDI
+  Variables, Pile d'appels, Espions et Points d'arret. PYDEV lance
+  "PYTHON3 -X pydevdbg=PREFIXE fichier.py" dans le pseudo-terminal comme
+  F5 (la sortie et input() passent toujours par la fenetre Sortie) ; le
+  crochet de PYTHON3 (voir les routines Dbg* de APPS/PYTHON3.PAS) arrete
+  la machine virtuelle sur un evenement de ligne, ecrit l'etat dans
+  PREFIXE.OUT puis le drapeau PREFIXE.RDY, et attend PREFIXE.CMD et son
+  drapeau PREFIXE.CGO (points d'arret, espions, STEP/NEXT/OUT/CONT/
+  CURSOR/FRAME/DUMP). PYDEV scrute les drapeaux a la minuterie (DbgPoll) :
+  le bureau ne gele pas pendant un arret. PREFIXE vaut PYDEVDBG dans le
+  dossier de PYDEV.EXE (C:\PYDEVDBG s'il n'est pas inscriptible). Les
+  points d'arret (BpKeyA : nom du fichier en majuscules, ou #n pour un
+  fichier sans nom) suivent les lignes inserees ou supprimees (MsgShift)
+  et sont dessines dans une marge de BPW points a gauche des numeros.
+
   Editeur : lignes de 250 caracteres au plus rangees dans un bloc
   DosAllocMem qui double quand il est plein, index de lignes, annuler et
   retablir sur plusieurs niveaux (journal des modifications de lignes par
@@ -193,14 +208,23 @@ Const
   { menus contextuels et boutons des fenetres }
   CM_OUTCLR = 801; CM_OUTCOPY = 802; CM_OUTCOPYALL = 803; CM_OUTGO = 804;
   CM_TREEOPEN = 810; CM_TREEREF = 811; CM_TREERUN = 813;
+  { debogueur (demande 227) }
+  CM_DBGSTART = 901; CM_DBGINTO = 902; CM_DBGOVER = 903; CM_DBGOUT = 904;
+  CM_DBGCURSOR = 905; CM_DBGCONT = 906; CM_DBGBP = 907; CM_DBGBPCOND = 908;
+  CM_DBGBPCLR = 909; CM_DBGWATCH = 910; CM_DBGVVARS = 911; CM_DBGVSTACK = 912;
+  CM_DBGVWATCH = 913; CM_DBGVBPS = 914; CM_DBGMENU = 915; CM_DBGSTOP = 916;
+  CM_VAREXP = 920; CM_VARCOLL = 921; CM_STKGO = 922; CM_WATDEL = 923;
+  CM_WATCLR = 924; CM_WATEDIT = 925; CM_BPGO = 926; CM_BPDEL = 927;
 
   { dialogues }
   DM_SAVEAS = 1; DM_GOTO = 3; DM_ARGS = 4; DM_OPEN = 5; DM_DIR = 6;
   DM_WINLIST = 8; DM_MODULE = 9; DM_CONDA = 10; DM_PYCMD = 11;
+  DM_WATCH = 12; DM_BPCOND = 13; DM_WATEDIT = 14;
   ID_DOK = 1; ID_DCANCEL = 2; ID_DEF = 20; ID_DLIST = 21;
 
   { --- limites et dimensions --- }
-  MAXWIN = 16;                         { fenetres (sources, Sortie, console, explorateur, aide) }
+  MAXWIN = 20;                         { fenetres (sources, Sortie, console, explorateur, aide,
+                                         Variables, Pile d'appels, Espions, Points d'arret) }
   MAXLEN = 250;                        { longueur d'une ligne de source }
   SLOT = 256;                          { octets par ligne dans le bloc d'un document }
   MAXREC = 8;                          { fichiers recents }
@@ -217,6 +241,9 @@ Const
   INH = 22;                            { ligne d'entree des fenetres Sortie et Console }
   GUTC = 6;                            { colonnes des numeros de ligne }
   WK_EDIT = 1; WK_OUT = 2; WK_TREE = 3; WK_CON = 4;
+  WK_VARS = 5; WK_STACK = 6; WK_WATCH = 7; WK_BPS = 8;   { debogueur (demande 227) }
+  BPW = 12;                            { marge des points d'arret (fenetres d'edition) }
+  MAXBP = 64; MAXDV = 400; MAXDF = 64; MAXWA = 16; MAXDOPEN = 32;
   DG_NONE = 0; DG_MOVE = 1; DG_SIZE = 2; DG_VTHUMB = 3; DG_HTHUMB = 4; DG_SEL = 5;
 
   { langages de la coloration }
@@ -285,6 +312,7 @@ Type
     ShownMod : Boolean;                { etat Modifie dessine dans le titre }
     Caption : String[60];              { titre d'une fenetre sans fichier (aide...) }
     ErrLine, ErrCol : LongInt;         { ligne marquee par une erreur (0 : aucune) }
+    DbgCur : LongInt;                  { ligne ou le debogueur est arrete (0 : aucune) }
     { annuler / retablir : journaux (voir UndoBegin) }
     UMem, ULen, RMem, RLen : LongInt;
     UCurGrp : LongInt;                 { groupe en cours (action de l'utilisateur) }
@@ -303,6 +331,7 @@ Var
   ZOrd : Array[0..MAXWIN - 1] Of LongInt;  { ordre d'empilement : ZOrd[NZ-1] = active }
   NZ : LongInt;
   OutWin, TreeWin, ConWin : LongInt;   { fenetres uniques (-1 : fermees) }
+  VarWin, StkWin, WatWin, BpWin : LongInt;  { fenetres du debogueur (-1 : fermees) }
   InsMode : Boolean;
   FindText, ReplText : String;
   FindCase, FindWord : Boolean;
@@ -1027,11 +1056,95 @@ Begin
 End;
 
 
+{ --- points d'arret du debogueur (demande 227) ---
+  Un point d'arret est garde par la cle de son source (chemin complet en
+  majuscules ; '#n' pour SANSNOMn), sa ligne (1 = premiere) et une
+  condition Python facultative (texte CP850). }
+Var
+  BpN : LongInt;
+  BpKeyA : Array[0..MAXBP - 1] Of String;
+  BpLine : Array[0..MAXBP - 1] Of LongInt;
+  BpCond : Array[0..MAXBP - 1] Of String[120];
+
+Function BpKey(W : LongInt) : String;
+Begin
+  If Wins[W].FileName <> '' Then BpKey := UpStr(Wins[W].FileName)
+  Else BpKey := '#' + IStr(Wins[W].Untitled);
+End;
+
+{ indice du point d'arret de la ligne L (1 = premiere) du source W (-1 : aucun) }
+Function BpFind(W, L : LongInt) : LongInt;
+Var K : LongInt; Ky : String;
+Begin
+  BpFind := -1;
+  If BpN = 0 Then Exit;
+  Ky := BpKey(W);
+  For K := 0 To BpN - 1 Do
+    If (BpLine[K] = L) And (BpKeyA[K] = Ky) Then
+    Begin
+      BpFind := K;
+      Exit;
+    End;
+End;
+
+Procedure BpRemove(K : LongInt);
+Var J : LongInt;
+Begin
+  If (K < 0) Or (K >= BpN) Then Exit;
+  For J := K To BpN - 2 Do
+  Begin
+    BpKeyA[J] := BpKeyA[J + 1];
+    BpLine[J] := BpLine[J + 1];
+    BpCond[J] := BpCond[J + 1];
+  End;
+  Dec(BpN);
+End;
+
+{ poser (Vrai) ou enlever le point d'arret de la ligne L ; Faux si la
+  liste est pleine }
+Function BpSet(W, L : LongInt; Cond : String) : Boolean;
+Var K : LongInt;
+Begin
+  BpSet := True;
+  K := BpFind(W, L);
+  If K < 0 Then
+  Begin
+    If BpN >= MAXBP Then
+    Begin
+      BpSet := False;
+      Exit;
+    End;
+    K := BpN;
+    Inc(BpN);
+    BpKeyA[K] := BpKey(W);
+    BpLine[K] := L;
+  End;
+  BpCond[K] := Cond;
+End;
+
 { une ligne inseree (D = 1) ou supprimee (D = -1) apres la ligne I decale
-  la ligne marquee par une erreur }
+  la ligne marquee par une erreur, la ligne d'arret du debogueur et les
+  points d'arret du source }
 Procedure MsgShift(W, I, D : LongInt);
+Var K, J : LongInt; Ky : String;
 Begin
   If Wins[W].ErrLine > I + 1 Then Wins[W].ErrLine := MaxI(1, Wins[W].ErrLine + D);
+  { DocIns(W, I) : les lignes I + 1 et suivantes descendent ; DocDel(W, I) :
+    la ligne I + 1 disparait (son point d'arret remonte a la ligne I) }
+  If Wins[W].DbgCur > I Then Wins[W].DbgCur := MaxI(1, Wins[W].DbgCur + D);
+  If BpN = 0 Then Exit;
+  Ky := BpKey(W);
+  For K := 0 To BpN - 1 Do
+    If (BpKeyA[K] = Ky) And (BpLine[K] > I) Then BpLine[K] := MaxI(1, BpLine[K] + D);
+  { deux points d'arret sur la meme ligne (lignes jointes) : un seul }
+  K := 0;
+  While K < BpN Do
+  Begin
+    J := K + 1;
+    While J < BpN Do
+      If (BpKeyA[J] = BpKeyA[K]) And (BpLine[J] = BpLine[K]) Then BpRemove(J) Else Inc(J);
+    Inc(K);
+  End;
 End;
 
 { ==================================================================== }
@@ -2029,9 +2142,199 @@ Begin
     End;
 End;
 
+{ ==================================================================== }
+{ Debogueur pas a pas (demande 227) : etat recu de PYTHON3              }
+{ ==================================================================== }
+{ PYDEV lance "PYTHON3 -X pydevdbg=PREFIXE fichier.py" ; a chaque arret,
+  PYTHON3 ecrit PREFIXE.OUT (ligne d'arret, pile, variables, espions) puis
+  le drapeau PREFIXE.RDY ; PYDEV ecrit ses ordres dans PREFIXE.CMD puis le
+  drapeau PREFIXE.CGO (voir DbgLine dans APPS/PYTHON3.PAS). Les textes
+  recus sont en UTF-8 et ramenes en CP850 pour l'affichage. }
+Var
+  DbgSess : Boolean;                   { un programme tourne sous le debogueur }
+  DbgStopped : Boolean;                { ... et il est arrete sur une ligne }
+  DbgPfx : String;                     { prefixe des fichiers d'echange }
+  DbgPendGo : String;                  { ordre G en attente (drapeau CGO encore la) }
+  DbgPendNeed : Boolean;
+  DbgReason : String[20];
+  DbgStopLine, DbgSelFr : LongInt;
+  DbgStopFile : String;
+  { pile des appels (0 = cadre ou le programme est arrete) }
+  DfN : LongInt;
+  DfLine : Array[0..MAXDF - 1] Of LongInt;
+  DfFunc : Array[0..MAXDF - 1] Of String[40];
+  DfFile : Array[0..MAXDF - 1] Of String;
+  { variables : DvKind 1 = variable (V), 2 = element (C) de la variable
+    precedente }
+  DvN : LongInt;
+  DvKind : Array[0..MAXDV - 1] Of Byte;
+  DvScope : Array[0..MAXDV - 1] Of Char;
+  DvKids : Array[0..MAXDV - 1] Of LongInt;
+  DvName : Array[0..MAXDV - 1] Of String[60];
+  DvType : Array[0..MAXDV - 1] Of String[24];
+  DvVal : Array[0..MAXDV - 1] Of String;
+  { rangees affichees de la fenetre Variables : indice dans Dv*, -1 :
+    titre "Locales", -2 : titre "Globales" }
+  VrN : LongInt;
+  VrIdx : Array[0..MAXDV + 1] Of LongInt;
+  { variables developpees (portee + nom), gardees d'un arret a l'autre }
+  DOpenN : LongInt;
+  DOpen : Array[0..MAXDOPEN - 1] Of String[64];
+  { espions }
+  WaN : LongInt;
+  WaExpr : Array[0..MAXWA - 1] Of String[80];
+  WaVal : Array[0..MAXWA - 1] Of String;
+
+Function VarKey(I : LongInt) : String;
+Begin
+  VarKey := DvScope[I] + DvName[I];
+End;
+
+Function VarIsOpen(I : LongInt) : Boolean;
+Var K : LongInt; Ky : String;
+Begin
+  VarIsOpen := False;
+  Ky := VarKey(I);
+  For K := 0 To DOpenN - 1 Do
+    If DOpen[K] = Ky Then
+    Begin
+      VarIsOpen := True;
+      Exit;
+    End;
+End;
+
+{ rangees de la fenetre Variables }
+Procedure VarRows;
+Var K, Sc : LongInt; Show : Boolean;
+Begin
+  VrN := 0;
+  Sc := 0;
+  Show := False;
+  For K := 0 To DvN - 1 Do
+  Begin
+    If VrN >= MAXDV Then Break;
+    If DvKind[K] = 1 Then
+    Begin
+      { titre a chaque changement de portee }
+      If (DvScope[K] = 'L') And (Sc <> 1) Then
+      Begin
+        VrIdx[VrN] := -1; Inc(VrN); Sc := 1;
+      End
+      Else If (DvScope[K] = 'G') And (Sc <> 2) Then
+      Begin
+        VrIdx[VrN] := -2; Inc(VrN); Sc := 2;
+      End;
+      VrIdx[VrN] := K; Inc(VrN);
+      Show := (DvKids[K] > 0) And VarIsOpen(K);
+    End
+    Else If Show Then
+    Begin
+      VrIdx[VrN] := K; Inc(VrN);
+    End;
+  End;
+End;
+
+{ developper ou reduire la variable de la rangee R }
+Procedure VarToggle(R : LongInt);
+Var I, K, J : LongInt; Ky : String;
+Begin
+  If (R < 0) Or (R >= VrN) Then Exit;
+  I := VrIdx[R];
+  If I < 0 Then Exit;
+  { un element : sa variable }
+  While (I > 0) And (DvKind[I] = 2) Do Dec(I);
+  If (DvKind[I] <> 1) Or (DvKids[I] <= 0) Then Exit;
+  Ky := VarKey(I);
+  For K := 0 To DOpenN - 1 Do
+    If DOpen[K] = Ky Then
+    Begin
+      For J := K To DOpenN - 2 Do DOpen[J] := DOpen[J + 1];
+      Dec(DOpenN);
+      VarRows;
+      Exit;
+    End;
+  If DOpenN >= MAXDOPEN Then
+  Begin
+    For J := 0 To MAXDOPEN - 2 Do DOpen[J] := DOpen[J + 1];
+    DOpenN := MAXDOPEN - 1;
+  End;
+  DOpen[DOpenN] := Ky;
+  Inc(DOpenN);
+  VarRows;
+End;
+
+{ texte d'une rangee d'une fenetre du debogueur ; P : caracteres avant la
+  valeur (dessinee en bleu) }
+Function DbgRowText(Kind, I : LongInt; Var P : LongInt) : String;
+Var S : String; K : LongInt;
+Begin
+  S := ''; P := 255;
+  Case Kind Of
+    WK_VARS :
+      If (I >= 0) And (I < VrN) Then
+      Begin
+        K := VrIdx[I];
+        If K = -1 Then S := 'Locales'
+        Else If K = -2 Then S := 'Globales'
+        Else If DvKind[K] = 1 Then
+        Begin
+          If DvKids[K] > 0 Then
+          Begin
+            If VarIsOpen(K) Then S := '- ' Else S := '+ ';
+          End
+          Else S := '  ';
+          S := S + DvName[K] + ' (' + DvType[K] + ') = ';
+          P := Length(S);
+          S := S + DvVal[K];
+        End
+        Else
+        Begin
+          S := '    ' + DvName[K] + ' = ';
+          P := Length(S);
+          S := S + DvVal[K];
+        End;
+      End;
+    WK_STACK :
+      If (I >= 0) And (I < DfN) Then
+      Begin
+        If I = DbgSelFr Then S := '> ' Else S := '  ';
+        S := S + DfFunc[I] + '  ';
+        P := Length(S);
+        S := S + NameOf(DfFile[I]) + ':' + IStr(DfLine[I]);
+      End;
+    WK_WATCH :
+      If (I >= 0) And (I < WaN) Then
+      Begin
+        S := WaExpr[I] + ' = ';
+        P := Length(S);
+        If DbgStopped Then S := S + WaVal[I] Else S := S + Acc('(^evalu^e ^a l''arr^xt)');
+      End;
+    WK_BPS :
+      If (I >= 0) And (I < BpN) Then
+      Begin
+        If BpKeyA[I][1] = '#' Then S := 'SANSNOM' + Copy(BpKeyA[I], 2, 10)
+        Else S := NameOf(BpKeyA[I]);
+        S := S + ':' + IStr(BpLine[I]);
+        If BpCond[I] <> '' Then
+        Begin
+          S := S + '  si ';
+          P := Length(S);
+          S := S + BpCond[I];
+        End;
+      End;
+  End;
+  DbgRowText := S;
+End;
+
+{ fenetre du debogueur ? }
+Function IsDbgWin(W : LongInt) : Boolean;
+Begin
+  IsDbgWin := (W >= 0) And (W < MAXWIN) And (Wins[W].Kind >= WK_VARS) And (Wins[W].Kind <= WK_BPS);
+End;
+
 Function IsList(W : LongInt) : Boolean;
 Begin
-  IsList := Wins[W].Kind = WK_TREE;
+  IsList := (Wins[W].Kind = WK_TREE) Or IsDbgWin(W);
 End;
 
 { fenetre de sortie (Sortie ou Console Python) ? }
@@ -2043,7 +2346,8 @@ End;
 { la fenetre a-t-elle une rangee de boutons sous son titre ? }
 Function HasStrip(W : LongInt) : Boolean;
 Begin
-  HasStrip := Wins[W].Kind <> WK_EDIT;
+  { la Pile d'appels n'a pas de boutons (double-clic : aller au cadre) }
+  HasStrip := (Wins[W].Kind <> WK_EDIT) And (Wins[W].Kind <> WK_STACK);
 End;
 
 { en-tete de colonnes d'une liste ('' : aucun) }
@@ -2076,10 +2380,12 @@ Begin
   If IsOut(W) Then Y2 := Y2 - INH;
 End;
 
-{ largeur des numeros de ligne }
+{ largeur de la marge (points d'arret, demande 227) et des numeros de ligne }
 Function GutW(W : LongInt) : LongInt;
 Begin
-  If ShowLines And (Wins[W].Kind = WK_EDIT) And (Wins[W].Caption = '') Then GutW := GUTC * CHW Else GutW := 0;
+  If (Wins[W].Kind <> WK_EDIT) Or (Wins[W].Caption <> '') Then GutW := 0
+  Else If ShowLines Then GutW := BPW + GUTC * CHW
+  Else GutW := BPW;
 End;
 
 { abscisse du premier caractere affiche }
@@ -2109,6 +2415,10 @@ Begin
   Case Wins[W].Kind Of
     WK_OUT, WK_CON : ContentLines := OutN;
     WK_TREE : ContentLines := TrN;
+    WK_VARS : ContentLines := VrN;
+    WK_STACK : ContentLines := DfN;
+    WK_WATCH : ContentLines := WaN;
+    WK_BPS : ContentLines := BpN;
   Else
     ContentLines := Wins[W].NLines;
   End;
@@ -2157,6 +2467,14 @@ Begin
         T := 'Console Python';
         If ConBusy Then T := T + Acc(' (en cours)') Else T := T + Acc(' (arr^et^ee)');
       End;
+    WK_VARS :
+      Begin
+        T := 'Variables';
+        If DbgStopped And (DbgSelFr >= 0) And (DbgSelFr < DfN) Then T := T + ' - ' + DfFunc[DbgSelFr];
+      End;
+    WK_STACK : T := 'Pile d''appels';
+    WK_WATCH : T := 'Espions';
+    WK_BPS : T := Acc('Points d''arr^xt');
   Else
     If Wins[W].Caption <> '' Then T := Wins[W].Caption
     Else If Wins[W].FileName = '' Then T := 'SANSNOM' + IStr(Wins[W].Untitled) + UntExt(W)
@@ -2381,7 +2699,7 @@ End;
 { ==================================================================== }
 
 Const
-  NICON = 21;
+  NICON = 26;
   IC_TFOLDER = 15; IC_TFOLDOPEN = 16; IC_TPY = 17; IC_TCFG = 18; IC_TMD = 19; IC_TFILE = 20;
   { couleurs des icones : . fond du bouton, k noir, w blanc, g gris fonce,
     l gris clair, b bleu fonce, B bleu, r rouge fonce, R rouge, y jaune,
@@ -2494,12 +2812,39 @@ Const
     '................', '..kkkkkkkk......', '..kwwwwwwkk.....', '..kwwwwwwkwk....',
     '..kwwwwwwkkkk...', '..kwwwwwwwwwk...', '..kwggggggwwk...', '..kwwwwwwwwwk...',
     '..kwggggggwwk...', '..kwwwwwwwwwk...', '..kwggggggwwk...', '..kwwwwwwwwwk...',
-    '..kwgggwwwwwk...', '..kwwwwwwwwwk...', '..kkkkkkkkkkk...', '................');
+    '..kwgggwwwwwk...', '..kwwwwwwwwwk...', '..kkkkkkkkkkk...', '................',
+    { 21 Deboguer : demarrer ou continuer (demande 227) }
+    '................', '.nn.............', '.nGn............', '.nGGn...........',
+    '.nGGGn..........', '.nGGGGn.........', '.nGGGGGn........', '.nGGGGGGn.......',
+    '.nGGGGGn..rrrr..', '.nGGGGn..rRRRRr.', '.nGGGn...rRwRRr.', '.nGGn....rRRRRr.',
+    '.nGn.....rRRRRr.', '.nn.......rrrr..', '................', '................',
+    { 22 Pas a pas detaille (F7) }
+    '................', '......BB........', '......BB........', '......BB........',
+    '......BB........', '...BBBBBBBB.....', '....BBBBBB......', '.....BBBB.......',
+    '......BB........', '................', '..kkkkkkkkkkkk..', '................',
+    '..gggggggggg....', '................', '..gggggggg......', '................',
+    { 23 Pas a pas principal (F8) }
+    '................', '....BBBBBB......', '...BB....BB.....', '..BB......BB....',
+    '..BB......BB....', '..BB....BBBBBB..', '..BB.....BBBB...', '..........BB....',
+    '................', '................', '..kkkkkkkkkkkk..', '................',
+    '..gggggggggg....', '................', '..gggggggg......', '................',
+    { 24 Sortir de la fonction (Maj+F8) }
+    '................', '......BB........', '.....BBBB.......', '....BBBBBB......',
+    '...BBBBBBBB.....', '......BB........', '......BB........', '......BB........',
+    '......BB........', '................', '..gggggggggggg..', '................',
+    '..kkkkkkkkkk....', '................', '..gggggggg......', '................',
+    { 25 Point darret (F9) }
+    '................', '................', '.....rrrrrr.....', '....rRRRRRRr....',
+    '...rRRRRRRRRr...', '..rRRwwRRRRRRr..', '..rRRwRRRRRRRr..', '..rRRRRRRRRRRr..',
+    '..rRRRRRRRRRRr..', '..rRRRRRRRRRRr..', '..rRRRRRRRRRRr..', '...rRRRRRRRRr...',
+    '....rRRRRRRr....', '.....rrrrrr.....', '................', '................');
   { barre d'outils : commande (0 : separateur) et icone }
-  NTB = 19;
+  NTB = 25;
   TbCmd : Array[0..NTB - 1] Of LongInt = (CM_NEW, CM_OPEN, CM_SAVE, 0, CM_CUT, CM_COPY, CM_PASTE, 0,
-    CM_UNDO, CM_REDO, CM_FIND, 0, CM_RUNFILE, CM_CHECK, CM_STOP, 0, CM_CONSOLE, CM_VOUT, CM_ZCONDA);
-  TbIco : Array[0..NTB - 1] Of LongInt = (0, 1, 2, -1, 3, 4, 5, -1, 6, 7, 8, -1, 9, 13, 11, -1, 10, 12, 14);
+    CM_UNDO, CM_REDO, CM_FIND, 0, CM_RUNFILE, CM_CHECK, CM_STOP, 0, CM_DBGSTART, CM_DBGINTO, CM_DBGOVER,
+    CM_DBGOUT, CM_DBGBP, 0, CM_CONSOLE, CM_VOUT, CM_ZCONDA);
+  TbIco : Array[0..NTB - 1] Of LongInt = (0, 1, 2, -1, 3, 4, 5, -1, 6, 7, 8, -1, 9, 13, 11, -1, 21, 22, 23,
+    24, 25, -1, 10, 12, 14);
   TbBtnW = 24; TbBtnH = 22; TbSepW = 8;
 
 Var
@@ -2575,13 +2920,33 @@ Var
   RunState : String[40];               { etat affiche : Pret, En cours, Termine }
 
 { une ligne de texte de la fenetre d'edition W }
+{ point d'arret : disque rouge dans la marge (condition : barre blanche) }
+Procedure PaintBpMark(Hps, X, Y : LongInt; Cond : Boolean);
+Begin
+  FillR(Hps, X + 5, Y + 3, X + 8, Y + 13, CLR_RED);
+  FillR(Hps, X + 4, Y + 4, X + 9, Y + 12, CLR_RED);
+  FillR(Hps, X + 3, Y + 5, X + 10, Y + 11, CLR_RED);
+  If Cond Then FillR(Hps, X + 4, Y + 7, X + 9, Y + 9, CLR_WHITE);
+End;
+
+{ ligne ou le programme est arrete : fleche jaune bordee de noir }
+Procedure PaintCurMark(Hps, X, Y : LongInt);
+Var K : LongInt;
+Begin
+  For K := 0 To 5 Do DrawLn(Hps, X + 3 + K, Y + 3 + K, X + 3 + K, Y + 13 - K, CLR_BLACK);
+  For K := 1 To 3 Do DrawLn(Hps, X + 3 + K, Y + 5 + K, X + 3 + K, Y + 11 - K, CLR_YELLOW);
+End;
+
 Procedure PaintLine(Hps, W, I, X1, Y, X2 : LongInt; Active : Boolean);
 Var S, Run : String; K, C0, Fg, Bg, Fg0, Bg0, X, NC, Lc, G, Mk, MC, E, PBg : LongInt;
-  Sel : Boolean;
+  Sel, Cur : Boolean;
 Begin
   G := GutW(W);
   PBg := ThemeBg[Theme];
   If Wins[W].Caption <> '' Then PBg := CLR_WHITE;
+  { ligne ou le debogueur est arrete : fond jaune }
+  Cur := (Wins[W].DbgCur > 0) And (I = Wins[W].DbgCur - 1);
+  If Cur Then PBg := CLR_YELLOW;
   FillR(Hps, X1 + G, Y, X2, Y + CHH, PBg);
   Mk := 0; MC := 0;
   If (Wins[W].ErrLine > 0) And (I = Wins[W].ErrLine - 1) Then
@@ -2589,18 +2954,30 @@ Begin
     Mk := 1;
     MC := Wins[W].ErrCol;
   End;
-  { numeros de ligne (ligne en erreur : fond rouge) }
+  { marge des points d'arret, puis numeros de ligne (ligne en erreur :
+    fond rouge) }
   If G > 0 Then
   Begin
     Fg := CLR_DARKGRAY; Bg := CLR_PALEGRAY;
     If Theme = 1 Then Bg := CLR_WHITE;
-    If Mk = 1 Then Begin Fg := CLR_WHITE; Bg := CLR_RED; End;
-    FillR(Hps, X1, Y, X1 + G, Y + CHH, Bg);
+    FillR(Hps, X1, Y, X1 + BPW, Y + CHH, Bg);
     If I < Wins[W].NLines Then
     Begin
-      S := IStr(I + 1);
-      TextAt(Hps, X1 + G - CHW - Length(S) * CHW, Y, X1 + G, S, Fg, Bg);
+      K := BpFind(W, I + 1);
+      If K >= 0 Then PaintBpMark(Hps, X1, Y, BpCond[K] <> '');
+      If Cur Then PaintCurMark(Hps, X1, Y);
     End;
+    If Mk = 1 Then Begin Fg := CLR_WHITE; Bg := CLR_RED; End;
+    If G > BPW Then
+    Begin
+      FillR(Hps, X1 + BPW, Y, X1 + G, Y + CHH, Bg);
+      If I < Wins[W].NLines Then
+      Begin
+        S := IStr(I + 1);
+        TextAt(Hps, X1 + G - CHW - Length(S) * CHW, Y, X1 + G, S, Fg, Bg);
+      End;
+    End
+    Else If Mk = 1 Then FillR(Hps, X1 + BPW - 3, Y, X1 + BPW, Y + CHH, CLR_RED);
   End
   Else If Mk > 0 Then FillR(Hps, X1, Y, X1 + 3, Y + CHH, CLR_RED);
   If I >= Wins[W].NLines Then Exit;
@@ -2778,7 +3155,7 @@ End;
 
 { une rangee d'une liste (explorateur, scripts, dependances) }
 Procedure PaintListRow(Hps, W, I, X1, Y, X2 : LongInt; Active : Boolean);
-Var Fg, Bg, X, Lc : LongInt; S : String;
+Var Fg, Bg, X, Lc, P, VC : LongInt; S : String;
 Begin
   Bg := CLR_WHITE; Fg := CLR_BLACK;
   If (I < ContentLines(W)) And (I = Wins[W].CY) Then
@@ -2806,6 +3183,36 @@ Begin
         FillR(Hps, MaxI(X1, X - 2), Y, MinI(X2, X + Length(S) * CHW + 2), Y + CHH, Bg);
         If X >= X1 Then TextAt(Hps, X, Y, X2, S, Fg, Bg);
       End;
+    WK_VARS, WK_STACK, WK_WATCH, WK_BPS :
+      Begin
+        S := DbgRowText(Wins[W].Kind, I, P);
+        { titres Locales / Globales }
+        If (Wins[W].Kind = WK_VARS) And (VrIdx[I] < 0) And (Bg = CLR_WHITE) Then
+        Begin
+          Bg := CLR_PALEGRAY; Fg := CLR_DARKBLUE;
+        End;
+        { cadres de la bibliotheque figee : en gris }
+        If (Wins[W].Kind = WK_STACK) And (Bg = CLR_WHITE) And (Copy(DfFile[I], 1, 1) = '<') Then Fg := CLR_DARKGRAY;
+        FillR(Hps, X1, Y, X2, Y + CHH, Bg);
+        S := Copy(S, Lc + 1, 255);
+        P := P - Lc;
+        X := X1 + 4;
+        If (P > 0) And (P < Length(S)) Then
+        Begin
+          TextAt(Hps, X, Y, X2, Copy(S, 1, P), Fg, Bg);
+          If Bg = CLR_DARKBLUE Then VC := CLR_WHITE Else VC := CLR_DARKBLUE;
+          TextAt(Hps, X + P * CHW, Y, X2, Copy(S, P + 1, 255), VC, Bg);
+        End
+        Else If P <= 0 Then
+        Begin
+          If Bg = CLR_DARKBLUE Then VC := CLR_WHITE Else VC := CLR_DARKBLUE;
+          TextAt(Hps, X, Y, X2, S, VC, Bg);
+        End
+        Else TextAt(Hps, X, Y, X2, S, Fg, Bg);
+        { pile : le cadre montre en gras (souligne) }
+        If (Wins[W].Kind = WK_STACK) And (I = DbgSelFr) Then
+          DrawLn(Hps, X, Y + CHH - 2, MinI(X2 - 1, X + Length(S) * CHW), Y + CHH - 2, Fg);
+      End;
   End;
 End;
 
@@ -2816,6 +3223,7 @@ Begin
     WK_OUT : StripCount := 4;
     WK_CON : StripCount := 4;
     WK_TREE : StripCount := 4;
+    WK_VARS, WK_WATCH, WK_BPS : StripCount := 2;
   Else
     StripCount := 0;
   End;
@@ -2846,6 +3254,21 @@ Begin
         2 : Begin Lbl := 'Actualiser'; Cmd := CM_TREEREF; End;
         3 : Begin Lbl := 'Fermer'; Cmd := CM_DIRCLOSE; End;
       End;
+    WK_VARS :
+      Case K Of
+        0 : Begin Lbl := Acc('D^evelopper'); Cmd := CM_VAREXP; End;
+        1 : Begin Lbl := Acc('Tout r^eduire'); Cmd := CM_VARCOLL; End;
+      End;
+    WK_WATCH :
+      Case K Of
+        0 : Begin Lbl := 'Ajouter'; Cmd := CM_DBGWATCH; End;
+        1 : Begin Lbl := 'Enlever'; Cmd := CM_WATDEL; End;
+      End;
+    WK_BPS :
+      Case K Of
+        0 : Begin Lbl := Acc('Aller ^a'); Cmd := CM_BPGO; End;
+        1 : Begin Lbl := 'Enlever'; Cmd := CM_BPDEL; End;
+      End;
   End;
 End;
 
@@ -2874,6 +3297,10 @@ Begin
     CM_OUTCLR, CM_OUTCOPYALL : StripEnabled := OutN > 0;
     CM_TREEOPEN, CM_TREERUN : StripEnabled := TrN > 0;
     CM_TREEREF, CM_DIRCLOSE : StripEnabled := ProjDir <> '';
+    CM_VAREXP : StripEnabled := VrN > 0;
+    CM_VARCOLL : StripEnabled := (DOpenN > 0) And (VrN > 0);
+    CM_WATDEL : StripEnabled := WaN > 0;
+    CM_BPGO, CM_BPDEL : StripEnabled := BpN > 0;
   Else
     StripEnabled := True;
   End;
@@ -2978,6 +3405,11 @@ Begin
       WK_OUT : S := Acc('La sortie des programmes Python (print, erreurs) s''affiche ici.');
       WK_CON : S := Acc('Console Python : Entr^ee pour la d^emarrer.');
       WK_TREE : S := Acc('Aucun dossier : Fichier, Ouvrir un dossier...');
+      WK_VARS : If DbgStopped Then S := Acc('(aucune variable dans ce cadre)')
+                Else If DbgSess Then S := Acc('(programme en cours)') Else S := Acc('F7 ou F8 : d^emarrer pas ^a pas.');
+      WK_STACK : If DbgSess Then S := Acc('(programme en cours)') Else S := Acc('(aucun programme arr^xt^e)');
+      WK_WATCH : S := Acc('Ctrl+W : ajouter un espion.');
+      WK_BPS : S := Acc('F9 : point d''arr^xt sur la ligne.');
     End;
     TextAt(Hps, X1 + 6, Y1 + 4, X2, S, CLR_DARKGRAY, CLR_WHITE);
   End;
@@ -3144,12 +3576,17 @@ Begin
     CM_UNDO : TbHint := 'Annuler (Ctrl+Z)';
     CM_REDO : TbHint := Acc('R^etablir (Ctrl+Y)');
     CM_FIND : TbHint := 'Rechercher (Ctrl+F)';
-    CM_RUNFILE : TbHint := Acc('Ex^ecuter le fichier : python fichier.py (F5)');
+    CM_RUNFILE : TbHint := Acc('Ex^ecuter le fichier : python fichier.py (F5 ; sous le d^ebogueur s''il y a un point d''arr^xt)');
     CM_CHECK : TbHint := Acc('V^erifier la syntaxe : python -m py_compile (Ctrl+F9)');
     CM_STOP : TbHint := Acc('Arr^xter le programme (Maj+F5)');
     CM_CONSOLE : TbHint := 'Console Python (F11)';
     CM_VOUT : TbHint := Acc('Fen^xtre Sortie (F12)');
     CM_ZCONDA : TbHint := 'ZeroConda : environnements et paquets';
+    CM_DBGSTART : TbHint := Acc('D^eboguer : d^emarrer ou continuer jusqu''au point d''arr^xt (Maj+F7, F5)');
+    CM_DBGINTO : TbHint := Acc('Pas ^a pas d^etaill^e : entrer dans les fonctions (F7)');
+    CM_DBGOVER : TbHint := Acc('Pas ^a pas principal : ligne suivante (F8)');
+    CM_DBGOUT : TbHint := Acc('Sortir de la fonction (Maj+F8)');
+    CM_DBGBP : TbHint := Acc('Point d''arr^xt sur la ligne du curseur (F9)');
   Else
     TbHint := '';
   End;
@@ -3175,7 +3612,14 @@ Begin
     I := TbIco[K];
     If (TbCmd[K] = CM_STOP) And Not (RunBusy Or ConBusy) Then
       FillR(Hps, X + 8, 10, X + 16, 3 + TbBtnH - 7, CLR_DARKGRAY)
-    Else DrawIcon(Hps, I, X + 4, 6);
+    Else
+    Begin
+      DrawIcon(Hps, I, X + 4, 6);
+      { debogueur : boutons sans effet dans l'etat present, hachures grises }
+      If ((TbCmd[K] = CM_DBGOUT) And Not DbgStopped) Or
+         (((TbCmd[K] = CM_DBGSTART) Or (TbCmd[K] = CM_DBGINTO) Or (TbCmd[K] = CM_DBGOVER)) And DbgSess And Not DbgStopped) Then
+        For I := 0 To 7 Do DrawLn(Hps, X + 4 + I * 2, 6, X + 4 + I * 2, 21, CLR_PALEGRAY);
+    End;
   End;
   { dossier ouvert a droite de la barre }
   If ProjDir <> '' Then
@@ -3399,7 +3843,28 @@ End;
 
 { zone laissee aux sources : a droite de l'explorateur range a gauche,
   au-dessus de la Sortie rangee en bas }
+{ bord gauche de la colonne des fenetres du debogueur (0 : aucune) }
+Function DbgColX : LongInt;
+Var K, W : LongInt;
+Begin
+  DbgColX := 0;
+  For K := 0 To 2 Do
+  Begin
+    Case K Of
+      0 : W := VarWin;
+      1 : W := StkWin;
+    Else W := WatWin;
+    End;
+    If WinOpen(W) And Not Wins[W].Max And (Wins[W].X > CW Div 2) Then
+    Begin
+      DbgColX := Wins[W].X;
+      Exit;
+    End;
+  End;
+End;
+
 Procedure EditArea(Var AX, AY, AW, AH : LongInt);
+Var K : LongInt;
 Begin
   AX := 0; AY := 0; AW := CW; AH := AreaH;
   If WinOpen(TreeWin) And Not Wins[TreeWin].Max And (Wins[TreeWin].X < 8) And (Wins[TreeWin].W < CW Div 2) Then
@@ -3408,7 +3873,12 @@ Begin
     AH := Wins[OutWin].Y;
   If WinOpen(ConWin) And Not Wins[ConWin].Max And (Wins[ConWin].Y > AreaH Div 3) And (Wins[ConWin].Y < AH) Then
     AH := Wins[ConWin].Y;
+  If WinOpen(BpWin) And Not Wins[BpWin].Max And (Wins[BpWin].Y > AreaH Div 3) And (Wins[BpWin].Y < AH) Then
+    AH := Wins[BpWin].Y;
   AW := CW - AX;
+  { colonne du debogueur a droite (demande 227) }
+  K := DbgColX;
+  If (K > 0) And (K > AX) Then AW := K - AX;
   If AW < 200 Then Begin AX := 0; AW := CW; End;
   If AH < 120 Then AH := AreaH;
 End;
@@ -3902,7 +4372,7 @@ Begin
   OpenDoc := -1;
   N := Trim(N);
   If N = '' Then Exit;
-  If Not HasExt(N) And Not FileExists(N) Then N := N + '.js';
+  If Not HasExt(N) And Not FileExists(N) Then N := N + '.py';
   N := FullPath(N);
   W := FindDoc(N);
   If W >= 0 Then
@@ -3944,6 +4414,10 @@ Begin
   If W = OutWin Then OutWin := -1;
   If W = TreeWin Then TreeWin := -1;
   If W = ConWin Then ConWin := -1;
+  If W = VarWin Then VarWin := -1;
+  If W = StkWin Then StkWin := -1;
+  If W = WatWin Then WatWin := -1;
+  If W = BpWin Then BpWin := -1;
   If Wins[W].Kind = WK_EDIT Then DocFree(W);
   Wins[W].Used := False;
   ZRemove(W);
@@ -3992,28 +4466,78 @@ Begin
 End;
 
 { ranger les fenetres d'outils : explorateur a gauche, Sortie et
-  Console Python en bas (cote a cote quand les deux sont ouvertes) }
+  Console Python en bas (cote a cote quand les deux sont ouvertes) ;
+  fenetres du debogueur (demande 227) dans une colonne a droite, sur
+  toute la hauteur (Variables : la moitie) }
 Procedure DockTools;
-Var LW, OH, OW : LongInt;
+Var LW, OH, OW, RW, BW, N, Sh, K, W, Y, H : LongInt;
 Begin
   LW := MinI(184, CW Div 3);
   OH := MaxI(150, AreaH * 4 Div 10);
-  If WinOpen(OutWin) And WinOpen(ConWin) Then OW := CW Div 2 Else OW := CW;
-  If WinOpen(OutWin) Then
+  N := 0; Sh := 0;
+  { colonne de droite : Variables (double part), Pile d'appels, Espions ;
+    la liste des points d'arret va dans la bande du bas, a cote de la
+    Sortie et de la Console }
+  For K := 0 To 2 Do
   Begin
-    Wins[OutWin].Max := False;
-    Wins[OutWin].X := 0; Wins[OutWin].W := OW;
-    Wins[OutWin].H := OH;
-    Wins[OutWin].Y := AreaH - OH;
+    Case K Of
+      0 : W := VarWin;
+      1 : W := StkWin;
+    Else W := WatWin;
+    End;
+    If WinOpen(W) Then
+    Begin
+      Inc(N);
+      If K = 0 Then Sh := Sh + 2 Else Sh := Sh + 1;
+    End;
   End;
-  If WinOpen(ConWin) Then
+  If N > 0 Then RW := MinI(264, CW * 3 Div 8) Else RW := 0;
+  Y := 0;
+  For K := 0 To 2 Do
   Begin
-    Wins[ConWin].Max := False;
-    Wins[ConWin].X := CW - OW; Wins[ConWin].W := OW;
-    Wins[ConWin].H := OH;
-    Wins[ConWin].Y := AreaH - OH;
+    Case K Of
+      0 : W := VarWin;
+      1 : W := StkWin;
+    Else W := WatWin;
+    End;
+    If WinOpen(W) Then
+    Begin
+      If K = 0 Then H := (AreaH * 2) Div Sh Else H := AreaH Div Sh;
+      Dec(N);
+      If N = 0 Then H := AreaH - Y;
+      Wins[W].Max := False;
+      Wins[W].X := CW - RW; Wins[W].W := RW;
+      Wins[W].Y := Y; Wins[W].H := H;
+      Y := Y + H;
+    End;
   End;
-  If Not WinOpen(OutWin) And Not WinOpen(ConWin) Then OH := 0;
+  BW := CW - RW;
+  { bande du bas : Sortie, Console, Points d'arret, de gauche a droite }
+  N := 0;
+  If WinOpen(OutWin) Then Inc(N);
+  If WinOpen(ConWin) Then Inc(N);
+  If WinOpen(BpWin) Then Inc(N);
+  If N > 0 Then OW := BW Div N Else OW := BW;
+  Y := 0;
+  For K := 0 To 2 Do
+  Begin
+    Case K Of
+      0 : W := OutWin;
+      1 : W := ConWin;
+    Else W := BpWin;
+    End;
+    If WinOpen(W) Then
+    Begin
+      Dec(N);
+      Wins[W].Max := False;
+      Wins[W].X := Y;
+      If N = 0 Then Wins[W].W := BW - Y Else Wins[W].W := OW;
+      Wins[W].H := OH;
+      Wins[W].Y := AreaH - OH;
+      Y := Y + OW;
+    End;
+  End;
+  If Not WinOpen(OutWin) And Not WinOpen(ConWin) And Not WinOpen(BpWin) Then OH := 0;
   If WinOpen(TreeWin) Then
   Begin
     Wins[TreeWin].Max := False;
@@ -5429,9 +5953,12 @@ Begin
 End;
 
 { arreter le programme en cours (Maj+F5) }
+Procedure DbgEnd; Forward;
+
 Procedure RunStop;
 Begin
   If Not RunBusy Then Exit;
+  DbgEnd;
   SelChan(0);
   PtyClose(0);
   RunBusy := False;
@@ -5629,6 +6156,7 @@ Begin
   SelChan(0);
   PtyClose(0);
   RunBusy := False;
+  DbgEnd;
   OutAttr := 0;
   If (OutN > 0) And (OutCol > 0) Then OutNextRow;
   RunEndT := KTicks;
@@ -6212,6 +6740,427 @@ Begin
   Redraw;
 End;
 
+{ ==================================================================== }
+{ Debogueur pas a pas (demande 227) : echanges avec PYTHON3              }
+{ ==================================================================== }
+Var
+  DbgNav : Boolean;                    { aller a la ligne d'arret a la prochaine reponse }
+  DbgRunW : LongInt;                   { source lance sous le debogueur }
+  DbgEditIdx, DbgBpW, DbgBpL : LongInt;  { espion ou point d'arret en cours de modification }
+
+Procedure DelFile(N : String);
+Var F : File;
+Begin
+  Assign(F, N);
+  {$I-} Erase(F); {$I+}
+  If IOResult <> 0 Then ;
+End;
+
+{ ecrire PREFIXE.CMD (points d'arret, espions, ordre Go) puis le drapeau
+  PREFIXE.CGO ; si PYTHON3 n'a pas encore lu l'ordre precedent, l'ordre
+  attend la minuterie suivante }
+Procedure DbgWriteCmd(Go : String);
+Var K : LongInt; F : File;
+Begin
+  If FileExists(DbgPfx + '.CGO') Then
+  Begin
+    DbgPendNeed := True;
+    If Go <> '' Then DbgPendGo := Go;
+    Exit;
+  End;
+  DbgPendNeed := False;
+  DbgPendGo := '';
+  If Not WOpen(DbgPfx + '.CMD') Then Exit;
+  WRaw('B' + Chr(10));
+  For K := 0 To BpN - 1 Do
+    If BpKeyA[K][1] <> '#' Then
+      WRaw('B' + Chr(9) + CpToU8(BpKeyA[K]) + Chr(9) + IStr(BpLine[K]) + Chr(9) + CpToU8(BpCond[K]) + Chr(10));
+  WRaw('W' + Chr(10));
+  For K := 0 To WaN - 1 Do WRaw('W' + Chr(9) + CpToU8(WaExpr[K]) + Chr(10));
+  If Go <> '' Then WRaw('G' + Chr(9) + CpToU8(Go) + Chr(10));
+  If WClose Then ;
+  Assign(F, DbgPfx + '.CGO');
+  {$I-} Rewrite(F, 1); {$I+}
+  If IOResult = 0 Then
+  Begin
+    Close(F);
+    If IOResult <> 0 Then ;
+  End;
+End;
+
+{ points d'arret ou espions changes : PYTHON3 les recoit (arrete : il
+  renvoie aussi l'etat, pour les espions) }
+Procedure DbgUpdate;
+Begin
+  If Not DbgSess Then Exit;
+  If DbgStopped Then DbgWriteCmd('DUMP') Else DbgWriteCmd('');
+End;
+
+{ chemin complet d'un fichier nomme par PYTHON3 (relatif au repertoire
+  du programme) }
+Function DbgPath(F : String) : String;
+Begin
+  If (F = '') Or (F[1] = '<') Then DbgPath := F
+  Else If ((Length(F) >= 2) And (F[2] = ':')) Or (F[1] = '\') Then DbgPath := FullPath(F)
+  Else DbgPath := FullPath(RunDir + F);
+End;
+
+{ champ suivant (tabulation) de S a partir de P }
+Function TabField(Const S : String; Var P : LongInt) : String;
+Var Q : LongInt;
+Begin
+  Q := P;
+  While (Q <= Length(S)) And (S[Q] <> Chr(9)) Do Inc(Q);
+  TabField := Copy(S, P, Q - P);
+  P := Q + 1;
+End;
+
+Function U8Cp(S : String) : String;
+Var L : Boolean;
+Begin
+  L := False;
+  U8Cp := U8ToCp(S, L);
+End;
+
+Function ValI(S : String) : LongInt;
+Var V, E : LongInt;
+Begin
+  Val(S, V, E);
+  If E <> 0 Then V := 0;
+  ValI := V;
+End;
+
+{ lire une ligne de PREFIXE.OUT (sans la fin de ligne) dans l'etat }
+Procedure DbgParseLine(S : String);
+Var P, NW : LongInt; K, A : String;
+Begin
+  If S = '' Then Exit;
+  P := 1;
+  K := TabField(S, P);
+  If K = 'S' Then
+  Begin
+    DbgReason := TabField(S, P);
+    DbgStopLine := ValI(TabField(S, P));
+    DbgSelFr := ValI(TabField(S, P));
+    DbgStopFile := U8Cp(Copy(S, P, 255));
+  End
+  Else If (K = 'F') And (DfN < MAXDF) Then
+  Begin
+    A := TabField(S, P);
+    DfLine[DfN] := ValI(TabField(S, P));
+    DfFunc[DfN] := U8Cp(TabField(S, P));
+    DfFile[DfN] := U8Cp(Copy(S, P, 255));
+    Inc(DfN);
+  End
+  Else If ((K = 'V') Or (K = 'C')) And (DvN < MAXDV) Then
+  Begin
+    If K = 'V' Then
+    Begin
+      DvKind[DvN] := 1;
+      A := TabField(S, P);
+      If A = '' Then A := 'L';
+      DvScope[DvN] := A[1];
+      DvKids[DvN] := ValI(TabField(S, P));
+    End
+    Else
+    Begin
+      { element sans variable : ignore }
+      If DvN = 0 Then Exit;
+      DvKind[DvN] := 2;
+      DvScope[DvN] := DvScope[DvN - 1];
+      DvKids[DvN] := -1;
+    End;
+    DvName[DvN] := U8Cp(TabField(S, P));
+    DvType[DvN] := U8Cp(TabField(S, P));
+    DvVal[DvN] := U8Cp(Copy(S, P, 255));
+    Inc(DvN);
+  End
+  Else If K = 'W' Then
+  Begin
+    A := U8Cp(TabField(S, P));
+    For NW := 0 To WaN - 1 Do
+      If WaExpr[NW] = A Then WaVal[NW] := U8Cp(Copy(S, P, 255));
+  End;
+End;
+
+Procedure DbgClearState;
+Var K : LongInt;
+Begin
+  DfN := 0; DvN := 0; VrN := 0;
+  DbgSelFr := 0;
+  For K := 0 To MAXWIN - 1 Do
+    If Wins[K].Used Then Wins[K].DbgCur := 0;
+End;
+
+{ ouvrir les fenetres du debogueur (Variables, Pile d'appels, Espions)
+  sans les mettre devant le source }
+Procedure DbgShowWins;
+Var W, K, V : LongInt; Chg : Boolean;
+Begin
+  W := SrcWin;
+  Chg := False;
+  For K := 0 To 2 Do
+  Begin
+    Case K Of
+      0 : V := VarWin;
+      1 : V := StkWin;
+    Else V := WatWin;
+    End;
+    If Not WinOpen(V) Then
+    Begin
+      Case K Of
+        0 : V := NewWin(WK_VARS);
+        1 : V := NewWin(WK_STACK);
+      Else V := NewWin(WK_WATCH);
+      End;
+      If V >= 0 Then
+      Begin
+        Activate(V);
+        Chg := True;
+      End;
+      Case K Of
+        0 : VarWin := V;
+        1 : StkWin := V;
+      Else WatWin := V;
+      End;
+    End;
+  End;
+  If Chg Then
+  Begin
+    DockTools;
+    FitEdits;
+    UpdateWinMenu;
+  End;
+  If WinOpen(W) Then Activate(W);
+End;
+
+{ fenetre du debogueur seule (menu Deboguer, Fenetres) }
+Procedure DbgShowOne(Kind : LongInt);
+Begin
+  Case Kind Of
+    WK_VARS : If ToolWin(VarWin, WK_VARS) >= 0 Then ;
+    WK_STACK : If ToolWin(StkWin, WK_STACK) >= 0 Then ;
+    WK_WATCH : If ToolWin(WatWin, WK_WATCH) >= 0 Then ;
+    WK_BPS : If ToolWin(BpWin, WK_BPS) >= 0 Then ;
+  End;
+  Redraw;
+End;
+
+{ aller a la ligne L du fichier F (ouvert au besoin) ; Cur : marquer la
+  ligne ou le programme est arrete }
+Function DbgGoTo(F : String; L : LongInt; Cur : Boolean) : LongInt;
+Var W : LongInt;
+Begin
+  DbgGoTo := -1;
+  If (F = '') Or (F[1] = '<') Then Exit;
+  F := DbgPath(F);
+  W := FindDoc(F);
+  If W < 0 Then W := OpenDoc(F, True);
+  If W < 0 Then Exit;
+  If Cur Then Wins[W].DbgCur := L;
+  Activate(W);
+  GotoLineCol(W, L, 1);
+  UpdateWinMenu;
+  DbgGoTo := W;
+End;
+
+{ PREFIXE.RDY : PYTHON3 est arrete, PREFIXE.OUT decrit l'etat }
+Procedure DbgReadOut;
+Var S, R : String; K : LongInt;
+Begin
+  If Not ROpen(DbgPfx + '.OUT') Then Exit;
+  DbgClearState;
+  For K := 0 To WaN - 1 Do WaVal[K] := '?';
+  While RLine(S) Do DbgParseLine(S);
+  RClose;
+  DelFile(DbgPfx + '.RDY');
+  VarRows;
+  DbgStopped := True;
+  { ligne d'arret (cadre 0) marquee en jaune ; le source y va apres un
+    pas ou un point d'arret }
+  If DfN > 0 Then
+  Begin
+    K := FindDoc(DbgPath(DfFile[0]));
+    If K >= 0 Then Wins[K].DbgCur := DfLine[0];
+  End;
+  If DbgNav Then
+  Begin
+    DbgNav := False;
+    If DfN > 0 Then
+    Begin
+      If DbgGoTo(DfFile[0], DfLine[0], True) < 0 Then ;
+    End
+    Else If DbgGoTo(DbgStopFile, DbgStopLine, True) < 0 Then ;
+  End;
+  If DbgReason = 'arret' Then R := Acc('point d''arr^xt')
+  Else If DbgReason = 'condition' Then R := Acc('erreur dans la condition')
+  Else R := Acc('pas ^a pas');
+  StatusMsg := Acc('Arr^xt^e ') + NameOf(DbgStopFile) + ':' + IStr(DbgStopLine) + ' (' + R + ') - ' +
+               Acc('F5 continuer, F7/F8 pas ^a pas, Maj+F8 sortir');
+  RunStateSet(Acc('Arr^xt ligne ') + IStr(DbgStopLine));
+  If WinOpen(VarWin) And (Wins[VarWin].CY >= VrN) Then Wins[VarWin].CY := 0;
+  If WinOpen(StkWin) Then Wins[StkWin].CY := DbgSelFr;
+  MenuStates;
+  Redraw;
+End;
+
+{ minuterie : ordre en attente, arret signale par PYTHON3 }
+Procedure DbgPoll;
+Begin
+  If Not DbgSess Then Exit;
+  If DbgPendNeed And Not FileExists(DbgPfx + '.CGO') Then DbgWriteCmd(DbgPendGo);
+  If FileExists(DbgPfx + '.RDY') Then DbgReadOut;
+End;
+
+{ fin du programme debogue (termine ou arrete) }
+Procedure DbgEnd;
+Begin
+  If Not DbgSess Then Exit;
+  DbgSess := False;
+  DbgStopped := False;
+  DbgPendNeed := False;
+  DbgClearState;
+  DelFile(DbgPfx + '.CMD');
+  DelFile(DbgPfx + '.CGO');
+  DelFile(DbgPfx + '.OUT');
+  DelFile(DbgPfx + '.RDY');
+  MenuStates;
+  Redraw;
+End;
+
+{ lancer le source actif sous le debogueur ; Go : premier ordre (STEP :
+  arret a la premiere ligne, CONT : jusqu'a un point d'arret, CURSOR...) }
+Procedure DbgStart(Go : String; Cmd : LongInt);
+Var W : LongInt; D, R, A : String;
+Begin
+  W := SrcWin;
+  If (W < 0) Or (Wins[W].Caption <> '') Then
+  Begin
+    ShowMsg(Acc('Aucun programme Python ouvert (Fichier, Ouvrir ou Nouveau).'), Acc('D^eboguer'), MB_OK Or MB_INFORMATION);
+    Exit;
+  End;
+  If Not SaveForRun(W, Cmd) Then Exit;
+  If Wins[W].Lang <> LG_PY Then
+  Begin
+    ShowMsg(NameOf(Wins[W].FileName) + Acc(' n''est pas un programme Python (extension .py).'),
+            Acc('D^eboguer'), MB_OK Or MB_INFORMATION);
+    Exit;
+  End;
+  ClearErrMarks;
+  D := DirOf(Wins[W].FileName);
+  If RunDirFixed <> '' Then
+  Begin
+    D := RunDirFixed;
+    R := QuoteArg(Wins[W].FileName);
+  End
+  Else R := QuoteArg(NameOf(Wins[W].FileName));
+  RunFile := NameOf(Wins[W].FileName);
+  { fichiers d'echange : dans le repertoire de PYDEV s'il accepte
+    l'ecriture, sinon a la racine de C: }
+  If DirWritable(ExeDir) Then DbgPfx := ExeDir + 'PYDEVDBG' Else DbgPfx := 'C:\PYDEVDBG';
+  DelFile(DbgPfx + '.CMD');
+  DelFile(DbgPfx + '.CGO');
+  DelFile(DbgPfx + '.OUT');
+  DelFile(DbgPfx + '.RDY');
+  DbgClearState;
+  DbgStopped := False;
+  DbgPendNeed := False;
+  DbgWriteCmd(Go);
+  DbgShowWins;
+  A := '-X pydevdbg=' + DbgPfx + ' ' + PyOptsSp + R;
+  If RunArgs <> '' Then A := A + ' ' + RunArgs;
+  DbgRunW := W;
+  DbgNav := True;
+  If RunTool('PYTHON3', A, D, RK_RUN) Then
+  Begin
+    DbgSess := True;
+    StatusMsg := Acc('D^ebogage de ') + RunFile;
+  End;
+  { le source reste devant (la Sortie recoit la frappe d'input() par un
+    clic dans sa zone Entree) }
+  If WinOpen(W) Then Activate(W);
+  MenuStates;
+  Redraw;
+End;
+
+{ reprendre (STEP, NEXT, OUT, CONT, CURSOR...) ; sans programme : le
+  lancer sous le debogueur }
+Procedure DbgGo(Go : String; Cmd : LongInt);
+Begin
+  If Not DbgSess Then
+  Begin
+    If Go = 'OUT' Then Go := 'CONT';
+    DbgStart(Go, Cmd);
+    Exit;
+  End;
+  If Not DbgStopped Then
+  Begin
+    StatusMsg := Acc('Le programme est en cours : attendez un point d''arr^xt (Maj+F5 : arr^xter).');
+    RedrawStatus;
+    Exit;
+  End;
+  DbgStopped := False;
+  DbgClearState;
+  DbgNav := True;
+  DbgWriteCmd(Go);
+  RunStateSet('En cours');
+  StatusMsg := Acc('En cours...');
+  MenuStates;
+  Redraw;
+End;
+
+{ montrer le cadre I de la pile (variables de ce cadre) }
+Procedure DbgFrameGo(I : LongInt);
+Begin
+  If (I < 0) Or (I >= DfN) Then Exit;
+  DbgSelFr := I;
+  If DbgGoTo(DfFile[I], DfLine[I], False) < 0 Then ;
+  If DbgStopped Then
+  Begin
+    DbgNav := False;
+    DbgWriteCmd('FRAME' + Chr(9) + IStr(I));
+  End;
+  Redraw;
+End;
+
+{ un point d'arret dans un fichier enregistre ? (F5 lance alors le
+  programme sous le debogueur) }
+Function DbgHasBp : Boolean;
+Var K : LongInt;
+Begin
+  DbgHasBp := False;
+  For K := 0 To BpN - 1 Do
+    If BpKeyA[K][1] <> '#' Then DbgHasBp := True;
+End;
+
+{ point d'arret de la ligne L (1 = premiere) du source W pose ou enleve }
+Procedure DbgToggleBpAt(W, L : LongInt);
+Var K : LongInt;
+Begin
+  If (W < 0) Or (Wins[W].Caption <> '') Or (L < 1) Or (L > Wins[W].NLines) Then Exit;
+  K := BpFind(W, L);
+  If K >= 0 Then
+  Begin
+    BpRemove(K);
+    StatusMsg := Acc('Point d''arr^xt enlev^e (ligne ') + IStr(L) + ').';
+  End
+  Else If BpSet(W, L, '') Then
+    StatusMsg := Acc('Point d''arr^xt ligne ') + IStr(L) + Acc(' (F9 : l''enlever).')
+  Else
+    StatusMsg := Acc('Trop de points d''arr^xt (') + IStr(MAXBP) + Acc(' au plus).');
+  DbgUpdate;
+  MenuStates;
+  Redraw;
+End;
+
+{ ligne du curseur du source actif }
+Procedure DbgToggleBp;
+Var W : LongInt;
+Begin
+  W := SrcWin;
+  If W >= 0 Then DbgToggleBpAt(W, Wins[W].CY + 1);
+End;
+
 { python -m module arguments }
 Procedure RunModule(M : String);
 Begin
@@ -6267,7 +7216,7 @@ Const
 
 Const
   HLP_IDE = 0; HLP_LANG = 1; HLP_MODS = 2; HLP_KEYS = 3;
-  HELP_LINES = 62;
+  HELP_LINES = 77;
   HelpText : Array[1..HELP_LINES] Of String[100] = (
     '# Python Developer',
     '',
@@ -6304,6 +7253,21 @@ Const
     '  l''erreur est marqu^ee dans le source, colonne comprise)',
     '- Ex^ecuter un module... : python -m module (this, json.tool...)',
     '- F11 : console Python ; Ex^ecuter dans la console : python -i fichier',
+    '',
+    '## D^eboguer (pas ^a pas)',
+    '',
+    '- F9 ou un clic dans la marge : point d''arr^xt sur la ligne (disque',
+    '  rouge) ; Maj+F9 : point d''arr^xt conditionnel (expression Python).',
+    '- Maj+F7 : d^emarrer (jusqu''au premier point d''arr^xt) ; F5 :',
+    '  continuer ; F7 : pas ^a pas d^etaill^e (entre dans les fonctions) ;',
+    '  F8 : pas ^a pas principal ; Maj+F8 : sortir de la fonction ; F4 :',
+    '  ex^ecuter jusqu''au curseur ; Maj+F5 : arr^xter.',
+    '- La ligne o^u le programme est arr^xt^e est surlign^ee en jaune.',
+    '- Variables : locales et globales ; + ou Entr^ee d^eveloppe une liste,',
+    '  un dictionnaire, un objet. Pile d''appels : double-clic sur un cadre',
+    '  pour voir ses variables. Espions (Ctrl+W) : expressions ^evalu^ees ^a',
+    '  chaque arr^xt.',
+    '- La sortie et input() du programme passent toujours par la Sortie.',
     '',
     'Le r^epertoire courant du programme est celui du fichier (ou celui des',
     'Options). Les programmes tournent sans bloquer le bureau : on peut',
@@ -6465,7 +7429,7 @@ Const
     'Outils, ZeroConda (C:\ZCONDA.EXE) ou Commande conda... (CONDA.EXE)',
     'installent et listent les paquets Python d''OS2-Zero.');
 
-  KEYS_LINES = 58;
+  KEYS_LINES = 66;
   KeysText : Array[1..KEYS_LINES] Of String[90] = (
     '# Raccourcis clavier',
     '',
@@ -6500,6 +7464,14 @@ Const
     '- F11 : console Python                    - Ctrl+Entr^ee : envoyer ^a la console',
     '- F12 : fen^xtre Sortie',
     '- Ctrl+F8, Ctrl+F7 : position suivante, pr^ec^edente de la Sortie',
+    '',
+    '## D^eboguer',
+    '',
+    '- Maj+F7 : d^emarrer                       - F5 : continuer (arr^xt^e)',
+    '- F7 : pas ^a pas d^etaill^e                - F8 : pas ^a pas principal',
+    '- Maj+F8 : sortir de la fonction          - F4 : jusqu''au curseur',
+    '- F9 : point d''arr^xt                      - Maj+F9 : point conditionnel',
+    '- Ctrl+W : ajouter un espion              - Suppr : enlever (Espions, liste)',
     '',
     '## Fen^xtres',
     '',
@@ -7268,6 +8240,53 @@ Begin
           GotoLineCol(SrcWin, V, C);
         End;
       End;
+    DM_WATCH :
+      Begin
+        CloseDlg;
+        If (S = '') Or (WaN >= MAXWA) Then Exit;
+        WaExpr[WaN] := Copy(S, 1, 80);
+        WaVal[WaN] := '?';
+        Inc(WaN);
+        If Not WinOpen(WatWin) Then DbgShowOne(WK_WATCH);
+        If WinOpen(WatWin) Then Wins[WatWin].CY := WaN - 1;
+        DbgUpdate;
+        Redraw;
+      End;
+    DM_WATEDIT :
+      Begin
+        CloseDlg;
+        I := DbgEditIdx;
+        If (I < 0) Or (I >= WaN) Then Exit;
+        If S = '' Then
+        Begin
+          For C := I To WaN - 2 Do
+          Begin
+            WaExpr[C] := WaExpr[C + 1];
+            WaVal[C] := WaVal[C + 1];
+          End;
+          Dec(WaN);
+        End
+        Else
+        Begin
+          WaExpr[I] := Copy(S, 1, 80);
+          WaVal[I] := '?';
+        End;
+        DbgUpdate;
+        Redraw;
+      End;
+    DM_BPCOND :
+      Begin
+        CloseDlg;
+        If (DbgEditIdx >= 0) And (DbgEditIdx < BpN) Then BpCond[DbgEditIdx] := Copy(S, 1, 120)
+        Else If WinOpen(DbgBpW) Then
+        Begin
+          If Not BpSet(DbgBpW, DbgBpL, Copy(S, 1, 120)) Then
+            ShowMsg(Acc('Trop de points d''arr^xt (') + IStr(MAXBP) + Acc(' au plus).'), Acc('D^eboguer'), MB_OK Or MB_WARNING);
+        End;
+        DbgUpdate;
+        MenuStates;
+        Redraw;
+      End;
     DM_ARGS :
       Begin
         CloseDlg;
@@ -7898,6 +8917,15 @@ Var W : LongInt;
 Begin
   W := SrcWin;
   MenuAttr(CM_STOP, MIA_DISABLED, Not (RunBusy Or ConBusy));
+  { debogueur (demande 227) }
+  MenuAttr(CM_DBGSTART, MIA_DISABLED, DbgSess);
+  MenuAttr(CM_DBGSTOP, MIA_DISABLED, Not DbgSess);
+  MenuAttr(CM_DBGCONT, MIA_DISABLED, Not DbgStopped);
+  MenuAttr(CM_DBGOUT, MIA_DISABLED, Not DbgStopped);
+  MenuAttr(CM_DBGINTO, MIA_DISABLED, DbgSess And Not DbgStopped);
+  MenuAttr(CM_DBGOVER, MIA_DISABLED, DbgSess And Not DbgStopped);
+  MenuAttr(CM_DBGCURSOR, MIA_DISABLED, DbgSess And Not DbgStopped);
+  MenuAttr(CM_DBGBPCLR, MIA_DISABLED, BpN = 0);
   MenuAttr(CM_VTOOL, MIA_CHECKED, ShowTool);
   MenuAttr(CM_VSTATUS, MIA_CHECKED, ShowStatus);
   MenuAttr(CM_VLINES, MIA_CHECKED, ShowLines);
@@ -8025,6 +9053,27 @@ Begin
   MSep;
   MItem(MIS_TEXT, MIA_DISABLED, CM_STOP, Acc('Arr^x~ter') + Chr(9) + 'Maj+F5');
   MenuEnd(H1);
+  { Deboguer (demande 227) }
+  MItem(MIS_TEXT Or MIS_SUBMENU, 0, CM_DBGMENU, Acc('~D^eboguer'));
+  H1 := MenuOpen;
+  MItem(MIS_TEXT, 0, CM_DBGSTART, Acc('~D^emarrer le d^ebogage') + Chr(9) + 'Maj+F7');
+  MItem(MIS_TEXT, MIA_DISABLED, CM_DBGCONT, '~Continuer' + Chr(9) + 'F5');
+  MItem(MIS_TEXT, 0, CM_DBGINTO, Acc('Pas ^a pas ~d^etaill^e') + Chr(9) + 'F7');
+  MItem(MIS_TEXT, 0, CM_DBGOVER, Acc('Pas ^a pas ~principal') + Chr(9) + 'F8');
+  MItem(MIS_TEXT, MIA_DISABLED, CM_DBGOUT, '~Sortir de la fonction' + Chr(9) + 'Maj+F8');
+  MItem(MIS_TEXT, 0, CM_DBGCURSOR, Acc('Ex^ecuter ~jusqu''au curseur') + Chr(9) + 'F4');
+  MItem(MIS_TEXT, MIA_DISABLED, CM_DBGSTOP, Acc('~Arr^xter') + Chr(9) + 'Maj+F5');
+  MSep;
+  MItem(MIS_TEXT, 0, CM_DBGBP, Acc('Point d''~arr^xt (poser, enlever)') + Chr(9) + 'F9');
+  MItem(MIS_TEXT, 0, CM_DBGBPCOND, Acc('Point d''arr^xt c~onditionnel...') + Chr(9) + 'Maj+F9');
+  MItem(MIS_TEXT, 0, CM_DBGBPCLR, Acc('~Enlever tous les points d''arr^xt'));
+  MItem(MIS_TEXT, 0, CM_DBGWATCH, Acc('Ajouter un ~espion...') + Chr(9) + 'Ctrl+W');
+  MSep;
+  MItem(MIS_TEXT, 0, CM_DBGVVARS, '~Variables');
+  MItem(MIS_TEXT, 0, CM_DBGVSTACK, 'Pile d''app~els');
+  MItem(MIS_TEXT, 0, CM_DBGVWATCH, 'Esp~ions');
+  MItem(MIS_TEXT, 0, CM_DBGVBPS, Acc('Liste des ~points d''arr^xt'));
+  MenuEnd(H1);
   { Outils }
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 569, '~Outils');
   H1 := MenuOpen;
@@ -8105,6 +9154,29 @@ Begin
         MItem(MIS_TEXT, DisA(ProjDir = ''), CM_TREEREF, '~Actualiser');
         MItem(MIS_TEXT, 0, CM_CMDWIN, Acc('~Fen^xtre de commandes ici'));
       End;
+    WK_VARS :
+      Begin
+        MItem(MIS_TEXT, DisA(VrN = 0), CM_VAREXP, Acc('~D^evelopper / r^eduire') + Chr(9) + Acc('Entr^ee'));
+        MItem(MIS_TEXT, DisA((DOpenN = 0) Or (VrN = 0)), CM_VARCOLL, Acc('~Tout r^eduire'));
+        MSep;
+        MItem(MIS_TEXT, DisA(VrN = 0), CM_DBGWATCH, Acc('Ajouter un ~espion...') + Chr(9) + 'Ctrl+W');
+      End;
+    WK_STACK :
+      MItem(MIS_TEXT, DisA(DfN = 0), CM_STKGO, Acc('~Aller au cadre (variables de ce cadre)') + Chr(9) + Acc('Entr^ee'));
+    WK_WATCH :
+      Begin
+        MItem(MIS_TEXT, 0, CM_DBGWATCH, '~Ajouter...' + Chr(9) + 'Inser');
+        MItem(MIS_TEXT, DisA(WaN = 0), CM_WATEDIT, '~Modifier...' + Chr(9) + Acc('Entr^ee'));
+        MItem(MIS_TEXT, DisA(WaN = 0), CM_WATDEL, '~Enlever' + Chr(9) + 'Suppr');
+        MItem(MIS_TEXT, DisA(WaN = 0), CM_WATCLR, '~Tout effacer');
+      End;
+    WK_BPS :
+      Begin
+        MItem(MIS_TEXT, DisA(BpN = 0), CM_BPGO, Acc('~Aller ^a la ligne') + Chr(9) + Acc('Entr^ee'));
+        MItem(MIS_TEXT, DisA(BpN = 0), CM_DBGBPCOND, '~Condition...');
+        MItem(MIS_TEXT, DisA(BpN = 0), CM_BPDEL, '~Enlever' + Chr(9) + 'Suppr');
+        MItem(MIS_TEXT, DisA(BpN = 0), CM_DBGBPCLR, '~Tout enlever');
+      End;
   Else
     Begin
       If HasSel(W) Then A := 0 Else A := MIA_DISABLED;
@@ -8125,6 +9197,10 @@ Begin
       MItem(MIS_TEXT, 0, CM_RUNFILE, Acc('Ex^ecute~r le fichier') + Chr(9) + 'F5');
       MItem(MIS_TEXT, 0, CM_SENDSEL, Acc('Envoyer ^a la co~nsole') + Chr(9) + 'Ctrl+Entr' + Chr(130) + 'e');
       MItem(MIS_TEXT, 0, CM_CHECK, Acc('~V^erifier la syntaxe') + Chr(9) + 'Ctrl+F9');
+      MSep;
+      MItem(MIS_TEXT, 0, CM_DBGBP, Acc('~Point d''arr^xt') + Chr(9) + 'F9');
+      MItem(MIS_TEXT, DisA(DbgSess And Not DbgStopped), CM_DBGCURSOR, Acc('Ex^ecuter ~jusqu''ici') + Chr(9) + 'F4');
+      MItem(MIS_TEXT, 0, CM_DBGWATCH, Acc('Ajouter un ~espion...') + Chr(9) + 'Ctrl+W');
     End;
   End;
   MenuEnd(H0);
@@ -8170,7 +9246,7 @@ End;
 
 { fin d'Enregistrer sous : S est le chemin complet choisi }
 Function SaveAsDone(W : LongInt; S : String) : Boolean;
-Var Old : String; L : LongInt;
+Var Old, OldKey : String; L : LongInt;
 Begin
   SaveAsDone := False;
   If (W < 0) Or Not Wins[W].Used Then Exit;
@@ -8189,7 +9265,11 @@ Begin
     Wins[W].Lang := L;
     Exit;
   End;
+  OldKey := BpKey(W);
   Wins[W].FileName := S;
+  { les points d'arret suivent le nouveau nom (demande 227) }
+  For L := 0 To BpN - 1 Do
+    If BpKeyA[L] = OldKey Then BpKeyA[L] := BpKey(W);
   Wins[W].Caption := '';
   Wins[W].ReadOnly := False;
   Wins[W].RoWhy := '';
@@ -8616,6 +9696,42 @@ Begin
   CurWord := Copy(S, A, B - A + 1);
 End;
 
+{ expression proposee pour un nouvel espion : variable choisie dans la
+  fenetre Variables, selection d'une ligne, ou mot du curseur }
+Function DbgWatchDefault : String;
+Var W, I, J, L1, C1, L2, C2 : LongInt; S : String;
+Begin
+  DbgWatchDefault := '';
+  W := TopWin;
+  If (W >= 0) And (W = VarWin) And (Wins[W].CY < VrN) Then
+  Begin
+    I := VrIdx[Wins[W].CY];
+    If I < 0 Then Exit;
+    If DvKind[I] = 1 Then DbgWatchDefault := DvName[I]
+    Else
+    Begin
+      J := I;
+      While (J > 0) And (DvKind[J] = 2) Do Dec(J);
+      S := DvName[I];
+      If (DvType[J] = 'dict') Then DbgWatchDefault := DvName[J] + '[' + S + ']'
+      Else If (S <> '') And (S[1] = '[') Then DbgWatchDefault := DvName[J] + S
+      Else If (S <> '') And (S[1] <> '{') Then DbgWatchDefault := DvName[J] + '.' + S;
+    End;
+    Exit;
+  End;
+  W := ActEdit;
+  If HasSel(W) Then
+  Begin
+    SelRange(W, L1, C1, L2, C2);
+    If L1 = L2 Then
+    Begin
+      DbgWatchDefault := Trim(Copy(GetLine(W, L1), C1 + 1, C2 - C1));
+      Exit;
+    End;
+  End;
+  DbgWatchDefault := CurWord;
+End;
+
 Procedure Command(Id : LongInt);
 Var W, I, K, C : LongInt; Sv : Boolean; S : String;
 Begin
@@ -8781,7 +9897,9 @@ Begin
         Redraw;
       End;
     { Executer }
-    CM_RUNFILE, CM_CHECK, CM_RUNCON : RunFileCmd(Id);
+    { F5 avec des points d'arret : sous le debogueur (demande 227) }
+    CM_RUNFILE : If DbgHasBp Then DbgGo('CONT', Id) Else RunFileCmd(Id);
+    CM_CHECK, CM_RUNCON : RunFileCmd(Id);
     CM_RUNARGS :
       Begin
         W := SrcWin;
@@ -8796,6 +9914,140 @@ Begin
       If (W >= 0) And (Wins[W].Kind = WK_CON) And ConBusy Then ConStop
       Else If RunBusy Then RunStop
       Else ConStop;
+    { Deboguer (demande 227) }
+    CM_DBGSTART, CM_DBGCONT : DbgGo('CONT', Id);
+    CM_DBGSTOP : If RunBusy Then RunStop;
+    CM_DBGINTO : DbgGo('STEP', Id);
+    CM_DBGOVER : DbgGo('NEXT', Id);
+    CM_DBGOUT : If DbgStopped Then DbgGo('OUT', Id);
+    CM_DBGCURSOR :
+      Begin
+        I := SrcWin;
+        If (I >= 0) And (Wins[I].FileName <> '') Then
+          DbgGo('CURSOR' + Chr(9) + Wins[I].FileName + Chr(9) + IStr(Wins[I].CY + 1), Id)
+        Else DbgGo('STEP', Id);
+      End;
+    CM_DBGBP : DbgToggleBp;
+    CM_DBGBPCOND :
+      Begin
+        DbgBpW := -1; DbgEditIdx := -1; S := '';
+        If (W >= 0) And (W = BpWin) Then
+        Begin
+          DbgEditIdx := ListSel(BpWin, BpN);
+          If DbgEditIdx < 0 Then Exit;
+          S := BpCond[DbgEditIdx];
+          K := BpLine[DbgEditIdx];
+        End
+        Else
+        Begin
+          I := SrcWin;
+          If (I < 0) Or (Wins[I].Caption <> '') Then Exit;
+          DbgBpW := I; DbgBpL := Wins[I].CY + 1;
+          K := BpFind(I, DbgBpL);
+          If K >= 0 Then S := BpCond[K];
+          K := DbgBpL;
+        End;
+        OpenInput(DM_BPCOND, Acc('Point d''arr^xt conditionnel'),
+                  Acc('Condition Python pour la ligne ') + IStr(K) + Acc(' (vide : toujours) :'), S);
+      End;
+    CM_DBGBPCLR :
+      If BpN > 0 Then
+        If AskYesNo(Acc('Enlever les ') + IStr(BpN) + Acc(' points d''arr^xt ?'), Acc('D^eboguer'),
+                    MB_YESNO Or MB_QUERY) = MBID_YES Then
+        Begin
+          BpN := 0;
+          DbgUpdate;
+          MenuStates;
+          Redraw;
+        End;
+    CM_DBGWATCH :
+      If WaN >= MAXWA Then
+        ShowMsg(Acc('Il y a d^ej^a ') + IStr(MAXWA) + Acc(' espions : enlevez-en un.'), 'Espions', MB_OK Or MB_INFORMATION)
+      Else OpenInput(DM_WATCH, 'Ajouter un espion', Acc('Expression Python (^evalu^ee ^a chaque arr^xt) :'),
+                     DbgWatchDefault);
+    CM_WATEDIT :
+      Begin
+        DbgEditIdx := ListSel(WatWin, WaN);
+        If DbgEditIdx >= 0 Then
+          OpenInput(DM_WATEDIT, 'Modifier l''espion', Acc('Expression Python (vide : enlever l''espion) :'),
+                    WaExpr[DbgEditIdx]);
+      End;
+    CM_WATDEL :
+      Begin
+        I := ListSel(WatWin, WaN);
+        If I >= 0 Then
+        Begin
+          For K := I To WaN - 2 Do
+          Begin
+            WaExpr[K] := WaExpr[K + 1];
+            WaVal[K] := WaVal[K + 1];
+          End;
+          Dec(WaN);
+          If Wins[WatWin].CY >= WaN Then Wins[WatWin].CY := MaxI(0, WaN - 1);
+          DbgUpdate;
+          Redraw;
+        End;
+      End;
+    CM_WATCLR :
+      Begin
+        WaN := 0;
+        DbgUpdate;
+        Redraw;
+      End;
+    CM_DBGVVARS : DbgShowOne(WK_VARS);
+    CM_DBGVSTACK : DbgShowOne(WK_STACK);
+    CM_DBGVWATCH : DbgShowOne(WK_WATCH);
+    CM_DBGVBPS : DbgShowOne(WK_BPS);
+    CM_VAREXP :
+      If WinOpen(VarWin) Then
+      Begin
+        VarToggle(Wins[VarWin].CY);
+        Redraw;
+      End;
+    CM_VARCOLL :
+      Begin
+        DOpenN := 0;
+        VarRows;
+        Redraw;
+      End;
+    CM_STKGO : DbgFrameGo(ListSel(StkWin, DfN));
+    CM_BPGO :
+      Begin
+        I := ListSel(BpWin, BpN);
+        If I >= 0 Then
+        Begin
+          If BpKeyA[I][1] = '#' Then
+          Begin
+            C := -1;
+            For K := 0 To MAXWIN - 1 Do
+              If Wins[K].Used And (Wins[K].Kind = WK_EDIT) And (Wins[K].FileName = '') And
+                 ('#' + IStr(Wins[K].Untitled) = BpKeyA[I]) Then C := K;
+          End
+          Else
+          Begin
+            C := FindDoc(BpKeyA[I]);
+            If C < 0 Then C := OpenDoc(BpKeyA[I], False);
+          End;
+          If C >= 0 Then
+          Begin
+            Activate(C);
+            GotoLineCol(C, BpLine[I], 1);
+            UpdateWinMenu;
+          End;
+        End;
+      End;
+    CM_BPDEL :
+      Begin
+        I := ListSel(BpWin, BpN);
+        If I >= 0 Then
+        Begin
+          BpRemove(I);
+          If Wins[BpWin].CY >= BpN Then Wins[BpWin].CY := MaxI(0, BpN - 1);
+          DbgUpdate;
+          MenuStates;
+          Redraw;
+        End;
+      End;
     { Outils }
     CM_ZCONDA : RunPmProg('C:\ZCONDA.EXE', '');
     CM_CONDA : OpenInput(DM_CONDA, 'Commande conda', 'Arguments de conda (conda ...) :', CondaLast);
@@ -8951,6 +10203,10 @@ Begin
   I := Wins[W].CY;
   Case Wins[W].Kind Of
     WK_TREE : TreeOpenItem(I);
+    WK_VARS : VarToggle(I);
+    WK_STACK : DbgFrameGo(I);
+    WK_WATCH : Command(CM_WATEDIT);
+    WK_BPS : Command(CM_BPGO);
   End;
 End;
 
@@ -9086,6 +10342,13 @@ Begin
           TreeOpenItem(Ln0);
           Exit;
         End;
+        { Variables : clic sur + ou - }
+        If (Wins[W].Kind = WK_VARS) And Not Dbl And (Wins[W].LeftC = 0) And (X < X1 + 4 + 2 * CHW) Then
+        Begin
+          VarToggle(Ln0);
+          Redraw;
+          Exit;
+        End;
         If Dbl Then ListActivate(W);
       End;
       Redraw;
@@ -9115,6 +10378,13 @@ Begin
       Drag := DG_SEL; DragWin := W;
       Dummy := WinSetCapture(HWND_DESKTOP, Client);
       Redraw;
+      Exit;
+    End;
+    { marge (points d'arret, numeros de ligne) : point d'arret pose ou
+      enleve (demande 227) }
+    If (GutW(W) > 0) And (X < X1 + GutW(W)) Then
+    Begin
+      If (Y - Y1) Div CHH + Wins[W].TopL < Wins[W].NLines Then DbgToggleBpAt(W, Ln0 + 1);
       Exit;
     End;
     If Dbl Then
@@ -9158,7 +10428,7 @@ Begin
     If (W >= 0) And (Y >= WorkTop) And (Y < WorkH) Then
     Begin
       TextArea(W, X1, Y1, X2, Y2);
-      If (X >= X1) And (X < X2) And (Y >= Y1) And (Y < Y2) And (Wins[W].Kind = WK_EDIT) Then P := SPTR_TEXT
+      If (X >= X1 + GutW(W)) And (X < X2) And (Y >= Y1) And (Y < Y2) And (Wins[W].Kind = WK_EDIT) Then P := SPTR_TEXT
       Else If IsOut(W) And (Y >= Y2 + SBW) And (X >= X1 + 12 * CHW) Then P := SPTR_TEXT
       Else If (X >= X2) And (Y >= Y2) And (Y < Y2 + SBW) And Not Wins[W].Max Then P := SPTR_SIZENWSE;
       { position de fichier sous le pointeur : aide dans la barre d'etat }
@@ -9505,8 +10775,22 @@ Begin
           Redraw;
           Exit;
         End;
+      VK_DELETE :
+        Begin
+          If Wins[W].Kind = WK_WATCH Then Command(CM_WATDEL)
+          Else If Wins[W].Kind = WK_BPS Then Command(CM_BPDEL)
+          Else KeyList := False;
+          Exit;
+        End;
+      VK_INSERT :
+        Begin
+          If Wins[W].Kind = WK_WATCH Then Command(CM_DBGWATCH) Else KeyList := False;
+          Exit;
+        End;
       VK_LEFT :
-        If Wins[W].Kind = WK_TREE Then
+        If (Wins[W].Kind = WK_VARS) And (I < VrN) And (VrIdx[I] >= 0) And (DvKind[VrIdx[I]] = 1) And VarIsOpen(VrIdx[I]) Then
+          VarToggle(I)
+        Else If Wins[W].Kind = WK_TREE Then
         Begin
           If (I > 0) And (I < TrN) And TrDir[I] And TrOpen[I] Then
           Begin
@@ -9520,7 +10804,10 @@ Begin
         End
         Else ScrollBy(W, 0, -1);
       VK_RIGHT :
-        If Wins[W].Kind = WK_TREE Then
+        If (Wins[W].Kind = WK_VARS) And (I < VrN) And (VrIdx[I] >= 0) And (DvKind[VrIdx[I]] = 1) And
+           (DvKids[VrIdx[I]] > 0) And Not VarIsOpen(VrIdx[I]) Then
+          VarToggle(I)
+        Else If Wins[W].Kind = WK_TREE Then
         Begin
           If (I > 0) And (I < TrN) And TrDir[I] And Not TrOpen[I] Then
           Begin
@@ -9543,7 +10830,8 @@ Begin
     End;
   End;
   { lettre : element suivant qui commence par elle }
-  If ((Fl And KC_CHAR) <> 0) And (KCh > 32) And (KCh < 128) And ((Fl And (KC_CTRL Or KC_ALT)) = 0) And (N > 0) Then
+  If ((Fl And KC_CHAR) <> 0) And (KCh > 32) And (KCh < 128) And ((Fl And (KC_CTRL Or KC_ALT)) = 0) And (N > 0) And
+     (Wins[W].Kind = WK_TREE) Then
   Begin
     Ch := UpCase(Chr(KCh));
     For K := 1 To N Do
@@ -9726,13 +11014,26 @@ Begin
     If (Vk = VK_F1 + 2) And Not Al Then Begin Command(CM_FINDNEXT); Exit; End;
     If (Vk = VK_F1 + 3) And Ct Then Begin Command(CM_CLOSE); Exit; End;
     If (Vk = VK_F1 + 3) And Sh Then Begin Command(CM_TILE); Exit; End;
+    If (Vk = VK_F1 + 3) And Not Al Then Begin Command(CM_DBGCURSOR); Exit; End;
     If (Vk = VK_F1 + 4) And Ct Then Begin Command(CM_RUNARGS); Exit; End;
     If (Vk = VK_F1 + 4) And Sh Then Begin Command(CM_STOP); Exit; End;
-    If (Vk = VK_F1 + 4) And Not Al Then Begin Command(CM_RUNFILE); Exit; End;
+    { F5 : Continuer quand le debogueur est arrete (demande 227) }
+    If (Vk = VK_F1 + 4) And Not Al Then
+    Begin
+      If DbgSess Then Command(CM_DBGCONT) Else Command(CM_RUNFILE);
+      Exit;
+    End;
     If (Vk = VK_F1 + 5) And Not Al Then Begin Command(CM_NEXT); Exit; End;
     If (Vk = VK_F1 + 6) And Ct Then Begin OutNextLoc(-1); Exit; End;
     If (Vk = VK_F1 + 7) And Ct Then Begin OutNextLoc(1); Exit; End;
     If (Vk = VK_F1 + 8) And Ct Then Begin Command(CM_CHECK); Exit; End;
+    { debogueur (demande 227) : F7, F8, Maj+F7, Maj+F8, F9, Maj+F9 }
+    If (Vk = VK_F1 + 6) And Sh And Not Al Then Begin Command(CM_DBGSTART); Exit; End;
+    If (Vk = VK_F1 + 6) And Not Al Then Begin Command(CM_DBGINTO); Exit; End;
+    If (Vk = VK_F1 + 7) And Sh And Not Al Then Begin Command(CM_DBGOUT); Exit; End;
+    If (Vk = VK_F1 + 7) And Not Al Then Begin Command(CM_DBGOVER); Exit; End;
+    If (Vk = VK_F1 + 8) And Sh And Not Al Then Begin Command(CM_DBGBPCOND); Exit; End;
+    If (Vk = VK_F1 + 8) And Not Al Then Begin Command(CM_DBGBP); Exit; End;
     If ((Vk = VK_ENTER) Or (Vk = VK_NEWLINE)) And Ct And (ActEdit >= 0) Then Begin Command(CM_SENDSEL); Exit; End;
     { Maj+F4 et Maj+F5 arrivent parfois comme F11 et F12 avec Maj (memes
       codes de touche au clavier AT) }
@@ -9787,6 +11088,7 @@ Begin
         'U' : Begin Command(CM_UNCOMMENT); Exit; End;
         'M', 'B' : Begin Command(CM_MATCH); Exit; End;
         'R' : Begin Command(CM_RUNARGS); Exit; End;
+        'W' : Begin Command(CM_DBGWATCH); Exit; End;
       End;
     End;
   End;
@@ -9817,6 +11119,7 @@ Begin
         Busy := RunBusy Or ConBusy;
         Sv := RunBusy;
         RunPoll;
+        DbgPoll;
         If (Busy <> (RunBusy Or ConBusy)) Or (Sv <> RunBusy) Then
         Begin
           MenuStates;
@@ -10097,6 +11400,55 @@ Begin
   TCheck('guillemets d''un argument', (QuoteArg('C:\MES DOCS\a.py') = '"C:\MES DOCS\a.py"') And (QuoteArg('a.py') = 'a.py'), '');
   TCheck('aide d''un mot', (WordHelpIdx('print') >= 0) And (WordHelpIdx('range') >= 0) And (WordHelpIdx('zzz') = -1), '');
   TCheck('langage d''apres l''extension', (LangOf('A.PY') = LG_PY) And (LangOf('b.pyw') = LG_PY) And (LangOf('c.txt') = LG_TEXT), '');
+  { 8. debogueur (demande 227) : points d'arret decales par l'edition,
+    etat lu dans PREFIXE.OUT, rangees de la fenetre Variables }
+  W := NewFilledDoc(64);
+  If W >= 0 Then
+  Begin
+    UndoOff := True;
+    For E := 0 To 5 Do If DocIns(W, E, 'x = ' + IStr(E)) Then ;
+    UndoOff := False;
+    Wins[W].Untitled := 99;
+    BpN := 0;
+    If BpSet(W, 3, '') And BpSet(W, 5, 'x > 1') Then ;
+    TCheck('point d''arret pose', (BpFind(W, 3) >= 0) And (BpFind(W, 5) >= 0) And (BpFind(W, 4) < 0), IStr(BpN));
+    If DocIns(W, 1, 'nouvelle') Then ;
+    TCheck('point d''arret decale (ligne inseree)', (BpFind(W, 4) >= 0) And (BpFind(W, 6) >= 0) And (BpFind(W, 3) < 0), '');
+    DocDel(W, 0);
+    E := BpFind(W, 5);
+    TCheck('point d''arret decale (ligne supprimee)', (BpFind(W, 3) >= 0) And (E >= 0) And (BpCond[MaxI(E, 0)] = 'x > 1'), '');
+    BpN := 0;
+    CloseWinNow(W);
+  End;
+  DvN := 0; DfN := 0; DOpenN := 0;
+  WaN := 1; WaExpr[0] := 'total'; WaVal[0] := '?';
+  DbgParseLine('S' + #9 + 'arret' + #9 + '14' + #9 + '0' + #9 + 'PAS.PY');
+  DbgParseLine('F' + #9 + '0' + #9 + '14' + #9 + 'somme_des_carres' + #9 + 'PAS.PY');
+  DbgParseLine('F' + #9 + '1' + #9 + '22' + #9 + '<module>' + #9 + 'PAS.PY');
+  DbgParseLine('V' + #9 + 'L' + #9 + '-1' + #9 + 'n' + #9 + 'int' + #9 + '5');
+  DbgParseLine('V' + #9 + 'L' + #9 + '-1' + #9 + 'mot' + #9 + 'str' + #9 + '''caf' + Chr($C3) + Chr($A9) + '''');
+  DbgParseLine('V' + #9 + 'G' + #9 + '2' + #9 + 'notes' + #9 + 'dict' + #9 + '{''Ada'': [15, 18]}');
+  DbgParseLine('C' + #9 + '''Ada''' + #9 + 'list' + #9 + '[15, 18]');
+  DbgParseLine('C' + #9 + '''Alan''' + #9 + 'list' + #9 + '[12, 14, 16]');
+  DbgParseLine('W' + #9 + 'total' + #9 + '14');
+  TCheck('arret lu (pile)', (DbgStopLine = 14) And (DfN = 2) And (DfFunc[1] = '<module>') And (DfLine[1] = 22), IStr(DfN));
+  TCheck('variables lues', (DvN = 5) And (DvKids[2] = 2) And (DvKind[3] = 2) And (DvScope[3] = 'G'), IStr(DvN));
+  TCheck('valeur UTF-8 en CP850', DvVal[1] = '''caf'#130'''', DvVal[1]);
+  TCheck('espion lu', WaVal[0] = '14', WaVal[0]);
+  VarRows;
+  TCheck('rangees des variables', VrN = 5, IStr(VrN));
+  VarToggle(4);
+  S := DbgRowText(WK_VARS, 4, E);
+  TCheck('variable developpee', (VrN = 7) And (S = '- notes (dict) = {''Ada'': [15, 18]}') And (E = 17), S);
+  S := DbgRowText(WK_VARS, 5, E);
+  TCheck('element d''un dictionnaire', S = '    ''Ada'' = [15, 18]', S);
+  VarToggle(5);
+  TCheck('variable reduite', VrN = 5, IStr(VrN));
+  RunDir := 'C:\PYTHON\';
+  TCheck('chemin d''un fichier de la pile', SamePath(DbgPath('PAS.PY'), 'C:\PYTHON\PAS.PY') And (DbgPath('<frozen os>') = '<frozen os>'),
+         DbgPath('PAS.PY'));
+  RunDir := '';
+  DvN := 0; DfN := 0; VrN := 0; WaN := 0; DOpenN := 0;
   Log('');
   Log('PYDEV /TEST : ' + IStr(TNb) + ' essais, ' + IStr(TBad) + ' echec(s)');
   If TBad = 0 Then Log('PYDEV /TEST : TOUT VA BIEN') Else Log('PYDEV /TEST : ECHECS');
@@ -10116,6 +11468,7 @@ BEGIN
   InsMode := True;
   NZ := 0;
   OutWin := -1; TreeWin := -1; ConWin := -1;
+  VarWin := -1; StkWin := -1; WatWin := -1; BpWin := -1;
   Drag := DG_NONE; DragWin := -1;
   PendCmd := 0; CloseCmd := CM_CLOSE;
   RunBusy := False; ConBusy := False; RunAfter := 0; RunKind := RK_NONE; RunSerial := 0; ConSerial := 0;

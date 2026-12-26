@@ -9215,3 +9215,19 @@ la selection a la console. F1 sur un mot : signature et role. Outils :
 ZeroConda, conda, version de Python, Options (OS2.INI, application
 PYDEV). Fichier, Exemples ouvre C:\PYTHON.
   OS2PC APPS\PYDEV.PAS                      -> PYDEV.EXE
+
+Python Developer : debogueur pas a pas (demande 227)
+----------------------------------------------------
+Le menu Deboguer de Python Developer suit un programme ligne par ligne :
+F9 ou un clic dans la marge pose un point d'arret (Maj+F9 : avec une
+condition Python), Maj+F7 demarre, F5 continue, F7 entre dans les
+fonctions, F8 passe par-dessus, Maj+F8 sort de la fonction, F4 va
+jusqu'au curseur, Maj+F5 arrete. La ligne courante est surlignee en
+jaune. Fenetres Variables (locales et globales ; listes, dictionnaires
+et objets developpables), Pile d'appels (double-clic : variables du
+cadre), Espions (Ctrl+W : expressions evaluees a chaque arret) et liste
+des points d'arret. La sortie et input() passent toujours par la
+fenetre Sortie. PYDEV lance PYTHON3 -X pydevdbg=PREFIXE fichier.py :
+cette nouvelle option de PYTHON3 arrete la machine virtuelle sur les
+evenements de ligne et echange l'etat par les fichiers PREFIXE.CMD et
+PREFIXE.OUT ; sans elle, PYTHON3 ne change pas.

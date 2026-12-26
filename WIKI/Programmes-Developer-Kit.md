@@ -55,6 +55,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Atelier de ressources (APPS/WORKSHOP.PAS)](#atelier-de-ressources-appsworkshoppas)
 - [Perl Developer (APPS/PERLDEV.PAS) (nouveau, demande 220)](#perl-developer-appsperldevpas-nouveau-demande-220)
 - [Python Developer (APPS/PYDEV.PAS) (nouveau, demande 226)](#python-developer-appspydevpas-nouveau-demande-226)
+  - [Débogueur (nouveau, demande 227)](#débogueur-nouveau-demande-227)
 
 ## Test de charge (APPS/PMETER.PAS)
 
@@ -2453,7 +2454,7 @@ L'EDI ne contient pas d'interprète Perl. Il lance **PERL.EXE** (la commande `pe
 
 ## Python Developer (APPS/PYDEV.PAS) (nouveau, demande 226)
 
-**Python Developer** (`PYDEV.EXE`, [APPS/PYDEV.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/PYDEV.PAS)) est l'environnement de développement Python du dossier **Developer Kit**. Il a les menus (Fichier, Édition, Rechercher, Affichage, Exécuter, Outils, Fenêtre, Aide, avec mnémoniques), les boîtes de dialogue grises et l'apparence d'OS/2 Warp, et plusieurs fenêtres dans sa fenêtre principale (MDI : sources, Sortie, Console Python, Explorateur ; Fenêtre → Cascade, Mosaïque, Suivante, Liste, et la liste des fenêtres au bas du menu). Il reprend la charpente de [Zero Node.js Developer](#zero-nodejs--npm-npx-et-zero-nodejs-developer-nouveau).
+**Python Developer** (`PYDEV.EXE`, [APPS/PYDEV.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/PYDEV.PAS)) est l'environnement de développement Python du dossier **Developer Kit**. Il a les menus (Fichier, Édition, Rechercher, Affichage, Exécuter, Déboguer, Outils, Fenêtre, Aide, avec mnémoniques), les boîtes de dialogue grises et l'apparence d'OS/2 Warp, et plusieurs fenêtres dans sa fenêtre principale (MDI : sources, Sortie, Console Python, Explorateur ; Fenêtre → Cascade, Mosaïque, Suivante, Liste, et la liste des fenêtres au bas du menu). Il reprend la charpente de [Zero Node.js Developer](#zero-nodejs--npm-npx-et-zero-nodejs-developer-nouveau).
 
 L'EDI ne contient pas d'interprète : il lance **PYTHON3.EXE** (le [Python 3](Programmes-Outils-IA) d'OS2-Zero, `APPS/PYTHON3.PAS`, compatible CPython 3.8) comme on le fait à l'invite de commandes (`python3 fichier.py`, `python3 -m module`, `python3 -i`), et lit ce qu'il écrit. PYTHON3.EXE est cherché dans les Options, puis dans le `PATH`, à côté de l'EDI et dans `C:\`.
 
@@ -2494,3 +2495,33 @@ L'EDI ne contient pas d'interprète : il lance **PYTHON3.EXE** (le [Python 3](Pr
 **Exemples** (`IMAGE/PYTHON`, copiés dans `C:\PYTHON`) : BONJOUR (arguments, `sys.version`), FIBO (récursion, `lru_cache`, générateurs), CLASSES (héritage, propriétés, `__lt__`), ERREUR (traceback sur trois appels), QUESTION (`input()`, jeu du nombre secret), FICHIERS (écrire, relire, `os.listdir`), MOTS (dictionnaires, ensembles, compréhensions), PREMIERS (crible d'Ératosthène, `time`), TRI (trois tris comparés à `sorted`), TESTS (`unittest`), PAS (programme à suivre pas à pas). Tous ont été exécutés avec PYTHON3 (version Linux de `APPS/PYTHON3.PAS`) et donnent la sortie attendue.
 
 **Essais.** `PYDEV /TEST` (essais internes, résultats sur COM1 : coloration, UTF-8 simple et double, positions des tracebacks, lignes d'exception, séquences ANSI, deux canaux Sortie et Console, retrait automatique, commentaires, aide d'un mot) : 41 essais réussis dans QEMU. Vérifié dans QEMU avec le vrai PYTHON3.EXE : F5 sur ERREUR.PY (traceback, ligne marquée, clic sur une ligne File), QUESTION.PY avec la zone Entrée, console Python (F11), fichier sans nom enregistré puis exécuté, Ouvrir un dossier et double-clic dans l'explorateur, F1 sur un mot, Outils → Options et Version de Python, À propos, l'objet du dossier Developer Kit.
+
+### Débogueur (nouveau, demande 227)
+
+Le menu **Déboguer** (entre Exécuter et Outils) et cinq boutons de la barre d'outils suivent un programme Python ligne par ligne. L'EDI lance <code>PYTHON3 -X pydevdbg=PREFIXE fichier.py</code> (voir le crochet du débogueur dans [Python 3](Programmes-Outils-IA)) : le programme tourne dans la fenêtre Sortie comme avec F5 (sa sortie et <code>input()</code> par la zone Entrée marchent pendant le débogage), et les deux programmes s'échangent de petits fichiers texte (<code>PYDEVDBG.CMD</code> / <code>.OUT</code>, dans le dossier de PYDEV.EXE ou à défaut <code>C:\</code>) lus à la minuterie : le bureau ne gèle pas pendant que le programme est arrêté.
+
+<img width="640" height="480" alt="OS2-Zero : Python Developer arrêté sur un point d'arrêt conditionnel, variables, pile d'appels, espions et liste des points d'arrêt" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PYDEV_DEBUG.png" />
+
+<ul>
+	<li><b>Commandes</b> : Démarrer le débogage (Maj+F7 : jusqu'au premier point d'arrêt), Continuer (F5), Pas à pas détaillé (F7 : entre dans les fonctions), Pas à pas principal (F8 : passe par-dessus les appels), Sortir de la fonction (Maj+F8 : s'arrête sur la ligne de l'appel, dans l'appelant), Exécuter jusqu'au curseur (F4), Arrêter (Maj+F5). F7 et F8 démarrent aussi le programme, arrêté sur sa première ligne (F4 : arrêté sur la ligne du curseur) ; F5 le lance sous le débogueur dès qu'un fichier a un point d'arrêt. Les commandes inutiles dans l'état présent sont grisées dans le menu et hachurées dans la barre d'outils.</li>
+	<li><b>Points d'arrêt</b> : F9, ou un clic dans la marge (à gauche des numéros de ligne), pose ou enlève un point d'arrêt sur la ligne : un disque rouge dans la marge. <b>Point d'arrêt conditionnel</b> (Maj+F9) : une expression Python (ex. <code>x &gt;= 3</code>) ; le programme ne s'arrête que si elle est vraie (ou si son évaluation échoue : la barre d'état dit alors « erreur dans la condition ») ; le disque porte une barre blanche. Ils suivent l'édition (une ligne insérée ou supprimée au-dessus les déplace), le changement de nom par Enregistrer sous, et peuvent être changés pendant que le programme tourne. Enlever tous les points d'arrêt demande confirmation.</li>
+	<li><b>Ligne courante</b> : surlignée en jaune, avec une flèche jaune dans la marge ; le source est ouvert au besoin.</li>
+	<li><b>Variables</b> : variables locales du cadre choisi, puis globales du module (sans les modules, fonctions, classes ni noms en <code>__</code>), avec leur type et leur valeur (abrégée au-delà de 150 caractères). Une liste, un tuple, un dictionnaire, un ensemble ou un objet se <b>développe</b> (« + », Entrée, flèche droite, ou le bouton Développer ; jusqu'à 64 éléments) ; Tout réduire. L'état développé est gardé d'un arrêt à l'autre.</li>
+	<li><b>Pile d'appels</b> : un cadre par ligne (fonction, fichier, ligne), le plus récent en haut ; un double-clic (ou Entrée) sur un cadre montre ses variables et sa ligne, la ligne jaune restant celle de l'arrêt.</li>
+	<li><b>Espions</b> : des expressions Python évaluées à chaque arrêt dans le cadre choisi (Ctrl+W, ou Ajouter : propose le mot du curseur, la sélection ou la variable choisie dans la fenêtre Variables) ; une erreur s'affiche comme <code>&lt;NameError: ...&gt;</code>. Un espion peut appeler une fonction du programme (ex. <code>carre(x + 1)</code>) sans provoquer d'arrêt. Modifier (Entrée), Enlever (Suppr), Tout effacer.</li>
+	<li><b>Liste des points d'arrêt</b> (Déboguer → Liste des points d'arrêt) : fichier, ligne et condition ; Aller à (Entrée), Condition..., Enlever (Suppr), Tout enlever.</li>
+	<li><b>Disposition</b> : Variables, Pile d'appels et Espions forment une colonne à droite de la fenêtre principale (Variables a la double part) ; la liste des points d'arrêt se range dans le bas, à côté de la Sortie et de la Console ; les sources se partagent le reste. Chaque fenêtre se ferme, se déplace ou s'agrandit comme les autres fenêtres MDI, et se rouvre par le menu Déboguer. Menus contextuels (bouton droit) dans chaque fenêtre, et dans l'éditeur : Point d'arrêt, Exécuter jusqu'ici, Ajouter un espion.</li>
+</ul>
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PYDEV_DEBUG_MENU.png" width="400" alt="Python Developer : menu Déboguer"><br><i>Le menu Déboguer, le programme arrêté sur un point d'arrêt (Démarrer grisé)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PYDEV_DEBUG_PILE.png" width="400" alt="Python Developer : cadre &lt;module&gt; choisi dans la pile d'appels"><br><i>Maj+F8 : retour dans l'appelant (ligne 14) ; double-clic sur <code>&lt;module&gt;</code> : ses variables</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PYDEV_DEBUG_ENTREE.png" width="400" alt="Python Developer : input() pendant le débogage"><br><i>QUESTION.PY sous le débogueur : <code>input()</code> lit la zone Entrée, puis arrêt à la ligne suivante (<code>nom = 'Zoe'</code>)</i></td>
+		<td></td>
+	</tr>
+</table>
+
+**Essais (demande 227).** `PYDEV /TEST` : 53 essais réussis dans QEMU (les 41 précédents, plus 12 pour le débogueur : points d'arrêt posés puis déplacés par une ligne insérée et une ligne supprimée, lecture d'un état de PYTHON3 — pile, variables, éléments d'un dictionnaire, accents UTF-8, espion —, rangées de la fenêtre Variables développées et réduites, chemin d'un fichier de la pile). Vérifié dans QEMU avec le vrai PYTHON3.EXE, sur PAS.PY et QUESTION.PY : point d'arrêt par un clic dans la marge et par F9, F5, F7, F8, Maj+F8 (arrêt dans l'appelant), F4, Maj+F5 pendant un arrêt, point d'arrêt conditionnel (<code>x &gt;= 3</code> : arrêt à x = 3 ; une condition en erreur arrête le programme), espions (dont un appel de fonction et une NameError), développement d'un dictionnaire, double-clic dans la pile d'appels, liste des points d'arrêt, Enlever tous les points d'arrêt, menus contextuels, <code>input()</code> pendant le débogage, états du menu Déboguer. Le protocole de PYTHON3 a aussi été vérifié sous Linux (version Free Pascal) : la suite des arrêts du pas à pas détaillé sur PAS.PY est celle de CPython 3.8.
