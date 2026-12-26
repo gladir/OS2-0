@@ -5525,7 +5525,10 @@ Begin
             If C = ';' Then Break;
             Name := Name + UpCase(C);
           End;
-        If (Length(Name) > 1) And (Name[Length(Name)] = '.') Then
+        { nom sans extension ('LISEZMOI.' -> 'LISEZMOI') ; '..' (repertoire
+          parent) garde ses deux points : sinon FindFirst/FindNext le
+          rendaient sous le nom '.' (demande 216) }
+        If (Length(Name) > 1) And (Name[Length(Name)] = '.') And (Name <> '..') Then
           Delete(Name, Length(Name), 1);
         If Not (((Name = '.') Or (Name = '..')) And (DirLba = RootLba)) Then
         Begin
