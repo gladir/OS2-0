@@ -48,7 +48,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>CALC.PAS</b></td>
-			<td>Calculatrice de Presentation Manager (bureau → Productivité), portée de celle de Pasdows 95 vers l'API d'OS/2 (PMWIN, PMGPI) et l'apparence de Warp 3 : modes Standard, Scientifique (priorité des opérateurs, parenthèses, trigonométrie en degrés, radians et grades), Financier (valeur temporelle de l'argent, amortissement, taxes) et Programmeur (entiers de 8 à 64 bits, bases 16, 10, 8 et 2, opérations logiques), mémoire, presse-papiers de PM.</td>
+			<td>Calculatrice de Presentation Manager (bureau → Productivité), portée de celle de Pasdows 95 vers l'API d'OS/2 (PMWIN, PMGPI) et l'apparence de Warp 3 : modes Standard, Scientifique (priorité des opérateurs, parenthèses, trigonométrie en degrés, radians et grades), Financier (valeur temporelle de l'argent, amortissement, taxes) Programmeur (entiers de 8 à 64 bits, bases 16, 10, 8 et 2, opérations logiques) et Romain (demande 232 : calcul en chiffres romains, saisie canonique, nulla, reste de la division, vinculum jusqu'à 3 999 999), mémoire, presse-papiers de PM.</td>
 		</tr>
 		<tr>
 			<td><b>CALENDAR.PAS</b></td>

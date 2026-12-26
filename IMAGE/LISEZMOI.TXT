@@ -5612,7 +5612,8 @@ Warp. Bureau - Productivite - Calculatrice (ou CALC a l'invite).
     Ctrl+R, Ctrl+M, Ctrl+P (memoire), Ctrl+C (copier), Ctrl+V (coller :
     le texte est tape touche par touche) ;
   - menus Edition (Copier, Coller), Affichage (Standard, Scientifique,
-    Financier, Programmeur), Aide (Index de l'aide, A propos) ;
+    Financier, Programmeur, Romain, Grands nombres), Aide (Index de
+    l'aide, A propos) ;
     presse-papiers de PM (CF_TEXT) ;
   - separateur decimal du carnet Pays (sDecimal), langue de LANGUAGE (FR,
     EN, GR, IT, SP) ;
@@ -5629,6 +5630,23 @@ Warp. Bureau - Productivite - Calculatrice (ou CALC a l'invite).
     RoR, Mod ;
   - le mode et ses reglages sont gardes dans OS2.INI (OS2CALC) ;
     CALC /TEST : 101 verifications sur COM1.
+  - Nouveau (demande 232) : mode Romain (Affichage - Romain). Touches
+    I V X L C D M (ou lettres au clavier, majuscules ou minuscules),
+    + - * / =, Retour, CE, C, MC MR MS M+ M-, Barre (x1000 : touche _ ou
+    F2). L'afficheur montre l'operation en cours, le nombre romain et son
+    equivalent decimal (VIII = 8). Seule la forme canonique se tape (IV,
+    IX, XL, XC, CD, CM, trois lettres identiques au plus) : IIII, VX, IL,
+    IXI... sont refuses avec un message. Calcul entier de gauche a
+    droite ; 0 s'affiche nulla ; un resultat negatif donne "Negatif
+    impossible", un resultat trop grand "Hors limites" ; la division
+    donne le quotient et montre le reste (C / VII = XIV, reste II).
+    Limite 3999 (MMMCMXCIX) ; avec Affichage - Grands nombres (vinculum),
+    coche par defaut, les milliers au-dela de 3999 sont barres (x1000),
+    jusqu'a 3 999 999. Copier donne le nombre romain, la partie barree
+    entre parentheses : (XII)CCXXXIV = 12234 ; Coller accepte un nombre
+    romain (une forme non canonique est corrigee : IIII devient IV), un
+    nombre decimal (converti) ou une operation (III + V =). La valeur
+    passe d'un mode a l'autre. CALC /TEST : 155 verifications.
 
 Explorateur OS2-Zero (EXPLORER.EXE, dossier Productivite)
 --------------------------------------------------------

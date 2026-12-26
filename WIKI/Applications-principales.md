@@ -21,7 +21,7 @@ OS/2 Warp 3 n'avait pas de calculatrice. OS/2-0 en a une : celle de Pasdows 95 (
 <table>
 	<tr><th>Élément</th><th>Pasdows 95 (Win32)</th><th>OS/2-0 (Presentation Manager)</th></tr>
 	<tr><td>Fenêtre</td><td>RegisterClassA, CreateWindowExA, AdjustWindowRect</td><td>WinRegisterClass, WinCreateStdWindow (titre, menu système, réduction, liste des fenêtres, bordure de dialogue : taille fixe), taille du cadre calculée par WinQueryWindowRect</td></tr>
-	<tr><td>Menus</td><td>CreateMenu, AppendMenuA</td><td>Gabarit de menu de PM (MENUTEMPLATE) et WinCreateMenu : <u>É</u>dition (Copier Ctrl+C, Coller Ctrl+V), <u>A</u>ffichage (Standard, Scientifique, Financier, Programmeur ; coche sur le mode courant), A<u>i</u>de (À propos)</td></tr>
+	<tr><td>Menus</td><td>CreateMenu, AppendMenuA</td><td>Gabarit de menu de PM (MENUTEMPLATE) et WinCreateMenu : <u>É</u>dition (Copier Ctrl+C, Coller Ctrl+V), <u>A</u>ffichage (Standard, Scientifique, Financier, Programmeur, Romain ; coche sur le mode courant ; Grands nombres (vinculum)), A<u>i</u>de (À propos)</td></tr>
 	<tr><td>Dessin</td><td>GDI : FillRect, crayons, LineTo, TextOutA</td><td>WinFillRect, GpiSetColor, GpiMove, GpiLine, WinDrawText (DT_CENTER, DT_RIGHT, DT_VCENTER) ; origine en bas à gauche</td></tr>
 	<tr><td>Apparence</td><td>Boutons en relief de Windows 95</td><td>Boutons poussoirs de PMWIN (blanc et noir à l'extérieur, gris foncé à l'intérieur ; inversés quand enfoncés), affichage en creux comme une zone de saisie, couleurs foncées lisibles même en VGA 16 couleurs</td></tr>
 	<tr><td>Clavier et souris</td><td>WM_CHAR, WM_KEYDOWN, SetCapture</td><td>WM_CHAR de PM (KC_CHAR, KC_VIRTUALKEY, KC_CTRL), WM_BUTTON1DOWN/UP, WinSetCapture</td></tr>
@@ -36,13 +36,13 @@ Le calcul est celui de Pasdows 95, en double précision : chiffres, virgule, +/-
 ### Modes Scientifique, Financier et Programmeur
 
 
-Le menu <b>Affichage</b> offre quatre modes ; le mode courant est coché. La fenêtre change de taille en gardant son bord supérieur à sa place (et reste dans l'écran), la valeur affichée passe d'un mode à l'autre, et le mode, l'unité des angles, la base, la taille des entiers, P/an, Début et les deux taux de taxe sont gardés dans OS2.INI (application <code>OS2CALC</code>). Aide → Index de l'aide montre les touches du mode courant.
+Le menu <b>Affichage</b> offre quatre modes (cinq depuis le mode <b>Romain</b>, décrit plus bas) ; le mode courant est coché. La fenêtre change de taille en gardant son bord supérieur à sa place (et reste dans l'écran), la valeur affichée passe d'un mode à l'autre, et le mode, l'unité des angles, la base, la taille des entiers, P/an, Début et les deux taux de taxe sont gardés dans OS2.INI (application <code>OS2CALC</code>). Aide → Index de l'aide montre les touches du mode courant.
 <ul>
 	<li><b>Scientifique</b> : priorité des opérateurs (^ et x^1/y, puis * / Mod, puis + -, ^ associatif à droite), parenthèses imbriquées (indicateur <b>(=n</b>), expression en cours affichée au-dessus du nombre ; sin, cos, tan avec <b>Inv</b> (asin...) et <b>Hyp</b> (sinh...) ; Deg, Rad, Grad (multiples de 90° exacts) ; x^2, x^3, x^y, x^1/y, racine, 10^x, e^x, log, ln, n!, 1/x, |x|, Int, Frac, dms, pi, e, Exp (exposant), F-E (notation scientifique), Mod, %, mémoire MC, MR, MS, M+, M-.</li>
 	<li><b>Financier</b> : valeur temporelle de l'argent avec les registres N, I/an, P/an, Début/Fin, PV, PMT et FV affichés sous le nombre (un nombre suivi d'une touche la remplit, la touche seule calcule la valeur manquante ; I/an par la méthode de Newton ; argent reçu positif, versé négatif) ; amortissement (intérêt, capital et solde d'une période) ; variation en %, marge, majoration ; +Taxes et -Taxes avec deux taux (TPS 5 % et TVQ 9,975 % au départ, 0 pour une seule taxe) ; taux nominal ↔ effectif.</li>
 	<li><b>Programmeur</b> : entiers signés Qword, Dword, Word ou Byte ; HEX, DEC, OCT et BIN affichés ensemble (un clic sur une ligne choisit la base) ; panneau des 64 bits (un clic inverse un bit) ; And, Or, Xor, Not, Nand, Nor, Lsh, Rsh, RoL, RoR, Mod et les quatre opérations entières ; les chiffres qui n'existent pas dans la base sont grisés.</li>
 </ul>
-<code>CALC /TEST</code> fait 101 vérifications sur COM1 (Standard 6, Scientifique 42, Financier 22, Programmeur 28, passage d'un mode à l'autre 3), toutes réussies dans OS2-Zero (QEMU) : par exemple sin 30° = 0,5, 2^3^2 = 512, 2+3*4 = 14 ; un prêt de 200 000 à 5 % sur 25 ans, mensuel : PMT = -1169,18, première période : intérêt -833,33, capital -335,85, solde 199 664,15 ; FF AND F = F, -1 en Word = FFFF, RoL 81h (Byte) = 3. Limites : en Financier et en Programmeur, les opérations se font de gauche à droite comme en Standard ; 170! dépasse la limite d'affichage (1e300).
+<code>CALC /TEST</code> fait 101 vérifications sur COM1 (155 depuis le mode Romain, voir plus bas) (Standard 6, Scientifique 42, Financier 22, Programmeur 28, passage d'un mode à l'autre 3), toutes réussies dans OS2-Zero (QEMU) : par exemple sin 30° = 0,5, 2^3^2 = 512, 2+3*4 = 14 ; un prêt de 200 000 à 5 % sur 25 ans, mensuel : PMT = -1169,18, première période : intérêt -833,33, capital -335,85, solde 199 664,15 ; FF AND F = F, -1 en Word = FFFF, RoL 81h (Byte) = 3. Limites : en Financier et en Programmeur, les opérations se font de gauche à droite comme en Standard ; 170! dépasse la limite d'affichage (1e300).
 
 <img width="640" height="480" alt="OS2-Zero : la Calculatrice en mode Standard" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALC_STANDARD.png" />
 
@@ -55,6 +55,44 @@ Le menu <b>Affichage</b> offre quatre modes ; le mode courant est coché. La fen
 <img width="640" height="480" alt="OS2-Zero : la Calculatrice, menu Affichage" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALC_AFFICHAGE.png" />
 
 <img width="640" height="480" alt="OS2-Zero : la Calculatrice en VGA 16 couleurs" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALC_16COUL.png" />
+
+### Nouveau (demande 232) : mode Romain
+
+
+Un cinquième mode, <b>Affichage → Romain</b> (mnémonique <u>R</u>), calcule en chiffres romains : <code>III + V = VIII</code>. Comme les autres modes, il est coché dans le menu, retenu dans OS2.INI (<code>OS2CALC</code>, clé <code>Mode</code> = 4) et la fenêtre (342 × 266 points de zone client) tient dans l'écran de 640 × 480.
+
+<ul>
+	<li><b>Afficheur</b> à trois lignes : en haut, l'opération en cours en gris (<code>III + V =</code>) ou un message en rouge ; au milieu, le nombre romain ; en bas, son équivalent décimal en bleu (<code>VIII = 8</code>) et, après une division, le reste en rouge (<code>reste II = 2</code>). Indicateur <b>M</b> quand la mémoire n'est pas vide.</li>
+	<li><b>Touches</b> : <b>M D C</b>, <b>L X V</b>, <b>I</b> (chiffres romains, en bleu), <b>Barre (x1000)</b> (vinculum, en vert, enfoncée tant qu'elle est active), <b>+ - * / =</b>, <b>Retour</b>, <b>CE</b>, <b>C</b> et la colonne de la mémoire <b>MC MR MS M+ M-</b>.</li>
+	<li><b>Clavier</b> : <code>I V X L C D M</code> en majuscules ou en minuscules, <code>+ - * /</code>, Entrée ou <code>=</code>, <code>_</code> ou F2 (Barre), Retour arrière, Suppr (CE), Échap (C), Ctrl+L, Ctrl+R, Ctrl+M, Ctrl+P, Ctrl+Q (mémoire). Aide → Index de l'aide décrit le mode.</li>
+</ul>
+
+<b>Règle de saisie : forme canonique seulement.</b> Un nombre romain canonique s'écrit par milliers, centaines, dizaines et unités avec <code>M, CM, D, CD, C, XC, L, XL, X, IX, V, IV, I</code> (notation soustractive, trois lettres identiques au plus). Chaque lettre tapée est vérifiée : si le nombre ne serait plus canonique, elle est refusée (bip et message « XIIII refusé : non canonique »), le nombre reste tel qu'il était. Sont ainsi refusés <code>IIII</code>, <code>VX</code>, <code>VV</code>, <code>IL</code>, <code>XM</code>, <code>IIV</code>, <code>IXI</code>, <code>MMMM</code>... Comme tous les débuts d'un nombre canonique sont eux aussi canoniques (<code>M</code>, <code>MC</code>, <code>MCM</code>, <code>MCMX</code>...), n'importe quel nombre de 1 à 3999 se tape lettre par lettre.
+
+<b>Calcul entier, zéro et négatifs.</b> Les opérations se font de gauche à droite, comme en Standard (<code>=</code> répète la dernière opération). Il n'y a ni zéro ni nombre négatif en chiffres romains :
+<ul>
+	<li>un résultat nul s'affiche <b>nulla</b>, le mot latin qu'employaient les Romains (abrégé N) ; nulla sert aussi d'opérande (<code>V - V = nulla</code>, puis <code>+ V = V</code>) ;</li>
+	<li>un résultat négatif affiche « Négatif impossible », un résultat trop grand « Hors limites (max. ...) », une division par nulla « Division par nulla impossible » ; C ou CE efface le message (jamais de plantage) ;</li>
+	<li>la division est entière : le quotient est affiché et le reste montré dessous (<code>C / VII = XIV</code>, reste II ; <code>II / V = nulla</code>, reste II).</li>
+</ul>
+
+<b>Limites et vinculum.</b> En notation classique, la limite est <b>3999</b> (<code>MMMCMXCIX</code>). L'option <b>Affichage → Grands nombres (vinculum)</b>, cochée au départ et retenue dans OS2.INI (clé <code>Vinculum</code>), porte la limite à <b>3 999 999</b> : au-delà de 3999, la partie des milliers est écrite sous une barre (le vinculum des Romains, qui multiplie par 1000), dessinée par un trait de deux points au-dessus des lettres — lisible avec la police 8 × 16 de PM, même en 16 couleurs. Exemple : 12 234 = X̅I̅I̅CCXXXIV (en texte <code>(XII)CCXXXIV</code>) ; 3 999 999 = M̅M̅M̅C̅M̅X̅C̅I̅X̅CMXCIX. Pour taper un nombre barré : <b>Barre</b>, les lettres des milliers, <b>Barre</b> de nouveau, puis le reste (inférieur à M). Sans l'option, la touche Barre est grisée et la limite revient à 3999 (une valeur plus grande devient nulla, avec un message).
+
+<b>Presse-papiers.</b> Copier donne le nombre romain en texte ; la partie barrée, qui n'existe pas en texte simple, s'écrit entre parenthèses : <code>(XII)CCXXXIV</code>, et 0 s'écrit <code>nulla</code>. Coller accepte un nombre romain (majuscules ou minuscules, avec ou sans partie entre parenthèses), un nombre décimal entier converti (<code>1994</code> → MCMXCIV), <code>nulla</code> ou <code>N</code>, et même une opération (<code>III + V =</code>). Un nombre collé non canonique est lu à la façon classique (une lettre plus petite que la suivante se soustrait) puis récrit en forme canonique, avec un message : <code>IIII</code> → « IIII corrigé en IV », <code>MMMM</code> → I̅V̅. Un nombre décimal non entier (<code>12,5</code>) n'est pas reconnu.
+
+<b>Passage d'un mode à l'autre.</b> La valeur passe d'un mode à l'autre comme avant : un entier de 0 à la limite devient un nombre romain (1994 en Standard → MCMXCIV), et un nombre romain devient un entier décimal dans les autres modes. Une valeur non représentable (12,5, -3, ou plus grande que la limite) devient nulla, avec le message « 12,5 : non représentable ».
+
+<b>Essais.</b> <code>CALC /TEST</code> fait maintenant 155 vérifications sur COM1, toutes réussies dans OS2-Zero (QEMU) : les 101 d'avant, 49 pour le mode Romain (III+V = VIII, MCMXCIV = 1994, MMMCMXCIX = 3999, IV*IX = XXXVI, C/VII = XIV reste II, V-V = nulla, V-X = Négatif impossible, X/nulla, les saisies refusées IIII, VX, IL, IIV, IXI, VV, XM, MMMM, Retour arrière, vinculum <code>(XII)CCXXXIV</code> = 12234, 3 999 999 et Hors limites, limite 3999 sans vinculum, Coller <code>iiii</code>, <code>1994</code>, <code>III + V =</code>, <code>(V)</code>, <code>MMMM</code>, <code>12,5</code>, <code>nulla</code>, mémoire) et 5 pour le passage entre le mode Romain et les modes Standard et Programmeur. Les quatre autres modes ont aussi été essayés à la main après le changement.
+
+<img width="640" height="480" alt="OS2-Zero : la Calculatrice en mode Romain, III + V = VIII" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALC_ROMAIN.png" />
+
+<img width="640" height="480" alt="OS2-Zero : la Calculatrice, menu Affichage avec le mode Romain et l'option Grands nombres (vinculum)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALC_ROMAIN_MENU.png" />
+
+<img width="640" height="480" alt="OS2-Zero : la Calculatrice en mode Romain, division entière C / VII = XIV, reste II" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALC_ROMAIN_DIVISION.png" />
+
+<img width="640" height="480" alt="OS2-Zero : la Calculatrice en mode Romain, nombre barré (vinculum) : (XII)CCXXXIV * III = (XXXVI)DCCII = 36702" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALC_ROMAIN_VINCULUM.png" />
+
+<img width="640" height="480" alt="OS2-Zero : la Calculatrice en mode Romain, saisie non canonique XIIII refusée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALC_ROMAIN_REFUS.png" />
 
 ## Explorateur OS2-Zero (EXPLORER.PAS)
 
