@@ -4656,8 +4656,9 @@ Begin
       NoBmpHdr := (F And $0400) <> 0;
     End;
     { Pointer Capability Set : colorPointerFlag, colorPointerCacheSize,
-      pointerCacheSize (facultatif ; s'il y est, c'est la taille du cache
-      des pointeurs couleur pour un client qui connait TS_POINTERATTRIBUTE) }
+      pointerCacheSize (facultatif : cache de la New Pointer Update ;
+      FreeRDP s'en sert pour tous ses pointeurs : PtrReset prend le plus
+      petit des deux ; -1 : absent) }
     If (T = 8) And (L >= 8) Then
     Begin
       CliColorPtr := G16(@Pdu, P + 6);
