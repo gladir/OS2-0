@@ -191,6 +191,14 @@ Essais faits dans QEMU sur le CD en direct :
 
 <b>Nouveau (demande 173) : mode d'essai <code>EXPLORER /BENCH [dossier]</code>.</b> L'Explorateur s'ouvre normalement sur le dossier (C: par défaut), puis fait trois tours de mesures et écrit sur COM1 une ligne par opération (<code>BENCH nom ms détails</code>) : ListDir (20 lectures du dossier), Ouvrir, Icones et Details (dessins complets), DefilDet et DefilIco (Pg.suiv. jusqu'à la fin puis 40 flèches), Select, Lettres, Arbre, TreeInit, Tailles (taille de l'arborescence), EnTetes (en-têtes des .EXE), Copie (8 petits fichiers collés dans D:\BENCH) et Suppr ; puis <code>BENCH FIN</code>, et la fenêtre se ferme. Les détails (nombre d'entrées, signature de la liste triée, texte de la barre d'état...) servent à vérifier qu'une version modifiée fait la même chose.
 
+<b>Nouveau (demande 230) : programmes Linux.</b> Un fichier sans extension dont les premiers octets sont <code>7Fh 'ELF'</code> (programme Linux, ex. les commandes BINLINUX de DEV-COOLS) a l'icône d'une application et, en vue Détails, le type « Linux (ELF) ». Un double clic (ou Entrée, ou Ouvrir) l'exécute dans une <b>fenêtre OS/2</b> (<code>CMD /C programme &amp; PAUSE</code>, procédure <code>RunInWindow</code> : la fenêtre reste ouverte à la fin pour lire la sortie). Le chargeur du noyau le confie à la couche Linux ELFRUN.EXE (voir <a href="Compatibilité-et-virtualisation#programmes-linux-elf--couche-elfrun-nouveau">Programmes Linux (ELF)</a>). La détection lit 4 octets du fichier (<code>IsElfFile</code>) ; les <code>.EXE</code> restent reconnus par <code>IsPmProgram</code> (<code>KrnTaskCtl</code> 130 pour un programme compressé).
+
+<img width="640" height="480" alt="Explorateur OS2-Zero : programmes Linux de type « Linux (ELF) » dans C:\LINUX" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ELF_EXPLORER.png" />
+
+<img width="640" height="480" alt="Explorateur OS2-Zero : double clic sur ADA2C, exécuté dans une fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ELF_EXPLORER2.png" />
+
+Essai (QEMU) : <code>EXPLORER C:\LINUX</code>, vue Détails, double clic sur ASM68, ADA2C et HC (programme C lié statiquement avec glibc).
+
 ## Paint (APPS/PAINT.PAS) : dessin bitmap
 
 

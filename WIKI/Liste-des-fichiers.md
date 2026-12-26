@@ -191,6 +191,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande permet de lancer l'éditeur en ligne de commande.</td>
 		</tr>
 		<tr>
+			<td><b>ELFRUN.PAS</b></td>
+			<td>Couche Linux (demande 230) : exécute un programme Linux lié statiquement (ELF 64 bits x86-64 ou ELF 32 bits i386, ex. les commandes <code>BINLINUX</code> de DEV-COOLS) en interprétant son code (processeur x86-64 écrit en Pascal : entiers, SSE, SSE2, x87) et en traduisant ses appels système de Linux vers OS2-Zero. Le chargeur du noyau la lance tout seul pour un fichier ELF : il suffit de taper le nom du programme dans CMD.EXE ou Bash, d'appuyer sur Entrée dans North Commander ou de cliquer deux fois dans l'Explorateur ou un dossier du bureau. <code>ELFRUN /INFO</code>, <code>/TRACE</code>, <code>/TEST</code> ; voir <a href="Compatibilité-et-virtualisation#programmes-linux-elf--couche-elfrun-nouveau">Programmes Linux (ELF)</a>.</td>
+		</tr>
+		<tr>
 			<td><b>EXE2BIN.PAS</b></td>
 			<td>Cette commande permet de convertir un fichier EXE en binaire (COM).</td>
 		</tr>

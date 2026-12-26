@@ -13,6 +13,7 @@ OS2-Zero exécute d'autres programmes que les siens : les programmes **MS-DOS** 
 - [DOS à partir de A: (DOS_STARTUP_DRIVE)](#dos-à-partir-de-a-dos_startup_drive)
 - [Programmes d'OS/2 2.x (LX) et d'OS/2 1.x (NE 16 bits)](#programmes-dos2-2x-lx-et-dos2-1x-ne-16-bits)
 - [Programmes Windows 3.x (NE) : WIN-OS/2](#programmes-windows-3x-ne--win-os2)
+- [Programmes Linux (ELF) : couche ELFRUN (nouveau)](#programmes-linux-elf--couche-elfrun-nouveau)
 - [IBM Works sous OS/2-0](#ibm-works-sous-os2-0)
 - [Virtualisation (APPS/VIRTUAL.PAS) : machines de VirtualBox par AMD-V, Intel VT-x ou mode V86](#virtualisation-appsvirtualpas--machines-de-virtualbox-par-amd-v-intel-vt-x-ou-mode-v86)
 - [Émulateur PC (APPS/EMULPC.PAS) : processeur 8086, 80386 ou Pentium Pro émulé en Pascal](#émulateur-pc-appsemulpcpas--processeur-8086-80386-ou-pentium-pro-émulé-en-pascal)
@@ -417,6 +418,58 @@ Pour exécuter les vrais programmes d'OS/2 (pas seulement ceux compilés par OS2
 	<li><b>Mécanisme du noyau</b> (<code>KrnTaskCtl</code> 220 à 227) : 220 portes d'appel et souches de la LDT, 221 à 223 sélecteurs (allouer, libérer, régler la base et la limite), 224 appel de code 16 bits à l'anneau 3, 225 et 226 marque et déroulement pour les rappels imbriqués, 227 session commune (inscrire, confier, prendre). Les appels du programme Windows passent par une porte d'appel vers les modules KERNEL, USER, GDI... écrits en Pascal dans <code>WINOS2.EXE</code> ; une faute de l'anneau 3 est renvoyée à WINOS2, qui n'arrête que la tâche fautive.</li>
 	<li><b>Plein écran</b> : la session a l'écran (mode VESA 640 × 480 × 8 à mémoire linéaire, sinon VGA 12h), la souris (<code>KrnMouRead</code>) et le clavier (<code>KrnKbdRead</code>) du noyau. <b>Corrigé</b> (<code>DLL/MOUCALLS.PAS</code>) : la file de la souris du noyau est commune à toutes les sessions et Presentation Manager la lisait encore en arrière-plan, ce qui faisait perdre des déplacements au programme plein écran ; un programme de la session de PM ne la lit plus quand une autre session a l'écran. <b>Corrigé</b> aussi : sous VirtualBox ou VMware avec la souris intégrée, la position absolue est lue par VBOXGST.DLL ou VMWTOOLS.DLL (le pointeur restait immobile).</li>
 </ul>
+
+## Programmes Linux (ELF) : couche ELFRUN (nouveau)
+
+<b>Nouveau (demande 230).</b> OS2-Zero exécute maintenant les programmes <b>Linux</b> liés statiquement : exécutables <b>ELF 64 bits pour x86-64</b> (par exemple les commandes du dossier <code>BINLINUX</code> du dépôt <a href="https://github.com/gladir/DEV-COOLS">DEV-COOLS</a>, produites par Free Pascal, ou un programme C lié statiquement avec glibc) et <b>ELF 32 bits pour i386</b> (appels système par <code>INT 80h</code>). C'est la couche Linux <b>ELFRUN.EXE</b> (<a href="https://github.com/gladir/OS2-0/blob/main/ELFRUN.PAS">ELFRUN.PAS</a>, un seul source Pascal qui se compile aussi avec Free Pascal pour comparer, sous Linux, sa sortie à celle du programme natif).
+
+<ul>
+	<li><b>Lancement</b> : <code>LoadProgram</code> (partie 13 du noyau) reconnaît la signature <code>7Fh 'ELF'</code> d'un fichier et le confie à <code>ELFRUN.EXE</code> (<code>ElfLaunch</code>, partie 13h : <code>ELFRUN programme arguments</code>, ELFRUN cherché comme un programme). Tout lanceur exécute donc un programme Linux sans rien en savoir : <code>DosExecPgm</code>, <code>CreateProcess</code>, CMD.EXE, Bash, North Commander, l'Explorateur OS2-Zero et les dossiers du bureau. Un programme Linux n'a pas d'extension : CMD.EXE le trouve sous son nom exact (répertoire courant puis <code>PATH</code>) ; <code>IsDosFile</code> ne le prend plus pour un programme DOS.</li>
+	<li><b>Processeur</b> : le noyau d'OS2-Zero est en 32 bits et <code>qemu-system-i386</code> n'a pas de mode long : le code x86-64 est <b>interprété</b>. ELFRUN est un processeur x86-64 écrit en Pascal (mode utilisateur) : instructions entières avec préfixes REX, adressage relatif à RIP, chaînes, multiplications et divisions sur 128 bits, CMOVcc, BT*, SHLD/SHRD, CPUID, RDTSC ; <b>SSE</b> et <b>SSE2</b> (calcul scalaire et par paires, opérations entières courantes) ; <b>x87</b> complet (Free Pascal calcule le type Extended sur la pile x87 ; les fonctions difficiles — FSIN, FPATAN, FYL2X, F2XM1... — sont faites par le x87 du processeur hôte, les résultats sont ceux d'un vrai processeur). Indicateurs calculés à la demande et tables de décodage : environ <b>1,7 million d'instructions par seconde</b> dans QEMU (sans KVM).</li>
+	<li><b>Mémoire</b> : segments <code>PT_LOAD</code> à leur adresse (400000h pour Free Pascal), tas <code>brk</code> après le dernier segment, <code>mmap</code> à partir de 40000000h, pile de 8 Mo sous 7FFF0000h ; table de pages à deux niveaux, pages prises à la première utilisation.</li>
+	<li><b>Appels système de Linux</b> traduits vers les fonctions de fichiers du noyau : read, write, readv, writev, open, openat, close, lseek, stat, fstat, newfstatat, statx, access, getdents64, mkdir, rmdir, unlink, rename, chdir, getcwd, readlink (<code>/proc/self/exe</code>), dup, dup2, fcntl, ioctl (TCGETS, TIOCGWINSZ), mmap, munmap, mremap, mprotect, brk, clock_gettime, gettimeofday, nanosleep, uname, getrandom, arch_prctl (TLS par FS), exit_group... ; <code>/proc/self/cmdline</code> se lit. <code>fork</code>, <code>vfork</code> et <code>clone</code> (CLONE_VFORK) sont imités à la manière de vfork : le « fils » tourne jusqu'à son <code>execve</code>, qui lance le programme demandé et attend sa fin (<code>wait4</code> rend son code).</li>
+	<li><b>Signaux</b> : <code>rt_sigaction</code> range le gestionnaire du programme ; une division entière par zéro, une exception x87 ou SSE non masquée (SIGFPE, avec les drapeaux d'exception que lit le runtime) et un accès hors des zones (SIGSEGV) appellent ce gestionnaire avec une trame <code>rt_sigframe</code> de Linux ; <code>rt_sigreturn</code> reprend. Les exceptions de Free Pascal (EDivByZero, EInvalidOp, EAccessViolation) et ses messages « Runtime error » avec la pile d'appels sont donc les mêmes que sous Linux ; <code>abort</code> de glibc (tgkill de SIGABRT) termine avec le code 134.</li>
+	<li><b>Entrée et sortie</b> : l'entrée, la sortie et l'erreur standard sont celles du processus : redirections (<code>&gt;</code>, <code>&gt;&gt;</code>, <code>&lt;</code>) et tubes (<code>|</code>) de CMD.EXE et de Bash marchent. Vers l'écran, LF devient CR LF et le texte UTF-8 est converti en page de code 850 (les octets qui ne forment pas une suite UTF-8, comme les accents en page 850 des commandes de DEV-COOLS, passent tels quels) ; <code>isatty</code> répond selon la redirection (<code>KrnTaskCtl</code> 133 du noyau, nouveau : bit 0 entrée redirigée, bit 1 sortie redirigée).</li>
+	<li><b>Chemins</b> : <code>/</code> et <code>\</code> sont acceptés ; <code>/x/y</code> désigne <code>x\y</code> de l'unité courante, <code>/C:/x</code> et <code>C:/x</code> désignent <code>C:\x</code> ; <code>/dev/null</code> devient NUL.</li>
+	<li><b>Ligne de commande</b> : découpée comme le font les bibliothèques C (guillemets ; <code>\"</code> pour un guillemet dans un argument). Bash écrit ainsi les arguments d'un programme Linux : <code>./AWK '{ print "total" }'</code> arrive en un seul argument.</li>
+	<li><b>Refusés avec un message clair</b> : un programme lié dynamiquement (<code>PT_INTERP</code>, ex. <code>/bin/ls</code> qui demande <code>/lib64/ld-linux-x86-64.so.2</code> : « programme Linux lié dynamiquement... il faut une version liée statiquement », code 126), un autre processeur (ARM, RISC-V...), un fichier qui n'est pas un exécutable ELF. Code de sortie : celui du programme ; 126 non exécutable, 127 introuvable, 132 instruction inconnue (avec son adresse et ses octets), 216 accès mémoire.</li>
+	<li><b>Options</b> : <code>ELFRUN /INFO programme</code> décrit le fichier (classe, processeur, segments, interprète) ; <code>ELFRUN /TRACE programme</code> affiche chaque appel système puis le nombre d'instructions ; <code>ELFRUN /TEST</code> fait les essais du processeur et des appels système (sortie sur COM1) ; <code>ELFRUN /?</code> l'aide.</li>
+</ul>
+
+<table>
+	<tr>
+		<td align="center"><img width="400" height="300" alt="Programmes Linux dans une Fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ELF_CMD.png" /><br><i>Fenêtre OS/2 : ADA2C, ASC2C avec redirection, HEXDUMP (commandes Linux de DEV-COOLS)</i></td>
+		<td align="center"><img width="400" height="300" alt="Programmes Linux dans Bash" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ELF_BASH.png" /><br><i>Bash : <code>./ASC2C ... | head</code>, programme i386 (code de sortie), boucle, arguments entre guillemets</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img width="400" height="300" alt="North Commander : Entrée sur un programme Linux" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ELF_NC.png" /><br><i>North Commander : Entrée sur ASM68 (programme Linux, en blanc comme les programmes)</i></td>
+		<td align="center"><img width="400" height="300" alt="Explorateur OS2-Zero : programmes Linux" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ELF_EXPLORER.png" /><br><i>Explorateur OS2-Zero : type « Linux (ELF) », icône de programme ; un double clic l'exécute</i></td>
+	</tr>
+</table>
+
+<img width="640" height="480" alt="Explorateur OS2-Zero : ADA2C exécuté par un double clic" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ELF_EXPLORER2.png" />
+
+<i>Double clic sur ADA2C dans l'Explorateur : le programme Linux tourne dans une fenêtre OS/2 qui reste ouverte à la fin (« Presse une touche pour continuer... »).</i>
+
+<b>Essais</b> (QEMU, <code>qemu-system-i386 -m 256</code>, sans KVM ; même sortie et même code de sortie que le programme natif sous Linux) :
+
+<table>
+	<tr><th>Programme (DEV-COOLS\BINLINUX sauf mention)</th><th>Commande</th><th>Durée dans QEMU</th></tr>
+	<tr><td>ASM68 (assembleur 68000)</td><td><code>ASM68 TEST.ASM -l TEST.LST</code> (315 542 instructions)</td><td>0,5 s</td></tr>
+	<tr><td>ASM8080, 8080Z80</td><td><code>ASM8080 T8080.ASM -L -B -O</code>, <code>8080Z80 T8080.ASM Z.ASM</code></td><td>0,2 s, 0,3 s</td></tr>
+	<tr><td>ADA2C, ASC2C, BIN2C, PAS2C, ROT13PAS</td><td>transpilateurs et filtres (fichiers et tubes)</td><td>0,2 à 0,3 s</td></tr>
+	<tr><td>HEXDUMP, CSV2SQL</td><td><code>HEXDUMP TEST.ASM /FORMAT:PASCAL</code>, <code>CSV2SQL T.CSV</code></td><td>0,3 à 0,4 s</td></tr>
+	<tr><td>CC8086, PC8086, PYTHON86, LISP86</td><td>compilateurs vers l'assembleur 8086</td><td>0,3 à 0,6 s</td></tr>
+	<tr><td>TPCW32 (compilateur Pascal vers Win32)</td><td><code>TPCW32 T.PAS</code> (27 millions d'instructions ; écrit T.EXE)</td><td>16 s</td></tr>
+	<tr><td>Programme Free Pascal d'essai</td><td>réels, Int64, chaînes, TStringList, 20 Mo de tas, fichiers, FindFirst, exceptions, Halt(3)</td><td>114 s (≈ 200 millions d'instructions)</td></tr>
+	<tr><td>Programme C lié statiquement (glibc)</td><td>printf, sin/log/sqrt, qsort, malloc de 10 Mo, fichiers, stat</td><td>0,4 s</td></tr>
+	<tr><td>Programme ELF 32 bits i386</td><td>INT 80h : write, exit (code 43)</td><td>0,1 s</td></tr>
+	<tr><td>LOGO (lié dynamiquement)</td><td>message « lié dynamiquement », code 126</td><td>0,1 s</td></tr>
+</table>
+
+Limites : pas de bibliothèques partagées (programmes liés statiquement seulement), pas de fils d'exécution (<code>clone</code> d'un fil, pthread), pas de <code>pipe</code> ni de sockets (ENOSYS) ; signaux pour les programmes 64 bits seulement ; pas d'AVX ni de BMI (CPUID ne les annonce pas) ; les indicateurs que le processeur laisse indéfinis peuvent différer d'un vrai processeur ; le clavier n'est pas converti de la page 850 vers UTF-8 ; l'interprétation est bien plus lente que le code natif : les petites commandes répondent en moins d'une seconde, un long calcul prend des minutes.
+
+Le schéma 28 (« Application Linux (ELF) », menu Applications) de l'application <a href="Architecture#système-os2-zero--architecture-appsarchitecpas">Architecture</a> le montre, et la commande est décrite dans la Référence des commandes (<code>HELP ELFRUN</code>, page ELFRUN de CMDREF.INF).
 
 ## IBM Works sous OS/2-0
 

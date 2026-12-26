@@ -9302,3 +9302,33 @@ Zero::Text, Zero::Table, Zero::Roman, Zero::Ini, Zero::FastSum en XS).
 Sur le CD en direct, ses fichiers vont dans D:\CPAN (RAMDISK).
   OS2PC PERL.PAS                            -> PERL.EXE
   OS2PC CPAN.PAS                            -> CPAN.EXE
+
+Programmes Linux (ELFRUN.EXE, couche Linux, demande 230)
+--------------------------------------------------------
+OS2-Zero execute les programmes Linux lies statiquement : ELF 64 bits
+pour x86-64 (ex. les commandes BINLINUX du depot DEV-COOLS, produites par
+Free Pascal, ou un programme C lie statiquement avec glibc) et ELF 32 bits
+pour i386 (INT 80h). Le chargeur du noyau reconnait un fichier ELF et le
+confie a ELFRUN.EXE : il suffit de taper le nom du programme dans CMD.EXE
+(repertoire courant puis PATH) ou dans Bash (./ASM68 TEST.ASM), d'appuyer
+sur Entree dans North Commander ou de cliquer deux fois sur le fichier
+dans l'Explorateur OS2-Zero ou dans un dossier du bureau (fenetre OS/2
+qui reste ouverte a la fin). Redirections et tubes marchent
+(ASC2C DATA.TXT > OUT.TXT), %ERRORLEVEL% et $? recoivent le code de
+sortie.
+Le code x86-64 est interprete (processeur ecrit en Pascal : entiers,
+SSE, SSE2, x87), environ 1,7 million d'instructions par seconde dans
+QEMU : une petite commande repond en moins d'une seconde. Les appels
+systeme de Linux sont traduits vers OS2-Zero (fichiers, repertoires,
+mmap, brk, temps, signaux SIGFPE et SIGSEGV pour les exceptions de Free
+Pascal, fork et execve a la maniere de vfork). Refuses avec un message :
+programme lie dynamiquement (code 126), autre processeur. Pas de fils
+d'execution, de pipe ni de sockets.
+  ELFRUN programme [arguments]   ELFRUN /INFO programme
+  ELFRUN /TRACE programme        ELFRUN /TEST (essais sur COM1)
+  OS2PC ELFRUN.PAS                          -> ELFRUN.EXE
+
+Corrige (CMD.EXE) : C:\ZEROXDER.EXE (un programme tape avec son
+extension) ne donne plus "Probleme de lecture du fichier de traitement
+par lot C:\ZEROXDER.EXE.CMD" : .CMD et .BAT ne sont plus ajoutes a un nom
+qui a deja une extension.
