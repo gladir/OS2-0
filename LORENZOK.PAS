@@ -993,7 +993,7 @@ Procedure RumbleHook(N : LongInt); Forward;
   du joueur s'entendent }
 Procedure Snd(N, Who : LongInt);
 Begin
-  If SimMode = 0 Then SndHook(N, Who);
+  If (SimMode = 0) And (Who <> MaxK) Then SndHook(N, Who);
 End;
 
 Procedure Rumble(N, Who : LongInt);
@@ -1278,7 +1278,7 @@ Begin
         Begin
           If I = MaxK Then
           Begin
-            If GhostTaken[J] = 0 Then
+            If (GhostTaken[J] = 0) And (K[I].Z < 6 * QU) Then
             Begin
               GhostTaken[J] := 1;
               K[I].Coins := MinI(10, K[I].Coins + 1);
@@ -1302,30 +1302,19 @@ Begin
           End;
         End;
       OB_OILP :
-        If (D2 < 36) And (K[I].Z = 0) And (I <> MaxK) Then KartHit(I, 1, False)
-        Else If (D2 < 36) And (K[I].Z = 0) And (K[I].St = KS_RUN) Then
-        Begin
-          K[I].St := KS_SPIN; K[I].T := 42; K[I].SpinA := 44; K[I].V := K[I].V Div 2; K[I].Drift := 0;
-        End;
+        If (D2 < 36) And (K[I].Z = 0) Then KartHit(I, 1, False);
       OB_MOLE :
         If (D2 < 81) And (K[I].Z < 4 * QU) Then
         Begin
           If K[I].Star > 0 Then
           Begin
-            Ob[J].T := -60;
-            If I <> MaxK Then Snd(SND_BUMP, I);
-          End
-          Else If Ob[J].T >= 0 Then
-          Begin
-            If I = MaxK Then
+            If I <> MaxK Then
             Begin
-              If K[I].St = KS_RUN Then
-              Begin
-                K[I].St := KS_SPIN; K[I].T := 42; K[I].SpinA := 44; K[I].V := K[I].V Div 2;
-              End;
-            End
-            Else KartHit(I, 1, False);
-          End;
+              Ob[J].T := -60;
+              Snd(SND_BUMP, I);
+            End;
+          End
+          Else If Ob[J].T >= 0 Then KartHit(I, 1, False);
         End;
       OB_PIPE, OB_TREE, OB_ROCK, OB_SNOWM, OB_TORCH, OB_CRYST, OB_PALM, OB_LAMP, OB_PUMPST, OB_SIGN :
         Begin
@@ -2518,7 +2507,7 @@ Var
   PanTh, TexTh, TexTrk : LongInt;
   Font : Array[0..4095] Of Byte;
   FontH : LongInt;
-  Mini : Array[0..95 * 96 + 95] Of Byte;       { plan du circuit }
+  MiniMap : Array[0..95 * 96 + 95] Of Byte;    { plan du circuit }
   ThRGB : Array[0..15] Of LongInt;
 
 Procedure SetPal(I, C : LongInt);
@@ -2598,8 +2587,8 @@ Begin
     ThRGB[2] := $3AA8A8; ThRGB[3] := $1E7478;
   End;
   { route }
-  TexSet(M_ROAD, TC(2), TC(3), Mix(TC(2), $FFFFFF, 1, 5), Mix(TC(3), 0, 1, 4));
-  TexSet(M_ROAD2, TC(2), TC(3), Mix(TC(2), $FFFFFF, 1, 5), Mix(TC(3), 0, 1, 3));
+  TexSet(M_ROAD, TC(2), Mix(TC(2), TC(3), 1, 2), Mix(TC(2), $FFFFFF, 1, 6), TC(3));
+  TexSet(M_ROAD2, TC(2), Mix(TC(2), TC(3), 1, 2), Mix(TC(2), $FFFFFF, 1, 6), Mix(TC(3), 0, 1, 4));
   For Y := 0 To 15 Do
     For X := 0 To 15 Do
     Begin
@@ -2645,8 +2634,8 @@ Begin
       TPut(M_EDGE2, X, Y, K);
     End;
   { hors-piste }
-  TexSet(M_OFF, TC(4), TC(5), Mix(TC(4), $FFFFFF, 1, 4), Mix(TC(5), 0, 1, 3));
-  TexSet(M_FAR, Mix(TC(4), TC(5), 1, 2), TC(5), TC(4), Mix(TC(5), 0, 1, 3));
+  TexSet(M_OFF, TC(4), Mix(TC(4), TC(5), 1, 2), Mix(TC(4), $FFFFFF, 1, 5), TC(5));
+  TexSet(M_FAR, Mix(TC(4), TC(5), 1, 3), Mix(TC(4), TC(5), 2, 3), TC(4), TC(5));
   If TrOff = OF_SAND Then
   Begin
     TexSet(M_OFF, $E8D49A, $C8B47A, $FFF0C0, $A08A5A);
@@ -2919,7 +2908,7 @@ Begin
       End;
       { la Grande Pompe au loin (station de pompage de Lorenzo) }
       Cx := 1000;
-      PanRect(Cx - 30, Hor - 56, Cx + 30, Hor - 20, P_PAN + 30);
+      PanRect(Cx - 30, Hor - 56, Cx + 30, Hor - 1, P_PAN + 30);
       PanRect(Cx - 36, Hor - 62, Cx + 36, Hor - 56, P_PAN + 28);
       PanRect(Cx - 4, Hor - 90, Cx + 4, Hor - 62, P_PAN + 31);
       PanRect(Cx - 10, Hor - 96, Cx + 10, Hor - 90, P_PAN + 31);
@@ -2955,6 +2944,2229 @@ Begin
       Else
         C := C_TRANS;
       End;
-      Mini[Y * 96 + X] := C;
+      MiniMap[Y * 96 + X] := C;
     End;
 End;
+
+{ ---- dessins en lettres (meme palette que Lorenzo) ---- }
+
+Const
+  { dessins (lettres de la palette de Lorenzo ; chiffres : couleurs de l'ambiance, voir ThemeArt) }
+  A_MOLE0 = 0;
+  A_MOLE1 = 1;
+  A_BIRD0 = 2;
+  A_BIRD1 = 3;
+  A_CLOUD0 = 4;
+  A_CLOUD1 = 5;
+  A_STAR0 = 6;
+  A_COIN0 = 7;
+  A_COIN1 = 8;
+  A_BOLT0 = 9;
+  A_BOLT1 = 10;
+  A_PUFF = 11;
+  A_RAT0 = 12;
+  A_WREN0 = 13;
+  A_WREN1 = 14;
+  A_BOX0 = 15;
+  A_BOX1 = 16;
+  A_NUT = 17;
+  A_OIL = 18;
+  A_PIPE = 19;
+  A_TREE = 20;
+  A_PINE = 21;
+  A_BUSH = 22;
+  A_ROCK = 23;
+  A_SNOWM = 24;
+  A_TORCH0 = 25;
+  A_TORCH1 = 26;
+  A_CRYST = 27;
+  A_PALM = 28;
+  A_LAMP = 29;
+  A_SIGN = 30;
+  A_PUMPST = 31;
+  A_PUMP = 32;
+  A_SPRING = 33;
+  A_ZAP = 34;
+  A_COINS = 35;
+  A_BUBBLE = 36;
+  A_BOOM = 37;
+  A_SPARK = 38;
+  A_FLAG = 39;
+  A_WRENR = 40;
+  NArt = 41;
+  ArtS : Array[0..40] Of LongInt = (0, 14, 28, 40, 52, 68, 84, 100, 110, 120, 128, 136, 144, 154, 164, 174, 190, 206,
+    216, 223, 241, 263, 283, 292, 301, 319, 339, 359, 372, 390, 410, 426, 443, 459, 472, 486, 498, 506, 521, 524,
+    536);
+  ArtW : Array[0..40] Of LongInt = (16, 16, 18, 18, 24, 24, 16, 8, 8, 8, 8, 12, 16, 10, 10, 16, 16, 10, 18, 14, 18,
+    18, 18, 16, 12, 8, 8, 12, 20, 8, 24, 24, 16, 14, 12, 12, 8, 16, 3, 12, 10);
+  ArtH : Array[0..40] Of LongInt = (14, 14, 12, 12, 16, 16, 16, 10, 10, 8, 8, 8, 10, 10, 10, 16, 16, 10, 7, 18, 22,
+    20, 9, 9, 18, 20, 20, 13, 18, 20, 16, 17, 16, 13, 14, 12, 8, 15, 3, 12, 10);
+  ArtR : Array[0..545] Of String[24] = (
+    '.....kkkkkk.....', '....kYYYYYYk....', '...kYYYwwYYYk...', '...kDDDDDDDDk...', '..kaaaaaaaaaak..',
+    '.kaaakaaaakaaak.', '.kaakwkaakwkaak.', 'kaaaaaappaaaaaak', 'kaaaaapppppaaaak', 'kAaaaaappaaaaaAk',
+    'kAAaaaaaaaaaaAAk', '.kAAAAAAAAAAAAk.', 'kwkwk......kwkwk', '.kkk........kkk.', '.....kkkkkk.....',
+    '....kYYYYYYk....', '...kYYYwwYYYk...', '...kDDDDDDDDk...', '..kaaaaaaaaaak..', '.kaaakaaaakaaak.',
+    '.kaakwkaakwkaak.', 'kaaaaaappaaaaaak', 'kaaaaapppppaaaak', 'kAaaaaappaaaaaAk', 'kAAaaaaaaaaaaAAk',
+    '.kAAAAAAAAAAAAk.', '..kwkwk..kwkwk..', '...kkk....kkk...', 'kk..............kk', 'kBkk..........kkBk',
+    '.kBBkk......kkBBk.', '..kBBBkk..kkBBBk..', '...kBBBBkkBBBBk...', '..kkBBBBBBBBBBk...', '.kwkBBBBBBBBBBBk..',
+    'fkwwBBBBBBBBBBBBkk', '.kkwwwBBBBBBBkkBBk', '...kkkkBBBBkk..kk.', '.......kkkk.......', '..................',
+    '..................', '..................', '..................', '..................', '....kkkkkkkkkk....',
+    '..kkBBBBBBBBBBk...', '.kwkBBBBBBBBBBBk..', 'fkwwBBBBBBBBBBBBkk', '.kkwwwBBBBBBBkkBBk', '...kBBBkkkkBBBk.k.',
+    '..kBBkk....kkBBk..', '.kkk..........kkk.', '........kkkkk...........', '......kkQQQQQkk..kkkk...',
+    '....kkQQQQQQQQQkkQQQQk..', '...kQQQQQQQQQQQQQQQQQQk.', '..kQQQQQQQQQQQQQQQQQQQQk', '.kQQQkkkQQQQQQkkkQQQQQQk',
+    'kQQQQkwkkQQQQkkwkQQQQQQk', 'kQQQQkkkkQQQQkkkkQQQQQk.', 'kQQQQQQQQQQQQQQQQQQQQQk.', 'kQQQQQQQkkkkkkQQQQQQQQk.',
+    '.kQQQQQkQQQQQQkQQQQQQk..', '..kkQQQQQQQQQQQQQQkkk...', '....kkkkQQQQQQkkkk......', '........kkkkkk..........',
+    '........................', '........................', '........kkkkk...........', '......kkQQQQQkk..kkkk...',
+    '....kkQQQQQQQQQkkQQQQk..', '...kQQQQQQQQQQQQQQQQQQk.', '..kQQQQQQQQQQQQQQQQQQQQk', '.kQQQkkkkQQQQkkkkQQQQQQk',
+    'kQQQQkwkkQQQQkwkkQQQQQQk', 'kQQQQQkkQQQQQQkkQQQQQQk.', 'kQQQQQQQQQQQQQQQQQQQQQk.', 'kQQQQQQQQkkkkQQQQQQQQQk.',
+    '.kQQQQQQkQQQQkQQQQQQQk..', '..kkQQQQQQQQQQQQQQkkk...', '....kkkkQQYQQQkkkk......', '........kkYkkk..........',
+    '.........Y..............', '........................', '.......kk.......', '......kYYk......',
+    '......kYYk......', '.....kYwwYk.....', 'kkkkkkYwwYkkkkkk', 'kYYYYYYwwYYYYYYk', '.kYYYYwwwwYYYYk.',
+    '..kYYwwwwwwYYk..', '...kYYwwwwYYk...', '...kYYYwwYYYk...', '..kYYYYYYYYYYk..', '..kYYYkkkkYYYk..',
+    '.kYYYk....kYYYk.', '.kYYk......kYYk.', 'kYkk........kkYk', 'kk............kk', '..kkkk..', '.kdYYdk.',
+    'kdYwYDdk', 'kdYwdDdk', 'kdYwdDdk', 'kdYwdDdk', 'kdYYdDdk', 'kdYddDdk', '.kdDDdk.', '..kkkk..', '...kk...',
+    '..kdYk..', '..kYwk..', '..kYdk..', '..kYdk..', '..kYdk..', '..kYdk..', '..kYdk..', '..kdDk..', '...kk...',
+    '..kkkk..', '.kfffFk.', 'kffrrfFk', 'kfrKKrfk', 'kfrKKrfk', 'kffrrffk', '.kRffRk.', '..kkkk..', '..kkkk..',
+    '.kFfffk.', 'kFfrrffk', 'kfrKKrfk', 'kfrKKrfk', 'kffrrfFk', '.kRffRk.', '..kkkk..', '...kk..kk...',
+    '..kwwkkwwk..', '.kwwwwwlwwk.', 'kwwlwwwwwwwk', 'kwwwwwwwlwk.', '.kwwlwwwwwk.', '..kkwwwwkk..', '....kkkk....',
+    '..........kk....', '.........kTTk...', 'pp......kTpTkk..', '.kp.kkkkTTTTTkk.', '..kkTTTTTTTTwkTk',
+    '..kTTTTTTTTTTTTk', '..kTmTTTTTmTTkpk', '...kmmmmmmmmmk..', '...kk.kk.kk.kk..', '................', '.kkk......',
+    'klllk.....', 'kl.wlk....', 'klwllk....', '.kllmlk...', '...kmmlk..', '....kmmlk.', '.....kmmlk', '......kmMk',
+    '.......kk.', '......kkk.', '.....kwllk', '....kl.llk', '....kllwlk', '...klmllk.', '..klmmk...', '.klmmk....',
+    'klmmk.....', 'kMmk......', '.kk.......', '.kkkkkkkkkkkkkk.', 'kYYYYYYYYYYYYYYk', 'kYddddddddddddDk',
+    'kYdkdddddddddkDk', 'kYddddkkkkddddDk', 'kYdddkwwwwkdddDk', 'kYddkwkkkkwkddDk', 'kYddkwkddkwkddDk',
+    'kYddkwkddkwkddDk', 'kYddkwkkkkwkddDk', 'kYdddkwwwwkdddDk', 'kYddddkkkkddddDk', 'kYdkdddddddddkDk',
+    'kYddddddddddddDk', 'kDDDDDDDDDDDDDDk', '.kkkkkkkkkkkkkk.', '.kkkkkkkkkkkkkk.', 'kYYYYYYYYYYYYYYk',
+    'kYddddddddddddDk', 'kYdkdddddddddkDk', 'kYdddddkkdddddDk', 'kYddddkwwkddddDk', 'kYddddkwwkddddDk',
+    'kYddddkwwkddddDk', 'kYddddkwwkddddDk', 'kYddddkwwkddddDk', 'kYddddkwwkddddDk', 'kYdddddkkdddddDk',
+    'kYdkdddddddddkDk', 'kYddddddddddddDk', 'kDDDDDDDDDDDDDDk', '.kkkkkkkkkkkkkk.', '...kkkk...', '..klllgk..',
+    '.kllgggmk.', 'klgkkkkgmk', 'klgk..kgmk', 'klgk..kgmk', 'kmgkkkkgMk', '.kmgggmMk.', '..kmMMMk..', '...kkkk...',
+    '....kkkkkkkkk.....', '..kkBBBBBBBBBkk...', '.kBBB8BBBBBBBBBkk.', 'kBBBBB88BBBBBBBBBk', 'kBBBBBBBBBB8BBBBBk',
+    '.kkBBBBBBBBBBBBkk.', '...kkkkkkkkkkkk...', 'kkkkkkkkkkkkkk', 'klllgggggmmmMk', 'kllggggggmmmMk',
+    'klllgggggmmmMk', 'kkkkkkkkkkkkkk', '.kllggggmmmMk.', '.kllggggmmmMk.', '.kllggggmmmMk.', '.kllggggmmmMk.',
+    '.kllggggmmmMk.', '.kllggggmmmMk.', '.kllggggmmmMk.', '.kllggggmmmMk.', '.kllggggmmmMk.', '.kllggggmmmMk.',
+    '.kllggggmmmMk.', '.kllggggmmmMk.', '.kkkkkkkkkkkk.', '......kkkkk.......', '....kk00000kk.....',
+    '...k000000000k....', '..k00000000110k...', '.k0000000001110k..', '.k0000000000110k..', 'k000000000000110k.',
+    'k0000000000001110k', 'k0000000000000110k', 'k1000000000001111k', 'k1100000000011111k', '.k11100000111111k.',
+    '.k11111111111111k.', '..k111111111111k..', '...kk11111111kk...', '.....kkk22kkk.....', '.......k22k.......',
+    '.......k22k.......', '.......k22k.......', '.......k22k.......', '......k2222k......', '.....kkkkkkkk.....',
+    '........kk........', '.......k00k.......', '......k0001k......', '.....k000011k.....', '......k0011k......',
+    '.....k0000111k....', '....k000001111k...', '.....kk00111kk....', '....k00000011k....', '...k0000000111k...',
+    '..k000000001111k..', '...kk000001111kk..', '..k0000000001111k.', '.k00000000001111k.', 'kk000000000011111k',
+    '.kkkkkkk22kkkkkkk.', '.......k22k.......', '.......k22k.......', '......k2222k......', '......kkkkkk......',
+    '....kkkk..kkkk....', '..kk0000kk0000kk..', '.k00000000000010k.', 'k0000000000000110k', 'k0000000000001110k',
+    'k1000000000011111k', 'k1110000001111111k', '.k111111111111111k', '..kkkkkkkkkkkkkkk.', '.....kkkkkk.....',
+    '...kkWWlWWWkk...', '..kWlWWWWWWWPk..', '.kWWWWWWWWWPPPk.', 'kWWWWWWWWWWPPPPk', 'kPWWWWWWWWPPPPPk',
+    'kPPPWWWWWPPPPPMk', '.kPPPPPPPPPPPMk.', '..kkkkkkkkkkkk..', '....kkkk....', '...kBBBBk...', '...kBBBBk...',
+    '..kkkkkkkk..', '...kwwwwk...', '..kwkwwkwk..', '..kwwwwfwk..', '..kwwwwwwk..', '...kwrrwk...', '.kkwwwwwwkk.',
+    '.kwwwkwwww9k', 'kwwwwwwwww9k', 'kwwwwkwww99k', 'kwwwwwwww99k', 'k9wwwkwww99k', '.k99wwww99k.', '..kk9999kk..',
+    '....kkkk....', '...kk...', '..k34k..', '.k3443k.', '.k3443k.', 'k334433k', 'k344443k', '.k3443k.', 'kkkkkkkk',
+    'kmMMMMmk', '.kmMMmk.', '..kMMk..', '..kmMk..', '..kmMk..', '..kmMk..', '..kmMk..', '..kmMk..', '..kmMk..',
+    '..kmMk..', '.kmMMmk.', '.kkkkkk.', '....kk..', '...k34k.', '..k3443k', '.k3443k.', '.k34443k', 'k344443k',
+    '.k3443k.', 'kkkkkkkk', 'kmMMMMmk', '.kmMMmk.', '..kMMk..', '..kmMk..', '..kmMk..', '..kmMk..', '..kmMk..',
+    '..kmMk..', '..kmMk..', '..kmMk..', '.kmMMmk.', '.kkkkkk.', '.....kk.....', '....k55k....', '....k556k...',
+    '...k5556k...', '..kk5556kk..', '.k5k5566k6k.', '.k55k566k66k', 'k555k566k66k', 'k555k566k66k', 'k5556566566k',
+    'k5556666666k', '.k556666666k', '..kkkkkkkkk.', '....kkk....kkk......', '..kk000k..k000kk....',
+    '.k00000k.k000000k...', 'k0000k00k0000k000k..', 'k00kk.k0000kk.kk00k.', '.kk...k000000k..kkk.',
+    '.....k00k22k00k.....', '....k0kk.k2kkk0k....', '....kk...k2k..kk....', '.........k22k.......',
+    '..........k2k.......', '..........k22k......', '...........k2k......', '...........k22k.....',
+    '...........k22k.....', '...........k22k.....', '..........k2222k....', '..........kkkkkk....', '.kkkkkk.',
+    'km7777mk', 'k777777k', 'km7777mk', '.kkkkkk.', '..kMMk..', '..kmMk..', '..kmMk..', '..kmMk..', '..kmMk..',
+    '..kmMk..', '..kmMk..', '..kmMk..', '..kmMk..', '..kmMk..', '..kmMk..', '..kmMk..', '..kmMk..', '.kmmMMk.',
+    'kkkkkkkk', 'kkkkkkkkkkkkkkkkkkkkkkkk', 'kccccccccccccccccccccccC', 'kcwwkwwwkwwkwkkwkwwwkwcC',
+    'kcwkkwkwkwkwkwkwkkwkkwcC', 'kcwkkwkwkwwkkwwwkkwkkwcC', 'kcwkkwkwkwkwkwkwkwkkkwcC', 'kcwwkwwwkwkwkwkwkwwwkwcC',
+    'kccccccccccccccccccccccC', 'kkkkkkkkkkkkkkkkkkkkkkkk', '..kmk..............kmk..', '..kmk..............kmk..',
+    '..kmk..............kmk..', '..kmk..............kmk..', '..kmk..............kmk..', '..kmk..............kmk..',
+    '.kkkkk............kkkkk.', '.........kkkk...........', '.........kmmk...........', '.........kmmk...........',
+    '......kkkkkkkkkkk.......', '.....kRrrrrrrrrrrk......', '....kRrrrrrrrrrrrrk.....', '...kRrrrrrrrrrrrrrrk....',
+    '..kkkkkkkkkkkkkkkkkkk...', '...kXXXXXXXXXXXXXXXk....', '...kXkkkXXXXXXkkkXXk....', '...kXkikXXXXXXkikXXk....',
+    '...kXkkkXXXXXXkkkXXkkkkk', '...kXXXXXXkkkXXXXXXkgggg', '...kXXXXXXkekXXXXXXkkkkk', '...kXXXXXXkekXXXXXXk..km',
+    '...kXXXXXXkekXXXXXXk..km', '..kkkkkkkkkkkkkkkkkkk.km', '.kkkkkkkk.......', '.kmmmmmmk.......',
+    '.kkkkkkkk.......', '....kmk.........', '....kmk.........', '..kkkkkkk.......', '..klllllgk......',
+    '..klllllgk......', '..klllllgk..kk..', '..klllllgkkkck..', '..klllllgcccck..', '..klllllgkkkk...',
+    '..klllllgk......', '..klllllgk......', '.kkkkkkkkkk.....', '.kmmmmmmmmk.....', '...kkkkkkkk...',
+    '..kllllllllk..', '...kkkkkkkk...', '....kmmmmk....', '...kllkkllk...', '....kmmmmk....', '...kllkkllk...',
+    '....kmmmmk....', '...kllkkllk...', '....kmmmmk....', '..kkkkkkkkkk..', '.kRrrrrrrrrrk.', '.kkkkkkkkkkkk.',
+    '.......kkkk.', '......kyyyk.', '.....kyyyk..', '....kyyyk...', '...kyyyk....', '..kyyyykkkk.', '.kyyyyyyyyk.',
+    '.kkkkyyyyk..', '....kyyyk...', '...kyyyk....', '..kyyyk.....', '..kyyk......', '.kyyk.......', '.kkk........',
+    '..kkkk......', '.kdYYdk.....', 'kdYwYDdk....', 'kdYwdDdkkk..', 'kdYwdDkdYYk.', 'kdYwdkdYwYDk', 'kdYYdkdYwdDk',
+    '.kdDdkdYwdDk', '..kkkkdYwdDk', '.....kdYYdDk', '......kdDDk.', '.......kkk..', '..kkkk..', '.kiiwwk.',
+    'kiiiiwwk', 'kiiiiiwk', 'kiiiiiik', 'kiiiiiik', '.kiiiik.', '..kkkk..', '....kk....kk....', '...kfk..kkfk....',
+    '..kffkkkfffk.kk.', '..kfffffffffkfk.', '.kkffyyyyyfffk..', 'kfffyyywwyyyffk.', '.kffyywwwwyyfk..',
+    '..kfyywwwwwyffkk', '.kffyywwwwyyfffk', 'kfffyyywwyyyfk..', '.kkffyyyyyyffk..', '...kffffyfffffk.',
+    '..kfkkffffkkfk..', '..kk..kfk..kk...', '.......k........', '.k.', 'kwk', '.k.', 'kkkkkkkkkkkk', 'kwwkkwwkkwwk',
+    'kwwkkwwkkwwk', 'kkkwwkkwwkkk', 'kkkwwkkwwkkk', 'kwwkkwwkkwwk', 'kwwkkwwkkwwk', 'kkkkkkkkkkkk', 'km..........',
+    'km..........', 'km..........', 'km..........', '.kkk......', 'krrrk.....', 'kr.wrk....', 'krwrrk....',
+    '.krrRrk...', '...kRRrk..', '....kRRrk.', '.....kRRrk', '......kRRk', '.......kk.');
+
+{ ---- karts en volumes : chaque pilote est modele en petits cubes, puis
+  dessine une fois pour toutes sous 16 angles (vue un peu plongeante) ---- }
+
+Const
+  VXN = 14; VYN = 20; VZN = 20;             { grille du modele : largeur, longueur, hauteur }
+  KSW = 52; KSH = 54; KOX = 26; KOY = 44;   { image d'un kart, point du sol sous le centre }
+  NSprMax = NArt + NPil * 16 + 4;
+  SPixMax = 400000;
+
+Var
+  Vox : Array[0..VXN * VYN * VZN - 1] Of Byte;
+  SPix : Array[0..SPixMax - 1] Of Byte;
+  SprS, SprW, SprH, SprOY : Array[0..NSprMax - 1] Of LongInt;
+  NSpr, SPixN : LongInt;
+  ZB : Array[0..KSW * KSH - 1] Of LongInt;
+  DarkC : Array[0..255] Of Byte;            { couleur assombrie (faces de cote) }
+  SprReady : LongInt;
+
+Procedure VSet(X, Y, Z : LongInt; C : Char);
+Begin
+  If (X >= 0) And (X < VXN) And (Y >= 0) And (Y < VYN) And (Z >= 0) And (Z < VZN) Then
+    If C = '.' Then Vox[(Z * VYN + Y) * VXN + X] := 0
+    Else Vox[(Z * VYN + Y) * VXN + X] := CMap[Ord(C)];
+End;
+
+Function VGet(X, Y, Z : LongInt) : LongInt;
+Begin
+  If (X >= 0) And (X < VXN) And (Y >= 0) And (Y < VYN) And (Z >= 0) And (Z < VZN) Then
+    VGet := Vox[(Z * VYN + Y) * VXN + X]
+  Else VGet := 0;
+End;
+
+Procedure VBox(X1, Y1, Z1, X2, Y2, Z2 : LongInt; C : Char);
+Var X, Y, Z : LongInt;
+Begin
+  For Z := Z1 To Z2 Do
+    For Y := Y1 To Y2 Do
+      For X := X1 To X2 Do VSet(X, Y, Z, C);
+End;
+
+{ boule (centre et rayon en demi-cubes) }
+Procedure VBall(Cx2, Cy2, Cz2, R2 : LongInt; C : Char);
+Var X, Y, Z, Dx, Dy, Dz : LongInt;
+Begin
+  For Z := 0 To VZN - 1 Do
+    For Y := 0 To VYN - 1 Do
+      For X := 0 To VXN - 1 Do
+      Begin
+        Dx := X * 2 + 1 - Cx2; Dy := Y * 2 + 1 - Cy2; Dz := Z * 2 + 1 - Cz2;
+        If Dx * Dx + Dy * Dy + Dz * Dz <= R2 * R2 Then VSet(X, Y, Z, C);
+      End;
+End;
+
+{ modele du kart et du pilote P }
+Procedure BuildModel(P : LongInt);
+Var Bd, Sh, St, Sk, Sh2 : Char;
+    Hz : LongInt;
+Begin
+  FillChar(Vox, SizeOf(Vox), 0);
+  Bd := PilBody[P + 1]; Sh := PilShade[P + 1]; St := PilSeat[P + 1];
+  { roues }
+  VBox(0, 1, 0, 2, 5, 3, 'B'); VBox(11, 1, 0, 13, 5, 3, 'B');
+  VBox(0, 14, 0, 2, 17, 2, 'B'); VBox(11, 14, 0, 13, 17, 2, 'B');
+  VBox(0, 3, 1, 0, 3, 2, 'g'); VBox(13, 3, 1, 13, 3, 2, 'g');
+  VBox(0, 15, 1, 0, 16, 1, 'g'); VBox(13, 15, 1, 13, 16, 1, 'g');
+  { caisse }
+  VBox(3, 1, 1, 10, 18, 2, Bd);
+  VBox(2, 6, 1, 11, 12, 3, Sh);
+  VBox(2, 6, 3, 11, 12, 3, Bd);
+  VBox(4, 14, 1, 9, 19, 3, Bd);
+  VBox(5, 17, 3, 8, 19, 3, Sh);
+  VBox(4, 19, 1, 9, 19, 1, 'k');
+  VBox(2, 0, 1, 11, 0, 2, 'M');
+  { moteur et pots }
+  VBox(4, 1, 3, 9, 3, 5, 'm');
+  VBox(5, 0, 4, 5, 1, 4, 'l'); VBox(8, 0, 4, 8, 1, 4, 'l');
+  { siege et volant }
+  VBox(4, 4, 3, 9, 6, 4, St);
+  VBox(4, 4, 5, 9, 4, 9, St);
+  VBox(6, 12, 4, 7, 13, 5, 'k');
+  VBox(5, 13, 6, 8, 13, 7, 'k');
+  { pilote : corps et bras }
+  Sk := 's'; Sh2 := 'g';
+  Case P Of
+    1 : Begin Sk := 'z'; Sh2 := 'B'; End;
+    2 : Begin Sk := 'a'; Sh2 := 'Y'; End;
+    3 : Begin Sk := 'x'; Sh2 := 'n'; End;
+    4 : Begin Sk := 'z'; Sh2 := 'u'; End;
+    5 : Begin Sk := 'T'; Sh2 := 'v'; End;
+    6 : Begin Sk := 's'; Sh2 := 'r'; End;
+    7 : Begin Sk := 'w'; Sh2 := 'i'; End;
+  End;
+  VBox(4, 6, 4, 9, 10, 9, Sh2);
+  If P = 0 Then
+  Begin
+    { Lorenzo : salopette ocre sur le chandail gris }
+    VBox(4, 6, 4, 9, 10, 6, 'o');
+    VBox(5, 10, 6, 5, 10, 9, 'o'); VBox(8, 10, 6, 8, 10, 9, 'o');
+    VBox(5, 10, 8, 5, 10, 8, 'y'); VBox(8, 10, 8, 8, 10, 8, 'y');
+  End;
+  If P = 1 Then VBox(5, 10, 6, 8, 10, 9, 'r');   { gilet rouge du Grand Caiman }
+  VBox(3, 8, 7, 3, 12, 8, Sh2); VBox(10, 8, 7, 10, 12, 8, Sh2);
+  VBox(3, 13, 7, 3, 13, 7, Sk); VBox(10, 13, 7, 10, 13, 7, Sk);
+  { tete }
+  Hz := 25;
+  Case P Of
+    0 : Begin
+          VBall(14, 18, Hz, 7, 's');
+          VBox(3, 6, 13, 10, 12, 15, 'c');           { casquette sarcelle }
+          VBox(4, 11, 13, 9, 14, 13, 'C');           { visiere }
+          VBox(3, 6, 10, 3, 9, 12, 'h'); VBox(10, 6, 10, 10, 9, 12, 'h'); VBox(4, 6, 10, 9, 6, 12, 'h');
+          VBox(6, 12, 11, 7, 12, 11, 'S');           { nez }
+          VSet(5, 12, 12, 'k'); VSet(8, 12, 12, 'k');
+        End;
+    1 : Begin
+          VBall(14, 18, Hz, 7, 'z');
+          VBox(5, 12, 9, 8, 15, 11, 'z');             { museau }
+          VBox(5, 15, 10, 8, 15, 10, 'w');
+          VBox(4, 7, 14, 9, 11, 18, 'B');             { haut-de-forme }
+          VBox(3, 6, 14, 10, 12, 14, 'B');
+          VBox(4, 7, 15, 9, 11, 15, 'R');
+          VSet(5, 12, 12, 'y'); VSet(8, 12, 12, 'y');
+        End;
+    2 : Begin
+          VBall(14, 18, Hz, 7, 'a');
+          VBox(6, 12, 10, 7, 13, 11, 'p');            { nez rose de taupe }
+          VSet(5, 12, 12, 'k'); VSet(8, 12, 12, 'k');
+          VBox(4, 7, 14, 9, 11, 14, 'A');
+        End;
+    3 : Begin
+          VBall(14, 20, Hz - 2, 6, 'x');
+          VBall(14, 10, 15, 8, 'J');                  { carapace }
+          VBox(4, 5, 9, 9, 6, 12, 'Y');
+          VSet(5, 12, 12, 'k'); VSet(8, 12, 12, 'k');
+        End;
+    4 : Begin
+          VBall(14, 18, Hz, 7, 'z');
+          VBox(5, 12, 9, 8, 17, 11, 'z');             { long museau }
+          VBox(5, 17, 10, 8, 17, 10, 'w');
+          VBox(4, 11, 13, 5, 12, 14, 'w'); VBox(8, 11, 13, 9, 12, 14, 'w');
+          VSet(4, 12, 14, 'k'); VSet(9, 12, 14, 'k');
+        End;
+    5 : Begin
+          VBall(14, 18, Hz, 6, 'T');
+          VBox(6, 12, 10, 7, 14, 11, 'T'); VSet(6, 14, 11, 'p'); VSet(7, 14, 11, 'p');
+          VBall(5, 18, 30, 4, 'p'); VBall(23, 18, 30, 4, 'p');   { oreilles }
+          VSet(5, 12, 12, 'k'); VSet(8, 12, 12, 'k');
+        End;
+    6 : Begin
+          VBall(14, 18, Hz, 7, 's');
+          VBox(3, 6, 13, 10, 11, 15, 'm');            { casque }
+          VBox(4, 11, 12, 9, 12, 13, 'i');            { lunettes }
+          VBox(6, 12, 10, 7, 12, 10, 'S');
+        End;
+    7 : Begin
+          VBall(14, 18, Hz + 1, 9, 'w');              { Cumulo : un nuage }
+          VBall(8, 16, Hz + 4, 5, 'W'); VBall(20, 16, Hz + 4, 5, 'W');
+          VBall(14, 14, Hz + 6, 5, 'w');
+          VSet(5, 13, 12, 'k'); VSet(8, 13, 12, 'k'); VBox(6, 13, 10, 7, 13, 10, 'U');
+        End;
+  End;
+End;
+
+{ couleur assombrie la plus proche dans les lettres }
+Procedure InitDark;
+Var I, J, Best, BD, D, C, Rr, Gg, Bb : LongInt;
+Begin
+  For I := 0 To 255 Do DarkC[I] := I;
+  For I := C_SPR To C_SPR + 51 Do
+  Begin
+    C := Mix(Pal[I], 0, 28, 100);
+    Best := I; BD := $7FFFFFFF;
+    For J := C_SPR To C_SPR + 51 Do
+    Begin
+      Rr := ((Pal[J] Shr 16) And 255) - ((C Shr 16) And 255);
+      Gg := ((Pal[J] Shr 8) And 255) - ((C Shr 8) And 255);
+      Bb := (Pal[J] And 255) - (C And 255);
+      D := Rr * Rr * 3 + Gg * Gg * 4 + Bb * Bb * 2;
+      If D < BD Then
+      Begin
+        BD := D; Best := J;
+      End;
+    End;
+    DarkC[I] := Best;
+  End;
+End;
+
+{ dessine le modele vu sous l'angle A (0..15) dans l'image Id }
+Procedure RenderModel(Id, A : LongInt);
+Var X, Y, Z, C, Cs, Sn, Sx, Sy, Dp, Px, Py, I, B, Lx, Ly, Vx, Vd : LongInt;
+    Ex, Ez : LongInt;
+Begin
+  B := SPixN;
+  SprS[Id] := B; SprW[Id] := KSW; SprH[Id] := KSH; SprOY[Id] := KSH - KOY;
+  For I := 0 To KSW * KSH - 1 Do
+  Begin
+    SPix[B + I] := C_TRANS; ZB[I] := $7FFFFFFF;
+  End;
+  Cs := CosA(A * 64); Sn := SinA(A * 64);
+  Ex := 3797; Ez := 1534;                    { cos et sin de 22 degres (x 4096) }
+  For Z := 0 To VZN - 1 Do
+    For Y := 0 To VYN - 1 Do
+      For X := 0 To VXN - 1 Do
+      Begin
+        C := Vox[(Z * VYN + Y) * VXN + X];
+        If C = 0 Then Continue;
+        { cube cache de tous les cotes : rien a dessiner }
+        If (VGet(X - 1, Y, Z) <> 0) And (VGet(X + 1, Y, Z) <> 0) And (VGet(X, Y - 1, Z) <> 0) And
+           (VGet(X, Y + 1, Z) <> 0) And (VGet(X, Y, Z + 1) <> 0) And (VGet(X, Y, Z - 1) <> 0) Then Continue;
+        If VGet(X, Y, Z + 1) <> 0 Then C := DarkC[C];
+        Lx := X * 2 + 1 - VXN; Ly := Y * 2 + 1 - VYN;            { demi-cubes }
+        Vx := (Lx * Cs + Ly * Sn) Div 4096;
+        Vd := (-Lx * Sn + Ly * Cs) Div 4096;
+        Sx := KOX + Vx;
+        Sy := KOY - ((Z * 2 + 1) * Ex + Vd * Ez) Div 4096;
+        Dp := Vd * Ex - (Z * 2) * Ez;
+        For Py := Sy - 1 To Sy + 1 Do
+          For Px := Sx - 1 To Sx + 1 Do
+            If (Px >= 0) And (Px < KSW) And (Py >= 0) And (Py < KSH) Then
+              If Dp < ZB[Py * KSW + Px] Then
+              Begin
+                ZB[Py * KSW + Px] := Dp;
+                SPix[B + Py * KSW + Px] := C;
+              End;
+      End;
+  { contour noir }
+  For Py := 0 To KSH - 1 Do
+    For Px := 0 To KSW - 1 Do
+      If SPix[B + Py * KSW + Px] = C_TRANS Then
+      Begin
+        C := 0;
+        If (Px > 0) And (SPix[B + Py * KSW + Px - 1] <> C_TRANS) And (SPix[B + Py * KSW + Px - 1] <> CMap[Ord('k')]) Then C := 1;
+        If (Px < KSW - 1) And (SPix[B + Py * KSW + Px + 1] <> C_TRANS) And (SPix[B + Py * KSW + Px + 1] <> CMap[Ord('k')]) Then C := 1;
+        If (Py > 0) And (SPix[B + (Py - 1) * KSW + Px] <> C_TRANS) And (SPix[B + (Py - 1) * KSW + Px] <> CMap[Ord('k')]) Then C := 1;
+        If (Py < KSH - 1) And (SPix[B + (Py + 1) * KSW + Px] <> C_TRANS) And (SPix[B + (Py + 1) * KSW + Px] <> CMap[Ord('k')]) Then C := 1;
+        If C = 1 Then ZB[Py * KSW + Px] := -1;
+      End;
+  For I := 0 To KSW * KSH - 1 Do
+    If ZB[I] = -1 Then SPix[B + I] := CMap[Ord('k')];
+  SPixN := SPixN + KSW * KSH;
+End;
+
+{ toutes les images : dessins en lettres, puis karts }
+Procedure BuildSprites;
+Var I, X, Y, P, A, C : LongInt;
+    S : String[24];
+Begin
+  If SprReady <> 0 Then Exit;
+  SprReady := 1;
+  InitDark;
+  SPixN := 0;
+  For I := 0 To NArt - 1 Do
+  Begin
+    SprS[I] := SPixN; SprW[I] := ArtW[I]; SprH[I] := ArtH[I]; SprOY[I] := 0;
+    For Y := 0 To ArtH[I] - 1 Do
+    Begin
+      S := ArtR[ArtS[I] + Y];
+      For X := 0 To ArtW[I] - 1 Do
+      Begin
+        C := C_TRANS;
+        If X < Length(S) Then
+          If CMap[Ord(S[X + 1])] >= 0 Then C := CMap[Ord(S[X + 1])];
+        SPix[SPixN] := C;
+        Inc(SPixN);
+      End;
+    End;
+  End;
+  For P := 0 To NPil - 1 Do
+  Begin
+    BuildModel(P);
+    For A := 0 To 15 Do RenderModel(NArt + P * 16 + A, A);
+  End;
+  NSpr := NArt + NPil * 16;
+End;
+
+{ ==================================================================== }
+{ Dessin de la scene : sol en perspective (mode 7), decor, images       }
+{ ==================================================================== }
+
+Const
+  CamBack = 52;                              { camera : texels derriere le kart }
+  CamHt0 = 22;                               { hauteur de la camera (texels) }
+  MaxDraw = 260;
+
+Type
+  TDraw = Record
+    D, Id, X, Y, S, Md : LongInt;
+  End;
+
+Var
+  CamX, CamY, CamA, CamHt, CamDX, CamDY, CamRX, CamRY, CamOn : LongInt;
+  ColMap : Array[0..BW - 1] Of LongInt;
+  SkyC : Array[0..Hor - 1] Of Byte;
+  Dr : Array[0..MaxDraw - 1] Of TDraw;
+  NDr : LongInt;
+  ViewW, ViewX : LongInt;                    { largeur et debut de la vue (ecran partage) }
+
+Function Ro(Y : LongInt) : LongInt;
+Begin
+  Ro := (BH - 1 - Y) * BW;
+End;
+
+Procedure FPix(X, Y, C : LongInt);
+Begin
+  If (X >= 0) And (X < BW) And (Y >= 0) And (Y < BH) Then Fb[(BH - 1 - Y) * BW + X] := C;
+End;
+
+Procedure FRect(X1, Y1, X2, Y2, C : LongInt);
+Var Y : LongInt;
+Begin
+  If X1 < 0 Then X1 := 0;
+  If X2 > BW - 1 Then X2 := BW - 1;
+  If Y1 < 0 Then Y1 := 0;
+  If Y2 > BH - 1 Then Y2 := BH - 1;
+  If (X1 > X2) Or (Y1 > Y2) Then Exit;
+  For Y := Y1 To Y2 Do FillChar(Fb[(BH - 1 - Y) * BW + X1], X2 - X1 + 1, C);
+End;
+
+{ rectangle assombri (fond des indications) }
+Procedure FShade(X1, Y1, X2, Y2 : LongInt);
+Var X, Y, B : LongInt;
+Begin
+  If X1 < 0 Then X1 := 0;
+  If X2 > BW - 1 Then X2 := BW - 1;
+  If Y1 < 0 Then Y1 := 0;
+  If Y2 > BH - 1 Then Y2 := BH - 1;
+  For Y := Y1 To Y2 Do
+  Begin
+    B := (BH - 1 - Y) * BW;
+    For X := X1 To X2 Do
+      If ((X + Y) And 1) = 0 Then Fb[B + X] := C_SHAD;
+  End;
+End;
+
+Procedure FFrame(X1, Y1, X2, Y2, C : LongInt);
+Begin
+  FRect(X1, Y1, X2, Y1, C); FRect(X1, Y2, X2, Y2, C);
+  FRect(X1, Y1, X1, Y2, C); FRect(X2, Y1, X2, Y2, C);
+End;
+
+Procedure FDisc(Cx, Cy, Rr, C : LongInt);
+Var X, Y : LongInt;
+Begin
+  For Y := -Rr To Rr Do
+    For X := -Rr To Rr Do
+      If X * X + Y * Y <= Rr * Rr + Rr Then FPix(Cx + X, Cy + Y, C);
+End;
+
+{ texte (police 8 x 16 ; Sc : 1, 2 ou 3) }
+Procedure DText(X, Y : LongInt; S : String; C, Sc : LongInt);
+Var I, Rw, Kk, B : LongInt;
+Begin
+  If FontH = 0 Then Exit;
+  For I := 1 To Length(S) Do
+    For Rw := 0 To FontH - 1 Do
+    Begin
+      B := Font[Ord(S[I]) * FontH + Rw];
+      If B <> 0 Then
+        For Kk := 0 To 7 Do
+          If (B And ($80 Shr Kk)) <> 0 Then
+          Begin
+            If Sc = 1 Then FPix(X + (I - 1) * 8 + Kk, Y + Rw, C)
+            Else FRect(X + ((I - 1) * 8 + Kk) * Sc, Y + Rw * Sc, X + ((I - 1) * 8 + Kk) * Sc + Sc - 1,
+                       Y + Rw * Sc + Sc - 1, C);
+          End;
+    End;
+End;
+
+Procedure DTextSh(X, Y : LongInt; S : String; C, Sc : LongInt);
+Begin
+  DText(X + Sc, Y + Sc, S, C_BLACK, Sc);
+  DText(X, Y, S, C, Sc);
+End;
+
+{ texte centre sur X }
+Procedure DTextC(X, Y : LongInt; S : String; C, Sc : LongInt);
+Begin
+  DTextSh(X - Length(S) * 4 * Sc, Y, S, C, Sc);
+End;
+
+{ image Id : centre X, bas Y, S points pour 256 points du dessin ;
+  Md : 0 normal, 1 transparent (trame), 2 eclat blanc, 3 gris, 4 couleurs de l'etoile }
+Procedure DrawSpr(Id, Cx, By, S, Md : LongInt);
+Var W, H, DW, DH, X0, Y0, X, Y, XS, XE, YS, YE, Bs, B, C, Fx, Fs, Fy, Fys, Ph : LongInt;
+Begin
+  If (Id < 0) Or (Id >= NSpr) Then Exit;
+  W := SprW[Id]; H := SprH[Id];
+  DW := W * S Div 256; DH := H * S Div 256;
+  If (DW < 1) Or (DH < 1) Or (DW > 1400) Then Exit;
+  By := By + SprOY[Id] * S Div 256;
+  X0 := Cx - DW Div 2; Y0 := By - DH;
+  XS := MaxI(X0, ViewX); XE := MinI(X0 + DW - 1, ViewX + ViewW - 1);
+  YS := MaxI(Y0, 0); YE := MinI(By - 1, BH - 1);
+  If (XS > XE) Or (YS > YE) Then Exit;
+  Fs := (W * 65536) Div DW; Fys := (H * 65536) Div DH;
+  Fy := (YS - Y0) * Fys;
+  Ph := R.Frame;
+  For Y := YS To YE Do
+  Begin
+    Bs := SprS[Id] + (Fy Shr 16) * W;
+    B := (BH - 1 - Y) * BW;
+    Fx := (XS - X0) * Fs;
+    For X := XS To XE Do
+    Begin
+      C := SPix[Bs + (Fx Shr 16)];
+      If C <> C_TRANS Then
+        Case Md Of
+          0 : Fb[B + X] := C;
+          1 : If ((X + Y) And 1) = 0 Then Fb[B + X] := C;
+          2 : Fb[B + X] := C_WHITE;
+          3 : Fb[B + X] := C_GRAYK + ((Pal[C] Shr 4) And 15);
+          4 : If ((X Div 2 + Y Div 2 + Ph) Mod 3) = 0 Then Fb[B + X] := C_FX + 1 + ((Ph Div 2) Mod 7)
+              Else Fb[B + X] := C;
+        End;
+      Fx := Fx + Fs;
+    End;
+    Fy := Fy + Fys;
+  End;
+End;
+
+{ camera derriere le kart K }
+Procedure CamFollow(I : LongInt; Snap : Boolean);
+Var T, D : LongInt;
+Begin
+  T := K[I].A;
+  If K[I].St = KS_SPIN Then T := K[I].MA;
+  If Snap Or (CamOn = 0) Then CamA := T
+  Else
+  Begin
+    D := ADiff(T, CamA);
+    CamA := (CamA + D Div 4 + Sgn(D)) And 1023;
+  End;
+  CamOn := 1;
+  CamDX := SinA(CamA); CamDY := -CosA(CamA);
+  CamRX := CosA(CamA); CamRY := SinA(CamA);
+  CamX := K[I].X - CamDX * CamBack Div 16;
+  CamY := K[I].Y - CamDY * CamBack Div 16;
+  CamHt := CamHt0 + MaxI(K[I].Z, 0) Div (2 * QU);
+  If IsArena <> 0 Then CamHt := CamHt + 6;
+End;
+
+Procedure InitView;
+Var X : LongInt;
+Begin
+  For X := 0 To BW - 1 Do ColMap[X] := (X - BW Div 2) * 398 Div BW;
+  ViewW := BW; ViewX := 0;
+End;
+
+{ ciel et decor de fond }
+Procedure DrawSky;
+Var X, Y, C0, B, P, C, I : LongInt;
+Begin
+  For Y := 0 To Hor - 1 Do SkyC[Y] := P_SKY + Y * 31 Div (Hor - 1);
+  C0 := CamA * 2;
+  For Y := 0 To Hor - 1 Do
+  Begin
+    B := (BH - 1 - Y) * BW;
+    P := Y * PanW;
+    For X := ViewX To ViewX + ViewW - 1 Do
+    Begin
+      C := Pan[P + ((C0 + ColMap[X]) And (PanW - 1))];
+      If C = C_TRANS Then C := SkyC[Y];
+      Fb[B + X] := C;
+    End;
+  End;
+  { eclairs de l'orage }
+  If (TrTheme = TH_STORM) And ((R.T Mod 400) < 6) And ((R.T Mod 400) <> 2) Then
+    For Y := 0 To Hor Div 2 Do
+    Begin
+      B := (BH - 1 - Y) * BW;
+      For X := ViewX To ViewX + ViewW - 1 Do
+        If Fb[B + X] < P_PAN Then Fb[B + X] := C_FX + 8;
+    End;
+  I := 0;
+End;
+
+{ sol en perspective : une rangee a la fois, deux points de large }
+Procedure DrawFloor;
+Var Y, X, D4, B, U, V, DU, DV, T, Tx, Ty, C, OutT, Far, XE : LongInt;
+Begin
+  If R.Trk = 15 Then OutT := M_DEEP Else OutT := M_FAR;
+  If IsArena <> 0 Then
+    Case TrTheme Of
+      TH_SEWER, TH_CASTLE : OutT := M_WALL;
+      TH_SNOW : OutT := M_OFF;
+    End;
+  XE := ViewX + ViewW - 2;
+  For Y := Hor + 1 To BH - 1 Do
+  Begin
+    D4 := CamHt * FocalF * 16 Div (Y - Hor);
+    Far := Ord(D4 > 360 * 16);
+    { point du milieu, pas par point (x 65536 texels) }
+    DU := CamRX * D4 Div FocalF; DV := CamRY * D4 Div FocalF;
+    U := (CamX Shl 8) + CamDX * D4 - DU * (BW Div 2 - ViewX);
+    V := (CamY Shl 8) + CamDY * D4 - DV * (BW Div 2 - ViewX);
+    DU := DU * 2; DV := DV * 2;
+    B := (BH - 1 - Y) * BW;
+    X := ViewX;
+    While X <= XE Do
+    Begin
+      If ((U Or V) And $FC000000) = 0 Then
+      Begin
+        Tx := U Shr 16; Ty := V Shr 16;
+        T := Map[(Ty Shr 2) * 256 + (Tx Shr 2)];
+        If Far <> 0 Then C := P_TEX + T * 4
+        Else C := Tex[T * 256 + (Ty And 15) * 16 + (Tx And 15)];
+      End
+      Else If Far <> 0 Then C := P_TEX + OutT * 4
+      Else C := Tex[OutT * 256 + ((V Shr 16) And 15) * 16 + ((U Shr 16) And 15)];
+      Fb[B + X] := C; Fb[B + X + 1] := C;
+      U := U + DU; V := V + DV;
+      X := X + 2;
+    End;
+  End;
+End;
+
+{ projette un point du monde ; Res : faux si derriere la camera }
+Function Proj(WX, WY, WZ : LongInt; Var Sx, Sy, Z4 : LongInt) : Boolean;
+Var Dx, Dy, L4 : LongInt;
+Begin
+  Proj := False;
+  Dx := (WX - CamX) Div 16; Dy := (WY - CamY) Div 16;
+  If (AbsI(Dx) > 30000) Or (AbsI(Dy) > 30000) Then Exit;
+  Z4 := (Dx * CamDX + Dy * CamDY) Div 4096;
+  If Z4 < 18 * 16 Then Exit;
+  L4 := (Dx * CamRX + Dy * CamRY) Div 4096;
+  Sx := BW Div 2 + L4 * FocalF Div Z4;
+  If (Sx < ViewX - 300) Or (Sx > ViewX + ViewW + 300) Then Exit;
+  Sy := Hor + (CamHt * 16 - WZ Div 16) * FocalF Div Z4;
+  Proj := True;
+End;
+
+{ ajoute une image a dessiner ; P : taille d'un point du dessin (1/16 texel) }
+Procedure AddDraw(WX, WY, WZ, Id, P, Md : LongInt);
+Var Sx, Sy, Z4 : LongInt;
+Begin
+  If NDr >= MaxDraw Then Exit;
+  If Not Proj(WX, WY, WZ, Sx, Sy, Z4) Then Exit;
+  If Z4 > 900 * 16 Then Exit;
+  Dr[NDr].D := Z4; Dr[NDr].Id := Id; Dr[NDr].X := Sx; Dr[NDr].Y := Sy;
+  Dr[NDr].S := FocalF * P * 256 Div Z4; Dr[NDr].Md := Md;
+  Inc(NDr);
+End;
+
+{ ombre au sol }
+Procedure DrawShadow(WX, WY, Rw : LongInt);
+Var Sx, Sy, Z4, W, H, X, Y, B : LongInt;
+Begin
+  If Not Proj(WX, WY, 0, Sx, Sy, Z4) Then Exit;
+  W := Rw * FocalF * 16 Div Z4; H := MaxI(1, W * CamHt * 16 Div Z4);
+  If H > W Then H := W;
+  For Y := -H To H Do
+  Begin
+    If (Sy + Y <= Hor) Or (Sy + Y >= BH) Then Continue;
+    B := (BH - 1 - (Sy + Y)) * BW;
+    For X := -W To W Do
+      If (X * X * H * H + Y * Y * W * W <= W * W * H * H) And (Sx + X >= ViewX) And (Sx + X < ViewX + ViewW) Then
+        If ((Sx + X + Sy + Y) And 1) = 0 Then Fb[B + Sx + X] := C_SHAD;
+  End;
+End;
+
+{ image du kart I vue de la camera }
+Function KartFrame(I : LongInt) : LongInt;
+Var Va, Rel : LongInt;
+Begin
+  Va := Atan2I(K[I].X - CamX, K[I].Y - CamY);
+  Rel := K[I].A;
+  If K[I].St = KS_SPIN Then Rel := (K[I].A + K[I].T * 48) And 1023;
+  If K[I].Drift <> 0 Then Rel := (Rel + K[I].Drift * 40) And 1023;
+  Rel := ADiff(Rel, Va) And 1023;
+  KartFrame := NArt + K[I].Pil * 16 + ((Rel + 32) Shr 6) And 15;
+End;
+
+Procedure CollectSprites;
+Var I, Id, Md, P, Z : LongInt;
+Begin
+  NDr := 0;
+  For I := 0 To NOb - 1 Do
+    With Ob[I] Do
+    Begin
+      Case K Of
+        OB_BOX : If T = 0 Then AddDraw(X, Y, (3 + SinA(R.T * 12 + I * 50) * 2 Div 4096) * QU,
+                                       A_BOX0 + Ord(((R.T Div 8) And 3) = 0), 10, 0);
+        OB_COIN : If (R.Mode <> GM_TT) Or (GhostTaken[I] = 0) Or True Then
+                    AddDraw(X, Y, 2 * QU, A_COIN0 + ((R.T Div 6) And 1), 12, 0);
+        OB_PIPE : AddDraw(X, Y, 0, A_PIPE, 14, 0);
+        OB_MOLE : If T >= 0 Then AddDraw(X, Y, 0, A_MOLE0 + ((R.T Div 5) And 1), 12, 0)
+                  Else AddDraw(X, Y, 0, A_PUFF, 12, 0);
+        OB_TREE : If TrTheme = TH_SNOW Then AddDraw(X, Y, 0, A_PINE, 24, 0) Else AddDraw(X, Y, 0, A_TREE, 24, 0);
+        OB_BUSH : AddDraw(X, Y, 0, A_BUSH, 16, 0);
+        OB_OILP : AddDraw(X, Y, 0, A_OIL, 14, 0);
+        OB_ROCK : AddDraw(X, Y, 0, A_ROCK, 18, 0);
+        OB_SNOWM : AddDraw(X, Y, 0, A_SNOWM, 18, 0);
+        OB_TORCH : AddDraw(X, Y, 0, A_TORCH0 + ((R.T Div 4) And 1), 18, 0);
+        OB_CRYST : AddDraw(X, Y, 0, A_CRYST, 22, 0);
+        OB_PALM : AddDraw(X, Y, 0, A_PALM, 26, 0);
+        OB_LAMP : AddDraw(X, Y, 0, A_LAMP, 20, 0);
+        OB_SIGN : AddDraw(X, Y, 0, A_SIGN, 30, 0);
+        OB_PUMPST : AddDraw(X, Y, 0, A_PUMPST, 36, 0);
+      End;
+    End;
+  For I := 0 To MaxEnt - 1 Do
+    With En[I] Do
+    Begin
+      Case K Of
+        EK_NUT : AddDraw(X, Y, Z + QU, A_NUT, 10, 0);
+        EK_WRENCH : AddDraw(X, Y, Z + QU, A_WREN0 + ((T Div 3) And 1), 12, 0);
+        EK_BOLT : AddDraw(X, Y, Z + QU, A_BOLT0 + ((T Div 3) And 1), 16, 0);
+        EK_OIL : AddDraw(X, Y, 0, A_OIL, 12, 0);
+        EK_COINFX : AddDraw(X, Y, Z + (20 - T) * QU Div 2, A_COIN0 + ((T Div 3) And 1), 10, 0);
+        EK_PUFF : AddDraw(X, Y, Z + (14 - T) * QU Div 3, A_PUFF, 12 + (14 - T), 0);
+        EK_SPARK : AddDraw(X, Y, Z + 2 * QU, A_SPARK, 12, 0);
+        EK_BOOM : AddDraw(X, Y, Z, A_BOOM, 30 + (24 - T) * 2, 0);
+        EK_POP : AddDraw(X, Y, Z + 8 * QU, A_BUBBLE, 16 + (16 - T) * 2, 1);
+      End;
+    End;
+  For I := 0 To MaxK Do
+  Begin
+    If I = MaxK Then
+    Begin
+      If (R.Mode <> GM_TT) Or (GhOn = 0) Then Continue;
+    End
+    Else If I >= R.NK Then Continue;
+    If K[I].St = KS_OUT Then Continue;
+    Id := KartFrame(I);
+    Md := 0;
+    If (I = MaxK) Or (K[I].Ghost > 0) Then Md := 1;
+    If K[I].Star > 0 Then Md := 4;
+    If (K[I].Invul > 0) And ((R.T And 2) <> 0) And (Md = 0) Then Md := 2;
+    P := 5;
+    If K[I].Small > 0 Then P := 3;
+    Z := K[I].Z;
+    AddDraw(K[I].X, K[I].Y, Z, Id, P, Md);
+    If K[I].St = KS_LIFT Then AddDraw(K[I].X, K[I].Y, Z + 18 * QU, A_BIRD0 + ((R.T Div 4) And 1), 14, 0);
+    { bulles de la bataille }
+    If (R.Mode = GM_BATTLE) And (K[I].Bubbles > 0) And (I <> R.Me) Then
+      AddDraw(K[I].X, K[I].Y, Z + 15 * QU, A_BUBBLE, 6 + K[I].Bubbles * 2, 0);
+    { etincelles du derapage }
+    If (K[I].Drift <> 0) And (K[I].Charge >= 55) And ((R.T And 1) = 0) Then
+      AddDraw(K[I].X - SinA(K[I].A) * 6 Div 16, K[I].Y + CosA(K[I].A) * 6 Div 16, QU, A_SPARK, 14, 0);
+  End;
+End;
+
+Procedure SortDraw;
+Var I, J : LongInt;
+    T : TDraw;
+Begin
+  For I := 1 To NDr - 1 Do
+  Begin
+    T := Dr[I];
+    J := I - 1;
+    While (J >= 0) And (Dr[J].D < T.D) Do
+    Begin
+      Dr[J + 1] := Dr[J];
+      Dec(J);
+    End;
+    Dr[J + 1] := T;
+  End;
+End;
+
+Procedure DrawScene;
+Var I : LongInt;
+Begin
+  DrawSky;
+  DrawFloor;
+  CollectSprites;
+  SortDraw;
+  For I := 0 To R.NK - 1 Do
+    If (K[I].St <> KS_OUT) And (K[I].St <> KS_FALL) Then DrawShadow(K[I].X, K[I].Y, 6);
+  For I := 0 To NDr - 1 Do
+    DrawSpr(Dr[I].Id, Dr[I].X, Dr[I].Y, Dr[I].S, Dr[I].Md);
+End;
+
+{ ==================================================================== }
+{ Indications de la course (tour, temps, objet, place, plan)            }
+{ ==================================================================== }
+
+Var
+  Msg : String[40];
+  MsgT, MsgC : LongInt;
+  ShowFps, Fps : LongInt;
+
+Procedure SayMsg(S : String; C, T : LongInt);
+Begin
+  Msg := S; MsgC := C; MsgT := T;
+End;
+
+{ temps de course (pas de 30 ms) -> 1'23"45 }
+Function TimeStr(T : LongInt) : String;
+Var Ms : LongInt;
+Begin
+  If T < 0 Then T := 0;
+  Ms := T * 30;
+  TimeStr := IStr(Ms Div 60000) + '''' + ZStr((Ms Div 1000) Mod 60, 2) + '"' + ZStr((Ms Div 10) Mod 100, 2);
+End;
+
+Function PlaceStr(P : LongInt) : String;
+Begin
+  If P = 1 Then PlaceStr := '1er' Else PlaceStr := IStr(P) + 'e';
+End;
+
+{ dessin de l'objet It a l'ecran (case des objets) }
+Function ItemArt(It : LongInt) : LongInt;
+Begin
+  Case It Of
+    IT_OIL : ItemArt := A_OIL;
+    IT_NUT : ItemArt := A_NUT;
+    IT_WRENCH : ItemArt := A_WRENR;
+    IT_BOLT : ItemArt := A_BOLT0;
+    IT_PUMP : ItemArt := A_PUMP;
+    IT_SPRING : ItemArt := A_SPRING;
+    IT_STAR : ItemArt := A_STAR0;
+    IT_ZAP : ItemArt := A_ZAP;
+    IT_RAT : ItemArt := A_RAT0;
+    IT_COINS : ItemArt := A_COINS;
+  Else
+    ItemArt := -1;
+  End;
+End;
+
+{ case de l'objet du kart I en (X, Y) }
+Procedure DrawItemBox(I, X, Y : LongInt);
+Var It, A, N : LongInt;
+Begin
+  FShade(X, Y, X + 51, Y + 51);
+  FFrame(X, Y, X + 51, Y + 51, C_WHITE);
+  FFrame(X + 1, Y + 1, X + 50, Y + 50, C_HUDD);
+  It := K[I].Item; N := 1;
+  If K[I].Roul > 0 Then It := 1 + (R.T Div 2) Mod (NItem - 1);
+  If (K[I].Item = IT_PUMP) And (K[I].ICnt > 1) Then N := K[I].ICnt;
+  A := ItemArt(It);
+  If A >= 0 Then
+    DrawSpr(A, X + 26, Y + 26 + SprH[A] * 640 Div 256 Div 2, 640 * 16 Div MaxI(SprW[A], SprH[A]) * 16 Div 64, 0);
+  If N > 1 Then DTextSh(X + 40, Y + 34, IStr(N), C_HUDY, 1);
+End;
+
+{ plan du circuit et positions }
+Procedure DrawMinimap(X0, Y0 : LongInt);
+Var X, Y, C, I, Ofs, Sz, Px, Py, B : LongInt;
+Begin
+  If IsArena <> 0 Then
+  Begin
+    Ofs := 32 * TexC * QU; Sz := 192 * TexC * QU;
+  End
+  Else
+  Begin
+    Ofs := 0; Sz := 256 * TexC * QU;
+  End;
+  For Y := 0 To 95 Do
+  Begin
+    If (Y0 + Y < 0) Or (Y0 + Y >= BH) Then Continue;
+    B := (BH - 1 - (Y0 + Y)) * BW + X0;
+    For X := 0 To 95 Do
+    Begin
+      C := MiniMap[Y * 96 + X];
+      If C <> C_TRANS Then Fb[B + X] := C;
+    End;
+  End;
+  For I := R.NK - 1 DownTo 0 Do
+  Begin
+    If K[I].St = KS_OUT Then Continue;
+    Px := X0 + (K[I].X - Ofs) Div (Sz Div 96);
+    Py := Y0 + (K[I].Y - Ofs) Div (Sz Div 96);
+    C := CMap[Ord(PilBody[K[I].Pil + 1])];
+    If I = R.Me Then
+    Begin
+      FRect(Px - 3, Py - 3, Px + 3, Py + 3, C_BLACK);
+      If (R.T And 4) = 0 Then FRect(Px - 2, Py - 2, Px + 2, Py + 2, C_WHITE)
+      Else FRect(Px - 2, Py - 2, Px + 2, Py + 2, C);
+    End
+    Else
+    Begin
+      FRect(Px - 2, Py - 2, Px + 2, Py + 2, C_BLACK);
+      FRect(Px - 1, Py - 1, Px + 1, Py + 1, C);
+    End;
+  End;
+  If (R.Mode = GM_TT) And (GhOn <> 0) Then
+  Begin
+    Px := X0 + (K[MaxK].X - Ofs) Div (Sz Div 96);
+    Py := Y0 + (K[MaxK].Y - Ofs) Div (Sz Div 96);
+    FRect(Px - 1, Py - 1, Px + 1, Py + 1, C_LGRAY);
+  End;
+End;
+
+{ feux du depart }
+Procedure DrawLights;
+Var I, N, X, C : LongInt;
+Begin
+  N := R.T Div 40;                          { 0..3 feux allumes }
+  If R.St <> RS_COUNT Then
+  Begin
+    If R.T > 150 + 60 Then Exit;
+    N := 4;
+  End;
+  X := BW Div 2 - 66;
+  FRect(X - 6, 30, X + 138, 74, C_BLACK);
+  FFrame(X - 6, 30, X + 138, 74, C_DGRAY);
+  For I := 0 To 3 Do
+  Begin
+    C := C_DGRAY;
+    If (N = 4) Then C := C_GREEN
+    Else If I < N Then C := C_RED;
+    FDisc(X + 16 + I * 34, 52, 13, C);
+  End;
+  If N = 4 Then DTextC(BW Div 2, 84, 'PARTEZ !', C_HUDY, 3);
+End;
+
+Procedure DrawHud;
+Var I, M, X, Y, C, T : LongInt;
+    S : String;
+Begin
+  M := R.Me;
+  { tour et temps }
+  FShade(6, 6, 170, 76);
+  If IsArena = 0 Then
+  Begin
+    T := MinI(MaxI(K[M].Lap, 1), NLaps);
+    DTextSh(14, 10, 'TOUR', C_HUDD, 1);
+    DTextSh(54, 4, IStr(T) + '/' + IStr(NLaps), C_HUDT, 2);
+  End
+  Else
+  Begin
+    DTextSh(14, 10, 'BULLES', C_HUDD, 1);
+    For I := 0 To 2 Do
+      If I < K[M].Bubbles Then DrawSpr(A_BUBBLE, 84 + I * 22, 30, 512, 0);
+  End;
+  If K[M].Fin > 0 Then T := K[M].FinT - 150 Else T := R.T - 150;
+  If R.St = RS_COUNT Then T := 0;
+  DTextSh(14, 36, TimeStr(T), C_HUDT, 1);
+  { pieces }
+  DrawSpr(A_COIN0, 22, 72, 384, 0);
+  If K[M].Coins >= 10 Then C := C_HUDY Else C := C_HUDT;
+  DTextSh(36, 56, 'x ' + IStr(K[M].Coins), C, 1);
+  If R.Mode = GM_TT Then
+  Begin
+    If GhOn <> 0 Then DTextSh(90, 56, 'Fant'#147'me', C_LGRAY, 1);
+  End;
+  { objet }
+  If R.Mode <> GM_TT Then DrawItemBox(M, BW - 62, 8)
+  Else
+  Begin
+    { contre-la-montre : les pompes qui restent }
+    DrawItemBox(M, BW - 62, 8);
+  End;
+  { place }
+  If R.Mode <> GM_TT Then
+  Begin
+    If IsArena = 0 Then
+    Begin
+      S := PlaceStr(K[M].Place);
+      Case K[M].Place Of
+        1 : C := C_HUDY;
+        2 : C := C_LGRAY;
+        3 : C := C_ORANGE;
+      Else
+        C := C_HUDT;
+      End;
+      DTextSh(BW - 16 - Length(S) * 24, BH - 56, S, C, 3);
+    End;
+  End;
+  { tours precedents (contre-la-montre) }
+  If (R.Mode = GM_TT) And (K[M].BestLap > 0) Then
+    DTextSh(BW - 196, BH - 26, 'Meilleur tour ' + TimeStr(K[M].BestLap), C_HUDT, 1);
+  { plan }
+  DrawMinimap(8, BH - 104);
+  { feux }
+  If R.T < 150 + 60 Then DrawLights;
+  { mauvais sens }
+  If (K[M].Wrong > 30) And ((R.T And 8) <> 0) Then DTextC(BW Div 2, 120, 'MAUVAIS SENS', C_RED, 2);
+  { messages }
+  If MsgT > 0 Then
+  Begin
+    Dec(MsgT);
+    DTextC(BW Div 2, 150, Msg, MsgC, 2);
+  End;
+  If (R.FinalLap = 1) And (K[M].Lap = NLaps) And (R.T - K[M].LapT0 < 100) And ((R.T And 4) = 0) Then
+    DTextC(BW Div 2, 120, 'DERNIER TOUR !', C_HUDY, 3);
+  { mini-turbo en charge }
+  If (K[M].Drift <> 0) And (K[M].Charge > 0) Then
+  Begin
+    X := BW Div 2 - 40; Y := BH - 18;
+    FRect(X, Y, X + 80, Y + 6, C_BLACK);
+    C := C_SARC;
+    If K[M].Charge >= 110 Then C := C_ORANGE
+    Else If K[M].Charge >= 55 Then C := C_BLUE;
+    FRect(X + 1, Y + 1, X + 1 + MinI(78, K[M].Charge * 78 Div 110), Y + 5, C);
+  End;
+  { arrivee }
+  If (R.St = RS_END) Then
+  Begin
+    If IsArena <> 0 Then
+    Begin
+      If K[M].St = KS_OUT Then DTextC(BW Div 2, 130, 'PERDU !', C_RED, 3)
+      Else DTextC(BW Div 2, 130, 'GAGN'#144' !', C_HUDY, 3);
+    End
+    Else If K[M].Fin > 0 Then
+    Begin
+      DTextC(BW Div 2, 120, 'ARRIV'#144'E', C_HUDT, 3);
+      If R.Mode <> GM_TT Then DTextC(BW Div 2, 172, PlaceStr(K[M].Fin), C_HUDY, 3);
+    End;
+  End;
+  If ShowFps <> 0 Then DTextSh(BW - 140, BH - 22, IStr(Fps) + ' images/s', C_HUDT, 1);
+End;
+
+{ ==================================================================== }
+{ Deroulement : ecrans (titre, choix, course, resultats), demonstration }
+{ ==================================================================== }
+
+Const
+  SC_TITLE = 1; SC_CC = 2; SC_PILOT = 3; SC_CUP = 4; SC_TRACK = 5; SC_INTRO = 6; SC_RACE = 7; SC_RESULT = 8;
+  SC_STAND = 9; SC_PODIUM = 10;
+  { touches des menus de l'image }
+  MK_UP = 1; MK_DOWN = 2; MK_LEFT = 3; MK_RIGHT = 4; MK_OK = 5; MK_BACK = 6; MK_PAUSE = 7;
+  NTitle = 6;
+  TitleItem : Array[0..NTitle - 1] Of String[20] = ('Grand Prix', 'Contre la montre', 'Course libre', 'Bataille',
+    'D'#130'monstration', 'Quitter');
+
+Var
+  Scr, ScrT, Sel, Paused, PauseSel, DemoOn, DemoN, PlayMode, PInp, TestMode, QuitReq, Dirty : LongInt;
+  TitleSel, CCSelM, PilSelM, CupSelM, TrkSelM, ArSelM : LongInt;
+  RecTime, RecLap, RecPil : Array[0..NTr - 1] Of LongInt;
+  CupBest : Array[0..11] Of LongInt;              { 4 coupes x 3 cylindrees : 0, 1 bronze, 2 argent, 3 or }
+  LastPts : Array[0..NPil - 1] Of LongInt;
+  NewRec, NewLapRec, Trophy, DemoSeed : LongInt;
+  Bg : Array[0..BW * BH - 1] Of Byte;            { fond des ecrans de choix }
+  BgOk : LongInt;
+
+Procedure SaveIniHook; Forward;
+Procedure SaveGhostHook(Trk : LongInt); Forward;
+Procedure LoadGhostHook(Trk, Pil : LongInt); Forward;
+Procedure MusicHook(N : LongInt); Forward;
+
+{ hasard de l'affichage et de la demonstration (distinct de celui de la course) }
+Function DRnd(N : LongInt) : LongInt;
+Begin
+  DemoSeed := (DemoSeed * 1103515245 + 12345) And $7FFFFFFF;
+  If N <= 0 Then DRnd := 0 Else DRnd := (DemoSeed Shr 8) Mod N;
+End;
+
+{ ---- dessin des ecrans ---- }
+
+{ fond : le circuit vu de la ligne de depart, garde dans Bg }
+Procedure MakeBg(Trk : LongInt);
+Var I : LongInt;
+Begin
+  GpRace := 0;
+  RaceStart(GM_DEMO, Trk, 2, PilSelM);
+  BuildTex; BuildPan; BuildMini;
+  CamOn := 0;
+  CamFollow(0, True);
+  R.Frame := 0;
+  DrawSky; DrawFloor; CollectSprites; SortDraw;
+  For I := 0 To NDr - 1 Do DrawSpr(Dr[I].Id, Dr[I].X, Dr[I].Y, Dr[I].S, Dr[I].Md);
+  Move(Fb, Bg, SizeOf(Fb));
+  BgOk := 1;
+End;
+
+Procedure PutBg;
+Begin
+  If BgOk = 0 Then MakeBg(0);
+  Move(Bg, Fb, SizeOf(Fb));
+End;
+
+{ panneau gris a l'OS/2 (relief) }
+Procedure Panel(X1, Y1, X2, Y2 : LongInt);
+Begin
+  FShade(X1, Y1, X2, Y2);
+  FFrame(X1, Y1, X2, Y2, C_WHITE);
+  FFrame(X1 + 1, Y1 + 1, X2 - 1, Y2 - 1, C_HUDD);
+End;
+
+{ grand titre en lettres de la palette de Lorenzo }
+Procedure Logo(Y : LongInt);
+Begin
+  DText(BW Div 2 - 7 * 16 - 40 + 4, Y + 4, 'LORENZO', C_BLACK, 4);
+  DText(BW Div 2 - 7 * 16 - 40, Y, 'LORENZO', C_SPR + 28, 4);         { sarcelle (c) }
+  DTextSh(BW Div 2 - 4 * 16 + 60, Y + 52, 'KART', C_SPR + 40, 4);     { ocre (o) }
+  DTextC(BW Div 2, Y + 122, 'le Grand Prix de la Pompe', C_HUDY, 1);
+End;
+
+Procedure DrawKartIcon(P, A, Cx, By, S : LongInt);
+Begin
+  DrawSpr(NArt + P * 16 + (A And 15), Cx, By, S, 0);
+End;
+
+Procedure MenuLine(X, Y : LongInt; S : String; On : Boolean);
+Begin
+  If On Then
+  Begin
+    FRect(X - 6, Y - 2, X + 250, Y + 17, C_PANEL);
+    FFrame(X - 6, Y - 2, X + 250, Y + 17, C_HUDY);
+    DTextSh(X, Y, S, C_HUDY, 1);
+  End
+  Else DTextSh(X, Y, S, C_HUDT, 1);
+End;
+
+Procedure DrawTitle;
+Var I : LongInt;
+Begin
+  PutBg;
+  Logo(14);
+  Panel(BW Div 2 - 140, 160, BW Div 2 + 140, 172 + NTitle * 24);
+  For I := 0 To NTitle - 1 Do MenuLine(BW Div 2 - 120, 170 + I * 24, TitleItem[I], I = TitleSel);
+  DrawKartIcon(0, (ScrT Div 6) And 15, BW Div 2 - 190, 330, 512);
+  DrawKartIcon(1, (ScrT Div 6 + 8) And 15, BW Div 2 + 190, 330, 512);
+  DTextC(BW Div 2, BH - 22, 'Fl'#138'ches et Entr'#130'e : choisir   '#144'chap : revenir', C_HUDD, 1);
+End;
+
+Procedure DrawCC;
+Var I : LongInt;
+Begin
+  PutBg;
+  DTextC(BW Div 2, 30, 'Cylindr'#130'e', C_HUDY, 3);
+  Panel(BW Div 2 - 140, 110, BW Div 2 + 140, 200);
+  For I := 0 To 2 Do MenuLine(BW Div 2 - 120, 122 + I * 24, CCName[I] + '  (' + IStr(CCPct[I]) + ' %)', I = CCSelM);
+  DTextC(BW Div 2, 230, 'Plus la cylindr'#130'e est grande, plus les karts', C_HUDT, 1);
+  DTextC(BW Div 2, 248, 'vont vite et plus les adversaires sont forts.', C_HUDT, 1);
+End;
+
+{ barre de caracteristique }
+Procedure StatBar(X, Y : LongInt; S : String; V : LongInt);
+Var I : LongInt;
+Begin
+  DTextSh(X, Y, S, C_HUDT, 1);
+  For I := 0 To 9 Do
+    If I < V Then FRect(X + 110 + I * 12, Y + 3, X + 119 + I * 12, Y + 12, C_HUDY)
+    Else FRect(X + 110 + I * 12, Y + 3, X + 119 + I * 12, Y + 12, C_DGRAY);
+End;
+
+Procedure DrawPilot;
+Var I, X, Y, P : LongInt;
+Begin
+  PutBg;
+  DTextC(BW Div 2, 8, 'Choix du pilote', C_HUDY, 2);
+  For I := 0 To NPil - 1 Do
+  Begin
+    X := 24 + (I Mod 4) * 136; Y := 48 + (I Div 4) * 110;
+    If I = PilSelM Then
+    Begin
+      FRect(X, Y, X + 124, Y + 100, C_PANEL);
+      FFrame(X, Y, X + 124, Y + 100, C_HUDY);
+      DrawKartIcon(I, ScrT Div 4, X + 62, Y + 84, 384);
+    End
+    Else
+    Begin
+      FShade(X, Y, X + 124, Y + 100);
+      FFrame(X, Y, X + 124, Y + 100, C_HUDD);
+      DrawKartIcon(I, 6, X + 62, Y + 84, 320);
+    End;
+    DTextC(X + 62, Y + 84, PilName[I], C_HUDT, 1);
+  End;
+  P := PilSelM;
+  Panel(24, 274, BW - 24, BH - 6);
+  DTextSh(36, 280, PilName[P] + ' : ' + PilWho[P], C_HUDY, 1);
+  StatBar(36, 300, 'Vitesse', (PilVmax[P] - 740) Div 10);
+  StatBar(36, 318, 'Acc'#130'l'#130'ration', (PilAcc[P] - 10) Div 2 + 1);
+  StatBar(36, 336, 'Poids', PilWt[P] + 1);
+  StatBar(300, 300, 'Maniabilit'#130, (PilHand[P] - 8) * 3 Div 2);
+  StatBar(300, 318, 'Adh'#130'rence', (PilGrip[P] - 86) Div 3);
+End;
+
+Function Stars(N : LongInt) : String;
+Begin
+  Case N Of
+    1 : Stars := ' (bronze)';
+    2 : Stars := ' (argent)';
+    3 : Stars := ' (or)';
+  Else
+    Stars := '';
+  End;
+End;
+
+Procedure DrawCup;
+Var I, J, X, Y : LongInt;
+Begin
+  PutBg;
+  DTextC(BW Div 2, 8, 'Grand Prix ' + CCName[CCSelM], C_HUDY, 2);
+  For I := 0 To 3 Do
+  Begin
+    X := 24 + (I Mod 2) * 272; Y := 50 + (I Div 2) * 156;
+    If I = CupSelM Then
+    Begin
+      FRect(X, Y, X + 256, Y + 144, C_PANEL);
+      FFrame(X, Y, X + 256, Y + 144, C_HUDY);
+    End
+    Else Panel(X, Y, X + 256, Y + 144);
+    DTextSh(X + 10, Y + 8, CupName[I], C_HUDY, 1);
+    DTextSh(X + 10, Y + 26, Copy(Stars(CupBest[I * 3 + CCSelM]), 2, 20), C_ORANGE, 1);
+    For J := 0 To 3 Do DTextSh(X + 18, Y + 52 + J * 20, IStr(J + 1) + '. ' + TrkName[I * 4 + J], C_HUDT, 1);
+  End;
+End;
+
+Procedure DrawTrack;
+Var I, X, Y, N : LongInt;
+    S : String;
+Begin
+  PutBg;
+  If PlayMode = GM_BATTLE Then
+  Begin
+    DTextC(BW Div 2, 20, 'Bataille : choix de l''ar'#138'ne', C_HUDY, 2);
+    Panel(BW Div 2 - 150, 80, BW Div 2 + 150, 92 + NAr * 24);
+    For I := 0 To NAr - 1 Do MenuLine(BW Div 2 - 130, 90 + I * 24, ArName[I], I = ArSelM);
+    DTextC(BW Div 2, 220, 'Chaque kart porte trois bulles ; un objet qui touche', C_HUDT, 1);
+    DTextC(BW Div 2, 238, 'en cr'#138've une. Le dernier kart avec des bulles gagne.', C_HUDT, 1);
+    Exit;
+  End;
+  If PlayMode = GM_TT Then S := 'Contre la montre' Else S := 'Course libre ' + CCName[CCSelM];
+  DTextC(BW Div 2, 6, S, C_HUDY, 2);
+  Panel(8, 40, BW - 8, BH - 8);
+  N := 0;
+  For I := 0 To NTr - 1 Do
+  Begin
+    X := 20 + (I Div 8) * 280; Y := 50 + (I Mod 8) * 38;
+    S := TrkName[I];
+    If I = TrkSelM Then
+    Begin
+      FRect(X - 4, Y - 2, X + 266, Y + 33, C_PANEL);
+      FFrame(X - 4, Y - 2, X + 266, Y + 33, C_HUDY);
+      DTextSh(X, Y, S, C_HUDY, 1);
+    End
+    Else DTextSh(X, Y, S, C_HUDT, 1);
+    If RecTime[I] > 0 Then
+      DTextSh(X + 16, Y + 16, 'Record ' + TimeStr(RecTime[I]) + ' ' + PilName[RecPil[I]], C_HUDD, 1)
+    Else DTextSh(X + 16, Y + 16, CupName[I Div 4], C_HUDD, 1);
+  End;
+  If N <> 0 Then Exit;
+End;
+
+{ carte de presentation avant le depart }
+Procedure DrawIntro;
+Var S : String;
+Begin
+  Panel(60, 110, BW - 60, 220);
+  If PlayMode = GM_GP Then S := CupName[CupSelM] + ' - course ' + IStr(GpRace + 1) + '/4'
+  Else If PlayMode = GM_TT Then S := 'Contre la montre'
+  Else If PlayMode = GM_BATTLE Then S := 'Bataille'
+  Else S := 'Course libre';
+  DTextC(BW Div 2, 120, S, C_HUDD, 1);
+  If R.Trk < NTr Then S := TrkName[R.Trk] Else S := ArName[R.Trk - NTr];
+  DTextC(BW Div 2, 144, S, C_HUDY, 2);
+  If R.Trk < NTr Then
+  Begin
+    S := IStr(NLaps) + ' tours, ' + CCName[R.CC];
+    If (PlayMode = GM_TT) And (RecTime[R.Trk] > 0) Then S := S + ' - record ' + TimeStr(RecTime[R.Trk]);
+    DTextC(BW Div 2, 186, S, C_HUDT, 1);
+  End;
+End;
+
+{ resultats de la course }
+Procedure DrawResult;
+Var I, J, Y, C : LongInt;
+    S : String;
+Begin
+  Panel(70, 24, BW - 70, BH - 24);
+  If R.Trk < NTr Then S := TrkName[R.Trk] Else S := ArName[R.Trk - NTr];
+  DTextC(BW Div 2, 32, S, C_HUDY, 1);
+  If R.Mode = GM_TT Then
+  Begin
+    DTextC(BW Div 2, 70, 'Temps : ' + TimeStr(K[0].FinT - 150), C_HUDT, 2);
+    DTextC(BW Div 2, 110, 'Meilleur tour : ' + TimeStr(K[0].BestLap), C_HUDT, 1);
+    If NewRec <> 0 Then DTextC(BW Div 2, 150, 'NOUVEAU RECORD !', C_HUDY, 2)
+    Else If RecTime[R.Trk] > 0 Then DTextC(BW Div 2, 150, 'Record : ' + TimeStr(RecTime[R.Trk]), C_HUDD, 1);
+    If NewRec <> 0 Then DTextC(BW Div 2, 190, 'Le fant'#147'me est enregistr'#130'.', C_HUDT, 1);
+    DTextC(BW Div 2, BH - 50, 'Entr'#130'e : continuer', C_HUDD, 1);
+    Exit;
+  End;
+  For I := 0 To R.NK - 1 Do
+  Begin
+    J := Order[I];
+    Y := 60 + I * 30;
+    If J = R.Me Then
+    Begin
+      FRect(80, Y - 4, BW - 80, Y + 22, C_PANEL);
+      C := C_HUDY;
+    End
+    Else C := C_HUDT;
+    DrawKartIcon(K[J].Pil, 6, 112, Y + 26, 192);
+    DTextSh(140, Y, PlaceStr(I + 1), C, 1);
+    DTextSh(190, Y, PilName[K[J].Pil], C, 1);
+    If R.Mode = GM_BATTLE Then
+    Begin
+      If K[J].St <> KS_OUT Then S := IStr(K[J].Bubbles) + ' bulle(s)' Else S := #130'limin'#130;
+    End
+    Else If K[J].Fin > 0 Then S := TimeStr(K[J].FinT - 150)
+    Else S := '--';
+    DTextSh(320, Y, S, C, 1);
+    If R.Mode = GM_GP Then DTextSh(430, Y, '+' + IStr(LastPts[K[J].Pil]), C_HUDY, 1);
+  End;
+  DTextC(BW Div 2, BH - 48, 'Entr'#130'e : continuer', C_HUDD, 1);
+End;
+
+{ classement du Grand Prix }
+Procedure DrawStand;
+Var I, J, Y, C, P : LongInt;
+    Ord2 : Array[0..NPil - 1] Of LongInt;
+Begin
+  For I := 0 To NPil - 1 Do Ord2[I] := I;
+  For I := 1 To NPil - 1 Do
+  Begin
+    P := Ord2[I]; J := I - 1;
+    While (J >= 0) And (GpTot[Ord2[J]] < GpTot[P]) Do
+    Begin
+      Ord2[J + 1] := Ord2[J]; Dec(J);
+    End;
+    Ord2[J + 1] := P;
+  End;
+  Panel(70, 24, BW - 70, BH - 24);
+  DTextC(BW Div 2, 32, CupName[CupSelM] + ' - classement apr'#138's ' + IStr(GpRace + 1) + ' course(s)', C_HUDY, 1);
+  For I := 0 To NPil - 1 Do
+  Begin
+    P := Ord2[I];
+    Y := 60 + I * 30;
+    If P = PilSelM Then
+    Begin
+      FRect(80, Y - 4, BW - 80, Y + 22, C_PANEL);
+      C := C_HUDY;
+    End
+    Else C := C_HUDT;
+    DrawKartIcon(P, 6, 112, Y + 26, 192);
+    DTextSh(140, Y, PlaceStr(I + 1), C, 1);
+    DTextSh(190, Y, PilName[P], C, 1);
+    DTextSh(360, Y, IStr(GpTot[P]) + ' points', C, 1);
+  End;
+  DTextC(BW Div 2, BH - 48, 'Entr'#130'e : continuer', C_HUDD, 1);
+End;
+
+{ podium de fin de coupe }
+Procedure DrawPodium;
+Var I, J, P, Best, X, H : LongInt;
+    Top : Array[0..2] Of LongInt;
+    Used : Array[0..NPil - 1] Of LongInt;
+Begin
+  PutBg;
+  For I := 0 To NPil - 1 Do Used[I] := 0;
+  For I := 0 To 2 Do
+  Begin
+    Best := -1;
+    For J := 0 To NPil - 1 Do
+      If (Used[J] = 0) And ((Best < 0) Or (GpTot[J] > GpTot[Best])) Then Best := J;
+    Top[I] := Best; Used[Best] := 1;
+  End;
+  DTextC(BW Div 2, 12, CupName[CupSelM], C_HUDY, 2);
+  For I := 0 To 2 Do
+  Begin
+    Case I Of
+      0 : Begin X := BW Div 2; H := 90; End;
+      1 : Begin X := BW Div 2 - 150; H := 60; End;
+    Else
+      Begin X := BW Div 2 + 150; H := 40; End;
+    End;
+    FRect(X - 60, BH - 40 - H, X + 60, BH - 40, C_LGRAY);
+    FFrame(X - 60, BH - 40 - H, X + 60, BH - 40, C_WHITE);
+    DTextC(X, BH - 30 - H Div 2 - 18, IStr(I + 1), C_HUDY, 2);
+    P := Top[I];
+    DrawKartIcon(P, (ScrT Div 5 + I * 4) And 15, X, BH - 40 - H, 512);
+    DTextC(X, BH - 34, PilName[P], C_HUDT, 1);
+  End;
+  If Trophy > 0 Then
+    DTextC(BW Div 2, 60, 'Coupe gagn'#130'e' + Stars(Trophy) + ' !', C_HUDY, 2)
+  Else DTextC(BW Div 2, 60, 'Pas de coupe cette fois-ci...', C_HUDT, 2);
+End;
+
+Procedure DrawPause;
+Begin
+  Panel(BW Div 2 - 120, 110, BW Div 2 + 120, 230);
+  DTextC(BW Div 2, 120, 'PAUSE', C_HUDY, 2);
+  MenuLine(BW Div 2 - 90, 160, 'Continuer', PauseSel = 0);
+  MenuLine(BW Div 2 - 90, 182, 'Recommencer', PauseSel = 1);
+  MenuLine(BW Div 2 - 90, 204, 'Abandonner', PauseSel = 2);
+End;
+
+{ image complete de l'ecran courant }
+Procedure AppDraw;
+Begin
+  Case Scr Of
+    SC_TITLE : DrawTitle;
+    SC_CC : DrawCC;
+    SC_PILOT : DrawPilot;
+    SC_CUP : DrawCup;
+    SC_TRACK : DrawTrack;
+    SC_PODIUM : DrawPodium;
+    SC_INTRO, SC_RACE, SC_RESULT, SC_STAND :
+      Begin
+        CamFollow(R.Me, Scr = SC_INTRO);
+        DrawScene;
+        If Scr = SC_INTRO Then DrawIntro
+        Else
+        Begin
+          DrawHud;
+          If Scr = SC_RESULT Then DrawResult
+          Else If Scr = SC_STAND Then DrawStand;
+        End;
+        If (DemoOn <> 0) And ((ScrT And 32) = 0) Then DTextC(BW Div 2, BH - 60, 'D'#144'MONSTRATION', C_HUDY, 2);
+        If Paused <> 0 Then DrawPause;
+      End;
+  End;
+End;
+
+{ ---- passage d'un ecran a l'autre ---- }
+
+Procedure GoScr(S : LongInt);
+Begin
+  Scr := S; ScrT := 0; Dirty := 1;
+  If (S = SC_TITLE) Or (S = SC_CC) Or (S = SC_PILOT) Or (S = SC_CUP) Or (S = SC_TRACK) Then MusicHook(-1)
+  Else If S = SC_PODIUM Then MusicHook(-2);
+End;
+
+Procedure GoTitle;
+Begin
+  DemoOn := 0; Paused := 0;
+  If BgOk = 0 Then MakeBg(0);
+  GoScr(SC_TITLE);
+End;
+
+{ commence une course de l'ecran courant }
+Procedure StartRace(Mode, Trk : LongInt);
+Var I : LongInt;
+Begin
+  If (Mode = GM_TT) Then LoadGhostHook(Trk, PilSelM) Else GhOn := 0;
+  If Mode = GM_DEMO Then RaceStart(GM_DEMO, Trk, 2, DRnd(NPil))
+  Else RaceStart(Mode, Trk, CCSelM, PilSelM);
+  If (DemoOn <> 0) And (Mode = GM_BATTLE) Then K[0].Ai := 1;
+  BuildTex; BuildPan; BuildMini;
+  CamOn := 0;
+  MsgT := 0; Paused := 0; NewRec := 0; NewLapRec := 0;
+  For I := 0 To NPil - 1 Do LastPts[I] := 0;
+  If DemoOn <> 0 Then GoScr(SC_RACE) Else GoScr(SC_INTRO);
+  MusicHook(TrTheme);
+End;
+
+Procedure StartDemo;
+Var T : LongInt;
+Begin
+  DemoOn := 1; Inc(DemoN);
+  T := DRnd(NTr + 3);
+  If T >= NTr Then StartRace(GM_BATTLE, NTr + DRnd(NAr)) Else StartRace(GM_DEMO, T);
+  DemoOn := 1;
+  GoScr(SC_RACE);
+End;
+
+{ fin de course : points, records, ecran suivant }
+Procedure EndRace;
+Var I, P, T : LongInt;
+Begin
+  Case R.Mode Of
+    GM_GP :
+      For I := 0 To R.NK - 1 Do
+      Begin
+        P := K[Order[I]].Pil;
+        LastPts[P] := GpPts[I];
+        GpTot[P] := GpTot[P] + GpPts[I];
+      End;
+    GM_TT :
+      If K[0].Fin > 0 Then
+      Begin
+        T := K[0].FinT - 150;
+        If (RecTime[R.Trk] = 0) Or (T < RecTime[R.Trk]) Then
+        Begin
+          RecTime[R.Trk] := T; RecPil[R.Trk] := K[0].Pil; NewRec := 1;
+          RecFlush;
+          SaveGhostHook(R.Trk);
+        End;
+        If (RecLap[R.Trk] = 0) Or ((K[0].BestLap > 0) And (K[0].BestLap < RecLap[R.Trk])) Then
+        Begin
+          RecLap[R.Trk] := K[0].BestLap; NewLapRec := 1;
+        End;
+        SaveIniHook;
+      End;
+  End;
+  GoScr(SC_RESULT);
+End;
+
+Procedure EndCup;
+Var I, Pl : LongInt;
+Begin
+  Pl := 1;
+  For I := 0 To NPil - 1 Do
+    If (I <> PilSelM) And (GpTot[I] > GpTot[PilSelM]) Then Inc(Pl);
+  If Pl <= 3 Then Trophy := 4 - Pl Else Trophy := 0;
+  If Trophy > CupBest[CupSelM * 3 + CCSelM] Then
+  Begin
+    CupBest[CupSelM * 3 + CCSelM] := Trophy;
+    SaveIniHook;
+  End;
+  GoScr(SC_PODIUM);
+End;
+
+Procedure StartCup;
+Var I : LongInt;
+Begin
+  For I := 0 To NPil - 1 Do GpTot[I] := 0;
+  GpRace := 0;
+  PlayMode := GM_GP;
+  StartRace(GM_GP, CupSelM * 4);
+End;
+
+{ choix au titre }
+Procedure TitlePick;
+Begin
+  Case TitleSel Of
+    0 : Begin PlayMode := GM_GP; GoScr(SC_CC); End;
+    1 : Begin PlayMode := GM_TT; GoScr(SC_PILOT); End;
+    2 : Begin PlayMode := GM_VS; GoScr(SC_CC); End;
+    3 : Begin PlayMode := GM_BATTLE; GoScr(SC_PILOT); End;
+    4 : StartDemo;
+    5 : QuitReq := 1;
+  End;
+End;
+
+Function Wrap(V, N : LongInt) : LongInt;
+Begin
+  While V < 0 Do V := V + N;
+  Wrap := V Mod N;
+End;
+
+{ touche des menus de l'image (clavier ou manette) }
+Procedure AppKey(Kk : LongInt);
+Begin
+  Dirty := 1;
+  If DemoOn <> 0 Then
+  Begin
+    GoTitle;
+    Exit;
+  End;
+  If (Scr = SC_RACE) Or (Scr = SC_INTRO) Then
+  Begin
+    If Paused = 0 Then
+    Begin
+      If (Kk = MK_PAUSE) Or (Kk = MK_BACK) Then
+      Begin
+        Paused := 1; PauseSel := 0;
+      End
+      Else If (Scr = SC_INTRO) And (Kk = MK_OK) Then GoScr(SC_RACE);
+      Exit;
+    End;
+    Case Kk Of
+      MK_UP : PauseSel := Wrap(PauseSel - 1, 3);
+      MK_DOWN : PauseSel := Wrap(PauseSel + 1, 3);
+      MK_PAUSE, MK_BACK : Paused := 0;
+      MK_OK :
+        Begin
+          Paused := 0;
+          If PauseSel = 1 Then StartRace(PlayMode, R.Trk)
+          Else If PauseSel = 2 Then GoTitle;
+        End;
+    End;
+    Exit;
+  End;
+  Case Scr Of
+    SC_TITLE :
+      Case Kk Of
+        MK_UP : TitleSel := Wrap(TitleSel - 1, NTitle);
+        MK_DOWN : TitleSel := Wrap(TitleSel + 1, NTitle);
+        MK_OK : TitlePick;
+        MK_BACK : TitleSel := NTitle - 1;
+      End;
+    SC_CC :
+      Case Kk Of
+        MK_UP : CCSelM := Wrap(CCSelM - 1, 3);
+        MK_DOWN : CCSelM := Wrap(CCSelM + 1, 3);
+        MK_OK : GoScr(SC_PILOT);
+        MK_BACK : GoScr(SC_TITLE);
+      End;
+    SC_PILOT :
+      Case Kk Of
+        MK_LEFT : PilSelM := Wrap(PilSelM - 1, NPil);
+        MK_RIGHT : PilSelM := Wrap(PilSelM + 1, NPil);
+        MK_UP, MK_DOWN : PilSelM := Wrap(PilSelM + 4, NPil);
+        MK_OK : If PlayMode = GM_GP Then GoScr(SC_CUP) Else GoScr(SC_TRACK);
+        MK_BACK : If (PlayMode = GM_GP) Or (PlayMode = GM_VS) Then GoScr(SC_CC) Else GoScr(SC_TITLE);
+      End;
+    SC_CUP :
+      Case Kk Of
+        MK_LEFT, MK_RIGHT : CupSelM := CupSelM Xor 1;
+        MK_UP, MK_DOWN : CupSelM := CupSelM Xor 2;
+        MK_OK : StartCup;
+        MK_BACK : GoScr(SC_PILOT);
+      End;
+    SC_TRACK :
+      If PlayMode = GM_BATTLE Then
+        Case Kk Of
+          MK_UP : ArSelM := Wrap(ArSelM - 1, NAr);
+          MK_DOWN : ArSelM := Wrap(ArSelM + 1, NAr);
+          MK_OK : StartRace(GM_BATTLE, NTr + ArSelM);
+          MK_BACK : GoScr(SC_PILOT);
+        End
+      Else
+        Case Kk Of
+          MK_UP : TrkSelM := Wrap(TrkSelM - 1, NTr);
+          MK_DOWN : TrkSelM := Wrap(TrkSelM + 1, NTr);
+          MK_LEFT, MK_RIGHT : TrkSelM := Wrap(TrkSelM + 8, NTr);
+          MK_OK : StartRace(PlayMode, TrkSelM);
+          MK_BACK : GoScr(SC_PILOT);
+        End;
+    SC_RESULT :
+      If (Kk = MK_OK) And (ScrT > 20) Then
+      Begin
+        If R.Mode = GM_GP Then GoScr(SC_STAND)
+        Else If (R.Mode = GM_TT) Or (R.Mode = GM_VS) Or (R.Mode = GM_BATTLE) Then
+        Begin
+          BgOk := 0; MakeBg(R.Trk Mod NTr);
+          GoScr(SC_TRACK);
+        End
+        Else GoTitle;
+      End;
+    SC_STAND :
+      If (Kk = MK_OK) And (ScrT > 20) Then
+      Begin
+        If GpRace < 3 Then
+        Begin
+          Inc(GpRace);
+          StartRace(GM_GP, CupSelM * 4 + GpRace);
+        End
+        Else EndCup;
+      End;
+    SC_PODIUM :
+      If (Kk = MK_OK) And (ScrT > 30) Then
+      Begin
+        BgOk := 0;
+        GoTitle;
+      End;
+  End;
+End;
+
+{ un pas de 30 ms }
+Procedure AppStep;
+Begin
+  Inc(ScrT);
+  Case Scr Of
+    SC_TITLE :
+      Begin
+        If (ScrT And 3) = 0 Then Dirty := 1;
+        If ScrT > 700 Then StartDemo;
+      End;
+    SC_PILOT, SC_PODIUM : If (ScrT And 3) = 0 Then Dirty := 1;
+    SC_INTRO :
+      If Paused = 0 Then
+      Begin
+        Dirty := 1;
+        If ScrT > 100 Then GoScr(SC_RACE);
+      End;
+    SC_RACE :
+      If Paused = 0 Then
+      Begin
+        Dirty := 1;
+        If DemoOn = 0 Then K[R.Me].Inp := PInp;
+        RaceStep;
+        Inc(R.Frame);
+        If R.Out <> 0 Then
+        Begin
+          If DemoOn <> 0 Then
+          Begin
+            GoScr(SC_RESULT);
+          End
+          Else EndRace;
+        End;
+      End;
+    SC_RESULT, SC_STAND :
+      Begin
+        { les karts continuent de rouler derriere les resultats }
+        If (ScrT And 1) = 0 Then
+        Begin
+          RaceStep;
+          Inc(R.Frame);
+          Dirty := 1;
+        End;
+        If (DemoOn <> 0) And (ScrT > 160) Then StartDemo;
+      End;
+  End;
+End;
+
+{ ==================================================================== }
+{ Essais (/TEST) : resultats sur COM1                                   }
+{ ==================================================================== }
+
+{ ligne sur COM1 (OS2PC) ou sur la sortie (Free Pascal) }
+Procedure Log(S : String);
+Var I, C : LongInt;
+Begin
+  S := S + Chr(13) + Chr(10);
+  For I := 1 To Length(S) Do
+  Begin
+    C := Ord(S[I]);
+    {$IFDEF OS2PC}
+    asm
+      mov dx,3FDh
+      mov ecx,100000
+    @w:
+      in al,dx
+      test al,20h
+      jnz @ok
+      dec ecx
+      jnz @w
+    @ok:
+      mov dx,3F8h
+      mov eax,C
+      out dx,al
+    end;
+    {$ELSE}
+    Write(Chr(C));
+    {$ENDIF}
+  End;
+End;
+
+Var
+  TNb, TOk : LongInt;
+
+Procedure TCheck(Name : String; Ok : Boolean; Info : String);
+Begin
+  Inc(TNb);
+  If Ok Then
+  Begin
+    Inc(TOk);
+    Log('LORENZOK : ' + Name + ' OK ' + Info);
+  End
+  Else Log('LORENZOK : ' + Name + ' ECHEC ' + Info);
+End;
+
+{ course d'un seul kart (sans le compte a rebours), kart 0 a l'arret }
+Procedure TSetup(Mode, Trk : LongInt);
+Var I : LongInt;
+Begin
+  GhOn := 0; GpRace := 0;
+  RaceStart(Mode, Trk, 2, 0);
+  R.St := RS_RUN; R.T := 160;
+  For I := 0 To MaxK Do
+  Begin
+    K[I].Ai := 0; K[I].Inp := 0; K[I].PrevInp := 0; K[I].Item := IT_NONE; K[I].ICnt := 0;
+  End;
+End;
+
+{ kart I sur le point S de la ligne centrale, decale de Off texels }
+Procedure TPlace(I, S, Off, V : LongInt);
+Var X, Y : LongInt;
+Begin
+  S := ((S Mod NSeg) + NSeg) Mod NSeg;
+  SegPt(S, Off, X, Y);
+  K[I].X := X; K[I].Y := Y; K[I].A := SA[S]; K[I].MA := SA[S]; K[I].V := V; K[I].Z := 0; K[I].VZ := 0;
+  K[I].LastSeg := S; K[I].Seg := S; K[I].Prog := S; K[I].Lap := 1; K[I].LapT0 := R.T;
+  K[I].St := KS_RUN; K[I].SafeX := X; K[I].SafeY := Y; K[I].Drift := 0; K[I].Boost := 0;
+End;
+
+Procedure TRun(N, Ip : LongInt);
+Var J : LongInt;
+Begin
+  For J := 1 To N Do
+  Begin
+    K[0].Inp := Ip;
+    RaceStep;
+  End;
+End;
+
+{ premier point de la ligne centrale ou la case vaut T }
+Function TFindSeg(T : LongInt) : LongInt;
+Var S : LongInt;
+Begin
+  TFindSeg := -1;
+  For S := 0 To NSeg - 1 Do
+    If TileXY(SX[S], SY[S]) = T Then
+    Begin
+      TFindSeg := S;
+      Exit;
+    End;
+End;
+
+Function OnRoad(I : LongInt) : Boolean;
+Var T : LongInt;
+Begin
+  T := TileXY(K[I].X, K[I].Y);
+  OnRoad := T In [M_ROAD, M_ROAD2, M_EDGE, M_EDGE2, M_BOOST, M_JUMP, M_START, M_ICE, M_MUD, M_LINE];
+End;
+
+Procedure RunTests;
+Var I, J, S, V0, V1, N, MaxZ, Steps, Fin0, T0, Tot, P : LongInt;
+    Ok, Seen : Boolean;
+    Cnt : Array[0..NItem - 1] Of LongInt;
+Begin
+  SimMode := 1; TNb := 0; TOk := 0;
+  InitTrig; InitAtan;
+  Log('LORENZOK /TEST : debut');
+  { 1. circuits : construction et course complete des 8 karts (IA) }
+  For I := 0 To NTr - 1 Do
+  Begin
+    GhOn := 0; GpRace := 0;
+    RaceStart(GM_DEMO, I, 2, I Mod NPil);
+    Ok := (TrErr = 0) And (NSeg > 100) And (NSeg < MaxSeg);
+    For J := 0 To R.NK - 1 Do
+      If TileXY(K[J].X, K[J].Y) In [M_DEEP, M_WALL, M_FAR] Then Ok := False;
+    { la course continue apres l'arrivee du kart 0 : tous doivent finir }
+    Steps := 0; N := 0;
+    While (N < R.NK) And (Steps < 40000) Do
+    Begin
+      RaceStep;
+      Inc(Steps);
+      N := 0;
+      For J := 0 To R.NK - 1 Do
+        If K[J].Fin > 0 Then Inc(N);
+    End;
+    TCheck('circuit ' + IStr(I + 1), Ok And (K[0].Fin > 0) And (N = R.NK),
+           TrkName[I] + ', ' + IStr(NSeg) + ' points, ' + IStr(N) + ' karts arrives, ' + IStr(Steps) + ' pas');
+  End;
+  { 2. arenes : la bataille se termine }
+  For I := 0 To NAr - 1 Do
+  Begin
+    GhOn := 0;
+    RaceStart(GM_BATTLE, NTr + I, 2, 0);
+    K[0].Ai := 1;
+    Steps := 0;
+    While (R.St <> RS_END) And (Steps < 40000) Do
+    Begin
+      RaceStep;
+      Inc(Steps);
+    End;
+    N := 0;
+    For J := 0 To R.NK - 1 Do
+      If K[J].St <> KS_OUT Then Inc(N);
+    TCheck('arene ' + IStr(I + 1), (R.St = RS_END) And (N <= 1) And (Steps < 36000),
+           IStr(N) + ' kart(s) en jeu apres ' + IStr(Steps) + ' pas');
+  End;
+  { 3. acceleration jusqu'a la vitesse de pointe, puis freinage }
+  TSetup(GM_TT, 0);
+  TPlace(0, 8, 0, 0);
+  TRun(110, IB_ACC);
+  V0 := K[0].V; V1 := KVmax(0);
+  TCheck('acceleration', (V0 >= V1 * 9 Div 10) And (V0 <= V1 + 2) And OnRoad(0),
+         'vitesse ' + IStr(V0) + ' sur ' + IStr(V1));
+  TRun(40, IB_BRAKE);
+  TCheck('freinage', K[0].V <= 60, 'vitesse ' + IStr(K[0].V));
+  { 4. pieces : +6 de pointe par piece }
+  K[0].Coins := 0; V0 := KVmax(0); K[0].Coins := 10; V1 := KVmax(0);
+  TCheck('pieces', V1 = V0 + 60, IStr(V0) + ' -> ' + IStr(V1));
+  K[0].Coins := 0;
+  { 5. hors-piste : la vitesse tombe }
+  TSetup(GM_TT, 0);
+  TPlace(0, 8, TrW Div 2 + 14, 800);
+  S := TileXY(K[0].X, K[0].Y);
+  TRun(60, IB_ACC);
+  TCheck('hors-piste', (S = M_OFF) Or (S = M_OFF2), 'case ' + IStr(S) + ', vitesse ' + IStr(K[0].V) +
+         ' (pointe ' + IStr(KVmax(0)) + ')');
+  TCheck('ralenti', K[0].V <= KVmax(0) * 55 Div 100, 'vitesse ' + IStr(K[0].V));
+  { 6. derapage et mini-turbo }
+  TSetup(GM_TT, 0);
+  TPlace(0, 4, 0, 0);
+  TRun(50, IB_ACC);
+  TRun(1, IB_ACC Or IB_HOP Or IB_R);
+  Seen := False; N := 0;
+  For J := 1 To 70 Do
+  Begin
+    TRun(1, IB_ACC Or IB_HOP Or IB_R);
+    If K[0].Drift <> 0 Then Seen := True;
+    N := MaxI(N, K[0].Charge);
+  End;
+  TRun(1, IB_ACC);
+  TCheck('derapage', Seen And (N >= 55), 'charge ' + IStr(N));
+  TCheck('mini-turbo', (K[0].Boost > 0) And (K[0].MiniT > 0), 'turbo ' + IStr(K[0].Boost) + ', niveau ' + IStr(K[0].MiniT));
+  { 7. tremplin : le kart s'envole et retombe sur la piste }
+  TSetup(GM_TT, 2);
+  S := TFindSeg(M_JUMP);
+  If S >= 0 Then
+  Begin
+    TPlace(0, S - 6, 0, KVmax(0));
+    MaxZ := 0; J := 0;
+    While (J < 80) And ((MaxZ = 0) Or (K[0].Z > 0)) Do
+    Begin
+      TRun(1, IB_ACC);
+      MaxZ := MaxI(MaxZ, K[0].Z);
+      Inc(J);
+    End;
+    TRun(2, IB_ACC);
+  End;
+  TCheck('tremplin', (S >= 0) And (MaxZ > 8 * QU) And (K[0].Z = 0) And (K[0].St = KS_RUN) And (TileXY(K[0].X, K[0].Y) <> M_DEEP),
+         'point ' + IStr(S) + ', hauteur ' + IStr(MaxZ Div QU) + ' texels, etat ' + IStr(K[0].St) + ' case ' + IStr(TileXY(K[0].X, K[0].Y)) + ' z ' + IStr(K[0].Z));
+  { 8. chute dans le vide : le Martinet ramene le kart sur la piste }
+  TSetup(GM_TT, 15);
+  TPlace(0, 30, TrW Div 2 + 30, 300);
+  S := TileXY(K[0].X, K[0].Y);
+  Seen := False;
+  For J := 1 To 260 Do
+  Begin
+    TRun(1, 0);
+    If K[0].St = KS_FALL Then Seen := True;
+  End;
+  TCheck('chute', (S = M_DEEP) And Seen And (K[0].St = KS_RUN) And OnRoad(0),
+         'case ' + IStr(S) + ', etat ' + IStr(K[0].St) + ', remis sur la case ' + IStr(TileXY(K[0].X, K[0].Y)));
+  { 9. mauvais sens }
+  TSetup(GM_TT, 0);
+  TPlace(0, 20, 0, 0);
+  K[0].A := (K[0].A + 512) And 1023; K[0].MA := K[0].A;
+  TRun(60, IB_ACC);
+  TCheck('mauvais sens', K[0].Wrong > 30, 'compteur ' + IStr(K[0].Wrong));
+  { 10. bloc d'objet : la roulette donne un objet }
+  TSetup(GM_VS, 0);
+  For I := 1 To R.NK - 1 Do TPlace(I, NSeg Div 2 + I * 3, 0, 0);
+  J := -1;
+  For I := 0 To NOb - 1 Do
+    If (J < 0) And (Ob[I].K = OB_BOX) Then J := I;
+  If J >= 0 Then
+  Begin
+    K[0].X := Ob[J].X; K[0].Y := Ob[J].Y; K[0].V := 0;
+    KartObjects(0);
+    V0 := K[0].Roul;
+    TRun(50, 0);
+  End;
+  TCheck('bloc', (J >= 0) And (V0 > 0) And (K[0].Item <> IT_NONE) And (Ob[J].T > 0),
+         'roulette ' + IStr(V0) + ', objet ' + IStr(K[0].Item));
+  { 11. tirage selon la place }
+  For I := 0 To NItem - 1 Do Cnt[I] := 0;
+  K[0].Place := 1;
+  For J := 1 To 3000 Do Inc(Cnt[DrawItem(0)]);
+  Ok := (Cnt[IT_BOLT] = 0) And (Cnt[IT_STAR] = 0) And (Cnt[IT_ZAP] = 0) And (Cnt[IT_OIL] > 0);
+  For I := 0 To NItem - 1 Do Cnt[I] := 0;
+  K[0].Place := 8;
+  For J := 1 To 3000 Do Inc(Cnt[DrawItem(0)]);
+  TCheck('tirage', Ok And (Cnt[IT_BOLT] > 0) And (Cnt[IT_STAR] > 0) And (Cnt[IT_ZAP] > 0),
+         'dernier : ' + IStr(Cnt[IT_BOLT]) + ' boulons, ' + IStr(Cnt[IT_STAR]) + ' etoiles sur 3000');
+  { 12. flaque de cambouis : tete-a-queue }
+  TSetup(GM_VS, 0);
+  For I := 1 To R.NK - 1 Do TPlace(I, NSeg Div 2 + I * 3, 0, 0);
+  TPlace(0, 10, 0, 500);
+  NewEnt(EK_OIL, K[0].X + SinA(K[0].A) * 12 Div 16, K[0].Y - CosA(K[0].A) * 12 Div 16, 0, 0, 3, J);
+  If J >= 0 Then En[J].T := 3000;
+  Seen := False;
+  For J := 1 To 20 Do
+  Begin
+    TRun(1, IB_ACC);
+    If K[0].St = KS_SPIN Then Seen := True;
+  End;
+  TCheck('cambouis', Seen, 'etat ' + IStr(K[0].St));
+  { 13. ecrou lance vers un kart arrete devant }
+  TSetup(GM_VS, 0);
+  For I := 2 To R.NK - 1 Do TPlace(I, NSeg Div 2 + I * 3, 0, 0);
+  TPlace(0, 6, 0, 0);
+  TPlace(1, 13, 0, 0);
+  K[0].Item := IT_NUT; K[0].ICnt := 1;
+  TRun(1, IB_ITEM);
+  Seen := False;
+  For J := 1 To 40 Do
+  Begin
+    TRun(1, 0);
+    If K[1].St = KS_SPIN Then Seen := True;
+  End;
+  TCheck('ecrou', Seen And (K[0].Item = IT_NONE), 'cible ' + IStr(K[1].St) + ', objet ' + IStr(K[0].Item));
+  { 14. depart canon et moteur noye }
+  GhOn := 0;
+  RaceStart(GM_TT, 0, 2, 0);
+  K[0].Ai := 0;
+  While R.St = RS_COUNT Do
+  Begin
+    If R.T >= 98 Then K[0].Inp := IB_ACC Else K[0].Inp := 0;
+    RaceStep;
+  End;
+  V0 := K[0].Boost;
+  RaceStart(GM_TT, 0, 2, 0);
+  K[0].Ai := 0;
+  While R.St = RS_COUNT Do
+  Begin
+    If R.T >= 20 Then K[0].Inp := IB_ACC Else K[0].Inp := 0;
+    RaceStep;
+  End;
+  TCheck('depart', (V0 = 36) And (K[0].Stall = 40), 'turbo ' + IStr(V0) + ', noye ' + IStr(K[0].Stall));
+  { 15. elastique des adversaires }
+  TSetup(GM_VS, 0);
+  For I := 1 To R.NK - 1 Do
+  Begin
+    K[I].Ai := 1; K[I].Skill := 100;
+  End;
+  K[1].Prog := K[0].Prog + 120; K[2].Prog := K[0].Prog - 120;
+  RaceStep;
+  TCheck('elastique', (K[1].AiF < 100) And (K[2].AiF > 100), 'devant ' + IStr(K[1].AiF) + ', derriere ' + IStr(K[2].AiF));
+  { 16. Grand Prix : points d'une course }
+  GhOn := 0; GpRace := 0;
+  For I := 0 To NPil - 1 Do GpTot[I] := 0;
+  RaceStart(GM_GP, 0, 2, 0);
+  K[0].Ai := 1;
+  Steps := 0;
+  While (R.Out = 0) And (Steps < 40000) Do
+  Begin
+    RaceStep;
+    Inc(Steps);
+  End;
+  Tot := 0;
+  For I := 0 To R.NK - 1 Do
+  Begin
+    P := K[Order[I]].Pil;
+    GpTot[P] := GpTot[P] + GpPts[I];
+  End;
+  For I := 0 To NPil - 1 Do Tot := Tot + GpTot[I];
+  P := 0;
+  For I := 0 To R.NK - 1 Do
+    If K[Order[I]].Place <> I + 1 Then P := 1;
+  TCheck('points', (Tot = 19) And (P = 0) And (GpTot[K[Order[0]].Pil] = 9), IStr(Tot) + ' points distribues');
+  { 17. fantome : la course enregistree est rejouee a l'identique }
+  GhOn := 0; GpRace := 0;
+  RaceStart(GM_TT, 2, 2, 0);
+  Steps := 0;
+  While (K[0].Fin = 0) And (Steps < 30000) Do
+  Begin
+    K[0].Inp := AiInput(0);
+    RaceStep;
+    Inc(Steps);
+  End;
+  Fin0 := K[0].FinT; V0 := K[0].Coins;
+  RecFlush;
+  Move(RecBuf, GhBuf, RecLen); GhLen := RecLen; GhOn := 1; GhPil := 0;
+  RaceStart(GM_TT, 2, 2, 5);
+  T0 := 0;
+  While (K[MaxK].Fin = 0) And (T0 < Steps + 100) Do
+  Begin
+    K[0].Inp := 0;
+    RaceStep;
+    Inc(T0);
+  End;
+  TCheck('fantome', (Fin0 > 0) And (K[MaxK].FinT = Fin0) And (K[MaxK].Coins = V0),
+         'arrivee ' + IStr(Fin0) + ' / ' + IStr(K[MaxK].FinT) + ', ' + IStr(GhLen) + ' octets');
+  GhOn := 0;
+  { 18. pompe turbo }
+  TSetup(GM_TT, 0);
+  TPlace(0, 8, 0, 400);
+  K[0].Item := IT_PUMP; K[0].ICnt := 2;
+  TRun(1, IB_ITEM);
+  TCheck('pompe', (K[0].Boost > 0) And (K[0].Item = IT_PUMP) And (K[0].ICnt = 1), 'turbo ' + IStr(K[0].Boost));
+  Log('LORENZOK /TEST : ' + IStr(TNb) + ' essais, ' + IStr(TOk) + ' OK, ' + IStr(TNb - TOk) + ' ECHEC');
+End;
+
+{$IFNDEF OS2PC}
+{ ==================================================================== }
+{ Outil de mise au point sous Linux (Free Pascal)                       }
+{   LORK TEST              : les essais                                  }
+{   LORK IMAGE n p f.ppm   : image de la course n apres p pas            }
+{   LORK ECRAN e f.ppm     : ecran e (1 titre, 3 pilotes, 4 coupes...)   }
+{   LORK CARTE n f.ppm     : carte du circuit n                          }
+{ ==================================================================== }
+
+Procedure SndHook(N, Who : LongInt);
+Begin
+End;
+
+Procedure RumbleHook(N : LongInt);
+Begin
+End;
+
+Procedure SaveIniHook;
+Begin
+End;
+
+Procedure SaveGhostHook(Trk : LongInt);
+Begin
+End;
+
+Procedure LoadGhostHook(Trk, Pil : LongInt);
+Begin
+  GhOn := 0;
+End;
+
+Procedure MusicHook(N : LongInt);
+Begin
+End;
+
+{ police : celle du BIOS video de QEMU (SeaBIOS), si elle est la }
+Procedure LoadHostFont;
+Var F : File; I : LongInt;
+Begin
+  FontH := 0;
+  Assign(F, '/usr/share/seabios/vgabios-stdvga.bin');
+  {$I-} Reset(F, 1); {$I+}
+  If IOResult <> 0 Then Exit;
+  Seek(F, 30288 - 65 * 16);
+  BlockRead(F, Font, 4096, I);
+  Close(F);
+  FontH := 16;
+End;
+
+Procedure FbPPM(Fn : String);
+Var F : File; X, Y, C : LongInt; Buf : Array[0..3 * BW - 1] Of Byte; S : String;
+Begin
+  Assign(F, Fn); Rewrite(F, 1);
+  S := 'P6 ' + IStr(BW) + ' ' + IStr(BH) + ' 255' + #10;
+  BlockWrite(F, S[1], Length(S));
+  For Y := 0 To BH - 1 Do
+  Begin
+    For X := 0 To BW - 1 Do
+    Begin
+      C := Pal[Fb[(BH - 1 - Y) * BW + X]];
+      Buf[X * 3] := C Shr 16; Buf[X * 3 + 1] := (C Shr 8) And 255; Buf[X * 3 + 2] := C And 255;
+    End;
+    BlockWrite(F, Buf, 3 * BW);
+  End;
+  Close(F);
+End;
+
+Procedure MapPPM(Fn : String);
+Var F : File; X, Y, C : LongInt; Buf : Array[0..3 * 256 - 1] Of Byte; S : String;
+Begin
+  Assign(F, Fn); Rewrite(F, 1);
+  S := 'P6 256 256 255' + #10;
+  BlockWrite(F, S[1], Length(S));
+  For Y := 0 To 255 Do
+  Begin
+    For X := 0 To 255 Do
+    Begin
+      C := Pal[P_TEX + Map[Y * 256 + X] * 4];
+      Buf[X * 3] := C Shr 16; Buf[X * 3 + 1] := (C Shr 8) And 255; Buf[X * 3 + 2] := C And 255;
+    End;
+    BlockWrite(F, Buf, 768);
+  End;
+  Close(F);
+End;
+
+Var
+  P1 : String;
+  A1, A2, Er, I : LongInt;
+
+BEGIN
+  P1 := ParamStr(1);
+  For I := 1 To Length(P1) Do P1[I] := UpCase(P1[I]);
+  InitTrig; InitAtan;
+  DemoSeed := 4242;
+  If P1 = 'TEST' Then RunTests
+  Else If (P1 = 'IMAGE') Or (P1 = 'CARTE') Or (P1 = 'ECRAN') Then
+  Begin
+    Val(ParamStr(2), A1, Er);
+    Val(ParamStr(3), A2, Er);
+    LoadHostFont; InitPal; InitView; BuildSprites;
+    SimMode := 1;
+    If P1 = 'ECRAN' Then
+    Begin
+      MakeBg(0);
+      PlayMode := A2; CCSelM := 2;
+      Scr := A1; ScrT := 40;
+      If (Scr = SC_RESULT) Or (Scr = SC_STAND) Or (Scr = SC_INTRO) Then
+      Begin
+        PlayMode := GM_GP;
+        StartRace(GM_GP, 0);
+        K[0].Ai := 1;
+        While (R.Out = 0) Do RaceStep;
+        For I := 0 To NPil - 1 Do GpTot[I] := 0;
+        EndRace;
+        Scr := A1;
+      End;
+      If Scr = SC_PODIUM Then
+      Begin
+        For I := 0 To NPil - 1 Do GpTot[I] := 36 - I * 4;
+        Trophy := 3;
+      End;
+      AppDraw;
+      FbPPM(ParamStr(4));
+    End
+    Else
+    Begin
+      GpRace := 0;
+      If A1 < NTr Then RaceStart(GM_DEMO, A1, 2, 0) Else RaceStart(GM_BATTLE, A1, 2, 0);
+      K[0].Ai := 1;
+      BuildTex; BuildPan; BuildMini;
+      If P1 = 'CARTE' Then MapPPM(ParamStr(3))
+      Else
+      Begin
+        For I := 1 To A2 Do RaceStep;
+        CamOn := 0;
+        CamFollow(R.Me, True);
+        R.Frame := A2;
+        DrawScene; DrawHud;
+        FbPPM(ParamStr(4));
+      End;
+    End;
+  End
+  Else
+  Begin
+    WriteLn('LORK TEST | IMAGE n pas f.ppm | ECRAN e mode f.ppm | CARTE n f.ppm');
+  End;
+END.
+{$ENDIF}

@@ -335,7 +335,7 @@ Var
   KbdXt, KbdTm     : Array[0..63] Of LongInt;   { etat et heure (ms) }
   KbdState         : LongInt;       { etat des touches (fsState d'OS/2) }
   KbdMode          : LongInt;       { 1 changements d'etat, 2 relachements }
-  KbdDown          : Array[0..127] Of Byte;   { touches physiquement enfoncees (codes de balayage sans E0h) }
+  KbdDown          : Array[0..255] Of Byte;   { touches physiquement enfoncees (0..127 : sans E0h ; 128..255 : E0h + code) }
   KbdBrk           : Array[0..15] Of Byte;    { Ctrl+C ou Ctrl+Break recu par la session (KrnKbdCtl 11) }
   KbdE1            : LongInt;
   { demande 148 : Alt seul (Alt enfonce puis relache sans autre touche),
@@ -2432,6 +2432,12 @@ Begin
   If Not KbdE0 Then
   Begin
     If Up = 0 Then KbdDown[Sc] := 1 Else KbdDown[Sc] := 0;
+  End
+  Else If (Sc <> $2A) And (Sc <> $36) Then
+  Begin
+    { touches etendues (fleches, Ctrl droit...) : code + 128, pour les
+      jeux (LORENZOK) qui doivent savoir qu'une fleche est relachee }
+    If Up = 0 Then KbdDown[Sc + 128] := 1 Else KbdDown[Sc + 128] := 0;
   End;
   Old := KbdState;
   Toggle := False;
@@ -3253,8 +3259,9 @@ Begin
           R := KbdTypematic;
         End;
     { 10 : la touche de code de balayage V (jeu 1, sans E0h) est-elle
-           enfoncee ? 1 oui, 0 non (essai du clavier de PMSHELL) }
-    10 : If (V > 0) And (V < 128) Then R := KbdDown[V];
+           enfoncee ? 1 oui, 0 non (essai du clavier de PMSHELL) ;
+           V = 128 + code : touche precedee de E0h (fleches...) }
+    10 : If (V > 0) And (V < 256) Then R := KbdDown[V];
     11 : If (CurSess >= 0) And (CurSess < MaxSess) Then
          Begin
            If V <> 1 Then R := KbdBrk[CurSess];
