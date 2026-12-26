@@ -2483,6 +2483,50 @@ LINK PROG.OBJ,PROG.EXE;
 :exmp.
 :p.Tapez :hp2.LINK /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_MASM.MASM:elink., :link reftype=hd refid=C_EXE2BIN.EXE2BIN:elink..
+:h2 res=3701 id=C_MACHORUN.MACHORUN
+:i1.MACHORUN
+:i1.programme macOS (Mach-O)
+:i1.couche macOS
+:p.:hp2.MACHORUN:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+MACHORUN programme [arguments...]
+MACHORUN /ARCH&colon.ARM64 programme [arguments...]
+MACHORUN /ARCH&colon.X86_64 programme [arguments...]
+MACHORUN /INFO programme
+MACHORUN /TRACE programme [arguments...]
+MACHORUN /TEST
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml compact tsize=14 break=none.
+:pt.:hp2.programme:ehp2.
+:pd.programme macOS (fichier Mach-O 64 bits ou universel) &ag. ex&ea.cuter, suivi de ses arguments
+:pt.:hp2./ARCH&colon.ARM64:ehp2.
+:pd.fichier universel &colon. prendre la tranche arm64 (Apple Silicon) plut&oc.t que la tranche x86_64
+:pt.:hp2./ARCH&colon.X86_64:ehp2.
+:pd.fichier universel &colon. prendre la tranche x86_64 (choix par d&ea.faut quand les deux sont l&ag.)
+:pt.:hp2./INFO:ehp2.
+:pd.d&ea.crit le fichier (tranches, processeur, segments, placement, point d'entr&ea.e, biblioth&eg.ques, liaisons, fonctions import&ea.es) sans l'ex&ea.cuter
+:pt.:hp2./TRACE:ehp2.
+:pd.affiche chaque appel syst&eg.me et chaque fonction de la libSystem appel&ea.e
+:pt.:hp2./TEST:ehp2.
+:pd.essais du processeur et de la biblioth&eg.que int&ea.gr&ea.e
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Couche macOS d'OS2-Zero &colon. ex&ea.cute en mode console un programme macOS au format Mach-O 64 bits, pour Intel (x86-64) ou pour Apple Silicon (arm64), ou un fichier universel (fat) qui contient l'une de ces tranches. Le code est interpr&ea.t&ea. (processeur x86-64 repris d'ELFRUN, avec SSE &ag. SSE4.1 et x87 ; processeur AArch64 avec virgule flottante et NEON, tous deux &ea.crits en Pascal).
+:p.MACHORUN tient lieu de dyld et de la libSystem de macOS &colon. il lit les liaisons (LC_DYLD_INFO, LC_DYLD_CHAINED_FIXUPS) et fournit lui-m&ec.me plus de 400 fonctions de la biblioth&eg.que C (600 noms avec les variantes) (printf, malloc, fopen, qsort, math, temps, getopt, opendir, setjmp, locale C, minimum du C++). Les appels syst&eg.me BSD de XNU (SYSCALL en x86-64, SVC #80h en arm64) sont traduits vers OS2-Zero. Une fonction absente arr&ec.te le programme au moment de l'appel avec son nom (dyld&colon. Symbol not found).
+:p.Il n'est pas n&ea.cessaire de taper MACHORUN &colon. le chargeur du noyau reconna&ic.t la signature d'un fichier Mach-O (CFFAEDFEh) ou universel (CAFEBABEh) et lance MACHORUN tout seul, depuis CMD.EXE, Bash, North Commander, l'Explorateur OS2-Zero ou un dossier du bureau.
+:p.Non pris en charge &colon. fork, sockets, fils multiples, Objective-C, Cocoa et les autres biblioth&eg.ques que la libSystem, programmes arm64e (pointeurs authentifi&ea.s), Mach-O 32 bits. Code de sortie &colon. celui du programme ; 126 fichier refus&ea., 132 instruction inconnue (Illegal instruction&colon. 4), 134 abandon (Abort trap&colon. 6), 139 acc&eg.s m&ea.moire (Segmentation fault&colon. 11).
+:p.:hp7.Exemples:ehp7.
+:xmp.
+CD \MAC
+HELLO
+WC -l TEXTE.TXT
+MACHORUN /INFO HELLO
+MACHORUN /ARCH&colon.ARM64 OUTIL
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_ELFRUN.ELFRUN:elink..
+:p.Tapez :hp2.MACHORUN /?:ehp2. pour l'aide compl&eg.te.
 :h2 res=181 id=C_MAKEINI.MAKEINI
 :i1.MAKEINI
 :p.:hp2.MAKEINI:ehp2. (commande externe)

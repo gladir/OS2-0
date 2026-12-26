@@ -9300,6 +9300,10 @@ Begin
           { couche Linux (ELFRUN.EXE, demande 230) : le chargeur du noyau la
             lance pour tout programme ELF ; toujours installee }
           (U = 'ELFRUN.EXE') Or
+          { couche macOS (MACHORUN.EXE, demande 240) : lancee par le noyau
+            pour tout programme Mach-O 64 bits (x86-64, arm64) ou universel ;
+            toujours installee }
+          (U = 'MACHORUN.EXE') Or
           (U = 'VP.EXE') Then Wanted := True
   Else If (Pos('.EXE', U) > 0) And (U <> 'CMD.EXE') Then Wanted := OptUtil <> 0;
 End;
