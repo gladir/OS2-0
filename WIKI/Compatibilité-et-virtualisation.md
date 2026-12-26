@@ -469,6 +469,8 @@ Pour exécuter les vrais programmes d'OS/2 (pas seulement ceux compilés par OS2
 
 Limites : pas de bibliothèques partagées (programmes liés statiquement seulement), pas de fils d'exécution (<code>clone</code> d'un fil, pthread), pas de <code>pipe</code> ni de sockets (ENOSYS) ; signaux pour les programmes 64 bits seulement ; pas d'AVX ni de BMI (CPUID ne les annonce pas) ; les indicateurs que le processeur laisse indéfinis peuvent différer d'un vrai processeur ; le clavier n'est pas converti de la page 850 vers UTF-8 ; l'interprétation est bien plus lente que le code natif : les petites commandes répondent en moins d'une seconde, un long calcul prend des minutes.
 
+<b>Nouveau (demande 237) : produire des programmes Linux sous OS2-Zero.</b> Le compilateur C++ <a href="Programmes-Developer-Kit#cppc-compilateur-c-cppcpas">CPPC</a> écrit maintenant des exécutables ELF liés statiquement pour Linux 32 bits (<code>/T:LINUX32</code>) et Linux 64 bits (<code>/T:LINUX64</code>), choisis aussi dans Zero Turbo C++ et C++ Developer : ELFRUN les exécute sous OS2-Zero (Ctrl+F9 de ces EDI), et le même fichier tourne tel quel sur un vrai Linux.
+
 Le schéma 28 (« Application Linux (ELF) », menu Applications) de l'application <a href="Architecture#système-os2-zero--architecture-appsarchitecpas">Architecture</a> le montre, et la commande est décrite dans la Référence des commandes (<code>HELP ELFRUN</code>, page ELFRUN de CMDREF.INF).
 
 ## IBM Works sous OS/2-0
