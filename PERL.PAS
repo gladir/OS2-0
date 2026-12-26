@@ -24484,13 +24484,12 @@ Begin
   T := T + #10 + '(Zero Perl ' + ZPERL_VERSION + ' : interpr'#130'teur Perl 5 d''OS2-Zero, ' +
     #130'crit en Pascal)' + #10#10;
   If Not IS_OS2 Then T := ReplaceAll(ReplaceAll(T, #130, 'e'), #138, 'e');
-  T := T + 'Copyright 1987-2023, Larry Wall (langage Perl)' + #10;
+  { Texte original : Zero Perl n'est pas le code de Perl et n'en reprend
+    pas la licence ; seul le langage vient de Larry Wall }
+  T := T + 'Le langage Perl a ete cree par Larry Wall en 1987.' + #10;
   T := T + 'Zero Perl : Sylvain Maltais, 2026 (https://www.gladir.com/os2-0)' + #10#10;
-  T := T + 'Perl may be copied only under the terms of either the Artistic License or the' + #10;
-  T := T + 'GNU General Public License, which may be found in the Perl 5 source kit.' + #10#10;
-  T := T + 'Complete documentation for Perl, including FAQ lists, should be found on' + #10;
-  T := T + 'this system using "man perl" or "perldoc perl".  If you have access to the' + #10;
-  T := T + 'Internet, point your browser at https://www.perl.org/, the Perl Home Page.' + #10#10;
+  T := T + 'Zero Perl est une realisation propre en Pascal : il ne contient aucun' + #10;
+  T := T + 'code source de Perl. Aide : perl -h ; documentation : wiki d''OS2-Zero.' + #10#10;
   OutRaw(1, FixNL(T));
 End;
 
