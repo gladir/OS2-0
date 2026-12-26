@@ -2770,6 +2770,8 @@ PYTHON3 [option] ... [-c cmd | -m module | fichier | -] [arguments]
 :pd.sans les messages de version au d&ea.marrage
 :pt.:hp2.-V:ehp2.
 :pd.version
+:pt.:hp2.-X pydevdbg=PREFIXE:ehp2.
+:pd.d&ea.bogueur pas &ag. pas de Python Developer &colon. points d'arr&ec.t, pile, variables et espions &ea.chang&ea.s par les fichiers PREFIXE.CMD et PREFIXE.OUT (demande 227)
 :eparml.
 :p.:hp7.Description:ehp7.
 :p.Interpr&ea.teur Python 3. Sans fichier, PYTHON3 ouvre la boucle interactive (>>>).
