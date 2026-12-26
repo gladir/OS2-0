@@ -2615,6 +2615,8 @@ Le menu **Déboguer** (entre Exécuter et Outils) et cinq boutons de la barre d'
 
 <img width="640" height="480" alt="OS2-Zero : PERL -v et PERL C:\PERL\BONJOUR.PL dans une fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PERL_VERSION.png" />
 
+`PERL -v` garde la première ligne de perl (« This is perl 5, version 38, subversion 2... »), que des scripts et des outils lisent pour connaître la version, mais le reste du texte est propre à Zero Perl : le langage vient de Larry Wall, et Zero Perl est une réalisation en Pascal qui ne contient aucun code source de Perl. Il ne reprend donc pas le paragraphe de licence de perl (Artistic License ou GPL), qui ne s'applique pas à lui.
+
 ### Zero Perl : la commande PERL
 
 On l'appelle comme perl : `PERL fichier.pl arguments`, `PERL -e "code"`, `PERL` seul (programme lu sur l'entrée standard). Options : `-e` et `-E` (plusieurs à la suite), `-n`, `-p`, `-l[oct]`, `-a`, `-F/motif/`, `-i[.ext]`, `-c`, `-w`, `-W`, `-X`, `-I rép`, `-M module`, `-m module`, `-x[rép]`, `-s`, `-0[oct]`, `-S`, `-v`, `-V`, `-V:nom`, `-h` (`-C`, `-T` et `-t` sont acceptés ; `-d` est refusé : pas de débogueur). Une erreur s'écrit comme avec perl, « message at fichier line N. », et rend un code de sortie non nul (255 pour `die`) ; `PERL -c` répond « fichier syntax OK ».
