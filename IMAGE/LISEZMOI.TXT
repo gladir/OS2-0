@@ -9579,3 +9579,13 @@ Nouveaux exemples de Pascal Developer : C:\PASCAL\56LINUX.PAS et
 (touches lues une a une, touches speciales en sequences d'echappement)
 et interprete PUSHAD et POPAD en mode 32 bits.
 Voir la page Construction du wiki (OS2PC : cibles Linux 32 et 64 bits).
+
+Clavier : Verr num et pave numerique (corrige, demande 244)
+-----------------------------------------------------------
+Avec Verr num allume, le pave numerique donnait Debut, fleches, Pg prec...
+au lieu des chiffres. Le noyau reprend maintenant l'etat de Verr num,
+Verr maj et Arret defil du BIOS au demarrage et envoie les voyants au
+clavier (VirtualBox resynchronise ensuite avec le clavier de l'hote).
+Dans Presentation Manager, une touche du pave qui donne un chiffre ou le
+point n'a plus de touche virtuelle de deplacement : les champs de saisie
+et le Bloc-notes ecrivent bien 7, 8, 9...

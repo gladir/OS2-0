@@ -17,6 +17,7 @@ Le démarrage d'OS2-Zero se fait en trois fichiers, comme sous OS/2 : **OS2BOOT*
 - [DLL PE : point d'entrée appelé comme sous Windows, DLL du répertoire du programme (nouveau, demande 229)](#dll-pe--point-dentrée-appelé-comme-sous-windows-dll-du-répertoire-du-programme-nouveau-demande-229)
 - [Programmes Linux (ELF) : ElfLaunch et KrnTaskCtl 133 (nouveau, demande 230)](#programmes-linux-elf--elflaunch-et-krntaskctl-133-nouveau-demande-230)
 - [Éditeur de ligne : alias de touches, KrnTaskCtl 125 ; environnement et disque virtuel plus rapides (nouveau, demande 236)](#éditeur-de-ligne--alias-de-touches-krntaskctl-125--environnement-et-disque-virtuel-plus-rapides-nouveau-demande-236)
+- [Clavier : Verr num au démarrage et pavé numérique dans Presentation Manager (corrigé, demande 244)](#clavier--verr-num-au-démarrage-et-pavé-numérique-dans-presentation-manager-corrigé-demande-244)
 
 ## Noyau OS/2 32 bits et CD-ROM amorçable
 
@@ -203,3 +204,14 @@ Le chargeur du noyau reconnaît maintenant les programmes <b>Linux</b>. Dans <co
 	<li><code>RamFind</code> (recherche d'un fichier du disque virtuel) parcourait toujours ses 128 entrées : elle s'arrête à la plus haute entrée jamais employée (<code>RamTop</code>) et compare la longueur avant le nom.</li>
 </ul>
 Le résultat est le même (<code>SET X=1</code> puis <code>SET x=2</code> remplace la variable, <code>SET FOO=</code> ne touche pas à <code>FOOBAR</code>, un programme lancé reçoit le même environnement : vérifié par <code>CMD /C SET</code>). Gain mesuré avec l'ancien CMD.EXE : un fichier de commandes de 450 lignes lu 10 fois passe de 1 410 à 890 ms, 700 <code>SET</code> de 140 à 90 ms, 20 <code>DIR C:\</code> de 320 à 260 ms (QEMU <code>-icount shift=1</code>).
+
+## Clavier : Verr num au démarrage et pavé numérique dans Presentation Manager (corrigé, demande 244)
+
+<b>Corrigé (demande 244).</b> Avec Verr num allumé, le pavé numérique rendait Début, les flèches, Pg préc… au lieu de 7, 8, 9, 4, 5, 6, 1, 2, 3, 0 et du point. Deux causes :
+<ul>
+	<li><b>Noyau</b> (<code>InitKeyboard</code>) : l'état des touches de verrouillage partait toujours de zéro. Le BIOS (celui de VirtualBox, par exemple) avait allumé Verr num et le voyant restait allumé, mais le noyau croyait Verr num éteint. Comme le noyau n'envoyait pas non plus les voyants au démarrage, VirtualBox ne voyait pas de différence avec le clavier de l'hôte et ne resynchronisait rien. Le noyau reprend maintenant Verr num, Verr maj et Arrêt défil de la zone de données du BIOS (<code>0:417h</code>, bits 4 à 6, à la même place que dans <code>fsState</code>) et envoie les voyants au clavier (<code>KbdLeds</code>) : la machine virtuelle compare alors l'état de l'invité à celui de l'hôte et envoie elle-même Verr num s'ils diffèrent.</li>
+	<li><b>PMWIN</b> (<code>ScanVk</code>) : une touche du pavé numérique avec Verr num arrivait dans <code>WM_CHAR</code> avec son caractère (<code>KC_CHAR</code>, « 7 ») mais aussi avec la touche virtuelle de déplacement (<code>KC_VIRTUALKEY</code>, <code>VK_HOME</code>). Les champs de saisie et le Bloc-notes regardent d'abord la touche virtuelle : le curseur se déplaçait. Comme sous OS/2, une touche du pavé qui donne un chiffre ou le point n'a plus de touche virtuelle. Sans Verr num (ou avec Maj), les touches restent Début, flèches, Pg préc…</li>
+</ul>
+Essai dans QEMU : dans une Fenêtre OS/2, <code>ECHO</code> suivi des touches 7 8 9 4 5 6 1 2 3 0 et du point du pavé écrit <code>7894561230.</code> ; dans le Bloc-notes, « abc » puis 7, 8, 9, point, 0 du pavé écrit <code>abc789.0</code>, et, Verr num éteint, la touche 4 du pavé déplace le curseur vers la gauche. Le BIOS de QEMU laisse Verr num éteint au démarrage (<code>0:417h</code> = 0) : OS2-Zero démarre donc Verr num éteint sous QEMU, et Verr num allumé quand le BIOS l'a allumé.
+
+<img width="640" height="480" alt="OS2-Zero : le pavé numérique avec Verr num écrit des chiffres dans le Bloc-notes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VERRNUM_BLOCNOTES.png" />
