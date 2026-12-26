@@ -68,6 +68,11 @@ Program RdpSrv;
   de 64 x 64 qui ont change, sur le chemin rapide (fast-path) ; clavier
   (codes de touches) et souris (position absolue, boutons, molette)
   rendus a OS/2-0 comme s'ils venaient du clavier et de la souris.
+  Pointeur de la souris dessine par le client (demande 218) : sa forme
+  part en Color Pointer Update (puis Cached Pointer Update) et il est
+  retire de l'image envoyee (WINQUERYPTRSPRITE de PMWIN.DLL) ; il suit
+  donc la souris du client sans attendre le reseau. ClientPointer=0 dans
+  RDPSRV.CFG (case de Serveur -> Parametres) : pointeur dans l'image.
 
   Fichiers : C:\RDPSRV\RDPSRV.CFG (reglages), RDPSRV.USR (comptes),
   RDPSRV.PEM (certificat et cle), RDPSRV.LOG ; D:\RDPSRV si C: n'est pas
@@ -3275,6 +3280,7 @@ Var
   DataDir : String[79];
   CfgPort, CfgIdleMin, CfgMaxFail, CfgLockMin, CfgScanMs : LongInt;
   CfgLog : Boolean;
+  CfgPtrCli : Boolean;              { pointeur dessine par le client (demande 218) }
   NUsers : LongInt;
   UName : Array[0..MaxUsers - 1] Of String[20];
   UHash : Array[0..MaxUsers - 1] Of TB16;
@@ -3334,6 +3340,7 @@ Procedure CfgDefaults;
 Begin
   CfgPort := DefPort; CfgIdleMin := 0; CfgMaxFail := 5; CfgLockMin := 5; CfgScanMs := 80;
   CfgLog := True;
+  CfgPtrCli := True;
 End;
 
 Procedure CfgLoad;
@@ -3355,7 +3362,8 @@ Begin
         Else If Key = 'MAXFAILURES' Then CfgMaxFail := SVal(V, 5)
         Else If Key = 'LOCKMINUTES' Then CfgLockMin := SVal(V, 5)
         Else If Key = 'SCANMS' Then CfgScanMs := SVal(V, 80)
-        Else If Key = 'LOG' Then CfgLog := V <> '0';
+        Else If Key = 'LOG' Then CfgLog := V <> '0'
+        Else If Key = 'CLIENTPOINTER' Then CfgPtrCli := V <> '0';
       End;
       L := '';
     End
@@ -3379,6 +3387,7 @@ Begin
   BufAdd(B, 'LockMinutes=' + IStr(CfgLockMin) + Crlf);
   BufAdd(B, 'ScanMs=' + IStr(CfgScanMs) + Crlf);
   BufAdd(B, 'Log=' + IStr(Ord(CfgLog)) + Crlf);
+  BufAdd(B, 'ClientPointer=' + IStr(Ord(CfgPtrCli)) + Crlf);
   CfgSave := WriteFileBuf(DataDir + '\RDPSRV.CFG', B.P, B.Len);
   BufFree(B);
 End;
@@ -4222,9 +4231,22 @@ Procedure InjMouse(X, Y, Btn, Wheel : LongInt); Forward;
 Procedure InjSync(Toggle : LongInt); Forward;
 Procedure InjReleaseAll; Forward;
 Function ScrMoved : Boolean; Forward;
+{ pointeur de la souris tel que PM le dessine (WINQUERYPTRSPRITE de
+  PMWIN.DLL ; essai sous Linux : fleche fixe) : description en SprInfo,
+  pels gardes sous le pointeur en SprE ; rend Faux sans pointeur }
+Function SprQuery : Boolean; Forward;
+
+Const
+  SprMax = 7168;                   { 7 lutins de 32 x 32 (pointeur et trainee) }
 
 Var
   SrvListen : LongInt;
+  { demande 218 : pointeur dessine par le client RDP }
+  SprInfo : Array[0..71] Of LongInt;
+  SprE : Array[0..SprMax * 3 - 1] Of LongInt;      { x, ligne, valeur }
+  SprNext : Array[0..SprMax - 1] Of LongInt;
+  SprRow : Array[0..4095] Of LongInt;               { premiere entree de la ligne, -1 : aucune }
+  SprCnt : LongInt;
 
 { ==================================================================== }
 { RDP (MS-RDPBCGR) : X.224, MCS et GCC, licence, activation, mises a    }
@@ -4249,6 +4271,13 @@ Var
   UserChan : LongInt;
   FastOut, NoBmpHdr, Active, Suppress, InfoSeen : Boolean;
   MouBtn, MouX, MouY : LongInt;
+  { pointeur du client (demande 218) : capacites du client (Pointer
+    Capability Set), pointeur dessine par le client pendant la session,
+    forme envoyee et cache des formes chez le client }
+  CliColorPtr, CliPtrCache : LongInt;
+  PtrCli, PtrSentVis : Boolean;
+  PtrSentKey, PtrNSlot, PtrNext, PtrSent, PtrCached : LongInt;
+  PtrKeys : Array[0..15] Of LongInt;
   { image precedente (meme format que l'ecran) }
   Prev : PBytes;
   PrevSize : LongInt;
@@ -4608,6 +4637,7 @@ Procedure ConfirmActive(A, N : LongInt);
 Var P, E, Nc, I, T, L, Ls, Lc, F : LongInt;
 Begin
   FastOut := False; NoBmpHdr := False;
+  CliColorPtr := 0; CliPtrCache := 0;
   If A + 10 > N Then Exit;
   Ls := G16(@Pdu, A + 6); Lc := G16(@Pdu, A + 8);
   P := A + 10 + Ls;
@@ -4624,6 +4654,14 @@ Begin
       F := G16(@Pdu, P + 14);
       FastOut := (F And 1) <> 0;
       NoBmpHdr := (F And $0400) <> 0;
+    End;
+    { Pointer Capability Set : colorPointerFlag, colorPointerCacheSize,
+      pointerCacheSize (facultatif ; s'il y est, c'est la taille du cache
+      des pointeurs couleur pour un client qui connait TS_POINTERATTRIBUTE) }
+    If (T = 8) And (L >= 8) Then
+    Begin
+      CliColorPtr := G16(@Pdu, P + 6);
+      If L >= 10 Then CliPtrCache := G16(@Pdu, P + 8) Else CliPtrCache := -1;
     End;
     P := P + L;
   End;
@@ -4815,19 +4853,92 @@ Begin
 End;
 {$ENDIF}
 
-{ la tuile a-t-elle change depuis l'image precedente ? (et la recopier) }
+{ --- pointeur retire de l'image (demande 218) ---
+  Avec le pointeur dessine par le client, l'image envoyee est l'ecran
+  SANS le pointeur de PM : les pels que PM a caches sous le pointeur (et
+  sa trainee) sont remis a leur place dans chaque ligne comparee. Un
+  mouvement de la souris ne change donc plus aucune tuile : seul le
+  client deplace son pointeur, tout de suite, sans aller-retour. Les
+  pels gardes sont ranges par ligne (SprRow, SprNext) a chaque examen. }
+
+Var
+  SprOn : Boolean;                 { pels a remettre dans cet examen }
+  RowTmp : Array[0..TileSz * 4 - 1] Of Byte;
+
+Procedure SprIndex;
+Var K, Y : LongInt;
+Begin
+  SprOn := False;
+  If SprCnt <= 0 Then Exit;
+  { du dernier au premier : chaque liste garde l'ordre de SprE (le
+    premier lutin, dessine sur l'ecran nu, l'emporte) }
+  For K := SprCnt - 1 DownTo 0 Do
+  Begin
+    Y := SprE[K * 3 + 1];
+    If (Y >= 0) And (Y < ScrH) And (Y <= 4095) Then
+    Begin
+      SprNext[K] := SprRow[Y];
+      SprRow[Y] := K;
+      SprOn := True;
+    End;
+  End;
+End;
+
+Procedure SprUnindex;
+Var K, Y : LongInt;
+Begin
+  For K := 0 To SprCnt - 1 Do
+  Begin
+    Y := SprE[K * 3 + 1];
+    If (Y >= 0) And (Y <= 4095) Then SprRow[Y] := -1;
+  End;
+  SprCnt := 0;
+  SprOn := False;
+End;
+
+{ ligne Y (pels X0..X0+W-1) de l'ecran dans RowTmp, pointeur retire ;
+  rend Faux si la ligne n'a aucun pel du pointeur (lire l'ecran) }
+Function SprRowCopy(Y, X0, W : LongInt) : Boolean;
+Var K, X, O, V, B : LongInt; Hit : Boolean;
+Begin
+  SprRowCopy := False;
+  If (Not SprOn) Or (Y > 4095) Then Exit;
+  K := SprRow[Y];
+  Hit := False;
+  While K >= 0 Do
+  Begin
+    X := SprE[K * 3];
+    If (X >= X0) And (X < X0 + W) Then
+    Begin
+      If Not Hit Then
+      Begin
+        Move(ScrBase^[Y * ScrPitch + X0 * ScrBpp], RowTmp[0], W * ScrBpp);
+        Hit := True;
+      End;
+      O := (X - X0) * ScrBpp;
+      V := SprE[K * 3 + 2];
+      For B := 0 To ScrBpp - 1 Do RowTmp[O + B] := (V Shr (B * 8)) And 255;
+    End;
+    K := SprNext[K];
+  End;
+  SprRowCopy := Hit;
+End;
+
+{ la tuile a-t-elle change depuis l'image precedente ? (et la recopier ;
+  Prev garde l'ecran sans le pointeur du client) }
 Function TileChanged(X0, Y0, W, H : LongInt) : Boolean;
-Var Y, O, N : LongInt; Ch : Boolean;
+Var Y, O, N : LongInt; Ch : Boolean; Src : PBytes;
 Begin
   Ch := FullRefresh;
   N := W * ScrBpp;
   For Y := Y0 To Y0 + H - 1 Do
   Begin
     O := Y * ScrPitch + X0 * ScrBpp;
-    If Ch Or Not SameMem(@ScrBase^[O], @Prev^[O], N) Then
+    If SprRowCopy(Y, X0, W) Then Src := @RowTmp[0] Else Src := @ScrBase^[O];
+    If Ch Or Not SameMem(Src, @Prev^[O], N) Then
     Begin
       Ch := True;
-      Move(ScrBase^[O], Prev^[O], N);
+      Move(Src^[0], Prev^[O], N);
     End;
   End;
   TileChanged := Ch;
@@ -4839,9 +4950,11 @@ Var W, R, X, K, L, Fl, Sz : LongInt; Row : PBytes;
 Begin
   SendTile := True;
   W := (Vw + 3) And Not 3;
+  { Prev : la tuile telle que TileChanged vient de la relever (sans le
+    pointeur si le client le dessine) }
   For R := 0 To Vh - 1 Do
   Begin
-    Row := @ScrBase^[(Y0 + Vh - 1 - R) * ScrPitch];
+    Row := @Prev^[(Y0 + Vh - 1 - R) * ScrPitch];
     K := R * W;
     For X := 0 To Vw - 1 Do TilePx[K + X] := Px565(Row, X0 + X);
     For X := Vw To W - 1 Do TilePx[K + X] := 0;
@@ -4900,6 +5013,10 @@ Begin
   ScreenUpdate := True;
   If (ScrBase = Nil) Or (Prev = Nil) Then Exit;
   FpRects := 0; FpLen := 0;
+  { pointeur du client : pels caches sous le pointeur de PM }
+  SprCnt := 0; SprOn := False;
+  If PtrCli Then
+    If SprQuery Then SprIndex;
   Y := 0;
   While Y < ScrH Do
   Begin
@@ -4911,6 +5028,7 @@ Begin
       If TileChanged(X, Y, Vw, Vh) Then
         If Not SendTile(X, Y, Vw, Vh) Then
         Begin
+          SprUnindex;
           ScreenUpdate := False;
           Exit;
         End;
@@ -4918,6 +5036,7 @@ Begin
     End;
     Y := Y + TileSz;
   End;
+  SprUnindex;
   FullRefresh := False;
   ScreenUpdate := FpFlush;
 End;
@@ -4936,6 +5055,139 @@ Begin
     S16(@Tx, 33, 1); S16(@Tx, 35, 0); S32(@Tx, 37, 0);
     SendPointerNull := SendData(27, 8);
   End;
+End;
+
+{ --- pointeur dessine par le client (demande 218) ---
+  Le pointeur de PM est un lutin dessine dans l'ecran. Sans ce qui suit,
+  il partait au client comme le reste de l'image : chaque mouvement de
+  la souris faisait l'aller-retour client -> serveur -> client, attendait
+  l'examen suivant de l'ecran (80 ms) et renvoyait une ou deux tuiles ; le
+  pointeur avancait par sauts, une douzaine de fois par seconde, en retard
+  de la latence du reseau (nuage AWS : dizaines de ms). Comme Windows,
+  le serveur envoie maintenant la FORME du pointeur (Color Pointer Update,
+  TS_COLORPOINTERATTRIBUTE : 24 bits, masque ET de 1 bit, lignes de bas en
+  haut) et le client le dessine lui-meme a la position de sa souris : le
+  mouvement est local et fluide quelle que soit la latence. Le pointeur
+  est retire de l'image envoyee (pels gardes par PMWIN). Formes deja
+  envoyees : Cached Pointer Update (cache du client : colorPointerCacheSize
+  et pointerCacheSize annonces). Pointeur cache par un programme
+  (WinShowPointer) : PTR_NULL. ClientPointer=0 dans RDPSRV.CFG (ou un
+  client sans cache de pointeurs) : comportement d'avant (pointeur dans
+  l'image, pointeur du client cache). }
+
+Procedure PtrReset;
+Var K : LongInt;
+Begin
+  PtrNSlot := CliColorPtr;
+  If (CliPtrCache > 0) And (CliPtrCache < PtrNSlot) Then PtrNSlot := CliPtrCache;
+  If PtrNSlot > 16 Then PtrNSlot := 16;
+  PtrCli := CfgPtrCli And (PtrNSlot > 0);
+  For K := 0 To 15 Do PtrKeys[K] := -1;
+  PtrNext := 0; PtrSentVis := False; PtrSentKey := -2;
+End;
+
+{ TS_COLORPOINTERATTRIBUTE de la forme SprInfo en B^[O] (cache Slot) ;
+  rend la longueur }
+Function PtrAttr(B : PBytes; O, Slot : LongInt) : LongInt;
+Var Sz, R, C, Xr, Ar, Xo, Ao, Op, Wh, K, V : LongInt;
+Begin
+  Sz := SprInfo[2];
+  If (Sz <> 16) And (Sz <> 32) Then Sz := 16;
+  Xr := Sz * 3;                       { ligne du masque XOR (paire) }
+  Ar := ((Sz + 15) Div 16) * 2;       { ligne du masque ET }
+  S16(B, O, Slot);
+  S16(B, O + 2, MaxI(0, MinI(SprInfo[3], Sz - 1))); S16(B, O + 4, MaxI(0, MinI(SprInfo[4], Sz - 1)));
+  S16(B, O + 6, Sz); S16(B, O + 8, Sz);
+  S16(B, O + 10, Ar * Sz); S16(B, O + 12, Xr * Sz);
+  Xo := O + 14; Ao := Xo + Xr * Sz;
+  Zero(@B^[Ao], Ar * Sz);
+  For R := 0 To Sz - 1 Do
+  Begin
+    { rangee R (depuis le haut) rangee en Sz - 1 - R (de bas en haut) }
+    K := Sz - 1 - R;
+    Op := SprInfo[8 + R]; Wh := SprInfo[40 + R];
+    For C := 0 To Sz - 1 Do
+    Begin
+      If ((Op Shr (31 - C)) And 1) <> 0 Then
+      Begin
+        If ((Wh Shr (31 - C)) And 1) <> 0 Then V := 255 Else V := 0;
+      End
+      Else
+      Begin
+        V := 0;
+        B^[Ao + K * Ar + (C Shr 3)] := B^[Ao + K * Ar + (C Shr 3)] Or ($80 Shr (C And 7));
+      End;
+      B^[Xo + K * Xr + C * 3] := V; B^[Xo + K * Xr + C * 3 + 1] := V; B^[Xo + K * Xr + C * 3 + 2] := V;
+    End;
+  End;
+  B^[Ao + Ar * Sz] := 0;               { octet de remplissage (facultatif) }
+  PtrAttr := 14 + Xr * Sz + Ar * Sz + 1;
+End;
+
+{ forme SprInfo au client : Color Pointer (Cached = False) ou Cached Pointer }
+Function PtrSend(Slot : LongInt; Cached : Boolean) : Boolean;
+Var L : LongInt;
+Begin
+  If FastOut Then
+  Begin
+    { FASTPATH_UPDATETYPE_COLOR (9) ou FASTPATH_UPDATETYPE_CACHED (10) }
+    If Cached Then
+    Begin
+      S16(@Fp, 6, Slot); L := 2; Fp[3] := 10;
+    End
+    Else
+    Begin
+      L := PtrAttr(@Fp, 6, Slot); Fp[3] := 9;
+    End;
+    Fp[0] := 0;
+    Fp[1] := $80 Or (((L + 6) Shr 8) And $7F); Fp[2] := (L + 6) And 255;
+    S16(@Fp, 4, L);
+    PtrSend := TlsWrite(@Fp, L + 6);
+  End
+  Else
+  Begin
+    { PDU Pointer (27) : TS_PTRMSGTYPE_COLOR (6) ou TS_PTRMSGTYPE_CACHED (7) }
+    S16(@Tx, 35, 0);
+    If Cached Then
+    Begin
+      S16(@Tx, 33, 7); S16(@Tx, 37, Slot); L := 2;
+    End
+    Else
+    Begin
+      S16(@Tx, 33, 6); L := PtrAttr(@Tx, 37, Slot);
+    End;
+    PtrSend := SendData(27, 4 + L);
+  End;
+  If Cached Then Inc(PtrCached) Else Inc(PtrSent);
+End;
+
+{ apres chaque examen de l'ecran : forme, ou pointeur cache, si elle a change }
+Function PtrUpdate : Boolean;
+Var K, Key, Slot : LongInt;
+Begin
+  PtrUpdate := True;
+  If Not PtrCli Then Exit;
+  If (SprInfo[0] And 1) = 0 Then
+  Begin
+    { pas de pointeur (cache par un programme, ou PM en mode texte) }
+    If PtrSentVis Or (PtrSentKey = -2) Then PtrUpdate := SendPointerNull;
+    PtrSentVis := False; PtrSentKey := -1;
+    Exit;
+  End;
+  Key := SprInfo[1];
+  If PtrSentVis And (Key = PtrSentKey) Then Exit;
+  Slot := -1;
+  For K := 0 To PtrNSlot - 1 Do
+    If PtrKeys[K] = Key Then Slot := K;
+  If Slot >= 0 Then PtrUpdate := PtrSend(Slot, True)
+  Else
+  Begin
+    Slot := PtrNext;
+    PtrNext := (PtrNext + 1) Mod PtrNSlot;
+    PtrKeys[Slot] := Key;
+    PtrUpdate := PtrSend(Slot, False);
+  End;
+  PtrSentVis := True; PtrSentKey := Key;
 End;
 
 { --- entrees du client --- }
@@ -5030,7 +5282,7 @@ End;
 { PDU du canal d'E/S : partage (A : en-tete de controle) ; rend Faux si
   la session doit finir }
 Function SharePdu(A, N : LongInt) : Boolean;
-Var Typ, T2, D, K, L, T, R, B : LongInt;
+Var Typ, T2, D, K, L, T, R, B : LongInt; Why : String[40];
 Begin
   SharePdu := True;
   If A + 6 > N Then Exit;
@@ -5076,11 +5328,16 @@ Begin
         If Not Active Then
         Begin
           Active := True;
+          PtrReset;
+          If PtrCli Then Why := ', pointeur dessin'#130' par le client' Else Why := '';
           LogMsg('Session ouverte : ' + SessUser + ' depuis ' + IpStr(SessIp) + ' (' + SessClient + ', ' +
-                 IStr(ScrW) + ' x ' + IStr(ScrH) + ', ' + SessTls + ').');
+                 IStr(ScrW) + ' x ' + IStr(ScrH) + ', ' + SessTls + Why + ').');
         End;
         FullRefresh := True;
-        SharePdu := SendPointerNull;
+        { pointeur du client : sa forme part avec le premier examen de
+          l'ecran (PtrUpdate) ; sinon le pointeur est dans l'image }
+        If PtrCli Then PtrSentKey := -2
+        Else SharePdu := SendPointerNull;
       End;
     28 : SlowInput(D, N);
     33 :
@@ -5180,6 +5437,9 @@ Begin
   TBytesIn := 0; TBytesOut := 0;
   Active := False; Suppress := False; KickNow := False; RdpWhy := ''; InfoSeen := False;
   MouBtn := 0; MouX := 0; MouY := 0;
+  PtrCli := False; PtrSent := 0; PtrCached := 0; SprCnt := 0;
+  CliColorPtr := 0; CliPtrCache := 0;
+  For K := 0 To 4095 Do SprRow[K] := -1;
   InfoUser := ''; InfoDom := '';
   NlaUser := '';
   Inc(StatConn);
@@ -5251,6 +5511,11 @@ Begin
       If PTicks - NextScan >= 0 Then
       Begin
         If Not ScreenUpdate Then
+        Begin
+          Ok := False;
+          Break;
+        End;
+        If Not PtrUpdate Then
         Begin
           Ok := False;
           Break;
@@ -5345,6 +5610,17 @@ Var
 {$IFDEF OS2PC}
 
 Function WinQueryFramebuffer(P : LongInt) : LongInt; External 'PMWIN' Name 'WINQUERYFRAMEBUFFER';
+Function WinQueryPtrSprite(P, PSave, Max : LongInt) : LongInt; External 'PMWIN' Name 'WINQUERYPTRSPRITE';
+
+{ pointeur de PM (forme, pels caches dessous) : PMWIN le rend d'un coup,
+  sans etre interrompu (code d'une DLL), donc coherent avec l'ecran }
+Function SprQuery : Boolean;
+Begin
+  SprCnt := 0;
+  SprQuery := WinQueryPtrSprite(LongInt(@SprInfo), LongInt(@SprE), SprMax) <> 0;
+  SprCnt := SprInfo[5];
+  If (SprCnt < 0) Or (SprCnt > SprMax) Then SprCnt := 0;
+End;
 
 Var
   FbInfo : Array[0..15] Of LongInt;
@@ -5450,6 +5726,9 @@ End;
 { --- Linux (essais) : ecran d'essai de 1024 x 768 x 32, entrees ecrites --- }
 Var
   TestFb : PBytes;
+  TstSave : Array[0..255] Of LongInt;  { pointeur d'essai (plus bas) }
+  TstSX, TstSY : LongInt;
+  TstOn : Boolean;
   TestT : LongInt;
 
 Procedure TestBox(X, Y, W, H, C : LongInt);
@@ -5477,6 +5756,7 @@ Begin
   For K := 0 To 255 Do TestBox(120 + K, 150, 1, 40, (K Shl 16) Or (255 - K));
   For K := 0 To 15 Do TestBox(120 + K * 24, 220, 20, 20, VgaPal[K]);
   TestT := 0;
+  TstOn := False;
   ScrOpen := True;
 End;
 
@@ -5484,14 +5764,86 @@ Procedure ScrClose;
 Begin
 End;
 
+{ pointeur d'essai : fleche de PM (16 x 16) dessinee dans l'ecran
+  d'essai comme un lutin (pels gardes), pour essayer le pointeur du
+  client et son retrait de l'image }
+Const
+  TstPtrB : Array[0..15] Of LongInt = ($8000, $C000, $A000, $9000, $8800, $8400, $8200, $8100,
+                                       $8080, $83C0, $9200, $A900, $C900, $8480, $0480, $0300);
+  TstPtrW : Array[0..15] Of LongInt = ($0000, $0000, $4000, $6000, $7000, $7800, $7C00, $7E00,
+                                       $7F00, $7C00, $6C00, $4600, $0600, $0300, $0300, $0000);
+Procedure TstPtrHide;
+Var R, C, X, Y : LongInt;
+Begin
+  If Not TstOn Then Exit;
+  For R := 0 To 15 Do
+    For C := 0 To 15 Do
+      If TstSave[R * 16 + C] <> -1 Then
+      Begin
+        X := TstSX + C; Y := TstSY + R;
+        Move(TstSave[R * 16 + C], TestFb^[Y * ScrPitch + X * 4], 4);
+      End;
+  TstOn := False;
+End;
+
+Procedure TstPtrDraw(X0, Y0 : LongInt);
+Var R, C, X, Y, M : LongInt;
+Begin
+  TstPtrHide;
+  TstSX := X0; TstSY := Y0;
+  For R := 0 To 15 Do
+    For C := 0 To 15 Do
+    Begin
+      TstSave[R * 16 + C] := -1;
+      X := X0 + C; Y := Y0 + R;
+      M := $8000 Shr C;
+      If (X < ScrW) And (Y < ScrH) And (((TstPtrB[R] Or TstPtrW[R]) And M) <> 0) Then
+      Begin
+        Move(TestFb^[Y * ScrPitch + X * 4], TstSave[R * 16 + C], 4);
+        TstSave[R * 16 + C] := TstSave[R * 16 + C] And $FFFFFF;
+        If (TstPtrB[R] And M) <> 0 Then TestBox(X, Y, 1, 1, 0) Else TestBox(X, Y, 1, 1, $FFFFFF);
+      End;
+    End;
+  TstOn := True;
+End;
+
+Function SprQuery : Boolean;
+Var R, C, N : LongInt;
+Begin
+  For R := 0 To 71 Do SprInfo[R] := 0;
+  SprInfo[0] := 1 Or (Ord(TstOn) * 2); SprInfo[1] := 16; SprInfo[2] := 16;
+  SprInfo[6] := MouX; SprInfo[7] := MouY;
+  For R := 0 To 15 Do
+  Begin
+    SprInfo[8 + R] := (TstPtrB[R] Or TstPtrW[R]) Shl 16;
+    SprInfo[40 + R] := (TstPtrW[R] And Not TstPtrB[R]) Shl 16;
+  End;
+  N := 0;
+  If TstOn Then
+    For R := 0 To 15 Do
+      For C := 0 To 15 Do
+        If TstSave[R * 16 + C] <> -1 Then
+        Begin
+          SprE[N * 3] := TstSX + C; SprE[N * 3 + 1] := TstSY + R; SprE[N * 3 + 2] := TstSave[R * 16 + C];
+          Inc(N);
+        End;
+  SprInfo[5] := N;
+  SprCnt := N;
+  SprQuery := True;
+End;
+
 Function ScrMoved : Boolean;
+Var On_ : Boolean;
 Begin
   { animation : un carre qui avance (mises a jour continues) }
   Inc(TestT);
   If (TestT Mod 5) = 0 Then
   Begin
+    On_ := TstOn;
+    TstPtrHide;
     TestBox(120 + ((TestT Div 5 - 1) Mod 40) * 10, 300, 10, 10, $CCCCCC);
     TestBox(120 + ((TestT Div 5) Mod 40) * 10, 300, 10, 10, $FF0000);
+    If On_ Then TstPtrDraw(TstSX, TstSY);
   End;
   ScrMoved := False;
 End;
@@ -5504,7 +5856,9 @@ End;
 
 Procedure InjMouse(X, Y, Btn, Wheel : LongInt);
 Begin
+  TstPtrHide;
   If Btn <> 0 Then TestBox(X - 3, Y - 3, 7, 7, $FFFF00) Else TestBox(X - 1, Y - 1, 3, 3, $FFFFFF);
+  TstPtrDraw(X, Y);
   If (Btn <> 0) Or (Wheel <> 0) Then WriteLn('ENTREE souris ', X, ' ', Y, ' boutons ', Btn, ' molette ', Wheel);
 End;
 
@@ -6308,7 +6662,10 @@ Begin
     Txt(Hps, 20, 186, SessUser + ' depuis ' + IpStr(SessIp) + ' (' + SessClient + ') - ' + SessTls, 0);
     Txt(Hps, 20, 204, 'Dur'#130'e : ' + Ago(PTicks - SessT0) + '   envoy'#130's : ' + IStr(SessOut Div 1024) +
         ' Ko   re'#135'us : ' + IStr(SessIn Div 1024) + ' Ko   images : ' + IStr(SessFrames), 0);
-    Txt(Hps, 20, 222, 'Ecran : ' + IStr(ScrW) + ' x ' + IStr(ScrH) + ', 16 bits (RLE)', ClrDark);
+    If PtrCli Then
+      Txt(Hps, 20, 222, 'Ecran : ' + IStr(ScrW) + ' x ' + IStr(ScrH) + ', 16 bits (RLE), pointeur dessin'#130' par le client', ClrDark)
+    Else
+      Txt(Hps, 20, 222, 'Ecran : ' + IStr(ScrW) + ' x ' + IStr(ScrH) + ', 16 bits (RLE)', ClrDark);
   End
   Else Txt(Hps, 20, 186, 'Aucune session.', ClrDark);
   { compteurs et journal }
@@ -6585,7 +6942,7 @@ End;
 { 1 : parametres }
 Procedure OpenSettings;
 Begin
-  DlgOpen(1, 'Param'#138'tres du serveur', 560, 300);
+  DlgOpen(1, 'Param'#138'tres du serveur', 560, 328);
   Lbl('Port d'''#130'coute (TCP) :', 12, 14, 340);
   Dummy := Entry(idE0, IStr(CfgPort), 360, 14, 90, 0);
   Lbl('D'#130'connexion apr'#138's inactivit'#130' (min, 0 : jamais) :', 12, 44, 340);
@@ -6598,8 +6955,9 @@ Begin
   Dummy := Entry(idE0 + 4, IStr(CfgScanMs), 360, 134, 90, 0);
   Dummy := CheckBox(idChk0, 'Journal des connexions (RDPSRV.LOG)', CfgLog, 12, 170);
   Dummy := CheckBox(idChk0 + 1, 'D'#130'marrer le serveur avec OS/2 (CONFIG.SYS)', AutoStartOn, 12, 198);
-  Lbl('TLS et NLA sont toujours exig'#130's (pas de RDP en clair).', 12, 226, 540);
-  Buttons(262);
+  Dummy := CheckBox(idChk0 + 2, 'Pointeur dessin'#130' par le client (souris fluide)', CfgPtrCli, 12, 226);
+  Lbl('TLS et NLA sont toujours exig'#130's (pas de RDP en clair).', 12, 254, 540);
+  Buttons(290);
   Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(DlgCl, idE0));
 End;
 
@@ -6623,6 +6981,7 @@ Begin
   CfgPort := P; CfgIdleMin := I; CfgMaxFail := F; CfgLockMin := L; CfgScanMs := Sc;
   CfgLog := Checked(idChk0);
   Auto := Checked(idChk0 + 1);
+  CfgPtrCli := Checked(idChk0 + 2);
   If Not CfgSave Then
     Dummy := Ask('Impossible d'''#130'crire ' + DataDir + '\RDPSRV.CFG.', 'Param'#138'tres', MB_OK Or MB_ICONERROR);
   If Auto <> AutoStartOn Then
@@ -7165,7 +7524,10 @@ Begin
   ArCmd('B|12|126|196|68|O|RLE entrelac'#130'|codec de MS-RDPBCGR :|s'#130'ries, couleurs,|m'#130'langes, motifs');
   ArCmd('B|222|126|196|68|M|Fast-path Update|Bitmap Update (TS_|BITMAP_DATA), 16 Ko|au plus par PDU');
   ArCmd('B|432|126|188|68|B|TLS puis TCP|enregistrements AES-|128-GCM ; envoi non|bloquant');
-  ArCmd('L|12|204|K|Pointeur dessin'#130' par le client (pointeur nul) : rien '#133' envoyer quand il bouge');
+  { demande 218 : le pointeur etait dans l'image (pointeur du client
+    cache par PTR_NULL) ; il est maintenant dessine par le client }
+  ArCmd('L|12|198|P|Pointeur dessin'#130' par le client : forme envoy'#130'e (Color/Cached Pointer),');
+  ArCmd('L|12|214|P|retir'#130' de l''image (pels gard'#130's par PMWIN) : mouvement local, sans r'#130'seau.');
   ArCmd('A|O|208|76|222|76');
   ArCmd('A|O|418|76|432|76');
   ArCmd('A|O|526|110|526|118|110|118|110|126');

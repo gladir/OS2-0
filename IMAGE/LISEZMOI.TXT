@@ -3979,6 +3979,23 @@ etapes de la NLA ; 3. Ecran : tuiles, RLE, entrees).
 Corrige : l'adresse de gethostid est remise dans l'ordre, comme dans le
 Serveur Web (elle n'etait pas encore affichee).
 
+Corrige (demande 218) : souris saccadee dans le Bureau a distance (par
+exemple OS2-Zero sur AWS). Le pointeur d'OS2-Zero etait dessine dans
+l'image et renvoye avec l'ecran : il n'avancait qu'a chaque examen de
+l'ecran (80 ms, une douzaine de fois par seconde), en retard de
+l'aller-retour sur le reseau. Le client RDP dessine maintenant le
+pointeur lui-meme (Color Pointer Update, puis Cached Pointer Update ;
+formes : fleche, fleches de taille, grand pointeur, couleurs inversees),
+et le pointeur est retire de l'image (PMWIN.DLL, WINQUERYPTRSPRITE) : il
+suit la souris sans attendre le reseau. Mesure (xfreerdp, 100 mouvements
+en 2,5 s) : 38 envois et 39 Ko avant, 7 envois et 6 Ko apres (le
+panneau d'etat de RDPSRV, redessine chaque seconde, et non plus le
+pointeur). Ce n'etait pas une question de vitesse de
+calcul : l'examen de l'ecran prend 2 a 3 ms, les optimisations de
+registres d'OS2PC n'y changeraient rien. Serveur -> Parametres :
+"Pointeur dessine par le client" (coche par defaut ; ClientPointer=0
+dans RDPSRV.CFG redonne le pointeur dans l'image).
+
 Serveur SSH (SSHSRV.EXE, dossier Outils reseau)
 -----------------------------------------------
 Serveur SSH-2 (port 22) : la ligne de commande CMD.EXE d'OS/2-0 depuis
