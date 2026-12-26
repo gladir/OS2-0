@@ -680,6 +680,13 @@ echo "== UPS (OS2PC : APPS/UPS.PAS, onduleurs USB HID Power Device et serie)"
 # OS/2 (commande CAPTEURS), le rapport est ecrit sur la console sans fenetre
 echo "== Temperature et voltage (OS2PC : APPS/CAPTEURS.PAS, capteurs du processeur et de la carte mere)"
 "$W/os2pc" -Q "$ROOT/APPS/CAPTEURS.PAS" "$W/cd/CAPTEURS.EXE"
+# Gestion de l'alimentation (dossier Configuration du systeme, demande 225) :
+# un seul source, APPS/ALIMENT.PAS ; carnet Situation (relevee dans le noyau,
+# KrnDiskCtl 40 : secteur ou batterie ACPI, economie d'energie, temps de
+# repos, ecran, APM, ACPI), Economie (reglages de POWER ADV:..., extinction de
+# l'ecran apres n minutes) et Arret (arret et redemarrage comme SHUTDOWN)
+echo "== Gestion de l'alimentation (OS2PC : APPS/ALIMENT.PAS, situation et reglages de l'alimentation)"
+"$W/os2pc" -Q "$ROOT/APPS/ALIMENT.PAS" "$W/cd/ALIMENT.EXE"
 # Traducteur de langue (dossier Productivite) : ARGOS-TRANSLATE.PAS du depot
 # VIE (regles et lexiques de 22 langues) avec un editeur Unicode, la langue
 # d'origine et la langue cible, une barre d'outils et la correspondance des
