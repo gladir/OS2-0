@@ -27,7 +27,8 @@ Program CPPDEV;
   AUCUN autre programme pour compiler. L'interface avec CPPC est fixee par
   un contrat :
     CPPC [options] programme.cpp [autres.cpp ...]
-      /T:OS2 (defaut, executable LX), /T:WIN (PE Win32), /T:DOS (MZ 8086)
+      /T:OS2 (defaut, executable LX), /T:WIN (PE Win32), /T:DOS (MZ 8086),
+      /T:WINDLL (DLL Windows, demande 229 : cible Projet, Cible, DLL)
       /O:sortie.exe   /I:rep1;rep2 (en-tetes)   /D:NOM[=valeur]   /NOLOGO
       /SYNTAX (verification seule)   /ERRLIMIT:n   /FULLPATHS   /NOWARN
       /NOCHECKS   /STACK:octets   /E (preprocesseur seul)   /V   /TIME
@@ -238,6 +239,7 @@ Const
   CM_COMMENT = 212; CM_UNCOMMENT = 213; CM_INDENT = 214; CM_UNINDENT = 215; CM_MATCH = 216;
   CM_VMSG = 301; CM_VTOOL = 302; CM_VSTATUS = 303; CM_VLINES = 304;
   CM_TOS2 = 401; CM_TWIN = 402; CM_TDOS = 403; CM_OPTIONS = 404; CM_PARAMS = 405;
+  CM_TDLL = 413;
   CM_PNEW = 406; CM_POPEN = 407; CM_PADD = 408; CM_PREMOVE = 409; CM_PFILES = 410; CM_PCLOSE = 411;
   CM_COMPILE = 501; CM_SYNTAX = 502; CM_RUN = 503; CM_COMPALL = 504; CM_STOP = 505;
   CM_NEXTERR = 506; CM_PREVERR = 507; CM_INFO = 508; CM_PREPRO = 509;
@@ -288,7 +290,7 @@ Const
   { travaux de CPPC }
   RK_NONE = 0; RK_COMPILE = 1; RK_SYNTAX = 2; RK_PREPRO = 3;
   { cibles }
-  TG_OS2 = 0; TG_WIN = 1; TG_DOS = 2;
+  TG_OS2 = 0; TG_WIN = 1; TG_DOS = 2; TG_DLL = 3;   { TG_DLL : DLL Windows, /T:WINDLL (demande 229) }
   PRG_SIG = $5050435A;                 { signature 'ZCPP' ecrite par l'EDI dans ZCPPC.PRG }
 
   { mots-clefs du C et du C++ (le C++ distingue la casse ; chaque chaine
@@ -1896,6 +1898,7 @@ Begin
   Case T Of
     TG_WIN : TargetName := 'Windows (PE)';
     TG_DOS : TargetName := 'DOS (MZ)';
+    TG_DLL : TargetName := 'DLL Windows';
   Else
     TargetName := 'OS/2 (LX)';
   End;
@@ -1906,6 +1909,7 @@ Begin
   Case T Of
     TG_WIN : TargetOpt := 'WIN';
     TG_DOS : TargetOpt := 'DOS';
+    TG_DLL : TargetOpt := 'WINDLL';
   Else
     TargetOpt := 'OS2';
   End;
@@ -4343,7 +4347,8 @@ Begin
     If Key = 'CIBLE' Then
     Begin
       V := UpStr(V);
-      If (V = 'WIN') Or (V = 'WIN32') Then Target := TG_WIN Else If V = 'DOS' Then Target := TG_DOS Else Target := TG_OS2;
+      If (V = 'WIN') Or (V = 'WIN32') Then Target := TG_WIN Else If V = 'DOS' Then Target := TG_DOS
+      Else If (V = 'WINDLL') Or (V = 'DLL') Then Target := TG_DLL Else Target := TG_OS2;
     End
     Else If Key = 'INCLURE' Then OptInc := V
     Else If Key = 'LIMITEERREURS' Then
@@ -4486,6 +4491,7 @@ Begin
     Begin
       V := UpStr(V);
       If (V = 'WIN') Or (V = 'WIN32') Then SetTarget(TG_WIN) Else If V = 'DOS' Then SetTarget(TG_DOS)
+      Else If (V = 'WINDLL') Or (V = 'DLL') Then SetTarget(TG_DLL)
       Else SetTarget(TG_OS2);
     End
     Else If Key = 'SORTIE' Then ProjOut := V
@@ -5087,8 +5093,15 @@ Begin
   N := '';
   If CompProj And (ProjOut <> '') Then N := ProjOut
   Else If Not CompProj And (Trim(OptOut) <> '') Then N := Trim(OptOut);
-  If N = '' Then N := NameOf(ChangeExt(CompFiles[1], '.EXE'))
-  Else If Not HasExt(N) Then N := N + '.EXE';
+  If N = '' Then
+  Begin
+    If Target = TG_DLL Then N := NameOf(ChangeExt(CompFiles[1], '.DLL'))
+    Else N := NameOf(ChangeExt(CompFiles[1], '.EXE'));
+  End
+  Else If Not HasExt(N) Then
+  Begin
+    If Target = TG_DLL Then N := N + '.DLL' Else N := N + '.EXE';
+  End;
   If (Pos(':', N) = 0) And (Pos('\', N) <> 1) Then
   Begin
     If CompProj Then D := DirOf(ProjName) Else D := DirOf(CompFiles[1]);
@@ -5531,6 +5544,14 @@ Begin
     Exit;
   End;
   Exe := LastExe;
+  { DLL Windows : compilee, elle se lance par le programme qui l'appelle }
+  If Target = TG_DLL Then
+  Begin
+    ShowMsg(NameOf(Exe) + Acc(' est compil^ee. Une DLL ne s''ex^ecute pas seule : lancez le programme ') +
+      Acc('qui l''appelle (cible Windows, #pragma comment(lib, "') + ChangeExt(NameOf(Exe), '') +
+      Acc('")), plac^e dans le m^xme r^epertoire.'), 'DLL Windows', MB_OK Or MB_INFORMATION);
+    Exit;
+  End;
   { repeindre l'EDI maintenant : sinon le dessin en attente passerait
     par-dessus la fenetre du programme }
   Dummy := WinUpdateWindow(Client);
@@ -5614,7 +5635,7 @@ Const
   LogoP : Array[0..6] Of String[5] = ('     ', '  #  ', '  #  ', '#####', '  #  ', '  #  ', '     ');
   { identificateurs des controles des boites }
   ID_DREM = 3;
-  ID_OOS2 = 30; ID_OWIN = 31; ID_ODOS = 32; ID_ONOWARN = 34; ID_ONOCHK = 35; ID_OSTACK = 36; ID_OPAUSE = 40; ID_OINC = 41; ID_OERR = 42;
+  ID_OOS2 = 30; ID_OWIN = 31; ID_ODOS = 32; ID_ODLL = 33; ID_ONOWARN = 34; ID_ONOCHK = 35; ID_OSTACK = 36; ID_OPAUSE = 40; ID_OINC = 41; ID_OERR = 42;
   ID_OOUT = 43; ID_OEXTRA = 45; ID_OCPPC = 46; ID_ODEFS = 50; ID_ODEF = 47; ID_OHELP = 48; ID_OGRP = 49;
   ID_FTEXT = 50; ID_FREPL = 51; ID_FCASE = 52; ID_FWORD = 53; ID_FREP = 54; ID_FALL = 55;
   DM_PADD = 10;
@@ -6592,6 +6613,9 @@ Const
     '  /T:OS2       ex^ecutable OS/2 (LX), par d^efaut',
     '  /T:WIN       ex^ecutable Windows (PE Win32)',
     '  /T:DOS       ex^ecutable MS-DOS (MZ 8086)',
+    '  /T:WINDLL    DLL Windows (PE 32 bits, NOM.DLL) : exportations par',
+    '               __declspec(dllexport) ou un fichier .DEF ; client :',
+    '               #pragma comment(lib, "NOM") ou NOM.DLL dans le projet',
     '  /O:nom.exe   nom de l''ex^ecutable produit',
     '  /I:r^ep1;r^ep2  r^epertoires des en-t^xtes (#include "...")',
     '  /D:NOM[=valeur]  d^efinir un symbole du pr^eprocesseur',
@@ -7591,6 +7615,7 @@ Begin
   SetCheck(H, ID_OOS2, T = TG_OS2);
   SetCheck(H, ID_OWIN, T = TG_WIN);
   SetCheck(H, ID_ODOS, T = TG_DOS);
+  SetCheck(H, ID_ODLL, T = TG_DLL);
 End;
 
 Procedure OptClose(Ok : Boolean);
@@ -7616,6 +7641,7 @@ Begin
     Else If (E = 0) And (V >= 4096) And (V <= 16777216) Then OptStack := V;
     If CtlChecked(OptCl, ID_OWIN) Then SetTarget(TG_WIN)
     Else If CtlChecked(OptCl, ID_ODOS) Then SetTarget(TG_DOS)
+    Else If CtlChecked(OptCl, ID_ODLL) Then SetTarget(TG_DLL)
     Else SetTarget(TG_OS2);
     { la prochaine execution recompile }
     LastSig := '';
@@ -7645,9 +7671,10 @@ Begin
         OptCl := H;
         Dummy := WinCreateWindow(H, WC_STATIC, Z('Cible'), WS_VISIBLE Or SS_GROUPBOX, 8, 294, 458, 48, H, HWND_TOP,
                                  ID_OGRP, 0, 0);
-        Dummy := MkRadio(H, ID_OOS2, 20, 302, 140, 'OS/2 (LX)', Target = TG_OS2, True);
-        Dummy := MkRadio(H, ID_OWIN, 170, 302, 140, 'Windows (PE)', Target = TG_WIN, False);
-        Dummy := MkRadio(H, ID_ODOS, 320, 302, 130, 'DOS (MZ)', Target = TG_DOS, False);
+        Dummy := MkRadio(H, ID_OOS2, 16, 302, 100, 'OS/2 (LX)', Target = TG_OS2, True);
+        Dummy := MkRadio(H, ID_OWIN, 118, 302, 122, 'Windows (PE)', Target = TG_WIN, False);
+        Dummy := MkRadio(H, ID_ODOS, 242, 302, 96, 'DOS (MZ)', Target = TG_DOS, False);
+        Dummy := MkRadio(H, ID_ODLL, 340, 302, 120, 'DLL Windows', Target = TG_DLL, False);
         Dummy := MkCheck(H, ID_OPAUSE, 12, 266, 226, Acc('Pause apr^gs l''ex^ecution'), OptPause);
         If OptStack > 0 Then Dummy := MkEntry(H, ID_OSTACK, 374, 267, 90, IStr(OptStack))
         Else Dummy := MkEntry(H, ID_OSTACK, 374, 267, 90, '');
@@ -7836,6 +7863,7 @@ Begin
   MenuAttr(CM_TOS2, MIA_CHECKED, Target = TG_OS2);
   MenuAttr(CM_TWIN, MIA_CHECKED, Target = TG_WIN);
   MenuAttr(CM_TDOS, MIA_CHECKED, Target = TG_DOS);
+  MenuAttr(CM_TDLL, MIA_CHECKED, Target = TG_DLL);
   MenuAttr(CM_PAUSE, MIA_CHECKED, OptPause);
   MenuAttr(CM_PADD, MIA_DISABLED, ProjName = '');
   MenuAttr(CM_PADDF, MIA_DISABLED, ProjName = '');
@@ -7918,7 +7946,8 @@ Begin
   MItem(MIS_TEXT, ChkA(Target = TG_OS2), CM_TOS2, '~OS/2 (LX)');
   MItem(MIS_TEXT, ChkA(Target = TG_WIN), CM_TWIN, '~Windows (PE)');
   MItem(MIS_TEXT, ChkA(Target = TG_DOS), CM_TDOS, '~DOS (MZ)');
-  MenuClose(H2, 3);
+  MItem(MIS_TEXT, ChkA(Target = TG_DLL), CM_TDLL, 'D~LL Windows (PE)');
+  MenuClose(H2, 4);
   MItem(MIS_TEXT, 0, CM_OPTIONS, '~Options du compilateur...');
   MSep;
   MItem(MIS_TEXT, 0, CM_PNEW, '~Nouveau projet...');
@@ -7998,6 +8027,7 @@ Begin
   MenuAttr(CM_TOS2, MIA_CHECKED, T = TG_OS2);
   MenuAttr(CM_TWIN, MIA_CHECKED, T = TG_WIN);
   MenuAttr(CM_TDOS, MIA_CHECKED, T = TG_DOS);
+  MenuAttr(CM_TDLL, MIA_CHECKED, T = TG_DLL);
   StatusMsg := 'Cible : ' + TargetName(T);
   Redraw;
 End;
@@ -9393,6 +9423,7 @@ Begin
     CM_TOS2 : Begin SetTarget(TG_OS2); IniSave; End;
     CM_TWIN : Begin SetTarget(TG_WIN); IniSave; End;
     CM_TDOS : Begin SetTarget(TG_DOS); IniSave; End;
+    CM_TDLL : Begin SetTarget(TG_DLL); IniSave; End;
     CM_OPTIONS : ShowOptions;
     CM_PARAMS : OpenInput(DM_PARAMS, Acc('Param^gtres d''ex^ecution'), Acc('Param^gtres du programme :'), RunParams);
     CM_PNEW : OpenInput(DM_PNEW, 'Nouveau projet', Acc('Nom du projet (.CPJ) :'), 'PROJET.CPJ');

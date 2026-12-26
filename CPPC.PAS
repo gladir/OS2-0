@@ -28,11 +28,20 @@
                      n'importe que DOSCALLS.DLL (par ordinal) ; defaut
       /T:WIN         executable PE 32 bits console (Windows, OS2-Zero),
                      n'importe que KERNEL32.DLL
+      /T:WINDLL      DLL PE 32 bits (Windows, OS2-Zero), aussi /DLL :
+                     voir DLL Windows ci-dessous ; extension .DLL
+      /DEF:fichier   fichier de definition de module (EXPORTS) d'une DLL ;
+                     un argument NOM.DEF fait de meme
+      /BASE:adr      adresse de base d'une DLL (defaut 10000000h ;
+                     10000000h, 0x10000000 ou decimal ; multiple de 64 Ko)
+      NOM.DLL        DLL dont le programme appelle les fonctions (sa table
+                     d'exportation est lue) ; NOM.LIB : meme chose (NOM.DLL
+                     cherchee a cote, dans le repertoire courant et /I:)
       /T:DOS         executable MZ 8086 (MS-DOS 2 et plus) : pointeurs
                      segment:decalage de 32 bits, objets de 64 Ko au plus,
                      tas pris a DOS par paragraphes
       /O:fichier     nom de l'executable (defaut : nom du premier source,
-                     extension .EXE)
+                     extension .EXE ; .DLL pour une DLL)
       /I:rep[;rep]   repertoires des #include "..." (repetable)
       /D:NOM[=val]   definit une macro (repetable)
       /E             preprocesseur seulement, sur la sortie standard
@@ -50,11 +59,56 @@
       /?, /H         aide
       --turbocpp     extensions de Turbo C++ 3.0 (voir Mode Turbo C++),
                      avec /MODEL:T|S|M|C|L|H, /ANSIKW, /NESTED, /PASCAL,
-                     /OVERLAY, /CPU:86|186|286|386
+                     /OVERLAY, /CPU:86|186|286|386 ; /DLL (DLL Windows)
     Plusieurs sources sont des unites de traduction liees ensemble
     (fonctions et variables globales partagees, inline et templates
     fusionnes). Extensions .CPP .CC .CXX .C (un .C est compile en C++),
     en-tetes .H .HPP. Les options s'ecrivent aussi avec '-'.
+
+  DLL Windows (/T:WINDLL ou /DLL, demande 229)
+  --------------------------------------------
+    CPPC produit une vraie DLL PE 32 bits (IMAGE_FILE_DLL), chargee par
+    Windows comme par OS2-Zero (LoadModule du noyau, entre 00800000h et
+    00FFFFFFh, relogee si sa base est prise). Elle contient :
+    - une table d'exportation (.edata) triee par nom, ordinaux a partir
+      de 1 (ceux du .DEF d'abord, puis l'ordre des noms) ;
+    - des relocalisations de base (.reloc, HIGHLOW) de chaque adresse
+      absolue du code et des donnees ; les executables /T:WIN en ont
+      aussi (sans effet sur leur chargement a 00400000h) ;
+    - un point d'entree DllEntryPoint(instance, raison, reserve), stdcall :
+      a DLL_PROCESS_ATTACH il initialise la bibliotheque C, les variables
+      globales (constructeurs) de toutes les unites, puis appelle
+      DllMain s'il existe (sinon rend 1) ; a DLL_PROCESS_DETACH il
+      appelle DllMain puis les destructeurs et atexit ; jamais
+      ExitProcess.
+    Exportations : une fonction ou une variable globale definie avec
+    __declspec(dllexport), _export / __export, ou nommee dans la section
+    EXPORTS d'un fichier .DEF (lignes "nom", "externe=interne", "@n" pour
+    l'ordinal ; LIBRARY NOM donne le nom de la DLL). Nom exporte : le nom
+    du source tel quel, sans decoration (extern "C" ou pas : deux
+    surcharges ne peuvent pas etre exportees sous le meme nom).
+    Convention : celle du C (cdecl, l'appelant depile) par defaut ;
+    __stdcall, WINAPI, pascal, _pascal : stdcall (la fonction depile).
+    Chaque fonction exportee recoit un point d'entree qui recopie les
+    arguments, sauve EBX ESI EDI et le mot de controle du x87, et vide les
+    tampons de stdio au retour. Types admis : entiers, pointeurs,
+    references, float, double, long long ; pas de classe passee ou
+    rendue par valeur, pas d'arguments variables.
+    Client : la fonction est declaree (extern "C" ou pas, au choix, avec
+    ou sans __declspec(dllimport)) et la DLL est nommee par NOM.DLL sur la
+    ligne de commande (CPPC lit ses exportations : chaque fonction
+    declaree sans corps qui y figure est importee), par
+    #pragma comment(lib, "NOM") ou par __import("NOM", 1|0) (1 stdcall,
+    0 cdecl). <windows.h> donne les types de Win32 (BOOL, DWORD,
+    HINSTANCE...), WINAPI, DLL_PROCESS_ATTACH, LoadLibrary,
+    GetProcAddress, FreeLibrary, GetModuleHandle.
+    Limites : seulement les fonctions de portee globale (pas de membres
+    de classe, ni de namespace) ; une variable exportee ne s'importe pas
+    par __declspec(dllimport) (GetProcAddress en donne l'adresse) ; un
+    pointeur rendu par GetProcAddress n'est pas appelable directement
+    (convention interne de CPPC) ; sous OS2-Zero une DLL est chargee une
+    seule fois et ses variables globales sont partagees par tous les
+    processus.
 
   Messages et codes de sortie
   ---------------------------
@@ -669,6 +723,9 @@ Type
     Defs : Array[1..64] Of String[127];
     Undefs : Array[1..32] Of String[63];
     PreOnly : Boolean;
+    Dll : Boolean;            { /DLL, /T:WINDLL : DLL Windows (demande 229) }
+    PlatSet : Boolean;        { cible donnee par /T: }
+    ImageBase : LongInt;      { /BASE: (DLL ; defaut 10000000h) }
   End;
 
 Var
@@ -830,10 +887,304 @@ Begin
   If PrgMem <> Nil Then PrgMem^[6] := WarnCnt;
 End;
 
+Procedure WarnNoPos(Const Msg : String);
+Begin
+  If Opt.NoWarn Then Exit;
+  Inc(WarnCnt);
+  OutLine('CPPC: avertissement: ' + Msg);
+  If PrgMem <> Nil Then PrgMem^[6] := WarnCnt;
+End;
+
 Procedure Fatal(Const Msg : String);
 Begin
   OutLine('CPPC: erreur: erreur interne : ' + Msg);
   Halt(EXIT_INTERNAL);
+End;
+
+{ ==================================================================== }
+{ DLL Windows (demande 229) : marques du source, DLL lues, fichier DEF }
+{ ==================================================================== }
+{ ConvertTokens releve les mots qui marquent une declaration :         }
+{ __declspec(dllexport), __export/_export (exportation),               }
+{ __declspec(dllimport) (importation), __stdcall/_stdcall/__pascal/    }
+{ _pascal (et pascal avec --turbocpp) : convention stdcall. La marque  }
+{ va au premier identificateur suivi de ( ; = [ ou , et vaut pour ce   }
+{ nom (DllMark). Les DLL donnees sur la ligne de commande, ou nommees  }
+{ par #pragma comment(lib, "NOM") et trouvees sur le disque, sont      }
+{ lues (table d'exportation) : une fonction declaree sans corps, dont  }
+{ le nom est exporte par l'une d'elles, en est importee.               }
+
+Const
+  DM_EXPORT = 1; DM_IMPORT = 2; DM_STDCALL = 4;
+  MAX_DLLMARK = 2048;
+  MAX_DLLIN = 32;
+  MAX_DEFEXP = 1024;
+
+Var
+  DllMarkN, DllMarkF : Array[1..MAX_DLLMARK] Of LongInt;
+  DllMarkCnt : LongInt;
+  DllInName : Array[1..MAX_DLLIN] Of String[63];   { module sans .DLL, en majuscules }
+  DllInRead : Array[1..MAX_DLLIN] Of Boolean;      { table d'exportation deja cherchee }
+  DllInCnt : LongInt;
+  DllExpStr : PStrArr;      { noms exportes par les DLL lues }
+  DllExpOf : PLongArr;      { numero de leur DLL (DllInName) }
+  DllExpCnt, DllExpCap1, DllExpCap2 : LongInt;
+  PragmaLib : String[63];   { dernier #pragma comment(lib, "NOM") ou NOM.LIB }
+  DefName : String[127];    { fichier .DEF (/DEF: ou source .DEF) }
+  DefLib : String[63];      { son nom LIBRARY }
+  DefExt, DefInt : Array[1..MAX_DEFEXP] Of String[63];
+  DefOrd : Array[1..MAX_DEFEXP] Of LongInt;
+  DefCnt : LongInt;
+  ImpSigB : TBuf;           { signatures des appels de DLL (DllSigMake, IR_CALLIMP) }
+  DllInitFn, DllExitFn, DllFlushFn : LongInt;   { __cppc_init, __cppc_dllexit, __cppc_dllflush }
+  DllInitL : PLongArr;      { initialisations des unites (ExtraInit), appelees a l'attachement }
+  DllInitCnt : LongInt;
+  { exportations de la DLL produite (BuildDll, WritePE) }
+  ExpCnt : LongInt;
+  ExpNm : Array[1..MAX_DEFEXP] Of String[63];
+  ExpFnI, ExpStor, ExpOfs, ExpOrd : Array[1..MAX_DEFEXP] Of LongInt;   { ExpStor : 0 donnees, 1 zone a zero }
+  { identificateurs (InitNames) }
+  DmNmDeclspec, DmNmStdcall, NmDllExport, NmDllImport, NmExport1, NmExport2, NmStdcall1 : LongInt;
+  NmPascal0, NmPascal1, NmPascal2, NmDllMain, NmDllEntry : LongInt;
+
+Procedure DllMark(N, F : LongInt);
+Var I : LongInt;
+Begin
+  For I := 1 To DllMarkCnt Do
+    If DllMarkN[I] = N Then Begin DllMarkF[I] := DllMarkF[I] Or F; Exit; End;
+  If DllMarkCnt >= MAX_DLLMARK Then Exit;
+  Inc(DllMarkCnt);
+  DllMarkN[DllMarkCnt] := N;
+  DllMarkF[DllMarkCnt] := F;
+End;
+
+Function DllMarks(N : LongInt) : LongInt;
+Var I : LongInt;
+Begin
+  DllMarks := 0;
+  For I := 1 To DllMarkCnt Do
+    If DllMarkN[I] = N Then Begin DllMarks := DllMarkF[I]; Exit; End;
+End;
+
+{ nom de module : sans repertoire ni extension .DLL ou .LIB, en majuscules }
+Function DllModName(Const S : String) : String;
+Var R, E : String;
+Begin
+  R := UpStr(FileBase(S));
+  E := Copy(R, Length(R) - 3, 4);
+  If (Length(R) > 4) And ((E = '.DLL') Or (E = '.LIB')) Then R := Copy(R, 1, Length(R) - 4);
+  DllModName := R;
+End;
+
+Function DllInIndex(Const M : String) : LongInt;
+Var I : LongInt;
+Begin
+  For I := 1 To DllInCnt Do
+    If DllInName[I] = M Then Begin DllInIndex := I; Exit; End;
+  DllInIndex := 0;
+  If DllInCnt >= MAX_DLLIN Then Exit;
+  Inc(DllInCnt);
+  DllInName[DllInCnt] := M;
+  DllInRead[DllInCnt] := False;
+  DllInIndex := DllInCnt;
+End;
+
+{ position dans le fichier B d'une adresse relative (RVA) ; -1 hors des sections }
+Function PeRvaOfs(Var B : TBuf; Sec, NSec, R : LongInt) : LongInt;
+Var J, VA, VS, RP, RS : LongInt;
+Begin
+  PeRvaOfs := -1;
+  For J := 0 To NSec - 1 Do
+  Begin
+    VS := BufGetD(B, Sec + J * 40 + 8); VA := BufGetD(B, Sec + J * 40 + 12);
+    RS := BufGetD(B, Sec + J * 40 + 16); RP := BufGetD(B, Sec + J * 40 + 20);
+    If VS < RS Then VS := RS;
+    If (R >= VA) And (R < VA + VS) Then
+    Begin
+      PeRvaOfs := RP + (R - VA);
+      Exit;
+    End;
+  End;
+End;
+
+{ lit les noms exportes par une DLL PE ; faux si ce n'est pas un fichier PE }
+Function DllReadExports(Const Path : String) : Boolean;
+Var B : TBuf; Pe, NSec, OptSz, Sec, ExpOfs, NNames, NamesOfs, I, K, M, NmOfs : LongInt; S : String;
+Begin
+  DllReadExports := False;
+  If Not LoadFile(Path, B) Then Exit;
+  If (B.Len < $100) Or (B.P^[0] <> Ord('M')) Or (B.P^[1] <> Ord('Z')) Then Exit;
+  Pe := BufGetD(B, $3C);
+  If (Pe < $40) Or (Pe + 248 > B.Len) Then Exit;
+  If BufGetD(B, Pe) <> $00004550 Then Exit;
+  NSec := B.P^[Pe + 6] Or (B.P^[Pe + 7] Shl 8);
+  OptSz := B.P^[Pe + 20] Or (B.P^[Pe + 21] Shl 8);
+  Sec := Pe + 24 + OptSz;
+  If Sec + NSec * 40 > B.Len Then Exit;
+  DllReadExports := True;
+  M := DllInIndex(DllModName(Path));
+  If M = 0 Then Exit;
+  DllInRead[M] := True;
+  ExpOfs := PeRvaOfs(B, Sec, NSec, BufGetD(B, Pe + 24 + 96));
+  If (BufGetD(B, Pe + 24 + 96) = 0) Or (ExpOfs < 0) Or (ExpOfs + 40 > B.Len) Then Exit;
+  NNames := BufGetD(B, ExpOfs + 24);
+  NamesOfs := PeRvaOfs(B, Sec, NSec, BufGetD(B, ExpOfs + 32));
+  If (NamesOfs < 0) Or (NNames <= 0) Or (NamesOfs + NNames * 4 > B.Len) Then Exit;
+  For I := 0 To NNames - 1 Do
+  Begin
+    NmOfs := PeRvaOfs(B, Sec, NSec, BufGetD(B, NamesOfs + I * 4));
+    If NmOfs < 0 Then Continue;
+    S := '';
+    K := NmOfs;
+    While (K < B.Len) And (B.P^[K] <> 0) And (Length(S) < 250) Do
+    Begin
+      S := S + Chr(B.P^[K]);
+      Inc(K);
+    End;
+    If DllExpCnt >= DllExpCap1 Then Grow(Pointer(DllExpStr), DllExpCap1, DllExpCnt + 1, SizeOf(PStr));
+    If DllExpCnt >= DllExpCap2 Then Grow(Pointer(DllExpOf), DllExpCap2, DllExpCnt + 1, 4);
+    New(DllExpStr^[DllExpCnt]);
+    DllExpStr^[DllExpCnt]^ := S;
+    DllExpOf^[DllExpCnt] := M;
+    Inc(DllExpCnt);
+  End;
+End;
+
+{ DLL (numero dans DllInName) qui exporte le nom S ; 0 : aucune }
+Function DllFindExport(Const S : String) : LongInt;
+Var I : LongInt;
+Begin
+  DllFindExport := 0;
+  For I := 0 To DllExpCnt - 1 Do
+    If DllExpStr^[I]^ = S Then
+    Begin
+      DllFindExport := DllExpOf^[I];
+      Exit;
+    End;
+End;
+
+{ nom de repertoire termine par un separateur }
+Function DirSep(Const D : String) : String;
+Begin
+  If (D = '') Or (D[Length(D)] = '\') Or (D[Length(D)] = '/') Or (D[Length(D)] = ':') Then DirSep := D
+  Else If Pos('/', D) > 0 Then DirSep := D + '/'
+  Else DirSep := D + '\';
+End;
+
+{ #pragma comment(lib, "NOM") ou NOM.LIB : DLL par defaut des fonctions
+  importees ; NOM.DLL est lue si elle est trouvee (repertoire du source,
+  repertoire courant, repertoires /I:) }
+Procedure DllUseLib(Const N, Dir : String);
+Var M, Cand : String; K, I : LongInt;
+Begin
+  M := DllModName(N);
+  If M = '' Then Exit;
+  PragmaLib := M;
+  K := DllInIndex(M);
+  If (K = 0) Or DllInRead[K] Then Exit;
+  DllInRead[K] := True;
+  Cand := DirSep(Dir) + M + '.DLL';
+  If Not FileExists(Cand) Then Cand := M + '.DLL';
+  I := 1;
+  While Not FileExists(Cand) And (I <= Opt.IncCnt) Do
+  Begin
+    Cand := DirSep(Opt.IncDirs[I]) + M + '.DLL';
+    Inc(I);
+  End;
+  If FileExists(Cand) Then
+    If DllReadExports(Cand) Then ;
+End;
+
+{ mot suivant d'une ligne de .DEF (= et @ sont des mots ; guillemets otes) }
+Function DefWord(Var L : String) : String;
+Var R : String;
+Begin
+  While (L <> '') And ((L[1] = ' ') Or (L[1] = #9)) Do Delete(L, 1, 1);
+  R := '';
+  If (L <> '') And ((L[1] = '=') Or (L[1] = '@')) Then
+  Begin
+    R := L[1];
+    Delete(L, 1, 1);
+  End
+  Else
+    While (L <> '') And (L[1] <> ' ') And (L[1] <> #9) And (L[1] <> '=') And (L[1] <> '@') Do
+    Begin
+      If (L[1] <> '''') And (L[1] <> '"') Then R := R + L[1];
+      Delete(L, 1, 1);
+    End;
+  DefWord := R;
+End;
+
+{ fichier .DEF : LIBRARY nom, EXPORTS [externe=]interne [@ordinal] ... }
+Procedure DefRead(Const Path : String);
+Var B : TBuf; P, Q, I, C : LongInt; L, W, U : String; InExp : Boolean;
+Begin
+  If Not LoadFile(Path, B) Then
+  Begin
+    ErrorNoPos('fichier de d' + #130 + 'finition introuvable : ' + Path);
+    Exit;
+  End;
+  InExp := False;
+  P := 0;
+  While P < B.Len Do
+  Begin
+    Q := P;
+    L := '';
+    While (Q < B.Len) And (B.P^[Q] <> 10) Do
+    Begin
+      If (B.P^[Q] <> 13) And (Length(L) < 250) Then L := L + Chr(B.P^[Q]);
+      Inc(Q);
+    End;
+    P := Q + 1;
+    I := Pos(';', L);
+    If I > 0 Then L := Copy(L, 1, I - 1);
+    W := DefWord(L);
+    If W = '' Then Continue;
+    U := UpStr(W);
+    If (U = 'LIBRARY') Or (U = 'NAME') Then
+    Begin
+      InExp := False;
+      W := DefWord(L);
+      If W <> '' Then DefLib := DllModName(W);
+    End
+    Else If U = 'EXPORTS' Then
+    Begin
+      InExp := True;
+      W := DefWord(L);
+      If W = '' Then Continue;
+      U := '';
+    End;
+    If (U = 'DESCRIPTION') Or (U = 'IMPORTS') Or (U = 'STACKSIZE') Or (U = 'HEAPSIZE') Or (U = 'CODE') Or
+      (U = 'DATA') Or (U = 'SEGMENTS') Or (U = 'EXETYPE') Or (U = 'VERSION') Or (U = 'SECTIONS') Or
+      (U = 'LIBRARY') Or (U = 'NAME') Then
+    Begin
+      InExp := False;
+      Continue;
+    End;
+    If Not InExp Then Continue;
+    If DefCnt >= MAX_DEFEXP Then Continue;
+    Inc(DefCnt);
+    DefExt[DefCnt] := W;
+    DefInt[DefCnt] := W;
+    DefOrd[DefCnt] := 0;
+    W := DefWord(L);
+    If W = '=' Then
+    Begin
+      DefInt[DefCnt] := DefWord(L);
+      W := DefWord(L);
+    End;
+    While W <> '' Do
+    Begin
+      If W = '@' Then
+      Begin
+        W := DefWord(L);
+        Val(W, I, C);
+        If (C = 0) And (I > 0) And (I < 65536) Then DefOrd[DefCnt] := I
+        Else ErrorNoPos(Path + ' : ordinal incorrect pour ' + DefExt[DefCnt]);
+      End;
+      W := DefWord(L);
+    End;
+  End;
 End;
 
 { ---------------- lecture exacte des nombres reels ----------------
@@ -1045,8 +1396,8 @@ End;
 { ==================================================================== }
 
 Const
-  CPPLIB_COUNT = 1648;
-  CPPLIB_TCPP_BASE = 1544;   { entrees avant les en-tetes de --turbocpp }
+  CPPLIB_COUNT = 1663;
+  CPPLIB_TCPP_BASE = 1559;   { entrees avant les en-tetes de --turbocpp }
   CPPLIB_LINES : Array[1..CPPLIB_COUNT] Of String[240] = (
     '%%HEADER __cppc.h'#10'// Support d''execution de CPPC : couche du systeme (DOSCALLS sous OS/2,'#10'// KERNEL32 sous Windows, INT 21h sous MS-DOS, appels Linux pour les'#10,
     '// essais), tas, arguments, sortie du programme, exceptions, RTTI et'#10'// routines appelees par le code produit. Inclus avant chaque unite.'#10'#ifndef __CPPC_H'#10'#define __CPPC_H'#10,
@@ -1105,6 +1456,8 @@ Const
     '#if defined(__linux__)'#10'  return __syscall(33, (int)z, 0, 0) == 0;'#10'#elif defined(__OS2__)'#10'  char buf[32];'#10'  return DosQueryPathInfo(z, 1, buf, 24) == 0;'#10'#elif defined(_WIN32)'#10,
     '  return GetFileAttributesA(z) != -1;'#10'#else'#10'  return __os_dos(0x4300, 0, 0, z);'#10'#endif'#10'}'#10#10'void* __os_alloc(unsigned n)'#10'{'#10'#if defined(__linux__)'#10'  int p = __syscall(45, 0, 0, 0);'#10,
     '  int q = __syscall(45, p + (int)n, 0, 0);'#10'  if (q < p + (int)n) return 0;'#10'  return (void*)p;'#10'#elif defined(__OS2__)'#10'  void* p = 0;'#10'  if (DosAllocMem(&p, n, 0x13) != 0) return 0;'#10'  return p;'#10,
+    '#elif defined(_WIN32) && defined(__DLL__)'#10'  // DLL : OS2-Zero la partage entre les programmes ; son tas est le tas 2 (memoire partagee, gardee a la fin du programme)'#10,
+    '  int h = GetProcessHeap();'#10'  if (h == 1) h = 2;'#10'  return HeapAlloc(h, 8, n);'#10,
     '#elif defined(_WIN32)'#10'  return HeapAlloc(GetProcessHeap(), 8, n);'#10'#else'#10'  return 0;'#10'#endif'#10'}'#10#10'void __os_exit(int code)'#10'{'#10'#if defined(__linux__)'#10'  __syscall(1, code, 0, 0);'#10'#elif defined(__OS2__)'#10,
     '  DosExit(1, code);'#10'#elif defined(_WIN32)'#10'  ExitProcess(code);'#10'#else'#10'  __os_setregs(0x4C00 + (code & 255), 0, 0, 0);'#10'  __os_int(0x21);'#10'#endif'#10'}'#10#10'unsigned __os_ticks()'#10'{'#10'#if defined(__linux__)'#10,
     '  int tv[2];'#10'  __syscall(78, (int)tv, 0, 0);'#10'  return (unsigned)tv[0] * 1000 + (unsigned)tv[1] / 1000;'#10'#elif defined(__OS2__)'#10'  unsigned t = 0;'#10'  DosQuerySysInfo(14, 14, &t, 4);'#10'  return t;'#10,
@@ -1126,7 +1479,8 @@ Const
     '  return (__os_regs[3] & 255) >= 128;'#10'#endif'#10'}'#10#10'unsigned __cppc_strlen(const char* s)'#10'{'#10'  unsigned n = 0;'#10'  if (!s) return 0;'#10'  while (s[n]) n++;'#10'  return n;'#10'}'#10#10'void __cppc_errstr(const char* s)'#10'{'#10,
     '  __os_write(2, s, __cppc_strlen(s));'#10'}'#10#10'void __cppc_errnum(unsigned n)'#10'{'#10'  char b[12];'#10'  int i = 11;'#10'  b[i] = 0;'#10'  do { b[--i] = (char)(''0'' + n % 10); n /= 10; } while (n);'#10'  __cppc_errstr(b + i);'#10'}'#10,
     #10'#if defined(__linux__)'#10'#define __CPPC_NL "\n"'#10'#else'#10'#define __CPPC_NL "\r\n"'#10'#endif'#10#10'// ---------------- tas ----------------'#10#10'char __cppc_reserve[4096];'#10'int __cppc_reserve_used = 0;'#10,
-    'void __cppc_bad_alloc();'#10#10'void MoreHeap(unsigned size)'#10'{'#10'  unsigned n = size + 64;'#10'  if (n < 1048576) n = 1048576;'#10'  char* p = (char*)__os_alloc(n);'#10'  if (!p) {'#10'    if (!__cppc_reserve_used) {'#10,
+    'void __cppc_bad_alloc();'#10#10'void MoreHeap(unsigned size)'#10'{'#10'  unsigned n = size + 64;'#10'#if defined(__DLL__)'#10'  if (n < 65536) n = 65536;'#10'#else'#10'  if (n < 1048576) n = 1048576;'#10'#endif'#10,
+    '  char* p = (char*)__os_alloc(n);'#10'  if (!p) {'#10'    if (!__cppc_reserve_used) {'#10,
     '      __cppc_reserve_used = 1;'#10'      __memset(__cppc_reserve, 0, sizeof(__cppc_reserve));'#10'      __setheap(__cppc_reserve, __cppc_reserve + sizeof(__cppc_reserve) - 16);'#10'      __cppc_bad_alloc();'#10,
     '    }'#10'    __cppc_errstr("Erreur : m\x82moire insuffisante" __CPPC_NL);'#10'    __os_exit(__CPPC_EXIT_TERMINATE);'#10'  }'#10'  __memset(p, 0, n);'#10'  __setheap(p, p + (n - 16));'#10'}'#10#10'void ThrowTooBig()'#10'{'#10,
     '  __cppc_bad_alloc();'#10'}'#10#10'// blocs : en-tete de 8 octets [classe][taille], classes 2^k (k = 4..30)'#10'void* __cppc_freel[32];'#10'void* __cppc_bigfree = 0;'#10#10'void* malloc(size_t n)'#10'{'#10'  unsigned k = 4;'#10,
@@ -1166,6 +1520,9 @@ Const
     '  __cppc_loadargs();'#10'}'#10#10'void __cppc_fatal(const char* msg)'#10'{'#10'  if (__cppc_flushall) __cppc_flushall();'#10'  __cppc_errstr("Erreur d''ex\x82" "cution : ");'#10'  __cppc_errstr(msg);'#10,
     '  __cppc_errstr(__CPPC_NL);'#10'  __os_exit(__CPPC_EXIT_TERMINATE);'#10'}'#10#10'void ThrowDivZero() { __cppc_fatal("division enti\x8Are par z\x82ro"); }'#10,
     'void ThrowNull() { __cppc_fatal("acc\x8As par un pointeur nul"); }'#10'void ThrowOverflow() { __cppc_fatal("d\x82passement de capacit\x82"); }'#10,
+    '// DLL Windows : fin de la DLL (detachement) ; tampons de stdio vides au retour des fonctions exportees'#10'void __cppc_dllexit()'#10'{'#10'  if (!__cppc_exiting) {'#10'    __cppc_exiting = 1;'#10,
+    '    while (__cppc_nexits > 0) {'#10'      __cppc_nexits--;'#10'      __cppc_exitrec r = __cppc_exits[__cppc_nexits];'#10'      if (r.kind == 0) r.fn(r.obj); else ((void (*)())r.fn)();'#10'    }'#10'  }'#10,
+    '  if (__cppc_flushall) __cppc_flushall();'#10'}'#10'void __cppc_dllflush() { if (__cppc_flushall) __cppc_flushall(); }'#10,
     'void StackOverflow() { __cppc_fatal("d\x82passement de la pile"); }'#10'void __cppc_pure_virtual() { __cppc_fatal("appel d''une fonction virtuelle pure"); }'#10#10,
     '// ---------------- arithmetique sur 64 bits ----------------'#10#10'int MulOvf4(int a, int b)'#10'{'#10'  long long r = (long long)a * b;'#10'  if (r < -2147483647LL - 1 || r > 2147483647LL) ThrowOverflow();'#10,
     '  return (int)r;'#10'}'#10'unsigned MulOvfU4(unsigned a, unsigned b)'#10'{'#10'  unsigned long long r = (unsigned long long)a * b;'#10'  if (r > 0xFFFFFFFFULL) ThrowOverflow();'#10'  return (unsigned)r;'#10'}'#10,
@@ -2592,6 +2949,16 @@ Const
     '  template <class T, size_t N> inline bool operator!=(const array<T, N>& a, const array<T, N>& b) { return !(a == b); }'#10,
     '  template <class T, size_t N> inline bool operator<(const array<T, N>& a, const array<T, N>& b)'#10'  {'#10,
     '    for (size_t i = 0; i < N; i++) { if (a[i] < b[i]) return true; if (b[i] < a[i]) return false; }'#10'    return false;'#10'  }'#10'}'#10'#endif'#10,
+    { <windows.h> (demande 229) : types de Win32, DllMain, chargement des DLL }
+    '%%HEADER windows.h windef.h winbase.h'#10'// <windows.h> de CPPC : types et macros de Win32, conventions d''appel,'#10'// DllMain, chargement des DLL (LoadLibrary, GetProcAddress, FreeLibrary).'#10,
+    '#ifndef __CPPC_WINDOWS_H'#10'#define __CPPC_WINDOWS_H'#10'#define WINAPI __stdcall'#10'#define CALLBACK __stdcall'#10'#define APIENTRY __stdcall'#10'#define PASCAL __stdcall'#10,
+    '#define CDECL __cdecl'#10'#define FAR'#10'#define NEAR'#10'#define TRUE 1'#10'#define FALSE 0'#10'#define DLL_PROCESS_DETACH 0'#10'#define DLL_PROCESS_ATTACH 1'#10,
+    '#define DLL_THREAD_ATTACH 2'#10'#define DLL_THREAD_DETACH 3'#10'typedef int BOOL;'#10'typedef unsigned char BYTE;'#10'typedef unsigned short WORD;'#10'typedef unsigned long DWORD;'#10,
+    'typedef unsigned int UINT;'#10'typedef long LONG;'#10'typedef void* LPVOID;'#10'typedef void* HANDLE;'#10'typedef void* HINSTANCE;'#10'typedef void* HMODULE;'#10,
+    'typedef char* LPSTR;'#10'typedef const char* LPCSTR;'#10'typedef void* FARPROC;'#10'#if defined(_WIN32)'#10'extern "C" {'#10,
+    '__import("KERNEL32", 1) HMODULE LoadLibraryA(LPCSTR n);'#10'__import("KERNEL32", 1) FARPROC GetProcAddress(HMODULE h, LPCSTR n);'#10,
+    '__import("KERNEL32", 1) BOOL FreeLibrary(HMODULE h);'#10'__import("KERNEL32", 1) HMODULE GetModuleHandleA(LPCSTR n);'#10'__import("KERNEL32", 1) DWORD GetLastError();'#10,
+    '}'#10'#define LoadLibrary LoadLibraryA'#10'#define GetModuleHandle GetModuleHandleA'#10'#endif'#10'#endif'#10,
     { --turbocpp : en-tetes de Turbo C++ }
     '%%HEADER __tcpp.h'#10'// <__tcpp.h> : support de --turbocpp (extensions de Turbo C++ 3.0),'#10'// inclus avant chaque unite avec --turbocpp. Les pseudo-registres _AX...'#10,
     '// _FLAGS sont declares par le compilateur (image des registres) ; _CS'#10'// _SS _BP _SP se lisent ici ; geninterrupt et __int__ executent une'#10'// interruption sur l''image des registres.'#10,
@@ -4747,6 +5114,23 @@ Begin
               OnceAdd('<' + HdrName[FNo]);
         End
         Else OnceAdd(UpStr(SrcName[I]));
+      End
+      Else
+      Begin
+        { #pragma comment(lib, "NOM") : DLL des fonctions importees }
+        S := '';
+        P := T^.Next;
+        While (P^.K <> T_EOF) And ((P^.F And TF_BOL) = 0) Do
+        Begin
+          S := S + SpellOf(P);
+          P := P^.Next;
+        End;
+        If (Copy(S, 1, 13) = 'comment(lib,"') And (Copy(S, Length(S) - 1, 2) = '")') Then
+        Begin
+          I := TokFile(Start);
+          If I > 0 Then DllUseLib(Copy(S, 14, Length(S) - 15), FileDir(SrcName[I]))
+          Else DllUseLib(Copy(S, 14, Length(S) - 15), '');
+        End;
       End;
       T := SkipLine(T^.Next);
       Continue;
@@ -4843,7 +5227,12 @@ Begin
   DefineText('__SIZEOF_LONG_LONG__', '8');
   Case Opt.Platform Of
     PL_OS2 : Begin DefineText('__OS2__', '1'); DefineText('OS2', '1'); DefineText('__EMX__', '0'); End;
-    PL_WIN32 : Begin DefineText('_WIN32', '1'); DefineText('WIN32', '1'); DefineText('__WIN32__', '1'); End;
+    PL_WIN32 :
+      Begin
+        DefineText('_WIN32', '1'); DefineText('WIN32', '1'); DefineText('__WIN32__', '1');
+        { DLL Windows : macros de Borland C++ et de Visual C++ }
+        If Opt.Dll Then Begin DefineText('__DLL__', '1'); DefineText('_WINDLL', '1'); End;
+      End;
     PL_DOS : Begin DefineText('__MSDOS__', '1'); DefineText('MSDOS', '1'); DefineText('__DOS__', '1'); DefineText('_DOS', '1'); End;
     PL_LINUX : Begin DefineText('__linux__', '1'); DefineText('__unix__', '1'); End;
   End;
@@ -4978,12 +5367,59 @@ Begin
 End;
 
 Procedure ConvertTokens(T : PPTok);
-Var K, N, F : LongInt; P : PPTok; Wide, TcPend : Boolean; W : String;
+Var K, N, F, I, NK, DmPend : LongInt; P : PPTok; Wide, TcPend : Boolean; W : String;
 Begin
   TcPend := False;
+  DmPend := 0;
   While T^.K <> T_EOF Do
   Begin
     K := T^.K; N := T^.N; F := T^.F;
+    { DLL Windows : marques de la declaration (voir DllMark) }
+    If K = T_ID Then
+    Begin
+      If (N = DmNmDeclspec) And (T^.Next^.K = T_LPAR) And (T^.Next^.Next^.K = T_ID) And
+        (T^.Next^.Next^.Next^.K = T_RPAR) Then
+      Begin
+        If T^.Next^.Next^.N = NmDllExport Then DmPend := DmPend Or DM_EXPORT
+        Else If T^.Next^.Next^.N = NmDllImport Then DmPend := DmPend Or DM_IMPORT;
+        { jetons gardes : l'analyseur saute __declspec(...) }
+        For I := 1 To 4 Do
+        Begin
+          PushTok(T^.K, T^.N, T^.Ln, T^.Cl, T^.F);
+          T := T^.Next;
+        End;
+        Continue;
+      End;
+      If (N = NmExport2) Or (N = NmExport1) Then
+      Begin
+        DmPend := DmPend Or DM_EXPORT;
+        T := T^.Next;
+        Continue;
+      End;
+      If (N = NmStdcall1) Or (N = NmPascal1) Or (N = NmPascal2) Then
+      Begin
+        DmPend := DmPend Or DM_STDCALL;
+        T := T^.Next;
+        Continue;
+      End;
+      If (N = DmNmStdcall) Or ((N = NmPascal0) And TcMode And Not TcAnsiKw) Then DmPend := DmPend Or DM_STDCALL
+      Else If (DmPend <> 0) And (N > KW_COUNT) Then
+      Begin
+        NK := T^.Next^.K;
+        If NK = T_LPAR Then
+        Begin
+          DllMark(N, DmPend);
+          DmPend := 0;
+        End
+        Else If (NK = T_SEMI) Or (NK = T_ASSIGN) Or (NK = T_LBRK) Or (NK = T_COMMA) Then
+        Begin
+          DllMark(N, DmPend And Not DM_STDCALL);
+          DmPend := 0;
+        End;
+      End;
+    End
+    Else If (DmPend <> 0) And ((K = T_LPAR) Or (K = T_RPAR) Or (K = T_LBRC) Or (K = T_RBRC) Or (K = T_SEMI)) Then
+      DmPend := 0;
     If (K = T_ID) And TcMode Then
     Begin
       { --turbocpp : mots reserves de Turbo C++ }
@@ -5305,6 +5741,9 @@ Const
   FK_ADJ = 13;      { ajustement de this (Frame octets) puis saut vers Target }
   FK_ITHUNK = 14;   { --turbocpp, DOS : entree d'une fonction interrupt (Target :
                       corps, Frame : nombre de parametres registres) }
+  FK_EXPORT = 15;   { DLL Windows : point d'entree exporte (Target : fonction ;
+                      ExpSig, ExpN, ExpConv : signature, convention) }
+  FK_DLLENTRY = 16; { DLL Windows : point d'entree de la DLL (Target : DllMain ou 0) }
 
 Type
   TFunc = Record
@@ -5320,6 +5759,7 @@ Type
     Level : LongInt;        { niveau d'imbrication (0 : bibliotheque) }
     IntrFn : Boolean;       { --turbocpp : corps d'une fonction interrupt }
     IThunk : LongInt;       { --turbocpp : entree d'interruption (FK_ITHUNK) }
+    ExpSig, ExpN, ExpConv : LongInt;   { FK_EXPORT : signature (ImpSigB), parametres, 1 stdcall }
   End;
   PFunc = ^TFunc;
   TFuncArr = Array[0..$FFFFF] Of PFunc;
@@ -6553,8 +6993,14 @@ Begin
   Inc(LnCnt, 3);
 End;
 
+{ DLL : taille d'un argument sur la pile d'evaluation (mots de 32 bits) }
+Function DllISz(C : LongInt) : LongInt;
+Begin
+  If C And $80 <> 0 Then DllISz := 2 Else DllISz := C And $7F;
+End;
+
 Procedure GenIR(Var I : TIR);
-Var N, K, F, Sz : LongInt;
+Var N, K, F, Sz, Sg, Tot, Ofs, Psh : LongInt;
 Begin
   Case I.Op Of
     IR_NOP : ;
@@ -6654,11 +7100,49 @@ Begin
     IR_RETFIN : CB($C3);
     IR_CALLIMP :
       Begin
-        N := I.B;
-        For K := 0 To N - 1 Do PushM(R_ESP, 8 * K);
+        { I.B : nombre d'arguments + 256 * place de la signature (DllSigMake).
+          Les arguments (empiles de gauche a droite) sont recopies dans
+          l'ordre de C (le premier a l'adresse basse), un float ramene a
+          4 octets ; I.C = 1 : stdcall (l'appele depile ses arguments) }
+        N := I.B And 255;
+        Sg := I.B Shr 8;
+        Tot := 0;
+        For K := 0 To N - 1 Do Tot := Tot + 4 * DllISz(ImpSigB.P^[Sg + 1 + K]);
+        Ofs := 0; Psh := 0;
+        For K := N - 1 DownTo 0 Do
+        Begin
+          F := ImpSigB.P^[Sg + 1 + K];
+          If F And $80 <> 0 Then
+          Begin
+            Fld8(R_ESP, Ofs + Psh);
+            SubEsp(4);
+            Fstp4(R_ESP, 0);
+            Inc(Psh, 4);
+          End
+          Else
+            For Sz := (F And $7F) - 1 DownTo 0 Do
+            Begin
+              PushM(R_ESP, Ofs + 4 * Sz + Psh);
+              Inc(Psh, 4);
+            End;
+          Ofs := Ofs + 4 * DllISz(F);
+        End;
         CB($FF); ModAbs(2, FX_IMP, I.A, 0);
-        If I.C = 1 Then AddEsp(4 * N) Else AddEsp(8 * N);
-        PushResult(I.D);
+        If I.C = 1 Then AddEsp(Tot) Else AddEsp(Tot + Psh);
+        { char, bool, short rendus dans AL ou AX : etendus a EAX }
+        Case ImpSigB.P^[Sg] Of
+          1 : Begin CB($0F); CB($BE); CB($C0); End;
+          2 : Begin CB($0F); CB($B6); CB($C0); End;
+          3 : Begin CB($0F); CB($BF); CB($C0); End;
+          4 : Begin CB($0F); CB($B7); CB($C0); End;
+        End;
+        { double et float : ST0 du coprocesseur }
+        If I.D = VK_R8 Then
+        Begin
+          SubEsp(8);
+          Fstp8(R_ESP, 0);
+        End
+        Else PushResult(I.D);
       End;
     IR_ENTRYOS :
       Begin
@@ -8817,6 +9301,96 @@ Begin
   ListOn := Opt.Listing Or Opt.AsmOut;
 End;
 
+{ ---------------- DLL Windows : points d'entree (demande 229) ---------------- }
+{ Les fonctions de CPPC empilent leurs arguments de gauche a droite, l'appele  }
+{ les depile, EBX ESI EDI ne sont pas gardes et le mot de controle du         }
+{ coprocesseur vaut 027Fh. Un point d'entree exporte suit la convention de C  }
+{ (cdecl) ou stdcall : il garde EBX ESI EDI EBP et le mot de controle de      }
+{ l'appelant, recopie les arguments dans l'ordre de CPPC (un float devient    }
+{ double), appelle la fonction, vide les tampons de stdio de la DLL, rend     }
+{ un double dans ST0, efface les exceptions du coprocesseur (FNCLEX) avant de }
+{ rendre le mot de controle de l'appelant (qui peut les demasquer).           }
+
+Procedure GenExportThunk(P : PFunc);
+Var J, D, Sg, WOfs : LongInt;
+Begin
+  PushR(R_EBP); MovRR(R_EBP, R_ESP);
+  PushR(R_EBX); PushR(R_ESI); PushR(R_EDI);
+  SubEsp(4); OpM($D9, 7, R_ESP, 0);                 { fnstcw [ebp-16] }
+  PushImm($027F); OpM($D9, 5, R_ESP, 0); AddEsp(4); { fldcw 027Fh }
+  CB($FC);                                          { cld }
+  WOfs := 8;
+  For J := 0 To P^.ExpN - 1 Do
+  Begin
+    Sg := ImpSigB.P^[P^.ExpSig + 1 + J];
+    If Sg And $80 <> 0 Then
+    Begin
+      Fld4(R_EBP, WOfs);
+      SubEsp(8);
+      Fstp8(R_ESP, 0);
+      WOfs := WOfs + 4;
+    End
+    Else
+    Begin
+      For D := (Sg And $7F) - 1 DownTo 0 Do PushM(R_EBP, WOfs + 4 * D);
+      WOfs := WOfs + 4 * (Sg And $7F);
+    End;
+  End;
+  CallFn(P^.Target);
+  PushR(R_EDX); PushR(R_EAX);
+  CallFn(DllFlushFn);
+  If ImpSigB.P^[P^.ExpSig] = 5 Then Fld8(R_ESP, 0);   { double : ST0 }
+  PopR(R_EAX); PopR(R_EDX);
+  CB($DB); CB($E2);                                 { fnclex }
+  OpM($D9, 5, R_EBP, -16);                          { fldcw [ebp-16] }
+  LeaR(R_ESP, R_EBP, -12);
+  PopR(R_EDI); PopR(R_ESI); PopR(R_EBX); PopR(R_EBP);
+  If (P^.ExpConv = 1) And (WOfs > 8) Then Begin CB($C2); CW(WOfs - 8); End
+  Else CB($C3);
+End;
+
+{ DllEntryPoint(instance, raison, reserve), stdcall : a l'attachement
+  (raison 1), initialisation du support d'execution et des variables
+  globales des unites ; puis DllMain s'il existe (sinon TRUE) ; au
+  detachement (raison 0), destructeurs des objets globaux et atexit }
+Procedure GenDllEntry(P : PFunc);
+Var L1, L2, J : LongInt;
+Begin
+  L1 := NewLabel; L2 := NewLabel;
+  PushR(R_EBP); MovRR(R_EBP, R_ESP);
+  PushR(R_EBX); PushR(R_ESI); PushR(R_EDI);
+  SubEsp(4); OpM($D9, 7, R_ESP, 0);                 { fnstcw [ebp-16] }
+  PushImm($027F); OpM($D9, 5, R_ESP, 0); AddEsp(4); { fldcw 027Fh }
+  CB($FC);
+  MovRM(R_EAX, R_EBP, 12);
+  AluRI(7, R_EAX, 1);                               { cmp eax, 1 }
+  JccL(X_NE, L1);
+  LeaR(R_EAX, R_EBP, 0);
+  CB($A3); AddFix(False, CodeB.Len, FX_BSS, 0); CD(StartB + 12);   { haut de la pile }
+  CallFn(DllInitFn);
+  For J := 0 To DllInitCnt - 1 Do CallFn(DllInitL^[J]);
+  LabDef(L1);
+  If P^.Target > 0 Then
+  Begin
+    PushM(R_EBP, 8); PushM(R_EBP, 12); PushM(R_EBP, 16);
+    CallFn(P^.Target);
+  End
+  Else MovRI(R_EAX, 1);
+  PushR(R_EAX);
+  MovRM(R_ECX, R_EBP, 12);
+  TestRR(R_ECX, R_ECX);
+  JccL(X_NE, L2);
+  CallFn(DllExitFn);
+  LabDef(L2);
+  CallFn(DllFlushFn);
+  PopR(R_EAX);
+  CB($DB); CB($E2);                                 { fnclex }
+  OpM($D9, 5, R_EBP, -16);                          { fldcw [ebp-16] }
+  LeaR(R_ESP, R_EBP, -12);
+  PopR(R_EDI); PopR(R_ESI); PopR(R_EBX); PopR(R_EBP);
+  CB($C2); CW(12);
+End;
+
 Procedure BackendFunc(F : LongInt);
 Var P : PFunc; I, K, Pos : LongInt;
 Begin
@@ -8841,6 +9415,8 @@ Begin
         CB($81); CB($6C); CB($24); CB($04); CD(P^.Frame);   { sub dword [esp+4], ajustement }
         CB($E9); AddFix(False, CodeB.Len, FX_REL32, P^.Target); CD(0);
       End;
+    FK_EXPORT : GenExportThunk(P);
+    FK_DLLENTRY : GenDllEntry(P);
   Else
     PushR(R_EBP);
     MovRR(R_EBP, R_ESP);
@@ -9001,13 +9577,43 @@ Procedure OD(V : LongInt); Begin BufD(OutB, V); End;
 Procedure OPad(N : LongInt); Begin While OutB.Len < N Do BufB(OutB, 0); End;
 Procedure OStr(Const S : String); Begin BufStr(OutB, S); End;
 
-Procedure WritePE;
-Var CodeRVA, DataRVA, IdRVA, ImgSize, I, J, K, V, P, NDll, HdrSize : LongInt;
-    CodeRaw, DataRaw, IdRaw, CodeFile, DataFile, IdFile : LongInt;
-    IdB : TBuf; DllNames : Array[0..15] Of LongInt; DllOf : PLongArr;
-    DescOfs, IltOfs, IatOfs, NameOfs : LongInt; HintOfs : PLongArr; IatPos : PLongArr;
-    DataLen : LongInt;
+{ tri croissant d'un tableau d'entiers (tri de Shell) }
+Procedure SortLongs(A : PLongArr; N : LongInt);
+Var G, I, J, V : LongInt;
 Begin
+  G := 1;
+  While G < N Div 3 Do G := G * 3 + 1;
+  While G >= 1 Do
+  Begin
+    For I := G To N - 1 Do
+    Begin
+      V := A^[I];
+      J := I;
+      While (J >= G) And (A^[J - G] > V) Do
+      Begin
+        A^[J] := A^[J - G];
+        J := J - G;
+      End;
+      A^[J] := V;
+    End;
+    G := G Div 3;
+  End;
+End;
+
+{ Fichier PE : .text (code), .data (donnees, puis zone a zero), .idata
+  (importations), .edata (exportations, DLL seulement), .reloc
+  (relocalisations de base IMAGE_REL_BASED_HIGHLOW de chaque adresse
+  absolue du code et des donnees : une DLL est relogee si sa base est
+  prise ; OS2-Zero reloge aussi un programme de plus de 4 Mo). }
+Procedure WritePE;
+Var CodeRVA, DataRVA, IdRVA, EdRVA, RelRVA, ImgSize, I, J, K, V, P, NDll, HdrSize, ImgBase, NSec : LongInt;
+    CodeRaw, DataRaw, IdRaw, EdRaw, RelRaw, CodeFile, DataFile, IdFile, EdFile, RelFile : LongInt;
+    IdB, EdB, RelB : TBuf; DllNames : Array[0..15] Of LongInt; DllOf : PLongArr;
+    DescOfs, IltOfs, IatOfs, NameOfs : LongInt; HintOfs : PLongArr; IatPos : PLongArr;
+    DataLen, NRel, NFunc, Pg, Blk, EatOfs, NptOfs, OrdOfs : LongInt; RelA, Order, Slot : PLongArr;
+    DllN : String;
+Begin
+  If Opt.Dll Then ImgBase := Opt.ImageBase Else ImgBase := $400000;
   { DLL importees }
   NDll := 0;
   GetMem(DllOf, (ImpCnt + 1) * 4);
@@ -9017,7 +9623,11 @@ Begin
   Begin
     K := -1;
     For J := 0 To NDll - 1 Do If DllNames[J] = ImpDll^[I] Then K := J;
-    If K < 0 Then Begin DllNames[NDll] := ImpDll^[I]; K := NDll; Inc(NDll); End;
+    If K < 0 Then
+    Begin
+      If NDll > 15 Then Begin ErrorNoPos('plus de 16 DLL import' + #130 + 'es'); Exit; End;
+      DllNames[NDll] := ImpDll^[I]; K := NDll; Inc(NDll);
+    End;
     DllOf^[I] := K;
   End;
   CodeRVA := $1000;
@@ -9047,7 +9657,9 @@ Begin
   Begin
     BufAlign(IdB, 2);
     NameOfs := IdB.Len;
-    BufStr(IdB, NameOf(DllNames[J]) + '.DLL');
+    DllN := NameOf(DllNames[J]);
+    If UpStr(Copy(DllN, Length(DllN) - 3, 4)) <> '.DLL' Then DllN := DllN + '.DLL';
+    BufStr(IdB, DllN);
     BufB(IdB, 0);
     BufPutD(IdB, DescOfs + J * 20, IdRVA + IltOfs + P * 4);
     BufPutD(IdB, DescOfs + J * 20 + 12, IdRVA + NameOfs);
@@ -9062,19 +9674,98 @@ Begin
       End;
     Inc(P);   { zero de fin }
   End;
-  ImgSize := IdRVA + AlignUp(IdB.Len + 1, $1000);
-  CodeVA := $400000 + CodeRVA;
-  DataVA := $400000 + DataRVA;
+  EdRVA := IdRVA + AlignUp(IdB.Len + 1, $1000);
+  { section des exportations (DLL) : repertoire, adresses (EAT), noms tries
+    (ordre des octets, pour la recherche dichotomique de Windows),
+    ordinaux, nom de la DLL, noms }
+  BufInit(EdB);
+  If Opt.Dll And (ExpCnt > 0) Then
+  Begin
+    GetMem(Order, (ExpCnt + 1) * 4);
+    For I := 0 To ExpCnt - 1 Do Order^[I] := I + 1;
+    For I := 1 To ExpCnt - 1 Do
+    Begin
+      V := Order^[I];
+      J := I;
+      While (J > 0) And (ExpNm[Order^[J - 1]] > ExpNm[V]) Do
+      Begin
+        Order^[J] := Order^[J - 1];
+        Dec(J);
+      End;
+      Order^[J] := V;
+    End;
+    { ordinaux : ceux du .DEF, puis les places libres dans l'ordre des noms }
+    NFunc := ExpCnt;
+    For I := 1 To ExpCnt Do If ExpOrd[I] > NFunc Then NFunc := ExpOrd[I];
+    GetMem(Slot, (NFunc + 1) * 4);
+    For I := 0 To NFunc - 1 Do Slot^[I] := 0;
+    For I := 1 To ExpCnt Do
+      If ExpOrd[I] > 0 Then
+      Begin
+        If Slot^[ExpOrd[I] - 1] <> 0 Then ErrorNoPos('ordinal ' + IStr(ExpOrd[I]) + ' donn' + #130 + ' deux fois (.DEF)');
+        Slot^[ExpOrd[I] - 1] := I;
+      End;
+    K := 0;
+    For J := 0 To ExpCnt - 1 Do
+    Begin
+      I := Order^[J];
+      If ExpOrd[I] = 0 Then
+      Begin
+        While Slot^[K] <> 0 Do Inc(K);
+        Slot^[K] := I;
+        ExpOrd[I] := K + 1;
+      End;
+    End;
+    BufZero(EdB, 40);
+    EatOfs := EdB.Len;
+    BufZero(EdB, NFunc * 4);
+    NptOfs := EdB.Len;
+    BufZero(EdB, ExpCnt * 4);
+    OrdOfs := EdB.Len;
+    BufZero(EdB, ExpCnt * 2);
+    BufAlign(EdB, 4);
+    NameOfs := EdB.Len;
+    If DefLib <> '' Then DllN := DefLib + '.DLL' Else DllN := UpStr(FileBase(Opt.OutFile));
+    BufStr(EdB, DllN);
+    BufB(EdB, 0);
+    BufPutD(EdB, 12, EdRVA + NameOfs);
+    BufPutD(EdB, 16, 1);
+    BufPutD(EdB, 20, NFunc);
+    BufPutD(EdB, 24, ExpCnt);
+    BufPutD(EdB, 28, EdRVA + EatOfs);
+    BufPutD(EdB, 32, EdRVA + NptOfs);
+    BufPutD(EdB, 36, EdRVA + OrdOfs);
+    For J := 0 To ExpCnt - 1 Do
+    Begin
+      I := Order^[J];
+      BufPutD(EdB, NptOfs + J * 4, EdRVA + EdB.Len);
+      BufPutW(EdB, OrdOfs + J * 2, ExpOrd[I] - 1);
+      BufStr(EdB, ExpNm[I]);
+      BufB(EdB, 0);
+      If ExpFnI[I] > 0 Then V := CodeRVA + Fn^[ExpFnI[I]]^.Code
+      Else If ExpStor[I] = 1 Then V := DataRVA + AlignUp(DataB.Len, 16) + ExpOfs[I]
+      Else V := DataRVA + ExpOfs[I];
+      BufPutD(EdB, EatOfs + (ExpOrd[I] - 1) * 4, V);
+    End;
+    RelRVA := EdRVA + AlignUp(EdB.Len + 1, $1000);
+  End
+  Else RelRVA := EdRVA;
+  CodeVA := ImgBase + CodeRVA;
+  DataVA := ImgBase + DataRVA;
   BssVA := DataVA + AlignUp(DataB.Len, 16);
   ImpVA := 0;
-  { corrections absolues }
+  { corrections absolues, et leurs relocalisations }
   ApplyRel;
+  GetMem(RelA, (FixCnt + 1) * 4);
+  NRel := 0;
   For I := 0 To FixCnt - 1 Do
   Begin
     If Fix^[I].Kind = FX_REL32 Then Continue;
+    If Fix^[I].InData Then RelA^[NRel] := DataRVA + Fix^[I].Ofs Else RelA^[NRel] := CodeRVA + Fix^[I].Ofs;
+    Inc(NRel);
     If Fix^[I].Kind = FX_IMP Then
     Begin
-      V := $400000 + IdRVA + IatPos^[Fix^[I].Target];
+      V := ImgBase + IdRVA + IatPos^[Fix^[I].Target];
       If Fix^[I].InData Then BufPutD(DataB, Fix^[I].Ofs, V) Else BufPutD(CodeB, Fix^[I].Ofs, V);
       Continue;
     End;
@@ -9083,13 +9774,39 @@ Begin
     Else
       BufPutD(CodeB, Fix^[I].Ofs, FixTarget(Fix^[I], BufGetD(CodeB, Fix^[I].Ofs)));
   End;
+  { .reloc : un bloc par page de 4 Ko (page, taille, entrees 3000h + decalage) }
+  SortLongs(RelA, NRel);
+  BufInit(RelB);
+  I := 0;
+  While I < NRel Do
+  Begin
+    Pg := RelA^[I] And Not $FFF;
+    Blk := RelB.Len;
+    BufD(RelB, Pg);
+    BufD(RelB, 0);
+    While (I < NRel) And ((RelA^[I] And Not $FFF) = Pg) Do
+    Begin
+      BufW(RelB, $3000 Or (RelA^[I] And $FFF));
+      Inc(I);
+    End;
+    If ((RelB.Len - Blk) And 3) <> 0 Then BufW(RelB, 0);
+    BufPutD(RelB, Blk + 4, RelB.Len - Blk);
+  End;
+  If RelB.Len = 0 Then Begin BufD(RelB, 0); BufD(RelB, 8); End;
+  ImgSize := RelRVA + AlignUp(RelB.Len + 1, $1000);
   HdrSize := $400;
   CodeRaw := AlignUp(CodeB.Len + 1, $200);
   DataRaw := AlignUp(DataB.Len + 1, $200);
   IdRaw := AlignUp(IdB.Len + 1, $200);
+  If EdB.Len > 0 Then EdRaw := AlignUp(EdB.Len + 1, $200) Else EdRaw := 0;
+  RelRaw := AlignUp(RelB.Len + 1, $200);
   CodeFile := HdrSize;
   DataFile := CodeFile + CodeRaw;
   IdFile := DataFile + DataRaw;
+  EdFile := IdFile + IdRaw;
+  RelFile := EdFile + EdRaw;
+  NSec := 4;
+  If EdB.Len > 0 Then NSec := 5;
   BufInit(OutB);
   { en-tete MZ }
   OW($5A4D); OW($90); OW(3); OW(0); OW(4); OW(0); OW($FFFF); OW(0); OW($B8); OW(0);
@@ -9100,22 +9817,25 @@ Begin
   OB($B8); OW($4C01); OB($CD); OB($21);
   OStr('Ce programme exige Windows ou OS2-Zero.'#13#10'$');
   OPad($80);
-  { PE }
+  { PE : machine 386, sections ; executable, 32 bits (+ DLL) }
   OD($00004550);
-  OW($14C); OW(3); OD(0); OD(0); OD(0); OW($E0); OW($0103);
+  OW($14C); OW(NSec); OD(0); OD(0); OD(0); OW($E0);
+  If Opt.Dll Then OW($2102) Else OW($0102);
   { en-tete optionnel }
   OW($10B); OB(1); OB(0);
-  OD(CodeRaw); OD(DataRaw + IdRaw); OD(0);
+  OD(CodeRaw); OD(DataRaw + IdRaw + EdRaw + RelRaw); OD(0);
   OD(CodeRVA + EntryCode); OD(CodeRVA); OD(DataRVA);
-  OD($400000); OD($1000); OD($200);
+  OD(ImgBase); OD($1000); OD($200);
   OW(4); OW(0); OW(0); OW(0); OW(4); OW(0); OD(0);
   OD(ImgSize); OD(HdrSize); OD(0);
   OW(3); OW(0);
   OD(Opt.StackSize); OD($1000); OD($100000); OD($1000);
   OD(0); OD(16);
-  OD(0); OD(0);                                     { exportations }
+  If EdB.Len > 0 Then Begin OD(EdRVA); OD(EdB.Len); End Else Begin OD(0); OD(0); End;   { exportations }
   OD(IdRVA + DescOfs); OD((NDll + 1) * 20);         { importations }
-  For I := 2 To 11 Do Begin OD(0); OD(0); End;
+  For I := 2 To 4 Do Begin OD(0); OD(0); End;
+  OD(RelRVA); OD(RelB.Len);                         { relocalisations de base }
+  For I := 6 To 11 Do Begin OD(0); OD(0); End;
   OD(IdRVA + IatOfs); OD((ImpCnt + NDll) * 4);      { IAT }
   For I := 13 To 15 Do Begin OD(0); OD(0); End;
   { sections }
@@ -9125,14 +9845,28 @@ Begin
   OD(DataLen); OD(DataRVA); OD(DataRaw); OD(DataFile); OD(0); OD(0); OW(0); OW(0); OD($C0000040);
   OStr('.idata'); OB(0); OB(0);
   OD(IdB.Len); OD(IdRVA); OD(IdRaw); OD(IdFile); OD(0); OD(0); OW(0); OW(0); OD($C0000040);
+  If EdB.Len > 0 Then
+  Begin
+    OStr('.edata'); OB(0); OB(0);
+    OD(EdB.Len); OD(EdRVA); OD(EdRaw); OD(EdFile); OD(0); OD(0); OW(0); OW(0); OD($40000040);
+  End;
+  OStr('.reloc'); OB(0); OB(0);
+  OD(RelB.Len); OD(RelRVA); OD(RelRaw); OD(RelFile); OD(0); OD(0); OW(0); OW(0); OD($42000040);
   OPad(HdrSize);
-  BufNeed(OutB, CodeRaw + DataRaw + IdRaw);
+  BufNeed(OutB, CodeRaw + DataRaw + IdRaw + EdRaw + RelRaw);
   Move(CodeB.P^[0], OutB.P^[OutB.Len], CodeB.Len); OutB.Len := OutB.Len + CodeB.Len;
   OPad(DataFile);
   If DataB.Len > 0 Then Begin Move(DataB.P^[0], OutB.P^[OutB.Len], DataB.Len); OutB.Len := OutB.Len + DataB.Len; End;
   OPad(IdFile);
   Move(IdB.P^[0], OutB.P^[OutB.Len], IdB.Len); OutB.Len := OutB.Len + IdB.Len;
   OPad(IdFile + IdRaw);
+  If EdB.Len > 0 Then
+  Begin
+    Move(EdB.P^[0], OutB.P^[OutB.Len], EdB.Len); OutB.Len := OutB.Len + EdB.Len;
+    OPad(EdFile + EdRaw);
+  End;
+  Move(RelB.P^[0], OutB.P^[OutB.Len], RelB.Len); OutB.Len := OutB.Len + RelB.Len;
+  OPad(RelFile + RelRaw);
 End;
 
 { ---------------- fichier LX (OS/2) ---------------- }
@@ -13399,6 +14133,106 @@ Begin
   If (S^.Flags And (SF_LIB Or SF_TEMPLINST) = 0) And (InstDepth = 0) Then QueueFunc(S);
 End;
 
+{ ---------------- DLL Windows : signatures (demande 229) ---------------- }
+{ Signature d'une fonction importee ou exportee, rangee dans ImpSigB :    }
+{ [retour] puis un octet par parametre : nombre de mots de 32 bits ;      }
+{ +80h : float (double sur la pile d'evaluation, 4 octets pour la DLL).   }
+{ Retour : 0 rien, 1 movsx al, 2 movzx al, 3 movsx ax, 4 movzx ax,        }
+{ 5 double ou float (ST0 du coprocesseur) ; -1 : classe par valeur.       }
+
+Function DllArgCode(P : PType) : LongInt;
+Begin
+  If IsRef(P) Then DllArgCode := 1
+  Else If Unqual(P)^.Kind = TY_CLASS Then DllArgCode := 0
+  Else If Unqual(P)^.Kind = TY_FLOAT Then DllArgCode := $81
+  Else If VSize(P) = 8 Then DllArgCode := 2
+  Else DllArgCode := 1;
+End;
+
+Function DllRetCode(R : PType) : LongInt;
+Begin
+  DllRetCode := 0;
+  If (R = Nil) Or IsRef(R) Then Exit;
+  R := Unqual(R);
+  Case R^.Kind Of
+    TY_CHAR, TY_SCHAR : DllRetCode := 1;
+    TY_BOOL, TY_UCHAR : DllRetCode := 2;
+    TY_SHORT : DllRetCode := 3;
+    TY_USHORT, TY_WCHAR, TY_CHAR16 : DllRetCode := 4;
+    TY_FLOAT, TY_DOUBLE, TY_LDOUBLE : DllRetCode := 5;
+    TY_CLASS : DllRetCode := -1;
+  End;
+End;
+
+{ la fonction peut-elle passer par une DLL (pas de classe par valeur) ? }
+Function DllSigOk(FT : PType; Var Why : String) : Boolean;
+Var K : LongInt;
+Begin
+  DllSigOk := False;
+  If DllRetCode(FT^.Base) < 0 Then
+  Begin
+    Why := 'r' + #130 + 'sultat de classe par valeur';
+    Exit;
+  End;
+  For K := 0 To FT^.NP - 1 Do
+    If DllArgCode(FT^.PT^[K]) = 0 Then
+    Begin
+      Why := 'param' + #138 + 'tre de classe par valeur';
+      Exit;
+    End;
+  DllSigOk := True;
+End;
+
+{ range la signature des parametres declares ; rend sa place dans ImpSigB }
+Function DllSigMake(FT : PType) : LongInt;
+Var K : LongInt;
+Begin
+  DllSigMake := ImpSigB.Len;
+  BufB(ImpSigB, DllRetCode(FT^.Base) And 255);
+  For K := 0 To FT^.NP - 1 Do BufB(ImpSigB, DllArgCode(FT^.PT^[K]));
+End;
+
+{ fonction declaree __declspec(dllimport), ou declaree sans corps et
+  exportee par une DLL lue (ligne de commande, #pragma comment(lib)) :
+  elle est importee de cette DLL (S^.Imp) }
+Procedure DllImportDecl(S : PSym; Name : LongInt; FT : PType);
+Var DM, K : LongInt; M, Why : String;
+Begin
+  DM := DllMarks(Name);
+  If DM And DM_EXPORT <> 0 Then Exit;           { definie ici et exportee }
+  K := 0;
+  If DllExpCnt > 0 Then K := DllFindExport(NameOf(Name));
+  If (DM And DM_IMPORT = 0) And (K = 0) Then Exit;
+  If (TK = T_LBRC) Or (TK = T_COLON) Or (TK = K_TRY) Then
+  Begin
+    If DM And DM_IMPORT <> 0 Then
+      Err('fonction ' + NameOf(Name) + ' d' + #130 + 'clar' + #130 + 'e __declspec(dllimport) et d' + #130 + 'finie ici');
+    Exit;
+  End;
+  If Opt.Platform <> PL_WIN32 Then
+  Begin
+    If DM And DM_IMPORT <> 0 Then
+      Err('__declspec(dllimport) : importations de DLL r' + #130 + 'serv' + #130 + 'es ' + #133 + ' la cible Windows (/T:WIN)');
+    Exit;
+  End;
+  If K > 0 Then M := DllInName[K] Else M := PragmaLib;
+  { une DLL n'importe pas ses propres fonctions (ancienne copie sur le disque) }
+  If Opt.Dll And (M = DllModName(ChangeExt(Opt.OutFile, ''))) Then Exit;
+  If M = '' Then
+  Begin
+    Err('__declspec(dllimport) ' + NameOf(Name) + ' : DLL inconnue (donner NOM.DLL sur la ligne de commande ' +
+      'ou #pragma comment(lib, "NOM"))');
+    Exit;
+  End;
+  If Not DllSigOk(FT, Why) Then
+  Begin
+    Err('fonction import' + #130 + 'e ' + NameOf(Name) + ' : ' + Why + ' (passer un pointeur ou une r' + #130 + 'f' + #130 + 'rence)');
+    Exit;
+  End;
+  S^.Imp := ImportIndex(NameId(M), Name) + 1;
+  If DM And DM_STDCALL <> 0 Then S^.ImpConv := 1 Else S^.ImpConv := 0;
+End;
+
 Function DeclareFunc(Sc : PScope; Var DS : TDeclSpec; Var DN : TDeclName; FT : PType) : PSym;
 Var S, Old : PSym; Target, OwnerCls : PScope; Fl, I : LongInt; PT : TTypeArr; Member : Boolean;
     Ret : PType;
@@ -13499,7 +14333,9 @@ Begin
   Begin
     S^.Imp := ImportIndex(DS.ImpDll, DN.Name) + 1;
     S^.ImpConv := DS.ImpConv;
-  End;
+  End
+  Else If (Fl And (SF_LIB Or SF_MEMBER) = 0) And (Target = GlobalScope) And Not InstFunc Then
+    DllImportDecl(S, DN.Name, FT);
   S^.Intr := DS.Intr;
   If DN.Scope <> Nil Then S^.BodyScope := DN.Scope Else S^.BodyScope := Sc;
   If DS.IsFriend Then S^.BodyScope := Sc;
@@ -14379,6 +15215,9 @@ End;
 Procedure DeclareGlobalVar(Sc : PScope; Var DS : TDeclSpec; Var DN : TDeclName; T : PType);
 Var S, Old : PSym; Init : PNode; Kind : LongInt; Target : PScope; V : Int64; Def : Boolean;
 Begin
+  If (DllMarks(DN.Name) And DM_IMPORT <> 0) And Not FileIsLib Then
+    Err('variable ' + NameOf(DN.Name) + ' : __declspec(dllimport) ne vaut que pour les fonctions ' +
+      '(lire la variable par une fonction export' + #130 + 'e, ou GetProcAddress)');
   Target := Sc;
   While Target^.Kind = SC_TMPL Do Target := Target^.Parent;
   Old := Nil;
@@ -19121,6 +19960,8 @@ Begin
   End;
   If (F <> Nil) And (F^.Imp > 0) Then
   Begin
+    { signature (DllSigMake) : arguments en trop (...) selon leur type }
+    GOfs := DllSigMake(FT);
     A := N^.Args;
     K := 0;
     While A <> Nil Do
@@ -19129,12 +19970,16 @@ Begin
       Else
       Begin
         GenVal(A);
-        If K < FT^.NP Then GenConvert(A^.Ty, FT^.PT^[K]);
+        If K < FT^.NP Then GenConvert(A^.Ty, FT^.PT^[K])
+        Else If VSize(A^.Ty) = 8 Then BufB(ImpSigB, 2)
+        Else If ClassOf(A^.Ty) <> Nil Then ErrN(A, 'argument de classe par valeur vers une fonction de DLL')
+        Else BufB(ImpSigB, 1);
       End;
       A := A^.Next;
       Inc(K);
     End;
-    Emit4(IR_CALLIMP, F^.Imp - 1, K, F^.ImpConv, VK);
+    If K > 255 Then ErrN(N, 'trop d''arguments pour une fonction de DLL');
+    Emit4(IR_CALLIMP, F^.Imp - 1, (K And 255) Or (GOfs Shl 8), F^.ImpConv, VK);
     Exit;
   End;
   { adresse du resultat (classe) : empilee en premier }
@@ -22316,7 +23161,10 @@ Begin
       E := ConvertTo(E, Unqual(T), False);
       GenVal(E);
       GenConvert(E^.Ty, T);
-      Emit(IR_STLOC, G.RetSlot, MemOf(T), MemSizeOf(T));
+      { float : rendu comme double (EDX:EAX, comme le lit l'appelant) ; ranger
+        4 octets laissait la moitie haute indefinie (demande 229) }
+      If Unqual(T)^.Kind = TY_FLOAT Then Emit(IR_STLOC, G.RetSlot, M_R8, 8)
+      Else Emit(IR_STLOC, G.RetSlot, MemOf(T), MemSizeOf(T));
     End;
   End
   Else If (Unqual(T)^.Kind <> TY_VOID) And (G.FS <> Nil) And (G.FS^.Flags And (SF_CTOR Or SF_DTOR) = 0) Then
@@ -23627,6 +24475,18 @@ Begin
   NmStdcall := NameId('__stdcall');
   NmAttr := NameId('__attribute__');
   NmDeclspec := NameId('__declspec');
+  DmNmDeclspec := NmDeclspec;
+  DmNmStdcall := NmStdcall;
+  NmDllExport := NameId('dllexport');
+  NmDllImport := NameId('dllimport');
+  NmExport1 := NameId('_export');
+  NmExport2 := NameId('__export');
+  NmStdcall1 := NameId('_stdcall');
+  NmPascal0 := NameId('pascal');
+  NmPascal1 := NameId('_pascal');
+  NmPascal2 := NameId('__pascal');
+  NmDllMain := NameId('DllMain');
+  NmDllEntry := NameId('DllEntryPoint');
   NmNullptrT := NameId('nullptr_t');
   NmExpect := NameId('__builtin_expect');
 End;
@@ -23812,7 +24672,8 @@ Var I : LongInt; Changed : Boolean;
 Begin
   Changed := False;
   For I := 1 To FnCnt Do
-    If (Fn^[I]^.Code < 0) And ((Fn^[I]^.Kind = FK_RT) Or (Fn^[I]^.Kind = FK_THUNK) Or (Fn^[I]^.Kind = FK_ITHUNK)) Then
+    If (Fn^[I]^.Code < 0) And ((Fn^[I]^.Kind = FK_RT) Or (Fn^[I]^.Kind = FK_THUNK) Or (Fn^[I]^.Kind = FK_ITHUNK) Or
+      (Fn^[I]^.Kind = FK_EXPORT) Or (Fn^[I]^.Kind = FK_DLLENTRY)) Then
     Begin
       BackendFunc(I);
       Changed := True;
@@ -23892,6 +24753,168 @@ Begin
   PrgSet(4, 20 + (50 * I) Div SrcCnt);
 End;
 
+{ ---------------- DLL Windows (demande 229) ---------------- }
+{ Une DLL n'a pas de main : ses racines sont les fonctions et variables  }
+{ exportees (__declspec(dllexport), _export, fichier .DEF), DllMain (ou  }
+{ DllEntryPoint) et les initialisations des unites. Chaque fonction      }
+{ exportee recoit un point d'entree FK_EXPORT (convention de C ou        }
+{ stdcall), la DLL un point d'entree FK_DLLENTRY.                        }
+
+Procedure DllAddExport(Const Ext : String; S : PSym; Ord_ : LongInt);
+Var I, F, T, St : LongInt; Why : String; FT : PType;
+Begin
+  F := 0; St := 0;
+  If S^.Kind = SK_FUNC Then
+  Begin
+    FT := S^.Ty;
+    If Not DllSigOk(FT, Why) Then
+    Begin
+      ErrorAt(S^.Ln, S^.Cl, 'fonction export' + #130 + 'e ' + Ext + ' : ' + Why + ' (passer un pointeur ou une r' + #130 + 'f' + #130 + 'rence)');
+      Exit;
+    End;
+    If FT^.Variadic Then
+    Begin
+      ErrorAt(S^.Ln, S^.Cl, 'fonction export' + #130 + 'e ' + Ext + ' : arguments variables (...) non pris en charge');
+      Exit;
+    End;
+    F := FnOfSym(S);
+    { la meme fonction (vue dans deux unites) : une seule exportation }
+    For I := 1 To ExpCnt Do
+      If (ExpFnI[I] > 0) And (Fn^[ExpFnI[I]]^.Target = F) Then Exit;
+  End
+  Else
+  Begin
+    GlobalStorage(S);
+    If S^.Stor = ST_BSS Then St := 1;
+    For I := 1 To ExpCnt Do
+      If (ExpFnI[I] = 0) And (ExpStor[I] = St) And (ExpOfs[I] = S^.Ofs) Then Exit;
+  End;
+  For I := 1 To ExpCnt Do
+    If ExpNm[I] = Ext Then
+    Begin
+      ErrorAt(S^.Ln, S^.Cl, 'deux exportations portent le nom ' + Ext +
+        ' (fonctions surcharg' + #130 + 'es : extern "C" ou noms du fichier .DEF)');
+      Exit;
+    End;
+  If ExpCnt >= MAX_DEFEXP Then
+  Begin
+    ErrorNoPos('trop d''exportations');
+    Exit;
+  End;
+  Inc(ExpCnt);
+  ExpNm[ExpCnt] := Ext;
+  ExpOrd[ExpCnt] := Ord_;
+  ExpStor[ExpCnt] := St;
+  ExpOfs[ExpCnt] := 0;
+  ExpFnI[ExpCnt] := 0;
+  If F > 0 Then
+  Begin
+    T := FuncNew(FK_EXPORT);
+    Fn^[T]^.Target := F;
+    Fn^[T]^.Name := Copy('export$' + Ext, 1, 63);
+    Fn^[T]^.ExpSig := DllSigMake(FT);
+    Fn^[T]^.ExpN := FT^.NP;
+    If DllMarks(S^.Name) And DM_STDCALL <> 0 Then Fn^[T]^.ExpConv := 1 Else Fn^[T]^.ExpConv := 0;
+    ExpFnI[ExpCnt] := T;
+  End
+  Else ExpOfs[ExpCnt] := S^.Ofs;
+End;
+
+{ exporte les definitions globales du nom N (fonctions avec corps,
+  variables) ; faux s'il n'y en a aucune }
+Function DllExportName(N : LongInt; Const Ext : String; Ord_ : LongInt) : Boolean;
+Var I : LongInt; S : PSym; Found : Boolean;
+Begin
+  Found := False;
+  For I := 1 To SrcCnt Do
+  Begin
+    If TUGlobal[I] = Nil Then Continue;
+    S := ResolveAlias(LookupInNs(TUGlobal[I], N, 0));
+    While S <> Nil Do
+    Begin
+      If (S^.Name = N) And (S^.Scope = TUGlobal[I]) Then
+      Begin
+        If (S^.Kind = SK_FUNC) And HasBody(S) And (S^.Flags And (SF_MEMBER Or SF_LIB) = 0) Then
+        Begin
+          DllAddExport(Ext, S, Ord_);
+          Found := True;
+        End
+        Else If (S^.Kind = SK_VAR) And (S^.Flags And SF_LIB = 0) Then
+        Begin
+          DllAddExport(Ext, S, Ord_);
+          Found := True;
+        End;
+      End;
+      If S^.Kind <> SK_FUNC Then Break;
+      S := S^.Over;
+    End;
+  End;
+  DllExportName := Found;
+End;
+
+{ DllMain ou DllEntryPoint (avec corps) ; Nil s'il n'y en a pas }
+Function DllFindMain : PSym;
+Var I, K, N : LongInt; S : PSym;
+Begin
+  DllFindMain := Nil;
+  For K := 1 To 2 Do
+  Begin
+    If K = 1 Then N := NmDllMain Else N := NmDllEntry;
+    For I := 1 To SrcCnt Do
+    Begin
+      If TUGlobal[I] = Nil Then Continue;
+      S := LookupInNs(TUGlobal[I], N, 0);
+      While S <> Nil Do
+      Begin
+        If (S^.Kind = SK_FUNC) And (S^.Name = N) And HasBody(S) And (S^.Scope = TUGlobal[I]) Then
+        Begin
+          DllFindMain := S;
+          Exit;
+        End;
+        S := S^.Over;
+      End;
+    End;
+  End;
+End;
+
+Procedure BuildDll;
+Var I : LongInt; M : PSym; F : LongInt;
+Begin
+  ExpCnt := 0;
+  If DefName <> '' Then DefRead(DefName);
+  { fichier .DEF : noms externes et ordinaux }
+  For I := 1 To DefCnt Do
+    If Not DllExportName(NameId(DefInt[I]), DefExt[I], DefOrd[I]) Then
+      ErrorNoPos(FileBase(DefName) + ' : EXPORTS ' + DefInt[I] + ' : aucune fonction ni variable globale de ce nom');
+  { marques du source }
+  For I := 1 To DllMarkCnt Do
+    If DllMarkF[I] And DM_EXPORT <> 0 Then
+      If Not DllExportName(DllMarkN[I], NameOf(DllMarkN[I]), 0) Then
+        WarnNoPos(NameOf(DllMarkN[I]) + ' : marqu' + #130 + ' pour l''exportation mais sans d' + #130 + 'finition globale');
+  If (ExpCnt = 0) And (ErrCnt = 0) Then
+    WarnNoPos('la DLL n''exporte rien (__declspec(dllexport), _export ou fichier .DEF)');
+  { point d'entree : DllMain(instance, raison, reserve) s'il existe }
+  F := 0;
+  M := DllFindMain;
+  If M <> Nil Then
+  Begin
+    If (M^.Ty^.NP <> 3) Or (RetVK(M^.Ty) <> VK_I4) Then
+      ErrorAt(M^.Ln, M^.Cl, NameOf(M^.Name) + ' doit ' + #136 + 'tre : BOOL WINAPI ' + NameOf(M^.Name) +
+        '(HINSTANCE, DWORD, LPVOID)')
+    Else F := FnOfSym(M);
+  End;
+  DllInitFn := RtLibFn('__cppc_init');
+  DllExitFn := RtLibFn('__cppc_dllexit');
+  DllFlushFn := RtLibFn('__cppc_dllflush');
+  DllInitCnt := ExtraCnt;
+  GetMem(DllInitL, (ExtraCnt + 1) * 4);
+  For I := 0 To ExtraCnt - 1 Do DllInitL^[I] := ExtraInit^[I];
+  EntryFn := FuncNew(FK_DLLENTRY);
+  Fn^[EntryFn]^.Name := 'DllEntryPoint';
+  Fn^[EntryFn]^.Target := F;
+  Fn^[EntryFn]^.Done := True;
+End;
+
 Procedure Compile;
 Var I : LongInt; M : PSym; Nm : String; Changed : Boolean;
 Begin
@@ -23909,6 +24932,7 @@ Begin
   If Opt.OutFile = '' Then
   Begin
     If Opt.Platform = PL_LINUX Then Opt.OutFile := ChangeExt(SrcName[1], '')
+    Else If Opt.Dll Then Opt.OutFile := ChangeExt(SrcName[1], '.DLL')
     Else Opt.OutFile := ChangeExt(SrcName[1], '.EXE');
   End;
   NoChecks := Opt.NoChecks;
@@ -23941,13 +24965,22 @@ Begin
   If Opt.SyntaxOnly Then Finish(True);
   { edition des liens }
   PrgSet(5, 80);
-  M := FindMain;
-  If M = Nil Then
+  If Opt.Dll Then
   Begin
-    ErrorNoPos('fonction main absente');
-    FailNow;
+    { DLL Windows : exportations et point d'entree }
+    BuildDll;
+    If ErrCnt > 0 Then FailNow;
+  End
+  Else
+  Begin
+    M := FindMain;
+    If M = Nil Then
+    Begin
+      ErrorNoPos('fonction main absente');
+      FailNow;
+    End;
+    GenEntry(M);
   End;
-  GenEntry(M);
   Repeat
     ProcessWork;
     Changed := CompileRtFuncs;
@@ -23995,8 +25028,13 @@ Begin
   HelpLine('Usage : CPPC [options] programme.cpp [autres.cpp ...]   (options / ou -)');
   HelpLine(' /T:OS2         ex' + #130 + 'cutable LX 32 bits pour OS/2 et OS2-Zero (d' + #130 + 'faut)');
   HelpLine(' /T:WIN         ex' + #130 + 'cutable PE 32 bits pour Windows (console) et OS2-Zero');
+  HelpLine(' /T:WINDLL      DLL PE 32 bits pour Windows et OS2-Zero (aussi /DLL ; NOM.DLL)');
   HelpLine(' /T:DOS         ex' + #130 + 'cutable MZ 8086 pour MS-DOS (mod' + #138 + 'le 16 bits)');
   HelpLine(' /O:fichier     nom de l''ex' + #130 + 'cutable (d' + #130 + 'faut : nom du premier source)');
+  HelpLine(' DLL : exportations par __declspec(dllexport), _export ou un fichier .DEF');
+  HelpLine('       (EXPORTS ; /DEF:fichier), DllMain facultatif, /BASE:adresse (d' + #130 + 'faut');
+  HelpLine('       10000000h). Client : NOM.DLL (ou NOM.LIB) sur la ligne de commande, ou');
+  HelpLine('       #pragma comment(lib, "NOM"), ou __import("NOM", 1) ; <windows.h>');
   HelpLine(' /I:r' + #130 + 'p         r' + #130 + 'pertoire des #include "...", r' + #130 + 'p' + #130 + 'table, ou /I:A;B');
   HelpLine(' /D:NOM[=val]   d' + #130 + 'finit une macro (r' + #130 + 'p' + #130 + 'table)');
   HelpLine(' /E             pr' + #130 + 'traitement seulement (sortie standard)');
@@ -24062,6 +25100,32 @@ Begin
   End;
 End;
 
+{ /BASE: : hexadecimal (10000000h, 0x10000000, $10000000) ou decimal,
+  multiple de 64 Ko }
+Function BaseArg(S : String; Var V : LongInt) : Boolean;
+Var R, I, D : LongInt; Hex : Boolean; U : String;
+Begin
+  BaseArg := False;
+  U := UpStr(S);
+  Hex := False;
+  If (Length(U) > 2) And (Copy(U, 1, 2) = '0X') Then Begin U := Copy(U, 3, 255); Hex := True; End
+  Else If (Length(U) > 1) And (U[1] = '$') Then Begin U := Copy(U, 2, 255); Hex := True; End
+  Else If (Length(U) > 1) And (U[Length(U)] = 'H') Then Begin U := Copy(U, 1, Length(U) - 1); Hex := True; End;
+  If (U = '') Or (Length(U) > 10) Then Exit;
+  R := 0;
+  For I := 1 To Length(U) Do
+  Begin
+    If (U[I] >= '0') And (U[I] <= '9') Then D := Ord(U[I]) - 48
+    Else If Hex And (U[I] >= 'A') And (U[I] <= 'F') Then D := Ord(U[I]) - 55
+    Else Exit;
+    If Hex Then R := (R Shl 4) Or D Else R := R * 10 + D;
+  End;
+  If (R And $FFFF) <> 0 Then Exit;
+  If (R = 0) Or (R < 0) Then Exit;
+  V := R;
+  BaseArg := True;
+End;
+
 Procedure ParseArgs;
 Var I : LongInt; A, U, V : String; P : LongInt; TcSub : Boolean;
 Begin
@@ -24071,6 +25135,7 @@ Begin
   Opt.Platform := PL_OS2;
   Opt.ErrorLimit := 100;
   Opt.StackSize := 1048576;
+  Opt.ImageBase := $10000000;
   SrcCnt := 0;
   For I := 1 To ParamCount Do
   Begin
@@ -24087,15 +25152,28 @@ Begin
       Else If (U = 'T') Or (U = 'TARGET') Or (U = 'PLATFORM') Or (U = 'P') Then
       Begin
         V := UpStr(V);
+        Opt.PlatSet := True;
         If (V = 'OS2') Or (V = 'OS/2') Or (V = 'LX') Then Opt.Platform := PL_OS2
         Else If (V = 'WIN') Or (V = 'WIN32') Or (V = 'WINDOWS') Or (V = 'PE') Then Opt.Platform := PL_WIN32
+        Else If (V = 'WINDLL') Or (V = 'DLL') Then Begin Opt.Platform := PL_WIN32; Opt.Dll := True; End
         Else If (V = 'DOS') Or (V = 'MSDOS') Or (V = 'MZ') Then Opt.Platform := PL_DOS
         Else If (V = 'LINUX') Or (V = 'ELF') Then Opt.Platform := PL_LINUX
-        Else UsageError('cible inconnue : ' + V + ' (OS2, WIN ou DOS)');
+        Else UsageError('cible inconnue : ' + V + ' (OS2, WIN, WINDLL ou DOS)');
       End
-      Else If (U = 'OS2') Then Opt.Platform := PL_OS2
-      Else If (U = 'WIN') Or (U = 'WIN32') Then Opt.Platform := PL_WIN32
-      Else If (U = 'DOS') Then Opt.Platform := PL_DOS
+      Else If (U = 'DLL') Then Opt.Dll := True
+      Else If (U = 'BASE') Then
+      Begin
+        If Not BaseArg(V, Opt.ImageBase) Then
+          UsageError('adresse attendue apr' + #138 + 's /BASE: (multiple de 64 Ko, ex. /BASE:10000000h)');
+      End
+      Else If (U = 'DEF') Then
+      Begin
+        If V = '' Then UsageError('nom de fichier attendu apr' + #138 + 's /DEF:');
+        DefName := V;
+      End
+      Else If (U = 'OS2') Then Begin Opt.Platform := PL_OS2; Opt.PlatSet := True; End
+      Else If (U = 'WIN') Or (U = 'WIN32') Then Begin Opt.Platform := PL_WIN32; Opt.PlatSet := True; End
+      Else If (U = 'DOS') Then Begin Opt.Platform := PL_DOS; Opt.PlatSet := True; End
       Else If (U = 'O') Or (U = 'OUT') Then
       Begin
         If V = '' Then UsageError('nom de fichier attendu apr' + #138 + 's /O:');
@@ -24147,7 +25225,6 @@ Begin
       Else If (U = 'NESTED') Then Begin TcNested := True; TcSub := True; End
       Else If (U = 'PASCAL') Then Begin TcPascal := True; TcSub := True; End
       Else If (U = 'OVERLAY') Then Begin TcOverlay := True; TcSub := True; End
-      Else If (U = 'DLL') Then Begin TcDll := True; TcSub := True; End
       Else If (U = 'CPU') Then
       Begin
         If Not NumArg(V, TcCpu) Or Not ((TcCpu = 86) Or (TcCpu = 186) Or (TcCpu = 286) Or (TcCpu = 386)) Then
@@ -24156,6 +25233,17 @@ Begin
       End
       Else UsageError('option inconnue : ' + A);
     End
+    Else If UpStr(Copy(A, Length(A) - 3, 4)) = '.DLL' Then
+    Begin
+      { DLL a importer : sa table d'exportation est lue }
+      If Not FileExists(A) Then UsageError('DLL introuvable : ' + A);
+      If Not DllReadExports(A) Then UsageError(A + ' n''est pas une DLL Windows (PE)');
+    End
+    Else If UpStr(Copy(A, Length(A) - 3, 4)) = '.LIB' Then
+      { bibliotheque d'importation : NOM.LIB -> NOM.DLL, lue si elle est la }
+      DllUseLib(A, FileDir(A))
+    Else If UpStr(Copy(A, Length(A) - 3, 4)) = '.DEF' Then
+      DefName := A
     Else
     Begin
       If SrcCnt >= MAX_FILES - 1 Then UsageError('trop de fichiers');
@@ -24163,8 +25251,16 @@ Begin
       SrcName[SrcCnt] := A;
     End;
   End;
-  If TcSub And Not TcMode Then UsageError('/MODEL, /ANSIKW, /NESTED, /PASCAL, /OVERLAY, /CPU et /DLL demandent --turbocpp');
-  If TcDll Then UsageError('--turbocpp : CPPC ne produit pas de DLL (Windows DLL) ; seulement des programmes');
+  If TcSub And Not TcMode Then UsageError('/MODEL, /ANSIKW, /NESTED, /PASCAL, /OVERLAY et /CPU demandent --turbocpp');
+  { DLL Windows (demande 229) : /DLL ou /T:WINDLL ; /DLL seul donne la cible Windows }
+  TcDll := Opt.Dll;
+  If Opt.Dll Then
+  Begin
+    If Opt.PlatSet And (Opt.Platform <> PL_WIN32) Then
+      UsageError('/DLL : CPPC produit des DLL Windows seulement (/T:WIN ou /T:WINDLL)');
+    Opt.Platform := PL_WIN32;
+  End;
+  If (DefName <> '') And Not Opt.Dll Then UsageError('fichier .DEF : seulement pour une DLL (/DLL ou /T:WINDLL)');
 End;
 
 Begin

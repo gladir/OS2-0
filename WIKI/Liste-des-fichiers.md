@@ -48,7 +48,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>CALC.PAS</b></td>
-			<td>Calculatrice de Presentation Manager (bureau → Productivité), portée de celle de Pasdows 95 vers l'API d'OS/2 (PMWIN, PMGPI) et l'apparence de Warp 3 : modes Standard, Scientifique (priorité des opérateurs, parenthèses, trigonométrie en degrés, radians et grades), Financier (valeur temporelle de l'argent, amortissement, taxes) et Programmeur (entiers de 8 à 64 bits, bases 16, 10, 8 et 2, opérations logiques), mémoire, presse-papiers de PM.</td>
+			<td>Calculatrice de Presentation Manager (bureau → Productivité), portée de celle de Pasdows 95 vers l'API d'OS/2 (PMWIN, PMGPI) et l'apparence de Warp 3 : modes Standard, Scientifique (priorité des opérateurs, parenthèses, trigonométrie en degrés, radians et grades), Financier (valeur temporelle de l'argent, amortissement, taxes) Programmeur (entiers de 8 à 64 bits, bases 16, 10, 8 et 2, opérations logiques) et Romain (demande 232 : calcul en chiffres romains, saisie canonique, nulla, reste de la division, vinculum jusqu'à 3 999 999), mémoire, presse-papiers de PM.</td>
 		</tr>
 		<tr>
 			<td><b>CALENDAR.PAS</b></td>
@@ -60,7 +60,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>		
 		<tr>
 			<td><b>CMD.PAS</b></td>
-			<td>Cette commande permet de lancer l'interpréteur de commande OS/2. Il s'agit d'un équivalent du CMD de OS/2. Nouveau : complétion des noms par Tab et Maj+Tab, DEL et ERASE avec masques, paramètres entre guillemets ; voir <a href="Commandes#complétion-des-noms-par-tab-dans-cmdexe-nouveau">Complétion par Tab</a>.</td>
+			<td>Cette commande permet de lancer l'interpréteur de commande OS/2. Il s'agit d'un équivalent du CMD de OS/2. Nouveau : complétion des noms par Tab et Maj+Tab, DEL et ERASE avec masques, paramètres entre guillemets ; voir <a href="Commandes#complétion-des-noms-par-tab-dans-cmdexe-nouveau">Complétion par Tab</a>. Nouveau (demandes 233 et 234) : commandes ALIAS, UNALIAS (alias prédéfinis EXCEL, WORD, .., ...) et HISTORY, comme 4DOS ; voir <a href="Commandes#commandes-alias-unalias-et-history-de-cmdexe-nouveau-demandes-233-et-234">ALIAS, UNALIAS et HISTORY</a>.</td>
 		</tr>  
 		<tr>
 			<td><b>COMMAND.PAS</b></td>
@@ -548,11 +548,11 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>TC.PAS</b></td>
-			<td>Zero Turbo C++ (nouveau, demande 228 ; dossier Developer Kit du bureau, commande <code>TC [fichier...|projet.PRJ] [/TEST] [/?]</code>) : environnement de développement intégré C/C++ en mode texte (80 × 25, plein écran ou fenêtre OS/2) dans l'esprit de l'EDI de Turbo C++ 3.0, en français, qui compile avec <code>CPPC --turbocpp</code> pour les cibles DOS (MZ 8086, avec pseudo-registres, <code>geninterrupt</code>, assembleur en ligne et fonctions <code>interrupt</code>), Windows (PE 32 bits) et OS/2 (LX 32 bits) : éditeur à coloration du C/C++, boîte Compilation, fenêtre Messages, Make et Build all, projets .PRJ, options de Turbo C++ (celles que CPPC ne suit pas sont grisées « sans effet »), exécution et écran utilisateur, Zero Turbo Debugger pour les cibles 32 bits, évaluateur d'expressions du C, aide intégrée à liens, configuration TCCONFIG.TC. Voir <a href="Programmes-Developer-Kit#zero-turbo-c-tcpas">Zero Turbo C++</a>.</td>
+			<td>Zero Turbo C++ (nouveau, demande 228 ; dossier Developer Kit du bureau, commande <code>TC [fichier...|projet.PRJ] [/TEST] [/?]</code>) : environnement de développement intégré C/C++ en mode texte (80 × 25, plein écran ou fenêtre OS/2) dans l'esprit de l'EDI de Turbo C++ 3.0, en français, qui compile avec <code>CPPC --turbocpp</code> pour les cibles DOS (MZ 8086, avec pseudo-registres, <code>geninterrupt</code>, assembleur en ligne et fonctions <code>interrupt</code>), Windows (PE 32 bits) et OS/2 (LX 32 bits) : éditeur à coloration du C/C++, boîte Compilation, fenêtre Messages, Make et Build all, projets .PRJ, options de Turbo C++ (celles que CPPC ne suit pas sont grisées « sans effet »), exécution et écran utilisateur, Zero Turbo Debugger pour les cibles 32 bits, évaluateur d'expressions du C, aide intégrée à liens, configuration TCCONFIG.TC. Voir <a href="Programmes-Developer-Kit#zero-turbo-c-tcpas">Zero Turbo C++</a>. Nouveau (demande 229) : la cible DLL Windows produit NOM.DLL (exemples MADLL.CPP et UTILDLL.CPP).</td>
 		</tr>
 		<tr>
 			<td><b>IMAGE/TCPP/*.*</b></td>
-			<td>Exemples de Zero Turbo C++ installés dans C:\TCPP (demande 228) : BONJOUR.CPP, CIBLE.CPP (même source pour DOS, Windows et OS/2), REGISTRE.CPP (pseudo-registres, INT 21h, INT 10h, <code>asm</code>), HORLOGE.CPP (fonction <code>interrupt</code> sur l'INT 1Ch), COULEURS.CPP (<code>conio.h</code>), et le projet DEMO.PRJ (FORMES.CPP, AIRES.CPP, AIRES.H).</td>
+			<td>Exemples de Zero Turbo C++ installés dans C:\TCPP (demande 228) : BONJOUR.CPP, CIBLE.CPP (même source pour DOS, Windows et OS/2), REGISTRE.CPP (pseudo-registres, INT 21h, INT 10h, <code>asm</code>), HORLOGE.CPP (fonction <code>interrupt</code> sur l'INT 1Ch), COULEURS.CPP (<code>conio.h</code>), et le projet DEMO.PRJ (FORMES.CPP, AIRES.CPP, AIRES.H). Nouveau (demande 229) : MADLL.CPP (DLL Windows : fonctions <code>_export</code>, <code>DllMain</code>), MADLL.DEF et le projet MADLL.PRJ, UTILDLL.CPP (programme Windows qui appelle MADLL.DLL).</td>
 		</tr>
 		<tr>
 			<td><b>BP.PAS</b></td>
@@ -688,7 +688,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>CPPC.PAS</b></td>
-			<td>CPPC (commande CPPC, dossier Developer Kit) : compilateur C++ (C++98/03 et une bonne partie de C++11, aussi le C) écrit en un seul fichier Pascal, compilé par OS2PC, d'après les compilateurs C et C++ du dépôt DEV-COOLS, avec les bibliothèques C et C++ intégrées ; exécutables LX (OS/2), PE (Windows) et MZ (DOS). Exemples IMAGE/CPP (C:\CPP). Nouveau (demande 228) : option <code>--turbocpp</code> (extensions de Turbo C++ 3.0, utilisée par Zero Turbo C++ : mots réservés, en-têtes conio.h, dos.h, bios.h..., et pour la cible DOS pseudo-registres, <code>geninterrupt</code>, assembleur en ligne et fonctions <code>interrupt</code>).</td>
+			<td>CPPC (commande CPPC, dossier Developer Kit) : compilateur C++ (C++98/03 et une bonne partie de C++11, aussi le C) écrit en un seul fichier Pascal, compilé par OS2PC, d'après les compilateurs C et C++ du dépôt DEV-COOLS, avec les bibliothèques C et C++ intégrées ; exécutables LX (OS/2), PE (Windows) et MZ (DOS). Exemples IMAGE/CPP (C:\CPP). Nouveau (demande 228) : option <code>--turbocpp</code> (extensions de Turbo C++ 3.0, utilisée par Zero Turbo C++ : mots réservés, en-têtes conio.h, dos.h, bios.h..., et pour la cible DOS pseudo-registres, <code>geninterrupt</code>, assembleur en ligne et fonctions <code>interrupt</code>). Nouveau (demande 229) : DLL Windows (<code>/T:WINDLL</code> ou <code>/DLL</code> : exportations triées, ordinaux, fichier .DEF, relocalisations, DllMain ; client par NOM.DLL, <code>#pragma comment(lib)</code> ou <code>__declspec(dllimport)</code> ; en-tête <code>windows.h</code>).</td>
 		</tr>
 		<tr>
 			<td><b>APPS/CPPDEV.PAS</b></td>
