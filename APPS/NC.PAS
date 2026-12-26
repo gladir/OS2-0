@@ -522,6 +522,7 @@ Type
     Name : String;
     Size, Attr, FDate, FTime, Ord_ : LongInt;
     Sel : Boolean;
+    Elf : Boolean;      { programme Linux (7Fh 'ELF') : couleur des programmes }
   End;
   TEntArr = Array[0..MaxEnt - 1] Of TEntry;
   PEntArr = ^TEntArr;
@@ -958,6 +959,21 @@ Begin
     End;
 End;
 
+{ programme Linux (ELF) : les 4 premiers octets sont 7Fh 'E' 'L' 'F' ; la
+  couche Linux ELFRUN.EXE l'execute (le noyau la lance tout seul) }
+Function IsElfFile(Path : String) : Boolean;
+Var H, A, Got : LongInt; B : Array[0..3] Of Byte;
+Begin
+  IsElfFile := False;
+  H := 0; A := 0;
+  If DosOpen(Z(Path), LongInt(@H), LongInt(@A), 0, 0, 1, $40, 0) <> 0 Then Exit;
+  Got := 0;
+  B[0] := 0;
+  If DosRead(H, LongInt(@B), 4, LongInt(@Got)) = 0 Then
+    IsElfFile := (Got = 4) And (B[0] = $7F) And (B[1] = Ord('E')) And (B[2] = Ord('L')) And (B[3] = Ord('F'));
+  DosClose(H);
+End;
+
 { lire le repertoire du panneau ; garder la selection et le curseur sur Keep }
 Procedure ReadPanel(S : LongInt; Keep : String);
 Var H, N, K, A : LongInt; Nm : String; E : TEntry; HasUp : Boolean; Old : PEntArr;
@@ -974,6 +990,7 @@ Begin
   If Not IsRoot(PPath[S]) Then
   Begin
     E.Name := '..'; E.Size := 0; E.Attr := faDir; E.FDate := 0; E.FTime := 0; E.Sel := False; E.Ord_ := 0;
+    E.Elf := False;
     Ent[S]^[0] := E; N := 1; HasUp := True;
   End;
   If FindFirst_(JoinP(PPath[S], '*'), $37, H) Then
@@ -990,6 +1007,9 @@ Begin
           E.FDate := FindBuf[12] Or (FindBuf[13] Shl 8);
           E.FTime := FindBuf[14] Or (FindBuf[15] Shl 8);
           E.Sel := False; E.Ord_ := N;
+          { fichier sans extension : programme Linux ? (lu seulement ici) }
+          E.Elf := ((A And faDir) = 0) And (ExtName(Nm) = '') And (E.Size >= 52) And
+                   IsElfFile(JoinP(PPath[S], Nm));
           If FilterOk(S, E) Then
           Begin
             For K := 0 To NSel - 1 Do If SelN[K] = Nm Then E.Sel := True;
@@ -2559,7 +2579,7 @@ Begin
   Else
   Begin
     X := ExtName(E.Name);
-    If (X = 'EXE') Or (X = 'COM') Or (X = 'CMD') Or (X = 'BAT') Then C := KExe;
+    If (X = 'EXE') Or (X = 'COM') Or (X = 'CMD') Or (X = 'BAT') Or E.Elf Then C := KExe;
   End;
   If E.Sel Then C := KPSel;
   If S < 0 Then ;
@@ -5767,6 +5787,15 @@ Begin
   If (X = 'CMD') Or (X = 'BAT') Then
   Begin
     RunCommand(QArg(Nm), False);
+    Exit;
+  End;
+  { programme Linux (ELF, sans extension le plus souvent) : comme un
+    programme en mode texte, dans une fenetre OS/2 }
+  If IsElfFile(P) Then
+  Begin
+    AddOut(PPath[S] + '>' + Nm);
+    If RunWindow(QArg(P), Nm) Then ;
+    InvalCmd;
     Exit;
   End;
   C := ExtCommand(Nm);

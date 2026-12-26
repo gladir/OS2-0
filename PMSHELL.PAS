@@ -487,6 +487,10 @@ Const
     pattern ; OB_STMOD : module .MOD ou .STM ouvert par lui. Numeros pris
     a l'ecart de la suite }
   IC_STRACKER = 475; OB_STMOD = 175;
+  { programme Linux (fichier ELF, sans extension le plus souvent, demande
+    230) : icone de programme ; ouvert dans une fenetre OS/2 (le noyau le
+    fait executer par la couche Linux ELFRUN.EXE). Numero pris a l'ecart }
+  OB_ELFPRG = 176;
   { Configuration du systeme : Son (SOUND.EXE, demande 174 : volume,
     egaliseur, sons du systeme, carte son) : haut-parleur gris et ondes
     bleues. Numero pris a l'ecart de la suite }
@@ -22850,6 +22854,20 @@ Begin
     End;
 End;
 
+{ programme Linux : les 4 premiers octets sont 7Fh 'E' 'L' 'F' }
+Function IsElfFile(Path : String) : Boolean;
+Var H, A : LongInt; B : Array[0..3] Of Byte;
+Begin
+  IsElfFile := False;
+  H := 0; A := 0;
+  If DosOpen(Z(Path), LongInt(@H), LongInt(@A), 0, 0, 1, $40, 0) <> 0 Then Exit;
+  A := 0;
+  B[0] := 0;
+  If DosRead(H, LongInt(@B), 4, LongInt(@A)) <> 0 Then A := 0;
+  Dummy := DosClose(H);
+  IsElfFile := (A = 4) And (B[0] = $7F) And (B[1] = Ord('E')) And (B[2] = Ord('L')) And (B[3] = Ord('F'));
+End;
+
 Procedure FileKind(S : String; IsDir : Boolean; Var Icon, Obj : LongInt);
 Var E : String;
 Begin
@@ -23012,6 +23030,12 @@ Begin
   Begin
     S := Copy(Ent(K)^.Key, 2, 255);
     FileKind(S, Ent(K)^.Key[1] = '0', Icon, Obj);
+    { fichier sans extension : programme Linux (ELF) ? }
+    If (Obj = OB_DATA) And (ExtOf(S) = '') And (Ent(K)^.Size >= 52) Then
+      If IsElfFile(Dir + S) Then
+      Begin
+        Icon := IC_PROGRAM; Obj := OB_ELFPRG;
+      End;
     { module de musique .MOD : Zero Scream Tracker (un source Modula-2
       .MOD garde son icone) }
     If (Obj <> OB_DIR) And (ExtOf(S) = 'MOD') And FileExists('C:\ST.EXE') Then
@@ -23348,7 +23372,7 @@ Begin
         G := GameGenre(It(K)^.Path);
         If G = 0 Then SortCat := 10 Else SortCat := G;
       End;
-    OB_EXE, OB_BATCH : SortCat := 10;
+    OB_EXE, OB_BATCH, OB_ELFPRG : SortCat := 10;
     OB_TEXT, OB_DATA : SortCat := 20;
     OB_HTML : SortCat := 21;
     OB_WORDDOC, OB_XLSDOC, OB_PROJDOC, OB_MDBDOC, OB_SLNDOC, OB_LGODOC : SortCat := 22;
@@ -32941,6 +32965,13 @@ Begin
       { reglages du carnet Parametres de l'objet (session, parametres DOS) }
       Else RunPgmObj(K);
     OB_BATCH : RunProgram(Comspec, '/C ' + It(K)^.Path, DirOf(It(K)^.Path), True);
+    { programme Linux : CMD /C programme & PAUSE dans une fenetre OS/2 }
+    OB_ELFPRG :
+      Begin
+        RunArgs := '/C ' + QArg(It(K)^.Path) + ' & PAUSE';
+        RunWindowOf(Comspec, It(K)^.Name, DirOf(It(K)^.Path));
+        RunArgs := '';
+      End;
     OB_DATA : OpenViewer(It(K)^.Path);
     OB_TEMPLATES : OpenFolder(VK_TEMPL, '', 'Mod'#138'les');
     OB_SETUP : OpenFolder(VK_SETUP, '', 'Configuration du syst'#138'me');
