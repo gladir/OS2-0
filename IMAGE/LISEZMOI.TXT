@@ -9635,3 +9635,45 @@ clavier (VirtualBox resynchronise ensuite avec le clavier de l'hote).
 Dans Presentation Manager, une touche du pave qui donne un chiffre ou le
 point n'a plus de touche virtuelle de deplacement : les champs de saisie
 et le Bloc-notes ecrivent bien 7, 8, 9...
+
+OS2PC : cible macOS 64 bits (nouveau, demande 242)
+--------------------------------------------------
+OS2PC -CMACOS64 (aussi -CMACHO64 et -CMACOS) produit un executable
+Mach-O 64 bits x86-64 de macOS en mode console : MH_EXECUTE, LC_MAIN,
+dyld et libSystem nommes comme le demande macOS, mais le programme fait
+lui-meme ses appels systeme BSD par l'instruction SYSCALL. Le code est
+celui de -CLINUX64 (chaque instruction 386 recopiee en 64 bits, tout
+sous 2 Go : la page zero du fichier fait 4 Mo au lieu de 4 Go). Le
+fichier produit n'a pas d'extension. Dans OS2-Zero, MACHORUN.EXE, la
+couche macOS, l'execute :
+  OS2PC -CMACOS64 C:\PASCAL\58MACOS.PAS D:\M58
+  MACHORUN D:\M58 un deux                   (code de sortie 2)
+Symboles DARWIN, MACOS, MACOS64 et UNIX (pas LINUX ni MSDOS). Unites Dos,
+Strings et Crt ; refuses comme pour Linux : Graph, Printer, Overlay,
+WinCrt, les External de DLL d'OS/2, Library. Exec, DiskFree et SetFTime
+ne sont pas disponibles ; une faute du processeur arrete le programme
+par le signal de macOS. Le fichier a ete verifie par les outils de LLVM
+(otool, objdump) et execute par un banc d'essai sous Linux ; il n'a pas
+ete essaye sur un vrai Mac.
+Boreal Pascal (BP) et Zero Turbo Pascal (TURBO) : Compiler, Cible, macOS
+64 bits ; Ctrl+F9 fait executer le programme par MACHORUN.EXE. Nouvel
+exemple de Pascal Developer : C:\PASCAL\58MACOS.PAS.
+Voir la page Construction du wiki (OS2PC : cible macOS 64 bits).
+
+Pascal Developer : choix de la cible (nouveau, demande 243)
+-----------------------------------------------------------
+Menu Compiler, Cible... : une boite a boutons radio choisit le programme
+produit par OS2PC : OS/2 PE 32 bits (-COS2, defaut), OS/2 LX (-COS2LX),
+Windows 32 bits (-CW32), MS-DOS 16 bits (-CD), Linux ARM (-CARM), Linux
+32 bits (-CLINUX32), Linux 64 bits (-CLINUX64) ou macOS 64 bits
+(-CMACOS64). Le choix est montre dans la barre d'etat et garde dans
+PASDEV.INI (a cote de PASDEV.EXE, sinon D:\PASDEV.INI). Les programmes
+Linux et macOS sont ecrits sans extension. Ctrl+F9 lance le programme
+dans une fenetre de console OS/2 : ELFRUN pour Linux, MACHORUN pour
+macOS ; un programme Linux ARM ne s'execute pas dans OS2-Zero (un
+message le dit). La cible MS-DOS 16 bits est refusee avec un message,
+comme dans Boreal Pascal : OS2PC.EXE d'OS2-Zero n'a pas le moteur DOS 16
+bits de l'OS2PC hote. Le debogueur (F7, F8,
+F4, Alt+F4) ne suit que les programmes OS/2 PE : ses commandes sont
+grisees pour les autres cibles. Le bouton Aide de la boite decrit chaque
+cible.

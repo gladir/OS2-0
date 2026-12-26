@@ -172,7 +172,12 @@
   OS2PC.EXE d'OS2-Zero n'a pas le moteur DOS 16 bits de l'OS2PC hote ;
   -CLINUX32 et -CLINUX64, demande 238 : executable ELF de Linux, sans
   extension, i386 ou x86-64, que Ctrl+F9 lance comme les autres : le
-  noyau reconnait l'ELF et le fait executer par ELFRUN), les symboles (-D), la carte (-GS, -GP,
+  noyau reconnait l'ELF et le fait executer par ELFRUN ; -CMACOS64,
+  demande 242 : executable Mach-O 64 bits x86-64 de macOS en mode console,
+  sans extension, que Ctrl+F9 fait executer par MACHORUN.EXE, la couche
+  macOS d'OS2-Zero, lancee explicitement avec le nom du programme et ses
+  parametres : cela marche que le noyau connaisse ou non le format
+  Mach-O), les symboles (-D), la carte (-GS, -GP,
   -GD), -V, les repertoires (-U, -I, -O) ; sa sortie standard va dans un
   fichier (SetStdHandle). La boite Compilation montre le fichier
   principal, la ligne en cours (memoire partagee \SHAREMEM\OS2PC.PRG
@@ -555,7 +560,8 @@ Var
   PrimaryFile : String;
   DestMemory : Boolean;
   TargetKind : LongInt;        { 0 -COS2, 1 -COS2LX, 2 -CD, 3 -CP, 4 -CW, 5 -CW32,
-                                 6 -CLINUX32, 7 -CLINUX64 (demande 238) }
+                                 6 -CLINUX32, 7 -CLINUX64 (demande 238),
+                                 8 -CMACOS64 (demande 242) }
   TPVer : LongInt;             { 0 tp7, 1 tp6, 2 tp55, 3 tp5, 4 tp4 }
   SwR, SwS, SwI, SwQ, SwB, SwX, SwV, SwT, SwP, SwA, SwN, SwG, SwE, SwL, SwD, SwH : Boolean;
   CondDefs : String;
@@ -6621,6 +6627,7 @@ Begin
     5 : TargetName := 'Win32';
     6 : TargetName := 'Linux 32 bits';
     7 : TargetName := 'Linux 64 bits';
+    8 : TargetName := 'macOS 64 bits';
   Else
     TargetName := 'OS/2 PE';
   End;
@@ -6667,6 +6674,7 @@ Begin
     5 : A := A + '-CW32 ';
     6 : A := A + '-CLINUX32 ';
     7 : A := A + '-CLINUX64 ';
+    8 : A := A + '-CMACOS64 ';
   End;
   A := A + TPVerSw(TPVer) + ' ';
   { mode protege du DOS : le symbole DPMI, comme le compilateur d'origine }
@@ -6716,7 +6724,8 @@ Var E, Dir : String;
 Begin
   If TargetKind = 2 Then E := ChangeExt(NameOf(Src), '.EXE')
   { cibles Linux : pas d'extension, comme sous Linux ; le noyau d'OS2-Zero
-    reconnait le format ELF et lance le programme par ELFRUN }
+    reconnait le format ELF et lance le programme par ELFRUN ; cible
+    macOS (8) : pas d'extension non plus, comme sous macOS }
   Else If TargetKind >= 6 Then E := ChangeExt(NameOf(Src), '')
   Else E := ChangeExt(NameOf(Src), '.EXE');
   If DestMemory Then Dir := TempDir
@@ -8031,9 +8040,10 @@ Begin
     LastData := NumAfter(S, 'data=');
     LastImports := NumAfter(S, 'imports=');
   End
-  Else If (Pos('ELF32 i386 :', S) = 1) Or (Pos('ELF64 x86-64 :', S) = 1) Then
+  Else If (Pos('ELF32 i386 :', S) = 1) Or (Pos('ELF64 x86-64 :', S) = 1) Or (Pos('Mach-O x86-64 :', S) = 1) Then
   Begin
-    { cibles Linux : "ELF32 i386 : N octets de code, M octets de donnees" }
+    { cibles Linux : "ELF32 i386 : N octets de code, M octets de donnees" ;
+      cible macOS : "Mach-O x86-64 : N octets de code, ..." }
     LastCode := NumAfter(S, ' : ');
     LastData := NumAfter(S, 'code, ');
   End
@@ -8335,8 +8345,19 @@ Begin
   Invalidate;
 End;
 
+{ MACHORUN.EXE (couche macOS d'OS2-Zero, demande 240) : a cote de BP.EXE,
+  sinon C:\MACHORUN.EXE ; '' s'il est absent }
+Function MachoRunPath : String;
+Var P : String;
+Begin
+  P := ExeDir + 'MACHORUN.EXE';
+  If Not FileExists(P) Then P := 'C:\MACHORUN.EXE';
+  If Not FileExists(P) Then P := '';
+  MachoRunPath := P;
+End;
+
 Function DoRun : Boolean;
-Var D, Rc, Code : LongInt; Src, Old : String; Res : Array[0..1] Of LongInt;
+Var D, Rc, Code : LongInt; Src, Old, RunProg : String; Res : Array[0..1] Of LongInt;
 Begin
   DoRun := False;
   Src := SourceFor(True, D);
@@ -8359,7 +8380,21 @@ Begin
   Begin
     { programme MS-DOS : la machine virtuelle du noyau le lance }
   End;
-  SetArgs(LastExe, RunParams);
+  { programme macOS (demande 242) : MACHORUN.EXE l'execute (nom du
+    programme, puis ses parametres) }
+  RunProg := LastExe;
+  If TargetKind = 8 Then
+  Begin
+    RunProg := MachoRunPath;
+    If RunProg = '' Then
+    Begin
+      ErrorBox(Acc('Programme macOS ') + NameOf(LastExe) +
+               Acc(' : MACHORUN.EXE, la couche macOS d''OS2-Zero, est introuvable (ni ^a c^ot^e de BP.EXE ni dans C:\).'));
+      Exit;
+    End;
+    SetArgs(RunProg, LastExe + ' ' + RunParams);
+  End
+  Else SetArgs(LastExe, RunParams);
   If TargetKind = 4 Then
   Begin
     InfoBox(Acc('Programme Windows 3.0 : ') + LastExe + Acc(' (il s''ex^ecute sous Windows, pas sous OS2-Zero).'));
@@ -8381,13 +8416,13 @@ Begin
   End;
   If TestMode Then
   Begin
-    Code := RunCapture(LastExe, TempDir + 'BP$$$.RUN', False, Rc);
+    Code := RunCapture(RunProg, TempDir + 'BP$$$.RUN', False, Rc);
     Log('Execution : code de retour ' + IStr(Code));
     DoRun := Code >= 0;
     Exit;
   End;
   Old := '';
-  Code := RunHere(LastExe, Rc);
+  Code := RunHere(RunProg, Rc);
   If Rc <> 0 Then ErrorBox(Acc('Impossible de lancer ') + LastExe + ' (erreur ' + IStr(Rc) + ').')
   Else
   Begin
@@ -10445,6 +10480,12 @@ Begin
   H('                     usage ; symboles LINUX, UNIX, LINUX32 ou LINUX64.');
   H('                     Unit^es Crt (s^equences ANSI), Dos, Strings ; pas de');
   H('                     Graph, Printer, Overlay ni de DLL d''OS/2');
+  H('  macOS 64 bits      ex^ecutable Mach-O 64 bits x86-64 pour macOS en mode');
+  H('                     console (-CMACOS64), sans extension ; Ctrl+F9 le fait');
+  H('                     ex^ecuter par MACHORUN.EXE, la couche macOS');
+  H('                     d''OS2-Zero ; symboles DARWIN, MACOS, MACOS64, UNIX.');
+  H('                     Unit^es Crt, Dos, Strings ; pas de Graph, Printer,');
+  H('                     Overlay, Exec ni de DLL d''OS/2');
   H('Les symboles conditionnels de la cible servent aussi au ~navigateur|NAVIGATEUR~.');
 
   HT('CMD_PRINCIPAL', 'Fichier principal');
@@ -12053,7 +12094,7 @@ Begin
     Else If Key = 'SWV' Then SwV := B Else If Key = 'SWT' Then SwT := B Else If Key = 'SWP' Then SwP := B
     Else If Key = 'SWE' Then SwE := B Else If Key = 'SWL' Then SwL := B Else If Key = 'SWD' Then SwD := B
     Else If Key = 'TPVER' Then TPVer := StrVal(V, 0) Mod 5
-    Else If Key = 'TARGET' Then TargetKind := StrVal(V, 0) Mod 8
+    Else If Key = 'TARGET' Then TargetKind := StrVal(V, 0) Mod 9
     Else If Key = 'BROWSERFILTER' Then BrFilter := StrVal(V, BrFilter) And 63
     Else If Key = 'BROWSERVIEW' Then BrView := StrVal(V, BrView) And 3
     Else If Key = 'BROWSERSUB' Then BrSub := StrVal(V, BrSub) Mod 2
@@ -16993,7 +17034,8 @@ Begin
   If TPVer <= 2 Then S := S + 'VER55 ';
   If TPVer <= 1 Then S := S + 'VER60 ';
   If TPVer = 0 Then S := S + 'VER70 ';
-  If TargetKind >= 6 Then S := S + 'FPC LINUX UNIX OS2PC '
+  If TargetKind = 8 Then S := S + 'FPC DARWIN MACOS MACOS64 UNIX OS2PC CPUX86_64 CPUAMD64 CPU64 '
+  Else If TargetKind >= 6 Then S := S + 'FPC LINUX UNIX OS2PC '
   Else If TargetKind <> 2 Then S := S + 'WIN32 FPC WINDOWS MSWINDOWS ';
   Case TargetKind Of
     0 : S := S + 'OS2PC ';
@@ -19488,7 +19530,7 @@ End;
 Procedure TargetDlg;
 Var I, R : LongInt;
 Begin
-  DlgBegin(52, 17, 'Cible', 'CMD_CIBLE');
+  DlgBegin(52, 18, 'Cible', 'CMD_CIBLE');
   I := AddCluster(ckRadio, 3, 2, 46, '~P~rogramme produit', TargetKind);
   AddItemTo(I, 'OS/2 PE 32 bits (-COS2, d^efaut)');
   AddItemTo(I, 'OS/2 LX (-COS2LX, aussi OS/2 d''origine)');
@@ -19498,9 +19540,10 @@ Begin
   AddItemTo(I, 'Win32 (-CW32)');
   AddItemTo(I, 'Linux 32 bits (-CLINUX32, ELF i386)');
   AddItemTo(I, 'Linux 64 bits (-CLINUX64, ELF x86-64)');
-  Dummy := AddButton(6, 13, 12, '  ~O~K  ', cmOK, True);
-  Dummy := AddButton(20, 13, 12, 'Annuler', cmCancel, False);
-  Dummy := AddButton(34, 13, 12, 'Aide', cmHelpBtn, False);
+  AddItemTo(I, 'macOS 64 bits (-CMACOS64, Mach-O x86-64)');
+  Dummy := AddButton(6, 14, 12, '  ~O~K  ', cmOK, True);
+  Dummy := AddButton(20, 14, 12, 'Annuler', cmCancel, False);
+  Dummy := AddButton(34, 14, 12, 'Aide', cmHelpBtn, False);
   Repeat
     R := DlgExec;
     If R = cmHelpBtn Then ShowHelpTopic('CMD_CIBLE');
@@ -21313,6 +21356,55 @@ Begin
   EraseFile(P);
 End;
 
+{ cible macOS (demande 242) : -CMACOS64 donne un Mach-O 64 bits (MH_MAGIC_64
+  FEEDFACFh, CPU_TYPE_X86_64 01000007h, MH_EXECUTE) sans extension ;
+  MACHORUN.EXE (s'il est present) l'execute ; sa sortie est celle du
+  programme }
+Procedure TestCibleMac;
+Var Old, Rc, Code, Got : LongInt; Okb : Boolean; P, M : String; F : File; Hd : Array[0..15] Of Byte;
+Begin
+  P := TempDir + 'BPTM.PAS';
+  WriteTestFile(P, 'Program BptM;|Var I, S : LongInt;|Begin|  S := 0;|  For I := 1 To 10 Do S := S + I;|' +
+                   '  {$IFDEF DARWIN} WriteLn(''macOS='', S); {$ENDIF}|  {$IFDEF LINUX} WriteLn(''Linux''); {$ENDIF}|End.');
+  Old := TargetKind;
+  TargetKind := 8;
+  Okb := CompileFile(P, -1, False);
+  Check('Cible macOS 64 bits : compilation', Okb And LastOk And FileExists(LastExe) And
+        (Pos('.', NameOf(LastExe)) = 0), LastErrText + ' ' + LastExe);
+  Check('Cible macOS 64 bits : argument -CMACOS64', Pos('-CMACOS64', CompilerArgs(False)) > 0, CompilerArgs(False));
+  If Okb Then
+  Begin
+    FillChar(Hd, SizeOf(Hd), 0);
+    Got := 0;
+    Assign(F, LastExe);
+    FileMode := 0;
+    {$I-} Reset(F, 1); {$I+}
+    FileMode := 2;
+    If IOResult = 0 Then
+    Begin
+      {$I-} BlockRead(F, Hd, 16, Got); {$I+}
+      Close(F);
+    End;
+    Check('Cible macOS 64 bits : en-tete Mach-O', (Got = 16) And (Hd[0] = $CF) And (Hd[1] = $FA) And
+          (Hd[2] = $ED) And (Hd[3] = $FE) And (Hd[4] = 7) And (Hd[7] = 1) And (Hd[12] = 2),
+          IStr(Hd[0]) + ' ' + IStr(Hd[4]) + ' ' + IStr(Hd[12]));
+    M := MachoRunPath;
+    If M = '' Then Log('Cible macOS 64 bits : MACHORUN.EXE absent, execution non essayee')
+    Else
+    Begin
+      SetArgs(M, LastExe);
+      Code := RunCapture(M, TempDir + 'BP$$$.RUN', False, Rc);
+      Check('Cible macOS 64 bits : ex'#130'cution (MACHORUN)', (Code = 0) And
+            (FileText(TempDir + 'BP$$$.RUN') = 'macOS=55'),
+            'code ' + IStr(Code) + ' sortie "' + FileText(TempDir + 'BP$$$.RUN') + '"');
+      EraseFile(TempDir + 'BP$$$.RUN');
+    End;
+    EraseFile(LastExe);
+  End;
+  TargetKind := Old;
+  EraseFile(P);
+End;
+
 { Fichier, Telecharger des projets (demande 239) : noms de repertoires,
   adresses, et l'archive zip d'essai ci-dessous (repertoire Demo-main/, un
   fichier en Huffman dynamique, un fichier stocke, un en Huffman fixe ;
@@ -21423,6 +21515,7 @@ Begin
   TestBrowser;
   TestCibleCD;
   TestCibleLinux;
+  TestCibleMac;
   TestProjets;
   Log('=== BP TEST : ' + IStr(TestOk) + ' reussi(s), ' + IStr(TestBad) + ' echec(s) ===');
 End;

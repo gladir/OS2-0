@@ -27,13 +27,46 @@ Program PASDEV;
   Pas a pas, Tracer, Aller au curseur, Jusqu'au retour, Repertoire
   d'execution, Parametres, Reinitialiser le programme), Compiler
   (Compiler, Make, Construire, Fichier principal, Effacer le fichier
-  principal, Information, Messages du compilateur, Destination : OS/2
-  Presentation Manager par defaut, ou OS/2 Console), Fenetre (Mosaique,
+  principal, Information, Messages du compilateur, Cible..., Destination :
+  OS/2 Presentation Manager par defaut, ou OS/2 Console), Fenetre (Mosaique,
   Cascade, Suivante, Messages, Fermer tout, liste des fenetres), Aide
   (Index, Sommaire, Aide sur le mot, Mots reserves, Exemples de
   programmes, Touches, A propos).
   Barre d'etat : ligne et colonne du curseur,
-  Insertion ou Refrappe, fichier modifie, destination de la compilation.
+  Insertion ou Refrappe, fichier modifie, cible et destination de la
+  compilation.
+
+  Cibles (demande 243) : Compiler, Cible... ouvre une boite a boutons
+  radio (groupe Programme produit) qui choisit le genre de programme
+  produit par OS2PC :
+    OS/2 PE 32 bits (-COS2, defaut ; destination Presentation Manager ou
+      Console comme avant, symboles OS2PM ou OS2CONSOLE),
+    OS/2 LX (-COS2LX : n'importe que DOSCALLS, tourne aussi sur un OS/2
+      d'origine ; console, symbole OS2CONSOLE),
+    Windows 32 bits (-CW32 : PE de Windows, que le chargeur d'OS2-Zero
+      lance aussi),
+    MS-DOS 16 bits (-CD : propose, mais refuse avec un message, comme dans
+      Boreal Pascal : OS2PC.EXE d'OS2-Zero n'a pas le moteur DOS 16 bits
+      de l'OS2PC hote ; un programme DOS produit par l'OS2PC hote
+      s'execute dans la machine virtuelle DOS du noyau),
+    Linux ARM (-CARM : ELF32 ARM pour Raspberry Pi ou qemu-arm ; il ne
+      s'execute pas dans OS2-Zero, Ctrl+F9 le dit),
+    Linux 32 bits (-CLINUX32) et Linux 64 bits (-CLINUX64) : ELF que le
+      noyau fait executer par ELFRUN,
+    macOS 64 bits (-CMACOS64, demande 242 : Mach-O x86-64 que Ctrl+F9
+      fait executer par MACHORUN.EXE, la couche macOS d'OS2-Zero).
+  Les programmes Linux et macOS s'ecrivent sans extension (comme sur ces
+  systemes), les autres en .EXE. Executer (Ctrl+F9) lance un programme
+  qui n'est pas OS/2 PE dans une fenetre de console OS/2 (CMD /C, comme
+  la destination Console). Le debogueur (F7, F8, F4, Alt+F4 : OS2-Zero
+  Debugger) ne suit que les programmes OS/2 PE : ses commandes sont
+  grisees pour les autres cibles. La cible et la destination sont
+  gardees dans PASDEV.INI (Cible=, Destination=), a cote de PASDEV.EXE
+  (sinon dans D:\ quand ce repertoire est en lecture seule, CD-ROM) ;
+  le bouton Aide de la boite decrit chaque cible. Les boutons radio
+  automatiques de PMWIN ne decochent pas toujours le premier bouton du
+  groupe : la boite coche elle-meme un seul bouton a chaque WM_CONTROL
+  (comme Options de C++ Developer, demande 237).
   Menu contextuel de l'editeur (bouton 2 de la souris ou Maj+F10) :
   Couper, Copier, Coller, Effacer, Tout selectionner, Ouvrir le fichier
   au curseur, Aller a la ligne, Compiler, Executer, Information, Aide
@@ -84,7 +117,7 @@ Program PASDEV;
   la ligne, Ctrl+Entree ouvrir le fichier au curseur, Ctrl+fleches mot
   par mot, Ctrl+Origine/Fin debut/fin du fichier.
 
-  Exemples : 57 programmes Pascal (IMAGE/PASCAL du depot), copies sur le
+  Exemples : 58 programmes Pascal (IMAGE/PASCAL du depot), copies sur le
   CD-ROM et sur le disque dur dans C:\PASCAL, pour se familiariser avec
   OS2PC : du premier WriteLn aux pointeurs, fichiers, tris, unites Dos,
   Crt, Strings, SANE et Graph, et programmes Presentation Manager et
@@ -153,6 +186,7 @@ Const
   CM_STEP = 403; CM_TRACE = 404; CM_GOCURSOR = 405; CM_UNTILRET = 406;
   CM_RUNDIR = 407; CM_RESET = 408;
   CM_COMPILE = 501; CM_INFO = 502; CM_TGTPM = 503; CM_TGTCON = 504;
+  CM_CIBLE = 510;                      { Compiler, Cible... (demande 243) }
   { menu Compiler : Make, Construire, fichier principal, messages }
   CM_MAKE = 505; CM_BUILD = 506; CM_PRIMARY = 507; CM_CLRPRIMARY = 508; CM_COMPMSG = 509;
   CM_TILE = 601; CM_CASCADE = 602; CM_NEXT = 603; CM_MESSAGES = 604; CM_CLOSEALL = 605;
@@ -160,6 +194,13 @@ Const
   CM_KEYS = 701; CM_ABOUT = 702;
   CM_HINDEX = 703; CM_HTOC = 704; CM_HWORD = 705; CM_HRESERVED = 706;   { reference PASCAL.INF }
   ID_DOK = 1; ID_DCANCEL = 2; ID_DEF = 20; ID_DLIST = 21;
+  { boite Cible (demande 243) : aide, groupe, boutons radio ID_CB0..ID_CB0+7 }
+  ID_CHELP = 3; ID_CGRP = 39; ID_CB0 = 40;
+  WS_GROUP = $00010000; BS_AUTORADIOBUTTON = 4; SS_GROUPBOX = 2;
+  BM_QUERYCHECK = $0124; BM_SETCHECK = $0125;
+  { cibles d'OS2PC (demande 243) }
+  CB_OS2 = 0; CB_LX = 1; CB_W32 = 2; CB_DOS = 3; CB_ARM = 4; CB_L32 = 5; CB_L64 = 6; CB_MAC = 7;
+  NCIBLE = 8;
   { dialogues }
   DM_SAVEAS = 1; DM_FIND = 2; DM_GOTO = 3; DM_PARAMS = 4; DM_OPEN = 5;
   DM_PRIMARY = 6; DM_RUNDIR = 7; DM_SAMPLES = 8;
@@ -233,6 +274,11 @@ Var
   MsgCount, MsgSel, MsgTop : LongInt;
   InsMode : Boolean;
   Target : LongInt;                    { 0 : OS/2 PM, 1 : OS/2 Console }
+  Cible : LongInt;                     { CB_OS2..CB_MAC : cible d'OS2PC (demande 243) }
+  LastCible : LongInt;                 { cible de la derniere compilation }
+  CfgPath : String;                    { PASDEV.INI : cible et destination }
+  CibFr : LongInt;                     { boite Cible (0 : fermee) }
+  CibSel : LongInt;                    { bouton coche dans la boite Cible }
   RunParams : String;
   FindText : String;
   UntitledSeq, WinSeq : LongInt;
@@ -1441,6 +1487,80 @@ Begin
   If T = 0 Then TargetName := 'OS/2 PM' Else TargetName := 'OS/2 Console';
 End;
 
+{ cibles d'OS2PC (demande 243) : nom court (barre d'etat), option,
+  libelle de la boite Cible, extension de l'executable }
+Function CibleShort(C : LongInt) : String;
+Begin
+  Case C Of
+    CB_LX : CibleShort := 'OS/2 LX';
+    CB_W32 : CibleShort := 'Windows 32 bits';
+    CB_DOS : CibleShort := 'MS-DOS 16 bits';
+    CB_ARM : CibleShort := 'Linux ARM';
+    CB_L32 : CibleShort := 'Linux 32 bits';
+    CB_L64 : CibleShort := 'Linux 64 bits';
+    CB_MAC : CibleShort := 'macOS 64 bits';
+  Else
+    CibleShort := 'OS/2 PE';
+  End;
+End;
+
+{ cible et destination : 'OS/2 PM' ou 'OS/2 Console' pour OS/2 PE (comme
+  avant), sinon le nom de la cible }
+Function CibleName(C, T : LongInt) : String;
+Begin
+  If C = CB_OS2 Then CibleName := TargetName(T) Else CibleName := CibleShort(C);
+End;
+
+Function CibleOpt(C : LongInt) : String;
+Begin
+  Case C Of
+    CB_LX : CibleOpt := '-COS2LX';
+    CB_W32 : CibleOpt := '-CW32';
+    CB_DOS : CibleOpt := '-CD';
+    CB_ARM : CibleOpt := '-CARM';
+    CB_L32 : CibleOpt := '-CLINUX32';
+    CB_L64 : CibleOpt := '-CLINUX64';
+    CB_MAC : CibleOpt := '-CMACOS64';
+  Else
+    CibleOpt := '-COS2';
+  End;
+End;
+
+Function CibleLabel(C : LongInt) : String;
+Begin
+  Case C Of
+    CB_LX : CibleLabel := 'OS/2 LX (-COS2LX, aussi OS/2 d''origine)';
+    CB_W32 : CibleLabel := 'Windows 32 bits (-CW32, PE)';
+    CB_DOS : CibleLabel := 'MS-DOS 16 bits (-CD, OS2PC h'#147'te)';
+    CB_ARM : CibleLabel := 'Linux ARM (-CARM, ELF ARM, Raspberry Pi)';
+    CB_L32 : CibleLabel := 'Linux 32 bits (-CLINUX32, ELF i386)';
+    CB_L64 : CibleLabel := 'Linux 64 bits (-CLINUX64, ELF x86-64)';
+    CB_MAC : CibleLabel := 'macOS 64 bits (-CMACOS64, Mach-O x86-64)';
+  Else
+    CibleLabel := 'OS/2 PE 32 bits (-COS2, d'#130'faut)';
+  End;
+End;
+
+{ comment Ctrl+F9 execute le programme de la cible (boite Cible) }
+Function CibleRun(C : LongInt) : String;
+Begin
+  Case C Of
+    CB_LX : CibleRun := Acc('Ctrl+F9 : console OS/2 ; .EXE LX (DOSCALLS seulement)');
+    CB_W32 : CibleRun := Acc('Ctrl+F9 : console OS/2 (chargeur PE d''OS2-Zero)');
+    CB_DOS : CibleRun := Acc('Demande l''OS2PC h^ote (Free Pascal) : pas ici');
+    CB_ARM : CibleRun := Acc('Pour Linux sur ARM : pas d''ex^ecution dans OS2-Zero');
+    CB_L32, CB_L64 : CibleRun := Acc('Ctrl+F9 : console OS/2, ex^ecut^e par ELFRUN');
+    CB_MAC : CibleRun := Acc('Ctrl+F9 : console OS/2, ex^ecut^e par MACHORUN');
+  Else
+    CibleRun := Acc('Ctrl+F9 : PM ou console (Destination) ; d^ebogueur');
+  End;
+End;
+
+Function CibleExt(C : LongInt) : String;
+Begin
+  If C In [CB_ARM, CB_L32, CB_L64, CB_MAC] Then CibleExt := '' Else CibleExt := '.EXE';
+End;
+
 Procedure PaintStatus(Hps : LongInt);
 Var Y, W, X, R, XT : LongInt; S : String;
 Begin
@@ -1450,7 +1570,7 @@ Begin
   W := ActEdit;
   R := CW - 4;
   { champs de droite : destination, modifie, insertion, position }
-  S := TargetName(Target);
+  S := CibleName(Cible, Target);
   { fichier principal (menu Compiler) devant la destination }
   If PrimaryFile <> '' Then S := NameOf(PrimaryFile) + ' - ' + S;
   X := R - Length(S) * CHW - 8;
@@ -2389,6 +2509,13 @@ Begin
     LastData := NumAfter(S, 'data=');
     LastImports := NumAfter(S, 'imports=');
   End
+  Else If (Pos('ELF32 i386 :', S) = 1) Or (Pos('ELF64 x86-64 :', S) = 1) Or (Pos('Mach-O x86-64 :', S) = 1) Then
+  Begin
+    { cibles Linux et macOS (demande 243) : "ELF64 x86-64 : N octets de
+      code, M octets de donnees" }
+    LastCode := NumAfter(S, ' : ');
+    LastData := NumAfter(S, 'code, ');
+  End
   Else If Pos('Lignes analysees', S) > 0 Then LastLines := NumAfter(S, ':')
   Else If (Pos('OS2PC', S) = 1) And (Pos('OS2PC v', S) <> 1) Then
   Begin
@@ -2515,7 +2642,8 @@ Function UpToDate(Src : String; Map : Boolean) : Boolean;
 Var W : LongInt;
 Begin
   UpToDate := False;
-  If (Not LastOk) Or (LastSrc <> Src) Or (LastTarget <> Target) Or Not FileExists(LastExe) Then Exit;
+  If (Not LastOk) Or (LastSrc <> Src) Or (LastTarget <> Target) Or (LastCible <> Cible) Or
+     Not FileExists(LastExe) Then Exit;
   If Map And Not LastMap Then Exit;
   W := FindDoc(Src);
   If (W >= 0) And Wins[W].Modified Then Exit;
@@ -2536,6 +2664,29 @@ Begin
     Exit;
   End;
   If Src = '' Then Exit;
+  { cible MS-DOS 16 bits (demande 243) : le moteur DOS 16 bits d'OS2PC
+    (-CD) n'existe que dans l'OS2PC hote construit par Free Pascal ;
+    OS2PC.EXE d'OS2-Zero s'arrete sur l'unite System ("UNIT attendu").
+    On le dit au lieu de lancer une compilation qui ne peut pas aboutir
+    (comme Boreal Pascal) }
+  If Cible = CB_DOS Then
+  Begin
+    MsgClear;
+    MsgAdd(Acc('Cible MS-DOS 16 bits (-CD) : non disponible dans OS2-Zero.'), -2);
+    MsgAdd(Acc('OS2PC.EXE d''OS2-Zero ne contient pas le moteur DOS 16 bits ; seul l''OS2PC'), -1);
+    MsgAdd(Acc('h^ote (construit par Free Pascal) produit les programmes -CD, par exemple'), -1);
+    MsgAdd('  os2pc -CD PROG.PAS PROG.EXE', -1);
+    MsgAdd(Acc('Le programme DOS ainsi produit s''ex^ecute dans OS2-Zero (machine virtuelle DOS).'), -1);
+    MsgAdd(Acc('Choisir Compiler, Cible... (OS/2 PE, OS/2 LX, Windows, Linux, macOS) pour compiler ici.'), -1);
+    LastOk := False; LastDone := False;
+    PendRun := False; PendDbg := 0;
+    StatusMsg := Acc('Cible MS-DOS 16 bits : non disponible dans OS2-Zero (voir la fen^xtre Messages)');
+    ShowMessages;
+    ShowMsg(Acc('La cible MS-DOS 16 bits (-CD) demande l''OS2PC h^ote (Free Pascal) : OS2PC.EXE ') +
+            Acc('d''OS2-Zero ne contient pas le moteur DOS 16 bits. Choisir une autre cible (Compiler, Cible...).'),
+            'Compiler', MB_OK Or MB_WARNING);
+    Exit;
+  End;
   { source ouvert et modifie dans l'editeur : l'enregistrer d'abord }
   W := FindDoc(Src);
   If (W >= 0) And Wins[W].Modified Then
@@ -2545,7 +2696,8 @@ Begin
     ShowMsg(Acc('Le compilateur OS2PC.EXE est introuvable (') + CompilerPath + ').', 'Compiler', MB_OK Or MB_ERROR);
     Exit;
   End;
-  Exe := ChangeExt(Src, '.EXE');
+  { Linux et macOS : sans extension (demande 243) }
+  Exe := ChangeExt(Src, CibleExt(Cible));
   ErrN := DirOf(Exe) + 'PASDEV.ERR';
   { ancien .EXE qui ne peut pas etre remplace (CD-ROM, lecture seule, en
     cours d'execution) : sorties dans le repertoire de travail }
@@ -2579,15 +2731,22 @@ Begin
       Exit;
     End;
   End;
-  LastSrc := Src; LastExe := Exe; LastTarget := Target;
+  LastSrc := Src; LastExe := Exe; LastTarget := Target; LastCible := Cible;
   LastLines := 0; LastCode := 0; LastData := 0; LastImports := 0; LastSize := 0;
   LastErrs := 0; LastWarns := 0; LastOk := False; LastDone := True;
   LastMap := CompMap;
-  StatusMsg := 'Compilation de ' + NameOf(Src) + ' (' + TargetName(Target) + ')...';
+  StatusMsg := 'Compilation de ' + NameOf(Src) + ' (' + CibleName(Cible, Target) + ')...';
   Redraw;
   Dummy := WinUpdateWindow(Client);
   SetWait(True);
-  If Target = 0 Then Args := '-v -w -DOS2PM ' Else Args := '-v -w -DOS2CONSOLE ';
+  { cible d'OS2PC (demande 243) : OS/2 PE avec la destination, OS/2 LX
+    en console, les autres sans symbole OS2PM ni OS2CONSOLE }
+  If Cible = CB_OS2 Then
+  Begin
+    If Target = 0 Then Args := '-v -w -DOS2PM ' Else Args := '-v -w -DOS2CONSOLE ';
+  End
+  Else If Cible = CB_LX Then Args := '-v -w -COS2LX -DOS2CONSOLE '
+  Else Args := '-v -w ' + CibleOpt(Cible) + ' ';
   { debogage : carte .MAP des procedures (symboles d'OS2-Zero Debugger) }
   If CompMap Then Args := Args + '-GD ';
   Args := Args + Src + ' ' + Exe;
@@ -2664,7 +2823,7 @@ Begin
   SetWait(False);
   ErrN := CompErrN; Exe := LastExe; Src := LastSrc;
   MsgClear;
-  MsgAdd('Compilation de ' + Src + ' -> ' + Exe + ' (' + TargetName(LastTarget) + ')', -1);
+  MsgAdd('Compilation de ' + Src + ' -> ' + Exe + ' (' + CibleName(LastCible, LastTarget) + ')', -1);
   If CompCancel Then
   Begin
     MsgAdd(Acc('Compilation interrompue : le compilateur a ^et^e arr^xt^e (bouton Annuler).'), -2);
@@ -2878,6 +3037,17 @@ Begin
   RunKeyHeld := (KKbd(10, $43) <> 0) Or (KKbd(10, $1C) <> 0);
 End;
 
+{ MACHORUN.EXE (couche macOS d'OS2-Zero) : a cote de PASDEV.EXE, sinon
+  C:\MACHORUN.EXE ; '' s'il est absent }
+Function MachoRunPath : String;
+Var P : String;
+Begin
+  P := ExeDir + 'MACHORUN.EXE';
+  If Not FileExists(P) Then P := 'C:\MACHORUN.EXE';
+  If Not FileExists(P) Then P := '';
+  MachoRunPath := P;
+End;
+
 Procedure RunExe(Src : String);
 Var Rc, P : LongInt; Res : Array[0..1] Of LongInt; Exe, Note, Note2, Old, Where : String;
 Begin
@@ -2896,15 +3066,30 @@ Begin
     Exit;
   End;
   Exe := LastExe;
+  { Linux ARM (demande 243) : programme pour un autre processeur }
+  If LastCible = CB_ARM Then
+  Begin
+    ShowMsg(Acc('Programme Linux ARM : ') + Exe + Acc(' (ELF32 ARM). Il s''ex^ecute sous Linux sur ARM ') +
+            Acc('(Raspberry Pi, qemu-arm), pas dans OS2-Zero.'), Acc('Ex^ecuter'), MB_OK Or MB_INFORMATION);
+    Exit;
+  End;
+  { macOS (demande 242) : MACHORUN.EXE, la couche macOS d'OS2-Zero,
+    l'execute (son nom, puis ses parametres) }
+  If (LastCible = CB_MAC) And (MachoRunPath = '') Then
+  Begin
+    ShowMsg(Acc('Programme macOS ') + NameOf(Exe) + Acc(' : MACHORUN.EXE, la couche macOS d''OS2-Zero, ') +
+            Acc('est introuvable (ni ^a c^ot^e de PASDEV.EXE ni dans C:\).'), Acc('Ex^ecuter'), MB_OK Or MB_WARNING);
+    Exit;
+  End;
   { repeindre l'EDI maintenant : sinon le dessin en attente (compilation)
     passerait par-dessus la fenetre du programme }
   Dummy := WinUpdateWindow(Client);
   Note := '';
-  If (Target = 0) And Not UsesPm(Src) Then
+  If (LastCible = CB_OS2) And (Target = 0) And Not UsesPm(Src) Then
     Note := Acc(' - sans fen^xtre PM : ex^ecut^e en console');
   If Not EnterRunDir(Old) Then Exit;
   If RunDir <> '' Then Where := Acc(' (r^epertoire ') + RunDir + ')' Else Where := '';
-  If (Target = 0) And (Note = '') Then
+  If (LastCible = CB_OS2) And (Target = 0) And (Note = '') Then
   Begin
     { Presentation Manager : le programme ouvre ses propres fenetres }
     SetArgs(Exe, RunParams);
@@ -2927,6 +3112,7 @@ Begin
       comme une seule commande, "/C PAUSE" devenait un parametre du
       programme et la fenetre se fermait aussitot. }
     Note2 := Exe;
+    If LastCible = CB_MAC Then Note2 := MachoRunPath + ' ' + Exe;
     If RunParams <> '' Then Note2 := Note2 + ' ' + RunParams;
     SetArgs(ComSpec, '/C ' + Note2 + ' & ECHO. & ECHO ' +
       Acc('*** ') + NameOf(Exe) + Acc(' : programme termin^e (code de retour %ERRORLEVEL%) ***') +
@@ -2935,7 +3121,10 @@ Begin
     If P <> 0 Then
     Begin
       RunPid := P; RunKind := RK_CONSOLE;
-      StatusMsg := Acc('Ex^ecution de ') + NameOf(Exe) + ' (OS/2 Console)' + Note + Where;
+      If LastCible = CB_OS2 Then
+        StatusMsg := Acc('Ex^ecution de ') + NameOf(Exe) + ' (OS/2 Console)' + Note + Where
+      Else
+        StatusMsg := Acc('Ex^ecution de ') + NameOf(Exe) + ' (' + CibleShort(LastCible) + Acc(', console)') + Where;
     End;
   End;
   LeaveRunDir(Old);
@@ -3222,6 +3411,14 @@ End;
 Procedure DebugProgram(Mode : LongInt);
 Var Src : String; W : LongInt;
 Begin
+  { demande 243 : OS2-Zero Debugger ne suit que les programmes OS/2 PE }
+  If Cible <> CB_OS2 Then
+  Begin
+    ShowMsg(Acc('Le d^ebogueur (OS2-Zero Debugger) ne suit que les programmes OS/2 PE (-COS2) ; la cible ') +
+            Acc('choisie est ') + CibleShort(Cible) + Acc('. Menu Compiler, Cible... pour la changer.'),
+            Acc('D^eboguer'), MB_OK Or MB_INFORMATION);
+    Exit;
+  End;
   If DebuggerPath = '' Then
   Begin
     ShowMsg(Acc('OS2-Zero Debugger (OS2DBG.EXE) est introuvable : le pas ^a pas est impossible.'),
@@ -3554,7 +3751,7 @@ Begin
             InfoLine(Hps, Hh, Y, 'Source :', NameOf(WinTitle(W))); Y := Y + 20;
             InfoLine(Hps, Hh, Y, 'Lignes :', NStr(Wins[W].NLines)); Y := Y + 20;
           End;
-          InfoLine(Hps, Hh, Y, 'Destination :', TargetName(Target)); Y := Y + 28;
+          InfoLine(Hps, Hh, Y, 'Destination :', CibleName(Cible, Target)); Y := Y + 28;
           DlgText(Hps, Hh, 16, Y, Acc('Compilez (F9) pour conna^itre la taille du code'), CLR_DARKGRAY);
           DlgText(Hps, Hh, 16, Y + 18, Acc('et des donn^ees du programme.'), CLR_DARKGRAY);
         End
@@ -3565,13 +3762,14 @@ Begin
           InfoLine(Hps, Hh, Y, 'Source :', NameOf(LastSrc)); Y := Y + 20;
           InfoLine(Hps, Hh, Y, 'Programme :', NameOf(LastExe)); Y := Y + 20;
           If LastTarget = 0 Then S := 'OS/2 Presentation Manager' Else S := 'OS/2 Console';
+          If LastCible <> CB_OS2 Then S := CibleShort(LastCible) + ' (' + CibleOpt(LastCible) + ')';
           InfoLine(Hps, Hh, Y, 'Destination :', S); Y := Y + 20;
           InfoLine(Hps, Hh, Y, Acc('Lignes compil^ees :'), NStr(LastLines)); Y := Y + 26;
           InfoLine(Hps, Hh, Y, 'Taille du code :', NStr(LastCode) + ' octets'); Y := Y + 20;
           InfoLine(Hps, Hh, Y, Acc('Taille des donn^ees :'), NStr(LastData) + ' octets'); Y := Y + 20;
           InfoLine(Hps, Hh, Y, 'Taille de la pile :', '262 144 octets'); Y := Y + 20;
           InfoLine(Hps, Hh, Y, 'Importations (API) :', NStr(LastImports)); Y := Y + 20;
-          InfoLine(Hps, Hh, Y, Acc('Taille du fichier .EXE :'), NStr(LastSize) + ' octets'); Y := Y + 26;
+          InfoLine(Hps, Hh, Y, Acc('Taille du fichier :'), NStr(LastSize) + ' octets'); Y := Y + 26;
           InfoLine(Hps, Hh, Y, Acc('Dur^ee :'), IStr(LastTime Div 1000) + ',' + IStr((LastTime Mod 1000) Div 100) + ' s');
           Y := Y + 20;
           InfoLine(Hps, Hh, Y, 'Avertissements :', IStr(LastWarns) + '   Erreurs : ' + IStr(LastErrs));
@@ -3698,7 +3896,7 @@ Begin
         If Ln > Tot Then Tot := Ln;
         Y := 12;
         InfoLine(Hps, Hh, Y, 'Fichier principal :', NameOf(LastSrc)); Y := Y + 20;
-        InfoLine(Hps, Hh, Y, 'Destination :', TargetName(LastTarget)); Y := Y + 20;
+        InfoLine(Hps, Hh, Y, 'Destination :', CibleName(LastCible, LastTarget)); Y := Y + 20;
         InfoLine(Hps, Hh, Y, Acc('^Etape :'), PhaseName(Ph)); Y := Y + 20;
         InfoLine(Hps, Hh, Y, 'Ligne :', NStr(Ln) + ' / ' + NStr(Tot)); Y := Y + 20;
         If PrgMem <> 0 Then
@@ -4463,9 +4661,10 @@ Begin
   MItem(MIS_TEXT, 0, CM_INFO, '~Information...');
   MItem(MIS_TEXT, 0, CM_COMPMSG, 'Me~ssages du compilateur' + Chr(9) + 'F12');
   MSep;
+  MItem(MIS_TEXT, 0, CM_CIBLE, 'Ci~ble...');
   MItem(MIS_TEXT, MIA_CHECKED, CM_TGTPM, 'Destination OS/2 ~Presentation Manager');
   MItem(MIS_TEXT, 0, CM_TGTCON, 'Destination OS/2 Co~nsole');
-  MenuClose(H1, 12);
+  MenuClose(H1, 13);
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 600, Acc('Fe~n^xtre'));
   H1 := MenuOpen;
   MItem(MIS_TEXT, 0, CM_TILE, '~Mosa'#139'que');
@@ -4491,12 +4690,51 @@ Begin
   MenuHw := WinCreateMenu(Frame, LongInt(@MenuT));
 End;
 
-Procedure SetTarget(T : LongInt);
-Var M : LongInt;
+{ PASDEV.INI (demande 243) : Cible=N et Destination=N }
+Procedure SaveConfig;
+Var F : Text; R : LongInt;
 Begin
-  Target := T;
+  If CfgPath = '' Then Exit;
+  Assign(F, CfgPath);
+  {$I-} Rewrite(F); {$I+}
+  If IOResult <> 0 Then Exit;
+  WriteLn(F, '[Pascal Developer]');
+  WriteLn(F, 'Cible=', Cible);
+  WriteLn(F, 'Destination=', Target);
+  Close(F);
+  R := IOResult;
+End;
+
+Procedure LoadConfig(N : String);
+Var F : Text; S, K : String; P, V, E : LongInt;
+Begin
+  Assign(F, N);
+  {$I-} Reset(F); {$I+}
+  If IOResult <> 0 Then Exit;
+  While Not EOF(F) Do
+  Begin
+    ReadLn(F, S);
+    P := Pos('=', S);
+    If P > 0 Then
+    Begin
+      K := UpStr(Trim(Copy(S, 1, P - 1)));
+      Val(Trim(Copy(S, P + 1, 255)), V, E);
+      If E = 0 Then
+        If (K = 'CIBLE') And (V >= 0) And (V < NCIBLE) Then Cible := V
+        Else If (K = 'DESTINATION') And (V >= 0) And (V <= 1) Then Target := V;
+    End;
+  End;
+  Close(F);
+End;
+
+{ coches du menu Compiler (destination) et commandes du debogueur,
+  grisees quand la cible n'est pas OS/2 PE (demande 243) }
+Procedure MenuState;
+Var M, K, Id : LongInt;
+Begin
   M := WinWindowFromID(Frame, $8005);
-  If T = 0 Then
+  If M = 0 Then Exit;
+  If Target = 0 Then
   Begin
     Dummy := WinSendMsg(M, MM_SETITEMATTR, CM_TGTPM Or $10000, MIA_CHECKED Or (MIA_CHECKED Shl 16));
     Dummy := WinSendMsg(M, MM_SETITEMATTR, CM_TGTCON Or $10000, MIA_CHECKED);
@@ -4506,8 +4744,159 @@ Begin
     Dummy := WinSendMsg(M, MM_SETITEMATTR, CM_TGTCON Or $10000, MIA_CHECKED Or (MIA_CHECKED Shl 16));
     Dummy := WinSendMsg(M, MM_SETITEMATTR, CM_TGTPM Or $10000, MIA_CHECKED);
   End;
+  For K := 0 To 5 Do
+  Begin
+    Case K Of
+      0 : Id := CM_STEP;
+      1 : Id := CM_TRACE;
+      2 : Id := CM_GOCURSOR;
+      3 : Id := CM_UNTILRET;
+      4 : Id := CM_TGTPM;
+    Else
+      Id := CM_TGTCON;
+    End;
+    If Cible = CB_OS2 Then Dummy := WinSendMsg(M, MM_SETITEMATTR, Id Or $10000, MIA_DISABLED)
+    Else Dummy := WinSendMsg(M, MM_SETITEMATTR, Id Or $10000, MIA_DISABLED Or (MIA_DISABLED Shl 16));
+  End;
+End;
+
+Procedure SetTarget(T : LongInt);
+Begin
+  Target := T;
+  MenuState;
+  SaveConfig;
   StatusMsg := 'Destination : ' + TargetName(T);
+  If Cible <> CB_OS2 Then
+    StatusMsg := StatusMsg + Acc(' (pour la cible OS/2 PE ; cible choisie : ') + CibleShort(Cible) + ')';
   Redraw;
+End;
+
+Procedure SetCible(C : LongInt);
+Begin
+  If (C < 0) Or (C >= NCIBLE) Then C := CB_OS2;
+  Cible := C;
+  MenuState;
+  SaveConfig;
+  StatusMsg := 'Cible : ' + CibleLabel(C);
+  Redraw;
+End;
+
+{ boite Cible (demande 243) : un groupe de boutons radio, OK, Annuler,
+  Aide ; sous le groupe, comment Ctrl+F9 execute le programme choisi }
+Procedure CibleHelp;
+Begin
+  LClr;
+  LAdd(Acc('OS/2 PE (d^efaut, -COS2) : programme 32 bits d''OS2-Zero ; destination Presentation Manager ') +
+       Acc('ou Console (menu Compiler) ; seul que suit le d^ebogueur. '));
+  LAdd(Acc('OS/2 LX (-COS2LX) : n''importe que DOSCALLS, tourne aussi sur un OS/2 d''origine. ') +
+       Acc('Windows 32 bits (-CW32) : PE de Windows. MS-DOS 16 bits (-CD) : demande l''OS2PC h^ote ') +
+       Acc('(Free Pascal), absent d''OS2-Zero. '));
+  LAdd(Acc('Linux ARM (-CARM) : ELF32 ARM pour Raspberry Pi ou qemu-arm, sans ex^ecution dans OS2-Zero. ') +
+       Acc('Linux 32 et 64 bits (-CLINUX32, -CLINUX64) : ELF que le noyau fait ex^ecuter par ELFRUN. '));
+  LAdd(Acc('macOS 64 bits (-CMACOS64) : Mach-O x86-64 de macOS en mode console, que MACHORUN.EXE ex^ecute. ') +
+       Acc('Linux et macOS : programme sans extension ; les autres : .EXE. Le choix est gard^e dans PASDEV.INI.'));
+  { proprietaire : la boite Cible (sinon elle passerait derriere la
+    fenetre principale a la fermeture du message) }
+  If CibFr <> 0 Then
+  Begin
+    Dummy := WinMessageBox(HWND_DESKTOP, CibFr, LongInt(@LBuf), Z2('Cible'), 0,
+                           MB_OK Or MB_INFORMATION Or MB_MOVEABLE);
+    Dummy := WinSetActiveWindow(HWND_DESKTOP, CibFr);
+  End
+  Else Dummy := LMsgBox('Cible', MB_OK Or MB_INFORMATION);
+End;
+
+Procedure CibleClose(Ok : Boolean);
+Var F : LongInt;
+Begin
+  If CibFr = 0 Then Exit;
+  F := CibFr;
+  CibFr := 0;
+  Dummy := WinDestroyWindow(F);
+  If Ok Then SetCible(CibSel);
+  Dummy := WinSetFocus(HWND_DESKTOP, Client);
+End;
+
+Function CibleProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
+Var Hps, Hh, K, C, St : LongInt; Rc : Array[0..3] Of LongInt;
+Begin
+  CibleProc := 0;
+  Case Msg Of
+    WM_CREATE :
+      Begin
+        Dummy := WinCreateWindow(H, WC_STATIC, Z('Programme produit'), WS_VISIBLE Or SS_GROUPBOX,
+                                 8, 82, 438, 204, H, HWND_TOP, ID_CGRP, 0, 0);
+        For K := 0 To NCIBLE - 1 Do
+        Begin
+          St := WS_VISIBLE Or WS_TABSTOP Or BS_AUTORADIOBUTTON;
+          If K = 0 Then St := St Or WS_GROUP;
+          C := WinCreateWindow(H, WC_BUTTON, Z(CibleLabel(K)), St, 18, 250 - K * 21, 420, 20, H, HWND_TOP,
+                               ID_CB0 + K, 0, 0);
+          If K = CibSel Then Dummy := WinSendMsg(C, BM_SETCHECK, 1, 0);
+        End;
+        Dummy := WinCreateWindow(H, WC_BUTTON, Z('OK'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON Or BS_DEFAULT,
+                                 8, 8, 84, 26, H, HWND_TOP, ID_DOK, 0, 0);
+        Dummy := WinCreateWindow(H, WC_BUTTON, Z('Annuler'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
+                                 100, 8, 84, 26, H, HWND_TOP, ID_DCANCEL, 0, 0);
+        Dummy := WinCreateWindow(H, WC_BUTTON, Z('Aide'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
+                                 362, 8, 84, 26, H, HWND_TOP, ID_CHELP, 0, 0);
+      End;
+    WM_PAINT :
+      Begin
+        Hps := WinBeginPaint(H, 0, 0);
+        Dummy := WinQueryWindowRect(H, LongInt(@Rc));
+        Dummy := WinFillRect(Hps, LongInt(@Rc), CLR_PALEGRAY);
+        Hh := Rc[3];
+        DlgText(Hps, Hh, 10, Hh - 76, CibleRun(CibSel), CLR_DARKBLUE);
+        If CibleExt(CibSel) = '' Then
+          DlgText(Hps, Hh, 10, Hh - 58, Acc('Ex^ecutable sans extension, ^a c^ot^e du source.'), CLR_DARKGRAY)
+        Else
+          DlgText(Hps, Hh, 10, Hh - 58, Acc('Ex^ecutable .EXE, ^a c^ot^e du source.'), CLR_DARKGRAY);
+        Dummy := WinEndPaint(Hps);
+      End;
+    WM_COMMAND :
+      Case Lo16(Mp1) Of
+        ID_DOK : CibleClose(True);
+        ID_CHELP : CibleHelp;
+      Else
+        CibleClose(False);
+      End;
+    { un seul bouton coche : le groupe automatique de PMWIN ne decochait
+      pas toujours le premier bouton (meme defaut que la boite Options de
+      C++ Developer, demande 237) }
+    WM_CONTROL :
+      If (Lo16(Mp1) >= ID_CB0) And (Lo16(Mp1) < ID_CB0 + NCIBLE) And (Hi16(Mp1) = 1) Then
+      Begin
+        CibSel := Lo16(Mp1) - ID_CB0;
+        For K := 0 To NCIBLE - 1 Do
+          If K = CibSel Then Dummy := WinSendMsg(WinWindowFromID(H, ID_CB0 + K), BM_SETCHECK, 1, 0)
+          Else Dummy := WinSendMsg(WinWindowFromID(H, ID_CB0 + K), BM_SETCHECK, 0, 0);
+        Dummy := WinInvalidateRect(H, 0, 0);
+      End;
+    WM_CHAR :
+      If ((Lo16(Mp1) And KC_KEYUP) = 0) And ((Lo16(Mp1) And KC_VIRTUALKEY) <> 0) And (Hi16(Mp2) = VK_ESC) Then
+        CibleClose(False)
+      Else If ((Lo16(Mp1) And KC_KEYUP) = 0) And ((Lo16(Mp1) And KC_VIRTUALKEY) <> 0) And
+              ((Hi16(Mp2) = VK_ENTER) Or (Hi16(Mp2) = VK_NEWLINE)) Then CibleClose(True)
+      Else CibleProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
+    WM_CLOSE : CibleClose(False);
+  Else
+    CibleProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
+  End;
+End;
+
+Procedure CibleDlg;
+Var Cl : LongInt;
+Begin
+  If CibFr <> 0 Then
+  Begin
+    Dummy := WinSetActiveWindow(HWND_DESKTOP, CibFr);
+    Exit;
+  End;
+  CibSel := Cible;
+  CibFr := OpenBox('PDCIBLE', 'Cible', 462, 330, Cl);
+  If (CibFr <> 0) And (Cl <> 0) Then
+    Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(Cl, ID_CB0 + CibSel));
 End;
 
 { --- aide : reference du langage (PASCAL.INF lu par VIEW.EXE) --- }
@@ -4743,6 +5132,7 @@ Begin
     CM_INFO : ShowInfo;
     CM_TGTPM : SetTarget(0);
     CM_TGTCON : SetTarget(1);
+    CM_CIBLE : CibleDlg;
     CM_TILE : Tile;
     CM_CASCADE : Cascade;
     CM_NEXT : NextWin;
@@ -5413,6 +5803,7 @@ BEGIN
   FileMode := 0;
   InsMode := True;
   Target := 0;
+  Cible := CB_OS2; LastCible := CB_OS2; CibFr := 0; CibSel := 0;
   MsgWin := -1;
   NZ := 0;
   Drag := DG_NONE; DragWin := -1;
@@ -5450,6 +5841,13 @@ BEGIN
     Else If CanWrite('C:\') Then WorkDir := 'C:\';
   DlgDir := WorkDir;
   If Not HasFile And (SmpDir <> '') Then DlgDir := SmpDir;
+  { PASDEV.INI (demande 243) : a cote de PASDEV.EXE, sinon (CD-ROM) dans
+    D:\ ; la copie de D:\ l'emporte quand elle existe }
+  If CanWrite(ExeDir) Then CfgPath := ExeDir + 'PASDEV.INI'
+  Else If CanWrite('D:\') Then CfgPath := 'D:\PASDEV.INI'
+  Else CfgPath := '';
+  LoadConfig(ExeDir + 'PASDEV.INI');
+  If (CfgPath <> '') And (CfgPath <> ExeDir + 'PASDEV.INI') Then LoadConfig(CfgPath);
   Hab := WinInitialize(0);
   Hmq := WinCreateMsgQueue(Hab, 64);
   Dummy := WinRegisterClass(Hab, Z('PASDEV'), LongInt(@MainProc), 0, 0);
@@ -5459,6 +5857,7 @@ BEGIN
   Dummy := WinRegisterClass(Hab, Z('PDSAMPLES'), LongInt(@SamplesProc), 0, 0);
   Dummy := WinRegisterClass(Hab, Z('PDINFO'), LongInt(@InfoProc), 0, 0);
   Dummy := WinRegisterClass(Hab, Z('PDCOMP'), LongInt(@CompProc), 0, 0);
+  Dummy := WinRegisterClass(Hab, Z('PDCIBLE'), LongInt(@CibleProc), 0, 0);
   { memoire partagee de la progression d'OS2PC (-PRG) }
   PrgMem := 0;
   If DosAllocSharedMem(LongInt(@PrgMem), Z('\SHAREMEM\OS2PC.PRG'), 4096, $13) <> 0 Then
@@ -5470,6 +5869,7 @@ BEGIN
   Frame := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('PASDEV'), Z2('Pascal Developer'), 0, 0, 0,
                               LongInt(@Client));
   BuildMenu;
+  MenuState;
   Dummy := WinSubclassWindow(Frame, LongInt(@FrameProc));
   Sw := WinQuerySysValue(HWND_DESKTOP, 20); Sh := WinQuerySysValue(HWND_DESKTOP, 21);
   Dummy := WinSetWindowPos(Frame, HWND_TOP, 0, 0, Sw, Sh, SWP_SIZE Or SWP_MOVE Or SWP_ZORDER Or SWP_SHOW Or SWP_ACTIVATE);
