@@ -24483,13 +24483,13 @@ Begin
   If IS_OS2 Then T := T + 'os2-zero' Else T := T + 'x86_64-linux';
   T := T + #10 + '(Zero Perl ' + ZPERL_VERSION + ' : interpr'#130'teur Perl 5 d''OS2-Zero, ' +
     #130'crit en Pascal)' + #10#10;
-  If Not IS_OS2 Then T := ReplaceAll(ReplaceAll(T, #130, 'e'), #138, 'e');
   { Texte original : Zero Perl n'est pas le code de Perl et n'en reprend
     pas la licence ; seul le langage vient de Larry Wall }
-  T := T + 'Le langage Perl a ete cree par Larry Wall en 1987.' + #10;
+  T := T + 'Le langage Perl a '#130't'#130' cr'#130#130' par Larry Wall en 1987.' + #10;
   T := T + 'Zero Perl : Sylvain Maltais, 2026 (https://www.gladir.com/os2-0)' + #10#10;
-  T := T + 'Zero Perl est une realisation propre en Pascal : il ne contient aucun' + #10;
+  T := T + 'Zero Perl est une r'#130'alisation propre en Pascal : il ne contient aucun' + #10;
   T := T + 'code source de Perl. Aide : perl -h ; documentation : wiki d''OS2-Zero.' + #10#10;
+  If Not IS_OS2 Then T := ReplaceAll(ReplaceAll(T, #130, 'e'), #138, 'e');
   OutRaw(1, FixNL(T));
 End;
 
