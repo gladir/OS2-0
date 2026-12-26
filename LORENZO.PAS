@@ -7480,7 +7480,11 @@ Begin
       End;
     WM_MENUEND :
       Begin
-        If MenuOn > 0 Then Dec(MenuOn);
+        { PMWIN envoie un WM_INITMENU par sous-menu ouvert mais un seul
+          WM_MENUEND a la fermeture : le menu est ferme pour de bon (le
+          compteur ne revenait jamais a 0 et le jeu restait fige apres
+          Echap, demande 216) }
+        MenuOn := 0;
         MainProc := WinDefWindowProc(H, Msg0, Mp1, Mp2);
       End;
     WM_BUTTON1DOWN :
