@@ -171,6 +171,7 @@ Var
   EnvList : TStrArr;           { Linux : environnement des fils }
   StdOutIsTTY, StdErrIsTTY, StdInIsTTY : Boolean;
   ExePath : AnsiString;        { chemin de ce programme }
+  SpawnErrFile : AnsiString;   { sortie d'erreur du prochain processus ('*' : avec la sortie) }
 
 { copie ASCIIZ d'une chaine dans un des quatre tampons tournants ; rend
   son adresse (les appels du noyau recoivent des adresses 32 bits) }
@@ -835,6 +836,16 @@ Begin
         fpClose(Fd);
       End;
     End;
+    If SpawnErrFile = '*' Then fpDup2(1, 2)
+    Else If SpawnErrFile <> '' Then
+    Begin
+      Fd := fpOpen(SpawnErrFile, O_WRONLY Or O_CREAT Or O_TRUNC, 420);
+      If Fd >= 0 Then
+      Begin
+        fpDup2(Fd, 2);
+        fpClose(Fd);
+      End;
+    End;
     If InFile <> '' Then
     Begin
       Fd := fpOpen(InFile, O_RDONLY);
@@ -913,7 +924,7 @@ End;
   sortie standard redirigee ; rend le code de sortie (-1 : impossible) }
 Function RunCmdLine(Const Cmd, Cwd, OutFile, InFile : AnsiString) : LongInt;
 Var PInfo : Array[0..3] Of LongInt; SInfo : Array[0..16] Of LongInt;
-    Code, H, HI, Old, SavOut, SavIn : LongInt; Line : AnsiString;
+    Code, H, HI, HE, Old, SavOut, SavIn, SavErr : LongInt; Line : AnsiString;
 Begin
   Result := -1;
   Line := Cmd;
@@ -928,6 +939,17 @@ Begin
   Begin
     H := KCreateFile(ZStr(OutFile), LongInt($40000000), 0, 0, 2, $80, 0);
     If H <> -1 Then KSetStdHandle(-11, H);
+  End;
+  HE := -1;
+  SavErr := KGetStdHandle(-12);
+  If SpawnErrFile = '*' Then
+  Begin
+    If H <> -1 Then KSetStdHandle(-12, H);
+  End
+  Else If SpawnErrFile <> '' Then
+  Begin
+    HE := KCreateFile(ZStr(SpawnErrFile), LongInt($40000000), 0, 0, 2, $80, 0);
+    If HE <> -1 Then KSetStdHandle(-12, HE);
   End;
   HI := -1;
   If InFile <> '' Then
@@ -955,6 +977,8 @@ Begin
     KSetStdHandle(-10, SavIn);
     KCloseHandle(HI);
   End;
+  If SpawnErrFile <> '' Then KSetStdHandle(-12, SavErr);
+  If HE <> -1 Then KCloseHandle(HE);
 End;
 {$ENDIF}
 
@@ -1611,6 +1635,79 @@ Begin
 {$ELSE}
   Result := SpawnWait(Args, '', '', '');
 {$ENDIF}
+End;
+
+{ commande d'IPC::Open3 (Internals::zrun) : Args = liste (programme et
+  arguments) ou une seule ligne pour l'interpreteur ; sortie standard
+  dans OutFile, erreurs selon SpawnErrFile ; rend le code de sortie }
+Function ZRunCmd(Const Args : TStrArr; Const InFile, OutFile : AnsiString) : LongInt;
+{$IFDEF OS2PC}
+Var Line, W : AnsiString; K : LongInt;
+{$ELSE}
+Var A : TStrArr;
+{$ENDIF}
+Begin
+  Result := -1;
+  If Length(Args) = 0 Then Exit;
+{$IFDEF OS2PC}
+  If Length(Args) = 1 Then
+  Begin
+    Result := RunCmdLine('CMD.EXE /C ' + Args[0], '', OutFile, InFile);
+    Exit;
+  End;
+  W := WhichProg(Args[0]);
+  If W = '' Then
+  Begin
+    Line := 'CMD.EXE /C ' + QuoteArg(Args[0]);
+    For K := 1 To High(Args) Do Line := Line + ' ' + QuoteArg(Args[K]);
+  End
+  Else
+  Begin
+    Line := QuoteArg(W);
+    For K := 1 To High(Args) Do Line := Line + ' ' + QuoteArg(Args[K]);
+  End;
+  Result := RunCmdLine(Line, '', OutFile, InFile);
+{$ELSE}
+  If Length(Args) = 1 Then
+  Begin
+    SetLength(A, 3);
+    A[0] := '/bin/sh'; A[1] := '-c'; A[2] := Args[0];
+    Result := SpawnWait(A, '', OutFile, InFile);
+  End
+  Else Result := SpawnWait(Args, '', OutFile, InFile);
+{$ENDIF}
+End;
+
+{ pseudo-processus d'IPC::Open3 : numero rendu par open3, code de sortie
+  rendu par waitpid }
+Var
+  PseudoPid : Array[0..63] Of LongInt;
+  PseudoCode : Array[0..63] Of LongInt;
+  PseudoN, PseudoSeq : LongInt;
+
+Function AddPseudoPid(Code : LongInt) : LongInt;
+Begin
+  Inc(PseudoSeq);
+  Result := 30000 + PseudoSeq;
+  PseudoPid[PseudoN Mod 64] := Result;
+  PseudoCode[PseudoN Mod 64] := Code;
+  Inc(PseudoN);
+End;
+
+{ -1 si Pid n'est pas un pseudo-processus en attente }
+Function TakePseudoPid(Var Pid : LongInt; Var Code : LongInt) : Boolean;
+Var K : LongInt;
+Begin
+  Result := False;
+  For K := 0 To 63 Do
+    If (PseudoPid[K] <> 0) And ((PseudoPid[K] = Pid) Or (Pid = -1)) Then
+    Begin
+      Code := PseudoCode[K];
+      Pid := PseudoPid[K];
+      PseudoPid[K] := 0;
+      Result := True;
+      Exit;
+    End;
 End;
 { ==================================================================== }
 { Partie 2 - Grands entiers, conversions nombre <-> chaine exactes     }
@@ -6718,7 +6815,7 @@ Begin
         Else If C = '$' Then
         Begin
           C2 := LxCh(LxPos + 1);
-          If IsIdStart(C2) Or (C2 = '$') Or (C2 = '{') Or (C2 = ':') Then
+          If IsIdStart(C2) Or (C2 = '$') Or (C2 = '{') Or (C2 = ':') Or (C2 In ['1'..'9']) Then
           Begin
             T.T := tkSigil;
             T.S := '$';
@@ -8041,7 +8138,7 @@ Begin
       While (P <= Length(S)) And (S[P] In ['0'..'9']) Do Inc(P);
       Dec(P);
     End
-    Else If (Sig = '$') And (S[P] In ['&', '`', '''', '+', '!', '@', '/', ',', ';', '.', '0']) And Not IsRx Then
+    Else If (Sig = '$') And (S[P] In ['&', '`', '''', '+', '!', '@', '/', ',', ';', '.', '0', ']', '\', '$', '<', '>', '(', ')', '[', ':', '?', '|']) And Not IsRx Then
     Begin
     End
     Else If (Sig = '$') And (S[P] = '-') And (P < Length(S)) And (S[P + 1] = '[') And Not IsRx Then
@@ -8361,6 +8458,39 @@ Begin
 End;
 
 { print / printf / say : descripteur facultatif }
+{ print MOT ... : le mot qui suit le jeton est-il le debut d'un terme
+  (q qq qw qx suivis d'un delimiteur, ou une fonction / un mot qui n'est
+  pas un operateur) ? }
+Function TermWordAfterTok : Boolean;
+Var P, Q : LongInt; W : AnsiString;
+Begin
+  Result := False;
+  P := Tok.EndPos;
+  While (P <= Length(LxSrc)) And (LxSrc[P] In [' ', #9, #10, #13]) Do Inc(P);
+  If P = Tok.EndPos Then Exit;
+  Q := P;
+  While (Q <= Length(LxSrc)) And (LxSrc[Q] In ['A'..'Z', 'a'..'z', '0'..'9', '_']) Do Inc(Q);
+  If Q = P Then Exit;
+  If Not (LxSrc[P] In ['A'..'Z', 'a'..'z', '_']) Then Exit;
+  W := Copy(LxSrc, P, Q - P);
+  If (W = 'q') Or (W = 'qq') Or (W = 'qw') Or (W = 'qx') Then
+  Begin
+    Result := (Q <= Length(LxSrc)) And Not (LxSrc[Q] In ['=', ',', ';', ')']) ;
+    Exit;
+  End;
+  If (W = 'x') Or (W = 'eq') Or (W = 'ne') Or (W = 'lt') Or (W = 'gt') Or (W = 'le') Or (W = 'ge') Or
+     (W = 'cmp') Or (W = 'and') Or (W = 'or') Or (W = 'not') Or (W = 'xor') Or (W = 'if') Or
+     (W = 'unless') Or (W = 'while') Or (W = 'until') Or (W = 'for') Or (W = 'foreach') Or (W = 'isa') Then Exit;
+  Result := FindBiSimple(W) <> 0;
+End;
+
+Function SubKnown(Const Nm : AnsiString) : Boolean;
+Var G : PGV;
+Begin
+  G := SymFind(QualifyName(Nm));
+  Result := (G <> Nil) And (G^.Cv <> Nil);
+End;
+
 Function ParsePrintArgs(F : PNode) : PNode;
 Var Paren : Boolean; C : Char; Save : TLexState; E : PNode;
 Begin
@@ -8387,11 +8517,11 @@ Begin
       Advance;
     End;
   End
-  Else If (Tok.T = tkIdent) And (UpperS(Tok.S) = Tok.S) And (Length(Tok.S) > 1) And IsIdStart(Tok.S[1]) And
-          (FindBiSimple(Tok.S) = 0) Then
+  Else If (Tok.T = tkIdent) And (UpperS(Tok.S) = Tok.S) And IsIdStart(Tok.S[1]) And (Pos('::', Tok.S) = 0) And
+          (FindBiSimple(Tok.S) = 0) And Not SubKnown(Tok.S) Then
   Begin
     C := CharAfterTok;
-    If (C In ['"', '''', '$', '@']) Then
+    If (C In ['"', '''', '$', '@', '0'..'9', '\']) Or ((C = '<') And (CharAfterTok2 = '<')) Or TermWordAfterTok Then
     Begin
       F^.A := GlobNode(Tok.S);
       Advance;
@@ -9268,7 +9398,12 @@ Begin
         Result := N;
         Exit;
       End;
-      If IsOp(',') Then Advance;
+      { f { ... } , 2 : la virgule termine l'appel (comme perl) }
+      If IsOp(',') Then
+      Begin
+        Result := N;
+        Exit;
+      End;
       If TermStarts Then
       Begin
         E := ParseExpr;
@@ -9544,6 +9679,19 @@ Begin
           Exit;
         End;
         If Id = '__PACKAGE__' Then Begin Advance; Result := NStr(CurPkg); Exit; End;
+        If Id = 'not' Then
+        Begin
+          { not en position de terme : my $f = not eval {...}; f(not $x) }
+          Advance;
+          If IsOpT('(') And (CharAfterTok = ')') Then
+          Begin
+            Advance; Advance;
+            Result := N1(opNot, NConst(UndefV));
+            Exit;
+          End;
+          Result := N1(opNot, ParseAssign());
+          Exit;
+        End;
         If Id = '__FILE__' Then Begin Advance; Result := NStr(FileName(LxFile)); Exit; End;
         If Id = '__LINE__' Then Begin Result := NConst(MkInt(CurLine)); Advance; Exit; End;
         If Id = '__SUB__' Then Begin Advance; Result := MkFunc(biCaller); Result^.J := 99; Exit; End;
@@ -13861,7 +14009,7 @@ Begin
 End;
 
 Procedure EvS13(N : PNode; Var Res : TValue);
-Var Base, I : LongInt; A : PAV; O : PObj; G : PGV;
+Var Base, I : LongInt; A : PAV; O : PObj; G : PGV; S : PSV;
 Begin
       Begin
         Case N^.A^.Op Of
@@ -13888,6 +14036,18 @@ Begin
             If (N^.A^.I And 2) <> 0 Then Res := MkRef(DerefCV(EvalS(N^.A^.A), N))
             Else Res := MkRef(SvNew(EvalS(N^.A)));
           opRv2Cv : Res := MkRef(DerefCV(EvalS(N^.A^.A), N));
+          opFunc :
+            If (N^.A^.I = biShift) Or (N^.A^.I = biPop) Then
+            Begin
+              { \ shift : reference a l'element lui-meme (alias de @_) }
+              If Length(N^.A^.L) > 0 Then A := EvalAV(N^.A^.L[0], True)
+              Else If (CurFrame <> Nil) And (CurFrame^.CV <> Nil) Then A := GvAV(GvUnder)
+              Else A := GvAV(GvArgv);
+              If N^.A^.I = biPop Then S := AvPop(A) Else S := AvShift(A);
+              If S = Nil Then S := SvNew(UndefV);
+              Res := MkRef(S);
+            End
+            Else Res := MkRef(SvNew(EvalS(N^.A)));
           opGlob : Res := MkRef(PGV(N^.A^.Cache));
           opRv2Gv : Res := MkRef(DerefGV(EvalS(N^.A^.A), N));
           opAnonSub : Res := EvalS(N^.A);
@@ -14668,8 +14828,8 @@ Begin
       Begin
         H := EvalHV(N^.A, True);
         Key := HashKey(N^.B);
-        S := HvFetch(H, Key);
-        If S <> Nil Then PushAlias(S) Else Push(UndefV);
+        { comme l'element differe de perl : cree pour f($h{x}) = ... }
+        If H <> Nil Then PushAlias(HvFetchLV(H, Key)) Else Push(UndefV);
       End
       Else Push(EvalS(N));
 End;
@@ -16284,6 +16444,69 @@ End;
 Function BuiltinModuleSrc(Const Name : AnsiString; Var Src : AnsiString) : Boolean; Forward;
 Function NativeModule(Const Name : AnsiString) : Boolean; Forward;
 
+{ $VERSION des modules integres (valeurs de perl 5.38.2), pour CPAN et
+  "use Module VERSION" }
+Procedure NativeModVersion(Const Name : AnsiString);
+Var V, Pkg : AnsiString; S : PSV;
+Begin
+  V := '';
+  If (Name = 'strict.pm') Then V := '1.12';
+  If (Name = 'warnings.pm') Then V := '1.65';
+  If (Name = 'utf8.pm') Then V := '1.25';
+  If (Name = 'feature.pm') Then V := '1.82';
+  If (Name = 'vars.pm') Then V := '1.05';
+  If (Name = 'lib.pm') Then V := '0.65';
+  If (Name = 'integer.pm') Then V := '1.01';
+  If (Name = 'bytes.pm') Then V := '1.08';
+  If (Name = 'less.pm') Then V := '0.03';
+  If (Name = 'sort.pm') Then V := '2.05';
+  If (Name = 'subs.pm') Then V := '1.04';
+  If (Name = 'filetest.pm') Then V := '1.03';
+  If (Name = 'locale.pm') Then V := '1.10';
+  If (Name = 'open.pm') Then V := '1.13';
+  If (Name = 'diagnostics.pm') Then V := '1.39';
+  If (Name = 'parent.pm') Then V := '0.241';
+  If (Name = 'base.pm') Then V := '2.27';
+  If (Name = 'fields.pm') Then V := '2.24';
+  If (Name = 'overloading.pm') Then V := '0.02';
+  If (Name = 'version.pm') Then V := '0.9929';
+  If (Name = 'experimental.pm') Then V := '0.031';
+  If (Name = 'mro.pm') Then V := '1.28';
+  If (Name = 're.pm') Then V := '0.44';
+  If (Name = 'vmsish.pm') Then V := '1.04';
+  If (Name = 'autouse.pm') Then V := '1.11';
+  If (Name = 'warnings/register.pm') Then V := '1.05';
+  If (Name = 'English.pm') Then V := '1.11';
+  If (Name = 'if.pm') Then V := '0.0610';
+  If (Name = 'constant.pm') Then V := '1.33';
+  If (Name = 'overload.pm') Then V := '1.37';
+  If (Name = 'Exporter.pm') Then V := '5.77';
+  If (Name = 'Exporter/Heavy.pm') Then V := '5.77';
+  If (Name = 'Scalar/Util.pm') Then V := '1.63';
+  If (Name = 'List/Util.pm') Then V := '1.63';
+  If (Name = 'POSIX.pm') Then V := '2.13';
+  If (Name = 'Cwd.pm') Then V := '3.89';
+  If (Name = 'Time/HiRes.pm') Then V := '1.9775';
+  If (Name = 'Time/Local.pm') Then V := '1.30';
+  If (Name = 'FileHandle.pm') Then V := '2.05';
+  If (Name = 'IO/File.pm') Then V := '1.52';
+  If (Name = 'IO/Handle.pm') Then V := '1.52';
+  If (Name = 'IO/Seekable.pm') Then V := '1.52';
+  If (Name = 'Storable.pm') Then V := '3.32';
+  If (Name = 'Sys/Hostname.pm') Then V := '1.25';
+  If (Name = 'Encode.pm') Then V := '3.19';
+  If (Name = 'Fcntl.pm') Then V := '1.15';
+  If (Name = 'Errno.pm') Then V := '1.37';
+  If (Name = 'Config.pm') Then V := '5.038002';
+  If (Name = 'FindBin.pm') Then V := '1.53';
+  If V = '' Then Exit;
+  Pkg := Copy(Name, 1, Length(Name) - 3);
+  Pkg := ReplaceAll(Pkg, '/', '::');
+  S := GvSV(SymGet(Pkg + '::VERSION'));
+  If S^.V.K = vkUndef Then SvSet(S, MkStr(V));
+End;
+
+
 Function FindInInc(Const Rel : AnsiString; Var Full : AnsiString) : Boolean;
 Var A : PAV; K : LongInt; D, R : AnsiString;
 Begin
@@ -16331,6 +16554,7 @@ Begin
   { module integre a Zero Perl }
   If NativeModule(Rel) Then
   Begin
+    NativeModVersion(Rel);
     HvStore(H, Rel, MkStr('(Zero Perl)/' + Rel));
     Exit;
   End;
@@ -19651,7 +19875,7 @@ Begin
       Begin
         If (CurFrame = Nil) Or (CurFrame^.CV = Nil) Then Push(UndefV)
         Else If RetCtx = cxList Then Push(MkInt(1))
-        Else If RetCtx = cxScalar Then Push(MkInt(0))
+        Else If RetCtx = cxScalar Then Push(MkBool(False))
         Else Push(UndefV);
       End;
 End;
@@ -20849,7 +21073,7 @@ Begin
       Begin
         If Length(N^.L) = 0 Then S := ValStr(SvGet(GvSV(GvUnder)))
         Else If N^.L[0]^.Op = opBareword Then S := ModuleToFile(N^.L[0]^.S)
-        Else If (N^.L[0]^.Op = opCall) And (Length(N^.L[0]^.L) = 0) Then S := ModuleToFile(N^.L[0]^.S2)
+        Else If (N^.L[0]^.Op = opCall) And (Length(N^.L[0]^.L) = 0) And ((N^.L[0]^.I And 7) = 0) Then S := ModuleToFile(N^.L[0]^.S2)
         Else
         Begin
           V := EvalS(N^.L[0]);
@@ -20897,8 +21121,16 @@ Begin
 End;
 
 Procedure DFn81(N : PNode; Ctx : LongInt);
+Var Pid, Code : LongInt;
 Begin
-Push(MkInt(-1));
+  { wait / waitpid : seulement les pseudo-processus d'IPC::Open3 }
+  If (N^.I = biWaitpid) And (Length(N^.L) > 0) Then Pid := ValInt(ArgN(N, 0)) Else Pid := -1;
+  If TakePseudoPid(Pid, Code) Then
+  Begin
+    SetChildStatus(Code);
+    Push(MkInt(Pid));
+  End
+  Else Push(MkInt(-1));
 End;
 
 Procedure DFn82(N : PNode; Ctx : LongInt);
@@ -21415,6 +21647,33 @@ Begin
 End;
 
 Procedure ModSrc12(Var S : AnsiString);
+{ IPC/Open2.pm }
+Begin
+  S := '';
+  ZA(S, 'package IPC::Open2;'#10'our $VERSION = ''1.06'';'#10'use strict;'#10'require Exporter;'#10'require IPC::Open3;'#10'our @ISA = (''Exporter'');'#10'our @EXPORT = qw(open2);'#10#10);
+  ZA(S, '# open2($rdr, $wtr, @cmd) : voir IPC::Open3 (execution immediate, entree'#10'# standard vide)'#10'sub open2 {'#10'    my $pid = IPC::Open3::open3($_[1], $_[0], undef, @_[2 .. $#_]);'#10'    return $pid;'#10'}'#10'1;'#10#10);
+End;
+
+Procedure ModSrc13(Var S : AnsiString);
+{ IPC/Open3.pm }
+Begin
+  S := '';
+  ZA(S, 'package IPC::Open3;'#10'our $VERSION = ''1.22'';'#10'use strict;'#10'require Exporter;'#10'our @ISA = (''Exporter'');'#10'our @EXPORT = qw(open3);'#10#10'# Zero Perl : pas de fork. La commande est executee tout de suite, sa'#10);
+  ZA(S, '# sortie et ses erreurs vont dans des fichiers temporaires que les'#10'# handles rendus lisent ensuite ; son entree standard est vide (ce qui'#10'# est ecrit dans le handle d''entree est perdu). waitpid() rend le code'#10);
+  ZA(S, '# de sortie de la commande dans $?.'#10#10'my $seq = 0;'#10#10'sub _tmp {'#10'    my $dir = $ENV{TMP} || $ENV{TEMP} || ($^O eq ''os2'' ? ''C:\\'' : ''/tmp'');'#10'    $dir =~ s/[\\\/]\z//;'#10);
+  ZA(S, '    my $sep = ($^O eq ''os2'') ? ''\\'' : ''/'';'#10'    return $dir . $sep . ''ZO3'' . ($$ % 1000) . ''_'' . ($seq++) . ''.TMP'';'#10'}'#10#10'sub _dup_spec {'#10'    my ($h) = @_;'#10);
+  ZA(S, '    return undef if ref $h || !defined $h;'#10'    return $1 if $h =~ /^[<>]&=?(\S+)\z/;'#10'    return undef;'#10'}'#10#10'sub _open_read {'#10'    my ($file) = @_;'#10);
+  ZA(S, '    open(my $fh, ''<'', $file) or die "open3: $file: $!";'#10'    return $fh;'#10'}'#10#10'sub open3 {'#10'    my ($wtr, $rdr, $err, @cmd) = @_;'#10'    die "open3: command required" unless @cmd;'#10'    my $out = _tmp();'#10);
+  ZA(S, '    my $errf = (defined $err && $err ne '''') ? _tmp() : ''*'';'#10'    my $pid = Internals::zrun(\@cmd, '''', $out, $errf);'#10'    die "open3: exec of @cmd failed: $!" if $pid < 0;'#10'    # sortie'#10);
+  ZA(S, '    my $d = _dup_spec($rdr);'#10'    if (defined $d) {'#10'        open(my $in, ''<'', $out); local $/; my $t = <$in>; close $in;'#10'        if ($d eq ''STDERR'' || $d eq ''2'') { print STDERR $t } else { print STDOUT $t }'#10);
+  ZA(S, '    } elsif (ref $rdr) {'#10'        open($rdr, ''<'', $out) or die "open3: $!";'#10'    } else {'#10'        $_[1] = _open_read($out);'#10'    }'#10'    # erreurs'#10'    if ($errf ne ''*'') {'#10);
+  ZA(S, '        my $e = _dup_spec($err);'#10'        if (defined $e) {'#10'            open(my $in, ''<'', $errf); local $/; my $t = <$in>; close $in;'#10);
+  ZA(S, '            if ($e eq ''STDOUT'' || $e eq ''1'') { print STDOUT $t } else { print STDERR $t }'#10'        } elsif (ref $err) {'#10'            open($err, ''<'', $errf) or die "open3: $!";'#10'        } else {'#10);
+  ZA(S, '            $_[2] = _open_read($errf);'#10'        }'#10'    }'#10'    # entree : un handle d''ecriture vers un fichier temporaire ignore'#10'    if (!defined _dup_spec($wtr)) {'#10'        my $sink = _tmp();'#10);
+  ZA(S, '        if (ref $wtr) { open($wtr, ''>'', $sink) } else { open(my $w, ''>'', $sink); $_[0] = $w }'#10'    }'#10'    return $pid;'#10'}'#10'1;'#10#10);
+End;
+
+Procedure ModSrc14(Var S : AnsiString);
 { JSON/PP.pm }
 Begin
   S := '';
@@ -21452,7 +21711,19 @@ Begin
   ZA(S, 'use overload ''0+'' => sub { ${$_[0]} }, ''""'' => sub { ${$_[0]} ? ''true'' : ''false'' }, ''bool'' => sub { ${$_[0]} }, fallback => 1;'#10'1;'#10#10);
 End;
 
-Procedure ModSrc13(Var S : AnsiString);
+Procedure ModSrc15(Var S : AnsiString);
+{ Symbol.pm }
+Begin
+  S := '';
+  ZA(S, 'package Symbol;'#10'our $VERSION = ''1.09'';'#10'use strict;'#10'require Exporter;'#10'our @ISA = (''Exporter'');'#10'our @EXPORT = qw(gensym ungensym qualify qualify_to_ref);'#10'our @EXPORT_OK = qw(delete_package geniosym);'#10);
+  ZA(S, 'my $genseq = 0;'#10'my %global = map { $_ => 1 } qw(ARGV ARGVOUT ENV INC SIG STDERR STDIN STDOUT);'#10'sub gensym {'#10'    my $name = ''GEN'' . $genseq++;'#10'    no strict ''refs'';'#10'    return \*{"Symbol::$name"};'#10'}'#10);
+  ZA(S, 'sub geniosym { my $sym = gensym(); return $sym }'#10'sub ungensym { }'#10'sub qualify {'#10'    my ($name) = @_;'#10'    if (!ref($name) && index($name, ''::'') == -1 && index($name, "''") == -1) {'#10'        my $pkg;'#10);
+  ZA(S, '        if ($name =~ /^(([^a-z])|(\^[a-z_]+))\z/i || $global{$name}) { $pkg = ''main'' }'#10'        else { $pkg = (@_ > 1) ? $_[1] : caller }'#10'        $name = $pkg . ''::'' . $name;'#10'    }'#10'    return $name;'#10'}'#10);
+  ZA(S, 'sub qualify_to_ref {'#10'    no strict ''refs'';'#10'    return \*{ qualify($_[0], @_ > 1 ? $_[1] : caller) };'#10'}'#10'sub delete_package {'#10'    my $pkg = shift;'#10'    no strict ''refs'';'#10'    %{"${pkg}::"} = ();'#10);
+  ZA(S, '    return 1;'#10'}'#10'1;'#10#10);
+End;
+
+Procedure ModSrc16(Var S : AnsiString);
 { Term/ANSIColor.pm }
 Begin
   S := '';
@@ -21467,7 +21738,7 @@ Begin
   ZA(S, 'sub colorstrip { my @s = @_; s/\e\[[\d;]*m//g foreach @s; return wantarray ? @s : join('''', @s) }'#10'sub colorvalid { foreach my $c (map { split } @_) { return 0 unless exists $ATTR{lc $c} } return 1 }'#10'1;'#10#10);
 End;
 
-Procedure ModSrc14(Var S : AnsiString);
+Procedure ModSrc17(Var S : AnsiString);
 { Test/More.pm }
 Begin
   S := '';
@@ -21477,38 +21748,39 @@ Begin
   ZA(S, '        if ($s =~ /^\$(.*)/) { *{"${caller}::$1"} = \${"Test::More::$1"} }'#10'        else { *{"${caller}::$s"} = \&{"Test::More::$s"} }'#10'    }'#10'}'#10#10'sub plan {'#10'    my ($k, $v) = @_;'#10);
   ZA(S, '    return unless defined $k;'#10'    if ($k eq ''tests'') { $Planned = $v; print "${Indent}1..$v\n" }'#10'    elsif ($k eq ''no_plan'') { $NoPlan = 1 }'#10);
   ZA(S, '    elsif ($k eq ''skip_all'') { print "${Indent}1..0 # SKIP" . (defined $v ? " $v" : '''') . "\n"; exit 0 }'#10'}'#10#10'sub _where {'#10'    my $i = 1;'#10'    my @c;'#10);
-  ZA(S, '    while (my @f = caller($i)) { @c = @f; last if $f[0] ne ''Test::More''; $i++ }'#10'    @c = caller(1) unless @c;'#10'    return ($c[1], $c[2]);'#10'}'#10#10'sub ok {'#10'    my ($test, $name) = @_;'#10'    $Count++;'#10);
+  ZA(S, '    while (my @f = caller($i)) { @c = @f; last if $f[0] ne ''Test::More''; $i++ }'#10'    @c = caller(1) unless @c;'#10'    return ($c[1], $c[2]);'#10'}'#10#10'sub ok ($;$) {'#10'    my ($test, $name) = @_;'#10'    $Count++;'#10);
   ZA(S, '    my $out = $test ? ''ok'' : ''not ok'';'#10'    $out .= " $Count";'#10'    $out .= " - $name" if defined $name && length $name;'#10'    $out .= " # TODO $TODO" if defined $TODO;'#10'    print "$Indent$out\n";'#10);
   ZA(S, '    unless ($test) {'#10'        $Failed++ unless defined $TODO;'#10'        my ($f, $l) = _where();'#10'        my $msg = defined $name ? "  Failed test ''$name''\n  at $f line $l.\n" : "  Failed test at $f line $l.\n";'#10);
   ZA(S, '        $msg = "  Failed (TODO) test" . (defined $name ? " ''$name''" : '''') . "\n  at $f line $l.\n" if defined $TODO;'#10'        _diag($msg, defined $TODO);'#10'    }'#10'    return $test ? 1 : 0;'#10'}'#10#10'sub _diag {'#10);
   ZA(S, '    my ($msg, $todo) = @_;'#10'    my @l = split /\n/, $msg;'#10'    my $fh = $todo ? \*STDOUT : \*STDERR;'#10'    print $fh "$Indent# $_\n" foreach @l;'#10'}'#10#10);
   ZA(S, 'sub diag { _diag(join('''', map { defined $_ ? $_ : ''undef'' } @_), 0); return 0 }'#10'sub note { my @l = split /\n/, join('''', @_); print "$Indent# $_\n" foreach @l; return 0 }'#10);
   ZA(S, 'sub explain { require Data::Dumper; local $Data::Dumper::Indent = 1; local $Data::Dumper::Sortkeys = 1; local $Data::Dumper::Terse = 1; return map { ref $_ ? Data::Dumper::Dumper($' + '_) : $_ } @_ }'#10);
-  ZA(S, 'sub _q { my $v = shift; return defined $v ? "''$v''" : ''undef'' }'#10#10'sub is {'#10'    my ($got, $exp, $name) = @_;'#10'    my $t = (!defined $got && !defined $exp) || (defined $got && defined $exp && "$got" eq "$exp");'#10);
-  ZA(S, '    ok($t, $name) or diag(sprintf("%12s: %s\n%12s: %s", ''got'', _q($got), ''expected'', _q($exp)));'#10'    return $t;'#10'}'#10#10'sub isnt {'#10'    my ($got, $exp, $name) = @_;'#10);
-  ZA(S, '    my $t = !((!defined $got && !defined $exp) || (defined $got && defined $exp && "$got" eq "$exp"));'#10'    ok($t, $name) or diag(sprintf("%12s: %s\n%12s: anything else", ''got'', _q($got), ''expected''));'#10);
-  ZA(S, '    return $t;'#10'}'#10#10'sub like {'#10'    my ($got, $re, $name) = @_;'#10'    my $t = defined $got && $got =~ $re;'#10'    ok($t, $name) or diag(sprintf("%18s\n%18s ''%s''", _q($got), "doesn''t match", $re));'#10);
-  ZA(S, '    return $t;'#10'}'#10#10'sub unlike {'#10'    my ($got, $re, $name) = @_;'#10'    my $t = !defined $got || $got !~ $re;'#10'    ok($t, $name) or diag(sprintf("%18s\n%18s ''%s''", _q($got), "matches", $re));'#10);
-  ZA(S, '    return $t;'#10'}'#10#10'sub cmp_ok {'#10'    my ($got, $op, $exp, $name) = @_;'#10'    my $t;'#10'    if ($op eq ''=='') { $t = $got == $exp } elsif ($op eq ''!='') { $t = $got != $exp }'#10);
-  ZA(S, '    elsif ($op eq ''<'') { $t = $got < $exp } elsif ($op eq ''>'') { $t = $got > $exp }'#10'    elsif ($op eq ''<='') { $t = $got <= $exp } elsif ($op eq ''>='') { $t = $got >= $exp }'#10);
-  ZA(S, '    elsif ($op eq ''eq'') { $t = $got eq $exp } elsif ($op eq ''ne'') { $t = $got ne $exp }'#10'    elsif ($op eq ''lt'') { $t = $got lt $exp } elsif ($op eq ''gt'') { $t = $got gt $exp }'#10);
-  ZA(S, '    elsif ($op eq ''le'') { $t = $got le $exp } elsif ($op eq ''ge'') { $t = $got ge $exp }'#10'    elsif ($op eq ''&&'' || $op eq ''and'') { $t = $got && $exp } elsif ($op eq ''||'' || $op eq ''or'') { $t = $got || $exp }'#10);
-  ZA(S, '    elsif ($op eq ''=~'') { $t = $got =~ $exp }'#10'    else { $t = eval "\$got $op \$exp" }'#10'    ok($t, $name) or diag(sprintf("    %s\n        %s\n    %s", _q($got), $op, _q($exp)));'#10'    return $t;'#10'}'#10#10);
-  ZA(S, 'sub _deep {'#10'    my ($a, $b, $path) = @_;'#10'    return '''' if !defined $a && !defined $b;'#10'    return "$path" if !defined $a || !defined $b;'#10'    my ($ra, $rb) = (ref $a, ref $b);'#10);
-  ZA(S, '    if (!$ra && !$rb) { return $a eq $b ? '''' : $path }'#10'    return $path if $ra ne $rb;'#10'    if ($ra eq ''ARRAY'' || UNIVERSAL::isa($a, ''ARRAY'')) {'#10'        return "$path" if @$a != @$b;'#10);
-  ZA(S, '        for my $i (0 .. $#$a) { my $r = _deep($a->[$i], $b->[$i], "$path\->[$i]"); return $r if length $r }'#10'        return '''';'#10'    }'#10'    if ($ra eq ''HASH'' || UNIVERSAL::isa($a, ''HASH'')) {'#10);
-  ZA(S, '        return "$path" if keys(%$a) != keys(%$b);'#10'        for my $k (sort keys %$a) { return "$path\->{$k}" unless exists $b->{$k}; my $r = _deep($a->{$k}, $b->{$k}, "$path\->{$k}"); return $r if length $r }'#10);
-  ZA(S, '        return '''';'#10'    }'#10'    if ($ra eq ''SCALAR'' || $ra eq ''REF'') { return _deep($$a, $$b, "\${$path}") }'#10'    return $a == $b ? '''' : $path;'#10'}'#10#10'sub is_deeply {'#10'    my ($got, $exp, $name) = @_;'#10);
+  ZA(S, 'sub _q { my $v = shift; return defined $v ? "''$v''" : ''undef'' }'#10#10'sub is ($$;$) {'#10'    my ($got, $exp, $name) = @_;'#10);
+  ZA(S, '    my $t = (!defined $got && !defined $exp) || (defined $got && defined $exp && "$got" eq "$exp");'#10'    ok($t, $name) or diag(sprintf("%12s: %s\n%12s: %s", ''got'', _q($got), ''expected'', _q($exp)));'#10'    return $t;'#10);
+  ZA(S, '}'#10#10'sub isnt ($$;$) {'#10'    my ($got, $exp, $name) = @_;'#10'    my $t = !((!defined $got && !defined $exp) || (defined $got && defined $exp && "$got" eq "$exp"));'#10);
+  ZA(S, '    ok($t, $name) or diag(sprintf("%12s: %s\n%12s: anything else", ''got'', _q($got), ''expected''));'#10'    return $t;'#10'}'#10#10'sub like ($$;$) {'#10'    my ($got, $re, $name) = @_;'#10);
+  ZA(S, '    my $t = defined $got && $got =~ $re;'#10'    ok($t, $name) or diag(sprintf("%18s\n%18s ''%s''", _q($got), "doesn''t match", $re));'#10'    return $t;'#10'}'#10#10'sub unlike ($$;$) {'#10'    my ($got, $re, $name) = @_;'#10);
+  ZA(S, '    my $t = !defined $got || $got !~ $re;'#10'    ok($t, $name) or diag(sprintf("%18s\n%18s ''%s''", _q($got), "matches", $re));'#10'    return $t;'#10'}'#10#10'sub cmp_ok ($$$;$) {'#10'    my ($got, $op, $exp, $name) = @_;'#10);
+  ZA(S, '    my $t;'#10'    if ($op eq ''=='') { $t = $got == $exp } elsif ($op eq ''!='') { $t = $got != $exp }'#10'    elsif ($op eq ''<'') { $t = $got < $exp } elsif ($op eq ''>'') { $t = $got > $exp }'#10);
+  ZA(S, '    elsif ($op eq ''<='') { $t = $got <= $exp } elsif ($op eq ''>='') { $t = $got >= $exp }'#10'    elsif ($op eq ''eq'') { $t = $got eq $exp } elsif ($op eq ''ne'') { $t = $got ne $exp }'#10);
+  ZA(S, '    elsif ($op eq ''lt'') { $t = $got lt $exp } elsif ($op eq ''gt'') { $t = $got gt $exp }'#10'    elsif ($op eq ''le'') { $t = $got le $exp } elsif ($op eq ''ge'') { $t = $got ge $exp }'#10);
+  ZA(S, '    elsif ($op eq ''&&'' || $op eq ''and'') { $t = $got && $exp } elsif ($op eq ''||'' || $op eq ''or'') { $t = $got || $exp }'#10'    elsif ($op eq ''=~'') { $t = $got =~ $exp }'#10'    else { $t = eval "\$got $op \$exp" }'#10);
+  ZA(S, '    ok($t, $name) or diag(sprintf("    %s\n        %s\n    %s", _q($got), $op, _q($exp)));'#10'    return $t;'#10'}'#10#10'sub _deep {'#10'    my ($a, $b, $path) = @_;'#10'    return '''' if !defined $a && !defined $b;'#10);
+  ZA(S, '    return "$path" if !defined $a || !defined $b;'#10'    my ($ra, $rb) = (ref $a, ref $b);'#10'    if (!$ra && !$rb) { return $a eq $b ? '''' : $path }'#10'    return $path if $ra ne $rb;'#10);
+  ZA(S, '    if ($ra eq ''ARRAY'' || UNIVERSAL::isa($a, ''ARRAY'')) {'#10'        return "$path" if @$a != @$b;'#10'        for my $i (0 .. $#$a) { my $r = _deep($a->[$i], $b->[$i], "$path\->[$i]"); return $r if length $r }'#10);
+  ZA(S, '        return '''';'#10'    }'#10'    if ($ra eq ''HASH'' || UNIVERSAL::isa($a, ''HASH'')) {'#10'        return "$path" if keys(%$a) != keys(%$b);'#10);
+  ZA(S, '        for my $k (sort keys %$a) { return "$path\->{$k}" unless exists $b->{$k}; my $r = _deep($a->{$k}, $b->{$k}, "$path\->{$k}"); return $r if length $r }'#10'        return '''';'#10'    }'#10);
+  ZA(S, '    if ($ra eq ''SCALAR'' || $ra eq ''REF'') { return _deep($$a, $$b, "\${$path}") }'#10'    return $a == $b ? '''' : $path;'#10'}'#10#10'sub is_deeply {'#10'    my ($got, $exp, $name) = @_;'#10);
   ZA(S, '    my $r = _deep($got, $exp, ''$got'');'#10'    my $t = $r eq '''';'#10'    ok($t, $name) or diag("    Structures begin differing at:\n          $r");'#10'    return $t;'#10'}'#10);
   ZA(S, 'sub eq_array { return _deep($_[0], $_[1], '''') eq '''' }'#10'sub eq_hash { return _deep($_[0], $_[1], '''') eq '''' }'#10'sub eq_set { my ($a, $b) = @_; return eq_array([sort @$a], [sort @$b]) }'#10#10);
-  ZA(S, 'sub pass { ok(1, $_[0]) }'#10'sub fail { ok(0, $_[0]) }'#10#10'sub skip {'#10'    my ($why, $n) = @_;'#10'    $n = 1 unless defined $n;'#10);
+  ZA(S, 'sub pass (;$) { ok(1, $_[0]) }'#10'sub fail (;$) { ok(0, $_[0]) }'#10#10'sub skip {'#10'    my ($why, $n) = @_;'#10'    $n = 1 unless defined $n;'#10);
   ZA(S, '    for (1 .. $n) { $Count++; print "${Indent}ok $Count # skip" . (defined $why ? " $why" : '''') . "\n" }'#10'    no warnings;'#10'    last SKIP;'#10'}'#10'sub todo_skip { skip(@_) }'#10#10);
-  ZA(S, 'sub BAIL_OUT { print "Bail out!  $_[0]\n"; exit 255 }'#10#10'sub use_ok {'#10'    my ($mod, @imports) = @_;'#10'    my $caller = caller;'#10);
+  ZA(S, 'sub BAIL_OUT { print "Bail out!  $_[0]\n"; exit 255 }'#10#10'sub use_ok ($;@) {'#10'    my ($mod, @imports) = @_;'#10'    my $caller = caller;'#10);
   ZA(S, '    my $code = "package $caller; use $mod" . (@imports ? '' @imports'' : '''') . "; 1";'#10'    my $r = eval $code;'#10'    ok($r, "use $mod;") or diag("    Tried to use ''$mod''.\n    Error:  $@");'#10'    return $r;'#10'}'#10);
-  ZA(S, #10'sub require_ok {'#10'    my $mod = shift;'#10'    my $r = eval "require $mod; 1";'#10'    ok($r, "require $mod;") or diag("    Tried to require ''$mod''.\n    Error:  $@");'#10'    return $r;'#10'}'#10#10'sub can_ok {'#10);
-  ZA(S, '    my ($proto, @methods) = @_;'#10'    my $class = ref $proto || $proto;'#10'    my @nok = grep { !$proto->can($_) } @methods;'#10'    my $name = @methods == 1 ? "$class->can(''$methods[0]'')" : "$class->can(...)";'#10);
-  ZA(S, '    ok(!@nok, $name) or diag(join("\n", map { "    $class->can(''$_'') failed" } @nok));'#10'    return !@nok;'#10'}'#10#10'sub isa_ok {'#10'    my ($obj, $class, $what) = @_;'#10);
-  ZA(S, '    my $t = defined $obj && (ref $obj ? UNIVERSAL::isa($obj, $class) : UNIVERSAL::isa($obj, $class));'#10);
+  ZA(S, #10'sub require_ok ($) {'#10'    my $mod = shift;'#10'    my $r = eval "require $mod; 1";'#10'    ok($r, "require $mod;") or diag("    Tried to require ''$mod''.\n    Error:  $@");'#10'    return $r;'#10'}'#10#10);
+  ZA(S, 'sub can_ok ($@) {'#10'    my ($proto, @methods) = @_;'#10'    my $class = ref $proto || $proto;'#10'    my @nok = grep { !$proto->can($_) } @methods;'#10);
+  ZA(S, '    my $name = @methods == 1 ? "$class->can(''$methods[0]'')" : "$class->can(...)";'#10'    ok(!@nok, $name) or diag(join("\n", map { "    $class->can(''$_'') failed" } @nok));'#10'    return !@nok;'#10'}'#10#10);
+  ZA(S, 'sub isa_ok ($$;$) {'#10'    my ($obj, $class, $what) = @_;'#10'    my $t = defined $obj && (ref $obj ? UNIVERSAL::isa($obj, $class) : UNIVERSAL::isa($obj, $class));'#10);
   ZA(S, '    my $desc = defined $what ? $what : (ref $obj ? ''An object of class \'''' . ref($obj) . ''\'''' : "The class (or class-like) ''$obj''");'#10'    ok($t, "$desc isa ''$class''");'#10'    return $t;'#10'}'#10#10'sub new_ok {'#10);
   ZA(S, '    my ($class, $args, $name) = @_;'#10'    $args = [] unless $args;'#10'    my $obj = eval { $class->new(@$args) };'#10'    isa_ok($obj, $class, defined $name ? $name : "The object");'#10'    return $obj;'#10'}'#10#10);
   ZA(S, 'sub subtest {'#10'    my ($name, $code) = @_;'#10'    my ($c, $f, $p, $np) = ($Count, $Failed, $Planned, $NoPlan);'#10'    my $ind = $Indent;'#10'    print "$Indent# Subtest: $name\n";'#10);
@@ -21521,7 +21793,7 @@ Begin
   ZA(S, '            $? = $Failed > 254 ? 254 : $Failed;'#10'        }'#10'    }'#10'}'#10'1;'#10#10);
 End;
 
-Procedure ModSrc15(Var S : AnsiString);
+Procedure ModSrc18(Var S : AnsiString);
 { Test/Simple.pm }
 Begin
   S := '';
@@ -21529,7 +21801,7 @@ Begin
   ZA(S, '    *{"${caller}::ok"} = \&Test::More::ok;'#10'}'#10'1;'#10#10);
 End;
 
-Procedure ModSrc16(Var S : AnsiString);
+Procedure ModSrc19(Var S : AnsiString);
 { Text/ParseWords.pm }
 Begin
   S := '';
@@ -21547,7 +21819,7 @@ Begin
   ZA(S, 'sub old_shellwords { return shellwords(@_) }'#10'1;'#10#10);
 End;
 
-Procedure ModSrc17(Var S : AnsiString);
+Procedure ModSrc20(Var S : AnsiString);
 { Text/Wrap.pm }
 Begin
   S := '';
@@ -21576,18 +21848,21 @@ Begin
   If Name = 'File/Temp.pm' Then Begin ModSrc9(Src); Exit; End;
   If Name = 'Getopt/Long.pm' Then Begin ModSrc10(Src); Exit; End;
   If Name = 'Getopt/Std.pm' Then Begin ModSrc11(Src); Exit; End;
-  If Name = 'JSON/PP.pm' Then Begin ModSrc12(Src); Exit; End;
-  If Name = 'Term/ANSIColor.pm' Then Begin ModSrc13(Src); Exit; End;
-  If Name = 'Test/More.pm' Then Begin ModSrc14(Src); Exit; End;
-  If Name = 'Test/Simple.pm' Then Begin ModSrc15(Src); Exit; End;
-  If Name = 'Text/ParseWords.pm' Then Begin ModSrc16(Src); Exit; End;
-  If Name = 'Text/Wrap.pm' Then Begin ModSrc17(Src); Exit; End;
+  If Name = 'IPC/Open2.pm' Then Begin ModSrc12(Src); Exit; End;
+  If Name = 'IPC/Open3.pm' Then Begin ModSrc13(Src); Exit; End;
+  If Name = 'JSON/PP.pm' Then Begin ModSrc14(Src); Exit; End;
+  If Name = 'Symbol.pm' Then Begin ModSrc15(Src); Exit; End;
+  If Name = 'Term/ANSIColor.pm' Then Begin ModSrc16(Src); Exit; End;
+  If Name = 'Test/More.pm' Then Begin ModSrc17(Src); Exit; End;
+  If Name = 'Test/Simple.pm' Then Begin ModSrc18(Src); Exit; End;
+  If Name = 'Text/ParseWords.pm' Then Begin ModSrc19(Src); Exit; End;
+  If Name = 'Text/Wrap.pm' Then Begin ModSrc20(Src); Exit; End;
   Result := False;
 End;
 
 Function BuiltinModuleList : AnsiString;
 Begin
-  Result := 'Carp Data::Dumper Digest::MD5 File::Basename File::Copy File::Find File::Path File::Spec File::Spec::Functions File::Temp Getopt::Long Getopt::Std JSON::PP Term::ANSIColor Test::More Test::Simple Text::ParseWords Text::Wrap';
+  Result := 'Carp Data::Dumper Digest::MD5 File::Basename File::Copy File::Find File::Path File::Spec File::Spec::Functions File::Temp Getopt::Long Getopt::Std IPC::Open2 IPC::Open3 JSON::PP Symbol Term::ANSIColor Test::More Test::Simple Text::ParseWords Text::Wrap';
 End;
 
 { ==================================================================== }
@@ -21621,7 +21896,7 @@ Const
   nfUtf8Noop = 190; nfUtf8True = 191; nfUtf8False = 192; nfEncode = 193;
   nfDclone = 200; nfB64Enc = 201; nfB64Dec = 202; nfMd5Hex = 203; nfMd5 = 204; nfMd5B64 = 205;
   nfHostname = 206; nfInternalsSvRO = 207; nfMroGet = 208; nfMroSet = 209; nfReIsRegexp = 210;
-  nfZRun = 211; nfIsNum = 212;
+  nfZRun = 211; nfIsNum = 212; nfZRunCmd = 213;
 
 Var
   ModulesInit : Boolean;
@@ -23231,6 +23506,31 @@ Begin
         If V.K = vkAlias Then V := PSV(V.P)^.V;
         Ret(MkBool(V.K In [vkInt, vkNum, vkUInt]));
       End;
+    nfZRunCmd :
+      Begin
+        { Internals::zrun(\@cmd ou "ligne", entree, sortie, erreurs) : lance
+          la commande et attend sa fin ; rend un numero de pseudo-processus
+          que waitpid reconnait (code de sortie dans $?) }
+        V := NArg(Base, Cnt, 0);
+        SetLength(Names, 0);
+        If (V.K = vkRef) And (PObj(V.P)^.Kind = okAV) Then
+        Begin
+          SetLength(Names, AvLen(PAV(V.P)));
+          For K := 0 To High(Names) Do Names[K] := ValStr(SvGet(AvFetch(PAV(V.P), K)));
+        End
+        Else
+        Begin
+          SetLength(Names, 1);
+          Names[0] := ValStr(V);
+        End;
+        FlushAll;
+        SyncEnv;
+        SpawnErrFile := ValStr(NArg(Base, Cnt, 3));
+        K := ZRunCmd(Names, ValStr(NArg(Base, Cnt, 1)), ValStr(NArg(Base, Cnt, 2)));
+        SpawnErrFile := '';
+        If K < 0 Then Ret(MkInt(-1))
+        Else Ret(MkInt(AddPseudoPid(K)));
+      End;
     nfReIsRegexp :
       Begin
         V := NArg(Base, Cnt, 0);
@@ -23633,7 +23933,7 @@ Begin
 End;
 
 Procedure CompileTimeUse(Const Module : AnsiString; Args : PNode; NoImport, IsNo : Boolean; Const Ver : AnsiString);
-Var Base, K, Cnt, Bits : LongInt; S, Meth : AnsiString; G : PGV; A : PAV; NoReq : Boolean; V : TValue;
+Var Base, K, Cnt, Bits : LongInt; S, T, Meth : AnsiString; G : PGV; A : PAV; NoReq : Boolean; V : TValue;
 Begin
   Base := SP;
   If (Args <> Nil) And Not NoImport Then EvalL(Args, False);
@@ -23697,10 +23997,15 @@ Begin
     For K := 0 To Cnt - 1 Do
     Begin
       S := ValStr(Stk[Base + K]);
-      If (S <> '') And (S[1] In ['$', '@', '%', '&', '*']) Then S := Copy(S, 2, MaxLongInt);
+      T := '';
+      If (S <> '') And (S[1] In ['$', '@', '%', '&', '*']) Then Begin T := S[1]; S := Copy(S, 2, MaxLongInt); End;
       If Pos('::', S) = 0 Then S := CurPkg + '::' + S;
       G := SymGet(S);
       G^.H.Flags := G^.H.Flags Or ofWeak;
+      { la case de la variable declaree doit exister (GlobalDeclared) }
+      If T = '$' Then GvSV(G)^.H.Flags := GvSV(G)^.H.Flags Or ofWeak
+      Else If T = '@' Then GvAV(G)^.H.Flags := GvAV(G)^.H.Flags Or ofWeak
+      Else If T = '%' Then GvHV(G)^.H.Flags := GvHV(G)^.H.Flags Or ofWeak;
       If Module = 'subs' Then
         If G^.Cv = Nil Then
         Begin
@@ -23815,6 +24120,7 @@ Begin
   DefNative('Exporter::export_tags', nfExpTags, '-');
   DefNative('Exporter::require_version', nfExpRequireVersion, '-');
   DefNative('Internals::SvREADONLY', nfInternalsSvRO, '-');
+  DefNative('Internals::zrun', nfZRunCmd, '-');
   DefNative('utf8::encode', nfUtf8Noop, '-');
   DefNative('utf8::decode', nfUtf8True, '-');
   DefNative('utf8::upgrade', nfUtf8Noop, '-');
