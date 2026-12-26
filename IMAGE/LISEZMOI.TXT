@@ -8332,6 +8332,17 @@ gettimeofday, exit). __PAGEZERO reduit a 4 Ko, segments __TEXT a
 __APPLE__, __MACH__, __x86_64__ (ni __linux__ ni __unix__). Sous
 OS2-Zero, la couche macOS MACHORUN.EXE execute le programme. Exemple
 C:\TCPP\MACOS.CPP.
+Nouveau (demande 254) : cible macOS ARM. CPPC /T:MACOSARM64 (aussi
+/T:MACARM64, /T:ARM64) ecrit un executable Mach-O 64 bits arm64 pour les
+Mac a processeur Apple (M1 et suivants), en mode console, sans
+extension, signe ad hoc (macOS refuse un programme arm64 non signe).
+CPPC traduit son code 80386 en instructions AArch64 ; meme bibliotheque,
+memes appels systeme (SVC #80h), meme modele que /T:MACOS64. sin, cos,
+tan, atan, exp et log sont calcules en C++ (pas de x87 sur ARM). Macros
+__APPLE__, __MACH__, __aarch64__, __arm64__. MACHORUN.EXE l'execute
+aussi sous OS2-Zero. Exemple C:\TCPP\MACARM.CPP. Un programme telecharge
+sur un Mac garde l'attribut de quarantaine : xattr -d
+com.apple.quarantine programme. Pas d'essai sur un vrai Mac.
 
 C++ Developer (CPPDEV.EXE, dossier Developer Kit)
 -------------------------------------------------
@@ -8356,6 +8367,10 @@ Nouveau (demande 241) : Projet -> Cible (et les Options du compilateur,
 Cible=MACOS64 dans un projet .CPJ) propose macOS 64 bits (Mach-O
 x86-64) : F9 compile par CPPC /T:MACOS64 un programme sans extension ;
 Ctrl+F9 le lance dans une fenetre par la couche macOS MACHORUN.
+Nouveau (demande 254) : Projet -> Cible (et une troisieme rangee dans les
+Options du compilateur, Cible=MACOSARM64 dans un projet .CPJ) propose
+macOS 64 bits ARM (Mach-O arm64) : F9 compile par CPPC /T:MACOSARM64,
+Ctrl+F9 le lance aussi par MACHORUN.
 
 RUSTC (RUSTC.EXE, compilateur Rust, dossier Developer Kit)
 ---------------------------------------------------------
@@ -8943,6 +8958,13 @@ macOS MACHORUN.EXE (MACHORUN programme arguments). Pas de debogueur.
 Aide, rubrique Programmes macOS. Exemple C:\TCPP\MACOS.CPP ; CIBLE.CPP
 reconnait aussi macOS. TC /TEST compile aussi pour macOS et verifie la
 signature Mach-O du fichier (et l'execute si MACHORUN.EXE est la).
+Nouveau (demande 254) : cible macOS 64 bits ARM. Options -> Application
+propose macOS 64 bits ARM (Mach-O arm64, CPPC /T:MACOSARM64) pour les
+Mac a processeur Apple : programme sans extension, signe ad hoc ;
+Executer (Ctrl+F9) le lance par MACHORUN.EXE. Aide, rubrique Programmes
+macOS. Exemple C:\TCPP\MACARM.CPP ; CIBLE.CPP reconnait aussi cette
+cible. TC /TEST compile pour les deux cibles macOS et verifie le
+processeur inscrit dans l'en-tete (x86-64 ou arm64).
 
 Boreal Pascal (BP.EXE, dossier Developer Kit)
 ---------------------------------------------
@@ -9663,6 +9685,24 @@ Corrige (demande 248) : sans fichier de sortie sur la ligne de commande,
 OS2PC ecrit maintenant les programmes macOS et Linux (-CMACOS64,
 -CLINUX32, -CLINUX64, -CARM) sans extension, comme sous ces systemes :
 OS2PC -CMACOS64 58MACOS.PAS donne 58MACOS (et non plus 58MACOS.EXE).
+
+OS2PC : cible macOS 64 bits ARM (nouveau, demandes 253 et 254)
+--------------------------------------------------------------
+OS2PC -CMACOSARM64 (aussi -CMACARM64) produit un executable Mach-O 64
+bits arm64 pour les Mac a processeur Apple, en mode console, sans
+extension, signe ad hoc (SuperBlob et CodeDirectory, SHA-256 de chaque
+page de 4 Ko). Le code est d'abord produit en ARM 32 bits (comme -CARM),
+puis traduit en A64 ; les adresses de 32 bits du programme sont des
+deplacements dans une fenetre de 4 Go (MH_PIE au-dessus d'une page zero
+de 4 Go, exigee par macOS arm64). Appels systeme BSD par SVC #80h.
+Symboles DARWIN, MACOS, MACOS64, UNIX, CPUAARCH64, CPUARM64, CPU64.
+  OS2PC -CMACOSARM64 C:\PASCAL\59MACARM.PAS D:\A59
+  MACHORUN D:\A59 un deux                   (code de sortie 2)
+Boreal Pascal, Zero Turbo Pascal et Pascal Developer : Compiler, Cible,
+macOS 64 bits ARM ; Ctrl+F9 le fait executer par MACHORUN.EXE. Nouvel
+exemple de Pascal Developer : C:\PASCAL\59MACARM.PAS (59 exemples).
+Verifie par les outils de LLVM et execute par MACHORUN et par un banc
+d'essai sous Linux (qemu-aarch64) ; pas d'essai sur un vrai Mac.
 
 Pascal Developer : choix de la cible (nouveau, demande 243)
 -----------------------------------------------------------
