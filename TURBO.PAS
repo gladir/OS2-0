@@ -11667,8 +11667,8 @@ End;
 Procedure TargetDlg;
 Var I, R : LongInt;
 Begin
-  DlgBegin(48, 16, 'Cible', 'CMD_CIBLE');
-  I := AddCluster(ckRadio, 3, 2, 42, '~P~rogramme produit', TargetKind);
+  DlgBegin(50, 16, 'Cible', 'CMD_CIBLE');
+  I := AddCluster(ckRadio, 3, 2, 44, '~P~rogramme produit', TargetKind);
   AddItemTo(I, 'OS/2 PE 32 bits (-COS2, d^efaut)');
   AddItemTo(I, 'OS/2 LX (-COS2LX, aussi OS/2 d''origine)');
   AddItemTo(I, 'MS-DOS 16 bits (-CD)');
@@ -11676,9 +11676,9 @@ Begin
   AddItemTo(I, 'Linux 64 bits (-CLINUX64, ELF x86-64)');
   AddItemTo(I, 'macOS 64 bits (-CMACOS64, Mach-O)');
   AddItemTo(I, 'macOS ARM (-CMACOSARM64, Mach-O arm64)');
-  Dummy := AddButton(5, 12, 11, '  ~O~K  ', cmOK, True);
-  Dummy := AddButton(18, 12, 11, 'Annuler', cmCancel, False);
-  Dummy := AddButton(31, 12, 11, 'Aide', cmHelpBtn, False);
+  Dummy := AddButton(6, 12, 11, '  ~O~K  ', cmOK, True);
+  Dummy := AddButton(19, 12, 11, 'Annuler', cmCancel, False);
+  Dummy := AddButton(32, 12, 11, 'Aide', cmHelpBtn, False);
   Repeat
     R := DlgExec;
     If R = cmHelpBtn Then ShowHelpTopic('CMD_CIBLE');

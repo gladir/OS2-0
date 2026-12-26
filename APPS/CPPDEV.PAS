@@ -1914,7 +1914,7 @@ Begin
     TG_L32 : TargetName := 'Linux 32 bits';
     TG_L64 : TargetName := 'Linux 64 bits';
     TG_MAC : TargetName := 'macOS 64 bits';
-    TG_MACA : TargetName := 'macOS 64 bits ARM';
+    TG_MACA : TargetName := 'macOS ARM';
   Else
     TargetName := 'OS/2 (LX)';
   End;
@@ -10763,7 +10763,7 @@ Begin
   ProjN := 0; Target := TG_OS2;
   If (Ok = 1) And ProjLoad(WorkDir + 'CPDTEST.CPJ') Then Ok := 2;
   TCheck('projet macOS ARM (Cible=MACOSARM64)', (Ok = 2) And (Target = TG_MACA) And (TargetOpt(Target) = 'MACOSARM64') And
-         (TargetName(Target) = 'macOS 64 bits ARM'), IStr(Ok) + ' ' + IStr(Target));
+         (TargetName(Target) = 'macOS ARM'), IStr(Ok) + ' ' + IStr(Target));
   Assign(F, WorkDir + 'CPDTEST.CPJ');
   {$I-} Erase(F); {$I+}
   If IOResult <> 0 Then ;
