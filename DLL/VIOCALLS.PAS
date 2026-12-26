@@ -20,7 +20,8 @@ Library VIOCALLS;
   l'ecran, tampon video logique (LVB), impression de l'ecran, ainsi que
   les espaces de presentation AVIO (VioCreatePS...).
 
-  Modes : texte 80 x 25 et, par VioSetMode, les modes graphiques du VGA
+  Modes : texte 80 x 25 (dans une session SSH : la taille du terminal,
+  jusqu'a 160 x 64, demande 258) et, par VioSetMode, les modes graphiques du VGA
   640 x 480 x 16 (12h), 640 x 480 x 2 (11h), 640 x 350 x 16 (10h),
   640 x 200 x 16 (0Eh), 320 x 200 x 16 (0Dh) et 320 x 200 x 256 (13h) :
   memoire en 000A0000h (VioGetPhysBuf), fonctions du mode texte refusees
@@ -43,6 +44,16 @@ Library VIOCALLS;
   cache ou non) : le noyau la recopie sur le terminal en sequences ANSI.
   Sans terminal, rien ne change. Les EDI en mode texte (BP, TURBO, TC,
   QP, TD, CV, EDIT...) s'affichent ainsi dans un client SSH.
+
+  Taille de l'ecran (demande 258) : l'ecran de la session a la taille du
+  terminal (SSHSRV la donne au noyau : pty-req, window-change ; bornee a
+  160 x 64, 80 x 25 au moins) ; NCols, NRows et ScrBytes la lisent
+  (KrnSesCtl 34) et VioGetMode la rend aux programmes, qui peuvent
+  occuper tout le terminal. VioSetMode accepte cette taille et 80 x 25 ;
+  en mode texte, l'ecran efface est recopie au terminal avant le retour
+  du curseur en haut (l'invite revenait trop haut apres QP). L'ecran
+  fantome, la fenetre surgissante et l'ecran de reserve restent de
+  80 x 25 (VioSrfBlock est refuse dans un ecran plus grand).
 
   Convention _System (comme DOSCALLS.DLL) : toutes les valeurs passees
   sont de 32 bits ; les pointeurs sont des adresses lineaires. Un
@@ -161,9 +172,17 @@ Const
 
   ScrBase   = $000B8000;          { memoire de l'ecran texte }
   FontMem   = $000A0000;          { plan 2 : generateur de caracteres }
-  NCols     = 80;
-  NRows     = 25;
-  ScrBytes  = NCols * NRows * 2;
+  { ecran : 80 x 25, ou la taille du terminal de la session (SSH :
+    jusqu'a 160 x 64, demande 258) ; NCols, NRows et ScrBytes sont des
+    fonctions (KrnSesCtl 34), les tampons ont la taille la plus grande }
+  MaxNCols  = 160;
+  MaxNRows  = 64;
+  MaxScrBytes = MaxNCols * MaxNRows * 2;
+  { ecran fantome (VioSrfBlock), fenetre surgissante, ecran de reserve
+    (VioSave, VioSswSwitch) : 80 x 25 (la DLL reste sous 256 Ko, avant
+    MOUCALLS.DLL) ; dans un ecran plus grand, seules les 25 premieres
+    lignes de 80 colonnes sont gardees, et VioSrfBlock est refuse }
+  ResBytes  = 80 * 25 * 2;
 
   MaxPS     = 8;                  { espaces de presentation AVIO }
   MaxLcid   = 4;
@@ -240,19 +259,19 @@ Var
   CodePage  : LongInt;
   CurStart, CurEnd, CurWidth, CurAttr : LongInt;   { forme du curseur }
   CellHeight : LongInt;
-  Blocked   : Boolean;        { VioSrfBlock : ecritures dans Shadow }
-  Shadow    : Array[0..ScrBytes - 1] Of Byte;
+  SrfBlk    : Boolean;        { VioSrfBlock : ecritures dans Shadow (voir Blocked) }
+  Shadow    : Array[0..ResBytes - 1] Of Byte;
   ShRow, ShCol : LongInt;
   ScrLocked : Boolean;
   LockPid   : LongInt;
   InPopup   : Boolean;
   PopPid    : LongInt;
-  PopBuf    : Array[0..ScrBytes - 1] Of Byte;
+  PopBuf    : Array[0..ResBytes - 1] Of Byte;
   PopRow, PopCol, PopAttr : LongInt;
   Saved     : Boolean;        { VioSave }
-  SaveBuf   : Array[0..ScrBytes - 1] Of Byte;
+  SaveBuf   : Array[0..ResBytes - 1] Of Byte;
   SaveRow, SaveCol, SaveAttr : LongInt;
-  SwapBuf   : Array[0..ScrBytes - 1] Of Byte;
+  SwapBuf   : Array[0..ResBytes - 1] Of Byte;
   PrtEcho   : Boolean;        { Ctrl+PrtSc : copie du teletype }
   PrtFile   : String;
   ModeWaitPid, RedrawWaitPid : LongInt;
@@ -331,6 +350,44 @@ Function DosSetFilePtr(H, Dist, Method, PNew : LongInt) : LongInt; External 'DOS
 Function DosClose(H : LongInt) : LongInt; External 'DOSCALLS';
 Function KSes(Op, P1, P2 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnSesCtl';
 Function KVid(Op, P1, P2 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnVideo';
+
+{ Taille de l'ecran de la session de l'appelant (demande 258) : 80 x 25,
+  ou celle de son terminal (pseudo-terminal de SSHSRV : la taille de la
+  fenetre du client, pty-req et window-change), bornee a 160 x 64 ; un
+  noyau plus ancien rend 0 : 80 x 25 }
+Function ScrGeo : LongInt;
+Var G, R, C : LongInt;
+Begin
+  G := KSes(34, 0, 0);
+  R := (G Shr 16) And $FFFF; C := G And $FFFF;
+  If (R < 25) Or (R > MaxNRows) Or (C < 80) Or (C > MaxNCols) Then G := (25 Shl 16) Or 80;
+  ScrGeo := G;
+End;
+
+Function NCols : LongInt;
+Begin
+  NCols := ScrGeo And $FFFF;
+End;
+
+Function NRows : LongInt;
+Begin
+  NRows := (ScrGeo Shr 16) And $FFFF;
+End;
+
+Function ScrBytes : LongInt;
+Var G : LongInt;
+Begin
+  G := ScrGeo;
+  ScrBytes := ((G Shr 16) And $FFFF) * (G And $FFFF) * 2;
+End;
+
+{ affichage bloque (VioSrfBlock) pour l'appelant : pas dans un ecran
+  plus grand que l'ecran fantome (terminal de plus de 80 x 25) }
+Function Blocked : Boolean;
+Begin
+  Blocked := False;
+  If SrfBlk Then Blocked := ScrBytes <= ResBytes;
+End;
 
 { ==================================================================== }
 { Partie 3 - Utilitaires (memoire, chaines, ports)                     }
@@ -990,8 +1047,9 @@ Begin
 End;
 
 Procedure PaintPS(I, Ofs, Depth, Width : LongInt);
-Var R0, C0, R, C, SR, SC, A, D : LongInt;
+Var R0, C0, R, C, SR, SC, A, D, NR, NC : LongInt;
 Begin
+  NR := NRows; NC := NCols;
   If (I < 1) Or (I > MaxPS) Then Exit;
   If Not PS[I].Used Or (PS[I].Hdc = 0) Then Exit;
   If IsWinDC(PS[I].Hdc) Then
@@ -1007,16 +1065,16 @@ Begin
       Begin
         SR := R - PS[I].OrgRow;
         SC := C - PS[I].OrgCol;
-        If (SR >= 0) And (SR < NRows) And (SC >= 0) And (SC < NCols) Then
+        If (SR >= 0) And (SR < NR) And (SC >= 0) And (SC < NC) Then
         Begin
           A := PS[I].Buf + (R * PS[I].Cols + C) * PS[I].CellSz;
-          If Blocked Then D := LongInt(@Shadow) + (SR * NCols + SC) * 2
-          Else D := ScrBase + (SR * NCols + SC) * 2;
+          If Blocked Then D := LongInt(@Shadow) + (SR * NC + SC) * 2
+          Else D := ScrBase + (SR * NC + SC) * 2;
           WrW(D, RdW(A));
         End;
       End;
   TermZone(MaxI(R0 - PS[I].OrgRow, 0), MaxI(C0 - PS[I].OrgCol, 0),
-           MinI(R0 + Depth - 1 - PS[I].OrgRow, NRows - 1), MinI(C0 + Width - 1 - PS[I].OrgCol, NCols - 1));
+           MinI(R0 + Depth - 1 - PS[I].OrgRow, NR - 1), MinI(C0 + Width - 1 - PS[I].OrgCol, NC - 1));
 End;
 
 { ==================================================================== }
@@ -2691,8 +2749,11 @@ Begin
         End;
       End
       Else If Bits > 4 Then R := ERROR_VIO_MODE
-      Else If (Cols <> 0) And (Cols <> NCols) Then R := ERROR_VIO_MODE
-      Else If (Rows <> 0) And (Rows <> NRows) Then R := ERROR_VIO_MODE;
+      { texte : la taille de l'ecran de la session ; dans un terminal plus
+        grand (demande 258), 80 x 25 est accepte aussi (le programme ecrit
+        alors dans le coin en haut a gauche) }
+      Else If (Cols <> 0) And (Cols <> NCols) And (Cols <> 80) Then R := ERROR_VIO_MODE
+      Else If (Rows <> 0) And (Rows <> NRows) And (Rows <> 25) Then R := ERROR_VIO_MODE;
     End;
   End;
   { crochet de bascule des sessions (retour au mode texte) }
@@ -2724,6 +2785,12 @@ Begin
     SesGr[CurSesNo] := 0;
     If Mine Then GrLeave;
     For I := 0 To NCols * NRows - 1 Do WrW(SBase(0) + I * 2, $0720);
+    { terminal de la session : l'ecran efface lui est recopie AVANT de
+      remettre le curseur en haut (demande 258) : il passe a son ecran
+      secondaire et le deplacement du curseur se fait dans celui-ci ;
+      avant, le curseur du terminal remontait dans l'ecran principal et
+      l'invite revenait trop haut a la fin du programme (QP) }
+    TermZone(0, 0, NRows - 1, NCols - 1);
     SetAttr(0, 7);
     SetCur(0, 0, 0);
     CurStart := CellHeight - 3; CurEnd := CellHeight - 2; CurAttr := 0; CurWidth := 1;
@@ -3028,14 +3095,14 @@ End;
 
 Procedure ScreenSave(Dst : LongInt; Var R, C, A : LongInt);
 Begin
-  MoveB(SBase(0), Dst, ScrBytes);
+  MoveB(SBase(0), Dst, MinI(ScrBytes, ResBytes));
   GetCur(0, R, C);
   A := GetAttr(0);
 End;
 
 Procedure ScreenRestore(Src, R, C, A : LongInt);
 Begin
-  MoveB(Src, SBase(0), ScrBytes);
+  MoveB(Src, SBase(0), MinI(ScrBytes, ResBytes));
   SetCur(0, R, C);
   SetAttr(0, A);
 End;
@@ -3379,7 +3446,7 @@ Begin
   Begin
     If Not Saved Then
     Begin
-      For I := 0 To NCols * NRows - 1 Do
+      For I := 0 To ResBytes Div 2 - 1 Do
       Begin
         SaveBuf[I * 2] := 32;
         SaveBuf[I * 2 + 1] := 7;
@@ -3389,7 +3456,7 @@ Begin
     End;
     ScreenSave(LongInt(@SwapBuf), R, C, A);
     ScreenRestore(LongInt(@SaveBuf), SaveRow, SaveCol, SaveAttr);
-    MoveB(LongInt(@SwapBuf), LongInt(@SaveBuf), ScrBytes);
+    MoveB(LongInt(@SwapBuf), LongInt(@SaveBuf), ResBytes);
     SaveRow := R; SaveCol := C; SaveAttr := A;
     VioSswSwitch := NO_ERROR;
   End;
@@ -3416,12 +3483,17 @@ Begin
   If Hvio <> 0 Then VioSrfBlock := ERROR_VIO_INVALID_HANDLE
   Else
   Begin
-    If Not Blocked Then
+    If ScrBytes > ResBytes Then
+    Begin
+      VioSrfBlock := ERROR_VIO_MODE;
+      Exit;
+    End;
+    If Not SrfBlk Then
     Begin
       MoveB(ScrBase, LongInt(@Shadow), ScrBytes);
       GetCur(0, ShRow, ShCol);
       TtyAttr := GetAttr(0);
-      Blocked := True;
+      SrfBlk := True;
     End;
     VioSrfBlock := NO_ERROR;
   End;
@@ -3433,11 +3505,11 @@ End;
 Function VioSrfUnblock(Hvio : LongInt) : LongInt;
 Begin
   If Hvio <> 0 Then VioSrfUnblock := ERROR_VIO_INVALID_HANDLE
-  Else If Not Blocked Then VioSrfUnblock := ERROR_VIO_INVALID_PARMS
+  Else If Not SrfBlk Then VioSrfUnblock := ERROR_VIO_INVALID_PARMS
   Else
   Begin
-    Blocked := False;
-    MoveB(LongInt(@Shadow), ScrBase, ScrBytes);
+    SrfBlk := False;
+    MoveB(LongInt(@Shadow), ScrBase, MinI(ScrBytes, ResBytes));
     SetCur(0, ShRow, ShCol);
     SetAttr(0, TtyAttr);
     TermZone(0, 0, NRows - 1, NCols - 1);
@@ -3462,7 +3534,7 @@ Begin
     F := 0;
     If InPopup Then F := F Or 1;
     If ScrLocked Then F := F Or 2;
-    If Blocked Then F := F Or 4;
+    If SrfBlk Then F := F Or 4;
     If Saved Then F := F Or 8;
     If PrtEcho Then F := F Or 16;
     WrW(LongInt(@Scratch), SCols(Hvio));
@@ -3521,7 +3593,7 @@ End;
   debloque, ressources VIO du processus liberees) }
 Function VioShellInit(Reserved : LongInt) : LongInt;
 Begin
-  If Blocked Then VioSrfUnblock(0);
+  If SrfBlk Then VioSrfUnblock(0);
   FreeProcess(MyPid);
   VioInit(0);
   CAOn := False;

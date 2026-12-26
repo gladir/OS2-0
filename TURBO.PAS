@@ -240,8 +240,10 @@ Uses Dos;
 
 Const
   Version = '1.0';
-  ScrW = 80;
-  MaxRows = 50;
+  { ecran : ScrW x ScrH (VioGetMode) ; jusqu'a 160 x 64 dans une session
+    SSH (taille de la fenetre du client, demande 258) }
+  MaxCols = 160;
+  MaxRows = 64;
   MaxDoc = 33;              { 0 : presse-papiers ; 1..32 : fichiers }
   MaxWin = 40;
   MaxUndo = 4000;
@@ -421,16 +423,16 @@ Type
 
 Var
   { ecran }
-  ScrH : LongInt;
-  Scr, Old : Array[0..MaxRows * ScrW - 1] Of Word;
-  UserScr : Array[0..MaxRows * ScrW - 1] Of Word;
+  ScrW, ScrH : LongInt;
+  Scr, Old : Array[0..MaxRows * MaxCols - 1] Of Word;
+  UserScr : Array[0..MaxRows * MaxCols - 1] Of Word;
   UserCurX, UserCurY : LongInt;
   UserValid : Boolean;
   CurOn, CurBig : Boolean;
   CurX, CurY : LongInt;
   OldCurX, OldCurY, OldCurShape : LongInt;
   Pal : Array[0..NCol - 1] Of Byte;
-  SaveStack : Array[0..7, 0..MaxRows * ScrW - 1] Of Word;
+  SaveStack : Array[0..7, 0..MaxRows * MaxCols - 1] Of Word;
   SaveSP : LongInt;
 
   { evenements }
@@ -1232,7 +1234,7 @@ End;
 Procedure Invalidate;
 Var K : LongInt;
 Begin
-  For K := 0 To MaxRows * ScrW - 1 Do Old[K] := $FFFF;
+  For K := 0 To MaxRows * MaxCols - 1 Do Old[K] := $FFFF;
   OldCurShape := -1; OldCurX := -1; OldCurY := -1;
 End;
 
@@ -13244,12 +13246,16 @@ BEGIN
   DlgDir := StartDir;
   CompilerPath := ExeDir + 'OS2PC.EXE';
   If Not FileExists(CompilerPath) Then CompilerPath := 'C:\OS2PC.EXE';
-  { ecran : 80 x 25 (VIO) }
-  ScrH := 25;
+  { ecran : VioGetMode (80 x 25 ; dans une session SSH, la taille de la
+    fenetre du client, demande 258) }
+  ScrW := 80; ScrH := 25;
   FillChar(Mi, SizeOf(Mi), 0);
   Mi[0] := 12;
   If VioGetMode(LongInt(@Mi), 0) = 0 Then
+  Begin
+    If (Mi[2] >= 80) And (Mi[2] <= MaxCols) Then ScrW := Mi[2];
     If (Mi[3] >= 25) And (Mi[3] <= MaxRows) Then ScrH := Mi[3];
+  End;
   MySes := KSes(1, 0, 0);
   Hcon := 0; HconT := 0; MouH := 0; ConMouAtt := 0; ConKbd := 0;
   BuildMenus;

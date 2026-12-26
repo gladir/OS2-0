@@ -24,6 +24,10 @@
   recopie par VioWrtCellStr les lignes qui ont change. VIOCALLS ne
   connait que 80 x 25 : les modes 43 et 50 lignes de QuickPascal ne sont
   pas offerts.
+  Taille (demande 258) : ScrW x ScrH est lue par InitScrSize
+  (VioGetMode) : 80 x 25 en plein ecran et dans la console serie, la
+  taille de la fenetre du client (jusqu'a 160 x 64) dans une session
+  SSH ; Scr et Shown sont dimensionnes pour 160 x 64.
 
   Fenetre d'edition (Partie 7, demande 247) : comme dans QuickPascal,
   elle s'ouvre non agrandie, le bureau visible autour (1 ligne sous la
@@ -116,8 +120,11 @@ Const
   MaxWatch = 16;             { espions }
   MaxGVar = 400;             { variables globales connues du debogueur }
   MaxProcN = 600;            { procedures du programme instrumente }
-  ScrW = 80;
-  ScrH = 25;
+  { ecran : ScrW x ScrH (variables, VioGetMode) : 80 x 25, ou dans une
+    session SSH la taille de la fenetre du client, jusqu'a 160 x 64
+    (demande 258) }
+  MaxCols = 160;
+  MaxRows = 64;
 
   { codes des touches : caractere (1 a 255) ou $100 + code etendu du BIOS }
   kBack = 8; kTab = 9; kEnter = 13; kEsc = 27;
@@ -636,9 +643,10 @@ End;
   dessine son propre pointeur. }
 
 Type
-  TScreen = Array[0..ScrW * ScrH - 1] Of Word;
+  TScreen = Array[0..MaxCols * MaxRows - 1] Of Word;
 
 Var
+  ScrW, ScrH : LongInt;       { taille de l'ecran (InitScrSize) }
   Scr, Shown : TScreen;
   ShownOk : Boolean;          { Shown reflete-t-il l'ecran ? }
   CurOn : Boolean;            { curseur visible }
@@ -646,7 +654,7 @@ Var
   CurBig : Boolean;           { curseur plein (refrappe) }
   LastCurOn, LastCurBig : Boolean;
   LastCurX, LastCurY : LongInt;
-  RowBuf : Array[0..ScrW * 2 - 1] Of Byte;
+  RowBuf : Array[0..MaxCols * 2 - 1] Of Byte;
   { souris }
   MouH : LongInt;             { handle de MOUCALLS (plein ecran) }
   ConH, ConRead, ConAttach, ConDetach : LongInt;  { console de PMVIOP (fenetre OS/2) }
@@ -784,16 +792,37 @@ Begin
   CurOn := False;
 End;
 
-{ ecran en mode texte de 80 x 25 (un programme a pu passer en graphique) }
+{ taille de l'ecran (demande 258) : celle que rend VioGetMode, 80 x 25
+  au moins et MaxCols x MaxRows au plus (session SSH : la fenetre du
+  client) ; 80 x 25 pour /TEST. Avant, l'ecran etait toujours de 80 x 25
+  et QP n'occupait que le coin d'un terminal plus grand. }
+Procedure InitScrSize(Test : Boolean);
+Var Bm : Array[0..11] Of Byte; C, R : LongInt;
+Begin
+  ScrW := 80; ScrH := 25;
+  If Test Then Exit;
+  FillChar(Bm, SizeOf(Bm), 0);
+  Bm[0] := 12;
+  If VioGetMode(LongInt(@Bm), 0) = 0 Then
+    If (Bm[2] And 2) = 0 Then
+    Begin
+      C := Bm[4] + Bm[5] * 256; R := Bm[6] + Bm[7] * 256;
+      If (C >= 80) And (C <= MaxCols) Then ScrW := C;
+      If (R >= 25) And (R <= MaxRows) Then ScrH := R;
+    End;
+End;
+
+{ ecran en mode texte de ScrW x ScrH (un programme a pu passer en
+  graphique) }
 Procedure EnsureText;
 Var M : Array[0..5] Of Word; Bm : Array[0..11] Of Byte;
 Begin
   FillChar(Bm, SizeOf(Bm), 0);
   Bm[0] := 12;
   If VioGetMode(LongInt(@Bm), 0) = 0 Then
-    If ((Bm[2] And 2) <> 0) Or (Bm[4] + Bm[5] * 256 <> 80) Then
+    If ((Bm[2] And 2) <> 0) Or (Bm[4] + Bm[5] * 256 <> ScrW) Then
     Begin
-      M[0] := 8; M[1] := 1 Or (4 Shl 8); M[2] := 80; M[3] := 25;
+      M[0] := 8; M[1] := 1 Or (4 Shl 8); M[2] := ScrW; M[3] := ScrH;
       Dummy := VioSetMode(LongInt(@M), 0);
     End;
   { fond intense au lieu du clignotement }
@@ -6059,7 +6088,7 @@ End;
 Procedure SaveOutScreen;
 Var Cb, R, C : LongInt;
 Begin
-  Cb := SizeOf(OutScr);
+  Cb := ScrW * ScrH * 2;
   If VioReadCellStr(LongInt(@OutScr), LongInt(@Cb), 0, 0, 0) <> 0 Then ;
   R := 0; C := 0;
   Dummy := VioGetCurPos(LongInt(@R), LongInt(@C), 0);
@@ -6069,7 +6098,7 @@ End;
 Procedure RestoreOutScreen;
 Var Ci : Array[0..3] Of Word;
 Begin
-  Dummy := VioWrtCellStr(LongInt(@OutScr), SizeOf(OutScr), 0, 0, 0);
+  Dummy := VioWrtCellStr(LongInt(@OutScr), ScrW * ScrH * 2, 0, 0, 0);
   Dummy := VioSetCurPos(OutY, OutX, 0);
   Ci[0] := Word(-80); Ci[1] := Word(-100); Ci[2] := 1; Ci[3] := 0;
   Dummy := VioSetCurType(LongInt(@Ci), 0);
@@ -6180,19 +6209,19 @@ End;
 
 { fin du programme : message sur l'ecran de sortie }
 Procedure ShowEnded;
-Var S : String; I : LongInt; Cells : Array[0..159] Of Byte;
+Var S : String; I : LongInt; Cells : Array[0..MaxCols * 2 - 1] Of Byte;
 Begin
   S := 'Programme termin'#130;
   If ChildCode <> 0 Then S := S + ' (code de sortie ' + IStr(ChildCode) + ')';
   S := S + '. Appuyez sur une touche pour revenir '#133' Zero QuickPascal.';
   If TestMode Then Exit;
   RestoreOutScreen;
-  For I := 0 To 79 Do
+  For I := 0 To ScrW - 1 Do
   Begin
     If I < Length(S) Then Cells[I * 2] := Ord(S[I + 1]) Else Cells[I * 2] := 32;
     Cells[I * 2 + 1] := $70;
   End;
-  Dummy := VioWrtCellStr(LongInt(@Cells), 160, ScrH - 1, 0, 0);
+  Dummy := VioWrtCellStr(LongInt(@Cells), ScrW * 2, ScrH - 1, 0, 0);
   CheckMode;
   Repeat
     I := GetEvent(True);
@@ -6329,19 +6358,19 @@ End;
 
 { Invite de commandes : CMD.EXE dans la meme session (EXIT pour revenir) }
 Procedure DosShell;
-Var Cmd : String; Res : Array[0..1] Of LongInt; R, I : LongInt; Cells : Array[0..159] Of Byte; S : String;
+Var Cmd : String; Res : Array[0..1] Of LongInt; R, I : LongInt; Cells : Array[0..MaxCols * 2 - 1] Of Byte; S : String;
 Begin
   Cmd := GetEnv('COMSPEC');
   If (Cmd = '') Or Not FileExists(Cmd) Then Cmd := 'C:\CMD.EXE';
   ClearOutScreen;
   RestoreOutScreen;
   S := 'Tapez EXIT pour revenir '#133' Zero QuickPascal.';
-  For I := 0 To 79 Do
+  For I := 0 To ScrW - 1 Do
   Begin
     If I < Length(S) Then Cells[I * 2] := Ord(S[I + 1]) Else Cells[I * 2] := 32;
     Cells[I * 2 + 1] := $07;
   End;
-  Dummy := VioWrtCellStr(LongInt(@Cells), 160, 0, 0, 0);
+  Dummy := VioWrtCellStr(LongInt(@Cells), ScrW * 2, 0, 0, 0);
   Dummy := VioSetCurPos(2, 0, 0);
   KbdReport(False);
   SetArgs(Cmd, '');
@@ -11325,7 +11354,7 @@ Begin
   For I := 0 To ScrH - 1 Do
   Begin
     S := '';
-    For Cells := 0 To 79 Do S := S + Chr(OutScr[I * ScrW + Cells] And 255);
+    For Cells := 0 To ScrW - 1 Do S := S + Chr(OutScr[I * ScrW + Cells] And 255);
     If Pos('Total = 20', S) > 0 Then Ok := True;
   End;
   TestLog(Ok, 'ecran de sortie : "Total = 20"');
@@ -11368,6 +11397,7 @@ Begin
     End;
     If (Up = '/TEST') Or (Up = '-TEST') Then WantTest := True;
   End;
+  InitScrSize(WantTest);
   ChooseDirs;
   LoadIni;
   InitShared;
