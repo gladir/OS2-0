@@ -1,0 +1,22 @@
+; BBSAPPEL.SCR - compose l'entree 1 du repertoire et ouvre une session
+;
+; Montre DIAL, WHEN (reponse automatique a une question du correspondant),
+; LOGON (journal), QUERY/SET (options) et HANGUP.
+STRING vitesse
+QUERY "Baud",vitesse
+PRINT "Vitesse du port : ",vitesse
+WHEN "Continuer (O/N)","O^M"
+LOGON "BBSDEMO.LOG"
+DIAL "1"
+WAITFOR "Commande :",60
+IF NOT FOUND
+  PRINT "Pas de connexion."
+  LOGOFF
+  EXIT
+ENDIF
+PUT "a",
+WAITFOR "Commande :",10
+LOGOFF
+PUT "q",
+DELAY 2
+HANGUP

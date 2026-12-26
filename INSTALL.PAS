@@ -9008,6 +9008,8 @@ Begin
           (U = 'JURADMIN.EXE') Or (U = 'JURON.PAK') Or
           { Client IRC (Internet Relay Chat) }
           (U = 'IRCCLI.EXE') Or
+          { Zero TeleMate (TM.PAS) : communication par modem et Telnet }
+          (U = 'TM.EXE') Or
           { Client Usenet (NNTP) }
           (U = 'NNTPCLI.EXE') Or
           { Client Gopher }

@@ -43,7 +43,7 @@
       joint un BBS par TCP/IP (TCPIP32.DLL, options Telnet) ;
     - Terminal (Alt+T) : emulations TTY, ANSI-BBS (couleurs, musique
       ANSI), VT102/VT100 (zone de defilement, jeux de caracteres
-      graphiques, pave), VT52, AVATAR/0+, PRISM ; Pg.Prec envoie et
+      graphiques, pave), VT52, AVATAR/0+, PRISM (traite comme ANSI) ; Pg.Prec envoie et
       Pg.Suiv recoit des fichiers, Alt+L journal, Alt+S script, Alt+N
       apprendre un script, Alt+P coller, Alt+Q citer (prefixe @>, initiales
       devinees), Alt+I image de l'ecran, Alt+Y pile de commandes, Alt+C
@@ -66,7 +66,7 @@
       (memo) ^& (mot de passe) ^* ^( ^) (chaines du modem) ^- (frappes
       simulees, `xxxx code de balayage) ^= (commande) ^\ (script) ;
       fichiers .MAC, .PAD et .KEY ;
-    - Fenetre de commandes (Alt+R) : DIR (/P /W), CD, unites, CLS, COPY,
+    - Fenetre de commandes (Alt+R) : DIR (/W), CD, unites, CLS, COPY,
       DEL, ERASE, REN, TYPE, MOVE, MD, RD, INS/INSIDE (contenu des
       archives ZIP, ARJ, LZH, ZOO), historique de 10 commandes ; toute autre
       commande est lancee par CMD.EXE /C en parallele (sorties redirigees,
@@ -77,7 +77,7 @@
       imprimer, etiqueter ; c'est celui du systeme) ; Imprimer un fichier
       (pendant le reste) ; Alt+X sortir ; Alt+- barre de menus et ligne
       d'etat ; F1 aide selon la fenetre et etat (nom, memo, alarme,
-      memoire, port, script, journal, imprimante, date, heure, en ligne,
+      tampon arriere, port, script, journal, imprimante, date, heure, en ligne,
       hors ligne) ; economiseur d'ecran ; alarmes ;
     - Options (Alt+O) : General, Souris et clavier, Composition,
       Repertoires, Terminal, Communication, Protocoles, Protocoles externes
@@ -95,11 +95,12 @@
   transfert : fichier, taille, octets, temps, temps restant, controle,
   erreurs, CPS, messages, barre de progression, lot (total). Liste de
   fichiers @fichier.lst, jokers, repertoires multiples d'envoi (;) et de
-  reception par masque (\PIC\(*.GIF,*.PCX)), nom devine.
+  reception par masque (C:\DL;C:\PIC\(*.GIF,*.PCX)), nom devine.
 
   Langage de script (.SCR, interprete directement : pas de TMS.EXE) :
-  INTEGER, STRING, expressions (+ - * / %, = <> < > <= >= ; pour les
-  chaines < et > : sous-chaine et sur-chaine), AND OR NOT, IF/ELSE/ENDIF,
+  INTEGER, STRING, expressions (+ - * / %, = <> < > <= >= ; les dates
+  "MM-JJ-AA" et les heures "HH:MM:SS" se comparent dans l'ordre du
+  temps), AND OR NOT, IF/ELSE/ENDIF,
   SWITCH/CASE/OTHERWISE/ENDSWITCH, WHILE/ENDWHILE, REPEAT/UNTIL, EXIT,
   PROCEDURE/ENDPROC (parametres par valeur ou par reference, variables
   locales, RETURN), #include ; variables CONNECTED, FOUND, SUCCESS,
@@ -2058,16 +2059,20 @@ End;
 { rend le numero du bouton, DlgList ou -1 (Echap) }
 Function DlgRun:LongInt;
 Var
- R,K,J:LongInt;
- Done:Boolean;
+ R,K,J,FocusOld:LongInt;
+ Done,Fresh:Boolean;
  C:Char;
 Begin
  R:=-1;Done:=False;
+ { comme une zone de saisie d'OS/2 : le texte propose est remplace par la
+   premiere lettre tapee apres l'arrivee dans la zone }
+ Fresh:=True;FocusOld:=Focus;
  BtnDown:=-1;ListDrag:=-1;
  PushScr;
  Repeat
   DrawDlg;
   WaitEvent;
+  If Focus<>FocusOld Then Begin Fresh:=True;FocusOld:=Focus;End;
   If(EvType=1)and(Focus>=0)Then Begin
    K:=Focus;
    If(EvCh=0)and(EvSc=kCheck)and(EvSt>=100)Then TestCheck(EvSt)Else
@@ -2107,6 +2112,7 @@ Begin
     End
      Else
     If(EvCh>=32)and(Length(CT[K])<MaxLineLen)Then Begin
+     If Fresh Then Begin CT[K]:='';CP[K]:=0;End;
      Insert(Chr(EvCh),CT[K],CP[K]+1);
      Inc(CP[K]);
     End;
@@ -2155,6 +2161,7 @@ Begin
   End
    Else
   If EvType=2 Then DlgMouse(R,Done);
+  If(EvType=1)or(EvType=2)Then Fresh:=False;
  Until Done;
  PopScr;
  CurOn:=False;
@@ -2335,6 +2342,12 @@ Begin
    Else
   Begin
    S:=TrimSp(CT[FIn]);
+   { plusieurs noms tapes, separes par des espaces }
+   If Multi and(Pos(' ',S)>0)and Not HasWild(S)Then Begin
+    Name:=S;
+    FileDialog:=True;
+    Exit;
+   End;
    If Multi Then Begin
     Name:='';
     For J:=0 to NLI-1 do If LISel[J]and(Length(Name)<200)Then Name:=Name+FExpand(ListName(J))+' ';
@@ -3015,12 +3028,60 @@ End;
 { fichier recu : repertoire de reception ; si le nom existe deja (sans
   reprise), un nom libre NOM.1, NOM.2... (comme l'original : renommer
   plutot qu'ecraser) }
+{ masque * et ? (sans distinction de casse : arguments deja en majuscules) }
+Function WildMatch(M,N:String):Boolean;
+Var
+ PM,PN,SM,SN:LongInt;
+Begin
+ PM:=1;PN:=1;SM:=0;SN:=0;
+ While PN<=Length(N)do Begin
+  If(PM<=Length(M))and((M[PM]='?')or(M[PM]=N[PN]))Then Begin Inc(PM);Inc(PN);End
+   Else
+  If(PM<=Length(M))and(M[PM]='*')Then Begin SM:=PM;SN:=PN;Inc(PM);End
+   Else
+  If SM>0 Then Begin PM:=SM+1;Inc(SN);PN:=SN;End
+   Else
+  Begin WildMatch:=False;Exit;End;
+ End;
+ While(PM<=Length(M))and(M[PM]='*')do Inc(PM);
+ WildMatch:=PM>Length(M);
+End;
+
+{ repertoire de reception : XfDownDir est une liste separee par des ';',
+  dont les entrees "rep\(*.GIF,*.PCX)" recoivent les fichiers de ces
+  masques ; les autres vont dans la premiere entree sans masque }
+Function XfPickDir(Name:String):String;
+Var
+ L,E,M,Def,R:String;
+ J:LongInt;
+Begin
+ L:=XfDownDir+';';Def:='';R:='';
+ While(L<>'')and(R='')do Begin
+  J:=Pos(';',L);E:=Copy(L,1,J-1);Delete(L,1,J);
+  J:=Pos('(',E);
+  If J=0 Then Begin If Def=''Then Def:=E;End
+   Else
+  Begin
+   M:=Copy(E,J+1,255);E:=Copy(E,1,J-1);
+   If(M<>'')and(M[Length(M)]=')')Then M:=Copy(M,1,Length(M)-1);
+   M:=M+',';
+   While(M<>'')and(R='')do Begin
+    J:=Pos(',',M);
+    If WildMatch(StrUp(Copy(M,1,J-1)),StrUp(Name))Then R:=E;
+    Delete(M,1,J);
+   End;
+  End;
+ End;
+ If R=''Then R:=Def;
+ XfPickDir:=R;
+End;
+
 Function XfDestName(S:String;Rename:Boolean):String;
 Var
  D,B,E,N:String;
  J,K:LongInt;
 Begin
- D:=XfDownDir;
+ D:=XfPickDir(XfSafeName(S));
  If(D<>'')and(D[Length(D)]<>'\')and(D[Length(D)]<>'/')Then D:=D+'\';
  N:=D+XfSafeName(S);
  If Rename and(FxExists(N)>=0)Then Begin
@@ -3553,6 +3614,7 @@ Begin
    XSendCan;Exit;
   End;
   Crc:=True;
+  XfSetCheck('CRC-16');
   Ok:=XmRecvData(H,Size,Start,Crc,G,False);
   If Ok and(UDate>0)Then FxSetDate(H,UDate);
   FxClose(H);
@@ -4480,6 +4542,7 @@ Var
  Q:LongInt;
 Begin
  KmMaxL:=80;KmQBin:=0;KmEol:=13;KmQCtl:=Ord('#');
+ XfSetCheck(T('Somme (type 1)','Checksum (type 1)'));
  If KmRLen>=1 Then KmMaxL:=KUnchar(KmRData[0]);
  If(KmMaxL<20)or(KmMaxL>94)Then KmMaxL:=80;
  If KmRLen>=2 Then KmTime:=KUnchar(KmRData[1]);
@@ -6740,6 +6803,11 @@ Begin
 End;
 
 Procedure DosOut(S:String);Begin
+ { les lignes plus larges que la fenetre sont coupees, pas tronquees }
+ While Length(S)>76 do Begin
+  TxtAddLim(DosT,Copy(S,1,76),500);
+  Delete(S,1,76);
+ End;
  TxtAddLim(DosT,S,500);
  DosT.CL:=DosT.N-1;DosT.CC:=0;
 End;
@@ -6764,9 +6832,10 @@ Var
  SR:SearchRec;
  Mask,P,Line:String;
  Wide:Boolean;
- NF,ND,Tot:LongInt;
+ NF,ND,Tot,NDot:LongInt;
  DT:DateTime;
 Begin
+ NDot:=0;
  Wide:=PosI('/W',Arg)>0;
  P:=Arg;
  While Pos('/',P)>0 do Delete(P,Pos('/',P),2);
@@ -6786,6 +6855,11 @@ Begin
    End
     Else
    Begin
+    { le second '.' rendu par la recherche est le repertoire parent }
+    If SR.Name='.' Then Begin
+     Inc(NDot);
+     If NDot>1 Then SR.Name:='..';
+    End;
     UnpackTime(SR.Time,DT);
     If(SR.Attr and Directory)<>0 Then P:=PadRight('<DIR>',14)Else P:=PadLeft(SizeStr(SR.Size),14);
     DosOut(PadRight(SR.Name,14)+P+'  '+DateFmtStr(DT.Year,DT.Month,DT.Day,DateFmt)+'  '+Z2(DT.Hour)+':'+Z2(DT.Min));
@@ -7583,7 +7657,7 @@ Begin
  Reg(1,'StatusLine','Ligne d'#39#130'tat','Status line',cfBool,@StatusOn,'');
  Reg(1,'Hour24','Heure sur 24 heures','24 hour clock',cfBool,@Hour24,'');
  Reg(1,'DateFormat','Format de la date','Date format',cfEnum,@DateFmt,'MM-DD-YY|DD-MM-YY|YY-MM-DD|MM/DD/YY|DD/MM/YY|YY/MM/DD|MM.DD.YY|DD.MM.YY|YY.MM.DD');
- Reg(1,'BackLines','Lignes du tampon arri'#138're','Back buffer lines',cfInt,@BackLimit,'');
+ Reg(1,'BackLines','Lignes en arri'#138're','Back buffer lines',cfInt,@BackLimit,'');
  Reg(1,'EditMargin','Marge de l'#39#130'diteur','Editor margin',cfInt,@EdMargin,'');
  Reg(1,'AutoIndent','Retrait automatique','Auto indent',cfBool,@AutoIndent,'');
  Reg(1,'Backup','Copie .BAK','Backup source',cfBool,@BackupSrc,'');
@@ -7592,8 +7666,8 @@ Begin
  Reg(1,'UsageLog','Journal d'#39'utilisation (TM.USE)','Usage log (TM.USE)',cfBool,@UsageLog,'');
  Reg(1,'Music','Musique ANSI','ANSI music',cfBool,@Music,'');
  Reg(1,'Bell','Sonnerie (^G)','Bell (^G)',cfBool,@Bell,'');
- Reg(1,'MsgPause','Pause des messages (s)','Message pause (s)',cfInt,@MsgPause,'');
- Reg(1,'ScreenSaver','Economiseur (min, 0 non)','Screen saver (min, 0 off)',cfInt,@SaverMin,'');
+ Reg(1,'MsgPause','Pause messages (s)','Message pause (s)',cfInt,@MsgPause,'');
+ Reg(1,'ScreenSaver','Economiseur (min)','Screen saver (min, 0 off)',cfInt,@SaverMin,'');
  Reg(1,'Language','Langue','Language',cfEnum,@Language,'Francais|English');
  { Souris et clavier }
  Reg(2,'Mouse','Souris','Mouse',cfBool,@MouseOn,'');
@@ -7613,7 +7687,7 @@ Begin
  Reg(3,'Busy','Cha'#140'ne occup'#130,'Busy string',cfStr,@BusyStr[1],'');
  Reg(3,'Cancel','Annulation','Cancel string',cfStr,@CancelStr,'');
  Reg(3,'DialTime','Temps maximal (s)','Dial time (s)',cfInt,@DialTime,'');
- Reg(3,'DialPause','Pause entre les appels (s)','Redial pause (s)',cfInt,@RedialPause,'');
+ Reg(3,'DialPause','Attente rappel (s)','Redial pause (s)',cfInt,@RedialPause,'');
  Reg(3,'DialAttempt','Nombre d'#39'essais','Dial attempts',cfInt,@RedialAttempt,'');
  Reg(3,'AutoRedial','Rappel automatique','Auto redial',cfBool,@AutoRedial,'');
  Reg(3,'AutoBaud','Vitesse de CONNECT','Auto baud detect',cfBool,@AutoBaud,'');
@@ -7639,8 +7713,8 @@ Begin
  Reg(5,'GuessInit','Deviner les initiales','Guess initials',cfBool,@GuessInit,'');
  Reg(5,'QuotePrefix','Pr'#130'fixe de citation','Quote prefix',cfStr,@QuotePrefix,'');
  Reg(5,'ConfirmHangup','Confirmer pour raccrocher','Confirm hang up',cfBool,@ConfirmHang,'');
- Reg(5,'LinePace','Pacing des lignes (1/20 s)','Line pacing (1/20 s)',cfInt,@LinePace,'');
- Reg(5,'CharPace','Pacing des car. (1/20 s)','Char pacing (1/20 s)',cfInt,@CharPace,'');
+ Reg(5,'LinePace','D'#130'lai/ligne (1/20 s)','Line pacing (1/20 s)',cfInt,@LinePace,'');
+ Reg(5,'CharPace','D'#130'lai/car. (1/20 s)','Char pacing (1/20 s)',cfInt,@CharPace,'');
  Reg(5,'PaceChar','Caract'#138're d'#39'attente','Pace character',cfInt,@PaceChar,'');
  { Communication }
  Reg(6,'Port','Port (COM1 '#133' COM4)','Port (COM1 to COM4)',cfInt,@ComPort,'');
@@ -7650,7 +7724,7 @@ Begin
  Reg(6,'StopBits','Bits d'#39'arr'#136't','Stop bits',cfInt,@StopBits,'');
  Reg(6,'RtsCts','Contr'#147'le RTS/CTS','RTS/CTS flow',cfBool,@FlowRts,'');
  Reg(6,'XonXoff','Contr'#147'le XON/XOFF','XON/XOFF flow',cfBool,@FlowXon,'');
- Reg(6,'ModemInit','Initialisation du modem','Modem init',cfStr,@ModemInit,'');
+ Reg(6,'ModemInit','Init. du modem','Modem init',cfStr,@ModemInit,'');
  Reg(6,'Hangup','Raccrocher','Hang up',cfStr,@ModemHangup,'');
  Reg(6,'Answer','Mode r'#130'ponse','Answer mode',cfStr,@AutoAnswer,'');
  Reg(6,'Originate','Mode d'#39'origine','Originate mode',cfStr,@AnswerBack,'');
@@ -7658,7 +7732,7 @@ Begin
  Reg(7,'zAutoDownload','ZMODEM automatique','Zmodem auto download',cfBool,@ZAutoDown,'');
  Reg(7,'zRecover','Reprise ZMODEM','Zmodem recovery',cfBool,@ZRecover,'');
  Reg(7,'GuessName','Deviner le nom','Guess file name',cfBool,@GuessName,'');
- Reg(7,'KermitMark','Kermit : marque (code)','Kermit mark (code)',cfInt,@KmMark,'');
+ Reg(7,'KermitMark','Kermit : marque','Kermit mark (code)',cfInt,@KmMark,'');
  Reg(7,'ExpandBlank','ASCII : lignes vides','ASCII: expand blank',cfBool,@ExpandBlank,'');
  Reg(7,'UpStripCR','ASCII envoi : retirer CR','ASCII up: strip CR',cfBool,@AsUpStripCR,'');
  Reg(7,'UpStripLF','ASCII envoi : retirer LF','ASCII up: strip LF',cfBool,@AsUpStripLF,'');
@@ -7850,7 +7924,9 @@ Begin
 End;
 
 Function CfgName:String;Begin
- CfgName:=AddSlash(DirTM)+'TM.CFG';
+ { une copie sauvee ailleurs (C: en lecture seule du CD) passe d'abord }
+ If(WDir<>'')and FileExists(AddSlash(WDir)+'TM.CFG')Then CfgName:=AddSlash(WDir)+'TM.CFG'
+  Else CfgName:=AddSlash(DirTM)+'TM.CFG';
 End;
 
 Procedure SaveOptions;Begin
@@ -8949,7 +9025,10 @@ Begin
  If(W='GETCH')or(W='INPUTCH')Then Begin
   N1:=OutVar;
   If W='GETCH' Then C:=ScRxGet Else Begin ScWantKbd:=True;C:=ScKbdGet;End;
-  If C<0 Then SetStr(N1,'')Else SetStr(N1,Chr(C));
+  { sans attente : SUCCESS dit si un caractere est venu ; une boucle
+    REPEAT ... UNTIL SUCCESS ne doit pas monopoliser le processeur }
+  ScSuccess:=Ord(C>=0);
+  If C<0 Then Begin SetStr(N1,'');DosSleep(10);End Else SetStr(N1,Chr(C));
   Exit;
  End;
  If W='CLEAR' Then Begin
@@ -9202,7 +9281,10 @@ Begin
   ExecStmt;
   If(ScErr='')and(Tok<>tkEnd)and Not(FirstWord(L)='CASE')and Not(FirstWord(L)='OTHERWISE')and
     (ScPc=L+1)Then ScError(T('Fin de ligne attendue','End of line expected'));
-  If ScErr<>''Then ScPrint(#13#10+T('Erreur de script, ligne ','Script error, line ')+IStr(L+1)+' : '+ScErr+#13#10);
+  If ScErr<>''Then Begin
+   ScPrint(#13#10+T('Erreur de script, ligne ','Script error, line ')+IStr(L+1)+' : '+ScErr+#13#10);
+   If TestMode Then LogCom('  script, ligne '+IStr(L+1)+' : '+ScErr+' ['+ScLn[L]+']');
+  End;
  End;
  If ScFileH<>-1 Then FxClose(ScFileH);
  ScFileH:=-1;
@@ -9562,8 +9644,10 @@ Begin
              '   PgUp upload  PgDn download  Alt+L log  Alt+S script'));
    HelpAdd(T('   Alt+N apprendre  Alt+P coller  Alt+Q citer  Alt+I image  Alt+Y pile',
              '   Alt+N learn  Alt+P paste  Alt+Q quote  Alt+I image  Alt+Y stack'));
-   HelpAdd(T('   Alt+C clavardage  Alt+G origine  Alt+A r'#130'ponse  Alt+= Doorway  Alt+H raccrocher',
-             '   Alt+C chat  Alt+G originate  Alt+A answer  Alt+= doorway  Alt+H hang up'));
+   HelpAdd(T('   Alt+C clavardage  Alt+G origine  Alt+A r'#130'ponse  Alt+H raccrocher',
+             '   Alt+C chat  Alt+G originate  Alt+A answer  Alt+H hang up'));
+   HelpAdd(T('   Alt+= Doorway : les touches vont telles quelles au correspondant',
+             '   Alt+= doorway: keys are sent as is to the remote'));
    HelpAdd(T('   Ctrl+D'#130'but effacer  Ctrl+Fin Break  Ctrl+Haut ou 5 : tampon arri'#138're',
              '   Ctrl+Home clear  Ctrl+End break  Ctrl+Up or 5: back buffer'));
   End;
@@ -9589,7 +9673,7 @@ Begin
   End;
   wDos:Begin
    HelpAdd(T(' COMMANDES : DIR CD MD RD CLS COPY DEL REN MOVE TYPE INS ;',' DOS COMMAND: DIR CD MD RD CLS COPY DEL REN MOVE TYPE INS ;'));
-   HelpAdd(T('   les autres commandes passent par CMD.EXE pendant que le transfert continue.',
+   HelpAdd(T('   les autres passent par CMD.EXE ; le transfert continue pendant ce temps.',
              '   other commands go to CMD.EXE while the transfer goes on.'));
   End;
   wMacro:HelpAdd(T(' MACRO : ^M ^[ ~ ^# (DTR) ^% (Break) ^$ ^& ^* ^( ^) ^- ^= ^\',
@@ -9598,7 +9682,7 @@ Begin
  HelpAdd('');
  HelpAdd(T(' Alt+lettre : ouvrir une fen'#136'tre (D T E V B M), une seconde fois son menu ;',
            ' Alt+letter: open a window (D T E V B M), twice for its menu;'));
- HelpAdd(T(' Alt+W fen'#136'tres  Alt+O options  Alt+R commandes  Alt+J CMD.EXE  Alt+F fichiers',
+ HelpAdd(T(' Alt+W fen'#136'tres  Alt+O options  Alt+R commandes  Alt+J DOS  Alt+F fichiers',
            ' Alt+W window  Alt+O options  Alt+R DOS command  Alt+J CMD.EXE  Alt+F files'));
  HelpAdd(T(' Alt+K presse-papiers  Alt+Z agrandir  Alt+- barres  Alt+X sortir',
            ' Alt+K clipboard  Alt+Z zoom  Alt+- bars  Alt+X exit'));
@@ -9610,8 +9694,9 @@ Begin
  If LogH<>-1 Then HelpAdd(T('   Journal : ','   Log: ')+LogName)Else HelpAdd(T('   Journal : aucun','   Log: none'));
  If ScRunning Then HelpAdd('   Script : '+ScName)Else HelpAdd(T('   Script : aucun','   Script: none'));
  HelpAdd(T('   Imprimante : ','   Printer: ')+Copy(T('non oui','off on '),1+4*Ord(PrnLog),3)+
-         T('   M'#130'moire libre : ','   Free memory: ')+IStr(MaxAvail div 1024)+' Ko');
- HelpAdd('   '+TodayStr+'  '+NowStr+T('   Hors ligne depuis : ','   Offline since: ')+HMS(KTicks-OfflineT));
+         T('   Tampon arri'#138're : ','   Back buffer: ')+IStr(Bk.N)+T(' lignes',' lines'));
+ If Online Then HelpAdd('   '+TodayStr+'  '+NowStr)
+  Else HelpAdd('   '+TodayStr+'  '+NowStr+T('   Hors ligne depuis : ','   Offline since: ')+HMS(KTicks-OfflineT));
  If AlarmMsg<>''Then HelpAdd(T('   Alarme : ','   Alarm: ')+AlarmMsg);
  HelpT.Top:=0;
  OpenWin(wHelp);
@@ -10960,12 +11045,17 @@ Begin
  { 7. script : expressions, controle, procedures par reference }
  RunScriptText('INTEGER i,f|STRING s|f=1|i=1|WHILE i<=5|f=f*i|i=i+1|ENDWHILE|s="abc"|CONCAT s,"xyz"|STRINS s,"-",4|'+
                'SUBSTR s,2,3,t|IF f=120 AND t="bc-"|ok=1|ELSE|ok=0|ENDIF|PROCEDURE dbl INTEGER v|v=v*2|ENDPROC|n=21|dbl n|'+
-               'SWITCH n|CASE 41: k=1|CASE 42: k=2|OTHERWISE: k=3|ENDSWITCH|REPEAT|n=n-10|UNTIL n<0|STRPOS s,"xy",p');
+               'SWITCH n|CASE 41: k=1|CASE 42: k=2|OTHERWISE: k=3|ENDSWITCH');
  TestRes('Script WHILE et calcul',VarI('F')=120,IStr(VarI('F')));
  TestRes('Script chaines',VarS('S')='abc-xyz',VarS('S'));
  TestRes('Script IF AND',VarI('OK')=1,'');
  TestRes('Script procedure par reference',VarI('K')=2,IStr(VarI('K')));
- TestRes('Script REPEAT/STRPOS',(VarI('N')=-8)and(VarI('P')=5),IStr(VarI('N'))+' '+IStr(VarI('P')));
+ RunScriptText('n=5|REPEAT|n=n-1|UNTIL n<1|r=9');
+ TestRes('Script REPEAT/UNTIL',(VarI('N')=0)and(VarI('R')=9),IStr(VarI('N'))+' '+IStr(VarI('R')));
+ RunScriptText('n=42|SWITCH n|CASE 41: k=1|CASE 42: k=2|OTHERWISE: k=3|ENDSWITCH|r=7');
+ TestRes('Script SWITCH/CASE',(VarI('K')=2)and(VarI('R')=7),IStr(VarI('K'))+' '+IStr(VarI('R')));
+ RunScriptText('s="abcxyz"|STRPOS s,"xy",p');
+ TestRes('Script STRPOS',VarI('P')=4,IStr(VarI('P')));
  RunScriptText('d="01-15-91"|e="12-31-90"|IF d>e|r=1|ENDIF|WAITFOR "bonjour",1|fnd=FOUND');
  TestRes('Script dates et WAITFOR (delai)',(VarI('R')=1)and(VarI('FND')=0),'');
  { 8. repertoire de numerotation }
@@ -11067,14 +11157,15 @@ Begin
  WX1[wDos]:=1;WY1[wDos]:=4;WX2[wDos]:=ScrW-2;WY2[wDos]:=H-3;
  WX1[wXfer]:=6;WY1[wXfer]:=4;WX2[wXfer]:=ScrW-7;WY2[wXfer]:=16;
  WX1[wStack]:=18;WY1[wStack]:=5;WX2[wStack]:=ScrW-19;WY2[wStack]:=H-6;
- WX1[wHelp]:=3;WY1[wHelp]:=2;WX2[wHelp]:=ScrW-4;WY2[wHelp]:=H-3;
+ WX1[wHelp]:=0;WY1[wHelp]:=2;WX2[wHelp]:=ScrW-1;WY2[wHelp]:=H-3;
  WX1[wClip]:=5;WY1[wClip]:=5;WX2[wClip]:=ScrW-6;WY2[wClip]:=H-4;
 End;
 
 Procedure ShowUsage;Begin
- WriteLn('TM - Zero TeleMate ',Version,' : communication par modem et Telnet (clone de TeleMate)');
+ WriteLn('TM - Zero TeleMate ',Version,' : communication par modem et Telnet');
  WriteLn;
- WriteLn('Syntaxe : TM [/T] [/O] [/N] [/D] [/F] [/=r'#130'pertoire] [/COMn] [/LOG] [/ASCII128] [script]');
+ WriteLn('Syntaxe : TM [/T] [/O] [/N] [/D] [/F] [/=NOM] [/COMn] [/LOG] [/ASCII128]');
+ WriteLn('             [/E] [/TEST] [script]');
  WriteLn;
  WriteLn('  /T         ouvrir le terminal au d'#130'marrage');
  WriteLn('  /O         d'#130'j'#133' en ligne : pas d'#39'initialisation du modem');
@@ -11085,12 +11176,15 @@ Procedure ShowUsage;Begin
  WriteLn('  /COMn      port s'#130'rie (COM1 '#133' COM4 ; COM2 par d'#130'faut)');
  WriteLn('  /LOG       r'#130'sultats des transferts aussi sur COM1');
  WriteLn('  /ASCII128  cadres en caract'#138'res ASCII');
+ WriteLn('  /E         textes en anglais');
  WriteLn('  /TEST      essais automatiques (r'#130'sultats sur COM1)');
  WriteLn('  script     ex'#130'cuter NOM.SCR au d'#130'marrage');
  WriteLn;
- WriteLn('Fen'#136'tres : Alt+D dialogue, Alt+T terminal, Alt+E '#130'dition, Alt+V vue, Alt+B arri'#138're,');
- WriteLn('Alt+M macro, Alt+O options, Alt+R commandes (DIR... pendant un transfert), F1 aide.');
- WriteLn('Protocoles : ZMODEM, YMODEM, YMODEM-G, XMODEM, XMODEM-1K, Telink, Modem7, Kermit, ASCII.');
+ WriteLn('Fen'#136'tres : Alt+D dialogue, Alt+T terminal, Alt+E '#130'dition, Alt+V vue,');
+ WriteLn('Alt+B arri'#138're, Alt+M macro, Alt+O options, Alt+R commandes (DIR... pendant');
+ WriteLn('un transfert), F1 aide.');
+ WriteLn('Protocoles : ZMODEM, YMODEM, YMODEM-G, XMODEM, XMODEM-1K, Telink, Modem7,');
+ WriteLn('Kermit, ASCII.');
 End;
 
 Procedure ParseArgs;
@@ -11149,6 +11243,7 @@ BEGIN
  CfgLoad(CfgName);
  If PortCom<>2 Then ComPort:=PortCom;
  For J0:=1 to ParamCount do If Copy(StrUp(ParamStr(J0)),1,4)='/COM' Then ComPort:=PortCom;
+ For J0:=1 to ParamCount do If StrUp(ParamStr(J0))='/E' Then Language:=_English;
  RegAll;
  SetDirs;
  CrcInit;
@@ -11169,7 +11264,7 @@ BEGIN
   FonLoad(StartFon);
  End
   Else
- If Not FonLoad(AddSlash(DirTM)+'TM.FON')Then FonLoad(WritableName('TM.FON'));
+ If Not FonLoad(WritableName('TM.FON'))Then FonLoad(AddSlash(DirTM)+'TM.FON');
  If FonName=''Then FonName:=AddSlash(DirTM)+'TM.FON';
  If NFon=0 Then FonAppend10;
  MacFileLoad(AddSlash(DirTM)+'TM.MAC',0);
