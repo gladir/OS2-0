@@ -9504,3 +9504,28 @@ Corrige (CMD.EXE) : C:\ZEROXDER.EXE (un programme tape avec son
 extension) ne donne plus "Probleme de lecture du fichier de traitement
 par lot C:\ZEROXDER.EXE.CMD" : .CMD et .BAT ne sont plus ajoutes a un nom
 qui a deja une extension.
+
+OS2PC : cibles Linux 32 et 64 bits (nouveau, demande 238)
+---------------------------------------------------------
+OS2PC -CLINUX32 (aussi -CLINUX et -CELF32) et OS2PC -CLINUX64 (aussi
+-CELF64) compilent un programme Pascal en executable ELF de Linux, lie
+statiquement : i386 (int 80h) ou x86-64 (syscall ; chaque instruction
+386 du generateur est recopiee en son equivalent 64 bits, toutes les
+adresses restent sous 2 Go). Le fichier produit n'a pas d'extension ; il
+tourne sur un vrai Linux et dans OS2-Zero, ou le noyau le fait executer
+par ELFRUN :
+  OS2PC -CLINUX64 C:\PASCAL\56LINUX.PAS D:\L56
+  D:\L56 un deux                            (code de sortie 2)
+Symboles LINUX et UNIX, avec LINUX32 (CPU386) ou LINUX64 (CPUX86_64) ;
+MSDOS n'est pas defini. Unites Dos, Strings et Crt (sequences ANSI ;
+ReadKey et KeyPressed passent le terminal en mode caractere). Les accents
+(page de code 850) sont ecrits en UTF-8 sur un terminal. Refuses : Graph,
+Printer, Overlay, WinCrt, les External de DLL d'OS/2, Library. En 64 bits,
+SizeOf(Pointer) reste 4 et le code est environ 2,2 fois plus gros.
+Boreal Pascal (BP) et Zero Turbo Pascal (TURBO) : Compiler, Cible, Linux
+32 bits ou Linux 64 bits ; Ctrl+F9 execute le programme par ELFRUN.
+Nouveaux exemples de Pascal Developer : C:\PASCAL\56LINUX.PAS et
+57LNXCRT.PAS (Crt). ELFRUN suit maintenant le mode caractere du terminal
+(touches lues une a une, touches speciales en sequences d'echappement)
+et interprete PUSHAD et POPAD en mode 32 bits.
+Voir la page Construction du wiki (OS2PC : cibles Linux 32 et 64 bits).

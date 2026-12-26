@@ -2060,6 +2060,7 @@ ELFRUN /TEST
 :p.Couche Linux d'OS2-Zero &colon. ex&ea.cute un programme Linux li&ea. statiquement, au format ELF 64 bits pour x86-64 ou ELF 32 bits pour i386 (par exemple les commandes du dossier BINLINUX du d&ea.p&oc.t DEV-COOLS, produites par Free Pascal). Le code du programme est interpr&ea.t&ea. (processeur x86-64 &ea.crit en Pascal, avec SSE, SSE2 et x87) et ses appels syst&eg.me de Linux sont traduits vers OS2-Zero.
 :p.Il n'est pas n&ea.cessaire de taper ELFRUN &colon. le chargeur du noyau reconna&ic.t la signature d'un fichier ELF et lance ELFRUN tout seul. Il suffit de taper le nom du programme (avec ou sans chemin, recherch&ea. dans le r&ea.pertoire courant puis dans le PATH) dans CMD.EXE ou Bash, d'appuyer sur Entr&ea.e dans North Commander ou de cliquer deux fois sur le fichier dans l'Explorateur OS2-Zero ou dans un dossier du bureau.
 :p.L'entr&ea.e et la sortie standard sont celles de la commande &colon. les redirections (> < >>) et les tubes (|) marchent. Les chemins de Linux sont accept&ea.s &colon. /x/y d&ea.signe x\y de l'unit&ea. courante.
+:p.Les programmes produits par :link reftype=hd refid=C_OS2PC.OS2PC:elink. -CLINUX32 ou -CLINUX64 (et par Bor&ea.al Pascal ou Zero Turbo Pascal, Compiler, Cible, Linux) s'ex&ea.cutent de la m&ec.me fa&cc.on ; en mode caract&eg.re du terminal (ReadKey de l'unit&ea. Crt), ELFRUN lit chaque touche et rend les touches sp&ea.ciales sous forme de s&ea.quences d'&ea.chappement.
 :p.Un programme li&ea. dynamiquement (qui demande /lib64/ld-linux-x86-64.so.2) est refus&ea. avec un message &colon. il faut une version li&ea.e statiquement. Code de sortie &colon. celui du programme ; 126 fichier non ex&ea.cutable, 127 introuvable, 132 instruction inconnue, 216 acc&eg.s m&ea.moire.
 :p.:hp7.Exemples:ehp7.
 :xmp.
@@ -2788,6 +2789,10 @@ OS2PC [options] source.pas [sortie.EXE] [options]
 :pd.programme MS-DOS 16 bits
 :pt.:hp2.-CW32:ehp2.
 :pd.programme Windows 32 bits
+:pt.:hp2.-CLINUX32:ehp2.
+:pd.programme Linux ELF 32 bits i386, statique (aussi -CLINUX, -CELF32)
+:pt.:hp2.-CLINUX64:ehp2.
+:pd.programme Linux ELF 64 bits x86-64, statique (aussi -CELF64)
 :pt.:hp2.-obj, -asm:ehp2.
 :pd.objet COFF seulement ; liste .ASM en plus
 :pt.:hp2.-tp1 ... -tp8:ehp2.
@@ -2799,9 +2804,12 @@ OS2PC [options] source.pas [sortie.EXE] [options]
 :eparml.
 :p.:hp7.Description:ehp7.
 :p.Compilateur Pascal d'OS2-Zero (d&ea.riv&ea. de TPCW32), celui qui compile tout le syst&eg.me &colon. noyau, DLL, programmes OS/2, et aussi des programmes MS-DOS, Windows et de plusieurs ordinateurs 8 bits et 68000.
+:p.-CLINUX32 et -CLINUX64 produisent un ex&ea.cutable de Linux (ELF li&ea. statiquement, sans extension) &colon. il tourne sous Linux et dans OS2-Zero, o&ug. le noyau le fait ex&ea.cuter par :link reftype=hd refid=C_ELFRUN.ELFRUN:elink.. Symboles LINUX et UNIX, avec LINUX32 ou LINUX64 ; unit&ea.s Crt (s&ea.quences ANSI), Dos et Strings ; pas de Graph, Printer, Overlay ni de DLL d'OS/2.
 :p.:hp7.Exemple:ehp7.
 :xmp.
 OS2PC -Q BONJOUR.PAS BONJOUR.EXE
+OS2PC -CLINUX64 C:\PASCAL\56LINUX.PAS BONJOUR
+BONJOUR un deux
 :exmp.
 :p.Tapez :hp2.OS2PC /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_PASCAL4.PASCAL4:elink..

@@ -33,6 +33,8 @@ Les options de destination les plus courantes sont `-COS2` (par défaut, program
 
 <b>Nouveau (demande 213, ARM).</b> `-CARM` (aussi `-CARMLINUX` et `-CRPI`) compile un programme Pascal en exécutable ELF32 ARM pour Linux, qui tourne sur un Raspberry Pi ou sous `qemu-arm`. Voir [OS2PC : Cible ARM](#os2pc--cible-arm-nouveau-demande-213).
 
+<b>Nouveau (demande 238, Linux).</b> `-CLINUX32` (aussi `-CLINUX` et `-CELF32`) et `-CLINUX64` (aussi `-CELF64`) compilent un programme Pascal en exécutable ELF de Linux, 32 bits i386 ou 64 bits x86-64, lié statiquement ; il tourne sous Linux et dans OS2-Zero (le noyau le fait exécuter par ELFRUN). Voir [OS2PC : cibles Linux 32 et 64 bits](#os2pc--cibles-linux-32-et-64-bits-nouveau-demande-238).
+
 <b>Nouveau (Apple II).</b> `-CAPPLEIIROM` et `-CAPPLEIIBIN` compilent un source Pascal en code 6502 : la ROM de 12 Ko de l'émulateur Apple II (`APPS/APPLEROM.PAS` → `C:\APPLE2\OS2ZERO.ROM`) et des binaires de DOS 3.3 (`.BIN`). Voir [OS2PC : compilateur Pascal -> 6502 pour l'Apple II (R65)](#os2pc--compilateur-pascal---6502-pour-lapple-ii-r65-nouveau).
 
 ## Conventions
@@ -66,6 +68,7 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : quatre défauts corrigés (variables initialisées, constructeur de tableau dynamique, fonction Char, With)](#os2pc--quatre-défauts-corrigés-variables-initialisées-constructeur-de-tableau-dynamique-fonction-char-with)
 - [OS2PC : Cible ARM (nouveau, demande 213)](#os2pc--cible-arm-nouveau-demande-213)
 - [OS2PC : FindFirst rendait « .. » sous le nom « . » (corrigé, demande 216)](#os2pc--findfirst-rendait----sous-le-nom----corrigé-demande-216)
+- [OS2PC : cibles Linux 32 et 64 bits (nouveau, demande 238)](#os2pc--cibles-linux-32-et-64-bits-nouveau-demande-238)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -80,6 +83,8 @@ Le compilateur <b>OS2PC.PAS</b> (« OS/2 Pascal Compiler », dossier <b>TOOLS</b
 	<tr><td><b>-COS2KRNL</b></td><td>Noyau 32 bits : image PE liée à 1 Mo, assembleur 80386 natif (IN/OUT, INT, LGDT, LIDT, MOV CRn, IRETD...), procédures <i>Interrupt</i>, accès direct à Mem/MemW/MemL/Port/PortW ; les fonctions utilisées par le runtime (WriteFile, CreateFileA...) sont les procédures Pascal du noyau, exportées sous le nom DOSCALLS.DLL.</td></tr>
 	<tr><td><b>-CC64ROM</b></td><td>Code 6502 natif (moteur M6, nouveau) : image de ROM faite de segments, ou programme <code>.PRG</code> du C64 ; sert à la ROM maison de l'<a href="Programmes-Système#émulateur-c64-appsc64pas">émulateur C64</a> (voir <a href="#os2pc--cible-6502-native--cc64rom-et-rom-maison-du-c64-nouveau">plus bas</a>). La cible <code>-CC64</code> de TPCW32 reste à côté, inchangée.</td></tr>
 	<tr><td><b>-CARM</b></td><td>Nouveau (demande 213) : exécutable ELF32 ARM pour Linux (Raspberry Pi, <code>qemu-arm</code>), ARMv6 + VFPv2, EABI ; aussi <code>-CARMLINUX</code> et <code>-CRPI</code>. Le code x86 du générateur est traduit en ARM et le runtime s'appuie sur les appels système de Linux (voir <a href="#os2pc--cible-arm-nouveau-demande-213">OS2PC : Cible ARM</a>).</td></tr>
+	<tr><td><b>-CLINUX32</b></td><td>Nouveau (demande 238) : exécutable ELF32 i386 pour Linux, statique (appels système par <code>int 80h</code>) ; aussi <code>-CLINUX</code> et <code>-CELF32</code>. Voir <a href="#os2pc--cibles-linux-32-et-64-bits-nouveau-demande-238">OS2PC : cibles Linux 32 et 64 bits</a>.</td></tr>
+	<tr><td><b>-CLINUX64</b></td><td>Nouveau (demande 238) : exécutable ELF64 x86-64 pour Linux, statique (<code>syscall</code>), chaque instruction 386 du générateur étant recopiée en son équivalent 64 bits ; aussi <code>-CELF64</code>.</td></tr>
 	<tr><td><b>-COS2</b></td><td>Destination par défaut : programme 32 bits pour OS/2-0 (CMD.EXE et les commandes), dont les importations sont liées par le noyau. Un source commençant par <code>Library</code> produit une DLL (clause <code>exports nom [Name 'externe'] [Index ordinal]</code>, jusqu'à 4095 exportations, base préférée fixée par <code>{$IMAGEBASE $00D00000}</code>, section <code>.reloc</code> produite pour que le noyau puisse la reloger ; une constante <code>Const NOM = 'texte';</code> ou entière peut aussi être exportée comme donnée) ; une fonction déclarée <code>External 'DLL' [Name 'nom']</code> est importée de cette DLL.</td></tr>
 </table>
 
@@ -802,6 +807,72 @@ Dans un sous-répertoire du CD-ROM (par exemple <code>C:\TM</code> du système e
 <b>Cause</b> : pas dans le runtime d'OS2PC, qui recopie tel quel le nom rendu par <code>FindFirstFileA</code> / <code>FindNextFileA</code> du noyau (cibles <code>-COS2</code> et, par <code>DosFindFirst</code>, <code>-COS2LX</code>), mais dans le noyau : <code>IsoDirEntry</code> (lecture d'un répertoire ISO 9660) retire le point final des noms sans extension (<code>LISEZMOI.</code> → <code>LISEZMOI</code>) et le retirait aussi de « .. ». Le noyau garde maintenant les deux points de « .. » ; voir <a href="Amorce-et-noyau#recherche-de-fichiers-sur-le-cd-rom-----rendu-sous-le-nom----corrigé-demande-216">Amorce et noyau</a>. Les programmes MS-DOS (<code>-CD</code>, fonctions 4Eh et 4Fh de l'interruption 21h dans la machine virtuelle) passent par les mêmes fonctions du noyau et sont corrigés de la même façon ; la cible ARM lit les répertoires par Linux et n'était pas touchée. OS2PC lui-même ne change pas.
 
 <b>Essai</b> dans QEMU, avec un petit programme qui liste <code>C:\TM\*.*</code> par <code>FindFirst</code> / <code>FindNext</code> (sortie sur COM1) : avec l'ancien noyau, <code>[.]</code> puis <code>[.]</code> ; avec le nouveau, <code>[.]</code> puis <code>[..]</code>, puis les fichiers. La racine du CD ne rend toujours ni « . » ni « .. », et les répertoires créés dans le disque virtuel (<code>MD C:\FFT</code>) n'en rendent pas non plus (comportement inchangé).
+
+## OS2PC : cibles Linux 32 et 64 bits (nouveau, demande 238)
+
+<b>Nouveau (demande 238).</b> Maintenant qu'OS2-Zero exécute les programmes Linux (couche [ELFRUN](Compatibilité-et-virtualisation#programmes-linux-elf--couche-elfrun-nouveau)), OS2PC sait aussi en <b>produire</b> pour le PC : deux nouvelles cibles donnent un exécutable ELF de Linux, lié statiquement (ni libc ni éditeur de liens : le programme appelle Linux directement). Le fichier produit tourne sur un vrai Linux (32 ou 64 bits) et dans OS2-Zero, où le noyau reconnaît l'en-tête ELF et le fait exécuter par ELFRUN : il suffit de taper son nom dans CMD.EXE. Boréal Pascal et Zero Turbo Pascal les proposent dans Compiler → Cible (voir [Developer Kit](Programmes-Developer-Kit#boréal-pascal-bppas)).
+
+<table>
+	<tr><th>Option</th><th>Description</th></tr>
+	<tr><td><b>-CLINUX32</b></td><td>Programme ELF32 i386 (<code>EM_386</code>) pour Linux ; aussi <code>-CLINUX</code> et <code>-CELF32</code>. Le code 386 du générateur reste tel quel (code lié à <code>08049000h</code>, comme <code>ld</code>), les appels système passent par <code>int 80h</code>. Symboles : <code>LINUX</code>, <code>UNIX</code>, <code>LINUX32</code>, <code>CPU386</code>, <code>CPUI386</code>, <code>CPU32</code>.</td></tr>
+	<tr><td><b>-CLINUX64</b></td><td>Programme ELF64 x86-64 (<code>EM_X86_64</code>) pour Linux ; aussi <code>-CELF64</code>. Chaque instruction 386 est recopiée en son équivalent 64 bits (code lié à <code>00401000h</code>), les appels système passent par <code>syscall</code>. Symboles : <code>LINUX</code>, <code>UNIX</code>, <code>LINUX64</code>, <code>CPUX86_64</code>, <code>CPUAMD64</code>, <code>CPU64</code>.</td></tr>
+</table>
+
+Pour les deux cibles, <code>FPC</code> et <code>OS2PC</code> restent définis ; <code>MSDOS</code>, <code>WIN32</code>, <code>WINDOWS</code> et <code>OS2LX</code> ne le sont pas. Un même source peut donc choisir sa branche (<code>{$IFDEF LINUX}</code>, <code>{$IFDEF LINUX64}</code>...). L'OS2PC hôte de Linux rend le fichier exécutable (droits 0755) ; l'OS2PC.EXE d'OS2-Zero produit exactement le même fichier (mêmes tailles de code et de données, même point d'entrée, vérifié dans QEMU).
+
+Exemple (OS2PC hôte sous Linux, exemple <code>56LINUX.PAS</code> de C:\PASCAL) :
+
+<pre>
+<b>os2pc -CLINUX64 56LINUX.PAS l56</b>
+ELF64 x86-64 : 293138 octets de code, 147388 octets de donnees, entree 00445167
+<b>file l56</b>
+l56: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), statically linked, stripped
+<b>./l56 un deux; echo $?</b>
+Programme Linux 64 bits (ELF x86-64), compilé par OS2PC -CLINUX64
+Taille d'un pointeur : 4 octets
+Programme : ./l56
+Paramètres : 2
+  1 : un
+  2 : deux
+...
+2
+</pre>
+
+Dans OS2-Zero (CMD.EXE plein écran, QEMU) : l'OS2PC.EXE du CD compile <code>C:\PASCAL\56LINUX.PAS</code> pour Linux 64 bits en <code>D:\L56</code>, puis <code>D:\L56 un deux trois</code> s'exécute par ELFRUN (code de sortie 3 dans <code>%ERRORLEVEL%</code>) :
+
+<img width="720" height="400" alt="OS2PC -CLINUX64 dans CMD.EXE, puis le programme Linux lancé par son nom" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS2PC_LINUX_CMD.png" />
+
+### Comment c'est fait
+
+<ul>
+<li><b>Même compilateur, même runtime que <code>-COS2LX</code> et <code>-CARM</code>.</b> Les API Win32 du runtime sont celles de la couche LX (<code>LX_RT_LINES</code>) ; leurs fonctions <code>Dos*</code> sont celles de <code>-CARM</code>, écrites sur les appels système de Linux (<code>ARL1_LINES</code>, <code>ARL2_LINES</code>). Deux blocs s'y ajoutent : <code>LXL1_LINES</code> (la fonction <code>ArlSys</code> qui fait l'appel système : numéros et structures d'i386 — <code>stat64</code>, <code>getdents64</code>, <code>O_LARGEFILE</code>... — ou de x86-64 — <code>stat</code>, <code>timespec</code> et <code>sysinfo</code> de 64 bits, <code>SA_RESTORER</code> obligatoire, <code>execve</code> avec des tableaux de pointeurs de 64 bits, <code>mmap</code> avec <code>MAP_32BIT</code>) et <code>LXL2_LINES</code> (clavier de Crt, écran).</li>
+<li><b>-CLINUX32</b> : le code x86 sort tel quel ; seul le point d'entrée <code>_LNXENTRY</code> (lecture de <code>argc</code>, <code>argv</code>, de l'environnement, gestionnaire des signaux) et le fichier ELF changent.</li>
+<li><b>-CLINUX64</b> : <code>X64Translate</code> reprend les octets de chaque instruction 386 assemblée et écrit son équivalent 64 bits. Toute opérande mémoire reçoit le préfixe <code>67h</code> (adresses de 32 bits : le programme, ses données, son tas et sa pile restent sous 2 Go) ; la pile garde des cases de 4 octets (<code>PUSH r</code> devient <code>LEA ESP,[ESP-4]</code> + <code>MOV [ESP],r</code>) ; <code>CALL</code> empile l'adresse de retour puis saute, <code>RET n</code> devient <code>MOV R11D,[ESP]</code> + <code>LEA</code> + <code>JMP R11</code> ; <code>PUSHAD</code>, <code>POPAD</code>, <code>PUSHFD</code>, <code>POPFD</code> sont développés, <code>INC</code>/<code>DEC</code> de registre passent à <code>FF /0</code> et <code>FF /1</code> ; <code>INT 80h</code> devient <code>SYSCALL</code> après avoir remis les registres dans l'ordre de x86-64. Les sauts internes et les corrections d'adresses suivent les octets déplacés. Une instruction sans équivalent en mode 64 bits arrête la compilation avec un message, jamais du code faux. Le point d'entrée (<code>X64EmitEntry</code>) recopie <code>argv</code> et l'environnement de 64 bits en pointeurs de 32 bits et place la pile du programme dans <code>.bss</code>, sous 2 Go (8 Mo au moins, ou la taille de <code>{$M}</code>).</li>
+<li><b>Unité Crt</b> : permise (elle est refusée pour <code>-CARM</code>). <code>ClrScr</code>, <code>ClrEol</code>, <code>GotoXY</code>, <code>TextColor</code>, <code>TextBackground</code>, <code>NormVideo</code>... écrivent des séquences ANSI ; <code>ReadKey</code> et <code>KeyPressed</code> passent le terminal en mode caractère (sans <code>ICANON</code> ni <code>ECHO</code>, <code>TCGETS</code>/<code>TCSETS</code>) le temps de la lecture, puis le remettent en mode ligne (<code>ReadLn</code> garde l'écho) ; les séquences des touches spéciales (flèches, Origine, Fin, Pg.préc., Pg.suiv., Inser, Suppr, F1 à F12) deviennent les codes du PC (<code>#0</code> puis 72, 80, 75, 77, 59...).</li>
+<li><b>Écran</b> : sur un terminal, les caractères 128 à 255 de la page de code 850 (accents écrits <code>#130</code>, <code>#138</code>..., cadres <code>#196</code>, <code>#179</code>...) sont écrits en UTF-8, ce qu'attend un terminal de Linux ; ELFRUN les remet en page 850 pour la console d'OS2-Zero. Vers un fichier ou un tube, les octets passent tels quels, et la fin de ligne est LF.</li>
+<li><b>Erreurs d'exécution</b> : comme <code>-CARM</code> (« Runtime error 201 at $08063B5E », code de sortie = numéro) ; <code>SIGSEGV</code>, <code>SIGBUS</code> et <code>SIGILL</code> donnent 216, <code>SIGFPE</code> 200.</li>
+<li><b>Fichier ELF</b> : en-tête ELF32 ou ELF64, un segment de code R-X, un segment de données RW- (les zéros de la fin ne sont pas écrits), <code>PT_GNU_STACK</code>, sections <code>.text</code>, <code>.data</code>, <code>.bss</code>, <code>.shstrtab</code> pour <code>readelf</code> et <code>objdump</code> (<code>WriteLnxElfFile</code>).</li>
+</ul>
+
+### Limites
+
+<ul>
+<li>refusés à la compilation, avec un message : <code>WinCrt</code>, <code>Graph</code> (et les autres unités graphiques), <code>Turbo3</code>, <code>Printer</code>, <code>WinPrn</code>, <code>Overlay</code> ; les fonctions <code>External</code> d'une DLL d'OS/2 (« cible Linux : fonction External 'WinInitialize' (PMWIN.DLL) : les DLL d'OS/2 ne sont pas disponibles sous Linux ») ; <code>Library</code> ;</li>
+<li>64 bits : <code>SizeOf(Pointer)</code> reste 4 et tout reste sous 2 Go ; le code est environ 2,2 fois plus gros et 2 à 3 fois plus lent que le code 32 bits (pile simulée en cases de 4 octets) ; R11 sert de registre de travail ; dans un bloc <code>asm</code>, <code>INT 80h</code> suit la numérotation des appels système de x86-64 (et celle d'i386 pour <code>-CLINUX32</code>) ;</li>
+<li>Crt : <code>WhereX</code>/<code>WhereY</code> ne suivent que <code>GotoXY</code> (pas le texte écrit ensuite) ; une touche frappée pendant que le programme ne lit pas le clavier est répétée à l'écran par le terminal (écho du mode ligne) ;</li>
+<li>le reste comme <code>-CARM</code> (voir plus haut) : une seule recherche <code>FindFirst</code> à la fois, <code>Exec</code> par <code>/bin/sh -c</code>, chemins (<code>\</code> → <code>/</code>, lettre de lecteur retirée), <code>Try</code>/<code>Except</code> sans les fautes du processeur ;</li>
+<li>sous ELFRUN (dans OS2-Zero), un programme 32 bits qui fait une faute (division par zéro, pointeur Nil) se termine avec le bon code de sortie (200, 216) mais sans le message « Runtime error », car ELFRUN ne transmet les signaux qu'aux programmes 64 bits.</li>
+</ul>
+
+### Essais
+
+<ul>
+<li><b>Linux, en natif</b> (conteneur x86-64, qui exécute aussi les ELF 32 bits) : programmes d'essai compilés par <code>os2pc -CLINUX32</code> et <code>-CLINUX64</code> : entiers, Int64, réels, chaînes, ensembles, objets à méthodes virtuelles, fichiers texte et typés, BlockRead, FindFirst, GetEnv, ParamStr, <code>Try</code>/<code>Except</code>/<code>Finally</code> (mode Free Pascal) ; sorties identiques en 32 et 64 bits (et à celles de <code>-CARM</code> sous <code>qemu-arm</code>) ; erreurs d'exécution division entière 200, Nil 216, indice 201, 1/0.0 200, <code>Halt(42)</code> 42 ; <code>readelf -h -l</code> et <code>file</code> : en-têtes conformes ; <code>strace</code> : vrais appels système 64 bits (<code>mmap</code> avec <code>MAP_32BIT</code>, <code>rt_sigaction</code> avec <code>SA_RESTORER</code>), <code>objdump</code> : aucun <code>int 0x80</code> dans le code 64 bits. Crt dans un pseudo-terminal : <code>a</code>, flèche haut, Pg.suiv., F1, <code>x</code>, <code>q</code> lus 97, #0 72, #0 81, #0 59, 120, 113 ; <code>KeyPressed</code> avec <code>Delay</code> ; ReadLn après ReadKey.</li>
+<li><b>Commandes du dépôt</b> : les 240 programmes de la racine ont été compilés avec <code>-CLINUX64</code> : 58 passent (SORT, FIND, TREE, MORE, XCOPY, ARJ, UNZIP, SQLCMD, les assembleurs et désassembleurs...), les 182 autres sont refusés proprement (Presentation Manager, VIOCALLS, DOSCALLS, TCPIP32). Les 58 donnent la même sortie et le même code de sortie en 32 et en 64 bits (<code>/?</code>), en natif et sous ELFRUN (116 essais identiques) ; <code>SQLCMD --selftest</code> réussit tous ses essais en 32 et en 64 bits ; SORT et FIND trient et cherchent comme attendu. Les 55 exemples de Pascal Developer : 49 se compilent pour Linux (44GRAPH, 45COURBE, 46PMFENE, 47PMDESS, 48DOSCAL et 51MSGBOX sont refusés : Graph, PM, DOSCALLS).</li>
+<li><b>ELFRUN</b> compilé par Free Pascal sous Linux : les mêmes programmes, 32 et 64 bits, donnent la même sortie et le même code de sortie qu'en natif (sauf l'ordre des fichiers de FindFirst), Crt compris dans un pseudo-terminal.</li>
+<li><b>OS2-Zero</b> (QEMU, <code>qemu-system-i386 -m 256</code>) : depuis CMD.EXE (console série et plein écran), <code>OS2PC -CLINUX64</code> et <code>-CLINUX32</code> compilent <code>C:\PASCAL\56LINUX.PAS</code> (mêmes tailles et même entrée que l'OS2PC hôte), le programme s'exécute par son nom (codes de sortie 1, 2 et 3 relus par <code>%ERRORLEVEL%</code>) ; <code>57LNXCRT</code> se pilote aux flèches et à F1. <code>BP /TEST</code> : 94 essais réussis, 0 échec (dont compilation, en-tête ELF et exécution par ELFRUN pour les deux cibles). Boréal Pascal et Zero Turbo Pascal : Compiler → Cible → Linux 64 bits (ou 32 bits), Ctrl+F9 compile et exécute <code>56LINUX</code> et <code>57LNXCRT</code> (écran utilisateur Alt+F5). Avec l'ELFRUN modifié, <code>C:\TCPP\LINUX.CPP</code> compilé par <code>CPPC /T:LINUX64</code> (demande 237) s'exécute toujours (code de sortie 0).</li>
+<li><b>Non-régression</b> : OS2BOOT, OS2LDR, OS2KRNL, CALC, LUNAR, CMD, BP, ELFRUN, PMWIN.DLL, DOSCALLS.DLL, OS2PC.EXE (<code>-COS2</code>), TESTVDM (<code>-CD</code>), PYTHON3 (<code>-COS2LX</code>), trois programmes <code>-CARM</code> et un <code>-CW32</code> produits par l'ancien et le nouvel OS2PC sont identiques octet pour octet ; construction complète (<code>KERNEL/BUILD.sh</code>) réussie.</li>
+</ul>
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 
