@@ -90,6 +90,14 @@ EXCEL=EXCELSIO
 WORD=WORDIUM
 :exmp.
 :p.Ensuite, CMD.EXE lit le fichier nomm&ea. par la variable ALIASFILE, sinon C&colon.\ALIAS.LST s'il existe. ALIAS &gt. C&colon.\ALIAS.LST garde les alias de la session pour les prochaines. Les alias valent pour l'interpr&ea.teur courant &colon. un CMD.EXE lanc&ea. depuis celui-ci repart des alias pr&ea.d&ea.finis et du fichier.
+:p.:hp7.Alias de touches:ehp7. (comme 4DOS) &colon. un nom qui commence par @ est une touche de fonction de l'invite &colon. @F1 &ag. @F12, @Alt-F5, @Ctrl-F5, @Shift-F5 (aussi &ea.crits Alt+F5, Maj-F5...).
+:ul compact.
+:li.ALIAS @F5=texte &colon. la touche ins&eg.re le texte au curseur, comme s'il &ea.tait tap&ea. (on peut encore le modifier avant Entr&ea.e) ;
+:li.ALIAS @@F5=commande &colon. la touche ex&ea.cute la commande tout de suite, sans Entr&ea.e ; la ligne qui &ea.tait tap&ea.e revient ensuite &ag. l'invite, et la commande ne va pas dans l'historique ;
+:li.@F5 et @@F5 sont la m&ec.me touche &colon. d&ea.finir l'un retire l'autre ; les noms sont rang&ea.s sous une forme unique (@F5, @@Alt-F5...) ;
+:li.ils s'affichent dans la liste d'ALIAS, se suppriment par UNALIAS @F5 ou ALIAS @F5=, et se chargent de C&colon.\ALIAS.LST, de ALIASFILE ou d'ALIAS /R comme les autres ;
+:li.ils marchent dans une fen&ec.tre OS/2 et en plein &ea.cran, seulement &ag. l'invite de ce CMD.EXE (pas dans les programmes qu'il lance) ; ils passent avant F3.
+:eul.
 :p.:hp7.Exemples:ehp7.
 :xmp.
 ALIAS
@@ -101,6 +109,10 @@ ALIAS CC=`CLS &amp. DIR /W`
 ALIAS /R C&colon.\MESALIAS.LST
 ALIAS LS=
 *DIR
+ALIAS @F5=DIR /W
+ALIAS @@F6=CLS
+ALIAS @Ctrl-F7=TYPE
+UNALIAS @F5
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_UNALIAS.UNALIAS:elink., :link reftype=hd refid=C_HISTORY.HISTORY:elink..
 :h2 res=104 id=C_BREAK.BREAK
@@ -275,7 +287,7 @@ DETACH WEBSRV /SERVICE
 :p.:hp2.DIR:ehp2. (commande interne)
 :p.:hp7.Syntaxe:ehp7.
 :xmp.
-DIR [unit&ea.&colon.][chemin][nomfich] [/W | /2] [/B] [/P]
+DIR [unit&ea.&colon.][chemin][nomfich] [/W | /2] [/B] [/L] [/P] [/S]
 :exmp.
 :p.:hp7.Param&eg.tres:ehp7.
 :parml tsize=14 break=fit compact.
@@ -285,15 +297,22 @@ DIR [unit&ea.&colon.][chemin][nomfich] [/W | /2] [/B] [/P]
 :pd.pr&ea.sentation sur deux colonnes
 :pt.:hp2./B:ehp2.
 :pd.noms seuls, un par ligne
+:pt.:hp2./L:ehp2.
+:pd.noms en minuscules
 :pt.:hp2./P:ehp2.
 :pd.s'arr&ec.te &ag. chaque page
+:pt.:hp2./S:ehp2.
+:pd.parcourt aussi les sous-r&ea.pertoires
 :eparml.
 :p.:hp7.Description:ehp7.
 :p.Affiche la liste des fichiers et des sous-r&ea.pertoires d'un r&ea.pertoire, avec leur taille et leur date, puis l'espace libre de l'unit&ea..
+:p.Avec /W et /2, chaque rang&ea.e se termine par un retour &ag. la ligne (aussi la derni&eg.re, m&ec.me incompl&eg.te), sans espaces en fin de ligne. Avec /B, seulement les noms, un par ligne, sans . ni .., sans en-t&ec.te ni r&ea.sum&ea. ; avec /B /S, le chemin complet de chaque fichier. /S affiche un titre par r&ea.pertoire et les totaux &ag. la fin. /B l'emporte sur /W et /2. Le r&ea.sum&ea. compte toutes les entr&ea.es et additionne la taille des fichiers. Une option inconnue (/A, /O...) est ignor&ea.e.
 :p.Masques (r&eg.gles d'OS/2, sur toutes les unit&ea.s) &colon. * et *.* donnent tout ; un masque termin&ea. par un point (*. ou A*.) ne donne que les noms sans extension ; NOM.* donne aussi NOM ; ? remplace un caract&eg.re, ou aucun en fin de nom ou devant le point (A?.TXT donne A.TXT et AB.TXT). Un chemin avec des espaces s'&ea.crit entre guillemets.
 :p.:hp7.Exemple:ehp7.
 :xmp.
 DIR C&colon.\OS2 /W
+DIR /B /S C&colon.\MATH
+DIR *.CMD /S /P
 :exmp.
 :h2 res=114 id=C_DPATH.DPATH
 :i1.DPATH
@@ -756,8 +775,10 @@ UNALIAS [/Q] [/R fichier [fichier...]] nom [nom...] | *
 :xmp.
 UNALIAS EXCEL
 UNALIAS LS VOIR
+UNALIAS @F5 @@Alt-F6
 UNALIAS *
 :exmp.
+:p.Un alias de touche (@F5, @@Alt-F6...) se supprime de la m&ec.me fa&cc.on &colon. la touche ne fait plus rien &ag. l'invite.
 :h2 res=139 id=C_VER.VER
 :i1.VER
 :p.:hp2.VER:ehp2. (commande interne)
