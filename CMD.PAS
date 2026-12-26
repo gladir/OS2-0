@@ -3045,9 +3045,9 @@ Procedure UnknownCommand;Forward;
 { Commandes externes (programmes en mode texte du CD) montrees par HELP
   quand leur fichier est present (repertoire C:\ ou celui de CMD.EXE) }
 Const
- NExtCmd=120;
+ NExtCmd=122;
  ExtCmdName:Array[1..NExtCmd]of String[8]=(
-'123','ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','BP','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CONDA','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','DBASE','DEBUG','DIS6502','DIS6809','DIS8080','DISCRAY1','DISDCU','DISEXE','DISKCOMP','DISKCOPY','DISKPC','DISNT','DISOBJ','DISOVL','DISPAK','DISPCODE','DISPRG','DISSYS','DISZ80','DOSKEY','EDIT','EDLIN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PING','PMSHELL','POWER','PSCRIPT','PYTHON3','QP','REPLACE','RESTORE','RUSTC','SETVER','SHARE','SHUTDOWN','SORT','SOUND','SQLCMD','ST','SUBST','SYS','TC','TD','TM','TREE','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
+'123','ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','BP','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CONDA','CPAN','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','DBASE','DEBUG','DIS6502','DIS6809','DIS8080','DISCRAY1','DISDCU','DISEXE','DISKCOMP','DISKCOPY','DISKPC','DISNT','DISOBJ','DISOVL','DISPAK','DISPCODE','DISPRG','DISSYS','DISZ80','DOSKEY','EDIT','EDLIN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PERL','PING','PMSHELL','POWER','PSCRIPT','PYTHON3','QP','REPLACE','RESTORE','RUSTC','SETVER','SHARE','SHUTDOWN','SORT','SOUND','SQLCMD','ST','SUBST','SYS','TC','TD','TM','TREE','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
  ExtCmdDesc:Array[1..NExtCmd]of String[80]=(
   'Zero 1-2-3 : tableur fa'#135'on Lotus 1-2-3 (fichiers .WK1, .WKS, .WK3, .WK4)',
   'Compilateur Ada (OS/2, Windows et DOS)',
@@ -3074,6 +3074,7 @@ Const
   'Interpr'#130'teur de commandes de DOS (COMMAND.COM)',
   'Comparer deux fichiers',
   'Gestionnaire d''environnements et de paquets Python fa'#135'on conda',
+  'Zero CPAN : installer des modules Perl du CPAN (clone de la commande cpan)',
   'Compilateur C++ (OS/2, Windows et DOS)',
   'Pr'#130'parer une disquette de vidage du syst'#138'me',
   'Zero C# : compilateur C# (LX, PE, MS-DOS)',
@@ -3139,6 +3140,7 @@ Const
   'Assembleur du 6809 pour OS-9 (Microware)',
   'Pascal/4 : Pascal '#130'tendu aux instructions d''ABAP/4',
   'Appliquer des correctifs (octets) '#133' un fichier',
+  'Zero Perl : interpr'#138'te Perl 5 (-e, -n, -p, -i, -c, -w, modules en Perl pur)',
   #144'cho ICMP vers un h'#147'te',
   'Bureau de Presentation Manager (Workplace Shell)',
   'Gestion de l''alimentation (ADV:MAX, MIN, REG, STD, OFF)',

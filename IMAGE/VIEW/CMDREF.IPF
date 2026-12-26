@@ -1357,6 +1357,57 @@ CONDA deactivate
 :exmp.
 :p.Tapez :hp2.CONDA --help:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_PYTHON3.PYTHON3:elink..
+:h2 res=3625 id=C_CPAN.CPAN
+:i1.CPAN
+:p.:hp2.CPAN:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+CPAN [-acfgimnstTuvVwX] [-M miroirs] [-j fichier] module ...
+CPAN -A | -C | -D | -L | -x module ...
+CPAN -l | -O | -P | -r | -h | -J | -G | -F
+CPAN                      (shell cpan>)
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.module:ehp2.
+:pd.installe le module (t&ea.l&ea.chargement, Makefile.PL, tests, installation, pr&ea.requis)
+:pt.:hp2.-a:ehp2.
+:pd.cr&ea.e un Bundle&colon.&colon.Snapshot des modules install&ea.s
+:pt.:hp2.-A, -D, -L:ehp2.
+:pd.mainteneur, d&ea.tails d'un module, modules d'un auteur
+:pt.:hp2.-c, -t, -m, -g, -G:ehp2.
+:pd.make clean, test, make, t&ea.l&ea.charger, d&ea.baller
+:pt.:hp2.-C:ehp2.
+:pd.affiche le fichier Changes
+:pt.:hp2.-f, -T, -i:ehp2.
+:pd.forcer, sans tests, installer
+:pt.:hp2.-I:ehp2.
+:pd.utilise local&colon.&colon.lib (C&colon.\PERL\LOCAL)
+:pt.:hp2.-j, -J:ehp2.
+:pd.lit ou affiche la configuration (MyConfig.pm)
+:pt.:hp2.-l, -O, -r, -u:ehp2.
+:pd.modules install&ea.s, p&ea.rim&ea.s, &ag. r&ea.installer, mettre &ag. jour
+:pt.:hp2.-M miroir:ehp2.
+:pd.miroir(s) &ag. utiliser (http&colon.//, https&colon.//, file&colon., zero&colon.)
+:pt.:hp2.-n, -p, -P:ehp2.
+:pd.essai &ag. blanc, ping des miroirs, meilleurs miroirs
+:pt.:hp2.-s:ehp2.
+:pd.ouvre le shell cpan> (o conf, m, a, d, i, install, r, upgrade, h, q...)
+:pt.:hp2.-v, -V, -h:ehp2.
+:pd.version, configuration, aide
+:pt.:hp2.-w, -x, -X:ehp2.
+:pd.avertissements, noms approchants, liste des paquetages de l'index
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Zero CPAN, clone de la commande cpan de Perl &colon. il lit l'index 02packages du CPAN (HTTPS par TLS32.DLL), t&ea.l&ea.charge et d&ea.balle les archives .tar.gz (inflate et tar int&ea.gr&ea.s), lit META.json, META.yml et Makefile.PL, r&ea.sout les pr&ea.requis, lance les tests t/*.t avec PERL.EXE et installe dans C&colon.\PERL\SITE\LIB. Les distributions qui contiennent du code C (XS) sont refus&ea.es. Sans r&ea.seau, un d&ea.p&oc.t int&ea.gr&ea. (zero&colon.) fournit quelques modules de d&ea.monstration (Zero&colon.&colon.Text, Zero&colon.&colon.Table...).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+CPAN Text&colon.&colon.Table
+CPAN -M zero&colon. Zero&colon.&colon.Table
+CPAN -D JSON&colon.&colon.PP
+CPAN -l
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_PERL.PERL:elink..
 :h2 res=249 id=C_CPPC.CPPC
 :i1.CPPC
 :i1.C++
@@ -2662,6 +2713,47 @@ PATCH [unit&ea.&colon.][chemin]nomfich.suf [/A]
 :eparml.
 :p.:hp7.Description:ehp7.
 :p.Applique les corrections d'un fichier de correctifs &ag. des programmes.
+:h2 res=3624 id=C_PERL.PERL
+:i1.PERL
+:i1.Perl
+:p.:hp2.PERL:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+PERL [options] [-e programme | fichier.pl | -] [arguments]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.-e prog:ehp2.
+:pd.une ligne de programme (plusieurs -e possibles) ; -E active aussi say
+:pt.:hp2.-n, -p:ehp2.
+:pd.boucle sur les lignes de l'entr&ea.e (-p les affiche)
+:pt.:hp2.-l, -a, -F:ehp2.
+:pd.fins de ligne, d&ea.coupage automatique dans @F, s&ea.parateur de -a
+:pt.:hp2.-i[.ext]:ehp2.
+:pd.modifie les fichiers sur place (copie de s&ea.curit&ea. .ext)
+:pt.:hp2.-c:ehp2.
+:pd.v&ea.rifie la syntaxe seulement (&laquo. fichier syntax OK &raquo.)
+:pt.:hp2.-w, -W:ehp2.
+:pd.avertissements
+:pt.:hp2.-I rep:ehp2.
+:pd.ajoute un r&ea.pertoire &ag. @INC
+:pt.:hp2.-M, -m:ehp2.
+:pd.charge un module (use / use ... ())
+:pt.:hp2.-x, -s, -0:ehp2.
+:pd.saute le texte avant #!perl, options de script, s&ea.parateur d'enregistrement
+:pt.:hp2.-v, -V, -h:ehp2.
+:pd.version, configuration, aide
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Zero Perl, interpr&eg.te Perl 5 &ea.crit en Pascal &colon. scalaires, tableaux, hachages, r&ea.f&ea.rences, paquetages et objets, expressions r&ea.guli&eg.res, sprintf, pack, sort, local, eval, fichiers, here-docs, overload. Les modules en Perl pur se trouvent dans C&colon.\PERL\LIB et C&colon.\PERL\SITE\LIB (install&ea.s par CPAN) ; une soixantaine de modules courants (strict, warnings, Data&colon.&colon.Dumper, JSON&colon.&colon.PP, List&colon.&colon.Util, Test&colon.&colon.More, File&colon.&colon.Spec...) sont int&ea.gr&ea.s &ag. PERL.EXE. Les modules en C (XS) ne sont pas pris en charge. Une erreur affiche &laquo. ... at fichier line N. &raquo. et rend un code de sortie non nul.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+PERL C&colon.\PERL\BONJOUR.PL
+PERL -e "print 2**10, qq(\n)"
+PERL -ne "print if /OS2/" C&colon.\CONFIG.SYS
+PERL -c SCRIPT.PL
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_CPAN.CPAN:elink., :link reftype=hd refid=B_PERL.perl (BASH):elink..
 :h2 res=195 id=C_PING.PING
 :i1.PING
 :i1.ICMP

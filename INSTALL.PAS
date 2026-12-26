@@ -9178,6 +9178,10 @@ Begin
           { dossier Developer Kit : Perl Developer (PERLDEV, demande 220),
             EDI multifenetre qui lance PERL.EXE et CPAN.EXE }
           (U = 'PERLDEV.EXE') Or
+          { dossier Developer Kit : Zero Perl (PERL.EXE, interprete Perl 5)
+            et Zero CPAN (CPAN.EXE, modules du CPAN), demande 219 ; leurs
+            exemples .PL sont dans C:\PERL }
+          (U = 'PERL.EXE') Or (U = 'CPAN.EXE') Or
           { dossier Developer Kit : Python Developer (PYDEV, demande 226),
             EDI multifenetre de PYTHON3.EXE, exemples .PY dans C:\PYTHON }
           (U = 'PYDEV.EXE') Or

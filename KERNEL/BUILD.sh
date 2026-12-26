@@ -969,6 +969,15 @@ echo "== Perl Developer (OS2PC : APPS/PERLDEV.PAS, EDI de PERL.EXE et CPAN.EXE)"
 echo "== Python Developer (OS2PC : APPS/PYDEV.PAS, EDI de PYTHON3.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/PYDEV.PAS" "$W/cd/PYDEV.EXE" > "$W/PYDEV.log" 2>&1 || { cat "$W/PYDEV.log"; exit 1; }
 Exemples PYTHON "$ROOT"/IMAGE/PYTHON/*.PY
+# Zero Perl (PERL.PAS, racine, demande 219) : interprete Perl 5 en Pascal
+# (options -e -n -p -l -a -F -i -c -w -M...), modules en Perl pur dans
+# C:\PERL\LIB et C:\PERL\SITE\LIB, une soixantaine de modules integres ;
+# Zero CPAN (CPAN.PAS, racine) : clone de cpan(1), index 02packages en
+# HTTPS (TLS32.DLL), inflate et tar en Pascal, tests t/*.t par PERL.EXE,
+# refus des modules XS, depot integre zero: hors ligne. Tous deux compiles
+# avec les commandes. Exemples IMAGE/PERL (.PL) dans C:\PERL (Perl
+# Developer : Fichier, Exemples)
+Exemples PERL "$ROOT"/IMAGE/PERL/*.PL
 # Grep pour OS2Zero (APPS/ZGREP.PAS, dossier Systeme OS2-Zero) : recherche
 # de texte ou d'expressions regulieres dans les fichiers d'un dossier, dans
 # l'esprit de grepWin, avec remplacement ; l'Explorateur OS2-Zero l'ouvre sur

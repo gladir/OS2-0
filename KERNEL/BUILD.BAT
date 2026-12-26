@@ -681,6 +681,11 @@ ECHO == Python Developer (OS2PC : APPS\PYDEV.PAS, EDI de PYTHON3.EXE)
 IF NOT EXIST ..\BUILD\CD\PYDEV.EXE GOTO ERREUR
 IF NOT EXIST ..\BUILD\CD\PYTHON\NUL MD ..\BUILD\CD\PYTHON
 COPY ..\IMAGE\PYTHON\*.PY ..\BUILD\CD\PYTHON > NUL
+REM Zero Perl (PERL.PAS) et Zero CPAN (CPAN.PAS), racine, demande 219 :
+REM interprete Perl 5 et clone de cpan(1), compiles avec les commandes ;
+REM exemples IMAGE\PERL (.PL) dans C:\PERL (Perl Developer : Fichier, Exemples)
+IF NOT EXIST ..\BUILD\CD\PERL\NUL MD ..\BUILD\CD\PERL
+COPY ..\IMAGE\PERL\*.PL ..\BUILD\CD\PERL > NUL
 REM Grep pour OS2Zero (APPS\ZGREP.PAS, dossier Systeme OS2-Zero) : recherche
 REM de texte ou d'expressions regulieres dans les fichiers d'un dossier,
 REM avec remplacement ; ouvert aussi par le menu contextuel de l'Explorateur.
