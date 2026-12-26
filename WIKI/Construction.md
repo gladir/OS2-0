@@ -505,6 +505,16 @@ Begin G := 0; P; End.
 
 Le déclencheur est <code>X := F;</code> (fonction sans paramètre) juste avant une étiquette (<code>Repeat</code>). Contournement dans BROWSER.PAS : <code>JsRunTimers</code> passe par une variable intermédiaire (<code>T := KTicks; T0 := T;</code>). <b>Corrigé (demande 177)</b> : la branche <code>LEA</code> ne lit plus <code>Idx[6]</code> et <code>Idx[7]</code> que si la boucle a relevé sept instructions (voir [quatre défauts corrigés](#os2pc--quatre-défauts-corrigés-variables-initialisées-constructeur-de-tableau-dynamique-fonction-char-with)).
 
+<b>Nouveau (demande 236, CMD.EXE)</b> : la directive est active dans l'interpréteur de commandes (CMD.PAS, entourée de <code>{$IFDEF OS2PC}</code>), avec <code>{$R-,S-}</code> ; les compteurs des petites routines de chaînes sont devenus des LongInt pour aller dans les registres. CMD.EXE passe de 270 336 à 246 272 octets (264 192 sans la directive). Le profil (échantillons d'EIP pris par le moniteur de QEMU, ramenés aux routines par la carte <code>.map</code>) a surtout montré un défaut de coût dans le code produit : <b>un ensemble écrit dans le code (<code>C In ['A'..'Z', '_']</code>) est reconstruit à chaque évaluation</b> (32 octets mis à zéro par <code>REP STOSD</code>, puis <code>_TPRT_SETRANGE</code> et <code>_TPRT_SETINCL</code> pour chaque élément) avant le test <code>_TPRT_SETIN</code>. Dans une boucle qui lit une ligne caractère par caractère, c'était la moitié du temps de CMD.EXE. Une <b>constante typée</b> (<code>Const CsName : Set Of Char = [...]</code>) ne coûte qu'un <code>_TPRT_SETIN</code> : c'est le contournement à employer dans les programmes tant qu'OS2PC ne calcule pas ces ensembles à la compilation. Mesures (QEMU <code>-icount shift=1</code>, fichier de commandes d'essai, temps de l'invité) :
+<table>
+	<tr><th>Version de CMD.EXE (même noyau)</th><th>Fichier de 450 lignes, 10 fois</th><th>700 SET</th><th>Banc complet</th></tr>
+	<tr><td>Avant</td><td>1 410 ms</td><td>140 ms</td><td>2 990 ms</td></tr>
+	<tr><td><code>{$R-,S-}</code></td><td>1 390 ms</td><td>140 ms</td><td>2 990 ms</td></tr>
+	<tr><td>+ ensembles en constantes typées</td><td>1 050 ms</td><td>120 ms</td><td>2 610 ms</td></tr>
+	<tr><td>+ <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code></td><td>1 030 ms</td><td>110 ms</td><td>2 580 ms</td></tr>
+</table>
+La suite (recherche des commandes, TYPE et COPY par blocs, variables d'environnement du noyau) mène le banc complet à la moitié du temps de départ ; dans la version finale, la directive vaut encore 1 800 → 1 620 ms (−10 %), surtout dans TYPE. Détails : <a href="Commandes#dir-w-b-s-l-alias-de-touches-et-vitesse-de-cmdexe-demande-236">Commandes</a>.
+
 La directive est décrite dans la référence du langage (PASCAL.INF, menu Aide de Pascal Developer) : sections <b>$OPTIMIZATION</b> et <b>Register</b>.
 
 ## OS2PC : champ d'un With qui porte le nom d'une routine prédéfinie, Line (corrigé)

@@ -1785,6 +1785,31 @@ Corrige : dans une fenetre OS/2 et en plein ecran, les commandes
 internes se redirigent maintenant (SET | FIND "PATH", VER > F,
 HISTORY | FIND "DIR") ; avant, seule la console serie redirigeait.
 
+CMD.EXE : DIR /W, /B, /S, /L et alias de touches (demande 236)
+--------------------------------------------------------------
+Corrige : DIR /W et DIR /2 terminent chaque rangee de noms, la derniere
+aussi (l'invite ne se colle plus a la fin ; une ligne par rangee dans un
+fichier, pas d'espaces en fin de ligne). DIR /B n'ecrit que les noms, un
+par ligne, sans . ni .., sans en-tete ni resume ; DIR /B /S : le chemin
+complet. Nouveau : DIR /S (sous-repertoires, un titre par repertoire,
+total a la fin) et DIR /L (minuscules). Le resume n'additionne plus la
+taille des repertoires ; une option inconnue est ignoree ; TIME ecrit
+les centiemes sur deux chiffres.
+Nouveau : alias de touches de 4DOS. ALIAS @F5=texte : F5 insere le
+texte a l'invite ; ALIAS @@F5=commande : F5 execute la commande tout de
+suite (la ligne en cours revient ensuite). F1 a F12, seules ou avec
+Alt, Ctrl ou Maj (@Alt-F5, @Ctrl-F5, @Shift-F5). Ils s'affichent dans
+ALIAS, se suppriment par UNALIAS @F5 et se lisent de C:\ALIAS.LST, de
+ALIASFILE ou d'ALIAS /R ; fenetre OS/2, plein ecran et console serie.
+L'editeur de ligne du noyau les lit (KrnTaskCtl 125, 48 touches).
+Plus rapide : CMD.EXE est compile avec {$R-,S-} et l'optimiseur d'OS2PC
+({$OPTIMIZATION REGVAR,PEEPHOLE}), ses ensembles de caracteres sont des
+constantes typees, TYPE lit par blocs de 8 Ko et COPY par blocs de
+16 Ko, et le noyau cherche plus vite les variables d'environnement et
+les fichiers du disque virtuel. Banc d'essai (QEMU -icount shift=1) :
+3250 -> 1620 ms ; un fichier de commandes de 450 lignes lu 10 fois :
+1410 -> 440 ms ; 20 DIR C:\ : 320 -> 240 ms.
+
 Souris (carnet Souris - Parametres)
 -----------------------------------
 Systeme OS2-Zero, Configuration du systeme, Souris :
