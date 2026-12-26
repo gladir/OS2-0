@@ -25,6 +25,15 @@
   connait que 80 x 25 : les modes 43 et 50 lignes de QuickPascal ne sont
   pas offerts.
 
+  Fenetre d'edition (Partie 7, demande 247) : comme dans QuickPascal,
+  elle s'ouvre non agrandie, le bureau visible autour (1 ligne sous la
+  barre de menus, 1 colonne a gauche, 3 a droite, 2 lignes au-dessus de
+  la ligne d'etat, ombre a droite et en bas). Layout calcule son cadre
+  (EdX1, EdY1, EdX2, EdY2) ; dessin, curseur, defilement, ascenseurs et
+  souris en dependent. Vue -> Agrandir (Ctrl+F10), la fleche du cadre ou
+  un double-clic sur la barre de titre l'agrandissent (EdMax) et la
+  restaurent ; le choix est garde dans QP.INI (Agrandie=).
+
   Clavier (Partie 4) : lecture directe de la file de la session par
   KrnKbdRead (code de balayage, caractere, etat des touches), traduite
   en codes etendus du BIOS par DecodeKey. Dans une fenetre OS/2, PMVIOP
@@ -1786,6 +1795,8 @@ Var
   HelpVis : LongInt;           { 0 cachee, 1 sous l'editeur, 2 tout l'ecran }
   WatchVis : Boolean;
   EdY1, EdY2, HlY1, HlY2, WtY1, WtY2 : LongInt;
+  EdX1, EdX2 : LongInt;        { colonnes du cadre de la fenetre d'edition }
+  EdMax : Boolean;             { fenetre d'edition agrandie (Vue -> Agrandir) }
   StatusMode : LongInt;        { 0 edition, 1 menu, 2 boite, 3 aide }
   StatusMsg : String;          { message temporaire de la ligne d'etat }
   InsMode : Boolean;           { insertion (sinon refrappe) }
@@ -1831,6 +1842,18 @@ Var Top, Bot, Mid, H : LongInt;
 Begin
   Top := 1; Bot := ScrH - 2;
   WtY1 := -1; WtY2 := -1; HlY1 := -1; HlY2 := -1; EdY1 := -1; EdY2 := -1;
+  { fenetre d'edition : agrandie, tout l'espace entre la barre de menus et
+    la ligne d'etat ; sinon (au demarrage, comme QuickPascal) le bureau se
+    voit autour : 1 ligne au-dessus, 1 colonne a gauche, 3 a droite et
+    2 lignes en bas (l'ombre de la fenetre y est dessinee) }
+  If EdMax Then
+  Begin
+    EdX1 := 0; EdX2 := ScrW - 1;
+  End
+  Else
+  Begin
+    EdX1 := 1; EdX2 := ScrW - 4;
+  End;
   If WatchVis And (WatchCount > 0) Then
   Begin
     H := MinL(WatchCount, 6);
@@ -1851,7 +1874,10 @@ Begin
   Else
   Begin
     EdY1 := Top; EdY2 := Bot;
+    { une ligne de bureau sous la barre de menus (pas d'espions au-dessus) }
+    If Not EdMax And (Top = 1) Then EdY1 := Top + 1;
   End;
+  If Not EdMax And (EdY1 >= 0) Then EdY2 := Bot - 2;
   If Cur = 0 Then
   Begin
     EdY1 := -1; EdY2 := -1;
@@ -1878,22 +1904,26 @@ Begin
   EdRows := MaxL(1, EdY2 - EdY1 - 1);
 End;
 
-Const
-  EdCols = 78;
+{ colonnes de texte visibles dans l'editeur (78 agrandi, 74 sinon) }
+Function EdCols : LongInt;
+Begin
+  EdCols := MaxL(1, EdX2 - EdX1 - 1);
+End;
 
-{ cadre d'une fenetre de l'EDI : [x] a gauche, titre au centre, [^] a droite }
-Procedure DrawFrame(Y1, Y2 : LongInt; Title : String; A : LongInt; Active : Boolean; ShowBars : Boolean);
+{ cadre d'une fenetre de l'EDI : [x] a gauche, titre au centre, a droite
+  [fleche haut] pour agrandir, ou [double fleche] pour restaurer }
+Procedure DrawFrame(X1, Y1, X2, Y2 : LongInt; Title : String; A : LongInt; Active : Boolean; Maxi : Boolean);
 Var TA : LongInt;
 Begin
-  Box(0, Y1, ScrW - 1, Y2, A, Active);
-  PutS(1, Y1, '[' + #254 + ']', A);
-  PutS(ScrW - 4, Y1, '[' + #18 + ']', A);
-  If Length(Title) > ScrW - 12 Then Title := Copy(Title, 1, ScrW - 12);
+  Box(X1, Y1, X2, Y2, A, Active);
+  PutS(X1 + 1, Y1, '[' + #254 + ']', A);
+  If Maxi Then PutS(X2 - 3, Y1, '[' + #18 + ']', A) Else PutS(X2 - 3, Y1, '[' + #24 + ']', A);
+  If Length(Title) > X2 - X1 - 11 Then Title := Copy(Title, 1, X2 - X1 - 11);
   If Active Then TA := (A And $F0) Or $0F Else TA := A;
   If ((A Shr 4) And 7) = 0 Then
-    CenterS(0, ScrW - 1, Y1, ' ' + Title + ' ', aHelpTitle)
+    CenterS(X1, X2, Y1, ' ' + Title + ' ', aHelpTitle)
   Else
-    CenterS(0, ScrW - 1, Y1, ' ' + Title + ' ', TA);
+    CenterS(X1, X2, Y1, ' ' + Title + ' ', TA);
 End;
 
 { barre de defilement verticale (colonne X, lignes Y1..Y2) }
@@ -1953,12 +1983,13 @@ Begin
   D := Cur;
   If (D = 0) Or (EdY1 < 0) Then Exit;
   If ActPane = 0 Then FA := $1F Else FA := $17;
-  DrawFrame(EdY1, EdY2, DocTitle(D), FA, ActPane = 0, True);
+  DrawFrame(EdX1, EdY1, EdX2, EdY2, DocTitle(D), FA, ActPane = 0, EdMax);
+  If Not EdMax Then Shadow(EdX1, EdY1, EdX2, EdY2);
   HasSel := SelRange(D, SY1, SX1, SY2, SX2);
   For R := 0 To EdRows - 1 Do
   Begin
     I := Docs[D].TopY + R;
-    Fill(1, EdY1 + 1 + R, EdCols, EdY1 + 1 + R, 32, $10 Or ColNormal);
+    Fill(EdX1 + 1, EdY1 + 1 + R, EdX1 + EdCols, EdY1 + 1 + R, 32, $10 Or ColNormal);
     If I >= Docs[D].N Then Continue;
     S := DocLine(D, I);
     Base := $10;
@@ -1969,7 +2000,7 @@ Begin
     If Base <> $10 Then
     Begin
       If Base = $70 Then A := $70 Else A := $4F;
-      Fill(1, EdY1 + 1 + R, EdCols, EdY1 + 1 + R, 32, A);
+      Fill(EdX1 + 1, EdY1 + 1 + R, EdX1 + EdCols, EdY1 + 1 + R, 32, A);
       For C := 1 To Length(S) Do Attr[C] := A;
     End;
     For X := 0 To EdCols - 1 Do
@@ -1983,16 +2014,16 @@ Begin
       If C <= Length(S) Then
       Begin
         If InSel Then A := aEditSel Else A := Attr[C];
-        PutC(1 + X, EdY1 + 1 + R, Ord(S[C]), A);
+        PutC(EdX1 + 1 + X, EdY1 + 1 + R, Ord(S[C]), A);
       End
       Else If InSel And (I < SY2) And (C - 1 = Length(S)) Then
-        PutC(1 + X, EdY1 + 1 + R, 32, aEditSel);
+        PutC(EdX1 + 1 + X, EdY1 + 1 + R, 32, aEditSel);
     End;
   End;
   If ScrollBars Then
   Begin
-    VScroll(ScrW - 1, EdY1 + 1, EdY2 - 1, Docs[D].CY, Docs[D].N, $17);
-    HScroll(EdY2, 1, ScrW - 2, Docs[D].LeftX, 256, $17);
+    VScroll(EdX2, EdY1 + 1, EdY2 - 1, Docs[D].CY, Docs[D].N, $17);
+    HScroll(EdY2, EdX1 + 1, EdX2 - 1, Docs[D].LeftX, 256, $17);
   End;
 End;
 
@@ -2044,7 +2075,7 @@ Const
   cmPrint = 107; cmShell = 108; cmExit = 109;
   cmUndo = 201; cmCut = 202; cmCopy = 203; cmPaste = 204; cmClear = 205; cmSelAll = 206; cmReadOnly = 207;
   cmSource = 301; cmOutput = 302; cmNextStmt = 303; cmWatchWin = 304; cmHelpWin = 305;
-  cmNextWin = 306; cmCloseWin = 307; cmViewOpts = 308;
+  cmNextWin = 306; cmCloseWin = 307; cmViewOpts = 308; cmMaximize = 309;
   cmFind = 401; cmSelText = 402; cmRepeat = 403; cmChange = 404; cmFunction = 405;
   cmNextErr = 406; cmPrevErr = 407;
   cmCompile = 501; cmBuild = 502; cmRebuild = 503; cmSetMain = 504; cmClearMain = 505;
@@ -2060,8 +2091,8 @@ Const
   { lettres d'origine (File, Edit, View, Search, Make, Run, Debug, Options,
     Help) acceptees aussi avec Alt }
   MnAlias : Array[1..NMenu] Of Char = ('F', 'E', 'V', 'S', 'M', 'R', 'D', 'O', 'H');
-  MnFirst : Array[1..NMenu + 1] Of Byte = (1, 13, 22, 34, 43, 49, 56, 62, 68, 74);
-  NItem = 73;
+  MnFirst : Array[1..NMenu + 1] Of Byte = (1, 13, 22, 35, 44, 50, 57, 63, 69, 75);
+  NItem = 74;
   MiText : Array[1..NItem] Of String[44] = (
     { Fichier }
     '~Nouveau', '~Ouvrir...', '~Fusionner...', '~Enregistrer', 'Enregistrer ~sous...',
@@ -2072,7 +2103,7 @@ Const
     { Vue }
     '~Source...', '-', 'Ecran de so~rtie'#9'F4', 'Instruction s~uivante', '-',
     'Fen'#136'tre des ~espions', 'Fen'#136'tre d''~aide', 'Fen'#136'tre sui~vante'#9'F6',
-    '~Fermer la fen'#136'tre'#9'Ctrl+F4', '-', '~Options...', '',
+    'A~grandir'#9'Ctrl+F10', '~Fermer la fen'#136'tre'#9'Ctrl+F4', '-', '~Options...', '',
     { Recherche }
     '~Rechercher...', 'Texte ~s'#130'lectionn'#130#9'Ctrl+\', 'R'#130'p'#130'ter la ~derni'#138're'#9'F3',
     '~Modifier...', '~Fonction/proc'#130'dure...', '-', 'Erreur s~uivante'#9'Maj+F3',
@@ -2095,7 +2126,7 @@ Const
   MiCmd : Array[1..NItem] Of Word = (
     cmNew, cmOpen, cmMerge, cmSave, cmSaveAs, cmSaveAll, 0, cmPrint, cmShell, 0, cmExit, 0,
     cmUndo, cmCut, cmCopy, cmPaste, cmClear, 0, cmSelAll, cmReadOnly, 0,
-    cmSource, 0, cmOutput, cmNextStmt, 0, cmWatchWin, cmHelpWin, cmNextWin, cmCloseWin, 0, cmViewOpts, 0,
+    cmSource, 0, cmOutput, cmNextStmt, 0, cmWatchWin, cmHelpWin, cmNextWin, cmMaximize, cmCloseWin, 0, cmViewOpts, 0,
     cmFind, cmSelText, cmRepeat, cmChange, cmFunction, 0, cmNextErr, cmPrevErr, 0,
     cmCompile, cmBuild, cmRebuild, 0, cmSetMain, cmClearMain,
     cmRestart, cmGo, cmToCursor, cmTrace, cmStep, cmAnimate, 0,
@@ -2167,6 +2198,7 @@ Begin
     cmEditBp : E := BpCount > 0;
     cmWatchWin : E := WatchCount > 0;
     cmNextWin : E := (DocCount > 1) Or (HelpVis > 0);
+    cmMaximize : E := (Cur > 0) Or (HelpVis > 0);
   End;
   CmdEnabled := E;
 End;
@@ -2271,8 +2303,9 @@ Begin
       PutS(X2 - 1 - Length(R), Y, R, A);
     End;
     Dummy := PutHi(X1 + 2, Y, S, A, AH);
-    { coche (Lecture seule, fenetres des espions et de l'aide) }
+    { coche (Lecture seule, fenetres des espions et de l'aide, Agrandir) }
     If ((MiCmd[I] = cmReadOnly) And (Cur > 0) And Docs[Cur].ReadOnly) Or
+       ((MiCmd[I] = cmMaximize) And (((ActPane = 1) And (HelpVis = 2)) Or ((ActPane <> 1) And EdMax))) Or
        ((MiCmd[I] = cmWatchWin) And WatchVis And (WatchCount > 0)) Or
        ((MiCmd[I] = cmHelpWin) And (HelpVis > 0)) Then PutC(X1 + 1, Y, 251, A);
     Inc(Y);
@@ -3303,6 +3336,16 @@ Begin
   If Docs[D].TopY < 0 Then Docs[D].TopY := 0;
   If Docs[D].CX < Docs[D].LeftX Then Docs[D].LeftX := MaxL(0, Docs[D].CX - 8);
   If Docs[D].CX >= Docs[D].LeftX + EdCols Then Docs[D].LeftX := Docs[D].CX - EdCols + 8;
+End;
+
+{ Vue -> Agrandir (Ctrl+F10, [fleche] du cadre, double-clic sur le titre) :
+  la fenetre d'edition passe de sa taille de depart (bureau visible autour)
+  a tout l'espace entre la barre de menus et la ligne d'etat, et inversement }
+Procedure ToggleEdMax;
+Begin
+  EdMax := Not EdMax;
+  Layout;
+  EnsureVisible;
 End;
 
 Function HasSelection : Boolean;
@@ -4497,23 +4540,38 @@ Const
     'Gris fonc'#130, 'Bleu clair', 'Vert clair', 'Cyan clair', 'Rouge clair',
     'Magenta clair', 'Jaune', 'Blanc');
 
+{ ligne N=1 ou N=0 de QP.INI. (Une procedure locale qui ecrivait dans le
+  fichier F de SaveIni n'ecrivait rien : les cases a cocher n'etaient pas
+  gardees ; d'ou ces deux fonctions sans acces aux variables locales.) }
+Function IniB(N : String; V : Boolean) : String;
+Begin
+  If V Then IniB := N + '=1' Else IniB := N + '=0';
+End;
+
+{ nombre suivant d'une liste N1,N2,... (couleur de 0 a 15) }
+Function IniNum(Var V : String) : LongInt;
+Var Q : LongInt;
+Begin
+  Q := Pos(',', V);
+  If Q = 0 Then Q := Length(V) + 1;
+  IniNum := SVal(Copy(V, 1, Q - 1), 7) And 15;
+  Delete(V, 1, Q);
+End;
+
 Procedure SaveIni;
 Var F : Text;
-  Procedure B(N : String; V : Boolean);
-  Begin
-    If V Then WriteLn(F, N, '=1') Else WriteLn(F, N, '=0');
-  End;
 Begin
   Assign(F, IniName);
   Rewrite(F);
   If IOResult <> 0 Then Exit;
   WriteLn(F, '; Zero QuickPascal - configuration');
-  B('Coloration', SynColor); B('Barres', ScrollBars); B('Retrait', AutoIndent);
-  B('Bip', BeepOn); B('Enregistrer', AutoSave); B('Insertion', InsMode);
+  WriteLn(F, IniB('Coloration', SynColor)); WriteLn(F, IniB('Barres', ScrollBars)); WriteLn(F, IniB('Retrait', AutoIndent));
+  WriteLn(F, IniB('Bip', BeepOn)); WriteLn(F, IniB('Enregistrer', AutoSave)); WriteLn(F, IniB('Insertion', InsMode));
   WriteLn(F, 'Tab=', TabSize);
+  WriteLn(F, IniB('Agrandie', EdMax));
   WriteLn(F, 'Couleurs=', ColNormal, ',', ColRes, ',', ColStr, ',', ColCom, ',', ColNum, ',', ColDir);
-  B('R', OptR); B('S', OptS); B('I', OptI); B('V', OptV); B('B', OptB); B('X', OptX);
-  B('Debogage', OptDebug); B('Avertissements', OptWarn); B('LX', OptLx);
+  WriteLn(F, IniB('R', OptR)); WriteLn(F, IniB('S', OptS)); WriteLn(F, IniB('I', OptI)); WriteLn(F, IniB('V', OptV)); WriteLn(F, IniB('B', OptB)); WriteLn(F, IniB('X', OptX));
+  WriteLn(F, IniB('Debogage', OptDebug)); WriteLn(F, IniB('Avertissements', OptWarn)); WriteLn(F, IniB('LX', OptLx));
   WriteLn(F, 'Symboles=', OptDefines);
   WriteLn(F, 'Sources=', SrcDir);
   WriteLn(F, 'Sorties=', OutDir);
@@ -4525,18 +4583,6 @@ End;
 
 Procedure LoadIni;
 Var F : Text; S, K, V : String; P : LongInt;
-  Function Bv : Boolean;
-  Begin
-    Bv := V = '1';
-  End;
-  Function NextNum : LongInt;
-  Var Q : LongInt;
-  Begin
-    Q := Pos(',', V);
-    If Q = 0 Then Q := Length(V) + 1;
-    NextNum := SVal(Copy(V, 1, Q - 1), 7) And 15;
-    Delete(V, 1, Q);
-  End;
 Begin
   Assign(F, IniName);
   Reset(F);
@@ -4549,27 +4595,28 @@ Begin
     If (P = 0) Or (S[1] = ';') Then Continue;
     K := UpStr(Trim(Copy(S, 1, P - 1)));
     V := Trim(Copy(S, P + 1, 255));
-    If K = 'COLORATION' Then SynColor := Bv
-    Else If K = 'BARRES' Then ScrollBars := Bv
-    Else If K = 'RETRAIT' Then AutoIndent := Bv
-    Else If K = 'BIP' Then BeepOn := Bv
-    Else If K = 'ENREGISTRER' Then AutoSave := Bv
-    Else If K = 'INSERTION' Then InsMode := Bv
+    If K = 'COLORATION' Then SynColor := V = '1'
+    Else If K = 'BARRES' Then ScrollBars := V = '1'
+    Else If K = 'RETRAIT' Then AutoIndent := V = '1'
+    Else If K = 'BIP' Then BeepOn := V = '1'
+    Else If K = 'ENREGISTRER' Then AutoSave := V = '1'
+    Else If K = 'INSERTION' Then InsMode := V = '1'
     Else If K = 'TAB' Then TabSize := MaxL(1, MinL(16, SVal(V, 4)))
+    Else If K = 'AGRANDIE' Then EdMax := V = '1'
     Else If K = 'COULEURS' Then
     Begin
-      ColNormal := NextNum; ColRes := NextNum; ColStr := NextNum;
-      ColCom := NextNum; ColNum := NextNum; ColDir := NextNum;
+      ColNormal := IniNum(V); ColRes := IniNum(V); ColStr := IniNum(V);
+      ColCom := IniNum(V); ColNum := IniNum(V); ColDir := IniNum(V);
     End
-    Else If K = 'R' Then OptR := Bv
-    Else If K = 'S' Then OptS := Bv
-    Else If K = 'I' Then OptI := Bv
-    Else If K = 'V' Then OptV := Bv
-    Else If K = 'B' Then OptB := Bv
-    Else If K = 'X' Then OptX := Bv
-    Else If K = 'DEBOGAGE' Then OptDebug := Bv
-    Else If K = 'AVERTISSEMENTS' Then OptWarn := Bv
-    Else If K = 'LX' Then OptLx := Bv
+    Else If K = 'R' Then OptR := V = '1'
+    Else If K = 'S' Then OptS := V = '1'
+    Else If K = 'I' Then OptI := V = '1'
+    Else If K = 'V' Then OptV := V = '1'
+    Else If K = 'B' Then OptB := V = '1'
+    Else If K = 'X' Then OptX := V = '1'
+    Else If K = 'DEBOGAGE' Then OptDebug := V = '1'
+    Else If K = 'AVERTISSEMENTS' Then OptWarn := V = '1'
+    Else If K = 'LX' Then OptLx := V = '1'
     Else If K = 'SYMBOLES' Then OptDefines := V
     Else If K = 'SOURCES' Then SrcDir := V
     Else If K = 'SORTIES' Then OutDir := V
@@ -7486,7 +7533,8 @@ Begin
   H('  Ctrl+F1        rubrique suivante dans l''ordre de l''aide');
   H('  Pg.Pr'#130'c/Suiv   faire d'#130'filer le texte');
   H('  F6             passer '#133' la fen'#136'tre d'''#130'dition (puis revenir '#133' l''aide)');
-  H('  Ctrl+F10       agrandir l''aide '#133' tout l'''#130'cran, ou la r'#130'duire');
+  H('  Ctrl+F10       agrandir l''aide '#133' tout l'''#130'cran, ou la r'#130'duire (dans');
+  H('                 l'''#130'diteur : '#7'Vue -> Agrandir'#5'M309'#6')');
   H('  Echap          fermer l''aide');
   H('');
   H(#2'Boutons de navigation'#3' (en t'#136'te de chaque rubrique)');
@@ -7573,6 +7621,7 @@ Begin
   H('  '#7'Fen'#136'tre des espions'#5'M304'#6'      montre ou cache les espions');
   H('  '#7'Fen'#136'tre d''aide'#5'M305'#6'           montre ou cache l''aide');
   H('  '#7'Fen'#136'tre suivante'#5'M306'#6'         F6');
+  H('  '#7'Agrandir'#5'M309'#6'                 agrandit ou restaure la fen'#136'tre (Ctrl+F10)');
   H('  '#7'Fermer la fen'#136'tre'#5'M307'#6'        Ctrl+F4');
   H('  '#7'Options...'#5'M308'#6'               couleurs et affichage');
   H(#1'MENURECHERCHE|Menu Recherche');
@@ -7751,6 +7800,22 @@ Begin
   H('');
   H('Active la fen'#136'tre d'''#130'dition suivante, puis la fen'#136'tre d''aide si elle');
   H('est ouverte (F6).');
+  H(#1'M309|Vue -> Agrandir');
+  H(#2'Vue -> Agrandir'#3);
+  H('');
+  H('Au d'#130'marrage, comme dans QuickPascal, la fen'#136'tre d'''#130'dition n''occupe pas');
+  H('tout l'''#130'cran : le bureau se voit autour (une ligne sous la barre de');
+  H('menus, une colonne '#133' gauche, trois '#133' droite avec l''ombre, deux lignes');
+  H('au-dessus de la ligne d'''#130'tat). Agrandir (Ctrl+F10) lui donne tout');
+  H('l''espace entre la barre de menus et la ligne d'''#130'tat ; la commande est');
+  H('coch'#130'e et la fl'#138'che ['#24'] du cadre devient ['#18'] : choisir '#133' nouveau la');
+  H('commande, cliquer sur ['#18'] ou double-cliquer sur la barre de titre rend '#133);
+  H('la fen'#136'tre sa taille de d'#130'part. Le choix est gard'#130' dans QP.INI.');
+  H('');
+  H('Quand la fen'#136'tre d''aide est active, Agrandir lui donne tout l'''#130'cran ou');
+  H('la remet au-dessus de l'''#130'diteur. Les espions et l''aide occupent toujours');
+  H('toute la largeur ; la fen'#136'tre d'''#130'dition non agrandie garde ses marges');
+  H('sous elles.');
   H(#1'M307|Vue -> Fermer la fen'#136'tre');
   H(#2'Vue -> Fermer la fen'#136'tre'#3);
   H('');
@@ -8089,13 +8154,17 @@ Begin
   H('');
   H('L'''#130'cran a 80 colonnes et 25 lignes : la barre de menus en haut, la');
   H('ligne d'''#130'tat en bas ; entre les deux, la fen'#136'tre des espions, la');
-  H('fen'#136'tre d''aide et la fen'#136'tre d'''#130'dition active.');
+  H('fen'#136'tre d''aide et la fen'#136'tre d'''#130'dition active. Au d'#130'marrage, la');
+  H('fen'#136'tre d'''#130'dition laisse voir le bureau autour d''elle ; '#7'Vue -> Agrandir'#5'M309'#6);
+  H('(Ctrl+F10) lui donne tout l''espace.');
   H('');
   H(#2'Souris'#3);
   H('  clic sur un titre de menu     ouvre le menu');
   H('  clic dans le texte            place le curseur');
   H('  ['#254'] du cadre                  ferme la fen'#136'tre');
-  H('  ['#24'] du cadre                  agrandit la fen'#136'tre (cache l''aide)');
+  H('  ['#24'] du cadre                  agrandit la fen'#136'tre d'''#130'dition');
+  H('  ['#18'] du cadre                  lui rend sa taille de d'#130'part');
+  H('  double-clic sur le titre      agrandit ou restaure la fen'#136'tre');
   H('  barres de d'#130'filement          font d'#130'filer le texte');
   H('  indications de la ligne       <F1=Aide>, <F5=Ex'#130'cuter>... : comme');
   H('  d'''#130'tat                        la touche');
@@ -10566,9 +10635,9 @@ Begin
   HideCursor;
   If (ActPane = 0) And (Cur > 0) And (EdY1 >= 0) And (StatusMode = 0) Then
   Begin
-    X := 1 + Docs[Cur].CX - Docs[Cur].LeftX;
+    X := EdX1 + 1 + Docs[Cur].CX - Docs[Cur].LeftX;
     Y := EdY1 + 1 + Docs[Cur].CY - Docs[Cur].TopY;
-    If (X >= 1) And (X <= EdCols) And (Y > EdY1) And (Y < EdY2) Then SetCursor(X, Y, Not InsMode);
+    If (X > EdX1) And (X <= EdX1 + EdCols) And (Y > EdY1) And (Y < EdY2) Then SetCursor(X, Y, Not InsMode);
   End;
 End;
 
@@ -10653,6 +10722,19 @@ Begin
         Layout;
       End;
     cmNextWin : NextWindow;
+    cmMaximize :
+      If (ActPane = 1) And (HelpVis > 0) Then
+      Begin
+        { fenetre d'aide active : tout l'ecran, ou partagee avec l'editeur }
+        If HelpVis = 2 Then HelpVis := 1 Else HelpVis := 2;
+        Layout;
+      End
+      Else If HelpVis = 2 Then
+      Begin
+        HelpVis := 1;
+        Layout;
+      End
+      Else If Cur > 0 Then ToggleEdMax;
     cmCloseWin :
       If ActPane = 1 Then
       Begin
@@ -10762,20 +10844,20 @@ Begin
   If D = 0 Then Exit;
   If MouY = EdY1 Then
   Begin
-    If (MouX >= 1) And (MouX <= 3) And (MouKind = mkDown) Then CloseDoc(D)
-    Else If (MouX >= ScrW - 4) And (MouX <= ScrW - 2) And (MouKind = mkDown) Then
+    If (MouX >= EdX1 + 1) And (MouX <= EdX1 + 3) Then
     Begin
-      { agrandir : cacher l'aide et les espions }
-      If (HelpVis > 0) Or WatchVis Then
-      Begin
-        HelpVis := 0; WatchVis := False;
-      End
-      Else If HTopic >= 0 Then HelpVis := 1;
-      Layout;
-    End;
+      If MouKind = mkDown Then CloseDoc(D);
+    End
+    Else If (MouX >= EdX2 - 3) And (MouX <= EdX2 - 1) Then
+    Begin
+      { [fleche haut] : agrandir ; [double fleche] : restaurer }
+      If MouKind = mkDown Then ToggleEdMax;
+    End
+    Else If MouKind = mkDouble Then
+      ToggleEdMax;               { double-clic sur la barre de titre }
     Exit;
   End;
-  If (MouX = ScrW - 1) And (MouY > EdY1) And (MouY < EdY2) And ScrollBars Then
+  If (MouX = EdX2) And (MouY > EdY1) And (MouY < EdY2) And ScrollBars Then
   Begin
     If MouKind = mkUp Then Exit;
     If MouY = EdY1 + 1 Then Dummy := Ord(MoveKey(kCtrlUp))
@@ -10792,16 +10874,21 @@ Begin
   If (MouY = EdY2) And ScrollBars Then
   Begin
     If MouKind = mkUp Then Exit;
-    If MouX <= 1 Then Docs[D].LeftX := MaxL(0, Docs[D].LeftX - 1)
-    Else If MouX >= ScrW - 2 Then Docs[D].LeftX := MinL(200, Docs[D].LeftX + 1)
-    Else Docs[D].LeftX := ((MouX - 2) * 200) Div (ScrW - 4);
+    If (MouX <= EdX1) Or (MouX >= EdX2) Then Exit;
+    If MouX = EdX1 + 1 Then Docs[D].LeftX := MaxL(0, Docs[D].LeftX - 1)
+    Else If MouX = EdX2 - 1 Then Docs[D].LeftX := MinL(200, Docs[D].LeftX + 1)
+    Else Docs[D].LeftX := ((MouX - EdX1 - 2) * 200) Div MaxL(1, EdX2 - EdX1 - 4);
     If Docs[D].CX < Docs[D].LeftX Then Docs[D].CX := Docs[D].LeftX;
     If Docs[D].CX >= Docs[D].LeftX + EdCols Then Docs[D].CX := Docs[D].LeftX + EdCols - 1;
     Exit;
   End;
-  If (MouY <= EdY1) Or (MouY >= EdY2) Or (MouX < 1) Or (MouX > EdCols) Then Exit;
-  Row := Docs[D].TopY + MouY - EdY1 - 1;
-  Col := Docs[D].LeftX + MouX - 1;
+  If (MouY <= EdY1) Or (MouY >= EdY2) Or (MouX <= EdX1) Or (MouX > EdX1 + EdCols) Then
+  Begin
+    { glisser hors du texte : le curseur reste au bord }
+    If Not (((MouKind = mkMove) And Dragging) Or (MouKind = mkUp)) Then Exit;
+  End;
+  Row := Docs[D].TopY + MaxL(0, MinL(EdRows - 1, MouY - EdY1 - 1));
+  Col := Docs[D].LeftX + MaxL(0, MinL(EdCols - 1, MouX - EdX1 - 1));
   If Row >= Docs[D].N Then Row := Docs[D].N - 1;
   Case MouKind Of
     mkDown :
@@ -10894,7 +10981,7 @@ Begin
     If (MouKind = mkDown) Or (MouKind = mkDouble) Then HelpMouse;
     Exit;
   End;
-  If (EdY1 >= 0) And (MouY >= EdY1) And (MouY <= EdY2) Then
+  If (EdY1 >= 0) And (MouY >= EdY1) And (MouY <= EdY2) And (MouX >= EdX1) And (MouX <= EdX2) Then
   Begin
     ActPane := 0;
     EditorMouse;
@@ -11059,12 +11146,7 @@ Begin
     kF10 : RunProgram(2, False);
     kCtrlF4 : DoCommand(cmCloseWin);
     kAltF4 : CmdExit;
-    $167 :                       { Ctrl+F10 : fenetre active agrandie }
-      Begin
-        If HelpVis = 2 Then HelpVis := 1 Else If (ActPane = 1) Then HelpVis := 2
-        Else If HelpVis > 0 Then HelpVis := 0;
-        Layout;
-      End;
+    $167 : DoCommand(cmMaximize); { Ctrl+F10 : agrandir / restaurer la fenetre active }
     $170 : DoCommand(cmCompile); { Alt+F9 }
     kAltBack : DoCommand(cmUndo);
   Else
@@ -11095,6 +11177,7 @@ Procedure Defaults;
 Begin
   InsMode := True; AutoIndent := True; ScrollBars := True; SynColor := True; BeepOn := True;
   AutoSave := False; TabSize := 4;
+  EdMax := False;                { fenetre d'edition non agrandie au depart }
   ColNormal := 7; ColRes := 15; ColStr := 14; ColCom := 3; ColNum := 11; ColDir := 13;
   OptR := False; OptS := False; OptI := True; OptV := True; OptB := False; OptX := True;
   OptDebug := True; OptWarn := False; OptLx := False;

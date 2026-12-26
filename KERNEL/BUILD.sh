@@ -1116,7 +1116,9 @@ Exemples CPP "$ROOT"/IMAGE/CPP/*
 # REGISTRE.CPP, HORLOGE.CPP, COULEURS.CPP, CIBLE.CPP, projet DEMO.PRJ) dans
 # C:\TCPP ; demande 237 : cibles Linux 32 et 64 bits (CPPC /T:LINUX32 et
 # /T:LINUX64, programmes ELF lances par ELFRUN.EXE), exemples LINUX.CPP et
-# LINUXARG.CPP
+# LINUXARG.CPP ; demande 241 : cible macOS 64 bits (CPPC /T:MACOS64,
+# executable Mach-O x86-64 en console, lance par MACHORUN.EXE), exemple
+# MACOS.CPP
 Exemples TCPP "$ROOT"/IMAGE/TCPP/*
 # Dossier Developer Kit : RUSTC (RUSTC.PAS de la racine, compile par la boucle
 # des *.PAS), compilateur Rust (edition 2021 : proprietaire et emprunts,

@@ -108,7 +108,7 @@
 
   Compilation : CPPC.EXE (a cote de TC.EXE, sinon C:\CPPC.EXE, ou le
   chemin d'Options, Repertoires). Ligne de commande : --turbocpp
-  /NOLOGO /PRG /T:DOS|WIN|OS2|LINUX32|LINUX64 [/MODEL:x /CPU:n /OVERLAY] [/PASCAL]
+  /NOLOGO /PRG /T:DOS|WIN|OS2|LINUX32|LINUX64|MACOS64 [/MODEL:x /CPU:n /OVERLAY] [/PASCAL]
   [/ANSIKW] [/NESTED] [/NOCHECKS] [/NOWARN] [/ERRLIMIT:n] /STACK:n
   [/MAP] [/I:...] [/D:...] [options locales du projet] /O:exe sources.
   Le texte des fenetres modifiees ou sans nom est ecrit dans des copies
@@ -150,6 +150,12 @@
   d'extension (BONJOUR) ; Executer le lance dans cette session, le noyau
   d'OS2-Zero le confie a la couche Linux ELFRUN.EXE (le meme fichier
   s'execute sur un vrai Linux). Pas de debogueur (TD ne lit pas l'ELF).
+  macOS (demande 241) : macOS 64 bits (CPPC /T:MACOS64, Mach-O x86-64),
+  programme en mode console qui fait ses appels systeme lui-meme (classe
+  BSD de macOS) : l'executable n'a pas d'extension ; Executer le lance
+  par la couche macOS MACHORUN.EXE (MACHORUN programme arguments ; si
+  MACHORUN.EXE est introuvable, le programme est passe au noyau, qui le
+  reconnait apres la fusion de la couche macOS). Pas de debogueur.
 
   Debogage : CPPC n'ecrit pas de numeros de ligne ; Tracer (F7), Pas a
   pas (F8) et Aller au curseur (F4) compilent avec /MAP et lancent Zero
@@ -461,7 +467,8 @@ Var
 
   { options de Turbo C++ (Options, Application et Compilateur) }
   TcApp : LongInt;             { 0 DOS standard, 1 DOS recouvrement, 2 Windows, 3 DLL Windows, 4 OS/2,
-                                 5 Linux 32 bits, 6 Linux 64 bits (demande 237) }
+                                 5 Linux 32 bits, 6 Linux 64 bits (demande 237),
+                                 7 macOS 64 bits (Mach-O, demande 241) }
   TcModel : LongInt;           { 0 Tiny, 1 Small, 2 Medium, 3 Compact, 4 Large, 5 Huge }
   TcCpu : LongInt;             { 0 8088/8086, 1 80186, 2 80286, 3 80386 }
   TcFloat : LongInt;           { 0 aucune, 1 emulation, 2 8087, 3 80287 (sans effet) }
@@ -2953,7 +2960,7 @@ Begin
   MAdd('Fichiers ~i~nclus...', '', cmProjInclude, 'Fichiers inclus par #include dans l''^el^ement choisi', 'MENU_PROJET');
 
   MBegin(8, '~O~ptions');
-  MAdd('~A~pplication...', '', cmOptApp, 'Cible : DOS, DOS avec recouvrements, Windows, DLL Windows, OS/2, Linux', 'OPT_APPLICATION');
+  MAdd('~A~pplication...', '', cmOptApp, 'Cible : DOS, DOS avec recouvrements, Windows, DLL Windows, OS/2, Linux, macOS', 'OPT_APPLICATION');
   MSub('~C~ompilateur', mnComp, 'Code, mod^ele de m^emoire, C++, source, messages', 'OPT_COMPILATEUR');
   MAdd('~T~ransfert...', '', cmOptTransfer, 'Programmes du menu '#240' (outils)', 'OPT_TRANSFERT');
   MAdd('~M~ake...', '', cmOptMake, 'Arr^xt de Make, d^ependances', 'OPT_MAKE');
@@ -6645,6 +6652,7 @@ Begin
     4 : TargetOpt := 'OS2';
     5 : TargetOpt := 'LINUX32';
     6 : TargetOpt := 'LINUX64';
+    7 : TargetOpt := 'MACOS64';
   Else
     TargetOpt := 'DOS';
   End;
@@ -6661,6 +6669,12 @@ Begin
   IsLinuxApp := (TcApp = 5) Or (TcApp = 6);
 End;
 
+{ cible macOS (demande 241) : Mach-O sans extension, lance par MACHORUN }
+Function IsMacApp : Boolean;
+Begin
+  IsMacApp := TcApp = 7;
+End;
+
 Function TargetName(K : LongInt) : String;
 Begin
   Case K Of
@@ -6670,6 +6684,7 @@ Begin
     4 : TargetName := 'OS/2 (LX 32 bits)';
     5 : TargetName := 'Linux 32 bits (ELF i386)';
     6 : TargetName := 'Linux 64 bits (ELF x86-64)';
+    7 : TargetName := 'macOS 64 bits (Mach-O x86-64)';
   Else
     TargetName := 'DOS standard';
   End;
@@ -6768,7 +6783,7 @@ Begin
   { DLL Windows : NOM.DLL (demande 229) }
   If TcApp = 3 Then E := ChangeExt(NameOf(Src), '.DLL')
   { programme Linux (demande 237) : sans extension, comme sous Linux }
-  Else If IsLinuxApp Then E := ChangeExt(NameOf(Src), '')
+  Else If IsLinuxApp Or IsMacApp Then E := ChangeExt(NameOf(Src), '')
   Else E := ChangeExt(NameOf(Src), '.EXE');
   { une DLL ne va pas en memoire (repertoire temporaire) : ses clients la
     cherchent a cote d'eux }
@@ -7413,11 +7428,44 @@ Begin
   Invalidate;
 End;
 
+{ couche macOS (demande 241) : MACHORUN.EXE a cote de TC.EXE ou dans C:\ ;
+  '' si elle manque }
+Function MacRunner : String;
+Var P : String;
+Begin
+  P := ExeDir + 'MACHORUN.EXE';
+  If Not FileExists(P) Then P := 'C:\MACHORUN.EXE';
+  If Not FileExists(P) Then P := '';
+  MacRunner := P;
+End;
+
+{ prepare ArgBuf pour lancer Exe avec Args et rend le programme a lancer :
+  Exe lui-meme, ou, pour la cible macOS, MACHORUN.EXE Exe Args (le noyau
+  de cette version ne reconnait pas le Mach-O ; apres la fusion de la
+  couche macOS, il le confie lui-meme a MACHORUN : les deux marchent) }
+Function RunProg(Exe, Args : String) : String;
+Var M, Q : String;
+Begin
+  RunProg := Exe;
+  M := '';
+  If IsMacApp Then M := MacRunner;
+  If M = '' Then
+  Begin
+    SetArgs(Exe, Args);
+    Exit;
+  End;
+  Q := Exe;
+  If Pos(' ', Q) > 0 Then Q := '"' + Q + '"';
+  If Args <> '' Then Q := Q + ' ' + Args;
+  SetArgs(M, Q);
+  RunProg := M;
+End;
+
 { Executer (Ctrl+F9) : Make puis lancement dans cette session (les trois
   cibles : un programme DOS va dans la machine virtuelle DOS du noyau,
   un PE Win32 et un LX OS/2 sont charges directement) }
 Function DoRun : Boolean;
-Var D, Rc, Code : LongInt; Src : String;
+Var D, Rc, Code : LongInt; Src, Prog : String;
 Begin
   DoRun := False;
   Src := SourceFor(True, D);
@@ -7460,16 +7508,19 @@ Begin
     End;
     PendAfter := 0;
   End;
-  SetArgs(LastExe, RunParams);
+  Prog := RunProg(LastExe, RunParams);
   If TestMode Then
   Begin
-    Code := RunCapture(LastExe, TempDir + 'TC$$$.RUN', False, Rc);
+    Code := RunCapture(Prog, TempDir + 'TC$$$.RUN', False, Rc);
     Log('Execution : code de retour ' + IStr(Code));
     DoRun := Code >= 0;
     Exit;
   End;
-  Code := RunHere(LastExe, Rc);
-  If Rc <> 0 Then ErrorBox(Acc('Impossible de lancer ') + LastExe + ' (erreur ' + IStr(Rc) + ').')
+  Code := RunHere(Prog, Rc);
+  If (Rc <> 0) And IsMacApp And (MacRunner = '') Then
+    ErrorBox(Acc('Impossible de lancer ') + LastExe + ' (erreur ' + IStr(Rc) +
+      Acc(') : la couche macOS MACHORUN.EXE est introuvable (^a c^ot^e de TC.EXE ou dans C:\).'))
+  Else If Rc <> 0 Then ErrorBox(Acc('Impossible de lancer ') + LastExe + ' (erreur ' + IStr(Rc) + ').')
   Else
   Begin
     StatusInfo := NameOf(LastExe) + Acc(' termin^e (code de retour ') + IStr(Code) + Acc(') - Alt+F5 : ^ecran utilisateur');
@@ -7627,6 +7678,11 @@ Begin
   If IsLinuxApp Then
   Begin
     ErrorBox(Acc('Pas de d^ebogueur pour les programmes Linux (ELF) : Zero Turbo Debugger d^ebogue les programmes OS/2 et Windows.'));
+    Exit;
+  End;
+  If IsMacApp Then
+  Begin
+    ErrorBox(Acc('Pas de d^ebogueur pour les programmes macOS (Mach-O) : Zero Turbo Debugger d^ebogue les programmes OS/2 et Windows.'));
     Exit;
   End;
   Dbg := DebuggerPath;
@@ -9690,6 +9746,8 @@ Begin
   H('                 virtuelle DOS (V86) : INT 10h, INT 21h, ports...');
   H('  Windows        programme PE 32 bits (console) d''OS2-Zero');
   H('  OS/2           programme LX 32 bits');
+  H('  Linux          ELF, par la couche Linux ELFRUN');
+  H('  macOS          Mach-O, par la couche macOS MACHORUN');
   H('Une DLL Windows ne s''ex^ecute pas : Ex^ecuter la compile (NOM.DLL) et');
   H('rappelle qu''elle se lance par le programme qui l''appelle. Les');
   H('~arguments|CMD_PARAMETRES~ sont transmis au programme.');
@@ -9873,7 +9931,8 @@ Begin
   H('=Menu Options');
   H('');
   H('  ~Application|OPT_APPLICATION~       cible DOS, DOS avec recouvrements,');
-  H('                    Windows, DLL Windows, OS/2, Linux 32 et 64 bits');
+  H('                    Windows, DLL Windows, OS/2, Linux 32 et 64 bits,');
+  H('                    macOS 64 bits');
   H('  ~Compilateur|OPT_COMPILATEUR~       code, mod^ele, C++, source, messages');
   H('  ~Transfert|OPT_TRANSFERT~         programmes du menu '#240);
   H('  ~Make|OPT_MAKE~              arr^xt, d^ependances');
@@ -9887,7 +9946,7 @@ Begin
   H('visibles mais gris^es (sans effet avec CPPC).');
 
   HT('OPT_APPLICATION', 'Application (cible)');
-  HK('DOS,WINDOWS,OS2,CIBLE,LINUX,ELF');
+  HK('DOS,WINDOWS,OS2,CIBLE,LINUX,ELF,MACOS,MACH-O');
   H('=Options, Application');
   H('');
   H('  DOS standard        MZ 16 bits 8086 (CPPC /T:DOS) : pseudo-registres,');
@@ -9906,9 +9965,11 @@ Begin
   H('  Linux 32 bits       ELF i386 (/T:LINUX32), li^e statiquement');
   H('  Linux 64 bits       ELF x86-64 (/T:LINUX64), long de 64 bits ;');
   H('                      voir ~Programmes Linux|LINUX~');
-  H('Sous Windows, OS/2 et Linux, conio.h ^ecrit des s^equences ANSI ; les');
-  H('pseudo-registres, asm, far et FP_SEG y sont refus^es avec un message');
-  H('clair (voir ~Extensions de Turbo C++|EXTENSIONS~).');
+  H('  macOS 64 bits       Mach-O x86-64 (/T:MACOS64), mode console ; voir');
+  H('                      ~Programmes macOS|MACOS~');
+  H('Sous Windows, OS/2, Linux et macOS, conio.h ^ecrit des s^equences ANSI ;');
+  H('les pseudo-registres, asm, far et FP_SEG y sont refus^es avec un');
+  H('message clair (voir ~Extensions de Turbo C++|EXTENSIONS~).');
 
   HT('LINUX', 'Programmes Linux');
   HK('LINUX,ELF,ELFRUN,LINUX32,LINUX64,X86-64');
@@ -9928,6 +9989,25 @@ Begin
   H('argc, argv, getenv, fichiers (fopen...), malloc (brk), time, exit.');
   H('Pas de d^ebogueur (TD d^ebogue les programmes OS/2 et Windows).');
   H('Exemples : C:\TCPP\LINUX.CPP et C:\TCPP\LINUXARG.CPP.');
+
+  HT('MACOS', 'Programmes macOS');
+  HK('MACOS,MACH-O,MACHO,MACHORUN,MACOS64,APPLE');
+  H('=Programmes macOS (Options, Application)');
+  H('');
+  H('CPPC /T:MACOS64 produit un ex^ecutable Mach-O 64 bits pour macOS en');
+  H('mode console (MH_EXECUTE, x86-64). Le code est celui de Linux 64 bits ;');
+  H('la biblioth^gque C et C++ de CPPC fait elle-m^xme ses appels syst^gme');
+  H('(SYSCALL, num^eros BSD de macOS) : le programme ne demande que dyld et');
+  H('libSystem, sans en appeler les fonctions. Le fichier n''a pas');
+  H('d''extension (MACOS). Ex^ecuter (Ctrl+F9) le lance dans cette session');
+  H('par la couche macOS MACHORUN.EXE (MACHORUN programme arguments).');
+  H('Mod^ele : long et unsigned long de 64 bits, pointeurs et size_t de');
+  H('32 bits (toute la m^emoire du programme est sous 2 Go) ; tas de 64 Mo');
+  H('dans le programme (CPPC /HEAP: pour le changer).');
+  H('Macros : __APPLE__, __MACH__, __x86_64__ (ni __linux__ ni __unix__).');
+  H('argc, argv, getenv, fichiers, malloc, time, exit ; pas de sleep ^a');
+  H('l''attente passive. Pas de d^ebogueur.');
+  H('Exemple : C:\TCPP\MACOS.CPP (CIBLE.CPP reconna^it aussi macOS).');
 
   HT('DLLWIN', 'DLL Windows');
   HK('DLL,EXPORT,DLLMAIN,DEF,DLLEXPORT,DLLIMPORT');
@@ -10474,6 +10554,7 @@ Begin
   H('  __cplusplus                  toujours (CPPC compile en C++)');
   H('  __MSDOS__  _Windows  __OS2__ selon la cible');
   H('  __linux__  __i386__  __x86_64__ cibles Linux 32 et 64 bits');
+  H('  __APPLE__  __MACH__          cible macOS 64 bits (avec __x86_64__)');
   H('  __TINY__ ... __HUGE__        ~mod^ele|MODELES~ (DOS)');
   H('  __CDECL__ ou __PASCAL__      convention choisie');
   H('  __OVERLAY__                  DOS avec recouvrements');
@@ -10992,7 +11073,7 @@ End;
 Procedure OptAppDlg;
 Var I, R : LongInt;
 Begin
-  DlgBegin(60, 18, 'Application', 'OPT_APPLICATION');
+  DlgBegin(60, 19, 'Application', 'OPT_APPLICATION');
   I := AddCluster(ckRadio, 3, 2, 54, '~C~ible', TcApp);
   AddItemTo(I, 'DOS ~s~tandard (MZ 8086, /T:DOS)');
   AddItemTo(I, 'DOS avec ~r~ecouvrements (__OVERLAY__)');
@@ -11001,10 +11082,11 @@ Begin
   AddItemTo(I, 'OS/~2~ (LX 32 bits, /T:OS2)');
   AddItemTo(I, '~L~inux 32 bits (ELF i386, /T:LINUX32)');
   AddItemTo(I, 'Linux ~6~4 bits (ELF x86-64, /T:LINUX64)');
-  Dummy := AddStatic(3, 11, 'DOS : pseudo-registres, asm, interrupt, conio.h par');
-  Dummy := AddStatic(3, 12, 'le BIOS. OS/2, Windows, Linux : code 32 ou 64 bits');
-  Dummy := AddStatic(3, 13, '(sans asm) ; Linux : lanc^e par ELFRUN.');
-  OkCancelHelp(60, 15);
+  AddItemTo(I, '~m~acOS 64 bits (Mach-O x86-64, /T:MACOS64)');
+  Dummy := AddStatic(3, 12, 'DOS : pseudo-registres, asm, interrupt, conio.h par');
+  Dummy := AddStatic(3, 13, 'le BIOS. Autres cibles : code 32 ou 64 bits (sans');
+  Dummy := AddStatic(3, 14, 'asm) ; lanc^e par ELFRUN (Linux), MACHORUN (macOS).');
+  OkCancelHelp(60, 16);
   R := RunDlg('OPT_APPLICATION');
   If R = cmOK Then
   Begin
@@ -11826,7 +11908,7 @@ Begin
     If K = 0 Then Continue;
     Key := UpStr(Copy(S, 1, K - 1));
     V := Copy(S, K + 1, 255);
-    If Key = 'APP' Then TcApp := StrVal(V, 0) Mod 7
+    If Key = 'APP' Then TcApp := StrVal(V, 0) Mod 8
     Else If Key = 'MODEL' Then TcModel := StrVal(V, 1) Mod 6
     Else If Key = 'CPU' Then TcCpu := StrVal(V, 0) Mod 4
     Else If Key = 'FLOAT' Then TcFloat := StrVal(V, 1) Mod 4
@@ -14467,8 +14549,25 @@ Begin
   FileText := R;
 End;
 
+{ quatre premiers octets d'un fichier (signature), 0 s'il est illisible }
+Function FileMagic(N : String) : LongInt;
+Var F : File; V, Got : LongInt;
+Begin
+  FileMagic := 0;
+  Assign(F, N);
+  FileMode := 0;
+  {$I-} Reset(F, 1); {$I+}
+  FileMode := 2;
+  If IOResult <> 0 Then Exit;
+  V := 0; Got := 0;
+  {$I-} BlockRead(F, V, 4, Got); {$I+}
+  If IOResult <> 0 Then Got := 0;
+  Close(F);
+  If Got = 4 Then FileMagic := V;
+End;
+
 Procedure TestCompile;
-Var Src, Src2 : String; D, W, Rc, Code, SvApp : LongInt; Ok : Boolean;
+Var Src, Src2, Prog : String; D, W, Rc, Code, SvApp : LongInt; Ok : Boolean;
 Begin
   Log('Compilateur : ' + CompilerPath);
   If Not FileExists(CompilerPath) Then
@@ -14537,6 +14636,25 @@ Begin
         EraseFile(TempDir + 'TC$$$.RUN');
         EraseFile(LastExe);
       End;
+    End;
+    { macOS 64 bits (demande 241) : Mach-O, execute par MACHORUN s'il est la }
+    TcApp := 7;
+    Ok := DoCompile;
+    Check('Compiler pour ' + TargetName(TcApp), Ok And LastOk And FileExists(LastExe) And (ExtOf(LastExe) = ''),
+          LastErrText + ' ' + LastExe);
+    If Ok Then
+    Begin
+      Check('Fichier Mach-O 64 bits (FEEDFACFh)', FileMagic(LastExe) = LongInt($FEEDFACF), HexStr(FileMagic(LastExe), 8));
+      If MacRunner <> '' Then
+      Begin
+        Prog := RunProg(LastExe, '');
+        Code := RunCapture(Prog, TempDir + 'TC$$$.RUN', False, W);
+        Check('Executer le programme macOS (MACHORUN)', (Code = 0) And (FileText(TempDir + 'TC$$$.RUN') = 'Somme=110'),
+              'code ' + IStr(Code) + ' sortie "' + FileText(TempDir + 'TC$$$.RUN') + '"');
+        EraseFile(TempDir + 'TC$$$.RUN');
+      End
+      Else Log('MACHORUN.EXE absent : programme macOS non execute');
+      EraseFile(LastExe);
     End;
     W := WinOfDoc(D);
   End;

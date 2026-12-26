@@ -3,9 +3,9 @@
   @website(https://www.gladir.com/os2-0)
   @abstract(Target: OS2PC -COS2)
   @description: CPPC - Compilateur C++ (C++98/03 et apports de C++11)
-                pour OS/2 (LX), Windows (PE), MS-DOS (MZ 8086) et Linux
-                (ELF i386 et x86-64), avec les bibliotheques C et C++
-                integrees.
+                pour OS/2 (LX), Windows (PE), MS-DOS (MZ 8086), Linux
+                (ELF i386 et x86-64) et macOS (Mach-O x86-64), avec les
+                bibliotheques C et C++ integrees.
 }
 
 { CPPC - compilateur C++ d'OS2-Zero
@@ -46,6 +46,9 @@
                      voir Linux ci-dessous
       /T:LINUX64     executable ELF 64 bits pour Linux x86-64 (aussi
                      /T:ELF64)
+      /T:MACOS64     executable Mach-O 64 bits pour macOS x86-64 en mode
+                     console (aussi /T:MACHO64, /T:MACOS) : voir macOS
+                     ci-dessous ; /HEAP:octets : taille de son tas
       /O:fichier     nom de l'executable (defaut : nom du premier source,
                      extension .EXE ; .DLL pour une DLL)
       /I:rep[;rep]   repertoires des #include "..." (repetable)
@@ -155,6 +158,41 @@
     (les programmes ne peuvent appeler que les fonctions de CPPC) ; pas
     de --turbocpp asm ni de pseudo-registres (reserves a la cible DOS).
 
+  macOS (/T:MACOS64, demande 241)
+  -------------------------------
+    CPPC produit un executable Mach-O 64 bits pour macOS x86-64 en mode
+    console : MH_EXECUTE, CPU_TYPE_X86_64, sans MH_PIE (charge a son
+    adresse, rien a reloger). Commandes de chargement : LC_SEGMENT_64
+    __PAGEZERO reduit a 4 Ko (0 a 1000h ; la page zero minimale du noyau
+    x86-64 de macOS, comme le prechargeur de Wine : les 4 Go habituels de
+    ld placeraient le programme hors de portee de ses pointeurs de 32
+    bits), __TEXT a 400000h (lecture, execution), __DATA (__data, __bss,
+    puis pile et tas dans la meme zone a zero), __LINKEDIT ;
+    LC_DYLD_INFO_ONLY vide, LC_SYMTAB (__mh_execute_header), LC_DYSYMTAB,
+    LC_LOAD_DYLINKER /usr/lib/dyld, LC_UUID, LC_BUILD_VERSION (macOS
+    11.0), LC_MAIN, LC_LOAD_DYLIB /usr/lib/libSystem.B.dylib (exige par
+    dyld, aucune fonction n'en est appelee). Tout est sous 2 Go.
+    Le code est celui de /T:LINUX64 (meme traduction x86-64, meme modele
+    de donnees : long de 64 bits, pointeurs de 32 bits) ; la bibliotheque
+    fait ses appels systeme elle-meme (SYSCALL, RAX = 2000000h + numero
+    BSD : exit, read, write, open, close, unlink, access, ioctl TIOCGETA
+    pour isatty, gettimeofday, rename, lseek) ; une erreur (CF a 1,
+    errno positif dans RAX) est rendue negative par le code traduit (JNC,
+    NEG RAX), comme sous Linux. Point d'entree : une amorce que dyld
+    appelle comme main(argc, argv, envp, apple) avec des pointeurs de 64
+    bits ; elle recopie les chaines sous le haut de la pile du programme
+    (8 Mo au moins, dans __DATA) et y construit argc, argv[], envp[] en
+    mots de 32 bits ; le programme finit par l'appel exit, sans revenir a
+    dyld. Pas de brk sous macOS : le tas de malloc et new est pris dans
+    la zone a zero (/HEAP:, 64 Mo par defaut, 1 Go au plus) ; il ne
+    s'agrandit pas au-dela (std::bad_alloc). sleep() attend en lisant
+    l'heure (pas d'appel nanosleep sous macOS). Macros : __APPLE__,
+    __MACH__, __x86_64__, __amd64__, __CPPC_MACOS64__, __SIZEOF_LONG__ = 8
+    (ni __linux__, ni __unix__, ni __LP64__ : les pointeurs ont 32 bits).
+    Nom par defaut sans extension ; sous OS2-Zero, la couche MACHORUN.EXE
+    l'execute (MACHORUN programme arguments). __CPPC_LONG64__ (interne)
+    marque dans la bibliotheque le long de 64 bits (LINUX64 et MACOS64).
+
   Messages et codes de sortie
   ---------------------------
     fichier.cpp(ligne,colonne): erreur: message
@@ -179,7 +217,7 @@
     defined, #ifdef/#ifndef, #error, #warning, #line, #pragma once (les
     autres #pragma sont ignores) ; __FILE__, __LINE__, __DATE__, __TIME__,
     __cplusplus (201103), __CPPC__, et __OS2__, __WIN32__/_WIN32,
-    __MSDOS__ ou __linux__ selon la cible.
+    __MSDOS__, __linux__ ou __APPLE__ selon la cible.
     Types : bool, char, signed/unsigned char, wchar_t, char16_t, char32_t,
     short, int, long (32 bits), long long (64 bits), float, double, long
     double (= double), pointeurs, references, references rvalue (&&),
@@ -758,6 +796,7 @@ End;
 
 Const
   PL_OS2 = 1; PL_WIN32 = 2; PL_DOS = 3; PL_LINUX = 4;
+  PL_MACOS = 5;               { /T:MACOS64 : Mach-O x86-64 (demande 241) }
   MAX_INCDIRS = 32;
 
 Type
@@ -778,7 +817,9 @@ Type
     PreOnly : Boolean;
     Dll : Boolean;            { /DLL, /T:WINDLL : DLL Windows (demande 229) }
     PlatSet : Boolean;        { cible donnee par /T: }
-    Elf64 : Boolean;          { /T:LINUX64 : ELF x86-64 (demande 237) }
+    Elf64 : Boolean;          { /T:LINUX64 : ELF x86-64 (demande 237) ; aussi vrai pour
+                                /T:MACOS64 : code x86-64 et long de 64 bits }
+    HeapSize : LongInt;       { /HEAP: (macOS : tas dans la zone a zero ; defaut 64 Mo) }
     ImageBase : LongInt;      { /BASE: (DLL ; defaut 10000000h) }
   End;
 
@@ -1450,7 +1491,7 @@ End;
 { ==================================================================== }
 
 Const
-  CPPLIB_COUNT = 1678;
+  CPPLIB_COUNT = 1695;
   CPPLIB_TCPP_BASE = 1559;   { entrees avant les en-tetes de --turbocpp }
   CPPLIB_LINES : Array[1..CPPLIB_COUNT] Of String[240] = (
     '%%HEADER __cppc.h'#10'// Support d''execution de CPPC : couche du systeme (DOSCALLS sous OS/2,'#10'// KERNEL32 sous Windows, INT 21h sous MS-DOS, appels Linux pour les'#10,
@@ -1463,9 +1504,21 @@ Const
     '__intrinsic("SQRT") double __fsqrt(double x);'#10'__intrinsic("SIN") double __fsin(double x);'#10'__intrinsic("COS") double __fcos(double x);'#10'__intrinsic("TAN") double __ftan(double x);'#10,
     '__intrinsic("ATAN") double __fatan(double x);'#10'__intrinsic("ATAN2") double __fatan2(double y, double x);'#10'__intrinsic("EXP") double __fexp(double x);'#10'__intrinsic("LOG") double __flog(double x);'#10,
     '__intrinsic("FLOOR") double __ffloor(double x);'#10'__intrinsic("CEILING") double __fceil(double x);'#10'__intrinsic("TRUNCATE") double __ftrunc(double x);'#10'__intrinsic("ROUNDEVEN") double __frint(double x);'#10,
-    '__intrinsic("FABS") double __ffabs(double x);'#10'__intrinsic("ISNAN") int __fisnan(double x);'#10'__intrinsic("FMOD") double __ffmod(double x, double y);'#10'#if defined(__linux__)'#10,
+    '__intrinsic("FABS") double __ffabs(double x);'#10'__intrinsic("ISNAN") int __fisnan(double x);'#10'__intrinsic("FMOD") double __ffmod(double x, double y);'#10'#if defined(__linux__) || defined(__APPLE__)'#10,
     '__intrinsic("SYSCALL") int __syscall(int n, int a, int b, int c);'#10'#endif'#10,
-    '// numeros des appels systeme de Linux : x86-64 (/T:LINUX64, SYSCALL) ou i386 (INT 80h)'#10'#if defined(__CPPC_LINUX64__)'#10,
+    '// numeros des appels systeme de macOS x86-64 (/T:MACOS64 : classe BSD 2000000h, SYSCALL ; erreur : CF = 1'#10,
+    '// et errno positif, rendu negatif par le code traduit comme sous Linux)'#10'#if defined(__CPPC_MACOS64__)'#10,
+    '#define __NR_exit 0x2000001'#10'#define __NR_read 0x2000003'#10'#define __NR_write 0x2000004'#10'#define __NR_open 0x2000005'#10,
+    '#define __NR_close 0x2000006'#10'#define __NR_unlink 0x200000A'#10'#define __NR_lseek 0x20000C7'#10'#define __NR_access 0x2000021'#10,
+    '#define __NR_rename 0x2000080'#10'#define __NR_ioctl 0x2000036'#10'#define __NR_gettimeofday 0x2000074'#10'#define __CPPC_TVU 2'#10,
+    '#define __CPPC_OCREAT 0x601'#10'#define __CPPC_OAPPEND 0x209'#10'#define __CPPC_ORDWRC 0x202'#10,
+    'unsigned __cppc_brk = 0;'#10,
+    '// gettimeofday : les noyaux anciens rendent les secondes dans RAX sans remplir la structure'#10,
+    'int __cppc_gettv(int* tv)'#10'{'#10'  tv[0] = 0; tv[1] = 0; tv[2] = 0; tv[3] = 0;'#10'  int r = __syscall(__NR_gettimeofday, (int)tv, 0, 0);'#10,
+    '  if (tv[0] == 0 && r > 0) tv[0] = r;'#10'  return 0;'#10'}'#10'#define __CPPC_GETTV(tv) __cppc_gettv(tv)'#10,
+    '#else'#10'#define __CPPC_OCREAT 0x241'#10'#define __CPPC_OAPPEND 0x441'#10'#define __CPPC_ORDWRC 0x42'#10,
+    '#define __CPPC_GETTV(tv) __syscall(__NR_gettimeofday, (int)tv, 0, 0)'#10'#endif'#10,
+    '// numeros des appels systeme de Linux : x86-64 (/T:LINUX64, SYSCALL) ou i386 (INT 80h)'#10'#if defined(__CPPC_MACOS64__)'#10'#elif defined(__CPPC_LINUX64__)'#10,
     '#define __NR_exit 60'#10'#define __NR_read 0'#10'#define __NR_write 1'#10'#define __NR_open 2'#10'#define __NR_close 3'#10'#define __NR_unlink 87'#10'#define __NR_lseek 8'#10,
     '#define __NR_access 21'#10'#define __NR_rename 82'#10'#define __NR_brk 12'#10'#define __NR_ioctl 16'#10'#define __NR_gettimeofday 96'#10'#define __NR_nanosleep 35'#10,
     '#define __CPPC_TVU 2'#10'#else'#10'#define __NR_exit 1'#10'#define __NR_read 3'#10'#define __NR_write 4'#10'#define __NR_open 5'#10'#define __NR_close 6'#10'#define __NR_unlink 10'#10,
@@ -1491,16 +1544,16 @@ Const
     '  unsigned ds = ((unsigned)(void*)__os_regs) >> 16;'#10'  __os_regs[6] = ds; __os_regs[7] = ds;'#10'}'#10'void __os_setptr(int ko, int ks, const void* p)'#10'{'#10'  __os_regs[ko] = (unsigned)p & 0xFFFF;'#10,
     '  __os_regs[ks] = (unsigned)p >> 16;'#10'}'#10'int __os_int(int no)'#10'{'#10'  __intr(no, __os_regs);'#10'  return (__os_regs[8] & 1) == 0;'#10'}'#10'int __os_dos(unsigned ax, unsigned bx, unsigned cx, const void* p)'#10'{'#10,
     '  __os_setregs(ax, bx, cx, 0);'#10'  __os_setptr(3, 6, p);'#10'  int ok = __os_int(0x21);'#10'  __os_error = ok ? 0 : __os_regs[0];'#10'  return ok;'#10'}'#10'#endif'#10#10'int __os_write(int fd, const void* a, int n)'#10'{'#10,
-    '#if defined(__linux__)'#10'  return __syscall(__NR_write, fd, (int)a, n);'#10'#elif defined(__OS2__)'#10'  int w = 0;'#10'  __os_error = DosWrite(fd, a, n, &w);'#10'  if (__os_error) return -1;'#10'  return w;'#10'#elif defined(_WIN32)'#10,
+    '#if defined(__linux__) || defined(__APPLE__)'#10'  return __syscall(__NR_write, fd, (int)a, n);'#10'#elif defined(__OS2__)'#10'  int w = 0;'#10'  __os_error = DosWrite(fd, a, n, &w);'#10'  if (__os_error) return -1;'#10'  return w;'#10'#elif defined(_WIN32)'#10,
     '  int h = fd, w = 0;'#10'  if (fd == 0) h = __os_hin; else if (fd == 1) h = __os_hout; else if (fd == 2) h = __os_herr;'#10'  if (WriteFile(h, a, n, &w, 0) == 0) { __os_error = 5; return -1; }'#10'  return w;'#10,
-    '#else'#10'  if (!__os_dos(0x4000, fd, n, a)) return -1;'#10'  return __os_regs[0];'#10'#endif'#10'}'#10#10'int __os_read(int fd, void* a, int n)'#10'{'#10'#if defined(__linux__)'#10'  return __syscall(__NR_read, fd, (int)a, n);'#10,
+    '#else'#10'  if (!__os_dos(0x4000, fd, n, a)) return -1;'#10'  return __os_regs[0];'#10'#endif'#10'}'#10#10'int __os_read(int fd, void* a, int n)'#10'{'#10'#if defined(__linux__) || defined(__APPLE__)'#10'  return __syscall(__NR_read, fd, (int)a, n);'#10,
     '#elif defined(__OS2__)'#10'  int r = 0;'#10'  __os_error = DosRead(fd, a, n, &r);'#10'  if (__os_error) return -1;'#10'  return r;'#10'#elif defined(_WIN32)'#10'  int h = fd, r = 0;'#10,
     '  if (fd == 0) h = __os_hin; else if (fd == 1) h = __os_hout; else if (fd == 2) h = __os_herr;'#10'  if (ReadFile(h, a, n, &r, 0) == 0) { __os_error = 5; return -1; }'#10'  return r;'#10'#else'#10,
-    '  if (!__os_dos(0x3F00, fd, n, a)) return -1;'#10'  return __os_regs[0];'#10'#endif'#10'}'#10#10'int __os_seek(int fd, int ofs, int origin)'#10'{'#10'#if defined(__linux__)'#10'  return __syscall(__NR_lseek, fd, ofs, origin);'#10,
+    '  if (!__os_dos(0x3F00, fd, n, a)) return -1;'#10'  return __os_regs[0];'#10'#endif'#10'}'#10#10'int __os_seek(int fd, int ofs, int origin)'#10'{'#10'#if defined(__linux__) || defined(__APPLE__)'#10'  return __syscall(__NR_lseek, fd, ofs, origin);'#10,
     '#elif defined(__OS2__)'#10'  int r = 0;'#10'  if (DosSetFilePtr(fd, ofs, origin, &r) != 0) return -1;'#10'  return r;'#10'#elif defined(_WIN32)'#10'  return SetFilePointer(fd, ofs, 0, origin);'#10'#else'#10,
     '  __os_setregs(0x4200 + origin, fd, (unsigned)ofs >> 16, (unsigned)ofs & 0xFFFF);'#10'  if (!__os_int(0x21)) return -1;'#10'  return (int)(((unsigned)__os_regs[3] << 16) | __os_regs[0]);'#10'#endif'#10'}'#10#10,
-    '// mode : 0 lecture, 1 creation, 2 ajout, 3 lecture et ecriture, 4 lecture et ecriture (creation)'#10'int __os_open(const char* z, int mode)'#10'{'#10'#if defined(__linux__)'#10'  int fl;'#10,
-    '  if (mode == 0) fl = 0; else if (mode == 1) fl = 0x241; else if (mode == 2) fl = 0x441; else if (mode == 3) fl = 2; else fl = 0x42;'#10'  int h = __syscall(__NR_open, (int)z, fl, 420);'#10,
+    '// mode : 0 lecture, 1 creation, 2 ajout, 3 lecture et ecriture, 4 lecture et ecriture (creation)'#10'int __os_open(const char* z, int mode)'#10'{'#10'#if defined(__linux__) || defined(__APPLE__)'#10'  int fl;'#10,
+    '  if (mode == 0) fl = 0; else if (mode == 1) fl = __CPPC_OCREAT; else if (mode == 2) fl = __CPPC_OAPPEND; else if (mode == 3) fl = 2; else fl = __CPPC_ORDWRC;'#10'  int h = __syscall(__NR_open, (int)z, fl, 420);'#10,
     '  if (h < 0) { __os_error = -h; return -1; }'#10'  return h;'#10'#elif defined(__OS2__)'#10'  unsigned fl, acc;'#10'  if (mode == 0) { fl = 1; acc = 0x40; }'#10'  else if (mode == 1) { fl = 0x12; acc = 0x41; }'#10,
     '  else if (mode == 2) { fl = 0x11; acc = 0x41; }'#10'  else if (mode == 3) { fl = 0x01; acc = 0x42; }'#10'  else { fl = 0x11; acc = 0x42; }'#10'  int h = 0, act = 0;'#10,
     '  __os_error = DosOpen(z, &h, &act, 0, 0, fl, acc, 0);'#10'  if (__os_error) return -1;'#10'  if (mode == 2) DosSetFilePtr(h, 0, 2, &act);'#10'  return h;'#10'#elif defined(_WIN32)'#10'  unsigned acc, fl;'#10,
@@ -1508,24 +1561,28 @@ Const
     '  else if (mode == 3) { acc = 0xC0000000; fl = 3; }'#10'  else { acc = 0xC0000000; fl = 4; }'#10'  int h = CreateFileA(z, acc, 3, 0, fl, 0x80, 0);'#10'  if (h == -1) { __os_error = 2; return -1; }'#10,
     '  if (mode == 2) SetFilePointer(h, 0, 0, 2);'#10'  return h;'#10'#else'#10'  int ok;'#10'  if (mode == 0) ok = __os_dos(0x3D00, 0, 0, z);'#10'  else if (mode == 1) ok = __os_dos(0x3C00, 0, 0, z);'#10,
     '  else if (mode == 3) ok = __os_dos(0x3D02, 0, 0, z);'#10'  else {'#10'    ok = __os_dos(mode == 2 ? 0x3D01 : 0x3D02, 0, 0, z);'#10'    if (!ok) ok = __os_dos(0x3C00, 0, 0, z);'#10'  }'#10'  if (!ok) return -1;'#10,
-    '  int h = __os_regs[0];'#10'  if (mode == 2) __os_seek(h, 0, 2);'#10'  return h;'#10'#endif'#10'}'#10#10'void __os_close(int fd)'#10'{'#10'#if defined(__linux__)'#10'  __syscall(__NR_close, fd, 0, 0);'#10'#elif defined(__OS2__)'#10'  DosClose(fd);'#10,
-    '#elif defined(_WIN32)'#10'  CloseHandle(fd);'#10'#else'#10'  __os_dos(0x3E00, fd, 0, 0);'#10'#endif'#10'}'#10#10'int __os_delete(const char* z)'#10'{'#10'#if defined(__linux__)'#10'  return __syscall(__NR_unlink, (int)z, 0, 0) == 0;'#10,
+    '  int h = __os_regs[0];'#10'  if (mode == 2) __os_seek(h, 0, 2);'#10'  return h;'#10'#endif'#10'}'#10#10'void __os_close(int fd)'#10'{'#10'#if defined(__linux__) || defined(__APPLE__)'#10'  __syscall(__NR_close, fd, 0, 0);'#10'#elif defined(__OS2__)'#10'  DosClose(fd);'#10,
+    '#elif defined(_WIN32)'#10'  CloseHandle(fd);'#10'#else'#10'  __os_dos(0x3E00, fd, 0, 0);'#10'#endif'#10'}'#10#10'int __os_delete(const char* z)'#10'{'#10'#if defined(__linux__) || defined(__APPLE__)'#10'  return __syscall(__NR_unlink, (int)z, 0, 0) == 0;'#10,
     '#elif defined(__OS2__)'#10'  return DosDelete(z) == 0;'#10'#elif defined(_WIN32)'#10'  return DeleteFileA(z) != 0;'#10'#else'#10'  return __os_dos(0x4100, 0, 0, z);'#10'#endif'#10'}'#10#10,
-    'int __os_rename(const char* a, const char* b)'#10'{'#10'#if defined(__linux__)'#10'  return __syscall(__NR_rename, (int)a, (int)b, 0) == 0;'#10'#elif defined(__OS2__)'#10'  return DosMove(a, b) == 0;'#10'#elif defined(_WIN32)'#10,
+    'int __os_rename(const char* a, const char* b)'#10'{'#10'#if defined(__linux__) || defined(__APPLE__)'#10'  return __syscall(__NR_rename, (int)a, (int)b, 0) == 0;'#10'#elif defined(__OS2__)'#10'  return DosMove(a, b) == 0;'#10'#elif defined(_WIN32)'#10,
     '  return MoveFileA(a, b) != 0;'#10'#else'#10'  __os_setregs(0x5600, 0, 0, 0);'#10'  __os_setptr(3, 6, a);'#10'  __os_setptr(5, 7, b);'#10'  return __os_int(0x21);'#10'#endif'#10'}'#10#10'int __os_exists(const char* z)'#10'{'#10,
-    '#if defined(__linux__)'#10'  return __syscall(__NR_access, (int)z, 0, 0) == 0;'#10'#elif defined(__OS2__)'#10'  char buf[32];'#10'  return DosQueryPathInfo(z, 1, buf, 24) == 0;'#10'#elif defined(_WIN32)'#10,
-    '  return GetFileAttributesA(z) != -1;'#10'#else'#10'  return __os_dos(0x4300, 0, 0, z);'#10'#endif'#10'}'#10#10'void* __os_alloc(unsigned n)'#10'{'#10'#if defined(__linux__)'#10'  int p = __syscall(__NR_brk, 0, 0, 0);'#10,
+    '#if defined(__linux__) || defined(__APPLE__)'#10'  return __syscall(__NR_access, (int)z, 0, 0) == 0;'#10'#elif defined(__OS2__)'#10'  char buf[32];'#10'  return DosQueryPathInfo(z, 1, buf, 24) == 0;'#10'#elif defined(_WIN32)'#10,
+    '  return GetFileAttributesA(z) != -1;'#10'#else'#10'  return __os_dos(0x4300, 0, 0, z);'#10'#endif'#10'}'#10#10'void* __os_alloc(unsigned n)'#10'{'#10'#if defined(__APPLE__)'#10,
+    '  // macOS n''a pas brk : tas dans la zone a zero du segment __DATA, bornes posees par l''amorce'#10,
+    '  if (__cppc_brk == 0) __cppc_brk = (unsigned)__startup(4);'#10'  unsigned e = (unsigned)__startup(5);'#10,
+    '  n = (n + 15) & ~15u;'#10'  if (n > e - __cppc_brk) return 0;'#10'  void* p = (void*)__cppc_brk;'#10'  __cppc_brk += n;'#10'  return p;'#10,
+    '#elif defined(__linux__)'#10'  int p = __syscall(__NR_brk, 0, 0, 0);'#10,
     '  int q = __syscall(__NR_brk, p + (int)n, 0, 0);'#10'  if (q < p + (int)n) return 0;'#10'  return (void*)p;'#10'#elif defined(__OS2__)'#10'  void* p = 0;'#10'  if (DosAllocMem(&p, n, 0x13) != 0) return 0;'#10'  return p;'#10,
     '#elif defined(_WIN32) && defined(__DLL__)'#10'  // DLL : OS2-Zero la partage entre les programmes ; son tas est le tas 2 (memoire partagee, gardee a la fin du programme)'#10,
     '  int h = GetProcessHeap();'#10'  if (h == 1) h = 2;'#10'  return HeapAlloc(h, 8, n);'#10,
-    '#elif defined(_WIN32)'#10'  return HeapAlloc(GetProcessHeap(), 8, n);'#10'#else'#10'  return 0;'#10'#endif'#10'}'#10#10'void __os_exit(int code)'#10'{'#10'#if defined(__linux__)'#10'  __syscall(__NR_exit, code, 0, 0);'#10'#elif defined(__OS2__)'#10,
-    '  DosExit(1, code);'#10'#elif defined(_WIN32)'#10'  ExitProcess(code);'#10'#else'#10'  __os_setregs(0x4C00 + (code & 255), 0, 0, 0);'#10'  __os_int(0x21);'#10'#endif'#10'}'#10#10'unsigned __os_ticks()'#10'{'#10'#if defined(__linux__)'#10,
-    '  int tv[4];'#10'  __syscall(__NR_gettimeofday, (int)tv, 0, 0);'#10'  return (unsigned)tv[0] * 1000 + (unsigned)tv[__CPPC_TVU] / 1000;'#10'#elif defined(__OS2__)'#10'  unsigned t = 0;'#10'  DosQuerySysInfo(14, 14, &t, 4);'#10'  return t;'#10,
+    '#elif defined(_WIN32)'#10'  return HeapAlloc(GetProcessHeap(), 8, n);'#10'#else'#10'  return 0;'#10'#endif'#10'}'#10#10'void __os_exit(int code)'#10'{'#10'#if defined(__linux__) || defined(__APPLE__)'#10'  __syscall(__NR_exit, code, 0, 0);'#10'#elif defined(__OS2__)'#10,
+    '  DosExit(1, code);'#10'#elif defined(_WIN32)'#10'  ExitProcess(code);'#10'#else'#10'  __os_setregs(0x4C00 + (code & 255), 0, 0, 0);'#10'  __os_int(0x21);'#10'#endif'#10'}'#10#10'unsigned __os_ticks()'#10'{'#10'#if defined(__linux__) || defined(__APPLE__)'#10,
+    '  int tv[4];'#10'  __CPPC_GETTV(tv);'#10'  return (unsigned)tv[0] * 1000 + (unsigned)tv[__CPPC_TVU] / 1000;'#10'#elif defined(__OS2__)'#10'  unsigned t = 0;'#10'  DosQuerySysInfo(14, 14, &t, 4);'#10'  return t;'#10,
     '#elif defined(_WIN32)'#10'  return GetTickCount();'#10'#else'#10'  return (unsigned)__peek((void*)0x0040006C) * 55;'#10'#endif'#10'}'#10#10'void __os_sleep(unsigned ms)'#10'{'#10'  if (ms == 0) return;'#10'#if defined(__linux__)'#10,
     '  int ts[4];'#10'  ts[0] = ms / 1000; ts[1] = 0; ts[2] = 0; ts[3] = 0; ts[__CPPC_TVU] = (ms % 1000) * 1000000;'#10'  __syscall(__NR_nanosleep, (int)ts, 0, 0);'#10'#elif defined(__OS2__)'#10'  DosSleep(ms);'#10'#elif defined(_WIN32)'#10'  Sleep(ms);'#10'#else'#10,
     '  unsigned t0 = __os_ticks();'#10'  while (__os_ticks() - t0 < ms) { }'#10'#endif'#10'}'#10#10'// secondes depuis 1970 (heure locale), et la date decomposee'#10'int __os_datetime(int* d)'#10'{'#10,
-    '  // d : annee, mois, jour, heure, minute, seconde, millieme'#10'  d[0] = 1970; d[1] = 1; d[2] = 1; d[3] = 0; d[4] = 0; d[5] = 0; d[6] = 0;'#10'#if defined(__linux__)'#10'  int tv[4];'#10,
-    '  __syscall(__NR_gettimeofday, (int)tv, 0, 0);'#10'  unsigned t = tv[0];'#10'  d[6] = tv[__CPPC_TVU] / 1000;'#10'  d[5] = t % 60; t /= 60;'#10'  d[4] = t % 60; t /= 60;'#10'  d[3] = t % 24; t /= 24;'#10'  int z = (int)t + 719468;'#10,
+    '  // d : annee, mois, jour, heure, minute, seconde, millieme'#10'  d[0] = 1970; d[1] = 1; d[2] = 1; d[3] = 0; d[4] = 0; d[5] = 0; d[6] = 0;'#10'#if defined(__linux__) || defined(__APPLE__)'#10'  int tv[4];'#10,
+    '  __CPPC_GETTV(tv);'#10'  unsigned t = tv[0];'#10'  d[6] = tv[__CPPC_TVU] / 1000;'#10'  d[5] = t % 60; t /= 60;'#10'  d[4] = t % 60; t /= 60;'#10'  d[3] = t % 24; t /= 24;'#10'  int z = (int)t + 719468;'#10,
     '  int era = z / 146097;'#10'  int doe = z - era * 146097;'#10'  int yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;'#10'  int doy = doe - (365 * yoe + yoe / 4 - yoe / 100);'#10,
     '  int mp = (5 * doy + 2) / 153;'#10'  d[2] = doy - (153 * mp + 2) / 5 + 1;'#10'  d[1] = mp < 10 ? mp + 3 : mp - 9;'#10'  d[0] = yoe + era * 400 + (d[1] <= 2 ? 1 : 0);'#10'#elif defined(__OS2__)'#10,
     '  unsigned char b[12];'#10'  DosGetDateTime(b);'#10'  d[3] = b[0]; d[4] = b[1]; d[5] = b[2]; d[6] = b[3] * 10;'#10'  d[2] = b[4]; d[1] = b[5]; d[0] = b[6] + b[7] * 256;'#10'#elif defined(_WIN32)'#10,
@@ -1533,12 +1590,13 @@ Const
     '  if (__os_int(0x21)) { d[0] = __os_regs[2]; d[1] = __os_regs[3] >> 8; d[2] = __os_regs[3] & 255; }'#10'  __os_setregs(0x2C00, 0, 0, 0);'#10,
     '  if (__os_int(0x21)) { d[3] = __os_regs[2] >> 8; d[4] = __os_regs[2] & 255; d[5] = __os_regs[3] >> 8; d[6] = (__os_regs[3] & 255) * 10; }'#10'#endif'#10'  // jours depuis 1970'#10'  int y = d[0], m = d[1];'#10,
     '  if (m <= 2) y--;'#10'  int era2 = y / 400;'#10'  int yoe2 = y - era2 * 400;'#10'  int doy2 = (153 * (m > 2 ? m - 3 : m + 9) + 2) / 5 + d[2] - 1;'#10'  int doe2 = yoe2 * 365 + yoe2 / 4 - yoe2 / 100 + doy2;'#10,
-    '  int days = era2 * 146097 + doe2 - 719468;'#10'  return ((days * 24 + d[3]) * 60 + d[4]) * 60 + d[5];'#10'}'#10#10'int __os_isconsole(int fd)'#10'{'#10'#if defined(__linux__)'#10'  int buf[16];'#10,
+    '  int days = era2 * 146097 + doe2 - 719468;'#10'  return ((days * 24 + d[3]) * 60 + d[4]) * 60 + d[5];'#10'}'#10#10'int __os_isconsole(int fd)'#10'{'#10'#if defined(__APPLE__)'#10'  int buf[32];'#10,
+    '  return __syscall(__NR_ioctl, fd, 0x40487413, (int)buf) == 0;'#10'#elif defined(__linux__)'#10'  int buf[16];'#10,
     '  return __syscall(__NR_ioctl, fd, 0x5401, (int)buf) == 0;'#10'#elif defined(__OS2__)'#10'  int t = 0, a = 0;'#10'  DosQueryHType(fd, &t, &a);'#10'  return (t & 255) == 1;'#10'#elif defined(_WIN32)'#10'  int h, m;'#10,
     '  if (fd == 0) h = __os_hin; else if (fd == 1) h = __os_hout; else h = __os_herr;'#10'  return GetConsoleMode(h, &m) != 0;'#10'#else'#10'  if (!__os_dos(0x4400, fd, 0, 0)) return 0;'#10,
     '  return (__os_regs[3] & 255) >= 128;'#10'#endif'#10'}'#10#10'unsigned __cppc_strlen(const char* s)'#10'{'#10'  unsigned n = 0;'#10'  if (!s) return 0;'#10'  while (s[n]) n++;'#10'  return n;'#10'}'#10#10'void __cppc_errstr(const char* s)'#10'{'#10,
     '  __os_write(2, s, __cppc_strlen(s));'#10'}'#10#10'void __cppc_errnum(unsigned n)'#10'{'#10'  char b[12];'#10'  int i = 11;'#10'  b[i] = 0;'#10'  do { b[--i] = (char)(''0'' + n % 10); n /= 10; } while (n);'#10'  __cppc_errstr(b + i);'#10'}'#10,
-    #10'#if defined(__linux__)'#10'#define __CPPC_NL "\n"'#10'#else'#10'#define __CPPC_NL "\r\n"'#10'#endif'#10#10'// ---------------- tas ----------------'#10#10'char __cppc_reserve[4096];'#10'int __cppc_reserve_used = 0;'#10,
+    #10'#if defined(__linux__) || defined(__APPLE__)'#10'#define __CPPC_NL "\n"'#10'#else'#10'#define __CPPC_NL "\r\n"'#10'#endif'#10#10'// ---------------- tas ----------------'#10#10'char __cppc_reserve[4096];'#10'int __cppc_reserve_used = 0;'#10,
     'void __cppc_bad_alloc();'#10#10'void MoreHeap(unsigned size)'#10'{'#10'  unsigned n = size + 64;'#10'#if defined(__DLL__)'#10'  if (n < 65536) n = 65536;'#10'#else'#10'  if (n < 1048576) n = 1048576;'#10'#endif'#10,
     '  char* p = (char*)__os_alloc(n);'#10'  if (!p) {'#10'    if (!__cppc_reserve_used) {'#10,
     '      __cppc_reserve_used = 1;'#10'      __memset(__cppc_reserve, 0, sizeof(__cppc_reserve));'#10'      __setheap(__cppc_reserve, __cppc_reserve + sizeof(__cppc_reserve) - 16);'#10'      __cppc_bad_alloc();'#10,
@@ -1556,7 +1614,7 @@ Const
     '    __cppc_args = (char**)realloc(__cppc_args, (__cppc_nargs + 17) * sizeof(char*));'#10'  char* s = (char*)malloc(n + 1);'#10'  __memmove(s, p, n);'#10'  s[n] = 0;'#10'  __cppc_args[__cppc_nargs++] = s;'#10,
     '  __cppc_args[__cppc_nargs] = 0;'#10'}'#10#10'void __cppc_splitargs(const char* p, int n)'#10'{'#10'  char* buf = (char*)malloc(n + 1);'#10'  int i = 0;'#10'  for (;;) {'#10'    while (i < n && (unsigned char)p[i] <= 32) i++;'#10,
     '    if (i >= n) break;'#10'    int k = 0, q = 0;'#10'    while (i < n) {'#10'      unsigned char c = p[i];'#10'      if (c < 32 || ((c == 32 || c == 9) && !q)) break;'#10'      if (c == 34) q = !q; else buf[k++] = c;'#10,
-    '      i++;'#10'    }'#10'    __cppc_argadd(buf, k);'#10'  }'#10'  free(buf);'#10'}'#10#10'void __cppc_loadargs()'#10'{'#10'#if defined(__linux__)'#10'  int* p = (int*)__startup(0);'#10'  int n = p[0];'#10'  for (int i = 0; i < n; i++) {'#10,
+    '      i++;'#10'    }'#10'    __cppc_argadd(buf, k);'#10'  }'#10'  free(buf);'#10'}'#10#10'void __cppc_loadargs()'#10'{'#10'#if defined(__linux__) || defined(__APPLE__)'#10'  int* p = (int*)__startup(0);'#10'  int n = p[0];'#10'  for (int i = 0; i < n; i++) {'#10,
     '    const char* a = (const char*)p[1 + i];'#10'    __cppc_argadd(a, __cppc_strlen(a));'#10'  }'#10'#elif defined(__OS2__)'#10'  const char* p = (const char*)__startup(0);'#10'  if (p) {'#10'    int n = __cppc_strlen(p);'#10,
     '    __cppc_argadd(p, n);'#10'    const char* q = p + n + 1;'#10'    __cppc_splitargs(q, __cppc_strlen(q));'#10'  } else __cppc_argadd("", 0);'#10'#elif defined(_WIN32)'#10'  const char* p = GetCommandLineA();'#10,
     '  __cppc_splitargs(p, __cppc_strlen(p));'#10'  if (__cppc_nargs == 0) __cppc_argadd("", 0);'#10'#else'#10'  const unsigned char* psp = (const unsigned char*)__startup(0);'#10,
@@ -1564,7 +1622,7 @@ Const
     '    __cppc_argadd(q, __cppc_strlen(q));'#10'  } else __cppc_argadd("", 0);'#10'  __cppc_splitargs((const char*)psp + 0x81, psp[0x80]);'#10'#endif'#10'}'#10#10'int __cppc_argc() { return __cppc_nargs; }'#10,
     'char** __cppc_argv() { return __cppc_args; }'#10#10'int __cppc_upc(int c) { return c >= ''a'' && c <= ''z'' ? c - 32 : c; }'#10#10'char __cppc_envbuf[512];'#10'char* getenv(const char* name)'#10'{'#10,
     '  int n = __cppc_strlen(name);'#10'#if defined(__OS2__)'#10'  char* v = 0;'#10'  if (DosScanEnv(name, &v) != 0) return 0;'#10'  return v;'#10'#elif defined(_WIN32)'#10,
-    '  unsigned k = GetEnvironmentVariableA(name, __cppc_envbuf, sizeof(__cppc_envbuf));'#10'  if (k == 0 || k >= sizeof(__cppc_envbuf)) return 0;'#10'  return __cppc_envbuf;'#10'#elif defined(__linux__)'#10,
+    '  unsigned k = GetEnvironmentVariableA(name, __cppc_envbuf, sizeof(__cppc_envbuf));'#10'  if (k == 0 || k >= sizeof(__cppc_envbuf)) return 0;'#10'  return __cppc_envbuf;'#10'#elif defined(__linux__) || defined(__APPLE__)'#10,
     '  int* sp = (int*)__startup(0);'#10'  char** e = (char**)(sp + 2 + sp[0]);'#10'  for (int k = 0; e[k]; k++) {'#10'    char* p = e[k];'#10'    int i = 0;'#10,
     '    while (i < n && __cppc_upc(p[i]) == __cppc_upc(name[i])) i++;'#10'    if (i == n && p[n] == ''='') return p + n + 1;'#10'  }'#10'  return 0;'#10'#else'#10,
     '  const unsigned char* psp = (const unsigned char*)__startup(0);'#10'  char* e = (char*)((unsigned)__peekw(psp + 0x2C) << 16);'#10'  if (!e) return 0;'#10'  int k = 0;'#10'  while (e[k]) {'#10'    char* p = e + k;'#10,
@@ -1677,7 +1735,7 @@ Const
     '    int width = 0;'#10'    if (*fmt == ''*'') { width = __builtin_va_arg(ap, int); if (width < 0) { left = 1; width = -width; } fmt++; }'#10,
     '    else while (*fmt >= ''0'' && *fmt <= ''9'') width = width * 10 + (*fmt++ - ''0'');'#10'    int prec = -1;'#10'    if (*fmt == ''.'') {'#10'      fmt++;'#10'      prec = 0;'#10,
     '      if (*fmt == ''*'') { prec = __builtin_va_arg(ap, int); fmt++; }'#10'      else while (*fmt >= ''0'' && *fmt <= ''9'') prec = prec * 10 + (*fmt++ - ''0'');'#10'    }'#10'    int lng = 0;'#10'    for (;;) {'#10,
-    '#if defined(__CPPC_LINUX64__)'#10'      if (*fmt == ''l'') lng += 2;'#10'#else'#10'      if (*fmt == ''l'') lng++;'#10'#endif'#10,
+    '#if defined(__CPPC_LONG64__)'#10'      if (*fmt == ''l'') lng += 2;'#10'#else'#10'      if (*fmt == ''l'') lng++;'#10'#endif'#10,
     '      else if (*fmt == ''L'' || *fmt == ''q'') lng = 2;'#10'      else if (*fmt == ''h'' || *fmt == ''z'' || *fmt == ''t'' || *fmt == ''j'') { if (*fmt == ''j'') lng = 2; }'#10,
     '      else break;'#10'      fmt++;'#10'    }'#10'    char c = *fmt;'#10'    if (!c) break;'#10'    fmt++;'#10'    const char* body = num;'#10'    int len = 0;'#10'    char sign = 0;'#10'    const char* pre = "";'#10'    int numeric = 0;'#10,
     '    switch (c) {'#10'      case ''d'': case ''i'': {'#10'        long long v;'#10'        if (lng >= 2) v = __builtin_va_arg(ap, long long); else v = __builtin_va_arg(ap, int);'#10'        unsigned long long u;'#10,
@@ -1756,7 +1814,7 @@ Const
     '#include <__cppc_fmt.h>'#10'#include <cstdarg>'#10'extern "C" {'#10'#define EOF (-1)'#10'#define BUFSIZ 512'#10'#define FILENAME_MAX 260'#10'#define FOPEN_MAX 64'#10'#define L_tmpnam 16'#10'#define TMP_MAX 1000'#10'#define SEEK_SET 0'#10,
     '#define SEEK_CUR 1'#10'#define SEEK_END 2'#10'#define _IOFBF 0'#10'#define _IOLBF 1'#10'#define _IONBF 2'#10#10'// drapeaux : 1 lecture, 2 ecriture, 4 fin, 8 erreur, 16 texte (CR LF),'#10,
     '// 32 ligne par ligne, 64 sans tampon, 128 mode en cours = ecriture'#10'struct FILE {'#10'  int fd;'#10'  int flags;'#10'  unsigned char* buf;'#10'  int pos, len, cap;'#10'  int ungot;'#10'  int open;'#10'};'#10'typedef long fpos_t;'#10#10,
-    'FILE __cppc_files[FOPEN_MAX];'#10'unsigned char __cppc_iobuf[3][BUFSIZ];'#10'int __cppc_stdinit = 0;'#10#10'#if defined(__linux__)'#10'#define __CPPC_TEXT 0'#10'#else'#10'#define __CPPC_TEXT 16'#10'#endif'#10#10,
+    'FILE __cppc_files[FOPEN_MAX];'#10'unsigned char __cppc_iobuf[3][BUFSIZ];'#10'int __cppc_stdinit = 0;'#10#10'#if defined(__linux__) || defined(__APPLE__)'#10'#define __CPPC_TEXT 0'#10'#else'#10'#define __CPPC_TEXT 16'#10'#endif'#10#10,
     'void __cppc_fflushall();'#10#10'void __cppc_stdio_init()'#10'{'#10'  if (__cppc_stdinit) return;'#10'  __cppc_stdinit = 1;'#10'  for (int i = 0; i < 3; i++) {'#10'    FILE* f = &__cppc_files[i];'#10'    f->fd = i;'#10,
     '    f->buf = __cppc_iobuf[i];'#10'    f->cap = BUFSIZ;'#10'    f->pos = f->len = 0;'#10'    f->ungot = -1;'#10'    f->open = 1;'#10'    f->flags = (i == 0 ? 1 : 2) | __CPPC_TEXT;'#10'    if (i == 2) f->flags |= 64;'#10,
     '    else if (__os_isconsole(i)) f->flags |= 32;'#10'  }'#10'  __cppc_flushall = __cppc_fflushall;'#10'}'#10#10'FILE* __cppc_stdf(int i) { __cppc_stdio_init(); return &__cppc_files[i]; }'#10'#define stdin (__cppc_stdf(0))'#10,
@@ -1814,7 +1872,7 @@ Const
     '    }'#10'    if (*fmt != ''%'' || fmt[1] == ''%'') {'#10'      if (*fmt == ''%'') fmt++;'#10'      c = __cppc_sget(in);'#10,
     '      if (c != (unsigned char)*fmt) { __cppc_sunget(in, c); return c == EOF && count == 0 ? EOF : count; }'#10'      fmt++;'#10'      continue;'#10'    }'#10'    fmt++;'#10,
     '    int skip = 0, width = 0, lng = 0, half = 0;'#10'    if (*fmt == ''*'') { skip = 1; fmt++; }'#10'    while (*fmt >= ''0'' && *fmt <= ''9'') width = width * 10 + (*fmt++ - ''0'');'#10'    for (;;) {'#10,
-    '#if defined(__CPPC_LINUX64__)'#10'      if (*fmt == ''l'') lng += 2;'#10'#else'#10'      if (*fmt == ''l'') lng++;'#10'#endif'#10,
+    '#if defined(__CPPC_LONG64__)'#10'      if (*fmt == ''l'') lng += 2;'#10'#else'#10'      if (*fmt == ''l'') lng++;'#10'#endif'#10,
     '      else if (*fmt == ''L'' || *fmt == ''q'' || *fmt == ''j'') lng = 2;'#10'      else if (*fmt == ''h'') half++;'#10'      else if (*fmt == ''z'' || *fmt == ''t'') { }'#10'      else break;'#10,
     '      fmt++;'#10'    }'#10'    char k = *fmt++;'#10'    if (k == ''n'') { if (!skip) *__builtin_va_arg(ap, int*) = in->cnt; continue; }'#10'    if (k != ''c'' && k != ''['') {'#10,
     '      do c = __cppc_sget(in); while (c == '' '' || (c >= 9 && c <= 13));'#10'      __cppc_sunget(in, c);'#10'      if (c == EOF) return count == 0 ? EOF : count;'#10'    }'#10,
@@ -1876,13 +1934,13 @@ Const
     '  if (ov || u > (ng ? 0x8000000000000000ULL : 0x7FFFFFFFFFFFFFFFULL)) { errno = ERANGE; return ng ? (-0x7FFFFFFFFFFFFFFFLL - 1) : 0x7FFFFFFFFFFFFFFFLL; }'#10'  return ng ? -(long long)u : (long long)u;'#10'}'#10,
     'unsigned long long strtoull(const char* s, char** e, int base)'#10'{'#10'  const char* p; int ng, ov;'#10'  unsigned long long u = __cppc_strtou(s, &p, base, &ng, &ov);'#10'  if (e) *e = (char*)p;'#10,
     '  if (ov) { errno = ERANGE; return 0xFFFFFFFFFFFFFFFFULL; }'#10'  return ng ? -u : u;'#10'}'#10'long strtol(const char* s, char** e, int base)'#10'{'#10'  long long v = strtoll(s, e, base);'#10,
-    '#if !defined(__CPPC_LINUX64__)'#10'  if (v > 2147483647LL) { errno = ERANGE; return 2147483647; }'#10'  if (v < -2147483647LL - 1) { errno = ERANGE; return -2147483647 - 1; }'#10'#endif'#10'  return (long)v;'#10'}'#10,
-    'unsigned long strtoul(const char* s, char** e, int base)'#10'{'#10'  unsigned long long v = strtoull(s, e, base);'#10'#if !defined(__CPPC_LINUX64__)'#10'  if (v > 0xFFFFFFFFULL && (long long)v > 0) { errno = ERANGE; return 0xFFFFFFFF; }'#10'#endif'#10,
+    '#if !defined(__CPPC_LONG64__)'#10'  if (v > 2147483647LL) { errno = ERANGE; return 2147483647; }'#10'  if (v < -2147483647LL - 1) { errno = ERANGE; return -2147483647 - 1; }'#10'#endif'#10'  return (long)v;'#10'}'#10,
+    'unsigned long strtoul(const char* s, char** e, int base)'#10'{'#10'  unsigned long long v = strtoull(s, e, base);'#10'#if !defined(__CPPC_LONG64__)'#10'  if (v > 0xFFFFFFFFULL && (long long)v > 0) { errno = ERANGE; return 0xFFFFFFFF; }'#10'#endif'#10,
     '  return (unsigned long)v;'#10'}'#10'int atoi(const char* s) { return (int)strtol(s, 0, 10); }'#10'long atol(const char* s) { return strtol(s, 0, 10); }'#10,
     'long long atoll(const char* s) { return strtoll(s, 0, 10); }'#10'char* __cppc_itoa(long long v, char* s, int base, int sgn)'#10'{'#10'  char t[70];'#10'  unsigned long long u = (unsigned long long)v;'#10'  int neg = 0;'#10,
     '  if (sgn && v < 0 && base == 10) { neg = 1; u = (unsigned long long)(-v); }'#10'  int n = __cppc_utoa(u, base, 0, t);'#10'  int k = 0;'#10'  if (neg) s[k++] = ''-'';'#10'  for (int i = 0; i < n; i++) s[k++] = t[i];'#10,
     '  s[k] = 0;'#10'  return s;'#10'}'#10'char* itoa(int v, char* s, int base) { return __cppc_itoa(base == 10 ? (long long)v : (long long)(unsigned)v, s, base, 1); }'#10,
-    '#if defined(__CPPC_LINUX64__)'#10'char* ltoa(long v, char* s, int base) { return __cppc_itoa((long long)v, s, base, 1); }'#10'#else'#10'char* ltoa(long v, char* s, int base) { return itoa((int)v, s, base); }'#10'#endif'#10,
+    '#if defined(__CPPC_LONG64__)'#10'char* ltoa(long v, char* s, int base) { return __cppc_itoa((long long)v, s, base, 1); }'#10'#else'#10'char* ltoa(long v, char* s, int base) { return itoa((int)v, s, base); }'#10'#endif'#10,
     'char* ultoa(unsigned long v, char* s, int base) { return __cppc_itoa((long long)v, s, base, 0); }'#10'unsigned __cppc_seed = 1;'#10,
     'int rand()'#10'{'#10'  __cppc_seed = __cppc_seed * 214013 + 2531011;'#10'  return (__cppc_seed >> 16) & 0x7FFF;'#10'}'#10'void srand(unsigned s) { __cppc_seed = s; }'#10'int random(int n) { return n > 0 ? rand() % n : 0; }'#10,
     'void __cppc_swapb(char* a, char* b, size_t n)'#10'{'#10'  for (size_t i = 0; i < n; i++) { char c = a[i]; a[i] = b[i]; b[i] = c; }'#10'}'#10,
@@ -1977,7 +2035,7 @@ Const
     '  if (__cppc_flushall) __cppc_flushall();'#10'  __cppc_errstr("Assertion fausse : ");'#10'  __cppc_errstr(e);'#10'  __cppc_errstr(", fichier ");'#10'  __cppc_errstr(f);'#10'  __cppc_errstr(", ligne ");'#10,
     '  __cppc_errnum(l);'#10'  __cppc_errstr(__CPPC_NL);'#10'  abort();'#10'}'#10'#endif'#10'%%HEADER climits limits.h'#10'// <climits> : limites des types entiers'#10'#ifndef __CPPC_CLIMITS'#10'#define __CPPC_CLIMITS'#10'#define CHAR_BIT 8'#10,
     '#define SCHAR_MIN (-128)'#10'#define SCHAR_MAX 127'#10'#define UCHAR_MAX 255'#10'#define CHAR_MIN (-128)'#10'#define CHAR_MAX 127'#10'#define SHRT_MIN (-32768)'#10'#define SHRT_MAX 32767'#10'#define USHRT_MAX 65535'#10,
-    '#define INT_MIN (-2147483647 - 1)'#10'#define INT_MAX 2147483647'#10'#define UINT_MAX 4294967295U'#10'#if defined(__CPPC_LINUX64__)'#10'#define LONG_MIN (-9223372036854775807L - 1)'#10,
+    '#define INT_MIN (-2147483647 - 1)'#10'#define INT_MAX 2147483647'#10'#define UINT_MAX 4294967295U'#10'#if defined(__CPPC_LONG64__)'#10'#define LONG_MIN (-9223372036854775807L - 1)'#10,
     '#define LONG_MAX 9223372036854775807L'#10'#define ULONG_MAX 18446744073709551615UL'#10'#else'#10'#define LONG_MIN (-2147483647L - 1)'#10'#define LONG_MAX 2147483647L'#10'#define ULONG_MAX 4294967295UL'#10'#endif'#10,
     '#define LLONG_MIN (-9223372036854775807LL - 1)'#10'#define LLONG_MAX 9223372036854775807LL'#10'#define ULLONG_MAX 18446744073709551615ULL'#10'#define MB_LEN_MAX 1'#10'#endif'#10'%%HEADER cfloat float.h'#10,
     '// <cfloat> : limites des types flottants'#10'#ifndef __CPPC_CFLOAT'#10'#define __CPPC_CFLOAT'#10'#define FLT_RADIX 2'#10'#define FLT_MANT_DIG 24'#10'#define DBL_MANT_DIG 53'#10'#define LDBL_MANT_DIG 53'#10'#define FLT_DIG 6'#10,
@@ -2155,7 +2213,7 @@ Const
     '    unsigned long long u = __cppc_strtou(s.c_str(), &e, base, &ng, &ov);'#10'    if (e == s.c_str()) throw invalid_argument("sto* : aucune conversion");'#10'    if (idx) *idx = e - s.c_str();'#10,
     '    return ng ? -(long long)u : (long long)u;'#10'  }'#10'  inline int stoi(const string& s, size_t* idx = 0, int base = 10)'#10'  {'#10'    long long v = __cppc_sto(s, idx, base, 1);'#10,
     '    if (v > 2147483647LL || v < -2147483648LL) throw out_of_range("stoi : hors limites");'#10'    return (int)v;'#10'  }'#10,
-    '#if defined(__CPPC_LINUX64__)'#10'  inline long stol(const string& s, size_t* idx = 0, int base = 10) { return (long)__cppc_sto(s, idx, base, 1); }'#10'#else'#10,
+    '#if defined(__CPPC_LONG64__)'#10'  inline long stol(const string& s, size_t* idx = 0, int base = 10) { return (long)__cppc_sto(s, idx, base, 1); }'#10'#else'#10,
     '  inline long stol(const string& s, size_t* idx = 0, int base = 10) { return stoi(s, idx, base); }'#10'#endif'#10,
     '  inline long long stoll(const string& s, size_t* idx = 0, int base = 10) { return __cppc_sto(s, idx, base, 1); }'#10,
     '  inline unsigned long stoul(const string& s, size_t* idx = 0, int base = 10) { return (unsigned long)__cppc_sto(s, idx, base, 0); }'#10,
@@ -2308,7 +2366,7 @@ Const
     '      int conv = ff == fixed ? ''f'' : ff == scientific ? ''e'' : ''g'';'#10'      if (fl & uppercase) conv -= 32;'#10'      int p = __st->__pr;'#10'      if (p > 340) p = 340;'#10'      if (p < 0) p = 6;'#10,
     '      k += __cppc_fcvt(v, conv, p, (fl & showpoint) != 0, b + k);'#10'      __pad(b, k, 1);'#10'      return *this;'#10'    }'#10,
     '    ostream& operator<<(int v) { return __int(v < 0 ? (unsigned long long)(-(long long)v) : (unsigned long long)v, v < 0, true); }'#10,
-    '    ostream& operator<<(unsigned v) { return __int(v, false, false); }'#10'#if defined(__CPPC_LINUX64__)'#10'    ostream& operator<<(long v) { return *this << (long long)v; }'#10'#else'#10'    ostream& operator<<(long v) { return *this << (int)v; }'#10'#endif'#10,
+    '    ostream& operator<<(unsigned v) { return __int(v, false, false); }'#10'#if defined(__CPPC_LONG64__)'#10'    ostream& operator<<(long v) { return *this << (long long)v; }'#10'#else'#10'    ostream& operator<<(long v) { return *this << (int)v; }'#10'#endif'#10,
     '    ostream& operator<<(unsigned long v) { return __int(v, false, false); }'#10'    ostream& operator<<(short v) { return *this << (int)v; }'#10,
     '    ostream& operator<<(unsigned short v) { return __int(v, false, false); }'#10'    ostream& operator<<(long long v)'#10'    {'#10,
     '      if ((__st->__fl & basefield) != dec && (__st->__fl & basefield) != 0) return __int((unsigned long long)v, false, false);'#10,
@@ -2367,12 +2425,12 @@ Const
     '    bool __uint(unsigned long long& v, unsigned long long hi)'#10'    {'#10'      char b[80];'#10'      int base = __num(b, 0);'#10'      if (!base) { v = 0; return false; }'#10'      int ng, ov;'#10,
     '      unsigned long long u = __cppc_strtou(b, 0, base, &ng, &ov);'#10'      if (ng) u = -u;'#10'      if (ov || (!ng && u > hi)) { setstate(failbit); v = hi; return false; }'#10'      v = u;'#10'      return true;'#10,
     '    }'#10'    istream& operator>>(int& x) { long long v; __sint(v, -2147483647LL - 1, 2147483647LL); x = (int)v; return *this; }'#10,
-    '#if defined(__CPPC_LINUX64__)'#10'    istream& operator>>(long& x) { long long v; __sint(v, -9223372036854775807LL - 1, 9223372036854775807LL); x = (long)v; return *this; }'#10'#else'#10,
+    '#if defined(__CPPC_LONG64__)'#10'    istream& operator>>(long& x) { long long v; __sint(v, -9223372036854775807LL - 1, 9223372036854775807LL); x = (long)v; return *this; }'#10'#else'#10,
     '    istream& operator>>(long& x) { long long v; __sint(v, -2147483647LL - 1, 2147483647LL); x = (long)v; return *this; }'#10'#endif'#10,
     '    istream& operator>>(short& x) { long long v; __sint(v, -32768, 32767); x = (short)v; return *this; }'#10,
     '    istream& operator>>(long long& x) { long long v; __sint(v, -9223372036854775807LL - 1, 9223372036854775807LL); x = v; return *this; }'#10,
     '    istream& operator>>(unsigned& x) { unsigned long long v; __uint(v, 0xFFFFFFFFULL); x = (unsigned)v; return *this; }'#10,
-    '#if defined(__CPPC_LINUX64__)'#10'    istream& operator>>(unsigned long& x) { unsigned long long v; __uint(v, 0xFFFFFFFFFFFFFFFFULL); x = (unsigned long)v; return *this; }'#10'#else'#10,
+    '#if defined(__CPPC_LONG64__)'#10'    istream& operator>>(unsigned long& x) { unsigned long long v; __uint(v, 0xFFFFFFFFFFFFFFFFULL); x = (unsigned long)v; return *this; }'#10'#else'#10,
     '    istream& operator>>(unsigned long& x) { unsigned long long v; __uint(v, 0xFFFFFFFFULL); x = (unsigned long)v; return *this; }'#10'#endif'#10,
     '    istream& operator>>(unsigned short& x) { unsigned long long v; __uint(v, 65535); x = (unsigned short)v; return *this; }'#10,
     '    istream& operator>>(unsigned long long& x) { unsigned long long v; __uint(v, 0xFFFFFFFFFFFFFFFFULL); x = v; return *this; }'#10'    istream& operator>>(double& x)'#10'    {'#10'      char b[310];'#10,
@@ -2986,7 +3044,7 @@ Const
     '  template <> struct numeric_limits<unsigned short> : __cppc_ilim<unsigned short, 0, 65535, false, 16> {};'#10,
     '  template <> struct numeric_limits<int> : __cppc_ilim<int, -2147483647LL - 1, 2147483647ULL, true, 31> {};'#10,
     '  template <> struct numeric_limits<unsigned int> : __cppc_ilim<unsigned int, 0, 4294967295ULL, false, 32> {};'#10,
-    '#if defined(__CPPC_LINUX64__)'#10'  template <> struct numeric_limits<long> : __cppc_ilim<long, -9223372036854775807LL - 1, 9223372036854775807ULL, true, 63> {};'#10,
+    '#if defined(__CPPC_LONG64__)'#10'  template <> struct numeric_limits<long> : __cppc_ilim<long, -9223372036854775807LL - 1, 9223372036854775807ULL, true, 63> {};'#10,
     '  template <> struct numeric_limits<unsigned long> : __cppc_ilim<unsigned long, 0, 18446744073709551615ULL, false, 64> {};'#10'#else'#10,
     '  template <> struct numeric_limits<long> : __cppc_ilim<long, -2147483647LL - 1, 2147483647ULL, true, 31> {};'#10,
     '  template <> struct numeric_limits<unsigned long> : __cppc_ilim<unsigned long, 0, 4294967295ULL, false, 32> {};'#10'#endif'#10,
@@ -5312,7 +5370,18 @@ Begin
         Begin
           DefineText('__x86_64__', '1'); DefineText('__x86_64', '1'); DefineText('__amd64__', '1');
           DefineText('__amd64', '1'); DefineText('__CPPC_LINUX64__', '1');
+          DefineText('__CPPC_LONG64__', '1');
         End;
+      End;
+    PL_MACOS :
+      Begin
+        { /T:MACOS64 (demande 241) : macOS x86-64 (Mach-O) ; comme clang :
+          __APPLE__ et __MACH__, ni __unix__ ni __linux__ ; pas de __LP64__
+          (pointeurs de 32 bits, comme /T:LINUX64) }
+        DefineText('__APPLE__', '1'); DefineText('__MACH__', '1');
+        DefineText('__x86_64__', '1'); DefineText('__x86_64', '1'); DefineText('__amd64__', '1');
+        DefineText('__amd64', '1'); DefineText('__CPPC_MACOS64__', '1'); DefineText('__CPPC_LONG64__', '1');
+        DefineText('__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__', '110000');
       End;
   End;
   If TcMode Then
@@ -7237,9 +7306,10 @@ Begin
           MovRM(R_EAX, R_EBP, 16); CB($A3); AddFix(False, CodeB.Len, FX_BSS, 0); CD(StartB + 4);
           MovRM(R_EAX, R_EBP, 8); CB($A3); AddFix(False, CodeB.Len, FX_BSS, 0); CD(StartB + 8);
         End;
-        If Opt.Platform = PL_LINUX Then
+        If (Opt.Platform = PL_LINUX) Or (Opt.Platform = PL_MACOS) Then
         Begin
-          { Linux : [ebp+4] argc, puis argv[], 0, envp[] }
+          { Linux : [ebp+4] argc, puis argv[], 0, envp[] (macOS : meme
+            disposition, construite par l'amorce de WriteMachO64) }
           LeaR(R_EAX, R_EBP, 4); CB($A3); AddFix(False, CodeB.Len, FX_BSS, 0); CD(StartB);
         End;
         LeaR(R_EAX, R_EBP, 0);
@@ -9496,7 +9566,9 @@ End;
 {   et FF /1 ; les sauts courts deviennent des sauts de 32 bits ;      }
 { - INT 80h (appel systeme du code 386) devient SYSCALL : EBX ECX EDX   }
 {   ESI EDI EBP -> RDI RSI RDX R10 R8 R9 (etendus avec leur signe ; la  }
-{   bibliotheque utilise alors les numeros d'appel de x86-64).          }
+{   bibliotheque utilise alors les numeros d'appel de x86-64) ; pour    }
+{   macOS (/T:MACOS64, demande 241), JNC +3 / NEG RAX suivent SYSCALL : }
+{   errno positif avec CF a 1 devient -errno, comme sous Linux.         }
 { Les corrections (adresses absolues, appels entre fonctions), la table }
 { des lignes et les adresses d'etiquettes (gestionnaires d'exceptions)  }
 { suivent leur instruction. Une instruction sans equivalent (PUSHA,     }
@@ -9827,6 +9899,13 @@ Begin
         XB($48); XB($63); XB($F1);      { movsxd rsi, ecx }
         XB($48); XB($63); XB($D2);      { movsxd rdx, edx }
         XB($0F); XB($05);               { syscall }
+        { macOS (demande 241) : une erreur met CF a 1 et rend errno positif
+          dans RAX ; la bibliotheque attend -errno, comme sous Linux }
+        If Opt.Platform = PL_MACOS Then
+        Begin
+          XB($73); XB($03);             { jnc +3 }
+          XB($48); XB($F7); XB($D8);    { neg rax }
+        End;
       End;
     $A0..$A3 :
       Begin
@@ -25369,6 +25448,209 @@ Begin
   For I := 0 To DataB.Len - 1 Do OB(DataB.P^[I]);
 End;
 
+{ Mach-O 64 bits pour macOS x86-64 (/T:MACOS64, demande 241)
+  -----------------------------------------------------------
+  Le code est celui de /T:LINUX64 (traduit en x86-64 par la partie
+  10 ter bis ; SYSCALL suivi de JNC/NEG RAX : voir X64Translate) ; seuls
+  changent la bibliotheque (numeros des appels de macOS, classe BSD
+  2000000h ; drapeaux de open ; ioctl TIOCGETA ; tas sans brk), la
+  forme du fichier et l'amorce. Fichier MH_EXECUTE (CPU_TYPE_X86_64,
+  drapeaux MH_NOUNDEFS, MH_DYLDLINK, MH_TWOLEVEL ; pas MH_PIE : charge a
+  son adresse, sans relocalisation), commandes de chargement dans cet
+  ordre :
+    LC_SEGMENT_64 __PAGEZERO  0 a 1000h (4 Ko), sans acces : la page zero
+                  minimale qu'exige le noyau x86-64 de macOS (comme le
+                  prechargeur de Wine) ; *p d'un pointeur nul reste une
+                  faute. La valeur habituelle de ld (4 Go) mettrait tout
+                  le programme au-dessus de 4 Go, hors de portee des
+                  pointeurs de 32 bits du modele de CPPC.
+    LC_SEGMENT_64 __TEXT      400000h, lecture et execution : en-tete,
+                  commandes, section __text (amorce puis code)
+    LC_SEGMENT_64 __DATA      a la suite, lecture et ecriture : sections
+                  __data (donnees) et __bss (S_ZEROFILL), puis, dans la
+                  meme zone a zero du segment, la pile (8 Mo au moins ;
+                  /STACK:) et le tas (/HEAP:, 64 Mo par defaut) : le
+                  noyau et MACHORUN ne prennent que les pages touchees
+    LC_SEGMENT_64 __LINKEDIT  table des symboles (__mh_execute_header) et
+                  chaines
+    LC_DYLD_INFO_ONLY (vide : ni relocalisation ni liaison),
+    LC_SYMTAB, LC_DYSYMTAB, LC_LOAD_DYLINKER /usr/lib/dyld, LC_UUID
+    (calcule sur le fichier), LC_BUILD_VERSION (macOS 11.0),
+    LC_MAIN (point d'entree : l'amorce), LC_LOAD_DYLIB
+    /usr/lib/libSystem.B.dylib (exige par dyld ; aucune fonction n'en est
+    appelee : le programme fait ses appels systeme lui-meme).
+  Tout est sous 2 Go. Amorce (250 octets de code 64 bits) : dyld
+  l'appelle comme main(argc, argv, envp, apple) (RDI, RSI, RDX, RCX :
+  pointeurs de 64 bits, chaines au-dessus de 4 Go) ; elle range les
+  bornes du tas dans __startup(4) et __startup(5), recopie les chaines
+  des arguments et de l'environnement sous le haut de la pile, construit
+  argc, argv[], 0, envp[], 0 en mots de 32 bits comme la pile initiale
+  de Linux i386, y place RSP et saute au point d'entree du programme (qui
+  finit par l'appel systeme exit, sans revenir a dyld). }
+Const
+  MACHO_STUB_LEN = 250;
+  MACHO_STUB : Array[0..MACHO_STUB_LEN - 1] Of Byte = (
+    $C7, $04, $25, $44, $33, $22, $11, $88, $77, $66, $55, $C7, $04, $25, $48, $33,
+    $22, $11, $99, $77, $66, $55, $41, $BC, $55, $44, $33, $22, $48, $63, $DF, $49,
+    $89, $F5, $49, $89, $D6, $45, $31, $FF, $4D, $85, $F6, $74, $0C, $4B, $83, $3C,
+    $FE, $00, $74, $05, $49, $FF, $C7, $EB, $F4, $4C, $89, $E7, $4D, $89, $EA, $49,
+    $89, $DB, $E8, $77, $00, $00, $00, $4D, $89, $F2, $4D, $89, $FB, $E8, $6C, $00,
+    $00, $00, $48, $83, $E7, $F0, $4A, $8D, $44, $3B, $03, $48, $C1, $E0, $02, $48,
+    $29, $C7, $48, $83, $E7, $F0, $89, $1F, $31, $D2, $48, $39, $DA, $73, $0E, $49,
+    $8B, $44, $D5, $00, $89, $44, $97, $04, $48, $FF, $C2, $EB, $ED, $C7, $44, $9F,
+    $04, $00, $00, $00, $00, $4C, $8D, $44, $9F, $08, $31, $D2, $4C, $39, $FA, $73,
+    $0D, $49, $8B, $04, $D6, $41, $89, $04, $90, $48, $FF, $C2, $EB, $EE, $43, $C7,
+    $04, $B8, $00, $00, $00, $00, $48, $89, $FC, $31, $C0, $31, $DB, $31, $C9, $31,
+    $D2, $31, $F6, $31, $FF, $31, $ED, $B8, $99, $88, $77, $66, $FF, $E0, $31, $D2,
+    $4C, $39, $DA, $73, $34, $49, $8B, $34, $D2, $48, $85, $F6, $74, $26, $49, $89,
+    $F0, $41, $80, $38, $00, $74, $05, $49, $FF, $C0, $EB, $F5, $49, $29, $F0, $49,
+    $FF, $C0, $4C, $29, $C7, $49, $89, $3C, $D2, $49, $89, $F9, $4C, $89, $C1, $F3,
+    $A4, $4C, $89, $CF, $48, $FF, $C2, $EB, $C7, $C3);
+  MACHO_STUB_HLO = 3;       { mov dword [StartB+16], debut du tas }
+  MACHO_STUB_HLV = 7;
+  MACHO_STUB_HHO = 14;      { mov dword [StartB+20], fin du tas }
+  MACHO_STUB_HHV = 18;
+  MACHO_STUB_STK = 24;      { mov r12d, haut de la pile }
+  MACHO_STUB_ENT = 184;     { mov eax, point d'entree }
+
+Procedure WriteMachO64;
+Var Base, StubOfs, CodeOfs, TextSize, DataSeg, DataFSize, LinkOfs, LinkVA, LinkLen : LongInt;
+  StackLo, StackTop, HeapLo, HeapHi, Stk, I, UuidOfs, H1, H2, H3, H4, B : LongInt;
+
+  Procedure OName(Const S : String);
+  Var K : LongInt;
+  Begin
+    For K := 1 To 16 Do
+      If K <= Length(S) Then OB(Ord(S[K])) Else OB(0);
+  End;
+
+  Procedure OSeg(Const Nm : String; VA, VSz, FOfs, FSz, Prot, NSect, CmdLen : LongInt);
+  Begin
+    OD($19); OD(CmdLen);                  { LC_SEGMENT_64 }
+    OName(Nm);
+    OD(VA); OD(0); OD(VSz); OD(0);
+    OD(FOfs); OD(0); OD(FSz); OD(0);
+    OD(Prot); OD(Prot);                   { maxprot, initprot }
+    OD(NSect); OD(0);
+  End;
+
+  Procedure OSect(Const Sn, Gn : String; Addr, Sz, FOfs, Al, Flags : LongInt);
+  Begin
+    OName(Sn); OName(Gn);
+    OD(Addr); OD(0); OD(Sz); OD(0);
+    OD(FOfs); OD(Al); OD(0); OD(0);       { offset, align, reloff, nreloc }
+    OD(Flags); OD(0); OD(0); OD(0);
+  End;
+
+Begin
+  Base := $00400000;
+  { en-tete (32) + commandes (840 octets, voir plus bas) }
+  StubOfs := AlignUp(32 + 840, 16);
+  CodeOfs := AlignUp(StubOfs + MACHO_STUB_LEN, 16);
+  TextSize := AlignUp(CodeOfs + CodeB.Len, $1000);
+  DataSeg := Base + TextSize;
+  DataFSize := AlignUp(DataB.Len, $1000);
+  CodeVA := Base + CodeOfs;
+  DataVA := DataSeg;
+  BssVA := DataVA + AlignUp(DataB.Len, 16);
+  ImpVA := 0;
+  ApplyRel;
+  For I := 0 To FixCnt - 1 Do
+  Begin
+    If Fix^[I].Kind = FX_REL32 Then Continue;
+    If Fix^[I].InData Then
+      BufPutD(DataB, Fix^[I].Ofs, FixTarget(Fix^[I], BufGetD(DataB, Fix^[I].Ofs)))
+    Else
+      BufPutD(CodeB, Fix^[I].Ofs, FixTarget(Fix^[I], BufGetD(CodeB, Fix^[I].Ofs)));
+  End;
+  { zone a zero : .bss, puis la pile, puis le tas }
+  Stk := AlignUp(Opt.StackSize, 4096);
+  If Stk < $800000 Then Stk := $800000;
+  StackLo := AlignUp(BssVA + BssSize + 16, $1000);
+  StackTop := StackLo + Stk;
+  HeapLo := StackTop;
+  HeapHi := HeapLo + AlignUp(Opt.HeapSize, $1000);
+  LinkVA := HeapHi;
+  LinkOfs := TextSize + DataFSize;
+  LinkLen := 16 + 24;                     { nlist_64 + chaines }
+  If (HeapHi < 0) Or (HeapHi > $7FF00000) Then
+  Begin
+    ErrorNoPos('programme trop grand pour macOS (m' + #130 + 'moire sous 2 Go) : r' + #130 + 'duisez /HEAP: ou /STACK:');
+    Exit;
+  End;
+  BufInit(OutB);
+  { mach_header_64 }
+  OD(LongInt($FEEDFACF));
+  OD($01000007); OD(3);                   { CPU_TYPE_X86_64, CPU_SUBTYPE_X86_64_ALL }
+  OD(2);                                  { MH_EXECUTE }
+  OD(12); OD(840);                        { ncmds, sizeofcmds }
+  OD($85);                                { MH_NOUNDEFS, MH_DYLDLINK, MH_TWOLEVEL }
+  OD(0);
+  { segments }
+  OSeg('__PAGEZERO', 0, $1000, 0, 0, 0, 0, 72);
+  OSeg('__TEXT', Base, TextSize, 0, TextSize, 5, 1, 152);
+  OSect('__text', '__TEXT', Base + StubOfs, CodeOfs + CodeB.Len - StubOfs, StubOfs, 4, LongInt($80000400));
+  OSeg('__DATA', DataSeg, HeapHi - DataSeg, TextSize, DataFSize, 3, 2, 232);
+  If DataB.Len > 0 Then OSect('__data', '__DATA', DataVA, DataB.Len, TextSize, 4, 0)
+  Else OSect('__data', '__DATA', DataVA, 0, 0, 4, 0);
+  OSect('__bss', '__DATA', BssVA, BssSize + 16, 0, 4, 1);
+  OSeg('__LINKEDIT', LinkVA, AlignUp(LinkLen, $1000), LinkOfs, LinkLen, 1, 0, 72);
+  { LC_DYLD_INFO_ONLY : rien a reloger ni a lier }
+  OD(LongInt($80000022)); OD(48);
+  For I := 1 To 10 Do OD(0);
+  { LC_SYMTAB, LC_DYSYMTAB }
+  OD(2); OD(24); OD(LinkOfs); OD(1); OD(LinkOfs + 16); OD(24);
+  OD($B); OD(80);
+  OD(0); OD(0); OD(0); OD(1); OD(1); OD(0);
+  For I := 1 To 12 Do OD(0);
+  { LC_LOAD_DYLINKER }
+  OD($E); OD(32); OD(12);
+  OStr('/usr/lib/dyld'); OPad(OutB.Len + 7);
+  { LC_UUID (rempli a la fin) }
+  OD($1B); OD(24);
+  UuidOfs := OutB.Len;
+  OD(0); OD(0); OD(0); OD(0);
+  { LC_BUILD_VERSION : macOS 11.0 }
+  OD($32); OD(24); OD(1); OD($000B0000); OD($000B0000); OD(0);
+  { LC_MAIN : point d'entree (decalage dans le fichier), pile par defaut }
+  OD(LongInt($80000028)); OD(24); OD(StubOfs); OD(0); OD(0); OD(0);
+  { LC_LOAD_DYLIB }
+  OD($C); OD(56); OD(24); OD(2); OD($051F0000); OD($00010000);
+  OStr('/usr/lib/libSystem.B.dylib'); OPad(OutB.Len + 6);
+  If OutB.Len <> 32 + 840 Then Fatal('Mach-O : commandes de chargement (' + IStr(OutB.Len) + ')');
+  OPad(StubOfs);
+  For I := 0 To MACHO_STUB_LEN - 1 Do OB(MACHO_STUB[I]);
+  BufPutD(OutB, StubOfs + MACHO_STUB_HLO, BssVA + StartB + 16);
+  BufPutD(OutB, StubOfs + MACHO_STUB_HLV, HeapLo);
+  BufPutD(OutB, StubOfs + MACHO_STUB_HHO, BssVA + StartB + 20);
+  BufPutD(OutB, StubOfs + MACHO_STUB_HHV, HeapHi);
+  BufPutD(OutB, StubOfs + MACHO_STUB_STK, StackTop);
+  BufPutD(OutB, StubOfs + MACHO_STUB_ENT, CodeVA + EntryCode);
+  OPad(CodeOfs);
+  For I := 0 To CodeB.Len - 1 Do OB(CodeB.P^[I]);
+  OPad(TextSize);
+  For I := 0 To DataB.Len - 1 Do OB(DataB.P^[I]);
+  OPad(LinkOfs);
+  { __LINKEDIT : nlist_64 de __mh_execute_header (N_SECT | N_EXT, section 1,
+    REFERENCED_DYNAMICALLY), puis les chaines }
+  OD(2); OB($0F); OB(1); OW($10); OD(Base); OD(0);
+  OB(32); OB(0); OStr('__mh_execute_header'); OB(0); OB(0); OB(0);
+  { LC_UUID : quatre empreintes du fichier (UUID de version 4) }
+  H1 := $1234567; H2 := $3456789; H3 := $5678ABC; H4 := $789ABCD;
+  For I := 0 To OutB.Len - 1 Do
+  Begin
+    B := OutB.P^[I];
+    H1 := ((H1 Shl 5) Or ((H1 Shr 27) And $1F)) Xor B;
+    H2 := ((H2 Shl 7) Or ((H2 Shr 25) And $7F)) Xor (B + I);
+    H3 := ((H3 Shl 11) Or ((H3 Shr 21) And $7FF)) Xor (B * 3 + 1);
+    H4 := ((H4 Shl 13) Or ((H4 Shr 19) And $1FFF)) Xor (H1 And $FFFF);
+  End;
+  BufPutD(OutB, UuidOfs, H1);
+  BufPutD(OutB, UuidOfs + 4, (H2 And LongInt($FF0FFFFF)) Or $00400000);
+  BufPutD(OutB, UuidOfs + 8, (H3 And LongInt($FFFFFF3F)) Or $80);
+  BufPutD(OutB, UuidOfs + 12, H4);
+End;
+
 { ---------------- bilan ---------------- }
 
 Procedure Bilan(Ok : Boolean);
@@ -25659,7 +25941,7 @@ Begin
   End;
   If Opt.OutFile = '' Then
   Begin
-    If Opt.Platform = PL_LINUX Then Opt.OutFile := ChangeExt(SrcName[1], '')
+    If (Opt.Platform = PL_LINUX) Or (Opt.Platform = PL_MACOS) Then Opt.OutFile := ChangeExt(SrcName[1], '')
     Else If Opt.Dll Then Opt.OutFile := ChangeExt(SrcName[1], '.DLL')
     Else Opt.OutFile := ChangeExt(SrcName[1], '.EXE');
   End;
@@ -25727,6 +26009,7 @@ Begin
     PL_WIN32 : WritePE;
     PL_DOS : WriteMZ;
     PL_LINUX : If Opt.Elf64 Then WriteELF64 Else WriteELF;
+    PL_MACOS : WriteMachO64;
   Else
     WriteLX(Nm);
   End;
@@ -25741,7 +26024,7 @@ Begin
     Finish(False);
   End;
   {$IFDEF CPPCUNIX}
-  If Opt.Platform = PL_LINUX Then FpChmod(Opt.OutFile, 493);
+  If (Opt.Platform = PL_LINUX) Or (Opt.Platform = PL_MACOS) Then FpChmod(Opt.OutFile, 493);
   {$ENDIF}
   StepDone('fichier');
   Finish(True);
@@ -25765,6 +26048,9 @@ Begin
   HelpLine('                /T:ELF32) ; sans extension ; OS2-Zero le lance par ELFRUN');
   HelpLine(' /T:LINUX64     ex' + #130 + 'cutable ELF x86-64 pour Linux (aussi /T:ELF64) : long de 64');
   HelpLine('                bits, pointeurs et size_t de 32 bits (m' + #130 + 'moire sous 2 Go)');
+  HelpLine(' /T:MACOS64     ex' + #130 + 'cutable Mach-O x86-64 pour macOS, en console (aussi');
+  HelpLine('                /T:MACHO64, /T:MACOS) : comme /T:LINUX64 ; lanc' + #130 + ' par MACHORUN');
+  HelpLine(' /HEAP:octets   macOS : taille du tas (d' + #130 + 'faut 64 Mo, zone ' + #133 + ' z' + #130 + 'ro du programme)');
   HelpLine(' /O:fichier     nom de l''ex' + #130 + 'cutable (d' + #130 + 'faut : nom du premier source)');
   HelpLine(' DLL : exportations par __declspec(dllexport), _export ou un fichier .DEF');
   HelpLine('       (EXPORTS ; /DEF:fichier), DllMain facultatif, /BASE:adresse (d' + #130 + 'faut');
@@ -25801,7 +26087,7 @@ End;
 Procedure Logo;
 Begin
   If Opt.NoLogo Or Opt.Quiet Or Opt.PreOnly Then Exit;
-  OutLine('CPPC ' + CPPC_VERSION + ' - compilateur C++ pour OS/2, Windows, DOS et Linux (OS2-Zero)');
+  OutLine('CPPC ' + CPPC_VERSION + ' - compilateur C++ pour OS/2, Windows, DOS, Linux et macOS (OS2-Zero)');
   If Not Opt.Help Then OutLine('');
 End;
 
@@ -25870,6 +26156,7 @@ Begin
   Opt.Platform := PL_OS2;
   Opt.ErrorLimit := 100;
   Opt.StackSize := 1048576;
+  Opt.HeapSize := $4000000;
   Opt.ImageBase := $10000000;
   SrcCnt := 0;
   For I := 1 To ParamCount Do
@@ -25895,7 +26182,10 @@ Begin
         Else If (V = 'LINUX') Or (V = 'LINUX32') Or (V = 'ELF') Or (V = 'ELF32') Then
           Begin Opt.Platform := PL_LINUX; Opt.Elf64 := False; End
         Else If (V = 'LINUX64') Or (V = 'ELF64') Then Begin Opt.Platform := PL_LINUX; Opt.Elf64 := True; End
-        Else UsageError('cible inconnue : ' + V + ' (OS2, WIN, WINDLL, DOS, LINUX32 ou LINUX64)');
+        { macOS x86-64, Mach-O (demande 241) : le code x86-64 de /T:LINUX64 }
+        Else If (V = 'MACOS64') Or (V = 'MACHO64') Or (V = 'MACOS') Or (V = 'MACHO') Or (V = 'OSX') Then
+          Begin Opt.Platform := PL_MACOS; Opt.Elf64 := True; End
+        Else UsageError('cible inconnue : ' + V + ' (OS2, WIN, WINDLL, DOS, LINUX32, LINUX64 ou MACOS64)');
       End
       Else If (U = 'DLL') Then Opt.Dll := True
       Else If (U = 'BASE') Then
@@ -25947,6 +26237,12 @@ Begin
       Else If (U = 'STACK') Then
       Begin
         If Not NumArg(V, Opt.StackSize) Then UsageError('nombre attendu apr' + #138 + 's /STACK:');
+      End
+      Else If (U = 'HEAP') Then
+      Begin
+        { macOS (demande 241) : taille du tas (zone a zero du segment __DATA) }
+        If Not NumArg(V, Opt.HeapSize) Or (Opt.HeapSize < 65536) Or (Opt.HeapSize > $40000000) Then
+          UsageError('nombre attendu apr' + #138 + 's /HEAP: (64 Ko ' + #133 + ' 1 Go)');
       End
       Else If (U = 'VERSION') Then Opt.Version := True
       { --turbocpp : extensions de Turbo C++ 3.0 et ses options }
