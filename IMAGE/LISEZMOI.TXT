@@ -9272,3 +9272,33 @@ fenetre Sortie. PYDEV lance PYTHON3 -X pydevdbg=PREFIXE fichier.py :
 cette nouvelle option de PYTHON3 arrete la machine virtuelle sur les
 evenements de ligne et echange l'etat par les fichiers PREFIXE.CMD et
 PREFIXE.OUT ; sans elle, PYTHON3 ne change pas.
+
+Zero Perl et Zero CPAN (commandes PERL et CPAN, demande 219)
+------------------------------------------------------------
+Zero Perl (PERL.EXE, PERL.PAS) est un interpreteur Perl 5 ecrit en Pascal
+(comportement de perl 5.38), en mode texte :
+  PERL fichier.pl [arguments]      PERL -e "code"      PERL -c fichier.pl
+Options : -e -E -n -p -l -a -F -i -c -w -W -X -I -M -m -x -s -0 -S -v -V
+-h. Une erreur s'ecrit "message at fichier line N." et rend un code de
+sortie non nul. Expressions regulieres, references, objets, overload,
+sprintf, pack, sort, local, eval, fichiers, here-docs ; une soixantaine de
+modules integres (strict, warnings, Data::Dumper, List::Util, POSIX,
+File::Spec, Getopt::Long, Test::More, JSON::PP...), les autres en Perl pur
+dans C:\PERL\LIB et C:\PERL\SITE\LIB. Pas de format/write, tie, fork,
+sockets, ni de modules XS. Exemples dans C:\PERL (BONJOUR, ENTREE, REGEX,
+HACHAGES, OBJETS, FICHIERS, TRI, JSON, CPANDEMO, ERREUR) ; Perl Developer
+(PERLDEV.EXE) lance PERL.EXE.
+
+Zero CPAN (CPAN.EXE, CPAN.PAS) est le clone de la commande cpan :
+  CPAN Module...  CPAN install Module...  CPAN (shell cpan>)
+  -a -A -c -C -D -f -F -g -G -h -i -I -j -J -l -L -m -M -n -O -p -P -r -s
+  -t -T -u -v -V -w -x -X (toutes les options de cpan)
+Il lit l'index 02packages du CPAN (HTTPS par TLS32.DLL), decompresse et
+deballe les .tar.gz lui-meme, lit META.json, META.yml et Makefile.PL sans
+les executer, installe les prerequis, lance les tests t/*.t avec PERL.EXE
+et installe dans C:\PERL\SITE\LIB. Les modules XS (code C) sont refuses.
+Sans reseau, ou avec -M zero:, il utilise son depot integre (Zero::Hello,
+Zero::Text, Zero::Table, Zero::Roman, Zero::Ini, Zero::FastSum en XS).
+Sur le CD en direct, ses fichiers vont dans D:\CPAN (RAMDISK).
+  OS2PC PERL.PAS                            -> PERL.EXE
+  OS2PC CPAN.PAS                            -> CPAN.EXE

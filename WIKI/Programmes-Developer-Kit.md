@@ -56,6 +56,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Atelier de ressources (APPS/WORKSHOP.PAS)](#atelier-de-ressources-appsworkshoppas)
 - [Perl Developer (APPS/PERLDEV.PAS) (nouveau, demande 220)](#perl-developer-appsperldevpas-nouveau-demande-220)
 - [Python Developer (APPS/PYDEV.PAS) (nouveau, demande 226)](#python-developer-appspydevpas-nouveau-demande-226)
+- [Zero Perl (PERL.PAS) et Zero CPAN (CPAN.PAS) (nouveau, demande 219)](#zero-perl-perlpas-et-zero-cpan-cpanpas-nouveau-demande-219)
   - [Débogueur (nouveau, demande 227)](#débogueur-nouveau-demande-227)
 
 ## Test de charge (APPS/PMETER.PAS)
@@ -2530,6 +2531,10 @@ L'EDI ne contient pas d'interprète Perl. Il lance **PERL.EXE** (la commande `pe
 
 **Essais.** `PERLDEV /TEST` (essais internes, résultats sur COM1 : coloration, UTF-8, positions « at X line N », marque du code de sortie, édition, arguments) : 38 essais réussis dans QEMU. Les captures ont été faites dans QEMU **avec un faux PERL.EXE et un faux CPAN.EXE de banc d'essai** (écrits pour respecter le contrat de PERL.EXE : `perl -c` qui répond « syntax OK » ou « syntax error at X line N », messages « at X line N. », lecture de STDIN, code de sortie) et des scripts d'essai rangés dans `C:\PERL`, parce que PERL.PAS et CPAN.PAS étaient écrits en même temps (demande 219). Ce qui a été vérifié dans QEMU : F9, F5 avec arguments et lecture de STDIN par la zone Entrée, fin de fichier (^Z), redirection de STDIN depuis un fichier, code de sortie lu par la marque de CMD.EXE (3 et 255), double-clic sur « line N », `perl -e` (une ligne avec des guillemets passe par un fichier `PERLDEVE.PL`, CMD.EXE ne transmettant pas `\"`), Exécuter dans une fenêtre OS/2, CPAN dans une fenêtre OS/2, Installer un module, F1 sur un mot, Mosaïque et Cascade, Options (police grasse).
 
+<b>Nouveau (demande 219).</b> PERL.EXE et CPAN.EXE existent maintenant : Perl Developer lance le vrai <a href="#zero-perl-perlpas-et-zero-cpan-cpanpas-nouveau-demande-219">Zero Perl</a>. Essai dans QEMU avec C:\PERL\ENTREE.PL : F9 répond « Syntaxe correcte. » (<code>PERL -c</code>), F5 lance le programme dans la fenêtre Sortie, deux lignes tapées dans la zone Entrée arrivent sur STDIN, une ligne vide termine et le code de sortie 0 est lu.
+
+<img width="640" height="480" alt="OS2-Zero : Perl Developer exécute ENTREE.PL avec PERL.EXE, lignes lues sur STDIN par la zone Entrée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PERL_PERLDEV.png" />
+
 ## Python Developer (APPS/PYDEV.PAS) (nouveau, demande 226)
 
 **Python Developer** (`PYDEV.EXE`, [APPS/PYDEV.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/PYDEV.PAS)) est l'environnement de développement Python du dossier **Developer Kit**. Il a les menus (Fichier, Édition, Rechercher, Affichage, Exécuter, Déboguer, Outils, Fenêtre, Aide, avec mnémoniques), les boîtes de dialogue grises et l'apparence d'OS/2 Warp, et plusieurs fenêtres dans sa fenêtre principale (MDI : sources, Sortie, Console Python, Explorateur ; Fenêtre → Cascade, Mosaïque, Suivante, Liste, et la liste des fenêtres au bas du menu). Il reprend la charpente de [Zero Node.js Developer](#zero-nodejs--npm-npx-et-zero-nodejs-developer-nouveau).
@@ -2603,3 +2608,61 @@ Le menu **Déboguer** (entre Exécuter et Outils) et cinq boutons de la barre d'
 </table>
 
 **Essais (demande 227).** `PYDEV /TEST` : 53 essais réussis dans QEMU (les 41 précédents, plus 12 pour le débogueur : points d'arrêt posés puis déplacés par une ligne insérée et une ligne supprimée, lecture d'un état de PYTHON3 — pile, variables, éléments d'un dictionnaire, accents UTF-8, espion —, rangées de la fenêtre Variables développées et réduites, chemin d'un fichier de la pile). Vérifié dans QEMU avec le vrai PYTHON3.EXE, sur PAS.PY et QUESTION.PY : point d'arrêt par un clic dans la marge et par F9, F5, F7, F8, Maj+F8 (arrêt dans l'appelant), F4, Maj+F5 pendant un arrêt, point d'arrêt conditionnel (<code>x &gt;= 3</code> : arrêt à x = 3 ; une condition en erreur arrête le programme), espions (dont un appel de fonction et une NameError), développement d'un dictionnaire, double-clic dans la pile d'appels, liste des points d'arrêt, Enlever tous les points d'arrêt, menus contextuels, <code>input()</code> pendant le débogage, états du menu Déboguer. Le protocole de PYTHON3 a aussi été vérifié sous Linux (version Free Pascal) : la suite des arrêts du pas à pas détaillé sur PAS.PY est celle de CPython 3.8.
+
+## Zero Perl (PERL.PAS) et Zero CPAN (CPAN.PAS) (nouveau, demande 219)
+
+**Zero Perl** (`PERL.EXE`, [PERL.PAS](https://github.com/gladir/OS2-0/blob/main/PERL.PAS)) est un interpréteur **Perl 5** écrit en Pascal, en un seul fichier (environ 25 000 lignes), et **Zero CPAN** (`CPAN.EXE`, [CPAN.PAS](https://github.com/gladir/OS2-0/blob/main/CPAN.PAS)) est le clone de la commande **cpan** qui installe les modules du CPAN pour lui. Ce sont des commandes en mode texte (fenêtre OS/2, plein écran ou console série) ; l'environnement graphique est [Perl Developer](#perl-developer-appsperldevpas-nouveau-demande-220). Les deux se compilent par OS2PC avec les autres commandes de la racine, et aussi avec Free Pascal pour des essais sous Linux, où leurs sorties se comparent à celles du vrai perl.
+
+<img width="640" height="480" alt="OS2-Zero : PERL -v et PERL C:\PERL\BONJOUR.PL dans une fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PERL_VERSION.png" />
+
+### Zero Perl : la commande PERL
+
+On l'appelle comme perl : `PERL fichier.pl arguments`, `PERL -e "code"`, `PERL` seul (programme lu sur l'entrée standard). Options : `-e` et `-E` (plusieurs à la suite), `-n`, `-p`, `-l[oct]`, `-a`, `-F/motif/`, `-i[.ext]`, `-c`, `-w`, `-W`, `-X`, `-I rép`, `-M module`, `-m module`, `-x[rép]`, `-s`, `-0[oct]`, `-S`, `-v`, `-V`, `-V:nom`, `-h` (`-C`, `-T` et `-t` sont acceptés ; `-d` est refusé : pas de débogueur). Une erreur s'écrit comme avec perl, « message at fichier line N. », et rend un code de sortie non nul (255 pour `die`) ; `PERL -c` répond « fichier syntax OK ».
+
+<ul>
+<li><b>Langage</b> : scalaires (entiers 64 bits, flottants, chaînes), tableaux, hachages, tranches, références et structures imbriquées, références de code et fermetures, <code>my</code>, <code>our</code>, <code>local</code>, <code>state</code>, contexte scalaire et liste, <code>wantarray</code>, prototypes et signatures, paquetages, <code>bless</code>, héritage (<code>@ISA</code>, <code>parent</code>, <code>base</code>), <code>can</code>, <code>isa</code>, <code>AUTOLOAD</code>, <code>DESTROY</code>, <code>overload</code>, <code>eval</code> bloc et chaîne, <code>die</code> avec objet, <code>__WARN__</code> et <code>__DIE__</code>, <code>sprintf</code>, <code>pack</code>/<code>unpack</code>, <code>sort</code>, <code>map</code>, <code>grep</code>, here-docs, <code>q qq qw qr m s tr y</code> et l'interpolation.</li>
+<li><b>Expressions régulières</b> : moteur à retour arrière écrit pour Zero Perl : classes, quantificateurs gourmands, paresseux et possessifs, groupes nommés, références arrière, lookahead et lookbehind, <code>\G</code>, modificateurs <code>imsxgcoe</code> et <code>r</code>, <code>@-</code>, <code>@+</code>, <code>%+</code>, <code>pos</code>.</li>
+<li><b>Fichiers et système</b> : <code>open</code> (2 et 3 arguments, en mémoire, tubes), <code>print</code>/<code>printf</code>/<code>say</code> vers un descripteur, <code>&lt;FH&gt;</code>, <code>$/</code>, <code>eof</code>, <code>seek</code>, <code>stat</code> et les tests <code>-e -f -d -s</code>..., <code>opendir</code>, <code>glob</code>, <code>unlink</code>, <code>rename</code>, <code>mkdir</code>, <code>%ENV</code>, <code>system</code>, <code>exec</code>, <code>qx</code>, <code>exit</code>.</li>
+<li><b>Modules intégrés</b> (dans PERL.EXE) : strict, warnings, utf8, feature, vars, constant, parent, base, lib, overload, Exporter, Carp, Data::Dumper, List::Util, Scalar::Util, POSIX, Cwd, File::Basename, File::Spec, File::Path, File::Copy, File::Find, File::Temp, Getopt::Long, Getopt::Std, Time::Local, Time::HiRes, Text::Wrap, Text::ParseWords, Term::ANSIColor, Test::More, Test::Simple, Digest::MD5, MIME::Base64, JSON::PP, Storable, IO::File, IO::Handle, IPC::Open2, IPC::Open3, English, FindBin, Config, ExtUtils::MakeMaker, blib... Les autres modules se cherchent dans <code>@INC</code> : <code>C:\PERL\SITE\LIB</code> (modules installés par CPAN), <code>C:\PERL\LIB</code>, <code>-I</code>, <code>PERL5LIB</code>.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : PERL -ne, PERL -le et l'exemple OBJETS.PL" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PERL_EXEMPLES.png" />
+
+**Exemples.** `IMAGE/PERL/*.PL` est copié dans `C:\PERL` (fonction `Exemples PERL` de `KERNEL/BUILD.sh`, et `KERNEL/BUILD.BAT`) ; c'est le dossier qu'ouvre Fichier → Exemples de Perl Developer : BONJOUR (version, arguments), ENTREE (lit STDIN), REGEX, HACHAGES, OBJETS (classes et héritage), FICHIERS, TRI, JSON (JSON::PP), CPANDEMO (utilise un module installé par CPAN, s'il est là) et ERREUR (`eval`, `warn`, `die`, code de sortie 255).
+
+**Pas pris en charge** : <code>format</code>/<code>write</code>, <code>tie</code>, <code>given</code>/<code>when</code>, <code>fork</code>, <code>alarm</code> et les signaux autres que <code>__WARN__</code>/<code>__DIE__</code>, les sockets, <code>#line</code>, <code>%^H</code>, <code>*glob{THING}</code>, l'entrée standard d'un fils lancé par <code>IPC::Open3</code> (ignorée), <code>\"</code> à l'intérieur de <code>@{[ ]}</code> dans une chaîne, les modules XS (code C). Sous OS2-Zero, un processus ne peut pas savoir où sa sortie standard est redirigée : après un <code>qx</code> ou un <code>system</code> dont la sortie est redirigée, PERL.EXE retrouve la redirection donnée par un parent Zero Perl ou Zero CPAN (variable <code>ZPERL_STDOUT</code>), mais une redirection faite par CMD.EXE (<code>PERL x.pl &gt; f</code>) revient à la console après le premier <code>qx</code>.
+
+### Zero CPAN : la commande CPAN
+
+`CPAN Module...` (ou `CPAN install Module...`) télécharge, prépare, teste et installe des modules ; `CPAN` seul ou `CPAN -s` ouvre le shell `cpan>`. Toutes les options de cpan(1) sont reconnues :
+
+<table>
+<tr><th>Option</th><th>Effet</th></tr>
+<tr><td><code>-a</code></td><td>autobundle : <code>Bundle::Snapshot_AAAA_MM_JJ_NN</code> des modules installés</td></tr>
+<tr><td><code>-A</code>, <code>-D</code>, <code>-L</code></td><td>mainteneur d'un module, détails (distribution, versions installée et du CPAN, auteur), modules d'un auteur</td></tr>
+<tr><td><code>-c</code>, <code>-C</code></td><td>nettoie la construction ; affiche le fichier Changes</td></tr>
+<tr><td><code>-f</code>, <code>-F</code>, <code>-T</code>, <code>-n</code></td><td>force, sans verrou, sans tests, essai à blanc</td></tr>
+<tr><td><code>-g</code>, <code>-G</code></td><td>télécharge (et déballe) la distribution dans le répertoire courant</td></tr>
+<tr><td><code>-i</code>, <code>-t</code>, <code>-m</code></td><td>installe, teste, prépare (make)</td></tr>
+<tr><td><code>-I</code>, <code>-j fichier</code>, <code>-J</code></td><td>local::lib, autre MyConfig.pm, affiche la configuration</td></tr>
+<tr><td><code>-l</code>, <code>-O</code>, <code>-r</code>, <code>-u</code></td><td>modules installés, modules périmés, à réinstaller, mise à jour de tous</td></tr>
+<tr><td><code>-M miroir,...</code>, <code>-p</code>, <code>-P</code></td><td>miroirs pour cette commande (<code>http:</code>, <code>https:</code>, <code>file:</code>, <code>zero:</code>), ping des miroirs, meilleur miroir</td></tr>
+<tr><td><code>-v</code>, <code>-V</code>, <code>-h</code>, <code>-w</code></td><td>version, version et configuration, aide, avertissements</td></tr>
+<tr><td><code>-x</code>, <code>-X</code></td><td>noms approchants d'un module mal orthographié, liste des paquetages de l'index</td></tr>
+</table>
+
+**Fonctionnement.** L'index `modules/02packages.details.txt.gz` du miroir (`urllist`, `https://www.cpan.org/` par défaut) est lu en continu, décompressé par un inflate écrit en Pascal sans garder sa forme décompressée (30 Mo) ; les distributions `.tar.gz` sont décompressées et déballées par CPAN.EXE lui-même. Les dépendances viennent de META.json, META.yml ou Makefile.PL, lus sans les exécuter (il n'y a ni make ni compilateur C) : la construction copie `lib/` dans `blib/lib`, les tests `t/*.t` sont lancés par `PERL.EXE -Iblib\lib` et résumés à la manière de Test::Harness (« All tests successful », « Result: PASS ») ; l'installation copie les modules dans `C:\PERL\SITE\LIB`, écrit le `.packlist` et `perllocal.pod`. Une distribution qui contient du code C (fichier `.xs` ou `.c`) est refusée avec un message clair. HTTP et HTTPS passent par TCPIP32.DLL et TLS32.DLL (mandataire : `http_proxy` ou `HTTPS_PROXY`). La configuration est `C:\PERL\CPAN\CPAN\MyConfig.pm` (`o conf ... commit`).
+
+**Dépôt intégré (zero:).** Si le miroir ne répond pas, CPAN.EXE le dit et utilise son dépôt intégré : six petites distributions écrites pour OS2-Zero, rangées dans le programme (Zero::Hello, Zero::Text, Zero::Table qui dépend de Zero::Text, Zero::Roman, Zero::Ini, et Zero::FastSum, en XS, pour montrer le refus). `CPAN -M zero: Module` l'utilise directement.
+
+**CD en direct.** C: est alors le disque virtuel du noyau (128 fichiers au plus) : CPAN.EXE met ses sources et ses constructions sur le RAMDISK `D:\CPAN`, efface les répertoires de construction après l'installation et garde l'index en mémoire s'il n'y a pas la place de l'écrire. Sur un système installé, tout reste dans `C:\PERL\CPAN`.
+
+<img width="640" height="480" alt="OS2-Zero : CPAN -M zero: Zero::Roman, téléchargement, tests et installation" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPAN_INSTALL.png" />
+
+<img width="640" height="480" alt="OS2-Zero : refus d'une distribution XS et CPAN -D" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPAN_XS.png" />
+
+<img width="640" height="480" alt="OS2-Zero : shell cpan> de Zero CPAN (m, i, o conf)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPAN_SHELL.png" />
+
+**Essais (QEMU).** Dans une fenêtre OS/2 et sur la console série : `CPAN -M zero: Zero::Table` installe Zero::Text puis Zero::Table (tests PASS) et `PERL -MZero::Table -e ...` dessine le tableau ; `CPAN -M zero: Zero::FastSum` est refusé (XS) ; `CPAN -v`, `-h`, `-l`, `-J`, `-D`, `-x` et le shell (`m`, `a`, `i`, `o conf`, `r`, `h`, `q`). Le réseau de QEMU n'a pas pu servir de vrai miroir pendant les essais (la poignée de main TLS de www.cpan.org à travers le mandataire de la machine d'essai demandait un autre groupe que X25519, que TLS32.DLL ne propose pas ; CPAN.EXE est alors passé au dépôt intégré, comme prévu). Les essais « réseau » ont donc été faits avec un **miroir local** : un serveur HTTP de la machine hôte (10.0.2.2) qui servait de vrais fichiers du CPAN (02packages.details.txt.gz complet, 2,6 Mo, 01mailrc.txt.gz et les archives des distributions). Avec ce miroir : `CPAN -M http://10.0.2.2:8219/ Text::Table` installe Text::Aligner puis Text::Table (513 et 175 tests, tous réussis), Text::CSV_XS est refusé (XS), JSON::PP est « up to date » (intégré), `-D Text::Trim` donne la distribution et l'auteur ; la lecture de l'index (téléchargement et parcours) prend environ 13 s dans QEMU. Les 17 programmes d'essai de Zero Perl donnent dans QEMU la même sortie que perl sous Linux (le 9<sup>e</sup>, qui écrit dans <code>/tmp</code>, est propre à Linux).
+
+<img width="640" height="480" alt="OS2-Zero : installation de Text::Table depuis un miroir local du CPAN, 175 tests réussis" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPAN_TEXTTABLE.png" />

@@ -739,6 +739,18 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Perl Developer (dossier Developer Kit du bureau, demande 220) : environnement de développement Perl avec les menus et l'apparence d'OS/2 : éditeur à fenêtres multiples (MDI) avec la coloration du Perl (variables, chaînes interpolées, here-docs, POD, expressions régulières), exécution de PERL.EXE (perl -c, perl -w, perl -e, arguments, fichier d'entrée standard) dans un pseudo-terminal du noyau, fenêtre Sortie avec zone d'entrée (STDIN), liens « at fichier.pl line N » et code de sortie, CPAN.EXE dans une fenêtre OS/2, aide F1 sur les fonctions Perl ; exemples dans C:\PERL.</td>
 		</tr>
 		<tr>
+			<td><b>PERL.PAS</b></td>
+			<td>Zero Perl (commande PERL, dossier Developer Kit, demande 219) : interpréteur Perl 5 écrit en un seul fichier Pascal (environ 25 000 lignes) : analyseur vers un arbre, évaluation en contexte scalaire, liste ou vide, ramasse-miettes, moteur d'expressions régulières, sprintf, pack, sort, local, eval, références, objets et overload, une soixantaine de modules de base intégrés (strict, warnings, Data::Dumper, List::Util, POSIX, File::Spec, Getopt::Long, Test::More, JSON::PP...) ; modules en Perl pur dans C:\PERL\LIB et C:\PERL\SITE\LIB. Se compile aussi avec Free Pascal pour des essais sous Linux.</td>
+		</tr>
+		<tr>
+			<td><b>CPAN.PAS</b></td>
+			<td>Zero CPAN (commande CPAN, demande 219) : clone de cpan(1) et du shell de CPAN.pm en un seul fichier Pascal (environ 7 500 lignes) : index 02packages lu en continu (inflate en Pascal), HTTP et HTTPS par TCPIP32.DLL et TLS32.DLL, tar et gzip en Pascal, META.json, META.yml et Makefile.PL lus sans les exécuter, prérequis, tests par PERL.EXE, installation dans C:\PERL\SITE\LIB avec .packlist et perllocal.pod, refus des modules XS, dépôt intégré zero: (six petites distributions écrites pour OS2-Zero). Se compile aussi avec Free Pascal.</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/PERL/*.PL</b></td>
+			<td>Exemples de Zero Perl et de Perl Developer installés dans C:\PERL (BONJOUR, ENTREE, REGEX, HACHAGES, OBJETS, FICHIERS, TRI, JSON, CPANDEMO, ERREUR).</td>
+		</tr>
+		<tr>
 			<td><b>APPS/PYDEV.PAS</b></td>
 			<td>Python Developer (dossier Developer Kit du bureau, demande 226) : environnement de développement Python avec les menus et l'apparence d'OS/2 : fenêtres multiples (MDI : sources, Sortie, Console Python, Explorateur), coloration de Python (f-strings, chaînes triples, décorateurs), retrait automatique, exécution de PYTHON3.EXE (F5, arguments, <code>-m</code>, <code>py_compile</code>) dans un pseudo-terminal du noyau, zone Entrée pour <code>input()</code>, tracebacks cliquables, console <code>python -i</code>, aide F1 sur les mots, ZeroConda dans Outils ; exemples dans C:\PYTHON.</td>
 		</tr>
