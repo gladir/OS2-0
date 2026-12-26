@@ -4,7 +4,7 @@
   @abstract(Target: OS2PC -COS2)
   @description: GAMENET.DLL de OS2-Zero : API cliente du Serveur de jeux
                 (GAMESRV, protocole GNP/1) pour les jeux qui se jouent en
-                ligne a deux (ou jusqu'a six) : connexion avec un compte
+                ligne a deux (ou jusqu'a huit) : connexion avec un compte
                 (mot de passe ou clef d'acces) ou en invite, salons,
                 paquets de jeu relayes en temps reel, resultats,
                 classement et envoi des statistiques de GAMERS.DLL.
@@ -62,6 +62,18 @@ Library GAMENET;
                                       poignee quand la partie commence,
                                       0 si on annule. Le jeu arrete sa
                                       minuterie pendant la boite.
+    GnLobbyEx(HwndCadre, PJeu, PTitre, Places, PSalon)
+                                      la meme boite (demande 231), avec la
+                                      liste des salons ouverts du jeu
+                                      (LIST au serveur, toutes les 3 s ;
+                                      clic : numero du salon, Entree ou
+                                      double-clic : Rejoindre ; bouton
+                                      Actualiser) et, une fois dans un
+                                      salon, la liste de ses places ;
+                                      PSalon (0 : "Partie de ...") est le
+                                      nom du salon cree par Nouveau salon
+                                      (32 caracteres au plus). GnLobby =
+                                      GnLobbyEx sans nom de salon.
     GnOpen(PHote, Port, PJoueur, PSecret, Sorte, PJeu)
                                       connexion (sans boite) ; Sorte 0 mot
                                       de passe, 1 clef (PSecret : 32
@@ -95,7 +107,9 @@ Library GAMENET;
   Types rendus par GnNext : $90 salons, $91 salon rejoint, $92 etat du
   salon, $93 joueur parti, $94 debut de partie, $9F erreur, $A0 paquet
   de jeu, $A2 statistiques recues, $A3 message, $A4 classement, $8F fin
-  (le serveur ferme), $83 refus.
+  (le serveur ferme), $83 refus. Les trames $90 (liste des salons)
+  arrivees pendant la boite servent a la liste et ne vont pas dans la
+  file du jeu. Un salon a de 2 a 8 places (8 : Lorenzo Kart).
 
   Fichiers : C:\GAMENET.INI retient serveur, port, joueur, fichier de
   clef et la case des statistiques (jamais le mot de passe) ;
@@ -108,7 +122,8 @@ Const
   RxCap = 4096;
   EvCap = 16384;
   MaxFrame = 1024;
-  MaxSl = 6;                 { places d'un salon (6 : Immopolis) }
+  MaxSl = 8;                 { places d'un salon (8 : Lorenzo Kart ; 6 : Immopolis) }
+  MaxRm = 24;                { salons de la liste (LIST) }
   DefPort = 7700;
   PwIterMax = 1000000;
   { etats }
@@ -158,6 +173,10 @@ Type
     EvHead, EvLen, EvCount : LongInt;
     TPing, PingMs : LongInt;
     Orphan : Boolean;
+    { liste des salons du jeu (reponse ROOMS a GnList) }
+    NRm, RmSeq : LongInt;
+    RmId : Array[0..MaxRm - 1] Of LongInt;
+    RmTxt : Array[0..MaxRm - 1] Of String[60];
   End;
 
 Function DosSleep(Ms : LongInt) : LongInt; External 'DOSCALLS';
@@ -185,6 +204,7 @@ Function GmExport(PPath : LongInt) : LongInt; External 'GAMERS' Name 'GMEXPORT';
 Var
   Dummy : LongInt;
   NetReady : Boolean;
+  LobbyOpen : Boolean;       { boite GnLobby ouverte : les listes de salons lui sont gardees }
   Hs : Array[0..MaxH - 1] Of THand;
   ZBuf : Array[0..299] Of Byte;
   RndPool : Array[0..15] Of LongInt;
@@ -646,7 +666,7 @@ End;
 
 { une trame complete arrivee sur une connexion prete (fil de PM) }
 Procedure Frame(I, T : LongInt; P : PBytes; N : LongInt);
-Var R : TRd; K, V : LongInt; S : String;
+Var R : TRd; K, V, J, Np, Mx, Rs : LongInt; S, Nm, Hn : String;
 Begin
   RdInit(R, P, N);
   With Hs[I] Do
@@ -688,6 +708,27 @@ Begin
             Present[K] := RB(R); Names[K] := RStr(R);
             If Present[K] <> 0 Then Inc(NPl);
           End;
+        End;
+      rRooms :
+        Begin
+          { liste des salons : n, puis salon (2), jeu, nom, joueurs, places,
+            etat (1 : partie commencee), hote ; gardee pour la boite }
+          V := RB(R);
+          If V > MaxRm Then V := MaxRm;
+          NRm := 0;
+          For K := 0 To V - 1 Do
+          Begin
+            J := R16(R); S := RStr(R); Nm := RStr(R); Np := RB(R); Mx := RB(R); Rs := RB(R); Hn := RStr(R);
+            If R.Bad Then Break;
+            RmId[NRm] := J;
+            If Nm = '' Then Nm := 'Partie de ' + Hn;
+            S := IStr(J) + ' ' + IStr(Np) + '/' + IStr(Mx) + ' ' + Nm;
+            If Rs <> 0 Then S := S + ' (en jeu)';
+            RmTxt[NRm] := Copy(S, 1, 60);
+            Inc(NRm);
+          End;
+          Inc(RmSeq);
+          If LobbyOpen Then Exit;
         End;
       rPeerLeft :
         Begin
@@ -1149,7 +1190,7 @@ Begin
   GnCreate := -1;
   If Not Valid(H) Then Exit;
   If (MaxP < 2) Or (MaxP > MaxSl) Then MaxP := 2;
-  OInit(mCreate); OStr(Hs[H - 1].Game); OStr(Copy(GetZ(PName), 1, 24)); OB_(MaxP);
+  OInit(mCreate); OStr(Hs[H - 1].Game); OStr(Copy(GetZ(PName), 1, 32)); OB_(MaxP);
   If OSend(H - 1) Then GnCreate := 0;
 End;
 
@@ -1389,11 +1430,13 @@ End;
 { ==================================================================== }
 
 Const
-  WM_COMMAND = $0020; WM_PAINT = $0023; WM_TIMER = $0024; WM_CLOSE = $0029; WM_CHAR = $007A;
+  WM_COMMAND = $0020; WM_PAINT = $0023; WM_TIMER = $0024; WM_CLOSE = $0029; WM_CONTROL = $0030; WM_CHAR = $007A;
   FCF_TITLEBAR = 1; FCF_SYSMENU = 2; FCF_DLGBORDER = $100;
   HWND_DESKTOP = 1; HWND_TOP = 3;
   SWP_SIZE = 1; SWP_MOVE = 2; SWP_ZORDER = 4; SWP_SHOW = 8; SWP_ACTIVATE = $80;
-  WC_BUTTON = $FFFF0003; WC_STATIC = $FFFF0005; WC_ENTRYFIELD = $FFFF0006;
+  WC_BUTTON = $FFFF0003; WC_STATIC = $FFFF0005; WC_ENTRYFIELD = $FFFF0006; WC_LISTBOX = $FFFF0007;
+  LM_INSERTITEM = $0161; LM_SELECTITEM = $0164; LM_QUERYSELECTION = $0165; LM_DELETEALL = $016E;
+  LN_SELECT = 1; LN_ENTER = 5;
   WS_VISIBLE = $80000000; WS_TABSTOP = $00020000;
   BS_PUSHBUTTON = 0; BS_AUTOCHECKBOX = 2; BS_DEFAULT = $0400;
   SS_TEXT = 1; DT_VCENTER = $0400; DT_WORDBREAK = $4000;
@@ -1406,7 +1449,8 @@ Const
   cSilver = 15;
   idHost = 301; idPort = 302; idUser = 303; idPass = 304; idKeyF = 305; idStats = 306; idRoom = 307;
   idStatus = 308; idQuick = 311; idNew = 312; idJoin = 313; idCancel = 314;
-  LbW = 440; LbH_ = 356;
+  idList = 315; idListLbl = 316; idRefresh = 317;
+  LbW = 620; LbH_ = 356;
 
 Function WinRegisterClass(Hab, PName, Proc, Style, Cb : LongInt) : LongInt; External 'PMWIN';
 Function WinCreateStdWindow(HPar, Style, PFl, PCls, PTitle, CStyle, Hmod, Id, PClient : LongInt) : LongInt;
@@ -1441,6 +1485,10 @@ Var
   LbFr, LbCl, LbOwner, LbConn, LbMode, LbErrSeq, LbRes, LbMax, NLbCtl : LongInt;
   LbDone, LbSent, LbStatsDone, LbInRoom : Boolean;
   LbGame : String[16];
+  LbName : String[32];                { nom du salon cree par Nouveau salon (GnLobbyEx) }
+  LbListKind, LbRmSeq, LbListT, NLbRm : LongInt;  { liste : 0 salons, 1 joueurs du salon }
+  LbRmId : Array[0..MaxRm - 1] Of LongInt;
+  LbListSig : String;
   LbTitle : String[60];
   LbCtl : Array[0..15] Of LongInt;
   LbKey : TB32;
@@ -1611,6 +1659,64 @@ Begin
   Dummy := WinEnableWindow(DItem(idQuick), E);
   Dummy := WinEnableWindow(DItem(idNew), E);
   Dummy := WinEnableWindow(DItem(idJoin), E);
+  Dummy := WinEnableWindow(DItem(idRefresh), E);
+End;
+
+{ liste de droite : salons ouverts du jeu (dans le hall) ou joueurs du
+  salon (dans un salon) ; remplie seulement quand elle change }
+Procedure LbFillRooms;
+Var K, Sel, Keep : LongInt; Hl : LongInt;
+Begin
+  If LbConn = 0 Then Exit;
+  Hl := DItem(idList);
+  With Hs[LbConn - 1] Do
+  Begin
+    If (LbListKind = 0) And (RmSeq = LbRmSeq) Then Exit;
+    Keep := -1;
+    Sel := WinSendMsg(Hl, LM_QUERYSELECTION, -1, 0);
+    If (LbListKind = 0) And (Sel >= 0) And (Sel < NLbRm) Then Keep := LbRmId[Sel];
+    If LbListKind <> 0 Then DSet(idListLbl, 'Salons ouverts :');
+    LbListKind := 0; LbRmSeq := RmSeq; LbListSig := '';
+    Dummy := WinSendMsg(Hl, LM_DELETEALL, 0, 0);
+    NLbRm := NRm;
+    For K := 0 To NRm - 1 Do
+    Begin
+      LbRmId[K] := RmId[K];
+      Dummy := WinSendMsg(Hl, LM_INSERTITEM, $FFFF, Z(RmTxt[K]));
+    End;
+    If NRm = 0 Then Dummy := WinSendMsg(Hl, LM_INSERTITEM, $FFFF, Z('(aucun salon ouvert pour ce jeu)'));
+    For K := 0 To NRm - 1 Do
+      If RmId[K] = Keep Then Dummy := WinSendMsg(Hl, LM_SELECTITEM, K, 1);
+  End;
+End;
+
+Procedure LbFillPlayers;
+Var K : LongInt; Hl : LongInt; S, Sig : String;
+Begin
+  If LbConn = 0 Then Exit;
+  Hl := DItem(idList);
+  With Hs[LbConn - 1] Do
+  Begin
+    Sig := IStr(RoomId) + ':' + IStr(HostSlot) + ':' + IStr(MaxPl);
+    For K := 0 To MaxPl - 1 Do
+      If (K < MaxSl) And (Present[K] <> 0) Then Sig := Sig + ',' + Copy(Names[K], 1, 12) Else Sig := Sig + ',-';
+    If (LbListKind = 1) And (Sig = LbListSig) Then Exit;
+    If LbListKind <> 1 Then DSet(idListLbl, 'Joueurs du salon n'#248' ' + IStr(RoomId) + ' :');
+    LbListKind := 1; LbListSig := Sig; NLbRm := 0;
+    Dummy := WinSendMsg(Hl, LM_DELETEALL, 0, 0);
+    For K := 0 To MaxPl - 1 Do
+      If K < MaxSl Then
+      Begin
+        If Present[K] <> 0 Then
+        Begin
+          S := IStr(K + 1) + '. ' + Copy(Names[K], 1, 24);
+          If K = HostSlot Then S := S + ' [h'#147'te]';
+          If K = Slot Then S := S + ' (vous)';
+        End
+        Else S := IStr(K + 1) + '. (place libre)';
+        Dummy := WinSendMsg(Hl, LM_INSERTITEM, $FFFF, Z(S));
+      End;
+  End;
 End;
 
 Procedure LbStart(Mode : LongInt);
@@ -1736,7 +1842,27 @@ Begin
     gsConnect : Status('Connexion au serveur de jeux ' + Hs[LbConn - 1].Host + '...');
     gsAuth : Status('Authentification de ' + Hs[LbConn - 1].User + '...');
     gsReady :
-      If (LbMode > 0) And Not LbSent Then
+      If (LbMode = 4) And Not LbSent Then
+      Begin
+        { Actualiser : la liste des salons seulement }
+        Dummy := GnList(LbConn);
+        LbListT := KTicks; LbMode := 0; LbSent := False;
+        Buttons(True);
+        If Hs[LbConn - 1].Guest <> 0 Then S := ' (invit'#130')' Else S := '';
+        Status('Connect'#130' en tant que ' + Hs[LbConn - 1].User + S + '. Choisissez un salon dans la liste (double-clic : ' +
+               'rejoindre), une partie rapide ou un nouveau salon.');
+      End
+      Else If LbMode = 0 Then
+      Begin
+        { dans le hall : la liste des salons se renouvelle toutes les 3 s }
+        LbFillRooms;
+        If KTicks - LbListT >= 3000 Then
+        Begin
+          LbListT := KTicks;
+          Dummy := GnList(LbConn);
+        End;
+      End
+      Else If (LbMode > 0) And Not LbSent Then
       Begin
         If (Not LbStatsDone) And (WinSendMsg(DItem(idStats), BM_QUERYCHECK, 0, 0) <> 0) Then
         Begin
@@ -1748,7 +1874,7 @@ Begin
         End;
         Case LbMode Of
           1 : Dummy := GnQuick(LbConn, LbMax);
-          2 : Dummy := GnCreate(LbConn, Z(''), LbMax);
+          2 : Dummy := GnCreate(LbConn, Z(LbName), LbMax);
           3 : Dummy := GnJoin(LbConn, SVal(DText(idRoom), 0));
         End;
         LbSent := True;
@@ -1777,6 +1903,7 @@ Begin
         If (Inf[2] = Inf[7]) And (Inf[3] >= 2) And (Inf[3] < Inf[4]) Then S := S + ' (Commencer : partir sans attendre)';
         Status(S);
         RoomButton(True, (Inf[2] = Inf[7]) And (Inf[3] >= 2));
+        LbFillPlayers;
       End;
     gsPlay :
       Begin
@@ -1811,6 +1938,22 @@ Begin
   Else If Vk = VK_ESC Then Dummy := WinPostMsg(LbCl, WM_COMMAND, idCancel, 0);
 End;
 
+{ clic dans la liste : le numero du salon passe dans la case ; double-clic
+  ou Entree : Rejoindre }
+Procedure LbListNote(Code : LongInt);
+Var Sel : LongInt;
+Begin
+  If LbListKind <> 0 Then Exit;
+  Sel := WinSendMsg(DItem(idList), LM_QUERYSELECTION, -1, 0);
+  If (Sel < 0) Or (Sel >= NLbRm) Then Exit;
+  DSet(idRoom, IStr(LbRmId[Sel]));
+  If Code = LN_ENTER Then
+    If (LbConn = 0) Or (GnState(LbConn) = gsReady) Then
+    Begin
+      LbStart(3);
+    End;
+End;
+
 Function LobbyProc(H, Msg_, Mp1, Mp2 : LongInt) : LongInt;
 Var Rc : Array[0..3] Of LongInt; Ps : LongInt;
 Begin
@@ -1825,11 +1968,16 @@ Begin
       End;
     WM_TIMER : LbTick;
     WM_CHAR : LbKeyDown(Mp1 And $FFFF, (Mp2 Shr 16) And $FFFF);
+    WM_CONTROL :
+      If (Mp1 And $FFFF) = idList Then
+        If (((Mp1 Shr 16) And $FFFF) = LN_SELECT) Or (((Mp1 Shr 16) And $FFFF) = LN_ENTER) Then
+          LbListNote((Mp1 Shr 16) And $FFFF);
     WM_COMMAND :
       Case Mp1 And $FFFF Of
         idQuick : LbStart(1);
         idNew : If LbInRoom Then Dummy := GnGo(LbConn) Else LbStart(2);
         idJoin : LbStart(3);
+        idRefresh : If Not LbInRoom Then LbStart(4);
         idCancel : LbCancel;
       End;
     WM_CLOSE : LbCancel;
@@ -1838,20 +1986,27 @@ Begin
   End;
 End;
 
-{ GnLobby : boite modale "Jouer en ligne". Rend la poignee de la
-  connexion quand la partie commence (etat gsPlay), 0 si le joueur annule. }
-Function GnLobby(HOwner, PGame, PTitle, MaxPl : LongInt) : LongInt;
+{ GnLobbyEx : boite modale "Jouer en ligne". Rend la poignee de la
+  connexion quand la partie commence (etat gsPlay), 0 si le joueur annule.
+  PRoom (0 permis) : nom du salon que cree le bouton Nouveau salon (par
+  exemple le circuit et le nombre de tours choisis par l'hote). La liste
+  de droite montre les salons ouverts du jeu (Actualiser, puis toutes les
+  3 s ; double-clic : rejoindre), puis les joueurs du salon. }
+Function GnLobbyEx(HOwner, PGame, PTitle, MaxPl, PRoom : LongInt) : LongInt;
 Var Fl, CX, CY, N : LongInt; Rc : Array[0..3] Of LongInt; Q : Array[0..7] Of LongInt; Hst, Prt, Usr, Kf, Sts : String;
 Begin
-  GnLobby := 0;
+  GnLobbyEx := 0;
   If LbFr <> 0 Then Exit;                        { une seule boite a la fois }
   LbGame := Copy(UpStr(Trim(GetZ(PGame))), 1, 16);
   LbTitle := Copy(Trim(GetZ(PTitle)), 1, 50);
   If LbTitle = '' Then LbTitle := LbGame;
+  LbName := '';
+  If PRoom <> 0 Then LbName := Copy(Trim(GetZ(PRoom)), 1, 32);
   If (MaxPl < 2) Or (MaxPl > MaxSl) Then MaxPl := 2;
   LbMax := MaxPl; LbOwner := HOwner;
   LbConn := 0; LbRes := 0; LbMode := 0; NLbCtl := 0;
   LbDone := False; LbSent := False; LbStatsDone := False; LbInRoom := False;
+  LbListKind := 0; LbRmSeq := -1; LbListT := 0; NLbRm := 0; LbListSig := '';
   IniPath := 'C:\GAMENET.INI';
   Hst := ''; Prt := IStr(DefPort); Usr := ''; Kf := ''; Sts := '1';
   If ReadText(IniPath, N) Then
@@ -1871,26 +2026,29 @@ Begin
     LbFr := 0;
     Exit;
   End;
-  If LbMax > 2 Then Lbl('Partie en ligne : ' + LbTitle + ' (2 '#133' ' + IStr(LbMax) + ' joueurs)', 12, 8, 416)
-  Else Lbl('Partie en ligne : ' + LbTitle + ' (' + IStr(LbMax) + ' joueurs)', 12, 8, 416);
-  Lbl('Serveur :', 12, 38, 116); Dummy := Entry(idHost, Hst, 130, 38, 200, 0);
-  Lbl('Port :', 340, 38, 44); Dummy := Entry(idPort, Prt, 384, 38, 46, 0);
-  Lbl('Joueur :', 12, 66, 116); Dummy := Entry(idUser, Usr, 130, 66, 200, 0);
-  Lbl('Mot de passe :', 12, 94, 116); Dummy := Entry(idPass, '', 130, 94, 200, ES_UNREADABLE);
-  Lbl('Clef (.GSK) :', 12, 122, 116); Dummy := Entry(idKeyF, Kf, 130, 122, 300, 0);
-  Dummy := Ctl(WC_STATIC, 'Sans mot de passe ni clef, vous jouez en invit'#130'. Le fichier .GSK est cr'#130#130 +
-               ' par le Serveur de jeux.', SS_TEXT Or DT_WORDBREAK, 12, 148, 416, 34, 0);
-  Dummy := Ctl(WC_BUTTON, 'Envoyer mes statistiques et troph'#130'es (GAMERS.DLL)', BS_AUTOCHECKBOX Or WS_TABSTOP,
-               12, 186, 416, 22, idStats);
+  LobbyOpen := True;
+  If LbMax > 2 Then Lbl('Partie en ligne : ' + LbTitle + ' (2 '#133' ' + IStr(LbMax) + ' joueurs)', 12, 8, 596)
+  Else Lbl('Partie en ligne : ' + LbTitle + ' (' + IStr(LbMax) + ' joueurs)', 12, 8, 596);
+  Lbl('Serveur :', 12, 38, 116); Dummy := Entry(idHost, Hst, 128, 38, 172, 0);
+  Lbl('Port :', 12, 66, 116); Dummy := Entry(idPort, Prt, 128, 66, 60, 0);
+  Lbl('Joueur :', 12, 94, 116); Dummy := Entry(idUser, Usr, 128, 94, 172, 0);
+  Lbl('Mot de passe :', 12, 122, 116); Dummy := Entry(idPass, '', 128, 122, 172, ES_UNREADABLE);
+  Lbl('Clef (.GSK) :', 12, 150, 116); Dummy := Entry(idKeyF, Kf, 128, 150, 172, 0);
+  Dummy := Ctl(WC_STATIC, 'Sans mot de passe ni clef : invit'#130' (clef .GSK : Serveur de jeux).',
+               SS_TEXT Or DT_WORDBREAK, 12, 176, 288, 34, 0);
+  Dummy := Ctl(WC_BUTTON, 'Envoyer mes statistiques', BS_AUTOCHECKBOX Or WS_TABSTOP, 12, 212, 288, 22, idStats);
   If Sts <> '0' Then Dummy := WinSendMsg(DItem(idStats), BM_SETCHECK, 1, 0);
-  Lbl('Salon n'#248' :', 12, 216, 116); Dummy := Entry(idRoom, '', 130, 216, 60, 0);
-  Lbl('(pour le bouton Rejoindre)', 200, 216, 228);
-  Dummy := Ctl(WC_STATIC, 'Choisissez une partie rapide, un nouveau salon ou un salon '#133' rejoindre.',
-               SS_TEXT Or DT_WORDBREAK, 12, 248, 416, 60, idStatus);
-  Dummy := Ctl(WC_BUTTON, 'Partie rapide', BS_PUSHBUTTON Or BS_DEFAULT Or WS_TABSTOP, 12, 318, 116, 28, idQuick);
-  Dummy := Ctl(WC_BUTTON, 'Nouveau salon', BS_PUSHBUTTON Or WS_TABSTOP, 136, 318, 116, 28, idNew);
-  Dummy := Ctl(WC_BUTTON, 'Rejoindre', BS_PUSHBUTTON Or WS_TABSTOP, 260, 318, 84, 28, idJoin);
-  Dummy := Ctl(WC_BUTTON, 'Annuler', BS_PUSHBUTTON Or WS_TABSTOP, 352, 318, 76, 28, idCancel);
+  Lbl('Salon n'#248' :', 12, 240, 116); Dummy := Entry(idRoom, '', 128, 240, 60, 0);
+  Lbl('(ou la liste)', 196, 240, 104);
+  Dummy := Ctl(WC_STATIC, 'Salons ouverts :', SS_TEXT Or DT_VCENTER, 312, 38, 296, 22, idListLbl);
+  Dummy := Ctl(WC_LISTBOX, '', WS_TABSTOP, 312, 62, 296, 200, idList);
+  Dummy := Ctl(WC_STATIC, 'Choisissez une partie rapide, un nouveau salon ou un salon '#133' rejoindre (Actualiser : ' +
+               'liste des salons du serveur).', SS_TEXT Or DT_WORDBREAK, 12, 270, 596, 44, idStatus);
+  Dummy := Ctl(WC_BUTTON, 'Partie rapide', BS_PUSHBUTTON Or BS_DEFAULT Or WS_TABSTOP, 12, 320, 110, 28, idQuick);
+  Dummy := Ctl(WC_BUTTON, 'Nouveau salon', BS_PUSHBUTTON Or WS_TABSTOP, 128, 320, 116, 28, idNew);
+  Dummy := Ctl(WC_BUTTON, 'Rejoindre', BS_PUSHBUTTON Or WS_TABSTOP, 250, 320, 90, 28, idJoin);
+  Dummy := Ctl(WC_BUTTON, 'Actualiser', BS_PUSHBUTTON Or WS_TABSTOP, 346, 320, 90, 28, idRefresh);
+  Dummy := Ctl(WC_BUTTON, 'Annuler', BS_PUSHBUTTON Or WS_TABSTOP, 528, 320, 80, 28, idCancel);
   Rc[0] := 0; Rc[1] := 0; Rc[2] := LbW; Rc[3] := LbH_;
   Dummy := WinCalcFrameRect(LbFr, LongInt(@Rc), 0);
   CX := WinQuerySysValue(HWND_DESKTOP, SV_CXSCREEN); CY := WinQuerySysValue(HWND_DESKTOP, SV_CYSCREEN);
@@ -1917,8 +2075,14 @@ Begin
   If HOwner <> 0 Then Dummy := WinEnableWindow(HOwner, 1);
   Dummy := WinDestroyWindow(LbFr);
   LbFr := 0; LbCl := 0; NLbCtl := 0;
+  LobbyOpen := False;
   If HOwner <> 0 Then Dummy := WinSetActiveWindow(HWND_DESKTOP, HOwner);
-  GnLobby := LbRes;
+  GnLobbyEx := LbRes;
+End;
+
+Function GnLobby(HOwner, PGame, PTitle, MaxPl : LongInt) : LongInt;
+Begin
+  GnLobby := GnLobbyEx(HOwner, PGame, PTitle, MaxPl, 0);
 End;
 
 exports
@@ -1944,9 +2108,10 @@ exports
   GnClose Index 20 Name 'GNCLOSE',
   GnTop Index 21 Name 'GNTOP',
   GnLobby Index 22 Name 'GNLOBBY',
+  GnLobbyEx Index 23 Name 'GNLOBBYEX',
   GnThread Index 90 Name 'GNTHREAD',
   LobbyProc Index 91 Name 'LOBBYPROC';
 
 BEGIN
-  NetReady := False; LbFr := 0; LbCl := 0; RndCtr := 0;
+  NetReady := False; LbFr := 0; LbCl := 0; RndCtr := 0; LobbyOpen := False;
 END.

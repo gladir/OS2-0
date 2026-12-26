@@ -3041,8 +3041,21 @@ traditionnels, composant Jeux de l'installation) :
   fin (D, menu Partie, ou LORENZOK /DEMO), son et musique en option
   (MDM.DLL, menu Options, /NOSOUND), manette par GAMEPAD.DLL avec
   vibrations (menu Manette). Records et options dans LORENZOK.INI.
-  /SEED:n, /NOSOUND, /DEMO, /VITE:n, /CIRCUIT:n, /NOINI, /TEST (41
-  essais sur COM1).
+  /SEED:n, /NOSOUND, /DEMO, /VITE:n, /CIRCUIT:n, /NOINI, /AUTO, /TEST
+  (41 essais sur COM1).
+  Nouveau (demande 231) : course en reseau de 2 a 8 joueurs par le
+  Serveur de jeux (Partie -> Jouer en reseau..., ou "En reseau" au
+  titre ; jeu LORENZOK). Boite des reglages : pilote et, pour l'hote,
+  circuit, tours (1 a 9), cylindree, places du salon et places vides
+  prises par l'ordinateur ; puis boite Jouer en ligne de GAMENET.DLL
+  avec la liste des salons ouverts. Salle d'attente, depart synchronise
+  (compte a rebours de 3 s). Le poste de l'hote simule toute la course
+  (karts, IA, objets, collisions, classement) ; les invites envoient
+  leurs commandes, prevoient leur kart et voient les autres karts
+  interpoles. Classement final commun, resultat au serveur. Un invite
+  qui part est remplace par l'ordinateur ; si l'hote part, la course
+  s'arrete chez les autres. T : message aux joueurs ; Echap : quitter.
+  /AUTO : en reseau, l'ordinateur conduit le kart du joueur (essais).
   ZeroSpace (SPACE.EXE) : "L'espace est sans limites, la survie ne
   l'est pas." Combat de vaisseaux vu de dessus dans une arene sans
   friction. Huit vaisseaux (Falcon, Interceptor, Spectre, Titan,
@@ -4292,6 +4305,15 @@ ZeroSpace (ZEROSPAC) se joue aussi en ligne, de 2 a 6 joueurs par salon
 l'etat, et un joueur qui quitte y est remplace par un robot.
 Hockey (HOCKEY) se joue aussi en ligne a deux (treize jeux connus du
 serveur) ; l'hote simule le match et l'invite envoie ses commandes.
+Nouveau (demande 231) : Lorenzo Kart (LORENZOK) se joue en reseau de
+2 a 8 joueurs (quatorze jeux connus du serveur) ; un salon peut
+maintenant avoir jusqu'a 8 places. L'hote simule la course, le serveur
+ne fait que relayer. La boite Jouer en ligne de GAMENET.DLL montre la
+liste des salons ouverts du jeu (numero, joueurs/places, nom ; bouton
+Actualiser, Entree sur un salon pour le rejoindre). Nouvelle fonction
+GnLobbyEx : comme GnLobby, avec le nom du salon cree. Corrige : a plus
+de deux joueurs et a pointage egal, un joueur encore connecte passe
+avant un joueur parti (forfait).
   OS2PC APPS\GAMESRV.PAS                    -> GAMESRV.EXE
   OS2PC DLL\GAMENET.PAS                     -> GAMENET.DLL
 
