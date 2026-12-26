@@ -16,6 +16,7 @@
     Systemes de fichiers   FAT16, HPFS, NTFS, FAT32, Routeur IFS
     Applications  Application DOS, Application OS/2 32 bits, OS/2 1.x (NE),
                   Application Windows 3.x (WIN-OS/2),
+                  Application Linux (ELF, couche ELFRUN.EXE),
                   Programmes compresses (format OS2Z de MKZEXE)
     Serveur       Pile TCP/IP, Services reseau (WEBSRV, SSHSRV, RDPSRV,
                   ZEROSMB, FTPSRV, GITSRV, GOPHSRV)
@@ -391,7 +392,7 @@ Begin
   ArCmd('B|376|132|118|67|Y|Fichiers|HPFS.IFS (43)|NTFS, FAT32|SMB, VBOXSF');
   ArCmd('B|498|132|118|67|P|Multim'#130'dia|MDM, OPENGL|3 pilotes son|GAMEPAD CAMERA');
   ArCmd('Z|4|208|624|103|R|OS2KRNL : noyau 32 bits en anneau 0, PE charg'#130' '#133' 00100000h');
-  ArCmd('B|10|226|118|82|R|Chargeurs|PE (OS2PC)|LX (OS/2 2.x)|NE 16 bits|DOS .COM/.EXE');
+  ArCmd('B|10|226|118|82|R|Chargeurs|PE (OS2PC)|LX (OS/2 2.x)|NE, ELF Linux|DOS .COM/.EXE');
   ArCmd('B|132|226|118|82|M|T'#131'ches|128 t'#131'ches|64 processus|100 Hz, 30 ms|16 sessions');
   ArCmd('B|254|226|118|82|B|M'#130'moire|pages de 4 Mo|PDE 1 : 4 Mo|tas KAlloc|PAlloc >16 Mo');
   ArCmd('B|376|226|118|82|Y|Disques, IFS|ATA AHCI BIOS|CD ISO 9660|disquette FAT|appels FS_*');
@@ -621,7 +622,7 @@ Begin
   ArCmd('+|144 noms Win32 (CreateFileA, ReadFile, CreateProcessA...), les Krn* et FSH_*|ResolveImpo' +
     'rt : noyau, puis la DLL nomm'#130'e ; W32GUI.DLL (Graph) : DLL d''abord|r'#130'gion 00800000h-00FFFFFFh ' +
     ': base pr'#130'f'#130'r'#130'e, sinon 64 Ko libres + .reloc');
-  ArCmd('+|pleine : PAlloc au-dessus de 16 Mo ; recherche LIBPATH, C:\, C:\DLL, PATH|une seule copi' +
+  ArCmd('+|pleine : PAlloc au-dessus de 16 Mo ; r'#130'p. du EXE, LIBPATH, C:\, \DLL, PATH|une seule copi' +
     'e par DLL : donn'#130'es globales partag'#130'es par tous les processus');
   ArCmd('D|P|159|89|159|96');
   ArCmd('D|P|473|89|473|96');
@@ -640,9 +641,9 @@ Begin
   ArCmd('N|6|54|2');
   ArCmd('L|32|54|X|LoadProgram : PE '#133' 00400000h ; > 4 Mo : .reloc');
   ArCmd('N|6|82|3');
-  ArCmd('L|32|82|X|chaque DLL : d'#130'j'#133' dans la table ?');
+  ArCmd('L|32|82|X|chaque DLL : d'#130'j'#133' charg'#130'e (sauf recompil'#130'e) ?');
   ArCmd('N|6|110|4');
-  ArCmd('L|32|110|X|FindLibrary : LIBPATH, C:\, C:\DLL, PATH');
+  ArCmd('L|32|110|X|FindLibrary : r'#130'p. EXE, LIBPATH, C:\, \DLL, PATH');
   ArCmd('N|6|138|5');
   ArCmd('L|32|138|X|base pr'#130'f'#130'r'#130'e, sinon 64 Ko libres');
   ArCmd('N|6|166|6');
@@ -656,7 +657,7 @@ Begin
   ArCmd('N|6|278|10');
   ArCmd('L|32|278|X|IAT : CALL [IAT] direct, m'#136'me anneau');
   ArCmd('N|6|306|11');
-  ArCmd('L|32|306|X|point d''entr'#130'e de la DLL appel'#130);
+  ArCmd('L|32|306|X|point d''entr'#130'e (instance, 1, 0) appel'#130);
   ArCmd('N|6|334|12');
   ArCmd('L|32|334|X|LX : EXEPACK, _DLL_InitTerm');
   ArCmd('N|6|362|13');
@@ -869,7 +870,7 @@ Begin
   ArCmd('N|6|132|5');
   ArCmd('L|32|132|X|LX : OS/2 2.x ou OS2PC -COS2LX ; FS = TIB');
   ArCmd('N|6|159|6');
-  ArCmd('L|32|159|X|NE 16 bits -> NeLoadExe ; DOS -> VDM');
+  ArCmd('L|32|159|X|NE -> NeLoadExe ; DOS -> VDM ; ELF -> ELFRUN');
   ArCmd('N|6|186|7');
   ArCmd('L|32|186|X|PDE 1 (4 Mo) ; PE, LX > 4 Mo : adr. physique');
   ArCmd('N|6|213|8');
@@ -1114,7 +1115,7 @@ Begin
 End;
 
 Const
-  NVues = 27;
+  NVues = 28;
 
 { 23. Systemes de fichiers : FAT32 }
 Procedure Vue23;
@@ -1148,11 +1149,11 @@ End;
 Procedure Vue24;
 Begin
   ArCmd('H|Jeux en ligne : Serveur de jeux (GAMESRV) et GAMENET.DLL');
-  ArCmd('B|6|22|196|82|B|Poste A : le jeu (BLOX)|Partie > Jouer en ligne|GnLobby : bo'#140'te modale|minuterie : GnSend et|  GnNext (sans attente)');
+  ArCmd('B|6|22|196|82|B|Poste A : le jeu (BLOX)|Partie > Jouer en ligne|GnLobby(Ex) : bo'#140'te|minuterie : GnSend et|  GnNext (sans attente)');
   ArCmd('B|6|127|196|97|T|GAMENET.DLL (poste A)|DosLoadModule (jeu)|connexion : sa t'#131'che|  (PBKDF2, DosSleep 0)|puis select de 0 ms,|  file de 16 Ko');
   ArCmd('B|430|22|196|82|B|Poste B : le m'#136'me jeu|m'#136'me graine : m'#136'mes|  briques, m'#136'mes pi'#138'ces|puits de l''adversaire|  en direct (paquet S)');
   ArCmd('B|430|127|196|97|T|GAMENET.DLL (poste B)|C:\GAMENET.INI : serveur|  port, joueur, clef|  (pas le mot de passe)|GnSyncStats : envoie|  GAMERS.DLL (GmExport)');
-  ArCmd('B|218|22|196|187|M|GAMESRV.EXE|fen'#136'tre PM (arbre)|+ t'#131'che du serveur|select 50 ms|tout non bloquant|32 connexions|salons de 2 '#133' 4|DATA relay'#130' tel quel|120 paquets/s/joueur|tampons 2 Ko et 8 Ko');
+  ArCmd('B|218|22|196|187|M|GAMESRV.EXE|fen'#136'tre PM (arbre)|+ t'#131'che du serveur|select 50 ms|tout non bloquant|32 connexions|salons de 2 '#133' 8|DATA relay'#130' tel quel|120 paquets/s/joueur|tampons 2 Ko et 8 Ko');
   ArCmd('+|RUN=GAMESRV /START /MIN|fermer = serveur arr'#136't'#130);
   ArCmd('A|B|104|104|104|127');
   ArCmd('A|B|528|104|528|127');
@@ -1238,6 +1239,31 @@ Begin
     'g'#130'n'#130'ral et num'#130'rique mis '#133' 0 dB une fois ; sources analogiques : la carte');
 End;
 
+{ 28. Applications : Application Linux (ELFRUN.PAS, partie 13h de
+  KERNEL/OS2KRNL.PAS : ElfLaunch, KrnTaskCtl 133 ; demande 230) }
+Procedure Vue28;
+Begin
+  ArCmd('H|Application Linux (ELF x86-64 ou i386) : ELFRUN.EXE');
+  ArCmd('B|6|22|196|97|B|Programme Linux|ELF 64 bits x86-64|ELF 32 bits i386|li'#130' statiquement|ex. DEV-COOLS\BINLINUX');
+  ArCmd('B|214|22|196|97|M|Lancement|CMD, Bash, NC, EXPLORER|bureau, DosExecPgm|LoadProgram : 7Fh ELF|  -> ElfLaunch (13h)');
+  ArCmd('B|422|22|204|97|R|Noyau : partie 13h|FindProgram ELFRUN.EXE|ELFRUN prog arguments|KrnTaskCtl 133 :|  redirections (isatty)');
+  ArCmd('A|K|202|70|214|70');
+  ArCmd('A|K|410|70|422|70');
+  ArCmd('B|6|127|620|97|N|ELFRUN.EXE : processeur x86-64 interpr'#130't'#130', '#130'crit en Pascal');
+  ArCmd('+|segments PT_LOAD sous 4 Go ; brk ; mmap 40000000h ; pile 8 Mo sous 7FFF0000h');
+  ArCmd('+|pages de 4 Ko prises '#133' la demande (table '#133' 2 niveaux), indicateurs paresseux');
+  ArCmd('+|entiers, SSE, SSE2, x87 (fonctions difficiles : x87 h'#147'te) ; i386 : INT 80h');
+  ArCmd('+|tables d''op'#130'rations (OpTab, OpTab2) ; ~1,7 M instructions/s dans QEMU');
+  ArCmd('A|R|524|119|524|127');
+  ArCmd('B|6|232|306|113|G|Appels syst'#138'me de Linux|read, write, openat, stat, getdents|  -> CreateFileA, ReadFile...|' +
+    'mmap, brk, clock_gettime, uname|fork, execve : imit'#130's (vfork)|  -> DosExecPgm, wait4');
+  ArCmd('B|320|232|306|113|O|Signaux et fin|SIGFPE, SIGSEGV : trame de Linux|  (exceptions de Free Pascal)|' +
+    'kill, tgkill : abort -> SIGABRT|code de sortie = exit_group|dynamique (PT_INTERP) : refus, 126');
+  ArCmd('A|N|159|224|159|232');
+  ArCmd('A|N|473|224|473|232');
+  ArCmd('L|6|374|K|ELFRUN /INFO : en-t'#136'te ELF ; /TRACE : appels syst'#138'me ; /TEST : essais (COM1)');
+End;
+
 Procedure Vue(N : LongInt);
 Begin
   Case N Of
@@ -1268,6 +1294,7 @@ Begin
     25 : Vue25;
     26 : Vue26;
     27 : Vue27;
+    28 : Vue28;
   End;
 End;
 
@@ -1302,6 +1329,7 @@ Begin
     25 : VueNom := 'Programmes compress'#130's';
     26 : VueNom := 'Application Windows 3.x';
     27 : VueNom := 'Son (MDM.DLL)';
+    28 : VueNom := 'Application Linux (ELF)';
   End;
 End;
 
@@ -1336,6 +1364,7 @@ Begin
     25 : VueMenu := 'Applications';
     26 : VueMenu := 'Applications';
     27 : VueMenu := 'DLL';
+    28 : VueMenu := 'Applications';
   End;
 End;
 
@@ -1535,6 +1564,7 @@ Begin
   MAdd(cmVue + 16, '~Application OS/2 32 bits');
   MAdd(cmVue + 17, '~Application OS/2 1.x');
   MAdd(cmVue + 26, 'Application ~Windows 3.x');
+  MAdd(cmVue + 28, 'Application ~Linux (ELF)');
   MAdd(0, '');
   MAdd(cmVue + 25, 'Programmes ~compress'#130's');
   MSubEnd;

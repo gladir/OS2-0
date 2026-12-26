@@ -30,6 +30,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               ASTROMAN.EXE, REVES.EXE (et REVE.TXT), CROSSGEN.EXE, GSODOKU.EXE, MAKEMAZE.EXE,
               FRACTAL.EXE, VOITURE.EXE, FLIGHT.EXE (et FLIGHT\*.FLT),
               CUISINE.EXE, MARIAGE.EXE, CADBLOC.EXE (et CADBLOC\*.*), GEIGER.EXE,
+              PISCINE.EXE (et PISCINE\*.PSC),
               CARTOGRA.EXE, CARTPROC.EXE (cartes : CARTOGRA.PAK, sur
               OS2INST.ISO seulement),
               ML.EXE, ASM68.EXE, ASM8080.EXE, ASMZ80.EXE, ASM6502.EXE, ASMZ8000.EXE,
@@ -191,6 +192,7 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC APPS\CUISINE.PAS                    -> CUISINE.EXE (Cuisiner, recettes de cuisine)
   OS2PC APPS\MARIAGE.PAS                    -> MARIAGE.EXE (Mariage, planification d'un mariage)
   OS2PC APPS\CADBLOC.PAS                    -> CADBLOC.EXE (Cadre de Bloc, briques en 3D)
+  OS2PC APPS\PISCINE.PAS                    -> PISCINE.EXE (Piscine, vue aerienne et entretien)
   OS2PC APPS\GEIGER.PAS                     -> GEIGER.EXE (Compteur Geiger, dossier Urgence)
   OS2PC APPS\CARTOGRA.PAS                   -> CARTOGRA.EXE (Cartographium, SIG)
   OS2PC APPS\CARTPROC.PAS                   -> CARTPROC.EXE (Cartographium - traitements)
@@ -739,7 +741,8 @@ chaine1==chaine2, IF [NOT] EXIST fichier, LIBPATH (sans parametre :
 afficher ; LIBPATH = C:\;C:\OS2\DLL : changer le chemin des DLL du
 noyau) et LOADHIGH ou LH (lance le programme ; /L et /S sont ignores).
 KEYS ON | OFF | LIST regle le rappel des commandes de l'editeur de ligne
-(fleches haut et bas, 16 lignes ; F3 redonne la derniere ligne).
+(fleches haut et bas, 64 lignes depuis la demande 234 ; F3 redonne la
+derniere ligne ; HISTORY de CMD.EXE affiche et modifie l'historique).
 
 LABEL, JOIN et FSACCESS
 -----------------------
@@ -1752,6 +1755,35 @@ CMD.EXE : %VARIABLE% a l'invite et avec CMD /C (nouveau)
 Les %VARIABLE% sont maintenant remplacees aussi a l'invite et dans
 CMD /C (avant : seulement dans les fichiers de commandes) : ECHO %PATH%,
 et les scripts npm de style Windows (echo %npm_package_name%).
+
+CMD.EXE : ALIAS et UNALIAS (nouveau, demande 233)
+-------------------------------------------------
+Comme dans 4DOS : ALIAS [/P] [/R fichier...] [nom[=][valeur]] et
+UNALIAS [/Q] [/R fichier...] nom... | *. ALIAS seul : liste triee
+nom=valeur (/P : pause par page) ; ALIAS nom : la valeur ; ALIAS nom= ou
+UNALIAS nom : supprimer ; /R : lignes nom=valeur d'un fichier (lignes
+vides et commentaires ; # REM :: ignores). Quand le premier mot d'une
+commande est un alias (invite, CMD /C, fichiers .CMD, apres & && ||, IF,
+FOR, a droite d'un |), il est remplace par sa valeur : %1 a %9 (%0 : le
+nom), %& ou %* (tous), %n& (n et suivants), %% (un %) ; les parametres
+non utilises suivent ; redirections et tubes restent a la fin. Plusieurs
+commandes : ALIAS CC=`CLS & DIR /W` (accents graves) ou ^&. Un alias ne
+se remplace pas lui-meme (ALIAS DIR=DIR /P), 8 niveaux au plus ; *DIR :
+sans alias. Alias predefinis : EXCEL=EXCELSIO, WORD=WORDIUM, ..=CD ..,
+...=CD ..\.. ; puis le fichier de la variable ALIASFILE, sinon
+C:\ALIAS.LST (ALIAS > C:\ALIAS.LST garde les alias de la session).
+
+CMD.EXE : HISTORY (nouveau, demande 234)
+----------------------------------------
+HISTORY [/A commande] [/F] [/P] [/R fichier] : l'historique est celui
+des fleches haut et bas (editeur de ligne du noyau, 64 lignes, commun aux
+sessions en mode texte). Seul : la liste (/P : pause par page) ; /A
+ajoute une commande ; /F efface ; /R ajoute les lignes d'un fichier
+(HISTORY > F puis HISTORY /R F). KrnTaskCtl 98 : P1 = -2 ajoute une
+ligne, -3 vide l'historique.
+Corrige : dans une fenetre OS/2 et en plein ecran, les commandes
+internes se redirigent maintenant (SET | FIND "PATH", VER > F,
+HISTORY | FIND "DIR") ; avant, seule la console serie redirigeait.
 
 Souris (carnet Souris - Parametres)
 -----------------------------------
@@ -3009,8 +3041,21 @@ traditionnels, composant Jeux de l'installation) :
   fin (D, menu Partie, ou LORENZOK /DEMO), son et musique en option
   (MDM.DLL, menu Options, /NOSOUND), manette par GAMEPAD.DLL avec
   vibrations (menu Manette). Records et options dans LORENZOK.INI.
-  /SEED:n, /NOSOUND, /DEMO, /VITE:n, /CIRCUIT:n, /NOINI, /TEST (41
-  essais sur COM1).
+  /SEED:n, /NOSOUND, /DEMO, /VITE:n, /CIRCUIT:n, /NOINI, /AUTO, /TEST
+  (41 essais sur COM1).
+  Nouveau (demande 231) : course en reseau de 2 a 8 joueurs par le
+  Serveur de jeux (Partie -> Jouer en reseau..., ou "En reseau" au
+  titre ; jeu LORENZOK). Boite des reglages : pilote et, pour l'hote,
+  circuit, tours (1 a 9), cylindree, places du salon et places vides
+  prises par l'ordinateur ; puis boite Jouer en ligne de GAMENET.DLL
+  avec la liste des salons ouverts. Salle d'attente, depart synchronise
+  (compte a rebours de 3 s). Le poste de l'hote simule toute la course
+  (karts, IA, objets, collisions, classement) ; les invites envoient
+  leurs commandes, prevoient leur kart et voient les autres karts
+  interpoles. Classement final commun, resultat au serveur. Un invite
+  qui part est remplace par l'ordinateur ; si l'hote part, la course
+  s'arrete chez les autres. T : message aux joueurs ; Echap : quitter.
+  /AUTO : en reseau, l'ordinateur conduit le kart du joueur (essais).
   ZeroSpace (SPACE.EXE) : "L'espace est sans limites, la survie ne
   l'est pas." Combat de vaisseaux vu de dessus dans une arene sans
   friction. Huit vaisseaux (Falcon, Interceptor, Spectre, Titan,
@@ -4260,6 +4305,15 @@ ZeroSpace (ZEROSPAC) se joue aussi en ligne, de 2 a 6 joueurs par salon
 l'etat, et un joueur qui quitte y est remplace par un robot.
 Hockey (HOCKEY) se joue aussi en ligne a deux (treize jeux connus du
 serveur) ; l'hote simule le match et l'invite envoie ses commandes.
+Nouveau (demande 231) : Lorenzo Kart (LORENZOK) se joue en reseau de
+2 a 8 joueurs (quatorze jeux connus du serveur) ; un salon peut
+maintenant avoir jusqu'a 8 places. L'hote simule la course, le serveur
+ne fait que relayer. La boite Jouer en ligne de GAMENET.DLL montre la
+liste des salons ouverts du jeu (numero, joueurs/places, nom ; bouton
+Actualiser, Entree sur un salon pour le rejoindre). Nouvelle fonction
+GnLobbyEx : comme GnLobby, avec le nom du salon cree. Corrige : a plus
+de deux joueurs et a pointage egal, un joueur encore connecte passe
+avant un joueur parti (forfait).
   OS2PC APPS\GAMESRV.PAS                    -> GAMESRV.EXE
   OS2PC DLL\GAMENET.PAS                     -> GAMENET.DLL
 
@@ -4940,6 +4994,7 @@ chacun est dans le repertoire de son application.
   C:\MATH       Math        CALCUL.M, ALGEBRE.M, GRAPHES.NB
   C:\STORMVW    StormView   sequences .SVR, grilles QC_*.ASC, QC_ASC.LST
   C:\CADBLOC    Cadre de Bloc  pieces .DAT, PARTS.LST, LDCONFIG.LDR, plans .LDR .MPD
+  C:\PISCINE    Piscine     HORSTERR.PSC, CREUSEE.PSC, OVALE.PSC
   C:\CARTOGRA   Cartographium  48 projets .QGS, couches .GJS, SOURCES.TXT
                 (CARTOGRA.PAK du CD-ROM d'installation, deplie par INSTALL)
   C:\ASMDEV     Assembler Developer  30 exemples (11 processeurs)
@@ -5612,7 +5667,8 @@ Warp. Bureau - Productivite - Calculatrice (ou CALC a l'invite).
     Ctrl+R, Ctrl+M, Ctrl+P (memoire), Ctrl+C (copier), Ctrl+V (coller :
     le texte est tape touche par touche) ;
   - menus Edition (Copier, Coller), Affichage (Standard, Scientifique,
-    Financier, Programmeur), Aide (Index de l'aide, A propos) ;
+    Financier, Programmeur, Romain, Grands nombres), Aide (Index de
+    l'aide, A propos) ;
     presse-papiers de PM (CF_TEXT) ;
   - separateur decimal du carnet Pays (sDecimal), langue de LANGUAGE (FR,
     EN, GR, IT, SP) ;
@@ -5629,6 +5685,23 @@ Warp. Bureau - Productivite - Calculatrice (ou CALC a l'invite).
     RoR, Mod ;
   - le mode et ses reglages sont gardes dans OS2.INI (OS2CALC) ;
     CALC /TEST : 101 verifications sur COM1.
+  - Nouveau (demande 232) : mode Romain (Affichage - Romain). Touches
+    I V X L C D M (ou lettres au clavier, majuscules ou minuscules),
+    + - * / =, Retour, CE, C, MC MR MS M+ M-, Barre (x1000 : touche _ ou
+    F2). L'afficheur montre l'operation en cours, le nombre romain et son
+    equivalent decimal (VIII = 8). Seule la forme canonique se tape (IV,
+    IX, XL, XC, CD, CM, trois lettres identiques au plus) : IIII, VX, IL,
+    IXI... sont refuses avec un message. Calcul entier de gauche a
+    droite ; 0 s'affiche nulla ; un resultat negatif donne "Negatif
+    impossible", un resultat trop grand "Hors limites" ; la division
+    donne le quotient et montre le reste (C / VII = XIV, reste II).
+    Limite 3999 (MMMCMXCIX) ; avec Affichage - Grands nombres (vinculum),
+    coche par defaut, les milliers au-dela de 3999 sont barres (x1000),
+    jusqu'a 3 999 999. Copier donne le nombre romain, la partie barree
+    entre parentheses : (XII)CCXXXIV = 12234 ; Coller accepte un nombre
+    romain (une forme non canonique est corrigee : IIII devient IV), un
+    nombre decimal (converti) ou une operation (III + V =). La valeur
+    passe d'un mode a l'autre. CALC /TEST : 155 verifications.
 
 Explorateur OS2-Zero (EXPLORER.EXE, dossier Productivite)
 --------------------------------------------------------
@@ -7793,6 +7866,40 @@ variable LDRAWDIR. Reglages : CADBLOC.INI, CADBLOC.KEY, CADBLOC.AUT.
 
   CADBLOC [fichier.LDR|fichier.MPD|fichier.DAT] [/TEST]
 
+Piscine (PISCINE.EXE ; source APPS\PISCINE.PAS)
+-----------------------------------------------
+
+Piscine, dans le dossier Loisirs, aide a connaitre et a entretenir une
+piscine. Menus Fichier, Edition, Affichage, Entretien et Aide. Au
+centre, une vue aerienne dessinee a l'echelle d'apres les proprietes :
+piscine creusee (terrasse de dalles), semi-creusee (terrasse de bois)
+ou hors-terre (paroi) ; ronde, ovale, rectangulaire, en L, en U ou en
+haricot ; eau plus foncee vers la partie profonde, toile solaire,
+echelle, ecumoire, buses, cotes, grille, pompe, filtre et thermopompe.
+
+A droite, la liste des proprietes : diametre (piscine ronde) ou
+longueur et largeur, profondeur (4 pieds par defaut), fond incline,
+temperature exterieure, temperature de l'eau, exposition au soleil,
+toile solaire, desinfection (chlore, sel, brome), pompe de filtration
+(W ou HP, heures par jour), thermopompe (BTU/h ou kW, COP), eclairage,
+tarif de l'electricite et dates de la saison ; puis les calculs :
+surface, volume (litres, gallons US et imperiaux), pertes de chaleur,
+apport solaire, heures de la thermopompe, cout de la saison.
+
+A gauche, l'arbre des entretiens : analyses (chlore libre ou brome,
+pH, alcalinite, durete calcique, stabilisant, sel), traitements (choc,
+algicide), nettoyage (ecumoire, filtre, aspirateur, brossage, niveau et
+ligne d'eau) et saison (ouverture, fermeture), avec leur echeance et
+une pastille verte, jaune, rose (mesure hors cible) ou rouge (en
+retard). Entretien -> Saisir une analyse de l'eau dit quoi corriger,
+avec des quantites theoriques de produit (estimations). La barre
+d'etat donne la consommation electrique theorique de la pompe et de la
+thermopompe (kWh et $ par jour, par mois, pour la saison). Fichier
+texte .PSC ; exemples dans C:\PISCINE (HORSTERR.PSC, CREUSEE.PSC,
+OVALE.PSC).
+
+  PISCINE [fichier.PSC] [/TEST]
+
 Dossier Urgence : Compteur Geiger (GEIGER.EXE ; source APPS\GEIGER.PAS)
 -----------------------------------------------------------------------
 
@@ -8141,6 +8248,24 @@ conio.h, dos.h, bios.h, mem.h, alloc.h, process.h) ; pour la cible DOS :
 pseudo-registres _AX..., geninterrupt, assembleur en ligne 8086 et
 fonctions interrupt (erreur claire pour OS/2 et Windows). Sans
 --turbocpp, rien ne change. Zero Turbo C++ (TC.EXE) l'utilise.
+Nouveau (demande 229) : DLL Windows. CPPC /T:WINDLL (ou /DLL, avec ou
+sans --turbocpp) produit NOM.DLL, une vraie DLL PE 32 bits chargee par
+Windows et par OS2-Zero : table d'exportation triee par nom (ordinaux),
+relocalisations de base (.reloc), point d'entree qui initialise la
+bibliotheque C et les variables globales puis appelle DllMain s'il
+existe, base 10000000h (/BASE:adresse). Exportations :
+__declspec(dllexport), _export ou un fichier .DEF (EXPORTS, LIBRARY ;
+/DEF:fichier ou NOM.DEF sur la ligne de commande) ; nom exporte = nom du
+source ; convention du C, ou stdcall pour __stdcall, WINAPI, pascal.
+Un programme /T:WIN appelle la DLL : NOM.DLL (ou NOM.LIB) sur la ligne
+de commande, #pragma comment(lib, "NOM"), __declspec(dllimport) ou
+__import("NOM", 1). <windows.h> donne BOOL, DWORD, HINSTANCE, WINAPI,
+DllMain, LoadLibrary, GetProcAddress, FreeLibrary. Les executables
+/T:WIN ont aussi des relocalisations. Exemple dans C:\TCPP : MADLL.CPP
+(la DLL, projet MADLL.PRJ avec MADLL.DEF) et UTILDLL.CPP (le programme).
+Limites : fonctions de portee globale seulement, pas de classe passee
+par valeur ; sous OS2-Zero une DLL est chargee une fois et ses variables
+globales sont communes a tous les programmes qui l'utilisent.
 
 C++ Developer (CPPDEV.EXE, dossier Developer Kit)
 -------------------------------------------------
@@ -8696,7 +8821,7 @@ boites, aide) sont propres a OS2-Zero.
     pseudo-registres, preprocesseur) ;
   - cibles (Options -> Application) : DOS (MZ 8086, machine virtuelle
     DOS), DOS avec recouvrements, Windows (PE 32 bits), OS/2 (LX 32
-    bits) ; DLL Windows refusee (CPPC ne produit pas de DLL) ;
+    bits), DLL Windows (NOM.DLL, depuis la demande 229) ;
   - extensions de Turbo C++ : near, far, huge, cdecl, pascal, interrupt,
     __TURBOC__, conio.h, dos.h, bios.h... ; pour la cible DOS :
     pseudo-registres _AX..._DH _FLAGS, geninterrupt, asm 8086, fonctions
@@ -8711,8 +8836,20 @@ boites, aide) sont propres a OS2-Zero.
 Les reglages de Turbo C++ que CPPC ne suit pas (optimisations, virgule
 flottante, segments, bibliothecaire, .LIB) sont grises, "sans effet".
 Exemples dans C:\TCPP (BONJOUR, CIBLE, REGISTRE, HORLOGE, COULEURS,
-projet DEMO.PRJ). TC /TEST : 70 essais sur COM1. TC /? et HELP TC
+projet DEMO.PRJ). TC /TEST : 73 essais sur COM1. TC /? et HELP TC
 donnent l'aide de la ligne de commande.
+Nouveau (demande 229) : la cible DLL Windows fonctionne. Options ->
+Application -> DLL Windows compile NOM.DLL (CPPC --turbocpp /T:WIN /DLL) :
+fonctions exportees par _export ou __declspec(dllexport), ou par un
+fichier .DEF du projet ; DllMain facultatif. Executer (Ctrl+F9) compile
+la DLL puis explique qu'elle se lance par le programme qui l'appelle.
+Ce programme (cible Windows) nomme la DLL par #pragma comment(lib,
+"NOM") ou par NOM.DLL dans son projet ; au chargement, le noyau cherche
+la DLL dans le repertoire du programme, puis dans LIBPATH, et recharge
+une DLL de ce repertoire recompilee depuis. Exemple : C:\TCPP\MADLL.CPP
+(projet MADLL.PRJ) et C:\TCPP\UTILDLL.CPP. TC /TEST compile aussi une
+DLL et un client qui l'appelle. C++ Developer a la meme cible (menu
+Projet -> Cible -> DLL Windows).
 
 Boreal Pascal (BP.EXE, dossier Developer Kit)
 ---------------------------------------------
@@ -9302,3 +9439,33 @@ Zero::Text, Zero::Table, Zero::Roman, Zero::Ini, Zero::FastSum en XS).
 Sur le CD en direct, ses fichiers vont dans D:\CPAN (RAMDISK).
   OS2PC PERL.PAS                            -> PERL.EXE
   OS2PC CPAN.PAS                            -> CPAN.EXE
+
+Programmes Linux (ELFRUN.EXE, couche Linux, demande 230)
+--------------------------------------------------------
+OS2-Zero execute les programmes Linux lies statiquement : ELF 64 bits
+pour x86-64 (ex. les commandes BINLINUX du depot DEV-COOLS, produites par
+Free Pascal, ou un programme C lie statiquement avec glibc) et ELF 32 bits
+pour i386 (INT 80h). Le chargeur du noyau reconnait un fichier ELF et le
+confie a ELFRUN.EXE : il suffit de taper le nom du programme dans CMD.EXE
+(repertoire courant puis PATH) ou dans Bash (./ASM68 TEST.ASM), d'appuyer
+sur Entree dans North Commander ou de cliquer deux fois sur le fichier
+dans l'Explorateur OS2-Zero ou dans un dossier du bureau (fenetre OS/2
+qui reste ouverte a la fin). Redirections et tubes marchent
+(ASC2C DATA.TXT > OUT.TXT), %ERRORLEVEL% et $? recoivent le code de
+sortie.
+Le code x86-64 est interprete (processeur ecrit en Pascal : entiers,
+SSE, SSE2, x87), environ 1,7 million d'instructions par seconde dans
+QEMU : une petite commande repond en moins d'une seconde. Les appels
+systeme de Linux sont traduits vers OS2-Zero (fichiers, repertoires,
+mmap, brk, temps, signaux SIGFPE et SIGSEGV pour les exceptions de Free
+Pascal, fork et execve a la maniere de vfork). Refuses avec un message :
+programme lie dynamiquement (code 126), autre processeur. Pas de fils
+d'execution, de pipe ni de sockets.
+  ELFRUN programme [arguments]   ELFRUN /INFO programme
+  ELFRUN /TRACE programme        ELFRUN /TEST (essais sur COM1)
+  OS2PC ELFRUN.PAS                          -> ELFRUN.EXE
+
+Corrige (CMD.EXE) : C:\ZEROXDER.EXE (un programme tape avec son
+extension) ne donne plus "Probleme de lecture du fichier de traitement
+par lot C:\ZEROXDER.EXE.CMD" : .CMD et .BAT ne sont plus ajoutes a un nom
+qui a deja une extension.

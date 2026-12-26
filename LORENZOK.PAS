@@ -60,7 +60,36 @@
   du meilleur temps garde dans LORENZOK.Fnn), Course libre (un circuit au
   choix contre les 7 autres pilotes) et Bataille (4 karts, 3 bulles de
   savon chacun dans une arene ; chaque coup en creve une ; au bout de
-  3 minutes, le kart qui a le plus de bulles gagne).
+  3 minutes, le kart qui a le plus de bulles gagne), et Course en reseau
+  (voir plus bas).
+
+  Course en reseau (demande 231)
+  ------------------------------
+  Partie -> Jouer en reseau (ou "En reseau" au titre) : de 2 a 8 joueurs
+  par le Serveur de jeux (GAMESRV, TCP 7700) et GAMENET.DLL. Une boite
+  grise choisit le pilote et, pour l'hote, le circuit, le nombre de tours
+  (1 a 9), la cylindree, le nombre de places du salon et si les places
+  vides sont prises par des pilotes de l'ordinateur ; puis la boite
+  "Jouer en ligne" de GAMENET (GnLobbyEx : serveur, compte, liste des
+  salons ouverts, Partie rapide, Nouveau salon, Rejoindre). Le salon
+  porte le nom du circuit ("Prairie du Robinet I 3t 100cc").
+  Salle d'attente (SC_NETWAIT) : places, pilotes, "pret", puis depart
+  synchronise par l'hote (compte a rebours de 3 s).
+  Autorite : le poste de l'hote simule toute la course (meme code que la
+  course libre : karts, IA, objets, blocs, collisions, tours, places) ;
+  le serveur ne fait que relayer. Les invites envoient une commande par
+  pas (avec les 3 precedentes : une perte se rattrape) ; l'hote les
+  applique dans l'ordre et envoie a chacun, tous les 2 pas (3 au-dela de
+  4 invites), l'etat de la course : son kart complet, les autres karts,
+  blocs et pieces, bruitages, objets lances. L'invite prevoit son propre
+  kart (KartStep sans objet lance) et le recale sur l'etat recu en
+  rejouant ses commandes pas encore appliquees ; les autres karts sont
+  interpoles entre deux etats. Classement final commun (celui de l'hote),
+  resultat envoye au serveur (GnResult : gagne si meilleur des joueurs).
+  Un joueur qui part : l'ordinateur prend son kart ; l'hote qui part :
+  la course s'arrete chez les autres (message). Pas de pause en reseau ;
+  T : message aux joueurs (GnChat) ; Echap : quitter. Detail des paquets
+  dans la partie PM (NetStart, HostSendS, GuestGotS).
 
   Fonctionnement
   --------------
@@ -93,7 +122,8 @@
   - Manette : GAMEPAD.DLL si elle est presente (menu Manette), avec les
     vibrations.
 
-  Parametres : /SEED:n /NOSOUND /DEMO /VITE:n /CIRCUIT:n /NOINI /TEST
+  Parametres : /SEED:n /NOSOUND /DEMO /VITE:n /CIRCUIT:n /NOINI /AUTO
+  (course en reseau : l'ordinateur conduit le kart du joueur, essais) /TEST
   (essais sur COM1, derniere ligne "LORENZOK /TEST : n essais, n OK,
   0 ECHEC"). Options, records et coupes gagnees dans LORENZOK.INI.
 
@@ -204,6 +234,16 @@ Var
   GpRetry : LongInt;                       { 1 : course a refaire, 2 : coupe perdue }
   GpTot : Array[0..NPil - 1] Of LongInt;
   Order : Array[0..MaxK - 1] Of LongInt; { karts tries par place }
+  RLaps : LongInt;                       { tours de la course (5 ; en reseau : choix de l'hote) }
+  { course en reseau (Serveur de jeux) : NetRole 0 seul, 1 hote (il simule
+    toute la course), 2 invite (il affiche l'etat recu de l'hote) }
+  NetRole, NetFinT, NoEnt, NetRef, AutoDrv : LongInt;
+  KHum : Array[0..MaxK - 1] Of LongInt;   { 1 : kart d'un joueur humain }
+  KName : Array[0..MaxK - 1] Of String[16];
+  ObK0 : Array[0..MaxObj - 1] Of Byte;   { sorte d'origine des objets fixes }
+  { bruitages a transmettre (hote) : sorte (64 + n : vibration), kart }
+  NetEvN : LongInt;
+  NetEvS, NetEvW : Array[0..15] Of LongInt;
 
 { ==================================================================== }
 { Outils                                                                }
@@ -995,14 +1035,30 @@ Procedure RumbleHook(N : LongInt); Forward;
 
 { bruitage N cause par le kart Who (-1 : aucun) : seuls les sons proches
   du joueur s'entendent }
+Procedure NetEvAdd(N, Who : LongInt);
+Begin
+  If NetEvN < 16 Then
+  Begin
+    NetEvS[NetEvN] := N; NetEvW[NetEvN] := Who;
+    Inc(NetEvN);
+  End;
+End;
+
 Procedure Snd(N, Who : LongInt);
 Begin
-  If (SimMode = 0) And (Who <> MaxK) Then SndHook(N, Who);
+  If (SimMode = 0) And (Who <> MaxK) Then
+  Begin
+    SndHook(N, Who);
+    { hote en reseau : les autres postes entendront aussi ce bruitage }
+    If NetRole = 1 Then NetEvAdd(N, Who);
+  End;
 End;
 
 Procedure Rumble(N, Who : LongInt);
 Begin
   If (SimMode = 0) And (Who = R.Me) Then RumbleHook(N);
+  If (SimMode = 0) And (NetRole = 1) And (Who >= 0) And (Who < MaxK) And (Who <> R.Me) Then
+    If KHum[Who] <> 0 Then NetEvAdd(64 + N, Who);
 End;
 
 { ==================================================================== }
@@ -1029,6 +1085,7 @@ Procedure NewEnt(Kd, X, Y, VX, VY, Own : LongInt; Var Idx : LongInt);
 Var I : LongInt;
 Begin
   Idx := -1;
+  If NoEnt <> 0 Then Exit;                   { invite : prevision de son kart, sans objet lance }
   For I := 0 To MaxEnt - 1 Do
     If En[I].K = EK_NONE Then
     Begin
@@ -2211,7 +2268,7 @@ Begin
       End;
       LapT0 := R.T;
       Lap := L;
-      If (L > NLaps) And (Fin = 0) Then
+      If (L > RLaps) And (Fin = 0) Then
       Begin
         Inc(R.FinN);
         Fin := R.FinN; FinT := R.T;
@@ -2221,7 +2278,7 @@ Begin
           Rumble(RB_WIN, I);
         End;
       End
-      Else If (I = R.Me) And (L = NLaps) Then
+      Else If (I = R.Me) And (L = RLaps) Then
       Begin
         R.FinalLap := 1;
         Snd(SND_FINAL, I);
@@ -2313,6 +2370,24 @@ Begin
   GhNext := GhCode;
 End;
 
+{ kart I a la place Slot de la grille de depart }
+Procedure PlaceKart(I, Slot : LongInt);
+Begin
+  With K[I] Do
+  Begin
+    X := StartX[Slot]; Y := StartY[Slot]; A := StartA[Slot]; MA := A;
+    SafeX := X; SafeY := Y;
+    If IsArena = 0 Then
+    Begin
+      LastSeg := SegOfXY(X, Y);
+      If LastSeg < 0 Then LastSeg := 0;
+      Prog := SegDiff(LastSeg, 0);
+      If Prog > 0 Then Prog := Prog - NSeg;
+    End;
+    Seg := LastSeg;
+  End;
+End;
+
 { met les karts sur la grille et commence la course }
 Procedure RaceStart(Mode, Trk, CC, Pil : LongInt);
 Var I, J, Slot, P, T : LongInt; Used : Array[0..NPil - 1] Of LongInt; Slots : Array[0..MaxK - 1] Of LongInt;
@@ -2320,6 +2395,7 @@ Begin
   FillChar(R, SizeOf(R), 0);
   R.Mode := Mode; R.Trk := Trk; R.CC := CC;
   R.Seed := 12345 + Trk * 7919 + GpRace * 131 + Pil * 17;
+  RLaps := NLaps; NetFinT := 0;
   BuildTrack;
   FillChar(En, SizeOf(En), 0);
   FillChar(K, SizeOf(K), 0);
@@ -2368,17 +2444,7 @@ Begin
   For I := 0 To R.NK - 1 Do
     With K[I] Do
     Begin
-      Slot := Slots[I];
-      X := StartX[Slot]; Y := StartY[Slot]; A := StartA[Slot]; MA := A;
-      SafeX := X; SafeY := Y;
-      If IsArena = 0 Then
-      Begin
-        LastSeg := SegOfXY(X, Y);
-        If LastSeg < 0 Then LastSeg := 0;
-        Prog := SegDiff(LastSeg, 0);
-        If Prog > 0 Then Prog := Prog - NSeg;
-      End;
-      Seg := LastSeg;
+      PlaceKart(I, Slots[I]);
       Bubbles := 3;
       Ai := Ord((I <> R.Me) Or (Mode = GM_DEMO));
       Skill := 94 + R.CC * 3 + GRnd(5);
@@ -2508,19 +2574,41 @@ Begin
     End;
   End;
   Places;
-  { elastique des adversaires }
+  { elastique des adversaires (en reseau : par rapport au premier des
+    joueurs) }
+  F := K[R.Me].Prog;
+  If NetRole <> 0 Then
+    For I := 0 To N - 1 Do
+      If (KHum[I] <> 0) And (K[I].Prog > F) Then F := K[I].Prog;
+  NetRef := F;
   For I := 0 To N - 1 Do
     If (K[I].Ai <> 0) And (I <> R.Me) And (IsArena = 0) Then
     Begin
-      J := K[I].Prog - K[R.Me].Prog;
+      J := K[I].Prog - NetRef;
       F := K[I].Skill;
       If J > 40 Then F := F - MinI(10, (J - 40) Div 10)
       Else If J < -30 Then F := F + MinI(12, (-J - 30) Div 8);
       K[I].AiF := F;
     End;
-  If (R.St = RS_RUN) And (IsArena = 0) And (K[R.Me].Fin > 0) Then
+  If (R.St = RS_RUN) And (IsArena = 0) And (NetRole = 0) And (K[R.Me].Fin > 0) Then
   Begin
     R.St := RS_END; R.EndT := 0;
+  End;
+  { en reseau : la course finit quand tous les joueurs sont arrives, ou
+    30 secondes apres l'arrivee du premier }
+  If (R.St = RS_RUN) And (IsArena = 0) And (NetRole <> 0) Then
+  Begin
+    J := 0; F := 0;
+    For I := 0 To N - 1 Do
+      If KHum[I] <> 0 Then
+      Begin
+        If K[I].Fin > 0 Then Inc(F) Else Inc(J);
+      End;
+    If F > 0 Then Inc(NetFinT);
+    If ((F > 0) And (J = 0)) Or (NetFinT > 1000) Or ((F + J = 0) And (K[R.Me].Fin > 0)) Then
+    Begin
+      R.St := RS_END; R.EndT := 0;
+    End;
   End;
   { bataille : au bout de 3 minutes, le kart qui a le plus de bulles gagne }
   If (R.St = RS_RUN) And (IsArena <> 0) And (R.T - 150 >= BattleLen) Then
@@ -4014,9 +4102,9 @@ Begin
   FShade(6, 6, 170, 76);
   If IsArena = 0 Then
   Begin
-    T := MinI(MaxI(K[M].Lap, 1), NLaps);
+    T := MinI(MaxI(K[M].Lap, 1), RLaps);
     DTextSh(14, 10, 'TOUR', C_HUDD, 1);
-    DTextSh(54, 4, IStr(T) + '/' + IStr(NLaps), C_HUDT, 2);
+    DTextSh(54, 4, IStr(T) + '/' + IStr(RLaps), C_HUDT, 2);
   End
   Else
   Begin
@@ -4075,7 +4163,7 @@ Begin
     Dec(MsgT);
     DTextC(BW Div 2, 150, Msg, MsgC, 2);
   End;
-  If (R.FinalLap = 1) And (K[M].Lap = NLaps) And (R.T - K[M].LapT0 < 100) And ((R.T And 4) = 0) Then
+  If (R.FinalLap = 1) And (K[M].Lap = RLaps) And (R.T - K[M].LapT0 < 100) And ((R.T And 4) = 0) Then
     DTextC(BW Div 2, 120, 'DERNIER TOUR !', C_HUDY, 3);
   { mini-turbo en charge }
   If (K[M].Drift <> 0) And (K[M].Charge > 0) Then
@@ -4110,12 +4198,12 @@ End;
 
 Const
   SC_TITLE = 1; SC_CC = 2; SC_PILOT = 3; SC_CUP = 4; SC_TRACK = 5; SC_INTRO = 6; SC_RACE = 7; SC_RESULT = 8;
-  SC_STAND = 9; SC_PODIUM = 10;
+  SC_STAND = 9; SC_PODIUM = 10; SC_NETWAIT = 11;
   { touches des menus de l'image }
   MK_UP = 1; MK_DOWN = 2; MK_LEFT = 3; MK_RIGHT = 4; MK_OK = 5; MK_BACK = 6; MK_PAUSE = 7;
-  NTitle = 6;
+  NTitle = 7;
   TitleItem : Array[0..NTitle - 1] Of String[20] = ('Grand Prix', 'Contre la montre', 'Course libre', 'Bataille',
-    'D'#130'monstration', 'Quitter');
+    'En r'#130'seau', 'D'#130'monstration', 'Quitter');
 
 Var
   Scr, ScrT, Sel, Paused, PauseSel, DemoOn, DemoN, PlayMode, PInp, TestMode, QuitReq, Dirty : LongInt;
@@ -4131,6 +4219,31 @@ Procedure SaveIniHook; Forward;
 Procedure SaveGhostHook(Trk : LongInt); Forward;
 Procedure LoadGhostHook(Trk, Pil : LongInt); Forward;
 Procedure MusicHook(N : LongInt); Forward;
+Procedure NetStepHook(Ph : LongInt); Forward;
+
+{ salle d'attente de la course en reseau (remplie par la partie PM) et
+  messages des joueurs }
+Var
+  NwN, NwTrk, NwLaps, NwCC, NwFill, NwHost, NwMe, NwKnown : LongInt;
+  NwName : Array[0..MaxK - 1] Of String[16];
+  NwPil, NwOn, NwOk : Array[0..MaxK - 1] Of LongInt;
+  NwMsg : String;
+  { reglages de la boite Jouer en reseau (gardes dans LORENZOK.INI) }
+  NsPil, NsTrk, NsLaps, NsCC, NsMax, NsFill : LongInt;
+  ChatL : Array[0..3] Of String[64];
+  ChatC, ChatT : Array[0..3] Of LongInt;
+  ChatOn : LongInt;
+  ChatTxt : String[60];
+
+Procedure AddChat(S : String; C : LongInt);
+Var I : LongInt;
+Begin
+  For I := 0 To 2 Do
+  Begin
+    ChatL[I] := ChatL[I + 1]; ChatC[I] := ChatC[I + 1]; ChatT[I] := ChatT[I + 1];
+  End;
+  ChatL[3] := Copy(S, 1, 64); ChatC[3] := C; ChatT[3] := 330;
+End;
 
 { hasard de l'affichage et de la demonstration (distinct de celui de la course) }
 Function DRnd(N : LongInt) : LongInt;
@@ -4330,19 +4443,26 @@ End;
 
 { carte de presentation avant le depart }
 Procedure DrawIntro;
-Var S : String;
+Var S : String; I, J : LongInt;
 Begin
   Panel(60, 110, BW - 60, 220);
   If PlayMode = GM_GP Then S := CupName[CupSelM] + ' - course ' + IStr(GpRace + 1) + '/4'
   Else If PlayMode = GM_TT Then S := 'Contre la montre'
   Else If PlayMode = GM_BATTLE Then S := 'Bataille'
   Else S := 'Course libre';
+  If NetRole <> 0 Then
+  Begin
+    J := 0;
+    For I := 0 To R.NK - 1 Do If KHum[I] <> 0 Then Inc(J);
+    S := 'Course en r'#130'seau : ' + IStr(J) + ' joueurs, ' + IStr(R.NK) + ' karts';
+  End;
   DTextC(BW Div 2, 120, S, C_HUDD, 1);
   If R.Trk < NTr Then S := TrkName[R.Trk] Else S := ArName[R.Trk - NTr];
   DTextC(BW Div 2, 144, S, C_HUDY, 2);
   If R.Trk < NTr Then
   Begin
-    S := IStr(NLaps) + ' tours, ' + CCName[R.CC];
+    S := IStr(RLaps) + ' tours, ' + CCName[R.CC];
+    If RLaps = 1 Then S := '1 tour, ' + CCName[R.CC];
     If (PlayMode = GM_TT) And (RecTime[R.Trk] > 0) Then S := S + ' - record ' + TimeStr(RecTime[R.Trk]);
     DTextC(BW Div 2, 186, S, C_HUDT, 1);
   End;
@@ -4378,7 +4498,9 @@ Begin
     Else C := C_HUDT;
     DrawKartIcon(K[J].Pil, 6, 112, Y + 26, 192);
     DTextSh(140, Y, PlaceStr(I + 1), C, 1);
-    DTextSh(190, Y, PilName[K[J].Pil], C, 1);
+    { en reseau : le nom du joueur (sinon celui du pilote) }
+    If (NetRole <> 0) And (KHum[J] <> 0) And (KName[J] <> '') Then DTextSh(190, Y, Copy(KName[J], 1, 15), C, 1)
+    Else DTextSh(190, Y, PilName[K[J].Pil], C, 1);
     If R.Mode = GM_BATTLE Then
     Begin
       If K[J].St <> KS_OUT Then S := IStr(K[J].Bubbles) + ' bulle(s)' Else S := #130'limin'#130;
@@ -4466,6 +4588,79 @@ Begin
   Else DTextC(BW Div 2, 60, 'Pas de coupe cette fois-ci...', C_HUDT, 2);
 End;
 
+{ salle d'attente de la course en reseau : places du salon, pilotes,
+  circuit choisi par l'hote, compte a rebours }
+Procedure DrawNetWait;
+Var I, Y, C, N : LongInt; S : String;
+Begin
+  PutBg;
+  DTextC(BW Div 2, 6, 'Course en r'#130'seau', C_HUDY, 2);
+  Panel(24, 40, BW - 24, BH - 30);
+  If NwKnown <> 0 Then
+  Begin
+    DTextSh(40, 50, 'Circuit : ' + TrkName[NwTrk], C_HUDT, 1);
+    If NwLaps = 1 Then S := '1 tour' Else S := IStr(NwLaps) + ' tours';
+    DTextSh(40, 68, S + ', ' + CCName[NwCC], C_HUDT, 1);
+  End
+  Else DTextSh(40, 50, 'Circuit, tours et cylindr'#130'e : ceux de l''h'#147'te', C_HUDT, 1);
+  N := 0;
+  For I := 0 To NwN - 1 Do
+  Begin
+    Y := 92 + I * 23;
+    If I = NwMe Then
+    Begin
+      FRect(34, Y - 3, BW - 34, Y + 19, C_PANEL);
+      C := C_HUDY;
+    End
+    Else C := C_HUDT;
+    DTextSh(44, Y, IStr(I + 1) + '.', C, 1);
+    If NwOn[I] <> 0 Then
+    Begin
+      Inc(N);
+      DrawKartIcon(NwPil[I], (ScrT Div 6 + I * 3) And 15, 88, Y + 20, 150);
+      DTextSh(124, Y, Copy(NwName[I], 1, 16), C, 1);
+      DTextSh(268, Y, PilName[NwPil[I]], C, 1);
+      If I = NwHost Then S := 'h'#147'te'
+      Else If NwOk[I] <> 0 Then S := 'pr'#136't'
+      Else S := 'en attente...';
+      DTextSh(404, Y, S, C_HUDD, 1);
+    End
+    Else DTextSh(124, Y, '(place libre)', C_HUDD, 1);
+  End;
+  Y := 92 + NwN * 23 + 4;
+  If NwFill <> 0 Then
+  Begin
+    If MaxK - N > 0 Then DTextSh(44, Y, '+ ' + IStr(MaxK - N) + ' pilote(s) de l''ordinateur', C_HUDD, 1);
+  End
+  Else DTextSh(44, Y, 'Sans pilote de l''ordinateur', C_HUDD, 1);
+  DTextC(BW Div 2, BH - 58, NwMsg, C_HUDY, 1);
+  DTextC(BW Div 2, BH - 22, #144'chap : quitter   T : message aux joueurs', C_HUDD, 1);
+End;
+
+{ messages des joueurs (en haut a gauche, sous le tableau de bord) et
+  ligne de saisie }
+Procedure DrawChat;
+Var I, X, Y, YMax : LongInt;
+Begin
+  X := 10; Y := 84; YMax := BH - 64;
+  { salle d'attente : sous la liste des places }
+  If Scr = SC_NETWAIT Then
+  Begin
+    X := 44; Y := 92 + NwN * 23 + 26; YMax := BH - 76;
+  End;
+  For I := 0 To 3 Do
+    If (ChatT[I] > 0) And (ChatL[I] <> '') And (Y <= YMax) Then
+    Begin
+      DTextSh(X, Y, ChatL[I], ChatC[I], 1);
+      Y := Y + 16;
+    End;
+  If ChatOn <> 0 Then
+  Begin
+    FShade(6, BH - 46, BW - 6, BH - 26);
+    DTextSh(10, BH - 44, 'Message : ' + ChatTxt + '_', C_HUDY, 1);
+  End;
+End;
+
 Procedure DrawPause;
 Begin
   Panel(BW Div 2 - 120, 110, BW Div 2 + 120, 230);
@@ -4485,6 +4680,7 @@ Begin
     SC_CUP : DrawCup;
     SC_TRACK : DrawTrack;
     SC_PODIUM : DrawPodium;
+    SC_NETWAIT : DrawNetWait;
     SC_INTRO, SC_RACE, SC_RESULT, SC_STAND :
       Begin
         CamFollow(R.Me, Scr = SC_INTRO);
@@ -4500,6 +4696,7 @@ Begin
         If Paused <> 0 Then DrawPause;
       End;
   End;
+  If NetRole <> 0 Then DrawChat;
 End;
 
 { ---- passage d'un ecran a l'autre ---- }
@@ -4626,8 +4823,9 @@ Begin
     1 : Begin PlayMode := GM_TT; GoScr(SC_PILOT); End;
     2 : Begin PlayMode := GM_VS; GoScr(SC_CC); End;
     3 : Begin PlayMode := GM_BATTLE; GoScr(SC_PILOT); End;
-    4 : StartDemo;
-    5 : QuitReq := 1;
+    4 : NetStepHook(5);                    { course en reseau (partie PM) }
+    5 : StartDemo;
+    6 : QuitReq := 1;
   End;
 End;
 
@@ -4644,6 +4842,13 @@ Begin
   If DemoOn <> 0 Then
   Begin
     GoTitle;
+    Exit;
+  End;
+  If Scr = SC_NETWAIT Then Exit;
+  If ((Scr = SC_RACE) Or (Scr = SC_INTRO)) And (NetRole <> 0) Then
+  Begin
+    { en reseau, pas de pause : l'hote peut partir tout de suite }
+    If (Scr = SC_INTRO) And (Kk = MK_OK) And (NetRole = 1) Then GoScr(SC_RACE);
     Exit;
   End;
   If (Scr = SC_RACE) Or (Scr = SC_INTRO) Then
@@ -4717,7 +4922,14 @@ Begin
           MK_BACK : GoScr(SC_PILOT);
         End;
     SC_RESULT :
-      If (Kk = MK_OK) And (ScrT > 20) Then
+      If (Kk = MK_OK) And (ScrT > 20) And (NetRole <> 0) Then
+      Begin
+        { fin de la course en reseau : la connexion est fermee }
+        NetStepHook(4);
+        BgOk := 0;
+        GoTitle;
+      End
+      Else If (Kk = MK_OK) And (ScrT > 20) Then
       Begin
         If (R.Mode = GM_GP) And (GpRetry = 1) Then StartRace(GM_GP, CupSelM * 4 + GpRace)
         Else If R.Mode = GM_GP Then GoScr(SC_STAND)
@@ -4749,28 +4961,41 @@ End;
 
 { un pas de 30 ms }
 Procedure AppStep;
+Var I : LongInt;
 Begin
   Inc(ScrT);
+  For I := 0 To 3 Do If ChatT[I] > 0 Then Dec(ChatT[I]);
   Case Scr Of
     SC_TITLE :
       Begin
         If (ScrT And 3) = 0 Then Dirty := 1;
         If ScrT > 700 Then StartDemo;
       End;
-    SC_PILOT, SC_PODIUM : If (ScrT And 3) = 0 Then Dirty := 1;
+    SC_PILOT, SC_PODIUM, SC_NETWAIT : If (ScrT And 3) = 0 Then Dirty := 1;
     SC_INTRO :
-      If Paused = 0 Then
+      If (Paused = 0) Or (NetRole <> 0) Then
       Begin
         Dirty := 1;
-        If ScrT > 100 Then GoScr(SC_RACE);
+        { invite : la course commence avec le premier etat de l'hote }
+        If (ScrT > 100) And (NetRole <> 2) Then GoScr(SC_RACE);
       End;
     SC_RACE :
-      If Paused = 0 Then
+      If (Paused = 0) Or (NetRole <> 0) Then
       Begin
         Dirty := 1;
         If DemoOn = 0 Then K[R.Me].Inp := PInp;
-        RaceStep;
-        Inc(R.Frame);
+        { /AUTO (essais de la course en reseau) : l'ordinateur conduit le
+          kart du joueur }
+        If (AutoDrv <> 0) And (NetRole <> 0) And (R.St = RS_RUN) And (K[R.Me].Fin = 0) Then
+          K[R.Me].Inp := AiInput(R.Me);
+        If NetRole = 2 Then NetStepHook(2)
+        Else
+        Begin
+          If NetRole = 1 Then NetStepHook(0);
+          RaceStep;
+          Inc(R.Frame);
+          If NetRole = 1 Then NetStepHook(1);
+        End;
         If R.Out <> 0 Then
         Begin
           If DemoOn <> 0 Then
@@ -4778,15 +5003,18 @@ Begin
             GoScr(SC_RESULT);
           End
           Else EndRace;
+          If NetRole <> 0 Then NetStepHook(3);
         End;
       End;
     SC_RESULT, SC_STAND :
       Begin
         { les karts continuent de rouler derriere les resultats }
-        If (ScrT And 1) = 0 Then
+        If NetRole = 2 Then NetStepHook(2);
+        If ((ScrT And 1) = 0) And (NetRole <> 2) Then
         Begin
           RaceStep;
           Inc(R.Frame);
+          If NetRole = 1 Then NetStepHook(1);
           Dirty := 1;
         End;
         If (DemoOn <> 0) And (ScrT > 160) Then StartDemo;
@@ -5199,7 +5427,7 @@ Const
   CLR_WHITE = -2; CLR_BLACK = -1; CLR_DARKGRAY = 8; CLR_PALEGRAY = 15;
   { commandes des menus }
   CM_GP = 101; CM_TT = 102; CM_VS = 103; CM_BATTLE = 104; CM_PAUSE = 105; CM_QUITRACE = 106; CM_DEMO = 107;
-  CM_RECORDS = 108; CM_TITLE = 109; CM_QUIT = 110;
+  CM_RECORDS = 108; CM_TITLE = 109; CM_QUIT = 110; CM_NET = 111; CM_CHAT = 112;
   CM_SOUND = 201; CM_MUSIC = 202; CM_CC1 = 211; CM_CC2 = 212; CM_CC3 = 213; CM_FPS = 221;
   CM_RULES = 301; CM_KEYS = 302; CM_CAST = 303; CM_ABOUT = 304;
   CM_PADUSE = 401; CM_PADVIB = 402;
@@ -5981,6 +6209,12 @@ Begin
   IniPut('Manette=' + IStr(PadUse));
   IniPut('Vibrations=' + IStr(PadVib));
   IniPut('Images=' + IStr(ShowFps));
+  IniPut('ReseauPilote=' + IStr(NsPil));
+  IniPut('ReseauCircuit=' + IStr(NsTrk));
+  IniPut('ReseauTours=' + IStr(NsLaps));
+  IniPut('ReseauCylindree=' + IStr(NsCC));
+  IniPut('ReseauJoueurs=' + IStr(NsMax));
+  IniPut('ReseauOrdinateur=' + IStr(NsFill));
   For I := 0 To NTr - 1 Do
     If RecTime[I] > 0 Then IniPut('Record' + ZStr(I + 1, 2) + '=' + IStr(RecTime[I]) + ',' + IStr(RecLap[I]) + ',' +
                                   IStr(RecPil[I]));
@@ -6035,7 +6269,13 @@ Begin
   Else If Key = 'PILOTE' Then PilSelM := Clamp(V, 0, NPil - 1)
   Else If Key = 'MANETTE' Then PadUse := Ord(V <> 0)
   Else If Key = 'VIBRATIONS' Then PadVib := Ord(V <> 0)
-  Else If Key = 'IMAGES' Then ShowFps := Ord(V <> 0);
+  Else If Key = 'IMAGES' Then ShowFps := Ord(V <> 0)
+  Else If Key = 'RESEAUPILOTE' Then NsPil := Clamp(V, 0, NPil - 1)
+  Else If Key = 'RESEAUCIRCUIT' Then NsTrk := Clamp(V, 0, NTr - 1)
+  Else If Key = 'RESEAUTOURS' Then NsLaps := Clamp(V, 1, 9)
+  Else If Key = 'RESEAUCYLINDREE' Then NsCC := Clamp(V, 0, 2)
+  Else If Key = 'RESEAUJOUEURS' Then NsMax := Clamp(V, 2, MaxK)
+  Else If Key = 'RESEAUORDINATEUR' Then NsFill := Ord(V <> 0);
 End;
 
 Procedure LoadIni;
@@ -6211,6 +6451,13 @@ Begin
   If PadMsgT > 0 Then StMsg := PadMsg
   Else If DemoOn <> 0 Then StMsg := 'D'#130'monstration : une touche ram'#138'ne au titre.'
   Else If Paused <> 0 Then StMsg := 'Pause : '#144'chap pour reprendre, Entr'#130'e pour choisir.'
+  Else If (NetRole <> 0) And (ChatOn <> 0) Then StMsg := 'Message aux joueurs : Entr'#130'e l''envoie, '#144'chap l''annule.'
+  Else If (NetRole <> 0) And (Scr <> SC_RESULT) Then
+  Begin
+    If NetRole = 1 Then StMsg := 'R'#130'seau (h'#147'te)' Else StMsg := 'R'#130'seau';
+    StMsg := StMsg + ' - T : message aux joueurs   '#144'chap : quitter la course';
+  End
+  Else If NetRole <> 0 Then StMsg := 'Entr'#130'e : fin de la course en r'#130'seau.'
   Else
     Case Scr Of
       SC_TITLE : StMsg := 'Fl'#138'ches et Entr'#130'e : mode de jeu   D : d'#130'monstration   F1 : r'#138'gles';
@@ -6436,7 +6683,10 @@ Begin
        'donnent un objet, d''autant meilleur qu''on est loin derri'#138're.' + Chr(10) + Chr(10));
   LAdd('D'#130'rapage : sautez (Espace) en tournant et gardez Espace : les '#130'tincelles bleues puis orange ' +
        'donnent un mini-turbo au l'#131'cher. Herbe et sable ralentissent ; tomber dans l''eau, la lave ou le ' +
-       'vide co'#150'te du temps : le Martinet ram'#138'ne le kart.');
+       'vide co'#150'te du temps : le Martinet ram'#138'ne le kart.' + Chr(10) + Chr(10));
+  LAdd('En r'#130'seau (Partie -> Jouer en r'#130'seau) : de 2 '#133' 8 joueurs par le Serveur de jeux ; l''h'#147'te ' +
+       'choisit le circuit, les tours et la cylindr'#130'e, et son poste fait la course pour tous. Un joueur qui ' +
+       'part est remplac'#130' par l''ordinateur. T : message aux joueurs ; '#144'chap : quitter.');
   Dummy := LMsgBox('Lorenzo Kart - R'#138'gles du jeu', MB_OK Or MB_INFORMATION);
 End;
 
@@ -6447,6 +6697,7 @@ Begin
        Chr(10) + '  Gauche, Droite : tourner' + Chr(10) + '  Espace (ou Maj) : sauter ; tenu en tournant : d'#130'raper' +
        Chr(10) + '  Ctrl : lancer l''objet (aussi : arr'#136'ter la roulette)' + Chr(10));
   LAdd('  '#144'chap ou P : pause ; D : d'#130'monstration ; F1 : r'#138'gles' + Chr(10) +
+       '  En r'#130'seau : T message aux joueurs, '#144'chap quitter la course' + Chr(10) +
        '  Menus de l''image : fl'#138'ches, Entr'#130'e, '#144'chap' + Chr(10) + Chr(10));
   LAdd('Manette (menu Manette) : stick ou croix : tourner ; A ou g'#131'chette droite : acc'#130'l'#130'rer ; ' +
        'B ou g'#131'chette gauche : freiner ; RB ou LB : sauter, d'#130'raper ; X ou Y : objet ; Menu : pause ; ' +
@@ -6496,9 +6747,1225 @@ Begin
   If (Mode = GM_GP) Or (Mode = GM_VS) Then GoScr(SC_CC) Else GoScr(SC_PILOT);
 End;
 
+{ ==================================================================== }
+{ Course en reseau : Serveur de jeux (GAMENET.DLL, GAMESRV, TCP 7700)    }
+{ ==================================================================== }
+{ Partie -> Jouer en reseau... ouvre d'abord la boite grise des reglages
+  (pilote ; circuit, tours et cylindree de l'hote ; nombre de joueurs ;
+  places vides prises par l'ordinateur), puis la boite "Jouer en ligne"
+  de GAMENET.DLL (serveur, port, joueur, liste des salons du serveur,
+  Partie rapide, Nouveau salon, Rejoindre). Le salon cree porte le nom
+  du circuit et du nombre de tours.
+
+  Qui fait autorite : le poste de l'hote du salon (place de l'hote) fait
+  toute la simulation (karts, IA, blocs, objets lances, collisions,
+  tours, places, arrivee), comme dans ZeroSpace, Hockey et Immopolis ; le
+  Serveur de jeux ne fait que relayer les paquets (il ne lit pas les
+  donnees du jeu). Les autres postes envoient leurs commandes et
+  affichent l'etat recu de l'hote.
+
+  Paquets (donnees des trames DATA de GNP/1, 1023 octets au plus) :
+    'H' invite -> hote : version, pilote choisi (toutes les 0,5 s jusqu'a 'C')
+    'W' hote -> tous   : version, circuit, tours, cylindree, ordinateur,
+                         places, compte a rebours, puis pilote et pret de
+                         chaque place (salle d'attente, toutes les 0,5 s)
+    'C' hote -> tous   : version, circuit, tours, cylindree, karts, graine,
+                         puis pour chaque kart : pilote, place du salon
+                         (255 : ordinateur), place sur la grille (depart)
+    'I' invite -> hote : numero de la commande, puis les 4 dernieres
+                         commandes (redondance) : une par pas de 30 ms
+    'S' hote -> chaque invite (tous les 2 pas, 3 au-dela de 4 invites) :
+                         temps, etat de la course, numero de la derniere
+                         commande appliquee, le kart complet du joueur,
+                         puis les autres karts (position, angle, vitesse,
+                         etats, objet, tour, place, arrivee), les blocs et
+                         pieces presents, les bruitages, les objets lances
+  L'hote applique les commandes d'un invite dans l'ordre (file de 16) :
+  une par pas. L'invite prevoit son propre kart (meme KartStep, sans
+  objet lance) et, a chaque etat recu, repart du kart de l'hote en
+  rejouant ses commandes pas encore appliquees (petit ecart lisse a
+  l'affichage) ; les autres karts sont interpoles entre deux etats.
+  Un joueur qui part : l'ordinateur prend son kart. L'hote qui part :
+  la course s'arrete chez les autres. }
+
+Const
+  NET_DENIED = $83; NET_BYE = $8F; NET_PEERLEFT = $93; NET_DATA = $A0; NET_CHAT = $A3;
+  NetVer = 1;
+  NetGame = 'LORENZOK';
+  WM_CONTROL = $0030;
+  WC_COMBOBOX = $FFFF0002; WC_BUTTON = $FFFF0003; WC_STATIC = $FFFF0005;
+  WS_VISIBLE = $80000000; WS_TABSTOP = $00020000; WS_GROUP = $00010000;
+  BS_PUSHBUTTON = 0; BS_AUTOCHECKBOX = 2; BS_DEFAULT = $0400; CBS_DROPDOWNLIST = 4;
+  SS_TEXT = 1; DT_VCENTER = $0400; DT_WORDBREAK = $4000;
+  LM_INSERTITEM = $0161; LM_SELECTITEM = $0164; LM_QUERYSELECTION = $0165;
+  BM_QUERYCHECK = $0124; BM_SETCHECK = $0125;
+  VK_TAB = $06; VK_BACKTAB = $07;
+  idNPil = 501; idNTrk = 502; idNLaps = 503; idNCC = 504; idNMax = 505; idNFill = 506; idNOk = 510; idNCancel = 511;
+  NdW = 456; NdH = 316;
+
+Function WinCreateWindow(HPar, PCls, PName, Style, X, Y, Cx, Cy, HOwn, HBehind, Id, PCtl, PPres : LongInt) : LongInt;
+  External 'PMWIN';
+Function WinEnableWindow(H, En : LongInt) : LongInt; External 'PMWIN';
+Function WinSetPresParam(H, Id, Cb, P : LongInt) : LongInt; External 'PMWIN';
+Function WinQueryFocus(HD : LongInt) : LongInt; External 'PMWIN';
+Function WinSetActiveWindow(HD, H : LongInt) : LongInt; External 'PMWIN';
+
+Var
+  NetMod, FnLobby, FnLobbyEx, FnSend, FnNext, FnNInfo, FnResult, FnNClose, FnPeer, FnChat : LongInt;
+  NetCBuf : Array[0..63] Of Byte;            { paquet 'C' (renvoye a un invite qui ne l'a pas eu) }
+  NetCLen : LongInt;
+  NetH, NetOn, NetMe, NetHostSl, NetSlots, NetE, NetResSent, NetSeed, NetTick, NetPos : LongInt;
+  NetBuf, RxB : Array[0..1023] Of Byte;
+  NetInf : Array[0..8] Of LongInt;
+  { salle d'attente }
+  NwT, NwStartT, NwGotC : LongInt;
+  { places du salon <-> karts }
+  SlotK : Array[0..MaxK - 1] Of LongInt;
+  KSlot : Array[0..MaxK - 1] Of LongInt;
+  { hote : file des commandes de chaque kart d'un invite }
+  InQ, InQS : Array[0..MaxK - 1, 0..15] Of LongInt;
+  InHead, InCnt, InLast, InAck, InCur : Array[0..MaxK - 1] Of LongInt;
+  { invite : commandes envoyees, etats recus (4 derniers), prevision }
+  GSeq, GGotS, GGotRec, GPred, GDisp, GOffX, GOffY, GOldLap : LongInt;
+  GHist : Array[0..63] Of LongInt;
+  SnT : Array[0..3] Of LongInt;
+  SnX, SnY, SnZ, SnA, SnMA : Array[0..3, 0..MaxK - 1] Of LongInt;
+  SnN, SnLast : LongInt;
+  EnVX, EnVY : Array[0..MaxEnt - 1] Of LongInt;
+  NetRec : TKart;
+  { boite des reglages }
+  NdFr, NdCl, NdDone, NdRes, NNdCtl : LongInt;
+  NdCtl : Array[0..11] Of LongInt;
+
+Procedure NetLoad;
+Begin
+  NetMod := 0;
+  If DosLoadModule(LongInt(@FailBuf), 64, Z('GAMENET'), LongInt(@NetMod)) <> 0 Then
+  Begin
+    NetMod := 0;
+    Exit;
+  End;
+  FnLobby := ProcOf(NetMod, 'GNLOBBY'); FnLobbyEx := ProcOf(NetMod, 'GNLOBBYEX');
+  FnSend := ProcOf(NetMod, 'GNSEND'); FnNext := ProcOf(NetMod, 'GNNEXT');
+  FnNInfo := ProcOf(NetMod, 'GNINFO'); FnResult := ProcOf(NetMod, 'GNRESULT'); FnNClose := ProcOf(NetMod, 'GNCLOSE');
+  FnPeer := ProcOf(NetMod, 'GNPEERNAME'); FnChat := ProcOf(NetMod, 'GNCHAT');
+  If (FnLobby = 0) Or (FnSend = 0) Or (FnNext = 0) Or (FnNInfo = 0) Or (FnNClose = 0) Then NetMod := 0;
+End;
+
+{ ---- ecriture et lecture des paquets ---- }
+Procedure NWb(V : LongInt);
+Begin
+  If NetPos < 1023 Then
+  Begin
+    NetBuf[NetPos] := V And 255;
+    Inc(NetPos);
+  End;
+End;
+
+Procedure NWw(V : LongInt);
+Begin
+  NWb(V); NWb(V Shr 8);
+End;
+
+Procedure NWl(V : LongInt);
+Begin
+  NWw(V And $FFFF); NWw((V Shr 16) And $FFFF);
+End;
+
+Function NRb(Var P : LongInt) : LongInt;
+Begin
+  NRb := RxB[P];
+  If P < 1023 Then Inc(P);
+End;
+
+Function NRw(Var P : LongInt) : LongInt;
+Var A : LongInt;
+Begin
+  A := NRb(P);
+  NRw := A Or (NRb(P) Shl 8);
+End;
+
+Function NRsw(Var P : LongInt) : LongInt;
+Var V : LongInt;
+Begin
+  V := NRw(P);
+  If V >= 32768 Then V := V - 65536;
+  NRsw := V;
+End;
+
+Function NRl(Var P : LongInt) : LongInt;
+Var A, B : LongInt;
+Begin
+  A := NRw(P); B := NRw(P);
+  NRl := A Or (B Shl 16);
+End;
+
+Function NRsb(Var P : LongInt) : LongInt;
+Var V : LongInt;
+Begin
+  V := NRb(P);
+  If V >= 128 Then V := V - 256;
+  NRsb := V;
+End;
+
+Function B255(V : LongInt) : LongInt;
+Begin
+  B255 := Clamp(V, 0, 255);
+End;
+
+Procedure NetSendTo(Dst : LongInt);
+Begin
+  If (NetOn = 0) Or (NetH = 0) Or (NetPos <= 0) Then Exit;
+  Dummy := DllCall(FnSend, NetH, Dst, LongInt(@NetBuf), NetPos);
+End;
+
+Function GetZS(P : LongInt; Max : LongInt) : String;
+Var S : String; I : LongInt;
+Begin
+  S := ''; I := 0;
+  While (I < Max) And (RdB(P + I) <> 0) Do
+  Begin
+    S := S + Chr(RdB(P + I));
+    Inc(I);
+  End;
+  GetZS := S;
+End;
+
+{ couleur d'un joueur (messages) }
+Function SlotCol(S : LongInt) : LongInt;
+Begin
+  Case S Mod 4 Of
+    0 : SlotCol := C_HUDY;
+    1 : SlotCol := C_LGRAY;
+    2 : SlotCol := C_ORANGE;
+  Else
+    SlotCol := C_GREEN;
+  End;
+End;
+
+{ ---- boite grise : reglages de la course en reseau ---- }
+
+Function NdItem(Id : LongInt) : LongInt;
+Begin
+  NdItem := WinWindowFromID(NdCl, Id);
+End;
+
+Function NdMake(Cls : LongInt; T : String; Style, X, YTop, W, H, Id : LongInt) : LongInt;
+Var C, G : LongInt;
+Begin
+  C := WinCreateWindow(NdCl, Cls, Z(T), WS_VISIBLE Or Style, X, NdH - YTop - H, W, H, NdCl, HWND_TOP, Id, 0, 0);
+  If (NNdCtl < 12) And (C <> 0) And ((Style And WS_TABSTOP) <> 0) Then
+  Begin
+    NdCtl[NNdCtl] := C;
+    Inc(NNdCtl);
+  End;
+  If (Cls = WC_STATIC) Or ((Cls = WC_BUTTON) And ((Style And BS_AUTOCHECKBOX) <> 0)) Then
+  Begin
+    G := CLR_PALEGRAY;
+    Dummy := WinSetPresParam(C, 4, 4, LongInt(@G));
+  End;
+  NdMake := C;
+End;
+
+Procedure NdLbl(T : String; X, Y, W : LongInt);
+Begin
+  Dummy := NdMake(WC_STATIC, T, SS_TEXT Or DT_VCENTER, X, Y, W, 22, 0);
+End;
+
+Function NdCombo(Id, X, Y, W : LongInt) : LongInt;
+Begin
+  NdCombo := NdMake(WC_COMBOBOX, '', WS_TABSTOP Or WS_GROUP Or CBS_DROPDOWNLIST, X, Y, W, 22, Id);
+End;
+
+Procedure NdAdd(Id : LongInt; S : String);
+Begin
+  Dummy := WinSendMsg(NdItem(Id), LM_INSERTITEM, $FFFF, Z(S));
+End;
+
+Function NdSel(Id, Def : LongInt) : LongInt;
+Var V : LongInt;
+Begin
+  V := WinSendMsg(NdItem(Id), LM_QUERYSELECTION, -1, 0);
+  If V < 0 Then V := Def;
+  NdSel := V;
+End;
+
+Procedure NdOk;
+Begin
+  NsPil := Clamp(NdSel(idNPil, NsPil), 0, NPil - 1);
+  NsTrk := Clamp(NdSel(idNTrk, NsTrk), 0, NTr - 1);
+  NsLaps := Clamp(NdSel(idNLaps, NsLaps - 1) + 1, 1, 9);
+  NsCC := Clamp(NdSel(idNCC, NsCC), 0, 2);
+  NsMax := Clamp(NdSel(idNMax, NsMax - 2) + 2, 2, MaxK);
+  NsFill := Ord(WinSendMsg(NdItem(idNFill), BM_QUERYCHECK, 0, 0) <> 0);
+  NdRes := 1; NdDone := 1;
+End;
+
+Procedure NdKey(Fs, Vk : LongInt);
+Var F, I, K0 : LongInt;
+Begin
+  If (Fs And KC_KEYUP) <> 0 Then Exit;
+  If (Fs And KC_VIRTUALKEY) = 0 Then Exit;
+  If (Vk = VK_TAB) Or (Vk = VK_BACKTAB) Then
+  Begin
+    If NNdCtl = 0 Then Exit;
+    F := WinQueryFocus(HWND_DESKTOP);
+    K0 := -1;
+    For I := 0 To NNdCtl - 1 Do If NdCtl[I] = F Then K0 := I;
+    If K0 < 0 Then K0 := 0
+    Else If (Vk = VK_BACKTAB) Or ((Fs And KC_SHIFT) <> 0) Then K0 := (K0 - 1 + NNdCtl) Mod NNdCtl
+    Else K0 := (K0 + 1) Mod NNdCtl;
+    Dummy := WinSetFocus(HWND_DESKTOP, NdCtl[K0]);
+  End
+  Else If (Vk = VK_ENTER) Or (Vk = VK_NEWLINE) Then Dummy := WinPostMsg(NdCl, WM_COMMAND, idNOk, 0)
+  Else If Vk = VK_ESC Then Dummy := WinPostMsg(NdCl, WM_COMMAND, idNCancel, 0);
+End;
+
+Function NetDlgProc(H, Msg0, Mp1, Mp2 : LongInt) : LongInt;
+Var Rc : Array[0..3] Of LongInt; Ps : LongInt;
+Begin
+  NetDlgProc := 0;
+  Case Msg0 Of
+    WM_PAINT :
+      Begin
+        Ps := WinBeginPaint(H, 0, 0);
+        Dummy := WinQueryWindowRect(H, LongInt(@Rc));
+        Dummy := WinFillRect(Ps, LongInt(@Rc), CLR_PALEGRAY);
+        Dummy := WinEndPaint(Ps);
+      End;
+    WM_CHAR : NdKey(Lo16(Mp1), Hi16(Mp2));
+    WM_COMMAND :
+      Case Lo16(Mp1) Of
+        idNOk : NdOk;
+        idNCancel : Begin NdRes := 0; NdDone := 1; End;
+      End;
+    WM_CLOSE : Begin NdRes := 0; NdDone := 1; End;
+  Else
+    NetDlgProc := WinDefWindowProc(H, Msg0, Mp1, Mp2);
+  End;
+End;
+
+{ boite modale (minuterie du jeu arretee) : True si le joueur continue }
+Function NetSetupDlg : Boolean;
+Var Fl, I, X0, Y0 : LongInt; Rc : Array[0..3] Of LongInt; Q : Array[0..7] Of LongInt; S : String;
+Begin
+  NetSetupDlg := False;
+  If NdFr <> 0 Then Exit;
+  Dummy := WinRegisterClass(Hab, Z('LORENZOKNET'), LongInt(@NetDlgProc), 0, 0);
+  Fl := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_DLGBORDER;
+  NdCl := 0; NNdCtl := 0; NdDone := 0; NdRes := 0;
+  NdFr := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('LORENZOKNET'), Z2('Lorenzo Kart - Jouer en r'#130'seau'), 0, 0, 0,
+                             LongInt(@NdCl));
+  If (NdFr = 0) Or (NdCl = 0) Then
+  Begin
+    If NdFr <> 0 Then Dummy := WinDestroyWindow(NdFr);
+    NdFr := 0;
+    Exit;
+  End;
+  Dummy := NdMake(WC_STATIC, 'Course de karts en r'#130'seau par le Serveur de jeux (GAMESRV) : de 2 '#133' 8 joueurs.',
+                  SS_TEXT Or DT_WORDBREAK, 12, 8, 432, 34, 0);
+  NdLbl('Votre pilote :', 12, 48, 150); Dummy := NdCombo(idNPil, 166, 48, 278);
+  For I := 0 To NPil - 1 Do NdAdd(idNPil, PilName[I] + ' (' + PilWho[I] + ')');
+  Dummy := NdMake(WC_STATIC, 'Si vous cr'#130'ez le salon (h'#147'te) :', SS_TEXT Or DT_VCENTER, 12, 80, 432, 22, 0);
+  NdLbl('Circuit :', 28, 106, 134); Dummy := NdCombo(idNTrk, 166, 106, 278);
+  For I := 0 To NTr - 1 Do NdAdd(idNTrk, IStr(I + 1) + '. ' + TrkName[I]);
+  NdLbl('Tours :', 28, 134, 134); Dummy := NdCombo(idNLaps, 166, 134, 80);
+  For I := 1 To 9 Do NdAdd(idNLaps, IStr(I));
+  NdLbl('Cylindr'#130'e :', 260, 134, 92); Dummy := NdCombo(idNCC, 356, 134, 88);
+  For I := 0 To 2 Do NdAdd(idNCC, CCName[I]);
+  NdLbl('Joueurs :', 28, 162, 134); Dummy := NdCombo(idNMax, 166, 162, 80);
+  For I := 2 To MaxK Do NdAdd(idNMax, IStr(I));
+  Dummy := NdMake(WC_BUTTON, 'Places vides : pilotes de l''ordinateur', BS_AUTOCHECKBOX Or WS_TABSTOP, 28, 190, 416, 22,
+                  idNFill);
+  Dummy := NdMake(WC_STATIC, 'Si vous rejoignez un salon, ce sont les r'#138'glages de son h'#147'te. Ensuite : serveur, ' +
+                  'joueur et salon dans la bo'#140'te Jouer en ligne.', SS_TEXT Or DT_WORDBREAK, 12, 218, 432, 52, 0);
+  Dummy := NdMake(WC_BUTTON, 'Continuer...', BS_PUSHBUTTON Or BS_DEFAULT Or WS_TABSTOP, 12, 278, 120, 28, idNOk);
+  Dummy := NdMake(WC_BUTTON, 'Annuler', BS_PUSHBUTTON Or WS_TABSTOP, 140, 278, 90, 28, idNCancel);
+  Dummy := WinSendMsg(NdItem(idNPil), LM_SELECTITEM, Clamp(NsPil, 0, NPil - 1), 1);
+  Dummy := WinSendMsg(NdItem(idNTrk), LM_SELECTITEM, Clamp(NsTrk, 0, NTr - 1), 1);
+  Dummy := WinSendMsg(NdItem(idNLaps), LM_SELECTITEM, Clamp(NsLaps, 1, 9) - 1, 1);
+  Dummy := WinSendMsg(NdItem(idNCC), LM_SELECTITEM, Clamp(NsCC, 0, 2), 1);
+  Dummy := WinSendMsg(NdItem(idNMax), LM_SELECTITEM, Clamp(NsMax, 2, MaxK) - 2, 1);
+  If NsFill <> 0 Then Dummy := WinSendMsg(NdItem(idNFill), BM_SETCHECK, 1, 0);
+  Rc[0] := 0; Rc[1] := 0; Rc[2] := NdW; Rc[3] := NdH;
+  Dummy := WinCalcFrameRect(NdFr, LongInt(@Rc), 0);
+  X0 := (WinQuerySysValue(HWND_DESKTOP, 20) - (Rc[2] - Rc[0])) Div 2; If X0 < 0 Then X0 := 0;
+  Y0 := (WinQuerySysValue(HWND_DESKTOP, 21) - (Rc[3] - Rc[1])) Div 2; If Y0 < 0 Then Y0 := 0;
+  Dummy := WinSetWindowPos(NdFr, HWND_TOP, X0, Y0, Rc[2] - Rc[0], Rc[3] - Rc[1],
+                           SWP_SIZE Or SWP_MOVE Or SWP_ZORDER Or SWP_SHOW Or SWP_ACTIVATE);
+  Dummy := WinEnableWindow(Frame, 0);
+  Dummy := WinSetFocus(HWND_DESKTOP, NdItem(idNPil));
+  While NdDone = 0 Do
+  Begin
+    If WinGetMsg(Hab, LongInt(@Q), 0, 0, 0) = 0 Then
+    Begin
+      NdRes := 0;
+      Break;
+    End;
+    Dummy := WinDispatchMsg(Hab, LongInt(@Q));
+  End;
+  Dummy := WinEnableWindow(Frame, 1);
+  Dummy := WinDestroyWindow(NdFr);
+  NdFr := 0; NdCl := 0;
+  Dummy := WinSetActiveWindow(HWND_DESKTOP, Frame);
+  S := '';
+  NetSetupDlg := NdRes <> 0;
+End;
+
+{ ---- debut, fin ---- }
+
+{ nom du joueur d'une place du salon (GnPeerName) }
+Function PeerName(Sl : LongInt) : String;
+Var B : Array[0..63] Of Byte;
+Begin
+  PeerName := '';
+  If (FnPeer = 0) Or (NetH = 0) Then Exit;
+  FillChar(B, SizeOf(B), 0);
+  If DllCall(FnPeer, NetH, Sl, LongInt(@B), 40) > 0 Then PeerName := Copy(GetZS(LongInt(@B), 40), 1, 16);
+End;
+
+Procedure NetClose;
+Begin
+  If (NetOn <> 0) And (NetH <> 0) Then Dummy := DllCall(FnNClose, NetH, 0, 0, 0);
+  NetH := 0; NetOn := 0;
+End;
+
+{ quitter la course en reseau (retour au titre par l'appelant) }
+Procedure NetLeave;
+Var I : LongInt;
+Begin
+  NetClose;
+  NetRole := 0; ChatOn := 0;
+  For I := 0 To MaxK - 1 Do
+  Begin
+    KHum[I] := 0; KName[I] := '';
+  End;
+  For I := 0 To 3 Do ChatT[I] := 0;
+End;
+
+{ resultat au serveur : pointage = places gagnees, gagne si meilleur des
+  joueurs humains (abandon : perdu) }
+Var NetAband : LongInt;
+
+Procedure NetSendResult;
+Var I, Best, Sc, Oc : LongInt;
+Begin
+  If (NetOn = 0) Or (NetResSent <> 0) Or (FnResult = 0) Then Exit;
+  NetResSent := 1;
+  Best := 99;
+  For I := 0 To R.NK - 1 Do
+    If (KHum[I] <> 0) And (K[I].Place < Best) Then Best := K[I].Place;
+  Sc := (R.NK + 1 - K[R.Me].Place) * 10;
+  If (K[R.Me].Place <= Best) And (NetAband = 0) Then Oc := 1 Else Oc := 0;
+  { abandon : ni victoire ni points (le serveur departage au pointage) }
+  If NetAband <> 0 Then Sc := 0;
+  Dummy := DllCall(FnResult, NetH, Sc, Oc, 0);
+End;
+
+{ la connexion est perdue ou l'hote est parti }
+Procedure NetLost(S : String);
+Var I : LongInt;
+Begin
+  If NetRole = 1 Then
+  Begin
+    { l'hote garde sa course : les joueurs distants deviennent des pilotes
+      de l'ordinateur }
+    NetClose;
+    For I := 0 To R.NK - 1 Do
+      If (KHum[I] <> 0) And (I <> R.Me) Then
+      Begin
+        K[I].Ai := 1; K[I].AiF := K[I].Skill; KHum[I] := 0;
+      End;
+    If (Scr = SC_RACE) Or (Scr = SC_INTRO) Then
+    Begin
+      NetRole := 0;
+      SayMsg('Connexion perdue', C_RED, 90);
+      Exit;
+    End;
+  End;
+  If Scr = SC_RESULT Then
+  Begin
+    NetClose;
+    Exit;
+  End;
+  NetLeave;
+  BgOk := 0;
+  GoTitle;
+  Dirty := 1;
+  Frame1;
+  Dummy := Ask(S, 'Lorenzo Kart - course en r'#130'seau', MB_OK Or MB_INFORMATION);
+End;
+
+{ ---- salle d'attente ---- }
+
+Procedure NetSendW;
+Var I, C : LongInt;
+Begin
+  NetPos := 0;
+  NWb(Ord('W')); NWb(NetVer); NWb(NwTrk); NWb(NwLaps); NWb(NwCC); NWb(NwFill); NWb(NwN);
+  If NwStartT > 0 Then C := B255((NwStartT - NwT + 32) Div 33) Else C := 255;
+  NWb(C);
+  For I := 0 To NwN - 1 Do
+  Begin
+    NWb(NwPil[I]); NWb(NwOk[I]); NWb(NwOn[I]);
+  End;
+  NetSendTo(255);
+End;
+
+{ hote : le depart. Karts : les joueurs dans l'ordre des places, puis
+  l'ordinateur ; grille : l'ordinateur devant, les joueurs derriere }
+Procedure NetHostGo;
+Var I, J, N, H, P, T, Ai0 : LongInt; Used, Grid : Array[0..MaxK - 1] Of LongInt;
+Begin
+  H := 0;
+  For I := 0 To MaxK - 1 Do
+  Begin
+    SlotK[I] := -1; KSlot[I] := -1;
+  End;
+  For I := 0 To NwN - 1 Do
+    If NwOn[I] <> 0 Then
+    Begin
+      SlotK[I] := H; KSlot[H] := I;
+      Inc(H);
+    End;
+  If NwFill <> 0 Then N := MaxK Else N := MaxI(2, H);
+  If N < H Then N := H;
+  PlayMode := GM_VS;
+  RaceStart(GM_VS, NwTrk, NwCC, NwPil[NetMe]);
+  R.NK := N;
+  R.Seed := (NetSeed And $7FFFFFFF) Or 1;
+  RLaps := NwLaps; NetFinT := 0;
+  { pilotes : chaque joueur garde le sien s'il est libre }
+  For I := 0 To NPil - 1 Do Used[I] := 0;
+  For I := 0 To H - 1 Do
+  Begin
+    P := Clamp(NwPil[KSlot[I]], 0, NPil - 1);
+    J := 0;
+    While (Used[P] <> 0) And (J < NPil) Do
+    Begin
+      P := (P + 1) Mod NPil; Inc(J);
+    End;
+    K[I].Pil := P; Used[P] := 1;
+  End;
+  P := 0;
+  For I := H To N - 1 Do
+  Begin
+    While (P < NPil - 1) And (Used[P] <> 0) Do Inc(P);
+    K[I].Pil := P; Used[P] := 1;
+  End;
+  { grille }
+  Ai0 := N - H;
+  For I := 0 To N - 1 Do
+    If I < H Then Grid[I] := Ai0 + I Else Grid[I] := I - H;
+  For I := H - 1 DownTo 1 Do
+  Begin
+    J := GRnd(I + 1);
+    T := Grid[I]; Grid[I] := Grid[J]; Grid[J] := T;
+  End;
+  For I := N - 1 DownTo H + 1 Do
+  Begin
+    J := H + GRnd(I - H + 1);
+    T := Grid[I]; Grid[I] := Grid[J]; Grid[J] := T;
+  End;
+  For I := 0 To MaxK - 1 Do
+  Begin
+    KHum[I] := 0; KName[I] := '';
+  End;
+  For I := 0 To N - 1 Do
+  Begin
+    PlaceKart(I, Grid[I]);
+    If I < H Then
+    Begin
+      KHum[I] := 1; K[I].Ai := 0; KName[I] := NwName[KSlot[I]];
+    End
+    Else K[I].Ai := 1;
+    InCnt[I] := 0; InHead[I] := 0; InLast[I] := 0; InAck[I] := 0; InCur[I] := 0;
+  End;
+  R.Me := SlotK[NetMe];
+  If R.Me < 0 Then R.Me := 0;
+  Places;
+  For I := 0 To NOb - 1 Do ObK0[I] := Ob[I].K;
+  { 'C' a tous }
+  NetPos := 0;
+  NWb(Ord('C')); NWb(NetVer); NWb(NwTrk); NWb(NwLaps); NWb(NwCC); NWb(N); NWl(R.Seed);
+  For I := 0 To N - 1 Do
+  Begin
+    NWb(K[I].Pil);
+    If I < H Then NWb(KSlot[I]) Else NWb(255);
+    NWb(Grid[I]);
+  End;
+  NetSendTo(255);
+  NetCLen := NetPos;
+  Move(NetBuf, NetCBuf, NetPos);
+  If H - 1 > 3 Then NetE := 3 Else NetE := 2;
+  NetTick := 0; NetEvN := 0; NetResSent := 0;
+  BuildTex; BuildPan; BuildMini;
+  CamOn := 0; MsgT := 0; Paused := 0; NewRec := 0; NewLapRec := 0; BgOk := 0;
+  For I := 0 To NPil - 1 Do LastPts[I] := 0;
+  GoScr(SC_INTRO);
+  MusicHook(TrTheme);
+End;
+
+{ invite : le depart decrit par l'hote }
+Procedure NetGuestGo(N0 : LongInt);
+Var P, I, N, Sl, G : LongInt;
+Begin
+  P := 1;
+  If NRb(P) <> NetVer Then
+  Begin
+    NetLost('L''h'#147'te utilise une autre version de Lorenzo Kart.');
+    Exit;
+  End;
+  FillChar(R, SizeOf(R), 0);
+  R.Mode := GM_VS; PlayMode := GM_VS;
+  R.Trk := Clamp(NRb(P), 0, NTr - 1); RLaps := Clamp(NRb(P), 1, 9); R.CC := Clamp(NRb(P), 0, 2);
+  N := Clamp(NRb(P), 2, MaxK); R.Seed := NRl(P);
+  NwTrk := R.Trk; NwLaps := RLaps; NwCC := R.CC; NwKnown := 1;
+  NetFinT := 0;
+  BuildTrack;
+  FillChar(En, SizeOf(En), 0);
+  FillChar(K, SizeOf(K), 0);
+  R.NK := N;
+  For I := 0 To MaxK - 1 Do
+  Begin
+    SlotK[I] := -1; KSlot[I] := -1; KHum[I] := 0; KName[I] := '';
+  End;
+  For I := 0 To N - 1 Do
+  Begin
+    K[I].Pil := Clamp(NRb(P), 0, NPil - 1);
+    Sl := NRb(P); G := Clamp(NRb(P), 0, MaxK - 1);
+    PlaceKart(I, G);
+    K[I].Bubbles := 3;
+    If Sl < MaxK Then
+    Begin
+      KHum[I] := 1; KSlot[I] := Sl; SlotK[Sl] := I; K[I].Ai := 0;
+      KName[I] := NwName[Sl];
+    End
+    Else K[I].Ai := 1;
+  End;
+  R.Me := SlotK[NetMe];
+  If R.Me < 0 Then R.Me := 0;
+  R.St := RS_COUNT; R.T := 0;
+  Places;
+  For I := 0 To NOb - 1 Do ObK0[I] := Ob[I].K;
+  NwGotC := 1;
+  GSeq := 0; GGotS := 0; GGotRec := 0; GPred := 0; GDisp := 0; GOffX := 0; GOffY := 0; SnN := 0; SnLast := 0;
+  GOldLap := 0; NetResSent := 0;
+  For I := 0 To 63 Do GHist[I] := 0;
+  BuildTex; BuildPan; BuildMini;
+  CamOn := 0; MsgT := 0; Paused := 0; NewRec := 0; NewLapRec := 0; BgOk := 0;
+  For I := 0 To NPil - 1 Do LastPts[I] := 0;
+  GoScr(SC_INTRO);
+  MusicHook(TrTheme);
+End;
+
+{ un pas de la salle d'attente }
+Procedure NetWaitStep;
+Var I, All : LongInt;
+Begin
+  Inc(NwT);
+  If NetRole = 1 Then
+  Begin
+    All := 1;
+    For I := 0 To NwN - 1 Do
+      If (NwOn[I] <> 0) And (NwOk[I] = 0) Then All := 0;
+    If (NwStartT = 0) And ((All <> 0) Or (NwT > 330)) Then NwStartT := NwT + 100;
+    If NwStartT > 0 Then NwMsg := 'D'#130'part dans ' + IStr((NwStartT - NwT + 32) Div 33) + ' s...'
+    Else NwMsg := 'En attente des pilotes...';
+    If (NwT Mod 15) = 1 Then NetSendW;
+    If (NwStartT > 0) And (NwT >= NwStartT) Then NetHostGo;
+  End
+  Else If NwGotC = 0 Then
+  Begin
+    If (NwT Mod 15) = 1 Then
+    Begin
+      NetPos := 0;
+      NWb(Ord('H')); NWb(NetVer); NWb(NsPil);
+      NetSendTo(NetHostSl);
+    End;
+  End;
+End;
+
+{ apres la boite Jouer en ligne : la salle d'attente }
+Procedure NetBegin(H : LongInt);
+Var I : LongInt;
+Begin
+  FillChar(NetInf, SizeOf(NetInf), 0);
+  Dummy := DllCall(FnNInfo, H, LongInt(@NetInf), 0, 0);
+  NetH := H; NetOn := 1;
+  NetMe := NetInf[2]; NetHostSl := NetInf[7]; NetSlots := NetInf[4]; NetSeed := NetInf[5];
+  If (NetSlots < 2) Or (NetSlots > MaxK) Then NetSlots := MaxK;
+  If (NetMe < 0) Or (NetMe >= NetSlots) Then NetMe := 0;
+  If (NetHostSl < 0) Or (NetHostSl >= NetSlots) Then NetHostSl := 0;
+  If NetMe = NetHostSl Then NetRole := 1 Else NetRole := 2;
+  NwN := NetSlots; NwMe := NetMe; NwHost := NetHostSl;
+  For I := 0 To MaxK - 1 Do
+  Begin
+    NwName[I] := ''; NwOn[I] := 0; NwOk[I] := 0; NwPil[I] := I Mod NPil;
+  End;
+  For I := 0 To NwN - 1 Do
+  Begin
+    NwName[I] := PeerName(I);
+    NwOn[I] := Ord(NwName[I] <> '');
+  End;
+  NwOn[NetMe] := 1;
+  If NwName[NetMe] = '' Then NwName[NetMe] := 'Moi';
+  NwPil[NetMe] := NsPil; NwOk[NetMe] := 1;
+  If NetRole = 1 Then
+  Begin
+    NwTrk := NsTrk; NwLaps := NsLaps; NwCC := NsCC; NwFill := NsFill; NwKnown := 1;
+  End
+  Else
+  Begin
+    NwTrk := 0; NwLaps := 5; NwCC := 1; NwFill := 1; NwKnown := 0;
+  End;
+  NwT := 0; NwStartT := 0; NwGotC := 0; NwMsg := '';
+  ChatOn := 0;
+  For I := 0 To 3 Do
+  Begin
+    ChatL[I] := ''; ChatT[I] := 0;
+  End;
+  DemoOn := 0; Paused := 0;
+  If NetRole = 1 Then AddChat('Vous '#136'tes l''h'#147'te de la course.', C_HUDY)
+  Else AddChat('Vous avez rejoint le salon : l''h'#147'te choisit le circuit.', C_HUDY);
+  If BgOk = 0 Then MakeBg(NsTrk);
+  GoScr(SC_NETWAIT);
+  MusicHook(-1);
+End;
+
+{ Partie -> Jouer en reseau... }
+Procedure NetStart;
+Var H : LongInt; S : String;
+Begin
+  If NetRole <> 0 Then Exit;
+  If NetMod = 0 Then NetLoad;
+  If NetMod = 0 Then
+  Begin
+    Dummy := Ask('La course en r'#130'seau demande GAMENET.DLL et le r'#130'seau TCP/IP (composant R'#130'seau de ' +
+                 'l''installation).', 'Jouer en r'#130'seau', MB_OK Or MB_INFORMATION);
+    Exit;
+  End;
+  PadQuiet;
+  TypeSet(False);
+  Inc(InDlg);
+  If Not NetSetupDlg Then
+  Begin
+    Dec(InDlg);
+    Exit;
+  End;
+  SaveIniHook;
+  S := Copy(TrkName[NsTrk], 1, 20) + ' ' + IStr(NsLaps) + 't ' + IStr(50 * (NsCC + 1)) + 'cc';
+  PutZ(LongInt(@TxtBuf), S);
+  If FnLobbyEx <> 0 Then H := DllCall5(FnLobbyEx, Frame, Z(NetGame), Z2('Lorenzo Kart'), NsMax, LongInt(@TxtBuf))
+  Else H := DllCall(FnLobby, Frame, Z(NetGame), Z2('Lorenzo Kart'), NsMax);
+  Dec(InDlg);
+  If Client <> 0 Then Dummy := WinSetFocus(HWND_DESKTOP, Client);
+  LastMs := KTicks; StepAcc := 0;
+  If H <= 0 Then Exit;
+  NetBegin(H);
+End;
+
+{ ---- hote : commandes recues, etat envoye ---- }
+
+Procedure HostGotI(Fr, N : LongInt);
+Var I, P, Sq, J, S, Q : LongInt; V : Array[0..3] Of LongInt;
+Begin
+  If (Fr < 0) Or (Fr >= MaxK) Or (N < 9) Then Exit;
+  I := SlotK[Fr];
+  If (I < 0) Or (I >= R.NK) Or (KHum[I] = 0) Then Exit;
+  P := 1;
+  Sq := NRl(P);
+  For J := 0 To 3 Do V[J] := NRb(P) And 63;
+  For J := 3 DownTo 0 Do
+  Begin
+    S := Sq - J;
+    If (S > InLast[I]) And (InCnt[I] < 16) Then
+    Begin
+      Q := (InHead[I] + InCnt[I]) And 15;
+      InQ[I, Q] := V[J]; InQS[I, Q] := S;
+      Inc(InCnt[I]);
+      InLast[I] := S;
+    End;
+  End;
+End;
+
+{ avant un pas de l'hote : une commande de chaque invite }
+Procedure HostInputs;
+Var I : LongInt;
+Begin
+  For I := 0 To R.NK - 1 Do
+    If (KHum[I] <> 0) And (I <> R.Me) Then
+    Begin
+      { trop de retard : on rattrape (garder les 2 dernieres) }
+      While InCnt[I] > 6 Do
+      Begin
+        InHead[I] := (InHead[I] + 1) And 15; Dec(InCnt[I]);
+      End;
+      If InCnt[I] > 0 Then
+      Begin
+        InCur[I] := InQ[I, InHead[I]]; InAck[I] := InQS[I, InHead[I]];
+        InHead[I] := (InHead[I] + 1) And 15; Dec(InCnt[I]);
+      End;
+      K[I].Inp := InCur[I];
+    End;
+End;
+
+{ etat de la course pour le joueur de la place Sl }
+Procedure HostSendS(Sl : LongInt);
+Var I, J, Kd, C, NP, B : LongInt;
+Begin
+  Kd := SlotK[Sl];
+  If (Kd < 0) Or (Kd >= R.NK) Then Exit;
+  NetPos := 0;
+  NWb(Ord('S')); NWl(R.T); NWb(R.St); NWb(Ord(R.Out <> 0)); NWb(B255(R.EndT)); NWb(B255(R.ZapT)); NWb(R.NK);
+  NWb(Kd); NWl(InAck[Kd]);
+  Move(K[Kd], NetBuf[NetPos], SizeOf(TKart));
+  NetPos := NetPos + SizeOf(TKart);
+  For I := 0 To R.NK - 1 Do
+    If I <> Kd Then
+      With K[I] Do
+      Begin
+        NWl(X); NWl(Y); NWw(Z); NWw(A); NWw(MA); NWw(V); NWb(St); NWb(B255(T)); NWb(Drift And 255); NWb(B255(Charge));
+        NWb(B255(Star)); NWb(B255(Small)); NWb(B255(Ghost)); NWb(B255(Invul)); NWb(B255(Boost)); NWb(Coins); NWb(Item);
+        NWb(B255(Roul)); NWb(ICnt); NWb(B255(Lap)); NWb(Place); NWb(Fin); NWl(FinT); NWb(B255(Wrong)); NWb(Inp); NWb(Ai);
+        NWb(Bubbles);
+      End;
+  { blocs, pieces, taupiots presents }
+  NWb(NOb);
+  For J := 0 To (NOb + 7) Div 8 - 1 Do
+  Begin
+    B := 0;
+    For I := J * 8 To J * 8 + 7 Do
+      If I < NOb Then
+        Case Ob[I].K Of
+          OB_BOX : If Ob[I].T = 0 Then B := B Or (1 Shl (I - J * 8));
+          OB_MOLE : If Ob[I].T >= 0 Then B := B Or (1 Shl (I - J * 8));
+          OB_NONE : ;
+        Else
+          B := B Or (1 Shl (I - J * 8));
+        End;
+    NWb(B);
+  End;
+  { bruitages }
+  NWb(NetEvN);
+  For I := 0 To NetEvN - 1 Do
+  Begin
+    NWb(NetEvS[I]);
+    If NetEvW[I] < 0 Then NWb(255) Else NWb(NetEvW[I]);
+  End;
+  { objets lances et effets : d'abord les projectiles }
+  NP := NetPos; NWb(0); C := 0;
+  For J := 0 To 1 Do
+    For I := 0 To MaxEnt - 1 Do
+      If (En[I].K <> EK_NONE) And (NetPos + 17 <= 1016) Then
+        If (J = 0) = ((En[I].K = EK_NUT) Or (En[I].K = EK_WRENCH) Or (En[I].K = EK_BOLT) Or (En[I].K = EK_OIL)) Then
+          With En[I] Do
+          Begin
+            NWb(K); NWl(X); NWl(Y); NWw(Z); NWw(VX); NWw(VY); NWw(Clamp(T, 0, 65535));
+            Inc(C);
+          End;
+  NetBuf[NP] := C;
+  NetSendTo(Sl);
+End;
+
+{ apres un pas de l'hote : l'etat part aux invites tous les NetE pas (et
+  a chaque pas une fois la course finie) }
+Procedure HostSend;
+Var I : LongInt;
+Begin
+  Inc(NetTick);
+  If ((NetTick Mod NetE) = 0) Or (R.Out <> 0) Then
+  Begin
+    For I := 0 To R.NK - 1 Do
+      If (KHum[I] <> 0) And (I <> R.Me) And (KSlot[I] >= 0) Then HostSendS(KSlot[I]);
+    NetEvN := 0;
+  End;
+End;
+
+{ ---- invite : etat recu, pas ---- }
+
+Function OwnSndOk(N : LongInt) : Boolean;
+Begin
+  { les bruitages de son kart que la prevision ne produit pas }
+  OwnSndOk := (N = SND_HIT) Or (N = SND_POP) Or (N = SND_BUMP) Or (N = SND_WIN) Or (N = SND_LOSE);
+End;
+
+Procedure GuestGotS(N : LongInt);
+Var P, I, J, Kd, Ack, Sl, Nk, Ne, Ns, B, Ox, Oy, S, W, Lp : LongInt;
+Begin
+  If NwGotC = 0 Then Exit;
+  P := 1;
+  R.T := NRl(P); R.St := NRb(P); R.Out := NRb(P) And 1; R.EndT := NRb(P); R.ZapT := NRb(P);
+  Nk := NRb(P);
+  If Nk <> R.NK Then Exit;
+  Kd := NRb(P); Ack := NRl(P);
+  If Kd <> R.Me Then Exit;
+  Sl := (SnLast + 1) And 3;
+  If SnN = 0 Then Sl := 0;
+  SnT[Sl] := R.T;
+  { mon kart (complet) }
+  Move(RxB[P], NetRec, SizeOf(TKart));
+  P := P + SizeOf(TKart);
+  Lp := K[R.Me].Lap;
+  Ox := K[R.Me].X; Oy := K[R.Me].Y;
+  If GPred <> 0 Then
+  Begin
+    K[R.Me] := NetRec;
+    K[R.Me].Ai := 0;
+    If (GSeq - Ack >= 0) And (GSeq - Ack < 40) Then
+    Begin
+      SimMode := 1; NoEnt := 1;
+      For S := Ack + 1 To GSeq Do
+      Begin
+        K[R.Me].Inp := GHist[S And 63];
+        KartStep(R.Me);
+      End;
+      SimMode := 0; NoEnt := 0;
+    End;
+    { petit ecart : lisse a l'affichage }
+    If (AbsI(Ox - K[R.Me].X) + AbsI(Oy - K[R.Me].Y) < 40 * QU) And (K[R.Me].St = KS_RUN) Then
+    Begin
+      GOffX := GOffX + Ox - K[R.Me].X; GOffY := GOffY + Oy - K[R.Me].Y;
+    End
+    Else
+    Begin
+      GOffX := 0; GOffY := 0;
+    End;
+  End
+  Else
+  Begin
+    K[R.Me] := NetRec;
+    GOffX := 0; GOffY := 0;
+  End;
+  GGotRec := 1;
+  SnX[Sl, R.Me] := NetRec.X; SnY[Sl, R.Me] := NetRec.Y; SnZ[Sl, R.Me] := NetRec.Z;
+  SnA[Sl, R.Me] := NetRec.A; SnMA[Sl, R.Me] := NetRec.MA;
+  { les autres karts }
+  For I := 0 To R.NK - 1 Do
+    If I <> Kd Then
+    Begin
+      SnX[Sl, I] := NRl(P); SnY[Sl, I] := NRl(P); SnZ[Sl, I] := NRsw(P); SnA[Sl, I] := NRw(P) And 1023;
+      SnMA[Sl, I] := NRw(P) And 1023;
+      With K[I] Do
+      Begin
+        V := NRsw(P); St := NRb(P); T := NRb(P); Drift := NRsb(P); Charge := NRb(P); Star := NRb(P); Small := NRb(P);
+        Ghost := NRb(P); Invul := NRb(P); Boost := NRb(P); Coins := NRb(P); Item := NRb(P); Roul := NRb(P);
+        ICnt := NRb(P); Lap := NRb(P); Place := NRb(P); Fin := NRb(P); FinT := NRl(P); Wrong := NRb(P); Inp := NRb(P);
+        Ai := NRb(P); Bubbles := NRb(P);
+        If SnN = 0 Then
+        Begin
+          X := SnX[Sl, I]; Y := SnY[Sl, I]; Z := SnZ[Sl, I]; A := SnA[Sl, I]; MA := SnMA[Sl, I];
+        End;
+      End;
+    End;
+  If SnN < 4 Then Inc(SnN);
+  SnLast := Sl;
+  If GGotS = 0 Then GDisp := R.T - NetE;
+  GGotS := 1;
+  { blocs et pieces }
+  J := NRb(P);
+  For I := 0 To ((J + 7) Div 8) * 8 - 1 Do
+  Begin
+    If (I Mod 8) = 0 Then B := NRb(P);
+    If (I < NOb) And (I < J) Then
+      Case ObK0[I] Of
+        OB_BOX : If (B And (1 Shl (I Mod 8))) <> 0 Then Ob[I].T := 0 Else If Ob[I].T = 0 Then Ob[I].T := 90;
+        OB_MOLE : If (B And (1 Shl (I Mod 8))) <> 0 Then Begin If Ob[I].T < 0 Then Ob[I].T := 0; End
+                  Else If Ob[I].T >= 0 Then Ob[I].T := -60;
+      Else
+        If (B And (1 Shl (I Mod 8))) <> 0 Then Ob[I].K := ObK0[I] Else Ob[I].K := OB_NONE;
+      End;
+  End;
+  { bruitages et vibrations }
+  Ns := NRb(P);
+  For I := 0 To Ns - 1 Do
+  Begin
+    S := NRb(P); W := NRb(P);
+    If W = 255 Then W := -1;
+    If S >= 64 Then
+    Begin
+      If (W = R.Me) And ((S - 64 = RB_HIT) Or (S - 64 = RB_BUMP)) Then RumbleHook(S - 64);
+    End
+    Else If (W <> R.Me) Or (GPred = 0) Or OwnSndOk(S) Then SndHook(S, W);
+  End;
+  { objets lances }
+  FillChar(En, SizeOf(En), 0);
+  Ne := NRb(P);
+  For I := 0 To Ne - 1 Do
+    If I < MaxEnt Then
+      With En[I] Do
+      Begin
+        K := NRb(P); X := NRl(P); Y := NRl(P); Z := NRsw(P); VX := NRsw(P); VY := NRsw(P); T := NRw(P);
+        Tgt := -1; Own := -1;
+      End;
+  { tours de mon kart : annonces }
+  If K[R.Me].Lap > Lp Then
+  Begin
+    If (K[R.Me].Lap > RLaps) And (K[R.Me].Fin > 0) Then
+    Begin
+      SndHook(SND_FINISH, R.Me); RumbleHook(RB_WIN);
+    End
+    Else If K[R.Me].Lap = RLaps Then
+    Begin
+      R.FinalLap := 1;
+      SndHook(SND_FINAL, R.Me);
+    End
+    Else If (K[R.Me].Lap > 1) And (Lp > 0) Then SndHook(SND_LAP, R.Me);
+  End;
+  { classement }
+  For I := 0 To R.NK - 1 Do
+    If (K[I].Place >= 1) And (K[I].Place <= R.NK) Then Order[K[I].Place - 1] := I;
+  GPred := Ord((R.St = RS_RUN) And (K[R.Me].Fin = 0) And (K[R.Me].St <> KS_OUT));
+  If Scr = SC_INTRO Then GoScr(SC_RACE);
+  Dirty := 1;
+End;
+
+{ position du kart I au temps D : entre les deux etats qui l'entourent }
+Procedure InterpKart(I, D : LongInt);
+Var J, Ia, Ib, Ta, Tb, F, Dx : LongInt;
+Begin
+  Ia := -1; Ib := -1; Ta := -MaxLongInt; Tb := MaxLongInt;
+  For J := 0 To SnN - 1 Do
+  Begin
+    If (SnT[J] <= D) And (SnT[J] > Ta) Then
+    Begin
+      Ta := SnT[J]; Ia := J;
+    End;
+    If (SnT[J] >= D) And (SnT[J] < Tb) Then
+    Begin
+      Tb := SnT[J]; Ib := J;
+    End;
+  End;
+  If Ia < 0 Then Ia := Ib;
+  If Ib < 0 Then Ib := Ia;
+  If Ia < 0 Then Exit;
+  With K[I] Do
+  Begin
+    Dx := AbsI(SnX[Ib, I] - SnX[Ia, I]) + AbsI(SnY[Ib, I] - SnY[Ia, I]);
+    If (Ia = Ib) Or (SnT[Ib] <= SnT[Ia]) Or (Dx > 64 * QU) Then
+    Begin
+      If (Dx > 64 * QU) And (D - SnT[Ia] < SnT[Ib] - D) Then Ib := Ia;
+      X := SnX[Ib, I]; Y := SnY[Ib, I]; Z := SnZ[Ib, I]; A := SnA[Ib, I]; MA := SnMA[Ib, I];
+      Exit;
+    End;
+    F := (D - SnT[Ia]) * 256 Div (SnT[Ib] - SnT[Ia]);
+    X := SnX[Ia, I] + (SnX[Ib, I] - SnX[Ia, I]) * F Div 256;
+    Y := SnY[Ia, I] + (SnY[Ib, I] - SnY[Ia, I]) * F Div 256;
+    Z := SnZ[Ia, I] + (SnZ[Ib, I] - SnZ[Ia, I]) * F Div 256;
+    A := (SnA[Ia, I] + ADiff(SnA[Ib, I], SnA[Ia, I]) * F Div 256) And 1023;
+    MA := (SnMA[Ia, I] + ADiff(SnMA[Ib, I], SnMA[Ia, I]) * F Div 256) And 1023;
+  End;
+End;
+
+{ un pas de l'invite : sa commande a l'hote, la prevision de son kart,
+  l'interpolation des autres }
+Procedure GuestStep;
+Var I, J, L, Wh, Off : LongInt;
+Begin
+  Inc(GSeq);
+  GHist[GSeq And 63] := K[R.Me].Inp And 63;
+  NetPos := 0;
+  NWb(Ord('I')); NWl(GSeq);
+  For J := 0 To 3 Do NWb(GHist[(GSeq - J) And 63]);
+  NetSendTo(NetHostSl);
+  If GGotS = 0 Then Exit;
+  Inc(R.T);
+  { taupiots (meme mouvement que chez l'hote) }
+  Wh := TrW Div 2;
+  For I := 0 To NOb - 1 Do
+    If Ob[I].K = OB_MOLE Then
+    Begin
+      If Ob[I].T < 0 Then Inc(Ob[I].T);
+      Off := SinA(R.T * 5 + I * 97) * (Wh - 10) Div 4096;
+      SegPt(Ob[I].A, Off, Ob[I].X, Ob[I].Y);
+    End;
+  { les autres karts, un peu en retard sur le dernier etat }
+  Inc(GDisp);
+  L := SnT[SnLast];
+  If GDisp > L Then GDisp := L;
+  If GDisp < L - 4 * NetE Then GDisp := L - NetE;
+  For I := 0 To R.NK - 1 Do
+    If (I <> R.Me) Or (GPred = 0) Then InterpKart(I, GDisp);
+  { mon kart : prevision }
+  If GPred <> 0 Then
+  Begin
+    NoEnt := 1;
+    KartStep(R.Me);
+    NoEnt := 0;
+  End;
+  GOffX := GOffX * 3 Div 4; GOffY := GOffY * 3 Div 4;
+  { objets lances : ils continuent sur leur lancee }
+  For I := 0 To MaxEnt - 1 Do
+    With En[I] Do
+      If K <> EK_NONE Then
+      Begin
+        If (K = EK_NUT) Or (K = EK_WRENCH) Then
+        Begin
+          X := X + VX; Y := Y + VY;
+        End;
+        If T > 1 Then Dec(T);
+      End;
+End;
+
+{ ---- reception ---- }
+
+Procedure NetPoll;
+Var T, Ki, N, Fr, I, P : LongInt; Inf : Array[0..1] Of LongInt; S : String;
+Begin
+  For Ki := 1 To 60 Do
+  Begin
+    If (NetOn = 0) Or (NetH = 0) Then Exit;
+    Inf[0] := 0; Inf[1] := -1;
+    T := DllCall(FnNext, NetH, LongInt(@RxB), 1024, LongInt(@Inf));
+    If T = 0 Then Exit;
+    If (T < 0) Or (T = NET_BYE) Or (T = NET_DENIED) Then
+    Begin
+      NetLost('La connexion au Serveur de jeux est perdue.');
+      Exit;
+    End;
+    N := Inf[0]; Fr := Inf[1];
+    If N > 1024 Then N := 1024;
+    If (T = NET_DATA) And (N >= 1) Then
+    Begin
+      Case Chr(RxB[0]) Of
+        'H' :
+          If (NetRole = 1) And (N >= 3) And (Fr >= 0) And (Fr < MaxK) Then
+          Begin
+            If Scr = SC_NETWAIT Then
+            Begin
+              NwPil[Fr] := Clamp(RxB[2], 0, NPil - 1); NwOk[Fr] := 1; NwOn[Fr] := 1;
+              If NwName[Fr] = '' Then NwName[Fr] := PeerName(Fr);
+            End
+            Else If NetCLen > 0 Then
+            Begin
+              { course commencee : cet invite n'a pas recu le depart }
+              Move(NetCBuf, NetBuf, NetCLen); NetPos := NetCLen;
+              NetSendTo(Fr);
+            End;
+          End;
+        'W' :
+          If (NetRole = 2) And (N >= 8) And (RxB[1] = NetVer) And (Scr = SC_NETWAIT) Then
+          Begin
+            NwTrk := Clamp(RxB[2], 0, NTr - 1); NwLaps := Clamp(RxB[3], 1, 9); NwCC := Clamp(RxB[4], 0, 2);
+            NwFill := RxB[5]; NwKnown := 1;
+            P := 8;
+            For I := 0 To Clamp(RxB[6], 0, MaxK) - 1 Do
+              If P + 2 < N Then
+              Begin
+                NwPil[I] := Clamp(RxB[P], 0, NPil - 1); NwOk[I] := RxB[P + 1]; NwOn[I] := RxB[P + 2];
+                If (NwOn[I] <> 0) And (NwName[I] = '') Then NwName[I] := PeerName(I);
+                P := P + 3;
+              End;
+            If RxB[7] = 255 Then NwMsg := 'En attente des pilotes...'
+            Else NwMsg := 'D'#130'part dans ' + IStr(RxB[7]) + ' s...';
+          End;
+        'C' : If (NetRole = 2) And (NwGotC = 0) And (N >= 9) Then NetGuestGo(N);
+        'I' : If NetRole = 1 Then HostGotI(Fr, N);
+        'S' : If NetRole = 2 Then GuestGotS(N);
+      End;
+    End
+    Else If (T = NET_CHAT) And (N >= 1) Then
+    Begin
+      S := '';
+      For I := 1 To RxB[0] Do If I < N Then S := S + Chr(RxB[I]);
+      If (Fr >= 0) And (Fr < MaxK) Then AddChat(NwName[Fr] + '> ' + S, SlotCol(Fr))
+      Else AddChat('Serveur> ' + S, C_LGRAY);
+      SndHook(SND_MENU, -1);
+      Dirty := 1;
+    End
+    Else If (T = NET_PEERLEFT) And (N >= 1) Then
+    Begin
+      Fr := RxB[0];
+      If (Fr >= 0) And (Fr < MaxK) Then
+      Begin
+        If (NetRole = 2) And (Fr = NetHostSl) Then
+        Begin
+          NetLost('L''h'#147'te a quitt'#130' la course en r'#130'seau.');
+          Exit;
+        End;
+        NwOn[Fr] := 0; NwOk[Fr] := 0;
+        I := SlotK[Fr];
+        If (Scr <> SC_NETWAIT) And (I >= 0) And (I < R.NK) Then
+        Begin
+          AddChat(NwName[Fr] + ' est parti : l''ordinateur pilote son kart.', C_LGRAY);
+          KHum[I] := 0;
+          If NetRole = 1 Then
+          Begin
+            K[I].Ai := 1; K[I].AiF := K[I].Skill;
+          End;
+        End
+        Else AddChat(NwName[Fr] + ' a quitt'#130' le salon.', C_LGRAY);
+        Dirty := 1;
+      End;
+    End;
+  End;
+End;
+
+{ crochet du deroulement (partie commune) : 0 avant un pas de l'hote,
+  1 apres, 2 pas de l'invite, 3 arrivee (resultat), 4 quitter }
+Procedure NetStepHook(Ph : LongInt);
+Begin
+  Case Ph Of
+    0 : HostInputs;
+    1 : HostSend;
+    2 : GuestStep;
+    3 : NetSendResult;
+    4 : NetLeave;
+    5 : NetStart;
+  End;
+End;
+
+{ message aux joueurs (touche T, Entree l'envoie) }
+Procedure SendChat;
+Var S : String;
+Begin
+  S := ChatTxt;
+  ChatOn := 0; ChatTxt := '';
+  If S = '' Then Exit;
+  If (NetOn <> 0) And (FnChat <> 0) Then Dummy := DllCall(FnChat, NetH, Z(S), 0, 0);
+End;
+
+{ quitter (Echap en reseau) }
+Procedure NetAskLeave;
+Begin
+  If Ask('Quitter la course en r'#130'seau ?', 'Lorenzo Kart', MB_YESNO Or MB_QUERY) <> MBID_YES Then Exit;
+  If (Scr = SC_RACE) And (NetRole <> 0) Then
+  Begin
+    NetAband := 1;
+    NetSendResult;
+    NetAband := 0;
+  End;
+  NetLeave;
+  BgOk := 0;
+  GoTitle;
+End;
+
 Procedure Command(Id : LongInt);
 Begin
+  { en reseau : les autres parties attendent la fin de la course }
+  If (NetRole <> 0) And ((Id = CM_GP) Or (Id = CM_TT) Or (Id = CM_VS) Or (Id = CM_BATTLE) Or (Id = CM_DEMO) Or
+                         (Id = CM_PAUSE) Or (Id = CM_NET)) Then
+  Begin
+    Dummy := Ask('Une course en r'#130'seau est en cours : Partie -> Abandonner la course pour la quitter.',
+                 'Lorenzo Kart', MB_OK Or MB_INFORMATION);
+    Exit;
+  End;
+  If (NetRole <> 0) And ((Id = CM_QUITRACE) Or (Id = CM_TITLE)) Then
+  Begin
+    NetAskLeave;
+    Dirty := 1;
+    Frame1;
+    Exit;
+  End;
   Case Id Of
+    CM_NET : NetStart;
+    CM_CHAT :
+      If NetRole <> 0 Then
+      Begin
+        ChatOn := 1; ChatTxt := '';
+      End
+      Else Dummy := Ask('Les messages aux joueurs servent pendant une course en r'#130'seau (Partie -> Jouer en ' +
+                        'r'#130'seau...).', 'Lorenzo Kart', MB_OK Or MB_INFORMATION);
     CM_GP : MenuGo(GM_GP);
     CM_TT : MenuGo(GM_TT);
     CM_VS : MenuGo(GM_VS);
@@ -6594,6 +8061,42 @@ Begin
     Exit;
   End;
   Racing := (Scr = SC_RACE) And (Paused = 0) And (DemoOn = 0);
+  { saisie d'un message aux joueurs (course en reseau) }
+  If (ChatOn <> 0) And (NetRole <> 0) Then
+  Begin
+    If ((Fl And KC_VIRTUALKEY) <> 0) And ((Vk = VK_ENTER) Or (Vk = VK_NEWLINE)) Then SendChat
+    Else If ((Fl And KC_VIRTUALKEY) <> 0) And (Vk = VK_ESC) Then
+    Begin
+      ChatOn := 0; ChatTxt := '';
+    End
+    Else If ((Fl And KC_VIRTUALKEY) <> 0) And (Vk = VK_BACKSPACE) Then
+    Begin
+      If Length(ChatTxt) > 0 Then ChatTxt := Copy(ChatTxt, 1, Length(ChatTxt) - 1);
+    End
+    Else If ((Fl And KC_CHAR) <> 0) And (Ch >= 32) And (Length(ChatTxt) < 50) Then ChatTxt := ChatTxt + Chr(Ch)
+    Else If (Fl And KC_VIRTUALKEY) <> 0 Then
+    Begin
+      If (Vk = VK_F1) Or ((Fl And KC_ALT) <> 0) Then KeyChar := False;
+    End;
+    Dirty := 1;
+    Exit;
+  End;
+  If NetRole <> 0 Then
+  Begin
+    If ((Fl And KC_VIRTUALKEY) <> 0) And (Vk = VK_ESC) And
+       ((Scr = SC_NETWAIT) Or (Scr = SC_RACE) Or (Scr = SC_INTRO)) Then
+    Begin
+      NetAskLeave;
+      Dirty := 1;
+      Exit;
+    End;
+    If ((Fl And KC_CHAR) <> 0) And ((Fl And (KC_ALT Or KC_CTRL)) = 0) And (UpCase(Chr(Ch)) = 'T') Then
+    Begin
+      ChatOn := 1; ChatTxt := ''; Dirty := 1;
+      Exit;
+    End;
+    If ((Fl And KC_CHAR) <> 0) And ((UpCase(Chr(Ch)) = 'P') Or (UpCase(Chr(Ch)) = 'D')) Then Exit;
+  End;
   If (Fl And KC_VIRTUALKEY) <> 0 Then
   Begin
     If Vk = VK_F1 Then
@@ -6735,10 +8238,51 @@ End;
 
 { un tic de la minuterie }
 Procedure TimerTick;
-Var Act, N, I, Tk : LongInt;
+Var Act, N, I, Tk, Busy : LongInt;
 Begin
-  If (InDlg > 0) Or (MenuOn > 0) Then Exit;
+  Busy := Ord((InDlg > 0) Or (MenuOn > 0));
+  { en reseau, la course continue derriere un menu ou une boite (sans
+    dessin) : l'hote simule pour tous, l'invite suit l'hote }
+  If (Busy <> 0) And ((NetRole = 0) Or (NdFr <> 0)) Then Exit;
   Act := Ord(WinQueryActiveWindow(HWND_DESKTOP) = Frame);
+  If NetRole <> 0 Then
+  Begin
+    If Busy <> 0 Then Act := 0;
+    If (Busy = 0) And (Act <> 0) Then TypeSet((Scr = SC_RACE) And (E0Ok = 0)) Else If Busy = 0 Then TypeSet(False);
+    NetPoll;
+    Tk := KTicks;
+    StepAcc := StepAcc + MinI(Tk - LastMs, 3 * StepMs);
+    LastMs := Tk;
+    N := StepAcc Div StepMs;
+    If N > 3 Then N := 3;
+    StepAcc := StepAcc - N * StepMs;
+    If StepAcc < -StepMs Then StepAcc := -StepMs;
+    If Act <> 0 Then
+    Begin
+      Inc(Tick);
+      PadPoll;
+    End;
+    For I := 1 To N Do
+    Begin
+      If NetRole = 0 Then Break;
+      If (Act <> 0) And (ChatOn = 0) Then PInp := PlayerIn Else PInp := 0;
+      If Scr = SC_NETWAIT Then NetWaitStep;
+      AppStep;
+      If NetRole <> 0 Then NetPoll;
+    End;
+    SndPump;
+    If Busy = 0 Then
+    Begin
+      If (NetRole = 2) And (GPred <> 0) Then
+      Begin
+        K[R.Me].X := K[R.Me].X + GOffX; K[R.Me].Y := K[R.Me].Y + GOffY;
+        Frame1;
+        K[R.Me].X := K[R.Me].X - GOffX; K[R.Me].Y := K[R.Me].Y - GOffY;
+      End
+      Else Frame1;
+    End;
+    Exit;
+  End;
   TypeSet((Act <> 0) And (Scr = SC_RACE) And (DemoOn = 0) And (E0Ok = 0));
   If QuitReq <> 0 Then
   Begin
@@ -6872,6 +8416,17 @@ Var
 
 BEGIN
   InDlg := 0; MenuOn := 0; Tick := 0; SimMode := 0; StepMs := 30; CircArg := 0;
+  NetRole := 0; NoEnt := 0; NetEvN := 0; AutoDrv := 0; ChatOn := 0; ChatTxt := ''; RLaps := NLaps; NetFinT := 0;
+  NetMod := 0; NetOn := 0; NetH := 0; NdFr := 0; NetCLen := 0; GPred := 0; NetAband := 0;
+  NsPil := 0; NsTrk := 0; NsLaps := 3; NsCC := 1; NsMax := 4; NsFill := 1;
+  For Ii := 0 To MaxK - 1 Do
+  Begin
+    KHum[Ii] := 0; KName[Ii] := '';
+  End;
+  For Ii := 0 To 3 Do
+  Begin
+    ChatL[Ii] := ''; ChatT[Ii] := 0; ChatC[Ii] := 0;
+  End;
   GpMod := 0; PadOk := 0; PadErr := 0; PadUse := 1; PadVib := 1; PadIdx := 0;
   PadConn := 0; PadPrev := 0; PadIn := 0; RumbleT := 0; RumbleBig := 0; PadMsgT := 0; PadMsg := '';
   FillChar(Dt, SizeOf(Dt), 0);
@@ -6914,6 +8469,7 @@ BEGIN
       SoundOn := 0; MusicOn := 0;
     End;
     If S = '/TEST' Then TestMode := 1;
+    If S = '/AUTO' Then AutoDrv := 1;
     { /VITE:1 lent (40 ms par pas), 2 normal (30 ms), 3 rapide (22 ms) }
     If (Length(S) > 6) And (Copy(S, 1, 6) = '/VITE:') Then
     Begin
@@ -6959,6 +8515,8 @@ BEGIN
   MItem(MIS_TEXT, 0, CM_TT, '~Contre la montre...');
   MItem(MIS_TEXT, 0, CM_VS, 'Course ~libre...');
   MItem(MIS_TEXT, 0, CM_BATTLE, '~Bataille...');
+  MItem(MIS_TEXT, 0, CM_NET, 'Jouer en ~r'#130'seau...');
+  MItem(MIS_TEXT, 0, CM_CHAT, '~Message aux joueurs' + Chr(9) + 'T');
   MItem(MIS_SEPARATOR, 0, 0, '');
   MItem(MIS_TEXT, 0, CM_PAUSE, 'Pa~use' + Chr(9) + #144'chap');
   MItem(MIS_TEXT, 0, CM_QUITRACE, '~Abandonner la course');
@@ -6967,7 +8525,7 @@ BEGIN
   MItem(MIS_TEXT, 0, CM_RECORDS, '~Records...');
   MItem(MIS_SEPARATOR, 0, 0, '');
   MItem(MIS_TEXT, 0, CM_QUIT, '~Quitter');
-  MenuClose(H1, 12);
+  MenuClose(H1, 14);
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 200, '~Options');
   H3 := MenuOpen;
   MItem(MIS_TEXT, 0, CM_SOUND, '~Son (bruitages et moteur)');
@@ -7034,6 +8592,7 @@ BEGIN
   Dummy := WinSetFocus(HWND_DESKTOP, Client);
   While WinGetMsg(Hab, LongInt(@Qmsg), 0, 0, 0) <> 0 Do Dummy := WinDispatchMsg(Hab, LongInt(@Qmsg));
   TypeSet(False);
+  NetClose;
   SndStop;
   If PadOk <> 0 Then
   Begin
@@ -7075,6 +8634,10 @@ Begin
 End;
 
 Procedure MusicHook(N : LongInt);
+Begin
+End;
+
+Procedure NetStepHook(Ph : LongInt);
 Begin
 End;
 

@@ -348,7 +348,9 @@ Var
   MonKV, MonKX, MonKT : Array[0..63] Of LongInt;   { frappes pour les moniteurs }
   MonKHead, MonKTail : LongInt;
   KbdShift, KbdCtrl, KbdAlt, KbdCaps, KbdNum, KbdE0 : Boolean;
-  History          : Array[0..15] Of String[127];
+  { demande 234 : 64 lignes (16 avant) ; HISTORY de CMD.EXE les lit,
+    en ajoute et les efface par KrnTaskCtl 98 }
+  History          : Array[0..63] Of String[127];
   HistCount        : LongInt;
   HistOn           : Boolean;       { KEYS ON : rappel par les fleches }
   HistLast         : String[127];   { derniere ligne (F3, meme KEYS OFF) }
@@ -1579,6 +1581,7 @@ Function W16Ctl(Op, P1, P2, P3 : LongInt) : LongInt; Forward;
 Procedure W16Kill(Pid : LongInt); Forward;
 Function W16IsWin(Buf, Size : LongInt) : Boolean; Forward;
 Function W16Launch(Path, CmdLine : String) : LongInt; Forward;
+Function ElfLaunch(Path, CmdLine : String) : LongInt; Forward;
 Function NeFlat(Sel, Ofs : LongInt) : LongInt; Forward;
 Function GetLogicalDrives : LongInt; Forward;
 
@@ -2785,6 +2788,24 @@ Begin
   GetKey := V;
 End;
 
+{ Ajouter une ligne a l'historique des commandes (rappel par les fleches
+  haut et bas) : une ligne egale a la derniere n'est pas gardee deux fois ;
+  au-dela de 64 lignes, la plus ancienne sort. ReadLine (KEYS ON) et
+  HISTORY /A et /R de CMD.EXE (KrnTaskCtl 98, P1 = -2) s'en servent. }
+Procedure HistAdd(S : String);
+Var I : LongInt;
+Begin
+  If Length(S) > 127 Then S := Copy(S, 1, 127);
+  If (S = '') Or ((HistCount > 0) And (History[HistCount - 1] = S)) Then Exit;
+  If HistCount = 64 Then
+  Begin
+    For I := 0 To 62 Do History[I] := History[I + 1];
+    HistCount := 63;
+  End;
+  History[HistCount] := S;
+  Inc(HistCount);
+End;
+
 { Completion par Tab : partie 11 (apres FindClose) }
 Function TabNext(Dir, Pfx, Cur : String; Back : Boolean; Var IsD : Boolean; Var N : LongInt) : String; Forward;
 
@@ -2985,16 +3006,7 @@ Begin
     For I := 1 To Length(S) Do SerialPut(S[I]);
   ConPutS(#13#10);
   If (S <> '') And (S[1] <> #26) Then HistLast := S;
-  If (S <> '') And (S[1] <> #26) And HistOn And ((HistCount = 0) Or (History[HistCount - 1] <> S)) Then
-  Begin
-    If HistCount = 16 Then
-    Begin
-      For I := 0 To 14 Do History[I] := History[I + 1];
-      HistCount := 15;
-    End;
-    History[HistCount] := S;
-    Inc(HistCount);
-  End;
+  If (S <> '') And (S[1] <> #26) And HistOn Then HistAdd(S);
 End;
 
 { ==================================================================== }
@@ -10447,6 +10459,7 @@ Type
     Size     : LongInt;
     NExp, Funcs, Names, Ords : LongInt;
     OrdBase, NFunc : LongInt;   { base des ordinaux, entrees de l'EAT }
+    Stamp    : LongInt;         { date et taille du fichier (DLL du repertoire d'un programme) }
   End;
 
   TModArr = Array[0..4095] Of TModule;
@@ -10456,6 +10469,8 @@ Var
   Mods      : PModArr;          { table des modules (tas du noyau) }
   ModCap    : LongInt;          { nombre d'entrees de la table }
   EntryTmp  : LongInt;
+  EntryHnd  : LongInt;          { instance (base) passee au point d'entree }
+  ProgLibDir : String;          { repertoire du programme dont on lie les DLL }
 
 { Entree libre de la table des modules (la table est doublee si elle est
   pleine) ; -1 si le tas du noyau est epuise }
@@ -10584,16 +10599,28 @@ End;
   (mot de controle, indicateurs) est donc garde (FNSTENV, sur la pile),
   les indicateurs effaces (FNCLEX) pendant l'initialisation, puis tout
   est rendu (FLDENV) : la DLL ne change plus le mot de controle du fil. }
-Procedure CallEntry(E : LongInt);
+{ Point d'entree d'une DLL PE : appele comme sous Windows,
+  DllEntryPoint(instance, DLL_PROCESS_ATTACH, 0). Une DLL d'OS2PC ignore
+  les arguments et rend par un simple RET ; une DLL de CPPC ou de Windows
+  (stdcall) les depile (RET 12) : ESP est remis par EBP, que toutes les
+  conventions conservent (demande 229). }
+Procedure CallEntry(E, H : LongInt);
 Begin
   EntryTmp := E;
+  EntryHnd := H;
   asm
     pushad
     sub esp,28
     db 0D9h,34h,24h       { fnstenv [esp] }
     db 0DBh,0E2h          { fnclex }
+    db 089h,0E5h          { mov ebp,esp }
+    db 06Ah,000h          { push 0 (reserve) }
+    db 06Ah,001h          { push 1 (DLL_PROCESS_ATTACH) }
+    mov ecx,EntryHnd
+    db 051h               { push ecx (instance) }
     mov eax,EntryTmp
     call eax
+    db 089h,0ECh          { mov esp,ebp }
     db 0DBh,0E2h          { fnclex }
     db 0D9h,24h,24h       { fldenv [esp] }
     add esp,28
@@ -10602,6 +10629,47 @@ Begin
 End;
 
 Function LoadModule(Name : String) : LongInt; Forward;
+
+{ Empreinte d'un fichier : date et heure DOS melangees a la taille ; 0 si
+  le fichier ne s'ouvre pas }
+Function ModStamp(Path : String) : LongInt;
+Var Z : Array[0..255] Of Char; H, F, I, T : LongInt;
+Begin
+  ModStamp := 0;
+  For I := 1 To Length(Path) Do Z[I - 1] := Path[I];
+  Z[Length(Path)] := #0;
+  H := CreateFileA(LongInt(@Z), LongInt($80000000), 3, 0, 3, 0, 0);
+  If H = -1 Then Exit;
+  F := FileSlot(H);
+  If F >= 0 Then
+  Begin
+    T := Files[F].Time;
+    If Files[F].IsRam Then T := RamFiles[Files[F].RamIdx].Time;
+    If Files[F].IsIfs Then T := MemL[0:LongInt(@Files[F].Sffsi) + 16];
+    T := T Xor (FileSizeOf(F) * 31);
+    If T = 0 Then T := 1;
+    ModStamp := T;
+  End;
+  CloseHandle(H);
+End;
+
+{ DLL d'un programme (chargee de son repertoire) recompilee depuis son
+  chargement, par exemple par CPPC /DLL dans Zero Turbo C++ : l'ancienne
+  copie garde sa memoire (des processus l'utilisent peut-etre encore) mais
+  perd son nom ; la nouvelle sera chargee (demande 229) }
+Procedure RefreshProgDll(Name : String);
+Var M, S : LongInt;
+Begin
+  If ProgLibDir = '' Then Exit;
+  M := FindModule(Name);
+  If M < 0 Then Exit;
+  If Mods^[M].Stamp = 0 Then Exit;
+  If UpStr(Copy(Mods^[M].Path, 1, Length(ProgLibDir))) <> UpStr(ProgLibDir) Then Exit;
+  S := ModStamp(Mods^[M].Path);
+  If (S = 0) Or (S = Mods^[M].Stamp) Then Exit;
+  KLog(Mods^[M].Name + ' a chang' + #130 + ' sur le disque : nouvelle copie charg' + #130 + 'e.');
+  Mods^[M].Name := '~' + Copy(Mods^[M].Name, 1, 62);
+End;
 
 { Adresse d'une importation : couche de base du noyau, puis DLL nommee.
   W32GUI.DLL (fenetre et dessin Win32 de l'unite Graph d'OS2PC) passe
@@ -10646,6 +10714,9 @@ Begin
   Else
   Begin
     Dirs := LibPath + ';C:\;C:\DLL';
+    { comme Windows : d'abord le repertoire du programme qu'on charge
+      (une DLL livree avec lui, ex. produite par CPPC /DLL, demande 229) }
+    If ProgLibDir <> '' Then Dirs := ProgLibDir + ';' + Dirs;
     P := EnvFind('PATH');
     If P <> 0 Then Dirs := Dirs + ';' + PStr(P);
     While (Dirs <> '') And (Res = '') Do
@@ -10798,6 +10869,9 @@ Begin
   Mods^[M].Used := True;
   Mods^[M].Name := UpStr(BaseName(Path));
   Mods^[M].Path := Path;
+  Mods^[M].Stamp := 0;
+  If ProgLibDir <> '' Then
+    If UpStr(Copy(Path, 1, Length(ProgLibDir))) = UpStr(ProgLibDir) Then Mods^[M].Stamp := ModStamp(Path);
   Mods^[M].Base := Base;
   Mods^[M].Size := ImgSize;
   Mods^[M].NExp := 0;
@@ -10853,7 +10927,7 @@ Begin
   Begin
     If CurProc >= 0 Then SaveFilter := Procs[CurProc].Filter Else SaveFilter := ExcFilter;
     SaveProc := CurProc;
-    CallEntry(Base + Entry);
+    CallEntry(Base + Entry, Base);
     If SaveProc >= 0 Then Procs[SaveProc].Filter := SaveFilter Else ExcFilter := SaveFilter;
   End;
   LastError := 0;
@@ -10867,7 +10941,7 @@ Var
   Buf, Size, Pe, Opt, NSect, OptSize, Base, ImgSize, HdrSize, Entry : LongInt;
   Total, Phys, PhysSize, Pid, I, Sec, VSize, VAddr, RawSize, RawPtr, N : LongInt;
   ImpRva, Desc, Thunks, Iat, J, V, Adr, StkSz, PtA : LongInt;
-  RelRva, RelSz, RelPos, RelEnd, RelPage, RelBlk, Delta : LongInt;
+  RelRva, RelSz, RelPos, RelEnd, RelPage, RelBlk, Delta, Sl : LongInt;
   Nm : String;
 Begin
   LoadProgram := -1;
@@ -10886,6 +10960,16 @@ Begin
   Buf := ExeUnpack(Buf, Size);
   If Buf = 0 Then Exit;
   LastError := ErrBadFormat;
+  { programme Linux (ELF, 7Fh 'ELF') : la couche Linux ELFRUN.EXE (partie
+    13h) l'execute ; toutes les facons de lancer un programme (CMD, Bash,
+    North Commander, Explorateur, DosExecPgm) en profitent }
+  If (Size >= 4) And (Mem[0:Buf] = $7F) And (Mem[0:Buf + 1] = $45) And
+     (Mem[0:Buf + 2] = $4C) And (Mem[0:Buf + 3] = $46) Then
+  Begin
+    KFree(Buf);
+    LoadProgram := ElfLaunch(Path, CmdLine);
+    Exit;
+  End;
   { programme 16 bits d'OS/2 1.x (NE) }
   If NeIsOs2(Buf, Size) <> 0 Then
   Begin
@@ -11029,18 +11113,24 @@ Begin
   { liaison des importations par nom }
   If ImpRva <> 0 Then
   Begin
+    ProgLibDir := FullPath(Path);
+    Sl := Length(ProgLibDir);
+    While (Sl > 0) And (ProgLibDir[Sl] <> '\') Do Dec(Sl);
+    ProgLibDir := Copy(ProgLibDir, 1, Sl);
     Desc := Phys + ImpRva;
     While MemL[0:Desc + 12] <> 0 Do
     Begin
       Thunks := MemL[0:Desc];
       Iat := MemL[0:Desc + 16];
       If Thunks = 0 Then Thunks := Iat;
+      RefreshProgDll(PStr(Phys + MemL[0:Desc + 12]));
       J := 0;
       V := MemL[0:Phys + Thunks];
       While V <> 0 Do
       Begin
         If V < 0 Then
         Begin
+          ProgLibDir := '';
           ConPutLn('SYS0191: importation par ordinal non prise en charge.');
           PFree(Phys);
           PtFree(PtA);
@@ -11050,6 +11140,7 @@ Begin
         Adr := ResolveImport(PStr(Phys + MemL[0:Desc + 12]), Nm);
         If Adr = 0 Then
         Begin
+          ProgLibDir := '';
           ConPutLn('SYS0191: ' + Nm + ' introuvable dans ' +
                    PStr(Phys + MemL[0:Desc + 12]) + ' (' + Path + ').');
           LastError := 127;
@@ -11063,6 +11154,7 @@ Begin
       End;
       Desc := Desc + 20;
     End;
+    ProgLibDir := '';
   End;
   { processus }
   Procs[Pid].Used := True;
@@ -12900,6 +12992,14 @@ Begin
   KrnTaskCtl := 0;
   Case Op Of
     0 : Yield;
+    { redirections du processus courant (ELFRUN : isatty de Linux) :
+      bit 0 entree standard redirigee, bit 1 sortie standard redirigee }
+    133 : Begin
+            K := 0;
+            If StdInTarget <> 0 Then K := K Or 1;
+            If StdOutTarget <> 0 Then K := K Or 2;
+            KrnTaskCtl := K;
+          End;
     { TCPIP32 : routine de lecture des trames appelee pendant les attentes }
     150 : Begin
             NetHook := P1;
@@ -13365,10 +13465,14 @@ Begin
           KrnTaskCtl := 1;
         End;
    { 98 : KEYS LIST : nombre de lignes de l'historique ; P1 >= 0 : la
-          ligne P1 (0 = la plus ancienne) en P2 (P3 octets) }
+          ligne P1 (0 = la plus ancienne) en P2 (P3 octets). Demande 234
+          (HISTORY de CMD.EXE) : P1 = -2 ajoute la ligne ASCIIZ P2 (comme
+          une ligne tapee) ; P1 = -3 vide l'historique (KEYS reste ON) }
    98 : Begin
           If (P1 >= 0) And (P1 < HistCount) And (P2 <> 0) And (P3 > 0) Then
             PutPStr(P2, History[P1], P3);
+          If (P1 = -2) And (P2 <> 0) Then HistAdd(PStr(P2));
+          If P1 = -3 Then HistCount := 0;
           KrnTaskCtl := HistCount;
         End;
    { 124 : completion des noms par Tab dans l'editeur de ligne (ReadLine)
@@ -26073,7 +26177,8 @@ Begin
       LE, NE, PE sans talon) n'en est pas un }
     IsDosFile := (Got >= 2) And Not
       (((B[0] = $4C) And ((B[1] = $58) Or (B[1] = $45))) Or
-       ((B[1] = $45) And ((B[0] = $4E) Or (B[0] = $50))));
+       ((B[1] = $45) And ((B[0] = $4E) Or (B[0] = $50))) Or
+       ((B[0] = $7F) And (B[1] = $45)));   { programme Linux (ELF) }
   If H <> INVALID_HANDLE Then CloseHandle(H);
 End;
 
@@ -27093,6 +27198,7 @@ Begin
   Mods^[M].Used := True;
   Mods^[M].Name := UpStr(BaseName(Path));
   Mods^[M].Path := Path;
+  Mods^[M].Stamp := 0;
   Mods^[M].Base := Base;
   Mods^[M].Size := T + Hdr;
   Mods^[M].NExp := 0; Mods^[M].OrdBase := 1; Mods^[M].NFunc := 0;
@@ -28759,6 +28865,47 @@ Begin
   Args := Trim(Args);
   If Pos(' ', Path) > 0 Then Path := '"' + Path + '"';
   W16Launch := LoadProgram(W, W + ' ' + Path + ' ' + Args);
+End;
+
+{ ==================================================================== }
+{ Partie 13h - Programmes Linux (ELF) : ELFRUN.EXE                      }
+{ ==================================================================== }
+{ Un fichier qui commence par 7Fh 'ELF' est un programme Linux. Le noyau
+  ne l'execute pas lui-meme : il lance ELFRUN.EXE (la couche Linux, un
+  programme OS2-Zero ordinaire) avec le chemin du programme et ses
+  arguments, comme W16Launch le fait pour WINOS2.EXE. ELFRUN charge les
+  segments ELF (x86-64 ou i386, lies statiquement), interprete le code
+  et traduit les appels systeme de Linux vers les fonctions du noyau ;
+  il herite des entrees et sorties du processus (redirections < > |),
+  et son code de sortie est celui du programme Linux. }
+Function ElfLaunch(Path, CmdLine : String) : LongInt;
+Var W, Args : String; K : LongInt;
+Begin
+  ElfLaunch := -1;
+  W := FindProgram('ELFRUN.EXE');
+  If W = '' Then
+  Begin
+    ConPutLn('SYS1804: ' + Path + ' est un programme Linux : ELFRUN.EXE est introuvable.');
+    LastError := ErrFileNotFound;
+    Exit;
+  End;
+  { le nom du programme (premier mot de CmdLine) est remplace par son
+    chemin ; le reste passe tel quel }
+  Args := Trim(CmdLine);
+  If (Length(Args) > 0) And (Args[1] = '"') Then
+  Begin
+    Args := Copy(Args, 2, 255);
+    K := Pos('"', Args);
+    If K > 0 Then Args := Copy(Args, K + 1, 255) Else Args := '';
+  End
+  Else
+  Begin
+    K := Pos(' ', Args);
+    If K > 0 Then Args := Copy(Args, K, 255) Else Args := '';
+  End;
+  Args := Trim(Args);
+  If Pos(' ', Path) > 0 Then Path := '"' + Path + '"';
+  ElfLaunch := LoadProgram(W, W + ' ' + Path + ' ' + Args);
 End;
 
 { ==================================================================== }

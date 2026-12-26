@@ -147,6 +147,7 @@ Type
   TEnt = Record
     Nm : String;
     Size, Kind, FDate, FTime, Attr : LongInt;
+    Elf : Boolean;      { programme Linux (7Fh 'ELF') : icone d'application }
   End;
   PEnt = ^TEnt;
 
@@ -194,6 +195,8 @@ Function DosExecPgm(PObj, CbObj, Flags, PArg, PEnv, PRes, PName : LongInt) : Lon
 Function DosSetDefaultDisk(Disk : LongInt) : LongInt; External 'DOSCALLS';
 Function DosSetCurrentDir(PName : LongInt) : LongInt; External 'DOSCALLS';
 Function KSes(Op, P1, P2 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnSesCtl';
+Function WinInitShield(Hab, Hmq : LongInt) : LongInt; External 'PMVIOP' Name 'WININITSHIELD';
+Function WinCreateConsole(Own, PTitle, Fl, PH : LongInt) : LongInt; External 'PMVIOP' Name 'WINCREATECONSOLE';
 Function DosOpen(PName, PHf, PAct, Cb, Attr, Fl, Mode, PEa : LongInt) : LongInt; External 'DOSCALLS';
 Function DosRead(H, B, Cb, PA : LongInt) : LongInt; External 'DOSCALLS';
 Function DosClose(H : LongInt) : LongInt; External 'DOSCALLS';
@@ -230,6 +233,7 @@ Function PrfWriteProfileString(H, A, K, D : LongInt) : LongInt; External 'PMMERG
 
 Var
   Hab, Hmq, Frame, Client, MenuHw, Lang, Dummy : LongInt;
+  ShieldOk : Boolean;     { RunInWindow : PMVIOP initialise }
   NameZ, NameZ2, TxtBuf, ArgBuf, FailBuf : Array[0..1023] Of Byte;
   FindBuf : Array[0..4095] Of Byte;
   MenuT : Array[0..2047] Of Byte;
@@ -716,6 +720,7 @@ Begin
   End;
   P := Slot(NEnt);
   P^.Nm := Nm; P^.Kind := Kind; P^.Size := Size; P^.FDate := D; P^.FTime := T; P^.Attr := A;
+  P^.Elf := False;
   Idx[NEnt] := NEnt;
   Inc(NEnt);
 End;
@@ -777,6 +782,21 @@ Begin
   KeyDown := (WinGetKeyState(HWND_DESKTOP, Vk) And $8000) <> 0;
 End;
 
+{ programme Linux (ELF) : 7Fh 'E' 'L' 'F' en tete ; le noyau le fait
+  executer par la couche Linux ELFRUN.EXE }
+Function IsElfFile(Path : String) : Boolean;
+Var H, A : LongInt; B : Array[0..3] Of Byte;
+Begin
+  IsElfFile := False;
+  H := 0; A := 0;
+  If DosOpen(Z(Path), LongInt(@H), LongInt(@A), 0, 0, 1, $40, 0) <> 0 Then Exit;
+  A := 0;
+  B[0] := 0;
+  If DosRead(H, LongInt(@B), 4, LongInt(@A)) <> 0 Then A := 0;
+  Dummy := DosClose(H);
+  IsElfFile := (A = 4) And (B[0] = $7F) And (B[1] = Ord('E')) And (B[2] = Ord('L')) And (B[3] = Ord('F'));
+End;
+
 Procedure ListDir(P : String; Dirs : Boolean);
 Var H, N, Off, A, K, Rc : LongInt; S : String;
 Begin
@@ -803,8 +823,13 @@ Begin
         If (A And $10) <> 0 Then
           AddEnt(S, ekDir, 0, RdW(LongInt(@FindBuf) + Off + 12), RdW(LongInt(@FindBuf) + Off + 14), A)
         Else If Not Dirs Then
+        Begin
           AddEnt(S, ekFile, RdL(LongInt(@FindBuf) + Off + 16), RdW(LongInt(@FindBuf) + Off + 12),
                  RdW(LongInt(@FindBuf) + Off + 14), A);
+          { fichier sans extension : programme Linux ? }
+          If (ExtOf(S) = '') And (RdL(LongInt(@FindBuf) + Off + 16) >= 52) And (NEnt > 0) Then
+            If IsElfFile(P + '\' + S) Then Slot(NEnt - 1)^.Elf := True;
+        End;
       Dec(N);
       If RdL(LongInt(@FindBuf) + Off) = 0 Then N := 0
       Else Off := Off + RdL(LongInt(@FindBuf) + Off);
@@ -1696,7 +1721,8 @@ Begin
       Y := CY + 21 + R * RowH;
       If (I < NEnt) And Vis(PX1, Y, PX2, Y + RowH - 1) Then
       Begin
-        PaintIcon(FileIcon(E(I)^.Nm, E(I)^.Kind), CX + 5, Y + 1, 16);
+        If E(I)^.Elf Then PaintIcon(icApp, CX + 5, Y + 1, 16)
+        Else PaintIcon(FileIcon(E(I)^.Nm, E(I)^.Kind), CX + 5, Y + 1, 16);
         S := Fit(EntName(I), W1 - 30);
         Fg := cBlack; Bg := cWhite;
         If SelF[I] Then
@@ -1708,6 +1734,10 @@ Begin
         OutTxt(CX + 26, Y, S, Fg, Bg);
         If CX + 2 + W1 + W2 <= XR Then OutRight(CX + W1 + W2 - 4, Y, SizeCol(I), cBlack, cWhite);
         If W3 > 0 Then
+          If E(I)^.Elf Then
+            OutTxt(CX + 6 + W1 + W2, Y, Fit(L('Linux (ELF)', 'Linux (ELF)', 'Linux (ELF)', 'Linux (ELF)',
+                   'Linux (ELF)'), W3 - 8), cBlack, cWhite)
+          Else
           OutTxt(CX + 6 + W1 + W2, Y, Fit(TypeName(E(I)^.Nm, E(I)^.Kind), W3 - 8), cBlack, cWhite);
         If W4 > 0 Then
           OutTxt(CX + 6 + W1 + W2 + W3, Y, DateStr(E(I)^.FDate, E(I)^.FTime), cBlack, cWhite);
@@ -1725,7 +1755,8 @@ Begin
         Y := CY + 6 + R * CellH;
         If (I < NEnt) And Vis(X - 2, Y - 2, X + CellW + 1, Y + CellH + 1) Then
         Begin
-          PaintIcon(FileIcon(E(I)^.Nm, E(I)^.Kind), X + 32, Y, 32);
+          If E(I)^.Elf Then PaintIcon(icApp, X + 32, Y, 32)
+          Else PaintIcon(FileIcon(E(I)^.Nm, E(I)^.Kind), X + 32, Y, 32);
           DrawLabel(X, Y + 34, CellW - 4, EntName(I), SelF[I]);
         End;
       End;
@@ -2034,6 +2065,45 @@ Begin
   Else Dummy := KSes(3, S, 0);
 End;
 
+{ programme en mode texte dans une fenetre OS/2 (PMVIOP), comme le fait
+  North Commander : session cachee montree dans une fenetre de PM }
+Procedure RunInWindow(Prog, Params, Dir, Title : String);
+Var Res : Array[0..1] Of LongInt; Rc, K, S, Hc : LongInt;
+Begin
+  SetDir(Dir);
+  PutZ(LongInt(@ArgBuf), Prog);
+  K := Length(Prog) + 1;
+  PutZ(LongInt(@ArgBuf) + K, Params);
+  WrB(LongInt(@ArgBuf) + K + Length(Params) + 1, 0);
+  S := KSes(4, Z(UpStr(Title)), 0);
+  If S < 0 Then
+  Begin
+    Msg(L('Trop de sessions : fermez un programme.', 'Too many sessions: close a program.',
+          'Zu viele Sitzungen: Programm schlie'#225'en.', 'Troppe sessioni: chiudere un programma.',
+          'Demasiadas sesiones: cierre un programa.'), MB_OK Or MB_WARNING);
+    Exit;
+  End;
+  Dummy := KSes(12, S, 0);
+  PutZ(LongInt(@NameZ2), Prog);
+  Res[0] := 0; Res[1] := 0;
+  Rc := DosExecPgm(LongInt(@FailBuf), 64, 4, LongInt(@ArgBuf), 0, LongInt(@Res), LongInt(@NameZ2));
+  If Rc <> 0 Then
+  Begin
+    Dummy := KSes(12, -1, 0);
+    Dummy := KSes(17, S, 0);
+    Msg('SYS1041: ' + L('Impossible de lancer ', 'Cannot start ', 'Kann nicht starten: ', 'Impossibile avviare ',
+        'No se puede iniciar ') + Prog + ' (' + IStr(Rc) + ').', MB_OK Or MB_ERROR);
+    Exit;
+  End;
+  If Not ShieldOk Then
+  Begin
+    Dummy := WinInitShield(Hab, Hmq);
+    ShieldOk := True;
+  End;
+  Hc := 0;
+  If WinCreateConsole(HWND_DESKTOP, Z(Title), 1 Or 2 Or (S Shl 8), LongInt(@Hc)) <> 0 Then Dummy := KSes(3, S, 0);
+End;
+
 { application de PM dans la session de Presentation Manager }
 { argument d'un chemin avec des espaces : entre guillemets (le runtime
   d'OS2PC et CMD.EXE en font un seul parametre) }
@@ -2248,6 +2318,10 @@ Begin
   End
   Else If (X = 'EXE') Or (X = 'COM') Then RunProgram(P, '', CurPath)
   Else If (X = 'CMD') Or (X = 'BAT') Then RunProgram(Comspec, '/C ' + QArg(P), CurPath)
+  Else If IsElfFile(P) Then
+    { programme Linux : dans une fenetre OS/2 qui reste ouverte a la fin
+      (le noyau le fait executer par ELFRUN.EXE) }
+    RunInWindow(Comspec, '/C ' + QArg(P) + ' & PAUSE', CurPath, BaseName(P))
   Else
   Begin
     A := '';

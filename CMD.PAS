@@ -23,6 +23,11 @@ Uses Crt,DOS;
    LIBPATH     repertoires de recherche des DLL (comme LIBPATH= de
                CONFIG.SYS, jusqu'au redemarrage ; KrnTaskCtl 92/93)
    LH          abreviation de LOADHIGH
+   ALIAS       alias de commande, comme 4DOS (demande 233 ; EXCEL=EXCELSIO
+               predefini) ; voir AliasExpand et RunSeg
+   UNALIAS     supprimer des alias
+   HISTORY     historique des commandes (fleches haut et bas), comme 4DOS
+               (demande 234) : /A, /F, /P, /R
   FOR %%v IN (groupe) DO commande : le groupe est une liste de mots
   (separes par des espaces, des virgules ou des points-virgules) ; un mot
   avec * ou ? donne les fichiers qui lui correspondent (avec le chemin
@@ -49,13 +54,14 @@ Uses Crt,DOS;
   %ERRORLEVEL% (s'il n'y a pas de variable de ce nom) est le code de
   retour du dernier programme, lu au moment ou la commande s'execute. }
 Const
- CommandList:Array[0..48]of String[11]=(
+ CommandList:Array[0..51]of String[11]=(
   'BREAK','CALL','CD','CHCP','CHDIR','CLS','COPY','CTTY','DEL','DELETE',
   'DIR','ECHO','ERA','ERASE','EXIT','FOR','HELP','IF','LOADHIGH','MD','MKDIR',
   'PATH','PAUSE','PROMPT','RD','REM','REN','RENAME','RMDIR','SET',
   'SHIFT','TIME','TRUENAME','TYPE','VER','VERIFY','VOL','DATE',
   'CODEPAGE','DETACH','DPATH','DUMPPROCESS','ENDLOCAL','EXTPROC','SETLOCAL',
-  'GOTO','LIBPATH','LH','TRACE'
+  'GOTO','LIBPATH','LH','TRACE',
+  'ALIAS','UNALIAS','HISTORY'
  );
  MaxBat=20;      { fichiers de commandes imbriques }
  MaxLocal=8;     { SETLOCAL imbriques }
@@ -351,6 +357,7 @@ Procedure PutEnv(Name,Value:String);Forward;
 Procedure PathVar(Name:String);Forward;
 Procedure RunBatch(Name,Args:String);Forward;
 Procedure RunCommand;Forward;
+Procedure RunSeg(S:String;Subst:Boolean);Forward;
 Function BatchName(S:String):String;Forward;
 Function BatArg(N:Integer):String;Forward;
 
@@ -363,7 +370,21 @@ End;
  { Rediriger la sortie standard vers le fichier ou le peripherique Name
    (Add : ajout a la fin, >>). Sous OS/2-0, le noyau redirige la sortie
    standard du processus (SetStdHandle) : les commandes internes et les
-   programmes lances y ecrivent ; ailleurs, Output est reassigne. }
+   programmes lances y ecrivent ; ailleurs, Output est reassigne.
+   Corrige (demandes 233 et 234) : dans une fenetre OS/2 et en plein
+   ecran, la fenetre de Crt (lignes 2 a la fin, sous la ligne d'aide) est
+   plus petite que l'ecran ; le runtime d'OS2PC y pose alors le texte
+   cellule par cellule sur la console, sans passer par la sortie standard,
+   et rien n'allait dans le fichier ni dans le tube (SET | FIND "PATH",
+   HISTORY > F) : seule la console serie (fenetre de tout l'ecran)
+   redirigeait. Pendant la redirection, la fenetre de Crt est mise a tout
+   l'ecran (WindMin/WindMax, sans deplacer le curseur) : Write passe par
+   WriteFile, que le noyau envoie au fichier ; StopRedir la remet. }
+{$IFDEF OS2PC}
+Var
+ RedirWMin,RedirWMax:Word;
+{$ENDIF}
+
 Procedure StartRedir(Name:String;Add:Boolean);
 Var
  Err:Integer;
@@ -390,6 +411,8 @@ Begin
  {$IFDEF OS2PC}
   PL:=@RedirFile;
   R:=SetStdHandle(-11,PL^);
+  RedirWMin:=WindMin;RedirWMax:=WindMax;
+  WindMin:=0;WindMax:=$184F;
  {$ELSE}
   Close(RedirFile);
   Assign(Output,Name);
@@ -408,8 +431,12 @@ Var
 Begin
  If Not(RedirOn)Then Exit;
  {$IFDEF OS2PC}
+   { WhereX vide d'abord le tampon de sortie du runtime (texte ecrit sans
+     fin de ligne, ex. DIR /W) : il va encore au fichier }
+  R:=WhereX;
   R:=SetStdHandle(-11,0);
   Close(RedirFile);
+  WindMin:=RedirWMin;WindMax:=RedirWMax;
  {$ELSE}
   Close(Output);
   AssignCrt(Output);
@@ -496,6 +523,7 @@ Var
  Add,Path:Boolean;
  P1,P2,P3:Integer;
  Q:Boolean;
+ BQ:Boolean;           { ALIAS : `...` protege aussi | < > }
 Begin
  InRedir:='';
  { nom de programme entre guillemets ("PROG.EXE" arguments) : retirer
@@ -526,8 +554,9 @@ Begin
       suivante du tube), hors des guillemets ; < peut preceder ou suivre
       > (SORT < A.TXT > B.TXT, SORT > B.TXT < A.TXT) }
    P1:=1;Q:=False;
+   BQ:=CurrCommand='ALIAS';
    While P1<=Length(ParamList)do Begin
-    If ParamList[P1]='"'Then Q:=Not Q;
+    If(ParamList[P1]='"')or((BQ)and(ParamList[P1]='`'))Then Q:=Not Q;
     If Not(Q)Then Begin
      If ParamList[P1]='|'Then Break;
      If ParamList[P1]='<'Then Begin
@@ -557,7 +586,7 @@ Begin
       (GREP -E "^(Begin|End)", FIND "a>b") }
    Q:=False;
    For J:=1 to Length(ParamList)do Begin
-    If ParamList[J]='"'Then Q:=Not Q;
+    If(ParamList[J]='"')or((BQ)and(ParamList[J]='`'))Then Q:=Not Q;
     If Not(Q)Then
     Case ParamList[J]of
      '|':Begin
@@ -1514,9 +1543,9 @@ End;
 { Executer une commande depuis IF, FOR ou LOADHIGH }
 Procedure RunNested(S:String);
 Begin
- CmdStr:=S;
  Inc(Nested);
- RunCommand;
+  { demande 233 : un alias est remplace par sa valeur (IF ... EXCEL) }
+ RunSeg(S,False);
  Dec(Nested);
 End;
 
@@ -1638,7 +1667,9 @@ Begin
     Inc(K);
    End;
   End;
-  If(InCmd=0)or(Echo)Then WriteLn(L);
+   { pas d'echo de la commande dans le fichier d'une redirection de la
+     ligne FOR (FOR ... DO ECHO %v >> F : seulement les ECHO dans F) }
+  If((InCmd=0)or(Echo))and Not(RedirOn)Then WriteLn(L);
   RunNested(L);
   If Terminated or(PendingGoto<>'')Then Break;
   If(InCmd>0)Then If BatStop[InCmd]Then Break;
@@ -2732,6 +2763,661 @@ Begin
  EnvSubst:=R;
 End;
 
+{ ==================================================================== }
+{ Demandes 233 et 234 : ALIAS, UNALIAS et HISTORY (facon 4DOS)         }
+{ ==================================================================== }
+{ ALIAS [/P] [/R fichier...] [nom[=][valeur]] : un alias est un raccourci
+  de commande. Quand le premier mot d'une commande (a l'invite, dans un
+  fichier de commandes, apres &, && ou ||, apres IF ou FOR, a droite
+  d'un |) est le nom d'un alias (majuscules et minuscules confondues), il
+  est remplace par la valeur de l'alias avant l'execution :
+   - %1 a %9 dans la valeur : parametres de la commande (%0 : le nom de
+     l'alias) ; les parametres jusqu'au plus grand %n utilise sont
+     consommes, les suivants sont ajoutes a la fin (comme 4DOS) ;
+   - %& ou %* : tous les parametres ; %n& : le parametre n et les
+     suivants (rien n'est alors ajoute a la fin) ; %% : un % ;
+   - sans %, les parametres suivent la valeur ;
+   - les redirections et les tubes de la commande (< > >> |) restent a
+     la fin de la commande obtenue ;
+   - une valeur peut contenir plusieurs commandes separees par &, && ou
+     || ; pour les taper avec ALIAS, mettre la valeur entre accents
+     graves (ALIAS X=`CLS & DIR /W`) ou ecrire ^& ;
+   - un alias peut en appeler un autre, mais pas lui-meme : le nom d'un
+     alias deja en cours de remplacement n'est plus remplace (ALIAS
+     DIR=DIR /P donne la commande interne DIR /P), 8 niveaux au plus ;
+   - *NOM : la commande NOM sans remplacement d'alias (*DIR).
+  Au demarrage, CMD definit les alias predefinis (EXCEL=EXCELSIO...),
+  puis lit le fichier nomme par la variable ALIASFILE, sinon C:\ALIAS.LST
+  s'il existe (lignes nom=valeur ; lignes vides et commentaires ; # REM ::
+  ignores) : ALIAS > C:\ALIAS.LST garde les alias de la session. Les
+  alias valent pour l'interpreteur courant ; un CMD enfant repart des
+  alias predefinis et du fichier.
+  UNALIAS [/Q] [/R fichier...] nom... | * : supprimer des alias.
+  HISTORY [/A commande] [/F] [/P] [/R fichier] : l'historique est celui de
+  l'editeur de ligne du noyau (fleches haut et bas, 64 lignes, une ligne
+  egale a la precedente n'est gardee qu'une fois), lu, complete et vide
+  par KrnTaskCtl 98 (P1 >= 0 : ligne P1 ; -2 : ajouter ; -3 : vider). }
+Const
+ MaxAlias=128;
+ MaxAliasDepth=8;
+
+Var
+ AliasN:Integer;
+ AliasName:Array[1..MaxAlias]of String[40];
+ AliasVal:Array[1..MaxAlias]of String;
+ AliasDepth:Integer;
+ AliasStk:Array[1..MaxAliasDepth]of String[40];
+ PgRows:Integer;       { lignes ecrites depuis la derniere pause (/P) }
+ PgStop:Boolean;       { Echap a la pause : fin de la liste }
+
+Procedure RunLine(L:String;Subst:Boolean);Forward;
+
+{ une ligne d'une liste ; avec /P (et sans redirection), pause a chaque
+  page pleine (Echap ou Q : fin de la liste) }
+Procedure PageLn(S:String;Pause:Boolean);
+Var
+ C:Char;
+ Lim:Integer;
+Begin
+ If PgStop Then Exit;
+ If(Pause)and Not(RedirOn)Then Begin
+   { lignes de la fenetre, moins la ligne de la commande et celle de la
+     pause : la ligne tapee reste visible en haut de la premiere page }
+  Lim:=Hi(WindMax)-Hi(WindMin)-1;
+  If Lim<5 Then Lim:=5;
+  If PgRows>=Lim Then Begin
+   Write('Presse une touche pour continuer (Echap : fin)...');
+   C:=ReadKey;
+   If C=#0 Then C:=ReadKey;
+   Write(#13,'':50,#13);
+   PgRows:=0;
+   If(C=#27)or(C='q')or(C='Q')Then Begin
+    PgStop:=True;
+    Exit;
+   End;
+  End;
+  Inc(PgRows,1+Length(S)Div 80);
+ End;
+ WriteLn(S);
+End;
+
+Function AliasFind(N:String):Integer;
+Var
+ I:Integer;
+Begin
+ AliasFind:=0;
+ N:=StrToUpper(N);
+ For I:=1 to AliasN do If StrToUpper(AliasName[I])=N Then Begin
+  AliasFind:=I;
+  Exit;
+ End;
+End;
+
+{ nom d'alias acceptable : ni vide, ni trop long, sans espace ni
+  caractere special de la ligne de commande, pas de * en tete }
+Function AliasNameOk(N:String):Boolean;
+Var
+ I:Integer;
+Begin
+ AliasNameOk:=False;
+ If(N='')or(Length(N)>40)or(N[1]='*')Then Exit;
+ For I:=1 to Length(N)do
+  If N[I]in[' ',#9,'=','<','>','|','"','/','&','%','^','`']Then Exit;
+ AliasNameOk:=True;
+End;
+
+Function AliasDel(N:String):Boolean;
+Var
+ I,K:Integer;
+Begin
+ K:=AliasFind(N);
+ AliasDel:=K>0;
+ If K=0 Then Exit;
+ For I:=K to AliasN-1 do Begin
+  AliasName[I]:=AliasName[I+1];
+  AliasVal[I]:=AliasVal[I+1];
+ End;
+ Dec(AliasN);
+End;
+
+{ definir (ou redefinir) un alias ; la liste reste triee par nom }
+Function AliasSet(N,V:String):Boolean;
+Var
+ I,K:Integer;
+Begin
+ AliasSet:=False;
+ If Not AliasNameOk(N)Then Begin
+  WriteLn('Nom d''alias invalide : ',N);
+  Exit;
+ End;
+ K:=AliasFind(N);
+ If K>0 Then Begin
+  AliasName[K]:=N;
+  AliasVal[K]:=V;
+  AliasSet:=True;
+  Exit;
+ End;
+ If AliasN>=MaxAlias Then Begin
+  WriteLn('Trop d''alias (',MaxAlias,' au plus) : ',N);
+  Exit;
+ End;
+ K:=AliasN+1;
+ While(K>1)and(StrToUpper(AliasName[K-1])>StrToUpper(N))do Begin
+  AliasName[K]:=AliasName[K-1];
+  AliasVal[K]:=AliasVal[K-1];
+  Dec(K);
+ End;
+ AliasName[K]:=N;
+ AliasVal[K]:=V;
+ Inc(AliasN);
+ AliasSet:=True;
+End;
+
+{ nom[=][valeur] : le nom va jusqu'au premier espace ou =, puis = est
+  facultatif ; une valeur entre accents graves les perd }
+Procedure AliasParse(L:String;Var N,V:String;Var HasEq:Boolean);
+Var
+ K:Integer;
+Begin
+ L:=TrimR(TrimL(L));
+ K:=1;
+ While(K<=Length(L))and Not(L[K]in[' ',#9,'='])do Inc(K);
+ N:=Copy(L,1,K-1);
+ L:=TrimL(Copy(L,K,255));
+ HasEq:=False;
+ If(L<>'')and(L[1]='=')Then Begin
+  HasEq:=True;
+  L:=TrimL(Copy(L,2,255));
+ End;
+ If(Length(L)>=2)and(L[1]='`')and(L[Length(L)]='`')Then L:=Copy(L,2,Length(L)-2);
+ V:=L;
+End;
+
+{ ligne de commentaire d'un fichier d'alias ou d'historique }
+Function ListComment(L:String):Boolean;Begin
+ ListComment:=(L='')or(L[1]in[';','#'])or(Copy(L,1,2)='::')or
+              (StrToUpper(L)='REM')or(StrToUpper(Copy(L,1,4))='REM ');
+End;
+
+{ ALIAS /R (Remove=False) ou UNALIAS /R (Remove=True) : lignes nom=valeur }
+Function AliasLoad(F:String;Remove,Quiet:Boolean):Boolean;
+Var
+ T:Text;
+ L,N,V:String;
+ HasEq:Boolean;
+Begin
+ AliasLoad:=False;
+ Assign(T,F);
+ {$I-}Reset(T);{$I+}
+ If IoResult<>0Then Begin
+  If Not Quiet Then WriteLn('Fichier introuvable : ',F);
+  Exit;
+ End;
+ While Not EOF(T)do Begin
+  ReadLn(T,L);
+  L:=TrimR(TrimL(L));
+  If ListComment(L)Then Continue;
+  If StrToUpper(Copy(L,1,6))='ALIAS 'Then L:=TrimL(Copy(L,7,255));
+  AliasParse(L,N,V,HasEq);
+  If Remove Then AliasDel(N) Else
+  If(HasEq)and(V<>'')Then AliasSet(N,V);
+ End;
+ Close(T);
+ AliasLoad:=True;
+End;
+
+{ alias predefinis (chaque cible est un programme du CD ; aucun ne masque
+  une commande) puis fichier d'alias de l'utilisateur }
+Procedure AliasInit;
+Var
+ F:String;
+Begin
+ AliasN:=0;AliasDepth:=0;
+ AliasSet('EXCEL','EXCELSIO');
+ AliasSet('WORD','WORDIUM');
+ AliasSet('..','CD ..');
+ AliasSet('...','CD ..\..');
+ F:=GetEnv('ALIASFILE');
+ If F=''Then F:='C:\ALIAS.LST';
+ If FileExist(F)Then AliasLoad(F,False,True);
+End;
+
+{ S commence-t-il par un alias ? E : la commande obtenue, N : le nom }
+Function AliasExpand(S:String;Var E,N:String):Boolean;
+Var
+ T,Rest,Args,Tail,V,R,W:String;
+ K,I,D,NT,MaxU:Integer;
+ Q,All:Boolean;
+ Tok:Array[0..20]of String;
+Begin
+ AliasExpand:=False;
+ E:='';N:='';
+ T:=TrimL(S);
+ If(T='')or(AliasN=0)Then Exit;
+ K:=1;
+ While(K<=Length(T))and Not(T[K]in[' ',#9,'/','<','>','|','"'])do Inc(K);
+ N:=Copy(T,1,K-1);
+ If N=''Then Exit;
+ I:=AliasFind(N);
+ If I=0Then Exit;
+  { pas de remplacement d'un alias dans sa propre valeur }
+ For D:=1 to AliasDepth do If StrToUpper(AliasStk[D])=StrToUpper(N)Then Exit;
+ V:=AliasVal[I];
+ Rest:=Copy(T,K,255);
+  { redirections et tube : gardes a la fin }
+ Q:=False;K:=1;
+ While K<=Length(Rest)do Begin
+  If Rest[K]='"'Then Q:=Not Q Else
+  If Not(Q)and(Rest[K]in['<','>','|'])Then Break;
+  Inc(K);
+ End;
+ Args:=Copy(Rest,1,K-1);
+ Tail:=Copy(Rest,K,255);
+ Tok[0]:=N;NT:=0;K:=1;
+ While K<=Length(Args)do Begin
+  While(K<=Length(Args))and(Args[K]in[' ',#9])do Inc(K);
+  If K>Length(Args)Then Break;
+  W:='';Q:=False;
+  While(K<=Length(Args))and((Q)or Not(Args[K]in[' ',#9]))do Begin
+   If Args[K]='"'Then Q:=Not Q;
+   W:=W+Args[K];
+   Inc(K);
+  End;
+  If NT<20 Then Begin
+   Inc(NT);
+   Tok[NT]:=W;
+  End;
+ End;
+ R:='';MaxU:=0;All:=False;K:=1;
+ While K<=Length(V)do Begin
+  If(V[K]='%')and(K<Length(V))Then Begin
+   If V[K+1]='%'Then Begin
+    R:=R+'%';
+    Inc(K,2);
+    Continue;
+   End;
+   If V[K+1]in['&','*']Then Begin
+    For I:=1 to NT do Begin
+     If I>1 Then R:=R+' ';
+     R:=R+Tok[I];
+    End;
+    All:=True;
+    Inc(K,2);
+    Continue;
+   End;
+   If V[K+1]in['0'..'9']Then Begin
+    D:=Ord(V[K+1])-48;
+    If(K+2<=Length(V))and(V[K+2]='&')Then Begin
+     For I:=D to NT do Begin
+      If I>D Then R:=R+' ';
+      R:=R+Tok[I];
+     End;
+     All:=True;
+     Inc(K,3);
+     Continue;
+    End;
+    If D<=NT Then R:=R+Tok[D];
+    If D>MaxU Then MaxU:=D;
+    Inc(K,2);
+    Continue;
+   End;
+  End;
+  R:=R+V[K];
+  Inc(K);
+ End;
+ If Not(All)Then For I:=MaxU+1 to NT do R:=R+' '+Tok[I];
+ If Tail<>''Then R:=R+' '+Tail;
+ E:=R;
+ AliasExpand:=True;
+End;
+
+{ cote droit d'un tube (A | ALIAS) : une seule commande }
+Function AliasPipe(S:String):String;
+Var
+ E,N:String;
+Begin
+ S:=TrimL(S);
+ AliasPipe:=S;
+ If(S<>'')and(S[1]='*')Then AliasPipe:=Copy(S,2,255) Else
+ If AliasExpand(S,E,N)Then AliasPipe:=E;
+End;
+
+{ la ligne est-elle une commande ALIAS ? (les accents graves y protegent
+  &, && et || comme les guillemets) }
+Function AliasLine(L:String):Boolean;Begin
+ L:=TrimL(L);
+ If(L<>'')and(L[1]in['*','@'])Then L:=Copy(L,2,255);
+ AliasLine:=(StrToUpper(Copy(L,1,5))='ALIAS')and((Length(L)=5)or(L[6]in[' ',#9,'/']));
+End;
+
+{ une commande d'une ligne (entre &, && et ||) : un alias en tete est
+  remplace par sa valeur, executee comme une ligne (elle peut contenir
+  plusieurs commandes) ; *NOM : sans alias }
+Procedure RunSeg(S:String;Subst:Boolean);
+Var
+ E,N:String;
+Begin
+ S:=TrimL(S);
+ If(S<>'')and(S[1]='*')Then Delete(S,1,1) Else
+ If(AliasDepth<MaxAliasDepth)and AliasExpand(S,E,N)Then Begin
+  Inc(AliasDepth);
+  AliasStk[AliasDepth]:=N;
+  RunLine(E,True);
+  Dec(AliasDepth);
+  Exit;
+ End;
+ If Subst Then CmdStr:=EnvSubst(S) Else CmdStr:=S;
+ RunCommand;
+End;
+
+Procedure AliasCommand;
+Var
+ P,N,V:String;
+ Pause,Loaded,HasEq:Boolean;
+ C:Char;
+ I,K:Integer;
+Begin
+ P:=TrimL(ParamList);
+ If P='/?'Then Begin
+  WriteLn('ALIAS   Cette commande permet de d'#130'finir un alias (un raccourci) de commande.');
+  WriteLn;
+  WriteLn('Syntaxe : ALIAS [/P] [/R fichier [...]] [nom[=][valeur]]');
+  WriteLn;
+  WriteLn('  /P       Pause apr'#138's chaque page de la liste des alias.');
+  WriteLn('  /R       Charger les alias des fichiers indiqu'#130's (lignes nom=valeur).');
+  WriteLn('  nom      Nom de l''alias (sans ALIAS ni valeur : la liste tri'#130'e).');
+  WriteLn('  valeur   Commande ex'#130'cut'#130'e quand le nom est tap'#130' ; %1 '#133' %9 : param'#138'tres,');
+  WriteLn('           %& ou %* : tous les param'#138'tres ; `A & B` : plusieurs commandes.');
+  WriteLn;
+  WriteLn('ALIAS nom affiche la valeur ; ALIAS nom= ou UNALIAS nom supprime l''alias ;');
+  WriteLn('*nom ex'#130'cute la commande nom sans alias. Alias pr'#130'd'#130'finis : EXCEL=EXCELSIO,');
+  WriteLn('WORD=WORDIUM, ..=CD .., ...=CD ..\.. ; fichier lu au d'#130'marrage : %ALIASFILE%,');
+  WriteLn('sinon C:\ALIAS.LST (ALIAS > C:\ALIAS.LST garde les alias de la session).');
+  Exit;
+ End;
+ Pause:=False;Loaded:=False;
+ While(Length(P)>=2)and(P[1]='/')do Begin
+  C:=UpCase(P[2]);
+  If(Length(P)>2)and Not(P[3]in[' ',#9,'/'])Then C:='-';
+  Case C of
+   'P':Begin
+    Pause:=True;
+    P:=TrimL(Copy(P,3,255));
+   End;
+   'R':Begin
+     { /R fichier [fichier...] : le reste de la ligne }
+    P:=TrimL(Copy(P,3,255));
+    If P=''Then Begin
+     WriteLn('SYS1003: La syntaxe de la commande n''est pas correcte.');
+     ErrorLevel:=1;Inc(LevelSet);
+     Exit;
+    End;
+    ParamList:=P;
+    I:=1;
+    Repeat
+     N:=ExtractParam(I);
+     If N=''Then Break;
+     If Not AliasLoad(N,False,False)Then Begin
+      ErrorLevel:=1;Inc(LevelSet);
+     End;
+     Inc(I);
+    Until False;
+    Loaded:=True;
+    P:='';
+   End;
+   Else Begin
+    K:=1;
+    While(K<=Length(P))and Not(P[K]in[' ',#9])do Inc(K);
+    WriteLn('Le parametre suivant est invalide : ',Copy(P,1,K-1));
+    ErrorLevel:=1;Inc(LevelSet);
+    Exit;
+   End;
+  End;
+ End;
+ If P=''Then Begin
+  If Loaded Then Exit;
+  PgRows:=0;PgStop:=False;
+  If(AliasN=0)and Not(RedirOn)Then WriteLn('Aucun alias n''est d'#130'fini.');
+  For I:=1 to AliasN do PageLn(AliasName[I]+'='+AliasVal[I],Pause);
+  Exit;
+ End;
+ AliasParse(P,N,V,HasEq);
+ If V=''Then Begin
+  If HasEq Then Begin
+    { ALIAS nom= : supprimer }
+   If Not AliasDel(N)Then Begin
+    WriteLn('Alias introuvable : ',N);
+    ErrorLevel:=1;Inc(LevelSet);
+   End;
+  End
+   Else
+  Begin
+   K:=AliasFind(N);
+   If K>0 Then WriteLn(AliasVal[K])
+    Else
+   Begin
+    WriteLn('Alias introuvable : ',N);
+    ErrorLevel:=1;Inc(LevelSet);
+   End;
+  End;
+  Exit;
+ End;
+ If Not AliasSet(N,V)Then Begin
+  ErrorLevel:=1;Inc(LevelSet);
+ End;
+End;
+
+Procedure UnaliasCommand;
+Var
+ P,N:String;
+ Quiet,Done:Boolean;
+ C:Char;
+ I,K:Integer;
+Begin
+ P:=TrimL(ParamList);
+ If P='/?'Then Begin
+  WriteLn('UNALIAS Cette commande permet de supprimer des alias.');
+  WriteLn;
+  WriteLn('Syntaxe : UNALIAS [/Q] [/R fichier [...]] nom [...] | *');
+  WriteLn;
+  WriteLn('  /Q       Pas de message pour un alias introuvable.');
+  WriteLn('  /R       Supprimer les alias nomm'#130's dans les fichiers (lignes nom=valeur).');
+  WriteLn('  nom      Nom de l''alias '#133' supprimer.');
+  WriteLn('  *        Supprimer tous les alias (les pr'#130'd'#130'finis aussi).');
+  Exit;
+ End;
+ Quiet:=False;Done:=False;
+ While(Length(P)>=2)and(P[1]='/')do Begin
+  C:=UpCase(P[2]);
+  If(Length(P)>2)and Not(P[3]in[' ',#9,'/'])Then C:='-';
+  Case C of
+   'Q':Begin
+    Quiet:=True;
+    P:=TrimL(Copy(P,3,255));
+   End;
+   'R':Begin
+    P:=TrimL(Copy(P,3,255));
+    ParamList:=P;
+    I:=1;
+    Repeat
+     N:=ExtractParam(I);
+     If N=''Then Break;
+     If Not AliasLoad(N,True,Quiet)Then Begin
+      ErrorLevel:=1;Inc(LevelSet);
+     End;
+     Inc(I);
+    Until False;
+    Done:=True;
+    P:='';
+   End;
+   Else Begin
+    K:=1;
+    While(K<=Length(P))and Not(P[K]in[' ',#9])do Inc(K);
+    WriteLn('Le parametre suivant est invalide : ',Copy(P,1,K-1));
+    ErrorLevel:=1;Inc(LevelSet);
+    Exit;
+   End;
+  End;
+ End;
+ If P=''Then Begin
+  If Not Done Then Begin
+   WriteLn('SYS1003: La syntaxe de la commande n''est pas correcte.');
+   ErrorLevel:=1;Inc(LevelSet);
+  End;
+  Exit;
+ End;
+ If P='*'Then Begin
+  AliasN:=0;
+  Exit;
+ End;
+ ParamList:=P;
+ I:=1;
+ Repeat
+  N:=ExtractParam(I);
+  If N=''Then Break;
+  If Not AliasDel(N)Then Begin
+   If Not Quiet Then WriteLn('Alias introuvable : ',N);
+   ErrorLevel:=1;Inc(LevelSet);
+  End;
+  Inc(I);
+ Until False;
+End;
+
+{ ligne I (0 = la plus ancienne) de l'historique du noyau }
+Function HistLine(I:LongInt):String;
+Var
+ B:Array[0..259]of Char;
+ S:String;
+ K:Integer;
+Begin
+ For K:=0 to 259 do B[K]:=#0;
+ KTaskCtl(98,I,LongInt(@B),256);
+ S:='';K:=0;
+ While(K<255)and(B[K]<>#0)do Begin
+  S:=S+B[K];
+  Inc(K);
+ End;
+ HistLine:=S;
+End;
+
+{ ajouter une ligne a l'historique du noyau (comme une ligne tapee) }
+Procedure HistPut(S:String);
+Var
+ B:Array[0..259]of Char;
+ K:Integer;
+Begin
+ S:=TrimR(S);
+ If S=''Then Exit;
+ For K:=1 to Length(S)do B[K-1]:=S[K];
+ B[Length(S)]:=#0;
+ KTaskCtl(98,-2,LongInt(@B),0);
+End;
+
+Procedure HistoryCommand;
+Var
+ P,F,L:String;
+ Pause,Act:Boolean;
+ C:Char;
+ I,N:LongInt;
+ K:Integer;
+ T:Text;
+Begin
+ P:=TrimL(ParamList);
+ If P='/?'Then Begin
+  WriteLn('HISTORY Cette commande permet d''afficher ou de modifier l''historique des');
+  WriteLn('        commandes (celui des fl'#138'ches haut et bas, 64 lignes).');
+  WriteLn;
+  WriteLn('Syntaxe : HISTORY [/A commande] [/F] [/P] [/R fichier]');
+  WriteLn;
+  WriteLn('  /A commande  Ajouter la commande '#133' l''historique.');
+  WriteLn('  /F           Effacer l''historique.');
+  WriteLn('  /P           Pause apr'#138's chaque page de la liste.');
+  WriteLn('  /R fichier   Ajouter les commandes du fichier (une par ligne).');
+  WriteLn;
+  WriteLn('Sans /A, /F ni /R, la liste est affich'#130'e (la plus ancienne en premier) ;');
+  WriteLn('HISTORY > fichier la garde, HISTORY /R fichier la reprend.');
+  Exit;
+ End;
+ Pause:=False;Act:=False;
+ While(Length(P)>=2)and(P[1]='/')do Begin
+  C:=UpCase(P[2]);
+  If(Length(P)>2)and Not(P[3]in[' ',#9,'/'])Then C:='-';
+  Case C of
+   'P':Begin
+    Pause:=True;
+    P:=TrimL(Copy(P,3,255));
+   End;
+   'F':Begin
+    KTaskCtl(98,-3,0,0);
+    Act:=True;
+    P:=TrimL(Copy(P,3,255));
+   End;
+   'A':Begin
+     { /A commande : tout le reste de la ligne }
+    P:=TrimL(Copy(P,3,255));
+    If P=''Then Begin
+     WriteLn('SYS1003: La syntaxe de la commande n''est pas correcte.');
+     ErrorLevel:=1;Inc(LevelSet);
+     Exit;
+    End;
+    HistPut(P);
+    Act:=True;
+    P:='';
+   End;
+   'R':Begin
+    P:=TrimL(Copy(P,3,255));
+    ParamList:=P;
+    F:=ExtractParam(1);
+    If F=''Then Begin
+     WriteLn('SYS1003: La syntaxe de la commande n''est pas correcte.');
+     ErrorLevel:=1;Inc(LevelSet);
+     Exit;
+    End;
+     { la suite de la ligne apres le nom du fichier }
+    K:=1;
+    If P[1]='"'Then Begin
+     K:=2;
+     While(K<=Length(P))and(P[K]<>'"')do Inc(K);
+     Inc(K);
+    End
+     Else
+    While(K<=Length(P))and Not(P[K]in[' ',#9])do Inc(K);
+    P:=TrimL(Copy(P,K,255));
+    Assign(T,F);
+    {$I-}Reset(T);{$I+}
+    If IoResult<>0Then Begin
+     WriteLn('Fichier introuvable : ',F);
+     ErrorLevel:=1;Inc(LevelSet);
+     Exit;
+    End;
+    While Not EOF(T)do Begin
+     ReadLn(T,L);
+     L:=TrimR(L);
+     If TrimL(L)<>''Then HistPut(L);
+    End;
+    Close(T);
+    Act:=True;
+   End;
+   Else Begin
+    K:=1;
+    While(K<=Length(P))and Not(P[K]in[' ',#9])do Inc(K);
+    WriteLn('Le parametre suivant est invalide : ',Copy(P,1,K-1));
+    ErrorLevel:=1;Inc(LevelSet);
+    Exit;
+   End;
+  End;
+ End;
+ If P<>''Then Begin
+  WriteLn('Le parametre suivant est invalide : ',P);
+  ErrorLevel:=1;Inc(LevelSet);
+  Exit;
+ End;
+ If Act Then Exit;
+ PgRows:=0;PgStop:=False;
+ N:=KTaskCtl(98,-1,0,0);
+ For I:=0 to N-1 do PageLn(HistLine(I),Pause);
+End;
+
 { Ligne de commandes enchainees : A & B (B apres A), A && B (B si A a
   reussi, ERRORLEVEL 0), A || B (B si A a echoue) ; les guillemets
   protegent & et |, ^& ecrit un & tel quel. && et || regardent si la
@@ -2749,11 +3435,15 @@ Var
  Op,NextOp:Byte;
  N0:LongInt;
  LastOk:Boolean;
+ BQ:Boolean;           { ALIAS : les accents graves protegent aussi }
 Begin
+ BQ:=AliasLine(L);
   { y a-t-il un separateur (ou un ^&) hors des guillemets ? }
  Any:=False;Q:=False;I:=1;
  While I<=Length(L)do Begin
-  If L[I]='"'Then Q:=Not Q Else
+  If(L[I]='"')or((BQ)and(L[I]='`'))Then Q:=Not Q Else
+  If(BQ)and(L[I]='%')and(I<Length(L))and(L[I+1]='&')Then Inc(I) Else
+  If(BQ)and(L[I]='%')and(I+1<Length(L))and(L[I+1]in['0'..'9'])and(L[I+2]='&')Then Inc(I,2) Else
   If(Not Q)and(L[I]='^')and(I<Length(L))and(L[I+1]='&')Then Begin
     { ^& : a ecrire tel quel (sans le ^) }
    Any:=True;
@@ -2764,17 +3454,28 @@ Begin
   Inc(I);
  End;
  If Not Any Then Begin
-  If Subst Then CmdStr:=EnvSubst(L) Else CmdStr:=L;
-  RunCommand;
+   { demande 233 : RunSeg remplace un alias par sa valeur }
+  RunSeg(L,Subst);
   Exit;
  End;
  Op:=0;Seg:='';Q:=False;I:=1;LastOk:=True;
  While I<=Length(L)+1 do Begin
   NextOp:=255;
   If I>Length(L)Then NextOp:=0 Else
-  If L[I]='"'Then Begin
+  If(L[I]='"')or((BQ)and(L[I]='`'))Then Begin
    Q:=Not Q;
    Seg:=Seg+L[I];
+  End
+   Else
+   { ALIAS : %& et %n& (parametres de l'alias) ne separent rien }
+  If(BQ)and(L[I]='%')and(I<Length(L))and(L[I+1]='&')Then Begin
+   Seg:=Seg+'%&';
+   Inc(I);
+  End
+   Else
+  If(BQ)and(L[I]='%')and(I+1<Length(L))and(L[I+1]in['0'..'9'])and(L[I+2]='&')Then Begin
+   Seg:=Seg+Copy(L,I,3);
+   Inc(I,2);
   End
    Else
   If(Not Q)and(L[I]='^')and(I<Length(L))and(L[I+1]='&')Then Begin
@@ -2797,12 +3498,11 @@ Begin
     { fin d'une commande : l'executer selon la condition qui la precede }
    Seg:=TrimR(TrimL(Seg));
    If(Seg<>'')and((Op=0)or((Op=1)and LastOk)or((Op=2)and Not LastOk))Then Begin
-    If Subst Then CmdStr:=EnvSubst(Seg) Else CmdStr:=Seg;
     N0:=LevelSet;
      { pas de ligne vide entre les commandes enchainees : seulement apres
        la derniere, comme pour une commande seule }
     If I<=Length(L)Then Inc(Nested);
-    RunCommand;
+    RunSeg(Seg,Subst);
     If I<=Length(L)Then Dec(Nested);
      { reussite de cette commande : son code de retour si elle en a fixe
        un (programme, commande introuvable...), sinon reussie (ECHO...) }
@@ -3045,9 +3745,9 @@ Procedure UnknownCommand;Forward;
 { Commandes externes (programmes en mode texte du CD) montrees par HELP
   quand leur fichier est present (repertoire C:\ ou celui de CMD.EXE) }
 Const
- NExtCmd=122;
+ NExtCmd=123;
  ExtCmdName:Array[1..NExtCmd]of String[8]=(
-'123','ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','BP','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CONDA','CPAN','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','DBASE','DEBUG','DIS6502','DIS6809','DIS8080','DISCRAY1','DISDCU','DISEXE','DISKCOMP','DISKCOPY','DISKPC','DISNT','DISOBJ','DISOVL','DISPAK','DISPCODE','DISPRG','DISSYS','DISZ80','DOSKEY','EDIT','EDLIN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PERL','PING','PMSHELL','POWER','PSCRIPT','PYTHON3','QP','REPLACE','RESTORE','RUSTC','SETVER','SHARE','SHUTDOWN','SORT','SOUND','SQLCMD','ST','SUBST','SYS','TC','TD','TM','TREE','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
+'123','ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','BP','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CONDA','CPAN','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','DBASE','DEBUG','DIS6502','DIS6809','DIS8080','DISCRAY1','DISDCU','DISEXE','DISKCOMP','DISKCOPY','DISKPC','DISNT','DISOBJ','DISOVL','DISPAK','DISPCODE','DISPRG','DISSYS','DISZ80','DOSKEY','EDIT','EDLIN','ELFRUN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PERL','PING','PMSHELL','POWER','PSCRIPT','PYTHON3','QP','REPLACE','RESTORE','RUSTC','SETVER','SHARE','SHUTDOWN','SORT','SOUND','SQLCMD','ST','SUBST','SYS','TC','TD','TM','TREE','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
  ExtCmdDesc:Array[1..NExtCmd]of String[80]=(
   'Zero 1-2-3 : tableur fa'#135'on Lotus 1-2-3 (fichiers .WK1, .WKS, .WK3, .WK4)',
   'Compilateur Ada (OS/2, Windows et DOS)',
@@ -3105,6 +3805,7 @@ Const
   'Rappel et '#130'dition des commandes tap'#130'es',
   #144'diteur de texte plein '#130'cran (mode texte, menus, souris)',
   #144'diteur de texte en ligne de commande',
+  'Couche Linux : ex'#130'cuter un programme Linux (ELF x86-64 ou i386)',
   'Convertir un fichier EXE en binaire (COM)',
   'Compilateur Fortran 77 (OS/2, Windows et DOS)',
   'G'#130'rer les partitions d''un disque dur ou d''une image',
@@ -3287,6 +3988,9 @@ Procedure HelpCommand;Begin
      46:LibPathCommand;
      47:LoadHighCommand;
      48:TraceCommand;
+     49:AliasCommand;
+     50:UnaliasCommand;
+     51:HistoryCommand;
     End;
     Exit;
    End;
@@ -3304,6 +4008,7 @@ Procedure HelpCommand;Begin
  HelpStop:=False;
  HelpLn('Commandes internes de CMD.EXE :');
  HelpLn('');
+ HelpLn('ALIAS     Cette commande permet de d'#130'finir un alias (raccourci) de commande.');
  HelpLn('BREAK     Cette commande permet de fixer ou de demander l''etat du Ctrl+Break.');
  HelpLn('CALL      Cette commande permet d''appeler une sous-routine');
  HelpLn('CD        Cette commande permet de fixer ou de demander le repertoire courant.');
@@ -3335,6 +4040,7 @@ Procedure HelpCommand;Begin
  HelpLn('FOR       Cette commande permet d''effectuer le traitement d''un groupe de '+
   'fichier a une commande.');
  HelpLn('HELP      Cette commande permet d''afficher la liste des commandes');
+ HelpLn('HISTORY   Cette commande permet d''afficher ou de modifier l''historique des commandes.');
  HelpLn('GOTO      Cette commande permet d''aller '#133' une '#130'tiquette d''un fichier de commandes.');
  HelpLn('IF        Cette commande permet d''effectuer une commande conditionnelle.');
  HelpLn('LH        Cette commande est l''abr'#130'viation de LOADHIGH.');
@@ -3364,6 +4070,7 @@ Procedure HelpCommand;Begin
  HelpLn('TRACE     Cette commande permet d''activer ou d''arr'#136'ter le tra'#135'age du syst'#138'me (TRACEFMT).');
  HelpLn('TRUENAME  Cette commande permet d''afficher le nom complet d''un unite, repertoire ou d''un nom de fichier');
  HelpLn('TYPE      Cette commande permet d''afficher le contenu d''un fichier');
+ HelpLn('UNALIAS   Cette commande permet de supprimer des alias.');
  HelpLn('VER       Cette commande permet de demander la version du systeme d''exploitation.');
  HelpLn('VERIFY    Cette commande permet de fixer ou de demander l''etat du '+
   'drapeau de verification de lecture de secteur d''unite '+
@@ -3402,12 +4109,22 @@ End;
 Function BatchName(S:String):String;
 Var
  U:String;
+ K:Integer;
 Begin
  BatchName:='';
  U:=StrToUpper(S);
  If((Copy(U,Length(U)-3,4)='.CMD')or(Copy(U,Length(U)-3,4)='.BAT'))and FileExist(S)Then BatchName:=S Else
- If FileExist(S+'.CMD')Then BatchName:=S+'.CMD' Else
- If FileExist(S+'.BAT')Then BatchName:=S+'.BAT';
+ Begin
+  { un nom qui a deja une extension (C:\ZEROXDER.EXE) n'est pas un
+    fichier de commandes : sans ce test, NOM.EXE.CMD etait cherche et le
+    CD (noms 8.3) le trouvait, d'ou "Probleme de lecture du fichier de
+    traitement par lot ZEROXDER.EXE.CMD" }
+  K:=Length(U);
+  While(K>0)and(U[K]<>'')and(U[K]<>'/')and(U[K]<>':')and(U[K]<>'.')do Dec(K);
+  If(K>0)and(U[K]='.')Then Exit;
+  If FileExist(S+'.CMD')Then BatchName:=S+'.CMD' Else
+  If FileExist(S+'.BAT')Then BatchName:=S+'.BAT';
+ End;
 End;
 
 { Executer le fichier de commandes Name avec les parametres Args.
@@ -3644,6 +4361,9 @@ Restart:
     46:LibPathCommand;
     47:LoadHighCommand;
     48:TraceCommand;
+    49:AliasCommand;
+    50:UnaliasCommand;
+    51:HistoryCommand;
    End;
    { J (globale) peut avoir change dans un appel imbrique (CALL) }
    CommandFound:=True;
@@ -3661,7 +4381,8 @@ Restart:
   If CurIn<>''Then StdInClose(CurErase,InF,InOpen);
   CurIn:='';
   PipeIn:=MyOut;
-  CmdStr:=MyPipeCmd;
+   { demande 233 : alias a droite du tube }
+  CmdStr:=AliasPipe(MyPipeCmd);
   PipeCommand:='';
   MyPipe:=False;
   If CmdStr=''Then Begin
@@ -3721,6 +4442,8 @@ BEGIN
  PipeIn:='';PipeOut:='';PipeCommand:='';InRedir:='';
  InCmd:=0;LocalN:=0;Terminated:=False;
  ErrorLevel:=0;LevelSet:=0;PendingGoto:='';GotoLevel:=0;Nested:=0;ForN:=0;
+  { demande 233 : alias predefinis et fichier d'alias }
+ AliasInit;
  If(ParamStr(1)='/?')or(ParamStr(1)='--help')or(ParamStr(1)='-h')Then Begin
   Case Language of
    _English:Begin

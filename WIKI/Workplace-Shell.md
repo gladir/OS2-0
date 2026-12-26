@@ -22,6 +22,7 @@ Le **Workplace Shell** est le bureau d'OS/2 : des dossiers d'objets, des icônes
 - [Nouveau : objet Température et voltage](#nouveau--objet-température-et-voltage)
 - [Nouveau (demande 165) : objets Date et heure et Configuration des unités](#nouveau-demande-165--objets-date-et-heure-et-configuration-des-unités)
 - [PMSHELL /? : aide en texte (corrigé, demande 211)](#pmshell---aide-en-texte-corrigé-demande-211)
+- [Dossiers : programmes Linux (ELF) (nouveau, demande 230)](#dossiers--programmes-linux-elf-nouveau-demande-230)
 
 ## Bureau PMSHELL.EXE (Workplace Shell)
 
@@ -467,3 +468,11 @@ PMSHELL entre aussi dans la liste des commandes externes de <code>HELP</code> (C
 Essais (QEMU, CD en direct, invite de commandes plein écran) : <code>pmshell /?</code> affiche l'aide et l'invite <code>[C:\]</code> revient, en mode texte ; <code>pmshell /x</code> affiche le refus ; <code>help pmshell</code> affiche l'aide ; le bureau démarre normalement.
 
 <img width="720" height="400" alt="PMSHELL /? dans une session OS/2 plein écran" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_AIDE.png" />
+
+## Dossiers : programmes Linux (ELF) (nouveau, demande 230)
+
+Dans un dossier du bureau qui montre un répertoire (Lecteurs → Lecteur C → un répertoire), un fichier sans extension dont les premiers octets sont <code>7Fh 'ELF'</code> (programme Linux, ex. les commandes BINLINUX de DEV-COOLS) a maintenant l'icône d'un programme (objet <code>OB_ELFPRG</code>, rangé avec les programmes) au lieu de celle d'un fichier de données. Un double clic l'exécute dans une <b>fenêtre OS/2</b> (<code>CMD /C programme &amp; PAUSE</code> : la fenêtre reste ouverte à la fin), dans son répertoire. Le chargeur du noyau le confie à la couche Linux ELFRUN.EXE (voir <a href="Compatibilité-et-virtualisation#programmes-linux-elf--couche-elfrun-nouveau">Programmes Linux (ELF)</a>).
+
+<img width="640" height="480" alt="Dossier C:\LINUX du bureau : programmes Linux avec l'icône de programme" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ELF_DOSSIER.png" />
+
+Essai (QEMU) : Lecteurs → Lecteur C → LINUX, double clic sur ARGS (programme Free Pascal qui affiche ses arguments) : fenêtre « ARGS », <code>0 [/LINUX/ARGS]</code>, « Presse une touche pour continuer... ».

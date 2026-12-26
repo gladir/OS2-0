@@ -30,7 +30,7 @@
   les exceptions du coprocesseur sont masquees (un depassement donne un
   message, jamais une TRAP 0010).
 
-  Quatre modes, choisis par le menu Affichage (coche sur le mode courant) ;
+  Cinq modes, choisis par le menu Affichage (coche sur le mode courant) ;
   chacun a sa disposition de boutons et la fenetre change de taille (elle
   tient toujours dans un ecran de 640 x 480). Le mode choisi, l'unite des
   angles, la base et la taille du mode Programmeur, les periodes par an,
@@ -78,7 +78,42 @@
   taille choisie (comme un registre du processeur), la saisie refuse un
   chiffre qui deborderait ; la division par zero donne un message.
 
-  /TEST : essais des quatre modes sans fenetre (resultats sur le port
+  Mode Romain (demande 232) : calcul en chiffres romains. Touches I V X
+  L C D M (et les lettres i v x l c d m au clavier), + - * / =, Retour
+  arriere, CE, C, memoire (MC, MR, MS, M+, M-) et Barre (x1000, touche _
+  ou F2). L'afficheur montre le nombre romain ; dessous, son equivalent
+  decimal ("VIII = 8") et, apres une division, le reste ; au-dessus,
+  l'operation en cours ("III + V =").
+
+  Regles de saisie : seule la forme canonique (soustractive) est acceptee,
+  celle des nombres de 1 a 3999 ecrits par milliers, centaines, dizaines
+  et unites (M, CM, D, CD, C, XC, L, XL, X, IX, V, IV, I). Une lettre qui
+  rendrait le nombre non canonique (IIII, VX, IL, IIV, IXI, VV, MMMM...)
+  est refusee : bip et message dans l'afficheur. Toute forme canonique se
+  tape lettre par lettre, car tous ses debuts sont aussi canoniques.
+
+  Limites : pas de zero ni de negatif en romain. Un resultat nul s'affiche
+  "nulla" (le mot des Romains ; il sert aussi d'operande, nulla + V = V),
+  un resultat negatif donne "Negatif impossible", un resultat trop grand
+  "Hors limites". La division est entiere : quotient affiche et reste
+  montre dessous ("C / VII = XIV, reste II"). Grands nombres (menu
+  Affichage, coche par defaut, retenu dans OS2.INI) : au-dela de 3999, la
+  partie des milliers est ecrite avec un vinculum (barre au-dessus = fois
+  1000), jusqu'a 3 999 999 (MMMCMXCIX barre suivi de CMXCIX) ; sans cette
+  option, la limite est 3999. Pour taper un nombre barre : Barre, les
+  lettres des milliers, Barre, puis le reste. En texte (presse-papiers),
+  la partie barree s'ecrit entre parentheses : (XII)CCXXXIV = 12234.
+
+  Presse-papiers : Copier donne le nombre romain ("nulla" pour 0) ; Coller
+  accepte un nombre romain, avec ou sans partie entre parentheses, un
+  nombre decimal (converti) ou une operation ("III + V ="). Un nombre colle
+  qui n'est pas canonique est lu a la facon classique (une lettre plus
+  petite que la suivante se soustrait) puis recrit en forme canonique, avec
+  un message ("IIII corrige en IV"). Passer a un autre mode garde la valeur
+  (entier decimal) ; passer au mode Romain garde un entier de 0 a la
+  limite, sinon la valeur devient nulla avec un message.
+
+  /TEST : essais des cinq modes sans fenetre (resultats sur le port
   serie COM1, puis fin du programme). }
 
 Program Calc;
@@ -122,9 +157,12 @@ Const
   kAnd = 90; kOr = 91; kXor = 92; kNot = 93; kNand = 94; kNor = 95; kLsh = 96;
   kRsh = 97; kRol = 98; kRor = 99; kHex = 100; kDec = 101; kOct = 102; kBin = 103;
   kQw = 104; kDw = 105; kWd = 106; kBy = 107;
+  { mode Romain : chiffres I V X L C D M et barre (vinculum, x1000) }
+  kRI = 110; kRV = 111; kRX = 112; kRL = 113; kRC = 114; kRD = 115; kRM = 116; kBar = 117;
   { menus }
   idEdit = 100; idCopy = 101; idPaste = 102;
   idView = 110; idStd = 111; idSci = 112; idFin = 113; idPrg = 114;
+  idRom = 115; idBig = 116;
   idHelpM = 120; idHelp = 121; idAbout = 122;
   MaxBtn = 64;
   { mode Programmeur : panneau des bits (2 lignes de 32 bits en deux
@@ -184,11 +222,11 @@ Var
   MenuLen : LongInt;
   { boutons (disposition : origine en haut a gauche) }
   BX, BY, BW, BH, BK, BC : Array[0..MaxBtn - 1] Of LongInt;
-  BT : Array[0..MaxBtn - 1] Of String[8];
+  BT : Array[0..MaxBtn - 1] Of String[15];
   NBtn : LongInt;
   Pressed, Hot : LongInt;
   { mode : 0 Standard, 1 Scientifique, 2 Financier, 3 Programmeur ; taille
-    de la zone client du mode, ecarts cadre - client }
+    de la zone client du mode, ecarts cadre - client ; 4 Romain }
   Mode, CliW, CliH, FrDW, FrDH : LongInt;
   TestMode : Boolean;
   { etat du calcul }
@@ -216,6 +254,12 @@ Var
   PCur, PAcc, PMem, PLastVal, One, MinusOne : Int64;
   POp, PLastOp, PBase, PWs : LongInt;
   PEnt, PHasOpd, PHaveLast : Boolean;
+  { mode Romain : saisie (partie barree RHi, partie normale RLo), barre
+    active, operation affichee, message, reste de la division (-1 :
+    aucun), grands nombres (vinculum) permis }
+  RHi, RLo, RExpr, RInfo : String;
+  RBar, RomBig : Boolean;
+  RRem : Double;
 
 { ------------------------------------------------------- utilitaires }
 
@@ -565,6 +609,132 @@ Begin
   ParseNum := V;
 End;
 
+{ ------------------------------------------------- chiffres romains }
+
+{ nombre romain canonique de N (1 a 3999 ; 0 : chaine vide) }
+Function ToRoman(N : LongInt) : String;
+Const
+  RV : Array[0..12] Of LongInt = (1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1);
+  RS : Array[0..12] Of String[2] = ('M', 'CM', 'D', 'CD', 'C', 'XC', 'L', 'XL', 'X', 'IX', 'V', 'IV', 'I');
+Var S : String; I : LongInt;
+Begin
+  S := '';
+  If (N > 0) And (N <= 3999) Then
+    For I := 0 To 12 Do
+      While N >= RV[I] Do
+      Begin
+        S := S + RS[I];
+        N := N - RV[I];
+      End;
+  ToRoman := S;
+End;
+
+{ valeur d'une lettre romaine (majuscule ou minuscule ; 0 : aucune) }
+Function RomDigit(C : Char) : LongInt;
+Begin
+  Case UpCase(C) Of
+    'I' : RomDigit := 1;
+    'V' : RomDigit := 5;
+    'X' : RomDigit := 10;
+    'L' : RomDigit := 50;
+    'C' : RomDigit := 100;
+    'D' : RomDigit := 500;
+    'M' : RomDigit := 1000;
+  Else
+    RomDigit := 0;
+  End;
+End;
+
+{ lecture classique (tolerante) : une lettre plus petite que la suivante
+  se soustrait, sinon elle s'ajoute ; -1 : texte vide ou autre caractere }
+Function RomLoose(S : String) : LongInt;
+Var I, V, Nx, R : LongInt; Bad : Boolean;
+Begin
+  R := 0;
+  Bad := (S = '') Or (Length(S) > 60);
+  I := 1;
+  { R peut etre negatif en cours de route (IV : -1 puis +5) }
+  While Not Bad And (I <= Length(S)) Do
+  Begin
+    V := RomDigit(S[I]);
+    If V = 0 Then Bad := True
+    Else
+    Begin
+      If I < Length(S) Then Nx := RomDigit(S[I + 1]) Else Nx := 0;
+      If V < Nx Then R := R - V Else R := R + V;
+      Inc(I);
+    End;
+  End;
+  If Bad Or (R <= 0) Then R := -1;
+  RomLoose := R;
+End;
+
+{ valeur d'un nombre romain canonique (majuscules) de 1 a 3999 ; texte
+  vide : 0 ; autre texte (non canonique) : -1 }
+Function RomStrict(S : String) : LongInt;
+Var V : LongInt;
+Begin
+  If S = '' Then
+  Begin
+    RomStrict := 0;
+    Exit;
+  End;
+  V := RomLoose(S);
+  If (V >= 1) And (V <= 3999) And (ToRoman(V) = S) Then RomStrict := V
+  Else RomStrict := -1;
+End;
+
+{ plus grand nombre permis : 3999, ou 3 999 999 avec le vinculum }
+Function RomLimit : Double;
+Begin
+  If RomBig Then RomLimit := 3999999.0 Else RomLimit := 3999.0;
+End;
+
+{ parties d'un entier de 0 a 3 999 999 : barree (milliers, au-dela de
+  3999 seulement) et normale }
+Procedure RomParts(V : Double; Var Hi, Lo : String);
+Var N : LongInt;
+Begin
+  Hi := ''; Lo := '';
+  If (V < 1) Or (V > 3999999.0) Then Exit;
+  N := Trunc(V);
+  If N < 4000 Then Lo := ToRoman(N)
+  Else
+  Begin
+    Hi := ToRoman(N Div 1000);
+    Lo := ToRoman(N Mod 1000);
+  End;
+End;
+
+{ texte d'un nombre romain ("nulla" pour 0 ; partie barree entre
+  parentheses : (XII)CCXXXIV) }
+Function RomTxt(V : Double) : String;
+Var Hi, Lo : String;
+Begin
+  RomParts(V, Hi, Lo);
+  If (Hi = '') And (Lo = '') Then RomTxt := 'nulla'
+  Else If Hi <> '' Then RomTxt := '(' + Hi + ')' + Lo
+  Else RomTxt := Lo;
+End;
+
+{ valeur du nombre en cours de saisie }
+Function RomEntVal : Double;
+Var H, Lw : LongInt;
+Begin
+  H := RomStrict(RHi); Lw := RomStrict(RLo);
+  If H < 0 Then H := 0;
+  If Lw < 0 Then Lw := 0;
+  RomEntVal := H * 1000.0 + Lw;
+End;
+
+{ texte du nombre en cours de saisie }
+Function RomEntTxt : String;
+Begin
+  If (RHi = '') And (RLo = '') Then RomEntTxt := 'nulla'
+  Else If RHi <> '' Then RomEntTxt := '(' + RHi + ')' + RLo
+  Else RomEntTxt := RLo;
+End;
+
 { Texte de l'affichage }
 Function DispText : String;
 Var P : LongInt; S : String;
@@ -591,7 +761,11 @@ End;
 
 Function CurVal : Double;
 Begin
-  If Entering Then CurVal := ParseNum(Disp) Else CurVal := Cur;
+  If Entering Then
+  Begin
+    If Mode = 4 Then CurVal := RomEntVal Else CurVal := ParseNum(Disp);
+  End
+  Else CurVal := Cur;
 End;
 
 { ----------------------------------------------- entiers 64 bits }
@@ -693,6 +867,8 @@ Begin
   { mode Scientifique : expression abandonnee ; mode Programmeur }
   VN := 0; ON := 0; Depth := 0; ExprS := ''; OperTxt := ''; ShowEq := False; LastWasOp := False;
   POp := 0; PEnt := False; PHaveLast := False;
+  { mode Romain : l'operation reste affichee, la saisie est abandonnee }
+  RRem := -1; RBar := False; RInfo := '';
 End;
 
 Function DivZero : String;
@@ -2110,6 +2286,346 @@ Begin
   Redraw;
 End;
 
+{ ------------------------------------------------------- mode Romain }
+
+Function NegMsg : String;
+Begin
+  NegMsg := L('N'#130'gatif impossible', 'Negative impossible', 'Negativ unm'#148'glich',
+              'Negativo impossibile', 'Negativo imposible');
+End;
+
+Function RangeMsg : String;
+Begin
+  If RomBig Then
+    RangeMsg := L('Hors limites (max. 3 999 999)', 'Out of range (max. 3,999,999)',
+                  'Au'#225'erhalb (max. 3.999.999)', 'Fuori limite (max. 3.999.999)',
+                  'Fuera de rango (m'#160'x. 3.999.999)')
+  Else
+    RangeMsg := L('Hors limites (max. MMMCMXCIX = 3999)', 'Out of range (max. MMMCMXCIX = 3999)',
+                  'Au'#225'erhalb (max. MMMCMXCIX = 3999)', 'Fuori limite (max. MMMCMXCIX = 3999)',
+                  'Fuera de rango (m'#160'x. MMMCMXCIX = 3999)');
+End;
+
+Function RomDivMsg : String;
+Begin
+  RomDivMsg := L('Division par nulla impossible', 'Cannot divide by nulla',
+                 'Division durch nulla unm'#148'glich', 'Impossibile dividere per nulla',
+                 'No se puede dividir por nulla');
+End;
+
+{ entier representable en chiffres romains (0 : nulla) }
+Function RomOk(V : Double) : Boolean;
+Begin
+  RomOk := (V >= 0) And (V <= RomLimit) And IsIntD(V);
+End;
+
+Function RomOpSym(O : LongInt) : String;
+Begin
+  Case O Of
+    kAdd : RomOpSym := '+';
+    kSub : RomOpSym := '-';
+    kMul : RomOpSym := '*';
+    kDiv : RomOpSym := '/';
+  Else
+    RomOpSym := '';
+  End;
+End;
+
+{ operation entiere ; la division garde le reste dans RRem }
+Function RCalc(A : Double; O : LongInt; B : Double) : Double;
+Var R, Q : Double;
+Begin
+  R := 0;
+  RRem := -1;
+  Case O Of
+    kAdd : R := A + B;
+    kSub : R := A - B;
+    kMul : R := A * B;
+    kDiv :
+      If B = 0 Then SetErr(RomDivMsg)
+      Else
+      Begin
+        Q := Int(A / B);
+        R := Q;
+        RRem := A - Q * B;
+      End;
+  End;
+  If Not IsErr Then
+  Begin
+    If R < 0 Then SetErr(NegMsg)
+    Else If R > RomLimit Then SetErr(RangeMsg);
+  End;
+  If IsErr Then R := 0;
+  RCalc := R;
+End;
+
+{ lettre tapee (D : 0 I, 1 V, 2 X, 3 L, 4 C, 5 D, 6 M) : refusee si le
+  nombre ne serait plus canonique }
+Procedure RomLetter(D : LongInt);
+Const Lt : String[7] = 'IVXLCDM';
+Var T, H, Lw : String; V : LongInt; Ok : Boolean;
+Begin
+  If Entering Then
+  Begin
+    H := RHi; Lw := RLo;
+  End
+  Else
+  Begin
+    H := ''; Lw := '';
+  End;
+  If RBar Then
+  Begin
+    T := H + Lt[D + 1];
+    V := RomStrict(T);
+    Ok := V > 0;
+    If Ok Then H := T;
+  End
+  Else
+  Begin
+    T := Lw + Lt[D + 1];
+    V := RomStrict(T);
+    Ok := V > 0;
+    If Ok And (H <> '') And (V >= 1000) Then
+    Begin
+      { apres une partie barree, la partie normale reste sous 1000 }
+      Beep;
+      RInfo := L('Apr'#138's un nombre barr'#130' : moins de M', 'After a barred number: less than M',
+                 'Nach einer Zahl mit Strich: unter M', 'Dopo un numero barrato: meno di M',
+                 'Tras un n'#163'mero barrado: menos de M');
+      Exit;
+    End;
+    If Ok Then Lw := T;
+  End;
+  If Not Ok Then
+  Begin
+    Beep;
+    RInfo := T + L(' refus'#130' : non canonique', ' refused: not canonical', ' abgelehnt: nicht kanonisch',
+                   ' rifiutato: non canonico', ' rechazado: no can'#162'nico');
+    Exit;
+  End;
+  If Not Entering Then
+  Begin
+    Entering := True;
+    If Op = 0 Then RExpr := '';
+    RRem := -1;
+  End;
+  RHi := H; RLo := Lw;
+End;
+
+{ valeur entree (Coller) : devient le nombre en cours de saisie }
+Procedure RomSetVal(V : Double);
+Begin
+  If Not Entering Then
+  Begin
+    If Op = 0 Then RExpr := '';
+    RRem := -1;
+  End;
+  RomParts(V, RHi, RLo);
+  Entering := True; RBar := False;
+End;
+
+Procedure RomKey(K : LongInt);
+Var V, A0, T : Double;
+Begin
+  If IsErr And (K <> kC) And (K <> kCE) Then
+  Begin
+    Beep;
+    Exit;
+  End;
+  RInfo := '';
+  Case K Of
+    kRI..kRM : RomLetter(K - kRI);
+    kBar :
+      If Not RomBig Then
+      Begin
+        Beep;
+        RInfo := L('Grands nombres d'#130'sactiv'#130's (Affichage)', 'Large numbers off (View menu)',
+                   'Gro'#225'e Zahlen aus (Ansicht)', 'Grandi numeri spenti (Visualizza)',
+                   'N'#163'meros grandes apagados (Ver)');
+      End
+      Else If RBar Then RBar := False
+      Else If Entering And (RLo <> '') Then
+      Begin
+        Beep;
+        RInfo := L('Barre : avant les autres lettres', 'Bar: before the other letters',
+                   'Strich: vor den anderen Buchstaben', 'Barra: prima delle altre lettere',
+                   'Barra: antes de las otras letras');
+      End
+      Else RBar := True;
+    kBack :
+      If Entering Then
+      Begin
+        If RLo <> '' Then Delete(RLo, Length(RLo), 1)
+        Else If RHi <> '' Then
+        Begin
+          Delete(RHi, Length(RHi), 1);
+          RBar := True;
+        End;
+      End;
+    kCE :
+    Begin
+      IsErr := False; Entering := False; Cur := 0; RBar := False; RRem := -1;
+    End;
+    kC :
+    Begin
+      IsErr := False; Entering := False; Cur := 0; Acc := 0; Op := 0; HaveLast := False;
+      RBar := False; RRem := -1; RExpr := '';
+    End;
+    kAdd, kSub, kMul, kDiv :
+    Begin
+      V := CurVal; A0 := Acc;
+      RRem := -1;
+      If (Op <> 0) And Entering Then Acc := RCalc(Acc, Op, V)
+      Else If Op = 0 Then Acc := V;
+      If Not IsErr Then
+      Begin
+        Cur := Acc; Op := K; Entering := False; HaveLast := False; RBar := False;
+        RExpr := RomTxt(Acc) + ' ' + RomOpSym(K);
+      End
+      Else RExpr := RomTxt(A0) + ' ' + RomOpSym(Op) + ' ' + RomTxt(V);
+    End;
+    kEq :
+    Begin
+      RRem := -1;
+      If Op <> 0 Then
+      Begin
+        V := CurVal;
+        RExpr := RomTxt(Acc) + ' ' + RomOpSym(Op) + ' ' + RomTxt(V) + ' =';
+        Cur := RCalc(Acc, Op, V);
+        If Not IsErr Then
+        Begin
+          LastOp := Op; LastVal := V; HaveLast := True; Op := 0;
+          Acc := Cur;
+        End;
+      End
+      Else If HaveLast Then
+      Begin
+        V := CurVal;
+        RExpr := RomTxt(V) + ' ' + RomOpSym(LastOp) + ' ' + RomTxt(LastVal) + ' =';
+        Cur := RCalc(V, LastOp, LastVal);
+        If Not IsErr Then Acc := Cur;
+      End
+      Else
+      Begin
+        Cur := CurVal; RExpr := '';
+      End;
+      Entering := False; RBar := False;
+    End;
+    kMC : MemV := 0;
+    kMR :
+      If RomOk(MemV) Then
+      Begin
+        Cur := MemV; Entering := False; RBar := False;
+      End
+      Else
+      Begin
+        Beep;
+        RInfo := L('M'#130'moire : pas un nombre romain', 'Memory: not a Roman number',
+                   'Speicher: keine r'#148'mische Zahl', 'Memoria: non '#138' un numero romano',
+                   'Memoria: no es un n'#163'mero romano');
+      End;
+    kMS : MemV := CurVal;
+    kMP, kMM :
+    Begin
+      If K = kMP Then T := MemV + CurVal Else T := MemV - CurVal;
+      If RomOk(T) Then MemV := T
+      Else
+      Begin
+        Beep;
+        If T < 0 Then RInfo := L('M'#130'moire : ', 'Memory: ', 'Speicher: ', 'Memoria: ', 'Memoria: ') + NegMsg
+        Else RInfo := L('M'#130'moire : hors limites', 'Memory: out of range', 'Speicher: au'#225'erhalb',
+                        'Memoria: fuori limite', 'Memoria: fuera de rango');
+      End;
+    End;
+  Else
+    Beep;
+  End;
+  Redraw;
+End;
+
+{ un mot colle : nombre decimal, nombre romain (partie barree entre
+  parentheses), nulla ; une forme non canonique est recrite }
+Procedure RomPasteTok(T : String);
+Var U, Hi, Lo : String; I, P, VH, VL : LongInt; V : Double; Dg, Ok : Boolean;
+Begin
+  U := UpStr(T);
+  Dg := True;
+  For I := 1 To Length(U) Do
+    If (U[I] < '0') Or (U[I] > '9') Then Dg := False;
+  Ok := True; V := 0;
+  If Dg Then
+  Begin
+    If Length(U) > 9 Then V := 1E10 Else V := ParseNum(U);
+  End
+  Else If (U = 'NULLA') Or (U = 'N') Then V := 0
+  Else
+  Begin
+    P := Pos(')', U);
+    If (U[1] = '(') And (P > 2) Then
+    Begin
+      Hi := Copy(U, 2, P - 2); Lo := Copy(U, P + 1, 255);
+      VH := RomLoose(Hi);
+      If Lo = '' Then VL := 0 Else VL := RomLoose(Lo);
+      If (VH < 0) Or (VL < 0) Then Ok := False
+      Else V := VH * 1000.0 + VL;
+    End
+    Else
+    Begin
+      VL := RomLoose(U);
+      If VL < 0 Then Ok := False Else V := VL;
+    End;
+  End;
+  If Not Ok Then
+  Begin
+    Beep;
+    RInfo := T + L(' : nombre non reconnu', ': unknown number', ': unbekannte Zahl', ': numero sconosciuto',
+                   ': n'#163'mero desconocido');
+    Exit;
+  End;
+  If V > RomLimit Then
+  Begin
+    SetErr(RangeMsg);
+    Exit;
+  End;
+  RomSetVal(V);
+  If Not Dg And (U <> 'NULLA') And (U <> 'N') And (RomTxt(V) <> U) Then
+    RInfo := U + L(' corrig'#130' en ', ' corrected to ', ' korrigiert zu ', ' corretto in ', ' corregido a ') + RomTxt(V);
+End;
+
+{ texte colle : nombres et operations ("III + V =", "1994", "iiii") }
+Procedure RomPaste(S : String);
+Var I, K : LongInt; C : Char; T, Info : String;
+Begin
+  T := ''; Info := '';
+  For I := 1 To Length(S) + 1 Do
+  Begin
+    If I <= Length(S) Then C := S[I] Else C := ' ';
+    If ((C >= '0') And (C <= '9')) Or ((UpCase(C) >= 'A') And (UpCase(C) <= 'Z')) Or (C = '(') Or (C = ')') Or
+       (C = ',') Or (C = '.') Then
+      T := T + C
+    Else
+    Begin
+      If (T <> '') And Not IsErr Then
+      Begin
+        RomPasteTok(T);
+        If RInfo <> '' Then Info := RInfo;
+      End;
+      T := '';
+      K := -1;
+      Case C Of
+        '+' : K := kAdd;
+        '-' : K := kSub;
+        '*' : K := kMul;
+        '/', #246 : K := kDiv;
+        '=', #13 : K := kEq;
+      End;
+      If (K >= 0) And Not IsErr Then RomKey(K);
+    End;
+  End;
+  If Not IsErr Then RInfo := Info;
+  Redraw;
+End;
+
 { --------------------------------------------------- touches et modes }
 
 Procedure ModeKey(K : LongInt);
@@ -2118,6 +2634,7 @@ Begin
     1 : SciKey(K);
     2 : FinKey(K);
     3 : PrgKey(K);
+    4 : RomKey(K);
   Else
     Key(K);
   End;
@@ -2204,6 +2721,23 @@ Begin
       ModeCharKey := K;
       Exit;
     End;
+    4 :
+    Begin
+      { lettres romaines (majuscules ou minuscules), _ : barre }
+      Case Lc Of
+        105 : K := kRI;      { i }
+        118 : K := kRV;      { v }
+        120 : K := kRX;      { x }
+        108 : K := kRL;      { l }
+        99 : K := kRC;       { c }
+        100 : K := kRD;      { d }
+        109 : K := kRM;      { m }
+        95 : K := kBar;      { _ }
+        43, 45, 42, 47, 61, 13, 8, 27, 12, 18, 16 : K := CharKey(C);
+      End;
+      ModeCharKey := K;
+      Exit;
+    End;
   End;
   If K < 0 Then K := CharKey(C);
   ModeCharKey := K;
@@ -2217,6 +2751,10 @@ Var S : String;
 Begin
   If IsErr Then S := ErrMsg
   Else If Mode = 3 Then S := PStr(PCur, PBase)
+  Else If Mode = 4 Then
+  Begin
+    If Entering Then S := RomEntTxt Else S := RomTxt(Cur);
+  End
   Else S := NoSep(DispText);
   ShownText := S;
 End;
@@ -2240,6 +2778,11 @@ End;
 Procedure TypeText(S : String);
 Var I, K, C, Pc : LongInt; InE : Boolean;
 Begin
+  If Mode = 4 Then
+  Begin
+    RomPaste(S);
+    Exit;
+  End;
   InE := False; Pc := 0;
   For I := 1 To Length(S) Do
   Begin
@@ -2373,6 +2916,14 @@ Begin
     kDw : T := 'Dword';
     kWd : T := 'Word';
     kBy : T := 'Byte';
+    kRI : T := 'I';
+    kRV : T := 'V';
+    kRX : T := 'X';
+    kRL : T := 'L';
+    kRC : T := 'C';
+    kRD : T := 'D';
+    kRM : T := 'M';
+    kBar : T := L('Barre (x1000)', 'Bar (x1000)', 'Strich (x1000)', 'Barra (x1000)', 'Barra (x1000)');
   End;
   KeyLabel := T;
 End;
@@ -2537,6 +3088,32 @@ Begin
     End;
 End;
 
+{ mode Romain : colonne de la memoire, Retour CE C, lettres de M a I,
+  Barre (vinculum), operations }
+Procedure LayRom;
+Const MM : Array[0..4] Of LongInt = (kMC, kMR, kMS, kMP, kMM);
+Var R : LongInt;
+Begin
+  CliW := 342; CliH := 266;
+  For R := 0 To 4 Do Btn(10, 82 + R * 36, 44, MM[R], CLR_DARKRED, KeyLabel(MM[R]));
+  Btn(64, 82, 132, kBack, CLR_DARKRED, KeyLabel(kBack));
+  Btn(200, 82, 64, kCE, CLR_DARKRED, 'CE');
+  Btn(268, 82, 64, kC, CLR_DARKRED, 'C');
+  Btn(64, 118, 64, kRM, CLR_DARKBLUE, 'M');
+  Btn(132, 118, 64, kRD, CLR_DARKBLUE, 'D');
+  Btn(200, 118, 64, kRC, CLR_DARKBLUE, 'C');
+  Btn(268, 118, 64, kDiv, CLR_DARKRED, '/');
+  Btn(64, 154, 64, kRL, CLR_DARKBLUE, 'L');
+  Btn(132, 154, 64, kRX, CLR_DARKBLUE, 'X');
+  Btn(200, 154, 64, kRV, CLR_DARKBLUE, 'V');
+  Btn(268, 154, 64, kMul, CLR_DARKRED, '*');
+  Btn(64, 190, 64, kRI, CLR_DARKBLUE, 'I');
+  Btn(132, 190, 132, kBar, CLR_DARKGREEN, KeyLabel(kBar));
+  Btn(268, 190, 64, kSub, CLR_DARKRED, '-');
+  Btn(64, 226, 200, kEq, CLR_DARKRED, '=');
+  Btn(268, 226, 64, kAdd, CLR_DARKRED, '+');
+End;
+
 Procedure Layout;
 Begin
   NBtn := 0;
@@ -2544,6 +3121,7 @@ Begin
     1 : LaySci;
     2 : LayFin;
     3 : LayPrg;
+    4 : LayRom;
   Else
     LayStd;
   End;
@@ -2610,6 +3188,7 @@ Begin
     kDw : BtnOn := PWs = 32;
     kWd : BtnOn := PWs = 16;
     kBy : BtnOn := PWs = 8;
+    kBar : BtnOn := RBar;
   Else
     BtnOn := False;
   End;
@@ -2618,7 +3197,8 @@ End;
 { touche inactive : chiffre absent de la base (mode Programmeur) }
 Function BtnDis(I : LongInt) : Boolean;
 Begin
-  BtnDis := (Mode = 3) And (BK[I] >= 0) And (BK[I] <= 15) And (BK[I] >= PBase);
+  BtnDis := ((Mode = 3) And (BK[I] >= 0) And (BK[I] <= 15) And (BK[I] >= PBase)) Or
+            ((BK[I] = kBar) And Not RomBig);
 End;
 
 Function BtnLabel(I : LongInt) : String;
@@ -2713,6 +3293,63 @@ Begin
   MemBox(Hps, 280, 102, MemV <> 0);
 End;
 
+{ mode Romain : operation en cours (ou message), nombre romain (partie
+  barree : vinculum, trait au-dessus des lettres), equivalent decimal et
+  reste de la division }
+Procedure PaintRom(Hps : LongInt);
+Var S, Hi, Lo, Rs : String; N, X2, XH1, XH2 : LongInt; V : Double;
+Begin
+  DispBox(Hps, 8, 74);
+  N := (CliW - 32) Div 8;
+  If RInfo <> '' Then
+    DrawText(Hps, 16, 11, CliW - 16, 27, Copy(RInfo, 1, N), CLR_DARKRED, CLR_WHITE, DT_LEFT Or DT_VCENTER)
+  Else If RExpr <> '' Then
+    DrawText(Hps, 16, 11, CliW - 16, 27, Tail(RExpr, N), CLR_DARKGRAY, CLR_WHITE, DT_RIGHT Or DT_VCENTER);
+  If MemV <> 0 Then DrawText(Hps, 16, 33, 32, 49, 'M', CLR_BLACK, CLR_WHITE, DT_LEFT Or DT_VCENTER);
+  X2 := CliW - 16;
+  If IsErr Then
+  Begin
+    DrawText(Hps, 34, 33, X2, 49, Copy(ErrMsg, 1, N - 2), CLR_BLACK, CLR_WHITE, DT_RIGHT Or DT_VCENTER);
+    Exit;
+  End;
+  If Entering Then
+  Begin
+    Hi := RHi; Lo := RLo; V := RomEntVal; S := RomEntTxt;
+  End
+  Else
+  Begin
+    RomParts(Cur, Hi, Lo); V := Cur; S := RomTxt(Cur);
+  End;
+  If (Hi = '') And (Lo = '') Then
+    DrawText(Hps, 34, 33, X2, 49, 'nulla', CLR_BLACK, CLR_WHITE, DT_RIGHT Or DT_VCENTER)
+  Else
+  Begin
+    If Lo <> '' Then
+      DrawText(Hps, X2 - 8 * Length(Lo), 33, X2, 49, Lo, CLR_BLACK, CLR_WHITE, DT_RIGHT Or DT_VCENTER);
+    If Hi <> '' Then
+    Begin
+      XH2 := X2 - 8 * Length(Lo);
+      If Lo <> '' Then XH2 := XH2 - 4;
+      XH1 := XH2 - 8 * Length(Hi);
+      DrawText(Hps, XH1, 33, XH2, 49, Hi, CLR_BLACK, CLR_WHITE, DT_RIGHT Or DT_VCENTER);
+      { vinculum : trait de deux points au-dessus de la partie barree }
+      GLine(Hps, XH1 + 1, 30, XH2 - 1, 30, CLR_BLACK);
+      GLine(Hps, XH1 + 1, 31, XH2 - 1, 31, CLR_BLACK);
+    End;
+  End;
+  { equivalent decimal et reste }
+  S := S + ' = ' + NumTxt(V);
+  Rs := '';
+  If RRem > 0 Then
+  Begin
+    Rs := L('reste ', 'remainder ', 'Rest ', 'resto ', 'resto ') + RomTxt(RRem) + ' = ' + NumTxt(RRem);
+    If Length(S) + Length(Rs) + 2 > N Then Rs := L('reste ', 'rem. ', 'Rest ', 'resto ', 'resto ') + RomTxt(RRem);
+    If Length(S) + Length(Rs) + 2 > N Then S := '= ' + NumTxt(V);
+  End;
+  DrawText(Hps, 16, 54, CliW - 16, 70, S, CLR_DARKBLUE, CLR_WHITE, DT_LEFT Or DT_VCENTER);
+  If Rs <> '' Then DrawText(Hps, 16, 54, CliW - 16, 70, Rs, CLR_DARKRED, CLR_WHITE, DT_RIGHT Or DT_VCENTER);
+End;
+
 { abscisse de la case du bit (moitie H, rang J de 0 a 15 dans la moitie) }
 Function BitX(H, J : LongInt) : LongInt;
 Begin
@@ -2801,6 +3438,7 @@ Begin
     1 : PaintSci(Hps);
     2 : PaintFin(Hps);
     3 : PaintPrg(Hps);
+    4 : PaintRom(Hps);
   Else
     Begin
       { affichage : zone de saisie en creux, texte aligne a droite }
@@ -2889,7 +3527,11 @@ Begin
         '~Financiera'));
   MItem(MIS_TEXT, Chk(Mode = 3), idPrg, L('~Programmeur', '~Programmer', '~Programmierer', '~Programmatore',
         '~Programador'));
-  MenuClose(H1, 4);
+  MItem(MIS_TEXT, Chk(Mode = 4), idRom, L('~Romain', '~Roman', '~R'#148'misch', '~Romano', '~Romano'));
+  MItem(MIS_SEPARATOR, 0, 0, '');
+  MItem(MIS_TEXT, Chk(RomBig), idBig, L('~Grands nombres (vinculum)', '~Large numbers (vinculum)',
+        '~Gro'#225'e Zahlen (Vinculum)', '~Grandi numeri (vinculum)', '~N'#163'meros grandes (vinculum)'));
+  MenuClose(H1, 7);
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, idHelpM, L('A~ide', '~Help', '~Hilfe', '~Guida', '~Ayuda'));
   H1 := MenuOpen;
   MItem(MIS_TEXT, 0, idHelp, L('~Index de l''aide', 'Help ~index', 'Hilfe~index', '~Indice della guida',
@@ -2907,10 +3549,12 @@ Procedure SetMarks;
 Var I : LongInt;
 Begin
   If MenuHw = 0 Then Exit;
-  For I := 0 To 3 Do
+  For I := 0 To 4 Do
     If I = Mode Then Dummy := WinSendMsg(MenuHw, MM_SETITEMATTR, (idStd + I) Or $10000,
                                          MIA_CHECKED Or (MIA_CHECKED Shl 16))
     Else Dummy := WinSendMsg(MenuHw, MM_SETITEMATTR, (idStd + I) Or $10000, MIA_CHECKED);
+  If RomBig Then Dummy := WinSendMsg(MenuHw, MM_SETITEMATTR, idBig Or $10000, MIA_CHECKED Or (MIA_CHECKED Shl 16))
+  Else Dummy := WinSendMsg(MenuHw, MM_SETITEMATTR, idBig Or $10000, MIA_CHECKED);
 End;
 
 Function AppName : String;
@@ -3026,10 +3670,34 @@ Begin
               'Keys: 0-9 and A-F by base, + - * /, % Mod, & And, | Or, ^ Xor, ~ Not, n Nand, o Nor, < Lsh, '
               + '> Rsh, j RoL, k RoR, F5 Hex, F6 Dec, F7 Oct, F8 Bin, F12 Qword, F2 Dword, F3 Word, F4 Byte.'));
     End;
+    4 :
+    Begin
+      T := LF('Romain', 'Roman');
+      HAdd(LF('Calcul entier en chiffres romains. Seule la forme canonique se tape : IV, IX, XL, XC, CD, CM, '
+              + 'trois lettres identiques au plus (IIII, VX, IL sont refus'#130's). ',
+              'Integer arithmetic in Roman numerals. Only the canonical form can be typed: IV, IX, XL, XC, CD, '
+              + 'CM, at most three identical letters (IIII, VX, IL are refused). '));
+      HAdd(LF('0 s''affiche nulla ; un r'#130'sultat n'#130'gatif ou trop grand donne un message. La division '
+              + 'donne le quotient et montre le reste.',
+              '0 is shown as nulla; a negative or too large result gives a message. Division gives the quotient '
+              + 'and shows the remainder.'));
+      HAdd(Chr(10));
+      HAdd(LF('Grands nombres (menu Affichage) : au-del'#133' de 3999, les milliers sont barr'#130's (vinculum, '
+              + 'x1000), jusqu'''#133' 3 999 999. Barre, lettres des milliers, Barre, puis le reste. En texte : '
+              + '(XII)CCXXXIV = 12234.',
+              'Large numbers (View menu): above 3999 the thousands are barred (vinculum, x1000), up to '
+              + '3,999,999. Bar, thousands letters, Bar, then the rest. As text: (XII)CCXXXIV = 12234.'));
+      HAdd(Chr(10));
+      HAdd(LF('Clavier : I V X L C D M (ou minuscules), + - * /, Entr'#130'e ou =, _ ou F2 Barre, Retour '
+              + 'arri'#138're, Suppr CE, Echap C, Ctrl+L MC, Ctrl+R MR, Ctrl+M MS, Ctrl+P M+, Ctrl+Q M-. '
+              + 'Coller accepte un nombre romain ou d'#130'cimal.',
+              'Keys: I V X L C D M (or lower case), + - * /, Enter or =, _ or F2 Bar, Backspace, Del CE, Esc C, '
+              + 'Ctrl+L MC, Ctrl+R MR, Ctrl+M MS, Ctrl+P M+, Ctrl+Q M-. Paste accepts Roman or decimal.'));
+    End;
   End;
   HAdd(Chr(10) + Chr(10));
-  HAdd(LF('Affichage : Standard, Scientifique, Financier, Programmeur. Ctrl+C copie, Ctrl+V colle.',
-          'View: Standard, Scientific, Financial, Programmer. Ctrl+C copies, Ctrl+V pastes.'));
+  HAdd(LF('Affichage : Standard, Scientifique, Financier, Programmeur, Romain. Ctrl+C copie, Ctrl+V colle.',
+          'View: Standard, Scientific, Financial, Programmer, Roman. Ctrl+C copies, Ctrl+V pastes.'));
   Dummy := WinMessageBox(HWND_DESKTOP, Frame, LongInt(@HelpBuf),
                          Z2(LF('Aide - mode ', 'Help - ') + T), 0, MB_OK Or MB_INFORMATION Or MB_MOVEABLE);
 End;
@@ -3069,12 +3737,13 @@ Begin
   CfgPut('Debut', Chr(48 + Ord(TBeg)));
   CfgPut('Taxe1', NoSep(FmtNumG(Tx1, 15, False)));
   CfgPut('Taxe2', NoSep(FmtNumG(Tx2, 15, False)));
+  CfgPut('Vinculum', Chr(48 + Ord(RomBig)));
 End;
 
 Procedure LoadCfg;
 Var B : LongInt;
 Begin
-  Mode := Trunc(CfgNum('Mode', 0, 0, 3));
+  Mode := Trunc(CfgNum('Mode', 0, 0, 4));
   AngU := Trunc(CfgNum('Angle', 0, 0, 2));
   B := Trunc(CfgNum('Base', 10, 2, 16));
   If (B = 2) Or (B = 8) Or (B = 10) Or (B = 16) Then PBase := B;
@@ -3084,6 +3753,7 @@ Begin
   TBeg := CfgNum('Debut', 0, 0, 1) = 1;
   Tx1 := CfgNum('Taxe1', 5, 0, 1000);
   Tx2 := CfgNum('Taxe2', 9.975, 0, 1000);
+  RomBig := CfgNum('Vinculum', 1, 0, 1) = 1;
 End;
 
 { ------------------------------------------------------ changement de mode }
@@ -3096,6 +3766,7 @@ Begin
   ShowEq := False; LastWasOp := False; InvOn := False; HypOn := False;
   POp := 0; PAcc := 0; PEnt := False; PHasOpd := True; PHaveLast := False;
   FinInfo := ''; FinLast := False;
+  RHi := ''; RLo := ''; RExpr := ''; RInfo := ''; RBar := False; RRem := -1;
   Pressed := -1; Hot := -1;
 End;
 
@@ -3122,7 +3793,7 @@ End;
 Procedure SetMode(M : LongInt);
 Var V : Double;
 Begin
-  If (M < 0) Or (M > 3) Or (M = Mode) Then Exit;
+  If (M < 0) Or (M > 4) Or (M = Mode) Then Exit;
   { la valeur affichee passe d'un mode a l'autre }
   If IsErr Then V := 0
   Else If Mode = 3 Then V := I64ToDbl(PCur)
@@ -3133,12 +3804,45 @@ Begin
     PCur := PNorm(DblToI64(V));
     PEnt := False;
   End
+  Else If M = 4 Then
+  Begin
+    { mode Romain : entier de 0 (nulla) a la limite, sinon nulla }
+    If RomOk(V) Then Cur := V
+    Else
+    Begin
+      Cur := 0;
+      RInfo := NumTxt(V) + L(' : non repr'#130'sentable', ': not representable', ': nicht darstellbar',
+                             ': non rappresentabile', ': no representable');
+    End;
+  End
   Else Cur := V;
   Mode := M;
   Layout;
   FitWindow;
   SetMarks;
   SaveCfg;
+End;
+
+{ menu Affichage - Grands nombres (vinculum) : limite 3999 ou 3 999 999 }
+Procedure ToggleBig;
+Var V : Double;
+Begin
+  RomBig := Not RomBig;
+  If (Mode = 4) And Not IsErr Then
+  Begin
+    V := CurVal;
+    Entering := False; RBar := False; RInfo := '';
+    If V > RomLimit Then
+    Begin
+      Cur := 0;
+      RInfo := NumTxt(V) + L(' : hors limites', ': out of range', ': au'#225'erhalb', ': fuori limite',
+                             ': fuera de rango');
+    End
+    Else Cur := V;
+  End;
+  SetMarks;
+  SaveCfg;
+  Redraw;
 End;
 
 { ------------------------------------------------- fenetre principale }
@@ -3165,6 +3869,11 @@ Begin
       VK_ESC : K := kC;
       VK_ENTER, VK_NEWLINE : K := kEq;
     End;
+    If Mode = 4 Then
+      Case Vk Of
+        VK_F2 : K := kBar;
+        VK_F9 : K := -1;
+      End;
     If Mode = 1 Then
       Case Vk Of
         VK_F2 : K := kDeg;
@@ -3289,7 +3998,8 @@ Begin
       Case Lo16(Mp1) Of
         idCopy : CopyText;
         idPaste : PasteText;
-        idStd, idSci, idFin, idPrg : SetMode(Lo16(Mp1) - idStd);
+        idStd, idSci, idFin, idPrg, idRom : SetMode(Lo16(Mp1) - idStd);
+        idBig : ToggleBig;
         idHelp : ShowHelp;
         idAbout : About;
       End;
@@ -3523,6 +4233,65 @@ Begin
   TT(#27'5'); ModeKey(kNeg); SetMode(0); ChkD('MODE Programmeur -> Standard', -5, 0);
   X := 9007199254740993.0;
   TMode(3); PCur := DblToI64(X); PBase := 10; ChkS('MODE double -> Int64 2^53', '9007199254740992');
+  { --- Romain (demande 232) }
+  TMode(4); RomBig := True; MemV := 0;
+  ChkS('ROM depart', 'nulla');
+  TT('III+V='); ChkS('ROM III+V=', 'VIII');
+  ChkD('ROM III+V= (valeur)', 8, 0);
+  S := RExpr; TRes('ROM expression "III + V =" : ' + S, S = 'III + V =');
+  TT(#27'MCMXCIV'); ChkS('ROM saisie MCMXCIV', 'MCMXCIV'); ChkD('ROM MCMXCIV = 1994', 1994, 0);
+  TT(#27'mmmcmxcix'); ChkD('ROM MMMCMXCIX = 3999 (minuscules)', 3999, 0);
+  TT(#27'IV*IX='); ChkS('ROM IV*IX=', 'XXXVI');
+  TT(#27'C/VII='); ChkS('ROM C/VII=', 'XIV');
+  TRes('ROM C/VII reste II : ' + RomTxt(RRem), RRem = 2);
+  TT(#27'II/V='); ChkS('ROM II/V= (quotient nul)', 'nulla');
+  TRes('ROM II/V reste II : ' + RomTxt(RRem), RRem = 2);
+  TT(#27'V-V='); ChkS('ROM V-V=', 'nulla');
+  TT('+V='); ChkS('ROM nulla+V=', 'V');
+  TT(#27'V-X='); ChkErr('ROM V-X= (negatif)');
+  S := ErrMsg; TRes('ROM message negatif : ' + S, S = NegMsg);
+  TT(#27'X/'); ModeKey(kCE); TT('='); ChkErr('ROM X/nulla');
+  TT(#27'X+I=='); ChkS('ROM X+I== (repete)', 'XII');
+  TT(#27'IIII'); ChkS('ROM IIII refuse', 'III');
+  TRes('ROM message de refus : ' + RInfo, RInfo <> '');
+  TT(#27'VX'); ChkS('ROM VX refuse', 'V');
+  TT(#27'IL'); ChkS('ROM IL refuse', 'I');
+  TT(#27'IIV'); ChkS('ROM IIV refuse', 'II');
+  TT(#27'IXI'); ChkS('ROM IXI refuse', 'IX');
+  TT(#27'VV'); ChkS('ROM VV refuse', 'V');
+  TT(#27'XM'); ChkS('ROM XM refuse', 'X');
+  TT(#27'MMMM'); ChkS('ROM MMMM refuse', 'MMM');
+  TT(#27'XCIX'); ChkD('ROM XCIX = 99', 99, 0);
+  TT(#27'XIV'); ModeKey(kBack); ChkS('ROM Retour', 'XI');
+  TT(#27'MMMCMXCIX+I='); ChkS('ROM 3999+I (vinculum)', '(IV)');
+  TT(#27'_xii_ccxxxiv'); ChkS('ROM saisie barree', '(XII)CCXXXIV'); ChkD('ROM (XII)CCXXXIV', 12234, 0);
+  TT(#27'_iv_m'); ChkS('ROM M apres la barre refuse', '(IV)');
+  TT(#27'_mmmcmxcix_cmxcix'); ChkD('ROM 3 999 999', 3999999, 0);
+  TT('+I='); ChkErr('ROM 3 999 999 + I (hors limites)');
+  TT(#27'MM*MM='); ChkErr('ROM MM*MM = 4 000 000 (hors limites)');
+  RomBig := False;
+  TT(#27'MMMCMXCIX+I='); ChkErr('ROM 3999+I sans vinculum (hors limites)');
+  S := ErrMsg; TRes('ROM message hors limites : ' + S, S = RangeMsg);
+  TT(#27'_'); TRes('ROM barre refusee sans vinculum', Not RBar);
+  RomBig := True;
+  TT(#27); TypeText('iiii'); ChkS('ROM coller iiii', 'IV');
+  TRes('ROM correction : ' + RInfo, RInfo = 'IIII corrig'#130' en IV');
+  TT(#27); TypeText('1994'); ChkS('ROM coller 1994', 'MCMXCIV');
+  TT(#27); TypeText('III + V ='); ChkS('ROM coller "III + V ="', 'VIII');
+  TT(#27); TypeText('(V)'); ChkS('ROM coller (V)', '(V)');
+  TT(#27); TypeText('MMMM'); ChkS('ROM coller MMMM', '(IV)');
+  TT(#27); TypeText('12,5'); ChkS('ROM coller 12,5 refuse', 'nulla');
+  TT(#27); TypeText('nulla'); ChkS('ROM coller nulla', 'nulla');
+  MemV := 0;
+  TT(#27'X'); ModeKey(kMS); TT(#27'V'); ModeKey(kMP); TT(#27); ModeKey(kMR); ChkS('ROM memoire X MS, V M+', 'XV');
+  TT('XX'); ModeKey(kMM); TRes('ROM M- negatif refuse', MemV = 15);
+  ModeKey(kMC);
+  { passage de mode avec le mode Romain }
+  TMode(0); TT('1994'); SetMode(4); ChkS('MODE Standard -> Romain', 'MCMXCIV');
+  TT('+VI='); SetMode(0); ChkD('MODE Romain -> Standard', 2000, 0);
+  TT(#27'12,5'); SetMode(4); ChkS('MODE Standard 12,5 -> Romain', 'nulla');
+  TRes('MODE message non representable : ' + RInfo, RInfo <> '');
+  SetMode(3); PBase := 10; TT(#27'255'); SetMode(4); ChkS('MODE Programmeur 255 -> Romain', 'CCLV');
   Log('CALC /TEST : ' + NumTxt(NOk) + ' reussis, ' + NumTxt(NFail) + ' echecs');
   Log('CALC /TEST : fin');
 End;
@@ -3543,6 +4312,7 @@ BEGIN
   Client := 0; Frame := 0; MenuHw := 0;
   One := 1; MinusOne := 0; MinusOne := MinusOne - One;
   Mode := 0; AngU := 0; PBase := 10; PWs := 64; TPY := 12; TBeg := False; Tx1 := 5; Tx2 := 9.975;
+  RomBig := True; MemV := 0;
   TN := 0; TI := 0; TPV := 0; TPMT := 0; TFV := 0; FEOn := False;
   PCur := 0; PMem := 0; PLastVal := 0; PLastOp := 0;
   LangInit;
