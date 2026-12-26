@@ -8958,6 +8958,10 @@ Begin
           { Cadre de Bloc (portage de LEOCAD.PAS du depot CloneDRAW, dossier
             Loisirs) ; ses pieces et plans sont dans C:\CADBLOC }
           (U = 'CADBLOC.EXE') Or
+          { Piscine (vue aerienne, proprietes, entretien et consommation
+            d'une piscine, dossier Loisirs) ; ses exemples sont dans
+            C:\PISCINE }
+          (U = 'PISCINE.EXE') Or
           { Test de conduite (simulateur de conduite, dossier Loisirs) }
           (U = 'VOITURE.EXE') Or
           { Flight (simulateur de vol du depot AVIONIX, dossier Loisirs) et

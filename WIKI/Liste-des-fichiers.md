@@ -487,6 +487,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette application, Cadre de Bloc (dossier Loisirs), est le portage sur Presentation Manager de LEOCAD.PAS du dépôt CloneDRAW : conception de modèles de briques de construction en 3D (fichiers LDraw .LDR, .MPD, pièces .DAT), rendu 3D logiciel en une ou quatre vues, aimantation sur les tenons, groupes, étapes de montage, sous-modèles, caméras, animation, exports (PNG, BMP, GIF, HTML, POV-Ray, OBJ, 3DS, BrickLink) ; pièces et plans d'exemple dans <code>C:\CADBLOC</code>, mode <code>/TEST</code>.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/PISCINE.PAS</b></td>
+			<td>Cette application, Piscine (dossier Loisirs), montre une piscine en vue aérienne dessinée d'après ses propriétés (creusée, hors-terre ou semi-creusée ; ronde, ovale, rectangulaire, en L, en U ou haricot ; diamètre ou longueur et largeur, profondeur, fond incliné), la liste de ses propriétés (température extérieure, pompe de filtration, thermopompe, toile solaire, tarif) et de ses volumes calculés, un arbre des entretiens (chlore, pH, alcalinité, choc, filtre...) avec échéances, analyses de l'eau et doses théoriques, et la consommation électrique théorique en barre d'état (fichier .PSC) ; exemples dans <code>C:\PISCINE</code>, mode <code>/TEST</code>.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/GEIGER.PAS</b></td>
 			<td>Cette application, Compteur Geiger (dossier Urgence), lit les compteurs de rayonnement GQ GMC (300E, 320, 500+, 600 PRO, 800...) par USB (CH340, FTDI, CP210x, sur la couche USB de GAMEPAD.DLL) ou par un port série (protocole GQ-RFC1201/1801) et montre le débit de dose sur un cadran gradué en échelle des dangers, avec l'échelle des repères (fond naturel, AIEA, CIPR), les moyennes, la dose cumulée, l'historique, les alarmes, le journal CSV et une démonstration sans appareil ; mode <code>/TEST</code>.</td>
 		</tr>

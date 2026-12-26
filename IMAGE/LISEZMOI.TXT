@@ -30,6 +30,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               ASTROMAN.EXE, REVES.EXE (et REVE.TXT), CROSSGEN.EXE, GSODOKU.EXE, MAKEMAZE.EXE,
               FRACTAL.EXE, VOITURE.EXE, FLIGHT.EXE (et FLIGHT\*.FLT),
               CUISINE.EXE, MARIAGE.EXE, CADBLOC.EXE (et CADBLOC\*.*), GEIGER.EXE,
+              PISCINE.EXE (et PISCINE\*.PSC),
               CARTOGRA.EXE, CARTPROC.EXE (cartes : CARTOGRA.PAK, sur
               OS2INST.ISO seulement),
               ML.EXE, ASM68.EXE, ASM8080.EXE, ASMZ80.EXE, ASM6502.EXE, ASMZ8000.EXE,
@@ -191,6 +192,7 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC APPS\CUISINE.PAS                    -> CUISINE.EXE (Cuisiner, recettes de cuisine)
   OS2PC APPS\MARIAGE.PAS                    -> MARIAGE.EXE (Mariage, planification d'un mariage)
   OS2PC APPS\CADBLOC.PAS                    -> CADBLOC.EXE (Cadre de Bloc, briques en 3D)
+  OS2PC APPS\PISCINE.PAS                    -> PISCINE.EXE (Piscine, vue aerienne et entretien)
   OS2PC APPS\GEIGER.PAS                     -> GEIGER.EXE (Compteur Geiger, dossier Urgence)
   OS2PC APPS\CARTOGRA.PAS                   -> CARTOGRA.EXE (Cartographium, SIG)
   OS2PC APPS\CARTPROC.PAS                   -> CARTPROC.EXE (Cartographium - traitements)
@@ -4940,6 +4942,7 @@ chacun est dans le repertoire de son application.
   C:\MATH       Math        CALCUL.M, ALGEBRE.M, GRAPHES.NB
   C:\STORMVW    StormView   sequences .SVR, grilles QC_*.ASC, QC_ASC.LST
   C:\CADBLOC    Cadre de Bloc  pieces .DAT, PARTS.LST, LDCONFIG.LDR, plans .LDR .MPD
+  C:\PISCINE    Piscine     HORSTERR.PSC, CREUSEE.PSC, OVALE.PSC
   C:\CARTOGRA   Cartographium  48 projets .QGS, couches .GJS, SOURCES.TXT
                 (CARTOGRA.PAK du CD-ROM d'installation, deplie par INSTALL)
   C:\ASMDEV     Assembler Developer  30 exemples (11 processeurs)
@@ -7792,6 +7795,40 @@ le CD) ; une bibliotheque LDraw complete peut etre designee par la
 variable LDRAWDIR. Reglages : CADBLOC.INI, CADBLOC.KEY, CADBLOC.AUT.
 
   CADBLOC [fichier.LDR|fichier.MPD|fichier.DAT] [/TEST]
+
+Piscine (PISCINE.EXE ; source APPS\PISCINE.PAS)
+-----------------------------------------------
+
+Piscine, dans le dossier Loisirs, aide a connaitre et a entretenir une
+piscine. Menus Fichier, Edition, Affichage, Entretien et Aide. Au
+centre, une vue aerienne dessinee a l'echelle d'apres les proprietes :
+piscine creusee (terrasse de dalles), semi-creusee (terrasse de bois)
+ou hors-terre (paroi) ; ronde, ovale, rectangulaire, en L, en U ou en
+haricot ; eau plus foncee vers la partie profonde, toile solaire,
+echelle, ecumoire, buses, cotes, grille, pompe, filtre et thermopompe.
+
+A droite, la liste des proprietes : diametre (piscine ronde) ou
+longueur et largeur, profondeur (4 pieds par defaut), fond incline,
+temperature exterieure, temperature de l'eau, exposition au soleil,
+toile solaire, desinfection (chlore, sel, brome), pompe de filtration
+(W ou HP, heures par jour), thermopompe (BTU/h ou kW, COP), eclairage,
+tarif de l'electricite et dates de la saison ; puis les calculs :
+surface, volume (litres, gallons US et imperiaux), pertes de chaleur,
+apport solaire, heures de la thermopompe, cout de la saison.
+
+A gauche, l'arbre des entretiens : analyses (chlore libre ou brome,
+pH, alcalinite, durete calcique, stabilisant, sel), traitements (choc,
+algicide), nettoyage (ecumoire, filtre, aspirateur, brossage, niveau et
+ligne d'eau) et saison (ouverture, fermeture), avec leur echeance et
+une pastille verte, jaune, rose (mesure hors cible) ou rouge (en
+retard). Entretien -> Saisir une analyse de l'eau dit quoi corriger,
+avec des quantites theoriques de produit (estimations). La barre
+d'etat donne la consommation electrique theorique de la pompe et de la
+thermopompe (kWh et $ par jour, par mois, pour la saison). Fichier
+texte .PSC ; exemples dans C:\PISCINE (HORSTERR.PSC, CREUSEE.PSC,
+OVALE.PSC).
+
+  PISCINE [fichier.PSC] [/TEST]
 
 Dossier Urgence : Compteur Geiger (GEIGER.EXE ; source APPS\GEIGER.PAS)
 -----------------------------------------------------------------------

@@ -102,6 +102,12 @@ REM CloneDRAW : modeles de briques en 3D (LDraw .LDR, .MPD, pieces .DAT),
 REM dossier Loisirs ; pieces et plans IMAGE\CADBLOC dans C:\CADBLOC (plus bas)
 ..\BUILD\OS2PC -Q ..\APPS\CADBLOC.PAS ..\BUILD\CD\CADBLOC.EXE
 IF ERRORLEVEL 1 GOTO ERREUR
+REM Piscine (APPS\PISCINE.PAS) : vue aerienne de la piscine, proprietes
+REM (forme, dimensions, temperature exterieure, pompe, thermopompe...), arbre
+REM des entretiens (chlore, pH...) et consommation electrique theorique
+REM (fichier .PSC), dossier Loisirs ; exemples IMAGE\PISCINE dans C:\PISCINE
+..\BUILD\OS2PC -Q ..\APPS\PISCINE.PAS ..\BUILD\CD\PISCINE.EXE
+IF ERRORLEVEL 1 GOTO ERREUR
 REM AutraCAD (APPS\AUTRACAD.PAS), portage d'AUTOCAD.PAS du depot CloneDRAW :
 REM dessin assiste par ordinateur en 2D (DWG, DXF, SVG, Visio, AutoLISP),
 REM dossier Productivite ; dessins d'exemple IMAGE\AUTRACAD dans C:\AUTRACAD
@@ -534,6 +540,10 @@ REM Dossier Loisirs : Cadre de Bloc (CADBLOC.PAS) : pieces (.DAT, PARTS.LST),
 REM couleurs LDCONFIG.LDR et plans de montage IMAGE\CADBLOC dans C:\CADBLOC
 IF NOT EXIST ..\BUILD\CD\CADBLOC\NUL MD ..\BUILD\CD\CADBLOC
 COPY ..\IMAGE\CADBLOC\*.* ..\BUILD\CD\CADBLOC > NUL
+REM Dossier Loisirs : Piscine (PISCINE.PAS) : piscines d'exemple (.PSC)
+REM IMAGE\PISCINE dans C:\PISCINE
+IF NOT EXIST ..\BUILD\CD\PISCINE\NUL MD ..\BUILD\CD\PISCINE
+COPY ..\IMAGE\PISCINE\*.PSC ..\BUILD\CD\PISCINE > NUL
 REM Dossier Productivite : AutraCAD (AUTRACAD.PAS) : dessins d'exemple (.DWG)
 REM IMAGE\AUTRACAD dans C:\AUTRACAD
 IF NOT EXIST ..\BUILD\CD\AUTRACAD\NUL MD ..\BUILD\CD\AUTRACAD
@@ -1060,6 +1070,9 @@ COPY ..\BUILD\CD\123\*.* ..\BUILD\CDINST\123 > NUL
 REM modules d'exemple de Zero Scream Tracker (C:\ST)
 IF NOT EXIST ..\BUILD\CDINST\ST\NUL MD ..\BUILD\CDINST\ST
 COPY ..\BUILD\CD\ST\*.* ..\BUILD\CDINST\ST > NUL
+REM piscines d'exemple de Piscine (C:\PISCINE)
+IF NOT EXIST ..\BUILD\CDINST\PISCINE\NUL MD ..\BUILD\CDINST\PISCINE
+COPY ..\BUILD\CD\PISCINE\*.* ..\BUILD\CDINST\PISCINE > NUL
 REM bases, index, rapports et programmes d'exemple de Zero dBASE (C:\DBASE)
 IF NOT EXIST ..\BUILD\CDINST\DBASE\NUL MD ..\BUILD\CDINST\DBASE
 COPY ..\BUILD\CD\DBASE\*.* ..\BUILD\CDINST\DBASE > NUL
