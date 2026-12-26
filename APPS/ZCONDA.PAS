@@ -32,9 +32,18 @@
     Mises a jour, Tous), la zone de recherche et une case par paquet.
     Un clic sur la case marque le paquet : installation (fleche verte
     vers le bas), suppression (croix rouge) ou mise a jour (fleche bleue
-    vers le haut) ; le bouton droit ouvre un menu des marques. Appliquer
-    lance conda install, conda update et conda remove ; Effacer retire
-    les marques ;
+    vers le haut) ; le bouton droit ouvre le menu du paquet :
+    Proprietes... et les marques. Appliquer lance conda install, conda
+    update et conda remove ; Effacer retire les marques ;
+    Proprietes (demande 212 ; aussi double clic sur le nom, Entree dans
+    la liste, menu Paquets) : boite "Proprietes de NOM" avec le nom, la
+    version, le build, le canal, l'etat dans l'environnement, l'auteur
+    et son courriel, la licence, la taille, la date du paquet, le site,
+    le fichier, les dependances, le resume et la description complete
+    dans une zone de texte defilante. Les donnees viennent de CONDA.EXE
+    "search NOM==VERSION[=BUILD] --info --json" (repodata du canal, et
+    info/about.json et METADATA lus dans le paquet : cache pkgs ou
+    archive .tar.bz2 du canal) ;
   - Canaux : les canaux du fichier .condarc (Ajouter, Retirer) et les
     adresses reellement consultees (conda info), et la mise a jour de
     l'index des paquets.
@@ -42,7 +51,8 @@
   Menus : Fichier (Actualiser F5, Invite de commandes, Quitter),
   Affichage (Accueil, Environnements, Canaux), Environnements (Creer,
   Cloner, Importer, Exporter, Supprimer, ouvrir une invite ou Python),
-  Paquets (filtre, Appliquer, Effacer, mise a jour de l'index, canaux),
+  Paquets (filtre, Appliquer, Effacer, Proprietes du paquet, mise a
+  jour de l'index, canaux),
   Aide (Utilisation F1, A propos).
 
   Travail en arriere-plan : CONDA.EXE est lance par DosExecPgm sans
@@ -67,7 +77,13 @@
   Lecture du JSON : un parcours unique du texte (pile des objets et des
   tableaux, cle du conteneur), sans arbre en memoire ; chaque valeur
   simple est remise a la procedure de la commande lancee (info, list,
-  search, config, action). Les chaines UTF-8 sont ramenees en page 850.
+  search, config, action, proprietes). Les chaines UTF-8 sont ramenees
+  en page 850. La description d'un paquet (plusieurs milliers de
+  caracteres) est relue a part, dans un tampon de 24000 octets.
+
+  Mode /TEST (ZCONDA /TEST, sans fenetre, resultats sur COM1) : fiches
+  d'appdirs, python, pyparsing, idna et d'un paquet absent, dates,
+  tailles et coupure des lignes de la description.
 
   API d'OS/2 utilisees :
   - PMWIN : WinCreateStdWindow, WinCreateWindow (WC_BUTTON, WC_STATIC,
@@ -143,6 +159,8 @@ Const
   CM_FILT0 = 161;                       { 161 a 164 : filtres }
   CM_APPLY = 166; CM_CLEAR = 167; CM_INDEX = 168; CM_CHADD = 169; CM_CHDEL = 170;
   CM_CANCEL = 171;                      { arreter la commande conda en cours }
+  CM_PROPS = 172;                       { demande 212 : proprietes du paquet }
+  CM_PROPSHOW = 173;                    { (interne) la fiche est lue : boite }
   CM_HELPUSE = 301; CM_ABOUT = 302;
   SM_FILE = 900; SM_VIEW = 901; SM_ENV = 902; SM_PKG = 903; SM_HELP = 904;
   { zones cliquables sans menu }
@@ -157,6 +175,7 @@ Const
   EnvColW = 150;
   { travaux }
   JK_INFO = 1; JK_LIST = 2; JK_SEARCH = 3; JK_CHAN = 4; JK_ACT = 5;
+  JK_PROPS = 6;                         { conda search NOM==VER --info --json }
   MaxJob = 16;
   MaxEnv = 64;
   MaxP = 2000;
@@ -169,6 +188,7 @@ Type
   TPkg = Record
     Name : String[40];
     IVer, AVer : String[24];
+    IBuild : String[40];                { build installe (conda list) }
     Summ : String[90];
     Inst : Boolean;
     Mark : Byte;                        { 0, 1 installer, 2 retirer, 3 mettre a jour }
@@ -525,7 +545,7 @@ Begin
     K := NPkg;
     Inc(NPkg);
     Pkgs^[K].Name := N;
-    Pkgs^[K].IVer := ''; Pkgs^[K].AVer := ''; Pkgs^[K].Summ := '';
+    Pkgs^[K].IVer := ''; Pkgs^[K].AVer := ''; Pkgs^[K].Summ := ''; Pkgs^[K].IBuild := '';
     Pkgs^[K].Inst := False; Pkgs^[K].Mark := 0;
   End;
   AddPkg := K;
@@ -605,10 +625,48 @@ Var
   JIsObj : Array[0..31] Of Boolean;
   JKey : String[40];
   { objet en cours (list, search) }
-  TName, TVer, TSumm : String;
+  TName, TVer, TSumm, TBld : String;
   { action }
   ActOk, ActJson : Boolean;
   ActMsg : String;
+
+{ demande 212 : fiche d'un paquet (Proprietes du paquet). CONDA.EXE
+  "search NOM==VERSION[=BUILD] --info --json" rend, pour chaque paquet
+  trouve, l'enregistrement du repodata (version, build, licence, taille,
+  date, fichier, dependances, resume), "channel_name" et l'objet "about"
+  lu dans le paquet lui-meme (info/about.json et METADATA du .dist-info :
+  auteur, courriel, site, sources, documentation, description complete).
+  La description peut faire plusieurs milliers de caracteres : elle est
+  relue a part (JStrLong) dans DescBuf, puis coupee en lignes a la
+  largeur de la zone de texte de la boite. }
+Const
+  MaxDesc = 24000;                      { octets de la description }
+  MaxDL = 1600;                         { lignes de la zone de texte }
+
+Type
+  TProp = Record
+    Name, Ver, Build, Chan, Lic, Size, Ts, Fn, Sub, Summ, Deps : String;
+    Home, Dev, Doc, Author, Email, Maint, Src : String;
+    DescPos : LongInt;                  { description : position dans la reponse }
+  End;
+
+Var
+  PCur, Prop : TProp;
+  PropName, PropWant, PropErr : String;
+  PropK : LongInt;
+  PropFound, PropsReady : Boolean;
+  DescBuf : Array[0..MaxDesc - 1] Of Byte;
+  DescLen : LongInt;
+  DlS, DlL : Array[0..MaxDL - 1] Of LongInt;
+  NDl, DlTop, DlVis, DlCols : LongInt;
+
+Procedure ClearProp(Var P : TProp);
+Begin
+  P.Name := ''; P.Ver := ''; P.Build := ''; P.Chan := ''; P.Lic := ''; P.Size := ''; P.Ts := '';
+  P.Fn := ''; P.Sub := ''; P.Summ := ''; P.Deps := ''; P.Home := ''; P.Dev := ''; P.Doc := '';
+  P.Author := ''; P.Email := ''; P.Maint := ''; P.Src := '';
+  P.DescPos := -1;
+End;
 
 Function JCh(P : LongInt) : LongInt;
 Begin
@@ -677,6 +735,63 @@ Begin
   JStr := S;
 End;
 
+{ demande 212 : chaine JSON longue (description) a partir de P (sur le
+  guillemet), dans DescBuf ; meme decodage que JStr ; rend la longueur }
+Function JStrLong(P : LongInt) : LongInt;
+Var N, C, U, K : LongInt;
+Procedure PutD(V : LongInt);
+Begin
+  If N < MaxDesc - 1 Then
+  Begin
+    DescBuf[N] := V;
+    Inc(N);
+  End;
+End;
+Begin
+  N := 0;
+  Inc(P);
+  While P < JLen Do
+  Begin
+    C := JCh(P);
+    Inc(P);
+    If C = 34 Then Break;
+    If C = 92 Then
+    Begin
+      C := JCh(P);
+      Inc(P);
+      Case C Of
+        110 : PutD(10);
+        116, 114 : PutD(32);
+        117 :
+          Begin
+            U := 0;
+            For K := 0 To 3 Do U := U * 16 + HexV(JCh(P + K));
+            P := P + 4;
+            If U = 10 Then PutD(10) Else If U >= 32 Then PutD(UniTo850(U)) Else PutD(32);
+          End;
+      Else
+        PutD(C);
+      End;
+    End
+    Else If (C >= $C2) And (C <= $DF) And (JCh(P) >= $80) And (JCh(P) <= $BF) Then
+    Begin
+      U := ((C And $1F) Shl 6) Or (JCh(P) And $3F);
+      Inc(P);
+      PutD(UniTo850(U));
+    End
+    Else If (C >= $E0) And (C <= $EF) And (JCh(P) >= $80) And (JCh(P) <= $BF) And
+            (JCh(P + 1) >= $80) And (JCh(P + 1) <= $BF) Then
+    Begin
+      U := ((C And $0F) Shl 12) Or ((JCh(P) And $3F) Shl 6) Or (JCh(P + 1) And $3F);
+      P := P + 2;
+      PutD(UniTo850(U));
+    End
+    Else If C < 32 Then PutD(32)
+    Else PutD(C);
+  End;
+  JStrLong := N;
+End;
+
 Procedure AddEnvPath(P : String);
 Var N : String;
 Begin
@@ -712,7 +827,45 @@ Begin
       If D = 2 Then
       Begin
         If K = 'name' Then TName := V
-        Else If K = 'version' Then TVer := V;
+        Else If K = 'version' Then TVer := V
+        Else If K = 'build_string' Then TBld := V;
+      End;
+    JK_PROPS :
+      If D = 1 Then
+      Begin
+        { erreur de conda (PackagesNotFoundError...) }
+        If K = 'message' Then PropErr := V
+        Else If (K = 'error') And (PropErr = '') Then PropErr := V;
+      End
+      Else If D = 3 Then
+      Begin
+        If K = 'name' Then PCur.Name := V
+        Else If K = 'version' Then PCur.Ver := V
+        Else If K = 'build' Then PCur.Build := V
+        Else If (K = 'channel') Or ((K = 'channel_name') And (V <> '')) Then PCur.Chan := V
+        Else If K = 'license' Then PCur.Lic := V
+        Else If K = 'size' Then PCur.Size := V
+        Else If K = 'timestamp' Then PCur.Ts := V
+        Else If K = 'fn' Then PCur.Fn := V
+        Else If K = 'subdir' Then PCur.Sub := V
+        Else If K = 'summary' Then PCur.Summ := V;
+      End
+      Else If (D = 4) And (CK = 'depends') Then
+      Begin
+        If PCur.Deps = '' Then PCur.Deps := V
+        Else If Length(PCur.Deps) + Length(V) < 250 Then PCur.Deps := PCur.Deps + ', ' + V;
+      End
+      Else If (D = 4) And (CK = 'about') Then
+      Begin
+        If K = 'home' Then PCur.Home := V
+        Else If K = 'dev_url' Then PCur.Dev := V
+        Else If K = 'doc_url' Then PCur.Doc := V
+        Else If K = 'author' Then PCur.Author := V
+        Else If K = 'author_email' Then PCur.Email := V
+        Else If K = 'maintainer' Then PCur.Maint := V
+        Else If K = 'source' Then PCur.Src := V
+        Else If (K = 'license') And (PCur.Lic = '') Then PCur.Lic := V
+        Else If (K = 'summary') And (PCur.Summ = '') Then PCur.Summ := V;
       End;
     JK_SEARCH :
       If D = 3 Then
@@ -740,12 +893,26 @@ End;
 
 Procedure JObjStart(D : LongInt);
 Begin
-  TName := ''; TVer := ''; TSumm := '';
+  TName := ''; TVer := ''; TSumm := ''; TBld := '';
+  If (JKind = JK_PROPS) And (D = 3) Then ClearProp(PCur);
 End;
 
 Procedure JObjEnd(D : LongInt);
 Var K : LongInt;
 Begin
+  If (JKind = JK_PROPS) And (D = 3) Then
+  Begin
+    { le paquet demande ; la version voulue passe avant les autres (les
+      paquets viennent par version croissante : le dernier est le plus
+      recent) }
+    If PCur.Name = PropName Then
+      If Not PropFound Or (PCur.Ver = PropWant) Or (Prop.Ver <> PropWant) Then
+      Begin
+        Prop := PCur;
+        PropFound := True;
+      End;
+    Exit;
+  End;
   If TName = '' Then Exit;
   If (JKind = JK_LIST) And (D = 2) Then
   Begin
@@ -754,6 +921,7 @@ Begin
     Begin
       Pkgs^[K].Inst := True;
       Pkgs^[K].IVer := TVer;
+      Pkgs^[K].IBuild := TBld;
     End;
   End
   Else If (JKind = JK_SEARCH) And (D = 3) Then
@@ -768,7 +936,7 @@ Begin
 End;
 
 Procedure JWalk;
-Var C : LongInt; S : String;
+Var C, P0 : LongInt; S : String;
 Begin
   JPos := 0; JDepth := 0; JKey := '';
   { le texte avant le JSON (messages du noyau) est ignore }
@@ -799,6 +967,7 @@ Begin
         End;
       34 :
         Begin
+          P0 := JPos;
           S := JStr;
           While (JPos < JLen) And (JCh(JPos) <= 32) Do Inc(JPos);
           If JCh(JPos) = 58 Then
@@ -806,7 +975,13 @@ Begin
             JKey := Copy(S, 1, 40);
             Inc(JPos);
           End
-          Else JValue(JDepth, JStk[JDepth], JKey, S);
+          Else
+          Begin
+            { demande 212 : la description complete est relue plus tard }
+            If (JKind = JK_PROPS) And (JDepth = 4) And (JStk[4] = 'about') And (JKey = 'description') Then
+              PCur.DescPos := P0;
+            JValue(JDepth, JStk[JDepth], JKey, S);
+          End;
         End;
       44 :
         Begin
@@ -952,11 +1127,30 @@ Begin
     Begin
       Pkgs^[Sz].Inst := False;
       Pkgs^[Sz].IVer := '';
+      Pkgs^[Sz].IBuild := '';
       Pkgs^[Sz].Mark := 0;
     End;
   End
-  Else If JKind = JK_CHAN Then NChanCfg := 0;
+  Else If JKind = JK_CHAN Then NChanCfg := 0
+  Else If JKind = JK_PROPS Then
+  Begin
+    ClearProp(PCur); ClearProp(Prop);
+    PropFound := False; PropErr := '';
+  End;
   If JLen > 0 Then JWalk;
+  If JKind = JK_PROPS Then
+  Begin
+    { description complete (relue tant que la reponse est en memoire) }
+    DescLen := 0;
+    If PropFound And (Prop.DescPos >= 0) Then DescLen := JStrLong(Prop.DescPos);
+    If Not PropFound And (PropErr = '') Then
+    Begin
+      If JLen > 0 Then PropErr := LastLine;
+      If PropErr = '' Then PropErr := 'CONDA a rendu le code ' + IStr(Code) + '.';
+    End;
+    PropsReady := True;
+    StatusMsg := '';
+  End;
   If JKind = JK_ACT Then
   Begin
     If ActJson Then
@@ -1101,6 +1295,12 @@ Begin
   SyncScroll;
   UpdateMenus;
   Invalidate;
+  { demande 212 : la boite des proprietes s'ouvre hors de la minuterie }
+  If PropsReady Then
+  Begin
+    PropsReady := False;
+    Dummy := WinPostMsg(MainWnd, WM_COMMAND, CM_PROPSHOW, 0);
+  End;
 End;
 
 Procedure Start;
@@ -2118,6 +2318,8 @@ Begin
   MItem(CM_APPLY, '~Appliquer les marques');
   MItem(CM_CLEAR, '~Effacer les marques');
   MSep;
+  MItem(CM_PROPS, '~Propri'#130't'#130's du paquet...'#9'Entr'#130'e');
+  MSep;
   MItem(CM_INDEX, 'Mettre '#133' jour l''in~dex');
   MItem(CM_CHADD, 'Ajouter un ~canal...');
   MSep;
@@ -2182,6 +2384,7 @@ Begin
   MEnable(CM_INDEX, Free);
   MEnable(CM_CHADD, Free);
   MEnable(CM_CANCEL, Busy);
+  MEnable(CM_PROPS, HaveConda And (NView > 0));
 End;
 
 Procedure PopupAt(X, Y : LongInt);
@@ -2209,6 +2412,7 @@ Var
   DChk : Array[0..MaxD - 1] Of Boolean;
   DKind : Array[0..MaxD - 1] Of LongInt; { 1 saisie, 2 case a cocher }
   DFirst : LongInt;
+  DlgCls : String[16];                  { classe de la boite (ZcDlg, ZcProp) }
 
 Procedure Gray(H : LongInt);
 Var C : LongInt;
@@ -2236,7 +2440,7 @@ Begin
   End;
   Fl := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_DLGBORDER;
   DlgWnd := 0;
-  PutZ(LongInt(@NameZ2), 'ZcDlg');
+  PutZ(LongInt(@NameZ2), DlgCls);
   DlgFrm := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), LongInt(@NameZ2), Z(Title), 0, 0, 0,
                                LongInt(@DlgWnd));
   DlgCreate := DlgFrm <> 0;
@@ -2396,6 +2600,442 @@ Begin
     S := DVal[0];
     InputBox := True;
   End;
+End;
+
+{ ==================================================================== }
+{ Proprietes d'un paquet (demande 212)                                  }
+{ ==================================================================== }
+
+{ Menu du bouton droit d'un paquet, menu Paquets, double clic sur le
+  nom ou Entree dans la liste : ZeroConda demande a CONDA.EXE la fiche du
+  paquet ("search NOM==VERSION[=BUILD] --info --json", en arriere-plan
+  comme les autres commandes : seule la barre d'etat bouge pendant la
+  lecture, demande 210), puis ouvre la boite "Proprietes de NOM" : nom,
+  version, build, canal, etat dans l'environnement choisi, auteur et
+  courriel, licence, taille, date du paquet, sous-repertoire, site,
+  fichier, dependances, resume, et la description complete dans une zone
+  de texte defilante (lecture seule : fleches, Page prec./suiv., Debut,
+  Fin, barre de defilement). Un paquet sans METADATA (python, qui n'est
+  qu'un lanceur) montre ce que donnent le repodata et about.json, et
+  "(non fourni)" pour l'auteur. Le paquet installe est lu avec sa version
+  et son build (conda list) ; un paquet non installe avec la version la
+  plus recente des canaux. }
+
+Const
+  PrW = 600; PrH = 430;                 { zone client de la boite }
+  PrBoxY = 230;                         { haut de la zone de texte }
+  PrLX = 12; PrVX = 124;                { etiquettes et valeurs (colonne 1) }
+  PrRX = 330; PrRV = 426;               { colonne 2 }
+  ID_PRSB = 20;
+
+Var
+  PrSb : LongInt;
+
+{ date du paquet : millisecondes (ou secondes) depuis 1970 -> AAAA-MM-JJ
+  HH:MM UTC (calendrier civil de H. Hinnant) }
+Function TsDate(Ts : String) : String;
+Var V, E, D, Rm, Z, Era, Doe, Yoe, Y, Doy, Mp, Dd, M : LongInt;
+Function Two(N : LongInt) : String;
+Begin
+  If N < 10 Then Two := '0' + IStr(N) Else Two := IStr(N);
+End;
+Begin
+  TsDate := '';
+  Ts := TrimS(Ts);
+  If (Ts = '') Or Not IsNum(Copy(Ts, 1, 9)) Then Exit;
+  If Length(Ts) >= 13 Then Ts := Copy(Ts, 1, Length(Ts) - 3);
+  If Length(Ts) > 10 Then Exit;
+  Val(Ts, V, E);
+  If (E <> 0) Or (V <= 0) Then Exit;
+  D := V Div 86400;
+  Rm := V Mod 86400;
+  Z := D + 719468;
+  Era := Z Div 146097;
+  Doe := Z - Era * 146097;
+  Yoe := (Doe - Doe Div 1460 + Doe Div 36524 - Doe Div 146096) Div 365;
+  Y := Yoe + Era * 400;
+  Doy := Doe - (365 * Yoe + Yoe Div 4 - Yoe Div 100);
+  Mp := (5 * Doy + 2) Div 153;
+  Dd := Doy - (153 * Mp + 2) Div 5 + 1;
+  If Mp < 10 Then M := Mp + 3 Else M := Mp - 9;
+  If M <= 2 Then Inc(Y);
+  TsDate := IStr(Y) + '-' + Two(M) + '-' + Two(Dd) + ' ' + Two(Rm Div 3600) + ':' + Two((Rm Div 60) Mod 60) + ' UTC';
+End;
+
+{ taille en octets -> 452 octets, 12,5 Ko, 1,2 Mo }
+Function SizeText(S : String) : String;
+Var V, E, T : LongInt;
+Begin
+  SizeText := '';
+  S := TrimS(S);
+  If (S = '') Or Not IsNum(S) Then Exit;
+  Val(S, V, E);
+  If V < 1024 Then SizeText := IStr(V) + ' octets'
+  Else If V < 1048576 Then
+  Begin
+    T := (V * 10 + 512) Div 1024;
+    SizeText := IStr(T Div 10) + ',' + IStr(T Mod 10) + ' Ko';
+  End
+  Else
+  Begin
+    T := (V Div 1024) * 10 Div 1024;
+    SizeText := IStr(T Div 10) + ',' + IStr(T Mod 10) + ' Mo';
+  End;
+End;
+
+Function AuthorText : String;
+Begin
+  If Prop.Author <> '' Then
+  Begin
+    If Prop.Email <> '' Then AuthorText := Prop.Author + ' <' + Prop.Email + '>'
+    Else AuthorText := Prop.Author;
+  End
+  Else If Prop.Email <> '' Then AuthorText := '<' + Prop.Email + '>'
+  Else AuthorText := '(non fourni)';
+End;
+
+Function OrNone(S : String) : String;
+Begin
+  If S = '' Then OrNone := '(non fourni)' Else OrNone := S;
+End;
+
+{ etat du paquet dans l'environnement choisi }
+Function StateText : String;
+Var S : String;
+Begin
+  S := '';
+  If (PropK >= 0) And (PropK < NPkg) And (Pkgs^[PropK].Name = PropName) Then
+  Begin
+    If Pkgs^[PropK].Inst Then
+    Begin
+      S := 'Install'#130' dans l''environnement ' + CurEnvName;
+      If PkgUpd(PropK) Then S := S + ' (mise '#133' jour disponible : ' + Pkgs^[PropK].AVer + ')';
+    End
+    Else S := 'Non install'#130' dans l''environnement ' + CurEnvName;
+    Case Pkgs^[PropK].Mark Of
+      1 : S := S + ' ; marqu'#130' pour l''installation';
+      2 : S := S + ' ; marqu'#130' pour la suppression';
+      3 : S := S + ' ; marqu'#130' pour la mise '#133' jour';
+    End;
+  End;
+  StateText := S;
+End;
+
+Procedure DAdd(S : String);
+Var K : LongInt;
+Begin
+  For K := 1 To Length(S) Do
+    If DescLen < MaxDesc - 1 Then
+    Begin
+      DescBuf[DescLen] := Ord(S[K]);
+      Inc(DescLen);
+    End;
+End;
+
+{ coupe le texte de DescBuf en lignes de Cols caracteres au plus, aux
+  blancs quand c'est possible (les retraits des exemples sont gardes) }
+Procedure WrapDesc(Cols : LongInt);
+Var P, E, St, Brk, K : LongInt;
+Begin
+  NDl := 0;
+  If Cols < 8 Then Cols := 8;
+  P := 0;
+  While (P <= DescLen) And (NDl < MaxDL) Do
+  Begin
+    { paragraphe : de P a la fin de ligne E }
+    E := P;
+    While (E < DescLen) And (DescBuf[E] <> 10) Do Inc(E);
+    St := P;
+    Repeat
+      If E - St <= Cols Then
+      Begin
+        Brk := E;
+        DlS[NDl] := St; DlL[NDl] := Brk - St;
+        Inc(NDl);
+        St := E;
+      End
+      Else
+      Begin
+        { dernier blanc dans les Cols premiers caracteres }
+        Brk := -1;
+        For K := St + Cols DownTo St + 1 Do
+          If DescBuf[K] = 32 Then
+          Begin
+            Brk := K;
+            Break;
+          End;
+        If Brk < St + Cols Div 3 Then Brk := -1;
+        If Brk < 0 Then
+        Begin
+          DlS[NDl] := St; DlL[NDl] := Cols;
+          St := St + Cols;
+        End
+        Else
+        Begin
+          DlS[NDl] := St; DlL[NDl] := Brk - St;
+          St := Brk + 1;
+        End;
+        Inc(NDl);
+      End;
+    Until (St >= E) Or (NDl >= MaxDL);
+    P := E + 1;
+  End;
+  { les lignes vides de la fin ne servent a rien }
+  While (NDl > 1) And (DlL[NDl - 1] = 0) Do Dec(NDl);
+End;
+
+{ texte de la zone : description, puis sources, documentation, responsable }
+Procedure BuildDesc;
+Begin
+  If Not PropFound Then
+  Begin
+    DescLen := 0;
+    DAdd('La fiche du paquet n''a pas pu '#136'tre lue (conda search --info).'#10#10);
+    DAdd(PropErr);
+  End
+  Else
+  Begin
+    If DescLen = 0 Then DAdd('(description non fournie par le paquet)');
+    If (Prop.Dev <> '') Or (Prop.Doc <> '') Or (Prop.Maint <> '') Then DAdd(#10);
+    If Prop.Dev <> '' Then DAdd(#10'Sources : ' + Prop.Dev);
+    If Prop.Doc <> '' Then DAdd(#10'Documentation : ' + Prop.Doc);
+    If Prop.Maint <> '' Then DAdd(#10'Responsable : ' + Prop.Maint);
+  End;
+End;
+
+Procedure PropSync;
+Var N : LongInt;
+Begin
+  N := MaxI(0, NDl - DlVis);
+  If DlTop > N Then DlTop := N;
+  If DlTop < 0 Then DlTop := 0;
+  If PrSb = 0 Then Exit;
+  Dummy := WinSendMsg(PrSb, SBM_SETSCROLLBAR, DlTop, Mk2(0, N));
+  Dummy := WinSendMsg(PrSb, SBM_SETTHUMBSIZE, Mk2(MinI(DlVis, MaxI(1, NDl)), MaxI(1, NDl)), 0);
+End;
+
+{ une ligne de la fiche : etiquette et valeur coupee a la largeur }
+Procedure PrRow(Hps, Y : LongInt; L, V : String; Col2 : Boolean);
+Begin
+  If Col2 Then
+  Begin
+    Txt(Hps, PrRX, Y, L, ClrBlack);
+    Txt(Hps, PrRV, Y, Fit(V, PrW - 12 - PrRV), ClrBlack);
+  End
+  Else
+  Begin
+    Txt(Hps, PrLX, Y, L, ClrBlack);
+    Txt(Hps, PrVX, Y, Fit(V, PrW - 12 - PrVX), ClrBlack);
+  End;
+End;
+
+Procedure PropPaint(H : LongInt);
+Var Hps, K, Y, N, X2, Y2, C : LongInt; Rc : Array[0..3] Of LongInt; S, V : String;
+Begin
+  Hps := WinBeginPaint(H, 0, 0);
+  If Hps = 0 Then Exit;
+  Rc[2] := 0; Rc[3] := 0;
+  Dummy := WinQueryWindowRect(H, LongInt(@Rc));
+  PaintH := Rc[3];
+  Dummy := GpiCreateLogColorTable(Hps, 0, 3, 0, 0, 0);
+  Bar(Hps, 0, 0, Rc[2], Rc[3], ClrFace);
+  { nom en gras, version }
+  Txt(Hps, PrLX, 10, 'Nom :', ClrBlack);
+  TxtB(Hps, PrVX, 10, Fit(PropName, PrRX - PrVX - 8), ClrNavy);
+  If PropFound Then V := Prop.Ver Else V := PropWant;
+  PrRow(Hps, 10, 'Version :', OrNone(V), True);
+  If PropFound Then
+  Begin
+    PrRow(Hps, 28, 'Build :', OrNone(Prop.Build), False);
+    PrRow(Hps, 28, 'Canal :', OrNone(Prop.Chan), True);
+  End;
+  PrRow(Hps, 46, 'Etat :', StateText, False);
+  If PropFound Then
+  Begin
+    PrRow(Hps, 64, 'Auteur :', AuthorText, False);
+    PrRow(Hps, 82, 'Licence :', OrNone(Prop.Lic), False);
+    PrRow(Hps, 82, 'Taille :', OrNone(SizeText(Prop.Size)), True);
+    PrRow(Hps, 100, 'Date :', OrNone(TsDate(Prop.Ts)), False);
+    PrRow(Hps, 100, 'Sous-r'#130'p. :', OrNone(Prop.Sub), True);
+    PrRow(Hps, 118, 'Site :', OrNone(Prop.Home), False);
+    PrRow(Hps, 136, 'Fichier :', OrNone(Prop.Fn), False);
+    If Prop.Deps = '' Then V := '(aucune)' Else V := Prop.Deps;
+    PrRow(Hps, 154, 'D'#130'pendances :', V, False);
+    { resume sur deux lignes au plus }
+    Txt(Hps, PrLX, 172, 'R'#130'sum'#130' :', ClrBlack);
+    S := OrNone(Prop.Summ);
+    N := (PrW - 12 - PrVX) Div ChW;
+    If Length(S) <= N Then Txt(Hps, PrVX, 172, S, ClrBlack)
+    Else
+    Begin
+      K := N;
+      While (K > N Div 2) And (S[K] <> ' ') Do Dec(K);
+      If S[K] <> ' ' Then K := N;
+      Txt(Hps, PrVX, 172, Copy(S, 1, K), ClrBlack);
+      Txt(Hps, PrVX, 190, Fit(TrimS(Copy(S, K + 1, 255)), PrW - 12 - PrVX), ClrBlack);
+    End;
+  End;
+  { description complete : zone blanche en creux, texte noir }
+  Txt(Hps, PrLX, PrBoxY - 20, 'Description :', ClrBlack);
+  X2 := PrW - 12 - SbW; Y2 := PrH - 52;
+  Bar(Hps, PrLX, PrBoxY, X2, Y2, ClrWhite);
+  Bevel(Hps, PrLX - 1, PrBoxY - 1, X2 + 1, Y2 + 1, False);
+  For K := 0 To DlVis - 1 Do
+  Begin
+    N := DlTop + K;
+    If N >= NDl Then Break;
+    S := '';
+    For C := 0 To MinI(DlL[N], 250) - 1 Do S := S + Chr(DescBuf[DlS[N] + C]);
+    Txt(Hps, PrLX + 4, PrBoxY + 2 + K * 16, S, ClrBlack);
+  End;
+  { position dans le texte }
+  If NDl > DlVis Then
+    S := 'Lignes ' + IStr(DlTop + 1) + '-' + IStr(MinI(NDl, DlTop + DlVis)) + ' sur ' + IStr(NDl)
+  Else S := IStr(NDl) + ' ligne(s)';
+  If PropFound And (Prop.Src = 'archive') Then S := S + ' ; lu dans l''archive du paquet'
+  Else If PropFound And (Prop.Src = 'cache') Then S := S + ' ; lu dans le cache (pkgs)'
+  Else If PropFound Then S := S + ' ; index du canal seulement';
+  Txt(Hps, 112, PrH - 32, Fit(S, PrW - 120), ClrShadow);
+  { separation au-dessus du bouton }
+  Line(Hps, 8, PrH - 48, Rc[2] - 9, PrH - 48, ClrShadow);
+  Line(Hps, 8, PrH - 47, Rc[2] - 9, PrH - 47, ClrHi);
+  Dummy := WinEndPaint(Hps);
+  PaintH := CH;
+End;
+
+Procedure PropScroll(D : LongInt);
+Var Old : LongInt;
+Begin
+  Old := DlTop;
+  DlTop := DlTop + D;
+  PropSync;
+  If (DlTop <> Old) And (DlgWnd <> 0) Then Dummy := WinInvalidateRect(DlgWnd, 0, 0);
+End;
+
+Function PropProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
+Var Fl, Vk : LongInt;
+Begin
+  PropProc := 0;
+  Case Msg Of
+    WM_PAINT : PropPaint(H);
+    WM_ERASEBACKGROUND : PropProc := 0;
+    WM_COMMAND :
+      If (Lo16(Mp1) = 1) Or (Lo16(Mp1) = 2) Then
+      Begin
+        DlgRes := 1; DlgDone := True;
+      End;
+    WM_VSCROLL :
+      Case Hi16(Mp2) Of
+        SB_LINEUP : PropScroll(-1);
+        SB_LINEDOWN : PropScroll(1);
+        SB_PAGEUP : PropScroll(-(DlVis - 1));
+        SB_PAGEDOWN : PropScroll(DlVis - 1);
+        SB_SLIDERTRACK, SB_SLIDERPOSITION : PropScroll(S16(Mp2) - DlTop);
+      End;
+    WM_BUTTON1DOWN :
+      Begin
+        Dummy := WinSetFocus(HWND_DESKTOP, H);
+        PropProc := 1;
+      End;
+    WM_CHAR :
+      Begin
+        Fl := Lo16(Mp1); Vk := Hi16(Mp2);
+        PropProc := 1;
+        If ((Fl And KC_KEYUP) <> 0) Or ((Fl And KC_VIRTUALKEY) = 0) Then
+          PropProc := WinDefWindowProc(H, Msg, Mp1, Mp2)
+        Else
+          Case Vk Of
+            PVK_NEWLINE, PVK_ENTER, PVK_ESC : Dummy := WinPostMsg(H, WM_COMMAND, 1, 0);
+            PVK_UP : PropScroll(-1);
+            PVK_DOWN : PropScroll(1);
+            PVK_PAGEUP : PropScroll(-(DlVis - 1));
+            PVK_PAGEDOWN, PVK_SPACE : PropScroll(DlVis - 1);
+            PVK_HOME : PropScroll(-MaxDL);
+            PVK_END : PropScroll(MaxDL);
+          Else
+            PropProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
+          End;
+      End;
+    WM_CLOSE :
+      Begin
+        DlgRes := 1; DlgDone := True;
+      End;
+  Else
+    PropProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
+  End;
+End;
+
+{ prepare le texte de la zone (aussi pour le mode /TEST) }
+Procedure PropText;
+Begin
+  BuildDesc;
+  DlCols := (PrW - 12 - SbW - PrLX - 8) Div ChW;
+  DlVis := (PrH - 52 - PrBoxY - 4) Div 16;
+  WrapDesc(DlCols);
+  DlTop := 0;
+End;
+
+Procedure ShowProps;
+Var X2, Y2, Ok : LongInt;
+Begin
+  If ModalDepth > 0 Then Exit;
+  PropText;
+  PrSb := 0;
+  DlgCls := 'ZcProp';
+  If Not DlgCreate('Propri'#130't'#130's de ' + Copy(PropName, 1, 40), PrW, PrH) Then
+  Begin
+    DlgCls := 'ZcDlg';
+    Exit;
+  End;
+  DlgCls := 'ZcDlg';
+  X2 := PrW - 12 - SbW; Y2 := PrH - 52;
+  PrSb := WinCreateWindow(DlgWnd, WC_SCROLLBAR, 0, WS_VISIBLE Or SBS_VERT, X2 + 1, PrH - Y2 - 1, SbW,
+                          Y2 - PrBoxY + 2, DlgWnd, HWND_TOP, ID_PRSB, 0, 0);
+  Ok := DMake(WC_BUTTON, 'OK', BS_PUSHBUTTON Or BS_DEFAULT Or WS_TABSTOP, 10, PrH - 38, 90, 28, 1);
+  If Ok = 0 Then ;
+  PropSync;
+  Dummy := WinSetFocus(HWND_DESKTOP, DlgWnd);
+  ModalLoop;
+  PrSb := 0;
+  StatusMsg := 'Pr'#136't.';
+  InvalStatus;
+End;
+
+{ y a-t-il deja une lecture de fiche en cours ou en attente ? }
+Function PropsQueued : Boolean;
+Var K : LongInt;
+Begin
+  PropsQueued := Busy And (BusyKind = JK_PROPS);
+  For K := 0 To NJob - 1 Do If JobKind[K] = JK_PROPS Then PropsQueued := True;
+End;
+
+Procedure RequestProps;
+Var K : LongInt; A : String;
+Begin
+  If Not HaveConda Then
+  Begin
+    Dummy := Ask(CondaExe + ' est introuvable : ZeroConda travaille par la commande CONDA.', AppName,
+                 MB_OK Or MB_ICONERROR);
+    Exit;
+  End;
+  If (Panel <> 1) Or (PkgSel < 0) Or (PkgSel >= NView) Or PropsQueued Or (NJob >= MaxJob) Then
+  Begin
+    Dummy := WinAlarm(HWND_DESKTOP, 0);
+    Exit;
+  End;
+  K := View^[PkgSel];
+  PropK := K;
+  PropName := Pkgs^[K].Name;
+  If Pkgs^[K].Inst Then PropWant := Pkgs^[K].IVer Else PropWant := Pkgs^[K].AVer;
+  A := 'search ' + PropName;
+  If PropWant <> '' Then
+  Begin
+    A := A + '==' + PropWant;
+    If Pkgs^[K].Inst And (Pkgs^[K].IBuild <> '') Then A := A + '=' + Pkgs^[K].IBuild;
+  End;
+  Enqueue(JK_PROPS, A + ' --info --json');
+  StatusMsg := 'Lecture des propri'#130't'#130's de ' + PropName + '...';
+  Start;
 End;
 
 { ==================================================================== }
@@ -2707,8 +3347,9 @@ Begin
   LbAdd('le Python 3 du syst'#138'me).'#10#10);
   LbAdd('Environnements : Cr'#130'er, Cloner, Importer (.yml), Supprimer. A droite, cliquez sur la case ');
   LbAdd('d''un paquet pour le marquer (installer, mettre '#133' jour, retirer), puis Appliquer. ');
-  LbAdd('Bouton droit : menu des marques. Le filtre choisit Install'#130's, Non install'#130's, Mises '#133' jour ou Tous.'#10#10);
-  LbAdd('Canaux : canaux du fichier .condarc et mise '#133' jour de l''index.'#10#10);
+  LbAdd('Bouton droit : menu du paquet. Propri'#130't'#130's (aussi double clic ou Entr'#130'e) : auteur, version, date, ');
+  LbAdd('description compl'#138'te. Filtre : Install'#130's, Non install'#130's, Mises '#133' jour ou Tous.'#10#10);
+  LbAdd('Canaux : canaux du fichier .condarc et mise '#133' jour de l''index.'#10);
   LbAdd('Commande en cours : bouton Annuler de la barre d'''#130'tat, ou Echap.'#10#10);
   LbAdd('Clavier : Tab change de liste, fl'#138'ches et Page pr'#130'c./suiv. d'#130'placent, Espace marque, F5 actualise.');
   Dummy := WinMessageBox(HWND_DESKTOP, Frame, LongInt(@LongBuf), Z2('Utilisation de ZeroConda'), 0,
@@ -2760,6 +3401,10 @@ End;
 Procedure MarkPopup(X, Y, K : LongInt);
 Begin
   MStart;
+  { demande 212 : fiche du paquet (nom, auteur, version, date,
+    description complete...) }
+  MItem(CM_PROPS, '~Propri'#130't'#130's...');
+  MSep;
   If Pkgs^[K].Inst Then
   Begin
     If PkgUpd(K) Then MItem(PM_MARK0 + 2, 'Marquer pour la ~mise '#133' jour (' + Pkgs^[K].AVer + ')')
@@ -2797,6 +3442,12 @@ Begin
     CM_CHADD : AddChannel;
     CM_CHDEL : DelChannel;
     CM_CANCEL : CancelJob;
+    CM_PROPS :
+      Begin
+        If Panel <> 1 Then ShowPanel(1);
+        RequestProps;
+      End;
+    CM_PROPSHOW : ShowProps;
     CM_HELPUSE : HelpUse;
     CM_ABOUT : About;
     PM_MARK0..PM_MARK0 + 3 :
@@ -2850,12 +3501,18 @@ Begin
       PkgSel := PkgTop + R;
       If B = 2 Then MarkPopup(X, Y, View^[PkgSel])
       Else If Id < PM_MARK0 + 400 Then CycleMark(View^[PkgSel])
+      Else If B = 3 Then
+      Begin
+        { double clic sur le nom : proprietes (demande 212) }
+        Invalidate;
+        RequestProps;
+      End
       Else Invalidate;
     End;
   End
   Else If Id = ZB_ENVBOX Then EnvPopup(X, Y)
   Else If Id = ZB_FILTER Then FilterPopup(X, Y)
-  Else If B = 1 Then DoMenu(Id);
+  Else If B <> 2 Then DoMenu(Id);
 End;
 
 Procedure MoveSel(D : LongInt);
@@ -2904,6 +3561,11 @@ Begin
         If Panel = 0 Then
         Begin
           OpenPrompt(False);
+          Exit;
+        End
+        Else If (Panel = 1) And (Focus = 1) Then
+        Begin
+          RequestProps;
           Exit;
         End;
     End;
@@ -2954,7 +3616,9 @@ Begin
         Dummy := WinSetFocus(HWND_DESKTOP, MainWnd);
         If ModalDepth = 0 Then
         Begin
-          If Msg = WM_BUTTON2DOWN Then MouseDown(X, Y, 2) Else MouseDown(X, Y, 1);
+          If Msg = WM_BUTTON2DOWN Then MouseDown(X, Y, 2)
+          Else If Msg = WM_BUTTON1DBLCLK Then MouseDown(X, Y, 3)
+          Else MouseDown(X, Y, 1);
         End;
         MainProc := 1;
       End;
@@ -2978,6 +3642,177 @@ Begin
 End;
 
 { ==================================================================== }
+{ Mode /TEST : essais sans fenetre (resultats sur COM1)                 }
+{ ==================================================================== }
+
+{ ZCONDA /TEST lance CONDA.EXE comme l'interface (sortie dans le fichier
+  de travail, lecture par le meme analyseur JSON) et verifie la fiche de
+  quelques paquets du canal zero (demande 212) : appdirs (auteur,
+  courriel, licence MIT, version 1.4.4, date, description de plusieurs
+  lignes coupee a la largeur de la zone), python (sans METADATA :
+  auteur "(non fourni)"), pyparsing (auteur tire de Author-email), idna
+  (description entiere malgre ses guillemets typographiques) et un
+  paquet absent (message d'erreur, sans plantage). }
+
+Var
+  TstN, TstBad : LongInt;
+
+Procedure TLog(S : String);
+Var I, C : LongInt;
+Begin
+  S := S + Chr(13) + Chr(10);
+  For I := 1 To Length(S) Do
+  Begin
+    C := Ord(S[I]);
+    asm
+      mov dx,3FDh
+      mov ecx,100000
+    @w:
+      in al,dx
+      test al,20h
+      jnz @ok
+      dec ecx
+      jnz @w
+    @ok:
+      mov dx,3F8h
+      mov eax,C
+      out dx,al
+    end;
+  End;
+End;
+
+Procedure Check(Ok : Boolean; What, Got : String);
+Var K : LongInt;
+Begin
+  For K := 1 To Length(Got) Do If Got[K] < ' ' Then Got[K] := ' ';
+  Inc(TstN);
+  If Ok Then TLog('  OK    ' + What + ' : ' + Copy(Got, 1, 120))
+  Else
+  Begin
+    Inc(TstBad);
+    TLog('  ECHEC ' + What + ' : ' + Copy(Got, 1, 120));
+  End;
+End;
+
+{ CONDA.EXE en attendant sa fin, sortie dans le fichier de travail }
+Function RunSync(Args : String) : LongInt;
+Var K, H, R : LongInt; Res : Array[0..1] Of LongInt; A : String; PL : PLng;
+Begin
+  RunSync := -1;
+  Assign(OutF, WorkFile);
+  Rewrite(OutF, 1);
+  If IOResult <> 0 Then Exit;
+  PL := @OutF;
+  H := PL^;
+  A := CondaExe;
+  PutZ(LongInt(@ArgBuf), A);
+  K := Length(A) + 1;
+  PutZ(LongInt(@ArgBuf) + K, Args);
+  PByt(LongInt(@ArgBuf) + K + Length(Args) + 1)^ := 0;
+  Dummy := SetStdHandle(-11, H);
+  Dummy := SetStdHandle(-12, H);
+  Res[0] := 0; Res[1] := 0;
+  R := DosExecPgm(LongInt(@FailBuf), 64, 0, LongInt(@ArgBuf), 0, LongInt(@Res), Z2(A));
+  Dummy := SetStdHandle(-11, 0);
+  Dummy := SetStdHandle(-12, 0);
+  Close(OutF);
+  If IOResult <> 0 Then ;
+  If R <> 0 Then RunSync := -1 Else RunSync := Res[1];
+End;
+
+{ fiche d'un paquet comme RequestProps (sans la liste des paquets) }
+Function TestProps(Name, Ver : String) : Boolean;
+Var A : String; Code : LongInt;
+Begin
+  PropName := Name; PropWant := Ver; PropK := -1;
+  A := 'search ' + Name;
+  If Ver <> '' Then A := A + '==' + Ver;
+  A := A + ' --info --json';
+  TLog('conda ' + A);
+  Code := RunSync(A);
+  BusyKind := JK_PROPS; BusyArgs := A;
+  ParseOutput(Code);
+  PropText;
+  TestProps := PropFound;
+End;
+
+Function LongestLine : LongInt;
+Var K, M : LongInt;
+Begin
+  M := 0;
+  For K := 0 To NDl - 1 Do If DlL[K] > M Then M := DlL[K];
+  LongestLine := M;
+End;
+
+Function DlText(N : LongInt) : String;
+Var S : String; C : LongInt;
+Begin
+  S := '';
+  If (N >= 0) And (N < NDl) Then
+    For C := 0 To MinI(DlL[N], 250) - 1 Do S := S + Chr(DescBuf[DlS[N] + C]);
+  DlText := S;
+End;
+
+Procedure RunTests;
+Var Ok : Boolean;
+Begin
+  TstN := 0; TstBad := 0;
+  TLog('ZCONDA /TEST : ' + AppVer);
+  Check(HaveConda, 'CONDA.EXE present', CondaExe);
+  If Not HaveConda Then
+  Begin
+    TLog('ZCONDA /TEST : termine, ' + IStr(TstN) + ' essais, ' + IStr(TstBad) + ' echec(s)');
+    Exit;
+  End;
+  { utilitaires }
+  Check(TsDate('1603108499239') = '2020-10-19 11:54 UTC', 'date du paquet (ms)', TsDate('1603108499239'));
+  Check(TsDate('1766534400') = '2025-12-24 00:00 UTC', 'date du paquet (s)', TsDate('1766534400'));
+  Check(SizeText('12840') = '12,5 Ko', 'taille', SizeText('12840'));
+  Check(SizeText('452') = '452 octets', 'petite taille', SizeText('452'));
+  { appdirs : paquet Python complet }
+  Ok := TestProps('appdirs', '1.4.4');
+  Check(Ok, 'appdirs trouve', Prop.Name + ' ' + Prop.Ver + ' ' + Prop.Build);
+  Check(Prop.Ver = '1.4.4', 'version', Prop.Ver);
+  Check(Prop.Lic = 'MIT', 'licence', Prop.Lic);
+  Check(Prop.Author <> '', 'auteur non vide', AuthorText);
+  Check(Prop.Email = 'trentm@gmail.com', 'courriel', Prop.Email);
+  Check(Pos('github.com/ActiveState/appdirs', Prop.Home) > 0, 'site', Prop.Home);
+  Check(Prop.Chan = 'zero', 'canal', Prop.Chan);
+  Check(TsDate(Prop.Ts) = '2020-10-19 11:54 UTC', 'date', TsDate(Prop.Ts));
+  Check(Prop.Deps = 'python', 'dependances', Prop.Deps);
+  Check(Pos('platform-specific', Prop.Summ) > 0, 'resume', Prop.Summ);
+  Check(DescLen > 2000, 'description complete (octets)', IStr(DescLen));
+  Check(NDl > 20, 'description de plusieurs lignes', IStr(NDl) + ' lignes');
+  Check(LongestLine <= DlCols, 'lignes coupees a la largeur', IStr(LongestLine) + ' <= ' + IStr(DlCols));
+  Check(Pos('Responsable : Jeff Rouse', DlText(NDl - 1)) > 0, 'responsable a la fin', DlText(NDl - 1));
+  { python : lanceur sans METADATA }
+  Ok := TestProps('python', '3.8.20');
+  Check(Ok, 'python trouve', Prop.Name + ' ' + Prop.Ver + ' ' + Prop.Build);
+  Check(AuthorText = '(non fourni)', 'auteur absent', AuthorText);
+  Check(Prop.Lic = 'PSF-2.0', 'licence', Prop.Lic);
+  Check(Prop.Home <> '', 'site (about.json)', Prop.Home);
+  Check(DlText(0) = '(description non fournie par le paquet)', 'description absente', DlText(0));
+  { pyparsing : auteur tire de Author-email }
+  Ok := TestProps('pyparsing', '');
+  Check(Ok, 'pyparsing trouve', Prop.Name + ' ' + Prop.Ver);
+  Check(Prop.Author = 'Paul McGuire', 'auteur (Author-email)', AuthorText);
+  Check(Prop.Deps = 'python >=3.6', 'dependances', Prop.Deps);
+  Check(Prop.Dev <> '', 'sources', Prop.Dev);
+  { idna : guillemets typographiques dans la description (CONDA les
+    protege dans le JSON : sinon la description s'arretait a la 10e ligne) }
+  Ok := TestProps('idna', '3.4');
+  Check(Ok, 'idna trouve', Prop.Name + ' ' + Prop.Ver);
+  Check(Prop.Author = 'Kim Davies', 'auteur (Author-email)', AuthorText);
+  Check(DescLen > 6000, 'description entiere (octets)', IStr(DescLen));
+  Check(NDl > 100, 'description entiere (lignes)', IStr(NDl) + ' lignes');
+  { paquet absent : erreur rapportee, pas de fiche }
+  Ok := TestProps('paquetabsent', '1.0');
+  Check(Not Ok And (PropErr <> ''), 'paquet absent', PropErr);
+  Check(NDl >= 2, 'texte d''erreur dans la zone', DlText(0));
+  TLog('ZCONDA /TEST : termine, ' + IStr(TstN) + ' essais, ' + IStr(TstBad) + ' echec(s)');
+End;
+
+{ ==================================================================== }
 { Programme principal                                                   }
 { ==================================================================== }
 
@@ -2996,6 +3831,8 @@ BEGIN
   Panel := 0; Focus := 1; NJob := 0; Busy := False; IndexDone := False;
   Cancelled := False; BusyT0 := 0; StatOk := False; CnX1 := 0; CnX2 := 0; CnY1 := 0; CnY2 := 0;
   CW := 620; CH := 400; PaintH := CH; NRowsV := 10; NZ := 0;
+  DlgCls := 'ZcDlg'; PropName := ''; PropWant := ''; PropErr := ''; PropK := -1;
+  PropFound := False; PropsReady := False; DescLen := 0; NDl := 0; DlTop := 0; DlVis := 1; PrSb := 0;
   GetMem(Pkgs, SizeOf(TPkgs));
   GetMem(View, SizeOf(TIdx));
   HaveConda := FileExists(CondaExe);
@@ -3008,9 +3845,18 @@ BEGIN
   End;
   If S[Length(S)] <> '\' Then S := S + '\';
   WorkFile := S + 'ZCONDA.OUT';
+  { mode /TEST (demande 212) : essais sans fenetre, resultats sur COM1 }
+  If (ParamCount >= 1) And (UpS(ParamStr(1)) = '/TEST') Then
+  Begin
+    RunTests;
+    Dummy := WinDestroyMsgQueue(Hmq);
+    Dummy := WinTerminate(Hab);
+    If TstBad > 0 Then Dummy := DosExit(1, 1) Else Dummy := DosExit(1, 0);
+  End;
   { CS_SIZEREDRAW (4) : tout redessiner quand la taille change }
   Dummy := WinRegisterClass(Hab, Z('ZcMain'), LongInt(@MainProc), 4, 0);
   Dummy := WinRegisterClass(Hab, Z('ZcDlg'), LongInt(@DlgProc), 0, 0);
+  Dummy := WinRegisterClass(Hab, Z('ZcProp'), LongInt(@PropProc), 0, 0);
   Fl := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_SIZEBORDER Or FCF_MINBUTTON Or FCF_MAXBUTTON Or FCF_TASKLIST;
   PutZ(LongInt(@NameZ2), 'ZcMain');
   Frame := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), LongInt(@NameZ2), Z(AppName), WS_CLIPCHILDREN,

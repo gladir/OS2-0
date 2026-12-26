@@ -1333,7 +1333,7 @@ CONDA commande [options] [paquets]
 :pt.:hp2.list:ehp2.
 :pd.paquets de l'environnement (--export, --explicit, --revisions)
 :pt.:hp2.search motif:ehp2.
-:pd.cherche dans les canaux (--info)
+:pd.cherche dans les canaux ; --info : fiche compl&ea.te (auteur, site, description lus dans le paquet)
 :pt.:hp2.activate nom:ehp2.
 :pd.active un environnement (PATH, PYTHONPATH, invite) ; deactivate le quitte
 :pt.:hp2.env:ehp2.
@@ -3233,6 +3233,55 @@ OS2PC -GD CARRE.PAS
 TD CARRE
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_OS2PC.OS2PC:elink., :link reftype=hd refid=C_DEBUG.DEBUG:elink..
+:h2 res=3214 id=C_TM.TM
+:i1.TM
+:i1.Zero TeleMate
+:i1.modem
+:i1.ZMODEM
+:p.:hp2.TM:ehp2. (commande externe) &colon. Zero TeleMate
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+TM [/T] [/O] [/N] [/D] [/F] [/=NOM] [/COMn] [/LOG] [/ASCII128] [/E] [script]
+TM /?
+TM /TEST
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=12 break=fit compact.
+:pt.:hp2./T:ehp2.
+:pd.ouvrir le terminal au d&ea.marrage
+:pt.:hp2./O:ehp2.
+:pd.d&ea.j&ag. en ligne &colon. pas d'initialisation du modem
+:pt.:hp2./N:ehp2.
+:pd.ne pas initialiser le modem
+:pt.:hp2./D:ehp2.
+:pd.composer la liste d'appel sauv&ea.e
+:pt.:hp2./F:ehp2.
+:pd.plein &ea.cran, sans barre de menus ni ligne d'&ea.tat
+:pt.:hp2./=NOM:ehp2.
+:pd.charger le r&ea.pertoire de num&ea.rotation NOM.FON
+:pt.:hp2./COMn:ehp2.
+:pd.port s&ea.rie (COM1 &ag. COM4 ; COM2 par d&ea.faut, COM1 &ea.tant la console du noyau)
+:pt.:hp2./LOG:ehp2.
+:pd.r&ea.sultats des transferts aussi sur COM1
+:pt.:hp2./ASCII128:ehp2.
+:pd.cadres en caract&eg.res ASCII
+:pt.:hp2./E:ehp2.
+:pd.textes en anglais
+:pt.:hp2./TEST:ehp2.
+:pd.essais automatiques (r&ea.sultats sur COM1)
+:pt.:hp2.script:ehp2.
+:pd.ex&ea.cuter NOM.SCR au d&ea.marrage
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Logiciel de communication par modem et par Telnet en mode texte, dans l'esprit de TeleMate 4.21 &colon. r&ea.pertoire de num&ea.rotation TM.FON (Alt+D), terminal ANSI, VT102, VT52, AVATAR (Alt+T), &ea.diteur (Alt+E), visionneuse (Alt+V), tampon arri&eg.re (Alt+B), macros (Alt+M), options (Alt+O, fichier TM.CFG), scripts .SCR (langage TMScript), aide F1.
+:p.Protocoles &colon. ZMODEM (reprise, lot, t&ea.l&ea.chargement automatique), YMODEM, YMODEM-G, XMODEM, XMODEM-1K, Telink, Modem7, Kermit, ASCII et protocoles externes &colon. Pg.Pr&ea.c envoie, Pg.Suiv re&cc.oit. Un num&ea.ro TELNET&colon.h&oc.te&colon.port joint un BBS par Internet.
+:p.La fen&ec.tre de commandes (Alt+R) ex&ea.cute DIR, CD, COPY, DEL, TYPE... et toute commande de CMD.EXE sans interrompre le transfert en cours &colon. le transfert, la ligne s&ea.rie et le script tournent chacun dans un fil.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+TM /T
+TM BBSDEMO
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_CMD.CMD:elink..
 :h2 res=207 id=C_TRACEFMT.TRACEFMT
 :i1.TRACEFMT
 :p.:hp2.TRACEFMT:ehp2. (commande externe)

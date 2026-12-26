@@ -1,0 +1,8 @@
+; Zero TeleMate - repertoire de numerotation d'exemple (C:\TM\TM.FON)
+; nom|numero|mot de passe|script|journal|memo|dernier appel|vitesse|donnees|parite|arret|port|prefixe|suffixe|terminal|protocole|total|choisie
+; terminal : 0 ANSI, 1 AVATAR, 2 PRISM, 3 TTY, 4 VT52, 5 VT102 ; port 0 = port des options
+; numero TELNET:hote:port = connexion par Internet (TCPIP32.DLL)
+BBS d'essai OS2-Zero|5551234||BBSDEMO.SCR||Menu D U Y B X R K L G A Q|||8|N|1|0|1|1|0|Z|0|0
+Babillard VT102 (exemple)|5559876||||||9600|8|N|1|0|1|1|5|Z|0|0
+Serveur Telnet local|TELNET:127.0.0.1:23||||||0|8|N|1|0|1|1|5|Z|0|0
+Serveur Telnet de la passerelle QEMU|TELNET:10.0.2.2:23||||||0|8|N|1|0|1|1|0|Z|0|0

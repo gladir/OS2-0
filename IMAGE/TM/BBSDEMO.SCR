@@ -1,0 +1,26 @@
+; BBSDEMO.SCR - script d'exemple de Zero TeleMate (OS2-Zero)
+;
+; Lance a la connexion par l'entree 1 de TM.FON (BBS d'essai) : attend le
+; menu du babillard, demande la page des couleurs ANSI puis telecharge
+; les fichiers du BBS par ZMODEM (telechargement automatique : TeleMate
+; reconnait l'en-tete ZMODEM et ouvre la fenetre de transfert).
+; Langage TMScript : voir F1 et la page du wiki (Outils reseau).
+STRING moment
+INTEGER essais
+essais=0
+REPEAT
+  WAITFOR "Commande :",15
+  essais=essais+1
+UNTIL FOUND OR essais>=3
+IF NOT FOUND
+  PRINT "Le BBS ne repond pas."
+  EXIT
+ENDIF
+PUT "a",
+WAITFOR "Commande :",15
+PUT "d",
+; le transfert ZMODEM part tout seul ; on attend le retour du menu
+WAITFOR "Commande :",900
+TIME moment
+PRINT "Fichiers recus a ",moment
+USAGE "BBS d'essai : fichiers recus"
