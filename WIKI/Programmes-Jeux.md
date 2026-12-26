@@ -802,6 +802,7 @@ Essais : <code>EXCAVAT /TEST</code> (sans fenêtre, résultat sur COM1) fait 5 e
 <img width="640" height="480" alt="OS2-Zero : Lorenzo Kart, À propos de Lorenzo Kart" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LORENZOK12.png" />
 <img width="640" height="480" alt="OS2-Zero : Lorenzo Kart, le Martinet ramène sur la piste un kart parti trop loin dans l'herbe, devant une rangée de blocs à surprise" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LORENZOK13.png" />
 <img width="640" height="480" alt="OS2-Zero : Lorenzo Kart, la démonstration en bataille dans l'Arène des Égouts" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LORENZOK14.png" />
+<img width="640" height="480" alt="OS2-Zero : Lorenzo Kart, l'objet Lorenzo Kart et son icône dans le dossier Jeux du bureau" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LORENZOK15.png" />
 
 ## ZeroSpace (SPACE.EXE)
 
