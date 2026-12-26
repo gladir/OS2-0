@@ -3045,9 +3045,9 @@ Procedure UnknownCommand;Forward;
 { Commandes externes (programmes en mode texte du CD) montrees par HELP
   quand leur fichier est present (repertoire C:\ ou celui de CMD.EXE) }
 Const
- NExtCmd=117;
+ NExtCmd=120;
  ExtCmdName:Array[1..NExtCmd]of String[8]=(
-'123','ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','BP','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CONDA','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','DBASE','DEBUG','DIS6502','DIS6809','DIS8080','DISCRAY1','DISDCU','DISEXE','DISKCOMP','DISKCOPY','DISKPC','DISNT','DISOBJ','DISOVL','DISPAK','DISPCODE','DISPRG','DISSYS','DISZ80','DOSKEY','EDIT','EDLIN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PING','PMSHELL','PSCRIPT','PYTHON3','QP','REPLACE','RESTORE','RUSTC','SETVER','SHARE','SORT','SOUND','SQLCMD','ST','SUBST','SYS','TD','TM','TREE','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
+'123','ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','BP','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CONDA','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','DBASE','DEBUG','DIS6502','DIS6809','DIS8080','DISCRAY1','DISDCU','DISEXE','DISKCOMP','DISKCOPY','DISKPC','DISNT','DISOBJ','DISOVL','DISPAK','DISPCODE','DISPRG','DISSYS','DISZ80','DOSKEY','EDIT','EDLIN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PING','PMSHELL','POWER','PSCRIPT','PYTHON3','QP','REPLACE','RESTORE','RUSTC','SETVER','SHARE','SHUTDOWN','SORT','SOUND','SQLCMD','ST','SUBST','SYS','TC','TD','TM','TREE','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
  ExtCmdDesc:Array[1..NExtCmd]of String[80]=(
   'Zero 1-2-3 : tableur fa'#135'on Lotus 1-2-3 (fichiers .WK1, .WKS, .WK3, .WK4)',
   'Compilateur Ada (OS/2, Windows et DOS)',
@@ -3141,6 +3141,7 @@ Const
   'Appliquer des correctifs (octets) '#133' un fichier',
   #144'cho ICMP vers un h'#147'te',
   'Bureau de Presentation Manager (Workplace Shell)',
+  'Gestion de l''alimentation (ADV:MAX, MIN, REG, STD, OFF)',
   'Interpr'#130'teur de PascalScript (fichiers .PSC)',
   'Interpr'#130'teur Python 3',
   'Zero QuickPascal : EDI texte, compile avec OS2PC --quickpascal',
@@ -3149,12 +3150,14 @@ Const
   'Compilateur Rust (OS/2, Windows et DOS)',
   'Table des versions de DOS rendues aux programmes',
   'Contr'#147'le du partage des fichiers',
+  'Fermer l''ordinateur : arr'#136't, red'#130'marrage, d'#130'lai (/S /R /T)',
   'Trier les lignes d''un fichier texte',
   'Son : volume, balance, '#130'galiseur et sons du syst'#138'me (ou carnet Son)',
   'SQL Server en ligne de commande (fichiers .MDF)',
   'Zero Scream Tracker : lecteur et '#130'diteur de modules .STM et .MOD',
   'Associer une lettre d''unit'#130' '#133' un r'#130'pertoire',
   'Transf'#130'rer les fichiers syst'#138'me sur un disque',
+  'Zero Turbo C++ : EDI texte fa'#135'on Turbo C++ 3.0 (CPPC, DOS/Windows/OS2)',
   'Zero Turbo Debugger : d'#130'bogueur texte (CPU, points d''arr'#136't)',
   'Zero TeleMate : modem et Telnet (ZMODEM, YMODEM, XMODEM, Kermit, scripts)',
   'Afficher l''arbre des r'#130'pertoires',

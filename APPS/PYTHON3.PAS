@@ -94,6 +94,14 @@
     * str.translate avec une table dict : plus d'exception par caractere
       absent (le tas s'epuisait au-dela de 100 000 caracteres).
 
+  - demande 227 : option -X pydevdbg=PREFIXE, crochet du debogueur pas
+    a pas de Python Developer (APPS/PYDEV.PAS) : evenement de ligne dans
+    ExecLoop (comme le trace de CPython), points d'arret avec condition,
+    pas a pas detaille, principal, sortir, jusqu'au curseur, pile des
+    appels, variables et espions, echanges par fichiers PREFIXE.CMD /
+    PREFIXE.OUT (voir DbgLine). Sans l'option, la boucle ne fait qu'un
+    test de DbgOn par instruction.
+
   sys.platform vaut 'win32' hors UNIX : la bibliotheque standard figee
   dans l'executable choisit ainsi les chemins a la facon d'OS/2 et de
   Windows (barre oblique inverse, lettres d'unite C:).
@@ -2173,6 +2181,13 @@ Type
   firstline: Integer;
   lnotab: AnsiString;
   source: TStrArr;
+  { demande 227 (debogueur de Python Developer) : table des lignes par
+    instruction (ligne * 2 + 1 si debut de ligne), construite a la
+    premiere instruction executee sous -X pydevdbg ; dbgFile : chemin
+    complet en majuscules, '*' pour un code hors fichier (<stdin>,
+    <frozen ...>, <string>) }
+  dbgTab: Array Of LongInt;
+  dbgFile: AnsiString;
  End;
 
  TPyFuncRec = Record
@@ -2214,6 +2229,7 @@ Type
   depth: Integer;
   lasti: Integer;
   throwExc: TPyObj;
+  dbgPrev: Integer;     { demande 227 : instruction precedente (debogueur) }
  End;
 
  TPyIter = ^TPyIterRec;
@@ -23911,6 +23927,7 @@ Begin
  f.initInst := vNull;
  f.isEntry := False;
  f.throwExc := Nil;
+ f.dbgPrev := 0;
  f.mem := Nil;
  If heap Then Begin
   GetMem(f.mem, total * SizeOf(TVal) + 16);
@@ -25614,6 +25631,32 @@ End;
 
 Procedure GcCollect; Forward;
 
+{ ------------------------------------------------------------
+  Demande 227 : crochet du debogueur pas a pas de Python Developer
+  (APPS/PYDEV.PAS). Voir DbgLine plus bas (apres FlushAllFiles).
+  ------------------------------------------------------------ }
+Var
+ DbgOn: Boolean;            { -X pydevdbg=PREFIXE donne }
+ DbgBusy: Boolean;          { arret en cours : pas d'evenement imbrique }
+ DbgPrefix: AnsiString;
+ DbgMode: Integer;          { 0 continuer, 1 pas a pas detaille,
+                              2 pas a pas principal, 3 sortir, 4 curseur }
+ DbgDepth: Integer;         { profondeur du cadre au dernier arret }
+ DbgCurFile: AnsiString;    { executer jusqu'au curseur }
+ DbgCurLine: Integer;
+ DbgBpFile: Array Of AnsiString;
+ DbgBpLine: Array Of Integer;
+ DbgBpCond: Array Of AnsiString;
+ DbgNBp: Integer;
+ DbgWatch: Array Of AnsiString;
+ DbgNW: Integer;
+ DbgPoll: Integer;
+ DbgLastF: TFrame;          { cadre de l'evenement precedent }
+ DbgLastD: Integer;
+ DbgLastUser: Boolean;
+
+Procedure DbgLine(f: TFrame; ip: Integer); Forward;
+
 Function ExecLoop: TVal; Forward;
 
 Function Run(entry: TFrame): TVal;
@@ -26148,6 +26191,11 @@ Begin
   nameObjs := code.nameObjs;
   While True Do Begin
    f.lasti := ip;
+   If DbgOn Then Begin
+    { demande 227 : evenement de ligne pour le debogueur }
+    f.sp := sp;
+    DbgLine(f, ip);
+   End;
    op := cp[ip];
    arg := cp[ip + 1];
    Inc(ip, 2);
@@ -34545,6 +34593,604 @@ Begin
  For i := NOpenFiles - 1 DownTo 0 Do
   If i < NOpenFiles Then FileFlushObj(OpenFiles[i]);
  OutFlush;
+End;
+
+{ ------------------------------------------------------------
+  Demande 227 : crochet du debogueur pas a pas de Python Developer.
+
+  PYDEV lance "PYTHON3 -X pydevdbg=PREFIXE fichier.py". Les deux
+  programmes s'echangent des fichiers texte (UTF-8, une ligne par
+  element, champs separes par une tabulation) :
+
+  PYDEV -> PYTHON3 : PREFIXE.CMD, puis le drapeau PREFIXE.CGO (vide).
+    B <tab> fichier <tab> ligne <tab> condition   point d'arret
+    W <tab> expression                            espion
+    G <tab> STEP | NEXT | OUT | CONT              reprendre
+    G <tab> CURSOR <tab> fichier <tab> ligne      jusqu'au curseur
+    G <tab> FRAME <tab> n                         montrer le cadre n
+    G <tab> DUMP                                  renvoyer l'etat
+    Un fichier qui contient une ligne B ou W remplace toutes les
+    listes (une ligne "B" ou "W" seule les vide). PYTHON3 lit le
+    fichier quand le drapeau existe, puis efface le drapeau.
+
+  PYTHON3 -> PYDEV : PREFIXE.OUT, puis le drapeau PREFIXE.RDY, a
+    chaque arret :
+    S <tab> raison <tab> ligne <tab> cadre montre <tab> fichier
+          (raison : pas, arret, ou condition quand la condition d'un
+           point d'arret est en erreur)
+    F <tab> n <tab> ligne <tab> fonction <tab> fichier     pile
+    V <tab> L|G <tab> n <tab> nom <tab> type <tab> valeur  variable
+                                     (n : nombre d'elements, -1 : aucun)
+    C <tab> cle <tab> type <tab> valeur          element de la
+                                                  variable precedente
+    W <tab> expression <tab> valeur               espion
+    E                                             fin
+    Le champ le plus long est toujours le dernier : PYDEV lit des
+    chaines de 255 caracteres au plus. Il lit le fichier puis efface le
+    drapeau.
+
+  Evenement de ligne (comme le trace de CPython 3.8) : quand
+  l'instruction est la premiere d'une ligne de co_lnotab ou qu'un saut
+  revient en arriere. Seuls les codes venus d'un fichier comptent (pas
+  <stdin>, <string> ni la bibliotheque figee <frozen ...>). Sans
+  -X pydevdbg, la boucle ne fait qu'un test de DbgOn.
+  ------------------------------------------------------------ }
+Function DbgFull(Const fn: AnsiString): AnsiString;
+{$IFDEF UNIX}
+Begin
+ Result := UpperCase(ExpandFileName(fn));
+End;
+{$ELSE}
+Var
+ s, d: AnsiString;
+ i: Integer;
+Begin
+ s := fn;
+ For i := 1 To Length(s) Do If s[i] = '/' Then s[i] := '\';
+ If (Length(s) >= 2) And (s[2] = ':') Then
+ Else If (s <> '') And (s[1] = '\') Then s := Copy(GetCurrentDir, 1, 2) + s
+ Else Begin
+  d := GetCurrentDir;
+  If (d <> '') And (d[Length(d)] <> '\') Then d := d + '\';
+  s := d + s;
+ End;
+ i := Pos('\.\', s);
+ While i > 0 Do Begin
+  Delete(s, i, 2);
+  i := Pos('\.\', s);
+ End;
+ Result := UpperCase(s);
+End;
+{$ENDIF}
+
+Procedure DbgErase(Const fn: AnsiString);
+Begin
+{$IFDEF UNIX}
+ fpUnlink(PChar(fn));
+{$ELSE}
+ DeleteFile(PChar(fn));
+{$ENDIF}
+End;
+
+Procedure DbgWriteFile(Const fn, data: AnsiString);
+Var
+ h: THandle;
+Begin
+ h := FileCreate(fn);
+ If h = THandle(-1) Then Exit;
+ If Length(data) > 0 Then FileWrite(h, data[1], Length(data));
+ FileClose(h);
+End;
+
+{ prochain champ (separe par une tabulation) de s a partir de p }
+Function DbgField(Const s: AnsiString; Var p: Integer): AnsiString;
+Var
+ q: Integer;
+Begin
+ q := p;
+ While (q <= Length(s)) And (s[q] <> #9) Do Inc(q);
+ Result := Copy(s, p, q - p);
+ p := q + 1;
+End;
+
+{ lit PREFIXE.CMD ; 0 : rien a faire, 1 : reprendre (DbgMode),
+  2 : renvoyer l'etat (sel = cadre a montrer) }
+Function DbgReadCmd(Var sel: Integer): Integer;
+Var
+ data, ln, k, a, b, c: AnsiString;
+ i, j, p, code: Integer;
+ bpDone, wDone: Boolean;
+Begin
+ Result := 0;
+ If Not ReadWholeFile(DbgPrefix + '.CMD', data) Then data := '';
+ DbgErase(DbgPrefix + '.CGO');
+ bpDone := False;
+ wDone := False;
+ i := 1;
+ While i <= Length(data) Do Begin
+  j := i;
+  While (j <= Length(data)) And (data[j] <> #10) Do Inc(j);
+  ln := Copy(data, i, j - i);
+  i := j + 1;
+  If (ln <> '') And (ln[Length(ln)] = #13) Then SetLength(ln, Length(ln) - 1);
+  If ln = '' Then Continue;
+  p := 1;
+  k := DbgField(ln, p);
+  If k = 'B' Then Begin
+   If Not bpDone Then Begin
+    DbgNBp := 0;
+    bpDone := True;
+   End;
+   a := DbgField(ln, p);
+   b := DbgField(ln, p);
+   c := DbgField(ln, p);
+   Val(b, j, code);
+   If (a <> '') And (code = 0) Then Begin
+    If DbgNBp >= Length(DbgBpLine) Then Begin
+     SetLength(DbgBpLine, DbgNBp + 16);
+     SetLength(DbgBpFile, DbgNBp + 16);
+     SetLength(DbgBpCond, DbgNBp + 16);
+    End;
+    DbgBpFile[DbgNBp] := DbgFull(a);
+    DbgBpLine[DbgNBp] := j;
+    DbgBpCond[DbgNBp] := Trim(c);
+    Inc(DbgNBp);
+   End;
+  End
+  Else If k = 'W' Then Begin
+   If Not wDone Then Begin
+    DbgNW := 0;
+    wDone := True;
+   End;
+   a := Trim(DbgField(ln, p));
+   If a <> '' Then Begin
+    If DbgNW >= Length(DbgWatch) Then SetLength(DbgWatch, DbgNW + 16);
+    DbgWatch[DbgNW] := a;
+    Inc(DbgNW);
+   End;
+  End
+  Else If k = 'G' Then Begin
+   a := DbgField(ln, p);
+   If a = 'STEP' Then Begin DbgMode := 1; Result := 1; End
+   Else If a = 'NEXT' Then Begin DbgMode := 2; Result := 1; End
+   Else If a = 'OUT' Then Begin DbgMode := 3; Result := 1; End
+   Else If a = 'CONT' Then Begin DbgMode := 0; Result := 1; End
+   Else If a = 'CURSOR' Then Begin
+    DbgCurFile := DbgFull(DbgField(ln, p));
+    Val(DbgField(ln, p), DbgCurLine, code);
+    DbgMode := 4;
+    Result := 1;
+   End
+   Else If a = 'FRAME' Then Begin
+    Val(DbgField(ln, p), j, code);
+    If code = 0 Then sel := j;
+    Result := 2;
+   End
+   Else If a = 'DUMP' Then Result := 2;
+  End;
+ End;
+End;
+
+Procedure DbgPrepare(co: TPyCode);
+Var
+ n, k, a, addr, i, line, prev: Integer;
+ fn: AnsiString;
+Begin
+ fn := co.filename;
+ If (fn = '') Or (fn[1] = '<') Then co.dbgFile := '*'
+ Else co.dbgFile := DbgFull(fn);
+ n := Length(co.co) Div 2;
+ SetLength(co.dbgTab, n);
+ line := co.firstline;
+ addr := 0;
+ i := 1;
+ prev := -1;
+ For k := 0 To n - 1 Do Begin
+  a := k * 2;
+  While (i < Length(co.lnotab)) And (addr + Ord(co.lnotab[i]) <= a) Do Begin
+   addr := addr + Ord(co.lnotab[i]);
+   If Ord(co.lnotab[i + 1]) >= 128 Then
+    line := line + Ord(co.lnotab[i + 1]) - 256
+   Else line := line + Ord(co.lnotab[i + 1]);
+   Inc(i, 2);
+  End;
+  If line <> prev Then co.dbgTab[k] := line * 2 + 1
+  Else co.dbgTab[k] := line * 2;
+  prev := line;
+ End;
+End;
+
+Function DbgDepthOf(f: TFrame): Integer;
+Begin
+ Result := 0;
+ While (f <> Nil) And (Result < 100000) Do Begin
+  Inc(Result);
+  f := f.back;
+ End;
+End;
+
+Function DbgClean(Const s: AnsiString; maxLen: Integer): AnsiString;
+Var
+ i: Integer;
+Begin
+ Result := s;
+ If Length(Result) > maxLen Then Begin
+  { ne pas couper une suite UTF-8 }
+  i := maxLen;
+  While (i > 1) And (Ord(Result[i + 1]) And $C0 = $80) Do Dec(i);
+  Result := Copy(Result, 1, i) + '...';
+ End;
+ For i := 1 To Length(Result) Do
+  If Result[i] < ' ' Then Result[i] := ' ';
+End;
+
+Function DbgExcText: AnsiString;
+Begin
+ Result := '<erreur>';
+ Try
+  If XcTag = xtPy Then Result := ExcOneLine(PXcPy(XcObj).exc);
+ Except
+  Result := '<erreur>';
+ End;
+End;
+
+{ nombre d'elements montrables d'un conteneur (-1 : aucun) }
+Function DbgKids(Const v: TVal): Integer;
+Begin
+ Result := -1;
+ If v.k <> vkObj Then Exit;
+ Case v.o.otag Of
+  okList: Result := TPyList(v.o).cnt;
+  okTuple: Result := Length(TPyTuple(v.o).items);
+  okDict: Result := TPyDict(v.o).used;
+  okSet: Result := TPySet(v.o).used;
+  okObj: If v.o.idict <> Nil Then Result := v.o.idict.used;
+ End;
+End;
+
+Function DbgRepr(Const v: TVal): AnsiString;
+Var
+ n, i: Integer;
+ r, cl: AnsiString;
+Begin
+ Try
+  n := DbgKids(v);
+  If (n > 40) And (v.o.otag <> okObj) Then Begin
+   { gros conteneur : quelques elements seulement }
+   Case v.o.otag Of
+    okList: Begin r := '['; cl := ']'; End;
+    okTuple: Begin r := '('; cl := ')'; End;
+   Else Begin r := '{'; cl := '}'; End;
+   End;
+   i := 0;
+   While (i < 8) And (Length(r) < 120) Do Begin
+    Case v.o.otag Of
+     okList: r := r + ReprVal(TPyList(v.o).items[i]);
+     okTuple: r := r + ReprVal(TPyTuple(v.o).items[i]);
+    Else Break;
+    End;
+    r := r + ', ';
+    Inc(i);
+   End;
+   Result := r + '...' + cl + ' (' + IntToStr(n) + ' ' + Chr($C3) +
+    Chr($A9) + 'l' + Chr($C3) + Chr($A9) + 'ments)';
+  End
+  Else If IsStrVal(v) And (Length(TPyStr(v.o).s) > 200) Then
+   Result := ReprVal(VStr(Copy(TPyStr(v.o).s, 1, 200))) + '...'
+  Else Result := ReprVal(v);
+ Except
+  Result := '<' + DbgExcText + '>';
+ End;
+ Result := DbgClean(Result, 150);
+End;
+
+Function DbgTypeName(Const v: TVal): AnsiString;
+Begin
+ Try
+  Result := TypeName(v);
+ Except
+  Result := '?';
+ End;
+End;
+
+{ variable montree dans la fenetre Variables ? }
+Function DbgShowVar(Const nm: AnsiString; Const v: TVal; glob: Boolean): Boolean;
+Begin
+ Result := False;
+ If (nm = '') Or (v.k = vkNull) Then Exit;
+ If glob Then Begin
+  If (Length(nm) >= 2) And (nm[1] = '_') And (nm[2] = '_') Then Exit;
+  If v.k = vkObj Then
+   Case v.o.otag Of
+    okModule, okFunc, okType, okBuiltin: Exit;
+   End;
+ End;
+ Result := True;
+End;
+
+Procedure DbgAddVar(Var outp: AnsiString; Const scope, nm: AnsiString;
+ Const v: TVal);
+Var
+ n, i, sent: Integer;
+ d: TPyDict;
+ st: TPySet;
+ kv: TVal;
+ key: AnsiString;
+Begin
+ n := DbgKids(v);
+ StrCat(outp, 'V'#9 + scope + #9 + IntToStr(n) + #9 + DbgClean(nm, 60) + #9 +
+  DbgClean(DbgTypeName(v), 24) + #9 + DbgRepr(v) + #10);
+ If n <= 0 Then Exit;
+ sent := 0;
+ Case v.o.otag Of
+  okList, okTuple: Begin
+    For i := 0 To n - 1 Do Begin
+     If sent >= 64 Then Break;
+     If v.o.otag = okList Then kv := TPyList(v.o).items[i]
+     Else kv := TPyTuple(v.o).items[i];
+     StrCat(outp, 'C'#9'[' + IntToStr(i) + ']'#9 + DbgTypeName(kv) + #9 +
+      DbgRepr(kv) + #10);
+     Inc(sent);
+    End;
+   End;
+  okDict, okObj: Begin
+    If v.o.otag = okDict Then d := TPyDict(v.o) Else d := v.o.idict;
+    For i := 0 To d.nent - 1 Do Begin
+     If sent >= 64 Then Break;
+     If d.ent[i].key.k = vkNull Then Continue;
+     If v.o.otag = okObj Then Begin
+      Try
+       key := StrVal(d.ent[i].key);
+      Except
+       key := '?';
+      End;
+     End
+     Else key := DbgRepr(d.ent[i].key);
+     kv := d.ent[i].val;
+     StrCat(outp, 'C'#9 + DbgClean(key, 60) + #9 + DbgTypeName(kv) + #9 +
+      DbgRepr(kv) + #10);
+     Inc(sent);
+    End;
+   End;
+  okSet: Begin
+    st := TPySet(v.o);
+    For i := 0 To High(st.tab) Do Begin
+     If sent >= 64 Then Break;
+     If (st.tab[i].key.k = vkNull) Or (st.tab[i].key.k = vkDummy) Then
+      Continue;
+     kv := st.tab[i].key;
+     StrCat(outp, 'C'#9'{' + IntToStr(sent) + '}'#9 + DbgTypeName(kv) + #9 +
+      DbgRepr(kv) + #10);
+     Inc(sent);
+    End;
+   End;
+ End;
+End;
+
+Function DbgLocals(fs: TFrame): TPyDict;
+Begin
+ Try
+  Result := FrameLocalsDict(fs);
+ Except
+  Result := Nil;
+ End;
+End;
+
+{ evalue expr dans le cadre fs ; ok = False si exception }
+Function DbgEval(fs: TFrame; Const expr: AnsiString; Var ok: Boolean;
+ Var err: AnsiString): TVal;
+Var
+ code: TPyCode;
+ l: TPyDict;
+Begin
+ ok := False;
+ err := '';
+ Result := vNone;
+ Try
+  code := CompileSafe(expr, '<espion>', 1);
+  l := DbgLocals(fs);
+  If l = Nil Then l := fs.globals;
+  Result := RunCodeObject(code, fs.globals, l);
+  ok := True;
+ Except
+  ok := False;
+  err := DbgExcText;
+ End;
+End;
+
+Procedure DbgDump(f: TFrame; sel: Integer; Const reason: AnsiString);
+Var
+ outp, nm, er: AnsiString;
+ fr, fs: TFrame;
+ i, nv, t: Integer;
+ l, g: TPyDict;
+ v: TVal;
+ ok: Boolean;
+Begin
+ { attendre que PYDEV ait lu l'arret precedent (au plus 5 s) }
+ t := 0;
+ While FileExists(DbgPrefix + '.RDY') And (t < 125) Do Begin
+  Sleep(40);
+  Inc(t);
+ End;
+ outp := 'S'#9 + reason + #9 + IntToStr(LineForFrame(f)) + #9 +
+  IntToStr(sel) + #9 + f.code.filename + #10;
+ fr := f;
+ fs := f;
+ i := 0;
+ While (fr <> Nil) And (i < 64) Do Begin
+  If fr.code <> Nil Then Begin
+   StrCat(outp, 'F'#9 + IntToStr(i) + #9 + IntToStr(LineForFrame(fr)) + #9 +
+    DbgClean(fr.code.name, 40) + #9 + fr.code.filename + #10);
+   If i = sel Then fs := fr;
+  End;
+  fr := fr.back;
+  Inc(i);
+ End;
+ g := fs.globals;
+ l := DbgLocals(fs);
+ nv := 0;
+ If (l <> Nil) And (l <> g) Then
+  For i := 0 To l.nent - 1 Do Begin
+   If nv >= 200 Then Break;
+   If l.ent[i].key.k = vkNull Then Continue;
+   Try
+    nm := StrVal(l.ent[i].key);
+   Except
+    nm := '';
+   End;
+   v := l.ent[i].val;
+   If DbgShowVar(nm, v, False) Then Begin
+    DbgAddVar(outp, 'L', nm, v);
+    Inc(nv);
+   End;
+  End;
+ If g <> Nil Then
+  For i := 0 To g.nent - 1 Do Begin
+   If nv >= 200 Then Break;
+   If g.ent[i].key.k = vkNull Then Continue;
+   Try
+    nm := StrVal(g.ent[i].key);
+   Except
+    nm := '';
+   End;
+   v := g.ent[i].val;
+   If DbgShowVar(nm, v, True) Then Begin
+    DbgAddVar(outp, 'G', nm, v);
+    Inc(nv);
+   End;
+  End;
+ For i := 0 To DbgNW - 1 Do Begin
+  v := DbgEval(fs, DbgWatch[i], ok, er);
+  If ok Then nm := DbgRepr(v) Else nm := '<' + DbgClean(er, 150) + '>';
+  StrCat(outp, 'W'#9 + DbgClean(DbgWatch[i], 80) + #9 + nm + #10);
+ End;
+ StrCat(outp, 'E'#10);
+ DbgWriteFile(DbgPrefix + '.OUT', outp);
+ DbgWriteFile(DbgPrefix + '.RDY', '');
+End;
+
+Procedure DbgStop(f: TFrame; Const reason: AnsiString);
+Var
+ sel, r: Integer;
+Begin
+ Try
+  OutFlush;
+ Except
+ End;
+ sel := 0;
+ While True Do Begin
+  Try
+   DbgDump(f, sel, reason);
+  Except
+  End;
+  r := 0;
+  While r = 0 Do Begin
+   While Not FileExists(DbgPrefix + '.CGO') Do Sleep(40);
+   r := DbgReadCmd(sel);
+  End;
+  If r = 1 Then Break;
+ End;
+ DbgDepth := DbgDepthOf(f);
+End;
+
+Procedure DbgLine(f: TFrame; ip: Integer);
+Var
+ co: TPyCode;
+ k, ln, i, sel, d: Integer;
+ stop, ok, ret: Boolean;
+ reason, er: AnsiString;
+ v: TVal;
+Begin
+ If DbgBusy Then Exit;
+ co := f.code;
+ If co.dbgFile = '' Then DbgPrepare(co);
+ { retour d'une fonction du fichier dans son appelant : les pas a pas
+   s'arretent sur la ligne de l'appel (au milieu de la ligne) }
+ ret := False;
+ If f <> DbgLastF Then Begin
+  d := DbgDepthOf(f);
+  ret := (d < DbgLastD) And DbgLastUser;
+  DbgLastF := f;
+  DbgLastD := d;
+  DbgLastUser := co.dbgFile[1] <> '*';
+ End;
+ If co.dbgFile[1] = '*' Then Exit;
+ k := ip Shr 1;
+ If k > High(co.dbgTab) Then Exit;
+ ln := co.dbgTab[k];
+ If ret And (DbgMode >= 1) And (DbgMode <= 3) Then Begin
+  f.dbgPrev := ip;
+  ln := ln Shr 1;
+  DbgBusy := True;
+  Try
+   stop := (DbgMode = 1) Or (d <= DbgDepth);
+   If (DbgMode = 3) And (d >= DbgDepth) Then stop := False;
+   If stop Then DbgStop(f, 'pas');
+  Except
+  End;
+  DbgBusy := False;
+  Exit;
+ End;
+ If ((ln And 1) = 0) And (ip >= f.dbgPrev) Then Begin
+  f.dbgPrev := ip;
+  Exit;
+ End;
+ f.dbgPrev := ip;
+ ln := ln Shr 1;
+ DbgBusy := True;
+ Try
+  { points d'arret ou espions changes pendant l'execution }
+  Inc(DbgPoll);
+  If DbgPoll >= 200 Then Begin
+   DbgPoll := 0;
+   If FileExists(DbgPrefix + '.CGO') Then Begin
+    sel := 0;
+    If DbgReadCmd(sel) = 1 Then DbgDepth := DbgDepthOf(f);
+   End;
+  End;
+  stop := False;
+  reason := '';
+  Case DbgMode Of
+   1: stop := True;
+   2: stop := DbgDepthOf(f) <= DbgDepth;
+   3: stop := DbgDepthOf(f) < DbgDepth;
+   4: stop := (ln = DbgCurLine) And (co.dbgFile = DbgCurFile);
+  End;
+  If stop Then reason := 'pas';
+  er := '';
+  For i := 0 To DbgNBp - 1 Do
+   If (DbgBpLine[i] = ln) And (DbgBpFile[i] = co.dbgFile) Then Begin
+    If DbgBpCond[i] = '' Then ok := True
+    Else Begin
+     v := DbgEval(f, DbgBpCond[i], ok, er);
+     { une condition fausse ne s'arrete pas ; une condition en erreur
+       s'arrete (comme les autres debogueurs) }
+     If ok Then ok := IsTrue(v) Else Begin ok := True; er := 'condition'; End;
+    End;
+    If ok Then Begin
+     stop := True;
+     If er = 'condition' Then reason := er Else reason := 'arret';
+     Break;
+    End;
+   End;
+  If stop Then DbgStop(f, reason);
+ Except
+ End;
+ DbgBusy := False;
+End;
+
+{ -X pydevdbg=PREFIXE }
+Procedure DbgInit(Const prefix: AnsiString);
+Var
+ sel: Integer;
+Begin
+ DbgPrefix := prefix;
+ DbgOn := True;
+ DbgMode := 0;
+ DbgDepth := 0;
+ sel := 0;
+ If FileExists(DbgPrefix + '.CGO') Then DbgReadCmd(sel);
 End;
 
 Procedure FileWriteStr(f: TPyFile; Const s: AnsiString);
@@ -46041,6 +46687,9 @@ Begin
   If p > 0 Then DictSetItem(xd, VStr(Copy(Opts.xopts[i], 1, p - 1)),
    VStr(Copy(Opts.xopts[i], p + 1, Length(Opts.xopts[i]))))
   Else DictSetItem(xd, VStr(Opts.xopts[i]), vTrue);
+  { demande 227 : debogueur de Python Developer }
+  If Copy(Opts.xopts[i], 1, 9) = 'pydevdbg=' Then
+   DbgInit(Copy(Opts.xopts[i], 10, Length(Opts.xopts[i])));
  End;
  fl := NewTuple(16);
  fl.items[0] := VInt(Ord(Opts.optD));

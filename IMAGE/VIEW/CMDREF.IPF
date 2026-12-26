@@ -1388,6 +1388,16 @@ CPPC [options] source.cpp [autres sources]
 :pd.sans contr&oc.les &ag. l'ex&ea.cution
 :pt.:hp2./V, /TIME:ehp2.
 :pd.d&ea.tails des &ea.tapes, dur&ea.e de chaque &ea.tape
+:pt.:hp2.--turbocpp:ehp2.
+:pd.extensions de Turbo C++ 3.0 (EDI Zero Turbo C++, TC) &colon. near, far, huge, cdecl, pascal, interrupt, _cs, _ds..., asm, __TURBOC__ = 0x0300, conio.h, dos.h, bios.h, mem.h, alloc.h, process.h ; cible DOS &colon. pseudo-registres _AX.._DH, _CS, _DS, _FLAGS..., geninterrupt, fonctions interrupt
+:pt.:hp2./MODEL&colon.T|S|M|C|L|H:ehp2.
+:pd.mod&eg.le de m&ea.moire (macros __TINY__..., avec --turbocpp)
+:pt.:hp2./ANSIKW, /NESTED:ehp2.
+:pd.mots cl&ea.s ANSI seuls, commentaires imbriqu&ea.s (avec --turbocpp)
+:pt.:hp2./PASCAL, /OVERLAY:ehp2.
+:pd.macros __PASCAL__, __OVERLAY__ (avec --turbocpp)
+:pt.:hp2./CPU&colon.86|186|286|386:ehp2.
+:pd.processeur (macro __CPPC_CPU__, avec --turbocpp)
 :eparml.
 :p.:hp7.Description:ehp7.
 :p.Compilateur C++ (C++98/03 et une bonne partie de C++11 &colon. auto, lambdas, for sur un intervalle, enum class, constexpr...) pour OS/2, Windows et DOS ; il compile aussi le C. Biblioth&eg.ques C et C++ int&ea.gr&ea.es &colon. iostream, fstream, sstream, string, vector, list, map, set, algorithm... Plusieurs sources sont compil&ea.s et li&ea.s ensemble. Exemples dans C&colon.\CPP.
@@ -1397,7 +1407,7 @@ CPPC BONJOUR.CPP
 CPPC /T&colon.WIN PRINCIP.CPP GEOM.CPP
 :exmp.
 :p.Tapez :hp2.CPPC /?:ehp2. pour l'aide compl&eg.te.
-:p.Voir aussi : :link reftype=hd refid=C_CSC.CSC:elink., :link reftype=hd refid=C_COBOLC.COBOLC:elink..
+:p.Voir aussi : :link reftype=hd refid=C_TC.TC:elink., :link reftype=hd refid=C_CSC.CSC:elink., :link reftype=hd refid=C_COBOLC.COBOLC:elink..
 :h2 res=155 id=C_CREATEDD.CREATEDD
 :i1.CREATEDD
 :p.:hp2.CREATEDD:ehp2. (commande externe)
@@ -2723,6 +2733,33 @@ PSCRIPT 08FONCT.PSC
 PSCRIPT 10ARGS.PSC un deux
 :exmp.
 :p.Tapez :hp2.PSCRIPT /?:ehp2. pour l'aide compl&eg.te.
+:h2 res=3623 id=C_POWER.POWER
+:i1.POWER
+:i1.alimentation
+:i1.APM
+:p.:hp2.POWER:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+POWER [ADV&colon.MAX | ADV&colon.MIN | ADV&colon.OFF | ADV&colon.REG | ADV&colon.STD]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.(aucun):ehp2.
+:pd.affiche l'&ea.tat de la gestion de l'alimentation
+:pt.:hp2.ADV&colon.MAX:ehp2.
+:pd.aucune &ea.conomie &colon. le processeur n'est plus arr&ec.t&ea. au repos
+:pt.:hp2.ADV&colon.MIN:ehp2.
+:pd.processeur arr&ec.t&ea. au repos et &ea.cran &ea.teint apr&eg.s 5 minutes sans clavier ni souris
+:pt.:hp2.ADV&colon.OFF:ehp2.
+:pd.&ea.teindre l'ordinateur (comme SHUTDOWN /S)
+:pt.:hp2.ADV&colon.REG:ehp2.
+:pd.valeur par d&ea.faut &colon. processeur arr&ec.t&ea. (HLT) d&eg.s que toutes les t&ac.ches attendent
+:pt.:hp2.ADV&colon.STD:ehp2.
+:pd.comme REG &colon. OS2-Zero n'a pas de pilote APM
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Portage de POWER de MSDOS-0, avec les m&ec.mes param&eg.tres. Le r&ea.glage est gard&ea. par le noyau jusqu'au red&ea.marrage et partag&ea. avec l'objet Gestion de l'alimentation du dossier Configuration du syst&eg.me. Sans param&eg.tre, POWER affiche le r&ea.glage, l'&ea.conomie d'&ea.nergie (active ou non), le temps de repos du processeur mesur&ea. sur une seconde, l'extinction de l'&ea.cran, l'APM (absent) et ce que d&ea.clarent les tables ACPI. Il n'y a pas de mise en veille.
+:p.Voir aussi : :link reftype=hd refid=C_SHUTDOWN.SHUTDOWN:elink..
 :h2 res=196 id=C_PYTHON3.PYTHON3
 :i1.PYTHON3
 :i1.Python
@@ -2743,6 +2780,8 @@ PYTHON3 [option] ... [-c cmd | -m module | fichier | -] [arguments]
 :pd.sans les messages de version au d&ea.marrage
 :pt.:hp2.-V:ehp2.
 :pd.version
+:pt.:hp2.-X pydevdbg=PREFIXE:ehp2.
+:pd.d&ea.bogueur pas &ag. pas de Python Developer &colon. points d'arr&ec.t, pile, variables et espions &ea.chang&ea.s par les fichiers PREFIXE.CMD et PREFIXE.OUT (demande 227)
 :eparml.
 :p.:hp7.Description:ehp7.
 :p.Interpr&ea.teur Python 3. Sans fichier, PYTHON3 ouvre la boucle interactive (>>>).
@@ -2926,6 +2965,51 @@ SHARE [/F&colon.espace] [/L&colon.verrous]
 :eparml.
 :p.:hp7.Description:ehp7.
 :p.Active le contr&oc.le du partage des fichiers dans le noyau &colon. modes de partage d'OS/2 pour tous les syst&eg.mes de fichiers (et les sessions DOS), espace des noms et nombre de r&ea.gions verrouill&ea.es limit&ea.s. Sans param&eg.tre, affiche l'&ea.tat et les fichiers ouverts.
+:h2 res=3622 id=C_SHUTDOWN.SHUTDOWN
+:i1.SHUTDOWN
+:i1.arr&ec.t de l'ordinateur
+:i1.red&ea.marrage
+:p.:hp2.SHUTDOWN:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+SHUTDOWN [/S | /R | /L | /A | /W] [/T&colon.n | now | +m | hh&colon.mm] [/F] [/Y] [/C "texte"]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.(aucun):ehp2.
+:pd.demande &odq.Voulez-vous fermer l'ordinateur (O/N) ?&cdq. ; seul O (ou Y) arr&ec.te l'ordinateur
+:pt.:hp2./S:ehp2. (-h, -P)
+:pd.arr&ec.ter l'ordinateur (mise hors tension)
+:pt.:hp2./R:ehp2. (-r)
+:pd.red&ea.marrer l'ordinateur
+:pt.:hp2./L:ehp2.
+:pd.fermer la session &colon. les programmes ouverts sont arr&ec.t&ea.s (pas le bureau ni le LaunchPad)
+:pt.:hp2./A:ehp2. (-c)
+:pd.annuler l'arr&ec.t programm&ea. par un autre SHUTDOWN /T (dans une autre fen&ec.tre)
+:pt.:hp2./W:ehp2. (-w)
+:pd.&ea.crire seulement les fichiers sur les disques, sans arr&ec.ter
+:pt.:hp2./T&colon.n:ehp2. (/T n, -t n)
+:pd.attendre n secondes (0 &ag. 86400) avant l'action ; &Ea.chap (ou A) annule le compte &ag. rebours
+:pt.:hp2.now, +m, hh&colon.mm:ehp2.
+:pd.tout de suite, dans m minutes, &ag. l'heure indiqu&ea.e
+:pt.:hp2./F:ehp2.
+:pd.forcer &colon. pas de confirmation, le compte &ag. rebours ne s'annule plus au clavier
+:pt.:hp2./Y:ehp2. (/Q)
+:pd.ne pas demander de confirmation
+:pt.:hp2./C "texte":ehp2.
+:pd.message affich&ea. avant l'action
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Ferme l'ordinateur par le m&ec.me chemin que l'objet Arr&ec.t du bureau &colon. les fichiers sont &ea.crits (DosShutdown, puis les tampons de tous les volumes), puis l'alimentation est coup&ea.e par l'ACPI (&ea.tat S5). Si elle ne peut pas l'&ec.tre, SHUTDOWN indique que l'ordinateur peut &ec.tre &ea.teint. Une action explicite (/S, /R, /L) s'ex&ea.cute sans confirmation.
+:p.Codes de sortie &colon. 0 fait, 1 annul&ea. ou impossible, 2 param&eg.tre incorrect. L'aide est en anglais avec SET LANGUAGE=EN.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+SHUTDOWN
+SHUTDOWN /R
+SHUTDOWN /S /T&colon.60 /C "Sauvegarde terminee"
+SHUTDOWN /A
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_POWER.POWER:elink..
 :h2 res=202 id=C_SORT.SORT
 :i1.SORT
 :p.:hp2.SORT:ehp2. (commande externe)
@@ -3200,6 +3284,35 @@ SYS /IMG&colon.DOS.IMG /INFO
 :exmp.
 :p.Tapez :hp2.SYS /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_FORMAT.FORMAT:elink., :link reftype=hd refid=C_DISKPC.DISKPC:elink., :link reftype=hd refid=C_UNDISKPC.UNDISKPC:elink., :link reftype=hd refid=C_FDISK.FDISK:elink..
+:h2 res=3228 id=C_TC.TC
+:i1.TC
+:i1.Zero Turbo C++
+:i1.EDI C++
+:p.:hp2.TC:ehp2. (commande externe) &colon. Zero Turbo C++
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+TC [fichier...|projet.PRJ] [/TEST] [/?]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=12 break=fit compact.
+:pt.:hp2.fichier:ehp2.
+:pd.sources ouverts dans des fen&ec.tres d'&ea.dition (.CPP ajout&ea. si le nom n'a pas d'extension)
+:pt.:hp2.projet.PRJ:ehp2.
+:pd.ouvre le projet (fen&ec.tre Projet)
+:pt.:hp2./TEST:ehp2.
+:pd.essais automatiques (r&ea.sultats sur COM1)
+:pt.:hp2./?:ehp2.
+:pd.aide de la ligne de commande, sans ouvrir l'EDI
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Environnement de d&ea.veloppement int&ea.gr&ea. C/C++ en mode texte, &ag. la fa&cc.on de Turbo C++ 3.0 &colon. plein &ea.cran ou fen&ec.tre OS/2, barre de menus (Syst&eg.me, Fichier, &Ea.diter, Chercher, Ex&ea.cuter, Compiler, D&ea.boguer, Projet, Options, Fen&ec.tre, Aide), &ea.diteur avec coloration du C/C++, blocs, recherche et remplacement, fen&ec.tres Messages, Sortie, Espions, Projet, aide par liens (langage, extensions de Turbo C++, en-t&ec.tes, biblioth&eg.que).
+:p.Il compile avec CPPC.EXE et l'option --turbocpp (mots r&ea.serv&ea.s et extensions de Turbo C++ 3.0) pour les cibles DOS (pseudo-registres _AX..., geninterrupt, asm, fonctions interrupt, conio.h, dos.h), Windows et OS/2 (Options, Application). Ctrl+F9 compile et ex&ea.cute, Alt+F9 compile, F9 Make ; les erreurs vont dans la fen&ec.tre Messages. F7 et F8 ouvrent Zero Turbo Debugger (TD) pour les cibles OS/2 et Windows. Configuration TCCONFIG.TC, bureau TC.DSK, projets .PRJ ; exemples dans C&colon.\TCPP.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+TC C&colon.\TCPP\BONJOUR.CPP
+TC C&colon.\TCPP\DEMO.PRJ
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_CPPC.CPPC:elink., :link reftype=hd refid=C_TD.TD:elink..
 :h2 res=290 id=C_TD.TD
 :i1.TD
 :i1.Zero Turbo Debugger

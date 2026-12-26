@@ -48,6 +48,9 @@
       /V, /TIME      details et duree des etapes
       /MAP, /LIST    (caches) carte nom.MAP ; listage nom.LST (IR et code)
       /?, /H         aide
+      --turbocpp     extensions de Turbo C++ 3.0 (voir Mode Turbo C++),
+                     avec /MODEL:T|S|M|C|L|H, /ANSIKW, /NESTED, /PASCAL,
+                     /OVERLAY, /CPU:86|186|286|386
     Plusieurs sources sont des unites de traduction liees ensemble
     (fonctions et variables globales partagees, inline et templates
     fusionnes). Extensions .CPP .CC .CXX .C (un .C est compile en C++),
@@ -165,6 +168,59 @@
     qui utilisent cout, cin, endl, string... (style des exemples de
     DEV-COOLS) compilent aussi : les noms de std sont cherches en dernier
     recours.
+
+  Mode Turbo C++ (--turbocpp, demande 228)
+  ----------------------------------------
+    Option utilisee par l'EDI Zero Turbo C++ (TC.EXE) : CPPC accepte alors
+    les extensions de Turbo C++ 3.0. Sans --turbocpp, rien ne change (les
+    en-tetes de ce mode sont caches et les mots ci-dessous restent des
+    noms ordinaires).
+    - Mots reserves : near, far, huge, cdecl, pascal, _cs, _ds, _es, _ss,
+      _seg, _export, _loadds, _saveregs, _fastcall (aussi en _x et __x)
+      sont acceptes et ignores (tous les pointeurs du code DOS de CPPC sont
+      deja longs, segment:decalage) ; /ANSIKW ne garde que les formes
+      _x et __x. interrupt : fonction d'interruption (cible DOS).
+    - Macros : __TURBOC__ et __TCPLUSPLUS__ = 0x0300, __TINY__ ...
+      __HUGE__ selon /MODEL (defaut __SMALL__), __CDECL__ ou __PASCAL__
+      (/PASCAL), __OVERLAY__, __CPPC_CPU__ (/CPU), _Windows (cible WIN).
+    - Nombres de l'assembleur dans le source : 0FFh (hexadecimal) et
+      0101b (binaire). /NESTED : commentaires imbriques.
+    - Cible DOS seulement :
+      pseudo-registres _AX _BX _CX _DX _SI _DI _DS _ES _FLAGS (16 bits),
+      _AL _AH _BL _BH _CL _CH _DL _DH (8 bits) : variables d'une image des
+      registres (32 octets de la BSS, TcRegsB) ; _CS _SS _SP _BP lisent
+      les vrais registres. geninterrupt(n) et __int__(n) chargent les
+      registres depuis l'image, executent INT n (instruction modifiee en
+      place : n quelconque) et rangent registres et indicateurs dans
+      l'image.
+      Assembleur en ligne (asm, _asm, __asm ; une instruction jusqu'au
+      point-virgule ou a la fin de la ligne, ou un bloc entre accolades) :
+      8086/80186 et 80286 sans le mode protege, prefixes, db/dw/dd,
+      byte/word/dword ptr, seg:, offset et seg, variables du C (locales
+      [bp+n], globales, var.membre), appel d'une fonction (call far),
+      sauts vers les etiquettes du C (pas d'etiquette dans l'asm, comme
+      Turbo C++). Avant chaque instruction asm les registres viennent de
+      l'image, apres ils y retournent : _AX lu apres asm mov ax,... rend
+      la valeur. Pas de FPU (f...), pas d'instructions 32 bits.
+      Fonctions interrupt : un relais isr$nom empile les registres
+      (ax bx cx dx es ds si di bp), passe a la fonction les parametres
+      (bp, di, si, ds, es, dx, cx, bx, ax, ip, cs, flags) de Turbo C++,
+      recopie ceux qu'elle a modifies, puis IRET ; le pointeur d'une telle
+      fonction (setvect) est celui du relais ; l'appel d'un pointeur de
+      fonction interrupt (ancien gestionnaire) empile les indicateurs.
+      En-tetes : conio.h (BIOS INT 10h et 16h), dos.h (REGS, SREGS,
+      int86, int86x, intdos, intr, segread, getvect, setvect, MK_FP,
+      FP_SEG, FP_OFF, peek, poke, inportb, outportb, sound, nosound,
+      delay, disable, enable, getdate, gettime), bios.h, mem.h, alloc.h,
+      process.h.
+    - Cibles OS/2 et Windows (code 32 bits) : pseudo-registres,
+      geninterrupt, asm et interrupt donnent une erreur claire (reserve a
+      la cible DOS) ; conio.h passe par les sequences ANSI de la console
+      (getch lit l'entree standard), dos.h garde delay, sleep, getdate,
+      gettime.
+    - Les modeles de memoire (/MODEL) ne changent que les macros : le code
+      DOS de CPPC est toujours celui d'un modele large (pointeurs longs,
+      un segment de code par fonction).
 
   Organisation du source
   ----------------------
@@ -618,6 +674,16 @@ Type
 Var
   Opt : TOptions;
 
+  { --turbocpp : extensions de Turbo C++ 3.0 (voir l'en-tete, section
+    "Mode Turbo C++") ; sans ce parametre, rien ne change }
+  TcMode : Boolean;
+  TcModel : Char;              { T S M C L H (macros __SMALL__...) }
+  TcAnsiKw, TcNested, TcPascal, TcOverlay, TcDll : Boolean;
+  TcCpu : LongInt;             { 86, 186, 286, 386 }
+  TcRegsB : LongInt;           { DOS : image des pseudo-registres (zone a zero) }
+  TcIntrCnt : LongInt;         { noms declares avec interrupt }
+  TcIntrN : Array[1..128] Of LongInt;
+
 { ==================================================================== }
 { Fichiers sources                                                     }
 { ==================================================================== }
@@ -979,7 +1045,8 @@ End;
 { ==================================================================== }
 
 Const
-  CPPLIB_COUNT = 1544;
+  CPPLIB_COUNT = 1648;
+  CPPLIB_TCPP_BASE = 1544;   { entrees avant les en-tetes de --turbocpp }
   CPPLIB_LINES : Array[1..CPPLIB_COUNT] Of String[240] = (
     '%%HEADER __cppc.h'#10'// Support d''execution de CPPC : couche du systeme (DOSCALLS sous OS/2,'#10'// KERNEL32 sous Windows, INT 21h sous MS-DOS, appels Linux pour les'#10,
     '// essais), tas, arguments, sortie du programme, exceptions, RTTI et'#10'// routines appelees par le code produit. Inclus avant chaque unite.'#10'#ifndef __CPPC_H'#10'#define __CPPC_H'#10,
@@ -2524,7 +2591,113 @@ Const
     '  template <class T, size_t N> inline bool operator==(const array<T, N>& a, const array<T, N>& b) { for (size_t i = 0; i < N; i++) if (!(a[i] == b[i])) return false; return true; }'#10,
     '  template <class T, size_t N> inline bool operator!=(const array<T, N>& a, const array<T, N>& b) { return !(a == b); }'#10,
     '  template <class T, size_t N> inline bool operator<(const array<T, N>& a, const array<T, N>& b)'#10'  {'#10,
-    '    for (size_t i = 0; i < N; i++) { if (a[i] < b[i]) return true; if (b[i] < a[i]) return false; }'#10'    return false;'#10'  }'#10'}'#10'#endif'#10
+    '    for (size_t i = 0; i < N; i++) { if (a[i] < b[i]) return true; if (b[i] < a[i]) return false; }'#10'    return false;'#10'  }'#10'}'#10'#endif'#10,
+    { --turbocpp : en-tetes de Turbo C++ }
+    '%%HEADER __tcpp.h'#10'// <__tcpp.h> : support de --turbocpp (extensions de Turbo C++ 3.0),'#10'// inclus avant chaque unite avec --turbocpp. Les pseudo-registres _AX...'#10,
+    '// _FLAGS sont declares par le compilateur (image des registres) ; _CS'#10'// _SS _BP _SP se lisent ici ; geninterrupt et __int__ executent une'#10'// interruption sur l''image des registres.'#10,
+    '#ifndef __CPPC_TCPP_H'#10'#define __CPPC_TCPP_H'#10'#if defined(__MSDOS__)'#10'extern "C" {'#10'__intrinsic("GENINT") void __tc_genint(int n);'#10'__intrinsic("TCCS") unsigned __tc_cs();'#10,
+    '__intrinsic("TCSS") unsigned __tc_ss();'#10'__intrinsic("TCDS") unsigned __tc_ds();'#10'__intrinsic("TCBP") unsigned __tc_bp();'#10'__intrinsic("TCSP") unsigned __tc_sp();'#10'}'#10,
+    '#define geninterrupt(n) __tc_genint(n)'#10'#define __int__(n) __tc_genint(n)'#10'#define _CS ((unsigned short)__tc_cs())'#10'#define _SS ((unsigned short)__tc_ss())'#10,
+    '#define _BP ((unsigned short)__tc_bp())'#10'#define _SP ((unsigned short)__tc_sp())'#10'#endif'#10'#endif'#10'%%HEADER dos.h'#10,
+    '// <dos.h> de Turbo C++ (--turbocpp) : registres, interruptions, memoire'#10'// et ports (cible DOS) ; delay, sleep, getdate, gettime (toutes cibles).'#10'#ifndef __CPPC_DOS_H'#10,
+    '#define __CPPC_DOS_H'#10'extern "C" {'#10'struct WORDREGS { unsigned short ax, bx, cx, dx, si, di, cflag, flags; };'#10'struct BYTEREGS { unsigned char al, ah, bl, bh, cl, ch, dl, dh; };'#10,
+    'union REGS { struct WORDREGS x; struct BYTEREGS h; };'#10'struct SREGS { unsigned short es, cs, ss, ds; };'#10,
+    'struct REGPACK { unsigned short r_ax, r_bx, r_cx, r_dx, r_bp, r_si, r_di, r_ds, r_es, r_flags; };'#10'struct date { int da_year; char da_day; char da_mon; };'#10,
+    'struct time { unsigned char ti_min, ti_hour, ti_hund, ti_sec; };'#10'#define FA_RDONLY 0x01'#10'#define FA_HIDDEN 0x02'#10'#define FA_SYSTEM 0x04'#10'#define FA_LABEL 0x08'#10,
+    '#define FA_DIREC 0x10'#10'#define FA_ARCH 0x20'#10'void delay(unsigned ms) { __os_sleep(ms); }'#10'unsigned sleep(unsigned s) { __os_sleep(s * 1000); return 0; }'#10'void getdate(struct date* d)'#10,
+    '{'#10'  int t[8];'#10'  __os_datetime(t);'#10'  d->da_year = t[0]; d->da_mon = (char)t[1]; d->da_day = (char)t[2];'#10'}'#10'void gettime(struct time* p)'#10'{'#10'  int t[8];'#10,
+    '  __os_datetime(t);'#10'  p->ti_hour = (unsigned char)t[3]; p->ti_min = (unsigned char)t[4];'#10'  p->ti_sec = (unsigned char)t[5]; p->ti_hund = (unsigned char)(t[6] / 10);'#10'}'#10,
+    '#if defined(__MSDOS__)'#10'#ifndef MK_FP'#10'#define MK_FP(s, o) ((void*)(((unsigned long)(unsigned short)(s) << 16) | (unsigned short)(o)))'#10'#endif'#10,
+    '#define FP_SEG(p) ((unsigned short)((unsigned long)(void*)(p) >> 16))'#10'#define FP_OFF(p) ((unsigned short)((unsigned long)(void*)(p)))'#10,
+    'int peek(unsigned s, unsigned o) { return (short)__peekw(MK_FP(s, o)); }'#10'char peekb(unsigned s, unsigned o) { return (char)__peekb(MK_FP(s, o)); }'#10,
+    'void poke(unsigned s, unsigned o, int v) { __pokew(MK_FP(s, o), (unsigned)v & 0xFFFF); }'#10'void pokeb(unsigned s, unsigned o, char v) { __pokeb(MK_FP(s, o), (unsigned char)v); }'#10,
+    'void segread(struct SREGS* s)'#10'{'#10'  s->cs = _CS; s->ss = _SS; s->ds = (unsigned short)__tc_ds(); s->es = (unsigned short)__tc_ds();'#10'}'#10,
+    'int int86x(int n, union REGS* in, union REGS* out, struct SREGS* sr)'#10'{'#10'  _AX = in->x.ax; _BX = in->x.bx; _CX = in->x.cx; _DX = in->x.dx;'#10,
+    '  _SI = in->x.si; _DI = in->x.di; _DS = sr->ds; _ES = sr->es;'#10'  __tc_genint(n);'#10'  out->x.ax = _AX; out->x.bx = _BX; out->x.cx = _CX; out->x.dx = _DX;'#10,
+    '  out->x.si = _SI; out->x.di = _DI; out->x.flags = _FLAGS; out->x.cflag = _FLAGS & 1;'#10'  sr->ds = _DS; sr->es = _ES;'#10'  _DS = (unsigned short)__tc_ds();'#10'  return out->x.ax;'#10'}'#10,
+    'int int86(int n, union REGS* in, union REGS* out)'#10'{'#10'  struct SREGS s;'#10'  segread(&s);'#10'  return int86x(n, in, out, &s);'#10'}'#10,
+    'int intdos(union REGS* in, union REGS* out) { return int86(0x21, in, out); }'#10'int intdosx(union REGS* in, union REGS* out, struct SREGS* s) { return int86x(0x21, in, out, s); }'#10,
+    'void intr(int n, struct REGPACK* p)'#10'{'#10'  _AX = p->r_ax; _BX = p->r_bx; _CX = p->r_cx; _DX = p->r_dx; _SI = p->r_si; _DI = p->r_di;'#10'  _DS = p->r_ds; _ES = p->r_es;'#10'  __tc_genint(n);'#10,
+    '  p->r_ax = _AX; p->r_bx = _BX; p->r_cx = _CX; p->r_dx = _DX; p->r_si = _SI; p->r_di = _DI;'#10'  p->r_ds = _DS; p->r_es = _ES; p->r_flags = _FLAGS;'#10'  _DS = (unsigned short)__tc_ds();'#10'}'#10,
+    'typedef void (*__tc_isr)(...);'#10'__tc_isr getvect(int n)'#10'{'#10'  union REGS r; struct SREGS s;'#10'  segread(&s);'#10'  r.h.ah = 0x35; r.h.al = (unsigned char)n;'#10,
+    '  int86x(0x21, &r, &r, &s);'#10'  return (__tc_isr)MK_FP(s.es, r.x.bx);'#10'}'#10'void setvect(int n, __tc_isr isr)'#10'{'#10'  union REGS r; struct SREGS s;'#10'  segread(&s);'#10,
+    '  r.h.ah = 0x25; r.h.al = (unsigned char)n;'#10'  r.x.dx = FP_OFF(isr); s.ds = FP_SEG(isr);'#10'  int86x(0x21, &r, &r, &s);'#10'}'#10'#define _dos_getvect getvect'#10'#define _dos_setvect setvect'#10,
+    'unsigned char inportb(int port)'#10'{'#10'  unsigned char v;'#10'  asm mov dx, word ptr port'#10'  asm in al, dx'#10'  asm mov v, al'#10'  return v;'#10'}'#10'int inport(int port)'#10'{'#10,
+    '  unsigned short v;'#10'  asm mov dx, word ptr port'#10'  asm in ax, dx'#10'  asm mov v, ax'#10'  return v;'#10'}'#10'void outportb(int port, unsigned char v)'#10'{'#10,
+    '  asm mov dx, word ptr port'#10'  asm mov al, v'#10'  asm out dx, al'#10'}'#10'void outport(int port, int v)'#10'{'#10'  asm mov dx, word ptr port'#10'  asm mov ax, word ptr v'#10,
+    '  asm out dx, ax'#10'}'#10'#define inp(p) inportb(p)'#10'#define outp(p, v) outportb(p, v)'#10'void disable() { asm cli }'#10'void enable() { asm sti }'#10'void sound(unsigned f)'#10'{'#10,
+    '  if (f < 19) f = 19;'#10'  unsigned d = (unsigned)(1193180UL / f);'#10'  outportb(0x43, 0xB6);'#10'  outportb(0x42, (unsigned char)(d & 255));'#10'  outportb(0x42, (unsigned char)(d >> 8));'#10,
+    '  outportb(0x61, (unsigned char)(inportb(0x61) | 3));'#10'}'#10'void nosound() { outportb(0x61, (unsigned char)(inportb(0x61) & 0xFC)); }'#10,
+    'int getdisk() { union REGS r; r.h.ah = 0x19; intdos(&r, &r); return r.h.al; }'#10'int setdisk(int d) { union REGS r; r.h.ah = 0x0E; r.h.dl = (unsigned char)d; intdos(&r, &r); return r.h.al; }'#10,
+    'unsigned _psp_seg() { union REGS r; r.h.ah = 0x62; intdos(&r, &r); return r.x.bx; }'#10'#define _psp (_psp_seg())'#10'#endif'#10'}'#10'#endif'#10'%%HEADER conio.h'#10,
+    '// <conio.h> de Turbo C++ (--turbocpp) : ecran texte et clavier. Cible'#10'// DOS : BIOS (INT 10h, INT 16h) et memoire video ; OS/2 et Windows :'#10,
+    '// sequences ANSI de la console (getch lit l''entree standard).'#10'#ifndef __CPPC_CONIO_H'#10'#define __CPPC_CONIO_H'#10'#include <stdio.h>'#10'#include <stdarg.h>'#10'extern "C" {'#10,
+    'enum COLORS { BLACK, BLUE, GREEN, CYAN, RED, MAGENTA, BROWN, LIGHTGRAY, DARKGRAY,'#10'  LIGHTBLUE, LIGHTGREEN, LIGHTCYAN, LIGHTRED, LIGHTMAGENTA, YELLOW, WHITE };'#10'#define BLINK 128'#10,
+    'enum text_modes { LASTMODE = -1, BW40 = 0, C40 = 1, BW80 = 2, C80 = 3, MONO = 7, C4350 = 64 };'#10'#define _NOCURSOR 0'#10'#define _SOLIDCURSOR 1'#10'#define _NORMALCURSOR 2'#10,
+    'struct text_info {'#10'  unsigned char winleft, wintop, winright, winbottom;'#10'  unsigned char attribute, normattr, currmode, screenheight, screenwidth, curx, cury;'#10'};'#10,
+    'int directvideo = 1;'#10'int _wscroll = 1;'#10'int __tc_wl = 1, __tc_wt = 1, __tc_wr = 80, __tc_wb = 25;'#10,
+    'int __tc_attr = 7, __tc_norm = 7, __tc_init = 0, __tc_cols = 80, __tc_rows = 25, __tc_unget = -1;'#10'#if defined(__MSDOS__)'#10'#ifndef MK_FP'#10,
+    '#define MK_FP(s, o) ((void*)(((unsigned long)(unsigned short)(s) << 16) | (unsigned short)(o)))'#10'#endif'#10'unsigned short __tc_cr[9];'#10,
+    'void __tc_bios(int n, unsigned ax, unsigned bx, unsigned cx, unsigned dx)'#10'{'#10'  __tc_cr[0] = (unsigned short)ax; __tc_cr[1] = (unsigned short)bx;'#10,
+    '  __tc_cr[2] = (unsigned short)cx; __tc_cr[3] = (unsigned short)dx;'#10'  __tc_cr[4] = 0; __tc_cr[5] = 0;'#10'  __tc_cr[6] = (unsigned short)__tc_ds(); __tc_cr[7] = __tc_cr[6];'#10,
+    '  __intr(n, __tc_cr);'#10'}'#10'void __tc_conio_init()'#10'{'#10'  if (__tc_init) return;'#10'  __tc_init = 1;'#10'  __tc_cols = __peekw((void*)0x0040004A) & 0xFFFF;'#10,
+    '  if (__tc_cols < 40 || __tc_cols > 132) __tc_cols = 80;'#10'  __tc_rows = (__peekb((void*)0x00400084) & 255) + 1;'#10'  if (__tc_rows < 25 || __tc_rows > 60) __tc_rows = 25;'#10,
+    '  __tc_wr = __tc_cols; __tc_wb = __tc_rows;'#10'  __tc_bios(0x10, 0x0800, 0, 0, 0);'#10'  __tc_attr = (__tc_cr[0] >> 8) & 255;'#10'  if (__tc_attr == 0) __tc_attr = 7;'#10,
+    '  __tc_norm = __tc_attr;'#10'}'#10'void __tc_flush() { fflush(stdout); }'#10'int __tc_curpos() { __tc_bios(0x10, 0x0300, 0, 0, 0); return __tc_cr[3]; }'#10,
+    'void __tc_setpos(int x, int y) { __tc_bios(0x10, 0x0200, 0, 0, ((y - 1) << 8) | (x - 1)); }'#10'void __tc_scroll(int up, int n, int t, int b)'#10'{'#10,
+    '  __tc_bios(0x10, (up ? 0x0600 : 0x0700) | n, __tc_attr << 8, ((t - 1) << 8) | (__tc_wl - 1), ((b - 1) << 8) | (__tc_wr - 1));'#10'}'#10,
+    'int wherex() { __tc_conio_init(); return (__tc_curpos() & 255) + 2 - __tc_wl; }'#10'int wherey() { __tc_conio_init(); return (__tc_curpos() >> 8) + 2 - __tc_wt; }'#10'void gotoxy(int x, int y)'#10,
+    '{'#10'  __tc_conio_init();'#10'  if (x < 1 || y < 1 || x > __tc_wr - __tc_wl + 1 || y > __tc_wb - __tc_wt + 1) return;'#10'  __tc_flush();'#10'  __tc_setpos(__tc_wl + x - 1, __tc_wt + y - 1);'#10,
+    '}'#10'void clrscr()'#10'{'#10'  __tc_conio_init(); __tc_flush();'#10'  __tc_scroll(1, 0, __tc_wt, __tc_wb);'#10'  __tc_setpos(__tc_wl, __tc_wt);'#10'}'#10'int putch(int c)'#10'{'#10,
+    '  __tc_conio_init();'#10'  int p = __tc_curpos();'#10'  int x = (p & 255) + 1, y = (p >> 8) + 1;'#10'  if (c == ''\n'') y++;'#10'  else if (c == ''\r'') x = __tc_wl;'#10,
+    '  else if (c == ''\b'') { if (x > __tc_wl) x--; }'#10'  else if (c == 7) __tc_bios(0x10, 0x0E07, 0, 0, 0);'#10'  else {'#10'    __tc_bios(0x10, 0x0900 | (c & 255), __tc_attr, 1, 0);'#10'    x++;'#10,
+    '    if (x > __tc_wr) { x = __tc_wl; y++; }'#10'  }'#10'  if (y > __tc_wb) { y = __tc_wb; if (_wscroll) __tc_scroll(1, 1, __tc_wt, __tc_wb); }'#10'  __tc_setpos(x, y);'#10'  return c & 255;'#10'}'#10,
+    'void clreol()'#10'{'#10'  __tc_conio_init(); __tc_flush();'#10'  int p = __tc_curpos();'#10'  int n = __tc_wr - (p & 255);'#10'  if (n > 0) __tc_bios(0x10, 0x0920, __tc_attr, n, 0);'#10'}'#10,
+    'void delline() { __tc_conio_init(); __tc_scroll(1, 1, (__tc_curpos() >> 8) + 1, __tc_wb); }'#10'void insline() { __tc_conio_init(); __tc_scroll(0, 1, (__tc_curpos() >> 8) + 1, __tc_wb); }'#10,
+    'int getch()'#10'{'#10'  if (__tc_unget >= 0) { int c = __tc_unget; __tc_unget = -1; return c; }'#10'  static int __tc_ext = -1;'#10,
+    '  if (__tc_ext >= 0) { int c = __tc_ext; __tc_ext = -1; return c; }'#10'  __tc_flush();'#10'  __tc_bios(0x16, 0, 0, 0, 0);'#10'  int c = __tc_cr[0] & 255;'#10,
+    '  if (c == 0 || c == 0xE0) { __tc_ext = (__tc_cr[0] >> 8) & 255; c = 0; }'#10'  return c;'#10'}'#10'int kbhit()'#10'{'#10'  if (__tc_unget >= 0) return 1;'#10'  __tc_flush();'#10,
+    '  __tc_bios(0x16, 0x0100, 0, 0, 0);'#10'  return (__tc_cr[8] & 0x40) == 0;'#10'}'#10'void _setcursortype(int t)'#10'{'#10'  unsigned cx = 0x0607;'#10,
+    '  if (t == _NOCURSOR) cx = 0x2000; else if (t == _SOLIDCURSOR) cx = 0x0007;'#10'  __tc_bios(0x10, 0x0100, 0, cx, 0);'#10'}'#10'void textmode(int m)'#10'{'#10'  if (m == LASTMODE) m = C80;'#10,
+    '  if (m == C4350) m = C80;'#10'  __tc_bios(0x10, m & 255, 0, 0, 0);'#10'  __tc_init = 0; __tc_wl = 1; __tc_wt = 1;'#10'  __tc_conio_init();'#10'}'#10,
+    'int gettext(int l, int t, int r, int b, void* dst)'#10'{'#10'  __tc_conio_init();'#10'  unsigned short* v = (unsigned short*)MK_FP(0xB800, 0);'#10'  unsigned short* d = (unsigned short*)dst;'#10,
+    '  for (int y = t; y <= b; y++) for (int x = l; x <= r; x++) *d++ = v[(y - 1) * __tc_cols + x - 1];'#10'  return 1;'#10'}'#10'int puttext(int l, int t, int r, int b, void* src)'#10'{'#10,
+    '  __tc_conio_init();'#10'  unsigned short* v = (unsigned short*)MK_FP(0xB800, 0);'#10'  unsigned short* s = (unsigned short*)src;'#10,
+    '  for (int y = t; y <= b; y++) for (int x = l; x <= r; x++) v[(y - 1) * __tc_cols + x - 1] = *s++;'#10'  return 1;'#10'}'#10'#else'#10'void __tc_conio_init() { __tc_init = 1; }'#10,
+    'int __tc_x = 1, __tc_y = 1;'#10'void __tc_esc(const char* s) { fputs(s, stdout); }'#10'void gotoxy(int x, int y)'#10'{'#10,
+    '  if (x < 1 || y < 1 || x > __tc_wr - __tc_wl + 1 || y > __tc_wb - __tc_wt + 1) return;'#10'  __tc_x = x; __tc_y = y;'#10'  printf("\x1b[%d;%dH", __tc_wt + y - 1, __tc_wl + x - 1);'#10'}'#10,
+    'int wherex() { return __tc_x; }'#10'int wherey() { return __tc_y; }'#10'void clrscr()'#10'{'#10'  if (__tc_wl == 1 && __tc_wt == 1 && __tc_wr == 80 && __tc_wb == 25) __tc_esc("\x1b[2J");'#10,
+    '  else for (int y = 1; y <= __tc_wb - __tc_wt + 1; y++) {'#10'    printf("\x1b[%d;%dH", __tc_wt + y - 1, __tc_wl);'#10'    for (int x = __tc_wl; x <= __tc_wr; x++) putchar('' '');'#10'  }'#10,
+    '  gotoxy(1, 1);'#10'}'#10'int putch(int c)'#10'{'#10'  putchar(c);'#10'  if (c == ''\n'') __tc_y++; else if (c == ''\r'') __tc_x = 1; else __tc_x++;'#10'  return c & 255;'#10'}'#10,
+    'void clreol() { __tc_esc("\x1b[K"); }'#10'void delline() { }'#10'void insline() { }'#10'int getch()'#10'{'#10'  if (__tc_unget >= 0) { int c = __tc_unget; __tc_unget = -1; return c; }'#10,
+    '  fflush(stdout);'#10'  unsigned char c = 0;'#10'  if (__os_read(0, &c, 1) <= 0) return -1;'#10'  return c;'#10'}'#10'int kbhit() { return 1; }'#10'void _setcursortype(int t) { }'#10,
+    'void textmode(int m) { }'#10'#endif'#10'int ungetch(int c) { __tc_unget = c & 255; return c; }'#10'int getche() { int c = getch(); if (c > 0) putch(c); return c; }'#10'void __tc_sgr()'#10'{'#10,
+    '#if !defined(__MSDOS__)'#10'  static const int a[8] = { 0, 4, 2, 6, 1, 5, 3, 7 };'#10,
+    '  printf("\x1b[0;%d;%d%sm", 30 + a[__tc_attr & 7], 40 + a[(__tc_attr >> 4) & 7], (__tc_attr & 8) ? ";1" : "");'#10'#endif'#10'}'#10,
+    'void textattr(int a) { __tc_conio_init(); __tc_attr = a & 255; __tc_sgr(); }'#10'void textcolor(int c) { __tc_conio_init(); __tc_attr = (__tc_attr & 0x70) | (c & 0x8F); __tc_sgr(); }'#10,
+    'void textbackground(int c) { __tc_conio_init(); __tc_attr = (__tc_attr & 0x8F) | ((c & 7) << 4); __tc_sgr(); }'#10'void highvideo() { __tc_conio_init(); __tc_attr |= 8; __tc_sgr(); }'#10,
+    'void lowvideo() { __tc_conio_init(); __tc_attr &= ~8; __tc_sgr(); }'#10'void normvideo() { __tc_conio_init(); __tc_attr = __tc_norm; __tc_sgr(); }'#10'void window(int l, int t, int r, int b)'#10,
+    '{'#10'  __tc_conio_init();'#10'  if (l < 1 || t < 1 || r > __tc_cols || b > __tc_rows || l > r || t > b) return;'#10'  __tc_wl = l; __tc_wt = t; __tc_wr = r; __tc_wb = b;'#10'  gotoxy(1, 1);'#10,
+    '}'#10'int cputs(const char* s)'#10'{'#10'  int c = 0;'#10'  __tc_conio_init();'#10'#if defined(__MSDOS__)'#10'  __tc_flush();'#10'#endif'#10'  while (*s) { c = *s++; putch(c); }'#10'  return c;'#10,
+    '}'#10'int cprintf(const char* fmt, ...)'#10'{'#10'  char b[512];'#10'  va_list ap;'#10'  va_start(ap, fmt);'#10'  int n = vsnprintf(b, sizeof(b), fmt, ap);'#10'  va_end(ap);'#10'  cputs(b);'#10,
+    '  return n;'#10'}'#10'char* cgets(char* s)'#10'{'#10'  int max = (unsigned char)s[0], n = 0;'#10'  for (;;) {'#10'    int c = getch();'#10'    if (c == ''\r'' || c == ''\n'' || c < 0) break;'#10,
+    '    if (c == 8) { if (n > 0) { n--; putch(8); putch('' ''); putch(8); } continue; }'#10'    if (n < max - 1 && c >= '' '') { s[2 + n++] = (char)c; putch(c); }'#10'  }'#10,
+    '  s[1] = (char)n; s[2 + n] = 0;'#10'  return s + 2;'#10'}'#10'void gettextinfo(struct text_info* r)'#10'{'#10'  __tc_conio_init();'#10,
+    '  r->winleft = __tc_wl; r->wintop = __tc_wt; r->winright = __tc_wr; r->winbottom = __tc_wb;'#10'  r->attribute = __tc_attr; r->normattr = __tc_norm; r->currmode = C80;'#10,
+    '  r->screenheight = __tc_rows; r->screenwidth = __tc_cols;'#10'  r->curx = wherex(); r->cury = wherey();'#10'}'#10'}'#10'#endif'#10'%%HEADER bios.h'#10,
+    '// <bios.h> de Turbo C++ (--turbocpp) : clavier, imprimante, equipement,'#10'// memoire, horloge (cible DOS)'#10'#ifndef __CPPC_BIOS_H'#10'#define __CPPC_BIOS_H'#10'#include <dos.h>'#10,
+    'extern "C" {'#10'#if defined(__MSDOS__)'#10'int bioskey(int cmd)'#10'{'#10'  union REGS r;'#10'  r.h.ah = (unsigned char)cmd;'#10'  int86(0x16, &r, &r);'#10,
+    '  if (cmd == 1) return (r.x.flags & 0x40) ? 0 : (r.x.ax ? r.x.ax : -1);'#10'  if (cmd == 2) return r.h.al;'#10'  return r.x.ax;'#10'}'#10,
+    'int biosequip() { union REGS r; int86(0x11, &r, &r); return r.x.ax; }'#10'int biosmemory() { union REGS r; int86(0x12, &r, &r); return r.x.ax; }'#10'int biosprint(int cmd, int abyte, int port)'#10,
+    '{'#10'  union REGS r;'#10'  r.h.ah = (unsigned char)cmd; r.h.al = (unsigned char)abyte; r.x.dx = (unsigned short)port;'#10'  int86(0x17, &r, &r);'#10'  return r.h.ah;'#10'}'#10,
+    'long biostime(int cmd, long t)'#10'{'#10'  union REGS r;'#10'  r.h.ah = (unsigned char)cmd; r.x.cx = (unsigned short)(t >> 16); r.x.dx = (unsigned short)t;'#10'  int86(0x1A, &r, &r);'#10,
+    '  return ((long)r.x.cx << 16) | r.x.dx;'#10'}'#10'#endif'#10'}'#10'#endif'#10'%%HEADER mem.h'#10'// <mem.h> de Turbo C++ : fonctions de memoire (voir <string.h>)'#10'#ifndef __CPPC_MEM_H'#10,
+    '#define __CPPC_MEM_H'#10'#include <string.h>'#10'extern "C" {'#10'void movmem(const void* s, void* d, unsigned n) { memmove(d, s, n); }'#10,
+    'void setmem(void* d, unsigned n, char v) { memset(d, v, n); }'#10'}'#10'#endif'#10'%%HEADER alloc.h'#10'// <alloc.h> de Turbo C++ : allocation (voir <stdlib.h>) ; tas long (far)'#10,
+    '#ifndef __CPPC_ALLOC_H'#10'#define __CPPC_ALLOC_H'#10'#include <stdlib.h>'#10'#define farmalloc(n) malloc(n)'#10'#define farcalloc(n, s) calloc(n, s)'#10'#define farrealloc(p, n) realloc(p, n)'#10,
+    '#define farfree(p) free(p)'#10'#define farcoreleft() 0x7FFFFFFFUL'#10'#define coreleft() 0xFFFFU'#10'#endif'#10'%%HEADER process.h'#10'// <process.h> de Turbo C++ : fin du programme, commandes'#10,
+    '#ifndef __CPPC_PROCESS_H'#10'#define __CPPC_PROCESS_H'#10'#include <stdlib.h>'#10'#endif'#10
+    { fin des en-tetes de Turbo C++ }
   );
 { ==================================================================== }
 { Partie 2 - Lexeur et preprocesseur C++                               }
@@ -2802,7 +2975,7 @@ End;
 
 { saute les blancs, commentaires et continuations ; met a jour LxBOL/LxSpace }
 Procedure LxSkip;
-Var C : LongInt;
+Var C, Depth : LongInt;
 Begin
   While LxPos < LxEnd Do
   Begin
@@ -2833,6 +3006,24 @@ Begin
         End;
         Inc(LxPos);
       End;
+      LxSpace := True;
+    End
+    Else If (C = Ord('/')) And (LxCh(1) = Ord('*')) And TcMode And TcNested Then
+    Begin
+      { --turbocpp /NESTED : commentaires imbriques (option de Turbo C++) }
+      Inc(LxPos, 2);
+      Depth := 1;
+      While (LxPos < LxEnd) And (Depth > 0) Do
+      Begin
+        If (LxB^[LxPos] = Ord('*')) And (LxCh(1) = Ord('/')) Then Begin Dec(Depth); Inc(LxPos, 2); End
+        Else If (LxB^[LxPos] = Ord('/')) And (LxCh(1) = Ord('*')) Then Begin Inc(Depth); Inc(LxPos, 2); End
+        Else
+        Begin
+          If LxB^[LxPos] = 10 Then Begin Inc(LxLine); LxLineStart := LxPos + 1; End;
+          Inc(LxPos);
+        End;
+      End;
+      If Depth > 0 Then LxErrAt(LxPos, 'commentaire non termin' + #130);
       LxSpace := True;
     End
     Else If (C = Ord('/')) And (LxCh(1) = Ord('*')) Then
@@ -2941,6 +3132,28 @@ Begin
   End;
   T^.Sp := TextPool.Len; T^.SpLen := LxPos - Start;
   For I := Start To LxPos - 1 Do BufB(TextPool, LxB^[I]);
+  { --turbocpp : nombres de l'assembleur en ligne, 0FFh (hexadecimal) et
+    0101b (binaire) }
+  If TcMode And Not HexF And (Length(S) >= 2) And ((S[Length(S)] = 'h') Or (S[Length(S)] = 'H') Or
+    (S[Length(S)] = 'b') Or (S[Length(S)] = 'B')) Then
+  Begin
+    If (S[Length(S)] = 'h') Or (S[Length(S)] = 'H') Then Base := 16 Else Base := 2;
+    V := 0; Ovf := True;
+    For I := 1 To Length(S) - 1 Do
+    Begin
+      D := HexVal(Ord(S[I]));
+      If (D < 0) Or (D >= Base) Then Ovf := False;
+      If Ovf Then V := V * Base + D;
+    End;
+    If Ovf And (V <= $FFFFFFFF) Then
+    Begin
+      T^.K := T_INT;
+      If V <= $7FFFFFFF Then Sfx := LT_INT Else Sfx := LT_UINT;
+      T^.N := IntAdd(V);
+      T^.F := T^.F Or (Sfx Shl 8);
+      Exit;
+    End;
+  End;
   If Not HexF Then
   Begin
     For I := 1 To Length(S) Do
@@ -3434,6 +3647,7 @@ Var
   HdrName : Array[1..MAX_HDR] Of String[40];
   HdrStart, HdrStop, HdrLine, HdrLineEnd : Array[1..MAX_HDR] Of LongInt;
   LibText : TBuf;              { texte de la bibliotheque (fichier 0) }
+  TcFirstHdr : LongInt;        { premier en-tete reserve a --turbocpp (__tcpp.h) }
   OnceCnt : LongInt;
   OnceKey : Array[1..MAX_ONCE] Of String[127];
   { sources lus (chemin -> tampon) }
@@ -3461,7 +3675,13 @@ Var I : LongInt; L : String;
 Begin
   L := LoStr(Nm);
   FindHdr := 0;
-  For I := 1 To HdrCnt Do If HdrName[I] = L Then Begin FindHdr := I; Exit; End;
+  For I := 1 To HdrCnt Do If HdrName[I] = L Then
+  Begin
+    { en-tetes de Turbo C++ (conio.h, dos.h...) : seulement avec --turbocpp }
+    If (TcFirstHdr > 0) And (I >= TcFirstHdr) And Not TcMode Then Exit;
+    FindHdr := I;
+    Exit;
+  End;
 End;
 
 { numero de fichier d'un chemin (lu une seule fois) }
@@ -4593,6 +4813,8 @@ Begin
   End;
   For K := LastHdr + 1 To HdrCnt Do Begin HdrStop[K] := LibText.Len; HdrLineEnd[K] := Ln + 1; End;
   SrcLines[0] := Ln;
+  TcFirstHdr := 0;
+  For K := 1 To HdrCnt Do If HdrName[K] = '__tcpp.h' Then TcFirstHdr := K;
 End;
 
 { ---------------- macros predefinies ---------------- }
@@ -4624,6 +4846,26 @@ Begin
     PL_WIN32 : Begin DefineText('_WIN32', '1'); DefineText('WIN32', '1'); DefineText('__WIN32__', '1'); End;
     PL_DOS : Begin DefineText('__MSDOS__', '1'); DefineText('MSDOS', '1'); DefineText('__DOS__', '1'); DefineText('_DOS', '1'); End;
     PL_LINUX : Begin DefineText('__linux__', '1'); DefineText('__unix__', '1'); End;
+  End;
+  If TcMode Then
+  Begin
+    { --turbocpp : macros de Turbo C++ 3.0 }
+    DefineText('__TURBOC__', '0x0300');
+    DefineText('__TCPLUSPLUS__', '0x0300');
+    DefineText('__CPPC_TCPP__', '1');
+    Case TcModel Of
+      'T' : DefineText('__TINY__', '1');
+      'M' : DefineText('__MEDIUM__', '1');
+      'C' : DefineText('__COMPACT__', '1');
+      'L' : DefineText('__LARGE__', '1');
+      'H' : DefineText('__HUGE__', '1');
+    Else
+      DefineText('__SMALL__', '1');
+    End;
+    If TcPascal Then DefineText('__PASCAL__', '1') Else DefineText('__CDECL__', '1');
+    If TcOverlay Then DefineText('__OVERLAY__', '1');
+    If Opt.Platform = PL_WIN32 Then DefineText('_Windows', '1');
+    If TcCpu >= 186 Then DefineText('__CPPC_CPU__', IStr(TcCpu));
   End;
   DefineBuiltin('__FILE__', 1);
   DefineBuiltin('__LINE__', 2);
@@ -4668,12 +4910,98 @@ Begin
   End;
 End;
 
-Procedure ConvertTokens(T : PPTok);
-Var K, N, F : LongInt; P : PPTok; Wide : Boolean;
+{ --turbocpp : noms declares avec le modificateur interrupt }
+Function TcIsIntr(N : LongInt) : Boolean;
+Var I : LongInt;
 Begin
+  TcIsIntr := False;
+  For I := 1 To TcIntrCnt Do If TcIntrN[I] = N Then Begin TcIsIntr := True; Exit; End;
+End;
+
+Procedure TcAddIntr(N : LongInt);
+Begin
+  If TcIsIntr(N) Or (TcIntrCnt >= 128) Then Exit;
+  Inc(TcIntrCnt);
+  TcIntrN[TcIntrCnt] := N;
+End;
+
+{ --turbocpp : modificateurs de Turbo C++ sans effet sur le code de CPPC
+  (tous les pointeurs de la cible DOS sont deja longs ; une seule
+  convention d'appel) : near far huge cdecl pascal _cs _ds _es _ss _seg
+  _export _loadds _saveregs _fastcall, et leurs formes _x et __x }
+Function TcDropWord(Const W : String) : Boolean;
+Var U : String;
+
+  Function In1(Const X : String) : Boolean;
+  Begin
+    In1 := (X = 'near') Or (X = 'far') Or (X = 'huge') Or (X = 'cdecl') Or (X = 'pascal');
+  End;
+
+  Function In2(Const X : String) : Boolean;
+  Begin
+    In2 := (X = 'cs') Or (X = 'ds') Or (X = 'es') Or (X = 'ss') Or (X = 'seg') Or (X = 'export') Or
+      (X = 'loadds') Or (X = 'saveregs') Or (X = 'fastcall');
+  End;
+
+Begin
+  { sans les mots cles ANSI (/ANSIKW) : seules les formes _x et __x }
+  If In1(W) Then Begin TcDropWord := Not TcAnsiKw; Exit; End;
+  U := '';
+  If Copy(W, 1, 2) = '__' Then U := Copy(W, 3, 255)
+  Else If Copy(W, 1, 1) = '_' Then U := Copy(W, 2, 255);
+  TcDropWord := (U <> '') And (In1(U) Or In2(U));
+End;
+
+Function TcIntrWord(Const W : String) : Boolean;
+Begin
+  TcIntrWord := (W = '_interrupt') Or (W = '__interrupt') Or ((W = 'interrupt') And Not TcAnsiKw);
+End;
+
+{ nom inconnu : avec --turbocpp et une cible OS/2 ou Windows, les noms
+  propres a MS-DOS de Turbo C++ recoivent un message explicite }
+Function TcUnknown(Name : LongInt) : String;
+Var W : String;
+Begin
+  W := NameOf(Name);
+  TcUnknown := 'nom inconnu : ' + W;
+  If Not TcMode Or (Opt.Platform = PL_DOS) Then Exit;
+  If (W = '_AX') Or (W = '_BX') Or (W = '_CX') Or (W = '_DX') Or (W = '_SI') Or (W = '_DI') Or (W = '_BP') Or
+    (W = '_SP') Or (W = '_CS') Or (W = '_DS') Or (W = '_ES') Or (W = '_SS') Or (W = '_FLAGS') Or (W = '_AL') Or
+    (W = '_AH') Or (W = '_BL') Or (W = '_BH') Or (W = '_CL') Or (W = '_CH') Or (W = '_DL') Or (W = '_DH') Then
+    TcUnknown := 'pseudo-registre ' + W + ' : r' + #130 + 'serv' + #130 + ' ' + #133 + ' la cible DOS (/T:DOS)'
+  Else If (W = 'geninterrupt') Or (W = '__int__') Or (W = 'int86') Or (W = 'int86x') Or (W = 'intdos') Or
+    (W = 'intdosx') Or (W = 'getvect') Or (W = 'setvect') Or (W = 'peek') Or (W = 'peekb') Or (W = 'poke') Or
+    (W = 'pokeb') Or (W = 'inportb') Or (W = 'outportb') Or (W = 'inport') Or (W = 'outport') Or (W = 'MK_FP') Or
+    (W = 'FP_SEG') Or (W = 'FP_OFF') Or (W = 'segread') Or (W = 'biosprint') Or (W = 'bioskey') Or
+    (W = 'biosequip') Or (W = 'biosmemory') Or (W = 'sound') Or (W = 'nosound') Or (W = 'disable') Or (W = 'enable') Then
+    TcUnknown := W + ' : fonction de Turbo C++ r' + #130 + 'serv' + #130 + 'e ' + #133 + ' la cible DOS (/T:DOS)';
+End;
+
+Procedure ConvertTokens(T : PPTok);
+Var K, N, F : LongInt; P : PPTok; Wide, TcPend : Boolean; W : String;
+Begin
+  TcPend := False;
   While T^.K <> T_EOF Do
   Begin
     K := T^.K; N := T^.N; F := T^.F;
+    If (K = T_ID) And TcMode Then
+    Begin
+      { --turbocpp : mots reserves de Turbo C++ }
+      W := NameOf(N);
+      If TcDropWord(W) Then Begin T := T^.Next; Continue; End;
+      If TcIntrWord(W) Then
+      Begin
+        If Opt.Platform <> PL_DOS Then
+          ErrorAt(T^.Ln, T^.Cl, 'interrupt : fonctions d''interruption r' + #130 + 'serv' + #130 + 'es ' + #133 + ' la cible DOS (/T:DOS)');
+        TcPend := True;
+        T := T^.Next;
+        Continue;
+      End;
+      If (W = '_asm') Or (W = '__asm') Then Begin N := K_ASM - KW_FIRST; K := K_ASM; End
+      Else If (N >= 1) And (N <= KW_COUNT) Then
+      Else If TcPend Then Begin TcAddIntr(N); TcPend := False; End
+      Else If TcIsIntr(N) And (T^.Next^.K = T_ID) Then TcAddIntr(T^.Next^.N);
+    End;
     If K = T_ID Then
     Begin
       If (N >= 1) And (N <= KW_COUNT) Then K := KW_FIRST + N
@@ -4792,6 +5120,7 @@ Begin
     sources qui utilisent cout/cin sans l'inclure (comme CPP86) }
   BufInit(Pre);
   BufStr(Pre, '#include <__cppc.h>'#10);
+  If TcMode Then BufStr(Pre, '#include <__tcpp.h>'#10);
   If MentionsStreams(F) Then BufStr(Pre, '#include <iostream>'#10);
   L := LexBuffer(Pre.P, 0, Pre.Len, 1, 0);
   Body := LexSrcFile(F);
@@ -4893,8 +5222,13 @@ Const
   IR_CALLIMP = 54; IR_PUSHBIG = 55; IR_UNBOXCHK = 56; IR_DUP2 = 57;
   IR_ENTRYOS = 58; IR_ELEMAM = 59; IR_NEWARRM = 60; IR_SPACE = 61;
   IR_LDFN = 62; IR_CALLFN = 63; IR_MEMZERO = 64;
+  { --turbocpp, cible DOS seulement : assembleur en ligne et interruptions }
+  IR_ASMB = 65;     { octets AsmPool[A..A+B[ d'une instruction asm }
+  IR_ASMJ = 66;     { saut asm vers l'etiquette A (B : 0 jmp, 1..16 jcc, 17..20 loop) }
+  IR_TCREG = 67;    { A = 0 : registres <- image ; A = 1 : image <- registres }
+  IR_CALLPI = 68;   { comme IR_CALLP, precede de PUSHF (fonction interrupt) }
 
-  IR_NAMES : Array[0..64] Of String[10] = (
+  IR_NAMES : Array[0..68] Of String[10] = (
     'NOP', 'LINE', 'LABEL', 'JMP', 'JT', 'JF', 'JCMP', 'PUSHI', 'PUSHL',
     'PUSHR', 'PUSHDATA', 'PUSHBSS', 'PUSHFN', 'PUSHVT', 'PUSHTI', 'LDLOC',
     'STLOC', 'LDLOCA', 'LDIND', 'STIND', 'LDFLD', 'STFLD', 'LDBSS', 'STBSS',
@@ -4903,7 +5237,7 @@ Const
     'NEWOBJ', 'NEWARR', 'BOX', 'INTR', 'TRYENTER', 'TRYLEAVE', 'CATCH',
     'CALLFIN', 'RETFIN', 'GUARD', 'STRUCTFLD', 'ALLOCD', 'SWITCH', 'CALLIMP',
     'PUSHBIG', 'UNBOXCHK', 'DUP2', 'ENTRYOS', 'ELEMAM', 'NEWARRM', 'SPACE',
-    'LDFN', 'CALLFN', 'MEMZERO');
+    'LDFN', 'CALLFN', 'MEMZERO', 'ASMB', 'ASMJ', 'TCREG', 'CALLPI');
 
   { sortes de valeurs }
   VK_NONE = 0; VK_I4 = 1; VK_I8 = 2; VK_R8 = 3; VK_ST = 4;
@@ -4932,6 +5266,7 @@ Type
 Var
   IR : PIRArr;
   IRCnt, IRCap : LongInt;
+  AsmPool : TBuf;           { --turbocpp : octets des instructions asm (IR_ASMB) }
   NoEmit : LongInt;
   LabelCnt : LongInt;
   LastLine : LongInt;
@@ -4968,6 +5303,8 @@ End;
 Const
   FK_SUB = 1; FK_ELAB = 2; FK_ENTRY = 8; FK_RT = 11; FK_THUNK = 12;
   FK_ADJ = 13;      { ajustement de this (Frame octets) puis saut vers Target }
+  FK_ITHUNK = 14;   { --turbocpp, DOS : entree d'une fonction interrupt (Target :
+                      corps, Frame : nombre de parametres registres) }
 
 Type
   TFunc = Record
@@ -4981,6 +5318,8 @@ Type
     Node : Pointer;         { (inutilise) }
     Region : Pointer;       { region de declaration (PRegion) }
     Level : LongInt;        { niveau d'imbrication (0 : bibliotheque) }
+    IntrFn : Boolean;       { --turbocpp : corps d'une fonction interrupt }
+    IThunk : LongInt;       { --turbocpp : entree d'interruption (FK_ITHUNK) }
   End;
   PFunc = ^TFunc;
   TFuncArr = Array[0..$FFFFF] Of PFunc;
@@ -5093,7 +5432,9 @@ Const
   INX_CALLFN = 46; INX_HALT = 47; INX_RETADDR = 48;
   INX_ISNAN = 51; INX_FMOD = 52; INX_SETHEAP = 53; INX_STARTADDR = 54; INX_COSWITCH = 55;
   INX_SCALER = 56; INX_SCALEX = 57; INX_INTR86 = 58; INX_SYSCALL = 59;
-  INX_LAST = 59;
+  INX_GENINT = 60; INX_TCCS = 61; INX_TCSS = 62; INX_TCDS = 63;   { --turbocpp, DOS }
+  INX_TCBP = 64; INX_TCSP = 65;
+  INX_LAST = 65;
 
   INX_NAMES : Array[1..INX_LAST] Of String[12] = (
     'PEEK', 'POKE', 'PEEKW', 'POKEW', 'PEEKB', 'POKEB', '', '',
@@ -5103,7 +5444,7 @@ Const
     '', '', '', '', '', '',
     'MEMSET', '', '', 'HASH8', 'CMPI4', 'CMPU4', 'CMPI8',
     'CMPU8', 'CMPR8', 'CALLFN', 'HALT', 'RETADDR', '', '', 'ISNAN',
-    'FMOD', 'SETHEAP', 'STARTUPADDR', 'COSWITCH', 'SCALEROUND', 'SCALEX', 'INTR', 'SYSCALL');
+    'FMOD', 'SETHEAP', 'STARTUPADDR', 'COSWITCH', 'SCALEROUND', 'SCALEX', 'INTR', 'SYSCALL', 'GENINT', 'TCCS', 'TCSS', 'TCDS', 'TCBP', 'TCSP');
 
 Function IntrinsicByName(Const S : String) : LongInt;
 Var I : LongInt; U : String;
@@ -5141,7 +5482,8 @@ Const
   RT_ULDIV = 7; RT_ULREM = 8; RT_D2L = 9; RT_D2UL = 10; RT_LMULOVF = 11;
   { 8086 (partie 9 bis) }
   RT_UDIV32 = 12; RT_SDIV32 = 13; RT_STKOVF = 14; RT_INTR = 15;
-  RT_LAST = 15;
+  RT_GENINT = 16;   { --turbocpp : interruption n sur l'image des registres }
+  RT_LAST = 16;
 
 Var
   RtFn : Array[1..RT_LAST] Of LongInt;
@@ -6593,7 +6935,7 @@ End;
 Function IRText(Var I : TIR) : String;
 Var S : String;
 Begin
-  If (I.Op >= 0) And (I.Op <= 64) Then S := IR_NAMES[I.Op] Else S := '?';
+  If (I.Op >= 0) And (I.Op <= 68) Then S := IR_NAMES[I.Op] Else S := '?';
   While Length(S) < 10 Do S := S + ' ';
   Case I.Op Of
     IR_LABEL : S := 'L' + IStr(I.A) + ':';
@@ -6872,6 +7214,19 @@ Procedure LabRef16(L : LongInt); Begin JPatAdd(CodeB.Len Or $20000000, L); CW(0)
 Procedure LabOfs16(L : LongInt); Begin JPatAdd(CodeB.Len Or $40000000, L); CW(0); End;
 Procedure Jmp86(L : LongInt); Begin CB($E9); LabRef16(L); End;
 Procedure Jcc86(CC, L : LongInt); Begin CB($70 + (CC Xor 1)); CB(3); Jmp86(L); End;
+
+{ --turbocpp : registres et indicateurs dans l'image des pseudo-registres
+  (_AX ... _FLAGS) a la fin d'une instruction asm }
+Procedure TcSave86;
+Begin
+  CB($9C);
+  OpZ($89, A_AX, TcRegsB); OpZ($89, A_BX, TcRegsB + 2);
+  OpZ($89, A_CX, TcRegsB + 4); OpZ($89, A_DX, TcRegsB + 6);
+  OpZ($89, A_SI, TcRegsB + 8); OpZ($89, A_DI, TcRegsB + 10);
+  OpZ($8C, SG_ES, TcRegsB + 14);
+  PpM(SG_DS, BA_ABS, TcRegsB + 16);
+  CB($FC);
+End;
 
 Procedure ResolveLabels86;
 Var I, P, L, Q : LongInt;
@@ -7794,6 +8149,20 @@ Begin
         LabDef(L2);
       End;
     INX_INTR86 : CallRt86(RT_INTR);
+    { --turbocpp : geninterrupt(n), lecture de CS SS DS BP SP }
+    INX_GENINT : CallRt86(RT_GENINT);
+    INX_TCCS, INX_TCSS, INX_TCDS :
+      Begin
+        Case Id Of
+          INX_TCCS : MovRSeg(A_AX, SG_CS);
+          INX_TCSS : MovRSeg(A_AX, SG_SS);
+        Else
+          MovRSeg(A_AX, SG_DS);
+        End;
+        Xor0(A_DX); Push32(A_AX, A_DX);
+      End;
+    INX_TCBP : Begin Xor0(A_DX); Push32(A_BP, A_DX); End;
+    INX_TCSP : Begin Mov16(A_AX, A_SP); Xor0(A_DX); Push32(A_AX, A_DX); End;
     INX_HALT : ;
   Else
     Fatal('intrinseque non traduite (8086) : ' + IStr(Id));
@@ -7803,7 +8172,7 @@ End;
 { ---------------- traduction d'une instruction IR ---------------- }
 
 Procedure GenIR86(Var I : TIR);
-Var N, K, F, Sz, L1 : LongInt;
+Var N, K, F, Sz, L1, Q : LongInt;
 Begin
   Case I.Op Of
     IR_NOP : ;
@@ -7821,7 +8190,9 @@ Begin
     IR_PUSHL, IR_PUSHR : Begin PushI32(I.B); PushI32(I.A); End;
     IR_PUSHDATA : PushFar(FX_DATA, I.A);
     IR_PUSHBSS : Begin CB($1E); MovI16(A_AX, I.A); Psh(A_AX); End;
-    IR_PUSHFN : PushFar(FX_FUNC, I.A);
+    IR_PUSHFN :
+      If Fn^[I.A]^.IThunk > 0 Then PushFar(FX_FUNC, Fn^[I.A]^.IThunk)   { fonction interrupt }
+      Else PushFar(FX_FUNC, I.A);
     IR_LDLOC : LoadMem86(SG_SS, BA_BP, I.A, I.B, I.C);
     IR_STLOC : StoreMem86(SG_SS, BA_BP, I.A, I.B, I.C);
     IR_LDLOCA : Begin Lea16(A_AX, BA_BP, I.A); CB($16); Psh(A_AX); End;
@@ -7871,6 +8242,72 @@ Begin
         OpZ($FF, 3, CallScrB);
         PushResult86(I.A);
       End;
+    IR_CALLPI :
+      Begin
+        { --turbocpp : appel d'une fonction interrupt par pointeur (pushf ; call far) }
+        PpM(SG_DS, BA_ABS, CallScrB); PpM(SG_DS, BA_ABS, CallScrB + 2);
+        CB($9C);
+        OpZ($FF, 3, CallScrB);
+        CB($FC);
+        PushResult86(I.A);
+      End;
+    IR_ASMB :
+      Begin
+        { B : longueur + mode de la correction * 65536 ; C : position de la
+          correction (-1 aucune) ; D : cible (donnee ou fonction).
+          Mode 1 : donnee globale (ES = segment de la donnee le temps de
+          l'instruction ; 5 : sans restaurer ES, LES) ; 2 : OFFSET ;
+          3 : SEG ; 4 : CALL fonction }
+        F := I.B Shr 16;
+        Sz := I.B And $FFFF;
+        If (F = 1) Or (F = 5) Then
+        Begin
+          If F = 1 Then CB($06);                  { push es }
+          CB($EB); CB(2);                         { jmp $+4 }
+          L1 := CodeB.Len;
+          FixW(FXW_HI + FX_DATA, I.D);            { dw segment de la donnee }
+          CB($2E); CB($FF); CB($36); CW(L1 - CurFnStart);   { push word cs:[dw] }
+          CB($07);                                { pop es }
+        End;
+        N := CodeB.Len;
+        For K := 0 To Sz - 1 Do CB(AsmPool.P^[I.A + K]);
+        If I.C >= 0 Then
+          Case F Of
+            1, 5, 2 : AddFix(False, N + I.C, FXW_LO + FX_DATA, I.D);
+            3 : AddFix(False, N + I.C, FXW_HI + FX_DATA, I.D);
+            4 : AddFix(False, N + I.C, FX_FUNC, I.D);
+          End;
+        If F = 1 Then CB($07);                    { pop es }
+      End;
+    IR_ASMJ :
+      { saut de l'assembleur vers une etiquette du C : les registres vont
+        d'abord dans l'image (comme a la fin d'une instruction asm), puis
+        saut long ; le saut conditionnel passe par-dessus si non pris }
+      Case I.B Of
+        0 : Begin TcSave86; Jmp86(I.A); End;
+        1..16 :
+          Begin
+            CB($70 + ((I.B - 1) Xor 1)); CB(0); Q := CodeB.Len;
+            TcSave86; Jmp86(I.A);
+            CodeB.P^[Q - 1] := CodeB.Len - Q;
+          End;
+      Else
+        { loop, loope, loopne, jcxz : saut court de 2 vers la sauvegarde,
+          sinon saut court par-dessus }
+        Case I.B Of 17 : CB($E2); 18 : CB($E1); 19 : CB($E0); Else CB($E3); End;
+        CB(2); CB($EB); CB(0); Q := CodeB.Len;
+        TcSave86; Jmp86(I.A);
+        CodeB.P^[Q - 1] := CodeB.Len - Q;
+      End;
+    IR_TCREG :
+      If I.A = 0 Then
+      Begin
+        OpZ($8B, A_AX, TcRegsB); OpZ($8B, A_BX, TcRegsB + 2);
+        OpZ($8B, A_CX, TcRegsB + 4); OpZ($8B, A_DX, TcRegsB + 6);
+        OpZ($8B, A_SI, TcRegsB + 8); OpZ($8B, A_DI, TcRegsB + 10);
+        OpZ($8E, SG_ES, TcRegsB + 14);
+      End
+      Else TcSave86;
     IR_RET :
       Begin
         Case I.B Of
@@ -7920,6 +8357,11 @@ Begin
         CB($FC);
         OpZ($89, A_BP, StartB + 12);
         OpZ($8C, SG_SS, StartB + 14);
+        If TcMode Then
+        Begin
+          OpZ($8C, SG_DS, TcRegsB + 12);         { image : DS et ES du programme }
+          OpZ($8C, SG_DS, TcRegsB + 14);
+        End;
       End;
     IR_MEMZERO :
       Begin
@@ -8203,6 +8645,42 @@ Begin
         Pp(A_DI); Pp(A_SI); CB($1F); Pp(A_BP);
         CB($CA); CW(8);
       End;
+    RT_GENINT :
+      Begin
+        { --turbocpp : [bp+6] numero de l'interruption ; registres pris dans
+          l'image TcRegsB (ax bx cx dx si di ds es indicateurs) et rendus
+          dans l'image ; le numero est ecrit dans l'instruction INT
+          (code modifiable en mode reel), apres un saut qui vide la file
+          d'instructions du processeur ; retf 4 }
+        Psh(A_BP); Mov16(A_BP, A_SP);
+        CB($1E); Psh(A_SI); Psh(A_DI);          { [bp-2] ds du programme }
+        OpX($8A, 0, SG_SS, BA_BP, 6);            { mov al, [bp+6] }
+        L1 := CodeB.Len;                         { mov cs:[INT+1], al (corrige plus bas) }
+        CB($2E); CB($A2); CW(0);
+        CB($EB); CB(0);                          { jmp $+2 }
+        OpZ($8B, A_AX, TcRegsB); OpZ($8B, A_BX, TcRegsB + 2);
+        OpZ($8B, A_CX, TcRegsB + 4); OpZ($8B, A_DX, TcRegsB + 6);
+        OpZ($8B, A_SI, TcRegsB + 8); OpZ($8B, A_DI, TcRegsB + 10);
+        PshM(SG_DS, BA_ABS, TcRegsB + 12);
+        OpZ($8E, SG_ES, TcRegsB + 14);           { mov es, [image+14] }
+        CB($1F);                                 { pop ds }
+        Psh(A_BP);
+        BufPutW(CodeB, L1 + 2, CodeB.Len - CurFnStart + 1);
+        CB($CD); CB(0);                          { int n }
+        Pp(A_BP);
+        CB($9C); CB($1E); Psh(A_AX);             { pushf ; push ds ; push ax }
+        OpX($8B, A_AX, SG_SS, BA_BP, -2);
+        MovSegR(SG_DS, A_AX);                    { ds du programme }
+        Pp(A_AX);
+        OpZ($89, A_AX, TcRegsB); OpZ($89, A_BX, TcRegsB + 2);
+        OpZ($89, A_CX, TcRegsB + 4); OpZ($89, A_DX, TcRegsB + 6);
+        OpZ($89, A_SI, TcRegsB + 8); OpZ($89, A_DI, TcRegsB + 10);
+        PpM(SG_DS, BA_ABS, TcRegsB + 12);
+        OpZ($8C, SG_ES, TcRegsB + 14);
+        PpM(SG_DS, BA_ABS, TcRegsB + 16);
+        Pp(A_DI); Pp(A_SI); CB($1F); Pp(A_BP);
+        CB($CA); CW(4);
+      End;
   Else
     Fatal('routine d''execution 8086 absente : ' + IStr(Id));
   End;
@@ -8233,15 +8711,54 @@ Begin
         CB($36); CB($81); CB($6F); CB($04); CW(P^.Frame And $FFFF);  { sub word ss:[bx+4], ajustement }
         CB($EA); AddFix(False, CodeB.Len, FX_FUNC, P^.Target); CD(0);
       End;
+    FK_ITHUNK :
+      Begin
+        { --turbocpp : entree d'une fonction interrupt. Registres sauves dans
+          l'ordre de Turbo C++ (sur la pile : bp di si ds es dx cx bx ax ip
+          cs indicateurs), DS = zone a zero, parametres declares passes en
+          mots de 32 bits au corps, puis recopies dans les registres sauves
+          (une fonction interrupt peut modifier ses parametres), IRET }
+        CB($50); CB($53); CB($51); CB($52); CB($06); CB($1E); CB($56); CB($57); CB($55);
+        Mov16(A_BP, A_SP);
+        CB($B8 + A_AX); FixW(FXW_HI + FX_BSS, 0);
+        MovSegR(SG_DS, A_AX);
+        CB($FC);
+        { arguments empiles du premier au dernier ; mots de 32 bits en plus
+          (fonction variadique) a zero }
+        For K := 0 To P^.Frame - 1 Do
+        Begin
+          Xor0(A_AX); Psh(A_AX);
+          PshM(SG_SS, BA_BP, 2 * K);
+        End;
+        Xor0(A_AX);
+        For K := P^.Frame + 1 To Fn^[P^.Target]^.ArgBytes Div 4 Do Begin Psh(A_AX); Psh(A_AX); End;
+        CallFar(P^.Target);
+        If P^.Frame > 0 Then
+        Begin
+          CB($FA);                                  { cli }
+          SpSi;
+          For K := 0 To P^.Frame - 1 Do
+          Begin
+            OpX($8B, A_AX, SG_SS, BA_SI, -4 - 4 * K);
+            OpX($89, A_AX, SG_SS, BA_BP, 2 * K);
+          End;
+        End;
+        CB($5D); CB($5F); CB($5E); CB($1F); CB($07); CB($5A); CB($59); CB($5B); CB($58);
+        CB($CF);                                    { iret }
+      End;
   Else
     If P^.Frame > 60000 Then ErrorNoPos('Variables locales trop grandes pour MS-DOS dans ' + P^.Name);
     Psh(A_BP); Psh(A_BP);
     Mov16(A_BP, A_SP);
     SubSp(P^.Frame);
-    { controle de la pile }
-    CB($81); CB($FC); CW(STACK_MARGIN86);         { cmp sp, marge }
-    CB($73); CB(5);                               { jae +5 }
-    CallRt86(RT_STKOVF);
+    { controle de la pile (pas dans une fonction interrupt : la pile est
+      celle du programme interrompu) }
+    If Not P^.IntrFn Then
+    Begin
+      CB($81); CB($FC); CW(STACK_MARGIN86);         { cmp sp, marge }
+      CB($73); CB(5);                               { jae +5 }
+      CallRt86(RT_STKOVF);
+    End;
     If P^.Frame > 0 Then
     Begin
       Xor0(A_AX);
@@ -13543,7 +14060,20 @@ Begin
     K_TEMPLATE : Begin ParseTemplateDecl(Sc); Exit; End;
     K_STATIC_ASSERT : Begin ParseStaticAssert; Exit; End;
     K_EXPORT : Begin Next; ParseDeclaration(Sc); Exit; End;
-    K_ASM : Begin SkipToSemi; Exit; End;
+    K_ASM :
+      Begin
+        If TcMode Then
+        Begin
+          Err('asm hors d''une fonction : non pris en charge (mettre le bloc asm dans une fonction)');
+          Start := TokLn^[TP];
+          Next;
+          If TK = T_LBRC Then Begin While (TK <> T_RBRC) And (TK <> T_EOF) Do Next; Next; End
+          Else While (TK <> T_EOF) And (TK <> T_SEMI) And (TokLn^[TP] = Start) Do Next;
+          If TK = T_SEMI Then Next;
+        End
+        Else SkipToSemi;
+        Exit;
+      End;
     K_EXTERN :
       If TKAt(1) = T_STR Then
       Begin
@@ -17476,7 +18006,7 @@ Begin
                 Exit;
               End;
             End;
-            If PatternMode = 0 Then ErrorAt(Ref^.Ln, Ref^.Cl, 'nom inconnu : ' + NameOf(Name));
+            If PatternMode = 0 Then ErrorAt(Ref^.Ln, Ref^.Cl, TcUnknown(Name));
             ParsePrimary := NewNode(N_INT, TyDep);
             Exit;
           End;
@@ -17493,7 +18023,7 @@ Begin
               Exit;
             End;
           End;
-          ErrorAt(Ref^.Ln, Ref^.Cl, 'nom inconnu : ' + NameOf(Name));
+          ErrorAt(Ref^.Ln, Ref^.Cl, TcUnknown(Name));
           Exit;
         End;
         F := ResolveAlias(S);
@@ -18104,7 +18634,7 @@ Begin
 End;
 
 Function FnOfSym(S : PSym) : LongInt;
-Var L : LongInt; D : PSym; Nm : String;
+Var L, K : LongInt; D : PSym; Nm : String;
 Begin
   If S^.Link = 0 Then S^.Link := LinkFind(LK_FUNC, FuncLinkKey(S));
   L := S^.Link;
@@ -18113,6 +18643,19 @@ Begin
     Links^[L].Fn := FuncNew(FK_SUB);
     Nm := SymQName(S);
     Fn^[Links^[L].Fn]^.Name := Copy(Nm, 1, 63);
+    { --turbocpp, DOS : fonction interrupt -> corps normal (sans controle
+      de pile) et entree d'interruption (FK_ITHUNK) pour son adresse }
+    If TcMode And (Opt.Platform = PL_DOS) And (S^.Flags And SF_MEMBER = 0) And TcIsIntr(S^.Name) Then
+    Begin
+      Fn^[Links^[L].Fn]^.IntrFn := True;
+      K := FuncNew(FK_ITHUNK);
+      Fn^[K]^.Target := Links^[L].Fn;
+      Fn^[K]^.Name := Copy('isr$' + Nm, 1, 63);
+      Fn^[K]^.Frame := 0;
+      If (S^.Ty <> Nil) And (S^.Ty^.Kind = TY_FUNC) Then Fn^[K]^.Frame := S^.Ty^.NP;
+      If Fn^[K]^.Frame > 12 Then Fn^[K]^.Frame := 12;
+      Fn^[Links^[L].Fn]^.IThunk := K;
+    End;
   End;
   If HasBody(S) Then
   Begin
@@ -18541,6 +19084,21 @@ Begin
 End;
 
 { appel ; HasD : le resultat de classe est construit en D }
+{ --turbocpp : appel par pointeur d'une fonction interrupt ((*old)() :
+  pointeur declare avec interrupt) -> PUSHF avant l'appel long }
+Function TcIntrCallee(N : PNode) : Boolean;
+Var K : LongInt;
+Begin
+  TcIntrCallee := False;
+  K := 0;
+  While (N <> Nil) And (K < 8) And (N^.Op <> N_VAR) Do
+  Begin
+    If N^.Op In [N_DEREF, N_CAST, N_DECAY] Then N := N^.L Else N := Nil;
+    Inc(K);
+  End;
+  If (N <> Nil) And (N^.Op = N_VAR) And (N^.Sym <> Nil) Then TcIntrCallee := TcIsIntr(N^.Sym^.Name);
+End;
+
 Procedure GenCallTo(N : PNode; HasD : Boolean; Var D : TDest);
 Var F : PSym; FT, C : PType; Slot, VK, K, GOfs : LongInt; A : PNode; Cls : PClassInfo; TD : TDest;
 Begin
@@ -18614,7 +19172,8 @@ Begin
   Else
   Begin
     GenVal(N^.R);
-    Emit(IR_CALLP, VK, 0, 0);
+    If TcMode And (Opt.Platform = PL_DOS) And TcIntrCallee(N^.R) Then Emit(IR_CALLPI, VK, 0, 0)
+    Else Emit(IR_CALLP, VK, 0, 0);
   End;
   If Slot <> 0 Then
   Begin
@@ -20895,6 +21454,804 @@ Begin
   GLabCnt := G.LabBase;
 End;
 
+{ ---------------- --turbocpp : assembleur en ligne 8086 ---------------- }
+{ asm instruction (fin : point-virgule ou fin de ligne) et bloc asm entre
+  accolades (une instruction par ligne ou apres un point-virgule), comme le BASM de
+  Turbo C++ : jeu d'instructions du 8086 (et PUSH imm, PUSHA, POPA, ENTER,
+  LEAVE, INS, OUTS, decalages par une constante du 80186), prefixes REP,
+  REPE, REPNE, LOCK et de segment, DB DW DD, sauts vers les etiquettes C
+  (goto), variables locales et parametres ([BP+n]), variables globales
+  (segment:deplacement de la donnee, atteint par ES le temps d'une
+  instruction), membres de structures (var.membre), constantes (enum,
+  const), OFFSET et SEG d'une variable globale, CALL vers une fonction C.
+  Les registres AX BX CX DX SI DI ES sont pris dans l'image des
+  pseudo-registres (_AX...) avant le bloc et y sont rendus apres (avec les
+  indicateurs) : _AX = 5 puis asm mov bx, ax, ou asm mov ax, 7 puis
+  x = _AX, se comportent comme dans Turbo C++. BP, SP, SS et DS doivent
+  etre conserves par le code ecrit (comme dans Turbo C++). Cible DOS
+  seulement (le code produit pour OS/2 et Windows est en 32 bits). }
+
+Type
+  TAsmOp = Record
+    K : LongInt;          { 0 rien, 1 reg8, 2 reg16, 3 segment, 4 immediat, 5 memoire, 6 etiquette }
+    R : LongInt;          { registre ; etiquette (nom) }
+    V : LongInt;          { immediat ; deplacement }
+    Base : LongInt;       { 1 bx, 2 bp, 4 si, 8 di }
+    Sz : LongInt;         { taille de la memoire : 0 inconnue, 1, 2, 4 }
+    Sg : LongInt;         { prefixe de segment (-1 aucun) }
+    Fix : LongInt;        { 0 aucun ; 1 donnee globale (via ES) ; 2 OFFSET ; 3 SEG }
+    FixT : LongInt;       { deplacement de la donnee }
+  End;
+
+Var
+  AsmB : Array[0..63] Of Byte;
+  AsmN, AsmFixPos, AsmFixMode, AsmFixT : LongInt;
+  AsmLn, AsmFile : LongInt;
+  AsmBad : Boolean;
+  AsmFn : LongInt;        { CALL fonction : numero de la fonction }
+
+Function AsmEnd : Boolean;
+Begin
+  AsmEnd := (TK = T_EOF) Or (TK = T_SEMI) Or (TK = T_RBRC) Or (TokLn^[TP] <> AsmLn) Or
+    (((TokCl^[TP] Shr 16) And $FF) <> AsmFile);
+End;
+
+Procedure AsmErr(Const M : String);
+Begin
+  If Not AsmBad Then Err('asm : ' + M);
+  AsmBad := True;
+End;
+
+{ mot de l'instruction (identificateur, mot reserve ou and/or/xor/not) }
+Function AsmWord : String;
+Begin
+  If (TK = T_ID) Or (TK >= KW_FIRST) Or (TN = NmAnd) Or (TN = NmOr) Or (TN = NmXor) Or (TN = NmNot) Then
+    AsmWord := LoStr(NameOf(TN))
+  Else AsmWord := '';
+End;
+
+Procedure AsmByte(V : LongInt);
+Begin
+  If AsmN < 64 Then Begin AsmB[AsmN] := V And $FF; Inc(AsmN); End;
+End;
+
+Procedure AsmWordV(V : LongInt);
+Begin
+  AsmByte(V); AsmByte(V Shr 8);
+End;
+
+Function AsmReg8(Const W : String) : LongInt;
+Const N8 : Array[0..7] Of String[2] = ('al', 'cl', 'dl', 'bl', 'ah', 'ch', 'dh', 'bh');
+Var I : LongInt;
+Begin
+  AsmReg8 := -1;
+  For I := 0 To 7 Do If N8[I] = W Then AsmReg8 := I;
+End;
+
+Function AsmReg16(Const W : String) : LongInt;
+Const N16 : Array[0..7] Of String[2] = ('ax', 'cx', 'dx', 'bx', 'sp', 'bp', 'si', 'di');
+Var I : LongInt;
+Begin
+  AsmReg16 := -1;
+  For I := 0 To 7 Do If N16[I] = W Then AsmReg16 := I;
+End;
+
+Function AsmSReg(Const W : String) : LongInt;
+Begin
+  If W = 'es' Then AsmSReg := 0 Else If W = 'cs' Then AsmSReg := 1
+  Else If W = 'ss' Then AsmSReg := 2 Else If W = 'ds' Then AsmSReg := 3 Else AsmSReg := -1;
+End;
+
+Function AsmIsReg(Const W : String) : Boolean;
+Begin
+  AsmIsReg := (AsmReg8(W) >= 0) Or (AsmReg16(W) >= 0) Or (AsmSReg(W) >= 0);
+End;
+
+{ expression constante : nombres, caracteres, constantes C, operateurs }
+Function AsmExpr : LongInt; Forward;
+
+Function AsmFactor : LongInt;
+Var S : PSym; W : String;
+Begin
+  AsmFactor := 0;
+  Case TK Of
+    T_INT : Begin AsmFactor := LongInt(IntPool^[TN]); Next; End;
+    T_CHR : Begin AsmFactor := LongInt(IntPool^[TN]); Next; End;
+    T_LPAR : Begin Next; AsmFactor := AsmExpr; If TK = T_RPAR Then Next Else AsmErr(''')'' attendue'); End;
+    T_MINUS : Begin Next; AsmFactor := -AsmFactor; End;
+    T_PLUS : Begin Next; AsmFactor := AsmFactor; End;
+    T_TILDE : Begin Next; AsmFactor := Not AsmFactor; End;
+  Else
+    W := AsmWord;
+    If (TK = T_ID) And Not AsmIsReg(W) Then
+    Begin
+      S := ResolveAlias(Lookup(TN));
+      If (S <> Nil) And ((S^.Kind = SK_ECONST) Or ((S^.Kind = SK_VAR) And (S^.Flags And SF_HASCONST <> 0))) Then
+      Begin
+        AsmFactor := LongInt(S^.CVal);
+        Next;
+        Exit;
+      End;
+    End;
+    AsmErr('constante attendue');
+    If Not AsmEnd Then Next;
+  End;
+End;
+
+Function AsmTerm : LongInt;
+Var V, B : LongInt; Op : LongInt;
+Begin
+  V := AsmFactor;
+  While (TK = T_STAR) Or (TK = T_SLASH) Or (TK = T_PCT) Or (TK = T_SHL) Or (TK = T_SHR) Do
+  Begin
+    Op := TK; Next;
+    B := AsmFactor;
+    Case Op Of
+      T_STAR : V := V * B;
+      T_SLASH : If B <> 0 Then V := V Div B Else AsmErr('division par z' + #130 + 'ro');
+      T_PCT : If B <> 0 Then V := V Mod B Else AsmErr('division par z' + #130 + 'ro');
+      T_SHL : V := V Shl B;
+      T_SHR : V := V Shr B;
+    End;
+  End;
+  AsmTerm := V;
+End;
+
+Function AsmExpr : LongInt;
+Var V, B, Op : LongInt;
+Begin
+  V := AsmTerm;
+  While (TK = T_PLUS) Or (TK = T_MINUS) Or (TK = T_AMP) Or (TK = T_BAR) Or (TK = T_CARET) Do
+  Begin
+    { [bx+si] : un registre apres + n'est pas une constante }
+    If ((TK = T_PLUS) Or (TK = T_MINUS)) And (TKAt(1) = T_ID) And AsmIsReg(LoStr(NameOf(TNAt(1)))) Then Break;
+    Op := TK; Next;
+    B := AsmTerm;
+    Case Op Of
+      T_PLUS : V := V + B;
+      T_MINUS : V := V - B;
+      T_AMP : V := V And B;
+      T_BAR : V := V Or B;
+      T_CARET : V := V Xor B;
+    End;
+  End;
+  AsmExpr := V;
+End;
+
+Procedure AsmClear(Var O : TAsmOp);
+Begin
+  FillChar(O, SizeOf(O), 0);
+  O.Sg := -1;
+End;
+
+{ [bx+si+n] : registres de base et d'index, deplacement }
+Procedure AsmBracket(Var O : TAsmOp);
+Var W : String; R, Sign : LongInt;
+Begin
+  Next;                                           { [ }
+  If O.K <> 5 Then Begin O.K := 5; End;
+  Sign := 1;
+  While (TK <> T_RBRK) And Not AsmEnd Do
+  Begin
+    W := AsmWord;
+    R := AsmReg16(W);
+    If (TK = T_ID) And (R >= 0) Then
+    Begin
+      If Sign < 0 Then AsmErr('registre soustrait');
+      Case R Of
+        A_BX : O.Base := O.Base Or 1;
+        A_BP : O.Base := O.Base Or 2;
+        A_SI : O.Base := O.Base Or 4;
+        A_DI : O.Base := O.Base Or 8;
+      Else
+        AsmErr('registre de base incorrect : ' + W);
+      End;
+      Next;
+    End
+    Else If (TK = T_PLUS) Then Begin Sign := 1; Next; Continue; End
+    Else If (TK = T_MINUS) Then Begin Sign := -1; Next; Continue; End
+    Else O.V := O.V + Sign * AsmTerm;
+    Sign := 1;
+  End;
+  If TK = T_RBRK Then Next Else AsmErr(''']'' attendu');
+End;
+
+{ variable C (locale, parametre, globale), membres et deplacements }
+Procedure AsmVar(S : PSym; Var O : TAsmOp);
+Var T : PType; M : PSym; Sz : LongInt;
+Begin
+  O.K := 5;
+  T := S^.Ty;
+  If (S^.Stor = ST_NONE) And (TypeSize(T) > 0) And (S^.Lev = 0) Then GlobalStorage(S);
+  Case S^.Stor Of
+    ST_LOCAL, ST_REFSLOT : Begin O.Base := O.Base Or 2; O.V := O.V + S^.Ofs; End;
+    ST_BSS : O.V := O.V + S^.Ofs;
+    ST_DATA : Begin O.Fix := 1; O.FixT := S^.Ofs; End;
+  Else
+    AsmErr('variable sans emplacement : ' + NameOf(S^.Name));
+  End;
+  Next;
+  { var.membre }
+  While (TK = T_DOT) And (TKAt(1) = T_ID) Do
+  Begin
+    Next;
+    M := Nil;
+    If ClassOf(Unqual(T)) <> Nil Then M := LookupInClass(Unqual(T), TN);
+    If (M = Nil) Or (M^.Kind <> SK_FIELD) Then Begin AsmErr('membre inconnu : ' + NameOf(TN)); Next; Exit; End;
+    If O.Fix = 1 Then O.FixT := O.FixT + M^.Ofs Else O.V := O.V + M^.Ofs;
+    T := M^.Ty;
+    Next;
+  End;
+  Sz := TypeSize(T);
+  If Sz = 1 Then O.Sz := 1 Else If Sz = 2 Then O.Sz := 2 Else If O.Sz = 0 Then O.Sz := 2;
+End;
+
+Procedure AsmOperand(Var O : TAsmOp);
+Var W : String; S : PSym; R, V : LongInt;
+Begin
+  AsmClear(O);
+  { taille : byte ptr, word ptr, dword ptr ; short/near (sauts) }
+  W := AsmWord;
+  If (W = 'byte') Or (W = 'word') Or (W = 'dword') Or (W = 'far') Or (W = 'near') Or (W = 'short') Then
+  Begin
+    If W = 'byte' Then O.Sz := 1 Else If W = 'word' Then O.Sz := 2 Else If W = 'dword' Then O.Sz := 4;
+    Next;
+    If AsmWord = 'ptr' Then Next;
+    W := AsmWord;
+  End;
+  { segment : es:[di] }
+  R := AsmSReg(W);
+  If (TK = T_ID) And (R >= 0) And (TKAt(1) = T_COLON) Then
+  Begin
+    O.Sg := R;
+    Next; Next;
+    W := AsmWord;
+  End;
+  If (W = 'offset') Or (W = 'seg') Then
+  Begin
+    Next;
+    S := Nil;
+    If TK = T_ID Then S := ResolveAlias(Lookup(TN));
+    If (S = Nil) Or (S^.Kind <> SK_VAR) Then Begin AsmErr('variable globale attendue apr' + #138 + 's ' + W); Exit; End;
+    If (S^.Stor = ST_NONE) And (TypeSize(S^.Ty) > 0) Then GlobalStorage(S);
+    O.K := 4;
+    If S^.Stor = ST_DATA Then
+    Begin
+      If W = 'offset' Then O.Fix := 2 Else O.Fix := 3;
+      O.FixT := S^.Ofs;
+    End
+    Else If S^.Stor = ST_BSS Then
+    Begin
+      If W = 'offset' Then O.V := S^.Ofs Else AsmErr('seg : variable de la zone ' + #133 + ' z' + #130 + 'ro (utiliser DS)');
+    End
+    Else AsmErr(W + ' d''une variable locale (utiliser lea)');
+    Next;
+    Exit;
+  End;
+  If TK = T_LBRK Then Begin AsmBracket(O); Exit; End;
+  If TK = T_ID Then
+  Begin
+    R := AsmReg8(W);
+    If R >= 0 Then Begin O.K := 1; O.R := R; Next; Exit; End;
+    R := AsmReg16(W);
+    If R >= 0 Then Begin O.K := 2; O.R := R; Next; Exit; End;
+    R := AsmSReg(W);
+    If R >= 0 Then Begin O.K := 3; O.R := R; Next; Exit; End;
+    S := ResolveAlias(Lookup(TN));
+    If (S <> Nil) And (S^.Kind = SK_VAR) And (S^.Flags And SF_HASCONST = 0) Then
+    Begin
+      AsmVar(S, O);
+      While (TK = T_LBRK) Or (TK = T_PLUS) Or (TK = T_MINUS) Do
+      Begin
+        If TK = T_LBRK Then AsmBracket(O)
+        Else
+        Begin
+          If TK = T_PLUS Then Begin Next; V := AsmExpr; End Else Begin Next; V := -AsmExpr; End;
+          If O.Fix = 1 Then O.FixT := O.FixT + V Else O.V := O.V + V;
+        End;
+      End;
+      Exit;
+    End;
+    If (S <> Nil) And (S^.Kind = SK_FUNC) Then
+    Begin
+      O.K := 7;
+      AsmFn := FnOfSym(S);
+      Next;
+      Exit;
+    End;
+    If (S = Nil) Or ((S^.Kind <> SK_ECONST) And (S^.Kind <> SK_VAR)) Then
+    Begin
+      { etiquette C (sauts) }
+      O.K := 6;
+      O.R := TN;
+      Next;
+      Exit;
+    End;
+  End;
+  O.K := 4;
+  O.V := AsmExpr;
+  If TK = T_LBRK Then
+  Begin
+    { 4[bx] }
+    O.K := 5;
+    AsmBracket(O);
+  End;
+End;
+
+{ prefixe de segment d'un operande memoire }
+Procedure AsmPrefix(Var O : TAsmOp);
+Begin
+  If O.K <> 5 Then Exit;
+  If O.Fix = 1 Then
+  Begin
+    If O.Sg >= 0 Then AsmErr('variable globale : pas de pr' + #130 + 'fixe de segment');
+    AsmByte($26);                                 { es: (charge par CPPC) }
+    AsmFixMode := 1;
+  End
+  Else If O.Sg >= 0 Then AsmByte($26 + 8 * O.Sg);
+End;
+
+{ octet ModR/M (et deplacement) ; R : registre ou extension de l'opcode }
+Procedure AsmModRM(R : LongInt; Var O : TAsmOp);
+Var Rm, D : LongInt;
+Begin
+  If O.K In [1, 2, 3] Then Begin AsmByte($C0 Or (R Shl 3) Or O.R); Exit; End;
+  Case O.Base Of
+    0 : Rm := -1;
+    1 : Rm := 7; 2 : Rm := 6; 4 : Rm := 4; 8 : Rm := 5;
+    5 : Rm := 0; 9 : Rm := 1; 6 : Rm := 2; 10 : Rm := 3;
+  Else
+    AsmErr('adressage incorrect (bx ou bp, avec si ou di)');
+    Rm := 7;
+  End;
+  D := O.V;
+  If O.Fix = 1 Then
+  Begin
+    If Rm < 0 Then AsmByte((R Shl 3) Or 6) Else AsmByte($80 Or (R Shl 3) Or Rm);
+    AsmFixPos := AsmN; AsmFixT := O.FixT + D;
+    AsmWordV(0);
+    Exit;
+  End;
+  If Rm < 0 Then Begin AsmByte((R Shl 3) Or 6); AsmWordV(D); End
+  Else If (D = 0) And (Rm <> 6) Then AsmByte((R Shl 3) Or Rm)
+  Else If (D >= -128) And (D <= 127) Then Begin AsmByte($40 Or (R Shl 3) Or Rm); AsmByte(D); End
+  Else Begin AsmByte($80 Or (R Shl 3) Or Rm); AsmWordV(D); End;
+End;
+
+{ immediat (avec OFFSET / SEG d'une donnee) }
+Procedure AsmImm(Var O : TAsmOp; W : Boolean);
+Begin
+  If O.Fix In [2, 3] Then
+  Begin
+    If AsmFixMode <> 0 Then AsmErr('une seule variable globale par instruction');
+    If Not W Then AsmErr('OFFSET/SEG demande un op' + #130 + 'rande de 16 bits');
+    AsmFixMode := O.Fix; AsmFixPos := AsmN; AsmFixT := O.FixT;
+    AsmWordV(0);
+  End
+  Else If W Then AsmWordV(O.V) Else AsmByte(O.V);
+End;
+
+Function AsmIsW(Var A, B : TAsmOp) : Boolean;
+Var S : LongInt;
+Begin
+  S := 0;
+  If A.K = 1 Then S := 1 Else If A.K In [2, 3] Then S := 2
+  Else If B.K = 1 Then S := 1 Else If B.K In [2, 3] Then S := 2
+  Else If (A.K = 5) And (A.Sz > 0) Then S := A.Sz
+  Else If (B.K = 5) And (B.Sz > 0) Then S := B.Sz;
+  If S = 0 Then Begin AsmErr('taille de l''op' + #130 + 'rande inconnue (byte ptr ou word ptr)'); S := 2; End;
+  AsmIsW := S >= 2;
+End;
+
+Function AsmIsRM(Var O : TAsmOp) : Boolean;
+Begin
+  AsmIsRM := O.K In [1, 2, 5];
+End;
+
+{ code d'une condition de saut (0..15) ou -1 }
+Function AsmCC(Const W : String) : LongInt;
+Begin
+  AsmCC := -1;
+  If W = 'jo' Then AsmCC := 0 Else If W = 'jno' Then AsmCC := 1
+  Else If (W = 'jb') Or (W = 'jc') Or (W = 'jnae') Then AsmCC := 2
+  Else If (W = 'jae') Or (W = 'jnb') Or (W = 'jnc') Then AsmCC := 3
+  Else If (W = 'je') Or (W = 'jz') Then AsmCC := 4
+  Else If (W = 'jne') Or (W = 'jnz') Then AsmCC := 5
+  Else If (W = 'jbe') Or (W = 'jna') Then AsmCC := 6
+  Else If (W = 'ja') Or (W = 'jnbe') Then AsmCC := 7
+  Else If W = 'js' Then AsmCC := 8 Else If W = 'jns' Then AsmCC := 9
+  Else If (W = 'jp') Or (W = 'jpe') Then AsmCC := 10
+  Else If (W = 'jnp') Or (W = 'jpo') Then AsmCC := 11
+  Else If (W = 'jl') Or (W = 'jnge') Then AsmCC := 12
+  Else If (W = 'jge') Or (W = 'jnl') Then AsmCC := 13
+  Else If (W = 'jle') Or (W = 'jng') Then AsmCC := 14
+  Else If (W = 'jg') Or (W = 'jnle') Then AsmCC := 15;
+End;
+
+Function AsmSimple(Const W : String) : LongInt;
+Const
+  NS = 46;
+  SN : Array[1..NS] Of String[6] = ('nop', 'cli', 'sti', 'cld', 'std', 'clc', 'stc', 'cmc', 'hlt',
+    'pushf', 'popf', 'sahf', 'lahf', 'cbw', 'cwd', 'iret', 'ret', 'retf', 'xlat', 'wait', 'fwait',
+    'lodsb', 'lodsw', 'stosb', 'stosw', 'movsb', 'movsw', 'cmpsb', 'cmpsw', 'scasb', 'scasw',
+    'insb', 'insw', 'outsb', 'outsw', 'pusha', 'popa', 'leave', 'aaa', 'aas', 'daa', 'das',
+    'into', 'xlatb', 'retn', 'int3');
+  SC : Array[1..NS] Of Byte = ($90, $FA, $FB, $FC, $FD, $F8, $F9, $F5, $F4,
+    $9C, $9D, $9E, $9F, $98, $99, $CF, $C3, $CB, $D7, $9B, $9B,
+    $AC, $AD, $AA, $AB, $A4, $A5, $A6, $A7, $AE, $AF,
+    $6C, $6D, $6E, $6F, $60, $61, $C9, $37, $3F, $27, $2F, $CE, $D7, $C3, $CC);
+Var I : LongInt;
+Begin
+  AsmSimple := -1;
+  For I := 1 To NS Do If SN[I] = W Then Begin AsmSimple := SC[I]; Exit; End;
+End;
+
+Function AsmAluN(Const W : String) : LongInt;
+Begin
+  If W = 'add' Then AsmAluN := 0 Else If W = 'or' Then AsmAluN := 1
+  Else If W = 'adc' Then AsmAluN := 2 Else If W = 'sbb' Then AsmAluN := 3
+  Else If W = 'and' Then AsmAluN := 4 Else If W = 'sub' Then AsmAluN := 5
+  Else If W = 'xor' Then AsmAluN := 6 Else If W = 'cmp' Then AsmAluN := 7 Else AsmAluN := -1;
+End;
+
+Function AsmShN(Const W : String) : LongInt;
+Begin
+  If W = 'rol' Then AsmShN := 0 Else If W = 'ror' Then AsmShN := 1
+  Else If W = 'rcl' Then AsmShN := 2 Else If W = 'rcr' Then AsmShN := 3
+  Else If (W = 'shl') Or (W = 'sal') Then AsmShN := 4 Else If W = 'shr' Then AsmShN := 5
+  Else If W = 'sar' Then AsmShN := 7 Else AsmShN := -1;
+End;
+
+Function AsmGrp3(Const W : String) : LongInt;
+Begin
+  If W = 'not' Then AsmGrp3 := 2 Else If W = 'neg' Then AsmGrp3 := 3
+  Else If W = 'mul' Then AsmGrp3 := 4 Else If W = 'imul' Then AsmGrp3 := 5
+  Else If W = 'div' Then AsmGrp3 := 6 Else If W = 'idiv' Then AsmGrp3 := 7 Else AsmGrp3 := -1;
+End;
+
+{ une instruction : rend les octets dans AsmB (ou emet un saut) }
+Procedure AsmInstr;
+Var W : String; A, B : TAsmOp; N, Op : LongInt; IsW : Boolean; Lbl : LongInt;
+Begin
+  AsmN := 0; AsmFixPos := -1; AsmFixMode := 0; AsmFixT := 0; AsmBad := False;
+  W := AsmWord;
+  If W = '' Then Begin AsmErr('instruction attendue'); Exit; End;
+  Next;
+  { prefixes }
+  While (W = 'rep') Or (W = 'repe') Or (W = 'repz') Or (W = 'repne') Or (W = 'repnz') Or (W = 'lock') Do
+  Begin
+    If W = 'lock' Then AsmByte($F0) Else If (W = 'repne') Or (W = 'repnz') Then AsmByte($F2) Else AsmByte($F3);
+    If AsmEnd Then Exit;
+    W := AsmWord;
+    Next;
+  End;
+  { donnees }
+  If (W = 'db') Or (W = 'dw') Or (W = 'dd') Then
+  Begin
+    Repeat
+      If (W = 'db') And (TK = T_STR) Then
+      Begin
+        For N := 1 To Length(SLitStr(TN)) Do AsmByte(Ord(SLitStr(TN)[N]));
+        Next;
+      End
+      Else
+      Begin
+        Op := AsmExpr;
+        If W = 'db' Then AsmByte(Op) Else If W = 'dw' Then AsmWordV(Op)
+        Else Begin AsmWordV(Op); AsmWordV(Op Shr 16); End;
+      End;
+      If TK <> T_COMMA Then Break;
+      Next;
+    Until AsmEnd;
+    Exit;
+  End;
+  N := AsmSimple(W);
+  If N >= 0 Then
+  Begin
+    If ((W = 'ret') Or (W = 'retn') Or (W = 'retf')) And Not AsmEnd Then
+    Begin
+      Op := AsmExpr;
+      If W = 'retf' Then AsmByte($CA) Else AsmByte($C2);
+      AsmWordV(Op);
+      Exit;
+    End;
+    AsmByte(N);
+    Exit;
+  End;
+  If (W = 'aam') Or (W = 'aad') Then
+  Begin
+    If W = 'aam' Then AsmByte($D4) Else AsmByte($D5);
+    AsmByte(10);
+    Exit;
+  End;
+  If Copy(W, 1, 1) = 'f' Then Begin AsmErr('instructions du coprocesseur non prises en charge : ' + W); Exit; End;
+  { sauts vers des etiquettes C }
+  N := AsmCC(W);
+  If (N >= 0) Or (W = 'jmp') Or (W = 'loop') Or (W = 'loope') Or (W = 'loopz') Or (W = 'loopne') Or
+    (W = 'loopnz') Or (W = 'jcxz') Then
+  Begin
+    AsmOperand(A);
+    If (W = 'jmp') And (A.K In [2, 5]) Then
+    Begin
+      AsmPrefix(A); AsmByte($FF); AsmModRM(4, A);   { jmp indirect (proche) }
+      Exit;
+    End;
+    If A.K <> 6 Then Begin AsmErr('les sauts vont vers une ' + #130 + 'tiquette C (goto)'); Exit; End;
+    Lbl := LabelOf(A.R, False);
+    If N >= 0 Then Op := N + 1
+    Else If W = 'jmp' Then Op := 0
+    Else If W = 'loop' Then Op := 17
+    Else If (W = 'loope') Or (W = 'loopz') Then Op := 18
+    Else If (W = 'loopne') Or (W = 'loopnz') Then Op := 19
+    Else Op := 20;
+    AsmN := 0;
+    Emit(IR_ASMJ, Lbl, Op, 0);
+    Exit;
+  End;
+  If W = 'call' Then
+  Begin
+    AsmOperand(A);
+    If A.K = 7 Then
+    Begin
+      AsmByte($9A); AsmFixMode := 4; AsmFixPos := AsmN; AsmFixT := AsmFn;
+      AsmWordV(0); AsmWordV(0);
+      Exit;
+    End;
+    If A.K In [2, 5] Then
+    Begin
+      AsmPrefix(A); AsmByte($FF);
+      If A.Sz = 4 Then AsmModRM(3, A) Else AsmModRM(2, A);
+      Exit;
+    End;
+    AsmErr('call : fonction C, registre ou m' + #130 + 'moire attendu');
+    Exit;
+  End;
+  If W = 'int' Then
+  Begin
+    Op := AsmExpr;
+    If Op = 3 Then AsmByte($CC) Else Begin AsmByte($CD); AsmByte(Op); End;
+    Exit;
+  End;
+  If W = 'enter' Then
+  Begin
+    Op := AsmExpr; If TK = T_COMMA Then Next; N := AsmExpr;
+    AsmByte($C8); AsmWordV(Op); AsmByte(N);
+    Exit;
+  End;
+  { operandes }
+  AsmClear(B);
+  AsmOperand(A);
+  If TK = T_COMMA Then Begin Next; AsmOperand(B); End;
+  If AsmBad Then Exit;
+  If W = 'mov' Then
+  Begin
+    If A.K = 3 Then
+    Begin
+      If Not (B.K In [2, 5]) Then Begin AsmErr('mov segment, registre de 16 bits ou m' + #130 + 'moire'); Exit; End;
+      AsmPrefix(B); AsmByte($8E); AsmModRM(A.R, B); Exit;
+    End;
+    If B.K = 3 Then
+    Begin
+      If Not (A.K In [2, 5]) Then Begin AsmErr('mov registre de 16 bits ou m' + #130 + 'moire, segment'); Exit; End;
+      AsmPrefix(A); AsmByte($8C); AsmModRM(B.R, A); Exit;
+    End;
+    IsW := AsmIsW(A, B);
+    If (A.K In [1, 2]) And (B.K = 4) Then
+    Begin
+      If IsW Then AsmByte($B8 + A.R) Else AsmByte($B0 + A.R);
+      AsmImm(B, IsW); Exit;
+    End;
+    If (A.K = 5) And (B.K = 4) Then
+    Begin
+      AsmPrefix(A); AsmByte($C6 + Ord(IsW)); AsmModRM(0, A); AsmImm(B, IsW); Exit;
+    End;
+    If AsmIsRM(A) And (B.K In [1, 2]) Then
+    Begin
+      AsmPrefix(A); AsmByte($88 + Ord(IsW)); AsmModRM(B.R, A); Exit;
+    End;
+    If (A.K In [1, 2]) And (B.K = 5) Then
+    Begin
+      AsmPrefix(B); AsmByte($8A + Ord(IsW)); AsmModRM(A.R, B); Exit;
+    End;
+    AsmErr('op' + #130 + 'randes incorrects pour mov');
+    Exit;
+  End;
+  N := AsmAluN(W);
+  If (N >= 0) Or (W = 'test') Then
+  Begin
+    IsW := AsmIsW(A, B);
+    If AsmIsRM(A) And (B.K = 4) Then
+    Begin
+      AsmPrefix(A);
+      If W = 'test' Then Begin AsmByte($F6 + Ord(IsW)); AsmModRM(0, A); AsmImm(B, IsW); Exit; End;
+      If IsW And (B.Fix = 0) And (B.V >= -128) And (B.V <= 127) Then
+      Begin
+        AsmByte($83); AsmModRM(N, A); AsmByte(B.V);
+      End
+      Else Begin AsmByte($80 + Ord(IsW)); AsmModRM(N, A); AsmImm(B, IsW); End;
+      Exit;
+    End;
+    If W = 'test' Then N := -1;
+    If AsmIsRM(A) And (B.K In [1, 2]) Then
+    Begin
+      AsmPrefix(A);
+      If N < 0 Then AsmByte($84 + Ord(IsW)) Else AsmByte(N * 8 + Ord(IsW));
+      AsmModRM(B.R, A); Exit;
+    End;
+    If (A.K In [1, 2]) And (B.K = 5) Then
+    Begin
+      AsmPrefix(B);
+      If N < 0 Then AsmByte($84 + Ord(IsW)) Else AsmByte(N * 8 + 2 + Ord(IsW));
+      AsmModRM(A.R, B); Exit;
+    End;
+    AsmErr('op' + #130 + 'randes incorrects pour ' + W);
+    Exit;
+  End;
+  If W = 'xchg' Then
+  Begin
+    IsW := AsmIsW(A, B);
+    If (A.K In [1, 2]) And AsmIsRM(B) Then Begin AsmPrefix(B); AsmByte($86 + Ord(IsW)); AsmModRM(A.R, B); Exit; End;
+    If (B.K In [1, 2]) And AsmIsRM(A) Then Begin AsmPrefix(A); AsmByte($86 + Ord(IsW)); AsmModRM(B.R, A); Exit; End;
+    AsmErr('op' + #130 + 'randes incorrects pour xchg');
+    Exit;
+  End;
+  If (W = 'inc') Or (W = 'dec') Then
+  Begin
+    If A.K = 2 Then Begin If W = 'inc' Then AsmByte($40 + A.R) Else AsmByte($48 + A.R); Exit; End;
+    If Not AsmIsRM(A) Then Begin AsmErr('op' + #130 + 'rande incorrect pour ' + W); Exit; End;
+    IsW := AsmIsW(A, B);
+    AsmPrefix(A); AsmByte($FE + Ord(IsW)); AsmModRM(Ord(W = 'dec'), A);
+    Exit;
+  End;
+  N := AsmGrp3(W);
+  If N >= 0 Then
+  Begin
+    If Not AsmIsRM(A) Then Begin AsmErr('op' + #130 + 'rande incorrect pour ' + W); Exit; End;
+    IsW := AsmIsW(A, B);
+    AsmPrefix(A); AsmByte($F6 + Ord(IsW)); AsmModRM(N, A);
+    Exit;
+  End;
+  N := AsmShN(W);
+  If N >= 0 Then
+  Begin
+    If Not AsmIsRM(A) Then Begin AsmErr('op' + #130 + 'rande incorrect pour ' + W); Exit; End;
+    IsW := AsmIsW(A, A);
+    AsmPrefix(A);
+    If (B.K = 1) And (B.R = 1) Then Begin AsmByte($D2 + Ord(IsW)); AsmModRM(N, A); End
+    Else If (B.K = 4) And (B.V = 1) Then Begin AsmByte($D0 + Ord(IsW)); AsmModRM(N, A); End
+    Else If B.K = 4 Then Begin AsmByte($C0 + Ord(IsW)); AsmModRM(N, A); AsmByte(B.V); End
+    Else AsmErr(W + ' : 1, cl ou une constante');
+    Exit;
+  End;
+  If W = 'push' Then
+  Begin
+    Case A.K Of
+      2 : AsmByte($50 + A.R);
+      3 : AsmByte($06 + 8 * A.R);
+      4 : If (A.Fix = 0) And (A.V >= -128) And (A.V <= 127) Then Begin AsmByte($6A); AsmByte(A.V); End
+          Else Begin AsmByte($68); AsmImm(A, True); End;
+      5 : If A.Fix = 1 Then AsmErr('push d''une variable globale : passer par un registre')
+          Else Begin AsmPrefix(A); AsmByte($FF); AsmModRM(6, A); End;
+    Else
+      AsmErr('op' + #130 + 'rande incorrect pour push');
+    End;
+    Exit;
+  End;
+  If W = 'pop' Then
+  Begin
+    Case A.K Of
+      2 : AsmByte($58 + A.R);
+      3 : If A.R = 1 Then AsmErr('pop cs impossible') Else AsmByte($07 + 8 * A.R);
+      5 : If A.Fix = 1 Then AsmErr('pop d''une variable globale : passer par un registre')
+          Else Begin AsmPrefix(A); AsmByte($8F); AsmModRM(0, A); End;
+    Else
+      AsmErr('op' + #130 + 'rande incorrect pour pop');
+    End;
+    Exit;
+  End;
+  If (W = 'lea') Or (W = 'les') Or (W = 'lds') Then
+  Begin
+    If (A.K <> 2) Or (B.K <> 5) Then Begin AsmErr(W + ' registre, m' + #130 + 'moire'); Exit; End;
+    If (W = 'lea') And (B.Fix = 1) Then Begin AsmErr('lea d''une variable globale : utiliser offset / seg'); Exit; End;
+    AsmPrefix(B);
+    If W = 'lea' Then AsmByte($8D) Else If W = 'les' Then AsmByte($C4) Else AsmByte($C5);
+    AsmModRM(A.R, B);
+    If (W = 'les') And (AsmFixMode = 1) Then AsmFixMode := 5;   { ES charge : ne pas le restaurer }
+    Exit;
+  End;
+  If W = 'in' Then
+  Begin
+    If (A.K = 1) And (A.R = 0) Then IsW := False Else If (A.K = 2) And (A.R = 0) Then IsW := True
+    Else Begin AsmErr('in al ou ax, port'); Exit; End;
+    If (B.K = 2) And (B.R = A_DX) Then AsmByte($EC + Ord(IsW))
+    Else If B.K = 4 Then Begin AsmByte($E4 + Ord(IsW)); AsmByte(B.V); End
+    Else AsmErr('in : port constant ou dx');
+    Exit;
+  End;
+  If W = 'out' Then
+  Begin
+    If (B.K = 1) And (B.R = 0) Then IsW := False Else If (B.K = 2) And (B.R = 0) Then IsW := True
+    Else Begin AsmErr('out port, al ou ax'); Exit; End;
+    If (A.K = 2) And (A.R = A_DX) Then AsmByte($EE + Ord(IsW))
+    Else If A.K = 4 Then Begin AsmByte($E6 + Ord(IsW)); AsmByte(A.V); End
+    Else AsmErr('out : port constant ou dx');
+    Exit;
+  End;
+  AsmErr('instruction inconnue : ' + W);
+End;
+
+{ instruction assemblee -> IR (octets, avec la correction eventuelle) }
+Procedure AsmFlush;
+Var K, P : LongInt;
+Begin
+  If AsmBad Or (AsmN = 0) Then Exit;
+  P := AsmPool.Len;
+  For K := 0 To AsmN - 1 Do BufB(AsmPool, AsmB[K]);
+  If AsmFixMode = 0 Then Emit(IR_ASMB, P, AsmN, -1)
+  Else Emit4(IR_ASMB, P, AsmN Or (AsmFixMode Shl 16), AsmFixPos, AsmFixT);
+End;
+
+Procedure ParseAsm86;
+Var Blk : Boolean; StartLn : LongInt;
+Begin
+  If Opt.Platform <> PL_DOS Then
+  Begin
+    Err('asm : assembleur en ligne r' + #130 + 'serv' + #130 + ' ' + #133 + ' la cible DOS (/T:DOS) ; le code d''OS/2 et de Windows est en 32 bits');
+    AsmLn := TokLn^[TP]; AsmFile := (TokCl^[TP] Shr 16) And $FF;
+    Next;
+    If TK = T_LBRC Then
+    Begin
+      While (TK <> T_RBRC) And (TK <> T_EOF) Do Next;
+      If TK = T_RBRC Then Next;
+    End
+    Else While Not AsmEnd Do Next;
+    If TK = T_SEMI Then Next;
+    Exit;
+  End;
+  StartLn := TokLn^[TP];
+  AsmLn := StartLn; AsmFile := (TokCl^[TP] Shr 16) And $FF;
+  Next;                                           { asm }
+  Blk := TK = T_LBRC;
+  If Blk Then Next;
+  Emit(IR_TCREG, 0, 0, 0);
+  If Blk Then
+  Begin
+    While (TK <> T_RBRC) And (TK <> T_EOF) Do
+    Begin
+      If TK = T_SEMI Then Begin Next; Continue; End;
+      AsmLn := TokLn^[TP]; AsmFile := (TokCl^[TP] Shr 16) And $FF;
+      AsmInstr;
+      If AsmBad Then
+        While Not AsmEnd Do Next
+      Else If Not AsmEnd Then
+      Begin
+        AsmErr('fin de l''instruction attendue');
+        While Not AsmEnd Do Next;
+      End;
+      AsmFlush;
+    End;
+    If TK = T_RBRC Then Next Else Err('''}'' attendue ' + #133 + ' la fin du bloc asm');
+  End
+  Else
+  Begin
+    If AsmEnd Then Err('asm : instruction attendue')
+    Else
+    Begin
+      AsmInstr;
+      If AsmBad Then
+        While Not AsmEnd Do Next
+      Else If Not AsmEnd Then
+      Begin
+        AsmErr('fin de l''instruction attendue');
+        While Not AsmEnd Do Next;
+      End;
+      AsmFlush;
+    End;
+    If TK = T_SEMI Then Next;
+  End;
+  Emit(IR_TCREG, 1, 0, 0);
+End;
+
 { type du resultat deduit (lambda, auto) au premier return }
 Procedure SetRetType(T : PType);
 Var FT : PType; PT : TTypeArr; I : LongInt;
@@ -21160,7 +22517,7 @@ Begin
         Expect(T_SEMI);
       End;
     K_TRY : ParseTry;
-    K_ASM : SkipToSemi;
+    K_ASM : If TcMode Then ParseAsm86 Else SkipToSemi;
     K_TYPEDEF, K_USING, K_STATIC_ASSERT, K_NAMESPACE : ParseLocalDecl(False);
     K_TEMPLATE : Begin Err('template dans un bloc'); SkipToSemi; End;
   Else
@@ -22455,7 +23812,7 @@ Var I : LongInt; Changed : Boolean;
 Begin
   Changed := False;
   For I := 1 To FnCnt Do
-    If (Fn^[I]^.Code < 0) And ((Fn^[I]^.Kind = FK_RT) Or (Fn^[I]^.Kind = FK_THUNK)) Then
+    If (Fn^[I]^.Code < 0) And ((Fn^[I]^.Kind = FK_RT) Or (Fn^[I]^.Kind = FK_THUNK) Or (Fn^[I]^.Kind = FK_ITHUNK)) Then
     Begin
       BackendFunc(I);
       Changed := True;
@@ -22484,6 +23841,27 @@ Begin
   Finish(False);
 End;
 
+{ --turbocpp, DOS : pseudo-registres de Turbo C++ (_AX... _FLAGS), variables
+  de la zone a zero qui forment l'image des registres lue et ecrite par
+  geninterrupt, int86... et par les blocs asm (voir RT_GENINT, IR_TCREG) }
+Procedure TcDeclareRegs;
+Const
+  RN : Array[0..16] Of String[6] = ('_AX', '_BX', '_CX', '_DX', '_SI', '_DI', '_DS', '_ES', '_FLAGS',
+    '_AL', '_AH', '_BL', '_BH', '_CL', '_CH', '_DL', '_DH');
+  RO : Array[0..16] Of Byte = (0, 2, 4, 6, 8, 10, 12, 14, 16, 0, 1, 2, 3, 4, 5, 6, 7);
+Var K : LongInt; S : PSym;
+Begin
+  For K := 0 To 16 Do
+  Begin
+    S := NewSym(SK_VAR, NameId(RN[K]));
+    If K <= 8 Then S^.Ty := TyUShort Else S^.Ty := TyUChar;
+    S^.Stor := ST_BSS;
+    S^.Ofs := TcRegsB + RO[K];
+    S^.Flags := SF_EXTC Or SF_LIB;
+    AddSym(GlobalScope, S);
+  End;
+End;
+
 Procedure ParseTU(I : LongInt);
 Var Start : LongInt;
 Begin
@@ -22497,6 +23875,7 @@ Begin
   StdScope := Nil;
   CurScope := GlobalScope;
   TUGlobal[I] := GlobalScope;
+  If TcMode And (Opt.Platform = PL_DOS) Then TcDeclareRegs;
   TUStd[I] := Nil;
   LinkageC := 0;
   CurAccess := K_PUBLIC;
@@ -22537,6 +23916,7 @@ Begin
   InitTypes;
   InitNames;
   BackendInit;
+  If TcMode And (Opt.Platform = PL_DOS) Then TcRegsB := BssAlloc(32, 4);
   LoadLibrary;
   Verbose(IStr(HdrCnt) + ' en-t' + #136 + 'tes int' + #130 + 'gr' + #130 + 's, ' + IStr(SrcLines[0]) + ' lignes');
   StrOfsCap := 0;
@@ -22630,6 +24010,14 @@ Begin
   HelpLine(' /PRG           progression dans \SHAREMEM\ZCPPC.PRG (C++ Developer)');
   HelpLine(' /V, /TIME      d' + #130 + 'tails des ' + #130 + 'tapes, dur' + #130 + 'e de chaque ' + #130 + 'tape');
   HelpLine(' /?, /H         cette aide ; codes de sortie : 0 r' + #130 + 'ussite, 1 erreurs, 2 usage');
+  HelpLine(' --turbocpp     extensions de Turbo C++ 3.0 (EDI Zero Turbo C++, TC.EXE) : near far');
+  HelpLine('                huge cdecl pascal interrupt _cs _ds _es _ss _seg _export _loadds');
+  HelpLine('                _saveregs _fastcall, asm (_asm, __asm), __TURBOC__ = 0x0300 ; cible DOS :');
+  HelpLine('                pseudo-registres _AX.._DH _CS _DS _ES _SS _SP _BP _FLAGS, geninterrupt,');
+  HelpLine('                fonctions interrupt, conio.h dos.h bios.h mem.h alloc.h');
+  HelpLine('   avec --turbocpp : /MODEL:T|S|M|C|L|H (macro __SMALL__..., d' + #130 + 'faut S)  /ANSIKW');
+  HelpLine('                (mots cl' + #130 + 's ANSI seuls)  /NESTED (commentaires imbriqu' + #130 + 's)  /PASCAL');
+  HelpLine('                (__PASCAL__)  /OVERLAY (__OVERLAY__)  /CPU:86|186|286|386');
   HelpLine('Sources .CPP .CC .CXX .C (compil' + #130 + 's en C++), en-t' + #136 + 'tes .H .HPP ; plusieurs unit' + #130 + 's li' + #130 + 'es.');
   HelpLine('Biblioth' + #138 + 'ques int' + #130 + 'gr' + #130 + 'es : C (stdio stdlib string ctype math time assert limits');
   HelpLine('float stdarg stddef setjmp) et C++ (iostream iomanip fstream sstream string');
@@ -22675,9 +24063,11 @@ Begin
 End;
 
 Procedure ParseArgs;
-Var I : LongInt; A, U, V : String; P : LongInt;
+Var I : LongInt; A, U, V : String; P : LongInt; TcSub : Boolean;
 Begin
   FillChar(Opt, SizeOf(Opt), 0);
+  TcMode := False; TcModel := 'S'; TcAnsiKw := False; TcNested := False; TcPascal := False;
+  TcOverlay := False; TcDll := False; TcCpu := 86; TcSub := False; TcIntrCnt := 0;
   Opt.Platform := PL_OS2;
   Opt.ErrorLimit := 100;
   Opt.StackSize := 1048576;
@@ -22744,6 +24134,26 @@ Begin
         If Not NumArg(V, Opt.StackSize) Then UsageError('nombre attendu apr' + #138 + 's /STACK:');
       End
       Else If (U = 'VERSION') Then Opt.Version := True
+      { --turbocpp : extensions de Turbo C++ 3.0 et ses options }
+      Else If (U = '-TURBOCPP') Or (U = 'TURBOCPP') Then TcMode := True
+      Else If (U = 'MODEL') Then
+      Begin
+        V := UpStr(V);
+        If (Length(V) = 1) And (Pos(V, 'TSMCLH') > 0) Then TcModel := V[1]
+        Else UsageError('mod' + #138 + 'le de m' + #130 + 'moire attendu apr' + #138 + 's /MODEL: (T, S, M, C, L ou H)');
+        TcSub := True;
+      End
+      Else If (U = 'ANSIKW') Then Begin TcAnsiKw := True; TcSub := True; End
+      Else If (U = 'NESTED') Then Begin TcNested := True; TcSub := True; End
+      Else If (U = 'PASCAL') Then Begin TcPascal := True; TcSub := True; End
+      Else If (U = 'OVERLAY') Then Begin TcOverlay := True; TcSub := True; End
+      Else If (U = 'DLL') Then Begin TcDll := True; TcSub := True; End
+      Else If (U = 'CPU') Then
+      Begin
+        If Not NumArg(V, TcCpu) Or Not ((TcCpu = 86) Or (TcCpu = 186) Or (TcCpu = 286) Or (TcCpu = 386)) Then
+          UsageError('processeur attendu apr' + #138 + 's /CPU: (86, 186, 286 ou 386)');
+        TcSub := True;
+      End
       Else UsageError('option inconnue : ' + A);
     End
     Else
@@ -22753,6 +24163,8 @@ Begin
       SrcName[SrcCnt] := A;
     End;
   End;
+  If TcSub And Not TcMode Then UsageError('/MODEL, /ANSIKW, /NESTED, /PASCAL, /OVERLAY, /CPU et /DLL demandent --turbocpp');
+  If TcDll Then UsageError('--turbocpp : CPPC ne produit pas de DLL (Windows DLL) ; seulement des programmes');
 End;
 
 Begin

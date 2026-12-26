@@ -9048,8 +9048,9 @@ Begin
           { Developer Kit : Pascal Developer et OS2PC (base) ; ses 55 exemples
             sont dans le sous-repertoire PASCAL du CD, toujours copie (C:\PASCAL) ;
             Zero Turbo Pascal (EDI texte du meme compilateur) et Zero Turbo
-            Debugger (debogueur texte) }
-          (U = 'PASDEV.EXE') Or (U = 'OS2PC.EXE') Or (U = 'TURBO.EXE') Or (U = 'BP.EXE') Or (U = 'TD.EXE') Or (U = 'GETSRC.EXE') Or (U = 'CALC.EXE') Or (U = 'EXPLORER.EXE') Or
+            Debugger (debogueur texte) ; Zero Turbo C++ (TC, EDI texte de CPPC
+            --turbocpp, demande 228 ; exemples dans C:\TCPP, toujours copie) }
+          (U = 'PASDEV.EXE') Or (U = 'OS2PC.EXE') Or (U = 'TURBO.EXE') Or (U = 'TC.EXE') Or (U = 'BP.EXE') Or (U = 'TD.EXE') Or (U = 'GETSRC.EXE') Or (U = 'CALC.EXE') Or (U = 'EXPLORER.EXE') Or
           (U = 'PAINT.EXE') Or (U = 'WORDIUM.EXE') Or (U = 'EXCELSIO.EXE') Or
           { dossier Science du bureau, et donnees de l'Anatomie 3D }
           (U = 'ASTRO.EXE') Or (U = 'SIMUPLAN.EXE') Or (U = 'CS3DA.EXE') Or (U = 'ELEMENTS.EXE') Or
@@ -9156,6 +9157,14 @@ Begin
           (U = 'SETVER.EXE') Or (U = 'SHARE.EXE') Or (U = 'SUBST.EXE') Or (U = 'UNDELETE.EXE') Or
           (U = 'UNPACK.EXE') Or (U = 'VMDISK.EXE') Or (U = 'XDFCOPY.EXE') Or (U = 'TRACEFMT.EXE') Or
           (U = 'VIEW.EXE') Or (Copy(U, Length(U) - 3, 4) = '.INF') Or (U = 'QBASIC.EXE') Or
+          { commandes du systeme de base : SHUTDOWN (fermer l'ordinateur :
+            arret, redemarrage, delai, annulation) et POWER (gestion de
+            l'alimentation, portage de MSDOS-0) }
+          (U = 'SHUTDOWN.EXE') Or (U = 'POWER.EXE') Or
+          { dossier Configuration du systeme : Gestion de l'alimentation
+            (situation de l'alimentation, reglages de POWER, arret ;
+            demande 225) }
+          (U = 'ALIMENT.EXE') Or
           { dossier Developer Kit : Zero QuickPascal (QP.PAS, EDI texte a la
             facon de QuickPascal qui compile avec OS2PC --quickpascal ;
             exemples .PAS dans C:\QP) }
@@ -9166,6 +9175,12 @@ Begin
           { dossier Developer Kit : Zero Node.js (NODE, NPM, NPX) et son EDI
             Zero Node.js Developer (NODEDEV), exemples .JS dans C:\NODEJS }
           (U = 'NODE.EXE') Or (U = 'NPM.EXE') Or (U = 'NPX.EXE') Or (U = 'NODEDEV.EXE') Or
+          { dossier Developer Kit : Perl Developer (PERLDEV, demande 220),
+            EDI multifenetre qui lance PERL.EXE et CPAN.EXE }
+          (U = 'PERLDEV.EXE') Or
+          { dossier Developer Kit : Python Developer (PYDEV, demande 226),
+            EDI multifenetre de PYTHON3.EXE, exemples .PY dans C:\PYTHON }
+          (U = 'PYDEV.EXE') Or
           { dossier Developer Kit : compilateur Ada (ADAC), son EDI Ada
             Developer (ADADEV) et les exemples .ADB/.ADS (C:\ADA) }
           (U = 'ADAC.EXE') Or (U = 'ADADEV.EXE') Or (Copy(U, Length(U) - 3, 4) = '.ADB') Or

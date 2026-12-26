@@ -4025,6 +4025,23 @@ etapes de la NLA ; 3. Ecran : tuiles, RLE, entrees).
 Corrige : l'adresse de gethostid est remise dans l'ordre, comme dans le
 Serveur Web (elle n'etait pas encore affichee).
 
+Corrige (demande 218) : souris saccadee dans le Bureau a distance (par
+exemple OS2-Zero sur AWS). Le pointeur d'OS2-Zero etait dessine dans
+l'image et renvoye avec l'ecran : il n'avancait qu'a chaque examen de
+l'ecran (80 ms, une douzaine de fois par seconde), en retard de
+l'aller-retour sur le reseau. Le client RDP dessine maintenant le
+pointeur lui-meme (Color Pointer Update, puis Cached Pointer Update ;
+formes : fleche, fleches de taille, grand pointeur, couleurs inversees),
+et le pointeur est retire de l'image (PMWIN.DLL, WINQUERYPTRSPRITE) : il
+suit la souris sans attendre le reseau. Mesure (xfreerdp, 100 mouvements
+en 2,5 s) : 38 envois et 39 Ko avant, 7 envois et 6 Ko apres (le
+panneau d'etat de RDPSRV, redessine chaque seconde, et non plus le
+pointeur). Ce n'etait pas une question de vitesse de
+calcul : l'examen de l'ecran prend 2 a 3 ms, les optimisations de
+registres d'OS2PC n'y changeraient rien. Serveur -> Parametres :
+"Pointeur dessine par le client" (coche par defaut ; ClientPointer=0
+dans RDPSRV.CFG redonne le pointeur dans l'image).
+
 Serveur SSH (SSHSRV.EXE, dossier Outils reseau)
 -----------------------------------------------
 Serveur SSH-2 (port 22) : la ligne de commande CMD.EXE d'OS/2-0 depuis
@@ -4097,6 +4114,27 @@ commandes, n'arrivaient pas au client SSH (texte ecrit cellule par
 cellule dans la fenetre de Crt). Dans un terminal (SSH, COM1), CMD.EXE
 se sert maintenant de tout l'ecran ; en plein ecran, la ligne du haut
 reste fixe comme avant.
+Nouveau (demande 224) : SSHSRV /STATUS (ou -STATUS, --status) dit, sans
+ouvrir de fenetre ni de second serveur, si un Serveur SSH est deja en
+cours et s'il fournit vraiment le service SSH. Chaque SSHSRV ouvert tient
+a jour, une fois par seconde, une case de la memoire partagee
+\SHAREMEM\SSHSRV.STA : numero de processus (PID), etat, port, heure de
+lancement et de demarrage du serveur, connexion en cours, compteurs,
+interpreteur, empreinte de la cle d'hote (jamais la cle privee),
+version. SSHSRV /STATUS verifie que le processus existe toujours (une
+case laissee par un programme arrete brutalement est signalee comme
+orpheline), puis se connecte a 127.0.0.1 sur le port d'ecoute et lit la
+banniere SSH-2.0-... du serveur (5 s, une seconde tentative si rien
+n'arrive) ; le serveur reconnait cette sonde et ne l'inscrit pas au
+journal. Texte sur la sortie (Fenetre OS/2, plein ecran, CMD.EXE, SSH,
+console COM1) et code de sortie pour un fichier .CMD (IF ERRORLEVEL) :
+0 en service (le port repond), 1 SSHSRV en cours sans service SSH
+(serveur arrete dans la fenetre, port pris, cle d'hote illisible, port
+qui ne repond pas), 2 SSHSRV pas en cours. Sous Linux (Free Pascal),
+l'etat est le fichier SSHSRV.STA du dossier des donnees.
+Corrige (demande 224) : quand le serveur ne pouvait pas demarrer (cle
+d'hote illisible, port deja pris, TCP/IP absent), la fenetre affichait
+quand meme "En marche" ; elle affiche maintenant "Arrete" et la raison.
 
 Serveur FTP (FTPSRV.EXE, dossier Outils reseau)
 -----------------------------------------------
@@ -5024,6 +5062,16 @@ inscrit maintenant sa lecture des trames aupres du noyau (KrnTaskCtl 150),
 qui l'appelle pendant ses attentes (au plus toutes les 20 ms) : apres le
 premier usage du reseau, un port ferme est refuse (RST) tout de suite.
 
+Corrige (banniere envoyee des la connexion, demande 217) : quand l'ACK
+final de la poignee de main TCP n'arrivait pas au serveur, celui-ci
+restait en SYN_RCVD et reemettait son SYN+ACK, que TCPIP32 ignorait : un
+serveur qui parle le premier (FTP, SMTP, POP3, SSH, BBS) n'envoyait alors
+jamais sa banniere et le client attendait 60 s. TCPIP32 reconfirme
+maintenant tout SYN ou SYN+ACK repete par un ACK, et garde les donnees
+transportees par un SYN+ACK. Essai dans QEMU avec cet ACK perdu
+volontairement : banniere recue apres la premiere reemission de slirp
+(6 s) au lieu de jamais.
+
 Lecteurs reseau (SMB.IFS, NET USE, Explorateur OS2-Zero)
 --------------------------------------------------------
 Un dossier partage d'un serveur Windows (Windows Server 2019, 2016,
@@ -5276,6 +5324,23 @@ libre ne change pas.
 DPMI_DOS_API : AUTO traduit l'INT 21h du mode protege ; ENABLED traduit
 aussi les services du BIOS a tampon (INT 10h, 15h C0h) ; DISABLED ne
 traduit rien (le programme passe par l'appel DPMI 0300h).
+
+Parametres DOS : DOS_LFN, noms longs de Windows 95 (nouveau, demande 221)
+-------------------------------------------------------------------------
+DOS_LFN (ON/OFF, defaut ON, categorie Autres parametres DOS, propre a
+OS2-Zero) donne aux programmes DOS la fonction 71h de l'INT 21h de
+Windows 95 : 710Dh, 7139h, 713Ah, 713Bh, 7141h, 7143h, 7147h, 714Eh,
+714Fh, 7156h, 7160h, 716Ch, 71A0h, 71A1h, 71A6h, 71A7h, 71A8h, 71A9h et
+71AAh (SUBST). Les noms longs des volumes HPFS, NTFS et FAT32 sont vus
+et crees avec leur casse et leurs espaces (WIN32_FIND_DATA de 318
+octets, FILETIME, poignees de recherche). Chaque nom long a un alias 8.3
+calcule comme Windows 95 (Fichier au nom long.texte -> FICHIE~1.TEX)
+que les fonctions classiques (3Dh, 4Eh, 3Bh...) et DIR acceptent ; DIR
+affiche l'alias puis le nom long. Un volume sans noms longs (disque
+virtuel du CD, disquette) rend ses noms 8.3. DOS_LFN=OFF (carnet de
+l'objet ou SET DOS_LFN=OFF) : AX=7100h et CF=1, comme un DOS sans noms
+longs. Limites : 256 noms longs par repertoire pour les alias, chemins
+de 255 caracteres, dates sans fuseau horaire.
 
 DOS a partir de A: (DOS_STARTUP_DRIVE)
 --------------------------------------
@@ -8069,6 +8134,13 @@ memory, stdexcept... Options /I:, /D:, /E (preprocesseur), /SYNTAX.
 Trente-cinq exemples dans C:\CPP. CPPC /H donne l'aide. Porte des
 compilateurs C et C++ du depot DEV-COOLS ; C++ Developer l'utilise pour
 compiler.
+Nouveau (demande 228) : CPPC --turbocpp accepte les extensions de Turbo
+C++ 3.0 (mots reserves near, far, huge, cdecl, pascal, interrupt...,
+__TURBOC__, /MODEL:, /CPU:, /PASCAL, /OVERLAY, /ANSIKW, /NESTED, en-tetes
+conio.h, dos.h, bios.h, mem.h, alloc.h, process.h) ; pour la cible DOS :
+pseudo-registres _AX..., geninterrupt, assembleur en ligne 8086 et
+fonctions interrupt (erreur claire pour OS/2 et Windows). Sans
+--turbocpp, rien ne change. Zero Turbo C++ (TC.EXE) l'utilise.
 
 C++ Developer (CPPDEV.EXE, dossier Developer Kit)
 -------------------------------------------------
@@ -8608,6 +8680,40 @@ Corrige (demande 211) : TURBO /? (ou /H, /AIDE) affiche l'aide de la
 ligne de commande en texte, sans ouvrir l'EDI ; une option inconnue est
 refusee ("TURBO : option inconnue") ; HELP TURBO donne la meme aide.
 
+Zero Turbo C++ (TC.EXE, dossier Developer Kit)
+----------------------------------------------
+
+Nouveau (demande 228). Environnement de developpement integre C/C++ en
+mode texte (source TC.PAS, un seul fichier compile par OS2PC) dans
+l'esprit de l'EDI de Turbo C++ 3.0, en francais ; il compile avec
+CPPC.EXE et son option --turbocpp. TC [fichier...|projet.PRJ] [/TEST]
+[/?] ; il tourne en session OS/2 plein ecran ou dans une fenetre OS/2
+(objet Zero Turbo C++ du dossier Developer Kit). Tous les textes (menus,
+boites, aide) sont propres a OS2-Zero.
+  - menus Systeme, Fichier, Editer, Chercher, Executer, Compiler,
+    Deboguer, Projet, Options, Fenetre, Aide ; editeur de Zero Turbo
+    Pascal avec la coloration du C/C++ (mots de Turbo C++, asm,
+    pseudo-registres, preprocesseur) ;
+  - cibles (Options -> Application) : DOS (MZ 8086, machine virtuelle
+    DOS), DOS avec recouvrements, Windows (PE 32 bits), OS/2 (LX 32
+    bits) ; DLL Windows refusee (CPPC ne produit pas de DLL) ;
+  - extensions de Turbo C++ : near, far, huge, cdecl, pascal, interrupt,
+    __TURBOC__, conio.h, dos.h, bios.h... ; pour la cible DOS :
+    pseudo-registres _AX..._DH _FLAGS, geninterrupt, asm 8086, fonctions
+    interrupt, getvect/setvect, peek/poke, inportb/outportb ;
+  - Compiler (Alt+F9), Make (F9), Build all, Executer (Ctrl+F9), ecran
+    utilisateur (Alt+F5) ; erreurs dans la fenetre Messages ; projets
+    .PRJ (fenetre Projet, options locales) ;
+  - Tracer, Pas a pas et Aller au curseur ouvrent Zero Turbo Debugger
+    (cibles OS/2 et Windows ; pas de debogueur pour DOS) ; Evaluer,
+    Inspecter et Espions pour les expressions constantes du C ;
+  - aide integree a liens (123 rubriques) ; configuration TCCONFIG.TC.
+Les reglages de Turbo C++ que CPPC ne suit pas (optimisations, virgule
+flottante, segments, bibliothecaire, .LIB) sont grises, "sans effet".
+Exemples dans C:\TCPP (BONJOUR, CIBLE, REGISTRE, HORLOGE, COULEURS,
+projet DEMO.PRJ). TC /TEST : 70 essais sur COM1. TC /? et HELP TC
+donnent l'aide de la ligne de commande.
+
 Boreal Pascal (BP.EXE, dossier Developer Kit)
 ---------------------------------------------
 
@@ -9055,3 +9161,114 @@ appliques par MDM.DLL et gardes dans OS2.INI, puis l'etat est affiche :
   SOUND /ETAT                    afficher l'etat
 Un parametre faux ne change rien (code de retour 1).
   OS2PC SOUND.PAS                           -> SOUND.EXE
+
+Perl Developer (dossier Developer Kit, demande 220)
+---------------------------------------------------
+Perl Developer (PERLDEV.EXE, APPS/PERLDEV.PAS) est l'environnement de
+developpement Perl d'OS2-Zero, avec les menus et l'apparence d'OS/2 :
+plusieurs fenetres d'edition (Fenetre, Cascade, Mosaique), coloration du
+Perl (variables $ @ % &, chaines, here-docs, POD, expressions regulieres
+m// s/// qr// tr///), Couper/Copier/Coller, Annuler, Rechercher/Remplacer,
+Aller a la ligne. Il lance PERL.EXE (perl -c : F9, perl fichier.pl : F5,
+perl -w : Ctrl+F5, arguments : Ctrl+R, perl -e : Ctrl+E) sans geler le
+bureau ; la fenetre Sortie montre STDOUT et STDERR, un double-clic sur
+"... at fichier.pl line N." place le curseur sur la ligne N, la zone
+Entree envoie des lignes a STDIN (bouton Fin (^Z) : fin de fichier) et le
+code de sortie est affiche a la fin. Executer, Entree standard : un
+fichier lu par STDIN. Outils, CPAN : CPAN.EXE dans une fenetre OS/2
+(grise si CPAN.EXE est absent). F1 sur un mot : aide de la fonction Perl.
+Options (OS2.INI) : chemins de PERL.EXE et CPAN.EXE, dossiers -I, options
+de perl, repertoire de travail, police normale ou grasse, tabulations.
+Fichier, Exemples ouvre C:\PERL.
+  OS2PC APPS\PERLDEV.PAS                    -> PERLDEV.EXE
+
+Commande SHUTDOWN (fermer l'ordinateur, demande 222)
+----------------------------------------------------
+SHUTDOWN.EXE ferme l'ordinateur depuis la ligne de commande. Sans
+parametre, elle demande "Voulez-vous fermer l'ordinateur (O/N) ?" et
+n'arrete l'ordinateur que sur O (ou Y) ; N ou Echap annule.
+  SHUTDOWN [/S | /R | /L | /A | /W] [/T:n | now | +m | hh:mm] [/F] [/Y]
+           [/C "texte"]
+  /S  arreter (hors tension)      /R  redemarrer
+  /L  fermer la session (programmes arretes, sauf le bureau)
+  /A  annuler l'arret programme par un autre SHUTDOWN /T
+  /W  ecrire seulement les fichiers sur les disques
+  /T:n  attendre n secondes (Echap ou A annule) ; now, +m (minutes),
+        hh:mm (heure) aussi
+  /F  forcer (pas de confirmation, pas d'annulation au clavier)
+  /Y  sans confirmation           /C "texte"  message affiche
+Meme chemin que l'objet Arret du bureau : DosShutdown ecrit les
+fichiers, le noyau vide les tampons et coupe l'alimentation par l'ACPI
+(etat S5, KrnDiskCtl 16) ; redemarrage par KrnDiskCtl 9. Un arret
+programme est decrit dans la memoire partagee \SHAREMEM\SHUTDOWN, ou
+SHUTDOWN /A leve le drapeau d'annulation. Codes de sortie : 0 fait,
+1 annule ou impossible, 2 parametre incorrect.
+
+Commande POWER (gestion de l'alimentation, demande 223)
+-------------------------------------------------------
+POWER.EXE est le portage de POWER.PAS de MSDOS-0, avec les memes
+parametres et la meme aide :
+  POWER                 etat (reglage, economie d'energie, temps de
+                        repos du processeur, ecran, APM, ACPI)
+  POWER ADV:REG         defaut : processeur arrete (HLT) au repos
+  POWER ADV:STD         comme REG (pas de pilote APM)
+  POWER ADV:MIN         comme REG, et ecran eteint apres 5 minutes sans
+                        clavier ni souris (pas de mise en veille)
+  POWER ADV:MAX         aucune economie : processeur jamais arrete
+  POWER ADV:OFF         eteindre l'ordinateur (comme SHUTDOWN /S)
+L'original appelait le BIOS APM (INT 15h) ; le noyau 32 bits d'OS2-Zero
+ne l'appelle jamais : le reglage est garde par le noyau (KrnDiskCtl 40)
+jusqu'au redemarrage. La charge d'une batterie n'est pas lue.
+
+Gestion de l'alimentation (dossier Configuration du systeme, demande 225)
+-------------------------------------------------------------------------
+ALIMENT.EXE (objet Gestion de l'alimentation du dossier Configuration
+du systeme) montre la situation reelle de l'alimentation, relevee dans
+le noyau (KrnDiskCtl 40, comme POWER) : source (secteur si les tables
+ACPI ne declarent aucune batterie ; la charge d'une batterie n'est pas
+lue), economie d'energie active ou non, reglage, temps de repos du
+processeur, ecran allume ou eteint, APM (absent), ACPI, mise hors
+tension. Carnet a trois pages :
+  Situation   l'etat, mis a jour chaque seconde
+  Economie    ADV:REG, STD, MIN, MAX (les reglages de POWER : les deux
+              disent toujours la meme chose), eteindre l'ecran apres
+              n minutes sans clavier ni souris, eteindre l'ecran tout
+              de suite (une touche ou la souris le rallume)
+  Arret       arreter ou redemarrer l'ordinateur, comme SHUTDOWN
+Boutons Appliquer, Annuler, Par defaut, Aide. La mise en veille et le
+bouton d'alimentation (pas d'interruption SCI) sont non disponibles.
+ALIMENT /PAGE:n ouvre la page n (1 a 3).
+
+Python Developer (dossier Developer Kit, demande 226)
+-----------------------------------------------------
+Python Developer (PYDEV.EXE, APPS/PYDEV.PAS) est l'environnement de
+developpement Python d'OS2-Zero, avec les menus et l'apparence d'OS/2 :
+plusieurs fenetres (sources, Sortie, Console Python, Explorateur ;
+Fenetre, Cascade, Mosaique), coloration de Python (f-strings, chaines
+triples, decorateurs), retrait automatique (apres ":", else/elif/except
+realignes), Couper/Copier/Coller, Annuler, Rechercher/Remplacer. Il lance
+PYTHON3.EXE sans geler le bureau : F5 (python fichier.py), Ctrl+F5
+(arguments), python -m module, Ctrl+F9 (python -m py_compile), Maj+F5
+(arreter). La Sortie recoit la frappe pour input() ; un clic sur une
+ligne File "...", line N d'un traceback ouvre le fichier a la ligne N,
+marquee en rouge. F11 : console Python (python -i) ; Ctrl+Entree envoie
+la selection a la console. F1 sur un mot : signature et role. Outils :
+ZeroConda, conda, version de Python, Options (OS2.INI, application
+PYDEV). Fichier, Exemples ouvre C:\PYTHON.
+  OS2PC APPS\PYDEV.PAS                      -> PYDEV.EXE
+
+Python Developer : debogueur pas a pas (demande 227)
+----------------------------------------------------
+Le menu Deboguer de Python Developer suit un programme ligne par ligne :
+F9 ou un clic dans la marge pose un point d'arret (Maj+F9 : avec une
+condition Python), Maj+F7 demarre, F5 continue, F7 entre dans les
+fonctions, F8 passe par-dessus, Maj+F8 sort de la fonction, F4 va
+jusqu'au curseur, Maj+F5 arrete. La ligne courante est surlignee en
+jaune. Fenetres Variables (locales et globales ; listes, dictionnaires
+et objets developpables), Pile d'appels (double-clic : variables du
+cadre), Espions (Ctrl+W : expressions evaluees a chaque arret) et liste
+des points d'arret. La sortie et input() passent toujours par la
+fenetre Sortie. PYDEV lance PYTHON3 -X pydevdbg=PREFIXE fichier.py :
+cette nouvelle option de PYTHON3 arrete la machine virtuelle sur les
+evenements de ligne et echange l'etat par les fichiers PREFIXE.CMD et
+PREFIXE.OUT ; sans elle, PYTHON3 ne change pas.

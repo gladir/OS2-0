@@ -9,6 +9,7 @@ OS2-Zero exécute d'autres programmes que les siens : les programmes **MS-DOS** 
 - [VMware Workstation : VMware Tools d'OS/2-0](#vmware-workstation--vmware-tools-dos2-0)
 - [Sessions DOS : machine virtuelle 8086 (Turbo Pascal, DPMI, EMS, XMS)](#sessions-dos--machine-virtuelle-8086-turbo-pascal-dpmi-ems-xms)
 - [Paramètres DOS d'un objet programme (comme OS/2 Warp 3)](#paramètres-dos-dun-objet-programme-comme-os2-warp-3)
+- [Noms longs dans les sessions DOS : DOS_LFN (INT 21h fonction 71h)](#noms-longs-dans-les-sessions-dos--dos_lfn-int-21h-fonction-71h)
 - [DOS à partir de A: (DOS_STARTUP_DRIVE)](#dos-à-partir-de-a-dos_startup_drive)
 - [Programmes d'OS/2 2.x (LX) et d'OS/2 1.x (NE 16 bits)](#programmes-dos2-2x-lx-et-dos2-1x-ne-16-bits)
 - [Programmes Windows 3.x (NE) : WIN-OS/2](#programmes-windows-3x-ne--win-os2)
@@ -274,12 +275,12 @@ Limites : une seule session DOS à la fois ; les modes graphiques s'affichent en
 <li><b>Général</b> : titre de l'objet (et de sa session).</li>
 </ul>
 
-<b>Paramètres DOS...</b> ouvre d'abord, comme Warp 3, la boîte des <b>catégories</b> (Clavier, Mémoire, Souris et écran tactile, Imprimante, Affichage, Autres paramètres DOS, Tous les paramètres DOS), puis la boîte des paramètres : la liste à gauche, la valeur (Activé/Désactivé, nombre avec + et -, liste de choix, texte ou liste de lignes) et une description à droite, qui dit aussi ce qu'OS2-Zero fait du paramètre (« appliqué » ou « pas encore appliqué »). Les boutons : <b>Enregistrer</b>, <b>Par défaut</b>, <b>Annuler</b>, <b>Imprimer...</b> (la liste dans un fichier texte NOM=VALEUR, par défaut PARAMDOS.TXT), <b>Charger...</b> (relit un tel fichier) et <b>Aide</b>. La boîte connaît les <b>52 paramètres DOS de Warp 3</b> (sans les WIN_* de WIN-OS/2), avec leurs valeurs par défaut et leurs bornes.
+<b>Paramètres DOS...</b> ouvre d'abord, comme Warp 3, la boîte des <b>catégories</b> (Clavier, Mémoire, Souris et écran tactile, Imprimante, Affichage, Autres paramètres DOS, Tous les paramètres DOS), puis la boîte des paramètres : la liste à gauche, la valeur (Activé/Désactivé, nombre avec + et -, liste de choix, texte ou liste de lignes) et une description à droite, qui dit aussi ce qu'OS2-Zero fait du paramètre (« appliqué » ou « pas encore appliqué »). Les boutons : <b>Enregistrer</b>, <b>Par défaut</b>, <b>Annuler</b>, <b>Imprimer...</b> (la liste dans un fichier texte NOM=VALEUR, par défaut PARAMDOS.TXT), <b>Charger...</b> (relit un tel fichier) et <b>Aide</b>. La boîte connaît les <b>52 paramètres DOS de Warp 3</b> (sans les WIN_* de WIN-OS/2), avec leurs valeurs par défaut et leurs bornes. <b>Nouveau (demande 221)</b> : elle connaît en plus <b>DOS_LFN</b> (catégorie Autres paramètres DOS), qui n'existe pas dans Warp 3.
 
 Les valeurs différentes du défaut sont gardées dans <b>OS2.INI</b> (application PMSHELL_PGM, clé « objet nom »). Au lancement, le bureau les passe dans le bloc d'environnement de <b>DosExecPgm</b> (lignes NOM=VALEUR) ; le noyau les retire de l'environnement (CreateProcessA, VsTake) et les applique à la machine virtuelle DOS (LoadDosProgram, VsLoad), après les <code>SET DOS_RMSIZE=...</code> du système (CONFIG.SYS ou invite de commandes), qui valent pour toutes les sessions DOS.
 
 <table>
-	<tr><th>Appliqués par la machine virtuelle (22)</th><td>KBD_CTRL_BYPASS, DOS_RMSIZE, DOS_HIGH (en partie, voir plus bas), DOS_UMB, DPMI_DOS_API, DPMI_MEMORY_LIMIT, EMS_FRAME_LOCATION, EMS_MEMORY_LIMIT, XMS_HANDLES, XMS_MEMORY_LIMIT, XMS_MINIMUM_HMA, DOS_AUTOEXEC, DOS_BACKGROUND_EXECUTION, DOS_BREAK, DOS_FILES, DOS_LASTDRIVE, DOS_SHELL, DOS_STARTUP_DRIVE, DOS_VERSION, HW_NOSOUND, IDLE_SECONDS, IDLE_SENSITIVITY</td></tr>
+	<tr><th>Appliqués par la machine virtuelle (22, plus DOS_LFN)</th><td>KBD_CTRL_BYPASS, DOS_RMSIZE, DOS_HIGH (en partie, voir plus bas), DOS_UMB, DPMI_DOS_API, DPMI_MEMORY_LIMIT, EMS_FRAME_LOCATION, EMS_MEMORY_LIMIT, XMS_HANDLES, XMS_MEMORY_LIMIT, XMS_MINIMUM_HMA, DOS_AUTOEXEC, DOS_BACKGROUND_EXECUTION, DOS_BREAK, DOS_FILES, DOS_LASTDRIVE, DOS_SHELL, DOS_STARTUP_DRIVE, DOS_VERSION, HW_NOSOUND, IDLE_SECONDS, IDLE_SENSITIVITY ; <b>nouveau (demande 221)</b> : DOS_LFN, propre à OS2-Zero (voir <a href="#noms-longs-dans-les-sessions-dos--dos_lfn-int-21h-fonction-71h">Noms longs dans les sessions DOS</a>)</td></tr>
 	<tr><th>Gardés avec l'objet, pas encore appliqués (30)</th><td>KBD_ALTHOME_BYPASS, KBD_BUFFER_EXTEND, KBD_RATE_LOCK, DPMI_NETWORK_BUFF_SIZE, EMS_HIGH_OS_MAP_REGION, EMS_LOW_OS_MAP_REGION, MEM_EXCLUDE_REGIONS, MEM_INCLUDE_REGIONS, MOUSE_EXCLUSIVE_ACCESS, TOUCH_EXCLUSIVE_ACCESS, PRINT_SEPARATE_OUTPUT, PRINT_TIMEOUT, VIDEO_8514A_XGA_IOTRAP, VIDEO_FASTPASTE, VIDEO_MODE_RESTRICTION, VIDEO_ONDEMAND_MEMORY, VIDEO_RETRACE_EMULATION, VIDEO_ROM_EMULATION, VIDEO_SWITCH_NOTIFICATION, VIDEO_WINDOW_REFRESH, COM_DIRECT_ACCESS, COM_HOLD, COM_RECEIVE_BUFFER_FLUSH, COM_SELECT, DOS_DEVICE, DOS_FCBS, DOS_FCBS_KEEP, HW_ROM_TO_RAM, HW_TIMER, INT_DURING_IO</td></tr>
 </table>
 
@@ -323,6 +324,57 @@ Essais dans QEMU, avec de petits programmes d'essai non livrés : MEM par défau
 	</tr>
 	<tr>
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOSSET_DPMI.png" width="400" alt="DPMI_DOS_API=ENABLED"><br><i>DPMI_DOS_API=ENABLED : appels DOS et BIOS depuis le mode protégé</i></td>
+		<td></td>
+	</tr>
+</table>
+
+## Noms longs dans les sessions DOS : DOS_LFN (INT 21h fonction 71h)
+
+
+<b>Nouveau (demande 221).</b> Le paramètre DOS <b>DOS_LFN</b> (ON/OFF, <b>défaut ON</b>, catégorie « Autres paramètres DOS », propre à OS2-Zero) donne aux programmes DOS les services de <b>noms longs</b> (LFN, Long File Names) de Windows 95 : la fonction <b>71h</b> de l'INT 21h. Un programme DOS qui sait s'en servir (programmes DJGPP, Free Pascal go32v2, gestionnaires de fichiers, archiveurs, éditeurs de l'époque de Windows 95...) voit alors et crée les vrais noms des volumes HPFS, NTFS et FAT32 (VFAT), avec leurs majuscules et minuscules, leurs espaces et leurs 255 caractères. À <b>OFF</b>, la machine se comporte comme un DOS sans noms longs : toute fonction 71h rend <b>AX=7100h et CF=1</b>, ce que les programmes testent pour se replier sur les fonctions 8.3.
+
+Chaque nom long a un <b>alias 8.3</b>, calculé comme Windows 95 : caractères interdits remplacés par « _ », espaces et points enlevés, six caractères, « ~ », un numéro, trois caractères d'extension (<code>Fichier au nom long.texte</code> → <code>FICHIE~1.TEX</code>, <code>Mon Repertoire Long</code> → <code>MONREP~1</code>) ; les numéros suivent l'ordre du répertoire et sautent les noms 8.3 déjà pris. Avec DOS_LFN=ON, les fonctions classiques du DOS acceptent ces alias partout (3Dh, 3Ch, 41h, 43h, 4Eh, 56h, 39h, 3Bh, 6Ch...), 4Eh/4Fh rendent l'alias d'un nom long, 47h rend le répertoire courant en 8.3, et la commande <b>DIR</b> du COMMAND.COM intégré affiche, comme Windows 95, l'alias à gauche et le nom long au bout de la ligne. Un volume qui n'a que des noms 8.3 (disque virtuel du CD, disquette, CD-ROM) rend ses noms tels quels (71A0h : BX=4000h).
+
+<table>
+	<tr><th>AX</th><th>Service</th><th>Ce que fait OS2-Zero</th></tr>
+	<tr><td>710Dh</td><td>Réinitialiser le lecteur</td><td>Vide le cache des alias ; CF=0.</td></tr>
+	<tr><td>7139h</td><td>Créer un répertoire</td><td>DS:DX = nom long ; erreur 3 (chemin) ou 5 (existe déjà).</td></tr>
+	<tr><td>713Ah</td><td>Supprimer un répertoire</td><td>Comme 3Ah, avec nom long ou alias.</td></tr>
+	<tr><td>713Bh</td><td>Changer de répertoire courant</td><td>Le répertoire courant est gardé en 8.3 pour 47h ; 7147h le rend en long.</td></tr>
+	<tr><td>7141h</td><td>Supprimer un fichier</td><td>SI=0 : un fichier ; SI=1 : caractères génériques permis, CL/CH = attributs permis et demandés.</td></tr>
+	<tr><td>7143h</td><td>Attributs d'un fichier</td><td>BL=0/1 attributs ; 2 taille sur le disque ; 3/4 date et heure d'écriture ; 6 date du dernier accès ; 8 date de création (5 et 7 acceptés sans effet : le système ne garde qu'une date).</td></tr>
+	<tr><td>7147h</td><td>Obtenir le répertoire courant</td><td>DS:SI reçoit le chemin long, sans unité ni « \ » de tête.</td></tr>
+	<tr><td>714Eh</td><td>Rechercher le premier fichier</td><td>ES:DI = WIN32_FIND_DATA de 318 octets (attributs, trois FILETIME ou dates DOS si SI=1, taille, nom long en +2Ch, alias en +130h s'il diffère) ; AX = poignée ; CL/CH = attributs permis et demandés ; 16 recherches ouvertes au plus.</td></tr>
+	<tr><td>714Fh</td><td>Rechercher le fichier suivant</td><td>BX = poignée ; fin : erreur 18 (12h).</td></tr>
+	<tr><td>7156h</td><td>Renommer ou déplacer</td><td>DS:DX ancien nom, ES:DI nouveau.</td></tr>
+	<tr><td>7160h</td><td>Nom canonique, court ou long</td><td>CL=0 chemin complet, 1 chemin court (8.3), 2 chemin long ; le chemin rendu garde la lettre de l'unité SUBST (CH n'est pas lu).</td></tr>
+	<tr><td>716Ch</td><td>Créer ou ouvrir un fichier</td><td>Comme 6Ch (BX mode, DX action) avec un nom long ; CX = 1 ouvert, 2 créé, 3 remplacé.</td></tr>
+	<tr><td>71A0h</td><td>Informations du volume</td><td>ES:DI = nom du système de fichiers (HPFS, NTFS, FAT32...) ; BX=4002h (noms longs, casse gardée) ou 4000h ; CX=255 ; DX=260.</td></tr>
+	<tr><td>71A1h</td><td>Terminer une recherche</td><td>BX = poignée ; une poignée fermée rend l'erreur 6.</td></tr>
+	<tr><td>71A6h</td><td>Informations d'un fichier par son handle</td><td>DS:DX = BY_HANDLE_FILE_INFORMATION de 52 octets (attributs, dates, numéro de série du volume, taille, liens, index).</td></tr>
+	<tr><td>71A7h</td><td>Convertir date et heure</td><td>BL=0 FILETIME → date et heure DOS (BH = centièmes) ; BL=1 l'inverse (depuis 1601, sans fuseau horaire).</td></tr>
+	<tr><td>71A8h</td><td>Générer un nom court</td><td>DH=0 forme du répertoire (11 caractères), DH=1 forme « NOM~1.EXT ».</td></tr>
+	<tr><td>71A9h</td><td>Créer ou ouvrir côté serveur</td><td>Comme 716Ch (le handle est global à la machine).</td></tr>
+	<tr><td>71AAh</td><td>Lecteurs SUBST</td><td>BH=0 créer (BL = unité, DS:DX = chemin), 1 supprimer, 2 lire le chemin ; même table que la commande SUBST d'OS2-Zero.</td></tr>
+</table>
+
+Fonctionnement : les noms longs viennent des FSD (HPFS.IFS, NTFS.IFS, FAT32.IFS...) par la couche Win32 du noyau (<code>FindFirstFileA</code>) ; les alias ne sont pas écrits sur le disque, ils sont calculés par répertoire (deux passes : noms 8.3 déjà pris, puis numérotation) et gardés trois secondes dans un petit cache, vidé à chaque création, suppression ou changement de nom. Sur FAT32, l'alias calculé est le même que le nom court VFAT écrit par FAT32.IFS (Linux <code>mdir</code> montre <code>FICHIE~1 TXT ... Fichier laisse par LFNTEST.txt</code> pour un fichier créé par 716Ch dans la session DOS), et un nom court VFAT écrit par un autre système est reconnu. Le réglage passe par le carnet de l'objet (Propriétés → Session → Paramètres DOS...) ou, pour toutes les sessions, par <code>SET DOS_LFN=OFF</code> avant de lancer le programme.
+
+Essais dans QEMU, avec un programme d'essai DOS 16 bits non livré qui vérifie les 19 sous-fonctions et leurs erreurs (48 points) : volume HPFS (disque virtuel E:) <b>48 réussis sur 48</b> ; volume <b>FAT32</b> (disque IDE préparé sous Linux par mtools, avec un répertoire et un fichier aux noms longs) <b>49 sur 49</b> (avec l'écriture d'un fichier relu ensuite sous Linux) ; noms longs créés sous Linux lus par DIR, CD et TYPE avec leurs alias (<code>CD DOSSIE~1</code>, <code>TYPE DOCUME~1.TXT</code>) ; DOS_LFN=OFF par le carnet de « DOS plein écran » : 71A0h et 7139h rendent AX=7100h et CF=1, DIR n'affiche plus que les noms courts ; même résultat avec <code>SET DOS_LFN=OFF</code>. Pas essayé : un vrai programme DJGPP ou Free Pascal go32v2 (pas de tel compilateur sur la machine d'essai), un volume NTFS.
+
+Limites : 256 noms longs au plus par répertoire pour le calcul des alias (au-delà, les noms suivants n'ont pas d'alias pour les fonctions 8.3 ; 714Eh les rend quand même) ; chemins de 255 caractères au plus ; le motif de 714Eh est comparé aux noms longs seulement ; 716Ch ignore les attributs de CX ; les dates n'ont pas de fuseau horaire (heure locale prise pour UTC) ; un alias calculé peut différer du nom court qu'un autre système aurait choisi pour un même nom sur un volume FAT32 créé ailleurs (le nom court réel est alors aussi accepté).
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOS_LFN.png" width="400" alt="Paramètre DOS_LFN"><br><i>DOS_LFN dans les Paramètres DOS de « DOS plein écran » : « appliqué », défaut ON</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOS_LFN_DIR.png" width="400" alt="DIR avec noms longs"><br><i>DIR, CD et TYPE sur un volume FAT32 : alias à gauche, nom long au bout de la ligne</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOS_LFN_TEST1.png" width="400" alt="Programme d'essai, début"><br><i>Programme d'essai sur HPFS : 71A0h, 7139h, 716Ch, 714Eh/714Fh</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOS_LFN_TEST2.png" width="400" alt="Programme d'essai, fin"><br><i>Fin de l'essai : 71A8h, 7156h, 71AAh (SUBST), 7141h, 713Ah ; 48 réussis</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOS_LFN_OFF.png" width="400" alt="DOS_LFN=OFF"><br><i>DOS_LFN=OFF : AX=7100h, CF=1, DIR en 8.3 seulement</i></td>
 		<td></td>
 	</tr>
 </table>

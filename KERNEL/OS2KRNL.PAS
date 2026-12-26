@@ -500,6 +500,7 @@ Var
   VsRmKB, VsFiles, VsLastDrv, VsEmsKB, VsEmsSeg, VsXmsKB, VsXmsH, VsXmsHma : LongInt;
   VsDpmiMB, VsIdleSec, VsIdleSens, VsKbdByp, VsVidRestr, VsIdleT : LongInt;
   VsHigh, VsUmb, VsBreak, VsNoSound, VsBgExec : Boolean;
+  VsLfn            : Boolean;      { DOS_LFN : noms longs, INT 21h AH=71h (Windows 95) }
   VsDpmiApi        : LongInt;      { DPMI_DOS_API : 0 AUTO, 1 ENABLED, 2 DISABLED }
   VsAutoexec, VsShell : String;
   VsStartup : String;              { DOS_STARTUP_DRIVE : A: ou fichier image }
@@ -1618,10 +1619,88 @@ Procedure Preempt; Forward;
 Procedure PasteFeed; Forward;
 Procedure MarkSync; Forward;
 
+{ Gestion de l'alimentation (commande POWER, objet Gestion de
+  l'alimentation du dossier Configuration du systeme ; KrnDiskCtl 40) :
+    PwrMode   0 ADV:REG (defaut), 1 ADV:MAX, 2 ADV:MIN, 3 ADV:STD
+    - REG, STD, MIN : le processeur est arrete (hlt) dans Idle des que
+      toutes les taches attendent ;
+    - MAX : jamais d'arret du processeur (Idle cede sans hlt) : aucune
+      economie, temps de repos a 0 % ;
+    - extinction de l'ecran apres PwrDelay minutes sans clavier ni souris
+      (0 : jamais ; en MIN, 5 minutes si aucun delai n'est regle ; jamais
+      en MAX) : la minuterie le demande (PwrOff), la premiere touche ou le
+      premier mouvement de la souris (KbdScanIn, KbdPushRaw, MouPush : clavier,
+      souris PS/2, Bureau a distance) demande de le rallumer ; Idle applique la
+      demande (PwrApply) quand toutes les taches attendent, donc jamais au
+      milieu d'un dessin ou d'un changement de palette d'un programme :
+      bit 5 (PAS) de l'index du controleur d'attributs a 0 : la carte
+      VGA n'affiche plus que la couleur du bord (noir) ; QEMU, Bochs et
+      VirtualBox le suivent aussi en mode VESA. La memoire de la carte
+      n'est pas touchee ; au rallumage, PM redessine quand meme tout
+      l'ecran (compteur Epoch des bascules de session). (Le bit 5 du
+      registre 1 du sequenceur n'est pas employe : QEMU laisse alors
+      l'ecran noir apres le rallumage jusqu'a ce que chaque ligne soit
+      redessinee.) }
+Var
+  PwrMode, PwrDelay, PwrLast : LongInt;
+  PwrOff, PwrHw : Boolean;
+
+Function PwrDelayEff : LongInt;
+Begin
+  If PwrMode = 1 Then PwrDelayEff := 0
+  Else If (PwrMode = 2) And (PwrDelay = 0) Then PwrDelayEff := 5
+  Else PwrDelayEff := PwrDelay;
+End;
+
+{ appliquer a la carte VGA l'etat demande (Idle : toutes les taches
+  attendent) ; l'index du sequenceur est remis tel quel }
+Procedure PwrApply;
+Var V : LongInt;
+Begin
+  If PwrOff = PwrHw Then Exit;
+  asm
+    pushfd
+    cli
+  end;
+  V := Port[$3DA];
+  If PwrOff Then Port[$3C0] := 0 Else Port[$3C0] := $20;
+  V := Port[$3DA];
+  PwrHw := PwrOff;
+  { rallumage : le compteur des bascules de session avance, comme au
+    retour d'une session plein ecran : PM (et les emulateurs plein ecran)
+    redessinent tout l'ecran. QEMU, en mode VESA, ne remontre apres
+    l'extinction que les lignes redessinees ensuite. }
+  If Not PwrOff Then
+  Begin
+    Inc(Epoch);
+    SyncFlags;
+  End;
+  asm
+    popfd
+  end;
+End;
+
+{ une entree (touche, souris) : rallumer l'ecran }
+Procedure PwrInput;
+Begin
+  PwrLast := Ticks;
+  PwrOff := False;
+End;
+
+{ minuterie : eteindre l'ecran apres le delai }
+Procedure PwrTick;
+Var D : LongInt;
+Begin
+  If PwrOff Then Exit;
+  D := PwrDelayEff;
+  If (D > 0) And (Ticks - PwrLast >= D * 6000) Then PwrOff := True;
+End;
+
 Procedure IrqTimer;
 Begin
   Inc(Ticks);
   Port[$20] := $20;
+  PwrTick;
   IdleStreak := 0;
   asm
     mov eax,ebp
@@ -1728,24 +1807,47 @@ Begin
     Begin
       IdleStreak := 0;
       HdFlushIdle;
-      InHlt := True;
-      asm
-        sti
-        hlt
-      end;
-      InHlt := False;
+      PwrApply;
+      If PwrMode = 1 Then
+      Begin
+        asm
+          sti
+          nop
+        end;
+      End
+      Else
+      Begin
+        InHlt := True;
+        asm
+          sti
+          hlt
+        end;
+        InHlt := False;
+      End;
     End
     Else Yield;
   End
   Else
   Begin
     HdFlushIdle;
-    InHlt := True;
-    asm
-      sti
-      hlt
-    end;
-    InHlt := False;
+    PwrApply;
+    { ADV:MAX (POWER) : pas d'arret du processeur }
+    If PwrMode = 1 Then
+    Begin
+      asm
+        sti
+        nop
+      end;
+    End
+    Else
+    Begin
+      InHlt := True;
+      asm
+        sti
+        hlt
+      end;
+      InHlt := False;
+    End;
   End;
 End;
 
@@ -1851,6 +1953,7 @@ End;
 Function KbdPushRaw(V, Xt, Tm : LongInt) : Boolean;
 Var N, B : LongInt;
 Begin
+  PwrInput;
   KbdPushRaw := False;
   If FgSess <> CurSess Then
   Begin
@@ -2386,6 +2489,7 @@ End;
 Procedure KbdScanIn(Sc : LongInt);
 Var Ch, Up, Old, Ext, B : LongInt; Toggle : Boolean;
 Begin
+  PwrInput;
   If SplOn And (Sc = 1) Then SplWantText := True;
   If Sc = $E0 Then
   Begin
@@ -2923,6 +3027,7 @@ Var
 Function MouPush(Dx, Dy, Btn, Tm : LongInt) : Boolean;
 Var N : LongInt;
 Begin
+  PwrInput;
   MouPush := False;
   N := (MouTail + 1) Mod MouQSize;
   If N = MouHead Then Exit;
@@ -11991,6 +12096,7 @@ Begin
   VsIdleSec := 0; VsIdleSens := 75; VsIdleT := 0; VsKbdByp := 0; VsVidRestr := 0;
   VsHigh := False; VsUmb := False; VsBreak := False; VsNoSound := False;
   VsBgExec := True; VsDpmiApi := 0;
+  VsLfn := True;
   VsAutoexec := ''; VsShell := ''; VsStartup := '';
   VsVersions(VsVerDef);
 End;
@@ -12101,6 +12207,7 @@ Begin
   Else If N = 'DOS_SHELL' Then VsShell := Trim(V)
   Else If N = 'DOS_STARTUP_DRIVE' Then VsStartup := Trim(V)
   Else If N = 'DOS_BACKGROUND_EXECUTION' Then VsBgExec := VsBool(V, True)
+  Else If N = 'DOS_LFN' Then VsLfn := VsBool(V, True)
   Else If N = 'EMS_MEMORY_LIMIT' Then VsEmsKB := VsNum(V, 0, 32768, 2048)
   Else If N = 'EMS_FRAME_LOCATION' Then
   Begin
@@ -12207,6 +12314,7 @@ Begin
   Else If VsDpmiApi = 2 Then S := S + ' DPMI_DOS_API=DISABLED';
   If VsNoSound Then S := S + ' HW_NOSOUND=ON';
   If Not VsBgExec Then S := S + ' DOS_BACKGROUND_EXECUTION=OFF';
+  If Not VsLfn Then S := S + ' DOS_LFN=OFF';
   If (VsIdleSens <> 75) Or (VsIdleSec <> 0) Then
     S := S + ' IDLE=' + IntStr(VsIdleSec) + '/' + IntStr(VsIdleSens);
   If VsKbdByp <> 0 Then S := S + ' KBD_CTRL_BYPASS=' + IntStr(VsKbdByp);
@@ -15127,6 +15235,110 @@ Begin
   end;
 End;
 
+{ Gestion de l'alimentation : ce que les tables ACPI declarent (lu une
+  fois) ; bits : 0 RSDP, 1 FADT, 2 objet \_S5_ (mise hors tension), 3 mode
+  ACPI actif (SCI_EN de PM1a_CNT), 4 batterie declaree dans la DSDT
+  (EISAID PNP0C0A), 5 adaptateur secteur declare (ACPI0003), 6 bouton
+  d'alimentation fixe (drapeau PWR_BUTTON de la FADT a 0). La charge de la
+  batterie demanderait un interpreteur AML (_BST) : elle n'est pas lue. }
+Var
+  PwrAcpiDone : Boolean;
+  PwrAcpi, PwrProfile, PwrRev, PwrPm1a : LongInt;
+  PwrOem : String[6];
+
+Procedure PwrAcpiScan;
+Var R, F, D, E, A, TA, TB : LongInt;
+Begin
+  If PwrAcpiDone Then Exit;
+  PwrAcpiDone := True;
+  PwrAcpi := 0; PwrProfile := 0; PwrRev := 0; PwrPm1a := 0; PwrOem := '';
+  R := AcpiRsdp;
+  If R = 0 Then Exit;
+  PwrAcpi := 1;
+  PwrRev := Mem[0:R + 15];
+  For A := 0 To 5 Do
+    If Mem[0:R + 9 + A] >= 32 Then PwrOem := PwrOem + Chr(Mem[0:R + 9 + A]);
+  F := AcpiTable('FACP');
+  If F = 0 Then Exit;
+  PwrAcpi := PwrAcpi Or 2;
+  If MemL[0:F + 4] > 45 Then PwrProfile := Mem[0:F + 45];
+  PwrPm1a := MemL[0:F + 64];
+  If (PwrPm1a > 0) And (PwrPm1a < $10000) Then
+    If (PortW[PwrPm1a] And 1) <> 0 Then PwrAcpi := PwrAcpi Or 8;
+  If (MemL[0:F + 4] >= 116) And ((MemL[0:F + 112] And $10) = 0) Then PwrAcpi := PwrAcpi Or 64;
+  D := MemL[0:F + 40];
+  If AcpiS5(D, TA, TB) Then PwrAcpi := PwrAcpi Or 4;
+  If (D = 0) Or Not AcpiSig(D, 'DSDT') Then Exit;
+  E := D + MemL[0:D + 4] - 8;
+  A := D + 36;
+  While A < E Do
+  Begin
+    { DWordPrefix + EISAID("PNP0C0A") : 0C 41 D0 0C 0A }
+    If (Mem[0:A] = $0C) And (Mem[0:A + 1] = $41) And (Mem[0:A + 2] = $D0) And (Mem[0:A + 3] = $0C) And
+       (Mem[0:A + 4] = $0A) Then PwrAcpi := PwrAcpi Or 16;
+    If AcpiSig(A, 'ACPI0003') Then PwrAcpi := PwrAcpi Or 32;
+    Inc(A);
+  End;
+End;
+
+{ KrnDiskCtl 40 : gestion de l'alimentation (POWER, objet Gestion de
+  l'alimentation)
+    p1 = 0 : etat dans p2 (32 LongInt) : +0 mode (0 REG, 1 MAX, 2 MIN,
+      3 STD), +4 delai d'extinction de l'ecran regle (minutes, 0 jamais),
+      +8 delai applique, +12 ecran eteint (1), +16 secondes depuis la
+      derniere touche ou le dernier mouvement de la souris, +20 arret du
+      processeur au repos (hlt) actif (1), +24 tops de la minuterie,
+      +28 tops passes processeur arrete, +32 bits ACPI (PwrAcpiScan),
+      +36 profil de la FADT (0 non precise, 1 bureau, 2 portable,
+      3 station...), +40 revision de la RSDP, +44 port PM1a_CNT,
+      +48 constructeur (OEMID, 6 caracteres ASCIIZ), +60 APM (toujours 0 :
+      le BIOS APM n'est jamais appele)
+    p1 = 1 : mode p2 (0 a 3) ; 2 : delai p2 (0 a 240 minutes) ;
+    3 : eteindre l'ecran maintenant (il se rallume a la premiere entree)
+  rend 0, ou 87 (parametre incorrect) }
+Function PwrCtl(P1, P2 : LongInt) : LongInt;
+Var K : LongInt;
+Begin
+  PwrCtl := 0;
+  Case P1 Of
+    0 : If P2 = 0 Then PwrCtl := 87
+        Else
+        Begin
+          PwrAcpiScan;
+          For K := 0 To 31 Do MemL[0:P2 + K * 4] := 0;
+          MemL[0:P2] := PwrMode;
+          MemL[0:P2 + 4] := PwrDelay;
+          MemL[0:P2 + 8] := PwrDelayEff;
+          MemL[0:P2 + 12] := Ord(PwrHw);
+          MemL[0:P2 + 16] := (Ticks - PwrLast) Div 100;
+          MemL[0:P2 + 20] := Ord(PwrMode <> 1);
+          MemL[0:P2 + 24] := Ticks;
+          MemL[0:P2 + 28] := IdleTicks;
+          MemL[0:P2 + 32] := PwrAcpi;
+          MemL[0:P2 + 36] := PwrProfile;
+          MemL[0:P2 + 40] := PwrRev;
+          MemL[0:P2 + 44] := PwrPm1a;
+          For K := 1 To Length(PwrOem) Do Mem[0:P2 + 47 + K] := Ord(PwrOem[K]);
+        End;
+    1 : If (P2 < 0) Or (P2 > 3) Then PwrCtl := 87
+        Else
+        Begin
+          PwrMode := P2;
+          PwrLast := Ticks;
+          PwrOff := False;
+        End;
+    2 : If (P2 < 0) Or (P2 > 240) Then PwrCtl := 87
+        Else
+        Begin
+          PwrDelay := P2;
+          PwrLast := Ticks;
+          PwrOff := False;
+        End;
+    3 : PwrOff := True;
+    Else PwrCtl := 87;
+  End;
+End;
+
 { KrnDiskCtl(op, p1, p2) : disques durs (INSTALL.EXE, DOSCALLS.DLL)
     0 nombre de disques durs IDE
     1 description du disque p1 dans p2 : secteurs, ports, esclave (0/1),
@@ -15153,6 +15365,7 @@ End;
     9 redemarrer l'ordinateur (apres vidage)
    16 mettre l'ordinateur hors tension (apres vidage ; ACPI, etat S5) ;
       rend 1 si l'alimentation n'a pas pu etre coupee
+   40 gestion de l'alimentation : p1 sous-operation, p2 (voir PwrCtl)
    10 demarrage : rend 1 si le systeme a demarre d'un disque dur (p2 :
       debut de la partition d'amorcage)
    20 disquette A: (FORMAT, Formatage, Copie de disque) : p1 operation
@@ -15291,6 +15504,7 @@ Begin
           PowerOff;
           KrnDiskCtl := 1;
         End;
+   40 : KrnDiskCtl := PwrCtl(P1, P2);
    { 17 a 19 : verification des volumes (CHKDSK, SCANDISK) par lettre d'unite
      P1 (0 = A:, 2 = C:...) ; seules les unites locales montees par un FSD
      (HPFS, NTFS, FAT32) sont acceptees, sinon erreur 15 (unite invalide).
@@ -15727,10 +15941,14 @@ Begin
   End;
 End;
 
-{ repertoire courant du processus de la machine (C: -> C:\) }
+Function VmReal(S : String) : String; Forward;
+
+{ repertoire courant du processus de la machine (C: -> C:\) ; DOS_LFN :
+  les alias 8.3 deviennent les noms reels }
 Procedure VmSetCwd(S : String);
 Begin
   If Length(S) = 2 Then S := S + '\';
+  S := VmReal(S);
   If CurProc >= 0 Then Procs[CurProc].CurDir := S Else KernelDir := S;
 End;
 
@@ -18502,16 +18720,18 @@ Begin
   VmDriveOk := (GetLogicalDrives And (1 Shl D)) <> 0;
 End;
 
-{ Chemin complet (X:\...) d'un nom DOS }
-Function VmFullPath(S : String) : String;
+{ Chemin complet (X:\...) d'un nom DOS ; Up faux : la casse est gardee
+  (noms longs, DOS_LFN) et les points en fin de nom sont retires, comme
+  Windows 95 }
+Function VmFullPathU(S : String; Up : Boolean) : String;
 Var D, P : LongInt; R, Part : String;
 Begin
-  S := UpStr(Trim(S));
+  If Up Then S := UpStr(Trim(S)) Else S := Trim(S);
   For P := 1 To Length(S) Do If S[P] = '/' Then S[P] := '\';
   D := VmDrive;
   If (Length(S) >= 2) And (S[2] = ':') Then
   Begin
-    D := Ord(S[1]) - 65;
+    D := Ord(UpCase(S[1])) - 65;
     S := Copy(S, 3, 255);
   End;
   If (D < 0) Or (D > 25) Then D := VmDrive;
@@ -18532,7 +18752,8 @@ Begin
       Part := S;
       S := '';
     End;
-    While (Length(Part) > 0) And (Part[Length(Part)] = ' ') Do
+    While (Length(Part) > 0) And ((Part[Length(Part)] = ' ') Or
+          (Not Up And (Part[Length(Part)] = '.') And (Part <> '.') And (Part <> '..'))) Do
       Part := Copy(Part, 1, Length(Part) - 1);
     If (Part = '.') Or (Part = '') Then Continue;
     If Part = '..' Then
@@ -18546,15 +18767,540 @@ Begin
     R := R + '\' + Part;
   End;
   If R = '' Then R := '\';
-  VmFullPath := Chr(65 + D) + ':' + R;
+  VmFullPathU := Chr(65 + D) + ':' + R;
+End;
+
+Function VmFullPath(S : String) : String;
+Begin
+  VmFullPath := VmFullPathU(S, True);
+End;
+
+{ ------------------------------------------------------------------ }
+{ DOS : noms longs (DOS_LFN)                                         }
+{ ------------------------------------------------------------------ }
+{ Les systemes de fichiers d'OS2-Zero (HPFS, NTFS, FAT32 avec VFAT, disque
+  virtuel) gardent des noms longs ; DOS ne voit que des noms 8.3. Avec
+  DOS_LFN=ON (parametre DOS de l'objet, ou SET DOS_LFN= dans CONFIG.SYS ;
+  ON par defaut), la machine fait comme Windows 95 :
+  - chaque nom long recoit un alias 8.3 (NOM~1.EXT) : 6 premiers
+    caracteres valables du nom (sans espaces ni points, + , ; = [ ]
+    deviennent _), ~ et le premier numero libre du repertoire, puis les 3
+    premiers caracteres apres le dernier point. Un nom deja 8.3 est son
+    propre alias (en majuscules). Les alias ne sont pas ecrits sur le
+    disque : ils sont calcules a partir du repertoire (deux passes : noms
+    8.3 deja pris, puis numeros dans l'ordre du repertoire), donc toujours
+    les memes tant que le repertoire ne change pas. Un petit cache
+    (LfcSlots repertoires de LfcEnt noms longs au plus) les garde 3 s ; il
+    est vide apres chaque creation, suppression ou renommage de la
+    machine ;
+  - les fonctions DOS classiques (3Ch, 3Dh, 4Eh...) acceptent ces alias
+    (VmReal remplace un composant NOM~n qui n'existe pas par le nom long)
+    et 4Eh/4Fh rendent l'alias d'un nom long au lieu de le cacher ;
+  - l'INT 21h AH=71h (VmLfn) donne les services LFN de Windows 95. Avec
+    DOS_LFN=OFF : AX=7100h et CF=1, comme un DOS sans noms longs. }
+Const
+  LfcSlots = 4;          { repertoires gardes dans le cache des alias }
+  LfcEnt = 256;          { noms longs par repertoire (au-dela : pas d'alias) }
+  LfcBufSz = 16384;      { place des noms longs d'un repertoire }
+  LfcAlSz = LfcEnt * 13; { alias (chaines de 12) en tete de cette place }
+  LfTakMax = 640;        { noms 8.3 pris (controle des doublons) }
+  LfnMaxFind = 16;       { recherches 714Eh ouvertes }
+
+Var
+  LfcKey : Array[0..LfcSlots - 1] Of String;
+  LfcT, LfcN, LfcBuf : Array[0..LfcSlots - 1] Of LongInt;
+  LfcOfs : Array[0..LfcSlots * LfcEnt - 1] Of LongInt;
+  { les chaines sont gardees dans des blocs du tas (KAlloc) : 13 octets
+    par alias (longueur et caracteres) }
+  LfTakB, LfTakN : LongInt;
+  LfFd : Array[0..319] Of Byte;      { WIN32_FIND_DATAA du cache }
+  LfPz : Array[0..259] Of Byte;      { chemin ASCIIZ du cache }
+  LfnH, LfnAttr : Array[0..LfnMaxFind - 1] Of LongInt;
+  LfnDir : Array[0..LfnMaxFind - 1] Of String;
+  LfnNext : LongInt;
+  LfW : Array[0..3] Of LongInt;      { nombre de 64 bits : 4 mots de 16 bits }
+  VmFindDir : Array[0..VmMaxFind - 1] Of String;   { repertoire d'une recherche 4Eh }
+
+Procedure LfcFlush;
+Var S : LongInt;
+Begin
+  For S := 0 To LfcSlots - 1 Do LfcKey[S] := '';
+End;
+
+{ caractere permis dans un nom 8.3 }
+Function LfOkCh(C : Char) : Boolean;
+Begin
+  LfOkCh := ((C >= 'A') And (C <= 'Z')) Or ((C >= 'a') And (C <= 'z')) Or
+            ((C >= '0') And (C <= '9')) Or (Ord(C) >= 128) Or
+            (C In ['$', '%', #39, '-', '_', '@', '~', '`', '!', '(', ')', '{', '}', '^', '#', '&']);
+End;
+
+{ nom valable pour DOS (8.3 ; la casse ne compte pas) }
+Function LfIs83(N : String) : Boolean;
+Var P, I : LongInt;
+Begin
+  LfIs83 := False;
+  If (N = '.') Or (N = '..') Then
+  Begin
+    LfIs83 := True;
+    Exit;
+  End;
+  P := Pos('.', N);
+  If P = 0 Then
+  Begin
+    If (Length(N) < 1) Or (Length(N) > 8) Then Exit;
+  End
+  Else
+  Begin
+    If (P < 2) Or (P > 9) Or (Length(N) - P > 3) Or (Length(N) = P) Then Exit;
+    If Pos('.', Copy(N, P + 1, 255)) > 0 Then Exit;
+  End;
+  For I := 1 To Length(N) Do
+    If (I <> P) And Not LfOkCh(N[I]) Then Exit;
+  LfIs83 := True;
+End;
+
+{ alias 8.3 du nom long N avec le numero K (NOM~K.EXT) }
+Function LfAlias(N : String; K : LongInt) : String;
+Var B, E, T : String; I, P : LongInt; C : Char;
+Begin
+  N := UpStr(N);
+  While (Length(N) > 0) And (N[1] = '.') Do N := Copy(N, 2, 255);
+  P := Length(N);
+  While (P > 0) And (N[P] <> '.') Do Dec(P);
+  B := ''; E := '';
+  For I := 1 To Length(N) Do
+  Begin
+    C := N[I];
+    If (C <> ' ') And (C <> '.') Then
+    Begin
+      If Not LfOkCh(C) Then C := '_';
+      If (P > 0) And (I > P) Then
+      Begin
+        If Length(E) < 3 Then E := E + C;
+      End
+      Else If Length(B) < 8 Then B := B + C;
+    End;
+  End;
+  If B = '' Then B := '_';
+  T := '~' + IntStr(K);
+  B := Copy(B, 1, 8 - Length(T)) + T;
+  If E <> '' Then B := B + '.' + E;
+  LfAlias := B;
+End;
+
+{ chaine courte (12 caracteres au plus) en A : longueur puis caracteres }
+Procedure LfPut12(A : LongInt; Const S : String);
+Var I, L : LongInt;
+Begin
+  L := Length(S);
+  If L > 12 Then L := 12;
+  Mem[0:A] := L;
+  For I := 1 To L Do Mem[0:A + I] := Ord(S[I]);
+End;
+
+Function LfGet12(A : LongInt) : String;
+Begin
+  LfGet12 := PStrN(A + 1, Mem[0:A]);
+End;
+
+Function LfTaken(Const A : String) : Boolean;
+Var I : LongInt;
+Begin
+  LfTaken := False;
+  For I := 0 To LfTakN - 1 Do
+    If LfGet12(LfTakB + I * 13) = A Then
+    Begin
+      LfTaken := True;
+      Exit;
+    End;
+End;
+
+Procedure LfTake(Const A : String);
+Begin
+  If LfTakN < LfTakMax Then
+  Begin
+    LfPut12(LfTakB + LfTakN * 13, A);
+    Inc(LfTakN);
+  End;
+End;
+
+{ nom long I de l'entree S du cache }
+Function LfcName(S, I : LongInt) : String;
+Var A : LongInt;
+Begin
+  A := LfcBuf[S] + LfcAlSz + LfcOfs[S * LfcEnt + I];
+  LfcName := PStrN(A + 1, Mem[0:A]);
+End;
+
+{ alias I de l'entree S du cache }
+Function LfcAlias(S, I : LongInt) : String;
+Begin
+  LfcAlias := LfGet12(LfcBuf[S] + I * 13);
+End;
+
+{ D (X:\ ou X:\REP) suivi du nom N }
+Function LfJoin(Const D, N : String) : String;
+Begin
+  If (D <> '') And (D[Length(D)] = '\') Then LfJoin := D + N Else LfJoin := D + '\' + N;
+End;
+
+{ entree du cache des alias du repertoire Dir (chemin reel complet),
+  construite au besoin }
+Function LfcGet(Dir : String) : LongInt;
+Var S, K, H, Ok, Used, I, J, N, L : LongInt; Key, Nm, A : String;
+Begin
+  Key := UpStr(Dir);
+  K := -1;
+  For S := 0 To LfcSlots - 1 Do
+    If (K < 0) And (LfcKey[S] = Key) Then K := S;
+  If (K >= 0) And (Ticks - LfcT[K] < 300) Then
+  Begin
+    LfcGet := K;
+    Exit;
+  End;
+  If K < 0 Then
+    For S := 0 To LfcSlots - 1 Do
+      If (K < 0) And (LfcKey[S] = '') Then K := S;
+  If K < 0 Then
+  Begin
+    K := 0;
+    For S := 1 To LfcSlots - 1 Do
+      If LfcT[S] < LfcT[K] Then K := S;
+  End;
+  LfcGet := K;
+  LfcKey[K] := Key; LfcT[K] := Ticks; LfcN[K] := 0;
+  If LfcBuf[K] = 0 Then LfcBuf[K] := KAlloc(LfcAlSz + LfcBufSz);
+  If LfTakB = 0 Then LfTakB := KAlloc(LfTakMax * 13);
+  If (LfcBuf[K] = 0) Or (LfTakB = 0) Then Exit;
+  { 1re passe : noms 8.3 pris et noms longs, dans l'ordre du repertoire }
+  LfTakN := 0; Used := 0; N := 0;
+  PutPStr(LongInt(@LfPz), LfJoin(Dir, '*'), 260);
+  H := FindFirstFileA(LongInt(@LfPz), LongInt(@LfFd));
+  If H = INVALID_HANDLE Then Exit;
+  Ok := 1;
+  While Ok <> 0 Do
+  Begin
+    Nm := PStr(LongInt(@LfFd) + 44);
+    If (Nm <> '') And (Nm <> '.') And (Nm <> '..') Then
+    Begin
+      If LfIs83(Nm) Then LfTake(UpStr(Nm))
+      Else If (N < LfcEnt) And (Used + Length(Nm) + 1 <= LfcBufSz) Then
+      Begin
+        LfcOfs[K * LfcEnt + N] := Used;
+        Mem[0:LfcBuf[K] + LfcAlSz + Used] := Length(Nm);
+        For J := 1 To Length(Nm) Do Mem[0:LfcBuf[K] + LfcAlSz + Used + J] := Ord(Nm[J]);
+        Used := Used + Length(Nm) + 1;
+        Inc(N);
+      End;
+    End;
+    Ok := FindNextFileA(H, LongInt(@LfFd));
+  End;
+  FindClose(H);
+  { 2e passe : premier numero libre de chaque nom long }
+  For I := 0 To N - 1 Do
+  Begin
+    Nm := LfcName(K, I);
+    L := 1;
+    Repeat
+      A := LfAlias(Nm, L);
+      Inc(L);
+    Until Not LfTaken(A) Or (L > 99999);
+    LfTake(A);
+    LfPut12(LfcBuf[K] + I * 13, A);
+  End;
+  LfcN[K] := N;
+End;
+
+{ alias 8.3 du nom N du repertoire Dir ('' : pas d'alias) }
+Function LfShortOf(Const Dir, N : String) : String;
+Var K, I : LongInt; U : String;
+Begin
+  If LfIs83(N) Then
+  Begin
+    LfShortOf := UpStr(N);
+    Exit;
+  End;
+  LfShortOf := '';
+  K := LfcGet(Dir);
+  U := UpStr(N);
+  For I := 0 To LfcN[K] - 1 Do
+    If UpStr(LfcName(K, I)) = U Then
+    Begin
+      LfShortOf := LfcAlias(K, I);
+      Exit;
+    End;
+End;
+
+{ nom long de l'alias A du repertoire Dir ('' : aucun) }
+Function LfLongOf(Const Dir, A : String) : String;
+Var K, I : LongInt; U : String;
+Begin
+  LfLongOf := '';
+  If Length(A) > 12 Then Exit;
+  K := LfcGet(Dir);
+  U := UpStr(A);
+  For I := 0 To LfcN[K] - 1 Do
+    If LfcAlias(K, I) = U Then
+    Begin
+      LfLongOf := LfcName(K, I);
+      Exit;
+    End;
+End;
+
+{ composant suivant d'un chemin (S perd ce composant et le \ qui suit) }
+Function LfPart(Var S : String) : String;
+Var P : LongInt;
+Begin
+  P := Pos('\', S);
+  If P > 0 Then
+  Begin
+    LfPart := Copy(S, 1, P - 1);
+    S := Copy(S, P + 1, 255);
+  End
+  Else
+  Begin
+    LfPart := S;
+    S := '';
+  End;
+End;
+
+{ chemin complet (X:\...) dont les composants NOM~n qui n'existent pas
+  sont remplaces par le nom long dont ils sont l'alias (DOS_LFN) }
+Function VmReal(S : String) : String;
+Var R, C, L : String;
+Begin
+  VmReal := S;
+  If Not VsLfn Or (Pos('~', S) = 0) Or (Length(S) < 3) Or (S[2] <> ':') Then Exit;
+  R := Copy(S, 1, 3);
+  S := Copy(S, 4, 255);
+  While S <> '' Do
+  Begin
+    C := LfPart(S);
+    If (Pos('~', C) > 0) And (Pos('*', C) = 0) And (Pos('?', C) = 0) Then
+    Begin
+      PutPStr(LongInt(@LfPz), LfJoin(R, C), 260);
+      If GetFileAttributesA(LongInt(@LfPz)) = -1 Then
+      Begin
+        L := LfLongOf(R, C);
+        If L <> '' Then C := L;
+      End;
+    End;
+    R := LfJoin(R, C);
+  End;
+  VmReal := R;
+End;
+
+{ chemin long reel (casse du systeme de fichiers) d'un chemin complet
+  qui peut contenir des alias ; Ok faux si un composant n'existe pas }
+Function LfLongPath(S : String; Var Ok : Boolean) : String;
+Var R, C, L : String; H : LongInt;
+Begin
+  Ok := False;
+  LfLongPath := S;
+  If (Length(S) < 3) Or (S[2] <> ':') Then Exit;
+  R := Copy(S, 1, 3);
+  S := Copy(S, 4, 255);
+  While S <> '' Do
+  Begin
+    C := LfPart(S);
+    L := '';
+    If (C <> '') And (Pos('*', C) = 0) And (Pos('?', C) = 0) Then
+    Begin
+      PutPStr(LongInt(@LfPz), LfJoin(R, C), 260);
+      H := FindFirstFileA(LongInt(@LfPz), LongInt(@LfFd));
+      If H <> INVALID_HANDLE Then
+      Begin
+        L := PStr(LongInt(@LfFd) + 44);
+        FindClose(H);
+        { un FSD peut trouver l'entree par son nom court du disque (FAT32 :
+          NOM~1 de VFAT) ; ailleurs (masque de 12 caracteres du disque
+          virtuel), seul le meme nom compte }
+        If (UpStr(L) <> UpStr(C)) And (IfsDrive(FullPath(R)) < 0) Then L := '';
+      End;
+      { disque virtuel du CD, CD-ROM, disquette : noms en majuscules }
+      If (L = '') And (GetFileAttributesA(LongInt(@LfPz)) <> -1) Then
+      Begin
+        L := C;
+        If IfsDrive(FullPath(R)) < 0 Then L := UpStr(C);
+      End;
+      If (L = '') And (Pos('~', C) > 0) Then L := LfLongOf(R, C);
+    End;
+    If L = '' Then Exit;
+    R := LfJoin(R, L);
+  End;
+  LfLongPath := R;
+  Ok := True;
+End;
+
+{ chemin 8.3 (alias) d'un chemin reel complet ; Ok faux si un nom long n'a
+  pas d'alias }
+Function LfShortPath(S : String; Var Ok : Boolean) : String;
+Var R, Sh, C, A : String;
+Begin
+  Ok := False;
+  LfShortPath := S;
+  If (Length(S) < 3) Or (S[2] <> ':') Then Exit;
+  R := Copy(S, 1, 3);
+  Sh := UpStr(R);
+  S := Copy(S, 4, 255);
+  While S <> '' Do
+  Begin
+    C := LfPart(S);
+    If C <> '' Then
+    Begin
+      A := LfShortOf(R, C);
+      If A = '' Then Exit;
+      Sh := LfJoin(Sh, A);
+      R := LfJoin(R, C);
+    End;
+  End;
+  LfShortPath := Sh;
+  Ok := True;
+End;
+
+{ dates : FILETIME (centaines de nanosecondes depuis le 1er janvier 1601)
+  <-> date et heure DOS (+ centiemes : 0 a 199, la seconde impaire
+  comprise), comme 71A7h }
+Procedure LfWSet(V : LongInt);
+Begin
+  LfW[0] := V And $FFFF; LfW[1] := (V Shr 16) And $FFFF; LfW[2] := 0; LfW[3] := 0;
+End;
+
+{ LfW := LfW * M + A (M < 32768, A < 32768) }
+Procedure LfWMul(M, A : LongInt);
+Var I, T, C : LongInt;
+Begin
+  C := A;
+  For I := 0 To 3 Do
+  Begin
+    T := LfW[I] * M + C;
+    LfW[I] := T And $FFFF;
+    C := T Shr 16;
+  End;
+End;
+
+{ LfW := LfW Div M (M < 32768) ; rend le reste }
+Function LfWDiv(M : LongInt) : LongInt;
+Var I, R, T : LongInt;
+Begin
+  R := 0;
+  For I := 3 DownTo 0 Do
+  Begin
+    T := R * 65536 + LfW[I];
+    LfW[I] := T Div M;
+    R := T Mod M;
+  End;
+  LfWDiv := R;
+End;
+
+Function LfLeap(Y : LongInt) : Boolean;
+Begin
+  LfLeap := ((Y Mod 4 = 0) And (Y Mod 100 <> 0)) Or (Y Mod 400 = 0);
+End;
+
+Function LfMonLen(Y, M : LongInt) : LongInt;
+Begin
+  Case M Of
+    2 : If LfLeap(Y) Then LfMonLen := 29 Else LfMonLen := 28;
+    4, 6, 9, 11 : LfMonLen := 30;
+  Else
+    LfMonLen := 31;
+  End;
+End;
+
+{ jours depuis le 1er janvier 1601 }
+Function LfDays(Y, M, D : LongInt) : LongInt;
+Var N, I : LongInt;
+Begin
+  N := Y - 1601;
+  N := N * 365 + N Div 4 - N Div 100 + N Div 400;
+  For I := 1 To M - 1 Do N := N + LfMonLen(Y, I);
+  LfDays := N + D - 1;
+End;
+
+{ date et heure DOS (Dt, Tm) et centiemes Cs -> FILETIME en A }
+Procedure LfDosToFt(Dt, Tm, Cs, A : LongInt);
+Var Y, M, D : LongInt;
+Begin
+  Y := 1980 + ((Dt Shr 9) And $7F);
+  M := (Dt Shr 5) And 15;
+  D := Dt And 31;
+  If (M < 1) Or (M > 12) Then M := 1;
+  If D < 1 Then D := 1;
+  If (Cs < 0) Or (Cs > 199) Then Cs := 0;
+  LfWSet(LfDays(Y, M, D));
+  LfWMul(24, (Tm Shr 11) And 31);
+  LfWMul(60, (Tm Shr 5) And 63);
+  LfWMul(60, (Tm And 31) * 2 + Cs Div 100);
+  LfWMul(100, Cs Mod 100);
+  LfWMul(1000, 0);
+  LfWMul(100, 0);
+  MemW[0:A] := LfW[0]; MemW[0:A + 2] := LfW[1];
+  MemW[0:A + 4] := LfW[2]; MemW[0:A + 6] := LfW[3];
+End;
+
+{ FILETIME en A -> date et heure DOS (1980 a 2107) et centiemes }
+Procedure LfFtToDos(A : LongInt; Var Dt, Tm, Cs : LongInt);
+Var Y, M, Dd, H, Mi, S, C, Z : LongInt;
+Begin
+  { horodatage interne du noyau : date et heure DOS, puis 'OS2T' }
+  If MemL[0:A + 4] = $5432534F Then
+  Begin
+    Dt := MemW[0:A + 2]; Tm := MemW[0:A]; Cs := 0;
+    Exit;
+  End;
+  LfW[0] := MemW[0:A]; LfW[1] := MemW[0:A + 2];
+  LfW[2] := MemW[0:A + 4]; LfW[3] := MemW[0:A + 6];
+  Z := LfWDiv(100); Z := LfWDiv(1000);
+  C := LfWDiv(100);
+  S := LfWDiv(60); Mi := LfWDiv(60); H := LfWDiv(24);
+  If (LfW[2] <> 0) Or (LfW[3] <> 0) Or (LfW[1] >= 32768) Then Dd := LfDays(2108, 1, 1)
+  Else Dd := LfW[0] + LfW[1] * 65536;
+  If Dd < LfDays(1980, 1, 1) Then
+  Begin
+    Dt := $21; Tm := 0; Cs := 0;
+    Exit;
+  End;
+  If Dd >= LfDays(2108, 1, 1) Then
+  Begin
+    Dt := (127 Shl 9) Or (12 Shl 5) Or 31; Tm := (23 Shl 11) Or (59 Shl 5) Or 29; Cs := 199;
+    Exit;
+  End;
+  Dd := Dd - LfDays(1980, 1, 1);
+  Y := 1980;
+  While (LfLeap(Y) And (Dd >= 366)) Or (Not LfLeap(Y) And (Dd >= 365)) Do
+  Begin
+    If LfLeap(Y) Then Dd := Dd - 366 Else Dd := Dd - 365;
+    Inc(Y);
+  End;
+  M := 1;
+  While Dd >= LfMonLen(Y, M) Do
+  Begin
+    Dd := Dd - LfMonLen(Y, M);
+    Inc(M);
+  End;
+  Dt := ((Y - 1980) Shl 9) Or (M Shl 5) Or (Dd + 1);
+  Tm := (H Shl 11) Or (Mi Shl 5) Or (S Div 2);
+  Cs := (S Mod 2) * 100 + C;
+End;
+
+{ nom ASCIIZ de la machine -> chemin complet aux noms longs (casse gardee,
+  alias remplaces) ; ecrit aussi en ASCIIZ dans VmTmp + K }
+Function VmLfnAt(Lin, K : LongInt) : String;
+Var S : String;
+Begin
+  S := VmReal(VmFullPathU(PStr(Lin), False));
+  PutPStr(VmTmp + K, S, 256);
+  VmLfnAt := S;
 End;
 
 { Chaine ASCIIZ de la machine -> chemin complet ; ecrit aussi en
-  ASCIIZ dans VmTmp + K }
+  ASCIIZ dans VmTmp + K (DOS_LFN : alias remplaces par les noms reels) }
 Function VmPathAt(Lin, K : LongInt) : String;
 Var S : String;
 Begin
-  S := VmFullPath(PStr(Lin));
+  S := VmReal(VmFullPath(PStr(Lin)));
   PutPStr(VmTmp + K, S, 256);
   VmPathAt := S;
 End;
@@ -19350,6 +20096,7 @@ Begin
     If VmFindH[K] <> 0 Then FindClose(VmFindH[K]);
     Inc(VmFindCnt);
     VmFindH[K] := H; VmFindSeq[K] := VmFindCnt And $FFFF;
+    VmFindDir[K] := ParentDir(S);
     Mem[0:Dta] := Ord('P'); Mem[0:Dta + 1] := K;
     MemW[0:Dta + 2] := VmFindSeq[K];
     Mem[0:Dta + 12] := Mask;
@@ -19374,7 +20121,9 @@ Begin
     S := PStr(Fd + 304);
     If S = '' Then S := PStr(Fd + 44);
     S := UpStr(S);
-    If ((A And $16 And Not Mask) = 0) And (Length(S) <= 12) Then
+    { DOS_LFN : alias 8.3 d'un nom long }
+    If VsLfn Then S := LfShortOf(VmFindDir[K], PStr(Fd + 44));
+    If ((A And $16 And Not Mask) = 0) And (S <> '') And (Length(S) <= 12) Then
     Begin
       Mem[0:Dta + $15] := A;
       D := 0; T := 0;
@@ -19708,10 +20457,10 @@ Begin
 End;
 
 Procedure ShDir(Arg : String);
-Var H, Fd, Ok, N, Tot, A, D, T, P, Spc : LongInt; S, Nm, Ex : String;
+Var H, Fd, Ok, N, Tot, A, D, T, P, Spc : LongInt; S, Nm, Ex, Ln, Dir : String;
 Begin
   While (Arg <> '') And (Arg[1] = '/') Do ShWord(Arg);
-  S := VmFullPath(Arg);
+  S := VmReal(VmFullPath(Arg));
   { lettre cachee par FSACCESS (ou absente) }
   If Not VmDriveOk(Ord(S[1]) - 65) Then
   Begin
@@ -19731,6 +20480,7 @@ Begin
            #13#10#13#10);
   Fd := VmTmp + 512;
   PutPStr(VmTmp, S, 256);
+  Dir := ParentDir(S);
   H := FindFirstFileA(VmTmp, Fd);
   N := 0; Tot := 0;
   Ok := Ord(H <> INVALID_HANDLE);
@@ -19738,6 +20488,15 @@ Begin
   Begin
     Nm := UpStr(PStr(Fd + 304));
     If Nm = '' Then Nm := UpStr(PStr(Fd + 44));
+    { DOS_LFN : alias 8.3, puis le nom long en fin de ligne (Windows 95) }
+    Ln := '';
+    If VsLfn Then
+    Begin
+      Ln := PStr(Fd + 44);
+      Nm := LfShortOf(Dir, Ln);
+      If Nm = '' Then Nm := UpStr(Copy(Ln, 1, 12));
+      If Ln = Nm Then Ln := '';
+    End;
     A := MemL[0:Fd];
     If (A And 6) = 0 Then
     Begin
@@ -19760,6 +20519,7 @@ Begin
       S := S + ' ' + Dig2(D And 31) + '/' + Dig2((D Shr 5) And 15) + '/' +
            Dig2(((D Shr 9) + 80) Mod 100) + '  ' +
            ShPad(IntStr(T Shr 11), 2, True) + ':' + Dig2((T Shr 5) And 63);
+      If Ln <> '' Then S := S + '  ' + Ln;
       VmConStr(S + #13#10);
       Inc(N);
     End;
@@ -19886,14 +20646,21 @@ End;
 
 { Changer de repertoire (INT 21h 3Bh et CD) ; False : introuvable }
 Function VmChDir(Const Name : String) : Boolean;
-Var Path : String; D, A : LongInt;
+Var Path, R : String; D, A : LongInt; Ok : Boolean;
 Begin
   VmChDir := False;
   Path := VmFullPath(Name);
   D := Ord(Path[1]) - 65;
+  { DOS_LFN : alias acceptes ; le DOS garde le chemin 8.3 }
+  R := VmReal(Path);
+  If VsLfn And (Length(R) > 3) And ShExists(R, A) Then
+  Begin
+    Path := LfShortPath(R, Ok);
+    If Not Ok Then Path := VmFullPath(Name);
+  End;
   If Not VmDriveOk(D) Or (Length(Path) > 66) Then Exit;
   If Length(Path) > 3 Then
-    If Not ShExists(Path, A) Or ((A And $10) = 0) Then Exit;
+    If Not ShExists(R, A) Or ((A And $10) = 0) Then Exit;
   VmDir[D] := Copy(Path, 3, 66);
   If VmDir[D] = '\' Then VmDir[D] := '';
   If D = VmDrive Then
@@ -20539,6 +21306,497 @@ End;
 Function DpDos(AH, AL : LongInt) : Boolean; Forward;
 Function DpSegSel(Seg : LongInt) : LongInt; Forward;
 
+{ AH=6Ch, 716Ch, 71A9h : ouvrir ou creer (chemin deja dans VmTmp) ; BX
+  mode, DX action (01h ouvrir, 02h remplacer, 10h creer) ; CX : action
+  faite (1 ouvert, 2 cree, 3 remplace) }
+Procedure VmExtOpen(Const Path : String);
+Var D, N, R : LongInt;
+Begin
+  D := VR(fEdx);
+  R := 0;
+  If GetFileAttributesA(VmTmp) <> -1 Then
+  Begin
+    Case D And 3 Of
+      1 :
+      Begin
+        N := 3; R := 1;
+      End;
+      2 :
+      Begin
+        N := 2; R := 3;
+      End;
+    Else
+      N := 0;
+    End;
+  End
+  Else If (D And $10) <> 0 Then
+  Begin
+    N := 1; R := 2;
+  End
+  Else N := -1;
+  If N = 0 Then VmFail(80)
+  Else If N < 0 Then VmFail(2)
+  Else
+  Begin
+    VmOpenH(Path, VRL(fEbx), N);
+    If (MemL[0:VmF + fFl] And 1) = 0 Then VS(fEcx, R);
+  End;
+  If R >= 2 Then LfcFlush;
+End;
+
+{ erreur DOS d'un chemin introuvable : 2 si son repertoire existe, sinon 3 }
+Function LfErr(Const S : String) : LongInt;
+Var A : LongInt;
+Begin
+  PutPStr(VmTmp + 256, ParentDir(S), 256);
+  A := GetFileAttributesA(VmTmp + 256);
+  If (Length(ParentDir(S)) = 3) Or ((A <> -1) And ((A And $10) <> 0)) Then LfErr := 2
+  Else LfErr := 3;
+End;
+
+{ WIN32_FIND_DATA de Windows 95 (318 octets) en Dst depuis l'entree Fd du
+  noyau : +00h attributs, +04h creation, +0Ch acces, +14h ecriture
+  (FILETIME, ou date et heure DOS si Dos : heure en +0, date en +2),
+  +1Ch taille (haut), +20h taille (bas), +2Ch nom long (260), +130h nom
+  court (14, vide si le nom long est deja ce nom) }
+Procedure LfFillFind(Fd, Dst : LongInt; Const Dir : String; Dos : Boolean);
+Var I : LongInt; Nm, Sh : String;
+Begin
+  FillMem(Dst, 318, 0);
+  MemL[0:Dst] := MemL[0:Fd] And $3F;
+  For I := 0 To 2 Do
+    If Dos Then MemL[0:Dst + 4 + I * 8] := MemL[0:Fd + 4 + I * 8]
+    Else LfDosToFt(MemW[0:Fd + 6 + I * 8], MemW[0:Fd + 4 + I * 8], 0, Dst + 4 + I * 8);
+  MemL[0:Dst + $1C] := MemL[0:Fd + 28];
+  MemL[0:Dst + $20] := MemL[0:Fd + 32];
+  Nm := PStr(Fd + 44);
+  PutPStr(Dst + $2C, Nm, 260);
+  Sh := LfShortOf(Dir, Nm);
+  If Sh <> Nm Then PutPStr(Dst + $130, Sh, 14);
+End;
+
+{ 714Eh (First) et 714Fh : recherche ; CL attributs permis, CH attributs
+  exiges, SI format des dates (0 FILETIME, 1 DOS), ES:DI WIN32_FIND_DATA ;
+  714Eh rend la poignee de recherche (AX) ; CX = 0 (aucune conversion
+  Unicode perdue) }
+Procedure LfnFind(First : Boolean);
+Var K, H, Ok, A, Allow, Need, Fd : LongInt; S : String;
+Begin
+  Fd := VmTmp + 512;
+  If First Then
+  Begin
+    S := VmLfnAt(VmPtr(fDs, fEdx), 0);
+    Allow := VRL(fEcx); Need := VRH(fEcx);
+    H := FindFirstFileA(VmTmp, Fd);
+    If H = INVALID_HANDLE Then
+    Begin
+      VmFail(LfErr(S));
+      Exit;
+    End;
+    K := LfnNext;
+    LfnNext := (LfnNext + 1) Mod LfnMaxFind;
+    If LfnH[K] <> 0 Then FindClose(LfnH[K]);
+    LfnH[K] := H; LfnAttr[K] := Allow Or (Need Shl 8); LfnDir[K] := ParentDir(S);
+    Ok := 1;
+  End
+  Else
+  Begin
+    K := VR(fEbx) - 1;
+    If (K < 0) Or (K >= LfnMaxFind) Or (LfnH[K] = 0) Then
+    Begin
+      VmFail(6);
+      Exit;
+    End;
+    H := LfnH[K];
+    Allow := LfnAttr[K] And $FF; Need := (LfnAttr[K] Shr 8) And $FF;
+    Ok := FindNextFileA(H, Fd);
+  End;
+  While Ok <> 0 Do
+  Begin
+    A := MemL[0:Fd] And $3F;
+    If ((A And $16 And Not Allow) = 0) And ((A And Need) = Need) Then
+    Begin
+      LfFillFind(Fd, VmPtr(fEs, fEdi), LfnDir[K], VR(fEsi) = 1);
+      If First Then VS(fEax, K + 1);
+      VS(fEcx, 0);
+      VmSetCF(False);
+      Exit;
+    End;
+    Ok := FindNextFileA(H, Fd);
+  End;
+  { plus rien : 714Eh ferme sa recherche ; celle de 714Fh reste ouverte
+    jusqu'a 71A1h }
+  If First Then
+  Begin
+    FindClose(H);
+    LfnH[K] := 0;
+    VmFail(2);
+  End
+  Else VmFail(18);
+End;
+
+{ entree (comme WIN32_FIND_DATAA du noyau, en VmTmp + 512) du fichier S :
+  attributs, dates, taille ; faux s'il n'existe pas. La racine X:\ :
+  repertoire sans date. }
+Function LfStat(Const S : String) : Boolean;
+Var P : String; A, Sz, T, L, R : LongInt;
+Begin
+  LfStat := False;
+  FillMem(VmTmp + 512, 320, 0);
+  If Length(S) <= 3 Then
+  Begin
+    MemL[0:VmTmp + 512] := $10;
+    LfStat := True;
+    Exit;
+  End;
+  P := FullPath(S);
+  If Not DriveOk(P) Or Not PathInfo(P, A, Sz, T, L, R) Then Exit;
+  MemL[0:VmTmp + 512] := A;
+  DosDateTimeToFileTime(T Shr 16, T, VmTmp + 512 + 4);
+  DosDateTimeToFileTime(T Shr 16, T, VmTmp + 512 + 12);
+  DosDateTimeToFileTime(T Shr 16, T, VmTmp + 512 + 20);
+  MemL[0:VmTmp + 512 + 32] := Sz;
+  LfStat := True;
+End;
+
+{ 7141h avec SI=1 : supprimer les fichiers qui correspondent au modele
+  (VmTmp ; CL attributs permis, CH exiges) }
+Procedure LfDelWild(Const S : String);
+Var H, Ok, A, N, Fd, Allow, Need : LongInt; Del : Boolean;
+Begin
+  Fd := VmTmp + 512;
+  Allow := VRL(fEcx); Need := VRH(fEcx);
+  N := 0;
+  Repeat
+    Del := False;
+    PutPStr(VmTmp, S, 256);
+    H := FindFirstFileA(VmTmp, Fd);
+    Ok := Ord(H <> INVALID_HANDLE);
+    While (Ok <> 0) And Not Del Do
+    Begin
+      A := MemL[0:Fd] And $3F;
+      If ((A And $18) = 0) And ((A And $06 And Not Allow) = 0) And ((A And Need) = Need) Then
+      Begin
+        PutPStr(VmTmp + 256, LfJoin(ParentDir(S), PStr(Fd + 44)), 256);
+        If DeleteFileA(VmTmp + 256) <> 0 Then
+        Begin
+          Del := True;
+          Inc(N);
+        End;
+      End;
+      If Not Del Then Ok := FindNextFileA(H, Fd);
+    End;
+    If H <> INVALID_HANDLE Then FindClose(H);
+  Until Not Del Or (N > 4096);
+  If N = 0 Then VmFail(2);
+End;
+
+{ INT 21h AH=71h : noms longs de Windows 95 (DOS_LFN=ON) }
+Procedure VmLfn;
+Var AL, H, D, N, P, F, A, I, Dt, Tm, Cs : LongInt; S, T : String; Ok : Boolean;
+Begin
+  AL := VRL(fEax);
+  VmSetCF(False);
+  Case AL Of
+    { reinitialiser le lecteur (CX = 0 : ecrire les tampons) }
+    $0D : FatFlush;
+    { creer, supprimer un repertoire }
+    $39, $3A :
+    Begin
+      S := VmLfnAt(VmPtr(fDs, fEdx), 0);
+      If AL = $39 Then N := CreateDirectoryA(VmTmp, 0)
+      Else N := RemoveDirectoryA(VmTmp);
+      If N = 0 Then VmFail(VmErrOf(5));
+      LfcFlush;
+    End;
+    { changer de repertoire courant : nom long ; le DOS garde son chemin
+      8.3 (47h), le noyau le chemin reel }
+    $3B :
+    Begin
+      S := VmLfnAt(VmPtr(fDs, fEdx), 0);
+      D := Ord(S[1]) - 65;
+      A := GetFileAttributesA(VmTmp);
+      If Not VmDriveOk(D) Then VmFail(15)
+      Else If (Length(S) > 3) And ((A = -1) Or ((A And $10) = 0)) Then VmFail(3)
+      Else
+      Begin
+        T := LfShortPath(S, Ok);
+        If Not Ok Or (Length(T) > 66) Then VmFail(3)
+        Else
+        Begin
+          VmDir[D] := Copy(T, 3, 66);
+          If VmDir[D] = '\' Then VmDir[D] := '';
+          If D = VmDrive Then VmSetCwd(S);
+        End;
+      End;
+    End;
+    { supprimer un fichier (SI = 1 : modele, CL et CH attributs) }
+    $41 :
+    Begin
+      S := VmLfnAt(VmPtr(fDs, fEdx), 0);
+      If (VR(fEsi) = 1) And ((Pos('*', S) > 0) Or (Pos('?', S) > 0)) Then LfDelWild(S)
+      Else If DeleteFileA(VmTmp) = 0 Then VmFail(VmErrOf(2));
+      LfcFlush;
+    End;
+    { attributs (BL = 0, 1), taille (2), dates d'ecriture (3, 4), d'acces
+      (5, 6) et de creation (7, 8) }
+    $43 :
+    Begin
+      S := VmLfnAt(VmPtr(fDs, fEdx), 0);
+      Case VRL(fEbx) Of
+        0 :
+        Begin
+          A := GetFileAttributesA(VmTmp);
+          If A = -1 Then VmFail(LfErr(S))
+          Else
+          Begin
+            If A = $80 Then A := 0;
+            VS(fEcx, A And $3F);
+          End;
+        End;
+        1 :
+          If GetFileAttributesA(VmTmp) = -1 Then VmFail(LfErr(S))
+          Else If SetFileAttributesA(VmTmp, VR(fEcx) And $27) = 0 Then VmFail(5);
+        2, 4, 6, 8 :
+          If Not LfStat(S) Then VmFail(LfErr(S))
+          Else
+            Case VRL(fEbx) Of
+              2 :
+              Begin
+                VS(fEax, MemL[0:VmTmp + 512 + 32]);
+                VS(fEdx, MemL[0:VmTmp + 512 + 32] Shr 16);
+              End;
+              4 :
+              Begin
+                VS(fEcx, MemW[0:VmTmp + 512 + 20]); VS(fEdi, MemW[0:VmTmp + 512 + 22]);
+              End;
+              6 : VS(fEdi, MemW[0:VmTmp + 512 + 14]);
+              8 :
+              Begin
+                VS(fEcx, MemW[0:VmTmp + 512 + 4]); VS(fEdi, MemW[0:VmTmp + 512 + 6]);
+                VS(fEsi, 0);
+              End;
+            End;
+        3 :
+        Begin
+          H := KOpenFile(S, True, 3);
+          If H = INVALID_HANDLE Then VmFail(VmErrOf(5))
+          Else
+          Begin
+            DosDateTimeToFileTime(VR(fEdi), VR(fEcx), VmTmp + 512);
+            If SetFileTime(H, 0, 0, VmTmp + 512) = 0 Then VmFail(5);
+            CloseHandle(H);
+          End;
+        End;
+        { le noyau garde une seule date par fichier : acces et creation
+          suivent l'ecriture }
+        5, 7 :
+          If GetFileAttributesA(VmTmp) = -1 Then VmFail(LfErr(S));
+      Else
+        VmFail(1);
+      End;
+    End;
+    { repertoire courant de l'unite DL (0 : courante), en noms longs }
+    $47 :
+    Begin
+      D := VRL(fEdx);
+      If D = 0 Then D := VmDrive Else D := D - 1;
+      If Not VmDriveOk(D) Then VmFail(15)
+      Else
+      Begin
+        S := Chr(65 + D) + ':' + VmDir[D];
+        If Length(S) = 2 Then S := S + '\';
+        T := LfLongPath(S, Ok);
+        If Not Ok Then T := S;
+        PutPStr(VmPtr(fDs, fEsi), Copy(T, 4, 255), 261);
+        VS(fEax, $0100);
+      End;
+    End;
+    $4E, $4F : LfnFind(AL = $4E);
+    { renommer ou deplacer }
+    $56 :
+    Begin
+      S := VmLfnAt(VmPtr(fDs, fEdx), 0);
+      T := VmLfnAt(VmPtr(fEs, fEdi), 256);
+      If MoveFileA(VmTmp, VmTmp + 256) = 0 Then VmFail(VmErrOf(5));
+      LfcFlush;
+    End;
+    { nom complet : CL = 0 tel quel, 1 court (8.3), 2 long }
+    $60 :
+    Begin
+      S := VmFullPathU(PStr(VmPtr(fDs, fEsi)), False);
+      Case VRL(fEcx) Of
+        0 : T := S;
+        1 :
+        Begin
+          S := VmReal(S);
+          PutPStr(VmTmp, S, 256);
+          If GetFileAttributesA(VmTmp) = -1 Then
+          Begin
+            VmFail(LfErr(S));
+            Exit;
+          End;
+          T := LfShortPath(S, Ok);
+          If Not Ok Then
+          Begin
+            VmFail(2);
+            Exit;
+          End;
+        End;
+        2 :
+        Begin
+          T := LfLongPath(S, Ok);
+          If Not Ok Then
+          Begin
+            VmFail(LfErr(VmReal(S)));
+            Exit;
+          End;
+        End;
+      Else
+        VmFail(1);
+        Exit;
+      End;
+      PutPStr(VmPtr(fEs, fEdi), T, 261);
+    End;
+    { ouvrir ou creer (comme 6Ch) ; A9h : poignee "cote serveur", une
+      poignee ordinaire ici }
+    $6C, $A9 : VmExtOpen(VmLfnAt(VmPtr(fDs, fEsi), 0));
+    { informations du volume DS:DX (X:\) : nom du systeme de fichiers en
+      ES:DI (CX octets), BX drapeaux (bit 1 casse gardee, bit 14 noms
+      longs), CX longueur maximale d'un nom, DX d'un chemin }
+    $A0 :
+    Begin
+      N := VR(fEcx);
+      S := PStr(VmPtr(fDs, fEdx));
+      If (Length(S) >= 2) And (S[2] = ':') Then D := Ord(UpCase(S[1])) - 65 Else D := VmDrive;
+      If Not VmDriveOk(D) Then VmFail(15)
+      Else
+      Begin
+        PutPStr(VmTmp + 300, Chr(65 + D) + ':\', 8);
+        MemL[0:VmTmp + 320] := 0; MemL[0:VmTmp + 324] := 0;
+        If GetVolumeInformationA(VmTmp + 300, 0, 0, 0, VmTmp + 320, VmTmp + 324, VmTmp + 340, 32) = 0 Then
+          PutPStr(VmTmp + 340, 'FAT', 32);
+        T := PStr(VmTmp + 340);
+        If MemL[0:VmTmp + 320] <= 12 Then
+        Begin
+          { disquette FAT12 : noms 8.3 seulement }
+          VS(fEbx, 0); VS(fEcx, 12); VS(fEdx, 80);
+        End
+        Else
+        Begin
+          If (MemL[0:VmTmp + 324] And 2) <> 0 Then VS(fEbx, $4002) Else VS(fEbx, $4000);
+          VS(fEcx, 255); VS(fEdx, 260);
+        End;
+        P := VmPtr(fEs, fEdi);
+        If (P <> 0) And (N > 0) Then PutPStr(P, T, N);
+      End;
+    End;
+    { terminer une recherche }
+    $A1 :
+    Begin
+      I := VR(fEbx) - 1;
+      If (I < 0) Or (I >= LfnMaxFind) Or (LfnH[I] = 0) Then VmFail(6)
+      Else
+      Begin
+        FindClose(LfnH[I]);
+        LfnH[I] := 0;
+      End;
+    End;
+    { BY_HANDLE_FILE_INFORMATION (52 octets) du fichier BX en DS:DX }
+    $A6 :
+    Begin
+      N := VmSftOf(VR(fEbx));
+      If N < 0 Then VmFail(6)
+      Else
+      Begin
+        P := VmPtr(fDs, fEdx);
+        FillMem(P, 52, 0);
+        MemL[0:P + $28] := 1;
+        If SftDev[N] = 0 Then
+        Begin
+          H := SftH[N];
+          F := FileSlot(H);
+          S := '';
+          If F >= 0 Then S := Files[F].Name;
+          A := $20;
+          If S <> '' Then
+          Begin
+            PutPStr(VmTmp + 300, S, 256);
+            A := GetFileAttributesA(VmTmp + 300);
+            If (A = -1) Or (A = $80) Then A := 0;
+          End;
+          MemL[0:P] := A And $3F;
+          If GetFileTime(H, VmTmp + 600, VmTmp + 608, VmTmp + 616) <> 0 Then
+            For I := 0 To 2 Do
+              LfDosToFt(MemW[0:VmTmp + 602 + I * 8], MemW[0:VmTmp + 600 + I * 8], 0, P + 4 + I * 8);
+          If (Length(S) >= 3) And (S[2] = ':') Then
+          Begin
+            PutPStr(VmTmp + 300, Copy(S, 1, 3), 8);
+            MemL[0:VmTmp + 320] := 0;
+            If GetVolumeInformationA(VmTmp + 300, 0, 0, VmTmp + 320, 0, 0, 0, 0) <> 0 Then
+              MemL[0:P + $1C] := MemL[0:VmTmp + 320];
+          End;
+          MemL[0:P + $24] := GetFileSize(H, 0);
+          { numero du fichier : somme du nom (le meme pour un meme fichier) }
+          T := UpStr(S);
+          A := 0;
+          For I := 1 To Length(T) Do A := (A * 31 + Ord(T[I])) And $7FFFFFFF;
+          MemL[0:P + $30] := A;
+        End;
+      End;
+    End;
+    { dates : BL = 0 FILETIME (DS:SI) -> DOS (CX heure, DX date, BH
+      centiemes) ; BL = 1 DOS -> FILETIME (ES:DI) }
+    $A7 :
+      If VRL(fEbx) = 0 Then
+      Begin
+        LfFtToDos(VmPtr(fDs, fEsi), Dt, Tm, Cs);
+        VS(fEcx, Tm); VS(fEdx, Dt); VSH(fEbx, Cs);
+      End
+      Else If VRL(fEbx) = 1 Then
+        LfDosToFt(VR(fEdx), VR(fEcx), VRH(fEbx), VmPtr(fEs, fEdi))
+      Else VmFail(1);
+    { nom court (alias ~1) d'un nom long DS:SI en ES:DI ; DH = 0 : 11
+      caracteres d'entree de repertoire, 1 : NOM.EXT }
+    $A8 :
+    Begin
+      S := PStr(VmPtr(fDs, fEsi));
+      If LfIs83(S) Then T := UpStr(S) Else T := LfAlias(S, 1);
+      P := VmPtr(fEs, fEdi);
+      If VRH(fEdx) = 0 Then
+      Begin
+        FillMem(P, 11, 32);
+        N := Pos('.', T);
+        If (N = 0) Or (T = '.') Or (T = '..') Then N := Length(T) + 1;
+        For I := 1 To N - 1 Do If I <= 8 Then Mem[0:P + I - 1] := Ord(T[I]);
+        For I := N + 1 To Length(T) Do If I - N <= 3 Then Mem[0:P + 7 + I - N] := Ord(T[I]);
+      End
+      Else PutPStr(P, T, 13);
+    End;
+    { unites SUBST : BH = 0 creer (BL unite, DS:DX chemin), 1 retirer,
+      2 chemin de l'unite en DS:DX (la table de SUBST et JOIN du noyau) }
+    $AA :
+    Begin
+      D := VRL(fEbx);
+      If D = 0 Then D := VmDrive Else D := D - 1;
+      Case VRH(fEbx) Of
+        0 :
+        Begin
+          S := VmLfnAt(VmPtr(fDs, fEdx), 0);
+          N := KrnTaskCtl(95, D, VmTmp, 0);
+          If N <> 0 Then VmFail(N);
+        End;
+        1 : If KrnTaskCtl(95, D, 0, 0) <> 0 Then VmFail(15);
+        2 : If KrnTaskCtl(94, D, VmPtr(fDs, fEdx), 261) = 0 Then VmFail(15);
+      Else
+        VmFail(1);
+      End;
+    End;
+  Else
+    VmFail($7100);
+  End;
+End;
+
 Procedure VmInt21;
 Var AH, AL, S, H, N, R, P, D, T, Max : LongInt; Path : String;
 Begin
@@ -20762,10 +22020,15 @@ Begin
       If AH = $39 Then N := CreateDirectoryA(VmTmp, 0)
       Else N := RemoveDirectoryA(VmTmp);
       If N = 0 Then VmFail(VmErrOf(5));
+      LfcFlush;
     End;
     $3B : If Not VmChDir(PStr(VmPtr(fDs, fEdx))) Then VmFail(3);
-    $3C : VmOpenH(VmPathAt(VmPtr(fDs, fEdx), 0), 2, 2);
-    $5B : VmOpenH(VmPathAt(VmPtr(fDs, fEdx), 0), 2, 1);
+    $3C, $5B :
+    Begin
+      If AH = $3C Then VmOpenH(VmPathAt(VmPtr(fDs, fEdx), 0), 2, 2)
+      Else VmOpenH(VmPathAt(VmPtr(fDs, fEdx), 0), 2, 1);
+      LfcFlush;
+    End;
     $3D :
     Begin
       Path := VmPathAt(VmPtr(fDs, fEdx), 0);
@@ -20796,6 +22059,7 @@ Begin
         S := VmOpen(VmFullPath(Path + 'PD' + HexStr(VmMsNow + VmFindCnt, 6)),
                     2, 1);
       Until (S >= 0) Or (VmLastErr <> 80);
+      LfcFlush;
       If S < 0 Then VmFail(VmLastErr)
       Else
       Begin
@@ -20852,6 +22116,7 @@ Begin
     Begin
       VmPathAt(VmPtr(fDs, fEdx), 0);
       If DeleteFileA(VmTmp) = 0 Then VmFail(VmErrOf(2));
+      LfcFlush;
     End;
     $42 :
     Begin
@@ -20982,6 +22247,7 @@ Begin
       VmPathAt(VmPtr(fDs, fEdx), 0);
       VmPathAt(VmPtr(fEs, fEdi), 256);
       If MoveFileA(VmTmp, VmTmp + 256) = 0 Then VmFail(VmErrOf(5));
+      LfcFlush;
     End;
     $57 :
     Begin
@@ -21109,39 +22375,9 @@ Begin
         PutPStr(VmTmp + 800, 'NO NAME    FAT16   ', 20);
         MoveMem(VmTmp + 800, P + 6, 19);
       End;
-    $6C :
-    Begin
-      Path := VmPathAt(VmPtr(fDs, fEsi), 0);
-      D := VR(fEdx);
-      If GetFileAttributesA(VmTmp) <> -1 Then
-      Begin
-        Case D And 3 Of
-          1 :
-          Begin
-            N := 3; R := 1;
-          End;
-          2 :
-          Begin
-            N := 2; R := 3;
-          End;
-        Else
-          N := 0;
-        End;
-      End
-      Else If (D And $10) <> 0 Then
-      Begin
-        N := 1; R := 2;
-      End
-      Else N := -1;
-      If N = 0 Then VmFail(80)
-      Else If N < 0 Then VmFail(2)
-      Else
-      Begin
-        VmOpenH(Path, VRL(fEbx), N);
-        If (MemL[0:VmF + fFl] And 1) = 0 Then VS(fEcx, R);
-      End;
-    End;
-    $71 : VmFail($7100);
+    $6C : VmExtOpen(VmPathAt(VmPtr(fDs, fEsi), 0));
+    { noms longs de Windows 95 (DOS_LFN) ; sans eux, AX = 7100h }
+    $71 : If VsLfn Then VmLfn Else VmFail($7100);
     $73 : VmFail($7300);
   Else
     VmFail(1);
@@ -24293,7 +25529,7 @@ Begin
 End;
 
 Function VmSetup : Boolean;
-Var I, A, D, EnvP, S, Z : LongInt; E : String;
+Var I, A, D, EnvP, S, Z : LongInt; E, Sh : String; Ok : Boolean;
 Begin
   VmSetup := False;
   If Not PagingInit Then Exit;
@@ -24458,9 +25694,18 @@ Begin
   VmCurPsp := VmRootPsp;
   VmDta := (VmRootPsp Shl 16) Or $80; VmDtaPM := False;
   For I := 0 To VmMaxFind - 1 Do VmFindH[I] := 0;
-  { lecteurs : repertoire courant du lecteur courant }
+  For I := 0 To LfnMaxFind - 1 Do LfnH[I] := 0;
+  LfnNext := 0;
+  LfcFlush;
+  { lecteurs : repertoire courant du lecteur courant (DOS_LFN : son
+    chemin 8.3, alias compris) }
   For I := 0 To 25 Do VmDir[I] := '';
   E := CurDir;
+  If VsLfn And (Length(E) > 3) Then
+  Begin
+    Sh := LfShortPath(E, Ok);
+    If Ok And (Length(Sh) <= 66) Then E := Sh;
+  End;
   VmDrive := Ord(UpCase(E[1])) - 65;
   If (VmDrive < 0) Or (VmDrive > 25) Then VmDrive := 2;
   E := Copy(E, 3, 66);
@@ -24502,6 +25747,13 @@ Begin
     Begin
       FindClose(VmFindH[I]);
       VmFindH[I] := 0;
+    End;
+  { recherches 714Eh (noms longs) laissees ouvertes }
+  For I := 0 To LfnMaxFind - 1 Do
+    If LfnH[I] <> 0 Then
+    Begin
+      FindClose(LfnH[I]);
+      LfnH[I] := 0;
     End;
   If VmBoot = 2 Then CloseHandle(VmBootH);
   VmBoot := 0;

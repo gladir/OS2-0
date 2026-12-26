@@ -549,6 +549,16 @@ Const
     voyants verts relie par son cordon a un petit ecran de terminal noir
     au texte vert. Numero pris a l'ecart de la suite }
   IC_TELEMATE = 514;
+  { Developer Kit : Perl Developer (APPS/PERLDEV.PAS, demande 220 : EDI
+    multifenetre de PERL.EXE et CPAN.EXE) : page d'editeur aux lignes de
+    code colorees et disque bleu portant un P blanc. Numero pris a
+    l'ecart de la suite }
+  IC_PERLDEV = 547;
+  { Developer Kit : Python Developer (APPS/PYDEV.PAS, demande 226 : EDI
+    multifenetre de PYTHON3.EXE, console Python, explorateur) : page
+    d'editeur aux lignes de code colorees et les deux serpents (bleu et
+    jaune) de Python. Numero pris a l'ecart de la suite }
+  IC_PYDEV = 553;
   { Systeme OS2-Zero : UPS (APPS/UPS.PAS), surveillance des onduleurs
     (USB HID Power Device comme CyberPower, serie Megatec Q1, APC smart) :
     boitier gris d'UPS avec voyant vert et eclair jaune, fiche et cordon }
@@ -576,6 +586,11 @@ Const
     ventilateurs : thermometre (tube blanc, colonne et bulbe rouges,
     graduations) et eclair jaune de la tension }
   IC_THERMO = 308;
+  { Configuration du systeme : Gestion de l'alimentation (APPS/ALIMENT.PAS,
+    demande 225 : situation de l'alimentation relevee dans le noyau,
+    economie d'energie de POWER, extinction de l'ecran, arret) : fiche
+    electrique grise et son cordon noir, eclair jaune borde de brun }
+  IC_ALIMENT = 531;
   { Outils reseau : JURON Administration (APPS/JURADMIN.PAS), la gestion de
     projets agile d'OS2-Zero en PSP : tableau blanc a barre bleu nuit et
     trois colonnes de cartes (a faire jaunes, en cours bleue, terminees
@@ -596,6 +611,11 @@ Const
     OS2PC : ecran bleu a double cadre blanc, barre de menus grise, lignes de
     code et boite grise de compilation au bouton vert }
   IC_TURBO = 310;
+  { Developer Kit : Zero Turbo C++ (TC.PAS, demande 228), EDI texte de
+    CPPC --turbocpp : ecran bleu, barre de menus grise avec le menu
+    systeme, fenetre d'edition a double cadre (lignes de C colorees, deux
+    croix jaunes du ++) et fenetre Messages cyan avec une ligne rouge }
+  IC_TC = 573;
   { Developer Kit : Boreal Pascal (BP.PAS), EDI texte a la facon de BP.EXE
     de Borland Pascal 7 : ecran bleu, barre de menus grise, fenetre du
     navigateur d'objets cyan (arbre de l'heritage en blanc et jaune) }
@@ -24239,6 +24259,10 @@ Begin
           qui compile par OS2PC }
         If FileExists('C:\TURBO.EXE') Then
           Dummy := NewItem(V, IC_TURBO, OB_GAME, 'Zero Turbo Pascal', 'C:\TURBO.EXE');
+        { Zero Turbo C++ : EDI en mode texte a la facon de Turbo C++ 3.0,
+          compile par CPPC --turbocpp (cibles DOS, Windows et OS/2) }
+        If FileExists('C:\TC.EXE') Then
+          Dummy := NewItem(V, IC_TC, OB_GAME, 'Zero Turbo C++', 'C:\TC.EXE');
         { Boreal Pascal : EDI texte a la facon de BP.EXE (Borland Pascal 7),
           compile par OS2PC, navigateur d'objets (unites, objets, symboles,
           references croisees) }
@@ -24264,6 +24288,16 @@ Begin
           qui lance NODE.EXE, NPM.EXE et NPX.EXE, exemples dans C:\NODEJS }
         If FileExists('C:\NODEDEV.EXE') Then
           Dummy := NewItem(V, IC_NODEDEV, OB_GAME, 'Zero Node.js Developer', 'C:\NODEDEV.EXE');
+        { Perl Developer : EDI multifenetre (coloration Perl) qui lance
+          PERL.EXE (perl -c, perl -w, perl -e) et CPAN.EXE, exemples dans
+          C:\PERL }
+        If FileExists('C:\PERLDEV.EXE') Then
+          Dummy := NewItem(V, IC_PERLDEV, OB_GAME, 'Perl Developer', 'C:\PERLDEV.EXE');
+        { Python Developer : EDI multifenetre (coloration Python, console
+          Python, explorateur) qui lance PYTHON3.EXE dans un pseudo-terminal,
+          exemples dans C:\PYTHON }
+        If FileExists('C:\PYDEV.EXE') Then
+          Dummy := NewItem(V, IC_PYDEV, OB_GAME, 'Python Developer', 'C:\PYDEV.EXE');
         { Ada Developer : EDI multifenetre du compilateur Ada ADAC.EXE (cibles
           OS/2, Windows et DOS), exemples dans C:\ADA }
         If FileExists('C:\ADADEV.EXE') Then
@@ -24345,6 +24379,11 @@ Begin
           mere (APPS/CAPTEURS.PAS ; aussi la commande CAPTEURS en mode texte) }
         If FileExists('C:\CAPTEURS.EXE') Then
           Dummy := NewItem(V, IC_THERMO, OB_GAME, 'Temp'#130'rature et voltage', 'C:\CAPTEURS.EXE');
+        { Gestion de l'alimentation : situation reelle (noyau, KrnDiskCtl
+          40), reglages de la commande POWER, extinction de l'ecran, arret
+          et redemarrage (APPS/ALIMENT.PAS ; demande 225) }
+        If FileExists('C:\ALIMENT.EXE') Then
+          Dummy := NewItem(V, IC_ALIMENT, OB_GAME, 'Gestion de l''alimentation', 'C:\ALIMENT.EXE');
         Dummy := NewItem(V, IC_GLOBE, OB_COUNTRY, CountryTitle, '');
       End;
     VK_DRIVES :
@@ -26448,6 +26487,28 @@ Begin
         End;
         GLn(Hps, X + 28, Y + 16, X + 22, Y + 2, CLR_BROWN);
       End;
+    IC_ALIMENT :
+      Begin
+        { fiche electrique : corps gris a arete claire, deux broches,
+          cordon noir qui descend ; eclair jaune borde de brun a droite }
+        FBox(Hps, X + 3, Y + 12, X + 17, Y + 24, CLR_PALEGRAY, CLR_BLACK);
+        GLn(Hps, X + 4, Y + 23, X + 16, Y + 23, CLR_WHITE);
+        GLn(Hps, X + 4, Y + 13, X + 4, Y + 23, CLR_WHITE);
+        GLn(Hps, X + 16, Y + 13, X + 16, Y + 22, CLR_DARKGRAY);
+        GBox(Hps, X + 6, Y + 25, X + 7, Y + 30, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 13, Y + 25, X + 14, Y + 30, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 8, Y + 8, X + 12, Y + 11, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 9, Y + 2, X + 11, Y + 7, CLR_BLACK, DRO_FILL);
+        GLn(Hps, X + 11, Y + 2, X + 16, Y + 2, CLR_BLACK);
+        GLn(Hps, X + 25, Y + 29, X + 19, Y + 16, CLR_BROWN);
+        For K := 0 To 1 Do
+        Begin
+          GLn(Hps, X + 26 + K, Y + 29, X + 20 + K, Y + 16, CLR_YELLOW);
+          GLn(Hps, X + 20 + K, Y + 16, X + 26 + K, Y + 16, CLR_YELLOW);
+          GLn(Hps, X + 26 + K, Y + 16, X + 20 + K, Y + 2, CLR_YELLOW);
+        End;
+        GLn(Hps, X + 28, Y + 16, X + 22, Y + 2, CLR_BROWN);
+      End;
     IC_UPS :
       Begin
         { boitier d'UPS (gris, arete claire), afficheur, voyant vert,
@@ -28229,6 +28290,35 @@ Begin
         GBox(Hps, X + 18, Y + 10, X + 25, Y + 11, CLR_GREEN, DRO_FILL);
         GBox(Hps, X + 2, Y + 4, X + 29, Y + 4, CLR_CYAN, DRO_FILL);
       End;
+    IC_TC :
+      Begin
+        { ecran bleu de Zero Turbo C++ : barre de menus grise (menu
+          systeme noir, lettres rouges), fenetre d'edition a double cadre
+          blanc avec des lignes de C (preprocesseur jaune, code blanc,
+          commentaire vert), les deux croix jaunes du ++, fenetre Messages
+          cyan avec une ligne d'erreur rouge }
+        FBox(Hps, X + 1, Y + 3, X + 30, Y + 28, CLR_DARKBLUE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 24, X + 29, Y + 27, CLR_PALEGRAY, DRO_FILL);
+        GLn(Hps, X + 3, Y + 26, X + 4, Y + 26, CLR_BLACK);
+        GLn(Hps, X + 3, Y + 25, X + 4, Y + 25, CLR_BLACK);
+        GLn(Hps, X + 8, Y + 26, X + 9, Y + 26, CLR_RED);
+        GLn(Hps, X + 14, Y + 26, X + 15, Y + 26, CLR_RED);
+        GLn(Hps, X + 20, Y + 26, X + 21, Y + 26, CLR_RED);
+        GBox(Hps, X + 2, Y + 10, X + 29, Y + 23, CLR_WHITE, DRO_OUTLINE);
+        GBox(Hps, X + 4, Y + 12, X + 27, Y + 21, CLR_WHITE, DRO_OUTLINE);
+        GLn(Hps, X + 6, Y + 19, X + 14, Y + 19, CLR_YELLOW);
+        GLn(Hps, X + 6, Y + 17, X + 12, Y + 17, CLR_WHITE);
+        GLn(Hps, X + 8, Y + 15, X + 13, Y + 15, CLR_WHITE);
+        GLn(Hps, X + 8, Y + 13, X + 14, Y + 13, CLR_GREEN);
+        { les deux croix du ++ }
+        GLn(Hps, X + 16, Y + 16, X + 20, Y + 16, CLR_YELLOW);
+        GLn(Hps, X + 18, Y + 14, X + 18, Y + 18, CLR_YELLOW);
+        GLn(Hps, X + 22, Y + 16, X + 26, Y + 16, CLR_YELLOW);
+        GLn(Hps, X + 24, Y + 14, X + 24, Y + 18, CLR_YELLOW);
+        GBox(Hps, X + 2, Y + 4, X + 29, Y + 8, CLR_CYAN, DRO_FILL);
+        GLn(Hps, X + 4, Y + 7, X + 20, Y + 7, CLR_RED);
+        GLn(Hps, X + 4, Y + 5, X + 16, Y + 5, CLR_BLACK);
+      End;
     IC_BP :
       Begin
         { ecran bleu de Boreal Pascal : barre de menus grise, fenetre du
@@ -28350,6 +28440,44 @@ Begin
         GBox(Hps, X + 16, Y + 15, X + 23, Y + 16, CLR_WHITE, DRO_FILL);
         GBox(Hps, X + 22, Y + 10, X + 23, Y + 16, CLR_WHITE, DRO_FILL);
         GBox(Hps, X + 16, Y + 10, X + 23, Y + 11, CLR_WHITE, DRO_FILL);
+      End;
+    IC_PYDEV :
+      Begin
+        { page d'editeur (titre bleu, lignes de code colorees) et, en bas
+          a droite, les deux serpents entrelaces de Python (bleu, jaune) }
+        FBox(Hps, X + 1, Y + 10, X + 21, Y + 31, CLR_WHITE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 27, X + 20, Y + 30, CLR_DARKBLUE, DRO_FILL);
+        GLn(Hps, X + 4, Y + 23, X + 8, Y + 23, CLR_DARKBLUE);
+        GLn(Hps, X + 10, Y + 23, X + 18, Y + 23, CLR_BLUE);
+        GLn(Hps, X + 7, Y + 20, X + 17, Y + 20, CLR_DARKRED);
+        GLn(Hps, X + 4, Y + 14, X + 9, Y + 14, CLR_DARKGREEN);
+        GLn(Hps, X + 4, Y + 17, X + 11, Y + 17, CLR_DARKCYAN);
+        FBox(Hps, X + 15, Y + 8, X + 22, Y + 18, CLR_BLUE, CLR_DARKBLUE);
+        FBox(Hps, X + 12, Y + 5, X + 21, Y + 12, CLR_BLUE, CLR_DARKBLUE);
+        GBox(Hps, X + 15, Y + 9, X + 20, Y + 11, CLR_BLUE, DRO_FILL);
+        GBox(Hps, X + 17, Y + 15, X + 18, Y + 16, CLR_WHITE, DRO_FILL);
+        FBox(Hps, X + 21, Y + 0, X + 28, Y + 10, CLR_YELLOW, CLR_BROWN);
+        FBox(Hps, X + 22, Y + 6, X + 31, Y + 13, CLR_YELLOW, CLR_BROWN);
+        GBox(Hps, X + 22, Y + 7, X + 27, Y + 9, CLR_YELLOW, DRO_FILL);
+        GBox(Hps, X + 25, Y + 1, X + 26, Y + 2, CLR_WHITE, DRO_FILL);
+      End;
+    IC_PERLDEV :
+      Begin
+        { page d'editeur (titre bleu, lignes de code colorees) et disque
+          bleu borde de bleu fonce portant un P blanc (Perl) }
+        FBox(Hps, X + 1, Y + 8, X + 22, Y + 30, CLR_WHITE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 26, X + 21, Y + 29, CLR_DARKBLUE, DRO_FILL);
+        GLn(Hps, X + 4, Y + 22, X + 10, Y + 22, CLR_DARKBLUE);
+        GLn(Hps, X + 12, Y + 22, X + 18, Y + 22, CLR_DARKPINK);
+        GLn(Hps, X + 6, Y + 19, X + 16, Y + 19, CLR_DARKRED);
+        GLn(Hps, X + 6, Y + 16, X + 12, Y + 16, CLR_DARKCYAN);
+        GLn(Hps, X + 4, Y + 13, X + 11, Y + 13, CLR_DARKGREEN);
+        GDisc(Hps, X + 22, Y + 10, 9, CLR_DARKBLUE);
+        GDisc(Hps, X + 22, Y + 10, 7, CLR_BLUE);
+        GBox(Hps, X + 19, Y + 4, X + 20, Y + 16, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 19, Y + 15, X + 25, Y + 16, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 24, Y + 10, X + 25, Y + 16, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 19, Y + 10, X + 25, Y + 11, CLR_WHITE, DRO_FILL);
       End;
     IC_ZGREP :
       Begin
@@ -32047,7 +32175,8 @@ Procedure OpenNb(Kind, Tab : LongInt); Forward;
   tactile, Imprimante, Affichage, Autres, Tous), puis boite des
   parametres (liste a gauche, valeur et description a droite ; boutons
   Enregistrer, Par defaut, Annuler, Imprimer, Charger, Aide). La table
-  DsT donne les 52 parametres DOS de Warp 3 (sans les WIN_*) : genre
+  DsT donne les 52 parametres DOS de Warp 3 (sans les WIN_*), plus
+  DOS_LFN (noms longs de Windows 95, propre a OS2-Zero) : genre
   (booleen, nombre, choix, texte, liste de lignes), defaut et bornes de
   Warp, description, et ce qu'OS2-Zero en fait (D2).
   Memorisation : OS2.INI, application PMSHELL_PGM, cles "<objet> <nom>"
@@ -32235,6 +32364,9 @@ Begin
   DsAdd('DOS_LASTDRIVE', 6, 2, 'Z', 0, 0, 0, '', 'C|D|E|F|G|H|I|J|K|L|M|N|O|P|Q|R|S|T|U|V|W|X|Y|Z', 1,
         'Derni'#138're lettre d''unit'#130' que voit le programme DOS, comme LASTDRIVE= dans CONFIG.SYS.',
         'Appliqu'#130' par OS2-Zero : les unit'#130's au-del'#133' de cette lettre n''existent pas pour la session (liste des listes, changement d''unit'#130').');
+  DsAdd('DOS_LFN', 6, 0, 'ON', 0, 0, 0, '', '', 1,
+        'Services de noms longs (LFN) de Windows 95 : INT 21h fonction 71h (7139h '#133' 71AAh). OFF : AX=7100h et CF=1, comme un DOS sans noms longs. Param'#138'tre propre '#133' OS2-Zero.',
+        'Appliqu'#130' par OS2-Zero : 19 sous-fonctions (714Eh, 7160h, 716Ch...) sur HPFS, NTFS, FAT32 ; chaque nom long a un alias 8.3 (NOM, tilde, num'#130'ro) que 3Dh, 4Eh et DIR acceptent.');
   DsAdd('DOS_SHELL', 6, 3, 'C:\COMMAND.COM', 0, 0, 0, '', '', 1,
         'Interpr'#130'teur de commandes de la session et ses param'#138'tres, comme SHELL= dans CONFIG.SYS.',
         'Appliqu'#130' par OS2-Zero : un autre programme DOS remplace l''interpr'#130'teur int'#130'gr'#130' quand l''objet lance COMMAND.COM.');
