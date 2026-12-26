@@ -576,6 +576,11 @@ Const
     ventilateurs : thermometre (tube blanc, colonne et bulbe rouges,
     graduations) et eclair jaune de la tension }
   IC_THERMO = 308;
+  { Configuration du systeme : Gestion de l'alimentation (APPS/ALIMENT.PAS,
+    demande 225 : situation de l'alimentation relevee dans le noyau,
+    economie d'energie de POWER, extinction de l'ecran, arret) : fiche
+    electrique grise et son cordon noir, eclair jaune borde de brun }
+  IC_ALIMENT = 547;
   { Outils reseau : JURON Administration (APPS/JURADMIN.PAS), la gestion de
     projets agile d'OS2-Zero en PSP : tableau blanc a barre bleu nuit et
     trois colonnes de cartes (a faire jaunes, en cours bleue, terminees
@@ -24345,6 +24350,11 @@ Begin
           mere (APPS/CAPTEURS.PAS ; aussi la commande CAPTEURS en mode texte) }
         If FileExists('C:\CAPTEURS.EXE') Then
           Dummy := NewItem(V, IC_THERMO, OB_GAME, 'Temp'#130'rature et voltage', 'C:\CAPTEURS.EXE');
+        { Gestion de l'alimentation : situation reelle (noyau, KrnDiskCtl
+          40), reglages de la commande POWER, extinction de l'ecran, arret
+          et redemarrage (APPS/ALIMENT.PAS ; demande 225) }
+        If FileExists('C:\ALIMENT.EXE') Then
+          Dummy := NewItem(V, IC_ALIMENT, OB_GAME, 'Gestion de l''alimentation', 'C:\ALIMENT.EXE');
         Dummy := NewItem(V, IC_GLOBE, OB_COUNTRY, CountryTitle, '');
       End;
     VK_DRIVES :
@@ -26439,6 +26449,28 @@ Begin
         GLn(Hps, X + 8, Y + 12, X + 8, Y + 27, CLR_PALEGRAY);
         For K := 0 To 4 Do
           GLn(Hps, X + 14, Y + 12 + K * 4, X + 16, Y + 12 + K * 4, CLR_BLACK);
+        GLn(Hps, X + 25, Y + 29, X + 19, Y + 16, CLR_BROWN);
+        For K := 0 To 1 Do
+        Begin
+          GLn(Hps, X + 26 + K, Y + 29, X + 20 + K, Y + 16, CLR_YELLOW);
+          GLn(Hps, X + 20 + K, Y + 16, X + 26 + K, Y + 16, CLR_YELLOW);
+          GLn(Hps, X + 26 + K, Y + 16, X + 20 + K, Y + 2, CLR_YELLOW);
+        End;
+        GLn(Hps, X + 28, Y + 16, X + 22, Y + 2, CLR_BROWN);
+      End;
+    IC_ALIMENT :
+      Begin
+        { fiche electrique : corps gris a arete claire, deux broches,
+          cordon noir qui descend ; eclair jaune borde de brun a droite }
+        FBox(Hps, X + 3, Y + 12, X + 17, Y + 24, CLR_PALEGRAY, CLR_BLACK);
+        GLn(Hps, X + 4, Y + 23, X + 16, Y + 23, CLR_WHITE);
+        GLn(Hps, X + 4, Y + 13, X + 4, Y + 23, CLR_WHITE);
+        GLn(Hps, X + 16, Y + 13, X + 16, Y + 22, CLR_DARKGRAY);
+        GBox(Hps, X + 6, Y + 25, X + 7, Y + 30, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 13, Y + 25, X + 14, Y + 30, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 8, Y + 8, X + 12, Y + 11, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 9, Y + 2, X + 11, Y + 7, CLR_BLACK, DRO_FILL);
+        GLn(Hps, X + 11, Y + 2, X + 16, Y + 2, CLR_BLACK);
         GLn(Hps, X + 25, Y + 29, X + 19, Y + 16, CLR_BROWN);
         For K := 0 To 1 Do
         Begin

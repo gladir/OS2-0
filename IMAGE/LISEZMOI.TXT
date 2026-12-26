@@ -9093,3 +9093,22 @@ parametres et la meme aide :
 L'original appelait le BIOS APM (INT 15h) ; le noyau 32 bits d'OS2-Zero
 ne l'appelle jamais : le reglage est garde par le noyau (KrnDiskCtl 40)
 jusqu'au redemarrage. La charge d'une batterie n'est pas lue.
+
+Gestion de l'alimentation (dossier Configuration du systeme, demande 225)
+-------------------------------------------------------------------------
+ALIMENT.EXE (objet Gestion de l'alimentation du dossier Configuration
+du systeme) montre la situation reelle de l'alimentation, relevee dans
+le noyau (KrnDiskCtl 40, comme POWER) : source (secteur si les tables
+ACPI ne declarent aucune batterie ; la charge d'une batterie n'est pas
+lue), economie d'energie active ou non, reglage, temps de repos du
+processeur, ecran allume ou eteint, APM (absent), ACPI, mise hors
+tension. Carnet a trois pages :
+  Situation   l'etat, mis a jour chaque seconde
+  Economie    ADV:REG, STD, MIN, MAX (les reglages de POWER : les deux
+              disent toujours la meme chose), eteindre l'ecran apres
+              n minutes sans clavier ni souris, eteindre l'ecran tout
+              de suite (une touche ou la souris le rallume)
+  Arret       arreter ou redemarrer l'ordinateur, comme SHUTDOWN
+Boutons Appliquer, Annuler, Par defaut, Aide. La mise en veille et le
+bouton d'alimentation (pas d'interruption SCI) sont non disponibles.
+ALIMENT /PAGE:n ouvre la page n (1 a 3).

@@ -9160,6 +9160,10 @@ Begin
             arret, redemarrage, delai, annulation) et POWER (gestion de
             l'alimentation, portage de MSDOS-0) }
           (U = 'SHUTDOWN.EXE') Or (U = 'POWER.EXE') Or
+          { dossier Configuration du systeme : Gestion de l'alimentation
+            (situation de l'alimentation, reglages de POWER, arret ;
+            demande 225) }
+          (U = 'ALIMENT.EXE') Or
           { dossier Developer Kit : Zero QuickPascal (QP.PAS, EDI texte a la
             facon de QuickPascal qui compile avec OS2PC --quickpascal ;
             exemples .PAS dans C:\QP) }
