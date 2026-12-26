@@ -16766,6 +16766,86 @@ Begin
   WinQueryFramebuffer := 1;
 End;
 
+{ WINQUERYPTRSPRITE (ordinal 1015, interne : RDPSRV.EXE, demande 218) :
+  le pointeur de la souris tel que PMWIN le dessine dans l'ecran, pour un
+  serveur Bureau a distance qui fait dessiner le pointeur par le client
+  (mouvement local, sans aller-retour sur le reseau) et le retire de
+  l'image qu'il envoie. P : 72 mots de 32 bits :
+    0 : bit 0 pointeur visible (PM en mode graphique, WinShowPointer),
+        bit 1 lutin dessine maintenant dans l'ecran ;
+    1 : forme (cle : change avec la forme, la taille ou l'inversion) ;
+    2 : cote en pels (16 ou 32) ; 3, 4 : point chaud (x, y depuis le
+        coin haut gauche) ; 5 : pels gardes rendus en PSave ;
+    6, 7 : position du pointeur (x, ligne depuis le haut) ;
+    8..39 : rangees des pels opaques (bit 31 : pel de gauche) ;
+    40..71 : rangees des pels blancs (parmi les opaques).
+  PSave (si non nul) : Max entrees de 3 mots (x, ligne, valeur du pel sous
+  le lutin, comme dans la memoire de l'ecran), lutins pris du dernier au
+  premier : appliquees dans l'ordre, elles redonnent l'ecran sans
+  pointeur ni trainee. Le code d'une DLL n'est jamais preempte : l'image
+  rendue est coherente avec l'ecran au moment de l'appel. Rend GMode. }
+Function WinQueryPtrSprite(P, PSave, Max : LongInt) : LongInt;
+Var K, R, C, Sz, Sh, N, Idx, Rb, Bit, Op, Wh : LongInt; Bk, Ww : Boolean;
+Begin
+  WinQueryPtrSprite := GMode;
+  If P = 0 Then Exit;
+  MemZero(P, 288);
+  If GMode = 0 Then Exit;
+  K := 0;
+  If PtrLevel >= 0 Then K := 1;
+  If GPtrOn <> 0 Then K := K Or 2;
+  WrL(P, K);
+  If GPtrOn <> 0 Then Sh := GShapeOn Else Sh := GShape;
+  WrL(P + 4, Sh + GPtrK * 16 + GPtrInv * 256);
+  Sz := 16 * GPtrK;
+  WrL(P + 8, Sz);
+  If Sh <> 0 Then
+  Begin
+    WrL(P + 12, 7 * GPtrK); WrL(P + 16, 7 * GPtrK);
+  End;
+  WrL(P + 24, MouseX); WrL(P + 28, ScrCY - 1 - MouseY);
+  { forme : meme regle que SprDraw (Bk prime ; GPtrInv echange noir et blanc) }
+  For R := 0 To Sz - 1 Do
+  Begin
+    Rb := R Div GPtrK;
+    Op := 0; Wh := 0;
+    For C := 0 To Sz - 1 Do
+    Begin
+      Bit := $8000 Shr (C Div GPtrK);
+      If Sh = 0 Then
+      Begin
+        Bk := (PtrB[Rb] And Bit) <> 0; Ww := (PtrW[Rb] And Bit) <> 0;
+      End
+      Else
+      Begin
+        Bk := (PtrSzB[(Sh - 1) * 16 + Rb] And Bit) <> 0; Ww := (PtrSzW[(Sh - 1) * 16 + Rb] And Bit) <> 0;
+      End;
+      If Bk Or Ww Then
+      Begin
+        Op := Op Or (1 Shl (31 - C));
+        If Bk <> (GPtrInv = 0) Then Wh := Wh Or (1 Shl (31 - C));
+      End;
+    End;
+    WrL(P + 32 + R * 4, Op); WrL(P + 160 + R * 4, Wh);
+  End;
+  { pels gardes sous les lutins (du dernier au premier) }
+  N := 0;
+  If (GPtrOn <> 0) And (PSave <> 0) Then
+    For K := GSprN - 1 DownTo 0 Do
+      For R := 0 To Sz - 1 Do
+        For C := 0 To Sz - 1 Do
+        Begin
+          Idx := K * 1024 + R * 32 + C;
+          If (GSave[Idx] <> -1) And (N < Max) Then
+          Begin
+            WrL(PSave + N * 12, GSprX[K] + C); WrL(PSave + N * 12 + 4, GSprY[K] + R);
+            WrL(PSave + N * 12 + 8, GSave[Idx]);
+            Inc(N);
+          End;
+        End;
+  WrL(P + 20, N);
+End;
+
 { WINQUERYSCREENMODE (ordinal 1008, interne) : largeur, hauteur, bits par
   pel, memoire lineaire (1 : VESA) en p (16 octets) ; rend GMode }
 Function WinQueryScreenMode(P : LongInt) : LongInt;
@@ -18869,7 +18949,8 @@ exports
   WinQueryObscuring Index 1011 Name 'WINQUERYOBSCURING',
   WinQueryFramebuffer Index 1012 Name 'WINQUERYFRAMEBUFFER',
   WinCxWidth Index 1013 Name 'WINCXWIDTH',
-  WinCxCut Index 1014 Name 'WINCXCUT';
+  WinCxCut Index 1014 Name 'WINCXCUT',
+  WinQueryPtrSprite Index 1015 Name 'WINQUERYPTRSPRITE';
 
 Var
   InitI : LongInt;

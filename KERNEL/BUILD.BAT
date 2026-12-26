@@ -446,6 +446,12 @@ REM mode demonstration ; commande CAPTEURS : rapport en mode texte
 ECHO == Temperature et voltage (OS2PC : APPS\CAPTEURS.PAS, capteurs du processeur et de la carte mere)
 ..\BUILD\OS2PC -Q ..\APPS\CAPTEURS.PAS ..\BUILD\CD\CAPTEURS.EXE
 IF NOT EXIST ..\BUILD\CD\CAPTEURS.EXE GOTO ERREUR
+REM Gestion de l'alimentation (dossier Configuration du systeme, demande
+REM 225) : situation relevee dans le noyau (KrnDiskCtl 40), reglages de
+REM POWER, extinction de l'ecran, arret et redemarrage comme SHUTDOWN
+ECHO == Gestion de l'alimentation (OS2PC : APPS\ALIMENT.PAS, situation et reglages de l'alimentation)
+..\BUILD\OS2PC -Q ..\APPS\ALIMENT.PAS ..\BUILD\CD\ALIMENT.EXE
+IF NOT EXIST ..\BUILD\CD\ALIMENT.EXE GOTO ERREUR
 REM Dossier Technologie : Soufflerie (SOUFFLE.PAS du depot AVIONIX, profils
 REM d'aile .PRO) et VCCTL (VCCTL.PAS du depot CIMENT-0, ciment et beton, projets
 REM .VCT) portes sur Presentation Manager ; exemples IMAGE\SOUFFLERIE et IMAGE\VCCTL
@@ -659,6 +665,13 @@ ECHO == Zero Node.js Developer (OS2PC : APPS\NODEDEV.PAS, EDI de NODE, NPM et NP
 IF NOT EXIST ..\BUILD\CD\NODEDEV.EXE GOTO ERREUR
 IF NOT EXIST ..\BUILD\CD\NODEJS\NUL MD ..\BUILD\CD\NODEJS
 COPY ..\IMAGE\NODEJS\*.JS ..\BUILD\CD\NODEJS > NUL
+REM Perl Developer (APPS\PERLDEV.PAS, dossier Developer Kit, demande 220) :
+REM EDI multifenetre de Perl (coloration Perl, menus OS/2) qui lance
+REM PERL.EXE dans un pseudo-terminal du noyau et CPAN.EXE dans une fenetre
+REM OS/2 ; Fichier, Exemples ouvre C:\PERL
+ECHO == Perl Developer (OS2PC : APPS\PERLDEV.PAS, EDI de PERL.EXE et CPAN.EXE)
+..\BUILD\OS2PC -Q ..\APPS\PERLDEV.PAS ..\BUILD\CD\PERLDEV.EXE
+IF NOT EXIST ..\BUILD\CD\PERLDEV.EXE GOTO ERREUR
 REM Grep pour OS2Zero (APPS\ZGREP.PAS, dossier Systeme OS2-Zero) : recherche
 REM de texte ou d'expressions regulieres dans les fichiers d'un dossier,
 REM avec remplacement ; ouvert aussi par le menu contextuel de l'Explorateur.

@@ -549,6 +549,11 @@ Const
     voyants verts relie par son cordon a un petit ecran de terminal noir
     au texte vert. Numero pris a l'ecart de la suite }
   IC_TELEMATE = 514;
+  { Developer Kit : Perl Developer (APPS/PERLDEV.PAS, demande 220 : EDI
+    multifenetre de PERL.EXE et CPAN.EXE) : page d'editeur aux lignes de
+    code colorees et disque bleu portant un P blanc. Numero pris a
+    l'ecart de la suite }
+  IC_PERLDEV = 547;
   { Systeme OS2-Zero : UPS (APPS/UPS.PAS), surveillance des onduleurs
     (USB HID Power Device comme CyberPower, serie Megatec Q1, APC smart) :
     boitier gris d'UPS avec voyant vert et eclair jaune, fiche et cordon }
@@ -576,6 +581,11 @@ Const
     ventilateurs : thermometre (tube blanc, colonne et bulbe rouges,
     graduations) et eclair jaune de la tension }
   IC_THERMO = 308;
+  { Configuration du systeme : Gestion de l'alimentation (APPS/ALIMENT.PAS,
+    demande 225 : situation de l'alimentation relevee dans le noyau,
+    economie d'energie de POWER, extinction de l'ecran, arret) : fiche
+    electrique grise et son cordon noir, eclair jaune borde de brun }
+  IC_ALIMENT = 531;
   { Outils reseau : JURON Administration (APPS/JURADMIN.PAS), la gestion de
     projets agile d'OS2-Zero en PSP : tableau blanc a barre bleu nuit et
     trois colonnes de cartes (a faire jaunes, en cours bleue, terminees
@@ -24273,6 +24283,11 @@ Begin
           qui lance NODE.EXE, NPM.EXE et NPX.EXE, exemples dans C:\NODEJS }
         If FileExists('C:\NODEDEV.EXE') Then
           Dummy := NewItem(V, IC_NODEDEV, OB_GAME, 'Zero Node.js Developer', 'C:\NODEDEV.EXE');
+        { Perl Developer : EDI multifenetre (coloration Perl) qui lance
+          PERL.EXE (perl -c, perl -w, perl -e) et CPAN.EXE, exemples dans
+          C:\PERL }
+        If FileExists('C:\PERLDEV.EXE') Then
+          Dummy := NewItem(V, IC_PERLDEV, OB_GAME, 'Perl Developer', 'C:\PERLDEV.EXE');
         { Ada Developer : EDI multifenetre du compilateur Ada ADAC.EXE (cibles
           OS/2, Windows et DOS), exemples dans C:\ADA }
         If FileExists('C:\ADADEV.EXE') Then
@@ -24354,6 +24369,11 @@ Begin
           mere (APPS/CAPTEURS.PAS ; aussi la commande CAPTEURS en mode texte) }
         If FileExists('C:\CAPTEURS.EXE') Then
           Dummy := NewItem(V, IC_THERMO, OB_GAME, 'Temp'#130'rature et voltage', 'C:\CAPTEURS.EXE');
+        { Gestion de l'alimentation : situation reelle (noyau, KrnDiskCtl
+          40), reglages de la commande POWER, extinction de l'ecran, arret
+          et redemarrage (APPS/ALIMENT.PAS ; demande 225) }
+        If FileExists('C:\ALIMENT.EXE') Then
+          Dummy := NewItem(V, IC_ALIMENT, OB_GAME, 'Gestion de l''alimentation', 'C:\ALIMENT.EXE');
         Dummy := NewItem(V, IC_GLOBE, OB_COUNTRY, CountryTitle, '');
       End;
     VK_DRIVES :
@@ -26457,6 +26477,28 @@ Begin
         End;
         GLn(Hps, X + 28, Y + 16, X + 22, Y + 2, CLR_BROWN);
       End;
+    IC_ALIMENT :
+      Begin
+        { fiche electrique : corps gris a arete claire, deux broches,
+          cordon noir qui descend ; eclair jaune borde de brun a droite }
+        FBox(Hps, X + 3, Y + 12, X + 17, Y + 24, CLR_PALEGRAY, CLR_BLACK);
+        GLn(Hps, X + 4, Y + 23, X + 16, Y + 23, CLR_WHITE);
+        GLn(Hps, X + 4, Y + 13, X + 4, Y + 23, CLR_WHITE);
+        GLn(Hps, X + 16, Y + 13, X + 16, Y + 22, CLR_DARKGRAY);
+        GBox(Hps, X + 6, Y + 25, X + 7, Y + 30, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 13, Y + 25, X + 14, Y + 30, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 8, Y + 8, X + 12, Y + 11, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 9, Y + 2, X + 11, Y + 7, CLR_BLACK, DRO_FILL);
+        GLn(Hps, X + 11, Y + 2, X + 16, Y + 2, CLR_BLACK);
+        GLn(Hps, X + 25, Y + 29, X + 19, Y + 16, CLR_BROWN);
+        For K := 0 To 1 Do
+        Begin
+          GLn(Hps, X + 26 + K, Y + 29, X + 20 + K, Y + 16, CLR_YELLOW);
+          GLn(Hps, X + 20 + K, Y + 16, X + 26 + K, Y + 16, CLR_YELLOW);
+          GLn(Hps, X + 26 + K, Y + 16, X + 20 + K, Y + 2, CLR_YELLOW);
+        End;
+        GLn(Hps, X + 28, Y + 16, X + 22, Y + 2, CLR_BROWN);
+      End;
     IC_UPS :
       Begin
         { boitier d'UPS (gris, arete claire), afficheur, voyant vert,
@@ -28388,6 +28430,24 @@ Begin
         GBox(Hps, X + 16, Y + 15, X + 23, Y + 16, CLR_WHITE, DRO_FILL);
         GBox(Hps, X + 22, Y + 10, X + 23, Y + 16, CLR_WHITE, DRO_FILL);
         GBox(Hps, X + 16, Y + 10, X + 23, Y + 11, CLR_WHITE, DRO_FILL);
+      End;
+    IC_PERLDEV :
+      Begin
+        { page d'editeur (titre bleu, lignes de code colorees) et disque
+          bleu borde de bleu fonce portant un P blanc (Perl) }
+        FBox(Hps, X + 1, Y + 8, X + 22, Y + 30, CLR_WHITE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 26, X + 21, Y + 29, CLR_DARKBLUE, DRO_FILL);
+        GLn(Hps, X + 4, Y + 22, X + 10, Y + 22, CLR_DARKBLUE);
+        GLn(Hps, X + 12, Y + 22, X + 18, Y + 22, CLR_DARKPINK);
+        GLn(Hps, X + 6, Y + 19, X + 16, Y + 19, CLR_DARKRED);
+        GLn(Hps, X + 6, Y + 16, X + 12, Y + 16, CLR_DARKCYAN);
+        GLn(Hps, X + 4, Y + 13, X + 11, Y + 13, CLR_DARKGREEN);
+        GDisc(Hps, X + 22, Y + 10, 9, CLR_DARKBLUE);
+        GDisc(Hps, X + 22, Y + 10, 7, CLR_BLUE);
+        GBox(Hps, X + 19, Y + 4, X + 20, Y + 16, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 19, Y + 15, X + 25, Y + 16, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 24, Y + 10, X + 25, Y + 16, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 19, Y + 10, X + 25, Y + 11, CLR_WHITE, DRO_FILL);
       End;
     IC_ZGREP :
       Begin
@@ -32085,7 +32145,8 @@ Procedure OpenNb(Kind, Tab : LongInt); Forward;
   tactile, Imprimante, Affichage, Autres, Tous), puis boite des
   parametres (liste a gauche, valeur et description a droite ; boutons
   Enregistrer, Par defaut, Annuler, Imprimer, Charger, Aide). La table
-  DsT donne les 52 parametres DOS de Warp 3 (sans les WIN_*) : genre
+  DsT donne les 52 parametres DOS de Warp 3 (sans les WIN_*), plus
+  DOS_LFN (noms longs de Windows 95, propre a OS2-Zero) : genre
   (booleen, nombre, choix, texte, liste de lignes), defaut et bornes de
   Warp, description, et ce qu'OS2-Zero en fait (D2).
   Memorisation : OS2.INI, application PMSHELL_PGM, cles "<objet> <nom>"
@@ -32273,6 +32334,9 @@ Begin
   DsAdd('DOS_LASTDRIVE', 6, 2, 'Z', 0, 0, 0, '', 'C|D|E|F|G|H|I|J|K|L|M|N|O|P|Q|R|S|T|U|V|W|X|Y|Z', 1,
         'Derni'#138're lettre d''unit'#130' que voit le programme DOS, comme LASTDRIVE= dans CONFIG.SYS.',
         'Appliqu'#130' par OS2-Zero : les unit'#130's au-del'#133' de cette lettre n''existent pas pour la session (liste des listes, changement d''unit'#130').');
+  DsAdd('DOS_LFN', 6, 0, 'ON', 0, 0, 0, '', '', 1,
+        'Services de noms longs (LFN) de Windows 95 : INT 21h fonction 71h (7139h '#133' 71AAh). OFF : AX=7100h et CF=1, comme un DOS sans noms longs. Param'#138'tre propre '#133' OS2-Zero.',
+        'Appliqu'#130' par OS2-Zero : 19 sous-fonctions (714Eh, 7160h, 716Ch...) sur HPFS, NTFS, FAT32 ; chaque nom long a un alias 8.3 (NOM, tilde, num'#130'ro) que 3Dh, 4Eh et DIR acceptent.');
   DsAdd('DOS_SHELL', 6, 3, 'C:\COMMAND.COM', 0, 0, 0, '', '', 1,
         'Interpr'#130'teur de commandes de la session et ses param'#138'tres, comme SHELL= dans CONFIG.SYS.',
         'Appliqu'#130' par OS2-Zero : un autre programme DOS remplace l''interpr'#130'teur int'#130'gr'#130' quand l''objet lance COMMAND.COM.');

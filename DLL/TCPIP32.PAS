@@ -1289,6 +1289,15 @@ Begin
     Else SState[S] := TS_RESET;
     Exit;
   End;
+  { SYN (ou SYN+ACK) repete sur une connexion deja ouverte : l'autre bout
+    n'a pas recu notre ACK de la poignee de main (demande 217). Le
+    reconfirmer : sans cela, il reste en SYN_RCVD, n'envoie jamais sa
+    banniere et le client attend jusqu'au delai (FTP, SMTP, POP3...). }
+  If ((Fl And 2) <> 0) And (SState[S] <> TS_SYNSENT) And (SState[S] <> TS_SYNRCVD) Then
+  Begin
+    If (SState[S] <> TS_CLOSED) And (SState[S] <> TS_RESET) Then TcpSend(S, $10, 0, 0);
+    Exit;
+  End;
   If SState[S] = TS_SYNSENT Then
   Begin
     If ((Fl And $12) = $12) And (Ak = SSeq[S]) Then
@@ -1297,9 +1306,17 @@ Begin
       SPWin[S] := Get16(Th + 14);
       SMss[S] := PeerMss(Th, Off);
       SState[S] := TS_ESTAB;
-      TcpSend(S, $10, 0, 0);
-    End;
-    Exit;
+      { donnees (ou FIN) deja dans le SYN+ACK (permis par la RFC 793) :
+        les garder, l'ACK part avec elles plus bas (demande 217) }
+      If (DLen = 0) And ((Fl And 1) = 0) Then
+      Begin
+        TcpSend(S, $10, 0, 0);
+        Exit;
+      End;
+      Sq := Sq + 1;
+      Fl := Fl And Not 2;
+    End
+    Else Exit;
   End;
   If SState[S] = TS_SYNRCVD Then
   Begin

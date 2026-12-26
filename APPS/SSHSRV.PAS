@@ -44,6 +44,13 @@ Program SshSrv;
     SSHSRV /AUDIT         analyse de la securite (note sur 100, points
                           forts, points a surveiller, risques ; comme
                           Serveur -> Analyse de la securite) ;
+    SSHSRV /STATUS        (ou -STATUS, --status) : un SSHSRV est-il deja
+                          en cours, et fournit-il le service SSH ? Texte
+                          sur la sortie (PID, port, depuis quand,
+                          sessions, interpreteur, empreinte de la cle
+                          d'hote, version) et code de sortie : 0 en
+                          service, 1 en cours sans service SSH, 2 pas en
+                          cours (voir "SSHSRV /STATUS" plus bas) ;
     SSHSRV /?             aide des parametres.
 
   Aucun processus ne tourne si le programme n'est pas lance : le serveur
@@ -166,6 +173,11 @@ Function SockIoctl(S, C, A, L : LongInt) : LongInt; External 'TCPIP32' Name 'ioc
 Function SockSelect(N, R, W, E, T : LongInt) : LongInt; External 'TCPIP32' Name 'bsdselect';
 Function SockErrno : LongInt; External 'TCPIP32' Name 'sock_errno';
 Function SockHostId : LongInt; External 'TCPIP32' Name 'gethostid';
+Function SockConnect(S, A, L : LongInt) : LongInt; External 'TCPIP32' Name 'connect';
+Function DosAllocSharedMem(PPb, PName, Cb, Flag : LongInt) : LongInt; External 'DOSCALLS';
+Function DosGetNamedSharedMem(PPb, PName, Flag : LongInt) : LongInt; External 'DOSCALLS';
+Function KTaskCtl(Op, P1, P2, P3 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnTaskCtl';
+Function KGetPid : LongInt; External 'DOSCALLS' Name 'GetCurrentProcessId';
 
 Var
   ZBuf, ZBuf2 : Array[0..299] Of Byte;
@@ -551,6 +563,50 @@ Begin
   Else K := fpSelect(S + 1, @M, Nil, Nil, @Tv);
   {$ENDIF}
   PWait := K > 0;
+End;
+
+{ connexion TCP a Ip:Port (SSHSRV /STATUS : 127.0.0.1) ; rend la socket
+  (non bloquante une fois connectee) ou -1 (Refus : connexion refusee,
+  sinon delai depasse ou erreur) }
+Function PConnect(Ip, Port : LongInt; Var Refus : Boolean) : LongInt;
+Var S, One : LongInt;
+{$IFDEF OS2PC}
+    A : Array[0..15] Of Byte; K : LongInt;
+{$ELSE}
+    A : TInetSockAddr;
+{$ENDIF}
+Begin
+  PConnect := -1;
+  Refus := False;
+  {$IFDEF OS2PC}
+  S := SockSocket(2, 1, 0);
+  If S < 0 Then Exit;
+  For K := 0 To 15 Do A[K] := 0;
+  A[0] := 16; A[1] := 2; A[2] := (Port Shr 8) And 255; A[3] := Port And 255;
+  A[4] := (Ip Shr 24) And 255; A[5] := (Ip Shr 16) And 255; A[6] := (Ip Shr 8) And 255; A[7] := Ip And 255;
+  If SockConnect(S, LongInt(@A), 16) <> 0 Then
+  Begin
+    Refus := SockErrno = 10061;
+    Dummy := SockClose(S);
+    Exit;
+  End;
+  One := 1;
+  Dummy := SockIoctl(S, $8004667E, LongInt(@One), 4);
+  {$ELSE}
+  S := fpSocket(AF_INET, SOCK_STREAM, 0);
+  If S < 0 Then Exit;
+  FillChar(A, SizeOf(A), 0);
+  A.sin_family := AF_INET; A.sin_port := htons(Port); A.sin_addr.s_addr := htonl(LongWord(Ip));
+  If fpConnect(S, @A, SizeOf(A)) <> 0 Then
+  Begin
+    Refus := SocketError = ESysECONNREFUSED;
+    fpClose(S);
+    Exit;
+  End;
+  fpFcntl(S, F_SETFL, fpFcntl(S, F_GETFL) Or O_NONBLOCK);
+  One := 0;
+  {$ENDIF}
+  PConnect := S;
 End;
 
 { ==================================================================== }
@@ -4470,6 +4526,51 @@ Var
   SessIp, SessT0, SessIn, SessOut, SessStart : LongInt;
   PendSock, PendIp : LongInt;
   StatConn, StatFail, StatRefused : LongInt;
+  { premiers octets deja lus d'une connexion en attente (rendus a la
+    session qui la servira) }
+  PreBuf : Array[0..255] Of Byte;
+  PreLen : LongInt;
+
+Const
+  { ligne de version de la sonde de SSHSRV /STATUS : le serveur lui
+    repond par sa banniere puis ferme, sans session ni journal }
+  StaProbe = 'SSH-2.0-OS2Zero_STATUS';
+
+Function IsProbeBuf(P : PBytes; N : LongInt) : Boolean;
+Var K : LongInt;
+Begin
+  IsProbeBuf := False;
+  If N < Length(StaProbe) Then Exit;
+  For K := 1 To Length(StaProbe) Do
+    If P^[K - 1] <> Ord(StaProbe[K]) Then Exit;
+  IsProbeBuf := True;
+End;
+
+{ connexion qui va etre refusee (session ouverte, aucun compte, adresse
+  verrouillee) : si c'est la sonde de SSHSRV /STATUS (sa ligne de version
+  arrive dans les Ms millisecondes), lui donner la banniere avec la raison
+  (busy, nouser, locked) et rendre Vrai : pas de refus au journal }
+Function ProbeReply(S : LongInt; Note : String; Ms : LongInt) : Boolean;
+Var B : Array[0..63] Of Byte; R, N, T0 : LongInt; L : String;
+Begin
+  ProbeReply := False;
+  N := 0; T0 := PTicks;
+  Repeat
+    If PWait(S, False, MaxI(1, Ms - (PTicks - T0))) Then
+    Begin
+      R := PRecv(S, @B[N], 64 - N);
+      If R <= 0 Then
+      Begin
+        If R <> -1 Then Break;
+      End
+      Else N := N + R;
+    End;
+  Until (N >= Length(StaProbe)) Or (PTicks - T0 >= Ms);
+  If Not IsProbeBuf(@B, N) Then Exit;
+  L := 'SSH-2.0-OS2Zero_SSHSRV_' + AppVer + ' ' + Note + Crlf;
+  Dummy := PSend(S, @L[1], Length(L));
+  ProbeReply := True;
+End;
 
 Procedure SshFail(S : String);
 Begin
@@ -4489,6 +4590,7 @@ Begin
 End;
 
 Procedure RefuseExtra; Forward;
+Procedure StaSync(Force : Boolean); Forward;
 
 { lire ce qui arrive (au moins un octet) dans RxB }
 Function NetFill : Boolean;
@@ -4522,6 +4624,7 @@ Begin
         Exit;
       End;
     End;
+    StaSync(False);
     W := MinI(TLeft, 250);
     If W < 1 Then W := 1;
     If PWait(SSock, False, W) Then
@@ -5718,11 +5821,45 @@ End;
 Procedure Busy(S, Ip : LongInt);
 Var B : String;
 Begin
+  If ProbeReply(S, 'busy', 150) Then
+  Begin
+    PSockClose(S);
+    Exit;
+  End;
   Inc(StatRefused);
   B := 'SSH-2.0-OS2Zero_SSHSRV busy' + Crlf;
   Dummy := PSend(S, @B[1], Length(B));
   PSockClose(S);
   LogMsg('Refus de ' + IpStr(Ip) + ' : une session est d'#130'j'#133' ouverte.');
+End;
+
+{ connexion en attente : lire ses premiers octets (gardes dans PreBuf
+  pour la session qui la servira) ; la fermer si le client est parti, ou
+  si c'est la sonde de SSHSRV /STATUS (qui recoit la banniere tout de
+  suite) : une connexion en attente abandonnee ne remplace plus la
+  connexion en cours d'authentification }
+Procedure PendCheck;
+Var R : LongInt; B : String;
+Begin
+  If (PendSock < 0) Or (PreLen >= 255) Then Exit;
+  If Not PWait(PendSock, False, 0) Then Exit;
+  R := PRecv(PendSock, @PreBuf[PreLen], 255 - PreLen);
+  If R > 0 Then
+  Begin
+    PreLen := PreLen + R;
+    If IsProbeBuf(@PreBuf, PreLen) Then
+    Begin
+      B := 'SSH-2.0-OS2Zero_SSHSRV_' + AppVer + ' busy' + Crlf;
+      Dummy := PSend(PendSock, @B[1], Length(B));
+      PSockClose(PendSock);
+      PendSock := -1; PreLen := 0;
+    End;
+  End
+  Else If R <> -1 Then
+  Begin
+    PSockClose(PendSock);
+    PendSock := -1; PreLen := 0;
+  End;
 End;
 
 Procedure RefuseExtra;
@@ -5732,7 +5869,7 @@ Begin
   If Authed And (PendSock >= 0) Then
   Begin
     Busy(PendSock, PendIp);
-    PendSock := -1;
+    PendSock := -1; PreLen := 0;
   End;
   If PWait(SrvListen, False, 0) Then
   Begin
@@ -5742,10 +5879,11 @@ Begin
       If Authed Or (PendSock >= 0) Then Busy(S, Ip)
       Else
       Begin
-        PendSock := S; PendIp := Ip;
+        PendSock := S; PendIp := Ip; PreLen := 0;
       End;
     End;
   End;
+  PendCheck;
   If (PendSock >= 0) And (Not Authed) And (Not Quit) And (PTicks - SessStart > 10000) Then
   Begin
     LogMsg('Connexion de ' + IpStr(SessIp) + ' non authentifi'#130'e remplac'#130'e par ' + IpStr(PendIp) + '.');
@@ -5754,10 +5892,14 @@ Begin
 End;
 
 Procedure SshSession(S, Ip : LongInt);
-Var W : LongInt; B : String;
+Var W : LongInt; B : String; Probe : Boolean;
 Begin
   SSock := S; SessIp := Ip;
   RxLen := 0; TFail := False; TEof := False; TErr := '';
+  { connexion qui attendait : ce qu'elle avait deja envoye }
+  If PreLen > 0 Then Move(PreBuf[0], RxB[0], PreLen);
+  RxLen := PreLen; PreLen := 0;
+  Probe := False;
   RdSeq := 0; WrSeq := 0; RdMode := 0; WrMode := 0;
   HaveSid := False; Strict := False; KexSent := False; KexSkip := False; ExtInfo := False; NKex := 0;
   Authed := False; SvcOk := False; KbdWait := False; Quit := False; AuthTries := 0;
@@ -5773,6 +5915,14 @@ Begin
   If NetSendAll(@B[1], Length(B)) Then
     If ReadVersion Then
     Begin
+     { sonde de SSHSRV /STATUS : elle a la banniere, c'est fini }
+     If Copy(VC, 1, Length(StaProbe)) = StaProbe Then
+     Begin
+       Probe := True;
+       Dec(StatConn);
+     End
+     Else
+     Begin
       SessClient := Clean(Copy(VC, 9, 50));
       SendKexInit;
       { premier paquet du client : son KEXINIT (echange strict) }
@@ -5781,8 +5931,10 @@ Begin
         If Pk[0] <> 20 Then SshFail('KEXINIT attendu')
         Else If Not DoKex Then SshFail(TErr);
       End;
+     End;
     End;
-  If TFail Then
+  If Probe Then
+  Else If TFail Then
     LogMsg('Connexion de ' + IpStr(Ip) + ' refus'#130'e : ' + TErr + '.')
   Else
   Begin
@@ -5816,6 +5968,7 @@ Begin
       End;
       Pump;
       RefuseExtra;
+      StaSync(False);
       If PtyOn Then W := 15 Else W := 200;
       If (RxLen > 0) Or PWait(SSock, False, W) Then
       Begin
@@ -5853,6 +6006,256 @@ Var
   SrvMsg : String;
   NetOk : Boolean;
 
+{ ==================================================================== }
+{ Etat publie pour SSHSRV /STATUS                                       }
+{ ==================================================================== }
+
+{ Chaque SSHSRV qui ouvre sa fenetre (ou, sous Linux, qui sert) prend
+  une case du bloc d'etat et la tient a jour une fois par seconde
+  (minuterie de la fenetre et boucle du serveur) : numero de processus,
+  etat, port, heures de lancement et de demarrage, battement de coeur,
+  connexion en cours, compteurs, interpreteur, empreinte de la cle
+  d'hote (jamais la cle privee), version. Sous OS2-Zero le bloc est la
+  memoire partagee nommee \SHAREMEM\SSHSRV.STA (4096 octets, quatre
+  cases) ; sous Linux, le fichier SSHSRV.STA du dossier des donnees. En
+  quittant, le programme libere sa case ; une case dont le processus
+  n'existe plus (programme arrete brutalement) est reprise par le
+  suivant, et SSHSRV /STATUS la signale sans la croire. }
+
+Const
+  StaMagic = $53485353;       { 'SSHS' }
+  StaVer = 1;
+  StaSlots = 4;
+  StaName = '\SHAREMEM\SSHSRV.STA';
+  { etats d'une case }
+  StFree = 0; StStopped = 1; StListen = 2;
+
+Type
+  TStaSlot = Record
+    Pid, State, Port, Ip : LongInt;
+    ProcT0, SrvT0 : LongInt;        { heures (Unix, heure locale) du lancement, du demarrage du serveur }
+    Beat, BeatT : LongInt;          { dernier battement : heure Unix, tops (ms) }
+    IsBusy, IsAuth, SessT0, CliIp : LongInt;
+    NConn, NFail, NRefused, NUsr, NKey : LongInt;
+    User : String[32];
+    Prog : String[40];
+    Shell : String[48];
+    Fp : String[80];
+    Msg : String[80];
+    Ver : String[8];
+  End;
+  TStaBlock = Record
+    Magic, Version, Rsv1, Rsv2 : LongInt;   { Rsv1 : taille du bloc (SizeOf) }
+    Slot : Array[0..StaSlots - 1] Of TStaSlot;
+  End;
+  PStaBlock = ^TStaBlock;
+
+Var
+  Sta : PStaBlock;            { bloc d'etat (Nil : pas publie) }
+  StaIx, StaLast, StaProcT0, StaSrvT0, StaSessT0 : LongInt;
+  StaSessOld : Boolean;
+  {$IFNDEF OS2PC}
+  StaLocal : TStaBlock;
+  {$ENDIF}
+
+Function MyPid : LongInt;
+Begin
+  {$IFDEF OS2PC}
+  MyPid := KGetPid;
+  {$ELSE}
+  MyPid := fpGetPid;
+  {$ENDIF}
+End;
+
+{ le processus Pid existe-t-il encore ? (OS2-Zero : liste des processus
+  du noyau, KrnTaskCtl 35 ; Nm : son nom) }
+Function PidAlive(Pid : LongInt; Var Nm : String) : Boolean;
+{$IFDEF OS2PC}
+Var PB : Array[0..63] Of LongInt; K, J : LongInt; P : PBytes;
+Begin
+  PidAlive := False; Nm := '';
+  If Pid <= 0 Then Exit;
+  For K := 0 To 63 Do
+    If KTaskCtl(35, K, LongInt(@PB), 0) = 1 Then
+      If PB[0] = Pid Then
+      Begin
+        P := @PB[8];
+        J := 0;
+        While (J < 40) And (P^[J] <> 0) Do
+        Begin
+          Nm := Nm + Chr(P^[J]);
+          Inc(J);
+        End;
+        PidAlive := True;
+        Exit;
+      End;
+End;
+{$ELSE}
+Var H, N, K : LongInt; B : Array[0..255] Of Byte;
+Begin
+  Nm := '';
+  PidAlive := (Pid > 0) And ((fpKill(Pid, 0) = 0) Or (fpGetErrno = ESysEPERM));
+  { processus termine que son parent n'a pas encore attendu (etat Z) }
+  If POpenRead('/proc/' + IStr(Pid) + '/stat', H) Then
+  Begin
+    N := PRead(H, @B, 256);
+    PClose(H);
+    For K := N - 3 DownTo 0 Do
+      If (B[K] = Ord(')')) And (B[K + 1] = 32) Then
+      Begin
+        If B[K + 2] = Ord('Z') Then PidAlive := False;
+        Break;
+      End;
+  End;
+End;
+{$ENDIF}
+
+{$IFNDEF OS2PC}
+Function StaFile : String;
+Begin
+  StaFile := DataDir + '\SSHSRV.STA';
+End;
+
+{ Linux : le bloc est relu du fichier (autres instances) }
+Procedure StaLoad(Var B : TStaBlock);
+Var H, N : LongInt;
+Begin
+  FillChar(B, SizeOf(B), 0);
+  If POpenRead(StaFile, H) Then
+  Begin
+    N := PRead(H, @B, SizeOf(B));
+    PClose(H);
+    If (N <> SizeOf(B)) Or (B.Magic <> StaMagic) Or (B.Version <> StaVer) Or (B.Rsv1 <> SizeOf(B)) Then
+      FillChar(B, SizeOf(B), 0);
+  End;
+End;
+
+Procedure StaSave(Var B : TStaBlock);
+Var H : LongInt;
+Begin
+  B.Magic := StaMagic; B.Version := StaVer; B.Rsv1 := SizeOf(B);
+  If POpenWrite(StaFile, False, H) Then
+  Begin
+    Dummy := PWrite(H, @B, SizeOf(B));
+    PClose(H);
+  End;
+End;
+{$ENDIF}
+
+{ prendre une case : la sienne, une libre, ou celle d'un processus qui
+  n'existe plus }
+Procedure StaClaim;
+Var K : LongInt; Nm : String;
+Begin
+  StaIx := -1;
+  If Sta = Nil Then Exit;
+  For K := 0 To StaSlots - 1 Do
+    If Sta^.Slot[K].Pid = MyPid Then StaIx := K;
+  If StaIx < 0 Then
+    For K := 0 To StaSlots - 1 Do
+      If StaIx < 0 Then
+        If (Sta^.Slot[K].Pid = 0) Or Not PidAlive(Sta^.Slot[K].Pid, Nm) Then StaIx := K;
+  If StaIx >= 0 Then
+  Begin
+    FillChar(Sta^.Slot[StaIx], SizeOf(TStaSlot), 0);
+    Sta^.Slot[StaIx].Pid := MyPid;
+  End;
+End;
+
+{ ouvrir le bloc d'etat (programme qui va servir) }
+Procedure StaOpen;
+Begin
+  Sta := Nil; StaIx := -1; StaLast := PTicks - 100000;
+  StaProcT0 := NowUnix; StaSrvT0 := 0; StaSessT0 := 0; StaSessOld := False;
+  {$IFDEF OS2PC}
+  { taille du bloc : celle du record (OS2PC peut donner a un String[n]
+    plus de n + 1 octets), arrondie a la page ; un bloc deja cree d'une
+    autre taille (Rsv1) n'est pas touche : ecrire au-dela de sa fin
+    abimerait le tas du noyau }
+  If DosAllocSharedMem(LongInt(@Sta), Z(StaName), (SizeOf(TStaBlock) + 4095) And Not 4095, $13) = 0 Then
+  Begin
+    FillChar(Sta^, SizeOf(TStaBlock), 0);
+    Sta^.Rsv1 := SizeOf(TStaBlock);
+  End
+  Else If DosGetNamedSharedMem(LongInt(@Sta), Z(StaName), 3) <> 0 Then Sta := Nil;
+  If Sta = Nil Then Exit;
+  If Sta^.Rsv1 <> SizeOf(TStaBlock) Then
+  Begin
+    Sta := Nil;
+    Exit;
+  End;
+  If (Sta^.Magic <> StaMagic) Or (Sta^.Version <> StaVer) Then FillChar(Sta^, SizeOf(TStaBlock), 0);
+  Sta^.Magic := StaMagic; Sta^.Version := StaVer; Sta^.Rsv1 := SizeOf(TStaBlock);
+  {$ELSE}
+  Sta := @StaLocal;
+  StaLoad(StaLocal);
+  {$ENDIF}
+  StaClaim;
+End;
+
+{ mettre la case a jour (au plus une fois par seconde sauf Force) }
+Procedure StaSync(Force : Boolean);
+Begin
+  If Sta = Nil Then Exit;
+  If (Not Force) And (PTicks - StaLast < 1000) And (PTicks - StaLast >= 0) Then Exit;
+  StaLast := PTicks;
+  {$IFNDEF OS2PC}
+  StaLoad(StaLocal);
+  {$ENDIF}
+  If (StaIx < 0) Or (Sta^.Slot[StaIx].Pid <> MyPid) Then StaClaim;
+  If StaIx < 0 Then Exit;
+  { heures de demarrage du serveur et de la session }
+  If SrvRun And (SrvListen >= 0) Then
+  Begin
+    If StaSrvT0 = 0 Then StaSrvT0 := NowUnix;
+  End
+  Else StaSrvT0 := 0;
+  If SrvBusy And Not StaSessOld Then StaSessT0 := NowUnix;
+  StaSessOld := SrvBusy;
+  With Sta^.Slot[StaIx] Do
+  Begin
+    Pid := MyPid;
+    If SrvRun And (SrvListen >= 0) Then State := StListen Else State := StStopped;
+    Port := SrvPort; Ip := MyIp;
+    ProcT0 := StaProcT0; SrvT0 := StaSrvT0;
+    Beat := NowUnix; BeatT := PTicks;
+    IsBusy := Ord(SrvBusy); IsAuth := Ord(SrvBusy And SessOn);
+    SessT0 := StaSessT0;
+    If SrvBusy Then CliIp := SessIp Else CliIp := 0;
+    NConn := StatConn; NFail := StatFail; NRefused := StatRefused; NUsr := NUsers; NKey := NKeys;
+    If SrvBusy And SessOn Then
+    Begin
+      User := Copy(SessUser, 1, 32); Prog := Copy(SessProg, 1, 40);
+    End
+    Else
+    Begin
+      User := ''; Prog := '';
+    End;
+    If CfgShell <> '' Then Shell := Copy(CfgShell, 1, 48) Else Shell := ShTab[CfgShIx].Name;
+    If HostOk Then Fp := HostFp Else Fp := '';
+    Msg := Copy(SrvMsg, 1, 80);
+    Ver := AppVer;
+  End;
+  {$IFNDEF OS2PC}
+  StaSave(StaLocal);
+  {$ENDIF}
+End;
+
+{ fin du programme : liberer la case }
+Procedure StaDone;
+Begin
+  If Sta = Nil Then Exit;
+  {$IFNDEF OS2PC}
+  StaLoad(StaLocal);
+  {$ENDIF}
+  If (StaIx >= 0) And (Sta^.Slot[StaIx].Pid = MyPid) Then
+    FillChar(Sta^.Slot[StaIx], SizeOf(TStaSlot), 0);
+  {$IFNDEF OS2PC}
+  StaSave(StaLocal);
+  {$ENDIF}
+  Sta := Nil;
+End;
+
 Procedure ServerLoop;
 Var L, S, Ip : LongInt;
 Begin
@@ -5864,6 +6267,7 @@ Begin
   Begin
     SrvMsg := 'TCP/IP indisponible (pas de carte r'#130'seau ?)';
     LogMsg(SrvMsg + '.');
+    SrvRun := False;
     Exit;
   End;
   If Not HostOk Then
@@ -5871,6 +6275,7 @@ Begin
     Begin
       SrvMsg := 'cl'#130' d''h'#147'te illisible (' + DataDir + '\SSHSRV.KEY)';
       LogMsg('Cl'#130' d''h'#147'te illisible : ' + DataDir + '\SSHSRV.KEY.');
+      SrvRun := False;
       Exit;
     End;
   L := PListen(SrvPort);
@@ -5878,15 +6283,18 @@ Begin
   Begin
     SrvMsg := 'le port ' + IStr(SrvPort) + ' est d'#130'j'#133' utilis'#130;
     LogMsg('Impossible d'''#130'couter sur le port ' + IStr(SrvPort) + '.');
+    SrvRun := False;
     Exit;
   End;
   SrvListen := L;
   SrvRun := True;
+  StaSync(True);
   LogMsg('Serveur d'#130'marr'#130' sur le port ' + IStr(SrvPort) + ' (SSH-2 chiffr'#130', ' + IStr(NUsers) +
          ' compte(s), cl'#130' ' + HostFp + ').');
   PendSock := -1;
   While Not SrvStop Do
   Begin
+    StaSync(False);
     If (PendSock >= 0) Or PWait(L, False, 300) Then
     Begin
       If PendSock >= 0 Then
@@ -5894,19 +6302,29 @@ Begin
         S := PendSock; Ip := PendIp;
         PendSock := -1;
       End
-      Else S := PAccept(L, Ip);
+      Else
+      Begin
+        S := PAccept(L, Ip);
+        PreLen := 0;
+      End;
       If S >= 0 Then
       Begin
         RandStir(Ip);
         If IpLocked(Ip) Then
         Begin
-          Inc(StatRefused);
-          LogMsg('Refus de ' + IpStr(Ip) + ' : adresse verrouill'#130'e (trop d'''#130'checs).');
+          If Not ProbeReply(S, 'locked', 300) Then
+          Begin
+            Inc(StatRefused);
+            LogMsg('Refus de ' + IpStr(Ip) + ' : adresse verrouill'#130'e (trop d'''#130'checs).');
+          End;
         End
         Else If NUsers = 0 Then
         Begin
-          Inc(StatRefused);
-          LogMsg('Refus de ' + IpStr(Ip) + ' : aucun compte (Utilisateurs -> Ajouter).');
+          If Not ProbeReply(S, 'nouser', 300) Then
+          Begin
+            Inc(StatRefused);
+            LogMsg('Refus de ' + IpStr(Ip) + ' : aucun compte (Utilisateurs -> Ajouter).');
+          End;
         End
         Else
         Begin
@@ -5916,6 +6334,7 @@ Begin
         End;
         PSockClose(S);
         SSock := -1;
+        PreLen := 0;
       End;
     End;
   End;
@@ -5924,6 +6343,7 @@ Begin
   PSockClose(L);
   SrvListen := -1;
   SrvRun := False;
+  StaSync(True);
   LogMsg('Serveur arr'#136't'#130'.');
 End;
 
@@ -6396,6 +6816,289 @@ Begin
   BufFree(B);
 End;
 
+{ ==================================================================== }
+{ SSHSRV /STATUS : un SSHSRV tourne-t-il, et sert-il SSH ?              }
+{ ==================================================================== }
+
+{ SSHSRV /STATUS n'ouvre ni fenetre ni serveur. Il lit le bloc d'etat
+  (\SHAREMEM\SSHSRV.STA ; Linux : SSHSRV.STA du dossier des donnees),
+  verifie que chaque processus inscrit existe encore (OS2-Zero : liste
+  des processus du noyau, KrnTaskCtl 35 ; un SSHSRV sans case, d'une
+  version plus ancienne, est trouve aussi par cette liste), puis sonde le
+  service : connexion TCP a 127.0.0.1 sur le port d'ecoute, envoi de la
+  ligne de version de la sonde (SSH-2.0-OS2Zero_STATUS) et lecture de la
+  banniere "SSH-2.0-..." du serveur (5 s ; une seconde tentative si rien
+  n'est arrive). Le serveur reconnait la sonde : il repond et ferme, sans
+  session ni ligne au journal ; occupe par une session, il repond
+  "busy" ; sans compte, "nouser" ; adresse 127.0.0.1 verrouillee,
+  "locked".
+
+  Code de sortie (IF ERRORLEVEL dans un .CMD) :
+    0  en service : un SSHSRV tourne et son port repond par une
+       banniere SSH ;
+    1  SSHSRV tourne mais ne fournit pas le service : serveur arrete
+       (Serveur -> Demarrer), port deja pris, TCP/IP absent, ou le port
+       ne repond pas ;
+    2  aucun SSHSRV en cours d'execution (une case orpheline, laissee par
+       un programme arrete brutalement, est signalee). }
+
+Var
+  StaCode : LongInt;          { code de sortie de /STATUS }
+
+Procedure SOut(S : String);
+Var K : LongInt;
+Begin
+  {$IFNDEF OS2PC}
+  For K := 1 To Length(S) Do S[K] := Chr(Plain850(Ord(S[K])));
+  {$ELSE}
+  K := 0;
+  {$ENDIF}
+  WriteLn(S);
+End;
+
+Function StaDate(T : LongInt) : String;
+Var Y, Mo, D, H, Mi, S, Wd : LongInt;
+Begin
+  If T <= 0 Then
+  Begin
+    StaDate := '?';
+    Exit;
+  End;
+  UnixSplit(T, Y, Mo, D, H, Mi, S, Wd);
+  StaDate := IStr(Y) + '-' + Pad2(Mo) + '-' + Pad2(D) + ' ' + Pad2(H) + ':' + Pad2(Mi) + ':' + Pad2(S);
+End;
+
+Function StaDur(S : LongInt) : String;
+Begin
+  If S < 0 Then S := 0;
+  If S < 60 Then StaDur := IStr(S) + ' s'
+  Else If S < 3600 Then StaDur := IStr(S Div 60) + ' min ' + IStr(S Mod 60) + ' s'
+  Else If S < 86400 Then StaDur := IStr(S Div 3600) + ' h ' + IStr((S Div 60) Mod 60) + ' min'
+  Else StaDur := IStr(S Div 86400) + ' j ' + IStr((S Div 3600) Mod 24) + ' h';
+End;
+
+{ sonde du port (127.0.0.1) : 0 banniere SSH recue (Ban), 1 connexion
+  refusee, 2 connexion acceptee mais rien recu, 3 fermee sans banniere,
+  4 TCP/IP indisponible, 5 pas de reponse a la connexion, 6 reponse qui
+  n'est pas du SSH ; Ms : duree ; Tries : tentatives }
+Function StaProbePort(Port : LongInt; Var Ban : String; Var Ms, Tries : LongInt) : LongInt;
+Var S, T0, T1, R, K, E, N : LongInt; Refus : Boolean; B : Array[0..255] Of Byte; L : String;
+Begin
+  Ban := ''; Ms := 0; Tries := 0;
+  If Not NetOk Then NetOk := PNetInit;
+  If Not NetOk Then
+  Begin
+    StaProbePort := 4;
+    Exit;
+  End;
+  T0 := PTicks;
+  Repeat
+    Inc(Tries);
+    S := PConnect($7F000001, Port, Refus);
+    If S < 0 Then
+    Begin
+      If Refus Then R := 1 Else R := 5;
+      Break;
+    End;
+    L := StaProbe + Crlf;
+    Dummy := PSend(S, @L[1], Length(L));
+    N := 0; E := -1; R := 2; T1 := PTicks;
+    Repeat
+      If PWait(S, False, 250) Then
+      Begin
+        K := PRecv(S, @B[N], 255 - N);
+        If K > 0 Then N := N + K
+        Else If K <> -1 Then R := 3;
+      End;
+      For K := 0 To N - 1 Do
+        If (E < 0) And (B[K] = 10) Then E := K;
+      If (E < 0) And ((N >= 255) Or ((R = 3) And (N > 0))) Then E := N;
+    Until (E >= 0) Or (R = 3) Or (PTicks - T1 > 5000);
+    PSockClose(S);
+    If E >= 0 Then
+    Begin
+      L := '';
+      For K := 0 To E - 1 Do
+        If (B[K] <> 13) And (Length(L) < 200) Then L := L + Chr(B[K]);
+      Ban := Clean(L);
+      If Copy(L, 1, 4) = 'SSH-' Then R := 0 Else R := 6;
+    End;
+    { rien recu : une seconde tentative (premier envoi d'un serveur perdu ?) }
+    If ((R = 2) Or (R = 3)) And (Tries < 2) Then PSleep(500);
+  Until ((R <> 2) And (R <> 3)) Or (Tries >= 2);
+  Ms := PTicks - T0;
+  StaProbePort := R;
+End;
+
+Function StaProbeText(R, Port : LongInt; Ban : String; Ms, Tries : LongInt) : String;
+Var S : String;
+Begin
+  Case R Of
+    0 : S := 'r'#130'pond : ' + Ban;
+    1 : S := 'connexion refus'#130'e sur le port ' + IStr(Port) + ' (personne n'''#130'coute)';
+    2 : S := 'connexion accept'#130'e, mais aucune banni'#138're SSH en 5 s';
+    3 : S := 'connexion ferm'#130'e sans banni'#138're SSH';
+    4 : S := 'TCP/IP indisponible : sonde impossible';
+    5 : S := 'pas de r'#130'ponse '#133' la connexion (port ' + IStr(Port) + ')';
+    6 : S := 'r'#130'ponse qui n''est pas du SSH : ' + Copy(Ban, 1, 30);
+  Else
+    S := '?';
+  End;
+  If Tries > 1 Then S := S + ' (' + IStr(Tries) + ' tentatives)';
+  If R = 0 Then S := S + ', ' + IStr(Ms) + ' ms';
+  StaProbeText := S;
+End;
+
+Procedure StatusCmd;
+Var K, J, R, Ms, Tries, NAlive, NOk, NOther, Now_ : LongInt;
+    Nm, Ban, S : String; B : PStaBlock;
+    Alive : Array[0..StaSlots - 1] Of Boolean;
+    {$IFDEF OS2PC}
+    PB : Array[0..63] Of LongInt; P : PBytes; Known : Boolean;
+    {$ENDIF}
+Begin
+  SOut('SSHSRV ' + AppVer + ' /STATUS - Serveur SSH d''OS2-Zero');
+  SOut('');
+  Now_ := NowUnix;
+  NAlive := 0; NOk := 0; NOther := 0;
+  { bloc d'etat }
+  B := Nil;
+  {$IFDEF OS2PC}
+  If DosGetNamedSharedMem(LongInt(@B), Z(StaName), 1) <> 0 Then B := Nil;
+  {$ELSE}
+  StaLoad(StaLocal);
+  B := @StaLocal;
+  {$ENDIF}
+  If B <> Nil Then
+    If (B^.Magic <> StaMagic) Or (B^.Version <> StaVer) Or (B^.Rsv1 <> SizeOf(TStaBlock)) Then B := Nil;
+  For K := 0 To StaSlots - 1 Do
+  Begin
+    Alive[K] := False;
+    If B <> Nil Then
+      If (B^.Slot[K].Pid <> 0) And (B^.Slot[K].Pid <> MyPid) Then
+        If PidAlive(B^.Slot[K].Pid, Nm) Then
+          { numero repris par un autre programme : pas SSHSRV }
+          Alive[K] := (Nm = '') Or (Pos('SSHSRV', UpStr(Nm)) > 0);
+  End;
+  { instances inscrites }
+  If B <> Nil Then
+    For K := 0 To StaSlots - 1 Do
+      If Alive[K] Then
+      With B^.Slot[K] Do
+      Begin
+        Inc(NAlive);
+        SOut('Instance ' + IStr(NAlive) + ' : processus SSHSRV.EXE, PID ' + IStr(Pid) + ', lanc'#130' le ' +
+             StaDate(ProcT0));
+        If State = StListen Then
+        Begin
+          R := StaProbePort(Port, Ban, Ms, Tries);
+          If R = 0 Then
+          Begin
+            Inc(NOk);
+            SOut('  '#144'tat         : EN SERVICE (le service SSH r'#130'pond)');
+          End
+          Else SOut('  '#144'tat         : en '#130'coute, mais LE SERVICE NE R'#144'POND PAS');
+          SOut('  Sonde        : ' + StaProbeText(R, Port, Ban, Ms, Tries));
+          S := '  '#144'coute       : port ' + IStr(Port) + ', toutes les adresses';
+          If Ip <> 0 Then S := S + ' (cet ordinateur : ' + IpStr(Ip) + ')';
+          SOut(S);
+          If SrvT0 > 0 Then
+            SOut('  Depuis       : ' + StaDate(SrvT0) + ' (' + StaDur(Now_ - SrvT0) + ')');
+          If IsAuth <> 0 Then
+          Begin
+            SOut('  Sessions     : 1 ouverte (une '#133' la fois), depuis ' + StaDur(Now_ - SessT0));
+            SOut('  Client       : ' + User + ' depuis ' + IpStr(CliIp));
+            If Prog <> '' Then SOut('  Programme    : ' + Prog);
+          End
+          Else If IsBusy <> 0 Then
+            SOut('  Sessions     : 0 ouverte ; connexion de ' + IpStr(CliIp) + ' en cours d''authentification')
+          Else SOut('  Sessions     : 0 ouverte (en attente d''un client)');
+          SOut('  Connexions   : ' + IStr(NConn) + ' ; refus : ' + IStr(NFail) + ' authentification(s), ' +
+               IStr(NRefused) + ' autre(s)');
+        End
+        Else
+        Begin
+          SOut('  '#144'tat         : SERVEUR ARR'#210'T'#144' (fen'#136'tre ouverte : Serveur -> D'#130'marrer)');
+          If Msg <> '' Then SOut('  Raison       : ' + Msg);
+          SOut('  Port pr'#130'vu   : ' + IStr(Port));
+        End;
+        S := '  Comptes      : ' + IStr(NUsr) + ' ; cl'#130's d''acc'#138's : ' + IStr(NKey);
+        If NUsr = 0 Then S := S + ' (aucun compte : toute connexion est refus'#130'e)';
+        SOut(S);
+        SOut('  Interpr'#130'teur : ' + Shell);
+        If Fp <> '' Then SOut('  Cl'#130' d''h'#147'te   : ECDSA P-256 ' + Fp)
+        Else SOut('  Cl'#130' d''h'#147'te   : pas encore cr'#130#130'e');
+        S := '  Version      : ' + Ver + ' ; dernier signe de vie il y a ' + StaDur(Now_ - Beat);
+        SOut(S);
+        If (PTicks - BeatT > 15000) And (PTicks - BeatT >= 0) Then
+          SOut('  Attention    : aucun battement depuis ' + StaDur((PTicks - BeatT) Div 1000) +
+               ' (programme bloqu'#130' ?)');
+        SOut('');
+      End;
+  {$IFDEF OS2PC}
+  { SSHSRV sans case (version plus ancienne, ou bloc d'etat absent) }
+  For K := 0 To 63 Do
+    If KTaskCtl(35, K, LongInt(@PB), 0) = 1 Then
+      If PB[0] <> MyPid Then
+      Begin
+        P := @PB[8];
+        Nm := '';
+        J := 0;
+        While (J < 40) And (P^[J] <> 0) Do
+        Begin
+          Nm := Nm + Chr(P^[J]);
+          Inc(J);
+        End;
+        If Pos('SSHSRV', UpStr(Nm)) > 0 Then
+        Begin
+          Known := False;
+          If B <> Nil Then
+            For J := 0 To StaSlots - 1 Do
+              If Alive[J] And (B^.Slot[J].Pid = PB[0]) Then Known := True;
+          If Not Known Then
+          Begin
+            Inc(NOther);
+            SOut('Processus ' + Nm + ', PID ' + IStr(PB[0]) + ' : SSHSRV sans bloc d'''#130'tat (version');
+            SOut('  plus ancienne ?) ; sonde du port ' + IStr(CfgPort) + ' (SSHSRV.CFG) :');
+            R := StaProbePort(CfgPort, Ban, Ms, Tries);
+            If R = 0 Then Inc(NOk);
+            SOut('  ' + StaProbeText(R, CfgPort, Ban, Ms, Tries));
+            SOut('');
+          End;
+        End;
+      End;
+  {$ELSE}
+  J := 0;
+  {$ENDIF}
+  { cases orphelines (programme arrete sans liberer sa case) }
+  If B <> Nil Then
+    For K := 0 To StaSlots - 1 Do
+      If (B^.Slot[K].Pid <> 0) And (B^.Slot[K].Pid <> MyPid) And Not Alive[K] Then
+      Begin
+        SOut('Note : SSHSRV (PID ' + IStr(B^.Slot[K].Pid) + ') s''est arr'#136't'#130' sans se fermer (case orpheline) ;');
+        SOut('  dernier signe de vie le ' + StaDate(B^.Slot[K].Beat) + '.');
+      End;
+  If NAlive + NOther = 0 Then
+  Begin
+    SOut('SSHSRV n''est pas en cours d''ex'#130'cution : aucun service SSH d''OS2-Zero.');
+    SOut('  (SSHSRV /START le d'#130'marre ; Options -> D'#130'marrer avec OS/2 : ligne RUN= de CONFIG.SYS)');
+    { autre programme sur le port configure ? }
+    R := StaProbePort(CfgPort, Ban, Ms, Tries);
+    If (R = 0) Or (R = 6) Then
+      SOut('  Le port ' + IStr(CfgPort) + ' r'#130'pond pourtant (autre programme) : ' + Copy(Ban, 1, 40));
+    StaCode := 2;
+    SOut('');
+  End
+  Else If NOk > 0 Then StaCode := 0
+  Else StaCode := 1;
+  Case StaCode Of
+    0 : SOut('R'#130'sultat : EN SERVICE (code de sortie 0)');
+    1 : SOut('R'#130'sultat : SSHSRV EN COURS, SANS SERVICE SSH (code de sortie 1)');
+  Else
+    SOut('R'#130'sultat : PAS EN COURS (code de sortie 2)');
+  End;
+End;
+
 Procedure Usage;
 Begin
   WriteLn('SSHSRV ', AppVer, ' - Serveur SSH d''OS/2-0 (SSH-2, toujours chiffre)');
@@ -6414,6 +7117,10 @@ Begin
   WriteLn('  SSHSRV /DELKEYS:nom    retirer les cles du compte');
   WriteLn('  SSHSRV /SELFTEST       essais des algorithmes');
   WriteLn('  SSHSRV /AUDIT          analyse de la securite (note, points forts et risques)');
+  WriteLn('  SSHSRV /STATUS         un SSHSRV tourne-t-il et sert-il SSH ? (PID, port, depuis');
+  WriteLn('                         quand, sessions, interpreteur, empreinte de la cle d''hote) ;');
+  WriteLn('                         code de sortie 0 en service, 1 en cours sans service SSH,');
+  WriteLn('                         2 pas en cours (aussi -STATUS, --status)');
   WriteLn('  SSHSRV /?              cette aide');
   WriteLn;
   WriteLn('Chiffrement : curve25519-sha256, aes128-gcm ou aes128-ctr + hmac-sha2-256,');
@@ -6426,7 +7133,7 @@ End;
 
 Var
   OptStart, OptMin, OptQuit : Boolean;
-  OptPort : LongInt;
+  OptPort, OptExit : LongInt;
 
 Function ArgVal(A : String; P : LongInt; Var K : LongInt) : String;
 Var V : String;
@@ -6448,7 +7155,7 @@ End;
 Procedure ParseArgs;
 Var K : LongInt; A, U, Nm, Pw, KDir : String; Act : LongInt;
 Begin
-  OptStart := False; OptMin := False; OptQuit := False; OptPort := 0;
+  OptStart := False; OptMin := False; OptQuit := False; OptPort := 0; OptExit := 0;
   Act := 0; Nm := ''; Pw := ''; KDir := '';
   K := 0;
   While K < ParamCount Do
@@ -6498,6 +7205,13 @@ Begin
     End
     Else If Copy(U, 1, 8) = '/KEYDIR:' Then KDir := ArgVal(A, 9, K)
     Else If (Copy(U, 1, 5) = '/PUB:') Or (Copy(U, 1, 5) = '/KEY:') Then KDir := ArgVal(A, 6, K)
+    Else If (U = '/STATUS') Or (U = '-STATUS') Or (U = '--STATUS') Then
+    Begin
+      StatusCmd;
+      OptExit := StaCode;
+      OptQuit := True;
+      Exit;
+    End
     Else If U = '/AUDIT' Then
     Begin
       SecPrint;
@@ -8218,7 +8932,9 @@ Begin
   HelpAdd('(BASH.EXE -l ; ssh nom@adresse commande : BASH.EXE -c) ou Zero PowerSheller plein '#130'cran ');
   HelpAdd('(ZPSHELL.EXE ; ssh nom@adresse commande : ZPSHELL.EXE -NoLogo -Command).'#10#10);
   HelpAdd('Tout est chiffr'#130' (SSH-2 seulement). A la premi'#138're connexion, comparez l''empreinte de la cl'#130);
-  HelpAdd(' d''h'#147'te avec celle affich'#130'e ici. Param'#138'tres : SSHSRV /? ; journal : SSHSRV.LOG.');
+  HelpAdd(' d''h'#147'te avec celle affich'#130'e ici. Param'#138'tres : SSHSRV /? ; journal : SSHSRV.LOG.'#10#10);
+  HelpAdd('SSHSRV /STATUS (ligne de commande) dit si un Serveur SSH tourne et s''il r'#130'pond (code 0 en ');
+  HelpAdd('service, 1 en cours sans service SSH, 2 pas en cours).');
   Dummy := WinMessageBox(HWND_DESKTOP, MainFr, LongInt(@HelpBuf), Z2('Aide'), 0, MB_OK Or MB_ICONINFO Or MB_MOVEABLE);
 End;
 
@@ -8246,6 +8962,9 @@ Begin
   Case Msg Of
     WM_PAINT : PaintMain(H);
     WM_TIMER :
+     Begin
+      { etat pour SSHSRV /STATUS (battement de coeur) }
+      StaSync(False);
       { fenetre Architecture ouverte : rien a rafraichir (sinon PM redessine
         aussi les schemas a chaque seconde) }
       If ArFrame = 0 Then
@@ -8253,6 +8972,7 @@ Begin
         MenuState;
         Dummy := WinInvalidateRect(H, 0, 0);
       End;
+     End;
     WM_SIZE : Dummy := WinInvalidateRect(H, 0, 0);
     WM_CHAR :
       Begin
@@ -8391,6 +9111,7 @@ Begin
   MenuState;
   While WinGetMsg(Hab, LongInt(@Qmsg), 0, 0, 0) <> 0 Do Dummy := WinDispatchMsg(Hab, LongInt(@Qmsg));
   StopServer;
+  StaDone;
 End;
 
 { lance par CONFIG.SYS (RUN=) : attendre que Presentation Manager et le
@@ -8413,17 +9134,23 @@ End;
 BEGIN
   CoreInit;
   ParseArgs;
-  If OptQuit Then Halt(0);
+  If OptQuit Then Halt(OptExit);
   SrvPort := CfgPort;
   If OptPort > 0 Then SrvPort := OptPort;
   SrvStop := False;
   {$IFDEF OS2PC}
   { lance par CONFIG.SYS avant le bureau : attendre Presentation Manager }
   If OptStart Then WaitDesktop;
+  { bloc d'etat (SSHSRV /STATUS) : des l'ouverture de la fenetre }
+  StaOpen;
+  StaSync(True);
   RunWindow;
+  StaDone;
   Dummy := 0;
   {$ELSE}
+  StaOpen;
   ServerLoop;
+  StaDone;
   If SrvMsg <> '' Then WriteLn('SSHSRV : ', SrvMsg);
   {$ENDIF}
 END.
