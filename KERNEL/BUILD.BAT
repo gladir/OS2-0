@@ -446,6 +446,12 @@ REM mode demonstration ; commande CAPTEURS : rapport en mode texte
 ECHO == Temperature et voltage (OS2PC : APPS\CAPTEURS.PAS, capteurs du processeur et de la carte mere)
 ..\BUILD\OS2PC -Q ..\APPS\CAPTEURS.PAS ..\BUILD\CD\CAPTEURS.EXE
 IF NOT EXIST ..\BUILD\CD\CAPTEURS.EXE GOTO ERREUR
+REM Gestion de l'alimentation (dossier Configuration du systeme, demande
+REM 225) : situation relevee dans le noyau (KrnDiskCtl 40), reglages de
+REM POWER, extinction de l'ecran, arret et redemarrage comme SHUTDOWN
+ECHO == Gestion de l'alimentation (OS2PC : APPS\ALIMENT.PAS, situation et reglages de l'alimentation)
+..\BUILD\OS2PC -Q ..\APPS\ALIMENT.PAS ..\BUILD\CD\ALIMENT.EXE
+IF NOT EXIST ..\BUILD\CD\ALIMENT.EXE GOTO ERREUR
 REM Dossier Technologie : Soufflerie (SOUFFLE.PAS du depot AVIONIX, profils
 REM d'aile .PRO) et VCCTL (VCCTL.PAS du depot CIMENT-0, ciment et beton, projets
 REM .VCT) portes sur Presentation Manager ; exemples IMAGE\SOUFFLERIE et IMAGE\VCCTL
@@ -659,6 +665,27 @@ ECHO == Zero Node.js Developer (OS2PC : APPS\NODEDEV.PAS, EDI de NODE, NPM et NP
 IF NOT EXIST ..\BUILD\CD\NODEDEV.EXE GOTO ERREUR
 IF NOT EXIST ..\BUILD\CD\NODEJS\NUL MD ..\BUILD\CD\NODEJS
 COPY ..\IMAGE\NODEJS\*.JS ..\BUILD\CD\NODEJS > NUL
+REM Perl Developer (APPS\PERLDEV.PAS, dossier Developer Kit, demande 220) :
+REM EDI multifenetre de Perl (coloration Perl, menus OS/2) qui lance
+REM PERL.EXE dans un pseudo-terminal du noyau et CPAN.EXE dans une fenetre
+REM OS/2 ; Fichier, Exemples ouvre C:\PERL
+ECHO == Perl Developer (OS2PC : APPS\PERLDEV.PAS, EDI de PERL.EXE et CPAN.EXE)
+..\BUILD\OS2PC -Q ..\APPS\PERLDEV.PAS ..\BUILD\CD\PERLDEV.EXE
+IF NOT EXIST ..\BUILD\CD\PERLDEV.EXE GOTO ERREUR
+REM Python Developer (APPS\PYDEV.PAS, dossier Developer Kit, demande 226) :
+REM EDI multifenetre (MDI) de PYTHON3.EXE, menus OS/2, coloration Python ;
+REM PYTHON3.EXE dans un pseudo-terminal du noyau (Sortie, console Python) ;
+REM exemples IMAGE\PYTHON dans C:\PYTHON
+ECHO == Python Developer (OS2PC : APPS\PYDEV.PAS, EDI de PYTHON3.EXE)
+..\BUILD\OS2PC -Q ..\APPS\PYDEV.PAS ..\BUILD\CD\PYDEV.EXE
+IF NOT EXIST ..\BUILD\CD\PYDEV.EXE GOTO ERREUR
+IF NOT EXIST ..\BUILD\CD\PYTHON\NUL MD ..\BUILD\CD\PYTHON
+COPY ..\IMAGE\PYTHON\*.PY ..\BUILD\CD\PYTHON > NUL
+REM Zero Perl (PERL.PAS) et Zero CPAN (CPAN.PAS), racine, demande 219 :
+REM interprete Perl 5 et clone de cpan(1), compiles avec les commandes ;
+REM exemples IMAGE\PERL (.PL) dans C:\PERL (Perl Developer : Fichier, Exemples)
+IF NOT EXIST ..\BUILD\CD\PERL\NUL MD ..\BUILD\CD\PERL
+COPY ..\IMAGE\PERL\*.PL ..\BUILD\CD\PERL > NUL
 REM Grep pour OS2Zero (APPS\ZGREP.PAS, dossier Systeme OS2-Zero) : recherche
 REM de texte ou d'expressions regulieres dans les fichiers d'un dossier,
 REM avec remplacement ; ouvert aussi par le menu contextuel de l'Explorateur.
@@ -739,6 +766,12 @@ ECHO == C++ Developer (OS2PC : APPS\CPPDEV.PAS, EDI de CPPC.EXE)
 IF NOT EXIST ..\BUILD\CD\CPPDEV.EXE GOTO ERREUR
 IF NOT EXIST ..\BUILD\CD\CPP\NUL MD ..\BUILD\CD\CPP
 COPY ..\IMAGE\CPP\*.* ..\BUILD\CD\CPP > NUL
+REM Dossier Developer Kit : Zero Turbo C++ (TC.PAS de la racine, compile par
+REM la boucle des *.PAS ; demande 228), EDI texte a la facon de Turbo C++ 3.0
+REM qui compile avec CPPC.EXE --turbocpp (cibles DOS, Windows et OS/2) ;
+REM exemples IMAGE\TCPP dans C:\TCPP
+IF NOT EXIST ..\BUILD\CD\TCPP\NUL MD ..\BUILD\CD\TCPP
+COPY ..\IMAGE\TCPP\*.* ..\BUILD\CD\TCPP > NUL
 REM Dossier Developer Kit : RUSTC (RUSTC.PAS de la racine), compilateur Rust
 REM de DEV-COOLS (cibles OS/2, Windows et DOS) ; Rust Developer
 REM (APPS\RUSTDEV.PAS) est son EDI MDI ; exemples IMAGE\RUST dans C:\RUST
@@ -1042,6 +1075,9 @@ REM (C:\PICVIEW) et du simulateur de vol (C:\FLIGHT) : BUILD.sh copie tout
 REM le CD en direct, ces repertoires manquaient ici (demande 145)
 FOR %%D IN (QBASIC CSHARP NODEJS PMREXX PICVIEW FLIGHT) DO IF NOT EXIST ..\BUILD\CDINST\%%D\NUL MD ..\BUILD\CDINST\%%D
 FOR %%D IN (QBASIC CSHARP NODEJS PMREXX PICVIEW FLIGHT) DO COPY ..\BUILD\CD\%%D\*.* ..\BUILD\CDINST\%%D > NUL
+REM exemples de Python Developer (C:\PYTHON, demande 226)
+IF NOT EXIST ..\BUILD\CDINST\PYTHON\NUL MD ..\BUILD\CDINST\PYTHON
+COPY ..\BUILD\CD\PYTHON\*.* ..\BUILD\CDINST\PYTHON > NUL
 REM exemples de l'Atelier de ressources (C:\WORKSHOP)
 IF NOT EXIST ..\BUILD\CDINST\WORKSHOP\NUL MD ..\BUILD\CDINST\WORKSHOP
 COPY ..\BUILD\CD\WORKSHOP\*.* ..\BUILD\CDINST\WORKSHOP > NUL

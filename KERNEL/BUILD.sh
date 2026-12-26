@@ -680,6 +680,13 @@ echo "== UPS (OS2PC : APPS/UPS.PAS, onduleurs USB HID Power Device et serie)"
 # OS/2 (commande CAPTEURS), le rapport est ecrit sur la console sans fenetre
 echo "== Temperature et voltage (OS2PC : APPS/CAPTEURS.PAS, capteurs du processeur et de la carte mere)"
 "$W/os2pc" -Q "$ROOT/APPS/CAPTEURS.PAS" "$W/cd/CAPTEURS.EXE"
+# Gestion de l'alimentation (dossier Configuration du systeme, demande 225) :
+# un seul source, APPS/ALIMENT.PAS ; carnet Situation (relevee dans le noyau,
+# KrnDiskCtl 40 : secteur ou batterie ACPI, economie d'energie, temps de
+# repos, ecran, APM, ACPI), Economie (reglages de POWER ADV:..., extinction de
+# l'ecran apres n minutes) et Arret (arret et redemarrage comme SHUTDOWN)
+echo "== Gestion de l'alimentation (OS2PC : APPS/ALIMENT.PAS, situation et reglages de l'alimentation)"
+"$W/os2pc" -Q "$ROOT/APPS/ALIMENT.PAS" "$W/cd/ALIMENT.EXE"
 # Traducteur de langue (dossier Productivite) : ARGOS-TRANSLATE.PAS du depot
 # VIE (regles et lexiques de 22 langues) avec un editeur Unicode, la langue
 # d'origine et la langue cible, une barre d'outils et la correspondance des
@@ -944,6 +951,33 @@ echo "== Zero C# Developer (OS2PC : APPS/CSDEV.PAS, EDI de CSC.EXE)"
 echo "== Zero Node.js Developer (OS2PC : APPS/NODEDEV.PAS, EDI de NODE, NPM et NPX)"
 "$W/os2pc" -Q "$ROOT/APPS/NODEDEV.PAS" "$W/cd/NODEDEV.EXE" > "$W/NODEDEV.log" 2>&1 || { cat "$W/NODEDEV.log"; exit 1; }
 Exemples NODEJS "$ROOT"/IMAGE/NODEJS/*.JS
+# Perl Developer (APPS/PERLDEV.PAS, dossier Developer Kit, demande 220) :
+# EDI multifenetre de Perl, menus OS/2, coloration Perl (variables, POD,
+# here-docs, expressions regulieres) ; il lance PERL.EXE (perl -c, perl -w,
+# perl -e, perl fichier arguments) dans un pseudo-terminal du noyau, par
+# CMD.EXE /C pour lire le code de sortie, et CPAN.EXE dans une fenetre OS/2
+# (commandes CPAN grisees sans CPAN.EXE) ; Fichier, Exemples ouvre C:\PERL
+echo "== Perl Developer (OS2PC : APPS/PERLDEV.PAS, EDI de PERL.EXE et CPAN.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/PERLDEV.PAS" "$W/cd/PERLDEV.EXE" > "$W/PERLDEV.log" 2>&1 || { cat "$W/PERLDEV.log"; exit 1; }
+# Python Developer (APPS/PYDEV.PAS, dossier Developer Kit, demande 226) :
+# EDI multifenetre (MDI) de PYTHON3.EXE, menus OS/2, coloration Python
+# (f-strings, chaines triples, decorateurs), retrait automatique ; il lance
+# PYTHON3.EXE dans un pseudo-terminal du noyau (Sortie avec zone Entree
+# pour input(), tracebacks cliquables) et une console Python (python -i) ;
+# explorateur de dossier, ZeroConda dans le menu Outils.
+# Exemples IMAGE/PYTHON (.PY) dans C:\PYTHON
+echo "== Python Developer (OS2PC : APPS/PYDEV.PAS, EDI de PYTHON3.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/PYDEV.PAS" "$W/cd/PYDEV.EXE" > "$W/PYDEV.log" 2>&1 || { cat "$W/PYDEV.log"; exit 1; }
+Exemples PYTHON "$ROOT"/IMAGE/PYTHON/*.PY
+# Zero Perl (PERL.PAS, racine, demande 219) : interprete Perl 5 en Pascal
+# (options -e -n -p -l -a -F -i -c -w -M...), modules en Perl pur dans
+# C:\PERL\LIB et C:\PERL\SITE\LIB, une soixantaine de modules integres ;
+# Zero CPAN (CPAN.PAS, racine) : clone de cpan(1), index 02packages en
+# HTTPS (TLS32.DLL), inflate et tar en Pascal, tests t/*.t par PERL.EXE,
+# refus des modules XS, depot integre zero: hors ligne. Tous deux compiles
+# avec les commandes. Exemples IMAGE/PERL (.PL) dans C:\PERL (Perl
+# Developer : Fichier, Exemples)
+Exemples PERL "$ROOT"/IMAGE/PERL/*.PL
 # Grep pour OS2Zero (APPS/ZGREP.PAS, dossier Systeme OS2-Zero) : recherche
 # de texte ou d'expressions regulieres dans les fichiers d'un dossier, dans
 # l'esprit de grepWin, avec remplacement ; l'Explorateur OS2-Zero l'ouvre sur
@@ -1049,6 +1083,14 @@ Exemples PASCAL "$ROOT"/IMAGE/PASCAL/*.PAS
 echo "== C++ Developer (OS2PC : APPS/CPPDEV.PAS, EDI de CPPC.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/CPPDEV.PAS" "$W/cd/CPPDEV.EXE" > "$W/CPPDEV.log" 2>&1 || { cat "$W/CPPDEV.log"; exit 1; }
 Exemples CPP "$ROOT"/IMAGE/CPP/*
+# Dossier Developer Kit : Zero Turbo C++ (TC.PAS de la racine, compile par la
+# boucle des *.PAS ; demande 228), EDI en mode texte a la facon de Turbo C++
+# 3.0 qui compile avec CPPC.EXE --turbocpp (mots reserves et extensions de
+# Turbo C++ : pseudo-registres, asm, interrupt, conio.h, dos.h ; cibles DOS,
+# Windows et OS/2) et debogue par TD.EXE ; exemples IMAGE/TCPP (BONJOUR.CPP,
+# REGISTRE.CPP, HORLOGE.CPP, COULEURS.CPP, CIBLE.CPP, projet DEMO.PRJ) dans
+# C:\TCPP
+Exemples TCPP "$ROOT"/IMAGE/TCPP/*
 # Dossier Developer Kit : RUSTC (RUSTC.PAS de la racine, compile par la boucle
 # des *.PAS), compilateur Rust (edition 2021 : proprietaire et emprunts,
 # traits, generiques, enum et match, iterateurs, Vec, String, HashMap,

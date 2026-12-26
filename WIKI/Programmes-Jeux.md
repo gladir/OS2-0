@@ -764,6 +764,8 @@ Essais : <code>EXCAVAT /TEST</code> (sans fenêtre, résultat sur COM1) fait 5 e
 <img width="640" height="480" alt="OS2-Zero : Lorenzo, les meilleurs scores" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LORENZO20.png" />
 <img width="640" height="442" alt="OS2-Zero : Lorenzo, les personnages et les objets agrandis quatre fois (découpés dans des captures)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LORENZO21.png" />
 
+<p><b>Corrigé (demande 216)</b> : le jeu se figeait quand on ouvrait un menu de sa barre, qu'on passait d'un menu à l'autre ou qu'on ouvrait un sous-menu (Options → Monde de départ), puis qu'on fermait le tout par Échap. Le jeu se met en pause tant qu'un menu est ouvert : il comptait les messages <code>WM_INITMENU</code> et décomptait les <code>WM_MENUEND</code>. Or PMWIN envoie un <code>WM_INITMENU</code> pour la barre et un autre pour chaque sous-menu ouvert, mais un seul <code>WM_MENUEND</code> à la fermeture : le compteur ne revenait jamais à zéro et le jeu restait en pause pour toujours (un clic ou une touche ne le réveillait pas). <code>WM_MENUEND</code> remet maintenant le compteur à zéro, comme dans Lorenzo Kart. Essai dans QEMU : avant la correction, démonstration arrêtée (TEMPS 209 et score figés, encore 10 secondes plus tard) ; après, le jeu reprend tout de suite après Échap, au clavier (Options, Partie, sous-menu Monde de départ, trois Échap) comme à la souris (menu Partie ouvert au clic, puis Échap). Zeroxder avait le même compteur et la même correction.</p>
+
 ## Lorenzo Kart (LORENZOK.EXE)
 
 
@@ -1163,6 +1165,8 @@ Les dessins, la police « ordinateur », les ennemis, les régions et les sons s
 <img width="640" height="480" alt="Zeroxder : menu Options, région de départ" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROXDER_MENU.png" />
 <img width="640" height="480" alt="Zeroxder : fin de mission" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROXDER_FIN.png" />
 <img width="640" height="480" alt="Zeroxder dans le dossier Jeux" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROXDER_DOSSIER.png" />
+
+<p><b>Corrigé (demande 216)</b> : comme Lorenzo, le jeu restait figé après Échap quand on avait ouvert un sous-menu (Options → Région de départ) ou passé d'un menu à l'autre : il comptait un <code>WM_INITMENU</code> par menu ouvert mais ne recevait qu'un seul <code>WM_MENUEND</code>. Le compteur est maintenant remis à zéro à <code>WM_MENUEND</code>. Essai dans QEMU : la démonstration reprend après Options → Région de départ puis trois Échap.</p>
 
 ## Poker (POKER.EXE)
 

@@ -13,6 +13,7 @@ Le démarrage d'OS2-Zero se fait en trois fichiers, comme sous OS/2 : **OS2BOOT*
 - [Débogage : état du coprocesseur d'un programme arrêté (nouveau)](#débogage--état-du-coprocesseur-dun-programme-arrêté-nouveau)
 - [Débogage : points d'arrêt matériels et reprise après une exception, KrnTaskCtl 73 et 74 (nouveau)](#débogage--points-darrêt-matériels-et-reprise-après-une-exception-krntaskctl-73-et-74-nouveau)
 - [Clavier : Alt seul pour les fenêtres OS/2, KrnKbdCtl 12 (nouveau)](#clavier--alt-seul-pour-les-fenêtres-os2-krnkbdctl-12-nouveau)
+- [Recherche de fichiers sur le CD-ROM : « .. » rendu sous le nom « . » (corrigé, demande 216)](#recherche-de-fichiers-sur-le-cd-rom-----rendu-sous-le-nom----corrigé-demande-216)
 
 ## Noyau OS/2 32 bits et CD-ROM amorçable
 
@@ -163,3 +164,7 @@ Le schéma 7 (« Exceptions et SYS3175 ») de l'application <a href="Architectur
 ## Clavier : Alt seul pour les fenêtres OS/2, KrnKbdCtl 12 (nouveau)
 
 Le pilote du clavier du noyau (<code>KbdScanIn</code>) compte les <b>Alt seuls</b> : Alt enfoncé (pas sa répétition) arme le compteur, toute autre touche enfoncée le désarme, et le relâchement d'Alt encore armé l'augmente de 1. <code>KrnKbdCtl</code> 12 rend ce compteur. PMVIOP.DLL le lit à chaque rafraîchissement d'une fenêtre OS/2 (minuterie de 120 ms) : quand il a changé et que la fenêtre a le focus, il passe un Alt seul au programme de la session (rapports d'état d'Alt dans la file de la session, lus par les programmes qui demandent les changements d'état par <code>KrnKbdCtl</code> 2 ; un événement 38h sans caractère dans la file de la console de PMVIOP). Pour une session DOS dans une fenêtre, <code>KrnSesCtl</code> 19 ignore le rapport de relâchement (la touche Alt a déjà été donnée, enfoncée puis relâchée). Voir <a href="Presentation-Manager#bibliothèque-pmviopdll-et-fenêtres-os2">PMVIOP.DLL</a>.
+
+## Recherche de fichiers sur le CD-ROM : « .. » rendu sous le nom « . » (corrigé, demande 216)
+
+<code>IsoDirEntry</code> lit les entrées d'un répertoire ISO 9660 pour <code>FindFirstFileA</code> / <code>FindNextFileA</code> (et donc pour <code>DosFindFirst</code>, le <code>FindFirst</code> des programmes d'OS2PC et les fonctions 4Eh / 4Fh de l'interruption 21h des programmes MS-DOS). Les deux premières entrées d'un sous-répertoire (identifiants 00h et 01h) deviennent « . » et « .. », puis le point final des noms sans extension est retiré (<code>LISEZMOI.</code> → <code>LISEZMOI</code>). Ce dernier traitement s'appliquait aussi à « .. », qui était rendu sous le nom « . » : un sous-répertoire du CD montrait deux « . ». « .. » garde maintenant ses deux points. Les programmes qui cherchaient le répertoire parent dans la liste (boîtes de fichiers qui n'écartent que « . », DIR de Zero TeleMate) voient désormais « .. » ; ceux qui écartent « . » et « .. » ne changent pas. Essai dans QEMU : <code>C:\TM\*.*</code> rend <code>.</code>, <code>..</code> puis les fichiers ; <code>TM /TEST</code> vérifie la commande DIR de la fenêtre de commandes (un « . » et un « .. » : échec avec l'ancien noyau, réussite avec le nouveau).

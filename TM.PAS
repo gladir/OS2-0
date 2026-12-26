@@ -6832,10 +6832,9 @@ Var
  SR:SearchRec;
  Mask,P,Line:String;
  Wide:Boolean;
- NF,ND,Tot,NDot:LongInt;
+ NF,ND,Tot:LongInt;
  DT:DateTime;
 Begin
- NDot:=0;
  Wide:=PosI('/W',Arg)>0;
  P:=Arg;
  While Pos('/',P)>0 do Delete(P,Pos('/',P),2);
@@ -6855,11 +6854,8 @@ Begin
    End
     Else
    Begin
-    { le second '.' rendu par la recherche est le repertoire parent }
-    If SR.Name='.' Then Begin
-     Inc(NDot);
-     If NDot>1 Then SR.Name:='..';
-    End;
+    { '..' est rendu sous son nom par la recherche depuis la correction
+      du noyau (demande 216) : plus de second '.' a renommer }
     UnpackTime(SR.Time,DT);
     If(SR.Attr and Directory)<>0 Then P:=PadRight('<DIR>',14)Else P:=PadLeft(SizeStr(SR.Size),14);
     DosOut(PadRight(SR.Name,14)+P+'  '+DateFmtStr(DT.Year,DT.Month,DT.Day,DateFmt)+'  '+Z2(DT.Hour)+':'+Z2(DT.Min));
@@ -10999,7 +10995,7 @@ End;
 Procedure RunTests;
 Var
  S:String;
- K,T0,Code:LongInt;
+ K,T0,Code,N1,N2:LongInt;
  Ok:Boolean;
  F:TFon;
 Begin
@@ -11081,6 +11077,19 @@ Begin
  Ok:=False;
  For K:=0 to DosT.N-1 do If Pos('TM.EXE',TxtGet(DosT,K))>0 Then Ok:=True;
  TestRes('Commande DIR interne',Ok,IStr(DosT.N)+' lignes');
+ { DIR d'un sous-repertoire : '.' puis '..', chacun une fois (le noyau rendait
+   '..' sous le nom '.' pour un repertoire du CD, demande 216) }
+ If DirExists('C:\TM')Then Begin
+  TxtClear(DosT);
+  DosRun('DIR C:\TM');
+  N1:=0;N2:=0;
+  For K:=0 to DosT.N-1 do Begin
+   S:=TxtGet(DosT,K);
+   If Copy(S,1,3)='.  'Then Inc(N1);
+   If Copy(S,1,3)='.. 'Then Inc(N2);
+  End;
+  TestRes('DIR : . et ..',(N1=1)and(N2=1),IStr(N1)+' / '+IStr(N2));
+ End;
  TxtClear(DosT);
  DosRun('VER');
  T0:=KTicks;

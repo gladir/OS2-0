@@ -493,7 +493,7 @@ Begin
   ArCmd('+|pr'#130'empte si EIP dans l''image du|  programme ou CPL = 3 (NE, DPMI)|noyau et DLL : jam' +
     'ais pr'#130'empt'#130's|TIMESLICE= 30 ms (classe 1 : 10 ms)|PM : NoPreempt (KTask 4), sauf un|  fil de calcul (KTask 37, ANYMP4)|VDM :' +
     ' VmTick (interr. virtuelles)');
-  ArCmd('+|Idle : Yield, ou HLT si tout attend');
+  ArCmd('+|Idle : Yield ; HLT (sauf POWER MAX)');
   ArCmd('+|Yield apr'#138's E/S si tranche finie');
   ArCmd('B|6|291|300|108|B|CtxSwitch et SwitchTo|pushfd, cli, pushad, FNSAVE (108 o)|'#130'change d''ESP ' +
     '; PDE 0, CR3 (session)|MapWindow : PDE 1 du processus|TSS.ESP0, s'#130'lecteur FS (TIB LX)|FRST' +
@@ -531,8 +531,8 @@ Begin
   ArCmd('B|320|202|306|97|O|KrnSesCtl(op, p1, p2)|3 avant-plan, 4 cr'#130'er, 5 session PM|12 session du' +
     ' prochain lancement|18/19 '#130'cran et touches (PMVIOP)|21 souris DOS, 24 Ctrl+Alt+Suppr|25-29' +
     ' pseudo-terminaux, 30 terminal');
-  ArCmd('B|6|305|306|93|G|KrnDiskCtl(op, p1, p2)|0/1 disques, 2/3 lire et '#130'crire|5/11/22 formater, 20 disq., 23/24 MMC' +
-    '|6/7/21 monter, 8 vider, 9 red'#130'marrer|13-15 distants, 16 S5, 17-19 CHKDSK');
+  ArCmd('B|6|305|306|93|G|KrnDiskCtl(op, p1, p2)|0/1 disques, 2/3 lire/'#130'crire, 8 vider|5/11/22 formater, 20 disq., 23/24 MMC' +
+    '|6/7/21 monter, 9 red'#130'marrer, 16 S5|13-15 distants, 17-19 CHKDSK, 40 alim');
   ArCmd('B|320|305|306|93|B|Autres exports Krn*|KrnVideo : VBE, mode BIOS, '#130'tat VGA|KrnKbdRead/Ctl ' +
     ': touches, 5 injecter|KrnMouRead, KrnMonIo (moniteurs)|KrnVirt : SVM, VMX, V86, Xen');
 End;
@@ -845,7 +845,7 @@ Begin
   ArCmd('Z|314|20|312|378|G|Services en Pascal (de Pasdows95)');
   ArCmd('B|322|40|296|82|G|BIOS|INT 10h vid'#130'o, 13h A:/image, 15h|INT 16h clavier, 1Ah horloge|INT 08h' +
     ' et 09h virtuelles|police VGA fournie par le noyau');
-  ArCmd('B|322|130|296|82|N|DOS : VmInt21 (ou DOS de A:)|MCB + UMB (DOS_UMB, 5802h), PSP, SFT|EXEC 4B00h, 4B01h, 4B03h' +
+  ArCmd('B|322|130|296|82|N|DOS : VmInt21 (ou DOS de A:)|MCB + UMB (DOS_UMB, 5802h), PSP, SFT|EXEC 4B00h, 4B01h, 4B03h ; LFN 71h' +
     '|COMMAND.COM : VmShell (FSACCESS, LH)|INT 2Fh : XMS 4300h, DPMI 1687h');
   ArCmd('B|322|220|296|82|P|M'#130'moire '#130'tendue|XMS 3.0 (VmXms) : 16 Mo au plus|EMS 4.0 (INT 67h) : cad' +
     're E000h|INT 2Fh 4310h : entr'#130'e XMS|UMB C800h-EFFFh (XMS 10h), HMA');

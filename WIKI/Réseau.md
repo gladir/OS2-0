@@ -5,6 +5,7 @@ Le réseau d'OS2-Zero repose sur **TCPIP32.DLL** : pile TCP/IP (IP, ARP, ICMP, U
 - [Pilotes réseau d'AWS EC2 : ENA (Nitro) et Xen (netfront)](#pilotes-réseau-daws-ec2--ena-nitro-et-xen-netfront)
 - [Outils réseau : Configuration TCP/IP (TCPCFG.PAS)](#outils-réseau--configuration-tcpip-tcpcfgpas)
 - [TCPIP32 : refus (RST) d'un port fermé, la carte lue pendant les attentes (corrigé)](#tcpip32--refus-rst-dun-port-fermé-la-carte-lue-pendant-les-attentes-corrigé)
+- [TCPIP32 : bannière d'un serveur envoyée dès la connexion (corrigé, demande 217)](#tcpip32--bannière-dun-serveur-envoyée-dès-la-connexion-corrigé-demande-217)
 
 ## Pilotes réseau d'AWS EC2 : ENA (Nitro) et Xen (netfront)
 
@@ -57,3 +58,15 @@ Essais dans QEMU : DHCP 10.0.2.15, puis adresse fixe 10.0.2.20 et un nom dans HO
 	<li>Juste après le démarrage, tant qu'aucun programme n'a utilisé le réseau, TCPIP32 n'est pas chargée et rien ne répond, comme sous OS/2 quand TCP/IP n'est pas démarré.</li>
 </ul>
 Essais dans QEMU (e1000, ports 445 et 139 redirigés vers l'hôte) : avant, connexion depuis l'hôte vers un port fermé : délai dépassé (8 s) ; pendant un PING seulement, le refus arrivait. Après, une fois PING terminé et aucun programme réseau ouvert : refus en 0,02 s sur les deux ports.
+
+## TCPIP32 : bannière d'un serveur envoyée dès la connexion (corrigé, demande 217)
+
+<b>Corrigé (demande 217).</b> Un serveur qui parle le premier (FTP, SMTP, POP3, SSH, BBS Telnet...) écrit sa bannière dès qu'il accepte la connexion. Côté client, cette bannière pouvait ne jamais arriver : le programme attendait jusqu'à son délai (60 s pour <code>recv</code>), puis la bannière n'apparaissait qu'à la fermeture du socket.
+<ul>
+	<li><b>Cause prouvée</b> : quand l'ACK final de la poignée de main (le troisième segment, envoyé par TCPIP32 en réponse au SYN+ACK) n'atteint pas le serveur, celui-ci reste dans l'état SYN_RCVD et réémet son SYN+ACK. TCPIP32, déjà en ESTABLISHED, ignorait ce SYN+ACK répété sans y répondre (la RFC 793 demande de reconfirmer un segment en double par un ACK). Le serveur restait donc en SYN_RCVD et n'envoyait jamais ses données ; seul un segment de données du client (qui porte l'ACK) débloquait la connexion. Dans le réseau « user » de QEMU (slirp, l'hôte en 10.0.2.2), slirp ne lit même pas ce que le serveur de l'hôte a écrit tant que la poignée de main n'est pas terminée.</li>
+	<li><b>Preuve</b> (QEMU, carte e1000, serveur Python sur l'hôte qui écrit une ligne dès l'acceptation, client d'essai sur COM1, capture <code>filter-dump</code>) : avec une TCPIP32 d'essai qui ne transmet pas cet ACK, la capture montre le SYN+ACK de slirp réémis après 6 s puis toutes les 12 s, chaque fois ignoré ; <code>recv</code> rend une erreur au bout de 60 s sans aucun octet, et la ligne du serveur ne part qu'avec le FIN du client. Avec la correction et le même ACK perdu, le premier SYN+ACK réémis est reconfirmé et la bannière arrive (en 6 s, le délai de réémission de slirp), trois fois sur trois ; 200 000 octets envoyés d'emblée arrivent aussi entiers.</li>
+	<li><b>Correction</b> (<code>TcpIn</code>) : un SYN ou un SYN+ACK reçu sur une connexion déjà ouverte reçoit maintenant un ACK. De plus, des données (ou un FIN) transportées par le SYN+ACK lui-même, permises par la RFC 793, sont gardées et confirmées au lieu d'être jetées.</li>
+	<li>Sans perte de paquet, la bannière immédiate arrivait déjà : 147 connexions de suite dans QEMU (bannière d'une ligne, deux envois rapprochés « IAC WILL ECHO, WILL SGA » puis un menu de 276 octets avec 49 combinaisons de délais de 0 à 50 ms, réception par <code>recv</code> bloquant ou par <code>select</code> puis <code>recv</code>, réponses Telnet envoyées pendant la réception), avec E1000 comme avec PCNET, et Zero TeleMate affiche le menu du BBS d'essai. L'absence du menu observée une fois pendant l'écriture de Zero TeleMate n'a pas été reproduite ; la perte de l'ACK de la poignée de main est le seul chemin trouvé dans la pile par lequel une bannière immédiate n'est jamais vue par le programme.</li>
+</ul>
+Essais après correction (QEMU, e1000) : bannière immédiate reçue entière 4 fois sur 4 ; 200 000 octets écrits dès l'acceptation reçus entiers (somme vérifiée) ; 19 connexions au BBS d'essai avec négociation Telnet, et Zero TeleMate (composition de <code>TELNET:10.0.2.2:2323</code>) affiche son menu ; serveur côté OS2-Zero : la bannière <code>220</code> de FTPSRV reçue 5 fois sur 5 depuis l'hôte (port redirigé) et 3 fois sur 3 par la boucle locale (127.0.0.1).
+

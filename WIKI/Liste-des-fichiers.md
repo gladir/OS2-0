@@ -223,6 +223,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Commande CSCRIPT : hôte de script VBScript en mode console (compatible Windows Script Host 5.812 : scripts .VBS, objets WScript et Err), porté de DEV-COOLS ; exemples IMAGE/CSCRIPT (C:\CSCRIPT).</td>
 		</tr>
 		<tr>
+			<td><b>POWER.PAS</b></td>
+			<td>Commande POWER (nouveau, demande 223), portée de POWER.PAS de MSDOS-0 avec les mêmes paramètres : <code>ADV:MAX</code> (processeur jamais arrêté au repos), <code>ADV:REG</code> (défaut) et <code>ADV:STD</code> (HLT au repos), <code>ADV:MIN</code> (HLT et écran éteint après 5 minutes sans entrée), <code>ADV:OFF</code> (mise hors tension ACPI) ; sans paramètre, l'état réel (temps de repos, écran, APM absent, tables ACPI). Réglage gardé par le noyau (KrnDiskCtl 40).</td>
+		</tr>
+		<tr>
 			<td><b>PSCRIPT.PAS</b></td>
 			<td>Commande PSCRIPT : interpréteur de PascalScript en mode console (scripts .PSC, objet WScript), porté de DEV-COOLS ; exemples IMAGE/PSCRIPT (C:\PSCRIPT).</td>
 		</tr>
@@ -539,6 +543,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Zero Turbo Pascal (dossier Developer Kit du bureau, commande <code>TURBO [fichier...] [/TEST]</code>) : environnement de développement intégré en mode texte (80 × 25, plein écran ou fenêtre OS/2) qui reprend les menus, les boîtes de dialogue et les touches de l'EDI de Turbo Pascal 7, en français, et compile avec OS2PC.EXE : éditeur à fenêtres multiples et coloration syntaxique (touches WordStar et CUA, blocs, annulation multiple, recherche et remplacement avec expressions régulières), compilation avec boîte de progression et positionnement sur l'erreur, Make et Build, exécution et écran utilisateur, débogage par OS2-Zero Debugger, Grep, aide intégrée à liens, configuration TURBO.TP. Programme OS/2 PE 32 bits, sans la limite de mémoire de l'EDI d'origine sous DOS.</td>
 		</tr>
 		<tr>
+			<td><b>TC.PAS</b></td>
+			<td>Zero Turbo C++ (nouveau, demande 228 ; dossier Developer Kit du bureau, commande <code>TC [fichier...|projet.PRJ] [/TEST] [/?]</code>) : environnement de développement intégré C/C++ en mode texte (80 × 25, plein écran ou fenêtre OS/2) dans l'esprit de l'EDI de Turbo C++ 3.0, en français, qui compile avec <code>CPPC --turbocpp</code> pour les cibles DOS (MZ 8086, avec pseudo-registres, <code>geninterrupt</code>, assembleur en ligne et fonctions <code>interrupt</code>), Windows (PE 32 bits) et OS/2 (LX 32 bits) : éditeur à coloration du C/C++, boîte Compilation, fenêtre Messages, Make et Build all, projets .PRJ, options de Turbo C++ (celles que CPPC ne suit pas sont grisées « sans effet »), exécution et écran utilisateur, Zero Turbo Debugger pour les cibles 32 bits, évaluateur d'expressions du C, aide intégrée à liens, configuration TCCONFIG.TC. Voir <a href="Programmes-Developer-Kit#zero-turbo-c-tcpas">Zero Turbo C++</a>.</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/TCPP/*.*</b></td>
+			<td>Exemples de Zero Turbo C++ installés dans C:\TCPP (demande 228) : BONJOUR.CPP, CIBLE.CPP (même source pour DOS, Windows et OS/2), REGISTRE.CPP (pseudo-registres, INT 21h, INT 10h, <code>asm</code>), HORLOGE.CPP (fonction <code>interrupt</code> sur l'INT 1Ch), COULEURS.CPP (<code>conio.h</code>), et le projet DEMO.PRJ (FORMES.CPP, AIRES.CPP, AIRES.H).</td>
+		</tr>
+		<tr>
 			<td><b>BP.PAS</b></td>
 			<td>Boréal Pascal 7.0 (dossier Developer Kit du bureau, commande <code>BP [fichier...] [/TEST] [/NAVTEST:fichier]</code>) : environnement de développement intégré en mode texte dans l'esprit de BP.EXE de Borland Pascal 7, en français, qui compile avec OS2PC.EXE ; tout Zero Turbo Pascal, plus le menu système ≡, le <b>navigateur d'objets</b> (Chercher → Objets, Unités, Globaux, Symbole : arbre de l'héritage, unités et dépendances, portée, références croisées complètes avec saut au source, navigateur précédent, Options → Navigateur ; données tirées d'un analyseur Pascal écrit dans BP.PAS, qui tient un projet comme MonsterBook), les cibles OS/2 PE, OS/2 LX, MS-DOS mode réel (OS2PC hôte seulement), mode protégé, Windows 3.0 et Win32, la compilation des programmes à unités (réunies en un seul source pour OS2PC), l'ouverture du fichier sous le curseur, les outils MASM et Zero Turbo Debugger, la configuration BP.TP et le bureau BP.DSK (navigateurs compris).</td>
 		</tr>
@@ -672,7 +684,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>CPPC.PAS</b></td>
-			<td>CPPC (commande CPPC, dossier Developer Kit) : compilateur C++ (C++98/03 et une bonne partie de C++11, aussi le C) écrit en un seul fichier Pascal, compilé par OS2PC, d'après les compilateurs C et C++ du dépôt DEV-COOLS, avec les bibliothèques C et C++ intégrées ; exécutables LX (OS/2), PE (Windows) et MZ (DOS). Exemples IMAGE/CPP (C:\CPP).</td>
+			<td>CPPC (commande CPPC, dossier Developer Kit) : compilateur C++ (C++98/03 et une bonne partie de C++11, aussi le C) écrit en un seul fichier Pascal, compilé par OS2PC, d'après les compilateurs C et C++ du dépôt DEV-COOLS, avec les bibliothèques C et C++ intégrées ; exécutables LX (OS/2), PE (Windows) et MZ (DOS). Exemples IMAGE/CPP (C:\CPP). Nouveau (demande 228) : option <code>--turbocpp</code> (extensions de Turbo C++ 3.0, utilisée par Zero Turbo C++ : mots réservés, en-têtes conio.h, dos.h, bios.h..., et pour la cible DOS pseudo-registres, <code>geninterrupt</code>, assembleur en ligne et fonctions <code>interrupt</code>).</td>
 		</tr>
 		<tr>
 			<td><b>APPS/CPPDEV.PAS</b></td>
@@ -721,6 +733,30 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>APPS/NODEDEV.PAS</b></td>
 			<td>Zero Node.js Developer (dossier Developer Kit du bureau) : environnement de développement de Zero Node.js avec les menus et l'apparence d'OS/2 : éditeur à fenêtres multiples avec la coloration de JavaScript, TypeScript, JSON et Markdown, projets (package.json dans un carnet), scripts et dépendances npm, exécution de NODE.EXE, NPM.EXE et NPX.EXE dans un pseudo-terminal du noyau (sans geler le bureau), fenêtre Sortie avec couleurs ANSI et liens vers les lignes des piles d'erreur ; exemples dans C:\NODEJS.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/PERLDEV.PAS</b></td>
+			<td>Perl Developer (dossier Developer Kit du bureau, demande 220) : environnement de développement Perl avec les menus et l'apparence d'OS/2 : éditeur à fenêtres multiples (MDI) avec la coloration du Perl (variables, chaînes interpolées, here-docs, POD, expressions régulières), exécution de PERL.EXE (perl -c, perl -w, perl -e, arguments, fichier d'entrée standard) dans un pseudo-terminal du noyau, fenêtre Sortie avec zone d'entrée (STDIN), liens « at fichier.pl line N » et code de sortie, CPAN.EXE dans une fenêtre OS/2, aide F1 sur les fonctions Perl ; exemples dans C:\PERL.</td>
+		</tr>
+		<tr>
+			<td><b>PERL.PAS</b></td>
+			<td>Zero Perl (commande PERL, dossier Developer Kit, demande 219) : interpréteur Perl 5 écrit en un seul fichier Pascal (environ 25 000 lignes) : analyseur vers un arbre, évaluation en contexte scalaire, liste ou vide, ramasse-miettes, moteur d'expressions régulières, sprintf, pack, sort, local, eval, références, objets et overload, une soixantaine de modules de base intégrés (strict, warnings, Data::Dumper, List::Util, POSIX, File::Spec, Getopt::Long, Test::More, JSON::PP...) ; modules en Perl pur dans C:\PERL\LIB et C:\PERL\SITE\LIB. Se compile aussi avec Free Pascal pour des essais sous Linux.</td>
+		</tr>
+		<tr>
+			<td><b>CPAN.PAS</b></td>
+			<td>Zero CPAN (commande CPAN, demande 219) : clone de cpan(1) et du shell de CPAN.pm en un seul fichier Pascal (environ 7 500 lignes) : index 02packages lu en continu (inflate en Pascal), HTTP et HTTPS par TCPIP32.DLL et TLS32.DLL, tar et gzip en Pascal, META.json, META.yml et Makefile.PL lus sans les exécuter, prérequis, tests par PERL.EXE, installation dans C:\PERL\SITE\LIB avec .packlist et perllocal.pod, refus des modules XS, dépôt intégré zero: (six petites distributions écrites pour OS2-Zero). Se compile aussi avec Free Pascal.</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/PERL/*.PL</b></td>
+			<td>Exemples de Zero Perl et de Perl Developer installés dans C:\PERL (BONJOUR, ENTREE, REGEX, HACHAGES, OBJETS, FICHIERS, TRI, JSON, CPANDEMO, ERREUR).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/PYDEV.PAS</b></td>
+			<td>Python Developer (dossier Developer Kit du bureau, demande 226) : environnement de développement Python avec les menus et l'apparence d'OS/2 : fenêtres multiples (MDI : sources, Sortie, Console Python, Explorateur), coloration de Python (f-strings, chaînes triples, décorateurs), retrait automatique, exécution de PYTHON3.EXE (F5, arguments, <code>-m</code>, <code>py_compile</code>) dans un pseudo-terminal du noyau, zone Entrée pour <code>input()</code>, tracebacks cliquables, console <code>python -i</code>, aide F1 sur les mots, ZeroConda dans Outils ; exemples dans C:\PYTHON.</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/PYTHON/*.PY</b></td>
+			<td>Exemples de Python Developer installés dans C:\PYTHON (BONJOUR, FIBO, CLASSES, ERREUR, QUESTION, FICHIERS, MOTS, PREMIERS, TRI, TESTS, PAS).</td>
 		</tr>
 		<tr>
 			<td><b>IMAGE/NODEJS/*.JS</b></td>
@@ -938,6 +974,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette application, Température et voltage (dossier Configuration du système, CAPTEURS.EXE), lit les capteurs du matériel : températures des cœurs et du boîtier des processeurs Intel (MSR 19Ch, 1B1h, TjMax du MSR 1A2h, seulement si CPUID 06h annonce le capteur numérique) et AMD (familles 10h à 16h : registre A4h de PCI 00:18.3 ; Ryzen, Threadripper et EPYC, familles 17h à 1Ah : SMN 00059800h, Tctl, Tdie et CCD), tension du cœur Intel (MSR 198h), puces Super I/O de la carte mère (ITE IT87xx, Winbond W836xx, Nuvoton NCT67xx, Fintek F718xx/F818xx : températures, tensions, ventilateurs) ; liste groupée avec actuel, minimum, maximum et jauge, historique de 5 minutes, Celsius ou Fahrenheit, rapport C:\CAPTEURS.TXT, mode démonstration (valeurs simulées, indiqué partout) ; tapée dans une invite (commande CAPTEURS), elle écrit le rapport sur la console ; <code>/TEST</code> sur COM1.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/ALIMENT.PAS</b></td>
+			<td>Cette application, Gestion de l'alimentation (dossier Configuration du système, ALIMENT.EXE ; nouveau, demande 225), montre la situation réelle de l'alimentation relevée dans le noyau (<code>KrnDiskCtl 40</code>) : source (secteur, batterie déclarée par l'ACPI, inconnue), économie d'énergie active ou non, réglage de POWER, temps de repos du processeur, écran allumé ou éteint, APM, ACPI, mise hors tension, bouton d'alimentation et mise en veille (non disponibles) ; carnet à trois pages (Situation, Économie, Arrêt) pour choisir le réglage (ADV:REG, STD, MIN, MAX, partagé avec la commande POWER), l'extinction de l'écran après n minutes, éteindre l'écran tout de suite, arrêter ou redémarrer l'ordinateur comme SHUTDOWN.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/WEBSRV.PAS</b></td>
 			<td>Serveur Web (dossier Outils réseau du bureau) : un seul fichier source pour le serveur (<code>WEBSRV /SERVICE</code> : HTTP/1.1, HTTPS en TLS 1.3, hôtes virtuels, pages <b>.psp</b> (Pascal Server Pages), <b>.asp</b> (VBScript) et <b>.php</b> (PHP) compilées et exécutées dans le serveur) et sa console de Presentation Manager dans le style d'IIS (arbre des sites et des fonctionnalités, panneau qui suit l'arbre, volet Actions, menus déroulants) ; démarrage avec OS/2 par une ligne <code>RUN=</code> de CONFIG.SYS, désactivé par défaut.</td>
 		</tr>
@@ -951,7 +991,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/SSHSRV.PAS</b></td>
-			<td>Serveur SSH (dossier Outils réseau du bureau) : serveur SSH-2 (port 22) toujours chiffré (curve25519-sha256, clé d'hôte ecdsa-sha2-nistp256, aes128-gcm@openssh.com ou aes128-ctr avec hmac-sha2-256, échange de clés strict contre l'attaque Terrapin), compte et mot de passe obligatoires (PBKDF2-HMAC-SHA-256 salé), clés d'accès Ed25519, ECDSA P-256 et RSA (Fichier → <b>Exporter</b> une clé .pem/.ppk pour OpenSSH, PuTTY ou MobaXterm, ou <b>Importer</b> une clé .pem/.ppk/.pub existante), session CMD.EXE ou Bash (Options → Interpréteur de commandes : BASH.EXE -l) dans un pseudo-terminal du noyau (<code>ssh hôte commande</code> : CMD.EXE /C ou BASH.EXE -c), fenêtre de Presentation Manager à menus déroulants (Paramètres, Utilisateurs), paramètres <code>/?</code>, <code>/START</code>, <code>/PORT:n</code> ; démarrage avec OS/2 par une ligne <code>RUN=</code> de CONFIG.SYS. Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
+			<td>Serveur SSH (dossier Outils réseau du bureau) : serveur SSH-2 (port 22) toujours chiffré (curve25519-sha256, clé d'hôte ecdsa-sha2-nistp256, aes128-gcm@openssh.com ou aes128-ctr avec hmac-sha2-256, échange de clés strict contre l'attaque Terrapin), compte et mot de passe obligatoires (PBKDF2-HMAC-SHA-256 salé), clés d'accès Ed25519, ECDSA P-256 et RSA (Fichier → <b>Exporter</b> une clé .pem/.ppk pour OpenSSH, PuTTY ou MobaXterm, ou <b>Importer</b> une clé .pem/.ppk/.pub existante), session CMD.EXE ou Bash (Options → Interpréteur de commandes : BASH.EXE -l) dans un pseudo-terminal du noyau (<code>ssh hôte commande</code> : CMD.EXE /C ou BASH.EXE -c), fenêtre de Presentation Manager à menus déroulants (Paramètres, Utilisateurs), paramètres <code>/?</code>, <code>/START</code>, <code>/PORT:n</code>, <code>/STATUS</code> (un SSHSRV tourne-t-il et sert-il SSH ? PID, port, sessions, empreinte ; code de sortie 0, 1 ou 2) ; démarrage avec OS/2 par une ligne <code>RUN=</code> de CONFIG.SYS. Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/FTPSRV.PAS</b></td>
@@ -1100,6 +1140,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>SHARE.PAS</b></td>
 			<td>Cette commande permet d'activer le contrôle du partage des fichiers dans le noyau : <code>SHARE [/F:espace] [/L:verrous]</code> (modes de partage d'OS/2 pour tous les systèmes de fichiers, espace des noms et nombre de verrous limités) ; sans paramètre, elle affiche l'état et les fichiers ouverts.</td>
+		</tr>
+		<tr>
+			<td><b>SHUTDOWN.PAS</b></td>
+			<td>Commande SHUTDOWN (nouveau, demande 222) : fermer l'ordinateur ; sans paramètre, demande « Voulez-vous fermer l'ordinateur (O/N) ? » ; <code>/S</code> arrêt, <code>/R</code> redémarrage, <code>/L</code> fermeture de la session, <code>/T:n</code> (ou <code>now</code>, <code>+m</code>, <code>hh:mm</code>) délai avec compte à rebours annulable par Échap, <code>/A</code> annulation d'un arrêt programmé (mémoire partagée <code>\SHAREMEM\SHUTDOWN</code>), <code>/W</code> écriture des fichiers seulement, <code>/F</code>, <code>/Y</code>, <code>/C "texte"</code> ; même chemin que l'objet Arrêt (DosShutdown, KrnDiskCtl 16 ACPI S5, KrnDiskCtl 9).</td>
 		</tr>
 		<tr>
 			<td><b>SORT.PAS</b></td>
