@@ -36,6 +36,14 @@ Library VIOCALLS;
   passe par la console du noyau (copie sur le port serie, zone de
   defilement reduite par FKA.DLL respectee).
 
+  Terminal (session SSH de SSHSRV, console serie COM1 ; demande 249) :
+  chaque ecriture directe sur l'ecran (WriteRun, ScrollRect, VioShowBuf,
+  VioSrfUnblock, espace AVIO affiche) est signalee au noyau par
+  KrnSesCtl 31 (zone ecrite), VioSetCurType par KrnSesCtl 32 (curseur
+  cache ou non) : le noyau la recopie sur le terminal en sequences ANSI.
+  Sans terminal, rien ne change. Les EDI en mode texte (BP, TURBO, TC,
+  QP, TD, CV, EDIT...) s'affichent ainsi dans un client SSH.
+
   Convention _System (comme DOSCALLS.DLL) : toutes les valeurs passees
   sont de 32 bits ; les pointeurs sont des adresses lineaires. Un
   pointeur vers une valeur simple (pusRow, pcb, pfAnsi...) designe un
@@ -636,6 +644,31 @@ Begin
   SurfErr := R;
 End;
 
+Function MinI(A, B : LongInt) : LongInt;
+Begin
+  If A < B Then MinI := A Else MinI := B;
+End;
+
+Function MaxI(A, B : LongInt) : LongInt;
+Begin
+  If A > B Then MaxI := A Else MaxI := B;
+End;
+
+{ Terminal de la session (SSH par SSHSRV, console serie COM1 ; demande
+  249) : la zone (Top, Left) - (Bot, Right) de l'ecran vient d'etre
+  ecrite directement en memoire ; le noyau la recopie sur le terminal
+  (KrnSesCtl 31 : sequences ANSI, UTF-8, ecran secondaire du terminal
+  tant que le programme vit). Sans terminal, le noyau ne fait rien.
+  Avant : le terminal ne voyait que la sortie standard, et les
+  programmes plein ecran (BP, TURBO, TC, QP, CV, TD, EDIT...)
+  n'affichaient rien en SSH. }
+Procedure TermZone(Top, Left, Bot, Right : LongInt);
+Begin
+  If Blocked Then Exit;
+  If (Bot < Top) Or (Right < Left) Then Exit;
+  Dummy := KSes(31, (Top Shl 16) Or (Left And $FFFF), (Bot Shl 16) Or (Right And $FFFF));
+End;
+
 Function SBase(S : LongInt) : LongInt;
 Begin
   If S <> 0 Then SBase := PS[S].Buf
@@ -982,6 +1015,8 @@ Begin
           WrW(D, RdW(A));
         End;
       End;
+  TermZone(MaxI(R0 - PS[I].OrgRow, 0), MaxI(C0 - PS[I].OrgCol, 0),
+           MinI(R0 + Depth - 1 - PS[I].OrgRow, NRows - 1), MinI(C0 + Width - 1 - PS[I].OrgCol, NCols - 1));
 End;
 
 { ==================================================================== }
@@ -1730,6 +1765,13 @@ Begin
     End;
     If (Hvio <> 0) And (PS[Hvio].Hdc <> 0) Then
       PaintPS(Hvio, Row * PS[Hvio].Cols + Col, (Col + Count + PS[Hvio].Cols - 1) Div PS[Hvio].Cols, PS[Hvio].Cols);
+    { ecran : copie pour le terminal de la session (une ligne, ou les
+      lignes entieres touchees) }
+    If (Hvio = 0) And (Count > 0) Then
+    Begin
+      If Col + Count <= NCols Then TermZone(Row, Col, Row, Col + Count - 1)
+      Else TermZone(Row, 0, MinI(Row + (Col + Count - 1) Div NCols, NRows - 1), NCols - 1);
+    End;
   End;
   WriteRun := R;
 End;
@@ -1819,6 +1861,7 @@ Begin
         End;
     If (Hvio <> 0) And (PS[Hvio].Hdc <> 0) Then
       PaintPS(Hvio, Top * PS[Hvio].Cols + Left, H, W);
+    If Hvio = 0 Then TermZone(Top, Left, Bot, Right);
   End;
   ScrollRect := R;
 End;
@@ -2150,6 +2193,8 @@ Begin
       CurStart := St; CurEnd := En; CurAttr := RdW(PInfo + 6);
       If RdW(PInfo + 4) = 0 Then CurWidth := 1 Else CurWidth := RdW(PInfo + 4);
       CursorApply;
+      { terminal de la session : curseur cache (attribut FFFFh) ou non }
+      If Not Blocked Then Dummy := KSes(32, Ord(CurAttr <> $FFFF), 0);
     End
     Else
     Begin
@@ -2443,7 +2488,11 @@ Begin
         If (Lvbs[I].Addr <> 0) And (Lvbs[I].Pid = MyPid) Then F := I;
       If F < 0 Then R := ERROR_VIO_INVALID_PARMS
       Else If Ofs + Cb > ScrBytes Then R := ERROR_VIO_INVALID_LENGTH
-      Else MoveB(Lvbs[F].Addr + Ofs, SBase(0) + Ofs, Cb);
+      Else
+      Begin
+        MoveB(Lvbs[F].Addr + Ofs, SBase(0) + Ofs, Cb);
+        If Cb > 0 Then TermZone((Ofs Div 2) Div NCols, 0, MinI(((Ofs + Cb - 1) Div 2) Div NCols, NRows - 1), NCols - 1);
+      End;
     End;
   End;
   VioShowBuf := R;
@@ -3391,6 +3440,7 @@ Begin
     MoveB(LongInt(@Shadow), ScrBase, ScrBytes);
     SetCur(0, ShRow, ShCol);
     SetAttr(0, TtyAttr);
+    TermZone(0, 0, NRows - 1, NCols - 1);
     VioSrfUnblock := NO_ERROR;
   End;
 End;

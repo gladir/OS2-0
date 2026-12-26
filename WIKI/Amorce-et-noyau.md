@@ -19,6 +19,7 @@ Le démarrage d'OS2-Zero se fait en trois fichiers, comme sous OS/2 : **OS2BOOT*
 - [Programmes macOS (Mach-O) : MachoLaunch (nouveau, demande 240)](#programmes-macos-mach-o--macholaunch-nouveau-demande-240)
 - [Éditeur de ligne : alias de touches, KrnTaskCtl 125 ; environnement et disque virtuel plus rapides (nouveau, demande 236)](#éditeur-de-ligne--alias-de-touches-krntaskctl-125--environnement-et-disque-virtuel-plus-rapides-nouveau-demande-236)
 - [Clavier : Verr num au démarrage et pavé numérique dans Presentation Manager (corrigé, demande 244)](#clavier--verr-num-au-démarrage-et-pavé-numérique-dans-presentation-manager-corrigé-demande-244)
+- [Terminaux : écran des programmes VIO et touches Alt, KrnSesCtl 31 et 32 (nouveau, demande 249)](#terminaux--écran-des-programmes-vio-et-touches-alt-krnsesctl-31-et-32-nouveau-demande-249)
 
 ## Noyau OS/2 32 bits et CD-ROM amorçable
 
@@ -220,3 +221,14 @@ Essai dans QEMU : dans une Fenêtre OS/2, <code>ECHO</code> suivi des touches 7 
 ## Programmes macOS (Mach-O) : MachoLaunch (nouveau, demande 240)
 
 Le chargeur du noyau reconnaît aussi les programmes <b>macOS</b>. Dans <code>LoadProgram</code>, juste après le test d'un fichier ELF, <code>IsMachO</code> regarde les premiers octets : <code>CFh FAh EDh FEh</code> (Mach-O 64 bits) avec le processeur x86_64 (01000007h) ou arm64 (0100000Ch), ou <code>CAh FEh BAh BEh</code> / <code>CAh FEh BAh BFh</code> (fichier universel) avec moins de 20 tranches (une classe Java a la même signature mais un numéro de version plus grand). Le fichier est alors confié à <code>MachoLaunch</code> (partie 13h, à côté d'<code>ElfLaunch</code>) : la couche macOS <code>MACHORUN.EXE</code> est cherchée comme un programme (<code>FindProgram</code>) et chargée à sa place avec la ligne <code>MACHORUN chemin arguments</code> ; sans elle, « SYS1804: ... est un programme macOS : MACHORUN.EXE est introuvable. ». <code>IsDosFile</code> ne prend pas un fichier Mach-O sans extension pour un programme MS-DOS. Le noyau reste en 32 bits : le code x86-64 ou arm64 est interprété par MACHORUN ; détails, appels système, libSystem intégrée, essais et limites : <a href="Compatibilité-et-virtualisation#programmes-macos-mach-o-64-bits-x86-64-et-arm64--couche-machorun-nouveau">Programmes macOS (Mach-O)</a>. Schéma 28 (« Applications Linux et macOS ») de l'application Architecture.
+
+## Terminaux : écran des programmes VIO et touches Alt, KrnSesCtl 31 et 32 (nouveau, demande 249)
+
+<b>Nouveau.</b> Une session qui a un <b>terminal</b> (pseudo-terminal du serveur SSH, <code>KrnSesCtl</code> 25 à 29, ou console série COM1) ne voyait que la sortie standard traduite en ANSI : l'écran écrit par VIOCALLS restait dans la mémoire de la session, et les EDI en mode texte (BP, TURBO, TC, QP, TD, CV, EDIT...) n'affichaient rien dans un client SSH. Deux opérations nouvelles, appelées par VIOCALLS.DLL :
+<ul>
+	<li><code>KrnSesCtl</code> 31 : zone de l'écran écrite directement (p1 = ligne du haut Shl 16 + colonne de gauche, p2 = ligne du bas Shl 16 + colonne de droite) ; avec un terminal, <code>TermMirror</code> la recopie : la première fois, passage à l'écran secondaire du terminal (<code>ESC[?1049h</code>) et envoi de tout l'écran ; ensuite la zone seule, en positions absolues, couleurs ANSI à 16 couleurs (bit 7 : fond intense) et UTF-8 (page 850 ; glyphes du VGA pour 01h-1Fh et 7Fh) ; le curseur et la couleur de la console sont remis après chaque zone. Rend 1 si la zone a été envoyée.</li>
+	<li><code>KrnSesCtl</code> 32 : curseur caché (p1 = 0) ou visible (p1 = 1) sur le terminal (<code>ESC[?25l</code> / <code>ESC[?25h</code>).</li>
+	<li>Fin du programme qui a ouvert l'écran secondaire : à la sortie suivante de la session (ou à la lecture suivante du pseudo-terminal), <code>TmAltEnd</code> rend l'écran principal du terminal (<code>ESC[?1049l</code>), tel qu'il était avant le programme.</li>
+	<li>Décodeur des touches du terminal (<code>SerRxByte</code>, commun à la console série et aux pseudo-terminaux) : <code>ESC</code> suivi tout de suite d'une lettre ou d'un chiffre donne <b>Alt+lettre</b> / Alt+chiffre (code du BIOS, caractère 0, état Alt) ; les modificateurs xterm (<code>ESC[1;2P</code> Maj+F1, <code>ESC[15;5~</code> Ctrl+F5, <code>ESC[1;3S</code> Alt+F4, <code>ESC[1;5D</code> Ctrl+flèche gauche...) donnent les codes du plein écran (5400h, 6200h, 6B00h, 7300h...). Échap seule reste Échap (après 50 ms sans autre octet).</li>
+</ul>
+Essais et limites : [Serveur SSH](Serveurs#outils-réseau--serveur-ssh-appssshsrvpas).

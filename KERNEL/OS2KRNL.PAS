@@ -90,7 +90,14 @@ Program OS2KRNL;
   PMWIN, PMGPI). Alt+Echap passe a la session suivante, Ctrl+Echap
   revient a Presentation Manager ; KrnSesCtl cree les sessions, les met
   au premier plan et fait entrer les programmes de PM dans la session de
-  PM. }
+  PM.
+
+  Terminaux (pseudo-terminaux de SSHSRV, console serie COM1) : la
+  sortie standard leur est traduite en ANSI et UTF-8 ; depuis la demande
+  249, l'ecran ecrit par VIOCALLS aussi (KrnSesCtl 31 et 32, TermMirror :
+  ecran secondaire du terminal tant que le programme VIO vit), et les
+  touches Alt+lettre (ESC lettre) et Maj/Ctrl/Alt avec les touches de
+  fonction et de deplacement (ESC[1;3S...) donnent les codes du BIOS. }
 
 {$R-,S-,I-}
 
@@ -741,6 +748,13 @@ Var
   PtySess, PtyPid, PtyPidSer, PtyBuf, PtyHead, PtyTail, PtyOwner : Array[0..MaxPty - 1] Of LongInt;
   PtyEsc, PtyEscNum, PtyEscT, PtyUtfNeed, PtyUtfCp : Array[0..MaxPty - 1] Of LongInt;
   PtyLastCr : Array[0..MaxPty - 1] Of Boolean;
+  { ecran plein d'un programme VIO sur un terminal (demande 249) : indice
+    0 a MaxPty - 1 = pseudo-terminal, MaxPty = console serie COM1.
+    TmAlt : le terminal est passe a son ecran secondaire (ESC[?1049h)
+    pour le programme TmPid (numero de serie TmSer), qui ecrit l'ecran
+    par VIOCALLS (VioWrtCellStr...) et non par la sortie standard }
+  TmAlt : Array[0..MaxPty] Of Boolean;
+  TmPid, TmSer : Array[0..MaxPty] Of LongInt;
 
 Procedure Yield; Forward;
 
@@ -790,6 +804,7 @@ Begin
 End;
 
 Procedure SerialInit;
+Var I : LongInt;
 Begin
   Port[Com1 + 1] := $00;          { pas d'interruption }
   Port[Com1 + 3] := $80;          { DLAB }
@@ -804,6 +819,10 @@ Begin
   SerConOn := False; SerKLog := False; SerSess := -1; SerKeySess := -1;
   SerRxTotal := 0; SerTxTotal := 0; SerRxLost := 0;
   SerEsc := 0; SerEscNum := 0; SerEscT := 0; SerUtfNeed := 0; SerUtfCp := 0; SerLastCr := False;
+  For I := 0 To MaxPty Do
+  Begin
+    TmAlt[I] := False; TmPid[I] := -1; TmSer[I] := 0;
+  End;
 End;
 
 { ecriture directe (attente du registre d'emission) ; False : le port
@@ -905,6 +924,33 @@ Begin
   Else SerByte(Ord(C));
 End;
 
+{ octet brut vers le terminal T (pseudo-terminal 0 a MaxPty - 1, ou
+  console serie MaxPty) }
+Procedure TmByte(T, B : LongInt);
+Begin
+  If T < MaxPty Then PtyByte(T, B) Else SerByte(B);
+End;
+
+Procedure TmStr(T : LongInt; S : String);
+Var I : LongInt;
+Begin
+  For I := 1 To Length(S) Do TmByte(T, Ord(S[I]));
+End;
+
+{ le programme VIO plein ecran du terminal T est termine : retour a
+  l'ecran principal du terminal (texte d'avant le programme, curseur
+  d'alors, curseur visible) avant toute autre sortie (demande 249) }
+Procedure TmAltEnd(T : LongInt);
+Var P : LongInt;
+Begin
+  If Not TmAlt[T] Then Exit;
+  P := TmPid[T];
+  If (P >= 0) And (P < MaxProcs) Then
+    If Procs[P].Used And Procs[P].Running And (Procs[P].Serial = TmSer[T]) Then Exit;
+  TmAlt[T] := False;
+  TmStr(T, #27'[0m'#27'[?1049l'#27'[?25h');
+End;
+
 Procedure SerialPut(C : Char);
 Var K : LongInt;
 Begin
@@ -913,12 +959,14 @@ Begin
   K := PtyCur;
   If (K >= 0) And Not SerKLog Then
   Begin
+    If TmAlt[K] Then TmAltEnd(K);
     PtyChar(K, C);
     Exit;
   End;
   If Not SerialOk Then Exit;
   { console serie ouverte : seulement sa session et les messages du noyau }
   If SerConOn And Not SerKLog And (CurSess <> SerSess) Then Exit;
+  If TmAlt[MaxPty] And Not SerKLog Then TmAltEnd(MaxPty);
   SerChar(C);
 End;
 
@@ -7762,6 +7810,127 @@ Begin
   SerOut(T);
 End;
 
+{ --- ecran d'un programme VIO sur un terminal (demande 249) ---
+  Avant : VIOCALLS (VioWrtCellStr, VioWrtCharStrAtt, VioScrollUp...)
+  ecrivait dans la memoire de l'ecran de la session, que le terminal
+  (SSH par SSHSRV, console serie COM1) ne voit pas : seule la sortie
+  standard (WriteFile, ConWrite0) lui etait traduite. Les EDI en mode
+  texte (BP, TURBO, TC, QP, CV, TD, EDIT...) n'affichaient donc rien en
+  SSH. Maintenant VIOCALLS signale chaque zone ecrite (KrnSesCtl 31) :
+  au premier signalement, le terminal passe a son ecran secondaire
+  (ESC[?1049h, comme vi ou less : l'ecran du terminal est garde et
+  rendu a la fin du programme) et recoit tout l'ecran de la session ;
+  ensuite, seules les zones ecrites, en positions absolues (ESC[l;cH),
+  couleurs ANSI a 16 couleurs (ESC[0;3x/9x;4x/10xm) et caracteres en
+  UTF-8 (page 850, glyphes 01h-1Fh et 7Fh de la police du VGA). Le
+  curseur du terminal est remis a celui de la console apres chaque zone.
+  Fin du programme : retour a l'ecran principal (TmAltEnd), avant toute
+  autre sortie de la session. }
+
+{ glyphes de la police du VGA pour les codes 00h a 1Fh (et 7Fh) }
+Const
+  TmLow : Array[0..31] Of Word = (
+    $0020, $263A, $263B, $2665, $2666, $2663, $2660, $2022, $25D8, $25CB, $25D9, $2642, $2640, $266A, $266B, $263C,
+    $25BA, $25C4, $2195, $203C, $00B6, $00A7, $25AC, $21A8, $2191, $2193, $2192, $2190, $221F, $2194, $25B2, $25BC);
+
+{ terminal de la session qui s'execute (-1 : aucun) }
+Function TmCur : LongInt;
+Var K : LongInt;
+Begin
+  K := PtyCur;
+  If (K < 0) And SerConOn And (CurSess = SerSess) And SerialOk Then K := MaxPty;
+  TmCur := K;
+End;
+
+{ un caractere de l'ecran (page 850) en UTF-8 }
+Procedure TmGlyph(T, C : LongInt);
+Var U : LongInt;
+Begin
+  If C < 32 Then U := TmLow[C]
+  Else If C = 127 Then U := $2302
+  Else If C >= 128 Then U := Cp850Uni[C - 128]
+  Else U := C;
+  If U < $80 Then TmByte(T, U)
+  Else If U < $800 Then
+  Begin
+    TmByte(T, $C0 Or (U Shr 6)); TmByte(T, $80 Or (U And 63));
+  End
+  Else
+  Begin
+    TmByte(T, $E0 Or (U Shr 12)); TmByte(T, $80 Or ((U Shr 6) And 63)); TmByte(T, $80 Or (U And 63));
+  End;
+End;
+
+{ attribut du VGA -> ESC[0;fg;bgm (bit 7 : fond intense) }
+Function TmSgr(A : LongInt) : String;
+Const Ansi : Array[0..7] Of Byte = (0, 4, 2, 6, 1, 5, 3, 7);
+Var F, B : LongInt;
+Begin
+  F := Ansi[A And 7]; B := Ansi[(A Shr 4) And 7];
+  If (A And 8) <> 0 Then F := F + 90 Else F := F + 30;
+  If (A And $80) <> 0 Then B := B + 100 Else B := B + 40;
+  TmSgr := #27'[0;' + IntStr(F) + ';' + IntStr(B) + 'm';
+End;
+
+{ zone (Top, Left) - (Bot, Right) de l'ecran de la session ecrite par
+  VIOCALLS : la recopier sur le terminal }
+Procedure TermMirror(Top, Left, Bot, Right : LongInt);
+Var T, R, C, W, A, LastA : LongInt;
+Begin
+  T := TmCur;
+  If (T < 0) Or SerialMute Then Exit;
+  If Not TmAlt[T] Then
+  Begin
+    TmAlt[T] := True;
+    TmPid[T] := CurProc;
+    If CurProc >= 0 Then TmSer[T] := Procs[CurProc].Serial Else TmSer[T] := 0;
+    TmStr(T, #27'[?1049h'#27'[H'#27'[2J');
+    Top := 0; Left := 0; Bot := ScrRows - 1; Right := ScrCols - 1;
+  End
+  Else If CurProc <> TmPid[T] Then
+  Begin
+    { un autre programme de la session (lance par le premier) ecrit
+      aussi par VIOCALLS : il garde l'ecran secondaire tant qu'il vit }
+    If (CurProc >= 0) And ((TmPid[T] < 0) Or (TmPid[T] >= MaxProcs) Or Not (Procs[TmPid[T]].Used And
+       Procs[TmPid[T]].Running And (Procs[TmPid[T]].Serial = TmSer[T]))) Then
+    Begin
+      TmPid[T] := CurProc; TmSer[T] := Procs[CurProc].Serial;
+    End;
+  End;
+  If Top < 0 Then Top := 0;
+  If Left < 0 Then Left := 0;
+  If Bot > ScrRows - 1 Then Bot := ScrRows - 1;
+  If Right > ScrCols - 1 Then Right := ScrCols - 1;
+  LastA := -1;
+  For R := Top To Bot Do
+  Begin
+    TmStr(T, #27'[' + IntStr(R + 1) + ';' + IntStr(Left + 1) + 'H');
+    For C := Left To Right Do
+    Begin
+      W := MemW[0:VideoBase + (R * ScrCols + C) * 2];
+      A := (W Shr 8) And $FF;
+      If A <> LastA Then
+      Begin
+        TmStr(T, TmSgr(A));
+        LastA := A;
+      End;
+      TmGlyph(T, W And $FF);
+    End;
+  End;
+  { curseur et couleur de la console (la sortie standard continue de la) }
+  TmStr(T, #27'[' + IntStr(CurRow + 1) + ';' + IntStr(CurCol + 1) + 'H');
+  If TextAttr = $07 Then TmStr(T, #27'[0m') Else TmStr(T, TmSgr(TextAttr));
+End;
+
+{ curseur visible (On) ou cache (VioSetCurType, attribut FFFFh) }
+Procedure TermCursor(On : Boolean);
+Var T : LongInt;
+Begin
+  T := TmCur;
+  If (T < 0) Or SerialMute Then Exit;
+  If On Then TmStr(T, #27'[?25h') Else TmStr(T, #27'[?25l');
+End;
+
 Function SetConsoleTextAttribute(H, Attr : LongInt) : LongInt;
 Begin
   If (Attr And $FF) <> TextAttr Then SerAttr(Attr And $FF);
@@ -14159,7 +14328,16 @@ End;
    30 la session de l'appelant a-t-elle un terminal (pseudo-terminal de
       SSHSRV ou console serie COM1) ? 1 oui, 0 non : son ecran n'est vu
       qu'a travers la console du noyau (WriteFile, sequences ANSI), pas
-      par VIOCALLS (North Commander /TEXT : rendu ANSI) }
+      par VIOCALLS (North Commander /TEXT : rendu ANSI) ; depuis la
+      demande 249, VIOCALLS le signale aussi (31, 32) : les programmes
+      VIO plein ecran s'affichent sur le terminal
+   31 VIOCALLS : zone de l'ecran de la session ecrite directement, p1 =
+      ligne du haut Shl 16 + colonne de gauche, p2 = ligne du bas Shl 16
+      + colonne de droite ; si la session a un terminal, la zone lui est
+      recopiee (ecran secondaire du terminal tant que le programme vit) ;
+      rend 1 si elle l'a ete, 0 sinon
+   32 VIOCALLS : curseur visible (p1 = 1) ou cache (p1 = 0) sur le
+      terminal de la session }
 Function PtyCtl(Op, P1, P2 : LongInt) : LongInt; Forward;
 
 Function KrnSesCtl(Op, P1, P2 : LongInt) : LongInt;
@@ -14352,6 +14530,12 @@ Begin
          End;
     25..29 : KrnSesCtl := PtyCtl(Op, P1, P2);
     30 : KrnSesCtl := Ord(TermOn);
+    31 : If TmCur >= 0 Then
+         Begin
+           TermMirror((P1 Shr 16) And $FFFF, P1 And $FFFF, (P2 Shr 16) And $FFFF, P2 And $FFFF);
+           KrnSesCtl := 1;
+         End;
+    32 : TermCursor(P1 <> 0);
     24 : Case P1 Of
            0 : If SasPend Then
                Begin
@@ -32173,36 +32357,112 @@ Begin
     End;
 End;
 
-{ fin d'une sequence d'echappement : ESC [ n ~, ESC [ A..D/H/F, ESC O x }
-Procedure SerEscFinal(F, N : LongInt);
+{ fin d'une sequence d'echappement : ESC [ n ~, ESC [ A..D/H/F, ESC O x ;
+  M : modificateur xterm (ESC [ 1 ; M x, ESC [ n ; M ~) : 2 Maj, 3 Alt,
+  5 Ctrl (et leurs sommes + 1). Demande 249 : Maj, Ctrl et Alt avec les
+  touches de fonction et de deplacement donnent les codes du BIOS du
+  plein ecran (Alt+F3 = 6A00h, Ctrl+F9 = 6600h, Maj+F1 = 5400h, Ctrl+
+  fleche gauche = 7300h...), comme les attendent BP, TURBO, TC, QP... }
+Procedure SerEscFinal(F, N, M : LongInt);
 Const Gray = $10000;
+Var Sc, Md, Xt : LongInt;
 Begin
+  Sc := 0;
   Case Chr(F) Of
-    'A' : SerKey($4800, Gray);
-    'B' : SerKey($5000, Gray);
-    'C' : SerKey($4D00, Gray);
-    'D' : SerKey($4B00, Gray);
-    'H' : SerKey($4700, Gray);
-    'F' : SerKey($4F00, Gray);
-    'P' : SerKey($3B00, 0);
-    'Q' : SerKey($3C00, 0);
-    'R' : SerKey($3D00, 0);
-    'S' : SerKey($3E00, 0);
-    'Z' : SerKey($0F00, $0002);
+    'A' : Sc := $48;
+    'B' : Sc := $50;
+    'C' : Sc := $4D;
+    'D' : Sc := $4B;
+    'H' : Sc := $47;
+    'F' : Sc := $4F;
+    'P' : Sc := $3B;
+    'Q' : Sc := $3C;
+    'R' : Sc := $3D;
+    'S' : Sc := $3E;
+    'Z' :
+      Begin
+        SerKey($0F00, $0002);
+        Exit;
+      End;
     '~' :
       Case N Of
-        1, 7 : SerKey($4700, Gray);
-        2    : SerKey($5200, Gray);
-        3    : SerKey($5300, Gray);
-        4, 8 : SerKey($4F00, Gray);
-        5    : SerKey($4900, Gray);
-        6    : SerKey($5100, Gray);
-        11..15 : SerKey(($3B + N - 11) Shl 8, 0);
-        17..21 : SerKey(($40 + N - 17) Shl 8, 0);
-        23   : SerKey($8500, 0);
-        24   : SerKey($8600, 0);
+        1, 7 : Sc := $47;
+        2    : Sc := $52;
+        3    : Sc := $53;
+        4, 8 : Sc := $4F;
+        5    : Sc := $49;
+        6    : Sc := $51;
+        11..15 : Sc := $3B + N - 11;
+        17..21 : Sc := $40 + N - 17;
+        23   : Sc := $85;
+        24   : Sc := $86;
       End;
   End;
+  If Sc = 0 Then Exit;
+  { modificateur : bit 0 Maj, bit 1 Alt, bit 2 Ctrl }
+  If M >= 2 Then Md := M - 1 Else Md := 0;
+  Xt := 0;
+  If (Md And 1) <> 0 Then Xt := Xt Or $0002;
+  If (Md And 4) <> 0 Then Xt := Xt Or $0004;
+  If (Md And 2) <> 0 Then Xt := Xt Or $0008;
+  If (Sc >= $3B) And (Sc <= $44) Then
+  Begin
+    If (Md And 2) <> 0 Then Sc := Sc + $2D
+    Else If (Md And 4) <> 0 Then Sc := Sc + $23
+    Else If (Md And 1) <> 0 Then Sc := Sc + $19;
+    SerKey(Sc Shl 8, Xt);
+  End
+  Else If (Sc = $85) Or (Sc = $86) Then
+  Begin
+    If (Md And 2) <> 0 Then Sc := Sc + 6
+    Else If (Md And 4) <> 0 Then Sc := Sc + 4
+    Else If (Md And 1) <> 0 Then Sc := Sc + 2;
+    SerKey(Sc Shl 8, Xt);
+  End
+  Else
+  Begin
+    { touches grises de deplacement }
+    If (Md And 4) <> 0 Then
+      Case Sc Of
+        $4B : Sc := $73;  $4D : Sc := $74;  $4F : Sc := $75;  $51 : Sc := $76;
+        $47 : Sc := $77;  $49 : Sc := $84;  $48 : Sc := $8D;  $50 : Sc := $91;
+        $52 : Sc := $92;  $53 : Sc := $93;
+      End
+    Else If (Md And 2) <> 0 Then
+      Case Sc Of
+        $48 : Sc := $98;  $50 : Sc := $A0;  $4B : Sc := $9B;  $4D : Sc := $9D;
+        $47 : Sc := $97;  $4F : Sc := $9F;  $49 : Sc := $99;  $51 : Sc := $A1;
+        $52 : Sc := $A2;  $53 : Sc := $A3;
+      End;
+    SerKey(Sc Shl 8, Xt Or Gray);
+  End;
+End;
+
+{ Alt+touche (ESC puis la touche, comme l'envoient les terminaux : "Meta
+  sends Escape") : code du BIOS, caractere 0 (Alt+X = 2D00h, Alt+1 =
+  7800h) ; rend False si B n'est pas une lettre ou un chiffre }
+Function SerAltKey(B : LongInt) : Boolean;
+Var I : LongInt;
+Begin
+  SerAltKey := False;
+  If (B >= Ord('1')) And (B <= Ord('9')) Then
+  Begin
+    SerKey(($78 + B - Ord('1')) Shl 8, $0008);
+    SerAltKey := True;
+    Exit;
+  End;
+  If B = Ord('0') Then
+  Begin
+    SerKey($8100, $0008);
+    SerAltKey := True;
+    Exit;
+  End;
+  If (B >= Ord('A')) And (B <= Ord('Z')) Then B := B + 32;
+  If (B < Ord('a')) Or (B > Ord('z')) Then Exit;
+  I := Pos(Chr(B), KeyLowV);
+  If I <= 1 Then Exit;
+  SerKey((I - 1) Shl 8, $0008);
+  SerAltKey := True;
 End;
 
 { un octet recu du terminal }
@@ -32233,14 +32493,20 @@ Begin
       Exit;
     End;
     SerEsc := 0;
+    { ESC suivi tout de suite d'une lettre ou d'un chiffre : Alt+touche
+      (demande 249) ; sinon la touche Echap, puis l'octet }
+    If Ticks - SerEscT <= 5 Then
+      If SerAltKey(B) Then Exit;
     SerKey($011B, 0);
   End
   Else If (SerEsc = 2) Or (SerEsc = 4) Then
   Begin
-    { parametres : le premier nombre compte (les modificateurs ";n" non) }
+    { parametres : le premier nombre (bits 0 a 15) et le modificateur
+      ";n" (bits 16 et plus) }
     If (B >= Ord('0')) And (B <= Ord('9')) Then
     Begin
-      If SerEsc = 2 Then SerEscNum := SerEscNum * 10 + B - Ord('0');
+      If SerEsc = 2 Then SerEscNum := ((SerEscNum And $FFFF) * 10 + B - Ord('0')) And $FFFF
+      Else SerEscNum := (SerEscNum And $FFFF) Or (((((SerEscNum Shr 16) And $FF) * 10 + B - Ord('0')) And $FF) Shl 16);
       Exit;
     End;
     If B = Ord(';') Then
@@ -32249,13 +32515,13 @@ Begin
       Exit;
     End;
     SerEsc := 0;
-    SerEscFinal(B, SerEscNum);
+    SerEscFinal(B, SerEscNum And $FFFF, (SerEscNum Shr 16) And $FF);
     Exit;
   End
   Else If SerEsc = 3 Then
   Begin
     SerEsc := 0;
-    SerEscFinal(B, 0);
+    SerEscFinal(B, 0, 0);
     Exit;
   End;
   If (B <> 10) Then
@@ -32328,6 +32594,7 @@ Begin
   Procs[Pid].Parent := -1;
   SerSess := S; SerPid := Pid; SerPidSer := Procs[Pid].Serial;
   SerEsc := 0; SerUtfNeed := 0; SerLastCr := False;
+  TmAlt[MaxPty] := False;
   SerChkT := Ticks;
   KLog('Console serie ouverte (session ' + IntStr(S) + ', PID ' + IntStr(SerPidSer) + ').');
   SerConOn := True;
@@ -32440,6 +32707,7 @@ Begin
     Procs[Pid].Parent := -1;
     PtyHead[K] := 0; PtyTail[K] := 0;
     PtyEsc[K] := 0; PtyEscNum[K] := 0; PtyEscT[K] := 0; PtyUtfNeed[K] := 0; PtyUtfCp[K] := 0; PtyLastCr[K] := False;
+    TmAlt[K] := False;
     PtySess[K] := S; PtyPid[K] := Pid; PtyPidSer[K] := Procs[Pid].Serial; PtyOwner[K] := CurProc;
     PtyUsed[K] := True;
     If Not StartProcess(Pid) Then
@@ -32458,6 +32726,7 @@ Begin
       If P2 <> 0 Then
       Begin
         Dm := PtyFeed(K, 0, -1);
+        If TmAlt[K] Then TmAltEnd(K);
         M := MemL[0:P2 + 4];
         N := 0;
         While (N < M) And (PtyHead[K] <> PtyTail[K]) Do
