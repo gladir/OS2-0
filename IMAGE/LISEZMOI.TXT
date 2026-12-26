@@ -9723,3 +9723,23 @@ moins d'une a deux secondes dans QEMU).
   MACHORUN /ARCH:ARM64 programme   MACHORUN /ARCH:X86_64 programme
   OS2PC MACHORUN.PAS                        -> MACHORUN.EXE
 Voir la page Compatibilite et virtualisation du wiki (Programmes macOS).
+
+WEBSRV /? : aide de la ligne de commande (nouveau, demande 250)
+-------------------------------------------------------------
+WEBSRV /? (aussi /H, /AIDE, -h, --help) affiche en texte l'aide du Serveur
+Web : /START, /STOP, /STATUS, /RELOAD, /SERVICE, /PSP, /PSPOUT, /SITE,
+/DELSITE, /AUDIT, /DBTEST, avec des exemples. Avant, /? ouvrait la console
+de Presentation Manager, et rien ne s'affichait dans une session SSH.
+HELP WEBSRV de CMD.EXE donne la meme aide.
+
+CMD.EXE : %ERRORLEVEL% dans un fichier .CMD (corrige, demande 252)
+----------------------------------------------------------------
+Dans un fichier de commandes, %ERRORLEVEL% etait remplace par une chaine
+vide ; il donne maintenant le code de retour du dernier programme, comme a
+l'invite (une variable d'environnement de ce nom garde la priorite).
+
+Bash : cat ecrit les octets tels quels (corrige, demande 252)
+-----------------------------------------------------------
+Quand sa sortie est un fichier ou un tube, la commande cat de Bash ecrit
+exactement les octets lus (une fin de ligne LF reste LF) ; elle ajoutait
+un CR devant chaque LF. A l'ecran, rien ne change.

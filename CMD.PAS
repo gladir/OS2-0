@@ -2931,7 +2931,7 @@ End;
 { %0 a %9, %% et %VARIABLE% d'une ligne de fichier de commandes }
 Function BatSubst(L:String):String;
 Var
- R:String;
+ R,V:String;
  I,K:Integer;
 Begin
  R:='';I:=1;
@@ -2959,7 +2959,13 @@ Begin
    K:=I+1;
    While(K<=Length(L))and(L[K]<>'%')and(L[K]<>' ')do Inc(K);
    If(K<=Length(L))and(L[K]='%')and(K>I+1)Then Begin
-    R:=R+GetEnv(Copy(L,I+1,K-I-1));
+    V:=GetEnv(Copy(L,I+1,K-I-1));
+     { demande 252 : %ERRORLEVEL% dans un fichier de commandes (comme a
+       l'invite, voir EnvSubst) : code de retour du dernier programme,
+       s'il n'y a pas de variable de ce nom ; il etait remplace par une
+       chaine vide }
+    If(V='')and(StrToUpper(Copy(L,I+1,K-I-1))='ERRORLEVEL')Then Str(ErrorLevel,V);
+    R:=R+V;
     I:=K+1;
     Continue;
    End;
@@ -4078,9 +4084,9 @@ Procedure UnknownCommand;Forward;
 { Commandes externes (programmes en mode texte du CD) montrees par HELP
   quand leur fichier est present (repertoire C:\ ou celui de CMD.EXE) }
 Const
- NExtCmd=124;
+ NExtCmd=125;
  ExtCmdName:Array[1..NExtCmd]of String[8]=(
-'123','ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','BP','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CONDA','CPAN','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','DBASE','DEBUG','DIS6502','DIS6809','DIS8080','DISCRAY1','DISDCU','DISEXE','DISKCOMP','DISKCOPY','DISKPC','DISNT','DISOBJ','DISOVL','DISPAK','DISPCODE','DISPRG','DISSYS','DISZ80','DOSKEY','EDIT','EDLIN','ELFRUN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MACHORUN','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PERL','PING','PMSHELL','POWER','PSCRIPT','PYTHON3','QP','REPLACE','RESTORE','RUSTC','SETVER','SHARE','SHUTDOWN','SORT','SOUND','SQLCMD','ST','SUBST','SYS','TC','TD','TM','TREE','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
+'123','ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','BP','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CONDA','CPAN','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','DBASE','DEBUG','DIS6502','DIS6809','DIS8080','DISCRAY1','DISDCU','DISEXE','DISKCOMP','DISKCOPY','DISKPC','DISNT','DISOBJ','DISOVL','DISPAK','DISPCODE','DISPRG','DISSYS','DISZ80','DOSKEY','EDIT','EDLIN','ELFRUN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MACHORUN','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PERL','PING','PMSHELL','POWER','PSCRIPT','PYTHON3','QP','REPLACE','RESTORE','RUSTC','SETVER','SHARE','SHUTDOWN','SORT','SOUND','SQLCMD','ST','SUBST','SYS','TC','TD','TM','TREE','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WEBSRV','WGET','XCOPY','XDFCOPY');
  ExtCmdDesc:Array[1..NExtCmd]of String[80]=(
   'Zero 1-2-3 : tableur fa'#135'on Lotus 1-2-3 (fichiers .WK1, .WKS, .WK3, .WK4)',
   'Compilateur Ada (OS/2, Windows et DOS)',
@@ -4205,6 +4211,7 @@ Const
   'Lister, tester et extraire des archives ZIP',
   'Copier une disquette dans un fichier image',
   'Compter les lignes, les mots et les octets',
+  'Serveur Web (HTTP, HTTPS, PSP, ASP, PHP) : /START, /STOP, /STATUS...',
   'T'#130'l'#130'charger un fichier par HTTP ou HTTPS',
   'Copier des fichiers et des sous-r'#130'pertoires',
   'Copier une disquette par un fichier image');

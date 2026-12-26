@@ -7321,6 +7321,7 @@ Var
  LineNumber:LongInt;
  ShowLine:Boolean;
  LastLine,CurrLine,O,P:String;
+ RawOut:Boolean;
 
  Function StrToUpper(S:String):String;
  Var
@@ -7375,11 +7376,31 @@ Var
   ByteHex2Str:=matrix[(value shr 4) and $0F]+matrix[value and $F];
  End;
 
+ { demande 252 : quand la sortie n'est pas la console (fichier, tube),
+   cat ecrit les octets tels quels, comme sous Linux : une fin de ligne LF
+   reste LF (FdWrite la changeait en CR LF) ; a l'ecran, LF -> CR LF }
+ Procedure OutS(Const S:String);
+ Begin
+  If S='' Then Exit;
+  If RawOut Then LxWRaw(LongInt(@S[1]),Length(S)) Else LxW(S);
+ End;
+
+ Procedure OutLn(Const S:String);
+ Var C:Char;
+ Begin
+  OutS(S);
+  If RawOut Then Begin
+   C:=#10;
+   LxWRaw(LongInt(@C),1);
+  End
+  Else LxLn;
+ End;
+
  { sortie par morceaux : une ligne peut depasser 255 caracteres }
  Procedure Put(Const S:String);
  Begin
   If Length(O)+Length(S)>250 Then Begin
-   LxW(O);
+   OutS(O);
    O:='';
   End;
   O:=O+S;
@@ -7486,7 +7507,7 @@ Var
     Else
    Put(CurrLine);
    If(caShowEnd in ModeParam)Then Put('$');
-   LxWln(O);
+   OutLn(O);
    O:='';
   End;
   LastLine:=CurrLine;
@@ -7500,7 +7521,10 @@ Var
  Begin
   Repeat
    N:=LxRead(Fd,LongInt(@Buf[0]),SizeOf(Buf));
-   If N>0 Then LxWBuf(LongInt(@Buf[0]),N);
+   If N>0 Then Begin
+    If RawOut Then LxWRaw(LongInt(@Buf[0]),N)
+    Else LxWBuf(LongInt(@Buf[0]),N);
+   End;
   Until N<=0;
  End;
 
@@ -7572,6 +7596,7 @@ Begin
  LastLine:='';
  O:='';
  LineNumber:=0;
+ RawOut:=Not SysIsATty(1);
  P:=LxParamStr(1);
  If(P='/?')or(P='--help')or(P='-h')or(P='/h')or(P='/H')Then Begin
   LxWln('CAT : Cette commande permet d''afficher le contenu du fichier.');
