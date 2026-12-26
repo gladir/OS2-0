@@ -5024,6 +5024,16 @@ inscrit maintenant sa lecture des trames aupres du noyau (KrnTaskCtl 150),
 qui l'appelle pendant ses attentes (au plus toutes les 20 ms) : apres le
 premier usage du reseau, un port ferme est refuse (RST) tout de suite.
 
+Corrige (banniere envoyee des la connexion, demande 217) : quand l'ACK
+final de la poignee de main TCP n'arrivait pas au serveur, celui-ci
+restait en SYN_RCVD et reemettait son SYN+ACK, que TCPIP32 ignorait : un
+serveur qui parle le premier (FTP, SMTP, POP3, SSH, BBS) n'envoyait alors
+jamais sa banniere et le client attendait 60 s. TCPIP32 reconfirme
+maintenant tout SYN ou SYN+ACK repete par un ACK, et garde les donnees
+transportees par un SYN+ACK. Essai dans QEMU avec cet ACK perdu
+volontairement : banniere recue apres la premiere reemission de slirp
+(6 s) au lieu de jamais.
+
 Lecteurs reseau (SMB.IFS, NET USE, Explorateur OS2-Zero)
 --------------------------------------------------------
 Un dossier partage d'un serveur Windows (Windows Server 2019, 2016,
