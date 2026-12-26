@@ -1753,7 +1753,7 @@ Begin
         If CX + 2 + W1 + W2 <= XR Then OutRight(CX + W1 + W2 - 4, Y, SizeCol(I), cBlack, cWhite);
         If W3 > 0 Then
           If E(I)^.Mac Then
-            OutTxt(CX + 6 + W1 + W2, Y, Fit('macOS (Mach-O)', W3 - 8), cBlack, cWhite)
+            OutTxt(CX + 6 + W1 + W2, Y, Fit('macOS Mach-O', W3 - 8), cBlack, cWhite)
           Else If E(I)^.Elf Then
             OutTxt(CX + 6 + W1 + W2, Y, Fit(L('Linux (ELF)', 'Linux (ELF)', 'Linux (ELF)', 'Linux (ELF)',
                    'Linux (ELF)'), W3 - 8), cBlack, cWhite)

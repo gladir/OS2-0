@@ -1254,7 +1254,7 @@ Begin
   ArCmd('B|6|127|620|97|N|ELFRUN.EXE, MACHORUN.EXE : processeurs interpr'#130't'#130's, '#130'crits en Pascal');
   ArCmd('+|x86-64 (les deux), i386 (ELFRUN), AArch64 arm64 (MACHORUN) ; SSE, x87, NEON');
   ArCmd('+|pages de 4 Ko prises '#133' la demande (table '#133' 2 niveaux), indicateurs paresseux');
-  ArCmd('+|segments sous 4 Go (Mach-O PIE d'#130'cal'#130' en 400000h) ; mmap 40000000h ; pile 8 Mo');
+  ArCmd('+|segments sous 4 Go (Mach-O PIE en 400000h) ; mmap 40000000h ; pile 8 Mo');
   ArCmd('+|MACHORUN : libSystem int'#130'gr'#130'e (cases en 7FFF0000h), liaisons dyld, fixups');
   ArCmd('A|R|524|119|524|127');
   ArCmd('B|6|232|306|113|G|Appels syst'#138'me Linux et macOS|Linux : SYSCALL, INT 80h (i386)|macOS : SYSCALL 2000000h+n, SVC #80|' +
@@ -1263,7 +1263,7 @@ Begin
     'abort -> SIGABRT ("Abort trap: 6")|code de sortie = exit, retour de main|ELF dynamique : refus, 126');
   ArCmd('A|N|159|224|159|232');
   ArCmd('A|N|473|224|473|232');
-  ArCmd('L|6|374|K|/INFO : en-t'#136'te ; /TRACE : appels ; /TEST : essais (COM1) ; MACHORUN /ARCH:ARM64');
+  ArCmd('L|6|374|K|/INFO : en-t'#136'te ; /TRACE : appels ; /TEST : essais ; MACHORUN /ARCH:ARM64');
 End;
 
 Procedure Vue(N : LongInt);
@@ -1331,7 +1331,7 @@ Begin
     25 : VueNom := 'Programmes compress'#130's';
     26 : VueNom := 'Application Windows 3.x';
     27 : VueNom := 'Son (MDM.DLL)';
-    28 : VueNom := 'Application Linux (ELF) et macOS (Mach-O)';
+    28 : VueNom := 'Applications Linux et macOS';
   End;
 End;
 
