@@ -2761,7 +2761,12 @@ Begin
   For N := 0 To MaxKa - 1 Do KaPid[N] := -1;
   KaPend := ''; KaPendSer := 0;
   KbdHead := 0; KbdTail := 0;
-  KbdState := 0; KbdMode := 0; KbdE1 := 0;
+  { demande 244 : Verr num, Verr maj et Arret defil repris de la zone de
+    donnees du BIOS (0:417h, bits 4 a 6, meme place que dans fsState) ;
+    avant, l'etat partait toujours a zero : le BIOS (VirtualBox...) avait
+    allume Verr num, le voyant restait allume, mais le pave numerique
+    rendait Debut, fleches, Pg.prec... au lieu des chiffres }
+  KbdState := Mem[0:$417] And $70; KbdMode := 0; KbdE1 := 0;
   KbdMonOn := False; KbdMonPid := 0; MonKHead := 0; MonKTail := 0;
   KbdSyncFlags;
   N := 0;
@@ -2770,6 +2775,11 @@ Begin
     X := Port[$60];
     Inc(N);
   End;
+  { voyants envoyes au clavier : la machine virtuelle (VirtualBox) compare
+    ensuite l'etat de l'invite a celui du clavier de l'hote et le
+    resynchronise (elle envoie elle-meme Verr num si besoin) ; les accuses
+    de reception (FAh) sont ecartes par KbdScanIn }
+  KbdLeds;
 End;
 
 Function KeyAvail : Boolean;
