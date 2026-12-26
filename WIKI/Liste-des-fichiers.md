@@ -448,7 +448,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>LORENZOK.PAS</b></td>
-			<td>Ce jeu, Lorenzo Kart, le Grand Prix de la Pompe (dossier Jeux, LORENZOK.EXE), est une course de karts en pseudo-3D (sol projeté en perspective, karts modélisés en volumes) aux règles des jeux de karts du genre, dans l'univers de Lorenzo : 8 pilotes, 16 circuits originaux en 4 coupes et 4 arènes ; Grand Prix en 50, 100 ou 150 cc, contre-la-montre avec fantôme, course libre et bataille à bulles ; départ aux feux, pièces, blocs à surprise et 10 objets originaux, dérapage et mini-turbo, tremplins, chutes. Démonstration sans fin, son et musique en option (MDM.DLL), manette par GAMEPAD.DLL avec vibrations, mode <code>/TEST</code> (41 essais sur COM1).</td>
+			<td>Ce jeu, Lorenzo Kart, le Grand Prix de la Pompe (dossier Jeux, LORENZOK.EXE), est une course de karts en pseudo-3D (sol projeté en perspective, karts modélisés en volumes) aux règles des jeux de karts du genre, dans l'univers de Lorenzo : 8 pilotes, 16 circuits originaux en 4 coupes et 4 arènes ; Grand Prix en 50, 100 ou 150 cc, contre-la-montre avec fantôme, course libre et bataille à bulles ; départ aux feux, pièces, blocs à surprise et 10 objets originaux, dérapage et mini-turbo, tremplins, chutes. Démonstration sans fin, son et musique en option (MDM.DLL), manette par GAMEPAD.DLL avec vibrations, mode <code>/TEST</code> (41 essais sur COM1). Course en réseau de 2 à 8 joueurs par le Serveur de jeux (demande 231 : l'hôte simule la course, les invités envoient leurs commandes ; salle d'attente, messages, classement commun).</td>
 		</tr>
 		<tr>
 			<td><b>SPACE.PAS</b></td>
@@ -1003,11 +1003,11 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/GAMESRV.PAS</b></td>
-			<td>Serveur de jeux (dossier Outils réseau du bureau) : protocole GNP/1 sur TCP 7700, comptes des joueurs (mot de passe jamais transmis ni enregistré, ou clef d'accès .GSK ; invités facultatifs), salons de 2 à 6 joueurs (partie rapide, nouveau salon, rejoindre), relais en temps réel des paquets des jeux à plusieurs (Blox, Bataille de chars, Bataille navale, Échecs, Dames, Puissance 4, Billard, Soccer, Tic-Tac-Toe, Backgammon, Immopolis…), statistiques et trophées cumulés des postes OS2-Zero (GAMERS.DLL), classements Elo, ressources utilisées ; fenêtre de Presentation Manager à l'arbre (dans le genre du Serveur Web) ; démarrage avec OS2-Zero par une ligne <code>RUN=</code> de CONFIG.SYS ; le serveur s'arrête quand on ferme l'application. Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
+			<td>Serveur de jeux (dossier Outils réseau du bureau) : protocole GNP/1 sur TCP 7700, comptes des joueurs (mot de passe jamais transmis ni enregistré, ou clef d'accès .GSK ; invités facultatifs), salons de 2 à 8 joueurs (partie rapide, nouveau salon, rejoindre, liste des salons ouverts), relais en temps réel des paquets des jeux à plusieurs (Blox, Bataille de chars, Bataille navale, Échecs, Dames, Puissance 4, Billard, Soccer, Tic-Tac-Toe, Backgammon, Immopolis, Lorenzo Kart…), statistiques et trophées cumulés des postes OS2-Zero (GAMERS.DLL), classements Elo, ressources utilisées ; fenêtre de Presentation Manager à l'arbre (dans le genre du Serveur Web) ; démarrage avec OS2-Zero par une ligne <code>RUN=</code> de CONFIG.SYS ; le serveur s'arrête quand on ferme l'application. Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
 		</tr>
 		<tr>
 			<td><b>DLL/GAMENET.PAS</b></td>
-			<td>GAMENET.DLL : API cliente du Serveur de jeux pour les jeux (boîte « Jouer en ligne », connexion par mot de passe, clef ou en invité, salons, envoi et réception des paquets de jeu sans jamais bloquer la minuterie du jeu, résultats, classement, envoi des statistiques de GAMERS.DLL). Facultative : sans elle, les jeux se jouent seuls comme avant.</td>
+			<td>GAMENET.DLL : API cliente du Serveur de jeux pour les jeux (boîte « Jouer en ligne » avec la liste des salons ouverts, GnLobbyEx pour nommer le salon, connexion par mot de passe, clef ou en invité, salons, envoi et réception des paquets de jeu sans jamais bloquer la minuterie du jeu, résultats, classement, envoi des statistiques de GAMERS.DLL). Facultative : sans elle, les jeux se jouent seuls comme avant.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/GOPHSRV.PAS</b></td>
