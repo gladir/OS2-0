@@ -532,7 +532,7 @@ Begin
     ' d'#130'bogueur, 220-227 WIN-OS/2');
   ArCmd('B|320|202|306|97|O|KrnSesCtl(op, p1, p2)|3 avant-plan, 4 cr'#130'er, 5 session PM|12 session du' +
     ' prochain lancement|18/19 '#130'cran et touches (PMVIOP)|21 souris DOS, 24 Ctrl+Alt+Suppr|25-29' +
-    ' pseudo-terminaux, 30 terminal');
+    ' pty, 30 terminal, 31/32 VIO');
   ArCmd('B|6|305|306|93|G|KrnDiskCtl(op, p1, p2)|0/1 disques, 2/3 lire/'#130'crire, 8 vider|5/11/22 formater, 20 disq., 23/24 MMC' +
     '|6/7/21 monter, 9 red'#130'marrer, 16 S5|13-15 distants, 17-19 CHKDSK, 40 alim');
   ArCmd('B|320|305|306|93|B|Autres exports Krn*|KrnVideo : VBE, mode BIOS, '#130'tat VGA|KrnKbdRead/Ctl ' +
@@ -968,7 +968,7 @@ Begin
     'DLL : DOSCALLS,|  PMWIN, PMGPI,|  TCPIP32');
   ArCmd('B|162|97|150|301|O|SSH (SSHSRV)');
   ArCmd('+|fen'#136'tre PM + fil|  DosCreateThread|/START /MIN|/PORT:n ; port 22|1 session|attend le bureau|' +
-    '  (KrnSesCtl 10)|pseudo-terminal|  noyau : 25 '#133' 28|  (4 de 16 Ko)|CMD.EXE dans sa|  session|' +
+    '  (KrnSesCtl 10)|pseudo-terminal|  noyau : 25 '#133' 28|  (4 de 16 Ko)|CMD.EXE ; VIO :|  KrnSesCtl 31/32|' +
     'C:\SSHSRV : CFG,|  USR AUT KEY LOG|crypto en Pascal');
   ArCmd('B|318|97|150|301|M|Bureau '#133' distance');
   ArCmd('+|RDPSRV : fen'#136'tre|  PM + fil|/START /PORT:n|port 3389|'#130'cran : PMWIN|  1012, tuiles|' +

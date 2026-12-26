@@ -3717,6 +3717,15 @@ table ASCII, mots de passe), Macros (macros.xml) et SFTP. Connexion
 rapide : utilisateur@serveur:port puis Entree. Fichiers dans C:\RESEAU\
 (knownhosts.txt commun avec le Client FTP). TCPIP32.DLL : select
 (ordinal 12) et bsdselect (ordinal 32).
+Corrige (demandes 248 et 248B) : les boites Nouvelle session SSH et
+Configuration du Client SSH restaient grises (champs, etiquettes et
+cases invisibles dans les cadres). Les controles sont crees avec
+HWND_BOTTOM : le cadre de groupe, cree d'abord, etait au-dessus des
+champs, et PMWIN excluait son rectangle de leur dessin (affichage sans
+eclairs). PMWIN.DLL tient maintenant les cadres de groupe et les cadres
+creux pour transparents : ils ne cachent plus les controles places sous
+eux et ne prennent plus les clics (un clic dans un champ lui donne le
+focus). Captures : SSHCLI_NOUVELLE_SESSION.PNG, SSHCLI_CONFIGURATION.PNG.
   OS2PC APPS\SSHCLI.PAS                     -> SSHCLI.EXE
 
 Connexion Bureau a distance (MSTSC.EXE, dossier Outils reseau)
@@ -4213,6 +4222,18 @@ l'etat est le fichier SSHSRV.STA du dossier des donnees.
 Corrige (demande 224) : quand le serveur ne pouvait pas demarrer (cle
 d'hote illisible, port deja pris, TCP/IP absent), la fenetre affichait
 quand meme "En marche" ; elle affiche maintenant "Arrete" et la raison.
+Corrige (demande 249) : BP, TURBO, TC (et QP, TD, CV, EDIT...) ne
+s'affichaient pas dans une session SSH : ils ecrivent l'ecran par
+VIOCALLS (VioWrtCellStr), que le terminal ne voyait pas. VIOCALLS
+signale maintenant chaque zone ecrite au noyau (KrnSesCtl 31 ; 32 pour
+le curseur cache ou visible), qui la recopie sur le terminal de la
+session (SSH ou console serie COM1) : ecran secondaire du terminal
+(ESC[?1049h) tant que le programme tourne, positions absolues, couleurs
+ANSI, UTF-8 ; a la fin, l'ecran d'avant revient (ESC[?1049l). Touches :
+ESC + lettre donne Alt+lettre, et les modificateurs xterm (ESC[1;3S,
+ESC[15;5~...) donnent Alt+F4, Ctrl+F5... comme en plein ecran. Essaye
+avec OpenSSH : bp, F10, Echap, Alt+X ; turbo, tc, qp, td, cv, edit.
+Limites : ecran de 80 x 25, pas de souris.
 
 Serveur FTP (FTPSRV.EXE, dossier Outils reseau)
 -----------------------------------------------
