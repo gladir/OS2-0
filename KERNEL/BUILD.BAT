@@ -784,6 +784,8 @@ REM qui compile avec CPPC.EXE --turbocpp (cibles DOS, Windows et OS/2) ;
 REM exemples IMAGE\TCPP dans C:\TCPP
 REM demande 237 : cibles Linux 32 et 64 bits (CPPC /T:LINUX32, /T:LINUX64),
 REM exemples LINUX.CPP et LINUXARG.CPP
+REM demande 241 : cible macOS 64 bits (CPPC /T:MACOS64, Mach-O x86-64 lance
+REM par MACHORUN.EXE), exemple MACOS.CPP
 IF NOT EXIST ..\BUILD\CD\TCPP\NUL MD ..\BUILD\CD\TCPP
 COPY ..\IMAGE\TCPP\*.* ..\BUILD\CD\TCPP > NUL
 REM Dossier Developer Kit : RUSTC (RUSTC.PAS de la racine), compilateur Rust

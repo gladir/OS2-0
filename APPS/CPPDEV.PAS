@@ -31,6 +31,8 @@ Program CPPDEV;
       /T:WINDLL (DLL Windows, demande 229 : cible Projet, Cible, DLL)
       /T:LINUX32, /T:LINUX64 (programmes Linux ELF i386 et x86-64, demande
       237 : executable sans extension, lance par la couche ELFRUN)
+      /T:MACOS64 (programme macOS Mach-O x86-64 en console, demande 241 :
+      executable sans extension, lance par la couche MACHORUN)
       /O:sortie.exe   /I:rep1;rep2 (en-tetes)   /D:NOM[=valeur]   /NOLOGO
       /SYNTAX (verification seule)   /ERRLIMIT:n   /FULLPATHS   /NOWARN
       /NOCHECKS   /STACK:octets   /E (preprocesseur seul)   /V   /TIME
@@ -243,6 +245,7 @@ Const
   CM_TOS2 = 401; CM_TWIN = 402; CM_TDOS = 403; CM_OPTIONS = 404; CM_PARAMS = 405;
   CM_TDLL = 413;
   CM_TL32 = 414; CM_TL64 = 415;      { cibles Linux (demande 237) }
+  CM_TMAC = 416;                     { cible macOS (demande 241) }
   CM_PNEW = 406; CM_POPEN = 407; CM_PADD = 408; CM_PREMOVE = 409; CM_PFILES = 410; CM_PCLOSE = 411;
   CM_COMPILE = 501; CM_SYNTAX = 502; CM_RUN = 503; CM_COMPALL = 504; CM_STOP = 505;
   CM_NEXTERR = 506; CM_PREVERR = 507; CM_INFO = 508; CM_PREPRO = 509;
@@ -295,6 +298,7 @@ Const
   { cibles }
   TG_OS2 = 0; TG_WIN = 1; TG_DOS = 2; TG_DLL = 3;   { TG_DLL : DLL Windows, /T:WINDLL (demande 229) }
   TG_L32 = 4; TG_L64 = 5;                           { Linux ELF i386 et x86-64 (demande 237) }
+  TG_MAC = 6;                                       { macOS Mach-O x86-64 (demande 241) }
   PRG_SIG = $5050435A;                 { signature 'ZCPP' ecrite par l'EDI dans ZCPPC.PRG }
 
   { mots-clefs du C et du C++ (le C++ distingue la casse ; chaque chaine
@@ -1905,6 +1909,7 @@ Begin
     TG_DLL : TargetName := 'DLL Windows';
     TG_L32 : TargetName := 'Linux 32 bits';
     TG_L64 : TargetName := 'Linux 64 bits';
+    TG_MAC : TargetName := 'macOS 64 bits';
   Else
     TargetName := 'OS/2 (LX)';
   End;
@@ -1918,6 +1923,7 @@ Begin
     TG_DLL : TargetOpt := 'WINDLL';
     TG_L32 : TargetOpt := 'LINUX32';
     TG_L64 : TargetOpt := 'LINUX64';
+    TG_MAC : TargetOpt := 'MACOS64';
   Else
     TargetOpt := 'OS2';
   End;
@@ -4359,7 +4365,8 @@ Begin
       If (V = 'WIN') Or (V = 'WIN32') Then Target := TG_WIN Else If V = 'DOS' Then Target := TG_DOS
       Else If (V = 'WINDLL') Or (V = 'DLL') Then Target := TG_DLL
       Else If (V = 'LINUX32') Or (V = 'LINUX') Then Target := TG_L32
-      Else If V = 'LINUX64' Then Target := TG_L64 Else Target := TG_OS2;
+      Else If V = 'LINUX64' Then Target := TG_L64
+      Else If (V = 'MACOS64') Or (V = 'MACHO64') Or (V = 'MACOS') Then Target := TG_MAC Else Target := TG_OS2;
     End
     Else If Key = 'INCLURE' Then OptInc := V
     Else If Key = 'LIMITEERREURS' Then
@@ -4505,6 +4512,7 @@ Begin
       Else If (V = 'WINDLL') Or (V = 'DLL') Then SetTarget(TG_DLL)
       Else If (V = 'LINUX32') Or (V = 'LINUX') Then SetTarget(TG_L32)
       Else If V = 'LINUX64' Then SetTarget(TG_L64)
+      Else If (V = 'MACOS64') Or (V = 'MACHO64') Or (V = 'MACOS') Then SetTarget(TG_MAC)
       Else SetTarget(TG_OS2);
     End
     Else If Key = 'SORTIE' Then ProjOut := V
@@ -5110,10 +5118,10 @@ Begin
   Begin
     If Target = TG_DLL Then N := NameOf(ChangeExt(CompFiles[1], '.DLL'))
     { programme Linux (demande 237) : sans extension }
-    Else If Target In [TG_L32, TG_L64] Then N := NameOf(ChangeExt(CompFiles[1], ''))
+    Else If Target In [TG_L32, TG_L64, TG_MAC] Then N := NameOf(ChangeExt(CompFiles[1], ''))
     Else N := NameOf(ChangeExt(CompFiles[1], '.EXE'));
   End
-  Else If Not HasExt(N) And Not (Target In [TG_L32, TG_L64]) Then
+  Else If Not HasExt(N) And Not (Target In [TG_L32, TG_L64, TG_MAC]) Then
   Begin
     If Target = TG_DLL Then N := N + '.DLL' Else N := N + '.EXE';
   End;
@@ -5539,12 +5547,25 @@ Begin
   RedrawStatus;
 End;
 
+{ couche macOS (demande 241) : MACHORUN.EXE a cote de CPPDEV.EXE ou dans
+  C:\ ; '' si elle manque (le programme est alors passe tel quel au noyau,
+  qui le confie a MACHORUN apres la fusion de la couche macOS) }
+Function MacRunner : String;
+Var P : String;
+Begin
+  P := ExeDir + 'MACHORUN.EXE';
+  If Not FileExists(P) Then P := 'C:\MACHORUN.EXE';
+  If Not FileExists(P) Then P := '';
+  MacRunner := P;
+End;
+
 { Executer : compiler d'abord si besoin (asynchrone : l'execution suit la
   fin de la compilation), puis lancer le programme dans une nouvelle
   session OS/2 en fenetre ; avec la pause de fin, CMD.EXE execute
-  CPPRUN.CMD (le programme puis PAUSE) }
+  CPPRUN.CMD (le programme puis PAUSE). Cible macOS : MACHORUN programme
+  arguments. }
 Procedure RunProgram;
-Var Rc, S, Hc : LongInt; Res : Array[0..1] Of LongInt; Exe, Cmd, Bat, D, Line : String; BatF : Text;
+Var Rc, S, Hc : LongInt; Res : Array[0..1] Of LongInt; Exe, Cmd, Bat, D, Line, Mr, Q : String; BatF : Text;
 Begin
   If CompBusy Then
   Begin
@@ -5571,7 +5592,11 @@ Begin
     par-dessus la fenetre du programme }
   Dummy := WinUpdateWindow(Client);
   Res[0] := 0; Res[1] := 0;
-  Line := Exe;
+  Mr := '';
+  If LastTarget = TG_MAC Then Mr := MacRunner;
+  Q := Exe;
+  If (Mr <> '') And (Pos(' ', Q) > 0) Then Q := '"' + Q + '"';
+  If Mr <> '' Then Line := Mr + ' ' + Q Else Line := Exe;
   If RunParams <> '' Then Line := Line + ' ' + RunParams;
   If OptPause Then
   Begin
@@ -5604,8 +5629,17 @@ Begin
   Else
   Begin
     { sans pause : le programme lui-meme dans la session }
-    Cmd := Exe;
-    ArgBegin(Exe);
+    If Mr <> '' Then
+    Begin
+      Cmd := Mr;
+      ArgBegin(Mr);
+      ArgAdd(Q);
+    End
+    Else
+    Begin
+      Cmd := Exe;
+      ArgBegin(Exe);
+    End;
     ArgAdd(RunParams);
   End;
   S := KSes(4, Z(NameOf(Exe)), 0);
@@ -5652,6 +5686,7 @@ Const
   ID_DREM = 3;
   ID_OOS2 = 30; ID_OWIN = 31; ID_ODOS = 32; ID_ODLL = 33; ID_ONOWARN = 34; ID_ONOCHK = 35; ID_OSTACK = 36; ID_OPAUSE = 40; ID_OINC = 41; ID_OERR = 42;
   ID_OL32 = 37; ID_OL64 = 38;        { cibles Linux (demande 237) }
+  ID_OMAC = 39;                      { cible macOS (demande 241) }
   ID_OOUT = 43; ID_OEXTRA = 45; ID_OCPPC = 46; ID_ODEFS = 50; ID_ODEF = 47; ID_OHELP = 48; ID_OGRP = 49;
   ID_FTEXT = 50; ID_FREPL = 51; ID_FCASE = 52; ID_FWORD = 53; ID_FREP = 54; ID_FALL = 55;
   DM_PADD = 10;
@@ -6354,7 +6389,7 @@ Const
     '    return 0;',
     '}');
 
-  HLP_LINES = 302;
+  HLP_LINES = 307;
   HlpText : Array[1..HLP_LINES] Of String[90] = (
     '@AIDE',
     'C++ Developer - aide',
@@ -6396,6 +6431,8 @@ Const
     '  les trois s''ex^ecutent sous OS2-Zero (DOS : machine virtuelle DOS).',
     '  Linux 32 bits et Linux 64 bits : programme ELF sans extension, lanc^e',
     '  par la couche Linux ELFRUN (il tourne aussi sur un vrai Linux).',
+    '  macOS 64 bits : programme Mach-O x86-64 en console, sans extension,',
+    '  lanc^e par la couche macOS MACHORUN.',
     '',
     'Projet (.CPJ)',
     '  Un projet r^eunit les sources et les en-t^xtes d''un programme, la cible,',
@@ -6613,6 +6650,7 @@ Const
     'Symboles de la cible (d^efinis par CPPC selon /T:)',
     '  __OS2__ (OS/2), _WIN32 (Windows), __MSDOS__ (DOS) : voir l''aide de CPPC.',
     '  __linux__ et __i386__ (Linux 32 bits) ou __x86_64__ (Linux 64 bits).',
+    '  __APPLE__, __MACH__ et __x86_64__ (macOS 64 bits).',
     '  Projet, Options : Symboles (/D:) ajoute NOM ou NOM=valeur.',
     '',
     'Compiler, Sortie du pr^eprocesseur (/E) montre le texte que lit le',
@@ -6638,6 +6676,8 @@ Const
     '  /T:LINUX32   programme Linux ELF 32 bits (i386), sans extension',
     '  /T:LINUX64   programme Linux ELF 64 bits (x86-64) : long de 64 bits,',
     '               pointeurs de 32 bits (m^emoire du programme sous 2 Go)',
+    '  /T:MACOS64   programme macOS Mach-O 64 bits (x86-64) en console, sans',
+    '               extension, mod^ele de /T:LINUX64 ; /HEAP:octets : tas',
     '  /O:nom.exe   nom de l''ex^ecutable produit',
     '  /I:r^ep1;r^ep2  r^epertoires des en-t^xtes (#include "...")',
     '  /D:NOM[=valeur]  d^efinir un symbole du pr^eprocesseur',
@@ -7640,6 +7680,7 @@ Begin
   SetCheck(H, ID_ODLL, T = TG_DLL);
   SetCheck(H, ID_OL32, T = TG_L32);
   SetCheck(H, ID_OL64, T = TG_L64);
+  SetCheck(H, ID_OMAC, T = TG_MAC);
 End;
 
 Procedure OptClose(Ok : Boolean);
@@ -7668,6 +7709,7 @@ Begin
     Else If CtlChecked(OptCl, ID_ODLL) Then SetTarget(TG_DLL)
     Else If CtlChecked(OptCl, ID_OL32) Then SetTarget(TG_L32)
     Else If CtlChecked(OptCl, ID_OL64) Then SetTarget(TG_L64)
+    Else If CtlChecked(OptCl, ID_OMAC) Then SetTarget(TG_MAC)
     Else SetTarget(TG_OS2);
     { la prochaine execution recompile }
     LastSig := '';
@@ -7695,15 +7737,17 @@ Begin
     WM_CREATE :
       Begin
         OptCl := H;
-        { deux rangees : la seconde pour les cibles Linux (demande 237) }
+        { deux rangees : la seconde pour les cibles Linux (demande 237) et
+          macOS (demande 241) }
         Dummy := WinCreateWindow(H, WC_STATIC, Z('Cible'), WS_VISIBLE Or SS_GROUPBOX, 8, 294, 458, 74, H, HWND_TOP,
                                  ID_OGRP, 0, 0);
         Dummy := MkRadio(H, ID_OOS2, 16, 328, 100, 'OS/2 (LX)', Target = TG_OS2, True);
         Dummy := MkRadio(H, ID_OWIN, 118, 328, 122, 'Windows (PE)', Target = TG_WIN, False);
         Dummy := MkRadio(H, ID_ODOS, 242, 328, 96, 'DOS (MZ)', Target = TG_DOS, False);
         Dummy := MkRadio(H, ID_ODLL, 340, 328, 120, 'DLL Windows', Target = TG_DLL, False);
-        Dummy := MkRadio(H, ID_OL32, 16, 302, 190, 'Linux 32 bits (ELF)', Target = TG_L32, False);
-        Dummy := MkRadio(H, ID_OL64, 208, 302, 190, 'Linux 64 bits (ELF)', Target = TG_L64, False);
+        Dummy := MkRadio(H, ID_OL32, 16, 302, 146, 'Linux 32 bits', Target = TG_L32, False);
+        Dummy := MkRadio(H, ID_OL64, 164, 302, 146, 'Linux 64 bits', Target = TG_L64, False);
+        Dummy := MkRadio(H, ID_OMAC, 312, 302, 150, 'macOS 64 bits', Target = TG_MAC, False);
         Dummy := MkCheck(H, ID_OPAUSE, 12, 266, 226, Acc('Pause apr^gs l''ex^ecution'), OptPause);
         If OptStack > 0 Then Dummy := MkEntry(H, ID_OSTACK, 374, 267, 90, IStr(OptStack))
         Else Dummy := MkEntry(H, ID_OSTACK, 374, 267, 90, '');
@@ -7750,7 +7794,7 @@ Begin
     { un seul bouton de cible coche : le groupe de PMWIN suit l'ordre
       des fenetres soeurs et ne decochait pas toujours OS/2 (LX) }
     WM_CONTROL :
-      If (Lo16(Mp1) In [ID_OOS2, ID_OWIN, ID_ODOS, ID_ODLL, ID_OL32, ID_OL64]) And (Hi16(Mp1) = 1) Then
+      If (Lo16(Mp1) In [ID_OOS2, ID_OWIN, ID_ODOS, ID_ODLL, ID_OL32, ID_OL64, ID_OMAC]) And (Hi16(Mp1) = 1) Then
       Begin
         SetCheck(H, ID_OOS2, Lo16(Mp1) = ID_OOS2);
         SetCheck(H, ID_OWIN, Lo16(Mp1) = ID_OWIN);
@@ -7758,6 +7802,7 @@ Begin
         SetCheck(H, ID_ODLL, Lo16(Mp1) = ID_ODLL);
         SetCheck(H, ID_OL32, Lo16(Mp1) = ID_OL32);
         SetCheck(H, ID_OL64, Lo16(Mp1) = ID_OL64);
+        SetCheck(H, ID_OMAC, Lo16(Mp1) = ID_OMAC);
       End;
     WM_CHAR :
       If KeyDown(Mp1) And (Hi16(Mp2) = VK_ESC) Then OptClose(False)
@@ -7907,6 +7952,7 @@ Begin
   MenuAttr(CM_TDLL, MIA_CHECKED, Target = TG_DLL);
   MenuAttr(CM_TL32, MIA_CHECKED, Target = TG_L32);
   MenuAttr(CM_TL64, MIA_CHECKED, Target = TG_L64);
+  MenuAttr(CM_TMAC, MIA_CHECKED, Target = TG_MAC);
   MenuAttr(CM_PAUSE, MIA_CHECKED, OptPause);
   MenuAttr(CM_PADD, MIA_DISABLED, ProjName = '');
   MenuAttr(CM_PADDF, MIA_DISABLED, ProjName = '');
@@ -7992,7 +8038,8 @@ Begin
   MItem(MIS_TEXT, ChkA(Target = TG_DLL), CM_TDLL, 'D~LL Windows (PE)');
   MItem(MIS_TEXT, ChkA(Target = TG_L32), CM_TL32, 'Linux ~32 bits (ELF i386)');
   MItem(MIS_TEXT, ChkA(Target = TG_L64), CM_TL64, 'Linux ~64 bits (ELF x86-64)');
-  MenuClose(H2, 6);
+  MItem(MIS_TEXT, ChkA(Target = TG_MAC), CM_TMAC, '~macOS 64 bits (Mach-O x86-64)');
+  MenuClose(H2, 7);
   MItem(MIS_TEXT, 0, CM_OPTIONS, '~Options du compilateur...');
   MSep;
   MItem(MIS_TEXT, 0, CM_PNEW, '~Nouveau projet...');
@@ -8075,6 +8122,7 @@ Begin
   MenuAttr(CM_TDLL, MIA_CHECKED, T = TG_DLL);
   MenuAttr(CM_TL32, MIA_CHECKED, T = TG_L32);
   MenuAttr(CM_TL64, MIA_CHECKED, T = TG_L64);
+  MenuAttr(CM_TMAC, MIA_CHECKED, T = TG_MAC);
   StatusMsg := 'Cible : ' + TargetName(T);
   Redraw;
 End;
@@ -9473,6 +9521,7 @@ Begin
     CM_TDLL : Begin SetTarget(TG_DLL); IniSave; End;
     CM_TL32 : Begin SetTarget(TG_L32); IniSave; End;
     CM_TL64 : Begin SetTarget(TG_L64); IniSave; End;
+    CM_TMAC : Begin SetTarget(TG_MAC); IniSave; End;
     CM_OPTIONS : ShowOptions;
     CM_PARAMS : OpenInput(DM_PARAMS, Acc('Param^gtres d''ex^ecution'), Acc('Param^gtres du programme :'), RunParams);
     CM_PNEW : OpenInput(DM_PNEW, 'Nouveau projet', Acc('Nom du projet (.CPJ) :'), 'PROJET.CPJ');
@@ -10667,6 +10716,19 @@ Begin
   TCheck('projet enregistre puis relu', (Ok = 2) And (ProjN = 2) And (ProjF[1] = WorkDir + 'FORMES.CPP') And
          (ProjF[2] = 'C:\AILLEURS\FIGURE.H') And (ProjOut = 'FORMES.EXE') And (ProjInc = 'C:\INC') And
          (ProjDefs = 'DEBUG') And (Target = TG_WIN), IStr(Ok) + ' ' + IStr(ProjN) + ' ' + ProjF[1] + ' ' + ProjOut);
+  Assign(F, WorkDir + 'CPDTEST.CPJ');
+  {$I-} Erase(F); {$I+}
+  If IOResult <> 0 Then ;
+  ProjName := ''; ProjN := 0; ProjOut := ''; ProjInc := ''; ProjDefs := ''; Target := TG_OS2;
+  { cible macOS dans un projet (demande 241) : Cible=MACOS64, sans extension }
+  ProjName := WorkDir + 'CPDTEST.CPJ'; ProjN := 1;
+  ProjF[1] := WorkDir + 'MACOS.CPP'; ProjOut := ''; Target := TG_MAC;
+  Ok := 0;
+  If ProjSave Then Ok := 1;
+  ProjN := 0; Target := TG_OS2;
+  If (Ok = 1) And ProjLoad(WorkDir + 'CPDTEST.CPJ') Then Ok := 2;
+  TCheck('projet macOS (Cible=MACOS64)', (Ok = 2) And (Target = TG_MAC) And (TargetOpt(Target) = 'MACOS64') And
+         (TargetName(Target) = 'macOS 64 bits'), IStr(Ok) + ' ' + IStr(Target));
   Assign(F, WorkDir + 'CPDTEST.CPJ');
   {$I-} Erase(F); {$I+}
   If IOResult <> 0 Then ;
