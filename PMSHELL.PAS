@@ -373,6 +373,11 @@ Const
     CloneDRAW : modeles de briques en 3D) : petit assemblage de trois
     briques de couleur avec leurs tenons }
   IC_CADBLOC = 247;
+  { Loisirs : Piscine (PISCINE.PAS, vue aerienne, proprietes, entretien et
+    consommation d'une piscine) : piscine vue de dessus (terrasse grise,
+    margelle blanche, eau de plus en plus foncee vers la partie profonde),
+    echelle et bouee rouge }
+  IC_PISCINE = 589;
   { Urgence : Compteur Geiger (GEIGER.PAS, compteurs GQ GMC) : boitier
     jaune avec son cadran a aiguille et le symbole du rayonnement }
   IC_GEIGER = 248;
@@ -487,6 +492,10 @@ Const
     pattern ; OB_STMOD : module .MOD ou .STM ouvert par lui. Numeros pris
     a l'ecart de la suite }
   IC_STRACKER = 475; OB_STMOD = 175;
+  { programme Linux (fichier ELF, sans extension le plus souvent, demande
+    230) : icone de programme ; ouvert dans une fenetre OS/2 (le noyau le
+    fait executer par la couche Linux ELFRUN.EXE). Numero pris a l'ecart }
+  OB_ELFPRG = 176;
   { Configuration du systeme : Son (SOUND.EXE, demande 174 : volume,
     egaliseur, sons du systeme, carte son) : haut-parleur gris et ondes
     bleues. Numero pris a l'ecart de la suite }
@@ -22850,6 +22859,20 @@ Begin
     End;
 End;
 
+{ programme Linux : les 4 premiers octets sont 7Fh 'E' 'L' 'F' }
+Function IsElfFile(Path : String) : Boolean;
+Var H, A : LongInt; B : Array[0..3] Of Byte;
+Begin
+  IsElfFile := False;
+  H := 0; A := 0;
+  If DosOpen(Z(Path), LongInt(@H), LongInt(@A), 0, 0, 1, $40, 0) <> 0 Then Exit;
+  A := 0;
+  B[0] := 0;
+  If DosRead(H, LongInt(@B), 4, LongInt(@A)) <> 0 Then A := 0;
+  Dummy := DosClose(H);
+  IsElfFile := (A = 4) And (B[0] = $7F) And (B[1] = Ord('E')) And (B[2] = Ord('L')) And (B[3] = Ord('F'));
+End;
+
 Procedure FileKind(S : String; IsDir : Boolean; Var Icon, Obj : LongInt);
 Var E : String;
 Begin
@@ -23012,6 +23035,12 @@ Begin
   Begin
     S := Copy(Ent(K)^.Key, 2, 255);
     FileKind(S, Ent(K)^.Key[1] = '0', Icon, Obj);
+    { fichier sans extension : programme Linux (ELF) ? }
+    If (Obj = OB_DATA) And (ExtOf(S) = '') And (Ent(K)^.Size >= 52) Then
+      If IsElfFile(Dir + S) Then
+      Begin
+        Icon := IC_PROGRAM; Obj := OB_ELFPRG;
+      End;
     { module de musique .MOD : Zero Scream Tracker (un source Modula-2
       .MOD garde son icone) }
     If (Obj <> OB_DIR) And (ExtOf(S) = 'MOD') And FileExists('C:\ST.EXE') Then
@@ -23348,7 +23377,7 @@ Begin
         G := GameGenre(It(K)^.Path);
         If G = 0 Then SortCat := 10 Else SortCat := G;
       End;
-    OB_EXE, OB_BATCH : SortCat := 10;
+    OB_EXE, OB_BATCH, OB_ELFPRG : SortCat := 10;
     OB_TEXT, OB_DATA : SortCat := 20;
     OB_HTML : SortCat := 21;
     OB_WORDDOC, OB_XLSDOC, OB_PROJDOC, OB_MDBDOC, OB_SLNDOC, OB_LGODOC : SortCat := 22;
@@ -23990,6 +24019,12 @@ Begin
           pieces et plans dans C:\CADBLOC) }
         If FileExists('C:\CADBLOC.EXE') Then
           Dummy := NewItem(V, IC_CADBLOC, OB_GAME, 'Cadre de Bloc', 'C:\CADBLOC.EXE');
+        { Piscine : vue aerienne de la piscine, proprietes (forme,
+          dimensions, temperature exterieure, pompe, thermopompe...), arbre
+          des entretiens (chlore, pH...) et consommation electrique
+          theorique (APPS/PISCINE.PAS ; exemples dans C:\PISCINE) }
+        If FileExists('C:\PISCINE.EXE') Then
+          Dummy := NewItem(V, IC_PISCINE, OB_GAME, 'Piscine', 'C:\PISCINE.EXE');
       End;
     VK_URGENCE :
       Begin
@@ -28150,6 +28185,34 @@ Begin
         GLn(Hps, X + 17, Y + 22, X + 29, Y + 22, CLR_WHITE);
         FBox(Hps, X + 18, Y + 23, X + 21, Y + 25, CLR_YELLOW, CLR_BLACK);
         FBox(Hps, X + 25, Y + 23, X + 28, Y + 25, CLR_YELLOW, CLR_BLACK);
+      End;
+    IC_PISCINE :
+      Begin
+        { piscine vue de dessus : terrasse grise, margelle blanche, eau
+          cyan puis bleue puis bleu fonce (partie profonde a droite),
+          vaguelettes blanches, echelle noire en haut a gauche et bouee
+          rouge et blanche sur l'eau }
+        FBox(Hps, X + 1, Y + 4, X + 30, Y + 27, CLR_PALEGRAY, CLR_DARKGRAY);
+        FBox(Hps, X + 3, Y + 6, X + 28, Y + 25, CLR_WHITE, CLR_DARKGRAY);
+        GBox(Hps, X + 5, Y + 8, X + 26, Y + 23, CLR_CYAN, DRO_FILL);
+        GBox(Hps, X + 15, Y + 8, X + 26, Y + 23, CLR_BLUE, DRO_FILL);
+        GBox(Hps, X + 22, Y + 8, X + 26, Y + 23, CLR_DARKBLUE, DRO_FILL);
+        GLn(Hps, X + 6, Y + 13, X + 8, Y + 14, CLR_WHITE);
+        GLn(Hps, X + 8, Y + 14, X + 10, Y + 13, CLR_WHITE);
+        GLn(Hps, X + 10, Y + 13, X + 12, Y + 14, CLR_WHITE);
+        GLn(Hps, X + 16, Y + 19, X + 18, Y + 20, CLR_WHITE);
+        GLn(Hps, X + 18, Y + 20, X + 20, Y + 19, CLR_WHITE);
+        GLn(Hps, X + 20, Y + 19, X + 22, Y + 20, CLR_WHITE);
+        GLn(Hps, X + 8, Y + 19, X + 8, Y + 27, CLR_BLACK);
+        GLn(Hps, X + 12, Y + 19, X + 12, Y + 27, CLR_BLACK);
+        GLn(Hps, X + 8, Y + 21, X + 12, Y + 21, CLR_BLACK);
+        GLn(Hps, X + 8, Y + 24, X + 12, Y + 24, CLR_BLACK);
+        GDisc(Hps, X + 19, Y + 12, 3, CLR_RED);
+        GDisc(Hps, X + 19, Y + 12, 1, CLR_BLUE);
+        GLn(Hps, X + 16, Y + 12, X + 16, Y + 12, CLR_WHITE);
+        GLn(Hps, X + 22, Y + 12, X + 22, Y + 12, CLR_WHITE);
+        GLn(Hps, X + 19, Y + 9, X + 19, Y + 9, CLR_WHITE);
+        GLn(Hps, X + 19, Y + 15, X + 19, Y + 15, CLR_WHITE);
       End;
     IC_GEIGER :
       Begin
@@ -32941,6 +33004,13 @@ Begin
       { reglages du carnet Parametres de l'objet (session, parametres DOS) }
       Else RunPgmObj(K);
     OB_BATCH : RunProgram(Comspec, '/C ' + It(K)^.Path, DirOf(It(K)^.Path), True);
+    { programme Linux : CMD /C programme & PAUSE dans une fenetre OS/2 }
+    OB_ELFPRG :
+      Begin
+        RunArgs := '/C ' + QArg(It(K)^.Path) + ' & PAUSE';
+        RunWindowOf(Comspec, It(K)^.Name, DirOf(It(K)^.Path));
+        RunArgs := '';
+      End;
     OB_DATA : OpenViewer(It(K)^.Path);
     OB_TEMPLATES : OpenFolder(VK_TEMPL, '', 'Mod'#138'les');
     OB_SETUP : OpenFolder(VK_SETUP, '', 'Configuration du syst'#138'me');

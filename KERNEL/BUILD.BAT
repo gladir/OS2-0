@@ -102,6 +102,12 @@ REM CloneDRAW : modeles de briques en 3D (LDraw .LDR, .MPD, pieces .DAT),
 REM dossier Loisirs ; pieces et plans IMAGE\CADBLOC dans C:\CADBLOC (plus bas)
 ..\BUILD\OS2PC -Q ..\APPS\CADBLOC.PAS ..\BUILD\CD\CADBLOC.EXE
 IF ERRORLEVEL 1 GOTO ERREUR
+REM Piscine (APPS\PISCINE.PAS) : vue aerienne de la piscine, proprietes
+REM (forme, dimensions, temperature exterieure, pompe, thermopompe...), arbre
+REM des entretiens (chlore, pH...) et consommation electrique theorique
+REM (fichier .PSC), dossier Loisirs ; exemples IMAGE\PISCINE dans C:\PISCINE
+..\BUILD\OS2PC -Q ..\APPS\PISCINE.PAS ..\BUILD\CD\PISCINE.EXE
+IF ERRORLEVEL 1 GOTO ERREUR
 REM AutraCAD (APPS\AUTRACAD.PAS), portage d'AUTOCAD.PAS du depot CloneDRAW :
 REM dessin assiste par ordinateur en 2D (DWG, DXF, SVG, Visio, AutoLISP),
 REM dossier Productivite ; dessins d'exemple IMAGE\AUTRACAD dans C:\AUTRACAD
@@ -151,8 +157,10 @@ COPY ..\IMAGE\EXEMPLES\*.GAT ..\BUILD\CD > NUL
 COPY ..\IMAGE\EXEMPLES\*.PDF ..\BUILD\CD > NUL
 COPY ..\IMAGE\EXEMPLES\*.XLC ..\BUILD\CD > NUL
 COPY ..\IMAGE\EXEMPLES\REVE.TXT ..\BUILD\CD > NUL
-REM exemples de Pascal Developer : 55 programmes Pascal commentes (IMAGE\PASCAL)
+REM exemples de Pascal Developer : 57 programmes Pascal commentes (IMAGE\PASCAL)
 REM dans C:\PASCAL, listes par Fichier -> Exemples de PASDEV.EXE
+REM (demande 238) 56LINUX.PAS et 57LNXCRT.PAS : programmes pour Linux, a compiler
+REM par OS2PC -CLINUX32 ou -CLINUX64 (ELF sans extension, lance par ELFRUN)
 IF NOT EXIST ..\BUILD\CD\PASCAL\NUL MD ..\BUILD\CD\PASCAL
 COPY ..\IMAGE\PASCAL\*.PAS ..\BUILD\CD\PASCAL > NUL
 ECHO == Bibliotheques DOSCALLS.DLL, FKA.DLL, HPFS.IFS, NTFS.IFS, VIOCALLS.DLL, MOUCALLS.DLL, NLS.DLL, KBDCALLS.DLL, MONCALLS.DLL, MSG.DLL, NAMPIPES.DLL, SESMGR.DLL, QUECALLS.DLL, SPOOLCP.DLL, RMINFO.DLL, OS2SM.DLL, HELPMGR.DLL, LIBUNI.DLL, PMDRAG.DLL, PMWIN.DLL, PMGPI.DLL, PMMERGE.DLL, PMPIC.DLL, PMSHAPI.DLL, PMSPL.DLL, PMVIOP.DLL, API16.DLL, PMWP.DLL et PMCTLS.DLL
@@ -534,6 +542,10 @@ REM Dossier Loisirs : Cadre de Bloc (CADBLOC.PAS) : pieces (.DAT, PARTS.LST),
 REM couleurs LDCONFIG.LDR et plans de montage IMAGE\CADBLOC dans C:\CADBLOC
 IF NOT EXIST ..\BUILD\CD\CADBLOC\NUL MD ..\BUILD\CD\CADBLOC
 COPY ..\IMAGE\CADBLOC\*.* ..\BUILD\CD\CADBLOC > NUL
+REM Dossier Loisirs : Piscine (PISCINE.PAS) : piscines d'exemple (.PSC)
+REM IMAGE\PISCINE dans C:\PISCINE
+IF NOT EXIST ..\BUILD\CD\PISCINE\NUL MD ..\BUILD\CD\PISCINE
+COPY ..\IMAGE\PISCINE\*.PSC ..\BUILD\CD\PISCINE > NUL
 REM Dossier Productivite : AutraCAD (AUTRACAD.PAS) : dessins d'exemple (.DWG)
 REM IMAGE\AUTRACAD dans C:\AUTRACAD
 IF NOT EXIST ..\BUILD\CD\AUTRACAD\NUL MD ..\BUILD\CD\AUTRACAD
@@ -770,6 +782,8 @@ REM Dossier Developer Kit : Zero Turbo C++ (TC.PAS de la racine, compile par
 REM la boucle des *.PAS ; demande 228), EDI texte a la facon de Turbo C++ 3.0
 REM qui compile avec CPPC.EXE --turbocpp (cibles DOS, Windows et OS/2) ;
 REM exemples IMAGE\TCPP dans C:\TCPP
+REM demande 237 : cibles Linux 32 et 64 bits (CPPC /T:LINUX32, /T:LINUX64),
+REM exemples LINUX.CPP et LINUXARG.CPP
 IF NOT EXIST ..\BUILD\CD\TCPP\NUL MD ..\BUILD\CD\TCPP
 COPY ..\IMAGE\TCPP\*.* ..\BUILD\CD\TCPP > NUL
 REM Dossier Developer Kit : RUSTC (RUSTC.PAS de la racine), compilateur Rust
@@ -1060,6 +1074,9 @@ COPY ..\BUILD\CD\123\*.* ..\BUILD\CDINST\123 > NUL
 REM modules d'exemple de Zero Scream Tracker (C:\ST)
 IF NOT EXIST ..\BUILD\CDINST\ST\NUL MD ..\BUILD\CDINST\ST
 COPY ..\BUILD\CD\ST\*.* ..\BUILD\CDINST\ST > NUL
+REM piscines d'exemple de Piscine (C:\PISCINE)
+IF NOT EXIST ..\BUILD\CDINST\PISCINE\NUL MD ..\BUILD\CDINST\PISCINE
+COPY ..\BUILD\CD\PISCINE\*.* ..\BUILD\CDINST\PISCINE > NUL
 REM bases, index, rapports et programmes d'exemple de Zero dBASE (C:\DBASE)
 IF NOT EXIST ..\BUILD\CDINST\DBASE\NUL MD ..\BUILD\CDINST\DBASE
 COPY ..\BUILD\CD\DBASE\*.* ..\BUILD\CDINST\DBASE > NUL

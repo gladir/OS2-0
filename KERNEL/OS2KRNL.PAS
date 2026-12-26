@@ -144,6 +144,7 @@ Const
   MaxFiles      = 128;
   MaxFinds      = 64;
   MaxProcs      = 64;
+  MaxKa         = 48;    { alias de touches de CMD.EXE (KrnTaskCtl 125) }
   MaxTasks      = 128;         { taches (fils d'execution) ; la 0 est le noyau }
   MaxSess       = 16;          { sessions (ecran et clavier) }
   MaxPBlk       = 2304;        { blocs de memoire physique des processus }
@@ -348,12 +349,23 @@ Var
   MonKV, MonKX, MonKT : Array[0..63] Of LongInt;   { frappes pour les moniteurs }
   MonKHead, MonKTail : LongInt;
   KbdShift, KbdCtrl, KbdAlt, KbdCaps, KbdNum, KbdE0 : Boolean;
-  History          : Array[0..15] Of String[127];
+  { demande 234 : 64 lignes (16 avant) ; HISTORY de CMD.EXE les lit,
+    en ajoute et les efface par KrnTaskCtl 98 }
+  History          : Array[0..63] Of String[127];
   HistCount        : LongInt;
   HistOn           : Boolean;       { KEYS ON : rappel par les fleches }
   HistLast         : String[127];   { derniere ligne (F3, meme KEYS OFF) }
   KbdLastXt        : LongInt;       { etat des touches de la derniere touche
                                       rendue par GetKey (Maj+Tab) }
+  { demande 236 : alias de touches de CMD.EXE (ALIAS @F5=texte, facon
+    4DOS ; KrnTaskCtl 125) : processus (indice et PID unique), touche
+    (1 a 12 : F1 a F12, +12 Maj, +24 Ctrl, +36 Alt ; +256 : executer tout
+    de suite, @@) et texte ; ligne tapee gardee par un @@ (rendue a la
+    ligne suivante du meme processus) }
+  KaPid, KaSer, KaKey : Array[0..MaxKa - 1] Of LongInt;
+  KaText           : Array[0..MaxKa - 1] Of String[250];
+  KaPend           : String[250];
+  KaPendSer        : LongInt;
   LineBuf          : String;
   LinePos          : LongInt;       { prochain caractere a rendre par ReadFile }
   LineReady        : Boolean;
@@ -383,6 +395,8 @@ Var
   Files            : Array[0..MaxFiles - 1] Of TOpenFile;
   Finds            : Array[0..MaxFinds - 1] Of TFind;
   RamFiles         : Array[0..MaxRamFiles - 1] Of TRamFile;
+  RamTop           : LongInt;       { demande 236 : cases 0 a RamTop - 1
+                                      seules occupees un jour (RamNew) }
   LastError        : LongInt;
 
   { Processus }
@@ -586,22 +600,20 @@ Begin
   end;
 End;
 
-{ Chaine ASCIIZ (adresse lineaire) -> chaine Pascal }
+{ Chaine ASCIIZ (adresse lineaire) -> chaine Pascal. Demande 236 : la
+  longueur est cherchee d'abord, puis les octets sont recopies d'un bloc
+  (MoveMem) ; avant, chaque caractere passait par une concatenation de
+  chaines du runtime (S := S + Chr(C)), et PStr etait le premier poste du
+  noyau pendant un fichier de commandes de CMD.EXE (variables
+  d'environnement, noms de fichiers) }
 Function PStr(A : LongInt) : String;
-Var S : String; N : LongInt; C : LongInt;
+Var S : String; N : LongInt;
 Begin
-  S := '';
+  N := 0;
   If A <> 0 Then
-  Begin
-    N := 0;
-    C := Mem[0:A];
-    While (C <> 0) And (N < 255) Do
-    Begin
-      S := S + Chr(C);
-      Inc(N);
-      C := Mem[0:A + N];
-    End;
-  End;
+    While (N < 254) And (Mem[0:A + N] <> 0) Do Inc(N);   { 254 : comme le runtime }
+  S[0] := Chr(N);
+  If N > 0 Then MoveMem(A, LongInt(@S[1]), N);
   PStr := S;
 End;
 
@@ -1579,6 +1591,7 @@ Function W16Ctl(Op, P1, P2, P3 : LongInt) : LongInt; Forward;
 Procedure W16Kill(Pid : LongInt); Forward;
 Function W16IsWin(Buf, Size : LongInt) : Boolean; Forward;
 Function W16Launch(Path, CmdLine : String) : LongInt; Forward;
+Function ElfLaunch(Path, CmdLine : String) : LongInt; Forward;
 Function NeFlat(Sel, Ofs : LongInt) : LongInt; Forward;
 Function GetLogicalDrives : LongInt; Forward;
 
@@ -2745,8 +2758,15 @@ Begin
   KbdDeadN := 0; KbdDeadCh := 0; KbdDeadOut := 0;
   KbdTypematic := $010B;               { 500 ms, 10,9 car./s (BIOS) }
   HistOn := True; HistLast := '';
+  For N := 0 To MaxKa - 1 Do KaPid[N] := -1;
+  KaPend := ''; KaPendSer := 0;
   KbdHead := 0; KbdTail := 0;
-  KbdState := 0; KbdMode := 0; KbdE1 := 0;
+  { demande 244 : Verr num, Verr maj et Arret defil repris de la zone de
+    donnees du BIOS (0:417h, bits 4 a 6, meme place que dans fsState) ;
+    avant, l'etat partait toujours a zero : le BIOS (VirtualBox...) avait
+    allume Verr num, le voyant restait allume, mais le pave numerique
+    rendait Debut, fleches, Pg.prec... au lieu des chiffres }
+  KbdState := Mem[0:$417] And $70; KbdMode := 0; KbdE1 := 0;
   KbdMonOn := False; KbdMonPid := 0; MonKHead := 0; MonKTail := 0;
   KbdSyncFlags;
   N := 0;
@@ -2755,6 +2775,11 @@ Begin
     X := Port[$60];
     Inc(N);
   End;
+  { voyants envoyes au clavier : la machine virtuelle (VirtualBox) compare
+    ensuite l'etat de l'invite a celui du clavier de l'hote et le
+    resynchronise (elle envoie elle-meme Verr num si besoin) ; les accuses
+    de reception (FAh) sont ecartes par KbdScanIn }
+  KbdLeds;
 End;
 
 Function KeyAvail : Boolean;
@@ -2785,6 +2810,120 @@ Begin
   GetKey := V;
 End;
 
+{ Ajouter une ligne a l'historique des commandes (rappel par les fleches
+  haut et bas) : une ligne egale a la derniere n'est pas gardee deux fois ;
+  au-dela de 64 lignes, la plus ancienne sort. ReadLine (KEYS ON) et
+  HISTORY /A et /R de CMD.EXE (KrnTaskCtl 98, P1 = -2) s'en servent. }
+Procedure HistAdd(S : String);
+Var I : LongInt;
+Begin
+  If Length(S) > 127 Then S := Copy(S, 1, 127);
+  If (S = '') Or ((HistCount > 0) And (History[HistCount - 1] = S)) Then Exit;
+  If HistCount = 64 Then
+  Begin
+    For I := 0 To 62 Do History[I] := History[I + 1];
+    HistCount := 63;
+  End;
+  History[HistCount] := S;
+  Inc(HistCount);
+End;
+
+{ Demande 236 : alias de touches de CMD.EXE (ALIAS @F5=texte, @@F5=
+  commande executee tout de suite, @Alt-F5, @Ctrl-F5, @Shift-F5 ; comme
+  4DOS). CMD inscrit ses touches par KrnTaskCtl 125 ; ReadLine les
+  reconnait seulement pour un processus qui a la completion par Tab
+  (l'invite de CMD, KrnTaskCtl 124). Une case vaut tant que son processus
+  vit (meme indice et meme PID unique) : celles d'un processus termine
+  sont reprises. }
+Function KaLive(I : LongInt) : Boolean;
+Begin
+  KaLive := (KaPid[I] >= 0) And (KaPid[I] < MaxProcs) And Procs[KaPid[I]].Used And
+            (Procs[KaPid[I]].Serial = KaSer[I]);
+End;
+
+{ touche de fonction -> numero d'alias de touche (0 : autre touche). Plein
+  ecran : code de balayage brut (3Bh-44h, 57h, 58h) et etat des touches
+  dans Xt (1/2 Maj, 4 Ctrl, 8 Alt) ; fenetre OS/2 : de meme (PMVIOP rend
+  le code brut et l'etat) ; codes etendus du BIOS (54h-71h, 85h-8Ch)
+  acceptes aussi }
+Function KaKeyOf(Sc, Xt : LongInt) : LongInt;
+Var N, M : LongInt;
+Begin
+  N := 0; M := -1;
+  Case Sc Of
+    $3B..$44 : N := Sc - $3A;
+    $57 : N := 11;
+    $58 : N := 12;
+    $54..$5D : Begin N := Sc - $53; M := 1; End;
+    $5E..$67 : Begin N := Sc - $5D; M := 2; End;
+    $68..$71 : Begin N := Sc - $67; M := 3; End;
+    $85, $86 : Begin N := Sc - $85 + 11; M := 0; End;
+    $87, $88 : Begin N := Sc - $87 + 11; M := 1; End;
+    $89, $8A : Begin N := Sc - $89 + 11; M := 2; End;
+    $8B, $8C : Begin N := Sc - $8B + 11; M := 3; End;
+  End;
+  If (N > 0) And (M < 0) Then
+  Begin
+    If (Xt And 8) <> 0 Then M := 3
+    Else If (Xt And 4) <> 0 Then M := 2
+    Else If (Xt And 3) <> 0 Then M := 1
+    Else M := 0;
+  End;
+  If N > 0 Then KaKeyOf := N + 12 * M Else KaKeyOf := 0;
+End;
+
+{ case de la touche K (1 a 48) du processus courant, ou -1 }
+Function KaFind(K : LongInt) : LongInt;
+Var I : LongInt;
+Begin
+  KaFind := -1;
+  If (K <= 0) Or (CurProc < 0) Then Exit;
+  For I := 0 To MaxKa - 1 Do
+    If (KaPid[I] = CurProc) And ((KaKey[I] And 255) = K) And KaLive(I) Then
+    Begin
+      KaFind := I;
+      Exit;
+    End;
+End;
+
+{ KrnTaskCtl 125 : P1 = touche (1 a 48), P2 = texte ASCIIZ (0 : retirer
+  la touche), P3 bit 0 = executer tout de suite (@@) ; P1 = -1 : retirer
+  toutes les touches du processus courant. Rend 1, ou 0 (table pleine) }
+Function KaSet(K, PText, Flags : LongInt) : LongInt;
+Var I, F : LongInt;
+Begin
+  KaSet := 0;
+  If CurProc < 0 Then Exit;
+  If K = -1 Then
+  Begin
+    For I := 0 To MaxKa - 1 Do
+      If KaPid[I] = CurProc Then KaPid[I] := -1;
+    KaSet := 1;
+    Exit;
+  End;
+  If (K < 1) Or (K > 48) Then Exit;
+  I := KaFind(K);
+  If PText = 0 Then
+  Begin
+    If I >= 0 Then KaPid[I] := -1;
+    KaSet := 1;
+    Exit;
+  End;
+  If I < 0 Then
+  Begin
+    F := 0;
+    While (F < MaxKa) And KaLive(F) Do Inc(F);
+    If F >= MaxKa Then Exit;
+    I := F;
+  End;
+  KaPid[I] := CurProc;
+  KaSer[I] := Procs[CurProc].Serial;
+  KaKey[I] := K;
+  If (Flags And 1) <> 0 Then KaKey[I] := K + 256;
+  KaText[I] := Copy(PStr(PText), 1, 250);
+  KaSet := 1;
+End;
+
 { Completion par Tab : partie 11 (apres FindClose) }
 Function TabNext(Dir, Pfx, Cur : String; Back : Boolean; Var IsD : Boolean; Var N : LongInt) : String; Forward;
 
@@ -2802,11 +2941,16 @@ Function TabNext(Dir, Pfx, Cur : String; Back : Boolean; Var IsD : Boolean; Var 
   guillemets. Quand il n'y a qu'un nom, le Tab suivant repart du mot
   (un repertoire complete : son contenu). Toute autre touche arrete le
   defilement. Le texte apres le curseur est garde. Sans KrnTaskCtl 124,
-  Tab est ignore comme avant. }
+  Tab est ignore comme avant.
+  Demande 236 : pour ce meme processus, une touche de fonction inscrite
+  par ALIAS @F5=texte (KaSet) insere son texte au curseur ; avec @@F5, le
+  texte remplace la ligne et part tout de suite (comme Entree, sans aller
+  dans l'historique) ; la ligne qui etait tapee revient a la ligne
+  suivante (KaPend). Les alias de touches passent avant F3. }
 Procedure ReadLine(Var S : String);
 Var
-  K, Ch, Sc, Pos, I, StartRow, StartCol, HistIdx, OldLen, EPos : LongInt;
-  Echo, ET : String; SerEcho : Boolean;
+  K, Ch, Sc, Pos, I, StartRow, StartCol, HistIdx, OldLen, EPos, KI : LongInt;
+  Echo, ET : String; SerEcho, NoHist : Boolean;
   TabOk, TabOn, IsTab, Back, InQ, IsD : Boolean; TabW, TabN : LongInt;
   TabDir, TabPfx, TabCur, W : String;
 
@@ -2876,6 +3020,14 @@ Begin
   TabOk := False;
   If CurProc >= 0 Then TabOk := Procs[CurProc].TabComp;
   TabOn := False; TabW := 1; TabDir := ''; TabPfx := ''; TabCur := '';
+  NoHist := False;
+  { ligne tapee avant un alias de touche @@ : elle revient }
+  If TabOk And (KaPendSer <> 0) And (KaPendSer = Procs[CurProc].Serial) Then
+  Begin
+    S := KaPend; Pos := Length(S);
+    KaPend := ''; KaPendSer := 0;
+    Redraw;
+  End;
   Repeat
     K := GetKey;
     Ch := K And $FF;
@@ -2944,6 +3096,30 @@ Begin
     End
     Else If Ch = 0 Then
     Begin
+      KI := -1;
+      If TabOk Then KI := KaFind(KaKeyOf(Sc, KbdLastXt));
+      If KI >= 0 Then
+      Begin
+        If (KaKey[KI] And 256) <> 0 Then
+        Begin
+          { @@ : executer tout de suite }
+          If S <> '' Then
+          Begin
+            KaPend := S; KaPendSer := Procs[CurProc].Serial;
+          End;
+          S := KaText[KI]; Pos := Length(S);
+          NoHist := True;
+          Redraw;
+          Break;
+        End;
+        If Length(S) + Length(KaText[KI]) <= 250 Then
+        Begin
+          Insert(KaText[KI], S, Pos + 1);
+          Pos := Pos + Length(KaText[KI]);
+          Redraw;
+        End;
+      End
+      Else
       Case Sc Of
         $4B : If Pos > 0 Then Begin Dec(Pos); Redraw End;               { gauche }
         $4D : If Pos < Length(S) Then Begin Inc(Pos); Redraw End;       { droite }
@@ -2984,17 +3160,8 @@ Begin
   If Not SerEcho Then
     For I := 1 To Length(S) Do SerialPut(S[I]);
   ConPutS(#13#10);
-  If (S <> '') And (S[1] <> #26) Then HistLast := S;
-  If (S <> '') And (S[1] <> #26) And HistOn And ((HistCount = 0) Or (History[HistCount - 1] <> S)) Then
-  Begin
-    If HistCount = 16 Then
-    Begin
-      For I := 0 To 14 Do History[I] := History[I + 1];
-      HistCount := 15;
-    End;
-    History[HistCount] := S;
-    Inc(HistCount);
-  End;
+  If (S <> '') And (S[1] <> #26) And Not NoHist Then HistLast := S;
+  If (S <> '') And (S[1] <> #26) And HistOn And Not NoHist Then HistAdd(S);
 End;
 
 { ==================================================================== }
@@ -5734,12 +5901,16 @@ Begin
 End;
 
 { Disque virtuel : chercher une entree par chemin complet }
+{ demande 236 : RamFind est appelee pour chaque entree d'un repertoire du
+  CD-ROM (FindStep : entree masquee par le disque virtuel ?) ; seules les
+  cases deja prises un jour sont parcourues (RamTop), et la longueur est
+  comparee avant la chaine }
 Function RamFind(Path : String) : LongInt;
 Var I : LongInt;
 Begin
   RamFind := -1;
-  For I := 0 To MaxRamFiles - 1 Do
-    If RamFiles[I].Used And (RamFiles[I].Path = Path) Then
+  For I := 0 To RamTop - 1 Do
+    If RamFiles[I].Used And (Length(RamFiles[I].Path) = Length(Path)) And (RamFiles[I].Path = Path) Then
     Begin
       RamFind := I;
       Exit;
@@ -5754,6 +5925,7 @@ Begin
     If Not RamFiles[I].Used Then
     Begin
       RamFiles[I].Used := True;
+      If I >= RamTop Then RamTop := I + 1;
       RamFiles[I].Deleted := False;
       RamFiles[I].Path := Path;
       RamFiles[I].Attr := Attr;
@@ -7337,24 +7509,43 @@ Begin
   GetEnvironmentStringsA := LongInt(@EnvBlock);
 End;
 
+{ L'entree de l'environnement qui commence en P s'appelle-t-elle U (nom
+  deja en majuscules, sans =) ? Comparaison octet par octet, majuscules
+  et minuscules confondues (demande 236 : sans copier l'entree dans une
+  chaine ni la mettre en majuscules) }
+Function EnvIsName(P : LongInt; Const U : String) : Boolean;
+Var I, C : LongInt;
+Begin
+  EnvIsName := False;
+  For I := 1 To Length(U) Do
+  Begin
+    If P + I > EnvSize Then Exit;
+    C := EnvBlock[P + I - 1];
+    If (C >= 97) And (C <= 122) Then C := C - 32;
+    If C <> Ord(U[I]) Then Exit;
+  End;
+  EnvIsName := (P + Length(U) < EnvSize) And (EnvBlock[P + Length(U)] = Ord('='));
+End;
+
 { Chercher NOM= dans l'environnement ; rend l'adresse de la valeur ou 0 }
 Function EnvFind(Name : String) : LongInt;
-Var P, Q : LongInt; S : String;
+Var P : LongInt; U : String;
 Begin
   EnvFind := 0;
+  { un nom avec = ne designe aucune variable (le nom va jusqu'au premier =) }
+  If Pos('=', Name) > 0 Then Exit;
+  U := UpStr(Name);
   P := 0;
   While (P < EnvSize) And (EnvBlock[P] <> 0) Do
   Begin
-    S := PStr(LongInt(@EnvBlock) + P);
-    Q := Pos('=', S);
-    If (Q > 0) And (UpStr(Copy(S, 1, Q - 1)) = UpStr(Name)) Then
+    If EnvIsName(P, U) Then
     Begin
-      EnvFind := LongInt(@EnvBlock) + P + Q;
+      EnvFind := LongInt(@EnvBlock) + P + Length(U) + 1;
       Exit;
     End;
-    P := P + Length(S) + 1;
-    { une variable de plus de 255 caracteres }
-    While (P < EnvSize) And (EnvBlock[P - 1] <> 0) Do Inc(P);
+    { entree suivante (meme de plus de 255 caracteres) }
+    While (P < EnvSize) And (EnvBlock[P] <> 0) Do Inc(P);
+    Inc(P);
   End;
 End;
 
@@ -7385,14 +7576,16 @@ Begin
   { copies locales : les parametres peuvent designer l'anneau des
     resultats de fonctions chaine du runtime }
   Name := AName; Value := AValue;
-  { retirer l'ancienne valeur }
+  { retirer l'ancienne valeur (demande 236 : comparaison par EnvIsName,
+    longueur exacte de l'entree, meme au-dela de 255 caracteres) }
+  S := UpStr(Name);
   P := 0;
   While (P < EnvSize) And (EnvBlock[P] <> 0) Do
   Begin
-    S := PStr(LongInt(@EnvBlock) + P);
-    L := Length(S) + 1;
-    Q := Pos('=', S);
-    If (Q > 0) And (UpStr(Copy(S, 1, Q - 1)) = UpStr(Name)) Then
+    Q := P;
+    While (Q < EnvSize) And (EnvBlock[Q] <> 0) Do Inc(Q);
+    L := Q - P + 1;
+    If (Pos('=', S) = 0) And EnvIsName(P, S) Then
     Begin
       MoveMem(LongInt(@EnvBlock) + P + L, LongInt(@EnvBlock) + P, EnvSize - P - L);
       EnvSize := EnvSize - L;
@@ -10447,6 +10640,7 @@ Type
     Size     : LongInt;
     NExp, Funcs, Names, Ords : LongInt;
     OrdBase, NFunc : LongInt;   { base des ordinaux, entrees de l'EAT }
+    Stamp    : LongInt;         { date et taille du fichier (DLL du repertoire d'un programme) }
   End;
 
   TModArr = Array[0..4095] Of TModule;
@@ -10456,6 +10650,8 @@ Var
   Mods      : PModArr;          { table des modules (tas du noyau) }
   ModCap    : LongInt;          { nombre d'entrees de la table }
   EntryTmp  : LongInt;
+  EntryHnd  : LongInt;          { instance (base) passee au point d'entree }
+  ProgLibDir : String;          { repertoire du programme dont on lie les DLL }
 
 { Entree libre de la table des modules (la table est doublee si elle est
   pleine) ; -1 si le tas du noyau est epuise }
@@ -10584,16 +10780,28 @@ End;
   (mot de controle, indicateurs) est donc garde (FNSTENV, sur la pile),
   les indicateurs effaces (FNCLEX) pendant l'initialisation, puis tout
   est rendu (FLDENV) : la DLL ne change plus le mot de controle du fil. }
-Procedure CallEntry(E : LongInt);
+{ Point d'entree d'une DLL PE : appele comme sous Windows,
+  DllEntryPoint(instance, DLL_PROCESS_ATTACH, 0). Une DLL d'OS2PC ignore
+  les arguments et rend par un simple RET ; une DLL de CPPC ou de Windows
+  (stdcall) les depile (RET 12) : ESP est remis par EBP, que toutes les
+  conventions conservent (demande 229). }
+Procedure CallEntry(E, H : LongInt);
 Begin
   EntryTmp := E;
+  EntryHnd := H;
   asm
     pushad
     sub esp,28
     db 0D9h,34h,24h       { fnstenv [esp] }
     db 0DBh,0E2h          { fnclex }
+    db 089h,0E5h          { mov ebp,esp }
+    db 06Ah,000h          { push 0 (reserve) }
+    db 06Ah,001h          { push 1 (DLL_PROCESS_ATTACH) }
+    mov ecx,EntryHnd
+    db 051h               { push ecx (instance) }
     mov eax,EntryTmp
     call eax
+    db 089h,0ECh          { mov esp,ebp }
     db 0DBh,0E2h          { fnclex }
     db 0D9h,24h,24h       { fldenv [esp] }
     add esp,28
@@ -10602,6 +10810,47 @@ Begin
 End;
 
 Function LoadModule(Name : String) : LongInt; Forward;
+
+{ Empreinte d'un fichier : date et heure DOS melangees a la taille ; 0 si
+  le fichier ne s'ouvre pas }
+Function ModStamp(Path : String) : LongInt;
+Var Z : Array[0..255] Of Char; H, F, I, T : LongInt;
+Begin
+  ModStamp := 0;
+  For I := 1 To Length(Path) Do Z[I - 1] := Path[I];
+  Z[Length(Path)] := #0;
+  H := CreateFileA(LongInt(@Z), LongInt($80000000), 3, 0, 3, 0, 0);
+  If H = -1 Then Exit;
+  F := FileSlot(H);
+  If F >= 0 Then
+  Begin
+    T := Files[F].Time;
+    If Files[F].IsRam Then T := RamFiles[Files[F].RamIdx].Time;
+    If Files[F].IsIfs Then T := MemL[0:LongInt(@Files[F].Sffsi) + 16];
+    T := T Xor (FileSizeOf(F) * 31);
+    If T = 0 Then T := 1;
+    ModStamp := T;
+  End;
+  CloseHandle(H);
+End;
+
+{ DLL d'un programme (chargee de son repertoire) recompilee depuis son
+  chargement, par exemple par CPPC /DLL dans Zero Turbo C++ : l'ancienne
+  copie garde sa memoire (des processus l'utilisent peut-etre encore) mais
+  perd son nom ; la nouvelle sera chargee (demande 229) }
+Procedure RefreshProgDll(Name : String);
+Var M, S : LongInt;
+Begin
+  If ProgLibDir = '' Then Exit;
+  M := FindModule(Name);
+  If M < 0 Then Exit;
+  If Mods^[M].Stamp = 0 Then Exit;
+  If UpStr(Copy(Mods^[M].Path, 1, Length(ProgLibDir))) <> UpStr(ProgLibDir) Then Exit;
+  S := ModStamp(Mods^[M].Path);
+  If (S = 0) Or (S = Mods^[M].Stamp) Then Exit;
+  KLog(Mods^[M].Name + ' a chang' + #130 + ' sur le disque : nouvelle copie charg' + #130 + 'e.');
+  Mods^[M].Name := '~' + Copy(Mods^[M].Name, 1, 62);
+End;
 
 { Adresse d'une importation : couche de base du noyau, puis DLL nommee.
   W32GUI.DLL (fenetre et dessin Win32 de l'unite Graph d'OS2PC) passe
@@ -10646,6 +10895,9 @@ Begin
   Else
   Begin
     Dirs := LibPath + ';C:\;C:\DLL';
+    { comme Windows : d'abord le repertoire du programme qu'on charge
+      (une DLL livree avec lui, ex. produite par CPPC /DLL, demande 229) }
+    If ProgLibDir <> '' Then Dirs := ProgLibDir + ';' + Dirs;
     P := EnvFind('PATH');
     If P <> 0 Then Dirs := Dirs + ';' + PStr(P);
     While (Dirs <> '') And (Res = '') Do
@@ -10798,6 +11050,9 @@ Begin
   Mods^[M].Used := True;
   Mods^[M].Name := UpStr(BaseName(Path));
   Mods^[M].Path := Path;
+  Mods^[M].Stamp := 0;
+  If ProgLibDir <> '' Then
+    If UpStr(Copy(Path, 1, Length(ProgLibDir))) = UpStr(ProgLibDir) Then Mods^[M].Stamp := ModStamp(Path);
   Mods^[M].Base := Base;
   Mods^[M].Size := ImgSize;
   Mods^[M].NExp := 0;
@@ -10853,7 +11108,7 @@ Begin
   Begin
     If CurProc >= 0 Then SaveFilter := Procs[CurProc].Filter Else SaveFilter := ExcFilter;
     SaveProc := CurProc;
-    CallEntry(Base + Entry);
+    CallEntry(Base + Entry, Base);
     If SaveProc >= 0 Then Procs[SaveProc].Filter := SaveFilter Else ExcFilter := SaveFilter;
   End;
   LastError := 0;
@@ -10867,7 +11122,7 @@ Var
   Buf, Size, Pe, Opt, NSect, OptSize, Base, ImgSize, HdrSize, Entry : LongInt;
   Total, Phys, PhysSize, Pid, I, Sec, VSize, VAddr, RawSize, RawPtr, N : LongInt;
   ImpRva, Desc, Thunks, Iat, J, V, Adr, StkSz, PtA : LongInt;
-  RelRva, RelSz, RelPos, RelEnd, RelPage, RelBlk, Delta : LongInt;
+  RelRva, RelSz, RelPos, RelEnd, RelPage, RelBlk, Delta, Sl : LongInt;
   Nm : String;
 Begin
   LoadProgram := -1;
@@ -10886,6 +11141,16 @@ Begin
   Buf := ExeUnpack(Buf, Size);
   If Buf = 0 Then Exit;
   LastError := ErrBadFormat;
+  { programme Linux (ELF, 7Fh 'ELF') : la couche Linux ELFRUN.EXE (partie
+    13h) l'execute ; toutes les facons de lancer un programme (CMD, Bash,
+    North Commander, Explorateur, DosExecPgm) en profitent }
+  If (Size >= 4) And (Mem[0:Buf] = $7F) And (Mem[0:Buf + 1] = $45) And
+     (Mem[0:Buf + 2] = $4C) And (Mem[0:Buf + 3] = $46) Then
+  Begin
+    KFree(Buf);
+    LoadProgram := ElfLaunch(Path, CmdLine);
+    Exit;
+  End;
   { programme 16 bits d'OS/2 1.x (NE) }
   If NeIsOs2(Buf, Size) <> 0 Then
   Begin
@@ -11029,18 +11294,24 @@ Begin
   { liaison des importations par nom }
   If ImpRva <> 0 Then
   Begin
+    ProgLibDir := FullPath(Path);
+    Sl := Length(ProgLibDir);
+    While (Sl > 0) And (ProgLibDir[Sl] <> '\') Do Dec(Sl);
+    ProgLibDir := Copy(ProgLibDir, 1, Sl);
     Desc := Phys + ImpRva;
     While MemL[0:Desc + 12] <> 0 Do
     Begin
       Thunks := MemL[0:Desc];
       Iat := MemL[0:Desc + 16];
       If Thunks = 0 Then Thunks := Iat;
+      RefreshProgDll(PStr(Phys + MemL[0:Desc + 12]));
       J := 0;
       V := MemL[0:Phys + Thunks];
       While V <> 0 Do
       Begin
         If V < 0 Then
         Begin
+          ProgLibDir := '';
           ConPutLn('SYS0191: importation par ordinal non prise en charge.');
           PFree(Phys);
           PtFree(PtA);
@@ -11050,6 +11321,7 @@ Begin
         Adr := ResolveImport(PStr(Phys + MemL[0:Desc + 12]), Nm);
         If Adr = 0 Then
         Begin
+          ProgLibDir := '';
           ConPutLn('SYS0191: ' + Nm + ' introuvable dans ' +
                    PStr(Phys + MemL[0:Desc + 12]) + ' (' + Path + ').');
           LastError := 127;
@@ -11063,6 +11335,7 @@ Begin
       End;
       Desc := Desc + 20;
     End;
+    ProgLibDir := '';
   End;
   { processus }
   Procs[Pid].Used := True;
@@ -12900,6 +13173,14 @@ Begin
   KrnTaskCtl := 0;
   Case Op Of
     0 : Yield;
+    { redirections du processus courant (ELFRUN : isatty de Linux) :
+      bit 0 entree standard redirigee, bit 1 sortie standard redirigee }
+    133 : Begin
+            K := 0;
+            If StdInTarget <> 0 Then K := K Or 1;
+            If StdOutTarget <> 0 Then K := K Or 2;
+            KrnTaskCtl := K;
+          End;
     { TCPIP32 : routine de lecture des trames appelee pendant les attentes }
     150 : Begin
             NetHook := P1;
@@ -13365,12 +13646,21 @@ Begin
           KrnTaskCtl := 1;
         End;
    { 98 : KEYS LIST : nombre de lignes de l'historique ; P1 >= 0 : la
-          ligne P1 (0 = la plus ancienne) en P2 (P3 octets) }
+          ligne P1 (0 = la plus ancienne) en P2 (P3 octets). Demande 234
+          (HISTORY de CMD.EXE) : P1 = -2 ajoute la ligne ASCIIZ P2 (comme
+          une ligne tapee) ; P1 = -3 vide l'historique (KEYS reste ON) }
    98 : Begin
           If (P1 >= 0) And (P1 < HistCount) And (P2 <> 0) And (P3 > 0) Then
             PutPStr(P2, History[P1], P3);
+          If (P1 = -2) And (P2 <> 0) Then HistAdd(PStr(P2));
+          If P1 = -3 Then HistCount := 0;
           KrnTaskCtl := HistCount;
         End;
+   { 125 : alias de touches de CMD.EXE (demande 236, voir KaSet) : P1 =
+           touche (1 a 12 : F1 a F12, +12 Maj, +24 Ctrl, +36 Alt ; -1 :
+           toutes celles du processus), P2 = texte ASCIIZ (0 : retirer),
+           P3 = 1 : executer tout de suite (@@) ; rend 1 (0 : table pleine) }
+   125 : KrnTaskCtl := KaSet(P1, P2, P3);
    { 124 : completion des noms par Tab dans l'editeur de ligne (ReadLine)
            pour le processus courant : P1 = 0 non, 1 oui, autre : lire ;
            rend l'etat d'avant (1 oui). CMD.EXE la demande pour son
@@ -26073,7 +26363,8 @@ Begin
       LE, NE, PE sans talon) n'en est pas un }
     IsDosFile := (Got >= 2) And Not
       (((B[0] = $4C) And ((B[1] = $58) Or (B[1] = $45))) Or
-       ((B[1] = $45) And ((B[0] = $4E) Or (B[0] = $50))));
+       ((B[1] = $45) And ((B[0] = $4E) Or (B[0] = $50))) Or
+       ((B[0] = $7F) And (B[1] = $45)));   { programme Linux (ELF) }
   If H <> INVALID_HANDLE Then CloseHandle(H);
 End;
 
@@ -27093,6 +27384,7 @@ Begin
   Mods^[M].Used := True;
   Mods^[M].Name := UpStr(BaseName(Path));
   Mods^[M].Path := Path;
+  Mods^[M].Stamp := 0;
   Mods^[M].Base := Base;
   Mods^[M].Size := T + Hdr;
   Mods^[M].NExp := 0; Mods^[M].OrdBase := 1; Mods^[M].NFunc := 0;
@@ -28759,6 +29051,47 @@ Begin
   Args := Trim(Args);
   If Pos(' ', Path) > 0 Then Path := '"' + Path + '"';
   W16Launch := LoadProgram(W, W + ' ' + Path + ' ' + Args);
+End;
+
+{ ==================================================================== }
+{ Partie 13h - Programmes Linux (ELF) : ELFRUN.EXE                      }
+{ ==================================================================== }
+{ Un fichier qui commence par 7Fh 'ELF' est un programme Linux. Le noyau
+  ne l'execute pas lui-meme : il lance ELFRUN.EXE (la couche Linux, un
+  programme OS2-Zero ordinaire) avec le chemin du programme et ses
+  arguments, comme W16Launch le fait pour WINOS2.EXE. ELFRUN charge les
+  segments ELF (x86-64 ou i386, lies statiquement), interprete le code
+  et traduit les appels systeme de Linux vers les fonctions du noyau ;
+  il herite des entrees et sorties du processus (redirections < > |),
+  et son code de sortie est celui du programme Linux. }
+Function ElfLaunch(Path, CmdLine : String) : LongInt;
+Var W, Args : String; K : LongInt;
+Begin
+  ElfLaunch := -1;
+  W := FindProgram('ELFRUN.EXE');
+  If W = '' Then
+  Begin
+    ConPutLn('SYS1804: ' + Path + ' est un programme Linux : ELFRUN.EXE est introuvable.');
+    LastError := ErrFileNotFound;
+    Exit;
+  End;
+  { le nom du programme (premier mot de CmdLine) est remplace par son
+    chemin ; le reste passe tel quel }
+  Args := Trim(CmdLine);
+  If (Length(Args) > 0) And (Args[1] = '"') Then
+  Begin
+    Args := Copy(Args, 2, 255);
+    K := Pos('"', Args);
+    If K > 0 Then Args := Copy(Args, K + 1, 255) Else Args := '';
+  End
+  Else
+  Begin
+    K := Pos(' ', Args);
+    If K > 0 Then Args := Copy(Args, K, 255) Else Args := '';
+  End;
+  Args := Trim(Args);
+  If Pos(' ', Path) > 0 Then Path := '"' + Path + '"';
+  ElfLaunch := LoadProgram(W, W + ' ' + Path + ' ' + Args);
 End;
 
 { ==================================================================== }

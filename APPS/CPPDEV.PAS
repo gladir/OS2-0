@@ -27,7 +27,10 @@ Program CPPDEV;
   AUCUN autre programme pour compiler. L'interface avec CPPC est fixee par
   un contrat :
     CPPC [options] programme.cpp [autres.cpp ...]
-      /T:OS2 (defaut, executable LX), /T:WIN (PE Win32), /T:DOS (MZ 8086)
+      /T:OS2 (defaut, executable LX), /T:WIN (PE Win32), /T:DOS (MZ 8086),
+      /T:WINDLL (DLL Windows, demande 229 : cible Projet, Cible, DLL)
+      /T:LINUX32, /T:LINUX64 (programmes Linux ELF i386 et x86-64, demande
+      237 : executable sans extension, lance par la couche ELFRUN)
       /O:sortie.exe   /I:rep1;rep2 (en-tetes)   /D:NOM[=valeur]   /NOLOGO
       /SYNTAX (verification seule)   /ERRLIMIT:n   /FULLPATHS   /NOWARN
       /NOCHECKS   /STACK:octets   /E (preprocesseur seul)   /V   /TIME
@@ -238,6 +241,8 @@ Const
   CM_COMMENT = 212; CM_UNCOMMENT = 213; CM_INDENT = 214; CM_UNINDENT = 215; CM_MATCH = 216;
   CM_VMSG = 301; CM_VTOOL = 302; CM_VSTATUS = 303; CM_VLINES = 304;
   CM_TOS2 = 401; CM_TWIN = 402; CM_TDOS = 403; CM_OPTIONS = 404; CM_PARAMS = 405;
+  CM_TDLL = 413;
+  CM_TL32 = 414; CM_TL64 = 415;      { cibles Linux (demande 237) }
   CM_PNEW = 406; CM_POPEN = 407; CM_PADD = 408; CM_PREMOVE = 409; CM_PFILES = 410; CM_PCLOSE = 411;
   CM_COMPILE = 501; CM_SYNTAX = 502; CM_RUN = 503; CM_COMPALL = 504; CM_STOP = 505;
   CM_NEXTERR = 506; CM_PREVERR = 507; CM_INFO = 508; CM_PREPRO = 509;
@@ -288,7 +293,8 @@ Const
   { travaux de CPPC }
   RK_NONE = 0; RK_COMPILE = 1; RK_SYNTAX = 2; RK_PREPRO = 3;
   { cibles }
-  TG_OS2 = 0; TG_WIN = 1; TG_DOS = 2;
+  TG_OS2 = 0; TG_WIN = 1; TG_DOS = 2; TG_DLL = 3;   { TG_DLL : DLL Windows, /T:WINDLL (demande 229) }
+  TG_L32 = 4; TG_L64 = 5;                           { Linux ELF i386 et x86-64 (demande 237) }
   PRG_SIG = $5050435A;                 { signature 'ZCPP' ecrite par l'EDI dans ZCPPC.PRG }
 
   { mots-clefs du C et du C++ (le C++ distingue la casse ; chaque chaine
@@ -1896,6 +1902,9 @@ Begin
   Case T Of
     TG_WIN : TargetName := 'Windows (PE)';
     TG_DOS : TargetName := 'DOS (MZ)';
+    TG_DLL : TargetName := 'DLL Windows';
+    TG_L32 : TargetName := 'Linux 32 bits';
+    TG_L64 : TargetName := 'Linux 64 bits';
   Else
     TargetName := 'OS/2 (LX)';
   End;
@@ -1906,6 +1915,9 @@ Begin
   Case T Of
     TG_WIN : TargetOpt := 'WIN';
     TG_DOS : TargetOpt := 'DOS';
+    TG_DLL : TargetOpt := 'WINDLL';
+    TG_L32 : TargetOpt := 'LINUX32';
+    TG_L64 : TargetOpt := 'LINUX64';
   Else
     TargetOpt := 'OS2';
   End;
@@ -2568,7 +2580,8 @@ Begin
   R := CW - 4;
   { champs de droite : cible, insertion, modifie, ligne:colonne }
   S := TargetName(Target);
-  X := R - 12 * CHW - 8;
+  { 13 caracteres : 'Linux 64 bits' (demande 237) }
+  X := R - 13 * CHW - 8;
   Bevel(Hps, X, Y + 3, R, CH - 2, False);
   TextAt(Hps, X + 4, Y + 4, R, S, CLR_BLACK, CLR_PALEGRAY);
   R := X - 4;
@@ -4343,7 +4356,10 @@ Begin
     If Key = 'CIBLE' Then
     Begin
       V := UpStr(V);
-      If (V = 'WIN') Or (V = 'WIN32') Then Target := TG_WIN Else If V = 'DOS' Then Target := TG_DOS Else Target := TG_OS2;
+      If (V = 'WIN') Or (V = 'WIN32') Then Target := TG_WIN Else If V = 'DOS' Then Target := TG_DOS
+      Else If (V = 'WINDLL') Or (V = 'DLL') Then Target := TG_DLL
+      Else If (V = 'LINUX32') Or (V = 'LINUX') Then Target := TG_L32
+      Else If V = 'LINUX64' Then Target := TG_L64 Else Target := TG_OS2;
     End
     Else If Key = 'INCLURE' Then OptInc := V
     Else If Key = 'LIMITEERREURS' Then
@@ -4486,6 +4502,9 @@ Begin
     Begin
       V := UpStr(V);
       If (V = 'WIN') Or (V = 'WIN32') Then SetTarget(TG_WIN) Else If V = 'DOS' Then SetTarget(TG_DOS)
+      Else If (V = 'WINDLL') Or (V = 'DLL') Then SetTarget(TG_DLL)
+      Else If (V = 'LINUX32') Or (V = 'LINUX') Then SetTarget(TG_L32)
+      Else If V = 'LINUX64' Then SetTarget(TG_L64)
       Else SetTarget(TG_OS2);
     End
     Else If Key = 'SORTIE' Then ProjOut := V
@@ -5087,8 +5106,17 @@ Begin
   N := '';
   If CompProj And (ProjOut <> '') Then N := ProjOut
   Else If Not CompProj And (Trim(OptOut) <> '') Then N := Trim(OptOut);
-  If N = '' Then N := NameOf(ChangeExt(CompFiles[1], '.EXE'))
-  Else If Not HasExt(N) Then N := N + '.EXE';
+  If N = '' Then
+  Begin
+    If Target = TG_DLL Then N := NameOf(ChangeExt(CompFiles[1], '.DLL'))
+    { programme Linux (demande 237) : sans extension }
+    Else If Target In [TG_L32, TG_L64] Then N := NameOf(ChangeExt(CompFiles[1], ''))
+    Else N := NameOf(ChangeExt(CompFiles[1], '.EXE'));
+  End
+  Else If Not HasExt(N) And Not (Target In [TG_L32, TG_L64]) Then
+  Begin
+    If Target = TG_DLL Then N := N + '.DLL' Else N := N + '.EXE';
+  End;
   If (Pos(':', N) = 0) And (Pos('\', N) <> 1) Then
   Begin
     If CompProj Then D := DirOf(ProjName) Else D := DirOf(CompFiles[1]);
@@ -5531,6 +5559,14 @@ Begin
     Exit;
   End;
   Exe := LastExe;
+  { DLL Windows : compilee, elle se lance par le programme qui l'appelle }
+  If Target = TG_DLL Then
+  Begin
+    ShowMsg(NameOf(Exe) + Acc(' est compil^ee. Une DLL ne s''ex^ecute pas seule : lancez le programme ') +
+      Acc('qui l''appelle (cible Windows, #pragma comment(lib, "') + ChangeExt(NameOf(Exe), '') +
+      Acc('")), plac^e dans le m^xme r^epertoire.'), 'DLL Windows', MB_OK Or MB_INFORMATION);
+    Exit;
+  End;
   { repeindre l'EDI maintenant : sinon le dessin en attente passerait
     par-dessus la fenetre du programme }
   Dummy := WinUpdateWindow(Client);
@@ -5614,7 +5650,8 @@ Const
   LogoP : Array[0..6] Of String[5] = ('     ', '  #  ', '  #  ', '#####', '  #  ', '  #  ', '     ');
   { identificateurs des controles des boites }
   ID_DREM = 3;
-  ID_OOS2 = 30; ID_OWIN = 31; ID_ODOS = 32; ID_ONOWARN = 34; ID_ONOCHK = 35; ID_OSTACK = 36; ID_OPAUSE = 40; ID_OINC = 41; ID_OERR = 42;
+  ID_OOS2 = 30; ID_OWIN = 31; ID_ODOS = 32; ID_ODLL = 33; ID_ONOWARN = 34; ID_ONOCHK = 35; ID_OSTACK = 36; ID_OPAUSE = 40; ID_OINC = 41; ID_OERR = 42;
+  ID_OL32 = 37; ID_OL64 = 38;        { cibles Linux (demande 237) }
   ID_OOUT = 43; ID_OEXTRA = 45; ID_OCPPC = 46; ID_ODEFS = 50; ID_ODEF = 47; ID_OHELP = 48; ID_OGRP = 49;
   ID_FTEXT = 50; ID_FREPL = 51; ID_FCASE = 52; ID_FWORD = 53; ID_FREP = 54; ID_FALL = 55;
   DM_PADD = 10;
@@ -6317,7 +6354,7 @@ Const
     '    return 0;',
     '}');
 
-  HLP_LINES = 296;
+  HLP_LINES = 302;
   HlpText : Array[1..HLP_LINES] Of String[90] = (
     '@AIDE',
     'C++ Developer - aide',
@@ -6357,6 +6394,8 @@ Const
     '  dans une session OS/2 en fen^xtre ; Param^gtres d''ex^ecution, Pause apr^gs',
     '  l''ex^ecution. Cible (Projet, Cible) OS/2 (LX), Windows (PE) ou DOS (MZ) :',
     '  les trois s''ex^ecutent sous OS2-Zero (DOS : machine virtuelle DOS).',
+    '  Linux 32 bits et Linux 64 bits : programme ELF sans extension, lanc^e',
+    '  par la couche Linux ELFRUN (il tourne aussi sur un vrai Linux).',
     '',
     'Projet (.CPJ)',
     '  Un projet r^eunit les sources et les en-t^xtes d''un programme, la cible,',
@@ -6573,6 +6612,7 @@ Const
     '',
     'Symboles de la cible (d^efinis par CPPC selon /T:)',
     '  __OS2__ (OS/2), _WIN32 (Windows), __MSDOS__ (DOS) : voir l''aide de CPPC.',
+    '  __linux__ et __i386__ (Linux 32 bits) ou __x86_64__ (Linux 64 bits).',
     '  Projet, Options : Symboles (/D:) ajoute NOM ou NOM=valeur.',
     '',
     'Compiler, Sortie du pr^eprocesseur (/E) montre le texte que lit le',
@@ -6592,6 +6632,12 @@ Const
     '  /T:OS2       ex^ecutable OS/2 (LX), par d^efaut',
     '  /T:WIN       ex^ecutable Windows (PE Win32)',
     '  /T:DOS       ex^ecutable MS-DOS (MZ 8086)',
+    '  /T:WINDLL    DLL Windows (PE 32 bits, NOM.DLL) : exportations par',
+    '               __declspec(dllexport) ou un fichier .DEF ; client :',
+    '               #pragma comment(lib, "NOM") ou NOM.DLL dans le projet',
+    '  /T:LINUX32   programme Linux ELF 32 bits (i386), sans extension',
+    '  /T:LINUX64   programme Linux ELF 64 bits (x86-64) : long de 64 bits,',
+    '               pointeurs de 32 bits (m^emoire du programme sous 2 Go)',
     '  /O:nom.exe   nom de l''ex^ecutable produit',
     '  /I:r^ep1;r^ep2  r^epertoires des en-t^xtes (#include "...")',
     '  /D:NOM[=valeur]  d^efinir un symbole du pr^eprocesseur',
@@ -7591,6 +7637,9 @@ Begin
   SetCheck(H, ID_OOS2, T = TG_OS2);
   SetCheck(H, ID_OWIN, T = TG_WIN);
   SetCheck(H, ID_ODOS, T = TG_DOS);
+  SetCheck(H, ID_ODLL, T = TG_DLL);
+  SetCheck(H, ID_OL32, T = TG_L32);
+  SetCheck(H, ID_OL64, T = TG_L64);
 End;
 
 Procedure OptClose(Ok : Boolean);
@@ -7616,6 +7665,9 @@ Begin
     Else If (E = 0) And (V >= 4096) And (V <= 16777216) Then OptStack := V;
     If CtlChecked(OptCl, ID_OWIN) Then SetTarget(TG_WIN)
     Else If CtlChecked(OptCl, ID_ODOS) Then SetTarget(TG_DOS)
+    Else If CtlChecked(OptCl, ID_ODLL) Then SetTarget(TG_DLL)
+    Else If CtlChecked(OptCl, ID_OL32) Then SetTarget(TG_L32)
+    Else If CtlChecked(OptCl, ID_OL64) Then SetTarget(TG_L64)
     Else SetTarget(TG_OS2);
     { la prochaine execution recompile }
     LastSig := '';
@@ -7643,11 +7695,15 @@ Begin
     WM_CREATE :
       Begin
         OptCl := H;
-        Dummy := WinCreateWindow(H, WC_STATIC, Z('Cible'), WS_VISIBLE Or SS_GROUPBOX, 8, 294, 458, 48, H, HWND_TOP,
+        { deux rangees : la seconde pour les cibles Linux (demande 237) }
+        Dummy := WinCreateWindow(H, WC_STATIC, Z('Cible'), WS_VISIBLE Or SS_GROUPBOX, 8, 294, 458, 74, H, HWND_TOP,
                                  ID_OGRP, 0, 0);
-        Dummy := MkRadio(H, ID_OOS2, 20, 302, 140, 'OS/2 (LX)', Target = TG_OS2, True);
-        Dummy := MkRadio(H, ID_OWIN, 170, 302, 140, 'Windows (PE)', Target = TG_WIN, False);
-        Dummy := MkRadio(H, ID_ODOS, 320, 302, 130, 'DOS (MZ)', Target = TG_DOS, False);
+        Dummy := MkRadio(H, ID_OOS2, 16, 328, 100, 'OS/2 (LX)', Target = TG_OS2, True);
+        Dummy := MkRadio(H, ID_OWIN, 118, 328, 122, 'Windows (PE)', Target = TG_WIN, False);
+        Dummy := MkRadio(H, ID_ODOS, 242, 328, 96, 'DOS (MZ)', Target = TG_DOS, False);
+        Dummy := MkRadio(H, ID_ODLL, 340, 328, 120, 'DLL Windows', Target = TG_DLL, False);
+        Dummy := MkRadio(H, ID_OL32, 16, 302, 190, 'Linux 32 bits (ELF)', Target = TG_L32, False);
+        Dummy := MkRadio(H, ID_OL64, 208, 302, 190, 'Linux 64 bits (ELF)', Target = TG_L64, False);
         Dummy := MkCheck(H, ID_OPAUSE, 12, 266, 226, Acc('Pause apr^gs l''ex^ecution'), OptPause);
         If OptStack > 0 Then Dummy := MkEntry(H, ID_OSTACK, 374, 267, 90, IStr(OptStack))
         Else Dummy := MkEntry(H, ID_OSTACK, 374, 267, 90, '');
@@ -7691,6 +7747,18 @@ Begin
       Else
         OptClose(False);
       End;
+    { un seul bouton de cible coche : le groupe de PMWIN suit l'ordre
+      des fenetres soeurs et ne decochait pas toujours OS/2 (LX) }
+    WM_CONTROL :
+      If (Lo16(Mp1) In [ID_OOS2, ID_OWIN, ID_ODOS, ID_ODLL, ID_OL32, ID_OL64]) And (Hi16(Mp1) = 1) Then
+      Begin
+        SetCheck(H, ID_OOS2, Lo16(Mp1) = ID_OOS2);
+        SetCheck(H, ID_OWIN, Lo16(Mp1) = ID_OWIN);
+        SetCheck(H, ID_ODOS, Lo16(Mp1) = ID_ODOS);
+        SetCheck(H, ID_ODLL, Lo16(Mp1) = ID_ODLL);
+        SetCheck(H, ID_OL32, Lo16(Mp1) = ID_OL32);
+        SetCheck(H, ID_OL64, Lo16(Mp1) = ID_OL64);
+      End;
     WM_CHAR :
       If KeyDown(Mp1) And (Hi16(Mp2) = VK_ESC) Then OptClose(False)
       Else If KeyDown(Mp1) And ((Hi16(Mp2) = VK_ENTER) Or (Hi16(Mp2) = VK_NEWLINE)) Then OptClose(True)
@@ -7709,7 +7777,7 @@ Begin
     Dummy := WinSetActiveWindow(HWND_DESKTOP, OptFr);
     Exit;
   End;
-  OptFr := OpenBox('CPOPTS', 'Options du compilateur C++ (CPPC)', 480, 378, Cl);
+  OptFr := OpenBox('CPOPTS', 'Options du compilateur C++ (CPPC)', 480, 404, Cl);
   If OptCl <> 0 Then Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(OptCl, ID_OINC));
 End;
 
@@ -7836,6 +7904,9 @@ Begin
   MenuAttr(CM_TOS2, MIA_CHECKED, Target = TG_OS2);
   MenuAttr(CM_TWIN, MIA_CHECKED, Target = TG_WIN);
   MenuAttr(CM_TDOS, MIA_CHECKED, Target = TG_DOS);
+  MenuAttr(CM_TDLL, MIA_CHECKED, Target = TG_DLL);
+  MenuAttr(CM_TL32, MIA_CHECKED, Target = TG_L32);
+  MenuAttr(CM_TL64, MIA_CHECKED, Target = TG_L64);
   MenuAttr(CM_PAUSE, MIA_CHECKED, OptPause);
   MenuAttr(CM_PADD, MIA_DISABLED, ProjName = '');
   MenuAttr(CM_PADDF, MIA_DISABLED, ProjName = '');
@@ -7918,7 +7989,10 @@ Begin
   MItem(MIS_TEXT, ChkA(Target = TG_OS2), CM_TOS2, '~OS/2 (LX)');
   MItem(MIS_TEXT, ChkA(Target = TG_WIN), CM_TWIN, '~Windows (PE)');
   MItem(MIS_TEXT, ChkA(Target = TG_DOS), CM_TDOS, '~DOS (MZ)');
-  MenuClose(H2, 3);
+  MItem(MIS_TEXT, ChkA(Target = TG_DLL), CM_TDLL, 'D~LL Windows (PE)');
+  MItem(MIS_TEXT, ChkA(Target = TG_L32), CM_TL32, 'Linux ~32 bits (ELF i386)');
+  MItem(MIS_TEXT, ChkA(Target = TG_L64), CM_TL64, 'Linux ~64 bits (ELF x86-64)');
+  MenuClose(H2, 6);
   MItem(MIS_TEXT, 0, CM_OPTIONS, '~Options du compilateur...');
   MSep;
   MItem(MIS_TEXT, 0, CM_PNEW, '~Nouveau projet...');
@@ -7998,6 +8072,9 @@ Begin
   MenuAttr(CM_TOS2, MIA_CHECKED, T = TG_OS2);
   MenuAttr(CM_TWIN, MIA_CHECKED, T = TG_WIN);
   MenuAttr(CM_TDOS, MIA_CHECKED, T = TG_DOS);
+  MenuAttr(CM_TDLL, MIA_CHECKED, T = TG_DLL);
+  MenuAttr(CM_TL32, MIA_CHECKED, T = TG_L32);
+  MenuAttr(CM_TL64, MIA_CHECKED, T = TG_L64);
   StatusMsg := 'Cible : ' + TargetName(T);
   Redraw;
 End;
@@ -9393,6 +9470,9 @@ Begin
     CM_TOS2 : Begin SetTarget(TG_OS2); IniSave; End;
     CM_TWIN : Begin SetTarget(TG_WIN); IniSave; End;
     CM_TDOS : Begin SetTarget(TG_DOS); IniSave; End;
+    CM_TDLL : Begin SetTarget(TG_DLL); IniSave; End;
+    CM_TL32 : Begin SetTarget(TG_L32); IniSave; End;
+    CM_TL64 : Begin SetTarget(TG_L64); IniSave; End;
     CM_OPTIONS : ShowOptions;
     CM_PARAMS : OpenInput(DM_PARAMS, Acc('Param^gtres d''ex^ecution'), Acc('Param^gtres du programme :'), RunParams);
     CM_PNEW : OpenInput(DM_PNEW, 'Nouveau projet', Acc('Nom du projet (.CPJ) :'), 'PROJET.CPJ');

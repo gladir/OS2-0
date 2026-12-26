@@ -48,7 +48,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>CALC.PAS</b></td>
-			<td>Calculatrice de Presentation Manager (bureau → Productivité), portée de celle de Pasdows 95 vers l'API d'OS/2 (PMWIN, PMGPI) et l'apparence de Warp 3 : modes Standard, Scientifique (priorité des opérateurs, parenthèses, trigonométrie en degrés, radians et grades), Financier (valeur temporelle de l'argent, amortissement, taxes) et Programmeur (entiers de 8 à 64 bits, bases 16, 10, 8 et 2, opérations logiques), mémoire, presse-papiers de PM.</td>
+			<td>Calculatrice de Presentation Manager (bureau → Productivité), portée de celle de Pasdows 95 vers l'API d'OS/2 (PMWIN, PMGPI) et l'apparence de Warp 3 : modes Standard, Scientifique (priorité des opérateurs, parenthèses, trigonométrie en degrés, radians et grades), Financier (valeur temporelle de l'argent, amortissement, taxes) Programmeur (entiers de 8 à 64 bits, bases 16, 10, 8 et 2, opérations logiques) et Romain (demande 232 : calcul en chiffres romains, saisie canonique, nulla, reste de la division, vinculum jusqu'à 3 999 999), mémoire, presse-papiers de PM.</td>
 		</tr>
 		<tr>
 			<td><b>CALENDAR.PAS</b></td>
@@ -60,7 +60,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>		
 		<tr>
 			<td><b>CMD.PAS</b></td>
-			<td>Cette commande permet de lancer l'interpréteur de commande OS/2. Il s'agit d'un équivalent du CMD de OS/2. Nouveau : complétion des noms par Tab et Maj+Tab, DEL et ERASE avec masques, paramètres entre guillemets ; voir <a href="Commandes#complétion-des-noms-par-tab-dans-cmdexe-nouveau">Complétion par Tab</a>.</td>
+			<td>Cette commande permet de lancer l'interpréteur de commande OS/2. Il s'agit d'un équivalent du CMD de OS/2. Nouveau : complétion des noms par Tab et Maj+Tab, DEL et ERASE avec masques, paramètres entre guillemets ; voir <a href="Commandes#complétion-des-noms-par-tab-dans-cmdexe-nouveau">Complétion par Tab</a>. Nouveau (demandes 233 et 234) : commandes ALIAS, UNALIAS (alias prédéfinis EXCEL, WORD, .., ...) et HISTORY, comme 4DOS ; voir <a href="Commandes#commandes-alias-unalias-et-history-de-cmdexe-nouveau-demandes-233-et-234">ALIAS, UNALIAS et HISTORY</a>.</td>
 		</tr>  
 		<tr>
 			<td><b>COMMAND.PAS</b></td>
@@ -189,6 +189,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>EDLIN.PAS</b></td>
 			<td>Cette commande permet de lancer l'éditeur en ligne de commande.</td>
+		</tr>
+		<tr>
+			<td><b>ELFRUN.PAS</b></td>
+			<td>Couche Linux (demande 230) : exécute un programme Linux lié statiquement (ELF 64 bits x86-64 ou ELF 32 bits i386, ex. les commandes <code>BINLINUX</code> de DEV-COOLS) en interprétant son code (processeur x86-64 écrit en Pascal : entiers, SSE, SSE2, x87) et en traduisant ses appels système de Linux vers OS2-Zero. Le chargeur du noyau la lance tout seul pour un fichier ELF : il suffit de taper le nom du programme dans CMD.EXE ou Bash, d'appuyer sur Entrée dans North Commander ou de cliquer deux fois dans l'Explorateur ou un dossier du bureau. <code>ELFRUN /INFO</code>, <code>/TRACE</code>, <code>/TEST</code> ; voir <a href="Compatibilité-et-virtualisation#programmes-linux-elf--couche-elfrun-nouveau">Programmes Linux (ELF)</a>. Demande 238 : mode caractère du terminal (ReadKey de Crt : touches lues une à une, touches spéciales en séquences d'échappement) et PUSHAD/POPAD en 32 bits, pour les programmes <code>-CLINUX32</code>/<code>-CLINUX64</code> d'OS2PC.</td>
 		</tr>
 		<tr>
 			<td><b>EXE2BIN.PAS</b></td>
@@ -448,7 +452,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>LORENZOK.PAS</b></td>
-			<td>Ce jeu, Lorenzo Kart, le Grand Prix de la Pompe (dossier Jeux, LORENZOK.EXE), est une course de karts en pseudo-3D (sol projeté en perspective, karts modélisés en volumes) aux règles des jeux de karts du genre, dans l'univers de Lorenzo : 8 pilotes, 16 circuits originaux en 4 coupes et 4 arènes ; Grand Prix en 50, 100 ou 150 cc, contre-la-montre avec fantôme, course libre et bataille à bulles ; départ aux feux, pièces, blocs à surprise et 10 objets originaux, dérapage et mini-turbo, tremplins, chutes. Démonstration sans fin, son et musique en option (MDM.DLL), manette par GAMEPAD.DLL avec vibrations, mode <code>/TEST</code> (41 essais sur COM1).</td>
+			<td>Ce jeu, Lorenzo Kart, le Grand Prix de la Pompe (dossier Jeux, LORENZOK.EXE), est une course de karts en pseudo-3D (sol projeté en perspective, karts modélisés en volumes) aux règles des jeux de karts du genre, dans l'univers de Lorenzo : 8 pilotes, 16 circuits originaux en 4 coupes et 4 arènes ; Grand Prix en 50, 100 ou 150 cc, contre-la-montre avec fantôme, course libre et bataille à bulles ; départ aux feux, pièces, blocs à surprise et 10 objets originaux, dérapage et mini-turbo, tremplins, chutes. Démonstration sans fin, son et musique en option (MDM.DLL), manette par GAMEPAD.DLL avec vibrations, mode <code>/TEST</code> (41 essais sur COM1). Course en réseau de 2 à 8 joueurs par le Serveur de jeux (demande 231 : l'hôte simule la course, les invités envoient leurs commandes ; salle d'attente, messages, classement commun).</td>
 		</tr>
 		<tr>
 			<td><b>SPACE.PAS</b></td>
@@ -485,6 +489,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>APPS/CADBLOC.PAS</b></td>
 			<td>Cette application, Cadre de Bloc (dossier Loisirs), est le portage sur Presentation Manager de LEOCAD.PAS du dépôt CloneDRAW : conception de modèles de briques de construction en 3D (fichiers LDraw .LDR, .MPD, pièces .DAT), rendu 3D logiciel en une ou quatre vues, aimantation sur les tenons, groupes, étapes de montage, sous-modèles, caméras, animation, exports (PNG, BMP, GIF, HTML, POV-Ray, OBJ, 3DS, BrickLink) ; pièces et plans d'exemple dans <code>C:\CADBLOC</code>, mode <code>/TEST</code>.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/PISCINE.PAS</b></td>
+			<td>Cette application, Piscine (dossier Loisirs), montre une piscine en vue aérienne dessinée d'après ses propriétés (creusée, hors-terre ou semi-creusée ; ronde, ovale, rectangulaire, en L, en U ou haricot ; diamètre ou longueur et largeur, profondeur, fond incliné), la liste de ses propriétés (température extérieure, pompe de filtration, thermopompe, toile solaire, tarif) et de ses volumes calculés, un arbre des entretiens (chlore, pH, alcalinité, choc, filtre...) avec échéances, analyses de l'eau et doses théoriques, et la consommation électrique théorique en barre d'état (fichier .PSC) ; exemples dans <code>C:\PISCINE</code>, mode <code>/TEST</code>.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/GEIGER.PAS</b></td>
@@ -536,23 +544,23 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>PASDEV.PAS</b></td>
-			<td>Pascal Developer : environnement de développement intégré Pascal de Presentation Manager (dossier Developer Kit du bureau), dans l'esprit de Borland Pascal mais avec l'apparence d'OS/2 : fenêtres d'édition MDI à coloration syntaxique, compilation par OS2PC.EXE, exécution, boîte Information. Menu Aide : Index, Sommaire, Aide sur le mot (Ctrl+F1) et Mots réservés ouvrent la référence du langage (PASCAL.INF) dans VIEW. Menus Exécuter (pas à pas, tracer, aller au curseur, jusqu'au retour par OS2-Zero Debugger, répertoire d'exécution, réinitialiser le programme) et Compiler (Make, Construire, fichier principal, messages du compilateur) comme l'EDI de Free Pascal. Fichier → Exemples (et Aide → Exemples de programmes) : les 55 programmes d'exemple de C:\PASCAL, avec leur description, à ouvrir, compiler et exécuter.</td>
+			<td>Pascal Developer : environnement de développement intégré Pascal de Presentation Manager (dossier Developer Kit du bureau), dans l'esprit de Borland Pascal mais avec l'apparence d'OS/2 : fenêtres d'édition MDI à coloration syntaxique, compilation par OS2PC.EXE, exécution, boîte Information. Menu Aide : Index, Sommaire, Aide sur le mot (Ctrl+F1) et Mots réservés ouvrent la référence du langage (PASCAL.INF) dans VIEW. Menus Exécuter (pas à pas, tracer, aller au curseur, jusqu'au retour par OS2-Zero Debugger, répertoire d'exécution, réinitialiser le programme) et Compiler (Make, Construire, fichier principal, messages du compilateur) comme l'EDI de Free Pascal. Fichier → Exemples (et Aide → Exemples de programmes) : les 57 programmes d'exemple de C:\PASCAL, avec leur description, à ouvrir, compiler et exécuter.</td>
 		</tr>
 		<tr>
 			<td><b>TURBO.PAS</b></td>
-			<td>Zero Turbo Pascal (dossier Developer Kit du bureau, commande <code>TURBO [fichier...] [/TEST]</code>) : environnement de développement intégré en mode texte (80 × 25, plein écran ou fenêtre OS/2) qui reprend les menus, les boîtes de dialogue et les touches de l'EDI de Turbo Pascal 7, en français, et compile avec OS2PC.EXE : éditeur à fenêtres multiples et coloration syntaxique (touches WordStar et CUA, blocs, annulation multiple, recherche et remplacement avec expressions régulières), compilation avec boîte de progression et positionnement sur l'erreur, Make et Build, exécution et écran utilisateur, débogage par OS2-Zero Debugger, Grep, aide intégrée à liens, configuration TURBO.TP. Programme OS/2 PE 32 bits, sans la limite de mémoire de l'EDI d'origine sous DOS.</td>
+			<td>Zero Turbo Pascal (dossier Developer Kit du bureau, commande <code>TURBO [fichier...] [/TEST]</code>) : environnement de développement intégré en mode texte (80 × 25, plein écran ou fenêtre OS/2) qui reprend les menus, les boîtes de dialogue et les touches de l'EDI de Turbo Pascal 7, en français, et compile avec OS2PC.EXE : éditeur à fenêtres multiples et coloration syntaxique (touches WordStar et CUA, blocs, annulation multiple, recherche et remplacement avec expressions régulières), compilation avec boîte de progression et positionnement sur l'erreur, Make et Build, exécution et écran utilisateur, débogage par OS2-Zero Debugger, Grep, aide intégrée à liens, configuration TURBO.TP. Programme OS/2 PE 32 bits, sans la limite de mémoire de l'EDI d'origine sous DOS. Demande 238 : Compiler → Cible propose aussi Linux 32 bits et Linux 64 bits (ELF sans extension, exécuté par ELFRUN).</td>
 		</tr>
 		<tr>
 			<td><b>TC.PAS</b></td>
-			<td>Zero Turbo C++ (nouveau, demande 228 ; dossier Developer Kit du bureau, commande <code>TC [fichier...|projet.PRJ] [/TEST] [/?]</code>) : environnement de développement intégré C/C++ en mode texte (80 × 25, plein écran ou fenêtre OS/2) dans l'esprit de l'EDI de Turbo C++ 3.0, en français, qui compile avec <code>CPPC --turbocpp</code> pour les cibles DOS (MZ 8086, avec pseudo-registres, <code>geninterrupt</code>, assembleur en ligne et fonctions <code>interrupt</code>), Windows (PE 32 bits) et OS/2 (LX 32 bits) : éditeur à coloration du C/C++, boîte Compilation, fenêtre Messages, Make et Build all, projets .PRJ, options de Turbo C++ (celles que CPPC ne suit pas sont grisées « sans effet »), exécution et écran utilisateur, Zero Turbo Debugger pour les cibles 32 bits, évaluateur d'expressions du C, aide intégrée à liens, configuration TCCONFIG.TC. Voir <a href="Programmes-Developer-Kit#zero-turbo-c-tcpas">Zero Turbo C++</a>.</td>
+			<td>Zero Turbo C++ (nouveau, demande 228 ; dossier Developer Kit du bureau, commande <code>TC [fichier...|projet.PRJ] [/TEST] [/?]</code>) : environnement de développement intégré C/C++ en mode texte (80 × 25, plein écran ou fenêtre OS/2) dans l'esprit de l'EDI de Turbo C++ 3.0, en français, qui compile avec <code>CPPC --turbocpp</code> pour les cibles DOS (MZ 8086, avec pseudo-registres, <code>geninterrupt</code>, assembleur en ligne et fonctions <code>interrupt</code>), Windows (PE 32 bits) et OS/2 (LX 32 bits) : éditeur à coloration du C/C++, boîte Compilation, fenêtre Messages, Make et Build all, projets .PRJ, options de Turbo C++ (celles que CPPC ne suit pas sont grisées « sans effet »), exécution et écran utilisateur, Zero Turbo Debugger pour les cibles 32 bits, évaluateur d'expressions du C, aide intégrée à liens, configuration TCCONFIG.TC. Voir <a href="Programmes-Developer-Kit#zero-turbo-c-tcpas">Zero Turbo C++</a>. Nouveau (demande 229) : la cible DLL Windows produit NOM.DLL (exemples MADLL.CPP et UTILDLL.CPP). Nouveau (demande 237) : cibles Linux 32 bits (ELF i386) et Linux 64 bits (ELF x86-64), programmes lancés par ELFRUN (exemples LINUX.CPP et LINUXARG.CPP).</td>
 		</tr>
 		<tr>
 			<td><b>IMAGE/TCPP/*.*</b></td>
-			<td>Exemples de Zero Turbo C++ installés dans C:\TCPP (demande 228) : BONJOUR.CPP, CIBLE.CPP (même source pour DOS, Windows et OS/2), REGISTRE.CPP (pseudo-registres, INT 21h, INT 10h, <code>asm</code>), HORLOGE.CPP (fonction <code>interrupt</code> sur l'INT 1Ch), COULEURS.CPP (<code>conio.h</code>), et le projet DEMO.PRJ (FORMES.CPP, AIRES.CPP, AIRES.H).</td>
+			<td>Exemples de Zero Turbo C++ installés dans C:\TCPP (demande 228) : BONJOUR.CPP, CIBLE.CPP (même source pour DOS, Windows et OS/2), REGISTRE.CPP (pseudo-registres, INT 21h, INT 10h, <code>asm</code>), HORLOGE.CPP (fonction <code>interrupt</code> sur l'INT 1Ch), COULEURS.CPP (<code>conio.h</code>), et le projet DEMO.PRJ (FORMES.CPP, AIRES.CPP, AIRES.H). Nouveau (demande 229) : MADLL.CPP (DLL Windows : fonctions <code>_export</code>, <code>DllMain</code>), MADLL.DEF et le projet MADLL.PRJ, UTILDLL.CPP (programme Windows qui appelle MADLL.DLL). Nouveau (demande 237) : LINUX.CPP (programme Linux 32 ou 64 bits : <code>sizeof(long)</code>, STL, <code>getenv</code>) et LINUXARG.CPP (arguments et fichiers ; code de sortie = nombre de lignes) ; CIBLE.CPP reconnaît aussi les cibles Linux.</td>
 		</tr>
 		<tr>
 			<td><b>BP.PAS</b></td>
-			<td>Boréal Pascal 7.0 (dossier Developer Kit du bureau, commande <code>BP [fichier...] [/TEST] [/NAVTEST:fichier]</code>) : environnement de développement intégré en mode texte dans l'esprit de BP.EXE de Borland Pascal 7, en français, qui compile avec OS2PC.EXE ; tout Zero Turbo Pascal, plus le menu système ≡, le <b>navigateur d'objets</b> (Chercher → Objets, Unités, Globaux, Symbole : arbre de l'héritage, unités et dépendances, portée, références croisées complètes avec saut au source, navigateur précédent, Options → Navigateur ; données tirées d'un analyseur Pascal écrit dans BP.PAS, qui tient un projet comme MonsterBook), les cibles OS/2 PE, OS/2 LX, MS-DOS mode réel (OS2PC hôte seulement), mode protégé, Windows 3.0 et Win32, la compilation des programmes à unités (réunies en un seul source pour OS2PC), l'ouverture du fichier sous le curseur, les outils MASM et Zero Turbo Debugger, la configuration BP.TP et le bureau BP.DSK (navigateurs compris).</td>
+			<td>Boréal Pascal 7.0 (dossier Developer Kit du bureau, commande <code>BP [fichier...] [/TEST] [/NAVTEST:fichier]</code>) : environnement de développement intégré en mode texte dans l'esprit de BP.EXE de Borland Pascal 7, en français, qui compile avec OS2PC.EXE ; tout Zero Turbo Pascal, plus le menu système ≡, le <b>navigateur d'objets</b> (Chercher → Objets, Unités, Globaux, Symbole : arbre de l'héritage, unités et dépendances, portée, références croisées complètes avec saut au source, navigateur précédent, Options → Navigateur ; données tirées d'un analyseur Pascal écrit dans BP.PAS, qui tient un projet comme MonsterBook), les cibles OS/2 PE, OS/2 LX, MS-DOS mode réel (OS2PC hôte seulement), mode protégé, Windows 3.0 et Win32, la compilation des programmes à unités (réunies en un seul source pour OS2PC), l'ouverture du fichier sous le curseur, les outils MASM et Zero Turbo Debugger, la configuration BP.TP et le bureau BP.DSK (navigateurs compris). Demande 238 : Compiler → Cible propose aussi Linux 32 bits (<code>-CLINUX32</code>) et Linux 64 bits (<code>-CLINUX64</code>) ; Ctrl+F9 exécute l'ELF par ELFRUN.</td>
 		</tr>
 		<tr>
 			<td><b>TD.PAS</b></td>
@@ -564,7 +572,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>IMAGE/PASCAL/*.PAS</b></td>
-			<td>Les 55 exemples de Pascal Developer installés dans C:\PASCAL (01BONJOU.PAS à 55CALCUL.PAS) : bases du langage, algorithmes (tris, recherche, crible, récursivité, listes, arbres), fichiers, unités Dos, Crt, Strings, Graph et SANE, appels à l'API d'OS/2 et programmes Presentation Manager ; chacun commence par un commentaire qui explique ce qu'il montre, et se compile par OS2PC. Menu Fichier → Exemples de PASDEV.</td>
+			<td>Les 57 exemples de Pascal Developer installés dans C:\PASCAL (01BONJOU.PAS à 57LNXCRT.PAS ; 56LINUX et 57LNXCRT, demande 238 : programmes pour Linux, cibles <code>-CLINUX32</code>/<code>-CLINUX64</code>) : bases du langage, algorithmes (tris, recherche, crible, récursivité, listes, arbres), fichiers, unités Dos, Crt, Strings, Graph et SANE, appels à l'API d'OS/2 et programmes Presentation Manager ; chacun commence par un commentaire qui explique ce qu'il montre, et se compile par OS2PC. Menu Fichier → Exemples de PASDEV.</td>
 		</tr>
 		<tr>
 			<td><b>PATCH.PAS</b></td>
@@ -684,7 +692,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>CPPC.PAS</b></td>
-			<td>CPPC (commande CPPC, dossier Developer Kit) : compilateur C++ (C++98/03 et une bonne partie de C++11, aussi le C) écrit en un seul fichier Pascal, compilé par OS2PC, d'après les compilateurs C et C++ du dépôt DEV-COOLS, avec les bibliothèques C et C++ intégrées ; exécutables LX (OS/2), PE (Windows) et MZ (DOS). Exemples IMAGE/CPP (C:\CPP). Nouveau (demande 228) : option <code>--turbocpp</code> (extensions de Turbo C++ 3.0, utilisée par Zero Turbo C++ : mots réservés, en-têtes conio.h, dos.h, bios.h..., et pour la cible DOS pseudo-registres, <code>geninterrupt</code>, assembleur en ligne et fonctions <code>interrupt</code>).</td>
+			<td>CPPC (commande CPPC, dossier Developer Kit) : compilateur C++ (C++98/03 et une bonne partie de C++11, aussi le C) écrit en un seul fichier Pascal, compilé par OS2PC, d'après les compilateurs C et C++ du dépôt DEV-COOLS, avec les bibliothèques C et C++ intégrées ; exécutables LX (OS/2), PE (Windows) et MZ (DOS). Exemples IMAGE/CPP (C:\CPP). Nouveau (demande 228) : option <code>--turbocpp</code> (extensions de Turbo C++ 3.0, utilisée par Zero Turbo C++ : mots réservés, en-têtes conio.h, dos.h, bios.h..., et pour la cible DOS pseudo-registres, <code>geninterrupt</code>, assembleur en ligne et fonctions <code>interrupt</code>). Nouveau (demande 229) : DLL Windows (<code>/T:WINDLL</code> ou <code>/DLL</code> : exportations triées, ordinaux, fichier .DEF, relocalisations, DllMain ; client par NOM.DLL, <code>#pragma comment(lib)</code> ou <code>__declspec(dllimport)</code> ; en-tête <code>windows.h</code>). Nouveau (demande 237) : exécutables Linux ELF liés statiquement, <code>/T:LINUX32</code> (i386, INT 80h) et <code>/T:LINUX64</code> (x86-64, SYSCALL ; code 80386 traduit en x86-64, <code>long</code> de 64 bits, pointeurs de 32 bits), qui tournent sur un vrai Linux et sous OS2-Zero par ELFRUN.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/CPPDEV.PAS</b></td>
@@ -1003,11 +1011,11 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/GAMESRV.PAS</b></td>
-			<td>Serveur de jeux (dossier Outils réseau du bureau) : protocole GNP/1 sur TCP 7700, comptes des joueurs (mot de passe jamais transmis ni enregistré, ou clef d'accès .GSK ; invités facultatifs), salons de 2 à 6 joueurs (partie rapide, nouveau salon, rejoindre), relais en temps réel des paquets des jeux à plusieurs (Blox, Bataille de chars, Bataille navale, Échecs, Dames, Puissance 4, Billard, Soccer, Tic-Tac-Toe, Backgammon, Immopolis…), statistiques et trophées cumulés des postes OS2-Zero (GAMERS.DLL), classements Elo, ressources utilisées ; fenêtre de Presentation Manager à l'arbre (dans le genre du Serveur Web) ; démarrage avec OS2-Zero par une ligne <code>RUN=</code> de CONFIG.SYS ; le serveur s'arrête quand on ferme l'application. Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
+			<td>Serveur de jeux (dossier Outils réseau du bureau) : protocole GNP/1 sur TCP 7700, comptes des joueurs (mot de passe jamais transmis ni enregistré, ou clef d'accès .GSK ; invités facultatifs), salons de 2 à 8 joueurs (partie rapide, nouveau salon, rejoindre, liste des salons ouverts), relais en temps réel des paquets des jeux à plusieurs (Blox, Bataille de chars, Bataille navale, Échecs, Dames, Puissance 4, Billard, Soccer, Tic-Tac-Toe, Backgammon, Immopolis, Lorenzo Kart…), statistiques et trophées cumulés des postes OS2-Zero (GAMERS.DLL), classements Elo, ressources utilisées ; fenêtre de Presentation Manager à l'arbre (dans le genre du Serveur Web) ; démarrage avec OS2-Zero par une ligne <code>RUN=</code> de CONFIG.SYS ; le serveur s'arrête quand on ferme l'application. Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
 		</tr>
 		<tr>
 			<td><b>DLL/GAMENET.PAS</b></td>
-			<td>GAMENET.DLL : API cliente du Serveur de jeux pour les jeux (boîte « Jouer en ligne », connexion par mot de passe, clef ou en invité, salons, envoi et réception des paquets de jeu sans jamais bloquer la minuterie du jeu, résultats, classement, envoi des statistiques de GAMERS.DLL). Facultative : sans elle, les jeux se jouent seuls comme avant.</td>
+			<td>GAMENET.DLL : API cliente du Serveur de jeux pour les jeux (boîte « Jouer en ligne » avec la liste des salons ouverts, GnLobbyEx pour nommer le salon, connexion par mot de passe, clef ou en invité, salons, envoi et réception des paquets de jeu sans jamais bloquer la minuterie du jeu, résultats, classement, envoi des statistiques de GAMERS.DLL). Facultative : sans elle, les jeux se jouent seuls comme avant.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/GOPHSRV.PAS</b></td>

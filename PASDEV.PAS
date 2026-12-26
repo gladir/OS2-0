@@ -84,7 +84,7 @@ Program PASDEV;
   la ligne, Ctrl+Entree ouvrir le fichier au curseur, Ctrl+fleches mot
   par mot, Ctrl+Origine/Fin debut/fin du fichier.
 
-  Exemples : 55 programmes Pascal (IMAGE/PASCAL du depot), copies sur le
+  Exemples : 57 programmes Pascal (IMAGE/PASCAL du depot), copies sur le
   CD-ROM et sur le disque dur dans C:\PASCAL, pour se familiariser avec
   OS2PC : du premier WriteLn aux pointeurs, fichiers, tris, unites Dos,
   Crt, Strings, SANE et Graph, et programmes Presentation Manager et

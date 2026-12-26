@@ -457,6 +457,12 @@ Les fichiers .EXE, .COM, .CMD et .BAT restent lancés directement, comme avant. 
 
 <b>Corrigé :</b> l'aide et la boîte « À propos » de North Commander écrivaient « dépÖt » au lieu de « dépôt ».
 
+<b>Nouveau (demande 230) : programmes Linux.</b> North Commander reconnaît les programmes Linux (fichiers ELF sans extension, signature <code>7Fh 'ELF'</code> lue à la lecture du panneau) : ils s'affichent dans la couleur des programmes, et <b>Entrée</b> les exécute dans une fenêtre OS/2 (<code>CMD /C programme &amp; PAUSE</code>, la fenêtre reste ouverte à la fin ; en mode texte, dans la session de North Commander), comme un <code>.EXE</code>. Un programme Linux tapé sur la ligne de commande de North Commander (<code>T32 depuis NC</code>) s'exécute de même. Le chargeur du noyau le confie à la couche Linux ELFRUN.EXE (voir <a href="Compatibilité-et-virtualisation#programmes-linux-elf--couche-elfrun-nouveau">Programmes Linux (ELF)</a>).
+
+<img width="640" height="480" alt="North Commander : Entrée sur ASM68, programme Linux de DEV-COOLS, exécuté dans une fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ELF_NC.png" />
+
+Essai (QEMU) : dossier <code>C:\LINUX</code> (commandes BINLINUX de DEV-COOLS), Entrée sur ASM68 (aide d'ASM68 puis « Presse une touche pour continuer... »), puis <code>T32 depuis NC</code> sur la ligne de commande.
+
 ## Grep pour OS2Zero (APPS/ZGREP.PAS)
 
 

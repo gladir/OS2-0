@@ -51,6 +51,33 @@
                CPUARM et ARMLINUX. Crt, Graph, Printer, Overlay, les
                External de DLL et les Library sont refuses a la
                compilation (voir CIBLE ARM plus bas et WriteArmElfFile).
+    -CLINUX32  (demande 238 ; aussi -CLINUX et -CELF32) programme ELF32
+               i386 pour Linux, statique, sans bibliotheque : le code
+               x86 du generateur reste tel quel (base 08049000h, comme
+               ld), les appels systeme passent par int 80h (ArlSys de
+               ARL1, numeros d'i386, voir LXL1_LINES). Meme runtime et
+               meme couche que -CARM (LX_RT_LINES + ARL1/ARL2), plus
+               LXL1 (numeros et structures d'i386 ou de x86-64) et LXL2
+               (clavier de Crt en mode caractere, ecran en UTF-8 sur un
+               terminal). Symboles LINUX, UNIX, LINUX32, CPU386, CPUI386,
+               CPU32, FPC et OS2PC (pas MSDOS, WIN32 ni WINDOWS). Crt est
+               permise (sequences ANSI) ; WinCrt, Graph, Printer,
+               Overlay, les External de DLL et les Library sont refuses.
+    -CLINUX64  (demande 238 ; aussi -CELF64) programme ELF64 x86-64
+               pour Linux, statique : X64Translate recopie chaque
+               instruction 386 assemblee en son equivalent 64 bits
+               (prefixe 67h sur chaque operande memoire : toutes les
+               adresses restent sous 2 Go ; pile de cases de 4 octets
+               simulee par LEA ESP / MOV [ESP] ; CALL = adresse de retour
+               empilee + JMP, RET = MOV R11D,[ESP] + JMP R11 ; INT 80h =
+               SYSCALL, registres remis dans l'ordre de x86-64) ; base
+               00401000h, argv et pile (8 Mo au moins, ou $M) dans .bss
+               (X64EmitEntry). R11 sert de registre de travail ; une
+               instruction sans equivalent 64 bits (PUSHA de segment,
+               BOUND, AAA...) arrete la compilation. Dans un bloc asm,
+               int 80h suit la numerotation de x86-64. Symboles LINUX,
+               UNIX, LINUX64, CPUX86_64, CPUAMD64, CPU64, FPC, OS2PC.
+               SizeOf(Pointer) reste 4. Voir WriteLnxElfFile.
 
   Les autres destinations de TPCW32 (Win32, DOS 16 bits, Z80,
   6502, 6809, 68000, Cray-1...) sont conservees.
@@ -165,6 +192,8 @@ Const
   OS2_LDR_SEG  = $2000;
   OS2_KRNL_BASE = $00100000;  { base de l image PE du noyau (1 Mo) }
   LX_CODE_BASE  = $00010000;  { -COS2LX : base de l objet de code (comme OS/2) }
+  LNX32_CODE_BASE = $08049000; { -CLINUX32 : code (ELF32 i386), comme ld }
+  LNX64_CODE_BASE = $00401000; { -CLINUX64 : code (ELF64 x86-64), comme ld }
   OS2_DLL_BASE  = $00C00000;  { base preferee par defaut des DLL OS/2-0 (region 8-16 Mo) }
   { Liste des API (noms Win32) utilisees par le runtime : le noyau OS/2-0
     (-COS2KRNL) exporte un point d entree pour chacune (DOSCALLS.DLL). }
@@ -3909,6 +3938,482 @@ Const
     '  End;',
     '  ARW_CreateProcessA := 1;',
     'End;');
+  { Cibles -CLINUX32 et -CLINUX64 (demande 238) : LXL1 est inseree dans
+    ARL1 avant ArlErr (ArlSys d'ARM y devient ArlSysRaw ; la nouvelle
+    ArlSys traduit numeros et structures pour i386 ou x86-64), LXL2 est
+    lue apres ARL2 (clavier de Crt). Voir LnxLxLine. }
+  LXL1_COUNT = 207;
+  LXL1_LINES : Array[1..LXL1_COUNT] Of String[150] = (
+    '{ ------------------------------------------------------------------',
+    '  Cibles -CLINUX32 et -CLINUX64 d''OS2PC (demande 238) : la couche ARL',
+    '  ci-dessus ecrit ses appels systeme avec les numeros et les structures',
+    '  de Linux ARM (EABI : numeros herites d''i386, struct stat64 d''ARM).',
+    '  Pour i386, ArlSys change les quelques numeros qui different (getdents64,',
+    '  exit_group, clock_gettime, statfs64, utimensat), les drapeaux d''open',
+    '  (O_LARGEFILE, O_DIRECTORY) et la structure stat64. Pour x86-64, ArlSys',
+    '  traduit chaque appel vers le numero de x86-64 et convertit les',
+    '  structures (stat, timespec, sigaction, sysinfo, statfs, tableaux',
+    '  d''execve) ; ArlSysRaw y fait l''appel systeme : OS2PC traduit son',
+    '  instruction int 80h en syscall (registres de x86-64). Toutes les',
+    '  adresses du programme sont sous 2 Go (mmap avec MAP_32BIT).',
+    '  ------------------------------------------------------------------ }',
+    '{#ARLX64}',
+    '',
+    'Var',
+    '  ArlXb : Array[0..63] Of LongInt;',
+    '  ArlXv : Array[0..8191] Of LongInt;',
+    '',
+    '{ drapeaux d''open d''ARM -> x86 (O_LARGEFILE 20000h -> 8000h,',
+    '  O_DIRECTORY 4000h -> 10000h) }',
+    'Function ArlOFl(F : LongInt) : LongInt;',
+    'Var G : LongInt;',
+    'Begin',
+    '  G := F And Not ($4000 Or $8000 Or $10000 Or $20000);',
+    '  If (F And $20000) <> 0 Then G := G Or $8000;',
+    '  If (F And $4000) <> 0 Then G := G Or $10000;',
+    '  ArlOFl := G;',
+    'End;',
+    '',
+    '{ struct stat de Linux (stat64 d''i386 ou stat de x86-64) en P ->',
+    '  struct stat64 d''ARM EABI (104 octets) en Q, que lit la couche ARL }',
+    'Procedure ArlStCvt(P, Q : LongInt);',
+    'Var K : LongInt;',
+    'Begin',
+    '  For K := 0 To 25 Do ArlSL(Q + 4 * K, 0);',
+    '  If ArlX64 Then',
+    '  Begin',
+    '    ArlSL(Q, ArlGL(P)); ArlSL(Q + 4, ArlGL(P + 4));',
+    '    ArlSL(Q + 12, ArlGL(P + 8));',
+    '    ArlSL(Q + 16, ArlGL(P + 24)); ArlSL(Q + 20, ArlGL(P + 16));',
+    '    ArlSL(Q + 24, ArlGL(P + 28)); ArlSL(Q + 28, ArlGL(P + 32));',
+    '    ArlSL(Q + 32, ArlGL(P + 40)); ArlSL(Q + 36, ArlGL(P + 44));',
+    '    ArlSL(Q + 48, ArlGL(P + 48)); ArlSL(Q + 52, ArlGL(P + 52));',
+    '    ArlSL(Q + 56, ArlGL(P + 56));',
+    '    ArlSL(Q + 64, ArlGL(P + 64)); ArlSL(Q + 68, ArlGL(P + 68));',
+    '    ArlSL(Q + 72, ArlGL(P + 72)); ArlSL(Q + 76, ArlGL(P + 80));',
+    '    ArlSL(Q + 80, ArlGL(P + 88)); ArlSL(Q + 84, ArlGL(P + 96));',
+    '    ArlSL(Q + 88, ArlGL(P + 104)); ArlSL(Q + 92, ArlGL(P + 112));',
+    '    ArlSL(Q + 96, ArlGL(P + 8)); ArlSL(Q + 100, ArlGL(P + 12));',
+    '  End',
+    '  Else',
+    '  Begin',
+    '    For K := 0 To 9 Do ArlSL(Q + 4 * K, ArlGL(P + 4 * K));',
+    '    ArlSL(Q + 48, ArlGL(P + 44)); ArlSL(Q + 52, ArlGL(P + 48));',
+    '    ArlSL(Q + 56, ArlGL(P + 52));',
+    '    ArlSL(Q + 64, ArlGL(P + 56)); ArlSL(Q + 68, ArlGL(P + 60));',
+    '    For K := 0 To 5 Do ArlSL(Q + 72 + 4 * K, ArlGL(P + 64 + 4 * K));',
+    '    ArlSL(Q + 96, ArlGL(P + 88)); ArlSL(Q + 100, ArlGL(P + 92));',
+    '  End;',
+    'End;',
+    '',
+    '{ valeur de 64 bits (Lo, Hi) -> 32 bits, saturee a 7FFFFFFFh }',
+    'Function ArlSat(Lo, Hi : LongInt) : LongInt;',
+    'Begin',
+    '  If (Hi <> 0) Or (Lo < 0) Then ArlSat := $7FFFFFFF Else ArlSat := Lo;',
+    'End;',
+    '',
+    '{ tableau de pointeurs de 32 bits (fin : 0) en P -> tableau de 64 bits',
+    '  dans ArlXv a partir de l''indice At ; rend l''indice qui suit }',
+    'Function ArlV64(P, At : LongInt) : LongInt;',
+    'Var V : LongInt;',
+    'Begin',
+    '  If P <> 0 Then',
+    '  Begin',
+    '    V := ArlGL(P);',
+    '    While (V <> 0) And (At < 8188) Do',
+    '    Begin',
+    '      ArlXv[At] := V; ArlXv[At + 1] := 0;',
+    '      At := At + 2;',
+    '      P := P + 4;',
+    '      V := ArlGL(P);',
+    '    End;',
+    '  End;',
+    '  ArlXv[At] := 0; ArlXv[At + 1] := 0;',
+    '  ArlV64 := At + 2;',
+    'End;',
+    '',
+    '{ appel systeme de la couche ARL (numeros et structures d''ARM EABI)',
+    '  -> appel systeme d''i386 ou de x86-64 }',
+    'Function ArlSys(Nr, P1, P2, P3, P4, P5 : LongInt) : LongInt;',
+    'Var R, K, N : LongInt;',
+    'Begin',
+    '  If Not ArlX64 Then',
+    '  Begin',
+    '    If (Nr = 195) Or (Nr = 197) Then',
+    '    Begin',
+    '      R := ArlSysRaw(Nr, P1, LongInt(@ArlXb[0]), 0, 0, 0);',
+    '      If R = 0 Then ArlStCvt(LongInt(@ArlXb[0]), P2);',
+    '      ArlSys := R;',
+    '      Exit;',
+    '    End;',
+    '    If Nr = 5 Then P2 := ArlOFl(P2)',
+    '    Else If Nr = 217 Then Nr := 220',
+    '    Else If Nr = 248 Then Nr := 252',
+    '    Else If Nr = 263 Then Nr := 265',
+    '    Else If Nr = 266 Then Nr := 268',
+    '    Else If Nr = 348 Then Nr := 320;',
+    '    ArlSys := ArlSysRaw(Nr, P1, P2, P3, P4, P5);',
+    '    Exit;',
+    '  End;',
+    '  R := -38;',
+    '  Case Nr Of',
+    '    2 : R := ArlSysRaw(57, 0, 0, 0, 0, 0);',
+    '    3 : R := ArlSysRaw(0, P1, P2, P3, 0, 0);',
+    '    4 : R := ArlSysRaw(1, P1, P2, P3, 0, 0);',
+    '    5 : R := ArlSysRaw(2, P1, ArlOFl(P2), P3, 0, 0);',
+    '    6 : R := ArlSysRaw(3, P1, 0, 0, 0, 0);',
+    '    10 : R := ArlSysRaw(87, P1, 0, 0, 0, 0);',
+    '    11 : Begin',
+    '           K := ArlV64(P2, 0);',
+    '           N := ArlV64(P3, K);',
+    '           R := ArlSysRaw(59, P1, LongInt(@ArlXv[0]), LongInt(@ArlXv[K]), 0, 0);',
+    '         End;',
+    '    12 : R := ArlSysRaw(80, P1, 0, 0, 0, 0);',
+    '    15 : R := ArlSysRaw(90, P1, P2, 0, 0, 0);',
+    '    19 : R := ArlSysRaw(8, P1, P2, P3, 0, 0);',
+    '    20 : R := ArlSysRaw(39, 0, 0, 0, 0, 0);',
+    '    37 : R := ArlSysRaw(62, P1, P2, 0, 0, 0);',
+    '    38 : R := ArlSysRaw(82, P1, P2, 0, 0, 0);',
+    '    39 : R := ArlSysRaw(83, P1, P2, 0, 0, 0);',
+    '    40 : R := ArlSysRaw(84, P1, 0, 0, 0, 0);',
+    '    41 : R := ArlSysRaw(32, P1, 0, 0, 0, 0);',
+    '    54 : R := ArlSysRaw(16, P1, P2, P3, 0, 0);',
+    '    63 : R := ArlSysRaw(33, P1, P2, 0, 0, 0);',
+    '    64 : R := ArlSysRaw(110, 0, 0, 0, 0, 0);',
+    '    85 : R := ArlSysRaw(89, P1, P2, P3, 0, 0);',
+    '    91 : R := ArlSysRaw(11, P1, P2, 0, 0, 0);',
+    '    93 : R := ArlSysRaw(77, P1, P2, 0, 0, 0);',
+    '    114 : R := ArlSysRaw(61, P1, P2, P3, P4, 0);',
+    '    116 : Begin',
+    '            For K := 0 To 31 Do ArlXb[K] := 0;',
+    '            R := ArlSysRaw(99, LongInt(@ArlXb[0]), 0, 0, 0, 0);',
+    '            If R = 0 Then',
+    '            Begin',
+    '              For K := 0 To 15 Do ArlSL(P1 + 4 * K, 0);',
+    '              ArlSL(P1, ArlXb[0]);',
+    '              ArlSL(P1 + 16, ArlSat(ArlXb[8], ArlXb[9]));',
+    '              ArlSL(P1 + 20, ArlSat(ArlXb[10], ArlXb[11]));',
+    '              ArlSL(P1 + 52, ArlXb[26]);',
+    '            End;',
+    '          End;',
+    '    118 : R := ArlSysRaw(74, P1, 0, 0, 0, 0);',
+    '    162 : Begin',
+    '            ArlXb[0] := ArlGL(P1); ArlXb[1] := 0;',
+    '            ArlXb[2] := ArlGL(P1 + 4); ArlXb[3] := 0;',
+    '            R := ArlSysRaw(35, LongInt(@ArlXb[0]), 0, 0, 0, 0);',
+    '          End;',
+    '    174 : If P2 = 0 Then R := ArlSysRaw(13, P1, 0, 0, 8, 0)',
+    '          Else',
+    '          Begin',
+    '            { struct sigaction de x86-64 : SA_RESTORER obligatoire ; le',
+    '              gestionnaire ne revient jamais (erreur d''execution) }',
+    '            ArlXb[0] := ArlGL(P2); ArlXb[1] := 0;',
+    '            ArlXb[2] := ArlGL(P2 + 4) Or $04000000; ArlXb[3] := 0;',
+    '            ArlXb[4] := ArlGL(P2); ArlXb[5] := 0;',
+    '            ArlXb[6] := ArlGL(P2 + 12); ArlXb[7] := ArlGL(P2 + 16);',
+    '            R := ArlSysRaw(13, P1, LongInt(@ArlXb[0]), 0, 8, 0);',
+    '          End;',
+    '    183 : R := ArlSysRaw(79, P1, P2, 0, 0, 0);',
+    '    192 : R := ArlSysRaw(9, P1, P2, P3, P4 Or $40, P5);',
+    '    195, 197 : Begin',
+    '                 If Nr = 195 Then N := 4 Else N := 5;',
+    '                 R := ArlSysRaw(N, P1, LongInt(@ArlXb[0]), 0, 0, 0);',
+    '                 If R = 0 Then ArlStCvt(LongInt(@ArlXb[0]), P2);',
+    '               End;',
+    '    217 : R := ArlSysRaw(217, P1, P2, P3, 0, 0);',
+    '    248 : R := ArlSysRaw(231, P1, 0, 0, 0, 0);',
+    '    263 : Begin',
+    '            ArlXb[0] := 0; ArlXb[2] := 0;',
+    '            R := ArlSysRaw(228, P1, LongInt(@ArlXb[0]), 0, 0, 0);',
+    '            If R = 0 Then Begin ArlSL(P2, ArlXb[0]); ArlSL(P2 + 4, ArlXb[2]); End;',
+    '          End;',
+    '    266 : Begin',
+    '            R := ArlSysRaw(137, P1, LongInt(@ArlXb[0]), 0, 0, 0);',
+    '            If R = 0 Then',
+    '            Begin',
+    '              ArlZero(P3, P2);',
+    '              ArlSL(P3, ArlXb[0]); ArlSL(P3 + 4, ArlXb[2]);',
+    '              For K := 0 To 9 Do ArlSL(P3 + 8 + 4 * K, ArlXb[4 + K]);',
+    '              ArlSL(P3 + 48, ArlXb[14]); ArlSL(P3 + 52, ArlXb[15]);',
+    '              ArlSL(P3 + 56, ArlXb[16]); ArlSL(P3 + 60, ArlXb[18]);',
+    '            End;',
+    '          End;',
+    '    348 : If P3 = 0 Then R := ArlSysRaw(280, P1, P2, 0, P4, 0)',
+    '          Else',
+    '          Begin',
+    '            For K := 0 To 1 Do',
+    '            Begin',
+    '              ArlXb[4 * K] := ArlGL(P3 + 8 * K); ArlXb[4 * K + 1] := 0;',
+    '              ArlXb[4 * K + 2] := ArlGL(P3 + 8 * K + 4); ArlXb[4 * K + 3] := 0;',
+    '            End;',
+    '            R := ArlSysRaw(280, P1, P2, LongInt(@ArlXb[0]), P4, 0);',
+    '          End;',
+    '  End;',
+    '  ArlSys := R;',
+    'End;');
+  LXL2_COUNT = 261;
+  LXL2_LINES : Array[1..LXL2_COUNT] Of String[150] = (
+    '{ ------------------------------------------------------------------',
+    '  Cibles -CLINUX32 et -CLINUX64 (demande 238) : clavier de l''unite Crt',
+    '  (ReadKey, KeyPressed). Le terminal passe en mode caractere (sans',
+    '  ICANON ni ECHO) le temps de chaque lecture, puis revient au mode',
+    '  ligne (ReadLn et l''echo restent normaux). Les sequences d''echappement',
+    '  des touches speciales (fleches, Debut, Fin, Pg.prec., Pg.suiv.,',
+    '  Inser, Suppr, F1 a F12) deviennent les codes de balayage du PC.',
+    '  ------------------------------------------------------------------ }',
+    'Var',
+    '  ArlKbQ : Array[0..31] Of LongInt;',
+    '  ArlKbN : LongInt;',
+    '  ArlKbSav, ArlKbTio : Array[0..15] Of LongInt;',
+    '',
+    '{ mode caractere (True) ou retour au mode ligne (False) ; False si',
+    '  l''entree standard n''est pas un terminal }',
+    'Function ArlKbMode(Raw : Boolean) : Boolean;',
+    'Var K : LongInt;',
+    'Begin',
+    '  ArlKbMode := False;',
+    '  If Raw Then',
+    '  Begin',
+    '    If ArlSys(54, 0, $5401, LongInt(@ArlKbSav[0]), 0, 0) <> 0 Then Exit;',
+    '    For K := 0 To 15 Do ArlKbTio[K] := ArlKbSav[K];',
+    '    ArlKbTio[3] := ArlKbTio[3] And Not 10;',
+    '    ArlSB(LongInt(@ArlKbTio[0]) + 22, 0);',
+    '    ArlSB(LongInt(@ArlKbTio[0]) + 23, 1);',
+    '    ArlSys(54, 0, $5402, LongInt(@ArlKbTio[0]), 0, 0);',
+    '  End',
+    '  Else ArlSys(54, 0, $5402, LongInt(@ArlKbSav[0]), 0, 0);',
+    '  ArlKbMode := True;',
+    'End;',
+    '',
+    '{ un octet de l''entree standard (-1 si aucun : Wait = False et rien en',
+    '  attente, ou fin de fichier) }',
+    'Function ArlKbByte(Wait : Boolean) : LongInt;',
+    'Var N, B : LongInt;',
+    'Begin',
+    '  ArlKbByte := -1;',
+    '  If Not Wait Then',
+    '  Begin',
+    '    N := 0;',
+    '    If ArlSys(54, 0, $541B, LongInt(@N), 0, 0) <> 0 Then Exit;',
+    '    If N <= 0 Then Exit;',
+    '  End;',
+    '  B := 0;',
+    '  If ArlSys(3, 0, LongInt(@B), 1, 0, 0) = 1 Then ArlKbByte := B And 255;',
+    'End;',
+    '',
+    'Procedure ArlKbPut(V : LongInt);',
+    'Begin',
+    '  If ArlKbN < 32 Then',
+    '  Begin',
+    '    ArlKbQ[ArlKbN] := V;',
+    '    Inc(ArlKbN);',
+    '  End;',
+    'End;',
+    '',
+    '{ lit une touche (sequence d''echappement comprise) dans la file }',
+    'Procedure ArlKbFill(Wait : Boolean);',
+    'Var C, D, N, S : LongInt;',
+    'Begin',
+    '  C := ArlKbByte(Wait);',
+    '  If C < 0 Then Exit;',
+    '  If C = 127 Then C := 8;',
+    '  If C = 10 Then C := 13;',
+    '  If C <> 27 Then Begin ArlKbPut(C); Exit; End;',
+    '  D := ArlKbByte(False);',
+    '  If (D <> 91) And (D <> 79) Then',
+    '  Begin',
+    '    ArlKbPut(27);',
+    '    If D >= 0 Then ArlKbPut(D);',
+    '    Exit;',
+    '  End;',
+    '  C := ArlKbByte(False);',
+    '  N := 0;',
+    '  While (C >= 48) And (C <= 57) Do',
+    '  Begin',
+    '    N := N * 10 + C - 48;',
+    '    C := ArlKbByte(False);',
+    '  End;',
+    '  While C = 59 Do',
+    '  Begin',
+    '    C := ArlKbByte(False);',
+    '    While (C >= 48) And (C <= 57) Do C := ArlKbByte(False);',
+    '  End;',
+    '  S := 0;',
+    '  If C = 65 Then S := $48',
+    '  Else If C = 66 Then S := $50',
+    '  Else If C = 67 Then S := $4D',
+    '  Else If C = 68 Then S := $4B',
+    '  Else If C = 72 Then S := $47',
+    '  Else If C = 70 Then S := $4F',
+    '  Else If (C >= 80) And (C <= 83) Then S := $3B + C - 80',
+    '  Else If C = 126 Then',
+    '  Begin',
+    '    If (N = 1) Or (N = 7) Then S := $47',
+    '    Else If (N = 4) Or (N = 8) Then S := $4F',
+    '    Else If N = 2 Then S := $52',
+    '    Else If N = 3 Then S := $53',
+    '    Else If N = 5 Then S := $49',
+    '    Else If N = 6 Then S := $51',
+    '    Else If (N >= 11) And (N <= 15) Then S := $3B + N - 11',
+    '    Else If (N >= 17) And (N <= 21) Then S := $40 + N - 17',
+    '    Else If N = 23 Then S := $85',
+    '    Else If N = 24 Then S := $86;',
+    '  End;',
+    '  If S <> 0 Then ArlKbPut(S Shl 8) Else ArlKbPut(27);',
+    'End;',
+    '',
+    '{ evenement clavier (KEY_EVENT) de la touche V de la file }',
+    'Procedure ArlKbRec(PRec, V : LongInt);',
+    'Begin',
+    '  LxrZero(PRec, 20);',
+    '  LxrSW(PRec, 1);',
+    '  LxrSL(PRec + 4, 1);',
+    '  LxrSW(PRec + 8, 1);',
+    '  If (V And 255) <> 0 Then LxrSW(PRec + 10, V And 255) Else LxrSW(PRec + 10, $26);',
+    '  LxrSW(PRec + 12, (V Shr 8) And 255);',
+    '  LxrSB(PRec + 14, V And 255);',
+    'End;',
+    '',
+    'Function ARW_GetNumberOfConsoleInputEvents(H, PN : LongInt) : LongInt;',
+    'Begin',
+    '  If (ArlKbN = 0) And ArlKbMode(True) Then',
+    '  Begin',
+    '    ArlKbFill(False);',
+    '    ArlKbMode(False);',
+    '  End;',
+    '  If PN <> 0 Then LxrSL(PN, ArlKbN);',
+    '  ARW_GetNumberOfConsoleInputEvents := 1;',
+    'End;',
+    '',
+    'Function ARW_PeekConsoleInputA(H, PRec, N, PRd : LongInt) : LongInt;',
+    'Begin',
+    '  If (ArlKbN = 0) And ArlKbMode(True) Then',
+    '  Begin',
+    '    ArlKbFill(False);',
+    '    ArlKbMode(False);',
+    '  End;',
+    '  If ArlKbN > 0 Then',
+    '  Begin',
+    '    ArlKbRec(PRec, ArlKbQ[0]);',
+    '    If PRd <> 0 Then LxrSL(PRd, 1);',
+    '  End',
+    '  Else If PRd <> 0 Then LxrSL(PRd, 0);',
+    '  ARW_PeekConsoleInputA := 1;',
+    'End;',
+    '',
+    '{ 0 si l''entree standard n''est pas un terminal : le runtime lit alors',
+    '  un octet par ReadFile (tube, fichier) }',
+    'Function ARW_ReadConsoleInputA(H, PRec, N, PRd : LongInt) : LongInt;',
+    'Var K : LongInt;',
+    'Begin',
+    '  ARW_ReadConsoleInputA := 0;',
+    '  If ArlKbN = 0 Then',
+    '  Begin',
+    '    If Not ArlKbMode(True) Then Exit;',
+    '    ArlKbFill(True);',
+    '    ArlKbMode(False);',
+    '    If ArlKbN = 0 Then Exit;',
+    '  End;',
+    '  ArlKbRec(PRec, ArlKbQ[0]);',
+    '  For K := 1 To ArlKbN - 1 Do ArlKbQ[K - 1] := ArlKbQ[K];',
+    '  Dec(ArlKbN);',
+    '  If PRd <> 0 Then LxrSL(PRd, 1);',
+    '  ARW_ReadConsoleInputA := 1;',
+    'End;',
+    '',
+    'Function ARW_FlushConsoleInputBuffer(H : LongInt) : LongInt;',
+    'Begin',
+    '  ArlKbN := 0;',
+    '  ARW_FlushConsoleInputBuffer := 1;',
+    'End;',
+    '',
+    '{ ecran : pas de conversion LF -> CR LF (le terminal de Linux la fait) ;',
+    '  un terminal de Linux attend de l''UTF-8 : sur un terminal (TCGETS',
+    '  reussit sur 1 ou 2), les caracteres 128-255 de la page de code 850',
+    '  (accents ecrits #130, #138..., cadres de Crt) deviennent leur suite',
+    '  UTF-8 (ELFRUN d''OS2-Zero les remet en page de code 850) ; vers un',
+    '  fichier ou un tube, les octets passent tels quels }',
+    'Const',
+    '  ArlU850 : Array[128..255] Of Word = (',
+    '    $00C7, $00FC, $00E9, $00E2, $00E4, $00E0, $00E5, $00E7, $00EA, $00EB,',
+    '    $00E8, $00EF, $00EE, $00EC, $00C4, $00C5, $00C9, $00E6, $00C6, $00F4,',
+    '    $00F6, $00F2, $00FB, $00F9, $00FF, $00D6, $00DC, $00F8, $00A3, $00D8,',
+    '    $00D7, $0192, $00E1, $00ED, $00F3, $00FA, $00F1, $00D1, $00AA, $00BA,',
+    '    $00BF, $00AE, $00AC, $00BD, $00BC, $00A1, $00AB, $00BB, $2591, $2592,',
+    '    $2593, $2502, $2524, $00C1, $00C2, $00C0, $00A9, $2563, $2551, $2557,',
+    '    $255D, $00A2, $00A5, $2510, $2514, $2534, $252C, $251C, $2500, $253C,',
+    '    $00E3, $00C3, $255A, $2554, $2569, $2566, $2560, $2550, $256C, $00A4,',
+    '    $00F0, $00D0, $00CA, $00CB, $00C8, $0131, $00CD, $00CE, $00CF, $2518,',
+    '    $250C, $2588, $2584, $00A6, $00CC, $2580, $00D3, $00DF, $00D4, $00D2,',
+    '    $00F5, $00D5, $00B5, $00FE, $00DE, $00DA, $00DB, $00D9, $00FD, $00DD,',
+    '    $00AF, $00B4, $00AD, $00B1, $2017, $00BE, $00B6, $00A7, $00F7, $00B8,',
+    '    $00B0, $00A8, $00B7, $00B9, $00B3, $00B2, $25A0, $00A0',
+    '  );',
+    'Var',
+    '  ArlTty : Array[0..2] Of LongInt;',
+    '  ArlUBuf : Array[0..1599] Of Byte;',
+    '',
+    'Function ArlIsTty(H : LongInt) : Boolean;',
+    'Begin',
+    '  ArlIsTty := False;',
+    '  If (H < 1) Or (H > 2) Then Exit;',
+    '  If ArlTty[H] = 0 Then',
+    '  Begin',
+    '    If ArlSys(54, H, $5401, LongInt(@ArlUBuf[0]), 0, 0) = 0 Then ArlTty[H] := 1 Else ArlTty[H] := 2;',
+    '  End;',
+    '  ArlIsTty := ArlTty[H] = 1;',
+    'End;',
+    '',
+    'Function ArlConWrite(H, Buf, N, PWr : LongInt) : LongInt;',
+    'Var K, J, C, U, Rc, A : LongInt;',
+    'Begin',
+    '  If Not ArlIsTty(H) Then',
+    '  Begin',
+    '    ArlConWrite := LxdWrite(H, Buf, N, PWr);',
+    '    Exit;',
+    '  End;',
+    '  Rc := 0; K := 0;',
+    '  While (K < N) And (Rc = 0) Do',
+    '  Begin',
+    '    J := 0;',
+    '    While (K < N) And (J < 1500) Do',
+    '    Begin',
+    '      C := LxrGB(Buf + K);',
+    '      If C < 128 Then',
+    '      Begin',
+    '        ArlUBuf[J] := C; Inc(J);',
+    '      End',
+    '      Else',
+    '      Begin',
+    '        U := ArlU850[C];',
+    '        If U < $800 Then',
+    '        Begin',
+    '          ArlUBuf[J] := $C0 Or (U Shr 6); ArlUBuf[J + 1] := $80 Or (U And 63); Inc(J, 2);',
+    '        End',
+    '        Else',
+    '        Begin',
+    '          ArlUBuf[J] := $E0 Or (U Shr 12); ArlUBuf[J + 1] := $80 Or ((U Shr 6) And 63);',
+    '          ArlUBuf[J + 2] := $80 Or (U And 63); Inc(J, 3);',
+    '        End;',
+    '      End;',
+    '      Inc(K);',
+    '    End;',
+    '    A := 0;',
+    '    Rc := LxdWrite(H, LongInt(@ArlUBuf[0]), J, LongInt(@A));',
+    '  End;',
+    '  If PWr <> 0 Then LxrSL(PWr, K);',
+    '  ArlConWrite := Rc;',
+    'End;',
+    '',
+    'Function ARW_WriteFile(H, Buf, N, PWr, POvl : LongInt) : LongInt;',
+    'Begin',
+    '  ARW_WriteFile := LxrOk(ArlConWrite(H, Buf, N, PWr));',
+    'End;',
+    '',
+    'Function ARW_WriteConsoleA(H, Buf, N, PWr, PRes : LongInt) : LongInt;',
+    'Begin',
+    '  ARW_WriteConsoleA := LxrOk(ArlConWrite(H, Buf, N, PWr));',
+    'End;');
   { DOSCALLS.DLL : ordinaux d'OS/2 (importations LX par ordinal) }
   LX_DOS_COUNT = 149;
   LX_DOS_NAMES : Array[1..LX_DOS_COUNT] Of String[31] = (
@@ -4018,6 +4523,9 @@ Type
     Os2Flat     : LongInt;   { OS2F_BOOT / OS2F_LDR : image brute 16 bits (D16) }
     Os2Lx       : Boolean;   { -COS2LX : executable LX, runtime sur DOSCALLS }
     ArmLinux    : Boolean;   { -CARM : executable ELF32 ARM (Linux EABI), code x86 traduit }
+    Linux32     : Boolean;   { -CLINUX32 : executable ELF32 i386 (Linux), code x86 tel quel }
+    Linux64     : Boolean;   { -CLINUX64 : executable ELF64 x86-64 (Linux), code x86 traduit }
+    LnxElf      : Boolean;   { une des cibles Linux : -CARM, -CLINUX32 ou -CLINUX64 }
     DosRoot     : TString;   { --dosroot=REP : racine \ des chemins DOS absolus (hote Linux) }
   End;
 
@@ -4387,6 +4895,9 @@ Begin
   Opts.Os2Flat     := OS2F_NONE;
   Opts.Os2Lx       := False;
   Opts.ArmLinux    := False;
+  Opts.Linux32     := False;
+  Opts.Linux64     := False;
+  Opts.LnxElf      := False;
 End;
 
 { ------------------------------------------------------------ }
@@ -4432,6 +4943,10 @@ Begin
   WriteLn('  -COS2LX        Programme LX pour OS/2 (Warp 3/4, ArcaOS) et OS2-Zero');
   WriteLn('  -CARM          Programme ELF32 ARM pour Linux (Raspberry Pi, qemu-arm) :');
   WriteLn('                 ARMv6 + VFPv2, EABI ; aussi -CARMLINUX et -CRPI');
+  WriteLn('  -CLINUX32      Programme ELF32 i386 pour Linux (statique, int 80h) ;');
+  WriteLn('                 aussi -CLINUX et -CELF32 (symboles LINUX, LINUX32, CPU386)');
+  WriteLn('  -CLINUX64      Programme ELF64 x86-64 pour Linux (statique, syscall) ;');
+  WriteLn('                 aussi -CELF64 (symboles LINUX, LINUX64, CPUX86_64)');
   WriteLn('  -COS2LDR       Chargeur OS2LDR (8086 mode reel, binaire en 2000:0000)');
   WriteLn('  -COS2BOOT      Secteur d''amorce OS2BOOT (8086, El Torito, 07C0:0000)');
   WriteLn;
@@ -4629,6 +5144,27 @@ Begin
       Opts.DestTarget := DEST_OS2;
       Opts.Os2Lx := True;
       Opts.ArmLinux := True;
+      Opts.LnxElf := True;
+    End
+    Else If (UA = '-CLINUX32') Or (UA = '-CLINUX') Or (UA = '-CELF32') Or (UA = '-CLINUX386') Then
+    Begin
+      { demande 238 : executable ELF32 i386 pour Linux ; meme generateur,
+        meme runtime et meme couche Linux (ARL1/ARL2) que -CARM, mais le
+        code x86 du generateur est garde tel quel (appels systeme int 80h) }
+      Opts.DestTarget := DEST_OS2;
+      Opts.Os2Lx := True;
+      Opts.Linux32 := True;
+      Opts.LnxElf := True;
+    End
+    Else If (UA = '-CLINUX64') Or (UA = '-CELF64') Or (UA = '-CLINUXX64') Then
+    Begin
+      { demande 238 : executable ELF64 x86-64 pour Linux ; code 386 du
+        generateur traduit instruction par instruction en x86-64
+        (X64Translate), appels systeme par syscall }
+      Opts.DestTarget := DEST_OS2;
+      Opts.Os2Lx := True;
+      Opts.Linux64 := True;
+      Opts.LnxElf := True;
     End
     Else If (UA = '-COS2LDR') Then
     Begin
@@ -5566,6 +6102,66 @@ Begin
   Else ArmLxLine := ARL2_LINES[Idx - ARL1_COUNT - LX_RT_COUNT];
 End;
 
+{ -CLINUX32 / -CLINUX64 (demande 238) : ligne Idx de la couche lue par
+  le lexeur : ARL1 jusqu'a ArlErr (ArlSys renommee ArlSysRaw), LXL1
+  (nouvelle ArlSys), suite d'ARL1, LX_RT_LINES sans les External
+  'DOSCALLS', ARL2, puis LXL2 }
+Var LnxArlAt : LongInt;
+
+Function LnxLxLine(Idx : LongInt) : TString;
+Var S : TString; K : LongInt;
+Begin
+  If LnxArlAt <= 0 Then
+  Begin
+    For K := 1 To ARL1_COUNT Do
+      If ARL1_LINES[K] = '{ -errno de Linux -> code d''erreur d''OS/2 }' Then
+      Begin
+        LnxArlAt := K - 1;
+        Break;
+      End;
+    If LnxArlAt <= 0 Then FatalError('cible Linux : point d''insertion de la couche LXL1 introuvable');
+  End;
+  If Idx <= LnxArlAt Then
+  Begin
+    S := ARL1_LINES[Idx];
+    If S = 'Function ArlSys(Nr, P1, P2, P3, P4, P5 : LongInt) : LongInt;' Then
+      S := 'Function ArlSysRaw(Nr, P1, P2, P3, P4, P5 : LongInt) : LongInt;'
+    Else If S = '  ArlSys := R;' Then
+      S := '  ArlSysRaw := R;';
+  End
+  Else If Idx <= LnxArlAt + LXL1_COUNT Then
+  Begin
+    S := LXL1_LINES[Idx - LnxArlAt];
+    If S = '{#ARLX64}' Then
+    Begin
+      If Opts.Linux64 Then S := 'Const ArlX64 = True;' Else S := 'Const ArlX64 = False;';
+    End;
+  End
+  Else If Idx <= ARL1_COUNT + LXL1_COUNT Then
+    S := ARL1_LINES[Idx - LXL1_COUNT]
+  Else If Idx <= ARL1_COUNT + LXL1_COUNT + LX_RT_COUNT Then
+  Begin
+    S := LX_RT_LINES[Idx - ARL1_COUNT - LXL1_COUNT];
+    If Pos('External ''DOSCALLS''', S) > 0 Then S := '';
+  End
+  Else If Idx <= ARL1_COUNT + LXL1_COUNT + LX_RT_COUNT + ARL2_COUNT Then
+  Begin
+    S := ARL2_LINES[Idx - ARL1_COUNT - LXL1_COUNT - LX_RT_COUNT];
+    { message de ArlNoApi : OS2PC (386) ou OS2PC (X64) au lieu de (ARM) }
+    K := Pos('M[7] := ''A''; M[8] := ''R''; M[9] := ''M'';', S);
+    If K > 0 Then
+    Begin
+      If Opts.Linux64 Then
+        S := Copy(S, 1, K - 1) + 'M[7] := ''X''; M[8] := ''6''; M[9] := ''4'';' + Copy(S, K + 38, 255)
+      Else
+        S := Copy(S, 1, K - 1) + 'M[7] := ''3''; M[8] := ''8''; M[9] := ''6'';' + Copy(S, K + 38, 255);
+    End;
+  End
+  Else
+    S := LXL2_LINES[Idx - ARL1_COUNT - LXL1_COUNT - LX_RT_COUNT - ARL2_COUNT];
+  LnxLxLine := S;
+End;
+
 Procedure LexNextLine;
 Var LxTot : LongInt;
 Begin
@@ -5573,13 +6169,15 @@ Begin
   If LexLxActive Then
   Begin
     LxTot := LX_RT_COUNT;
-    If Opts.ArmLinux Then LxTot := ARL1_COUNT + LX_RT_COUNT + ARL2_COUNT;
+    If Opts.ArmLinux Then LxTot := ARL1_COUNT + LX_RT_COUNT + ARL2_COUNT
+    Else If Opts.LnxElf Then LxTot := ARL1_COUNT + LXL1_COUNT + LX_RT_COUNT + ARL2_COUNT + LXL2_COUNT;
     If LexLxIdx >= LxTot Then
     Begin LexEOF := True; LexLine := ''; LexColNo := 1 End
     Else
     Begin
       Inc(LexLxIdx);
       If Opts.ArmLinux Then LexLine := ArmLxLine(LexLxIdx)
+      Else If Opts.LnxElf Then LexLine := LnxLxLine(LexLxIdx)
       Else LexLine := LX_RT_LINES[LexLxIdx];
       Inc(LexLineNo); LexColNo := 1;
     End;
@@ -7291,8 +7889,11 @@ Begin
   OptGen286      := False;  { $G- }
   OptExtSyntax   := True;   { $X+ en TP7 }
 
-  { Symbole WIN32 defini sauf pour la cible DOS 16 bits native }
-  If Not D16Selected Then
+  { Symbole WIN32 defini sauf pour la cible DOS 16 bits native (et sauf
+    pour -CLINUX32 / -CLINUX64 : seulement FPC, voir plus bas) }
+  If (Opts.Linux32 Or Opts.Linux64) And Not D16Selected Then
+    DefineAdd('FPC')
+  Else If Not D16Selected Then
   Begin
     DefineAdd('WIN32');
     { Les executables de reference sont produits par Free Pascal : les branches }
@@ -7329,13 +7930,33 @@ Begin
   If (Opts.DestTarget = DEST_OS2) Or (Opts.DestTarget = DEST_OS2KRNL) Then
     DefineAdd('OS2PC');
   { -COS2LX : programme pour le vrai OS/2 (API Dos* seulement) }
-  If Opts.Os2Lx And Not Opts.ArmLinux Then
+  If Opts.Os2Lx And Not Opts.LnxElf Then
     DefineAdd('OS2LX');
   { -CARM : Linux sur processeur ARM }
   If Opts.ArmLinux Then
   Begin
     DefineAdd('CPUARM');
     DefineAdd('ARMLINUX');
+  End;
+  { -CLINUX32 / -CLINUX64 (demande 238) : symboles de Free Pascal }
+  If Opts.Linux32 Or Opts.Linux64 Then
+  Begin
+    DefineAdd('LINUX');
+    DefineAdd('UNIX');
+    If Opts.Linux32 Then
+    Begin
+      DefineAdd('LINUX32');
+      DefineAdd('CPU386');
+      DefineAdd('CPUI386');
+      DefineAdd('CPU32');
+    End
+    Else
+    Begin
+      DefineAdd('LINUX64');
+      DefineAdd('CPUX86_64');
+      DefineAdd('CPUAMD64');
+      DefineAdd('CPU64');
+    End;
   End;
 
   { -COS2BOOT / -COS2LDR : les variables de compatibilite Borland Pascal du
@@ -7344,8 +7965,8 @@ Begin
   If D16Selected And (Opts.Os2Flat <> OS2F_NONE) Then
     DefineAdd('__FLAT__');
 
-  { Symboles MSDOS, CPU86, CPU87 }
-  DefineAdd('MSDOS');
+  { Symboles MSDOS, CPU86, CPU87 (MSDOS : pas pour -CLINUX32 / -CLINUX64) }
+  If Not (Opts.Linux32 Or Opts.Linux64) Then DefineAdd('MSDOS');
   DefineAdd('CPU86');
   DefineAdd('CPU87');
 
@@ -10266,6 +10887,7 @@ Procedure BcDefineLabel(Const Nm: TString); Forward;
 Procedure BcAssemble(Const S: TString); Forward;
 Function BcAssembleSys(Const S: TString): Boolean; Forward;
 Function BcGetCodeLen : LongInt; Forward;
+Function BcGetFixCnt : LongInt; Forward;
 Procedure BcAssemble8086(Const S: TString); Forward;
 Procedure BcAssembleZ80(Const S: TString); Forward;
 Procedure BcAssemble6502(Const S: TString); Forward;
@@ -10273,6 +10895,8 @@ Procedure BcAssemble6809(Const S: TString); Forward;
 Procedure BcAssemble68000(Const S: TString); Forward;
 Procedure BcAssembleCray1(Const S: TString); Forward;
 Procedure ArmAssemble(Const S0: TString); Forward;
+Procedure X64Translate(L0, F0 : LongInt; Const S : TString); Forward;
+Procedure X64EmitEntry; Forward;
 Procedure CrayDefineLabel(Const Name: TString); Forward;
 Procedure BcEmitB(B: Byte); Forward;
 Function  BcParseNum6502(Const S: TString): LongInt; Forward;
@@ -10336,7 +10960,7 @@ End;
 
 Procedure EmitInstrNow(Const S : TString);
 Var
-  BcLenBefore : LongInt;
+  BcLenBefore, FixBefore : LongInt;
 Begin
   If OutFOpen Then
     WriteLn(OutF, '        ', S);
@@ -10366,9 +10990,12 @@ Begin
     Else
     Begin
       BcLenBefore := BcGetCodeLen;
+      FixBefore := BcGetFixCnt;
       { blocs asm (noyau et programmes OS/2) : instructions systeme, DB/DW/DD,
         BSWAP, formes 16 bits, puis l'assembleur general }
-      If AsmNative Or InAsmBlock Then
+      If Opts.Linux64 And (S = 'X64ENTRY') Then
+        X64EmitEntry      { -CLINUX64 : entree en code x86-64 }
+      Else If AsmNative Or InAsmBlock Then
       Begin
         If Not BcAssembleSys(S) Then BcAssemble(S);
       End
@@ -10392,6 +11019,9 @@ Begin
             toujours (SETcc, CMP r8,[m]... disparaissaient sans message) }
           WriteLn('  [asm] instruction non assemblee : ', S);
       End;
+      { -CLINUX64 (demande 238) : octets 386 de la ligne -> x86-64 }
+      If Opts.Linux64 And (S <> 'X64ENTRY') Then
+        X64Translate(BcLenBefore, FixBefore, S);
     End;
   End;
 End;
@@ -42491,8 +43121,9 @@ Begin
       EmitComment('INT 33h -> emulation Souris via _TPRT_INT33');
       EmitInstr('CALL ' + TP_RT_PFX + 'INT33');
     End
-    Else If Opts.ArmLinux And ((Op1 = '80h') Or (Op1 = '80H') Or (Op1 = '$80') Or (Op1 = '128')) Then
-      { -CARM : appel systeme de Linux (traduit en svc #0) }
+    Else If Opts.LnxElf And ((Op1 = '80h') Or (Op1 = '80H') Or (Op1 = '$80') Or (Op1 = '128')) Then
+      { -CARM : appel systeme de Linux (traduit en svc #0) ; -CLINUX64 :
+        traduit en syscall (X64Translate) }
       EmitInstr('INT 80h')
     Else
     Begin
@@ -44828,9 +45459,9 @@ Begin
   EmitInstr('SHL EDX,4');
   EmitInstr('DEC ECX');
   EmitInstr('JNZ ' + TP_RT_PFX + 'RTE_H');
-  If Opts.ArmLinux Then
+  If Opts.LnxElf Then
   Begin
-    { -CARM : fin de ligne de Linux }
+    { -CARM, -CLINUX32, -CLINUX64 : fin de ligne de Linux }
     EmitInstr('MOV BYTE PTR [EDI],10');
     EmitInstr('MOV BYTE PTR [EDI+1],0');
   End
@@ -52084,6 +52715,7 @@ Const
   BC_FIX_REL8_6809       = 17; { 6809 : 1 octet rel8 (BRA/BEQ/BNE)    }
   BC_FIX_ARM_BR          = 60; { ARM : B/BL, deplacement de 24 bits   }
   BC_FIX_ARM_ABS         = 61; { ARM : MOV/ORR/ORR/ORR d une adresse  }
+  BC_FIX_X64_RET         = 62; { -CLINUX64 : adresse absolue du code (Addend = position) }
 
   { Index de registres x86-32 }
   R_EAX = 0; R_ECX = 1; R_EDX = 2; R_EBX = 3;
@@ -53194,6 +53826,11 @@ End;
 Function BcGetCodeLen : LongInt;
 Begin
   BcGetCodeLen := BcCodeLen;
+End;
+
+Function BcGetFixCnt : LongInt;
+Begin
+  BcGetFixCnt := BcFixupCnt;
 End;
 
 Procedure BcAssemble(Const S: TString);
@@ -57203,6 +57840,13 @@ Begin
     BcDefineDataLabel('ARM_FPUSTK');  BcDataZeros(2048);
     BcDefineDataLabel('ARM_FPUSTKEND'); BcDataD(0); BcDataD(0);
   End
+  Else If Opts.LnxElf Then
+  Begin
+    { -CLINUX32, -CLINUX64 : fin de ligne de Linux ; pile initiale (argc...) }
+    BcDefineDataLabel('CRLF');    BcDataB(10); BcDataB(0); BcDataB(0);
+    While (BcDataLen And 7) <> 0 Do BcDataB(0);
+    BcDefineDataLabel('ARM_INITSP');  BcDataD(0);
+  End
   Else
   Begin
     BcDefineDataLabel('CRLF');      BcDataB(13); BcDataB(10); BcDataB(0);
@@ -57632,6 +58276,16 @@ Begin
         BcCode^[FixOfs + 4] := Byte(Val Shr 8);
         BcCode^[FixOfs + 8] := Byte(Val Shr 16);
         BcCode^[FixOfs + 12] := Byte(Val Shr 24);
+      End;
+      { -CLINUX64 : adresse de retour d un CALL traduit (MOV [ESP],imm32) }
+      BC_FIX_X64_RET:
+      Begin
+        If FixOfs + 3 >= BcCodeLen Then Continue;
+        Val := (PEImgBase + PE_TEXT_RVA) + BcFixups^[I]^.Addend;
+        BcCode^[FixOfs] := Byte(Val);
+        BcCode^[FixOfs + 1] := Byte(Val Shr 8);
+        BcCode^[FixOfs + 2] := Byte(Val Shr 16);
+        BcCode^[FixOfs + 3] := Byte(Val Shr 24);
       End;
     End; { case }
   End;
@@ -62881,6 +63535,859 @@ Begin
             MapHex8(CodeVA + EntryOfs));
 End;
 
+{ ------------------------------------------------------------ }
+{ -CLINUX64 (demande 238) : traduction 386 -> x86-64           }
+{ ------------------------------------------------------------ }
+{ Le generateur et le runtime produisent du code 386 (convention }
+{ de pile de 4 octets : parametres en [EBP+8], [EBP+12]...).      }
+{ Chaque ligne passe d abord par l assembleur x86 (BcAssemble) ;  }
+{ X64Translate decode ensuite les octets produits et les reecrit  }
+{ pour le mode 64 bits, instruction par instruction :             }
+{  - toute operande en memoire recoit le prefixe 67h (adresse de  }
+{    32 bits, calculee et tronquee comme sur un 386) ; [disp32]   }
+{    (relatif a RIP en 64 bits) devient la forme SIB sans base ;  }
+{  - chaines (MOVS, STOS...), XLAT, JECXZ, LOOP, MOV moffs : 67h ; }
+{  - INC/DEC r32 (40h-4Fh, prefixes REX en 64 bits) : FF /0, /1 ; }
+{  - PUSH, POP, CALL, RET, LEAVE, PUSHFD, POPFD, PUSHAD, POPAD   }
+{    gardent des cases de 4 octets : LEA ESP,[ESP-4] + MOV [ESP], }
+{    l adresse de retour est rangee par MOV DWORD PTR [ESP],imm32 }
+{    (correction BC_FIX_X64_RET), RET = MOV R11D,[ESP] + LEA +    }
+{    JMP R11 (R11 n existe pas en 386 : registre de travail) ;     }
+{  - CALL/JMP indirects : cible lue en 32 bits dans R11D ;        }
+{  - INT 80h (ArlSysRaw seulement) : arguments EBX ECX EDX ESI   }
+{    EDI EBP -> RDI RSI RDX R10 R8 R9 (MOVSXD), puis SYSCALL ;      }
+{  - instructions absentes du mode 64 bits (PUSH/POP de segment,  }
+{    DAA..AAS, BOUND, LES/LDS, ENTER, appels lointains) : erreur. }
+{ Les sauts courts internes a une ligne (JECXZ, sequences du      }
+{ runtime) sont recalcules ; les corrections (fixups) de la ligne }
+{ suivent leurs octets. Le code et les donnees sont sous 2 Go :    }
+{ les registres de 64 bits ont toujours leur moitie haute a zero. }
+{ ------------------------------------------------------------ }
+Const
+  X64_MAXB = 4096;
+Var
+  X64Orig, X64Out : Array[0..X64_MAXB + 64] Of Byte;
+  X64OLen : LongInt;
+  X64FxN : LongInt;
+  X64FxIdx, X64FxPos : Array[0..63] Of LongInt;
+  X64InsN : LongInt;
+  X64InsOrg, X64InsNew : Array[0..511] Of LongInt;
+  X64PatN : LongInt;
+  X64PatOut, X64PatEnd, X64PatTgt, X64PatSz : Array[0..127] Of LongInt;
+  X64RetN : LongInt;
+  X64RetOut, X64RetTgt : Array[0..127] Of LongInt;
+  X64Line : TString;
+  { X64ENTRY : positions (dans le code) des adresses de la zone .bss }
+  X64FxArgv1, X64FxArgv2, X64FxStrs, X64FxArgvLim, X64FxStrsLim, X64FxStrsEnd, X64FxStk : LongInt;
+
+Procedure X64Fail(Const Why : TString);
+Begin
+  FatalError('cible Linux 64 bits : ' + Why + ' (ligne : ' + X64Line + ')');
+End;
+
+Procedure X64B(B : LongInt);
+Begin
+  If X64OLen >= X64_MAXB + 60 Then X64Fail('instruction trop longue');
+  X64Out[X64OLen] := Byte(B);
+  Inc(X64OLen);
+End;
+
+{ copie du champ de N octets de X64Orig[P..] ; les corrections qui
+  portent sur ce champ suivent }
+Procedure X64Copy(P, N : LongInt);
+Var K : LongInt;
+Begin
+  For K := 0 To X64FxN - 1 Do
+    If X64FxPos[K] = P Then X64FxPos[K] := -1000000 - X64OLen;
+  For K := 0 To N - 1 Do X64B(X64Orig[P + K]);
+End;
+
+{ LEA ESP,[ESP+D] }
+Procedure X64LeaEsp(D : LongInt);
+Begin
+  X64B($67); X64B($8D);
+  If (D >= -128) And (D <= 127) Then
+  Begin
+    X64B($64); X64B($24); X64B(D);
+  End
+  Else
+  Begin
+    X64B($A4); X64B($24);
+    X64B(D); X64B(D Shr 8); X64B(D Shr 16); X64B(D Shr 24);
+  End;
+End;
+
+{ MOV [ESP+D],r (Op = 89h) ou MOV r,[ESP+D] (Op = 8Bh) ; R = 0..7, ou 11 pour R11D }
+Procedure X64EspMov(Op, R, D : LongInt);
+Begin
+  X64B($67);
+  If R >= 8 Then X64B($44);
+  X64B(Op);
+  If D = 0 Then
+  Begin
+    X64B(((R And 7) Shl 3) Or 4); X64B($24);
+  End
+  Else
+  Begin
+    X64B($44 Or ((R And 7) Shl 3)); X64B($24); X64B(D);
+  End;
+End;
+
+{ operande memoire ou registre (ModRM en P) recopiee, avec le champ
+  reg remplace par Reg (si Reg >= 0) ; Rex : prefixe REX a placer
+  avant les octets d operation Op1 (et Op2 si >= 0) }
+Procedure X64ModRM(Seg, Rex, Op1, Op2, P, Reg : LongInt; Var Q : LongInt);
+Var M, Md, Rm, Sib, Nd : LongInt;
+Begin
+  M := X64Orig[P];
+  Md := M Shr 6; Rm := M And 7;
+  If Reg >= 0 Then M := (M And $C7) Or ((Reg And 7) Shl 3);
+  If Md <> 3 Then
+  Begin
+    If Seg <> 0 Then X64B(Seg);
+    X64B($67);
+  End;
+  If Rex <> 0 Then X64B(Rex);
+  X64B(Op1);
+  If Op2 >= 0 Then X64B(Op2);
+  Q := P + 1;
+  If Md = 3 Then
+  Begin
+    X64B(M);
+    Exit;
+  End;
+  If (Md = 0) And (Rm = 5) Then
+  Begin
+    { [disp32] : forme SIB sans base ni index (pas relatif a RIP) }
+    X64B((M And $F8) Or 4); X64B($25);
+    X64Copy(Q, 4);
+    Q := Q + 4;
+    Exit;
+  End;
+  X64B(M);
+  Nd := 0;
+  If Rm = 4 Then
+  Begin
+    Sib := X64Orig[Q];
+    X64B(Sib);
+    Inc(Q);
+    If (Md = 0) And ((Sib And 7) = 5) Then Nd := 4;
+  End;
+  If Md = 1 Then Nd := 1 Else If Md = 2 Then Nd := 4;
+  If Nd > 0 Then
+  Begin
+    X64Copy(Q, Nd);
+    Q := Q + Nd;
+  End;
+End;
+
+{ longueur de l operande ModRM en P (ModRM, SIB, deplacement) }
+Function X64MLen(P : LongInt) : LongInt;
+Var M, Md, Rm, N : LongInt;
+Begin
+  M := X64Orig[P]; Md := M Shr 6; Rm := M And 7;
+  N := 1;
+  If Md = 3 Then Begin X64MLen := 1; Exit; End;
+  If Rm = 4 Then
+  Begin
+    Inc(N);
+    If (Md = 0) And ((X64Orig[P + 1] And 7) = 5) Then N := N + 4;
+  End
+  Else If (Md = 0) And (Rm = 5) Then N := N + 4;
+  If Md = 1 Then Inc(N) Else If Md = 2 Then N := N + 4;
+  X64MLen := N;
+End;
+
+{ MOV R11D, operande ModRM en P }
+Procedure X64LoadR11(Seg, P : LongInt; Var Q : LongInt);
+Begin
+  X64ModRM(Seg, $44, $8B, -1, P, 3, Q);
+End;
+
+{ saut relatif interne a la ligne : a corriger quand toutes les
+  instructions sont placees }
+Procedure X64Patch(Sz, OrgTarget : LongInt);
+Begin
+  If X64PatN >= 128 Then X64Fail('trop de sauts internes');
+  X64PatOut[X64PatN] := X64OLen;
+  X64PatSz[X64PatN] := Sz;
+  X64PatTgt[X64PatN] := OrgTarget;
+  X64PatEnd[X64PatN] := 0;
+  Inc(X64PatN);
+  If Sz = 1 Then X64B(0) Else Begin X64B(0); X64B(0); X64B(0); X64B(0); End;
+  X64PatEnd[X64PatN - 1] := X64OLen;
+End;
+
+{ empile l adresse de retour (fin du JMP qui suit, de Len octets) }
+Procedure X64PushRet(JmpLen : LongInt);
+Begin
+  X64LeaEsp(-4);
+  X64B($67); X64B($C7); X64B($04); X64B($24);
+  If X64RetN >= 128 Then X64Fail('trop d''appels dans une ligne');
+  X64RetOut[X64RetN] := X64OLen;
+  X64RetTgt[X64RetN] := X64OLen + 4 + JmpLen;
+  Inc(X64RetN);
+  X64B(0); X64B(0); X64B(0); X64B(0);
+End;
+
+Function X64FixAt(P : LongInt) : Boolean;
+Var K : LongInt;
+Begin
+  X64FixAt := False;
+  For K := 0 To X64FxN - 1 Do
+    If X64FxPos[K] = P Then Begin X64FixAt := True; Exit; End;
+End;
+
+Function X64Rd32(P : LongInt) : LongInt;
+Begin
+  X64Rd32 := X64Orig[P] Or (X64Orig[P + 1] Shl 8) Or (X64Orig[P + 2] Shl 16) Or (LongInt(X64Orig[P + 3]) Shl 24);
+End;
+
+Function X64Rd8(P : LongInt) : LongInt;
+Begin
+  If X64Orig[P] >= 128 Then X64Rd8 := X64Orig[P] - 256 Else X64Rd8 := X64Orig[P];
+End;
+
+{ traduit l instruction 386 qui commence en P ; rend sa longueur }
+Function X64One(P, N : LongInt) : LongInt;
+Var
+  Q, Op, Op2, K, Seg, Imm, R, Sz : LongInt;
+  O16, Rep, Lock, Has67 : Boolean;
+  PfxS, PfxE : LongInt;
+
+  Procedure Pfx;
+  Var J : LongInt;
+  Begin
+    For J := PfxS To PfxE - 1 Do X64B(X64Orig[J]);
+  End;
+
+Begin
+  X64One := 1;
+  Q := P;
+  O16 := False; Rep := False; Lock := False; Has67 := False; Seg := 0;
+  PfxS := P;
+  While (Q < N) And ((X64Orig[Q] = $F0) Or (X64Orig[Q] = $F2) Or (X64Orig[Q] = $F3) Or
+        (X64Orig[Q] = $2E) Or (X64Orig[Q] = $36) Or (X64Orig[Q] = $3E) Or (X64Orig[Q] = $26) Or
+        (X64Orig[Q] = $64) Or (X64Orig[Q] = $65) Or (X64Orig[Q] = $66) Or (X64Orig[Q] = $67)) Do
+  Begin
+    Case X64Orig[Q] Of
+      $66 : O16 := True;
+      $67 : Has67 := True;
+      $F2, $F3 : Rep := True;
+      $F0 : Lock := True;
+      $2E, $36, $3E, $26, $64, $65 : Seg := X64Orig[Q];
+    End;
+    Inc(Q);
+  End;
+  PfxE := Q;
+  If Has67 Then X64Fail('adressage 16 bits (prefixe 67h)');
+  If Q >= N Then X64Fail('instruction tronquee');
+  Op := X64Orig[Q];
+  If O16 Then Imm := 2 Else Imm := 4;
+
+  { ---- instructions a deux octets (0Fh) ---- }
+  If Op = $0F Then
+  Begin
+    Op2 := X64Orig[Q + 1];
+    If (Op2 >= $80) And (Op2 <= $8F) Then
+    Begin
+      { Jcc rel32 }
+      Pfx; X64B($0F); X64B(Op2);
+      If X64FixAt(Q + 2) Then X64Copy(Q + 2, 4)
+      Else X64Patch(4, Q + 6 + X64Rd32(Q + 2));
+      X64One := Q + 6 - P;
+      Exit;
+    End;
+    If (Op2 = $A0) Or (Op2 = $A1) Or (Op2 = $A8) Or (Op2 = $A9) Then
+      X64Fail('PUSH/POP FS ou GS');
+    If (Op2 = $05) Or (Op2 = $06) Or (Op2 = $07) Or (Op2 = $08) Or (Op2 = $09) Or (Op2 = $0B) Or
+       (Op2 = $0E) Or (Op2 = $77) Or ((Op2 >= $30) And (Op2 <= $37)) Or (Op2 = $A2) Or
+       (Op2 = $AA) Or ((Op2 >= $C8) And (Op2 <= $CF)) Then
+    Begin
+      { sans ModRM ni immediat (SYSCALL, RDTSC, CPUID, BSWAP, EMMS...) }
+      Pfx; X64B($0F); X64B(Op2);
+      X64One := Q + 2 - P;
+      Exit;
+    End;
+    If (Op2 = $38) Or (Op2 = $3A) Then
+      X64Fail('instruction 0F 38 / 0F 3A non prise en charge');
+    { ModRM, avec immediat d un octet pour quelques-unes }
+    Sz := 0;
+    If ((Op2 >= $70) And (Op2 <= $73)) Or (Op2 = $A4) Or (Op2 = $AC) Or (Op2 = $BA) Or
+       (Op2 = $C2) Or (Op2 = $C4) Or (Op2 = $C5) Or (Op2 = $C6) Then Sz := 1;
+    Pfx;
+    X64ModRM(Seg * 0, 0, $0F, Op2, Q + 2, -1, K);
+    If Sz > 0 Then Begin X64Copy(K, Sz); K := K + Sz; End;
+    X64One := K - P;
+    Exit;
+  End;
+
+  { ---- instructions a un octet ---- }
+  Case Op Of
+    $06, $07, $0E, $16, $17, $1E, $1F, $27, $2F, $37, $3F, $62, $63, $9A, $C4, $C5, $C8,
+    $CA, $CB, $CE, $CF, $D4, $D5, $D6, $EA :
+      X64Fail('instruction 386 sans equivalent en mode 64 bits (code ' + IntToStr_(Op) + ')');
+  End;
+
+  { INC / DEC r32 -> FF /0, FF /1 }
+  If (Op >= $40) And (Op <= $4F) Then
+  Begin
+    Pfx;
+    X64B($FF);
+    If Op < $48 Then X64B($C0 + (Op - $40)) Else X64B($C8 + (Op - $48));
+    X64One := Q + 1 - P;
+    Exit;
+  End;
+
+  { PUSH r32 }
+  If (Op >= $50) And (Op <= $57) And Not O16 Then
+  Begin
+    R := Op - $50;
+    If R = 4 Then
+    Begin
+      X64B($41); X64B($89); X64B($E3);      { MOV R11D,ESP }
+      X64LeaEsp(-4);
+      X64EspMov($89, 11, 0);
+    End
+    Else
+    Begin
+      X64LeaEsp(-4);
+      X64EspMov($89, R, 0);
+    End;
+    X64One := Q + 1 - P;
+    Exit;
+  End;
+  { POP r32 }
+  If (Op >= $58) And (Op <= $5F) And Not O16 Then
+  Begin
+    R := Op - $58;
+    If R = 4 Then X64EspMov($8B, 4, 0)
+    Else
+    Begin
+      X64EspMov($8B, R, 0);
+      X64LeaEsp(4);
+    End;
+    X64One := Q + 1 - P;
+    Exit;
+  End;
+  { PUSHAD / POPAD }
+  If (Op = $60) And Not O16 Then
+  Begin
+    X64B($41); X64B($89); X64B($E3);
+    X64LeaEsp(-32);
+    X64EspMov($89, 0, 28); X64EspMov($89, 1, 24); X64EspMov($89, 2, 20); X64EspMov($89, 3, 16);
+    X64EspMov($89, 11, 12); X64EspMov($89, 5, 8); X64EspMov($89, 6, 4); X64EspMov($89, 7, 0);
+    X64One := Q + 1 - P;
+    Exit;
+  End;
+  If (Op = $61) And Not O16 Then
+  Begin
+    X64EspMov($8B, 7, 0); X64EspMov($8B, 6, 4); X64EspMov($8B, 5, 8);
+    X64EspMov($8B, 3, 16); X64EspMov($8B, 2, 20); X64EspMov($8B, 1, 24); X64EspMov($8B, 0, 28);
+    X64LeaEsp(32);
+    X64One := Q + 1 - P;
+    Exit;
+  End;
+  { PUSH imm32 / imm8 }
+  If ((Op = $68) Or (Op = $6A)) And Not O16 Then
+  Begin
+    X64LeaEsp(-4);
+    X64B($67); X64B($C7); X64B($04); X64B($24);
+    If Op = $68 Then
+    Begin
+      X64Copy(Q + 1, 4);
+      X64One := Q + 5 - P;
+    End
+    Else
+    Begin
+      K := X64Rd8(Q + 1);
+      X64B(K); X64B(K Shr 8); X64B(K Shr 16); X64B(K Shr 24);
+      X64One := Q + 2 - P;
+    End;
+    Exit;
+  End;
+  { sauts courts : Jcc rel8, JMP rel8, LOOPcc, JECXZ (67h : ECX) }
+  If ((Op >= $70) And (Op <= $7F)) Or (Op = $EB) Or ((Op >= $E0) And (Op <= $E3)) Then
+  Begin
+    Pfx;
+    If (Op >= $E0) And (Op <= $E3) Then X64B($67);
+    X64B(Op);
+    X64Patch(1, Q + 2 + X64Rd8(Q + 1));
+    X64One := Q + 2 - P;
+    Exit;
+  End;
+  { POP r/m32 }
+  If (Op = $8F) And Not O16 Then
+  Begin
+    X64EspMov($8B, 11, 0);
+    X64LeaEsp(4);
+    X64ModRM(Seg, $44, $89, -1, Q + 1, 3, K);
+    X64One := K - P;
+    Exit;
+  End;
+  { PUSHFD / POPFD }
+  If (Op = $9C) And Not O16 Then
+  Begin
+    X64B($9C);                             { PUSHFQ }
+    X64EspMov($8B, 11, 0);
+    X64LeaEsp(4);
+    X64EspMov($89, 11, 0);
+    X64One := Q + 1 - P;
+    Exit;
+  End;
+  If (Op = $9D) And Not O16 Then
+  Begin
+    X64EspMov($8B, 11, 0);
+    X64LeaEsp(4);
+    X64B($41); X64B($53);                  { PUSH R11 }
+    X64B($9D);                             { POPFQ }
+    X64One := Q + 1 - P;
+    Exit;
+  End;
+  { RET / RET n }
+  If (Op = $C3) Or (Op = $C2) Then
+  Begin
+    X64EspMov($8B, 11, 0);
+    If Op = $C3 Then
+    Begin
+      X64LeaEsp(4);
+      X64One := Q + 1 - P;
+    End
+    Else
+    Begin
+      X64LeaEsp(4 + (X64Orig[Q + 1] Or (X64Orig[Q + 2] Shl 8)));
+      X64One := Q + 3 - P;
+    End;
+    X64B($41); X64B($FF); X64B($E3);       { JMP R11 }
+    Exit;
+  End;
+  { LEAVE }
+  If Op = $C9 Then
+  Begin
+    X64B($89); X64B($EC);                  { MOV ESP,EBP }
+    X64EspMov($8B, 5, 0);
+    X64LeaEsp(4);
+    X64One := Q + 1 - P;
+    Exit;
+  End;
+  { CALL rel32 }
+  If Op = $E8 Then
+  Begin
+    X64PushRet(5);
+    X64B($E9);
+    If X64FixAt(Q + 1) Then X64Copy(Q + 1, 4)
+    Else X64Patch(4, Q + 5 + X64Rd32(Q + 1));
+    X64One := Q + 5 - P;
+    Exit;
+  End;
+  { JMP rel32 }
+  If Op = $E9 Then
+  Begin
+    Pfx; X64B($E9);
+    If X64FixAt(Q + 1) Then X64Copy(Q + 1, 4)
+    Else X64Patch(4, Q + 5 + X64Rd32(Q + 1));
+    X64One := Q + 5 - P;
+    Exit;
+  End;
+  { INT 80h -> SYSCALL (convention de x86-64) }
+  If (Op = $CD) And (X64Orig[Q + 1] = $80) Then
+  Begin
+    X64B($4C); X64B($63); X64B($D6);       { MOVSXD R10,ESI }
+    X64B($4C); X64B($63); X64B($C7);       { MOVSXD R8,EDI }
+    X64B($4C); X64B($63); X64B($CD);       { MOVSXD R9,EBP }
+    X64B($48); X64B($63); X64B($FB);       { MOVSXD RDI,EBX }
+    X64B($48); X64B($63); X64B($F1);       { MOVSXD RSI,ECX }
+    X64B($48); X64B($63); X64B($D2);       { MOVSXD RDX,EDX }
+    X64B($0F); X64B($05);                  { SYSCALL }
+    X64One := Q + 2 - P;
+    Exit;
+  End;
+  { groupe FF : CALL, JMP et PUSH indirects }
+  If (Op = $FF) And (((X64Orig[Q + 1] Shr 3) And 7) In [2..6]) Then
+  Begin
+    R := (X64Orig[Q + 1] Shr 3) And 7;
+    If (R = 3) Or (R = 5) Then X64Fail('appel ou saut lointain');
+    If O16 Then
+    Begin
+      If R <> 6 Then X64Fail('appel ou saut indirect de 16 bits');
+      { PUSH WORD : valable en 64 bits (case de 2 octets) }
+      Pfx;
+      X64ModRM(Seg, 0, $FF, -1, Q + 1, -1, K);
+      X64One := K - P;
+      Exit;
+    End;
+    If (X64Orig[Q + 1] Shr 6) = 3 Then
+    Begin
+      { registre : MOV R11D,r32 }
+      X64B($41); X64B($89); X64B($C3 Or ((X64Orig[Q + 1] And 7) Shl 3));
+      K := Q + 2;
+    End
+    Else X64LoadR11(Seg, Q + 1, K);
+    If R = 2 Then
+    Begin
+      X64PushRet(3);
+      X64B($41); X64B($FF); X64B($E3);
+    End
+    Else If R = 4 Then
+    Begin
+      X64B($41); X64B($FF); X64B($E3);
+    End
+    Else
+    Begin
+      X64LeaEsp(-4);
+      X64EspMov($89, 11, 0);
+    End;
+    X64One := K - P;
+    Exit;
+  End;
+
+  { recopie generale }
+  Pfx;
+  Case Op Of
+    $A0..$A3 :
+      Begin
+        X64B($67); X64B(Op);
+        X64Copy(Q + 1, 4);
+        X64One := Q + 5 - P;
+        Exit;
+      End;
+    $A4..$A7, $AA..$AF, $6C..$6F, $D7 :
+      Begin
+        X64B($67); X64B(Op);
+        X64One := Q + 1 - P;
+        Exit;
+      End;
+  End;
+  { octets sans ModRM }
+  Sz := -1;
+  Case Op Of
+    $90..$99, $9B, $9E, $9F, $C9, $CC, $EC..$EF, $F1, $F4, $F5, $F8..$FD, $C3 : Sz := 0;
+    $04, $0C, $14, $1C, $24, $2C, $34, $3C, $A8, $B0..$B7, $CD, $E4..$E7 : Sz := 1;
+    $05, $0D, $15, $1D, $25, $2D, $35, $3D, $A9, $B8..$BF : Sz := Imm;
+  End;
+  If Sz >= 0 Then
+  Begin
+    X64B(Op);
+    If Sz > 0 Then X64Copy(Q + 1, Sz);
+    X64One := Q + 1 + Sz - P;
+    Exit;
+  End;
+  { avec ModRM }
+  Sz := -1;
+  If (Op < $40) And ((Op And 7) <= 3) Then Sz := 0;
+  Case Op Of
+    $84..$8E, $D0..$D3, $D8..$DF, $FE, $FF : Sz := 0;
+    $80, $82, $83, $C0, $C1, $C6, $6B : Sz := 1;
+    $81, $C7, $69 : Sz := Imm;
+    $F6 : If ((X64Orig[Q + 1] Shr 3) And 7) <= 1 Then Sz := 1 Else Sz := 0;
+    $F7 : If ((X64Orig[Q + 1] Shr 3) And 7) <= 1 Then Sz := Imm Else Sz := 0;
+  End;
+  If Sz < 0 Then X64Fail('code d''operation inconnu ' + IntToStr_(Op));
+  If Op = $82 Then Op := $80;
+  { prefixes deja emis : X64ModRM sans segment (deja dans Pfx) }
+  X64ModRM(0, 0, Op, -1, Q + 1, -1, K);
+  If Sz > 0 Then Begin X64Copy(K, Sz); K := K + Sz; End;
+  X64One := K - P;
+End;
+
+{ traduit les octets produits par une ligne (code [L0..BcCodeLen[,
+  corrections F0..BcFixupCnt-1) }
+Procedure X64Translate(L0, F0 : LongInt; Const S : TString);
+Var N, P, K, I, V, T, U : LongInt; W : TString;
+Begin
+  N := BcCodeLen - L0;
+  If N <= 0 Then Exit;
+  W := StrUpperCase(S);
+  While (Length(W) > 0) And (W[1] = ' ') Do Delete(W, 1, 1);
+  If (Copy(W, 1, 3) = 'DB ') Or (Copy(W, 1, 3) = 'DW ') Or (Copy(W, 1, 3) = 'DD ') Then Exit;
+  X64Line := S;
+  If N > X64_MAXB Then X64Fail('ligne trop longue');
+  If BcFixupCnt - F0 > 64 Then X64Fail('trop de corrections');
+  For K := 0 To N - 1 Do X64Orig[K] := BcCode^[L0 + K];
+  X64FxN := 0;
+  For K := F0 To BcFixupCnt - 1 Do
+  Begin
+    X64FxIdx[X64FxN] := K;
+    X64FxPos[X64FxN] := BcFixups^[K]^.CodeOfs - L0;
+    Inc(X64FxN);
+  End;
+  X64OLen := 0; X64InsN := 0; X64PatN := 0; X64RetN := 0;
+  P := 0;
+  While P < N Do
+  Begin
+    If X64InsN >= 511 Then X64Fail('trop d''instructions dans une ligne');
+    X64InsOrg[X64InsN] := P;
+    X64InsNew[X64InsN] := X64OLen;
+    Inc(X64InsN);
+    P := P + X64One(P, N);
+  End;
+  X64InsOrg[X64InsN] := N;
+  X64InsNew[X64InsN] := X64OLen;
+  { sauts internes }
+  For K := 0 To X64PatN - 1 Do
+  Begin
+    T := -1;
+    For I := 0 To X64InsN Do
+      If X64InsOrg[I] = X64PatTgt[K] Then T := X64InsNew[I];
+    If T < 0 Then X64Fail('saut relatif hors de la ligne');
+    V := T - X64PatEnd[K];
+    U := X64PatOut[K];
+    If X64PatSz[K] = 1 Then
+    Begin
+      If (V < -128) Or (V > 127) Then X64Fail('saut court trop long apres traduction');
+      X64Out[U] := Byte(V);
+    End
+    Else
+    Begin
+      X64Out[U] := Byte(V); X64Out[U + 1] := Byte(V Shr 8);
+      X64Out[U + 2] := Byte(V Shr 16); X64Out[U + 3] := Byte(V Shr 24);
+    End;
+  End;
+  { octets traduits a la place des octets 386 }
+  BcCodeLen := L0;
+  For K := 0 To X64OLen - 1 Do BcEmitB(X64Out[K]);
+  For K := 0 To X64FxN - 1 Do
+  Begin
+    If X64FxPos[K] > -1000000 Then X64Fail('correction sur un champ non recopie');
+    BcFixups^[X64FxIdx[K]]^.CodeOfs := L0 + (-1000000 - X64FxPos[K]);
+  End;
+  { adresses de retour des CALL }
+  For K := 0 To X64RetN - 1 Do
+  Begin
+    T := BcCodeLen;
+    BcCodeLen := L0 + X64RetOut[K];
+    BcAddFixup(BC_FIX_X64_RET, '', L0 + X64RetTgt[K]);
+    BcCodeLen := T;
+  End;
+End;
+
+{ X64ENTRY : code x86-64 de l entree (_LNXENTRY), ecrit octet par octet.
+  La pile initiale de Linux (argc, argv, envp en 64 bits, au-dessus de
+  4 Go) est recopiee dans la zone .bss : vecteur de pointeurs de 32 bits
+  (argc, argv..., 0, envp..., 0) et chaines ; puis ESP = sommet de la
+  pile du programme (.bss) et [ARM_INITSP] = adresse du vecteur. Les
+  adresses de la zone .bss sont posees par WriteLnxElfFile. }
+Procedure X64EmitEntry;
+Const
+  EB : Array[0..121] Of Byte = (
+    $48, $89, $E6,  $BF, 0, 0, 0, 0,  $BB, 0, 0, 0, 0,  $48, $8B, $06,  $89, $07,
+    $48, $83, $C6, $08,  $83, $C7, $04,  $41, $B9, $02, $00, $00, $00,
+    { 31 : L1 }
+    $48, $8B, $16,  $48, $83, $C6, $08,  $48, $85, $D2,  $74, $31,
+    $81, $FF, 0, 0, 0, 0,  $73, $EC,  $81, $FB, 0, 0, 0, 0,  $73, $E4,
+    $89, $1F,  $83, $C7, $04,
+    { 64 : L2 }
+    $8A, $02,  $88, $03,  $48, $FF, $C2,  $FF, $C3,  $84, $C0,  $74, $D2,
+    $81, $FB, 0, 0, 0, 0,  $72, $EB,  $C6, $03, $00,  $FF, $C3,  $EB, $C3,
+    { 92 : L3 }
+    $C7, $07, $00, $00, $00, $00,  $83, $C7, $04,  $41, $FF, $C9,  $75, $B5,
+    $BC, 0, 0, 0, 0,
+    $C7, $04, $25, 0, 0, 0, 0, 0, 0, 0, 0);
+Var K, L0, T : LongInt;
+Begin
+  L0 := BcCodeLen;
+  For K := 0 To 121 Do BcEmitB(EB[K]);
+  X64FxArgv1 := L0 + 4;
+  X64FxStrs := L0 + 9;
+  X64FxArgvLim := L0 + 45;
+  X64FxStrsLim := L0 + 53;
+  X64FxStrsEnd := L0 + 79;
+  X64FxStk := L0 + 107;
+  X64FxArgv2 := L0 + 118;
+  T := BcCodeLen;
+  BcCodeLen := L0 + 114;
+  BcAddFixup(BC_FIX_ABS32_DATA, 'ARM_INITSP', 0);
+  BcCodeLen := T;
+End;
+
+{ ------------------------------------------------------------ }
+{ WriteLnxElfFile : executable ELF statique pour Linux          }
+{ (-CLINUX32 : ELF32 i386 ; -CLINUX64 : ELF64 x86-64)          }
+{ ------------------------------------------------------------ }
+{ En-tete ELF, trois en-tetes de programme (PT_LOAD du code R-X, }
+{ PT_LOAD des donnees RW-, PT_GNU_STACK non executable), le code }
+{ a l octet 1000h du fichier, puis les donnees : table des API    }
+{ (IAT, une adresse de 4 octets par API du runtime : thunk _TPX_  }
+{ de la couche Linux), donnees du programme (zeros de la fin non  }
+{ ecrits : memsz > filesz) ; en 64 bits, la zone .bss contient en }
+{ plus le vecteur d arguments (16 Ko), les chaines (128 Ko) et la }
+{ pile du programme ($M, 8 Mo au moins). En-tetes de sections     }
+{ (.text, .data, .bss, .shstrtab) pour readelf et objdump. Aucune }
+{ bibliotheque, pas de PT_INTERP : le programme appelle Linux par }
+{ int 80h (i386) ou syscall (x86-64).                            }
+Procedure WriteLnxElfFile(FileName: TString);
+Var
+  CodeVA, DataVA, CodeLen, DataOff, DataFile, DataMem, DataLen, IatSz, EntryOfs, ShOff, StrOff : LongInt;
+  I, J, Slot, ArgvVA, StrsVA, StkTop, StkSz : LongInt;
+  ShStr : TString;
+  Is64 : Boolean;
+
+  Function AlignUp(X, A: LongInt): LongInt;
+  Begin AlignUp := ((X + A - 1) Div A) * A; End;
+
+  Procedure PutCodeL(O, X : LongInt);
+  Begin
+    If (O < 0) Or (O + 3 >= BcCodeLen) Then Exit;
+    BcCode^[O] := Byte(X); BcCode^[O + 1] := Byte(X Shr 8);
+    BcCode^[O + 2] := Byte(X Shr 16); BcCode^[O + 3] := Byte(X Shr 24);
+  End;
+
+  { mot de la taille d une adresse (4 ou 8 octets) }
+  Procedure WrA(V : LongInt);
+  Begin
+    PEWrD(V);
+    If Is64 Then PEWrD(0);
+  End;
+
+  Procedure Ph(Typ, Flags, Off, VA, FSz, MSz, Align : LongInt);
+  Begin
+    PEWrD(Typ);
+    If Is64 Then PEWrD(Flags);
+    WrA(Off); WrA(VA); WrA(VA); WrA(FSz); WrA(MSz);
+    If Not Is64 Then PEWrD(Flags);
+    WrA(Align);
+  End;
+
+  Procedure Sh(Name, Typ, Flags, Addr, Off, Size, Align : LongInt);
+  Begin
+    PEWrD(Name); PEWrD(Typ); WrA(Flags); WrA(Addr); WrA(Off); WrA(Size);
+    PEWrD(0); PEWrD(0); WrA(Align); WrA(0);
+  End;
+
+Begin
+  Is64 := Opts.Linux64;
+  CodeVA := PEImgBase + PE_TEXT_RVA;
+  CodeLen := AlignUp(BcCodeLen, 4);
+  DataVA := CodeVA + AlignUp(CodeLen, 4096);
+  DataOff := $1000 + AlignUp(CodeLen, 4096);
+  IatSz := AlignUp(4 * (BcImportCnt + 1), 16);
+  BcResolveFixups(DataVA + IatSz);
+  { references a l IAT : emplacement Slot au debut des donnees }
+  For I := 0 To BcFixupCnt - 1 Do
+    If BcFixups^[I]^.Kind = BC_FIX_ABS32_IMP Then
+    Begin
+      Slot := BcFixups^[I]^.Addend;
+      If (Slot < 0) Or (Slot >= BcImportCnt) Then Slot := 0;
+      PutCodeL(BcFixups^[I]^.CodeOfs, DataVA + Slot * 4);
+    End;
+  { donnees : IAT puis donnees du programme, jusqu au dernier octet non nul }
+  DataFile := BcDataLen;
+  While (DataFile > 0) And (BcData^[DataFile - 1] = 0) Do Dec(DataFile);
+  DataFile := IatSz + AlignUp(DataFile, 4);
+  DataLen := IatSz + AlignUp(BcDataLen, 16);
+  If DataLen < 16 Then DataLen := 16;
+  If DataFile > DataLen Then DataFile := DataLen;
+  DataMem := DataLen;
+  If Is64 Then
+  Begin
+    ArgvVA := DataVA + DataLen;
+    StrsVA := ArgvVA + 16384;
+    StkSz := StackResDir;
+    If StkSz < $800000 Then StkSz := $800000;
+    StkSz := AlignUp(StkSz, 4096);
+    StkTop := StrsVA + 131072 + StkSz;
+    DataMem := StkTop - DataVA;
+    If X64FxStk <= 0 Then FatalError('cible Linux 64 bits : entree X64ENTRY absente');
+    PutCodeL(X64FxArgv1, ArgvVA);
+    PutCodeL(X64FxArgv2, ArgvVA);
+    PutCodeL(X64FxStrs, StrsVA);
+    PutCodeL(X64FxArgvLim, ArgvVA + 16384 - 8);
+    PutCodeL(X64FxStrsLim, StrsVA + 131072 - 4096);
+    PutCodeL(X64FxStrsEnd, StrsVA + 131072 - 1);
+    PutCodeL(X64FxStk, StkTop - 16);
+  End;
+  EntryOfs := BcFindLabel('_LNXENTRY');
+  If EntryOfs < 0 Then FatalError('cible Linux : point d''entree _LNXENTRY absent');
+  ShStr := #0'.text'#0'.data'#0'.bss'#0'.shstrtab'#0;
+  StrOff := DataOff + DataFile;
+  ShOff := AlignUp(StrOff + Length(ShStr), 8);
+
+  { -asm : carte des sous-programmes (adresses) }
+  If Opts.AsmOutput Then
+  Begin
+    Assign(PEBinF, ReplaceExt(FileName, '.map'));
+    {$I-} Rewrite(PEBinF, 1); {$I+}
+    If IOResult = 0 Then
+    Begin
+      PEOutReset;
+      For I := 0 To BcLabelCnt - 1 Do
+        If BcLabels^[I]^.Offset >= 0 Then
+        Begin
+          PEWrStrNoZ(MapHex8(CodeVA + BcLabels^[I]^.Offset) + ' ' + BcLabels^[I]^.Name);
+          PEWrB(10);
+        End;
+      PEFlush;
+      Close(PEBinF);
+    End;
+  End;
+
+  Assign(PEBinF, FileName);
+  {$I-} Rewrite(PEBinF, 1); {$I+}
+  If IOResult <> 0 Then FatalError('impossible de creer ' + FileName);
+  PEOutReset;
+  { ===== en-tete ELF ===== }
+  PEWrB($7F); PEWrB(Ord('E')); PEWrB(Ord('L')); PEWrB(Ord('F'));
+  If Is64 Then PEWrB(2) Else PEWrB(1);             { ELFCLASS64 / ELFCLASS32 }
+  PEWrB(1); PEWrB(1); PEWrB(0);                    { LSB, version, SYSV }
+  PEWrZeros(8);
+  PEWrW(2);                                        { ET_EXEC }
+  If Is64 Then PEWrW(62) Else PEWrW(3);            { EM_X86_64 / EM_386 }
+  PEWrD(1);
+  WrA(CodeVA + EntryOfs);                          { e_entry }
+  If Is64 Then WrA(64) Else WrA(52);               { e_phoff }
+  WrA(ShOff);                                      { e_shoff }
+  PEWrD(0);                                        { e_flags }
+  If Is64 Then
+  Begin
+    PEWrW(64); PEWrW(56); PEWrW(3);                { ehsize, phentsize, phnum }
+    PEWrW(64); PEWrW(5); PEWrW(4);                 { shentsize, shnum, shstrndx }
+  End
+  Else
+  Begin
+    PEWrW(52); PEWrW(32); PEWrW(3);
+    PEWrW(40); PEWrW(5); PEWrW(4);
+  End;
+  { ===== en-tetes de programme ===== }
+  Ph(1, 5, $1000, CodeVA, CodeLen, CodeLen, $1000);
+  Ph(1, 6, DataOff, DataVA, DataFile, DataMem, $1000);
+  Ph($6474E551, 6, 0, 0, 0, 0, 16);
+  { ===== code ===== }
+  PEPadTo($1000);
+  For I := 0 To CodeLen - 1 Do
+    If I < BcCodeLen Then PEWrB(BcCode^[I]) Else PEWrB(0);
+  { ===== donnees : IAT (thunks de la couche Linux), puis donnees ===== }
+  PEPadTo(DataOff);
+  For I := 0 To BcImportCnt - 1 Do
+  Begin
+    J := BcFindLabel('_TPX_' + BcImports^[I].ApiName);
+    If J < 0 Then FatalError('cible Linux : API ' + BcImports^[I].ApiName + ' sans thunk');
+    PEWrD(CodeVA + J);
+  End;
+  For I := 4 * BcImportCnt To IatSz - 1 Do PEWrB(0);
+  For I := 0 To DataFile - IatSz - 1 Do
+    If I < BcDataLen Then PEWrB(BcData^[I]) Else PEWrB(0);
+  { ===== sections ===== }
+  For I := 1 To Length(ShStr) Do PEWrB(Ord(ShStr[I]));
+  PEPadTo(ShOff);
+  Sh(0, 0, 0, 0, 0, 0, 0);
+  Sh(1, 1, 6, CodeVA, $1000, BcCodeLen, 16);                       { .text }
+  Sh(7, 1, 3, DataVA, DataOff, DataFile, 16);                      { .data }
+  Sh(13, 8, 3, DataVA + DataFile, DataOff + DataFile, DataMem - DataFile, 16);  { .bss }
+  Sh(18, 3, 0, 0, StrOff, Length(ShStr), 1);                       { .shstrtab }
+  PEFlush;
+  Close(PEBinF);
+  {$IFDEF UNIX}
+  { compilateur hote sous Linux : rendre le programme executable (0755) }
+  fpChmod(FileName, 493);
+  {$ENDIF}
+  If Not Opts.Quiet Then
+  Begin
+    If Is64 Then Write('ELF64 x86-64 : ') Else Write('ELF32 i386 : ');
+    WriteLn(BcCodeLen, ' octets de code, ', BcDataLen, ' octets de donnees, entree ',
+            MapHex8(CodeVA + EntryOfs));
+  End;
+End;
+
 Procedure WritePEFile(FileName: TString);
 Type
   { DLL importee : ses importations (indices dans BcImports) }
@@ -64484,6 +65991,13 @@ Begin
              (UName = 'TURBO3') Or (UName = 'PRINTER') Or (UName = 'WINPRN') Or (UName = 'OVERLAY')) Then
             FatalError('cible ARM (Linux) : l''unite ' + UName + ' n''est pas disponible ' +
                        '(ecran, clavier, graphisme ou imprimante du PC) ; voir Construction, Cible ARM, dans le wiki');
+          { -CLINUX32 / -CLINUX64 : Crt passe par les sequences ANSI du terminal ;
+            graphisme, imprimante et recouvrements absents }
+          If (Opts.Linux32 Or Opts.Linux64) And ((UName = 'WINCRT') Or (UName = 'GRAPH') Or
+             (UName = 'GRAPH3') Or (UName = 'MSGRAPH') Or (UName = 'WINGRAPH') Or
+             (UName = 'TURBO3') Or (UName = 'PRINTER') Or (UName = 'WINPRN') Or (UName = 'OVERLAY')) Then
+            FatalError('cible Linux : l''unite ' + UName + ' n''est pas disponible ' +
+                       '(graphisme, imprimante ou recouvrements du PC) ; voir Pascal, cibles Linux, dans le wiki');
           If Opts.Dos16Mode Then
           Begin
             TPUPath := TPUSearchFile(UName);
@@ -84095,8 +85609,8 @@ Var Start, Fin, P, L, I : LongInt; SvH : Boolean;
     Tmp : ^TArr_TokenPool; TB : ^TArr_TokVariantCase;
 Begin
   Start := TokenCount;
-  If Opts.ArmLinux And (Start > 0) And (StrUpperCase(TokenPool^[0]^.Val) = 'LIBRARY') Then
-    FatalError('cible ARM (Linux) : Library (DLL) non disponible, seulement des programmes');
+  If Opts.LnxElf And (Start > 0) And (StrUpperCase(TokenPool^[0]^.Val) = 'LIBRARY') Then
+    FatalError('cible Linux : Library (DLL) non disponible, seulement des programmes');
   SvH := LexHPlus;
   LexHPlus := False;
   LexClose;
@@ -84624,8 +86138,55 @@ Var
 Begin
   { fonctions External des DLL d OS/2 : pas sous Linux }
   If DllImpCnt > 0 Then
-    FatalError('cible ARM (Linux) : fonction External ''' + DllImpApi^[0] + ''' (' + DllImpDll^[0] +
-               ') : les DLL d''OS/2 ne sont pas disponibles sous Linux');
+  Begin
+    If Opts.ArmLinux Then
+      FatalError('cible ARM (Linux) : fonction External ''' + DllImpApi^[0] + ''' (' + DllImpDll^[0] +
+                 ') : les DLL d''OS/2 ne sont pas disponibles sous Linux')
+    Else
+      FatalError('cible Linux : fonction External ''' + DllImpApi^[0] + ''' (' + DllImpDll^[0] +
+                 ') : les DLL d''OS/2 ne sont pas disponibles sous Linux');
+  End;
+  If Not Opts.ArmLinux Then
+  Begin
+    { -CLINUX32 / -CLINUX64 (demande 238) : entree _LNXENTRY. En 32 bits,
+      ESP pointe sur argc, argv..., 0, envp..., 0. En 64 bits, X64ENTRY
+      (code x86-64 ecrit octet par octet, voir X64Assemble) recopie argc,
+      argv et envp sous 4 Go (pointeurs de 32 bits) et place la pile du
+      programme dans la zone .bss, sous 2 Go. }
+    EmitBlankLine;
+    EmitComment('=== Cible Linux x86 : entree, signaux, API du runtime (ARW_/LXW_ en Pascal) ===');
+    EmitLabel('_LNXENTRY');
+    If Opts.Linux64 Then EmitInstr('X64ENTRY')
+    Else EmitInstr('MOV DWORD PTR [ARM_INITSP],ESP');
+    EmitInstr('PUSH OFFSET _LNXSIGH');
+    EmitInstr('PUSH DWORD PTR [ARM_INITSP]');
+    PI := Os2FindProc('ARLSTART');
+    If PI < 0 Then FatalError('cible Linux : ArlStart absente de la couche Linux');
+    EmitInstr('CALL ' + ProcTab^[PI]^.MangledName);
+    EmitInstr('ADD ESP,8');
+    EmitInstr('CALL ' + TP_FUNC_PFX + 'Main');
+    EmitInstr('PUSH 0');
+    EmitInstr('CALL ExitProcess');
+    { signaux SIGSEGV, SIGBUS, SIGILL, SIGFPE (SA_SIGINFO) : erreur
+      d execution 216, ou 200 pour SIGFPE, a l adresse de la faute
+      (EIP du contexte : uc_mcontext.eip en 32 bits, .rip en 64 bits) }
+    EmitLabel('_LNXSIGH');
+    EmitInstr('MOV EAX,216');
+    If Opts.Linux64 Then EmitInstr('CMP EDI,8')
+    Else EmitInstr('CMP DWORD PTR [ESP+4],8');
+    EmitInstr('JNE _LNXSIGH_1');
+    EmitInstr('MOV EAX,200');
+    EmitLabel('_LNXSIGH_1');
+    If Opts.Linux64 Then EmitInstr('MOV EDX,DWORD PTR [EDX+168]')
+    Else
+    Begin
+      EmitInstr('MOV ECX,DWORD PTR [ESP+12]');
+      EmitInstr('MOV EDX,DWORD PTR [ECX+76]');
+    End;
+    EmitInstr('JMP ' + TP_RT_PFX + 'RTERROR_AT');
+  End
+  Else
+  Begin
   EmitBlankLine;
   EmitComment('=== Cible ARM : entree Linux, API du runtime (ARW_/LXW_ en Pascal) ===');
   { point d entree : sp = argc, argv..., 0, envp..., 0 }
@@ -84656,6 +86217,7 @@ Begin
     If PI < 0 Then FatalError('cible ARM : ' + Nm + ' absente de la couche Linux');
     EmitLabel('_ARMF_' + Nm);
     EmitInstr('JMP ' + ProcTab^[PI]^.MangledName);
+  End;
   End;
   { API du runtime }
   Missing := '';
@@ -84698,9 +86260,14 @@ Begin
     Else EmitInstr('RET');
   End;
   If Missing <> '' Then
-    WarnMsg('cible ARM : API sans equivalent sous Linux (arret du programme si appelee) :' + Missing);
+  Begin
+    If Opts.ArmLinux Then
+      WarnMsg('cible ARM : API sans equivalent sous Linux (arret du programme si appelee) :' + Missing)
+    Else
+      WarnMsg('cible Linux : API sans equivalent sous Linux (arret du programme si appelee) :' + Missing);
+  End;
   { sous-programmes ARM du traducteur (divisions, Extended, Int64...) }
-  ArmEmitHelpers;
+  If Opts.ArmLinux Then ArmEmitHelpers;
 End;
 
 { ------------------------------------------------------------ }
@@ -84894,6 +86461,10 @@ Begin
   If IsLibrary Then PEImgBase := OS2_DLL_BASE;
   { -COS2LX : objet de code a 00010000h, comme les programmes d OS/2 }
   If Opts.Os2Lx Then PEImgBase := LX_CODE_BASE - PE_TEXT_RVA;
+  { -CLINUX32 : code a 08048000h (comme ld sous Linux i386) ; -CLINUX64 :
+    code a 00401000h, sous 2 Go (adresses de 32 bits du code traduit) }
+  If Opts.Linux32 Then PEImgBase := LNX32_CODE_BASE - PE_TEXT_RVA;
+  If Opts.Linux64 Then PEImgBase := LNX64_CODE_BASE - PE_TEXT_RVA;
   If (ImageBaseDir <> 0) And (Opts.DestTarget <> DEST_OS2KRNL) Then PEImgBase := ImageBaseDir;
 
   { Initialiser les variables de l emetteur (TODO 07) }
@@ -85054,7 +86625,7 @@ Begin
     { OS/2-0 : souches des importations External 'DLL', exportations }
     EmitOs2DllStubs;
     { -COS2LX : API du runtime ecrites en Pascal (LXW_...), entree LX }
-    If Opts.ArmLinux Then
+    If Opts.LnxElf Then
       EmitArmThunks
     Else If Opts.Os2Lx Then
       EmitOs2LxThunks;
@@ -85195,6 +86766,12 @@ Begin
       WriteArmElfFile(Opts.OutFile);
       If Opts.Verbose Then
         WriteLn('  ELF ARM Linux genere : ', Opts.OutFile);
+    End
+    Else If Opts.LnxElf Then
+    Begin
+      WriteLnxElfFile(Opts.OutFile);
+      If Opts.Verbose Then
+        WriteLn('  ELF Linux genere : ', Opts.OutFile);
     End
     Else If Opts.Os2Lx Then
     Begin

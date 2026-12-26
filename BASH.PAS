@@ -76401,6 +76401,35 @@ Begin
   Else QuoteArg := S;
 End;
 
+{ argument pour un programme Linux (ELFRUN) : convention des bibliotheques
+  C (guillemets autour s'il y a un blanc ou un guillemet, \" pour un
+  guillemet, barres obliques inverses doublees devant un guillemet) }
+Function QuoteArgC(Const S : String) : String;
+Var R : String; K, NB, J : LongInt;
+Begin
+  If (S <> '') And (Pos(' ', S) = 0) And (Pos(#9, S) = 0) And (Pos('"', S) = 0) Then
+  Begin
+    QuoteArgC := S;
+    Exit;
+  End;
+  R := '"'; NB := 0;
+  For K := 1 To Length(S) Do
+  Begin
+    If S[K] = '\' Then Inc(NB)
+    Else
+    Begin
+      If S[K] = '"' Then
+      Begin
+        For J := 1 To NB + 1 Do R := R + '\';
+      End;
+      NB := 0;
+    End;
+    R := R + S[K];
+  End;
+  For J := 1 To NB Do R := R + '\';
+  QuoteArgC := R + '"';
+End;
+
 Procedure KeepJobFds(J : LongInt);
 Begin
   If J < 0 Then Exit;
@@ -76553,8 +76582,24 @@ Begin
     Exit;
   End;
   L := FirstLine(Path);
+  { programme (MZ) ou programme Linux (7Fh 'ELF', execute par la couche
+    Linux ELFRUN.EXE que le noyau lance lui-meme) }
   If Copy(L, 1, 2) = 'MZ' Then
   Begin
+    RunExternal := LaunchLine(A.It[0]^, QuoteArg(Path) + Args, Bg, J);
+    Exit;
+  End;
+  If Copy(L, 1, 4) = #127'ELF' Then
+  Begin
+    { programme Linux : ELFRUN decoupe la ligne comme les bibliotheques C
+      (\" = guillemet dans un argument) ; un argument qui contient des
+      guillemets (ex. AWK '{ print "total" }') arrive ainsi entier }
+    Args := '';
+    For K := 1 To A.N - 1 Do
+    Begin
+      Args := Args + ' ' + QuoteArgC(A.It[K]^);
+      If Length(Args) > 250 Then Break;
+    End;
     RunExternal := LaunchLine(A.It[0]^, QuoteArg(Path) + Args, Bg, J);
     Exit;
   End;

@@ -108,7 +108,7 @@
 
   Compilation : CPPC.EXE (a cote de TC.EXE, sinon C:\CPPC.EXE, ou le
   chemin d'Options, Repertoires). Ligne de commande : --turbocpp
-  /NOLOGO /PRG /T:DOS|WIN|OS2 [/MODEL:x /CPU:n /OVERLAY] [/PASCAL]
+  /NOLOGO /PRG /T:DOS|WIN|OS2|LINUX32|LINUX64 [/MODEL:x /CPU:n /OVERLAY] [/PASCAL]
   [/ANSIKW] [/NESTED] [/NOCHECKS] [/NOWARN] [/ERRLIMIT:n] /STACK:n
   [/MAP] [/I:...] [/D:...] [options locales du projet] /O:exe sources.
   Le texte des fenetres modifiees ou sans nom est ecrit dans des copies
@@ -138,8 +138,18 @@
   Windows (PE 32 bits console) et OS/2 (LX 32 bits). Executer lance le
   programme dans cette session (DosExecPgm synchrone ; le noyau
   d'OS2-Zero execute un programme DOS dans une machine virtuelle V86) ;
-  ecran utilisateur par Alt+F5 ou la fenetre Sortie. Une DLL Windows
-  est refusee (CPPC ne produit pas de DLL).
+  ecran utilisateur par Alt+F5 ou la fenetre Sortie. DLL Windows
+  (demande 229) : CPPC --turbocpp /T:WIN /DLL produit NOM.DLL (PE 32 bits,
+  exportations par _export, __declspec(dllexport) ou un .DEF du projet,
+  DllMain facultatif) ; Executer (Ctrl+F9) la compile seulement et
+  explique qu'elle se lance par le programme qui l'appelle (cible
+  Windows, #pragma comment(lib, "NOM") ou NOM.DLL dans le projet).
+  Linux (demande 237) : Linux 32 bits (CPPC /T:LINUX32, ELF i386) et
+  Linux 64 bits (/T:LINUX64, ELF x86-64), programmes lies statiquement
+  qui n'utilisent que les appels systeme de Linux : l'executable n'a pas
+  d'extension (BONJOUR) ; Executer le lance dans cette session, le noyau
+  d'OS2-Zero le confie a la couche Linux ELFRUN.EXE (le meme fichier
+  s'execute sur un vrai Linux). Pas de debogueur (TD ne lit pas l'ELF).
 
   Debogage : CPPC n'ecrit pas de numeros de ligne ; Tracer (F7), Pas a
   pas (F8) et Aller au curseur (F4) compilent avec /MAP et lancent Zero
@@ -450,7 +460,8 @@ Var
   NFindHist : LongInt;
 
   { options de Turbo C++ (Options, Application et Compilateur) }
-  TcApp : LongInt;             { 0 DOS standard, 1 DOS recouvrement, 2 Windows, 3 DLL Windows, 4 OS/2 }
+  TcApp : LongInt;             { 0 DOS standard, 1 DOS recouvrement, 2 Windows, 3 DLL Windows, 4 OS/2,
+                                 5 Linux 32 bits, 6 Linux 64 bits (demande 237) }
   TcModel : LongInt;           { 0 Tiny, 1 Small, 2 Medium, 3 Compact, 4 Large, 5 Huge }
   TcCpu : LongInt;             { 0 8088/8086, 1 80186, 2 80286, 3 80386 }
   TcFloat : LongInt;           { 0 aucune, 1 emulation, 2 8087, 3 80287 (sans effet) }
@@ -2942,7 +2953,7 @@ Begin
   MAdd('Fichiers ~i~nclus...', '', cmProjInclude, 'Fichiers inclus par #include dans l''^el^ement choisi', 'MENU_PROJET');
 
   MBegin(8, '~O~ptions');
-  MAdd('~A~pplication...', '', cmOptApp, 'Cible : DOS, DOS avec recouvrements, Windows, OS/2', 'OPT_APPLICATION');
+  MAdd('~A~pplication...', '', cmOptApp, 'Cible : DOS, DOS avec recouvrements, Windows, DLL Windows, OS/2, Linux', 'OPT_APPLICATION');
   MSub('~C~ompilateur', mnComp, 'Code, mod^ele de m^emoire, C++, source, messages', 'OPT_COMPILATEUR');
   MAdd('~T~ransfert...', '', cmOptTransfer, 'Programmes du menu '#240' (outils)', 'OPT_TRANSFERT');
   MAdd('~M~ake...', '', cmOptMake, 'Arr^xt de Make, d^ependances', 'OPT_MAKE');
@@ -6632,6 +6643,8 @@ Begin
   Case TcApp Of
     2, 3 : TargetOpt := 'WIN';
     4 : TargetOpt := 'OS2';
+    5 : TargetOpt := 'LINUX32';
+    6 : TargetOpt := 'LINUX64';
   Else
     TargetOpt := 'DOS';
   End;
@@ -6642,6 +6655,12 @@ Begin
   IsDosApp := TcApp <= 1;
 End;
 
+{ cibles Linux (demande 237) : ELF sans extension, lance par ELFRUN }
+Function IsLinuxApp : Boolean;
+Begin
+  IsLinuxApp := (TcApp = 5) Or (TcApp = 6);
+End;
+
 Function TargetName(K : LongInt) : String;
 Begin
   Case K Of
@@ -6649,6 +6668,8 @@ Begin
     2 : TargetName := 'Windows (Win32 console)';
     3 : TargetName := 'DLL Windows';
     4 : TargetName := 'OS/2 (LX 32 bits)';
+    5 : TargetName := 'Linux 32 bits (ELF i386)';
+    6 : TargetName := 'Linux 64 bits (ELF x86-64)';
   Else
     TargetName := 'DOS standard';
   End;
@@ -6744,12 +6765,18 @@ End;
 Function ExeFor(Src : String) : String;
 Var E, Dir : String;
 Begin
-  E := ChangeExt(NameOf(Src), '.EXE');
-  If DestMemory Then Dir := TempDir
+  { DLL Windows : NOM.DLL (demande 229) }
+  If TcApp = 3 Then E := ChangeExt(NameOf(Src), '.DLL')
+  { programme Linux (demande 237) : sans extension, comme sous Linux }
+  Else If IsLinuxApp Then E := ChangeExt(NameOf(Src), '')
+  Else E := ChangeExt(NameOf(Src), '.EXE');
+  { une DLL ne va pas en memoire (repertoire temporaire) : ses clients la
+    cherchent a cote d'eux }
+  If DestMemory And (TcApp <> 3) Then Dir := TempDir
   Else If DirExe <> '' Then Dir := AddSlash(DirExe)
   Else Dir := DirOf(Src);
   If Dir = '' Then Dir := AddSlash(WorkDir);
-  If Not DestMemory Then
+  If Not DestMemory Or (TcApp = 3) Then
     If Not CanReplace(Dir + E) Then
     Begin
       If CanReplace(AddSlash(WorkDir) + E) Then Dir := AddSlash(WorkDir)
@@ -7401,7 +7428,26 @@ Begin
   End;
   If TcApp = 3 Then
   Begin
-    ErrorBox(Acc('Une DLL ne s''ex^ecute pas seule (Options, Application).'));
+    { DLL Windows (demande 229) : Make, puis explication ; elle se lance
+      par le programme qui l'appelle }
+    If Not UpToDate(Src, D, False) Then
+    Begin
+      PendAfter := 1;
+      If Not CompileFile(Src, D, False) Then
+      Begin
+        PendAfter := 0;
+        Exit;
+      End;
+      PendAfter := 0;
+    End;
+    If TestMode Then
+    Begin
+      Log('Execution : DLL ' + NameOf(LastExe) + ' compilee, non executee');
+      Exit;
+    End;
+    InfoBox(NameOf(LastExe) + Acc(' est compil^ee. Une DLL ne s''ex^ecute pas seule : lancez le programme qui ') +
+      Acc('l''appelle (cible Windows, #pragma comment(lib, "') + ChangeExt(NameOf(LastExe), '') +
+      Acc('")), plac^e dans le m^xme r^epertoire (ou la DLL dans LIBPATH).'));
     Exit;
   End;
   If Not UpToDate(Src, D, False) Then
@@ -7575,7 +7621,12 @@ Begin
   End;
   If TcApp = 3 Then
   Begin
-    ErrorBox(Acc('Une DLL ne se d^ebogue pas seule (Options, Application).'));
+    ErrorBox(Acc('Une DLL ne se d^ebogue pas seule : d^eboguez le programme qui l''appelle (Options, Application : Windows).'));
+    Exit;
+  End;
+  If IsLinuxApp Then
+  Begin
+    ErrorBox(Acc('Pas de d^ebogueur pour les programmes Linux (ELF) : Zero Turbo Debugger d^ebogue les programmes OS/2 et Windows.'));
     Exit;
   End;
   Dbg := DebuggerPath;
@@ -9639,8 +9690,9 @@ Begin
   H('                 virtuelle DOS (V86) : INT 10h, INT 21h, ports...');
   H('  Windows        programme PE 32 bits (console) d''OS2-Zero');
   H('  OS/2           programme LX 32 bits');
-  H('Une DLL Windows ne s''ex^ecute pas. Les ~arguments|CMD_PARAMETRES~ lui');
-  H('sont transmis.');
+  H('Une DLL Windows ne s''ex^ecute pas : Ex^ecuter la compile (NOM.DLL) et');
+  H('rappelle qu''elle se lance par le programme qui l''appelle. Les');
+  H('~arguments|CMD_PARAMETRES~ sont transmis au programme.');
 
   HT('CMD_PARAMETRES', 'Arguments');
   H('=Ex^ecuter, Arguments');
@@ -9821,7 +9873,7 @@ Begin
   H('=Menu Options');
   H('');
   H('  ~Application|OPT_APPLICATION~       cible DOS, DOS avec recouvrements,');
-  H('                    Windows, DLL Windows, OS/2');
+  H('                    Windows, DLL Windows, OS/2, Linux 32 et 64 bits');
   H('  ~Compilateur|OPT_COMPILATEUR~       code, mod^ele, C++, source, messages');
   H('  ~Transfert|OPT_TRANSFERT~         programmes du menu '#240);
   H('  ~Make|OPT_MAKE~              arr^xt, d^ependances');
@@ -9835,7 +9887,7 @@ Begin
   H('visibles mais gris^es (sans effet avec CPPC).');
 
   HT('OPT_APPLICATION', 'Application (cible)');
-  HK('DOS,WINDOWS,OS2,CIBLE');
+  HK('DOS,WINDOWS,OS2,CIBLE,LINUX,ELF');
   H('=Options, Application');
   H('');
   H('  DOS standard        MZ 16 bits 8086 (CPPC /T:DOS) : pseudo-registres,');
@@ -9844,11 +9896,59 @@ Begin
   H('  DOS recouvrements   comme DOS, avec la macro __OVERLAY__ (CPPC ne');
   H('                      d^ecoupe pas le code en recouvrements)');
   H('  Windows             PE 32 bits console (/T:WIN), macro _Windows');
-  H('  DLL Windows         refus^ee : CPPC ne produit pas de DLL');
+  H('  DLL Windows         DLL PE 32 bits NOM.DLL (/T:WIN /DLL) : fonctions');
+  H('                      export^ees par _export, __declspec(dllexport) ou');
+  H('                      un fichier .DEF du projet (EXPORTS), DllMain');
+  H('                      facultatif ; le client (cible Windows) la nomme');
+  H('                      par #pragma comment(lib, "NOM") ou NOM.DLL dans');
+  H('                      son projet ; voir ~DLL Windows|DLLWIN~');
   H('  OS/2                LX 32 bits (/T:OS2), OS/2 2.x et OS2-Zero');
-  H('Sous Windows et OS/2, conio.h ^ecrit des s^equences ANSI ; les');
+  H('  Linux 32 bits       ELF i386 (/T:LINUX32), li^e statiquement');
+  H('  Linux 64 bits       ELF x86-64 (/T:LINUX64), long de 64 bits ;');
+  H('                      voir ~Programmes Linux|LINUX~');
+  H('Sous Windows, OS/2 et Linux, conio.h ^ecrit des s^equences ANSI ; les');
   H('pseudo-registres, asm, far et FP_SEG y sont refus^es avec un message');
   H('clair (voir ~Extensions de Turbo C++|EXTENSIONS~).');
+
+  HT('LINUX', 'Programmes Linux');
+  HK('LINUX,ELF,ELFRUN,LINUX32,LINUX64,X86-64');
+  H('=Programmes Linux (Options, Application)');
+  H('');
+  H('CPPC produit un ex^ecutable ELF li^e statiquement, sans biblioth^gque');
+  H('partag^ee : la biblioth^gque C et C++ de CPPC passe directement par les');
+  H('appels syst^gme de Linux (INT 80h en 32 bits, SYSCALL en 64 bits).');
+  H('Le fichier n''a pas d''extension (BONJOUR). Ex^ecuter (Ctrl+F9) le lance');
+  H('dans cette session : le noyau d''OS2-Zero reconna^it l''ELF et le confie');
+  H('^a la couche Linux ELFRUN.EXE. Le m^xme fichier tourne sur un vrai Linux.');
+  H('  Linux 32 bits   code 80386, int, long et pointeurs de 32 bits');
+  H('  Linux 64 bits   code x86-64 ; long et unsigned long de 64 bits (comme');
+  H('                  sous Linux), pointeurs et size_t de 32 bits : toute la');
+  H('                  m^emoire du programme est sous 2 Go');
+  H('Macros : __linux__, __unix__, __ELF__ ; __i386__ ou __x86_64__.');
+  H('argc, argv, getenv, fichiers (fopen...), malloc (brk), time, exit.');
+  H('Pas de d^ebogueur (TD d^ebogue les programmes OS/2 et Windows).');
+  H('Exemples : C:\TCPP\LINUX.CPP et C:\TCPP\LINUXARG.CPP.');
+
+  HT('DLLWIN', 'DLL Windows');
+  HK('DLL,EXPORT,DLLMAIN,DEF,DLLEXPORT,DLLIMPORT');
+  H('=DLL Windows (Options, Application)');
+  H('');
+  H('CPPC produit une DLL PE 32 bits (NOM.DLL) que Windows et OS2-Zero');
+  H('chargent : table d''exportation, relocalisations, point d''entr^ee.');
+  H('Exporter une fonction ou une variable globale :');
+  H('  int far pascal _export Carre(int x) { return x * x; }');
+  H('  extern "C" __declspec(dllexport) int Somme(int a, int b);');
+  H('  ou un fichier .DEF dans le projet : EXPORTS / Carre / Somme @2');
+  H('Le nom export^e est celui du source (sans d^ecoration). pascal,');
+  H('_pascal, __stdcall, WINAPI : la fonction d^epile ses arguments ;');
+  H('sinon convention du C. DllMain(HINSTANCE, DWORD, LPVOID) est');
+  H('facultatif (<windows.h>) : appel^e apr^gs l''initialisation des');
+  H('variables globales.');
+  H('Le programme client (cible Windows) d^eclare les fonctions et nomme');
+  H('la DLL : #pragma comment(lib, "NOM"), ou NOM.DLL dans son projet.');
+  H('Ex^ecuter compile la DLL sans la lancer. Au chargement, OS2-Zero');
+  H('cherche la DLL dans le r^epertoire du programme, puis dans LIBPATH.');
+  H('Exemple : C:\TCPP\MADLL.CPP et C:\TCPP\UTILDLL.CPP (projet MADLL.PRJ).');
 
   HT('OPT_COMPILATEUR', 'Options du compilateur');
   H('=Options, Compilateur');
@@ -10255,8 +10355,9 @@ Begin
   H('');
   H('Toutes les cibles :');
   H('  mots r^eserv^es ~near far huge|NEARFAR~ ~cdecl pascal|CDECL~ ~interrupt|INTERRUPT~');
-  H('  _cs _ds _es _ss _seg _export _loadds _saveregs _fastcall (lus et');
-  H('  ignor^es) ; macros ~__TURBOC__|MACROS~ = 0x0300, __TCPLUSPLUS__ ;');
+  H('  _cs _ds _es _ss _seg _loadds _saveregs _fastcall (lus et ignor^es),');
+  H('  _export (exportation d''une ~DLL Windows|DLLWIN~) ;');
+  H('  macros ~__TURBOC__|MACROS~ = 0x0300, __TCPLUSPLUS__ ;');
   H('  nombres 0FFh et 0101b ; commentaires imbriqu^es (Options, Source) ;');
   H('  ~conio.h|CONIO~, ~dos.h|DOSH~ (dates, delay, sleep...), ~bios.h|BIOSH~,');
   H('  ~mem.h|MEMH~, ~alloc.h|ALLOCH~, ~process.h|PROCESSH~.');
@@ -10372,6 +10473,7 @@ Begin
   H('  __TURBOC__, __TCPLUSPLUS__   0x0300 (avec --turbocpp)');
   H('  __cplusplus                  toujours (CPPC compile en C++)');
   H('  __MSDOS__  _Windows  __OS2__ selon la cible');
+  H('  __linux__  __i386__  __x86_64__ cibles Linux 32 et 64 bits');
   H('  __TINY__ ... __HUGE__        ~mod^ele|MODELES~ (DOS)');
   H('  __CDECL__ ou __PASCAL__      convention choisie');
   H('  __OVERLAY__                  DOS avec recouvrements');
@@ -10890,16 +10992,19 @@ End;
 Procedure OptAppDlg;
 Var I, R : LongInt;
 Begin
-  DlgBegin(60, 15, 'Application', 'OPT_APPLICATION');
+  DlgBegin(60, 18, 'Application', 'OPT_APPLICATION');
   I := AddCluster(ckRadio, 3, 2, 54, '~C~ible', TcApp);
   AddItemTo(I, 'DOS ~s~tandard (MZ 8086, /T:DOS)');
   AddItemTo(I, 'DOS avec ~r~ecouvrements (__OVERLAY__)');
   AddItemTo(I, '~W~indows (PE Win32 console, /T:WIN)');
-  AddItemTo(I, '~D~LL Windows (refus^ee par CPPC)');
+  AddItemTo(I, '~D~LL Windows (PE Win32, /DLL)');
   AddItemTo(I, 'OS/~2~ (LX 32 bits, /T:OS2)');
-  Dummy := AddStatic(3, 9, 'DOS : pseudo-registres, asm, interrupt, conio.h par');
-  Dummy := AddStatic(3, 10, 'le BIOS. OS/2 et Windows : code 32 bits (sans asm).');
-  OkCancelHelp(60, 12);
+  AddItemTo(I, '~L~inux 32 bits (ELF i386, /T:LINUX32)');
+  AddItemTo(I, 'Linux ~6~4 bits (ELF x86-64, /T:LINUX64)');
+  Dummy := AddStatic(3, 11, 'DOS : pseudo-registres, asm, interrupt, conio.h par');
+  Dummy := AddStatic(3, 12, 'le BIOS. OS/2, Windows, Linux : code 32 ou 64 bits');
+  Dummy := AddStatic(3, 13, '(sans asm) ; Linux : lanc^e par ELFRUN.');
+  OkCancelHelp(60, 15);
   R := RunDlg('OPT_APPLICATION');
   If R = cmOK Then
   Begin
@@ -11721,7 +11826,7 @@ Begin
     If K = 0 Then Continue;
     Key := UpStr(Copy(S, 1, K - 1));
     V := Copy(S, K + 1, 255);
-    If Key = 'APP' Then TcApp := StrVal(V, 0) Mod 5
+    If Key = 'APP' Then TcApp := StrVal(V, 0) Mod 7
     Else If Key = 'MODEL' Then TcModel := StrVal(V, 1) Mod 6
     Else If Key = 'CPU' Then TcCpu := StrVal(V, 0) Mod 4
     Else If Key = 'FLOAT' Then TcFloat := StrVal(V, 1) Mod 4
@@ -14416,6 +14521,24 @@ Begin
     Ok := DoCompile;
     Check('Compiler pour DOS (MZ)', Ok And LastOk And FileExists(LastExe), LastErrText);
     EraseFile(LastExe);
+    { Linux 32 et 64 bits (demande 237) : ELF execute par ELFRUN }
+    For Rc := 5 To 6 Do
+    Begin
+      TcApp := Rc;
+      Ok := DoCompile;
+      Check('Compiler pour ' + TargetName(TcApp), Ok And LastOk And FileExists(LastExe) And (ExtOf(LastExe) = ''),
+            LastErrText + ' ' + LastExe);
+      If Ok Then
+      Begin
+        SetArgs(LastExe, '');
+        Code := RunCapture(LastExe, TempDir + 'TC$$$.RUN', False, W);
+        Check('Executer le programme Linux (ELFRUN)', (Code = 0) And (FileText(TempDir + 'TC$$$.RUN') = 'Somme=110'),
+              'code ' + IStr(Code) + ' sortie "' + FileText(TempDir + 'TC$$$.RUN') + '"');
+        EraseFile(TempDir + 'TC$$$.RUN');
+        EraseFile(LastExe);
+      End;
+    End;
+    W := WinOfDoc(D);
   End;
   Docs[D].Modified := False;
   Dummy := Ord(CloseWin(W));
@@ -14470,6 +14593,55 @@ Begin
     Check('Pseudo-registres refuses pour OS/2', (Not Ok) And (LastErrs > 0), LastErrText);
     Docs[D].Modified := False;
     Dummy := Ord(CloseWin(W));
+  End;
+  EraseFile(Src2);
+  { DLL Windows (demande 229) : TCTDLL.DLL, puis un client Windows qui
+    l'appelle (#pragma comment(lib, ...)) ; le noyau la trouve dans le
+    repertoire du programme }
+  TcApp := 3;
+  Src2 := TempDir + 'TCTDLL.CPP';
+  WriteTestFile(Src2, 'extern "C" int _export Doubler(int x) { return 2 * x; }|' +
+                      'int far pascal _export Carre(int x) { return x * x; }');
+  D := OpenFile(Src2, 0);
+  If D > 0 Then
+  Begin
+    W := WinOfDoc(D);
+    ActivateWin(W);
+    Ok := DoCompile;
+    Check('Compiler une DLL Windows', Ok And LastOk And FileExists(LastExe) And (UpStr(ExtOf(LastExe)) = '.DLL'),
+          LastErrText + ' ' + LastExe);
+    Docs[D].Modified := False;
+    Dummy := Ord(CloseWin(W));
+    If Ok Then
+    Begin
+      Src := LastExe;
+      TcApp := 2;
+      WriteTestFile(TempDir + 'TCTCLI.CPP', '#include <stdio.h>|#pragma comment(lib, "TCTDLL")|' +
+                    'extern "C" int Doubler(int x);|int far pascal Carre(int x);|' +
+                    'int main() { printf("Doubler=%d Carre=%d\n", Doubler(21), Carre(9)); return 0; }');
+      D := OpenFile(TempDir + 'TCTCLI.CPP', 0);
+      If D > 0 Then
+      Begin
+        W := WinOfDoc(D);
+        ActivateWin(W);
+        Ok := DoCompile;
+        Check('Compiler le client de la DLL (Windows)', Ok And LastOk, LastErrText);
+        If Ok Then
+        Begin
+          SetArgs(LastExe, '');
+          Code := RunCapture(LastExe, TempDir + 'TC$$$.RUN', False, Rc);
+          Check('Executer le client (appels dans la DLL)', (Code = 0) And
+                (FileText(TempDir + 'TC$$$.RUN') = 'Doubler=42 Carre=81'),
+                'code ' + IStr(Code) + ' sortie "' + FileText(TempDir + 'TC$$$.RUN') + '"');
+          EraseFile(TempDir + 'TC$$$.RUN');
+          EraseFile(LastExe);
+        End;
+        Docs[D].Modified := False;
+        Dummy := Ord(CloseWin(W));
+      End;
+      EraseFile(TempDir + 'TCTCLI.CPP');
+      EraseFile(Src);
+    End;
   End;
   EraseFile(Src2);
   MsgClear;
@@ -14538,7 +14710,7 @@ End;
 Procedure CliHelp;
 Begin
   WriteLn('TC - Zero Turbo C++ : EDI en mode texte fa'#135'on Turbo C++ 3.0');
-  WriteLn('     (compilateur CPPC --turbocpp ; cibles DOS, Windows et OS/2)');
+  WriteLn('     (compilateur CPPC --turbocpp ; cibles DOS, Windows, OS/2 et Linux)');
   WriteLn;
   WriteLn('Syntaxe : TC [fichier...|projet.PRJ] [/TEST] [/?]');
   WriteLn;
