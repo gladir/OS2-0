@@ -51,6 +51,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Zero Turbo C++ (TC.PAS)](#zero-turbo-c-tcpas)
 - [Boréal Pascal (BP.PAS)](#boréal-pascal-bppas)
   - [Télécharger des projets (nouveau, demande 239)](#télécharger-des-projets-nouveau-demande-239)
+  - [Ctrl+F9 sous VirtualBox (demande 246)](#ctrlf9-sous-virtualbox-demande-246)
 - [Zero QuickPascal (QP.PAS)](#zero-quickpascal-qppas)
 - [Zero Turbo Debugger (TD.PAS)](#zero-turbo-debugger-tdpas)
 - [ZeroConda (APPS/ZCONDA.PAS)](#zeroconda-appszcondapas)
@@ -2427,6 +2428,10 @@ Comme l'ObjectBrowser de Borland Pascal, le navigateur parcourt les unités, les
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_PROJETS_AIDE.png" width="400" alt="Aide : rubrique Télécharger des projets"><br><i>Rubrique d'aide « Télécharger des projets »</i></td>
 	</tr>
 </table>
+
+### Ctrl+F9 sous VirtualBox (demande 246)
+
+<b>Ctrl+F9 compile mais n'exécute pas ?</b> Sous <b>VirtualBox</b>, le <b>Ctrl droit</b> est d'habitude la touche hôte (« Right Ctrl » dans la barre d'état de la fenêtre de la machine) : VirtualBox la garde pour lui et Boréal Pascal ne reçoit que F9, qui est <b>Make</b> (compiler sans exécuter). Utiliser le <b>Ctrl gauche</b> + F9, ou le menu Exécuter → Exécuter, ou choisir une autre touche hôte dans VirtualBox (Fichier → Paramètres → Entrée → Machine virtuelle → Combinaison de touches hôte). Sous QEMU, Ctrl+F9 compile et exécute le programme ; comme Borland Pascal 7, Boréal Pascal revient aussitôt à l'éditeur (ligne d'état « ... terminé (code de retour 0) ») et Alt+F5 montre l'écran du programme. L'essai des touches de Configuration du système → Clavier (touches reçues en vert) permet de voir si Ctrl et F9 arrivent bien à OS2-Zero.
 
 ## Zero QuickPascal (QP.PAS)
 
