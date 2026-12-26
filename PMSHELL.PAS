@@ -494,7 +494,9 @@ Const
   IC_STRACKER = 475; OB_STMOD = 175;
   { programme Linux (fichier ELF, sans extension le plus souvent, demande
     230) : icone de programme ; ouvert dans une fenetre OS/2 (le noyau le
-    fait executer par la couche Linux ELFRUN.EXE). Numero pris a l'ecart }
+    fait executer par la couche Linux ELFRUN.EXE). Numero pris a l'ecart.
+    Un programme macOS (Mach-O 64 bits ou universel, demande 240) est le
+    meme objet : le noyau le fait executer par MACHORUN.EXE }
   OB_ELFPRG = 176;
   { Configuration du systeme : Son (SOUND.EXE, demande 174 : volume,
     egaliseur, sons du systeme, carte son) : haut-parleur gris et ondes
@@ -22859,18 +22861,23 @@ Begin
     End;
 End;
 
-{ programme Linux : les 4 premiers octets sont 7Fh 'E' 'L' 'F' }
+{ programme Linux : les 4 premiers octets sont 7Fh 'E' 'L' 'F' ; programme
+  macOS : CFh FAh EDh FEh (Mach-O 64 bits) ou CAh FEh BAh BEh (fichier
+  universel, moins de 20 tranches : sinon une classe Java) }
 Function IsElfFile(Path : String) : Boolean;
-Var H, A : LongInt; B : Array[0..3] Of Byte;
+Var H, A : LongInt; B : Array[0..7] Of Byte;
 Begin
   IsElfFile := False;
   H := 0; A := 0;
   If DosOpen(Z(Path), LongInt(@H), LongInt(@A), 0, 0, 1, $40, 0) <> 0 Then Exit;
   A := 0;
   B[0] := 0;
-  If DosRead(H, LongInt(@B), 4, LongInt(@A)) <> 0 Then A := 0;
+  If DosRead(H, LongInt(@B), 8, LongInt(@A)) <> 0 Then A := 0;
   Dummy := DosClose(H);
-  IsElfFile := (A = 4) And (B[0] = $7F) And (B[1] = Ord('E')) And (B[2] = Ord('L')) And (B[3] = Ord('F'));
+  IsElfFile := ((A >= 4) And (B[0] = $7F) And (B[1] = Ord('E')) And (B[2] = Ord('L')) And (B[3] = Ord('F'))) Or
+               ((A = 8) And (B[0] = $CF) And (B[1] = $FA) And (B[2] = $ED) And (B[3] = $FE)) Or
+               ((A = 8) And (B[0] = $CA) And (B[1] = $FE) And (B[2] = $BA) And ((B[3] = $BE) Or (B[3] = $BF)) And
+                (B[4] = 0) And (B[5] = 0) And (B[6] = 0) And (B[7] > 0) And (B[7] < 20));
 End;
 
 Procedure FileKind(S : String; IsDir : Boolean; Var Icon, Obj : LongInt);
@@ -23035,7 +23042,7 @@ Begin
   Begin
     S := Copy(Ent(K)^.Key, 2, 255);
     FileKind(S, Ent(K)^.Key[1] = '0', Icon, Obj);
-    { fichier sans extension : programme Linux (ELF) ? }
+    { fichier sans extension : programme Linux (ELF) ou macOS (Mach-O) ? }
     If (Obj = OB_DATA) And (ExtOf(S) = '') And (Ent(K)^.Size >= 52) Then
       If IsElfFile(Dir + S) Then
       Begin
@@ -33004,7 +33011,7 @@ Begin
       { reglages du carnet Parametres de l'objet (session, parametres DOS) }
       Else RunPgmObj(K);
     OB_BATCH : RunProgram(Comspec, '/C ' + It(K)^.Path, DirOf(It(K)^.Path), True);
-    { programme Linux : CMD /C programme & PAUSE dans une fenetre OS/2 }
+    { programme Linux ou macOS : CMD /C programme & PAUSE dans une fenetre OS/2 }
     OB_ELFPRG :
       Begin
         RunArgs := '/C ' + QArg(It(K)^.Path) + ' & PAUSE';
