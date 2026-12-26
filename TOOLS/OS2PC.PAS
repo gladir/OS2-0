@@ -78,6 +78,25 @@
                int 80h suit la numerotation de x86-64. Symboles LINUX,
                UNIX, LINUX64, CPUX86_64, CPUAMD64, CPU64, FPC, OS2PC.
                SizeOf(Pointer) reste 4. Voir WriteLnxElfFile.
+    -CMACOS64  (demande 242 ; aussi -CMACHO64 et -CMACOS) programme
+               Mach-O 64 bits x86-64 pour macOS en mode console : meme
+               traduction X64Translate que -CLINUX64 (code lie a
+               00401000h, __PAGEZERO reduit a 4 Mo pour que tout reste
+               sous 2 Go), entree LC_MAIN appelee comme main(argc = RDI,
+               argv = RSI, envp = RDX) ; INT 80h = SYSCALL avec RAX =
+               2000000h + numero BSD, erreur = CF a 1 et errno positif
+               (remis en -errno par le code traduit). La couche ARL
+               garde ses appels de Linux ARM : MCL1_LINES les traduit
+               en appels de macOS (stat64, getdirentries64, termios de
+               BSD, F_GETPATH...). Tas dans la zone zerofill de __DATA
+               (macOS n'a ni brk ni MAP_32BIT). Symboles DARWIN, MACOS,
+               MACOS64, UNIX, CPUX86_64, CPUAMD64, CPU64, FPC et OS2PC
+               (pas LINUX, MSDOS, WIN32 ni OS2LX). Voir WriteMachoFile.
+               Sans fichier de sortie sur la ligne de commande, les
+               cibles -CARM, -CLINUX32, -CLINUX64 et -CMACOS64 ecrivent
+               le programme sans extension (58MACOS.PAS -> 58MACOS),
+               comme sous Linux et macOS (demande 248 ; elles ajoutaient
+               .exe auparavant).
 
   Les autres destinations de TPCW32 (Win32, DOS 16 bits, Z80,
   6502, 6809, 68000, Cray-1...) sont conservees.
@@ -4151,6 +4170,478 @@ Const
     '  End;',
     '  ArlSys := R;',
     'End;');
+  { Cible -CMACOS64 (demande 242) : MCL1 prend la place de LXL1 dans ARL1,
+    avant ArlErr : ArlSys traduit les appels systeme de Linux ARM de la
+    couche ARL en appels systeme BSD de macOS x86-64 (ArlSysRaw, dont
+    OS2PC traduit l'int 80h en syscall de macOS). Voir LnxLxLine. }
+  MCL1_COUNT = 466;
+  MCL1_LINES : Array[1..MCL1_COUNT] Of String[150] = (
+    '{ ------------------------------------------------------------------',
+    '  Cible -CMACOS64 d''OS2PC (demande 242) : la couche ARL ci-dessus ecrit',
+    '  ses appels systeme avec les numeros et les structures de Linux ARM',
+    '  (EABI). ArlSys les traduit ici en appels systeme BSD de macOS x86-64.',
+    '  ArlSysRaw recoit le numero BSD : OS2PC traduit son int 80h en syscall',
+    '  avec RAX = 2000000h + numero, et rend -errno quand macOS met CF a 1.',
+    '  Les errno de macOS sont remis en errno de Linux (que lit ArlErr), les',
+    '  structures stat64, dirent64 (getdirentries64), termios (TIOCGETA) et',
+    '  timeval de macOS en celles de Linux ARM. Seuls ces appels de macOS',
+    '  servent : exit 1, read 3, write 4, open 5, close 6, unlink 10,',
+    '  chdir 12, getpid 20, ioctl 54, munmap 73, fcntl 92 (F_GETPATH),',
+    '  gettimeofday 116, rename 128, mkdir 136, rmdir 137, mmap 197,',
+    '  lseek 199, sysctl 202, stat64 338, fstat64 339, getdirentries64 344.',
+    '  Tas : zone zerofill de la fin de __DATA (sous 2 Go), dont l''entree',
+    '  range le debut et la fin apres envp ; macOS n''a ni brk ni MAP_32BIT.',
+    '  Sans equivalent dans cette liste : fork, execve (Exec), kill, wait4,',
+    '  dup, dup2, chmod, statfs (DiskFree), utimensat (SetFTime), sigaction',
+    '  (une faute du processeur termine le programme par un signal).',
+    '  ------------------------------------------------------------------ }',
+    '',
+    'Var',
+    '  ArlXb : Array[0..63] Of LongInt;',
+    '  ArlMT : Array[0..31] Of LongInt;',
+    '  ArlMHb, ArlMHp, ArlMHe, ArlMHint, ArlMFn : LongInt;',
+    '  ArlMFa, ArlMFs : Array[0..255] Of LongInt;',
+    '  ArlMPath : Array[0..1031] Of Char;',
+    '',
+    '{ errno de macOS -> errno de Linux }',
+    'Function ArlMErr(R : LongInt) : LongInt;',
+    'Begin',
+    '  If R = -63 Then R := -36',
+    '  Else If R = -66 Then R := -39',
+    '  Else If R = -78 Then R := -38',
+    '  Else If R = -35 Then R := -11',
+    '  Else If R = -62 Then R := -40;',
+    '  ArlMErr := R;',
+    'End;',
+    '',
+    '{ drapeaux d''open de Linux ARM -> macOS }',
+    'Function ArlMOFl(F : LongInt) : LongInt;',
+    'Var G : LongInt;',
+    'Begin',
+    '  G := F And 3;',
+    '  If (F And $40) <> 0 Then G := G Or $200;',
+    '  If (F And $80) <> 0 Then G := G Or $800;',
+    '  If (F And $100) <> 0 Then G := G Or $20000;',
+    '  If (F And $200) <> 0 Then G := G Or $400;',
+    '  If (F And $400) <> 0 Then G := G Or $8;',
+    '  If (F And $800) <> 0 Then G := G Or $4;',
+    '  If (F And $4000) <> 0 Then G := G Or $100000;',
+    '  If (F And $8000) <> 0 Then G := G Or $100;',
+    '  If (F And $80000) <> 0 Then G := G Or $1000000;',
+    '  ArlMOFl := G;',
+    'End;',
+    '',
+    '{ struct stat64 de macOS (144 octets) en P -> struct stat64 d''ARM EABI',
+    '  (104 octets) en Q, que lit la couche ARL }',
+    'Procedure ArlMStCvt(P, Q : LongInt);',
+    'Var K : LongInt;',
+    'Begin',
+    '  For K := 0 To 25 Do ArlSL(Q + 4 * K, 0);',
+    '  ArlSL(Q, ArlGL(P));',
+    '  ArlSL(Q + 12, ArlGL(P + 8));',
+    '  ArlSL(Q + 16, ArlGW(P + 4));',
+    '  ArlSL(Q + 20, ArlGW(P + 6));',
+    '  ArlSL(Q + 24, ArlGL(P + 16)); ArlSL(Q + 28, ArlGL(P + 20));',
+    '  ArlSL(Q + 32, ArlGL(P + 24));',
+    '  ArlSL(Q + 48, ArlGL(P + 96)); ArlSL(Q + 52, ArlGL(P + 100));',
+    '  ArlSL(Q + 56, ArlGL(P + 112));',
+    '  ArlSL(Q + 64, ArlGL(P + 104)); ArlSL(Q + 68, ArlGL(P + 108));',
+    '  ArlSL(Q + 72, ArlGL(P + 32)); ArlSL(Q + 76, ArlGL(P + 40));',
+    '  ArlSL(Q + 80, ArlGL(P + 48)); ArlSL(Q + 84, ArlGL(P + 56));',
+    '  ArlSL(Q + 88, ArlGL(P + 64)); ArlSL(Q + 92, ArlGL(P + 72));',
+    '  ArlSL(Q + 96, ArlGL(P + 8)); ArlSL(Q + 100, ArlGL(P + 12));',
+    'End;',
+    '',
+    '{ entrees de getdirentries64 (macOS : d_reclen +16, d_namlen +18,',
+    '  d_type +20, d_name +21) -> dirent64 de Linux (d_type +18, d_name +19),',
+    '  sur place }',
+    'Procedure ArlMDir(B, N : LongInt);',
+    'Var O, L, T, NL, K : LongInt;',
+    'Begin',
+    '  O := 0;',
+    '  While O + 21 <= N Do',
+    '  Begin',
+    '    L := ArlGW(B + O + 16);',
+    '    If L < 22 Then Exit;',
+    '    T := ArlGB(B + O + 20);',
+    '    NL := ArlGW(B + O + 18);',
+    '    If NL > L - 22 Then NL := L - 22;',
+    '    For K := 0 To NL - 1 Do ArlSB(B + O + 19 + K, ArlGB(B + O + 21 + K));',
+    '    ArlSB(B + O + 19 + NL, 0);',
+    '    ArlSB(B + O + 18, T);',
+    '    O := O + L;',
+    '  End;',
+    'End;',
+    '',
+    '{ heure : gettimeofday (struct timeval de 64 bits) ; un noyau ancien rend',
+    '  les secondes dans RAX sans remplir la structure }',
+    'Procedure ArlMNow(Var S, U : LongInt);',
+    'Var R : LongInt;',
+    'Begin',
+    '  ArlXb[60] := 0; ArlXb[61] := 0; ArlXb[62] := 0; ArlXb[63] := 0;',
+    '  R := ArlSysRaw(116, LongInt(@ArlXb[60]), 0, 0, 0, 0);',
+    '  If (ArlXb[60] = 0) And (R > 0) Then ArlXb[60] := R;',
+    '  S := ArlXb[60];',
+    '  U := ArlXb[62];',
+    'End;',
+    '',
+    '{ attente (nanosleep n''est pas dans la liste) : boucle sur l''heure }',
+    'Procedure ArlMWait(Sec, NSec : LongInt);',
+    'Var S, U, TS, TU : LongInt;',
+    'Begin',
+    '  ArlMNow(S, U);',
+    '  TS := S + Sec;',
+    '  TU := U + NSec Div 1000;',
+    '  While TU >= 1000000 Do Begin TU := TU - 1000000; Inc(TS); End;',
+    '  Repeat',
+    '    ArlMNow(S, U);',
+    '  Until (S > TS) Or ((S = TS) And (U >= TU));',
+    'End;',
+    '',
+    '{ termios de BSD (tcflag_t de 64 bits, c_cc en +32) dans ArlMT ->',
+    '  termios de Linux en Q (36 octets) }',
+    'Procedure ArlMTGet(Q : LongInt);',
+    'Var I, L, G, K, C : LongInt;',
+    'Begin',
+    '  For K := 0 To 8 Do ArlSL(Q + 4 * K, 0);',
+    '  I := ArlMT[0]; L := ArlMT[6];',
+    '  G := I And $1FF;',
+    '  If (I And $200) <> 0 Then G := G Or $400;',
+    '  If (I And $400) <> 0 Then G := G Or $1000;',
+    '  If (I And $800) <> 0 Then G := G Or $800;',
+    '  ArlSL(Q, G);',
+    '  ArlSL(Q + 4, ArlMT[2] And 1);',
+    '  ArlSL(Q + 8, $B0);',
+    '  G := 0;',
+    '  If (L And $80) <> 0 Then G := G Or 1;',
+    '  If (L And $100) <> 0 Then G := G Or 2;',
+    '  If (L And 8) <> 0 Then G := G Or 8;',
+    '  If (L And 2) <> 0 Then G := G Or $10;',
+    '  If (L And 4) <> 0 Then G := G Or $20;',
+    '  If (L And $10) <> 0 Then G := G Or $40;',
+    '  If (L And $40) <> 0 Then G := G Or $200;',
+    '  If (L And 1) <> 0 Then G := G Or $800;',
+    '  If (L And $400) <> 0 Then G := G Or $8000;',
+    '  ArlSL(Q + 12, G);',
+    '  C := LongInt(@ArlMT[0]) + 32;',
+    '  ArlSB(Q + 17, ArlGB(C + 8)); ArlSB(Q + 18, ArlGB(C + 9));',
+    '  ArlSB(Q + 19, ArlGB(C + 3)); ArlSB(Q + 20, ArlGB(C + 5));',
+    '  ArlSB(Q + 21, ArlGB(C)); ArlSB(Q + 22, ArlGB(C + 17));',
+    '  ArlSB(Q + 23, ArlGB(C + 16)); ArlSB(Q + 25, ArlGB(C + 12));',
+    '  ArlSB(Q + 26, ArlGB(C + 13)); ArlSB(Q + 27, ArlGB(C + 10));',
+    '  ArlSB(Q + 28, ArlGB(C + 1)); ArlSB(Q + 29, ArlGB(C + 6));',
+    '  ArlSB(Q + 30, ArlGB(C + 15)); ArlSB(Q + 31, ArlGB(C + 4));',
+    '  ArlSB(Q + 32, ArlGB(C + 14)); ArlSB(Q + 33, ArlGB(C + 2));',
+    'End;',
+    '',
+    '{ termios de Linux en Q -> drapeaux et caracteres de ArlMT (BSD) ; les',
+    '  autres champs de ArlMT (vitesses, c_cflag) restent ceux du terminal }',
+    'Procedure ArlMTSet(Q : LongInt);',
+    'Var I, L, G, C : LongInt;',
+    'Begin',
+    '  I := ArlGL(Q); L := ArlGL(Q + 12);',
+    '  G := ArlMT[0] And Not $FFF;',
+    '  G := G Or (I And $1FF);',
+    '  If (I And $400) <> 0 Then G := G Or $200;',
+    '  If (I And $1000) <> 0 Then G := G Or $400;',
+    '  If (I And $800) <> 0 Then G := G Or $800;',
+    '  ArlMT[0] := G;',
+    '  ArlMT[2] := (ArlMT[2] And Not 1) Or (ArlGL(Q + 4) And 1);',
+    '  G := ArlMT[6] And Not ($80 Or $100 Or 8 Or 2 Or 4 Or $10 Or $40 Or 1 Or $400);',
+    '  If (L And 1) <> 0 Then G := G Or $80;',
+    '  If (L And 2) <> 0 Then G := G Or $100;',
+    '  If (L And 8) <> 0 Then G := G Or 8;',
+    '  If (L And $10) <> 0 Then G := G Or 2;',
+    '  If (L And $20) <> 0 Then G := G Or 4;',
+    '  If (L And $40) <> 0 Then G := G Or $10;',
+    '  If (L And $200) <> 0 Then G := G Or $40;',
+    '  If (L And $800) <> 0 Then G := G Or 1;',
+    '  If (L And $8000) <> 0 Then G := G Or $400;',
+    '  ArlMT[6] := G;',
+    '  C := LongInt(@ArlMT[0]) + 32;',
+    '  ArlSB(C + 8, ArlGB(Q + 17)); ArlSB(C + 9, ArlGB(Q + 18));',
+    '  ArlSB(C + 3, ArlGB(Q + 19)); ArlSB(C + 5, ArlGB(Q + 20));',
+    '  ArlSB(C, ArlGB(Q + 21)); ArlSB(C + 17, ArlGB(Q + 22));',
+    '  ArlSB(C + 16, ArlGB(Q + 23)); ArlSB(C + 12, ArlGB(Q + 25));',
+    '  ArlSB(C + 13, ArlGB(Q + 26)); ArlSB(C + 10, ArlGB(Q + 27));',
+    '  ArlSB(C + 1, ArlGB(Q + 28)); ArlSB(C + 6, ArlGB(Q + 29));',
+    '  ArlSB(C + 15, ArlGB(Q + 30)); ArlSB(C + 4, ArlGB(Q + 31));',
+    '  ArlSB(C + 14, ArlGB(Q + 32)); ArlSB(C + 2, ArlGB(Q + 33));',
+    'End;',
+    '',
+    '{ ioctl de Linux (TCGETS, TCSETS, TCSETSW, TCSETSF, FIONREAD,',
+    '  TIOCGWINSZ) -> ioctl de macOS }',
+    'Function ArlMIoctl(Fd, Cmd, P : LongInt) : LongInt;',
+    'Var R : LongInt;',
+    'Begin',
+    '  R := -25;',
+    '  If Cmd = $5401 Then',
+    '  Begin',
+    '    R := ArlSysRaw(54, Fd, 1078490131, LongInt(@ArlMT[0]), 0, 0);',
+    '    If R = 0 Then ArlMTGet(P);',
+    '  End',
+    '  Else If (Cmd >= $5402) And (Cmd <= $5404) Then',
+    '  Begin',
+    '    R := ArlSysRaw(54, Fd, 1078490131, LongInt(@ArlMT[0]), 0, 0);',
+    '    If R = 0 Then',
+    '    Begin',
+    '      ArlMTSet(P);',
+    '      R := ArlSysRaw(54, Fd, -2142735340 + Cmd - $5402, LongInt(@ArlMT[0]), 0, 0);',
+    '    End;',
+    '  End',
+    '  Else If Cmd = $541B Then R := ArlSysRaw(54, Fd, 1074030207, P, 0, 0)',
+    '  Else If Cmd = $5413 Then R := ArlSysRaw(54, Fd, 1074295912, P, 0, 0);',
+    '  ArlMIoctl := R;',
+    'End;',
+    '',
+    '{ tas : bornes rangees par l''entree apres le 0 qui suit envp }',
+    'Procedure ArlMHeap;',
+    'Var K : LongInt;',
+    'Begin',
+    '  If ArlMHe <> 0 Then Exit;',
+    '  ArlMHb := 0; ArlMHp := 0; ArlMHe := -1; ArlMHint := $20000000;',
+    '  If ArlEnvp = 0 Then Exit;',
+    '  K := ArlEnvp;',
+    '  While ArlGL(K) <> 0 Do K := K + 4;',
+    '  If (ArlGL(K + 4) > 0) And (ArlGL(K + 8) > ArlGL(K + 4)) Then',
+    '  Begin',
+    '    ArlMHb := ArlGL(K + 4);',
+    '    ArlMHp := ArlMHb;',
+    '    ArlMHe := ArlGL(K + 8);',
+    '  End;',
+    'End;',
+    '',
+    'Procedure ArlMZero(P, N : LongInt);',
+    'Var K : LongInt;',
+    'Begin',
+    '  K := 0;',
+    '  While K < N Do',
+    '  Begin',
+    '    ArlPL(Pointer(P + K))^ := 0;',
+    '    K := K + 4;',
+    '  End;',
+    'End;',
+    '',
+    '{ mmap anonyme : bloc libre, sinon le haut du tas, sinon mmap de macOS',
+    '  au-dessus de 20000000h (accepte seulement sous 2 Go) }',
+    'Function ArlMAlloc(Cb : LongInt) : LongInt;',
+    'Var K, R : LongInt;',
+    'Begin',
+    '  ArlMHeap;',
+    '  If Cb <= 0 Then Cb := 4096;',
+    '  Cb := (Cb + 4095) And Not 4095;',
+    '  For K := 0 To ArlMFn - 1 Do',
+    '    If ArlMFs[K] >= Cb Then',
+    '    Begin',
+    '      R := ArlMFa[K];',
+    '      ArlMFa[K] := ArlMFa[K] + Cb;',
+    '      ArlMFs[K] := ArlMFs[K] - Cb;',
+    '      If ArlMFs[K] = 0 Then',
+    '      Begin',
+    '        ArlMFa[K] := ArlMFa[ArlMFn - 1];',
+    '        ArlMFs[K] := ArlMFs[ArlMFn - 1];',
+    '        Dec(ArlMFn);',
+    '      End;',
+    '      ArlMZero(R, Cb);',
+    '      ArlMAlloc := R;',
+    '      Exit;',
+    '    End;',
+    '  If (ArlMHp > 0) And (Cb <= ArlMHe - ArlMHp) Then',
+    '  Begin',
+    '    R := ArlMHp;',
+    '    ArlMHp := ArlMHp + Cb;',
+    '    ArlMAlloc := R;',
+    '    Exit;',
+    '  End;',
+    '  R := ArlSysRaw(197, ArlMHint, Cb, 3, $1002, -1);',
+    '  If (R < 0) And (R > -4096) Then Begin ArlMAlloc := ArlMErr(R); Exit; End;',
+    '  If (R <= 0) Or (R > $7FFF0000 - Cb) Then',
+    '  Begin',
+    '    If R > 0 Then ArlSysRaw(73, R, Cb, 0, 0, 0);',
+    '    ArlMAlloc := -12;',
+    '    Exit;',
+    '  End;',
+    '  If R + Cb > ArlMHint Then ArlMHint := R + Cb;',
+    '  ArlMAlloc := R;',
+    'End;',
+    '',
+    '{ munmap : un bloc du tas revient a la liste des blocs libres (fusionne',
+    '  avec ses voisins, ou rendu au haut du tas) }',
+    'Function ArlMFree(A, Cb : LongInt) : LongInt;',
+    'Var K : LongInt; Again : Boolean;',
+    'Begin',
+    '  ArlMFree := 0;',
+    '  If Cb <= 0 Then Exit;',
+    '  Cb := (Cb + 4095) And Not 4095;',
+    '  If (ArlMHb = 0) Or (A < ArlMHb) Or (A >= ArlMHe) Then',
+    '  Begin',
+    '    ArlMFree := ArlMErr(ArlSysRaw(73, A, Cb, 0, 0, 0));',
+    '    Exit;',
+    '  End;',
+    '  Repeat',
+    '    Again := False;',
+    '    K := 0;',
+    '    While (K < ArlMFn) And Not Again Do',
+    '    Begin',
+    '      If (ArlMFa[K] + ArlMFs[K] = A) Or (A + Cb = ArlMFa[K]) Then',
+    '      Begin',
+    '        If ArlMFa[K] < A Then A := ArlMFa[K];',
+    '        Cb := Cb + ArlMFs[K];',
+    '        ArlMFa[K] := ArlMFa[ArlMFn - 1];',
+    '        ArlMFs[K] := ArlMFs[ArlMFn - 1];',
+    '        Dec(ArlMFn);',
+    '        Again := True;',
+    '      End;',
+    '      Inc(K);',
+    '    End;',
+    '  Until Not Again;',
+    '  If A + Cb = ArlMHp Then ArlMHp := A',
+    '  Else If ArlMFn < 256 Then',
+    '  Begin',
+    '    ArlMFa[ArlMFn] := A;',
+    '    ArlMFs[ArlMFn] := Cb;',
+    '    Inc(ArlMFn);',
+    '  End;',
+    'End;',
+    '',
+    '{ getcwd : open(".") puis fcntl(F_GETPATH) ; rend la longueur + 1 }',
+    'Function ArlMCwd(P, N : LongInt) : LongInt;',
+    'Var Fd, R, L, K : LongInt;',
+    'Begin',
+    '  ArlMPath[0] := ''.''; ArlMPath[1] := #0;',
+    '  Fd := ArlSysRaw(5, LongInt(@ArlMPath[0]), $100000, 0, 0, 0);',
+    '  If Fd < 0 Then Begin ArlMCwd := ArlMErr(Fd); Exit; End;',
+    '  R := ArlSysRaw(92, Fd, 50, LongInt(@ArlMPath[0]), 0, 0);',
+    '  ArlSysRaw(6, Fd, 0, 0, 0, 0);',
+    '  If R < 0 Then Begin ArlMCwd := ArlMErr(R); Exit; End;',
+    '  L := ArlLen(LongInt(@ArlMPath[0]));',
+    '  If L + 1 > N Then Begin ArlMCwd := -34; Exit; End;',
+    '  For K := 0 To L Do ArlSB(P + K, Ord(ArlMPath[K]));',
+    '  ArlMCwd := L + 1;',
+    'End;',
+    '',
+    '{ ftruncate (pas dans la liste) : longueur 0 = le chemin du fichier',
+    '  (F_GETPATH) rouvert avec O_TRUNC ; plus long = un octet nul ecrit a la',
+    '  fin ; plus court : impossible }',
+    'Function ArlMTrunc(Fd, Len : LongInt) : LongInt;',
+    'Var R, Cur, Z : LongInt;',
+    'Begin',
+    '  If Len = 0 Then',
+    '  Begin',
+    '    R := ArlSysRaw(92, Fd, 50, LongInt(@ArlMPath[0]), 0, 0);',
+    '    If R < 0 Then Begin ArlMTrunc := ArlMErr(R); Exit; End;',
+    '    R := ArlSysRaw(5, LongInt(@ArlMPath[0]), $401, 0, 0, 0);',
+    '    If R < 0 Then Begin ArlMTrunc := ArlMErr(R); Exit; End;',
+    '    ArlSysRaw(6, R, 0, 0, 0, 0);',
+    '    ArlMTrunc := 0;',
+    '    Exit;',
+    '  End;',
+    '  R := ArlSysRaw(339, Fd, LongInt(@ArlXb[0]), 0, 0, 0);',
+    '  If R < 0 Then Begin ArlMTrunc := ArlMErr(R); Exit; End;',
+    '  If (ArlXb[25] <> 0) Or (ArlXb[24] > Len) Then Begin ArlMTrunc := -38; Exit; End;',
+    '  If ArlXb[24] = Len Then Begin ArlMTrunc := 0; Exit; End;',
+    '  Cur := ArlSysRaw(199, Fd, 0, 1, 0, 0);',
+    '  ArlSysRaw(199, Fd, Len - 1, 0, 0, 0);',
+    '  Z := 0;',
+    '  R := ArlSysRaw(4, Fd, LongInt(@Z), 1, 0, 0);',
+    '  If Cur >= 0 Then ArlSysRaw(199, Fd, Cur, 0, 0, 0);',
+    '  If R < 0 Then ArlMTrunc := ArlMErr(R) Else ArlMTrunc := 0;',
+    'End;',
+    '',
+    '{ lseek : une position negative relative (SEEK_CUR, SEEK_END) devient',
+    '  une position absolue (les arguments arrivent sans extension de signe) }',
+    'Function ArlMSeek(Fd, Ofs, Wh : LongInt) : LongInt;',
+    'Var R : LongInt;',
+    'Begin',
+    '  If (Ofs < 0) And (Wh <> 0) Then',
+    '  Begin',
+    '    If Wh = 1 Then R := ArlSysRaw(199, Fd, 0, 1, 0, 0)',
+    '    Else',
+    '    Begin',
+    '      R := ArlSysRaw(339, Fd, LongInt(@ArlXb[0]), 0, 0, 0);',
+    '      If R = 0 Then R := ArlXb[24];',
+    '    End;',
+    '    If R < 0 Then Begin ArlMSeek := ArlMErr(R); Exit; End;',
+    '    Ofs := R + Ofs;',
+    '    Wh := 0;',
+    '    If Ofs < 0 Then Begin ArlMSeek := -22; Exit; End;',
+    '  End;',
+    '  ArlMSeek := ArlMErr(ArlSysRaw(199, Fd, Ofs, Wh, 0, 0));',
+    'End;',
+    '',
+    '{ sysctl (CTL_HW = 6) : valeur de 32 ou 64 bits, saturee a 7FFFFFFFh }',
+    'Function ArlMHw(Id : LongInt) : LongInt;',
+    'Var R : LongInt;',
+    'Begin',
+    '  ArlXb[0] := 6; ArlXb[1] := Id;',
+    '  ArlXb[2] := 0; ArlXb[3] := 0;',
+    '  ArlXb[4] := 8; ArlXb[5] := 0;',
+    '  R := ArlSysRaw(202, LongInt(@ArlXb[0]), 2, LongInt(@ArlXb[2]), LongInt(@ArlXb[4]), 0);',
+    '  If R <> 0 Then Begin ArlMHw := 0; Exit; End;',
+    '  If (ArlXb[4] = 8) And ((ArlXb[3] <> 0) Or (ArlXb[2] < 0)) Then ArlMHw := $7FFFFFFF',
+    '  Else ArlMHw := ArlXb[2];',
+    'End;',
+    '',
+    '{ appel systeme de la couche ARL (numeros et structures d''ARM EABI)',
+    '  -> appel systeme de macOS x86-64 }',
+    'Function ArlSys(Nr, P1, P2, P3, P4, P5 : LongInt) : LongInt;',
+    'Var R, K, N : LongInt;',
+    'Begin',
+    '  R := -38;',
+    '  Case Nr Of',
+    '    3 : R := ArlSysRaw(3, P1, P2, P3, 0, 0);',
+    '    4 : R := ArlSysRaw(4, P1, P2, P3, 0, 0);',
+    '    5 : R := ArlSysRaw(5, P1, ArlMOFl(P2), P3, 0, 0);',
+    '    6 : R := ArlSysRaw(6, P1, 0, 0, 0, 0);',
+    '    10 : R := ArlSysRaw(10, P1, 0, 0, 0, 0);',
+    '    12 : R := ArlSysRaw(12, P1, 0, 0, 0, 0);',
+    '    19 : R := ArlMSeek(P1, P2, P3);',
+    '    20 : R := ArlSysRaw(20, 0, 0, 0, 0, 0);',
+    '    38 : R := ArlSysRaw(128, P1, P2, 0, 0, 0);',
+    '    39 : R := ArlSysRaw(136, P1, P2, 0, 0, 0);',
+    '    40 : R := ArlSysRaw(137, P1, 0, 0, 0, 0);',
+    '    54 : R := ArlMIoctl(P1, P2, P3);',
+    '    64 : R := 1;',
+    '    91 : R := ArlMFree(P1, P2);',
+    '    93 : R := ArlMTrunc(P1, P2);',
+    '    116 : Begin',
+    '            For K := 0 To 15 Do ArlSL(P1 + 4 * K, 0);',
+    '            N := ArlMHw(24);',
+    '            ArlSL(P1 + 16, N);',
+    '            K := ArlMHw(4);',
+    '            If (K <= 0) Or (K > N) Then K := N;',
+    '            ArlSL(P1 + 20, K);',
+    '            ArlSL(P1 + 52, 1);',
+    '            R := 0;',
+    '          End;',
+    '    118 : R := 0;',
+    '    162 : Begin',
+    '            ArlMWait(ArlGL(P1), ArlGL(P1 + 4));',
+    '            R := 0;',
+    '          End;',
+    '    174 : R := 0;',
+    '    183 : R := ArlMCwd(P1, P2);',
+    '    192 : R := ArlMAlloc(P2);',
+    '    195, 197 : Begin',
+    '                 If Nr = 195 Then N := 338 Else N := 339;',
+    '                 R := ArlSysRaw(N, P1, LongInt(@ArlXb[0]), 0, 0, 0);',
+    '                 If R = 0 Then ArlMStCvt(LongInt(@ArlXb[0]), P2);',
+    '               End;',
+    '    217 : Begin',
+    '            ArlXb[0] := 0; ArlXb[1] := 0;',
+    '            R := ArlSysRaw(344, P1, P2, P3, LongInt(@ArlXb[0]), 0);',
+    '            If R > 0 Then ArlMDir(P2, R);',
+    '          End;',
+    '    248 : R := ArlSysRaw(1, P1, 0, 0, 0, 0);',
+    '    263 : Begin',
+    '            ArlMNow(N, K);',
+    '            ArlSL(P2, N);',
+    '            ArlSL(P2 + 4, K * 1000);',
+    '            R := 0;',
+    '          End;',
+    '  End;',
+    '  ArlSys := ArlMErr(R);',
+    'End;');
   LXL2_COUNT = 261;
   LXL2_LINES : Array[1..LXL2_COUNT] Of String[150] = (
     '{ ------------------------------------------------------------------',
@@ -4525,7 +5016,8 @@ Type
     ArmLinux    : Boolean;   { -CARM : executable ELF32 ARM (Linux EABI), code x86 traduit }
     Linux32     : Boolean;   { -CLINUX32 : executable ELF32 i386 (Linux), code x86 tel quel }
     Linux64     : Boolean;   { -CLINUX64 : executable ELF64 x86-64 (Linux), code x86 traduit }
-    LnxElf      : Boolean;   { une des cibles Linux : -CARM, -CLINUX32 ou -CLINUX64 }
+    LnxElf      : Boolean;   { une des cibles Linux : -CARM, -CLINUX32 ou -CLINUX64 (et -CMACOS64) }
+    MacOS64     : Boolean;   { -CMACOS64 : executable Mach-O x86-64 (macOS), code traduit comme -CLINUX64 }
     DosRoot     : TString;   { --dosroot=REP : racine \ des chemins DOS absolus (hote Linux) }
   End;
 
@@ -4898,6 +5390,7 @@ Begin
   Opts.Linux32     := False;
   Opts.Linux64     := False;
   Opts.LnxElf      := False;
+  Opts.MacOS64     := False;
 End;
 
 { ------------------------------------------------------------ }
@@ -4947,6 +5440,8 @@ Begin
   WriteLn('                 aussi -CLINUX et -CELF32 (symboles LINUX, LINUX32, CPU386)');
   WriteLn('  -CLINUX64      Programme ELF64 x86-64 pour Linux (statique, syscall) ;');
   WriteLn('                 aussi -CELF64 (symboles LINUX, LINUX64, CPUX86_64)');
+  WriteLn('  -CMACOS64      Programme Mach-O 64 bits x86-64 pour macOS (console) ;');
+  WriteLn('                 aussi -CMACHO64 et -CMACOS (symboles DARWIN, MACOS, MACOS64)');
   WriteLn('  -COS2LDR       Chargeur OS2LDR (8086 mode reel, binaire en 2000:0000)');
   WriteLn('  -COS2BOOT      Secteur d''amorce OS2BOOT (8086, El Torito, 07C0:0000)');
   WriteLn;
@@ -5155,6 +5650,7 @@ Begin
       Opts.Os2Lx := True;
       Opts.Linux32 := True;
       Opts.LnxElf := True;
+      Opts.MacOS64 := False;
     End
     Else If (UA = '-CLINUX64') Or (UA = '-CELF64') Or (UA = '-CLINUXX64') Then
     Begin
@@ -5165,6 +5661,19 @@ Begin
       Opts.Os2Lx := True;
       Opts.Linux64 := True;
       Opts.LnxElf := True;
+      Opts.MacOS64 := False;
+    End
+    Else If (UA = '-CMACOS64') Or (UA = '-CMACHO64') Or (UA = '-CMACOS') Then
+    Begin
+      { demande 242 : executable Mach-O 64 bits x86-64 pour macOS ; meme
+        generateur, meme traduction 386 -> x86-64 que -CLINUX64 (Linux64
+        reste vrai pour X64Translate), mais appels systeme de macOS
+        (couche MCL1), entree LC_MAIN et fichier Mach-O (WriteMachoFile) }
+      Opts.DestTarget := DEST_OS2;
+      Opts.Os2Lx := True;
+      Opts.Linux64 := True;
+      Opts.LnxElf := True;
+      Opts.MacOS64 := True;
     End
     Else If (UA = '-COS2LDR') Then
     Begin
@@ -5401,6 +5910,10 @@ Begin
       Opts.OutFile := ReplaceExt(Opts.SrcFile, '.bin')
     Else If (Opts.Os2Flat <> OS2F_NONE) Or (Opts.DestTarget = DEST_OS2KRNL) Then
       { OS2BOOT, OS2LDR et OS2KRNL n ont pas d extension (comme sous OS/2) }
+      Opts.OutFile := ReplaceExt(Opts.SrcFile, '')
+    Else If Opts.LnxElf Then
+      { -CARM, -CLINUX32, -CLINUX64 et -CMACOS64 (demande 248) : comme sous
+        Linux et macOS, l executable n a pas d extension (56LINUX, 58MACOS) }
       Opts.OutFile := ReplaceExt(Opts.SrcFile, '')
     Else
       Opts.OutFile := ReplaceExt(Opts.SrcFile, '.exe');
@@ -6108,9 +6621,23 @@ End;
   'DOSCALLS', ARL2, puis LXL2 }
 Var LnxArlAt : LongInt;
 
-Function LnxLxLine(Idx : LongInt) : TString;
-Var S : TString; K : LongInt;
+{ nom de la cible dans les messages : Linux, ou macOS (-CMACOS64) }
+Function LnxTgtName : TString;
 Begin
+  If Opts.MacOS64 Then LnxTgtName := 'cible macOS' Else LnxTgtName := 'cible Linux';
+End;
+
+{ -CMACOS64 (demande 242) : la couche MCL1 (appels systeme de macOS)
+  prend la place de LXL1 (appels systeme de Linux i386 / x86-64) }
+Function LnxL1Count : LongInt;
+Begin
+  If Opts.MacOS64 Then LnxL1Count := MCL1_COUNT Else LnxL1Count := LXL1_COUNT;
+End;
+
+Function LnxLxLine(Idx : LongInt) : TString;
+Var S : TString; K, L1 : LongInt;
+Begin
+  L1 := LnxL1Count;
   If LnxArlAt <= 0 Then
   Begin
     For K := 1 To ARL1_COUNT Do
@@ -6129,36 +6656,39 @@ Begin
     Else If S = '  ArlSys := R;' Then
       S := '  ArlSysRaw := R;';
   End
-  Else If Idx <= LnxArlAt + LXL1_COUNT Then
+  Else If Idx <= LnxArlAt + L1 Then
   Begin
-    S := LXL1_LINES[Idx - LnxArlAt];
+    If Opts.MacOS64 Then S := MCL1_LINES[Idx - LnxArlAt]
+    Else S := LXL1_LINES[Idx - LnxArlAt];
     If S = '{#ARLX64}' Then
     Begin
       If Opts.Linux64 Then S := 'Const ArlX64 = True;' Else S := 'Const ArlX64 = False;';
     End;
   End
-  Else If Idx <= ARL1_COUNT + LXL1_COUNT Then
-    S := ARL1_LINES[Idx - LXL1_COUNT]
-  Else If Idx <= ARL1_COUNT + LXL1_COUNT + LX_RT_COUNT Then
+  Else If Idx <= ARL1_COUNT + L1 Then
+    S := ARL1_LINES[Idx - L1]
+  Else If Idx <= ARL1_COUNT + L1 + LX_RT_COUNT Then
   Begin
-    S := LX_RT_LINES[Idx - ARL1_COUNT - LXL1_COUNT];
+    S := LX_RT_LINES[Idx - ARL1_COUNT - L1];
     If Pos('External ''DOSCALLS''', S) > 0 Then S := '';
   End
-  Else If Idx <= ARL1_COUNT + LXL1_COUNT + LX_RT_COUNT + ARL2_COUNT Then
+  Else If Idx <= ARL1_COUNT + L1 + LX_RT_COUNT + ARL2_COUNT Then
   Begin
-    S := ARL2_LINES[Idx - ARL1_COUNT - LXL1_COUNT - LX_RT_COUNT];
-    { message de ArlNoApi : OS2PC (386) ou OS2PC (X64) au lieu de (ARM) }
+    S := ARL2_LINES[Idx - ARL1_COUNT - L1 - LX_RT_COUNT];
+    { message de ArlNoApi : OS2PC (386), OS2PC (X64) ou OS2PC (MAC) au lieu de (ARM) }
     K := Pos('M[7] := ''A''; M[8] := ''R''; M[9] := ''M'';', S);
     If K > 0 Then
     Begin
-      If Opts.Linux64 Then
+      If Opts.MacOS64 Then
+        S := Copy(S, 1, K - 1) + 'M[7] := ''M''; M[8] := ''A''; M[9] := ''C'';' + Copy(S, K + 38, 255)
+      Else If Opts.Linux64 Then
         S := Copy(S, 1, K - 1) + 'M[7] := ''X''; M[8] := ''6''; M[9] := ''4'';' + Copy(S, K + 38, 255)
       Else
         S := Copy(S, 1, K - 1) + 'M[7] := ''3''; M[8] := ''8''; M[9] := ''6'';' + Copy(S, K + 38, 255);
     End;
   End
   Else
-    S := LXL2_LINES[Idx - ARL1_COUNT - LXL1_COUNT - LX_RT_COUNT - ARL2_COUNT];
+    S := LXL2_LINES[Idx - ARL1_COUNT - L1 - LX_RT_COUNT - ARL2_COUNT];
   LnxLxLine := S;
 End;
 
@@ -6170,7 +6700,7 @@ Begin
   Begin
     LxTot := LX_RT_COUNT;
     If Opts.ArmLinux Then LxTot := ARL1_COUNT + LX_RT_COUNT + ARL2_COUNT
-    Else If Opts.LnxElf Then LxTot := ARL1_COUNT + LXL1_COUNT + LX_RT_COUNT + ARL2_COUNT + LXL2_COUNT;
+    Else If Opts.LnxElf Then LxTot := ARL1_COUNT + LnxL1Count + LX_RT_COUNT + ARL2_COUNT + LXL2_COUNT;
     If LexLxIdx >= LxTot Then
     Begin LexEOF := True; LexLine := ''; LexColNo := 1 End
     Else
@@ -7938,8 +8468,19 @@ Begin
     DefineAdd('CPUARM');
     DefineAdd('ARMLINUX');
   End;
+  { -CMACOS64 (demande 242) : symboles de Free Pascal pour macOS x86-64 }
+  If Opts.MacOS64 Then
+  Begin
+    DefineAdd('DARWIN');
+    DefineAdd('MACOS');
+    DefineAdd('MACOS64');
+    DefineAdd('UNIX');
+    DefineAdd('CPUX86_64');
+    DefineAdd('CPUAMD64');
+    DefineAdd('CPU64');
+  End
   { -CLINUX32 / -CLINUX64 (demande 238) : symboles de Free Pascal }
-  If Opts.Linux32 Or Opts.Linux64 Then
+  Else If Opts.Linux32 Or Opts.Linux64 Then
   Begin
     DefineAdd('LINUX');
     DefineAdd('UNIX');
@@ -63579,10 +64120,12 @@ Var
   X64Line : TString;
   { X64ENTRY : positions (dans le code) des adresses de la zone .bss }
   X64FxArgv1, X64FxArgv2, X64FxStrs, X64FxArgvLim, X64FxStrsLim, X64FxStrsEnd, X64FxStk : LongInt;
+  { -CMACOS64 : bornes du tas (zone zerofill de __DATA), rangees apres envp }
+  X64FxHeapLo, X64FxHeapHi : LongInt;
 
 Procedure X64Fail(Const Why : TString);
 Begin
-  FatalError('cible Linux 64 bits : ' + Why + ' (ligne : ' + X64Line + ')');
+  FatalError(LnxTgtName + ' 64 bits : ' + Why + ' (ligne : ' + X64Line + ')');
 End;
 
 Procedure X64B(B : LongInt);
@@ -63989,6 +64532,32 @@ Begin
     X64One := Q + 5 - P;
     Exit;
   End;
+  { -CMACOS64 (demande 242) : INT 80h -> SYSCALL de macOS. Arguments
+    recopies sans extension de signe (MOV r32 : moitie haute a zero ; une
+    commande d'ioctl comme 80487414h reste positive), RAX = 2000000h +
+    numero BSD ; au retour, CF = 1 : RAX = errno positif -> EAX = -errno ;
+    succes avec une moitie haute non nulle (adresse ou position au-dela de
+    4 Go, inutilisable en 32 bits) : EAX = -12 (ENOMEM). }
+  If (Op = $CD) And (X64Orig[Q + 1] = $80) And Opts.MacOS64 Then
+  Begin
+    X64B($44); X64B($8B); X64B($D6);       { MOV R10D,ESI }
+    X64B($44); X64B($8B); X64B($C7);       { MOV R8D,EDI }
+    X64B($44); X64B($8B); X64B($CD);       { MOV R9D,EBP }
+    X64B($8B); X64B($FB);                  { MOV EDI,EBX }
+    X64B($8B); X64B($F1);                  { MOV ESI,ECX }
+    X64B($8B); X64B($D2);                  { MOV EDX,EDX }
+    X64B($0D); X64B($00); X64B($00); X64B($00); X64B($02);  { OR EAX,02000000h }
+    X64B($0F); X64B($05);                  { SYSCALL }
+    X64B($72); X64B($10);                  { JC  erreur }
+    X64B($49); X64B($89); X64B($C3);       { MOV R11,RAX }
+    X64B($49); X64B($C1); X64B($EB); X64B($20);  { SHR R11,32 }
+    X64B($74); X64B($09);                  { JZ  fin }
+    X64B($B8); X64B($F4); X64B($FF); X64B($FF); X64B($FF);  { MOV EAX,-12 }
+    X64B($EB); X64B($02);                  { JMP fin }
+    X64B($F7); X64B($D8);                  { erreur : NEG EAX }
+    X64One := Q + 2 - P;                   { fin }
+    Exit;
+  End;
   { INT 80h -> SYSCALL (convention de x86-64) }
   If (Op = $CD) And (X64Orig[Q + 1] = $80) Then
   Begin
@@ -64183,9 +64752,50 @@ Const
     $C7, $07, $00, $00, $00, $00,  $83, $C7, $04,  $41, $FF, $C9,  $75, $B5,
     $BC, 0, 0, 0, 0,
     $C7, $04, $25, 0, 0, 0, 0, 0, 0, 0, 0);
+  { -CMACOS64 (demande 242) : entree LC_MAIN, appelee par dyld comme
+    main(argc = RDI, argv = RSI, envp = RDX, apple = RCX), pointeurs de
+    64 bits ; argv et envp ne sont pas forcement contigus. Meme recopie
+    que pour Linux (vecteur de 32 bits argc, argv..., 0, envp..., 0 et
+    chaines sous 2 Go), suivie des bornes du tas (debut, fin), puis
+    ESP = pile du programme ; le programme ne revient jamais (exit). }
+  EM : Array[0..132] Of Byte = (
+    $89, $F8,  $49, $89, $D0,  $BF, 0, 0, 0, 0,  $BB, 0, 0, 0, 0,  $89, $07,
+    $83, $C7, $04,  $41, $B9, $02, $00, $00, $00,
+    { 26 : L1 }
+    $48, $8B, $16,  $48, $83, $C6, $08,  $48, $85, $D2,  $74, $31,
+    $81, $FF, 0, 0, 0, 0,  $73, $EC,  $81, $FB, 0, 0, 0, 0,  $73, $E4,
+    $89, $1F,  $83, $C7, $04,
+    { 59 : L2 }
+    $8A, $02,  $88, $03,  $48, $FF, $C2,  $FF, $C3,  $84, $C0,  $74, $D2,
+    $81, $FB, 0, 0, 0, 0,  $72, $EB,  $C6, $03, $00,  $FF, $C3,  $EB, $C3,
+    { 87 : L3 (le second tableau, envp, commence en R8) }
+    $C7, $07, $00, $00, $00, $00,  $83, $C7, $04,  $4C, $89, $C6,
+    $41, $FF, $C9,  $75, $B2,
+    { 104 : bornes du tas, pile, vecteur }
+    $C7, $07, 0, 0, 0, 0,  $C7, $47, $04, 0, 0, 0, 0,
+    $BC, 0, 0, 0, 0,
+    $C7, $04, $25, 0, 0, 0, 0, 0, 0, 0, 0);
 Var K, L0, T : LongInt;
 Begin
   L0 := BcCodeLen;
+  If Opts.MacOS64 Then
+  Begin
+    For K := 0 To 132 Do BcEmitB(EM[K]);
+    X64FxArgv1 := L0 + 6;
+    X64FxStrs := L0 + 11;
+    X64FxArgvLim := L0 + 40;
+    X64FxStrsLim := L0 + 48;
+    X64FxStrsEnd := L0 + 74;
+    X64FxHeapLo := L0 + 106;
+    X64FxHeapHi := L0 + 113;
+    X64FxStk := L0 + 118;
+    X64FxArgv2 := L0 + 129;
+    T := BcCodeLen;
+    BcCodeLen := L0 + 125;
+    BcAddFixup(BC_FIX_ABS32_DATA, 'ARM_INITSP', 0);
+    BcCodeLen := T;
+    Exit;
+  End;
   For K := 0 To 121 Do BcEmitB(EB[K]);
   X64FxArgv1 := L0 + 4;
   X64FxStrs := L0 + 9;
@@ -64386,6 +64996,270 @@ Begin
     WriteLn(BcCodeLen, ' octets de code, ', BcDataLen, ' octets de donnees, entree ',
             MapHex8(CodeVA + EntryOfs));
   End;
+End;
+
+{ ------------------------------------------------------------ }
+{ WriteMachoFile : executable Mach-O 64 bits x86-64 pour macOS  }
+{ en mode console (-CMACOS64, demande 242)                      }
+{ ------------------------------------------------------------ }
+{ Forme du fichier (contrat avec MACHORUN, l interpreteur Mach-O }
+{ d OS2-Zero) :                                                 }
+{  - mach_header_64 : MH_MAGIC_64, CPU_TYPE_X86_64, sous-type ALL,}
+{    MH_EXECUTE, drapeaux MH_NOUNDEFS + MH_DYLDLINK + MH_TWOLEVEL }
+{    (pas MH_PIE : adresses fixes, pas de glissement ASLR) ;       }
+{  - __PAGEZERO : 0 a 00400000h (4 Mo) au lieu des 4 Go habituels }
+{    de macOS x86-64 : le code traduit n utilise que des adresses }
+{    de 32 bits, tout doit donc etre sous 2 Go ; sur un vrai Mac a }
+{    processeur Intel, comme l option -pagezero_size de ld (deja   }
+{    employee par LuaJIT), le bas de la memoire devient utilisable ;}
+{    un pointeur Nil reste une faute (4 premiers Mo) ;            }
+{  - __TEXT (r-x) a 00400000h, a partir de l octet 0 du fichier :  }
+{    en-tete et commandes, puis la section __text a 00401000h      }
+{    (octet 1000h du fichier) ;                                   }
+{  - __DATA (rw-) : section __data (table des API du runtime puis }
+{    donnees du programme, zeros de la fin non ecrits), section    }
+{    __bss (S_ZEROFILL) : fin des donnees, vecteur d arguments     }
+{    (16 Ko), chaines (128 Ko), pile du programme ($M, 8 Mo au     }
+{    moins), tas de 64 Mo (macOS n a pas brk ni MAP_32BIT) ;       }
+{  - __LINKEDIT (r--) : arbre d exportation (__mh_execute_header), }
+{    table des symboles (__mh_execute_header, _main) et chaines ;  }
+{  - LC_DYLD_INFO_ONLY (pas de rebase ni de liaison), LC_SYMTAB,   }
+{    LC_DYSYMTAB, LC_LOAD_DYLINKER /usr/lib/dyld, LC_UUID (calcule }
+{    sur le code et les donnees : meme source, meme fichier),      }
+{    LC_BUILD_VERSION (macOS 11.0), LC_MAIN (entree _LNXENTRY,     }
+{    pile de dyld), LC_LOAD_DYLIB /usr/lib/libSystem.B.dylib (exige}
+{    par dyld ; aucune fonction n en est importee : le programme   }
+{    appelle macOS par SYSCALL). Tout le fichier est sous 2 Go.    }
+{ ------------------------------------------------------------ }
+Procedure WriteMachoFile(FileName: TString);
+Const
+  MAC_HEAP = $04000000;      { tas : 64 Mo de zerofill a la fin de __DATA }
+Var
+  MacBase, CodeVA, DataVA, CodeLen, DataOff, DataFile, DataFileA, DataMem, DataLen, IatSz, EntryOfs : LongInt;
+  I, J, Slot, ArgvVA, StrsVA, StkTop, StkSz, HeapLo, HeapHi : LongInt;
+  TextSz, LeOff, LeVA, LeSz, ExpOff, SymOff, StrOff : LongInt;
+  U0, U1, U2, U3 : LongInt;
+  StrTab : TString;
+
+  Function AlignUp(X, A: LongInt): LongInt;
+  Begin AlignUp := ((X + A - 1) Div A) * A; End;
+
+  Procedure PutCodeL(O, X : LongInt);
+  Begin
+    If (O < 0) Or (O + 3 >= BcCodeLen) Then Exit;
+    BcCode^[O] := Byte(X); BcCode^[O + 1] := Byte(X Shr 8);
+    BcCode^[O + 2] := Byte(X Shr 16); BcCode^[O + 3] := Byte(X Shr 24);
+  End;
+
+  { valeur de 64 bits (moitie haute nulle) }
+  Procedure WrQ(V : LongInt);
+  Begin
+    PEWrD(V); PEWrD(0);
+  End;
+
+  { nom de 16 octets (segment ou section) }
+  Procedure WrN16(S : TString);
+  Var K : LongInt;
+  Begin
+    For K := 1 To 16 Do
+      If K <= Length(S) Then PEWrB(Byte(S[K])) Else PEWrB(0);
+  End;
+
+  { LC_SEGMENT_64 (suivi de NS sections) }
+  Procedure Seg(Nm : TString; VA, VSz, FOff, FSz, MaxP, InitP, NS : LongInt);
+  Begin
+    PEWrD($19); PEWrD(72 + 80 * NS);
+    WrN16(Nm);
+    WrQ(VA); WrQ(VSz); WrQ(FOff); WrQ(FSz);
+    PEWrD(MaxP); PEWrD(InitP); PEWrD(NS); PEWrD(0);
+  End;
+
+  { section_64 }
+  Procedure Sect(SNm, GNm : TString; Addr, Sz, Off, Al, Flags : LongInt);
+  Begin
+    WrN16(SNm); WrN16(GNm);
+    WrQ(Addr); WrQ(Sz);
+    PEWrD(Off); PEWrD(Al); PEWrD(0); PEWrD(0); PEWrD(Flags);
+    PEWrD(0); PEWrD(0); PEWrD(0);
+  End;
+
+  { chaine C completee de zeros jusqu a N octets }
+  Procedure WrPad(S : TString; N : LongInt);
+  Var K : LongInt;
+  Begin
+    For K := 1 To N Do
+      If K <= Length(S) Then PEWrB(Byte(S[K])) Else PEWrB(0);
+  End;
+
+Begin
+  CodeVA := PEImgBase + PE_TEXT_RVA;
+  MacBase := CodeVA - $1000;
+  CodeLen := AlignUp(BcCodeLen, 4);
+  TextSz := $1000 + AlignUp(CodeLen, 4096);
+  DataVA := CodeVA + AlignUp(CodeLen, 4096);
+  DataOff := $1000 + AlignUp(CodeLen, 4096);
+  IatSz := AlignUp(4 * (BcImportCnt + 1), 16);
+  BcResolveFixups(DataVA + IatSz);
+  { references a la table des API : emplacement Slot au debut des donnees }
+  For I := 0 To BcFixupCnt - 1 Do
+    If BcFixups^[I]^.Kind = BC_FIX_ABS32_IMP Then
+    Begin
+      Slot := BcFixups^[I]^.Addend;
+      If (Slot < 0) Or (Slot >= BcImportCnt) Then Slot := 0;
+      PutCodeL(BcFixups^[I]^.CodeOfs, DataVA + Slot * 4);
+    End;
+  { donnees : table des API puis donnees, jusqu au dernier octet non nul }
+  DataFile := BcDataLen;
+  While (DataFile > 0) And (BcData^[DataFile - 1] = 0) Do Dec(DataFile);
+  DataFile := IatSz + AlignUp(DataFile, 16);
+  DataLen := IatSz + AlignUp(BcDataLen, 16);
+  If DataLen < 16 Then DataLen := 16;
+  If DataFile > DataLen Then DataFile := DataLen;
+  DataFileA := AlignUp(DataFile, 4096);
+  { zone zerofill : vecteur d arguments, chaines, pile, tas }
+  ArgvVA := DataVA + AlignUp(DataLen, 4096);
+  StrsVA := ArgvVA + 16384;
+  StkSz := StackResDir;
+  If StkSz < $800000 Then StkSz := $800000;
+  StkSz := AlignUp(StkSz, 4096);
+  StkTop := StrsVA + 131072 + StkSz;
+  HeapLo := AlignUp(StkTop, 4096);
+  HeapHi := HeapLo + MAC_HEAP;
+  DataMem := AlignUp(HeapHi - DataVA, 4096);
+  If X64FxStk <= 0 Then FatalError('cible macOS 64 bits : entree X64ENTRY absente');
+  PutCodeL(X64FxArgv1, ArgvVA);
+  PutCodeL(X64FxArgv2, ArgvVA);
+  PutCodeL(X64FxStrs, StrsVA);
+  PutCodeL(X64FxArgvLim, ArgvVA + 16384 - 32);
+  PutCodeL(X64FxStrsLim, StrsVA + 131072 - 4096);
+  PutCodeL(X64FxStrsEnd, StrsVA + 131072 - 1);
+  PutCodeL(X64FxStk, StkTop - 16);
+  PutCodeL(X64FxHeapLo, HeapLo);
+  PutCodeL(X64FxHeapHi, HeapHi);
+  EntryOfs := BcFindLabel('_LNXENTRY');
+  If EntryOfs < 0 Then FatalError('cible macOS : point d''entree _LNXENTRY absent');
+  { __LINKEDIT : arbre d exportation (32), symboles (2 x 16), chaines (32) }
+  LeOff := DataOff + DataFileA;
+  LeVA := DataVA + DataMem;
+  ExpOff := LeOff;
+  SymOff := ExpOff + 32;
+  StrOff := SymOff + 32;
+  LeSz := 96;
+  StrTab := #0'__mh_execute_header'#0'_main'#0;
+  If LeVA + AlignUp(LeSz, 4096) > $7FFF0000 Then
+    FatalError('cible macOS : programme trop gros (tout doit rester sous 2 Go)');
+  { UUID : empreinte du code et des donnees (meme source, meme fichier) }
+  { (valeurs gardees sous 2^30 : pas de depassement, verifie par $Q+) }
+  U0 := $0F533250; U1 := $0D41434F;
+  For I := 0 To BcCodeLen - 1 Do U0 := ((U0 And $00FFFFFF) * 33 + BcCode^[I] + (U0 Shr 24)) And $3FFFFFFF;
+  For I := 0 To BcDataLen - 1 Do U1 := ((U1 And $00FFFFFF) * 31 + BcData^[I] + (U1 Shr 24)) And $3FFFFFFF;
+  U2 := ((U0 Xor (U1 Shr 3)) + (BcCodeLen And $0FFFFFFF)) And $3FFFFFFF;
+  U3 := ((U1 Xor (U0 Shr 5)) + (BcDataLen And $0FFFFFFF)) And $3FFFFFFF;
+  U1 := (U1 And Not $F00000) Or $400000;          { version 4 }
+  U2 := (U2 And Not $C0) Or $80;                  { variante RFC 4122 }
+
+  { -asm : carte des sous-programmes (adresses) }
+  If Opts.AsmOutput Then
+  Begin
+    Assign(PEBinF, ReplaceExt(FileName, '.map'));
+    {$I-} Rewrite(PEBinF, 1); {$I+}
+    If IOResult = 0 Then
+    Begin
+      PEOutReset;
+      For I := 0 To BcLabelCnt - 1 Do
+        If BcLabels^[I]^.Offset >= 0 Then
+        Begin
+          PEWrStrNoZ(MapHex8(CodeVA + BcLabels^[I]^.Offset) + ' ' + BcLabels^[I]^.Name);
+          PEWrB(10);
+        End;
+      PEFlush;
+      Close(PEBinF);
+    End;
+  End;
+
+  Assign(PEBinF, FileName);
+  {$I-} Rewrite(PEBinF, 1); {$I+}
+  If IOResult <> 0 Then FatalError('impossible de creer ' + FileName);
+  PEOutReset;
+  { ===== mach_header_64 ===== }
+  PEWrD(-17958193);                                { MH_MAGIC_64 (FEEDFACFh) }
+  PEWrD($01000007);                                { CPU_TYPE_X86_64 }
+  PEWrD(3);                                        { CPU_SUBTYPE_X86_64_ALL }
+  PEWrD(2);                                        { MH_EXECUTE }
+  PEWrD(12);                                       { ncmds }
+  PEWrD(840);                                      { sizeofcmds }
+  PEWrD($85);                                      { MH_NOUNDEFS, MH_DYLDLINK, MH_TWOLEVEL }
+  PEWrD(0);
+  { ===== commandes ===== }
+  Seg('__PAGEZERO', 0, MacBase, 0, 0, 0, 0, 0);
+  Seg('__TEXT', MacBase, TextSz, 0, TextSz, 5, 5, 1);
+  Sect('__text', '__TEXT', CodeVA, BcCodeLen, $1000, 4, -2147482624);  { 80000400h : instructions }
+  Seg('__DATA', DataVA, DataMem, DataOff, DataFileA, 3, 3, 2);
+  Sect('__data', '__DATA', DataVA, DataFile, DataOff, 4, 0);
+  Sect('__bss', '__DATA', DataVA + DataFile, DataMem - DataFile, 0, 4, 1);  { S_ZEROFILL }
+  Seg('__LINKEDIT', LeVA, AlignUp(LeSz, 4096), LeOff, LeSz, 1, 1, 0);
+  { LC_DYLD_INFO_ONLY : ni rebase ni liaison, arbre d exportation }
+  PEWrD(-2147483614); PEWrD(48);                   { 80000022h }
+  For I := 1 To 8 Do PEWrD(0);
+  PEWrD(ExpOff); PEWrD(32);
+  { LC_SYMTAB }
+  PEWrD(2); PEWrD(24); PEWrD(SymOff); PEWrD(2); PEWrD(StrOff); PEWrD(32);
+  { LC_DYSYMTAB : deux symboles externes definis }
+  PEWrD($0B); PEWrD(80);
+  PEWrD(0); PEWrD(0); PEWrD(0); PEWrD(2); PEWrD(2); PEWrD(0);
+  For I := 1 To 12 Do PEWrD(0);
+  { LC_LOAD_DYLINKER }
+  PEWrD($0E); PEWrD(32); PEWrD(12);
+  WrPad('/usr/lib/dyld', 20);
+  { LC_UUID }
+  PEWrD($1B); PEWrD(24);
+  PEWrD(U0); PEWrD(U1); PEWrD(U2); PEWrD(U3);
+  { LC_BUILD_VERSION : macOS, version minimale 11.0, SDK 11.0, sans outil }
+  PEWrD($32); PEWrD(24); PEWrD(1); PEWrD($000B0000); PEWrD($000B0000); PEWrD(0);
+  { LC_MAIN : position de l entree dans le fichier, pile par defaut }
+  PEWrD(-2147483608); PEWrD(24);                   { 80000028h }
+  WrQ(CodeVA + EntryOfs - MacBase); WrQ(0);
+  { LC_LOAD_DYLIB : libSystem (version 1319.0.0, compatibilite 1.0.0) }
+  PEWrD($0C); PEWrD(56); PEWrD(24); PEWrD(2); PEWrD($05270000); PEWrD($00010000);
+  WrPad('/usr/lib/libSystem.B.dylib', 32);
+  { ===== code ===== }
+  PEPadTo($1000);
+  For I := 0 To CodeLen - 1 Do
+    If I < BcCodeLen Then PEWrB(BcCode^[I]) Else PEWrB(0);
+  { ===== donnees : table des API (thunks de la couche), puis donnees ===== }
+  PEPadTo(DataOff);
+  For I := 0 To BcImportCnt - 1 Do
+  Begin
+    J := BcFindLabel('_TPX_' + BcImports^[I].ApiName);
+    If J < 0 Then FatalError('cible macOS : API ' + BcImports^[I].ApiName + ' sans thunk');
+    PEWrD(CodeVA + J);
+  End;
+  For I := 4 * BcImportCnt To IatSz - 1 Do PEWrB(0);
+  For I := 0 To DataFile - IatSz - 1 Do
+    If I < BcDataLen Then PEWrB(BcData^[I]) Else PEWrB(0);
+  PEPadTo(LeOff);
+  { ===== __LINKEDIT ===== }
+  { arbre d exportation : racine (pas terminale, un fils "__mh_execute_header"
+    vers le noeud 23), noeud terminal (drapeaux 0, adresse 0 = en-tete) }
+  PEWrB(0); PEWrB(1);
+  PEWrStr('__mh_execute_header');
+  PEWrB(23);
+  PEWrB(2); PEWrB(0); PEWrB(0); PEWrB(0);
+  PEPadTo(SymOff);
+  { nlist_64 : __mh_execute_header, _main (N_SECT + N_EXT, section 1) }
+  PEWrD(1); PEWrB($0F); PEWrB(1); PEWrW($10); WrQ(MacBase);
+  PEWrD(21); PEWrB($0F); PEWrB(1); PEWrW(0); WrQ(CodeVA + EntryOfs);
+  For I := 1 To Length(StrTab) Do PEWrB(Byte(StrTab[I]));
+  PEPadTo(LeOff + LeSz);
+  PEFlush;
+  Close(PEBinF);
+  {$IFDEF UNIX}
+  { compilateur hote sous Linux : rendre le programme executable (0755) }
+  fpChmod(FileName, 493);
+  {$ENDIF}
+  If Not Opts.Quiet Then
+    WriteLn('Mach-O x86-64 : ', BcCodeLen, ' octets de code, ', BcDataLen, ' octets de donnees, entree ',
+            MapHex8(CodeVA + EntryOfs));
 End;
 
 Procedure WritePEFile(FileName: TString);
@@ -65996,7 +66870,7 @@ Begin
           If (Opts.Linux32 Or Opts.Linux64) And ((UName = 'WINCRT') Or (UName = 'GRAPH') Or
              (UName = 'GRAPH3') Or (UName = 'MSGRAPH') Or (UName = 'WINGRAPH') Or
              (UName = 'TURBO3') Or (UName = 'PRINTER') Or (UName = 'WINPRN') Or (UName = 'OVERLAY')) Then
-            FatalError('cible Linux : l''unite ' + UName + ' n''est pas disponible ' +
+            FatalError(LnxTgtName + ' : l''unite ' + UName + ' n''est pas disponible ' +
                        '(graphisme, imprimante ou recouvrements du PC) ; voir Pascal, cibles Linux, dans le wiki');
           If Opts.Dos16Mode Then
           Begin
@@ -85610,7 +86484,7 @@ Var Start, Fin, P, L, I : LongInt; SvH : Boolean;
 Begin
   Start := TokenCount;
   If Opts.LnxElf And (Start > 0) And (StrUpperCase(TokenPool^[0]^.Val) = 'LIBRARY') Then
-    FatalError('cible Linux : Library (DLL) non disponible, seulement des programmes');
+    FatalError(LnxTgtName + ' : Library (DLL) non disponible, seulement des programmes');
   SvH := LexHPlus;
   LexHPlus := False;
   LexClose;
@@ -86143,8 +87017,14 @@ Begin
       FatalError('cible ARM (Linux) : fonction External ''' + DllImpApi^[0] + ''' (' + DllImpDll^[0] +
                  ') : les DLL d''OS/2 ne sont pas disponibles sous Linux')
     Else
-      FatalError('cible Linux : fonction External ''' + DllImpApi^[0] + ''' (' + DllImpDll^[0] +
-                 ') : les DLL d''OS/2 ne sont pas disponibles sous Linux');
+    Begin
+      If Opts.MacOS64 Then
+        FatalError('cible macOS : fonction External ''' + DllImpApi^[0] + ''' (' + DllImpDll^[0] +
+                   ') : les DLL d''OS/2 ne sont pas disponibles sous macOS')
+      Else
+        FatalError('cible Linux : fonction External ''' + DllImpApi^[0] + ''' (' + DllImpDll^[0] +
+                   ') : les DLL d''OS/2 ne sont pas disponibles sous Linux');
+    End;
   End;
   If Not Opts.ArmLinux Then
   Begin
@@ -86263,6 +87143,8 @@ Begin
   Begin
     If Opts.ArmLinux Then
       WarnMsg('cible ARM : API sans equivalent sous Linux (arret du programme si appelee) :' + Missing)
+    Else If Opts.MacOS64 Then
+      WarnMsg('cible macOS : API sans equivalent sous macOS (arret du programme si appelee) :' + Missing)
     Else
       WarnMsg('cible Linux : API sans equivalent sous Linux (arret du programme si appelee) :' + Missing);
   End;
@@ -86484,7 +87366,8 @@ Begin
     If Opts.Verbose Then
       WriteLn('  Mode unite : pas de generation d''executable');
     { Si le fichier de sortie est .exe, le changer en .tpu }
-    If StrUpperCase(ExtractExt(Opts.OutFile)) = '.EXE' Then
+    If (StrUpperCase(ExtractExt(Opts.OutFile)) = '.EXE') Or
+       (Opts.LnxElf And (ExtractExt(Opts.OutFile) = '')) Then
       Opts.OutFile := ReplaceExt(Opts.OutFile, '.tpu');
   End;
 
@@ -86766,6 +87649,12 @@ Begin
       WriteArmElfFile(Opts.OutFile);
       If Opts.Verbose Then
         WriteLn('  ELF ARM Linux genere : ', Opts.OutFile);
+    End
+    Else If Opts.MacOS64 Then
+    Begin
+      WriteMachoFile(Opts.OutFile);
+      If Opts.Verbose Then
+        WriteLn('  Mach-O macOS genere : ', Opts.OutFile);
     End
     Else If Opts.LnxElf Then
     Begin

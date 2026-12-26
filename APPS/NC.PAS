@@ -522,7 +522,7 @@ Type
     Name : String;
     Size, Attr, FDate, FTime, Ord_ : LongInt;
     Sel : Boolean;
-    Elf : Boolean;      { programme Linux (7Fh 'ELF') : couleur des programmes }
+    Elf : Boolean;      { programme Linux (7Fh 'ELF') ou macOS (Mach-O) : couleur des programmes }
   End;
   TEntArr = Array[0..MaxEnt - 1] Of TEntry;
   PEntArr = ^TEntArr;
@@ -960,17 +960,23 @@ Begin
 End;
 
 { programme Linux (ELF) : les 4 premiers octets sont 7Fh 'E' 'L' 'F' ; la
-  couche Linux ELFRUN.EXE l'execute (le noyau la lance tout seul) }
+  couche Linux ELFRUN.EXE l'execute (le noyau la lance tout seul).
+  Programme macOS (demande 240) : Mach-O 64 bits (CFh FAh EDh FEh) ou
+  fichier universel (CAh FEh BAh BEh, moins de 20 tranches), execute par
+  la couche macOS MACHORUN.EXE ; traite ici comme un programme Linux }
 Function IsElfFile(Path : String) : Boolean;
-Var H, A, Got : LongInt; B : Array[0..3] Of Byte;
+Var H, A, Got : LongInt; B : Array[0..7] Of Byte;
 Begin
   IsElfFile := False;
   H := 0; A := 0;
   If DosOpen(Z(Path), LongInt(@H), LongInt(@A), 0, 0, 1, $40, 0) <> 0 Then Exit;
   Got := 0;
   B[0] := 0;
-  If DosRead(H, LongInt(@B), 4, LongInt(@Got)) = 0 Then
-    IsElfFile := (Got = 4) And (B[0] = $7F) And (B[1] = Ord('E')) And (B[2] = Ord('L')) And (B[3] = Ord('F'));
+  If DosRead(H, LongInt(@B), 8, LongInt(@Got)) = 0 Then
+    IsElfFile := ((Got >= 4) And (B[0] = $7F) And (B[1] = Ord('E')) And (B[2] = Ord('L')) And (B[3] = Ord('F'))) Or
+                 ((Got = 8) And (B[0] = $CF) And (B[1] = $FA) And (B[2] = $ED) And (B[3] = $FE)) Or
+                 ((Got = 8) And (B[0] = $CA) And (B[1] = $FE) And (B[2] = $BA) And ((B[3] = $BE) Or (B[3] = $BF)) And
+                  (B[4] = 0) And (B[5] = 0) And (B[6] = 0) And (B[7] > 0) And (B[7] < 20));
   DosClose(H);
 End;
 
@@ -5789,8 +5795,8 @@ Begin
     RunCommand(QArg(Nm), False);
     Exit;
   End;
-  { programme Linux (ELF, sans extension le plus souvent) : comme un
-    programme en mode texte, dans une fenetre OS/2 }
+  { programme Linux (ELF) ou macOS (Mach-O), sans extension le plus
+    souvent : comme un programme en mode texte, dans une fenetre OS/2 }
   If IsElfFile(P) Then
   Begin
     AddOut(PPath[S] + '>' + Nm);

@@ -148,6 +148,7 @@ Type
     Nm : String;
     Size, Kind, FDate, FTime, Attr : LongInt;
     Elf : Boolean;      { programme Linux (7Fh 'ELF') : icone d'application }
+    Mac : Boolean;      { programme macOS (Mach-O, avec Elf) : type affiche }
   End;
   PEnt = ^TEnt;
 
@@ -720,7 +721,7 @@ Begin
   End;
   P := Slot(NEnt);
   P^.Nm := Nm; P^.Kind := Kind; P^.Size := Size; P^.FDate := D; P^.FTime := T; P^.Attr := A;
-  P^.Elf := False;
+  P^.Elf := False; P^.Mac := False;
   Idx[NEnt] := NEnt;
   Inc(NEnt);
 End;
@@ -783,18 +784,31 @@ Begin
 End;
 
 { programme Linux (ELF) : 7Fh 'E' 'L' 'F' en tete ; le noyau le fait
-  executer par la couche Linux ELFRUN.EXE }
-Function IsElfFile(Path : String) : Boolean;
-Var H, A : LongInt; B : Array[0..3] Of Byte;
+  executer par la couche Linux ELFRUN.EXE. Programme macOS (demande 240) :
+  Mach-O 64 bits (CFh FAh EDh FEh) ou fichier universel (CAh FEh BAh BEh,
+  moins de 20 tranches), execute par la couche macOS MACHORUN.EXE.
+  ForeignKind rend 0 (ni l'un ni l'autre), 1 (Linux) ou 2 (macOS) }
+Function ForeignKind(Path : String) : LongInt;
+Var H, A : LongInt; B : Array[0..7] Of Byte;
 Begin
-  IsElfFile := False;
+  ForeignKind := 0;
   H := 0; A := 0;
   If DosOpen(Z(Path), LongInt(@H), LongInt(@A), 0, 0, 1, $40, 0) <> 0 Then Exit;
   A := 0;
   B[0] := 0;
-  If DosRead(H, LongInt(@B), 4, LongInt(@A)) <> 0 Then A := 0;
+  If DosRead(H, LongInt(@B), 8, LongInt(@A)) <> 0 Then A := 0;
   Dummy := DosClose(H);
-  IsElfFile := (A = 4) And (B[0] = $7F) And (B[1] = Ord('E')) And (B[2] = Ord('L')) And (B[3] = Ord('F'));
+  If (A >= 4) And (B[0] = $7F) And (B[1] = Ord('E')) And (B[2] = Ord('L')) And (B[3] = Ord('F')) Then
+    ForeignKind := 1
+  Else If (A = 8) And (((B[0] = $CF) And (B[1] = $FA) And (B[2] = $ED) And (B[3] = $FE)) Or
+          ((B[0] = $CA) And (B[1] = $FE) And (B[2] = $BA) And ((B[3] = $BE) Or (B[3] = $BF)) And
+           (B[4] = 0) And (B[5] = 0) And (B[6] = 0) And (B[7] > 0) And (B[7] < 20))) Then
+    ForeignKind := 2;
+End;
+
+Function IsElfFile(Path : String) : Boolean;
+Begin
+  IsElfFile := ForeignKind(Path) <> 0;
 End;
 
 Procedure ListDir(P : String; Dirs : Boolean);
@@ -826,9 +840,13 @@ Begin
         Begin
           AddEnt(S, ekFile, RdL(LongInt(@FindBuf) + Off + 16), RdW(LongInt(@FindBuf) + Off + 12),
                  RdW(LongInt(@FindBuf) + Off + 14), A);
-          { fichier sans extension : programme Linux ? }
+          { fichier sans extension : programme Linux ou macOS ? }
           If (ExtOf(S) = '') And (RdL(LongInt(@FindBuf) + Off + 16) >= 52) And (NEnt > 0) Then
-            If IsElfFile(P + '\' + S) Then Slot(NEnt - 1)^.Elf := True;
+          Begin
+            K := ForeignKind(P + '\' + S);
+            If K <> 0 Then Slot(NEnt - 1)^.Elf := True;
+            If K = 2 Then Slot(NEnt - 1)^.Mac := True;
+          End;
         End;
       Dec(N);
       If RdL(LongInt(@FindBuf) + Off) = 0 Then N := 0
@@ -1734,7 +1752,9 @@ Begin
         OutTxt(CX + 26, Y, S, Fg, Bg);
         If CX + 2 + W1 + W2 <= XR Then OutRight(CX + W1 + W2 - 4, Y, SizeCol(I), cBlack, cWhite);
         If W3 > 0 Then
-          If E(I)^.Elf Then
+          If E(I)^.Mac Then
+            OutTxt(CX + 6 + W1 + W2, Y, Fit('macOS Mach-O', W3 - 8), cBlack, cWhite)
+          Else If E(I)^.Elf Then
             OutTxt(CX + 6 + W1 + W2, Y, Fit(L('Linux (ELF)', 'Linux (ELF)', 'Linux (ELF)', 'Linux (ELF)',
                    'Linux (ELF)'), W3 - 8), cBlack, cWhite)
           Else
@@ -2319,8 +2339,8 @@ Begin
   Else If (X = 'EXE') Or (X = 'COM') Then RunProgram(P, '', CurPath)
   Else If (X = 'CMD') Or (X = 'BAT') Then RunProgram(Comspec, '/C ' + QArg(P), CurPath)
   Else If IsElfFile(P) Then
-    { programme Linux : dans une fenetre OS/2 qui reste ouverte a la fin
-      (le noyau le fait executer par ELFRUN.EXE) }
+    { programme Linux ou macOS : dans une fenetre OS/2 qui reste ouverte
+      a la fin (le noyau le fait executer par ELFRUN.EXE ou MACHORUN.EXE) }
     RunInWindow(Comspec, '/C ' + QArg(P) + ' & PAUSE', CurPath, BaseName(P))
   Else
   Begin

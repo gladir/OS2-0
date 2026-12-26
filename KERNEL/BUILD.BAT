@@ -157,10 +157,12 @@ COPY ..\IMAGE\EXEMPLES\*.GAT ..\BUILD\CD > NUL
 COPY ..\IMAGE\EXEMPLES\*.PDF ..\BUILD\CD > NUL
 COPY ..\IMAGE\EXEMPLES\*.XLC ..\BUILD\CD > NUL
 COPY ..\IMAGE\EXEMPLES\REVE.TXT ..\BUILD\CD > NUL
-REM exemples de Pascal Developer : 57 programmes Pascal commentes (IMAGE\PASCAL)
+REM exemples de Pascal Developer : 58 programmes Pascal commentes (IMAGE\PASCAL)
 REM dans C:\PASCAL, listes par Fichier -> Exemples de PASDEV.EXE
 REM (demande 238) 56LINUX.PAS et 57LNXCRT.PAS : programmes pour Linux, a compiler
 REM par OS2PC -CLINUX32 ou -CLINUX64 (ELF sans extension, lance par ELFRUN)
+REM (demande 242) 58MACOS.PAS : programme pour macOS, a compiler par OS2PC
+REM -CMACOS64 (Mach-O x86-64 sans extension, execute par MACHORUN.EXE)
 IF NOT EXIST ..\BUILD\CD\PASCAL\NUL MD ..\BUILD\CD\PASCAL
 COPY ..\IMAGE\PASCAL\*.PAS ..\BUILD\CD\PASCAL > NUL
 ECHO == Bibliotheques DOSCALLS.DLL, FKA.DLL, HPFS.IFS, NTFS.IFS, VIOCALLS.DLL, MOUCALLS.DLL, NLS.DLL, KBDCALLS.DLL, MONCALLS.DLL, MSG.DLL, NAMPIPES.DLL, SESMGR.DLL, QUECALLS.DLL, SPOOLCP.DLL, RMINFO.DLL, OS2SM.DLL, HELPMGR.DLL, LIBUNI.DLL, PMDRAG.DLL, PMWIN.DLL, PMGPI.DLL, PMMERGE.DLL, PMPIC.DLL, PMSHAPI.DLL, PMSPL.DLL, PMVIOP.DLL, API16.DLL, PMWP.DLL et PMCTLS.DLL
@@ -784,6 +786,8 @@ REM qui compile avec CPPC.EXE --turbocpp (cibles DOS, Windows et OS/2) ;
 REM exemples IMAGE\TCPP dans C:\TCPP
 REM demande 237 : cibles Linux 32 et 64 bits (CPPC /T:LINUX32, /T:LINUX64),
 REM exemples LINUX.CPP et LINUXARG.CPP
+REM demande 241 : cible macOS 64 bits (CPPC /T:MACOS64, Mach-O x86-64 lance
+REM par MACHORUN.EXE), exemple MACOS.CPP
 IF NOT EXIST ..\BUILD\CD\TCPP\NUL MD ..\BUILD\CD\TCPP
 COPY ..\IMAGE\TCPP\*.* ..\BUILD\CD\TCPP > NUL
 REM Dossier Developer Kit : RUSTC (RUSTC.PAS de la racine), compilateur Rust

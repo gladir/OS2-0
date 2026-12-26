@@ -16,7 +16,8 @@
     Systemes de fichiers   FAT16, HPFS, NTFS, FAT32, Routeur IFS
     Applications  Application DOS, Application OS/2 32 bits, OS/2 1.x (NE),
                   Application Windows 3.x (WIN-OS/2),
-                  Application Linux (ELF, couche ELFRUN.EXE),
+                  Application Linux (ELF, couche ELFRUN.EXE) et macOS
+                  (Mach-O x86-64 et arm64, couche MACHORUN.EXE),
                   Programmes compresses (format OS2Z de MKZEXE)
     Serveur       Pile TCP/IP, Services reseau (WEBSRV, SSHSRV, RDPSRV,
                   ZEROSMB, FTPSRV, GITSRV, GOPHSRV)
@@ -870,7 +871,7 @@ Begin
   ArCmd('N|6|132|5');
   ArCmd('L|32|132|X|LX : OS/2 2.x ou OS2PC -COS2LX ; FS = TIB');
   ArCmd('N|6|159|6');
-  ArCmd('L|32|159|X|NE -> NeLoadExe ; DOS -> VDM ; ELF -> ELFRUN');
+  ArCmd('L|32|159|X|NE -> NeLoadExe ; DOS -> VDM ; ELF, Mach-O -> ELFRUN, MACHORUN');
   ArCmd('N|6|186|7');
   ArCmd('L|32|186|X|PDE 1 (4 Mo) ; PE, LX > 4 Mo : adr. physique');
   ArCmd('N|6|213|8');
@@ -1240,28 +1241,29 @@ Begin
 End;
 
 { 28. Applications : Application Linux (ELFRUN.PAS, partie 13h de
-  KERNEL/OS2KRNL.PAS : ElfLaunch, KrnTaskCtl 133 ; demande 230) }
+  KERNEL/OS2KRNL.PAS : ElfLaunch, KrnTaskCtl 133 ; demande 230) et
+  application macOS (MACHORUN.PAS, MachoLaunch ; demande 240) }
 Procedure Vue28;
 Begin
-  ArCmd('H|Application Linux (ELF x86-64 ou i386) : ELFRUN.EXE');
-  ArCmd('B|6|22|196|97|B|Programme Linux|ELF 64 bits x86-64|ELF 32 bits i386|li'#130' statiquement|ex. DEV-COOLS\BINLINUX');
-  ArCmd('B|214|22|196|97|M|Lancement|CMD, Bash, NC, EXPLORER|bureau, DosExecPgm|LoadProgram : 7Fh ELF|  -> ElfLaunch (13h)');
-  ArCmd('B|422|22|204|97|R|Noyau : partie 13h|FindProgram ELFRUN.EXE|ELFRUN prog arguments|KrnTaskCtl 133 :|  redirections (isatty)');
+  ArCmd('H|Applications Linux (ELF) et macOS (Mach-O) : ELFRUN.EXE, MACHORUN.EXE');
+  ArCmd('B|6|22|196|97|B|Programme Linux, macOS|ELF x86-64 ou i386|  (li'#130' statiquement)|Mach-O 64 : x86-64,|  arm64, universel (fat)');
+  ArCmd('B|214|22|196|97|M|Lancement|CMD, Bash, NC, EXPLORER|bureau, DosExecPgm|7Fh ELF -> ElfLaunch|CFFAEDFE -> MachoLaunch');
+  ArCmd('B|422|22|204|97|R|Noyau : partie 13h|FindProgram ELFRUN.EXE|  ou MACHORUN.EXE|couche prog arguments|KrnTaskCtl 133 : isatty');
   ArCmd('A|K|202|70|214|70');
   ArCmd('A|K|410|70|422|70');
-  ArCmd('B|6|127|620|97|N|ELFRUN.EXE : processeur x86-64 interpr'#130't'#130', '#130'crit en Pascal');
-  ArCmd('+|segments PT_LOAD sous 4 Go ; brk ; mmap 40000000h ; pile 8 Mo sous 7FFF0000h');
+  ArCmd('B|6|127|620|97|N|ELFRUN.EXE, MACHORUN.EXE : processeurs interpr'#130't'#130's, '#130'crits en Pascal');
+  ArCmd('+|x86-64 (les deux), i386 (ELFRUN), AArch64 arm64 (MACHORUN) ; SSE, x87, NEON');
   ArCmd('+|pages de 4 Ko prises '#133' la demande (table '#133' 2 niveaux), indicateurs paresseux');
-  ArCmd('+|entiers, SSE, SSE2, x87 (fonctions difficiles : x87 h'#147'te) ; i386 : INT 80h');
-  ArCmd('+|tables d''op'#130'rations (OpTab, OpTab2) ; ~1,7 M instructions/s dans QEMU');
+  ArCmd('+|segments sous 4 Go (Mach-O PIE en 400000h) ; mmap 40000000h ; pile 8 Mo');
+  ArCmd('+|MACHORUN : libSystem int'#130'gr'#130'e (cases en 7FFF0000h), liaisons dyld, fixups');
   ArCmd('A|R|524|119|524|127');
-  ArCmd('B|6|232|306|113|G|Appels syst'#138'me de Linux|read, write, openat, stat, getdents|  -> CreateFileA, ReadFile...|' +
-    'mmap, brk, clock_gettime, uname|fork, execve : imit'#130's (vfork)|  -> DosExecPgm, wait4');
-  ArCmd('B|320|232|306|113|O|Signaux et fin|SIGFPE, SIGSEGV : trame de Linux|  (exceptions de Free Pascal)|' +
-    'kill, tgkill : abort -> SIGABRT|code de sortie = exit_group|dynamique (PT_INTERP) : refus, 126');
+  ArCmd('B|6|232|306|113|G|Appels syst'#138'me Linux et macOS|Linux : SYSCALL, INT 80h (i386)|macOS : SYSCALL 2000000h+n, SVC #80|' +
+    '  -> CreateFileA, ReadFile...|mmap, clock_gettime, uname, sysctl|execve -> DosExecPgm ; fork : vfork');
+  ArCmd('B|320|232|306|113|O|Signaux et fin|SIGFPE, SIGSEGV : trame de Linux|macOS : "Segmentation fault: 11"|' +
+    'abort -> SIGABRT ("Abort trap: 6")|code de sortie = exit, retour de main|ELF dynamique : refus, 126');
   ArCmd('A|N|159|224|159|232');
   ArCmd('A|N|473|224|473|232');
-  ArCmd('L|6|374|K|ELFRUN /INFO : en-t'#136'te ELF ; /TRACE : appels syst'#138'me ; /TEST : essais (COM1)');
+  ArCmd('L|6|374|K|/INFO : en-t'#136'te ; /TRACE : appels ; /TEST : essais ; MACHORUN /ARCH:ARM64');
 End;
 
 Procedure Vue(N : LongInt);
@@ -1329,7 +1331,7 @@ Begin
     25 : VueNom := 'Programmes compress'#130's';
     26 : VueNom := 'Application Windows 3.x';
     27 : VueNom := 'Son (MDM.DLL)';
-    28 : VueNom := 'Application Linux (ELF)';
+    28 : VueNom := 'Applications Linux et macOS';
   End;
 End;
 
@@ -1564,7 +1566,7 @@ Begin
   MAdd(cmVue + 16, '~Application OS/2 32 bits');
   MAdd(cmVue + 17, '~Application OS/2 1.x');
   MAdd(cmVue + 26, 'Application ~Windows 3.x');
-  MAdd(cmVue + 28, 'Application ~Linux (ELF)');
+  MAdd(cmVue + 28, 'Application ~Linux (ELF) et macOS (Mach-O)');
   MAdd(0, '');
   MAdd(cmVue + 25, 'Programmes ~compress'#130's');
   MSubEnd;

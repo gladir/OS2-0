@@ -1570,6 +1570,10 @@ CPPC [options] source.cpp [autres sources]
 :pd.ex&ea.cutable ELF i386 pour Linux, li&ea. statiquement, sans extension (aussi /T&colon.LINUX, /T&colon.ELF32) ; OS2-Zero le lance par ELFRUN
 :pt.:hp2./T&colon.LINUX64:ehp2.
 :pd.ex&ea.cutable ELF x86-64 pour Linux (aussi /T&colon.ELF64) &colon. long de 64 bits, pointeurs et size_t de 32 bits, m&ea.moire du programme sous 2 Go
+:pt.:hp2./T&colon.MACOS64:ehp2.
+:pd.ex&ea.cutable Mach-O x86-64 pour macOS en mode console, sans extension (aussi /T&colon.MACHO64, /T&colon.MACOS) &colon. mod&eg.le de /T&colon.LINUX64 ; OS2-Zero le lance par MACHORUN
+:pt.:hp2./HEAP&colon.octets:ehp2.
+:pd.taille du tas d'un programme macOS (d&ea.faut 64 Mo, 1 Go au plus)
 :pt.:hp2./O&colon.fichier:ehp2.
 :pd.nom de l'ex&ea.cutable
 :pt.:hp2./I&colon.r&ea.p:ehp2.
@@ -1598,6 +1602,7 @@ CPPC [options] source.cpp [autres sources]
 :p.:hp7.Description:ehp7.
 :p.Compilateur C++ (C++98/03 et une bonne partie de C++11 &colon. auto, lambdas, for sur un intervalle, enum class, constexpr...) pour OS/2, Windows et DOS ; il compile aussi le C. Biblioth&eg.ques C et C++ int&ea.gr&ea.es &colon. iostream, fstream, sstream, string, vector, list, map, set, algorithm... Plusieurs sources sont compil&ea.s et li&ea.s ensemble. Exemples dans C&colon.\CPP.
 :p.Cibles Linux (/T&colon.LINUX32, /T&colon.LINUX64) &colon. ex&ea.cutable ELF statique, sans interpr&eg.te ni biblioth&eg.que partag&ea.e ; la biblioth&eg.que int&ea.gr&ea.e appelle directement Linux (INT 80h en 32 bits, SYSCALL en 64 bits). Le m&ec.me fichier tourne sur un vrai Linux et sous OS2-Zero (couche ELFRUN). En 64 bits, le code 80386 est traduit en code x86-64 ; long vaut 64 bits, mais les pointeurs restent de 32 bits (comme l'ABI x32). Macros __linux__, __i386__ ou __x86_64__.
+:p.Cible macOS (/T&colon.MACOS64) &colon. ex&ea.cutable Mach-O 64 bits (MH_EXECUTE, x86-64) qui ne demande que dyld et libSystem sans en appeler les fonctions &colon. la biblioth&eg.que int&ea.gr&ea.e fait elle-m&ec.me ses appels syst&eg.me (SYSCALL, num&ea.ros BSD de macOS). M&ec.me code et m&ec.me mod&eg.le que /T&colon.LINUX64 (long de 64 bits, pointeurs de 32 bits, tout le programme sous 2 Go). Macros __APPLE__, __MACH__ et __x86_64__. Sous OS2-Zero, la couche MACHORUN l'ex&ea.cute.
 :p.:hp7.Exemple:ehp7.
 :xmp.
 CPPC BONJOUR.CPP
@@ -1605,6 +1610,7 @@ CPPC /T&colon.WIN PRINCIP.CPP GEOM.CPP
 CPPC --turbocpp /T&colon.WINDLL MADLL.CPP MADLL.DEF
 CPPC --turbocpp /T&colon.WIN UTILDLL.CPP MADLL.DLL
 CPPC /T&colon.LINUX64 C&colon.\TCPP\LINUX.CPP
+CPPC /T&colon.MACOS64 C&colon.\TCPP\MACOS.CPP
 :exmp.
 :p.Tapez :hp2.CPPC /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_TC.TC:elink., :link reftype=hd refid=C_CSC.CSC:elink., :link reftype=hd refid=C_COBOLC.COBOLC:elink., :link reftype=hd refid=C_ELFRUN.ELFRUN:elink..
@@ -2483,6 +2489,50 @@ LINK PROG.OBJ,PROG.EXE;
 :exmp.
 :p.Tapez :hp2.LINK /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_MASM.MASM:elink., :link reftype=hd refid=C_EXE2BIN.EXE2BIN:elink..
+:h2 res=3701 id=C_MACHORUN.MACHORUN
+:i1.MACHORUN
+:i1.programme macOS (Mach-O)
+:i1.couche macOS
+:p.:hp2.MACHORUN:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+MACHORUN programme [arguments...]
+MACHORUN /ARCH&colon.ARM64 programme [arguments...]
+MACHORUN /ARCH&colon.X86_64 programme [arguments...]
+MACHORUN /INFO programme
+MACHORUN /TRACE programme [arguments...]
+MACHORUN /TEST
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml compact tsize=14 break=none.
+:pt.:hp2.programme:ehp2.
+:pd.programme macOS (fichier Mach-O 64 bits ou universel) &ag. ex&ea.cuter, suivi de ses arguments
+:pt.:hp2./ARCH&colon.ARM64:ehp2.
+:pd.fichier universel &colon. prendre la tranche arm64 (Apple Silicon) plut&oc.t que la tranche x86_64
+:pt.:hp2./ARCH&colon.X86_64:ehp2.
+:pd.fichier universel &colon. prendre la tranche x86_64 (choix par d&ea.faut quand les deux sont l&ag.)
+:pt.:hp2./INFO:ehp2.
+:pd.d&ea.crit le fichier (tranches, processeur, segments, placement, point d'entr&ea.e, biblioth&eg.ques, liaisons, fonctions import&ea.es) sans l'ex&ea.cuter
+:pt.:hp2./TRACE:ehp2.
+:pd.affiche chaque appel syst&eg.me et chaque fonction de la libSystem appel&ea.e
+:pt.:hp2./TEST:ehp2.
+:pd.essais du processeur et de la biblioth&eg.que int&ea.gr&ea.e
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Couche macOS d'OS2-Zero &colon. ex&ea.cute en mode console un programme macOS au format Mach-O 64 bits, pour Intel (x86-64) ou pour Apple Silicon (arm64), ou un fichier universel (fat) qui contient l'une de ces tranches. Le code est interpr&ea.t&ea. (processeur x86-64 repris d'ELFRUN, avec SSE &ag. SSE4.1 et x87 ; processeur AArch64 avec virgule flottante et NEON, tous deux &ea.crits en Pascal).
+:p.MACHORUN tient lieu de dyld et de la libSystem de macOS &colon. il lit les liaisons (LC_DYLD_INFO, LC_DYLD_CHAINED_FIXUPS) et fournit lui-m&ec.me plus de 400 fonctions de la biblioth&eg.que C (600 noms avec les variantes) (printf, malloc, fopen, qsort, math, temps, getopt, opendir, setjmp, locale C, minimum du C++). Les appels syst&eg.me BSD de XNU (SYSCALL en x86-64, SVC #80h en arm64) sont traduits vers OS2-Zero. Une fonction absente arr&ec.te le programme au moment de l'appel avec son nom (dyld&colon. Symbol not found).
+:p.Il n'est pas n&ea.cessaire de taper MACHORUN &colon. le chargeur du noyau reconna&ic.t la signature d'un fichier Mach-O (CFFAEDFEh) ou universel (CAFEBABEh) et lance MACHORUN tout seul, depuis CMD.EXE, Bash, North Commander, l'Explorateur OS2-Zero ou un dossier du bureau.
+:p.Non pris en charge &colon. fork, sockets, fils multiples, Objective-C, Cocoa et les autres biblioth&eg.ques que la libSystem, programmes arm64e (pointeurs authentifi&ea.s), Mach-O 32 bits. Code de sortie &colon. celui du programme ; 126 fichier refus&ea., 132 instruction inconnue (Illegal instruction&colon. 4), 134 abandon (Abort trap&colon. 6), 139 acc&eg.s m&ea.moire (Segmentation fault&colon. 11).
+:p.:hp7.Exemples:ehp7.
+:xmp.
+CD \MAC
+HELLO
+WC -l TEXTE.TXT
+MACHORUN /INFO HELLO
+MACHORUN /ARCH&colon.ARM64 OUTIL
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_ELFRUN.ELFRUN:elink..
+:p.Tapez :hp2.MACHORUN /?:ehp2. pour l'aide compl&eg.te.
 :h2 res=181 id=C_MAKEINI.MAKEINI
 :i1.MAKEINI
 :p.:hp2.MAKEINI:ehp2. (commande externe)
@@ -2814,6 +2864,8 @@ OS2PC [options] source.pas [sortie.EXE] [options]
 :pd.programme Linux ELF 32 bits i386, statique (aussi -CLINUX, -CELF32)
 :pt.:hp2.-CLINUX64:ehp2.
 :pd.programme Linux ELF 64 bits x86-64, statique (aussi -CELF64)
+:pt.:hp2.-CMACOS64:ehp2.
+:pd.programme macOS Mach-O 64 bits x86-64 en mode console (aussi -CMACHO64, -CMACOS)
 :pt.:hp2.-obj, -asm:ehp2.
 :pd.objet COFF seulement ; liste .ASM en plus
 :pt.:hp2.-tp1 ... -tp8:ehp2.
@@ -2826,11 +2878,14 @@ OS2PC [options] source.pas [sortie.EXE] [options]
 :p.:hp7.Description:ehp7.
 :p.Compilateur Pascal d'OS2-Zero (d&ea.riv&ea. de TPCW32), celui qui compile tout le syst&eg.me &colon. noyau, DLL, programmes OS/2, et aussi des programmes MS-DOS, Windows et de plusieurs ordinateurs 8 bits et 68000.
 :p.-CLINUX32 et -CLINUX64 produisent un ex&ea.cutable de Linux (ELF li&ea. statiquement, sans extension) &colon. il tourne sous Linux et dans OS2-Zero, o&ug. le noyau le fait ex&ea.cuter par :link reftype=hd refid=C_ELFRUN.ELFRUN:elink.. Symboles LINUX et UNIX, avec LINUX32 ou LINUX64 ; unit&ea.s Crt (s&ea.quences ANSI), Dos et Strings ; pas de Graph, Printer, Overlay ni de DLL d'OS/2.
+:p.-CMACOS64 (nouveau) produit un ex&ea.cutable Mach-O 64 bits x86-64 de macOS en mode console (sans extension, appels syst&eg.me BSD directs par SYSCALL) &colon. dans OS2-Zero, MACHORUN.EXE, la couche macOS, l'ex&ea.cute (MACHORUN programme param&eg.tres). Symboles DARWIN, MACOS, MACOS64 et UNIX ; unit&ea.s Crt, Dos et Strings ; pas de Graph, Printer, Overlay, Exec ni de DLL d'OS/2.
 :p.:hp7.Exemple:ehp7.
 :xmp.
 OS2PC -Q BONJOUR.PAS BONJOUR.EXE
 OS2PC -CLINUX64 C:\PASCAL\56LINUX.PAS BONJOUR
 BONJOUR un deux
+OS2PC -CMACOS64 C:\PASCAL\58MACOS.PAS D:\M58
+MACHORUN D:\M58 un deux
 :exmp.
 :p.Tapez :hp2.OS2PC /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_PASCAL4.PASCAL4:elink..
@@ -3593,7 +3648,7 @@ TC [fichier...|projet.PRJ] [/TEST] [/?]
 :eparml.
 :p.:hp7.Description:ehp7.
 :p.Environnement de d&ea.veloppement int&ea.gr&ea. C/C++ en mode texte, &ag. la fa&cc.on de Turbo C++ 3.0 &colon. plein &ea.cran ou fen&ec.tre OS/2, barre de menus (Syst&eg.me, Fichier, &Ea.diter, Chercher, Ex&ea.cuter, Compiler, D&ea.boguer, Projet, Options, Fen&ec.tre, Aide), &ea.diteur avec coloration du C/C++, blocs, recherche et remplacement, fen&ec.tres Messages, Sortie, Espions, Projet, aide par liens (langage, extensions de Turbo C++, en-t&ec.tes, biblioth&eg.que).
-:p.Il compile avec CPPC.EXE et l'option --turbocpp (mots r&ea.serv&ea.s et extensions de Turbo C++ 3.0) pour les cibles DOS (pseudo-registres _AX..., geninterrupt, asm, fonctions interrupt, conio.h, dos.h), Windows, DLL Windows (NOM.DLL, fonctions _export), OS/2, Linux 32 bits (ELF i386) et Linux 64 bits (ELF x86-64) (Options, Application ; un programme Linux n'a pas d'extension et Ctrl+F9 le lance par ELFRUN). Ctrl+F9 compile et ex&ea.cute, Alt+F9 compile, F9 Make ; les erreurs vont dans la fen&ec.tre Messages. F7 et F8 ouvrent Zero Turbo Debugger (TD) pour les cibles OS/2 et Windows. Configuration TCCONFIG.TC, bureau TC.DSK, projets .PRJ ; exemples dans C&colon.\TCPP.
+:p.Il compile avec CPPC.EXE et l'option --turbocpp (mots r&ea.serv&ea.s et extensions de Turbo C++ 3.0) pour les cibles DOS (pseudo-registres _AX..., geninterrupt, asm, fonctions interrupt, conio.h, dos.h), Windows, DLL Windows (NOM.DLL, fonctions _export), OS/2, Linux 32 bits (ELF i386), Linux 64 bits (ELF x86-64) et macOS 64 bits (Mach-O x86-64) (Options, Application ; un programme Linux ou macOS n'a pas d'extension et Ctrl+F9 le lance par ELFRUN ou MACHORUN). Ctrl+F9 compile et ex&ea.cute, Alt+F9 compile, F9 Make ; les erreurs vont dans la fen&ec.tre Messages. F7 et F8 ouvrent Zero Turbo Debugger (TD) pour les cibles OS/2 et Windows. Configuration TCCONFIG.TC, bureau TC.DSK, projets .PRJ ; exemples dans C&colon.\TCPP.
 :p.:hp7.Exemple:ehp7.
 :xmp.
 TC C&colon.\TCPP\BONJOUR.CPP

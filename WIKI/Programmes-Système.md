@@ -463,6 +463,12 @@ Les fichiers .EXE, .COM, .CMD et .BAT restent lancés directement, comme avant. 
 
 Essai (QEMU) : dossier <code>C:\LINUX</code> (commandes BINLINUX de DEV-COOLS), Entrée sur ASM68 (aide d'ASM68 puis « Presse une touche pour continuer... »), puis <code>T32 depuis NC</code> sur la ligne de commande.
 
+<b>Nouveau (demande 240) : programmes macOS.</b> North Commander reconnaît de la même façon les programmes macOS (Mach-O 64 bits x86-64 ou arm64, signature <code>CFh FAh EDh FEh</code>, et fichiers universels <code>CAh FEh BAh BEh</code>) : couleur des programmes, et <b>Entrée</b> les exécute dans une fenêtre OS/2 par la couche macOS MACHORUN (voir <a href="Compatibilité-et-virtualisation#programmes-macos-mach-o-64-bits-x86-64-et-arm64--couche-machorun-nouveau">Programmes macOS (Mach-O)</a>).
+
+<img width="640" height="480" alt="North Commander : Entrée sur BONJOURA, programme macOS arm64, exécuté dans une fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MACHO_ARM64_NC.png" />
+
+Essai (QEMU) : dossier <code>C:\MACTEST</code>, Entrée sur BONJOURX (x86-64) puis sur BONJOURA (arm64).
+
 ## Grep pour OS2Zero (APPS/ZGREP.PAS)
 
 

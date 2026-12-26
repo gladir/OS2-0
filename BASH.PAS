@@ -76589,7 +76589,14 @@ Begin
     RunExternal := LaunchLine(A.It[0]^, QuoteArg(Path) + Args, Bg, J);
     Exit;
   End;
-  If Copy(L, 1, 4) = #127'ELF' Then
+  { programme macOS (demande 240) : Mach-O 64 bits CFh FAh EDh FEh ou
+    fichier universel CAh FEh BAh BEh (moins de 20 tranches ; une classe
+    Java a la meme signature et un numero de version plus grand), execute
+    par la couche macOS MACHORUN.EXE ; ses arguments se decoupent comme
+    ceux d'un programme Linux }
+  If (Copy(L, 1, 4) = #127'ELF') Or (Copy(L, 1, 4) = #$CF#$FA#$ED#$FE) Or
+     ((Copy(L, 1, 4) = #$CA#$FE#$BA#$BE) And ((Length(L) = 7) Or
+      ((Length(L) >= 8) And (Copy(L, 5, 3) = #0#0#0) And (Ord(L[8]) > 0) And (Ord(L[8]) < 20)))) Then
   Begin
     { programme Linux : ELFRUN decoupe la ligne comme les bibliotheques C
       (\" = guillemet dans un argument) ; un argument qui contient des
