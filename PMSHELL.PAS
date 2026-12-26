@@ -32047,7 +32047,8 @@ Procedure OpenNb(Kind, Tab : LongInt); Forward;
   tactile, Imprimante, Affichage, Autres, Tous), puis boite des
   parametres (liste a gauche, valeur et description a droite ; boutons
   Enregistrer, Par defaut, Annuler, Imprimer, Charger, Aide). La table
-  DsT donne les 52 parametres DOS de Warp 3 (sans les WIN_*) : genre
+  DsT donne les 52 parametres DOS de Warp 3 (sans les WIN_*), plus
+  DOS_LFN (noms longs de Windows 95, propre a OS2-Zero) : genre
   (booleen, nombre, choix, texte, liste de lignes), defaut et bornes de
   Warp, description, et ce qu'OS2-Zero en fait (D2).
   Memorisation : OS2.INI, application PMSHELL_PGM, cles "<objet> <nom>"
@@ -32235,6 +32236,9 @@ Begin
   DsAdd('DOS_LASTDRIVE', 6, 2, 'Z', 0, 0, 0, '', 'C|D|E|F|G|H|I|J|K|L|M|N|O|P|Q|R|S|T|U|V|W|X|Y|Z', 1,
         'Derni'#138're lettre d''unit'#130' que voit le programme DOS, comme LASTDRIVE= dans CONFIG.SYS.',
         'Appliqu'#130' par OS2-Zero : les unit'#130's au-del'#133' de cette lettre n''existent pas pour la session (liste des listes, changement d''unit'#130').');
+  DsAdd('DOS_LFN', 6, 0, 'ON', 0, 0, 0, '', '', 1,
+        'Services de noms longs (LFN) de Windows 95 : INT 21h fonction 71h (7139h '#133' 71AAh). OFF : AX=7100h et CF=1, comme un DOS sans noms longs. Param'#138'tre propre '#133' OS2-Zero.',
+        'Appliqu'#130' par OS2-Zero : 19 sous-fonctions (714Eh, 7160h, 716Ch...) sur HPFS, NTFS, FAT32 ; chaque nom long a un alias 8.3 (NOM, tilde, num'#130'ro) que 3Dh, 4Eh et DIR acceptent.');
   DsAdd('DOS_SHELL', 6, 3, 'C:\COMMAND.COM', 0, 0, 0, '', '', 1,
         'Interpr'#130'teur de commandes de la session et ses param'#138'tres, comme SHELL= dans CONFIG.SYS.',
         'Appliqu'#130' par OS2-Zero : un autre programme DOS remplace l''interpr'#130'teur int'#130'gr'#130' quand l''objet lance COMMAND.COM.');
