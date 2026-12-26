@@ -1,4 +1,4 @@
-Le dossier **Developer Kit** du bureau regroupe les outils de développement qui tournent dans OS2-Zero : environnements Pascal, Web, SQL, BASIC, C# et JavaScript (Zero Node.js), débogueur, compilateurs et outils. Le compilateur du système lui-même, OS2PC, est décrit dans [Construction](Construction).
+Le dossier **Developer Kit** du bureau regroupe les outils de développement qui tournent dans OS2-Zero : environnements Pascal, Web, SQL, BASIC, C#, JavaScript (Zero Node.js) et Perl (Perl Developer), débogueur, compilateurs et outils. Le compilateur du système lui-même, OS2PC, est décrit dans [Construction](Construction).
 
 **Sur cette page :**
 
@@ -53,6 +53,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Zero Turbo Debugger (TD.PAS)](#zero-turbo-debugger-tdpas)
 - [ZeroConda (APPS/ZCONDA.PAS)](#zeroconda-appszcondapas)
 - [Atelier de ressources (APPS/WORKSHOP.PAS)](#atelier-de-ressources-appsworkshoppas)
+- [Perl Developer (APPS/PERLDEV.PAS) (nouveau, demande 220)](#perl-developer-appsperldevpas-nouveau-demande-220)
 
 ## Test de charge (APPS/PMETER.PAS)
 
@@ -2407,3 +2408,44 @@ Lancé sans fichier, le programme se place dans <b>C:\WORKSHOP</b>, où se trouv
 		<td></td>
 	</tr>
 </table>
+
+## Perl Developer (APPS/PERLDEV.PAS) (nouveau, demande 220)
+
+**Perl Developer** (`PERLDEV.EXE`, [APPS/PERLDEV.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/PERLDEV.PAS)) est l'environnement de développement Perl du dossier **Developer Kit**. Il a les menus, les boîtes de dialogue grises et l'apparence d'OS/2 Warp, et plusieurs fenêtres d'édition dans sa fenêtre principale (MDI : Fenêtre → Cascade, Mosaïque, Suivante, Liste, et la liste des fenêtres au bas du menu). Il reprend la charpente de [Zero Node.js Developer](#zero-nodejs--npm-npx-et-zero-nodejs-developer-nouveau).
+
+L'EDI ne contient pas d'interprète Perl. Il lance **PERL.EXE** (la commande `perl` d'OS2-Zero, `PERL.PAS`) comme on le fait à l'invite de commandes, et lit ce qu'il écrit. Il lance aussi **CPAN.EXE** (`CPAN.PAS`) pour les modules. Les deux programmes sont cherchés dans les Options, puis dans le `PATH`, puis à côté de l'EDI, puis dans `C:\`. CPAN.EXE est facultatif : sans lui, les commandes CPAN sont grisées dans le menu et dans la barre d'outils.
+
+<img width="640" height="480" alt="OS2-Zero : Perl Developer, coloration d'un script Perl (variables, chaînes, expression régulière, here-doc, POD)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PERLDEV.png" />
+
+<ul>
+	<li><b>Fichiers</b> : Fichier → Nouveau, six modèles (script .pl, module .pm, tests Test::More .t, script CGI .cgi, lecture de l'entrée standard, documentation POD), Ouvrir, <b>Exemples</b> (la boîte Ouvrir dans <code>C:\PERL</code>), Ouvrir un dossier (arbre de l'explorateur), Enregistrer, Enregistrer sous (<code>.pl .pm .t .cgi</code> ; sans extension, <code>.pl</code> est ajouté), Tout enregistrer, fichiers et dossiers récents. Les fichiers sont lus et écrits en UTF-8 (avec ou sans BOM) ou en page 850 ; la fin de ligne LF ou CR LF est gardée.</li>
+	<li><b>Coloration du Perl</b> : mots réservés (<code>my</code>, <code>sub</code>, <code>foreach</code>, <code>use</code>, <code>package</code>...), fonctions courantes (<code>print</code>, <code>split</code>, <code>push</code>, <code>open</code>...), variables <code>$x</code>, <code>@t</code>, <code>%h</code>, <code>&amp;f</code> (aussi <code>$#t</code> et <code>$_[0]</code>), chaînes simples et doubles (les variables et les séquences <code>\n</code> des chaînes doubles sont colorées), <code>q() qq() qw() qx()</code>, here-docs <code>&lt;&lt;"FIN"</code>, <code>&lt;&lt;'FIN'</code>, <code>&lt;&lt;FIN</code> et <code>&lt;&lt;~FIN</code>, commentaires <code>#</code>, POD de <code>=pod</code> (ou <code>=head1</code>...) à <code>=cut</code>, expressions régulières <code>m//</code>, <code>s///</code>, <code>qr//</code>, <code>tr///</code>, <code>y///</code> et <code>/.../</code> après <code>=~</code>, <code>split</code> ou une parenthèse, nombres (<code>0x1F</code>, <code>1_000</code>, <code>1.5e3</code>), <code>__END__</code>. Trois thèmes : Standard, Papier, Sans coloration.</li>
+	<li><b>Édition</b> : Couper, Copier, Coller par le presse-papiers de PM, Annuler et Rétablir sur plusieurs niveaux, Rechercher, Remplacer, Aller à la ligne, Commenter (<code>#</code>, Ctrl+K) et Décommenter (Ctrl+U), décalage de bloc (Tab, Maj+Tab), retrait automatique après une accolade, accolade correspondante (Ctrl+B), numéros de ligne.</li>
+	<li><b>Exécuter</b> : Vérifier la syntaxe (<code>perl -c</code>, F9), Exécuter (<code>perl fichier.pl arguments</code>, F5), Exécuter avec <code>-w</code> (Ctrl+F5), Arguments... (Ctrl+R, <code>@ARGV</code>), Entrée standard... (un fichier lu par <code>STDIN</code>, passé par <code>&lt; fichier</code>), Exécuter dans une fenêtre OS/2 (<code>CMD /K perl ...</code> : pour un script qui dessine l'écran ou attend des touches ; l'invite reste ouverte à la fin), Évaluer une ligne (<code>perl -e</code>, Ctrl+E), Envoyer la fin de fichier, Arrêter (Maj+F5). Le script est enregistré avant d'être lancé (option).</li>
+	<li><b>Fenêtre Sortie</b> : <code>STDOUT</code> et <code>STDERR</code> du script arrivent en direct, sans geler le bureau : le script tourne dans un pseudo-terminal du noyau, lu par un fil séparé. Les messages <code>... at fichier.pl line N.</code> de <code>die</code>, <code>warn</code> et des erreurs de syntaxe sont soulignés : un double-clic place le curseur sur la ligne N du source (F8 / Maj+F8 : message suivant ou précédent). La ligne de l'erreur est marquée en rouge dans l'éditeur : après <code>perl -c</code>, la première erreur ; après une exécution, la dernière (le <code>die</code> qui a arrêté le script, après les <code>warn</code>). La zone <b>Entrée</b> au bas de la Sortie envoie une ligne à <code>STDIN</code> (<code>&lt;STDIN&gt;</code>), et le bouton <b>Fin (^Z)</b> (ou Ctrl+Z / Ctrl+D dans la Sortie) la fin de fichier. Sans script en cours, la zone lance une commande (<code>perl -v</code>, <code>dir</code>, <code>cls</code>...).</li>
+	<li><b>Code de sortie</b> : le pseudo-terminal ne le rend pas ; le script est donc lancé par <code>CMD.EXE /C "PERL.EXE ... &amp; ECHO [[PERLDEV-EXIT %ERRORLEVEL%]]"</code>. La ligne de cette marque est retirée de la Sortie et le code est affiché à la fin : <code>[Terminé en 0,2 s, code de sortie 255 : erreur]</code>.</li>
+	<li><b>Outils</b> : <b>CPAN</b> ouvre le shell de CPAN.EXE dans une fenêtre OS/2 (<code>cpan&gt;</code>) ; <b>Installer un module CPAN...</b> lance <code>cpan install Module</code> dans la Sortie ; Fenêtre de commandes (CMD.EXE dans le répertoire du script) ; <code>perl -v</code> ; <code>perl -V</code> ; Options.</li>
+	<li><b>Options</b> (gardées dans OS2.INI, application PERLDEV) : chemins de PERL.EXE et CPAN.EXE, dossiers <code>-I</code> (séparés par <code>;</code>), options de perl, répertoire de travail, arguments, police (système 8 × 16, normale ou grasse), tabulations, thème, enregistrer avant F5, effacer la Sortie, numéros de ligne.</li>
+	<li><b>Aide</b> : F1 sur un mot du source ouvre l'aide des <b>fonctions Perl courantes</b> à sa rubrique (environ 90 fonctions : <code>print</code>, <code>split</code>, <code>sprintf</code>, <code>open</code>, <code>push</code>, <code>sort</code>, <code>map</code>, <code>grep</code>...) ; sans rubrique, l'aide de l'EDI. Aussi : Aide de l'EDI (Ctrl+F1), Rappel du langage Perl (Maj+F1, un script commenté et coloré), Raccourcis clavier, <code>perl -h</code>, À propos.</li>
+</ul>
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PERLDEV_FENETRES.png" width="400" alt="Perl Developer : plusieurs sources en cascade"><br><i>Plusieurs sources (Fenêtre → Cascade) et la Sortie</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PERLDEV_ERREUR.png" width="400" alt="Perl Developer : warn et die, liens at DIE.PL line N"><br><i>F5 : <code>warn</code> et <code>die</code> ; double-clic sur « line 7 » : la ligne 7 du source</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PERLDEV_ENTREE.png" width="400" alt="Perl Developer : script qui lit STDIN, zone Entrée"><br><i>Script qui lit <code>&lt;STDIN&gt;</code> : la zone Entrée lui envoie une ligne</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PERLDEV_AIDE.png" width="400" alt="Perl Developer : F1 sur print"><br><i>F1 sur <code>print</code> : aide des fonctions Perl courantes</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PERLDEV_CPAN.png" width="400" alt="Perl Developer : shell de CPAN dans une fenêtre OS/2"><br><i>Outils → CPAN : shell de CPAN.EXE dans une fenêtre OS/2</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PERLDEV_OPTIONS.png" width="400" alt="Perl Developer : Outils, Options"><br><i>Outils → Options (tient dans 640 × 480)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PERLDEV_DOSSIER.png" width="400" alt="L'objet Perl Developer dans le dossier Developer Kit"><br><i>L'objet Perl Developer dans le dossier Developer Kit</i></td>
+		<td></td>
+	</tr>
+</table>
+
+**Essais.** `PERLDEV /TEST` (essais internes, résultats sur COM1 : coloration, UTF-8, positions « at X line N », marque du code de sortie, édition, arguments) : 38 essais réussis dans QEMU. Les captures ont été faites dans QEMU **avec un faux PERL.EXE et un faux CPAN.EXE de banc d'essai** (écrits pour respecter le contrat de PERL.EXE : `perl -c` qui répond « syntax OK » ou « syntax error at X line N », messages « at X line N. », lecture de STDIN, code de sortie) et des scripts d'essai rangés dans `C:\PERL`, parce que PERL.PAS et CPAN.PAS étaient écrits en même temps (demande 219). Ce qui a été vérifié dans QEMU : F9, F5 avec arguments et lecture de STDIN par la zone Entrée, fin de fichier (^Z), redirection de STDIN depuis un fichier, code de sortie lu par la marque de CMD.EXE (3 et 255), double-clic sur « line N », `perl -e` (une ligne avec des guillemets passe par un fichier `PERLDEVE.PL`, CMD.EXE ne transmettant pas `\"`), Exécuter dans une fenêtre OS/2, CPAN dans une fenêtre OS/2, Installer un module, F1 sur un mot, Mosaïque et Cascade, Options (police grasse).

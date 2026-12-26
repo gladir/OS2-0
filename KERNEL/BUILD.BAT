@@ -659,6 +659,13 @@ ECHO == Zero Node.js Developer (OS2PC : APPS\NODEDEV.PAS, EDI de NODE, NPM et NP
 IF NOT EXIST ..\BUILD\CD\NODEDEV.EXE GOTO ERREUR
 IF NOT EXIST ..\BUILD\CD\NODEJS\NUL MD ..\BUILD\CD\NODEJS
 COPY ..\IMAGE\NODEJS\*.JS ..\BUILD\CD\NODEJS > NUL
+REM Perl Developer (APPS\PERLDEV.PAS, dossier Developer Kit, demande 220) :
+REM EDI multifenetre de Perl (coloration Perl, menus OS/2) qui lance
+REM PERL.EXE dans un pseudo-terminal du noyau et CPAN.EXE dans une fenetre
+REM OS/2 ; Fichier, Exemples ouvre C:\PERL
+ECHO == Perl Developer (OS2PC : APPS\PERLDEV.PAS, EDI de PERL.EXE et CPAN.EXE)
+..\BUILD\OS2PC -Q ..\APPS\PERLDEV.PAS ..\BUILD\CD\PERLDEV.EXE
+IF NOT EXIST ..\BUILD\CD\PERLDEV.EXE GOTO ERREUR
 REM Grep pour OS2Zero (APPS\ZGREP.PAS, dossier Systeme OS2-Zero) : recherche
 REM de texte ou d'expressions regulieres dans les fichiers d'un dossier,
 REM avec remplacement ; ouvert aussi par le menu contextuel de l'Explorateur.

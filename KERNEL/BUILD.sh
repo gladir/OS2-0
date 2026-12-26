@@ -944,6 +944,14 @@ echo "== Zero C# Developer (OS2PC : APPS/CSDEV.PAS, EDI de CSC.EXE)"
 echo "== Zero Node.js Developer (OS2PC : APPS/NODEDEV.PAS, EDI de NODE, NPM et NPX)"
 "$W/os2pc" -Q "$ROOT/APPS/NODEDEV.PAS" "$W/cd/NODEDEV.EXE" > "$W/NODEDEV.log" 2>&1 || { cat "$W/NODEDEV.log"; exit 1; }
 Exemples NODEJS "$ROOT"/IMAGE/NODEJS/*.JS
+# Perl Developer (APPS/PERLDEV.PAS, dossier Developer Kit, demande 220) :
+# EDI multifenetre de Perl, menus OS/2, coloration Perl (variables, POD,
+# here-docs, expressions regulieres) ; il lance PERL.EXE (perl -c, perl -w,
+# perl -e, perl fichier arguments) dans un pseudo-terminal du noyau, par
+# CMD.EXE /C pour lire le code de sortie, et CPAN.EXE dans une fenetre OS/2
+# (commandes CPAN grisees sans CPAN.EXE) ; Fichier, Exemples ouvre C:\PERL
+echo "== Perl Developer (OS2PC : APPS/PERLDEV.PAS, EDI de PERL.EXE et CPAN.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/PERLDEV.PAS" "$W/cd/PERLDEV.EXE" > "$W/PERLDEV.log" 2>&1 || { cat "$W/PERLDEV.log"; exit 1; }
 # Grep pour OS2Zero (APPS/ZGREP.PAS, dossier Systeme OS2-Zero) : recherche
 # de texte ou d'expressions regulieres dans les fichiers d'un dossier, dans
 # l'esprit de grepWin, avec remplacement ; l'Explorateur OS2-Zero l'ouvre sur

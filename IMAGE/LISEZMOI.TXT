@@ -9120,3 +9120,23 @@ appliques par MDM.DLL et gardes dans OS2.INI, puis l'etat est affiche :
   SOUND /ETAT                    afficher l'etat
 Un parametre faux ne change rien (code de retour 1).
   OS2PC SOUND.PAS                           -> SOUND.EXE
+
+Perl Developer (dossier Developer Kit, demande 220)
+---------------------------------------------------
+Perl Developer (PERLDEV.EXE, APPS/PERLDEV.PAS) est l'environnement de
+developpement Perl d'OS2-Zero, avec les menus et l'apparence d'OS/2 :
+plusieurs fenetres d'edition (Fenetre, Cascade, Mosaique), coloration du
+Perl (variables $ @ % &, chaines, here-docs, POD, expressions regulieres
+m// s/// qr// tr///), Couper/Copier/Coller, Annuler, Rechercher/Remplacer,
+Aller a la ligne. Il lance PERL.EXE (perl -c : F9, perl fichier.pl : F5,
+perl -w : Ctrl+F5, arguments : Ctrl+R, perl -e : Ctrl+E) sans geler le
+bureau ; la fenetre Sortie montre STDOUT et STDERR, un double-clic sur
+"... at fichier.pl line N." place le curseur sur la ligne N, la zone
+Entree envoie des lignes a STDIN (bouton Fin (^Z) : fin de fichier) et le
+code de sortie est affiche a la fin. Executer, Entree standard : un
+fichier lu par STDIN. Outils, CPAN : CPAN.EXE dans une fenetre OS/2
+(grise si CPAN.EXE est absent). F1 sur un mot : aide de la fonction Perl.
+Options (OS2.INI) : chemins de PERL.EXE et CPAN.EXE, dossiers -I, options
+de perl, repertoire de travail, police normale ou grasse, tabulations.
+Fichier, Exemples ouvre C:\PERL.
+  OS2PC APPS\PERLDEV.PAS                    -> PERLDEV.EXE

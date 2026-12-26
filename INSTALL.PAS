@@ -9166,6 +9166,9 @@ Begin
           { dossier Developer Kit : Zero Node.js (NODE, NPM, NPX) et son EDI
             Zero Node.js Developer (NODEDEV), exemples .JS dans C:\NODEJS }
           (U = 'NODE.EXE') Or (U = 'NPM.EXE') Or (U = 'NPX.EXE') Or (U = 'NODEDEV.EXE') Or
+          { dossier Developer Kit : Perl Developer (PERLDEV, demande 220),
+            EDI multifenetre qui lance PERL.EXE et CPAN.EXE }
+          (U = 'PERLDEV.EXE') Or
           { dossier Developer Kit : compilateur Ada (ADAC), son EDI Ada
             Developer (ADADEV) et les exemples .ADB/.ADS (C:\ADA) }
           (U = 'ADAC.EXE') Or (U = 'ADADEV.EXE') Or (Copy(U, Length(U) - 3, 4) = '.ADB') Or
