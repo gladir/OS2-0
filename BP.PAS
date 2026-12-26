@@ -80,7 +80,9 @@
               Rafraichir l'affichage, Effacer le bureau, Grep et les
               outils configures (assembleur MASM, Zero Turbo Debugger)
     Fichier   Nouveau, Ouvrir (F3), Enregistrer (F2), Enregistrer sous,
-              Tout enregistrer, Changer de repertoire, Imprimer,
+              Tout enregistrer, Telecharger des projets (demande 239 :
+              MonsterBook et autres depots, voir la partie 17b),
+              Changer de repertoire, Imprimer,
               Configuration de l'imprimante, Session OS/2 (CMD.EXE),
               Quitter (Alt+X), et les 5 derniers fichiers fermes
     Editer    Annuler (Alt+Retour arriere), Refaire, Couper (Maj+Suppr),
@@ -380,6 +382,8 @@ Const
   cmBrBrowse = 255; cmBrGoto = 256; cmBrTrack = 257; cmBrPane = 258; cmOptBrowser = 259;
   cmBrowseAt = 260; cmOpenAtCursor = 261; cmClearDesk = 262; cmHelpBrowser = 263;
   cmHelpProcs = 264;
+  { Fichier, Telecharger des projets (demande 239) }
+  cmProjDl = 270;
 
   { couleurs (index dans Pal) }
   clDesk = 0; clMenu = 1; clMenuHot = 2; clMenuSel = 3; clMenuSelHot = 4; clMenuDis = 5;
@@ -2912,6 +2916,8 @@ Begin
   MAdd('~E~nregistrer', 'F2', cmSave, 'Enregistre le fichier de la fen^xtre d''^edition active', 'CMD_ENREG');
   MAdd('Enregistrer ~s~ous...', '', cmSaveAs, 'Enregistre le fichier actif sous un autre nom ou ailleurs', 'CMD_ENREG');
   MAdd('~T~out enregistrer', '', cmSaveAll, 'Enregistre tous les fichiers modifi^es', 'CMD_ENREG');
+  MSep;
+  MAdd('T^e~l~^echarger des projets...', '', cmProjDl, 'T^el^echarge des projets externes (MonsterBook...) dans \SOURCE\', 'CMD_PROJETS');
   MSep;
   MAdd('~C~hanger de r^epertoire...', '', cmChDir, 'Choisit un nouveau r^epertoire courant', 'CMD_CHDIR');
   MAdd('~I~mprimer', '', cmPrint, 'Imprime le fichier actif (ou le bloc marqu^e)', 'CMD_IMPRIMER');
@@ -10134,6 +10140,7 @@ Begin
   H('  ~Enregistrer|CMD_ENREG~       F2     enregistre le fichier actif');
   H('  Enregistrer sous           autre nom ou autre r^epertoire');
   H('  Tout enregistrer           tous les fichiers modifi^es');
+  H('  ~T^el^echarger des projets|CMD_PROJETS~  MonsterBook et autres d^ep^ots');
   H('  ~Changer de r^epertoire|CMD_CHDIR~');
   H('  ~Imprimer|CMD_IMPRIMER~                imprime le fichier ou le bloc');
   H('  Configuration de l''imprimante');
@@ -10185,6 +10192,44 @@ Begin
   H('lanc^es. Tapez un chemin ou choisissez dans l''arborescence ; Chdir');
   H('descend dans le r^epertoire choisi, Retour revient au r^epertoire de');
   H('d^epart, OK l''adopte.');
+
+  HT('CMD_PROJETS', 'T^el^echarger des projets');
+  H('=Fichier, T^el^echarger des projets');
+  H('');
+  H('Copie des projets externes (d^ep^ots de sources) sur le disque, pour');
+  H('les ouvrir et les compiler ici. La liste montre le nom, le r^epertoire');
+  H('de destination et l''^etat de chaque projet (T^el^echarg^e, Incomplet,');
+  H('Pr^esent : r^epertoire d^ej^a rempli, Non t^el^echarg^e).');
+  H('');
+  H('  MonsterBook  pr^ed^efini (github.com/gladir/MonsterBook), copi^e');
+  H('               dans C:\SOURCE\CHANTAL\ ; ni modifi^e ni supprim^e');
+  H('  T^el^echarger  copie le projet choisi (Entr^ee ou double clic aussi)');
+  H('  Ajouter      nom, adresse du d^ep^ot, branche (vide : par d^efaut)');
+  H('  Modifier     change un projet ajout^e (son ^etat est oubli^e)');
+  H('  Supprimer    retire un projet de la liste (ses fichiers restent)');
+  H('');
+  H('Un projet ajout^e va dans C:\SOURCE\<nom du projet>\. Le nom devient');
+  H('un nom de r^epertoire valable : lettres, chiffres, - _ et . gard^es,');
+  H('accents retir^es, espaces et autres caract^gres remplac^es par _,');
+  H('32 caract^gres au plus, CON, PRN, AUX, NUL, COM1, LPT1... suivis de _.');
+  H('Si le syst^eme de fichiers refuse ce nom (FAT sans noms longs), les');
+  H('8 premiers caract^gres sont pris. Deux projets n''ont jamais le m^eme');
+  H('r^epertoire ; CHANTAL est r^eserv^e au MonsterBook.');
+  H('');
+  H('D^ep^ot GitHub ou adresse en .zip : l''archive zip est re^cue en https');
+  H('(TCPIP32 et TLS32, charg^ees ^a ce moment) et d^ecompress^ee au fil de');
+  H('l''eau, sans copie de l''archive sur le disque ; chaque fichier est');
+  H('v^erifi^e (CRC-32). La bo^ite de progression montre les octets re^cus,');
+  H('la vitesse, les fichiers ^ecrits et le fichier en cours ; ^Echap');
+  H('interrompt (les fichiers d^ej^a ^ecrits restent : ^etat Incomplet).');
+  H('Autre d^ep^ot (git://, autre serveur Git) : GIT.EXE clone, ou pull si');
+  H('le r^epertoire est d^ej^a un d^ep^ot, sur l''^ecran utilisateur (Alt+F5).');
+  H('Proxy : variable HTTPS_PROXY ou HTTP_PROXY (h^ote:port).');
+  H('');
+  H('R^epertoire d^ej^a rempli : Bor'#130'al Pascal propose de le mettre ^a');
+  H('jour ; les fichiers du d^ep^ot remplacent ceux du r^epertoire, les');
+  H('autres sont gard^es. La liste est dans BPPROJET.LST, ^a c^ot^e de BP.EXE.');
+  H('Ensuite : Fichier, ~Changer de r^epertoire|CMD_CHDIR~ et ~Ouvrir|CMD_OUVRIR~.');
 
   HT('CMD_IMPRIMER', 'Imprimer');
   H('=Fichier, Imprimer');
@@ -12214,6 +12259,1960 @@ Begin
     CfgFile := FullPath(N);
     StatusInfo := Acc('Configuration enregistr^ee : ') + CfgFile;
   End;
+End;
+
+{ ==================================================================== }
+{ Partie 17b - Telecharger des projets (menu Fichier, demande 239)     }
+{ ==================================================================== }
+{ Fichier, Telecharger des projets... : une boite qui liste des projets
+  externes (depots de sources) a copier sur le disque, pour les ouvrir
+  et les compiler dans Boreal Pascal.
+
+  Projets :
+  - MonsterBook (depot GitHub gladir/MonsterBook de l'auteur, environ
+    2 300 fichiers, 63 Mo) est predefini : il va dans C:\SOURCE\CHANTAL\
+    (le nom de code du MonsterBook) ; il ne se modifie pas et ne se
+    supprime pas ;
+  - Ajouter... : nom, adresse du depot, branche (vide : la branche par
+    defaut). Un projet ajoute va dans C:\SOURCE\<nom du projet>\ (C: :
+    unite du systeme, QSV_BOOT_DRIVE). Le nom devient un nom de
+    repertoire valable sur tous les systemes de fichiers d'OS2-Zero :
+    lettres, chiffres, - _ et . sont gardes, les accents sont retires,
+    les autres caracteres (espaces, \ / : * ? " < > | ...) deviennent
+    _, 32 caracteres au plus, pas de point ni de _ au debut ou a la fin,
+    noms de peripheriques (CON, PRN, AUX, NUL, COM1, LPT1, CLOCK$...)
+    suivis de _. Si le systeme de fichiers refuse le nom (FAT sans noms
+    longs), les 8 premiers caracteres sont pris (et le nom garde pour la
+    suite). Deux projets n'ont jamais le meme repertoire (CHANTAL est
+    reserve au MonsterBook) ;
+  - la liste est gardee dans BPPROJET.LST, a cote de BP.EXE (comme
+    BP.TP), en sections : [nom] puis Adresse=, Branche=, Repertoire=,
+    Etat= (0 jamais, 1 complet, 2 incomplet), Empreinte= (commit),
+    Date=, Taille= (octets recus), Fichiers=. MonsterBook y garde son
+    etat ; son adresse et son repertoire viennent du programme.
+
+  Telechargement :
+  - depot GitHub (https://github.com/proprietaire/depot[.git]) : archive
+    zip de la branche (github.com/.../archive/refs/heads/BRANCHE.zip, ou
+    HEAD.zip pour la branche par defaut), redirigee par GitHub vers
+    codeload.github.com (redirections 301, 302, 303, 307, 308 suivies) ;
+    une adresse http(s) qui finit par .zip est prise telle quelle ;
+  - l'archive est decompressee au fil de l'eau, sans etre ecrite sur le
+    disque : le corps HTTP (Content-Length, morceaux "chunked" ou
+    jusqu'a la fermeture) passe dans un automate qui lit chaque en-tete
+    local (PK 3 4), garde les donnees de l'entree en memoire, les
+    decompresse (deflate ecrit ici : blocs stockes, Huffman fixe ou
+    dynamique, codes canoniques avec une table rapide de 10 bits), les
+    verifie (CRC-32) et ecrit le fichier ; le repertoire central (PK 1 2)
+    n'est pas necessaire, seul le commentaire de la fin (PK 5 6 :
+    empreinte du commit chez GitHub) est garde. Le premier repertoire
+    de l'archive (DEPOT-BRANCHE/) est retire des chemins ; un chemin
+    absolu, une unite ou un element ".." sont refuses : rien n'est ecrit
+    hors du repertoire du projet. Entrees refusees : chiffrees, ZIP64,
+    avec descripteur de donnees, methode autre que 0 et 8 ;
+  - reseau : TCPIP32.DLL et TLS32.DLL sont chargees seulement a ce
+    moment (DosLoadModule, DosQueryProcAddr) : BP.EXE demarre aussi sans
+    le composant Reseau. https par TLS32 (comme GETSRC et GIT ; la
+    chaine de certificats n'est pas verifiee). Proxy : HTTPS_PROXY, sinon
+    HTTP_PROXY (hote:port ou http://hote:port/ ; tunnel CONNECT) ;
+  - toute autre adresse (git://, serveur Git qui n'est pas GitHub) :
+    GIT.EXE clone (pull si le repertoire est deja un depot Git), dans
+    cette session, sur l'ecran utilisateur, comme Executer ;
+  - boite de progression : etape, octets recus, vitesse, fichiers ecrits,
+    fichier en cours et pourcentage (taille du dernier telechargement du
+    projet comme estimation : codeload n'envoie pas la taille) ; Echap
+    interrompt (apres confirmation) ; les fichiers deja ecrits restent et
+    l'etat devient "incomplet" ;
+  - repertoire deja rempli : Boreal Pascal propose de le mettre a jour
+    (les fichiers de l'archive remplacent ceux du repertoire, les autres
+    fichiers sont gardes) ; Non n'ecrit rien. }
+
+Const
+  MaxProj = 24;
+  PjListName = 'BPPROJET.LST';
+  PjMbUrl = 'https://github.com/gladir/MonsterBook';
+
+Type
+  TDlBytes = Array[0..$7FFFFFF] Of Byte;
+  PDlBytes = ^TDlBytes;
+  TDlHuff = Record
+    Cnt : Array[0..15] Of LongInt;
+    Sym : Array[0..319] Of LongInt;
+    Fast : Array[0..1023] Of LongInt;   { 10 bits suivants -> symbole * 16 + longueur }
+  End;
+
+Var
+  PjName : Array[0..MaxProj - 1] Of String[32];
+  PjUrl : Array[0..MaxProj - 1] Of String[120];
+  PjBranch : Array[0..MaxProj - 1] Of String[40];
+  PjDir : Array[0..MaxProj - 1] Of String[32];
+  PjState : Array[0..MaxProj - 1] Of LongInt;   { 0 jamais, 1 complet, 2 incomplet }
+  PjSha : Array[0..MaxProj - 1] Of String[40];
+  PjDate : Array[0..MaxProj - 1] Of String[16];
+  PjSize, PjFiles : Array[0..MaxProj - 1] Of LongInt;
+  NProj : LongInt;
+
+  { reseau (TCPIP32 et TLS32 chargees a la demande) }
+  DlNetOk : Boolean;
+  DlFInit, DlFSocket, DlFConnect, DlFSend, DlFRecv, DlFClose, DlFErrno, DlFHost : LongInt;
+  DlFTOpen, DlFTSend, DlFTRecv, DlFTClose, DlFTError : LongInt;
+  DlSockReady : Boolean;
+  DlSock, DlConn, DlTls : LongInt;
+  DlBuf : Array[0..16383] Of Byte;
+  DlPos, DlLen : LongInt;
+  DlSBuf : Array[0..1023] Of Byte;
+  DlScheme, DlHost, DlPath, DlErr, DlProxyHost : String;
+  DlPort, DlProxyPort : LongInt;
+
+  { progression }
+  DlAbort, DlFail, DlShow : Boolean;
+  DlProject, DlFrom, DlDest, DlPhase, DlCur : String;
+  DlRecv, DlTotal, DlEstim, DlFiles, DlOutBytes, DlSkip, DlT0, DlLastDraw : LongInt;
+  DlFirstSkip, DlLastDir : String;
+  DlConsec : LongInt;          { fichiers refuses de suite }
+
+  { archive zip lue au fil de l'eau }
+  ZsState, ZsHdrN, ZsNeed, ZsNameLen, ZsExtraLen, ZsMethod, ZsFlags, ZsCrc : LongInt;
+  ZsCSize, ZsUSize, ZsInN, ZsIn, ZsInCap, ZsOut, ZsOutCap, ZsTailN : LongInt;
+  ZsHdr : Array[0..29] Of Byte;
+  ZsTail : Array[0..1023] Of Byte;
+  ZsName, ZsPrefix, ZsSha : String;
+  ZsFirst : Boolean;
+
+  { decompression (deflate) }
+  FlIn, FlOut : PDlBytes;
+  FlInN, FlPos, FlBit, FlBitN, FlPad, FlOutN, FlOutCap : LongInt;
+  FlErr, FlFixOk : Boolean;
+  FlFixL, FlFixD, FlLit, FlDst, FlCl : TDlHuff;
+  DlCrcTab : Array[0..255] Of LongInt;
+  DlCrcOk : Boolean;
+
+Const
+  FlLenBase : Array[0..28] Of LongInt = (3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17,
+    19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258);
+  FlLenExtra : Array[0..28] Of LongInt = (0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1,
+    2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0);
+  FlDistBase : Array[0..29] Of LongInt = (1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33,
+    49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097,
+    6145, 8193, 12289, 16385, 24577);
+  FlDistExtra : Array[0..29] Of LongInt = (0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4,
+    5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13);
+  FlClOrder : Array[0..18] Of LongInt = (16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11,
+    4, 12, 3, 13, 2, 14, 1, 15);
+
+Function DosLoadModule(PObj, CbObj, PName, PHmod : LongInt) : LongInt; External 'DOSCALLS';
+Function DosQueryProcAddr(H, Ord, PName, PPfn : LongInt) : LongInt; External 'DOSCALLS';
+Function DosAllocMem(PPb, Cb, Flag : LongInt) : LongInt; External 'DOSCALLS';
+Function DosFreeMem(Pb : LongInt) : LongInt; External 'DOSCALLS';
+Function DosOpen(PName, PHf, PAction, Cb, Attr, Flags, Mode, PEa : LongInt) : LongInt; External 'DOSCALLS';
+Function DosWrite(H, Buf, Cb, PActual : LongInt) : LongInt; External 'DOSCALLS';
+Function DosClose(H : LongInt) : LongInt; External 'DOSCALLS';
+Function DosCreateDir(PName, PEa : LongInt) : LongInt; External 'DOSCALLS';
+
+{ ---- projets : noms, repertoires, liste BPPROJET.LST ---- }
+
+{ unite du systeme (QSV_BOOT_DRIVE, 3 = C:) }
+Function PjDrive : String;
+Var V : LongInt;
+Begin
+  V := 3;
+  If DosQuerySysInfo(5, 5, LongInt(@V), 4) <> 0 Then V := 3;
+  If (V < 3) Or (V > 26) Then V := 3;
+  PjDrive := Chr(64 + V) + ':';
+End;
+
+Function PjRoot : String;
+Begin
+  PjRoot := PjDrive + '\SOURCE\';
+End;
+
+Function PjDest(I : LongInt) : String;
+Begin
+  PjDest := PjRoot + PjDir[I] + '\';
+End;
+
+{ nom de projet -> nom de repertoire valable (voir l'en-tete de la partie) }
+Function PjDirName(N : String) : String;
+Var K : LongInt; R, U : String; C : Char;
+Begin
+  N := Plain(Trim(N));
+  R := '';
+  For K := 1 To Length(N) Do
+  Begin
+    C := N[K];
+    If C In ['A'..'Z', 'a'..'z', '0'..'9', '-', '_', '.'] Then R := R + C
+    Else If (R <> '') And (R[Length(R)] <> '_') Then R := R + '_';
+  End;
+  While (R <> '') And (R[1] In ['.', '_']) Do Delete(R, 1, 1);
+  If Length(R) > 32 Then R := Copy(R, 1, 32);
+  While (R <> '') And (R[Length(R)] In ['.', '_']) Do Delete(R, Length(R), 1);
+  If R = '' Then R := 'PROJET';
+  U := UpStr(R);
+  K := Pos('.', U);
+  If K > 0 Then U := Copy(U, 1, K - 1);
+  If (U = 'CON') Or (U = 'PRN') Or (U = 'AUX') Or (U = 'NUL') Or (U = 'CLOCK$') Or (U = 'KBD$') Or
+     (U = 'SCREEN$') Or (U = 'MOUSE$') Or
+     ((Length(U) = 4) And ((Copy(U, 1, 3) = 'COM') Or (Copy(U, 1, 3) = 'LPT')) And (U[4] In ['0'..'9'])) Then
+    R := R + '_';
+  PjDirName := R;
+End;
+
+{ nom court (FAT sans noms longs) : 8 caracteres, sans point }
+Function PjShortName(N : String) : String;
+Var K : LongInt; R : String;
+Begin
+  R := '';
+  For K := 1 To Length(N) Do
+    If (N[K] <> '.') And (Length(R) < 8) Then R := R + UpCase(N[K]);
+  If R = '' Then R := 'PROJET';
+  PjShortName := R;
+End;
+
+Function PjFind(N : String) : LongInt;
+Var K : LongInt;
+Begin
+  PjFind := -1;
+  For K := 0 To NProj - 1 Do
+    If UpStr(PjName[K]) = UpStr(Trim(N)) Then
+    Begin
+      PjFind := K;
+      Exit;
+    End;
+End;
+
+{ repertoire deja pris par un autre projet que Skip }
+Function PjDirUsed(D : String; Skip : LongInt) : Boolean;
+Var K : LongInt;
+Begin
+  PjDirUsed := False;
+  For K := 0 To NProj - 1 Do
+    If (K <> Skip) And (UpStr(PjDir[K]) = UpStr(D)) Then PjDirUsed := True;
+  If (Skip <> 0) And (UpStr(D) = 'CHANTAL') Then PjDirUsed := True;
+End;
+
+Procedure PjClearState(I : LongInt);
+Begin
+  PjState[I] := 0; PjSha[I] := ''; PjDate[I] := ''; PjSize[I] := 0; PjFiles[I] := 0;
+End;
+
+Procedure PjSetMonsterBook;
+Begin
+  PjName[0] := 'MonsterBook';
+  PjUrl[0] := PjMbUrl;
+  PjBranch[0] := '';
+  PjDir[0] := 'CHANTAL';
+End;
+
+Function PjListFile : String;
+Begin
+  PjListFile := ExeDir + PjListName;
+End;
+
+Procedure PjLoad;
+Var F : Text; S, Key, V : String; K, Cur : LongInt;
+Begin
+  NProj := 1;
+  PjSetMonsterBook;
+  PjClearState(0);
+  Assign(F, PjListFile);
+  {$I-} Reset(F); {$I+}
+  If IOResult <> 0 Then Exit;
+  Cur := -1;
+  While Not EOF(F) Do
+  Begin
+    ReadLn(F, S);
+    S := Trim(S);
+    If (S = '') Or (S[1] = ';') Then Continue;
+    If (S[1] = '[') And (S[Length(S)] = ']') Then
+    Begin
+      V := Trim(Copy(S, 2, Length(S) - 2));
+      Cur := PjFind(V);
+      If (Cur < 0) And (V <> '') And (NProj < MaxProj) Then
+      Begin
+        Cur := NProj;
+        Inc(NProj);
+        PjName[Cur] := V; PjUrl[Cur] := ''; PjBranch[Cur] := ''; PjDir[Cur] := '';
+        PjClearState(Cur);
+      End;
+      Continue;
+    End;
+    K := Pos('=', S);
+    If (K = 0) Or (Cur < 0) Then Continue;
+    Key := UpStr(Trim(Copy(S, 1, K - 1)));
+    V := Trim(Copy(S, K + 1, 255));
+    If Key = 'ADRESSE' Then PjUrl[Cur] := V
+    Else If Key = 'BRANCHE' Then PjBranch[Cur] := V
+    Else If Key = 'REPERTOIRE' Then PjDir[Cur] := V
+    Else If Key = 'ETAT' Then PjState[Cur] := StrVal(V, 0)
+    Else If Key = 'EMPREINTE' Then PjSha[Cur] := V
+    Else If Key = 'DATE' Then PjDate[Cur] := V
+    Else If Key = 'TAILLE' Then PjSize[Cur] := StrVal(V, 0)
+    Else If Key = 'FICHIERS' Then PjFiles[Cur] := StrVal(V, 0);
+  End;
+  Close(F);
+  { MonsterBook : adresse et repertoire fixes ; projets sans adresse
+    retires ; repertoire recalcule s'il manque ou s'il est deja pris }
+  PjSetMonsterBook;
+  K := 1;
+  While K < NProj Do
+  Begin
+    If PjUrl[K] = '' Then
+    Begin
+      For Cur := K To NProj - 2 Do
+      Begin
+        PjName[Cur] := PjName[Cur + 1]; PjUrl[Cur] := PjUrl[Cur + 1]; PjBranch[Cur] := PjBranch[Cur + 1];
+        PjDir[Cur] := PjDir[Cur + 1]; PjState[Cur] := PjState[Cur + 1]; PjSha[Cur] := PjSha[Cur + 1];
+        PjDate[Cur] := PjDate[Cur + 1]; PjSize[Cur] := PjSize[Cur + 1]; PjFiles[Cur] := PjFiles[Cur + 1];
+      End;
+      Dec(NProj);
+      Continue;
+    End;
+    If (PjDir[K] = '') Or (PjDirName(PjDir[K]) <> PjDir[K]) Or PjDirUsed(PjDir[K], K) Then
+      PjDir[K] := PjDirName(PjName[K]);
+    Inc(K);
+  End;
+End;
+
+Function PjSave : Boolean;
+Var F : Text; K : LongInt;
+Begin
+  PjSave := False;
+  Assign(F, PjListFile);
+  {$I-} Rewrite(F); {$I+}
+  If IOResult <> 0 Then Exit;
+  WriteLn(F, '; Boreal Pascal : projets a telecharger (Fichier, Telecharger des projets)');
+  WriteLn(F, '; Etat : 0 jamais telecharge, 1 complet, 2 incomplet');
+  For K := 0 To NProj - 1 Do
+  Begin
+    WriteLn(F, '');
+    WriteLn(F, '[' + PjName[K] + ']');
+    WriteLn(F, 'Adresse=' + PjUrl[K]);
+    WriteLn(F, 'Branche=' + PjBranch[K]);
+    WriteLn(F, 'Repertoire=' + PjDir[K]);
+    WriteLn(F, 'Etat=' + IStr(PjState[K]));
+    WriteLn(F, 'Empreinte=' + PjSha[K]);
+    WriteLn(F, 'Date=' + PjDate[K]);
+    WriteLn(F, 'Taille=' + IStr(PjSize[K]));
+    WriteLn(F, 'Fichiers=' + IStr(PjFiles[K]));
+  End;
+  {$I-} Close(F); {$I+}
+  PjSave := IOResult = 0;
+End;
+
+{ repertoire qui contient au moins un fichier ou un sous-repertoire }
+Function DirNotEmpty(D : String) : Boolean;
+Var SR : SearchRec;
+Begin
+  DirNotEmpty := False;
+  FindFirst(AddSlash(D) + '*.*', AnyFile, SR);
+  While DosError = 0 Do
+  Begin
+    If (SR.Name <> '.') And (SR.Name <> '..') Then DirNotEmpty := True;
+    FindNext(SR);
+  End;
+End;
+
+Function Dig2(V : LongInt) : String;
+Begin
+  If V < 10 Then Dig2 := '0' + IStr(V) Else Dig2 := IStr(V);
+End;
+
+Function PjNow : String;
+Var Y, M, D, Dw, H, Mi, S, C : Word;
+Begin
+  GetDate(Y, M, D, Dw);
+  GetTime(H, Mi, S, C);
+  PjNow := IStr(Y) + '-' + Dig2(M) + '-' + Dig2(D) + ' ' + Dig2(H) + ':' + Dig2(Mi);
+End;
+
+{ 1 234 567 }
+Function NumSp(V : LongInt) : String;
+Var S, R : String; K : LongInt;
+Begin
+  S := IStr(V); R := '';
+  For K := 1 To Length(S) Do
+  Begin
+    R := R + S[K];
+    If ((Length(S) - K) Mod 3 = 0) And (K < Length(S)) Then R := R + ' ';
+  End;
+  NumSp := R;
+End;
+
+{ 12,3 Mo, 456 Ko, 78 octets }
+Function SizeTxt(V : LongInt) : String;
+Begin
+  If V >= 1048576 Then SizeTxt := IStr(V Div 1048576) + ',' + IStr((V Mod 1048576) * 10 Div 1048576) + ' Mo'
+  Else If V >= 1024 Then SizeTxt := IStr(V Div 1024) + ' Ko'
+  Else SizeTxt := IStr(V) + ' octets';
+End;
+
+Function PjStateText(I : LongInt) : String;
+Begin
+  Case PjState[I] Of
+    1 : PjStateText := Acc('T^el^echarg^e');
+    2 : PjStateText := 'Incomplet';
+  Else
+    If DirExists(PjRoot + PjDir[I]) And DirNotEmpty(PjRoot + PjDir[I]) Then PjStateText := Acc('Pr^esent')
+    Else PjStateText := Acc('Non t^el^echarg^e');
+  End;
+End;
+
+{ ---- adresses ---- }
+
+{ https://github.com/proprietaire/depot[.git][/...] : vrai, et le depot }
+Function GitHubRepo(Url : String; Var Owner, Repo : String) : Boolean;
+Var S : String; K : LongInt;
+Begin
+  GitHubRepo := False;
+  Owner := ''; Repo := '';
+  S := Trim(Url);
+  If UpStr(Copy(S, 1, 8)) = 'HTTPS://' Then Delete(S, 1, 8)
+  Else If UpStr(Copy(S, 1, 7)) = 'HTTP://' Then Delete(S, 1, 7)
+  Else Exit;
+  If UpStr(Copy(S, 1, 4)) = 'WWW.' Then Delete(S, 1, 4);
+  If UpStr(Copy(S, 1, 11)) <> 'GITHUB.COM/' Then Exit;
+  Delete(S, 1, 11);
+  K := Pos('/', S);
+  If K < 2 Then Exit;
+  Owner := Copy(S, 1, K - 1);
+  Delete(S, 1, K);
+  K := Pos('/', S);
+  If K > 0 Then S := Copy(S, 1, K - 1);
+  If UpStr(Copy(S, Length(S) - 3, 4)) = '.GIT' Then Delete(S, Length(S) - 3, 4);
+  Repo := S;
+  GitHubRepo := (Owner <> '') And (Repo <> '');
+End;
+
+{ adresse de l'archive zip a telecharger ('' : pas une archive -> GIT.EXE) }
+Function PjZipUrl(I : LongInt) : String;
+Var O, R, U : String;
+Begin
+  PjZipUrl := '';
+  U := Trim(PjUrl[I]);
+  If GitHubRepo(U, O, R) Then
+  Begin
+    If PjBranch[I] = '' Then PjZipUrl := 'https://github.com/' + O + '/' + R + '/archive/HEAD.zip'
+    Else PjZipUrl := 'https://github.com/' + O + '/' + R + '/archive/refs/heads/' + PjBranch[I] + '.zip';
+  End
+  Else If ((UpStr(Copy(U, 1, 8)) = 'HTTPS://') Or (UpStr(Copy(U, 1, 7)) = 'HTTP://')) And
+          (UpStr(Copy(U, Length(U) - 3, 4)) = '.ZIP') Then PjZipUrl := U;
+End;
+
+{ ---- appels aux DLL chargees a la demande ---- }
+
+{ appel d'un point d'entree (_System : quatre arguments au plus ; ESP
+  remis comme avant, quelle que soit la convention) }
+Function DlCall(F, A1, A2, A3, A4 : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  R := -1;
+  If F <> 0 Then
+    asm
+      push ebx
+      mov ebx,esp
+      mov eax,A4
+      push eax
+      mov eax,A3
+      push eax
+      mov eax,A2
+      push eax
+      mov eax,A1
+      push eax
+      mov eax,F
+      call eax
+      mov esp,ebx
+      pop ebx
+      mov R,eax
+    end;
+  DlCall := R;
+End;
+
+Function DlProc(H : LongInt; N : String) : LongInt;
+Var F : LongInt;
+Begin
+  F := 0;
+  If DosQueryProcAddr(H, 0, Z(N), LongInt(@F)) <> 0 Then F := 0;
+  DlProc := F;
+End;
+
+{ charge TCPIP32 et TLS32 ; faux (DlErr) si le composant Reseau manque }
+Function DlLoadNet : Boolean;
+Var H1, H2 : LongInt;
+Begin
+  DlLoadNet := DlNetOk;
+  If DlNetOk Then Exit;
+  H1 := 0; H2 := 0;
+  If (DosLoadModule(LongInt(@FailBuf), 64, Z('TCPIP32'), LongInt(@H1)) <> 0) Or
+     (DosLoadModule(LongInt(@FailBuf), 64, Z('TLS32'), LongInt(@H2)) <> 0) Then
+  Begin
+    DlErr := Acc('TCPIP32.DLL ou TLS32.DLL est absent : installez le composant R^eseau d''OS2-Zero.');
+    Exit;
+  End;
+  DlFInit := DlProc(H1, 'sock_init'); DlFSocket := DlProc(H1, 'socket');
+  DlFConnect := DlProc(H1, 'connect'); DlFSend := DlProc(H1, 'send');
+  DlFRecv := DlProc(H1, 'recv'); DlFClose := DlProc(H1, 'soclose');
+  DlFErrno := DlProc(H1, 'sock_errno'); DlFHost := DlProc(H1, 'gethostbyname');
+  DlFTOpen := DlProc(H2, 'TLSOPEN'); DlFTSend := DlProc(H2, 'TLSSEND');
+  DlFTRecv := DlProc(H2, 'TLSRECV'); DlFTClose := DlProc(H2, 'TLSCLOSE');
+  DlFTError := DlProc(H2, 'TLSERROR');
+  If (DlFInit = 0) Or (DlFSocket = 0) Or (DlFConnect = 0) Or (DlFSend = 0) Or (DlFRecv = 0) Or
+     (DlFClose = 0) Or (DlFHost = 0) Or (DlFTOpen = 0) Or (DlFTSend = 0) Or (DlFTRecv = 0) Or
+     (DlFTClose = 0) Then
+  Begin
+    DlErr := Acc('TCPIP32.DLL ou TLS32.DLL ne contient pas les fonctions attendues.');
+    Exit;
+  End;
+  DlNetOk := True;
+  DlLoadNet := True;
+End;
+
+{ ---- boite de progression ---- }
+
+Procedure DrawDlBox;
+Var X, Y, W, H, A, P, Sp, Bar, K, Tot : LongInt; S : String;
+Begin
+  W := 64; H := 14;
+  X := (ScrW - W) Div 2; Y := MaxI(1, (ScrH - H) Div 2 - 1);
+  A := Pal[clDlg];
+  FillR(X, Y, X + W - 1, Y + H - 1, ' ', A);
+  Frame(X, Y, X + W - 1, Y + H - 1, Pal[clDlgFrame], True);
+  FrameTitle(X, X + W - 1, Y, Acc('T^el^echargement'), Pal[clDlgFrame]);
+  Shadow(X, Y, X + W - 1, Y + H - 1);
+  PutS(X + 3, Y + 2, Acc('Projet      : ') + Copy(DlProject, 1, 44), A);
+  PutS(X + 3, Y + 3, Acc('Depuis      : ') + Copy(DlFrom, 1, 44), A);
+  PutS(X + 3, Y + 4, Acc('Vers        : ') + Copy(DlDest, 1, 44), A);
+  PutS(X + 3, Y + 5, Copy(DlPhase, 1, W - 6), (A And $F0) Or $01);
+  { barre : taille annoncee, sinon celle du dernier telechargement }
+  Tot := DlTotal;
+  If Tot <= 0 Then Tot := DlEstim;
+  Bar := W - 14;
+  FillR(X + 3, Y + 7, X + 3 + Bar - 1, Y + 7, #176, (A And $F0) Or $08);
+  If Tot > 0 Then
+  Begin
+    If DlRecv >= Tot Then P := 100 Else P := (DlRecv Div 1024) * 100 Div MaxI(1, Tot Div 1024);
+    K := Bar * P Div 100;
+    If K > 0 Then FillR(X + 3, Y + 7, X + 3 + K - 1, Y + 7, #219, (A And $F0) Or $01);
+    S := IStr(P) + ' %';
+    If DlTotal <= 0 Then S := '~' + S;
+    PutS(X + 4 + Bar, Y + 7, PadR(S, 7), A);
+  End
+  Else If DlRecv > 0 Then
+  Begin
+    { taille inconnue : un bloc qui avance avec les octets recus }
+    K := (DlRecv Div 32768) Mod (Bar - 6);
+    FillR(X + 3 + K, Y + 7, X + 3 + K + 5, Y + 7, #219, (A And $F0) Or $01);
+  End;
+  Sp := 0;
+  K := KTicks - DlT0;
+  If K > 500 Then Sp := (DlRecv Div 1024) * 1000 Div K;
+  S := Acc('Re^cu       : ') + SizeTxt(DlRecv);
+  If Sp > 0 Then S := S + '   (' + IStr(Sp) + ' Ko/s)';
+  PutS(X + 3, Y + 8, PadR(S, W - 6), A);
+  PutS(X + 3, Y + 9, PadR(Acc('Fichiers    : ') + NumSp(DlFiles) + ' (' + SizeTxt(DlOutBytes) + ')', W - 6), A);
+  S := DlCur;
+  If Length(S) > 44 Then S := '...' + Copy(S, Length(S) - 40, 41);
+  PutS(X + 3, Y + 10, PadR('En cours    : ' + S, W - 6), A);
+  PutS(X + 3, Y + 12, Acc('^Echap : interrompre'), (A And $F0) Or $08);
+End;
+
+{ redessine (au plus 4 fois par seconde, ou tout de suite si Now) et lit
+  Echap ; rend vrai si l'utilisateur interrompt }
+Procedure DlTick(Now : Boolean);
+Var E : TEvent;
+Begin
+  If Not DlShow Then Exit;
+  If Not Now And (KTicks - DlLastDraw < 250) Then Exit;
+  DlLastDraw := KTicks;
+  While PeekEvent(E) Do
+    If (E.What = evKey) And ((E.Key = kbEsc) Or (E.Key = 3)) Then
+    Begin
+      If MsgBox(Acc('Interrompre le t^el^echargement ? Les fichiers d^ej^a ^ecrits restent sur le disque.'),
+                Acc('T^el^echargement'), mbYesNo) = cmYes Then DlAbort := True;
+    End;
+  PeekScreen;
+  DrawDlBox;
+  CurOn := False;
+  Flush;
+End;
+
+Procedure DlSetPhase(S : String);
+Begin
+  DlPhase := S;
+  DlTick(True);
+End;
+
+{ ---- ecriture des fichiers ---- }
+
+{ cree D (C:\A\B\C) et ses parents ; rend le code de la derniere creation }
+Function DlMakeDirs(D : String) : LongInt;
+Var K, R : LongInt;
+Begin
+  R := 0;
+  While (Length(D) > 3) And (D[Length(D)] = '\') Do Delete(D, Length(D), 1);
+  DlMakeDirs := 0;
+  If D = DlLastDir Then Exit;
+  For K := 4 To Length(D) Do
+    If D[K] = '\' Then
+      If Not DirExists(Copy(D, 1, K - 1)) Then R := DosCreateDir(Z(Copy(D, 1, K - 1)), 0);
+  If Not DirExists(D) Then R := DosCreateDir(Z(D), 0);
+  If DirExists(D) Then R := 0 Else If R = 0 Then R := 3;
+  If R = 0 Then DlLastDir := D;
+  DlMakeDirs := R;
+End;
+
+{ fichier refuse ; 50 de suite : arret (disque plein, volume en lecture
+  seule, disque virtuel du CD en direct limite a 128 fichiers...) }
+Procedure DlSkipped(N, Why : String);
+Begin
+  Inc(DlSkip);
+  If DlFirstSkip = '' Then DlFirstSkip := N + ' (' + Why + ')';
+  Inc(DlConsec);
+  If (DlConsec >= 50) And Not DlFail Then
+  Begin
+    DlErr := Acc('50 fichiers de suite n''ont pas pu ^etre ^ecrits (dernier : ') + Copy(N, 1, 40) + ', ' + Why +
+             Acc(') : disque plein, volume en lecture seule ou disque virtuel du CD (128 fichiers) ?');
+    DlFail := True;
+  End;
+End;
+
+{ nom de l'archive (UTF-8, /) -> chemin local sous DlDest ; '' si refuse }
+Function ZsLocal(N : String) : String;
+Var K, C, C2 : LongInt; R, Part : String; Ok : Boolean;
+Begin
+  ZsLocal := '';
+  If (ZsPrefix <> '') And (Copy(N, 1, Length(ZsPrefix)) = ZsPrefix) Then Delete(N, 1, Length(ZsPrefix));
+  If N = '' Then Exit;
+  If (N[1] = '/') Or (N[1] = '\') Or (Pos(':', N) > 0) Then Exit;
+  R := ''; Part := '';
+  Ok := True;
+  K := 1;
+  While K <= Length(N) Do
+  Begin
+    C := Ord(N[K]);
+    If (C = Ord('/')) Or (C = Ord('\')) Then
+    Begin
+      If (Part = '..') Or (Part = '.') Then Ok := False;
+      If Part <> '' Then R := R + Part + '\';
+      Part := '';
+    End
+    Else If (C >= $C0) And (K < Length(N)) Then
+    Begin
+      C2 := ((C And $1F) Shl 6) Or (Ord(N[K + 1]) And $3F);
+      Inc(K);
+      While (K < Length(N)) And (Ord(N[K + 1]) >= $80) And (Ord(N[K + 1]) < $C0) Do Inc(K);
+      Case C2 Of
+        $E9 : Part := Part + Chr(130);
+        $E8 : Part := Part + Chr(138);
+        $EA : Part := Part + Chr(136);
+        $E0 : Part := Part + Chr(133);
+        $E7 : Part := Part + Chr(135);
+        $F4 : Part := Part + Chr(147);
+        $EE : Part := Part + Chr(140);
+        $FB : Part := Part + Chr(150);
+        $F9 : Part := Part + Chr(151);
+        $C9 : Part := Part + Chr(144);
+      Else
+        Part := Part + '_';
+      End;
+    End
+    Else If (C < 32) Or (C >= $80) Or (Chr(C) In ['*', '?', '"', '<', '>', '|']) Then Part := Part + '_'
+    Else Part := Part + Chr(C);
+    Inc(K);
+  End;
+  If (Part = '..') Or (Part = '.') Then Ok := False;
+  If Not Ok Then Exit;
+  R := R + Part;
+  If R = '' Then Exit;
+  ZsLocal := DlDest + R;
+End;
+
+{ ---- decompression deflate (memoire -> memoire, taille connue) ---- }
+
+Procedure FlBuild(Var H : TDlHuff; Var Lens : Array Of LongInt; N : LongInt);
+Var Offs, Next : Array[0..16] Of LongInt; I, L, Code, Rev, K, J : LongInt;
+Begin
+  For I := 0 To 15 Do H.Cnt[I] := 0;
+  For I := 0 To N - 1 Do Inc(H.Cnt[Lens[I] And 15]);
+  H.Cnt[0] := 0;
+  Offs[1] := 0;
+  For I := 1 To 14 Do Offs[I + 1] := Offs[I] + H.Cnt[I];
+  For I := 0 To N - 1 Do
+    If Lens[I] <> 0 Then
+    Begin
+      H.Sym[Offs[Lens[I]]] := I;
+      Inc(Offs[Lens[I]]);
+    End;
+  { codes canoniques ; table rapide pour les codes de 10 bits au plus
+    (le code est lu bit par bit, poids fort d'abord : il est retourne) }
+  For I := 0 To 1023 Do H.Fast[I] := 0;
+  Code := 0;
+  Next[0] := 0;
+  For L := 1 To 15 Do
+  Begin
+    Code := (Code + H.Cnt[L - 1]) Shl 1;
+    Next[L] := Code;
+  End;
+  For I := 0 To N - 1 Do
+  Begin
+    L := Lens[I];
+    If L = 0 Then Continue;
+    Code := Next[L];
+    Inc(Next[L]);
+    If L <= 10 Then
+    Begin
+      Rev := 0;
+      For K := 0 To L - 1 Do
+        If (Code And (1 Shl K)) <> 0 Then Rev := Rev Or (1 Shl (L - 1 - K));
+      J := Rev;
+      While J < 1024 Do
+      Begin
+        H.Fast[J] := I * 16 + L;
+        J := J + (1 Shl L);
+      End;
+    End;
+  End;
+End;
+
+{ au moins N bits (16 au plus) dans FlBit ; zeros apres la fin }
+Procedure FlNeed(N : LongInt);
+Begin
+  While FlBitN < N Do
+  Begin
+    If FlPos < FlInN Then FlBit := FlBit Or (FlIn^[FlPos] Shl FlBitN)
+    Else Inc(FlPad);
+    Inc(FlPos);
+    FlBitN := FlBitN + 8;
+  End;
+End;
+
+Function FlBits(N : LongInt) : LongInt;
+Begin
+  If N = 0 Then
+  Begin
+    FlBits := 0;
+    Exit;
+  End;
+  FlNeed(N);
+  FlBits := FlBit And ((1 Shl N) - 1);
+  FlBit := FlBit Shr N;
+  FlBitN := FlBitN - N;
+End;
+
+Function FlDecode(Var H : TDlHuff) : LongInt;
+Var E, L, Code, First, Index, Len, C : LongInt;
+Begin
+  FlNeed(10);
+  E := H.Fast[FlBit And 1023];
+  If E <> 0 Then
+  Begin
+    L := E And 15;
+    FlBit := FlBit Shr L;
+    FlBitN := FlBitN - L;
+    FlDecode := E Shr 4;
+    Exit;
+  End;
+  Code := 0; First := 0; Index := 0;
+  For Len := 1 To 15 Do
+  Begin
+    FlNeed(1);
+    Code := Code Or (FlBit And 1);
+    FlBit := FlBit Shr 1;
+    Dec(FlBitN);
+    C := H.Cnt[Len];
+    If Code - C < First Then
+    Begin
+      FlDecode := H.Sym[Index + (Code - First)];
+      Exit;
+    End;
+    Index := Index + C;
+    First := (First + C) Shl 1;
+    Code := Code Shl 1;
+  End;
+  FlErr := True;
+  FlDecode := -1;
+End;
+
+Procedure FlFixed;
+Var L : Array[0..287] Of LongInt; I : LongInt;
+Begin
+  For I := 0 To 143 Do L[I] := 8;
+  For I := 144 To 255 Do L[I] := 9;
+  For I := 256 To 279 Do L[I] := 7;
+  For I := 280 To 287 Do L[I] := 8;
+  FlBuild(FlFixL, L, 288);
+  For I := 0 To 29 Do L[I] := 5;
+  FlBuild(FlFixD, L, 30);
+  FlFixOk := True;
+End;
+
+Function FlCodes(Var Lit, Dst : TDlHuff) : Boolean;
+Var S, Len, D, K : LongInt;
+Begin
+  FlCodes := False;
+  Repeat
+    S := FlDecode(Lit);
+    If (S < 0) Or (FlPad > 8) Then Exit;
+    If S < 256 Then
+    Begin
+      If FlOutN >= FlOutCap Then Exit;
+      FlOut^[FlOutN] := S;
+      Inc(FlOutN);
+    End
+    Else If S > 256 Then
+    Begin
+      S := S - 257;
+      If S > 28 Then Exit;
+      Len := FlLenBase[S] + FlBits(FlLenExtra[S]);
+      D := FlDecode(Dst);
+      If (D < 0) Or (D > 29) Then Exit;
+      D := FlDistBase[D] + FlBits(FlDistExtra[D]);
+      If (D > FlOutN) Or (FlOutN + Len > FlOutCap) Then Exit;
+      For K := 0 To Len - 1 Do FlOut^[FlOutN + K] := FlOut^[FlOutN - D + K];
+      FlOutN := FlOutN + Len;
+    End;
+  Until S = 256;
+  FlCodes := Not FlErr;
+End;
+
+Function FlDynamic : Boolean;
+Var L : Array[0..319] Of LongInt; NL, ND, NC, I, S, Prev, R : LongInt;
+Begin
+  FlDynamic := False;
+  NL := FlBits(5) + 257; ND := FlBits(5) + 1; NC := FlBits(4) + 4;
+  If (NL > 286) Or (ND > 30) Then Exit;
+  For I := 0 To 18 Do L[I] := 0;
+  For I := 0 To NC - 1 Do L[FlClOrder[I]] := FlBits(3);
+  FlBuild(FlCl, L, 19);
+  I := 0;
+  While I < NL + ND Do
+  Begin
+    S := FlDecode(FlCl);
+    If (S < 0) Or (FlPad > 8) Then Exit;
+    If S < 16 Then
+    Begin
+      L[I] := S;
+      Inc(I);
+    End
+    Else
+    Begin
+      Prev := 0;
+      If S = 16 Then
+      Begin
+        If I = 0 Then Exit;
+        Prev := L[I - 1];
+        R := 3 + FlBits(2);
+      End
+      Else If S = 17 Then R := 3 + FlBits(3)
+      Else R := 11 + FlBits(7);
+      If I + R > NL + ND Then Exit;
+      While R > 0 Do
+      Begin
+        L[I] := Prev;
+        Inc(I);
+        Dec(R);
+      End;
+    End;
+  End;
+  FlBuild(FlLit, L, NL);
+  For I := 0 To ND - 1 Do L[I] := L[NL + I];
+  FlBuild(FlDst, L, ND);
+  FlDynamic := Not FlErr;
+End;
+
+{ flux deflate brut (InN octets en InP) -> exactement OutN octets en OutP }
+Function DlInflate(InP, InN, OutP, OutN : LongInt) : Boolean;
+Var Fin, Typ, Len, NLen, I : LongInt;
+Begin
+  DlInflate := False;
+  FlIn := Pointer(InP); FlInN := InN; FlPos := 0;
+  FlBit := 0; FlBitN := 0; FlPad := 0; FlErr := False;
+  FlOut := Pointer(OutP); FlOutN := 0; FlOutCap := OutN;
+  If Not FlFixOk Then FlFixed;
+  Repeat
+    Fin := FlBits(1);
+    Typ := FlBits(2);
+    Case Typ Of
+      0 :
+        Begin
+          { bloc stocke : bits restants de l'octet ignores }
+          Dummy := FlBits(FlBitN And 7);
+          Len := FlBits(16);
+          NLen := FlBits(16);
+          If ((Len Xor NLen) And $FFFF) <> $FFFF Then Exit;
+          If FlOutN + Len > FlOutCap Then Exit;
+          For I := 1 To Len Do
+          Begin
+            FlOut^[FlOutN] := FlBits(8);
+            Inc(FlOutN);
+          End;
+        End;
+      1 : If Not FlCodes(FlFixL, FlFixD) Then Exit;
+      2 :
+        Begin
+          If Not FlDynamic Then Exit;
+          If Not FlCodes(FlLit, FlDst) Then Exit;
+        End;
+    Else
+      Exit;
+    End;
+    If FlErr Or (FlPad > 8) Then Exit;
+  Until Fin = 1;
+  DlInflate := FlOutN = OutN;
+End;
+
+Procedure DlCrcInit;
+Var I, J, C : LongInt;
+Begin
+  For I := 0 To 255 Do
+  Begin
+    C := I;
+    For J := 0 To 7 Do
+      If (C And 1) <> 0 Then C := LongInt($EDB88320) Xor (C Shr 1)
+      Else C := C Shr 1;
+    DlCrcTab[I] := C;
+  End;
+  DlCrcOk := True;
+End;
+
+Function DlCrc32(P, N : LongInt) : LongInt;
+Var C, I : LongInt; B : PDlBytes;
+Begin
+  If Not DlCrcOk Then DlCrcInit;
+  B := Pointer(P);
+  C := LongInt($FFFFFFFF);
+  For I := 0 To N - 1 Do C := DlCrcTab[(C Xor B^[I]) And 255] Xor (C Shr 8);
+  DlCrc32 := Not C;
+End;
+
+{ ---- archive zip au fil de l'eau ---- }
+
+{ tampon d'au moins N octets (DosAllocMem ; agrandi au besoin) }
+Function DlEnsure(Var P, Cap : LongInt; N : LongInt) : Boolean;
+Var Q : LongInt;
+Begin
+  DlEnsure := True;
+  If (P <> 0) And (Cap >= N) Then Exit;
+  If P <> 0 Then Dummy := DosFreeMem(P);
+  P := 0; Cap := 0;
+  Q := 0;
+  If N < 65536 Then N := 65536;
+  N := (N + 65535) And Not 65535;
+  If DosAllocMem(LongInt(@Q), N, $13) <> 0 Then
+  Begin
+    DlEnsure := False;
+    Exit;
+  End;
+  P := Q; Cap := N;
+End;
+
+Procedure ZsReset;
+Begin
+  ZsState := 0; ZsHdrN := 0; ZsNeed := 0; ZsInN := 0; ZsTailN := 0;
+  ZsName := ''; ZsPrefix := ''; ZsSha := ''; ZsFirst := True;
+End;
+
+Procedure ZsFreeBufs;
+Begin
+  If ZsIn <> 0 Then Dummy := DosFreeMem(ZsIn);
+  If ZsOut <> 0 Then Dummy := DosFreeMem(ZsOut);
+  ZsIn := 0; ZsInCap := 0; ZsOut := 0; ZsOutCap := 0;
+End;
+
+Function ZsW(K : LongInt) : LongInt;
+Begin
+  ZsW := ZsHdr[K] Or (ZsHdr[K + 1] Shl 8);
+End;
+
+Function ZsL(K : LongInt) : LongInt;
+Begin
+  ZsL := ZsHdr[K] Or (ZsHdr[K + 1] Shl 8) Or (ZsHdr[K + 2] Shl 16) Or (ZsHdr[K + 3] Shl 24);
+End;
+
+{ une entree complete (en-tete lu, donnees dans ZsIn) : l'ecrire }
+Procedure ZsEntry;
+Var Loc, Shown : String; P, N, H, Act, W, R, K : LongInt;
+Begin
+  { premier element : repertoire DEPOT-BRANCHE/ de GitHub, retire des chemins }
+  If ZsFirst Then
+  Begin
+    ZsFirst := False;
+    K := Pos('/', ZsName);
+    If (K = Length(ZsName)) And (K > 1) Then
+    Begin
+      ZsPrefix := ZsName;
+      Exit;
+    End;
+  End;
+  Shown := ZsName;
+  If (ZsPrefix <> '') And (Copy(Shown, 1, Length(ZsPrefix)) = ZsPrefix) Then Delete(Shown, 1, Length(ZsPrefix));
+  If Shown = '' Then Exit;
+  Loc := ZsLocal(ZsName);
+  If Loc = '' Then
+  Begin
+    DlSkipped(Shown, Acc('chemin refus^e'));
+    Exit;
+  End;
+  DlCur := Copy(Loc, Length(DlDest) + 1, 255);
+  If ZsName[Length(ZsName)] = '/' Then
+  Begin
+    R := DlMakeDirs(Loc);
+    If R <> 0 Then DlSkipped(Shown, 'erreur ' + IStr(R));
+    Exit;
+  End;
+  If (ZsFlags And 1) <> 0 Then
+  Begin
+    DlSkipped(Shown, Acc('chiffr^e'));
+    Exit;
+  End;
+  If ZsMethod = 0 Then
+  Begin
+    P := ZsIn; N := ZsCSize;
+  End
+  Else If ZsMethod = 8 Then
+  Begin
+    If Not DlEnsure(ZsOut, ZsOutCap, ZsUSize + 1) Then
+    Begin
+      DlSkipped(Shown, Acc('m^emoire insuffisante'));
+      Exit;
+    End;
+    If Not DlInflate(ZsIn, ZsCSize, ZsOut, ZsUSize) Then
+    Begin
+      DlSkipped(Shown, Acc('donn^ees compress^ees non valables'));
+      Exit;
+    End;
+    P := ZsOut; N := ZsUSize;
+  End
+  Else
+  Begin
+    DlSkipped(Shown, Acc('m^ethode ') + IStr(ZsMethod) + ' non prise en charge');
+    Exit;
+  End;
+  If (N > 0) And (P = 0) Then
+  Begin
+    DlSkipped(Shown, Acc('m^emoire insuffisante'));
+    Exit;
+  End;
+  If (N > 0) And (DlCrc32(P, N) <> ZsCrc) Then
+  Begin
+    DlSkipped(Shown, 'CRC-32');
+    Exit;
+  End;
+  R := DlMakeDirs(DirOf(Loc));
+  If R <> 0 Then
+  Begin
+    DlSkipped(Shown, 'erreur ' + IStr(R));
+    Exit;
+  End;
+  H := 0; Act := 0;
+  R := DosOpen(Z(Loc), LongInt(@H), LongInt(@Act), 0, 0, $12, $41, 0);
+  If R <> 0 Then
+  Begin
+    DlSkipped(Shown, 'erreur ' + IStr(R));
+    Exit;
+  End;
+  W := 0;
+  If N > 0 Then R := DosWrite(H, P, N, LongInt(@W)) Else R := 0;
+  Dummy := DosClose(H);
+  If (R <> 0) Or (W <> N) Then
+  Begin
+    If R = 112 Then
+    Begin
+      DlErr := Acc('Disque plein : ') + Loc;
+      DlFail := True;
+    End;
+    DlSkipped(Shown, 'erreur ' + IStr(R));
+    Exit;
+  End;
+  Inc(DlFiles);
+  DlConsec := 0;
+  DlOutBytes := DlOutBytes + N;
+End;
+
+{ octets du corps HTTP -> automate de l'archive }
+Procedure ZsFeed(P, N : LongInt);
+Var B, Q : PDlBytes; K, T : LongInt;
+Begin
+  B := Pointer(P);
+  K := 0;
+  While (K < N) And Not DlFail And Not DlAbort Do
+    Case ZsState Of
+      0 :
+        Begin
+          { en-tete local : 30 octets }
+          ZsHdr[ZsHdrN] := B^[K];
+          Inc(ZsHdrN); Inc(K);
+          If ZsHdrN = 4 Then
+            If (ZsHdr[0] <> $50) Or (ZsHdr[1] <> $4B) Then
+            Begin
+              DlErr := Acc('La r^eponse n''est pas une archive zip.');
+              DlFail := True;
+            End
+            Else If (ZsHdr[2] = 1) Or (ZsHdr[2] = 5) Then
+            Begin
+              { repertoire central : la fin de l'archive est gardee }
+              For T := 0 To 3 Do ZsTail[T] := ZsHdr[T];
+              ZsTailN := 4;
+              ZsState := 3;
+            End
+            Else If ZsHdr[2] <> 3 Then
+            Begin
+              DlErr := Acc('Archive zip non valable.');
+              DlFail := True;
+            End;
+          If (ZsState = 0) And (ZsHdrN = 30) Then
+          Begin
+            ZsFlags := ZsW(6); ZsMethod := ZsW(8); ZsCrc := ZsL(14);
+            ZsCSize := ZsL(18); ZsUSize := ZsL(22);
+            ZsNameLen := ZsW(26); ZsExtraLen := ZsW(28);
+            If (ZsFlags And 8) <> 0 Then
+            Begin
+              DlErr := Acc('Archive avec descripteurs de donn^ees : non prise en charge.');
+              DlFail := True;
+            End
+            Else If (ZsCSize < 0) Or (ZsUSize < 0) Or (ZsCSize = LongInt($FFFFFFFF)) Then
+            Begin
+              DlErr := Acc('Archive ZIP64 : non prise en charge.');
+              DlFail := True;
+            End;
+            ZsName := '';
+            ZsNeed := ZsNameLen + ZsExtraLen;
+            ZsState := 1;
+            ZsHdrN := 0;
+          End;
+        End;
+      1 :
+        Begin
+          { nom puis champ supplementaire }
+          While (K < N) And (ZsNeed > 0) Do
+          Begin
+            If (ZsNameLen + ZsExtraLen - ZsNeed < ZsNameLen) And (Length(ZsName) < 255) Then
+              ZsName := ZsName + Chr(B^[K]);
+            Inc(K); Dec(ZsNeed);
+          End;
+          If ZsNeed = 0 Then
+          Begin
+            ZsInN := 0;
+            If ZsCSize > 0 Then
+            Begin
+              If Not DlEnsure(ZsIn, ZsInCap, ZsCSize) Then
+              Begin
+                DlErr := Acc('M^emoire insuffisante pour ') + ZsName;
+                DlFail := True;
+              End;
+              ZsState := 2;
+            End
+            Else
+            Begin
+              ZsEntry;
+              ZsState := 0;
+            End;
+          End;
+        End;
+      2 :
+        Begin
+          { donnees de l'entree }
+          T := MinI(N - K, ZsCSize - ZsInN);
+          Q := Pointer(ZsIn);
+          Move(B^[K], Q^[ZsInN], T);
+          K := K + T; ZsInN := ZsInN + T;
+          If ZsInN >= ZsCSize Then
+          Begin
+            ZsEntry;
+            ZsState := 0;
+            DlTick(False);
+          End;
+        End;
+      3 :
+        Begin
+          { repertoire central et fin : les 1024 derniers octets }
+          If ZsTailN >= 1024 Then
+          Begin
+            Move(ZsTail[512], ZsTail[0], 512);
+            ZsTailN := 512;
+          End;
+          ZsTail[ZsTailN] := B^[K];
+          Inc(ZsTailN); Inc(K);
+        End;
+    End;
+End;
+
+{ fin de l'archive : commentaire de PK 5 6 (empreinte du commit chez GitHub) }
+Procedure ZsFinish;
+Var K, J, CL : LongInt; S : String;
+Begin
+  ZsSha := '';
+  K := ZsTailN - 22;
+  While K >= 0 Do
+  Begin
+    If (ZsTail[K] = $50) And (ZsTail[K + 1] = $4B) And (ZsTail[K + 2] = 5) And (ZsTail[K + 3] = 6) Then
+    Begin
+      CL := ZsTail[K + 20] Or (ZsTail[K + 21] Shl 8);
+      S := '';
+      For J := 0 To MinI(CL, 40) - 1 Do
+        If K + 22 + J < ZsTailN Then S := S + Chr(ZsTail[K + 22 + J]);
+      If (Length(S) = 40) And (Pos(' ', S) = 0) Then ZsSha := S;
+      Exit;
+    End;
+    Dec(K);
+  End;
+End;
+
+{ ---- HTTP/1.1 (https par TLS32) ---- }
+
+Function DlSplitUrl(Url : String) : Boolean;
+Var K : LongInt; Rest : String;
+Begin
+  DlSplitUrl := False;
+  K := Pos('://', Url);
+  If K = 0 Then Exit;
+  DlScheme := UpStr(Copy(Url, 1, K - 1));
+  Rest := Copy(Url, K + 3, 255);
+  K := Pos('/', Rest);
+  If K = 0 Then
+  Begin
+    DlHost := Rest; DlPath := '/';
+  End
+  Else
+  Begin
+    DlHost := Copy(Rest, 1, K - 1); DlPath := Copy(Rest, K, 255);
+  End;
+  If DlScheme = 'HTTPS' Then DlPort := 443 Else DlPort := 80;
+  K := Pos(':', DlHost);
+  If K > 0 Then
+  Begin
+    DlPort := StrVal(Copy(DlHost, K + 1, 6), DlPort);
+    DlHost := Copy(DlHost, 1, K - 1);
+  End;
+  DlSplitUrl := (DlHost <> '') And ((DlScheme = 'HTTP') Or (DlScheme = 'HTTPS'));
+End;
+
+{ proxy : HTTPS_PROXY ou HTTP_PROXY (hote:port, http://hote:port/) }
+Procedure DlReadProxy;
+Var S : String; K : LongInt;
+Begin
+  DlProxyHost := ''; DlProxyPort := 0;
+  S := Trim(GetEnv('HTTPS_PROXY'));
+  If S = '' Then S := Trim(GetEnv('https_proxy'));
+  If S = '' Then S := Trim(GetEnv('HTTP_PROXY'));
+  If S = '' Then S := Trim(GetEnv('http_proxy'));
+  If S = '' Then Exit;
+  K := Pos('://', S);
+  If K > 0 Then Delete(S, 1, K + 2);
+  K := Pos('@', S);
+  If K > 0 Then Delete(S, 1, K);
+  K := Pos('/', S);
+  If K > 0 Then S := Copy(S, 1, K - 1);
+  K := Pos(':', S);
+  If K > 0 Then
+  Begin
+    DlProxyPort := StrVal(Copy(S, K + 1, 6), 0);
+    DlProxyHost := Copy(S, 1, K - 1);
+  End
+  Else
+  Begin
+    DlProxyHost := S; DlProxyPort := 80;
+  End;
+  If DlProxyPort <= 0 Then DlProxyHost := '';
+End;
+
+Procedure DlClose;
+Begin
+  If DlConn <> 0 Then
+  Begin
+    If DlTls <> 0 Then Dummy := DlCall(DlFTClose, 1, 0, 0, 0);
+    Dummy := DlCall(DlFClose, DlSock, 0, 0, 0);
+  End;
+  DlConn := 0; DlTls := 0; DlPos := 0; DlLen := 0;
+End;
+
+Function DlSendBuf(P, N : LongInt) : Boolean;
+Begin
+  If DlTls <> 0 Then DlSendBuf := DlCall(DlFTSend, 1, P, N, 0) = N
+  Else DlSendBuf := DlCall(DlFSend, DlSock, P, N, 0) = N;
+End;
+
+Function DlSendStr(S : String) : Boolean;
+Var K : LongInt;
+Begin
+  For K := 1 To Length(S) Do DlSBuf[K - 1] := Ord(S[K]);
+  DlSendStr := DlSendBuf(LongInt(@DlSBuf), Length(S));
+End;
+
+{ bloc suivant de la connexion ; faux a la fermeture }
+Function DlFill : Boolean;
+Begin
+  DlPos := 0;
+  If DlTls <> 0 Then DlLen := DlCall(DlFTRecv, 1, LongInt(@DlBuf), SizeOf(DlBuf), 0)
+  Else DlLen := DlCall(DlFRecv, DlSock, LongInt(@DlBuf), SizeOf(DlBuf), 0);
+  If DlLen < 0 Then DlLen := 0;
+  DlFill := DlLen > 0;
+End;
+
+Function DlGetLine(Var S : String) : Boolean;
+Var C : LongInt;
+Begin
+  DlGetLine := False;
+  S := '';
+  Repeat
+    If DlPos >= DlLen Then If Not DlFill Then Exit;
+    C := DlBuf[DlPos];
+    Inc(DlPos);
+    If C = 10 Then
+    Begin
+      DlGetLine := True;
+      Exit;
+    End;
+    If (C <> 13) And (Length(S) < 255) Then S := S + Chr(C);
+  Until False;
+End;
+
+{ connexion a DlHost:DlPort (ou au proxy), tunnel CONNECT, TLS }
+Function DlOpen : Boolean;
+Var Ad : Array[0..15] Of Byte; Ip : Array[0..3] Of LongInt; K, R, P, St, Port, N, V : LongInt;
+    Host, Line : String; B : Array[0..259] Of Byte; Num : Boolean;
+Begin
+  DlOpen := False;
+  DlClose;
+  If Not DlSockReady Then
+  Begin
+    If DlCall(DlFInit, 0, 0, 0, 0) <> 0 Then
+    Begin
+      DlErr := Acc('Le r^eseau n''est pas disponible (carte r^eseau, DHCP : voir IFCONFIG).');
+      Exit;
+    End;
+    DlSockReady := True;
+    { sock_init charge le pilote de la carte (E1000.DLL...) : le noyau
+      ecrit alors sur la console, l'ecran sera redessine en entier }
+    Invalidate;
+  End;
+  Host := DlHost; Port := DlPort;
+  If DlProxyHost <> '' Then
+  Begin
+    Host := DlProxyHost; Port := DlProxyPort;
+  End;
+  { adresse : chiffres a.b.c.d ou gethostbyname }
+  Num := Host <> '';
+  For K := 1 To Length(Host) Do If Not (Host[K] In ['0'..'9', '.']) Then Num := False;
+  If Num Then
+  Begin
+    N := 0; V := 0;
+    For K := 1 To Length(Host) Do
+      If Host[K] = '.' Then
+      Begin
+        If N < 4 Then Ip[N] := V And 255;
+        Inc(N); V := 0;
+      End
+      Else V := V * 10 + Ord(Host[K]) - 48;
+    If N <> 3 Then Num := False;
+    Ip[3] := V And 255;
+  End;
+  If Not Num Then
+  Begin
+    R := DlCall(DlFHost, Z(Host), 0, 0, 0);
+    P := 0;
+    If R <> 0 Then P := RdL(RdL(R + 16));
+    If (R = 0) Or (P = 0) Then
+    Begin
+      DlErr := Acc('H^ote inconnu : ') + Host + Acc(' (serveur de noms injoignable ?).');
+      Exit;
+    End;
+    For K := 0 To 3 Do Ip[K] := RdB(P + K);
+  End;
+  For K := 0 To 15 Do Ad[K] := 0;
+  Ad[0] := 16; Ad[1] := 2; Ad[2] := Port Shr 8; Ad[3] := Port And 255;
+  For K := 0 To 3 Do Ad[4 + K] := Ip[K];
+  DlSock := DlCall(DlFSocket, 2, 1, 0, 0);
+  If DlSock < 0 Then
+  Begin
+    DlErr := Acc('Impossible de cr^eer une connexion (socket).');
+    Exit;
+  End;
+  If DlCall(DlFConnect, DlSock, LongInt(@Ad), 16, 0) <> 0 Then
+  Begin
+    R := DlCall(DlFErrno, 0, 0, 0, 0);
+    DlErr := Acc('Connexion impossible ^a ') + Host + ':' + IStr(Port) + ' (erreur ' + IStr(R) + ').';
+    Dummy := DlCall(DlFClose, DlSock, 0, 0, 0);
+    Exit;
+  End;
+  DlConn := 1; DlTls := 0; DlPos := 0; DlLen := 0;
+  If DlScheme = 'HTTPS' Then
+  Begin
+    If DlProxyHost <> '' Then
+    Begin
+      If Not DlSendStr('CONNECT ' + DlHost + ':' + IStr(DlPort) + ' HTTP/1.1' + #13#10 + 'Host: ' + DlHost + ':' +
+                       IStr(DlPort) + #13#10#13#10) Then
+      Begin
+        DlErr := Acc('Le proxy ne r^epond pas.');
+        DlClose;
+        Exit;
+      End;
+      St := 0;
+      Repeat
+        If Not DlGetLine(Line) Then
+        Begin
+          DlErr := Acc('Le proxy a ferm^e la connexion.');
+          DlClose;
+          Exit;
+        End;
+        If (St = 0) And (Line <> '') Then
+        Begin
+          K := Pos(' ', Line);
+          If K > 0 Then St := StrVal(Copy(Line, K + 1, 3), 0);
+        End;
+      Until Line = '';
+      If (St < 200) Or (St > 299) Then
+      Begin
+        DlErr := 'Le proxy refuse le tunnel vers ' + DlHost + ' (code ' + IStr(St) + ').';
+        DlClose;
+        Exit;
+      End;
+    End;
+    For K := 1 To Length(DlHost) Do B[K - 1] := Ord(DlHost[K]);
+    B[Length(DlHost)] := 0;
+    If DlCall(DlFTOpen, DlSock, LongInt(@B), 0, 0) <> 1 Then
+    Begin
+      Line := '';
+      If DlFTError <> 0 Then
+      Begin
+        B[0] := 0;
+        Dummy := DlCall(DlFTError, LongInt(@B), 250, 0, 0);
+        K := 0;
+        While (K < 200) And (B[K] <> 0) Do
+        Begin
+          Line := Line + Chr(B[K]);
+          Inc(K);
+        End;
+      End;
+      DlErr := Acc('Connexion s^ecuris^ee impossible avec ') + DlHost + ' : ' + Line;
+      Dummy := DlCall(DlFClose, DlSock, 0, 0, 0);
+      DlConn := 0;
+      Exit;
+    End;
+    DlTls := 1;
+  End;
+  DlOpen := True;
+End;
+
+{ GET de Url (redirections suivies) ; le corps passe dans ZsFeed ; faux
+  en cas d'erreur (DlErr) ou d'interruption (DlAbort) }
+Function DlGet(Url : String) : Boolean;
+Var Hop, K, N, Chunk, Status, Clen, Got : LongInt; Chunked, Closed : Boolean;
+    Line, HN, HV, Loc, PathQ : String;
+Begin
+  DlGet := False;
+  For Hop := 1 To 6 Do
+  Begin
+    If Not DlSplitUrl(Url) Then
+    Begin
+      DlErr := Acc('Adresse non valable : ') + Url;
+      Exit;
+    End;
+    DlFrom := DlHost;
+    DlSetPhase(Acc('Connexion ^a ') + DlHost + '...');
+    If Not DlOpen Then Exit;
+    PathQ := DlPath;
+    If (DlProxyHost <> '') And (DlScheme = 'HTTP') Then PathQ := Url;
+    Line := 'GET ' + PathQ + ' HTTP/1.1' + #13#10 + 'Host: ' + DlHost;
+    If ((DlScheme = 'HTTPS') And (DlPort <> 443)) Or ((DlScheme = 'HTTP') And (DlPort <> 80)) Then
+      Line := Line + ':' + IStr(DlPort);
+    Line := Line + #13#10 + 'User-Agent: BorealPascal/' + Version + ' (OS2-Zero)' + #13#10 + 'Accept: */*' + #13#10;
+    If Not DlSendStr(Line + 'Accept-Encoding: identity' + #13#10 + 'Connection: close' + #13#10#13#10) Then
+    Begin
+      DlErr := Acc('Le serveur ') + DlHost + Acc(' ne r^epond pas.');
+      DlClose;
+      Exit;
+    End;
+    DlSetPhase(Acc('Demande envoy^ee ^a ') + DlHost + Acc(', attente de la r^eponse...'));
+    If Not DlGetLine(Line) Then
+    Begin
+      DlErr := Acc('Le serveur ') + DlHost + Acc(' a ferm^e la connexion.');
+      DlClose;
+      Exit;
+    End;
+    Status := 0;
+    K := Pos(' ', Line);
+    If K > 0 Then Status := StrVal(Copy(Line, K + 1, 3), 0);
+    Clen := -1; Chunked := False; Loc := '';
+    Repeat
+      If Not DlGetLine(Line) Then
+      Begin
+        DlErr := Acc('R^eponse incompl^gte de ') + DlHost + '.';
+        DlClose;
+        Exit;
+      End;
+      K := Pos(':', Line);
+      If K > 0 Then
+      Begin
+        HN := UpStr(Trim(Copy(Line, 1, K - 1))); HV := Trim(Copy(Line, K + 1, 255));
+        If HN = 'CONTENT-LENGTH' Then Clen := StrVal(HV, -1)
+        Else If (HN = 'TRANSFER-ENCODING') And (Pos('CHUNKED', UpStr(HV)) > 0) Then Chunked := True
+        Else If HN = 'LOCATION' Then Loc := HV;
+      End;
+    Until Line = '';
+    If ((Status = 301) Or (Status = 302) Or (Status = 303) Or (Status = 307) Or (Status = 308)) And (Loc <> '') Then
+    Begin
+      DlClose;
+      If Loc[1] = '/' Then
+      Begin
+        If DlScheme = 'HTTPS' Then Loc := 'https://' + DlHost + Loc Else Loc := 'http://' + DlHost + Loc;
+      End;
+      Url := Loc;
+      Continue;
+    End;
+    If Status <> 200 Then
+    Begin
+      DlClose;
+      If Status = 404 Then DlErr := Acc('D^ep^ot ou branche introuvable (') + DlHost + ' : 404).'
+      Else DlErr := Acc('Le serveur ') + DlHost + Acc(' a r^epondu ') + IStr(Status) + '.';
+      Exit;
+    End;
+    DlTotal := Clen;
+    DlSetPhase(Acc('R^eception et d^ecompression de l''archive...'));
+    Closed := False;
+    If Chunked Then
+    Begin
+      Repeat
+        If Not DlGetLine(Line) Then
+        Begin
+          Closed := True;
+          Break;
+        End;
+        Chunk := 0;
+        For K := 1 To Length(Line) Do
+          If Line[K] In ['0'..'9'] Then Chunk := Chunk * 16 + Ord(Line[K]) - 48
+          Else If UpCase(Line[K]) In ['A'..'F'] Then Chunk := Chunk * 16 + Ord(UpCase(Line[K])) - 55
+          Else Break;
+        If Chunk = 0 Then Break;
+        While (Chunk > 0) And Not DlAbort And Not DlFail Do
+        Begin
+          If DlPos >= DlLen Then If Not DlFill Then
+          Begin
+            Closed := True;
+            Break;
+          End;
+          N := MinI(Chunk, DlLen - DlPos);
+          DlRecv := DlRecv + N;
+          ZsFeed(LongInt(@DlBuf) + DlPos, N);
+          DlPos := DlPos + N; Chunk := Chunk - N;
+          DlTick(False);
+        End;
+        If DlAbort Or DlFail Or Closed Then Break;
+        Dummy := Ord(DlGetLine(Line));
+      Until False;
+      If Closed And Not DlAbort And Not DlFail Then
+      Begin
+        DlErr := Acc('Transfert interrompu par ') + DlHost + ' (' + SizeTxt(DlRecv) + Acc(' re^cus).');
+        DlClose;
+        Exit;
+      End;
+    End
+    Else
+    Begin
+      Got := 0;
+      While ((Clen < 0) Or (Got < Clen)) And Not DlAbort And Not DlFail Do
+      Begin
+        If DlPos >= DlLen Then If Not DlFill Then Break;
+        N := DlLen - DlPos;
+        If Clen >= 0 Then N := MinI(N, Clen - Got);
+        DlRecv := DlRecv + N;
+        ZsFeed(LongInt(@DlBuf) + DlPos, N);
+        DlPos := DlPos + N; Got := Got + N;
+        DlTick(False);
+      End;
+      If (Clen >= 0) And (Got < Clen) And Not DlAbort And Not DlFail Then
+      Begin
+        DlErr := Acc('Transfert incomplet de ') + DlHost + ' (' + IStr(Got) + ' octets sur ' + IStr(Clen) + ').';
+        DlClose;
+        Exit;
+      End;
+    End;
+    DlClose;
+    If DlAbort Or DlFail Then Exit;
+    If (ZsState <> 3) Then
+    Begin
+      DlErr := Acc('Archive incompl^gte (fin du repertoire central absente).');
+      Exit;
+    End;
+    ZsFinish;
+    DlGet := True;
+    Exit;
+  End;
+  DlErr := Acc('Trop de redirections.');
+End;
+
+{ ---- telechargement d'un projet ---- }
+
+{ telecharge l'archive Url dans Dest ; rend vrai si tout s'est bien passe }
+Function DlRunZip(I : LongInt; Url, Dest : String) : Boolean;
+Begin
+  DlRunZip := False;
+  DlAbort := False; DlFail := False; DlErr := '';
+  DlRecv := 0; DlTotal := -1; DlEstim := PjSize[I]; DlFiles := 0; DlOutBytes := 0; DlSkip := 0;
+  DlFirstSkip := ''; DlCur := ''; DlT0 := KTicks; DlLastDraw := 0; DlLastDir := ''; DlConsec := 0;
+  DlProject := PjName[I]; DlDest := Dest; DlFrom := '';
+  ZsReset;
+  DlShow := Not TestMode;
+  If DlShow Then
+  Begin
+    PushScreen;
+    DlSetPhase(Acc('Chargement de TCPIP32 et TLS32...'));
+  End;
+  DlReadProxy;
+  If DlLoadNet Then
+  Begin
+    { le noyau ecrit sur la console au chargement des DLL (relogement) :
+      tout l'ecran sera redessine }
+    Invalidate;
+    DlRunZip := DlGet(Url) And (DlSkip = 0);
+  End;
+  DlClose;
+  ZsFreeBufs;
+  If DlShow Then PopScreen;
+  DlShow := False;
+  Invalidate;
+End;
+
+{ autre depot : GIT.EXE clone (ou pull), ecran utilisateur }
+Function DlRunGit(I : LongInt; Dest : String) : Boolean;
+Var Git, Args, Msg, D : String; Code, Rc, K : LongInt;
+Begin
+  DlRunGit := False;
+  Git := ExeDir + 'GIT.EXE';
+  If Not FileExists(Git) Then Git := 'C:\GIT.EXE';
+  If Not FileExists(Git) Then
+  Begin
+    ErrorBox(Acc('Cette adresse n''est ni un d^ep^ot GitHub ni une archive .zip : il faut GIT.EXE (Zero Git), introuvable.'));
+    Exit;
+  End;
+  D := Dest;
+  While (Length(D) > 3) And (D[Length(D)] = '\') Do Delete(D, Length(D), 1);
+  If DirExists(AddSlash(D) + '.git') Then Args := '-C ' + D + ' pull'
+  Else
+  Begin
+    Args := 'clone';
+    If PjBranch[I] <> '' Then Args := Args + ' -b ' + PjBranch[I];
+    Args := Args + ' ' + Trim(PjUrl[I]) + ' ' + D;
+  End;
+  If Pos('\', D) > 3 Then Dummy := DlMakeDirs(DirOf(D));
+  ReleaseMouse;
+  For K := 0 To ScrH * ScrW - 1 Do UserScr[K] := $0720;
+  Msg := 'Bor'#130'al Pascal : git ' + Args;
+  For K := 1 To MinI(Length(Msg), ScrW) Do UserScr[K - 1] := $0700 Or Ord(Msg[K]);
+  UserCurX := 0; UserCurY := 1;
+  UserValid := True;
+  SetArgs(Git, Args);
+  Code := RunHere(Git, Rc);
+  If Rc <> 0 Then
+  Begin
+    ErrorBox(Acc('Impossible de lancer ') + Git + ' (erreur ' + IStr(Rc) + ').');
+    Exit;
+  End;
+  If Code <> 0 Then
+  Begin
+    ErrorBox('GIT.EXE ' + Acc('a ^echou^e (code ') + IStr(Code) + Acc(') : Alt+F5 montre ses messages.'));
+    Exit;
+  End;
+  DlRunGit := True;
+End;
+
+{ nombre de fichiers d'une arborescence (etat apres git) }
+Function DlCountFiles(D : String; Depth : LongInt) : LongInt;
+Var SR : SearchRec; N : LongInt;
+Begin
+  N := 0;
+  FindFirst(AddSlash(D) + '*.*', AnyFile, SR);
+  While DosError = 0 Do
+  Begin
+    If (SR.Name <> '.') And (SR.Name <> '..') And (UpStr(SR.Name) <> '.GIT') Then
+    Begin
+      If (SR.Attr And Directory) <> 0 Then
+      Begin
+        If Depth < 12 Then N := N + DlCountFiles(AddSlash(D) + SR.Name, Depth + 1);
+      End
+      Else Inc(N);
+    End;
+    FindNext(SR);
+  End;
+  DlCountFiles := N;
+End;
+
+{ Telecharger (bouton) : confirmation, repertoire, transfert, etat }
+Procedure PjDownload(I : LongInt);
+Var Url, Dest, Msg, S : String; R : LongInt; Ok, Existed : Boolean;
+Begin
+  If (I < 0) Or (I >= NProj) Then Exit;
+  Url := PjZipUrl(I);
+  Dest := PjDest(I);
+  If DirExists(Dest) And DirNotEmpty(Dest) Then
+  Begin
+    Msg := Acc('Le r^epertoire ') + Dest + Acc(' existe d^ej^a. Le mettre ^a jour avec ') + PjName[I] +
+           Acc(' ? Les fichiers du d^ep^ot remplaceront ceux du r^epertoire ; les autres fichiers seront gard^es.');
+    If MsgBox(Msg, Acc('Mettre ^a jour'), mbYesNo) <> cmYes Then Exit;
+  End
+  Else
+  Begin
+    Msg := Acc('T^el^echarger ') + PjName[I] + ' (' + Trim(PjUrl[I]) + ') dans ' + Dest + ' ?';
+    If PjSize[I] > 0 Then Msg := Msg + '|' + Acc('Taille du dernier t^el^echargement : ') + SizeTxt(PjSize[I]) + '.';
+    If MsgBox(Msg, Acc('T^el^echarger un projet'), mbYesNo) <> cmYes Then Exit;
+  End;
+  { repertoire du projet ; nom court si le systeme de fichiers refuse le nom }
+  Existed := DirExists(Dest);
+  R := DlMakeDirs(Dest);
+  If (R <> 0) And (I > 0) And (PjShortName(PjDir[I]) <> PjDir[I]) And Not PjDirUsed(PjShortName(PjDir[I]), I) Then
+  Begin
+    S := PjDir[I];
+    PjDir[I] := PjShortName(S);
+    Dest := PjDest(I);
+    R := DlMakeDirs(Dest);
+    If R = 0 Then
+      InfoBox(Acc('Le syst^eme de fichiers refuse le nom ') + S + Acc(' : le projet va dans ') + Dest + '.')
+    Else PjDir[I] := S;
+  End;
+  If R <> 0 Then
+  Begin
+    ErrorBox(Acc('Impossible de cr^eer le r^epertoire ') + Dest + ' (erreur ' + IStr(R) + ').');
+    Exit;
+  End;
+  If Url <> '' Then
+  Begin
+    Ok := DlRunZip(I, Url, Dest);
+    If DlFiles > 0 Then
+    Begin
+      If Ok Then PjState[I] := 1 Else PjState[I] := 2;
+      PjDate[I] := PjNow;
+      PjFiles[I] := DlFiles;
+      If Ok Or (DlRecv > PjSize[I]) Then PjSize[I] := DlRecv;
+      If Ok And (ZsSha <> '') Then PjSha[I] := ZsSha;
+    End;
+    If Not PjSave Then ErrorBox(Acc('Impossible d''^ecrire ') + PjListFile);
+    If Ok Then
+    Begin
+      S := PjName[I] + ' : ' + NumSp(DlFiles) + ' fichiers (' + SizeTxt(DlOutBytes) + ') dans ' + Dest + '.';
+      If ZsSha <> '' Then S := S + '|Commit ' + Copy(ZsSha, 1, 12) + '.';
+      InfoBox(S);
+      StatusInfo := Acc('T^el^echarg^e : ') + PjName[I] + ' -> ' + Dest;
+    End
+    Else If DlAbort Then
+      InfoBox(Acc('T^el^echargement interrompu : ') + NumSp(DlFiles) + Acc(' fichiers ^ecrits dans ') + Dest + '.')
+    Else
+    Begin
+      S := '';
+      If DlErr <> '' Then S := DlErr;
+      If DlSkip > 0 Then
+      Begin
+        If S <> '' Then S := S + '|';
+        S := S + NumSp(DlSkip) + Acc(' fichier(s) non ^ecrit(s), dont ') + Copy(DlFirstSkip, 1, 80) + '.';
+      End;
+      If DlFiles > 0 Then S := S + '|' + NumSp(DlFiles) + Acc(' fichiers ^ecrits dans ') + Dest + '.';
+      ErrorBox(S);
+    End;
+  End
+  Else
+  Begin
+    Ok := DlRunGit(I, Dest);
+    If Ok Then
+    Begin
+      PjState[I] := 1;
+      PjDate[I] := PjNow;
+      PjFiles[I] := DlCountFiles(Dest, 0);
+      PjSha[I] := '';
+      If Not PjSave Then ErrorBox(Acc('Impossible d''^ecrire ') + PjListFile);
+      InfoBox(PjName[I] + ' : ' + NumSp(PjFiles[I]) + ' fichiers dans ' + Dest + '.');
+    End;
+  End;
+  { echec sans aucun fichier : le repertoire cree pour rien est retire }
+  If (Not Existed) And DirExists(Dest) And Not DirNotEmpty(Dest) Then
+  Begin
+    {$I-} RmDir(Copy(Dest, 1, Length(Dest) - 1)); If IOResult <> 0 Then ; {$I+}
+  End;
+End;
+
+{ ---- boites ---- }
+
+{ Ajouter / Modifier : faux si annule }
+Function PjEditDlg(Idx : LongInt; Var N, U, B : String) : Boolean;
+Var I1, I2, I3, R, K : LongInt; D, T : String;
+Begin
+  PjEditDlg := False;
+  DlgPush;
+  If Idx < 0 Then T := 'Ajouter un projet' Else T := 'Modifier le projet';
+  DlgBegin(68, 17, T, 'CMD_PROJETS');
+  I1 := AddInputL(3, 2, 34, '~N~om du projet', N, 32);
+  I2 := AddInputL(3, 4, 62, '~A~dresse du d^ep^ot (https://github.com/propri^etaire/d^ep^ot)', U, 120);
+  I3 := AddInputL(3, 6, 34, '~B~ranche (vide : branche par d^efaut)', B, 40);
+  Dummy := AddStatic(3, 9, 'Destination : ' + PjRoot + '<nom du projet>\ (caract^gres non');
+  Dummy := AddStatic(3, 10, 'permis remplac^es par _). GitHub ou adresse .zip : archive');
+  Dummy := AddStatic(3, 11, 'd^ecompress^ee ici ; autre d^ep^ot : GIT.EXE clone.');
+  Dummy := AddButton(12, 13, 12, '  ~O~K  ', cmOK, True);
+  Dummy := AddButton(28, 13, 12, 'Annuler', cmCancel, False);
+  Dummy := AddButton(44, 13, 12, 'Aide', cmHelpBtn, False);
+  SetFocus(I1);
+  Repeat
+    R := DlgExec;
+    If R = cmHelpBtn Then ShowHelpTopic('CMD_PROJETS');
+    If R = cmOK Then
+    Begin
+      Ctl[I1].Text := Trim(Ctl[I1].Text); Ctl[I2].Text := Trim(Ctl[I2].Text); Ctl[I3].Text := Trim(Ctl[I3].Text);
+      D := PjDirName(Ctl[I1].Text);
+      K := PjFind(Ctl[I1].Text);
+      T := UpStr(Ctl[I2].Text);
+      If (Ctl[I1].Text = '') Or (Ctl[I2].Text = '') Then
+      Begin
+        ErrorBox(Acc('Le nom et l''adresse sont obligatoires.'));
+        R := 0;
+      End
+      Else If (Pos('|', Ctl[I1].Text) > 0) Or (Pos('[', Ctl[I1].Text) > 0) Or (Pos(']', Ctl[I1].Text) > 0) Then
+      Begin
+        ErrorBox(Acc('Le nom ne peut pas contenir [ ] ou |.'));
+        R := 0;
+      End
+      Else If (K >= 0) And (K <> Idx) Then
+      Begin
+        ErrorBox(Acc('Un projet porte d^ej^a ce nom.'));
+        R := 0;
+      End
+      Else If PjDirUsed(D, Idx) Then
+      Begin
+        ErrorBox(Acc('Le r^epertoire ') + PjRoot + D + Acc('\ est d^ej^a celui d''un autre projet : choisissez un autre nom.'));
+        R := 0;
+      End
+      Else If (Copy(T, 1, 8) <> 'HTTPS://') And (Copy(T, 1, 7) <> 'HTTP://') And (Copy(T, 1, 6) <> 'GIT://') And
+              (Copy(T, 1, 7) <> 'FILE://') Then
+      Begin
+        ErrorBox(Acc('Adresse non reconnue : elle commence par https://, http://, git:// ou file://.'));
+        R := 0;
+      End
+      Else If (Pos(' ', Ctl[I2].Text) > 0) Or (Pos(' ', Ctl[I3].Text) > 0) Then
+      Begin
+        ErrorBox(Acc('L''adresse et la branche ne contiennent pas d''espace.'));
+        R := 0;
+      End;
+    End;
+  Until (R = cmOK) Or (R = cmCancel);
+  If R = cmOK Then
+  Begin
+    N := Ctl[I1].Text; U := Ctl[I2].Text; B := Ctl[I3].Text;
+    PjEditDlg := True;
+  End;
+  DlgEnd;
+  DlgPop;
+End;
+
+{ Fichier, Telecharger des projets... }
+Procedure ProjectsDialog;
+Var IL, IAdr, IDst, IEta, IMod, IDel, R, V, K : LongInt; N, U, B, S : String;
+
+  Procedure Fill;
+  Var J : LongInt; Dst : String;
+  Begin
+    LClear;
+    For J := 0 To NProj - 1 Do
+    Begin
+      Dst := PjDest(J);
+      If Length(Dst) > 23 Then Dst := Copy(Dst, 1, 20) + '...';
+      LAdd(PadR(Copy(PjName[J], 1, 13), 14) + PadR(Dst, 24) + PjStateText(J), 0, 0, 0);
+    End;
+  End;
+
+  Procedure Details;
+  Var J : LongInt; T : String;
+  Begin
+    J := Ctl[IL].Value;
+    If (J < 0) Or (J >= NProj) Then J := 0;
+    T := Acc('Adresse     : ') + Trim(PjUrl[J]);
+    If PjBranch[J] <> '' Then T := T + ' (' + PjBranch[J] + ')';
+    Ctl[IAdr].Text := PadR(Copy(T, 1, 70), 70);
+    Ctl[IDst].Text := PadR(Acc('Destination : ') + PjDest(J), 70);
+    T := Acc('^Etat        : ') + PjStateText(J);
+    If PjState[J] <> 0 Then
+    Begin
+      T := T + ' ' + PjDate[J] + ' - ' + NumSp(PjFiles[J]) + ' fichiers';
+      If PjSha[J] <> '' Then T := T + ' - ' + Copy(PjSha[J], 1, 7);
+    End;
+    Ctl[IEta].Text := PadR(Copy(T, 1, 71), 71);
+    Ctl[IMod].Disabled := J = 0;
+    Ctl[IDel].Disabled := J = 0;
+  End;
+
+Begin
+  PjLoad;
+  DlgBegin(76, 21, 'T^el^echarger des projets', 'CMD_PROJETS');
+  IL := AddList(3, 3, 55, 9, 1, True);
+  Dummy := AddLabel(3, 1, '~P~rojets', IL);
+  Dummy := AddStatic(4, 2, PadR('Nom', 14) + PadR('Destination', 24) + '^Etat');
+  Dummy := AddButton(60, 3, 14, '~T~^el^echarger', cmOK, True);
+  Dummy := AddButton(60, 5, 14, '~A~jouter...', cmNewBtn, False);
+  IMod := AddButton(60, 7, 14, '~M~odifier...', cmEditBtn, False);
+  IDel := AddButton(60, 9, 14, '~S~upprimer', cmDeleteBtn, False);
+  IAdr := AddStatic(3, 13, '');
+  IDst := AddStatic(3, 14, '');
+  IEta := AddStatic(3, 15, '');
+  Dummy := AddButton(24, 17, 12, 'Fermer', cmCancel, False);
+  Dummy := AddButton(40, 17, 12, 'Aide', cmHelpBtn, False);
+  Fill;
+  Details;
+  SetFocus(IL);
+  Repeat
+    R := DlgExec;
+    V := Ctl[IL].Value;
+    Case R Of
+      cmHelpBtn : ShowHelpTopic('CMD_PROJETS');
+      cmListSel : ;
+      cmOK, cmListEnter :
+        Begin
+          PjDownload(V);
+          Fill;
+        End;
+      cmNewBtn :
+        If NProj >= MaxProj Then ErrorBox(IStr(MaxProj) + ' projets au plus.')
+        Else
+        Begin
+          N := ''; U := 'https://github.com/'; B := '';
+          If PjEditDlg(-1, N, U, B) Then
+          Begin
+            K := NProj;
+            Inc(NProj);
+            PjName[K] := N; PjUrl[K] := U; PjBranch[K] := B; PjDir[K] := PjDirName(N);
+            PjClearState(K);
+            If Not PjSave Then ErrorBox(Acc('Impossible d''^ecrire ') + PjListFile);
+            Fill;
+            Ctl[IL].Value := K;
+          End;
+        End;
+      cmEditBtn :
+        If (V > 0) And (V < NProj) Then
+        Begin
+          N := PjName[V]; U := PjUrl[V]; B := PjBranch[V];
+          If PjEditDlg(V, N, U, B) Then
+          Begin
+            If (UpStr(N) <> UpStr(PjName[V])) Or (U <> PjUrl[V]) Or (B <> PjBranch[V]) Then PjClearState(V);
+            PjName[V] := N; PjUrl[V] := U; PjBranch[V] := B; PjDir[V] := PjDirName(N);
+            If Not PjSave Then ErrorBox(Acc('Impossible d''^ecrire ') + PjListFile);
+            Fill;
+          End;
+        End;
+      cmDeleteBtn :
+        If (V > 0) And (V < NProj) Then
+        Begin
+          S := Acc('Retirer ') + PjName[V] + Acc(' de la liste ? Les fichiers d^ej^a t^el^echarg^es dans ') + PjDest(V) +
+               Acc(' restent sur le disque.');
+          If MsgBox(S, 'Supprimer', mbYesNo) = cmYes Then
+          Begin
+            For K := V To NProj - 2 Do
+            Begin
+              PjName[K] := PjName[K + 1]; PjUrl[K] := PjUrl[K + 1]; PjBranch[K] := PjBranch[K + 1];
+              PjDir[K] := PjDir[K + 1]; PjState[K] := PjState[K + 1]; PjSha[K] := PjSha[K + 1];
+              PjDate[K] := PjDate[K + 1]; PjSize[K] := PjSize[K + 1]; PjFiles[K] := PjFiles[K + 1];
+            End;
+            Dec(NProj);
+            If Not PjSave Then ErrorBox(Acc('Impossible d''^ecrire ') + PjListFile);
+            Fill;
+          End;
+        End;
+    End;
+    Details;
+  Until R = cmCancel;
+  DlgEnd;
 End;
 
 { ==================================================================== }
@@ -18012,6 +20011,7 @@ Begin
     cmSaveAs : If DocSaveAs(D) Then ;
     cmSaveAll : If SaveAllDocs Then ;
     cmChDir : If ChDirDialog Then StatusInfo := Acc('R^epertoire courant : ') + CurDir;
+    cmProjDl : ProjectsDialog;
     cmPrint : PrintDoc(D, False);
     cmPrinterSetup : PrinterDlg;
     cmDosShell : DoShell;
@@ -19296,6 +21296,101 @@ Begin
   EraseFile(P);
 End;
 
+{ Fichier, Telecharger des projets (demande 239) : noms de repertoires,
+  adresses, et l'archive zip d'essai ci-dessous (repertoire Demo-main/, un
+  fichier en Huffman dynamique, un fichier stocke, un en Huffman fixe ;
+  commentaire = empreinte) passee dans l'automate par morceaux de 7
+  octets, comme le corps d'une reponse HTTP }
+Const
+  TestZipN = 712;
+  TestZip : Array[0..TestZipN - 1] Of Byte = (
+    $50, $4B, $03, $04, $14, $00, $00, $00, $00, $00, $00, $00, $21, $00, $00, $00, $00, $00, $00, 
+    $00, $00, $00, $00, $00, $00, $00, $0A, $00, $00, $00, $44, $65, $6D, $6F, $2D, $6D, $61, $69, 
+    $6E, $2F, $50, $4B, $03, $04, $14, $00, $00, $00, $08, $00, $00, $00, $21, $00, $79, $FC, $EE, 
+    $58, $9C, $00, $00, $00, $AC, $02, $00, $00, $12, $00, $00, $00, $44, $65, $6D, $6F, $2D, $6D, 
+    $61, $69, $6E, $2F, $44, $45, $4D, $4F, $2E, $50, $41, $53, $AD, $CD, $3F, $0B, $C2, $30, $10, 
+    $05, $F0, $3D, $90, $EF, $70, $5B, $75, $50, $F0, $BF, $D8, $AD, $E8, $D6, $A1, $9B, $F3, $D9, 
+    $1C, $35, $A5, $BD, $C8, $A5, $11, $41, $FC, $EE, $26, $BB, $93, $64, $3A, $78, $8F, $F7, $BB, 
+    $46, $5C, $27, $38, $C2, $99, $46, $57, $6A, $F5, $06, $F2, $1E, $2D, $18, $82, $CA, $09, $E1, 
+    $00, $0D, $FA, $36, $9E, $13, $A0, $B4, $77, $FB, $A4, $54, $3D, $C4, $F5, $34, $C1, $47, $AB, 
+    $8A, $3A, $CB, $5A, $01, $5C, $C5, $4E, $54, $F3, $AC, $A8, $6D, $C7, $04, $AB, $38, $18, $08, 
+    $84, $18, $C5, $C0, $4D, $02, $83, $C7, $30, $C5, $29, $CA, $C2, $C4, $1F, $C1, $A7, $3E, $8A, 
+    $C4, $29, $8B, $09, $85, $57, $31, $2F, $7F, $58, $EB, $8C, $D6, $26, $A3, $B5, $CD, $68, $ED, 
+    $32, $5A, $FB, $8C, $D6, $21, $A3, $75, $FC, $DF, $BA, $B0, $59, $6A, $F5, $05, $50, $4B, $03, 
+    $04, $14, $00, $00, $00, $00, $00, $00, $00, $21, $00, $38, $A6, $C0, $C1, $25, $00, $00, $00, 
+    $25, $00, $00, $00, $17, $00, $00, $00, $44, $65, $6D, $6F, $2D, $6D, $61, $69, $6E, $2F, $44, 
+    $4F, $43, $2F, $4C, $49, $53, $45, $5A, $2E, $54, $58, $54, $46, $69, $63, $68, $69, $65, $72, 
+    $20, $72, $61, $6E, $67, $65, $20, $74, $65, $6C, $20, $71, $75, $65, $6C, $20, $28, $6D, $65, 
+    $74, $68, $6F, $64, $65, $20, $30, $29, $2E, $0D, $0A, $50, $4B, $03, $04, $14, $00, $00, $00, 
+    $08, $00, $00, $00, $21, $00, $29, $39, $1A, $14, $09, $00, $00, $00, $1A, $00, $00, $00, $15, 
+    $00, $00, $00, $44, $65, $6D, $6F, $2D, $6D, $61, $69, $6E, $2F, $44, $4F, $43, $2F, $41, $42, 
+    $43, $2E, $54, $58, $54, $4B, $4C, $4A, $4E, $C4, $86, $78, $B9, $00, $50, $4B, $01, $02, $14, 
+    $03, $14, $00, $00, $00, $00, $00, $00, $00, $21, $00, $00, $00, $00, $00, $00, $00, $00, $00, 
+    $00, $00, $00, $00, $0A, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $80, $01, $00, 
+    $00, $00, $00, $44, $65, $6D, $6F, $2D, $6D, $61, $69, $6E, $2F, $50, $4B, $01, $02, $14, $03, 
+    $14, $00, $00, $00, $08, $00, $00, $00, $21, $00, $79, $FC, $EE, $58, $9C, $00, $00, $00, $AC, 
+    $02, $00, $00, $12, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $80, $01, $28, $00, 
+    $00, $00, $44, $65, $6D, $6F, $2D, $6D, $61, $69, $6E, $2F, $44, $45, $4D, $4F, $2E, $50, $41, 
+    $53, $50, $4B, $01, $02, $14, $03, $14, $00, $00, $00, $00, $00, $00, $00, $21, $00, $38, $A6, 
+    $C0, $C1, $25, $00, $00, $00, $25, $00, $00, $00, $17, $00, $00, $00, $00, $00, $00, $00, $00, 
+    $00, $00, $00, $80, $01, $F4, $00, $00, $00, $44, $65, $6D, $6F, $2D, $6D, $61, $69, $6E, $2F, 
+    $44, $4F, $43, $2F, $4C, $49, $53, $45, $5A, $2E, $54, $58, $54, $50, $4B, $01, $02, $14, $03, 
+    $14, $00, $00, $00, $08, $00, $00, $00, $21, $00, $29, $39, $1A, $14, $09, $00, $00, $00, $1A, 
+    $00, $00, $00, $15, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $80, $01, $4E, $01, 
+    $00, $00, $44, $65, $6D, $6F, $2D, $6D, $61, $69, $6E, $2F, $44, $4F, $43, $2F, $41, $42, $43, 
+    $2E, $54, $58, $54, $50, $4B, $05, $06, $00, $00, $00, $00, $04, $00, $04, $00, $00, $01, $00, 
+    $00, $8A, $01, $00, $00, $28, $00, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $61, $62, 
+    $63, $64, $65, $66, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $61, $62, $63, $64, $65, 
+    $66, $30, $31, $32, $33, $34, $35, $36, $37);
+
+Procedure TestProjets;
+Var K, N, I : LongInt; D : String;
+Begin
+  Check('Projets : nom de r'#130'pertoire', PjDirName('Mon projet: v2*') = 'Mon_projet_v2', PjDirName('Mon projet: v2*'));
+  Check('Projets : nom r'#130'serv'#130, (PjDirName('con') = 'con_') And (PjDirName('LPT1.TXT') = 'LPT1.TXT_') And
+        (PjDirName('..') = 'PROJET'), PjDirName('con') + ' ' + PjDirName('LPT1.TXT') + ' ' + PjDirName('..'));
+  Check('Projets : nom court', PjShortName('Projet.Long-Nom') = 'PROJETLO', PjShortName('Projet.Long-Nom'));
+  PjLoad;
+  Check('Projets : MonsterBook pr'#130'd'#130'fini', (NProj >= 1) And (PjName[0] = 'MonsterBook') And (PjDir[0] = 'CHANTAL') And
+        (PjDest(0) = PjDrive + '\SOURCE\CHANTAL\'), PjDest(0));
+  Check('Projets : archive GitHub', PjZipUrl(0) = 'https://github.com/gladir/MonsterBook/archive/HEAD.zip', PjZipUrl(0));
+  I := NProj;
+  If I < MaxProj Then
+  Begin
+    PjName[I] := 'Essai'; PjUrl[I] := 'https://github.com/gladir/OS2-0.git'; PjBranch[I] := 'main'; NProj := I + 1;
+    Check('Projets : archive d''une branche', PjZipUrl(I) = 'https://github.com/gladir/OS2-0/archive/refs/heads/main.zip', PjZipUrl(I));
+    PjUrl[I] := 'git://exemple.org/depot.git';
+    Check('Projets : autre d'#130'p'#147't (GIT.EXE)', PjZipUrl(I) = '', PjZipUrl(I));
+    NProj := I;
+  End;
+  Check('Projets : r'#130'pertoire r'#130'serv'#130, PjDirUsed('chantal', -1) And Not PjDirUsed('Autre', -1), '');
+  { archive d'essai }
+  DlDest := TempDir + 'BPZTEST\';
+  Dummy := DlMakeDirs(DlDest);
+  DlAbort := False; DlFail := False; DlErr := ''; DlShow := False;
+  DlFiles := 0; DlOutBytes := 0; DlSkip := 0; DlFirstSkip := ''; DlLastDir := ''; DlConsec := 0;
+  ZsReset;
+  K := 0;
+  While K < TestZipN Do
+  Begin
+    N := MinI(7, TestZipN - K);
+    ZsFeed(LongInt(@TestZip[K]), N);
+    K := K + N;
+  End;
+  ZsFinish;
+  ZsFreeBufs;
+  Check('Projets : archive d'#130'compress'#130'e', (DlFiles = 3) And (DlSkip = 0) And (DlOutBytes = 684 + 37 + 26) And
+        (ZsState = 3), IStr(DlFiles) + ' fichiers, ' + IStr(DlOutBytes) + ' octets, ' + IStr(DlSkip) + ' refus ' + DlFirstSkip + ' ' + DlErr);
+  Check('Projets : fichiers '#130'crits', (FileSizeOf(DlDest + 'DEMO.PAS') = 684) And (FileSizeOf(DlDest + 'DOC\LISEZ.TXT') = 37) And
+        (FileSizeOf(DlDest + 'DOC\ABC.TXT') = 26) And (FileText(DlDest + 'DOC\ABC.TXT') = 'abcabcabcabcabcabcabcabc'),
+        IStr(FileSizeOf(DlDest + 'DEMO.PAS')) + ' "' + FileText(DlDest + 'DOC\ABC.TXT') + '"');
+  Check('Projets : empreinte du commit', ZsSha = '0123456789abcdef0123456789abcdef01234567', ZsSha);
+  D := ZsLocal('Demo-main/../../X.PAS');
+  Check('Projets : chemin .. refus'#130, (D = '') And (ZsLocal('Demo-main/A/B.PAS') = DlDest + 'A\B.PAS'), D);
+  EraseFile(DlDest + 'DEMO.PAS'); EraseFile(DlDest + 'DOC\LISEZ.TXT'); EraseFile(DlDest + 'DOC\ABC.TXT');
+  {$I-} RmDir(DlDest + 'DOC'); If IOResult <> 0 Then ; RmDir(TempDir + 'BPZTEST'); If IOResult <> 0 Then ; {$I+}
+End;
+
 Procedure RunTests;
 Begin
   TestOk := 0; TestBad := 0;
@@ -19309,6 +21404,7 @@ Begin
   TestBrowser;
   TestCibleCD;
   TestCibleLinux;
+  TestProjets;
   Log('=== BP TEST : ' + IStr(TestOk) + ' reussi(s), ' + IStr(TestBad) + ' echec(s) ===');
 End;
 
