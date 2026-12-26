@@ -9293,6 +9293,9 @@ Begin
           { dossier Urgence : Compteur Geiger (compteurs GQ GMC-300E, 500+,
             600 PRO... par USB ou port serie), toujours installe }
           (U = 'GEIGER.EXE') Or
+          { couche Linux (ELFRUN.EXE, demande 230) : le chargeur du noyau la
+            lance pour tout programme ELF ; toujours installee }
+          (U = 'ELFRUN.EXE') Or
           (U = 'VP.EXE') Then Wanted := True
   Else If (Pos('.EXE', U) > 0) And (U <> 'CMD.EXE') Then Wanted := OptUtil <> 0;
 End;

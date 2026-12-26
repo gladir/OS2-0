@@ -1905,6 +1905,42 @@ EDLIN [nomfich]
 EDLIN AUTOEXEC.BAT
 :exmp.
 :p.Tapez :hp2.EDLIN /?:ehp2. pour l'aide compl&eg.te.
+:h2 res=3700 id=C_ELFRUN.ELFRUN
+:i1.ELFRUN
+:i1.programme Linux (ELF)
+:i1.couche Linux
+:p.:hp2.ELFRUN:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+ELFRUN programme [arguments...]
+ELFRUN /INFO programme
+ELFRUN /TRACE programme [arguments...]
+ELFRUN /TEST
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml compact tsize=14 break=none.
+:pt.:hp2.programme:ehp2.
+:pd.programme Linux (fichier ELF) &ag. ex&ea.cuter, suivi de ses arguments
+:pt.:hp2./INFO:ehp2.
+:pd.d&ea.crit le fichier ELF (classe, processeur, segments, interpr&eg.te) sans l'ex&ea.cuter
+:pt.:hp2./TRACE:ehp2.
+:pd.affiche chaque appel syst&eg.me de Linux et, &ag. la fin, le nombre d'instructions
+:pt.:hp2./TEST:ehp2.
+:pd.essais du processeur et des appels syst&eg.me, r&ea.sultats sur le port s&ea.rie COM1
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Couche Linux d'OS2-Zero &colon. ex&ea.cute un programme Linux li&ea. statiquement, au format ELF 64 bits pour x86-64 ou ELF 32 bits pour i386 (par exemple les commandes du dossier BINLINUX du d&ea.p&oc.t DEV-COOLS, produites par Free Pascal). Le code du programme est interpr&ea.t&ea. (processeur x86-64 &ea.crit en Pascal, avec SSE, SSE2 et x87) et ses appels syst&eg.me de Linux sont traduits vers OS2-Zero.
+:p.Il n'est pas n&ea.cessaire de taper ELFRUN &colon. le chargeur du noyau reconna&ic.t la signature d'un fichier ELF et lance ELFRUN tout seul. Il suffit de taper le nom du programme (avec ou sans chemin, recherch&ea. dans le r&ea.pertoire courant puis dans le PATH) dans CMD.EXE ou Bash, d'appuyer sur Entr&ea.e dans North Commander ou de cliquer deux fois sur le fichier dans l'Explorateur OS2-Zero ou dans un dossier du bureau.
+:p.L'entr&ea.e et la sortie standard sont celles de la commande &colon. les redirections (> < >>) et les tubes (|) marchent. Les chemins de Linux sont accept&ea.s &colon. /x/y d&ea.signe x\y de l'unit&ea. courante.
+:p.Un programme li&ea. dynamiquement (qui demande /lib64/ld-linux-x86-64.so.2) est refus&ea. avec un message &colon. il faut une version li&ea.e statiquement. Code de sortie &colon. celui du programme ; 126 fichier non ex&ea.cutable, 127 introuvable, 132 instruction inconnue, 216 acc&eg.s m&ea.moire.
+:p.:hp7.Exemples:ehp7.
+:xmp.
+CD \LINUX
+ASM68 TEST.ASM -l TEST.LST
+ASC2C DATA.TXT > OUT.TXT
+ELFRUN /INFO HEXDUMP
+:exmp.
+:p.Tapez :hp2.ELFRUN /?:ehp2. pour l'aide compl&eg.te.
 :h2 res=164 id=C_EXE2BIN.EXE2BIN
 :i1.EXE2BIN
 :p.:hp2.EXE2BIN:ehp2. (commande externe)
