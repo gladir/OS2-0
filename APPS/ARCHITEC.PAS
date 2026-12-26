@@ -621,7 +621,7 @@ Begin
   ArCmd('+|144 noms Win32 (CreateFileA, ReadFile, CreateProcessA...), les Krn* et FSH_*|ResolveImpo' +
     'rt : noyau, puis la DLL nomm'#130'e ; W32GUI.DLL (Graph) : DLL d''abord|r'#130'gion 00800000h-00FFFFFFh ' +
     ': base pr'#130'f'#130'r'#130'e, sinon 64 Ko libres + .reloc');
-  ArCmd('+|pleine : PAlloc au-dessus de 16 Mo ; recherche LIBPATH, C:\, C:\DLL, PATH|une seule copi' +
+  ArCmd('+|pleine : PAlloc au-dessus de 16 Mo ; r'#130'p. du EXE, LIBPATH, C:\, \DLL, PATH|une seule copi' +
     'e par DLL : donn'#130'es globales partag'#130'es par tous les processus');
   ArCmd('D|P|159|89|159|96');
   ArCmd('D|P|473|89|473|96');
@@ -640,9 +640,9 @@ Begin
   ArCmd('N|6|54|2');
   ArCmd('L|32|54|X|LoadProgram : PE '#133' 00400000h ; > 4 Mo : .reloc');
   ArCmd('N|6|82|3');
-  ArCmd('L|32|82|X|chaque DLL : d'#130'j'#133' dans la table ?');
+  ArCmd('L|32|82|X|chaque DLL : d'#130'j'#133' charg'#130'e (sauf recompil'#130'e) ?');
   ArCmd('N|6|110|4');
-  ArCmd('L|32|110|X|FindLibrary : LIBPATH, C:\, C:\DLL, PATH');
+  ArCmd('L|32|110|X|FindLibrary : r'#130'p. EXE, LIBPATH, C:\, \DLL, PATH');
   ArCmd('N|6|138|5');
   ArCmd('L|32|138|X|base pr'#130'f'#130'r'#130'e, sinon 64 Ko libres');
   ArCmd('N|6|166|6');
@@ -656,7 +656,7 @@ Begin
   ArCmd('N|6|278|10');
   ArCmd('L|32|278|X|IAT : CALL [IAT] direct, m'#136'me anneau');
   ArCmd('N|6|306|11');
-  ArCmd('L|32|306|X|point d''entr'#130'e de la DLL appel'#130);
+  ArCmd('L|32|306|X|point d''entr'#130'e (instance, 1, 0) appel'#130);
   ArCmd('N|6|334|12');
   ArCmd('L|32|334|X|LX : EXEPACK, _DLL_InitTerm');
   ArCmd('N|6|362|13');

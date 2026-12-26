@@ -92,7 +92,9 @@
 #     APPS/CUISINE.PAS (Cuisiner, recettes de cuisine, dossier Loisirs du
 #     bureau) est compile juste apres, puis APPS/MARIAGE.PAS (Mariage,
 #     planification d'un mariage, dossier Loisirs), APPS/CADBLOC.PAS
-#     (Cadre de Bloc, modeles de briques en 3D, dossier Loisirs) et
+#     (Cadre de Bloc, modeles de briques en 3D, dossier Loisirs),
+#     APPS/PISCINE.PAS (Piscine : vue aerienne, proprietes, entretien et
+#     consommation electrique d'une piscine, dossier Loisirs) et
 #     APPS/GEIGER.PAS (Compteur Geiger, dossier Urgence) ;
 #  3d. compile APPS/ASTRO.PAS (Astronomie) et APPS/SIMUPLAN.PAS
 #     (Simulateur de planete) du depot Axtro, APPS/CS3DA.PAS (Anatomie 3D
@@ -267,6 +269,17 @@ echo "   MARIAGE.EXE"
 echo "== Cadre de Bloc (OS2PC : APPS/CADBLOC.PAS, d'apres LEOCAD.PAS du depot CloneDRAW)"
 "$W/os2pc" -Q "$ROOT/APPS/CADBLOC.PAS" "$W/cd/CADBLOC.EXE" > "$W/CADBLOC.log" 2>&1 || { cat "$W/CADBLOC.log"; exit 1; }
 echo "   CADBLOC.EXE"
+# Dossier Loisirs : Piscine (APPS/PISCINE.PAS) : vue aerienne de la piscine
+# dessinee d'apres ses proprietes (creusee, hors-terre ou semi-creusee ; ronde,
+# ovale, rectangulaire, en L, en U ou haricot ; dimensions, profondeur, fond
+# incline), liste des proprietes (temperature exterieure, pompe de filtration,
+# thermopompe, toile solaire, tarif), arbre des entretiens (chlore, pH,
+# alcalinite... avec echeances et doses theoriques) et consommation
+# electrique theorique en barre d'etat (fichier .PSC) ; exemples IMAGE/PISCINE
+# dans C:\PISCINE (voir Exemples plus bas)
+echo "== Piscine (OS2PC : APPS/PISCINE.PAS)"
+"$W/os2pc" -Q "$ROOT/APPS/PISCINE.PAS" "$W/cd/PISCINE.EXE" > "$W/PISCINE.log" 2>&1 || { cat "$W/PISCINE.log"; exit 1; }
+echo "   PISCINE.EXE"
 # Dossier Productivite : AutraCAD (APPS/AUTRACAD.PAS), portage sur
 # Presentation Manager d'AUTOCAD.PAS du depot CloneDRAW : dessin assiste par
 # ordinateur en 2D (lignes, cercles, arcs, polylignes, splines, hachures,
@@ -796,6 +809,10 @@ Exemples ZPSHELL "$ROOT"/IMAGE/ZPSHELL/*.PS1
 # (.DAT, a plat, index PARTS.LST), couleurs LDCONFIG.LDR et plans de montage
 # (.LDR, .MPD) IMAGE/CADBLOC dans C:\CADBLOC
 Exemples CADBLOC "$ROOT"/IMAGE/CADBLOC/*
+# Dossier Loisirs : Piscine (PISCINE.PAS) : piscines d'exemple (.PSC : hors-terre
+# ronde de 24 pieds, creusee rectangulaire 16 x 32 au sel, ovale 15 x 30 au
+# brome) IMAGE/PISCINE dans C:\PISCINE ; lancee sans fichier, Piscine s'y place
+Exemples PISCINE "$ROOT"/IMAGE/PISCINE/*.PSC
 # Dossier Productivite : AutraCAD (AUTRACAD.PAS) : dessins d'exemple (.DWG)
 # IMAGE/AUTRACAD dans C:\AUTRACAD ; lance sans fichier, AutraCAD s'y place
 Exemples AUTRACAD "$ROOT"/IMAGE/AUTRACAD/*.DWG

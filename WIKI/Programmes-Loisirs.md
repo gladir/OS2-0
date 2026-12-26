@@ -1,4 +1,4 @@
-Le dossier **Loisirs** du bureau regroupe des applications de divertissement et de création : astromancie, rêves, générateurs de mots croisés, de Sodoku, de labyrinthes et de fractales, test de conduite, simulateur de vol, livre de recettes de cuisine (Cuisiner) et planificateur de mariage (Mariage).
+Le dossier **Loisirs** du bureau regroupe des applications de divertissement et de création : astromancie, rêves, générateurs de mots croisés, de Sodoku, de labyrinthes et de fractales, test de conduite, simulateur de vol, livre de recettes de cuisine (Cuisiner), planificateur de mariage (Mariage), modèles de briques en 3D (Cadre de Bloc) et suivi d'une piscine (Piscine).
 
 **Sur cette page :**
 
@@ -13,6 +13,7 @@ Le dossier **Loisirs** du bureau regroupe des applications de divertissement et 
   - [Nouveau : la recette « Pâté à la viande »](#nouveau--la-recette--pâté-à-la-viande-)
 - [Loisirs : Mariage (APPS/MARIAGE.PAS)](#loisirs--mariage-appsmariagepas)
 - [Loisirs : Cadre de Bloc (APPS/CADBLOC.PAS)](#loisirs--cadre-de-bloc-appscadblocpas)
+- [Loisirs : Piscine (APPS/PISCINE.PAS)](#loisirs--piscine-appspiscinepas)
 
 ## Loisirs : Astromancie (APPS/ASTROMAN.PAS) et Onirologie (APPS/REVES.PAS)
 
@@ -477,4 +478,49 @@ Essai dans QEMU (640 × 480, couleurs directes et 16 couleurs) : <code>/TEST</co
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LOISIRS_CADBLOC.png" width="400" alt="Le dossier Loisirs avec Cadre de Bloc"><br><i>Le dossier Loisirs du bureau : objet Cadre de Bloc</i></td>
 	</tr>
 </table>
+
+## Loisirs : Piscine (APPS/PISCINE.PAS)
+
+
+<b>Piscine</b> (PISCINE.EXE, icône d'une piscine vue de dessus avec son échelle et une bouée) aide à <b>connaître et entretenir une piscine</b>. La fenêtre a le look &amp; feel d'OS/2 Warp 3 : barre de menus avec mnémoniques (<b>Fichier</b>, <b>Édition</b>, <b>Affichage</b>, <b>Entretien</b>, <b>Aide</b>), panneaux à titre gris en relief, cases à cocher et boîtes de dialogue grises. Au centre, une <b>vue aérienne</b> de la piscine ; à droite, la <b>liste des propriétés</b> ; à gauche, l'<b>arbre des entretiens</b> (chlore, pH...) ; en bas, la <b>barre d'état</b> donne la <b>consommation électrique théorique</b> de la pompe de filtration et de la thermopompe. Un seul fichier source, <a href="https://github.com/gladir/OS2-0/blob/main/APPS/PISCINE.PAS">APPS/PISCINE.PAS</a>, compilé par OS2PC.
+
+<img width="640" height="480" alt="OS2-Zero : Piscine, une piscine creusée rectangulaire de 16 x 32 pieds au sel ; la fiche du taux de sel dit combien de sel ajouter" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PISCINE.png" />
+
+<ul>
+	<li><b>La vue aérienne</b> est dessinée d'après les propriétés, à l'échelle, dans une image en mémoire (<code>GpiDrawBits</code>) : <b>six formes</b> (ronde, ovale, rectangulaire, en L, en U, haricot), terrasse de dalles grises (creusée), de planches (semi-creusée) ou paroi (hors-terre), margelle, eau de plus en plus foncée vers la partie profonde quand le fond est incliné (en cuvette pour une ronde), toile solaire à demi tirée (bleu-vert à bulles) et son enrouleur, échelle ou marches, écumoire, buses de retour, drain, projecteur, grille de 5 pieds (ou de 1 m), flèche du nord, et l'<b>équipement</b> relié par les tuyaux : pompe (voyant vert si elle est branchée), filtre, thermopompe. Les <b>cotes</b> (diamètre, ou longueur et largeur) et les profondeurs sont écrites sur la vue. Double-clic dans la vue : propriétés de la piscine.</li>
+	<li><b>Les propriétés</b> (à droite, par groupes) : nom, <b>type</b> (creusée, hors-terre, semi-creusée), <b>forme</b>, revêtement (toile vinyle, béton, fibre de verre), unités (impériales : pieds, gallons ; métriques : mètres, litres), <b>diamètre</b> si la piscine est ronde, sinon <b>longueur et largeur</b> (et la largeur et la longueur des bras en L et en U), <b>profondeur</b> (4 pieds par défaut), fond incliné et profondeur maximale ; <b>température extérieure</b>, température de l'eau voulue, exposition au soleil, toile solaire, désinfection (chlore, sel par électrolyse, brome) ; pompe de filtration (branchée ou non, puissance en W ou en HP, heures par jour), filtre (sable, cartouche, diatomées), <b>thermopompe</b> (branchée ou non, BTU/h ou kW, COP), éclairage ; tarif de l'électricité (0,1065 $/kWh par défaut) et dates d'ouverture et de fermeture de la saison. Puis les <b>calculs</b> : surface, volume en litres, en gallons US et impériaux, pertes de chaleur, apport solaire, besoin de chauffe, heures de la thermopompe, COP réel, mise en température, évaporation et coût de la saison. Entrée ou double-clic modifie la propriété choisie (liste déroulante, zone de saisie) ; Espace ou un clic sur la case coche une propriété oui/non. Les longueurs s'écrivent <code>24 pi</code>, <code>4'6"</code>, <code>4 pi 6 po</code>, <code>7,3 m</code> ou <code>730 cm</code> ; une température <code>72 F</code> est convertie. Le menu Édition ouvre aussi quatre boîtes groupées (piscine, eau et climat, équipement, électricité et saison).</li>
+	<li><b>L'arbre des entretiens</b> (à gauche) a quatre branches : <b>Analyses</b> (chlore libre — ou brome —, pH, alcalinité, dureté calcique, stabilisant, taux de sel avec un électrolyseur), <b>Traitements</b> (choc, algicide), <b>Nettoyage</b> (écumoire, lavage du filtre, aspirateur, brossage, niveau d'eau, ligne d'eau) et <b>Saison</b> (ouverture, fermeture). Chacun a sa fréquence (modifiable), sa date du dernier entretien et sa prochaine échéance, marquée par une pastille : verte (à jour), jaune (aujourd'hui ou demain), rose (dernière mesure hors de la cible), rouge (en retard, avec le nombre de retards sur la branche), grise (hors saison). Sous la vue, la <b>fiche</b> de l'entretien choisi : mesure et verdict, correction, échéance, cible, conseil ; boutons <b>Fait ce jour</b> (F5) et <b>Mesure...</b>.</li>
+	<li><b>Analyses de l'eau</b> : Entretien → Saisir une analyse de l'eau prend les valeurs d'une bandelette ou d'une trousse et dit quoi corriger, dans l'ordre conseillé (alcalinité, pH, chlore), avec une <b>quantité théorique</b> de produit calculée d'après le volume d'eau (hypochlorite de calcium 65 % ou chlore liquide 12 %, carbonate ou bisulfate de sodium, bicarbonate, chlorure de calcium, acide cyanurique, sel ; eau à remplacer quand une valeur est trop haute). Ce sont des estimations : le programme rappelle de suivre l'étiquette du produit. Entretien → Échéances (liste triée par date) et Journal (chaque entretien et chaque mesure notés).</li>
+	<li><b>Barre d'état</b> : consommation de la filtration (pompe et électrolyseur au sel) et de la thermopompe en kWh par jour et en dollars, total par jour et par mois, coût de la saison, et « Modifié » ou « Enregistré ».</li>
+	<li><b>Fichier</b> : une piscine est un fichier texte <b>.PSC</b> (sections <code>[Piscine]</code>, <code>[Eau]</code>, <code>[Equipement]</code>, <code>[Electricite]</code>, <code>[Saison]</code>, <code>[Affichage]</code>, <code>[Entretien]</code>, <code>[Journal]</code> de lignes <code>Cle=Valeur</code>, longueurs en mm). Trois exemples dans <code>C:\PISCINE</code> : <b>HORSTERR.PSC</b> (hors-terre ronde de 24 pieds, thermopompe), <b>CREUSEE.PSC</b> (creusée rectangulaire de 16 x 32 pieds, fond incliné de 3 pi 6 po à 8 pi, au sel) et <b>OVALE.PSC</b> (hors-terre ovale de 15 x 30 pieds, unités métriques, au brome) ; leurs dates d'entretien sont relatives au jour (<code>J-3</code> : il y a 3 jours). Lancée sans fichier, Piscine ouvre <code>PISCINE.PSC</code> s'il existe (sinon une piscine hors-terre ronde de 24 pieds) et se place dans <code>C:\PISCINE</code>. Édition → Copier la fiche met toute la fiche en texte dans le presse-papiers ; Fichier → Exporter la fiche l'écrit dans un fichier .TXT.</li>
+</ul>
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PISCINE_OVALE.png" width="400" alt="Piscine : une piscine hors-terre ovale en unités métriques, désinfectée au brome"><br><i>Hors-terre ovale de 15 x 30 pieds, en mètres, au brome</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PISCINE_ENTRETIEN.png" width="400" alt="Piscine : le résultat d'une analyse de l'eau"><br><i>Résultat d'une analyse de l'eau : quoi corriger et combien</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PISCINE_PROPRIETES.png" width="400" alt="Piscine : la boîte Propriétés de la piscine"><br><i>Édition → Propriétés de la piscine</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PISCINE_AIDE.png" width="400" alt="Piscine : l'aide illustrée"><br><i>Aide générale illustrée (F1)</i></td>
+	</tr>
+</table>
+
+<b>Formules</b> (Aide → Formules utilisées ; toutes sont des ordres de grandeur) :
+
+<table>
+	<tr><th>Calcul</th><th>Formule</th></tr>
+	<tr><td>Surface, volume</td><td>ronde π D²/4 ; ovale (stade) (L − W) W + π W²/4 ; en L : L W + bras ; en U : L W − (L − 2b)(W − b) ; haricot : intégration numérique ; volume = surface × profondeur moyenne ; 1 gal US = 3,785 L, 1 gal imp. = 4,546 L</td></tr>
+	<tr><td>Pertes de chaleur</td><td>surface × U × (T eau − T ext.) × 24 h, U = 15 W/m².°C sans toile, 7,5 avec la toile solaire</td></tr>
+	<tr><td>Apport solaire</td><td>surface × 3,0 / 1,8 / 0,6 kWh/m² par jour (plein soleil, mi-ombre, ombragé) ; besoin de chauffe = pertes − apport (au moins 0)</td></tr>
+	<tr><td>Thermopompe</td><td>puissance (kW) = BTU/h × 0,000293 ; COP réel = COP × (1 − 0,025 × (26 − T ext.)), borné de 0,35 à 1,2 fois le COP ; arrêt sous 8 °C ; heures = chauffe / puissance (au plus 24 : « insuffisante ») ; kWh = heures × puissance / COP réel ; la pompe tourne au moins aussi longtemps</td></tr>
+	<tr><td>Pompe et autres</td><td>kWh = W × heures / 1000 (1 HP = 1066 W consommés) ; électrolyseur 150 W pendant la filtration ; coût = kWh × tarif ; mois = 30 jours</td></tr>
+	<tr><td>Doses (V en m³)</td><td>chlore ppm × V / 0,65 g d'hypochlorite 65 % ; pH plus 2,3 g de carbonate de sodium par m³ et par 0,1 ; pH moins 4,5 g de bisulfate ; alcalinité 1,8 g de bicarbonate par m³ et par ppm ; dureté 1,5 g de chlorure de calcium ; stabilisant 1 g ; sel 1 g</td></tr>
+</table>
+
+En paramètres : <code>PISCINE [fichier.PSC] [/TEST]</code> (un nom sans chemin est cherché dans <code>C:\PISCINE</code>). <code>/TEST</code> fait 66 essais sans fenêtre, résultats sur COM1 : surfaces et volumes des six formes (ronde de 24 pi × 4 pi : 51 230 L, 13 530 gal US ; rectangle de 16 × 32 pi de 4 à 8 pi : 22 980 gal US), lecture et écriture des longueurs et des températures, consommation de la pompe et de la thermopompe, échéances, doses, écriture puis relecture d'un fichier .PSC et dessin de la vue pour chaque forme et chaque type.
+
+Essai dans QEMU (640 × 480, date du système au 15 juillet 2026 pour que la saison soit ouverte) : <code>PISCINE /TEST</code> (66 essais réussis sur 66), lancement depuis le dossier Loisirs, ouverture des trois exemples (boîte Ouvrir), changement de forme (les six formes), de type, d'unités et de la température extérieure, toile solaire cochée et décochée (consommation de la thermopompe mise à jour dans la barre d'état), une mesure du pH, une analyse complète, Fait ce jour, la fiche d'un entretien, les échéances, l'aide, les formules, les valeurs cibles, À propos, Copier la fiche, Exporter la fiche (fichier relu par <code>TYPE</code>), enregistrement par Ctrl+S (fichier relu) et la question « Voulez-vous enregistrer les modifications ? ».
+
+<img width="640" height="480" alt="Le dossier Loisirs du bureau avec Piscine (icône d'une piscine vue de dessus)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PISCINE_LOISIRS.png" />
 
