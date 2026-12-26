@@ -157,12 +157,14 @@ COPY ..\IMAGE\EXEMPLES\*.GAT ..\BUILD\CD > NUL
 COPY ..\IMAGE\EXEMPLES\*.PDF ..\BUILD\CD > NUL
 COPY ..\IMAGE\EXEMPLES\*.XLC ..\BUILD\CD > NUL
 COPY ..\IMAGE\EXEMPLES\REVE.TXT ..\BUILD\CD > NUL
-REM exemples de Pascal Developer : 58 programmes Pascal commentes (IMAGE\PASCAL)
+REM exemples de Pascal Developer : 59 programmes Pascal commentes (IMAGE\PASCAL)
 REM dans C:\PASCAL, listes par Fichier -> Exemples de PASDEV.EXE
 REM (demande 238) 56LINUX.PAS et 57LNXCRT.PAS : programmes pour Linux, a compiler
 REM par OS2PC -CLINUX32 ou -CLINUX64 (ELF sans extension, lance par ELFRUN)
 REM (demande 242) 58MACOS.PAS : programme pour macOS, a compiler par OS2PC
 REM -CMACOS64 (Mach-O x86-64 sans extension, execute par MACHORUN.EXE)
+REM (demande 253) 59MACARM.PAS : programme pour macOS ARM, a compiler par OS2PC
+REM -CMACOSARM64 (Mach-O arm64 signe ad hoc, execute par MACHORUN.EXE)
 IF NOT EXIST ..\BUILD\CD\PASCAL\NUL MD ..\BUILD\CD\PASCAL
 COPY ..\IMAGE\PASCAL\*.PAS ..\BUILD\CD\PASCAL > NUL
 ECHO == Bibliotheques DOSCALLS.DLL, FKA.DLL, HPFS.IFS, NTFS.IFS, VIOCALLS.DLL, MOUCALLS.DLL, NLS.DLL, KBDCALLS.DLL, MONCALLS.DLL, MSG.DLL, NAMPIPES.DLL, SESMGR.DLL, QUECALLS.DLL, SPOOLCP.DLL, RMINFO.DLL, OS2SM.DLL, HELPMGR.DLL, LIBUNI.DLL, PMDRAG.DLL, PMWIN.DLL, PMGPI.DLL, PMMERGE.DLL, PMPIC.DLL, PMSHAPI.DLL, PMSPL.DLL, PMVIOP.DLL, API16.DLL, PMWP.DLL et PMCTLS.DLL
@@ -775,6 +777,8 @@ COPY ..\IMAGE\COBOL\*.* ..\BUILD\CD\COBOL > NUL
 REM Dossier Developer Kit : CPPC (CPPC.PAS de la racine), compilateur C++ de
 REM DEV-COOLS (cibles OS/2, Windows et DOS) ; C++ Developer (APPS\CPPDEV.PAS)
 REM est son EDI MDI ; exemples IMAGE\CPP dans C:\CPP
+REM demande 254 : CPPC /T:MACOSARM64 (Mach-O arm64 signe ad hoc) ; C++
+REM Developer : Projet, Cible, macOS 64 bits ARM
 ECHO == C++ Developer (OS2PC : APPS\CPPDEV.PAS, EDI de CPPC.EXE)
 ..\BUILD\OS2PC -Q ..\APPS\CPPDEV.PAS ..\BUILD\CD\CPPDEV.EXE
 IF NOT EXIST ..\BUILD\CD\CPPDEV.EXE GOTO ERREUR
@@ -788,6 +792,8 @@ REM demande 237 : cibles Linux 32 et 64 bits (CPPC /T:LINUX32, /T:LINUX64),
 REM exemples LINUX.CPP et LINUXARG.CPP
 REM demande 241 : cible macOS 64 bits (CPPC /T:MACOS64, Mach-O x86-64 lance
 REM par MACHORUN.EXE), exemple MACOS.CPP
+REM demande 254 : cible macOS 64 bits ARM (CPPC /T:MACOSARM64, Mach-O arm64
+REM signe ad hoc, lance par MACHORUN.EXE), exemple MACARM.CPP
 IF NOT EXIST ..\BUILD\CD\TCPP\NUL MD ..\BUILD\CD\TCPP
 COPY ..\IMAGE\TCPP\*.* ..\BUILD\CD\TCPP > NUL
 REM Dossier Developer Kit : RUSTC (RUSTC.PAS de la racine), compilateur Rust

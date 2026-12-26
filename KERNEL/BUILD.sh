@@ -125,7 +125,7 @@
 #     IMAGE/EXEMPLES (BONJOUR.PAS, HELLO.PAS, PAYSAGE.BMP pour Paint,
 #     MONSTER.GAT et LETTRE.PDF pour WorDium, BUDGET.XLC pour Excelsior,
 #     REVE.TXT pour Onirologie)
-#     sont copies sur le CD-ROM ; les 58 exemples de Pascal Developer
+#     sont copies sur le CD-ROM ; les 59 exemples de Pascal Developer
 #     (IMAGE/PASCAL/*.PAS) vont dans C:\PASCAL (voir Exemples PASCAL) ;
 #  4. compile les bibliotheques DLL/DOSCALLS.PAS (DOSCALLS.DLL),
 #     DLL/FKA.PAS (FKA.DLL), DLL/NTFS.PAS (NTFS.IFS, NTFS en lecture, ecriture
@@ -1083,8 +1083,8 @@ echo "== Cobol Developer (OS2PC : APPS/COBOLDEV.PAS, EDI de COBOLC.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/COBOLDEV.PAS" "$W/cd/COBOLDEV.EXE" > "$W/COBOLDEV.log" 2>&1 || { cat "$W/COBOLDEV.log"; exit 1; }
 Exemples COBOL "$ROOT"/IMAGE/COBOL/*
 # Dossier Developer Kit : exemples de Pascal Developer (PASDEV.PAS de la racine,
-# EDI d'OS2PC) : 58 programmes Pascal commentes (IMAGE/PASCAL, 01BONJOU.PAS a
-# 58MACOS.PAS : bases du langage, algorithmes, fichiers, unites Dos, Crt,
+# EDI d'OS2PC) : 59 programmes Pascal commentes (IMAGE/PASCAL, 01BONJOU.PAS a
+# 59MACARM.PAS : bases du langage, algorithmes, fichiers, unites Dos, Crt,
 # Strings, Graph et SANE, API d'OS/2 et Presentation Manager) dans C:\PASCAL ;
 # Fichier -> Exemples (ou Aide -> Exemples de programmes) les liste avec leur
 # description (premiere ligne du commentaire d'en-tete). Chacun se compile par
@@ -1098,6 +1098,10 @@ Exemples PASCAL "$ROOT"/IMAGE/PASCAL/*.PAS
 # -CMACOS64 (Mach-O 64 bits x86-64 en mode console, sans extension ; dans
 # OS2-Zero, MACHORUN.EXE l'execute) ; Boreal Pascal, Zero Turbo Pascal et
 # Pascal Developer : Compiler, Cible, macOS 64 bits.
+# (demande 253) 59MACARM.PAS : programme pour macOS ARM, a compiler par OS2PC
+# -CMACOSARM64 (Mach-O 64 bits arm64 signe ad hoc, sans extension ; dans
+# OS2-Zero, MACHORUN.EXE l'execute) ; Boreal Pascal, Zero Turbo Pascal et
+# Pascal Developer : Compiler, Cible, macOS 64 bits ARM.
 # Dossier Developer Kit : CPPC (CPPC.PAS de la racine, compile par la boucle
 # des *.PAS), compilateur C++ d'apres les compilateurs C++ du depot DEV-COOLS,
 # avec la bibliotheque de base du C++ integree ; il ecrit lui-meme des
@@ -1105,6 +1109,9 @@ Exemples PASCAL "$ROOT"/IMAGE/PASCAL/*.PAS
 # MS-DOS. C++ Developer (APPS/CPPDEV.PAS) est son EDI MDI (coloration, classes,
 # en-tetes, projets .CPJ) : il ne lance que CPPC.EXE (en asynchrone,
 # progression par \SHAREMEM\ZCPPC.PRG). Exemples IMAGE/CPP dans C:\CPP
+# Demande 254 : CPPC /T:MACOSARM64 (Mach-O arm64 signe ad hoc pour les Mac a
+# processeur Apple ; code 80386 traduit en AArch64) ; C++ Developer : Projet,
+# Cible, macOS 64 bits ARM.
 echo "== C++ Developer (OS2PC : APPS/CPPDEV.PAS, EDI de CPPC.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/CPPDEV.PAS" "$W/cd/CPPDEV.EXE" > "$W/CPPDEV.log" 2>&1 || { cat "$W/CPPDEV.log"; exit 1; }
 Exemples CPP "$ROOT"/IMAGE/CPP/*
@@ -1118,7 +1125,9 @@ Exemples CPP "$ROOT"/IMAGE/CPP/*
 # /T:LINUX64, programmes ELF lances par ELFRUN.EXE), exemples LINUX.CPP et
 # LINUXARG.CPP ; demande 241 : cible macOS 64 bits (CPPC /T:MACOS64,
 # executable Mach-O x86-64 en console, lance par MACHORUN.EXE), exemple
-# MACOS.CPP
+# MACOS.CPP ; demande 254 : cible macOS 64 bits ARM (CPPC /T:MACOSARM64,
+# executable Mach-O arm64 signe ad hoc, code 80386 traduit en AArch64 par
+# CPPC, lance lui aussi par MACHORUN.EXE), exemple MACARM.CPP
 Exemples TCPP "$ROOT"/IMAGE/TCPP/*
 # Dossier Developer Kit : RUSTC (RUSTC.PAS de la racine, compile par la boucle
 # des *.PAS), compilateur Rust (edition 2021 : proprietaire et emprunts,

@@ -97,6 +97,25 @@
                le programme sans extension (58MACOS.PAS -> 58MACOS),
                comme sous Linux et macOS (demande 248 ; elles ajoutaient
                .exe auparavant).
+    -CMACOSARM64 (demandes 253 et 254 ; aussi -CMACARM64,
+               -CMACHOARM64 et -CMACOSA64) programme Mach-O 64 bits arm64
+               pour macOS (Apple Silicon) en mode console, signe ad hoc :
+               le code est d'abord produit en ARM 32 bits (comme -CARM,
+               avec la couche ARL et MCL1), puis chaque lot de mots A32
+               est traduit en A64 (A64Flush) ; les adresses de 32 bits
+               du programme sont des deplacements dans une fenetre de
+               4 Go dont la base est dans x27 (MH_PIE au-dessus d'une
+               __PAGEZERO de 4 Go, exigee par macOS arm64 ; en-tete a
+               00400000h de la fenetre, code a 00404000h, pages de
+               16 Ko). Appels systeme par SVC #80h (X16 = numero BSD,
+               erreur = drapeau C). Arrondis flottants par FRINTN/M/P/Z
+               choisis selon le mode du mot de controle (sans FPCR).
+               Signature : SuperBlob et CodeDirectory (SHA-256 de chaque
+               page de 4 Ko, segment executable __TEXT), comme celle de
+               l'editeur de liens d'Apple. Symboles DARWIN, MACOS,
+               MACOS64, UNIX, CPUAARCH64, CPUARM64, CPU64, FPC et OS2PC.
+               Voir WriteMachoArmFile ; sous OS2-Zero, MACHORUN.EXE
+               execute le programme (59MACARM.PAS -> 59MACARM).
 
   Les autres destinations de TPCW32 (Win32, DOS 16 bits, Z80,
   6502, 6809, 68000, Cray-1...) sont conservees.

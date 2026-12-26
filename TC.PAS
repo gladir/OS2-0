@@ -108,7 +108,7 @@
 
   Compilation : CPPC.EXE (a cote de TC.EXE, sinon C:\CPPC.EXE, ou le
   chemin d'Options, Repertoires). Ligne de commande : --turbocpp
-  /NOLOGO /PRG /T:DOS|WIN|OS2|LINUX32|LINUX64|MACOS64 [/MODEL:x /CPU:n /OVERLAY] [/PASCAL]
+  /NOLOGO /PRG /T:DOS|WIN|OS2|LINUX32|LINUX64|MACOS64|MACOSARM64 [/MODEL:x /CPU:n /OVERLAY] [/PASCAL]
   [/ANSIKW] [/NESTED] [/NOCHECKS] [/NOWARN] [/ERRLIMIT:n] /STACK:n
   [/MAP] [/I:...] [/D:...] [options locales du projet] /O:exe sources.
   Le texte des fenetres modifiees ou sans nom est ecrit dans des copies
@@ -156,6 +156,12 @@
   par la couche macOS MACHORUN.EXE (MACHORUN programme arguments ; si
   MACHORUN.EXE est introuvable, le programme est passe au noyau, qui le
   reconnait apres la fusion de la couche macOS). Pas de debogueur.
+  macOS ARM (demande 254) : macOS 64 bits ARM (CPPC /T:MACOSARM64,
+  Mach-O arm64 signe ad hoc, pour les Mac a processeur Apple) : meme
+  bibliotheque et memes appels systeme que macOS 64 bits, code traduit en
+  AArch64 par CPPC ; Executer le lance aussi par MACHORUN (qui execute le
+  code arm64) ; /TEST compile l'essai pour les deux cibles macOS et
+  verifie le processeur de l'en-tete (01000007h ou 0100000Ch).
 
   Debogage : CPPC n'ecrit pas de numeros de ligne ; Tracer (F7), Pas a
   pas (F8) et Aller au curseur (F4) compilent avec /MAP et lancent Zero
@@ -468,7 +474,8 @@ Var
   { options de Turbo C++ (Options, Application et Compilateur) }
   TcApp : LongInt;             { 0 DOS standard, 1 DOS recouvrement, 2 Windows, 3 DLL Windows, 4 OS/2,
                                  5 Linux 32 bits, 6 Linux 64 bits (demande 237),
-                                 7 macOS 64 bits (Mach-O, demande 241) }
+                                 7 macOS 64 bits (Mach-O, demande 241),
+                                 8 macOS 64 bits ARM (Mach-O arm64, demande 254) }
   TcModel : LongInt;           { 0 Tiny, 1 Small, 2 Medium, 3 Compact, 4 Large, 5 Huge }
   TcCpu : LongInt;             { 0 8088/8086, 1 80186, 2 80286, 3 80386 }
   TcFloat : LongInt;           { 0 aucune, 1 emulation, 2 8087, 3 80287 (sans effet) }
@@ -6653,6 +6660,7 @@ Begin
     5 : TargetOpt := 'LINUX32';
     6 : TargetOpt := 'LINUX64';
     7 : TargetOpt := 'MACOS64';
+    8 : TargetOpt := 'MACOSARM64';
   Else
     TargetOpt := 'DOS';
   End;
@@ -6672,7 +6680,7 @@ End;
 { cible macOS (demande 241) : Mach-O sans extension, lance par MACHORUN }
 Function IsMacApp : Boolean;
 Begin
-  IsMacApp := TcApp = 7;
+  IsMacApp := (TcApp = 7) Or (TcApp = 8);
 End;
 
 Function TargetName(K : LongInt) : String;
@@ -6685,6 +6693,7 @@ Begin
     5 : TargetName := 'Linux 32 bits (ELF i386)';
     6 : TargetName := 'Linux 64 bits (ELF x86-64)';
     7 : TargetName := 'macOS 64 bits (Mach-O x86-64)';
+    8 : TargetName := 'macOS 64 bits ARM (Mach-O arm64)';
   Else
     TargetName := 'DOS standard';
   End;
@@ -9932,7 +9941,7 @@ Begin
   H('');
   H('  ~Application|OPT_APPLICATION~       cible DOS, DOS avec recouvrements,');
   H('                    Windows, DLL Windows, OS/2, Linux 32 et 64 bits,');
-  H('                    macOS 64 bits');
+  H('                    macOS 64 bits, macOS 64 bits ARM');
   H('  ~Compilateur|OPT_COMPILATEUR~       code, mod^ele, C++, source, messages');
   H('  ~Transfert|OPT_TRANSFERT~         programmes du menu '#240);
   H('  ~Make|OPT_MAKE~              arr^xt, d^ependances');
@@ -9967,6 +9976,9 @@ Begin
   H('                      voir ~Programmes Linux|LINUX~');
   H('  macOS 64 bits       Mach-O x86-64 (/T:MACOS64), mode console ; voir');
   H('                      ~Programmes macOS|MACOS~');
+  H('  macOS 64 bits ARM   Mach-O arm64 (/T:MACOSARM64) pour les Mac ^a');
+  H('                      processeur Apple, sign^e ad hoc ; voir');
+  H('                      ~Programmes macOS|MACOS~');
   H('Sous Windows, OS/2, Linux et macOS, conio.h ^ecrit des s^equences ANSI ;');
   H('les pseudo-registres, asm, far et FP_SEG y sont refus^es avec un');
   H('message clair (voir ~Extensions de Turbo C++|EXTENSIONS~).');
@@ -9991,7 +10003,7 @@ Begin
   H('Exemples : C:\TCPP\LINUX.CPP et C:\TCPP\LINUXARG.CPP.');
 
   HT('MACOS', 'Programmes macOS');
-  HK('MACOS,MACH-O,MACHO,MACHORUN,MACOS64,APPLE');
+  HK('MACOS,MACH-O,MACHO,MACHORUN,MACOS64,APPLE,ARM64,MACOSARM64,AARCH64');
   H('=Programmes macOS (Options, Application)');
   H('');
   H('CPPC /T:MACOS64 produit un ex^ecutable Mach-O 64 bits pour macOS en');
@@ -10008,6 +10020,17 @@ Begin
   H('argc, argv, getenv, fichiers, malloc, time, exit ; pas de sleep ^a');
   H('l''attente passive. Pas de d^ebogueur.');
   H('Exemple : C:\TCPP\MACOS.CPP (CIBLE.CPP reconna^it aussi macOS).');
+  H('');
+  H('macOS 64 bits ARM (CPPC /T:MACOSARM64) : Mach-O arm64 pour les Mac ^a');
+  H('processeur Apple (M1 et suivants), MH_PIE au-dessus d''une page z^ero');
+  H('de 4 Go, sign^e ad hoc (macOS refuse un programme arm64 non sign^e).');
+  H('CPPC traduit son code 80386 en AArch64 ; m^xme biblioth^gque, m^xmes');
+  H('appels syst^gme (SVC #80h), m^xme mod^ele (long de 64 bits, pointeurs');
+  H('de 32 bits). Macros : __APPLE__, __MACH__, __aarch64__, __arm64__.');
+  H('sin, cos, tan, atan, exp et log sont calcul^es en C++ (pas de x87).');
+  H('Ex^ecuter le lance aussi par MACHORUN.EXE. Un programme t^el^echarg^e');
+  H('sur un Mac garde l''attribut de quarantaine (xattr -d');
+  H('com.apple.quarantine programme). Exemple : C:\TCPP\MACARM.CPP.');
 
   HT('DLLWIN', 'DLL Windows');
   HK('DLL,EXPORT,DLLMAIN,DEF,DLLEXPORT,DLLIMPORT');
@@ -10555,6 +10578,7 @@ Begin
   H('  __MSDOS__  _Windows  __OS2__ selon la cible');
   H('  __linux__  __i386__  __x86_64__ cibles Linux 32 et 64 bits');
   H('  __APPLE__  __MACH__          cible macOS 64 bits (avec __x86_64__)');
+  H('  __aarch64__  __arm64__       cible macOS 64 bits ARM (/T:MACOSARM64)');
   H('  __TINY__ ... __HUGE__        ~mod^ele|MODELES~ (DOS)');
   H('  __CDECL__ ou __PASCAL__      convention choisie');
   H('  __OVERLAY__                  DOS avec recouvrements');
@@ -11073,7 +11097,7 @@ End;
 Procedure OptAppDlg;
 Var I, R : LongInt;
 Begin
-  DlgBegin(60, 19, 'Application', 'OPT_APPLICATION');
+  DlgBegin(60, 20, 'Application', 'OPT_APPLICATION');
   I := AddCluster(ckRadio, 3, 2, 54, '~C~ible', TcApp);
   AddItemTo(I, 'DOS ~s~tandard (MZ 8086, /T:DOS)');
   AddItemTo(I, 'DOS avec ~r~ecouvrements (__OVERLAY__)');
@@ -11083,10 +11107,11 @@ Begin
   AddItemTo(I, '~L~inux 32 bits (ELF i386, /T:LINUX32)');
   AddItemTo(I, 'Linux ~6~4 bits (ELF x86-64, /T:LINUX64)');
   AddItemTo(I, '~m~acOS 64 bits (Mach-O x86-64, /T:MACOS64)');
-  Dummy := AddStatic(3, 12, 'DOS : pseudo-registres, asm, interrupt, conio.h par');
-  Dummy := AddStatic(3, 13, 'le BIOS. Autres cibles : code 32 ou 64 bits (sans');
-  Dummy := AddStatic(3, 14, 'asm) ; lanc^e par ELFRUN (Linux), MACHORUN (macOS).');
-  OkCancelHelp(60, 16);
+  AddItemTo(I, 'macOS 64 bits ~A~RM (Mach-O arm64, /T:MACOSARM64)');
+  Dummy := AddStatic(3, 13, 'DOS : pseudo-registres, asm, interrupt, conio.h par');
+  Dummy := AddStatic(3, 14, 'le BIOS. Autres cibles : code 32 ou 64 bits (sans');
+  Dummy := AddStatic(3, 15, 'asm) ; lanc^e par ELFRUN (Linux), MACHORUN (macOS).');
+  OkCancelHelp(60, 17);
   R := RunDlg('OPT_APPLICATION');
   If R = cmOK Then
   Begin
@@ -11908,7 +11933,7 @@ Begin
     If K = 0 Then Continue;
     Key := UpStr(Copy(S, 1, K - 1));
     V := Copy(S, K + 1, 255);
-    If Key = 'APP' Then TcApp := StrVal(V, 0) Mod 8
+    If Key = 'APP' Then TcApp := StrVal(V, 0) Mod 9
     Else If Key = 'MODEL' Then TcModel := StrVal(V, 1) Mod 6
     Else If Key = 'CPU' Then TcCpu := StrVal(V, 0) Mod 4
     Else If Key = 'FLOAT' Then TcFloat := StrVal(V, 1) Mod 4
@@ -14566,6 +14591,24 @@ Begin
   If Got = 4 Then FileMagic := V;
 End;
 
+{ mot de 32 bits a la position Ofs d'un fichier (processeur d'un Mach-O,
+  demande 254) }
+Function FileDword(N : String; Ofs : LongInt) : LongInt;
+Var F : File; V, Got : LongInt;
+Begin
+  FileDword := 0;
+  Assign(F, N);
+  FileMode := 0;
+  {$I-} Reset(F, 1); {$I+}
+  FileMode := 2;
+  If IOResult <> 0 Then Exit;
+  V := 0; Got := 0;
+  {$I-} Seek(F, Ofs); BlockRead(F, V, 4, Got); {$I+}
+  If IOResult <> 0 Then Got := 0;
+  Close(F);
+  If Got = 4 Then FileDword := V;
+End;
+
 Procedure TestCompile;
 Var Src, Src2, Prog : String; D, W, Rc, Code, SvApp : LongInt; Ok : Boolean;
 Begin
@@ -14637,14 +14680,21 @@ Begin
         EraseFile(LastExe);
       End;
     End;
-    { macOS 64 bits (demande 241) : Mach-O, execute par MACHORUN s'il est la }
-    TcApp := 7;
+    { macOS 64 bits (demande 241) et macOS 64 bits ARM (demande 254) :
+      Mach-O x86-64 ou arm64, execute par MACHORUN s'il est la }
+    For Rc := 7 To 8 Do
+    Begin
+    TcApp := Rc;
     Ok := DoCompile;
     Check('Compiler pour ' + TargetName(TcApp), Ok And LastOk And FileExists(LastExe) And (ExtOf(LastExe) = ''),
           LastErrText + ' ' + LastExe);
     If Ok Then
     Begin
       Check('Fichier Mach-O 64 bits (FEEDFACFh)', FileMagic(LastExe) = LongInt($FEEDFACF), HexStr(FileMagic(LastExe), 8));
+      If Rc = 8 Then
+        Check('Processeur arm64 (CPU_TYPE_ARM64, 0100000Ch)', FileDword(LastExe, 4) = $0100000C, HexStr(FileDword(LastExe, 4), 8))
+      Else
+        Check('Processeur x86-64 (CPU_TYPE_X86_64, 01000007h)', FileDword(LastExe, 4) = $01000007, HexStr(FileDword(LastExe, 4), 8));
       If MacRunner <> '' Then
       Begin
         Prog := RunProg(LastExe, '');
@@ -14655,6 +14705,7 @@ Begin
       End
       Else Log('MACHORUN.EXE absent : programme macOS non execute');
       EraseFile(LastExe);
+    End;
     End;
     W := WinOfDoc(D);
   End;
