@@ -549,6 +549,11 @@ Const
     voyants verts relie par son cordon a un petit ecran de terminal noir
     au texte vert. Numero pris a l'ecart de la suite }
   IC_TELEMATE = 514;
+  { Developer Kit : Perl Developer (APPS/PERLDEV.PAS, demande 220 : EDI
+    multifenetre de PERL.EXE et CPAN.EXE) : page d'editeur aux lignes de
+    code colorees et disque bleu portant un P blanc. Numero pris a
+    l'ecart de la suite }
+  IC_PERLDEV = 547;
   { Systeme OS2-Zero : UPS (APPS/UPS.PAS), surveillance des onduleurs
     (USB HID Power Device comme CyberPower, serie Megatec Q1, APC smart) :
     boitier gris d'UPS avec voyant vert et eclair jaune, fiche et cordon }
@@ -24264,6 +24269,11 @@ Begin
           qui lance NODE.EXE, NPM.EXE et NPX.EXE, exemples dans C:\NODEJS }
         If FileExists('C:\NODEDEV.EXE') Then
           Dummy := NewItem(V, IC_NODEDEV, OB_GAME, 'Zero Node.js Developer', 'C:\NODEDEV.EXE');
+        { Perl Developer : EDI multifenetre (coloration Perl) qui lance
+          PERL.EXE (perl -c, perl -w, perl -e) et CPAN.EXE, exemples dans
+          C:\PERL }
+        If FileExists('C:\PERLDEV.EXE') Then
+          Dummy := NewItem(V, IC_PERLDEV, OB_GAME, 'Perl Developer', 'C:\PERLDEV.EXE');
         { Ada Developer : EDI multifenetre du compilateur Ada ADAC.EXE (cibles
           OS/2, Windows et DOS), exemples dans C:\ADA }
         If FileExists('C:\ADADEV.EXE') Then
@@ -28350,6 +28360,24 @@ Begin
         GBox(Hps, X + 16, Y + 15, X + 23, Y + 16, CLR_WHITE, DRO_FILL);
         GBox(Hps, X + 22, Y + 10, X + 23, Y + 16, CLR_WHITE, DRO_FILL);
         GBox(Hps, X + 16, Y + 10, X + 23, Y + 11, CLR_WHITE, DRO_FILL);
+      End;
+    IC_PERLDEV :
+      Begin
+        { page d'editeur (titre bleu, lignes de code colorees) et disque
+          bleu borde de bleu fonce portant un P blanc (Perl) }
+        FBox(Hps, X + 1, Y + 8, X + 22, Y + 30, CLR_WHITE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 26, X + 21, Y + 29, CLR_DARKBLUE, DRO_FILL);
+        GLn(Hps, X + 4, Y + 22, X + 10, Y + 22, CLR_DARKBLUE);
+        GLn(Hps, X + 12, Y + 22, X + 18, Y + 22, CLR_DARKPINK);
+        GLn(Hps, X + 6, Y + 19, X + 16, Y + 19, CLR_DARKRED);
+        GLn(Hps, X + 6, Y + 16, X + 12, Y + 16, CLR_DARKCYAN);
+        GLn(Hps, X + 4, Y + 13, X + 11, Y + 13, CLR_DARKGREEN);
+        GDisc(Hps, X + 22, Y + 10, 9, CLR_DARKBLUE);
+        GDisc(Hps, X + 22, Y + 10, 7, CLR_BLUE);
+        GBox(Hps, X + 19, Y + 4, X + 20, Y + 16, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 19, Y + 15, X + 25, Y + 16, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 24, Y + 10, X + 25, Y + 16, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 19, Y + 10, X + 25, Y + 11, CLR_WHITE, DRO_FILL);
       End;
     IC_ZGREP :
       Begin

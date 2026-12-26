@@ -723,6 +723,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Zero Node.js Developer (dossier Developer Kit du bureau) : environnement de développement de Zero Node.js avec les menus et l'apparence d'OS/2 : éditeur à fenêtres multiples avec la coloration de JavaScript, TypeScript, JSON et Markdown, projets (package.json dans un carnet), scripts et dépendances npm, exécution de NODE.EXE, NPM.EXE et NPX.EXE dans un pseudo-terminal du noyau (sans geler le bureau), fenêtre Sortie avec couleurs ANSI et liens vers les lignes des piles d'erreur ; exemples dans C:\NODEJS.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/PERLDEV.PAS</b></td>
+			<td>Perl Developer (dossier Developer Kit du bureau, demande 220) : environnement de développement Perl avec les menus et l'apparence d'OS/2 : éditeur à fenêtres multiples (MDI) avec la coloration du Perl (variables, chaînes interpolées, here-docs, POD, expressions régulières), exécution de PERL.EXE (perl -c, perl -w, perl -e, arguments, fichier d'entrée standard) dans un pseudo-terminal du noyau, fenêtre Sortie avec zone d'entrée (STDIN), liens « at fichier.pl line N » et code de sortie, CPAN.EXE dans une fenêtre OS/2, aide F1 sur les fonctions Perl ; exemples dans C:\PERL.</td>
+		</tr>
+		<tr>
 			<td><b>IMAGE/NODEJS/*.JS</b></td>
 			<td>Exemples de Zero Node.js installés dans C:\NODEJS (BONJOUR, ASYNC, CLASSES, ERREUR, EVENEMNT, LIREFICH, MATH, QUESTION, SERVEUR, TESTS).</td>
 		</tr>
