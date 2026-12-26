@@ -1074,6 +1074,14 @@ Exemples PASCAL "$ROOT"/IMAGE/PASCAL/*.PAS
 echo "== C++ Developer (OS2PC : APPS/CPPDEV.PAS, EDI de CPPC.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/CPPDEV.PAS" "$W/cd/CPPDEV.EXE" > "$W/CPPDEV.log" 2>&1 || { cat "$W/CPPDEV.log"; exit 1; }
 Exemples CPP "$ROOT"/IMAGE/CPP/*
+# Dossier Developer Kit : Zero Turbo C++ (TC.PAS de la racine, compile par la
+# boucle des *.PAS ; demande 228), EDI en mode texte a la facon de Turbo C++
+# 3.0 qui compile avec CPPC.EXE --turbocpp (mots reserves et extensions de
+# Turbo C++ : pseudo-registres, asm, interrupt, conio.h, dos.h ; cibles DOS,
+# Windows et OS/2) et debogue par TD.EXE ; exemples IMAGE/TCPP (BONJOUR.CPP,
+# REGISTRE.CPP, HORLOGE.CPP, COULEURS.CPP, CIBLE.CPP, projet DEMO.PRJ) dans
+# C:\TCPP
+Exemples TCPP "$ROOT"/IMAGE/TCPP/*
 # Dossier Developer Kit : RUSTC (RUSTC.PAS de la racine, compile par la boucle
 # des *.PAS), compilateur Rust (edition 2021 : proprietaire et emprunts,
 # traits, generiques, enum et match, iterateurs, Vec, String, HashMap,

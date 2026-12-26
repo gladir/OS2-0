@@ -1388,6 +1388,16 @@ CPPC [options] source.cpp [autres sources]
 :pd.sans contr&oc.les &ag. l'ex&ea.cution
 :pt.:hp2./V, /TIME:ehp2.
 :pd.d&ea.tails des &ea.tapes, dur&ea.e de chaque &ea.tape
+:pt.:hp2.--turbocpp:ehp2.
+:pd.extensions de Turbo C++ 3.0 (EDI Zero Turbo C++, TC) &colon. near, far, huge, cdecl, pascal, interrupt, _cs, _ds..., asm, __TURBOC__ = 0x0300, conio.h, dos.h, bios.h, mem.h, alloc.h, process.h ; cible DOS &colon. pseudo-registres _AX.._DH, _CS, _DS, _FLAGS..., geninterrupt, fonctions interrupt
+:pt.:hp2./MODEL&colon.T|S|M|C|L|H:ehp2.
+:pd.mod&eg.le de m&ea.moire (macros __TINY__..., avec --turbocpp)
+:pt.:hp2./ANSIKW, /NESTED:ehp2.
+:pd.mots cl&ea.s ANSI seuls, commentaires imbriqu&ea.s (avec --turbocpp)
+:pt.:hp2./PASCAL, /OVERLAY:ehp2.
+:pd.macros __PASCAL__, __OVERLAY__ (avec --turbocpp)
+:pt.:hp2./CPU&colon.86|186|286|386:ehp2.
+:pd.processeur (macro __CPPC_CPU__, avec --turbocpp)
 :eparml.
 :p.:hp7.Description:ehp7.
 :p.Compilateur C++ (C++98/03 et une bonne partie de C++11 &colon. auto, lambdas, for sur un intervalle, enum class, constexpr...) pour OS/2, Windows et DOS ; il compile aussi le C. Biblioth&eg.ques C et C++ int&ea.gr&ea.es &colon. iostream, fstream, sstream, string, vector, list, map, set, algorithm... Plusieurs sources sont compil&ea.s et li&ea.s ensemble. Exemples dans C&colon.\CPP.
@@ -1397,7 +1407,7 @@ CPPC BONJOUR.CPP
 CPPC /T&colon.WIN PRINCIP.CPP GEOM.CPP
 :exmp.
 :p.Tapez :hp2.CPPC /?:ehp2. pour l'aide compl&eg.te.
-:p.Voir aussi : :link reftype=hd refid=C_CSC.CSC:elink., :link reftype=hd refid=C_COBOLC.COBOLC:elink..
+:p.Voir aussi : :link reftype=hd refid=C_TC.TC:elink., :link reftype=hd refid=C_CSC.CSC:elink., :link reftype=hd refid=C_COBOLC.COBOLC:elink..
 :h2 res=155 id=C_CREATEDD.CREATEDD
 :i1.CREATEDD
 :p.:hp2.CREATEDD:ehp2. (commande externe)
@@ -3274,6 +3284,35 @@ SYS /IMG&colon.DOS.IMG /INFO
 :exmp.
 :p.Tapez :hp2.SYS /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_FORMAT.FORMAT:elink., :link reftype=hd refid=C_DISKPC.DISKPC:elink., :link reftype=hd refid=C_UNDISKPC.UNDISKPC:elink., :link reftype=hd refid=C_FDISK.FDISK:elink..
+:h2 res=3228 id=C_TC.TC
+:i1.TC
+:i1.Zero Turbo C++
+:i1.EDI C++
+:p.:hp2.TC:ehp2. (commande externe) &colon. Zero Turbo C++
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+TC [fichier...|projet.PRJ] [/TEST] [/?]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=12 break=fit compact.
+:pt.:hp2.fichier:ehp2.
+:pd.sources ouverts dans des fen&ec.tres d'&ea.dition (.CPP ajout&ea. si le nom n'a pas d'extension)
+:pt.:hp2.projet.PRJ:ehp2.
+:pd.ouvre le projet (fen&ec.tre Projet)
+:pt.:hp2./TEST:ehp2.
+:pd.essais automatiques (r&ea.sultats sur COM1)
+:pt.:hp2./?:ehp2.
+:pd.aide de la ligne de commande, sans ouvrir l'EDI
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Environnement de d&ea.veloppement int&ea.gr&ea. C/C++ en mode texte, &ag. la fa&cc.on de Turbo C++ 3.0 &colon. plein &ea.cran ou fen&ec.tre OS/2, barre de menus (Syst&eg.me, Fichier, &Ea.diter, Chercher, Ex&ea.cuter, Compiler, D&ea.boguer, Projet, Options, Fen&ec.tre, Aide), &ea.diteur avec coloration du C/C++, blocs, recherche et remplacement, fen&ec.tres Messages, Sortie, Espions, Projet, aide par liens (langage, extensions de Turbo C++, en-t&ec.tes, biblioth&eg.que).
+:p.Il compile avec CPPC.EXE et l'option --turbocpp (mots r&ea.serv&ea.s et extensions de Turbo C++ 3.0) pour les cibles DOS (pseudo-registres _AX..., geninterrupt, asm, fonctions interrupt, conio.h, dos.h), Windows et OS/2 (Options, Application). Ctrl+F9 compile et ex&ea.cute, Alt+F9 compile, F9 Make ; les erreurs vont dans la fen&ec.tre Messages. F7 et F8 ouvrent Zero Turbo Debugger (TD) pour les cibles OS/2 et Windows. Configuration TCCONFIG.TC, bureau TC.DSK, projets .PRJ ; exemples dans C&colon.\TCPP.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+TC C&colon.\TCPP\BONJOUR.CPP
+TC C&colon.\TCPP\DEMO.PRJ
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_CPPC.CPPC:elink., :link reftype=hd refid=C_TD.TD:elink..
 :h2 res=290 id=C_TD.TD
 :i1.TD
 :i1.Zero Turbo Debugger

@@ -543,6 +543,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Zero Turbo Pascal (dossier Developer Kit du bureau, commande <code>TURBO [fichier...] [/TEST]</code>) : environnement de développement intégré en mode texte (80 × 25, plein écran ou fenêtre OS/2) qui reprend les menus, les boîtes de dialogue et les touches de l'EDI de Turbo Pascal 7, en français, et compile avec OS2PC.EXE : éditeur à fenêtres multiples et coloration syntaxique (touches WordStar et CUA, blocs, annulation multiple, recherche et remplacement avec expressions régulières), compilation avec boîte de progression et positionnement sur l'erreur, Make et Build, exécution et écran utilisateur, débogage par OS2-Zero Debugger, Grep, aide intégrée à liens, configuration TURBO.TP. Programme OS/2 PE 32 bits, sans la limite de mémoire de l'EDI d'origine sous DOS.</td>
 		</tr>
 		<tr>
+			<td><b>TC.PAS</b></td>
+			<td>Zero Turbo C++ (nouveau, demande 228 ; dossier Developer Kit du bureau, commande <code>TC [fichier...|projet.PRJ] [/TEST] [/?]</code>) : environnement de développement intégré C/C++ en mode texte (80 × 25, plein écran ou fenêtre OS/2) dans l'esprit de l'EDI de Turbo C++ 3.0, en français, qui compile avec <code>CPPC --turbocpp</code> pour les cibles DOS (MZ 8086, avec pseudo-registres, <code>geninterrupt</code>, assembleur en ligne et fonctions <code>interrupt</code>), Windows (PE 32 bits) et OS/2 (LX 32 bits) : éditeur à coloration du C/C++, boîte Compilation, fenêtre Messages, Make et Build all, projets .PRJ, options de Turbo C++ (celles que CPPC ne suit pas sont grisées « sans effet »), exécution et écran utilisateur, Zero Turbo Debugger pour les cibles 32 bits, évaluateur d'expressions du C, aide intégrée à liens, configuration TCCONFIG.TC. Voir <a href="Programmes-Developer-Kit#zero-turbo-c-tcpas">Zero Turbo C++</a>.</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/TCPP/*.*</b></td>
+			<td>Exemples de Zero Turbo C++ installés dans C:\TCPP (demande 228) : BONJOUR.CPP, CIBLE.CPP (même source pour DOS, Windows et OS/2), REGISTRE.CPP (pseudo-registres, INT 21h, INT 10h, <code>asm</code>), HORLOGE.CPP (fonction <code>interrupt</code> sur l'INT 1Ch), COULEURS.CPP (<code>conio.h</code>), et le projet DEMO.PRJ (FORMES.CPP, AIRES.CPP, AIRES.H).</td>
+		</tr>
+		<tr>
 			<td><b>BP.PAS</b></td>
 			<td>Boréal Pascal 7.0 (dossier Developer Kit du bureau, commande <code>BP [fichier...] [/TEST] [/NAVTEST:fichier]</code>) : environnement de développement intégré en mode texte dans l'esprit de BP.EXE de Borland Pascal 7, en français, qui compile avec OS2PC.EXE ; tout Zero Turbo Pascal, plus le menu système ≡, le <b>navigateur d'objets</b> (Chercher → Objets, Unités, Globaux, Symbole : arbre de l'héritage, unités et dépendances, portée, références croisées complètes avec saut au source, navigateur précédent, Options → Navigateur ; données tirées d'un analyseur Pascal écrit dans BP.PAS, qui tient un projet comme MonsterBook), les cibles OS/2 PE, OS/2 LX, MS-DOS mode réel (OS2PC hôte seulement), mode protégé, Windows 3.0 et Win32, la compilation des programmes à unités (réunies en un seul source pour OS2PC), l'ouverture du fichier sous le curseur, les outils MASM et Zero Turbo Debugger, la configuration BP.TP et le bureau BP.DSK (navigateurs compris).</td>
 		</tr>
@@ -676,7 +684,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>CPPC.PAS</b></td>
-			<td>CPPC (commande CPPC, dossier Developer Kit) : compilateur C++ (C++98/03 et une bonne partie de C++11, aussi le C) écrit en un seul fichier Pascal, compilé par OS2PC, d'après les compilateurs C et C++ du dépôt DEV-COOLS, avec les bibliothèques C et C++ intégrées ; exécutables LX (OS/2), PE (Windows) et MZ (DOS). Exemples IMAGE/CPP (C:\CPP).</td>
+			<td>CPPC (commande CPPC, dossier Developer Kit) : compilateur C++ (C++98/03 et une bonne partie de C++11, aussi le C) écrit en un seul fichier Pascal, compilé par OS2PC, d'après les compilateurs C et C++ du dépôt DEV-COOLS, avec les bibliothèques C et C++ intégrées ; exécutables LX (OS/2), PE (Windows) et MZ (DOS). Exemples IMAGE/CPP (C:\CPP). Nouveau (demande 228) : option <code>--turbocpp</code> (extensions de Turbo C++ 3.0, utilisée par Zero Turbo C++ : mots réservés, en-têtes conio.h, dos.h, bios.h..., et pour la cible DOS pseudo-registres, <code>geninterrupt</code>, assembleur en ligne et fonctions <code>interrupt</code>).</td>
 		</tr>
 		<tr>
 			<td><b>APPS/CPPDEV.PAS</b></td>

@@ -1,0 +1,30 @@
+// CIBLE.CPP - quelle cible ? Le meme source pour DOS, Windows et OS/2
+// (Options, Application). Macros de CPPC --turbocpp : __TURBOC__,
+// __MSDOS__, _Windows, __OS2__, __SMALL__... (Aide, Preprocesseur).
+#include <stdio.h>
+#include <conio.h>
+
+int main()
+{
+    textcolor(YELLOW);
+    cprintf("Zero Turbo C++ : __TURBOC__ = 0x%04X\r\n", __TURBOC__);
+    textcolor(LIGHTGRAY);
+#if defined(__MSDOS__)
+    printf("Cible : MS-DOS (programme MZ 16 bits)\n");
+#if defined(__TINY__)
+    printf("Modele : Tiny\n");
+#elif defined(__SMALL__)
+    printf("Modele : Small\n");
+#elif defined(__LARGE__)
+    printf("Modele : Large\n");
+#else
+    printf("Modele : Medium, Compact ou Huge\n");
+#endif
+#elif defined(_Windows)
+    printf("Cible : Windows (programme PE 32 bits)\n");
+#elif defined(__OS2__)
+    printf("Cible : OS/2 (programme LX 32 bits)\n");
+#endif
+    printf("sizeof(int) = %d, sizeof(void *) = %d\n", (int)sizeof(int), (int)sizeof(void *));
+    return 0;
+}
