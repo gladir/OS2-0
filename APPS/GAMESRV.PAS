@@ -106,6 +106,14 @@ Program GameSrv;
   GAMERS.DLL), CLEFS\*.GSK (clefs d'acces creees) ; D:\GAMESRV si C:
   n'est pas accessible en ecriture (CD-ROM d'OS2-Zero).
 
+  Salons : de 2 a 8 places (8 depuis la demande 231, pour Lorenzo
+  Kart) ; le serveur ne lit jamais les donnees d'un jeu : c'est le poste
+  de l'hote du salon qui fait autorite (Hockey, ZeroSpace, Immopolis,
+  Lorenzo Kart : l'hote simule, les autres envoient leurs commandes),
+  le serveur relaie, compte et classe. La liste des salons ouverts
+  (LIST -> ROOMS) est affichee par la boite "Jouer en ligne" de
+  GAMENET.DLL (GnLobbyEx).
+
   Sous Free Pascal (Linux), le meme source donne le serveur pour les
   essais (sans fenetre). }
 
@@ -120,7 +128,7 @@ Const
   DefPort = 7700;
   MaxConn = 32;
   MaxRooms = 32;
-  MaxPl = 6;                 { places d'un salon (2 a 6 : Immopolis) }
+  MaxPl = 8;                 { places d'un salon (2 a 8 : Lorenzo Kart ; 6 : Immopolis) }
   MaxUsers = 64;
   MaxIpTrack = 32;
   MaxFrame = 1024;
@@ -3820,7 +3828,7 @@ Begin
     nkServer : KindHelp := 'Protocole GNP/1 sur TCP ' + IStr(SrvPort) + ', relais en temps r'#130'el.';
     nkConn : KindHelp := 'Joueurs connect'#130's au serveur (et ceux qui s''authentifient).';
     nkUsers : KindHelp := 'Comptes : mot de passe (jamais transmis) ou clef d''acc'#138's.';
-    nkRooms : KindHelp := 'Salons de 2 '#133' 6 joueurs ; la partie commence quand il est plein.';
+    nkRooms : KindHelp := 'Salons de 2 '#133' 8 joueurs ; la partie commence quand il est plein.';
     nkGames : KindHelp := 'Ce que le serveur relaie pour chaque jeu (API GAMENET.DLL).';
     nkMatches : KindHelp := 'Parties jou'#130'es sur ce serveur (MATCHES.TXT).';
     nkStats : KindHelp := 'Cumul des statistiques envoy'#130'es par les postes (GAMERS.DLL).';
@@ -4268,12 +4276,13 @@ End;
 { jeux connus : ce que le serveur relaie (les donnees elles-memes restent
   propres a chaque jeu ; le serveur ne les lit pas) }
 Const
-  NKnown = 13;
+  NKnown = 14;
   KnownId : Array[0..NKnown - 1] Of String[10] =
-    ('BLOX', 'CHARS', 'BATTLE', 'CHESS', 'CHECKERS', 'POWER4', 'BILLARD', 'SOCCER', 'TTT', 'BACKGAM', 'IMMOPOLI', 'ZEROSPAC', 'HOCKEY');
+    ('BLOX', 'CHARS', 'BATTLE', 'CHESS', 'CHECKERS', 'POWER4', 'BILLARD', 'SOCCER', 'TTT', 'BACKGAM', 'IMMOPOLI', 'ZEROSPAC', 'HOCKEY',
+     'LORENZOK');
   KnownNm : Array[0..NKnown - 1] Of String[20] =
     ('Blox', 'Bataille de chars', 'Bataille navale', 'Echecs', 'Dames', 'Puissance 4', 'Billard', 'Soccer',
-     'Tic-Tac-Toe', 'Backgammon', 'Immopolis', 'ZeroSpace', 'Hockey');
+     'Tic-Tac-Toe', 'Backgammon', 'Immopolis', 'ZeroSpace', 'Hockey', 'Lorenzo Kart');
   KnownHow : Array[0..NKnown - 1] Of String[90] =
     ('temps r'#130'el : m'#136'me suite de pi'#138'ces (graine commune), lignes envoy'#130'es, puits',
      'temps r'#130'el : position, direction et tirs des chars, briques d'#130'truites, pointage',
@@ -4287,7 +4296,8 @@ Const
      'tour '#133' tour : d'#130's (graine commune) et pions d'#130'plac'#130's',
      'de 2 '#133' 6 : l''h'#147'te tire les d'#130's, applique les r'#138'gles et diffuse l'''#130'tat ; choix des autres',
      'temps r'#130'el, 2 '#133' 6 : l''h'#147'te simule l''ar'#138'ne et diffuse l'''#130'tat ; commandes des autres',
-     'temps r'#130'el : l''h'#147'te simule le match (joueurs, rondelle, arbitres) ; commandes de l''invit'#130);
+     'temps r'#130'el : l''h'#147'te simule le match (joueurs, rondelle, arbitres) ; commandes de l''invit'#130,
+     'course, 2 '#133' 8 : l''h'#147'te simule karts, objets et IA, diffuse l'''#130'tat ; commandes des autres');
 
 Function GameTitle(G : String) : String;
 Var K : LongInt;
@@ -5007,7 +5017,7 @@ End;
 
 { 4 : texte d'aide (liste) }
 Const
-  NProto = 40;
+  NProto = 41;
   ProtoTxt : Array[0..NProto - 1] Of String[72] = (
     'PROTOCOLE GNP/1 (TCP, port 7700 par d'#130'faut)',
     'Trame : sorte (1 octet), longueur (2 octets), donn'#130'es (1024 au plus).',
@@ -5016,7 +5026,7 @@ Const
     'Du jeu vers le serveur :',
     ' 01 HELLO  GNP1, version, joueur, jeu, poste, nonce (16)',
     ' 02 AUTH   preuve (32 octets) ; 05 PING ; 0F BYE',
-    ' 10 LIST   salons d''un jeu ; 11 CREATE jeu, nom, places (2 '#133' 6)',
+    ' 10 LIST   salons d''un jeu ; 11 CREATE jeu, nom, places (2 '#133' 8)',
     ' 12 JOIN   n'#248' du salon ; 13 QUICK jeu, places ; 14 LEAVE',
     ' 15 GO     pr'#136't (l''h'#147'te peut lancer la partie)',
     ' 20 DATA   destinataire (255 : tous) + donn'#130'es du jeu',
@@ -5038,6 +5048,7 @@ Const
     '',
     'API GAMENET.DLL (pour les jeux) :',
     ' GnLobby(fen'#136'tre, jeu, titre, places) : bo'#140'te Jouer en ligne',
+    ' GnLobbyEx(..., nom du salon) : idem, liste des salons (LIST)',
     ' GnSend(h, '#133', donn'#130'es, taille) ; GnNext(h, tampon, ...)',
     ' GnResult(h, pointage, issue) ; GnSyncStats(h) ; GnClose(h)',
     ' GnPoll est appel'#130' par la minuterie du jeu : rien ne bloque.',

@@ -1148,11 +1148,11 @@ End;
 Procedure Vue24;
 Begin
   ArCmd('H|Jeux en ligne : Serveur de jeux (GAMESRV) et GAMENET.DLL');
-  ArCmd('B|6|22|196|82|B|Poste A : le jeu (BLOX)|Partie > Jouer en ligne|GnLobby : bo'#140'te modale|minuterie : GnSend et|  GnNext (sans attente)');
+  ArCmd('B|6|22|196|82|B|Poste A : le jeu (BLOX)|Partie > Jouer en ligne|GnLobby(Ex) : bo'#140'te|minuterie : GnSend et|  GnNext (sans attente)');
   ArCmd('B|6|127|196|97|T|GAMENET.DLL (poste A)|DosLoadModule (jeu)|connexion : sa t'#131'che|  (PBKDF2, DosSleep 0)|puis select de 0 ms,|  file de 16 Ko');
   ArCmd('B|430|22|196|82|B|Poste B : le m'#136'me jeu|m'#136'me graine : m'#136'mes|  briques, m'#136'mes pi'#138'ces|puits de l''adversaire|  en direct (paquet S)');
   ArCmd('B|430|127|196|97|T|GAMENET.DLL (poste B)|C:\GAMENET.INI : serveur|  port, joueur, clef|  (pas le mot de passe)|GnSyncStats : envoie|  GAMERS.DLL (GmExport)');
-  ArCmd('B|218|22|196|187|M|GAMESRV.EXE|fen'#136'tre PM (arbre)|+ t'#131'che du serveur|select 50 ms|tout non bloquant|32 connexions|salons de 2 '#133' 4|DATA relay'#130' tel quel|120 paquets/s/joueur|tampons 2 Ko et 8 Ko');
+  ArCmd('B|218|22|196|187|M|GAMESRV.EXE|fen'#136'tre PM (arbre)|+ t'#131'che du serveur|select 50 ms|tout non bloquant|32 connexions|salons de 2 '#133' 8|DATA relay'#130' tel quel|120 paquets/s/joueur|tampons 2 Ko et 8 Ko');
   ArCmd('+|RUN=GAMESRV /START /MIN|fermer = serveur arr'#136't'#130);
   ArCmd('A|B|104|104|104|127');
   ArCmd('A|B|528|104|528|127');
