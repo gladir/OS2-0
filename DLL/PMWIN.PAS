@@ -28,6 +28,11 @@ Library PMWIN;
   presse-papiers, atomes, tas, valeurs et couleurs du systeme, pages de
   codes, ressources et erreurs.
 
+  Cadres de groupe (SS_GROUPBOX) et cadres creux : "transparents"
+  (NotOpaque) ; ils ne decoupent pas le dessin des controles places sous
+  eux et ne prennent pas les clics (demandes 248 et 248B : boites du
+  Client SSH dont les champs restaient invisibles et gris).
+
   Ecran : la premiere file de messages (WinCreateMsgQueue) passe l'ecran
   en mode graphique 640 x 480 x 16 couleurs (VioSetMode, mode 12h du VGA ;
   origine en bas a gauche, y vers le haut), ou dans le mode VESA demande
@@ -5113,6 +5118,29 @@ Begin
   End;
 End;
 
+{ Fenetre "transparente" : elle ne peint pas son interieur (cadre de
+  groupe SS_GROUPBOX, cadres creux SS_FGNDFRAME/BKGNDFRAME/HALFTONEFRAME),
+  donc elle ne cache pas les soeurs placees sous elle.
+  Corrige (demande 248) : une boite qui cree ses controles avec
+  HWND_BOTTOM (ordre de creation = ordre de Tab, comme les gabarits de
+  dialogue, WinLoadDlg, et le Client SSH) met le cadre de groupe, cree en
+  premier, AU-DESSUS des champs qu'il entoure ; depuis le decoupage par
+  les fenetres du dessus (demande 119), le dessin de chaque champ
+  excluait tout le rectangle du cadre : les cadres restaient vides et
+  gris. Comme dans PM (soeurs sans WS_CLIPSIBLINGS), un cadre de groupe
+  ne decoupe pas le dessin des controles qu'il contient, et un clic dans
+  le cadre va au controle qu'il recouvre (WinAtAbs, comme HT_TRANSPARENT
+  des statiques de PM) : avant, le clic dans un champ du cadre allait au
+  cadre et le champ ne prenait pas le focus. }
+Function NotOpaque(J : LongInt) : Boolean;
+Var T : LongInt;
+Begin
+  NotOpaque := False;
+  If KindOf(J) <> CK_STATIC Then Exit;
+  T := WStyle[J] And $3F;
+  NotOpaque := (T = SS_GROUPBOX) Or (T = SS_FGNDFRAME) Or (T = 9) Or (T = 10);
+End;
+
 { --- points --- }
 { Fenetre visible la plus profonde sous un point ecran, descendante de P }
 Function WinAtAbs(P, X, Y : LongInt; Children : Boolean) : LongInt;
@@ -5122,7 +5150,7 @@ Begin
   J := ChildTop(P);
   While (R < 0) And (J > 1) Do
   Begin
-    If (WStyle[J] And WS_VISIBLE) <> 0 Then
+    If ((WStyle[J] And WS_VISIBLE) <> 0) And Not NotOpaque(J) Then
     Begin
       AX := AbsX(J); AY := AbsY(J);
       If (X >= AX) And (X < AX + WCX[J]) And (Y >= AY) And (Y < AY + WCY[J]) Then
@@ -5497,7 +5525,7 @@ Begin
       d'une fenetre sont dans son rectangle) }
     If Found And (J > 1) And (J <> I) Then
       If ((I = 0) And (WPar[J] = 0)) Or ((I > 0) And Not IsChildOf(J, I) And IsChildOf(I, WPar[J])) Then
-        If VisRect(J, A1, B1, A2, B2) Then
+        If Not NotOpaque(J) And VisRect(J, A1, B1, A2, B2) Then
           If (A1 < X2) And (A2 > X1) And (B1 < Y2) And (B2 > Y1) Then
           Begin
             If N >= Max Then
