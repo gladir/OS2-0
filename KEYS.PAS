@@ -10,7 +10,8 @@
 
   L'editeur de ligne de la console est dans le noyau (OS2KRNL, partie 6,
   ReadLine) : il sert CMD.EXE et tout programme en mode texte qui lit
-  une ligne. Il garde les 16 dernieres lignes tapees ; KEYS le regle par
+  une ligne. Il garde les 64 dernieres lignes tapees (16 avant la
+  demande 234 ; HISTORY de CMD.EXE les affiche) ; KEYS le regle par
   KrnTaskCtl 99 (etat : 0 OFF, 1 ON, autre valeur : lire) et lit les
   lignes par KrnTaskCtl 98 (nombre de lignes ; ligne n en P2).
 

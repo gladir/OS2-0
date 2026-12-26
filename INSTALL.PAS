@@ -8958,6 +8958,10 @@ Begin
           { Cadre de Bloc (portage de LEOCAD.PAS du depot CloneDRAW, dossier
             Loisirs) ; ses pieces et plans sont dans C:\CADBLOC }
           (U = 'CADBLOC.EXE') Or
+          { Piscine (vue aerienne, proprietes, entretien et consommation
+            d'une piscine, dossier Loisirs) ; ses exemples sont dans
+            C:\PISCINE }
+          (U = 'PISCINE.EXE') Or
           { Test de conduite (simulateur de conduite, dossier Loisirs) }
           (U = 'VOITURE.EXE') Or
           { Flight (simulateur de vol du depot AVIONIX, dossier Loisirs) et
@@ -9344,7 +9348,8 @@ End;
 
 Procedure ListFiles;
 Var H, N, Rc, Off, A, K, ND : LongInt; S : String; Fb : Array[0..4095] Of Byte;
-    Dirs : Array[0..63] Of String[12];   { 64 repertoires d'exemples (32 avant Cadre de Bloc) }
+    Dirs : Array[0..127] Of String[12];  { 128 repertoires d'exemples (32 avant Cadre de Bloc,
+                                           64 avant Piscine : 60 etaient deja pris) }
 Begin
   NFiles := 0; TotBytes := 0;
   AddFiles('');
@@ -9362,7 +9367,7 @@ Begin
       A := RdL(LongInt(@Fb) + Off + 24);
       S := '';
       For K := 0 To RdB(LongInt(@Fb) + Off + 28) - 1 Do S := S + Chr(RdB(LongInt(@Fb) + Off + 29 + K));
-      If ((A And $10) <> 0) And (S <> '.') And (S <> '..') And (Length(S) <= 12) And (ND < 64) Then
+      If ((A And $10) <> 0) And (S <> '.') And (S <> '..') And (Length(S) <= 12) And (ND < 128) Then
       Begin
         Dirs[ND] := UpStr(S);
         Inc(ND);

@@ -50,6 +50,59 @@ VIEW CMDREF DIR
 :i1.commandes internes
 :i1.CMD.EXE
 :p.Ces commandes font partie de l'interpr&ea.teur CMD.EXE &colon. elles n'ont pas de fichier .EXE. Elles s'utilisent &ag. l'invite et dans les fichiers de commandes (.CMD).
+:h2 res=3640 id=C_ALIAS.ALIAS
+:i1.ALIAS
+:i1.alias
+:i1.EXCEL
+:p.:hp2.ALIAS:ehp2. (commande interne, comme celle de 4DOS)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+ALIAS [/P] [/R fichier [fichier...]] [nom[=][valeur]]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2./P:ehp2.
+:pd.pause apr&eg.s chaque page de la liste des alias (&Ea.chap arr&ec.te la liste)
+:pt.:hp2./R fichier:ehp2.
+:pd.charge les alias des fichiers indiqu&ea.s (lignes nom=valeur ; lignes vides et commentaires ;, #, REM, &colon.&colon. ignor&ea.s)
+:pt.:hp2.nom:ehp2.
+:pd.nom de l'alias (majuscules et minuscules confondues)
+:pt.:hp2.valeur:ehp2.
+:pd.commande ex&ea.cut&ea.e &ag. la place du nom
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.D&ea.finit un alias, c'est-&ag.-dire un raccourci de commande. Sans param&eg.tre, ALIAS affiche la liste tri&ea.e des alias sous la forme nom=valeur. ALIAS nom affiche la valeur d'un alias ; ALIAS nom= le supprime (comme :link reftype=hd refid=C_UNALIAS.UNALIAS:elink.). ALIAS nom valeur (sans =) d&ea.finit aussi l'alias.
+:p.Quand le premier mot d'une commande est le nom d'un alias (&ag. l'invite, dans un fichier de commandes, apr&eg.s &amp., &amp.&amp. ou ||, apr&eg.s IF ou FOR, &ag. droite d'un |), il est remplac&ea. par la valeur de l'alias avant l'ex&ea.cution &colon.
+:ul compact.
+:li.%1 &ag. %9 dans la valeur sont les param&eg.tres de la commande (%0 &colon. le nom de l'alias) ; les param&eg.tres qui suivent le plus grand %n utilis&ea. sont ajout&ea.s &ag. la fin, comme dans 4DOS ;
+:li.%&amp. ou %* &colon. tous les param&eg.tres ; %n&amp. &colon. le param&eg.tre n et les suivants ; %% &colon. un % ;
+:li.sans %, les param&eg.tres suivent la valeur ;
+:li.les redirections et le tube de la commande (&lt., &gt., &gt.&gt., |) restent &ag. la fin de la commande obtenue ;
+:li.une valeur peut contenir plusieurs commandes s&ea.par&ea.es par &amp., &amp.&amp. ou || &colon. tapez-la entre accents graves (`...`) ou &ea.crivez ^&amp. ;
+:li.un alias peut en appeler un autre (8 niveaux au plus), mais pas lui-m&ec.me &colon. ALIAS DIR=DIR /P donne la commande interne DIR /P ;
+:li.*nom ex&ea.cute la commande nom sans remplacer d'alias (*DIR).
+:eul.
+:p.Alias pr&ea.d&ea.finis au d&ea.marrage de CMD.EXE (ils peuvent &ec.tre red&ea.finis ou supprim&ea.s) &colon.
+:xmp.
+&period...=CD ..\..
+&period..=CD ..
+EXCEL=EXCELSIO
+WORD=WORDIUM
+:exmp.
+:p.Ensuite, CMD.EXE lit le fichier nomm&ea. par la variable ALIASFILE, sinon C&colon.\ALIAS.LST s'il existe. ALIAS &gt. C&colon.\ALIAS.LST garde les alias de la session pour les prochaines. Les alias valent pour l'interpr&ea.teur courant &colon. un CMD.EXE lanc&ea. depuis celui-ci repart des alias pr&ea.d&ea.finis et du fichier.
+:p.:hp7.Exemples:ehp7.
+:xmp.
+ALIAS
+ALIAS /P
+EXCEL
+ALIAS LS=DIR /W
+ALIAS VOIR=TYPE %1 | MORE
+ALIAS CC=`CLS &amp. DIR /W`
+ALIAS /R C&colon.\MESALIAS.LST
+ALIAS LS=
+*DIR
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_UNALIAS.UNALIAS:elink., :link reftype=hd refid=C_HISTORY.HISTORY:elink..
 :h2 res=104 id=C_BREAK.BREAK
 :i1.BREAK
 :p.:hp2.BREAK:ehp2. (commande interne)
@@ -376,6 +429,39 @@ HELP [commande]
 HELP COPY
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_VIEW.VIEW:elink..
+:h2 res=3641 id=C_HISTORY.HISTORY
+:i1.HISTORY
+:i1.historique
+:p.:hp2.HISTORY:ehp2. (commande interne, comme celle de 4DOS)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+HISTORY [/A commande] [/F] [/P] [/R fichier]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2./A commande:ehp2.
+:pd.ajoute la commande (le reste de la ligne) &ag. l'historique
+:pt.:hp2./F:ehp2.
+:pd.efface l'historique
+:pt.:hp2./P:ehp2.
+:pd.pause apr&eg.s chaque page de la liste (&Ea.chap arr&ec.te la liste)
+:pt.:hp2./R fichier:ehp2.
+:pd.ajoute les commandes du fichier (une par ligne, lignes vides ignor&ea.es)
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Affiche ou modifie l'historique des commandes. C'est celui de l'&ea.diteur de ligne du noyau &colon. les fl&eg.ches haut et bas rappellent les m&ec.mes lignes, y compris celles ajout&ea.es par /A et /R. Il garde les 64 derni&eg.res lignes (127 caract&eg.res au plus) ; une ligne &ea.gale &ag. la pr&ea.c&ea.dente n'est gard&ea.e qu'une fois. Sans /A, /F ni /R, la liste est affich&ea.e, la plus ancienne en premier (la ligne HISTORY qui vient d'&ec.tre tap&ea.e est la derni&eg.re). L'historique est commun aux sessions en mode texte (plein &ea.cran et fen&ec.tres OS/2) ; KEYS OFF le vide et arr&ec.te le rappel.
+:p.HISTORY &gt. fichier garde l'historique ; HISTORY /R fichier le reprend.
+:p.:hp7.Exemples:ehp7.
+:xmp.
+HISTORY
+HISTORY /P
+HISTORY | FIND "DIR"
+HISTORY &gt. C&colon.\HIST.TXT
+HISTORY /F
+HISTORY /R C&colon.\HIST.TXT
+HISTORY /A COPY A.TXT B.TXT
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_KEYS.KEYS:elink., :link reftype=hd refid=C_ALIAS.ALIAS:elink..
 :h2 res=122 id=C_IF.IF
 :i1.IF
 :p.:hp2.IF:ehp2. (commande interne)
@@ -646,6 +732,32 @@ TYPE [unit&ea.&colon.][chemin]nomfich
 TYPE C&colon.\CONFIG.SYS | MORE
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_MORE.MORE:elink..
+:h2 res=3642 id=C_UNALIAS.UNALIAS
+:i1.UNALIAS
+:p.:hp2.UNALIAS:ehp2. (commande interne, comme celle de 4DOS)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+UNALIAS [/Q] [/R fichier [fichier...]] nom [nom...] | *
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2./Q:ehp2.
+:pd.pas de message pour un alias introuvable
+:pt.:hp2./R fichier:ehp2.
+:pd.supprime les alias nomm&ea.s dans les fichiers (lignes nom=valeur)
+:pt.:hp2.nom:ehp2.
+:pd.alias &ag. supprimer
+:pt.:hp2.*:ehp2.
+:pd.supprime tous les alias, les pr&ea.d&ea.finis aussi
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Supprime des alias d&ea.finis par :link reftype=hd refid=C_ALIAS.ALIAS:elink.. Un alias pr&ea.d&ea.fini supprim&ea. revient au prochain d&ea.marrage de CMD.EXE.
+:p.:hp7.Exemples:ehp7.
+:xmp.
+UNALIAS EXCEL
+UNALIAS LS VOIR
+UNALIAS *
+:exmp.
 :h2 res=139 id=C_VER.VER
 :i1.VER
 :p.:hp2.VER:ehp2. (commande interne)
@@ -1423,6 +1535,14 @@ CPPC [options] source.cpp [autres sources]
 :pd.ex&ea.cutable LX 32 bits pour OS/2 et OS2-Zero (d&ea.faut)
 :pt.:hp2./T&colon.WIN:ehp2.
 :pd.ex&ea.cutable PE 32 bits pour Windows (console) et OS2-Zero
+:pt.:hp2./T&colon.WINDLL, /DLL:ehp2.
+:pd.DLL PE 32 bits pour Windows et OS2-Zero (NOM.DLL) &colon. exportations par __declspec(dllexport), _export ou un fichier .DEF, DllMain facultatif, relocalisations
+:pt.:hp2./DEF&colon.fichier:ehp2.
+:pd.fichier de d&ea.finition de module (EXPORTS, LIBRARY) d'une DLL
+:pt.:hp2./BASE&colon.adresse:ehp2.
+:pd.adresse de base d'une DLL (d&ea.faut 10000000h)
+:pt.:hp2.NOM.DLL, NOM.LIB:ehp2.
+:pd.DLL appel&ea.e par le programme (ses exportations sont lues) ; aussi #pragma comment(lib, "NOM")
 :pt.:hp2./T&colon.DOS:ehp2.
 :pd.ex&ea.cutable MZ 8086 pour MS-DOS
 :pt.:hp2./O&colon.fichier:ehp2.
@@ -1456,6 +1576,8 @@ CPPC [options] source.cpp [autres sources]
 :xmp.
 CPPC BONJOUR.CPP
 CPPC /T&colon.WIN PRINCIP.CPP GEOM.CPP
+CPPC --turbocpp /T&colon.WINDLL MADLL.CPP MADLL.DEF
+CPPC --turbocpp /T&colon.WIN UTILDLL.CPP MADLL.DLL
 :exmp.
 :p.Tapez :hp2.CPPC /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_TC.TC:elink., :link reftype=hd refid=C_CSC.CSC:elink., :link reftype=hd refid=C_COBOLC.COBOLC:elink..
@@ -2248,6 +2370,8 @@ KEYS [ON | OFF | LIST]
 :exmp.
 :p.:hp7.Description:ehp7.
 :p.Active la m&ea.moire des commandes de CMD.EXE (fl&eg.ches haut et bas) ou affiche les commandes gard&ea.es.
+:p.L'historique garde les 64 derni&eg.res lignes ; la commande interne HISTORY de CMD.EXE l'affiche, le compl&eg.te (/A, /R) et l'efface (/F).
+:p.Voir aussi : :link reftype=hd refid=C_HISTORY.HISTORY:elink..
 :h2 res=178 id=C_LABEL.LABEL
 :i1.LABEL
 :p.:hp2.LABEL:ehp2. (commande externe)
@@ -3434,7 +3558,7 @@ TC [fichier...|projet.PRJ] [/TEST] [/?]
 :eparml.
 :p.:hp7.Description:ehp7.
 :p.Environnement de d&ea.veloppement int&ea.gr&ea. C/C++ en mode texte, &ag. la fa&cc.on de Turbo C++ 3.0 &colon. plein &ea.cran ou fen&ec.tre OS/2, barre de menus (Syst&eg.me, Fichier, &Ea.diter, Chercher, Ex&ea.cuter, Compiler, D&ea.boguer, Projet, Options, Fen&ec.tre, Aide), &ea.diteur avec coloration du C/C++, blocs, recherche et remplacement, fen&ec.tres Messages, Sortie, Espions, Projet, aide par liens (langage, extensions de Turbo C++, en-t&ec.tes, biblioth&eg.que).
-:p.Il compile avec CPPC.EXE et l'option --turbocpp (mots r&ea.serv&ea.s et extensions de Turbo C++ 3.0) pour les cibles DOS (pseudo-registres _AX..., geninterrupt, asm, fonctions interrupt, conio.h, dos.h), Windows et OS/2 (Options, Application). Ctrl+F9 compile et ex&ea.cute, Alt+F9 compile, F9 Make ; les erreurs vont dans la fen&ec.tre Messages. F7 et F8 ouvrent Zero Turbo Debugger (TD) pour les cibles OS/2 et Windows. Configuration TCCONFIG.TC, bureau TC.DSK, projets .PRJ ; exemples dans C&colon.\TCPP.
+:p.Il compile avec CPPC.EXE et l'option --turbocpp (mots r&ea.serv&ea.s et extensions de Turbo C++ 3.0) pour les cibles DOS (pseudo-registres _AX..., geninterrupt, asm, fonctions interrupt, conio.h, dos.h), Windows, DLL Windows (NOM.DLL, fonctions _export) et OS/2 (Options, Application). Ctrl+F9 compile et ex&ea.cute, Alt+F9 compile, F9 Make ; les erreurs vont dans la fen&ec.tre Messages. F7 et F8 ouvrent Zero Turbo Debugger (TD) pour les cibles OS/2 et Windows. Configuration TCCONFIG.TC, bureau TC.DSK, projets .PRJ ; exemples dans C&colon.\TCPP.
 :p.:hp7.Exemple:ehp7.
 :xmp.
 TC C&colon.\TCPP\BONJOUR.CPP

@@ -373,6 +373,11 @@ Const
     CloneDRAW : modeles de briques en 3D) : petit assemblage de trois
     briques de couleur avec leurs tenons }
   IC_CADBLOC = 247;
+  { Loisirs : Piscine (PISCINE.PAS, vue aerienne, proprietes, entretien et
+    consommation d'une piscine) : piscine vue de dessus (terrasse grise,
+    margelle blanche, eau de plus en plus foncee vers la partie profonde),
+    echelle et bouee rouge }
+  IC_PISCINE = 589;
   { Urgence : Compteur Geiger (GEIGER.PAS, compteurs GQ GMC) : boitier
     jaune avec son cadran a aiguille et le symbole du rayonnement }
   IC_GEIGER = 248;
@@ -24014,6 +24019,12 @@ Begin
           pieces et plans dans C:\CADBLOC) }
         If FileExists('C:\CADBLOC.EXE') Then
           Dummy := NewItem(V, IC_CADBLOC, OB_GAME, 'Cadre de Bloc', 'C:\CADBLOC.EXE');
+        { Piscine : vue aerienne de la piscine, proprietes (forme,
+          dimensions, temperature exterieure, pompe, thermopompe...), arbre
+          des entretiens (chlore, pH...) et consommation electrique
+          theorique (APPS/PISCINE.PAS ; exemples dans C:\PISCINE) }
+        If FileExists('C:\PISCINE.EXE') Then
+          Dummy := NewItem(V, IC_PISCINE, OB_GAME, 'Piscine', 'C:\PISCINE.EXE');
       End;
     VK_URGENCE :
       Begin
@@ -28174,6 +28185,34 @@ Begin
         GLn(Hps, X + 17, Y + 22, X + 29, Y + 22, CLR_WHITE);
         FBox(Hps, X + 18, Y + 23, X + 21, Y + 25, CLR_YELLOW, CLR_BLACK);
         FBox(Hps, X + 25, Y + 23, X + 28, Y + 25, CLR_YELLOW, CLR_BLACK);
+      End;
+    IC_PISCINE :
+      Begin
+        { piscine vue de dessus : terrasse grise, margelle blanche, eau
+          cyan puis bleue puis bleu fonce (partie profonde a droite),
+          vaguelettes blanches, echelle noire en haut a gauche et bouee
+          rouge et blanche sur l'eau }
+        FBox(Hps, X + 1, Y + 4, X + 30, Y + 27, CLR_PALEGRAY, CLR_DARKGRAY);
+        FBox(Hps, X + 3, Y + 6, X + 28, Y + 25, CLR_WHITE, CLR_DARKGRAY);
+        GBox(Hps, X + 5, Y + 8, X + 26, Y + 23, CLR_CYAN, DRO_FILL);
+        GBox(Hps, X + 15, Y + 8, X + 26, Y + 23, CLR_BLUE, DRO_FILL);
+        GBox(Hps, X + 22, Y + 8, X + 26, Y + 23, CLR_DARKBLUE, DRO_FILL);
+        GLn(Hps, X + 6, Y + 13, X + 8, Y + 14, CLR_WHITE);
+        GLn(Hps, X + 8, Y + 14, X + 10, Y + 13, CLR_WHITE);
+        GLn(Hps, X + 10, Y + 13, X + 12, Y + 14, CLR_WHITE);
+        GLn(Hps, X + 16, Y + 19, X + 18, Y + 20, CLR_WHITE);
+        GLn(Hps, X + 18, Y + 20, X + 20, Y + 19, CLR_WHITE);
+        GLn(Hps, X + 20, Y + 19, X + 22, Y + 20, CLR_WHITE);
+        GLn(Hps, X + 8, Y + 19, X + 8, Y + 27, CLR_BLACK);
+        GLn(Hps, X + 12, Y + 19, X + 12, Y + 27, CLR_BLACK);
+        GLn(Hps, X + 8, Y + 21, X + 12, Y + 21, CLR_BLACK);
+        GLn(Hps, X + 8, Y + 24, X + 12, Y + 24, CLR_BLACK);
+        GDisc(Hps, X + 19, Y + 12, 3, CLR_RED);
+        GDisc(Hps, X + 19, Y + 12, 1, CLR_BLUE);
+        GLn(Hps, X + 16, Y + 12, X + 16, Y + 12, CLR_WHITE);
+        GLn(Hps, X + 22, Y + 12, X + 22, Y + 12, CLR_WHITE);
+        GLn(Hps, X + 19, Y + 9, X + 19, Y + 9, CLR_WHITE);
+        GLn(Hps, X + 19, Y + 15, X + 19, Y + 15, CLR_WHITE);
       End;
     IC_GEIGER :
       Begin

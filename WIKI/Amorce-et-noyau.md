@@ -14,6 +14,7 @@ Le démarrage d'OS2-Zero se fait en trois fichiers, comme sous OS/2 : **OS2BOOT*
 - [Débogage : points d'arrêt matériels et reprise après une exception, KrnTaskCtl 73 et 74 (nouveau)](#débogage--points-darrêt-matériels-et-reprise-après-une-exception-krntaskctl-73-et-74-nouveau)
 - [Clavier : Alt seul pour les fenêtres OS/2, KrnKbdCtl 12 (nouveau)](#clavier--alt-seul-pour-les-fenêtres-os2-krnkbdctl-12-nouveau)
 - [Recherche de fichiers sur le CD-ROM : « .. » rendu sous le nom « . » (corrigé, demande 216)](#recherche-de-fichiers-sur-le-cd-rom-----rendu-sous-le-nom----corrigé-demande-216)
+- [DLL PE : point d'entrée appelé comme sous Windows, DLL du répertoire du programme (nouveau, demande 229)](#dll-pe--point-dentrée-appelé-comme-sous-windows-dll-du-répertoire-du-programme-nouveau-demande-229)
 - [Programmes Linux (ELF) : ElfLaunch et KrnTaskCtl 133 (nouveau, demande 230)](#programmes-linux-elf--elflaunch-et-krntaskctl-133-nouveau-demande-230)
 
 ## Noyau OS/2 32 bits et CD-ROM amorçable
@@ -169,6 +170,18 @@ Le pilote du clavier du noyau (<code>KbdScanIn</code>) compte les <b>Alt seuls</
 ## Recherche de fichiers sur le CD-ROM : « .. » rendu sous le nom « . » (corrigé, demande 216)
 
 <code>IsoDirEntry</code> lit les entrées d'un répertoire ISO 9660 pour <code>FindFirstFileA</code> / <code>FindNextFileA</code> (et donc pour <code>DosFindFirst</code>, le <code>FindFirst</code> des programmes d'OS2PC et les fonctions 4Eh / 4Fh de l'interruption 21h des programmes MS-DOS). Les deux premières entrées d'un sous-répertoire (identifiants 00h et 01h) deviennent « . » et « .. », puis le point final des noms sans extension est retiré (<code>LISEZMOI.</code> → <code>LISEZMOI</code>). Ce dernier traitement s'appliquait aussi à « .. », qui était rendu sous le nom « . » : un sous-répertoire du CD montrait deux « . ». « .. » garde maintenant ses deux points. Les programmes qui cherchaient le répertoire parent dans la liste (boîtes de fichiers qui n'écartent que « . », DIR de Zero TeleMate) voient désormais « .. » ; ceux qui écartent « . » et « .. » ne changent pas. Essai dans QEMU : <code>C:\TM\*.*</code> rend <code>.</code>, <code>..</code> puis les fichiers ; <code>TM /TEST</code> vérifie la commande DIR de la fenêtre de commandes (un « . » et un « .. » : échec avec l'ancien noyau, réussite avec le nouveau).
+
+## DLL PE : point d'entrée appelé comme sous Windows, DLL du répertoire du programme (nouveau, demande 229)
+
+<b>Nouveau (demande 229, partie 13 du noyau).</b> Trois changements du chargeur de DLL PE, pour les DLL Windows que produit maintenant <a href="Programmes-Developer-Kit#cppc-compilateur-c-cppcpas">CPPC</a> (<code>/T:WINDLL</code>) :
+
+<ul>
+	<li><b>Point d'entrée</b> : <code>CallEntry</code> appelle l'entrée d'une DLL comme Windows, <code>DllEntryPoint(instance, DLL_PROCESS_ATTACH, 0)</code> (instance = base de la DLL). Une DLL d'OS2PC ignore ces arguments et rend par un simple <code>RET</code> ; une DLL de CPPC ou de Windows (stdcall) les dépile (<code>RET 12</code>) : la pile est remise par EBP (sauvé avec <code>PUSHAD</code>, conservé par toutes les conventions), l'environnement x87 reste gardé comme avant. <code>DLL_PROCESS_DETACH</code> n'est jamais envoyé (une DLL reste chargée).</li>
+	<li><b>Recherche</b> : pendant la liaison des importations d'un programme (<code>LoadProgram</code>), <code>FindLibrary</code> cherche d'abord la DLL dans le <b>répertoire du programme</b> (comme Windows), puis dans <code>LIBPATH</code>, <code>C:\</code>, <code>C:\DLL</code> et <code>PATH</code>. Une DLL livrée à côté de son programme (ex. <code>C:\TCPP\MADLL.DLL</code> et <code>UTILDLL.EXE</code>) se trouve ainsi quel que soit le répertoire courant.</li>
+	<li><b>DLL recompilée</b> : une DLL chargée du répertoire d'un programme garde l'empreinte de son fichier (date, heure et taille : <code>ModStamp</code>). Au lancement suivant d'un programme qui l'importe, si le fichier a changé (recompilé par CPPC dans Zero Turbo C++, par exemple), l'ancienne copie perd son nom (sa mémoire reste, un autre programme l'utilise peut-être encore) et la nouvelle est chargée : le noyau l'écrit sur la console (« MADLL.DLL a changé sur le disque : nouvelle copie chargée. »). Les DLL du système ne sont pas concernées.</li>
+</ul>
+
+Le schéma 9 (« DLL : Chargement d'un module ») de l'application <a href="Architecture#système-os2-zero--architecture-appsarchitecpas">Architecture</a> le montre. Essais (QEMU) : les DLL du système (PMWIN, PMGPI, DOSCALLS, pilotes) se chargent comme avant (bureau, <code>TC /TEST</code> 73 sur 73, <code>CPPDEV /TEST</code> 76 sur 76) ; <code>MADLL.DLL</code> de CPPC (base 10000000h, hors de la région des DLL) est relogée en 00A50000h, son entrée initialise la DLL et rend 1, <code>UTILDLL.EXE</code> l'appelle ; recompilée, elle est rechargée au lancement suivant.
 
 ## Programmes Linux (ELF) : ElfLaunch et KrnTaskCtl 133 (nouveau, demande 230)
 
