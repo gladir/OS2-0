@@ -273,6 +273,9 @@ Const
   { Jeux : Lorenzo (LORENZO.PAS), plateformes a defilement horizontal,
     8 mondes de 4 niveaux }
   IC_LORENZO = 185;
+  { Jeux : Lorenzo Kart (LORENZOK.PAS), course de karts en pseudo-3D dans
+    l'univers de Lorenzo : Grand Prix, contre-la-montre, bataille }
+  IC_LORENZOK = 489;
   { Jeux : ZeroSpace (SPACE.PAS), combat de vaisseaux dans une arene sans
     friction, seul contre des robots ou en ligne }
   IC_SPACE = 186;
@@ -23299,7 +23302,7 @@ Begin
   If Pos(B, ' KLONDIKE FREECELL POKER BACCARAT BADUGI BARBU BATAILLE BLACKJAK GOLF BOSTON PATIENCE ') > 0 Then GameGenre := 1
   Else If Pos(B, ' ECHECS OTHELLO CHECKERS BACKGAM BATTLE POWER4 TTT L25 XIANGQI TTT3D DOMINO MONOPOLY ') > 0 Then GameGenre := 2
   Else If Pos(B, ' MAHJONGG SUDOKU HEX2048 SOKOBAN HANOIS LIGHTS HANGMAN TILEMAN ANAGRAM ARRAYP MAITMOTS MASTERMD ') > 0 Then GameGenre := 3
-  Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER 1942 LODERUNN MARSIEN GLOBULE CHARS PCMAN MOUSETRP FERME ZOO SMILINGS IMPERIUM WINTER VIVEO LORENZO SPACE APOCAL ZEROXDER ') > 0 Then
+  Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER 1942 LODERUNN MARSIEN GLOBULE CHARS PCMAN MOUSETRP FERME ZOO SMILINGS IMPERIUM WINTER VIVEO LORENZO LORENZOK SPACE APOCAL ZEROXDER ') > 0 Then
     GameGenre := 4
   Else If Pos(B, ' YATHZEE 421 BASEBALL SOCCER HOCKEY BILLARD BINGO CRAPS ROULETTE 747 KENO BOWLING ') > 0 Then GameGenre := 5;
 End;
@@ -23804,6 +23807,10 @@ Begin
           niveaux, demonstration et manette (LORENZO.PAS) }
         If FileExists('C:\LORENZO.EXE') Then
           Dummy := NewItem(V, IC_LORENZO, OB_GAME, 'Lorenzo', 'C:\LORENZO.EXE');
+        { Lorenzo Kart : course de karts en pseudo-3D, 8 pilotes, 16 circuits,
+          4 arenes, demonstration et manette (LORENZOK.PAS) }
+        If FileExists('C:\LORENZOK.EXE') Then
+          Dummy := NewItem(V, IC_LORENZOK, OB_GAME, 'Lorenzo Kart', 'C:\LORENZOK.EXE');
         { ZeroSpace : combat de vaisseaux sans friction, Etoile OS2-Zero de
           la mort, robots et jeu en ligne (SPACE.PAS) }
         If FileExists('C:\SPACE.EXE') Then
@@ -27574,6 +27581,33 @@ Begin
         GLn(Hps, X + 27, Y + 11, X + 27, Y + 11, CLR_PINK);
         GLn(Hps, X + 21, Y + 8, X + 25, Y + 8, CLR_YELLOW);
         GBox(Hps, X + 19, Y + 2, X + 27, Y + 4, CLR_WHITE, DRO_FILL);
+      End;
+    IC_LORENZOK :
+      Begin
+        { Lorenzo Kart : ciel bleu, piste grise en perspective bordee de
+          sarcelle et de blanc, herbe verte ; kart ocre vu de derriere
+          (roues noires, pilote a la casquette sarcelle) et bloc dore }
+        GBox(Hps, X + 1, Y + 1, X + 30, Y + 30, CLR_CYAN, DRO_FILL);
+        GBox(Hps, X + 1, Y + 1, X + 30, Y + 14, CLR_GREEN, DRO_FILL);
+        For K := 0 To 12 Do
+        Begin
+          GLn(Hps, X + 9 - K * 7 Div 12, Y + 14 - K, X + 22 + K * 7 Div 12, Y + 14 - K, CLR_PALEGRAY);
+          GLn(Hps, X + 8 - K * 7 Div 12, Y + 14 - K, X + 8 - K * 7 Div 12, Y + 14 - K, CLR_DARKCYAN);
+          GLn(Hps, X + 23 + K * 7 Div 12, Y + 14 - K, X + 23 + K * 7 Div 12, Y + 14 - K, CLR_WHITE);
+        End;
+        GLn(Hps, X + 15, Y + 3, X + 15, Y + 13, CLR_WHITE);
+        { bloc dore au loin }
+        GBox(Hps, X + 19, Y + 17, X + 23, Y + 21, CLR_YELLOW, DRO_FILL);
+        GBox(Hps, X + 19, Y + 17, X + 23, Y + 21, CLR_BROWN, 0);
+        { kart : roues, caisse ocre, pilote }
+        GBox(Hps, X + 6, Y + 2, X + 9, Y + 7, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 20, Y + 2, X + 23, Y + 7, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 9, Y + 3, X + 20, Y + 7, CLR_BROWN, DRO_FILL);
+        GLn(Hps, X + 10, Y + 7, X + 19, Y + 7, CLR_YELLOW);
+        GBox(Hps, X + 12, Y + 4, X + 17, Y + 5, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 11, Y + 8, X + 18, Y + 12, CLR_PALEGRAY, DRO_FILL);
+        GBox(Hps, X + 12, Y + 13, X + 17, Y + 16, CLR_BROWN, DRO_FILL);
+        GBox(Hps, X + 11, Y + 16, X + 18, Y + 18, CLR_DARKCYAN, DRO_FILL);
       End;
     IC_LORENZO :
       Begin

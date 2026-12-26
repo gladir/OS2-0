@@ -443,6 +443,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Ce jeu, Lorenzo (dossier Jeux), est un jeu de plateformes à défilement horizontal aux règles du genre (course avec élan, saut plus haut quand on tient la touche, ennemis écrasés, carapaces qu'on pousse, blocs à surprise, tuyaux, mât d'arrivée, château et pont qui tombe) : Lorenzo, le plombier du Plombier, traverse 8 mondes de 4 niveaux originaux, au soleil, sous l'orage avec pluie et éclairs, dans les égouts, sous la mer, la nuit, en automne, sous la neige et dans les châteaux sur la lave. Tuyaux gris, crocodiles, rats, clés de plombier, champignon empoisonné ; démonstration qui finit le jeu, manette par GAMEPAD.DLL, mode <code>/TEST</code> (44 essais sur COM1).</td>
 		</tr>
 		<tr>
+			<td><b>LORENZOK.PAS</b></td>
+			<td>Ce jeu, Lorenzo Kart, le Grand Prix de la Pompe (dossier Jeux, LORENZOK.EXE), est une course de karts en pseudo-3D (sol projeté en perspective, karts modélisés en volumes) aux règles des jeux de karts du genre, dans l'univers de Lorenzo : 8 pilotes, 16 circuits originaux en 4 coupes et 4 arènes ; Grand Prix en 50, 100 ou 150 cc, contre-la-montre avec fantôme, course libre et bataille à bulles ; départ aux feux, pièces, blocs à surprise et 10 objets originaux, dérapage et mini-turbo, tremplins, chutes. Démonstration sans fin, son et musique en option (MDM.DLL), manette par GAMEPAD.DLL avec vibrations, mode <code>/TEST</code> (41 essais sur COM1).</td>
+		</tr>
+		<tr>
 			<td><b>SPACE.PAS</b></td>
 			<td>Ce jeu, ZeroSpace (dossier Jeux, SPACE.EXE), est un combat de vaisseaux vu de dessus dans une arène sans friction, dans le genre des combats spatiaux multijoueurs des années 1990 : huit vaisseaux (Falcon, Interceptor, Spectre, Titan, Guardian, Phantom, Destroyer, Sentinel), l'énergie qui sert à la fois de vie et de munitions, armes, équipements, capsules, sept modes de jeu, robots de cinq niveaux, et l'Étoile OS2-Zero de la mort au centre de la carte. Se joue seul contre les robots, ou en ligne par le Serveur de jeux d'OS2-Zero (2 à 6 joueurs par salon) ; manette par GAMEPAD.DLL, mode <code>/TEST</code> (61 essais sur COM1).</td>
 		</tr>

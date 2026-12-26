@@ -148,6 +148,7 @@ Const
   GM_GP = 0; GM_TT = 1; GM_VS = 2; GM_BATTLE = 3; GM_DEMO = 4;
   { etats de la course }
   RS_COUNT = 0; RS_RUN = 1; RS_END = 2;
+  BattleLen = 6000;                          { bataille : 3 minutes (pas de 30 ms) }
   { bruitages }
   SND_BOX = 0; SND_ROUL = 1; SND_GOT = 2; SND_THROW = 3; SND_HIT = 4; SND_BOOST = 5; SND_COIN = 6;
   SND_HOP = 7; SND_LAND = 8; SND_MINI = 9; SND_BEEP = 10; SND_GO = 11; SND_LAP = 12; SND_FINAL = 13;
@@ -167,6 +168,7 @@ Type
     Seg, LastSeg, Prog, Lap, Place, Fin, FinT, LapT0, BestLap, Lost, Wrong, Air, Bubbles : LongInt;
     Inp, PrevInp, Lane, LaneT, AiItemT, StuckT, Squish, Invul, MiniT, HitT, Steer, Stall, Surf : LongInt;
     SafeX, SafeY, ICnt, FirstAcc, Skill, AiF, AiRev, Look, Charge, Land : LongInt;
+    StX, StY, StN, RevD, RevN : LongInt;                     { IA : kart qui n'avance plus }
   End;
   TEnt = Record
     K, X, Y, Z, VX, VY, VZ, Own, T, Tgt, Seg, N : LongInt;
@@ -198,6 +200,7 @@ Var
   StartX, StartY, StartA : Array[0..MaxK - 1] Of LongInt;
   SimMode : LongInt;                     { 1 : sans affichage ni son }
   PilSel, CCSel, CupSel, TrkSel, ArSel, GpRace, GpTries : LongInt;
+  GpRetry : LongInt;                       { 1 : course a refaire, 2 : coupe perdue }
   GpTot : Array[0..NPil - 1] Of LongInt;
   Order : Array[0..MaxK - 1] Of LongInt; { karts tries par place }
 
@@ -1087,7 +1090,9 @@ Begin
   Begin
     If IsArena <> 0 Then
     Begin
+      { arene : retour au dernier endroit sur, dos au trou }
       X := SafeX; Y := SafeY;
+      A := (A + 512) And 1023;
     End
     Else
     Begin
@@ -1335,7 +1340,12 @@ Begin
                 If I <> MaxK Then Snd(SND_BUMP, I);
                 Rumble(RB_BUMP, I);
               End;
-              K[I].V := K[I].V Div 2;
+              { choc franc : la vitesse tombe ; sinon le kart glisse le long }
+              If AbsI(K[I].V) > 150 Then K[I].V := K[I].V Div 2;
+              D := Atan2I(Dx, Dy);
+              If AbsI(ADiff(K[I].MA, (D + 256) And 1023)) < AbsI(ADiff(K[I].MA, (D - 256) And 1023)) Then
+                K[I].MA := (D + 256) And 1023
+              Else K[I].MA := (D - 256) And 1023;
             End;
           End;
         End;
@@ -1423,6 +1433,9 @@ Begin
           If T <= 0 Then
           Begin
             Z := 0; St := KS_RUN; Invul := 40; V := 0;
+            { bataille : un kart tombe pendant qu'il tournait sur lui-meme
+              avec sa derniere bulle crevee est elimine en revenant }
+            If (R.Mode = GM_BATTLE) And (Bubbles <= 0) Then St := KS_OUT;
           End;
           Exit;
         End;
@@ -1492,6 +1505,8 @@ Begin
     Steer := S;
     Hand := PilHand[Pil];
     F := Clamp(AbsI(V) * 1024 Div (Vm Div 3 + 1), 0, 1024);
+    { a l'arret, le kart tourne quand meme un peu si on accelere ou recule }
+    If ((Ip And (IB_ACC Or IB_BRAKE)) <> 0) And (F < 320) Then F := 320;
     If Drift <> 0 Then
     Begin
       Tr := DriftD * Hand * 6 Div 10 + S * Hand * 7 Div 10;
@@ -1899,6 +1914,60 @@ Begin
   If U <> 0 Then AiUse := True;
 End;
 
+{ IA coincee : presque arretee, ou immobile contre un obstacle depuis
+  une seconde (la vitesse seule ne suffit pas : un kart qui pousse un
+  arbre garde de la vitesse sans avancer) }
+Function AiStuck(I, Lim : LongInt) : Boolean;
+Begin
+  AiStuck := False;
+  With K[I] Do
+  Begin
+    If (St <> KS_RUN) Or (R.St <> RS_RUN) Or (AiRev <> 0) Then
+    Begin
+      StuckT := 0; StN := 0; StX := X; StY := Y;
+      Exit;
+    End;
+    If V < 60 Then Inc(StuckT) Else StuckT := 0;
+    Inc(StN);
+    If StN >= 34 Then
+    Begin
+      If AbsI(X - StX) + AbsI(Y - StY) < 4 * QU Then StuckT := Lim + 1;
+      StN := 0; StX := X; StY := Y;
+    End;
+    If StuckT > Lim Then
+    Begin
+      StuckT := 0; StN := 0; StX := X; StY := Y;
+      AiStuck := True;
+    End;
+  End;
+End;
+
+{ degager un kart coince : marche arriere en braquant, puis (s'il est
+  encore coince) marche avant en braquant du meme cote, et ainsi de
+  suite ; le nez tourne toujours dans le sens RevD }
+Procedure AiUnstick(I, Lim, Len, D : LongInt; Var B : LongInt);
+Begin
+  With K[I] Do
+  Begin
+    If AiStuck(I, Lim) Then
+    Begin
+      Inc(RevN);
+      If D >= 0 Then RevD := 1 Else RevD := -1;
+      If Odd(RevN) Then AiRev := Len Else AiRev := -Len;
+    End;
+    If AiRev > 0 Then
+    Begin
+      Dec(AiRev);
+      If RevD > 0 Then B := IB_BRAKE Or IB_L Else B := IB_BRAKE Or IB_R;
+    End
+    Else If AiRev < 0 Then
+    Begin
+      Inc(AiRev);
+      If RevD > 0 Then B := IB_ACC Or IB_R Else B := IB_ACC Or IB_L;
+    End;
+  End;
+End;
+
 Function AiRace(I : LongInt) : LongInt;
 Var B, Look, Tg, Lat, Wh, Tx, Ty, Des, D, J, S, L, Cv, Vr, Bd : LongInt;
 Begin
@@ -1988,17 +2057,7 @@ Begin
   End
   Else If K[I].Hop <> 0 Then B := B Or IB_HOP;
   { coince : marche arriere }
-  If (K[I].V < 60) And (R.St = RS_RUN) And (K[I].St = KS_RUN) Then Inc(K[I].StuckT) Else K[I].StuckT := 0;
-  If K[I].StuckT > 45 Then
-  Begin
-    K[I].AiRev := 28; K[I].StuckT := 0;
-  End;
-  If K[I].AiRev > 0 Then
-  Begin
-    Dec(K[I].AiRev);
-    B := IB_BRAKE;
-    If D > 0 Then B := B Or IB_L Else B := B Or IB_R;
-  End;
+  AiUnstick(I, 45, 28, D, B);
   If AiUse(I) And ((K[I].PrevInp And IB_ITEM) = 0) Then B := B Or IB_ITEM;
   AiRace := B;
 End;
@@ -2048,8 +2107,20 @@ Begin
   Cr := Ord(Blocked((Pa + 110) And 1023, 26));
   If Cc > 0 Then
   Begin
-    If (Cl = 0) And ((Cr <> 0) Or (Df < 0)) Then B := B Or IB_L Else B := B Or IB_R;
-    If Cc > 1 Then B := (B And Not IB_ACC);
+    { obstacle devant : cote libre, sinon garder le sens du virage deja
+      commence (sans quoi le kart hesite et va tout droit dans le trou) }
+    If (Cl = 0) And (Cr <> 0) Then B := B Or IB_L
+    Else If (Cr = 0) And (Cl <> 0) Then B := B Or IB_R
+    Else If (K[I].PrevInp And IB_L) <> 0 Then B := B Or IB_L
+    Else If (K[I].PrevInp And IB_R) <> 0 Then B := B Or IB_R
+    Else If Df < 0 Then B := B Or IB_L
+    Else B := B Or IB_R;
+    If Cc > 1 Then
+    Begin
+      B := B And Not IB_ACC;
+      If K[I].V > 250 Then B := B Or IB_BRAKE;
+    End
+    Else If K[I].V > 450 Then B := B And Not IB_ACC;
   End
   Else If Df > 8 Then B := B Or IB_R
   Else If Df < -8 Then B := B Or IB_L;
@@ -2057,17 +2128,7 @@ Begin
   Begin
     If Cl <> 0 Then B := B Or IB_R Else If Cr <> 0 Then B := B Or IB_L;
   End;
-  If (K[I].V < 60) And (K[I].St = KS_RUN) And (R.St = RS_RUN) Then Inc(K[I].StuckT) Else K[I].StuckT := 0;
-  If K[I].StuckT > 40 Then
-  Begin
-    K[I].AiRev := 30; K[I].StuckT := 0;
-  End;
-  If K[I].AiRev > 0 Then
-  Begin
-    Dec(K[I].AiRev);
-    B := IB_BRAKE;
-    If Df > 0 Then B := B Or IB_L Else B := B Or IB_R;
-  End;
+  AiUnstick(I, 40, 30, Df, B);
   If AiUse(I) And ((K[I].PrevInp And IB_ITEM) = 0) Then B := B Or IB_ITEM;
   AiBattle := B;
 End;
@@ -2086,6 +2147,29 @@ Begin
   If A >= 0 Then FDiv := A Div B Else FDiv := -((-A + B - 1) Div B);
 End;
 
+{ ecart (de -6 a +24 points) au point de la ligne centrale le plus proche
+  du kart I autour de son dernier point, 1000 s'il est a plus de la
+  demi-largeur + 24 texels }
+Function LocalSeg(I : LongInt) : LongInt;
+Var J, S, Dx, Dy, D2, Best, BJ, Lim : LongInt;
+Begin
+  Best := MaxLongInt; BJ := 1000;
+  For J := -6 To 24 Do
+  Begin
+    S := (K[I].LastSeg + J + NSeg) Mod NSeg;
+    Dx := (K[I].X - SX[S]) Div QU; Dy := (K[I].Y - SY[S]) Div QU;
+    If (AbsI(Dx) > 2000) Or (AbsI(Dy) > 2000) Then Continue;
+    D2 := Dx * Dx + Dy * Dy;
+    If D2 < Best Then
+    Begin
+      Best := D2; BJ := J;
+    End;
+  End;
+  Lim := TrW Div 2 + 24;
+  If Best > Lim * Lim Then BJ := 1000;
+  LocalSeg := BJ;
+End;
+
 Procedure Progress(I : LongInt);
 Var S, D, L : LongInt;
 Begin
@@ -2093,14 +2177,18 @@ Begin
   Begin
     If (St = KS_FALL) Or (St = KS_LIFT) Then Exit;
     S := SegOfXY(X, Y);
-    If S >= 0 Then
+    If S >= 0 Then D := SegDiff(S, LastSeg) Else D := 1000;
+    { la case donne un point trop loin (une autre partie du circuit passe
+      tout pres, ou on est hors de la zone connue) : point le plus proche
+      parmi ceux qui entourent le dernier point connu }
+    If AbsI(D) > 24 Then
     Begin
-      D := SegDiff(S, LastSeg);
-      If AbsI(D) <= 24 Then
-      Begin
-        Prog := Prog + D; LastSeg := S; Lost := 0;
-      End
-      Else Inc(Lost);
+      D := LocalSeg(I);
+      If D <> 1000 Then S := (LastSeg + D + NSeg) Mod NSeg;
+    End;
+    If AbsI(D) <= 24 Then
+    Begin
+      Prog := Prog + D; LastSeg := S; Lost := 0;
     End
     Else Inc(Lost);
     Seg := LastSeg;
@@ -2432,6 +2520,12 @@ Begin
   If (R.St = RS_RUN) And (IsArena = 0) And (K[R.Me].Fin > 0) Then
   Begin
     R.St := RS_END; R.EndT := 0;
+  End;
+  { bataille : au bout de 3 minutes, le kart qui a le plus de bulles gagne }
+  If (R.St = RS_RUN) And (IsArena <> 0) And (R.T - 150 >= BattleLen) Then
+  Begin
+    R.St := RS_END; R.EndT := 0;
+    If K[R.Me].Place = 1 Then Snd(SND_WIN, -1) Else Snd(SND_LOSE, -1);
   End;
   If (R.St = RS_RUN) And (R.T > 36000) Then
   Begin
@@ -3638,6 +3732,10 @@ Begin
   If NDr >= MaxDraw Then Exit;
   If Not Proj(WX, WY, WZ, Sx, Sy, Z4) Then Exit;
   If Z4 > 900 * 16 Then Exit;
+  { ce qui est entre la camera et le kart suivi (52 texels devant elle)
+    n'est pas dessine : sinon un bloc ou un kart juste derriere cacherait
+    toute la vue }
+  If Z4 < 34 * 16 Then Exit;
   Dr[NDr].D := Z4; Dr[NDr].Id := Id; Dr[NDr].X := Sx; Dr[NDr].Y := Sy;
   Dr[NDr].S := FocalF * P * 256 Div Z4; Dr[NDr].Md := Md;
   Inc(NDr);
@@ -3927,6 +4025,8 @@ Begin
   End;
   If K[M].Fin > 0 Then T := K[M].FinT - 150 Else T := R.T - 150;
   If R.St = RS_COUNT Then T := 0;
+  { bataille : temps qui reste }
+  If IsArena <> 0 Then T := MaxI(0, BattleLen - T);
   DTextSh(14, 36, TimeStr(T), C_HUDT, 1);
   { pieces }
   DrawSpr(A_COIN0, 22, 72, 384, 0);
@@ -4287,6 +4387,10 @@ Begin
     DTextSh(320, Y, S, C, 1);
     If R.Mode = GM_GP Then DTextSh(430, Y, '+' + IStr(LastPts[K[J].Pil]), C_HUDY, 1);
   End;
+  If (R.Mode = GM_GP) And (GpRetry = 1) Then
+    DTextC(BW Div 2, BH - 72, 'Hors des 4 premiers : course '#133' refaire (' + IStr(GpTries) + ' essai(s))', C_RED, 1)
+  Else If (R.Mode = GM_GP) And (GpRetry = 2) Then
+    DTextC(BW Div 2, BH - 72, 'Hors des 4 premiers, plus d''essai : la coupe est perdue', C_RED, 1);
   DTextC(BW Div 2, BH - 48, 'Entr'#130'e : continuer', C_HUDD, 1);
 End;
 
@@ -4423,7 +4527,7 @@ Begin
   If (DemoOn <> 0) And (Mode = GM_BATTLE) Then K[0].Ai := 1;
   BuildTex; BuildPan; BuildMini;
   CamOn := 0;
-  MsgT := 0; Paused := 0; NewRec := 0; NewLapRec := 0;
+  MsgT := 0; Paused := 0; NewRec := 0; NewLapRec := 0; BgOk := 0;
   For I := 0 To NPil - 1 Do LastPts[I] := 0;
   If DemoOn <> 0 Then GoScr(SC_RACE) Else GoScr(SC_INTRO);
   MusicHook(TrTheme);
@@ -4445,11 +4549,28 @@ Var I, P, T : LongInt;
 Begin
   Case R.Mode Of
     GM_GP :
-      For I := 0 To R.NK - 1 Do
       Begin
-        P := K[Order[I]].Pil;
-        LastPts[P] := GpPts[I];
-        GpTot[P] := GpTot[P] + GpPts[I];
+        { au-dela de la 4e place, la course est a refaire (3 essais par
+          coupe), sans points ; au dernier essai, la coupe est perdue }
+        GpRetry := 0;
+        If K[R.Me].Place > 4 Then
+        Begin
+          If GpTries > 1 Then
+          Begin
+            Dec(GpTries); GpRetry := 1;
+          End
+          Else GpRetry := 2;
+        End;
+        For I := 0 To R.NK - 1 Do
+        Begin
+          P := K[Order[I]].Pil;
+          If GpRetry = 1 Then LastPts[P] := 0
+          Else
+          Begin
+            LastPts[P] := GpPts[I];
+            GpTot[P] := GpTot[P] + GpPts[I];
+          End;
+        End;
       End;
     GM_TT :
       If K[0].Fin > 0 Then
@@ -4478,6 +4599,7 @@ Begin
   For I := 0 To NPil - 1 Do
     If (I <> PilSelM) And (GpTot[I] > GpTot[PilSelM]) Then Inc(Pl);
   If Pl <= 3 Then Trophy := 4 - Pl Else Trophy := 0;
+  If GpRetry = 2 Then Trophy := 0;
   If Trophy > CupBest[CupSelM * 3 + CCSelM] Then
   Begin
     CupBest[CupSelM * 3 + CCSelM] := Trophy;
@@ -4490,7 +4612,7 @@ Procedure StartCup;
 Var I : LongInt;
 Begin
   For I := 0 To NPil - 1 Do GpTot[I] := 0;
-  GpRace := 0;
+  GpRace := 0; GpTries := 3; GpRetry := 0;
   PlayMode := GM_GP;
   StartRace(GM_GP, CupSelM * 4);
 End;
@@ -4596,7 +4718,8 @@ Begin
     SC_RESULT :
       If (Kk = MK_OK) And (ScrT > 20) Then
       Begin
-        If R.Mode = GM_GP Then GoScr(SC_STAND)
+        If (R.Mode = GM_GP) And (GpRetry = 1) Then StartRace(GM_GP, CupSelM * 4 + GpRace)
+        Else If R.Mode = GM_GP Then GoScr(SC_STAND)
         Else If (R.Mode = GM_TT) Or (R.Mode = GM_VS) Or (R.Mode = GM_BATTLE) Then
         Begin
           BgOk := 0; MakeBg(R.Trk Mod NTr);
@@ -4607,7 +4730,7 @@ Begin
     SC_STAND :
       If (Kk = MK_OK) And (ScrT > 20) Then
       Begin
-        If GpRace < 3 Then
+        If (GpRace < 3) And (GpRetry = 0) Then
         Begin
           Inc(GpRace);
           StartRace(GM_GP, CupSelM * 4 + GpRace);
@@ -4815,7 +4938,9 @@ Begin
     N := 0;
     For J := 0 To R.NK - 1 Do
       If K[J].St <> KS_OUT Then Inc(N);
-    TCheck('arene ' + IStr(I + 1), (R.St = RS_END) And (N <= 1) And (Steps < 36000),
+    { fin : un seul kart avec des bulles, ou le sien elimine, ou les 3 minutes }
+    TCheck('arene ' + IStr(I + 1), (R.St = RS_END) And ((N <= 1) Or (K[R.Me].St = KS_OUT) Or
+           (R.T - 150 >= BattleLen)) And (Steps < BattleLen + 400),
            IStr(N) + ' kart(s) en jeu apres ' + IStr(Steps) + ' pas');
   End;
   { 3. acceleration jusqu'a la vitesse de pointe, puis freinage }
@@ -5020,8 +5145,1834 @@ Begin
   K[0].Item := IT_PUMP; K[0].ICnt := 2;
   TRun(1, IB_ITEM);
   TCheck('pompe', (K[0].Boost > 0) And (K[0].Item = IT_PUMP) And (K[0].ICnt = 1), 'turbo ' + IStr(K[0].Boost));
+  { 20. Grand Prix : 6e place -> course a refaire sans points ; au 3e
+        echec, la coupe est perdue }
+  TSetup(GM_GP, 0);
+  For I := 0 To NPil - 1 Do GpTot[I] := 0;
+  GpTries := 3;
+  For I := 0 To R.NK - 1 Do
+  Begin
+    Order[I] := (I + 3) Mod R.NK; K[Order[I]].Place := I + 1;
+  End;
+  EndRace;
+  S := GpTries; V0 := GpRetry; T0 := 0;
+  For I := 0 To NPil - 1 Do T0 := T0 + GpTot[I];
+  EndRace;
+  EndRace;
+  TCheck('essais du Grand Prix', (S = 2) And (V0 = 1) And (T0 = 0) And (GpRetry = 2) And (Scr = SC_RESULT),
+         'place ' + IStr(K[R.Me].Place) + ', essais ' + IStr(S) + ' puis ' + IStr(GpTries) + ', fin ' + IStr(GpRetry));
+  GpRetry := 0;
+  { 19. bataille sans coup : finie au bout des 3 minutes }
+  TSetup(GM_BATTLE, NTr + 1);
+  N := 0;
+  While (R.St = RS_RUN) And (N < BattleLen + 400) Do
+  Begin
+    TRun(1, 0);
+    Inc(N);
+  End;
+  TCheck('bataille 3 min', (R.St = RS_END) And (R.T - 150 >= BattleLen) And (R.T - 150 < BattleLen + 5),
+         IStr(R.T - 150) + ' pas, ' + IStr(K[0].Bubbles) + ' bulles');
   Log('LORENZOK /TEST : ' + IStr(TNb) + ' essais, ' + IStr(TOk) + ' OK, ' + IStr(TNb - TOk) + ' ECHEC');
 End;
+
+
+{$IFDEF OS2PC}
+{ ==================================================================== }
+{ Presentation Manager : fenetre, image, sons, manette (OS2PC)          }
+{ ==================================================================== }
+
+Const
+  WM_SIZE = $0007; WM_COMMAND = $0020; WM_PAINT = $0023; WM_TIMER = $0024; WM_CLOSE = $0029; WM_QUIT = $002A;
+  WM_INITMENU = $0033; WM_MENUEND = $0035;
+  WM_BUTTON1DOWN = $0071; WM_CHAR = $007A;
+  FCF_TITLEBAR = 1; FCF_SYSMENU = 2; FCF_MINBUTTON = $10; FCF_DLGBORDER = $100; FCF_TASKLIST = $800;
+  HWND_DESKTOP = 1; HWND_TOP = 3;
+  SWP_SIZE = 1; SWP_MOVE = 2; SWP_ZORDER = 4; SWP_SHOW = 8; SWP_ACTIVATE = $80;
+  MIS_TEXT = 1; MIS_SEPARATOR = 4; MIS_SUBMENU = $10; MIA_CHECKED = $2000; MIA_DISABLED = $4000;
+  MM_SETITEMATTR = $0192;
+  MB_OK = 0; MB_YESNO = 4; MB_INFORMATION = $30; MB_QUERY = $10; MB_MOVEABLE = $4000; MBID_YES = 6;
+  KC_CHAR = 1; KC_VIRTUALKEY = 2; KC_SHIFT = 8; KC_CTRL = $10; KC_ALT = $20; KC_KEYUP = $40;
+  VK_NEWLINE = $08; VK_BACKSPACE = $05; VK_PAUSE = $0D; VK_ESC = $0F; VK_SPACE = $10;
+  VK_LEFT = $15; VK_UP = $16; VK_RIGHT = $17; VK_DOWN = $18; VK_ENTER = $1E;
+  VK_F1 = $20; VK_F2 = $21; VK_F3 = $22;
+  CLR_WHITE = -2; CLR_BLACK = -1; CLR_DARKGRAY = 8; CLR_PALEGRAY = 15;
+  { commandes des menus }
+  CM_GP = 101; CM_TT = 102; CM_VS = 103; CM_BATTLE = 104; CM_PAUSE = 105; CM_QUITRACE = 106; CM_DEMO = 107;
+  CM_RECORDS = 108; CM_TITLE = 109; CM_QUIT = 110;
+  CM_SOUND = 201; CM_MUSIC = 202; CM_CC1 = 211; CM_CC2 = 212; CM_CC3 = 213; CM_FPS = 221;
+  CM_RULES = 301; CM_KEYS = 302; CM_CAST = 303; CM_ABOUT = 304;
+  CM_PADUSE = 401; CM_PADVIB = 402;
+  CM_PAD1 = 421; CM_PAD2 = 422; CM_PAD3 = 423; CM_PAD4 = 424; CM_PADINFO = 431;
+  { manette (GAMEPAD.DLL) : boutons de TGpState, zone morte du stick }
+  GB_A = $1; GB_B = $2; GB_X = $4; GB_Y = $8; GB_LB = $10; GB_RB = $20; GB_VIEW = $40; GB_MENU = $80;
+  GB_UP = $800; GB_DOWN = $1000; GB_LEFT = $2000; GB_RIGHT = $4000;
+  GP_DZ = 8000;
+  { fenetre : image de 576 x 376 et barre d'etat }
+  OX = 8; OY = 6; StatH = 22;
+  CWant = 592; CHWant = 410;
+
+Type
+  PByte = ^Byte;
+
+Var
+  StepMs : LongInt;                        { pas de la simulation : 30 ms (/VITE:n) }
+  CircArg : LongInt;                       { /CIRCUIT:n }
+  InDlg, MenuOn : LongInt;
+  Hab, Hmq, Frame, Client, Dummy, CW, CH, Hps : LongInt;
+  Bmi : Array[0..16 + 256 * 4 - 1] Of Byte;
+  Qmsg : Array[0..7] Of LongInt;
+  NameZ, NameZ2, TxtBuf : Array[0..1023] Of Byte;
+  MenuT : Array[0..2047] Of Byte;
+  MenuLen : LongInt;
+  StMsg, LastMsg : String;
+  SoundOn, MusicOn, Tick, StepAcc, LastMs, NoIni, E0Ok, TypeOn, TypeOld, FirstHold, RepHold : LongInt;
+  FpsN, FpsT0 : LongInt;
+  KeyHold : Array[0..5] Of LongInt;      { clavier sans relachement : fleches tenues (repetition) }
+  IniPath : String;
+  IniBuf : Array[0..4095] Of Byte;
+  IniLen : LongInt;
+  FailBuf : Array[0..63] Of Byte;
+
+Function WinInitialize(Fl : LongInt) : LongInt; External 'PMWIN';
+Function WinCreateMsgQueue(Hab, N : LongInt) : LongInt; External 'PMWIN';
+Function WinGetMsg(Hab, P, HF, First, Last : LongInt) : LongInt; External 'PMWIN';
+Function WinDispatchMsg(Hab, P : LongInt) : LongInt; External 'PMWIN';
+Function WinRegisterClass(Hab, PName, Proc, Style, Cb : LongInt) : LongInt; External 'PMWIN';
+Function WinCreateStdWindow(HPar, Style, PFl, PCls, PTitle, CStyle, Hmod, Id, PClient : LongInt) : LongInt; External 'PMWIN';
+Function WinDestroyWindow(H : LongInt) : LongInt; External 'PMWIN';
+Function WinDefWindowProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt; External 'PMWIN';
+Function WinBeginPaint(H, Hps, P : LongInt) : LongInt; External 'PMWIN';
+Function WinEndPaint(Hps : LongInt) : LongInt; External 'PMWIN';
+Function WinFillRect(Hps, P, C : LongInt) : LongInt; External 'PMWIN';
+Function WinDrawText(Hps, Cch, P, PR, Fg, Bg, Fl : LongInt) : LongInt; External 'PMWIN';
+Function WinQueryWindowRect(H, P : LongInt) : LongInt; External 'PMWIN';
+Function WinSetWindowPos(H, HB, X, Y, Cx, Cy, Fl : LongInt) : LongInt; External 'PMWIN';
+Function WinMessageBox(HPar, HOwn, PText, PCap, Id, Fl : LongInt) : LongInt; External 'PMWIN';
+Function WinPostMsg(H, Msg, Mp1, Mp2 : LongInt) : LongInt; External 'PMWIN';
+Function WinSendMsg(H, Msg, Mp1, Mp2 : LongInt) : LongInt; External 'PMWIN';
+Function WinCreateMenu(HPar, P : LongInt) : LongInt; External 'PMWIN';
+Function WinWindowFromID(HPar, Id : LongInt) : LongInt; External 'PMWIN';
+Function WinQuerySysValue(HD, Ix : LongInt) : LongInt; External 'PMWIN';
+Function WinStartTimer(Hab, H, Id, Dt : LongInt) : LongInt; External 'PMWIN';
+Function WinSetFocus(HD, H : LongInt) : LongInt; External 'PMWIN';
+Function WinCalcFrameRect(H, P, FClient : LongInt) : LongInt; External 'PMWIN';
+Function WinGetPS(H : LongInt) : LongInt; External 'PMWIN';
+Function WinReleasePS(Hps : LongInt) : LongInt; External 'PMWIN';
+Function WinQueryActiveWindow(HD : LongInt) : LongInt; External 'PMWIN';
+Function GpiDrawBits(Hps, PBits, Pbmi, N, P, Rop, Fl : LongInt) : LongInt; External 'PMGPI';
+Function VioGetFont(PInfo, H : LongInt) : LongInt; External 'VIOCALLS' Name 'VioGetFont';
+Function DosGetDateTime(P : LongInt) : LongInt; External 'DOSCALLS';
+Function DosOpen(PName, PHf, PAction, Cb, Attr, Flags, Mode, PEa : LongInt) : LongInt; External 'DOSCALLS';
+Function DosRead(H, Buf, Cb, PActual : LongInt) : LongInt; External 'DOSCALLS';
+Function DosWrite(H, Buf, Cb, PActual : LongInt) : LongInt; External 'DOSCALLS';
+Function DosClose(H : LongInt) : LongInt; External 'DOSCALLS';
+Function DosLoadModule(PObj, CbObj, PName, PHmod : LongInt) : LongInt; External 'DOSCALLS';
+Function DosQueryProcAddr(H, Ord, PName, PPfn : LongInt) : LongInt; External 'DOSCALLS';
+Function KrnKbdCtl(Op, V : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnKbdCtl';
+Function KTicks : LongInt; External 'DOSCALLS' Name 'GetTickCount';
+
+Procedure WrB(A, V : LongInt);
+Var Q : PByte;
+Begin
+  Q := Pointer(A);
+  Q^ := V;
+End;
+
+Function RdB(A : LongInt) : LongInt;
+Var Q : PByte;
+Begin
+  Q := Pointer(A);
+  RdB := Q^;
+End;
+
+Procedure WrW(A, V : LongInt);
+Begin
+  WrB(A, V And 255); WrB(A + 1, (V Shr 8) And 255);
+End;
+
+Procedure WrL(A, V : LongInt);
+Begin
+  WrW(A, V And $FFFF); WrW(A + 2, (V Shr 16) And $FFFF);
+End;
+
+Function RdL(A : LongInt) : LongInt;
+Begin
+  RdL := RdB(A) Or (RdB(A + 1) Shl 8) Or (RdB(A + 2) Shl 16) Or (RdB(A + 3) Shl 24);
+End;
+
+Procedure PutZ(A : LongInt; S : String);
+Var I : LongInt;
+Begin
+  For I := 1 To Length(S) Do WrB(A + I - 1, Ord(S[I]));
+  WrB(A + Length(S), 0);
+End;
+
+Function Z(S : String) : LongInt;
+Begin
+  PutZ(LongInt(@NameZ), S);
+  Z := LongInt(@NameZ);
+End;
+
+Function Z2(S : String) : LongInt;
+Begin
+  PutZ(LongInt(@NameZ2), S);
+  Z2 := LongInt(@NameZ2);
+End;
+
+Function Lo16(V : LongInt) : LongInt;
+Begin
+  Lo16 := V And $FFFF;
+End;
+
+Function Hi16(V : LongInt) : LongInt;
+Begin
+  Hi16 := (V Shr 16) And $FFFF;
+End;
+
+{ appel d'une fonction d'une DLL par son adresse : quatre parametres
+  sont toujours empiles (une fonction qui en prend moins ignore les
+  derniers) et ESP est remis en place apres l'appel }
+Function DllCall(F, P1, P2, P3, P4 : LongInt) : LongInt;
+Var Rv : LongInt;
+Begin
+  Rv := -1;
+  If F <> 0 Then
+    asm
+      push ebx
+      push esi
+      push edi
+      mov ebx,esp
+      mov eax,P4
+      push eax
+      mov eax,P3
+      push eax
+      mov eax,P2
+      push eax
+      mov eax,P1
+      push eax
+      mov eax,F
+      call eax
+      mov esp,ebx
+      pop edi
+      pop esi
+      pop ebx
+      mov Rv,eax
+    end;
+  DllCall := Rv;
+End;
+
+{ meme chose avec cinq parametres (MDMSTREAM, MDMPLAY) }
+Function DllCall5(F, P1, P2, P3, P4, P5 : LongInt) : LongInt;
+Var Rv : LongInt;
+Begin
+  Rv := -1;
+  If F <> 0 Then
+    asm
+      push ebx
+      push esi
+      push edi
+      mov ebx,esp
+      mov eax,P5
+      push eax
+      mov eax,P4
+      push eax
+      mov eax,P3
+      push eax
+      mov eax,P2
+      push eax
+      mov eax,P1
+      push eax
+      mov eax,F
+      call eax
+      mov esp,ebx
+      pop edi
+      pop esi
+      pop ebx
+      mov Rv,eax
+    end;
+  DllCall5 := Rv;
+End;
+
+Function ProcOf(M : LongInt; S : String) : LongInt;
+Var A : LongInt;
+Begin
+  A := 0;
+  If (M = 0) Or (DosQueryProcAddr(M, 0, Z(S), LongInt(@A)) <> 0) Then A := 0;
+  ProcOf := A;
+End;
+
+{ messages de plus de 255 caracteres }
+Var
+  LBuf : Array[0..4095] Of Byte;
+  LLen : LongInt;
+
+Procedure LClr;
+Begin
+  LLen := 0;
+  LBuf[0] := 0;
+End;
+
+Procedure LAdd(S : String);
+Var I : LongInt;
+Begin
+  For I := 1 To Length(S) Do
+    If LLen < 4094 Then
+    Begin
+      LBuf[LLen] := Ord(S[I]);
+      Inc(LLen);
+    End;
+  LBuf[LLen] := 0;
+End;
+
+{ ==================================================================== }
+{ Manette de jeu : GAMEPAD.DLL chargee si elle est la                   }
+{ ==================================================================== }
+
+Var
+  GpMod, FnOpen, FnClose, FnCount, FnPoll, FnInfo, FnRumble : LongInt;
+  PadOk, PadErr, PadUse, PadVib, PadIdx : LongInt;
+  PadConn, PadPrev, PadIn, RumbleT, RumbleBig, PadMsgT, PadRep, PadDir : LongInt;
+  PadMsg : String;
+  GpSt : Array[0..15] Of LongInt;      { TGpState (64 octets) }
+  GpInf : Array[0..511] Of Byte;       { TGpInfo }
+
+Procedure PadLoad;
+Var Rv : LongInt;
+Begin
+  PadOk := 0; PadErr := 0; GpMod := 0;
+  FnOpen := 0; FnClose := 0; FnCount := 0; FnPoll := 0; FnInfo := 0; FnRumble := 0;
+  If DosLoadModule(LongInt(@FailBuf), 64, Z('GAMEPAD'), LongInt(@GpMod)) <> 0 Then
+  Begin
+    GpMod := 0;
+    Exit;
+  End;
+  FnOpen := ProcOf(GpMod, 'GpOpen'); FnClose := ProcOf(GpMod, 'GpClose'); FnCount := ProcOf(GpMod, 'GpCount');
+  FnPoll := ProcOf(GpMod, 'GpPoll'); FnInfo := ProcOf(GpMod, 'GpInfo'); FnRumble := ProcOf(GpMod, 'GpRumble');
+  If (FnOpen = 0) Or (FnClose = 0) Or (FnPoll = 0) Then
+  Begin
+    PadErr := -1000;
+    Exit;
+  End;
+  Rv := DllCall(FnOpen, 0, 0, 0, 0);
+  If Rv < 0 Then
+  Begin
+    PadErr := Rv;
+    Exit;
+  End;
+  PadOk := 1;
+End;
+
+Function PadReady : Boolean;
+Begin
+  PadReady := (PadOk <> 0) And (PadUse <> 0) And (PadConn <> 0);
+End;
+
+Procedure PadQuiet;
+Begin
+  If (PadOk <> 0) And (RumbleT > 0) And (FnRumble <> 0) Then Dummy := DllCall(FnRumble, PadIdx, 0, 0, 0);
+  RumbleT := 0; RumbleBig := 0;
+End;
+
+{ vibration de T tics ; rien pendant la demonstration et /TEST }
+Procedure PadRumble(L, Rr, T, Big : LongInt);
+Begin
+  If (PadOk = 0) Or (PadUse = 0) Or (PadVib = 0) Or (PadConn = 0) Or (FnRumble = 0) Then Exit;
+  If (DemoOn <> 0) Or (TestMode <> 0) Then Exit;
+  If (RumbleT > 0) And (RumbleBig <> 0) And (Big = 0) Then Exit;
+  Dummy := DllCall(FnRumble, PadIdx, L, Rr, 0);
+  RumbleT := T; RumbleBig := Big;
+End;
+
+Procedure PadSay(S : String);
+Begin
+  PadMsg := S; PadMsgT := 100;
+End;
+
+Function Ask(Text, Cap : String; Fl : LongInt) : LongInt;
+Begin
+  Inc(InDlg);
+  PadQuiet;
+  Ask := WinMessageBox(HWND_DESKTOP, Frame, Z(Text), Z2(Cap), 0, Fl Or MB_MOVEABLE);
+  Dec(InDlg);
+End;
+
+Function LMsgBox(Cap : String; Fl : LongInt) : LongInt;
+Begin
+  Inc(InDlg);
+  PadQuiet;
+  LMsgBox := WinMessageBox(HWND_DESKTOP, Frame, LongInt(@LBuf), Z2(Cap), 0, Fl Or MB_MOVEABLE);
+  Dec(InDlg);
+End;
+
+{ police 8 x 16 du VGA (VIOCALLS) }
+Procedure LoadFont;
+Var P, I : LongInt; Inf : Array[0..15] Of Byte;
+Begin
+  FontH := 0;
+  For I := 0 To 15 Do Inf[I] := 0;
+  WrW(LongInt(@Inf), 14); WrW(LongInt(@Inf) + 2, 1);
+  If VioGetFont(LongInt(@Inf), 0) <> 0 Then Exit;
+  P := RdL(LongInt(@Inf) + 8);
+  I := Inf[6] Or (Inf[7] Shl 8);
+  If (P = 0) Or (I < 8) Or (I > 16) Then Exit;
+  FontH := I;
+  For I := 0 To 256 * FontH - 1 Do Font[I] := RdB(P + I);
+End;
+
+{ ==================================================================== }
+{ Sons : bruitages, moteur et musique fabriques par le programme,       }
+{ melanges dans le flux de MDM.DLL (11 025 Hz joues a 44 100 Hz)        }
+{ ==================================================================== }
+
+Const
+  SndRate = 11025;
+  OutRate = 44100;
+  RingS = 8192;                  { anneau : 8192 echantillons (0,74 s) }
+  RingBytes = RingS * 16;        { 4 trames stereo 16 bits par echantillon }
+  NVoice = 4;
+  { musiques : 0 prairie, 1 plage, 2 chateau, 3 neige et nuit, 4 titre, 5 podium }
+  NTune = 6;
+  TuneLead : Array[0..NTune - 1] Of String[160] = (
+    'm2q2t2q2r2v2t2r2q2o2m2o2l2o2t4m2q2t2v2t2r2q2o2m2l2j2l2m4-4',
+    'r3v1t2r2q3o1m4r3v1t2v2t6-2v3t1r2o2q3r1q2m2o2q2r2m2r6-2',
+    'j2j1m1q2j2o2m2l2h2j2j1m1q2t2r2q2o4q2r2t2q2o2m2l2o2m2l2j2h2j4-4',
+    'o4r2q2o4m4j4m2o2q8o4r2t2v4t4r2q2o2m2o8',
+    'm3m1q2t2v4t2q2r2t2v2y2v4t2q2m2o2q2r2t2q2o2m6-2',
+    'm1q1t1y3v1y6-2y1y1y1A6');
+  TuneBass : Array[0..NTune - 1] Of String[100] = (
+    'a4h4f4m4e4l4h4l4a4h4f4m4h4l4a4h4',
+    'f4m4c4j4f4m4f4m4j4f4c4h4a4h4f4m4',
+    'j2j2j2j2f2f2f2f2h2h2h2h2e2e2e2e2j2j2j2j2f2f2f2f2c2c2e2e2j2j2j2j2',
+    'c8k8h8j8c8k8h8c8',
+    'a4h4f4h4e4h4j4h4a4h4f4h4h4l4a4h4',
+    'a2h2m4h2m4-2h1h1h1m6');
+  TuneUnit : Array[0..NTune - 1] Of LongInt = (115, 125, 105, 150, 120, 110);
+
+Var
+  MdmMod, FnStream, FnFeed, FnStop, FnPlay : LongInt;
+  StreamOn, Fed, SndErr, LastS, SndT0, NzSeed : LongInt;
+  Ring : Array[0..RingBytes - 1] Of Byte;
+  SndBuf : Array[0..99999] Of ShortInt;
+  SndOfs, SndLen : Array[0..NSnd - 1] Of LongInt;
+  NSndBuf : LongInt;
+  VPos, VEnd, VVol : Array[0..NVoice - 1] Of LongInt;
+  Play8 : Array[0..19999] Of Byte;              { MDMPLAY (sans flux) : un bruitage a la fois }
+  EngPh, EngF, DrPh, Tune, TPosL, TPosB, TLeftL, TLeftB, TFl, TFb, TPhL, TPhB, TEnd : LongInt;
+
+Procedure MdmLoad;
+Begin
+  MdmMod := 0; FnStream := 0; FnFeed := 0; FnStop := 0; FnPlay := 0;
+  If DosLoadModule(LongInt(@FailBuf), 64, Z('MDM'), LongInt(@MdmMod)) <> 0 Then
+  Begin
+    MdmMod := 0;
+    Exit;
+  End;
+  FnStream := ProcOf(MdmMod, 'MDMSTREAM'); FnFeed := ProcOf(MdmMod, 'MDMFEED');
+  FnStop := ProcOf(MdmMod, 'MDMSTOP'); FnPlay := ProcOf(MdmMod, 'MDMPLAY');
+  If (FnStream = 0) Or (FnFeed = 0) Then
+  Begin
+    FnStream := 0; FnFeed := 0;
+  End;
+End;
+
+Function Noise : LongInt;
+Begin
+  NzSeed := (NzSeed * 1103515245 + 12345) And $7FFFFFFF;
+  Noise := ((NzSeed Shr 16) And 255) - 128;
+End;
+
+Procedure SndBegin(N : LongInt);
+Begin
+  SndOfs[N] := NSndBuf; SndLen[N] := 0;
+End;
+
+{ note carree (F1 -> F2 Hz), Ms millisecondes, ajoutee au son N }
+Procedure AddTone(N, F1, F2, Ms, Vol, Duty : LongInt);
+Var I, Len, F, Ph, V, Env : LongInt;
+Begin
+  Len := SndRate * Ms Div 1000;
+  If NSndBuf + Len > SizeOf(SndBuf) Then Exit;
+  Ph := 0;
+  For I := 0 To Len - 1 Do
+  Begin
+    F := F1 + (F2 - F1) * I Div Len;
+    Ph := (Ph + F * 65536 Div SndRate) And $FFFF;
+    If I < 30 Then Env := I * 255 Div 30 Else Env := 255 * (Len - I) Div (Len - 30 + 1);
+    If Env > 255 Then Env := 255;
+    If Ph < Duty Then V := Vol Else V := -Vol;
+    SndBuf[NSndBuf + I] := V * Env Div 255;
+  End;
+  NSndBuf := NSndBuf + Len;
+  SndLen[N] := SndLen[N] + Len;
+End;
+
+Procedure AddRest(N, Ms : LongInt);
+Var I, Len : LongInt;
+Begin
+  Len := SndRate * Ms Div 1000;
+  If NSndBuf + Len > SizeOf(SndBuf) Then Exit;
+  For I := 0 To Len - 1 Do SndBuf[NSndBuf + I] := 0;
+  NSndBuf := NSndBuf + Len;
+  SndLen[N] := SndLen[N] + Len;
+End;
+
+{ bruit (Hold : echantillons tenus, plus grand = plus grave) }
+Procedure AddNoise(N, Ms, Vol, Hold : LongInt);
+Var I, Len, V, Env, Cnt : LongInt;
+Begin
+  Len := SndRate * Ms Div 1000;
+  If NSndBuf + Len > SizeOf(SndBuf) Then Exit;
+  V := 0; Cnt := 0;
+  For I := 0 To Len - 1 Do
+  Begin
+    If Cnt <= 0 Then
+    Begin
+      V := Noise * Vol Div 128;
+      Cnt := Hold + I * Hold Div Len;
+    End;
+    Dec(Cnt);
+    Env := 255 * (Len - I) Div Len;
+    SndBuf[NSndBuf + I] := V * Env Div 255;
+  End;
+  NSndBuf := NSndBuf + Len;
+  SndLen[N] := SndLen[N] + Len;
+End;
+
+{ frequence d'une note : 'a'..'z' = demi-tons a partir de do 4 (262 Hz),
+  'A'..'Z' a la suite }
+Function NoteF(C : Char) : LongInt;
+Var M, F, I : LongInt;
+Begin
+  If C >= 'a' Then M := Ord(C) - 97 Else M := Ord(C) - 65 + 26;
+  F := 2620;
+  For I := 1 To M Do F := F * 1059 Div 1000;
+  NoteF := F Div 10;
+End;
+
+{ suite de notes : paires (note, duree en unites de Un ms), '-' silence }
+Procedure AddTune(N : LongInt; S : String; Un, Vol : LongInt);
+Var I, D : LongInt;
+Begin
+  I := 1;
+  While I < Length(S) Do
+  Begin
+    D := (Ord(S[I + 1]) - 48) * Un;
+    If S[I] = '-' Then AddRest(N, D)
+    Else AddTone(N, NoteF(S[I]), NoteF(S[I]), D, Vol, 24576);
+    I := I + 2;
+  End;
+End;
+
+Procedure MakeSounds;
+Begin
+  NSndBuf := 0; NzSeed := 777;
+  SndBegin(SND_BOX); AddTone(SND_BOX, 600, 1200, 60, 22, 16384); AddTone(SND_BOX, 1200, 1600, 60, 18, 16384);
+  SndBegin(SND_ROUL); AddTone(SND_ROUL, 1500, 1500, 18, 10, 32768);
+  SndBegin(SND_GOT); AddTune(SND_GOT, 'q1t1y2', 45, 20);
+  SndBegin(SND_THROW); AddTone(SND_THROW, 1400, 600, 90, 20, 32768);
+  SndBegin(SND_HIT); AddNoise(SND_HIT, 120, 90, 4); AddTone(SND_HIT, 700, 200, 260, 22, 24576);
+  SndBegin(SND_BOOST); AddNoise(SND_BOOST, 60, 40, 2); AddTone(SND_BOOST, 200, 900, 300, 22, 16384);
+  SndBegin(SND_COIN); AddTone(SND_COIN, 1175, 1175, 45, 22, 16384); AddTone(SND_COIN, 1760, 1760, 120, 22, 16384);
+  SndBegin(SND_HOP); AddTone(SND_HOP, 300, 500, 60, 16, 32768);
+  SndBegin(SND_LAND); AddNoise(SND_LAND, 70, 50, 8);
+  SndBegin(SND_MINI); AddNoise(SND_MINI, 40, 30, 1); AddTone(SND_MINI, 500, 1500, 160, 20, 16384);
+  SndBegin(SND_BEEP); AddTone(SND_BEEP, 880, 880, 220, 26, 32768);
+  SndBegin(SND_GO); AddTone(SND_GO, 1760, 1760, 500, 26, 32768);
+  SndBegin(SND_LAP); AddTune(SND_LAP, 'm1q1t2', 70, 20);
+  SndBegin(SND_FINAL); AddTune(SND_FINAL, 'm1q1t1y1v1y1A4', 70, 22);
+  SndBegin(SND_FINISH); AddTune(SND_FINISH, 'h1m1q1t2q1t4', 90, 24);
+  SndBegin(SND_ZAP); AddNoise(SND_ZAP, 500, 100, 30); AddTone(SND_ZAP, 2000, 100, 300, 20, 32768);
+  SndBegin(SND_FALL); AddTone(SND_FALL, 1000, 150, 600, 22, 24576);
+  SndBegin(SND_BIRD); AddTune(SND_BIRD, 'y1-1y1-1A2', 50, 16);
+  SndBegin(SND_WALL); AddNoise(SND_WALL, 80, 70, 12);
+  SndBegin(SND_BUMP); AddNoise(SND_BUMP, 60, 60, 6);
+  SndBegin(SND_POP); AddTone(SND_POP, 1800, 300, 90, 26, 32768);
+  SndBegin(SND_WIN); AddTune(SND_WIN, 'm2q2t2y4t2y6', 90, 24);
+  SndBegin(SND_LOSE); AddTune(SND_LOSE, 'o3l3h3m2k2j2h6', 100, 22);
+  SndBegin(SND_OIL); AddNoise(SND_OIL, 300, 50, 20);
+  SndBegin(SND_STAR); AddTune(SND_STAR, 'h1l1o1t1h1l1o1t1', 45, 20);
+  SndBegin(SND_SPRING); AddTone(SND_SPRING, 200, 1400, 260, 22, 16384);
+  SndBegin(SND_RAT); AddTone(SND_RAT, 2400, 2000, 60, 14, 16384); AddTone(SND_RAT, 2600, 2200, 60, 14, 16384);
+  SndBegin(SND_MENU); AddTone(SND_MENU, 1200, 1200, 25, 14, 32768);
+  SndBegin(SND_OK); AddTone(SND_OK, 900, 1800, 90, 18, 16384);
+  SndBegin(SND_STALL); AddNoise(SND_STALL, 400, 60, 40);
+End;
+
+{ musique de l'ambiance T (voir NTune) }
+Function TuneOf(Th : LongInt) : LongInt;
+Begin
+  Case Th Of
+    TH_SUN, TH_AUTUMN, TH_STORM : TuneOf := 0;
+    TH_SEA : TuneOf := 1;
+    TH_CASTLE, TH_SEWER, TH_CAVE : TuneOf := 2;
+  Else
+    TuneOf := 3;
+  End;
+End;
+
+Procedure TuneStart(T : LongInt);
+Begin
+  Tune := T; TPosL := 1; TPosB := 1; TLeftL := 0; TLeftB := 0; TFl := 0; TFb := 0; TEnd := 0;
+End;
+
+{ un echantillon de musique }
+Function TuneSample : LongInt;
+Var S, Un : LongInt;
+    St : String[160];
+Begin
+  TuneSample := 0;
+  If (Tune < 0) Or (MusicOn = 0) Or (TEnd <> 0) Then Exit;
+  Un := TuneUnit[Tune] * SndRate Div 1000;
+  If (R.FinalLap <> 0) And (Scr = SC_RACE) Then Un := Un * 85 Div 100;
+  If TLeftL <= 0 Then
+  Begin
+    St := TuneLead[Tune];
+    If TPosL >= Length(St) Then
+    Begin
+      If Tune = 5 Then
+      Begin
+        TEnd := 1;
+        Exit;
+      End;
+      TPosL := 1; TPosB := 1; TLeftB := 0;
+    End;
+    If St[TPosL] = '-' Then TFl := 0 Else TFl := NoteF(St[TPosL]);
+    TLeftL := (Ord(St[TPosL + 1]) - 48) * Un;
+    TPosL := TPosL + 2;
+  End;
+  If TLeftB <= 0 Then
+  Begin
+    St := TuneBass[Tune];
+    If TPosB >= Length(St) Then TPosB := 1;
+    If St[TPosB] = '-' Then TFb := 0 Else TFb := NoteF(St[TPosB]) Div 4;
+    TLeftB := (Ord(St[TPosB + 1]) - 48) * Un;
+    TPosB := TPosB + 2;
+  End;
+  Dec(TLeftL); Dec(TLeftB);
+  S := 0;
+  If (TFl > 0) And (TLeftL > 200) Then
+  Begin
+    TPhL := (TPhL + TFl * 65536 Div SndRate) And $FFFF;
+    If TPhL < 16384 Then S := S + 9 Else S := S - 3;
+  End;
+  If TFb > 0 Then
+  Begin
+    TPhB := (TPhB + TFb * 65536 Div SndRate) And $FFFF;
+    { triangle }
+    If TPhB < 32768 Then S := S + (TPhB Div 2048) - 8 Else S := S + 24 - (TPhB Div 2048);
+  End;
+  TuneSample := S;
+End;
+
+{ fabrique N echantillons a partir de la position Fed de l'anneau }
+Procedure Synth(N : LongInt);
+Var I, J, P, F, F0, S, E, Ph, Vol, Dr, Run : LongInt;
+Begin
+  If N <= 0 Then Exit;
+  { moteur du kart suivi par la camera (aussi pendant la demonstration) }
+  Run := Ord(((Scr = SC_RACE) Or (Scr = SC_INTRO)) And (Paused = 0) And (SoundOn <> 0));
+  F := 0; Vol := 0; Dr := 0;
+  If Run <> 0 Then
+  Begin
+    F := 38 + AbsI(K[R.Me].V) * 120 Div 900;
+    If (K[R.Me].Inp And IB_ACC) <> 0 Then F := F + 8;
+    If K[R.Me].Boost > 0 Then F := F + 30;
+    Vol := 7;
+    If (K[R.Me].Drift <> 0) And (K[R.Me].Z = 0) Then Dr := 5;
+    If K[R.Me].St <> KS_RUN Then Dr := 0;
+  End;
+  F0 := EngF;
+  If F0 = 0 Then F0 := F;
+  EngF := F;
+  For I := 0 To N - 1 Do
+  Begin
+    S := TuneSample;
+    If Vol > 0 Then
+    Begin
+      EngPh := (EngPh + (F0 + (F - F0) * I Div N) * 65536 Div SndRate) And $FFFF;
+      E := (32768 - EngPh) Div 2048;           { dent de scie -16..16 }
+      S := S + E * Vol Div 12 + Noise * Vol Div 512;
+    End;
+    If Dr > 0 Then
+    Begin
+      DrPh := (DrPh + (1300 + Noise * 2) * 65536 Div SndRate) And $FFFF;
+      If DrPh < 32768 Then S := S + Dr Else S := S - Dr;
+    End;
+    For J := 0 To NVoice - 1 Do
+      If VPos[J] < VEnd[J] Then
+      Begin
+        S := S + SndBuf[VPos[J]] * VVol[J] Div 4;
+        Inc(VPos[J]);
+      End;
+    S := Clamp(S, -127, 127) * 200;
+    P := LongInt(@Ring) + ((Fed + I) Mod RingS) * 16;
+    For Ph := 1 To 4 Do
+    Begin
+      E := LastS + (S - LastS) * Ph Div 4;
+      WrW(P, E And $FFFF); WrW(P + 2, E And $FFFF);
+      P := P + 4;
+    End;
+    LastS := S;
+  End;
+End;
+
+Procedure SndPump;
+Var Played, Target, N, Lim, Now : LongInt;
+Begin
+  If StreamOn = 0 Then Exit;
+  Played := DllCall(FnFeed, Fed * 16, 0, 0, 0);
+  If Played < 0 Then
+  Begin
+    StreamOn := 0;
+    Exit;
+  End;
+  Played := Played Div 16;
+  Now := KTicks;
+  Target := (Now - SndT0) * (SndRate Div 25) Div 40 + 2400;
+  If Target < Played + 1600 Then
+  Begin
+    Target := Played + 1600;
+    SndT0 := Now - (Target - 2400) * 40 Div (SndRate Div 25);
+  End;
+  Lim := Played + RingS - 256;
+  If Target > Lim Then
+  Begin
+    Target := Lim;
+    SndT0 := Now - (Target - 2400) * 40 Div (SndRate Div 25);
+  End;
+  N := Target - Fed;
+  If N > 2000 Then N := 2000;
+  If N > 0 Then
+  Begin
+    Synth(N);
+    Fed := Fed + N;
+    Dummy := DllCall(FnFeed, Fed * 16, 0, 0, 0);
+  End;
+End;
+
+Procedure SndStop;
+Begin
+  If (StreamOn <> 0) And (FnStop <> 0) Then Dummy := DllCall(FnStop, 0, 0, 0, 0);
+  StreamOn := 0;
+End;
+
+Procedure SndStart;
+Begin
+  If StreamOn <> 0 Then Exit;
+  Fed := 0;
+  If ((SoundOn = 0) And (MusicOn = 0)) Or (TestMode <> 0) Or (FnStream = 0) Then Exit;
+  FillChar(Ring, RingBytes, 0); LastS := 0;
+  Synth(1600);
+  Fed := 1600;
+  SndT0 := KTicks;
+  SndErr := DllCall5(FnStream, LongInt(@Ring), RingBytes, OutRate, 16, 2);
+  If SndErr = 0 Then
+  Begin
+    StreamOn := 1;
+    Dummy := DllCall(FnFeed, Fed * 16, 0, 0, 0);
+  End;
+End;
+
+{ bruitage N : dans le flux (une voix libre), sinon MDMPLAY seul }
+Procedure PlaySnd(N, Vol : LongInt);
+Var J, Best, I : LongInt;
+Begin
+  If (SoundOn = 0) Or (TestMode <> 0) Or (N < 0) Or (N >= NSnd) Then Exit;
+  If SndLen[N] = 0 Then Exit;
+  If StreamOn <> 0 Then
+  Begin
+    Best := 0;
+    For J := 0 To NVoice - 1 Do
+      If VPos[J] >= VEnd[J] Then Best := J
+      Else If (VPos[Best] < VEnd[Best]) And (VEnd[J] - VPos[J] < VEnd[Best] - VPos[Best]) Then Best := J;
+    VPos[Best] := SndOfs[N]; VEnd[Best] := SndOfs[N] + SndLen[N]; VVol[Best] := Vol;
+  End
+  Else If FnPlay <> 0 Then
+  Begin
+    For I := 0 To MinI(SndLen[N], SizeOf(Play8)) - 1 Do Play8[I] := 128 + SndBuf[SndOfs[N] + I] * Vol Div 4;
+    Dummy := DllCall5(FnPlay, LongInt(@Play8), MinI(SndLen[N], SizeOf(Play8)), SndRate, 8, 1);
+  End;
+End;
+
+Procedure SndHook(N, Who : LongInt);
+Var D : LongInt;
+Begin
+  { demonstration : les memes bruitages, un peu moins forts }
+  If (Who = R.Me) Or (Who = -1) Then PlaySnd(N, 4 - Ord(DemoOn <> 0))
+  Else If (Who >= 0) And (Who < MaxK) Then
+  Begin
+    D := (AbsI(K[Who].X - K[R.Me].X) + AbsI(K[Who].Y - K[R.Me].Y)) Div QU;
+    If D < 60 Then PlaySnd(N, 3) Else If D < 140 Then PlaySnd(N, 1);
+  End
+  Else If Who = -2 Then PlaySnd(N, 1);
+End;
+
+Procedure RumbleHook(N : LongInt);
+Begin
+  Case N Of
+    RB_HIT : PadRumble(45000, 55000, 10, 1);
+    RB_WALL : PadRumble(30000, 10000, 4, 0);
+    RB_BOOST : PadRumble(0, 30000, 8, 0);
+    RB_FALL : PadRumble(50000, 50000, 14, 1);
+    RB_BUMP : PadRumble(20000, 20000, 4, 0);
+    RB_WIN : PadRumble(30000, 30000, 12, 1);
+  End;
+End;
+
+Procedure MusicHook(N : LongInt);
+Begin
+  Case N Of
+    -1 : If Tune <> 4 Then TuneStart(4);
+    -2 : TuneStart(5);
+    -3 : Tune := -1;
+  Else
+    TuneStart(TuneOf(N));
+  End;
+End;
+
+{ ==================================================================== }
+{ Options et records : LORENZOK.INI ; fantomes : LORENZOK.F01 a F16,    }
+{ a cote de LORENZOK.EXE                                                }
+{ ==================================================================== }
+
+Function ExeDir : String;
+Var S : String; I : LongInt;
+Begin
+  S := ParamStr(0);
+  I := Length(S);
+  While (I > 0) And (S[I] <> '\') And (S[I] <> ':') Do Dec(I);
+  If I > 0 Then ExeDir := Copy(S, 1, I) Else ExeDir := 'C:\';
+End;
+
+Procedure IniPut(S : String);
+Var I : LongInt;
+Begin
+  S := S + Chr(13) + Chr(10);
+  For I := 1 To Length(S) Do
+    If IniLen < SizeOf(IniBuf) Then
+    Begin
+      IniBuf[IniLen] := Ord(S[I]);
+      Inc(IniLen);
+    End;
+End;
+
+Procedure SaveIniHook;
+Var H, Act, I : LongInt; S : String;
+Begin
+  If (TestMode <> 0) Or (NoIni <> 0) Then Exit;
+  IniLen := 0;
+  IniPut('[Lorenzo Kart]');
+  IniPut('Son=' + IStr(SoundOn));
+  IniPut('Musique=' + IStr(MusicOn));
+  IniPut('Cylindree=' + IStr(CCSelM));
+  IniPut('Pilote=' + IStr(PilSelM));
+  IniPut('Manette=' + IStr(PadUse));
+  IniPut('Vibrations=' + IStr(PadVib));
+  IniPut('Images=' + IStr(ShowFps));
+  For I := 0 To NTr - 1 Do
+    If RecTime[I] > 0 Then IniPut('Record' + ZStr(I + 1, 2) + '=' + IStr(RecTime[I]) + ',' + IStr(RecLap[I]) + ',' +
+                                  IStr(RecPil[I]));
+  S := '';
+  For I := 0 To 11 Do S := S + Chr(48 + CupBest[I]);
+  IniPut('Coupes=' + S);
+  H := 0; Act := 0;
+  If DosOpen(Z(IniPath), LongInt(@H), LongInt(@Act), 0, 0, $12, $41, 0) <> 0 Then Exit;
+  Dummy := DosWrite(H, LongInt(@IniBuf), IniLen, LongInt(@Act));
+  Dummy := DosClose(H);
+End;
+
+{ nombre suivant d'une liste "a,b,c" }
+Function NextNum(Var S : String) : LongInt;
+Var Q, V, Er : LongInt;
+Begin
+  Q := Pos(',', S);
+  If Q = 0 Then Q := Length(S) + 1;
+  Val(Copy(S, 1, Q - 1), V, Er);
+  If Er <> 0 Then V := 0;
+  S := Copy(S, Q + 1, 200);
+  NextNum := V;
+End;
+
+Procedure IniLine(S : String);
+Var Key, V1 : String; P, V, Er, I : LongInt;
+Begin
+  P := Pos('=', S);
+  If P < 2 Then Exit;
+  Key := Copy(S, 1, P - 1);
+  For I := 1 To Length(Key) Do Key[I] := UpCase(Key[I]);
+  V1 := Copy(S, P + 1, 80);
+  If (Copy(Key, 1, 6) = 'RECORD') And (Length(Key) = 8) Then
+  Begin
+    Val(Copy(Key, 7, 2), I, Er);
+    If (Er <> 0) Or (I < 1) Or (I > NTr) Then Exit;
+    RecTime[I - 1] := MaxI(0, NextNum(V1)); RecLap[I - 1] := MaxI(0, NextNum(V1));
+    RecPil[I - 1] := Clamp(NextNum(V1), 0, NPil - 1);
+    Exit;
+  End;
+  If Key = 'COUPES' Then
+  Begin
+    For I := 0 To 11 Do
+      If I < Length(V1) Then CupBest[I] := Clamp(Ord(V1[I + 1]) - 48, 0, 3);
+    Exit;
+  End;
+  Val(V1, V, Er);
+  If Er <> 0 Then Exit;
+  If Key = 'SON' Then SoundOn := Ord(V <> 0)
+  Else If Key = 'MUSIQUE' Then MusicOn := Ord(V <> 0)
+  Else If Key = 'CYLINDREE' Then CCSelM := Clamp(V, 0, 2)
+  Else If Key = 'PILOTE' Then PilSelM := Clamp(V, 0, NPil - 1)
+  Else If Key = 'MANETTE' Then PadUse := Ord(V <> 0)
+  Else If Key = 'VIBRATIONS' Then PadVib := Ord(V <> 0)
+  Else If Key = 'IMAGES' Then ShowFps := Ord(V <> 0);
+End;
+
+Procedure LoadIni;
+Var H, Act, I : LongInt; S : String;
+Begin
+  H := 0; Act := 0; IniLen := 0;
+  If NoIni <> 0 Then Exit;
+  If DosOpen(Z(IniPath), LongInt(@H), LongInt(@Act), 0, 0, 1, $40, 0) <> 0 Then Exit;
+  If DosRead(H, LongInt(@IniBuf), SizeOf(IniBuf), LongInt(@IniLen)) <> 0 Then IniLen := 0;
+  Dummy := DosClose(H);
+  If (IniLen < 0) Or (IniLen > SizeOf(IniBuf)) Then IniLen := 0;
+  S := '';
+  For I := 0 To IniLen Do
+    If (I = IniLen) Or (IniBuf[I] = 13) Or (IniBuf[I] = 10) Then
+    Begin
+      If S <> '' Then IniLine(S);
+      S := '';
+    End
+    Else If Length(S) < 120 Then S := S + Chr(IniBuf[I]);
+End;
+
+Function GhostName(Trk : LongInt) : String;
+Begin
+  GhostName := ExeDir + 'LORENZOK.F' + ZStr(Trk + 1, 2);
+End;
+
+{ fantome : 'LKF1', pilote, temps, longueur, entrees (paires code, nombre) }
+Procedure SaveGhostHook(Trk : LongInt);
+Var H, Act : LongInt; Hd : Array[0..15] Of Byte;
+Begin
+  If (TestMode <> 0) Or (NoIni <> 0) Or (RecLen <= 0) Then Exit;
+  Hd[0] := Ord('L'); Hd[1] := Ord('K'); Hd[2] := Ord('F'); Hd[3] := Ord('1');
+  WrL(LongInt(@Hd) + 4, K[0].Pil); WrL(LongInt(@Hd) + 8, RecTime[Trk]); WrL(LongInt(@Hd) + 12, RecLen);
+  H := 0; Act := 0;
+  If DosOpen(Z(GhostName(Trk)), LongInt(@H), LongInt(@Act), 0, 0, $12, $41, 0) <> 0 Then Exit;
+  Dummy := DosWrite(H, LongInt(@Hd), 16, LongInt(@Act));
+  Dummy := DosWrite(H, LongInt(@RecBuf), RecLen, LongInt(@Act));
+  Dummy := DosClose(H);
+End;
+
+Procedure LoadGhostHook(Trk, Pil : LongInt);
+Var H, Act, N : LongInt; Hd : Array[0..15] Of Byte;
+Begin
+  GhOn := 0; GhLen := 0;
+  H := 0; Act := 0;
+  If DosOpen(Z(GhostName(Trk)), LongInt(@H), LongInt(@Act), 0, 0, 1, $40, 0) <> 0 Then Exit;
+  N := 0;
+  If (DosRead(H, LongInt(@Hd), 16, LongInt(@N)) = 0) And (N = 16) And (Hd[0] = Ord('L')) And (Hd[3] = Ord('1')) Then
+  Begin
+    GhPil := Clamp(RdL(LongInt(@Hd) + 4), 0, NPil - 1);
+    GhTime := RdL(LongInt(@Hd) + 8);
+    N := Clamp(RdL(LongInt(@Hd) + 12), 0, GhMax);
+    Act := 0;
+    If (DosRead(H, LongInt(@GhBuf), N, LongInt(@Act)) = 0) And (Act = N) And (N > 0) Then
+    Begin
+      GhLen := N; GhOn := 1;
+    End;
+  End;
+  Dummy := DosClose(H);
+End;
+
+{ ==================================================================== }
+{ Fenetre : recopie de l'image, barre d'etat                            }
+{ ==================================================================== }
+
+Procedure InitBmi;
+Begin
+  FillChar(Bmi, SizeOf(Bmi), 0);
+  WrL(LongInt(@Bmi), 16);
+  WrL(LongInt(@Bmi) + 4, BW);
+  WrL(LongInt(@Bmi) + 8, BH);
+  WrW(LongInt(@Bmi) + 12, 1);
+  WrW(LongInt(@Bmi) + 14, 8);
+  PalDirty := 1;
+End;
+
+{ palette de l'image (BGR) }
+Procedure PalToBmi;
+Var I, C : LongInt;
+Begin
+  If PalDirty = 0 Then Exit;
+  For I := 0 To 255 Do
+  Begin
+    C := Pal[I];
+    Bmi[16 + I * 4] := C And 255; Bmi[17 + I * 4] := (C Shr 8) And 255; Bmi[18 + I * 4] := (C Shr 16) And 255;
+    Bmi[19 + I * 4] := 0;
+  End;
+  PalDirty := 0;
+End;
+
+Procedure BlitAll(H : LongInt);
+Var P : Array[0..7] Of LongInt;
+Begin
+  PalToBmi;
+  P[0] := OX; P[1] := CH - OY - BH; P[2] := OX + BW; P[3] := CH - OY;
+  P[4] := 0; P[5] := 0; P[6] := BW; P[7] := BH;
+  Dummy := GpiDrawBits(H, LongInt(@Fb), LongInt(@Bmi), 4, LongInt(@P), $CC, 0);
+End;
+
+Procedure FBar(X1, Y1, X2, Y2, C : LongInt);
+Var Rc : Array[0..3] Of LongInt;
+Begin
+  If (X2 < X1) Or (Y2 < Y1) Then Exit;
+  Rc[0] := X1; Rc[1] := CH - 1 - Y2; Rc[2] := X2 + 1; Rc[3] := CH - Y1;
+  Dummy := WinFillRect(Hps, LongInt(@Rc), C);
+End;
+
+Procedure Edge(X1, Y1, X2, Y2, Lt, Dk : LongInt);
+Begin
+  FBar(X1, Y1, X2, Y1, Lt); FBar(X1, Y1, X1, Y2, Lt);
+  FBar(X1, Y2, X2, Y2, Dk); FBar(X2, Y1, X2, Y2, Dk);
+End;
+
+Procedure OutTxt(X, Y : LongInt; S : String; Fg0, Bg0 : LongInt);
+Var Rc : Array[0..3] Of LongInt;
+Begin
+  If S = '' Then Exit;
+  PutZ(LongInt(@TxtBuf), S);
+  Rc[0] := X; Rc[1] := CH - Y - 16; Rc[2] := X + Length(S) * 8; Rc[3] := CH - Y;
+  Dummy := WinDrawText(Hps, Length(S), LongInt(@TxtBuf), LongInt(@Rc), Fg0, Bg0, 0);
+End;
+
+Procedure SetMsg;
+Begin
+  If PadMsgT > 0 Then StMsg := PadMsg
+  Else If DemoOn <> 0 Then StMsg := 'D'#130'monstration : une touche ram'#138'ne au titre.'
+  Else If Paused <> 0 Then StMsg := 'Pause : '#144'chap pour reprendre, Entr'#130'e pour choisir.'
+  Else
+    Case Scr Of
+      SC_TITLE : StMsg := 'Fl'#138'ches et Entr'#130'e : mode de jeu   D : d'#130'monstration   F1 : r'#138'gles';
+      SC_CC, SC_PILOT, SC_CUP, SC_TRACK : StMsg := 'Fl'#138'ches : choisir   Entr'#130'e : valider   '#144'chap : revenir';
+      SC_INTRO : StMsg := 'Entr'#130'e : partir tout de suite.';
+      SC_RACE :
+        If PadReady Then StMsg := 'A acc'#130'l'#130'rer, B freiner, RB d'#130'raper, X objet, Menu pause'
+        Else StMsg := 'Haut acc'#130'l'#130'rer, Bas freiner, Espace d'#130'raper, Ctrl objet, '#144'chap pause';
+      SC_RESULT, SC_STAND, SC_PODIUM : StMsg := 'Entr'#130'e : continuer.';
+    Else
+      StMsg := '';
+    End;
+  If (ShowFps <> 0) And (Scr = SC_RACE) Then StMsg := StMsg + '  (' + IStr(Fps) + ' images/s)';
+End;
+
+Procedure DrawStatus;
+Begin
+  FBar(0, CH - StatH, CW - 1, CH - 1, CLR_PALEGRAY);
+  Edge(2, CH - StatH + 1, CW - 3, CH - 2, CLR_DARKGRAY, CLR_WHITE);
+  OutTxt(8, CH - StatH + 3, StMsg, CLR_BLACK, CLR_PALEGRAY);
+  LastMsg := StMsg;
+End;
+
+{ rendu de l'ecran courant et recopie (hors de WM_PAINT) }
+Procedure Frame1;
+Begin
+  If (Client = 0) Or (TestMode <> 0) Then Exit;
+  If Dirty <> 0 Then
+  Begin
+    AppDraw;
+    Dirty := 0;
+    Inc(FpsN);
+    Hps := WinGetPS(Client);
+    If Hps = 0 Then Exit;
+    BlitAll(Hps);
+  End
+  Else
+  Begin
+    Hps := WinGetPS(Client);
+    If Hps = 0 Then Exit;
+  End;
+  SetMsg;
+  If StMsg <> LastMsg Then DrawStatus;
+  Dummy := WinReleasePS(Hps);
+End;
+
+Procedure PaintAll(H : LongInt);
+Var Rc : Array[0..3] Of LongInt;
+Begin
+  Rc[0] := 0; Rc[1] := 0; Rc[2] := CW; Rc[3] := CH;
+  Hps := WinBeginPaint(H, 0, LongInt(@Rc));
+  FBar(0, 0, OX - 3, CH - 1, CLR_PALEGRAY);
+  FBar(OX + BW + 2, 0, CW - 1, CH - 1, CLR_PALEGRAY);
+  FBar(0, 0, CW - 1, OY - 3, CLR_PALEGRAY);
+  FBar(0, OY + BH + 2, CW - 1, CH - StatH - 1, CLR_PALEGRAY);
+  Edge(OX - 2, OY - 2, OX + BW + 1, OY + BH + 1, CLR_DARKGRAY, CLR_WHITE);
+  Edge(OX - 1, OY - 1, OX + BW, OY + BH, CLR_BLACK, CLR_PALEGRAY);
+  BlitAll(Hps);
+  SetMsg;
+  DrawStatus;
+  Dummy := WinEndPaint(Hps);
+End;
+
+{ ==================================================================== }
+{ Menus, clavier, manette                                               }
+{ ==================================================================== }
+
+Procedure SetMark(Id : LongInt; On : Boolean);
+Var M : LongInt;
+Begin
+  M := WinWindowFromID(Frame, $8005);
+  If M = 0 Then Exit;
+  If On Then Dummy := WinSendMsg(M, MM_SETITEMATTR, Id Or $10000, MIA_CHECKED Or (MIA_CHECKED Shl 16))
+  Else Dummy := WinSendMsg(M, MM_SETITEMATTR, Id Or $10000, MIA_CHECKED);
+End;
+
+Procedure SetMarks;
+Var I : LongInt;
+Begin
+  SetMark(CM_DEMO, DemoOn <> 0); SetMark(CM_SOUND, SoundOn <> 0); SetMark(CM_MUSIC, MusicOn <> 0);
+  SetMark(CM_PAUSE, Paused <> 0); SetMark(CM_FPS, ShowFps <> 0);
+  For I := 0 To 2 Do SetMark(CM_CC1 + I, CCSelM = I);
+  SetMark(CM_PADUSE, PadUse <> 0); SetMark(CM_PADVIB, PadVib <> 0);
+  For I := 0 To 3 Do SetMark(CM_PAD1 + I, PadIdx = I);
+End;
+
+{ cadence de repetition du clavier : rapide pendant la course (si le
+  noyau ne dit pas quand les fleches sont relachees), rendue ensuite }
+Procedure TypeSet(On : Boolean);
+Var V : LongInt;
+Begin
+  If On And (TypeOn = 0) Then
+  Begin
+    TypeOld := KrnKbdCtl(9, -1);
+    Dummy := KrnKbdCtl(9, 0);
+    V := KrnKbdCtl(9, -1);
+    TypeOn := 1;
+    If V = 0 Then
+    Begin
+      FirstHold := 10; RepHold := 3;
+    End
+    Else
+    Begin
+      FirstHold := 19; RepHold := 5;
+    End;
+  End
+  Else If (Not On) And (TypeOn <> 0) Then
+  Begin
+    Dummy := KrnKbdCtl(9, TypeOld);
+    TypeOn := 0;
+  End;
+End;
+
+Function KD(Sc : LongInt) : Boolean;
+Begin
+  KD := KrnKbdCtl(10, Sc) = 1;
+End;
+
+{ entrees du joueur : touches tenues (KrnKbdCtl 10 ; fleches = E0h + code),
+  ou repetition du clavier si le noyau ne connait pas les fleches }
+Function PlayerIn : LongInt;
+Var B, I : LongInt;
+Begin
+  B := 0;
+  If (E0Ok <> 0) Then
+  Begin
+    If KD($C8) Or KD($48) Then B := B Or IB_ACC;
+    If KD($D0) Or KD($50) Then B := B Or IB_BRAKE;
+    If KD($CB) Or KD($4B) Then B := B Or IB_L;
+    If KD($CD) Or KD($4D) Then B := B Or IB_R;
+  End
+  Else
+  Begin
+    If KeyHold[0] > 0 Then B := B Or IB_ACC;
+    If KeyHold[1] > 0 Then B := B Or IB_BRAKE;
+    If KeyHold[2] > 0 Then B := B Or IB_L;
+    If KeyHold[3] > 0 Then B := B Or IB_R;
+    For I := 0 To 3 Do
+      If KeyHold[I] > 0 Then Dec(KeyHold[I]);
+  End;
+  { touches sans E0h : toujours connues }
+  If KD($2D) Then B := B Or IB_ACC;                       { X }
+  If KD($2C) Then B := B Or IB_BRAKE;                     { W (Z en QWERTY) }
+  If KD($39) Or KD($2A) Or KD($36) Then B := B Or IB_HOP; { Espace, Maj }
+  If KD($1D) Or KD($9D) Then B := B Or IB_ITEM;           { Ctrl }
+  B := B Or PadIn;
+  If (B And (IB_L Or IB_R)) = (IB_L Or IB_R) Then B := B And Not (IB_L Or IB_R);
+  PlayerIn := B;
+End;
+
+Function GpZStr(Ofs : LongInt) : String;
+Var S : String; I : LongInt;
+Begin
+  S := ''; I := 0;
+  While (I < 63) And (GpInf[Ofs + I] <> 0) Do
+  Begin
+    S := S + Chr(GpInf[Ofs + I]);
+    Inc(I);
+  End;
+  GpZStr := S;
+End;
+
+Procedure PadStatus;
+Var Rv, N, Cn : LongInt;
+Begin
+  LClr;
+  If GpMod = 0 Then
+  Begin
+    LAdd('GAMEPAD.DLL est introuvable : la manette de jeu n''est pas utilisable. Le jeu se joue au clavier.');
+    Dummy := LMsgBox(#144'tat de la manette', MB_OK Or MB_INFORMATION);
+    Exit;
+  End;
+  If PadOk = 0 Then
+  Begin
+    If PadErr = -1000 Then LAdd('GAMEPAD.DLL est charg'#130'e, mais il lui manque des fonctions.')
+    Else LAdd('GAMEPAD.DLL est charg'#130'e, mais GpOpen a '#130'chou'#130' (code ' + IStr(PadErr) +
+              ') : pas de contr'#147'leur USB utilisable.');
+    Dummy := LMsgBox(#144'tat de la manette', MB_OK Or MB_INFORMATION);
+    Exit;
+  End;
+  FillChar(GpSt, SizeOf(GpSt), 0);
+  Rv := DllCall(FnPoll, PadIdx, LongInt(@GpSt), 0, 0);
+  If (Rv = 0) And (GpSt[0] = 1) Then Cn := 1 Else Cn := 0;
+  N := DllCall(FnCount, 0, 0, 0, 0);
+  LAdd('Manette choisie : ' + IStr(PadIdx + 1));
+  If PadUse <> 0 Then LAdd(' (utilis'#130'e par le jeu).' + Chr(10))
+  Else LAdd(' (le jeu ne l''utilise pas : menu Manette).' + Chr(10));
+  If Cn <> 0 Then LAdd('Connexion : branch'#130'e et pr'#136'te.' + Chr(10))
+  Else LAdd('Connexion : aucune manette ' + IStr(PadIdx + 1) + ' branch'#130'e.' + Chr(10));
+  If (PadIdx < N) And (FnInfo <> 0) And (DllCall(FnInfo, PadIdx, LongInt(@GpInf), 0, 0) = 0) Then
+  Begin
+    LAdd('Nom : ' + GpZStr(192) + Chr(10));
+    LAdd('Protocole : ' + GpZStr(320) + Chr(10));
+  End;
+  LAdd(Chr(10) + 'Manettes connues : ' + IStr(N) + '.');
+  Dummy := LMsgBox(#144'tat de la manette', MB_OK Or MB_INFORMATION);
+End;
+
+Procedure PadReset;
+Begin
+  PadQuiet;
+  PadConn := 0; PadPrev := 0; PadIn := 0; PadRep := 0; PadDir := 0;
+End;
+
+Procedure ShowRules;
+Begin
+  LClr;
+  LAdd('Lorenzo Kart : huit pilotes de l''univers de Lorenzo font la course sur 16 circuits (4 coupes de 4 ' +
+       'circuits) et se battent dans 4 ar'#138'nes.' + Chr(10) + Chr(10));
+  LAdd('Grand Prix : 4 courses de 5 tours ; places 1 a 4 : 9, 6, 3 et 1 points. Les trois premiers du ' +
+       'classement montent sur le podium (coupe d''or, d''argent, de bronze). 50, 100 ou 150 cc.' + Chr(10) + Chr(10));
+  LAdd('Contre la montre : seul, avec 3 pompes turbo ; le meilleur temps est enregistr'#130' et son fant'#147'me ' +
+       'court avec vous la fois suivante. Course libre : une course contre les 7 autres. Bataille : 3 bulles ' +
+       'par kart ; chaque objet re'#135'u en cr'#138've une ; le dernier kart avec des bulles gagne.' + Chr(10) + Chr(10));
+  LAdd('Au d'#130'part, acc'#130'l'#130'rez quand le 2e feu s''allume : d'#130'part canon (trop t'#147't : moteur noy'#130'). ' +
+       'Les pi'#138'ces (10 au plus) augmentent la vitesse de pointe ; un choc en fait perdre. Les blocs dor'#130's ' +
+       'donnent un objet, d''autant meilleur qu''on est loin derri'#138're.' + Chr(10) + Chr(10));
+  LAdd('D'#130'rapage : sautez (Espace) en tournant et gardez Espace : les '#130'tincelles bleues puis orange ' +
+       'donnent un mini-turbo au l'#131'cher. Herbe et sable ralentissent ; tomber dans l''eau, la lave ou le ' +
+       'vide co'#150'te du temps : le Martinet ram'#138'ne le kart.');
+  Dummy := LMsgBox('Lorenzo Kart - R'#138'gles du jeu', MB_OK Or MB_INFORMATION);
+End;
+
+Procedure ShowKeys;
+Begin
+  LClr;
+  LAdd('Clavier :' + Chr(10) + '  Haut (ou X) : acc'#130'l'#130'rer' + Chr(10) + '  Bas (ou W) : freiner, reculer' +
+       Chr(10) + '  Gauche, Droite : tourner' + Chr(10) + '  Espace (ou Maj) : sauter ; tenu en tournant : d'#130'raper' +
+       Chr(10) + '  Ctrl : lancer l''objet (aussi : arr'#136'ter la roulette)' + Chr(10));
+  LAdd('  '#144'chap ou P : pause ; D : d'#130'monstration ; F1 : r'#138'gles' + Chr(10) +
+       '  Menus de l''image : fl'#138'ches, Entr'#130'e, '#144'chap' + Chr(10) + Chr(10));
+  LAdd('Manette (menu Manette) : stick ou croix : tourner ; A ou g'#131'chette droite : acc'#130'l'#130'rer ; ' +
+       'B ou g'#131'chette gauche : freiner ; RB ou LB : sauter, d'#130'raper ; X ou Y : objet ; Menu : pause ; ' +
+       'Affichage : retour. Vibrations aux chocs, chutes et turbos.');
+  Dummy := LMsgBox('Lorenzo Kart - Commandes', MB_OK Or MB_INFORMATION);
+End;
+
+Procedure ShowCast;
+Var I : LongInt;
+Begin
+  LClr;
+  LAdd('Pilotes :' + Chr(10));
+  For I := 0 To NPil - 1 Do LAdd('  ' + PilName[I] + ' : ' + PilWho[I] + Chr(10));
+  LAdd(Chr(10) + 'Objets :' + Chr(10) + '  Flaque de cambouis : pos'#130'e derri'#138're, fait d'#130'raper' + Chr(10) +
+       '  '#144'crou : lanc'#130' droit, rebondit sur les murs' + Chr(10) +
+       '  Cl'#130' '#133' molette : poursuit le kart devant' + Chr(10));
+  LAdd('  Boulon br'#150'lant : vole vers le premier et explose' + Chr(10) + '  Pompe turbo : acc'#130'l'#130'ration' +
+       Chr(10) + '  Ressort : grand saut par-dessus tout' + Chr(10) + '  '#144'toile : invincible et plus rapide' +
+       Chr(10) + '  '#144'clair de Cumulo : r'#130'tr'#130'cit tous les autres' + Chr(10));
+  LAdd('  Rat voleur : rend invisible et vole l''objet du premier' + Chr(10) + '  Pi'#138'ces : deux pi'#138'ces de plus');
+  Dummy := LMsgBox('Lorenzo Kart - Pilotes et objets', MB_OK Or MB_INFORMATION);
+End;
+
+Procedure ShowRecords;
+Var I : LongInt; S : String;
+Begin
+  LClr;
+  LAdd('Contre la montre (temps total, meilleur tour) :' + Chr(10));
+  For I := 0 To NTr - 1 Do
+  Begin
+    If RecTime[I] > 0 Then S := TimeStr(RecTime[I]) + ', ' + TimeStr(RecLap[I]) + ' (' + PilName[RecPil[I]] + ')'
+    Else S := '-';
+    LAdd('  ' + TrkName[I] + ' : ' + S + Chr(10));
+  End;
+  LAdd(Chr(10) + 'Coupes (50 / 100 / 150 cc) :' + Chr(10));
+  For I := 0 To 3 Do
+    LAdd('  ' + CupName[I] + ' :' + Stars(CupBest[I * 3]) + ' /' + Stars(CupBest[I * 3 + 1]) + ' /' +
+         Stars(CupBest[I * 3 + 2]) + Chr(10));
+  Dummy := LMsgBox('Lorenzo Kart - Records', MB_OK Or MB_INFORMATION);
+End;
+
+Procedure MenuGo(Mode : LongInt);
+Begin
+  DemoOn := 0; Paused := 0;
+  If BgOk = 0 Then MakeBg(0);
+  PlayMode := Mode;
+  If (Mode = GM_GP) Or (Mode = GM_VS) Then GoScr(SC_CC) Else GoScr(SC_PILOT);
+End;
+
+Procedure Command(Id : LongInt);
+Begin
+  Case Id Of
+    CM_GP : MenuGo(GM_GP);
+    CM_TT : MenuGo(GM_TT);
+    CM_VS : MenuGo(GM_VS);
+    CM_BATTLE : MenuGo(GM_BATTLE);
+    CM_PAUSE : If (Scr = SC_RACE) Or (Scr = SC_INTRO) Then AppKey(MK_PAUSE);
+    CM_QUITRACE, CM_TITLE :
+      Begin
+        BgOk := 0;
+        GoTitle;
+      End;
+    CM_DEMO : If DemoOn <> 0 Then GoTitle Else StartDemo;
+    CM_RECORDS : ShowRecords;
+    CM_QUIT : Dummy := WinPostMsg(Client, WM_CLOSE, 0, 0);
+    CM_SOUND :
+      Begin
+        SoundOn := 1 - SoundOn;
+        SaveIniHook;
+      End;
+    CM_MUSIC :
+      Begin
+        MusicOn := 1 - MusicOn;
+        SaveIniHook;
+      End;
+    CM_CC1, CM_CC2, CM_CC3 :
+      Begin
+        CCSelM := Id - CM_CC1;
+        SaveIniHook;
+      End;
+    CM_FPS :
+      Begin
+        ShowFps := 1 - ShowFps;
+        SaveIniHook;
+      End;
+    CM_RULES : ShowRules;
+    CM_KEYS : ShowKeys;
+    CM_CAST : ShowCast;
+    CM_ABOUT :
+      Begin
+        LClr;
+        LAdd('Lorenzo Kart, le Grand Prix de la Pompe' + Chr(10) + 'pour OS2-Zero (Presentation Manager)' + Chr(10) +
+             Chr(10));
+        LAdd('Course de karts en pseudo-3D : 8 pilotes, 16 circuits, 4 ar'#138'nes, Grand Prix, contre-la-montre ' +
+             'avec fant'#147'me, course libre et bataille. Pilotes, circuits, objets, dessins, bruitages et musiques ' +
+             'originaux, dans l''univers de Lorenzo.' + Chr(10) + Chr(10));
+        LAdd('Programme '#130'crit en Pascal (un seul fichier) et compil'#130' par OS2PC.' + Chr(10) +
+             'www.gladir.com/os2-0');
+        Dummy := LMsgBox('A propos de Lorenzo Kart', MB_OK Or MB_INFORMATION);
+      End;
+    CM_PADUSE :
+      If PadOk <> 0 Then
+      Begin
+        PadReset;
+        PadUse := 1 - PadUse;
+        If PadUse <> 0 Then PadSay('Manette de jeu activ'#130'e.') Else PadSay('Manette de jeu d'#130'sactiv'#130'e.');
+        SaveIniHook;
+      End;
+    CM_PADVIB :
+      Begin
+        PadVib := 1 - PadVib;
+        PadQuiet;
+        SaveIniHook;
+      End;
+    CM_PAD1, CM_PAD2, CM_PAD3, CM_PAD4 :
+      If PadIdx <> Id - CM_PAD1 Then
+      Begin
+        PadReset;
+        PadIdx := Id - CM_PAD1;
+        PadSay('Manette ' + IStr(PadIdx + 1) + ' choisie.');
+      End;
+    CM_PADINFO : PadStatus;
+  End;
+  If (StreamOn = 0) And ((SoundOn <> 0) Or (MusicOn <> 0)) Then SndStart;
+  SetMarks;
+  Dirty := 1;
+  Frame1;
+End;
+
+{ touche tenue sans relachement connu : la repetition la prolonge }
+Procedure Hold(I : LongInt);
+Begin
+  If KeyHold[I] > 0 Then KeyHold[I] := MaxI(KeyHold[I], RepHold) Else KeyHold[I] := FirstHold;
+End;
+
+Function KeyChar(Mp1, Mp2 : LongInt) : Boolean;
+Var Fl, Ch, Vk : LongInt;
+    Racing : Boolean;
+Begin
+  KeyChar := True;
+  Fl := Lo16(Mp1); Ch := Lo16(Mp2) And 255; Vk := Hi16(Mp2);
+  If (Fl And KC_KEYUP) <> 0 Then
+  Begin
+    KeyChar := False;
+    Exit;
+  End;
+  Racing := (Scr = SC_RACE) And (Paused = 0) And (DemoOn = 0);
+  If (Fl And KC_VIRTUALKEY) <> 0 Then
+  Begin
+    If Vk = VK_F1 Then
+    Begin
+      Command(CM_RULES);
+      Exit;
+    End;
+    If (Fl And KC_ALT) <> 0 Then
+    Begin
+      KeyChar := False;
+      Exit;
+    End;
+    If Racing Then
+    Begin
+      { le noyau sait-il quand une fleche est relachee ? }
+      If (Vk = VK_UP) And (KrnKbdCtl(10, $C8) = 1) Then E0Ok := 1;
+      Case Vk Of
+        VK_UP : Hold(0);
+        VK_DOWN : Hold(1);
+        VK_LEFT : Hold(2);
+        VK_RIGHT : Hold(3);
+        VK_ESC, VK_PAUSE : AppKey(MK_PAUSE);
+        VK_SPACE, VK_ENTER, VK_NEWLINE : ;
+      Else
+        KeyChar := False;
+      End;
+      Exit;
+    End;
+    Case Vk Of
+      VK_UP : AppKey(MK_UP);
+      VK_DOWN : AppKey(MK_DOWN);
+      VK_LEFT : AppKey(MK_LEFT);
+      VK_RIGHT : AppKey(MK_RIGHT);
+      VK_ENTER, VK_NEWLINE, VK_SPACE : AppKey(MK_OK);
+      VK_ESC, VK_BACKSPACE : AppKey(MK_BACK);
+      VK_PAUSE : AppKey(MK_PAUSE);
+    Else
+      If DemoOn <> 0 Then AppKey(MK_BACK) Else KeyChar := False;
+    End;
+    Exit;
+  End;
+  If (Fl And KC_CHAR) <> 0 Then
+  Begin
+    If (Fl And (KC_ALT Or KC_CTRL)) <> 0 Then
+    Begin
+      KeyChar := False;
+      Exit;
+    End;
+    Case UpCase(Chr(Ch)) Of
+      'P' : AppKey(MK_PAUSE);
+      'D' : If (Scr = SC_TITLE) Or (DemoOn <> 0) Then Command(CM_DEMO);
+      ' ' : If Not Racing Then AppKey(MK_OK);
+      'X', 'W' : If Not Racing Then KeyChar := False;
+    Else
+      If DemoOn <> 0 Then AppKey(MK_BACK) Else KeyChar := False;
+    End;
+    Exit;
+  End;
+  KeyChar := False;
+End;
+
+{ manette : lue a chaque tic }
+Procedure PadPoll;
+Var Rv, B, Nw, X, Y, Cn, D : LongInt;
+Begin
+  If PadMsgT > 0 Then Dec(PadMsgT);
+  PadIn := 0;
+  If (PadOk = 0) Or (PadUse = 0) Then Exit;
+  If RumbleT > 0 Then
+  Begin
+    Dec(RumbleT);
+    If RumbleT = 0 Then
+    Begin
+      Dummy := DllCall(FnRumble, PadIdx, 0, 0, 0);
+      RumbleBig := 0;
+    End;
+  End;
+  FillChar(GpSt, SizeOf(GpSt), 0);
+  Rv := DllCall(FnPoll, PadIdx, LongInt(@GpSt), 0, 0);
+  If (Rv = 0) And (GpSt[0] = 1) Then Cn := 1 Else Cn := 0;
+  If Cn <> PadConn Then
+  Begin
+    PadConn := Cn;
+    PadPrev := GpSt[1];
+    If Cn <> 0 Then PadSay('Manette ' + IStr(PadIdx + 1) + ' branch'#130'e.')
+    Else
+    Begin
+      PadSay('Manette ' + IStr(PadIdx + 1) + ' d'#130'branch'#130'e.');
+      RumbleT := 0;
+      If (Scr = SC_RACE) And (Paused = 0) And (DemoOn = 0) Then AppKey(MK_PAUSE);
+    End;
+    Exit;
+  End;
+  If PadConn = 0 Then Exit;
+  B := GpSt[1];
+  Nw := B And Not PadPrev;
+  PadPrev := B;
+  X := GpSt[2]; Y := GpSt[3];
+  If (Scr = SC_RACE) And (Paused = 0) And (DemoOn = 0) Then
+  Begin
+    If (Nw And GB_MENU) <> 0 Then
+    Begin
+      AppKey(MK_PAUSE);
+      Exit;
+    End;
+    If (X > GP_DZ) Or ((B And GB_RIGHT) <> 0) Then PadIn := PadIn Or IB_R;
+    If (X < -GP_DZ) Or ((B And GB_LEFT) <> 0) Then PadIn := PadIn Or IB_L;
+    If ((B And GB_A) <> 0) Or (GpSt[7] > 40) Then PadIn := PadIn Or IB_ACC;
+    If ((B And GB_B) <> 0) Or (GpSt[6] > 40) Then PadIn := PadIn Or IB_BRAKE;
+    If (B And (GB_RB Or GB_LB)) <> 0 Then PadIn := PadIn Or IB_HOP;
+    If (B And (GB_X Or GB_Y)) <> 0 Then PadIn := PadIn Or IB_ITEM;
+    Exit;
+  End;
+  { menus de l'image : boutons a l'appui, direction avec repetition }
+  If (Nw And GB_A) <> 0 Then AppKey(MK_OK)
+  Else If (Nw And (GB_B Or GB_VIEW)) <> 0 Then AppKey(MK_BACK)
+  Else If (Nw And GB_MENU) <> 0 Then AppKey(MK_PAUSE);
+  D := 0;
+  If (Y > GP_DZ * 2) Or ((B And GB_UP) <> 0) Then D := MK_UP
+  Else If (Y < -GP_DZ * 2) Or ((B And GB_DOWN) <> 0) Then D := MK_DOWN
+  Else If (X < -GP_DZ * 2) Or ((B And GB_LEFT) <> 0) Then D := MK_LEFT
+  Else If (X > GP_DZ * 2) Or ((B And GB_RIGHT) <> 0) Then D := MK_RIGHT;
+  If D = 0 Then PadDir := 0
+  Else If D <> PadDir Then
+  Begin
+    PadDir := D; PadRep := 12;
+    AppKey(D);
+  End
+  Else
+  Begin
+    Dec(PadRep);
+    If PadRep <= 0 Then
+    Begin
+      PadRep := 5;
+      AppKey(D);
+    End;
+  End;
+End;
+
+{ un tic de la minuterie }
+Procedure TimerTick;
+Var Act, N, I, Tk : LongInt;
+Begin
+  If (InDlg > 0) Or (MenuOn > 0) Then Exit;
+  Act := Ord(WinQueryActiveWindow(HWND_DESKTOP) = Frame);
+  TypeSet((Act <> 0) And (Scr = SC_RACE) And (DemoOn = 0) And (E0Ok = 0));
+  If QuitReq <> 0 Then
+  Begin
+    QuitReq := 0;
+    Dummy := WinPostMsg(Client, WM_CLOSE, 0, 0);
+    Exit;
+  End;
+  If (Act = 0) And (DemoOn = 0) Then
+  Begin
+    If ((Scr = SC_RACE) Or (Scr = SC_INTRO)) And (Paused = 0) Then
+    Begin
+      Paused := 1; PauseSel := 0; Dirty := 1;
+      SetMarks;
+      Frame1;
+    End;
+    SndPump;
+    Exit;
+  End;
+  Inc(Tick);
+  PadPoll;
+  { pas fixe de 30 ms : un ou deux pas de plus rattrapent un dessin lent }
+  Tk := KTicks;
+  StepAcc := StepAcc + MinI(Tk - LastMs, 3 * StepMs);
+  LastMs := Tk;
+  N := StepAcc Div StepMs;
+  If N > 3 Then N := 3;
+  StepAcc := StepAcc - N * StepMs;
+  If StepAcc < -StepMs Then StepAcc := -StepMs;
+  For I := 1 To N Do
+  Begin
+    If (Act <> 0) And (DemoOn = 0) Then PInp := PlayerIn Else PInp := 0;
+    AppStep;
+  End;
+  If Tk - FpsT0 >= 1000 Then
+  Begin
+    Fps := FpsN * 1000 Div MaxI(1, Tk - FpsT0);
+    FpsN := 0; FpsT0 := Tk;
+  End;
+  SndPump;
+  Frame1;
+End;
+
+Function MainProc(H, Msg0, Mp1, Mp2 : LongInt) : LongInt;
+Var Rc : Array[0..3] Of LongInt;
+Begin
+  MainProc := 0;
+  Case Msg0 Of
+    WM_SIZE :
+      Begin
+        Dummy := WinQueryWindowRect(H, LongInt(@Rc));
+        CW := Rc[2]; CH := Rc[3];
+      End;
+    WM_PAINT : PaintAll(H);
+    WM_TIMER :
+      If Lo16(Mp1) = 1 Then TimerTick;
+    WM_INITMENU :
+      Begin
+        Inc(MenuOn);
+        If MenuOn = 1 Then SetMarks;
+        MainProc := WinDefWindowProc(H, Msg0, Mp1, Mp2);
+      End;
+    WM_MENUEND :
+      Begin
+        { PMWIN envoie un WM_INITMENU par sous-menu ouvert mais un seul
+          WM_MENUEND a la fermeture : le menu est ferme pour de bon }
+        MenuOn := 0;
+        MainProc := WinDefWindowProc(H, Msg0, Mp1, Mp2);
+      End;
+    WM_BUTTON1DOWN :
+      Begin
+        Dummy := WinSetFocus(HWND_DESKTOP, H);
+        MainProc := 1;
+      End;
+    WM_COMMAND :
+      Begin
+        MenuOn := 0;
+        Command(Lo16(Mp1));
+      End;
+    WM_CHAR :
+      If Not KeyChar(Mp1, Mp2) Then MainProc := WinDefWindowProc(H, Msg0, Mp1, Mp2) Else MainProc := 1;
+    WM_CLOSE : Dummy := WinPostMsg(H, WM_QUIT, 0, 0);
+  Else
+    MainProc := WinDefWindowProc(H, Msg0, Mp1, Mp2);
+  End;
+End;
+
+{ ==================================================================== }
+{ Menus et programme principal                                          }
+{ ==================================================================== }
+
+Procedure MB(V : LongInt);
+Begin
+  MenuT[MenuLen] := V And 255;
+  Inc(MenuLen);
+End;
+
+Procedure MW(V : LongInt);
+Begin
+  MB(V And 255); MB((V Shr 8) And 255);
+End;
+
+Function MenuOpen : LongInt;
+Begin
+  MenuOpen := MenuLen;
+  MW(0); MW(0); MW(0);
+End;
+
+Procedure MenuClose(H, Count : LongInt);
+Begin
+  WrW(LongInt(@MenuT) + H, MenuLen - H);
+  WrW(LongInt(@MenuT) + H + 4, Count);
+End;
+
+Procedure MItem(Style, Attr, Id : LongInt; S : String);
+Var I : LongInt;
+Begin
+  MW(Style); MW(Attr); MW(Id);
+  If (Style And MIS_SEPARATOR) = 0 Then
+  Begin
+    For I := 1 To Length(S) Do MB(Ord(S[I]));
+    MB(0);
+  End;
+End;
+
+Var
+  Flg, H0, H1, H2, H3, H4, Dis, Sw, Sh, Fw, Fh, M, Ii, Er, X, Y, Bx : LongInt;
+  Dt : Array[0..15] Of Byte;
+  Rc : Array[0..3] Of LongInt;
+  S : String;
+
+BEGIN
+  InDlg := 0; MenuOn := 0; Tick := 0; SimMode := 0; StepMs := 30; CircArg := 0;
+  GpMod := 0; PadOk := 0; PadErr := 0; PadUse := 1; PadVib := 1; PadIdx := 0;
+  PadConn := 0; PadPrev := 0; PadIn := 0; RumbleT := 0; RumbleBig := 0; PadMsgT := 0; PadMsg := '';
+  FillChar(Dt, SizeOf(Dt), 0);
+  Dummy := DosGetDateTime(LongInt(@Dt));
+  DemoSeed := Dt[0] * 3600 + Dt[1] * 60 + Dt[2] + Dt[3] * 7919;
+  StMsg := ''; LastMsg := '';
+  Client := 0; Frame := 0; SoundOn := 1; MusicOn := 1; TestMode := 0; NoIni := 0; DemoOn := 0; Paused := 0;
+  Scr := 0; ScrT := 0; QuitReq := 0; Dirty := 1; BgOk := 0; ShowFps := 0; Fps := 0; FpsN := 0; FpsT0 := 0;
+  CW := CWant; CH := CHWant; E0Ok := 0; TypeOn := 0; FirstHold := 19; RepHold := 5;
+  For Ii := 0 To 5 Do KeyHold[Ii] := 0;
+  TitleSel := 0; CCSelM := 1; PilSelM := 0; CupSelM := 0; TrkSelM := 0; ArSelM := 0; PlayMode := GM_GP;
+  For Ii := 0 To NTr - 1 Do
+  Begin
+    RecTime[Ii] := 0; RecLap[Ii] := 0; RecPil[Ii] := 0;
+  End;
+  For Ii := 0 To 11 Do CupBest[Ii] := 0;
+  StreamOn := 0; Tune := -1; EngF := 0;
+  For Ii := 0 To NVoice - 1 Do
+  Begin
+    VPos[Ii] := 0; VEnd[Ii] := 0;
+  End;
+  InitTrig; InitAtan;
+  IniPath := ExeDir + 'LORENZOK.INI';
+  For Ii := 1 To ParamCount Do
+  Begin
+    S := ParamStr(Ii);
+    For Er := 1 To Length(S) Do S[Er] := UpCase(S[Er]);
+    If S = '/NOINI' Then NoIni := 1;
+  End;
+  LoadIni;
+  For Ii := 1 To ParamCount Do
+  Begin
+    S := ParamStr(Ii);
+    For Er := 1 To Length(S) Do S[Er] := UpCase(S[Er]);
+    If (Length(S) > 6) And (Copy(S, 1, 6) = '/SEED:') Then Val(Copy(S, 7, 20), DemoSeed, Er);
+    If S = '/DEMO' Then DemoOn := 1;
+    If S = '/NOSOUND' Then
+    Begin
+      SoundOn := 0; MusicOn := 0;
+    End;
+    If S = '/TEST' Then TestMode := 1;
+    { /VITE:1 lent (40 ms par pas), 2 normal (30 ms), 3 rapide (22 ms) }
+    If (Length(S) > 6) And (Copy(S, 1, 6) = '/VITE:') Then
+    Begin
+      Val(Copy(S, 7, 20), M, Er);
+      If (Er = 0) And (M = 1) Then StepMs := 40
+      Else If (Er = 0) And (M = 3) Then StepMs := 22;
+    End;
+    { /CIRCUIT:n : course libre (ou demonstration avec /DEMO) sur le
+      circuit n (1 a 16) ou dans l'arene n - 16 (17 a 20) }
+    If (Length(S) > 9) And (Copy(S, 1, 9) = '/CIRCUIT:') Then
+    Begin
+      Val(Copy(S, 10, 20), M, Er);
+      If (Er = 0) And (M >= 1) And (M <= NTr + NAr) Then CircArg := M;
+    End;
+  End;
+  If TestMode <> 0 Then
+  Begin
+    RunTests;
+    Halt(0);
+  End;
+  PadLoad;
+  If PadOk = 0 Then PadUse := 0;
+  Hab := WinInitialize(0);
+  Hmq := WinCreateMsgQueue(Hab, 64);
+  LoadFont;
+  InitPal;
+  InitBmi;
+  InitView;
+  BuildSprites;
+  MdmLoad;
+  MakeSounds;
+  Dummy := WinRegisterClass(Hab, Z('LORENZOK'), LongInt(@MainProc), 0, 0);
+  Flg := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_MINBUTTON Or FCF_DLGBORDER Or FCF_TASKLIST;
+  Frame := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Flg), Z('LORENZOK'), Z2('Lorenzo Kart'), 0, 0, 0,
+                              LongInt(@Client));
+  MenuLen := 0;
+  H0 := MenuOpen;
+  MItem(MIS_TEXT Or MIS_SUBMENU, 0, 100, '~Partie');
+  H1 := MenuOpen;
+  MItem(MIS_TEXT, 0, CM_GP, '~Grand Prix...');
+  MItem(MIS_TEXT, 0, CM_TT, '~Contre la montre...');
+  MItem(MIS_TEXT, 0, CM_VS, 'Course ~libre...');
+  MItem(MIS_TEXT, 0, CM_BATTLE, '~Bataille...');
+  MItem(MIS_SEPARATOR, 0, 0, '');
+  MItem(MIS_TEXT, 0, CM_PAUSE, 'Pa~use' + Chr(9) + #144'chap');
+  MItem(MIS_TEXT, 0, CM_QUITRACE, '~Abandonner la course');
+  MItem(MIS_TEXT, 0, CM_DEMO, '~D'#130'monstration' + Chr(9) + 'D');
+  MItem(MIS_SEPARATOR, 0, 0, '');
+  MItem(MIS_TEXT, 0, CM_RECORDS, '~Records...');
+  MItem(MIS_SEPARATOR, 0, 0, '');
+  MItem(MIS_TEXT, 0, CM_QUIT, '~Quitter');
+  MenuClose(H1, 12);
+  MItem(MIS_TEXT Or MIS_SUBMENU, 0, 200, '~Options');
+  H3 := MenuOpen;
+  MItem(MIS_TEXT, 0, CM_SOUND, '~Son (bruitages et moteur)');
+  MItem(MIS_TEXT, 0, CM_MUSIC, '~Musique');
+  MItem(MIS_SEPARATOR, 0, 0, '');
+  MItem(MIS_TEXT, 0, CM_CC1, '~50 cc');
+  MItem(MIS_TEXT, 0, CM_CC2, '~100 cc');
+  MItem(MIS_TEXT, 0, CM_CC3, '15~0 cc');
+  MItem(MIS_SEPARATOR, 0, 0, '');
+  MItem(MIS_TEXT, 0, CM_FPS, 'Afficher les ~images par seconde');
+  MenuClose(H3, 8);
+  MItem(MIS_TEXT Or MIS_SUBMENU, 0, 400, 'Ma~nette');
+  H4 := MenuOpen;
+  If PadOk <> 0 Then Dis := 0 Else Dis := MIA_DISABLED;
+  MItem(MIS_TEXT, Dis, CM_PADUSE, '~Utiliser la manette de jeu');
+  MItem(MIS_TEXT, Dis, CM_PADVIB, '~Vibrations');
+  MItem(MIS_SEPARATOR, 0, 0, '');
+  For Ii := 0 To 3 Do MItem(MIS_TEXT, Dis, CM_PAD1 + Ii, 'Manette ~' + IStr(Ii + 1));
+  MItem(MIS_SEPARATOR, 0, 0, '');
+  MItem(MIS_TEXT, 0, CM_PADINFO, #144'tat de la ~manette...');
+  MenuClose(H4, 9);
+  MItem(MIS_TEXT Or MIS_SUBMENU, 0, 300, 'A~ide');
+  H2 := MenuOpen;
+  MItem(MIS_TEXT, 0, CM_RULES, '~R'#138'gles du jeu' + Chr(9) + 'F1');
+  MItem(MIS_TEXT, 0, CM_KEYS, '~Commandes');
+  MItem(MIS_TEXT, 0, CM_CAST, '~Pilotes et objets');
+  MItem(MIS_SEPARATOR, 0, 0, '');
+  MItem(MIS_TEXT, 0, CM_ABOUT, '~A propos de Lorenzo Kart');
+  MenuClose(H2, 5);
+  MenuClose(H0, 4);
+  M := WinCreateMenu(Frame, LongInt(@MenuT));
+  Rc[0] := 0; Rc[1] := 0; Rc[2] := CWant; Rc[3] := CHWant;
+  Dummy := WinCalcFrameRect(Frame, LongInt(@Rc), 0);
+  Fw := Rc[2] - Rc[0]; Fh := Rc[3] - Rc[1]; Bx := -Rc[0];
+  Sw := WinQuerySysValue(HWND_DESKTOP, 20); Sh := WinQuerySysValue(HWND_DESKTOP, 21);
+  X := (Sw - Fw) Div 2; Y := (Sh - Fh) Div 2;
+  If X < 0 Then X := 0;
+  If Y < 0 Then Y := Sh - Fh;
+  If Y < 0 Then Y := 0;
+  If CircArg > 0 Then
+  Begin
+    MakeBg(0);
+    If CircArg > NTr Then PlayMode := GM_BATTLE Else PlayMode := GM_VS;
+    If DemoOn <> 0 Then
+    Begin
+      If CircArg > NTr Then StartRace(GM_BATTLE, CircArg - 1) Else StartRace(GM_DEMO, CircArg - 1);
+      DemoOn := 1;
+      GoScr(SC_RACE);
+    End
+    Else StartRace(PlayMode, CircArg - 1);
+  End
+  Else If DemoOn <> 0 Then
+  Begin
+    MakeBg(0);
+    StartDemo;
+  End
+  Else GoTitle;
+  SetMarks;
+  Dummy := WinSetWindowPos(Frame, HWND_TOP, X, Y, Fw, Fh, SWP_SIZE Or SWP_MOVE Or SWP_ZORDER Or SWP_SHOW Or
+                           SWP_ACTIVATE);
+  SndStart;
+  LastMs := KTicks; StepAcc := 0; FpsT0 := LastMs;
+  Dummy := WinStartTimer(Hab, Client, 1, StepMs);
+  Dummy := WinSetFocus(HWND_DESKTOP, Client);
+  While WinGetMsg(Hab, LongInt(@Qmsg), 0, 0, 0) <> 0 Do Dummy := WinDispatchMsg(Hab, LongInt(@Qmsg));
+  TypeSet(False);
+  SndStop;
+  If PadOk <> 0 Then
+  Begin
+    PadQuiet;
+    Dummy := DllCall(FnClose, 0, 0, 0, 0);
+  End;
+  Dummy := WinDestroyWindow(Frame);
+END.
+{$ENDIF}
 
 {$IFNDEF OS2PC}
 { ==================================================================== }

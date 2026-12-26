@@ -26,7 +26,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               MARSIEN.EXE, MAITMOTS.EXE, CHARS.EXE,
               PCMAN.EXE, DOMINO.EXE, BOWLING.EXE, MASTERMD.EXE, MOUSETRP.EXE,
               MONOPOLY.EXE, FERME.EXE, ZOO.EXE, SMILINGS.EXE, IMPERIUM.EXE, WINTER.EXE,
-              VIVEO.EXE, LORENZO.EXE, SPACE.EXE, APOCAL.EXE, HOCKEY.EXE,
+              VIVEO.EXE, LORENZO.EXE, LORENZOK.EXE, SPACE.EXE, APOCAL.EXE, HOCKEY.EXE,
               ASTROMAN.EXE, REVES.EXE (et REVE.TXT), CROSSGEN.EXE, GSODOKU.EXE, MAKEMAZE.EXE,
               FRACTAL.EXE, VOITURE.EXE, FLIGHT.EXE (et FLIGHT\*.FLT),
               CUISINE.EXE, MARIAGE.EXE, CADBLOC.EXE (et CADBLOC\*.*), GEIGER.EXE,
@@ -182,6 +182,7 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC WINTER.PAS                          -> WINTER.EXE (Les jeux d'hiver)
   OS2PC VIVEO.PAS                           -> VIVEO.EXE (Viveo)
   OS2PC LORENZO.PAS                         -> LORENZO.EXE (Lorenzo)
+  OS2PC LORENZOK.PAS                        -> LORENZOK.EXE (Lorenzo Kart)
   OS2PC SPACE.PAS                           -> SPACE.EXE (ZeroSpace)
   OS2PC APOCAL.PAS                          -> APOCAL.EXE (L'Apocalypse des Smilings)
   OS2PC HOCKEY.PAS                          -> HOCKEY.EXE (Hockey)
@@ -2988,6 +2989,25 @@ traditionnels, composant Jeux de l'installation) :
   (D, ou LORENZO /DEMO /TOUT), manette par GAMEPAD.DLL (menu Manette),
   meilleurs scores dans LORENZO.INI. /SEED:n, /NOSOUND, /DEMO, /TOUT,
   /VITE:n, /NIVEAU:m-n, /COL:n, /ECRAN:n, /NOINI, /TEST (44 essais).
+  Lorenzo Kart (LORENZOK.EXE) : "le Grand Prix de la Pompe", course de
+  karts en pseudo-3D (sol en perspective) dans l'univers de Lorenzo.
+  Huit pilotes (Lorenzo, Grand Caiman, Taupiot, Cistude, Crocodile, Rat,
+  Mecano, Cumulo) aux qualites differentes, 16 circuits originaux en
+  4 coupes (Robinet, Vanne, Tuyau, Grande Pompe) et 4 arenes. Grand Prix
+  en 50, 100 ou 150 cc (5 tours, 9-6-3-1 points, finir dans les 4
+  premiers sinon la course est a refaire, 3 essais, podium et coupes),
+  contre-la-montre avec fantome du record (LORENZOK.F01 a F16), course
+  libre, bataille (3 bulles, 3 minutes). Depart aux feux (depart canon
+  ou moteur noye), pieces qui augmentent la vitesse, blocs a surprise :
+  flaque de cambouis, ecrou, cle a molette, boulon brulant, pompe turbo,
+  ressort, etoile, eclair de Cumulo, rat voleur, pieces, tires selon la
+  place. Derapage et mini-turbo, tremplins, hors-piste, chutes et remise
+  en piste par le Martinet ; adversaires a elastique. Demonstration sans
+  fin (D, menu Partie, ou LORENZOK /DEMO), son et musique en option
+  (MDM.DLL, menu Options, /NOSOUND), manette par GAMEPAD.DLL avec
+  vibrations (menu Manette). Records et options dans LORENZOK.INI.
+  /SEED:n, /NOSOUND, /DEMO, /VITE:n, /CIRCUIT:n, /NOINI, /TEST (41
+  essais sur COM1).
   ZeroSpace (SPACE.EXE) : "L'espace est sans limites, la survie ne
   l'est pas." Combat de vaisseaux vu de dessus dans une arene sans
   friction. Huit vaisseaux (Falcon, Interceptor, Spectre, Titan,
