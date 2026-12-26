@@ -3045,9 +3045,9 @@ Procedure UnknownCommand;Forward;
 { Commandes externes (programmes en mode texte du CD) montrees par HELP
   quand leur fichier est present (repertoire C:\ ou celui de CMD.EXE) }
 Const
- NExtCmd=122;
+ NExtCmd=123;
  ExtCmdName:Array[1..NExtCmd]of String[8]=(
-'123','ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','BP','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CONDA','CPAN','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','DBASE','DEBUG','DIS6502','DIS6809','DIS8080','DISCRAY1','DISDCU','DISEXE','DISKCOMP','DISKCOPY','DISKPC','DISNT','DISOBJ','DISOVL','DISPAK','DISPCODE','DISPRG','DISSYS','DISZ80','DOSKEY','EDIT','EDLIN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PERL','PING','PMSHELL','POWER','PSCRIPT','PYTHON3','QP','REPLACE','RESTORE','RUSTC','SETVER','SHARE','SHUTDOWN','SORT','SOUND','SQLCMD','ST','SUBST','SYS','TC','TD','TM','TREE','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
+'123','ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','BP','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CONDA','CPAN','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','DBASE','DEBUG','DIS6502','DIS6809','DIS8080','DISCRAY1','DISDCU','DISEXE','DISKCOMP','DISKCOPY','DISKPC','DISNT','DISOBJ','DISOVL','DISPAK','DISPCODE','DISPRG','DISSYS','DISZ80','DOSKEY','EDIT','EDLIN','ELFRUN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PERL','PING','PMSHELL','POWER','PSCRIPT','PYTHON3','QP','REPLACE','RESTORE','RUSTC','SETVER','SHARE','SHUTDOWN','SORT','SOUND','SQLCMD','ST','SUBST','SYS','TC','TD','TM','TREE','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
  ExtCmdDesc:Array[1..NExtCmd]of String[80]=(
   'Zero 1-2-3 : tableur fa'#135'on Lotus 1-2-3 (fichiers .WK1, .WKS, .WK3, .WK4)',
   'Compilateur Ada (OS/2, Windows et DOS)',
@@ -3105,6 +3105,7 @@ Const
   'Rappel et '#130'dition des commandes tap'#130'es',
   #144'diteur de texte plein '#130'cran (mode texte, menus, souris)',
   #144'diteur de texte en ligne de commande',
+  'Couche Linux : ex'#130'cuter un programme Linux (ELF x86-64 ou i386)',
   'Convertir un fichier EXE en binaire (COM)',
   'Compilateur Fortran 77 (OS/2, Windows et DOS)',
   'G'#130'rer les partitions d''un disque dur ou d''une image',
@@ -3402,12 +3403,22 @@ End;
 Function BatchName(S:String):String;
 Var
  U:String;
+ K:Integer;
 Begin
  BatchName:='';
  U:=StrToUpper(S);
  If((Copy(U,Length(U)-3,4)='.CMD')or(Copy(U,Length(U)-3,4)='.BAT'))and FileExist(S)Then BatchName:=S Else
- If FileExist(S+'.CMD')Then BatchName:=S+'.CMD' Else
- If FileExist(S+'.BAT')Then BatchName:=S+'.BAT';
+ Begin
+  { un nom qui a deja une extension (C:\ZEROXDER.EXE) n'est pas un
+    fichier de commandes : sans ce test, NOM.EXE.CMD etait cherche et le
+    CD (noms 8.3) le trouvait, d'ou "Probleme de lecture du fichier de
+    traitement par lot ZEROXDER.EXE.CMD" }
+  K:=Length(U);
+  While(K>0)and(U[K]<>'')and(U[K]<>'/')and(U[K]<>':')and(U[K]<>'.')do Dec(K);
+  If(K>0)and(U[K]='.')Then Exit;
+  If FileExist(S+'.CMD')Then BatchName:=S+'.CMD' Else
+  If FileExist(S+'.BAT')Then BatchName:=S+'.BAT';
+ End;
 End;
 
 { Executer le fichier de commandes Name avec les parametres Args.
