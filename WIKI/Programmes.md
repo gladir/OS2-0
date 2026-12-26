@@ -12,7 +12,7 @@ Les programmes d'OS2-Zero sont rangés dans les dossiers du bureau (Workplace Sh
 | [Science](Programmes-Science) | Astronomie, Simulateur de planète, Anatomie 3D, Table des éléments, Dessin de chimie, Histoire, Math, StormView, Températures, Cartographium |
 | [Technologie](Programmes-Technologie) | Soufflerie, VCCTL, CHAIRGUN, COMSOL, OpenVSP, CEMGEMS |
 | [Developer Kit](Programmes-Developer-Kit) | Pascal Developer, Web Developer, SQL Developer, PascalFlow, Visual Pascal, Debugger, GW-BASIC, Zero QBasic, Pascal/4, Zero C#, SolderRun-BPM, Test de charge |
-| [Outils réseau](Programmes-Outils-réseau) | Clients FTP, SSH, Bureau à distance, GitHub, SVN, IRC, Usenet, Gopher, Telegram ; Configuration TCP/IP |
+| [Outils réseau](Programmes-Outils-réseau) | Clients FTP, SSH, Bureau à distance, GitHub, SVN, IRC, Usenet, Gopher, Telegram ; Zero TeleMate (modem et Telnet : ZMODEM, YMODEM, XMODEM, Kermit) ; Configuration TCP/IP |
 | [Serveurs](Serveurs) | Serveur Web, Serveur Bureau à distance, Serveur SSH, Serveur de jeux, Serveur Gopher, UniPascal |
 | [Outils IA](Programmes-Outils-IA) | Python 3, Résumé automatique, Agent conversationnel |
 
