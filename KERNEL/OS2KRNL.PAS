@@ -1592,6 +1592,8 @@ Procedure W16Kill(Pid : LongInt); Forward;
 Function W16IsWin(Buf, Size : LongInt) : Boolean; Forward;
 Function W16Launch(Path, CmdLine : String) : LongInt; Forward;
 Function ElfLaunch(Path, CmdLine : String) : LongInt; Forward;
+Function MachoLaunch(Path, CmdLine : String) : LongInt; Forward;
+Function IsMachO(Buf, Size : LongInt) : Boolean; Forward;
 Function NeFlat(Sel, Ofs : LongInt) : LongInt; Forward;
 Function GetLogicalDrives : LongInt; Forward;
 
@@ -11139,6 +11141,14 @@ Begin
   Begin
     KFree(Buf);
     LoadProgram := ElfLaunch(Path, CmdLine);
+    Exit;
+  End;
+  { programme macOS (Mach-O 64 bits x86-64 ou arm64, ou fichier
+    universel) : la couche macOS MACHORUN.EXE (partie 13h) }
+  If IsMachO(Buf, Size) Then
+  Begin
+    KFree(Buf);
+    LoadProgram := MachoLaunch(Path, CmdLine);
     Exit;
   End;
   { programme 16 bits d'OS/2 1.x (NE) }
@@ -26354,7 +26364,9 @@ Begin
     IsDosFile := (Got >= 2) And Not
       (((B[0] = $4C) And ((B[1] = $58) Or (B[1] = $45))) Or
        ((B[1] = $45) And ((B[0] = $4E) Or (B[0] = $50))) Or
-       ((B[0] = $7F) And (B[1] = $45)));   { programme Linux (ELF) }
+       ((B[0] = $7F) And (B[1] = $45)) Or   { programme Linux (ELF) }
+       ((B[0] = $CF) And (B[1] = $FA)) Or   { programme macOS (Mach-O 64) }
+       ((B[0] = $CA) And (B[1] = $FE)));    { programme macOS universel }
   If H <> INVALID_HANDLE Then CloseHandle(H);
 End;
 
@@ -29044,7 +29056,7 @@ Begin
 End;
 
 { ==================================================================== }
-{ Partie 13h - Programmes Linux (ELF) : ELFRUN.EXE                      }
+{ Partie 13h - Programmes Linux (ELF) : ELFRUN.EXE ; macOS : MACHORUN  }
 { ==================================================================== }
 { Un fichier qui commence par 7Fh 'ELF' est un programme Linux. Le noyau
   ne l'execute pas lui-meme : il lance ELFRUN.EXE (la couche Linux, un
@@ -29082,6 +29094,55 @@ Begin
   Args := Trim(Args);
   If Pos(' ', Path) > 0 Then Path := '"' + Path + '"';
   ElfLaunch := LoadProgram(W, W + ' ' + Path + ' ' + Args);
+End;
+
+{ Programmes macOS (demande 240) : un fichier Mach-O 64 bits (CFFAEDFEh,
+  processeur x86_64 01000007h ou arm64 0100000Ch) ou universel (CAFEBABEh
+  / CAFEBABFh, moins de 20 tranches, sinon c'est une classe Java) est
+  confie de la meme facon a MACHORUN.EXE, la couche macOS (interpretes
+  x86-64 et AArch64, appels systeme BSD de XNU et libSystem integree). }
+Function IsMachO(Buf, Size : LongInt) : Boolean;
+Var N : LongInt;
+Begin
+  IsMachO := False;
+  If Size < 32 Then Exit;
+  If (Mem[0:Buf] = $CF) And (Mem[0:Buf + 1] = $FA) And (Mem[0:Buf + 2] = $ED) And
+     (Mem[0:Buf + 3] = $FE) Then
+    IsMachO := (MemL[0:Buf + 4] = $01000007) Or (MemL[0:Buf + 4] = $0100000C)
+  Else If (Mem[0:Buf] = $CA) And (Mem[0:Buf + 1] = $FE) And (Mem[0:Buf + 2] = $BA) And
+          ((Mem[0:Buf + 3] = $BE) Or (Mem[0:Buf + 3] = $BF)) Then
+  Begin
+    N := (Mem[0:Buf + 6] Shl 8) Or Mem[0:Buf + 7];
+    IsMachO := (Mem[0:Buf + 4] = 0) And (Mem[0:Buf + 5] = 0) And (N > 0) And (N < 20);
+  End;
+End;
+
+Function MachoLaunch(Path, CmdLine : String) : LongInt;
+Var W, Args : String; K : LongInt;
+Begin
+  MachoLaunch := -1;
+  W := FindProgram('MACHORUN.EXE');
+  If W = '' Then
+  Begin
+    ConPutLn('SYS1804: ' + Path + ' est un programme macOS : MACHORUN.EXE est introuvable.');
+    LastError := ErrFileNotFound;
+    Exit;
+  End;
+  Args := Trim(CmdLine);
+  If (Length(Args) > 0) And (Args[1] = '"') Then
+  Begin
+    Args := Copy(Args, 2, 255);
+    K := Pos('"', Args);
+    If K > 0 Then Args := Copy(Args, K + 1, 255) Else Args := '';
+  End
+  Else
+  Begin
+    K := Pos(' ', Args);
+    If K > 0 Then Args := Copy(Args, K, 255) Else Args := '';
+  End;
+  Args := Trim(Args);
+  If Pos(' ', Path) > 0 Then Path := '"' + Path + '"';
+  MachoLaunch := LoadProgram(W, W + ' ' + Path + ' ' + Args);
 End;
 
 { ==================================================================== }
