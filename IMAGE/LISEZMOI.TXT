@@ -5277,6 +5277,23 @@ DPMI_DOS_API : AUTO traduit l'INT 21h du mode protege ; ENABLED traduit
 aussi les services du BIOS a tampon (INT 10h, 15h C0h) ; DISABLED ne
 traduit rien (le programme passe par l'appel DPMI 0300h).
 
+Parametres DOS : DOS_LFN, noms longs de Windows 95 (nouveau, demande 221)
+-------------------------------------------------------------------------
+DOS_LFN (ON/OFF, defaut ON, categorie Autres parametres DOS, propre a
+OS2-Zero) donne aux programmes DOS la fonction 71h de l'INT 21h de
+Windows 95 : 710Dh, 7139h, 713Ah, 713Bh, 7141h, 7143h, 7147h, 714Eh,
+714Fh, 7156h, 7160h, 716Ch, 71A0h, 71A1h, 71A6h, 71A7h, 71A8h, 71A9h et
+71AAh (SUBST). Les noms longs des volumes HPFS, NTFS et FAT32 sont vus
+et crees avec leur casse et leurs espaces (WIN32_FIND_DATA de 318
+octets, FILETIME, poignees de recherche). Chaque nom long a un alias 8.3
+calcule comme Windows 95 (Fichier au nom long.texte -> FICHIE~1.TEX)
+que les fonctions classiques (3Dh, 4Eh, 3Bh...) et DIR acceptent ; DIR
+affiche l'alias puis le nom long. Un volume sans noms longs (disque
+virtuel du CD, disquette) rend ses noms 8.3. DOS_LFN=OFF (carnet de
+l'objet ou SET DOS_LFN=OFF) : AX=7100h et CF=1, comme un DOS sans noms
+longs. Limites : 256 noms longs par repertoire pour les alias, chemins
+de 255 caracteres, dates sans fuseau horaire.
+
 DOS a partir de A: (DOS_STARTUP_DRIVE)
 --------------------------------------
 L'objet DOS a partir de A: du dossier Systeme OS2-Zero ouvre une session
