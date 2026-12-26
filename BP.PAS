@@ -2917,7 +2917,7 @@ Begin
   MAdd('Enregistrer ~s~ous...', '', cmSaveAs, 'Enregistre le fichier actif sous un autre nom ou ailleurs', 'CMD_ENREG');
   MAdd('~T~out enregistrer', '', cmSaveAll, 'Enregistre tous les fichiers modifi^es', 'CMD_ENREG');
   MSep;
-  MAdd('T^e~l~^echarger des projets...', '', cmProjDl, 'T^el^echarge des projets externes (MonsterBook...) dans \SOURCE\', 'CMD_PROJETS');
+  MAdd('T^e~l~^echarger des projets...', '', cmProjDl, 'T^el^echarge des projets externes (MonsterBook, Corail...) dans \SOURCE\', 'CMD_PROJETS');
   MSep;
   MAdd('~C~hanger de r^epertoire...', '', cmChDir, 'Choisit un nouveau r^epertoire courant', 'CMD_CHDIR');
   MAdd('~I~mprimer', '', cmPrint, 'Imprime le fichier actif (ou le bloc marqu^e)', 'CMD_IMPRIMER');
@@ -10203,6 +10203,8 @@ Begin
   H('');
   H('  MonsterBook  pr^ed^efini (github.com/gladir/MonsterBook), copi^e');
   H('               dans C:\SOURCE\CHANTAL\ ; ni modifi^e ni supprim^e');
+  H('  Corail       pr^ed^efini (github.com/gladir/corail), copi^e dans');
+  H('               C:\SOURCE\CORAIL\ ; ni modifi^e ni supprim^e');
   H('  T^el^echarger  copie le projet choisi (Entr^ee ou double clic aussi)');
   H('  Ajouter      nom, adresse du d^ep^ot, branche (vide : par d^efaut)');
   H('  Modifier     change un projet ajout^e (son ^etat est oubli^e)');
@@ -10214,7 +10216,7 @@ Begin
   H('32 caract^gres au plus, CON, PRN, AUX, NUL, COM1, LPT1... suivis de _.');
   H('Si le syst^eme de fichiers refuse ce nom (FAT sans noms longs), les');
   H('8 premiers caract^gres sont pris. Deux projets n''ont jamais le m^eme');
-  H('r^epertoire ; CHANTAL est r^eserv^e au MonsterBook.');
+  H('r^epertoire ; CHANTAL est r^eserv^e au MonsterBook, CORAIL ^a Corail.');
   H('');
   H('D^ep^ot GitHub ou adresse en .zip : l''archive zip est re^cue en https');
   H('(TCPIP32 et TLS32, charg^ees ^a ce moment) et d^ecompress^ee au fil de');
@@ -12273,6 +12275,11 @@ End;
     2 300 fichiers, 63 Mo) est predefini : il va dans C:\SOURCE\CHANTAL\
     (le nom de code du MonsterBook) ; il ne se modifie pas et ne se
     supprime pas ;
+  - Corail (depot GitHub gladir/corail de l'auteur, environ 1 500
+    fichiers, 59 Mo : commandes et prototypes d'applications en Pascal)
+    est aussi predefini (demande 239B) : il va dans C:\SOURCE\CORAIL\ ;
+    il ne se modifie pas et ne se supprime pas non plus. Les PjFixed
+    premiers projets de la liste sont les projets predefinis ;
   - Ajouter... : nom, adresse du depot, branche (vide : la branche par
     defaut). Un projet ajoute va dans C:\SOURCE\<nom du projet>\ (C: :
     unite du systeme, QSV_BOOT_DRIVE). Le nom devient un nom de
@@ -12284,12 +12291,13 @@ End;
     suivis de _. Si le systeme de fichiers refuse le nom (FAT sans noms
     longs), les 8 premiers caracteres sont pris (et le nom garde pour la
     suite). Deux projets n'ont jamais le meme repertoire (CHANTAL est
-    reserve au MonsterBook) ;
+    reserve au MonsterBook, CORAIL a Corail) ;
   - la liste est gardee dans BPPROJET.LST, a cote de BP.EXE (comme
     BP.TP), en sections : [nom] puis Adresse=, Branche=, Repertoire=,
     Etat= (0 jamais, 1 complet, 2 incomplet), Empreinte= (commit),
-    Date=, Taille= (octets recus), Fichiers=. MonsterBook y garde son
-    etat ; son adresse et son repertoire viennent du programme.
+    Date=, Taille= (octets recus), Fichiers=. MonsterBook et Corail y
+    gardent leur etat ; leur adresse et leur repertoire viennent du
+    programme.
 
   Telechargement :
   - depot GitHub (https://github.com/proprietaire/depot[.git]) : archive
@@ -12331,6 +12339,8 @@ Const
   MaxProj = 24;
   PjListName = 'BPPROJET.LST';
   PjMbUrl = 'https://github.com/gladir/MonsterBook';
+  PjCoUrl = 'https://github.com/gladir/corail';
+  PjFixed = 2;   { projets predefinis : 0 MonsterBook, 1 Corail }
 
 Type
   TDlBytes = Array[0..$7FFFFFF] Of Byte;
@@ -12488,6 +12498,7 @@ Begin
   For K := 0 To NProj - 1 Do
     If (K <> Skip) And (UpStr(PjDir[K]) = UpStr(D)) Then PjDirUsed := True;
   If (Skip <> 0) And (UpStr(D) = 'CHANTAL') Then PjDirUsed := True;
+  If (Skip <> 1) And (UpStr(D) = 'CORAIL') Then PjDirUsed := True;
 End;
 
 Procedure PjClearState(I : LongInt);
@@ -12501,6 +12512,10 @@ Begin
   PjUrl[0] := PjMbUrl;
   PjBranch[0] := '';
   PjDir[0] := 'CHANTAL';
+  PjName[1] := 'Corail';
+  PjUrl[1] := PjCoUrl;
+  PjBranch[1] := '';
+  PjDir[1] := 'CORAIL';
 End;
 
 Function PjListFile : String;
@@ -12511,9 +12526,10 @@ End;
 Procedure PjLoad;
 Var F : Text; S, Key, V : String; K, Cur : LongInt;
 Begin
-  NProj := 1;
+  NProj := PjFixed;
   PjSetMonsterBook;
   PjClearState(0);
+  PjClearState(1);
   Assign(F, PjListFile);
   {$I-} Reset(F); {$I+}
   If IOResult <> 0 Then Exit;
@@ -12550,10 +12566,11 @@ Begin
     Else If Key = 'FICHIERS' Then PjFiles[Cur] := StrVal(V, 0);
   End;
   Close(F);
-  { MonsterBook : adresse et repertoire fixes ; projets sans adresse
-    retires ; repertoire recalcule s'il manque ou s'il est deja pris }
+  { MonsterBook et Corail : adresse et repertoire fixes ; projets sans
+    adresse retires ; repertoire recalcule s'il manque ou s'il est deja
+    pris }
   PjSetMonsterBook;
-  K := 1;
+  K := PjFixed;
   While K < NProj Do
   Begin
     If PjUrl[K] = '' Then
@@ -14130,8 +14147,8 @@ Var IL, IAdr, IDst, IEta, IMod, IDel, R, V, K : LongInt; N, U, B, S : String;
       If PjSha[J] <> '' Then T := T + ' - ' + Copy(PjSha[J], 1, 7);
     End;
     Ctl[IEta].Text := PadR(Copy(T, 1, 71), 71);
-    Ctl[IMod].Disabled := J = 0;
-    Ctl[IDel].Disabled := J = 0;
+    Ctl[IMod].Disabled := J < PjFixed;
+    Ctl[IDel].Disabled := J < PjFixed;
   End;
 
 Begin
@@ -14180,7 +14197,7 @@ Begin
           End;
         End;
       cmEditBtn :
-        If (V > 0) And (V < NProj) Then
+        If (V >= PjFixed) And (V < NProj) Then
         Begin
           N := PjName[V]; U := PjUrl[V]; B := PjBranch[V];
           If PjEditDlg(V, N, U, B) Then
@@ -14192,7 +14209,7 @@ Begin
           End;
         End;
       cmDeleteBtn :
-        If (V > 0) And (V < NProj) Then
+        If (V >= PjFixed) And (V < NProj) Then
         Begin
           S := Acc('Retirer ') + PjName[V] + Acc(' de la liste ? Les fichiers d^ej^a t^el^echarg^es dans ') + PjDest(V) +
                Acc(' restent sur le disque.');
@@ -21353,6 +21370,8 @@ Begin
   PjLoad;
   Check('Projets : MonsterBook pr'#130'd'#130'fini', (NProj >= 1) And (PjName[0] = 'MonsterBook') And (PjDir[0] = 'CHANTAL') And
         (PjDest(0) = PjDrive + '\SOURCE\CHANTAL\'), PjDest(0));
+  Check('Projets : Corail pr'#130'd'#130'fini', (NProj >= 2) And (PjName[1] = 'Corail') And (PjDir[1] = 'CORAIL') And
+        (PjDest(1) = PjDrive + '\SOURCE\CORAIL\') And (PjZipUrl(1) = 'https://github.com/gladir/corail/archive/HEAD.zip'), PjDest(1));
   Check('Projets : archive GitHub', PjZipUrl(0) = 'https://github.com/gladir/MonsterBook/archive/HEAD.zip', PjZipUrl(0));
   I := NProj;
   If I < MaxProj Then
@@ -21363,7 +21382,7 @@ Begin
     Check('Projets : autre d'#130'p'#147't (GIT.EXE)', PjZipUrl(I) = '', PjZipUrl(I));
     NProj := I;
   End;
-  Check('Projets : r'#130'pertoire r'#130'serv'#130, PjDirUsed('chantal', -1) And Not PjDirUsed('Autre', -1), '');
+  Check('Projets : r'#130'pertoire r'#130'serv'#130, PjDirUsed('chantal', -1) And PjDirUsed('Corail', -1) And Not PjDirUsed('Autre', -1), '');
   { archive d'essai }
   DlDest := TempDir + 'BPZTEST\';
   Dummy := DlMakeDirs(DlDest);

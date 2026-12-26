@@ -9616,6 +9616,16 @@ C: du CD en direct n'a que 128 fichiers).
 Voir la page Developer Kit du wiki (Boreal Pascal, Telecharger des
 projets).
 
+Boreal Pascal : Corail, second projet predefini (nouveau, demande 239B)
+-----------------------------------------------------------------------
+La liste de Fichier, Telecharger des projets contient maintenant deux
+projets predefinis : le MonsterBook (C:\SOURCE\CHANTAL\) puis Corail
+(https://github.com/gladir/corail, commandes et prototypes d'applications
+en Pascal de l'auteur), copie dans C:\SOURCE\CORAIL\. Comme le
+MonsterBook, il ne peut etre ni modifie ni supprime et son repertoire
+est reserve. Corail compte environ 1 500 fichiers (59 Mo) : il demande
+OS2-Zero installe sur le disque dur.
+
 Clavier : Verr num et pave numerique (corrige, demande 244)
 -----------------------------------------------------------
 Avec Verr num allume, le pave numerique donnait Debut, fleches, Pg prec...
