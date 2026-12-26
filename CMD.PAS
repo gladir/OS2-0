@@ -377,6 +377,7 @@ Function DosSetProcessCp(Cp:LongInt):LongInt; External 'DOSCALLS';
 Function KTaskCtl(Op,P1,P2,P3:LongInt):LongInt; External 'DOSCALLS' Name 'KrnTaskCtl';
 Function KKbdCtl(Op,V:LongInt):LongInt; External 'DOSCALLS' Name 'KrnKbdCtl';
 Function KSesCtl(Op,P1,P2:LongInt):LongInt; External 'DOSCALLS' Name 'KrnSesCtl';
+Function KGetCmdLine:LongInt; External 'DOSCALLS' Name 'GetCommandLineA';
 
 { Ctrl+C ou Ctrl+Break pendant une longue sortie (DIR, TYPE) : le noyau
   note l'appui pour la session (KrnKbdCtl 11) sans consommer les touches
@@ -417,6 +418,7 @@ Function KTaskCtl(Op,P1,P2,P3:LongInt):LongInt;Begin KTaskCtl:=0;End;
    d'OS2-Zero, pas de Ctrl+C note par la session ni de terminal }
 Function KKbdCtl(Op,V:LongInt):LongInt;Begin KKbdCtl:=0;End;
 Function KSesCtl(Op,P1,P2:LongInt):LongInt;Begin KSesCtl:=0;End;
+Function KGetCmdLine:LongInt;Begin KGetCmdLine:=0;End;
 Function UserBreak:Boolean;Begin UserBreak:=False;End;
 Procedure TextModeBack;Begin End;
 {$ENDIF}
@@ -4780,6 +4782,55 @@ Restart:
  If CurIn<>''Then StdInClose(CurErase,InF,InOpen);
 End;
 
+
+{ CMD /C commande, CMD /K commande : la suite de la ligne de commande
+  brute (GetCommandLineA du noyau) apres le premier /C ou /K hors des
+  guillemets, telle qu'elle a ete tapee. ParamStr retire les guillemets :
+  refaire la commande avec ParamStr changeait CMD /C ECHO "a & b" en deux
+  commandes (demande 251). False : ligne absente ou sans /C ni /K. }
+Function RawCmdTail(Var S:String):Boolean;
+Type TZ=Array[0..1023]of Char;
+Var P:LongInt; Z:^TZ; L,T:String; K,N:Integer; InQ:Boolean;
+Begin
+ RawCmdTail:=False;
+ P:=KGetCmdLine;
+ If P=0Then Exit;
+ Z:=Pointer(P);
+ L:='';N:=0;
+ While(N<1000)and(Z^[N]<>#0)and(Length(L)<255)do Begin
+  L:=L+Z^[N];Inc(N);
+ End;
+ { sauter le nom du programme (entre guillemets ou jusqu'a l'espace) }
+ K:=1;
+ While(K<=Length(L))and(L[K]=' ')do Inc(K);
+ If(K<=Length(L))and(L[K]='"')Then Begin
+  Inc(K);
+  While(K<=Length(L))and(L[K]<>'"')do Inc(K);
+  Inc(K);
+ End
+ Else While(K<=Length(L))and(L[K]<>' ')do Inc(K);
+ InQ:=False;
+ While K<=Length(L)do Begin
+  If L[K]='"'Then InQ:=Not InQ
+  Else If(Not InQ)and(L[K]='/')and(K<Length(L))and(L[K-1]=' ')and
+         ((UpCase(L[K+1])='C')or(UpCase(L[K+1])='K'))and
+         ((K+2>Length(L))or(L[K+2]=' '))Then Begin
+   T:=Copy(L,K+2,255);
+   While(Length(T)>0)and(T[1]=' ')do Delete(T,1,1);
+   While(Length(T)>0)and(T[Length(T)]=' ')do Delete(T,Length(T),1);
+   { CMD /C "commande & suite" : des guillemets qui entourent toute la
+     commande (et seulement ces deux-la) sont retires, comme CMD.EXE }
+   If(Length(T)>=2)and(T[1]='"')and(T[Length(T)]='"')and(Pos('"',Copy(T,2,Length(T)-2))=0)Then
+    T:=Copy(T,2,Length(T)-2);
+   If T=''Then Exit;
+   S:=T;
+   RawCmdTail:=True;
+   Exit;
+  End;
+  Inc(K);
+ End;
+End;
+
 BEGIN
  {$IFDEF FPC}
   {$IFDEF WINDOWS}
@@ -4838,8 +4889,12 @@ BEGIN
     KeepOpen:=Option=optKeep;
     { /K : la banniere avant la commande, pour que sa sortie reste visible }
     If KeepOpen Then HomeMessage;
-    CmdStr:=ParamStr(I);
-    For J:=I+1 to ParamCount do CmdStr:=CmdStr+' '+ParamStr(J);
+    { la commande telle qu'elle a ete tapee (guillemets compris, demande
+      251) ; ParamStr les retire : CMD /C ECHO "a=6&b=7" coupait au & }
+    If Not RawCmdTail(CmdStr)Then Begin
+     CmdStr:=ParamStr(I);
+     For J:=I+1 to ParamCount do CmdStr:=CmdStr+' '+ParamStr(J);
+    End;
      { A & B, A && B, A || B : commandes enchainees }
     RunLine(CmdStr,True);
     Option:=optNone;
@@ -4871,5 +4926,8 @@ BEGIN
    RunLine(CmdStr,True);
   Until Terminated;
  End;
+ { CMD /C commande : le code de retour de la commande devient celui de
+   CMD.EXE, comme sous OS/2 (CMD /C PROG puis %ERRORLEVEL% ; demande 251) }
+ If(ParamCount>1)and Not KeepOpen Then Halt(ErrorLevel);
  End;
 END.

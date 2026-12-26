@@ -9798,3 +9798,10 @@ console et analyse de la securite du Serveur Web, version du PHP.
 WEBSRV /PSP rend maintenant le code de sortie 1 si la page a une erreur.
 Fichier, Exemples ouvre C:\PHP. PHPDEV /TEST : essais internes sur COM1.
   OS2PC APPS\PHPDEV.PAS                     -> PHPDEV.EXE
+
+CMD /C et CMD /K : guillemets et code de retour (corrige)
+------------------------------------------------------
+La commande qui suit /C ou /K est prise telle qu'elle a ete tapee, avec
+ses guillemets : CMD /C ECHO "a=6&b=7" ne coupe plus au &, et
+CMD /C "ECHO x & ECHO y" execute les deux commandes. CMD /C rend le code
+de retour de la commande (%ERRORLEVEL% apres CMD /C PROG).

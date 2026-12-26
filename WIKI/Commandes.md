@@ -1233,6 +1233,18 @@ Essayé dans OS2-Zero (QEMU, console série) : <code>echo un &amp; echo deux</co
 
 <b>Corrigé (demande 252) : %ERRORLEVEL% dans un fichier de commandes.</b> À l'invite et avec <code>CMD /C</code>, <code>%ERRORLEVEL%</code> donnait bien le code de retour du dernier programme ; dans un fichier <code>.CMD</code>, la ligne passait par une autre fonction (celle qui remplace aussi <code>%0</code> à <code>%9</code>), qui le remplaçait par une chaîne vide. Les deux suivent maintenant la même règle : une variable d'environnement nommée ERRORLEVEL garde la priorité, sinon c'est le code de retour. Essayé dans OS2-Zero (QEMU, console série) : un fichier de commandes qui lance <code>find "zzz" c:\lf.txt</code> (rien de trouvé) puis <code>echo %ERRORLEVEL%</code> affiche 1, <code>IF ERRORLEVEL 1</code> est vrai, puis après <code>find "deux" c:\lf.txt</code> il affiche 0.
 
+<b>Corrigé (CMD /C et CMD /K : guillemets et code de retour).</b> Défaut relevé en écrivant PHP Developer (demande 251) :
+<ul>
+	<li>CMD refaisait la commande qui suit <code>/C</code> ou <code>/K</code> à partir des paramètres déjà découpés, sans leurs guillemets. <code>CMD /C ECHO "a=6&amp;b=7"</code> coupait donc au <code>&amp;</code>. CMD prend maintenant la ligne de commande brute (<code>GetCommandLineA</code>) après le premier <code>/C</code> ou <code>/K</code> hors des guillemets. Des guillemets qui entourent toute la commande sont retirés, comme dans CMD.EXE : <code>CMD /C "ECHO x &amp; ECHO y"</code> exécute les deux commandes.</li>
+	<li>Le code de retour de la commande devient celui de CMD.EXE : après <code>CMD /C WEBSRV /PSP erreur.php</code>, <code>%ERRORLEVEL%</code> vaut 1.</li>
+</ul>
+Essayé dans OS2-Zero (QEMU, console série) :
+<ul>
+	<li><code>cmd /c echo "a=6&amp;b=7"</code> affiche <code>"a=6&amp;b=7"</code> ; <code>cmd /c "echo x &amp; echo y"</code> affiche x puis y ;</li>
+	<li><code>cmd /c websrv /PSP formul.php "a=6&amp;b=7"</code> rend 42 ; <code>cmd /c websrv /PSP erreur.php</code> donne <code>%ERRORLEVEL%</code> 1, et une page sans erreur donne 0 ;</li>
+	<li><code>cmd /k echo "q&amp;r"</code> affiche <code>"q&amp;r"</code> puis l'invite, et <code>exit</code> revient à la session d'avant.</li>
+</ul>
+
 ## Commande PSCRIPT : interpréteur PascalScript (PSCRIPT.PAS)
 
 <b>Nouveau.</b> <b>PSCRIPT</b> (PSCRIPT.EXE, source [PSCRIPT.PAS](https://github.com/gladir/OS2-0/blob/main/PSCRIPT.PAS)) est le portage pour OS2-Zero de la commande PSCRIPT du dépôt DEV-COOLS : un interpréteur de <b>PascalScript</b> en mode console. <code>PSCRIPT script.psc [arguments]</code> lit le script en mémoire et l'exécute directement, une instruction par ligne ; le bloc principal est le <code>BEGIN ... END.</code> qui n'appartient à aucune procédure.
