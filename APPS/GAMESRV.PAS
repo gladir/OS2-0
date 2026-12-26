@@ -2187,7 +2187,9 @@ Begin
     End
     Else
     Begin
-      { plus de deux joueurs : le gagnant (ou le meilleur pointage) }
+      { plus de deux joueurs : le gagnant (ou le meilleur pointage ; a
+        pointage egal, un joueur encore connecte passe avant un joueur
+        parti, comme le forfait d'une partie a deux) }
       BestK := -1; Best := -2147483647; Ra := 0;
       For K := 0 To MaxPl - 1 Do
         If SName[K] <> '' Then
@@ -2195,7 +2197,8 @@ Begin
           { un joueur qui a gagne passe avant un meilleur pointage }
           If BestK < 0 Then Rb := 1
           Else If (Res[K] = 1) And (Ra <> 1) Then Rb := 1
-          Else If (Res[K] = 1) = (Ra = 1) Then Rb := Ord(Score[K] > Best)
+          Else If (Res[K] = 1) = (Ra = 1) Then
+            Rb := Ord((Score[K] > Best) Or ((Score[K] = Best) And (Conn[K] >= 0) And (Conn[BestK] < 0)))
           Else Rb := 0;
           If Rb = 1 Then
           Begin

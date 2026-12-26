@@ -4311,7 +4311,9 @@ maintenant avoir jusqu'a 8 places. L'hote simule la course, le serveur
 ne fait que relayer. La boite Jouer en ligne de GAMENET.DLL montre la
 liste des salons ouverts du jeu (numero, joueurs/places, nom ; bouton
 Actualiser, Entree sur un salon pour le rejoindre). Nouvelle fonction
-GnLobbyEx : comme GnLobby, avec le nom du salon cree.
+GnLobbyEx : comme GnLobby, avec le nom du salon cree. Corrige : a plus
+de deux joueurs et a pointage egal, un joueur encore connecte passe
+avant un joueur parti (forfait).
   OS2PC APPS\GAMESRV.PAS                    -> GAMESRV.EXE
   OS2PC DLL\GAMENET.PAS                     -> GAMENET.DLL
 

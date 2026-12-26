@@ -7157,6 +7157,8 @@ Begin
     If (KHum[I] <> 0) And (K[I].Place < Best) Then Best := K[I].Place;
   Sc := (R.NK + 1 - K[R.Me].Place) * 10;
   If (K[R.Me].Place <= Best) And (NetAband = 0) Then Oc := 1 Else Oc := 0;
+  { abandon : ni victoire ni points (le serveur departage au pointage) }
+  If NetAband <> 0 Then Sc := 0;
   Dummy := DllCall(FnResult, NetH, Sc, Oc, 0);
 End;
 
