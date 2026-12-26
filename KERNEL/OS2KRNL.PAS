@@ -348,7 +348,9 @@ Var
   MonKV, MonKX, MonKT : Array[0..63] Of LongInt;   { frappes pour les moniteurs }
   MonKHead, MonKTail : LongInt;
   KbdShift, KbdCtrl, KbdAlt, KbdCaps, KbdNum, KbdE0 : Boolean;
-  History          : Array[0..15] Of String[127];
+  { demande 234 : 64 lignes (16 avant) ; HISTORY de CMD.EXE les lit,
+    en ajoute et les efface par KrnTaskCtl 98 }
+  History          : Array[0..63] Of String[127];
   HistCount        : LongInt;
   HistOn           : Boolean;       { KEYS ON : rappel par les fleches }
   HistLast         : String[127];   { derniere ligne (F3, meme KEYS OFF) }
@@ -2785,6 +2787,24 @@ Begin
   GetKey := V;
 End;
 
+{ Ajouter une ligne a l'historique des commandes (rappel par les fleches
+  haut et bas) : une ligne egale a la derniere n'est pas gardee deux fois ;
+  au-dela de 64 lignes, la plus ancienne sort. ReadLine (KEYS ON) et
+  HISTORY /A et /R de CMD.EXE (KrnTaskCtl 98, P1 = -2) s'en servent. }
+Procedure HistAdd(S : String);
+Var I : LongInt;
+Begin
+  If Length(S) > 127 Then S := Copy(S, 1, 127);
+  If (S = '') Or ((HistCount > 0) And (History[HistCount - 1] = S)) Then Exit;
+  If HistCount = 64 Then
+  Begin
+    For I := 0 To 62 Do History[I] := History[I + 1];
+    HistCount := 63;
+  End;
+  History[HistCount] := S;
+  Inc(HistCount);
+End;
+
 { Completion par Tab : partie 11 (apres FindClose) }
 Function TabNext(Dir, Pfx, Cur : String; Back : Boolean; Var IsD : Boolean; Var N : LongInt) : String; Forward;
 
@@ -2985,16 +3005,7 @@ Begin
     For I := 1 To Length(S) Do SerialPut(S[I]);
   ConPutS(#13#10);
   If (S <> '') And (S[1] <> #26) Then HistLast := S;
-  If (S <> '') And (S[1] <> #26) And HistOn And ((HistCount = 0) Or (History[HistCount - 1] <> S)) Then
-  Begin
-    If HistCount = 16 Then
-    Begin
-      For I := 0 To 14 Do History[I] := History[I + 1];
-      HistCount := 15;
-    End;
-    History[HistCount] := S;
-    Inc(HistCount);
-  End;
+  If (S <> '') And (S[1] <> #26) And HistOn Then HistAdd(S);
 End;
 
 { ==================================================================== }
@@ -13365,10 +13376,14 @@ Begin
           KrnTaskCtl := 1;
         End;
    { 98 : KEYS LIST : nombre de lignes de l'historique ; P1 >= 0 : la
-          ligne P1 (0 = la plus ancienne) en P2 (P3 octets) }
+          ligne P1 (0 = la plus ancienne) en P2 (P3 octets). Demande 234
+          (HISTORY de CMD.EXE) : P1 = -2 ajoute la ligne ASCIIZ P2 (comme
+          une ligne tapee) ; P1 = -3 vide l'historique (KEYS reste ON) }
    98 : Begin
           If (P1 >= 0) And (P1 < HistCount) And (P2 <> 0) And (P3 > 0) Then
             PutPStr(P2, History[P1], P3);
+          If (P1 = -2) And (P2 <> 0) Then HistAdd(PStr(P2));
+          If P1 = -3 Then HistCount := 0;
           KrnTaskCtl := HistCount;
         End;
    { 124 : completion des noms par Tab dans l'editeur de ligne (ReadLine)
