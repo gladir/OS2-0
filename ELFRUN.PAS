@@ -113,7 +113,12 @@
   CMD.EXE marchent (ASM68 X.ASM > Y.TXT). Vers l'ecran, LF devient
   CR LF et le texte UTF-8 des programmes Linux est converti en page
   de code 850 (accents) ; au clavier, CR LF devient LF. Un fichier ou
-  un tube recoit les octets tels quels.
+  un tube recoit les octets tels quels. Mode caractere (demande 238) :
+  TCSETS sans ICANON (ReadKey de l'unite Crt des programmes -CLINUX32
+  et -CLINUX64 d'OS2PC) fait lire chaque touche par ReadConsoleInputA,
+  les touches speciales devenant des sequences d'echappement ; FIONREAD
+  dit si une touche attend. PUSHAD et POPAD (60h, 61h) sont interpretes
+  en mode 32 bits.
 
   Formats refuses avec un message clair : programme lie dynamiquement
   (PT_INTERP, il faut une version liee statiquement), autre processeur
@@ -317,6 +322,9 @@ Function KGetEnvironmentStrings : LongInt; External 'DOSCALLS' Name 'GetEnvironm
 Function KGetStdHandle(N : LongInt) : LongInt; External 'DOSCALLS' Name 'GetStdHandle';
 Function KGetCurrentProcessId : LongInt; External 'DOSCALLS' Name 'GetCurrentProcessId';
 Function KrnTaskCtl(Op, P1, P2, P3 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnTaskCtl';
+{ clavier touche par touche (mode caractere du terminal, demande 238) }
+Function KPeekConsoleInput(H, P, N, PRead : LongInt) : LongInt; External 'DOSCALLS' Name 'PeekConsoleInputA';
+Function KReadConsoleInput(H, P, N, PRead : LongInt) : LongInt; External 'DOSCALLS' Name 'ReadConsoleInputA';
 {$ENDIF}
 
 Const
@@ -2067,6 +2075,26 @@ End;
 Procedure OpPopF;
 Begin
   SetFlags(LongInt(Pop64));
+End;
+
+{ 60 PUSHAD / 61 POPAD : mode 32 bits seulement (programmes -CLINUX32
+  d'OS2PC, demande 238) }
+Procedure OpPushA;
+Var R : LongInt; Sp : LongWord;
+Begin
+  Sp := C.D[8];
+  For R := 0 To 7 Do
+    If R = 4 Then Push64(Sp) Else Push64(C.D[R * 2]);
+End;
+
+Procedure OpPopA;
+Var R : LongInt; V : Int64;
+Begin
+  For R := 7 DownTo 0 Do
+  Begin
+    V := Pop64;
+    If R <> 4 Then SetR(R, 4, V);
+  End;
 End;
 
 Procedure OpLeave;
@@ -5041,6 +5069,79 @@ Begin
   End;
 End;
 
+{ mode caractere du terminal (TCSETS sans ICANON, demande 238 : ReadKey
+  et KeyPressed de l'unite Crt des programmes -CLINUX32 / -CLINUX64
+  d'OS2PC, et tout programme Linux qui lit le clavier touche par
+  touche) : dans OS2-Zero, chaque touche est lue par ReadConsoleInputA
+  et une touche speciale devient la sequence d'echappement d'un terminal
+  de Linux (fleches ESC [ A..D, F1-F4 ESC O P..S, Pg.suiv. ESC [ 6 ~...) ;
+  sous Linux (essais), TCGETS et TCSETS vont au vrai terminal }
+Const
+  ConRaw : Boolean = False;
+  KeyQ : String[16] = '';
+
+{$IFNDEF HOSTFPC}
+Procedure KeyQueue;
+Var Rec : Array[0..4] Of LongInt; R, Ch, Sc : LongInt; Q : String[8];
+Begin
+  R := 0;
+  KReadConsoleInput(KGetStdHandle(-10), LongInt(@Rec), 1, LongInt(@R));
+  If R <> 1 Then Exit;
+  Ch := (Rec[3] Shr 16) And 255;
+  Sc := Rec[3] And $FFFF;
+  If (Ch <> 0) And (Ch <> $E0) Then
+  Begin
+    If Ch = 8 Then Ch := 127;
+    KeyQ := KeyQ + Chr(Ch);
+    Exit;
+  End;
+  Case Sc Of
+    $48 : Q := '[A'; $50 : Q := '[B'; $4D : Q := '[C'; $4B : Q := '[D';
+    $47 : Q := '[H'; $4F : Q := '[F'; $49 : Q := '[5~'; $51 : Q := '[6~';
+    $52 : Q := '[2~'; $53 : Q := '[3~';
+    $3B : Q := 'OP'; $3C : Q := 'OQ'; $3D : Q := 'OR'; $3E : Q := 'OS';
+    $3F : Q := '[15~'; $40 : Q := '[17~'; $41 : Q := '[18~'; $42 : Q := '[19~';
+    $43 : Q := '[20~'; $44 : Q := '[21~'; $85 : Q := '[23~'; $86 : Q := '[24~';
+  Else
+    Q := '';
+  End;
+  If Q <> '' Then KeyQ := KeyQ + #27 + Q;
+End;
+
+Function KeyWaiting : LongInt;
+Var Rec : Array[0..4] Of LongInt; R : LongInt;
+Begin
+  R := 0;
+  If KeyQ = '' Then KPeekConsoleInput(KGetStdHandle(-10), LongInt(@Rec), 1, LongInt(@R));
+  KeyWaiting := Length(KeyQ) + R;
+End;
+
+{ lecture du clavier en mode caractere : au moins un octet }
+Function RawConRead(A : LongWord; N : Int64) : Int64;
+Var J : LongInt;
+Begin
+  While KeyQ = '' Do KeyQueue;
+  J := 0;
+  While (J < N) And (KeyQ <> '') Do
+  Begin
+    WrB(A + LongWord(J), Ord(KeyQ[1]));
+    Delete(KeyQ, 1, 1);
+    Inc(J);
+  End;
+  RawConRead := J;
+End;
+{$ELSE}
+Function ConHostFd(F : LongInt) : LongInt;
+Begin
+  Case Fds[F].Kind Of
+    FK_STDIN : ConHostFd := 0;
+    FK_STDOUT : ConHostFd := 1;
+  Else
+    ConHostFd := 2;
+  End;
+End;
+{$ENDIF}
+
 Function SysRead(F : Int64; A : LongWord; N : Int64) : Int64;
 Var K, R, Done, J, M : LongInt; P : TAdr; H : LongInt;
 Begin
@@ -5071,6 +5172,13 @@ Begin
       Else If Fds[F].Kind = FK_STDOUT Then H := HStdOut
       Else If Fds[F].Kind = FK_STDERR Then H := HStdErr
       Else H := Fds[F].H;
+      {$IFNDEF HOSTFPC}
+      If ConRaw And (Fds[F].Kind = FK_STDIN) And FdIsCon(F) Then
+      Begin
+        SysRead := RawConRead(A, N);
+        Exit;
+      End;
+      {$ENDIF}
       If FdIsCon(F) Then
       Begin
         { clavier : une ligne ; CR LF -> LF }
@@ -5561,6 +5669,7 @@ Begin
 End;
 
 Function SysIoctl(F, Req : Int64; Arg : LongWord) : Int64;
+{$IFDEF HOSTFPC} Var Tio : Array[0..35] Of Byte; K, N : LongInt; {$ENDIF}
 Begin
   If Not FdOk(F) Then
   Begin
@@ -5575,11 +5684,26 @@ Begin
           c_cc[19]) ; glibc passe un tampon de cette taille sur sa pile }
         FillGuest(Arg, 0, 36);
         WrD(Arg, $500); WrD(Arg + 4, 5); WrD(Arg + 8, $BF); WrD(Arg + 12, $8A3B);
+        { mode caractere : ICANON et ECHO retires ; VMIN = 1 }
+        If ConRaw Then Begin WrD(Arg + 12, $8A31); WrB(Arg + 23, 1); End;
+        {$IFDEF HOSTFPC}
+        If fpIoctl(ConHostFd(F), $5401, @Tio) = 0 Then
+          For K := 0 To 35 Do WrB(Arg + LongWord(K), Tio[K]);
+        {$ENDIF}
         SysIoctl := 0;
       End
       Else SysIoctl := -ENOTTY;
     $5402, $5403, $5404 :
-      If FdIsCon(F) Then SysIoctl := 0 Else SysIoctl := -ENOTTY;
+      If FdIsCon(F) Then
+      Begin
+        ConRaw := (RdD(Arg + 12) And 2) = 0;
+        {$IFDEF HOSTFPC}
+        For K := 0 To 35 Do Tio[K] := RdB(Arg + LongWord(K));
+        N := fpIoctl(ConHostFd(F), LongInt(Req), @Tio);
+        {$ENDIF}
+        SysIoctl := 0;
+      End
+      Else SysIoctl := -ENOTTY;
     $5413 :   { TIOCGWINSZ }
       If FdIsCon(F) Then
       Begin
@@ -5590,6 +5714,11 @@ Begin
     $541B :   { FIONREAD }
       Begin
         WrD(Arg, 0);
+        {$IFDEF HOSTFPC}
+        If FdIsCon(F) And (fpIoctl(ConHostFd(F), $541B, @N) = 0) Then WrD(Arg, N);
+        {$ELSE}
+        If ConRaw And (Fds[F].Kind = FK_STDIN) And FdIsCon(F) Then WrD(Arg, KeyWaiting);
+        {$ENDIF}
         SysIoctl := 0;
       End;
   Else
@@ -6533,6 +6662,7 @@ Procedure SetMode32;
 Var K : LongInt;
 Begin
   For K := $40 To $4F Do OpTab[K] := OpIncDec32;
+  OpTab[$60] := OpPushA; OpTab[$61] := OpPopA;
   OpTab[$63] := OpBad;
 End;
 

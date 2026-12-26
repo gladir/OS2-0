@@ -7,6 +7,17 @@
 Program CMD;
 
 {$M 16384,0,0}
+{ demande 236 : sans verification des bornes ni de la pile (comme les
+  autres programmes du depot et comme Turbo Pascal par defaut) : OS2PC
+  met sinon une garde a chaque indice de chaine ou de tableau et a chaque
+  affectation d'un octet }
+{$R-,S-}
+{ demande 236 : optimiseur d'OS2PC (variables locales et parametres de
+  32 bits dans ESI, EDI ou EBX, optimisations a lucarne ; voir RvFlush
+  dans TOOLS/OS2PC.PAS) ; Free Pascal ne voit pas la directive }
+{$IFDEF OS2PC}
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
 
 Uses Crt,DOS;
 
@@ -63,6 +74,39 @@ Const
   'GOTO','LIBPATH','LH','TRACE',
   'ALIAS','UNALIAS','HISTORY'
  );
+
+{ Demande 236 : ensembles de caracteres en constantes typees. OS2PC
+  construit un ensemble ecrit dans une expression (C in ['A'..'Z'...]) a
+  chaque evaluation, element par element (REP STOSD puis _TPRT_SETRANGE,
+  qui appelle _TPRT_SETINCL pour chacun des 26 caracteres de 'A'..'Z') ;
+  une constante typee est un ensemble tout fait (un seul _TPRT_SETIN).
+  C'etait le premier poste du temps de CMD (releve de l'adresse
+  d'execution dans QEMU pendant un long fichier de commandes) : StrToUpper,
+  ExtractCommand et ExtractParam testaient chaque caractere ainsi. }
+Type
+ TCharSet=Set Of Char;
+Const
+ CsBlank:TCharSet=[' ',#9];
+ CsDigit:TCharSet=['0'..'9'];
+ CsBlankSl:TCharSet=[' ',#9,'/'];
+ CsUpper:TCharSet=['A'..'Z'];
+ CsLower:TCharSet=['a'..'z'];
+ CsSep:TCharSet=[' ',',',';',#9];
+ CsLblEnd:TCharSet=[' ',#9,'+','=',',',';'];
+ CsNameDot:TCharSet=['A'..'Z','a'..'z','_','-','0'..'9','.'];
+ CsPathEnd:TCharSet=[' ','/','|','>','<',',',';','='];
+ CsName:TCharSet=['A'..'Z','a'..'z','_','-','0'..'9'];
+ CsBlankRedir:TCharSet=[' ',#9,'<','>','|'];
+ CsDirSep:TCharSet=['\',':'];
+ CsEnvNo:TCharSet=['%','0'..'9',' '];
+ CsAliasBad:TCharSet=[' ',#9,'=','<','>','|','"','/','&','%','^','`'];
+ CsBlankEq:TCharSet=[' ',#9,'='];
+ CsComment:TCharSet=[';','#'];
+ CsAliasEnd:TCharSet=[' ',#9,'/','<','>','|','"'];
+ CsRedir:TCharSet=['<','>','|'];
+ CsAmpStar:TCharSet=['&','*'];
+ CsStarAt:TCharSet=['*','@'];
+ CsLetter:TCharSet=['A'..'Z','a'..'z'];
  MaxBat=20;      { fichiers de commandes imbriques }
  MaxLocal=8;     { SETLOCAL imbriques }
 
@@ -117,9 +161,14 @@ Var
 
 Function PadRight(S:String;Space:Byte):String;
 Var
- I:Byte;
+ N:LongInt;
 Begin
- If Length(S)<Space Then For I:=Length(S)+1 to Space do S:=S+' ';
+  { demande 236 : les espaces d'un coup (FillChar), et non un par un }
+ N:=Length(S);
+ If N<Space Then Begin
+  FillChar(S[N+1],Space-N,' ');
+  S[0]:=Chr(Space);
+ End;
  PadRight:=S;
 End;
 
@@ -132,9 +181,12 @@ Begin
  PadZeroLeft:=S;
 End;
 
+{ demande 236 : compteurs de 32 bits (LongInt) dans les petites routines
+  appelees pour chaque commande : l'optimiseur d'OS2PC (REGVAR) ne garde
+  dans un registre que les variables de 32 bits }
 Function TrimL(S:String):String;
 Var
- I:Byte;
+ I:LongInt;
 Begin
  For I:=1to Length(S)do Begin
   If S[I]<>' 'Then Begin
@@ -147,10 +199,10 @@ End;
 
 Function StrToUpper(S:String):String;
 Var
- I:Byte;
+ I:LongInt;
 Begin
  For I:=1 to Length(S)do Begin
-  If S[I] in['a'..'z']Then S[I]:=Chr(Ord(S[I])-32);
+  If(S[I]>='a')and(S[I]<='z')Then S[I]:=Chr(Ord(S[I])-32);
  End;
  StrToUpper:=S;
 End;
@@ -219,11 +271,19 @@ Function GetErrorMessage(Code:Word):String;Forward;
 { copie d'un fichier ; les erreurs de creation et d'ecriture de la cible
   sont signalees (sur le CD en direct, COPY annoncait " 1 fichier copie "
   quand l'ecriture etait refusee) }
+{ demande 236 : tampon de 16 Ko sur le tas (1000 octets sur la pile avant) :
+  16 fois moins d'appels de lecture et d'ecriture au noyau ; la
+  progression (COPY /V...) garde un point par 1000 octets }
+Const
+ CopyBufSize=16000;
+Type
+ TCopyBuf=Array[1..CopyBufSize]of Byte;
+
 Function CopyFile(Source,Target:String;ShowProgression:Boolean):Boolean;
 Var
  SourceFile,TargetFile:File;
- RecordsRead,Written,E:Integer;
- Buffer:Array[1..1000]of Byte;
+ RecordsRead,Written,E,K:Integer;
+ Buffer:^TCopyBuf;
 Begin
  CopyFile:=False;
  Assign(SourceFile,Source);
@@ -242,18 +302,20 @@ Begin
   Exit;
  End;
  If(ShowProgression)Then WriteLn('. = 1000 octets de copies');
+ GetMem(Buffer,CopyBufSize);
  {$I-}
- BlockRead(SourceFile,Buffer,SizeOf(Buffer),RecordsRead);
+ BlockRead(SourceFile,Buffer^,CopyBufSize,RecordsRead);
  E:=IOResult;
  While(E=0)and(RecordsRead>0)do Begin
-  If(ShowProgression)Then Write('.');
-  BlockWrite(TargetFile,Buffer,RecordsRead,Written);
+  If(ShowProgression)Then For K:=1 to(RecordsRead+999)Div 1000 do Write('.');
+  BlockWrite(TargetFile,Buffer^,RecordsRead,Written);
   E:=IOResult;
   If(E=0)and(Written<>RecordsRead)Then E:=101;
   If E<>0Then Break;
-  BlockRead(SourceFile,Buffer,SizeOf(Buffer),RecordsRead);
+  BlockRead(SourceFile,Buffer^,CopyBufSize,RecordsRead);
   E:=IOResult;
  End;
+ FreeMem(Buffer,CopyBufSize);
  If(ShowProgression)Then WriteLn;
  Close(SourceFile);
  If IOResult<>0Then;
@@ -351,6 +413,12 @@ Function DosExecPgm(PObj,CbObj,Flags,PArg,PEnv,PRes,PName:LongInt):LongInt;Begin
 Function DosQueryCp(Cb,PCp,PcbActual:LongInt):LongInt;Begin DosQueryCp:=1;End;
 Function DosSetProcessCp(Cp:LongInt):LongInt;Begin DosSetProcessCp:=1;End;
 Function KTaskCtl(Op,P1,P2,P3:LongInt):LongInt;Begin KTaskCtl:=0;End;
+ { demande 236 : version Free Pascal (essais sous Linux) : sans noyau
+   d'OS2-Zero, pas de Ctrl+C note par la session ni de terminal }
+Function KKbdCtl(Op,V:LongInt):LongInt;Begin KKbdCtl:=0;End;
+Function KSesCtl(Op,P1,P2:LongInt):LongInt;Begin KSesCtl:=0;End;
+Function UserBreak:Boolean;Begin UserBreak:=False;End;
+Procedure TextModeBack;Begin End;
 {$ENDIF}
 
 Procedure PutEnv(Name,Value:String);Forward;
@@ -362,9 +430,14 @@ Function BatchName(S:String):String;Forward;
 Function BatArg(N:Integer):String;Forward;
 
 Function TrimR(S:String):String;
+Var
+ K:LongInt;
 Begin
- While(Length(S)>0)and(S[Length(S)]in[' ',#9])do S:=Copy(S,1,Length(S)-1);
- TrimR:=S;
+  { demande 236 : une seule copie (et non une par espace enleve) }
+ K:=Length(S);
+ While(K>0)and((S[K]=' ')or(S[K]=#9))do Dec(K);
+ If K<Length(S)Then TrimR:=Copy(S,1,K)
+               Else TrimR:=S;
 End;
 
  { Rediriger la sortie standard vers le fichier ou le peripherique Name
@@ -518,7 +591,7 @@ End;
 
 Procedure ExtractCommand;
 Var
- I,J:Byte;
+ I,J:LongInt;          { demande 236 : 32 bits (registres d'OS2PC) }
  Target:String;
  Add,Path:Boolean;
  P1,P2,P3:Integer;
@@ -543,10 +616,10 @@ Begin
   If(Not Path)and(I>1)and(CmdStr[I]='.')and
     ((StrToUpper(Copy(CmdStr,I,4))='.EXE')or(StrToUpper(Copy(CmdStr,I,4))='.COM')or
      (StrToUpper(Copy(CmdStr,I,4))='.CMD')or(StrToUpper(Copy(CmdStr,I,4))='.BAT'))and
-    ((I+4>Length(CmdStr))or Not(CmdStr[I+4]in['A'..'Z','a'..'z','_','-','0'..'9','.']))Then
+    ((I+4>Length(CmdStr))or Not(CmdStr[I+4]in CsNameDot))Then
    Continue;
-  If(Path and(CmdStr[I]in[' ','/','|','>','<',',',';','=']))or
-    (Not Path and Not(CmdStr[I]in['A'..'Z','a'..'z','_','-','0'..'9']))Then Begin
+  If(Path and(CmdStr[I]in CsPathEnd))or
+    (Not Path and Not(CmdStr[I]in CsName))Then Begin
    CurrCommand:=StrToUpper(Copy(CmdStr,1,I-1));
    ParamList:=TrimL(Copy(CmdStr,I,255));
     { < fichier : l'entree standard de la commande est lue dans ce
@@ -561,7 +634,7 @@ Begin
      If ParamList[P1]='|'Then Break;
      If ParamList[P1]='<'Then Begin
       P2:=P1+1;
-      While(P2<=Length(ParamList))and(ParamList[P2]in[' ',#9])do Inc(P2);
+      While(P2<=Length(ParamList))and(ParamList[P2]in CsBlank)do Inc(P2);
       If(P2<=Length(ParamList))and(ParamList[P2]='"')Then Begin
         { nom entre guillemets (avec des espaces) }
        P3:=P2+1;
@@ -572,7 +645,7 @@ Begin
        Else
       Begin
        P3:=P2;
-       While(P3<=Length(ParamList))and Not(ParamList[P3]in[' ',#9,'<','>','|'])do Inc(P3);
+       While(P3<=Length(ParamList))and Not(ParamList[P3]in CsBlankRedir)do Inc(P3);
        InRedir:=Copy(ParamList,P2,P3-P2);
       End;
       Delete(ParamList,P1,P3-P1);
@@ -630,16 +703,16 @@ End;
   (la completion par Tab met entre guillemets les noms avec espaces). }
 Function ExtractParam(Index:Byte):String;
 Var
- Count:Word;
- LocalIndex:Word;
+ Count:LongInt;        { demande 236 : 32 bits (registres d'OS2PC) }
+ LocalIndex:LongInt;
  Temp:String;
  InQ:Boolean;
 Begin
  Temp:='';Count:=1;LocalIndex:=1;
  While Count<=Length(ParamList)do Begin
-  If Not(ParamList[Count] in [' ',#9])then Begin
+  If Not(ParamList[Count] in CsBlank)then Begin
    InQ:=False;
-   While(Count<=Length(ParamList))and((InQ)or Not(ParamList[Count] in[' ',#9]))do Begin
+   While(Count<=Length(ParamList))and((InQ)or Not(ParamList[Count] in CsBlank))do Begin
     If ParamList[Count]='"'Then InQ:=Not(InQ)
      Else
     If(LocalIndex=Index)and(Length(Temp)<255)Then Temp:=Temp+ParamList[Count];
@@ -1249,19 +1322,230 @@ Begin
  Until CurrParam='';
 End;
 
+{ DIR (demande 236, corrige) : /W et /2 terminent chaque rangee de noms
+  (WriteLn apres la derniere colonne, et apres une derniere rangee
+  incomplete : l'invite ou la sortie suivante ne se colle plus a la fin ;
+  les espaces d'une colonne ne sont ecrits qu'avant la colonne suivante :
+  pas d'espaces en fin de ligne, une rangee ne fait jamais 80 caracteres
+  et ne donne pas de ligne vide en plus dans une fenetre de 80 colonnes ;
+  dans un fichier (DIR /W > F), une ligne par rangee au lieu d'une seule
+  ligne) ; le resume compte toutes les entrees, mais n'additionne plus
+  la taille des repertoires ; un parametre /x inconnu (/A, /O, /N... du
+  CMD.EXE d'OS/2) est ignore au lieu d'etre pris pour un nom de fichier ;
+  /B n'ecrit que les noms, un par
+  ligne, sans . ni .., sans en-tete ni resume (comme le CMD.EXE d'OS/2),
+  et avec /S le chemin complet de chaque fichier ; /S parcourt aussi les
+  sous-repertoires (un titre " Repertoire de ..." par repertoire qui a
+  des fichiers, totaux a la fin) ; /L ecrit les noms en minuscules ; /P
+  compte les lignes ecrites (et non plus les noms) et ne s'arrete pas
+  quand la sortie va dans un fichier ou un tube. }
+Const
+ DirW=16;              { largeur d'une colonne de DIR /W (5 colonnes) }
+ DirNW=5;
+ Dir2W=40;             { DIR /2 : 2 colonnes de 40 caracteres }
+
+Var
+ DirBrief,DirSub,DirLower,DirPause,DirWide,DirTwo:Boolean;
+ DirRows:LongInt;      { lignes ecrites depuis la derniere pause (/P) }
+ DirStop:Boolean;      { Echap a la pause ou Ctrl+C : fin de DIR }
+ DirCol:LongInt;       { colonne courante de /W ou /2 (0 : debut de rangee) }
+ DirPadN:LongInt;      { espaces a ecrire avant la colonne suivante }
+ DirFiles,DirBytes:LongInt;
+ DirMask:String;       { masque des fichiers (*.*, *.PAS...) }
+
+{ fin d'une ligne de DIR, avec la pause de /P (fenetre seulement) }
+Procedure DirEol;
+Var
+ C:Char;
+Begin
+ WriteLn;
+ If(DirPause)and Not(RedirOn)Then Begin
+  Inc(DirRows);
+  If DirRows>=Hi(WindMax)-Hi(WindMin)Then Begin
+   Write('Presse une touche pour continuer...');
+   C:=ReadKey;
+   If C=#0Then C:=ReadKey;
+   Write(#13,'':36,#13);
+   DirRows:=0;
+   If C=#27Then DirStop:=True;
+  End;
+ End;
+End;
+
+{ rangee de /W ou /2 commencee : la terminer }
+Procedure DirFlushRow;Begin
+ If DirCol>0Then Begin
+  DirCol:=0;
+  DirEol;
+ End;
+End;
+
+Function DirName(Const N:String):String;
+Var
+ S:String;
+ I:Integer;
+Begin
+ S:=N;
+ If DirLower Then For I:=1 to Length(S)do
+  If S[I]in CsUpper Then S[I]:=Chr(Ord(S[I])+32);
+ DirName:=S;
+End;
+
+{ date et heure d'un fichier : AAAA-MM-JJ HH:MM (heure sans zero en tete),
+  chiffres poses directement dans la chaine (sans Str ni concatenation) }
+Function DirDate(L:LongInt):String;
+Var
+ T:DateTime;
+ S:String;
+ Y:LongInt;
+Begin
+ UnpackTime(L,T);
+ S:='0000-00-00 00:00';
+ Y:=T.Year;
+ S[1]:=Chr(48+(Y Div 1000)Mod 10);S[2]:=Chr(48+(Y Div 100)Mod 10);
+ S[3]:=Chr(48+(Y Div 10)Mod 10);S[4]:=Chr(48+Y Mod 10);
+ S[6]:=Chr(48+(T.Month Div 10)Mod 10);S[7]:=Chr(48+T.Month Mod 10);
+ S[9]:=Chr(48+(T.Day Div 10)Mod 10);S[10]:=Chr(48+T.Day Mod 10);
+ If T.Hour>=10 Then S[12]:=Chr(48+(T.Hour Div 10)Mod 10) Else S[12]:=' ';
+ S[13]:=Chr(48+T.Hour Mod 10);
+ S[15]:=Chr(48+(T.Min Div 10)Mod 10);S[16]:=Chr(48+T.Min Mod 10);
+ DirDate:=S;
+End;
+
+{ un fichier ou un repertoire trouve dans Dir (Dir finit par \ ou est vide) }
+Procedure DirEntry(Const Dir:String;Var Info:SearchRec);
+Var
+ S:String;
+ IsDir:Boolean;
+Begin
+ IsDir:=(Info.Attr and Directory)=Directory;
+ If DirBrief Then Begin
+  If IsDir and((Info.Name='.')or(Info.Name='..'))Then Exit;
+  If DirSub Then Write(DirName(Dir+Info.Name))
+            Else Write(DirName(Info.Name));
+  DirEol;
+  Exit;
+ End;
+ If DirWide or DirTwo Then Begin
+  If DirWide Then S:=DirName(Info.Name)
+   Else
+  Begin
+   If IsDir Then S:=PadRight('<DIR>',9)
+            Else Str(Info.Size:9,S);
+   S:=PadRight(DirName(Info.Name),13)+S+' '+DirDate(Info.Time);
+  End;
+   { les espaces de la colonne precedente seulement avant le nom suivant :
+     pas d'espaces en fin de ligne }
+  If DirCol>0Then Write('':DirPadN);
+  Write(S);
+  If DirWide Then DirPadN:=DirW-Length(S)
+             Else DirPadN:=Dir2W-Length(S);
+  If DirPadN<1Then DirPadN:=1;
+  Inc(DirCol);
+  If((DirWide)and(DirCol>=DirNW))or((DirTwo)and(DirCol>=2))Then Begin
+   DirCol:=0;
+   DirEol;
+  End;
+  Exit;
+ End;
+ If IsDir Then S:=PadRight('<DIR>',15)
+          Else Str(Info.Size:15,S);
+ Write(PadRight(DirName(Info.Name),13),S,' ',DirDate(Info.Time));
+ DirEol;
+End;
+
+{ sous-repertoires en attente de /S : une pile de noms sur le tas (le
+  runtime d'OS2PC ne fait qu'une recherche FindFirst a la fois : les noms
+  d'un repertoire sont releves avant de descendre dans le premier) }
+Type
+ PDirName=^String;
+Var
+ DirStk:Array[1..1024]of PDirName;
+ DirTop:Integer;
+
+Procedure DirPush(Const N:String);Begin
+ If DirTop>=1024 Then Exit;
+ Inc(DirTop);
+ GetMem(DirStk[DirTop],Length(N)+1);
+ DirStk[DirTop]^:=N;
+End;
+
+Function DirPop:String;Begin
+ DirPop:=DirStk[DirTop]^;
+ FreeMem(DirStk[DirTop],Length(DirStk[DirTop]^)+1);
+ Dec(DirTop);
+End;
+
+{ titre d'un repertoire de /S : sans la barre finale (sauf a la racine) }
+Function DirTitle(Const Dir:String):String;Begin
+ If(Length(Dir)>3)and(Dir[Length(Dir)]='\')Then DirTitle:=Copy(Dir,1,Length(Dir)-1)
+                                           Else DirTitle:=Dir;
+End;
+
+{ les fichiers de Dir (avec \ a la fin, ou vide) qui vont avec DirMask,
+  puis, avec /S, ses sous-repertoires }
+Procedure DirScan(Const Dir:String);
+Var
+ Info:SearchRec;
+ N,Base,K:LongInt;
+ Sub:String;
+ Tmp:PDirName;
+Begin
+ N:=0;
+ FindFirst(Dir+DirMask,AnyFile,Info);
+ While(DosError=0)and Not(DirStop)do Begin
+  If UserBreak Then Begin
+   DirStop:=True;
+   Break;
+  End;
+   { /S sans /B : titre du repertoire avant son premier fichier }
+  If(N=0)and(DirSub)and Not(DirBrief)Then Begin
+   Write(' R'#130'pertoire de ',DirTitle(Dir));
+   DirEol;
+   If Not DirStop Then DirEol;
+  End;
+  Inc(N);
+  DirEntry(Dir,Info);
+   { toutes les entrees sont comptees (comme avant) ; la taille d'un
+     repertoire (etendue du repertoire du CD) n'est plus ajoutee }
+  Inc(DirFiles);
+  If(Info.Attr and Directory)=0Then Inc(DirBytes,Info.Size);
+  FindNext(Info);
+ End;
+ FindClose(Info);
+ If(N>0)and Not(DirStop)Then Begin
+  If DirWide or DirTwo Then DirFlushRow;
+  If(DirSub)and Not(DirBrief)and Not(DirStop)Then DirEol;
+ End;
+ If Not(DirSub)or(DirStop)Then Exit;
+ Base:=DirTop;
+ FindFirst(Dir+'*.*',Directory,Info);
+ While DosError=0 do Begin
+  If((Info.Attr and Directory)=Directory)and(Info.Name<>'.')and(Info.Name<>'..')and(Info.Name<>'')Then
+   DirPush(Info.Name);
+  FindNext(Info);
+ End;
+ FindClose(Info);
+  { dans l'ordre trouve : la pile est lue a l'envers, d'ou l'echange }
+ K:=Base+1;N:=DirTop;
+ While K<N do Begin
+  Tmp:=DirStk[K];DirStk[K]:=DirStk[N];DirStk[N]:=Tmp;
+  Inc(K);Dec(N);
+ End;
+ While DirTop>Base do Begin
+  Sub:=Dir+DirPop+'\';
+  If Not DirStop Then DirScan(Sub);
+ End;
+End;
+
 Procedure DirCommand;
 Var
  P:Byte;
- Info:SearchRec;
- T:DateTime;
- Option:Set of (Pause,Subdirectory,Lower,Brief,Description);
- Column:Set Of (Double,Width);
- TotalNumFiles,TotalSize:LongInt;
- CurrParam,ShowDir,CurrLabel:String;
+ CurrParam,ShowDir,CurrLabel,Dir:String;
  CurrDrive:Char;
 Begin
- Option:=[];
- Column:=[];
+ DirBrief:=False;DirSub:=False;DirLower:=False;DirPause:=False;
+ DirWide:=False;DirTwo:=False;
  P:=0;
  ShowDir:='*.*';
  Repeat
@@ -1273,152 +1557,70 @@ Begin
     _English:Begin
      WriteLn('Purpose:  Display information about files and subdirectories.');
      WriteLn;
-     WriteLn('Format:   DIR [/?] [/2|/W] [/B] [/P] [path]');
+     WriteLn('Format:   DIR [/?] [/2|/W] [/B] [/L] [/P] [/S] [path]');
      Exit;
     End;
     Else Begin
-     WriteLn('DIR   Cette commande permet d''afficher le contenu d''un repertoire dans l''unit, de disque.');
+     WriteLn('DIR   Cette commande permet d''afficher le contenu d''un r'#130'pertoire dans l''unit'#130' de disque.');
      WriteLn;
      WriteLn('Syntaxe:');
      WriteLn;
-     WriteLn('DIR [/?] [/2|/W] [/B] [/P] [chemin]');
+     WriteLn('DIR [/?] [/2|/W] [/B] [/L] [/P] [/S] [chemin]');
      WriteLn;
      WriteLn(' /?   Ce parametre permet d''afficher l''aide sur cette commande');
      WriteLn(' /2   Ce parametre permet d''afficher sur 2 colonnes');
-     WriteLn(' /B   Ce parametre enleve l''ent^te et les d,tails de la fin');
+     WriteLn(' /B   Ce parametre n''affiche que les noms, un par ligne (sans en-t'#136'te ni r'#130'sum'#130')');
+     WriteLn(' /L   Ce parametre affiche les noms en minuscules');
      WriteLN(' /P   Ce parametre affiche une pause apres l''affichage d''une page pleine');
+     WriteLn(' /S   Ce parametre parcourt aussi les sous-r'#130'pertoires (/B /S : chemins complets)');
      WriteLn(' /W   Ce parametre affiche seulement les fichiers sur plein de colonnes');
      Exit;
     End;
    End;
   End
    Else
-  If CurrParam='/2'Then Include(Column,Double) Else
-  If(CurrParam='/B')or(CurrParam='/b')Then Include(Option,Brief) Else
-  If(CurrParam='/L')or(CurrParam='/l')Then Include(Option,Lower) Else
-  If(CurrParam='/P')or(CurrParam='/p')Then Include(Option,Pause) Else
-  If(CurrParam='/W')or(CurrParam='/w')Then Include(Column,Width)
-                   Else ShowDir:=CurrParam;
+  If CurrParam='/2'Then DirTwo:=True Else
+  If(CurrParam='/B')or(CurrParam='/b')Then DirBrief:=True Else
+  If(CurrParam='/L')or(CurrParam='/l')Then DirLower:=True Else
+  If(CurrParam='/P')or(CurrParam='/p')Then DirPause:=True Else
+  If(CurrParam='/S')or(CurrParam='/s')Then DirSub:=True Else
+  If(CurrParam='/W')or(CurrParam='/w')Then DirWide:=True Else
+   { une option inconnue (/A, /O... du CMD.EXE d'OS/2) est ignoree }
+  If CurrParam[1]<>'/'Then ShowDir:=CurrParam;
   If P>99Then Break;
  Until CurrParam='';
+  { /B l'emporte sur /W et /2 (comme CMD.EXE) ; /W sur /2 }
+ If DirBrief Then Begin DirWide:=False;DirTwo:=False;End;
+ If DirWide Then DirTwo:=False;
  { repertoire sans masque : son contenu }
  If IsDirPath(ShowDir)Then Begin
   If ShowDir[Length(ShowDir)]='\'Then ShowDir:=ShowDir+'*.*'
                                   Else ShowDir:=ShowDir+'\*.*';
  End;
+ Dir:=DirPart(ShowDir);
+ DirMask:=Copy(ShowDir,Length(Dir)+1,255);
+ If DirMask=''Then DirMask:='*.*';
+  { /S : chemins complets (titres et /B /S) }
+ If DirSub Then Begin
+  Dir:=FExpand(Dir+'X');
+  Dir:=DirPart(Dir);
+ End;
  CurrDrive:=Path2Drive(ShowDir);
- CurrLabel:=GetDiskLabel(Byte(CurrDrive)-64);
- P:=0;
+ DirRows:=0;DirStop:=False;DirCol:=0;DirFiles:=0;DirBytes:=0;DirTop:=0;
  KKbdCtl(11,1);
- FindFirst(ShowDir,AnyFile,Info);
- If(Width)in(Column)Then While DOSError=0 do Begin
-  If UserBreak Then Exit;
-  Write(PadRight(Info.Name,16));
-  FindNext(Info);
-  If(Pause)in(Option)Then Begin
-   Inc(P);
-   If P=Hi(WindMax)Then Begin
-    Write('Presse une touche pour continuer...');
-    If ReadKey=#27Then Exit;
-    WriteLn;
-    P:=0;
-   End;
-  End;
- End
-  Else
- If(Double)in(Column)Then While DOSError=0 do Begin
-  If UserBreak Then Exit;
-  Write(PadRight(Info.Name,13));
-  If Info.Attr and Directory=Directory Then Begin
-   If(Pipe)Then Write(PipeFile,PadRight('<DIR>',9))
-           Else Write(PadRight('<DIR>',9));
-  End
-   Else
-  Write(Info.Size:9);
-  UnpackTime(Info.Time,T);
-  If(Pipe)Then Begin
-   Write(PipeFile,' ',T.Year:4,'-',PadZeroLeft(T.Month,2),'-',
-         PadZeroLeft(T.Day,2),' ',T.Hour:2,':',PadZeroLeft(T.Min,2),' ');
-  End
-   Else
-  Begin
-   Write(' ',T.Year:4,'-',PadZeroLeft(T.Month,2),'-',PadZeroLeft(T.Day,2),' ',
-         T.Hour:2,':',PadZeroLeft(T.Min,2),' ');
-  End;
-  FindNext(Info);
-  If(Pause)in(Option)Then Begin
-   Inc(P);
-   If P=Hi(WindMax)Then Begin
-    Write('Presse une touche pour continuer...');
-    If ReadKey=#27Then Exit;
-    WriteLn;
-    P:=0;
-   End;
-  End;
- End
-  Else
- Begin
-  TotalNumFiles:=0;
-  TotalSize:=0;
-  If Not((Brief)in(Option))Then Begin
-   Inc(P,2);
-   If(Pipe)Then Begin
-    WriteLn(PipeFile,'Le volume de l''unite '+CurrDrive+' est '+CurrLabel);
-    WriteLn(PipeFile);
-   End
-    Else
-   Begin
-    WriteLn('Le volume de l''unite '+CurrDrive+' est '+CurrLabel);
-    WriteLn;
-   End;
-  End;
-  While DOSError=0 do Begin
-   If UserBreak Then Exit;
-   If(Pipe)Then Write(PipeFile,PadRight(Info.Name,13))
-           Else Write(PadRight(Info.Name,13));
-   If Info.Attr and Directory=Directory Then Begin
-    If(Pipe)Then Write(PipeFile,PadRight('<DIR>',15))
-            Else Write(PadRight('<DIR>',15));
-   End
-    Else
-   Begin
-    If(Pipe)Then Write(PipeFile,Info.Size:15)
-            Else Write(Info.Size:15);
-   End;
-   UnpackTime(Info.Time,T);
-   If(Pipe)Then Begin
-    WriteLn(PipeFile,' ',T.Year:4,'-',PadZeroLeft(T.Month,2),'-',
-            PadZeroLeft(T.Day,2),' ',T.Hour:2,':',PadZeroLeft(T.Min,2));
-   End
-    Else
-   Begin
-    WriteLn(' ',T.Year:4,'-',PadZeroLeft(T.Month,2),'-',
-            PadZeroLeft(T.Day,2),' ',T.Hour:2,':',PadZeroLeft(T.Min,2));
-   End;
-   Inc(TotalNumFiles);
-   Inc(TotalSize,Info.Size);
-   FindNext(Info);
-   If(Pause)in(Option)Then Begin
-    Inc(P);
-    If P=Hi(WindMax)Then Begin
-     Write('Presse une touche pour continuer...');
-     If ReadKey=#27Then Exit;
-     WriteLn;
-     P:=0;
-    End;
-   End;
-  End;
-  If Not((Brief)in(Option))Then Begin
-   If(Pipe)Then Begin
-    WriteLn(PipeFile,' Les ',TotalNumFiles,' fichier(s) utilisent ',TotalSize,' octet(s)');
-    WriteLn(PipeFile,DiskFree(Byte(CurrDrive)-64):10,' octet(s) de libre');
-   End
-    Else
-   Begin
-    WriteLn(' Les ',TotalNumFiles,' fichier(s) utilisent ',TotalSize,' octet(s)');
-    WriteLn(DiskFree(Byte(CurrDrive)-64):10,' octet(s) de libre');
-   End;
-  End;
+ If Not(DirBrief or DirWide or DirTwo)Then Begin
+  CurrLabel:=GetDiskLabel(Byte(CurrDrive)-64);
+  Write('Le volume de l''unite '+CurrDrive+' est '+CurrLabel);
+  DirEol;
+  If Not DirStop Then DirEol;
+ End;
+ If Not DirStop Then DirScan(Dir);
+ While DirTop>0 do DirPop;
+ If DirStop Then Exit;
+ If Not(DirBrief or DirWide or DirTwo)Then Begin
+  If DirSub Then WriteLn(' Total des fichiers :');
+  WriteLn(' Les ',DirFiles,' fichier(s) utilisent ',DirBytes,' octet(s)');
+  WriteLn(DiskFree(Byte(CurrDrive)-64):10,' octet(s) de libre');
  End;
 End;
 
@@ -1627,16 +1829,16 @@ Begin
  { elements du groupe : les fichiers sont trouves avant d'executer }
  ForN:=0;
  While SetS<>''do Begin
-  While(SetS<>'')and(SetS[1]in[' ',',',';',#9])do Delete(SetS,1,1);
+  While(SetS<>'')and(SetS[1]in CsSep)do Delete(SetS,1,1);
   If SetS=''Then Break;
   W:='';
-  While(SetS<>'')and Not(SetS[1]in[' ',',',';',#9])do Begin
+  While(SetS<>'')and Not(SetS[1]in CsSep)do Begin
    W:=W+SetS[1];
    Delete(SetS,1,1);
   End;
   If(Pos('*',W)>0)or(Pos('?',W)>0)Then Begin
    Dir:='';
-   For K:=1 to Length(W)do If W[K]in['\',':']Then Dir:=Copy(W,1,K);
+   For K:=1 to Length(W)do If W[K]in CsDirSep Then Dir:=Copy(W,1,K);
    FindFirst(W,AnyFile,Info);
    While(DosError=0)and(ForN<200)do Begin
     If(Info.Attr and(Directory or VolumeID))=0Then Begin
@@ -1711,7 +1913,7 @@ Begin
  If Copy(U,1,11)='ERRORLEVEL 'Then Begin
   S:=TrimL(Copy(S,12,255));
   W:='';
-  While(S<>'')and(S[1]in['0'..'9'])do Begin
+  While(S<>'')and(S[1]in CsDigit)do Begin
    W:=W+S[1];
    Delete(S,1,1);
   End;
@@ -1820,7 +2022,7 @@ Begin
  If InCmd=0Then Exit;
  While(S<>'')and(S[1]=':')do Delete(S,1,1);
  K:=1;
- While(K<=Length(S))and Not(S[K]in[' ',#9,'+','=',',',';'])do Inc(K);
+ While(K<=Length(S))and Not(S[K]in CsLblEnd)do Inc(K);
  S:=StrToUpper(Copy(S,1,K-1));
  If S=''Then Begin
   SyntaxError;
@@ -2222,7 +2424,8 @@ Begin
   Else
  Begin
   GetTime(Hour,Minute,Second,CentSec);
-  WriteLn('L''heure actuelle est ',Hour:2,':',PadZeroLeft(Minute,2),':',PadZeroLeft(Second,2),',',CentSec);
+   { demande 236 : centiemes sur deux chiffres (16:32:19,08 et non 19,8) }
+  WriteLn('L''heure actuelle est ',Hour:2,':',PadZeroLeft(Minute,2),':',PadZeroLeft(Second,2),',',PadZeroLeft(CentSec,2));
  End;
 End;
 
@@ -2269,12 +2472,25 @@ Begin
  Until CurrParam='';
 End;
 
+{ demande 236 : TYPE lit le fichier par blocs de 8 Ko (BlockRead) et les
+  ecrit par morceaux de 255 caracteres, au lieu d'une ligne a la fois
+  (ReadLn lisait caractere par caractere, puis WriteLn et le test de
+  Ctrl+C a chaque ligne) ; une ligne de plus de 254 caracteres n'est plus
+  coupee ; la lecture s'arrete a Ctrl+Z (fin de texte, comme avant) }
+Const
+ TypeBufSize=8192;
+Type
+ TTypeBuf=Array[0..TypeBufSize-1]of Char;
+
 Procedure TypeCommand;
 Var
  P:Byte;
  Err:Word;
- Handle:Text;
- CurrParam,CurrLine:String;
+ Handle:File;
+ CurrParam,Chunk:String;
+ Buf:^TTypeBuf;
+ N,I,L,Got:LongInt;
+ Stop:Boolean;
 Begin
  P:=0;
  Repeat
@@ -2307,7 +2523,7 @@ Begin
   End;
   If CurrParam<>''Then Begin
    Assign(Handle,CurrParam);
-   {$I-}Reset(Handle);{$I+}
+   {$I-}Reset(Handle,1);{$I+}
    Err:=IOResult;
    If Err<>0Then Begin
     WriteLn('Nom du fichier : "',CurrParam,'"');
@@ -2315,15 +2531,29 @@ Begin
     Exit;
    End;
    KKbdCtl(11,1);
-   While NOT EOF(Handle)do Begin
-    If UserBreak Then Begin
-     Close(Handle);
-     Exit;
+   GetMem(Buf,TypeBufSize);
+   Stop:=False;
+   Repeat
+    If UserBreak Then Break;
+    {$I-}BlockRead(Handle,Buf^,TypeBufSize,Got);{$I+}
+    If IOResult<>0Then Got:=0;
+    N:=Got;
+    For I:=0 to N-1 do If Buf^[I]=#26 Then Begin
+     N:=I;
+     Stop:=True;
+     Break;
     End;
-    ReadLn(Handle,CurrLine);
-    If(Pipe)Then WriteLn(PipeFile,CurrLine)
-            Else WriteLn(CurrLine);
-   End;
+    I:=0;
+    While I<N do Begin
+     L:=N-I;
+     If L>250 Then L:=250;
+     Chunk[0]:=Chr(L);
+     Move(Buf^[I],Chunk[1],L);
+     Write(Chunk);
+     Inc(I,L);
+    End;
+   Until(Got<TypeBufSize)or(Stop);
+   FreeMem(Buf,TypeBufSize);
    Close(Handle);
   End;
   If P>9Then Break;
@@ -2626,7 +2856,7 @@ Begin
   Else
  If S='OFF'Then PutEnv('DUMPPROCESS','')
   Else
- If(S[1]in['A'..'Z'])and((Length(S)=1)or((Length(S)=2)and(S[2]=':')))Then
+ If(S[1]in CsUpper)and((Length(S)=1)or((Length(S)=2)and(S[2]=':')))Then
   PutEnv('DUMPPROCESS',S[1])
  Else WriteLn('SYS1721: Unit'#130' non valable : ',S);
 End;
@@ -2706,13 +2936,22 @@ Var
 Begin
  R:='';I:=1;
  While I<=Length(L)do Begin
+   { demande 236 : le texte sans % est recopie d'un bloc (et non
+     caractere par caractere) }
+  If L[I]<>'%'Then Begin
+   K:=I;
+   While(K<=Length(L))and(L[K]<>'%')do Inc(K);
+   R:=R+Copy(L,I,K-I);
+   I:=K;
+   Continue;
+  End;
   If(L[I]='%')and(I<Length(L))Then Begin
    If L[I+1]='%'Then Begin
     R:=R+'%';
     Inc(I,2);
     Continue;
    End;
-   If L[I+1]in['0'..'9']Then Begin
+   If L[I+1]in CsDigit Then Begin
     R:=R+BatArg(Ord(L[I+1])-48);
     Inc(I,2);
     Continue;
@@ -2741,9 +2980,14 @@ Var
  R,V:String;
  I,K:Integer;
 Begin
+  { demande 236 : sans % (presque toujours), la ligne telle quelle }
+ If Pos('%',L)=0Then Begin
+  EnvSubst:=L;
+  Exit;
+ End;
  R:='';I:=1;
  While I<=Length(L)do Begin
-  If(L[I]='%')and(I<Length(L))and Not(L[I+1]in['%','0'..'9',' '])Then Begin
+  If(L[I]='%')and(I<Length(L))and Not(L[I+1]in CsEnvNo)Then Begin
    K:=I+1;
    While(K<=Length(L))and(L[K]<>'%')and(L[K]<>' ')do Inc(K);
    If(K<=Length(L))and(L[K]='%')Then Begin
@@ -2793,6 +3037,18 @@ End;
   alias valent pour l'interpreteur courant ; un CMD enfant repart des
   alias predefinis et du fichier.
   UNALIAS [/Q] [/R fichier...] nom... | * : supprimer des alias.
+  Demande 236 : alias de touches (comme 4DOS). Un nom qui commence par @
+  est une touche de fonction de l'invite : @F1 a @F12, @Alt-F5,
+  @Ctrl-F5, @Shift-F5 (aussi ecrits Alt+F5, Maj-F5...). ALIAS @F5=texte :
+  la touche insere le texte au curseur, comme s'il etait tape ; ALIAS
+  @@F5=commande : la touche execute la commande tout de suite (sans
+  Entree), puis la ligne qui etait tapee revient. Les noms sont ranges
+  sous une forme unique (@F5, @@Alt-F5...) ; @F5 et @@F5 sont la meme
+  touche (definir l'un retire l'autre). L'editeur de ligne est celui du
+  noyau (ReadLine, en Fenetre OS/2 comme en plein ecran) : KeySync lui
+  passe les touches par KrnTaskCtl 125 apres chaque ALIAS, UNALIAS et au
+  demarrage ; elles ne valent qu'a l'invite de ce CMD (completion par
+  Tab, KrnTaskCtl 124), pas dans les programmes qu'il lance.
   HISTORY [/A commande] [/F] [/P] [/R fichier] : l'historique est celui de
   l'editeur de ligne du noyau (fleches haut et bas, 64 lignes, une ligne
   egale a la precedente n'est gardee qu'une fois), lu, complete et vide
@@ -2841,11 +3097,45 @@ Begin
  WriteLn(S);
 End;
 
+{ demande 236 : nom d'alias de touche (@F5, @@F5, @Alt-F5, @Ctrl-F5,
+  @Shift-F5...) -> numero de la touche pour le noyau (1 a 12 : F1 a F12,
+  +12 Maj, +24 Ctrl, +36 Alt ; +256 : @@, executer tout de suite) et
+  forme unique du nom dans Canon ; 0 si ce n'est pas une touche connue }
+Function KeyAliasCode(N:String;Var Canon:String):Integer;
+Var
+ R,MS:String;
+ Ex:Boolean;
+ M,F,E:Integer;
+Begin
+ KeyAliasCode:=0;
+ Canon:=N;
+ If(N='')or(N[1]<>'@')Then Exit;
+ R:=StrToUpper(Copy(N,2,255));
+ Ex:=(R<>'')and(R[1]='@');
+ If Ex Then Delete(R,1,1);
+ M:=0;MS:='';
+ If(Copy(R,1,4)='ALT-')or(Copy(R,1,4)='ALT+')Then Begin M:=3;MS:='Alt-';Delete(R,1,4);End Else
+ If(Copy(R,1,5)='CTRL-')or(Copy(R,1,5)='CTRL+')Then Begin M:=2;MS:='Ctrl-';Delete(R,1,5);End Else
+ If(Copy(R,1,4)='CTL-')or(Copy(R,1,4)='CTL+')Then Begin M:=2;MS:='Ctrl-';Delete(R,1,4);End Else
+ If(Copy(R,1,6)='SHIFT-')or(Copy(R,1,6)='SHIFT+')Then Begin M:=1;MS:='Shift-';Delete(R,1,6);End Else
+ If(Copy(R,1,4)='MAJ-')or(Copy(R,1,4)='MAJ+')Then Begin M:=1;MS:='Shift-';Delete(R,1,4);End;
+ If(Length(R)<2)or(Length(R)>3)or(R[1]<>'F')Then Exit;
+ Val(Copy(R,2,2),F,E);
+ If(E<>0)or(F<1)or(F>12)Then Exit;
+ Canon:='@'+MS+'F'+Copy(R,2,2);
+ If Ex Then Canon:='@'+Canon;
+ F:=F+12*M;
+ If Ex Then F:=F+256;
+ KeyAliasCode:=F;
+End;
+
 Function AliasFind(N:String):Integer;
 Var
  I:Integer;
+ C:String;
 Begin
  AliasFind:=0;
+ If(N<>'')and(N[1]='@')and(KeyAliasCode(N,C)<>0)Then N:=C;
  N:=StrToUpper(N);
  For I:=1 to AliasN do If StrToUpper(AliasName[I])=N Then Begin
   AliasFind:=I;
@@ -2862,7 +3152,7 @@ Begin
  AliasNameOk:=False;
  If(N='')or(Length(N)>40)or(N[1]='*')Then Exit;
  For I:=1 to Length(N)do
-  If N[I]in[' ',#9,'=','<','>','|','"','/','&','%','^','`']Then Exit;
+  If N[I]in CsAliasBad Then Exit;
  AliasNameOk:=True;
 End;
 
@@ -2884,11 +3174,22 @@ End;
 Function AliasSet(N,V:String):Boolean;
 Var
  I,K:Integer;
+ C:String;
 Begin
  AliasSet:=False;
  If Not AliasNameOk(N)Then Begin
   WriteLn('Nom d''alias invalide : ',N);
   Exit;
+ End;
+  { demande 236 : alias de touche ; @F5 et @@F5 sont la meme touche }
+ If N[1]='@'Then Begin
+  If KeyAliasCode(N,C)=0Then Begin
+   WriteLn('Touche inconnue : ',N,' (@F1 '#133' @F12, @Alt-F1, @Ctrl-F1, @Shift-F1)');
+   Exit;
+  End;
+  N:=C;
+  If Copy(C,1,2)='@@'Then AliasDel(Copy(C,2,255))
+                     Else AliasDel('@'+C);
  End;
  K:=AliasFind(N);
  If K>0 Then Begin
@@ -2921,7 +3222,7 @@ Var
 Begin
  L:=TrimR(TrimL(L));
  K:=1;
- While(K<=Length(L))and Not(L[K]in[' ',#9,'='])do Inc(K);
+ While(K<=Length(L))and Not(L[K]in CsBlankEq)do Inc(K);
  N:=Copy(L,1,K-1);
  L:=TrimL(Copy(L,K,255));
  HasEq:=False;
@@ -2935,7 +3236,7 @@ End;
 
 { ligne de commentaire d'un fichier d'alias ou d'historique }
 Function ListComment(L:String):Boolean;Begin
- ListComment:=(L='')or(L[1]in[';','#'])or(Copy(L,1,2)='::')or
+ ListComment:=(L='')or(L[1]in CsComment)or(Copy(L,1,2)='::')or
               (StrToUpper(L)='REM')or(StrToUpper(Copy(L,1,4))='REM ');
 End;
 
@@ -2966,6 +3267,23 @@ Begin
  AliasLoad:=True;
 End;
 
+{ demande 236 : passer les alias de touches a l'editeur de ligne du noyau
+  (KrnTaskCtl 125 ; -1 : retirer ceux de ce processus) }
+Procedure KeySync;
+Var
+ I,K:Integer;
+ C,T:String;
+Begin
+ KTaskCtl(125,-1,0,0);
+ For I:=1 to AliasN do If(AliasName[I]<>'')and(AliasName[I][1]='@')Then Begin
+  K:=KeyAliasCode(AliasName[I],C);
+  If K=0Then Continue;
+  T:=AliasVal[I]+#0;
+  If KTaskCtl(125,K and 255,LongInt(@T[1]),Ord(K>255))=0Then
+   WriteLn('Trop d''alias de touches : ',AliasName[I]);
+ End;
+End;
+
 { alias predefinis (chaque cible est un programme du CD ; aucun ne masque
   une commande) puis fichier d'alias de l'utilisateur }
 Procedure AliasInit;
@@ -2980,6 +3298,7 @@ Begin
  F:=GetEnv('ALIASFILE');
  If F=''Then F:='C:\ALIAS.LST';
  If FileExist(F)Then AliasLoad(F,False,True);
+ KeySync;
 End;
 
 { S commence-t-il par un alias ? E : la commande obtenue, N : le nom }
@@ -2995,9 +3314,9 @@ Begin
  T:=TrimL(S);
  If(T='')or(AliasN=0)Then Exit;
  K:=1;
- While(K<=Length(T))and Not(T[K]in[' ',#9,'/','<','>','|','"'])do Inc(K);
+ While(K<=Length(T))and Not(T[K]in CsAliasEnd)do Inc(K);
  N:=Copy(T,1,K-1);
- If N=''Then Exit;
+ If(N='')or(N[1]='@')Then Exit;
  I:=AliasFind(N);
  If I=0Then Exit;
   { pas de remplacement d'un alias dans sa propre valeur }
@@ -3008,17 +3327,17 @@ Begin
  Q:=False;K:=1;
  While K<=Length(Rest)do Begin
   If Rest[K]='"'Then Q:=Not Q Else
-  If Not(Q)and(Rest[K]in['<','>','|'])Then Break;
+  If Not(Q)and(Rest[K]in CsRedir)Then Break;
   Inc(K);
  End;
  Args:=Copy(Rest,1,K-1);
  Tail:=Copy(Rest,K,255);
  Tok[0]:=N;NT:=0;K:=1;
  While K<=Length(Args)do Begin
-  While(K<=Length(Args))and(Args[K]in[' ',#9])do Inc(K);
+  While(K<=Length(Args))and(Args[K]in CsBlank)do Inc(K);
   If K>Length(Args)Then Break;
   W:='';Q:=False;
-  While(K<=Length(Args))and((Q)or Not(Args[K]in[' ',#9]))do Begin
+  While(K<=Length(Args))and((Q)or Not(Args[K]in CsBlank))do Begin
    If Args[K]='"'Then Q:=Not Q;
    W:=W+Args[K];
    Inc(K);
@@ -3036,7 +3355,7 @@ Begin
     Inc(K,2);
     Continue;
    End;
-   If V[K+1]in['&','*']Then Begin
+   If V[K+1]in CsAmpStar Then Begin
     For I:=1 to NT do Begin
      If I>1 Then R:=R+' ';
      R:=R+Tok[I];
@@ -3045,7 +3364,7 @@ Begin
     Inc(K,2);
     Continue;
    End;
-   If V[K+1]in['0'..'9']Then Begin
+   If V[K+1]in CsDigit Then Begin
     D:=Ord(V[K+1])-48;
     If(K+2<=Length(V))and(V[K+2]='&')Then Begin
      For I:=D to NT do Begin
@@ -3086,8 +3405,8 @@ End;
   &, && et || comme les guillemets) }
 Function AliasLine(L:String):Boolean;Begin
  L:=TrimL(L);
- If(L<>'')and(L[1]in['*','@'])Then L:=Copy(L,2,255);
- AliasLine:=(StrToUpper(Copy(L,1,5))='ALIAS')and((Length(L)=5)or(L[6]in[' ',#9,'/']));
+ If(L<>'')and(L[1]in CsStarAt)Then L:=Copy(L,2,255);
+ AliasLine:=(StrToUpper(Copy(L,1,5))='ALIAS')and((Length(L)=5)or(L[6]in CsBlankSl));
 End;
 
 { une commande d'une ligne (entre &, && et ||) : un alias en tete est
@@ -3110,7 +3429,7 @@ Begin
  RunCommand;
 End;
 
-Procedure AliasCommand;
+Procedure AliasCommand0;
 Var
  P,N,V:String;
  Pause,Loaded,HasEq:Boolean;
@@ -3133,12 +3452,14 @@ Begin
   WriteLn('*nom ex'#130'cute la commande nom sans alias. Alias pr'#130'd'#130'finis : EXCEL=EXCELSIO,');
   WriteLn('WORD=WORDIUM, ..=CD .., ...=CD ..\.. ; fichier lu au d'#130'marrage : %ALIASFILE%,');
   WriteLn('sinon C:\ALIAS.LST (ALIAS > C:\ALIAS.LST garde les alias de la session).');
+  WriteLn('Alias de touches : ALIAS @F5=texte ins'#138're le texte '#133' l''invite, ALIAS @@F5=commande');
+  WriteLn('l''ex'#130'cute sans Entr'#130'e (@F1 '#133' @F12, @Alt-F5, @Ctrl-F5, @Shift-F5).');
   Exit;
  End;
  Pause:=False;Loaded:=False;
  While(Length(P)>=2)and(P[1]='/')do Begin
   C:=UpCase(P[2]);
-  If(Length(P)>2)and Not(P[3]in[' ',#9,'/'])Then C:='-';
+  If(Length(P)>2)and Not(P[3]in CsBlankSl)Then C:='-';
   Case C of
    'P':Begin
     Pause:=True;
@@ -3167,7 +3488,7 @@ Begin
    End;
    Else Begin
     K:=1;
-    While(K<=Length(P))and Not(P[K]in[' ',#9])do Inc(K);
+    While(K<=Length(P))and Not(P[K]in CsBlank)do Inc(K);
     WriteLn('Le parametre suivant est invalide : ',Copy(P,1,K-1));
     ErrorLevel:=1;Inc(LevelSet);
     Exit;
@@ -3207,7 +3528,7 @@ Begin
  End;
 End;
 
-Procedure UnaliasCommand;
+Procedure UnaliasCommand0;
 Var
  P,N:String;
  Quiet,Done:Boolean;
@@ -3229,7 +3550,7 @@ Begin
  Quiet:=False;Done:=False;
  While(Length(P)>=2)and(P[1]='/')do Begin
   C:=UpCase(P[2]);
-  If(Length(P)>2)and Not(P[3]in[' ',#9,'/'])Then C:='-';
+  If(Length(P)>2)and Not(P[3]in CsBlankSl)Then C:='-';
   Case C of
    'Q':Begin
     Quiet:=True;
@@ -3252,7 +3573,7 @@ Begin
    End;
    Else Begin
     K:=1;
-    While(K<=Length(P))and Not(P[K]in[' ',#9])do Inc(K);
+    While(K<=Length(P))and Not(P[K]in CsBlank)do Inc(K);
     WriteLn('Le parametre suivant est invalide : ',Copy(P,1,K-1));
     ErrorLevel:=1;Inc(LevelSet);
     Exit;
@@ -3281,6 +3602,18 @@ Begin
   End;
   Inc(I);
  Until False;
+End;
+
+{ demande 236 : apres ALIAS et UNALIAS, les alias de touches sont passes
+  au noyau }
+Procedure AliasCommand;Begin
+ AliasCommand0;
+ KeySync;
+End;
+
+Procedure UnaliasCommand;Begin
+ UnaliasCommand0;
+ KeySync;
 End;
 
 { ligne I (0 = la plus ancienne) de l'historique du noyau }
@@ -3341,7 +3674,7 @@ Begin
  Pause:=False;Act:=False;
  While(Length(P)>=2)and(P[1]='/')do Begin
   C:=UpCase(P[2]);
-  If(Length(P)>2)and Not(P[3]in[' ',#9,'/'])Then C:='-';
+  If(Length(P)>2)and Not(P[3]in CsBlankSl)Then C:='-';
   Case C of
    'P':Begin
     Pause:=True;
@@ -3381,7 +3714,7 @@ Begin
      Inc(K);
     End
      Else
-    While(K<=Length(P))and Not(P[K]in[' ',#9])do Inc(K);
+    While(K<=Length(P))and Not(P[K]in CsBlank)do Inc(K);
     P:=TrimL(Copy(P,K,255));
     Assign(T,F);
     {$I-}Reset(T);{$I+}
@@ -3400,7 +3733,7 @@ Begin
    End;
    Else Begin
     K:=1;
-    While(K<=Length(P))and Not(P[K]in[' ',#9])do Inc(K);
+    While(K<=Length(P))and Not(P[K]in CsBlank)do Inc(K);
     WriteLn('Le parametre suivant est invalide : ',Copy(P,1,K-1));
     ErrorLevel:=1;Inc(LevelSet);
     Exit;
@@ -3443,7 +3776,7 @@ Begin
  While I<=Length(L)do Begin
   If(L[I]='"')or((BQ)and(L[I]='`'))Then Q:=Not Q Else
   If(BQ)and(L[I]='%')and(I<Length(L))and(L[I+1]='&')Then Inc(I) Else
-  If(BQ)and(L[I]='%')and(I+1<Length(L))and(L[I+1]in['0'..'9'])and(L[I+2]='&')Then Inc(I,2) Else
+  If(BQ)and(L[I]='%')and(I+1<Length(L))and(L[I+1]in CsDigit)and(L[I+2]='&')Then Inc(I,2) Else
   If(Not Q)and(L[I]='^')and(I<Length(L))and(L[I+1]='&')Then Begin
     { ^& : a ecrire tel quel (sans le ^) }
    Any:=True;
@@ -3473,7 +3806,7 @@ Begin
    Inc(I);
   End
    Else
-  If(BQ)and(L[I]='%')and(I+1<Length(L))and(L[I+1]in['0'..'9'])and(L[I+2]='&')Then Begin
+  If(BQ)and(L[I]='%')and(I+1<Length(L))and(L[I+1]in CsDigit)and(L[I+2]='&')Then Begin
    Seg:=Seg+Copy(L,I,3);
    Inc(I,2);
   End
@@ -3873,7 +4206,7 @@ Const
   'Compter les lignes, les mots et les octets',
   'T'#130'l'#130'charger un fichier par HTTP ou HTTPS',
   'Copier des fichiers et des sous-r'#130'pertoires',
-  'Copier une disquette par un fichier image'));
+  'Copier une disquette par un fichier image');
 
 Var
  HelpRows:Integer;
@@ -4194,7 +4527,7 @@ Begin
     If(L<>'')and(L[1]=':')Then Begin
      L:=TrimL(Copy(L,2,255));
      K:=1;
-     While(K<=Length(L))and Not(L[K]in[' ',#9,'+','=',',',';'])do Inc(K);
+     While(K<=Length(L))and Not(L[K]in CsLblEnd)do Inc(K);
      If Copy(StrToUpper(Copy(L,1,K-1)),1,8)=Copy(U,1,8)Then Begin
       Found:=True;
       Break;
@@ -4213,10 +4546,28 @@ Begin
  Dec(InCmd);
 End;
 
+{ demande 236 : rang de la commande interne C dans CommandList (-1 : ce
+  n'en est pas une) ; la longueur et la premiere lettre ecartent presque
+  toutes les entrees sans comparer les chaines }
+Function CmdIndex(Const C:String):LongInt;
+Var
+ I:LongInt;
+Begin
+ CmdIndex:=-1;
+ If(C='')or(Length(C)>11)Then Exit;
+ For I:=Low(CommandList) to High(CommandList) do
+  If(Length(CommandList[I])=Length(C))and(CommandList[I][1]=C[1])Then
+   If CommandList[I]=C Then Begin
+    CmdIndex:=I;
+    Exit;
+   End;
+End;
+
 Procedure RunCommand;
 Label
  Restart;
 Var
+ CmdK:LongInt;         { rang de la commande interne (CmdIndex) }
  LastEcho:Boolean;
  FileBat:Text;
  OY:Byte;
@@ -4237,7 +4588,7 @@ Begin
     restait et donnait "Programme introuvable") }
  If TrimR(TrimL(CmdStr))=''Then Exit;
   { Change d'unit, de disque A:, B:, C:, D:,... }
- If(Length(CmdStr)=2)and(CmdStr[2]=':')and(CmdStr[1]in['A'..'Z','a'..'z'])Then Begin
+ If(Length(CmdStr)=2)and(CmdStr[2]=':')and(CmdStr[1]in CsLetter)Then Begin
   {$I-}GetDir(Ord(UpCase(CmdStr[1]))-64,PipeS);
   If PipeS<>''Then ChDir(PipeS)
               Else ChDir(CmdStr+'\');{$I+}
@@ -4281,6 +4632,7 @@ Restart:
  End;
  If(CurIn<>'')and(StrToUpper(CurrCommand)<>'MORE')Then StdInOpen(CurIn,InF,InOpen);
  CommandFound:=False;
+ CmdK:=CmdIndex(CurrCommand);
  For J:=Low(CommandList) to High(CommandList) do Begin
   If(CurIn<>'')and(StrToUpper(CurrCommand)='MORE')Then Begin
     { MORE interne : affiche le tube page par page }
@@ -4310,7 +4662,7 @@ Restart:
    Break;
   End
    Else
-  If CurrCommand=CommandList[J]Then Begin
+  If J=CmdK Then Begin
    Case(J)of
     0:BreakCommand;
     1:CallCommand;

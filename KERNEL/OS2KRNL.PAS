@@ -144,6 +144,7 @@ Const
   MaxFiles      = 128;
   MaxFinds      = 64;
   MaxProcs      = 64;
+  MaxKa         = 48;    { alias de touches de CMD.EXE (KrnTaskCtl 125) }
   MaxTasks      = 128;         { taches (fils d'execution) ; la 0 est le noyau }
   MaxSess       = 16;          { sessions (ecran et clavier) }
   MaxPBlk       = 2304;        { blocs de memoire physique des processus }
@@ -356,6 +357,15 @@ Var
   HistLast         : String[127];   { derniere ligne (F3, meme KEYS OFF) }
   KbdLastXt        : LongInt;       { etat des touches de la derniere touche
                                       rendue par GetKey (Maj+Tab) }
+  { demande 236 : alias de touches de CMD.EXE (ALIAS @F5=texte, facon
+    4DOS ; KrnTaskCtl 125) : processus (indice et PID unique), touche
+    (1 a 12 : F1 a F12, +12 Maj, +24 Ctrl, +36 Alt ; +256 : executer tout
+    de suite, @@) et texte ; ligne tapee gardee par un @@ (rendue a la
+    ligne suivante du meme processus) }
+  KaPid, KaSer, KaKey : Array[0..MaxKa - 1] Of LongInt;
+  KaText           : Array[0..MaxKa - 1] Of String[250];
+  KaPend           : String[250];
+  KaPendSer        : LongInt;
   LineBuf          : String;
   LinePos          : LongInt;       { prochain caractere a rendre par ReadFile }
   LineReady        : Boolean;
@@ -385,6 +395,8 @@ Var
   Files            : Array[0..MaxFiles - 1] Of TOpenFile;
   Finds            : Array[0..MaxFinds - 1] Of TFind;
   RamFiles         : Array[0..MaxRamFiles - 1] Of TRamFile;
+  RamTop           : LongInt;       { demande 236 : cases 0 a RamTop - 1
+                                      seules occupees un jour (RamNew) }
   LastError        : LongInt;
 
   { Processus }
@@ -588,22 +600,20 @@ Begin
   end;
 End;
 
-{ Chaine ASCIIZ (adresse lineaire) -> chaine Pascal }
+{ Chaine ASCIIZ (adresse lineaire) -> chaine Pascal. Demande 236 : la
+  longueur est cherchee d'abord, puis les octets sont recopies d'un bloc
+  (MoveMem) ; avant, chaque caractere passait par une concatenation de
+  chaines du runtime (S := S + Chr(C)), et PStr etait le premier poste du
+  noyau pendant un fichier de commandes de CMD.EXE (variables
+  d'environnement, noms de fichiers) }
 Function PStr(A : LongInt) : String;
-Var S : String; N : LongInt; C : LongInt;
+Var S : String; N : LongInt;
 Begin
-  S := '';
+  N := 0;
   If A <> 0 Then
-  Begin
-    N := 0;
-    C := Mem[0:A];
-    While (C <> 0) And (N < 255) Do
-    Begin
-      S := S + Chr(C);
-      Inc(N);
-      C := Mem[0:A + N];
-    End;
-  End;
+    While (N < 254) And (Mem[0:A + N] <> 0) Do Inc(N);   { 254 : comme le runtime }
+  S[0] := Chr(N);
+  If N > 0 Then MoveMem(A, LongInt(@S[1]), N);
   PStr := S;
 End;
 
@@ -2748,6 +2758,8 @@ Begin
   KbdDeadN := 0; KbdDeadCh := 0; KbdDeadOut := 0;
   KbdTypematic := $010B;               { 500 ms, 10,9 car./s (BIOS) }
   HistOn := True; HistLast := '';
+  For N := 0 To MaxKa - 1 Do KaPid[N] := -1;
+  KaPend := ''; KaPendSer := 0;
   KbdHead := 0; KbdTail := 0;
   KbdState := 0; KbdMode := 0; KbdE1 := 0;
   KbdMonOn := False; KbdMonPid := 0; MonKHead := 0; MonKTail := 0;
@@ -2806,6 +2818,102 @@ Begin
   Inc(HistCount);
 End;
 
+{ Demande 236 : alias de touches de CMD.EXE (ALIAS @F5=texte, @@F5=
+  commande executee tout de suite, @Alt-F5, @Ctrl-F5, @Shift-F5 ; comme
+  4DOS). CMD inscrit ses touches par KrnTaskCtl 125 ; ReadLine les
+  reconnait seulement pour un processus qui a la completion par Tab
+  (l'invite de CMD, KrnTaskCtl 124). Une case vaut tant que son processus
+  vit (meme indice et meme PID unique) : celles d'un processus termine
+  sont reprises. }
+Function KaLive(I : LongInt) : Boolean;
+Begin
+  KaLive := (KaPid[I] >= 0) And (KaPid[I] < MaxProcs) And Procs[KaPid[I]].Used And
+            (Procs[KaPid[I]].Serial = KaSer[I]);
+End;
+
+{ touche de fonction -> numero d'alias de touche (0 : autre touche). Plein
+  ecran : code de balayage brut (3Bh-44h, 57h, 58h) et etat des touches
+  dans Xt (1/2 Maj, 4 Ctrl, 8 Alt) ; fenetre OS/2 : de meme (PMVIOP rend
+  le code brut et l'etat) ; codes etendus du BIOS (54h-71h, 85h-8Ch)
+  acceptes aussi }
+Function KaKeyOf(Sc, Xt : LongInt) : LongInt;
+Var N, M : LongInt;
+Begin
+  N := 0; M := -1;
+  Case Sc Of
+    $3B..$44 : N := Sc - $3A;
+    $57 : N := 11;
+    $58 : N := 12;
+    $54..$5D : Begin N := Sc - $53; M := 1; End;
+    $5E..$67 : Begin N := Sc - $5D; M := 2; End;
+    $68..$71 : Begin N := Sc - $67; M := 3; End;
+    $85, $86 : Begin N := Sc - $85 + 11; M := 0; End;
+    $87, $88 : Begin N := Sc - $87 + 11; M := 1; End;
+    $89, $8A : Begin N := Sc - $89 + 11; M := 2; End;
+    $8B, $8C : Begin N := Sc - $8B + 11; M := 3; End;
+  End;
+  If (N > 0) And (M < 0) Then
+  Begin
+    If (Xt And 8) <> 0 Then M := 3
+    Else If (Xt And 4) <> 0 Then M := 2
+    Else If (Xt And 3) <> 0 Then M := 1
+    Else M := 0;
+  End;
+  If N > 0 Then KaKeyOf := N + 12 * M Else KaKeyOf := 0;
+End;
+
+{ case de la touche K (1 a 48) du processus courant, ou -1 }
+Function KaFind(K : LongInt) : LongInt;
+Var I : LongInt;
+Begin
+  KaFind := -1;
+  If (K <= 0) Or (CurProc < 0) Then Exit;
+  For I := 0 To MaxKa - 1 Do
+    If (KaPid[I] = CurProc) And ((KaKey[I] And 255) = K) And KaLive(I) Then
+    Begin
+      KaFind := I;
+      Exit;
+    End;
+End;
+
+{ KrnTaskCtl 125 : P1 = touche (1 a 48), P2 = texte ASCIIZ (0 : retirer
+  la touche), P3 bit 0 = executer tout de suite (@@) ; P1 = -1 : retirer
+  toutes les touches du processus courant. Rend 1, ou 0 (table pleine) }
+Function KaSet(K, PText, Flags : LongInt) : LongInt;
+Var I, F : LongInt;
+Begin
+  KaSet := 0;
+  If CurProc < 0 Then Exit;
+  If K = -1 Then
+  Begin
+    For I := 0 To MaxKa - 1 Do
+      If KaPid[I] = CurProc Then KaPid[I] := -1;
+    KaSet := 1;
+    Exit;
+  End;
+  If (K < 1) Or (K > 48) Then Exit;
+  I := KaFind(K);
+  If PText = 0 Then
+  Begin
+    If I >= 0 Then KaPid[I] := -1;
+    KaSet := 1;
+    Exit;
+  End;
+  If I < 0 Then
+  Begin
+    F := 0;
+    While (F < MaxKa) And KaLive(F) Do Inc(F);
+    If F >= MaxKa Then Exit;
+    I := F;
+  End;
+  KaPid[I] := CurProc;
+  KaSer[I] := Procs[CurProc].Serial;
+  KaKey[I] := K;
+  If (Flags And 1) <> 0 Then KaKey[I] := K + 256;
+  KaText[I] := Copy(PStr(PText), 1, 250);
+  KaSet := 1;
+End;
+
 { Completion par Tab : partie 11 (apres FindClose) }
 Function TabNext(Dir, Pfx, Cur : String; Back : Boolean; Var IsD : Boolean; Var N : LongInt) : String; Forward;
 
@@ -2823,11 +2931,16 @@ Function TabNext(Dir, Pfx, Cur : String; Back : Boolean; Var IsD : Boolean; Var 
   guillemets. Quand il n'y a qu'un nom, le Tab suivant repart du mot
   (un repertoire complete : son contenu). Toute autre touche arrete le
   defilement. Le texte apres le curseur est garde. Sans KrnTaskCtl 124,
-  Tab est ignore comme avant. }
+  Tab est ignore comme avant.
+  Demande 236 : pour ce meme processus, une touche de fonction inscrite
+  par ALIAS @F5=texte (KaSet) insere son texte au curseur ; avec @@F5, le
+  texte remplace la ligne et part tout de suite (comme Entree, sans aller
+  dans l'historique) ; la ligne qui etait tapee revient a la ligne
+  suivante (KaPend). Les alias de touches passent avant F3. }
 Procedure ReadLine(Var S : String);
 Var
-  K, Ch, Sc, Pos, I, StartRow, StartCol, HistIdx, OldLen, EPos : LongInt;
-  Echo, ET : String; SerEcho : Boolean;
+  K, Ch, Sc, Pos, I, StartRow, StartCol, HistIdx, OldLen, EPos, KI : LongInt;
+  Echo, ET : String; SerEcho, NoHist : Boolean;
   TabOk, TabOn, IsTab, Back, InQ, IsD : Boolean; TabW, TabN : LongInt;
   TabDir, TabPfx, TabCur, W : String;
 
@@ -2897,6 +3010,14 @@ Begin
   TabOk := False;
   If CurProc >= 0 Then TabOk := Procs[CurProc].TabComp;
   TabOn := False; TabW := 1; TabDir := ''; TabPfx := ''; TabCur := '';
+  NoHist := False;
+  { ligne tapee avant un alias de touche @@ : elle revient }
+  If TabOk And (KaPendSer <> 0) And (KaPendSer = Procs[CurProc].Serial) Then
+  Begin
+    S := KaPend; Pos := Length(S);
+    KaPend := ''; KaPendSer := 0;
+    Redraw;
+  End;
   Repeat
     K := GetKey;
     Ch := K And $FF;
@@ -2965,6 +3086,30 @@ Begin
     End
     Else If Ch = 0 Then
     Begin
+      KI := -1;
+      If TabOk Then KI := KaFind(KaKeyOf(Sc, KbdLastXt));
+      If KI >= 0 Then
+      Begin
+        If (KaKey[KI] And 256) <> 0 Then
+        Begin
+          { @@ : executer tout de suite }
+          If S <> '' Then
+          Begin
+            KaPend := S; KaPendSer := Procs[CurProc].Serial;
+          End;
+          S := KaText[KI]; Pos := Length(S);
+          NoHist := True;
+          Redraw;
+          Break;
+        End;
+        If Length(S) + Length(KaText[KI]) <= 250 Then
+        Begin
+          Insert(KaText[KI], S, Pos + 1);
+          Pos := Pos + Length(KaText[KI]);
+          Redraw;
+        End;
+      End
+      Else
       Case Sc Of
         $4B : If Pos > 0 Then Begin Dec(Pos); Redraw End;               { gauche }
         $4D : If Pos < Length(S) Then Begin Inc(Pos); Redraw End;       { droite }
@@ -3005,8 +3150,8 @@ Begin
   If Not SerEcho Then
     For I := 1 To Length(S) Do SerialPut(S[I]);
   ConPutS(#13#10);
-  If (S <> '') And (S[1] <> #26) Then HistLast := S;
-  If (S <> '') And (S[1] <> #26) And HistOn Then HistAdd(S);
+  If (S <> '') And (S[1] <> #26) And Not NoHist Then HistLast := S;
+  If (S <> '') And (S[1] <> #26) And HistOn And Not NoHist Then HistAdd(S);
 End;
 
 { ==================================================================== }
@@ -5746,12 +5891,16 @@ Begin
 End;
 
 { Disque virtuel : chercher une entree par chemin complet }
+{ demande 236 : RamFind est appelee pour chaque entree d'un repertoire du
+  CD-ROM (FindStep : entree masquee par le disque virtuel ?) ; seules les
+  cases deja prises un jour sont parcourues (RamTop), et la longueur est
+  comparee avant la chaine }
 Function RamFind(Path : String) : LongInt;
 Var I : LongInt;
 Begin
   RamFind := -1;
-  For I := 0 To MaxRamFiles - 1 Do
-    If RamFiles[I].Used And (RamFiles[I].Path = Path) Then
+  For I := 0 To RamTop - 1 Do
+    If RamFiles[I].Used And (Length(RamFiles[I].Path) = Length(Path)) And (RamFiles[I].Path = Path) Then
     Begin
       RamFind := I;
       Exit;
@@ -5766,6 +5915,7 @@ Begin
     If Not RamFiles[I].Used Then
     Begin
       RamFiles[I].Used := True;
+      If I >= RamTop Then RamTop := I + 1;
       RamFiles[I].Deleted := False;
       RamFiles[I].Path := Path;
       RamFiles[I].Attr := Attr;
@@ -7349,24 +7499,43 @@ Begin
   GetEnvironmentStringsA := LongInt(@EnvBlock);
 End;
 
+{ L'entree de l'environnement qui commence en P s'appelle-t-elle U (nom
+  deja en majuscules, sans =) ? Comparaison octet par octet, majuscules
+  et minuscules confondues (demande 236 : sans copier l'entree dans une
+  chaine ni la mettre en majuscules) }
+Function EnvIsName(P : LongInt; Const U : String) : Boolean;
+Var I, C : LongInt;
+Begin
+  EnvIsName := False;
+  For I := 1 To Length(U) Do
+  Begin
+    If P + I > EnvSize Then Exit;
+    C := EnvBlock[P + I - 1];
+    If (C >= 97) And (C <= 122) Then C := C - 32;
+    If C <> Ord(U[I]) Then Exit;
+  End;
+  EnvIsName := (P + Length(U) < EnvSize) And (EnvBlock[P + Length(U)] = Ord('='));
+End;
+
 { Chercher NOM= dans l'environnement ; rend l'adresse de la valeur ou 0 }
 Function EnvFind(Name : String) : LongInt;
-Var P, Q : LongInt; S : String;
+Var P : LongInt; U : String;
 Begin
   EnvFind := 0;
+  { un nom avec = ne designe aucune variable (le nom va jusqu'au premier =) }
+  If Pos('=', Name) > 0 Then Exit;
+  U := UpStr(Name);
   P := 0;
   While (P < EnvSize) And (EnvBlock[P] <> 0) Do
   Begin
-    S := PStr(LongInt(@EnvBlock) + P);
-    Q := Pos('=', S);
-    If (Q > 0) And (UpStr(Copy(S, 1, Q - 1)) = UpStr(Name)) Then
+    If EnvIsName(P, U) Then
     Begin
-      EnvFind := LongInt(@EnvBlock) + P + Q;
+      EnvFind := LongInt(@EnvBlock) + P + Length(U) + 1;
       Exit;
     End;
-    P := P + Length(S) + 1;
-    { une variable de plus de 255 caracteres }
-    While (P < EnvSize) And (EnvBlock[P - 1] <> 0) Do Inc(P);
+    { entree suivante (meme de plus de 255 caracteres) }
+    While (P < EnvSize) And (EnvBlock[P] <> 0) Do Inc(P);
+    Inc(P);
   End;
 End;
 
@@ -7397,14 +7566,16 @@ Begin
   { copies locales : les parametres peuvent designer l'anneau des
     resultats de fonctions chaine du runtime }
   Name := AName; Value := AValue;
-  { retirer l'ancienne valeur }
+  { retirer l'ancienne valeur (demande 236 : comparaison par EnvIsName,
+    longueur exacte de l'entree, meme au-dela de 255 caracteres) }
+  S := UpStr(Name);
   P := 0;
   While (P < EnvSize) And (EnvBlock[P] <> 0) Do
   Begin
-    S := PStr(LongInt(@EnvBlock) + P);
-    L := Length(S) + 1;
-    Q := Pos('=', S);
-    If (Q > 0) And (UpStr(Copy(S, 1, Q - 1)) = UpStr(Name)) Then
+    Q := P;
+    While (Q < EnvSize) And (EnvBlock[Q] <> 0) Do Inc(Q);
+    L := Q - P + 1;
+    If (Pos('=', S) = 0) And EnvIsName(P, S) Then
     Begin
       MoveMem(LongInt(@EnvBlock) + P + L, LongInt(@EnvBlock) + P, EnvSize - P - L);
       EnvSize := EnvSize - L;
@@ -13475,6 +13646,11 @@ Begin
           If P1 = -3 Then HistCount := 0;
           KrnTaskCtl := HistCount;
         End;
+   { 125 : alias de touches de CMD.EXE (demande 236, voir KaSet) : P1 =
+           touche (1 a 12 : F1 a F12, +12 Maj, +24 Ctrl, +36 Alt ; -1 :
+           toutes celles du processus), P2 = texte ASCIIZ (0 : retirer),
+           P3 = 1 : executer tout de suite (@@) ; rend 1 (0 : table pleine) }
+   125 : KrnTaskCtl := KaSet(P1, P2, P3);
    { 124 : completion des noms par Tab dans l'editeur de ligne (ReadLine)
            pour le processus courant : P1 = 0 non, 1 oui, autre : lire ;
            rend l'etat d'avant (1 oui). CMD.EXE la demande pour son

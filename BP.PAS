@@ -167,7 +167,10 @@
   messages d'OS2PC sont diminues de un. OS2PC est lance par DosExecPgm (asynchrone) avec -PRG -v -w, la
   cible (-COS2, -COS2LX, -CP avec le symbole DPMI, -CW ou -CW32 :
   Compiler, Cible ; la cible -CD est refusee avec un message, car
-  OS2PC.EXE d'OS2-Zero n'a pas le moteur DOS 16 bits de l'OS2PC hote), les symboles (-D), la carte (-GS, -GP,
+  OS2PC.EXE d'OS2-Zero n'a pas le moteur DOS 16 bits de l'OS2PC hote ;
+  -CLINUX32 et -CLINUX64, demande 238 : executable ELF de Linux, sans
+  extension, i386 ou x86-64, que Ctrl+F9 lance comme les autres : le
+  noyau reconnait l'ELF et le fait executer par ELFRUN), les symboles (-D), la carte (-GS, -GP,
   -GD), -V, les repertoires (-U, -I, -O) ; sa sortie standard va dans un
   fichier (SetStdHandle). La boite Compilation montre le fichier
   principal, la ligne en cours (memoire partagee \SHAREMEM\OS2PC.PRG
@@ -547,7 +550,8 @@ Var
   ExeDir, WorkDir, TempDir, StartDir : String;
   PrimaryFile : String;
   DestMemory : Boolean;
-  TargetKind : LongInt;        { 0 -COS2, 1 -COS2LX, 2 -CD, 3 -CP, 4 -CW, 5 -CW32 }
+  TargetKind : LongInt;        { 0 -COS2, 1 -COS2LX, 2 -CD, 3 -CP, 4 -CW, 5 -CW32,
+                                 6 -CLINUX32, 7 -CLINUX64 (demande 238) }
   TPVer : LongInt;             { 0 tp7, 1 tp6, 2 tp55, 3 tp5, 4 tp4 }
   SwR, SwS, SwI, SwQ, SwB, SwX, SwV, SwT, SwP, SwA, SwN, SwG, SwE, SwL, SwD, SwH : Boolean;
   CondDefs : String;
@@ -6609,6 +6613,8 @@ Begin
     3 : TargetName := 'MS-DOS mode prot'#130'g'#130;
     4 : TargetName := 'Windows 3.0';
     5 : TargetName := 'Win32';
+    6 : TargetName := 'Linux 32 bits';
+    7 : TargetName := 'Linux 64 bits';
   Else
     TargetName := 'OS/2 PE';
   End;
@@ -6653,6 +6659,8 @@ Begin
     3 : A := A + '-CP ';
     4 : A := A + '-CW ';
     5 : A := A + '-CW32 ';
+    6 : A := A + '-CLINUX32 ';
+    7 : A := A + '-CLINUX64 ';
   End;
   A := A + TPVerSw(TPVer) + ' ';
   { mode protege du DOS : le symbole DPMI, comme le compilateur d'origine }
@@ -6700,7 +6708,11 @@ End;
 Function ExeFor(Src : String) : String;
 Var E, Dir : String;
 Begin
-  If TargetKind = 2 Then E := ChangeExt(NameOf(Src), '.EXE') Else E := ChangeExt(NameOf(Src), '.EXE');
+  If TargetKind = 2 Then E := ChangeExt(NameOf(Src), '.EXE')
+  { cibles Linux : pas d'extension, comme sous Linux ; le noyau d'OS2-Zero
+    reconnait le format ELF et lance le programme par ELFRUN }
+  Else If TargetKind >= 6 Then E := ChangeExt(NameOf(Src), '')
+  Else E := ChangeExt(NameOf(Src), '.EXE');
   If DestMemory Then Dir := TempDir
   Else If DirExe <> '' Then Dir := AddSlash(DirExe)
   Else Dir := DirOf(Src);
@@ -8012,6 +8024,12 @@ Begin
     LastCode := NumAfter(S, 'code=');
     LastData := NumAfter(S, 'data=');
     LastImports := NumAfter(S, 'imports=');
+  End
+  Else If (Pos('ELF32 i386 :', S) = 1) Or (Pos('ELF64 x86-64 :', S) = 1) Then
+  Begin
+    { cibles Linux : "ELF32 i386 : N octets de code, M octets de donnees" }
+    LastCode := NumAfter(S, ' : ');
+    LastData := NumAfter(S, 'code, ');
   End
   Else If Pos('Lignes analysees', S) > 0 Then LastLines := NumAfter(S, ':')
   Else If (Pos('OS2PC', S) = 1) And (Pos('OS2PC v', S) <> 1) Then
@@ -10373,6 +10391,13 @@ Begin
   H('  Windows 3.0        programme Windows 16 bits (-CW), ^a ex^ecuter sous');
   H('                     Windows');
   H('  Win32              programme Win32 (-CW32)');
+  H('  Linux 32 bits      ex^ecutable ELF32 i386 statique (-CLINUX32), sans');
+  H('                     extension : il tourne sous Linux et dans OS2-Zero');
+  H('                     (le noyau le lance par ELFRUN) ; Ctrl+F9 l''ex^ecute');
+  H('  Linux 64 bits      ex^ecutable ELF64 x86-64 statique (-CLINUX64) : m^eme');
+  H('                     usage ; symboles LINUX, UNIX, LINUX32 ou LINUX64.');
+  H('                     Unit^es Crt (s^equences ANSI), Dos, Strings ; pas de');
+  H('                     Graph, Printer, Overlay ni de DLL d''OS/2');
   H('Les symboles conditionnels de la cible servent aussi au ~navigateur|NAVIGATEUR~.');
 
   HT('CMD_PRINCIPAL', 'Fichier principal');
@@ -11981,7 +12006,7 @@ Begin
     Else If Key = 'SWV' Then SwV := B Else If Key = 'SWT' Then SwT := B Else If Key = 'SWP' Then SwP := B
     Else If Key = 'SWE' Then SwE := B Else If Key = 'SWL' Then SwL := B Else If Key = 'SWD' Then SwD := B
     Else If Key = 'TPVER' Then TPVer := StrVal(V, 0) Mod 5
-    Else If Key = 'TARGET' Then TargetKind := StrVal(V, 0) Mod 6
+    Else If Key = 'TARGET' Then TargetKind := StrVal(V, 0) Mod 8
     Else If Key = 'BROWSERFILTER' Then BrFilter := StrVal(V, BrFilter) And 63
     Else If Key = 'BROWSERVIEW' Then BrView := StrVal(V, BrView) And 3
     Else If Key = 'BROWSERSUB' Then BrSub := StrVal(V, BrSub) Mod 2
@@ -14946,16 +14971,20 @@ End;
 Function BrDefines : String;
 Var S, C : String; P : LongInt;
 Begin
-  S := ' CPU86 CPU87 MSDOS VER10 VER20 VER40 ';
+  If TargetKind >= 6 Then S := ' CPU86 CPU87 VER10 VER20 VER40 '
+  Else S := ' CPU86 CPU87 MSDOS VER10 VER20 VER40 ';
   If TPVer <= 3 Then S := S + 'VER50 ';
   If TPVer <= 2 Then S := S + 'VER55 ';
   If TPVer <= 1 Then S := S + 'VER60 ';
   If TPVer = 0 Then S := S + 'VER70 ';
-  If TargetKind <> 2 Then S := S + 'WIN32 FPC WINDOWS MSWINDOWS ';
+  If TargetKind >= 6 Then S := S + 'FPC LINUX UNIX OS2PC '
+  Else If TargetKind <> 2 Then S := S + 'WIN32 FPC WINDOWS MSWINDOWS ';
   Case TargetKind Of
     0 : S := S + 'OS2PC ';
     1 : S := S + 'OS2PC OS2LX ';
     3 : S := S + 'DPMI ';
+    6 : S := S + 'LINUX32 CPU386 CPUI386 CPU32 ';
+    7 : S := S + 'LINUX64 CPUX86_64 CPUAMD64 CPU64 ';
   End;
   C := UpStr(CondDefs) + ';';
   While C <> '' Do
@@ -17443,7 +17472,7 @@ End;
 Procedure TargetDlg;
 Var I, R : LongInt;
 Begin
-  DlgBegin(52, 15, 'Cible', 'CMD_CIBLE');
+  DlgBegin(52, 17, 'Cible', 'CMD_CIBLE');
   I := AddCluster(ckRadio, 3, 2, 46, '~P~rogramme produit', TargetKind);
   AddItemTo(I, 'OS/2 PE 32 bits (-COS2, d^efaut)');
   AddItemTo(I, 'OS/2 LX (-COS2LX, aussi OS/2 d''origine)');
@@ -17451,9 +17480,11 @@ Begin
   AddItemTo(I, 'MS-DOS mode prot^eg^e (-CP, symbole DPMI)');
   AddItemTo(I, 'Windows 3.0 (-CW)');
   AddItemTo(I, 'Win32 (-CW32)');
-  Dummy := AddButton(6, 11, 12, '  ~O~K  ', cmOK, True);
-  Dummy := AddButton(20, 11, 12, 'Annuler', cmCancel, False);
-  Dummy := AddButton(34, 11, 12, 'Aide', cmHelpBtn, False);
+  AddItemTo(I, 'Linux 32 bits (-CLINUX32, ELF i386)');
+  AddItemTo(I, 'Linux 64 bits (-CLINUX64, ELF x86-64)');
+  Dummy := AddButton(6, 13, 12, '  ~O~K  ', cmOK, True);
+  Dummy := AddButton(20, 13, 12, 'Annuler', cmCancel, False);
+  Dummy := AddButton(34, 13, 12, 'Aide', cmHelpBtn, False);
   Repeat
     R := DlgExec;
     If R = cmHelpBtn Then ShowHelpTopic('CMD_CIBLE');
@@ -19221,6 +19252,50 @@ Begin
   EraseFile(P);
 End;
 
+{ cibles Linux (demande 238) : -CLINUX32 et -CLINUX64 donnent un ELF
+  (classe 1 ou 2 : octet 4 de l'en-tete) sans extension, que le noyau
+  lance par ELFRUN ; sa sortie est celle du programme }
+Procedure TestCibleLinux;
+Var Old, K, Rc, Code, Got : LongInt; Okb : Boolean; P : String; F : File; Hd : Array[0..7] Of Byte;
+Begin
+  P := TempDir + 'BPTL.PAS';
+  WriteTestFile(P, 'Program BptL;|Var I, S : LongInt;|Begin|  S := 0;|  For I := 1 To 10 Do S := S + I;|' +
+                   '  {$IFDEF LINUX} WriteLn(''Linux='', S); {$ENDIF}|End.');
+  Old := TargetKind;
+  For K := 6 To 7 Do
+  Begin
+    TargetKind := K;
+    Okb := CompileFile(P, -1, False);
+    Check('Cible ' + TargetName(K) + ' : compilation', Okb And LastOk And FileExists(LastExe) And
+          (Pos('.', NameOf(LastExe)) = 0), LastErrText + ' ' + LastExe);
+    If Okb Then
+    Begin
+      FillChar(Hd, SizeOf(Hd), 0);
+      Got := 0;
+      Assign(F, LastExe);
+      FileMode := 0;
+      {$I-} Reset(F, 1); {$I+}
+      FileMode := 2;
+      If IOResult = 0 Then
+      Begin
+        {$I-} BlockRead(F, Hd, 8, Got); {$I+}
+        Close(F);
+      End;
+      Check('Cible ' + TargetName(K) + ' : en-tete ELF', (Got = 8) And (Hd[0] = $7F) And (Hd[1] = Ord('E')) And
+            (Hd[4] = K - 5), IStr(Hd[0]) + ' ' + IStr(Hd[4]));
+      SetArgs(LastExe, '');
+      Code := RunCapture(LastExe, TempDir + 'BP$$$.RUN', False, Rc);
+      Check('Cible ' + TargetName(K) + ' : ex'#130'cution (ELFRUN)', (Code = 0) And
+            (FileText(TempDir + 'BP$$$.RUN') = 'Linux=55'),
+            'code ' + IStr(Code) + ' sortie "' + FileText(TempDir + 'BP$$$.RUN') + '"');
+      EraseFile(TempDir + 'BP$$$.RUN');
+      EraseFile(LastExe);
+    End;
+  End;
+  TargetKind := Old;
+  EraseFile(P);
+End;
+
 Procedure RunTests;
 Begin
   TestOk := 0; TestBad := 0;
@@ -19233,6 +19308,7 @@ Begin
   TestCompile;
   TestBrowser;
   TestCibleCD;
+  TestCibleLinux;
   Log('=== BP TEST : ' + IStr(TestOk) + ' reussi(s), ' + IStr(TestBad) + ' echec(s) ===');
 End;
 

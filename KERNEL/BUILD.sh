@@ -125,7 +125,7 @@
 #     IMAGE/EXEMPLES (BONJOUR.PAS, HELLO.PAS, PAYSAGE.BMP pour Paint,
 #     MONSTER.GAT et LETTRE.PDF pour WorDium, BUDGET.XLC pour Excelsior,
 #     REVE.TXT pour Onirologie)
-#     sont copies sur le CD-ROM ; les 55 exemples de Pascal Developer
+#     sont copies sur le CD-ROM ; les 57 exemples de Pascal Developer
 #     (IMAGE/PASCAL/*.PAS) vont dans C:\PASCAL (voir Exemples PASCAL) ;
 #  4. compile les bibliotheques DLL/DOSCALLS.PAS (DOSCALLS.DLL),
 #     DLL/FKA.PAS (FKA.DLL), DLL/NTFS.PAS (NTFS.IFS, NTFS en lecture, ecriture
@@ -1083,13 +1083,17 @@ echo "== Cobol Developer (OS2PC : APPS/COBOLDEV.PAS, EDI de COBOLC.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/COBOLDEV.PAS" "$W/cd/COBOLDEV.EXE" > "$W/COBOLDEV.log" 2>&1 || { cat "$W/COBOLDEV.log"; exit 1; }
 Exemples COBOL "$ROOT"/IMAGE/COBOL/*
 # Dossier Developer Kit : exemples de Pascal Developer (PASDEV.PAS de la racine,
-# EDI d'OS2PC) : 55 programmes Pascal commentes (IMAGE/PASCAL, 01BONJOU.PAS a
-# 55CALCUL.PAS : bases du langage, algorithmes, fichiers, unites Dos, Crt,
+# EDI d'OS2PC) : 57 programmes Pascal commentes (IMAGE/PASCAL, 01BONJOU.PAS a
+# 57LNXCRT.PAS : bases du langage, algorithmes, fichiers, unites Dos, Crt,
 # Strings, Graph et SANE, API d'OS/2 et Presentation Manager) dans C:\PASCAL ;
 # Fichier -> Exemples (ou Aide -> Exemples de programmes) les liste avec leur
 # description (premiere ligne du commentaire d'en-tete). Chacun se compile par
 # OS2PC et s'execute dans OS2-Zero.
 Exemples PASCAL "$ROOT"/IMAGE/PASCAL/*.PAS
+# (demande 238) 56LINUX.PAS et 57LNXCRT.PAS : programmes pour Linux, a compiler
+# par OS2PC -CLINUX32 ou -CLINUX64 (ELF i386 ou x86-64 statique, sans extension ;
+# dans OS2-Zero, le noyau le fait executer par ELFRUN) ; Boreal Pascal et Zero
+# Turbo Pascal : Compiler, Cible, Linux 32 bits ou Linux 64 bits.
 # Dossier Developer Kit : CPPC (CPPC.PAS de la racine, compile par la boucle
 # des *.PAS), compilateur C++ d'apres les compilateurs C++ du depot DEV-COOLS,
 # avec la bibliotheque de base du C++ integree ; il ecrit lui-meme des
@@ -1106,7 +1110,9 @@ Exemples CPP "$ROOT"/IMAGE/CPP/*
 # Turbo C++ : pseudo-registres, asm, interrupt, conio.h, dos.h ; cibles DOS,
 # Windows et OS/2) et debogue par TD.EXE ; exemples IMAGE/TCPP (BONJOUR.CPP,
 # REGISTRE.CPP, HORLOGE.CPP, COULEURS.CPP, CIBLE.CPP, projet DEMO.PRJ) dans
-# C:\TCPP
+# C:\TCPP ; demande 237 : cibles Linux 32 et 64 bits (CPPC /T:LINUX32 et
+# /T:LINUX64, programmes ELF lances par ELFRUN.EXE), exemples LINUX.CPP et
+# LINUXARG.CPP
 Exemples TCPP "$ROOT"/IMAGE/TCPP/*
 # Dossier Developer Kit : RUSTC (RUSTC.PAS de la racine, compile par la boucle
 # des *.PAS), compilateur Rust (edition 2021 : proprietaire et emprunts,

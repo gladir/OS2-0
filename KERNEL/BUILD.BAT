@@ -157,8 +157,10 @@ COPY ..\IMAGE\EXEMPLES\*.GAT ..\BUILD\CD > NUL
 COPY ..\IMAGE\EXEMPLES\*.PDF ..\BUILD\CD > NUL
 COPY ..\IMAGE\EXEMPLES\*.XLC ..\BUILD\CD > NUL
 COPY ..\IMAGE\EXEMPLES\REVE.TXT ..\BUILD\CD > NUL
-REM exemples de Pascal Developer : 55 programmes Pascal commentes (IMAGE\PASCAL)
+REM exemples de Pascal Developer : 57 programmes Pascal commentes (IMAGE\PASCAL)
 REM dans C:\PASCAL, listes par Fichier -> Exemples de PASDEV.EXE
+REM (demande 238) 56LINUX.PAS et 57LNXCRT.PAS : programmes pour Linux, a compiler
+REM par OS2PC -CLINUX32 ou -CLINUX64 (ELF sans extension, lance par ELFRUN)
 IF NOT EXIST ..\BUILD\CD\PASCAL\NUL MD ..\BUILD\CD\PASCAL
 COPY ..\IMAGE\PASCAL\*.PAS ..\BUILD\CD\PASCAL > NUL
 ECHO == Bibliotheques DOSCALLS.DLL, FKA.DLL, HPFS.IFS, NTFS.IFS, VIOCALLS.DLL, MOUCALLS.DLL, NLS.DLL, KBDCALLS.DLL, MONCALLS.DLL, MSG.DLL, NAMPIPES.DLL, SESMGR.DLL, QUECALLS.DLL, SPOOLCP.DLL, RMINFO.DLL, OS2SM.DLL, HELPMGR.DLL, LIBUNI.DLL, PMDRAG.DLL, PMWIN.DLL, PMGPI.DLL, PMMERGE.DLL, PMPIC.DLL, PMSHAPI.DLL, PMSPL.DLL, PMVIOP.DLL, API16.DLL, PMWP.DLL et PMCTLS.DLL
@@ -780,6 +782,8 @@ REM Dossier Developer Kit : Zero Turbo C++ (TC.PAS de la racine, compile par
 REM la boucle des *.PAS ; demande 228), EDI texte a la facon de Turbo C++ 3.0
 REM qui compile avec CPPC.EXE --turbocpp (cibles DOS, Windows et OS/2) ;
 REM exemples IMAGE\TCPP dans C:\TCPP
+REM demande 237 : cibles Linux 32 et 64 bits (CPPC /T:LINUX32, /T:LINUX64),
+REM exemples LINUX.CPP et LINUXARG.CPP
 IF NOT EXIST ..\BUILD\CD\TCPP\NUL MD ..\BUILD\CD\TCPP
 COPY ..\IMAGE\TCPP\*.* ..\BUILD\CD\TCPP > NUL
 REM Dossier Developer Kit : RUSTC (RUSTC.PAS de la racine), compilateur Rust

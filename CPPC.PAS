@@ -3,8 +3,9 @@
   @website(https://www.gladir.com/os2-0)
   @abstract(Target: OS2PC -COS2)
   @description: CPPC - Compilateur C++ (C++98/03 et apports de C++11)
-                pour OS/2 (LX), Windows (PE) et MS-DOS (MZ 8086), avec
-                les bibliotheques C et C++ integrees.
+                pour OS/2 (LX), Windows (PE), MS-DOS (MZ 8086) et Linux
+                (ELF i386 et x86-64), avec les bibliotheques C et C++
+                integrees.
 }
 
 { CPPC - compilateur C++ d'OS2-Zero
@@ -40,6 +41,11 @@
       /T:DOS         executable MZ 8086 (MS-DOS 2 et plus) : pointeurs
                      segment:decalage de 32 bits, objets de 64 Ko au plus,
                      tas pris a DOS par paragraphes
+      /T:LINUX32     executable ELF 32 bits pour Linux i386 (aussi /T:LINUX,
+                     /T:ELF32, /T:ELF), lie statiquement, sans extension :
+                     voir Linux ci-dessous
+      /T:LINUX64     executable ELF 64 bits pour Linux x86-64 (aussi
+                     /T:ELF64)
       /O:fichier     nom de l'executable (defaut : nom du premier source,
                      extension .EXE ; .DLL pour une DLL)
       /I:rep[;rep]   repertoires des #include "..." (repetable)
@@ -110,6 +116,45 @@
     seule fois et ses variables globales sont partagees par tous les
     processus.
 
+  Linux (/T:LINUX32 et /T:LINUX64, demande 237)
+  ---------------------------------------------
+    CPPC produit un executable ELF de type ET_EXEC, lie statiquement, un
+    seul segment PT_LOAD (lecture, ecriture, execution) a 08048000h
+    (32 bits) ou 00400000h (64 bits), sans interprete (pas de PT_INTERP)
+    ni bibliotheque partagee : la bibliotheque C et C++ integree passe
+    directement par les appels systeme de Linux (INT 80h en 32 bits,
+    SYSCALL avec les numeros de x86-64 en 64 bits) : read, write, open,
+    close, lseek, unlink, rename, access, brk (tas de malloc et new),
+    ioctl TCGETS (isatty), gettimeofday, nanosleep, exit. argc, argv et
+    l'environnement (getenv) viennent de la pile initiale de Linux. Le
+    meme fichier tourne sur un vrai Linux et sous OS2-Zero, dont le noyau
+    confie tout fichier ELF a la couche Linux ELFRUN.EXE. Le nom par
+    defaut n'a pas d'extension (BONJOUR.CPP -> BONJOUR). Macros :
+    __linux__, __linux, __unix__, __unix, __ELF__, __gnu_linux__ ; en 32
+    bits __i386__ ; en 64 bits __x86_64__, __amd64__, __CPPC_LINUX64__ et
+    __SIZEOF_LONG__ = 8. Fins de ligne "\n" (pas de CR).
+    32 bits : le code 80386 des autres cibles, int, long et pointeurs de
+    32 bits (ABI i386).
+    64 bits : le code 80386 est traduit instruction par instruction en
+    code x86-64 (partie 10 ter bis) ; une amorce en code 64 bits place la
+    pile du programme sous 2 Go et y recopie argc, argv et envp en mots
+    de 32 bits. Modele de donnees : long et unsigned long de 64 bits
+    (comme LP64 : printf %ld, strtol, LONG_MAX, numeric_limits),
+    alignement de 8 octets de long, long long et double dans les
+    structures (comme l'ABI x86-64) ; mais pointeurs, size_t, ptrdiff_t
+    et intptr_t de 32 bits (comme l'ABI x32 de Linux) : sizeof(void*)
+    vaut 4 et toute la memoire du programme (code, donnees, pile, tas)
+    est sous 2 Go. Un programme qui range un pointeur dans un long ou
+    l'inverse fonctionne ; un programme qui suppose sizeof(void*) == 8
+    (structures d'en-tetes systeme, unions pointeur/long) ne convient
+    pas. Le code est environ 2 fois plus gros que le code 32 bits (PUSH,
+    POP, CALL et RET imites sur des mots de 4 octets).
+    Limites (32 et 64 bits) : pas de fork, de fils d'execution, de
+    signaux, de sockets ni de mmap dans la bibliotheque ; system()
+    rend -1 (comme sur les autres cibles) ; pas de bibliotheque partagee
+    (les programmes ne peuvent appeler que les fonctions de CPPC) ; pas
+    de --turbocpp asm ni de pseudo-registres (reserves a la cible DOS).
+
   Messages et codes de sortie
   ---------------------------
     fichier.cpp(ligne,colonne): erreur: message
@@ -133,8 +178,8 @@
     fonction (#, ##, __VA_ARGS__), #undef, #if/#elif/#else/#endif avec
     defined, #ifdef/#ifndef, #error, #warning, #line, #pragma once (les
     autres #pragma sont ignores) ; __FILE__, __LINE__, __DATE__, __TIME__,
-    __cplusplus (201103), __CPPC__, et __OS2__, __WIN32__/_WIN32 ou
-    __MSDOS__ selon la cible.
+    __cplusplus (201103), __CPPC__, et __OS2__, __WIN32__/_WIN32,
+    __MSDOS__ ou __linux__ selon la cible.
     Types : bool, char, signed/unsigned char, wchar_t, char16_t, char32_t,
     short, int, long (32 bits), long long (64 bits), float, double, long
     double (= double), pointeurs, references, references rvalue (&&),
@@ -281,8 +326,9 @@
     1. Utilitaires, messages, table des en-tetes integres (CPPLIB_LINES)
     2. Analyseur lexical et preprocesseur
     3. Representation intermediaire (IR a pile) et arriere : 80386 (LX,
-       PE, ELF pour les essais) et 8086 (MZ), editeur de liens, routines
-       d'execution (exceptions, tas, conversions flottantes)
+       PE, ELF i386), traduction x86-64 (ELF x86-64) et 8086 (MZ),
+       editeur de liens, routines d'execution (exceptions, tas,
+       conversions flottantes)
     4. Types, portees, symboles
     5. Analyse des declarations, des classes et des templates
     6. Semantique des expressions (surcharge, conversions)
@@ -296,8 +342,15 @@ Program CPPC;
 {$R-,S-,I-}
 {$IFDEF FPC}{$MODE TP}{$H-}{$ENDIF}
 {$M 16777216}
+{ essais sous Linux (CPPC compile par Free Pascal) : un executable ELF
+  produit recoit les droits d'execution }
+{$IFDEF UNIX}{$IFNDEF OS2PC}{$DEFINE CPPCUNIX}{$ENDIF}{$ENDIF}
 
+{$IFDEF CPPCUNIX}
+Uses Dos, BaseUnix;
+{$ELSE}
 Uses Dos;
+{$ENDIF}
 
 { Partie 1 - Constantes, types de base et utilitaires                  }
 { ==================================================================== }
@@ -725,6 +778,7 @@ Type
     PreOnly : Boolean;
     Dll : Boolean;            { /DLL, /T:WINDLL : DLL Windows (demande 229) }
     PlatSet : Boolean;        { cible donnee par /T: }
+    Elf64 : Boolean;          { /T:LINUX64 : ELF x86-64 (demande 237) }
     ImageBase : LongInt;      { /BASE: (DLL ; defaut 10000000h) }
   End;
 
@@ -1396,7 +1450,7 @@ End;
 { ==================================================================== }
 
 Const
-  CPPLIB_COUNT = 1663;
+  CPPLIB_COUNT = 1678;
   CPPLIB_TCPP_BASE = 1559;   { entrees avant les en-tetes de --turbocpp }
   CPPLIB_LINES : Array[1..CPPLIB_COUNT] Of String[240] = (
     '%%HEADER __cppc.h'#10'// Support d''execution de CPPC : couche du systeme (DOSCALLS sous OS/2,'#10'// KERNEL32 sous Windows, INT 21h sous MS-DOS, appels Linux pour les'#10,
@@ -1410,7 +1464,13 @@ Const
     '__intrinsic("ATAN") double __fatan(double x);'#10'__intrinsic("ATAN2") double __fatan2(double y, double x);'#10'__intrinsic("EXP") double __fexp(double x);'#10'__intrinsic("LOG") double __flog(double x);'#10,
     '__intrinsic("FLOOR") double __ffloor(double x);'#10'__intrinsic("CEILING") double __fceil(double x);'#10'__intrinsic("TRUNCATE") double __ftrunc(double x);'#10'__intrinsic("ROUNDEVEN") double __frint(double x);'#10,
     '__intrinsic("FABS") double __ffabs(double x);'#10'__intrinsic("ISNAN") int __fisnan(double x);'#10'__intrinsic("FMOD") double __ffmod(double x, double y);'#10'#if defined(__linux__)'#10,
-    '__intrinsic("SYSCALL") int __syscall(int n, int a, int b, int c);'#10'#endif'#10'#if defined(__MSDOS__)'#10'__intrinsic("INTR") void __intr(int no, void* regs);'#10'#endif'#10#10'#if defined(_WIN32)'#10,
+    '__intrinsic("SYSCALL") int __syscall(int n, int a, int b, int c);'#10'#endif'#10,
+    '// numeros des appels systeme de Linux : x86-64 (/T:LINUX64, SYSCALL) ou i386 (INT 80h)'#10'#if defined(__CPPC_LINUX64__)'#10,
+    '#define __NR_exit 60'#10'#define __NR_read 0'#10'#define __NR_write 1'#10'#define __NR_open 2'#10'#define __NR_close 3'#10'#define __NR_unlink 87'#10'#define __NR_lseek 8'#10,
+    '#define __NR_access 21'#10'#define __NR_rename 82'#10'#define __NR_brk 12'#10'#define __NR_ioctl 16'#10'#define __NR_gettimeofday 96'#10'#define __NR_nanosleep 35'#10,
+    '#define __CPPC_TVU 2'#10'#else'#10'#define __NR_exit 1'#10'#define __NR_read 3'#10'#define __NR_write 4'#10'#define __NR_open 5'#10'#define __NR_close 6'#10'#define __NR_unlink 10'#10,
+    '#define __NR_lseek 19'#10'#define __NR_access 33'#10'#define __NR_rename 38'#10'#define __NR_brk 45'#10'#define __NR_ioctl 54'#10'#define __NR_gettimeofday 78'#10,
+    '#define __NR_nanosleep 162'#10'#define __CPPC_TVU 1'#10'#endif'#10'#if defined(__MSDOS__)'#10'__intrinsic("INTR") void __intr(int no, void* regs);'#10'#endif'#10#10'#if defined(_WIN32)'#10,
     '__import("KERNEL32", 1) int GetStdHandle(int n);'#10'__import("KERNEL32", 1) int WriteFile(int h, const void* b, int n, int* pw, void* ov);'#10,
     '__import("KERNEL32", 1) int ReadFile(int h, void* b, int n, int* pr, void* ov);'#10,
     '__import("KERNEL32", 1) int CreateFileA(const char* nm, unsigned acc, unsigned sh, void* sec, unsigned disp, unsigned fl, void* t);'#10'__import("KERNEL32", 1) int CloseHandle(int h);'#10,
@@ -1431,16 +1491,16 @@ Const
     '  unsigned ds = ((unsigned)(void*)__os_regs) >> 16;'#10'  __os_regs[6] = ds; __os_regs[7] = ds;'#10'}'#10'void __os_setptr(int ko, int ks, const void* p)'#10'{'#10'  __os_regs[ko] = (unsigned)p & 0xFFFF;'#10,
     '  __os_regs[ks] = (unsigned)p >> 16;'#10'}'#10'int __os_int(int no)'#10'{'#10'  __intr(no, __os_regs);'#10'  return (__os_regs[8] & 1) == 0;'#10'}'#10'int __os_dos(unsigned ax, unsigned bx, unsigned cx, const void* p)'#10'{'#10,
     '  __os_setregs(ax, bx, cx, 0);'#10'  __os_setptr(3, 6, p);'#10'  int ok = __os_int(0x21);'#10'  __os_error = ok ? 0 : __os_regs[0];'#10'  return ok;'#10'}'#10'#endif'#10#10'int __os_write(int fd, const void* a, int n)'#10'{'#10,
-    '#if defined(__linux__)'#10'  return __syscall(4, fd, (int)a, n);'#10'#elif defined(__OS2__)'#10'  int w = 0;'#10'  __os_error = DosWrite(fd, a, n, &w);'#10'  if (__os_error) return -1;'#10'  return w;'#10'#elif defined(_WIN32)'#10,
+    '#if defined(__linux__)'#10'  return __syscall(__NR_write, fd, (int)a, n);'#10'#elif defined(__OS2__)'#10'  int w = 0;'#10'  __os_error = DosWrite(fd, a, n, &w);'#10'  if (__os_error) return -1;'#10'  return w;'#10'#elif defined(_WIN32)'#10,
     '  int h = fd, w = 0;'#10'  if (fd == 0) h = __os_hin; else if (fd == 1) h = __os_hout; else if (fd == 2) h = __os_herr;'#10'  if (WriteFile(h, a, n, &w, 0) == 0) { __os_error = 5; return -1; }'#10'  return w;'#10,
-    '#else'#10'  if (!__os_dos(0x4000, fd, n, a)) return -1;'#10'  return __os_regs[0];'#10'#endif'#10'}'#10#10'int __os_read(int fd, void* a, int n)'#10'{'#10'#if defined(__linux__)'#10'  return __syscall(3, fd, (int)a, n);'#10,
+    '#else'#10'  if (!__os_dos(0x4000, fd, n, a)) return -1;'#10'  return __os_regs[0];'#10'#endif'#10'}'#10#10'int __os_read(int fd, void* a, int n)'#10'{'#10'#if defined(__linux__)'#10'  return __syscall(__NR_read, fd, (int)a, n);'#10,
     '#elif defined(__OS2__)'#10'  int r = 0;'#10'  __os_error = DosRead(fd, a, n, &r);'#10'  if (__os_error) return -1;'#10'  return r;'#10'#elif defined(_WIN32)'#10'  int h = fd, r = 0;'#10,
     '  if (fd == 0) h = __os_hin; else if (fd == 1) h = __os_hout; else if (fd == 2) h = __os_herr;'#10'  if (ReadFile(h, a, n, &r, 0) == 0) { __os_error = 5; return -1; }'#10'  return r;'#10'#else'#10,
-    '  if (!__os_dos(0x3F00, fd, n, a)) return -1;'#10'  return __os_regs[0];'#10'#endif'#10'}'#10#10'int __os_seek(int fd, int ofs, int origin)'#10'{'#10'#if defined(__linux__)'#10'  return __syscall(19, fd, ofs, origin);'#10,
+    '  if (!__os_dos(0x3F00, fd, n, a)) return -1;'#10'  return __os_regs[0];'#10'#endif'#10'}'#10#10'int __os_seek(int fd, int ofs, int origin)'#10'{'#10'#if defined(__linux__)'#10'  return __syscall(__NR_lseek, fd, ofs, origin);'#10,
     '#elif defined(__OS2__)'#10'  int r = 0;'#10'  if (DosSetFilePtr(fd, ofs, origin, &r) != 0) return -1;'#10'  return r;'#10'#elif defined(_WIN32)'#10'  return SetFilePointer(fd, ofs, 0, origin);'#10'#else'#10,
     '  __os_setregs(0x4200 + origin, fd, (unsigned)ofs >> 16, (unsigned)ofs & 0xFFFF);'#10'  if (!__os_int(0x21)) return -1;'#10'  return (int)(((unsigned)__os_regs[3] << 16) | __os_regs[0]);'#10'#endif'#10'}'#10#10,
     '// mode : 0 lecture, 1 creation, 2 ajout, 3 lecture et ecriture, 4 lecture et ecriture (creation)'#10'int __os_open(const char* z, int mode)'#10'{'#10'#if defined(__linux__)'#10'  int fl;'#10,
-    '  if (mode == 0) fl = 0; else if (mode == 1) fl = 0x241; else if (mode == 2) fl = 0x441; else if (mode == 3) fl = 2; else fl = 0x42;'#10'  int h = __syscall(5, (int)z, fl, 420);'#10,
+    '  if (mode == 0) fl = 0; else if (mode == 1) fl = 0x241; else if (mode == 2) fl = 0x441; else if (mode == 3) fl = 2; else fl = 0x42;'#10'  int h = __syscall(__NR_open, (int)z, fl, 420);'#10,
     '  if (h < 0) { __os_error = -h; return -1; }'#10'  return h;'#10'#elif defined(__OS2__)'#10'  unsigned fl, acc;'#10'  if (mode == 0) { fl = 1; acc = 0x40; }'#10'  else if (mode == 1) { fl = 0x12; acc = 0x41; }'#10,
     '  else if (mode == 2) { fl = 0x11; acc = 0x41; }'#10'  else if (mode == 3) { fl = 0x01; acc = 0x42; }'#10'  else { fl = 0x11; acc = 0x42; }'#10'  int h = 0, act = 0;'#10,
     '  __os_error = DosOpen(z, &h, &act, 0, 0, fl, acc, 0);'#10'  if (__os_error) return -1;'#10'  if (mode == 2) DosSetFilePtr(h, 0, 2, &act);'#10'  return h;'#10'#elif defined(_WIN32)'#10'  unsigned acc, fl;'#10,
@@ -1448,24 +1508,24 @@ Const
     '  else if (mode == 3) { acc = 0xC0000000; fl = 3; }'#10'  else { acc = 0xC0000000; fl = 4; }'#10'  int h = CreateFileA(z, acc, 3, 0, fl, 0x80, 0);'#10'  if (h == -1) { __os_error = 2; return -1; }'#10,
     '  if (mode == 2) SetFilePointer(h, 0, 0, 2);'#10'  return h;'#10'#else'#10'  int ok;'#10'  if (mode == 0) ok = __os_dos(0x3D00, 0, 0, z);'#10'  else if (mode == 1) ok = __os_dos(0x3C00, 0, 0, z);'#10,
     '  else if (mode == 3) ok = __os_dos(0x3D02, 0, 0, z);'#10'  else {'#10'    ok = __os_dos(mode == 2 ? 0x3D01 : 0x3D02, 0, 0, z);'#10'    if (!ok) ok = __os_dos(0x3C00, 0, 0, z);'#10'  }'#10'  if (!ok) return -1;'#10,
-    '  int h = __os_regs[0];'#10'  if (mode == 2) __os_seek(h, 0, 2);'#10'  return h;'#10'#endif'#10'}'#10#10'void __os_close(int fd)'#10'{'#10'#if defined(__linux__)'#10'  __syscall(6, fd, 0, 0);'#10'#elif defined(__OS2__)'#10'  DosClose(fd);'#10,
-    '#elif defined(_WIN32)'#10'  CloseHandle(fd);'#10'#else'#10'  __os_dos(0x3E00, fd, 0, 0);'#10'#endif'#10'}'#10#10'int __os_delete(const char* z)'#10'{'#10'#if defined(__linux__)'#10'  return __syscall(10, (int)z, 0, 0) == 0;'#10,
+    '  int h = __os_regs[0];'#10'  if (mode == 2) __os_seek(h, 0, 2);'#10'  return h;'#10'#endif'#10'}'#10#10'void __os_close(int fd)'#10'{'#10'#if defined(__linux__)'#10'  __syscall(__NR_close, fd, 0, 0);'#10'#elif defined(__OS2__)'#10'  DosClose(fd);'#10,
+    '#elif defined(_WIN32)'#10'  CloseHandle(fd);'#10'#else'#10'  __os_dos(0x3E00, fd, 0, 0);'#10'#endif'#10'}'#10#10'int __os_delete(const char* z)'#10'{'#10'#if defined(__linux__)'#10'  return __syscall(__NR_unlink, (int)z, 0, 0) == 0;'#10,
     '#elif defined(__OS2__)'#10'  return DosDelete(z) == 0;'#10'#elif defined(_WIN32)'#10'  return DeleteFileA(z) != 0;'#10'#else'#10'  return __os_dos(0x4100, 0, 0, z);'#10'#endif'#10'}'#10#10,
-    'int __os_rename(const char* a, const char* b)'#10'{'#10'#if defined(__linux__)'#10'  return __syscall(38, (int)a, (int)b, 0) == 0;'#10'#elif defined(__OS2__)'#10'  return DosMove(a, b) == 0;'#10'#elif defined(_WIN32)'#10,
+    'int __os_rename(const char* a, const char* b)'#10'{'#10'#if defined(__linux__)'#10'  return __syscall(__NR_rename, (int)a, (int)b, 0) == 0;'#10'#elif defined(__OS2__)'#10'  return DosMove(a, b) == 0;'#10'#elif defined(_WIN32)'#10,
     '  return MoveFileA(a, b) != 0;'#10'#else'#10'  __os_setregs(0x5600, 0, 0, 0);'#10'  __os_setptr(3, 6, a);'#10'  __os_setptr(5, 7, b);'#10'  return __os_int(0x21);'#10'#endif'#10'}'#10#10'int __os_exists(const char* z)'#10'{'#10,
-    '#if defined(__linux__)'#10'  return __syscall(33, (int)z, 0, 0) == 0;'#10'#elif defined(__OS2__)'#10'  char buf[32];'#10'  return DosQueryPathInfo(z, 1, buf, 24) == 0;'#10'#elif defined(_WIN32)'#10,
-    '  return GetFileAttributesA(z) != -1;'#10'#else'#10'  return __os_dos(0x4300, 0, 0, z);'#10'#endif'#10'}'#10#10'void* __os_alloc(unsigned n)'#10'{'#10'#if defined(__linux__)'#10'  int p = __syscall(45, 0, 0, 0);'#10,
-    '  int q = __syscall(45, p + (int)n, 0, 0);'#10'  if (q < p + (int)n) return 0;'#10'  return (void*)p;'#10'#elif defined(__OS2__)'#10'  void* p = 0;'#10'  if (DosAllocMem(&p, n, 0x13) != 0) return 0;'#10'  return p;'#10,
+    '#if defined(__linux__)'#10'  return __syscall(__NR_access, (int)z, 0, 0) == 0;'#10'#elif defined(__OS2__)'#10'  char buf[32];'#10'  return DosQueryPathInfo(z, 1, buf, 24) == 0;'#10'#elif defined(_WIN32)'#10,
+    '  return GetFileAttributesA(z) != -1;'#10'#else'#10'  return __os_dos(0x4300, 0, 0, z);'#10'#endif'#10'}'#10#10'void* __os_alloc(unsigned n)'#10'{'#10'#if defined(__linux__)'#10'  int p = __syscall(__NR_brk, 0, 0, 0);'#10,
+    '  int q = __syscall(__NR_brk, p + (int)n, 0, 0);'#10'  if (q < p + (int)n) return 0;'#10'  return (void*)p;'#10'#elif defined(__OS2__)'#10'  void* p = 0;'#10'  if (DosAllocMem(&p, n, 0x13) != 0) return 0;'#10'  return p;'#10,
     '#elif defined(_WIN32) && defined(__DLL__)'#10'  // DLL : OS2-Zero la partage entre les programmes ; son tas est le tas 2 (memoire partagee, gardee a la fin du programme)'#10,
     '  int h = GetProcessHeap();'#10'  if (h == 1) h = 2;'#10'  return HeapAlloc(h, 8, n);'#10,
-    '#elif defined(_WIN32)'#10'  return HeapAlloc(GetProcessHeap(), 8, n);'#10'#else'#10'  return 0;'#10'#endif'#10'}'#10#10'void __os_exit(int code)'#10'{'#10'#if defined(__linux__)'#10'  __syscall(1, code, 0, 0);'#10'#elif defined(__OS2__)'#10,
+    '#elif defined(_WIN32)'#10'  return HeapAlloc(GetProcessHeap(), 8, n);'#10'#else'#10'  return 0;'#10'#endif'#10'}'#10#10'void __os_exit(int code)'#10'{'#10'#if defined(__linux__)'#10'  __syscall(__NR_exit, code, 0, 0);'#10'#elif defined(__OS2__)'#10,
     '  DosExit(1, code);'#10'#elif defined(_WIN32)'#10'  ExitProcess(code);'#10'#else'#10'  __os_setregs(0x4C00 + (code & 255), 0, 0, 0);'#10'  __os_int(0x21);'#10'#endif'#10'}'#10#10'unsigned __os_ticks()'#10'{'#10'#if defined(__linux__)'#10,
-    '  int tv[2];'#10'  __syscall(78, (int)tv, 0, 0);'#10'  return (unsigned)tv[0] * 1000 + (unsigned)tv[1] / 1000;'#10'#elif defined(__OS2__)'#10'  unsigned t = 0;'#10'  DosQuerySysInfo(14, 14, &t, 4);'#10'  return t;'#10,
+    '  int tv[4];'#10'  __syscall(__NR_gettimeofday, (int)tv, 0, 0);'#10'  return (unsigned)tv[0] * 1000 + (unsigned)tv[__CPPC_TVU] / 1000;'#10'#elif defined(__OS2__)'#10'  unsigned t = 0;'#10'  DosQuerySysInfo(14, 14, &t, 4);'#10'  return t;'#10,
     '#elif defined(_WIN32)'#10'  return GetTickCount();'#10'#else'#10'  return (unsigned)__peek((void*)0x0040006C) * 55;'#10'#endif'#10'}'#10#10'void __os_sleep(unsigned ms)'#10'{'#10'  if (ms == 0) return;'#10'#if defined(__linux__)'#10,
-    '  int ts[2];'#10'  ts[0] = ms / 1000; ts[1] = (ms % 1000) * 1000000;'#10'  __syscall(162, (int)ts, 0, 0);'#10'#elif defined(__OS2__)'#10'  DosSleep(ms);'#10'#elif defined(_WIN32)'#10'  Sleep(ms);'#10'#else'#10,
+    '  int ts[4];'#10'  ts[0] = ms / 1000; ts[1] = 0; ts[2] = 0; ts[3] = 0; ts[__CPPC_TVU] = (ms % 1000) * 1000000;'#10'  __syscall(__NR_nanosleep, (int)ts, 0, 0);'#10'#elif defined(__OS2__)'#10'  DosSleep(ms);'#10'#elif defined(_WIN32)'#10'  Sleep(ms);'#10'#else'#10,
     '  unsigned t0 = __os_ticks();'#10'  while (__os_ticks() - t0 < ms) { }'#10'#endif'#10'}'#10#10'// secondes depuis 1970 (heure locale), et la date decomposee'#10'int __os_datetime(int* d)'#10'{'#10,
-    '  // d : annee, mois, jour, heure, minute, seconde, millieme'#10'  d[0] = 1970; d[1] = 1; d[2] = 1; d[3] = 0; d[4] = 0; d[5] = 0; d[6] = 0;'#10'#if defined(__linux__)'#10'  int tv[2];'#10,
-    '  __syscall(78, (int)tv, 0, 0);'#10'  unsigned t = tv[0];'#10'  d[6] = tv[1] / 1000;'#10'  d[5] = t % 60; t /= 60;'#10'  d[4] = t % 60; t /= 60;'#10'  d[3] = t % 24; t /= 24;'#10'  int z = (int)t + 719468;'#10,
+    '  // d : annee, mois, jour, heure, minute, seconde, millieme'#10'  d[0] = 1970; d[1] = 1; d[2] = 1; d[3] = 0; d[4] = 0; d[5] = 0; d[6] = 0;'#10'#if defined(__linux__)'#10'  int tv[4];'#10,
+    '  __syscall(__NR_gettimeofday, (int)tv, 0, 0);'#10'  unsigned t = tv[0];'#10'  d[6] = tv[__CPPC_TVU] / 1000;'#10'  d[5] = t % 60; t /= 60;'#10'  d[4] = t % 60; t /= 60;'#10'  d[3] = t % 24; t /= 24;'#10'  int z = (int)t + 719468;'#10,
     '  int era = z / 146097;'#10'  int doe = z - era * 146097;'#10'  int yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;'#10'  int doy = doe - (365 * yoe + yoe / 4 - yoe / 100);'#10,
     '  int mp = (5 * doy + 2) / 153;'#10'  d[2] = doy - (153 * mp + 2) / 5 + 1;'#10'  d[1] = mp < 10 ? mp + 3 : mp - 9;'#10'  d[0] = yoe + era * 400 + (d[1] <= 2 ? 1 : 0);'#10'#elif defined(__OS2__)'#10,
     '  unsigned char b[12];'#10'  DosGetDateTime(b);'#10'  d[3] = b[0]; d[4] = b[1]; d[5] = b[2]; d[6] = b[3] * 10;'#10'  d[2] = b[4]; d[1] = b[5]; d[0] = b[6] + b[7] * 256;'#10'#elif defined(_WIN32)'#10,
@@ -1474,7 +1534,7 @@ Const
     '  if (__os_int(0x21)) { d[3] = __os_regs[2] >> 8; d[4] = __os_regs[2] & 255; d[5] = __os_regs[3] >> 8; d[6] = (__os_regs[3] & 255) * 10; }'#10'#endif'#10'  // jours depuis 1970'#10'  int y = d[0], m = d[1];'#10,
     '  if (m <= 2) y--;'#10'  int era2 = y / 400;'#10'  int yoe2 = y - era2 * 400;'#10'  int doy2 = (153 * (m > 2 ? m - 3 : m + 9) + 2) / 5 + d[2] - 1;'#10'  int doe2 = yoe2 * 365 + yoe2 / 4 - yoe2 / 100 + doy2;'#10,
     '  int days = era2 * 146097 + doe2 - 719468;'#10'  return ((days * 24 + d[3]) * 60 + d[4]) * 60 + d[5];'#10'}'#10#10'int __os_isconsole(int fd)'#10'{'#10'#if defined(__linux__)'#10'  int buf[16];'#10,
-    '  return __syscall(54, fd, 0x5401, (int)buf) == 0;'#10'#elif defined(__OS2__)'#10'  int t = 0, a = 0;'#10'  DosQueryHType(fd, &t, &a);'#10'  return (t & 255) == 1;'#10'#elif defined(_WIN32)'#10'  int h, m;'#10,
+    '  return __syscall(__NR_ioctl, fd, 0x5401, (int)buf) == 0;'#10'#elif defined(__OS2__)'#10'  int t = 0, a = 0;'#10'  DosQueryHType(fd, &t, &a);'#10'  return (t & 255) == 1;'#10'#elif defined(_WIN32)'#10'  int h, m;'#10,
     '  if (fd == 0) h = __os_hin; else if (fd == 1) h = __os_hout; else h = __os_herr;'#10'  return GetConsoleMode(h, &m) != 0;'#10'#else'#10'  if (!__os_dos(0x4400, fd, 0, 0)) return 0;'#10,
     '  return (__os_regs[3] & 255) >= 128;'#10'#endif'#10'}'#10#10'unsigned __cppc_strlen(const char* s)'#10'{'#10'  unsigned n = 0;'#10'  if (!s) return 0;'#10'  while (s[n]) n++;'#10'  return n;'#10'}'#10#10'void __cppc_errstr(const char* s)'#10'{'#10,
     '  __os_write(2, s, __cppc_strlen(s));'#10'}'#10#10'void __cppc_errnum(unsigned n)'#10'{'#10'  char b[12];'#10'  int i = 11;'#10'  b[i] = 0;'#10'  do { b[--i] = (char)(''0'' + n % 10); n /= 10; } while (n);'#10'  __cppc_errstr(b + i);'#10'}'#10,
@@ -1617,7 +1677,8 @@ Const
     '    int width = 0;'#10'    if (*fmt == ''*'') { width = __builtin_va_arg(ap, int); if (width < 0) { left = 1; width = -width; } fmt++; }'#10,
     '    else while (*fmt >= ''0'' && *fmt <= ''9'') width = width * 10 + (*fmt++ - ''0'');'#10'    int prec = -1;'#10'    if (*fmt == ''.'') {'#10'      fmt++;'#10'      prec = 0;'#10,
     '      if (*fmt == ''*'') { prec = __builtin_va_arg(ap, int); fmt++; }'#10'      else while (*fmt >= ''0'' && *fmt <= ''9'') prec = prec * 10 + (*fmt++ - ''0'');'#10'    }'#10'    int lng = 0;'#10'    for (;;) {'#10,
-    '      if (*fmt == ''l'') lng++;'#10'      else if (*fmt == ''L'' || *fmt == ''q'') lng = 2;'#10'      else if (*fmt == ''h'' || *fmt == ''z'' || *fmt == ''t'' || *fmt == ''j'') { if (*fmt == ''j'') lng = 2; }'#10,
+    '#if defined(__CPPC_LINUX64__)'#10'      if (*fmt == ''l'') lng += 2;'#10'#else'#10'      if (*fmt == ''l'') lng++;'#10'#endif'#10,
+    '      else if (*fmt == ''L'' || *fmt == ''q'') lng = 2;'#10'      else if (*fmt == ''h'' || *fmt == ''z'' || *fmt == ''t'' || *fmt == ''j'') { if (*fmt == ''j'') lng = 2; }'#10,
     '      else break;'#10'      fmt++;'#10'    }'#10'    char c = *fmt;'#10'    if (!c) break;'#10'    fmt++;'#10'    const char* body = num;'#10'    int len = 0;'#10'    char sign = 0;'#10'    const char* pre = "";'#10'    int numeric = 0;'#10,
     '    switch (c) {'#10'      case ''d'': case ''i'': {'#10'        long long v;'#10'        if (lng >= 2) v = __builtin_va_arg(ap, long long); else v = __builtin_va_arg(ap, int);'#10'        unsigned long long u;'#10,
     '        if (v < 0) { sign = ''-''; u = (unsigned long long)(-(v + 1)) + 1; }'#10'        else { u = v; if (plus) sign = ''+''; else if (space) sign = '' ''; }'#10,
@@ -1753,7 +1814,8 @@ Const
     '    }'#10'    if (*fmt != ''%'' || fmt[1] == ''%'') {'#10'      if (*fmt == ''%'') fmt++;'#10'      c = __cppc_sget(in);'#10,
     '      if (c != (unsigned char)*fmt) { __cppc_sunget(in, c); return c == EOF && count == 0 ? EOF : count; }'#10'      fmt++;'#10'      continue;'#10'    }'#10'    fmt++;'#10,
     '    int skip = 0, width = 0, lng = 0, half = 0;'#10'    if (*fmt == ''*'') { skip = 1; fmt++; }'#10'    while (*fmt >= ''0'' && *fmt <= ''9'') width = width * 10 + (*fmt++ - ''0'');'#10'    for (;;) {'#10,
-    '      if (*fmt == ''l'') lng++;'#10'      else if (*fmt == ''L'' || *fmt == ''q'' || *fmt == ''j'') lng = 2;'#10'      else if (*fmt == ''h'') half++;'#10'      else if (*fmt == ''z'' || *fmt == ''t'') { }'#10'      else break;'#10,
+    '#if defined(__CPPC_LINUX64__)'#10'      if (*fmt == ''l'') lng += 2;'#10'#else'#10'      if (*fmt == ''l'') lng++;'#10'#endif'#10,
+    '      else if (*fmt == ''L'' || *fmt == ''q'' || *fmt == ''j'') lng = 2;'#10'      else if (*fmt == ''h'') half++;'#10'      else if (*fmt == ''z'' || *fmt == ''t'') { }'#10'      else break;'#10,
     '      fmt++;'#10'    }'#10'    char k = *fmt++;'#10'    if (k == ''n'') { if (!skip) *__builtin_va_arg(ap, int*) = in->cnt; continue; }'#10'    if (k != ''c'' && k != ''['') {'#10,
     '      do c = __cppc_sget(in); while (c == '' '' || (c >= 9 && c <= 13));'#10'      __cppc_sunget(in, c);'#10'      if (c == EOF) return count == 0 ? EOF : count;'#10'    }'#10,
     '    if (width <= 0) width = k == ''c'' ? 1 : 390;'#10'    if (width > 390) width = 390;'#10'    if (k == ''c'') {'#10'      char* d = skip ? 0 : __builtin_va_arg(ap, char*);'#10'      for (int i = 0; i < width; i++) {'#10,
@@ -1814,13 +1876,14 @@ Const
     '  if (ov || u > (ng ? 0x8000000000000000ULL : 0x7FFFFFFFFFFFFFFFULL)) { errno = ERANGE; return ng ? (-0x7FFFFFFFFFFFFFFFLL - 1) : 0x7FFFFFFFFFFFFFFFLL; }'#10'  return ng ? -(long long)u : (long long)u;'#10'}'#10,
     'unsigned long long strtoull(const char* s, char** e, int base)'#10'{'#10'  const char* p; int ng, ov;'#10'  unsigned long long u = __cppc_strtou(s, &p, base, &ng, &ov);'#10'  if (e) *e = (char*)p;'#10,
     '  if (ov) { errno = ERANGE; return 0xFFFFFFFFFFFFFFFFULL; }'#10'  return ng ? -u : u;'#10'}'#10'long strtol(const char* s, char** e, int base)'#10'{'#10'  long long v = strtoll(s, e, base);'#10,
-    '  if (v > 2147483647LL) { errno = ERANGE; return 2147483647; }'#10'  if (v < -2147483647LL - 1) { errno = ERANGE; return -2147483647 - 1; }'#10'  return (long)v;'#10'}'#10,
-    'unsigned long strtoul(const char* s, char** e, int base)'#10'{'#10'  unsigned long long v = strtoull(s, e, base);'#10'  if (v > 0xFFFFFFFFULL && (long long)v > 0) { errno = ERANGE; return 0xFFFFFFFF; }'#10,
+    '#if !defined(__CPPC_LINUX64__)'#10'  if (v > 2147483647LL) { errno = ERANGE; return 2147483647; }'#10'  if (v < -2147483647LL - 1) { errno = ERANGE; return -2147483647 - 1; }'#10'#endif'#10'  return (long)v;'#10'}'#10,
+    'unsigned long strtoul(const char* s, char** e, int base)'#10'{'#10'  unsigned long long v = strtoull(s, e, base);'#10'#if !defined(__CPPC_LINUX64__)'#10'  if (v > 0xFFFFFFFFULL && (long long)v > 0) { errno = ERANGE; return 0xFFFFFFFF; }'#10'#endif'#10,
     '  return (unsigned long)v;'#10'}'#10'int atoi(const char* s) { return (int)strtol(s, 0, 10); }'#10'long atol(const char* s) { return strtol(s, 0, 10); }'#10,
     'long long atoll(const char* s) { return strtoll(s, 0, 10); }'#10'char* __cppc_itoa(long long v, char* s, int base, int sgn)'#10'{'#10'  char t[70];'#10'  unsigned long long u = (unsigned long long)v;'#10'  int neg = 0;'#10,
     '  if (sgn && v < 0 && base == 10) { neg = 1; u = (unsigned long long)(-v); }'#10'  int n = __cppc_utoa(u, base, 0, t);'#10'  int k = 0;'#10'  if (neg) s[k++] = ''-'';'#10'  for (int i = 0; i < n; i++) s[k++] = t[i];'#10,
     '  s[k] = 0;'#10'  return s;'#10'}'#10'char* itoa(int v, char* s, int base) { return __cppc_itoa(base == 10 ? (long long)v : (long long)(unsigned)v, s, base, 1); }'#10,
-    'char* ltoa(long v, char* s, int base) { return itoa((int)v, s, base); }'#10'char* ultoa(unsigned long v, char* s, int base) { return __cppc_itoa((long long)v, s, base, 0); }'#10'unsigned __cppc_seed = 1;'#10,
+    '#if defined(__CPPC_LINUX64__)'#10'char* ltoa(long v, char* s, int base) { return __cppc_itoa((long long)v, s, base, 1); }'#10'#else'#10'char* ltoa(long v, char* s, int base) { return itoa((int)v, s, base); }'#10'#endif'#10,
+    'char* ultoa(unsigned long v, char* s, int base) { return __cppc_itoa((long long)v, s, base, 0); }'#10'unsigned __cppc_seed = 1;'#10,
     'int rand()'#10'{'#10'  __cppc_seed = __cppc_seed * 214013 + 2531011;'#10'  return (__cppc_seed >> 16) & 0x7FFF;'#10'}'#10'void srand(unsigned s) { __cppc_seed = s; }'#10'int random(int n) { return n > 0 ? rand() % n : 0; }'#10,
     'void __cppc_swapb(char* a, char* b, size_t n)'#10'{'#10'  for (size_t i = 0; i < n; i++) { char c = a[i]; a[i] = b[i]; b[i] = c; }'#10'}'#10,
     'void __cppc_qsort(char* b, size_t n, size_t sz, int (*cmp)(const void*, const void*))'#10'{'#10'  while (n > 1) {'#10'    if (n < 8) {'#10'      for (size_t i = 1; i < n; i++)'#10,
@@ -1914,7 +1977,8 @@ Const
     '  if (__cppc_flushall) __cppc_flushall();'#10'  __cppc_errstr("Assertion fausse : ");'#10'  __cppc_errstr(e);'#10'  __cppc_errstr(", fichier ");'#10'  __cppc_errstr(f);'#10'  __cppc_errstr(", ligne ");'#10,
     '  __cppc_errnum(l);'#10'  __cppc_errstr(__CPPC_NL);'#10'  abort();'#10'}'#10'#endif'#10'%%HEADER climits limits.h'#10'// <climits> : limites des types entiers'#10'#ifndef __CPPC_CLIMITS'#10'#define __CPPC_CLIMITS'#10'#define CHAR_BIT 8'#10,
     '#define SCHAR_MIN (-128)'#10'#define SCHAR_MAX 127'#10'#define UCHAR_MAX 255'#10'#define CHAR_MIN (-128)'#10'#define CHAR_MAX 127'#10'#define SHRT_MIN (-32768)'#10'#define SHRT_MAX 32767'#10'#define USHRT_MAX 65535'#10,
-    '#define INT_MIN (-2147483647 - 1)'#10'#define INT_MAX 2147483647'#10'#define UINT_MAX 4294967295U'#10'#define LONG_MIN (-2147483647L - 1)'#10'#define LONG_MAX 2147483647L'#10'#define ULONG_MAX 4294967295UL'#10,
+    '#define INT_MIN (-2147483647 - 1)'#10'#define INT_MAX 2147483647'#10'#define UINT_MAX 4294967295U'#10'#if defined(__CPPC_LINUX64__)'#10'#define LONG_MIN (-9223372036854775807L - 1)'#10,
+    '#define LONG_MAX 9223372036854775807L'#10'#define ULONG_MAX 18446744073709551615UL'#10'#else'#10'#define LONG_MIN (-2147483647L - 1)'#10'#define LONG_MAX 2147483647L'#10'#define ULONG_MAX 4294967295UL'#10'#endif'#10,
     '#define LLONG_MIN (-9223372036854775807LL - 1)'#10'#define LLONG_MAX 9223372036854775807LL'#10'#define ULLONG_MAX 18446744073709551615ULL'#10'#define MB_LEN_MAX 1'#10'#endif'#10'%%HEADER cfloat float.h'#10,
     '// <cfloat> : limites des types flottants'#10'#ifndef __CPPC_CFLOAT'#10'#define __CPPC_CFLOAT'#10'#define FLT_RADIX 2'#10'#define FLT_MANT_DIG 24'#10'#define DBL_MANT_DIG 53'#10'#define LDBL_MANT_DIG 53'#10'#define FLT_DIG 6'#10,
     '#define DBL_DIG 15'#10'#define LDBL_DIG 15'#10'#define FLT_EPSILON 1.19209290e-7F'#10'#define DBL_EPSILON 2.2204460492503131e-16'#10'#define LDBL_EPSILON 2.2204460492503131e-16'#10'#define FLT_MIN 1.17549435e-38F'#10,
@@ -2091,7 +2155,8 @@ Const
     '    unsigned long long u = __cppc_strtou(s.c_str(), &e, base, &ng, &ov);'#10'    if (e == s.c_str()) throw invalid_argument("sto* : aucune conversion");'#10'    if (idx) *idx = e - s.c_str();'#10,
     '    return ng ? -(long long)u : (long long)u;'#10'  }'#10'  inline int stoi(const string& s, size_t* idx = 0, int base = 10)'#10'  {'#10'    long long v = __cppc_sto(s, idx, base, 1);'#10,
     '    if (v > 2147483647LL || v < -2147483648LL) throw out_of_range("stoi : hors limites");'#10'    return (int)v;'#10'  }'#10,
-    '  inline long stol(const string& s, size_t* idx = 0, int base = 10) { return stoi(s, idx, base); }'#10,
+    '#if defined(__CPPC_LINUX64__)'#10'  inline long stol(const string& s, size_t* idx = 0, int base = 10) { return (long)__cppc_sto(s, idx, base, 1); }'#10'#else'#10,
+    '  inline long stol(const string& s, size_t* idx = 0, int base = 10) { return stoi(s, idx, base); }'#10'#endif'#10,
     '  inline long long stoll(const string& s, size_t* idx = 0, int base = 10) { return __cppc_sto(s, idx, base, 1); }'#10,
     '  inline unsigned long stoul(const string& s, size_t* idx = 0, int base = 10) { return (unsigned long)__cppc_sto(s, idx, base, 0); }'#10,
     '  inline unsigned long long stoull(const string& s, size_t* idx = 0, int base = 10) { return (unsigned long long)__cppc_sto(s, idx, base, 0); }'#10'  inline double stod(const string& s, size_t* idx = 0)'#10,
@@ -2243,7 +2308,7 @@ Const
     '      int conv = ff == fixed ? ''f'' : ff == scientific ? ''e'' : ''g'';'#10'      if (fl & uppercase) conv -= 32;'#10'      int p = __st->__pr;'#10'      if (p > 340) p = 340;'#10'      if (p < 0) p = 6;'#10,
     '      k += __cppc_fcvt(v, conv, p, (fl & showpoint) != 0, b + k);'#10'      __pad(b, k, 1);'#10'      return *this;'#10'    }'#10,
     '    ostream& operator<<(int v) { return __int(v < 0 ? (unsigned long long)(-(long long)v) : (unsigned long long)v, v < 0, true); }'#10,
-    '    ostream& operator<<(unsigned v) { return __int(v, false, false); }'#10'    ostream& operator<<(long v) { return *this << (int)v; }'#10,
+    '    ostream& operator<<(unsigned v) { return __int(v, false, false); }'#10'#if defined(__CPPC_LINUX64__)'#10'    ostream& operator<<(long v) { return *this << (long long)v; }'#10'#else'#10'    ostream& operator<<(long v) { return *this << (int)v; }'#10'#endif'#10,
     '    ostream& operator<<(unsigned long v) { return __int(v, false, false); }'#10'    ostream& operator<<(short v) { return *this << (int)v; }'#10,
     '    ostream& operator<<(unsigned short v) { return __int(v, false, false); }'#10'    ostream& operator<<(long long v)'#10'    {'#10,
     '      if ((__st->__fl & basefield) != dec && (__st->__fl & basefield) != 0) return __int((unsigned long long)v, false, false);'#10,
@@ -2302,11 +2367,13 @@ Const
     '    bool __uint(unsigned long long& v, unsigned long long hi)'#10'    {'#10'      char b[80];'#10'      int base = __num(b, 0);'#10'      if (!base) { v = 0; return false; }'#10'      int ng, ov;'#10,
     '      unsigned long long u = __cppc_strtou(b, 0, base, &ng, &ov);'#10'      if (ng) u = -u;'#10'      if (ov || (!ng && u > hi)) { setstate(failbit); v = hi; return false; }'#10'      v = u;'#10'      return true;'#10,
     '    }'#10'    istream& operator>>(int& x) { long long v; __sint(v, -2147483647LL - 1, 2147483647LL); x = (int)v; return *this; }'#10,
-    '    istream& operator>>(long& x) { long long v; __sint(v, -2147483647LL - 1, 2147483647LL); x = (long)v; return *this; }'#10,
+    '#if defined(__CPPC_LINUX64__)'#10'    istream& operator>>(long& x) { long long v; __sint(v, -9223372036854775807LL - 1, 9223372036854775807LL); x = (long)v; return *this; }'#10'#else'#10,
+    '    istream& operator>>(long& x) { long long v; __sint(v, -2147483647LL - 1, 2147483647LL); x = (long)v; return *this; }'#10'#endif'#10,
     '    istream& operator>>(short& x) { long long v; __sint(v, -32768, 32767); x = (short)v; return *this; }'#10,
     '    istream& operator>>(long long& x) { long long v; __sint(v, -9223372036854775807LL - 1, 9223372036854775807LL); x = v; return *this; }'#10,
     '    istream& operator>>(unsigned& x) { unsigned long long v; __uint(v, 0xFFFFFFFFULL); x = (unsigned)v; return *this; }'#10,
-    '    istream& operator>>(unsigned long& x) { unsigned long long v; __uint(v, 0xFFFFFFFFULL); x = (unsigned long)v; return *this; }'#10,
+    '#if defined(__CPPC_LINUX64__)'#10'    istream& operator>>(unsigned long& x) { unsigned long long v; __uint(v, 0xFFFFFFFFFFFFFFFFULL); x = (unsigned long)v; return *this; }'#10'#else'#10,
+    '    istream& operator>>(unsigned long& x) { unsigned long long v; __uint(v, 0xFFFFFFFFULL); x = (unsigned long)v; return *this; }'#10'#endif'#10,
     '    istream& operator>>(unsigned short& x) { unsigned long long v; __uint(v, 65535); x = (unsigned short)v; return *this; }'#10,
     '    istream& operator>>(unsigned long long& x) { unsigned long long v; __uint(v, 0xFFFFFFFFFFFFFFFFULL); x = v; return *this; }'#10'    istream& operator>>(double& x)'#10'    {'#10'      char b[310];'#10,
     '      if (__num(b, 1)) x = __cppc_strtod(b, 0); else x = 0;'#10'      return *this;'#10'    }'#10'    istream& operator>>(float& x) { double d; *this >> d; x = (float)d; return *this; }'#10,
@@ -2919,8 +2986,10 @@ Const
     '  template <> struct numeric_limits<unsigned short> : __cppc_ilim<unsigned short, 0, 65535, false, 16> {};'#10,
     '  template <> struct numeric_limits<int> : __cppc_ilim<int, -2147483647LL - 1, 2147483647ULL, true, 31> {};'#10,
     '  template <> struct numeric_limits<unsigned int> : __cppc_ilim<unsigned int, 0, 4294967295ULL, false, 32> {};'#10,
+    '#if defined(__CPPC_LINUX64__)'#10'  template <> struct numeric_limits<long> : __cppc_ilim<long, -9223372036854775807LL - 1, 9223372036854775807ULL, true, 63> {};'#10,
+    '  template <> struct numeric_limits<unsigned long> : __cppc_ilim<unsigned long, 0, 18446744073709551615ULL, false, 64> {};'#10'#else'#10,
     '  template <> struct numeric_limits<long> : __cppc_ilim<long, -2147483647LL - 1, 2147483647ULL, true, 31> {};'#10,
-    '  template <> struct numeric_limits<unsigned long> : __cppc_ilim<unsigned long, 0, 4294967295ULL, false, 32> {};'#10,
+    '  template <> struct numeric_limits<unsigned long> : __cppc_ilim<unsigned long, 0, 4294967295ULL, false, 32> {};'#10'#endif'#10,
     '  template <> struct numeric_limits<long long> : __cppc_ilim<long long, -9223372036854775807LL - 1, 9223372036854775807ULL, true, 63> {};'#10,
     '  template <> struct numeric_limits<unsigned long long> : __cppc_ilim<unsigned long long, 0, 18446744073709551615ULL, false, 64> {};'#10'  template <> struct numeric_limits<double> {'#10,
     '    static const bool is_specialized = true;'#10'    static const bool is_signed = true;'#10'    static const bool is_integer = false;'#10'    static const bool is_exact = false;'#10,
@@ -5219,11 +5288,11 @@ Begin
   DefineText('__cplusplus', '201103L');
   DefineText('__CPPC__', '100');
   DefineText('__STDC_HOSTED__', '1');
-  DefineText('__i386__', '1');
-  DefineText('_M_IX86', '300');
+  If Not Opt.Elf64 Then DefineText('__i386__', '1');
+  If Not Opt.Elf64 Then DefineText('_M_IX86', '300');
   DefineText('__SIZEOF_POINTER__', '4');
   DefineText('__SIZEOF_INT__', '4');
-  DefineText('__SIZEOF_LONG__', '4');
+  If Opt.Elf64 Then DefineText('__SIZEOF_LONG__', '8') Else DefineText('__SIZEOF_LONG__', '4');
   DefineText('__SIZEOF_LONG_LONG__', '8');
   Case Opt.Platform Of
     PL_OS2 : Begin DefineText('__OS2__', '1'); DefineText('OS2', '1'); DefineText('__EMX__', '0'); End;
@@ -5234,7 +5303,17 @@ Begin
         If Opt.Dll Then Begin DefineText('__DLL__', '1'); DefineText('_WINDLL', '1'); End;
       End;
     PL_DOS : Begin DefineText('__MSDOS__', '1'); DefineText('MSDOS', '1'); DefineText('__DOS__', '1'); DefineText('_DOS', '1'); End;
-    PL_LINUX : Begin DefineText('__linux__', '1'); DefineText('__unix__', '1'); End;
+    PL_LINUX :
+      Begin
+        DefineText('__linux__', '1'); DefineText('__linux', '1'); DefineText('__unix__', '1');
+        DefineText('__unix', '1'); DefineText('__ELF__', '1'); DefineText('__gnu_linux__', '1');
+        { /T:LINUX64 (demande 237) : code x86-64, pointeurs de 32 bits (memoire sous 2 Go) }
+        If Opt.Elf64 Then
+        Begin
+          DefineText('__x86_64__', '1'); DefineText('__x86_64', '1'); DefineText('__amd64__', '1');
+          DefineText('__amd64', '1'); DefineText('__CPPC_LINUX64__', '1');
+        End;
+      End;
   End;
   If TcMode Then
   Begin
@@ -9391,9 +9470,552 @@ Begin
   CB($C2); CW(12);
 End;
 
-Procedure BackendFunc(F : LongInt);
-Var P : PFunc; I, K, Pos : LongInt;
+{ ==================================================================== }
+{ Partie 10 ter bis - Traduction x86-64 (cible /T:LINUX64, demande 237) }
+{ ==================================================================== }
+{ Le code 80386 d'une fonction, une fois produit et ses etiquettes      }
+{ resolues, est reecrit instruction par instruction en code x86-64      }
+{ (mode long 64 bits). Le modele reste celui du code 386 : valeurs et   }
+{ pointeurs de 32 bits, pile d'evaluation en mots de 4 octets, et toute }
+{ la memoire du programme sous 2 Go (code et donnees a 400000h, pile   }
+{ de 8 Mo au moins apres la zone a zero, dans le segment du programme,  }
+{ tas de brk ensuite). Une operation de 32 bits remet a zero les 32     }
+{ bits hauts de son registre : RSP et les registres restent donc des    }
+{ adresses valides. Ce qui change :                                     }
+{ - PUSH et POP (8 octets en mode long) deviennent LEA ESP,[RSP-4] et  }
+{   MOV [RSP],r (ou MOV r,[RSP] et LEA ESP,[RSP+4]) ; un operande en   }
+{   memoire passe par R11D ; PUSHFD/POPFD par PUSHFQ/POPFQ et R11 ;     }
+{ - CALL range une adresse de retour de 4 octets (MOV DWORD [RSP],     }
+{   adresse absolue) puis saute ; RET reprend cette adresse dans R11   }
+{   (JMP R11) ; LEAVE, JMP indirect et CALL indirect de meme ;          }
+{ - un operande memoire avec registre recoit le prefixe 67h (calcul    }
+{   d'adresse sur 32 bits, comme le 386, avec le meme repliement) ; un  }
+{   operande [disp32] absolu (relatif a RIP en mode long) devient la    }
+{   forme SIB sans base ; MOV EAX,[moffs] (A0h-A3h) aussi ;            }
+{ - INC/DEC r32 (40h-4Fh, prefixes REX en mode long) deviennent FF /0  }
+{   et FF /1 ; les sauts courts deviennent des sauts de 32 bits ;      }
+{ - INT 80h (appel systeme du code 386) devient SYSCALL : EBX ECX EDX   }
+{   ESI EDI EBP -> RDI RSI RDX R10 R8 R9 (etendus avec leur signe ; la  }
+{   bibliotheque utilise alors les numeros d'appel de x86-64).          }
+{ Les corrections (adresses absolues, appels entre fonctions), la table }
+{ des lignes et les adresses d'etiquettes (gestionnaires d'exceptions)  }
+{ suivent leur instruction. Une instruction sans equivalent (PUSHA,     }
+{ segments...) arrete la compilation avec un message.                   }
+{ ==================================================================== }
+
+Type
+  TX64Ins = Record
+    Len : LongInt;           { longueur totale de l'instruction }
+    OpS : LongInt;           { position du premier octet d'opcode }
+    Op : LongInt;            { opcode ; 0F xx -> 100h + xx }
+    HasM : Boolean;          { octet ModRM }
+    MPos, Md, Rg, Rm : LongInt;
+    MEnd : LongInt;          { fin de ModRM + SIB + deplacement }
+    Imm : LongInt;           { taille de l'immediat (apres MEnd) }
+    IsAbs : Boolean;         { [disp32] absolu (mod 00, r/m 101) }
+    Sz16 : Boolean;          { prefixe 66h }
+  End;
+
+Var
+  X64Map : PLongArr;         { ancien deplacement (relatif a S) -> nouveau }
+  X64MapCap : LongInt;
+  X64Fx : PLongArr;          { ancienne position (relative a S) -> indice de correction + 1 }
+  X64FxCap : LongInt;
+  X64NewOfs : PLongArr;      { indice de correction -> nouvelle position (relative a S) }
+  X64NewCap : LongInt;
+  X64Out : TBuf;
+  X64S, X64E, X64Pass : LongInt;
+  X64RetCnt : LongInt;       { adresses de retour (corrections FX_CODE a ajouter) }
+  X64RetPos, X64RetVal : PLongArr;
+  X64RetCap1, X64RetCap2 : LongInt;
+  X64Fx0 : LongInt;          { premiere correction de la fonction }
+  X64Tg : PByteArr;          { ancien deplacement (relatif a S) cible d'un saut }
+  X64TgCap : LongInt;
+
+Procedure X64Fail(P : LongInt; Const Msg : String);
+Var S : String; I : LongInt;
 Begin
+  S := '';
+  For I := 0 To 7 Do
+    If P + I < X64E Then S := S + ' ' + HexStrN(CodeB.P^[P + I], 2);
+  Fatal('traduction x86-64 (' + Fn^[CurFn]^.Name + ', +' + IStr(P - X64S) + ') : ' + Msg + ' :' + S);
+End;
+
+Function X64B(P : LongInt) : LongInt;
+Begin
+  If P >= X64E Then X64B := 0 Else X64B := CodeB.P^[P];
+End;
+
+{ longueur et forme d'une instruction 32 bits }
+Procedure X64Decode(P : LongInt; Var D : TX64Ins);
+Var Q, B, Z, Sib : LongInt; Done : Boolean;
+Begin
+  FillChar(D, SizeOf(D), 0);
+  Q := P;
+  Done := False;
+  Repeat
+    B := X64B(Q);
+    Case B Of
+      $66 : Begin D.Sz16 := True; Inc(Q); End;
+      $F0, $F2, $F3, $26, $2E, $36, $3E, $64, $65 : Inc(Q);
+      $67 : X64Fail(P, 'adressage 16 bits');
+    Else Done := True;
+    End;
+  Until Done;
+  D.OpS := Q;
+  B := X64B(Q); Inc(Q);
+  If D.Sz16 Then Z := 2 Else Z := 4;
+  If B = $0F Then
+  Begin
+    B := X64B(Q); Inc(Q);
+    D.Op := $100 + B;
+    Case B Of
+      $05, $06, $0B, $31, $A0, $A1, $A2, $A8, $A9, $AA, $C8..$CF : ;
+      $80..$8F : D.Imm := 4;
+      $00..$03, $10..$17, $18..$1F, $20..$23, $28..$2F, $40..$4F, $50..$6F, $74..$76, $7E, $7F,
+      $90..$9F, $A3, $A5, $AB, $AD, $AE, $AF, $B0..$B7, $BB..$BF, $C0, $C1, $C3, $C7, $D0..$FE :
+        D.HasM := True;
+      $70..$73, $A4, $AC, $BA, $C2, $C4..$C6 : Begin D.HasM := True; D.Imm := 1; End;
+    Else X64Fail(P, 'instruction 0F inconnue');
+    End;
+  End
+  Else
+  Begin
+    D.Op := B;
+    Case B Of
+      $00..$03, $08..$0B, $10..$13, $18..$1B, $20..$23, $28..$2B, $30..$33, $38..$3B,
+      $84..$8F, $D0..$D3, $D8..$DF, $FE, $FF, $62, $63, $C4, $C5 : D.HasM := True;
+      $04, $0C, $14, $1C, $24, $2C, $34, $3C, $6A, $70..$7F, $A8, $B0..$B7, $CD, $D4, $D5,
+      $E0..$E7, $EB : D.Imm := 1;
+      $05, $0D, $15, $1D, $25, $2D, $35, $3D, $68, $A9, $B8..$BF : D.Imm := Z;
+      $69, $81, $C7 : Begin D.HasM := True; D.Imm := Z; End;
+      $6B, $80, $82, $83, $C0, $C1, $C6 : Begin D.HasM := True; D.Imm := 1; End;
+      $A0..$A3, $E8, $E9 : D.Imm := 4;
+      $C2, $CA : D.Imm := 2;
+      $C8 : D.Imm := 3;
+      $9A, $EA : D.Imm := 6;
+      $F6, $F7 : D.HasM := True;
+    End;
+  End;
+  If D.HasM Then
+  Begin
+    D.MPos := Q;
+    B := X64B(Q); Inc(Q);
+    D.Md := B Shr 6; D.Rg := (B Shr 3) And 7; D.Rm := B And 7;
+    If D.Md <> 3 Then
+    Begin
+      If D.Rm = 4 Then
+      Begin
+        Sib := X64B(Q); Inc(Q);
+        If (D.Md = 0) And (Sib And 7 = 5) Then Inc(Q, 4);
+      End
+      Else If (D.Md = 0) And (D.Rm = 5) Then Begin D.IsAbs := True; Inc(Q, 4); End;
+      If D.Md = 1 Then Inc(Q)
+      Else If D.Md = 2 Then Inc(Q, 4);
+    End;
+    D.MEnd := Q;
+    { TEST r/m, imm (F6 /0, F7 /0) }
+    If ((D.Op = $F6) Or (D.Op = $F7)) And (D.Rg <= 1) Then
+      If D.Op = $F6 Then D.Imm := 1 Else D.Imm := Z;
+  End
+  Else D.MEnd := Q;
+  D.Len := D.MEnd + D.Imm - P;
+End;
+
+Procedure XB(V : LongInt); Begin BufB(X64Out, V); End;
+Procedure XD(V : LongInt); Begin BufD(X64Out, V); End;
+
+{ nouvelle position (relative a S) d'un ancien deplacement absolu }
+Function X64Target(T, P : LongInt) : LongInt;
+Begin
+  X64Target := 0;
+  If X64Pass = 1 Then Exit;
+  If (T < X64S) Or (T > X64E) Or (X64Map^[T - X64S] < 0) Then
+    X64Fail(P, 'cible de saut hors des instructions');
+  X64Target := X64Map^[T - X64S];
+End;
+
+{ recopie N octets de l'ancien code ; les corrections suivent }
+Procedure X64Copy(Q, N : LongInt);
+Var I, K, V : LongInt;
+Begin
+  I := 0;
+  While I < N Do
+  Begin
+    K := X64Fx^[Q + I - X64S];
+    If K > 0 Then
+    Begin
+      Dec(K);
+      If X64Pass = 2 Then X64NewOfs^[K - X64Fx0] := X64Out.Len;
+      If Fix^[K].Kind = FX_CODE Then
+      Begin
+        { adresse d'une etiquette (deplacement absolu dans le code) }
+        V := BufGetD(CodeB, Q + I);
+        XD(X64S + X64Target(V, Q));
+        Inc(I, 4);
+        Continue;
+      End;
+    End;
+    XB(CodeB.P^[Q + I]);
+    Inc(I);
+  End;
+End;
+
+{ ModRM (+SIB, +deplacement) de l'instruction avec un autre champ reg }
+Procedure X64ModRM(Var D : TX64Ins; Reg : LongInt);
+Begin
+  If D.IsAbs Then
+  Begin
+    XB((Reg Shl 3) Or 4); XB($25);
+    X64Copy(D.MPos + 1, 4);
+  End
+  Else
+  Begin
+    XB((CodeB.P^[D.MPos] And $C7) Or (Reg Shl 3));
+    X64Copy(D.MPos + 1, D.MEnd - D.MPos - 1);
+  End;
+End;
+
+Function X64Mem(Var D : TX64Ins) : Boolean;
+Begin
+  X64Mem := D.HasM And (D.Md <> 3);
+End;
+
+{ prefixe 67h d'un operande memoire avec registre }
+Procedure X64A32(Var D : TX64Ins);
+Begin
+  If X64Mem(D) And Not D.IsAbs Then XB($67);
+End;
+
+{ MOV R11D, operande r/m32 de l'instruction }
+Procedure X64LoadR11(Var D : TX64Ins);
+Begin
+  If D.Md = 3 Then Begin XB($41); XB($89); XB($C0 Or (D.Rm Shl 3) Or 3); End
+  Else Begin X64A32(D); XB($44); XB($8B); X64ModRM(D, 3); End;
+End;
+
+Procedure X64LeaEsp(N : LongInt);
+Begin
+  If (N >= -128) And (N <= 127) Then Begin XB($8D); XB($64); XB($24); XB(N And $FF); End
+  Else Begin XB($8D); XB($A4); XB($24); XD(N); End;
+End;
+
+{ empile R11D (LEA ESP,[RSP-4] ; MOV [RSP],R11D) }
+Procedure X64PushR11;
+Begin
+  X64LeaEsp(-4);
+  XB($44); XB($89); XB($1C); XB($24);
+End;
+
+Procedure X64PopR11;
+Begin
+  XB($44); XB($8B); XB($1C); XB($24);
+  X64LeaEsp(4);
+End;
+
+{ empile l'adresse de retour (position de la fin de l'instruction traduite) }
+Procedure X64PushRet(EndLen : LongInt);
+Begin
+  X64LeaEsp(-4);
+  XB($C7); XB($04); XB($24);
+  If X64Pass = 2 Then
+  Begin
+    If X64RetCnt >= X64RetCap1 Then Grow(Pointer(X64RetPos), X64RetCap1, X64RetCnt + 1, 4);
+    If X64RetCnt >= X64RetCap2 Then Grow(Pointer(X64RetVal), X64RetCap2, X64RetCnt + 1, 4);
+    X64RetPos^[X64RetCnt] := X64Out.Len;
+    X64RetVal^[X64RetCnt] := X64Out.Len + 4 + EndLen;
+    Inc(X64RetCnt);
+  End;
+  XD(0);
+End;
+
+Procedure X64JmpR11; Begin XB($41); XB($FF); XB($E3); End;
+
+{ saut relatif de 32 bits : vers une autre fonction (correction FX_REL32)
+  ou vers une etiquette de la fonction }
+Procedure X64Rel32(FieldOld, Target, P : LongInt);
+Begin
+  If (FieldOld >= 0) And (X64Fx^[FieldOld - X64S] > 0) Then X64Copy(FieldOld, 4)
+  Else XD(X64Target(Target, P) - (X64Out.Len + 4));
+End;
+
+{ instruction ordinaire : prefixe 67h, [disp32] absolu en forme SIB }
+Procedure X64Generic(P : LongInt; Var D : TX64Ins);
+Begin
+  X64A32(D);
+  If D.HasM Then
+  Begin
+    X64Copy(P, D.MPos - P);
+    X64ModRM(D, D.Rg);
+    X64Copy(D.MEnd, D.Imm);
+  End
+  Else X64Copy(P, D.Len);
+End;
+
+Procedure X64One(P : LongInt; Var D : TX64Ins);
+Var Op, R, N : LongInt;
+Begin
+  Op := D.Op;
+  Case Op Of
+    $06, $07, $0E, $16, $17, $1E, $1F, $27, $2F, $37, $3F, $60, $61, $62, $63, $82, $9A,
+    $C4, $C5, $C8, $CA, $CB, $CE, $D4, $D5, $D6, $EA, $E0..$E3, $6C..$6F, $E4..$E7, $EC..$EF,
+    $1A0, $1A1, $1A8, $1A9 :
+      X64Fail(P, 'instruction sans ' + #130 + 'quivalent en mode 64 bits');
+    $40..$47 : Begin X64Copy(P, D.OpS - P); XB($FF); XB($C0 + Op - $40); End;
+    $48..$4F : Begin X64Copy(P, D.OpS - P); XB($FF); XB($C8 + Op - $48); End;
+    $50..$57 :
+      Begin
+        R := Op - $50;
+        If D.Sz16 Then X64Fail(P, 'push 16 bits');
+        If R = 4 Then Begin XB($41); XB($89); XB($E3); X64PushR11; End
+        Else Begin X64LeaEsp(-4); XB($89); XB($04 Or (R Shl 3)); XB($24); End;
+      End;
+    $58..$5F :
+      Begin
+        R := Op - $58;
+        If (R = 4) Or D.Sz16 Then X64Fail(P, 'pop esp ou pop 16 bits');
+        XB($8B); XB($04 Or (R Shl 3)); XB($24);
+        X64LeaEsp(4);
+      End;
+    $68, $6A :
+      Begin
+        X64LeaEsp(-4);
+        XB($C7); XB($04); XB($24);
+        If Op = $6A Then XD(ShortInt(CodeB.P^[D.MEnd])) Else X64Copy(D.MEnd, 4);
+      End;
+    $8F :
+      Begin
+        X64PopR11;
+        X64A32(D); XB($44); XB($89); X64ModRM(D, 3);
+      End;
+    $9C : Begin XB($9C); XB($41); XB($5B); X64PushR11; End;
+    $9D : Begin X64PopR11; XB($41); XB($53); XB($9D); End;
+    $70..$7F : Begin XB($0F); XB($80 + Op - $70); X64Rel32(-1, P + D.Len + ShortInt(CodeB.P^[D.MEnd]), P); End;
+    $EB : Begin XB($E9); X64Rel32(-1, P + D.Len + ShortInt(CodeB.P^[D.MEnd]), P); End;
+    $E9, $180..$18F :
+      Begin
+        X64Copy(P, D.MEnd - P);
+        X64Rel32(D.MEnd, P + D.Len + BufGetD(CodeB, D.MEnd), P);
+      End;
+    $E8 :
+      Begin
+        X64PushRet(5);
+        XB($E9);
+        X64Rel32(D.MEnd, P + D.Len + BufGetD(CodeB, D.MEnd), P);
+      End;
+    $C3, $C2 :
+      Begin
+        N := 4;
+        If Op = $C2 Then N := 4 + (CodeB.P^[D.MEnd] Or (CodeB.P^[D.MEnd + 1] Shl 8));
+        XB($44); XB($8B); XB($1C); XB($24);
+        X64LeaEsp(N);
+        X64JmpR11;
+      End;
+    $C9 :
+      Begin
+        XB($89); XB($EC);
+        XB($8B); XB($2C); XB($24);
+        X64LeaEsp(4);
+      End;
+    $CD :
+      Begin
+        If CodeB.P^[D.MEnd] <> $80 Then X64Fail(P, 'interruption autre que 80h');
+        XB($4C); XB($63); XB($D6);      { movsxd r10, esi }
+        XB($4C); XB($63); XB($C7);      { movsxd r8, edi }
+        XB($4C); XB($63); XB($CD);      { movsxd r9, ebp }
+        XB($48); XB($63); XB($FB);      { movsxd rdi, ebx }
+        XB($48); XB($63); XB($F1);      { movsxd rsi, ecx }
+        XB($48); XB($63); XB($D2);      { movsxd rdx, edx }
+        XB($0F); XB($05);               { syscall }
+      End;
+    $A0..$A3 :
+      Begin
+        X64Copy(P, D.OpS - P);
+        Case Op Of
+          $A0 : XB($8A); $A1 : XB($8B); $A2 : XB($88); $A3 : XB($89);
+        End;
+        XB($04); XB($25);
+        X64Copy(D.MEnd, 4);
+      End;
+    $A4..$A7, $AA..$AF, $D7 :
+      Begin
+        XB($67);
+        X64Copy(P, D.Len);
+      End;
+    $FF :
+      Case D.Rg Of
+        0, 1 : X64Generic(P, D);
+        2 :
+          Begin
+            X64LoadR11(D);
+            X64PushRet(3);
+            X64JmpR11;
+          End;
+        4 : Begin X64LoadR11(D); X64JmpR11; End;
+        6 : Begin X64LoadR11(D); X64PushR11; End;
+      Else X64Fail(P, 'appel ou saut lointain');
+      End;
+  Else
+    X64Generic(P, D);
+  End;
+End;
+
+{ empile puis depile : PUSH X suivi de POP Y (pas cible d'un saut) devient
+  MOV Y, X (la pile d'evaluation de l'IR en produit beaucoup) }
+Function X64IsPush(Var D : TX64Ins; P : LongInt) : Boolean;
+Begin
+  X64IsPush := (D.OpS = P) And (((D.Op >= $50) And (D.Op <= $57) And (D.Op <> $54)) Or (D.Op = $68) Or (D.Op = $6A) Or
+    ((D.Op = $FF) And (D.Rg = 6)));
+End;
+
+Function X64IsPop(Var D : TX64Ins; P : LongInt) : Boolean;
+Begin
+  X64IsPop := (D.OpS = P) And (((D.Op >= $58) And (D.Op <= $5F) And (D.Op <> $5C)) Or ((D.Op = $8F) And (D.Rg = 0)));
+End;
+
+Procedure X64PushPop(Var A, B : TX64Ins);
+Var R1, R2 : LongInt;
+Begin
+  If B.Op = $8F Then
+  Begin
+    { vers la memoire }
+    If (A.Op >= $50) And (A.Op <= $57) Then
+    Begin
+      X64A32(B); XB($89); X64ModRM(B, A.Op - $50);
+    End
+    Else If (A.Op = $68) Or (A.Op = $6A) Then
+    Begin
+      X64A32(B); XB($C7); X64ModRM(B, 0);
+      If A.Op = $6A Then XD(ShortInt(CodeB.P^[A.MEnd])) Else X64Copy(A.MEnd, 4);
+    End
+    Else
+    Begin
+      X64LoadR11(A);
+      X64A32(B); XB($44); XB($89); X64ModRM(B, 3);
+    End;
+  End
+  Else
+  Begin
+    R2 := B.Op - $58;
+    If (A.Op >= $50) And (A.Op <= $57) Then
+    Begin
+      R1 := A.Op - $50;
+      If R1 <> R2 Then Begin XB($89); XB($C0 Or (R1 Shl 3) Or R2); End;
+    End
+    Else If (A.Op = $68) Or (A.Op = $6A) Then
+    Begin
+      XB($B8 + R2);
+      If A.Op = $6A Then XD(ShortInt(CodeB.P^[A.MEnd])) Else X64Copy(A.MEnd, 4);
+    End
+    Else
+    Begin
+      X64A32(A); XB($8B); X64ModRM(A, R2);
+    End;
+  End;
+End;
+
+Procedure X64Translate(F : LongInt; LnFirst : LongInt);
+Var P, I, K, N, T : LongInt; D, D2 : TX64Ins;
+Begin
+  X64S := Fn^[F]^.Code;
+  X64E := CodeB.Len;
+  N := X64E - X64S;
+  If N <= 0 Then Exit;
+  If N + 1 > X64MapCap Then Grow(Pointer(X64Map), X64MapCap, N + 1, 4);
+  If N + 1 > X64FxCap Then Grow(Pointer(X64Fx), X64FxCap, N + 1, 4);
+  For I := 0 To N Do Begin X64Map^[I] := -1; X64Fx^[I] := 0; End;
+  { corrections de la fonction (dans le code) }
+  X64Fx0 := FixCnt;
+  For I := FixCnt - 1 DownTo 0 Do
+  Begin
+    If Not Fix^[I].InData Then
+    Begin
+      If Fix^[I].Ofs < X64S Then Break;
+      If Fix^[I].Ofs < X64E Then Begin X64Fx^[Fix^[I].Ofs - X64S] := I + 1; X64Fx0 := I; End;
+    End;
+  End;
+  If FixCnt - X64Fx0 + 1 > X64NewCap Then Grow(Pointer(X64NewOfs), X64NewCap, FixCnt - X64Fx0 + 1, 4);
+  For I := 0 To FixCnt - X64Fx0 Do X64NewOfs^[I] := -1;
+  { cibles des sauts et adresses d'etiquettes (FX_CODE) }
+  If N + 1 > X64TgCap Then Grow(Pointer(X64Tg), X64TgCap, N + 1, 1);
+  For I := 0 To N Do X64Tg^[I] := 0;
+  P := X64S;
+  While P < X64E Do
+  Begin
+    X64Decode(P, D);
+    T := -1;
+    Case D.Op Of
+      $70..$7F, $EB : T := P + D.Len + ShortInt(CodeB.P^[D.MEnd]);
+      $E8, $E9, $180..$18F : If X64Fx^[D.MEnd - X64S] = 0 Then T := P + D.Len + BufGetD(CodeB, D.MEnd);
+    End;
+    If (T >= X64S) And (T <= X64E) Then X64Tg^[T - X64S] := 1;
+    If D.Op = $E8 Then X64Tg^[P + D.Len - X64S] := 1;
+    Inc(P, D.Len);
+  End;
+  For I := X64Fx0 To FixCnt - 1 Do
+    If Not Fix^[I].InData And (Fix^[I].Kind = FX_CODE) And (Fix^[I].Ofs >= X64S) And (Fix^[I].Ofs < X64E) Then
+    Begin
+      T := BufGetD(CodeB, Fix^[I].Ofs);
+      If (T >= X64S) And (T <= X64E) Then X64Tg^[T - X64S] := 1;
+    End;
+  For X64Pass := 1 To 2 Do
+  Begin
+    BufInit(X64Out);
+    X64RetCnt := 0;
+    P := X64S;
+    While P < X64E Do
+    Begin
+      X64Decode(P, D);
+      If P + D.Len > X64E Then X64Fail(P, 'instruction tronqu' + #130 + 'e');
+      If X64Pass = 1 Then X64Map^[P - X64S] := X64Out.Len
+      Else If X64Map^[P - X64S] <> X64Out.Len Then X64Fail(P, 'longueur instable');
+      If X64IsPush(D, P) And (P + D.Len < X64E) And (X64Tg^[P + D.Len - X64S] = 0) Then
+      Begin
+        X64Decode(P + D.Len, D2);
+        If X64IsPop(D2, P + D.Len) Then
+        Begin
+          X64PushPop(D, D2);
+          Inc(P, D.Len + D2.Len);
+          Continue;
+        End;
+      End;
+      X64One(P, D);
+      Inc(P, D.Len);
+    End;
+    X64Map^[N] := X64Out.Len;
+    If X64Pass = 1 Then FreeMem(X64Out.P, X64Out.Cap);
+  End;
+  { remplacement du code }
+  CodeB.Len := X64S;
+  BufNeed(CodeB, X64Out.Len);
+  Move(X64Out.P^[0], CodeB.P^[X64S], X64Out.Len);
+  CodeB.Len := X64S + X64Out.Len;
+  FreeMem(X64Out.P, X64Out.Cap);
+  For I := X64Fx0 To FixCnt - 1 Do
+    If Not Fix^[I].InData And (Fix^[I].Ofs >= X64S) And (Fix^[I].Ofs < X64E) Then
+    Begin
+      K := X64NewOfs^[I - X64Fx0];
+      If K < 0 Then Fatal('traduction x86-64 : correction perdue dans ' + Fn^[F]^.Name);
+      Fix^[I].Ofs := X64S + K;
+    End;
+  For I := 0 To X64RetCnt - 1 Do
+    AddFix(False, X64S + X64RetPos^[I], FX_CODE, 0);
+  For I := 0 To X64RetCnt - 1 Do
+    BufPutD(CodeB, X64S + X64RetPos^[I], X64S + X64RetVal^[I]);
+  { table des lignes }
+  I := LnFirst;
+  While I < LnCnt Do
+  Begin
+    If (LnTab^[I] >= X64S) And (LnTab^[I] <= X64E) And (X64Map^[LnTab^[I] - X64S] >= 0) Then
+      LnTab^[I] := X64S + X64Map^[LnTab^[I] - X64S];
+    Inc(I, 3);
+  End;
+End;
+
+Procedure BackendFunc(F : LongInt);
+Var P : PFunc; I, K, Pos, LnFirst : LongInt;
+Begin
+  LnFirst := LnCnt;
   BackendInit;
   CurFn := F;
   If Opt.Platform = PL_DOS Then Begin BackendFunc86(F); Exit; End;
@@ -9447,6 +10069,7 @@ Begin
     End;
   End;
   ResolveLabels;
+  If Opt.Elf64 Then X64Translate(F, LnFirst);
   P^.CodeEnd := CodeB.Len;
   IRCnt := 0;
 End;
@@ -10728,7 +11351,7 @@ End;
 
 Function Is64(T : PType) : Boolean;
 Begin
-  Is64 := (T <> Nil) And (T^.Kind In [TY_LLONG, TY_ULLONG]);
+  Is64 := (T <> Nil) And ((T^.Kind In [TY_LLONG, TY_ULLONG]) Or (Opt.Elf64 And (T^.Kind In [TY_LONG, TY_ULONG])));
 End;
 
 Function IsDependent(T : PType) : Boolean; Forward;
@@ -11212,8 +11835,17 @@ Begin
   TyUShort := NewType(TY_USHORT, 2, 2);
   TyInt := NewType(TY_INT, 4, 4);
   TyUInt := NewType(TY_UINT, 4, 4);
-  TyLong := NewType(TY_LONG, 4, 4);
-  TyULong := NewType(TY_ULONG, 4, 4);
+  { /T:LINUX64 : long de 64 bits, comme sous Linux x86-64 (LP64) }
+  If Opt.Elf64 Then
+  Begin
+    TyLong := NewType(TY_LONG, 8, 4);
+    TyULong := NewType(TY_ULONG, 8, 4);
+  End
+  Else
+  Begin
+    TyLong := NewType(TY_LONG, 4, 4);
+    TyULong := NewType(TY_ULONG, 4, 4);
+  End;
   TyLLong := NewType(TY_LLONG, 8, 4);
   TyULLong := NewType(TY_ULLONG, 8, 4);
   TyWChar := NewType(TY_WCHAR, 2, 2);
@@ -11222,6 +11854,12 @@ Begin
   TyFloat := NewType(TY_FLOAT, 4, 4);
   TyDouble := NewType(TY_DOUBLE, 8, 4);
   TyLDouble := NewType(TY_LDOUBLE, 8, 4);
+  { /T:LINUX64 : alignement de 8 octets des types de 64 bits (ABI x86-64) }
+  If Opt.Elf64 Then
+  Begin
+    TyLong^.Align := 8; TyULong^.Align := 8; TyLLong^.Align := 8; TyULLong^.Align := 8;
+    TyDouble^.Align := 8; TyLDouble^.Align := 8;
+  End;
   TyNull := NewType(TY_NULLPTR, 4, 4);
   TyErr := NewType(TY_ERR, 4, 4);
   TyDep := NewType(TY_DEP, 4, 4);
@@ -11242,6 +11880,7 @@ Begin
   Case T^.Kind Of
     TY_VOID : VKOf := VK_NONE;
     TY_LLONG, TY_ULLONG : VKOf := VK_I8;
+    TY_LONG, TY_ULONG : If Opt.Elf64 Then VKOf := VK_I8 Else VKOf := VK_I4;
     TY_FLOAT, TY_DOUBLE, TY_LDOUBLE : VKOf := VK_R8;
   Else
     VKOf := VK_I4;
@@ -11267,6 +11906,7 @@ Begin
     TY_SHORT : MemOf := M_I2;
     TY_USHORT, TY_WCHAR, TY_CHAR16 : MemOf := M_U2;
     TY_LLONG, TY_ULLONG : MemOf := M_I8;
+    TY_LONG, TY_ULONG : If Opt.Elf64 Then MemOf := M_I8 Else MemOf := M_I4;
     TY_FLOAT : MemOf := M_R4;
     TY_DOUBLE, TY_LDOUBLE : MemOf := M_R8;
     TY_ENUM : If T^.Base <> Nil Then MemOf := MemOf(T^.Base) Else MemOf := M_I4;
@@ -11296,7 +11936,9 @@ Begin
     TY_LLONG : OKOf := OK_I8;
     TY_ULLONG : OKOf := OK_U8;
     TY_FLOAT, TY_DOUBLE, TY_LDOUBLE : OKOf := OK_R8;
-    TY_UINT, TY_ULONG, TY_PTR, TY_NULLPTR : OKOf := OK_U4;
+    TY_LONG : If Opt.Elf64 Then OKOf := OK_I8 Else OKOf := OK_I4;
+    TY_ULONG : If Opt.Elf64 Then OKOf := OK_U8 Else OKOf := OK_U4;
+    TY_UINT, TY_PTR, TY_NULLPTR : OKOf := OK_U4;
     TY_ENUM : If (T^.Base <> Nil) Then OKOf := OKOf(T^.Base) Else OKOf := OK_I4;
   Else
     If IsUnsignedT(T) And (T^.Size >= 4) Then OKOf := OK_U4 Else OKOf := OK_I4;
@@ -11312,8 +11954,10 @@ Begin
     TY_UCHAR : CKOf := C_U1;
     TY_SHORT : CKOf := C_I2;
     TY_USHORT, TY_WCHAR, TY_CHAR16 : CKOf := C_U2;
-    TY_INT, TY_LONG : CKOf := C_I4;
-    TY_UINT, TY_ULONG, TY_CHAR32, TY_PTR, TY_NULLPTR : CKOf := C_U4;
+    TY_INT : CKOf := C_I4;
+    TY_LONG : If Opt.Elf64 Then CKOf := C_I8 Else CKOf := C_I4;
+    TY_ULONG : If Opt.Elf64 Then CKOf := C_U8 Else CKOf := C_U4;
+    TY_UINT, TY_CHAR32, TY_PTR, TY_NULLPTR : CKOf := C_U4;
     TY_LLONG : CKOf := C_I8;
     TY_ULLONG : CKOf := C_U8;
     TY_FLOAT : CKOf := C_R4;
@@ -12982,7 +13626,8 @@ Begin
       Ofs := Ofs + Sz;
     End;
   End;
-  If MaxAl > 4 Then MaxAl := 4;
+  If (MaxAl > 4) And Not Opt.Elf64 Then MaxAl := 4;
+  If MaxAl > 8 Then MaxAl := 8;
   Ofs := (Ofs + MaxAl - 1) And Not (MaxAl - 1);
   If Ofs = 0 Then Ofs := 1;
   T^.Size := Ofs;
@@ -15582,7 +16227,9 @@ Begin
     Exit;
   End;
   { long et unsigned int ont la meme taille : unsigned long }
-  If ((RA = 3) And (RB = 2)) Or ((RA = 2) And (RB = 3)) Then Begin CommonType := TyULong; Exit; End;
+  If Not Opt.Elf64 And (((RA = 3) And (RB = 2)) Or ((RA = 2) And (RB = 3))) Then Begin CommonType := TyULong; Exit; End;
+  { /T:LINUX64 : unsigned long et long long ont la meme taille : unsigned long long }
+  If Opt.Elf64 And (((RA = 4) And (RB = 5)) Or ((RA = 5) And (RB = 4))) Then Begin CommonType := TyULLong; Exit; End;
   If RA >= RB Then CommonType := A Else CommonType := B;
 End;
 
@@ -15618,8 +16265,10 @@ Begin
           TY_UCHAR : V := V And 255;
           TY_SHORT : Begin V := V And $FFFF; If V > 32767 Then V := V - 65536; End;
           TY_USHORT, TY_WCHAR, TY_CHAR16 : V := V And $FFFF;
-          TY_INT, TY_LONG : Begin V := V And $FFFFFFFF; If V > $7FFFFFFF Then V := V - $100000000; End;
-          TY_UINT, TY_ULONG, TY_CHAR32, TY_PTR : V := V And $FFFFFFFF;
+          TY_INT : Begin V := V And $FFFFFFFF; If V > $7FFFFFFF Then V := V - $100000000; End;
+          TY_LONG : If Not Opt.Elf64 Then Begin V := V And $FFFFFFFF; If V > $7FFFFFFF Then V := V - $100000000; End;
+          TY_ULONG : If Not Opt.Elf64 Then V := V And $FFFFFFFF;
+          TY_UINT, TY_CHAR32, TY_PTR : V := V And $FFFFFFFF;
         End;
         ConstEval := True;
       End;
@@ -24541,7 +25190,7 @@ Begin
   RestoreCtx(C);
 End;
 { ==================================================================== }
-{ Partie 10 - Fichier ELF (essais sous Linux), ligne de commande       }
+{ Partie 10 - Fichiers ELF (Linux i386 et x86-64), ligne de commande  }
 { ==================================================================== }
 
 Var
@@ -24635,6 +25284,85 @@ Begin
   OD(52); OD(0); OD(0);
   OW(52); OW(32); OW(1); OW(40); OW(0); OW(0);
   OD(1); OD(0); OD(Base); OD(Base); OD(FileLen); OD(MemLen); OD(7); OD($1000);
+  OPad(CodeOfs);
+  For I := 0 To CodeB.Len - 1 Do OB(CodeB.P^[I]);
+  OPad(DataOfs);
+  For I := 0 To DataB.Len - 1 Do OB(DataB.P^[I]);
+End;
+
+{ ELF 64 bits pour x86-64 (/T:LINUX64, demande 237). Le code a ete
+  traduit en x86-64 (partie 10 ter bis). Avant lui, une amorce de 174
+  octets en vrai code 64 bits : la pile de Linux est au-dessus de 4 Go,
+  le programme prend donc la sienne a la fin de son segment (apres la
+  zone a zero, 8 Mo octets au moins, sous 2 Go : pages prises a la
+  premiere ecriture), y recopie les chaines des arguments et de
+  l'environnement, construit sous elles argc, argv[] et envp[] en mots
+  de 32 bits (comme la pile initiale de Linux i386), puis saute au point
+  d'entree. Le tas de brk commence apres cette pile. }
+Const
+  ELF64_STUB_LEN = 174;
+  ELF64_STUB : Array[0..ELF64_STUB_LEN - 1] Of Byte = (
+    $48, $89, $E3, $41, $BC, $44, $33, $22, $11, $48, $8B, $0B, $4C, $8D, $6B, $08,
+    $4D, $8D, $74, $CD, $08, $45, $31, $FF, $4B, $83, $3C, $FE, $00, $74, $05, $49,
+    $FF, $C7, $EB, $F4, $4A, $8D, $6C, $39, $02, $4C, $89, $E7, $31, $D2, $48, $39,
+    $EA, $73, $36, $49, $8B, $74, $D5, $00, $48, $85, $F6, $74, $27, $49, $89, $F0,
+    $41, $80, $38, $00, $74, $05, $49, $FF, $C0, $EB, $F5, $49, $29, $F0, $49, $FF,
+    $C0, $4C, $29, $C7, $49, $89, $7C, $D5, $00, $49, $89, $F9, $4C, $89, $C1, $F3,
+    $A4, $4C, $89, $CF, $48, $FF, $C2, $EB, $C5, $48, $83, $E7, $F0, $48, $8D, $04,
+    $AD, $04, $00, $00, $00, $48, $29, $C7, $48, $83, $E7, $F0, $48, $8B, $03, $89,
+    $07, $31, $D2, $48, $39, $EA, $73, $0E, $49, $8B, $44, $D5, $00, $89, $44, $97,
+    $04, $48, $FF, $C2, $EB, $ED, $48, $89, $FC, $31, $C0, $31, $DB, $31, $C9, $31,
+    $D2, $31, $F6, $31, $FF, $31, $ED, $B8, $88, $77, $66, $55, $FF, $E0);
+  ELF64_STUB_STK = $05;     { mov r12d, haut de la pile }
+  ELF64_STUB_ENT = $A8;     { mov eax, point d'entree }
+
+Procedure WriteELF64;
+Var Base, StubOfs, CodeOfs, DataOfs, FileLen, MemLen, I, Stk : LongInt;
+Begin
+  Base := $00400000;
+  StubOfs := $80;
+  CodeOfs := AlignUp(StubOfs + ELF64_STUB_LEN, 16);
+  DataOfs := AlignUp(CodeOfs + CodeB.Len, 16);
+  CodeVA := Base + CodeOfs;
+  DataVA := Base + DataOfs;
+  BssVA := DataVA + AlignUp(DataB.Len, 16);
+  ImpVA := 0;
+  ApplyRel;
+  For I := 0 To FixCnt - 1 Do
+  Begin
+    If Fix^[I].Kind = FX_REL32 Then Continue;
+    If Fix^[I].InData Then
+      BufPutD(DataB, Fix^[I].Ofs, FixTarget(Fix^[I], BufGetD(DataB, Fix^[I].Ofs)))
+    Else
+      BufPutD(CodeB, Fix^[I].Ofs, FixTarget(Fix^[I], BufGetD(CodeB, Fix^[I].Ofs)));
+  End;
+  FileLen := DataOfs + DataB.Len;
+  Stk := AlignUp(Opt.StackSize, 4096);
+  If Stk < $800000 Then Stk := $800000;
+  { zone a zero, puis la pile (haut aligne sur une page) }
+  MemLen := AlignUp((BssVA - Base) + BssSize + 16, 4096) + Stk;
+  BufInit(OutB);
+  { en-tete ELF64 }
+  OB($7F); OStr('ELF'); OB(2); OB(1); OB(1); OB(0);
+  OD(0); OD(0);
+  OW(2); OW(62); OD(1);
+  OD(Base + StubOfs); OD(0);            { e_entry }
+  OD(64); OD(0);                        { e_phoff }
+  OD(0); OD(0);                         { e_shoff }
+  OD(0);                                { e_flags }
+  OW(64); OW(56); OW(1); OW(64); OW(0); OW(0);
+  { PT_LOAD unique, lecture, ecriture, execution }
+  OD(1); OD(7);
+  OD(0); OD(0);                         { p_offset }
+  OD(Base); OD(0);                      { p_vaddr }
+  OD(Base); OD(0);                      { p_paddr }
+  OD(FileLen); OD(0);
+  OD(MemLen); OD(0);
+  OD($1000); OD(0);
+  OPad(StubOfs);
+  For I := 0 To ELF64_STUB_LEN - 1 Do OB(ELF64_STUB[I]);
+  BufPutD(OutB, StubOfs + ELF64_STUB_STK, Base + MemLen);
+  BufPutD(OutB, StubOfs + ELF64_STUB_ENT, CodeVA + EntryCode);
   OPad(CodeOfs);
   For I := 0 To CodeB.Len - 1 Do OB(CodeB.P^[I]);
   OPad(DataOfs);
@@ -24998,7 +25726,7 @@ Begin
   Case Opt.Platform Of
     PL_WIN32 : WritePE;
     PL_DOS : WriteMZ;
-    PL_LINUX : WriteELF;
+    PL_LINUX : If Opt.Elf64 Then WriteELF64 Else WriteELF;
   Else
     WriteLX(Nm);
   End;
@@ -25012,6 +25740,9 @@ Begin
     ErrorNoPos('impossible d''' + #130 + 'crire le fichier ' + Opt.OutFile);
     Finish(False);
   End;
+  {$IFDEF CPPCUNIX}
+  If Opt.Platform = PL_LINUX Then FpChmod(Opt.OutFile, 493);
+  {$ENDIF}
   StepDone('fichier');
   Finish(True);
 End;
@@ -25030,6 +25761,10 @@ Begin
   HelpLine(' /T:WIN         ex' + #130 + 'cutable PE 32 bits pour Windows (console) et OS2-Zero');
   HelpLine(' /T:WINDLL      DLL PE 32 bits pour Windows et OS2-Zero (aussi /DLL ; NOM.DLL)');
   HelpLine(' /T:DOS         ex' + #130 + 'cutable MZ 8086 pour MS-DOS (mod' + #138 + 'le 16 bits)');
+  HelpLine(' /T:LINUX32     ex' + #130 + 'cutable ELF i386 pour Linux, li' + #130 + ' statiquement (aussi /T:LINUX,');
+  HelpLine('                /T:ELF32) ; sans extension ; OS2-Zero le lance par ELFRUN');
+  HelpLine(' /T:LINUX64     ex' + #130 + 'cutable ELF x86-64 pour Linux (aussi /T:ELF64) : long de 64');
+  HelpLine('                bits, pointeurs et size_t de 32 bits (m' + #130 + 'moire sous 2 Go)');
   HelpLine(' /O:fichier     nom de l''ex' + #130 + 'cutable (d' + #130 + 'faut : nom du premier source)');
   HelpLine(' DLL : exportations par __declspec(dllexport), _export ou un fichier .DEF');
   HelpLine('       (EXPORTS ; /DEF:fichier), DllMain facultatif, /BASE:adresse (d' + #130 + 'faut');
@@ -25066,7 +25801,7 @@ End;
 Procedure Logo;
 Begin
   If Opt.NoLogo Or Opt.Quiet Or Opt.PreOnly Then Exit;
-  OutLine('CPPC ' + CPPC_VERSION + ' - compilateur C++ pour OS/2, Windows et DOS (OS2-Zero)');
+  OutLine('CPPC ' + CPPC_VERSION + ' - compilateur C++ pour OS/2, Windows, DOS et Linux (OS2-Zero)');
   If Not Opt.Help Then OutLine('');
 End;
 
@@ -25157,8 +25892,10 @@ Begin
         Else If (V = 'WIN') Or (V = 'WIN32') Or (V = 'WINDOWS') Or (V = 'PE') Then Opt.Platform := PL_WIN32
         Else If (V = 'WINDLL') Or (V = 'DLL') Then Begin Opt.Platform := PL_WIN32; Opt.Dll := True; End
         Else If (V = 'DOS') Or (V = 'MSDOS') Or (V = 'MZ') Then Opt.Platform := PL_DOS
-        Else If (V = 'LINUX') Or (V = 'ELF') Then Opt.Platform := PL_LINUX
-        Else UsageError('cible inconnue : ' + V + ' (OS2, WIN, WINDLL ou DOS)');
+        Else If (V = 'LINUX') Or (V = 'LINUX32') Or (V = 'ELF') Or (V = 'ELF32') Then
+          Begin Opt.Platform := PL_LINUX; Opt.Elf64 := False; End
+        Else If (V = 'LINUX64') Or (V = 'ELF64') Then Begin Opt.Platform := PL_LINUX; Opt.Elf64 := True; End
+        Else UsageError('cible inconnue : ' + V + ' (OS2, WIN, WINDLL, DOS, LINUX32 ou LINUX64)');
       End
       Else If (U = 'DLL') Then Opt.Dll := True
       Else If (U = 'BASE') Then

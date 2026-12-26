@@ -1785,6 +1785,31 @@ Corrige : dans une fenetre OS/2 et en plein ecran, les commandes
 internes se redirigent maintenant (SET | FIND "PATH", VER > F,
 HISTORY | FIND "DIR") ; avant, seule la console serie redirigeait.
 
+CMD.EXE : DIR /W, /B, /S, /L et alias de touches (demande 236)
+--------------------------------------------------------------
+Corrige : DIR /W et DIR /2 terminent chaque rangee de noms, la derniere
+aussi (l'invite ne se colle plus a la fin ; une ligne par rangee dans un
+fichier, pas d'espaces en fin de ligne). DIR /B n'ecrit que les noms, un
+par ligne, sans . ni .., sans en-tete ni resume ; DIR /B /S : le chemin
+complet. Nouveau : DIR /S (sous-repertoires, un titre par repertoire,
+total a la fin) et DIR /L (minuscules). Le resume n'additionne plus la
+taille des repertoires ; une option inconnue est ignoree ; TIME ecrit
+les centiemes sur deux chiffres.
+Nouveau : alias de touches de 4DOS. ALIAS @F5=texte : F5 insere le
+texte a l'invite ; ALIAS @@F5=commande : F5 execute la commande tout de
+suite (la ligne en cours revient ensuite). F1 a F12, seules ou avec
+Alt, Ctrl ou Maj (@Alt-F5, @Ctrl-F5, @Shift-F5). Ils s'affichent dans
+ALIAS, se suppriment par UNALIAS @F5 et se lisent de C:\ALIAS.LST, de
+ALIASFILE ou d'ALIAS /R ; fenetre OS/2, plein ecran et console serie.
+L'editeur de ligne du noyau les lit (KrnTaskCtl 125, 48 touches).
+Plus rapide : CMD.EXE est compile avec {$R-,S-} et l'optimiseur d'OS2PC
+({$OPTIMIZATION REGVAR,PEEPHOLE}), ses ensembles de caracteres sont des
+constantes typees, TYPE lit par blocs de 8 Ko et COPY par blocs de
+16 Ko, et le noyau cherche plus vite les variables d'environnement et
+les fichiers du disque virtuel. Banc d'essai (QEMU -icount shift=1) :
+3250 -> 1620 ms ; un fichier de commandes de 450 lignes lu 10 fois :
+1410 -> 440 ms ; 20 DIR C:\ : 320 -> 240 ms.
+
 Souris (carnet Souris - Parametres)
 -----------------------------------
 Systeme OS2-Zero, Configuration du systeme, Souris :
@@ -8266,6 +8291,25 @@ DllMain, LoadLibrary, GetProcAddress, FreeLibrary. Les executables
 Limites : fonctions de portee globale seulement, pas de classe passee
 par valeur ; sous OS2-Zero une DLL est chargee une fois et ses variables
 globales sont communes a tous les programmes qui l'utilisent.
+Nouveau (demande 237) : cibles Linux. CPPC /T:LINUX32 (aussi /T:LINUX,
+/T:ELF32) ecrit un executable ELF 32 bits pour Linux i386, CPPC
+/T:LINUX64 (aussi /T:ELF64) un executable ELF 64 bits pour Linux x86-64.
+Le fichier est lie statiquement, sans interprete ni bibliotheque
+partagee, et n'a pas d'extension (LINUX.CPP -> LINUX) : la bibliotheque
+integree appelle directement Linux (INT 80h en 32 bits, SYSCALL en 64
+bits : read, write, open, close, lseek, unlink, rename, access, brk,
+gettimeofday, nanosleep, exit). Le meme fichier tourne sur un vrai Linux
+et sous OS2-Zero, ou le noyau le confie a la couche Linux ELFRUN.EXE
+(CMD.EXE le lance sous son nom). Macros __linux__, __unix__, __ELF__, et
+__i386__ (32 bits) ou __x86_64__ (64 bits). En 64 bits, le code 80386
+du compilateur est traduit en code x86-64 ; long et unsigned long ont
+64 bits (printf %ld, LONG_MAX, strtol), mais les pointeurs, size_t et
+ptrdiff_t restent de 32 bits (comme l'ABI x32 de Linux) : toute la
+memoire du programme est sous 2 Go, et un programme qui suppose
+sizeof(void *) == 8 ne convient pas ; le code est environ deux fois
+plus gros qu'en 32 bits. Pas de fork, de fils, de signaux, de sockets
+ni de bibliotheque partagee. Exemples C:\TCPP\LINUX.CPP et LINUXARG.CPP
+(arguments et fichiers ; code de sortie = nombre de lignes).
 
 C++ Developer (CPPDEV.EXE, dossier Developer Kit)
 -------------------------------------------------
@@ -8279,6 +8323,13 @@ erreurs vont dans la fenetre Messages. Ctrl+F9 execute le programme dans
 une fenetre. Sortie du preprocesseur, options du compilateur, projets
 (.CPJ), 8 modeles. Fichier -> Exemples ouvre les exemples de C:\CPP.
 CPPDEV /TEST : 76 essais sur COM1.
+Nouveau (demande 237) : Projet -> Cible (et les Options du compilateur,
+Cible=LINUX32 ou Cible=LINUX64 dans un projet .CPJ) propose Linux 32
+bits (ELF i386) et Linux 64 bits (ELF x86-64) : F9 compile par CPPC
+/T:LINUX32 ou /T:LINUX64 un programme sans extension ; Ctrl+F9 le lance
+dans une fenetre par la couche Linux ELFRUN, avec les parametres
+d'execution. Corrige au passage : dans les Options du compilateur, un
+seul bouton de cible reste coche (OS/2 (LX) ne se decochait pas).
 
 RUSTC (RUSTC.EXE, compilateur Rust, dossier Developer Kit)
 ---------------------------------------------------------
@@ -8850,6 +8901,15 @@ une DLL de ce repertoire recompilee depuis. Exemple : C:\TCPP\MADLL.CPP
 (projet MADLL.PRJ) et C:\TCPP\UTILDLL.CPP. TC /TEST compile aussi une
 DLL et un client qui l'appelle. C++ Developer a la meme cible (menu
 Projet -> Cible -> DLL Windows).
+Nouveau (demande 237) : cibles Linux. Options -> Application propose
+Linux 32 bits (ELF i386, CPPC /T:LINUX32) et Linux 64 bits (ELF x86-64,
+CPPC /T:LINUX64) : le programme produit n'a pas d'extension et tourne
+aussi sur un vrai Linux ; Executer (Ctrl+F9) le lance sous OS2-Zero par
+la couche Linux ELFRUN (ecran utilisateur : Fenetre -> Ecran
+utilisateur). Pas de debogueur pour ces cibles (comme pour DOS). Aide,
+rubrique Programmes Linux. Exemples C:\TCPP\LINUX.CPP et LINUXARG.CPP ;
+CIBLE.CPP reconnait aussi les deux cibles Linux. TC /TEST compile et
+execute un programme pour chacune des deux cibles (77 essais).
 
 Boreal Pascal (BP.EXE, dossier Developer Kit)
 ---------------------------------------------
@@ -9469,3 +9529,28 @@ Corrige (CMD.EXE) : C:\ZEROXDER.EXE (un programme tape avec son
 extension) ne donne plus "Probleme de lecture du fichier de traitement
 par lot C:\ZEROXDER.EXE.CMD" : .CMD et .BAT ne sont plus ajoutes a un nom
 qui a deja une extension.
+
+OS2PC : cibles Linux 32 et 64 bits (nouveau, demande 238)
+---------------------------------------------------------
+OS2PC -CLINUX32 (aussi -CLINUX et -CELF32) et OS2PC -CLINUX64 (aussi
+-CELF64) compilent un programme Pascal en executable ELF de Linux, lie
+statiquement : i386 (int 80h) ou x86-64 (syscall ; chaque instruction
+386 du generateur est recopiee en son equivalent 64 bits, toutes les
+adresses restent sous 2 Go). Le fichier produit n'a pas d'extension ; il
+tourne sur un vrai Linux et dans OS2-Zero, ou le noyau le fait executer
+par ELFRUN :
+  OS2PC -CLINUX64 C:\PASCAL\56LINUX.PAS D:\L56
+  D:\L56 un deux                            (code de sortie 2)
+Symboles LINUX et UNIX, avec LINUX32 (CPU386) ou LINUX64 (CPUX86_64) ;
+MSDOS n'est pas defini. Unites Dos, Strings et Crt (sequences ANSI ;
+ReadKey et KeyPressed passent le terminal en mode caractere). Les accents
+(page de code 850) sont ecrits en UTF-8 sur un terminal. Refuses : Graph,
+Printer, Overlay, WinCrt, les External de DLL d'OS/2, Library. En 64 bits,
+SizeOf(Pointer) reste 4 et le code est environ 2,2 fois plus gros.
+Boreal Pascal (BP) et Zero Turbo Pascal (TURBO) : Compiler, Cible, Linux
+32 bits ou Linux 64 bits ; Ctrl+F9 execute le programme par ELFRUN.
+Nouveaux exemples de Pascal Developer : C:\PASCAL\56LINUX.PAS et
+57LNXCRT.PAS (Crt). ELFRUN suit maintenant le mode caractere du terminal
+(touches lues une a une, touches speciales en sequences d'echappement)
+et interprete PUSHAD et POPAD en mode 32 bits.
+Voir la page Construction du wiki (OS2PC : cibles Linux 32 et 64 bits).

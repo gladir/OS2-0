@@ -141,7 +141,8 @@
   directives choisies dans Options, Compilateur et Memoire ({$R+,I+...}
   {$M ...}) ; le texte d'origine suit, et les numeros de ligne des
   messages d'OS2PC sont diminues de un. OS2PC est lance par DosExecPgm (asynchrone) avec -PRG -v -w, la
-  cible (-COS2, -COS2LX ou -CD), les symboles (-D), la carte (-GS, -GP,
+  cible (-COS2, -COS2LX, -CD, ou -CLINUX32 / -CLINUX64 : executable ELF
+  de Linux sans extension, lance par ELFRUN, demande 238), les symboles (-D), la carte (-GS, -GP,
   -GD), -V, les repertoires (-U, -I, -O) ; sa sortie standard va dans un
   fichier (SetStdHandle). La boite Compilation montre le fichier
   principal, la ligne en cours (memoire partagee \SHAREMEM\OS2PC.PRG
@@ -479,7 +480,7 @@ Var
   ExeDir, WorkDir, TempDir, StartDir : String;
   PrimaryFile : String;
   DestMemory : Boolean;
-  TargetKind : LongInt;        { 0 -COS2, 1 -COS2LX, 2 -CD }
+  TargetKind : LongInt;        { 0 -COS2, 1 -COS2LX, 2 -CD, 3 -CLINUX32, 4 -CLINUX64 (demande 238) }
   TPVer : LongInt;             { 0 tp7, 1 tp6, 2 tp55, 3 tp5, 4 tp4 }
   SwR, SwS, SwI, SwQ, SwB, SwX, SwV, SwT, SwP, SwA, SwN, SwG, SwE, SwL, SwD, SwH : Boolean;
   CondDefs : String;
@@ -6489,6 +6490,8 @@ Begin
   Case K Of
     1 : TargetName := 'OS/2 LX';
     2 : TargetName := 'MS-DOS 16 bits';
+    3 : TargetName := 'Linux 32 bits';
+    4 : TargetName := 'Linux 64 bits';
   Else
     TargetName := 'OS/2 PE';
   End;
@@ -6530,6 +6533,8 @@ Begin
   Case TargetKind Of
     1 : A := A + '-COS2LX ';
     2 : A := A + '-CD ';
+    3 : A := A + '-CLINUX32 ';
+    4 : A := A + '-CLINUX64 ';
   End;
   A := A + TPVerSw(TPVer) + ' ';
   If CondDefs <> '' Then A := A + '-D' + CondDefs + ' ';
@@ -6572,7 +6577,10 @@ End;
 Function ExeFor(Src : String) : String;
 Var E, Dir : String;
 Begin
-  If TargetKind = 2 Then E := ChangeExt(NameOf(Src), '.EXE') Else E := ChangeExt(NameOf(Src), '.EXE');
+  If TargetKind = 2 Then E := ChangeExt(NameOf(Src), '.EXE')
+  { cibles Linux : pas d'extension ; le noyau lance l'ELF par ELFRUN }
+  Else If TargetKind >= 3 Then E := ChangeExt(NameOf(Src), '')
+  Else E := ChangeExt(NameOf(Src), '.EXE');
   If DestMemory Then Dir := TempDir
   Else If DirExe <> '' Then Dir := AddSlash(DirExe)
   Else Dir := DirOf(Src);
@@ -6892,6 +6900,12 @@ Begin
     LastCode := NumAfter(S, 'code=');
     LastData := NumAfter(S, 'data=');
     LastImports := NumAfter(S, 'imports=');
+  End
+  Else If (Pos('ELF32 i386 :', S) = 1) Or (Pos('ELF64 x86-64 :', S) = 1) Then
+  Begin
+    { cibles Linux : "ELF32 i386 : N octets de code, M octets de donnees" }
+    LastCode := NumAfter(S, ' : ');
+    LastData := NumAfter(S, 'code, ');
   End
   Else If Pos('Lignes analysees', S) > 0 Then LastLines := NumAfter(S, ':')
   Else If (Pos('OS2PC', S) = 1) And (Pos('OS2PC v', S) <> 1) Then
@@ -9191,6 +9205,10 @@ Begin
   H('  OS/2 LX            ex^ecutable LX qui n''importe que DOSCALLS : il');
   H('                     tourne aussi sur un OS/2 d''origine (-COS2LX)');
   H('  MS-DOS             programme 16 bits (-CD), machine virtuelle DOS');
+  H('  Linux 32 bits      ex^ecutable ELF32 i386 statique (-CLINUX32), sans');
+  H('                     extension : il tourne sous Linux et dans OS2-Zero');
+  H('                     (le noyau le lance par ELFRUN) ; Ctrl+F9 l''ex^ecute');
+  H('  Linux 64 bits      ex^ecutable ELF64 x86-64 statique (-CLINUX64)');
 
   HT('CMD_PRINCIPAL', 'Fichier principal');
   H('=Compiler, Fichier principal');
@@ -10682,7 +10700,7 @@ Begin
     Else If Key = 'SWV' Then SwV := B Else If Key = 'SWT' Then SwT := B Else If Key = 'SWP' Then SwP := B
     Else If Key = 'SWE' Then SwE := B Else If Key = 'SWL' Then SwL := B Else If Key = 'SWD' Then SwD := B
     Else If Key = 'TPVER' Then TPVer := StrVal(V, 0) Mod 5
-    Else If Key = 'TARGET' Then TargetKind := StrVal(V, 0) Mod 3
+    Else If Key = 'TARGET' Then TargetKind := StrVal(V, 0) Mod 5
     Else If Key = 'DEFINES' Then CondDefs := V
     Else If Key = 'DEBUGINFO' Then OptDebugInfo := B
     Else If Key = 'STACK' Then StackSize := StrVal(V, StackSize)
@@ -11604,14 +11622,16 @@ End;
 Procedure TargetDlg;
 Var I, R : LongInt;
 Begin
-  DlgBegin(48, 12, 'Cible', 'CMD_CIBLE');
+  DlgBegin(48, 14, 'Cible', 'CMD_CIBLE');
   I := AddCluster(ckRadio, 3, 2, 42, '~P~rogramme produit', TargetKind);
   AddItemTo(I, 'OS/2 PE 32 bits (-COS2, d^efaut)');
   AddItemTo(I, 'OS/2 LX (-COS2LX, aussi OS/2 d''origine)');
   AddItemTo(I, 'MS-DOS 16 bits (-CD)');
-  Dummy := AddButton(5, 8, 11, '  ~O~K  ', cmOK, True);
-  Dummy := AddButton(18, 8, 11, 'Annuler', cmCancel, False);
-  Dummy := AddButton(31, 8, 11, 'Aide', cmHelpBtn, False);
+  AddItemTo(I, 'Linux 32 bits (-CLINUX32, ELF i386)');
+  AddItemTo(I, 'Linux 64 bits (-CLINUX64, ELF x86-64)');
+  Dummy := AddButton(5, 10, 11, '  ~O~K  ', cmOK, True);
+  Dummy := AddButton(18, 10, 11, 'Annuler', cmCancel, False);
+  Dummy := AddButton(31, 10, 11, 'Aide', cmHelpBtn, False);
   Repeat
     R := DlgExec;
     If R = cmHelpBtn Then ShowHelpTopic('CMD_CIBLE');

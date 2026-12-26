@@ -90,6 +90,14 @@ EXCEL=EXCELSIO
 WORD=WORDIUM
 :exmp.
 :p.Ensuite, CMD.EXE lit le fichier nomm&ea. par la variable ALIASFILE, sinon C&colon.\ALIAS.LST s'il existe. ALIAS &gt. C&colon.\ALIAS.LST garde les alias de la session pour les prochaines. Les alias valent pour l'interpr&ea.teur courant &colon. un CMD.EXE lanc&ea. depuis celui-ci repart des alias pr&ea.d&ea.finis et du fichier.
+:p.:hp7.Alias de touches:ehp7. (comme 4DOS) &colon. un nom qui commence par @ est une touche de fonction de l'invite &colon. @F1 &ag. @F12, @Alt-F5, @Ctrl-F5, @Shift-F5 (aussi &ea.crits Alt+F5, Maj-F5...).
+:ul compact.
+:li.ALIAS @F5=texte &colon. la touche ins&eg.re le texte au curseur, comme s'il &ea.tait tap&ea. (on peut encore le modifier avant Entr&ea.e) ;
+:li.ALIAS @@F5=commande &colon. la touche ex&ea.cute la commande tout de suite, sans Entr&ea.e ; la ligne qui &ea.tait tap&ea.e revient ensuite &ag. l'invite, et la commande ne va pas dans l'historique ;
+:li.@F5 et @@F5 sont la m&ec.me touche &colon. d&ea.finir l'un retire l'autre ; les noms sont rang&ea.s sous une forme unique (@F5, @@Alt-F5...) ;
+:li.ils s'affichent dans la liste d'ALIAS, se suppriment par UNALIAS @F5 ou ALIAS @F5=, et se chargent de C&colon.\ALIAS.LST, de ALIASFILE ou d'ALIAS /R comme les autres ;
+:li.ils marchent dans une fen&ec.tre OS/2 et en plein &ea.cran, seulement &ag. l'invite de ce CMD.EXE (pas dans les programmes qu'il lance) ; ils passent avant F3.
+:eul.
 :p.:hp7.Exemples:ehp7.
 :xmp.
 ALIAS
@@ -101,6 +109,10 @@ ALIAS CC=`CLS &amp. DIR /W`
 ALIAS /R C&colon.\MESALIAS.LST
 ALIAS LS=
 *DIR
+ALIAS @F5=DIR /W
+ALIAS @@F6=CLS
+ALIAS @Ctrl-F7=TYPE
+UNALIAS @F5
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_UNALIAS.UNALIAS:elink., :link reftype=hd refid=C_HISTORY.HISTORY:elink..
 :h2 res=104 id=C_BREAK.BREAK
@@ -275,7 +287,7 @@ DETACH WEBSRV /SERVICE
 :p.:hp2.DIR:ehp2. (commande interne)
 :p.:hp7.Syntaxe:ehp7.
 :xmp.
-DIR [unit&ea.&colon.][chemin][nomfich] [/W | /2] [/B] [/P]
+DIR [unit&ea.&colon.][chemin][nomfich] [/W | /2] [/B] [/L] [/P] [/S]
 :exmp.
 :p.:hp7.Param&eg.tres:ehp7.
 :parml tsize=14 break=fit compact.
@@ -285,15 +297,22 @@ DIR [unit&ea.&colon.][chemin][nomfich] [/W | /2] [/B] [/P]
 :pd.pr&ea.sentation sur deux colonnes
 :pt.:hp2./B:ehp2.
 :pd.noms seuls, un par ligne
+:pt.:hp2./L:ehp2.
+:pd.noms en minuscules
 :pt.:hp2./P:ehp2.
 :pd.s'arr&ec.te &ag. chaque page
+:pt.:hp2./S:ehp2.
+:pd.parcourt aussi les sous-r&ea.pertoires
 :eparml.
 :p.:hp7.Description:ehp7.
 :p.Affiche la liste des fichiers et des sous-r&ea.pertoires d'un r&ea.pertoire, avec leur taille et leur date, puis l'espace libre de l'unit&ea..
+:p.Avec /W et /2, chaque rang&ea.e se termine par un retour &ag. la ligne (aussi la derni&eg.re, m&ec.me incompl&eg.te), sans espaces en fin de ligne. Avec /B, seulement les noms, un par ligne, sans . ni .., sans en-t&ec.te ni r&ea.sum&ea. ; avec /B /S, le chemin complet de chaque fichier. /S affiche un titre par r&ea.pertoire et les totaux &ag. la fin. /B l'emporte sur /W et /2. Le r&ea.sum&ea. compte toutes les entr&ea.es et additionne la taille des fichiers. Une option inconnue (/A, /O...) est ignor&ea.e.
 :p.Masques (r&eg.gles d'OS/2, sur toutes les unit&ea.s) &colon. * et *.* donnent tout ; un masque termin&ea. par un point (*. ou A*.) ne donne que les noms sans extension ; NOM.* donne aussi NOM ; ? remplace un caract&eg.re, ou aucun en fin de nom ou devant le point (A?.TXT donne A.TXT et AB.TXT). Un chemin avec des espaces s'&ea.crit entre guillemets.
 :p.:hp7.Exemple:ehp7.
 :xmp.
 DIR C&colon.\OS2 /W
+DIR /B /S C&colon.\MATH
+DIR *.CMD /S /P
 :exmp.
 :h2 res=114 id=C_DPATH.DPATH
 :i1.DPATH
@@ -756,8 +775,10 @@ UNALIAS [/Q] [/R fichier [fichier...]] nom [nom...] | *
 :xmp.
 UNALIAS EXCEL
 UNALIAS LS VOIR
+UNALIAS @F5 @@Alt-F6
 UNALIAS *
 :exmp.
+:p.Un alias de touche (@F5, @@Alt-F6...) se supprime de la m&ec.me fa&cc.on &colon. la touche ne fait plus rien &ag. l'invite.
 :h2 res=139 id=C_VER.VER
 :i1.VER
 :p.:hp2.VER:ehp2. (commande interne)
@@ -1545,6 +1566,10 @@ CPPC [options] source.cpp [autres sources]
 :pd.DLL appel&ea.e par le programme (ses exportations sont lues) ; aussi #pragma comment(lib, "NOM")
 :pt.:hp2./T&colon.DOS:ehp2.
 :pd.ex&ea.cutable MZ 8086 pour MS-DOS
+:pt.:hp2./T&colon.LINUX32:ehp2.
+:pd.ex&ea.cutable ELF i386 pour Linux, li&ea. statiquement, sans extension (aussi /T&colon.LINUX, /T&colon.ELF32) ; OS2-Zero le lance par ELFRUN
+:pt.:hp2./T&colon.LINUX64:ehp2.
+:pd.ex&ea.cutable ELF x86-64 pour Linux (aussi /T&colon.ELF64) &colon. long de 64 bits, pointeurs et size_t de 32 bits, m&ea.moire du programme sous 2 Go
 :pt.:hp2./O&colon.fichier:ehp2.
 :pd.nom de l'ex&ea.cutable
 :pt.:hp2./I&colon.r&ea.p:ehp2.
@@ -1572,15 +1597,17 @@ CPPC [options] source.cpp [autres sources]
 :eparml.
 :p.:hp7.Description:ehp7.
 :p.Compilateur C++ (C++98/03 et une bonne partie de C++11 &colon. auto, lambdas, for sur un intervalle, enum class, constexpr...) pour OS/2, Windows et DOS ; il compile aussi le C. Biblioth&eg.ques C et C++ int&ea.gr&ea.es &colon. iostream, fstream, sstream, string, vector, list, map, set, algorithm... Plusieurs sources sont compil&ea.s et li&ea.s ensemble. Exemples dans C&colon.\CPP.
+:p.Cibles Linux (/T&colon.LINUX32, /T&colon.LINUX64) &colon. ex&ea.cutable ELF statique, sans interpr&eg.te ni biblioth&eg.que partag&ea.e ; la biblioth&eg.que int&ea.gr&ea.e appelle directement Linux (INT 80h en 32 bits, SYSCALL en 64 bits). Le m&ec.me fichier tourne sur un vrai Linux et sous OS2-Zero (couche ELFRUN). En 64 bits, le code 80386 est traduit en code x86-64 ; long vaut 64 bits, mais les pointeurs restent de 32 bits (comme l'ABI x32). Macros __linux__, __i386__ ou __x86_64__.
 :p.:hp7.Exemple:ehp7.
 :xmp.
 CPPC BONJOUR.CPP
 CPPC /T&colon.WIN PRINCIP.CPP GEOM.CPP
 CPPC --turbocpp /T&colon.WINDLL MADLL.CPP MADLL.DEF
 CPPC --turbocpp /T&colon.WIN UTILDLL.CPP MADLL.DLL
+CPPC /T&colon.LINUX64 C&colon.\TCPP\LINUX.CPP
 :exmp.
 :p.Tapez :hp2.CPPC /?:ehp2. pour l'aide compl&eg.te.
-:p.Voir aussi : :link reftype=hd refid=C_TC.TC:elink., :link reftype=hd refid=C_CSC.CSC:elink., :link reftype=hd refid=C_COBOLC.COBOLC:elink..
+:p.Voir aussi : :link reftype=hd refid=C_TC.TC:elink., :link reftype=hd refid=C_CSC.CSC:elink., :link reftype=hd refid=C_COBOLC.COBOLC:elink., :link reftype=hd refid=C_ELFRUN.ELFRUN:elink..
 :h2 res=155 id=C_CREATEDD.CREATEDD
 :i1.CREATEDD
 :p.:hp2.CREATEDD:ehp2. (commande externe)
@@ -2054,6 +2081,7 @@ ELFRUN /TEST
 :p.Couche Linux d'OS2-Zero &colon. ex&ea.cute un programme Linux li&ea. statiquement, au format ELF 64 bits pour x86-64 ou ELF 32 bits pour i386 (par exemple les commandes du dossier BINLINUX du d&ea.p&oc.t DEV-COOLS, produites par Free Pascal). Le code du programme est interpr&ea.t&ea. (processeur x86-64 &ea.crit en Pascal, avec SSE, SSE2 et x87) et ses appels syst&eg.me de Linux sont traduits vers OS2-Zero.
 :p.Il n'est pas n&ea.cessaire de taper ELFRUN &colon. le chargeur du noyau reconna&ic.t la signature d'un fichier ELF et lance ELFRUN tout seul. Il suffit de taper le nom du programme (avec ou sans chemin, recherch&ea. dans le r&ea.pertoire courant puis dans le PATH) dans CMD.EXE ou Bash, d'appuyer sur Entr&ea.e dans North Commander ou de cliquer deux fois sur le fichier dans l'Explorateur OS2-Zero ou dans un dossier du bureau.
 :p.L'entr&ea.e et la sortie standard sont celles de la commande &colon. les redirections (> < >>) et les tubes (|) marchent. Les chemins de Linux sont accept&ea.s &colon. /x/y d&ea.signe x\y de l'unit&ea. courante.
+:p.Les programmes produits par :link reftype=hd refid=C_OS2PC.OS2PC:elink. -CLINUX32 ou -CLINUX64 (et par Bor&ea.al Pascal ou Zero Turbo Pascal, Compiler, Cible, Linux) s'ex&ea.cutent de la m&ec.me fa&cc.on ; en mode caract&eg.re du terminal (ReadKey de l'unit&ea. Crt), ELFRUN lit chaque touche et rend les touches sp&ea.ciales sous forme de s&ea.quences d'&ea.chappement.
 :p.Un programme li&ea. dynamiquement (qui demande /lib64/ld-linux-x86-64.so.2) est refus&ea. avec un message &colon. il faut une version li&ea.e statiquement. Code de sortie &colon. celui du programme ; 126 fichier non ex&ea.cutable, 127 introuvable, 132 instruction inconnue, 216 acc&eg.s m&ea.moire.
 :p.:hp7.Exemples:ehp7.
 :xmp.
@@ -2782,6 +2810,10 @@ OS2PC [options] source.pas [sortie.EXE] [options]
 :pd.programme MS-DOS 16 bits
 :pt.:hp2.-CW32:ehp2.
 :pd.programme Windows 32 bits
+:pt.:hp2.-CLINUX32:ehp2.
+:pd.programme Linux ELF 32 bits i386, statique (aussi -CLINUX, -CELF32)
+:pt.:hp2.-CLINUX64:ehp2.
+:pd.programme Linux ELF 64 bits x86-64, statique (aussi -CELF64)
 :pt.:hp2.-obj, -asm:ehp2.
 :pd.objet COFF seulement ; liste .ASM en plus
 :pt.:hp2.-tp1 ... -tp8:ehp2.
@@ -2793,9 +2825,12 @@ OS2PC [options] source.pas [sortie.EXE] [options]
 :eparml.
 :p.:hp7.Description:ehp7.
 :p.Compilateur Pascal d'OS2-Zero (d&ea.riv&ea. de TPCW32), celui qui compile tout le syst&eg.me &colon. noyau, DLL, programmes OS/2, et aussi des programmes MS-DOS, Windows et de plusieurs ordinateurs 8 bits et 68000.
+:p.-CLINUX32 et -CLINUX64 produisent un ex&ea.cutable de Linux (ELF li&ea. statiquement, sans extension) &colon. il tourne sous Linux et dans OS2-Zero, o&ug. le noyau le fait ex&ea.cuter par :link reftype=hd refid=C_ELFRUN.ELFRUN:elink.. Symboles LINUX et UNIX, avec LINUX32 ou LINUX64 ; unit&ea.s Crt (s&ea.quences ANSI), Dos et Strings ; pas de Graph, Printer, Overlay ni de DLL d'OS/2.
 :p.:hp7.Exemple:ehp7.
 :xmp.
 OS2PC -Q BONJOUR.PAS BONJOUR.EXE
+OS2PC -CLINUX64 C:\PASCAL\56LINUX.PAS BONJOUR
+BONJOUR un deux
 :exmp.
 :p.Tapez :hp2.OS2PC /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_PASCAL4.PASCAL4:elink..
@@ -3558,7 +3593,7 @@ TC [fichier...|projet.PRJ] [/TEST] [/?]
 :eparml.
 :p.:hp7.Description:ehp7.
 :p.Environnement de d&ea.veloppement int&ea.gr&ea. C/C++ en mode texte, &ag. la fa&cc.on de Turbo C++ 3.0 &colon. plein &ea.cran ou fen&ec.tre OS/2, barre de menus (Syst&eg.me, Fichier, &Ea.diter, Chercher, Ex&ea.cuter, Compiler, D&ea.boguer, Projet, Options, Fen&ec.tre, Aide), &ea.diteur avec coloration du C/C++, blocs, recherche et remplacement, fen&ec.tres Messages, Sortie, Espions, Projet, aide par liens (langage, extensions de Turbo C++, en-t&ec.tes, biblioth&eg.que).
-:p.Il compile avec CPPC.EXE et l'option --turbocpp (mots r&ea.serv&ea.s et extensions de Turbo C++ 3.0) pour les cibles DOS (pseudo-registres _AX..., geninterrupt, asm, fonctions interrupt, conio.h, dos.h), Windows, DLL Windows (NOM.DLL, fonctions _export) et OS/2 (Options, Application). Ctrl+F9 compile et ex&ea.cute, Alt+F9 compile, F9 Make ; les erreurs vont dans la fen&ec.tre Messages. F7 et F8 ouvrent Zero Turbo Debugger (TD) pour les cibles OS/2 et Windows. Configuration TCCONFIG.TC, bureau TC.DSK, projets .PRJ ; exemples dans C&colon.\TCPP.
+:p.Il compile avec CPPC.EXE et l'option --turbocpp (mots r&ea.serv&ea.s et extensions de Turbo C++ 3.0) pour les cibles DOS (pseudo-registres _AX..., geninterrupt, asm, fonctions interrupt, conio.h, dos.h), Windows, DLL Windows (NOM.DLL, fonctions _export), OS/2, Linux 32 bits (ELF i386) et Linux 64 bits (ELF x86-64) (Options, Application ; un programme Linux n'a pas d'extension et Ctrl+F9 le lance par ELFRUN). Ctrl+F9 compile et ex&ea.cute, Alt+F9 compile, F9 Make ; les erreurs vont dans la fen&ec.tre Messages. F7 et F8 ouvrent Zero Turbo Debugger (TD) pour les cibles OS/2 et Windows. Configuration TCCONFIG.TC, bureau TC.DSK, projets .PRJ ; exemples dans C&colon.\TCPP.
 :p.:hp7.Exemple:ehp7.
 :xmp.
 TC C&colon.\TCPP\BONJOUR.CPP
