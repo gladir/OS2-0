@@ -541,6 +541,11 @@ Const
     actuelle et mode demonstration : symbole WiFi (point et trois arcs
     bleus en eventail, ombre bleu fonce) }
   IC_WIFI = 301;
+  { Outils reseau : Zero TeleMate (TM.PAS, demande 214 : communication
+    par modem et Telnet, ZMODEM, YMODEM, XMODEM, Kermit) : modem beige a
+    voyants verts relie par son cordon a un petit ecran de terminal noir
+    au texte vert. Numero pris a l'ecart de la suite }
+  IC_TELEMATE = 514;
   { Systeme OS2-Zero : UPS (APPS/UPS.PAS), surveillance des onduleurs
     (USB HID Power Device comme CyberPower, serie Megatec Q1, APC smart) :
     boitier gris d'UPS avec voyant vert et eclair jaune, fiche et cordon }
@@ -23433,7 +23438,7 @@ Begin
           Dummy := NewItem(V, IC_FOLDER, OB_TECHNO, 'Technologie', '');
         If FileExists('C:\FTPCLI.EXE') Or FileExists('C:\SSHCLI.EXE') Or FileExists('C:\MSTSC.EXE') Or
            FileExists('C:\GITCLI.EXE') Or FileExists('C:\SVNCLI.EXE') Or FileExists('C:\RDPSRV.EXE') Or
-           FileExists('C:\SSHSRV.EXE') Or FileExists('C:\IRCCLI.EXE') Or
+           FileExists('C:\SSHSRV.EXE') Or FileExists('C:\IRCCLI.EXE') Or FileExists('C:\TM.EXE') Or
            FileExists('C:\NNTPCLI.EXE') Or FileExists('C:\GOPHERCL.EXE') Or
            FileExists('C:\TELEGRAM.EXE') Or FileExists('C:\TCPCFG.EXE') Or
            FileExists('C:\GAMESRV.EXE') Or FileExists('C:\GOPHSRV.EXE') Or FileExists('C:\GITSRV.EXE') Or
@@ -24017,6 +24022,11 @@ Begin
           demonstration a reseaux simules (APPS/WIFI.PAS) }
         If FileExists('C:\WIFI.EXE') Then
           Dummy := NewItem(V, IC_WIFI, OB_GAME, 'WiFi', 'C:\WIFI.EXE');
+        { Zero TeleMate : communication par modem (COM1 a COM4) et Telnet,
+          repertoire de numerotation, emulations ANSI, VT102, VT52, AVATAR,
+          ZMODEM, YMODEM, XMODEM, Kermit, scripts, en mode texte (TM.PAS) }
+        If FileExists('C:\TM.EXE') Then
+          Dummy := NewItem(V, IC_TELEMATE, OB_GAME, 'Zero TeleMate', 'C:\TM.EXE');
         { Configuration TCP/IP (carnet a la Warp 4 : adresse fixe ou DHCP,
           routage, DNS, HOSTS, pilote, serveurs au demarrage, TCPCFG.PAS) }
         If FileExists('C:\TCPCFG.EXE') Then
@@ -26475,6 +26485,23 @@ Begin
         GLn(Hps, X + 26, Y + 16, X + 25, Y + 19, CLR_DARKCYAN);
         GLn(Hps, X + 28, Y + 10, X + 29, Y + 15, CLR_DARKCYAN);
         GLn(Hps, X + 29, Y + 16, X + 28, Y + 21, CLR_DARKCYAN);
+      End;
+    IC_TELEMATE :
+      Begin
+        { Zero TeleMate : petit terminal noir (texte vert) en haut, modem
+          beige a voyants en bas, relies par un cordon }
+        FBox(Hps, X + 9, Y + 15, X + 31, Y + 31, CLR_PALEGRAY, CLR_BLACK);
+        FBox(Hps, X + 11, Y + 18, X + 29, Y + 29, CLR_BLACK, CLR_BLACK);
+        GLn(Hps, X + 13, Y + 26, X + 22, Y + 26, CLR_GREEN);
+        GLn(Hps, X + 13, Y + 23, X + 26, Y + 23, CLR_GREEN);
+        GLn(Hps, X + 13, Y + 20, X + 18, Y + 20, CLR_GREEN);
+        FBox(Hps, X + 1, Y + 2, X + 23, Y + 10, CLR_YELLOW, CLR_BLACK);
+        GLn(Hps, X + 2, Y + 6, X + 22, Y + 6, CLR_BROWN);
+        GDisc(Hps, X + 5, Y + 4, 1, CLR_GREEN);
+        GDisc(Hps, X + 9, Y + 4, 1, CLR_GREEN);
+        GDisc(Hps, X + 13, Y + 4, 1, CLR_RED);
+        GLn(Hps, X + 23, Y + 6, X + 27, Y + 6, CLR_BLACK);
+        GLn(Hps, X + 27, Y + 6, X + 27, Y + 15, CLR_BLACK);
       End;
     IC_WIFI :
       Begin

@@ -49,7 +49,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               WORDIUM.EXE, MONSTER.GAT, LETTRE.PDF, EXCELSIO.EXE, BUDGET.XLC,
               BONJOUR.PAS, HELLO.PAS, IFCONFIG.EXE, IPCONFIG.EXE,
               PING.EXE, HOST.EXE, WGET.EXE, CURL.EXE, NET.EXE, SMB.IFS, OPENGL.DLL,
-              GLTEST.EXE, FTPCLI.EXE, SSHCLI.EXE, MSTSC.EXE, GITCLI.EXE, SVNCLI.EXE, IRCCLI.EXE, NNTPCLI.EXE, GOPHERCL.EXE, TELEGRAM.EXE, TORRENT.EXE, TCPCFG.EXE,
+              GLTEST.EXE, FTPCLI.EXE, SSHCLI.EXE, MSTSC.EXE, GITCLI.EXE, SVNCLI.EXE, IRCCLI.EXE, TM.EXE, NNTPCLI.EXE, GOPHERCL.EXE, TELEGRAM.EXE, TORRENT.EXE, TCPCFG.EXE,
               GAMESRV.EXE, GAMENET.DLL, GOPHSRV.EXE, GITSRV.EXE,
               VIRTUAL.EXE, EMULPC.EXE,
               SQLDEV.EXE, SQLCMD.EXE, PF.EXE, VP.EXE, DEMARRE.WAV,
@@ -3698,6 +3698,29 @@ passe ne sont jamais enregistres. /help ouvre la liste des commandes.
 TLS32.DLL exporte aussi TLSPENDING (octets deja recus que select() ne
 voit plus sur la socket).
   OS2PC APPS\IRCCLI.PAS                     -> IRCCLI.EXE
+
+Zero TeleMate (TM.EXE, dossier Outils reseau, commande TM)
+---------------------------------------------------------
+Logiciel de communication par modem et par Telnet en mode texte, dans
+l'esprit de TeleMate 4.21 (demande 214), parti de l'ebauche TM.PAS du
+depot Corail de l'auteur ; tout est dans TM.PAS. Fenetres : Dialogue
+(Alt+D, repertoire de numerotation TM.FON, rappel automatique, modem
+Hayes, numeros TELNET:hote:port), Terminal (Alt+T, ANSI-BBS, VT102,
+VT52, AVATAR, ZMODEM automatique), Edition, Vue, Arriere (tampon de
+4000 lignes), Macro, Options (TM.CFG), fenetre de commandes (Alt+R).
+Protocoles : ZMODEM (reprise, lot), YMODEM, YMODEM-G, XMODEM,
+XMODEM-1K, Telink, Modem7, Kermit, ASCII et protocoles externes
+(Pg.Prec envoie, Pg.Suiv recoit). Scripts .SCR (langage TMScript :
+WAITFOR, PUT, WHEN, DIAL, SEND, RECEIVE, procedures...). Le transfert,
+le pilote de ligne et le script tournent chacun dans un fil : DIR, ou
+toute commande de CMD.EXE, s'execute dans la fenetre de commandes sans
+interrompre le transfert. COM1 etant la console du noyau, le port par
+defaut est COM2. Exemples (TM.FON, BBSDEMO.SCR, BBSAPPEL.SCR,
+EXEMPLE.SCR) dans C:\TM.
+  TM [/T] [/O] [/N] [/D] [/F] [/=NOM] [/COMn] [/LOG] [/ASCII128] [/E]
+     [script]
+  TM /?     aide            TM /TEST  essais automatiques sur COM1
+  OS2PC TM.PAS                              -> TM.EXE
 
 Client Usenet (NNTPCLI.EXE, dossier Outils reseau)
 --------------------------------------------------

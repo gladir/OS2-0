@@ -1,0 +1,41 @@
+; EXEMPLE.SCR - tour du langage TMScript de Zero TeleMate
+;
+; Ce script ne parle pas au modem : il montre les variables, les
+; boucles, les procedures et les fonctions de chaines dans la fenetre
+; du terminal (PRINT ecrit seulement a l'ecran). Alt+S pour le lancer.
+STRING nom,ligne,jour
+INTEGER i,total,r
+
+PROCEDURE carre INTEGER n,INTEGER r
+  r=n*n
+ENDPROC
+
+CLEAR TEXT
+PRINT "Tour du langage TMScript"
+PRINT "------------------------"
+DATE jour
+PRINT "Nous sommes le ",jour
+total=0
+i=1
+WHILE i<=10
+  carre i,r
+  total=total+r
+  i=i+1
+ENDWHILE
+PRINT "Somme des carres de 1 a 10 : ",total
+nom="Zero TeleMate"
+LENGTH nom,i
+PRINT nom," a ",i," caracteres"
+STRPOS nom,"Tele",i
+PRINT "Tele commence a la position ",i
+SWITCH total
+  CASE 385: PRINT "Le compte est bon."
+  OTHERWISE: PRINT "Erreur de calcul !"
+ENDSWITCH
+PRINT "Appuyez sur une touche..."
+REPEAT
+  INPUTCH ligne
+UNTIL SUCCESS
+CLEAR KEY
+PRINT "Touche : ",ligne
+PRINT "Fin."
