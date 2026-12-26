@@ -1250,9 +1250,9 @@ Begin
   ArCmd('A|K|202|70|214|70');
   ArCmd('A|K|410|70|422|70');
   ArCmd('B|6|127|620|97|N|ELFRUN.EXE : processeur x86-64 interpr'#130't'#130', '#130'crit en Pascal');
-  ArCmd('+|segments PT_LOAD sous 4 Go, tas brk, mmap '#133' 40000000h, pile de 8 Mo sous 7FFF0000h');
+  ArCmd('+|segments PT_LOAD sous 4 Go ; brk ; mmap 40000000h ; pile 8 Mo sous 7FFF0000h');
   ArCmd('+|pages de 4 Ko prises '#133' la demande (table '#133' 2 niveaux), indicateurs paresseux');
-  ArCmd('+|entiers, SSE et SSE2, x87 (fonctions difficiles : x87 de l''h'#147'te) ; INT 80h en i386');
+  ArCmd('+|entiers, SSE, SSE2, x87 (fonctions difficiles : x87 h'#147'te) ; i386 : INT 80h');
   ArCmd('+|tables d''op'#130'rations (OpTab, OpTab2) ; ~1,7 M instructions/s dans QEMU');
   ArCmd('A|R|524|119|524|127');
   ArCmd('B|6|232|306|113|G|Appels syst'#138'me de Linux|read, write, openat, stat, getdents|  -> CreateFileA, ReadFile...|' +
@@ -1261,7 +1261,7 @@ Begin
     'kill, tgkill : abort -> SIGABRT|code de sortie = exit_group|dynamique (PT_INTERP) : refus, 126');
   ArCmd('A|N|159|224|159|232');
   ArCmd('A|N|473|224|473|232');
-  ArCmd('L|6|374|K|ELFRUN /INFO prog : en-t'#136'te ELF ; /TRACE : appels syst'#138'me ; /TEST : essais (COM1)');
+  ArCmd('L|6|374|K|ELFRUN /INFO : en-t'#136'te ELF ; /TRACE : appels syst'#138'me ; /TEST : essais (COM1)');
 End;
 
 Procedure Vue(N : LongInt);
