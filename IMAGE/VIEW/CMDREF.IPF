@@ -1570,6 +1570,10 @@ CPPC [options] source.cpp [autres sources]
 :pd.ex&ea.cutable ELF i386 pour Linux, li&ea. statiquement, sans extension (aussi /T&colon.LINUX, /T&colon.ELF32) ; OS2-Zero le lance par ELFRUN
 :pt.:hp2./T&colon.LINUX64:ehp2.
 :pd.ex&ea.cutable ELF x86-64 pour Linux (aussi /T&colon.ELF64) &colon. long de 64 bits, pointeurs et size_t de 32 bits, m&ea.moire du programme sous 2 Go
+:pt.:hp2./T&colon.MACOS64:ehp2.
+:pd.ex&ea.cutable Mach-O x86-64 pour macOS en mode console, sans extension (aussi /T&colon.MACHO64, /T&colon.MACOS) &colon. mod&eg.le de /T&colon.LINUX64 ; OS2-Zero le lance par MACHORUN
+:pt.:hp2./HEAP&colon.octets:ehp2.
+:pd.taille du tas d'un programme macOS (d&ea.faut 64 Mo, 1 Go au plus)
 :pt.:hp2./O&colon.fichier:ehp2.
 :pd.nom de l'ex&ea.cutable
 :pt.:hp2./I&colon.r&ea.p:ehp2.
@@ -1598,6 +1602,7 @@ CPPC [options] source.cpp [autres sources]
 :p.:hp7.Description:ehp7.
 :p.Compilateur C++ (C++98/03 et une bonne partie de C++11 &colon. auto, lambdas, for sur un intervalle, enum class, constexpr...) pour OS/2, Windows et DOS ; il compile aussi le C. Biblioth&eg.ques C et C++ int&ea.gr&ea.es &colon. iostream, fstream, sstream, string, vector, list, map, set, algorithm... Plusieurs sources sont compil&ea.s et li&ea.s ensemble. Exemples dans C&colon.\CPP.
 :p.Cibles Linux (/T&colon.LINUX32, /T&colon.LINUX64) &colon. ex&ea.cutable ELF statique, sans interpr&eg.te ni biblioth&eg.que partag&ea.e ; la biblioth&eg.que int&ea.gr&ea.e appelle directement Linux (INT 80h en 32 bits, SYSCALL en 64 bits). Le m&ec.me fichier tourne sur un vrai Linux et sous OS2-Zero (couche ELFRUN). En 64 bits, le code 80386 est traduit en code x86-64 ; long vaut 64 bits, mais les pointeurs restent de 32 bits (comme l'ABI x32). Macros __linux__, __i386__ ou __x86_64__.
+:p.Cible macOS (/T&colon.MACOS64) &colon. ex&ea.cutable Mach-O 64 bits (MH_EXECUTE, x86-64) qui ne demande que dyld et libSystem sans en appeler les fonctions &colon. la biblioth&eg.que int&ea.gr&ea.e fait elle-m&ec.me ses appels syst&eg.me (SYSCALL, num&ea.ros BSD de macOS). M&ec.me code et m&ec.me mod&eg.le que /T&colon.LINUX64 (long de 64 bits, pointeurs de 32 bits, tout le programme sous 2 Go). Macros __APPLE__, __MACH__ et __x86_64__. Sous OS2-Zero, la couche MACHORUN l'ex&ea.cute.
 :p.:hp7.Exemple:ehp7.
 :xmp.
 CPPC BONJOUR.CPP
@@ -1605,6 +1610,7 @@ CPPC /T&colon.WIN PRINCIP.CPP GEOM.CPP
 CPPC --turbocpp /T&colon.WINDLL MADLL.CPP MADLL.DEF
 CPPC --turbocpp /T&colon.WIN UTILDLL.CPP MADLL.DLL
 CPPC /T&colon.LINUX64 C&colon.\TCPP\LINUX.CPP
+CPPC /T&colon.MACOS64 C&colon.\TCPP\MACOS.CPP
 :exmp.
 :p.Tapez :hp2.CPPC /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_TC.TC:elink., :link reftype=hd refid=C_CSC.CSC:elink., :link reftype=hd refid=C_COBOLC.COBOLC:elink., :link reftype=hd refid=C_ELFRUN.ELFRUN:elink..
@@ -3593,7 +3599,7 @@ TC [fichier...|projet.PRJ] [/TEST] [/?]
 :eparml.
 :p.:hp7.Description:ehp7.
 :p.Environnement de d&ea.veloppement int&ea.gr&ea. C/C++ en mode texte, &ag. la fa&cc.on de Turbo C++ 3.0 &colon. plein &ea.cran ou fen&ec.tre OS/2, barre de menus (Syst&eg.me, Fichier, &Ea.diter, Chercher, Ex&ea.cuter, Compiler, D&ea.boguer, Projet, Options, Fen&ec.tre, Aide), &ea.diteur avec coloration du C/C++, blocs, recherche et remplacement, fen&ec.tres Messages, Sortie, Espions, Projet, aide par liens (langage, extensions de Turbo C++, en-t&ec.tes, biblioth&eg.que).
-:p.Il compile avec CPPC.EXE et l'option --turbocpp (mots r&ea.serv&ea.s et extensions de Turbo C++ 3.0) pour les cibles DOS (pseudo-registres _AX..., geninterrupt, asm, fonctions interrupt, conio.h, dos.h), Windows, DLL Windows (NOM.DLL, fonctions _export), OS/2, Linux 32 bits (ELF i386) et Linux 64 bits (ELF x86-64) (Options, Application ; un programme Linux n'a pas d'extension et Ctrl+F9 le lance par ELFRUN). Ctrl+F9 compile et ex&ea.cute, Alt+F9 compile, F9 Make ; les erreurs vont dans la fen&ec.tre Messages. F7 et F8 ouvrent Zero Turbo Debugger (TD) pour les cibles OS/2 et Windows. Configuration TCCONFIG.TC, bureau TC.DSK, projets .PRJ ; exemples dans C&colon.\TCPP.
+:p.Il compile avec CPPC.EXE et l'option --turbocpp (mots r&ea.serv&ea.s et extensions de Turbo C++ 3.0) pour les cibles DOS (pseudo-registres _AX..., geninterrupt, asm, fonctions interrupt, conio.h, dos.h), Windows, DLL Windows (NOM.DLL, fonctions _export), OS/2, Linux 32 bits (ELF i386), Linux 64 bits (ELF x86-64) et macOS 64 bits (Mach-O x86-64) (Options, Application ; un programme Linux ou macOS n'a pas d'extension et Ctrl+F9 le lance par ELFRUN ou MACHORUN). Ctrl+F9 compile et ex&ea.cute, Alt+F9 compile, F9 Make ; les erreurs vont dans la fen&ec.tre Messages. F7 et F8 ouvrent Zero Turbo Debugger (TD) pour les cibles OS/2 et Windows. Configuration TCCONFIG.TC, bureau TC.DSK, projets .PRJ ; exemples dans C&colon.\TCPP.
 :p.:hp7.Exemple:ehp7.
 :xmp.
 TC C&colon.\TCPP\BONJOUR.CPP
