@@ -2859,6 +2859,72 @@ Begin
   Inc(B.N, L);
 End;
 
+{ S := S + T sans recopie a chaque fois (operateur .=). Free Pascal le
+  fait deja sur place. Sous OS2PC, chaque concatenation allouait un
+  nouveau bloc de la taille totale et recopiait tout : une boucle de
+  $s .= "ab" sur 100000 tours recopiait des Go et epuisait le tas du
+  noyau (blocs de 64 Ko et plus, remis a zero a chaque allocation).
+  Ici la chaine recoit une reserve (moitie en plus) ; sa capacite est
+  retenue dans une petite table (adresse, capacite) et confirmee par une
+  signature ecrite au-dela de la reserve, dans le meme bloc : un bloc
+  libere puis redonne a la meme adresse n'est pas pris pour l'ancien. }
+{$IFDEF OS2PC}
+Const
+  NAppCache = 8;
+  APP_SIG = $5EC0DE11;
+Var
+  AppP : Array[0..NAppCache - 1] Of PtrInt;
+  AppCap : Array[0..NAppCache - 1] Of LongInt;
+  AppNext : LongInt;
+
+Procedure StrAppend(Var S : AnsiString; Const T : AnsiString);
+Var P, Q : PtrInt; L, LT, K, Cap, NC : LongInt; R : AnsiString;
+Begin
+  LT := Length(T);
+  If LT = 0 Then Exit;
+  P := PtrInt(Pointer(S));
+  If P = 0 Then
+  Begin
+    S := T;
+    Exit;
+  End;
+  L := PLongInt(P - 4)^;
+  If PLongInt(P - 8)^ = 1 Then
+    For K := 0 To NAppCache - 1 Do
+      If AppP[K] = P Then
+      Begin
+        Cap := AppCap[K];
+        If (L + LT <= Cap) And (PLongInt(P + Cap + 1)^ = (APP_SIG Xor Cap Xor P)) Then
+        Begin
+          Move(Pointer(T)^, Pointer(P + L)^, LT);
+          PLongInt(P - 4)^ := L + LT;
+          PByte(P + L + LT)^ := 0;
+          Exit;
+        End;
+        AppP[K] := 0;
+        Break;
+      End;
+  { nouveau bloc avec une reserve : capacite NC, signature apres }
+  NC := (L + LT) + (L + LT) Div 2 + 32;
+  SetLength(R, NC + 8);
+  Q := PtrInt(Pointer(R));
+  Move(Pointer(P)^, Pointer(Q)^, L);
+  Move(Pointer(T)^, Pointer(Q + L)^, LT);
+  PLongInt(Q - 4)^ := L + LT;
+  PByte(Q + L + LT)^ := 0;
+  PLongInt(Q + NC + 1)^ := APP_SIG Xor NC Xor Q;
+  S := R;
+  AppP[AppNext] := Q;
+  AppCap[AppNext] := NC;
+  AppNext := (AppNext + 1) Mod NAppCache;
+End;
+{$ELSE}
+Procedure StrAppend(Var S : AnsiString; Const T : AnsiString);
+Begin
+  S := S + T;
+End;
+{$ENDIF}
+
 Procedure SBAddC(Var B : TSBuf; C : Char);
 Begin
   If B.N + 1 > Length(B.S) Then SetLength(B.S, Length(B.S) * 2 + 64);
@@ -7632,6 +7698,16 @@ Begin
   Result := False;
   G := SymFind(Full);
   If G = Nil Then Exit;
+  { alias pose par use English ou importation }
+  If (G^.H.Flags And ofWeak) <> 0 Then
+  Begin
+    Case Sig Of
+      '$' : Result := G^.Sv <> Nil;
+      '@' : Result := G^.Av <> Nil;
+      '%' : Result := G^.Hv <> Nil;
+    End;
+    If Result Then Exit;
+  End;
   Case Sig Of
     '$' : Result := (G^.Sv <> Nil) And ((G^.Sv^.H.Flags And ofWeak) <> 0);
     '@' : Result := (G^.Av <> Nil) And ((G^.Av^.H.Flags And ofWeak) <> 0);
@@ -12351,16 +12427,10 @@ End;
 
 Function IsaClass(Const Cls, Target : AnsiString; Depth : LongInt) : Boolean; Forward;
 
-Function BinOp(Op : LongInt; Const A0, B0 : TValue) : TValue;
-Var A, B : TValue; IA, IB, R : Int64; DA, DB : Double; AI, BI, Ok, U : Boolean; C : LongInt;
-    SA, SB, T : AnsiString; K : LongInt; QA, QB, Q, Q2 : QWord; Bits : LongInt;
+{ BinOpCore : une procedure par branche (temporaires geres) }
+Procedure BOp0(Op : LongInt; Const A, B : TValue; Var Res : TValue);
+Var IA, IB, R : Int64; DA, DB : Double; AI, BI : Boolean; Q : QWord;
 Begin
-  A := Deref(A0);
-  B := Deref(B0);
-  If (OverloadClasses > 0) And (((A.K = vkRef) And (PObj(A.P)^.Bless <> '')) Or ((B.K = vkRef) And (PObj(B.P)^.Bless <> ''))) Then
-    If OverloadBin(OvlName(Op), A, B, Result) Then Exit;
-  Case Op Of
-    boAdd, boSub, boMul :
       Begin
         AI := NumOf(A, IA, DA);
         BI := NumOf(B, IB, DB);
@@ -12372,36 +12442,36 @@ Begin
                 R := IA + IB;
                 If ((IA Xor R) And (IB Xor R)) < 0 Then
                 Begin
-                  If (IA >= 0) And (IB >= 0) Then Result := MkUInt(QWord(IA) + QWord(IB))
-                  Else Result := MkNum(Double(IA) + Double(IB));
+                  If (IA >= 0) And (IB >= 0) Then Res := MkUInt(QWord(IA) + QWord(IB))
+                  Else Res := MkNum(Double(IA) + Double(IB));
                 End
-                Else Result := MkInt(R);
+                Else Res := MkInt(R);
               End;
             boSub :
               Begin
                 R := IA - IB;
                 If ((IA Xor IB) And (IA Xor R)) < 0 Then
                 Begin
-                  If (IA >= 0) And (IB < 0) And (IB <> Low(Int64)) Then Result := MkUInt(QWord(IA) + QWord(-IB))
-                  Else Result := MkNum(Double(IA) - Double(IB));
+                  If (IA >= 0) And (IB < 0) And (IB <> Low(Int64)) Then Res := MkUInt(QWord(IA) + QWord(-IB))
+                  Else Res := MkNum(Double(IA) - Double(IB));
                 End
-                Else Result := MkInt(R);
+                Else Res := MkInt(R);
               End;
           Else
             Begin
-              If (Abs(IA) < 3037000499) And (Abs(IB) < 3037000499) Then Result := MkInt(IA * IB)
-              Else If (IA = 0) Or (IB = 0) Then Result := MkInt(0)
+              If (Abs(IA) < 3037000499) And (Abs(IB) < 3037000499) Then Res := MkInt(IA * IB)
+              Else If (IA = 0) Or (IB = 0) Then Res := MkInt(0)
               Else If (IA <> Low(Int64)) And (IB <> Low(Int64)) And (QWord(Abs(IA)) <= High(QWord) Div QWord(Abs(IB))) Then
               Begin
                 Q := QWord(Abs(IA)) * QWord(Abs(IB));
                 If (IA < 0) <> (IB < 0) Then
                 Begin
-                  If Q <= QWord(High(Int64)) + 1 Then Result := MkInt(-Int64(Q - 1) - 1)
-                  Else Result := MkNum(-(Double(Abs(IA)) * Double(Abs(IB))));
+                  If Q <= QWord(High(Int64)) + 1 Then Res := MkInt(-Int64(Q - 1) - 1)
+                  Else Res := MkNum(-(Double(Abs(IA)) * Double(Abs(IB))));
                 End
-                Else Result := MkUInt(Q);
+                Else Res := MkUInt(Q);
               End
-              Else Result := MkNum(Double(IA) * Double(IB));
+              Else Res := MkNum(Double(IA) * Double(IB));
             End;
           End;
           Exit;
@@ -12409,27 +12479,35 @@ Begin
         If AI Then DA := IA;
         If BI Then DB := IB;
         Case Op Of
-          boAdd : Result := MkNum(DA + DB);
-          boSub : Result := MkNum(DA - DB);
+          boAdd : Res := MkNum(DA + DB);
+          boSub : Res := MkNum(DA - DB);
         Else
-          Result := MkNum(DA * DB);
+          Res := MkNum(DA * DB);
         End;
       End;
-    boDiv :
+End;
+
+Procedure BOp1(Op : LongInt; Const A, B : TValue; Var Res : TValue);
+Var IA, IB : Int64; DA, DB : Double; AI, BI : Boolean;
+Begin
       Begin
         AI := NumOf(A, IA, DA);
         BI := NumOf(B, IB, DB);
         If BI Then DB := IB;
         If DB = 0 Then DieStr('Illegal division by zero');
         If AI And BI And (IB <> 0) And ((IA Mod IB) = 0) And Not ((IA = Low(Int64)) And (IB = -1)) Then
-          Result := MkInt(IA Div IB)
+          Res := MkInt(IA Div IB)
         Else
         Begin
           If AI Then DA := IA;
-          Result := MkNum(DA / DB);
+          Res := MkNum(DA / DB);
         End;
       End;
-    boMod :
+End;
+
+Procedure BOp2(Op : LongInt; Const A, B : TValue; Var Res : TValue);
+Var IA, IB, R : Int64; DA, DB : Double; AI, BI : Boolean;
+Begin
       Begin
         AI := NumOf(A, IA, DA);
         BI := NumOf(B, IB, DB);
@@ -12439,9 +12517,13 @@ Begin
         If (IB = -1) Then R := 0
         Else R := IA Mod IB;
         If (R <> 0) And ((R < 0) <> (IB < 0)) Then R := R + IB;
-        Result := MkInt(R);
+        Res := MkInt(R);
       End;
-    boPow :
+End;
+
+Procedure BOp3(Op : LongInt; Const A, B : TValue; Var Res : TValue);
+Var IA, IB, R : Int64; DA, DB : Double; AI, BI, Ok : Boolean; Q, Q2 : QWord; Bits : LongInt;
+Begin
       Begin
         AI := NumOf(A, IA, DA);
         BI := NumOf(B, IB, DB);
@@ -12459,14 +12541,14 @@ Begin
               R := PowInt(IA, IB, Ok);
               If Ok Then
               Begin
-                Result := MkInt(R);
+                Res := MkInt(R);
                 Exit;
               End;
               If IA > 0 Then
               Begin
                 Q2 := 1;
                 For Bits := 1 To IB Do Q2 := Q2 * Q;
-                Result := MkUInt(Q2);
+                Res := MkUInt(Q2);
                 Exit;
               End;
             End;
@@ -12474,51 +12556,79 @@ Begin
         End;
         If AI Then DA := IA;
         If BI Then DB := IB;
-        Result := MkNum(PowD(DA, DB));
+        Res := MkNum(PowD(DA, DB));
       End;
-    boConcat : Result := MkStr(ValStr(A) + ValStr(B));
-    boRepeat :
+End;
+
+Procedure BOp4(Op : LongInt; Const A, B : TValue; Var Res : TValue);
+Begin
+Res := MkStr(ValStr(A) + ValStr(B));
+End;
+
+Procedure BOp5(Op : LongInt; Const A, B : TValue; Var Res : TValue);
+Var IB : Int64; SA : AnsiString;
+Begin
       Begin
         IB := ValInt(B);
         SA := ValStr(A);
-        If (IB <= 0) Or (SA = '') Then Result := MkStr('')
-        Else Result := MkStr(RepStr(SA, IB));
+        If (IB <= 0) Or (SA = '') Then Res := MkStr('')
+        Else Res := MkStr(RepStr(SA, IB));
       End;
-    boNumEq, boNumNe, boNumLt, boNumGt, boNumLe, boNumGe, boNumCmp :
+End;
+
+Procedure BOp6(Op : LongInt; Const A, B : TValue; Var Res : TValue);
+Var U : Boolean; C : LongInt;
+Begin
       Begin
         C := NumCmp(A, B, U);
         If U Then
         Begin
-          If Op = boNumCmp Then Result := UndefV
-          Else Result := MkBool(Op = boNumNe);
+          If Op = boNumCmp Then Res := UndefV
+          Else Res := MkBool(Op = boNumNe);
           Exit;
         End;
         Case Op Of
-          boNumEq : Result := MkBool(C = 0);
-          boNumNe : Result := MkBool(C <> 0);
-          boNumLt : Result := MkBool(C < 0);
-          boNumGt : Result := MkBool(C > 0);
-          boNumLe : Result := MkBool(C <= 0);
-          boNumGe : Result := MkBool(C >= 0);
+          boNumEq : Res := MkBool(C = 0);
+          boNumNe : Res := MkBool(C <> 0);
+          boNumLt : Res := MkBool(C < 0);
+          boNumGt : Res := MkBool(C > 0);
+          boNumLe : Res := MkBool(C <= 0);
+          boNumGe : Res := MkBool(C >= 0);
         Else
-          Result := MkInt(C);
+          Res := MkInt(C);
         End;
       End;
-    boStrEq : Result := MkBool(ValStr(A) = ValStr(B));
-    boStrNe : Result := MkBool(ValStr(A) <> ValStr(B));
-    boStrLt, boStrGt, boStrLe, boStrGe, boStrCmp :
+End;
+
+Procedure BOp7(Op : LongInt; Const A, B : TValue; Var Res : TValue);
+Begin
+Res := MkBool(ValStr(A) = ValStr(B));
+End;
+
+Procedure BOp8(Op : LongInt; Const A, B : TValue; Var Res : TValue);
+Begin
+Res := MkBool(ValStr(A) <> ValStr(B));
+End;
+
+Procedure BOp9(Op : LongInt; Const A, B : TValue; Var Res : TValue);
+Var C : LongInt;
+Begin
       Begin
         C := StrCmp(ValStr(A), ValStr(B));
         Case Op Of
-          boStrLt : Result := MkBool(C < 0);
-          boStrGt : Result := MkBool(C > 0);
-          boStrLe : Result := MkBool(C <= 0);
-          boStrGe : Result := MkBool(C >= 0);
+          boStrLt : Res := MkBool(C < 0);
+          boStrGt : Res := MkBool(C > 0);
+          boStrLe : Res := MkBool(C <= 0);
+          boStrGe : Res := MkBool(C >= 0);
         Else
-          Result := MkInt(C);
+          Res := MkInt(C);
         End;
       End;
-    boBitAnd, boBitOr, boBitXor :
+End;
+
+Procedure BOp10(Op : LongInt; Const A, B : TValue; Var Res : TValue);
+Var SA, SB, T : AnsiString; K : LongInt; QA, QB : QWord;
+Begin
       Begin
         If (A.K = vkStr) And (B.K = vkStr) Then
         Begin
@@ -12527,7 +12637,7 @@ Begin
           Begin
             If Length(SB) < Length(SA) Then SetLength(SA, Length(SB));
             For K := 1 To Length(SA) Do SA[K] := Chr(Ord(SA[K]) And Ord(SB[K]));
-            Result := MkStr(SA);
+            Res := MkStr(SA);
           End
           Else
           Begin
@@ -12536,45 +12646,167 @@ Begin
             For K := 1 To Length(SB) Do
               If Op = boBitOr Then SA[K] := Chr(Ord(SA[K]) Or Ord(SB[K]))
               Else SA[K] := Chr(Ord(SA[K]) Xor Ord(SB[K]));
-            Result := MkStr(SA);
+            Res := MkStr(SA);
           End;
           Exit;
         End;
         QA := ValUInt(A);
         QB := ValUInt(B);
         Case Op Of
-          boBitAnd : Result := MkUInt(QA And QB);
-          boBitOr : Result := MkUInt(QA Or QB);
+          boBitAnd : Res := MkUInt(QA And QB);
+          boBitOr : Res := MkUInt(QA Or QB);
         Else
-          Result := MkUInt(QA Xor QB);
+          Res := MkUInt(QA Xor QB);
         End;
       End;
-    boShl :
+End;
+
+Procedure BOp11(Op : LongInt; Const A, B : TValue; Var Res : TValue);
+Var IB : Int64;
+Begin
       Begin
         IB := ValInt(B);
-        If IB >= 64 Then Result := MkInt(0)
-        Else Result := MkUInt(ValUInt(A) Shl IB);
+        If IB >= 64 Then Res := MkInt(0)
+        Else Res := MkUInt(ValUInt(A) Shl IB);
       End;
-    boShr :
+End;
+
+Procedure BOp12(Op : LongInt; Const A, B : TValue; Var Res : TValue);
+Var IB : Int64;
+Begin
       Begin
         IB := ValInt(B);
-        If IB >= 64 Then Result := MkInt(0)
-        Else Result := MkUInt(ValUInt(A) Shr IB);
+        If IB >= 64 Then Res := MkInt(0)
+        Else Res := MkUInt(ValUInt(A) Shr IB);
       End;
-    boIsa :
+End;
+
+Procedure BOp13(Op : LongInt; Const A, B : TValue; Var Res : TValue);
+Var K : LongInt;
+Begin
       Begin
         If (A.K = vkRef) And (PObj(A.P)^.Bless <> '') Then
-          Result := MkBool(IsaClass(PObj(A.P)^.Bless, ValStr(B), 0))
-        Else Result := MkBool(False);
+          Res := MkBool(IsaClass(PObj(A.P)^.Bless, ValStr(B), 0))
+        Else Res := MkBool(False);
       End;
-    boSmart :
+End;
+
+Procedure BOp14(Op : LongInt; Const A, B : TValue; Var Res : TValue);
+Var K : LongInt;
+Begin
       Begin
-        If ((A.K In [vkInt, vkNum]) Or (B.K In [vkInt, vkNum])) Then Result := MkBool(ValNum(A) = ValNum(B))
-        Else Result := MkBool(ValStr(A) = ValStr(B));
+        If ((A.K In [vkInt, vkNum]) Or (B.K In [vkInt, vkNum])) Then Res := MkBool(ValNum(A) = ValNum(B))
+        Else Res := MkBool(ValStr(A) = ValStr(B));
       End;
+End;
+
+Procedure BOp15(Op : LongInt; Const A, B : TValue; Var Res : TValue);
+Begin
+    Res := UndefV;
+End;
+
+Procedure BinOpCoreDisp(Op : LongInt; Const A, B : TValue; Var Res : TValue);
+Begin
+  Case Op Of
+    boAdd, boSub, boMul : BOp0(Op, A, B, Res);
+    boDiv : BOp1(Op, A, B, Res);
+    boMod : BOp2(Op, A, B, Res);
+    boPow : BOp3(Op, A, B, Res);
+    boConcat : BOp4(Op, A, B, Res);
+    boRepeat : BOp5(Op, A, B, Res);
+    boNumEq, boNumNe, boNumLt, boNumGt, boNumLe, boNumGe, boNumCmp : BOp6(Op, A, B, Res);
+    boStrEq : BOp7(Op, A, B, Res);
+    boStrNe : BOp8(Op, A, B, Res);
+    boStrLt, boStrGt, boStrLe, boStrGe, boStrCmp : BOp9(Op, A, B, Res);
+    boBitAnd, boBitOr, boBitXor : BOp10(Op, A, B, Res);
+    boShl : BOp11(Op, A, B, Res);
+    boShr : BOp12(Op, A, B, Res);
+    boIsa : BOp13(Op, A, B, Res);
+    boSmart : BOp14(Op, A, B, Res);
   Else
-    Result := UndefV;
+    BOp15(Op, A, B, Res);
   End;
+End;
+
+Function BinOpCore(Op : LongInt; Const A, B : TValue) : TValue;
+Begin
+  BinOpCoreDisp(Op, A, B, Result);
+End;
+
+Function BinOpFull(Op : LongInt; Const A0, B0 : TValue) : TValue;
+Var A, B : TValue;
+Begin
+  A := Deref(A0);
+  B := Deref(B0);
+  If (OverloadClasses > 0) And (((A.K = vkRef) And (PObj(A.P)^.Bless <> '')) Or ((B.K = vkRef) And (PObj(B.P)^.Bless <> ''))) Then
+    If OverloadBin(OvlName(Op), A, B, Result) Then Exit;
+  Result := BinOpCore(Op, A, B);
+End;
+
+{ affectations sans temporaire gere (voir EvalS) }
+Procedure SetIntV(Var V : TValue; I : Int64);
+Begin
+  V.K := vkInt;
+  V.I := I;
+  V.N := 0;
+  If Pointer(V.S) <> Nil Then V.S := '';
+  V.P := Nil;
+End;
+
+Procedure SetBoolV(Var V : TValue; B : Boolean);
+Begin
+  If B Then SetIntV(V, 1)
+  Else
+  Begin
+    V.K := vkStr;
+    V.I := 0;
+    V.N := 0;
+    If Pointer(V.S) <> Nil Then V.S := '';
+    V.P := Nil;
+  End;
+End;
+
+Procedure BinOpFullV(Op : LongInt; Const A0, B0 : TValue; Var R : TValue);
+Begin
+  R := BinOpFull(Op, A0, B0);
+End;
+
+{ chemin rapide : deux entiers et une operation simple. Les autres cas vont
+  a BinOpFull (ses nombreux temporaires geres coutent cher a chaque appel) }
+Function BinOp(Op : LongInt; Const A0, B0 : TValue) : TValue;
+Var IA, IB, R : Int64;
+Begin
+  If (A0.K = vkInt) And (B0.K = vkInt) Then
+  Begin
+    IA := A0.I;
+    IB := B0.I;
+    Case Op Of
+      boAdd :
+        Begin
+          R := IA + IB;
+          If ((IA Xor R) And (IB Xor R)) >= 0 Then Begin SetIntV(Result, R); Exit; End;
+        End;
+      boSub :
+        Begin
+          R := IA - IB;
+          If ((IA Xor IB) And (IA Xor R)) >= 0 Then Begin SetIntV(Result, R); Exit; End;
+        End;
+      boMul :
+        If (Abs(IA) < 3037000499) And (Abs(IB) < 3037000499) Then Begin SetIntV(Result, IA * IB); Exit; End;
+      boNumEq : Begin SetBoolV(Result, IA = IB); Exit; End;
+      boNumNe : Begin SetBoolV(Result, IA <> IB); Exit; End;
+      boNumLt : Begin SetBoolV(Result, IA < IB); Exit; End;
+      boNumGt : Begin SetBoolV(Result, IA > IB); Exit; End;
+      boNumLe : Begin SetBoolV(Result, IA <= IB); Exit; End;
+      boNumGe : Begin SetBoolV(Result, IA >= IB); Exit; End;
+      boNumCmp :
+        Begin
+          If IA < IB Then SetIntV(Result, -1) Else If IA > IB Then Result := MkInt(1) Else Result := MkInt(0);
+          Exit;
+        End;
+    End;
+  End;
+  BinOpFullV(Op, A0, B0, Result);
 End;
 
 Function NegValue(Const V0 : TValue) : TValue;
@@ -13131,7 +13363,7 @@ End;
 
 Function SubstrLV(N : PNode; Const V : TValue) : TValue; Forward;
 
-Function DoAssign(N : PNode) : TValue;
+Function DoAssignFull(N : PNode) : TValue;
 Var A : PNode; S : PSV; V, Cur : TValue; G : PGV; Av : PAV; K : LongInt; T : AnsiString;
 Begin
   A := N^.A;
@@ -13240,7 +13472,7 @@ Begin
         If (S^.Magic = mgNone) And (S^.V.K = vkStr) And ((S^.H.Flags And ofReadOnly) = 0) And
            Not ((V.K = vkRef) And (OverloadClasses > 0)) Then
         Begin
-          S^.V.S := S^.V.S + ValStr(V);
+          If V.K = vkStr Then StrAppend(S^.V.S, V.S) Else StrAppend(S^.V.S, ValStr(V));
           If S^.Aux > 0 Then S^.Aux := 0;
           Result := S^.V;
         End
@@ -13257,6 +13489,22 @@ Begin
       SvSet(S, Result);
     End;
   End;
+End;
+
+{ affectation scalaire : chemin court sans les temporaires de DoAssignFull }
+Procedure DoAssignPlain(N : PNode; Var Res : TValue);
+Var S : PSV;
+Begin
+  Res := EvalS(N^.B);
+  S := EvalLV(N^.A);
+  SvSet(S, Res);
+End;
+
+Function DoAssign(N : PNode) : TValue;
+Begin
+  If (N^.I = 0) And Not (N^.A^.Op In [opMy, opGlob, opRv2Gv, opLastIdx, opFunc, opLocal]) Then
+    DoAssignPlain(N, Result)
+  Else Result := DoAssignFull(N);
 End;
 
 { cibles d'une affectation de liste (aplaties) }
@@ -13499,79 +13747,130 @@ End;
 
 { ---- evaluation scalaire ---- }
 
-Function EvalS(N : PNode) : TValue;
-Var Base, K, I : LongInt; A : PAV; H : PHV; S : PSV; V, W : TValue; T : AnsiString; O : PObj; C : PCV;
-    G : PGV;
+{ EvalSFull : une procedure par branche (temporaires geres) }
+Procedure EvS0(N : PNode; Var Res : TValue);
+Var V : TValue;
 Begin
-  Case N^.Op Of
-    opConst : Result := N^.V;
-    opPadSv : Result := SvGet(PSV(PadGet(N)));
-    opGvSv : Result := SvGet(GvSV(PGV(N^.Cache)));
-    opInterp :
+Res := N^.V;
+End;
+
+Procedure EvS1(N : PNode; Var Res : TValue);
+Begin
+Res := SvGet(PSV(PadGet(N)));
+End;
+
+Procedure EvS2(N : PNode; Var Res : TValue);
+Begin
+Res := SvGet(GvSV(PGV(N^.Cache)));
+End;
+
+Procedure EvS3(N : PNode; Var Res : TValue);
+Var K : LongInt; T : AnsiString;
+Begin
       Begin
         T := '';
         For K := 0 To High(N^.L) Do T := T + ValStr(EvalS(N^.L[K]));
-        Result := MkStr(T);
+        Res := MkStr(T);
       End;
-    opElem :
+End;
+
+Procedure EvS4(N : PNode; Var Res : TValue);
+Var I : LongInt; A : PAV;
+Begin
       Begin
         If N^.A^.Op = opPadAv Then A := PAV(PadGet(N^.A))
         Else A := EvalAV(N^.A, N^.A^.Op = opRv2Av);
-        If A = Nil Then Begin Result := UndefV; Exit; End;
+        If A = Nil Then Begin Res := UndefV; Exit; End;
         I := ElemIndex(A, N^.B);
-        Result := SvGet(AvFetch(A, I));
+        Res := SvGet(AvFetch(A, I));
       End;
-    opHElem :
+End;
+
+Procedure EvS5(N : PNode; Var Res : TValue);
+Var A : PAV; H : PHV;
+Begin
       Begin
         H := EvalHV(N^.A, N^.A^.Op = opRv2Hv);
-        If H = Nil Then Begin Result := UndefV; Exit; End;
-        Result := SvGet(HvFetch(H, HashKey(N^.B)));
+        If H = Nil Then Begin Res := UndefV; Exit; End;
+        Res := SvGet(HvFetch(H, HashKey(N^.B)));
       End;
-    opPadAv, opGvAv, opRv2Av :
+End;
+
+Procedure EvS6(N : PNode; Var Res : TValue);
+Var A : PAV;
+Begin
       Begin
         A := EvalAV(N, False);
-        Result := MkInt(AvLen(A));
+        Res := MkInt(AvLen(A));
       End;
-    opPadHv, opGvHv, opRv2Hv :
+End;
+
+Procedure EvS7(N : PNode; Var Res : TValue);
+Var H : PHV;
+Begin
       Begin
         H := EvalHV(N, False);
-        If H = Nil Then Result := MkInt(0) Else Result := MkInt(H^.Cnt);
+        If H = Nil Then Res := MkInt(0) Else Res := MkInt(H^.Cnt);
       End;
-    opLastIdx :
+End;
+
+Procedure EvS8(N : PNode; Var Res : TValue);
+Var A : PAV;
+Begin
       Begin
         A := EvalAV(N^.A, False);
-        Result := MkInt(AvLen(A) - 1);
+        Res := MkInt(AvLen(A) - 1);
       End;
-    opMy :
+End;
+
+Procedure EvS9(N : PNode; Var Res : TValue);
+Var O : PObj;
+Begin
       Begin
         O := DoMy(N);
-        If O^.Kind = okSV Then Result := SvGet(PSV(O)) Else Result := MkInt(0);
+        If O^.Kind = okSV Then Res := SvGet(PSV(O)) Else Res := MkInt(0);
       End;
-    opMyList :
+End;
+
+Procedure EvS10(N : PNode; Var Res : TValue);
+Var K : LongInt;
+Begin
       Begin
         For K := 0 To High(N^.L) Do
           If N^.L[K]^.Op = opMy Then DoMy(N^.L[K]);
-        Result := UndefV;
+        Res := UndefV;
       End;
-    opLocal :
+End;
+
+Procedure EvS11(N : PNode; Var Res : TValue);
+Var A : PAV; O : PObj;
+Begin
       Begin
         O := LocalizeOne(N^.A);
-        If (O <> Nil) And (O^.Kind = okSV) Then Result := SvGet(PSV(O)) Else Result := UndefV;
+        If (O <> Nil) And (O^.Kind = okSV) Then Res := SvGet(PSV(O)) Else Res := UndefV;
       End;
-    opRv2Sv :
+End;
+
+Procedure EvS12(N : PNode; Var Res : TValue);
+Var A : PAV; S : PSV;
+Begin
       Begin
         S := DerefSV(EvalS(N^.A), N);
-        Result := SvGet(S);
+        Res := SvGet(S);
       End;
-    opRefGen :
+End;
+
+Procedure EvS13(N : PNode; Var Res : TValue);
+Var Base, I : LongInt; A : PAV; O : PObj; G : PGV;
+Begin
       Begin
         Case N^.A^.Op Of
-          opPadAv, opGvAv, opRv2Av : Result := MkRef(EvalAV(N^.A, True));
-          opPadHv, opGvHv, opRv2Hv : Result := MkRef(EvalHV(N^.A, True));
+          opPadAv, opGvAv, opRv2Av : Res := MkRef(EvalAV(N^.A, True));
+          opPadHv, opGvHv, opRv2Hv : Res := MkRef(EvalHV(N^.A, True));
           opMy :
             Begin
               O := DoMy(N^.A);
-              Result := MkRef(O);
+              Res := MkRef(O);
             End;
           opCall :
             If (N^.A^.I And 2) <> 0 Then
@@ -13582,36 +13881,40 @@ Begin
                 G^.Cv := NewCV;
                 G^.Cv^.Name := G^.Name;
               End;
-              Result := MkRef(G^.Cv);
+              Res := MkRef(G^.Cv);
             End
-            Else Result := MkRef(SvNew(EvalS(N^.A)));
+            Else Res := MkRef(SvNew(EvalS(N^.A)));
           opCallRef :
-            If (N^.A^.I And 2) <> 0 Then Result := MkRef(DerefCV(EvalS(N^.A^.A), N))
-            Else Result := MkRef(SvNew(EvalS(N^.A)));
-          opRv2Cv : Result := MkRef(DerefCV(EvalS(N^.A^.A), N));
-          opGlob : Result := MkRef(PGV(N^.A^.Cache));
-          opRv2Gv : Result := MkRef(DerefGV(EvalS(N^.A^.A), N));
-          opAnonSub : Result := EvalS(N^.A);
-          opPadSv, opGvSv, opElem, opHElem, opRv2Sv, opLocal : Result := MkRef(EvalLV(N^.A));
+            If (N^.A^.I And 2) <> 0 Then Res := MkRef(DerefCV(EvalS(N^.A^.A), N))
+            Else Res := MkRef(SvNew(EvalS(N^.A)));
+          opRv2Cv : Res := MkRef(DerefCV(EvalS(N^.A^.A), N));
+          opGlob : Res := MkRef(PGV(N^.A^.Cache));
+          opRv2Gv : Res := MkRef(DerefGV(EvalS(N^.A^.A), N));
+          opAnonSub : Res := EvalS(N^.A);
+          opPadSv, opGvSv, opElem, opHElem, opRv2Sv, opLocal : Res := MkRef(EvalLV(N^.A));
           opList :
             Begin
               Base := SP;
               EvalL(N, True);
-              If SP > Base Then Result := Stk[SP - 1] Else Result := UndefV;
+              If SP > Base Then Res := Stk[SP - 1] Else Res := UndefV;
               PopTo(Base);
             End;
           opAssign :
-            Result := MkRef(EvalLV(N^.A));
+            Res := MkRef(EvalLV(N^.A));
           opListAssign :
             Begin
               EvalV(N^.A);
-              Result := UndefV;
+              Res := UndefV;
             End;
         Else
-          Result := MkRef(SvNew(EvalS(N^.A)));
+          Res := MkRef(SvNew(EvalS(N^.A)));
         End;
       End;
-    opAnonArray :
+End;
+
+Procedure EvS14(N : PNode; Var Res : TValue);
+Var Base, K : LongInt; A : PAV;
+Begin
       Begin
         Base := SP;
         If N^.A <> Nil Then EvalL(N^.A, False);
@@ -13619,9 +13922,13 @@ Begin
         AvReserve(A, SP - Base);
         For K := Base To SP - 1 Do AvPushSV(A, SvNew(Stk[K]));
         PopTo(Base);
-        Result := MkRef(A);
+        Res := MkRef(A);
       End;
-    opAnonHash :
+End;
+
+Procedure EvS15(N : PNode; Var Res : TValue);
+Var Base, K : LongInt; A : PAV; H : PHV;
+Begin
       Begin
         Base := SP;
         If N^.A <> Nil Then EvalL(N^.A, False);
@@ -13634,75 +13941,137 @@ Begin
           Inc(K, 2);
         End;
         PopTo(Base);
-        Result := MkRef(H);
+        Res := MkRef(H);
       End;
-    opAnonSub : Result := MakeClosure(PCV(N^.Cache));
-    opCall :
+End;
+
+Procedure EvS16(N : PNode; Var Res : TValue);
+Begin
+Res := MakeClosure(PCV(N^.Cache));
+End;
+
+Procedure EvS17(N : PNode; Var Res : TValue);
+Var Base : LongInt;
+Begin
       Begin
         Base := SP;
         DoCall(N, cxScalar);
-        Result := Stk[Base];
+        Res := Stk[Base];
         PopTo(Base);
       End;
-    opCallRef :
+End;
+
+Procedure EvS18(N : PNode; Var Res : TValue);
+Var Base : LongInt;
+Begin
       Begin
         Base := SP;
         DoCallRef(N, cxScalar);
-        Result := Stk[Base];
+        Res := Stk[Base];
         PopTo(Base);
       End;
-    opMethod :
+End;
+
+Procedure EvS19(N : PNode; Var Res : TValue);
+Var Base : LongInt;
+Begin
       Begin
         Base := SP;
         DoMethodCall(N, cxScalar);
-        Result := Stk[Base];
+        Res := Stk[Base];
         PopTo(Base);
       End;
-    opFunc :
+End;
+
+Procedure EvS20(N : PNode; Var Res : TValue);
+Var Base : LongInt;
+Begin
       Begin
         Base := SP;
         DoFunc(N, cxScalar);
-        If SP > Base Then Result := Deref(Stk[SP - 1]) Else Result := UndefV;
+        If SP > Base Then Res := Deref(Stk[SP - 1]) Else Res := UndefV;
         PopTo(Base);
       End;
-    opAssign : Result := DoAssign(N);
-    opListAssign :
+End;
+
+Procedure EvS21(N : PNode; Var Res : TValue);
+Begin
+Res := DoAssign(N);
+End;
+
+Procedure EvS22(N : PNode; Var Res : TValue);
+Var Base : LongInt;
+Begin
       Begin
         Base := SP;
         DoListAssign(N, cxScalar);
-        Result := Stk[Base];
+        Res := Stk[Base];
         PopTo(Base);
       End;
-    opBinop :
+End;
+
+Procedure EvS23(N : PNode; Var Res : TValue);
+Var I : LongInt; A : PAV; V, W : TValue;
+Begin
       Begin
         V := EvalS(N^.A);
         W := EvalS(N^.B);
-        Result := BinOp(N^.I, V, W);
+        Res := BinOp(N^.I, V, W);
       End;
-    opLogAnd :
+End;
+
+Procedure EvS24(N : PNode; Var Res : TValue);
+Var A : PAV; V : TValue;
+Begin
       Begin
         V := EvalS(N^.A);
-        If ValTrue(V) Then Result := EvalS(N^.B) Else Result := V;
+        If ValTrue(V) Then Res := EvalS(N^.B) Else Res := V;
       End;
-    opLogOr :
+End;
+
+Procedure EvS25(N : PNode; Var Res : TValue);
+Var A : PAV; V : TValue;
+Begin
       Begin
         V := EvalS(N^.A);
-        If ValTrue(V) Then Result := V Else Result := EvalS(N^.B);
+        If ValTrue(V) Then Res := V Else Res := EvalS(N^.B);
       End;
-    opDefOr :
+End;
+
+Procedure EvS26(N : PNode; Var Res : TValue);
+Var K : LongInt; A : PAV; V : TValue;
+Begin
       Begin
         V := EvalS(N^.A);
-        If V.K <> vkUndef Then Result := V Else Result := EvalS(N^.B);
+        If V.K <> vkUndef Then Res := V Else Res := EvalS(N^.B);
       End;
-    opLogXor : Result := MkBool(ValTrue(EvalS(N^.A)) <> ValTrue(EvalS(N^.B)));
-    opNot :
+End;
+
+Procedure EvS27(N : PNode; Var Res : TValue);
+Var A : PAV;
+Begin
+Res := MkBool(ValTrue(EvalS(N^.A)) <> ValTrue(EvalS(N^.B)));
+End;
+
+Procedure EvS28(N : PNode; Var Res : TValue);
+Var K : LongInt; A : PAV; V, W : TValue;
+Begin
       Begin
         V := EvalS(N^.A);
-        If (V.K = vkRef) And (OverloadClasses > 0) And (PObj(V.P)^.Bless <> '') And OverloadBin('!', V, UndefV, W) Then Result := W
-        Else Result := MkBool(Not ValTrue(V));
+        If (V.K = vkRef) And (OverloadClasses > 0) And (PObj(V.P)^.Bless <> '') And OverloadBin('!', V, UndefV, W) Then Res := W
+        Else Res := MkBool(Not ValTrue(V));
       End;
-    opNeg : Result := NegValue(EvalS(N^.A));
-    opBitNot :
+End;
+
+Procedure EvS29(N : PNode; Var Res : TValue);
+Var A : PAV;
+Begin
+Res := NegValue(EvalS(N^.A));
+End;
+
+Procedure EvS30(N : PNode; Var Res : TValue);
+Var K : LongInt; A : PAV; S : PSV; V : TValue; T : AnsiString;
+Begin
       Begin
         V := EvalS(N^.A);
         If (V.K = vkStr) And Not LooksNum(V.S) Then
@@ -13710,36 +14079,60 @@ Begin
           T := V.S;
           UniqueString(T);
           For K := 1 To Length(T) Do T[K] := Chr(255 - Ord(T[K]));
-          Result := MkStr(T);
+          Res := MkStr(T);
         End
-        Else Result := MkUInt(Not ValUInt(V));
+        Else Res := MkUInt(Not ValUInt(V));
       End;
-    opCond :
-      If ValTrue(EvalS(N^.A)) Then Result := EvalS(N^.B) Else Result := EvalS(N^.C);
-    opRange : Result := FlipFlop(N);
-    opList :
+End;
+
+Procedure EvS31(N : PNode; Var Res : TValue);
+Var A : PAV; C : PCV;
+Begin
+      If ValTrue(EvalS(N^.A)) Then Res := EvalS(N^.B) Else Res := EvalS(N^.C);
+End;
+
+Procedure EvS32(N : PNode; Var Res : TValue);
+Begin
+Res := FlipFlop(N);
+End;
+
+Procedure EvS33(N : PNode; Var Res : TValue);
+Var K : LongInt;
+Begin
       Begin
-        If Length(N^.L) = 0 Then Result := UndefV
+        If Length(N^.L) = 0 Then Res := UndefV
         Else
         Begin
           For K := 0 To High(N^.L) - 1 Do EvalV(N^.L[K]);
-          Result := EvalS(N^.L[High(N^.L)]);
+          Res := EvalS(N^.L[High(N^.L)]);
         End;
       End;
-    opPreInc, opPreDec :
+End;
+
+Procedure EvS34(N : PNode; Var Res : TValue);
+Var A : PAV; S : PSV;
+Begin
       Begin
         S := EvalLV(N^.A);
-        If N^.Op = opPreInc Then Result := IncValue(SvGet(S), 1) Else Result := IncValue(SvGet(S), -1);
-        SvSet(S, Result);
+        If N^.Op = opPreInc Then Res := IncValue(SvGet(S), 1) Else Res := IncValue(SvGet(S), -1);
+        SvSet(S, Res);
       End;
-    opPostInc, opPostDec :
+End;
+
+Procedure EvS35(N : PNode; Var Res : TValue);
+Var K : LongInt; A : PAV; S : PSV;
+Begin
       Begin
         S := EvalLV(N^.A);
-        Result := SvGet(S);
-        If N^.Op = opPostInc Then SvSet(S, IncValue(Result, 1)) Else SvSet(S, IncValue(Result, -1));
-        If Result.K = vkUndef Then Result := MkInt(0);
+        Res := SvGet(S);
+        If N^.Op = opPostInc Then SvSet(S, IncValue(Res, 1)) Else SvSet(S, IncValue(Res, -1));
+        If Res.K = vkUndef Then Res := MkInt(0);
       End;
-    opMatch, opSubst, opTrans, opReadLine, opGlobPat, opBacktick, opDoBlock, opEvalBlock, opEvalStr, opDoFile :
+End;
+
+Procedure EvS36(N : PNode; Var Res : TValue);
+Var Base, K : LongInt; A : PAV;
+Begin
       Begin
         Base := SP;
         Case N^.Op Of
@@ -13764,82 +14157,135 @@ Begin
           opEvalStr : DoEvalStr(N, cxScalar);
           opDoFile : DoDoFile(N, cxScalar);
         End;
-        If SP > Base Then Result := Deref(Stk[SP - 1]) Else Result := UndefV;
+        If SP > Base Then Res := Deref(Stk[SP - 1]) Else Res := UndefV;
         PopTo(Base);
       End;
-    opQr : Result := MakeQr(N);
-    opFileTest : Result := DoFileTest(N);
-    opRepeat :
+End;
+
+Procedure EvS37(N : PNode; Var Res : TValue);
+Begin
+Res := MakeQr(N);
+End;
+
+Procedure EvS38(N : PNode; Var Res : TValue);
+Begin
+Res := DoFileTest(N);
+End;
+
+Procedure EvS39(N : PNode; Var Res : TValue);
+Var Base : LongInt; A : PAV;
+Begin
       Begin
         If N^.J = 1 Then
         Begin
           Base := SP;
           EvalL(N, False);
-          If SP > Base Then Result := Stk[SP - 1] Else Result := UndefV;
+          If SP > Base Then Res := Stk[SP - 1] Else Res := UndefV;
           PopTo(Base);
         End
-        Else Result := BinOp(boRepeat, EvalS(N^.A), EvalS(N^.B));
+        Else Res := BinOp(boRepeat, EvalS(N^.A), EvalS(N^.B));
       End;
-    opBareword :
+End;
+
+Procedure EvS40(N : PNode; Var Res : TValue);
+Var Base : LongInt; S : PSV; G : PGV;
+Begin
       Begin
         G := PGV(N^.Cache);
         If (G <> Nil) And (G^.Cv <> Nil) And (G^.Cv^.Defined Or (G^.Cv^.Native <> 0) Or G^.Cv^.IsConst) Then
         Begin
           Base := SP;
           CallSub(G^.Cv, Base, cxScalar);
-          Result := Stk[Base];
+          Res := Stk[Base];
           PopTo(Base);
         End
         Else
         Begin
           If (N^.Strict And 4) <> 0 Then DieStr('Bareword "' + N^.S + '" not allowed while "strict subs" in use');
-          Result := MkStr(N^.S);
+          Res := MkStr(N^.S);
         End;
       End;
-    opGlob : Result := MkGlob(PGV(N^.Cache));
-    opRv2Gv : Result := MkGlob(DerefGV(EvalS(N^.A), N));
-    opGlobSlot :
+End;
+
+Procedure EvS41(N : PNode; Var Res : TValue);
+Begin
+Res := MkGlob(PGV(N^.Cache));
+End;
+
+Procedure EvS42(N : PNode; Var Res : TValue);
+Var A : PAV;
+Begin
+Res := MkGlob(DerefGV(EvalS(N^.A), N));
+End;
+
+Procedure EvS43(N : PNode; Var Res : TValue);
+Var A : PAV; T : AnsiString; G : PGV;
+Begin
       Begin
         G := PGV(N^.A^.Cache);
         If N^.A^.Op <> opGlob Then G := DerefGV(EvalS(N^.A), N);
         T := UpperS(ValStr(EvalS(N^.B)));
-        Result := UndefV;
-        If T = 'SCALAR' Then Result := MkRef(GvSV(G))
-        Else If T = 'ARRAY' Then Begin If G^.Av <> Nil Then Result := MkRef(G^.Av); End
-        Else If T = 'HASH' Then Begin If G^.Hv <> Nil Then Result := MkRef(G^.Hv); End
-        Else If T = 'CODE' Then Begin If (G^.Cv <> Nil) And (G^.Cv^.Defined Or (G^.Cv^.Native <> 0)) Then Result := MkRef(G^.Cv); End
-        Else If (T = 'IO') Or (T = 'FILEHANDLE') Then Begin If G^.Io <> Nil Then Result := MkRef(G^.Io); End
-        Else If T = 'NAME' Then Result := MkStr(Copy(G^.Name, LastDelimPos(G^.Name) + 1, MaxLongInt))
-        Else If T = 'PACKAGE' Then Result := MkStr(Copy(G^.Name, 1, LastDelimPos(G^.Name) - 2))
-        Else If T = 'GLOB' Then Result := MkRef(G);
+        Res := UndefV;
+        If T = 'SCALAR' Then Res := MkRef(GvSV(G))
+        Else If T = 'ARRAY' Then Begin If G^.Av <> Nil Then Res := MkRef(G^.Av); End
+        Else If T = 'HASH' Then Begin If G^.Hv <> Nil Then Res := MkRef(G^.Hv); End
+        Else If T = 'CODE' Then Begin If (G^.Cv <> Nil) And (G^.Cv^.Defined Or (G^.Cv^.Native <> 0)) Then Res := MkRef(G^.Cv); End
+        Else If (T = 'IO') Or (T = 'FILEHANDLE') Then Begin If G^.Io <> Nil Then Res := MkRef(G^.Io); End
+        Else If T = 'NAME' Then Res := MkStr(Copy(G^.Name, LastDelimPos(G^.Name) + 1, MaxLongInt))
+        Else If T = 'PACKAGE' Then Res := MkStr(Copy(G^.Name, 1, LastDelimPos(G^.Name) - 2))
+        Else If T = 'GLOB' Then Res := MkRef(G);
       End;
-    opSlice, opHSlice, opKVHSlice, opKVASlice, opListSlice :
+End;
+
+Procedure EvS44(N : PNode; Var Res : TValue);
+Var Base : LongInt;
+Begin
       Begin
         Base := SP;
         EvalL(N, False);
-        If SP > Base Then Result := Stk[SP - 1] Else Result := UndefV;
+        If SP > Base Then Res := Stk[SP - 1] Else Res := UndefV;
         PopTo(Base);
       End;
-    opYada : DieStr('Unimplemented');
-    opNop : Result := UndefV;
-    opReturn, opNext, opLast, opRedo, opGoto :
+End;
+
+Procedure EvS45(N : PNode; Var Res : TValue);
+Begin
+DieStr('Unimplemented');
+End;
+
+Procedure EvS46(N : PNode; Var Res : TValue);
+Begin
+Res := UndefV;
+End;
+
+Procedure EvS47(N : PNode; Var Res : TValue);
+Var K : LongInt;
+Begin
       Begin
         K := Exec(N);
         CtlCode := K;
         ThrowExc(ekCtl);
-        Result := UndefV;
+        Res := UndefV;
       End;
-    opRv2Cv :
+End;
+
+Procedure EvS48(N : PNode; Var Res : TValue);
+Var Base, K : LongInt; A : PAV; C : PCV;
+Begin
       Begin
         C := DerefCV(EvalS(N^.A), N);
         Base := SP;
         A := CurFrame^.Args;
         If A <> Nil Then For K := 0 To AvLen(A) - 1 Do PushAlias(AvFetchLV(A, K));
         CallSub(C, Base, cxScalar);
-        Result := Stk[Base];
+        Res := Stk[Base];
         PopTo(Base);
       End;
-    opIf, opWhile, opForC, opForeach, opBareBlock, opBlock, opPackage, opTry :
+End;
+
+Procedure EvS49(N : PNode; Var Res : TValue);
+Var K : LongInt;
+Begin
       Begin
         K := Exec(N);
         If K <> crNormal Then
@@ -13847,17 +14293,261 @@ Begin
           CtlCode := K;
           ThrowExc(ekCtl);
         End;
-        Result := UndefV;
+        Res := UndefV;
       End;
-  Else
+End;
+
+Procedure EvS50(N : PNode; Var Res : TValue);
+Begin
     Begin
       DieStr('Zero Perl : operation interne non prise en charge (' + IntToStr(N^.Op) + ')');
-      Result := UndefV;
+      Res := UndefV;
     End;
+End;
+
+Procedure EvalSFullDisp(N : PNode; Var Res : TValue);
+Begin
+  Case N^.Op Of
+    opConst : EvS0(N, Res);
+    opPadSv : EvS1(N, Res);
+    opGvSv : EvS2(N, Res);
+    opInterp : EvS3(N, Res);
+    opElem : EvS4(N, Res);
+    opHElem : EvS5(N, Res);
+    opPadAv, opGvAv, opRv2Av : EvS6(N, Res);
+    opPadHv, opGvHv, opRv2Hv : EvS7(N, Res);
+    opLastIdx : EvS8(N, Res);
+    opMy : EvS9(N, Res);
+    opMyList : EvS10(N, Res);
+    opLocal : EvS11(N, Res);
+    opRv2Sv : EvS12(N, Res);
+    opRefGen : EvS13(N, Res);
+    opAnonArray : EvS14(N, Res);
+    opAnonHash : EvS15(N, Res);
+    opAnonSub : EvS16(N, Res);
+    opCall : EvS17(N, Res);
+    opCallRef : EvS18(N, Res);
+    opMethod : EvS19(N, Res);
+    opFunc : EvS20(N, Res);
+    opAssign : EvS21(N, Res);
+    opListAssign : EvS22(N, Res);
+    opBinop : EvS23(N, Res);
+    opLogAnd : EvS24(N, Res);
+    opLogOr : EvS25(N, Res);
+    opDefOr : EvS26(N, Res);
+    opLogXor : EvS27(N, Res);
+    opNot : EvS28(N, Res);
+    opNeg : EvS29(N, Res);
+    opBitNot : EvS30(N, Res);
+    opCond : EvS31(N, Res);
+    opRange : EvS32(N, Res);
+    opList : EvS33(N, Res);
+    opPreInc, opPreDec : EvS34(N, Res);
+    opPostInc, opPostDec : EvS35(N, Res);
+    opMatch, opSubst, opTrans, opReadLine, opGlobPat, opBacktick, opDoBlock, opEvalBlock, opEvalStr, opDoFile : EvS36(N, Res);
+    opQr : EvS37(N, Res);
+    opFileTest : EvS38(N, Res);
+    opRepeat : EvS39(N, Res);
+    opBareword : EvS40(N, Res);
+    opGlob : EvS41(N, Res);
+    opRv2Gv : EvS42(N, Res);
+    opGlobSlot : EvS43(N, Res);
+    opSlice, opHSlice, opKVHSlice, opKVASlice, opListSlice : EvS44(N, Res);
+    opYada : EvS45(N, Res);
+    opNop : EvS46(N, Res);
+    opReturn, opNext, opLast, opRedo, opGoto : EvS47(N, Res);
+    opRv2Cv : EvS48(N, Res);
+    opIf, opWhile, opForC, opForeach, opBareBlock, opBlock, opPackage, opTry : EvS49(N, Res);
+  Else
+    EvS50(N, Res);
   End;
 End;
 
+Function EvalSFull(N : PNode) : TValue;
+Begin
+  EvalSFullDisp(N, Result);
+End;
+
 { ---- evaluation en liste ---- }
+
+{ valeur entiere d'un noeud simple, sans effet de bord ni temporaire }
+Function IntOfNode(N : PNode; Var I : Int64) : Boolean;
+Var S : PSV; F : PFrame; IA, IB, R : Int64;
+Begin
+  Result := False;
+  Case N^.Op Of
+    opConst :
+      If N^.V.K = vkInt Then Begin I := N^.V.I; Result := True; End;
+    opPadSv :
+      Begin
+        F := CurFrame;
+        If (N^.I < Length(F^.Pad)) And (F^.Pad[N^.I] <> Nil) Then
+        Begin
+          S := PSV(F^.Pad[N^.I]);
+          If (S^.H.Kind = okSV) And (S^.Magic = mgNone) And (S^.V.K = vkInt) Then
+          Begin
+            I := S^.V.I;
+            Result := True;
+          End;
+        End;
+      End;
+    opBinop :
+      If ((N^.I = boAdd) Or (N^.I = boSub) Or (N^.I = boMul)) And IntOfNode(N^.A, IA) And IntOfNode(N^.B, IB) Then
+      Begin
+        Case N^.I Of
+          boAdd : Begin R := IA + IB; Result := ((IA Xor R) And (IB Xor R)) >= 0; End;
+          boSub : Begin R := IA - IB; Result := ((IA Xor IB) And (IA Xor R)) >= 0; End;
+        Else
+          Begin
+            Result := (Abs(IA) < 3037000499) And (Abs(IB) < 3037000499);
+            If Result Then R := IA * IB;
+          End;
+        End;
+        If Result Then I := R;
+      End;
+  End;
+End;
+
+{ $s .= expr en contexte vide, sur une variable simple : l'ajout se fait
+  sur place (StrAppend) sans copier la valeur de $s dans un temporaire.
+  Sous OS2PC, chaque TValue rendu par une fonction reste retenu dans le
+  tampon de resultat de cette fonction : la chaine aurait un compteur de
+  references de 2 et serait recopiee a chaque ajout. }
+Procedure ConcatAssignVoid(N : PNode);
+Var S : PSV; V, R : TValue;
+Begin
+  If N^.A^.Op = opPadSv Then S := PSV(PadGet(N^.A)) Else S := GvSV(PGV(N^.A^.Cache));
+  V := EvalS(N^.B);
+  If (S^.Magic = mgNone) And (S^.V.K = vkStr) And ((S^.H.Flags And ofReadOnly) = 0) And
+     Not ((V.K = vkRef) And (OverloadClasses > 0)) Then
+  Begin
+    If V.K = vkStr Then StrAppend(S^.V.S, V.S) Else StrAppend(S^.V.S, ValStr(V));
+    If S^.Aux > 0 Then S^.Aux := 0;
+  End
+  Else
+  Begin
+    R := BinOp(boConcat, SvGet(S), V);
+    SvSet(S, R);
+  End;
+End;
+
+Procedure EvalSDrop(N : PNode);
+Var V : TValue;
+Begin
+  If (N^.Op = opAssign) And (N^.I = boConcat) And (N^.J = 0) And (N^.A^.Op In [opPadSv, opGvSv]) Then
+  Begin
+    ConcatAssignVoid(N);
+    Exit;
+  End;
+  V := EvalS(N);
+End;
+
+
+Procedure EvalSFullV(N : PNode; Var R : TValue);
+Begin
+  R := EvalSFull(N);
+End;
+
+Procedure DoAssignV(N : PNode; Var R : TValue);
+Begin
+  R := DoAssign(N);
+End;
+
+Procedure MagicGetV(S : PSV; Var R : TValue);
+Begin
+  R := MagicGet(S);
+End;
+
+Procedure EvalSV(N : PNode; Var R : TValue);
+Begin
+  R := EvalS(N);
+End;
+
+{ EvalS : chemins rapides des noeuds les plus frequents ; le reste va a
+  EvalSFull. Cette fonction garde tres peu de temporaires geres (le
+  compilateur initialise et finalise tous ceux d'une fonction a chaque
+  appel, ce qui coutait l'essentiel du temps des boucles) }
+Function EvalS(N : PNode) : TValue;
+Var S : PSV; IA, IB, R : Int64; Ok : Boolean;
+Begin
+  Case N^.Op Of
+    opConst : Result := N^.V;
+    opPadSv :
+      Begin
+        S := PSV(PadGet(N));
+        If S^.Magic = mgNone Then Result := S^.V Else MagicGetV(S, Result);
+      End;
+    opBinop :
+      If (N^.I <= boNumCmp) And (N^.I <> boConcat) And (N^.I <> boRepeat) And
+         IntOfNode(N^.A, IA) And IntOfNode(N^.B, IB) Then
+      Begin
+        Ok := True;
+        R := 0;
+        Case N^.I Of
+          boAdd :
+            Begin
+              R := IA + IB;
+              Ok := ((IA Xor R) And (IB Xor R)) >= 0;
+            End;
+          boSub :
+            Begin
+              R := IA - IB;
+              Ok := ((IA Xor IB) And (IA Xor R)) >= 0;
+            End;
+          boMul :
+            Begin
+              Ok := (Abs(IA) < 3037000499) And (Abs(IB) < 3037000499);
+              If Ok Then R := IA * IB;
+            End;
+          boNumEq : Begin SetBoolV(Result, IA = IB); Exit; End;
+          boNumNe : Begin SetBoolV(Result, IA <> IB); Exit; End;
+          boNumLt : Begin SetBoolV(Result, IA < IB); Exit; End;
+          boNumGt : Begin SetBoolV(Result, IA > IB); Exit; End;
+          boNumLe : Begin SetBoolV(Result, IA <= IB); Exit; End;
+          boNumGe : Begin SetBoolV(Result, IA >= IB); Exit; End;
+        Else
+          Ok := False;
+        End;
+        If Ok Then SetIntV(Result, R) Else EvalSFullV(N, Result);
+      End
+      Else EvalSFullV(N, Result);
+    opAssign :
+      If (N^.A^.Op = opPadSv) And (N^.I = 0) Then
+      Begin
+        EvalSV(N^.B, Result);
+        S := PSV(PadGet(N^.A));
+        If (S^.Magic = mgNone) And ((S^.H.Flags And ofReadOnly) = 0) And (S^.V.K <> vkRef) And
+           (Result.K <> vkAlias) Then
+        Begin
+          S^.V := Result;
+          If S^.Aux > 0 Then S^.Aux := 0;
+        End
+        Else SvSet(S, Result);
+      End
+      Else If (N^.A^.Op = opPadSv) And (N^.J = 0) And ((N^.I = boAdd) Or (N^.I = boSub) Or (N^.I = boMul)) And
+              IntOfNode(N^.A, IA) And IntOfNode(N^.B, IB) Then
+      Begin
+        Ok := True;
+        R := 0;
+        Case N^.I Of
+          boAdd : Begin R := IA + IB; Ok := ((IA Xor R) And (IB Xor R)) >= 0; End;
+          boSub : Begin R := IA - IB; Ok := ((IA Xor IB) And (IA Xor R)) >= 0; End;
+          boMul : Begin Ok := (Abs(IA) < 3037000499) And (Abs(IB) < 3037000499); If Ok Then R := IA * IB; End;
+        End;
+        S := PSV(PadGet(N^.A));
+        If Ok And ((S^.H.Flags And ofReadOnly) = 0) Then
+        Begin
+          S^.V.I := R;
+          If S^.Aux > 0 Then S^.Aux := 0;
+          Result := S^.V;
+        End
+        Else DoAssignV(N, Result);
+      End
+      Else DoAssignV(N, Result);
+  Else
+    EvalSFullV(N, Result);
+  End;
+End;
 
 Function MkRefNode(A : PNode) : PNode;
 Begin
@@ -13899,28 +14589,69 @@ Begin
     End;
 End;
 
-Procedure EvalL(N : PNode; Alias : Boolean);
-Var K, Base, I, Cnt, J : LongInt; A : PAV; H : PHV; V : TValue; S : PSV; Key : AnsiString;
+{ EvalL : une procedure par branche (temporaires geres) }
+Procedure EvL0(N : PNode; Alias : Boolean);
+Var K : LongInt;
 Begin
-  Case N^.Op Of
-    opList : For K := 0 To High(N^.L) Do EvalL(N^.L[K], Alias);
-    opConst : Push(N^.V);
-    opPadSv : If Alias Then PushAlias(PSV(PadGet(N))) Else Push(SvGet(PSV(PadGet(N))));
-    opGvSv : If Alias Then PushAlias(GvSV(PGV(N^.Cache))) Else Push(SvGet(GvSV(PGV(N^.Cache))));
-    opPadAv, opGvAv : PushAV(EvalAV(N, False), Alias);
-    opRv2Av : PushAV(EvalAV(N, Alias), Alias);
-    opPadHv, opGvHv : PushHV(EvalHV(N, False), Alias);
-    opRv2Hv : PushHV(EvalHV(N, Alias), Alias);
-    opMy :
+For K := 0 To High(N^.L) Do EvalL(N^.L[K], Alias);
+End;
+
+Procedure EvL1(N : PNode; Alias : Boolean);
+Var V : TValue;
+Begin
+Push(N^.V);
+End;
+
+Procedure EvL2(N : PNode; Alias : Boolean);
+Begin
+If Alias Then PushAlias(PSV(PadGet(N))) Else Push(SvGet(PSV(PadGet(N))));
+End;
+
+Procedure EvL3(N : PNode; Alias : Boolean);
+Begin
+If Alias Then PushAlias(GvSV(PGV(N^.Cache))) Else Push(SvGet(GvSV(PGV(N^.Cache))));
+End;
+
+Procedure EvL4(N : PNode; Alias : Boolean);
+Begin
+PushAV(EvalAV(N, False), Alias);
+End;
+
+Procedure EvL5(N : PNode; Alias : Boolean);
+Begin
+PushAV(EvalAV(N, Alias), Alias);
+End;
+
+Procedure EvL6(N : PNode; Alias : Boolean);
+Begin
+PushHV(EvalHV(N, False), Alias);
+End;
+
+Procedure EvL7(N : PNode; Alias : Boolean);
+Begin
+PushHV(EvalHV(N, Alias), Alias);
+End;
+
+Procedure EvL8(N : PNode; Alias : Boolean);
+Var S : PSV;
+Begin
       Case N^.S[1] Of
         '$' : If Alias Then PushAlias(PSV(DoMy(N))) Else Push(SvGet(PSV(DoMy(N))));
         '@' : PushAV(PAV(DoMy(N)), Alias);
       Else
         PushHV(PHV(DoMy(N)), Alias);
       End;
-    opMyList :
+End;
+
+Procedure EvL9(N : PNode; Alias : Boolean);
+Var K : LongInt;
+Begin
       For K := 0 To High(N^.L) Do EvalL(N^.L[K], Alias);
-    opElem :
+End;
+
+Procedure EvL10(N : PNode; Alias : Boolean);
+Var I : LongInt; A : PAV;
+Begin
       If Alias Then
       Begin
         A := EvalAV(N^.A, True);
@@ -13928,7 +14659,11 @@ Begin
         If (I >= 0) Then PushAlias(AvFetchLV(A, I)) Else Push(UndefV);
       End
       Else Push(EvalS(N));
-    opHElem :
+End;
+
+Procedure EvL11(N : PNode; Alias : Boolean);
+Var A : PAV; H : PHV; S : PSV; Key : AnsiString;
+Begin
       If Alias Then
       Begin
         H := EvalHV(N^.A, True);
@@ -13937,8 +14672,16 @@ Begin
         If S <> Nil Then PushAlias(S) Else Push(UndefV);
       End
       Else Push(EvalS(N));
-    opRv2Sv : If Alias Then PushAlias(EvalLV(N)) Else Push(EvalS(N));
-    opSlice :
+End;
+
+Procedure EvL12(N : PNode; Alias : Boolean);
+Begin
+If Alias Then PushAlias(EvalLV(N)) Else Push(EvalS(N));
+End;
+
+Procedure EvL13(N : PNode; Alias : Boolean);
+Var K, Base, I, Cnt : LongInt; A : PAV; S : PSV;
+Begin
       Begin
         A := EvalAV(N^.A, False);
         Base := SP;
@@ -13959,7 +14702,11 @@ Begin
           Else Stk[Base + K] := UndefV;
         End;
       End;
-    opHSlice, opKVHSlice :
+End;
+
+Procedure EvL14(N : PNode; Alias : Boolean);
+Var K, Base, Cnt : LongInt; A : PAV; H : PHV; S : PSV; Key : AnsiString;
+Begin
       Begin
         H := EvalHV(N^.A, Alias);
         Base := SP;
@@ -13992,7 +14739,11 @@ Begin
             Else Stk[Base + K] := UndefV;
           End;
       End;
-    opKVASlice :
+End;
+
+Procedure EvL15(N : PNode; Alias : Boolean);
+Var K, Base, I, Cnt : LongInt; A : PAV; V : TValue;
+Begin
       Begin
         A := EvalAV(N^.A, False);
         Base := SP;
@@ -14008,7 +14759,11 @@ Begin
           Stk[Base + 2 * K + 1] := SvGet(AvFetch(A, I));
         End;
       End;
-    opListSlice :
+End;
+
+Procedure EvL16(N : PNode; Alias : Boolean);
+Var K, Base, I, Cnt, J : LongInt; A : PAV;
+Begin
       Begin
         Base := SP;
         EvalL(N^.A, False);
@@ -14033,25 +14788,85 @@ Begin
           PopTo(Base + I);
         End;
       End;
-    opRange :
+End;
+
+Procedure EvL17(N : PNode; Alias : Boolean);
+Var A : PAV; V : TValue;
+Begin
       Begin
         V := EvalS(N^.A);
         PushRange(V, EvalS(N^.B));
       End;
-    opCall : DoCall(N, cxList);
-    opCallRef : DoCallRef(N, cxList);
-    opMethod : DoMethodCall(N, cxList);
-    opFunc : DoFunc(N, cxList);
-    opMatch : DoMatch(N, cxList);
-    opSubst : DoSubst(N, cxList);
-    opTrans : DoTrans(N, cxList);
-    opReadLine : DoReadLine(N, cxList);
-    opGlobPat : DoGlobPat(N, cxList);
-    opBacktick : DoBacktick(N, cxList);
-    opEvalBlock : DoEvalBlock(N, cxList);
-    opEvalStr : DoEvalStr(N, cxList);
-    opDoFile : DoDoFile(N, cxList);
-    opDoBlock :
+End;
+
+Procedure EvL18(N : PNode; Alias : Boolean);
+Begin
+DoCall(N, cxList);
+End;
+
+Procedure EvL19(N : PNode; Alias : Boolean);
+Begin
+DoCallRef(N, cxList);
+End;
+
+Procedure EvL20(N : PNode; Alias : Boolean);
+Begin
+DoMethodCall(N, cxList);
+End;
+
+Procedure EvL21(N : PNode; Alias : Boolean);
+Begin
+DoFunc(N, cxList);
+End;
+
+Procedure EvL22(N : PNode; Alias : Boolean);
+Begin
+DoMatch(N, cxList);
+End;
+
+Procedure EvL23(N : PNode; Alias : Boolean);
+Begin
+DoSubst(N, cxList);
+End;
+
+Procedure EvL24(N : PNode; Alias : Boolean);
+Begin
+DoTrans(N, cxList);
+End;
+
+Procedure EvL25(N : PNode; Alias : Boolean);
+Begin
+DoReadLine(N, cxList);
+End;
+
+Procedure EvL26(N : PNode; Alias : Boolean);
+Begin
+DoGlobPat(N, cxList);
+End;
+
+Procedure EvL27(N : PNode; Alias : Boolean);
+Begin
+DoBacktick(N, cxList);
+End;
+
+Procedure EvL28(N : PNode; Alias : Boolean);
+Begin
+DoEvalBlock(N, cxList);
+End;
+
+Procedure EvL29(N : PNode; Alias : Boolean);
+Begin
+DoEvalStr(N, cxList);
+End;
+
+Procedure EvL30(N : PNode; Alias : Boolean);
+Begin
+DoDoFile(N, cxList);
+End;
+
+Procedure EvL31(N : PNode; Alias : Boolean);
+Var K : LongInt; A : PAV;
+Begin
       Begin
         K := ExecFinal(N^.A, cxList);
         If K <> crNormal Then
@@ -14062,24 +14877,44 @@ Begin
         For K := 0 To RetCnt - 1 Do Push(RetBuf[K]);
         ClearRet;
       End;
-    opCond :
+End;
+
+Procedure EvL32(N : PNode; Alias : Boolean);
+Var A : PAV;
+Begin
       If ValTrue(EvalS(N^.A)) Then EvalL(N^.B, Alias) Else EvalL(N^.C, Alias);
-    opLogOr :
+End;
+
+Procedure EvL33(N : PNode; Alias : Boolean);
+Var A : PAV; V : TValue;
+Begin
       Begin
         V := EvalS(N^.A);
         If ValTrue(V) Then Push(V) Else EvalL(N^.B, Alias);
       End;
-    opLogAnd :
+End;
+
+Procedure EvL34(N : PNode; Alias : Boolean);
+Var A : PAV; V : TValue;
+Begin
       Begin
         V := EvalS(N^.A);
         If Not ValTrue(V) Then Push(V) Else EvalL(N^.B, Alias);
       End;
-    opDefOr :
+End;
+
+Procedure EvL35(N : PNode; Alias : Boolean);
+Var K : LongInt; A : PAV; V : TValue;
+Begin
       Begin
         V := EvalS(N^.A);
         If V.K <> vkUndef Then Push(V) Else EvalL(N^.B, Alias);
       End;
-    opAssign :
+End;
+
+Procedure EvL36(N : PNode; Alias : Boolean);
+Var I : LongInt; A : PAV; S : PSV;
+Begin
       Begin
         If (N^.I = 0) And (N^.A^.Op In [opMy, opPadSv, opGvSv]) Then
         Begin
@@ -14093,8 +14928,16 @@ Begin
         End
         Else Push(DoAssign(N));
       End;
-    opListAssign : DoListAssign(N, cxList);
-    opLocal :
+End;
+
+Procedure EvL37(N : PNode; Alias : Boolean);
+Begin
+DoListAssign(N, cxList);
+End;
+
+Procedure EvL38(N : PNode; Alias : Boolean);
+Var K : LongInt; A : PAV;
+Begin
       Begin
         If N^.A^.Op = opList Then
         Begin
@@ -14106,7 +14949,11 @@ Begin
           If N^.A^.Op In [opGvSv, opHElem, opElem] Then Push(UndefV);
         End;
       End;
-    opRepeat :
+End;
+
+Procedure EvL39(N : PNode; Alias : Boolean);
+Var K, Base, I, Cnt, J : LongInt; A : PAV;
+Begin
       If N^.J = 1 Then
       Begin
         Base := SP;
@@ -14119,7 +14966,11 @@ Begin
             For K := 0 To Cnt - 1 Do Push(Stk[Base + K]);
       End
       Else Push(EvalS(N));
-    opRefGen :
+End;
+
+Procedure EvL40(N : PNode; Alias : Boolean);
+Var K, Base, I : LongInt; A : PAV; V : TValue;
+Begin
       If N^.A^.Op = opList Then
       Begin
         { \(@a) : references a chaque element }
@@ -14141,44 +14992,182 @@ Begin
         End;
       End
       Else Push(EvalS(N));
-    opNop : ;
-  Else
+End;
+
+Procedure EvL41(N : PNode; Alias : Boolean);
+Begin
+;
+End;
+
+Procedure EvL42(N : PNode; Alias : Boolean);
+Begin
     Push(EvalS(N));
+End;
+
+Procedure EvalLDisp(N : PNode; Alias : Boolean);
+Begin
+  Case N^.Op Of
+    opList : EvL0(N, Alias);
+    opConst : EvL1(N, Alias);
+    opPadSv : EvL2(N, Alias);
+    opGvSv : EvL3(N, Alias);
+    opPadAv, opGvAv : EvL4(N, Alias);
+    opRv2Av : EvL5(N, Alias);
+    opPadHv, opGvHv : EvL6(N, Alias);
+    opRv2Hv : EvL7(N, Alias);
+    opMy : EvL8(N, Alias);
+    opMyList : EvL9(N, Alias);
+    opElem : EvL10(N, Alias);
+    opHElem : EvL11(N, Alias);
+    opRv2Sv : EvL12(N, Alias);
+    opSlice : EvL13(N, Alias);
+    opHSlice, opKVHSlice : EvL14(N, Alias);
+    opKVASlice : EvL15(N, Alias);
+    opListSlice : EvL16(N, Alias);
+    opRange : EvL17(N, Alias);
+    opCall : EvL18(N, Alias);
+    opCallRef : EvL19(N, Alias);
+    opMethod : EvL20(N, Alias);
+    opFunc : EvL21(N, Alias);
+    opMatch : EvL22(N, Alias);
+    opSubst : EvL23(N, Alias);
+    opTrans : EvL24(N, Alias);
+    opReadLine : EvL25(N, Alias);
+    opGlobPat : EvL26(N, Alias);
+    opBacktick : EvL27(N, Alias);
+    opEvalBlock : EvL28(N, Alias);
+    opEvalStr : EvL29(N, Alias);
+    opDoFile : EvL30(N, Alias);
+    opDoBlock : EvL31(N, Alias);
+    opCond : EvL32(N, Alias);
+    opLogOr : EvL33(N, Alias);
+    opLogAnd : EvL34(N, Alias);
+    opDefOr : EvL35(N, Alias);
+    opAssign : EvL36(N, Alias);
+    opListAssign : EvL37(N, Alias);
+    opLocal : EvL38(N, Alias);
+    opRepeat : EvL39(N, Alias);
+    opRefGen : EvL40(N, Alias);
+    opNop : EvL41(N, Alias);
+  Else
+    EvL42(N, Alias);
   End;
+End;
+
+Procedure EvalL(N : PNode; Alias : Boolean);
+Begin
+  EvalLDisp(N, Alias);
 End;
 
 { ---- contexte vide ---- }
 
-Procedure EvalV(N : PNode);
-Var Base, K : LongInt; V : TValue; S : PSV;
+{ EvalVFull : une procedure par branche (temporaires geres) }
+Procedure EvV0(N : PNode);
+Var Base : LongInt;
 Begin
-  Case N^.Op Of
-    opCall : Begin Base := SP; DoCall(N, cxVoid); PopTo(Base); End;
-    opCallRef : Begin Base := SP; DoCallRef(N, cxVoid); PopTo(Base); End;
-    opMethod : Begin Base := SP; DoMethodCall(N, cxVoid); PopTo(Base); End;
-    opFunc : Begin Base := SP; DoFunc(N, cxVoid); PopTo(Base); End;
-    opAssign : DoAssign(N);
-    opListAssign : Begin Base := SP; DoListAssign(N, cxVoid); PopTo(Base); End;
-    opLogAnd : If ValTrue(EvalS(N^.A)) Then EvalV(N^.B);
-    opLogOr : If Not ValTrue(EvalS(N^.A)) Then EvalV(N^.B);
-    opDefOr : If EvalS(N^.A).K = vkUndef Then EvalV(N^.B);
-    opCond : If ValTrue(EvalS(N^.A)) Then EvalV(N^.B) Else EvalV(N^.C);
-    opList : For K := 0 To High(N^.L) Do EvalV(N^.L[K]);
-    opPostInc, opPreInc :
+Begin Base := SP; DoCall(N, cxVoid); PopTo(Base); End;
+End;
+
+Procedure EvV1(N : PNode);
+Var Base : LongInt;
+Begin
+Begin Base := SP; DoCallRef(N, cxVoid); PopTo(Base); End;
+End;
+
+Procedure EvV2(N : PNode);
+Var Base : LongInt;
+Begin
+Begin Base := SP; DoMethodCall(N, cxVoid); PopTo(Base); End;
+End;
+
+Procedure EvV3(N : PNode);
+Var Base : LongInt;
+Begin
+Begin Base := SP; DoFunc(N, cxVoid); PopTo(Base); End;
+End;
+
+Procedure EvV4(N : PNode);
+Begin
+DoAssign(N);
+End;
+
+Procedure EvV5(N : PNode);
+Var Base : LongInt;
+Begin
+Begin Base := SP; DoListAssign(N, cxVoid); PopTo(Base); End;
+End;
+
+Procedure EvV6(N : PNode);
+Begin
+If ValTrue(EvalS(N^.A)) Then EvalV(N^.B);
+End;
+
+Procedure EvV7(N : PNode);
+Begin
+If Not ValTrue(EvalS(N^.A)) Then EvalV(N^.B);
+End;
+
+Procedure EvV8(N : PNode);
+Var K : LongInt;
+Begin
+If EvalS(N^.A).K = vkUndef Then EvalV(N^.B);
+End;
+
+Procedure EvV9(N : PNode);
+Begin
+If ValTrue(EvalS(N^.A)) Then EvalV(N^.B) Else EvalV(N^.C);
+End;
+
+Procedure EvV10(N : PNode);
+Var K : LongInt;
+Begin
+For K := 0 To High(N^.L) Do EvalV(N^.L[K]);
+End;
+
+Procedure EvV11(N : PNode);
+Var S : PSV;
+Begin
       Begin
         S := EvalLV(N^.A);
         SvSet(S, IncValue(SvGet(S), 1));
       End;
-    opPostDec, opPreDec :
+End;
+
+Procedure EvV12(N : PNode);
+Var S : PSV;
+Begin
       Begin
         S := EvalLV(N^.A);
         SvSet(S, IncValue(SvGet(S), -1));
       End;
-    opMy : DoMy(N);
-    opMyList : For K := 0 To High(N^.L) Do If N^.L[K]^.Op = opMy Then DoMy(N^.L[K]);
-    opLocal : Begin Base := SP; EvalL(N, False); PopTo(Base); End;
-    opSubst : Begin Base := SP; DoSubst(N, cxVoid); PopTo(Base); End;
-    opDoBlock :
+End;
+
+Procedure EvV13(N : PNode);
+Begin
+DoMy(N);
+End;
+
+Procedure EvV14(N : PNode);
+Var K : LongInt;
+Begin
+For K := 0 To High(N^.L) Do If N^.L[K]^.Op = opMy Then DoMy(N^.L[K]);
+End;
+
+Procedure EvV15(N : PNode);
+Var Base : LongInt;
+Begin
+Begin Base := SP; EvalL(N, False); PopTo(Base); End;
+End;
+
+Procedure EvV16(N : PNode);
+Var Base : LongInt;
+Begin
+Begin Base := SP; DoSubst(N, cxVoid); PopTo(Base); End;
+End;
+
+Procedure EvV17(N : PNode);
+Var K : LongInt;
+Begin
       Begin
         K := ExecFinal(N^.A, cxVoid);
         If K <> crNormal Then
@@ -14188,11 +15177,65 @@ Begin
         End;
         ClearRet;
       End;
-    opEvalBlock : Begin Base := SP; DoEvalBlock(N, cxVoid); PopTo(Base); End;
-    opEvalStr : Begin Base := SP; DoEvalStr(N, cxVoid); PopTo(Base); End;
-  Else
+End;
+
+Procedure EvV18(N : PNode);
+Var Base : LongInt;
+Begin
+Begin Base := SP; DoEvalBlock(N, cxVoid); PopTo(Base); End;
+End;
+
+Procedure EvV19(N : PNode);
+Var Base : LongInt;
+Begin
+Begin Base := SP; DoEvalStr(N, cxVoid); PopTo(Base); End;
+End;
+
+Procedure EvV20(N : PNode);
+Var V : TValue;
+Begin
     V := EvalS(N);
+End;
+
+Procedure EvalVFullDisp(N : PNode);
+Begin
+  Case N^.Op Of
+    opCall : EvV0(N);
+    opCallRef : EvV1(N);
+    opMethod : EvV2(N);
+    opFunc : EvV3(N);
+    opAssign : EvV4(N);
+    opListAssign : EvV5(N);
+    opLogAnd : EvV6(N);
+    opLogOr : EvV7(N);
+    opDefOr : EvV8(N);
+    opCond : EvV9(N);
+    opList : EvV10(N);
+    opPostInc, opPreInc : EvV11(N);
+    opPostDec, opPreDec : EvV12(N);
+    opMy : EvV13(N);
+    opMyList : EvV14(N);
+    opLocal : EvV15(N);
+    opSubst : EvV16(N);
+    opDoBlock : EvV17(N);
+    opEvalBlock : EvV18(N);
+    opEvalStr : EvV19(N);
+  Else
+    EvV20(N);
   End;
+End;
+
+Procedure EvalVFull(N : PNode);
+Begin
+  EvalVFullDisp(N);
+End;
+
+{ contexte vide : l'affectation d'un scalaire lexical passe par EvalS
+  (chemin rapide), le reste par EvalVFull }
+Procedure EvalV(N : PNode);
+Begin
+  If (N^.Op = opAssign) And (N^.A^.Op In [opPadSv, opGvSv]) And (N^.J = 0) Then EvalSDrop(N)
+  Else EvalVFull(N);
 End;
 
 { ==================================================================== }
@@ -14628,64 +15671,147 @@ Begin
   Result := crNormal;
 End;
 
-Function Exec(N : PNode) : LongInt;
-Var K : LongInt; V : TValue; SavePkg : AnsiString;
+{ Exec : une procedure par branche (temporaires geres) }
+Procedure ExN0(N : PNode; Var Res : LongInt);
+Var K : LongInt;
 Begin
-  Result := crNormal;
-  CurLn := N^.Line;
-  CurFl := N^.F;
-  If (AllocSinceGC >= GCThreshold) Or DestroyPending Or GCStress Then MaybeGC;
-  Case N^.Op Of
-    opIf :
       Begin
         K := 0;
         While K < Length(N^.L) Do
         Begin
           If K = High(N^.L) Then
           Begin
-            Result := ExecBlock(N^.L[K]);
+            Res := ExecBlock(N^.L[K]);
             Exit;
           End;
           If ValTrue(EvalS(N^.L[K])) Then
           Begin
-            Result := ExecBlock(N^.L[K + 1]);
+            Res := ExecBlock(N^.L[K + 1]);
             Exit;
           End;
           Inc(K, 2);
         End;
       End;
-    opWhile : Result := ExecWhile(N);
-    opForC : Result := ExecForC(N);
-    opForeach : Result := ExecForeach(N);
-    opBareBlock : Result := ExecBareBlock(N);
-    opBlock : Result := ExecBlock(N);
-    opPackage :
+End;
+
+Procedure ExN1(N : PNode; Var Res : LongInt);
+Begin
+Res := ExecWhile(N);
+End;
+
+Procedure ExN2(N : PNode; Var Res : LongInt);
+Begin
+Res := ExecForC(N);
+End;
+
+Procedure ExN3(N : PNode; Var Res : LongInt);
+Begin
+Res := ExecForeach(N);
+End;
+
+Procedure ExN4(N : PNode; Var Res : LongInt);
+Begin
+Res := ExecBareBlock(N);
+End;
+
+Procedure ExN5(N : PNode; Var Res : LongInt);
+Begin
+Res := ExecBlock(N);
+End;
+
+Procedure ExN6(N : PNode; Var Res : LongInt);
+Var SavePkg : AnsiString;
+Begin
       Begin
         If N^.A = Nil Then RunPkg := N^.S
         Else
         Begin
           SavePkg := RunPkg;
           RunPkg := N^.S;
-          Result := ExecBlock(N^.A);
+          Res := ExecBlock(N^.A);
           RunPkg := SavePkg;
         End;
       End;
-    opReturn :
+End;
+
+Procedure ExN7(N : PNode; Var Res : LongInt);
+Begin
       Begin
         DoReturn(N);
-        Result := crReturn;
+        Res := crReturn;
       End;
-    opNext : Begin CtlLabel := N^.S; Result := crNext; End;
-    opLast : Begin CtlLabel := N^.S; Result := crLast; End;
-    opRedo : Begin CtlLabel := N^.S; Result := crRedo; End;
-    opGoto : Result := DoGoto(N);
-    opNop : ;
-    opTry : Result := ExecTry(N);
-    opMy : DoMy(N);
-  Else
+End;
+
+Procedure ExN8(N : PNode; Var Res : LongInt);
+Begin
+Begin CtlLabel := N^.S; Res := crNext; End;
+End;
+
+Procedure ExN9(N : PNode; Var Res : LongInt);
+Begin
+Begin CtlLabel := N^.S; Res := crLast; End;
+End;
+
+Procedure ExN10(N : PNode; Var Res : LongInt);
+Begin
+Begin CtlLabel := N^.S; Res := crRedo; End;
+End;
+
+Procedure ExN11(N : PNode; Var Res : LongInt);
+Begin
+Res := DoGoto(N);
+End;
+
+Procedure ExN12(N : PNode; Var Res : LongInt);
+Begin
+;
+End;
+
+Procedure ExN13(N : PNode; Var Res : LongInt);
+Begin
+Res := ExecTry(N);
+End;
+
+Procedure ExN14(N : PNode; Var Res : LongInt);
+Begin
+DoMy(N);
+End;
+
+Procedure ExN15(N : PNode; Var Res : LongInt);
+Begin
     EvalV(N);
+End;
+
+Procedure ExecDisp(N : PNode; Var Res : LongInt);
+Begin
+  Case N^.Op Of
+    opIf : ExN0(N, Res);
+    opWhile : ExN1(N, Res);
+    opForC : ExN2(N, Res);
+    opForeach : ExN3(N, Res);
+    opBareBlock : ExN4(N, Res);
+    opBlock : ExN5(N, Res);
+    opPackage : ExN6(N, Res);
+    opReturn : ExN7(N, Res);
+    opNext : ExN8(N, Res);
+    opLast : ExN9(N, Res);
+    opRedo : ExN10(N, Res);
+    opGoto : ExN11(N, Res);
+    opNop : ExN12(N, Res);
+    opTry : ExN13(N, Res);
+    opMy : ExN14(N, Res);
+  Else
+    ExN15(N, Res);
   End;
-  If V.K = 0 Then ;
+End;
+
+Function Exec(N : PNode) : LongInt;
+Begin
+  Result := crNormal;
+  CurLn := N^.Line;
+  CurFl := N^.F;
+  If (AllocSinceGC >= GCThreshold) Or DestroyPending Or GCStress Then MaybeGC;
+  ExecDisp(N, Result);
 End;
 
 { fin d'un bloc : oublier ses variables my (DESTROY des objets qu'elles
@@ -14718,14 +15844,10 @@ Begin
 End;
 
 { execute un bloc ; la valeur de la derniere instruction va dans RetBuf }
-Function ExecLastStmt(N : PNode; Ctx : LongInt) : LongInt;
-Var K, Base : LongInt; V : TValue; Done : Boolean; SavePkg : AnsiString;
+{ ExecLastStmt : une procedure par branche (temporaires geres) }
+Procedure ExL0(N : PNode; Ctx : LongInt; Var Res : LongInt);
+Var K : LongInt; V : TValue; Done : Boolean;
 Begin
-  Result := crNormal;
-  CurLn := N^.Line;
-  CurFl := N^.F;
-  Case N^.Op Of
-    opIf :
       Begin
         K := 0;
         Done := False;
@@ -14734,14 +15856,14 @@ Begin
         Begin
           If K = High(N^.L) Then
           Begin
-            Result := ExecFinal(N^.L[K], Ctx);
+            Res := ExecFinal(N^.L[K], Ctx);
             Done := True;
             Break;
           End;
           V := EvalS(N^.L[K]);
           If ValTrue(V) Then
           Begin
-            Result := ExecFinal(N^.L[K + 1], Ctx);
+            Res := ExecFinal(N^.L[K + 1], Ctx);
             Done := True;
             Break;
           End;
@@ -14752,22 +15874,33 @@ Begin
           If Ctx = cxVoid Then ClearRet Else SetRet1(V);
         End;
       End;
-    opBlock : Result := ExecFinal(N, Ctx);
-    opBareBlock :
+End;
+
+Procedure ExL1(N : PNode; Ctx : LongInt; Var Res : LongInt);
+Begin
+Res := ExecFinal(N, Ctx);
+End;
+
+Procedure ExL2(N : PNode; Ctx : LongInt; Var Res : LongInt);
+Begin
       Begin
-        Result := ExecFinal(N^.A, Ctx);
-        If ((Result = crNext) Or (Result = crLast)) And LabelOk(N^.S) Then
+        Res := ExecFinal(N^.A, Ctx);
+        If ((Res = crNext) Or (Res = crLast)) And LabelOk(N^.S) Then
         Begin
           CtlLabel := '';
-          Result := crNormal;
+          Res := crNormal;
         End;
       End;
-    opPackage :
+End;
+
+Procedure ExL3(N : PNode; Ctx : LongInt; Var Res : LongInt);
+Var SavePkg : AnsiString;
+Begin
       If N^.A <> Nil Then
       Begin
         SavePkg := RunPkg;
         RunPkg := N^.S;
-        Result := ExecFinal(N^.A, Ctx);
+        Res := ExecFinal(N^.A, Ctx);
         RunPkg := SavePkg;
       End
       Else
@@ -14775,13 +15908,24 @@ Begin
         RunPkg := N^.S;
         ClearRet;
       End;
-    opWhile, opForC, opForeach, opTry, opNext, opLast, opRedo, opNop :
+End;
+
+Procedure ExL4(N : PNode; Ctx : LongInt; Var Res : LongInt);
+Begin
       Begin
-        Result := Exec(N);
-        If Result = crNormal Then ClearRet;
+        Res := Exec(N);
+        If Res = crNormal Then ClearRet;
       End;
-    opReturn, opGoto : Result := Exec(N);
-  Else
+End;
+
+Procedure ExL5(N : PNode; Ctx : LongInt; Var Res : LongInt);
+Begin
+Res := Exec(N);
+End;
+
+Procedure ExL6(N : PNode; Ctx : LongInt; Var Res : LongInt);
+Var Base : LongInt;
+Begin
     Begin
       Case Ctx Of
         cxList :
@@ -14798,7 +15942,28 @@ Begin
         End;
       End;
     End;
+End;
+
+Procedure ExecLastStmtDisp(N : PNode; Ctx : LongInt; Var Res : LongInt);
+Begin
+  Case N^.Op Of
+    opIf : ExL0(N, Ctx, Res);
+    opBlock : ExL1(N, Ctx, Res);
+    opBareBlock : ExL2(N, Ctx, Res);
+    opPackage : ExL3(N, Ctx, Res);
+    opWhile, opForC, opForeach, opTry, opNext, opLast, opRedo, opNop : ExL4(N, Ctx, Res);
+    opReturn, opGoto : ExL5(N, Ctx, Res);
+  Else
+    ExL6(N, Ctx, Res);
   End;
+End;
+
+Function ExecLastStmt(N : PNode; Ctx : LongInt) : LongInt;
+Begin
+  Result := crNormal;
+  CurLn := N^.Line;
+  CurFl := N^.F;
+  ExecLastStmtDisp(N, Ctx, Result);
 End;
 
 Function ExecFinal(B : PNode; Ctx : LongInt) : LongInt;
@@ -16858,6 +18023,7 @@ Begin
       Continue;
     End;
     Case C Of
+      '%' : SBAdd(B, Pad('%', '', False));
       'c' :
         Begin
           SBAdd(B, Pad(Utf8Chr(ValInt(V)), '', False));
@@ -18343,18 +19509,19 @@ Begin
   PopTo(Base);
 End;
 
-Procedure DoFunc(N : PNode; Ctx : LongInt);
-Var Base, K, J, Cnt, I, L2 : LongInt; V, W : TValue; S, T, U : AnsiString; A : PAV; H : PHV; Sv : PSV; F : PIO;
-    D : Double; II : Int64; X : PNode; G : PGV; St : TStatInfo; Names : TStrArr; Kinds : TIntArr;
-    Args : TStrArr; Ok : Boolean; C : PCV; P : LongInt; Q : QWord; Off, Len : Int64;
+{ DoFunc : une procedure par branche (temporaires geres) }
+Procedure DFn0(N : PNode; Ctx : LongInt);
+Var K : LongInt; V : TValue;
 Begin
-  Case N^.I Of
-    biLength :
       Begin
         V := ArgN(N, 0);
         If V.K = vkUndef Then Push(UndefV) Else Push(MkInt(Length(ValStr(V))));
       End;
-    biDefined :
+End;
+
+Procedure DFn1(N : PNode; Ctx : LongInt);
+Var K, Cnt, I : LongInt; V : TValue; S : AnsiString; A : PAV; H : PHV; X : PNode; G : PGV; P : LongInt;
+Begin
       Begin
         If Length(N^.L) = 0 Then Begin Push(MkBool(SvGet(GvSV(GvUnder)).K <> vkUndef)); Exit; End;
         X := N^.L[0];
@@ -18401,7 +19568,11 @@ Begin
           Push(MkBool(Deref(EvalS(X)).K <> vkUndef));
         End;
       End;
-    biUndef :
+End;
+
+Procedure DFn2(N : PNode; Ctx : LongInt);
+Var I : LongInt; S : AnsiString; Sv : PSV; X : PNode; G : PGV;
+Begin
       Begin
         If Length(N^.L) = 0 Then Begin Push(UndefV); Exit; End;
         X := N^.L[0];
@@ -18432,11 +19603,18 @@ Begin
         End;
         Push(UndefV);
       End;
-    biScalar :
+End;
+
+Procedure DFn3(N : PNode; Ctx : LongInt);
+Begin
       Begin
         If Length(N^.L) > 0 Then Push(EvalS(N^.L[0])) Else Push(UndefV);
       End;
-    biRef :
+End;
+
+Procedure DFn4(N : PNode; Ctx : LongInt);
+Var K : LongInt; V : TValue; P : LongInt;
+Begin
       Begin
         V := ArgN(N, 0);
         If V.K = vkRef Then
@@ -18446,7 +19624,11 @@ Begin
         End
         Else Push(MkStr(''));
       End;
-    biBless :
+End;
+
+Procedure DFn5(N : PNode; Ctx : LongInt);
+Var K : LongInt; V, W : TValue; S, T : AnsiString; P : LongInt;
+Begin
       Begin
         V := ArgN(N, 0);
         If Length(N^.L) > 1 Then
@@ -18462,14 +19644,21 @@ Begin
         If (NumDestroyable > 0) And ClassHasDestroy(S) Then ;
         Push(V);
       End;
-    biWantarray :
+End;
+
+Procedure DFn6(N : PNode; Ctx : LongInt);
+Begin
       Begin
         If (CurFrame = Nil) Or (CurFrame^.CV = Nil) Then Push(UndefV)
         Else If RetCtx = cxList Then Push(MkInt(1))
         Else If RetCtx = cxScalar Then Push(MkInt(0))
         Else Push(UndefV);
       End;
-    biSubstr :
+End;
+
+Procedure DFn7(N : PNode; Ctx : LongInt);
+Var S, T : AnsiString; Sv : PSV; Off, Len : Int64;
+Begin
       Begin
         If Length(N^.L) > 3 Then
         Begin
@@ -18516,7 +19705,11 @@ Begin
         Else Len := Length(S) - Off;
         Push(MkStr(Copy(S, Off + 1, Len)));
       End;
-    biIndex, biRindex :
+End;
+
+Procedure DFn8(N : PNode; Ctx : LongInt);
+Var K, I : LongInt; S, T : AnsiString; II : Int64; Off : Int64;
+Begin
       Begin
         S := ValStr(ArgN(N, 0));
         T := ValStr(ArgN(N, 1));
@@ -18547,23 +19740,51 @@ Begin
           Push(MkInt(II));
         End;
       End;
-    biUc : Push(MkStr(UpperS(ArgStr(N, 0))));
-    biLc, biFc : Push(MkStr(LowerS(ArgStr(N, 0))));
-    biUcfirst :
+End;
+
+Procedure DFn9(N : PNode; Ctx : LongInt);
+Begin
+Push(MkStr(UpperS(ArgStr(N, 0))));
+End;
+
+Procedure DFn10(N : PNode; Ctx : LongInt);
+Begin
+Push(MkStr(LowerS(ArgStr(N, 0))));
+End;
+
+Procedure DFn11(N : PNode; Ctx : LongInt);
+Var S : AnsiString;
+Begin
       Begin
         S := ArgStr(N, 0);
         If S <> '' Then S[1] := UpperCh(S[1]);
         Push(MkStr(S));
       End;
-    biLcfirst :
+End;
+
+Procedure DFn12(N : PNode; Ctx : LongInt);
+Var S : AnsiString;
+Begin
       Begin
         S := ArgStr(N, 0);
         If S <> '' Then S[1] := LowerCh(S[1]);
         Push(MkStr(S));
       End;
-    biQuotemeta : Push(MkStr(QuoteMeta(ArgStr(N, 0))));
-    biSprintf : Push(MkStr(SprintfNode(N, 0)));
-    biJoin :
+End;
+
+Procedure DFn13(N : PNode; Ctx : LongInt);
+Begin
+Push(MkStr(QuoteMeta(ArgStr(N, 0))));
+End;
+
+Procedure DFn14(N : PNode; Ctx : LongInt);
+Begin
+Push(MkStr(SprintfNode(N, 0)));
+End;
+
+Procedure DFn15(N : PNode; Ctx : LongInt);
+Var Base : LongInt; S, T : AnsiString;
+Begin
       Begin
         If Length(N^.L) = 0 Then Begin Push(MkStr('')); Exit; End;
         T := ValStr(EvalS(N^.L[0]));
@@ -18572,8 +19793,16 @@ Begin
         PopTo(Base);
         Push(MkStr(S));
       End;
-    biSplit : DoSplit(N, Ctx);
-    biReverse :
+End;
+
+Procedure DFn16(N : PNode; Ctx : LongInt);
+Begin
+DoSplit(N, Ctx);
+End;
+
+Procedure DFn17(N : PNode; Ctx : LongInt);
+Var Base, K, J, I : LongInt; V : TValue; S, T : AnsiString;
+Begin
       Begin
         Base := PushArgs(N, 0);
         If Ctx = cxList Then
@@ -18594,20 +19823,40 @@ Begin
           Push(MkStr(T));
         End;
       End;
-    biChomp : Push(ChompArgs(N, False));
-    biChop : Push(ChompArgs(N, True));
-    biChr :
+End;
+
+Procedure DFn18(N : PNode; Ctx : LongInt);
+Begin
+Push(ChompArgs(N, False));
+End;
+
+Procedure DFn19(N : PNode; Ctx : LongInt);
+Begin
+Push(ChompArgs(N, True));
+End;
+
+Procedure DFn20(N : PNode; Ctx : LongInt);
+Var V : TValue;
+Begin
       Begin
         V := ArgN(N, 0);
         If Length(N^.L) = 0 Then V := SvGet(GvSV(GvUnder));
         Push(MkStr(Utf8Chr(ValInt(V))));
       End;
-    biOrd :
+End;
+
+Procedure DFn21(N : PNode; Ctx : LongInt);
+Var S : AnsiString;
+Begin
       Begin
         S := ArgStr(N, 0);
         If S = '' Then Push(MkInt(0)) Else Push(MkInt(Ord(S[1])));
       End;
-    biHex, biOct :
+End;
+
+Procedure DFn22(N : PNode; Ctx : LongInt);
+Var K, J, I : LongInt; S : AnsiString; X : PNode; Q : QWord;
+Begin
       Begin
         S := LowerS(TrimS(ArgStr(N, 0)));
         S := ReplaceAll(S, '_', '');
@@ -18634,7 +19883,11 @@ Begin
         End;
         Push(MkUInt(Q));
       End;
-    biAbs :
+End;
+
+Procedure DFn23(N : PNode; Ctx : LongInt);
+Var V : TValue; D : Double; II : Int64;
+Begin
       Begin
         If Length(N^.L) > 0 Then V := ArgN(N, 0) Else V := SvGet(GvSV(GvUnder));
         If NumOf(V, II, D) Then
@@ -18643,7 +19896,11 @@ Begin
         End
         Else Push(MkNum(Abs(D)));
       End;
-    biInt :
+End;
+
+Procedure DFn24(N : PNode; Ctx : LongInt);
+Var V : TValue; D : Double; II : Int64;
+Begin
       Begin
         If Length(N^.L) > 0 Then V := ArgN(N, 0) Else V := SvGet(GvSV(GvUnder));
         If NumOf(V, II, D) Then Push(MkInt(II))
@@ -18651,42 +19908,78 @@ Begin
         Else If Abs(D) < 9.2E18 Then Push(MkInt(Trunc(D)))
         Else Push(MkNum(D));
       End;
-    biSqrt :
+End;
+
+Procedure DFn25(N : PNode; Ctx : LongInt);
+Var T : AnsiString; D : Double;
+Begin
       Begin
         D := ValNum(ArgN(N, 0));
         If Length(N^.L) = 0 Then D := ValNum(SvGet(GvSV(GvUnder)));
         If D < 0 Then DieStr('Can''t take sqrt of ' + NumToStrPerl(D));
         Push(MkNumResult(Sqrt(D)));
       End;
-    biSin : Push(MkNum(Sin(ValNum(ArgN(N, 0)))));
-    biCos : Push(MkNum(Cos(ValNum(ArgN(N, 0)))));
-    biAtan2 :
+End;
+
+Procedure DFn26(N : PNode; Ctx : LongInt);
+Begin
+Push(MkNum(Sin(ValNum(ArgN(N, 0)))));
+End;
+
+Procedure DFn27(N : PNode; Ctx : LongInt);
+Begin
+Push(MkNum(Cos(ValNum(ArgN(N, 0)))));
+End;
+
+Procedure DFn28(N : PNode; Ctx : LongInt);
+Var W : TValue; D : Double;
+Begin
       Begin
         D := ValNum(ArgN(N, 0));
         W := ArgN(N, 1);
         Push(MkNum(ArcTan2Perl(D, ValNum(W))));
       End;
-    biExp : Push(MkNum(Exp(ValNum(ArgN(N, 0)))));
-    biLog :
+End;
+
+Procedure DFn29(N : PNode; Ctx : LongInt);
+Begin
+Push(MkNum(Exp(ValNum(ArgN(N, 0)))));
+End;
+
+Procedure DFn30(N : PNode; Ctx : LongInt);
+Var T : AnsiString; D : Double;
+Begin
       Begin
         If Length(N^.L) > 0 Then D := ValNum(ArgN(N, 0)) Else D := ValNum(SvGet(GvSV(GvUnder)));
         If D <= 0 Then DieStr('Can''t take log of ' + NumToStrPerl(D));
         Push(MkNum(Ln(D)));
       End;
-    biRand :
+End;
+
+Procedure DFn31(N : PNode; Ctx : LongInt);
+Var D : Double;
+Begin
       Begin
         If Length(N^.L) > 0 Then D := ValNum(ArgN(N, 0)) Else D := 1;
         If D = 0 Then D := 1;
         Push(MkNum(RandNext * D));
       End;
-    biSrand :
+End;
+
+Procedure DFn32(N : PNode; Ctx : LongInt);
+Var Q : QWord;
+Begin
       Begin
         If Length(N^.L) > 0 Then Q := ValUInt(ArgN(N, 0)) Else Q := QWord(UnixMs);
         RandState := Q * 2862933555777941757 + 3037000493;
         RandSeeded := True;
         Push(MkUInt(Q));
       End;
-    biPush, biUnshift :
+End;
+
+Procedure DFn33(N : PNode; Ctx : LongInt);
+Var Base, K, Cnt, I : LongInt; A : PAV; Off : Int64;
+Begin
       Begin
         A := EvalAV(N^.L[0], True);
         Base := PushArgs(N, 1);
@@ -18704,7 +19997,11 @@ Begin
         PopTo(Base);
         Push(MkInt(AvLen(A)));
       End;
-    biPop, biShift :
+End;
+
+Procedure DFn34(N : PNode; Ctx : LongInt);
+Var I : LongInt; A : PAV; Sv : PSV;
+Begin
       Begin
         If Length(N^.L) > 0 Then A := EvalAV(N^.L[0], True)
         Else If (CurFrame <> Nil) And (CurFrame^.CV <> Nil) Then A := GvAV(GvUnder)
@@ -18712,7 +20009,11 @@ Begin
         If N^.I = biPop Then Sv := AvPop(A) Else Sv := AvShift(A);
         If Sv = Nil Then Push(UndefV) Else Push(SvGet(Sv));
       End;
-    biSplice :
+End;
+
+Procedure DFn35(N : PNode; Ctx : LongInt);
+Var Base, K, J, Cnt, L2 : LongInt; V : TValue; A : PAV; Names : TStrArr; Off, Len : Int64;
+Begin
       Begin
         A := EvalAV(N^.L[0], True);
         Cnt := AvLen(A);
@@ -18757,9 +20058,21 @@ Begin
           Push(V);
         End;
       End;
-    biSort : DoSort(N, Ctx);
-    biMap, biGrep : DoMapGrep(N, Ctx);
-    biKeys, biValues, biEach :
+End;
+
+Procedure DFn36(N : PNode; Ctx : LongInt);
+Begin
+DoSort(N, Ctx);
+End;
+
+Procedure DFn37(N : PNode; Ctx : LongInt);
+Begin
+DoMapGrep(N, Ctx);
+End;
+
+Procedure DFn38(N : PNode; Ctx : LongInt);
+Var K, Cnt, I : LongInt; V : TValue; A : PAV; H : PHV; X : PNode; P : LongInt;
+Begin
       Begin
         X := N^.L[0];
         If IsArrayNode(X) Then
@@ -18818,7 +20131,11 @@ Begin
             If N^.I = biKeys Then Push(MkStr(H^.Keys[K])) Else PushAlias(H^.Vals[K]);
           End;
       End;
-    biDelete :
+End;
+
+Procedure DFn39(N : PNode; Ctx : LongInt);
+Var Base, K, Cnt, I : LongInt; V : TValue; A : PAV; H : PHV; Sv : PSV; X : PNode; Off : Int64;
+Begin
       Begin
         X := N^.L[0];
         If X^.Op = opLocal Then X := X^.A;
@@ -18870,7 +20187,11 @@ Begin
           DieStr('delete argument is not a HASH or ARRAY element or slice');
         End;
       End;
-    biExists :
+End;
+
+Procedure DFn40(N : PNode; Ctx : LongInt);
+Var K, I : LongInt; V : TValue; S : AnsiString; A : PAV; H : PHV; X : PNode; G : PGV; Off : Int64;
+Begin
       Begin
         X := N^.L[0];
         Case X^.Op Of
@@ -18908,7 +20229,11 @@ Begin
           DieStr('exists argument is not a HASH or ARRAY element or a subroutine');
         End;
       End;
-    biDie :
+End;
+
+Procedure DFn41(N : PNode; Ctx : LongInt);
+Var Base, K, Cnt : LongInt; V : TValue; S : AnsiString;
+Begin
       Begin
         Base := PushArgs(N, 0);
         Cnt := SP - Base;
@@ -18929,7 +20254,11 @@ Begin
         End;
         DieStr(S);
       End;
-    biWarn :
+End;
+
+Procedure DFn42(N : PNode; Ctx : LongInt);
+Var Base : LongInt; V : TValue; S : AnsiString;
+Begin
       Begin
         Base := PushArgs(N, 0);
         S := JoinStk(Base, '');
@@ -18943,7 +20272,11 @@ Begin
         WarnStr(S);
         Push(MkInt(1));
       End;
-    biPrint, biSay, biPrintf :
+End;
+
+Procedure DFn43(N : PNode; Ctx : LongInt);
+Var Base, K, I : LongInt; V : TValue; S : AnsiString; A : PAV; F : PIO;
+Begin
       Begin
         If N^.A <> Nil Then F := NodeIO(N^.A, False) Else F := DefaultOut;
         If N^.I = biPrintf Then S := SprintfNode(N, 0)
@@ -18972,8 +20305,16 @@ Begin
         End;
         Push(MkBool(IoWrite(F, S)));
       End;
-    biOpen : Push(MkBool(DoOpen(N)));
-    biClose :
+End;
+
+Procedure DFn44(N : PNode; Ctx : LongInt);
+Begin
+Push(MkBool(DoOpen(N)));
+End;
+
+Procedure DFn45(N : PNode; Ctx : LongInt);
+Var A : PAV; F : PIO;
+Begin
       Begin
         If Length(N^.L) = 0 Then F := DefaultOut Else F := NodeIO(N^.L[0], False);
         If F = Nil Then Push(MkBool(False))
@@ -18984,7 +20325,11 @@ Begin
           Push(MkBool(IoClose(F)));
         End;
       End;
-    biBinmode :
+End;
+
+Procedure DFn46(N : PNode; Ctx : LongInt);
+Var S : AnsiString; F : PIO;
+Begin
       Begin
         F := NodeIO(N^.L[0], False);
         If F = Nil Then Begin Push(MkBool(False)); Exit; End;
@@ -18993,7 +20338,11 @@ Begin
         F^.Binary := Pos(':crlf', S) = 0;
         Push(MkInt(1));
       End;
-    biEof :
+End;
+
+Procedure DFn47(N : PNode; Ctx : LongInt);
+Var J : LongInt; F : PIO; Ok : Boolean;
+Begin
       Begin
         If Length(N^.L) = 0 Then
         Begin
@@ -19022,7 +20371,11 @@ Begin
         End
         Else Push(MkBool(IoEof(F)));
       End;
-    biReadline :
+End;
+
+Procedure DFn48(N : PNode; Ctx : LongInt);
+Var S : AnsiString; F : PIO;
+Begin
       Begin
         If Length(N^.L) = 0 Then F := GvIO(GvArgvFH) Else F := NodeIO(N^.L[0], False);
         If F = Nil Then Begin If Ctx = cxScalar Then Push(UndefV); Exit; End;
@@ -19034,12 +20387,20 @@ Begin
         End
         Else If ReadRecord(F, S) Then Push(MkStr(S)) Else Push(UndefV);
       End;
-    biGetc :
+End;
+
+Procedure DFn49(N : PNode; Ctx : LongInt);
+Var S : AnsiString; F : PIO;
+Begin
       Begin
         If Length(N^.L) = 0 Then F := GvStdin^.Io Else F := NodeIO(N^.L[0], False);
         If (F <> Nil) And (IoReadN(F, 1, S) > 0) Then Push(MkStr(S)) Else Push(UndefV);
       End;
-    biRead, biSysread :
+End;
+
+Procedure DFn50(N : PNode; Ctx : LongInt);
+Var K, I : LongInt; S, T : AnsiString; Sv : PSV; F : PIO; Off, Len : Int64;
+Begin
       Begin
         F := NodeIO(N^.L[0], False);
         Sv := EvalLV(N^.L[1]);
@@ -19055,7 +20416,11 @@ Begin
         SvSet(Sv, MkStr(Copy(S, 1, Off) + T));
         Push(MkInt(K));
       End;
-    biSyswrite :
+End;
+
+Procedure DFn51(N : PNode; Ctx : LongInt);
+Var S : AnsiString; F : PIO;
+Begin
       Begin
         F := NodeIO(N^.L[0], False);
         S := ValStr(EvalS(N^.L[1]));
@@ -19063,7 +20428,11 @@ Begin
         If (F = Nil) Then Begin Push(UndefV); Exit; End;
         If IoWrite(F, S) And IoFlush(F) Then Push(MkInt(Length(S))) Else Push(UndefV);
       End;
-    biSeek, biSysseek :
+End;
+
+Procedure DFn52(N : PNode; Ctx : LongInt);
+Var K : LongInt; F : PIO; II : Int64;
+Begin
       Begin
         F := NodeIO(N^.L[0], False);
         II := ValInt(EvalS(N^.L[1]));
@@ -19083,14 +20452,22 @@ Begin
         End
         Else Push(MkBool(OsSeek(F^.Fd, II, K) >= 0));
       End;
-    biTell :
+End;
+
+Procedure DFn53(N : PNode; Ctx : LongInt);
+Var F : PIO;
+Begin
       Begin
         If Length(N^.L) = 0 Then F := LastReadIO Else F := NodeIO(N^.L[0], False);
         If (F = Nil) Or (F^.Mode = 0) Then Push(MkInt(-1))
         Else If F^.MemSv <> Nil Then Push(MkInt(F^.MemPos - IoAvail(F)))
         Else Push(MkInt(OsSeek(F^.Fd, 0, 1) - IoAvail(F) + Length(F^.WBuf)));
       End;
-    biFileno :
+End;
+
+Procedure DFn54(N : PNode; Ctx : LongInt);
+Var F : PIO;
+Begin
       Begin
         If Length(N^.L) = 0 Then F := Nil Else F := NodeIO(N^.L[0], False);
         If F = Nil Then Push(UndefV)
@@ -19099,7 +20476,11 @@ Begin
         Else If F = GvStderr^.Io Then Push(MkInt(2))
         Else If F^.Mode <> 0 Then Push(MkInt(3 + (F^.Fd And 255))) Else Push(UndefV);
       End;
-    biOpendir :
+End;
+
+Procedure DFn55(N : PNode; Ctx : LongInt);
+Var K : LongInt; S : AnsiString; Sv : PSV; F : PIO; X : PNode; G : PGV; Names : TStrArr; Kinds : TIntArr;
+Begin
       Begin
         X := N^.L[0];
         If X^.Op = opGlob Then F := GvIO(PGV(X^.Cache))
@@ -19133,7 +20514,11 @@ Begin
           Push(MkBool(False));
         End;
       End;
-    biReaddir :
+End;
+
+Procedure DFn56(N : PNode; Ctx : LongInt);
+Var F : PIO;
+Begin
       Begin
         F := NodeIO(N^.L[0], False);
         If (F = Nil) Or Not F^.IsDir Then Begin If Ctx = cxScalar Then Push(UndefV); Exit; End;
@@ -19152,7 +20537,11 @@ Begin
         End
         Else Push(UndefV);
       End;
-    biClosedir, biRewinddir :
+End;
+
+Procedure DFn57(N : PNode; Ctx : LongInt);
+Var I : LongInt; F : PIO;
+Begin
       Begin
         F := NodeIO(N^.L[0], False);
         If (F <> Nil) And F^.IsDir Then
@@ -19163,9 +20552,23 @@ Begin
         End
         Else Push(MkBool(False));
       End;
-    biTelldir : Begin F := NodeIO(N^.L[0], False); If F <> Nil Then Push(MkInt(F^.DirPos)) Else Push(UndefV); End;
-    biSeekdir : Begin F := NodeIO(N^.L[0], False); If F <> Nil Then F^.DirPos := ValInt(EvalS(N^.L[1])); Push(MkInt(1)); End;
-    biMkdir :
+End;
+
+Procedure DFn58(N : PNode; Ctx : LongInt);
+Var F : PIO;
+Begin
+Begin F := NodeIO(N^.L[0], False); If F <> Nil Then Push(MkInt(F^.DirPos)) Else Push(UndefV); End;
+End;
+
+Procedure DFn59(N : PNode; Ctx : LongInt);
+Var F : PIO;
+Begin
+Begin F := NodeIO(N^.L[0], False); If F <> Nil Then F^.DirPos := ValInt(EvalS(N^.L[1])); Push(MkInt(1)); End;
+End;
+
+Procedure DFn60(N : PNode; Ctx : LongInt);
+Var S : AnsiString; Ok : Boolean;
+Begin
       Begin
         S := ArgStr(N, 0);
         If IS_OS2 Then S := ReplaceAll(S, '/', '\');
@@ -19178,7 +20581,11 @@ Begin
           Push(MkBool(Ok));
         End;
       End;
-    biRmdir :
+End;
+
+Procedure DFn61(N : PNode; Ctx : LongInt);
+Var S : AnsiString; Ok : Boolean;
+Begin
       Begin
         S := ArgStr(N, 0);
         If IS_OS2 Then S := ReplaceAll(S, '/', '\');
@@ -19187,7 +20594,11 @@ Begin
         If Not Ok And (OsErrNo = 0) Then OsErrNo := 2;
         Push(MkBool(Ok));
       End;
-    biUnlink :
+End;
+
+Procedure DFn62(N : PNode; Ctx : LongInt);
+Var Base, K, Cnt : LongInt; S : AnsiString;
+Begin
       Begin
         Base := PushArgs(N, 0);
         If SP = Base Then Push(SvGet(GvSV(GvUnder)));
@@ -19201,7 +20612,11 @@ Begin
         PopTo(Base);
         Push(MkInt(Cnt));
       End;
-    biRename :
+End;
+
+Procedure DFn63(N : PNode; Ctx : LongInt);
+Var S, T : AnsiString; Ok : Boolean;
+Begin
       Begin
         S := ValStr(ArgN(N, 0));
         T := ValStr(ArgN(N, 1));
@@ -19212,13 +20627,21 @@ Begin
         If Not Ok And (OsErrNo = 0) Then OsErrNo := 2;
         Push(MkBool(Ok));
       End;
-    biChdir :
+End;
+
+Procedure DFn64(N : PNode; Ctx : LongInt);
+Var S : AnsiString;
+Begin
       Begin
         If Length(N^.L) > 0 Then S := ValStr(ArgN(N, 0)) Else S := GetEnvVar('HOME');
         If IS_OS2 Then S := ReplaceAll(S, '/', '\');
         Push(MkBool(SetCwd(S)));
       End;
-    biStat, biLstat :
+End;
+
+Procedure DFn65(N : PNode; Ctx : LongInt);
+Var S : AnsiString; F : PIO; X : PNode; St : TStatInfo; Ok : Boolean;
+Begin
       Begin
         X := N^.L[0];
         If (X^.Op = opGlob) And (PGV(X^.Cache)^.Name = 'main::_') Then
@@ -19248,7 +20671,11 @@ Begin
           If Ctx <> cxList Then Push(MkBool(False));
         End;
       End;
-    biUtime, biChown :
+End;
+
+Procedure DFn66(N : PNode; Ctx : LongInt);
+Var Base, Cnt : LongInt;
+Begin
       Begin
         Base := PushArgs(N, 0);
         Cnt := SP - Base - 2;
@@ -19256,7 +20683,11 @@ Begin
         If Cnt < 0 Then Cnt := 0;
         Push(MkInt(Cnt));
       End;
-    biChmod :
+End;
+
+Procedure DFn67(N : PNode; Ctx : LongInt);
+Var Base, K, Cnt : LongInt; II : Int64;
+Begin
       Begin
         Base := PushArgs(N, 0);
         Cnt := 0;
@@ -19273,7 +20704,11 @@ Begin
         PopTo(Base);
         Push(MkInt(Cnt));
       End;
-    biGlob :
+End;
+
+Procedure DFn68(N : PNode; Ctx : LongInt);
+Var K, J, Cnt : LongInt; S, T : AnsiString; Names : TStrArr; C : PCV; P : LongInt;
+Begin
       Begin
         S := ArgStr(N, 0);
         Cnt := GlobList(S, Names);
@@ -19300,7 +20735,11 @@ Begin
           End;
         End;
       End;
-    biSystem, biExec :
+End;
+
+Procedure DFn69(N : PNode; Ctx : LongInt);
+Var Base, K, J, Cnt, I : LongInt; Args : TStrArr;
+Begin
       Begin
         Base := PushArgs(N, 0);
         Cnt := SP - Base;
@@ -19324,50 +20763,89 @@ Begin
         End;
         Push(MkInt(ChildStatus));
       End;
-    biTime : Push(MkInt(NowSecs));
-    biTimes :
+End;
+
+Procedure DFn70(N : PNode; Ctx : LongInt);
+Begin
+Push(MkInt(NowSecs));
+End;
+
+Procedure DFn71(N : PNode; Ctx : LongInt);
+Var D : Double;
+Begin
       Begin
         D := (TickMs - StartTime * 0) / 1000.0;
         Push(MkNum(Int(ProcessMs / 10) / 100)); Push(MkNum(0)); Push(MkNum(0)); Push(MkNum(0));
       End;
-    biLocaltime, biGmtime :
+End;
+
+Procedure DFn72(N : PNode; Ctx : LongInt);
+Var I : LongInt; II : Int64;
+Begin
       Begin
         If Length(N^.L) > 0 Then II := ValInt(ArgN(N, 0)) Else II := NowSecs;
         TimeList(II, Ctx, N^.I = biGmtime);
         If Ctx = cxVoid Then ;
       End;
-    biSleep :
+End;
+
+Procedure DFn73(N : PNode; Ctx : LongInt);
+Var D : Double;
+Begin
       Begin
         If Length(N^.L) > 0 Then D := ValNum(ArgN(N, 0)) Else D := 1.0E9;
         FlushAll;
         SleepMs(Trunc(D * 1000));
         Push(MkInt(Trunc(D)));
       End;
-    biExit :
+End;
+
+Procedure DFn74(N : PNode; Ctx : LongInt);
+Begin
       Begin
         If Length(N^.L) > 0 Then ExitCode := ValInt(ArgN(N, 0)) Else ExitCode := 0;
         ThrowExc(ekExit);
       End;
-    biPack :
+End;
+
+Procedure DFn75(N : PNode; Ctx : LongInt);
+Var Base : LongInt; S : AnsiString;
+Begin
       Begin
         Base := PushArgs(N, 0);
         S := DoPack(Base, SP - Base);
         PopTo(Base);
         Push(MkStr(S));
       End;
-    biUnpack :
+End;
+
+Procedure DFn76(N : PNode; Ctx : LongInt);
+Var S, T : AnsiString;
+Begin
       Begin
         S := ValStr(ArgN(N, 0));
         If Length(N^.L) > 1 Then T := ValStr(ArgN(N, 1)) Else T := ValStr(SvGet(GvSV(GvUnder)));
         DoUnpack(S, T, Ctx);
       End;
-    biPos :
+End;
+
+Procedure DFn77(N : PNode; Ctx : LongInt);
+Var Sv : PSV;
+Begin
       Begin
         If Length(N^.L) > 0 Then Sv := EvalLV(N^.L[0]) Else Sv := GvSV(GvUnder);
         If Sv^.Aux > 0 Then Push(MkInt((Sv^.Aux And $3FFFFFFF) - 1)) Else Push(UndefV);
       End;
-    biCaller : DoCaller(N, Ctx);
-    biRequire :
+End;
+
+Procedure DFn78(N : PNode; Ctx : LongInt);
+Begin
+DoCaller(N, Ctx);
+End;
+
+Procedure DFn79(N : PNode; Ctx : LongInt);
+Var K : LongInt; V : TValue; S : AnsiString;
+Begin
       Begin
         If Length(N^.L) = 0 Then S := ValStr(SvGet(GvSV(GvUnder)))
         Else If N^.L[0]^.Op = opBareword Then S := ModuleToFile(N^.L[0]^.S)
@@ -19382,7 +20860,11 @@ Begin
         RequireFile(S, True);
         Push(MkInt(1));
       End;
-    biSelect :
+End;
+
+Procedure DFn80(N : PNode; Ctx : LongInt);
+Var K : LongInt; V : TValue; S, T : AnsiString; X : PNode; P : LongInt;
+Begin
       Begin
         If Length(N^.L) >= 4 Then
         Begin
@@ -19412,15 +20894,34 @@ Begin
         End;
         Push(MkStr(S));
       End;
-    biWait, biWaitpid : Push(MkInt(-1));
-    biFork :
+End;
+
+Procedure DFn81(N : PNode; Ctx : LongInt);
+Begin
+Push(MkInt(-1));
+End;
+
+Procedure DFn82(N : PNode; Ctx : LongInt);
+Begin
       Begin
         OsErrNo := 38;
         Push(UndefV);
       End;
-    biKill : Push(MkInt(0));
-    biUmask : Push(MkInt(18));
-    biVec :
+End;
+
+Procedure DFn83(N : PNode; Ctx : LongInt);
+Begin
+Push(MkInt(0));
+End;
+
+Procedure DFn84(N : PNode; Ctx : LongInt);
+Begin
+Push(MkInt(18));
+End;
+
+Procedure DFn85(N : PNode; Ctx : LongInt);
+Var K, J, I : LongInt; S : AnsiString; Q : QWord; Off : Int64;
+Begin
       Begin
         S := ValStr(ArgN(N, 0));
         Off := ValInt(ArgN(N, 1));
@@ -19439,8 +20940,16 @@ Begin
         End;
         Push(MkUInt(Q));
       End;
-    biLock, biStudy, biAlarm, biBreak : Push(MkInt(0));
-    biPrototype :
+End;
+
+Procedure DFn86(N : PNode; Ctx : LongInt);
+Begin
+Push(MkInt(0));
+End;
+
+Procedure DFn87(N : PNode; Ctx : LongInt);
+Var K : LongInt; V : TValue; S : AnsiString; G : PGV; C : PCV; P : LongInt;
+Begin
       Begin
         V := ArgN(N, 0);
         C := Nil;
@@ -19454,18 +20963,36 @@ Begin
         End;
         If (C <> Nil) And C^.HasProto Then Push(MkStr(C^.Proto)) Else Push(UndefV);
       End;
-    biLink, biSymlink, biPipe, biChroot, biIoctl, biFcntl, biSyscall :
+End;
+
+Procedure DFn88(N : PNode; Ctx : LongInt);
+Begin
       Begin
         OsErrNo := 38;
         Push(MkBool(False));
       End;
-    biReadlink : Begin OsErrNo := 22; Push(UndefV); End;
-    biTruncate :
+End;
+
+Procedure DFn89(N : PNode; Ctx : LongInt);
+Begin
+Begin OsErrNo := 22; Push(UndefV); End;
+End;
+
+Procedure DFn90(N : PNode; Ctx : LongInt);
+Begin
       Begin
         Push(MkBool(False));
       End;
-    biFlock : Push(MkInt(1));
-    biSysopen :
+End;
+
+Procedure DFn91(N : PNode; Ctx : LongInt);
+Begin
+Push(MkInt(1));
+End;
+
+Procedure DFn92(N : PNode; Ctx : LongInt);
+Var K : LongInt; S, T : AnsiString; Sv : PSV; F : PIO; X : PNode; G : PGV;
+Begin
       Begin
         X := N^.L[0];
         If IsLvalNode(X) Then
@@ -19485,28 +21012,172 @@ Begin
         Else T := '+<';
         Push(MkBool(OpenPath(F, T, S)));
       End;
-    biGetppid : Push(MkInt(1));
-    biCrypt :
+End;
+
+Procedure DFn93(N : PNode; Ctx : LongInt);
+Begin
+Push(MkInt(1));
+End;
+
+Procedure DFn94(N : PNode; Ctx : LongInt);
+Var S, T : AnsiString; Q : QWord;
+Begin
       Begin
         S := ValStr(ArgN(N, 0));
         T := ValStr(ArgN(N, 1));
         Q := StrHash(Copy(T, 1, 2) + S);
         Push(MkStr(Copy(T, 1, 2) + UIntToBase(Q, 16, False)));
       End;
-    biGetlogin :
+End;
+
+Procedure DFn95(N : PNode; Ctx : LongInt);
+Var S : AnsiString;
+Begin
       Begin
         S := GetEnvVar('USER');
         If S = '' Then S := GetEnvVar('USERNAME');
         If S = '' Then Push(UndefV) Else Push(MkStr(S));
       End;
-    biGetpwnam, biGetpwuid, biGetgrnam : If Ctx = cxScalar Then Push(UndefV);
-    biEvalbytes : DieStr('evalbytes n''est pas pris en charge');
-    biReset : Push(MkInt(1));
-    biFormline, biDump : DieStr(BiName(N^.I) + ' n''est pas pris en charge par Zero Perl');
-  Else
+End;
+
+Procedure DFn96(N : PNode; Ctx : LongInt);
+Begin
+If Ctx = cxScalar Then Push(UndefV);
+End;
+
+Procedure DFn97(N : PNode; Ctx : LongInt);
+Begin
+DieStr('evalbytes n''est pas pris en charge');
+End;
+
+Procedure DFn98(N : PNode; Ctx : LongInt);
+Begin
+Push(MkInt(1));
+End;
+
+Procedure DFn99(N : PNode; Ctx : LongInt);
+Var I : LongInt;
+Begin
+DieStr(BiName(N^.I) + ' n''est pas pris en charge par Zero Perl');
+End;
+
+Procedure DFn100(N : PNode; Ctx : LongInt);
+Var I : LongInt;
+Begin
     DieStr('Fonction integree non prise en charge : ' + BiName(N^.I));
+End;
+
+Procedure DoFuncDisp(N : PNode; Ctx : LongInt);
+Begin
+  Case N^.I Of
+    biLength : DFn0(N, Ctx);
+    biDefined : DFn1(N, Ctx);
+    biUndef : DFn2(N, Ctx);
+    biScalar : DFn3(N, Ctx);
+    biRef : DFn4(N, Ctx);
+    biBless : DFn5(N, Ctx);
+    biWantarray : DFn6(N, Ctx);
+    biSubstr : DFn7(N, Ctx);
+    biIndex, biRindex : DFn8(N, Ctx);
+    biUc : DFn9(N, Ctx);
+    biLc, biFc : DFn10(N, Ctx);
+    biUcfirst : DFn11(N, Ctx);
+    biLcfirst : DFn12(N, Ctx);
+    biQuotemeta : DFn13(N, Ctx);
+    biSprintf : DFn14(N, Ctx);
+    biJoin : DFn15(N, Ctx);
+    biSplit : DFn16(N, Ctx);
+    biReverse : DFn17(N, Ctx);
+    biChomp : DFn18(N, Ctx);
+    biChop : DFn19(N, Ctx);
+    biChr : DFn20(N, Ctx);
+    biOrd : DFn21(N, Ctx);
+    biHex, biOct : DFn22(N, Ctx);
+    biAbs : DFn23(N, Ctx);
+    biInt : DFn24(N, Ctx);
+    biSqrt : DFn25(N, Ctx);
+    biSin : DFn26(N, Ctx);
+    biCos : DFn27(N, Ctx);
+    biAtan2 : DFn28(N, Ctx);
+    biExp : DFn29(N, Ctx);
+    biLog : DFn30(N, Ctx);
+    biRand : DFn31(N, Ctx);
+    biSrand : DFn32(N, Ctx);
+    biPush, biUnshift : DFn33(N, Ctx);
+    biPop, biShift : DFn34(N, Ctx);
+    biSplice : DFn35(N, Ctx);
+    biSort : DFn36(N, Ctx);
+    biMap, biGrep : DFn37(N, Ctx);
+    biKeys, biValues, biEach : DFn38(N, Ctx);
+    biDelete : DFn39(N, Ctx);
+    biExists : DFn40(N, Ctx);
+    biDie : DFn41(N, Ctx);
+    biWarn : DFn42(N, Ctx);
+    biPrint, biSay, biPrintf : DFn43(N, Ctx);
+    biOpen : DFn44(N, Ctx);
+    biClose : DFn45(N, Ctx);
+    biBinmode : DFn46(N, Ctx);
+    biEof : DFn47(N, Ctx);
+    biReadline : DFn48(N, Ctx);
+    biGetc : DFn49(N, Ctx);
+    biRead, biSysread : DFn50(N, Ctx);
+    biSyswrite : DFn51(N, Ctx);
+    biSeek, biSysseek : DFn52(N, Ctx);
+    biTell : DFn53(N, Ctx);
+    biFileno : DFn54(N, Ctx);
+    biOpendir : DFn55(N, Ctx);
+    biReaddir : DFn56(N, Ctx);
+    biClosedir, biRewinddir : DFn57(N, Ctx);
+    biTelldir : DFn58(N, Ctx);
+    biSeekdir : DFn59(N, Ctx);
+    biMkdir : DFn60(N, Ctx);
+    biRmdir : DFn61(N, Ctx);
+    biUnlink : DFn62(N, Ctx);
+    biRename : DFn63(N, Ctx);
+    biChdir : DFn64(N, Ctx);
+    biStat, biLstat : DFn65(N, Ctx);
+    biUtime, biChown : DFn66(N, Ctx);
+    biChmod : DFn67(N, Ctx);
+    biGlob : DFn68(N, Ctx);
+    biSystem, biExec : DFn69(N, Ctx);
+    biTime : DFn70(N, Ctx);
+    biTimes : DFn71(N, Ctx);
+    biLocaltime, biGmtime : DFn72(N, Ctx);
+    biSleep : DFn73(N, Ctx);
+    biExit : DFn74(N, Ctx);
+    biPack : DFn75(N, Ctx);
+    biUnpack : DFn76(N, Ctx);
+    biPos : DFn77(N, Ctx);
+    biCaller : DFn78(N, Ctx);
+    biRequire : DFn79(N, Ctx);
+    biSelect : DFn80(N, Ctx);
+    biWait, biWaitpid : DFn81(N, Ctx);
+    biFork : DFn82(N, Ctx);
+    biKill : DFn83(N, Ctx);
+    biUmask : DFn84(N, Ctx);
+    biVec : DFn85(N, Ctx);
+    biLock, biStudy, biAlarm, biBreak : DFn86(N, Ctx);
+    biPrototype : DFn87(N, Ctx);
+    biLink, biSymlink, biPipe, biChroot, biIoctl, biFcntl, biSyscall : DFn88(N, Ctx);
+    biReadlink : DFn89(N, Ctx);
+    biTruncate : DFn90(N, Ctx);
+    biFlock : DFn91(N, Ctx);
+    biSysopen : DFn92(N, Ctx);
+    biGetppid : DFn93(N, Ctx);
+    biCrypt : DFn94(N, Ctx);
+    biGetlogin : DFn95(N, Ctx);
+    biGetpwnam, biGetpwuid, biGetgrnam : DFn96(N, Ctx);
+    biEvalbytes : DFn97(N, Ctx);
+    biReset : DFn98(N, Ctx);
+    biFormline, biDump : DFn99(N, Ctx);
+  Else
+    DFn100(N, Ctx);
   End;
-  If (W.K = 0) And (U = '') And (D = 0) Then ;
+End;
+
+Procedure DoFunc(N : PNode; Ctx : LongInt);
+Begin
+  DoFuncDisp(N, Ctx);
 End;
 
 { ---- modules ecrits en Perl (source dans le programme) ---- }
@@ -19593,16 +21264,23 @@ Procedure ModSrc5(Var S : AnsiString);
 { File/Find.pm }
 Begin
   S := '';
-  ZA(S, 'package File::Find;'#10'our $VERSION = ''1.43'';'#10'our @ISA = (''Exporter'');'#10'our @EXPORT = qw(find finddepth);'#10'our ($name, $dir, $prune);'#10#10'sub _walk {'#10'    my ($o, $d, $topdir) = @_;'#10'    my @kids;'#10);
-  ZA(S, '    if (opendir(my $dh, $d)) {'#10'        @kids = grep { $_ ne ''.'' && $_ ne ''..'' } readdir($dh);'#10'        closedir $dh;'#10'    }'#10'    @kids = $o->{preprocess}->(@kids) if $o->{preprocess};'#10);
-  ZA(S, '    foreach my $k (@kids) {'#10'        my $full = "$d/$k";'#10'        local $dir = $d;'#10'        local $name = $full;'#10'        if (-d $full) {'#10'            if ($o->{bydepth}) {'#10'                _walk($o, $full);'#10);
-  ZA(S, '                local $_ = $o->{no_chdir} ? $full : $k;'#10'                $o->{wanted}->();'#10'            } else {'#10'                $prune = 0;'#10);
-  ZA(S, '                { local $_ = $o->{no_chdir} ? $full : $k; $o->{wanted}->(); }'#10'                _walk($o, $full) unless $prune;'#10'            }'#10'        } else {'#10'            local $_ = $o->{no_chdir} ? $full : $k;'#10);
-  ZA(S, '            $o->{wanted}->();'#10'        }'#10'    }'#10'    if ($o->{postprocess}) { local $dir = $d; $o->{postprocess}->() }'#10'}'#10#10'sub find {'#10'    my $o = shift;'#10);
-  ZA(S, '    $o = { wanted => $o } if ref($o) eq ''CODE'';'#10'    foreach my $top (@_) {'#10'        my $t = $top;'#10'        local $dir = $t;'#10'        local $name = $t;'#10'        if ($o->{bydepth}) {'#10);
-  ZA(S, '            _walk($o, $t) if -d $t;'#10'            local $_ = $t;'#10'            $o->{wanted}->();'#10'        } else {'#10'            $prune = 0;'#10);
-  ZA(S, '            { local $_ = $o->{no_chdir} ? $t : ''.''; $_ = $t if $o->{no_chdir} || !-d $t; $o->{wanted}->(); }'#10'            _walk($o, $t) if -d $t && !$prune;'#10'        }'#10'    }'#10'}'#10#10'sub finddepth {'#10);
-  ZA(S, '    my $o = shift;'#10'    $o = { wanted => $o } if ref($o) eq ''CODE'';'#10'    $o->{bydepth} = 1;'#10'    find($o, @_);'#10'}'#10'1;'#10#10);
+  ZA(S, 'package File::Find;'#10'our $VERSION = ''1.43'';'#10'our @ISA = (''Exporter'');'#10'our @EXPORT = qw(find finddepth);'#10'our ($name, $dir, $prune);'#10#10);
+  ZA(S, '# Parcours d''une arborescence. Comme le vrai File::Find, le programme se'#10'# place (chdir) dans chaque repertoire visite, sauf avec no_chdir : $_ est'#10'# alors le nom simple, $File::Find::name le chemin complet et'#10);
+  ZA(S, '# $File::Find::dir le repertoire.'#10#10'sub _abs {'#10'    my ($p) = @_;'#10'    return $p if $p =~ m{^([A-Za-z]:)?[/\\]};'#10'    require Cwd;'#10'    my $c = Cwd::getcwd();'#10);
+  ZA(S, '    return $c =~ m{[/\\]$} ? "$c$p" : "$c/$p";'#10'}'#10#10'sub _visit {'#10'    my ($o, $k, $full, $dirname, $absdir) = @_;'#10'    local $dir = $dirname;'#10'    local $name = $full;'#10);
+  ZA(S, '    chdir $absdir unless $o->{no_chdir};'#10'    local $_ = $o->{no_chdir} ? $full : $k;'#10'    $o->{wanted}->();'#10'}'#10#10'sub _walk {'#10'    my ($o, $d, $absd) = @_;'#10'    my @kids;'#10);
+  ZA(S, '    if (opendir(my $dh, $absd)) {'#10'        @kids = grep { $_ ne ''.'' && $_ ne ''..'' } readdir($dh);'#10'        closedir $dh;'#10'    }'#10'    if ($o->{preprocess}) {'#10'        local $dir = $d;'#10);
+  ZA(S, '        chdir $absd unless $o->{no_chdir};'#10'        @kids = $o->{preprocess}->(@kids);'#10'    }'#10'    foreach my $k (@kids) {'#10'        my $full = "$d/$k";'#10'        my $absk = "$absd/$k";'#10);
+  ZA(S, '        if (-d $absk && !-l $absk) {'#10'            if ($o->{bydepth}) {'#10'                _walk($o, $full, $absk);'#10'                _visit($o, $k, $full, $d, $absd);'#10'            } else {'#10);
+  ZA(S, '                $prune = 0;'#10'                _visit($o, $k, $full, $d, $absd);'#10'                _walk($o, $full, $absk) unless $prune;'#10'            }'#10'        } else {'#10);
+  ZA(S, '            _visit($o, $k, $full, $d, $absd);'#10'        }'#10'    }'#10'    if ($o->{postprocess}) {'#10'        local $dir = $d;'#10'        chdir $absd unless $o->{no_chdir};'#10'        $o->{postprocess}->();'#10'    }'#10);
+  ZA(S, '}'#10#10'sub find {'#10'    my $o = shift;'#10'    $o = { wanted => $o } if ref($o) eq ''CODE'';'#10'    require Cwd;'#10'    my $start = Cwd::getcwd();'#10'    foreach my $top (@_) {'#10'        my $t = $top;'#10);
+  ZA(S, '        my $abst = _abs($t);'#10'        if (-d $abst) {'#10'            if ($o->{bydepth}) {'#10'                _walk($o, $t, $abst);'#10'                local $dir = $t; local $name = $t;'#10);
+  ZA(S, '                chdir $abst unless $o->{no_chdir};'#10'                local $_ = $o->{no_chdir} ? $t : ''.'';'#10'                $o->{wanted}->();'#10'            } else {'#10'                $prune = 0;'#10);
+  ZA(S, '                {'#10'                    local $dir = $t; local $name = $t;'#10'                    chdir $abst unless $o->{no_chdir};'#10'                    local $_ = $o->{no_chdir} ? $t : ''.'';'#10);
+  ZA(S, '                    $o->{wanted}->();'#10'                }'#10'                _walk($o, $t, $abst) unless $prune;'#10'            }'#10'        } else {'#10);
+  ZA(S, '            my ($dn) = $t =~ m{^(.*)[/\\]} ; $dn = ''.'' unless defined $dn;'#10'            local $dir = $dn; local $name = $t;'#10'            local $_ = $t;'#10'            $o->{wanted}->();'#10'        }'#10);
+  ZA(S, '        chdir $start;'#10'    }'#10'    chdir $start;'#10'}'#10#10'sub finddepth {'#10'    my $o = shift;'#10'    $o = { wanted => $o } if ref($o) eq ''CODE'';'#10'    $o->{bydepth} = 1;'#10'    find($o, @_);'#10'}'#10'1;'#10#10);
 End;
 
 Procedure ModSrc6(Var S : AnsiString);
@@ -19785,7 +21463,7 @@ Begin
   ZA(S, '    my @codes = map { split } @_;'#10'    my @n;'#10'    foreach my $c (@codes) {'#10'        my $k = lc $c;'#10'        die "Invalid attribute name $c" unless exists $ATTR{$k};'#10'        push @n, $ATTR{$k};'#10'    }'#10);
   ZA(S, '    return '''' unless @n;'#10'    return "\e[" . join('';'', @n) . ''m'';'#10'}'#10#10'sub colored {'#10'    my ($first, @rest) = @_;'#10'    my ($string, @codes);'#10);
   ZA(S, '    if (ref $first eq ''ARRAY'') { @codes = @$first; $string = join('''', @rest) }'#10'    else { $string = $first; @codes = @rest }'#10'    return $string unless @codes;'#10'    return color(@codes) . $string . "\e[0m";'#10);
-  ZA(S, '}'#10'sub uncolor { my @r; foreach my $s (@_) { $s =~ s/^\e\[//; $s =~ s/m$//; foreach my $n (split /;/, $s) { my ($k) = grep { $ATTR{$_} == $n } sort keys %ATTR; push @r, $k if $k } } r''eturn @r }'#10);
+  ZA(S, '}'#10'sub uncolor { my @r; foreach my $s (@_) { $s =~ s/^\e\[//; $s =~ s/m$//; foreach my $n (split /;/, $s) { my ($k) = grep { $ATTR{$_} == $n } sort keys %ATTR; push @r, $k if $k } } r' + 'eturn @r }'#10);
   ZA(S, 'sub colorstrip { my @s = @_; s/\e\[[\d;]*m//g foreach @s; return wantarray ? @s : join('''', @s) }'#10'sub colorvalid { foreach my $c (map { split } @_) { return 0 unless exists $ATTR{lc $c} } return 1 }'#10'1;'#10#10);
 End;
 
@@ -19805,7 +21483,7 @@ Begin
   ZA(S, '        $msg = "  Failed (TODO) test" . (defined $name ? " ''$name''" : '''') . "\n  at $f line $l.\n" if defined $TODO;'#10'        _diag($msg, defined $TODO);'#10'    }'#10'    return $test ? 1 : 0;'#10'}'#10#10'sub _diag {'#10);
   ZA(S, '    my ($msg, $todo) = @_;'#10'    my @l = split /\n/, $msg;'#10'    my $fh = $todo ? \*STDOUT : \*STDERR;'#10'    print $fh "$Indent# $_\n" foreach @l;'#10'}'#10#10);
   ZA(S, 'sub diag { _diag(join('''', map { defined $_ ? $_ : ''undef'' } @_), 0); return 0 }'#10'sub note { my @l = split /\n/, join('''', @_); print "$Indent# $_\n" foreach @l; return 0 }'#10);
-  ZA(S, 'sub explain { require Data::Dumper; local $Data::Dumper::Indent = 1; local $Data::Dumper::Sortkeys = 1; local $Data::Dumper::Terse = 1; return map { ref $_ ? Data::Dumper::Dumper($''_) : $_ } @_ }'#10);
+  ZA(S, 'sub explain { require Data::Dumper; local $Data::Dumper::Indent = 1; local $Data::Dumper::Sortkeys = 1; local $Data::Dumper::Terse = 1; return map { ref $_ ? Data::Dumper::Dumper($' + '_) : $_ } @_ }'#10);
   ZA(S, 'sub _q { my $v = shift; return defined $v ? "''$v''" : ''undef'' }'#10#10'sub is {'#10'    my ($got, $exp, $name) = @_;'#10'    my $t = (!defined $got && !defined $exp) || (defined $got && defined $exp && "$got" eq "$exp");'#10);
   ZA(S, '    ok($t, $name) or diag(sprintf("%12s: %s\n%12s: %s", ''got'', _q($got), ''expected'', _q($exp)));'#10'    return $t;'#10'}'#10#10'sub isnt {'#10'    my ($got, $exp, $name) = @_;'#10);
   ZA(S, '    my $t = !((!defined $got && !defined $exp) || (defined $got && defined $exp && "$got" eq "$exp"));'#10'    ok($t, $name) or diag(sprintf("%12s: %s\n%12s: anything else", ''got'', _q($got), ''expected''));'#10);
@@ -20035,9 +21713,10 @@ Begin
   Src := SymGet(FromPkg + '::' + Nm);
   Dst := SymGet(ToPkg + '::' + Nm);
   Case Sig Of
-    '$' : Begin Dst^.Sv := GvSV(Src); Dst^.H.Flags := Dst^.H.Flags Or ofWeak; End;
-    '@' : Begin Dst^.Av := GvAV(Src); Dst^.H.Flags := Dst^.H.Flags Or ofWeak; End;
-    '%' : Begin Dst^.Hv := GvHV(Src); Dst^.H.Flags := Dst^.H.Flags Or ofWeak; End;
+    { variable importee : declaree pour use strict (drapeau ofWeak) }
+    '$' : Begin Dst^.Sv := GvSV(Src); Dst^.Sv^.H.Flags := Dst^.Sv^.H.Flags Or ofWeak; End;
+    '@' : Begin Dst^.Av := GvAV(Src); Dst^.Av^.H.Flags := Dst^.Av^.H.Flags Or ofWeak; End;
+    '%' : Begin Dst^.Hv := GvHV(Src); Dst^.Hv^.H.Flags := Dst^.Hv^.H.Flags Or ofWeak; End;
     '*' :
       Begin
         Dst^.Sv := GvSV(Src); Dst^.Av := GvAV(Src); Dst^.Hv := GvHV(Src); Dst^.Cv := Src^.Cv; Dst^.Io := Src^.Io;
