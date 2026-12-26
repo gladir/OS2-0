@@ -59,7 +59,8 @@
   le circuit, 3 essais), Contre-la-montre (seul, 3 pompes turbo, fantome
   du meilleur temps garde dans LORENZOK.Fnn), Course libre (un circuit au
   choix contre les 7 autres pilotes) et Bataille (4 karts, 3 bulles de
-  savon chacun dans une arene ; chaque coup en creve une).
+  savon chacun dans une arene ; chaque coup en creve une ; au bout de
+  3 minutes, le kart qui a le plus de bulles gagne).
 
   Fonctionnement
   --------------
@@ -5220,6 +5221,13 @@ Var
   InDlg, MenuOn : LongInt;
   Hab, Hmq, Frame, Client, Dummy, CW, CH, Hps : LongInt;
   Bmi : Array[0..16 + 256 * 4 - 1] Of Byte;
+  { ecran en couleurs vraies : l'image est convertie en 24 bits par point
+    avant GpiDrawBits (PMGPI la recopie alors rangee par rangee, au lieu
+    de convertir et de decouper chaque point d'une image de 256 couleurs :
+    environ huit fois plus rapide sous QEMU) }
+  Out24, Buf24, ScrBpp : LongInt;
+  Bmi24 : Array[0..15] Of Byte;
+  Lut24 : Array[0..255] Of LongInt;
   Qmsg : Array[0..7] Of LongInt;
   NameZ, NameZ2, TxtBuf : Array[0..1023] Of Byte;
   MenuT : Array[0..2047] Of Byte;
@@ -5227,6 +5235,7 @@ Var
   StMsg, LastMsg : String;
   SoundOn, MusicOn, Tick, StepAcc, LastMs, NoIni, E0Ok, TypeOn, TypeOld, FirstHold, RepHold : LongInt;
   FpsN, FpsT0 : LongInt;
+  DrawAcc, BlitAcc, DrawMs, BlitMs : LongInt;  { temps du dessin et de la copie (ms par image) }
   KeyHold : Array[0..5] Of LongInt;      { clavier sans relachement : fleches tenues (repetition) }
   IniPath : String;
   IniBuf : Array[0..4095] Of Byte;
@@ -5270,6 +5279,9 @@ Function DosLoadModule(PObj, CbObj, PName, PHmod : LongInt) : LongInt; External 
 Function DosQueryProcAddr(H, Ord, PName, PPfn : LongInt) : LongInt; External 'DOSCALLS';
 Function KrnKbdCtl(Op, V : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnKbdCtl';
 Function KTicks : LongInt; External 'DOSCALLS' Name 'GetTickCount';
+Function DosAllocMem(PP, Cb, Fl : LongInt) : LongInt; External 'DOSCALLS';
+Function WinOpenWindowDC(H : LongInt) : LongInt; External 'PMWIN';
+Function DevQueryCaps(H, St, N, P : LongInt) : LongInt; External 'PMGPI';
 
 Procedure WrB(A, V : LongInt);
 Var Q : PByte;
@@ -6097,7 +6109,38 @@ Begin
   WrL(LongInt(@Bmi) + 8, BH);
   WrW(LongInt(@Bmi) + 12, 1);
   WrW(LongInt(@Bmi) + 14, 8);
+  FillChar(Bmi24, SizeOf(Bmi24), 0);
+  WrL(LongInt(@Bmi24), 16);
+  WrL(LongInt(@Bmi24) + 4, BW);
+  WrL(LongInt(@Bmi24) + 8, BH);
+  WrW(LongInt(@Bmi24) + 12, 1);
+  WrW(LongInt(@Bmi24) + 14, 24);
   PalDirty := 1;
+End;
+
+{ profondeur de l'ecran : 24 bits par point des 15 bits par point }
+Procedure InitOut;
+Var Hdc : LongInt;
+Begin
+  Out24 := 0; Buf24 := 0; ScrBpp := 4;
+  Hdc := WinOpenWindowDC(Client);
+  If Hdc <> 0 Then
+    If DevQueryCaps(Hdc, 16, 1, LongInt(@ScrBpp)) = 0 Then ScrBpp := 4;
+  If ScrBpp >= 15 Then
+    If DosAllocMem(LongInt(@Buf24), BW * BH * 3 + 16, $13) = 0 Then Out24 := 1 Else Buf24 := 0;
+End;
+
+{ les 16 couleurs de base de PM sont converties par PMGPI vers celles du
+  VGA dans une image de 24 bits : une couleur de la palette qui tombe
+  exactement sur l'une d'elles est decalee d'un cran de bleu }
+Function NoPmColor(C : LongInt) : LongInt;
+Begin
+  C := C And $FFFFFF;
+  Case C Of
+    $FFFFFF, $0000FF, $FF0000, $FF00FF, $00FF00, $00FFFF, $FFFF00, $000000, $808080, $000080, $800000, $800080,
+    $008000, $008080, $808000, $CCCCCC : C := C Xor 1;
+  End;
+  NoPmColor := C;
 End;
 
 { palette de l'image (BGR) }
@@ -6116,11 +6159,28 @@ End;
 
 Procedure BlitAll(H : LongInt);
 Var P : Array[0..7] Of LongInt;
+    I, A : LongInt;
+    PL : ^LongInt;
 Begin
+  If (Out24 <> 0) And (PalDirty <> 0) Then
+    For I := 0 To 255 Do Lut24[I] := NoPmColor(Pal[I]);
   PalToBmi;
   P[0] := OX; P[1] := CH - OY - BH; P[2] := OX + BW; P[3] := CH - OY;
   P[4] := 0; P[5] := 0; P[6] := BW; P[7] := BH;
-  Dummy := GpiDrawBits(H, LongInt(@Fb), LongInt(@Bmi), 4, LongInt(@P), $CC, 0);
+  If Out24 <> 0 Then
+  Begin
+    { BW * 3 est un multiple de 4 : pas de bourrage en bout de rangee ;
+      chaque point ecrit 4 octets, le suivant recouvre le quatrieme }
+    A := Buf24;
+    For I := 0 To BW * BH - 1 Do
+    Begin
+      PL := Pointer(A);
+      PL^ := Lut24[Fb[I]];
+      A := A + 3;
+    End;
+    Dummy := GpiDrawBits(H, Buf24, LongInt(@Bmi24), 4, LongInt(@P), $CC, 0);
+  End
+  Else Dummy := GpiDrawBits(H, LongInt(@Fb), LongInt(@Bmi), 4, LongInt(@P), $CC, 0);
 End;
 
 Procedure FBar(X1, Y1, X2, Y2, C : LongInt);
@@ -6163,7 +6223,9 @@ Begin
     Else
       StMsg := '';
     End;
-  If (ShowFps <> 0) And (Scr = SC_RACE) Then StMsg := StMsg + '  (' + IStr(Fps) + ' images/s)';
+  If (ShowFps <> 0) And (Scr = SC_RACE) Then
+    StMsg := IStr(Fps) + ' images par seconde ; dessin : ' + IStr(DrawMs) + ' ms, copie : ' + IStr(BlitMs) +
+             ' ms (' + IStr(ScrBpp) + ' bits)';
 End;
 
 Procedure DrawStatus;
@@ -6176,16 +6238,20 @@ End;
 
 { rendu de l'ecran courant et recopie (hors de WM_PAINT) }
 Procedure Frame1;
+Var T0, T1 : LongInt;
 Begin
   If (Client = 0) Or (TestMode <> 0) Then Exit;
   If Dirty <> 0 Then
   Begin
+    T0 := KTicks;
     AppDraw;
+    T1 := KTicks;
     Dirty := 0;
     Inc(FpsN);
     Hps := WinGetPS(Client);
     If Hps = 0 Then Exit;
     BlitAll(Hps);
+    DrawAcc := DrawAcc + T1 - T0; BlitAcc := BlitAcc + KTicks - T1;
   End
   Else
   Begin
@@ -6709,7 +6775,8 @@ Begin
   If Tk - FpsT0 >= 1000 Then
   Begin
     Fps := FpsN * 1000 Div MaxI(1, Tk - FpsT0);
-    FpsN := 0; FpsT0 := Tk;
+    DrawMs := DrawAcc Div MaxI(1, FpsN); BlitMs := BlitAcc Div MaxI(1, FpsN);
+    FpsN := 0; FpsT0 := Tk; DrawAcc := 0; BlitAcc := 0;
   End;
   SndPump;
   Frame1;
@@ -6813,6 +6880,7 @@ BEGIN
   StMsg := ''; LastMsg := '';
   Client := 0; Frame := 0; SoundOn := 1; MusicOn := 1; TestMode := 0; NoIni := 0; DemoOn := 0; Paused := 0;
   Scr := 0; ScrT := 0; QuitReq := 0; Dirty := 1; BgOk := 0; ShowFps := 0; Fps := 0; FpsN := 0; FpsT0 := 0;
+  DrawAcc := 0; BlitAcc := 0; DrawMs := 0; BlitMs := 0;
   CW := CWant; CH := CHWant; E0Ok := 0; TypeOn := 0; FirstHold := 19; RepHold := 5;
   For Ii := 0 To 5 Do KeyHold[Ii] := 0;
   TitleSel := 0; CCSelM := 1; PilSelM := 0; CupSelM := 0; TrkSelM := 0; ArSelM := 0; PlayMode := GM_GP;
@@ -6873,6 +6941,7 @@ BEGIN
   LoadFont;
   InitPal;
   InitBmi;
+  Out24 := 0; Buf24 := 0; ScrBpp := 4;
   InitView;
   BuildSprites;
   MdmLoad;
@@ -6881,6 +6950,7 @@ BEGIN
   Flg := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_MINBUTTON Or FCF_DLGBORDER Or FCF_TASKLIST;
   Frame := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Flg), Z('LORENZOK'), Z2('Lorenzo Kart'), 0, 0, 0,
                               LongInt(@Client));
+  InitOut;
   MenuLen := 0;
   H0 := MenuOpen;
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 100, '~Partie');
