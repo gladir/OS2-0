@@ -25,6 +25,8 @@ int main()
     printf("Cible : Windows (programme PE 32 bits)\n");
 #elif defined(__OS2__)
     printf("Cible : OS/2 (programme LX 32 bits)\n");
+#elif defined(__APPLE__) && defined(__aarch64__)
+    printf("Cible : macOS 64 bits ARM (programme Mach-O arm64)\n");
 #elif defined(__APPLE__)
     printf("Cible : macOS 64 bits (programme Mach-O x86-64)\n");
 #elif defined(__x86_64__)

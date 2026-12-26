@@ -37,6 +37,8 @@ Les options de destination les plus courantes sont `-COS2` (par défaut, program
 
 <b>Nouveau (demande 242, macOS).</b> `-CMACOS64` (aussi `-CMACHO64` et `-CMACOS`) compile un programme Pascal en exécutable Mach-O 64 bits x86-64 de macOS, en mode console ; dans OS2-Zero, MACHORUN.EXE (la couche macOS) l'exécute. Voir [OS2PC : cible macOS 64 bits](#os2pc--cible-macos-64-bits-nouveau-demande-242).
 
+<b>Nouveau (demandes 253 et 254, macOS ARM).</b> `-CMACOSARM64` (aussi `-CMACARM64`, `-CMACHOARM64` et `-CMACOSA64`) compile un programme Pascal en exécutable Mach-O 64 bits <b>arm64</b> pour les Mac à processeur Apple, en mode console, signé ad hoc ; dans OS2-Zero, MACHORUN.EXE l'exécute aussi. Voir [OS2PC : cible macOS 64 bits ARM](#os2pc--cible-macos-64-bits-arm-nouveau-demandes-253-et-254).
+
 <b>Nouveau (Apple II).</b> `-CAPPLEIIROM` et `-CAPPLEIIBIN` compilent un source Pascal en code 6502 : la ROM de 12 Ko de l'émulateur Apple II (`APPS/APPLEROM.PAS` → `C:\APPLE2\OS2ZERO.ROM`) et des binaires de DOS 3.3 (`.BIN`). Voir [OS2PC : compilateur Pascal -> 6502 pour l'Apple II (R65)](#os2pc--compilateur-pascal---6502-pour-lapple-ii-r65-nouveau).
 
 ## Conventions
@@ -72,6 +74,7 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : FindFirst rendait « .. » sous le nom « . » (corrigé, demande 216)](#os2pc--findfirst-rendait----sous-le-nom----corrigé-demande-216)
 - [OS2PC : cibles Linux 32 et 64 bits (nouveau, demande 238)](#os2pc--cibles-linux-32-et-64-bits-nouveau-demande-238)
 - [OS2PC : cible macOS 64 bits (nouveau, demande 242)](#os2pc--cible-macos-64-bits-nouveau-demande-242)
+- [OS2PC : cible macOS 64 bits ARM (nouveau, demandes 253 et 254)](#os2pc--cible-macos-64-bits-arm-nouveau-demandes-253-et-254)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -89,6 +92,7 @@ Le compilateur <b>OS2PC.PAS</b> (« OS/2 Pascal Compiler », dossier <b>TOOLS</b
 	<tr><td><b>-CLINUX32</b></td><td>Nouveau (demande 238) : exécutable ELF32 i386 pour Linux, statique (appels système par <code>int 80h</code>) ; aussi <code>-CLINUX</code> et <code>-CELF32</code>. Voir <a href="#os2pc--cibles-linux-32-et-64-bits-nouveau-demande-238">OS2PC : cibles Linux 32 et 64 bits</a>.</td></tr>
 	<tr><td><b>-CLINUX64</b></td><td>Nouveau (demande 238) : exécutable ELF64 x86-64 pour Linux, statique (<code>syscall</code>), chaque instruction 386 du générateur étant recopiée en son équivalent 64 bits ; aussi <code>-CELF64</code>.</td></tr>
 	<tr><td><b>-CMACOS64</b></td><td>Nouveau (demande 242) : exécutable Mach-O 64 bits x86-64 pour macOS, en mode console (appels système BSD directs par <code>syscall</code>, même traducteur 64 bits que <code>-CLINUX64</code>) ; aussi <code>-CMACHO64</code> et <code>-CMACOS</code>. Voir <a href="#os2pc--cible-macos-64-bits-nouveau-demande-242">OS2PC : cible macOS 64 bits</a>.</td></tr>
+	<tr><td><b>-CMACOSARM64</b></td><td>Nouveau (demandes 253 et 254) : exécutable Mach-O 64 bits arm64 pour macOS (Apple Silicon), en mode console, signé ad hoc (appels système BSD par <code>SVC #80h</code>, code ARM traduit en A64) ; aussi <code>-CMACARM64</code>, <code>-CMACHOARM64</code> et <code>-CMACOSA64</code>. Voir <a href="#os2pc--cible-macos-64-bits-arm-nouveau-demandes-253-et-254">OS2PC : cible macOS 64 bits ARM</a>.</td></tr>
 	<tr><td><b>-COS2</b></td><td>Destination par défaut : programme 32 bits pour OS/2-0 (CMD.EXE et les commandes), dont les importations sont liées par le noyau. Un source commençant par <code>Library</code> produit une DLL (clause <code>exports nom [Name 'externe'] [Index ordinal]</code>, jusqu'à 4095 exportations, base préférée fixée par <code>{$IMAGEBASE $00D00000}</code>, section <code>.reloc</code> produite pour que le noyau puisse la reloger ; une constante <code>Const NOM = 'texte';</code> ou entière peut aussi être exportée comme donnée) ; une fonction déclarée <code>External 'DLL' [Name 'nom']</code> est importée de cette DLL.</td></tr>
 </table>
 
@@ -957,6 +961,42 @@ MH_MAGIC_64  X86_64        ALL  0x00     EXECUTE    12        840   NOUNDEFS DYL
 
 <b>Nouveau (demande 240) : exécution dans OS2-Zero.</b> La couche macOS <a href="Compatibilité-et-virtualisation#programmes-macos-mach-o-64-bits-x86-64-et-arm64--couche-machorun-nouveau">MACHORUN</a> exécute maintenant ces programmes : dans QEMU, <code>OS2PC -CMACOS64 58MACOS.PAS D:\P58</code> (l'OS2PC.EXE du CD, 7,5 s) puis <code>D:\P58 alpha</code> : sortie juste (fichier écrit, relu et effacé, FindFirst, date), code de sortie 1 ; de même par Ctrl+F9 dans Boréal Pascal.
 
+
+## OS2PC : cible macOS 64 bits ARM (nouveau, demandes 253 et 254)
+
+<b>Nouveau (demandes 253 et 254).</b> Après la cible macOS x86-64, OS2PC produit aussi des programmes pour les <b>Mac à processeur Apple</b> (M1 et suivants) : <code>-CMACOSARM64</code> (aussi <code>-CMACARM64</code>, <code>-CMACHOARM64</code> et <code>-CMACOSA64</code>) compile un programme Pascal en exécutable <b>Mach-O 64 bits arm64</b> en mode console, écrit <b>sans extension</b> et <b>signé ad hoc</b> (macOS refuse de lancer un programme arm64 qui n'est pas signé). Dans OS2-Zero, <b>MACHORUN.EXE</b> l'exécute (le chargeur du noyau le lui confie : il suffit de taper son nom) ; Boréal Pascal, Zero Turbo Pascal et Pascal Developer le proposent dans Compiler → Cible (<b>macOS 64 bits ARM</b>) et le lancent par Ctrl+F9 (voir [Developer Kit](Programmes-Developer-Kit#boréal-pascal-bppas)). Nouvel exemple : <code>C:\PASCAL\59MACARM.PAS</code>.
+
+<img width="640" height="480" alt="OS2PC -CMACOSARM64 59MACARM.PAS dans une Fenêtre OS/2, puis le programme arm64 exécuté par son nom" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS2PC_MACARM_CMD.png" />
+
+<table>
+	<tr><th>Option</th><th>Programme produit</th></tr>
+	<tr><td><b>-CMACOSARM64</b></td><td>Programme Mach-O 64 bits (<code>MH_EXECUTE</code>, <code>CPU_TYPE_ARM64</code>, <code>MH_PIE</code>) pour macOS sur Apple Silicon, en mode console, signé ad hoc. Symboles : <code>DARWIN</code>, <code>MACOS</code>, <code>MACOS64</code>, <code>UNIX</code>, <code>CPUAARCH64</code>, <code>CPUARM64</code>, <code>CPU64</code>, avec <code>FPC</code> et <code>OS2PC</code> (ni <code>LINUX</code>, ni <code>CPUX86_64</code>).</td></tr>
+</table>
+
+<pre>
+<b>os2pc -CMACOSARM64 59MACARM.PAS a59</b>
+Mach-O arm64 : 502600 octets de code, 120960 octets de donnees, entree 0047A484, signature ad hoc (133 pages)
+</pre>
+
+<b>Fonctionnement.</b>
+
+<ul>
+<li><b>Deux étapes de code</b> : le générateur produit d'abord du code <b>ARM 32 bits</b>, comme la cible <code>-CARM</code> (même assembleur ARM d'OS2PC, même couche ARL qui écrit les fonctions <code>Dos*</code> sur les appels système, même bloc <code>MCL1_LINES</code> que <code>-CMACOS64</code> pour les appels de macOS) ; puis chaque lot de mots A32 est <b>traduit en A64</b> (<code>A64Flush</code>) : registres A32 dans les registres w d'A64, drapeaux NZCV gardés, appels et retours, multiplications et divisions, virgule flottante VFP en double précision.</li>
+<li><b>Fenêtre de 4 Go</b> : le programme garde des adresses de 32 bits (<code>SizeOf(Pointer)</code> = 4) ; ce sont des déplacements dans une fenêtre dont la base est dans le registre <code>x27</code>. macOS arm64 n'accepte que des programmes relogeables (<code>MH_PIE</code>) au-dessus d'une <code>__PAGEZERO</code> de 4 Go : l'en-tête du fichier est à <code>00400000h</code> de la fenêtre (adresse <code>100000000h</code> du fichier), le code à <code>00404000h</code>, pages de 16 Ko ; l'amorce calcule <code>x27</code> au démarrage, recopie les arguments et l'environnement dans la fenêtre et range les bornes du tas.</li>
+<li><b>Appels système</b> : <code>SVC #80h</code> avec le numéro BSD dans <code>X16</code> ; une erreur revient avec le drapeau C à 1 et le numéro d'erreur positif, rendu négatif par le code comme sous Linux. Mêmes appels que <code>-CMACOS64</code>.</li>
+<li><b>Arrondis flottants</b> : <code>Round</code>, <code>Trunc</code>, <code>Int</code>, <code>Frac</code> choisissent <code>FRINTN</code>, <code>FRINTM</code>, <code>FRINTP</code> ou <code>FRINTZ</code> selon le mode du mot de contrôle (sans passer par <code>FPCR</code>).</li>
+<li><b>Signature ad hoc</b>, comme celle de l'éditeur de liens d'Apple : <code>LC_CODE_SIGNATURE</code> désigne un SuperBlob (<code>FADE0CC0h</code>) qui ne contient qu'un CodeDirectory (<code>FADE0C02h</code>, version <code>20400h</code>, drapeaux adhoc et linker-signed, empreinte <b>SHA-256</b> de chaque page de 4 Ko du fichier, segment exécutable <code>__TEXT</code>). OS2PC calcule lui-même les empreintes (SHA-256 écrit en Pascal). Treize commandes : celles de <code>-CMACOS64</code> plus <code>LC_CODE_SIGNATURE</code>.</li>
+</ul>
+
+<b>Limites</b> : aucun essai sur un vrai Mac (pas de Mac pour les essais) ; un programme téléchargé garde sur un Mac l'attribut <code>com.apple.quarantine</code> (<code>xattr -d com.apple.quarantine programme</code>) ; mêmes unités refusées que pour <code>-CMACOS64</code> (Graph, WinCrt, Printer, Overlay, DLL d'OS/2, <code>Library</code>) ; avec <code>-w</code> (avertissements, comme dans Boréal Pascal et Zero Turbo Pascal), OS2PC signale « cible ARM : étiquette(s) jamais définie(s) : CRT_CURSVIS CRT_CURINFO... » : c'est le défaut de la cible ARM déjà présent avec <code>-CARM</code> (la routine du curseur de Crt pour Win32 est émise sans ses données) ; il est sans effet tant que le programme n'appelle pas <code>DisplayCursor</code>.
+
+<b>Essais.</b>
+
+<ul>
+<li><b>Outils de LLVM</b> : <code>file</code> (« Mach-O 64-bit arm64 executable, flags:&lt;NOUNDEFS|DYLDLINK|TWOLEVEL|PIE&gt; »), <code>llvm-objdump --macho --private-headers</code> et <code>-d</code> ; la signature est relue par un vérificateur (SuperBlob, CodeDirectory, empreinte de chaque page recalculée : 133 sur 133 justes pour <code>59MACARM</code>), et le SHA-256 d'OS2PC comparé à celui de Python.</li>
+<li><b>Sous Linux</b> : les exemples de Pascal Developer compilés par <code>-CMACOSARM64</code> et par <code>-CMACOS64</code>, exécutés par MACHORUN (compilé par Free Pascal) : 43 sorties identiques sur 58, les autres différences sont attendues (nom du programme, branches <code>{$IFDEF}</code>, heure, programmes refusés de la même façon) ; un banc d'essai qui charge le Mach-O dans <code>qemu-aarch64</code> (vrai processeur ARMv8 émulé) et traduit les appels de macOS donne les mêmes sorties (42 identiques). <code>59MACARM</code> : sortie attendue, code de sortie = nombre de paramètres. Les autres cibles ne changent pas : 52 exemples × 5 cibles, fichiers identiques octet pour octet avant et après.</li>
+<li><b>OS2-Zero</b> (QEMU, <code>qemu-system-i386 -m 256</code>, CD de démonstration) : l'OS2PC.EXE du CD compile <code>C:\PASCAL\59MACARM.PAS</code> en <code>D:\A59</code> (mêmes tailles de code et de données, même point d'entrée, même nombre de pages signées que l'OS2PC hôte) ; <code>D:\A59 un deux</code> donne la sortie attendue et <code>%ERRORLEVEL%</code> = 2 (capture ci-dessus). <code>BP /TEST</code> : 117 essais réussis, 0 échec (dont six pour macOS ARM : compilation, argument, nom, en-tête arm64, signature, exécution par MACHORUN) ; <code>TURBO /TEST</code> : 65 réussis, 0 échec.</li>
+</ul>
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 
