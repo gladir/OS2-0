@@ -4114,6 +4114,27 @@ commandes, n'arrivaient pas au client SSH (texte ecrit cellule par
 cellule dans la fenetre de Crt). Dans un terminal (SSH, COM1), CMD.EXE
 se sert maintenant de tout l'ecran ; en plein ecran, la ligne du haut
 reste fixe comme avant.
+Nouveau (demande 224) : SSHSRV /STATUS (ou -STATUS, --status) dit, sans
+ouvrir de fenetre ni de second serveur, si un Serveur SSH est deja en
+cours et s'il fournit vraiment le service SSH. Chaque SSHSRV ouvert tient
+a jour, une fois par seconde, une case de la memoire partagee
+\SHAREMEM\SSHSRV.STA : numero de processus (PID), etat, port, heure de
+lancement et de demarrage du serveur, connexion en cours, compteurs,
+interpreteur, empreinte de la cle d'hote (jamais la cle privee),
+version. SSHSRV /STATUS verifie que le processus existe toujours (une
+case laissee par un programme arrete brutalement est signalee comme
+orpheline), puis se connecte a 127.0.0.1 sur le port d'ecoute et lit la
+banniere SSH-2.0-... du serveur (5 s, une seconde tentative si rien
+n'arrive) ; le serveur reconnait cette sonde et ne l'inscrit pas au
+journal. Texte sur la sortie (Fenetre OS/2, plein ecran, CMD.EXE, SSH,
+console COM1) et code de sortie pour un fichier .CMD (IF ERRORLEVEL) :
+0 en service (le port repond), 1 SSHSRV en cours sans service SSH
+(serveur arrete dans la fenetre, port pris, cle d'hote illisible, port
+qui ne repond pas), 2 SSHSRV pas en cours. Sous Linux (Free Pascal),
+l'etat est le fichier SSHSRV.STA du dossier des donnees.
+Corrige (demande 224) : quand le serveur ne pouvait pas demarrer (cle
+d'hote illisible, port deja pris, TCP/IP absent), la fenetre affichait
+quand meme "En marche" ; elle affiche maintenant "Arrete" et la raison.
 
 Serveur FTP (FTPSRV.EXE, dossier Outils reseau)
 -----------------------------------------------
