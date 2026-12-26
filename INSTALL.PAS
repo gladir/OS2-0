@@ -8949,7 +8949,7 @@ Begin
           { Croque-Bonbons (labyrinthe), Dominos, Quilles, Maitre du code,
             Trappe de souris et Immopolis (proprietes immobilieres) }
           (U = 'PCMAN.EXE') Or (U = 'DOMINO.EXE') Or (U = 'BOWLING.EXE') Or (U = 'MASTERMD.EXE') Or
-          (U = 'MOUSETRP.EXE') Or (U = 'MONOPOLY.EXE') Or (U = 'FERME.EXE') Or (U = 'ZOO.EXE') Or (U = 'SMILINGS.EXE') Or (U = 'IMPERIUM.EXE') Or (U = 'WINTER.EXE') Or (U = 'VIVEO.EXE') Or (U = 'LORENZO.EXE') Or (U = 'SPACE.EXE') Or (U = 'APOCAL.EXE') Or (U = 'ZEROXDER.EXE') Or
+          (U = 'MOUSETRP.EXE') Or (U = 'MONOPOLY.EXE') Or (U = 'FERME.EXE') Or (U = 'ZOO.EXE') Or (U = 'SMILINGS.EXE') Or (U = 'IMPERIUM.EXE') Or (U = 'WINTER.EXE') Or (U = 'VIVEO.EXE') Or (U = 'LORENZO.EXE') Or (U = 'LORENZOK.EXE') Or (U = 'SPACE.EXE') Or (U = 'APOCAL.EXE') Or (U = 'ZEROXDER.EXE') Or
           (U = 'ASTROMAN.EXE') Or (U = 'REVES.EXE') Or (U = 'CROSSGEN.EXE') Or (U = 'GSODOKU.EXE') Or (U = 'MAKEMAZE.EXE') Or (U = 'FRACTAL.EXE') Or
           { Cuisiner (recettes de cuisine, dossier Loisirs) }
           (U = 'CUISINE.EXE') Or
@@ -9008,6 +9008,8 @@ Begin
           (U = 'JURADMIN.EXE') Or (U = 'JURON.PAK') Or
           { Client IRC (Internet Relay Chat) }
           (U = 'IRCCLI.EXE') Or
+          { Zero TeleMate (TM.PAS) : communication par modem et Telnet }
+          (U = 'TM.EXE') Or
           { Client Usenet (NNTP) }
           (U = 'NNTPCLI.EXE') Or
           { Client Gopher }

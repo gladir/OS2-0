@@ -509,6 +509,11 @@ IF NOT EXIST ..\BUILD\CD\CLEORIUM\NUL MD ..\BUILD\CD\CLEORIUM
 COPY ..\IMAGE\CLEORIUM\*.* ..\BUILD\CD\CLEORIUM > NUL
 IF NOT EXIST ..\BUILD\CD\NES\NUL MD ..\BUILD\CD\NES
 COPY ..\IMAGE\NES\*.NES ..\BUILD\CD\NES > NUL
+REM Dossier Outils reseau : Zero TeleMate (TM.PAS, compile avec la racine,
+REM demande 214 : modem et Telnet, ZMODEM, YMODEM, XMODEM, Kermit, scripts) ;
+REM repertoire TM.FON et scripts d'exemple .SCR de IMAGE\TM dans C:\TM
+IF NOT EXIST ..\BUILD\CD\TM\NUL MD ..\BUILD\CD\TM
+COPY ..\IMAGE\TM\*.* ..\BUILD\CD\TM > NUL
 REM Dossier Systeme OS2-Zero : Emulateur PS1 (PS1.PAS, compile avec les
 REM programmes de la racine) ; demonstration originale IMAGE\PS1\OS2DEMO.EXE
 REM et OS2DEMO.ISO (produites par TOOLS\MKPS1DEM.PAS, outil hote) dans C:\PS1
@@ -1013,6 +1018,9 @@ FOR %%D IN (SOUFFLE VCCTL CHAIRGUN COMSOL OPENVSP CEMGEMS MATH GWBASIC MASM PASC
 REM (DDINSTAL : profils .DDP et pilotes d'exemple de Configuration des unites)
 IF NOT EXIST ..\BUILD\CDINST\DDINSTAL\NUL MD ..\BUILD\CDINST\DDINSTAL
 COPY ..\BUILD\CD\DDINSTAL\*.* ..\BUILD\CDINST\DDINSTAL > NUL
+REM (TM : repertoire et scripts d'exemple de Zero TeleMate, C:\TM)
+IF NOT EXIST ..\BUILD\CDINST\TM\NUL MD ..\BUILD\CDINST\TM
+COPY ..\BUILD\CD\TM\*.* ..\BUILD\CDINST\TM > NUL
 REM feuilles d'exemple de Zero 1-2-3 (C:\123)
 IF NOT EXIST ..\BUILD\CDINST\123\NUL MD ..\BUILD\CDINST\123
 COPY ..\BUILD\CD\123\*.* ..\BUILD\CDINST\123 > NUL

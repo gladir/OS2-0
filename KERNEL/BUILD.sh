@@ -771,6 +771,11 @@ Exemples CLEORIUM "$ROOT"/IMAGE/CLEORIUM/EXEMPLE.KDBX
 # programmes de la racine, portage du NES.PAS de DEV-COOLS) ; ROM de
 # demonstration originale IMAGE/NES/OS2DEMO.NES dans C:\NES
 Exemples NES "$ROOT"/IMAGE/NES/*.NES
+# Dossier Outils reseau : Zero TeleMate (TM.PAS, compile avec les programmes
+# de la racine, demande 214 : communication par modem et Telnet, ZMODEM,
+# YMODEM, XMODEM, Kermit, scripts TMScript) ; repertoire de numerotation
+# TM.FON et scripts d'exemple .SCR de IMAGE/TM dans C:\TM
+Exemples TM "$ROOT"/IMAGE/TM/*.*
 # Dossier Systeme OS2-Zero : Emulateur PS1 (PS1.PAS, compile avec les
 # programmes de la racine) ; demonstration originale IMAGE/PS1/OS2DEMO.EXE
 # et OS2DEMO.ISO (produites par TOOLS/MKPS1DEM.PAS, outil hote Free Pascal :

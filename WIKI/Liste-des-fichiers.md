@@ -443,6 +443,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Ce jeu, Lorenzo (dossier Jeux), est un jeu de plateformes à défilement horizontal aux règles du genre (course avec élan, saut plus haut quand on tient la touche, ennemis écrasés, carapaces qu'on pousse, blocs à surprise, tuyaux, mât d'arrivée, château et pont qui tombe) : Lorenzo, le plombier du Plombier, traverse 8 mondes de 4 niveaux originaux, au soleil, sous l'orage avec pluie et éclairs, dans les égouts, sous la mer, la nuit, en automne, sous la neige et dans les châteaux sur la lave. Tuyaux gris, crocodiles, rats, clés de plombier, champignon empoisonné ; démonstration qui finit le jeu, manette par GAMEPAD.DLL, mode <code>/TEST</code> (44 essais sur COM1).</td>
 		</tr>
 		<tr>
+			<td><b>LORENZOK.PAS</b></td>
+			<td>Ce jeu, Lorenzo Kart, le Grand Prix de la Pompe (dossier Jeux, LORENZOK.EXE), est une course de karts en pseudo-3D (sol projeté en perspective, karts modélisés en volumes) aux règles des jeux de karts du genre, dans l'univers de Lorenzo : 8 pilotes, 16 circuits originaux en 4 coupes et 4 arènes ; Grand Prix en 50, 100 ou 150 cc, contre-la-montre avec fantôme, course libre et bataille à bulles ; départ aux feux, pièces, blocs à surprise et 10 objets originaux, dérapage et mini-turbo, tremplins, chutes. Démonstration sans fin, son et musique en option (MDM.DLL), manette par GAMEPAD.DLL avec vibrations, mode <code>/TEST</code> (41 essais sur COM1).</td>
+		</tr>
+		<tr>
 			<td><b>SPACE.PAS</b></td>
 			<td>Ce jeu, ZeroSpace (dossier Jeux, SPACE.EXE), est un combat de vaisseaux vu de dessus dans une arène sans friction, dans le genre des combats spatiaux multijoueurs des années 1990 : huit vaisseaux (Falcon, Interceptor, Spectre, Titan, Guardian, Phantom, Destroyer, Sentinel), l'énergie qui sert à la fois de vie et de munitions, armes, équipements, capsules, sept modes de jeu, robots de cinq niveaux, et l'Étoile OS2-Zero de la mort au centre de la carte. Se joue seul contre les robots, ou en ligne par le Serveur de jeux d'OS2-Zero (2 à 6 joueurs par salon) ; manette par GAMEPAD.DLL, mode <code>/TEST</code> (61 essais sur COM1).</td>
 		</tr>
@@ -541,6 +545,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>TD.PAS</b></td>
 			<td>Zero Turbo Debugger (dossier Developer Kit du bureau, commande <code>TD [options] [programme [arguments]]</code>, <code>TD /TEST</code>) : débogueur en mode texte (80 × 25, plein écran ou fenêtre OS/2, souris) dans l'esprit de Turbo Debugger : menus ≡, Fichier, Édition, Vue, Exécuter, Arrêts, Données, Options, Fenêtre, Aide, menus locaux, fenêtres CPU (code désassemblé, registres, drapeaux, mémoire, pile), Module, Espions, Points d'arrêt, Pile, Journal, Variables, Coprocesseur, Historique, Inspecteurs, assembleur intégré ; débogage réel par le noyau (<code>DosExecPgm</code> en mode traçage, <code>KrnTaskCtl</code> 60 à 72), symboles des DLL et de la carte .MAP d'OS2PC (alias : <code>Main</code>) ; aide intégrée ; configuration <code>TD.CFG</code>. Voir <a href="Programmes-Developer-Kit#zero-turbo-debugger-tdpas">Zero Turbo Debugger</a>.</td>
+		</tr>
+		<tr>
+			<td><b>TM.PAS</b></td>
+			<td>Zero TeleMate (dossier Outils réseau du bureau, commande <code>TM [/T] [/O] [/N] [/D] [/F] [/=NOM] [/COMn] [/LOG] [/ASCII128] [/E] [script]</code>, <code>TM /?</code>, <code>TM /TEST</code>, demande 214) : logiciel de communication par <b>modem</b> (UART COM1 à COM4, COM2 par défaut, commandes Hayes) et par <b>Telnet</b> (TCPIP32) en mode texte, dans l'esprit de TeleMate 4.21, parti de l'ébauche TM.PAS du dépôt Corail : répertoire de numérotation TM.FON avec rappel, terminal ANSI-BBS, VT102, VT52, AVATAR, transferts <b>ZMODEM</b> (reprise, téléchargement automatique), YMODEM, YMODEM-G, XMODEM, XMODEM-1K, Telink, Modem7, <b>Kermit</b>, ASCII et protocoles externes, éditeur, visionneuse, tampon arrière, macros, scripts .SCR (TMScript), options TM.CFG ; le transfert tourne dans un fil, et la fenêtre de commandes (Alt+R : DIR et toute commande de CMD.EXE) reste utilisable pendant ce temps. Exemples TM.FON et .SCR dans C:\TM (<b>IMAGE/TM/</b>). Voir <a href="Programmes-Outils-réseau#outils-réseau--zero-telemate-tmpas-nouveau">Zero TeleMate</a>.</td>
 		</tr>
 		<tr>
 			<td><b>IMAGE/PASCAL/*.PAS</b></td>
