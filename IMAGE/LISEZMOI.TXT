@@ -8670,6 +8670,29 @@ recouvrements de Borland Pascal) ; PC.EXE (compilateur Pascal de
 MonsterBook, 88 unites) tourne dans une Fenetre DOS d'OS2-Zero. Les
 objets ne sont pas encore acceptes par la cible -CD.
 
+OS2PC : cible ARM pour Linux et le Raspberry Pi (nouveau, demande 213)
+----------------------------------------------------------------------
+OS2PC -CARM (aussi -CARMLINUX et -CRPI) compile un programme Pascal en
+executable ELF32 ARM pour Linux (ARMv6 + VFPv2, EABI) : il tourne sur
+tous les Raspberry Pi sous Raspberry Pi OS 32 bits, ou sous qemu-arm sur
+un PC Linux, sans aucune bibliotheque (appels systeme de Linux).
+  OS2PC -CARM BONJOUR.PAS BONJOUR          -> executable ARM BONJOUR
+Sur le Raspberry Pi : chmod +x BONJOUR puis ./BONJOUR (l'OS2PC de Linux
+rend le fichier executable lui-meme). Le programme passe par le meme
+compilateur et le meme runtime que -COS2LX ; le code x86 produit est
+traduit en code ARM, les reels sont calcules en double precision par la
+VFP et les fichiers, la date, les parametres, l'environnement et Exec
+passent par Linux. Pris en charge : le Pascal ordinaire (entiers, Int64,
+reels, chaines, AnsiString, tableaux, enregistrements, pointeurs, New et
+Dispose, procedures imbriquees, objets et classes, Try/Except), Write et
+ReadLn, fichiers texte, types et non types, Halt, ParamStr, ParamCount,
+les unites Dos, Strings et SysUtils, les erreurs d'execution (200, 201,
+205, 207, 216...). Refuses a la compilation avec un message : Crt,
+WinCrt, Graph, Graph3, MSGraph, Printer, Overlay, les fonctions External
+des DLL d'OS/2, les Library et l'assembleur privilegie du PC (IN, OUT,
+CLI...). OS2PC lui-meme se compile avec -CARM et tourne alors sur ARM.
+Voir la page Construction du wiki (OS2PC : Cible ARM).
+
 Pascal Developer : Ctrl+F9 qui ne faisait que compiler (corrige)
 ----------------------------------------------------------------
 Une demande recue pendant la compilation lancee par Ctrl+F9 (un autre

@@ -31,6 +31,8 @@ $W/os2pc -Q FICHIER.PAS $W/cd/NOM.EXE
 
 Les options de destination les plus courantes sont `-COS2` (par défaut, programme 32 bits d'OS2-Zero), `-COS2LX` (exécutable LX qui tourne aussi sur un OS/2 d'origine), `-CD` (programme MS-DOS 16 bits), `-COS2KRNL`, `-COS2LDR` et `-COS2BOOT` (noyau et amorce). Les commandes autonomes plus anciennes, écrites pour Turbo Pascal et Free Pascal, se compilent aussi seules sous MS-DOS, Windows ou Linux (voir la dernière section). Les noms des fichiers livrés sont en 8.3 et tous placés à la racine du CD-ROM (ISO 9660 niveau 1), sauf les exemples d'une application, rangés dans un répertoire à son nom.
 
+<b>Nouveau (demande 213, ARM).</b> `-CARM` (aussi `-CARMLINUX` et `-CRPI`) compile un programme Pascal en exécutable ELF32 ARM pour Linux, qui tourne sur un Raspberry Pi ou sous `qemu-arm`. Voir [OS2PC : Cible ARM](#os2pc--cible-arm-nouveau-demande-213).
+
 <b>Nouveau (Apple II).</b> `-CAPPLEIIROM` et `-CAPPLEIIBIN` compilent un source Pascal en code 6502 : la ROM de 12 Ko de l'émulateur Apple II (`APPS/APPLEROM.PAS` → `C:\APPLE2\OS2ZERO.ROM`) et des binaires de DOS 3.3 (`.BIN`). Voir [OS2PC : compilateur Pascal -> 6502 pour l'Apple II (R65)](#os2pc--compilateur-pascal---6502-pour-lapple-ii-r65-nouveau).
 
 ## Conventions
@@ -62,6 +64,7 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : lignes du source dans la carte -GD (nouveau)](#os2pc--lignes-du-source-dans-la-carte--gd-nouveau)
 - [OS2PC : affectation tronquée à la longueur d'un String[n] (corrigé)](#os2pc--affectation-tronquée-à-la-longueur-dun-stringn-corrigé)
 - [OS2PC : quatre défauts corrigés (variables initialisées, constructeur de tableau dynamique, fonction Char, With)](#os2pc--quatre-défauts-corrigés-variables-initialisées-constructeur-de-tableau-dynamique-fonction-char-with)
+- [OS2PC : Cible ARM (nouveau, demande 213)](#os2pc--cible-arm-nouveau-demande-213)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -75,6 +78,7 @@ Le compilateur <b>OS2PC.PAS</b> (« OS/2 Pascal Compiler », dossier <b>TOOLS</b
 	<tr><td><b>-COS2LDR</b></td><td>Image binaire brute 8086 chargée en 2000:0000, sans DOS (OS2LDR).</td></tr>
 	<tr><td><b>-COS2KRNL</b></td><td>Noyau 32 bits : image PE liée à 1 Mo, assembleur 80386 natif (IN/OUT, INT, LGDT, LIDT, MOV CRn, IRETD...), procédures <i>Interrupt</i>, accès direct à Mem/MemW/MemL/Port/PortW ; les fonctions utilisées par le runtime (WriteFile, CreateFileA...) sont les procédures Pascal du noyau, exportées sous le nom DOSCALLS.DLL.</td></tr>
 	<tr><td><b>-CC64ROM</b></td><td>Code 6502 natif (moteur M6, nouveau) : image de ROM faite de segments, ou programme <code>.PRG</code> du C64 ; sert à la ROM maison de l'<a href="Programmes-Système#émulateur-c64-appsc64pas">émulateur C64</a> (voir <a href="#os2pc--cible-6502-native--cc64rom-et-rom-maison-du-c64-nouveau">plus bas</a>). La cible <code>-CC64</code> de TPCW32 reste à côté, inchangée.</td></tr>
+	<tr><td><b>-CARM</b></td><td>Nouveau (demande 213) : exécutable ELF32 ARM pour Linux (Raspberry Pi, <code>qemu-arm</code>), ARMv6 + VFPv2, EABI ; aussi <code>-CARMLINUX</code> et <code>-CRPI</code>. Le code x86 du générateur est traduit en ARM et le runtime s'appuie sur les appels système de Linux (voir <a href="#os2pc--cible-arm-nouveau-demande-213">OS2PC : Cible ARM</a>).</td></tr>
 	<tr><td><b>-COS2</b></td><td>Destination par défaut : programme 32 bits pour OS/2-0 (CMD.EXE et les commandes), dont les importations sont liées par le noyau. Un source commençant par <code>Library</code> produit une DLL (clause <code>exports nom [Name 'externe'] [Index ordinal]</code>, jusqu'à 4095 exportations, base préférée fixée par <code>{$IMAGEBASE $00D00000}</code>, section <code>.reloc</code> produite pour que le noyau puisse la reloger ; une constante <code>Const NOM = 'texte';</code> ou entière peut aussi être exportée comme donnée) ; une fonction déclarée <code>External 'DLL' [Name 'nom']</code> est importée de cette DLL.</td></tr>
 </table>
 
@@ -683,6 +687,112 @@ Essais : <code>PC.EXE</code> compilé par OS2PC tourne dans la session DOS d'OS2
 Ce qui manque encore pour MonsterBook : un vrai <b>gestionnaire de recouvrements</b> (<code>{$O}</code> : segments chargés à la demande depuis un fichier <code>.OVR</code>) ; un code 8086 plus compact (même un programme de 14 lignes comme SHELLDOS atteint 834 Ko, toutes les routines atteintes depuis son interpréteur de commandes étant gardées) ; les <b>objets</b> (<code>Object</code>, méthodes, <code>Virtual</code>) dans la cible <code>-CD</code> ; <code>FreeList</code> existe mais le tas de la cible <code>-CD</code> garde sa propre liste de blocs libres (en paragraphes).
 
 Régression : les fichiers produits par l'ancien et le nouvel OS2PC ont été comparés : OS2BOOT, OS2LDR, le noyau, DOSCALLS.DLL, PMWIN.DLL, PMSHELL, TURBO, CMD, EXPLORER, ARCHITEC, WEBSRV, PYTHON3 (<code>-COS2LX</code>), AGENTIA, LUNAR, ASTEROID, BREAKOUT, CHECKERS et OS2PC.EXE (OS2PC compilé par lui-même) sont identiques octet pour octet. Les programmes DOS 16 bits (<code>-CD</code> : TESTVDM et les exemples de <code>IMAGE/PASCAL</code> et <code>IMAGE/QP</code>) grandissent de 16 octets (nouvelles variables de <code>System</code>) et donnent les mêmes sorties dans DOSBox (47 sur 48 identiques, le dernier n'affiche qu'un temps mesuré différent) ; 43PROCVA et 45COURBE, refusés jusqu'ici en <code>-CD</code> (routine passée en paramètre procédural), se compilent maintenant.
+
+## OS2PC : Cible ARM (nouveau, demande 213)
+
+<b>Nouveau (demande 213).</b> OS2PC n'avait aucune cible ARM. Il compile maintenant un programme Pascal en <b>exécutable ELF32 ARM pour Linux</b> : le fichier produit se lance directement sur un <b>Raspberry Pi</b> (Raspberry Pi OS 32 bits ; sur un système 64 bits, il faut un noyau qui accepte les programmes ARM 32 bits, à pages de 4 Ko) ou, sur un PC Linux, sous <code>qemu-arm</code>. C'est un exécutable statique : aucune bibliothèque, ni libc ni éditeur de liens, le programme appelle Linux directement (<code>svc #0</code>).
+
+<table>
+	<tr><th>Option</th><th>Description</th></tr>
+	<tr><td><b>-CARM</b></td><td>Programme ELF32 ARM (A32, EABI version 5, virgule flottante VFP) pour Linux : ARMv6 + VFPv2, donc tous les Raspberry Pi, du modèle 1 (ARM1176) au Pi 5. Symboles définis : <code>CPUARM</code> et <code>ARMLINUX</code> (pour <code>{$IFDEF ARMLINUX}</code>).</td></tr>
+	<tr><td><b>-CARMLINUX</b></td><td>Même chose que <code>-CARM</code>.</td></tr>
+	<tr><td><b>-CRPI</b></td><td>Même chose que <code>-CARM</code> (Raspberry Pi).</td></tr>
+</table>
+
+Exemple (OS2PC hôte sous Linux) :
+
+<pre>
+<b>os2pc -CARM BONJOUR.PAS bonjour</b>
+ELF ARM : 223636 octets de code, 113936 octets de donnees, entree 0004474C
+<b>file bonjour</b>
+bonjour: ELF 32-bit LSB executable, ARM, EABI5 version 1 (SYSV), statically linked, stripped
+<b>qemu-arm ./bonjour essai</b>
+Bonjour du Raspberry Pi !
+1 au carre = 1
+2 au carre = 4
+3 au carre = 9
+Racine de 2 = 1.414214, Sin(1) = 0.841471
+Parametres : 1 (essai)
+</pre>
+
+pour le programme :
+
+<pre>
+Program Bonjour;
+Var I : Integer; X : Real;
+Begin
+  WriteLn('Bonjour du Raspberry Pi !');
+  For I := 1 To 3 Do WriteLn(I, ' au carre = ', I * I);
+  X := Sqrt(2);
+  WriteLn('Racine de 2 = ', X:0:6, ', Sin(1) = ', Sin(1.0):0:6);
+  WriteLn('Parametres : ', ParamCount, ' (', ParamStr(1), ')');
+End.
+</pre>
+
+L'OS2PC hôte de Linux rend le fichier exécutable (droits 0755). Produit par l'OS2PC d'OS2-Zero, le fichier se copie sur le Raspberry Pi (FTP, SFTP, clé USB...) et s'y rend exécutable par <code>chmod +x bonjour</code>.
+
+### Comment c'est fait
+
+<ul>
+<li><b>Même compilateur, même runtime.</b> Le programme passe par l'analyseur, le générateur de code et le runtime de la cible <code>-COS2LX</code>, déjà éprouvés sur des centaines de programmes. Le générateur produit, comme toujours, des instructions 80386 sous forme de texte ; avec <code>-CARM</code>, chaque instruction est traduite en instructions ARM par un <b>traducteur x86 → ARM</b> écrit dans OS2PC (<code>ArmAssemble</code>, partie « CIBLE ARM » du source) au lieu d'être assemblée en x86. <code>-asm</code> montre toujours le texte x86 intermédiaire, et la carte <code>.map</code> les adresses ARM.</li>
+<li><b>Registres.</b> EDI → r0, ESI → r1, EBP → r2, EBX → r4, EDX → r5, ECX → r6, EAX → r7 (ainsi PUSHAD et POPAD deviennent un seul <code>stmdb</code>/<code>ldmia</code> de r0-r7), ESP → sp ; r3, r8, r9, r11, r12 et lr servent aux calculs intermédiaires ; r10 pointe la pile du coprocesseur.</li>
+<li><b>Convention d'appel</b> celle d'OS2PC : paramètres empilés de gauche à droite, nettoyés par l'appelant, résultat entier dans EAX (r7), Int64 dans EDX:EAX, réel dans ST(0). <code>CALL</code> empile l'adresse de retour comme un x86 (<code>add ip,pc,#4 ; str ip,[sp,#-4]! ; b</code>) et <code>RET n</code> devient <code>ldr pc,[sp],#4+n</code> : les procédures imbriquées, les méthodes virtuelles, les variables procédurales, <code>Try</code>/<code>Except</code> et <code>Raise</code> fonctionnent sans changement.</li>
+<li><b>Drapeaux.</b> Le traducteur retient quelle instruction a fixé les drapeaux (soustraction, addition, logique, décalage) pour choisir la bonne condition ARM (la retenue d'ARM est l'inverse de celle du x86 après une soustraction) ; une condition qu'il ne sait pas traduire est une erreur de compilation, jamais un saut faux.</li>
+<li><b>Divisions</b> par des sous-programmes (ARMv6 n'a pas de division) : division par zéro et débordement donnent l'erreur d'exécution 200 comme sur x86 ; multiplications 32 × 32 → 64 bits par <code>umull</code>/<code>smull</code>.</li>
+<li><b>Réels.</b> La pile du x87 est simulée en mémoire (8 octets par élément) et les calculs se font en <b>double précision VFP</b>. <code>Real</code>, <code>Double</code>, <code>Single</code>, <code>Comp</code> et <code>Extended</code> sont acceptés ; <code>Extended</code> garde son format de 10 octets en mémoire mais n'a que la précision et la plage d'un <code>Double</code> (15 à 16 chiffres, environ 1E-308 à 1E308). Sinus, cosinus, tangente, arc tangente, logarithmes et exponentielles sont écrits en Pascal (algorithmes de fdlibm et Cephes). Le mot de contrôle du runtime (<code>1332h</code>) est respecté : division par zéro (200), débordement (205) et opération invalide (207, racine d'un nombre négatif, Inf − Inf) arrêtent le programme comme sur x86 ; le mode d'arrondi de <code>FLDCW</code> passe à la VFP.</li>
+<li><b>Couche Linux.</b> Les API Win32 qu'appelle le runtime sont celles de la couche LX de <code>-COS2LX</code> (lignes <code>LX_RT_LINES</code>, écrites en Pascal sur les fonctions <code>Dos*</code>) ; pour l'ARM, ces fonctions <code>Dos*</code> sont réécrites en Pascal sur les <b>appels système de Linux</b> (lignes <code>ARL1_LINES</code> : <code>open</code>, <code>read</code>, <code>write</code>, <code>lseek</code>, <code>stat64</code>, <code>getdents64</code>, <code>mmap2</code>, <code>fork</code>, <code>execve</code>, <code>wait4</code>, <code>clock_gettime</code>, <code>rt_sigaction</code>...), avec quelques remplacements directs (<code>ARL2_LINES</code> : répertoire courant, chemin complet, création de processus).</li>
+<li><b>Fichier ELF</b> : en-tête ELF32 (<code>EM_ARM</code>, drapeaux EABI 5 + VFP), un segment de code R-X lié à <code>00010000h</code> (code à <code>00011000h</code>), un segment de données RW- à la page qui suit (les zéros de la fin ne sont pas écrits dans le fichier), <code>PT_GNU_STACK</code> (pile non exécutable) et les sections <code>.text</code>, <code>.data</code>, <code>.bss</code>, <code>.shstrtab</code> pour <code>objdump</code>. Point d'entrée <code>_ARMENTRY</code> : il lit <code>argc</code>, <code>argv</code> et l'environnement sur la pile de Linux, bâtit la ligne de commande et le bloc d'environnement du runtime, installe le gestionnaire des signaux, puis appelle le programme.</li>
+</ul>
+
+### Ce qui est pris en charge
+
+Le Pascal ordinaire de Turbo Pascal et le mode Free Pascal d'OS2PC : <code>Integer</code>, <code>LongInt</code>, <code>Word</code>, <code>Byte</code>, <code>ShortInt</code>, <code>Int64</code>, <code>Boolean</code>, <code>Char</code>, énumérés, intervalles, ensembles ; chaînes courtes et <code>String[n]</code>, <code>AnsiString</code> (<code>{$H+}</code>) ; tableaux (aussi ouverts et dynamiques), enregistrements (aussi à variantes), <code>With</code> ; pointeurs, <code>New</code>/<code>Dispose</code>, <code>GetMem</code>/<code>FreeMem</code> ; procédures imbriquées, paramètres <code>Var</code> et <code>Const</code>, variables procédurales ; <code>For</code>, <code>While</code>, <code>Repeat</code>, <code>Case</code>, <code>Break</code>, <code>Continue</code>, <code>Exit</code> ; objets (<code>Object</code>, méthodes virtuelles, constructeurs, destructeurs) et classes (<code>{$MODE OBJFPC}</code>), <code>Try</code>/<code>Except</code>/<code>Finally</code>, <code>Raise</code> ; <code>Write</code>/<code>WriteLn</code> (formats <code>:n:m</code>), <code>ReadLn</code> sur l'entrée standard, <code>Str</code>, <code>Val</code> ; fichiers <code>Text</code> (<code>Assign</code>, <code>Reset</code>, <code>Rewrite</code>, <code>Append</code>, <code>Eof</code>), fichiers typés (<code>Seek</code>, <code>FileSize</code>, <code>FilePos</code>) et non typés (<code>BlockRead</code>, <code>BlockWrite</code>), <code>Erase</code>, <code>Rename</code>, <code>MkDir</code>, <code>RmDir</code>, <code>ChDir</code>, <code>GetDir</code>, <code>IOResult</code> avec <code>{$I-}</code> ; <code>Halt(n)</code> (code de sortie pour le shell), <code>RunError</code>, <code>ParamStr</code>, <code>ParamCount</code> ; unité <code>Dos</code> (<code>FindFirst</code>/<code>FindNext</code>, <code>GetDate</code>, <code>GetTime</code>, <code>GetEnv</code>, <code>FSplit</code>, <code>FExpand</code>, <code>DiskFree</code>, <code>GetFTime</code>/<code>SetFTime</code>, <code>Exec</code> et <code>DosExitCode</code>) ; <code>SysUtils</code> et <code>Strings</code> tels qu'OS2PC les connaît ; l'assembleur intégré x86 32 bits (traduit comme le reste), avec <code>INT 80h</code> pour un appel système de Linux (numéro dans EAX, paramètres dans EBX, ECX, EDX, ESI, EDI, EBP, résultat dans EAX).
+
+Erreurs d'exécution : les numéros sont ceux du runtime x86 (« Runtime error 201 at $00038E9C » sur la sortie standard, code de sortie = numéro) ; une faute de mémoire (<code>SIGSEGV</code>, <code>SIGBUS</code>, <code>SIGILL</code>) donne 216, <code>SIGFPE</code> 200.
+
+### Ce qui n'est pas disponible
+
+Refusé à la compilation, avec un message clair (jamais du code faux en silence) :
+<ul>
+<li><code>Uses Crt</code>, <code>WinCrt</code>, <code>Graph</code>, <code>Graph3</code>, <code>MSGraph</code>, <code>WinGraph</code>, <code>Turbo3</code>, <code>Printer</code>, <code>WinPrn</code>, <code>Overlay</code> : « cible ARM (Linux) : l'unite CRT n'est pas disponible (ecran, clavier, graphisme ou imprimante du PC) » ;</li>
+<li>les fonctions <code>External 'DLL'</code> (API d'OS/2, Presentation Manager...) : « cible ARM (Linux) : fonction External 'WinAlarm' (PMWIN.DLL) : les DLL d'OS/2 ne sont pas disponibles sous Linux » ;</li>
+<li><code>Library</code> (DLL) : seulement des programmes ;</li>
+<li>dans l'assembleur intégré : instructions privilégiées ou propres au PC (<code>IN</code>, <code>OUT</code>, <code>CLI</code>, <code>STI</code>, <code>HLT</code>, <code>LGDT</code>, registres de segment...), octets <code>DB</code>/<code>DW</code>/<code>DD</code> de code, <code>ADC</code>/<code>SBB</code> sur 8 ou 16 bits : « cible ARM : instruction privilegiee du x86, non disponible sur ARM (Linux) : OUT 96,AL ».</li>
+</ul>
+
+Différences à connaître :
+<ul>
+<li>réels en double précision : 15 à 16 chiffres significatifs ; au-delà, les chiffres de <code>WriteLn(X)</code> (format scientifique à 20 chiffres) ne sont pas ceux du x87 ;</li>
+<li>une API Win32 du runtime sans équivalent sous Linux (console en mode fenêtre, fils d'exécution <code>BeginThread</code>, <code>LoadLibrary</code>...) est signalée par un avertissement à la compilation ; si le programme l'appelle, il s'arrête avec « OS2PC (ARM) : API absente : nom » (code 255) ;</li>
+<li>chemins : la lettre de lecteur est retirée, <code>\</code> devient <code>/</code>, <code>CON</code> et <code>NUL</code> deviennent <code>/dev/tty</code> et <code>/dev/null</code> ; les noms de fichiers de Linux distinguent les majuscules (<code>FindFirst</code>, lui, compare sans tenir compte de la casse, et <code>*.*</code> vaut <code>*</code>) ;</li>
+<li><code>Exec(programme, paramètres)</code> passe par <code>/bin/sh -c</code> ; heures locales d'après <code>/etc/localtime</code> ;</li>
+<li><code>Port[]</code> et <code>Mem[]</code> suivent l'émulation du runtime de <code>-COS2</code> (ports ignorés, mémoire vidéo lue à 0) ;</li>
+<li><code>Eof</code> sur l'entrée standard voit la fin d'un fichier redirigé (<code>&lt; donnees.txt</code>), mais d'un tuyau (<code>|</code>) seulement après une lecture vide, comme le runtime x86 ;</li>
+<li>comme pour <code>-COS2</code>, le runtime garde une seule recherche <code>FindFirst</code>/<code>FindNext</code> à la fois : une recherche lancée dans une boucle de recherche (parcours récursif des répertoires) termine celle du dessus ;</li>
+<li><code>Try</code>/<code>Except</code> attrape les exceptions logicielles (<code>Raise</code>), pas les fautes du processeur (elles arrêtent le programme avec 216 ou 200) ;</li>
+<li>le code n'est pas optimisé pour l'ARM (une instruction x86 donne une à six instructions ARM) et un programme contient tout le runtime : environ 220 Ko de code pour « Bonjour ».</li>
+</ul>
+
+### Essais
+
+Commandes du dépôt : TREE, ATTRIB, FIND, SORT, ASM68, ASMZ80 et DISZ80 se compilent telles quelles avec <code>-CARM</code> (SORT, FIND et ATTRIB essayés sous <code>qemu-arm</code>) ; XCOPY, MORE et COMP sont refusées (<code>Uses Crt</code>), WC et GREP aussi (fonctions <code>External</code> de DOSCALLS).
+
+Programmes d'essai compilés par <code>os2pc -CARM</code>, lancés sous <code>qemu-arm</code> (processeur par défaut et <code>-cpu arm1176</code>, celui du Raspberry Pi 1), et dont la sortie a été comparée avec celle du même source compilé par Free Pascal (<code>fpc -Mtp</code>) sur le PC :
+<table>
+	<tr><th>Essai</th><th>Contenu</th><th>Résultat</th></tr>
+	<tr><td>ARMTEST1</td><td>entiers (Div, Mod, décalages, débordements de Word et Byte), Int64 (Fib(90), 20!), booléens, caractères, Case, énumérés, boucles, ensembles</td><td>sortie identique</td></tr>
+	<tr><td>ARMTEST2</td><td>chaînes (Copy, Pos, Delete, Insert, Str, Val, comparaisons, formats), tableaux, tri, tableaux ouverts, Move, enregistrements, liste chaînée avec New/Dispose, GetMem, procédures imbriquées sur trois niveaux</td><td>sortie identique</td></tr>
+	<tr><td>ARMTEST3</td><td>réels : opérations, Sqrt, Sin, Cos, ArcTan, Exp, Ln, Pi, Trunc, Round, Int, Frac, Single, Str et Val de réels</td><td>sortie identique</td></tr>
+	<tr><td>ARMTEST4</td><td>fichiers texte (Rewrite, Append, ReadLn de nombres), fichier typé (Seek, FileSize, mise à jour), BlockRead, FindFirst, GetDate, GetEnv, Erase, Rename, MkDir, RmDir, IOResult, ParamStr avec un paramètre entre guillemets, Halt(3)</td><td>sortie et code de sortie (3) identiques</td></tr>
+	<tr><td>ARMTEST5</td><td>objets à méthodes virtuelles, variables procédurales, ReadLn sur l'entrée standard, Int64, FSplit, GetTime, <code>Exec('/bin/sh', ...)</code> et DosExitCode (5)</td><td>identique, sauf les 17e à 20e chiffres de <code>WriteLn(-123.456)</code> (double précision)</td></tr>
+	<tr><td>ARMTEST6</td><td>erreurs d'exécution : division entière par zéro, pointeur Nil, indice hors limites, 1/0.0, Sqrt(-1), fichier absent, RunError(123), 1E300 × 1E300, Ln(0), Halt(42)</td><td>200, 216, 201, 200, 207, 2, 123, 205, 200 et 42, comme le runtime x86</td></tr>
+	<tr><td>ARMTEST7</td><td>mode Free Pascal : classes, méthodes abstraites et Override, AnsiString de 300 caractères, UpperCase, IntToStr, Trim, StrToInt, FloatToStr, Try/Except/Finally, Raise</td><td>sortie identique</td></tr>
+	<tr><td>ARMTEST8</td><td>ChDir, GetDir, MkDir, RmDir, FExpand, DiskFree, PackTime, SetFTime/GetFTime (date d'un fichier relue), unité Strings (StrPCopy, StrCat, StrPas, StrLen, StrComp), Comp</td><td>sortie identique</td></tr>
+</table>
+
+<b>OS2PC lui-même</b> (87 000 lignes) se compile avec <code>-CARM</code> : le compilateur tourne alors sur ARM (essayé sous <code>qemu-arm</code>) et produit, à partir des mêmes sources, les mêmes fichiers que l'OS2PC du PC, octet pour octet : BONJOUR (<code>-COS2</code>, et <code>-CARM</code> : l'OS2PC ARM sait produire des programmes ARM), XCOPY, TURBO, 123, PINBALL, ASM68 et SQLCMD. WORDIUM diffère d'une adresse de chaîne : comme l'OS2PC natif d'OS2-Zero, un OS2PC compilé par OS2PC compare ses chaînes jusqu'au premier <code>#0</code> et réunit la constante <code>'WorDium'#0</code> à <code>'WorDium'</code>. CMD ne passe pas : une ligne de CMD.PAS a 961 caractères, et un OS2PC compilé par OS2PC lit des lignes de 255 caractères au plus (même limite que l'OS2PC natif, voir plus haut).
+
+Régression : les autres cibles ne changent pas. CMD, PMSHELL, TURBO et XCOPY (<code>-COS2</code>), BONJOUR et PYTHON3 (<code>-COS2LX</code>) produits par l'ancien et le nouvel OS2PC sont identiques octet pour octet, ainsi que OS2PC.EXE (le nouveau source compilé pour OS2-Zero par l'ancien et par le nouvel OS2PC).
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 

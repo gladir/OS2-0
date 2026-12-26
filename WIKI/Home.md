@@ -24,7 +24,7 @@ Ce wiki reprend la documentation du dépôt, partie par partie, avec les capture
 **Démarrer**
 
 - [Installation](Installation) : essayer le CD-ROM en direct, installer OS2-Zero sur un disque dur.
-- [Construction](Construction) : construire les images ISO, le compilateur OS2PC et ses options, les programmes compressés.
+- [Construction](Construction) : construire les images ISO, le compilateur OS2PC et ses options (dont la cible ARM pour Linux et le Raspberry Pi), les programmes compressés.
 
 **Architecture du système**
 

@@ -36,6 +36,21 @@
                DOSCALLS.DLL, par ordinal. Les API de style Win32 du
                runtime sont ecrites en Pascal sur l API Dos* (couche
                LX_RT_LINES, inseree apres Program/Uses ; symbole OS2LX).
+    -CARM      (demande 213 ; aussi -CARMLINUX et -CRPI) programme
+               ELF32 ARM pour Linux (Raspberry Pi, qemu-arm) : ARMv6 +
+               VFPv2, EABI version 5, executable statique sans
+               bibliotheque (appels systeme par svc #0). Le programme
+               passe par le meme generateur et le meme runtime que
+               -COS2LX ; ArmAssemble traduit chaque instruction x86 du
+               generateur en instructions ARM (registres x86 dans
+               r0-r7, pile x87 en memoire sur r10, reels en double
+               precision VFP) ; les API Win32 du runtime viennent de
+               LX_RT_LINES, dont les fonctions Dos* (Lxd...) sont
+               ecrites sur les appels systeme de Linux (ARL1_LINES),
+               avec quelques remplacements ARW_ (ARL2_LINES). Symboles
+               CPUARM et ARMLINUX. Crt, Graph, Printer, Overlay, les
+               External de DLL et les Library sont refuses a la
+               compilation (voir CIBLE ARM plus bas et WriteArmElfFile).
 
   Les autres destinations de TPCW32 (Win32, DOS 16 bits, Z80,
   6502, 6809, 68000, Cray-1...) sont conservees.
@@ -75,7 +90,14 @@ Program OS2PC;
   sans tenir compte de la casse (HostPath ; sources DOS de Borland Pascal
   ecrits DEF.INC, Def.Inc ou def.inc pour le meme fichier) }
 {$IFDEF UNIX}
-Uses Dos;
+Uses Dos, BaseUnix;
+{$ENDIF}
+{ OS2PC natif d'OS2-Zero (DosAllocMem, memoire partagee de Pascal
+  Developer) ; pas quand OS2PC est lui-meme compile pour -CARM }
+{$IFDEF OS2PC}
+{$IFNDEF ARMLINUX}
+{$DEFINE OS2PCNAT}
+{$ENDIF}
 {$ENDIF}
 {$I-}
 {$R-}  { comme la construction FPC (sans -Cr) : OS2PC verifie les bornes par defaut }
@@ -2443,6 +2465,1450 @@ Const
     '  LxrExcPtr[1] := PContext;',
     '  LXW_LxXcpt := LongInt(@LxrExcPtr[0]);',
     'End;');
+  { Cible -CARM (demande 213) : couche Linux ARM, en Pascal. ARL1 est
+    lue avant la couche LX_RT_LINES (dont les lignes External 'DOSCALLS'
+    sont sautees) : elle definit les fonctions Lxd... sur les appels
+    systeme de Linux ; ARL2 est lue apres (demarrage, fonctions ARW_Nom
+    qui remplacent LXW_Nom). Voir ArmLxLine et ArmAssemble. }
+  ARL1_COUNT = 1260;
+  ARL1_LINES : Array[1..ARL1_COUNT] Of String[150] = (
+    '{ ------------------------------------------------------------------',
+    '  Couche Linux ARM d''OS2PC (cible -CARM), premiere partie',
+    '  ------------------------------------------------------------------',
+    '  Le runtime d''OS2PC appelle des API de style Win32 ; la couche',
+    '  LX_RT_LINES (cible -COS2LX) les ecrit en Pascal sur l''API Dos*',
+    '  d''OS/2 (fonctions Lxd...). Pour la cible ARM, les fonctions Lxd...',
+    '  sont ecrites ici sur les appels systeme de Linux (EABI : numero',
+    '  dans r7, svc #0 ; ecrit INT 80h dans le code x86 que traduit OS2PC).',
+    '  Codes d''erreur rendus : ceux d''OS/2 (2 fichier absent, 3 chemin',
+    '  absent, 5 acces refuse...). Heure locale : fichier /etc/localtime.',
+    '  ------------------------------------------------------------------ }',
+    'Type',
+    '  ArlPL = ^LongInt;',
+    '  ArlPW = ^Word;',
+    '  ArlPB = ^Byte;',
+    '  ArlPD = ^Double;',
+    '',
+    'Var',
+    '  ArlArgc, ArlArgv, ArlEnvp : LongInt;',
+    '  ArlCmd : Array[0..4095] Of Char;',
+    '  ArlEnvBlk : LongInt;',
+    '  ArlNa, ArlNb : Array[0..1023] Of Char;',
+    '  ArlSt : Array[0..31] Of LongInt;',
+    '  ArlPib : Array[0..7] Of LongInt;',
+    '  ArlTib : Array[0..7] Of LongInt;',
+    '  ArlTib2 : Array[0..3] Of LongInt;',
+    '  ArlTzOff : LongInt;',
+    '  ArlTio : Array[0..31] Of LongInt;',
+    '  ArlFdFd, ArlFdPos, ArlFdLen, ArlFdAttr : Array[0..7] Of LongInt;',
+    '  ArlFdBuf : Array[0..16383] Of Byte;',
+    '  ArlFdDir, ArlFdPat : Array[0..2047] Of Char;',
+    '  ArlFdInit : Boolean;',
+    '  ArlFb : Array[0..1023] Of Char;',
+    '',
+    '{ appel systeme Linux : numero Nr, arguments r0..r4 (r5 = 0) ;',
+    '  resultat : valeur rendue, ou -errno }',
+    'Function ArlSys(Nr, P1, P2, P3, P4, P5 : LongInt) : LongInt;',
+    'Var R : LongInt;',
+    'Begin',
+    '  R := 0;',
+    '  asm',
+    '    push ebx',
+    '    push esi',
+    '    push edi',
+    '    mov eax,Nr',
+    '    mov ebx,P1',
+    '    mov ecx,P2',
+    '    mov edx,P3',
+    '    mov esi,P4',
+    '    mov edi,P5',
+    '    push ebp',
+    '    xor ebp,ebp',
+    '    int 80h',
+    '    pop ebp',
+    '    pop edi',
+    '    pop esi',
+    '    pop ebx',
+    '    mov R,eax',
+    '  end;',
+    '  ArlSys := R;',
+    'End;',
+    '',
+    'Function ArlGL(A : LongInt) : LongInt;',
+    'Begin',
+    '  ArlGL := ArlPL(Pointer(A))^;',
+    'End;',
+    '',
+    'Procedure ArlSL(A, V : LongInt);',
+    'Begin',
+    '  If A <> 0 Then ArlPL(Pointer(A))^ := V;',
+    'End;',
+    '',
+    'Function ArlGB(A : LongInt) : LongInt;',
+    'Begin',
+    '  ArlGB := ArlPB(Pointer(A))^;',
+    'End;',
+    '',
+    'Procedure ArlSB(A, V : LongInt);',
+    'Begin',
+    '  ArlPB(Pointer(A))^ := V And $FF;',
+    'End;',
+    '',
+    'Function ArlGW(A : LongInt) : LongInt;',
+    'Begin',
+    '  ArlGW := ArlPW(Pointer(A))^;',
+    'End;',
+    '',
+    'Procedure ArlSW(A, V : LongInt);',
+    'Begin',
+    '  ArlPW(Pointer(A))^ := V And $FFFF;',
+    'End;',
+    '',
+    'Function ArlLen(P : LongInt) : LongInt;',
+    'Var N : LongInt;',
+    'Begin',
+    '  N := 0;',
+    '  If P <> 0 Then',
+    '    While ArlGB(P + N) <> 0 Do Inc(N);',
+    '  ArlLen := N;',
+    'End;',
+    '',
+    'Function ArlUp(C : LongInt) : LongInt;',
+    'Begin',
+    '  If (C >= 97) And (C <= 122) Then C := C - 32;',
+    '  ArlUp := C;',
+    'End;',
+    '',
+    'Procedure ArlZero(P, N : LongInt);',
+    'Var K : LongInt;',
+    'Begin',
+    '  For K := 0 To N - 1 Do ArlSB(P + K, 0);',
+    'End;',
+    '',
+    '{ -errno de Linux -> code d''erreur d''OS/2 }',
+    'Function ArlErr(R : LongInt) : LongInt;',
+    'Var E : LongInt;',
+    'Begin',
+    '  E := -R;',
+    '  If E = 2 Then ArlErr := 2',
+    '  Else If E = 9 Then ArlErr := 6',
+    '  Else If E = 17 Then ArlErr := 80',
+    '  Else If E = 20 Then ArlErr := 3',
+    '  Else If E = 24 Then ArlErr := 4',
+    '  Else If E = 28 Then ArlErr := 112',
+    '  Else If E = 18 Then ArlErr := 17',
+    '  Else If E = 36 Then ArlErr := 206',
+    '  Else ArlErr := 5;',
+    'End;',
+    '',
+    'Function ArlRc(R : LongInt) : LongInt;',
+    'Begin',
+    '  If R < 0 Then ArlRc := ArlErr(R) Else ArlRc := 0;',
+    'End;',
+    '',
+    '{ nom de fichier d''OS/2 -> chemin Linux (X: retire, \ -> /, CON, NUL) }',
+    'Function ArlPath(P, Which : LongInt) : LongInt;',
+    'Var B, K, J, N : LongInt;',
+    'Begin',
+    '  If Which = 0 Then B := LongInt(@ArlNa[0]) Else B := LongInt(@ArlNb[0]);',
+    '  K := 0; J := 0;',
+    '  If P <> 0 Then',
+    '  Begin',
+    '    N := ArlLen(P);',
+    '    If (N >= 2) And (ArlGB(P + 1) = 58) Then K := 2;',
+    '    If (N - K = 3) And (ArlUp(ArlGB(P + K)) = 67) And (ArlUp(ArlGB(P + K + 1)) = 79) And',
+    '       (ArlUp(ArlGB(P + K + 2)) = 78) Then',
+    '    Begin',
+    '      ArlSB(B, 47); ArlSB(B + 1, 100); ArlSB(B + 2, 101); ArlSB(B + 3, 118);',
+    '      ArlSB(B + 4, 47); ArlSB(B + 5, 116); ArlSB(B + 6, 116); ArlSB(B + 7, 121);',
+    '      ArlSB(B + 8, 0);',
+    '      ArlPath := B;',
+    '      Exit;',
+    '    End;',
+    '    If (N - K = 3) And (ArlUp(ArlGB(P + K)) = 78) And (ArlUp(ArlGB(P + K + 1)) = 85) And',
+    '       (ArlUp(ArlGB(P + K + 2)) = 76) Then',
+    '    Begin',
+    '      ArlSB(B, 47); ArlSB(B + 1, 100); ArlSB(B + 2, 101); ArlSB(B + 3, 118);',
+    '      ArlSB(B + 4, 47); ArlSB(B + 5, 110); ArlSB(B + 6, 117); ArlSB(B + 7, 108);',
+    '      ArlSB(B + 8, 108); ArlSB(B + 9, 0);',
+    '      ArlPath := B;',
+    '      Exit;',
+    '    End;',
+    '    While (K < N) And (J < 1020) Do',
+    '    Begin',
+    '      If ArlGB(P + K) = 92 Then ArlSB(B + J, 47) Else ArlSB(B + J, ArlGB(P + K));',
+    '      Inc(K); Inc(J);',
+    '    End;',
+    '  End;',
+    '  If J = 0 Then Begin ArlSB(B, 46); J := 1; End;',
+    '  ArlSB(B + J, 0);',
+    '  ArlPath := B;',
+    'End;',
+    '',
+    '{ ---------------------------- dates -------------------------------- }',
+    '',
+    'Function ArlBE(P : LongInt) : LongInt;',
+    'Begin',
+    '  ArlBE := (ArlGB(P) Shl 24) Or (ArlGB(P + 1) Shl 16) Or (ArlGB(P + 2) Shl 8) Or ArlGB(P + 3);',
+    'End;',
+    '',
+    '{ decalage de l''heure locale (secondes) : /etc/localtime (TZif) }',
+    'Procedure ArlTzInit(Now : LongInt);',
+    'Var Fd, N, B, TimeCnt, TypeCnt, K, Idx, PT, PI, PTT : LongInt;',
+    'Begin',
+    '  ArlTzOff := 0;',
+    '  B := LongInt(@ArlFdBuf[0]);',
+    '  ArlNa[0] := ''/''; ArlNa[1] := ''e''; ArlNa[2] := ''t''; ArlNa[3] := ''c''; ArlNa[4] := ''/'';',
+    '  ArlNa[5] := ''l''; ArlNa[6] := ''o''; ArlNa[7] := ''c''; ArlNa[8] := ''a''; ArlNa[9] := ''l'';',
+    '  ArlNa[10] := ''t''; ArlNa[11] := ''i''; ArlNa[12] := ''m''; ArlNa[13] := ''e''; ArlNa[14] := #0;',
+    '  Fd := ArlSys(5, LongInt(@ArlNa[0]), $20000, 0, 0, 0);',
+    '  If Fd < 0 Then Exit;',
+    '  N := ArlSys(3, Fd, B, 16384, 0, 0);',
+    '  ArlSys(6, Fd, 0, 0, 0, 0);',
+    '  If N < 44 Then Exit;',
+    '  If (ArlGB(B) <> 84) Or (ArlGB(B + 1) <> 90) Or (ArlGB(B + 2) <> 105) Or (ArlGB(B + 3) <> 102) Then Exit;',
+    '  TimeCnt := ArlBE(B + 32);',
+    '  TypeCnt := ArlBE(B + 36);',
+    '  PT := B + 44;',
+    '  PI := PT + 4 * TimeCnt;',
+    '  PTT := PI + TimeCnt;',
+    '  If (TypeCnt <= 0) Or (PTT + 6 * TypeCnt > B + N) Then Exit;',
+    '  Idx := 0;',
+    '  For K := 0 To TimeCnt - 1 Do',
+    '    If ArlBE(PT + 4 * K) <= Now Then Idx := ArlGB(PI + K);',
+    '  If Idx >= TypeCnt Then Idx := 0;',
+    '  ArlTzOff := ArlBE(PTT + 6 * Idx);',
+    'End;',
+    '',
+    '{ jours depuis le 1er janvier 1970 -> annee, mois, jour }',
+    'Procedure ArlCivil(Days : LongInt; Var Y, M, D : LongInt);',
+    'Var Z, Era, Doe, Yoe, Doy, Mp : LongInt;',
+    'Begin',
+    '  Z := Days + 719468;',
+    '  If Z >= 0 Then Era := Z Div 146097 Else Era := (Z - 146096) Div 146097;',
+    '  Doe := Z - Era * 146097;',
+    '  Yoe := (Doe - Doe Div 1460 + Doe Div 36524 - Doe Div 146096) Div 365;',
+    '  Y := Yoe + Era * 400;',
+    '  Doy := Doe - (365 * Yoe + Yoe Div 4 - Yoe Div 100);',
+    '  Mp := (5 * Doy + 2) Div 153;',
+    '  D := Doy - (153 * Mp + 2) Div 5 + 1;',
+    '  If Mp < 10 Then M := Mp + 3 Else M := Mp - 9;',
+    '  If M <= 2 Then Inc(Y);',
+    'End;',
+    '',
+    'Function ArlDays(Y, M, D : LongInt) : LongInt;',
+    'Var A, Era, Yoe, Doy, Doe : LongInt;',
+    'Begin',
+    '  If M <= 2 Then Y := Y - 1;',
+    '  Era := Y Div 400;',
+    '  Yoe := Y - Era * 400;',
+    '  If M > 2 Then A := M - 3 Else A := M + 9;',
+    '  Doy := (153 * A + 2) Div 5 + D - 1;',
+    '  Doe := Yoe * 365 + Yoe Div 4 - Yoe Div 100 + Doy;',
+    '  ArlDays := Era * 146097 + Doe - 719468;',
+    'End;',
+    '',
+    '{ temps Unix (UTC) -> FDATE et FTIME d''OS/2, heure locale }',
+    'Procedure ArlFDate(T, PDate, PTime : LongInt);',
+    'Var Dy, S, Y, M, D : LongInt;',
+    'Begin',
+    '  T := T + ArlTzOff;',
+    '  If T < 315532800 Then T := 315532800;',
+    '  Dy := T Div 86400;',
+    '  S := T - Dy * 86400;',
+    '  ArlCivil(Dy, Y, M, D);',
+    '  If Y > 2107 Then Y := 2107;',
+    '  ArlSW(PDate, ((Y - 1980) Shl 9) Or (M Shl 5) Or D);',
+    '  ArlSW(PTime, ((S Div 3600) Shl 11) Or (((S Div 60) Mod 60) Shl 5) Or ((S Mod 60) Div 2));',
+    'End;',
+    '',
+    'Function ArlFTime(FD, FT : LongInt) : LongInt;',
+    'Begin',
+    '  ArlFTime := ArlDays(1980 + ((FD Shr 9) And $7F), (FD Shr 5) And 15, FD And 31) * 86400 +',
+    '    ((FT Shr 11) And 31) * 3600 + ((FT Shr 5) And 63) * 60 + (FT And 31) * 2 - ArlTzOff;',
+    'End;',
+    '',
+    '{ ArlSt (stat64) -> FILESTATUS3 ; Hid : nom commencant par un point }',
+    'Procedure ArlFs3(PBuf : LongInt; Hid : Boolean);',
+    'Var A, Mode : LongInt;',
+    'Begin',
+    '  ArlZero(PBuf, 24);',
+    '  ArlFDate(ArlSt[20], PBuf, PBuf + 2);',
+    '  ArlFDate(ArlSt[18], PBuf + 4, PBuf + 6);',
+    '  ArlFDate(ArlSt[20], PBuf + 8, PBuf + 10);',
+    '  Mode := ArlSt[4];',
+    '  If (Mode And $F000) = $4000 Then A := $10',
+    '  Else',
+    '  Begin',
+    '    A := $20;',
+    '    If ArlSt[13] <> 0 Then ArlSL(PBuf + 12, $7FFFFFFF) Else ArlSL(PBuf + 12, ArlSt[12]);',
+    '    ArlSL(PBuf + 16, (ArlGL(PBuf + 12) + 4095) And Not 4095);',
+    '  End;',
+    '  If (Mode And $80) = 0 Then A := A Or 1;',
+    '  If Hid Then A := A Or 2;',
+    '  ArlSL(PBuf + 20, A);',
+    'End;',
+    '',
+    'Function ArlHidden(P : LongInt) : Boolean;',
+    'Var K, L : LongInt;',
+    'Begin',
+    '  L := ArlLen(P);',
+    '  K := L;',
+    '  While (K > 0) And (ArlGB(P + K - 1) <> 47) Do Dec(K);',
+    '  ArlHidden := (K < L) And (ArlGB(P + K) = 46) And Not ((L - K = 1) Or',
+    '    ((L - K = 2) And (ArlGB(P + K + 1) = 46)));',
+    'End;',
+    '',
+    '{ ------------------------ API Dos* sur Linux ----------------------- }',
+    '',
+    'Function LxdExit(Action, Code : LongInt) : LongInt;',
+    'Begin',
+    '  ArlSys(248, Code, 0, 0, 0, 0);',
+    '  LxdExit := 0;',
+    'End;',
+    '',
+    'Function LxdWrite(H, Buf, Cnt, PAct : LongInt) : LongInt;',
+    'Var Done, R : LongInt;',
+    'Begin',
+    '  Done := 0; R := 0;',
+    '  While Done < Cnt Do',
+    '  Begin',
+    '    R := ArlSys(4, H, Buf + Done, Cnt - Done, 0, 0);',
+    '    If R = -4 Then Continue;',
+    '    If R <= 0 Then Break;',
+    '    Done := Done + R;',
+    '  End;',
+    '  ArlSL(PAct, Done);',
+    '  If R < 0 Then LxdWrite := ArlErr(R) Else LxdWrite := 0;',
+    'End;',
+    '',
+    'Function LxdRead(H, Buf, Cnt, PAct : LongInt) : LongInt;',
+    'Var R, K : LongInt;',
+    'Begin',
+    '  If (H = 0) And (Cnt > 0) Then',
+    '  Begin',
+    '    { entree standard : une ligne a la fois, meme d un tuyau ou d un',
+    '      fichier (ReadLn du runtime lit 255 octets et garde tout) }',
+    '    K := 0;',
+    '    Repeat',
+    '      Repeat',
+    '        R := ArlSys(3, 0, Buf + K, 1, 0, 0);',
+    '      Until R <> -4;',
+    '      If R = 1 Then K := K + 1;',
+    '    Until (R <> 1) Or (K >= Cnt) Or (ArlGB(Buf + K - 1) = 10);',
+    '    If (R < 0) And (K = 0) Then',
+    '    Begin',
+    '      ArlSL(PAct, 0);',
+    '      If R = -32 Then LxdRead := 109 Else LxdRead := ArlErr(R);',
+    '      Exit;',
+    '    End;',
+    '    ArlSL(PAct, K);',
+    '    LxdRead := 0;',
+    '    Exit;',
+    '  End;',
+    '  Repeat',
+    '    R := ArlSys(3, H, Buf, Cnt, 0, 0);',
+    '  Until R <> -4;',
+    '  If R < 0 Then',
+    '  Begin',
+    '    ArlSL(PAct, 0);',
+    '    If R = -32 Then LxdRead := 109 Else LxdRead := ArlErr(R);',
+    '  End',
+    '  Else',
+    '  Begin',
+    '    ArlSL(PAct, R);',
+    '    LxdRead := 0;',
+    '  End;',
+    'End;',
+    '',
+    'Function LxdOpen(PName, PH, PAction, Cb, Attr, OFlags, OMode, PEa : LongInt) : LongInt;',
+    'Var P, M, Fd, Perm : LongInt;',
+    'Begin',
+    '  P := ArlPath(PName, 0);',
+    '  M := OMode And 3;',
+    '  If M = 3 Then M := 2;',
+    '  M := M Or $20000;',
+    '  Fd := ArlSys(5, P, M, 0, 0, 0);',
+    '  If Fd >= 0 Then',
+    '  Begin',
+    '    If (ArlSys(197, Fd, LongInt(@ArlSt[0]), 0, 0, 0) = 0) And ((ArlSt[4] And $F000) = $4000) Then',
+    '    Begin',
+    '      ArlSys(6, Fd, 0, 0, 0, 0);',
+    '      LxdOpen := 5;',
+    '      Exit;',
+    '    End;',
+    '    If (OFlags And 15) = 0 Then',
+    '    Begin',
+    '      ArlSys(6, Fd, 0, 0, 0, 0);',
+    '      LxdOpen := 110;',
+    '      Exit;',
+    '    End;',
+    '    If (OFlags And 15) = 2 Then',
+    '    Begin',
+    '      ArlSys(93, Fd, 0, 0, 0, 0);',
+    '      ArlSL(PAction, 3);',
+    '    End',
+    '    Else ArlSL(PAction, 1);',
+    '    ArlSL(PH, Fd);',
+    '    LxdOpen := 0;',
+    '    Exit;',
+    '  End;',
+    '  If (Fd = -2) And ((OFlags And $F0) = $10) Then',
+    '  Begin',
+    '    If (Attr And 1) <> 0 Then Perm := 292 Else Perm := 438;',
+    '    Fd := ArlSys(5, P, M Or $C0, Perm, 0, 0);',
+    '    If Fd >= 0 Then',
+    '    Begin',
+    '      ArlSL(PH, Fd);',
+    '      ArlSL(PAction, 2);',
+    '      LxdOpen := 0;',
+    '      Exit;',
+    '    End;',
+    '  End;',
+    '  If (Fd = -2) Or (Fd = -17) Then LxdOpen := 110 Else LxdOpen := ArlErr(Fd);',
+    'End;',
+    '',
+    'Function LxdClose(H : LongInt) : LongInt;',
+    'Begin',
+    '  LxdClose := ArlRc(ArlSys(6, H, 0, 0, 0, 0));',
+    'End;',
+    '',
+    'Function LxdSetFilePtr(H, Ib, Method, PAct : LongInt) : LongInt;',
+    'Var R : LongInt;',
+    'Begin',
+    '  R := ArlSys(19, H, Ib, Method, 0, 0);',
+    '  If (R < 0) And (R > -4096) Then LxdSetFilePtr := ArlErr(R)',
+    '  Else',
+    '  Begin',
+    '    ArlSL(PAct, R);',
+    '    LxdSetFilePtr := 0;',
+    '  End;',
+    'End;',
+    '',
+    'Function LxdQueryFileInfo(H, Level, PBuf, Cb : LongInt) : LongInt;',
+    'Var R : LongInt;',
+    'Begin',
+    '  R := ArlSys(197, H, LongInt(@ArlSt[0]), 0, 0, 0);',
+    '  If R = 0 Then ArlFs3(PBuf, False);',
+    '  LxdQueryFileInfo := ArlRc(R);',
+    'End;',
+    '',
+    '{ dates de modification (FDATE/FTIME en +8/+10) : utimensat }',
+    'Function ArlSetTimes(Dfd, P, PBuf : LongInt) : LongInt;',
+    'Var Ts : Array[0..3] Of LongInt;',
+    'Begin',
+    '  ArlSetTimes := 0;',
+    '  If (ArlGW(PBuf + 8) = 0) Then Exit;',
+    '  Ts[0] := 0; Ts[1] := 1073741822;',
+    '  Ts[2] := ArlFTime(ArlGW(PBuf + 8), ArlGW(PBuf + 10)); Ts[3] := 0;',
+    '  ArlSetTimes := ArlRc(ArlSys(348, Dfd, P, LongInt(@Ts[0]), 0, 0));',
+    'End;',
+    '',
+    'Function LxdSetFileInfo(H, Level, PBuf, Cb : LongInt) : LongInt;',
+    'Begin',
+    '  LxdSetFileInfo := ArlSetTimes(H, 0, PBuf);',
+    'End;',
+    '',
+    'Function LxdDelete(PName : LongInt) : LongInt;',
+    'Begin',
+    '  LxdDelete := ArlRc(ArlSys(10, ArlPath(PName, 0), 0, 0, 0, 0));',
+    'End;',
+    '',
+    'Function LxdMove(POld, PNew : LongInt) : LongInt;',
+    'Begin',
+    '  LxdMove := ArlRc(ArlSys(38, ArlPath(POld, 0), ArlPath(PNew, 1), 0, 0, 0));',
+    'End;',
+    '',
+    'Function LxdResetBuffer(H : LongInt) : LongInt;',
+    'Begin',
+    '  ArlSys(118, H, 0, 0, 0, 0);',
+    '  LxdResetBuffer := 0;',
+    'End;',
+    '',
+    'Function LxdSetFileSize(H, Cb : LongInt) : LongInt;',
+    'Begin',
+    '  LxdSetFileSize := ArlRc(ArlSys(93, H, Cb, 0, 0, 0));',
+    'End;',
+    '',
+    'Function LxdCreateDir(PName, PEa : LongInt) : LongInt;',
+    'Begin',
+    '  LxdCreateDir := ArlRc(ArlSys(39, ArlPath(PName, 0), 511, 0, 0, 0));',
+    'End;',
+    '',
+    'Function LxdDeleteDir(PName : LongInt) : LongInt;',
+    'Begin',
+    '  LxdDeleteDir := ArlRc(ArlSys(40, ArlPath(PName, 0), 0, 0, 0, 0));',
+    'End;',
+    '',
+    'Function LxdSetDefaultDisk(Disk : LongInt) : LongInt;',
+    'Begin',
+    '  LxdSetDefaultDisk := 0;',
+    'End;',
+    '',
+    'Function LxdSetCurrentDir(PName : LongInt) : LongInt;',
+    'Begin',
+    '  LxdSetCurrentDir := ArlRc(ArlSys(12, ArlPath(PName, 0), 0, 0, 0, 0));',
+    'End;',
+    '',
+    'Function LxdQueryCurrentDisk(PDisk, PMap : LongInt) : LongInt;',
+    'Begin',
+    '  ArlSL(PDisk, 3);',
+    '  ArlSL(PMap, 4);',
+    '  LxdQueryCurrentDisk := 0;',
+    'End;',
+    '',
+    '{ repertoire courant sans le / du debut (comme DosQueryCurrentDir) }',
+    'Function LxdQueryCurrentDir(Disk, PBuf, PLen : LongInt) : LongInt;',
+    'Var R, K, N : LongInt;',
+    'Begin',
+    '  R := ArlSys(183, LongInt(@ArlNa[0]), 1024, 0, 0, 0);',
+    '  If R < 0 Then Begin LxdQueryCurrentDir := ArlErr(R); Exit; End;',
+    '  N := ArlLen(LongInt(@ArlNa[0]));',
+    '  If N - 1 >= ArlGL(PLen) Then Begin LxdQueryCurrentDir := 111; Exit; End;',
+    '  For K := 1 To N Do ArlSB(PBuf + K - 1, Ord(ArlNa[K]));',
+    '  LxdQueryCurrentDir := 0;',
+    'End;',
+    '',
+    'Function LxdQuerySysInfo(IStart, ILast, PBuf, Cb : LongInt) : LongInt;',
+    'Var K, V : LongInt; Ts : Array[0..1] Of LongInt; Si : Array[0..31] Of LongInt;',
+    'Begin',
+    '  For K := IStart To ILast Do',
+    '  Begin',
+    '    V := 0;',
+    '    If K = 14 Then',
+    '    Begin',
+    '      Ts[0] := 0; Ts[1] := 0;',
+    '      ArlSys(263, 1, LongInt(@Ts[0]), 0, 0, 0);',
+    '      V := Ts[0] * 1000 + Ts[1] Div 1000000;',
+    '    End',
+    '    Else If (K = 17) Or (K = 20) Then',
+    '    Begin',
+    '      ArlZero(LongInt(@Si[0]), 128);',
+    '      If ArlSys(116, LongInt(@Si[0]), 0, 0, 0, 0) = 0 Then',
+    '      Begin',
+    '        If K = 17 Then V := Si[4] Else V := Si[5];',
+    '        If Si[13] > 1 Then',
+    '        Begin',
+    '          If V > $7FFFFFFF Div Si[13] Then V := $7FFFFFFF Else V := V * Si[13];',
+    '        End;',
+    '        If V < 0 Then V := $7FFFFFFF;',
+    '      End;',
+    '    End;',
+    '    If (K - IStart) * 4 + 4 <= Cb Then ArlSL(PBuf + (K - IStart) * 4, V);',
+    '  End;',
+    '  LxdQuerySysInfo := 0;',
+    'End;',
+    '',
+    'Function LxdSleep(Ms : LongInt) : LongInt;',
+    'Var Ts : Array[0..1] Of LongInt;',
+    'Begin',
+    '  If Ms < 0 Then Ms := 0;',
+    '  Ts[0] := Ms Div 1000;',
+    '  Ts[1] := (Ms Mod 1000) * 1000000;',
+    '  ArlSys(162, LongInt(@Ts[0]), 0, 0, 0, 0);',
+    '  LxdSleep := 0;',
+    'End;',
+    '',
+    'Function LxdGetInfoBlocks(PPTib, PPPib : LongInt) : LongInt;',
+    'Begin',
+    '  ArlPib[0] := ArlSys(20, 0, 0, 0, 0, 0);',
+    '  ArlPib[1] := ArlSys(64, 0, 0, 0, 0, 0);',
+    '  ArlPib[2] := 1;',
+    '  ArlPib[3] := LongInt(@ArlCmd[0]);',
+    '  ArlPib[4] := ArlEnvBlk;',
+    '  ArlTib2[0] := 1;',
+    '  ArlTib[3] := LongInt(@ArlTib2[0]);',
+    '  ArlSL(PPTib, LongInt(@ArlTib[0]));',
+    '  ArlSL(PPPib, LongInt(@ArlPib[0]));',
+    '  LxdGetInfoBlocks := 0;',
+    'End;',
+    '',
+    'Function LxdBeep(Freq, Dur : LongInt) : LongInt;',
+    'Var C : Char;',
+    'Begin',
+    '  C := #7;',
+    '  ArlSys(4, 2, LongInt(@C), 1, 0, 0);',
+    '  LxdBeep := 0;',
+    'End;',
+    '',
+    'Function LxdGetDateTime(PDt : LongInt) : LongInt;',
+    'Var Ts : Array[0..1] Of LongInt; T, Dy, S, Y, M, D : LongInt;',
+    'Begin',
+    '  Ts[0] := 0; Ts[1] := 0;',
+    '  ArlSys(263, 0, LongInt(@Ts[0]), 0, 0, 0);',
+    '  T := Ts[0] + ArlTzOff;',
+    '  Dy := T Div 86400;',
+    '  S := T - Dy * 86400;',
+    '  ArlCivil(Dy, Y, M, D);',
+    '  ArlSB(PDt, S Div 3600);',
+    '  ArlSB(PDt + 1, (S Div 60) Mod 60);',
+    '  ArlSB(PDt + 2, S Mod 60);',
+    '  ArlSB(PDt + 3, Ts[1] Div 10000000);',
+    '  ArlSB(PDt + 4, D);',
+    '  ArlSB(PDt + 5, M);',
+    '  ArlSW(PDt + 6, Y);',
+    '  ArlSW(PDt + 8, -(ArlTzOff Div 60));',
+    '  ArlSB(PDt + 10, (Dy + 4) Mod 7);',
+    '  LxdGetDateTime := 0;',
+    'End;',
+    '',
+    'Function LxdSetDateTime(PDt : LongInt) : LongInt;',
+    'Begin',
+    '  LxdSetDateTime := 5;',
+    'End;',
+    '',
+    '{ chemin complet (niveau 5 de DosQueryPathInfo) : / ou repertoire',
+    '  courant, puis les composants, . et .. resolus }',
+    'Function ArlFull(PName, PBuf, Cb : LongInt) : LongInt;',
+    'Var P, N, K, J, S : LongInt;',
+    'Begin',
+    '  P := ArlPath(PName, 1);',
+    '  J := 0;',
+    '  If ArlGB(P) <> 47 Then',
+    '  Begin',
+    '    If ArlSys(183, LongInt(@ArlNa[0]), 1024, 0, 0, 0) < 0 Then',
+    '    Begin',
+    '      ArlNa[0] := ''/''; ArlNa[1] := #0;',
+    '    End;',
+    '    N := ArlLen(LongInt(@ArlNa[0]));',
+    '    For K := 0 To N - 1 Do',
+    '      If J < 1000 Then Begin ArlSB(LongInt(@ArlFb[0]) + J, Ord(ArlNa[K])); Inc(J); End;',
+    '  End;',
+    '  N := ArlLen(P);',
+    '  K := 0;',
+    '  While K < N Do',
+    '  Begin',
+    '    While (K < N) And (ArlGB(P + K) = 47) Do Inc(K);',
+    '    If K >= N Then Break;',
+    '    S := K;',
+    '    While (K < N) And (ArlGB(P + K) <> 47) Do Inc(K);',
+    '    If (K - S = 1) And (ArlGB(P + S) = 46) Then Continue;',
+    '    If (K - S = 2) And (ArlGB(P + S) = 46) And (ArlGB(P + S + 1) = 46) Then',
+    '    Begin',
+    '      While (J > 0) And (ArlGB(LongInt(@ArlFb[0]) + J - 1) <> 47) Do Dec(J);',
+    '      If J > 0 Then Dec(J);',
+    '      Continue;',
+    '    End;',
+    '    If J < 1000 Then Begin ArlSB(LongInt(@ArlFb[0]) + J, 47); Inc(J); End;',
+    '    While (S < K) And (J < 1000) Do',
+    '    Begin',
+    '      ArlSB(LongInt(@ArlFb[0]) + J, ArlGB(P + S));',
+    '      Inc(J); Inc(S);',
+    '    End;',
+    '  End;',
+    '  If J = 0 Then Begin ArlSB(LongInt(@ArlFb[0]), 47); J := 1; End;',
+    '  If J >= Cb Then Begin ArlFull := 111; Exit; End;',
+    '  For K := 0 To J - 1 Do ArlSB(PBuf + K, ArlGB(LongInt(@ArlFb[0]) + K));',
+    '  ArlSB(PBuf + J, 0);',
+    '  ArlFull := 0;',
+    'End;',
+    '',
+    'Function LxdQueryPathInfo(PName, Level, PBuf, Cb : LongInt) : LongInt;',
+    'Var R, P : LongInt;',
+    'Begin',
+    '  If Level = 5 Then',
+    '  Begin',
+    '    LxdQueryPathInfo := ArlFull(PName, PBuf, Cb);',
+    '    Exit;',
+    '  End;',
+    '  P := ArlPath(PName, 0);',
+    '  R := ArlSys(195, P, LongInt(@ArlSt[0]), 0, 0, 0);',
+    '  If R = 0 Then ArlFs3(PBuf, ArlHidden(P));',
+    '  LxdQueryPathInfo := ArlRc(R);',
+    'End;',
+    '',
+    'Function LxdSetPathInfo(PName, Level, PBuf, Cb, Opt : LongInt) : LongInt;',
+    'Var P, R, Mode, NewMode : LongInt;',
+    'Begin',
+    '  P := ArlPath(PName, 0);',
+    '  R := ArlSys(195, P, LongInt(@ArlSt[0]), 0, 0, 0);',
+    '  If R <> 0 Then Begin LxdSetPathInfo := ArlErr(R); Exit; End;',
+    '  Mode := ArlSt[4] And $FFF;',
+    '  If (ArlGL(PBuf + 20) And 1) <> 0 Then NewMode := Mode And Not $92',
+    '  Else NewMode := Mode Or $80;',
+    '  If NewMode <> Mode Then',
+    '  Begin',
+    '    R := ArlSys(15, P, NewMode, 0, 0, 0);',
+    '    If R <> 0 Then Begin LxdSetPathInfo := ArlErr(R); Exit; End;',
+    '  End;',
+    '  LxdSetPathInfo := ArlSetTimes(-100, P, PBuf);',
+    'End;',
+    '',
+    '{ ------------------------- recherche ------------------------------- }',
+    '',
+    'Function ArlMatch(PPat, PName : LongInt) : Boolean;',
+    'Var P, N, SP, SN, CP, CN : LongInt;',
+    'Begin',
+    '  P := PPat; N := PName; SP := 0; SN := 0;',
+    '  While ArlGB(N) <> 0 Do',
+    '  Begin',
+    '    CP := ArlUp(ArlGB(P)); CN := ArlUp(ArlGB(N));',
+    '    If CP = 42 Then',
+    '    Begin',
+    '      Inc(P); SP := P; SN := N;',
+    '    End',
+    '    Else If (CP <> 0) And ((CP = 63) Or (CP = CN)) Then',
+    '    Begin',
+    '      Inc(P); Inc(N);',
+    '    End',
+    '    Else If SP <> 0 Then',
+    '    Begin',
+    '      P := SP; Inc(SN); N := SN;',
+    '    End',
+    '    Else',
+    '    Begin',
+    '      ArlMatch := False;',
+    '      Exit;',
+    '    End;',
+    '  End;',
+    '  While (ArlGB(P) = 42) Or (ArlGB(P) = 63) Do Inc(P);',
+    '  If (ArlGB(P) = 46) And (ArlGB(P + 1) = 42) And (ArlGB(P + 2) = 0) Then P := P + 2;',
+    '  ArlMatch := ArlGB(P) = 0;',
+    'End;',
+    '',
+    '{ entree suivante de la recherche K qui convient -> FILEFINDBUF3 }',
+    'Function ArlFindNext(K, PBuf : LongInt) : LongInt;',
+    'Var R, E, NL, J, A, DL, B : LongInt; Hid : Boolean;',
+    'Begin',
+    '  B := LongInt(@ArlFdBuf[0]) + K * 2048;',
+    '  While True Do',
+    '  Begin',
+    '    If ArlFdPos[K] >= ArlFdLen[K] Then',
+    '    Begin',
+    '      R := ArlSys(217, ArlFdFd[K], B, 2048, 0, 0);',
+    '      If R <= 0 Then Begin ArlFindNext := 18; Exit; End;',
+    '      ArlFdLen[K] := R;',
+    '      ArlFdPos[K] := 0;',
+    '    End;',
+    '    E := B + ArlFdPos[K];',
+    '    ArlFdPos[K] := ArlFdPos[K] + ArlGW(E + 16);',
+    '    If Not ArlMatch(LongInt(@ArlFdPat[K * 256]), E + 19) Then Continue;',
+    '    NL := ArlLen(E + 19);',
+    '    If NL > 250 Then Continue;',
+    '    { chemin complet pour stat64 }',
+    '    DL := ArlLen(LongInt(@ArlFdDir[K * 256]));',
+    '    For J := 0 To DL - 1 Do ArlNb[J] := ArlFdDir[K * 256 + J];',
+    '    ArlNb[DL] := ''/'';',
+    '    For J := 0 To NL Do ArlNb[DL + 1 + J] := Chr(ArlGB(E + 19 + J));',
+    '    If ArlSys(195, LongInt(@ArlNb[0]), LongInt(@ArlSt[0]), 0, 0, 0) <> 0 Then Continue;',
+    '    Hid := (ArlGB(E + 19) = 46) And Not ((NL = 1) Or ((NL = 2) And (ArlGB(E + 20) = 46)));',
+    '    ArlZero(PBuf, 32);',
+    '    ArlFs3(PBuf + 4, Hid);',
+    '    A := ArlGL(PBuf + 24);',
+    '    If ((A And $16) And Not ArlFdAttr[K]) <> 0 Then Continue;',
+    '    ArlSL(PBuf, 0);',
+    '    ArlSB(PBuf + 28, NL);',
+    '    For J := 0 To NL Do ArlSB(PBuf + 29 + J, ArlGB(E + 19 + J));',
+    '    ArlFindNext := 0;',
+    '    Exit;',
+    '  End;',
+    'End;',
+    '',
+    'Function LxdFindFirst(PSpec, PHDir, Attr, PBuf, Cb, PCount, Level : LongInt) : LongInt;',
+    'Var K, P, N, S, J, Fd, R : LongInt;',
+    'Begin',
+    '  ArlSL(PCount, 0);',
+    '  If Not ArlFdInit Then',
+    '  Begin',
+    '    For K := 0 To 7 Do ArlFdFd[K] := -1;',
+    '    ArlFdInit := True;',
+    '  End;',
+    '  K := 0;',
+    '  While (K < 8) And (ArlFdFd[K] >= 0) Do Inc(K);',
+    '  If K >= 8 Then Begin LxdFindFirst := 4; Exit; End;',
+    '  P := ArlPath(PSpec, 0);',
+    '  N := ArlLen(P);',
+    '  S := N;',
+    '  While (S > 0) And (ArlGB(P + S - 1) <> 47) Do Dec(S);',
+    '  If S = 0 Then',
+    '  Begin',
+    '    ArlFdDir[K * 256] := ''.''; ArlFdDir[K * 256 + 1] := #0;',
+    '  End',
+    '  Else If S = 1 Then',
+    '  Begin',
+    '    ArlFdDir[K * 256] := ''/''; ArlFdDir[K * 256 + 1] := #0;',
+    '  End',
+    '  Else',
+    '  Begin',
+    '    If S > 250 Then S := 250;',
+    '    For J := 0 To S - 2 Do ArlFdDir[K * 256 + J] := Chr(ArlGB(P + J));',
+    '    ArlFdDir[K * 256 + S - 1] := #0;',
+    '  End;',
+    '  J := 0;',
+    '  While (S + J < N) And (J < 250) Do',
+    '  Begin',
+    '    ArlFdPat[K * 256 + J] := Chr(ArlGB(P + S + J));',
+    '    Inc(J);',
+    '  End;',
+    '  ArlFdPat[K * 256 + J] := #0;',
+    '  If J = 0 Then Begin ArlFdPat[K * 256] := ''*''; ArlFdPat[K * 256 + 1] := #0; End;',
+    '  Fd := ArlSys(5, LongInt(@ArlFdDir[K * 256]), $24000, 0, 0, 0);',
+    '  If Fd < 0 Then',
+    '  Begin',
+    '    If Fd = -2 Then LxdFindFirst := 3 Else LxdFindFirst := ArlErr(Fd);',
+    '    Exit;',
+    '  End;',
+    '  ArlFdFd[K] := Fd;',
+    '  ArlFdPos[K] := 0;',
+    '  ArlFdLen[K] := 0;',
+    '  ArlFdAttr[K] := Attr;',
+    '  R := ArlFindNext(K, PBuf);',
+    '  If R <> 0 Then',
+    '  Begin',
+    '    ArlSys(6, Fd, 0, 0, 0, 0);',
+    '    ArlFdFd[K] := -1;',
+    '    LxdFindFirst := R;',
+    '    Exit;',
+    '  End;',
+    '  ArlSL(PHDir, K + 16);',
+    '  ArlSL(PCount, 1);',
+    '  LxdFindFirst := 0;',
+    'End;',
+    '',
+    'Function LxdFindNext(HDir, PBuf, Cb, PCount : LongInt) : LongInt;',
+    'Var K, R : LongInt;',
+    'Begin',
+    '  ArlSL(PCount, 0);',
+    '  K := HDir - 16;',
+    '  If (K < 0) Or (K > 7) Or Not ArlFdInit Then Begin LxdFindNext := 6; Exit; End;',
+    '  If ArlFdFd[K] < 0 Then Begin LxdFindNext := 6; Exit; End;',
+    '  R := ArlFindNext(K, PBuf);',
+    '  If R = 0 Then ArlSL(PCount, 1);',
+    '  LxdFindNext := R;',
+    'End;',
+    '',
+    'Function LxdFindClose(HDir : LongInt) : LongInt;',
+    'Var K : LongInt;',
+    'Begin',
+    '  K := HDir - 16;',
+    '  If (K < 0) Or (K > 7) Or Not ArlFdInit Then Begin LxdFindClose := 6; Exit; End;',
+    '  If ArlFdFd[K] >= 0 Then ArlSys(6, ArlFdFd[K], 0, 0, 0, 0);',
+    '  ArlFdFd[K] := -1;',
+    '  LxdFindClose := 0;',
+    'End;',
+    '',
+    'Function LxdQueryFSInfo(Disk, Level, PBuf, Cb : LongInt) : LongInt;',
+    'Var Sf : Array[0..23] Of LongInt; R : LongInt;',
+    'Begin',
+    '  If Level = 2 Then',
+    '  Begin',
+    '    ArlZero(PBuf, Cb);',
+    '    ArlSB(PBuf + 4, 5);',
+    '    ArlSB(PBuf + 5, 76); ArlSB(PBuf + 6, 73); ArlSB(PBuf + 7, 78);',
+    '    ArlSB(PBuf + 8, 85); ArlSB(PBuf + 9, 88);',
+    '    LxdQueryFSInfo := 0;',
+    '    Exit;',
+    '  End;',
+    '  ArlNa[0] := ''.''; ArlNa[1] := #0;',
+    '  R := ArlSys(266, LongInt(@ArlNa[0]), 84, LongInt(@Sf[0]), 0, 0);',
+    '  If R <> 0 Then Begin LxdQueryFSInfo := ArlErr(R); Exit; End;',
+    '  ArlZero(PBuf, 18);',
+    '  ArlSL(PBuf, 0);',
+    '  If Sf[1] >= 512 Then ArlSL(PBuf + 4, Sf[1] Div 512) Else ArlSL(PBuf + 4, 1);',
+    '  If Sf[3] <> 0 Then ArlSL(PBuf + 8, $7FFFFFFF) Else ArlSL(PBuf + 8, Sf[2]);',
+    '  If Sf[7] <> 0 Then ArlSL(PBuf + 12, $7FFFFFFF) Else ArlSL(PBuf + 12, Sf[6]);',
+    '  If ArlGL(PBuf + 8) < 0 Then ArlSL(PBuf + 8, $7FFFFFFF);',
+    '  If ArlGL(PBuf + 12) < 0 Then ArlSL(PBuf + 12, $7FFFFFFF);',
+    '  ArlSW(PBuf + 16, 512);',
+    '  LxdQueryFSInfo := 0;',
+    'End;',
+    '',
+    'Function LxdScanEnv(PName, PPVal : LongInt) : LongInt;',
+    'Var Pass, K, Q, J : LongInt; Same : Boolean;',
+    'Begin',
+    '  For Pass := 0 To 1 Do',
+    '  Begin',
+    '    K := ArlEnvp;',
+    '    While (K <> 0) And (ArlGL(K) <> 0) Do',
+    '    Begin',
+    '      Q := ArlGL(K);',
+    '      J := 0; Same := True;',
+    '      While Same And (ArlGB(PName + J) <> 0) Do',
+    '      Begin',
+    '        If Pass = 0 Then Same := ArlGB(PName + J) = ArlGB(Q + J)',
+    '        Else Same := ArlUp(ArlGB(PName + J)) = ArlUp(ArlGB(Q + J));',
+    '        Inc(J);',
+    '      End;',
+    '      If Same And (ArlGB(Q + J) = 61) Then',
+    '      Begin',
+    '        ArlSL(PPVal, Q + J + 1);',
+    '        LxdScanEnv := 0;',
+    '        Exit;',
+    '      End;',
+    '      K := K + 4;',
+    '    End;',
+    '  End;',
+    '  LxdScanEnv := 203;',
+    'End;',
+    '',
+    'Function LxdExecPgm(PObj, CbObj, Flags, PArg, PEnv, PRes, PName : LongInt) : LongInt;',
+    'Begin',
+    '  LxdExecPgm := 2;',
+    'End;',
+    '',
+    'Function LxdWaitChild(Action, Option, PRes, PPid, Pid : LongInt) : LongInt;',
+    'Var St, R, O : LongInt;',
+    'Begin',
+    '  St := 0;',
+    '  If Option = 1 Then O := 1 Else O := 0;',
+    '  Repeat',
+    '    R := ArlSys(114, Pid, LongInt(@St), O, 0, 0);',
+    '  Until R <> -4;',
+    '  If R = 0 Then Begin LxdWaitChild := 129; Exit; End;',
+    '  If R < 0 Then Begin LxdWaitChild := 128; Exit; End;',
+    '  ArlSL(PPid, R);',
+    '  If (St And $7F) = 0 Then',
+    '  Begin',
+    '    ArlSL(PRes, 0);',
+    '    ArlSL(PRes + 4, (St Shr 8) And 255);',
+    '  End',
+    '  Else',
+    '  Begin',
+    '    ArlSL(PRes, 1);',
+    '    ArlSL(PRes + 4, St And $7F);',
+    '  End;',
+    '  LxdWaitChild := 0;',
+    'End;',
+    '',
+    'Function LxdSearchPath(Ctl, PPath, PName, PBuf, Cb : LongInt) : LongInt;',
+    'Begin',
+    '  LxdSearchPath := 2;',
+    'End;',
+    '',
+    'Function LxdDupHandle(H, PNew : LongInt) : LongInt;',
+    'Var R : LongInt;',
+    'Begin',
+    '  If ArlGL(PNew) = -1 Then R := ArlSys(41, H, 0, 0, 0, 0)',
+    '  Else R := ArlSys(63, H, ArlGL(PNew), 0, 0, 0);',
+    '  If R < 0 Then Begin LxdDupHandle := ArlErr(R); Exit; End;',
+    '  ArlSL(PNew, R);',
+    '  LxdDupHandle := 0;',
+    'End;',
+    '',
+    'Function LxdAllocMem(PPB, Cb, Flags : LongInt) : LongInt;',
+    'Var R : LongInt;',
+    'Begin',
+    '  R := ArlSys(192, 0, Cb, 3, $22, -1);',
+    '  If (R < 0) And (R > -4096) Then Begin LxdAllocMem := 8; Exit; End;',
+    '  ArlSL(PPB, R);',
+    '  LxdAllocMem := 0;',
+    'End;',
+    '',
+    '{ seul appelant : HeapFree (bloc [taille demandee][99][donnees]) }',
+    'Function LxdFreeMem(PB : LongInt) : LongInt;',
+    'Begin',
+    '  ArlSys(91, PB, (ArlGL(PB) + 8 + 4095) And Not 4095, 0, 0, 0);',
+    '  LxdFreeMem := 0;',
+    'End;',
+    '',
+    'Function LxdQueryHType(H, PType, PAttr : LongInt) : LongInt;',
+    'Begin',
+    '  If ArlSys(54, H, $5401, LongInt(@ArlTio[0]), 0, 0) = 0 Then ArlSL(PType, 1)',
+    '  Else ArlSL(PType, 0);',
+    '  ArlSL(PAttr, 0);',
+    '  LxdQueryHType := 0;',
+    'End;',
+    '',
+    'Function LxdLoadModule(PErr, CbErr, PName, PHmod : LongInt) : LongInt;',
+    'Begin',
+    '  LxdLoadModule := 2;',
+    'End;',
+    '',
+    'Function LxdQueryProcAddr(HMod, Ord, PName, PPfn : LongInt) : LongInt;',
+    'Begin',
+    '  LxdQueryProcAddr := 6;',
+    'End;',
+    '',
+    'Function LxdFreeModule(HMod : LongInt) : LongInt;',
+    'Begin',
+    '  LxdFreeModule := 6;',
+    'End;',
+    '',
+    'Function LxdQueryModuleName(HMod, Cb, PBuf : LongInt) : LongInt;',
+    'Var R, K, N : LongInt;',
+    'Begin',
+    '  ArlNa[0] := ''/''; ArlNa[1] := ''p''; ArlNa[2] := ''r''; ArlNa[3] := ''o''; ArlNa[4] := ''c'';',
+    '  ArlNa[5] := ''/''; ArlNa[6] := ''s''; ArlNa[7] := ''e''; ArlNa[8] := ''l''; ArlNa[9] := ''f'';',
+    '  ArlNa[10] := ''/''; ArlNa[11] := ''e''; ArlNa[12] := ''x''; ArlNa[13] := ''e''; ArlNa[14] := #0;',
+    '  R := ArlSys(85, LongInt(@ArlNa[0]), PBuf, Cb - 1, 0, 0);',
+    '  If R > 0 Then',
+    '  Begin',
+    '    ArlSB(PBuf + R, 0);',
+    '    LxdQueryModuleName := 0;',
+    '    Exit;',
+    '  End;',
+    '  N := 0;',
+    '  If ArlArgc > 0 Then N := ArlLen(ArlGL(ArlArgv));',
+    '  If N >= Cb Then N := Cb - 1;',
+    '  For K := 0 To N - 1 Do ArlSB(PBuf + K, ArlGB(ArlGL(ArlArgv) + K));',
+    '  ArlSB(PBuf + N, 0);',
+    '  LxdQueryModuleName := 0;',
+    'End;',
+    '',
+    '{ gestionnaire des signaux SIGSEGV, SIGBUS, SIGILL et SIGFPE :',
+    '  erreur d''execution 216 (200 pour SIGFPE) }',
+    'Function LxdSetExceptionHandler(PRec : LongInt) : LongInt;',
+    'Var Sa : Array[0..4] Of LongInt;',
+    'Begin',
+    '  Sa[0] := PRec; Sa[1] := 4; Sa[2] := 0; Sa[3] := 0; Sa[4] := 0;',
+    '  ArlSys(174, 11, LongInt(@Sa[0]), 0, 8, 0);',
+    '  ArlSys(174, 7, LongInt(@Sa[0]), 0, 8, 0);',
+    '  ArlSys(174, 4, LongInt(@Sa[0]), 0, 8, 0);',
+    '  ArlSys(174, 8, LongInt(@Sa[0]), 0, 8, 0);',
+    '  LxdSetExceptionHandler := 0;',
+    'End;',
+    '',
+    'Function LxdKillProcess(Action, Pid : LongInt) : LongInt;',
+    'Begin',
+    '  LxdKillProcess := ArlRc(ArlSys(37, Pid, 9, 0, 0, 0));',
+    'End;',
+    '',
+    'Function LxdSetFHState(H, Mode : LongInt) : LongInt;',
+    'Begin',
+    '  LxdSetFHState := 0;',
+    'End;',
+    '',
+    'Function LxdQueryFHState(H, PMode : LongInt) : LongInt;',
+    'Begin',
+    '  ArlSL(PMode, 0);',
+    '  LxdQueryFHState := 0;',
+    'End;',
+    '',
+    '{ --------------- fonctions du x87 sans equivalent VFP ---------------',
+    '  appelees par le code traduit (FSIN, FCOS, FPTAN, FPATAN, FYL2X,',
+    '  F2XM1, FSCALE, FPREM, FXTRACT) ; uniquement + - * / et comparaisons }',
+    '',
+    'Function ArlCW : LongInt;',
+    'Var W : LongInt;',
+    'Begin',
+    '  W := 0;',
+    '  asm',
+    '    fnstcw W',
+    '  end;',
+    '  ArlCW := W And $FFFF;',
+    'End;',
+    '',
+    'Function ArlMkD(Lo, Hi : LongInt) : Double;',
+    'Var Q : Array[0..1] Of LongInt;',
+    'Begin',
+    '  Q[0] := Lo; Q[1] := Hi;',
+    '  ArlMkD := ArlPD(Pointer(LongInt(@Q[0])))^;',
+    'End;',
+    '',
+    'Function ArlHi(X : Double) : LongInt;',
+    'Begin',
+    '  ArlHi := ArlGL(LongInt(@X) + 4);',
+    'End;',
+    '',
+    '{ operation invalide du x87 : erreur 207 si l''exception est demasquee,',
+    '  sinon NaN }',
+    'Function ArlInval : Double;',
+    'Begin',
+    '  If (ArlCW And 1) = 0 Then RunError(207);',
+    '  ArlInval := ArlMkD(0, $7FF80000);',
+    'End;',
+    '',
+    'Function ArlKSin(X : Double) : Double;',
+    'Var Z, V, R : Double;',
+    'Begin',
+    '  Z := X * X;',
+    '  V := Z * X;',
+    '  R := 8.33333333332248946124E-03 + Z * (-1.98412698298579493134E-04 + Z * (2.75573137070700676789E-06 +',
+    '    Z * (-2.50507602534068634195E-08 + Z * 1.58969099521155010221E-10)));',
+    '  ArlKSin := X + V * (-1.66666666666666324348E-01 + Z * R);',
+    'End;',
+    '',
+    'Function ArlKCos(X : Double) : Double;',
+    'Var Z, R, Hz, W : Double;',
+    'Begin',
+    '  Z := X * X;',
+    '  R := Z * (4.16666666666666019037E-02 + Z * (-1.38888888888741095749E-03 + Z * (2.48015872894767294178E-05 +',
+    '    Z * (-2.75573143513906633035E-07 + Z * (2.08757232129817482790E-09 + Z * -1.13596475577881948265E-11)))));',
+    '  Hz := 0.5 * Z;',
+    '  W := 1.0 - Hz;',
+    '  ArlKCos := W + (((1.0 - W) - Hz) + Z * R);',
+    'End;',
+    '',
+    '{ reduction : X = N * pi/2 + Y, Q = N mod 4 }',
+    'Procedure ArlRed(X : Double; Var Y : Double; Var Q : LongInt);',
+    'Var N, R, T, W, A : Double;',
+    'Begin',
+    '  A := Abs(X);',
+    '  If A <= 0.785398163397448 Then',
+    '  Begin',
+    '    Y := X; Q := 0;',
+    '    Exit;',
+    '  End;',
+    '  N := Int(A * 6.36619772367581382433E-01 + 0.5);',
+    '  R := A - N * 1.57079632673412561417E+00;',
+    '  T := R;',
+    '  W := N * 6.07710050630396597660E-11;',
+    '  R := T - W;',
+    '  W := N * 2.02226624879595063154E-21 - ((T - R) - W);',
+    '  Y := R - W;',
+    '  Q := Trunc(N - 4.0 * Int(N / 4.0));',
+    '  If X < 0 Then',
+    '  Begin',
+    '    Y := -Y;',
+    '    Q := (4 - Q) And 3;',
+    '  End;',
+    'End;',
+    '',
+    'Function ArlFSin(X : Double) : Double;',
+    'Var Y : Double; Q : LongInt;',
+    'Begin',
+    '  If (ArlHi(X) And $7FF00000) = $7FF00000 Then Begin ArlFSin := ArlInval; Exit; End;',
+    '  ArlRed(X, Y, Q);',
+    '  Case Q Of',
+    '    0 : ArlFSin := ArlKSin(Y);',
+    '    1 : ArlFSin := ArlKCos(Y);',
+    '    2 : ArlFSin := -ArlKSin(Y);',
+    '  Else ArlFSin := -ArlKCos(Y);',
+    '  End;',
+    'End;',
+    '',
+    'Function ArlFCos(X : Double) : Double;',
+    'Var Y : Double; Q : LongInt;',
+    'Begin',
+    '  If (ArlHi(X) And $7FF00000) = $7FF00000 Then Begin ArlFCos := ArlInval; Exit; End;',
+    '  ArlRed(X, Y, Q);',
+    '  Case Q Of',
+    '    0 : ArlFCos := ArlKCos(Y);',
+    '    1 : ArlFCos := -ArlKSin(Y);',
+    '    2 : ArlFCos := -ArlKCos(Y);',
+    '  Else ArlFCos := ArlKSin(Y);',
+    '  End;',
+    'End;',
+    '',
+    'Function ArlFTan(X : Double) : Double;',
+    'Var C : Double;',
+    'Begin',
+    '  C := ArlFCos(X);',
+    '  If C = 0 Then ArlFTan := ArlMkD(0, $7FF00000)',
+    '  Else ArlFTan := ArlFSin(X) / C;',
+    'End;',
+    '',
+    '{ arc tangente de X >= 0 (Cephes) }',
+    'Function ArlAtn(X : Double) : Double;',
+    'Var Y, Z, P, Q : Double; F : LongInt;',
+    'Begin',
+    '  F := 0;',
+    '  If X > 2.41421356237309504880 Then',
+    '  Begin',
+    '    Y := 1.57079632679489661923; F := 1; X := -1.0 / X;',
+    '  End',
+    '  Else If X <= 0.66 Then Y := 0',
+    '  Else',
+    '  Begin',
+    '    Y := 0.78539816339744830962; F := 2; X := (X - 1.0) / (X + 1.0);',
+    '  End;',
+    '  Z := X * X;',
+    '  P := (((-8.750608600031904122785E-1 * Z - 1.615753718733365076637E1) * Z - 7.500855792314704667340E1) * Z -',
+    '    1.228866684490136173410E2) * Z - 6.485021904942025371773E1;',
+    '  Q := ((((Z + 2.485846490142306297962E1) * Z + 1.650270098316988542046E2) * Z + 4.328810604912902668951E2) * Z +',
+    '    4.853903996359136964868E2) * Z + 1.945506571482613964425E2;',
+    '  Z := X * (Z * P / Q) + X;',
+    '  If F = 2 Then Z := Z + 3.061616997868382943065E-17',
+    '  Else If F = 1 Then Z := Z + 6.123233995736765886130E-17;',
+    '  ArlAtn := Y + Z;',
+    'End;',
+    '',
+    '{ FPATAN : arc tangente de Y/X, quadrant compris }',
+    'Function ArlFAtan2(Y, X : Double) : Double;',
+    'Var AX, AY, R : Double;',
+    'Begin',
+    '  AX := Abs(X); AY := Abs(Y);',
+    '  If (AX = 0) And (AY = 0) Then R := 0',
+    '  Else If AY <= AX Then R := ArlAtn(AY / AX)',
+    '  Else R := 1.57079632679489661923 - ArlAtn(AX / AY);',
+    '  If X < 0 Then R := 3.14159265358979323846 - R;',
+    '  If Y < 0 Then R := -R;',
+    '  ArlFAtan2 := R;',
+    'End;',
+    '',
+    '{ logarithme de base 2 de X > 0 }',
+    'Function ArlLog2(X : Double) : Double;',
+    'Var E, K : LongInt; Q : Array[0..1] Of LongInt; M, S, Z, T, Sum, Zk : Double;',
+    'Begin',
+    '  E := 0;',
+    '  If (ArlHi(X) And $7FF00000) = 0 Then',
+    '  Begin',
+    '    X := X * 18014398509481984.0;',
+    '    E := -54;',
+    '  End;',
+    '  Q[0] := ArlGL(LongInt(@X)); Q[1] := ArlGL(LongInt(@X) + 4);',
+    '  E := E + ((Q[1] Shr 20) And $7FF) - 1023;',
+    '  Q[1] := (Q[1] And $000FFFFF) Or $3FF00000;',
+    '  M := ArlPD(Pointer(LongInt(@Q[0])))^;',
+    '  If M > 1.41421356237309504880 Then',
+    '  Begin',
+    '    M := M * 0.5;',
+    '    Inc(E);',
+    '  End;',
+    '  S := (M - 1.0) / (M + 1.0);',
+    '  Z := S * S;',
+    '  Sum := 0; Zk := 1.0;',
+    '  For K := 0 To 13 Do',
+    '  Begin',
+    '    Sum := Sum + Zk / (2 * K + 1);',
+    '    Zk := Zk * Z;',
+    '  End;',
+    '  T := 2.0 * S * Sum;',
+    '  ArlLog2 := E + T * 1.44269504088896340736;',
+    'End;',
+    '',
+    'Function ArlFYl2x(Y, X : Double) : Double;',
+    'Begin',
+    '  If X < 0 Then ArlFYl2x := ArlInval',
+    '  Else If X = 0 Then',
+    '  Begin',
+    '    If (ArlCW And 4) = 0 Then RunError(200);',
+    '    ArlFYl2x := ArlMkD(0, $FFF00000);',
+    '  End',
+    '  Else If (ArlHi(X) And $7FF00000) = $7FF00000 Then ArlFYl2x := X',
+    '  Else ArlFYl2x := Y * ArlLog2(X);',
+    'End;',
+    '',
+    'Function ArlFYl2xp1(Y, X : Double) : Double;',
+    'Begin',
+    '  ArlFYl2xp1 := ArlFYl2x(Y, 1.0 + X);',
+    'End;',
+    '',
+    '{ 2^X - 1, -1 <= X <= 1 }',
+    'Function ArlF2xm1(X : Double) : Double;',
+    'Var T, Term, Sum : Double; K : LongInt;',
+    'Begin',
+    '  T := X * 6.93147180559945309417E-01;',
+    '  Term := T; Sum := T;',
+    '  For K := 2 To 22 Do',
+    '  Begin',
+    '    Term := Term * T / K;',
+    '    Sum := Sum + Term;',
+    '  End;',
+    '  ArlF2xm1 := Sum;',
+    'End;',
+    '',
+    '{ X * 2^Trunc(Y) }',
+    'Function ArlFScale(X, Y : Double) : Double;',
+    'Var K : LongInt;',
+    'Begin',
+    '  If Y > 4000 Then Y := 4000;',
+    '  If Y < -4000 Then Y := -4000;',
+    '  K := Trunc(Y);',
+    '  While K > 1000 Do Begin X := X * ArlMkD(0, $7E700000); K := K - 1000; End;',
+    '  While K < -1000 Do Begin X := X * ArlMkD(0, $01700000); K := K + 1000; End;',
+    '  ArlFScale := X * ArlMkD(0, (K + 1023) Shl 20);',
+    'End;',
+    '',
+    '{ FPREM : reste de X / Y (quotient tronque) ; FPREM1 : arrondi }',
+    'Function ArlFPrem(X, Y : Double) : Double;',
+    'Var Q : Double;',
+    'Begin',
+    '  If Y = 0 Then Begin ArlFPrem := ArlInval; Exit; End;',
+    '  Q := Int(X / Y);',
+    '  ArlFPrem := X - Q * Y;',
+    'End;',
+    '',
+    'Function ArlFPrem1(X, Y : Double) : Double;',
+    'Var Q : Double;',
+    'Begin',
+    '  If Y = 0 Then Begin ArlFPrem1 := ArlInval; Exit; End;',
+    '  Q := X / Y;',
+    '  If Q >= 0 Then Q := Int(Q + 0.5) Else Q := -Int(-Q + 0.5);',
+    '  ArlFPrem1 := X - Q * Y;',
+    'End;',
+    '',
+    '{ FXTRACT : exposant et mantisse }',
+    'Function ArlFXExp(X : Double) : Double;',
+    'Begin',
+    '  If X = 0 Then ArlFXExp := ArlMkD(0, $FFF00000)',
+    '  Else ArlFXExp := ((ArlHi(X) Shr 20) And $7FF) - 1023;',
+    'End;',
+    '',
+    'Function ArlFXSig(X : Double) : Double;',
+    'Var Q : Array[0..1] Of LongInt;',
+    'Begin',
+    '  Q[0] := ArlGL(LongInt(@X)); Q[1] := ArlGL(LongInt(@X) + 4);',
+    '  If X <> 0 Then Q[1] := (Q[1] And $800FFFFF) Or $3FF00000;',
+    '  ArlFXSig := ArlPD(Pointer(LongInt(@Q[0])))^;',
+    'End;');
+  ARL2_COUNT = 175;
+  ARL2_LINES : Array[1..ARL2_COUNT] Of String[150] = (
+    '{ ------------------------------------------------------------------',
+    '  Couche Linux ARM d''OS2PC (cible -CARM), seconde partie : demarrage',
+    '  et fonctions ARW_Nom qui remplacent LXW_Nom (chemins Linux,',
+    '  programmes lances par /bin/sh)',
+    '  ------------------------------------------------------------------ }',
+    '',
+    '{ appele par l''entree du programme : pile initiale de Linux (argc,',
+    '  argv, envp), ligne de commande et environnement au format d''OS/2 }',
+    'Procedure ArlStart(SigH, InitSp : LongInt);',
+    'Var K, J, N, P, Q, Total : LongInt; Ts : Array[0..1] Of LongInt; Sp : Boolean;',
+    'Begin',
+    '  ArlArgc := ArlGL(InitSp);',
+    '  ArlArgv := InitSp + 4;',
+    '  ArlEnvp := ArlArgv + 4 * (ArlArgc + 1);',
+    '  J := 0;',
+    '  If ArlArgc > 0 Then',
+    '  Begin',
+    '    P := ArlGL(ArlArgv);',
+    '    N := ArlLen(P);',
+    '    For K := 0 To N - 1 Do',
+    '      If J < 1000 Then Begin ArlCmd[J] := Chr(ArlGB(P + K)); Inc(J); End;',
+    '  End;',
+    '  ArlCmd[J] := #0; Inc(J);',
+    '  For K := 1 To ArlArgc - 1 Do',
+    '  Begin',
+    '    P := ArlGL(ArlArgv + 4 * K);',
+    '    N := ArlLen(P);',
+    '    Sp := N = 0;',
+    '    For Q := 0 To N - 1 Do',
+    '      If ArlGB(P + Q) = 32 Then Sp := True;',
+    '    If J + N + 4 < 4090 Then',
+    '    Begin',
+    '      If K > 1 Then Begin ArlCmd[J] := '' ''; Inc(J); End;',
+    '      If Sp Then Begin ArlCmd[J] := ''"''; Inc(J); End;',
+    '      For Q := 0 To N - 1 Do Begin ArlCmd[J] := Chr(ArlGB(P + Q)); Inc(J); End;',
+    '      If Sp Then Begin ArlCmd[J] := ''"''; Inc(J); End;',
+    '    End;',
+    '  End;',
+    '  ArlCmd[J] := #0; ArlCmd[J + 1] := #0;',
+    '  { bloc d''environnement NOM=VALEUR#0...#0 }',
+    '  Total := 2;',
+    '  K := ArlEnvp;',
+    '  While ArlGL(K) <> 0 Do',
+    '  Begin',
+    '    Total := Total + ArlLen(ArlGL(K)) + 1;',
+    '    K := K + 4;',
+    '  End;',
+    '  ArlEnvBlk := 0;',
+    '  If LxdAllocMem(LongInt(@ArlEnvBlk), (Total + 4095) And Not 4095, 0) <> 0 Then',
+    '  Begin',
+    '    ArlEnvBlk := LongInt(@ArlFb[0]);',
+    '    ArlFb[0] := #0; ArlFb[1] := #0;',
+    '  End',
+    '  Else',
+    '  Begin',
+    '    J := 0;',
+    '    K := ArlEnvp;',
+    '    While ArlGL(K) <> 0 Do',
+    '    Begin',
+    '      P := ArlGL(K);',
+    '      N := ArlLen(P);',
+    '      For Q := 0 To N Do ArlSB(ArlEnvBlk + J + Q, ArlGB(P + Q));',
+    '      J := J + N + 1;',
+    '      K := K + 4;',
+    '    End;',
+    '    If J = 0 Then Begin ArlSB(ArlEnvBlk, 0); J := 1; End;',
+    '    ArlSB(ArlEnvBlk + J, 0);',
+    '  End;',
+    '  Ts[0] := 0; Ts[1] := 0;',
+    '  ArlSys(263, 0, LongInt(@Ts[0]), 0, 0, 0);',
+    '  ArlTzInit(Ts[0]);',
+    '  LXW_LxStart(SigH, ArlEnvBlk, LongInt(@ArlCmd[0]));',
+    'End;',
+    '',
+    '{ fonction du runtime absente de la couche Linux : message, sortie }',
+    'Procedure ArlNoApi(PName : LongInt);',
+    'Var M : Array[0..63] Of Char; K, W : LongInt;',
+    'Begin',
+    '  M[0] := ''O''; M[1] := ''S''; M[2] := ''2''; M[3] := ''P''; M[4] := ''C''; M[5] := '' '';',
+    '  M[6] := ''(''; M[7] := ''A''; M[8] := ''R''; M[9] := ''M''; M[10] := '')''; M[11] := '' '';',
+    '  M[12] := '':''; M[13] := '' ''; M[14] := ''A''; M[15] := ''P''; M[16] := ''I''; M[17] := '' '';',
+    '  M[18] := ''a''; M[19] := ''b''; M[20] := ''s''; M[21] := ''e''; M[22] := ''n''; M[23] := ''t'';',
+    '  M[24] := ''e''; M[25] := '' ''; M[26] := '':''; M[27] := '' '';',
+    '  W := 0;',
+    '  LxdWrite(2, LongInt(@M[0]), 28, LongInt(@W));',
+    '  LxdWrite(2, PName, ArlLen(PName), LongInt(@W));',
+    '  M[0] := #10;',
+    '  LxdWrite(2, LongInt(@M[0]), 1, LongInt(@W));',
+    '  K := 255;',
+    '  LxdExit(1, K);',
+    'End;',
+    '',
+    'Function ARW_GetCurrentDirectoryA(N, PBuf : LongInt) : LongInt;',
+    'Var R, L, K : LongInt;',
+    'Begin',
+    '  R := ArlSys(183, LongInt(@ArlNa[0]), 1024, 0, 0, 0);',
+    '  If R < 0 Then Begin LxrLastErr := ArlErr(R); ARW_GetCurrentDirectoryA := 0; Exit; End;',
+    '  L := ArlLen(LongInt(@ArlNa[0]));',
+    '  If (N <= L) Or (PBuf = 0) Then',
+    '  Begin',
+    '    ARW_GetCurrentDirectoryA := L + 1;',
+    '    Exit;',
+    '  End;',
+    '  For K := 0 To L Do ArlSB(PBuf + K, Ord(ArlNa[K]));',
+    '  ARW_GetCurrentDirectoryA := L;',
+    'End;',
+    '',
+    'Function ARW_SetCurrentDirectoryA(P : LongInt) : LongInt;',
+    'Begin',
+    '  ARW_SetCurrentDirectoryA := LxrOk(LxdSetCurrentDir(P));',
+    'End;',
+    '',
+    'Function ARW_GetFullPathNameA(PName, N, PBuf, PPart : LongInt) : LongInt;',
+    'Var L, K, Last : LongInt;',
+    'Begin',
+    '  If ArlFull(PName, LongInt(@ArlNb[0]), 1024) <> 0 Then',
+    '  Begin',
+    '    LxrLastErr := 206;',
+    '    ARW_GetFullPathNameA := 0;',
+    '    Exit;',
+    '  End;',
+    '  L := ArlLen(LongInt(@ArlNb[0]));',
+    '  If (N <= L) Or (PBuf = 0) Then',
+    '  Begin',
+    '    ARW_GetFullPathNameA := L + 1;',
+    '    Exit;',
+    '  End;',
+    '  Last := -1;',
+    '  For K := 0 To L Do',
+    '  Begin',
+    '    ArlSB(PBuf + K, Ord(ArlNb[K]));',
+    '    If ArlNb[K] = ''/'' Then Last := K;',
+    '  End;',
+    '  If PPart <> 0 Then',
+    '  Begin',
+    '    If (Last >= 0) And (Last + 1 < L) Then ArlSL(PPart, PBuf + Last + 1)',
+    '    Else ArlSL(PPart, 0);',
+    '  End;',
+    '  ARW_GetFullPathNameA := L;',
+    'End;',
+    '',
+    '{ CreateProcessA : fork, puis /bin/sh -c "ligne de commande" dans le fils }',
+    'Function ARW_CreateProcessA(PApp, PCmd, PPa, PTa, Inherit, Flags, PEnv, PDir, PSi, PPi : LongInt) : LongInt;',
+    'Var Pid, H : LongInt; Av : Array[0..3] Of LongInt; Sh : Array[0..7] Of Char; Opt : Array[0..3] Of Char;',
+    'Begin',
+    '  ARW_CreateProcessA := 0;',
+    '  If PCmd = 0 Then PCmd := PApp;',
+    '  If PCmd = 0 Then Begin LxrLastErr := 87; Exit; End;',
+    '  Sh[0] := ''/''; Sh[1] := ''b''; Sh[2] := ''i''; Sh[3] := ''n''; Sh[4] := ''/''; Sh[5] := ''s''; Sh[6] := ''h''; Sh[7] := #0;',
+    '  Opt[0] := ''-''; Opt[1] := ''c''; Opt[2] := #0;',
+    '  Av[0] := LongInt(@Sh[0]); Av[1] := LongInt(@Opt[0]); Av[2] := PCmd; Av[3] := 0;',
+    '  Pid := ArlSys(2, 0, 0, 0, 0, 0);',
+    '  If Pid < 0 Then Begin LxrLastErr := 8; Exit; End;',
+    '  If Pid = 0 Then',
+    '  Begin',
+    '    If PDir <> 0 Then ArlSys(12, ArlPath(PDir, 0), 0, 0, 0, 0);',
+    '    If (PSi <> 0) And ((ArlGL(PSi + 44) And $100) <> 0) Then',
+    '    Begin',
+    '      H := ArlGL(PSi + 56); If (H <> -1) And (H <> 0) Then ArlSys(63, H, 0, 0, 0, 0);',
+    '      H := ArlGL(PSi + 60); If (H <> -1) And (H <> 1) Then ArlSys(63, H, 1, 0, 0, 0);',
+    '      H := ArlGL(PSi + 64); If (H <> -1) And (H <> 2) Then ArlSys(63, H, 2, 0, 0, 0);',
+    '    End;',
+    '    ArlSys(11, LongInt(@Sh[0]), LongInt(@Av[0]), ArlEnvp, 0, 0);',
+    '    ArlSys(248, 127, 0, 0, 0, 0);',
+    '  End;',
+    '  LxrChildSlot(Pid, True);',
+    '  If PPi <> 0 Then',
+    '  Begin',
+    '    LxrSL(PPi, $40000000 Or Pid);',
+    '    LxrSL(PPi + 4, $40000000 Or Pid);',
+    '    LxrSL(PPi + 8, Pid);',
+    '    LxrSL(PPi + 12, 1);',
+    '  End;',
+    '  ARW_CreateProcessA := 1;',
+    'End;');
   { DOSCALLS.DLL : ordinaux d'OS/2 (importations LX par ordinal) }
   LX_DOS_COUNT = 149;
   LX_DOS_NAMES : Array[1..LX_DOS_COUNT] Of String[31] = (
@@ -2551,6 +4017,7 @@ Type
     TO7         : Boolean;   { True si la plateforme est Thomson TO7 (CPU = 6809) }
     Os2Flat     : LongInt;   { OS2F_BOOT / OS2F_LDR : image brute 16 bits (D16) }
     Os2Lx       : Boolean;   { -COS2LX : executable LX, runtime sur DOSCALLS }
+    ArmLinux    : Boolean;   { -CARM : executable ELF32 ARM (Linux EABI), code x86 traduit }
     DosRoot     : TString;   { --dosroot=REP : racine \ des chemins DOS absolus (hote Linux) }
   End;
 
@@ -2919,6 +4386,7 @@ Begin
   Opts.DestTarget  := DEST_OS2;
   Opts.Os2Flat     := OS2F_NONE;
   Opts.Os2Lx       := False;
+  Opts.ArmLinux    := False;
 End;
 
 { ------------------------------------------------------------ }
@@ -2962,6 +4430,8 @@ Begin
   WriteLn('  -COS2          Programme OS/2-0 32 bits (defaut)');
   WriteLn('  -COS2KRNL      Noyau OS2KRNL (80386 mode protege, PE a 1 Mo)');
   WriteLn('  -COS2LX        Programme LX pour OS/2 (Warp 3/4, ArcaOS) et OS2-Zero');
+  WriteLn('  -CARM          Programme ELF32 ARM pour Linux (Raspberry Pi, qemu-arm) :');
+  WriteLn('                 ARMv6 + VFPv2, EABI ; aussi -CARMLINUX et -CRPI');
   WriteLn('  -COS2LDR       Chargeur OS2LDR (8086 mode reel, binaire en 2000:0000)');
   WriteLn('  -COS2BOOT      Secteur d''amorce OS2BOOT (8086, El Torito, 07C0:0000)');
   WriteLn;
@@ -3150,6 +4620,15 @@ Begin
       { executable LX pour OS/2 (Warp 3, Warp 4, ArcaOS) et OS2-Zero }
       Opts.DestTarget := DEST_OS2;
       Opts.Os2Lx := True;
+    End
+    Else If (UA = '-CARM') Or (UA = '-CARMLINUX') Or (UA = '-CRPI') Then
+    Begin
+      { demande 213 : executable ELF32 ARM pour Linux (Raspberry Pi) ;
+        meme generateur et meme runtime que -COS2LX, code x86 traduit
+        en ARM (ArmAssemble), couche Linux ARL1/ARL2 }
+      Opts.DestTarget := DEST_OS2;
+      Opts.Os2Lx := True;
+      Opts.ArmLinux := True;
     End
     Else If (UA = '-COS2LDR') Then
     Begin
@@ -4070,16 +5549,39 @@ End;
 { LexInit, LexClose, LexNextLine                               }
 { ------------------------------------------------------------ }
 
+{ -CARM (demande 213) : ligne Idx de la couche lue par le lexeur : ARL1,
+  puis LX_RT_LINES sans les declarations External 'DOSCALLS' (les
+  fonctions Lxd... sont ecrites dans ARL1 sur les appels systeme de
+  Linux), puis ARL2 }
+Function ArmLxLine(Idx : LongInt) : TString;
+Var S : TString;
+Begin
+  If Idx <= ARL1_COUNT Then ArmLxLine := ARL1_LINES[Idx]
+  Else If Idx <= ARL1_COUNT + LX_RT_COUNT Then
+  Begin
+    S := LX_RT_LINES[Idx - ARL1_COUNT];
+    If Pos('External ''DOSCALLS''', S) > 0 Then S := '';
+    ArmLxLine := S;
+  End
+  Else ArmLxLine := ARL2_LINES[Idx - ARL1_COUNT - LX_RT_COUNT];
+End;
+
 Procedure LexNextLine;
+Var LxTot : LongInt;
 Begin
   If LexEOF Then Exit;
   If LexLxActive Then
   Begin
-    If LexLxIdx >= LX_RT_COUNT Then
+    LxTot := LX_RT_COUNT;
+    If Opts.ArmLinux Then LxTot := ARL1_COUNT + LX_RT_COUNT + ARL2_COUNT;
+    If LexLxIdx >= LxTot Then
     Begin LexEOF := True; LexLine := ''; LexColNo := 1 End
     Else
     Begin
-      Inc(LexLxIdx); LexLine := LX_RT_LINES[LexLxIdx]; Inc(LexLineNo); LexColNo := 1;
+      Inc(LexLxIdx);
+      If Opts.ArmLinux Then LexLine := ArmLxLine(LexLxIdx)
+      Else LexLine := LX_RT_LINES[LexLxIdx];
+      Inc(LexLineNo); LexColNo := 1;
     End;
     Exit;
   End;
@@ -5827,8 +7329,14 @@ Begin
   If (Opts.DestTarget = DEST_OS2) Or (Opts.DestTarget = DEST_OS2KRNL) Then
     DefineAdd('OS2PC');
   { -COS2LX : programme pour le vrai OS/2 (API Dos* seulement) }
-  If Opts.Os2Lx Then
+  If Opts.Os2Lx And Not Opts.ArmLinux Then
     DefineAdd('OS2LX');
+  { -CARM : Linux sur processeur ARM }
+  If Opts.ArmLinux Then
+  Begin
+    DefineAdd('CPUARM');
+    DefineAdd('ARMLINUX');
+  End;
 
   { -COS2BOOT / -COS2LDR : les variables de compatibilite Borland Pascal du
     SYSTEM DOS (FreeList, HeapError, Ovr...) ne sont pas declarees : l image
@@ -8764,6 +10272,7 @@ Procedure BcAssemble6502(Const S: TString); Forward;
 Procedure BcAssemble6809(Const S: TString); Forward;
 Procedure BcAssemble68000(Const S: TString); Forward;
 Procedure BcAssembleCray1(Const S: TString); Forward;
+Procedure ArmAssemble(Const S0: TString); Forward;
 Procedure CrayDefineLabel(Const Name: TString); Forward;
 Procedure BcEmitB(B: Byte); Forward;
 Function  BcParseNum6502(Const S: TString): LongInt; Forward;
@@ -8833,7 +10342,9 @@ Begin
     WriteLn(OutF, '        ', S);
   If BcActive Then
   Begin
-    If Opts.DestTarget = DEST_Z80 Then
+    If Opts.ArmLinux Then
+      ArmAssemble(S)        { -CARM : traduction x86 -> ARM }
+    Else If Opts.DestTarget = DEST_Z80 Then
       BcAssembleZ80(S)
     Else If (Opts.DestTarget = DEST_MSX) Or
             (Opts.DestTarget = DEST_TRS80) Or
@@ -40980,6 +42491,9 @@ Begin
       EmitComment('INT 33h -> emulation Souris via _TPRT_INT33');
       EmitInstr('CALL ' + TP_RT_PFX + 'INT33');
     End
+    Else If Opts.ArmLinux And ((Op1 = '80h') Or (Op1 = '80H') Or (Op1 = '$80') Or (Op1 = '128')) Then
+      { -CARM : appel systeme de Linux (traduit en svc #0) }
+      EmitInstr('INT 80h')
     Else
     Begin
       EmitComment('INT ' + Op1 + ' (non emule - NOP)');
@@ -43314,9 +44828,18 @@ Begin
   EmitInstr('SHL EDX,4');
   EmitInstr('DEC ECX');
   EmitInstr('JNZ ' + TP_RT_PFX + 'RTE_H');
-  EmitInstr('MOV BYTE PTR [EDI],13');
-  EmitInstr('MOV BYTE PTR [EDI+1],10');
-  EmitInstr('MOV BYTE PTR [EDI+2],0');
+  If Opts.ArmLinux Then
+  Begin
+    { -CARM : fin de ligne de Linux }
+    EmitInstr('MOV BYTE PTR [EDI],10');
+    EmitInstr('MOV BYTE PTR [EDI+1],0');
+  End
+  Else
+  Begin
+    EmitInstr('MOV BYTE PTR [EDI],13');
+    EmitInstr('MOV BYTE PTR [EDI+1],10');
+    EmitInstr('MOV BYTE PTR [EDI+2],0');
+  End;
   EmitInstr('LEA ESI,[HEXBUF]');
   EmitInstr('CALL ' + TP_RT_PFX + 'PRINTSTR');
   EmitInstr('CALL ' + TP_RT_PFX + 'OFLUSH');
@@ -50559,6 +52082,8 @@ Const
   BC_FIX_ABS16_CODE_6809 = 15; { 6809 : 16 bits BE vers label code    }
   BC_FIX_ABS16_DATA_6809 = 16; { 6809 : 16 bits BE vers label data    }
   BC_FIX_REL8_6809       = 17; { 6809 : 1 octet rel8 (BRA/BEQ/BNE)    }
+  BC_FIX_ARM_BR          = 60; { ARM : B/BL, deplacement de 24 bits   }
+  BC_FIX_ARM_ABS         = 61; { ARM : MOV/ORR/ORR/ORR d une adresse  }
 
   { Index de registres x86-32 }
   R_EAX = 0; R_ECX = 1; R_EDX = 2; R_EBX = 3;
@@ -55666,7 +57191,22 @@ Begin
   BcZeroLabel('HEXBUF',    12);
   BcDefineDataLabel('BYTESWR');   BcDataD(0);
   BcDefineDataLabel('BYTESRD');   BcDataD(0);
-  BcDefineDataLabel('CRLF');      BcDataB(13); BcDataB(10); BcDataB(0);
+  If Opts.ArmLinux Then
+  Begin
+    { -CARM : fin de ligne de Linux (LF) ; CRLF+2 reste une chaine vide }
+    BcDefineDataLabel('CRLF');    BcDataB(10); BcDataB(0); BcDataB(0);
+    While (BcDataLen And 7) <> 0 Do BcDataB(0);
+    { pile du x87 (registres ST en double precision), mots de controle et d etat }
+    BcDefineDataLabel('ARM_INITSP');  BcDataD(0);
+    BcDefineDataLabel('ARM_FPUCW');   BcDataD($37F);
+    BcDefineDataLabel('ARM_FPUSW');   BcDataD(0);
+    BcDefineDataLabel('ARM_FPUSTK');  BcDataZeros(2048);
+    BcDefineDataLabel('ARM_FPUSTKEND'); BcDataD(0); BcDataD(0);
+  End
+  Else
+  Begin
+    BcDefineDataLabel('CRLF');      BcDataB(13); BcDataB(10); BcDataB(0);
+  End;
   BcZeroLabel('STRTMP',    256);
   BcZeroLabel('STRBUF1',   256);
   BcZeroLabel('STRBUF2',   256);
@@ -55915,6 +57455,15 @@ Begin
   If Length(BcUnresList) < 200 Then BcUnresList := BcUnresList + U + ' ';
 End;
 
+{ -CARM : etiquettes de code jamais definies (avertissement) }
+Var ArmUndefList : TString;
+
+Procedure ArmUndefNote(Const Lbl : TString);
+Begin
+  If Pos(' ' + Lbl + ' ', ArmUndefList + ' ') > 0 Then Exit;
+  If Length(ArmUndefList) + Length(Lbl) < 240 Then ArmUndefList := ArmUndefList + ' ' + Lbl;
+End;
+
 Procedure BcResolveFixups(DataVA: LongInt);
 Var
   I: LongInt;
@@ -55922,6 +57471,7 @@ Var
   Val: LongInt;
   Nm: TString;
 Begin
+  ArmUndefList := '';
   BcUndefSeen := '';
   BcUnresN := 0;
   BcUnresList := '';
@@ -56030,8 +57580,63 @@ Begin
         BcCode^[FixOfs] := Byte(Val);
         BcCode^[FixOfs + 1] := Byte(Val Shr 8);
       End;
+      { -CARM : branchement B/BL (24 bits, en mots, relatif a PC + 8) }
+      BC_FIX_ARM_BR:
+      Begin
+        If FixOfs + 3 >= BcCodeLen Then Continue;
+        TargetOfs := BcFindLabel(BcFixups^[I]^.LblName);
+        If TargetOfs < 0 Then
+        Begin
+          If (Copy(BcFixups^[I]^.LblName, 1, Length(TP_FUNC_PFX)) = TP_FUNC_PFX) Then
+          Begin
+            If Pos(#1 + BcFixups^[I]^.LblName + #1, BcUndefSeen) = 0 Then
+            Begin
+              UndeclNote(Copy(BcFixups^[I]^.LblName, Length(TP_FUNC_PFX) + 1, 200),
+                         UnkCallLine(Copy(BcFixups^[I]^.LblName, Length(TP_FUNC_PFX) + 1, 200)));
+              If Length(BcUndefSeen) < 200 Then BcUndefSeen := BcUndefSeen + #1 + BcFixups^[I]^.LblName + #1;
+            End;
+          End
+          Else ArmUndefNote(BcFixups^[I]^.LblName);
+          TargetOfs := BcFindLabel('_ARM_UNDEF');
+        End;
+        If TargetOfs >= 0 Then
+        Begin
+          Val := (TargetOfs - (FixOfs + 8)) Div 4;
+          BcCode^[FixOfs] := Byte(Val);
+          BcCode^[FixOfs + 1] := Byte(Val Shr 8);
+          BcCode^[FixOfs + 2] := Byte(Val Shr 16);
+        End;
+      End;
+      { -CARM : adresse absolue en quatre instructions (octet bas de chacune) }
+      BC_FIX_ARM_ABS:
+      Begin
+        If FixOfs + 15 >= BcCodeLen Then Continue;
+        TargetOfs := BcFindDataLabel(BcFixups^[I]^.LblName);
+        If TargetOfs >= 0 Then
+          Val := DataVA + TargetOfs + BcFixups^[I]^.Addend
+        Else
+        Begin
+          TargetOfs := BcFindLabel(BcFixups^[I]^.LblName);
+          If TargetOfs >= 0 Then
+            Val := (PEImgBase + PE_TEXT_RVA) + TargetOfs + BcFixups^[I]^.Addend
+          Else
+          Begin
+            Val := 0;
+            If (Copy(BcFixups^[I]^.LblName, 1, Length(TP_VAR_PFX)) = TP_VAR_PFX) Or
+               (Copy(BcFixups^[I]^.LblName, 1, Length(TP_FUNC_PFX)) = TP_FUNC_PFX) Then
+              BcUnresolved(BcFixups^[I]^.LblName)
+            Else ArmUndefNote(BcFixups^[I]^.LblName);
+          End;
+        End;
+        BcCode^[FixOfs] := Byte(Val);
+        BcCode^[FixOfs + 4] := Byte(Val Shr 8);
+        BcCode^[FixOfs + 8] := Byte(Val Shr 16);
+        BcCode^[FixOfs + 12] := Byte(Val Shr 24);
+      End;
     End; { case }
   End;
+  If ArmUndefList <> '' Then
+    WarnMsg('cible ARM : etiquette(s) jamais definie(s) (erreur d''execution 211 si atteinte) :' + ArmUndefList);
   If (BcUnresN = 0) And (UnkTypeList <> '') Then
     WriteLn('OS2PC: attention, types inconnus :', UnkTypeList);
   If BcUnresN > 0 Then
@@ -58782,6 +60387,2500 @@ Begin
             ' corrections, ', BcImportCnt, ' importations');
 End;
 
+{$Q-}{$R-}  { encodages ARM : decalages et masques sur 32 bits }
+{ ============================================================ }
+{ CIBLE ARM (-CARM) : TRADUCTEUR DU CODE x86 EN CODE ARM (A32) }
+{ ============================================================ }
+{ Demande 213. La cible -CARM produit un executable ELF32 ARM   }
+{ (EABI, ARMv6 + VFPv2 au minimum : Raspberry Pi 1 et suivants, }
+{ qemu-arm) pour Linux. Plutot que de reecrire tout le          }
+{ generateur de code, OS2PC garde le generateur 32 bits (le     }
+{ meme que pour -COS2 et -COS2LX, le plus complet) : chaque     }
+{ instruction x86 qu il produit, sous forme de texte, est       }
+{ traduite ici en instructions ARM, au moment ou EmitInstrNow   }
+{ l aurait assemblee. Le runtime d OS2PC (WriteLn, chaines,     }
+{ fichiers, Int64, reels...) est traduit de la meme facon.      }
+{                                                               }
+{ Registres : chaque registre x86 a son registre ARM fixe,      }
+{ choisis pour que PUSHAD/POPAD (STMDB/LDMIA r0-r7) gardent     }
+{ l ordre des registres en memoire :                            }
+{   EDI r0  ESI r1  EBP r2  (r3 : temporaire T0)  EBX r4        }
+{   EDX r5  ECX r6  EAX r7  ESP sp(r13)                         }
+{   temporaires : r3, r8, r9, r11, r12 (ip, adresses), lr       }
+{   r10 : sommet de la pile du x87 (en memoire, 8 octets par    }
+{         registre ST(i), en double precision VFP)              }
+{ Pile et convention d appel : celles du code x86 (CALL empile  }
+{ l adresse de retour sur sp, RET la depile dans pc), si bien   }
+{ que [EBP+8], [ESP+4]... gardent leur sens.                    }
+{ Indicateurs : les instructions ARM qui positionnent NZCV      }
+{ (ADDS, SUBS, CMP, ANDS...) remplacent celles du x86 ; la      }
+{ retenue de l ARM est inversee apres une soustraction : le     }
+{ traducteur retient la classe de la derniere instruction qui a }
+{ fixe les indicateurs (ArmFlagCls) pour choisir la condition   }
+{ ARM de chaque Jcc/SETcc. Operations sur 8 et 16 bits : les    }
+{ operandes sont places dans les bits de poids fort (LSL #24 ou }
+{ #16) : N, Z, C et V sont alors exacts pour la largeur.        }
+{ x87 : pile en memoire, operations VFP en double precision     }
+{ (Extended est converti a l entree et a la sortie) ; FSIN,     }
+{ FCOS, FPATAN, FYL2X, F2XM1, FSCALE, FPREM... appellent des    }
+{ fonctions Pascal de la couche Linux (ArlF...).                }
+{ Une instruction que le traducteur ne sait pas rendre arrete   }
+{ la compilation avec un message (jamais de code faux muet).    }
+{ ============================================================ }
+
+Const
+  ARM_IMG_BASE = $00010000;   { en-tete ELF ; code a 00011000h }
+
+  AR_EDI = 0; AR_ESI = 1; AR_EBP = 2; AR_T0 = 3; AR_EBX = 4; AR_EDX = 5;
+  AR_ECX = 6; AR_EAX = 7; AR_T1 = 8; AR_T2 = 9; AR_FSP = 10; AR_T5 = 11;
+  AR_IP = 12; AR_SP = 13; AR_LR = 14; AR_PC = 15;
+
+  AC_EQ = 0; AC_NE = 1; AC_CS = 2; AC_CC = 3; AC_MI = 4; AC_PL = 5;
+  AC_VS = 6; AC_VC = 7; AC_HI = 8; AC_LS = 9; AC_GE = 10; AC_LT = 11;
+  AC_GT = 12; AC_LE = 13; AC_AL = 14;
+
+  AO_AND = 0; AO_EOR = 1; AO_SUB = 2; AO_RSB = 3; AO_ADD = 4; AO_ADC = 5;
+  AO_SBC = 6; AO_RSC = 7; AO_TST = 8; AO_TEQ = 9; AO_CMP = 10; AO_CMN = 11;
+  AO_ORR = 12; AO_MOV = 13; AO_BIC = 14; AO_MVN = 15;
+
+  ASH_LSL = 0; ASH_LSR = 1; ASH_ASR = 2; ASH_ROR = 3;
+
+  { classe de la derniere instruction x86 qui a fixe les indicateurs }
+  AFC_SUB = 0;    { CMP, SUB, SBB, NEG, CMPS, SCAS, SAHF : C ARM = NOT CF }
+  AFC_ADD = 1;    { ADD, ADC, INC, DEC : C ARM = CF }
+  AFC_LOGIC = 2;  { AND, OR, XOR, TEST : CF = OF = 0 }
+  AFC_SHIFT = 3;  { SHL, SHR, SAR : C ARM = CF, OF indefini }
+  AFC_NONE = 4;   { MUL, IMUL, DIV... : indicateurs indefinis }
+  AFC_CALL = 5;   { retour d un CALL : seuls ZF et SF sont surs }
+
+  AK_NONE = 0; AK_REG = 1; AK_IMM = 2; AK_MEM = 3; AK_LBL = 4; AK_OFS = 5; AK_ST = 6;
+
+  { operations VFP (double precision) }
+  AV_ADD = $0E300B00; AV_SUB = $0E300B40; AV_MUL = $0E200B00; AV_DIV = $0E800B00;
+  AV_NEG = $0EB10B40; AV_ABS = $0EB00BC0; AV_SQRT = $0EB10BC0; AV_MOV = $0EB00B40;
+  AV_CMP = $0EB40B40;
+
+Type
+  TArmOp = Record
+    Kind : LongInt;
+    Reg  : LongInt;    { AK_REG : registre ARM ; AK_MEM : base (-1 aucune) }
+    Part : LongInt;    { AK_REG : 0 = 32 bits, 1 = AL, 2 = AH, 3 = AX }
+    Size : LongInt;    { taille en octets (BYTE/WORD/DWORD/QWORD/TBYTE PTR), 0 inconnue }
+    Idx  : LongInt;    { AK_MEM : registre d index ou -1 }
+    Scl  : LongInt;    { AK_MEM : decalage de l index (0..3) }
+    Disp : LongInt;    { AK_MEM, AK_OFS : deplacement ; AK_IMM : valeur ; AK_ST : i }
+    Lbl  : TString;    { AK_MEM, AK_LBL, AK_OFS : etiquette }
+  End;
+
+Var
+  ArmFlagCls  : LongInt;
+  ArmDirBack  : Boolean;     { STD : instructions de chaine a rebours }
+  ArmCurInstr : TString;     { instruction x86 en cours (messages)    }
+
+Procedure ArmFail(Const Msg : TString);
+Begin
+  FatalError('cible ARM : ' + Msg + ' : ' + ArmCurInstr);
+End;
+
+{ ---------------- encodage des instructions ARM ---------------- }
+
+Procedure ArmW(W : LongInt);
+Begin
+  BcEmitD(W);
+End;
+
+{ immediat de traitement de donnees : octet tourne d un nombre pair de bits }
+Function ArmEncImm(V : LongInt; Var Enc : LongInt) : Boolean;
+Var R, X : LongInt;
+Begin
+  ArmEncImm := False;
+  For R := 0 To 15 Do
+  Begin
+    X := V;
+    If R > 0 Then X := (V Shl (2 * R)) Or (V Shr (32 - 2 * R));
+    If (X And Not 255) = 0 Then
+    Begin
+      Enc := (R Shl 8) Or X;
+      ArmEncImm := True;
+      Exit;
+    End;
+  End;
+End;
+
+Procedure ArmDPI(C, Op, S, Rd, Rn, Enc : LongInt);
+Begin
+  ArmW((C Shl 28) Or $02000000 Or (Op Shl 21) Or (S Shl 20) Or (Rn Shl 16) Or (Rd Shl 12) Or Enc);
+End;
+
+Procedure ArmDPR(C, Op, S, Rd, Rn, Rm, Sh, Amt : LongInt);
+Begin
+  ArmW((C Shl 28) Or (Op Shl 21) Or (S Shl 20) Or (Rn Shl 16) Or (Rd Shl 12) Or
+       ((Amt And 31) Shl 7) Or (Sh Shl 5) Or Rm);
+End;
+
+Procedure ArmDPRR(C, Op, S, Rd, Rn, Rm, Sh, Rs : LongInt);
+Begin
+  ArmW((C Shl 28) Or (Op Shl 21) Or (S Shl 20) Or (Rn Shl 16) Or (Rd Shl 12) Or
+       (Rs Shl 8) Or (Sh Shl 5) Or $10 Or Rm);
+End;
+
+{ operation avec un immediat quelconque (sinon par T, registre libre) }
+Procedure ArmOpK(Op, S, Rd, Rn, V, T : LongInt); Forward;
+
+Procedure AMov(Rd, Rm : LongInt);
+Begin
+  If Rd <> Rm Then ArmDPR(AC_AL, AO_MOV, 0, Rd, 0, Rm, ASH_LSL, 0);
+End;
+
+{ Rd := V (une a quatre instructions, sans toucher aux indicateurs) }
+Procedure AConst(Rd, V : LongInt);
+Var E, P, Chunk, First, X : LongInt;
+Begin
+  If ArmEncImm(V, E) Then Begin ArmDPI(AC_AL, AO_MOV, 0, Rd, 0, E); Exit; End;
+  If ArmEncImm(Not V, E) Then Begin ArmDPI(AC_AL, AO_MVN, 0, Rd, 0, E); Exit; End;
+  X := V; First := 1; P := 0;
+  While X <> 0 Do
+  Begin
+    While (X And (3 Shl P)) = 0 Do P := P + 2;
+    Chunk := (X Shr P) And 255;
+    X := X And Not (255 Shl P);
+    E := ((((32 - P) Div 2) And 15) Shl 8) Or Chunk;
+    If First = 1 Then ArmDPI(AC_AL, AO_MOV, 0, Rd, 0, E)
+    Else ArmDPI(AC_AL, AO_ORR, 0, Rd, Rd, E);
+    First := 0;
+    P := P + 8;
+  End;
+End;
+
+{ Rd := adresse de Lbl + Add (4 instructions corrigees par BcResolveFixups) }
+Procedure AAbs(Rd : LongInt; Const Lbl : TString; Add : LongInt);
+Begin
+  BcAddFixup(BC_FIX_ARM_ABS, Lbl, Add);
+  ArmDPI(AC_AL, AO_MOV, 0, Rd, 0, 0);
+  ArmDPI(AC_AL, AO_ORR, 0, Rd, Rd, $C00);
+  ArmDPI(AC_AL, AO_ORR, 0, Rd, Rd, $800);
+  ArmDPI(AC_AL, AO_ORR, 0, Rd, Rd, $400);
+End;
+
+{ Rd := Rn + V (sans indicateurs ; lr sert si V ne s encode pas) }
+Procedure AAddK(Rd, Rn, V : LongInt);
+Var E : LongInt;
+Begin
+  If V = 0 Then Begin AMov(Rd, Rn); Exit; End;
+  If ArmEncImm(V, E) Then ArmDPI(AC_AL, AO_ADD, 0, Rd, Rn, E)
+  Else If ArmEncImm(-V, E) Then ArmDPI(AC_AL, AO_SUB, 0, Rd, Rn, E)
+  Else
+  Begin
+    AConst(AR_LR, V);
+    ArmDPR(AC_AL, AO_ADD, 0, Rd, Rn, AR_LR, ASH_LSL, 0);
+  End;
+End;
+
+Procedure ArmOpK(Op, S, Rd, Rn, V, T : LongInt);
+Var E : LongInt;
+Begin
+  If ArmEncImm(V, E) Then ArmDPI(AC_AL, Op, S, Rd, Rn, E)
+  Else
+  Begin
+    AConst(T, V);
+    ArmDPR(AC_AL, Op, S, Rd, Rn, T, ASH_LSL, 0);
+  End;
+End;
+
+{ LDR/STR (L = 1 lecture ; B = 1 octet). Mode 0 : [Rn,#o] ; 1 : [Rn],#o ; 2 : [Rn,#o]! }
+Procedure ALdr(L, B, Rd, Rn, Off, Mode : LongInt);
+Var W : LongInt;
+Begin
+  W := (AC_AL Shl 28) Or $04000000 Or (B Shl 22) Or (L Shl 20) Or (Rn Shl 16) Or (Rd Shl 12);
+  If Mode = 0 Then W := W Or $01000000
+  Else If Mode = 2 Then W := W Or $01200000;
+  If Off >= 0 Then W := W Or $00800000 Or (Off And $FFF) Else W := W Or ((-Off) And $FFF);
+  ArmW(W);
+End;
+
+{ LDRH/STRH/LDRSB/LDRSH : SH = 1 mot non signe, 2 octet signe, 3 mot signe }
+Procedure AHalf(L, SH, Rd, Rn, Off, Mode : LongInt);
+Var W, A : LongInt;
+Begin
+  W := (AC_AL Shl 28) Or $00400090 Or (L Shl 20) Or (Rn Shl 16) Or (Rd Shl 12) Or (SH Shl 5);
+  If Mode = 0 Then W := W Or $01000000
+  Else If Mode = 2 Then W := W Or $01200000;
+  If Off >= 0 Then Begin W := W Or $00800000; A := Off; End Else A := -Off;
+  W := W Or ((A Shr 4) Shl 8) Or (A And 15);
+  ArmW(W);
+End;
+
+Procedure APush(R : LongInt);
+Begin
+  ALdr(0, 0, R, AR_SP, -4, 2);
+End;
+
+Procedure APop(R : LongInt);
+Begin
+  ALdr(1, 0, R, AR_SP, 4, 1);
+End;
+
+Procedure AStmDB(Rn, List : LongInt);
+Begin
+  ArmW((AC_AL Shl 28) Or $09200000 Or (Rn Shl 16) Or List);
+End;
+
+Procedure ALdmIA(Rn, List : LongInt);
+Begin
+  ArmW((AC_AL Shl 28) Or $08B00000 Or (Rn Shl 16) Or List);
+End;
+
+{ B/BL vers une etiquette (correction BC_FIX_ARM_BR) }
+Procedure ABr(C, Link : LongInt; Const Lbl : TString);
+Begin
+  BcAddFixup(BC_FIX_ARM_BR, Lbl, 0);
+  ArmW((C Shl 28) Or $0A000000 Or (Link Shl 24));
+End;
+
+{ B vers une position connue du code }
+Procedure ABrTo(C, Target : LongInt);
+Var Off : LongInt;
+Begin
+  Off := (Target - (BcCodeLen + 8)) Div 4;
+  ArmW((C Shl 28) Or $0A000000 Or (Off And $FFFFFF));
+End;
+
+Procedure APutW(At, W : LongInt);
+Begin
+  BcCode^[At] := Byte(W); BcCode^[At + 1] := Byte(W Shr 8);
+  BcCode^[At + 2] := Byte(W Shr 16); BcCode^[At + 3] := Byte(W Shr 24);
+End;
+
+{ corriger le saut B<C> place en At pour qu il aille en Target }
+Procedure APatchBr(At, C, Target : LongInt);
+Begin
+  APutW(At, (C Shl 28) Or $0A000000 Or (((Target - (At + 8)) Div 4) And $FFFFFF));
+End;
+
+Procedure ABx(C, Rm : LongInt);
+Begin
+  ArmW((C Shl 28) Or $012FFF10 Or Rm);
+End;
+
+Procedure AMul(Rd, Rm, Rs : LongInt);
+Begin
+  ArmW((AC_AL Shl 28) Or (Rd Shl 16) Or (Rs Shl 8) Or $90 Or Rm);
+End;
+
+Procedure AMull(Signed : Boolean; Lo, Hi, Rm, Rs : LongInt);
+Var W : LongInt;
+Begin
+  If Signed Then W := $00C00090 Else W := $00800090;
+  ArmW((AC_AL Shl 28) Or W Or (Hi Shl 16) Or (Lo Shl 12) Or (Rs Shl 8) Or Rm);
+End;
+
+Procedure AClz(Rd, Rm : LongInt);
+Begin
+  ArmW((AC_AL Shl 28) Or $016F0F10 Or (Rd Shl 12) Or Rm);
+End;
+
+Procedure AMrs(Rd : LongInt);
+Begin
+  ArmW((AC_AL Shl 28) Or $010F0000 Or (Rd Shl 12));
+End;
+
+Procedure AMsrF(Rm : LongInt);
+Begin
+  ArmW((AC_AL Shl 28) Or $0128F000 Or Rm);
+End;
+
+{ VFP : double precision (d0-d15), simple precision s0-s31 }
+Procedure AVldr(Dd, Rn, Off : LongInt);
+Var W : LongInt;
+Begin
+  W := (AC_AL Shl 28) Or $0D100B00 Or (Rn Shl 16) Or (Dd Shl 12);
+  If Off >= 0 Then W := W Or $00800000 Or (Off Div 4) Else W := W Or ((-Off) Div 4);
+  ArmW(W);
+End;
+
+Procedure AVstr(Dd, Rn, Off : LongInt);
+Var W : LongInt;
+Begin
+  W := (AC_AL Shl 28) Or $0D000B00 Or (Rn Shl 16) Or (Dd Shl 12);
+  If Off >= 0 Then W := W Or $00800000 Or (Off Div 4) Else W := W Or ((-Off) Div 4);
+  ArmW(W);
+End;
+
+Procedure AVop(Opc, Dd, Dn, Dm : LongInt);
+Begin
+  ArmW((AC_AL Shl 28) Or Opc Or (Dn Shl 16) Or (Dd Shl 12) Or Dm);
+End;
+
+Procedure AV1(Opc, Dd, Dm : LongInt);
+Begin
+  ArmW((AC_AL Shl 28) Or Opc Or (Dd Shl 12) Or Dm);
+End;
+
+Procedure AVcmpZ(Dd : LongInt);
+Begin
+  ArmW((AC_AL Shl 28) Or $0EB50B40 Or (Dd Shl 12));
+End;
+
+{ VMRS Rt, FPSCR (Rt = 15 : APSR_nzcv) }
+Procedure AVmrs(Rt : LongInt);
+Begin
+  ArmW((AC_AL Shl 28) Or $0EF10A10 Or (Rt Shl 12));
+End;
+
+Procedure AVmsr(Rt : LongInt);
+Begin
+  ArmW((AC_AL Shl 28) Or $0EE10A10 Or (Rt Shl 12));
+End;
+
+Procedure AVmovDR(Dm, RLo, RHi : LongInt);
+Begin
+  ArmW((AC_AL Shl 28) Or $0C400B10 Or (RHi Shl 16) Or (RLo Shl 12) Or Dm);
+End;
+
+Procedure AVmovRD(RLo, RHi, Dm : LongInt);
+Begin
+  ArmW((AC_AL Shl 28) Or $0C500B10 Or (RHi Shl 16) Or (RLo Shl 12) Or Dm);
+End;
+
+Procedure AVmovSR(Sn, Rt : LongInt);
+Begin
+  ArmW((AC_AL Shl 28) Or $0E000A10 Or ((Sn Shr 1) Shl 16) Or (Rt Shl 12) Or ((Sn And 1) Shl 7));
+End;
+
+Procedure AVmovRS(Rt, Sn : LongInt);
+Begin
+  ArmW((AC_AL Shl 28) Or $0E100A10 Or ((Sn Shr 1) Shl 16) Or (Rt Shl 12) Or ((Sn And 1) Shl 7));
+End;
+
+{ VCVT.F64.S32 / .F64.U32 Dd, Sm }
+Procedure AVcvtDS(Dd, Sm : LongInt; Signed : Boolean);
+Var W : LongInt;
+Begin
+  If Signed Then W := $0EB80BC0 Else W := $0EB80B40;
+  ArmW((AC_AL Shl 28) Or W Or (Dd Shl 12) Or (Sm Shr 1) Or ((Sm And 1) Shl 5));
+End;
+
+{ VCVT.S32.F64 Sd, Dm : vers zero (RZ) ou selon le mode de FPSCR (VCVTR) }
+Procedure AVcvtSD(Sd, Dm : LongInt; RZ : Boolean);
+Var W : LongInt;
+Begin
+  If RZ Then W := $0EBD0BC0 Else W := $0EBD0B40;
+  ArmW((AC_AL Shl 28) Or W Or ((Sd Shr 1) Shl 12) Or ((Sd And 1) Shl 22) Or Dm);
+End;
+
+{ VCVT.F64.F32 Dd, Sm }
+Procedure AVcvtDF(Dd, Sm : LongInt);
+Begin
+  ArmW((AC_AL Shl 28) Or $0EB70AC0 Or (Dd Shl 12) Or (Sm Shr 1) Or ((Sm And 1) Shl 5));
+End;
+
+{ VCVT.F32.F64 Sd, Dm }
+Procedure AVcvtFD(Sd, Dm : LongInt);
+Begin
+  ArmW((AC_AL Shl 28) Or $0EB70BC0 Or ((Sd Shr 1) Shl 12) Or ((Sd And 1) Shl 22) Or Dm);
+End;
+
+{ appel a la maniere du x86 : adresse de retour empilee, puis saut }
+Procedure ACallLbl(Const Lbl : TString);
+Begin
+  ArmDPI(AC_AL, AO_ADD, 0, AR_IP, AR_PC, 4);   { ip := adresse apres le saut }
+  APush(AR_IP);
+  ABr(AC_AL, 0, Lbl);
+End;
+
+Procedure ACallReg(R : LongInt);
+Begin
+  ArmDPI(AC_AL, AO_ADD, 0, AR_IP, AR_PC, 4);
+  APush(AR_IP);
+  ArmDPR(AC_AL, AO_MOV, 0, AR_PC, 0, R, ASH_LSL, 0);
+End;
+
+{ ---------------- analyse des operandes x86 ---------------- }
+
+Function ArmTrim(Const S : TString) : TString;
+Var A, B : LongInt;
+Begin
+  A := 1; B := Length(S);
+  While (A <= B) And (S[A] = ' ') Do Inc(A);
+  While (B >= A) And (S[B] = ' ') Do Dec(B);
+  ArmTrim := Copy(S, A, B - A + 1);
+End;
+
+{ registre x86 -> registre ARM, partie (0, AL, AH, AX) et taille }
+Function ArmRegOf(Const U : TString; Var R, Part, Sz : LongInt) : Boolean;
+Var B, K : LongInt; N : TString;
+Begin
+  ArmRegOf := False;
+  R := -1; Part := 0; Sz := 4;
+  N := U;
+  If Length(N) = 3 Then
+  Begin
+    If N = 'EAX' Then R := AR_EAX Else If N = 'ECX' Then R := AR_ECX
+    Else If N = 'EDX' Then R := AR_EDX Else If N = 'EBX' Then R := AR_EBX
+    Else If N = 'ESP' Then R := AR_SP Else If N = 'EBP' Then R := AR_EBP
+    Else If N = 'ESI' Then R := AR_ESI Else If N = 'EDI' Then R := AR_EDI;
+    ArmRegOf := R >= 0;
+    Exit;
+  End;
+  If Length(N) <> 2 Then Exit;
+  B := -1;
+  For K := 0 To 3 Do
+    If N[1] = 'ACDB'[K + 1] Then B := K;
+  If B >= 0 Then
+  Begin
+    Case B Of
+      0 : R := AR_EAX; 1 : R := AR_ECX; 2 : R := AR_EDX; 3 : R := AR_EBX;
+    End;
+    If N[2] = 'L' Then Begin Part := 1; Sz := 1; End
+    Else If N[2] = 'H' Then Begin Part := 2; Sz := 1; End
+    Else If N[2] = 'X' Then Begin Part := 3; Sz := 2; End
+    Else R := -1;
+  End
+  Else If N = 'SP' Then Begin R := AR_SP; Part := 3; Sz := 2; End
+  Else If N = 'BP' Then Begin R := AR_EBP; Part := 3; Sz := 2; End
+  Else If N = 'SI' Then Begin R := AR_ESI; Part := 3; Sz := 2; End
+  Else If N = 'DI' Then Begin R := AR_EDI; Part := 3; Sz := 2; End;
+  ArmRegOf := R >= 0;
+End;
+
+{ immediat : nombre decimal, hexadecimal (0FFh) ou caractere ('x') }
+Function ArmImm(Const T : TString; Var V : LongInt) : Boolean;
+Begin
+  ArmImm := False;
+  If T = '' Then Exit;
+  If Not (((T[1] >= '0') And (T[1] <= '9')) Or (T[1] = '''') Or
+          ((T[1] = '-') And (Length(T) > 1) And (T[2] >= '0') And (T[2] <= '9'))) Then Exit;
+  ArmImm := BcParseImm(T, V);
+End;
+
+{ contenu de [ ... ] : base + index*echelle + deplacement + etiquette }
+Procedure ArmParseInner(Const Inner : TString; Var O : TArmOp);
+Var K, Sg, St, V, R, Pt, Sz, P : LongInt; T, U, A, B : TString;
+Begin
+  K := 1; Sg := 1;
+  While K <= Length(Inner) Do
+  Begin
+    While (K <= Length(Inner)) And (Inner[K] = ' ') Do Inc(K);
+    If K > Length(Inner) Then Break;
+    If Inner[K] = '+' Then Begin Sg := 1; Inc(K); Continue; End;
+    If Inner[K] = '-' Then Begin Sg := -1; Inc(K); Continue; End;
+    St := K;
+    While (K <= Length(Inner)) And (Inner[K] <> '+') And (Inner[K] <> '-') Do
+    Begin
+      If Inner[K] = '''' Then
+      Begin
+        Inc(K);
+        While (K <= Length(Inner)) And (Inner[K] <> '''') Do Inc(K);
+      End;
+      Inc(K);
+    End;
+    T := ArmTrim(Copy(Inner, St, K - St));
+    U := StrUpperCase(T);
+    P := Pos('*', U);
+    If P > 0 Then
+    Begin
+      A := ArmTrim(Copy(U, 1, P - 1)); B := ArmTrim(Copy(U, P + 1, 255));
+      If Not ArmRegOf(A, R, Pt, Sz) Then
+      Begin
+        T := A; A := B; B := T;
+        If Not ArmRegOf(A, R, Pt, Sz) Then ArmFail('adressage non pris en charge');
+      End;
+      If (Pt <> 0) Or (O.Idx >= 0) Or Not ArmImm(B, V) Then ArmFail('adressage non pris en charge');
+      O.Idx := R;
+      Case V Of
+        1 : O.Scl := 0; 2 : O.Scl := 1; 4 : O.Scl := 2; 8 : O.Scl := 3;
+      Else ArmFail('echelle non prise en charge');
+      End;
+      If Sg < 0 Then ArmFail('index negatif');
+    End
+    Else If ArmRegOf(U, R, Pt, Sz) Then
+    Begin
+      If (Pt <> 0) Or (Sg < 0) Then ArmFail('adressage non pris en charge');
+      If O.Reg < 0 Then O.Reg := R
+      Else If O.Idx < 0 Then Begin O.Idx := R; O.Scl := 0; End
+      Else ArmFail('adressage non pris en charge');
+    End
+    Else If ArmImm(T, V) Then O.Disp := O.Disp + Sg * V
+    Else
+    Begin
+      If (Sg < 0) Or (O.Lbl <> '') Then ArmFail('adressage non pris en charge');
+      O.Lbl := T;
+    End;
+    Sg := 1;
+  End;
+End;
+
+Procedure ArmParseOp(Const S0 : TString; Var O : TArmOp);
+Var S, U, Inner : TString; V, R, Pt, Sz, P, Q : LongInt; Again : Boolean;
+Begin
+  O.Kind := AK_NONE; O.Reg := -1; O.Part := 0; O.Size := 0; O.Idx := -1; O.Scl := 0;
+  O.Disp := 0; O.Lbl := '';
+  S := ArmTrim(S0);
+  If S = '' Then Exit;
+  Repeat
+    Again := False;
+    U := StrUpperCase(S);
+    If Copy(U, 1, 9) = 'BYTE PTR ' Then Begin O.Size := 1; S := ArmTrim(Copy(S, 10, 255)); Again := True; End
+    Else If Copy(U, 1, 9) = 'WORD PTR ' Then Begin O.Size := 2; S := ArmTrim(Copy(S, 10, 255)); Again := True; End
+    Else If Copy(U, 1, 10) = 'DWORD PTR ' Then Begin O.Size := 4; S := ArmTrim(Copy(S, 11, 255)); Again := True; End
+    Else If Copy(U, 1, 10) = 'QWORD PTR ' Then Begin O.Size := 8; S := ArmTrim(Copy(S, 11, 255)); Again := True; End
+    Else If Copy(U, 1, 10) = 'TBYTE PTR ' Then Begin O.Size := 10; S := ArmTrim(Copy(S, 11, 255)); Again := True; End
+    Else If Copy(U, 1, 6) = 'SHORT ' Then Begin S := ArmTrim(Copy(S, 7, 255)); Again := True; End
+    Else If Copy(U, 1, 9) = 'NEAR PTR ' Then Begin S := ArmTrim(Copy(S, 10, 255)); Again := True; End
+    Else If Copy(U, 1, 5) = 'NEAR ' Then Begin S := ArmTrim(Copy(S, 6, 255)); Again := True; End
+    Else If (Length(U) > 3) And (U[3] = ':') Then
+    Begin
+      If (Copy(U, 1, 2) = 'DS') Or (Copy(U, 1, 2) = 'ES') Or (Copy(U, 1, 2) = 'SS') Or
+         (Copy(U, 1, 2) = 'CS') Then Begin S := ArmTrim(Copy(S, 4, 255)); Again := True; End
+      Else If (Copy(U, 1, 2) = 'FS') Or (Copy(U, 1, 2) = 'GS') Then
+        ArmFail('registre de segment FS/GS non disponible');
+    End;
+  Until Not Again;
+  U := StrUpperCase(S);
+  If U = 'ST' Then Begin O.Kind := AK_ST; O.Disp := 0; Exit; End;
+  If (Copy(U, 1, 3) = 'ST(') And (Length(U) = 5) And (U[4] >= '0') And (U[4] <= '7') Then
+  Begin
+    O.Kind := AK_ST; O.Disp := Ord(U[4]) - 48; Exit;
+  End;
+  If ArmRegOf(U, R, Pt, Sz) Then
+  Begin
+    O.Kind := AK_REG; O.Reg := R; O.Part := Pt;
+    If O.Size = 0 Then O.Size := Sz;
+    Exit;
+  End;
+  If Copy(U, 1, 7) = 'OFFSET ' Then
+  Begin
+    O.Kind := AK_OFS;
+    ArmParseInner(Copy(S, 8, 255), O);
+    If (O.Reg >= 0) Or (O.Idx >= 0) Then ArmFail('OFFSET non pris en charge');
+    Exit;
+  End;
+  P := Pos('[', S);
+  If P > 0 Then
+  Begin
+    O.Kind := AK_MEM;
+    Q := Pos(']', S);
+    If Q < P Then ArmFail('operande memoire mal formee');
+    Inner := Copy(S, P + 1, Q - P - 1);
+    If ArmTrim(Copy(S, 1, P - 1)) <> '' Then Inner := ArmTrim(Copy(S, 1, P - 1)) + '+' + Inner;
+    If ArmTrim(Copy(S, Q + 1, 255)) <> '' Then Inner := Inner + ArmTrim(Copy(S, Q + 1, 255));
+    ArmParseInner(Inner, O);
+    Exit;
+  End;
+  If ArmImm(S, V) Then Begin O.Kind := AK_IMM; O.Disp := V; Exit; End;
+  O.Kind := AK_LBL; O.Lbl := S;
+End;
+
+{ ---------------- acces aux operandes ---------------- }
+
+{ adresse de l operande memoire : Rn + Off (|Off| <= MaxOff) ; ip, lr temporaires }
+Procedure ArmMemRef(Const O : TArmOp; MaxOff : LongInt; Var Rn, Off : LongInt);
+Begin
+  If O.Lbl <> '' Then
+  Begin
+    AAbs(AR_IP, O.Lbl, O.Disp);
+    If O.Reg >= 0 Then ArmDPR(AC_AL, AO_ADD, 0, AR_IP, AR_IP, O.Reg, ASH_LSL, 0);
+    If O.Idx >= 0 Then ArmDPR(AC_AL, AO_ADD, 0, AR_IP, AR_IP, O.Idx, ASH_LSL, O.Scl);
+    Rn := AR_IP; Off := 0;
+    Exit;
+  End;
+  Off := O.Disp;
+  If O.Idx >= 0 Then
+  Begin
+    If O.Reg >= 0 Then ArmDPR(AC_AL, AO_ADD, 0, AR_IP, O.Reg, O.Idx, ASH_LSL, O.Scl)
+    Else ArmDPR(AC_AL, AO_MOV, 0, AR_IP, 0, O.Idx, ASH_LSL, O.Scl);
+    Rn := AR_IP;
+  End
+  Else If O.Reg >= 0 Then Rn := O.Reg
+  Else
+  Begin
+    AConst(AR_IP, O.Disp);
+    Rn := AR_IP; Off := 0;
+    Exit;
+  End;
+  If (Off > MaxOff) Or (Off < -MaxOff) Then
+  Begin
+    AAddK(AR_IP, Rn, Off);
+    Rn := AR_IP; Off := 0;
+  End;
+End;
+
+Procedure ArmLoadMem(Const O : TArmOp; Sz : LongInt; Signed : Boolean; Rd : LongInt);
+Var Rn, Off : LongInt;
+Begin
+  If Sz = 4 Then Begin ArmMemRef(O, 4095, Rn, Off); ALdr(1, 0, Rd, Rn, Off, 0); End
+  Else If (Sz = 1) And Not Signed Then Begin ArmMemRef(O, 4095, Rn, Off); ALdr(1, 1, Rd, Rn, Off, 0); End
+  Else If Sz = 1 Then Begin ArmMemRef(O, 255, Rn, Off); AHalf(1, 2, Rd, Rn, Off, 0); End
+  Else If Sz = 2 Then
+  Begin
+    ArmMemRef(O, 255, Rn, Off);
+    If Signed Then AHalf(1, 3, Rd, Rn, Off, 0) Else AHalf(1, 1, Rd, Rn, Off, 0);
+  End
+  Else ArmFail('taille d operande non prise en charge');
+End;
+
+Procedure ArmStoreMem(Const O : TArmOp; Sz, Rd : LongInt);
+Var Rn, Off : LongInt;
+Begin
+  If Sz = 4 Then Begin ArmMemRef(O, 4095, Rn, Off); ALdr(0, 0, Rd, Rn, Off, 0); End
+  Else If Sz = 1 Then Begin ArmMemRef(O, 4095, Rn, Off); ALdr(0, 1, Rd, Rn, Off, 0); End
+  Else If Sz = 2 Then Begin ArmMemRef(O, 255, Rn, Off); AHalf(0, 1, Rd, Rn, Off, 0); End
+  Else ArmFail('taille d operande non prise en charge');
+End;
+
+{ taille d une operation a deux operandes }
+Function ArmOpSize(Const A, B : TArmOp) : LongInt;
+Var S : LongInt;
+Begin
+  S := 0;
+  If A.Kind = AK_REG Then S := A.Size
+  Else If B.Kind = AK_REG Then S := B.Size
+  Else If A.Size > 0 Then S := A.Size
+  Else If B.Size > 0 Then S := B.Size;
+  If S = 0 Then S := 4;
+  ArmOpSize := S;
+End;
+
+{ valeur (etendue par des zeros) de l operande : registre qui la contient }
+Function ArmVal(Const O : TArmOp; Sz, Tmp : LongInt) : LongInt;
+Var V : LongInt;
+Begin
+  ArmVal := Tmp;
+  Case O.Kind Of
+    AK_REG :
+      Case O.Part Of
+        0 : ArmVal := O.Reg;
+        1 : ArmDPI(AC_AL, AO_AND, 0, Tmp, O.Reg, 255);
+        2 : Begin
+              ArmDPR(AC_AL, AO_MOV, 0, Tmp, 0, O.Reg, ASH_LSR, 8);
+              ArmDPI(AC_AL, AO_AND, 0, Tmp, Tmp, 255);
+            End;
+        3 : Begin
+              ArmDPR(AC_AL, AO_MOV, 0, Tmp, 0, O.Reg, ASH_LSL, 16);
+              ArmDPR(AC_AL, AO_MOV, 0, Tmp, 0, Tmp, ASH_LSR, 16);
+            End;
+      End;
+    AK_IMM :
+      Begin
+        V := O.Disp;
+        If Sz = 1 Then V := V And 255 Else If Sz = 2 Then V := V And $FFFF;
+        AConst(Tmp, V);
+      End;
+    AK_MEM : ArmLoadMem(O, Sz, False, Tmp);
+    AK_OFS : AAbs(Tmp, O.Lbl, O.Disp);
+  Else
+    ArmFail('operande non pris en charge');
+  End;
+End;
+
+{ ecrire la valeur du registre R (bits utiles en bas) dans l operande }
+Procedure ArmSetDst(Const O : TArmOp; Sz, R : LongInt);
+Begin
+  Case O.Kind Of
+    AK_REG :
+      Case O.Part Of
+        0 : AMov(O.Reg, R);
+        1 : Begin
+              ArmDPI(AC_AL, AO_AND, 0, AR_T5, R, 255);
+              ArmDPI(AC_AL, AO_BIC, 0, O.Reg, O.Reg, 255);
+              ArmDPR(AC_AL, AO_ORR, 0, O.Reg, O.Reg, AR_T5, ASH_LSL, 0);
+            End;
+        2 : Begin
+              ArmDPI(AC_AL, AO_AND, 0, AR_T5, R, 255);
+              ArmDPI(AC_AL, AO_BIC, 0, O.Reg, O.Reg, $CFF);   { #0xFF00 }
+              ArmDPR(AC_AL, AO_ORR, 0, O.Reg, O.Reg, AR_T5, ASH_LSL, 8);
+            End;
+        3 : Begin
+              ArmDPR(AC_AL, AO_MOV, 0, AR_T5, 0, R, ASH_LSL, 16);
+              ArmDPI(AC_AL, AO_BIC, 0, O.Reg, O.Reg, 255);
+              ArmDPI(AC_AL, AO_BIC, 0, O.Reg, O.Reg, $CFF);
+              ArmDPR(AC_AL, AO_ORR, 0, O.Reg, O.Reg, AR_T5, ASH_LSR, 16);
+            End;
+      End;
+    AK_MEM : ArmStoreMem(O, Sz, R);
+  Else
+    ArmFail('destination non prise en charge');
+  End;
+End;
+
+{ T := valeur de l operande placee dans les bits de poids fort (largeur Sz) }
+Procedure ArmTopVal(Const O : TArmOp; Sz, T : LongInt);
+Var Sh : LongInt;
+Begin
+  Sh := 32 - 8 * Sz;
+  If (O.Kind = AK_REG) And (O.Part = 1) Then ArmDPR(AC_AL, AO_MOV, 0, T, 0, O.Reg, ASH_LSL, 24)
+  Else If (O.Kind = AK_REG) And (O.Part = 3) Then ArmDPR(AC_AL, AO_MOV, 0, T, 0, O.Reg, ASH_LSL, 16)
+  Else If (O.Kind = AK_REG) And (O.Part = 2) Then
+  Begin
+    ArmDPI(AC_AL, AO_AND, 0, T, O.Reg, $CFF);
+    ArmDPR(AC_AL, AO_MOV, 0, T, 0, T, ASH_LSL, 16);
+  End
+  Else
+  Begin
+    ArmVal(O, Sz, T);
+    ArmDPR(AC_AL, AO_MOV, 0, T, 0, T, ASH_LSL, Sh);
+  End;
+End;
+
+{ ---------------- conditions ---------------- }
+
+{ condition x86 (sans le J) -> forme : 0 jamais, 1 toujours, 2 C1, 3 C1 ou C2, 4 C1 et C2 }
+Procedure ArmCond(Const CC0 : TString; Var Kind, C1, C2 : LongInt);
+Var CC : TString;
+Begin
+  CC := CC0;
+  If (CC = 'Z') Then CC := 'E' Else If CC = 'NZ' Then CC := 'NE'
+  Else If (CC = 'C') Or (CC = 'NAE') Then CC := 'B'
+  Else If (CC = 'NC') Or (CC = 'NB') Then CC := 'AE'
+  Else If CC = 'NA' Then CC := 'BE' Else If CC = 'NBE' Then CC := 'A'
+  Else If CC = 'NGE' Then CC := 'L' Else If CC = 'NL' Then CC := 'GE'
+  Else If CC = 'NG' Then CC := 'LE' Else If CC = 'NLE' Then CC := 'G'
+  Else If CC = 'PE' Then CC := 'P' Else If CC = 'PO' Then CC := 'NP';
+  Kind := 2; C2 := 0; C1 := -1;
+  If CC = 'E' Then C1 := AC_EQ Else If CC = 'NE' Then C1 := AC_NE
+  Else If CC = 'S' Then C1 := AC_MI Else If CC = 'NS' Then C1 := AC_PL;
+  If C1 >= 0 Then Exit;
+  Case ArmFlagCls Of
+    AFC_SUB, AFC_ADD :
+      Begin
+        If CC = 'L' Then C1 := AC_LT Else If CC = 'GE' Then C1 := AC_GE
+        Else If CC = 'LE' Then C1 := AC_LE Else If CC = 'G' Then C1 := AC_GT
+        Else If CC = 'O' Then C1 := AC_VS Else If CC = 'NO' Then C1 := AC_VC
+        Else If (CC = 'P') And (ArmFlagCls = AFC_SUB) Then C1 := AC_VS
+        Else If (CC = 'NP') And (ArmFlagCls = AFC_SUB) Then C1 := AC_VC
+        Else If ArmFlagCls = AFC_SUB Then
+        Begin
+          If CC = 'B' Then C1 := AC_CC Else If CC = 'AE' Then C1 := AC_CS
+          Else If CC = 'BE' Then C1 := AC_LS Else If CC = 'A' Then C1 := AC_HI;
+        End
+        Else
+        Begin
+          If CC = 'B' Then C1 := AC_CS Else If CC = 'AE' Then C1 := AC_CC
+          Else If CC = 'BE' Then Begin Kind := 3; C1 := AC_CS; C2 := AC_EQ; End
+          Else If CC = 'A' Then Begin Kind := 4; C1 := AC_CC; C2 := AC_NE; End;
+        End;
+      End;
+    AFC_LOGIC, AFC_SHIFT :
+      Begin
+        If CC = 'L' Then C1 := AC_MI Else If CC = 'GE' Then C1 := AC_PL
+        Else If CC = 'LE' Then Begin Kind := 3; C1 := AC_EQ; C2 := AC_MI; End
+        Else If CC = 'G' Then Begin Kind := 4; C1 := AC_NE; C2 := AC_PL; End
+        Else If ArmFlagCls = AFC_LOGIC Then
+        Begin
+          If (CC = 'B') Or (CC = 'O') Then Begin Kind := 0; C1 := 0; End
+          Else If (CC = 'AE') Or (CC = 'NO') Then Begin Kind := 1; C1 := 0; End
+          Else If CC = 'BE' Then C1 := AC_EQ Else If CC = 'A' Then C1 := AC_NE;
+        End
+        Else
+        Begin
+          If CC = 'B' Then C1 := AC_CS Else If CC = 'AE' Then C1 := AC_CC
+          Else If CC = 'BE' Then Begin Kind := 3; C1 := AC_CS; C2 := AC_EQ; End
+          Else If CC = 'A' Then Begin Kind := 4; C1 := AC_CC; C2 := AC_NE; End;
+        End;
+      End;
+  End;
+  If C1 < 0 Then ArmFail('condition sur des indicateurs indefinis (classe ' + IntToStr_(ArmFlagCls) + ')');
+End;
+
+Procedure ArmJcc(Const CC : TString; Const Lbl : TString);
+Var K, C1, C2 : LongInt;
+Begin
+  ArmCond(CC, K, C1, C2);
+  Case K Of
+    1 : ABr(AC_AL, 0, Lbl);
+    2 : ABr(C1, 0, Lbl);
+    3 : Begin ABr(C1, 0, Lbl); ABr(C2, 0, Lbl); End;
+    4 : Begin ABrTo(C1 Xor 1, BcCodeLen + 8); ABr(C2, 0, Lbl); End;
+  End;
+End;
+
+{ R := 1 si la condition est vraie, 0 sinon (sans toucher aux indicateurs) }
+Procedure ArmSetCond(Const CC : TString; R : LongInt);
+Var K, C1, C2 : LongInt;
+Begin
+  ArmCond(CC, K, C1, C2);
+  AConst(R, 0);
+  Case K Of
+    1 : AConst(R, 1);
+    2 : ArmDPI(C1, AO_MOV, 0, R, 0, 1);
+    3 : Begin ArmDPI(C1, AO_MOV, 0, R, 0, 1); ArmDPI(C2, AO_MOV, 0, R, 0, 1); End;
+    4 : Begin ArmDPI(C2, AO_MOV, 0, R, 0, 1); ArmDPI(C1 Xor 1, AO_MOV, 0, R, 0, 0); End;
+  End;
+End;
+
+{ inverser la retenue ARM (ADC/SBB quand la classe ne correspond pas) }
+Procedure ArmFlipC;
+Begin
+  AMrs(AR_T5);
+  ArmDPI(AC_AL, AO_EOR, 0, AR_T5, AR_T5, $202);   { #0x20000000 }
+  AMsrF(AR_T5);
+End;
+
+{ ---------------- traduction des instructions ---------------- }
+
+{ ADD, OR, ADC, SBB, AND, SUB, XOR, CMP, TEST, INC, DEC }
+Procedure ArmAlu(Const M : TString; Var O1, O2 : TArmOp);
+Var Sz, Op, Alt, V, E, R2, Rn, Off, Sh, S : LongInt; NoDst, UseImm, Same : Boolean;
+Begin
+  If M = 'ADD' Then Op := AO_ADD Else If M = 'OR' Then Op := AO_ORR
+  Else If M = 'ADC' Then Op := AO_ADC Else If M = 'SBB' Then Op := AO_SBC
+  Else If M = 'AND' Then Op := AO_AND Else If M = 'SUB' Then Op := AO_SUB
+  Else If M = 'XOR' Then Op := AO_EOR Else If M = 'CMP' Then Op := AO_CMP
+  Else Op := AO_TST;
+  NoDst := (Op = AO_CMP) Or (Op = AO_TST);
+  Sz := ArmOpSize(O1, O2);
+  If (Op = AO_ADC) And (ArmFlagCls <> AFC_ADD) Then ArmFlipC;
+  If (Op = AO_SBC) And (ArmFlagCls <> AFC_SUB) Then ArmFlipC;
+  Same := (O1.Kind = AK_REG) And (O2.Kind = AK_REG) And (O1.Reg = O2.Reg) And (O1.Part = O2.Part);
+  If Sz = 4 Then
+  Begin
+    If (O1.Kind <> AK_REG) And (O1.Kind <> AK_MEM) Then ArmFail('destination non prise en charge');
+    { source : immediat encodable ou registre }
+    UseImm := False; R2 := -1; E := 0;
+    If O2.Kind = AK_IMM Then
+    Begin
+      V := O2.Disp;
+      If ArmEncImm(V, E) Then UseImm := True
+      Else If (V <> 0) And (-V <> V) And ArmEncImm(-V, E) And
+              ((Op = AO_ADD) Or (Op = AO_SUB) Or (Op = AO_CMP)) Then
+      Begin
+        UseImm := True;
+        If Op = AO_ADD Then Op := AO_SUB Else If Op = AO_SUB Then Op := AO_ADD Else Op := AO_CMN;
+      End
+      Else If (Op = AO_AND) And ArmEncImm(Not V, E) Then Begin UseImm := True; Op := AO_BIC; End
+      Else R2 := ArmVal(O2, 4, AR_T0);
+    End
+    Else R2 := ArmVal(O2, 4, AR_T0);
+    If O1.Kind = AK_REG Then
+    Begin
+      If O1.Part <> 0 Then ArmFail('registre partiel');
+      If NoDst Then
+      Begin
+        If UseImm Then ArmDPI(AC_AL, Op, 1, 0, O1.Reg, E)
+        Else ArmDPR(AC_AL, Op, 1, 0, O1.Reg, R2, ASH_LSL, 0);
+      End
+      Else If UseImm Then ArmDPI(AC_AL, Op, 1, O1.Reg, O1.Reg, E)
+      Else ArmDPR(AC_AL, Op, 1, O1.Reg, O1.Reg, R2, ASH_LSL, 0);
+    End
+    Else
+    Begin
+      ArmMemRef(O1, 4095, Rn, Off);
+      ALdr(1, 0, AR_T1, Rn, Off, 0);
+      If NoDst Then
+      Begin
+        If UseImm Then ArmDPI(AC_AL, Op, 1, 0, AR_T1, E)
+        Else ArmDPR(AC_AL, Op, 1, 0, AR_T1, R2, ASH_LSL, 0);
+      End
+      Else
+      Begin
+        If UseImm Then ArmDPI(AC_AL, Op, 1, AR_T1, AR_T1, E)
+        Else ArmDPR(AC_AL, Op, 1, AR_T1, AR_T1, R2, ASH_LSL, 0);
+        ALdr(0, 0, AR_T1, Rn, Off, 0);
+      End;
+    End;
+  End
+  Else
+  Begin
+    { 8 ou 16 bits : operandes dans les bits de poids fort }
+    If (Op = AO_ADC) Or (Op = AO_SBC) Then ArmFail('ADC/SBB sur 8 ou 16 bits');
+    Sh := 32 - 8 * Sz;
+    If Same And ((Op = AO_TST) Or (Op = AO_AND) Or (Op = AO_ORR)) Then
+    Begin
+      ArmTopVal(O1, Sz, AR_T1);
+      ArmDPR(AC_AL, AO_MOV, 1, AR_T1, 0, AR_T1, ASH_LSL, 0);
+      ArmFlagCls := AFC_LOGIC;
+      Exit;
+    End;
+    UseImm := False; R2 := -1; E := 0;
+    If O2.Kind = AK_IMM Then
+    Begin
+      If Sz = 1 Then V := O2.Disp And 255 Else V := O2.Disp And $FFFF;
+      V := V Shl Sh;
+      If ArmEncImm(V, E) Then UseImm := True
+      Else Begin AConst(AR_T0, V); R2 := AR_T0; Sh := 0; End;
+    End
+    Else R2 := ArmVal(O2, Sz, AR_T0);
+    If O1.Kind = AK_MEM Then
+    Begin
+      If Sz = 1 Then ArmMemRef(O1, 4095, Rn, Off) Else ArmMemRef(O1, 255, Rn, Off);
+      If Sz = 1 Then ALdr(1, 1, AR_T1, Rn, Off, 0) Else AHalf(1, 1, AR_T1, Rn, Off, 0);
+      ArmDPR(AC_AL, AO_MOV, 0, AR_T1, 0, AR_T1, ASH_LSL, 32 - 8 * Sz);
+    End
+    Else If O1.Kind = AK_REG Then ArmTopVal(O1, Sz, AR_T1)
+    Else ArmFail('destination non prise en charge');
+    If NoDst Then S := 0 Else S := AR_T1;
+    If UseImm Then ArmDPI(AC_AL, Op, 1, S, AR_T1, E)
+    Else ArmDPR(AC_AL, Op, 1, S, AR_T1, R2, ASH_LSL, Sh);
+    If Not NoDst Then
+    Begin
+      ArmDPR(AC_AL, AO_MOV, 0, AR_T1, 0, AR_T1, ASH_LSR, 32 - 8 * Sz);
+      If O1.Kind = AK_MEM Then
+      Begin
+        If Sz = 1 Then ALdr(0, 1, AR_T1, Rn, Off, 0) Else AHalf(0, 1, AR_T1, Rn, Off, 0);
+      End
+      Else ArmSetDst(O1, Sz, AR_T1);
+    End;
+  End;
+  Case Op Of
+    AO_ADD, AO_ADC : ArmFlagCls := AFC_ADD;
+    AO_SUB, AO_SBC, AO_CMP, AO_CMN : ArmFlagCls := AFC_SUB;
+  Else
+    ArmFlagCls := AFC_LOGIC;
+  End;
+  If (O2.Kind = AK_IMM) And (Op = AO_SUB) And (M = 'ADD') Then ArmFlagCls := AFC_ADD;
+  If (O2.Kind = AK_IMM) And (Op = AO_ADD) And (M = 'SUB') Then ArmFlagCls := AFC_SUB;
+End;
+
+{ SHL, SAL, SHR, SAR, ROL, ROR }
+Procedure ArmShift(Const M : TString; Var O1, O2 : TArmOp);
+Var Sz, Sh, N, R, Rn, Off : LongInt; ByReg : Boolean;
+Begin
+  If O2.Kind = AK_NONE Then Begin O2.Kind := AK_IMM; O2.Disp := 1; End;
+  Sz := O1.Size; If Sz = 0 Then Sz := 4;
+  If (M = 'SHL') Or (M = 'SAL') Then Sh := ASH_LSL
+  Else If M = 'SHR' Then Sh := ASH_LSR
+  Else If M = 'SAR' Then Sh := ASH_ASR
+  Else Sh := ASH_ROR;
+  ByReg := False; N := 0;
+  If O2.Kind = AK_IMM Then N := O2.Disp And 31
+  Else If (O2.Kind = AK_REG) And (O2.Reg = AR_ECX) And (O2.Part = 1) Then
+  Begin
+    ByReg := True;
+    ArmDPI(AC_AL, AO_AND, 0, AR_T0, AR_ECX, 31);
+  End
+  Else ArmFail('compte de decalage non pris en charge');
+  If (Not ByReg) And (N = 0) Then Exit;
+  If (M = 'ROL') Then
+  Begin
+    If ByReg Then ArmDPI(AC_AL, AO_RSB, 0, AR_T0, AR_T0, 32) Else N := 32 - N;
+  End;
+  If Sz <> 4 Then
+  Begin
+    If (M = 'ROL') Or (M = 'ROR') Then ArmFail('rotation sur 8 ou 16 bits');
+    { valeur placee selon le decalage : en haut pour SHL, etendue pour SHR/SAR }
+    If Sh = ASH_LSL Then ArmTopVal(O1, Sz, AR_T1)
+    Else
+    Begin
+      R := ArmVal(O1, Sz, AR_T1);
+      AMov(AR_T1, R);
+      If Sh = ASH_ASR Then
+      Begin
+        ArmDPR(AC_AL, AO_MOV, 0, AR_T1, 0, AR_T1, ASH_LSL, 32 - 8 * Sz);
+        ArmDPR(AC_AL, AO_MOV, 0, AR_T1, 0, AR_T1, ASH_ASR, 32 - 8 * Sz);
+      End;
+    End;
+    If ByReg Then ArmDPRR(AC_AL, AO_MOV, 1, AR_T1, 0, AR_T1, Sh, AR_T0)
+    Else ArmDPR(AC_AL, AO_MOV, 1, AR_T1, 0, AR_T1, Sh, N);
+    If Sh = ASH_LSL Then ArmDPR(AC_AL, AO_MOV, 0, AR_T1, 0, AR_T1, ASH_LSR, 32 - 8 * Sz);
+    ArmSetDst(O1, Sz, AR_T1);
+    ArmFlagCls := AFC_SHIFT;
+    Exit;
+  End;
+  If O1.Kind = AK_REG Then
+  Begin
+    If ByReg Then ArmDPRR(AC_AL, AO_MOV, 1, O1.Reg, 0, O1.Reg, Sh, AR_T0)
+    Else ArmDPR(AC_AL, AO_MOV, 1, O1.Reg, 0, O1.Reg, Sh, N);
+  End
+  Else If O1.Kind = AK_MEM Then
+  Begin
+    ArmMemRef(O1, 4095, Rn, Off);
+    ALdr(1, 0, AR_T1, Rn, Off, 0);
+    If ByReg Then ArmDPRR(AC_AL, AO_MOV, 1, AR_T1, 0, AR_T1, Sh, AR_T0)
+    Else ArmDPR(AC_AL, AO_MOV, 1, AR_T1, 0, AR_T1, Sh, N);
+    ALdr(0, 0, AR_T1, Rn, Off, 0);
+  End
+  Else ArmFail('destination non prise en charge');
+  ArmFlagCls := AFC_SHIFT;
+End;
+
+{ MUL, IMUL, DIV, IDIV }
+Procedure ArmMulDiv(Const M : TString; NOp : LongInt; Var O1, O2, O3 : TArmOp);
+Var Sz, R, R2 : LongInt;
+Begin
+  ArmFlagCls := AFC_NONE;
+  If (M = 'IMUL') And (NOp >= 2) Then
+  Begin
+    If (O1.Kind <> AK_REG) Or (O1.Part <> 0) Then ArmFail('IMUL non pris en charge');
+    If NOp = 2 Then
+    Begin
+      R := ArmVal(O2, 4, AR_T0);
+      AMul(AR_T1, O1.Reg, R);
+    End
+    Else
+    Begin
+      R := ArmVal(O2, 4, AR_T0);
+      R2 := ArmVal(O3, 4, AR_T2);
+      AMul(AR_T1, R, R2);
+    End;
+    AMov(O1.Reg, AR_T1);
+    Exit;
+  End;
+  Sz := O1.Size; If Sz = 0 Then Sz := 4;
+  If Sz = 4 Then
+  Begin
+    R := ArmVal(O1, 4, AR_T0);
+    If (M = 'MUL') Or (M = 'IMUL') Then
+    Begin
+      AMull(M = 'IMUL', AR_T1, AR_T2, AR_EAX, R);
+      AMov(AR_EAX, AR_T1); AMov(AR_EDX, AR_T2);
+      Exit;
+    End;
+    AMov(AR_T0, R);
+    If M = 'DIV' Then ABr(AC_AL, 1, '_ARM_UDIV') Else ABr(AC_AL, 1, '_ARM_SDIV');
+    Exit;
+  End;
+  If Sz = 1 Then
+  Begin
+    R := ArmVal(O1, 1, AR_T0);
+    If M = 'IMUL' Then
+    Begin
+      ArmDPR(AC_AL, AO_MOV, 0, AR_T0, 0, R, ASH_LSL, 24);
+      ArmDPR(AC_AL, AO_MOV, 0, AR_T0, 0, AR_T0, ASH_ASR, 24);
+      ArmDPR(AC_AL, AO_MOV, 0, AR_T1, 0, AR_EAX, ASH_LSL, 24);
+      ArmDPR(AC_AL, AO_MOV, 0, AR_T1, 0, AR_T1, ASH_ASR, 24);
+      AMul(AR_T2, AR_T1, AR_T0);
+      O2.Kind := AK_REG; O2.Reg := AR_EAX; O2.Part := 3;
+      ArmSetDst(O2, 2, AR_T2);
+    End
+    Else If M = 'MUL' Then
+    Begin
+      ArmDPI(AC_AL, AO_AND, 0, AR_T1, AR_EAX, 255);
+      AMul(AR_T2, AR_T1, R);
+      O2.Kind := AK_REG; O2.Reg := AR_EAX; O2.Part := 3;
+      ArmSetDst(O2, 2, AR_T2);
+    End
+    Else
+    Begin
+      { AX / r8 -> AL quotient, AH reste }
+      AMov(AR_T0, R);
+      APush(AR_EDX);
+      APush(AR_EAX);
+      If M = 'DIV' Then
+      Begin
+        ArmDPR(AC_AL, AO_MOV, 0, AR_EAX, 0, AR_EAX, ASH_LSL, 16);
+        ArmDPR(AC_AL, AO_MOV, 0, AR_EAX, 0, AR_EAX, ASH_LSR, 16);
+        AConst(AR_EDX, 0);
+        ABr(AC_AL, 1, '_ARM_UDIV');
+      End
+      Else
+      Begin
+        ArmDPR(AC_AL, AO_MOV, 0, AR_T0, 0, AR_T0, ASH_LSL, 24);
+        ArmDPR(AC_AL, AO_MOV, 0, AR_T0, 0, AR_T0, ASH_ASR, 24);
+        ArmDPR(AC_AL, AO_MOV, 0, AR_EAX, 0, AR_EAX, ASH_LSL, 16);
+        ArmDPR(AC_AL, AO_MOV, 0, AR_EAX, 0, AR_EAX, ASH_ASR, 16);
+        ArmDPR(AC_AL, AO_MOV, 0, AR_EDX, 0, AR_EAX, ASH_ASR, 31);
+        ABr(AC_AL, 1, '_ARM_SDIV');
+      End;
+      ArmDPI(AC_AL, AO_AND, 0, AR_T1, AR_EAX, 255);
+      ArmDPI(AC_AL, AO_AND, 0, AR_T2, AR_EDX, 255);
+      APop(AR_EAX);
+      APop(AR_EDX);
+      ArmDPI(AC_AL, AO_BIC, 0, AR_EAX, AR_EAX, 255);
+      ArmDPI(AC_AL, AO_BIC, 0, AR_EAX, AR_EAX, $CFF);
+      ArmDPR(AC_AL, AO_ORR, 0, AR_EAX, AR_EAX, AR_T1, ASH_LSL, 0);
+      ArmDPR(AC_AL, AO_ORR, 0, AR_EAX, AR_EAX, AR_T2, ASH_LSL, 8);
+    End;
+    Exit;
+  End;
+  ArmFail('multiplication ou division sur 16 bits');
+End;
+
+{ instructions de chaine : MOVS, STOS, LODS, CMPS, SCAS (B, W, D) }
+Procedure ArmStr(Const Base : TString; Sz, Rep : LongInt);
+Var Step, L0, LB, Sh, FlagSave : LongInt; O : TArmOp;
+
+  Procedure LdS(Rd, Rn : LongInt);
+  Begin
+    If Sz = 4 Then ALdr(1, 0, Rd, Rn, Step, 1)
+    Else If Sz = 1 Then ALdr(1, 1, Rd, Rn, Step, 1)
+    Else AHalf(1, 1, Rd, Rn, Step, 1);
+  End;
+
+  Procedure StS(Rd, Rn : LongInt);
+  Begin
+    If Sz = 4 Then ALdr(0, 0, Rd, Rn, Step, 1)
+    Else If Sz = 1 Then ALdr(0, 1, Rd, Rn, Step, 1)
+    Else AHalf(0, 1, Rd, Rn, Step, 1);
+  End;
+
+  Procedure Body;
+  Begin
+    If Base = 'MOVS' Then Begin LdS(AR_T1, AR_ESI); StS(AR_T1, AR_EDI); End
+    Else If Base = 'STOS' Then StS(AR_EAX, AR_EDI)
+    Else If Base = 'LODS' Then
+    Begin
+      If Sz = 4 Then LdS(AR_EAX, AR_ESI)
+      Else
+      Begin
+        LdS(AR_T1, AR_ESI);
+        O.Kind := AK_REG; O.Reg := AR_EAX; If Sz = 1 Then O.Part := 1 Else O.Part := 3;
+        ArmSetDst(O, Sz, AR_T1);
+      End;
+    End
+    Else If Base = 'CMPS' Then
+    Begin
+      LdS(AR_T1, AR_ESI); LdS(AR_T2, AR_EDI);
+      If Sz <> 4 Then ArmDPR(AC_AL, AO_MOV, 0, AR_T1, 0, AR_T1, ASH_LSL, Sh);
+      If Rep > 0 Then ArmDPI(AC_AL, AO_SUB, 0, AR_ECX, AR_ECX, 1);
+      ArmDPR(AC_AL, AO_CMP, 1, 0, AR_T1, AR_T2, ASH_LSL, Sh);
+    End
+    Else
+    Begin
+      { SCAS : AL/AX/EAX - [EDI] }
+      LdS(AR_T2, AR_EDI);
+      If Sz <> 4 Then ArmDPR(AC_AL, AO_MOV, 0, AR_T1, 0, AR_EAX, ASH_LSL, Sh)
+      Else AMov(AR_T1, AR_EAX);
+      If Rep > 0 Then ArmDPI(AC_AL, AO_SUB, 0, AR_ECX, AR_ECX, 1);
+      ArmDPR(AC_AL, AO_CMP, 1, 0, AR_T1, AR_T2, ASH_LSL, Sh);
+    End;
+  End;
+
+Begin
+  Step := Sz; If ArmDirBack Then Step := -Sz;
+  Sh := 32 - 8 * Sz; If Sz = 4 Then Sh := 0;
+  O.Lbl := '';
+  If Rep = 0 Then
+  Begin
+    Body;
+    If (Base = 'CMPS') Or (Base = 'SCAS') Then ArmFlagCls := AFC_SUB;
+    Exit;
+  End;
+  If (Base = 'MOVS') Or (Base = 'STOS') Or (Base = 'LODS') Then
+  Begin
+    { REP : ECX fois, indicateurs conserves }
+    AMrs(AR_T5);
+    ArmDPI(AC_AL, AO_CMP, 1, 0, AR_ECX, 0);
+    LB := BcCodeLen; ArmW(0);
+    L0 := BcCodeLen;
+    Body;
+    ArmDPI(AC_AL, AO_SUB, 1, AR_ECX, AR_ECX, 1);
+    ABrTo(AC_NE, L0);
+    APatchBr(LB, AC_EQ, BcCodeLen);
+    AMsrF(AR_T5);
+    Exit;
+  End;
+  { REPE / REPNE CMPS, SCAS }
+  ArmDPI(AC_AL, AO_CMP, 1, 0, AR_ECX, 0);
+  LB := BcCodeLen; ArmW(0);
+  L0 := BcCodeLen;
+  Body;
+  If Rep = 1 Then
+  Begin
+    FlagSave := BcCodeLen; ArmW(0);          { BNE fin }
+    ArmDPI(AC_AL, AO_TEQ, 1, 0, AR_ECX, 0);
+    ABrTo(AC_NE, L0);
+    APatchBr(FlagSave, AC_NE, BcCodeLen);
+  End
+  Else
+  Begin
+    FlagSave := BcCodeLen; ArmW(0);          { BEQ fin }
+    AMrs(AR_T5);
+    ArmDPI(AC_AL, AO_TEQ, 1, 0, AR_ECX, 0);
+    ABrTo(AC_NE, L0);
+    AMsrF(AR_T5);
+    APatchBr(FlagSave, AC_EQ, BcCodeLen);
+  End;
+  APatchBr(LB, AC_EQ, BcCodeLen);
+  ArmFlagCls := AFC_SUB;
+End;
+
+{ ---------------- x87 -> VFP ---------------- }
+
+Procedure AFPop(D : LongInt);
+Begin
+  AVldr(D, AR_FSP, 0);
+  ArmDPI(AC_AL, AO_ADD, 0, AR_FSP, AR_FSP, 8);
+End;
+
+Procedure AFPush(D : LongInt);
+Begin
+  ArmDPI(AC_AL, AO_SUB, 0, AR_FSP, AR_FSP, 8);
+  AVstr(D, AR_FSP, 0);
+End;
+
+Procedure AFDrop(N : LongInt);
+Begin
+  If N > 0 Then ArmDPI(AC_AL, AO_ADD, 0, AR_FSP, AR_FSP, 8 * N);
+End;
+
+Procedure AFGet(D, I : LongInt);
+Begin
+  AVldr(D, AR_FSP, 8 * I);
+End;
+
+Procedure AFPut(D, I : LongInt);
+Begin
+  AVstr(D, AR_FSP, 8 * I);
+End;
+
+{ Dd := constante double (deux mots) }
+Procedure AFConst(D, Lo, Hi : LongInt);
+Begin
+  AConst(AR_T1, Lo); AConst(AR_T2, Hi);
+  AVmovDR(D, AR_T1, AR_T2);
+End;
+
+{ lire un reel ou un entier de la memoire dans Dd (d0 ou d1) }
+Procedure AFLoadMem(Const O : TArmOp; Sz : LongInt; IsInt : Boolean; D : LongInt);
+Var Rn, Off : LongInt;
+Begin
+  If Not IsInt Then
+  Begin
+    If Sz = 8 Then
+    Begin
+      ArmMemRef(O, 4091, Rn, Off);
+      ALdr(1, 0, AR_T1, Rn, Off, 0); ALdr(1, 0, AR_T2, Rn, Off + 4, 0);
+      AVmovDR(D, AR_T1, AR_T2);
+    End
+    Else If Sz = 4 Then
+    Begin
+      ArmLoadMem(O, 4, False, AR_T1);
+      AVmovSR(14, AR_T1);
+      AVcvtDF(D, 14);
+    End
+    Else If Sz = 10 Then
+    Begin
+      ArmMemRef(O, 4095, Rn, Off);
+      AAddK(AR_T0, Rn, Off);
+      ABr(AC_AL, 1, '_ARM_X2D');
+      If D <> 0 Then AV1(AV_MOV, D, 0);
+    End
+    Else ArmFail('taille de reel non prise en charge');
+  End
+  Else
+  Begin
+    If (Sz = 2) Or (Sz = 4) Then
+    Begin
+      ArmLoadMem(O, Sz, True, AR_T1);
+      AVmovSR(14, AR_T1);
+      AVcvtDS(D, 14, True);
+    End
+    Else If Sz = 8 Then
+    Begin
+      ArmMemRef(O, 4091, Rn, Off);
+      ALdr(1, 0, AR_T1, Rn, Off, 0); ALdr(1, 0, AR_T2, Rn, Off + 4, 0);
+      ABr(AC_AL, 1, '_ARM_I642D');
+      If D <> 0 Then AV1(AV_MOV, D, 0);
+    End
+    Else ArmFail('taille d entier non prise en charge');
+  End;
+End;
+
+{ debordement ou operation invalide (Inf - Inf, 0 * Inf, conversion hors
+  limites) signales par FPSCR : erreurs 205 et 207 comme le x87 du runtime
+  (mot de controle 1332h), voir _ARM_FEXC }
+Procedure AFExc;
+Begin
+  AMrs(AR_T5);
+  AVmrs(AR_IP);
+  ArmDPI(AC_AL, AO_TST, 1, 0, AR_IP, 5);
+  ABr(AC_NE, 1, '_ARM_FEXC');
+  AMsrF(AR_T5);
+End;
+
+{ ecrire Dd en memoire (reel ou entier arrondi selon le mode de FPSCR) }
+Procedure AFStoreMem(Const O : TArmOp; Sz : LongInt; IsInt : Boolean; D : LongInt);
+Var Rn, Off : LongInt;
+Begin
+  If Not IsInt Then
+  Begin
+    If Sz = 8 Then
+    Begin
+      AVmovRD(AR_T1, AR_T2, D);
+      ArmMemRef(O, 4091, Rn, Off);
+      ALdr(0, 0, AR_T1, Rn, Off, 0); ALdr(0, 0, AR_T2, Rn, Off + 4, 0);
+    End
+    Else If Sz = 4 Then
+    Begin
+      AVcvtFD(14, D);
+      AVmovRS(AR_T1, 14);
+      ArmStoreMem(O, 4, AR_T1);
+    End
+    Else If Sz = 10 Then
+    Begin
+      If D <> 0 Then AV1(AV_MOV, 0, D);
+      ArmMemRef(O, 4095, Rn, Off);
+      AAddK(AR_T0, Rn, Off);
+      ABr(AC_AL, 1, '_ARM_D2X');
+    End
+    Else ArmFail('taille de reel non prise en charge');
+  End
+  Else
+  Begin
+    If (Sz = 2) Or (Sz = 4) Then
+    Begin
+      AVcvtSD(14, D, False);
+      AFExc;
+      AVmovRS(AR_T1, 14);
+      ArmStoreMem(O, Sz, AR_T1);
+    End
+    Else If Sz = 8 Then
+    Begin
+      If D <> 0 Then AV1(AV_MOV, 0, D);
+      ABr(AC_AL, 1, '_ARM_D2I64');
+      ArmMemRef(O, 4091, Rn, Off);
+      ALdr(0, 0, AR_T1, Rn, Off, 0); ALdr(0, 0, AR_T2, Rn, Off + 4, 0);
+    End
+    Else ArmFail('taille d entier non prise en charge');
+  End;
+End;
+
+{ appel d une fonction Pascal de la couche Linux (ArlF...) : les ST(i) de
+  Args (dans l ordre des parametres) sont passes en Double ; NPop registres
+  du x87 sont retires ; le resultat (ST0) est empile par la fonction. Les
+  registres x86 et les indicateurs sont conserves. }
+Procedure AFCall(Const Fn : TString; NArg, A1, A2, NPop : LongInt);
+Var K, A : LongInt;
+Begin
+  AStmDB(AR_SP, $00FF);
+  AMrs(AR_T0); APush(AR_T0);
+  For K := 1 To NArg Do
+  Begin
+    If K = 1 Then A := A1 Else A := A2;
+    AFGet(0, A);
+    AVmovRD(AR_T1, AR_T2, 0);
+    AStmDB(AR_SP, (1 Shl AR_T1) Or (1 Shl AR_T2));
+  End;
+  AFDrop(NPop);
+  ACallLbl('_ARMF_' + Fn);
+  If NArg > 0 Then ArmDPI(AC_AL, AO_ADD, 0, AR_SP, AR_SP, 8 * NArg);
+  APop(AR_T0); AMsrF(AR_T0);
+  ALdmIA(AR_SP, $00FF);
+End;
+
+{ verification x87 (exceptions demasquees) : bl<C> Helper, indicateurs gardes }
+Procedure AFCheck(Cmp : LongInt; C : LongInt; Const Helper : TString);
+Begin
+  AMrs(AR_T5);
+  If Cmp >= 0 Then AV1(AV_CMP, Cmp, 1) Else AVcmpZ(-Cmp - 1);
+  AVmrs(15);
+  ABr(C, 1, Helper);
+  AMsrF(AR_T5);
+End;
+
+Procedure ArmFpu(Const M : TString; NOp : LongInt; Var O1, O2 : TArmOp);
+Var Pop, Di, Si, Opc, Sz : LongInt; Rev, IsInt : Boolean; B : TString;
+Begin
+  { chargements }
+  If (M = 'FLD') Or (M = 'FILD') Then
+  Begin
+    If O1.Kind = AK_ST Then AFGet(0, O1.Disp)
+    Else
+    Begin
+      Sz := O1.Size;
+      If Sz = 0 Then If M = 'FILD' Then Sz := 4 Else Sz := 8;
+      AFLoadMem(O1, Sz, M = 'FILD', 0);
+    End;
+    AFPush(0);
+    Exit;
+  End;
+  If M = 'FLDZ' Then Begin AFConst(0, 0, 0); AFPush(0); Exit; End;
+  If M = 'FLD1' Then Begin AFConst(0, 0, $3FF00000); AFPush(0); Exit; End;
+  If M = 'FLDPI' Then Begin AFConst(0, $54442D18, $400921FB); AFPush(0); Exit; End;
+  If M = 'FLDL2E' Then Begin AFConst(0, $652B82FE, $3FF71547); AFPush(0); Exit; End;
+  If M = 'FLDLN2' Then Begin AFConst(0, -17155601, $3FE62E42); AFPush(0); Exit; End;
+  If M = 'FLDL2T' Then Begin AFConst(0, $0979A371, $400A934F); AFPush(0); Exit; End;
+  If M = 'FLDLG2' Then Begin AFConst(0, $509F79FF, $3FD34413); AFPush(0); Exit; End;
+  { rangements }
+  If (M = 'FST') Or (M = 'FSTP') Or (M = 'FIST') Or (M = 'FISTP') Or (M = 'FISTTP') Then
+  Begin
+    IsInt := M[2] = 'I';
+    If (M = 'FSTP') Or (M = 'FISTP') Or (M = 'FISTTP') Then Pop := 1 Else Pop := 0;
+    AFGet(0, 0);
+    If O1.Kind = AK_ST Then
+    Begin
+      If O1.Disp > 0 Then AFPut(0, O1.Disp);
+    End
+    Else If M = 'FISTTP' Then
+    Begin
+      Sz := O1.Size; If Sz = 0 Then Sz := 4;
+      If Sz = 8 Then ArmFail('FISTTP sur 64 bits');
+      AVcvtSD(14, 0, True);
+      AFExc;
+      AVmovRS(AR_T1, 14);
+      ArmStoreMem(O1, Sz, AR_T1);
+    End
+    Else
+    Begin
+      Sz := O1.Size;
+      If Sz = 0 Then If IsInt Then Sz := 4 Else Sz := 8;
+      AFStoreMem(O1, Sz, IsInt, 0);
+    End;
+    AFDrop(Pop);
+    Exit;
+  End;
+  { arithmetique }
+  B := M;
+  IsInt := False;
+  If (Length(B) > 2) And (B[2] = 'I') And (B <> 'FINIT') And (B <> 'FINCSTP') Then
+  Begin
+    IsInt := True;
+    B := 'F' + Copy(B, 3, 255);
+  End;
+  Pop := 0;
+  If (B = 'FADDP') Or (B = 'FSUBP') Or (B = 'FSUBRP') Or (B = 'FMULP') Or (B = 'FDIVP') Or (B = 'FDIVRP') Then
+  Begin
+    Pop := 1;
+    B := Copy(B, 1, Length(B) - 1);
+  End;
+  If (B = 'FADD') Or (B = 'FSUB') Or (B = 'FSUBR') Or (B = 'FMUL') Or (B = 'FDIV') Or (B = 'FDIVR') Then
+  Begin
+    Rev := (B = 'FSUBR') Or (B = 'FDIVR');
+    If (B = 'FADD') Then Opc := AV_ADD Else If (B = 'FMUL') Then Opc := AV_MUL
+    Else If (B = 'FSUB') Or (B = 'FSUBR') Then Opc := AV_SUB Else Opc := AV_DIV;
+    If NOp = 0 Then
+    Begin
+      { FADDP = FADDP ST(1),ST }
+      Pop := 1; Di := 1; Si := 0;
+      AFGet(0, Di); AFGet(1, Si);
+    End
+    Else If O1.Kind <> AK_ST Then
+    Begin
+      Di := 0; Si := -1;
+      AFGet(0, 0);
+      Sz := O1.Size;
+      If Sz = 0 Then If IsInt Then Sz := 4 Else Sz := 8;
+      AFLoadMem(O1, Sz, IsInt, 1);
+      { AFLoadMem peut avoir employe d0 (Extended, Int64) : relire ST0 }
+      If (Sz = 10) Or (IsInt And (Sz = 8)) Then AFGet(0, 0);
+    End
+    Else
+    Begin
+      If NOp = 1 Then Begin O2 := O1; O1.Disp := 0; End;
+      If O2.Kind <> AK_ST Then ArmFail('operande x87 non pris en charge');
+      Di := O1.Disp; Si := O2.Disp;
+      AFGet(0, Di); AFGet(1, Si);
+    End;
+    If Rev Then Begin AV1(AV_MOV, 2, 0); AV1(AV_MOV, 0, 1); AV1(AV_MOV, 1, 2); End;
+    If Opc = AV_DIV Then AFCheck(-2, AC_EQ, '_ARM_FZDIV');
+    AVop(Opc, 0, 0, 1);
+    AFExc;
+    AFPut(0, Di);
+    AFDrop(Pop);
+    Exit;
+  End;
+  If (B = 'FCOM') Or (B = 'FCOMP') Or (B = 'FCOMPP') Or (B = 'FUCOM') Or (B = 'FUCOMP') Or
+     (B = 'FUCOMPP') Or (B = 'FTST') Or (B = 'FCOMI') Or (B = 'FCOMIP') Or (B = 'FUCOMI') Or
+     (B = 'FUCOMIP') Then
+  Begin
+    AFGet(0, 0);
+    If B = 'FTST' Then AFConst(1, 0, 0)
+    Else If NOp = 0 Then AFGet(1, 1)
+    Else If (O1.Kind = AK_ST) And (NOp = 2) Then AFGet(1, O2.Disp)
+    Else If O1.Kind = AK_ST Then AFGet(1, O1.Disp)
+    Else
+    Begin
+      Sz := O1.Size;
+      If Sz = 0 Then If IsInt Then Sz := 4 Else Sz := 8;
+      AFLoadMem(O1, Sz, IsInt, 1);
+      If (Sz = 10) Or (IsInt And (Sz = 8)) Then AFGet(0, 0);
+    End;
+    AV1(AV_CMP, 0, 1);
+    If Pos('COMI', B) > 0 Then
+    Begin
+      AVmrs(15);
+      ArmFlagCls := AFC_SUB;
+    End
+    Else
+    Begin
+      AVmrs(AR_T1);
+      AAbs(AR_IP, 'ARM_FPUSW', 0);
+      ALdr(0, 0, AR_T1, AR_IP, 0, 0);
+    End;
+    If (B = 'FCOMPP') Or (B = 'FUCOMPP') Then AFDrop(2)
+    Else If (B = 'FCOMP') Or (B = 'FUCOMP') Or (B = 'FCOMIP') Or (B = 'FUCOMIP') Then AFDrop(1);
+    Exit;
+  End;
+  If (M = 'FCHS') Or (M = 'FABS') Or (M = 'FSQRT') Then
+  Begin
+    AFGet(0, 0);
+    If M = 'FCHS' Then AV1(AV_NEG, 0, 0)
+    Else If M = 'FABS' Then AV1(AV_ABS, 0, 0)
+    Else
+    Begin
+      AFCheck(-1, AC_LT, '_ARM_FINVAL');
+      AV1(AV_SQRT, 0, 0);
+    End;
+    AFPut(0, 0);
+    Exit;
+  End;
+  If M = 'FRNDINT' Then
+  Begin
+    AFGet(0, 0);
+    ABr(AC_AL, 1, '_ARM_FRND');
+    AFPut(0, 0);
+    Exit;
+  End;
+  If M = 'FXCH' Then
+  Begin
+    Si := 1;
+    If (NOp >= 1) And (O1.Kind = AK_ST) Then Si := O1.Disp;
+    If (NOp = 2) And (O2.Kind = AK_ST) And (O2.Disp <> 0) Then Si := O2.Disp;
+    AFGet(0, 0); AFGet(1, Si); AFPut(1, 0); AFPut(0, Si);
+    Exit;
+  End;
+  If (M = 'FNSTSW') Or (M = 'FSTSW') Then
+  Begin
+    { C0 (bit 8) = N ou V, C2 (bit 10) = V, C3 (bit 14) = Z ou V }
+    AAbs(AR_IP, 'ARM_FPUSW', 0);
+    ALdr(1, 0, AR_T1, AR_IP, 0, 0);
+    ArmDPR(AC_AL, AO_MOV, 0, AR_T1, 0, AR_T1, ASH_LSR, 28);
+    ArmDPI(AC_AL, AO_AND, 0, AR_T2, AR_T1, 1);                         { V }
+    ArmDPR(AC_AL, AO_ORR, 0, AR_T0, AR_T2, AR_T1, ASH_LSR, 3);        { N ou V }
+    ArmDPR(AC_AL, AO_ORR, 0, AR_IP, AR_T2, AR_T1, ASH_LSR, 2);        { Z ou V }
+    ArmDPI(AC_AL, AO_AND, 0, AR_IP, AR_IP, 1);
+    ArmDPR(AC_AL, AO_MOV, 0, AR_T1, 0, AR_T0, ASH_LSL, 8);
+    ArmDPR(AC_AL, AO_ORR, 0, AR_T1, AR_T1, AR_T2, ASH_LSL, 10);
+    ArmDPR(AC_AL, AO_ORR, 0, AR_T1, AR_T1, AR_IP, ASH_LSL, 14);
+    If O1.Kind = AK_REG Then
+    Begin
+      O1.Part := 3;
+      ArmSetDst(O1, 2, AR_T1);
+    End
+    Else ArmStoreMem(O1, 2, AR_T1);
+    Exit;
+  End;
+  If M = 'FLDCW' Then
+  Begin
+    ArmLoadMem(O1, 2, False, AR_T1);
+    AAbs(AR_IP, 'ARM_FPUCW', 0);
+    ALdr(0, 0, AR_T1, AR_IP, 0, 0);
+    { RC du x87 (bits 10-11 : 0 pres, 1 bas, 2 haut, 3 zero) -> RMode de FPSCR }
+    ArmDPR(AC_AL, AO_MOV, 0, AR_T2, 0, AR_T1, ASH_LSR, 10);
+    ArmDPI(AC_AL, AO_AND, 0, AR_T2, AR_T2, 3);
+    ArmDPI(AC_AL, AO_AND, 0, AR_T0, AR_T2, 1);
+    ArmDPR(AC_AL, AO_MOV, 0, AR_T0, 0, AR_T0, ASH_LSL, 1);
+    ArmDPR(AC_AL, AO_ORR, 0, AR_T0, AR_T0, AR_T2, ASH_LSR, 1);
+    AVmrs(AR_T2);
+    ArmDPI(AC_AL, AO_BIC, 0, AR_T2, AR_T2, $503);                    { #0x00C00000 }
+    ArmDPR(AC_AL, AO_ORR, 0, AR_T2, AR_T2, AR_T0, ASH_LSL, 22);
+    AVmsr(AR_T2);
+    Exit;
+  End;
+  If (M = 'FNSTCW') Or (M = 'FSTCW') Then
+  Begin
+    AAbs(AR_IP, 'ARM_FPUCW', 0);
+    ALdr(1, 0, AR_T1, AR_IP, 0, 0);
+    ArmStoreMem(O1, 2, AR_T1);
+    Exit;
+  End;
+  If (M = 'FNINIT') Or (M = 'FINIT') Then
+  Begin
+    AConst(AR_T1, $37F);
+    AAbs(AR_IP, 'ARM_FPUCW', 0);
+    ALdr(0, 0, AR_T1, AR_IP, 0, 0);
+    AConst(AR_T1, 0);
+    AVmsr(AR_T1);
+    AAbs(AR_FSP, 'ARM_FPUSTKEND', 0);
+    Exit;
+  End;
+  If (M = 'FNCLEX') Or (M = 'FCLEX') Or (M = 'FFREE') Or (M = 'FNOP') Or (M = 'FWAIT') Then Exit;
+  If M = 'FINCSTP' Then Begin AFDrop(1); Exit; End;
+  If M = 'FDECSTP' Then Begin ArmDPI(AC_AL, AO_SUB, 0, AR_FSP, AR_FSP, 8); Exit; End;
+  { fonctions transcendantes : couche Linux en Pascal }
+  If M = 'FSIN' Then Begin AFCall('ARLFSIN', 1, 0, 0, 1); Exit; End;
+  If M = 'FCOS' Then Begin AFCall('ARLFCOS', 1, 0, 0, 1); Exit; End;
+  If M = 'F2XM1' Then Begin AFCall('ARLF2XM1', 1, 0, 0, 1); Exit; End;
+  If M = 'FPTAN' Then
+  Begin
+    AFCall('ARLFTAN', 1, 0, 0, 1);
+    AFConst(0, 0, $3FF00000); AFPush(0);
+    Exit;
+  End;
+  If M = 'FSINCOS' Then
+  Begin
+    AFGet(0, 0); AFPush(0);
+    AFCall('ARLFCOS', 1, 0, 0, 1);
+    AFGet(0, 0); AFGet(1, 1); AFPut(1, 0); AFPut(0, 1);
+    AFCall('ARLFSIN', 1, 0, 0, 1);
+    AFGet(0, 0); AFGet(1, 1); AFPut(1, 0); AFPut(0, 1);
+    Exit;
+  End;
+  If M = 'FPATAN' Then Begin AFCall('ARLFATAN2', 2, 1, 0, 2); Exit; End;
+  If M = 'FYL2X' Then Begin AFCall('ARLFYL2X', 2, 1, 0, 2); Exit; End;
+  If M = 'FYL2XP1' Then Begin AFCall('ARLFYL2XP1', 2, 1, 0, 2); Exit; End;
+  If M = 'FSCALE' Then Begin AFCall('ARLFSCALE', 2, 0, 1, 1); Exit; End;
+  If (M = 'FPREM') Or (M = 'FPREM1') Then
+  Begin
+    If M = 'FPREM' Then AFCall('ARLFPREM', 2, 0, 1, 1) Else AFCall('ARLFPREM1', 2, 0, 1, 1);
+    { C2 = 0 : reduction terminee }
+    AConst(AR_T1, 0);
+    AAbs(AR_IP, 'ARM_FPUSW', 0);
+    ALdr(0, 0, AR_T1, AR_IP, 0, 0);
+    Exit;
+  End;
+  If M = 'FXTRACT' Then
+  Begin
+    AFGet(0, 0); AFPush(0);
+    AFCall('ARLFXEXP', 1, 0, 0, 1);
+    AFGet(0, 0); AFGet(1, 1); AFPut(1, 0); AFPut(0, 1);
+    AFCall('ARLFXSIG', 1, 0, 0, 1);
+    Exit;
+  End;
+  ArmFail('instruction x87 non traduite');
+End;
+
+{ ---------------- instruction x86 ---------------- }
+
+Procedure ArmAssemble(Const S0 : TString);
+Var
+  S, M, Rest, Pfx, T : TString;
+  Ops : Array[1..3] Of TString;
+  O1, O2, O3 : TArmOp;
+  NOp, K, Depth, St, Sz, R, Rn, Off, Rep : LongInt;
+  InQ : Boolean;
+Begin
+  ArmCurInstr := S0;
+  S := S0;
+  { commentaire en fin de ligne (hors des chaines) }
+  InQ := False;
+  For K := 1 To Length(S) Do
+  Begin
+    If S[K] = '''' Then InQ := Not InQ
+    Else If (S[K] = ';') And Not InQ Then
+    Begin
+      S := Copy(S, 1, K - 1);
+      Break;
+    End;
+  End;
+  S := ArmTrim(S);
+  If S = '' Then Exit;
+  K := Pos(' ', S);
+  If K = 0 Then Begin M := StrUpperCase(S); Rest := ''; End
+  Else Begin M := StrUpperCase(Copy(S, 1, K - 1)); Rest := ArmTrim(Copy(S, K + 1, 255)); End;
+  { prefixes }
+  Pfx := '';
+  If (M = 'REP') Or (M = 'REPE') Or (M = 'REPZ') Or (M = 'REPNE') Or (M = 'REPNZ') Or (M = 'LOCK') Then
+  Begin
+    Pfx := M;
+    S := Rest;
+    K := Pos(' ', S);
+    If K = 0 Then Begin M := StrUpperCase(S); Rest := ''; End
+    Else Begin M := StrUpperCase(Copy(S, 1, K - 1)); Rest := ArmTrim(Copy(S, K + 1, 255)); End;
+    If Pfx = 'LOCK' Then Pfx := '';
+  End;
+  { pseudo-instructions de l entree du programme }
+  If M = 'ARMENTRY' Then
+  Begin
+    AAbs(AR_IP, 'ARM_INITSP', 0);
+    ALdr(0, 0, AR_SP, AR_IP, 0, 0);
+    AAbs(AR_FSP, 'ARM_FPUSTKEND', 0);
+    AConst(AR_T1, 0);
+    AVmsr(AR_T1);
+    Exit;
+  End;
+  If M = 'ARMSIGH' Then
+  Begin
+    { gestionnaire des signaux (SA_SIGINFO) : r0 signal, r2 ucontext }
+    ALdr(1, 0, AR_EDX, 2, $5C, 0);                   { uc_mcontext.arm_pc }
+    ArmDPI(AC_AL, AO_CMP, 1, 0, 0, 8);               { SIGFPE }
+    ArmDPI(AC_EQ, AO_MOV, 0, AR_EAX, 0, 200);
+    AConst(AR_T1, 216);
+    ArmDPR(AC_NE, AO_MOV, 0, AR_EAX, 0, AR_T1, ASH_LSL, 0);
+    AAbs(AR_FSP, 'ARM_FPUSTKEND', 0);
+    ABr(AC_AL, 0, TP_RT_PFX + 'RTERROR_AT');
+    Exit;
+  End;
+  { donnees dans le code }
+  If (M = 'DB') Or (M = 'DW') Or (M = 'DD') Then
+  Begin
+    T := StrUpperCase(Rest);
+    While Pos(' ', T) > 0 Do Delete(T, Pos(' ', T), 1);
+    If (M = 'DB') And ((T = '0DBH,0E2H') Or (T = '219,226')) Then Exit;    { FNCLEX }
+    ArmFail('donnees x86 dans le code (asm) : non disponible sur ARM');
+  End;
+  { operandes }
+  NOp := 0;
+  For K := 1 To 3 Do Ops[K] := '';
+  If Rest <> '' Then
+  Begin
+    NOp := 1; Depth := 0; St := 1; InQ := False;
+    For K := 1 To Length(Rest) Do
+    Begin
+      If Rest[K] = '''' Then InQ := Not InQ
+      Else If Not InQ Then
+      Begin
+        If Rest[K] = '[' Then Inc(Depth)
+        Else If Rest[K] = ']' Then Dec(Depth)
+        Else If (Rest[K] = ',') And (Depth = 0) And (NOp < 3) Then
+        Begin
+          Ops[NOp] := Copy(Rest, St, K - St);
+          Inc(NOp);
+          St := K + 1;
+        End;
+      End;
+    End;
+    Ops[NOp] := Copy(Rest, St, 255);
+  End;
+  ArmParseOp(Ops[1], O1);
+  ArmParseOp(Ops[2], O2);
+  ArmParseOp(Ops[3], O3);
+
+  { ---- x87 ---- }
+  If M[1] = 'F' Then
+  Begin
+    ArmFpu(M, NOp, O1, O2);
+    Exit;
+  End;
+  If M = 'WAIT' Then Exit;
+  If M = 'SAHF' Then
+  Begin
+    { AH -> N (SF), Z (ZF), C (NOT CF), V (PF) }
+    ArmDPR(AC_AL, AO_MOV, 0, AR_T1, 0, AR_EAX, ASH_LSR, 8);
+    ArmDPI(AC_AL, AO_AND, 0, AR_T2, AR_T1, $80);
+    ArmDPR(AC_AL, AO_MOV, 0, AR_T0, 0, AR_T2, ASH_LSL, 24);
+    ArmDPI(AC_AL, AO_AND, 0, AR_T2, AR_T1, $40);
+    ArmDPR(AC_AL, AO_ORR, 0, AR_T0, AR_T0, AR_T2, ASH_LSL, 24);
+    ArmDPI(AC_AL, AO_AND, 0, AR_T2, AR_T1, 1);
+    ArmDPI(AC_AL, AO_EOR, 0, AR_T2, AR_T2, 1);
+    ArmDPR(AC_AL, AO_ORR, 0, AR_T0, AR_T0, AR_T2, ASH_LSL, 29);
+    ArmDPI(AC_AL, AO_AND, 0, AR_T2, AR_T1, 4);
+    ArmDPR(AC_AL, AO_ORR, 0, AR_T0, AR_T0, AR_T2, ASH_LSL, 26);
+    AMsrF(AR_T0);
+    ArmFlagCls := AFC_SUB;
+    Exit;
+  End;
+
+  { ---- transferts ---- }
+  If M = 'MOV' Then
+  Begin
+    Sz := ArmOpSize(O1, O2);
+    If (O1.Kind = AK_REG) And (O1.Part = 0) Then
+    Begin
+      Case O2.Kind Of
+        AK_REG : If O2.Part = 0 Then AMov(O1.Reg, O2.Reg) Else ArmFail('tailles differentes');
+        AK_IMM : AConst(O1.Reg, O2.Disp);
+        AK_MEM : ArmLoadMem(O2, 4, False, O1.Reg);
+        AK_OFS : AAbs(O1.Reg, O2.Lbl, O2.Disp);
+      Else ArmFail('source non prise en charge');
+      End;
+    End
+    Else If O1.Kind = AK_REG Then
+    Begin
+      R := ArmVal(O2, Sz, AR_T0);
+      ArmSetDst(O1, Sz, R);
+    End
+    Else If O1.Kind = AK_MEM Then
+    Begin
+      If (O2.Kind = AK_REG) And (((Sz = 1) And (O2.Part = 1)) Or ((Sz = 2) And (O2.Part = 3))) Then
+        R := O2.Reg
+      Else R := ArmVal(O2, Sz, AR_T0);
+      ArmStoreMem(O1, Sz, R);
+    End
+    Else ArmFail('destination non prise en charge');
+    Exit;
+  End;
+  If (M = 'MOVZX') Or (M = 'MOVSX') Then
+  Begin
+    If (O1.Kind <> AK_REG) Then ArmFail('destination non prise en charge');
+    Sz := O2.Size; If Sz = 0 Then Sz := 1;
+    If O2.Kind = AK_MEM Then
+    Begin
+      If O1.Part = 0 Then ArmLoadMem(O2, Sz, M = 'MOVSX', O1.Reg)
+      Else
+      Begin
+        ArmLoadMem(O2, Sz, M = 'MOVSX', AR_T0);
+        ArmSetDst(O1, O1.Size, AR_T0);
+      End;
+    End
+    Else
+    Begin
+      If M = 'MOVZX' Then R := ArmVal(O2, Sz, AR_T0)
+      Else
+      Begin
+        If O2.Part = 2 Then
+        Begin
+          ArmDPR(AC_AL, AO_MOV, 0, AR_T0, 0, O2.Reg, ASH_LSL, 16);
+          ArmDPR(AC_AL, AO_MOV, 0, AR_T0, 0, AR_T0, ASH_ASR, 24);
+        End
+        Else
+        Begin
+          ArmDPR(AC_AL, AO_MOV, 0, AR_T0, 0, O2.Reg, ASH_LSL, 32 - 8 * Sz);
+          ArmDPR(AC_AL, AO_MOV, 0, AR_T0, 0, AR_T0, ASH_ASR, 32 - 8 * Sz);
+        End;
+        R := AR_T0;
+      End;
+      ArmSetDst(O1, O1.Size, R);
+    End;
+    Exit;
+  End;
+  If M = 'LEA' Then
+  Begin
+    If (O1.Kind <> AK_REG) Or (O1.Part <> 0) Or (O2.Kind <> AK_MEM) Then ArmFail('LEA non pris en charge');
+    ArmMemRef(O2, 4095, Rn, Off);
+    AAddK(O1.Reg, Rn, Off);
+    Exit;
+  End;
+  If M = 'XCHG' Then
+  Begin
+    Sz := ArmOpSize(O1, O2);
+    If (O1.Kind = AK_REG) And (O2.Kind = AK_REG) And (O1.Reg = O2.Reg) And (O1.Part = O2.Part) Then Exit;
+    AMov(AR_T1, ArmVal(O1, Sz, AR_T1));
+    AMov(AR_T2, ArmVal(O2, Sz, AR_T2));
+    ArmSetDst(O1, Sz, AR_T2);
+    ArmSetDst(O2, Sz, AR_T1);
+    Exit;
+  End;
+  If M = 'PUSH' Then
+  Begin
+    If (O1.Kind = AK_REG) And (O1.Part = 0) And (O1.Reg <> AR_SP) Then APush(O1.Reg)
+    Else If (O1.Kind = AK_REG) And (O1.Part = 0) Then Begin AMov(AR_T0, AR_SP); APush(AR_T0); End
+    Else If (O1.Kind = AK_MEM) And (O1.Size <> 2) Then Begin ArmLoadMem(O1, 4, False, AR_T0); APush(AR_T0); End
+    Else If (O1.Kind = AK_IMM) Or (O1.Kind = AK_OFS) Then Begin R := ArmVal(O1, 4, AR_T0); APush(R); End
+    Else ArmFail('PUSH non pris en charge');
+    Exit;
+  End;
+  If M = 'POP' Then
+  Begin
+    If (O1.Kind = AK_REG) And (O1.Part = 0) Then APop(O1.Reg)
+    Else If O1.Kind = AK_MEM Then Begin APop(AR_T0); ArmStoreMem(O1, 4, AR_T0); End
+    Else ArmFail('POP non pris en charge');
+    Exit;
+  End;
+  If (M = 'PUSHAD') Or (M = 'PUSHA') Then Begin AStmDB(AR_SP, $00FF); Exit; End;
+  If (M = 'POPAD') Or (M = 'POPA') Then Begin ALdmIA(AR_SP, $00FF); Exit; End;
+  If (M = 'PUSHFD') Or (M = 'PUSHF') Then Begin AMrs(AR_T0); APush(AR_T0); Exit; End;
+  If (M = 'POPFD') Or (M = 'POPF') Then Begin APop(AR_T0); AMsrF(AR_T0); Exit; End;
+  If M = 'CDQ' Then Begin ArmDPR(AC_AL, AO_MOV, 0, AR_EDX, 0, AR_EAX, ASH_ASR, 31); Exit; End;
+  If M = 'CWDE' Then
+  Begin
+    ArmDPR(AC_AL, AO_MOV, 0, AR_EAX, 0, AR_EAX, ASH_LSL, 16);
+    ArmDPR(AC_AL, AO_MOV, 0, AR_EAX, 0, AR_EAX, ASH_ASR, 16);
+    Exit;
+  End;
+  If M = 'CBW' Then
+  Begin
+    ArmDPR(AC_AL, AO_MOV, 0, AR_T0, 0, AR_EAX, ASH_LSL, 24);
+    ArmDPR(AC_AL, AO_MOV, 0, AR_T0, 0, AR_T0, ASH_ASR, 24);
+    O1.Kind := AK_REG; O1.Reg := AR_EAX; O1.Part := 3;
+    ArmSetDst(O1, 2, AR_T0);
+    Exit;
+  End;
+  If M = 'CWD' Then
+  Begin
+    ArmDPR(AC_AL, AO_MOV, 0, AR_T0, 0, AR_EAX, ASH_LSL, 16);
+    ArmDPR(AC_AL, AO_MOV, 0, AR_T0, 0, AR_T0, ASH_ASR, 31);
+    O1.Kind := AK_REG; O1.Reg := AR_EDX; O1.Part := 3;
+    ArmSetDst(O1, 2, AR_T0);
+    Exit;
+  End;
+  If M = 'BSWAP' Then
+  Begin
+    If (O1.Kind <> AK_REG) Or (O1.Part <> 0) Then ArmFail('BSWAP non pris en charge');
+    ArmW((AC_AL Shl 28) Or $06BF0F30 Or (O1.Reg Shl 12) Or O1.Reg);
+    Exit;
+  End;
+
+  { ---- arithmetique et logique ---- }
+  If (M = 'ADD') Or (M = 'OR') Or (M = 'ADC') Or (M = 'SBB') Or (M = 'AND') Or (M = 'SUB') Or
+     (M = 'XOR') Or (M = 'CMP') Or (M = 'TEST') Then
+  Begin
+    ArmAlu(M, O1, O2);
+    Exit;
+  End;
+  If (M = 'INC') Or (M = 'DEC') Then
+  Begin
+    O2.Kind := AK_IMM; O2.Disp := 1; O2.Size := 0;
+    If M = 'INC' Then ArmAlu('ADD', O1, O2) Else ArmAlu('SUB', O1, O2);
+    ArmFlagCls := AFC_ADD;
+    Exit;
+  End;
+  If M = 'NEG' Then
+  Begin
+    Sz := O1.Size; If Sz = 0 Then Sz := 4;
+    If (O1.Kind = AK_REG) And (O1.Part = 0) Then ArmDPI(AC_AL, AO_RSB, 1, O1.Reg, O1.Reg, 0)
+    Else If Sz = 4 Then
+    Begin
+      ArmMemRef(O1, 4095, Rn, Off);
+      ALdr(1, 0, AR_T1, Rn, Off, 0);
+      ArmDPI(AC_AL, AO_RSB, 1, AR_T1, AR_T1, 0);
+      ALdr(0, 0, AR_T1, Rn, Off, 0);
+    End
+    Else
+    Begin
+      ArmTopVal(O1, Sz, AR_T1);
+      ArmDPI(AC_AL, AO_RSB, 1, AR_T1, AR_T1, 0);
+      ArmDPR(AC_AL, AO_MOV, 0, AR_T1, 0, AR_T1, ASH_LSR, 32 - 8 * Sz);
+      ArmSetDst(O1, Sz, AR_T1);
+    End;
+    ArmFlagCls := AFC_SUB;
+    Exit;
+  End;
+  If M = 'NOT' Then
+  Begin
+    Sz := O1.Size; If Sz = 0 Then Sz := 4;
+    If (O1.Kind = AK_REG) And (O1.Part = 0) Then ArmDPR(AC_AL, AO_MVN, 0, O1.Reg, 0, O1.Reg, ASH_LSL, 0)
+    Else
+    Begin
+      R := ArmVal(O1, Sz, AR_T1);
+      ArmDPR(AC_AL, AO_MVN, 0, AR_T1, 0, R, ASH_LSL, 0);
+      ArmSetDst(O1, Sz, AR_T1);
+    End;
+    Exit;
+  End;
+  If (M = 'SHL') Or (M = 'SAL') Or (M = 'SHR') Or (M = 'SAR') Or (M = 'ROL') Or (M = 'ROR') Then
+  Begin
+    ArmShift(M, O1, O2);
+    Exit;
+  End;
+  If (M = 'MUL') Or (M = 'IMUL') Or (M = 'DIV') Or (M = 'IDIV') Then
+  Begin
+    ArmMulDiv(M, NOp, O1, O2, O3);
+    Exit;
+  End;
+  If Copy(M, 1, 3) = 'SET' Then
+  Begin
+    ArmSetCond(Copy(M, 4, 255), AR_T0);
+    ArmSetDst(O1, 1, AR_T0);
+    Exit;
+  End;
+  If M = 'CLC' Then
+  Begin
+    AMrs(AR_T5); ArmDPI(AC_AL, AO_BIC, 0, AR_T5, AR_T5, $202); AMsrF(AR_T5);
+    ArmFlagCls := AFC_ADD; Exit;
+  End;
+  If M = 'STC' Then
+  Begin
+    AMrs(AR_T5); ArmDPI(AC_AL, AO_ORR, 0, AR_T5, AR_T5, $202); AMsrF(AR_T5);
+    ArmFlagCls := AFC_ADD; Exit;
+  End;
+  If M = 'CMC' Then Begin ArmFlipC; Exit; End;
+  If M = 'CLD' Then Begin ArmDirBack := False; Exit; End;
+  If M = 'STD' Then Begin ArmDirBack := True; Exit; End;
+  If M = 'NOP' Then Exit;
+
+  { ---- chaines ---- }
+  If (M = 'MOVSB') Or (M = 'MOVSW') Or ((M = 'MOVSD') And (NOp = 0)) Or (M = 'STOSB') Or (M = 'STOSW') Or
+     (M = 'STOSD') Or (M = 'LODSB') Or (M = 'LODSW') Or (M = 'LODSD') Or (M = 'CMPSB') Or
+     (M = 'CMPSW') Or (M = 'CMPSD') Or (M = 'SCASB') Or (M = 'SCASW') Or (M = 'SCASD') Then
+  Begin
+    Case M[5] Of 'B' : Sz := 1; 'W' : Sz := 2; Else Sz := 4; End;
+    If Pfx = '' Then Rep := 0
+    Else If (Pfx = 'REPNE') Or (Pfx = 'REPNZ') Then Rep := 2
+    Else Rep := 1;
+    ArmStr(Copy(M, 1, 4), Sz, Rep);
+    Exit;
+  End;
+
+  { ---- sauts et appels ---- }
+  If M = 'CALL' Then
+  Begin
+    If (O1.Kind = AK_REG) And (O1.Part = 0) Then ACallReg(O1.Reg)
+    Else If O1.Kind = AK_MEM Then
+    Begin
+      ArmLoadMem(O1, 4, False, AR_T1);
+      ACallReg(AR_T1);
+    End
+    Else If O1.Kind = AK_LBL Then
+    Begin
+      T := O1.Lbl;
+      If (Pos('@', T) > 0) Or BcIsImport(T) Then
+      Begin
+        BcFindOrAddImport(T);
+        T := '_TPX_' + BcNormalizeApi(T);
+      End;
+      ACallLbl(T);
+    End
+    Else ArmFail('CALL non pris en charge');
+    ArmFlagCls := AFC_CALL;
+    Exit;
+  End;
+  If M = 'JMP' Then
+  Begin
+    If (O1.Kind = AK_REG) And (O1.Part = 0) Then ArmDPR(AC_AL, AO_MOV, 0, AR_PC, 0, O1.Reg, ASH_LSL, 0)
+    Else If O1.Kind = AK_MEM Then ArmLoadMem(O1, 4, False, AR_PC)
+    Else If O1.Kind = AK_LBL Then
+    Begin
+      T := O1.Lbl;
+      If (Pos('@', T) > 0) Or BcIsImport(T) Then
+      Begin
+        BcFindOrAddImport(T);
+        T := '_TPX_' + BcNormalizeApi(T);
+      End;
+      ABr(AC_AL, 0, T);
+    End
+    Else ArmFail('JMP non pris en charge');
+    Exit;
+  End;
+  If (M = 'RET') Or (M = 'RETN') Then
+  Begin
+    K := 0;
+    If O1.Kind = AK_IMM Then K := O1.Disp;
+    ALdr(1, 0, AR_PC, AR_SP, 4 + K, 1);
+    Exit;
+  End;
+  If (M = 'JECXZ') Or (M = 'LOOP') Then
+  Begin
+    If O1.Kind <> AK_LBL Then ArmFail('saut non pris en charge');
+    AMrs(AR_T5);
+    If M = 'LOOP' Then ArmDPI(AC_AL, AO_SUB, 1, AR_ECX, AR_ECX, 1)
+    Else ArmDPI(AC_AL, AO_CMP, 1, 0, AR_ECX, 0);
+    If M = 'LOOP' Then ABrTo(AC_EQ, BcCodeLen + 12) Else ABrTo(AC_NE, BcCodeLen + 12);
+    AMsrF(AR_T5);
+    ABr(AC_AL, 0, O1.Lbl);
+    AMsrF(AR_T5);
+    Exit;
+  End;
+  If (M[1] = 'J') And (Length(M) >= 2) Then
+  Begin
+    If O1.Kind <> AK_LBL Then ArmFail('saut conditionnel non pris en charge');
+    ArmJcc(Copy(M, 2, 255), O1.Lbl);
+    Exit;
+  End;
+
+  { ---- appel systeme Linux : INT 80h (EAX = numero ARM EABI) ---- }
+  If M = 'INT' Then
+  Begin
+    If (O1.Kind <> AK_IMM) Or (O1.Disp <> $80) Then
+      ArmFail('interruption logicielle non disponible sur ARM (Linux)');
+    { r0..r5 := EBX, ECX, EDX, ESI, EDI, EBP ; r7 := EAX (deja) }
+    AStmDB(AR_SP, $007F);                  { r0-r6 }
+    ALdr(1, 0, 0, AR_SP, 16, 0);           { EBX }
+    ALdr(1, 0, 1, AR_SP, 24, 0);           { ECX }
+    ALdr(1, 0, 2, AR_SP, 20, 0);           { EDX }
+    ALdr(1, 0, 3, AR_SP, 4, 0);            { ESI }
+    ALdr(1, 0, 4, AR_SP, 0, 0);            { EDI }
+    ALdr(1, 0, 5, AR_SP, 8, 0);            { EBP }
+    ArmW(-285212672);                      { SVC #0 (EF000000h) }
+    AMov(AR_EAX, 0);
+    ALdmIA(AR_SP, $007F);
+    Exit;
+  End;
+  If (M = 'IN') Or (M = 'OUT') Or (M = 'CLI') Or (M = 'STI') Or (M = 'HLT') Or (M = 'IRETD') Or
+     (M = 'LGDT') Or (M = 'LIDT') Then
+    ArmFail('instruction privilegiee du x86, non disponible sur ARM (Linux)');
+  ArmFail('instruction x86 non traduite');
+End;
+
+{ ---------------- sous-programmes ARM du traducteur ---------------- }
+{ Appeles par BL (lr) depuis le code traduit ; ne touchent pas aux     }
+{ registres x86 (r0-r7) sauf EAX/EDX pour les divisions.               }
+
+Procedure ArmEmitHelpers;
+Var L1, L2, L3, L4, L5, L6, B1, B2, B3, B4, B5, B6 : LongInt;
+Begin
+  { erreurs d execution : r7 = code, lr = adresse ; empilee comme par un CALL }
+  BcDefineLabel('_ARM_RTERR200');
+  AConst(AR_EAX, 200);
+  APush(AR_LR);
+  ABr(AC_AL, 0, TP_RT_PFX + 'RTERROR');
+
+  { etiquette jamais definie (voir ArmUndefNote) : erreur 211 }
+  BcDefineLabel('_ARM_UNDEF');
+  AConst(AR_EAX, 211);
+  AMov(AR_EDX, AR_LR);
+  ABr(AC_AL, 0, TP_RT_PFX + 'RTERROR_AT');
+
+  { _ARM_UDIV : EDX:EAX / r3 (non signe) -> EAX quotient, EDX reste }
+  BcDefineLabel('_ARM_UDIV');
+  ArmDPI(AC_AL, AO_CMP, 1, 0, AR_T0, 0);
+  ABr(AC_EQ, 0, '_ARM_RTERR200');
+  ArmDPI(AC_AL, AO_CMP, 1, 0, AR_EDX, 0);
+  B1 := BcCodeLen; ArmW(0);                                { BNE general }
+  ArmDPR(AC_AL, AO_CMP, 1, 0, AR_EAX, AR_T0, ASH_LSL, 0);
+  B2 := BcCodeLen; ArmW(0);                                { BCC petit }
+  AClz(AR_T2, AR_EAX);
+  ArmDPRR(AC_AL, AO_MOV, 0, AR_EAX, 0, AR_EAX, ASH_LSL, AR_T2);
+  ArmDPI(AC_AL, AO_RSB, 0, AR_IP, AR_T2, 32);
+  B3 := BcCodeLen; ArmW(0);                                { B boucle }
+  APatchBr(B2, AC_CC, BcCodeLen);
+  AMov(AR_EDX, AR_EAX);
+  AConst(AR_EAX, 0);
+  ABx(AC_AL, AR_LR);
+  APatchBr(B1, AC_NE, BcCodeLen);
+  ArmDPR(AC_AL, AO_CMP, 1, 0, AR_EDX, AR_T0, ASH_LSL, 0);
+  ABr(AC_CS, 0, '_ARM_RTERR200');                          { quotient trop grand }
+  AConst(AR_IP, 32);
+  APatchBr(B3, AC_AL, BcCodeLen);
+  L1 := BcCodeLen;
+  ArmDPR(AC_AL, AO_ADD, 1, AR_EAX, AR_EAX, AR_EAX, ASH_LSL, 0);
+  ArmDPR(AC_AL, AO_ADC, 1, AR_EDX, AR_EDX, AR_EDX, ASH_LSL, 0);
+  B4 := BcCodeLen; ArmW(0);                                { BCS soustraire }
+  ArmDPR(AC_AL, AO_CMP, 1, 0, AR_EDX, AR_T0, ASH_LSL, 0);
+  B5 := BcCodeLen; ArmW(0);                                { BCC suivant }
+  APatchBr(B4, AC_CS, BcCodeLen);
+  ArmDPR(AC_AL, AO_SUB, 0, AR_EDX, AR_EDX, AR_T0, ASH_LSL, 0);
+  ArmDPI(AC_AL, AO_ORR, 0, AR_EAX, AR_EAX, 1);
+  APatchBr(B5, AC_CC, BcCodeLen);
+  ArmDPI(AC_AL, AO_SUB, 1, AR_IP, AR_IP, 1);
+  ABrTo(AC_NE, L1);
+  ABx(AC_AL, AR_LR);
+
+  { _ARM_SDIV : EDX:EAX / r3 (signe) -> EAX quotient, EDX reste }
+  BcDefineLabel('_ARM_SDIV');
+  ArmDPI(AC_AL, AO_CMP, 1, 0, AR_T0, 0);                   { division par zero : }
+  ABr(AC_EQ, 0, '_ARM_RTERR200');                          { adresse de l appelant }
+  AStmDB(AR_SP, (1 Shl AR_T5) Or (1 Shl AR_LR));
+  AConst(AR_T5, 0);
+  ArmDPI(AC_AL, AO_CMP, 1, 0, AR_EDX, 0);
+  B1 := BcCodeLen; ArmW(0);                                { BGE dividende positif }
+  ArmDPI(AC_AL, AO_RSB, 1, AR_EAX, AR_EAX, 0);             { EDX:EAX := -EDX:EAX }
+  ArmDPI(AC_AL, AO_RSC, 0, AR_EDX, AR_EDX, 0);
+  ArmDPI(AC_AL, AO_ORR, 0, AR_T5, AR_T5, 1);
+  APatchBr(B1, AC_GE, BcCodeLen);
+  ArmDPI(AC_AL, AO_CMP, 1, 0, AR_T0, 0);
+  ArmDPI(AC_LT, AO_RSB, 0, AR_T0, AR_T0, 0);
+  ArmDPI(AC_LT, AO_EOR, 0, AR_T5, AR_T5, 2);
+  ABr(AC_AL, 1, '_ARM_UDIV');
+  { reste : signe du dividende ; quotient : signe du produit des signes }
+  ArmDPI(AC_AL, AO_TST, 1, 0, AR_T5, 1);
+  ArmDPI(AC_NE, AO_RSB, 0, AR_EDX, AR_EDX, 0);
+  ArmDPR(AC_AL, AO_EOR, 0, AR_T2, AR_T5, AR_T5, ASH_LSR, 1);
+  ArmDPI(AC_AL, AO_AND, 0, AR_T2, AR_T2, 1);
+  { depassement : quotient > 2^31 - 1 (ou > 2^31 s il est negatif) }
+  ArmDPI(AC_AL, AO_CMP, 1, 0, AR_EAX, $102);               { #0x80000000 }
+  ArmDPI(AC_HI, AO_MOV, 0, AR_T1, 0, 1);
+  ArmDPI(AC_LS, AO_MOV, 0, AR_T1, 0, 0);
+  ArmDPI(AC_EQ, AO_RSB, 0, AR_T1, AR_T2, 1);
+  ArmDPI(AC_AL, AO_CMP, 1, 0, AR_T1, 0);
+  B1 := BcCodeLen; ArmW(0);                                { BEQ pas de depassement }
+  ALdmIA(AR_SP, (1 Shl AR_T5) Or (1 Shl AR_LR));
+  ABr(AC_AL, 0, '_ARM_RTERR200');
+  APatchBr(B1, AC_EQ, BcCodeLen);
+  ArmDPI(AC_AL, AO_TST, 1, 0, AR_T2, 1);
+  ArmDPI(AC_NE, AO_RSB, 0, AR_EAX, AR_EAX, 0);
+  ALdmIA(AR_SP, (1 Shl AR_T5) Or (1 Shl AR_PC));
+
+  { _ARM_FRND : d0 arrondi a un entier selon le mode de FPSCR }
+  BcDefineLabel('_ARM_FRND');
+  AMrs(AR_T5);
+  AV1(AV_ABS, 1, 0);
+  AConst(AR_T1, 0); AConst(AR_T2, $43300000);
+  AVmovDR(2, AR_T1, AR_T2);                                { 2^52 }
+  AV1(AV_CMP, 1, 2);
+  AVmrs(15);
+  B1 := BcCodeLen; ArmW(0);                                { BGE fin }
+  AVcmpZ(0);
+  AVmrs(15);
+  B2 := BcCodeLen; ArmW(0);                                { BLT negatif }
+  AVop(AV_ADD, 0, 0, 2); AVop(AV_SUB, 0, 0, 2);
+  B3 := BcCodeLen; ArmW(0);                                { B fin }
+  APatchBr(B2, AC_LT, BcCodeLen);
+  AVop(AV_SUB, 0, 0, 2); AVop(AV_ADD, 0, 0, 2);
+  APatchBr(B1, AC_GE, BcCodeLen);
+  APatchBr(B3, AC_AL, BcCodeLen);
+  AMsrF(AR_T5);
+  ABx(AC_AL, AR_LR);
+
+  { _ARM_D2I64 : d0 -> r8 (bas), r9 (haut), arrondi selon FPSCR }
+  BcDefineLabel('_ARM_D2I64');
+  AStmDB(AR_SP, (1 Shl AR_T5) Or (1 Shl AR_LR));
+  ABr(AC_AL, 1, '_ARM_FRND');
+  AMrs(AR_T5);
+  AVmovRD(AR_T1, AR_T2, 0);
+  ArmDPR(AC_AL, AO_MOV, 0, AR_IP, 0, AR_T2, ASH_LSL, 1);
+  ArmDPR(AC_AL, AO_MOV, 0, AR_IP, 0, AR_IP, ASH_LSR, 21);
+  ArmDPI(AC_AL, AO_SUB, 0, AR_IP, AR_IP, $B01);            { #0x400 }
+  ArmDPI(AC_AL, AO_ADD, 1, AR_IP, AR_IP, 1);               { e - 1023 }
+  B1 := BcCodeLen; ArmW(0);                                { BLT zero }
+  ArmDPI(AC_AL, AO_CMP, 1, 0, AR_IP, 63);
+  B2 := BcCodeLen; ArmW(0);                                { BGE debordement }
+  AMov(AR_LR, AR_T2);
+  ArmDPR(AC_AL, AO_MOV, 0, AR_T2, 0, AR_T2, ASH_LSL, 12);
+  ArmDPR(AC_AL, AO_MOV, 0, AR_T2, 0, AR_T2, ASH_LSR, 12);
+  ArmDPI(AC_AL, AO_ORR, 0, AR_T2, AR_T2, $601);            { #0x100000 }
+  ArmDPI(AC_AL, AO_SUB, 1, AR_IP, AR_IP, 52);
+  B3 := BcCodeLen; ArmW(0);                                { BGE gauche }
+  ArmDPI(AC_AL, AO_RSB, 0, AR_IP, AR_IP, 0);
+  ArmDPI(AC_AL, AO_CMP, 1, 0, AR_IP, 32);
+  B4 := BcCodeLen; ArmW(0);                                { BGE droite32 }
+  ArmDPRR(AC_AL, AO_MOV, 0, AR_T1, 0, AR_T1, ASH_LSR, AR_IP);
+  ArmDPI(AC_AL, AO_RSB, 0, AR_T0, AR_IP, 32);
+  ArmDPRR(AC_AL, AO_ORR, 0, AR_T1, AR_T1, AR_T2, ASH_LSL, AR_T0);
+  ArmDPRR(AC_AL, AO_MOV, 0, AR_T2, 0, AR_T2, ASH_LSR, AR_IP);
+  B5 := BcCodeLen; ArmW(0);                                { B signe }
+  APatchBr(B4, AC_GE, BcCodeLen);
+  ArmDPI(AC_AL, AO_SUB, 0, AR_IP, AR_IP, 32);
+  ArmDPRR(AC_AL, AO_MOV, 0, AR_T1, 0, AR_T2, ASH_LSR, AR_IP);
+  AConst(AR_T2, 0);
+  B6 := BcCodeLen; ArmW(0);                                { B signe }
+  APatchBr(B3, AC_GE, BcCodeLen);
+  ArmDPI(AC_AL, AO_CMP, 1, 0, AR_IP, 0);
+  L1 := BcCodeLen; ArmW(0);                                { BEQ signe }
+  ArmDPRR(AC_AL, AO_MOV, 0, AR_T2, 0, AR_T2, ASH_LSL, AR_IP);
+  ArmDPI(AC_AL, AO_RSB, 0, AR_T0, AR_IP, 32);
+  ArmDPRR(AC_AL, AO_ORR, 0, AR_T2, AR_T2, AR_T1, ASH_LSR, AR_T0);
+  ArmDPRR(AC_AL, AO_MOV, 0, AR_T1, 0, AR_T1, ASH_LSL, AR_IP);
+  { signe }
+  L2 := BcCodeLen;
+  APatchBr(B5, AC_AL, L2); APatchBr(B6, AC_AL, L2); APatchBr(L1, AC_EQ, L2);
+  ArmDPI(AC_AL, AO_TST, 1, 0, AR_LR, $102);                { #0x80000000 }
+  ArmDPI(AC_NE, AO_RSB, 1, AR_T1, AR_T1, 0);
+  ArmDPI(AC_NE, AO_RSC, 0, AR_T2, AR_T2, 0);
+  L3 := BcCodeLen; ArmW(0);                                { B fin }
+  APatchBr(B1, AC_LT, BcCodeLen);
+  AConst(AR_T1, 0); AConst(AR_T2, 0);
+  L4 := BcCodeLen; ArmW(0);                                { B fin }
+  APatchBr(B2, AC_GE, BcCodeLen);
+  AConst(AR_T1, 0); ArmDPI(AC_AL, AO_MOV, 0, AR_T2, 0, $102);
+  APatchBr(L3, AC_AL, BcCodeLen); APatchBr(L4, AC_AL, BcCodeLen);
+  AMsrF(AR_T5);
+  ALdmIA(AR_SP, (1 Shl AR_T5) Or (1 Shl AR_PC));
+
+  { _ARM_I642D : r8 (bas), r9 (haut) -> d0 }
+  BcDefineLabel('_ARM_I642D');
+  AVmovSR(4, AR_T2);
+  AVcvtDS(0, 4, True);
+  AVmovSR(6, AR_T1);
+  AVcvtDS(1, 6, False);
+  AConst(AR_T1, 0); AConst(AR_T2, $41F00000);
+  AVmovDR(2, AR_T1, AR_T2);                                { 2^32 }
+  AVop(AV_MUL, 0, 0, 2);
+  AVop(AV_ADD, 0, 0, 1);
+  ABx(AC_AL, AR_LR);
+
+  { _ARM_X2D : Extended (80 bits) en [r3] -> d0 }
+  BcDefineLabel('_ARM_X2D');
+  AStmDB(AR_SP, (1 Shl AR_T5) Or (1 Shl AR_LR));
+  AMrs(AR_T5);
+  ALdr(1, 0, AR_T1, AR_T0, 0, 0);
+  ALdr(1, 0, AR_T2, AR_T0, 4, 0);
+  AHalf(1, 1, AR_IP, AR_T0, 8, 0);
+  ArmDPR(AC_AL, AO_MOV, 0, AR_LR, 0, AR_IP, ASH_LSL, 17);
+  ArmDPR(AC_AL, AO_MOV, 0, AR_LR, 0, AR_LR, ASH_LSR, 17);  { exposant }
+  ArmDPI(AC_AL, AO_CMP, 1, 0, AR_LR, 0);
+  B1 := BcCodeLen; ArmW(0);                                { BEQ zero }
+  AConst(AR_T0, $7FFF);
+  ArmDPR(AC_AL, AO_CMP, 1, 0, AR_LR, AR_T0, ASH_LSL, 0);
+  B2 := BcCodeLen; ArmW(0);                                { BEQ infini }
+  ArmDPI(AC_AL, AO_SUB, 1, AR_LR, AR_LR, $B0F);            { #0x3C00 : 16383 - 1023 }
+  B3 := BcCodeLen; ArmW(0);                                { BLE zero }
+  AConst(AR_T0, $7FF);
+  ArmDPR(AC_AL, AO_CMP, 1, 0, AR_LR, AR_T0, ASH_LSL, 0);
+  B4 := BcCodeLen; ArmW(0);                                { BGE infini }
+  ArmDPR(AC_AL, AO_MOV, 0, AR_T0, 0, AR_T1, ASH_LSL, 21);
+  ArmDPR(AC_AL, AO_MOV, 0, AR_T1, 0, AR_T1, ASH_LSR, 11);
+  ArmDPR(AC_AL, AO_ORR, 0, AR_T1, AR_T1, AR_T2, ASH_LSL, 21);
+  ArmDPR(AC_AL, AO_MOV, 0, AR_T2, 0, AR_T2, ASH_LSL, 1);
+  ArmDPR(AC_AL, AO_MOV, 0, AR_T2, 0, AR_T2, ASH_LSR, 12);
+  ArmDPR(AC_AL, AO_ORR, 0, AR_T2, AR_T2, AR_LR, ASH_LSL, 20);
+  ArmDPI(AC_AL, AO_TST, 1, 0, AR_IP, $C80);                { #0x8000 }
+  ArmDPI(AC_NE, AO_ORR, 0, AR_T2, AR_T2, $102);
+  { arrondi au plus pres (pair) }
+  ArmDPI(AC_AL, AO_TST, 1, 0, AR_T0, $102);
+  B5 := BcCodeLen; ArmW(0);                                { BEQ fin }
+  ArmDPR(AC_AL, AO_MOV, 1, AR_T0, 0, AR_T0, ASH_LSL, 1);
+  B6 := BcCodeLen; ArmW(0);                                { BNE incrementer }
+  ArmDPI(AC_AL, AO_TST, 1, 0, AR_T1, 1);
+  L1 := BcCodeLen; ArmW(0);                                { BEQ fin }
+  APatchBr(B6, AC_NE, BcCodeLen);
+  ArmDPI(AC_AL, AO_ADD, 1, AR_T1, AR_T1, 1);
+  ArmDPI(AC_AL, AO_ADC, 0, AR_T2, AR_T2, 0);
+  L2 := BcCodeLen; ArmW(0);                                { B fin }
+  { zero }
+  APatchBr(B1, AC_EQ, BcCodeLen); APatchBr(B3, AC_LE, BcCodeLen);
+  AConst(AR_T1, 0); AConst(AR_T2, 0);
+  ArmDPI(AC_AL, AO_TST, 1, 0, AR_IP, $C80);
+  ArmDPI(AC_NE, AO_ORR, 0, AR_T2, AR_T2, $102);
+  L3 := BcCodeLen; ArmW(0);                                { B fin }
+  { infini }
+  APatchBr(B2, AC_EQ, BcCodeLen); APatchBr(B4, AC_GE, BcCodeLen);
+  AConst(AR_T1, 0); AConst(AR_T2, $7FF00000);
+  ArmDPI(AC_AL, AO_TST, 1, 0, AR_IP, $C80);
+  ArmDPI(AC_NE, AO_ORR, 0, AR_T2, AR_T2, $102);
+  L4 := BcCodeLen;
+  APatchBr(B5, AC_EQ, L4); APatchBr(L1, AC_EQ, L4); APatchBr(L2, AC_AL, L4); APatchBr(L3, AC_AL, L4);
+  AVmovDR(0, AR_T1, AR_T2);
+  AMsrF(AR_T5);
+  ALdmIA(AR_SP, (1 Shl AR_T5) Or (1 Shl AR_PC));
+
+  { _ARM_D2X : d0 -> Extended (80 bits) en [r3] }
+  BcDefineLabel('_ARM_D2X');
+  AStmDB(AR_SP, (1 Shl AR_T5) Or (1 Shl AR_LR));
+  AMrs(AR_T5);
+  AVmovRD(AR_T1, AR_T2, 0);
+  ArmDPR(AC_AL, AO_MOV, 0, AR_IP, 0, AR_T2, ASH_LSL, 1);
+  ArmDPR(AC_AL, AO_MOV, 0, AR_IP, 0, AR_IP, ASH_LSR, 21);  { exposant }
+  ArmDPR(AC_AL, AO_MOV, 0, AR_LR, 0, AR_T2, ASH_LSR, 31);
+  ArmDPR(AC_AL, AO_MOV, 0, AR_LR, 0, AR_LR, ASH_LSL, 15);  { signe }
+  ArmDPI(AC_AL, AO_CMP, 1, 0, AR_IP, 0);
+  B1 := BcCodeLen; ArmW(0);                                { BEQ zero }
+  ArmDPI(AC_AL, AO_ADD, 0, AR_IP, AR_IP, 1);
+  ArmDPI(AC_AL, AO_TST, 1, 0, AR_IP, $B02);                { #0x800 }
+  ArmDPI(AC_AL, AO_SUB, 0, AR_IP, AR_IP, 1);
+  B2 := BcCodeLen; ArmW(0);                                { BNE infini }
+  ArmDPI(AC_AL, AO_ADD, 0, AR_IP, AR_IP, $B0F);            { + 15360 }
+  ArmDPR(AC_AL, AO_ORR, 0, AR_LR, AR_LR, AR_IP, ASH_LSL, 0);
+  ArmDPR(AC_AL, AO_MOV, 0, AR_T2, 0, AR_T2, ASH_LSL, 12);
+  ArmDPR(AC_AL, AO_MOV, 0, AR_T2, 0, AR_T2, ASH_LSR, 1);
+  ArmDPI(AC_AL, AO_ORR, 0, AR_T2, AR_T2, $102);
+  ArmDPR(AC_AL, AO_ORR, 0, AR_T2, AR_T2, AR_T1, ASH_LSR, 21);
+  ArmDPR(AC_AL, AO_MOV, 0, AR_T1, 0, AR_T1, ASH_LSL, 11);
+  L1 := BcCodeLen; ArmW(0);                                { B ecrire }
+  APatchBr(B1, AC_EQ, BcCodeLen);
+  AConst(AR_T1, 0); AConst(AR_T2, 0);
+  L2 := BcCodeLen; ArmW(0);
+  APatchBr(B2, AC_NE, BcCodeLen);
+  AConst(AR_T1, 0); ArmDPI(AC_AL, AO_MOV, 0, AR_T2, 0, $102);
+  ArmDPI(AC_AL, AO_ORR, 0, AR_LR, AR_LR, $C7F);            { #0x7F00 }
+  ArmDPI(AC_AL, AO_ORR, 0, AR_LR, AR_LR, $FF);
+  APatchBr(L1, AC_AL, BcCodeLen); APatchBr(L2, AC_AL, BcCodeLen);
+  ALdr(0, 0, AR_T1, AR_T0, 0, 0);
+  ALdr(0, 0, AR_T2, AR_T0, 4, 0);
+  AHalf(0, 1, AR_LR, AR_T0, 8, 0);
+  AMsrF(AR_T5);
+  ALdmIA(AR_SP, (1 Shl AR_T5) Or (1 Shl AR_PC));
+
+  { _ARM_FZDIV : division par zero du x87 (ZM = bit 2 du mot de controle) }
+  BcDefineLabel('_ARM_FZDIV');
+  AAbs(AR_IP, 'ARM_FPUCW', 0);
+  ALdr(1, 0, AR_IP, AR_IP, 0, 0);
+  ArmDPI(AC_AL, AO_TST, 1, 0, AR_IP, 4);
+  ABx(AC_NE, AR_LR);
+  ABr(AC_AL, 0, '_ARM_RTERR200');
+  { _ARM_FEXC : FPSCR signale IOC (bit 0) ou OFC (bit 2) apres une
+    operation : erreur 207 ou 205 si l exception n est pas masquee dans
+    le mot de controle (IM = bit 0, OM = bit 3) ; drapeaux effaces }
+  BcDefineLabel('_ARM_FEXC');
+  AVmrs(AR_IP);
+  ArmDPI(AC_AL, AO_BIC, 0, AR_T1, AR_IP, 5);
+  AVmsr(AR_T1);
+  AAbs(AR_T1, 'ARM_FPUCW', 0);
+  ALdr(1, 0, AR_T1, AR_T1, 0, 0);
+  ArmDPI(AC_AL, AO_TST, 1, 0, AR_IP, 1);
+  B1 := BcCodeLen; ArmW(0);                                { BEQ pas IOC }
+  ArmDPI(AC_AL, AO_TST, 1, 0, AR_T1, 1);
+  B2 := BcCodeLen; ArmW(0);                                { BNE IM masquee }
+  AConst(AR_EAX, 207);
+  APush(AR_LR);
+  ABr(AC_AL, 0, TP_RT_PFX + 'RTERROR');
+  APatchBr(B1, AC_EQ, BcCodeLen);
+  APatchBr(B2, AC_NE, BcCodeLen);
+  ArmDPI(AC_AL, AO_TST, 1, 0, AR_IP, 4);
+  ABx(AC_EQ, AR_LR);
+  ArmDPI(AC_AL, AO_TST, 1, 0, AR_T1, 8);
+  ABx(AC_NE, AR_LR);
+  AConst(AR_EAX, 205);
+  APush(AR_LR);
+  ABr(AC_AL, 0, TP_RT_PFX + 'RTERROR');
+  { _ARM_FINVAL : operation invalide (IM = bit 0) : erreur 207 }
+  BcDefineLabel('_ARM_FINVAL');
+  AAbs(AR_IP, 'ARM_FPUCW', 0);
+  ALdr(1, 0, AR_IP, AR_IP, 0, 0);
+  ArmDPI(AC_AL, AO_TST, 1, 0, AR_IP, 1);
+  ABx(AC_NE, AR_LR);
+  AConst(AR_EAX, 207);
+  APush(AR_LR);
+  ABr(AC_AL, 0, TP_RT_PFX + 'RTERROR');
+End;
+
+{$IFNDEF OS2PC}{$Q+}{$R+}{$ENDIF}
+
+
+{ ------------------------------------------------------------ }
+{ WriteArmElfFile : executable ELF32 ARM (-CARM, demande 213)  }
+{ ------------------------------------------------------------ }
+{ Executable statique pour Linux (EABI version 5) : en-tete ELF, }
+{ trois en-tetes de programme (PT_LOAD du code R-X a 00010000h,  }
+{ PT_LOAD des donnees RW- a la page qui suit le code, PT_GNU_STACK }
+{ non executable), puis le code (a l octet 1000h du fichier), les }
+{ donnees (zeros de la fin non ecrits : memsz > filesz) et les    }
+{ en-tetes de sections (.text, .data, .bss, .shstrtab) pour       }
+{ objdump. Aucune bibliotheque : le programme appelle Linux par   }
+{ svc #0. Le fichier n est pas rendu executable (chmod +x).       }
+Procedure WriteArmElfFile(FileName: TString);
+Var
+  CodeVA, DataVA, CodeLen, DataOff, DataFile, DataMem, EntryOfs, ShOff, StrOff, I : LongInt;
+  ShStr : TString;
+
+  Function AlignUp(X, A: LongInt): LongInt;
+  Begin AlignUp := ((X + A - 1) Div A) * A; End;
+
+  Procedure Sh(Name, Typ, Flags, Addr, Off, Size, Align : LongInt);
+  Begin
+    PEWrD(Name); PEWrD(Typ); PEWrD(Flags); PEWrD(Addr); PEWrD(Off); PEWrD(Size);
+    PEWrD(0); PEWrD(0); PEWrD(Align); PEWrD(0);
+  End;
+
+Begin
+  CodeVA := PEImgBase + PE_TEXT_RVA;
+  CodeLen := AlignUp(BcCodeLen, 4);
+  DataVA := CodeVA + AlignUp(CodeLen, 4096);
+  DataOff := $1000 + AlignUp(CodeLen, 4096);
+  BcResolveFixups(DataVA);
+  { donnees : partie ecrite jusqu au dernier octet non nul }
+  DataFile := BcDataLen;
+  While (DataFile > 0) And (BcData^[DataFile - 1] = 0) Do Dec(DataFile);
+  DataFile := AlignUp(DataFile, 4);
+  DataMem := AlignUp(BcDataLen, 8);
+  If DataMem < 8 Then DataMem := 8;
+  If DataFile > DataMem Then DataFile := DataMem;
+  EntryOfs := BcFindLabel('_ARMENTRY');
+  If EntryOfs < 0 Then FatalError('cible ARM : point d''entree _ARMENTRY absent');
+  ShStr := #0'.text'#0'.data'#0'.bss'#0'.shstrtab'#0;
+  StrOff := DataOff + DataFile;
+  ShOff := AlignUp(StrOff + Length(ShStr), 4);
+
+  { -asm : carte des sous-programmes (adresses ARM) }
+  If Opts.AsmOutput Then
+  Begin
+    Assign(PEBinF, ReplaceExt(FileName, '.map'));
+    {$I-} Rewrite(PEBinF, 1); {$I+}
+    If IOResult = 0 Then
+    Begin
+      PEOutReset;
+      For I := 0 To BcLabelCnt - 1 Do
+        If BcLabels^[I]^.Offset >= 0 Then
+        Begin
+          PEWrStrNoZ(MapHex8(CodeVA + BcLabels^[I]^.Offset) + ' ' + BcLabels^[I]^.Name);
+          PEWrB(10);
+        End;
+      PEFlush;
+      Close(PEBinF);
+    End;
+  End;
+
+  Assign(PEBinF, FileName);
+  {$I-} Rewrite(PEBinF, 1); {$I+}
+  If IOResult <> 0 Then FatalError('impossible de creer ' + FileName);
+  PEOutReset;
+  { ===== en-tete ELF (52 octets) ===== }
+  PEWrB($7F); PEWrB(Ord('E')); PEWrB(Ord('L')); PEWrB(Ord('F'));
+  PEWrB(1); PEWrB(1); PEWrB(1); PEWrB(0);          { ELFCLASS32, LSB, version, SYSV }
+  PEWrZeros(8);
+  PEWrW(2);                                        { ET_EXEC }
+  PEWrW(40);                                       { EM_ARM }
+  PEWrD(1);
+  PEWrD(CodeVA + EntryOfs);                        { e_entry }
+  PEWrD(52);                                       { e_phoff }
+  PEWrD(ShOff);                                    { e_shoff }
+  PEWrD($05000400);                                { EABI 5, flottants VFP (hard) }
+  PEWrW(52); PEWrW(32); PEWrW(3);                  { ehsize, phentsize, phnum }
+  PEWrW(40); PEWrW(5); PEWrW(4);                   { shentsize, shnum, shstrndx }
+  { ===== en-tetes de programme ===== }
+  PEWrD(1); PEWrD($1000); PEWrD(CodeVA); PEWrD(CodeVA);
+  PEWrD(CodeLen); PEWrD(CodeLen); PEWrD(5); PEWrD($1000);
+  PEWrD(1); PEWrD(DataOff); PEWrD(DataVA); PEWrD(DataVA);
+  PEWrD(DataFile); PEWrD(DataMem); PEWrD(6); PEWrD($1000);
+  PEWrD($6474E551); PEWrD(0); PEWrD(0); PEWrD(0);
+  PEWrD(0); PEWrD(0); PEWrD(6); PEWrD(16);
+  { ===== code ===== }
+  PEPadTo($1000);
+  For I := 0 To CodeLen - 1 Do
+    If I < BcCodeLen Then PEWrB(BcCode^[I]) Else PEWrB(0);
+  { ===== donnees ===== }
+  PEPadTo(DataOff);
+  For I := 0 To DataFile - 1 Do
+    If I < BcDataLen Then PEWrB(BcData^[I]) Else PEWrB(0);
+  { ===== sections ===== }
+  For I := 1 To Length(ShStr) Do PEWrB(Ord(ShStr[I]));
+  PEPadTo(ShOff);
+  Sh(0, 0, 0, 0, 0, 0, 0);
+  Sh(1, 1, 6, CodeVA, $1000, BcCodeLen, 4);                       { .text }
+  Sh(7, 1, 3, DataVA, DataOff, DataFile, 8);                      { .data }
+  Sh(13, 8, 3, DataVA + DataFile, DataOff + DataFile, DataMem - DataFile, 8);  { .bss }
+  Sh(18, 3, 0, 0, StrOff, Length(ShStr), 1);                      { .shstrtab }
+  PEFlush;
+  Close(PEBinF);
+  {$IFDEF UNIX}
+  { compilateur hote sous Linux : rendre le programme executable (0755) }
+  fpChmod(FileName, 493);
+  {$ENDIF}
+  If Not Opts.Quiet Then
+    WriteLn('ELF ARM : ', BcCodeLen, ' octets de code, ', BcDataLen, ' octets de donnees, entree ',
+            MapHex8(CodeVA + EntryOfs));
+End;
+
 Procedure WritePEFile(FileName: TString);
 Type
   { DLL importee : ses importations (indices dans BcImports) }
@@ -60379,6 +64478,12 @@ Begin
             du runtime Graph viennent de W32GUI.DLL (voir BcApiToDll) }
           If (UName = 'GRAPH') Or (UName = 'GRAPH3') Or (UName = 'MSGRAPH') Or (UName = 'WINGRAPH') Then
             ProgUsesGraph := True;
+          { -CARM : ecran, clavier, graphisme et imprimante du PC absents sous Linux }
+          If Opts.ArmLinux And ((UName = 'CRT') Or (UName = 'WINCRT') Or (UName = 'GRAPH') Or
+             (UName = 'GRAPH3') Or (UName = 'MSGRAPH') Or (UName = 'WINGRAPH') Or
+             (UName = 'TURBO3') Or (UName = 'PRINTER') Or (UName = 'WINPRN') Or (UName = 'OVERLAY')) Then
+            FatalError('cible ARM (Linux) : l''unite ' + UName + ' n''est pas disponible ' +
+                       '(ecran, clavier, graphisme ou imprimante du PC) ; voir Construction, Cible ARM, dans le wiki');
           If Opts.Dos16Mode Then
           Begin
             TPUPath := TPUSearchFile(UName);
@@ -79990,6 +84095,8 @@ Var Start, Fin, P, L, I : LongInt; SvH : Boolean;
     Tmp : ^TArr_TokenPool; TB : ^TArr_TokVariantCase;
 Begin
   Start := TokenCount;
+  If Opts.ArmLinux And (Start > 0) And (StrUpperCase(TokenPool^[0]^.Val) = 'LIBRARY') Then
+    FatalError('cible ARM (Linux) : Library (DLL) non disponible, seulement des programmes');
   SvH := LexHPlus;
   LexHPlus := False;
   LexClose;
@@ -80499,6 +84606,104 @@ Begin
 End;
 
 { ------------------------------------------------------------ }
+{ EmitArmThunks : cible -CARM (demande 213). Comme pour -COS2LX, }
+{ chaque API Win32 appelee par le runtime devient un thunk        }
+{ _TPX_Nom (stdcall -> convention d OS2PC) vers la fonction       }
+{ Pascal ARW_Nom (couche Linux ARL2) ou LXW_Nom (couche LX) ; une }
+{ API sans fonction Pascal mene a ArlNoApi (message, sortie 255)  }
+{ et un avertissement. Puis l entree _ARMENTRY (pile initiale de  }
+{ Linux -> ArlStart -> programme -> ExitProcess), le gestionnaire }
+{ des signaux _ARMSIGH, les relais _ARMF_ des fonctions du x87     }
+{ ecrites en Pascal et les sous-programmes ARM du traducteur.     }
+{ ------------------------------------------------------------ }
+Procedure EmitArmThunks;
+Var
+  I, K, PI, N : LongInt;
+  U, Nm, Lbl, Missing : TString;
+  Cdecl : Boolean;
+Begin
+  { fonctions External des DLL d OS/2 : pas sous Linux }
+  If DllImpCnt > 0 Then
+    FatalError('cible ARM (Linux) : fonction External ''' + DllImpApi^[0] + ''' (' + DllImpDll^[0] +
+               ') : les DLL d''OS/2 ne sont pas disponibles sous Linux');
+  EmitBlankLine;
+  EmitComment('=== Cible ARM : entree Linux, API du runtime (ARW_/LXW_ en Pascal) ===');
+  { point d entree : sp = argc, argv..., 0, envp..., 0 }
+  EmitLabel('_ARMENTRY');
+  EmitInstr('ARMENTRY');
+  EmitInstr('PUSH OFFSET _ARMSIGH');
+  EmitInstr('PUSH DWORD PTR [ARM_INITSP]');
+  PI := Os2FindProc('ARLSTART');
+  If PI < 0 Then FatalError('cible ARM : ArlStart absente de la couche Linux');
+  EmitInstr('CALL ' + ProcTab^[PI]^.MangledName);
+  EmitInstr('ADD ESP,8');
+  EmitInstr('CALL ' + TP_FUNC_PFX + 'Main');
+  EmitInstr('PUSH 0');
+  EmitInstr('CALL ExitProcess');
+  { signaux SIGSEGV, SIGBUS, SIGILL, SIGFPE : erreur d execution }
+  EmitLabel('_ARMSIGH');
+  EmitInstr('ARMSIGH');
+  { fonctions du x87 sans instruction VFP }
+  For I := 1 To 12 Do
+  Begin
+    Case I Of
+      1 : Nm := 'ARLFSIN'; 2 : Nm := 'ARLFCOS'; 3 : Nm := 'ARLFTAN'; 4 : Nm := 'ARLFATAN2';
+      5 : Nm := 'ARLFYL2X'; 6 : Nm := 'ARLFYL2XP1'; 7 : Nm := 'ARLF2XM1'; 8 : Nm := 'ARLFSCALE';
+      9 : Nm := 'ARLFPREM'; 10 : Nm := 'ARLFPREM1'; 11 : Nm := 'ARLFXEXP';
+    Else Nm := 'ARLFXSIG';
+    End;
+    PI := Os2FindProc(Nm);
+    If PI < 0 Then FatalError('cible ARM : ' + Nm + ' absente de la couche Linux');
+    EmitLabel('_ARMF_' + Nm);
+    EmitInstr('JMP ' + ProcTab^[PI]^.MangledName);
+  End;
+  { API du runtime }
+  Missing := '';
+  For I := 0 To BcImportCnt - 1 Do
+  Begin
+    Nm := BcImports^[I].ApiName;
+    U := StrUpperCase(Nm);
+    PI := Os2FindProc('ARW_' + U);
+    If PI < 0 Then PI := Os2FindProc('LXW_' + U);
+    If PI < 0 Then
+    Begin
+      If Length(Missing) < 200 Then Missing := Missing + ' ' + Nm;
+      Lbl := DataAddStr(Nm);
+      EmitLabel('_TPX_' + Nm);
+      EmitInstr('PUSH OFFSET ' + Lbl);
+      K := Os2FindProc('ARLNOAPI');
+      If K >= 0 Then EmitInstr('CALL ' + ProcTab^[K]^.MangledName);
+      Continue;
+    End;
+    Cdecl := (U = 'SPRINTF') Or (U = 'STRTOD');
+    N := ProcTab^[PI]^.ParamCount;
+    For K := 0 To N - 1 Do
+      If ProcTab^[PI]^.Params^[K].Offset <> 8 + 4 * (N - 1 - K) Then
+        FatalError(ProcTab^[PI]^.Name + ' : les parametres doivent etre des valeurs 32 bits');
+    EmitLabel('_TPX_' + Nm);
+    EmitInstr('PUSH EBP');
+    EmitInstr('MOV EBP,ESP');
+    EmitInstr('PUSH EBX');
+    EmitInstr('PUSH ESI');
+    EmitInstr('PUSH EDI');
+    For K := 0 To N - 1 Do
+      EmitInstr('PUSH DWORD PTR [EBP+' + IntToStr_(8 + 4 * K) + ']');
+    EmitInstr('CALL ' + ProcTab^[PI]^.MangledName);
+    If N > 0 Then EmitInstr('ADD ESP,' + IntToStr_(4 * N));
+    EmitInstr('POP EDI');
+    EmitInstr('POP ESI');
+    EmitInstr('POP EBX');
+    EmitInstr('POP EBP');
+    If (N > 0) And Not Cdecl Then EmitInstr('RET ' + IntToStr_(4 * N))
+    Else EmitInstr('RET');
+  End;
+  If Missing <> '' Then
+    WarnMsg('cible ARM : API sans equivalent sous Linux (arret du programme si appelee) :' + Missing);
+  { sous-programmes ARM du traducteur (divisions, Extended, Int64...) }
+  ArmEmitHelpers;
+End;
+
+{ ------------------------------------------------------------ }
 { CheckRedeclared : identificateurs declares deux fois dans une }
 { meme portee (Turbo Pascal : Duplicate identifier). Doublons   }
 { notes pendant l analyse des donnees globales, routines de     }
@@ -80849,7 +85054,9 @@ Begin
     { OS/2-0 : souches des importations External 'DLL', exportations }
     EmitOs2DllStubs;
     { -COS2LX : API du runtime ecrites en Pascal (LXW_...), entree LX }
-    If Opts.Os2Lx Then
+    If Opts.ArmLinux Then
+      EmitArmThunks
+    Else If Opts.Os2Lx Then
       EmitOs2LxThunks;
     If IsLibrary Then
       EmitOs2LibExports;
@@ -80983,6 +85190,12 @@ Begin
       If Opts.Verbose Then
         WriteLn('  Cray-1 COS Absolute Binary genere : ', Opts.OutFile);
     End
+    Else If Opts.ArmLinux Then
+    Begin
+      WriteArmElfFile(Opts.OutFile);
+      If Opts.Verbose Then
+        WriteLn('  ELF ARM Linux genere : ', Opts.OutFile);
+    End
     Else If Opts.Os2Lx Then
     Begin
       WriteLXFile(Opts.OutFile);
@@ -81033,7 +85246,7 @@ End;
 { tiendraient pas dans les 4 Mo d'un processus d'OS/2-0 (OS2PC   }
 { natif : DosAllocMem, memoire au-dela de 16 Mo).                }
 { ------------------------------------------------------------ }
-{$IFDEF OS2PC}
+{$IFDEF OS2PCNAT}
 Function DosAllocMem(PPb, Cb, Flag : LongInt) : LongInt; External 'DOSCALLS';
 Function DosFreeMem(P : LongInt) : LongInt; External 'DOSCALLS';
 {$ENDIF}
@@ -81043,7 +85256,7 @@ Function TryBigAlloc(Size : LongInt) : Pointer;
 Var P : Pointer;
 Begin
   P := Nil;
-{$IFDEF OS2PC}
+{$IFDEF OS2PCNAT}
   If DosAllocMem(LongInt(@P), Size, $13) <> 0 Then P := Nil;
 {$ELSE}
   GetMem(P, Size);
@@ -81056,7 +85269,7 @@ Function BigAlloc(Size : LongInt) : Pointer;
 Var P : Pointer;
 Begin
   P := Nil;
-{$IFDEF OS2PC}
+{$IFDEF OS2PCNAT}
   If DosAllocMem(LongInt(@P), Size, $13) <> 0 Then P := Nil;
 {$ELSE}
   GetMem(P, Size);
@@ -81110,17 +85323,17 @@ Begin
 End;
 
 { -PRG : memoire de progression de Pascal Developer (OS2PC natif) }
-{$IFDEF OS2PC}
+{$IFDEF OS2PCNAT}
 Function DosGetNamedSharedMem(PPb, PName, Flag : LongInt) : LongInt; External 'DOSCALLS';
 {$ENDIF}
 Procedure PrgAttach;
-{$IFDEF OS2PC}
+{$IFDEF OS2PCNAT}
 Var Nm : Array[0..31] Of Byte; S : TString; K : LongInt; P : PPrgArr;
 {$ENDIF}
 Begin
   PrgP := Nil;
   If Not PrgWanted Then Exit;
-{$IFDEF OS2PC}
+{$IFDEF OS2PCNAT}
   S := '\SHAREMEM\OS2PC.PRG';
   For K := 1 To Length(S) Do Nm[K - 1] := Ord(S[K]);
   Nm[Length(S)] := 0;
