@@ -9743,3 +9743,15 @@ Bash : cat ecrit les octets tels quels (corrige, demande 252)
 Quand sa sortie est un fichier ou un tube, la commande cat de Bash ecrit
 exactement les octets lus (une fin de ligne LF reste LF) ; elle ajoutait
 un CR devant chaque LF. A l'ecran, rien ne change.
+
+Explorateur OS2-Zero : molette de la souris (corrige, demande 256)
+----------------------------------------------------------------
+La molette fait defiler le panneau sous le pointeur : le contenu du
+dossier (trois lignes par cran en Details, une rangee en Grandes icones)
+ou l'arbre Tous les dossiers. Avant, elle ne faisait rien.
+
+Fichiers .ASM : Assembler Developer (corrige, demande 257)
+--------------------------------------------------------
+Un double-clic sur un .ASM dans l'Explorateur, ou Entree dans North
+Commander, ouvre Assembler Developer (8086 avec MASM, 80386 avec ML) et
+non plus Pascal Developer, qui ne reste que le second choix.

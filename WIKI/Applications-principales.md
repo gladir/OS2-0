@@ -245,6 +245,14 @@ Essai (QEMU) : <code>EXPLORER C:\LINUX</code>, vue Détails, double clic sur ASM
 
 Essai (QEMU) : <code>EXPLORER C:\MACTEST</code> (programmes d'essai x86-64 et arm64), vue Détails, Entrée sur BONJOURU (fichier universel : la tranche x86_64 est exécutée).
 
+<b>Corrigé (demande 256) : la molette de la souris.</b> L'Explorateur dessine lui-même ses barres de défilement ; il ne traitait pas le message <code>WM_VSCROLL</code> que PMWIN envoie, à chaque cran de molette, à la fenêtre sous le pointeur : la molette ne faisait rien. Elle fait maintenant défiler le panneau sous le pointeur : le contenu (trois lignes par cran en Détails, une rangée en Grandes icônes) ou l'arbre « Tous les dossiers » (trois lignes par cran). Essayé dans OS2-Zero (QEMU, molette du moniteur QEMU) : dans un dossier de 61 fichiers, deux crans descendent le contenu de deux rangées, trois crans descendent l'arbre de neuf lignes, et la molette vers le haut revient au début.
+
+<img width="640" height="480" alt="Explorateur OS2-Zero : contenu et arbre défilés par la molette de la souris" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EXPLORER_MOLETTE.png" />
+
+<b>Corrigé (demande 257) : un fichier .ASM s'ouvre dans Assembler Developer.</b> Un double-clic sur un .ASM l'ouvrait dans Pascal Developer. Il va maintenant à Assembler Developer, qui reconnaît le processeur (8086 avec MASM, 80386 avec ML) d'après <code>.MODEL</code> ; Pascal Developer ne l'ouvre plus que si Assembler Developer est absent. Même correction dans North Commander ([Programmes système](Programmes-Système#north-commander-appsncpas--gestionnaire-de-fichiers-à-deux-panneaux)). Essayé dans OS2-Zero (QEMU) : ESSAI.ASM ouvert depuis l'Explorateur.
+
+<img width="640" height="480" alt="Assembler Developer ouvert par un double-clic sur ESSAI.ASM dans l'Explorateur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EXPLORER_ASM_ASMDEV.png" />
+
 ## Paint (APPS/PAINT.PAS) : dessin bitmap
 
 

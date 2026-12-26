@@ -5572,7 +5572,7 @@ Begin
   DefAdd('TXT INI LOG ME 1ST CFG DIZ MD XML JSON', 'C:\NOTEPAD.EXE' + F);
   DefAdd('TXT INI LOG ME 1ST CFG DIZ MD XML JSON', 'C:\PASDEV.EXE' + F);
   { langages : les EDI du dossier Developer Kit }
-  DefAdd('PAS INC PP ASM', 'C:\PASDEV.EXE' + F);
+  DefAdd('PAS INC PP', 'C:\PASDEV.EXE' + F);
   DefAdd('P4 ABP ABAP', 'C:\P4DEV.EXE' + F);
   DefAdd('MOD DEF M2P', 'C:\M2DEV.EXE' + F);
   DefAdd('ADB ADS ADA ADP', 'C:\ADADEV.EXE' + F);
@@ -5583,8 +5583,11 @@ Begin
   DefAdd('CPP CXX CC C HPP HXX HH H CPJ', 'C:\CPPDEV.EXE' + F);
   DefAdd('RS RSP', 'C:\RUSTDEV.EXE' + F);
   { sources des assembleurs de DEV-COOLS (Z80, 8080, 6502, 68000, ARM,
-    MSP430, 6809, Z8000, p-code, 8089 ; .ASM du 80386 en second choix) }
+    MSP430, 6809, Z8000, p-code, 8089) et .ASM du 8086 / 80386 (MASM, ML) ;
+    demande 257 : le .ASM va d'abord a Assembler Developer, Pascal Developer
+    n'est que le second choix }
   DefAdd('A65 A69 A80 A89 ARM S43 PCA X68 Z80 Z8K ASM', 'C:\ASMDEV.EXE' + F);
+  DefAdd('ASM', 'C:\PASDEV.EXE' + F);
   DefAdd('CS ZCP', 'C:\CSDEV.EXE' + F);
   DefAdd('JS', 'C:\NODEDEV.EXE' + F);
   DefAdd('BAS', 'C:\QBASIC.EXE' + F);
