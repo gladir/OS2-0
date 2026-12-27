@@ -1945,6 +1945,7 @@ Var
  P:Byte;
  CurrParam,ShowDir,CurrLabel,Dir:String;
  CurrDrive:Char;
+ DirFsb:Array[0..7]of LongInt;
 Begin
  DirBrief:=False;DirSub:=False;DirLower:=False;DirPause:=False;
  DirWide:=False;DirTwo:=False;DirAll:=False;
@@ -2010,6 +2011,18 @@ Begin
   Dir:=DirPart(Dir);
  End;
  CurrDrive:=Path2Drive(ShowDir);
+ {$IFDEF OS2PC}
+  { Corrige : unite presente mais pas prete (lecteur A: sans disquette,
+    CD sans disque) : DIR affichait un volume vide, 0 fichier et
+    -1 octet(s) de libre. DosQueryFSInfo niveau 1 rend maintenant
+    ERROR_NOT_READY (21) ; message d'OS/2 et ERRORLEVEL 1. }
+ For P:=0 to 7 do DirFsb[P]:=0;
+ If DosQueryFSInfoL(Byte(CurrDrive)-64,1,LongInt(@DirFsb),18)=21Then Begin
+  WriteLn('SYS0021: L''unit'#130' '+CurrDrive+': n''est pas pr'#136'te.');
+  ErrorLevel:=1;Inc(LevelSet);
+  Exit;
+ End;
+ {$ENDIF}
  DirRows:=0;DirStop:=False;DirCol:=0;DirFiles:=0;DirBytes:=0;DirTop:=0;
  KKbdCtl(11,1);
  If Not(DirBrief or DirWide or DirTwo)Then Begin
@@ -5371,9 +5384,10 @@ End;
   pas prete (disquette, CD sans disque) : message, ERRORLEVEL 1 (les
   autres unites sont quand meme affichees). Les nombres viennent de
   GetDiskFreeSpaceA du noyau, dont le resultat dit si l'unite est prete :
-  DosQueryFSInfo niveau 1 de DOSCALLS ne le regarde pas et rend 0 (fait)
-  avec des valeurs au hasard pour une disquette absente (lecteur A: de
-  QEMU sans disquette). DosQueryFSInfo sert a reconnaitre une lettre sans
+  DosQueryFSInfo niveau 1 de DOSCALLS ne le regardait pas et rendait 0
+  (fait) avec des valeurs au hasard pour une disquette absente (lecteur
+  A: de QEMU sans disquette) ; corrige depuis (ERROR_NOT_READY, 21), le
+  second essai reste comme garde. DosQueryFSInfo sert a reconnaitre une lettre sans
   unite (ERROR_INVALID_DRIVE, 15) et a lire le nom et le numero de serie. }
 Type
  TBig=Array[0..5]of LongInt;   { base 1000, [0] : les unites }

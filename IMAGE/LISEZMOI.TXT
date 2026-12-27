@@ -10578,3 +10578,15 @@ et en SSH (HELP commande, VIEW CMDREF commande) :
       utilise et libre en octets (separateurs de milliers, juste
       au-dela de 2 Go) ; sans parametre, l'unite courante. Unite absente
       ou pas prete (A: sans disquette) : message, ERRORLEVEL 1.
+
+DosQueryFSInfo sur une unite pas prete (corrige)
+------------------------------------------------
+
+DosQueryFSInfo de DOSCALLS.DLL ignorait le resultat du noyau : pour le
+lecteur A: sans disquette, il rendait 0 (reussi) avec des valeurs au
+hasard (niveau 1) ou le nom de volume d'un appel precedent (niveau 2,
+LABEL A: disait "C:\"). Les deux niveaux rendent maintenant
+ERROR_NOT_READY (21) sans toucher au tampon. LABEL affiche alors
+"SYS0021: L'unite n'est pas prete" et DIR A: de CMD.EXE "SYS0021:
+L'unite A: n'est pas prete." (ERRORLEVEL 1) au lieu d'un volume vide et
+de "-1 octet(s) de libre".

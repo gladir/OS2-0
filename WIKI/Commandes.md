@@ -2542,6 +2542,8 @@ La pile est propre à l'interpréteur (un CMD.EXE lancé depuis un autre a la si
 
 Une lettre sans unité donne « FREE : l'unité X: n'existe pas. », une unité pas prête (lecteur A: sans disquette, CD sans disque) « FREE : l'unité A: n'est pas prête. », avec ERRORLEVEL 1 ; les autres unités de la ligne sont quand même affichées. Les nombres viennent de <code>GetDiskFreeSpaceA</code> du noyau, qui dit si l'unité est prête ; <code>DosQueryFSInfo</code> sert au nom et au numéro de série. Sur le CD en direct, C: est l'unité du CD que le noyau tient en mémoire : son espace libre suit la mémoire libre du noyau.
 
+<b>Corrigé (DIR et LABEL sur une unité pas prête).</b> <code>DosQueryFSInfo</code> de DOSCALLS rend maintenant <code>ERROR_NOT_READY</code> (21) pour une unité présente mais pas prête au lieu de « réussi » avec des valeurs au hasard (voir [DOSCALLS.DLL](Bibliothèques-du-système#bibliothèque-doscallsdll)). <code>DIR A:</code> sans disquette affiche « SYS0021: L'unité A: n'est pas prête. » avec ERRORLEVEL 1, au lieu d'un nom de volume vide, de 0 fichier et de « -1 octet(s) de libre » ; <code>LABEL A:</code> affiche « SYS0021: L'unité n'est pas prête (lecteur sans disque ?). » au lieu de « Le nom de volume de l'unité A: est C:\ » suivi de la question du nouveau nom. FREE garde son second essai par <code>GetDiskFreeSpaceA</code> comme garde.
+
 <img width="640" height="480" alt="OS2-Zero : FREE et FREE D: E: A: dans une fenêtre OS/2, avec un disque FAT32 de 3 Go" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMD_FREE.png" />
 
 <i>Fenêtre OS/2, disque dur FAT32 de 3 Go en D: (un fichier de 150 Mo) et disque virtuel en E: : <code>FREE</code>, puis <code>FREE D: E: A:</code> (A: sans disquette : pas prête, ERRORLEVEL 1).</i>
