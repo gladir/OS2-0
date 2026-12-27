@@ -1121,6 +1121,9 @@ Exemples PASCAL "$ROOT"/IMAGE/PASCAL/*.PAS
 # Demande 254 : CPPC /T:MACOSARM64 (Mach-O arm64 signe ad hoc pour les Mac a
 # processeur Apple ; code 80386 traduit en AArch64) ; C++ Developer : Projet,
 # Cible, macOS 64 bits ARM.
+# Demande 263 : CPPC /T:ANDROID64 (ELF64 aarch64 PIE statique pour Android 5.0
+# et plus, code AArch64 de /T:MACOSARM64, appels systeme de Linux aarch64) ;
+# demande 262 : C++ Developer, Projet, Cible, Android ARM64 (Cible=ANDROID64).
 echo "== C++ Developer (OS2PC : APPS/CPPDEV.PAS, EDI de CPPC.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/CPPDEV.PAS" "$W/cd/CPPDEV.EXE" > "$W/CPPDEV.log" 2>&1 || { cat "$W/CPPDEV.log"; exit 1; }
 Exemples CPP "$ROOT"/IMAGE/CPP/*
@@ -1136,7 +1139,10 @@ Exemples CPP "$ROOT"/IMAGE/CPP/*
 # executable Mach-O x86-64 en console, lance par MACHORUN.EXE), exemple
 # MACOS.CPP ; demande 254 : cible macOS 64 bits ARM (CPPC /T:MACOSARM64,
 # executable Mach-O arm64 signe ad hoc, code 80386 traduit en AArch64 par
-# CPPC, lance lui aussi par MACHORUN.EXE), exemple MACARM.CPP
+# CPPC, lance lui aussi par MACHORUN.EXE), exemple MACARM.CPP ; demande 262 :
+# cible Android ARM64 (CPPC /T:ANDROID64, demande 263 : ELF aarch64 PIE
+# statique ; Ctrl+F9 le lance par MACHORUN.EXE, qui execute aussi les ELF
+# aarch64 statiques), exemple ANDROID.CPP
 Exemples TCPP "$ROOT"/IMAGE/TCPP/*
 # Dossier Developer Kit : RUSTC (RUSTC.PAS de la racine, compile par la boucle
 # des *.PAS), compilateur Rust (edition 2021 : proprietaire et emprunts,
