@@ -1800,6 +1800,21 @@ Essais : les 296 compilations des exemples de <code>C:\CPP</code> et <code>C:\TC
 
 <img width="640" height="480" alt="CPPC /T:MACOSARM64 MACARM.CPP dans une Fenêtre OS/2, puis MACARM 10 20 30 exécuté par son nom" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPC_MACARM.png" />
 
+<b>Nouveau (demande 263) : programmes Android ARM64 (<code>/T:ANDROID64</code>).</b> CPPC écrit aussi un exécutable <b>Android ARM64</b> en mode console (<code>CPPC /T:ANDROID64 prog.cpp</code>, aussi <code>/T:ANDROIDARM64</code>, <code>/T:ANDROID</code>, <code>/T:AARCH64LINUX</code>), qui tourne sur un appareil Android 5.0 ou plus récent (et sur un Linux arm64) :
+
+<ul>
+	<li><b>le code est celui de <code>/T:MACOSARM64</code></b> : le code 80386 du générateur est traduit en <b>AArch64</b> par la même partie du compilateur (« partie 10 ter ter » : registres w0 à w7, pile du x87 dans d0 à d7, fenêtre de 4 Go dont la base est dans x27, appels par <code>BL</code>) ; seuls changent les appels système et le fichier ;</li>
+	<li><b>appels système de Linux aarch64</b> : <code>SVC #0</code>, numéro dans x8 (read 63, write 64, close 57, lseek 62, exit 94, brk 214, ioctl 29, gettimeofday 169, nanosleep 101) ; arm64 n'a plus <code>open</code>, <code>unlink</code>, <code>access</code> ni <code>rename</code> : la traduction les fait par <code>openat</code>, <code>unlinkat</code>, <code>faccessat</code> et <code>renameat</code> avec <code>AT_FDCWD</code> ; erreur = résultat négatif ;</li>
+	<li>fichier <b>ELF 64 bits</b>, <code>EM_AARCH64</code>, <b>PIE statique</b> (<code>ET_DYN</code> sans <code>PT_INTERP</code> ni relogements : toutes les adresses sont relatives à x27, que l'amorce calcule ; Android refuse un programme qui n'est pas PIE) ; deux <code>PT_LOAD</code> alignés sur 64 Ko (code RX, données RW), une note <code>.note.android.ident</code> (« Android », API 21) et <code>PT_GNU_STACK</code> ; le tas est dans la zone à zéro du programme (<code>/HEAP:</code>) ;</li>
+	<li>même modèle que <code>/T:MACOSARM64</code> (<code>long</code> de 64 bits, pointeurs de 32 bits dans la fenêtre, fonctions mathématiques en C++) ; macros <code>__ANDROID__</code>, <code>ANDROID</code>, <code>__ANDROID_API__</code> (21), <code>__linux__</code>, <code>__unix__</code>, <code>__aarch64__</code>, <code>__CPPC_ANDROID64__</code> (ni <code>__gnu_linux__</code>, ni <code>__x86_64__</code>) ; nom par défaut sans extension ; exemple <code>C:\TCPP\ANDROID.CPP</code>.</li>
+</ul>
+
+Sur l'appareil : <code>adb push ANDROID /data/local/tmp/</code>, <code>adb shell chmod 755 /data/local/tmp/ANDROID</code>, puis <code>adb shell /data/local/tmp/ANDROID 10 20 30</code>. Sous OS2-Zero, <b>MACHORUN</b> exécute le programme (<code>MACHORUN ANDROID 10 20 30</code>) ; taper son nom seul ne suffit pas encore : le chargeur du noyau confie tout fichier ELF à ELFRUN, qui refuse le processeur aarch64 (« machine 183 »).
+
+<b>Essais</b> : <b>aucun appareil Android n'était disponible</b> ; le programme n'a donc pas été essayé sur un vrai téléphone. Vérifié sous Linux : <code>file</code> (« ELF 64-bit LSB pie executable, ARM aarch64, statically linked »), <code>readelf -h -l -n -S</code> (type DYN, 4 en-têtes de programme, note Android), <code>llvm-objdump -d</code> ; les 39 exemples de <code>IMAGE/CPP</code> et <code>IMAGE/TCPP</code> qui se compilent pour Linux, compilés en <code>/T:ANDROID64</code> et exécutés par <code>qemu-aarch64</code> (vrai processeur ARMv8 émulé, noyau Linux de l'hôte), comparés à <code>/T:LINUX64</code> exécuté nativement : 35 sorties et codes de sortie identiques, 4 différences attendues (nom du programme, branche <code>#if</code> de LINUX.CPP, CIBLE.CPP et ANDROID.CPP qui reconnaissent la cible) ; <code>sleep</code>, <code>getenv</code> et les erreurs de <code>fopen</code> essayés à part. Les autres cibles ne changent pas : 275 fichiers (<code>/T:OS2</code>, <code>WIN</code>, <code>DOS</code>, <code>LINUX32</code>, <code>LINUX64</code>, <code>MACOS64</code>, <code>MACOSARM64</code> sur les exemples) identiques octet pour octet avant et après. Dans OS2-Zero (QEMU) : le CPPC.EXE du CD compile <code>C:\TCPP\ANDROID.CPP</code> (155 976 octets avec <code>--turbocpp</code>, comme le CPPC hôte) et <code>MACHORUN ANDROID 10 20 80</code> donne la sortie attendue, code de sortie 3.
+
+<img width="640" height="480" alt="CPPC --turbocpp /T:ANDROID64 ANDROID.CPP dans une Fenêtre OS/2, puis MACHORUN ANDROID 5 7" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPC_ANDROID.png" />
+
 ## C++ Developer (APPS/CPPDEV.PAS)
 
 Le dossier <b>Developer Kit</b> contient <b>C++ Developer</b> (CPPDEV.EXE, source [APPS/CPPDEV.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/CPPDEV.PAS), icône d'une fenêtre d'éditeur et d'une plaque bleue « C++ »), l'environnement de développement du C++ d'OS2-Zero, aux menus d'OS/2 (Fichier, Édition, Recherche, Projet, Compiler, Exécuter, Outils, Fenêtre, Aide). Tout l'EDI est dans ce fichier ; pour compiler, il n'appelle que <b>CPPC.EXE</b> (cherché dans les Options, à côté de CPPDEV.EXE, dans <code>C:\</code> puis dans le PATH), lancé en arrière-plan : le bureau reste disponible pendant la compilation, une boîte non modale en montre la progression (Échap arrête CPPC).
@@ -1853,6 +1868,19 @@ Essais dans QEMU avec CPPC : FORMES.CPP compilé (F9) et exécuté (Ctrl+F9) en 
 	</tr>
 	<tr>
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_MACARM_RUN.png" width="400" alt="C++ Developer : MACARM exécuté par Ctrl+F9"><br><i>Ctrl+F9 : MACARM exécuté par MACHORUN dans une fenêtre</i></td>
+		<td></td>
+	</tr>
+</table>
+
+<b>Nouveau (demande 262) : cible Android ARM64.</b> Projet → Cible propose <b>Android ARM64 (ELF aarch64)</b>, et les Options du compilateur un bouton <b>Android ARM64</b> sur la troisième rangée ; <code>Cible=ANDROID64</code> dans un projet <code>.CPJ</code> (aussi <code>ANDROIDARM64</code> ou <code>ANDROID</code>). F9 compile par <code>CPPC /T:ANDROID64</code> (demande 263) un programme <b>sans extension</b> ; Exécuter (Ctrl+F9) le lance dans une fenêtre par <code>MACHORUN programme paramètres</code> ; sans MACHORUN.EXE, une boîte explique comment le copier sur l'appareil (<code>adb push</code> vers <code>/data/local/tmp/</code>). La barre d'outils et la barre d'état montrent « Android ARM64 » ; l'aide (Exécution, symboles de la cible, options de CPPC) décrit la cible. <code>CPPDEV /TEST</code> vérifie aussi un projet Android : <b>79 essais, 79 réussis, 0 échec</b> dans QEMU. Essai dans QEMU : <code>C:\TCPP\ANDROID.CPP</code> compilé par F9 pour cette cible (« Compilation réussie ») et exécuté par Ctrl+F9. Pas d'appareil Android pour les essais.
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_ANDROID.png" width="400" alt="C++ Developer : Projet, Cible, Android ARM64"><br><i>Projet → Cible : Android ARM64 (ELF aarch64)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_OPTIONS_ANDROID.png" width="400" alt="C++ Developer : Options du compilateur, bouton Android ARM64"><br><i>Options du compilateur : Android ARM64</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_ANDROID_RUN.png" width="400" alt="C++ Developer : ANDROID exécuté par Ctrl+F9"><br><i>Ctrl+F9 : ANDROID exécuté par MACHORUN dans une fenêtre</i></td>
 		<td></td>
 	</tr>
 </table>
@@ -2407,6 +2435,19 @@ Essais (QEMU) : <code>TC /TEST</code> donne 70 essais réussis sur 70 (73 sur 73
 	<tr>
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TC_MACARM_APP.png" width="400" alt="Options, Application : macOS 64 bits ARM"><br><i>Options → Application : macOS 64 bits ARM</i></td>
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TC_MACARM_RUN.png" width="400" alt="Écran utilisateur : MACARM compilé pour OS/2 puis pour macOS ARM"><br><i>Écran utilisateur (Fenêtre → Écran utilisateur) : MACARM.CPP exécuté par Ctrl+F9 avec les paramètres 10 20 30, d'abord compilé pour OS/2 (long de 32 bits, 20! déborde), puis pour macOS ARM par MACHORUN</i></td>
+	</tr>
+</table>
+
+<b>Nouveau (demande 262) : cible Android ARM64.</b> Options → Application propose un dixième bouton, <b>Android ARM64 (ELF aarch64, /T:ANDROID64)</b> (la boîte est un peu plus haute) : TC compile par <code>CPPC --turbocpp /T:ANDROID64</code> (demande 263) un programme <b>sans extension</b> pour Android 5.0 et plus récent, en mode console (format et limites : voir <a href="#cppc-compilateur-c-cppcpas">CPPC</a>). La cible est gardée dans la configuration et rappelée dans la barre d'état (« Cible : Android ARM64 (ELF aarch64) (/T:ANDROID64) »). Exécuter (Ctrl+F9) le lance par <code>MACHORUN programme paramètres</code> : MACHORUN exécute maintenant aussi les ELF aarch64 de Linux et d'Android ; sans MACHORUN.EXE, un message explique comment le copier sur l'appareil (<code>adb push NOM /data/local/tmp/</code>, <code>adb shell chmod 755</code>, <code>adb shell /data/local/tmp/NOM</code>). Pas de débogueur pour cette cible. L'aide (Options, Application ; nouvelle rubrique Programmes Android ; macro <code>__ANDROID__</code>) décrit la cible. Nouvel exemple <code>C:\TCPP\ANDROID.CPP</code> (somme des arguments, <code>long</code> de 64 bits, 20!, fonctions mathématiques, 4 Mo de <code>malloc</code>, heure, fichier écrit, renommé, relu puis supprimé, code de sortie = nombre d'arguments) ; <code>CIBLE.CPP</code> reconnaît aussi cette cible (<code>__ANDROID__</code> et <code>__aarch64__</code>). <code>TC /TEST</code> compile le programme d'essai pour Android, vérifie qu'il n'a pas d'extension, que c'est un ELF 64 bits et un PIE aarch64 (<code>ET_DYN</code>, machine 183), puis l'exécute par MACHORUN : <b>89 essais réussis, 0 échec</b> dans QEMU. Essai dans QEMU : <code>TC ANDROID.CPP</code>, Options → Application → Android ARM64, Exécuter → Arguments <code>10 20 80</code>, Ctrl+F9 : « ANDROID terminé (code de retour 3) » et la sortie juste dans l'écran utilisateur. <b>Aucun appareil Android n'était disponible</b> pour les essais.
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TC_ANDROID_APP.png" width="400" alt="Options, Application : Android ARM64"><br><i>Options → Application : Android ARM64 (ELF aarch64, /T:ANDROID64)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TC_ANDROID_COMPIL.png" width="400" alt="Zero Turbo C++ : ANDROID terminé (code de retour 3)"><br><i>Ctrl+F9 : compilé pour Android ARM64 puis exécuté par MACHORUN (code de retour 3)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TC_ANDROID_RUN.png" width="400" alt="Écran utilisateur : ANDROID exécuté par MACHORUN avec les paramètres 10 20 80"><br><i>Écran utilisateur (Fenêtre → Écran utilisateur) : ANDROID.CPP exécuté avec les paramètres 10 20 80</i></td>
+		<td></td>
 	</tr>
 </table>
 

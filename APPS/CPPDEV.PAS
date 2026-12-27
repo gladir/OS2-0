@@ -35,6 +35,9 @@ Program CPPDEV;
       executable sans extension, lance par la couche MACHORUN)
       /T:MACOSARM64 (programme macOS Mach-O arm64 signe ad hoc, demande
       254 : Projet, Cible, macOS 64 bits ARM ; lance aussi par MACHORUN)
+      /T:ANDROID64 (programme Android ARM64, ELF aarch64 PIE statique,
+      demande 262 : Projet, Cible, Android ARM64, Cible=ANDROID64 dans
+      un .CPJ ; lance par MACHORUN, sinon adb push vers l'appareil)
       /O:sortie.exe   /I:rep1;rep2 (en-tetes)   /D:NOM[=valeur]   /NOLOGO
       /SYNTAX (verification seule)   /ERRLIMIT:n   /FULLPATHS   /NOWARN
       /NOCHECKS   /STACK:octets   /E (preprocesseur seul)   /V   /TIME
@@ -249,6 +252,7 @@ Const
   CM_TL32 = 414; CM_TL64 = 415;      { cibles Linux (demande 237) }
   CM_TMAC = 416;                     { cible macOS (demande 241) }
   CM_TMACA = 417;                    { cible macOS ARM (demande 254) }
+  CM_TANDR = 418;                    { cible Android ARM64 (demande 262) }
   CM_PNEW = 406; CM_POPEN = 407; CM_PADD = 408; CM_PREMOVE = 409; CM_PFILES = 410; CM_PCLOSE = 411;
   CM_COMPILE = 501; CM_SYNTAX = 502; CM_RUN = 503; CM_COMPALL = 504; CM_STOP = 505;
   CM_NEXTERR = 506; CM_PREVERR = 507; CM_INFO = 508; CM_PREPRO = 509;
@@ -303,6 +307,7 @@ Const
   TG_L32 = 4; TG_L64 = 5;                           { Linux ELF i386 et x86-64 (demande 237) }
   TG_MAC = 6;                                       { macOS Mach-O x86-64 (demande 241) }
   TG_MACA = 7;                                      { macOS Mach-O arm64 (demande 254) }
+  TG_ANDR = 8;                                      { Android ELF aarch64 (demande 262) }
   PRG_SIG = $5050435A;                 { signature 'ZCPP' ecrite par l'EDI dans ZCPPC.PRG }
 
   { mots-clefs du C et du C++ (le C++ distingue la casse ; chaque chaine
@@ -1915,6 +1920,7 @@ Begin
     TG_L64 : TargetName := 'Linux 64 bits';
     TG_MAC : TargetName := 'macOS 64 bits';
     TG_MACA : TargetName := 'macOS ARM';
+    TG_ANDR : TargetName := 'Android ARM64';
   Else
     TargetName := 'OS/2 (LX)';
   End;
@@ -1930,6 +1936,7 @@ Begin
     TG_L64 : TargetOpt := 'LINUX64';
     TG_MAC : TargetOpt := 'MACOS64';
     TG_MACA : TargetOpt := 'MACOSARM64';
+    TG_ANDR : TargetOpt := 'ANDROID64';
   Else
     TargetOpt := 'OS2';
   End;
@@ -4373,7 +4380,8 @@ Begin
       Else If (V = 'LINUX32') Or (V = 'LINUX') Then Target := TG_L32
       Else If V = 'LINUX64' Then Target := TG_L64
       Else If (V = 'MACOS64') Or (V = 'MACHO64') Or (V = 'MACOS') Then Target := TG_MAC
-      Else If (V = 'MACOSARM64') Or (V = 'MACARM64') Or (V = 'ARM64') Then Target := TG_MACA Else Target := TG_OS2;
+      Else If (V = 'MACOSARM64') Or (V = 'MACARM64') Or (V = 'ARM64') Then Target := TG_MACA
+      Else If (V = 'ANDROID64') Or (V = 'ANDROIDARM64') Or (V = 'ANDROID') Then Target := TG_ANDR Else Target := TG_OS2;
     End
     Else If Key = 'INCLURE' Then OptInc := V
     Else If Key = 'LIMITEERREURS' Then
@@ -4521,6 +4529,7 @@ Begin
       Else If V = 'LINUX64' Then SetTarget(TG_L64)
       Else If (V = 'MACOS64') Or (V = 'MACHO64') Or (V = 'MACOS') Then SetTarget(TG_MAC)
       Else If (V = 'MACOSARM64') Or (V = 'MACARM64') Or (V = 'ARM64') Then SetTarget(TG_MACA)
+      Else If (V = 'ANDROID64') Or (V = 'ANDROIDARM64') Or (V = 'ANDROID') Then SetTarget(TG_ANDR)
       Else SetTarget(TG_OS2);
     End
     Else If Key = 'SORTIE' Then ProjOut := V
@@ -5126,10 +5135,10 @@ Begin
   Begin
     If Target = TG_DLL Then N := NameOf(ChangeExt(CompFiles[1], '.DLL'))
     { programme Linux (demande 237) : sans extension }
-    Else If Target In [TG_L32, TG_L64, TG_MAC, TG_MACA] Then N := NameOf(ChangeExt(CompFiles[1], ''))
+    Else If Target In [TG_L32, TG_L64, TG_MAC, TG_MACA, TG_ANDR] Then N := NameOf(ChangeExt(CompFiles[1], ''))
     Else N := NameOf(ChangeExt(CompFiles[1], '.EXE'));
   End
-  Else If Not HasExt(N) And Not (Target In [TG_L32, TG_L64, TG_MAC, TG_MACA]) Then
+  Else If Not HasExt(N) And Not (Target In [TG_L32, TG_L64, TG_MAC, TG_MACA, TG_ANDR]) Then
   Begin
     If Target = TG_DLL Then N := N + '.DLL' Else N := N + '.EXE';
   End;
@@ -5598,10 +5607,20 @@ Begin
   End;
   { repeindre l'EDI maintenant : sinon le dessin en attente passerait
     par-dessus la fenetre du programme }
+  { Android ARM64 (demande 262) : MACHORUN execute l'ELF aarch64 ; sans
+    lui, le programme se copie sur l'appareil }
+  If (LastTarget = TG_ANDR) And (MacRunner = '') Then
+  Begin
+    ShowMsg(NameOf(Exe) + Acc(' est un programme Android ARM64 (ELF aarch64) : MACHORUN.EXE, qui l''ex^ecute ') +
+      Acc('sous OS2-Zero, est introuvable. Copiez-le sur l''appareil : adb push ') + NameOf(Exe) +
+      ' /data/local/tmp/, adb shell chmod 755, adb shell /data/local/tmp/' + NameOf(Exe) + '.', 'Android ARM64',
+      MB_OK Or MB_INFORMATION);
+    Exit;
+  End;
   Dummy := WinUpdateWindow(Client);
   Res[0] := 0; Res[1] := 0;
   Mr := '';
-  If (LastTarget = TG_MAC) Or (LastTarget = TG_MACA) Then Mr := MacRunner;
+  If (LastTarget = TG_MAC) Or (LastTarget = TG_MACA) Or (LastTarget = TG_ANDR) Then Mr := MacRunner;
   Q := Exe;
   If (Mr <> '') And (Pos(' ', Q) > 0) Then Q := '"' + Q + '"';
   If Mr <> '' Then Line := Mr + ' ' + Q Else Line := Exe;
@@ -5696,6 +5715,7 @@ Const
   ID_OL32 = 37; ID_OL64 = 38;        { cibles Linux (demande 237) }
   ID_OMAC = 39;                      { cible macOS (demande 241) }
   ID_OMACA = 44;                     { cible macOS ARM (demande 254) }
+  ID_OANDR = 56;                     { cible Android ARM64 (demande 262) }
   ID_OOUT = 43; ID_OEXTRA = 45; ID_OCPPC = 46; ID_ODEFS = 50; ID_ODEF = 47; ID_OHELP = 48; ID_OGRP = 49;
   ID_FTEXT = 50; ID_FREPL = 51; ID_FCASE = 52; ID_FWORD = 53; ID_FREP = 54; ID_FALL = 55;
   DM_PADD = 10;
@@ -6398,7 +6418,7 @@ Const
     '    return 0;',
     '}');
 
-  HLP_LINES = 312;
+  HLP_LINES = 318;
   HlpText : Array[1..HLP_LINES] Of String[90] = (
     '@AIDE',
     'C++ Developer - aide',
@@ -6444,6 +6464,9 @@ Const
     '  lanc^e par la couche macOS MACHORUN.',
     '  macOS 64 bits ARM : programme Mach-O arm64 (Mac ^a processeur Apple),',
     '  sign^e ad hoc, sans extension, lanc^e lui aussi par MACHORUN.',
+    '  Android ARM64 : programme ELF aarch64 (PIE statique, Android 5.0 et',
+    '  plus), sans extension, lanc^e par MACHORUN ; sur l''appareil : adb push',
+    '  NOM /data/local/tmp/ puis adb shell /data/local/tmp/NOM.',
     '',
     'Projet (.CPJ)',
     '  Un projet r^eunit les sources et les en-t^xtes d''un programme, la cible,',
@@ -6663,6 +6686,7 @@ Const
     '  __linux__ et __i386__ (Linux 32 bits) ou __x86_64__ (Linux 64 bits).',
     '  __APPLE__, __MACH__ et __x86_64__ (macOS 64 bits).',
     '  __APPLE__, __MACH__, __aarch64__ et __arm64__ (macOS 64 bits ARM).',
+    '  __ANDROID__, __linux__ et __aarch64__ (Android ARM64).',
     '  Projet, Options : Symboles (/D:) ajoute NOM ou NOM=valeur.',
     '',
     'Compiler, Sortie du pr^eprocesseur (/E) montre le texte que lit le',
@@ -6692,6 +6716,8 @@ Const
     '               extension, mod^ele de /T:LINUX64 ; /HEAP:octets : tas',
     '  /T:MACOSARM64  programme macOS Mach-O 64 bits ARM (arm64, sign^e ad',
     '               hoc), m^xme mod^ele et m^xme biblioth^gque que /T:MACOS64',
+    '  /T:ANDROID64  programme Android ARM64 (ELF aarch64, PIE statique), code',
+    '               de /T:MACOSARM64, appels syst^gme de Linux aarch64',
     '  /O:nom.exe   nom de l''ex^ecutable produit',
     '  /I:r^ep1;r^ep2  r^epertoires des en-t^xtes (#include "...")',
     '  /D:NOM[=valeur]  d^efinir un symbole du pr^eprocesseur',
@@ -7696,6 +7722,7 @@ Begin
   SetCheck(H, ID_OL64, T = TG_L64);
   SetCheck(H, ID_OMAC, T = TG_MAC);
   SetCheck(H, ID_OMACA, T = TG_MACA);
+  SetCheck(H, ID_OANDR, T = TG_ANDR);
 End;
 
 Procedure OptClose(Ok : Boolean);
@@ -7726,6 +7753,7 @@ Begin
     Else If CtlChecked(OptCl, ID_OL64) Then SetTarget(TG_L64)
     Else If CtlChecked(OptCl, ID_OMAC) Then SetTarget(TG_MAC)
     Else If CtlChecked(OptCl, ID_OMACA) Then SetTarget(TG_MACA)
+    Else If CtlChecked(OptCl, ID_OANDR) Then SetTarget(TG_ANDR)
     Else SetTarget(TG_OS2);
     { la prochaine execution recompile }
     LastSig := '';
@@ -7765,6 +7793,7 @@ Begin
         Dummy := MkRadio(H, ID_OL64, 164, 328, 146, 'Linux 64 bits', Target = TG_L64, False);
         Dummy := MkRadio(H, ID_OMAC, 312, 328, 150, 'macOS 64 bits', Target = TG_MAC, False);
         Dummy := MkRadio(H, ID_OMACA, 16, 302, 300, 'macOS 64 bits ARM (Mach-O arm64)', Target = TG_MACA, False);
+        Dummy := MkRadio(H, ID_OANDR, 318, 302, 146, 'Android ARM64', Target = TG_ANDR, False);
         Dummy := MkCheck(H, ID_OPAUSE, 12, 266, 226, Acc('Pause apr^gs l''ex^ecution'), OptPause);
         If OptStack > 0 Then Dummy := MkEntry(H, ID_OSTACK, 374, 267, 90, IStr(OptStack))
         Else Dummy := MkEntry(H, ID_OSTACK, 374, 267, 90, '');
@@ -7811,7 +7840,7 @@ Begin
     { un seul bouton de cible coche : le groupe de PMWIN suit l'ordre
       des fenetres soeurs et ne decochait pas toujours OS/2 (LX) }
     WM_CONTROL :
-      If (Lo16(Mp1) In [ID_OOS2, ID_OWIN, ID_ODOS, ID_ODLL, ID_OL32, ID_OL64, ID_OMAC, ID_OMACA]) And (Hi16(Mp1) = 1) Then
+      If (Lo16(Mp1) In [ID_OOS2, ID_OWIN, ID_ODOS, ID_ODLL, ID_OL32, ID_OL64, ID_OMAC, ID_OMACA, ID_OANDR]) And (Hi16(Mp1) = 1) Then
       Begin
         SetCheck(H, ID_OOS2, Lo16(Mp1) = ID_OOS2);
         SetCheck(H, ID_OWIN, Lo16(Mp1) = ID_OWIN);
@@ -7821,6 +7850,7 @@ Begin
         SetCheck(H, ID_OL64, Lo16(Mp1) = ID_OL64);
         SetCheck(H, ID_OMAC, Lo16(Mp1) = ID_OMAC);
         SetCheck(H, ID_OMACA, Lo16(Mp1) = ID_OMACA);
+        SetCheck(H, ID_OANDR, Lo16(Mp1) = ID_OANDR);
       End;
     WM_CHAR :
       If KeyDown(Mp1) And (Hi16(Mp2) = VK_ESC) Then OptClose(False)
@@ -7972,6 +8002,7 @@ Begin
   MenuAttr(CM_TL64, MIA_CHECKED, Target = TG_L64);
   MenuAttr(CM_TMAC, MIA_CHECKED, Target = TG_MAC);
   MenuAttr(CM_TMACA, MIA_CHECKED, Target = TG_MACA);
+  MenuAttr(CM_TANDR, MIA_CHECKED, Target = TG_ANDR);
   MenuAttr(CM_PAUSE, MIA_CHECKED, OptPause);
   MenuAttr(CM_PADD, MIA_DISABLED, ProjName = '');
   MenuAttr(CM_PADDF, MIA_DISABLED, ProjName = '');
@@ -8059,7 +8090,8 @@ Begin
   MItem(MIS_TEXT, ChkA(Target = TG_L64), CM_TL64, 'Linux ~64 bits (ELF x86-64)');
   MItem(MIS_TEXT, ChkA(Target = TG_MAC), CM_TMAC, '~macOS 64 bits (Mach-O x86-64)');
   MItem(MIS_TEXT, ChkA(Target = TG_MACA), CM_TMACA, 'macOS 64 bits ~ARM (Mach-O arm64)');
-  MenuClose(H2, 8);
+  MItem(MIS_TEXT, ChkA(Target = TG_ANDR), CM_TANDR, 'A~ndroid ARM64 (ELF aarch64)');
+  MenuClose(H2, 9);
   MItem(MIS_TEXT, 0, CM_OPTIONS, '~Options du compilateur...');
   MSep;
   MItem(MIS_TEXT, 0, CM_PNEW, '~Nouveau projet...');
@@ -8144,6 +8176,7 @@ Begin
   MenuAttr(CM_TL64, MIA_CHECKED, T = TG_L64);
   MenuAttr(CM_TMAC, MIA_CHECKED, T = TG_MAC);
   MenuAttr(CM_TMACA, MIA_CHECKED, T = TG_MACA);
+  MenuAttr(CM_TANDR, MIA_CHECKED, T = TG_ANDR);
   StatusMsg := 'Cible : ' + TargetName(T);
   Redraw;
 End;
@@ -9544,6 +9577,7 @@ Begin
     CM_TL64 : Begin SetTarget(TG_L64); IniSave; End;
     CM_TMAC : Begin SetTarget(TG_MAC); IniSave; End;
     CM_TMACA : Begin SetTarget(TG_MACA); IniSave; End;
+    CM_TANDR : Begin SetTarget(TG_ANDR); IniSave; End;
     CM_OPTIONS : ShowOptions;
     CM_PARAMS : OpenInput(DM_PARAMS, Acc('Param^gtres d''ex^ecution'), Acc('Param^gtres du programme :'), RunParams);
     CM_PNEW : OpenInput(DM_PNEW, 'Nouveau projet', Acc('Nom du projet (.CPJ) :'), 'PROJET.CPJ');
@@ -10764,6 +10798,19 @@ Begin
   If (Ok = 1) And ProjLoad(WorkDir + 'CPDTEST.CPJ') Then Ok := 2;
   TCheck('projet macOS ARM (Cible=MACOSARM64)', (Ok = 2) And (Target = TG_MACA) And (TargetOpt(Target) = 'MACOSARM64') And
          (TargetName(Target) = 'macOS ARM'), IStr(Ok) + ' ' + IStr(Target));
+  Assign(F, WorkDir + 'CPDTEST.CPJ');
+  {$I-} Erase(F); {$I+}
+  If IOResult <> 0 Then ;
+  ProjName := ''; ProjN := 0; ProjOut := ''; ProjInc := ''; ProjDefs := ''; Target := TG_OS2;
+  { cible Android ARM64 dans un projet (demande 262) : Cible=ANDROID64 }
+  ProjName := WorkDir + 'CPDTEST.CPJ'; ProjN := 1;
+  ProjF[1] := WorkDir + 'ANDROID.CPP'; ProjOut := ''; Target := TG_ANDR;
+  Ok := 0;
+  If ProjSave Then Ok := 1;
+  ProjN := 0; Target := TG_OS2;
+  If (Ok = 1) And ProjLoad(WorkDir + 'CPDTEST.CPJ') Then Ok := 2;
+  TCheck('projet Android ARM64 (Cible=ANDROID64)', (Ok = 2) And (Target = TG_ANDR) And (TargetOpt(Target) = 'ANDROID64') And
+         (TargetName(Target) = 'Android ARM64'), IStr(Ok) + ' ' + IStr(Target));
   Assign(F, WorkDir + 'CPDTEST.CPJ');
   {$I-} Erase(F); {$I+}
   If IOResult <> 0 Then ;

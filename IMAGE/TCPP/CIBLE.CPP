@@ -1,6 +1,6 @@
-// CIBLE.CPP - quelle cible ? Le meme source pour DOS, Windows, OS/2, Linux et macOS
+// CIBLE.CPP - quelle cible ? Le meme source pour DOS, Windows, OS/2, Linux, macOS et Android
 // (Options, Application). Macros de CPPC --turbocpp : __TURBOC__,
-// __MSDOS__, _Windows, __OS2__, __linux__, __APPLE__, __SMALL__... (Aide,
+// __MSDOS__, _Windows, __OS2__, __linux__, __APPLE__, __ANDROID__, __SMALL__... (Aide,
 // Preprocesseur).
 #include <stdio.h>
 #include <conio.h>
@@ -29,6 +29,8 @@ int main()
     printf("Cible : macOS 64 bits ARM (programme Mach-O arm64)\n");
 #elif defined(__APPLE__)
     printf("Cible : macOS 64 bits (programme Mach-O x86-64)\n");
+#elif defined(__ANDROID__) && defined(__aarch64__)
+    printf("Cible : Android ARM64 (programme ELF aarch64)\n");
 #elif defined(__x86_64__)
     printf("Cible : Linux 64 bits (programme ELF x86-64)\n");
 #elif defined(__linux__)

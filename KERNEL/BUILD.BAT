@@ -805,6 +805,9 @@ REM demande 241 : cible macOS 64 bits (CPPC /T:MACOS64, Mach-O x86-64 lance
 REM par MACHORUN.EXE), exemple MACOS.CPP
 REM demande 254 : cible macOS 64 bits ARM (CPPC /T:MACOSARM64, Mach-O arm64
 REM signe ad hoc, lance par MACHORUN.EXE), exemple MACARM.CPP
+REM demande 262 : cible Android ARM64 (CPPC /T:ANDROID64, demande 263 : ELF
+REM aarch64 PIE statique ; Ctrl+F9 le lance par MACHORUN.EXE), exemple
+REM ANDROID.CPP ; C++ Developer : Projet, Cible, Android ARM64
 IF NOT EXIST ..\BUILD\CD\TCPP\NUL MD ..\BUILD\CD\TCPP
 COPY ..\IMAGE\TCPP\*.* ..\BUILD\CD\TCPP > NUL
 REM Dossier Developer Kit : RUSTC (RUSTC.PAS de la racine), compilateur Rust

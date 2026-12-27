@@ -1257,13 +1257,13 @@ Begin
   ArCmd('+|segments sous 4 Go (Mach-O PIE en 400000h) ; mmap 40000000h ; pile 8 Mo');
   ArCmd('+|MACHORUN : libSystem int'#130'gr'#130'e (cases en 7FFF0000h), liaisons dyld, fixups');
   ArCmd('A|R|524|119|524|127');
-  ArCmd('B|6|232|306|113|G|Appels syst'#138'me Linux et macOS|Linux : SYSCALL, INT 80h (i386)|macOS : SYSCALL 2000000h+n, SVC #80|' +
+  ArCmd('B|6|232|306|113|G|Appels syst'#138'me Linux et macOS|Linux : SYSCALL, INT 80h, SVC #0|macOS : SYSCALL 2000000h+n, SVC #80|' +
     '  -> CreateFileA, ReadFile...|mmap, clock_gettime, uname, sysctl|execve -> DosExecPgm ; fork : vfork');
   ArCmd('B|320|232|306|113|O|Signaux et fin|SIGFPE, SIGSEGV : trame de Linux|macOS : "Segmentation fault: 11"|' +
     'abort -> SIGABRT ("Abort trap: 6")|code de sortie = exit, retour de main|ELF dynamique : refus, 126');
   ArCmd('A|N|159|224|159|232');
   ArCmd('A|N|473|224|473|232');
-  ArCmd('L|6|374|K|/INFO : en-t'#136'te ; /TRACE : appels ; /TEST : essais ; MACHORUN /ARCH:ARM64');
+  ArCmd('L|6|374|K|/INFO, /TRACE, /TEST, /ARCH:ARM64 ; ELF aarch64 (Android) : MACHORUN');
 End;
 
 Procedure Vue(N : LongInt);

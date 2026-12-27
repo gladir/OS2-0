@@ -8387,6 +8387,21 @@ __APPLE__, __MACH__, __aarch64__, __arm64__. MACHORUN.EXE l'execute
 aussi sous OS2-Zero. Exemple C:\TCPP\MACARM.CPP. Un programme telecharge
 sur un Mac garde l'attribut de quarantaine : xattr -d
 com.apple.quarantine programme. Pas d'essai sur un vrai Mac.
+Nouveau (demande 263) : cible Android ARM64. CPPC /T:ANDROID64 (aussi
+/T:ANDROIDARM64, /T:ANDROID, /T:AARCH64LINUX) ecrit un executable
+Android ARM64 en mode console, sans extension : ELF 64 bits aarch64,
+PIE statique (Android 5.0 et plus, note .note.android.ident API 21). Le
+code est celui de /T:MACOSARM64 (code 80386 traduit en AArch64) ; les
+appels systeme sont ceux de Linux aarch64 (SVC #0, numero dans X8 ;
+open, unlink, access et rename passent par openat, unlinkat, faccessat
+et renameat). Macros __ANDROID__, __ANDROID_API__, __linux__,
+__aarch64__. Sur l'appareil : adb push ANDROID /data/local/tmp/, adb
+shell chmod 755 /data/local/tmp/ANDROID, puis adb shell
+/data/local/tmp/ANDROID 10 20 30. Sous OS2-Zero : MACHORUN ANDROID 10 20
+30 (taper le nom seul ne suffit pas : le noyau confie un ELF a ELFRUN,
+qui refuse aarch64). Exemple C:\TCPP\ANDROID.CPP. Verifie par file,
+readelf, llvm-objdump et qemu-aarch64 sous Linux ; aucun appareil
+Android n'etait disponible pour les essais.
 
 C++ Developer (CPPDEV.EXE, dossier Developer Kit)
 -------------------------------------------------
@@ -8415,6 +8430,12 @@ Nouveau (demande 254) : Projet -> Cible (et une troisieme rangee dans les
 Options du compilateur, Cible=MACOSARM64 dans un projet .CPJ) propose
 macOS 64 bits ARM (Mach-O arm64) : F9 compile par CPPC /T:MACOSARM64,
 Ctrl+F9 le lance aussi par MACHORUN.
+Nouveau (demande 262) : Projet -> Cible (et les Options du compilateur,
+Cible=ANDROID64 dans un projet .CPJ) propose Android ARM64 (ELF
+aarch64) : F9 compile par CPPC /T:ANDROID64 (demande 263) un programme
+sans extension, Ctrl+F9 le lance par MACHORUN ; sans MACHORUN.EXE, une
+boite explique comment le copier sur l'appareil (adb push). CPPDEV
+/TEST : 79 essais.
 
 RUSTC (RUSTC.EXE, compilateur Rust, dossier Developer Kit)
 ---------------------------------------------------------
@@ -9009,6 +9030,16 @@ Executer (Ctrl+F9) le lance par MACHORUN.EXE. Aide, rubrique Programmes
 macOS. Exemple C:\TCPP\MACARM.CPP ; CIBLE.CPP reconnait aussi cette
 cible. TC /TEST compile pour les deux cibles macOS et verifie le
 processeur inscrit dans l'en-tete (x86-64 ou arm64).
+Nouveau (demande 262) : cible Android ARM64. Options -> Application
+propose Android ARM64 (ELF aarch64, CPPC /T:ANDROID64 de la demande
+263) : programme sans extension pour Android 5.0 et plus, cible gardee
+dans la configuration et rappelee dans la barre d'etat. Executer
+(Ctrl+F9) le lance par MACHORUN.EXE ; sans lui, un message explique
+adb push NOM /data/local/tmp/. Pas de debogueur. Aide, rubrique
+Programmes Android. Exemple C:\TCPP\ANDROID.CPP ; CIBLE.CPP reconnait
+aussi cette cible. TC /TEST compile pour Android, verifie l'en-tete ELF
+(ELFCLASS64, ET_DYN, machine 183) et l'execute par MACHORUN (89 essais
+reussis dans QEMU). Pas d'appareil Android pour les essais.
 
 Boreal Pascal (BP.EXE, dossier Developer Kit)
 ---------------------------------------------
@@ -9807,6 +9838,15 @@ moins d'une a deux secondes dans QEMU).
   MACHORUN /ARCH:ARM64 programme   MACHORUN /ARCH:X86_64 programme
   OS2PC MACHORUN.PAS                        -> MACHORUN.EXE
 Voir la page Compatibilite et virtualisation du wiki (Programmes macOS).
+Nouveau (demande 262) : MACHORUN execute aussi les programmes ELF 64
+bits aarch64 statiques de Linux et d'Android (ET_EXEC, ou PIE place en
+400000h avec ses relogements R_AARCH64_RELATIVE ; un programme dynamique
+est refuse), comme ceux de CPPC /T:ANDROID64 (demande 263) : pile de
+Linux (argc, argv, envp, auxv) et appels systeme de Linux aarch64 (SVC
+#0, numero dans X8 : read, write, openat, close, lseek, newfstatat,
+getdents64, unlinkat, renameat, faccessat, ioctl, brk, mmap,
+clock_gettime, nanosleep, uname, exit...). MACHORUN /INFO decrit aussi un
+ELF. Le noyau confie toujours un ELF a ELFRUN : taper MACHORUN programme.
 
 WEBSRV /? : aide de la ligne de commande (nouveau, demande 250)
 -------------------------------------------------------------

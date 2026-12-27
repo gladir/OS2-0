@@ -53,6 +53,10 @@
                      processeur Apple), signe ad hoc (aussi /T:MACARM64,
                      /T:MACHOARM64, /T:MACOSA64, /T:ARM64) : voir macOS
                      ARM ci-dessous
+      /T:ANDROID64   executable ELF 64 bits pour Android ARM64 (et Linux
+                     aarch64), PIE statique, sans extension (aussi
+                     /T:ANDROIDARM64, /T:ANDROID, /T:AARCH64LINUX,
+                     /T:LINUXARM64) : voir Android ARM64 ci-dessous
       /O:fichier     nom de l'executable (defaut : nom du premier source,
                      extension .EXE ; .DLL pour une DLL)
       /I:rep[;rep]   repertoires des #include "..." (repetable)
@@ -223,6 +227,47 @@
     OS2-Zero, la couche MACHORUN.EXE l'execute aussi. Un programme
     telecharge garde sur un Mac l'attribut com.apple.quarantine (xattr -d
     com.apple.quarantine programme).
+
+  Android ARM64 (/T:ANDROID64, demande 263)
+  ------------------------------------------
+    CPPC produit un executable ELF 64 bits pour processeur ARM 64 bits
+    (EM_AARCH64) en mode console : un programme pour Android 5.0 et plus
+    (API 21, la premiere en 64 bits), qui tourne aussi sur Linux arm64
+    (Raspberry Pi, serveurs ARM) ou par qemu-aarch64. Le code est celui
+    de /T:MACOSARM64 : le code 80386 de chaque fonction est traduit en
+    AArch64 par la partie 10 ter ter (EAX..EDI dans w0..w7, pile x87 dans
+    d0..d7, drapeaux paresseux, fenetre de 4 Go dans x27, appels par BL
+    et FX_A64B26) ; seuls changent les appels systeme et le fichier.
+    Appels : SVC #0, numero de Linux aarch64 dans x8 (table generique :
+    read 63, write 64, close 57, lseek 62, exit_group 94, ioctl 29 TCGETS
+    pour isatty, gettimeofday 169, nanosleep 101) ; il n'y a pas d'open,
+    d'unlink, d'access ni de rename sous Linux aarch64 : la bibliotheque
+    passe openat 56, unlinkat 35, faccessat 48 (plus 400h) et renameat 38
+    (plus 800h), et le code traduit ajoute AT_FDCWD (-100) devant le
+    chemin ; une erreur rend -errno dans x0. Fichier : ET_DYN (PIE, ce
+    qu'exige Android pour un programme dynamique) mais statique, sans
+    PT_INTERP ni PT_DYNAMIC ni relocalisation (toutes les adresses du code
+    sont relatives a x27, calcule par l'amorce) ; deux PT_LOAD (code en
+    lecture et execution, donnees en lecture et ecriture, alignes sur
+    64 Ko : pages de 4, 16 ou 64 Ko), PT_NOTE (note Android de type 1,
+    API 21, comme .note.android.ident du NDK), PT_GNU_STACK ; sections
+    .note.android.ident, .text, .data, .bss, .shstrtab pour readelf et
+    objdump. Le tas de malloc et new est dans la zone a zero (/HEAP:, 64
+    Mo par defaut), comme sous macOS : le brk d'un PIE statique est place
+    par le noyau loin du programme, hors de la fenetre de 4 Go. Amorce :
+    le noyau donne SP -> argc, argv[], 0, envp[], 0, auxv ; elle recopie
+    les chaines dans la fenetre et y construit argc, argv[], envp[] en
+    mots de 32 bits, comme celle de macOS arm64. Macros : __ANDROID__,
+    ANDROID, __ANDROID_API__ = 21, __linux__, __linux, __unix__, __unix,
+    __ELF__, __aarch64__, __ARM_64BIT_STATE, __ARM_ARCH = 8,
+    __CPPC_ANDROID64__, __CPPC_LONG64__ (ni __gnu_linux__, ni __x86_64__,
+    ni __i386__) ; long de 64 bits, pointeurs de 32 bits. Nom par defaut
+    sans extension. Sur l'appareil : adb push programme /data/local/tmp/,
+    adb shell chmod 755, puis adb shell /data/local/tmp/programme (le
+    repertoire /data/local/tmp permet l'execution ; une application ne
+    peut pas lancer un programme de son stockage partage). Sous OS2-Zero,
+    MACHORUN.EXE l'execute aussi (son processeur arm64 et les appels de
+    Linux aarch64, demande 262).
 
   Messages et codes de sortie
   ---------------------------
@@ -852,7 +897,10 @@ Type
     Elf64 : Boolean;          { /T:LINUX64 : ELF x86-64 (demande 237) ; aussi vrai pour
                                 /T:MACOS64 : code x86-64 et long de 64 bits ; et pour
                                 /T:MACOSARM64 (long de 64 bits) }
-    Arm64 : Boolean;          { /T:MACOSARM64 : Mach-O arm64, code traduit en AArch64 (demande 254) }
+    Arm64 : Boolean;          { /T:MACOSARM64 : Mach-O arm64, code traduit en AArch64 (demande 254) ;
+                                aussi vrai pour /T:ANDROID64 }
+    Android : Boolean;        { /T:ANDROID64 : ELF64 aarch64 pour Android (et Linux arm64),
+                                PIE statique, appels systeme de Linux aarch64 (demande 263) }
     HeapSize : LongInt;       { /HEAP: (macOS : tas dans la zone a zero ; defaut 64 Mo) }
     ImageBase : LongInt;      { /BASE: (DLL ; defaut 10000000h) }
   End;
@@ -1525,8 +1573,8 @@ End;
 { ==================================================================== }
 
 Const
-  CPPLIB_COUNT = 1719;
-  CPPLIB_TCPP_BASE = 1583;   { entrees avant les en-tetes de --turbocpp }
+  CPPLIB_COUNT = 1725;
+  CPPLIB_TCPP_BASE = 1589;   { entrees avant les en-tetes de --turbocpp }
   CPPLIB_LINES : Array[1..CPPLIB_COUNT] Of String[240] = (
     '%%HEADER __cppc.h'#10'// Support d''execution de CPPC : couche du systeme (DOSCALLS sous OS/2,'#10'// KERNEL32 sous Windows, INT 21h sous MS-DOS, appels Linux pour les'#10,
     '// essais), tas, arguments, sortie du programme, exceptions, RTTI et'#10'// routines appelees par le code produit. Inclus avant chaque unite.'#10'#ifndef __CPPC_H'#10'#define __CPPC_H'#10,
@@ -1579,7 +1627,13 @@ Const
     '// numeros des appels systeme de Linux : x86-64 (/T:LINUX64, SYSCALL) ou i386 (INT 80h)'#10'#if defined(__CPPC_MACOS64__)'#10'#elif defined(__CPPC_LINUX64__)'#10,
     '#define __NR_exit 60'#10'#define __NR_read 0'#10'#define __NR_write 1'#10'#define __NR_open 2'#10'#define __NR_close 3'#10'#define __NR_unlink 87'#10'#define __NR_lseek 8'#10,
     '#define __NR_access 21'#10'#define __NR_rename 82'#10'#define __NR_brk 12'#10'#define __NR_ioctl 16'#10'#define __NR_gettimeofday 96'#10'#define __NR_nanosleep 35'#10,
-    '#define __CPPC_TVU 2'#10'#else'#10'#define __NR_exit 1'#10'#define __NR_read 3'#10'#define __NR_write 4'#10'#define __NR_open 5'#10'#define __NR_close 6'#10'#define __NR_unlink 10'#10,
+    '#define __CPPC_TVU 2'#10'#elif defined(__CPPC_ANDROID64__)'#10,
+    '// Linux aarch64 (/T:ANDROID64, demande 263) : table generique ; open, unlink, access et rename passent par'#10,
+    '// openat, unlinkat, faccessat et renameat (+400h, +800h : le code traduit ajoute AT_FDCWD) ; tas sans brk'#10,
+    '#define __NR_exit 94'#10'#define __NR_read 63'#10'#define __NR_write 64'#10'#define __NR_open 0x438'#10'#define __NR_close 57'#10'#define __NR_unlink 0x423'#10,
+    '#define __NR_lseek 62'#10'#define __NR_access 0x430'#10'#define __NR_rename 0x826'#10'#define __NR_brk 214'#10'#define __NR_ioctl 29'#10,
+    '#define __NR_gettimeofday 169'#10'#define __NR_nanosleep 101'#10'#define __CPPC_TVU 2'#10'unsigned __cppc_brk = 0;'#10,
+    '#else'#10'#define __NR_exit 1'#10'#define __NR_read 3'#10'#define __NR_write 4'#10'#define __NR_open 5'#10'#define __NR_close 6'#10'#define __NR_unlink 10'#10,
     '#define __NR_lseek 19'#10'#define __NR_access 33'#10'#define __NR_rename 38'#10'#define __NR_brk 45'#10'#define __NR_ioctl 54'#10'#define __NR_gettimeofday 78'#10,
     '#define __NR_nanosleep 162'#10'#define __CPPC_TVU 1'#10'#endif'#10'#if defined(__MSDOS__)'#10'__intrinsic("INTR") void __intr(int no, void* regs);'#10'#endif'#10#10'#if defined(_WIN32)'#10,
     '__import("KERNEL32", 1) int GetStdHandle(int n);'#10'__import("KERNEL32", 1) int WriteFile(int h, const void* b, int n, int* pw, void* ov);'#10,
@@ -1625,8 +1679,8 @@ Const
     'int __os_rename(const char* a, const char* b)'#10'{'#10'#if defined(__linux__) || defined(__APPLE__)'#10'  return __syscall(__NR_rename, (int)a, (int)b, 0) == 0;'#10'#elif defined(__OS2__)'#10'  return DosMove(a, b) == 0;'#10'#elif defined(_WIN32)'#10,
     '  return MoveFileA(a, b) != 0;'#10'#else'#10'  __os_setregs(0x5600, 0, 0, 0);'#10'  __os_setptr(3, 6, a);'#10'  __os_setptr(5, 7, b);'#10'  return __os_int(0x21);'#10'#endif'#10'}'#10#10'int __os_exists(const char* z)'#10'{'#10,
     '#if defined(__linux__) || defined(__APPLE__)'#10'  return __syscall(__NR_access, (int)z, 0, 0) == 0;'#10'#elif defined(__OS2__)'#10'  char buf[32];'#10'  return DosQueryPathInfo(z, 1, buf, 24) == 0;'#10'#elif defined(_WIN32)'#10,
-    '  return GetFileAttributesA(z) != -1;'#10'#else'#10'  return __os_dos(0x4300, 0, 0, z);'#10'#endif'#10'}'#10#10'void* __os_alloc(unsigned n)'#10'{'#10'#if defined(__APPLE__)'#10,
-    '  // macOS n''a pas brk : tas dans la zone a zero du segment __DATA, bornes posees par l''amorce'#10,
+    '  return GetFileAttributesA(z) != -1;'#10'#else'#10'  return __os_dos(0x4300, 0, 0, z);'#10'#endif'#10'}'#10#10'void* __os_alloc(unsigned n)'#10'{'#10'#if defined(__APPLE__) || defined(__CPPC_ANDROID64__)'#10,
+    '  // macOS n''a pas brk (Android : brk hors de la fenetre de 4 Go) : tas dans la zone a zero, bornes posees par l''amorce'#10,
     '  if (__cppc_brk == 0) __cppc_brk = (unsigned)__startup(4);'#10'  unsigned e = (unsigned)__startup(5);'#10,
     '  n = (n + 15) & ~15u;'#10'  if (n > e - __cppc_brk) return 0;'#10'  void* p = (void*)__cppc_brk;'#10'  __cppc_brk += n;'#10'  return p;'#10,
     '#elif defined(__linux__)'#10'  int p = __syscall(__NR_brk, 0, 0, 0);'#10,
@@ -5422,9 +5476,22 @@ Begin
     PL_LINUX :
       Begin
         DefineText('__linux__', '1'); DefineText('__linux', '1'); DefineText('__unix__', '1');
-        DefineText('__unix', '1'); DefineText('__ELF__', '1'); DefineText('__gnu_linux__', '1');
+        DefineText('__unix', '1'); DefineText('__ELF__', '1');
+        If Not Opt.Android Then DefineText('__gnu_linux__', '1');
+        { /T:ANDROID64 (demande 263) : comme clang pour Android arm64
+          (__ANDROID__, __linux__, __aarch64__ ; bionic, pas de
+          __gnu_linux__ ; API 21 = Android 5.0, la premiere en 64 bits) ;
+          __CPPC_ANDROID64__ choisit les numeros d'appels de Linux aarch64,
+          __CPPC_A64__ (interne) les fonctions mathematiques en C++ }
+        If Opt.Android Then
+        Begin
+          DefineText('__ANDROID__', '1'); DefineText('ANDROID', '1'); DefineText('__ANDROID_API__', '21');
+          DefineText('__aarch64__', '1'); DefineText('__ARM_64BIT_STATE', '1'); DefineText('__ARM_ARCH', '8');
+          DefineText('__CPPC_ANDROID64__', '1'); DefineText('__CPPC_A64__', '1');
+          DefineText('__CPPC_LONG64__', '1');
+        End
         { /T:LINUX64 (demande 237) : code x86-64, pointeurs de 32 bits (memoire sous 2 Go) }
-        If Opt.Elf64 Then
+        Else If Opt.Elf64 Then
         Begin
           DefineText('__x86_64__', '1'); DefineText('__x86_64', '1'); DefineText('__amd64__', '1');
           DefineText('__amd64', '1'); DefineText('__CPPC_LINUX64__', '1');
@@ -10166,6 +10233,9 @@ End;
 { ==================================================================== }
 { Partie 10 ter ter - Traduction AArch64 (/T:MACOSARM64, demande 254)  }
 { ==================================================================== }
+{ Aussi pour /T:ANDROID64 (demande 263) : meme traduction, appels       }
+{ systeme de Linux aarch64 (A6SyscallLinux) et fichier ELF64           }
+{ (WriteElfArm64).                                                      }
 { Comme pour x86-64 (partie 10 ter bis), le code 80386 d'une fonction,  }
 { une fois produit et ses etiquettes resolues, est reecrit instruction  }
 { par instruction, ici en code AArch64 (arm64, Apple Silicon). Le       }
@@ -11337,6 +11407,68 @@ Begin
   AW(LongInt($D61F0220));                                           { BR x17 }
 End;
 
+{ appel systeme de Linux aarch64 (/T:ANDROID64, demande 263) : SVC #0,
+  numero dans x8, arguments x0 a x5, resultat (ou -errno) dans x0, les
+  autres registres gardes. La bibliotheque passe dans EAX le numero de la
+  table generique de Linux, plus 400h pour openat, unlinkat et faccessat
+  (open, unlink, access : AT_FDCWD = -100 est ajoute devant les
+  arguments) ou plus 800h pour renameat (rename : AT_FDCWD devant chacun
+  des deux chemins). Comme pour macOS, les arguments qui sont des
+  adresses (selon le numero) deviennent x27 + valeur ; EBX et ESP (w3,
+  w4), remplaces par le decalage des arguments, sont gardes dans w14 et
+  w17 pendant l'appel. }
+Procedure A6SyscallLinux;
+Const
+  SN : Array[0..8] Of Word = (63, 64, $438, $423, $430, $826, 29, 169, 101);
+  SM : Array[0..8] Of Byte = (2, 2, 1, 1, 1, 3, 4, 1, 1);
+  SRC : Array[0..2] Of Byte = (3, 11, 10);
+Var I, P1, P2, P3 : LongInt;
+Begin
+  A6Mov(11, 1);                                          { ECX, EDX gardes }
+  A6Mov(10, 2);
+  A6Imm(A6_T2, $FFF);
+  AW(A6_ANDR Or (A6_T2 Shl 16) Or (0 Shl 5) Or A6_T1);    { w16 = numero (et +400h, +800h) }
+  AW($52800000 Or A6_T4);                                 { w13 = masque des adresses }
+  For I := 0 To 8 Do
+  Begin
+    AW(A6_SUBSI Or (LongInt(SN[I]) Shl 10) Or (A6_T1 Shl 5) Or 31);
+    AW($52800000 Or (SM[I] Shl 5) Or A6_T2);
+    AW($1A800000 Or (A6_T4 Shl 16) Or (AC_EQ Shl 12) Or (A6_T2 Shl 5) Or A6_T4);   { CSEL w13, w17, w13, EQ }
+  End;
+  For I := 0 To 2 Do
+  Begin
+    P1 := X64Out.Len; AW($36000000 Or (I Shl 19) Or A6_T4);        { TBZ w13, #i }
+    P2 := X64Out.Len; AW($34000000 Or SRC[I]);                      { CBZ wsrc }
+    AW(LongInt($8B204000) Or (SRC[I] Shl 16) Or (27 Shl 5) Or I);   { ADD xi, x27, wsrc, UXTW }
+    P3 := X64Out.Len; AW($14000000);
+    A6Patch(P1, X64Out.Len); A6Patch(P2, X64Out.Len);
+    AW(LongInt($93407C00) Or (SRC[I] Shl 5) Or I);                  { SXTW xi, wsrc }
+    A6Patch(P3, X64Out.Len);
+  End;
+  A6Imm(A6_T2, $3FF);
+  AW(A6_ANDR Or (A6_T2 Shl 16) Or (A6_T1 Shl 5) Or 8);    { w8 = numero de Linux }
+  A6Mov(A6_T3, 3);                                       { EBX, ESP gardes }
+  A6Mov(A6_T2, 4);
+  P1 := X64Out.Len; AW($36000000 Or (10 Shl 19) Or A6_T1);  { TBZ w16, #10 }
+  AW(LongInt($AA0203E3));                                 { MOV x3, x2 }
+  AW(LongInt($AA0103E2));                                 { MOV x2, x1 }
+  AW(LongInt($AA0003E1));                                 { MOV x1, x0 }
+  AW(LongInt($92800000) Or (99 Shl 5) Or 0);              { MOVN x0, #99 : AT_FDCWD }
+  A6Patch(P1, X64Out.Len);
+  P1 := X64Out.Len; AW($36000000 Or (11 Shl 19) Or A6_T1);  { TBZ w16, #11 }
+  AW(LongInt($AA0103E3));                                 { MOV x3, x1 }
+  AW(LongInt($AA0003E1));                                 { MOV x1, x0 }
+  AW(LongInt($92800000) Or (99 Shl 5) Or 0);              { MOVN x0, #99 }
+  AW(LongInt($92800000) Or (99 Shl 5) Or 2);              { MOVN x2, #99 }
+  AW(LongInt($D2800000) Or 4);                            { MOVZ x4, #0 }
+  A6Patch(P1, X64Out.Len);
+  AW(LongInt($D4000001));                                 { SVC #0 }
+  A6Mov(3, A6_T3);
+  A6Mov(4, A6_T2);
+  A6Mov(1, 11);
+  A6Mov(2, 10);
+End;
+
 { appel systeme (INT 80h) }
 Procedure A6Syscall;
 Const
@@ -11642,7 +11774,7 @@ Begin
     $CD :
       Begin
         If CodeB.P^[D.MEnd] <> $80 Then X64Fail(P, 'interruption autre que 80h');
-        A6Syscall;
+        If Opt.Android Then A6SyscallLinux Else A6Syscall;
       End;
     $D8..$DF : A6X87(P, D);
   Else
@@ -27495,6 +27627,99 @@ Begin
   ShaCompress;
 End;
 
+{ amorce des programmes arm64 (demandes 254 et 263) : mots arm64 dans
+  A64SB ; bornes de la zone des arguments et du tas dans A64ArgVec,
+  A64Strs, A64HeapLo, A64HeapHi ; Linux : point d'entree du noyau (SP ->
+  argc, argv[], 0, envp[], 0, auxv), sinon appel de dyld comme
+  main(argc, argv, envp) }
+Var
+  A64SB : TBuf;
+  A64ArgVec, A64Strs, A64HeapLo, A64HeapHi : LongInt;
+
+Procedure A64SW(V : LongInt); Begin BufD(A64SB, V); End;
+
+Procedure A64SImm(D, V : LongInt);
+Begin
+  A64SW($52800000 Or ((V And $FFFF) Shl 5) Or D);
+  A64SW($72A00000 Or (((V Shr 16) And $FFFF) Shl 5) Or D);
+End;
+
+Procedure A64SPatch(At, Tgt : LongInt);
+Var W, D : LongInt;
+Begin
+  W := BufGetD(A64SB, At);
+  D := (Tgt - At) Div 4;
+  If (W And $7C000000) = $14000000 Then W := (W And LongInt($FC000000)) Or (D And $3FFFFFF)
+  Else W := (W And LongInt($FF00001F)) Or ((D And $7FFFF) Shl 5);
+  BufPutD(A64SB, At, W);
+End;
+
+Procedure A64StubCode(StubVA, EntryDisp : LongInt; Linux : Boolean);
+Var K, P1, P2, P3, PEnt, L1, L2, L3 : LongInt;
+Begin
+  BufInit(A64SB);
+  If Linux Then
+  Begin
+    { noyau Linux : SP -> argc (64 bits), argv[], 0, envp[], 0 }
+    A64SW(LongInt($F94003E0));                                    { LDR x0, [sp] }
+    A64SW(LongInt($910023E1));                                    { ADD x1, sp, #8 }
+    A64SW(LongInt($8B000C22));                                    { ADD x2, x1, x0, LSL #3 }
+    A64SW(LongInt($91002042));                                    { ADD x2, x2, #8 }
+    StubVA := StubVA + 16;                                        { adresse de l'ADR }
+  End;
+  A64SW($10000000 Or 27);                                       { ADR x27, . }
+  A64SW(LongInt($D2800000) Or ((StubVA And $FFFF) Shl 5) Or 17);   { MOVZ x17 }
+  A64SW(LongInt($F2A00000) Or (((StubVA Shr 16) And $FFFF) Shl 5) Or 17);
+  A64SW(LongInt($CB000000) Or (17 Shl 16) Or (27 Shl 5) Or 27); { SUB x27, x27, x17 }
+  A64SImm(9, A64ArgVec);
+  A64SImm(10, A64Strs);
+  A64SImm(19, A64ArgVec + 16384 - 32);
+  A64SImm(20, A64Strs + 131072 - 4096);
+  A64SImm(21, A64Strs + 131072 - 1);
+  A64SW(LongInt($B8204800) Or (9 Shl 16) Or (27 Shl 5) Or 0);    { STR w0, [x27, w9, UXTW] }
+  A64SW($11001000 Or (9 Shl 5) Or 9);                           { ADD w9, w9, #4 }
+  A64SW(LongInt($AA0103EB));                                    { MOV x11, x1 }
+  P1 := A64SB.Len; A64SW(LongInt($94000000));                      { BL copie }
+  A64SW(LongInt($AA0203EB));                                    { MOV x11, x2 }
+  P2 := A64SB.Len; A64SW(LongInt($94000000));
+  A64SImm(12, A64HeapLo); A64SImm(13, BssVA + StartB + 16);
+  A64SW(LongInt($B8204800) Or (13 Shl 16) Or (27 Shl 5) Or 12);
+  A64SImm(12, A64HeapHi); A64SImm(13, BssVA + StartB + 20);
+  A64SW(LongInt($B8204800) Or (13 Shl 16) Or (27 Shl 5) Or 12);
+  A64SImm(4, A64ArgVec);                                           { ESP : argc }
+  For K := 0 To 7 Do
+    If K <> 4 Then A64SW($52800000 Or K);
+  A64SW($52800000 Or ($027F Shl 5) Or 26);                      { w26 : mot de controle du x87 }
+  PEnt := A64SB.Len; A64SW($14000000);                             { B point d'entree }
+  { copie : tableau de pointeurs de 64 bits en x11 (fin : 0) }
+  L1 := A64SB.Len;
+  A64SPatch(P1, L1); A64SPatch(P2, L1);
+  A64SW(LongInt($F8408400) Or (11 Shl 5) Or 12);                { LDR x12, [x11], #8 }
+  L3 := A64SB.Len; A64SW(LongInt($B4000000) Or 12);                { CBZ x12, fin }
+  A64SW($6B000000 Or (19 Shl 16) Or (9 Shl 5) Or 31);           { CMP w9, w19 }
+  P3 := A64SB.Len; A64SW($54000000 Or 2); A64SPatch(P3, L1);          { B.CS copie }
+  A64SW($6B000000 Or (20 Shl 16) Or (10 Shl 5) Or 31);          { CMP w10, w20 }
+  P3 := A64SB.Len; A64SW($54000000 Or 2); A64SPatch(P3, L1);
+  A64SW(LongInt($B8204800) Or (9 Shl 16) Or (27 Shl 5) Or 10);   { STR w10, [x27, w9, UXTW] }
+  A64SW($11001000 Or (9 Shl 5) Or 9);
+  L2 := A64SB.Len;
+  A64SW($38401400 Or (12 Shl 5) Or 15);                         { LDRB w15, [x12], #1 }
+  A64SW($38204800 Or (10 Shl 16) Or (27 Shl 5) Or 15);          { STRB w15, [x27, w10, UXTW] }
+  A64SW($11000400 Or (10 Shl 5) Or 10);                         { ADD w10, w10, #1 }
+  P3 := A64SB.Len; A64SW($34000000 Or 15); A64SPatch(P3, L1);         { CBZ w15, copie }
+  A64SW($6B000000 Or (21 Shl 16) Or (10 Shl 5) Or 31);          { CMP w10, w21 }
+  P3 := A64SB.Len; A64SW($54000000 Or 3); A64SPatch(P3, L2);          { B.CC }
+  A64SW($38204800 Or (10 Shl 16) Or (27 Shl 5) Or 31);          { STRB wzr }
+  A64SW($11000400 Or (10 Shl 5) Or 10);
+  P3 := A64SB.Len; A64SW($14000000); A64SPatch(P3, L1);
+  A64SPatch(L3, A64SB.Len);
+  A64SW(LongInt($B8204800) Or (9 Shl 16) Or (27 Shl 5) Or 31);   { STR wzr, [x27, w9, UXTW] }
+  A64SW($11001000 Or (9 Shl 5) Or 9);
+  A64SW(LongInt($D65F03C0));                                    { RET }
+  { saut au programme }
+  BufPutD(A64SB, PEnt, $14000000 Or (((EntryDisp - PEnt) Div 4) And $3FFFFFF));
+End;
+
 Procedure WriteMachOArm64;
 Const
   MPG = $4000;
@@ -27542,80 +27767,11 @@ Var Base, StubOfs, CodeOfs, TextSize, DataSeg, DataFSize, LinkOfs, LinkVA, LinkL
     OB((V Shr 24) And $FF); OB((V Shr 16) And $FF); OB((V Shr 8) And $FF); OB(V And $FF);
   End;
 
-  { amorce : mots arm64 dans SB }
-  Procedure SW(V : LongInt); Begin BufD(SB, V); End;
-
-  Procedure SImm(D, V : LongInt);
-  Begin
-    SW($52800000 Or ((V And $FFFF) Shl 5) Or D);
-    SW($72A00000 Or (((V Shr 16) And $FFFF) Shl 5) Or D);
-  End;
-
-  Procedure SPatch(At, Tgt : LongInt);
-  Var W, D : LongInt;
-  Begin
-    W := BufGetD(SB, At);
-    D := (Tgt - At) Div 4;
-    If (W And $7C000000) = $14000000 Then W := (W And LongInt($FC000000)) Or (D And $3FFFFFF)
-    Else W := (W And LongInt($FF00001F)) Or ((D And $7FFFF) Shl 5);
-    BufPutD(SB, At, W);
-  End;
-
   Procedure StubCode(StubVA, EntryDisp : LongInt);
-  Var K, P1, P2, P3 : LongInt;
   Begin
-    BufInit(SB);
-    SW($10000000 Or 27);                                       { ADR x27, . }
-    SW(LongInt($D2800000) Or ((StubVA And $FFFF) Shl 5) Or 17);   { MOVZ x17 }
-    SW(LongInt($F2A00000) Or (((StubVA Shr 16) And $FFFF) Shl 5) Or 17);
-    SW(LongInt($CB000000) Or (17 Shl 16) Or (27 Shl 5) Or 27); { SUB x27, x27, x17 }
-    SImm(9, ArgVec);
-    SImm(10, Strs);
-    SImm(19, ArgVec + 16384 - 32);
-    SImm(20, Strs + 131072 - 4096);
-    SImm(21, Strs + 131072 - 1);
-    SW(LongInt($B8204800) Or (9 Shl 16) Or (27 Shl 5) Or 0);    { STR w0, [x27, w9, UXTW] }
-    SW($11001000 Or (9 Shl 5) Or 9);                           { ADD w9, w9, #4 }
-    SW(LongInt($AA0103EB));                                    { MOV x11, x1 }
-    P1 := SB.Len; SW(LongInt($94000000));                      { BL copie }
-    SW(LongInt($AA0203EB));                                    { MOV x11, x2 }
-    P2 := SB.Len; SW(LongInt($94000000));
-    SImm(12, HeapLo); SImm(13, BssVA + StartB + 16);
-    SW(LongInt($B8204800) Or (13 Shl 16) Or (27 Shl 5) Or 12);
-    SImm(12, HeapHi); SImm(13, BssVA + StartB + 20);
-    SW(LongInt($B8204800) Or (13 Shl 16) Or (27 Shl 5) Or 12);
-    SImm(4, ArgVec);                                           { ESP : argc }
-    For K := 0 To 7 Do
-      If K <> 4 Then SW($52800000 Or K);
-    SW($52800000 Or ($027F Shl 5) Or 26);                      { w26 : mot de controle du x87 }
-    PEnt := SB.Len; SW($14000000);                             { B point d'entree }
-    { copie : tableau de pointeurs de 64 bits en x11 (fin : 0) }
-    L1 := SB.Len;
-    SPatch(P1, L1); SPatch(P2, L1);
-    SW(LongInt($F8408400) Or (11 Shl 5) Or 12);                { LDR x12, [x11], #8 }
-    L3 := SB.Len; SW(LongInt($B4000000) Or 12);                { CBZ x12, fin }
-    SW($6B000000 Or (19 Shl 16) Or (9 Shl 5) Or 31);           { CMP w9, w19 }
-    P3 := SB.Len; SW($54000000 Or 2); SPatch(P3, L1);          { B.CS copie }
-    SW($6B000000 Or (20 Shl 16) Or (10 Shl 5) Or 31);          { CMP w10, w20 }
-    P3 := SB.Len; SW($54000000 Or 2); SPatch(P3, L1);
-    SW(LongInt($B8204800) Or (9 Shl 16) Or (27 Shl 5) Or 10);   { STR w10, [x27, w9, UXTW] }
-    SW($11001000 Or (9 Shl 5) Or 9);
-    L2 := SB.Len;
-    SW($38401400 Or (12 Shl 5) Or 15);                         { LDRB w15, [x12], #1 }
-    SW($38204800 Or (10 Shl 16) Or (27 Shl 5) Or 15);          { STRB w15, [x27, w10, UXTW] }
-    SW($11000400 Or (10 Shl 5) Or 10);                         { ADD w10, w10, #1 }
-    P3 := SB.Len; SW($34000000 Or 15); SPatch(P3, L1);         { CBZ w15, copie }
-    SW($6B000000 Or (21 Shl 16) Or (10 Shl 5) Or 31);          { CMP w10, w21 }
-    P3 := SB.Len; SW($54000000 Or 3); SPatch(P3, L2);          { B.CC }
-    SW($38204800 Or (10 Shl 16) Or (27 Shl 5) Or 31);          { STRB wzr }
-    SW($11000400 Or (10 Shl 5) Or 10);
-    P3 := SB.Len; SW($14000000); SPatch(P3, L1);
-    SPatch(L3, SB.Len);
-    SW(LongInt($B8204800) Or (9 Shl 16) Or (27 Shl 5) Or 31);   { STR wzr, [x27, w9, UXTW] }
-    SW($11001000 Or (9 Shl 5) Or 9);
-    SW(LongInt($D65F03C0));                                    { RET }
-    { saut au programme }
-    BufPutD(SB, PEnt, $14000000 Or (((EntryDisp - PEnt) Div 4) And $3FFFFFF));
+    A64ArgVec := ArgVec; A64Strs := Strs; A64HeapLo := HeapLo; A64HeapHi := HeapHi;
+    A64StubCode(StubVA, EntryDisp, False);
+    SB := A64SB;
   End;
 
 Begin
@@ -27775,6 +27931,145 @@ Begin
   End;
   OPad(SigOff + SigA);
   If OutB.Len <> LinkOfs + LinkLen Then Fatal('Mach-O arm64 : signature (' + IStr(OutB.Len) + ')');
+End;
+
+{ ELF 64 bits pour Android ARM64 et Linux aarch64 (/T:ANDROID64, demande 263)
+  ---------------------------------------------------------------------------
+  Le code est le meme que pour /T:MACOSARM64 (traduit en AArch64 par la
+  partie 10 ter ter, adresses de 32 bits dans une fenetre de 4 Go dont x27
+  garde le debut) ; seuls changent la bibliotheque (numeros d'appels de
+  Linux aarch64, SVC #0 : voir A6SyscallLinux), l'amorce et la forme du
+  fichier. Executable ELF64 EM_AARCH64 (183), ET_DYN (PIE, comme l'exige
+  Android 5 et plus pour un programme dynamique) mais statique : ni
+  interpreteur (PT_INTERP), ni bibliotheque, ni relocalisation ; le code ne
+  contient que des adresses relatives a x27, qui recoit a l'amorce
+  l'adresse reelle de l'amorce moins son adresse dans la fenetre : le
+  programme tourne la ou le noyau le place. L'en-tete est a l'adresse
+  400000h de la fenetre (comme /T:MACOSARM64) et a l'adresse 0 du
+  fichier. En-tetes de programme :
+    PT_LOAD      0 : en-tete, note, amorce, code ; lecture et execution
+    PT_LOAD      donnees (au meme decalage modulo 64 Ko, 64 Ko plus loin
+                 que le code : pages de 4, 16 ou 64 Ko), puis la zone a
+                 zero, la pile (8 Mo au moins, /STACK:), le vecteur des
+                 arguments (16 Ko), leurs chaines (128 Ko) et le tas
+                 (/HEAP:, 64 Mo par defaut) ; lecture et ecriture
+    PT_NOTE      note "Android" de type 1 (.note.android.ident : niveau
+                 d'API 21, Android 5.0)
+    PT_GNU_STACK pile sans execution
+  Sections (pour les outils : readelf, objdump) : .note.android.ident,
+  .text, .data, .bss, .shstrtab. Le tas ne vient pas de brk : sous un
+  noyau recent, le brk d'un PIE statique est place loin du programme,
+  hors de la fenetre de 4 Go ; il est pris dans la zone a zero comme sous
+  macOS (__startup(4) et __startup(5)). Amorce : le noyau donne SP ->
+  argc, argv[], 0, envp[], 0, auxv ; elle charge x0 = argc, x1 = argv,
+  x2 = envp puis fait comme l'amorce de macOS arm64 (A64StubCode). }
+Procedure WriteElfArm64;
+Const
+  ALG = $10000;
+  NPH = 4;
+  NSH = 6;
+Var Base, NoteOfs, StubOfs, CodeOfs, TextEnd, DataOfs, DataRel, Stk, I : LongInt;
+  StackLo, StackTop, ArgVec, Strs, HeapLo, HeapHi, ShStr, ShOfs : LongInt;
+
+  Procedure OQ(V : LongInt); Begin OD(V); OD(0); End;
+
+  Procedure OPh(Typ, Flags, Ofs, VA, FSz, MSz, Al : LongInt);
+  Begin
+    OD(Typ); OD(Flags);
+    OQ(Ofs); OQ(VA); OQ(VA);
+    OQ(FSz); OQ(MSz); OQ(Al);
+  End;
+
+  Procedure OSh(Nm, Typ, Flags, VA, Ofs, Sz, Al : LongInt);
+  Begin
+    OD(Nm); OD(Typ); OQ(Flags);
+    OQ(VA); OQ(Ofs); OQ(Sz);
+    OD(0); OD(0); OQ(Al); OQ(0);
+  End;
+
+Begin
+  Base := $00400000;
+  NoteOfs := 64 + NPH * 56;
+  StubOfs := AlignUp(NoteOfs + 24, 16);
+  { longueur de l'amorce : une premiere fois pour la mesurer }
+  A64ArgVec := 0; A64Strs := 0; A64HeapLo := 0; A64HeapHi := 0;
+  A64StubCode(0, 0, True);
+  CodeOfs := AlignUp(StubOfs + A64SB.Len, 16);
+  FreeMem(A64SB.P, A64SB.Cap);
+  TextEnd := CodeOfs + CodeB.Len;
+  DataOfs := AlignUp(TextEnd, 16);
+  DataRel := DataOfs + ALG;
+  CodeVA := Base + CodeOfs;
+  DataVA := Base + DataRel;
+  BssVA := DataVA + AlignUp(DataB.Len, 16);
+  ImpVA := 0;
+  ApplyRel;
+  For I := 0 To FixCnt - 1 Do
+  Begin
+    If (Fix^[I].Kind = FX_REL32) Or (Fix^[I].Kind = FX_A64B26) Then Continue;
+    If Fix^[I].InData Then
+      BufPutD(DataB, Fix^[I].Ofs, FixTarget(Fix^[I], BufGetD(DataB, Fix^[I].Ofs)))
+    Else
+      BufPutD(CodeB, Fix^[I].Ofs, FixTarget(Fix^[I], BufGetD(CodeB, Fix^[I].Ofs)));
+  End;
+  { zone a zero : .bss, pile, vecteur des arguments, chaines, tas }
+  Stk := AlignUp(Opt.StackSize, $1000);
+  If Stk < $800000 Then Stk := $800000;
+  StackLo := AlignUp(BssVA + BssSize + 16, $1000);
+  StackTop := StackLo + Stk;
+  ArgVec := StackTop;
+  Strs := ArgVec + 16384;
+  HeapLo := AlignUp(Strs + 131072, $1000);
+  HeapHi := HeapLo + AlignUp(Opt.HeapSize, $1000);
+  If (HeapHi < 0) Or (HeapHi > $7FF00000) Then
+  Begin
+    ErrorNoPos('programme trop grand pour Android (m' + #130 + 'moire sous 2 Go) : r' + #130 + 'duisez /HEAP: ou /STACK:');
+    Exit;
+  End;
+  A64ArgVec := ArgVec; A64Strs := Strs; A64HeapLo := HeapLo; A64HeapHi := HeapHi;
+  A64StubCode(Base + StubOfs, CodeOfs + EntryCode - StubOfs, True);
+  If AlignUp(StubOfs + A64SB.Len, 16) <> CodeOfs Then Fatal('ELF aarch64 : amorce');
+  BufInit(OutB);
+  { en-tete ELF64 : ELFCLASS64, little-endian, System V, ET_DYN, EM_AARCH64 }
+  OB($7F); OStr('ELF'); OB(2); OB(1); OB(1); OB(0);
+  OD(0); OD(0);
+  OW(3); OW(183); OD(1);
+  OQ(StubOfs);                          { e_entry }
+  OQ(64);                               { e_phoff }
+  OQ(0);                                { e_shoff (rempli a la fin) }
+  OD(0);                                { e_flags }
+  OW(64); OW(56); OW(NPH); OW(64); OW(NSH); OW(NSH - 1);
+  { en-tetes de programme }
+  OPh(1, 5, 0, 0, TextEnd, TextEnd, ALG);
+  OPh(1, 6, DataOfs, DataRel, DataB.Len, HeapHi - DataVA, ALG);
+  OPh(4, 4, NoteOfs, NoteOfs, 24, 24, 4);
+  OPh($6474E551, 6, 0, 0, 0, 0, 16);
+  { note Android : namesz 8, descsz 4, type 1, "Android", API 21 }
+  OD(8); OD(4); OD(1); OStr('Android'); OB(0); OD(21);
+  OPad(StubOfs);
+  For I := 0 To A64SB.Len - 1 Do OB(A64SB.P^[I]);
+  FreeMem(A64SB.P, A64SB.Cap);
+  OPad(CodeOfs);
+  For I := 0 To CodeB.Len - 1 Do OB(CodeB.P^[I]);
+  OPad(DataOfs);
+  For I := 0 To DataB.Len - 1 Do OB(DataB.P^[I]);
+  { noms des sections }
+  ShStr := OutB.Len;
+  OB(0);
+  OStr('.note.android.ident'); OB(0);   { 1 }
+  OStr('.text'); OB(0);                 { 21 }
+  OStr('.data'); OB(0);                 { 27 }
+  OStr('.bss'); OB(0);                  { 33 }
+  OStr('.shstrtab'); OB(0);             { 38 }
+  OPad(AlignUp(OutB.Len, 8));
+  ShOfs := OutB.Len;
+  OSh(0, 0, 0, 0, 0, 0, 0);
+  OSh(1, 7, 2, NoteOfs, NoteOfs, 24, 4);                               { SHT_NOTE, SHF_ALLOC }
+  OSh(21, 1, 6, StubOfs, StubOfs, TextEnd - StubOfs, 16);              { SHT_PROGBITS, ALLOC + EXECINSTR }
+  OSh(27, 1, 3, DataRel, DataOfs, DataB.Len, 16);                      { ALLOC + WRITE }
+  OSh(33, 8, 3, BssVA - Base, DataOfs + DataB.Len, HeapHi - BssVA, 16); { SHT_NOBITS }
+  OSh(38, 3, 0, 0, ShStr, 48, 1);                                      { SHT_STRTAB }
+  BufPutD(OutB, 40, ShOfs);
 End;
 {$R-}
 
@@ -28136,7 +28431,7 @@ Begin
   Case Opt.Platform Of
     PL_WIN32 : WritePE;
     PL_DOS : WriteMZ;
-    PL_LINUX : If Opt.Elf64 Then WriteELF64 Else WriteELF;
+    PL_LINUX : If Opt.Arm64 Then WriteElfArm64 Else If Opt.Elf64 Then WriteELF64 Else WriteELF;
     PL_MACOS : If Opt.Arm64 Then WriteMachOArm64 Else WriteMachO64;
   Else
     WriteLX(Nm);
@@ -28180,6 +28475,8 @@ Begin
   HelpLine('                /T:MACHO64, /T:MACOS) : comme /T:LINUX64 ; lanc' + #130 + ' par MACHORUN');
   HelpLine(' /T:MACOSARM64  ex' + #130 + 'cutable Mach-O arm64 pour macOS (processeur Apple), en');
   HelpLine('                console, sign' + #130 + ' ad hoc (aussi /T:MACARM64, /T:ARM64) ; lanc' + #130 + ' par MACHORUN');
+  HelpLine(' /T:ANDROID64   ex' + #130 + 'cutable ELF aarch64 pour Android 5+ (et Linux arm64), PIE');
+  HelpLine('                statique, sans extension (aussi /T:ANDROID, /T:AARCH64LINUX)');
   HelpLine(' /HEAP:octets   macOS : taille du tas (d' + #130 + 'faut 64 Mo, zone ' + #133 + ' z' + #130 + 'ro du programme)');
   HelpLine(' /O:fichier     nom de l''ex' + #130 + 'cutable (d' + #130 + 'faut : nom du premier source)');
   HelpLine(' DLL : exportations par __declspec(dllexport), _export ou un fichier .DEF');
@@ -28306,6 +28603,7 @@ Begin
         V := UpStr(V);
         Opt.PlatSet := True;
         Opt.Arm64 := False;
+        Opt.Android := False;
         If (V = 'OS2') Or (V = 'OS/2') Or (V = 'LX') Then Opt.Platform := PL_OS2
         Else If (V = 'WIN') Or (V = 'WIN32') Or (V = 'WINDOWS') Or (V = 'PE') Then Opt.Platform := PL_WIN32
         Else If (V = 'WINDLL') Or (V = 'DLL') Then Begin Opt.Platform := PL_WIN32; Opt.Dll := True; End
@@ -28320,7 +28618,13 @@ Begin
           code 386 traduit en AArch64 (partie 10 ter ter) }
         Else If (V = 'MACOSARM64') Or (V = 'MACARM64') Or (V = 'MACHOARM64') Or (V = 'MACOSA64') Or (V = 'ARM64') Then
           Begin Opt.Platform := PL_MACOS; Opt.Elf64 := True; Opt.Arm64 := True; End
-        Else UsageError('cible inconnue : ' + V + ' (OS2, WIN, WINDLL, DOS, LINUX32, LINUX64, MACOS64 ou MACOSARM64)');
+        { Android ARM64 (demande 263) : ELF64 EM_AARCH64, PIE statique sans
+          interpreteur ; le meme code AArch64 que /T:MACOSARM64, appels
+          systeme de Linux aarch64 (SVC #0, numero dans x8) }
+        Else If (V = 'ANDROID64') Or (V = 'ANDROIDARM64') Or (V = 'ANDROID') Or (V = 'AARCH64LINUX') Or
+                (V = 'LINUXARM64') Or (V = 'LINUXAARCH64') Then
+          Begin Opt.Platform := PL_LINUX; Opt.Elf64 := True; Opt.Arm64 := True; Opt.Android := True; End
+        Else UsageError('cible inconnue : ' + V + ' (OS2, WIN, WINDLL, DOS, LINUX32, LINUX64, MACOS64, MACOSARM64 ou ANDROID64)');
       End
       Else If (U = 'DLL') Then Opt.Dll := True
       Else If (U = 'BASE') Then
