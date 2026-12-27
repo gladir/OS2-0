@@ -400,7 +400,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>TV.PAS</b></td>
-			<td>Cette application, Téléviseur (dossier Multimédia, TV.EXE), est un syntoniseur TV aux menus d'OS/2 : modes Antenne (ATSC), Air (NTSC) et Câble (QAM et NTSC), recherche et changement de canal, horaire télé (tables PSIP), enregistrement en .TS maintenant ou programmé, relecture ; pilote de la clé USB Mygica A681B (MaxLinear MxL692) par GAMEPAD.DLL, démultiplexeur MPEG-TS, décodeurs MPEG-2 et AC-3 ; démonstration avec IMAGE/TV/DEMO.TS (C:\TV) sans clé ; mode <code>/TEST</code> sur COM1.</td>
+			<td>Cette application, Téléviseur (dossier Multimédia, TV.EXE), est un syntoniseur TV aux menus d'OS/2 : modes Antenne (ATSC), Air (NTSC) et Câble (QAM et NTSC), recherche et changement de canal, horaire télé (tables PSIP), enregistrement en .TS maintenant ou programmé, relecture ; pilote de la clé USB Mygica A681B (MaxLinear MxL692) par GAMEPAD.DLL, démultiplexeur MPEG-TS, décodeurs MPEG-2 et AC-3 ; démonstration avec IMAGE/TV/DEMO.TS (C:\TV) sans clé ; mode <code>/TEST</code> sur COM1 ; canal local 0.1 « Feu de cheminée » (image et son du feu calculés en direct, toujours en tête de la liste), fenêtre agrandissable et plein écran (F11, Alt+Entrée).</td>
 		</tr>
 		<tr>
 			<td><b>GLOBULE.PAS</b></td>

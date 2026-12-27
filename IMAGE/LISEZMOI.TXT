@@ -10621,3 +10621,21 @@ En lecture sur un processeur lent, MIRE.AVI affiche 191 images sur 200
 au lieu de 33. Nouveau mode VIDPLAY /BENCH[:n] [fichier|dossier\] :
 mesure sans fenetre de chaque etape, temps et empreinte sur COM1.
 VIDPLAY /? montre les options de la ligne de commande.
+
+Televiseur : canal 0.1 "Feu de cheminee", fenetre agrandissable et plein ecran (nouveau)
+----------------------------------------------------------------------------------------
+Le Televiseur a un canal local 0.1 (FOYER), qui ne vient ni de l'antenne
+ni du cable : il est toujours en tete de la liste des canaux, dans les
+trois modes, avec ou sans syntoniseur (et en demonstration). On y va
+comme ailleurs (Canal + / -, taper 0.1 puis Entree, liste des canaux) ;
+l'horaire donne "Feu de cheminee" 24 heures sur 24. Il montre des
+buches qui brulent dans un foyer de briques (flammes, braises, lumiere
+du feu sur les briques, etincelles, buche qui s'affaisse de temps en
+temps), calculees en direct, sans boucle, et ne fait entendre que le
+feu de bois (grondement doux, crepitements, claquements, sifflement de
+la seve) ; M coupe le son. Il ne s'enregistre pas (une boite le dit).
+En 16 couleurs, l'image est tramee.
+La fenetre s'agrandit (bouton Agrandir, bordure) et l'image suit sa
+taille. Affichage -> Plein ecran (F11, Alt+Entree ou double clic sur
+l'image) ne montre plus que l'image, sur tout l'ecran ; Echap, F11 ou un
+double clic reviennent a la fenetre. Valable pour tous les canaux.
