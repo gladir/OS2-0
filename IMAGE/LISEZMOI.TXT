@@ -10461,3 +10461,48 @@ dossier local ; les branches CVS autres que celle du fournisseur ne
 sont pas migrees ; une fusion Git devient lineaire dans SVN. Les depots
 CVS et Mercurial peuvent aussi etre crees avec les commandes cvs et hg
 d'OS2-Zero.
+
+Commande CVS : Zero CVS (demande 301)
+-------------------------------------
+CVS.EXE (CVS.PAS) est la commande cvs d'OS2-Zero, un clone de CVS 1.12
+(Concurrent Versions System) : init, import, checkout (co), update (up,
+fusion a trois voies et marques de conflit), commit (ci), add, remove,
+status, log, rlog, diff (-u, -c), annotate, tag et rtag (-b : branche),
+export, history, release, version, login et logout. Le depot est un
+repertoire de fichiers RCS (,v, Attic, CVSROOT) lu et modifie par le cvs
+d'origine ; la copie de travail a ses repertoires CVS (Root, Repository,
+Entries). Depot : -d D:\ARCHIVES, la variable CVSROOT ou CVS\Root ;
+:pserver:utilisateur@hote/chemin pour un serveur pserver (cvs login :
+mot de passe cache, .cvspass brouille comme cvs, jamais ecrit en clair).
+Sorties et codes de retour de cvs ; cvs --help, cvs /? et cvs commande
+/? donnent l'aide en francais.
+  SET CVSROOT=D:\ARCHIVES
+  cvs init
+  cvs import -m "Import initial" appli gladir debut
+  cvs checkout appli
+  cvs commit -m "Version 1.1"
+Limites : pas de serveur, pas de :ext:, pas de watch/edit/admin, fins de
+ligne gardees telles quelles.
+
+Commande HG : Zero Hg, clone de Mercurial (demande 301)
+-------------------------------------------------------
+HG.EXE (HG.PAS) est la commande hg d'OS2-Zero, un clone de Mercurial :
+init, clone, add, addremove, forget, remove, status (st), commit (ci),
+log (-G : graphe), diff, update (up), merge, resolve, revert, cat,
+manifest, files, annotate, branch, branches, tag, tags, heads, parents,
+identify, summary, root, paths, pull, push, incoming, outgoing, serve,
+version et help. Le depot .hg est celui de Mercurial (revlog, store,
+dirstate) : memes identifiants de changesets, depots verifies par hg
+verify du Mercurial d'origine. clone et pull fonctionnent entre depots
+locaux et par http:// ; hg serve -p 8000 sert un depot en lecture (Ctrl+C
+l'arrete). L'auteur vient de HGUSER ou de [ui] username (.hg\hgrc,
+C:\MERCURIAL.INI). Sorties et codes de retour de hg ; hg help et hg /?
+donnent l'aide en francais.
+  hg init
+  hg add
+  hg commit -m "Version 1.0"
+  hg clone D:\WEB D:\COPIE
+  hg update 1
+Limites : pas de compression zstd (creer le depot avec --config
+format.revlog-compression=zlib), pas de push par HTTP, pas d'extensions,
+pas de revsets, pas de signets ni de phases.

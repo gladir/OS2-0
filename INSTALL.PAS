@@ -9313,6 +9313,9 @@ Begin
           (U = 'LAZYGIT.EXE') Or
           { commande svn (client Subversion, SVN.PAS) }
           (U = 'SVN.EXE') Or
+          { demande 301 : commandes cvs (Zero CVS, CVS.PAS) et hg (Zero Hg,
+            clone de Mercurial, HG.PAS) }
+          (U = 'CVS.EXE') Or (U = 'HG.EXE') Or
           { dossier Systeme OS2-Zero : WIN-OS/2 plein ecran et en fenetre
             (WINOS2.EXE, programmes Windows 3.x) }
           (U = 'WINOS2.EXE') Or

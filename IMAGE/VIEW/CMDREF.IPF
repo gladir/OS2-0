@@ -1860,6 +1860,51 @@ CV /C"BP CARRE;G" C&colon.\CV\CVDEMO.EXE
 :exmp.
 :p.Tapez :hp2.CV /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_DEBUG.DEBUG:elink., :link reftype=hd refid=C_OS2PC.OS2PC:elink..
+:h2 res=3811 id=C_CVS.CVS
+:i1.CVS
+:i1.Zero CVS
+:i1.Concurrent Versions System
+:i1.gestion de versions
+:p.:hp2.CVS:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+CVS [-d d&ea.p&oc.t] [-q | -Q] [-n] [-f] commande [options] [fichiers]
+CVS --help | -H commande
+CVS /?
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=24 break=fit compact.
+:pt.:hp2.init, import:ehp2.
+:pd.cr&ea.e un d&ea.p&oc.t ; importe un projet (branche du fournisseur 1.1.1)
+:pt.:hp2.checkout (co), export:ehp2.
+:pd.extrait une copie de travail ; exporte sans r&ea.pertoires CVS
+:pt.:hp2.update (up), status:ehp2.
+:pd.met &ag. jour (fusion &ag. trois voies, conflits marqu&ea.s) ; &ea.tat des fichiers
+:pt.:hp2.add, remove (rm), commit (ci):ehp2.
+:pd.ajoute, retire, envoie les modifications
+:pt.:hp2.log, diff, annotate:ehp2.
+:pd.historique, diff&ea.rences (-u, -c), auteur de chaque ligne
+:pt.:hp2.tag, rtag:ehp2.
+:pd.&ea.tiquettes et branches (-b)
+:pt.:hp2.history, rlog, rannotate, release, version:ehp2.
+:pd.historique du d&ea.p&oc.t, commandes sur des modules du d&ea.p&oc.t
+:pt.:hp2.login, logout:ehp2.
+:pd.mot de passe d'un serveur &colon.pserver&colon. (fichier .cvspass, brouill&ea. comme cvs)
+:pt.:hp2.-d d&ea.p&oc.t:ehp2.
+:pd.C&colon.\CVSROOT, &colon.local&colon.C&colon.\CVSROOT ou &colon.pserver&colon.utilisateur@h&oc.te&colon./chemin (sinon la variable CVSROOT ou CVS\Root)
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Zero CVS &colon. la commande cvs d'OS2-Zero, clone de CVS 1.12. Le d&ea.p&oc.t est un r&ea.pertoire de fichiers RCS (,v, Attic, CVSROOT) lisible et modifiable par le cvs d'origine ; la copie de travail a ses r&ea.pertoires CVS (Root, Repository, Entries). Sorties et codes de retour de cvs ; l'aide est en fran&cc.ais. Le mot de passe n'est jamais &ea.crit en clair.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+SET CVSROOT=D&colon.\ARCHIVES
+CVS init
+CVS import -m "Import initial" appli gladir debut
+CVS checkout appli
+CVS commit -m "Version 1.1"
+:exmp.
+:p.Tapez :hp2.CVS /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_HG.HG:elink., :link reftype=hd refid=C_SVN.SVN:elink., :link reftype=hd refid=C_GIT.GIT:elink..
 :h2 res=3176 id=C_DBASE.DBASE
 :i1.DBASE
 :i1.Zero dBASE
@@ -2474,6 +2519,49 @@ HC /W4 AIDE95.HPJ
 :exmp.
 :p.Tapez :hp2.HC /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_RC.RC:elink..
+:h2 res=3812 id=C_HG.HG
+:i1.HG
+:i1.Zero Hg
+:i1.Mercurial
+:i1.gestion de versions
+:p.:hp2.HG:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+HG [-R d&ea.p&oc.t] [--cwd r&ea.p] [-q] [-v] [--config section.cl&ea.=valeur] commande [arguments]
+HG help [commande]
+HG /?
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=24 break=fit compact.
+:pt.:hp2.init, clone:ehp2.
+:pd.cr&ea.e un d&ea.p&oc.t ; copie un d&ea.p&oc.t (chemin local ou http&colon.//)
+:pt.:hp2.add, remove, addremove, forget, status (st):ehp2.
+:pd.copie de travail (.hgignore)
+:pt.:hp2.commit (ci), log, diff, annotate, cat:ehp2.
+:pd.historique (log -G : graphe), diff&ea.rences, contenu &ag. une r&ea.vision
+:pt.:hp2.update (up), merge, resolve, revert:ehp2.
+:pd.change de r&ea.vision, fusionne, conflits
+:pt.:hp2.branch, branches, tag, tags, heads:ehp2.
+:pd.branches nomm&ea.es et &ea.tiquettes (.hgtags)
+:pt.:hp2.pull, push, incoming, outgoing:ehp2.
+:pd.&ea.changes (pull et clone aussi par HTTP)
+:pt.:hp2.serve:ehp2.
+:pd.serveur HTTP (port 8000) pour hg clone et hg pull
+:pt.:hp2.summary, identify, parents, manifest, root, paths:ehp2.
+:pd.renseignements
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Zero Hg &colon. la commande hg d'OS2-Zero, clone de Mercurial. Le d&ea.p&oc.t .hg (revlog, dirstate, store) est celui de Mercurial &colon. m&ec.mes identifiants de changesets, d&ea.p&oc.ts lus et v&ea.rifi&ea.s par le Mercurial d'origine. L'auteur vient de HGUSER ou de [ui] username (.hg\hgrc, C&colon.\MERCURIAL.INI). Sorties et codes de retour de hg ; l'aide est en fran&cc.ais.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+HG init
+HG add
+HG commit -m "Version 1.0"
+HG clone D&colon.\WEB D&colon.\COPIE
+HG update 1
+:exmp.
+:p.Tapez :hp2.HG /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_CVS.CVS:elink., :link reftype=hd refid=C_GIT.GIT:elink., :link reftype=hd refid=C_SVN.SVN:elink..
 :h2 res=172 id=C_HOST.HOST
 :i1.HOST
 :i1.DNS
