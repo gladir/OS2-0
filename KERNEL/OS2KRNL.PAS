@@ -547,6 +547,12 @@ Var
   SHist, SHistCap, SHistHead, SHistCnt, SHistTot : Array[0..MaxSess - 1] Of LongInt;
   SCurRow, SCurCol, SAttr, SConRows, SConOwn, SKbdMode, SKbdHead, SKbdTail, SLinePos : Array[0..MaxSess - 1] Of LongInt;
   SLineReady       : Array[0..MaxSess - 1] Of Boolean;
+  { curseur de la session donne par VIOCALLS (KrnSesCtl 32, demande 279) :
+    cache (VioSetCurType, attribut FFFFh), processus qui l'a fixe, forme
+    connue (lignes de debut Shl 8 + fin) ; lu par la fenetre OS/2 (KrnSesCtl
+    18) et remis au CRTC quand la session revient au premier plan }
+  SCurHid, SCurSet : Array[0..MaxSess - 1] Of Boolean;
+  SCurPid, SCurShp : Array[0..MaxSess - 1] Of LongInt;
   SLineBuf         : Array[0..MaxSess - 1] Of String;
   STitle           : Array[0..MaxSess - 1] Of String[47];
   SKbdBuf, SKbdXt, SKbdTm : Array[0..MaxSess * 64 - 1] Of LongInt;
@@ -7525,10 +7531,24 @@ End;
   processus vers le fichier H (HStdOut : retour a la console), ou son
   entree standard (N = -10) depuis le fichier H (HStdIn ou 0 : retour
   au clavier ; tube de CMD.EXE : DIR | SORT). Les processus lances
-  ensuite heritent de la redirection. }
+  ensuite heritent de la redirection.
+  Demande 279 : H peut aussi etre un handle OS/2 de DOSCALLS.DLL (DosOpen,
+  DosDupHandle : 1 a 63, jamais 10h a 12h) ; DOSCALLS.DLL le traduit en
+  handle du noyau (DcKrnHandle) ; 0 garde son sens (retour a la console). }
+Function DcKrnHandle(H : LongInt) : LongInt; Forward;
+
 Function SetStdHandle(N, H : LongInt) : LongInt;
 Begin
   SetStdHandle := 0;
+  If (H > 0) And (H < 64) And ((H < HStdIn) Or (H > HStdErr)) Then
+  Begin
+    H := DcKrnHandle(H);
+    If H = -1 Then
+    Begin
+      LastError := ErrInvalidHandle;
+      Exit;
+    End;
+  End;
   If (N = -10) And (CurProc >= 0) Then
   Begin
     If (H = HStdIn) Or (H = 0) Then Procs[CurProc].StdInH := 0
@@ -11185,6 +11205,41 @@ Begin
     End;
 End;
 
+{ Handle OS/2 de DOSCALLS.DLL -> handle du noyau (SetStdHandle, demande
+  279) : DOSKRNHANDLE de la DLL, cherche une fois ; -1 si la DLL n'est pas
+  chargee ou si le handle n'est pas un fichier ou un peripherique ouvert
+  par l'appelant. Convention d'OS2PC : pile nettoyee par l'appelant. }
+Var DcXlate : LongInt;
+
+Function DcKrnHandle(H : LongInt) : LongInt;
+Var F, R, M : LongInt;
+Begin
+  DcKrnHandle := -1;
+  If DcXlate = 0 Then
+  Begin
+    M := FindModule('DOSCALLS.DLL');
+    If M >= 0 Then DcXlate := ModuleExport(M, 'DOSKRNHANDLE', 0);
+  End;
+  F := DcXlate;
+  If F = 0 Then Exit;
+  R := -1;
+  asm
+    push ebx
+    push esi
+    push edi
+    mov eax,H
+    push eax
+    mov eax,F
+    call eax
+    add esp,4
+    mov R,eax
+    pop edi
+    pop esi
+    pop ebx
+  end;
+  DcKrnHandle := R;
+End;
+
 { Initialisation d'une DLL dans le fil qui la charge. Le code d'entree
   d'une DLL d'OS2PC charge le mot de controle x87 1332h (exceptions IE,
   ZE et OE demasquees). Un fil cree par DosCreateThread commence avec
@@ -12122,6 +12177,7 @@ Begin
   SUsed[S] := True; SNew[S] := False; SPause[S] := False; SPrompt[S] := False; SMode[S] := Mode; STitle[S] := Title; SRet[S] := CurSess;
   SCurRow[S] := 0; SCurCol[S] := 0; SAttr[S] := 7; SConRows[S] := ScrRows; SConOwn[S] := -2;
   SVRows[S] := ScrRows; SVCols[S] := ScrCols;
+  SCurHid[S] := False; SCurSet[S] := False; SCurPid[S] := -1; SCurShp[S] := $0D0E;
   SKbdMode[S] := 0; SKbdHead[S] := 0; SKbdTail[S] := 0; SLinePos[S] := 0;
   SLineReady[S] := False; SLineBuf[S] := '';
   SessMap(S, False);
@@ -12210,6 +12266,37 @@ Begin
   SessProcs := N;
 End;
 
+{ Curseur de la session S (demande 279) : forme donnee par VIOCALLS
+  (KrnSesCtl 32) remise au CRTC ; rien si aucun programme de la session
+  n'a fixe son curseur. Avant, un curseur cache dans une session plein
+  ecran dependait de l'etat commun de VIOCALLS au retour de la session. }
+Procedure CurShape(S : LongInt);
+Begin
+  If Not SCurSet[S] Then Exit;
+  If SCurHid[S] Then
+  Begin
+    Port[$3D4] := $0A; Port[$3D5] := $20;
+  End
+  Else
+  Begin
+    Port[$3D4] := $0A; Port[$3D5] := (SCurShp[S] Shr 8) And $1F;
+    Port[$3D4] := $0B; Port[$3D5] := SCurShp[S] And $1F;
+  End;
+End;
+
+{ fin du processus Pid : un curseur qu'il a cache redevient visible (la
+  fenetre OS/2 le redessine ; au premier plan, le CRTC le montre) }
+Procedure CurProcEnd(Pid : LongInt);
+Var S : LongInt;
+Begin
+  For S := 0 To MaxSess - 1 Do
+    If SUsed[S] And SCurHid[S] And (SCurPid[S] = Pid) Then
+    Begin
+      SCurHid[S] := False;
+      If (S = FgSess) And (SMode[S] = 0) Then CurShape(S);
+    End;
+End;
+
 { Mettre la session T au premier plan : l'ecran de la session quittee est
   garde dans son tampon, celui de T est affiche (mode texte : crochet de
   VIOCALLS.DLL ; Presentation Manager se redessine en voyant changer le
@@ -12257,6 +12344,9 @@ Begin
     P := R * ScrCols + C;
     Port[$3D4] := $0F; Port[$3D5] := P And $FF;
     Port[$3D4] := $0E; Port[$3D5] := (P Shr 8) And $FF;
+    { forme du curseur de cette session (cache ou non), apres le crochet
+      de VIOCALLS dont l'etat du curseur est commun a toutes les sessions }
+    CurShape(T);
   End;
   If VmOn And (T = VmSess) Then VmSwitchIn;
   MemL[0:PageDir] := CurPde;
@@ -12708,6 +12798,8 @@ Begin
   { terminal de la session : fin de l'ecran secondaire et du suivi de la
     souris de ce programme (demande 258) }
   TmProcEnd(Pid);
+  { curseur cache par ce programme : visible de nouveau (demande 279) }
+  CurProcEnd(Pid);
   KFree(Procs[Pid].CmdBuf);
   Procs[Pid].CmdBuf := 0;
   LineReady := False;
@@ -14574,7 +14666,8 @@ End;
       retour a la session d'origine
    17 supprimer la session p1 (sans processus, pas au premier plan)
    18 ecran de la session p1 dans p2 : tampon video, ligne et colonne du
-      curseur, lignes, colonnes, processus (PMVIOP.DLL)
+      curseur, lignes, colonnes, processus (PMVIOP.DLL), curseur cache (1)
+      ou non (0) (demande 279) : 7 valeurs de 32 bits
    19 touche p2 (caractere + code Shl 8, etat) pour la session p1
    20 terminer les processus de la session p1 (fenetre OS/2 fermee)
    21 souris de la fenetre DOS p1 : p2 = ligne, colonne, boutons
@@ -14611,7 +14704,9 @@ End;
       recopiee (ecran secondaire du terminal tant que le programme vit) ;
       rend 1 si elle l'a ete, 0 sinon
    32 VIOCALLS : curseur visible (p1 = 1) ou cache (p1 = 0) sur le
-      terminal de la session
+      terminal de la session ; retenu pour la session (18, retour au
+      premier plan ; p2 = 10000h + ligne de debut Shl 8 + ligne de fin :
+      sa forme ; demande 279)
    33 taille du terminal (SSHSRV : pty-req, window-change) : p1 =
       pseudo-terminal (-1 : le prochain cree par 25), p2 = lignes Shl 16
       + colonnes ; l'ecran de sa session prend cette taille, bornee a
@@ -14721,6 +14816,8 @@ Begin
           End;
           MemL[0:P2 + 12] := ScrRows; MemL[0:P2 + 16] := ScrCols;
           MemL[0:P2 + 20] := SessProcs(P1);
+          { curseur cache par le programme (demande 279) }
+          MemL[0:P2 + 24] := Ord(SCurHid[P1]);
           KrnSesCtl := 1;
         End;
    19 : If (P1 >= 0) And (P1 < MaxSess) And SUsed[P1] And (P2 <> 0) Then
@@ -14831,7 +14928,18 @@ Begin
            TermMirror((P1 Shr 16) And $FFFF, P1 And $FFFF, (P2 Shr 16) And $FFFF, P2 And $FFFF);
            KrnSesCtl := 1;
          End;
-    32 : TermCursor(P1 <> 0);
+    32 : Begin
+           { retenu pour la session (fenetre OS/2, retour au premier plan,
+             demande 279) ; p2 : 10000h + debut Shl 8 + fin (forme) }
+           If (CurSess >= 0) And (CurSess < MaxSess) Then
+           Begin
+             SCurHid[CurSess] := P1 = 0;
+             SCurSet[CurSess] := True;
+             SCurPid[CurSess] := CurProc;
+             If (P2 And $10000) <> 0 Then SCurShp[CurSess] := P2 And $FFFF;
+           End;
+           TermCursor(P1 <> 0);
+         End;
     34 : KrnSesCtl := (SesRows(CurSess) Shl 16) Or SesCols(CurSess);
     35 : KrnSesCtl := TmMouCtl(P1 <> 0);
     36 : KrnSesCtl := TmMouRead(P2);
@@ -33617,7 +33725,9 @@ BEGIN
   SplStep(4);
   { COMSPEC : celui de CONFIG.SYS (SET COMSPEC=), sinon le PROTSHELL }
   If EnvFind('COMSPEC') = 0 Then EnvSet('COMSPEC', ShellPath);
-  { bibliotheque DOSCALLS.DLL (API Dos* d'OS/2), si elle est presente }
+  { bibliotheque DOSCALLS.DLL (API Dos* d'OS/2), si elle est presente ;
+    DOSKRNHANDLE (SetStdHandle) y sera cherche au premier besoin }
+  DcXlate := 0;
   If FindLibrary('DOSCALLS.DLL') <> '' Then
   Begin
     I := LoadModule('DOSCALLS.DLL');
