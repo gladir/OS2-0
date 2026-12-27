@@ -39,6 +39,8 @@ Les options de destination les plus courantes sont `-COS2` (par défaut, program
 
 <b>Nouveau (demandes 253 et 254, macOS ARM).</b> `-CMACOSARM64` (aussi `-CMACARM64`, `-CMACHOARM64` et `-CMACOSA64`) compile un programme Pascal en exécutable Mach-O 64 bits <b>arm64</b> pour les Mac à processeur Apple, en mode console, signé ad hoc ; dans OS2-Zero, MACHORUN.EXE l'exécute aussi. Voir [OS2PC : cible macOS 64 bits ARM](#os2pc--cible-macos-64-bits-arm-nouveau-demandes-253-et-254).
 
+<b>Nouveau (demande 264, Android).</b> `-CANDROID64` (aussi `-CANDROIDARM64`, `-CAARCH64` et `-CLINUXARM64`) compile un programme Pascal en exécutable ELF 64 bits <b>aarch64</b> pour Android (et Linux ARM64), en mode console, lié statiquement et indépendant de la position (PIE) ; sur le téléphone : `adb push`, puis `adb shell` ; dans OS2-Zero, MACHORUN.EXE l'exécute. Voir [OS2PC : cible Android ARM64](#os2pc--cible-android-arm64-nouveau-demande-264).
+
 <b>Nouveau (Apple II).</b> `-CAPPLEIIROM` et `-CAPPLEIIBIN` compilent un source Pascal en code 6502 : la ROM de 12 Ko de l'émulateur Apple II (`APPS/APPLEROM.PAS` → `C:\APPLE2\OS2ZERO.ROM`) et des binaires de DOS 3.3 (`.BIN`). Voir [OS2PC : compilateur Pascal -> 6502 pour l'Apple II (R65)](#os2pc--compilateur-pascal---6502-pour-lapple-ii-r65-nouveau).
 
 ## Conventions
@@ -75,6 +77,7 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : cibles Linux 32 et 64 bits (nouveau, demande 238)](#os2pc--cibles-linux-32-et-64-bits-nouveau-demande-238)
 - [OS2PC : cible macOS 64 bits (nouveau, demande 242)](#os2pc--cible-macos-64-bits-nouveau-demande-242)
 - [OS2PC : cible macOS 64 bits ARM (nouveau, demandes 253 et 254)](#os2pc--cible-macos-64-bits-arm-nouveau-demandes-253-et-254)
+- [OS2PC : cible Android ARM64 (nouveau, demande 264)](#os2pc--cible-android-arm64-nouveau-demande-264)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -93,6 +96,7 @@ Le compilateur <b>OS2PC.PAS</b> (« OS/2 Pascal Compiler », dossier <b>TOOLS</b
 	<tr><td><b>-CLINUX64</b></td><td>Nouveau (demande 238) : exécutable ELF64 x86-64 pour Linux, statique (<code>syscall</code>), chaque instruction 386 du générateur étant recopiée en son équivalent 64 bits ; aussi <code>-CELF64</code>.</td></tr>
 	<tr><td><b>-CMACOS64</b></td><td>Nouveau (demande 242) : exécutable Mach-O 64 bits x86-64 pour macOS, en mode console (appels système BSD directs par <code>syscall</code>, même traducteur 64 bits que <code>-CLINUX64</code>) ; aussi <code>-CMACHO64</code> et <code>-CMACOS</code>. Voir <a href="#os2pc--cible-macos-64-bits-nouveau-demande-242">OS2PC : cible macOS 64 bits</a>.</td></tr>
 	<tr><td><b>-CMACOSARM64</b></td><td>Nouveau (demandes 253 et 254) : exécutable Mach-O 64 bits arm64 pour macOS (Apple Silicon), en mode console, signé ad hoc (appels système BSD par <code>SVC #80h</code>, code ARM traduit en A64) ; aussi <code>-CMACARM64</code>, <code>-CMACHOARM64</code> et <code>-CMACOSA64</code>. Voir <a href="#os2pc--cible-macos-64-bits-arm-nouveau-demandes-253-et-254">OS2PC : cible macOS 64 bits ARM</a>.</td></tr>
+	<tr><td><b>-CANDROID64</b></td><td>Nouveau (demande 264) : exécutable ELF64 aarch64 pour Android (et Linux ARM64), en mode console, statique et PIE (appels système de Linux par <code>SVC #0</code>, même code A64 que <code>-CMACOSARM64</code>) ; aussi <code>-CANDROIDARM64</code>, <code>-CAARCH64</code> et <code>-CLINUXARM64</code>. Voir <a href="#os2pc--cible-android-arm64-nouveau-demande-264">OS2PC : cible Android ARM64</a>.</td></tr>
 	<tr><td><b>-COS2</b></td><td>Destination par défaut : programme 32 bits pour OS/2-0 (CMD.EXE et les commandes), dont les importations sont liées par le noyau. Un source commençant par <code>Library</code> produit une DLL (clause <code>exports nom [Name 'externe'] [Index ordinal]</code>, jusqu'à 4095 exportations, base préférée fixée par <code>{$IMAGEBASE $00D00000}</code>, section <code>.reloc</code> produite pour que le noyau puisse la reloger ; une constante <code>Const NOM = 'texte';</code> ou entière peut aussi être exportée comme donnée) ; une fonction déclarée <code>External 'DLL' [Name 'nom']</code> est importée de cette DLL.</td></tr>
 </table>
 
@@ -996,6 +1000,51 @@ Mach-O arm64 : 502600 octets de code, 120960 octets de donnees, entree 0047A484,
 <li><b>Outils de LLVM</b> : <code>file</code> (« Mach-O 64-bit arm64 executable, flags:&lt;NOUNDEFS|DYLDLINK|TWOLEVEL|PIE&gt; »), <code>llvm-objdump --macho --private-headers</code> et <code>-d</code> ; la signature est relue par un vérificateur (SuperBlob, CodeDirectory, empreinte de chaque page recalculée : 133 sur 133 justes pour <code>59MACARM</code>), et le SHA-256 d'OS2PC comparé à celui de Python.</li>
 <li><b>Sous Linux</b> : les exemples de Pascal Developer compilés par <code>-CMACOSARM64</code> et par <code>-CMACOS64</code>, exécutés par MACHORUN (compilé par Free Pascal) : 43 sorties identiques sur 58, les autres différences sont attendues (nom du programme, branches <code>{$IFDEF}</code>, heure, programmes refusés de la même façon) ; un banc d'essai qui charge le Mach-O dans <code>qemu-aarch64</code> (vrai processeur ARMv8 émulé) et traduit les appels de macOS donne les mêmes sorties (42 identiques). <code>59MACARM</code> : sortie attendue, code de sortie = nombre de paramètres. Les autres cibles ne changent pas : 52 exemples × 5 cibles, fichiers identiques octet pour octet avant et après.</li>
 <li><b>OS2-Zero</b> (QEMU, <code>qemu-system-i386 -m 256</code>, CD de démonstration) : l'OS2PC.EXE du CD compile <code>C:\PASCAL\59MACARM.PAS</code> en <code>D:\A59</code> (mêmes tailles de code et de données, même point d'entrée, même nombre de pages signées que l'OS2PC hôte) ; <code>D:\A59 un deux</code> donne la sortie attendue et <code>%ERRORLEVEL%</code> = 2 (capture ci-dessus). <code>BP /TEST</code> : 117 essais réussis, 0 échec (dont six pour macOS ARM : compilation, argument, nom, en-tête arm64, signature, exécution par MACHORUN) ; <code>TURBO /TEST</code> : 65 réussis, 0 échec.</li>
+</ul>
+
+## OS2PC : cible Android ARM64 (nouveau, demande 264)
+
+<b>Nouveau (demande 264).</b> OS2PC produit aussi des programmes pour les <b>téléphones et tablettes Android</b> à processeur ARM 64 bits : <code>-CANDROID64</code> (aussi <code>-CANDROIDARM64</code>, <code>-CAARCH64</code> et <code>-CLINUXARM64</code>) compile un programme Pascal en exécutable <b>ELF 64 bits aarch64</b> en mode console, <b>lié statiquement</b> et <b>indépendant de la position</b> (PIE, qu'Android exige depuis sa version 5), écrit sans extension. Le programme fait lui-même ses appels système de Linux, sans la bibliothèque C d'Android (bionic) : il tourne aussi sous Linux ARM64 (Raspberry Pi en 64 bits, serveurs ARM). Dans OS2-Zero, le noyau confie un ELF aarch64 à <b>MACHORUN.EXE</b>, dont le processeur AArch64 interprété sert déjà aux programmes arm64 de macOS (voir <a href="Compatibilité-et-virtualisation#programmes-macos-mach-o-64-bits-x86-64-et-arm64--couche-machorun-nouveau">MACHORUN</a>) : il suffit de taper le nom du programme. Boréal Pascal, Zero Turbo Pascal et Pascal Developer proposent la cible dans Compiler → Cible (<b>Android ARM64</b>, demande 259) et la lancent par Ctrl+F9 (voir [Developer Kit](Programmes-Developer-Kit#boréal-pascal-bppas)). Nouvel exemple : <code>C:\PASCAL\60ANDROI.PAS</code>.
+
+<img width="640" height="480" alt="OS2PC -CANDROID64 60ANDROI.PAS dans une Fenêtre OS/2, puis le programme Android exécuté par son nom" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS2PC_ANDROID_CMD.png" />
+
+<table>
+	<tr><th>Option</th><th>Programme produit</th></tr>
+	<tr><td><b>-CANDROID64</b></td><td>Programme ELF64 (<code>ET_DYN</code> sans <code>PT_INTERP</code>, <code>EM_AARCH64</code>) pour Android et Linux ARM64, en mode console. Symboles : <code>LINUX</code>, <code>ANDROID</code>, <code>UNIX</code>, <code>CPUAARCH64</code>, <code>CPUARM64</code>, <code>CPU64</code>, avec <code>FPC</code> et <code>OS2PC</code> (ni <code>DARWIN</code>, ni <code>CPUX86_64</code>).</td></tr>
+</table>
+
+<pre>
+<b>os2pc -CANDROID64 60ANDROI.PAS 60ANDROI</b>
+ELF64 aarch64 (Android, PIE) : 480220 octets de code, 128044 octets de donnees, entree 00474D3C
+</pre>
+
+Sur le téléphone (options pour les développeurs et débogage USB activés, outil <code>adb</code> sur l'ordinateur) :
+
+<pre>
+adb push 60ANDROI /data/local/tmp/
+adb shell chmod 755 /data/local/tmp/60ANDROI
+adb shell /data/local/tmp/60ANDROI un deux
+</pre>
+
+<code>/data/local/tmp</code> est le répertoire où l'utilisateur <code>shell</code> d'Android peut écrire et exécuter ; un programme qui écrit des fichiers doit y être lancé (<code>adb shell "cd /data/local/tmp &amp;&amp; ./60ANDROI"</code>).
+
+<b>Fonctionnement.</b>
+
+<ul>
+<li><b>Même code que macOS ARM</b> : le générateur produit du code ARM 32 bits (comme <code>-CARM</code>), traduit lot par lot en A64 (<code>A64Flush</code>) ; le programme garde des adresses de 32 bits, déplacements dans une fenêtre de 4 Go dont la base est dans <code>x27</code>. L'amorce calcule <code>x27</code> par <code>ADR</code> : Android (comme le noyau Linux) place un PIE à une adresse tirée au hasard, le code n'en dépend pas. Le registre <code>x18</code>, réservé par Android, n'est jamais touché.</li>
+<li><b>Fichier</b> (<code>WriteAndroidElfFile</code>) : quatre en-têtes de programme, <code>PT_LOAD</code> R-X (en-tête et code), <code>PT_LOAD</code> RW (données, puis la pile, la zone des arguments et un tas de 64 Mo en <code>.bss</code>), <code>PT_DYNAMIC</code> (seulement <code>DT_FLAGS_1</code> = <code>DF_1_PIE</code> : un PIE statique, sans relogement, puisque tout passe par <code>x27</code>), <code>PT_GNU_STACK</code> ; segments alignés sur 16 Ko (valables avec les pages de 4 Ko et de 16 Ko des appareils récents) ; sections <code>.text</code>, <code>.dynamic</code>, <code>.data</code>, <code>.bss</code>, <code>.shstrtab</code>, <code>.dynstr</code> pour les outils.</li>
+<li><b>Appels système</b> : la couche ARL de <code>-CARM</code> (fonctions <code>Dos*</code> du runtime sur les appels de Linux) reçoit un bloc <code>ANL1_LINES</code> qui traduit les numéros de l'ARM 32 bits vers la <b>table générique</b> de Linux aarch64 : <code>openat</code>, <code>unlinkat</code>, <code>mkdirat</code>, <code>renameat</code>, <code>newfstatat</code> / <code>fstat</code> (structure <code>stat</code> de 128 octets convertie), <code>getdents64</code>, <code>dup3</code>, <code>wait4</code>, <code>clock_gettime</code>, <code>nanosleep</code>, <code>statfs</code>, <code>utimensat</code>, <code>execve</code> (tableaux de pointeurs de 64 bits construits), <code>mmap</code> pour le tas au-delà des 64 Mo. La routine <code>_A64_SVC</code> met le numéro dans <code>X8</code>, ajoute <code>x27</code> aux arguments qui sont des adresses (une table de masques par numéro), fait <code>SVC #0</code> et ramène le résultat de <code>mmap</code> dans la fenêtre.</li>
+<li><b>Unités</b> : Dos, Strings et Crt (séquences ANSI, mode caractère par <code>TCSETS</code>) ; refusés comme pour les autres cibles Unix : Graph, WinCrt, Printer, Overlay, les <code>External</code> de DLL d'OS/2, <code>Library</code>.</li>
+</ul>
+
+<b>Limites</b> : <b>aucun essai sur un vrai téléphone Android</b> (pas d'appareil pour les essais) ; le programme est pour <code>adb shell</code> ou une application de terminal, pas une application Android à icône (APK) ; pointeurs de 4 octets et 4 Go au plus, comme les autres cibles d'OS2PC.
+
+<b>Essais.</b>
+
+<ul>
+<li><b>Outils</b> : <code>file</code> (« ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), static-pie linked »), <code>readelf -h -l -S -d</code> sans avertissement (<code>FLAGS_1 PIE</code>), <code>llvm-objdump -d</code> (amorce et code A64 ; seule la table de masques de <code>_A64_SVC</code>, à la fin de <code>.text</code>, n'est pas du code).</li>
+<li><b>Sous Linux</b> : les exemples de Pascal Developer compilés par <code>-CANDROID64</code> et exécutés par <code>qemu-aarch64</code> (vrai processeur ARMv8 émulé, programme placé à une adresse haute tirée au hasard), comparés aux mêmes exemples compilés par <code>-CLINUX64</code> et exécutés nativement (mêmes entrées, arguments <code>un deux</code>) : 44 sorties identiques sur 53 ; les autres différences sont attendues (centièmes de seconde, minutages, nom du répertoire, programmes sans fin à la fin de l'entrée, adresse d'une erreur d'exécution, branches <code>{$IFDEF}</code>) ; six exemples (Graph, Presentation Manager, DLL d'OS/2) sont refusés de la même façon par les deux cibles. Un programme d'essai des fonctions système (MkDir, ChDir, GetDir, fichier typé, Seek, Truncate, Rename, Get/SetFTime, FindFirst, Erase, RmDir, DiskFree, New/Dispose, GetMem, Delay, GetEnv, <code>Exec('/bin/sh', ...)</code> et DosExitCode, Halt(3)) donne la même sortie que <code>-CLINUX64</code> ; 30 blocs de 4 Mo alloués par New (au-delà du tas de 64 Mo, donc par <code>mmap</code>) aussi. MACHORUN (avec les programmes ELF aarch64 de la demande 262) compilé par Free Pascal exécute les mêmes programmes : 45 sorties sur 53 identiques à celles de <code>qemu-aarch64</code>, le reste étant les écarts attendus (heure, boucles sans fin, variable <code>HOME</code>, ordre des entrées d'un répertoire) et <code>DiskFree</code>, que MACHORUN ne traduit pas (« espace libre inconnu ») ; dans le programme d'essai des fonctions système, <code>Exec</code> (<code>execve</code>) et <code>SetFTime</code> (<code>utimensat</code>) ne sont pas traduits non plus par MACHORUN (voir <a href="Compatibilité-et-virtualisation#programmes-macos-mach-o-64-bits-x86-64-et-arm64--couche-machorun-nouveau">MACHORUN</a>).</li>
+<li><b>OS2-Zero</b> (QEMU, <code>qemu-system-i386 -m 256</code>, CD de démonstration) : l'OS2PC.EXE du CD compile <code>C:\PASCAL\60ANDROI.PAS</code> en <code>D:\D60</code> (mêmes tailles de code et de données et même point d'entrée que l'OS2PC hôte, comme pour 11HANOI, 24BULLE, 31REELS et 34REPERT) ; <code>D:\D60 un deux</code> donne la sortie attendue et <code>%ERRORLEVEL%</code> = 2 (capture ci-dessus) ; 24BULLE et 31REELS donnent dans OS2-Zero exactement la sortie de <code>qemu-aarch64</code>. <code>BP /TEST</code> : 122 essais réussis, 0 échec (dont cinq pour Android : compilation, argument, nom, en-tête ELF aarch64 PIE, exécution par MACHORUN) ; <code>TURBO /TEST</code> : 65 réussis, 0 échec.</li>
 </ul>
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal

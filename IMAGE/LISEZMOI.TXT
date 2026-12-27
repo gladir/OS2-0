@@ -9779,6 +9779,32 @@ exemple de Pascal Developer : C:\PASCAL\59MACARM.PAS (59 exemples).
 Verifie par les outils de LLVM et execute par MACHORUN et par un banc
 d'essai sous Linux (qemu-aarch64) ; pas d'essai sur un vrai Mac.
 
+OS2PC : cible Android ARM64 (nouveau, demandes 264 et 259)
+----------------------------------------------------------
+OS2PC -CANDROID64 (aussi -CANDROIDARM64, -CAARCH64 et -CLINUXARM64,
+demande 264) produit un executable ELF 64 bits aarch64 pour Android (et
+Linux ARM64) en mode console : lie statiquement, independant de la
+position (PIE, comme l'exige Android), sans extension. Le code est celui
+de -CMACOSARM64 (ARM 32 bits traduit en A64, fenetre de 4 Go basee sur
+le registre x27) ; les appels systeme sont ceux de Linux (SVC #0, numero
+dans X8). Symboles LINUX, ANDROID, UNIX, CPUAARCH64, CPUARM64, CPU64.
+Sur un telephone (debogage USB actif, outil adb sur l'ordinateur) :
+  adb push 60ANDROI /data/local/tmp/
+  adb shell chmod 755 /data/local/tmp/60ANDROI
+  adb shell /data/local/tmp/60ANDROI un deux
+Dans OS2-Zero, le noyau confie un ELF aarch64 a MACHORUN.EXE, dont le
+processeur AArch64 execute aussi les programmes Linux ARM64 :
+  OS2PC -CANDROID64 C:\PASCAL\60ANDROI.PAS D:\D60
+  D:\D60 un deux                            (code de sortie 2)
+Boreal Pascal (demande 259), Zero Turbo Pascal et Pascal Developer :
+Compiler, Cible, Android ARM64 ; Ctrl+F9 fait executer le programme par
+MACHORUN.EXE (sans lui, un message dit de le copier sur l'appareil par
+adb push). Nouvel exemple de Pascal Developer : C:\PASCAL\60ANDROI.PAS
+(60 exemples). Verifie par readelf et llvm-objdump, execute sous Linux
+par qemu-aarch64 (sorties identiques a celles de -CLINUX64 sur les
+exemples) et dans OS2-Zero par MACHORUN ; pas d'essai sur un vrai
+telephone Android, faute d'appareil.
+
 Pascal Developer : choix de la cible (nouveau, demande 243)
 -----------------------------------------------------------
 Menu Compiler, Cible... : une boite a boutons radio choisit le programme
