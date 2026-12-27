@@ -460,7 +460,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>WINTER.PAS</b></td>
-			<td>Ce jeu, Les jeux d'hiver (dossier Jeux), est une compétition de sports d'hiver de 1 à 8 joueurs en 12 épreuves (patinage de vitesse 500 m et 1500 m, saut à ski au grand tremplin, biathlon, bobsleigh à deux, luge, patinage artistique, ski acrobatique, slalom géant, combiné nordique, curling, snowboard en half-pipe), avec cérémonies d'ouverture et de clôture, choix du pays parmi 25 drapeaux, notes des juges, podiums, tableau des médailles et records du monde enregistrés dans <code>WINTER.INI</code>.</td>
+			<td>Ce jeu, Les jeux d'hiver (dossier Jeux), est une compétition de sports d'hiver de 1 à 8 joueurs en 12 épreuves (patinage de vitesse 500 m et 1500 m, saut à ski au grand tremplin, biathlon, bobsleigh à deux, luge, patinage artistique, ski acrobatique, slalom géant, combiné nordique, curling, snowboard en half-pipe), avec cérémonies d'ouverture et de clôture, choix du pays parmi 25 drapeaux, notes des juges, podiums, tableau des médailles et records du monde enregistrés dans <code>WINTER.INI</code>. Mode Démonstration (Partie → Démonstration, <code>/AUTO</code>, demande 313) : l'ordinateur enchaîne les épreuves en boucle ; la compétition du joueur est mise de côté puis reprise, records et statistiques intacts.</td>
 		</tr>
 		<tr>
 			<td><b>VIVEO.PAS</b></td>
