@@ -10534,3 +10534,17 @@ L'editeur en mode texte EDIT (plein ecran et fenetre OS/2) recoit :
 Dans une fenetre OS/2, PMVIOP.DLL remet maintenant Alt+Maj+fleches et
 Ctrl+Maj+Haut/Bas au programme (Maj+fleches seul reste a l'historique
 de la fenetre).
+
+Lorenzo : le souterrain du monde 1-1 (314)
+------------------------------------------
+Au monde 1-1 de Lorenzo, Bas sur le premier tuyau fait descendre
+Lorenzo dans un grand souterrain de 4 ecrans de profondeur (18 colonnes
+sur 44 rangees, decor de la grotte) : onze poutrelles en zigzag (on
+descend par les passages, on remonte en sautant a travers les
+poutrelles), 189 pieces posees, 10 blocs a objets (pieces multiples,
+vie, champignon dore, etoile, cles de plombier) et un tresor au fond.
+Aucun ennemi, aucun trou, aucune lave, et le TEMPS est arrete tant que
+Lorenzo est en bas. La camera suit Lorenzo en hauteur (defilement
+vertical). Le tuyau du fond ramene Lorenzo a la surface : il ressort
+par le deuxieme tuyau. LORENZO /TEST : 46 essais (entree, descente
+complete et sortie comprises).
