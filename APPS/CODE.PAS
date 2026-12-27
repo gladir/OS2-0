@@ -19310,7 +19310,11 @@ End;
 
 { widget Rechercher }
 Function KeyFind(W, Fl, Vk, KCh : LongInt) : Boolean;
-Var Sh, Al, Ct, Chg : Boolean; L1, C1, L2, C2 : LongInt; C : Char;
+{ Ln2 (et non L2) : une variable locale L2 cachait la fonction L2(Fr, En) ;
+  OS2PC sautait sans message la parenthese et le mot Else qui suivaient, si
+  bien que les deux If suivants s executaient aussi apres Tout remplacer
+  (le message et la recherche suivante ecrasaient le compte). }
+Var Sh, Al, Ct, Chg : Boolean; L1, C1, Ln2, C2 : LongInt; C : Char;
 Begin
   KeyFind := True;
   Sh := (Fl And KC_SHIFT) <> 0;
@@ -19373,7 +19377,7 @@ Begin
       { recherche incrementale depuis le debut de la selection }
       If HasSel(W) Then
       Begin
-        SelRange(W, L1, C1, L2, C2);
+        SelRange(W, L1, C1, Ln2, C2);
         CurTo(W, C1, L1, False);
       End;
       If FindStr <> '' Then If FindNextIn(W, False) Then ;
