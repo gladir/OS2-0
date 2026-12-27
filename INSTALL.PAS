@@ -8919,7 +8919,9 @@ Begin
     (Configuration des unites, dossier Configuration du systeme, demande
     165 : pilotes installes par leurs profils .DDP), dont les exemples
     C:\DDINSTAL (profils et pilotes) sont copies comme tous les
-    repertoires d'exemples (AddFiles) }
+    repertoires d'exemples (AddFiles) ; et HTOP.EXE (demande 273 :
+    visualiseur des processus en mode texte, plein ecran, fenetre OS/2
+    et SSH), une commande du systeme comme MEM }
   { CARTOGRA.PAK (cartes de Cartographium) n'est pas recopie : il est
     deplie dans C:\CARTOGRA (etape CS_PAK, PakStep) }
   If (U = 'CONFIG.SYS') Or (U = 'OS2BOOT') Or (U = 'INSTALL.EXE') Or (U = 'CARTOGRA.PAK') Then Wanted := False

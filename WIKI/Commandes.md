@@ -71,6 +71,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 	<tr><td><b>GREP</b></td><td>Cette commande cherche des motifs (expressions régulières de base ou étendues, chaînes fixes) dans des fichiers ou dans l'entrée standard, comme <code>grep</code> d'Unix : portage de la commande GREP de Linux-0 (<code>-i -v -w -x -n -c -l -L -o -r -E -F -e -f -A -B -C -m</code>, <code>--include</code>, <code>--exclude</code>, et <code>/I /V /N /C</code>) ; jokers développés par GREP lui-même, à droite d'un tube (<code>DIR | GREP -i "\.exe$"</code>) ou après <code>&lt;</code>.</td></tr>
 	<tr><td><b>HC</b></td><td>Compilateur d'aide WinHelp 3.x (clone du Microsoft Help Compiler), porté de HC.PAS du dépôt DEV-COOLS (nouveau, demande 272) : projet <code>.HPJ</code> + sources <code>.RTF</code> → fichier <code>.HLP</code> (|SYSTEM, |TOPIC compressé, |CONTEXT, |CTXOMAP, |TTLBTREE) ; <code>HC /DUMP fichier.HLP</code> vérifie un fichier d'aide ; exemples dans <code>C:\HC</code> ; voir <a href="Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas">HC et RC</a>.</td></tr>
 	<tr><td><b>HOST</b></td><td>Adresse IP d'un nom (DNS, TCPIP32.DLL).</td></tr>
+	<tr><td><b>HTOP</b></td><td>Visualiseur interactif des processus, à la manière de <code>htop</code> (demande 273) : jauges du processeur, de la mémoire et de l'échange, tâches, charge moyenne, durée de marche, liste triable des processus (PID, utilisateur, priorité, mémoire, processeur, temps), arbre, recherche, filtre, signal (arrêt), priorité ; en plein écran, dans une fenêtre OS/2 et dans un terminal SSH. Voir <a href="#commande-htop--processus-en-direct-façon-htop-htoppas-nouveau-demande-273">Commande HTOP</a>.</td></tr>
 	<tr><td><b>IFCONFIG</b></td><td>État et configuration de l'interface réseau lan0 (TCPIP32.DLL).</td></tr>
 	<tr><td><b>IPCONFIG</b></td><td>Cette commande affiche la configuration IP de l'ordinateur, comme IPCONFIG de Windows : adresse, masque et passerelle de lan0 ; <code>/ALL</code> ajoute le nom de l'hôte, la carte, l'adresse physique, le DHCP (serveur, bail) et le DNS ; <code>/RENEW</code> refait la demande DHCP. Elle est portée de Pasdows 95 : IPHLPAPI y est remplacé par TCPIP32.DLL (TCPIPINFO). <code>/RENEW</code> affiche chaque étape du DHCP pendant la demande (TCPIPDHCPLOG) et un diagnostic en cas d'échec.</td></tr>
 	<tr><td><b>JOIN</b></td><td>Cette commande permet de créer une unité de disque virtuelle dont la racine est un répertoire (<code>JOIN X: C:\JEUX</code>) et de la retirer (<code>JOIN X: /D</code>) ; sans paramètre, elle affiche les unités virtuelles. Le noyau traduit les chemins (KrnTaskCtl 94/95) pour tous les programmes OS/2 et les sessions DOS.</td></tr>
@@ -171,6 +172,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 - [Programmes Linux (ELF) dans CMD.EXE et Bash (nouveau, demande 230)](#programmes-linux-elf-dans-cmdexe-et-bash-nouveau-demande-230)
 - [Programmes macOS (Mach-O) dans CMD.EXE et Bash (nouveau, demande 240)](#programmes-macos-mach-o-dans-cmdexe-et-bash-nouveau-demande-240)
 - [Commande SASS : compilateur SCSS vers CSS (SASS.PAS)](#commande-sass--compilateur-scss-vers-css-sasspas)
+- [Commande HTOP : processus en direct, façon htop (HTOP.PAS, nouveau, demande 273)](#commande-htop--processus-en-direct-façon-htop-htoppas-nouveau-demande-273)
 
 ## Commande CHKDSK : vérification et correction des disques (CHKDSK.PAS)
 
@@ -1206,6 +1208,8 @@ Essayé dans OS2-Zero (QEMU, fenêtre OS/2) : HELP montre les deux listes page p
 
 <b>Nouveau (demande 250).</b> WEBSRV (Serveur Web) est dans la liste des commandes externes : <code>HELP WEBSRV</code> affiche l'aide de <code>WEBSRV /?</code> (voir [Serveurs](Serveurs#ligne-de-commande--websrv--nouveau-demande-250)).
 
+<b>Nouveau (demande 273).</b> La liste des commandes externes de HELP contient <b>HTOP</b> (« Processus, processeur et mémoire en direct (façon htop ; SSH) ») ; <code>HELP HTOP</code> et <code>VIEW CMDREF HTOP</code> (page HTOP de la Référence des commandes) décrivent la commande.
+
 ## %VARIABLE% à l'invite de CMD.EXE et avec CMD /C (nouveau)
 
 CMD.EXE remplace maintenant les <code>%VARIABLE%</code> d'une ligne tapée à l'invite ou donnée par <code>CMD /C</code>, comme le CMD.EXE d'OS/2 et de Windows (avant, seulement dans les fichiers de commandes). <code>ECHO %PATH%</code> ou <code>SET PATH=%PATH%;D:\OUTILS</code> marchent donc à l'invite. Une variable absente ou vide reste écrite telle quelle, et <code>%%</code> et <code>%0</code> à <code>%9</code> ne sont pas touchés (ils ne servent que dans les fichiers de commandes et dans FOR). Les scripts de npm de style Windows (<code>"hello": "echo %npm_package_name%"</code>) passent par <code>CMD /C</code> et voient ainsi leurs valeurs.
@@ -2039,3 +2043,80 @@ Essais :
 <i>Référence des commandes : page SASS (<code>VIEW CMDREF SASS</code>).</i>
 
 Limites : pas de syntaxe indentée (`.sass`) ; `@use` et `@forward` se comportent comme `@import` (pas d'espaces de noms ni de `with`) ; pas de fusion des `@media` imbriqués ni d'arithmétique des couleurs (`#111 + #222`) ; une valeur ou un sélecteur fait au plus 255 caractères (chaînes de Turbo Pascal) ; avec la sortie `-`, les messages se mêlent au CSS à l'écran.
+
+## Commande HTOP : processus en direct, façon htop (HTOP.PAS, nouveau, demande 273)
+
+<b>HTOP</b> est un visualiseur interactif des processus à la manière de <code>htop</code> de Linux, écrit en un seul fichier Pascal (<a href="https://github.com/gladir/OS2-0/blob/main/HTOP.PAS">HTOP.PAS</a>, compilé par OS2PC). Il a été fait d'abord pour être utilisé dans une <b>session SSH</b> (<a href="Serveurs">SSHSRV</a>), mais il marche aussi en plein écran, dans une fenêtre OS/2 du bureau et sur la console série (COM1). L'écran reprend celui de htop : jauges en haut, en-tête des colonnes noir sur vert, ligne choisie en cyan, barre des touches F1 à F10 en bas ; les libellés sont en français.
+
+<img width="640" height="480" alt="HTOP dans un terminal SSH : jauges, liste des processus, barre des touches" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HTOP_SSH.png" />
+
+<i>HTOP dans une session SSH (client paramiko, terminal de 80 × 25) : les deux CMD.EXE et le HTOP de l'utilisateur « essai » sont en bas de la liste.</i>
+
+<img width="640" height="480" alt="HTOP en vue arborescente dans un terminal SSH" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HTOP_SSH_ARBRE.png" />
+
+<i>F5 : vue arborescente (OS2KRNL, puis PMSHELL et ses enfants ; SSHSRV, puis le CMD.EXE de la session SSH et HTOP).</i>
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HTOP_SSH_SIGNAL.png" width="400" alt="HTOP : panneau des signaux (F9)"><br><i>F9 ou k : le panneau des signaux, à gauche de la liste</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HTOP_SSH_CHERCHE.png" width="400" alt="HTOP : recherche (F3 ou /)"><br><i>F3 ou / : recherche « CMD » (la ligne trouvée est choisie)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HTOP_SSH_CONFIG.png" width="400" alt="HTOP : configuration (F2)"><br><i>F2 : configuration (jauges, affichage, couleurs, colonnes), gardée dans C:\HTOP.CFG</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HTOP_TRI.png" width="400" alt="HTOP en plein écran : panneau Trier par"><br><i>F6 (plein écran) : le panneau « Trier par », 15 colonnes</i></td>
+	</tr>
+</table>
+
+Les images de la session SSH sont le rendu, par un émulateur de terminal (pyte), du flux reçu par le client SSH depuis OS2-Zero dans QEMU ; les images en plein écran et en fenêtre OS/2 sont des captures de l'écran de QEMU (<code>screendump</code>).
+
+<img width="720" height="400" alt="HTOP dans une session OS/2 plein écran" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HTOP_PLEINECRAN.png" />
+
+<i>Session OS/2 plein écran (lancé par STARTUP.CMD) : même écran, rendu par VIOCALLS.</i>
+
+<img width="640" height="480" alt="HTOP dans une fenêtre OS/2 du bureau" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HTOP_FENETRE.png" />
+
+<i>Fenêtre OS/2 du bureau (PMVIOP) : <code>a:\htop</code>.</i>
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HTOP_FENETRE_ARBRE.png" width="400" alt="HTOP en vue arborescente dans une fenêtre OS/2"><br><i>Fenêtre OS/2 : touche t, la vue arborescente</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HTOP_AIDE.png" width="400" alt="HTOP : écran d'aide"><br><i>F1 ou h : l'aide (légende des jauges, toutes les touches)</i></td>
+	</tr>
+</table>
+
+<b>Ce qui est affiché</b>
+<ul>
+	<li><b>Jauges</b> : processeur (« 1 », programmes en vert et noyau en rouge, pourcentage), mémoire (« Mem » : utilisée en vert, tas du noyau en bleu, fichiers en mémoire en jaune ; utilisée/totale), échange (« Éch » : toujours 0K/0K, OS2-Zero n'a pas de fichier d'échange) ; à droite : « Tâches: N, M fils; R en cours », « Charge moyenne: » (1, 5 et 15 minutes) et « En marche depuis: ». Une horloge peut s'ajouter (F2, Jauges).</li>
+	<li><b>Colonnes</b> (15) : PID, PPID, USER, PRI, NI, VIRT, RES, SHR, S, CPU%, MEM%, TIME+, NLWP (nombre de fils), SESN (session), Commande ; PPID, NLWP et SESN sont cachées au départ (F2, Colonnes). Comme dans htop, les milliers de VIRT et RES sont en cyan, au-delà de 100 Mo l'unité est M, les heures de TIME+ sont en cyan, les valeurs nulles sont grisées et la commande montre le nom du programme en évidence dans son chemin.</li>
+	<li><b>OS2KRNL</b> (PID 0, utilisateur <i>system</i>) représente le noyau : son temps est celui que le noyau passe hors des processus ; K le cache ou le montre.</li>
+	<li><b>USER</b> : l'utilisateur SSH pour les processus d'une session SSH (lu dans le titre « SSH utilisateur (adresse) » que SSHSRV donne à la session), <i>root</i> pour les autres. <b>PRI/NI</b> : la classe de priorité OS/2 du processus traduite en valeur nice (temps libre 19, normale 0, serveur de premier plan -10, temps critique -20 ; PRI = 20 + NI).</li>
+</ul>
+
+<b>Touches</b> (les mêmes que htop quand la fonction existe)
+<table>
+	<tr><th>Touche</th><th>Effet</th></tr>
+	<tr><td>Flèches, Pg.préc, Pg.suiv, Début, Fin</td><td>choisir un processus ; Gauche et Droite font défiler horizontalement</td></tr>
+	<tr><td>F1, h, ?</td><td>aide</td></tr>
+	<tr><td>F2, S, C</td><td>configuration : jauges, affichage (arbre, noyau, chemin complet, nom en évidence, jauges cachées, délai), couleurs (htop ou monochrome), colonnes ; F10 la garde dans <code>C:\HTOP.CFG</code> (ou <code>D:\HTOP.CFG</code> si C: est en lecture seule), relue au démarrage</td></tr>
+	<tr><td>F3, /</td><td>chercher dans les noms (F3 : suivant, Maj+F3 : précédent)</td></tr>
+	<tr><td>F4, \</td><td>filtrer : seulement les processus dont le nom contient le texte</td></tr>
+	<tr><td>F5, t</td><td>vue arborescente ou liste ; + et - déplient et replient une branche</td></tr>
+	<tr><td>F6, &lt; &gt;</td><td>panneau « Trier par » ; P (CPU%), M (MEM%), T (TIME+), N (PID) ; I inverse l'ordre</td></tr>
+	<tr><td>F7, ] et F8, [</td><td>priorité : plus prioritaire (nice -) ou moins prioritaire (nice +), dans l'ordre temps libre, normale, serveur de premier plan, temps critique</td></tr>
+	<tr><td>F9, k</td><td>panneau des signaux : 15 SIGTERM, 9 SIGKILL, 1 SIGHUP, 2 SIGINT, 3 SIGQUIT ; tous arrêtent le processus (<code>DosKillProcess</code>), sur la ligne choisie ou sur les processus marqués</td></tr>
+	<tr><td>Espace, c, U</td><td>marquer un processus, marquer avec ses enfants, tout démarquer</td></tr>
+	<tr><td>u</td><td>panneau des utilisateurs : seulement les processus de l'un d'eux</td></tr>
+	<tr><td>0 à 9</td><td>aller au PID tapé</td></tr>
+	<tr><td>p, K, Z, #, Ctrl+L</td><td>chemin complet ou nom, noyau montré ou caché, pause (« EN PAUSE »), jauges cachées, redessiner</td></tr>
+	<tr><td>F10, q</td><td>quitter (l'écran d'avant revient)</td></tr>
+</table>
+
+<b>Options</b> : <code>HTOP [-d délai] [-s colonne] [-u [utilisateur]] [-p pid[,pid...]] [-t] [-C] [-F filtre] [--readonly] [-h] [-v] [/TEST]</code>. <code>-d</code> est en dixièmes de seconde (15 = 1,5 s, comme htop) ; <code>-s</code> prend les noms de htop (PID, PERCENT_CPU, PERCENT_MEM, TIME, M_RESIDENT...) ou ceux des colonnes, <code>-s help</code> les liste ; <code>-u</code> sans nom prend l'utilisateur de la session ; <code>-C</code> ou <code>--no-color</code> est monochrome ; <code>--readonly</code> interdit signaux et priorité ; les formes longues (<code>--delay=20</code>, <code>--sort-key=PID</code>, <code>--tree</code>, <code>--pid=</code>, <code>--user=</code>, <code>--filter=</code>, <code>--help</code>, <code>--version</code>) et <code>/?</code> sont acceptées. <code>/TEST</code> fait deux mesures, écrit l'écran rendu en texte (80 × 25), un résumé et huit essais (HTOP dans la liste, barre des touches, tri par PID, arbre, filtre, recherche, tri par processeur, priorité).
+
+<b>Écran.</b> Dans un terminal SSH ou sur la console série (<code>KrnSesCtl</code> 30), HTOP écrit des séquences ANSI (écran alterne, curseur caché, couleurs ; seules les cellules changées sont réécrites) ; le noyau les passe au client en UTF-8. Le client SSH ne transmet pas sa taille à la session : HTOP prend 80 × 25, ou les variables <code>COLUMNS</code> et <code>LINES</code> (<code>SET COLUMNS=100</code>, <code>SET LINES=40</code> avant <code>HTOP</code> pour un terminal plus grand ; jusqu'à 200 × 100). En plein écran et en fenêtre OS/2, HTOP écrit ses cellules par <code>VioWrtCellStr</code>, prend la taille de <code>VioGetMode</code> et rend l'écran d'avant en quittant. Le délai est découpé en attentes de 10 ms (<code>DosSleep</code>) : une touche est prise tout de suite.
+
+<b>D'où viennent les valeurs.</b> <code>KrnTaskCtl</code> 34 (tops depuis le démarrage, tops de repos, du noyau et des appels système, mémoire totale et libre, tas du noyau, fichiers en mémoire, tâches) et 35 (pour chacun des 64 processus : PID, parent, fils, tops du processeur, mémoire, session, taille de l'image, nom, chemin et, nouveau, classe de priorité), <code>KrnSesCtl</code> 7 (titre de la session). CPU% est la part des tops du processus entre deux mesures ; MEM% sa mémoire sur la mémoire totale ; la charge moyenne est calculée par HTOP (moyennes glissantes exponentielles sur 1, 5 et 15 minutes de l'occupation du processeur), parce qu'OS2-Zero n'a pas de file de processus prêts comme Linux. La priorité est changée par <code>KrnTaskCtl</code> 38 (nouveau, voir <a href="Amorce-et-noyau#htop--classe-de-priorité-dans-krntaskctl-35-et-krntaskctl-38-nouveau-demande-273">Amorce et noyau</a>).
+
+<b>Ce qui n'est pas repris de htop</b>, faute d'équivalent dans OS2-Zero : la liste des fils un par un (NLWP en donne le nombre), lsof, strace, l'environnement d'un processus, l'affinité et la priorité d'E/S, les signaux autres que l'arrêt (STOP, CONT, USR1...), les arguments de la ligne de commande des processus (le noyau ne garde que le chemin du programme), la mémoire partagée (SHR vaut 0), l'échange (0K/0K), un processeur par jauge (un seul processeur), la souris et la taille du terminal SSH lue automatiquement (un rapport de position <code>ESC[r;cR</code> serait pris pour F3 par le noyau). VIRT est une estimation (fenêtre de 4 Mo d'un processus ou mémoire résidente) et l'état S n'a que R (a eu du processeur pendant la dernière mesure) et S.
+
+<b>Essais (QEMU, demande 273).</b> Console série : <code>HTOP /TEST</code> (« Essais : 8/8 réussis », écran rendu juste), <code>HTOP -h</code>, <code>-v</code>, <code>-s help</code>, <code>-t</code>, options inconnues ou sans valeur (message d'erreur). Session SSH (SSHSRV, client paramiko 80 × 25 et 100 × 40) : écran en couleurs, flèches, F1, F2 (configuration gardée dans C:\HTOP.CFG), F3 et / (« LAUNCH », « CMD »), F4 (« cmd » : trois CMD.EXE), F5 et t, + et -, F6 (tri par PID), P, M, T, I, F7 (NI -10, PRI 10), F8 (NI 19, PRI 39), F9 puis Entrée (le CMD.EXE de la console série est arrêté, Tâches passe de 7 à 6), k puis Échap, u (root), Espace, U, Gauche, Droite, Z, q (l'invite d'avant revient), <code>-C --readonly</code> (monochrome ; F9 et F7 refusés avec un message), <code>-p 2,18 -u root</code>. Plein écran (lancé par STARTUP.CMD, amené au premier plan par Alt+Échap) : couleurs, F1, F6. Fenêtre OS/2 du bureau : couleurs, vue arborescente (traits de l'arbre dessinés par la police de PM).

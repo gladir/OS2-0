@@ -2364,6 +2364,54 @@ HOST www.gladir.com
 :exmp.
 :p.Tapez :hp2.HOST (sans param&eg.tre):ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_PING.PING:elink., :link reftype=hd refid=C_IPCONFIG.IPCONFIG:elink..
+:h2 res=3790 id=C_HTOP.HTOP
+:i1.HTOP
+:i1.processus
+:i1.htop
+:i1.priorit&ea.
+:p.:hp2.HTOP:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+HTOP [-d d&ea.lai] [-s colonne] [-u [utilisateur]] [-p pid[,pid...]]
+     [-t] [-C] [-F filtre] [--readonly]
+HTOP -h | -v | /TEST
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2.-d d&ea.lai:ehp2.
+:pd.temps entre deux mesures, en dixi&eg.mes de seconde (15 &colon. 1,5 s)
+:pt.:hp2.-s colonne:ehp2.
+:pd.colonne du tri &colon. PID, PPID, USER, PRIORITY, NICE, M_VIRT, M_RESIDENT, M_SHARE, STATE, PERCENT_CPU, PERCENT_MEM, TIME, NLWP, SESSION, COMM (ou CPU%, MEM%, TIME+...)
+:pt.:hp2.-u [nom]:ehp2.
+:pd.seulement les processus de cet utilisateur (sans nom &colon. celui de la session)
+:pt.:hp2.-p pid,...:ehp2.
+:pd.seulement ces processus
+:pt.:hp2.-t:ehp2.
+:pd.vue arborescente (parent et enfants)
+:pt.:hp2.-C:ehp2.
+:pd.monochrome (--no-color)
+:pt.:hp2.-F texte:ehp2.
+:pd.filtre sur le nom du programme
+:pt.:hp2.--readonly:ehp2.
+:pd.ni signal, ni changement de priorit&ea.
+:pt.:hp2./TEST:ehp2.
+:pd.une mesure, l'&ea.cran rendu en texte sur la sortie et des essais (console s&ea.rie)
+:pt.:hp2.-h, /?:ehp2.
+:pd.aide ; :hp2.-v:ehp2. version
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Visualiseur interactif des processus en mode texte, &ag. la fa&cc.on de htop (Linux) &colon. en haut une jauge du processeur (vert les programmes, rouge le noyau), de la m&ea.moire et de l'&ea.change, le nombre de t&ac.ches et de fils, la charge moyenne (1, 5 et 15 minutes) et le temps depuis le d&ea.marrage ; puis la liste des processus (PID, USER, PRI, NI, VIRT, RES, SHR, S, CPU%, MEM%, TIME+, Commande), rafra&ic.chie toutes les 1,5 s.
+:p.HTOP fonctionne en session plein &ea.cran, dans une fen&ec.tre OS/2 et dans un terminal SSH (Serveur SSH) ou sur la console s&ea.rie COM1 &colon. il y &ea.crit l'&ea.cran en s&ea.quences ANSI. La taille d'un terminal se donne par les variables COLUMNS et LINES (80 x 25 par d&ea.faut).
+:p.Touches &colon. fl&eg.ches, Pg.pr&ea.c., Pg.suiv., D&ea.but, Fin choisir un processus ; F1 aide ; F2 configuration (gard&ea.e dans C&colon.\HTOP.CFG) ; F3 ou / chercher ; F4 ou \ filtrer ; F5 ou t arbre ; F6 trier (P, M, T, N, I) ; F7 et F8 priorit&ea. (Nice - et Nice +) ; F9 ou k envoyer un signal (le processus est arr&ec.t&ea.) ; Espace marquer ; u utilisateur ; K noyau ; Z pause ; F10 ou q quitter.
+:p.OS2-Zero n'a pas d'utilisateurs Unix ni de fichier d'&ea.change &colon. USER est l'utilisateur SSH (sessions du Serveur SSH), system (noyau) ou root ; l'&ea.change vaut 0 ; NI est la classe de priorit&ea. d'OS/2 (temps libre 19, normale 0, serveur de premier plan -10, temps critique -20).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+HTOP
+HTOP -t -d 30
+HTOP -s PERCENT_MEM -u essai
+:exmp.
+:p.Tapez :hp2.HTOP -h:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_MEM.MEM:elink., :link reftype=hd refid=C_HOST.HOST:elink..
 :h2 res=173 id=C_IFCONFIG.IFCONFIG
 :i1.IFCONFIG
 :i1.interface r&ea.seau

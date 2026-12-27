@@ -776,6 +776,29 @@ DLL, blocs de la zone des processus, zones libres, un module ; avec
 une session DOS ouverte, ses blocs (MCB). MEM est aussi une commande
 de COMMAND.COM.
 
+HTOP
+----
+HTOP (demande 273) est un visualiseur interactif des processus a la
+maniere de htop, fait d'abord pour une session SSH (SSHSRV), mais qui
+marche aussi en plein ecran, dans une fenetre OS/2 et sur la console
+serie. En haut : jauges du processeur (programmes et noyau), de la
+memoire et de l'echange (toujours 0K/0K), taches, charge moyenne et
+duree de marche ; puis la liste des processus (PID, PPID, USER, PRI,
+NI, VIRT, RES, SHR, S, CPU%, MEM%, TIME+, NLWP, SESN, Commande), avec
+OS2KRNL (PID 0) pour le noyau ; en bas, la barre des touches.
+Touches : F1/h aide, F2 configuration (gardee dans C:\HTOP.CFG), F3 /
+chercher, F4 \ filtrer, F5 t arbre, F6 trier (P M T N, I inverse),
+F7 F8 priorite (classe OS/2 traduite en nice), F9 k signal (arret du
+processus), Espace marquer, u utilisateur, K noyau, Z pause, F10 q
+quitter. Dans un terminal SSH, la taille est 80 x 25, ou les variables
+COLUMNS et LINES (SET COLUMNS=100, SET LINES=40).
+  HTOP [-d dixiemes] [-s colonne] [-u [nom]] [-p pid,...] [-t] [-C]
+       [-F filtre] [--readonly] [-h] [-v] [/TEST]
+Non repris de htop (pas d'equivalent dans OS2-Zero) : fils un par un,
+lsof, strace, environnement, affinite, priorite d'E/S, signaux autres
+que l'arret, arguments des processus, memoire partagee, souris.
+Voir la page Commandes du wiki (Commande HTOP).
+
 MODE
 ----
 MODE (ou MODE /STATUS) affiche l'etat de CON, COM1 a COM4 et LPT1 a

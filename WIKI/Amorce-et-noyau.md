@@ -21,6 +21,7 @@ Le démarrage d'OS2-Zero se fait en trois fichiers, comme sous OS/2 : **OS2BOOT*
 - [Clavier : Verr num au démarrage et pavé numérique dans Presentation Manager (corrigé, demande 244)](#clavier--verr-num-au-démarrage-et-pavé-numérique-dans-presentation-manager-corrigé-demande-244)
 - [Terminaux : écran des programmes VIO et touches Alt, KrnSesCtl 31 et 32 (nouveau, demande 249)](#terminaux--écran-des-programmes-vio-et-touches-alt-krnsesctl-31-et-32-nouveau-demande-249)
 - [Terminaux : taille de l'écran, souris, « ≡ » et curseur, KrnSesCtl 33 à 36 (nouveau, demande 258)](#terminaux--taille-de-lécran-souris----et-curseur-krnsesctl-33-à-36-nouveau-demande-258)
+- [HTOP : classe de priorité dans KrnTaskCtl 35 et KrnTaskCtl 38 (nouveau, demande 273)](#htop--classe-de-priorité-dans-krntaskctl-35-et-krntaskctl-38-nouveau-demande-273)
 
 ## Noyau OS/2 32 bits et CD-ROM amorçable
 
@@ -247,3 +248,12 @@ Essais et limites : [Serveur SSH](Serveurs#outils-réseau--serveur-ssh-appssshsr
 	<li>Curseur à la sortie de l'écran secondaire : <code>TermMirror</code> garde le curseur de la console à l'entrée (<code>TmSvRow</code>, <code>TmSvCol</code>), <code>TmAltStop</code> le remet à la sortie (avec <code>ESC[?1049l</code>), puis applique une taille en attente. <code>TmProcEnd</code>, appelé par <code>KillCurrentProcess</code>, le fait dès la fin du programme. Dans l'écran secondaire, <code>SerMove</code> place le curseur en position absolue.</li>
 </ul>
 Essais : [Serveur SSH](Serveurs#outils-réseau--serveur-ssh-appssshsrvpas).
+
+## HTOP : classe de priorité dans KrnTaskCtl 35 et KrnTaskCtl 38 (nouveau, demande 273)
+
+Pour les colonnes PRI et NI et les touches F7/F8 de la commande <a href="Commandes#commande-htop--processus-en-direct-façon-htop-htoppas-nouveau-demande-273">HTOP</a>, le noyau a reçu deux petits ajouts dans <code>KrnTaskCtl</code> (partie des processus) :
+<ul>
+	<li><b>KrnTaskCtl 35</b> (description d'un processus dans un tampon de 256 octets) écrit maintenant aussi, à l'octet <b>224</b> du tampon, la classe de priorité du processus (<code>PrioCls</code> : 1 temps libre, 2 normale, 3 temps critique, 4 serveur de premier plan). Les champs existants ne changent pas : les programmes qui lisent ce tampon (TASKMGR, MEM, PSTAT...) ne sont pas touchés.</li>
+	<li><b>KrnTaskCtl 38</b> (nouveau) : P1 = PID (numéro de série du processus), P2 = nouvelle classe (1 à 4) ou 0 pour seulement la lire. Rend la classe en vigueur, ou -1 si le processus n'existe pas ou ne s'exécute plus. C'est le même champ que <code>KrnTaskCtl</code> 36 (classe du processus appelant, utilisé par <code>DosSetPriority</code>), mais pour un autre processus. L'ordonnanceur ne traite à part que la classe temps libre (tranche de 10 ms au lieu de 30, puis une tranche passée) ; les autres classes sont gardées et affichées.</li>
+</ul>
+La copie de la priorité que DOSCALLS garde pour chaque processus (lue par <code>DosGetPrty</code> dans le processus lui-même) n'est pas mise à jour par KrnTaskCtl 38 : un programme dont HTOP change la priorité continue de lire l'ancienne valeur par DosGetPrty, alors que le noyau applique la nouvelle. L'architecture ne change pas (aucun schéma d'ARCHITEC à modifier).
