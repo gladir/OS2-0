@@ -10306,3 +10306,26 @@ Modes de mesure (sans fenetre, resultats sur COM1, graine 12345 sauf
   WINTER /BENCH[:n]    ceremonie et 12 epreuves, n pas chacune (150)
   VOITURE /BENCH:n     n images, l'ordinateur au volant
                        (VOITURE /BENCH seul : cadence dans la fenetre)
+
+CMD.EXE : commandes DESCRIBE, COLOR, BEEP et CTTY de 4DOS (demandes 294 a 297)
+-------------------------------------------------------------------------------
+Quatre commandes internes de plus dans CMD.EXE, en plein ecran, dans une
+fenetre OS/2, sur la console serie et en SSH (HELP commande, VIEW CMDREF
+commande) :
+  DESCRIBE fichier ["description"] ...   description d'un ou de plusieurs
+      fichiers (jokers acceptes), gardee dans le fichier cache DESCRIPT.ION
+      du repertoire ; sans description, elle est demandee (ligne d'edition
+      avec l'ancienne ; vide : supprimee). DIR l'affiche a droite de la
+      date (DIR /A montre aussi DESCRIPT.ION) ; COPY, REN et DEL la font
+      suivre.
+  COLOR [[BRIght] [BLInk] texte ON fond] [BORder cadre]   couleur du texte
+      et du fond (Black, Blue, Green, Cyan, Red, Magenta, Yellow, White, ou
+      Noir, Bleu, Vert, Rouge, Jaune, Blanc...) ; COLOR 1F (style Windows)
+      aussi. En plein ecran, BLInk donne un fond clair (mode fond intense) ;
+      le cadre (BORder) ne change qu'en plein ecran.
+  BEEP [frequence duree ...]   son du haut-parleur du PC (duree en 1/18 s,
+      frequence 0 : silence) ; seul : le bip habituel.
+  CTTY COM1 | AUX | CON   la console serie COM1 devient celle de
+      l'interpreteur (l'ecran continue d'afficher) ; CTTY CON la rend.
+      Refuse si COM1 sert deja de console a une autre session. COM2 a
+      COM4 ne sont pas des terminaux du systeme.

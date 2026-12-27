@@ -22,6 +22,7 @@ Le démarrage d'OS2-Zero se fait en trois fichiers, comme sous OS/2 : **OS2BOOT*
 - [Terminaux : écran des programmes VIO et touches Alt, KrnSesCtl 31 et 32 (nouveau, demande 249)](#terminaux--écran-des-programmes-vio-et-touches-alt-krnsesctl-31-et-32-nouveau-demande-249)
 - [Terminaux : taille de l'écran, souris, « ≡ » et curseur, KrnSesCtl 33 à 36 (nouveau, demande 258)](#terminaux--taille-de-lécran-souris----et-curseur-krnsesctl-33-à-36-nouveau-demande-258)
 - [HTOP : classe de priorité dans KrnTaskCtl 35 et KrnTaskCtl 38 (nouveau, demande 273)](#htop--classe-de-priorité-dans-krntaskctl-35-et-krntaskctl-38-nouveau-demande-273)
+- [Console série : CTTY, KrnSesCtl 40 (nouveau, demande 297)](#console-série--ctty-krnsesctl-40-nouveau-demande-297)
 
 ## Noyau OS/2 32 bits et CD-ROM amorçable
 
@@ -257,3 +258,14 @@ Pour les colonnes PRI et NI et les touches F7/F8 de la commande <a href="Command
 	<li><b>KrnTaskCtl 38</b> (nouveau) : P1 = PID (numéro de série du processus), P2 = nouvelle classe (1 à 4) ou 0 pour seulement la lire. Rend la classe en vigueur, ou -1 si le processus n'existe pas ou ne s'exécute plus. C'est le même champ que <code>KrnTaskCtl</code> 36 (classe du processus appelant, utilisé par <code>DosSetPriority</code>), mais pour un autre processus. L'ordonnanceur ne traite à part que la classe temps libre (tranche de 10 ms au lieu de 30, puis une tranche passée) ; les autres classes sont gardées et affichées.</li>
 </ul>
 La copie de la priorité que DOSCALLS garde pour chaque processus (lue par <code>DosGetPrty</code> dans le processus lui-même) n'est pas mise à jour par KrnTaskCtl 38 : un programme dont HTOP change la priorité continue de lire l'ancienne valeur par DosGetPrty, alors que le noyau applique la nouvelle. L'architecture ne change pas (aucun schéma d'ARCHITEC à modifier).
+
+## Console série : CTTY, KrnSesCtl 40 (nouveau, demande 297)
+
+<b>Nouveau (demande 297).</b> La console série du noyau (COM1, 115200 bauds) s'ouvrait seulement d'elle-même : la première touche reçue par le port lance une session CMD.EXE (« Console serie (COM1) »). <code>KrnSesCtl</code> 40 (fonction <code>SerCtty</code> du noyau) permet maintenant à une session existante de la prendre et de la rendre ; c'est la commande <code>CTTY</code> de CMD.EXE (voir [Commandes](Commandes#ctty--console-de-linterpréteur-sur-com1-demande-297)).
+<ul>
+	<li><b>p1 = 1</b> (CTTY COM1) : la session de l'appelant devient la console série. Le noyau note la session et le processus (comme <code>SerConStart</code>) : <code>TermOn</code> est vrai pour elle, ses sorties (WriteFile, écran des programmes VIO) sont aussi envoyées au port, et les touches reçues par COM1 vont dans son clavier ; son propre écran, plein écran ou fenêtre OS/2, continue d'afficher. Le terminal reçoit « OS2-Zero ... - CTTY COM1 : console de la session n (CTTY CON pour la rendre). ». Rend 1 (2 si c'est déjà le cas), -1 sans port COM1, -2 avec <code>SET SERIALCONSOLE=NON</code>, -3 si la session a déjà un pseudo-terminal (SSH), -4 si COM1 sert déjà de console à une autre session (son numéro est écrit à l'adresse p2 quand p2 n'est pas 0).</li>
+	<li><b>p1 = 2</b> (CTTY CON) : la session de l'appelant rend le port ; la console série est fermée comme à la fin de sa session (<code>SerConEnd</code>), et la touche suivante reçue par COM1 en ouvre une nouvelle. Rend 1, ou 0 si la session n'était pas la console série.</li>
+	<li><b>p1 = 0</b> : 1 si la session de l'appelant est la console série, 0 sinon, -1 sans port COM1.</li>
+</ul>
+Si le processus qui a pris la console se termine (EXIT), la surveillance de <code>SerPoll</code> ferme la console série comme pour une session ouverte par le port. COM2 à COM4 ne sont pas gérés par le noyau (les programmes comme TM les pilotent par IN/OUT) : seul COM1 peut servir. Le schéma des appels du noyau de l'application Architecture (<code>KrnSesCtl</code>) mentionne « 40 CTTY ».
+
