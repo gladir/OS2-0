@@ -115,6 +115,31 @@ ALIAS @Ctrl-F7=TYPE
 UNALIAS @F5
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_UNALIAS.UNALIAS:elink., :link reftype=hd refid=C_HISTORY.HISTORY:elink..
+:h2 res=3800 id=C_BEEP.BEEP
+:i1.BEEP
+:i1.bip
+:i1.haut-parleur
+:p.:hp2.BEEP:ehp2. (commande interne, comme celle de 4DOS)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+BEEP [fr&ea.quence dur&ea.e ...]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.fr&ea.quence:ehp2.
+:pd.fr&ea.quence du son en hertz (37 &ag. 32767) ; 0 (ou moins de 37) donne un silence de la dur&ea.e indiqu&ea.e
+:pt.:hp2.dur&ea.e:ehp2.
+:pd.dur&ea.e du son en 1/18 de seconde (comme 4DOS) ; 2 si elle manque apr&eg.s la derni&eg.re fr&ea.quence
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.&Ea.met un son par le haut-parleur du PC. Sans param&eg.tre, le bip habituel (440 Hz pendant 2/18 s) ; dans un terminal (console s&ea.rie COM1, session SSH), le caract&eg.re BEL, que le terminal fait sonner.
+:p.Avec des param&eg.tres, les paires fr&ea.quence et dur&ea.e sont jou&ea.es dans l'ordre (DosBeep) &colon. une petite m&ea.lodie. Ctrl+C arr&ec.te la suite. Le son sort toujours du haut-parleur de l'ordinateur, m&ec.me quand la commande est tap&ea.e dans une fen&ec.tre OS/2 ou depuis un terminal.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+BEEP
+BEEP 262 4 330 4 392 4 523 8
+BEEP 440 18 0 9 880 9
+:exmp.
 :h2 res=104 id=C_BREAK.BREAK
 :i1.BREAK
 :p.:hp2.BREAK:ehp2. (commande interne)
@@ -208,6 +233,43 @@ CLS
 :exmp.
 :p.:hp7.Description:ehp7.
 :p.Efface l'&ea.cran de la session et place le curseur en haut &ag. gauche.
+:h2 res=3801 id=C_COLOR.COLOR
+:i1.COLOR
+:i1.couleur
+:p.:hp2.COLOR:ehp2. (commande interne, comme celle de 4DOS)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+COLOR [[BRIght] [BLInk] texte ON fond] [BORder cadre]
+COLOR fond_texte
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.texte:ehp2.
+:pd.couleur d'&ea.criture
+:pt.:hp2.fond:ehp2.
+:pd.couleur d'arri&eg.re-plan
+:pt.:hp2.cadre:ehp2.
+:pd.couleur du cadre (bordure) de l'&ea.cran
+:pt.:hp2.BRIght:ehp2.
+:pd.texte en surbrillance (BRI suffit) ; devant le fond, fond intense
+:pt.:hp2.BLInk:ehp2.
+:pd.texte clignotant (BLI suffit), voir plus bas
+:pt.:hp2.fond_texte:ehp2.
+:pd.style de Windows &colon. deux chiffres hexad&ea.cimaux, le fond puis le texte (COLOR 1F &colon. blanc intense sur bleu)
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Change la couleur du texte &ea.crit ensuite et de l'effacement de l'&ea.cran (CLS) dans la session, en plein &ea.cran comme dans une fen&ec.tre OS/2. Les couleurs gardent leur effet apr&eg.s les programmes lanc&ea.s (l'invite les remet). Sans param&eg.tre, COLOR affiche la couleur courante.
+:p.Noms des couleurs (trois lettres au moins) &colon. Black, Blue, Green, Cyan, Red, Magenta, Yellow, White (comme 4DOS ; Yellow sans BRIght est le brun), et aussi Brown, Gray, Grey ; en fran&cc.ais Noir, Bleu, Vert, Cyan, Rouge, Magenta, Jaune, Brun, Blanc, Gris. ON s'&ea.crit aussi SUR, BRIght BRIllant, BLInk CLIgnotant, BORder BORdure.
+:p.BLInk (et BRIght devant le fond) met le bit 7 de l'attribut. En plein &ea.cran, OS2-Zero est en mode &odq.fond intense&cdq. &colon. le fond devient clair au lieu de clignoter (COLOR BLINK WHITE ON RED donne du blanc sur rouge clair). Dans une fen&ec.tre OS/2 et dans un terminal (console s&ea.rie, SSH), le bit 7 est sans effet &colon. ni clignotement ni fond clair.
+:p.BORder ne change le cadre qu'en plein &ea.cran au premier plan (VioSetState) ; dans une fen&ec.tre OS/2 ou un terminal, il est ignor&ea.. Dans un terminal (console s&ea.rie, SSH), les couleurs passent par les s&ea.quences ANSI.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+COLOR BRIGHT WHITE ON BLUE
+COLOR BRI YEL ON BLA BOR BLU
+COLOR BLANC SUR ROUGE
+COLOR 07
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_CLS.CLS:elink., :link reftype=hd refid=C_PROMPT.PROMPT:elink..
 :h2 res=109 id=C_COPY.COPY
 :i1.COPY
 :p.:hp2.COPY:ehp2. (commande interne)
@@ -231,6 +293,30 @@ COPY [/P] source destination
 COPY *.TXT A&colon.\
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_XCOPY.XCOPY:elink., :link reftype=hd refid=C_DEL.DEL:elink..
+:h2 res=3802 id=C_CTTY.CTTY
+:i1.CTTY
+:i1.console s&ea.rie
+:i1.COM1
+:p.:hp2.CTTY:ehp2. (commande interne)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+CTTY [COM1 | AUX | CON]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.COM1, AUX:ehp2.
+:pd.la console s&ea.rie du noyau (COM1, 115200 bauds) devient celle de l'interpr&ea.teur
+:pt.:hp2.CON:ehp2.
+:pd.rendre le port s&ea.rie &colon. la console revient au clavier et &ag. l'&ea.cran
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Change le p&ea.riph&ea.rique d'entr&ea.e et de sortie de l'interpr&ea.teur. Apr&eg.s CTTY COM1, tap&ea. dans une fen&ec.tre OS/2 ou en plein &ea.cran, CMD.EXE lit les commandes re&cc.ues par le port s&ea.rie et y &ea.crit, ainsi que les programmes qu'il lance ; l'&ea.cran de la session continue d'afficher et son clavier de servir. CTTY CON, tap&ea. sur le terminal s&ea.rie ou dans la session, rend le port &colon. la console s&ea.rie est ferm&ea.e et la touche suivante re&cc.ue par COM1 en ouvre une nouvelle.
+:p.COM1 est la console s&ea.rie du noyau &colon. une touche re&cc.ue par le port ouvre d'elle-m&ec.me une session CMD.EXE. Si une telle console est d&ea.j&ag. ouverte, CTTY COM1 refuse (tapez EXIT ou CTTY CON sur le terminal d'abord). CTTY COM1 est aussi refus&ea. sans port COM1, avec SET SERIALCONSOLE=NON dans CONFIG.SYS et dans une session SSH. COM2 &ag. COM4 ne sont pas des terminaux du syst&eg.me (les programmes comme TM les pilotent eux-m&ec.mes). Sans param&eg.tre, CTTY affiche la console courante.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+CTTY COM1
+CTTY CON
+:exmp.
 :h2 res=110 id=C_DATE.DATE
 :i1.DATE
 :p.:hp2.DATE:ehp2. (commande interne)
@@ -263,6 +349,33 @@ DELETE
 DEL *.BAK
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_UNDELETE.UNDELETE:elink., :link reftype=hd refid=C_RD.RD:elink..
+:h2 res=3803 id=C_DESCRIBE.DESCRIBE
+:i1.DESCRIBE
+:i1.DESCRIPT.ION
+:i1.description de fichier
+:p.:hp2.DESCRIBE:ehp2. (commande interne, comme celle de 4DOS)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+DESCRIBE fichier ["description"] ...
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.fichier:ehp2.
+:pd.fichier(s) ou r&ea.pertoire(s) ; * et ? accept&ea.s ; un nom avec des espaces entre guillemets
+:pt.:hp2.description:ehp2.
+:pd.description, entre guillemets, des fichiers nomm&ea.s avant elle (200 caract&eg.res au plus) ; "" la supprime
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Cr&ea.e, modifie ou supprime la description d'un ou de plusieurs fichiers. DIR l'affiche &ag. droite de la date (coup&ea.e &ag. la largeur de l'&ea.cran). Sans description, DESCRIBE la demande pour chaque fichier &colon. la ligne d'&ea.dition commence avec l'ancienne description (60 caract&eg.res au plus), une ligne vide la supprime (&Ea.chap efface la ligne) ; en plein &ea.cran, Ctrl+C puis Entr&ea.e arr&ec.te sans rien changer.
+:p.Comme sous 4DOS, les descriptions sont gard&ea.es dans le fichier cach&ea. DESCRIPT.ION du r&ea.pertoire, une ligne par fichier (NOM description). DIR ne montre pas ce fichier, sauf avec /A. COPY recopie la description avec le fichier, REN la fait suivre au nouveau nom et DEL la retire (DESCRIPT.ION est effac&ea. quand il ne reste aucune description). Sur un volume en lecture seule, un message l'indique (ERRORLEVEL 1).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+DESCRIBE LISEZMOI.TXT "Notes de la version"
+DESCRIBE *.CMD "Fichier de commandes" A.TXT "Premier essai"
+DESCRIBE RAPPORT.TXT
+DESCRIBE A.TXT ""
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_DIR.DIR:elink..
 :h2 res=112 id=C_DETACH.DETACH
 :i1.DETACH
 :p.:hp2.DETACH:ehp2. (commande interne)
@@ -287,7 +400,7 @@ DETACH WEBSRV /SERVICE
 :p.:hp2.DIR:ehp2. (commande interne)
 :p.:hp7.Syntaxe:ehp7.
 :xmp.
-DIR [unit&ea.&colon.][chemin][nomfich] [/W | /2] [/B] [/L] [/P] [/S]
+DIR [unit&ea.&colon.][chemin][nomfich] [/W | /2] [/A] [/B] [/L] [/P] [/S]
 :exmp.
 :p.:hp7.Param&eg.tres:ehp7.
 :parml tsize=14 break=fit compact.
@@ -295,6 +408,8 @@ DIR [unit&ea.&colon.][chemin][nomfich] [/W | /2] [/B] [/L] [/P] [/S]
 :pd.pr&ea.sentation en largeur (noms seulement, sur plusieurs colonnes)
 :pt.:hp2./2:ehp2.
 :pd.pr&ea.sentation sur deux colonnes
+:pt.:hp2./A:ehp2.
+:pd.montre aussi le fichier cach&ea. DESCRIPT.ION (descriptions de DESCRIBE)
 :pt.:hp2./B:ehp2.
 :pd.noms seuls, un par ligne
 :pt.:hp2./L:ehp2.
@@ -306,7 +421,8 @@ DIR [unit&ea.&colon.][chemin][nomfich] [/W | /2] [/B] [/L] [/P] [/S]
 :eparml.
 :p.:hp7.Description:ehp7.
 :p.Affiche la liste des fichiers et des sous-r&ea.pertoires d'un r&ea.pertoire, avec leur taille et leur date, puis l'espace libre de l'unit&ea..
-:p.Avec /W et /2, chaque rang&ea.e se termine par un retour &ag. la ligne (aussi la derni&eg.re, m&ec.me incompl&eg.te), sans espaces en fin de ligne. Avec /B, seulement les noms, un par ligne, sans . ni .., sans en-t&ec.te ni r&ea.sum&ea. ; avec /B /S, le chemin complet de chaque fichier. /S affiche un titre par r&ea.pertoire et les totaux &ag. la fin. /B l'emporte sur /W et /2. Le r&ea.sum&ea. compte toutes les entr&ea.es et additionne la taille des fichiers. Une option inconnue (/A, /O...) est ignor&ea.e.
+:p.Avec /W et /2, chaque rang&ea.e se termine par un retour &ag. la ligne (aussi la derni&eg.re, m&ec.me incompl&eg.te), sans espaces en fin de ligne. Avec /B, seulement les noms, un par ligne, sans . ni .., sans en-t&ec.te ni r&ea.sum&ea. ; avec /B /S, le chemin complet de chaque fichier. /S affiche un titre par r&ea.pertoire et les totaux &ag. la fin. /B l'emporte sur /W et /2. Le r&ea.sum&ea. compte toutes les entr&ea.es et additionne la taille des fichiers. Une option inconnue (/O...) est ignor&ea.e.
+:p.Une description donn&ea.e par :link reftype=hd refid=C_DESCRIBE.DESCRIBE:elink. s'affiche &ag. droite de la date, coup&ea.e &ag. la largeur de l'&ea.cran (pas avec /W, /2 ni /B) ; le fichier DESCRIPT.ION qui les garde n'est ni montr&ea. ni compt&ea., sauf avec /A.
 :p.Masques (r&eg.gles d'OS/2, sur toutes les unit&ea.s) &colon. * et *.* donnent tout ; un masque termin&ea. par un point (*. ou A*.) ne donne que les noms sans extension ; NOM.* donne aussi NOM ; ? remplace un caract&eg.re, ou aucun en fin de nom ou devant le point (A?.TXT donne A.TXT et AB.TXT). Un chemin avec des espaces s'&ea.crit entre guillemets.
 :p.:hp7.Exemple:ehp7.
 :xmp.

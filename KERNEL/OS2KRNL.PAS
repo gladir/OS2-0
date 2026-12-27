@@ -14727,8 +14727,20 @@ End;
   sa souris (MOUCALLS) passent par le terminal ; les programmes qui ne
   font que tester "au premier plan" (<> 0 : BP, TURBO, TC, QP, TD, CV,
   EDIT...) ouvrent alors la souris, ceux qui testent = 1 (emulateurs,
-  QBASIC, North Commander...) ne touchent pas au materiel }
+  QBASIC, North Commander...) ne touchent pas au materiel
+  Demande 297 (CTTY de CMD.EXE) :
+   40 console serie COM1 et session de l'appelant (SerCtty) : p1 = 0
+      etat (1 la session de l'appelant est la console serie, 0 non, -1 pas
+      de port COM1) ; p1 = 1 la session de l'appelant devient la console
+      serie (CTTY COM1) : ses sorties vont aussi sur COM1 et les touches
+      recues par COM1 vont dans son clavier ; rend 1 (2 : deja), -1 pas
+      de port COM1, -2 SET SERIALCONSOLE=NON, -3 la session a deja un
+      terminal SSH, -4 COM1 sert deja de console a une autre session
+      (numero de cette session dans p2 si p2 <> 0) ; p1 = 2 la session de
+      l'appelant rend le port (CTTY CON) : rend 1, 0 si elle n'etait pas
+      la console serie }
 Function PtyCtl(Op, P1, P2 : LongInt) : LongInt; Forward;
+Function SerCtty(Op, P2 : LongInt) : LongInt; Forward;
 
 Function KrnSesCtl(Op, P1, P2 : LongInt) : LongInt;
 Var S, Old, KsSave : LongInt;
@@ -14943,6 +14955,7 @@ Begin
     34 : KrnSesCtl := (SesRows(CurSess) Shl 16) Or SesCols(CurSess);
     35 : KrnSesCtl := TmMouCtl(P1 <> 0);
     36 : KrnSesCtl := TmMouRead(P2);
+    40 : KrnSesCtl := SerCtty(P1, P2);
     24 : Case P1 Of
            0 : If SasPend Then
                Begin
@@ -33311,6 +33324,55 @@ Begin
   SerEsc := 0; SerUtfNeed := 0;
   SerRxHead := SerRxTail;
   SerOut(#13#10'Console serie fermee. Appuyez sur une touche pour en ouvrir une autre.'#13#10);
+End;
+
+{ CTTY de CMD.EXE (demande 297, KrnSesCtl 40) : la session de l'appelant
+  prend la console serie COM1 (Op 1), la rend (Op 2), ou l'etat (Op 0).
+  La session ainsi attachee est traitee comme celle que la premiere
+  touche recue sur COM1 ouvre (SerConStart) : TermOn est vrai pour elle,
+  ses sorties (WriteFile, VIOCALLS) sont aussi envoyees sur le port et
+  les touches recues vont dans son clavier ; son propre ecran (plein
+  ecran ou fenetre OS/2) continue d'afficher et son clavier de servir.
+  Si le processus appelant se termine (EXIT), SerPoll ferme la console
+  comme pour une session ouverte par COM1. }
+Function SerCtty(Op, P2 : LongInt) : LongInt;
+Var S : LongInt;
+Begin
+  SerCtty := 0;
+  S := -1;
+  If CurProc >= 0 Then S := Procs[CurProc].Sess;
+  Case Op Of
+    0 : If Not SerialOk Then SerCtty := -1
+        Else If SerConOn And (SerSess = S) Then SerCtty := 1;
+    1 : If Not SerialOk Then SerCtty := -1
+        Else If Not SerConAllowed Then SerCtty := -2
+        Else If PtyCur >= 0 Then SerCtty := -3
+        Else If SerConOn And (SerSess = S) Then SerCtty := 2
+        Else If SerConOn Then
+        Begin
+          If P2 <> 0 Then MemL[0:P2] := SerSess;
+          SerCtty := -4;
+        End
+        Else If (S < 0) Or (S >= MaxSess) Or Not SUsed[S] Then SerCtty := -1
+        Else
+        Begin
+          SerSess := S; SerPid := CurProc; SerPidSer := Procs[CurProc].Serial;
+          SerEsc := 0; SerUtfNeed := 0; SerLastCr := False;
+          TmAlt[MaxPty] := False; TmMou[MaxPty] := False; TmMqN[MaxPty] := 0; TmMb[MaxPty] := 0;
+          SerChkT := Ticks;
+          SerRxHead := SerRxTail;
+          SerConOn := True;
+          SerOut(#13#10'OS2-Zero ' + KVersion + ' - CTTY COM1 : console de la session ' + IntStr(S) +
+                 ' (CTTY CON pour la rendre).'#13#10);
+          SerCtty := 1;
+        End;
+    2 : If SerConOn And (SerSess = S) Then
+        Begin
+          SerOut(#13#10'CTTY CON : la console revient a l''ecran et au clavier de la session ' + IntStr(S) + '.');
+          SerConEnd;
+          SerCtty := 1;
+        End;
+  End;
 End;
 
 { --- pseudo-terminaux (KrnSesCtl 25 a 29) --- }
