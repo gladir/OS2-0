@@ -10667,3 +10667,25 @@ son. Un son entier a 48 000 Hz (MDMPLAY) pouvait aussi s'arreter tout
 de suite. La Sound Blaster 16 (44 100 Hz au plus) restait juste sous
 la limite. Le reste se calcule maintenant sur 64 bits ; tous les
 programmes qui jouent a 48 000 Hz en profitent sans changer.
+
+Imperium : optimisations registres d'OS2PC (demande 316)
+--------------------------------------------------------
+IMPERIUM.PAS est compile avec la directive OPTIMIZATION REGVAR,PEEPHOLE
+d'OS2PC (variables dans ESI, EDI et EBX) et 83 petites routines
+declarees Register (parametres dans EAX, EDX et ECX). Ameliorations
+d'algorithme sans changer les resultats : carte des distances de l'IA
+gardee par civilisation, CityNear refait seulement quand les villes
+changent, RingTile et HexDist plus simples, unites comptees par classe
+en un seul passage, merveilles naturelles relevees une fois, sol de la
+carte peint par un chemin court a l'interieur des cases, texte dessine
+rangee par rangee, horloge lue sur la minuterie du noyau. Nouveau mode
+IMPERIUM /BENCH (generateur, IA et rendu, empreintes, sur COM1). Dans
+QEMU (-icount shift=1) : partie IA de 300 tours 58,5 -> 29,1 s,
+generation des 6 cartes 3,7 -> 1,5 s, rendu 18,3 -> 5,1 s ; memes
+resultats de partie avec la meme graine (/TEST et /TEST:450), 118
+essais reussis, memes empreintes d'images ; IMPERIUM.EXE 1 579 008 ->
+1 355 264 octets.
+Corrige : le budget de temps de l'IA par civilisation (400 ms) n'etait
+donne que par /TEST ; dans une vraie partie il valait 0 et une
+civilisation laissait ses unites suivantes sur place des que son tour
+depassait 0 ms. Il vaut maintenant 400 ms.
