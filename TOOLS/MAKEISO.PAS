@@ -38,7 +38,11 @@ Uses Dos;
 Const
   SECT       = 2048;
   MAX_FILES  = 4096;          { 128, puis 1024 (le CD en compte plus de 1000 depuis 2026), puis 2048 ; 4096 depuis les pieces de Cadre de Bloc (C:\CADBLOC) et les cartes de Cartographium (C:\CARTOGRA) : au-dela, MAKEISO s'arrete }
-  MAX_DIRS   = 64;            { sous-repertoires de la racine }
+  MAX_DIRS   = 120;           { sous-repertoires de la racine : 64, puis 120
+                                depuis les exemples de TS, PL1, RUBY, HC et RC
+                                (demandes 260 a 272) ; la table des chemins
+                                tient dans un secteur (16 octets au plus par
+                                repertoire, voir le controle plus bas) }
 
 Type
   TSector = Array[0..SECT-1] Of Byte;
@@ -566,6 +570,11 @@ BEGIN
   Begin
     PathTblSize := PathTblSize + 8 + Length(DirNames[I]);
     If Odd(Length(DirNames[I])) Then Inc(PathTblSize);
+  End;
+  If PathTblSize > SECT Then
+  Begin
+    WriteLn('MAKEISO: table des chemins trop grande (', PathTblSize, ' octets).');
+    Halt(1);
   End;
   RootLBA := 22;
   RootSectors := EmitDir(0, False);
