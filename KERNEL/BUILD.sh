@@ -1206,6 +1206,21 @@ Exemples TS "$ROOT"/IMAGE/TS/*
 echo "== PL/1 Developer (OS2PC : APPS/PL1DEV.PAS, EDI de PL1C.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/PL1DEV.PAS" "$W/cd/PL1DEV.EXE" > "$W/PL1DEV.log" 2>&1 || { cat "$W/PL1DEV.log"; exit 1; }
 Exemples PL1 "$ROOT"/IMAGE/PL1/*
+
+# Dossier Developer Kit (demandes 266 et 267) : RUBYC (RUBYC.PAS de la
+# racine, compile par la boucle des *.PAS), compilateur Ruby en code natif
+# (classes, modules, mixins, blocs, proc et lambda, exceptions, entiers
+# illimites, Float, String, Symbol, Array, Hash, Range, Regexp, Struct, Set,
+# Time, File, Comparable, Enumerable), avec sa bibliotheque de base
+# integree ; il ecrit lui-meme des executables LX pour OS/2 (cible par
+# defaut), PE pour Windows et MZ pour MS-DOS (demande 266B). Ruby Developer
+# (APPS/RUBYDEV.PAS) est son EDI MDI (coloration du Ruby, retrait par blocs,
+# structure, aller a la definition, projets .RBP, choix de la cible) : il ne
+# lance que RUBYC.EXE (en asynchrone, progression par \SHAREMEM\ZRUBYC.PRG).
+# Exemples IMAGE/RUBY (.RB en UTF-8) dans C:\RUBY
+echo "== Ruby Developer (OS2PC : APPS/RUBYDEV.PAS, EDI de RUBYC.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/RUBYDEV.PAS" "$W/cd/RUBYDEV.EXE" > "$W/RUBYDEV.log" 2>&1 || { cat "$W/RUBYDEV.log"; exit 1; }
+Exemples RUBY "$ROOT"/IMAGE/RUBY/*
 # Dossier Developer Kit : Vitrine Studio (APPS/DEVENV.PAS), environnement de
 # developpement dans l'esprit de Visual Studio 2022 : solutions .SLN et projets
 # .CSPROJ/.VCXPROJ reels, editeur a onglets (coloration C#, C++, XML),

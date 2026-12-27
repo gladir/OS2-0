@@ -3352,6 +3352,51 @@ RESTORE unit&ea._source&colon. [unit&ea._cible&colon.][chemin]nomfich [/S] [/P] 
 :p.:hp7.Description:ehp7.
 :p.R&ea.tablit des fichiers sauvegard&ea.s par BACKUP.
 :p.Voir aussi : :link reftype=hd refid=C_BACKUP.BACKUP:elink..
+:h2 res=3661 id=C_RUBYC.RUBYC
+:i1.RUBYC
+:i1.Ruby
+:i1.compilateur Ruby
+:p.:hp2.RUBYC:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+RUBYC [options] programme.rb
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2./T&colon.OS2:ehp2.
+:pd.ex&ea.cutable LX 32 bits pour OS/2 et OS2-Zero (d&ea.faut)
+:pt.:hp2./T&colon.WIN:ehp2.
+:pd.ex&ea.cutable PE 32 bits pour Windows (console) et OS2-Zero
+:pt.:hp2./T&colon.DOS:ehp2.
+:pd.ex&ea.cutable MZ 8086 pour MS-DOS
+:pt.:hp2./O&colon.fichier, -o fichier:ehp2.
+:pd.nom de l'ex&ea.cutable (d&ea.faut &colon. nom du source)
+:pt.:hp2./I&colon.rep1;rep2:ehp2.
+:pd.r&ea.pertoires des fichiers de require "nom"
+:pt.:hp2./SYNTAX, -c:ehp2.
+:pd.analyse seulement, sans ex&ea.cutable
+:pt.:hp2./ERRLIMIT&colon.n:ehp2.
+:pd.arr&ec.t apr&eg.s n erreurs (100 par d&ea.faut)
+:pt.:hp2./NOWARN, -W0:ehp2.
+:pd.sans avertissements
+:pt.:hp2./STACK&colon.octets:ehp2.
+:pd.taille de la pile (1 Mo par d&ea.faut)
+:pt.:hp2./V, /TIME:ehp2.
+:pd.d&ea.tails des &ea.tapes, dur&ea.e de chaque &ea.tape
+:pt.:hp2./VERSION, --version, -v:ehp2.
+:pd.version du compilateur
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur Ruby 3 pour OS/2, Windows et DOS &colon. le programme est compil&ea. en code natif, sans interpr&eg.te embarqu&ea.. Entiers illimit&ea.s, Float, String, Symbol, Array, Hash, Range, blocs, yield, Proc et lambda, classes, modules et mixins, exceptions (retry, catch et throw), Struct, Comparable, Enumerable, Regexp, Set, Time, File, gets, format, require_relative. Ne sont pas pris en charge &colon. case ... in, eval, Thread, Fiber, Rational, Complex et les gems. Les cha&ic.nes sont en octets (page de codes 850). Ruby Developer (Developer Kit) est son EDI. Exemples dans C&colon.\RUBY.
+:p.:hp7.Code de sortie:ehp7.
+:p.0 compilation r&ea.ussie, 1 erreurs de compilation, 2 ligne de commande ou fichier introuvable. Un programme compil&ea. qui l&eg.ve une exception non rattrap&ea.e se termine avec le code 1.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+RUBYC BONJOUR.RB
+RUBYC /T&colon.DOS -o HANOI.EXE HANOI.RB
+:exmp.
+:p.Tapez :hp2.RUBYC /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_RUSTC.RUSTC:elink., :link reftype=hd refid=C_PL1C.PL1C:elink..
 :h2 res=252 id=C_RUSTC.RUSTC
 :i1.RUSTC
 :i1.Rust

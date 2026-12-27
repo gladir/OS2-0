@@ -2442,6 +2442,9 @@ Begin
     { source ou projet PL/I : PL/1 Developer (EDI de PL1C, demande 271) }
     Else If ((X = 'PLI') Or (X = 'PL1') Or (X = 'PLP')) And
             (AppPath('PL1DEV.EXE') <> '') Then A := AppPath('PL1DEV.EXE')
+    { source ou projet Ruby : Ruby Developer (EDI de RUBYC) }
+    Else If ((X = 'RB') Or (X = 'RBW') Or (X = 'RBP')) And
+            (AppPath('RUBYDEV.EXE') <> '') Then A := AppPath('RUBYDEV.EXE')
     { programme Logo : Logo (interpreteur a tortue de DEV-COOLS) }
     Else If (X = 'LGO') And (AppPath('LOGO.EXE') <> '') Then A := AppPath('LOGO.EXE')
     { programme de l'Atari ST : l'emulateur Atari ST en fenetre ouvre le

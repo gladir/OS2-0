@@ -484,6 +484,11 @@ Const
     pris a l'ecart de la suite pour ne pas croiser un objet ajoute en meme
     temps }
   IC_PL1DEV = 571;
+  { Ruby Developer (demande 267) : EDI du compilateur RUBYC (Developer
+    Kit) : fenetre d'editeur et rubis taille rouge (couronne, table et
+    pavillon a facettes) ; numero pris a l'ecart de la suite pour ne pas
+    croiser un objet ajoute en meme temps }
+  IC_RUBYDEV = 2660;
   { Configuration du systeme : Clavier (carnet : disposition du clavier
     dessinee, minutage de la repetition) ; numeros pris a l'ecart de la
     suite pour ne pas croiser un objet ajoute en meme temps }
@@ -24402,6 +24407,10 @@ Begin
           Windows et DOS ; demandes 270 et 271), exemples dans C:\PL1 }
         If FileExists('C:\PL1DEV.EXE') Then
           Dummy := NewItem(V, IC_PL1DEV, OB_GAME, 'PL/1 Developer', 'C:\PL1DEV.EXE');
+        { Ruby Developer : EDI du compilateur Ruby (RUBYC.EXE, cibles OS/2,
+          Windows et DOS), projets .RBP, exemples dans C:\RUBY }
+        If FileExists('C:\RUBYDEV.EXE') Then
+          Dummy := NewItem(V, IC_RUBYDEV, OB_GAME, 'Ruby Developer', 'C:\RUBYDEV.EXE');
         { Vitrine Studio : solutions .SLN, generation par CSC et CPPC, Git ;
           solution d'exemple dans C:\VITRINE }
         If FileExists('C:\DEVENV.EXE') Then
@@ -28743,6 +28752,47 @@ Begin
         GLn(Hps, X + 27, Y + 3, X + 27, Y + 11, CLR_WHITE);
         GLn(Hps, X + 26, Y + 11, X + 28, Y + 11, CLR_WHITE);
         GLn(Hps, X + 26, Y + 3, X + 28, Y + 3, CLR_WHITE);
+      End;
+    IC_RUBYDEV :
+      Begin
+        { fenetre d'editeur (titre bleu, lignes de code colorees) et rubis
+          taille : couronne (lignes 12 a 15, facettes rose, rouge, rouge
+          fonce), ceinture noire, pavillon en pointe (lignes 2 a 11,
+          facettes rouge, rouge fonce, rose fonce), contour noir et reflet }
+        FBox(Hps, X + 1, Y + 6, X + 22, Y + 28, CLR_WHITE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 24, X + 21, Y + 27, CLR_DARKBLUE, DRO_FILL);
+        GLn(Hps, X + 4, Y + 20, X + 6, Y + 20, CLR_DARKBLUE);
+        GLn(Hps, X + 8, Y + 20, X + 15, Y + 20, CLR_BROWN);
+        GLn(Hps, X + 6, Y + 17, X + 14, Y + 17, CLR_DARKRED);
+        GLn(Hps, X + 4, Y + 14, X + 7, Y + 14, CLR_DARKBLUE);
+        For K := 12 To 15 Do
+        Begin
+          R := 9 - (K - 12);
+          GLn(Hps, X + 21 - R, Y + K, X + 21 - R Div 3 - 1, Y + K, CLR_PINK);
+          GLn(Hps, X + 21 - R Div 3, Y + K, X + 21 + R Div 3, Y + K, CLR_RED);
+          GLn(Hps, X + 21 + R Div 3 + 1, Y + K, X + 21 + R, Y + K, CLR_DARKRED);
+        End;
+        For K := 2 To 11 Do
+        Begin
+          R := K - 2;
+          C := R Div 3;
+          If R > 0 Then
+          Begin
+            GLn(Hps, X + 21 - R, Y + K, X + 21 - C - 1, Y + K, CLR_RED);
+            GLn(Hps, X + 21 + C + 1, Y + K, X + 21 + R, Y + K, CLR_DARKPINK);
+          End;
+          GLn(Hps, X + 21 - C, Y + K, X + 21 + C, Y + K, CLR_DARKRED);
+        End;
+        { contour : table, cotes de la couronne, ceinture, pavillon }
+        GLn(Hps, X + 15, Y + 16, X + 27, Y + 16, CLR_BLACK);
+        GLn(Hps, X + 15, Y + 16, X + 11, Y + 12, CLR_BLACK);
+        GLn(Hps, X + 27, Y + 16, X + 31, Y + 12, CLR_BLACK);
+        GLn(Hps, X + 11, Y + 12, X + 31, Y + 12, CLR_BLACK);
+        GLn(Hps, X + 11, Y + 12, X + 21, Y + 1, CLR_BLACK);
+        GLn(Hps, X + 31, Y + 12, X + 21, Y + 1, CLR_BLACK);
+        { reflet }
+        GLn(Hps, X + 16, Y + 14, X + 18, Y + 14, CLR_WHITE);
+        GLn(Hps, X + 17, Y + 13, X + 17, Y + 15, CLR_WHITE);
       End;
     IC_COBOLDEV :
       Begin
