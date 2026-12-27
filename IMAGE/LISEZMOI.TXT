@@ -10738,3 +10738,20 @@ le canal 0.2 (lecture JSON, codes WMO, reseau, images par seconde).
 La vraie API n'a pas pu etre appelee pendant les essais (pas d'acces a
 Internet) : les essais ont ete faits avec un serveur local au format
 d'Open-Meteo.
+
+Mon Zoo : mode Demonstration (demande 312)
+-------------------------------------------
+Le menu Partie de Mon Zoo (ZOO.EXE) a un article Demonstration : le jeu
+se joue tout seul, comme un joueur. La partie en cours est mise de cote
+en memoire ; la demonstration se joue sur un terrain vierge a part
+(100 000 $) : allees tracees case par case, terrain et cloture de
+chaque enclos tires a la souris, plantes, rochers, abri, mangeoire,
+jouet, borne et kiosque poses un a un, arrivee des animaux en gros plan
+avec leur fiche, embauche du personnel, puis le zoo vit en temps
+accelere (visiteurs, recettes, recherche) pendant que la camera se
+promene, tourne et zoome. Apres 16 enclos, une nouvelle demonstration
+recommence. Le titre de la fenetre et un bandeau DEMONSTRATION en bas
+de la vue disent ce qui se fait. Toute touche, un clic, un bouton de
+la manette ou une commande du menu y met fin : la partie du joueur
+reprend exactement ou elle en etait. Rien n'est ecrit dans ZOO.SAV,
+aucun trophee n'est envoye a GAMERS.DLL. ZOO /TEST : 53 essais.

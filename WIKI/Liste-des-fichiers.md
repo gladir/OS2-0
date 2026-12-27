@@ -448,7 +448,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>ZOO.PAS</b></td>
-			<td>Ce jeu, Mon Zoo (dossier Jeux), est un jeu original de gestion de zoo en vue isométrique 3D : enclos, terrains, clôtures, allées, plantes, installations pour les visiteurs, 42 espèces modélisées en 3D (animaux terrestres et marins, dinosaures dont le Parasaurolophus, licorne et monstre du loch Ness), visiteurs et personnel en dessin animé, bassins, tunnel sous-marin, baignade avec les dauphins, mode visiteur, fenêtre agrandissable.</td>
+			<td>Ce jeu, Mon Zoo (dossier Jeux), est un jeu original de gestion de zoo en vue isométrique 3D : enclos, terrains, clôtures, allées, plantes, installations pour les visiteurs, 42 espèces modélisées en 3D (animaux terrestres et marins, dinosaures dont le Parasaurolophus, licorne et monstre du loch Ness), visiteurs et personnel en dessin animé, bassins, tunnel sous-marin, baignade avec les dauphins, mode visiteur, fenêtre agrandissable. Nouveau (demande 312) : mode Démonstration dans le menu Partie (le zoo se construit tout seul sur une carte à part ; une touche, un clic ou la manette rend la main et la partie du joueur reprend telle quelle).</td>
 		</tr>
 		<tr>
 			<td><b>SMILINGS.PAS</b></td>
