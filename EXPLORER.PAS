@@ -2445,6 +2445,9 @@ Begin
     { source ou projet Ruby : Ruby Developer (EDI de RUBYC) }
     Else If ((X = 'RB') Or (X = 'RBW') Or (X = 'RBP')) And
             (AppPath('RUBYDEV.EXE') <> '') Then A := AppPath('RUBYDEV.EXE')
+    { feuille de style SCSS (.SCS sur le CD, .SCSS ; demande 272) : le
+      Bloc-notes ; la commande SASS la compile en CSS }
+    Else If ((X = 'SCS') Or (X = 'SCSS')) And (AppPath('NOTEPAD.EXE') <> '') Then A := AppPath('NOTEPAD.EXE')
     { programme Logo : Logo (interpreteur a tortue de DEV-COOLS) }
     Else If (X = 'LGO') And (AppPath('LOGO.EXE') <> '') Then A := AppPath('LOGO.EXE')
     { programme de l'Atari ST : l'emulateur Atari ST en fenetre ouvre le

@@ -1,0 +1,9 @@
+// _BASE.SCS - partiel importe par THEME.SCS (le _ evite de le compiler seul)
+
+$fond: #c0c0c0;
+$texte: #000000;
+$police: Helv, sans-serif;
+
+@mixin cadre($c) {
+  border: 2px outset $c;
+}

@@ -1,0 +1,25 @@
+// COULEURS.SCS - fonctions de couleur de Sass
+
+$base: #336699;
+
+.clair      { color: lighten($base, 20%); }
+.fonce      { color: darken($base, 10%); }
+.sature     { color: saturate($base, 30%); }
+.terne      { color: desaturate($base, 30%); }
+.teinte     { color: adjust-hue($base, 180deg); }
+.melange    { color: mix($base, white, 25%); }
+.transp     { color: rgba($base, 0.5); }
+.opacite    { color: transparentize($base, 0.25); }
+.inverse    { color: invert($base); }
+.gris       { color: grayscale($base); }
+.complement { color: complement($base); }
+.hsl        { color: hsl(210, 50%, 40%); }
+.rgb        { color: rgb(51, 102, 153); }
+.mesures {
+  rouge: red($base);
+  vert: green($base);
+  bleu: blue($base);
+  teinte: hue($base);
+  saturation: saturation($base);
+  luminosite: lightness($base);
+}
