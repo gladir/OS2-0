@@ -1,0 +1,56 @@
+; AIDE95.HPJ - projet d'aide WinHelp 4 (Windows 95) pour HC (demande 277)
+; La ligne HCW= (projet de Help Workshop) suffit a choisir WinHelp 4 ;
+; HC /W4 AIDE95.HPJ le force, HC /W31 AIDE95.HPJ produit un fichier 3.1.
+; Compilation   : HC /T AIDE95.HPJ  ->  AIDE95.HLP et AIDE95.CNT (contenu)
+; Verification  : HC /DUMP AIDE95.HLP
+
+[OPTIONS]
+HCW=0
+TITLE=Aide WinHelp 4 d'OS2-Zero
+COPYRIGHT=Exemple libre, OS2-Zero
+CONTENTS=IDH_ACCUEIL
+COMPRESS=12 Hall Zeck
+LCID=0x40c 0x0 0x0
+CHARSET=0
+DEFFONT=MS Sans Serif,8,0
+INDEX_SEPARATORS=";:"
+CNT=AIDE95.CNT
+CITATION=Extrait de l'aide d'OS2-Zero
+REPORT=Yes
+
+[FILES]
+AIDE95.RTF
+
+[MAP]
+IDH_ACCUEIL=100
+IDH_DOSSIERS=110
+IDH_JEUX=120
+IDH_DEVKIT=130
+IDH_RESEAU=140
+IDH_CNT=150
+
+[ALIAS]
+IDH_DEBUT=IDH_ACCUEIL
+
+[WINDOWS]
+main="Aide WinHelp 4 d'OS2-Zero",(20,20,600,700),0,(255,255,255),(192,192,192),f2
+proc="Marche a suivre",(640,20,340,500),0,(255,255,224),(192,192,192),f3
+
+[CONFIG]
+BrowseButtons()
+CreateButton("btn_r","~Res","JI(`',`IDH_RESEAU')")
+
+; Section propre a HC d'OS2-Zero : HC l'ecrit dans le fichier de contenu
+; AIDE95.CNT (nom donne par CNT=), avec :Base et :Title si elles manquent.
+[CONTENTS]
+:Base AIDE95.HLP>main
+1 Bienvenue
+2 Accueil=IDH_ACCUEIL
+1 Le bureau
+2 Les dossiers du bureau=IDH_DOSSIERS
+2 Jeux=IDH_JEUX
+2 Developer Kit=IDH_DEVKIT
+1 Outils
+2 Outils reseau=IDH_RESEAU>proc
+2 Le fichier de contenu=IDH_CNT
+2 Exemple de HC=IDH_HC@EXEMPLE.HLP
