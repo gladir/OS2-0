@@ -146,7 +146,10 @@
   executable Mach-O 64 bits x86-64 de macOS sans extension, que Ctrl+F9
   fait executer par MACHORUN.EXE, la couche macOS d'OS2-Zero, demande
   242), les symboles (-D), la carte (-GS, -GP,
-  -GD), -V, les repertoires (-U, -I, -O) ; sa sortie standard va dans un
+  -GD), -V, les repertoires (-U, -I, -O ; pour -CD, demande 255 : le
+  repertoire du source d'abord, car OS2PC.EXE compile maintenant les
+  programmes MS-DOS 16 bits et leurs unites, voir DosDirArgs ; les
+  erreurs d'une unite sont rapportees a son fichier) ; sa sortie standard va dans un
   fichier (SetStdHandle). La boite Compilation montre le fichier
   principal, la ligne en cours (memoire partagee \SHAREMEM\OS2PC.PRG
   remplie par OS2PC -PRG, comme pour Pascal Developer), la memoire libre
@@ -6552,10 +6555,35 @@ Begin
     2 : A := A + '-GP ';
     3 : A := A + '-GD ';
   End;
-  If DirInc <> '' Then A := A + '-I' + DirInc + ' ';
-  If DirUnit <> '' Then A := A + '-U' + DirUnit + ' ';
-  If DirObj <> '' Then A := A + '-O' + DirObj + ' ';
+  { cible -CD : -I, -U et -O viennent de DosDirArgs (repertoire du source) }
+  If TargetKind <> 2 Then
+  Begin
+    If DirInc <> '' Then A := A + '-I' + DirInc + ' ';
+    If DirUnit <> '' Then A := A + '-U' + DirUnit + ' ';
+    If DirObj <> '' Then A := A + '-O' + DirObj + ' ';
+  End;
   CompilerArgs := A;
+End;
+
+{ cible -CD (demande 255) : OS2PC.EXE d'OS2-Zero a le moteur DOS 16 bits,
+  qui compile les unites une a une comme Turbo Pascal ; le source
+  temporaire etant dans TempDir, les unites, les fichiers d'inclusion et
+  les fichiers objets sont cherches dans le repertoire du source, puis
+  dans ceux d'Options, Repertoires }
+Function DosDirArgs(Src : String) : String;
+Var Dir, A : String;
+Begin
+  DosDirArgs := '';
+  If TargetKind <> 2 Then Exit;
+  Dir := DirOf(FullPath(Src));
+  If (Length(Dir) > 3) And (Dir[Length(Dir)] = '\') Then Dir := Copy(Dir, 1, Length(Dir) - 1);
+  A := '-I' + Dir;
+  If DirInc <> '' Then A := A + ';' + DirInc;
+  A := A + ' -U' + Dir;
+  If DirUnit <> '' Then A := A + ';' + DirUnit;
+  A := A + ' -O' + Dir;
+  If DirObj <> '' Then A := A + ';' + DirObj;
+  DosDirArgs := A + ' ';
 End;
 
 { source a compiler : Primary = fichier principal (Make, Build,
@@ -6848,7 +6876,7 @@ End;
 
 { une ligne de la sortie d'OS2PC -> fenetre Messages }
 Procedure AddCompilerLine(S, Src : String; D : LongInt);
-Var L, P, C : LongInt; Err : Boolean; T, Nm : String;
+Var L, P, C, K : LongInt; Err : Boolean; T, Nm, F : String;
 Begin
   Err := Pos('OS2PC: FATAL:', S) = 1;
   If Err Or (Pos('OS2PC: warning:', S) = 1) Or (Pos('OS2PC: avertissement', S) = 1) Then
@@ -6915,6 +6943,55 @@ Begin
     LastData := NumAfter(S, 'code, ');
   End
   Else If Pos('Lignes analysees', S) > 0 Then LastLines := NumAfter(S, ':')
+  Else If (Pos('OS2PC: ', S) = 1) And (Pos(') Erreur: ', S) > 0) Then
+  Begin
+    { moteur DOS 16 bits (-CD, demande 255) : "OS2PC: FICHIER(ligne,colonne)
+      Erreur: texte" ; FICHIER est le source temporaire (TURBO$$$.PAS, une
+      ligne de directives en plus) ou une unite, un fichier d'inclusion ;
+      "SYSTEM (unite integree) (l,c)" pour une unite d'OS2PC }
+    P := Pos(') Erreur: ', S);
+    T := Trim(Copy(S, P + 10, 255));
+    Nm := Copy(S, 8, P - 8);
+    K := Length(Nm);
+    While (K > 0) And (Nm[K] <> '(') Do Dec(K);
+    L := -1; C := -1; F := '';
+    If K > 0 Then
+    Begin
+      S := Copy(Nm, K, 255);
+      L := NumAfter(S, '(');
+      C := NumAfter(S, ',') - 1;
+      F := Trim(Copy(Nm, 1, K - 1));
+      For P := 1 To Length(F) Do If F[P] = '/' Then F[P] := '\';
+    End;
+    If (K = 0) Or (Pos('(unite integree)', F) > 0) Then
+    Begin
+      F := ''; L := -1; C := -1;
+    End
+    Else If UpStr(NameOf(F)) = UpStr(NameOf(CompTmp)) Then
+    Begin
+      F := Src;
+      L := L - DirOffset;
+    End
+    Else If Pos('\', F) = 0 Then F := DirOf(FullPath(Src)) + F;
+    Inc(LastErrs);
+    If LastErrText = '' Then
+    Begin
+      LastErrText := T; LastErrLine := L; LastErrCol := C; LastErrFile := F;
+    End;
+    If (L >= 1) And (F <> '') Then MsgAdd(NameOf(F) + '(' + IStr(L) + ') Erreur : ' + T, F, L, C)
+    Else MsgAdd('Erreur : ' + T, '', -1, -1);
+  End
+  Else If Pos('Recouvrements : ', S) = 1 Then
+  Begin
+    { -CD : unites en recouvrement ($O), ecrites dans le fichier .OVR }
+    MsgAdd(Trim(S), '', -1, -1);
+  End
+  Else If (Pos(' octets de code, ', S) > 0) And (Pos('unites du source)', S) > 0) Then
+  Begin
+    { -CD : "N lignes (U unites du source), C octets de code, D octets de donnees." }
+    LastCode := NumAfter(S, '), ');
+    LastData := NumAfter(S, 'code, ');
+  End
   Else If (Pos('OS2PC', S) = 1) And (Pos('OS2PC v', S) <> 1) Then
   Begin
     Inc(LastErrs);
@@ -6965,8 +7042,8 @@ Begin
     Args := '-PRG ' + Args;
   End;
   EraseFile(Exe);
-  SetArgs(CompilerPath, Args + CompTmp + ' ' + Exe);
-  If TestMode Then Log('Compilation : ' + CompilerPath + ' ' + Args + CompTmp + ' ' + Exe);
+  SetArgs(CompilerPath, Args + DosDirArgs(Src) + CompTmp + ' ' + Exe);
+  If TestMode Then Log('Compilation : ' + CompilerPath + ' ' + Args + DosDirArgs(Src) + CompTmp + ' ' + Exe);
   CompT0 := KTicks;
   Code := RunCapture(CompilerPath, OutN, True, R);
   LastTime := KTicks - CompT0;

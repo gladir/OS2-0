@@ -168,8 +168,11 @@
   $M ...) ; le texte d'origine suit, et les numeros de ligne des
   messages d'OS2PC sont diminues de un. OS2PC est lance par DosExecPgm (asynchrone) avec -PRG -v -w, la
   cible (-COS2, -COS2LX, -CP avec le symbole DPMI, -CW ou -CW32 :
-  Compiler, Cible ; la cible -CD est refusee avec un message, car
-  OS2PC.EXE d'OS2-Zero n'a pas le moteur DOS 16 bits de l'OS2PC hote ;
+  Compiler, Cible ; la cible -CD, demande 255 : OS2PC.EXE d'OS2-Zero a
+  le moteur DOS 16 bits, comme l'OS2PC hote : le source n'est pas reuni
+  avec ses unites (OS2PC les compile une a une, avec $O, $L et $I), et
+  -I, -U, -O recoivent le repertoire du source (DosDirArgs) ; Ctrl+F9
+  lance le programme MS-DOS dans la machine virtuelle du noyau ;
   -CLINUX32 et -CLINUX64, demande 238 : executable ELF de Linux, sans
   extension, i386 ou x86-64, que Ctrl+F9 lance comme les autres : le
   noyau reconnait l'ELF et le fait executer par ELFRUN ; -CMACOS64,
@@ -6691,10 +6694,35 @@ Begin
     2 : A := A + '-GP ';
     3 : A := A + '-GD ';
   End;
-  If DirInc <> '' Then A := A + '-I' + DirInc + ' ';
-  If DirUnit <> '' Then A := A + '-U' + DirUnit + ' ';
-  If DirObj <> '' Then A := A + '-O' + DirObj + ' ';
+  { cible -CD : -I, -U et -O viennent de DosDirArgs (repertoire du source) }
+  If TargetKind <> 2 Then
+  Begin
+    If DirInc <> '' Then A := A + '-I' + DirInc + ' ';
+    If DirUnit <> '' Then A := A + '-U' + DirUnit + ' ';
+    If DirObj <> '' Then A := A + '-O' + DirObj + ' ';
+  End;
   CompilerArgs := A;
+End;
+
+{ cible -CD (demande 255) : le moteur DOS 16 bits d'OS2PC compile les
+  unites une a une, comme Borland Pascal (le source n'est pas reuni par
+  MgMerge) ; le source temporaire etant dans TempDir, les unites, les
+  fichiers d'inclusion et les fichiers objets du programme sont cherches
+  dans le repertoire du source, puis dans ceux d'Options, Repertoires }
+Function DosDirArgs(Src : String) : String;
+Var Dir, A : String;
+Begin
+  DosDirArgs := '';
+  If TargetKind <> 2 Then Exit;
+  Dir := DirOf(FullPath(Src));
+  If (Length(Dir) > 3) And (Dir[Length(Dir)] = '\') Then Dir := Copy(Dir, 1, Length(Dir) - 1);
+  A := '-I' + Dir;
+  If DirInc <> '' Then A := A + ';' + DirInc;
+  A := A + ' -U' + Dir;
+  If DirUnit <> '' Then A := A + ';' + DirUnit;
+  A := A + ' -O' + Dir;
+  If DirObj <> '' Then A := A + ';' + DirObj;
+  DosDirArgs := A + ' ';
 End;
 
 { source a compiler : Primary = fichier principal (Make, Build,
@@ -7730,7 +7758,9 @@ Begin
   End;
   { unites du projet : reunies dans le source temporaire }
   CompUnits := 0; CompUnitSig := 0;
-  If MgMerge(Src, T) Then
+  { cible -CD : OS2PC compile lui-meme les unites (fichiers .PAS separes,
+    $O, $L, $I) : pas de fusion }
+  If (TargetKind <> 2) And MgMerge(Src, T) Then
   Begin
     CompUnits := MgNOrd;
     CompUnitSig := MgSig;
@@ -7973,7 +8003,7 @@ End;
 
 { une ligne de la sortie d'OS2PC -> fenetre Messages }
 Procedure AddCompilerLine(S, Src : String; D : LongInt);
-Var L, P, C : LongInt; Err : Boolean; T, Nm, F : String;
+Var L, P, C, K : LongInt; Err : Boolean; T, Nm, F : String;
 
   { document du fichier F (le source compile : D) }
   Function DocFor(F : String) : LongInt;
@@ -8048,6 +8078,56 @@ Begin
     LastData := NumAfter(S, 'code, ');
   End
   Else If Pos('Lignes analysees', S) > 0 Then LastLines := NumAfter(S, ':')
+  Else If (Pos('OS2PC: ', S) = 1) And (Pos(') Erreur: ', S) > 0) Then
+  Begin
+    { moteur DOS 16 bits (-CD, demande 255) : "OS2PC: FICHIER(ligne,colonne)
+      Erreur: texte" ; FICHIER est le source temporaire (BP$$$.PAS : le
+      source compile, une ligne de directives en plus) ou une unite, un
+      fichier d'inclusion du projet ; "SYSTEM (unite integree) (l,c)" pour
+      une unite d'OS2PC }
+    P := Pos(') Erreur: ', S);
+    T := Trim(Copy(S, P + 10, 255));
+    Nm := Copy(S, 8, P - 8);
+    K := Length(Nm);
+    While (K > 0) And (Nm[K] <> '(') Do Dec(K);
+    L := -1; C := -1;
+    If K > 0 Then
+    Begin
+      S := Copy(Nm, K, 255);
+      L := NumAfter(S, '(');
+      C := NumAfter(S, ',') - 1;
+      F := Trim(Copy(Nm, 1, K - 1));
+      For P := 1 To Length(F) Do If F[P] = '/' Then F[P] := '\';
+    End;
+    If (K = 0) Or (Pos('(unite integree)', F) > 0) Then
+    Begin
+      F := ''; L := -1; C := -1;
+    End
+    Else If UpStr(NameOf(F)) = UpStr(NameOf(CompTmp)) Then
+    Begin
+      F := Src;
+      L := L - DirOffset;
+    End
+    Else If Pos('\', F) = 0 Then F := DirOf(FullPath(Src)) + F;
+    Inc(LastErrs);
+    If LastErrText = '' Then
+    Begin
+      LastErrText := T; LastErrLine := L; LastErrCol := C; LastErrFile := F;
+    End;
+    If (L >= 1) And (F <> '') Then MsgAdd(NameOf(F) + '(' + IStr(L) + ') Erreur : ' + T, F, L, C)
+    Else MsgAdd('Erreur : ' + T, '', -1, -1);
+  End
+  Else If Pos('Recouvrements : ', S) = 1 Then
+  Begin
+    { -CD : unites en recouvrement ($O), ecrites dans le fichier .OVR }
+    MsgAdd(Trim(S), '', -1, -1);
+  End
+  Else If (Pos(' octets de code, ', S) > 0) And (Pos('unites du source)', S) > 0) Then
+  Begin
+    { -CD : "N lignes (U unites du source), C octets de code, D octets de donnees." }
+    LastCode := NumAfter(S, '), ');
+    LastData := NumAfter(S, 'code, ');
+  End
   Else If (Pos('OS2PC', S) = 1) And (Pos('OS2PC v', S) <> 1) Then
   Begin
     Inc(LastErrs);
@@ -8069,35 +8149,28 @@ End;
 
 Procedure ShowMessages; Forward;
 Procedure GoToError; Forward;
+Function BorlandTPDefines(N : String) : String; Forward;
 
 { compile Src (document D ouvert, ou -1) ; vrai si reussi }
 Function CompileFile(Src : String; D : LongInt; ForDebug : Boolean) : Boolean;
-Var Exe, OutN, S, Args : String; R, Code, K : LongInt; EF : Text;
+Var Exe, OutN, S, Args, TPNote : String; R, Code, K : LongInt; EF : Text;
 Begin
   CompileFile := False;
-  If TargetKind = 2 Then
+  TPNote := '';
+  { cible -CD (demande 255) : OS2PC.EXE d'OS2-Zero contient maintenant le
+    moteur DOS 16 bits (unites, OMF, Overlay, Interrupt, BASM), comme
+    l'OS2PC hote : la compilation est lancee comme pour les autres cibles
+    (voir DosDirArgs et WriteCompSource) ; sans symboles conditionnels
+    (Options, Compilateur), ceux du BP.TP de Borland Pascal 7 range avec
+    le source (projet comme MonsterBook) sont repris }
+  If (TargetKind = 2) And (CondDefs = '') Then
   Begin
-    { le moteur DOS 16 bits d'OS2PC (programmes de Borland Pascal 7 a
-      unites, OMF, Overlay, Interrupt, BASM) n'existe que dans l'OS2PC
-      hote, construit par Free Pascal : OS2PC.EXE d'OS2-Zero ne produit
-      pas de programme -CD ; on le dit au lieu de lancer une compilation
-      qui ne peut pas aboutir }
-    MsgClear;
-    MsgAdd('Cible MS-DOS mode r'#130'el (-CD) : non disponible dans OS2-Zero.', '', -1, -1);
-    MsgAdd('OS2PC.EXE d''OS2-Zero ne contient pas le moteur DOS 16 bits ; seul l''OS2PC', '', -1, -1);
-    MsgAdd('h'#147'te (construit par Free Pascal) produit les programmes -CD, par exemple', '', -1, -1);
-    MsgAdd('  os2pc -CD --dosroot=REP PROG.PAS PROG.EXE', '', -1, -1);
-    MsgAdd('Choisir Compiler, Cible, OS/2 PE ou OS/2 LX pour compiler ici.', '', -1, -1);
-    LastErrText := 'Cible MS-DOS mode r'#130'el (-CD) non disponible dans OS2-Zero';
-    LastErrLine := -1; LastErrFile := ''; LastOk := False;
-    If TestMode Then Log('Cible -CD refusee : ' + LastErrText)
-    Else
+    S := BorlandTPDefines(DirOf(FullPath(Src)) + 'BP.TP');
+    If S <> '' Then
     Begin
-      ShowMessages;
-      ErrorBox(Acc('La cible MS-DOS mode r^eel (-CD) demande l''OS2PC h^ote (Free Pascal) : ') +
-               Acc('OS2PC.EXE d''OS2-Zero ne contient pas le moteur DOS 16 bits. Choisir OS/2 PE ou OS/2 LX.'));
+      CondDefs := S;
+      TPNote := Acc('Symboles conditionnels repris du BP.TP de Borland Pascal du projet : ') + S;
     End;
-    Exit;
   End;
   If Not CompilerOk Then Exit;
   If (D > 0) And PrefSaveEditor And Docs[D].Modified And (Docs[D].FileName <> '') Then
@@ -8122,13 +8195,14 @@ Begin
     Args := '-PRG ' + Args;
   End;
   EraseFile(Exe);
-  SetArgs(CompilerPath, Args + CompTmp + ' ' + Exe);
-  If TestMode Then Log('Compilation : ' + CompilerPath + ' ' + Args + CompTmp + ' ' + Exe);
+  SetArgs(CompilerPath, Args + DosDirArgs(Src) + CompTmp + ' ' + Exe);
+  If TestMode Then Log('Compilation : ' + CompilerPath + ' ' + Args + DosDirArgs(Src) + CompTmp + ' ' + Exe);
   CompT0 := KTicks;
   Code := RunCapture(CompilerPath, OutN, True, R);
   LastTime := KTicks - CompT0;
   MsgClear;
   MsgAdd('Compilation de ' + Src + ' -> ' + Exe + ' (' + TargetName(TargetKind) + ')', '', -1, -1);
+  If TPNote <> '' Then MsgAdd(Copy(TPNote, 1, 200), '', -1, -1);
   If CompUnits > 0 Then
   Begin
     S := '';
@@ -10464,10 +10538,11 @@ Begin
   H('  OS/2 PE (d^efaut)   programme 32 bits d''OS2-Zero (-COS2)');
   H('  OS/2 LX            ex^ecutable LX qui n''importe que DOSCALLS : il');
   H('                     tourne aussi sur un OS/2 d''origine (-COS2LX)');
-  H('  MS-DOS mode r^eel   programme 16 bits (-CD) : demande l''OS2PC h^ote');
-  H('                     (Free Pascal) ; OS2PC.EXE d''OS2-Zero ne contient');
-  H('                     pas le moteur DOS 16 bits : Bor^eal Pascal le dit');
-  H('                     et ne lance pas la compilation');
+  H('  MS-DOS mode r^eel   programme 16 bits (-CD) de Borland Pascal 7 :');
+  H('                     unit^es (.PAS du r^epertoire du source), $I, $L');
+  H('                     (OMF), Overlay et {$O} (fichier .OVR ^a c^ot^e de');
+  H('                     l''ex^ecutable), Interrupt, assembleur int^egr^e ;');
+  H('                     Ctrl+F9 le lance dans la machine virtuelle DOS');
   H('  MS-DOS mode prot^eg^e (-CP) : le symbole DPMI est d^efini, comme');
   H('                     dans l''EDI d''origine');
   H('  Windows 3.0        programme Windows 16 bits (-CW), ^a ex^ecuter sous');
@@ -12051,6 +12126,64 @@ Begin
   SaveConfig := IOResult = 0;
 End;
 
+{ BP.TP de Borland Pascal 7 (fichier binaire "Turbo Pascal Configuration
+  File", demande 255) : un projet ecrit pour Borland Pascal (MonsterBook)
+  garde ses symboles conditionnels dans son BP.TP. On n'en lit que les
+  symboles du mode reel : dans l'enregistrement des options du compilateur
+  (identifiant 2AFAh), apres les repertoires, la premiere chaine Pascal
+  faite de seuls identificateurs separes par des espaces (les symboles du
+  mode protege et de Windows viennent ensuite). Rend '' si le fichier
+  n'est pas un BP.TP de Borland ou n'a pas de symboles ; les symboles sont
+  rendus separes par ";" (forme d'OS2PC) }
+Function BorlandTPDefines(N : String) : String;
+Var F : File; Buf : Array[0..16383] Of Byte; Got, P, Q, L, K : LongInt; S, R : String; Ok, Sep : Boolean;
+Begin
+  BorlandTPDefines := '';
+  Assign(F, N);
+  {$I-} Reset(F, 1); {$I+}
+  If IOResult <> 0 Then Exit;
+  Got := 0;
+  {$I-} BlockRead(F, Buf, SizeOf(Buf), Got); {$I+}
+  If IOResult <> 0 Then Got := 0;
+  Close(F);
+  If Got < 64 Then Exit;
+  S := '';
+  For K := 0 To 30 Do S := S + Chr(Buf[K]);
+  If S <> 'Turbo Pascal Configuration File' Then Exit;
+  { enregistrement des options du compilateur }
+  P := 32;
+  While (P < Got - 1) And Not ((Buf[P] = $FA) And (Buf[P + 1] = $2A)) Do Inc(P);
+  If P >= Got - 1 Then Exit;
+  Inc(P, 2);
+  While P < Got Do
+  Begin
+    L := Buf[P];
+    If (L > 0) And (P + L < Got) And (Chr(Buf[P + 1]) In ['A'..'Z', 'a'..'z', '_']) Then
+    Begin
+      Ok := True;
+      For Q := P + 1 To P + L Do
+        If Not (Chr(Buf[Q]) In ['A'..'Z', 'a'..'z', '0'..'9', '_', ' ', ';']) Then Ok := False;
+      { la chaine est suivie d'un octet nul (reste de la String[n]) }
+      If Ok And (P + L + 1 < Got) And (Buf[P + L + 1] <> 0) Then Ok := False;
+      If Ok Then
+      Begin
+        R := ''; Sep := False;
+        For Q := P + 1 To P + L Do
+          If Chr(Buf[Q]) In [' ', ';'] Then Sep := True
+          Else
+          Begin
+            If Sep And (R <> '') Then R := R + ';';
+            Sep := False;
+            R := R + Chr(Buf[Q]);
+          End;
+        BorlandTPDefines := R;
+        Exit;
+      End;
+    End;
+    Inc(P);
+  End;
+End;
+
 Function LoadConfig(N : String) : Boolean;
 Var F : Text; S, Key, V, P : String; K, I : LongInt;
 
@@ -12076,6 +12209,14 @@ Var F : Text; S, Key, V, P : String; K, I : LongInt;
 
 Begin
   LoadConfig := False;
+  { BP.TP binaire de Borland Pascal 7 : ses symboles conditionnels }
+  S := BorlandTPDefines(N);
+  If S <> '' Then
+  Begin
+    CondDefs := S;
+    LoadConfig := True;
+    Exit;
+  End;
   Assign(F, N);
   {$I-} Reset(F); {$I+}
   If IOResult <> 0 Then Exit;
@@ -19534,7 +19675,7 @@ Begin
   I := AddCluster(ckRadio, 3, 2, 46, '~P~rogramme produit', TargetKind);
   AddItemTo(I, 'OS/2 PE 32 bits (-COS2, d^efaut)');
   AddItemTo(I, 'OS/2 LX (-COS2LX, aussi OS/2 d''origine)');
-  AddItemTo(I, 'MS-DOS mode r^eel (-CD, OS2PC h^ote)');
+  AddItemTo(I, 'MS-DOS mode r^eel (-CD, unit^es, .OVR)');
   AddItemTo(I, 'MS-DOS mode prot^eg^e (-CP, symbole DPMI)');
   AddItemTo(I, 'Windows 3.0 (-CW)');
   AddItemTo(I, 'Win32 (-CW32)');
@@ -19550,9 +19691,6 @@ Begin
   Until (R = cmOK) Or (R = cmCancel);
   If R = cmOK Then TargetKind := Ctl[I].Value;
   DlgEnd;
-  If (R = cmOK) And (TargetKind = 2) Then
-    InfoBox(Acc('MS-DOS mode r^eel (-CD) : OS2PC.EXE d''OS2-Zero ne contient pas le moteur DOS 16 bits. ') +
-            Acc('Le navigateur suit cette cible, mais la compilation demande l''OS2PC h^ote (Free Pascal).'));
 End;
 
 Procedure PrinterDlg;
@@ -21297,19 +21435,43 @@ Begin
   EraseFile(ChangeExt(U, '.TPU')); EraseFile(ChangeExt(U, '.OBJ'));
 End;
 
-{ cible -CD : refusee clairement (pas de moteur DOS 16 bits dans OS2PC.EXE) }
+{ cible -CD (demande 255) : OS2PC.EXE compile un programme MS-DOS 16 bits
+  qui utilise une unite de son repertoire (le source temporaire est dans
+  TempDir : -U recoit le repertoire du source) ; MZ en tete du fichier ;
+  une erreur dans l'unite est rapportee a son fichier et a sa ligne }
 Procedure TestCibleCD;
-Var Old : LongInt; Okb : Boolean; P : String;
+Var Old : LongInt; Okb : Boolean; P, U, E : String; F : File; Hd : Array[0..1] Of Byte;
 Begin
   P := TempDir + 'BPTCD.PAS';
-  WriteTestFile(P, 'Program BptCd;|Begin|  WriteLn(1);|End.');
+  U := TempDir + 'BPTCDU.PAS';
+  WriteTestFile(U, 'Unit BptCdU;|Interface|Function Twice(N : Integer) : Integer;|Implementation|' +
+                   'Function Twice(N : Integer) : Integer;|Begin|  Twice := N * 2;|End;|End.');
+  WriteTestFile(P, 'Program BptCd;|Uses Crt, BptCdU;|Begin|  WriteLn(Twice(21));|End.');
   Old := TargetKind;
   TargetKind := 2;
   Okb := CompileFile(P, -1, False);
+  E := LastExe;
+  Hd[0] := 0; Hd[1] := 0;
+  If Okb Then
+  Begin
+    Assign(F, E);
+    {$I-} Reset(F, 1); {$I+}
+    If IOResult = 0 Then
+    Begin
+      BlockRead(F, Hd, 2);
+      Close(F);
+    End;
+  End;
+  Check('Cible -CD : programme MS-DOS avec une unite', Okb And (Hd[0] = Ord('M')) And (Hd[1] = Ord('Z')), LastErrText);
+  EraseFile(E);
+  { erreur dans l'unite : fichier et ligne de l'unite }
+  WriteTestFile(U, 'Unit BptCdU;|Interface|Function Twice(N : Integer) : Integer;|Implementation|' +
+                   'Function Twice(N : Integer) : Integer;|Begin|  Twice := N * Inconnu;|End;|End.');
+  Okb := CompileFile(P, -1, False);
   TargetKind := Old;
-  Check('Cible -CD signalee non disponible', (Not Okb) And (Pos('-CD', LastErrText) > 0) And (MsgN >= 3) And
-        (Pos('h'#147'te', MsgText[1] + MsgText[2]) > 0), LastErrText);
-  EraseFile(P);
+  Check('Cible -CD : erreur dans l''unite (fichier et ligne)', (Not Okb) And (LastErrLine = 7) And
+        (UpStr(NameOf(LastErrFile)) = 'BPTCDU.PAS'), NameOf(LastErrFile) + ' ' + IStr(LastErrLine) + ' ' + LastErrText);
+  EraseFile(P); EraseFile(U);
 End;
 
 { cibles Linux (demande 238) : -CLINUX32 et -CLINUX64 donnent un ELF
