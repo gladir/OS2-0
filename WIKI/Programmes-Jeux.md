@@ -449,6 +449,18 @@ Un jeu original de gestion de zoo en vue isométrique 3D, dans le genre des jeux
 <img width="640" height="480" alt="OS2-Zero : Mon Zoo, nouvelle partie (cartes et scénarios)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZOO14.png" />
 <img width="640" height="480" alt="OS2-Zero : Mon Zoo, fenêtre agrandie en 1024 × 768" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZOO15.png" />
 
+<b>Nouveau (demande 278) : optimisations.</b> ZOO.PAS est compilé avec la directive <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> d'OS2PC (variables des boucles dans les registres ESI, EDI, EBX ; optimisations à lucarne) et 53 petites routines appelées sans arrêt portent la directive <code>Register</code> (paramètres dans EAX, EDX, ECX) : accès mémoire (<code>WrB</code>, <code>RdB</code>, <code>WrL</code>...), <code>MinI</code>, <code>MaxI</code>, <code>Clamp</code>, <code>ISin</code>, <code>ICos</code>, <code>ISqrt</code>, <code>Hash</code>, <code>Rnd</code>, <code>Pix</code>, <code>GetPix</code>, <code>TI</code>, <code>InMap</code>, <code>IsWater</code>, <code>GroundAt</code>, <code>CornerH</code>, <code>ScrX</code>, <code>ScrY</code>, <code>TexCol</code>... Algorithmes, sans rien changer à l'image : la racine carrée entière est lue dans une table de 64 Ko pour les nombres inférieurs à 65 536 ; les rectangles sont remplis ligne par ligne par <code>FillChar</code> ; le texte est dessiné rangée par rangée de la police (adresse de la ligne et découpage vertical calculés une fois) ; les sprites ne parcourent que leurs lignes visibles et avancent dans l'image source par addition ; les tables de couleurs des sprites et la mini-carte sont copiées par <code>Move</code>. Le nouveau paramètre <code>/BENCH</code> (ou <code>/BENCH:n</code>, n images, 200 par défaut ; graine 12345 sauf <code>/SEED:n</code>) mesure sans fenêtre et écrit sur COM1 : 1 500 pas de simulation du zoo construit par <code>/AUTO</code>, les images 3D des animaux, 12 dessins du sol, puis n images complètes (vue, palette, barre d'état) en tournant la vue et en changeant de zoom, chaque étape avec son temps et une empreinte (somme des points des images, de la carte). Mesures dans QEMU (<code>-icount shift=1</code>, médiane de 3 tours, ancien et nouvel EXE dans le même système) :
+<table>
+	<tr><th>ZOO /BENCH</th><th>Avant</th><th>Après</th></tr>
+	<tr><td>200 images complètes (hors images 3D)</td><td>11 410 ms</td><td>5 570 ms (−51 %)</td></tr>
+	<tr><td>dont la vue isométrique</td><td>8 080 ms</td><td>3 460 ms (−57 %)</td></tr>
+	<tr><td>dont la palette et la barre d'état</td><td>2 190 ms</td><td>1 200 ms (−45 %)</td></tr>
+	<tr><td>1 500 pas de simulation</td><td>1 000 ms</td><td>730 ms</td></tr>
+	<tr><td>Images 3D des animaux (calcul en réels)</td><td>9 230 ms</td><td>10 260 ms (même travail, écart dans le bruit de la mesure)</td></tr>
+	<tr><td>Total</td><td>27 840 ms</td><td>21 030 ms (−24 %)</td></tr>
+</table>
+Les empreintes sont identiques entre l'ancien et le nouvel EXE (sol <code>1D989681</code>, images <code>6A69A7E1</code>, cartes <code>7836154E</code> et <code>A3C2BF71</code>). ZOO.EXE passe de 673 792 à 600 576 octets (mode <code>/BENCH</code> compris, avant la compression OS2Z ; 667 648 octets avant la demande). Le rendu des images 3D des animaux (tampon de profondeur, normales, éclairage en virgule flottante) ne gagne rien : l'optimiseur ne met pas les réels dans les registres.
+
 ## Les Smilings (SMILINGS.EXE)
 
 
@@ -567,6 +579,19 @@ Une compétition de sports d'hiver pour Presentation Manager, avec les menus et 
 <img width="640" height="480" alt="OS2-Zero : Les jeux d'hiver, le curling, la manche comptée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WIN22.png" />
 <img width="640" height="480" alt="OS2-Zero : Les jeux d'hiver, le half-pipe, une figure en vol" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WIN23.png" />
 <img width="640" height="480" alt="OS2-Zero : Les jeux d'hiver, le half-pipe, les notes des juges" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WIN24.png" />
+
+<b>Nouveau (demande 278) : optimisations.</b> WINTER.PAS est compilé avec la directive <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> d'OS2PC et 50 petites routines portent la directive <code>Register</code> (<code>MinI</code>, <code>MaxI</code>, <code>Clamp</code>, <code>ISin</code>, <code>ICos</code>, <code>IAtan</code>, <code>ISqrt</code>, <code>Hash</code>, <code>VNoise</code>, <code>Rmp</code>, <code>PSet</code>, <code>PGet</code>, <code>Glyph</code>, <code>FlagAt</code>, <code>UJack</code>, <code>Lerp</code>, <code>JpGround</code>, <code>JpSX</code>, <code>JpSY</code>, <code>GsSX</code>, <code>CuTot</code>...). Algorithmes, sans rien changer à l'image : racine carrée entière lue dans une table de 64 Ko ; les sprites agrandis ou réduits (<code>SprDraw</code>) avancent dans l'image source par un quotient et un reste au lieu d'une division par point ; les membres des personnages (<code>Capsule</code>) limitent leur rectangle au découpage, font avancer le produit scalaire par addition et écrivent le point sur place ; les rectangles ne demandent plus les lignes hors du découpage ; le texte est dessiné rangée par rangée ; les copies de l'écran (sprites capturés, boîtes de touches) passent par <code>Move</code>. Le nouveau paramètre <code>/BENCH</code> (ou <code>/BENCH:n</code>, n pas par partie, 150 par défaut ; graine 12345 sauf <code>/SEED:n</code>) joue sans fenêtre la cérémonie puis les 12 épreuves avec l'ordinateur et écrit sur COM1 le temps de la simulation et du dessin et une empreinte (somme des points de chaque image) par partie. Mesures dans QEMU (<code>-icount shift=1</code>, médiane de 3 tours, ancien et nouvel EXE dans le même système) :
+<table>
+	<tr><th>WINTER /BENCH (150 pas)</th><th>Avant</th><th>Après</th></tr>
+	<tr><td>Cérémonie d'ouverture</td><td>2 200 ms</td><td>1 320 ms</td></tr>
+	<tr><td>Saut à ski</td><td>4 190 ms</td><td>2 170 ms</td></tr>
+	<tr><td>Bobsleigh</td><td>3 190 ms</td><td>1 880 ms</td></tr>
+	<tr><td>Combiné nordique</td><td>3 630 ms</td><td>2 130 ms</td></tr>
+	<tr><td>Slalom géant</td><td>2 660 ms</td><td>1 540 ms</td></tr>
+	<tr><td>Dessin, 13 parties</td><td>29 880 ms</td><td>18 570 ms (−38 %)</td></tr>
+	<tr><td>Total</td><td>34 090 ms</td><td>22 310 ms (−35 %)</td></tr>
+</table>
+Les 13 empreintes (et l'empreinte totale <code>25C552C8</code>) sont identiques entre l'ancien et le nouvel EXE. WINTER.EXE passe de 592 384 à 495 104 octets (mode <code>/BENCH</code> compris ; 588 800 octets avant la demande). La simulation elle-même ne compte presque pas (une centaine de millisecondes pour les 13 parties) : tout le temps est le dessin.
 
 ## Vivéo (VIVEO.EXE)
 

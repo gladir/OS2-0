@@ -86,12 +86,37 @@
 
   Parametres : /SEED:n, /NOSOUND, /AUTO (l'ordinateur joue toutes les
   epreuves), /EVENT:n (ouvre directement l'epreuve n), /TEST (sans
-  fenetre : essais de la physique et des regles, sortie sur COM1).
+  fenetre : essais de la physique et des regles, sortie sur COM1),
+  /BENCH (sans fenetre : mesure de la vitesse sur COM1 ; /BENCH:n : n pas
+  par epreuve, 150 par defaut ; graine 12345 sauf /SEED:n) : ceremonie
+  puis chacune des 12 epreuves jouee par l'ordinateur, temps de la
+  simulation et du dessin, empreinte (somme des points de chaque image)
+  qui doit rester la meme d'une version a l'autre.
+
+  Optimisations (demande 278)
+  La directive $OPTIMIZATION REGVAR,PEEPHOLE : variables des boucles dans
+  ESI, EDI et EBX. 50 petites routines portent la directive Register
+  (parametres dans EAX, EDX, ECX) : MinI, MaxI, AbsI, Clamp, ISin, ICos,
+  IAtan, ISqrt, Hash, VNoise, Rmp, PSet, PGet, Ofs, Glyph, FlagAt,
+  UJack, SL, SR, Lerp, JpGround, JpSX, JpSY, GsSX, GsSY, CuTot...
+  Algorithmes, sans changer l'image : ISqrt lit une table de 64 Ko pour
+  N < 65536 ; SprDraw avance la colonne source par quotient et reste au
+  lieu d'une division par point ; Capsule (membres des personnages)
+  limite son rectangle au decoupage, fait avancer le produit scalaire
+  par addition et ecrit le point sur place ; RectF ne demande pas a HL
+  les lignes hors du decoupage ; TText dessine rangee par rangee ; les
+  copies de l'ecran (SprCapture, KeyBoxGrab) passent par Move. Mesure
+  (/BENCH, QEMU -icount shift=1, mediane de 3) : dessin 29,9 -> 18,6 s,
+  total 34,1 -> 22,3 s, empreintes identiques dans les 13 parties.
 }
 
 Program WINTER;
 
 {$R-,S-,I-}
+{ optimiseur d'OS2PC (demande 278) : variables des boucles dans les
+  registres ESI, EDI, EBX, optimisations a lucarne ; les petites routines
+  appelees sans arret portent la directive Register }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
 
 Const
   GameName = 'Les jeux d''hiver';
@@ -152,39 +177,61 @@ Begin
   If V < 10 Then Two := '0' + IStr(V) Else Two := IStr(V);
 End;
 
-Function MinI(A, B : LongInt) : LongInt;
+Function MinI(A, B : LongInt) : LongInt; Register;
 Begin
   If A < B Then MinI := A Else MinI := B;
 End;
 
-Function MaxI(A, B : LongInt) : LongInt;
+Function MaxI(A, B : LongInt) : LongInt; Register;
 Begin
   If A > B Then MaxI := A Else MaxI := B;
 End;
 
-Function AbsI(A : LongInt) : LongInt;
+Function AbsI(A : LongInt) : LongInt; Register;
 Begin
   If A < 0 Then AbsI := -A Else AbsI := A;
 End;
 
-Function Clamp(V, A, B : LongInt) : LongInt;
+Function Clamp(V, A, B : LongInt) : LongInt; Register;
 Begin
   If V < A Then V := A;
   If V > B Then V := B;
   Clamp := V;
 End;
 
-Function Sgn(V : LongInt) : LongInt;
+Function Sgn(V : LongInt) : LongInt; Register;
 Begin
   If V > 0 Then Sgn := 1 Else If V < 0 Then Sgn := -1 Else Sgn := 0;
 End;
 
-Function ISqrt(N : LongInt) : LongInt;
+{ racine carree entiere (arrondie par defaut) ; de 0 a 65535 elle est lue
+  dans une table (demande 278 : les disques et les ellipses en demandent
+  une par ligne), au-dela calculee par la methode de Newton }
+Var
+  RacT : Array[0..65535] Of Byte;     { pas SqrT : ce serait Sqrt }
+
+Procedure InitSqrt;
+Var N, R : LongInt;
+Begin
+  R := 0;
+  For N := 0 To 65535 Do
+  Begin
+    While (R + 1) * (R + 1) <= N Do Inc(R);
+    RacT[N] := R;
+  End;
+End;
+
+Function ISqrt(N : LongInt) : LongInt; Register;
 Var X, Y : LongInt;
 Begin
   If N <= 0 Then
   Begin
     ISqrt := 0;
+    Exit;
+  End;
+  If N < 65536 Then
+  Begin
+    ISqrt := RacT[N];
     Exit;
   End;
   X := N;
@@ -198,12 +245,12 @@ Begin
 End;
 
 { sinus et cosinus : angle sur 1024 (un tour), resultat x 1024 }
-Function ISin(A : LongInt) : LongInt;
+Function ISin(A : LongInt) : LongInt; Register;
 Begin
   ISin := SinT[A And 1023];
 End;
 
-Function ICos(A : LongInt) : LongInt;
+Function ICos(A : LongInt) : LongInt; Register;
 Begin
   ICos := SinT[(A + 256) And 1023];
 End;
@@ -219,7 +266,7 @@ Begin
 End;
 
 { angle (sur 1024) du vecteur (Dx, Dy) }
-Function IAtan(Dx, Dy : LongInt) : LongInt;
+Function IAtan(Dx, Dy : LongInt) : LongInt; Register;
 Var A, Ax, Ay, R : LongInt;
 Begin
   If (Dx = 0) And (Dy = 0) Then
@@ -245,13 +292,13 @@ Begin
 End;
 
 { hasard reproductible (VSeed : jeu ; Seed : decor) }
-Function VRnd(N : LongInt) : LongInt;
+Function VRnd(N : LongInt) : LongInt; Register;
 Begin
   VSeed := (VSeed * 1103515245 + 12345) And $7FFFFFFF;
   If N <= 0 Then VRnd := 0 Else VRnd := ((VSeed Shr 8) And $FFFFF) Mod N;
 End;
 
-Function Hash(X, Y, K : LongInt) : LongInt;
+Function Hash(X, Y, K : LongInt) : LongInt; Register;
 Var H : LongInt;
 Begin
   H := X * 374761393 + Y * 668265263 + K * 1274126177;
@@ -261,7 +308,7 @@ Begin
 End;
 
 { bruit de valeur lisse (0..1023) }
-Function VNoise(X, S, K : LongInt) : LongInt;
+Function VNoise(X, S, K : LongInt) : LongInt; Register;
 Var I, F, A, B : LongInt;
 Begin
   If X < 0 Then I := -((-X - 1) Div S) - 1 Else I := X Div S;
@@ -291,7 +338,7 @@ End;
 { Palette                                                               }
 { ==================================================================== }
 
-Function RGB(R, G, B : LongInt) : LongInt;
+Function RGB(R, G, B : LongInt) : LongInt; Register;
 Begin
   RGB := (Clamp(R, 0, 255) Shl 16) Or (Clamp(G, 0, 255) Shl 8) Or Clamp(B, 0, 255);
 End;
@@ -305,39 +352,39 @@ Begin
   Mix := (R Shl 16) Or (G Shl 8) Or B;
 End;
 
-Function Rmp(H, K : LongInt) : LongInt;
+Function Rmp(H, K : LongInt) : LongInt; Register;
 Begin
   Rmp := PH0 + H * 8 + K;
 End;
 
-Procedure WrB(A, V : LongInt);
+Procedure WrB(A, V : LongInt); Register;
 Var Q : PByte;
 Begin
   Q := Pointer(A);
   Q^ := V;
 End;
 
-Function RdB(A : LongInt) : LongInt;
+Function RdB(A : LongInt) : LongInt; Register;
 Var Q : PByte;
 Begin
   Q := Pointer(A);
   RdB := Q^;
 End;
 
-Procedure WrW(A, V : LongInt);
+Procedure WrW(A, V : LongInt); Register;
 Begin
   WrB(A, V And 255);
   WrB(A + 1, (V Shr 8) And 255);
 End;
 
-Procedure WrL(A, V : LongInt);
+Procedure WrL(A, V : LongInt); Register;
 Var Q : PLong;
 Begin
   Q := Pointer(A);
   Q^ := V;
 End;
 
-Function RdL(A : LongInt) : LongInt;
+Function RdL(A : LongInt) : LongInt; Register;
 Var Q : PLong;
 Begin
   Q := Pointer(A);
@@ -386,7 +433,7 @@ Begin
   For K := 0 To 7 Do PalBase[P_FAR + K] := Mix(C1, C2, K, 7);
 End;
 
-Function Dist2(C1, C2 : LongInt) : LongInt;
+Function Dist2(C1, C2 : LongInt) : LongInt; Register;
 Var R, G, B : LongInt;
 Begin
   R := ((C1 Shr 16) And 255) - ((C2 Shr 16) And 255);
@@ -395,7 +442,7 @@ Begin
   Dist2 := R * R * 3 + G * G * 4 + B * B * 2;
 End;
 
-Function Nearest(C : LongInt) : LongInt;
+Function Nearest(C : LongInt) : LongInt; Register;
 Var K, Bk, Bd, D : LongInt;
 Begin
   Bk := 1; Bd := $7FFFFFFF;
@@ -488,12 +535,12 @@ Begin
   ClX1 := MaxI(0, X1); ClY1 := MaxI(0, Y1); ClX2 := MinI(SCRW - 1, X2); ClY2 := MinI(SCRH - 1, Y2);
 End;
 
-Function Ofs(X, Y : LongInt) : LongInt;
+Function Ofs(X, Y : LongInt) : LongInt; Register;
 Begin
   Ofs := (SCRH - 1 - Y) * SCRW + X;
 End;
 
-Procedure PSet(X, Y, C : LongInt);
+Procedure PSet(X, Y, C : LongInt); Register;
 Var I : LongInt;
 Begin
   If DMode = 1 Then
@@ -506,7 +553,7 @@ Begin
   If DMode = 2 Then Fb[I] := DarkT[Fb[I]] Else Fb[I] := C;
 End;
 
-Function PGet(X, Y : LongInt) : LongInt;
+Function PGet(X, Y : LongInt) : LongInt; Register;
 Begin
   If (X < 0) Or (X >= SCRW) Or (Y < 0) Or (Y >= SCRH) Then PGet := 0
   Else PGet := Fb[(SCRH - 1 - Y) * SCRW + X];
@@ -538,7 +585,7 @@ Begin
 End;
 
 { trait horizontal assombri (ombres, voiles) }
-Procedure HDark(X1, X2, Y : LongInt);
+Procedure HDark(X1, X2, Y : LongInt); Register;
 Var M : LongInt;
 Begin
   M := DMode; DMode := 2;
@@ -549,6 +596,13 @@ End;
 Procedure RectF(X1, Y1, X2, Y2, C : LongInt);
 Var Y : LongInt;
 Begin
+  { hors du mode reflet, les lignes hors du decoupage ne sont pas
+    demandees a HL (demande 278) }
+  If DMode <> 1 Then
+  Begin
+    If Y1 < ClY1 Then Y1 := ClY1;
+    If Y2 > ClY2 Then Y2 := ClY2;
+  End;
   For Y := Y1 To Y2 Do HL(X1, X2, Y, C);
 End;
 
@@ -670,27 +724,46 @@ End;
 
 { segment epais aux bouts arrondis (membres des athletes) }
 Procedure Capsule(X1, Y1, X2, Y2, R, C : LongInt);
-Var X, Y, Xa, Xb, Ya, Yb, Dx, Dy, L2, T, Px, Py, R2, Ex, Ey : LongInt;
+Var X, Y, Xa, Xb, Ya, Yb, Dx, Dy, L2, T, Px, Py, R2, Ex, Ey, Dot, Row : LongInt;
 Begin
   Xa := MinI(X1, X2) - R; Xb := MaxI(X1, X2) + R;
   Ya := MinI(Y1, Y2) - R; Yb := MaxI(Y1, Y2) + R;
   Dx := X2 - X1; Dy := Y2 - Y1;
   L2 := Dx * Dx + Dy * Dy;
   R2 := R * R + R;
+  { demande 278 : hors du mode reflet, le rectangle est limite au
+    decoupage et le point est ecrit sur place ; le produit scalaire avance
+    de Dx a chaque colonne ; memes calculs, memes points que PSet }
+  If DMode <> 1 Then
+  Begin
+    Ya := MaxI(Ya, ClY1); Yb := MinI(Yb, ClY2);
+    Xa := MaxI(Xa, ClX1); Xb := MinI(Xb, ClX2);
+  End;
   For Y := Ya To Yb Do
+  Begin
+    Py := Y - Y1;
+    Dot := (Xa - X1) * Dx + Py * Dy - Dx;
+    Row := (SCRH - 1 - Y) * SCRW;
     For X := Xa To Xb Do
     Begin
-      Px := X - X1; Py := Y - Y1;
+      Px := X - X1;
+      Dot := Dot + Dx;
       If L2 = 0 Then T := 0
       Else
       Begin
-        T := (Px * Dx + Py * Dy) * 256 Div L2;
+        T := Dot * 256 Div L2;
         If T < 0 Then T := 0;
         If T > 256 Then T := 256;
       End;
       Ex := Px - Dx * T Div 256; Ey := Py - Dy * T Div 256;
-      If Ex * Ex + Ey * Ey <= R2 Then PSet(X, Y, C);
+      If Ex * Ex + Ey * Ey <= R2 Then
+      Begin
+        If DMode = 0 Then Fb[Row + X] := C
+        Else If DMode = 2 Then Fb[Row + X] := DarkT[Fb[Row + X]]
+        Else PSet(X, Y, C);
+      End;
     End;
+  End;
 End;
 
 { triangle plein }
@@ -801,7 +874,7 @@ Const
     $5BAD, $4927, $5FED, $7B6D, $7B6F, $7BE4, $7B79, $7BAD, $79CF, $7492,    { K..T }
     $5B6F, $5B6A, $5BFD, $5AAD, $5AD2, $72A7, $0002, $0410, $0004, $0000);   { U..Z . : - espace }
 
-Function Glyph(Ch : Char) : LongInt;
+Function Glyph(Ch : Char) : LongInt; Register;
 Begin
   Case Ch Of
     '0'..'9' : Glyph := Glyphs[Ord(Ch) - 48];
@@ -815,8 +888,35 @@ Begin
 End;
 
 Procedure TText(X, Y : LongInt; S : String; C : LongInt);
-Var I, R, K, B, Ch : LongInt;
+Var I, R, K, B, Ch, Yr, Row, Px : LongInt;
 Begin
+  If (FontH > 0) And (DMode <> 1) Then
+  Begin
+    { demande 278 : hors du mode reflet, une rangee de la police a la fois,
+      ligne de l'image et decoupage vertical calcules une fois ; memes
+      points que PSet (chaque point n'est ecrit qu'une fois) }
+    For R := 0 To FontH - 1 Do
+    Begin
+      Yr := Y + R + (16 - FontH) Div 2;
+      If (Yr < ClY1) Or (Yr > ClY2) Then Continue;
+      Row := (SCRH - 1 - Yr) * SCRW;
+      For I := 1 To Length(S) Do
+      Begin
+        B := Font[Ord(S[I]) * FontH + R];
+        If B <> 0 Then
+          For K := 0 To 7 Do
+            If (B And ($80 Shr K)) <> 0 Then
+            Begin
+              Px := X + (I - 1) * 8 + K;
+              If (Px >= ClX1) And (Px <= ClX2) Then
+              Begin
+                If DMode = 2 Then Fb[Row + Px] := DarkT[Fb[Row + Px]] Else Fb[Row + Px] := C;
+              End;
+            End;
+      End;
+    End;
+    Exit;
+  End;
   For I := 1 To Length(S) Do
   Begin
     Ch := Ord(S[I]);
@@ -1051,7 +1151,7 @@ Const
     'Peeters', 'Maes', 'Janssens', 'Murphy', 'Byrne', 'Kelly', 'Bondar', 'Melnyk', 'Kovalenko',
     'Jensen', 'Larsen', 'Holm', 'Wilson', 'Cooper', 'Mitchell', 'Silva', 'Souza', 'Costa', 'Ivanov', 'Orlov', 'Petrov');
 
-Function FlagCol(K : LongInt) : LongInt;
+Function FlagCol(K : LongInt) : LongInt; Register;
 Begin
   Case K Of
     0 : FlagCol := C_WHITE;
@@ -1069,7 +1169,7 @@ Begin
 End;
 
 { Union Jack (U, V sur 0..1023) }
-Function UJack(U, V : LongInt) : LongInt;
+Function UJack(U, V : LongInt) : LongInt; Register;
 Var Du, Dv, C : LongInt;
 Begin
   C := Rmp(H_NAVY, 5);
@@ -1101,7 +1201,7 @@ Begin
 End;
 
 { couleur du drapeau du pays N au point (U, V), U et V sur 0..1023 }
-Function FlagAt(N, U, V : LongInt) : LongInt;
+Function FlagAt(N, U, V : LongInt) : LongInt; Register;
 Var C1, C2, C3, Du, Dv, R : LongInt;
 Begin
   C1 := FlagCol(CFc1[N]); C2 := FlagCol(CFc2[N]); C3 := FlagCol(CFc3[N]);
@@ -1583,14 +1683,13 @@ Var I, J : LongInt;
 Begin
   If SprTop + W * H > SPRMAX Then Exit;
   SprO[N] := SprTop; SprW[N] := W; SprH[N] := H;
-  For J := 0 To H - 1 Do
-    For I := 0 To W - 1 Do SprB[SprTop + J * W + I] := Fb[(SCRH - 1 - (Y + J)) * SCRW + X + I];
+  For J := 0 To H - 1 Do Move(Fb[(SCRH - 1 - (Y + J)) * SCRW + X], SprB[SprTop + J * W], W);
   SprTop := SprTop + W * H;
 End;
 
 { sprite N a l'echelle Sc/256, pied au milieu en (Cx, Yb) ; Fog : brume (0..2) }
 Procedure SprDraw(N, Cx, Yb, Sc, Fog : LongInt);
-Var W, H, X1, Y1, X, Y, Sx, Sy, Dw, Dh, C, Base, Xa, Xb, Ya, Yb2, Row : LongInt;
+Var W, H, X1, Y1, X, Y, Sx, Sy, Dw, Dh, C, Base, Xa, Xb, Ya, Yb2, Row, Q, Rm, Rx : LongInt;
 Begin
   If (N < 0) Or (N >= NSPR) Or (Sc <= 0) Then Exit;
   W := SprW[N]; H := SprH[N];
@@ -1601,15 +1700,23 @@ Begin
   Xa := MaxI(X1, ClX1); Xb := MinI(X1 + Dw - 1, ClX2);
   Ya := MaxI(Y1, ClY1); Yb2 := MinI(Yb - 1, ClY2);
   If (Xa > Xb) Or (Ya > Yb2) Then Exit;
+  { demande 278 : la colonne source (X - X1) * W Div Dw avance par un
+    quotient et un reste (meme valeur, sans division par point) }
+  Q := W Div Dw; Rm := W Mod Dw;
   For Y := Ya To Yb2 Do
   Begin
     Sy := (Y - Y1) * H Div Dh;
     Row := SprO[N] + Sy * W;
     Base := (SCRH - 1 - Y) * SCRW;
+    Sx := (Xa - X1) * W Div Dw; Rx := (Xa - X1) * W Mod Dw;
     For X := Xa To Xb Do
     Begin
-      Sx := (X - X1) * W Div Dw;
       C := SprB[Row + Sx];
+      Sx := Sx + Q; Rx := Rx + Rm;
+      If Rx >= Dw Then
+      Begin
+        Rx := Rx - Dw; Inc(Sx);
+      End;
       If C <> 0 Then
       Begin
         If Fog = 1 Then C := FogT[C] Else If Fog >= 2 Then C := FogT[FogT[C]];
@@ -1750,12 +1857,12 @@ Var
   JKx, JKy, JAx, JAy, JEx, JEy, JHx, JHy : Array[0..1] Of LongInt;
   JNx, JNy, JSx, JSy, JHdX, JHdY : LongInt;
 
-Function SL(L : LongInt) : LongInt;
+Function SL(L : LongInt) : LongInt; Register;
 Begin
   SL := L * QSc Div 256;
 End;
 
-Function SR(R : LongInt) : LongInt;
+Function SR(R : LongInt) : LongInt; Register;
 Begin
   R := R * QSc Div 256;
   If R < 1 Then R := 1;
@@ -3604,7 +3711,7 @@ Var
 
 { ---- rythme : une poussee de la jambe Leg (1 gauche, 2 droite) ----
   Ideal : intervalle ideal en pas ; rend la qualite (0..100) }
-Function Stroke(Ix, Leg, Ideal : LongInt) : LongInt;
+Function Stroke(Ix, Leg, Ideal : LongInt) : LongInt; Register;
 Var Dt, Q : LongInt;
 Begin
   Dt := RkT[Ix];
@@ -3652,11 +3759,10 @@ Begin
   If W * (Y2 - Y1 + 1) > 65536 Then Exit;
   I := 0;
   For Y := Y1 To Y2 Do
-    For X := X1 To X2 Do
-    Begin
-      Scr[I] := Fb[(SCRH - 1 - Y) * SCRW + X];
-      Inc(I);
-    End;
+  Begin
+    Move(Fb[(SCRH - 1 - Y) * SCRW + X1], Scr[I], W);      { une ligne (demande 278) }
+    I := I + W;
+  End;
 End;
 
 { recopie tournee de l'angle A autour de (Cx, Cy) (coordonnees ecran) }
@@ -3839,7 +3945,7 @@ Begin
 End;
 
 { interpolation douce : A -> B selon P (0..1024) }
-Function Lerp(A, B, P : LongInt) : LongInt;
+Function Lerp(A, B, P : LongInt) : LongInt; Register;
 Begin
   Lerp := A + (B - A) * P Div 1024;
 End;
@@ -3883,7 +3989,7 @@ Var
   SkTile : Array[0..SCRW * SK_TH - 1] Of Byte;
   SkTileOk : LongInt;
 
-Function SpIdeal(I : LongInt) : LongInt;
+Function SpIdeal(I : LongInt) : LongInt; Register;
 Begin
   SpIdeal := 6 + SkV[I] Div 150;
 End;
@@ -4561,7 +4667,7 @@ Begin
 End;
 
 { hauteur du sol (cm, vers le bas) a l'abscisse X (cm) }
-Function JpGround(X : LongInt) : LongInt;
+Function JpGround(X : LongInt) : LongInt; Register;
 Var I, F : LongInt;
 Begin
   If X < 0 Then
@@ -4580,7 +4686,7 @@ Begin
   JpGround := JpHY[I] + (JpHY[I + 1] - JpHY[I]) * F Div 50;
 End;
 
-Function JpArc(X : LongInt) : LongInt;
+Function JpArc(X : LongInt) : LongInt; Register;
 Var I : LongInt;
 Begin
   I := X Div 50;
@@ -4806,12 +4912,12 @@ End;
 
 { ---- dessin ---- }
 
-Function JpSX(X : LongInt) : LongInt;     { X en cm -> ecran }
+Function JpSX(X : LongInt) : LongInt; Register;     { X en cm -> ecran }
 Begin
   JpSX := X * JP_PX Div 1000 - JpCamX;
 End;
 
-Function JpSY(Y : LongInt) : LongInt;
+Function JpSY(Y : LongInt) : LongInt; Register;
 Begin
   JpSY := Y * JP_PX Div 1000 - JpCamY;
 End;
@@ -5510,7 +5616,7 @@ End;
 { Dessin du biathlon                                                     }
 { ==================================================================== }
 
-Function BiGroundY(Sc, X : LongInt) : LongInt;
+Function BiGroundY(Sc, X : LongInt) : LongInt; Register;
 Var Yb : LongInt;
 Begin
   If BiGr[Sc] > 0 Then Yb := 268 Else If BiGr[Sc] < 0 Then Yb := 200 Else Yb := 240;
@@ -7341,7 +7447,7 @@ Begin
 End;
 
 { sol de la piste de reception (y ecran) a l'abscisse X (ecran) }
-Function AeGround(X : LongInt) : LongInt;
+Function AeGround(X : LongInt) : LongInt; Register;
 Begin
   If X < 300 Then AeGround := 330
   Else If X < 380 Then AeGround := 200
@@ -7785,7 +7891,7 @@ Var
   GsTile : Array[0..SCRW * 128 - 1] Of Byte;
   GsTileOk : LongInt;
 
-Function GsCenter(Y : LongInt) : LongInt;     { centre de la piste (cm) a la distance Y (cm) }
+Function GsCenter(Y : LongInt) : LongInt; Register;     { centre de la piste (cm) a la distance Y (cm) }
 Begin
   GsCenter := 900 * ISin(Y Div 900) Div 1024 + 500 * ISin(Y Div 370 + 200) Div 1024;
 End;
@@ -7961,12 +8067,12 @@ Begin
   GsTileOk := 1;
 End;
 
-Function GsSX(Xcm, Ycm : LongInt) : LongInt;
+Function GsSX(Xcm, Ycm : LongInt) : LongInt; Register;
 Begin
   GsSX := 316 + (Xcm - Trunc(GsX * 100)) * GS_PX Div 100 + (Trunc(GsX * 100) - GsCenter(Trunc(GsY * 100))) * GS_PX Div 300;
 End;
 
-Function GsSY(Ycm : LongInt) : LongInt;
+Function GsSY(Ycm : LongInt) : LongInt; Register;
 Begin
   GsSY := 92 + (Ycm - Trunc(GsY * 100)) * GS_PX Div 100;
 End;
@@ -8195,12 +8301,12 @@ Begin
 End;
 
 { equipe qui lance la pierre K de la manche (le marteau lance en dernier) }
-Function CuTeamOf(K : LongInt) : LongInt;
+Function CuTeamOf(K : LongInt) : LongInt; Register;
 Begin
   If (K And 1) = 0 Then CuTeamOf := 1 - CuHam Else CuTeamOf := CuHam;
 End;
 
-Function CuHumT(T : LongInt) : Boolean;
+Function CuHumT(T : LongInt) : Boolean; Register;
 Begin
   CuHumT := (Demo = 0) And (CuC[T] >= 0) And (CuC[T] < NComp) And (CmHum[CuC[T]] <> 0);
 End;
@@ -8593,7 +8699,7 @@ Begin
   EvVal2 := 0; EvOk2 := 0;
 End;
 
-Function CuTot(T : LongInt) : LongInt;
+Function CuTot(T : LongInt) : LongInt; Register;
 Var K, S : LongInt;
 Begin
   S := 0;
@@ -8603,7 +8709,7 @@ Begin
 End;
 
 { resultat de l'equipe T (pour le classement) }
-Function CuResult(T : LongInt) : LongInt;
+Function CuResult(T : LongInt) : LongInt; Register;
 Var A, B, Pp : LongInt;
 Begin
   A := CuTot(T); B := CuTot(1 - T);
@@ -11166,17 +11272,17 @@ Var
   MenuLen, MDepth : LongInt;
   MStk, MCnt : Array[0..7] Of LongInt;
 
-Function Lo16(V : LongInt) : LongInt;
+Function Lo16(V : LongInt) : LongInt; Register;
 Begin
   Lo16 := V And $FFFF;
 End;
 
-Function Hi16(V : LongInt) : LongInt;
+Function Hi16(V : LongInt) : LongInt; Register;
 Begin
   Hi16 := (V Shr 16) And $FFFF;
 End;
 
-Function S16(V : LongInt) : LongInt;
+Function S16(V : LongInt) : LongInt; Register;
 Begin
   V := V And $FFFF;
   If V >= 32768 Then V := V - 65536;
@@ -13168,8 +13274,98 @@ Begin
   For K := 0 To 256 * FontH - 1 Do Font[K] := RdB(P + K);
 End;
 
+
+{ ==================================================================== }
+{ Mesure (/BENCH) : resultats sur COM1                                  }
+{ ==================================================================== }
+{ Sans fenetre ni attente : l'ordinateur joue (graine fixe) ; on fait N
+  pas de la ceremonie d'ouverture, puis N pas de chacune des douze
+  epreuves (la tentative d'un athlete de l'ordinateur, suivie des
+  resultats, du classement et du podium si le temps le permet). Chaque
+  pas est suivi du dessin complet de l'image (FlowDraw). Le programme
+  ecrit le temps de simulation et de dessin de chaque partie et une
+  empreinte des images : deux versions du programme doivent donner les
+  memes empreintes. }
+
+Function FbSum : LongInt;
+Var I, S : LongInt; P : PLong;
+Begin
+  S := 0;
+  P := @Fb;
+  For I := 0 To SizeOf(Fb) Div 4 - 1 Do
+  Begin
+    S := S * 31 + P^;
+    P := Pointer(LongInt(P) + 4);
+  End;
+  FbSum := S;
+End;
+
+Function HexL(V : LongInt) : String;
+Const Hx : String[16] = '0123456789ABCDEF';
+Var S : String; K : LongInt;
+Begin
+  S := '';
+  For K := 7 DownTo 0 Do S := S + Hx[((V Shr (K * 4)) And 15) + 1];
+  HexL := S;
+End;
+
 Var
-  Flg, ScW, ScH, FrW, FrH, M, K, E, X, Y, StartEv : LongInt;
+  BnStep, BnDraw, BnSumAll : LongInt;
+
+Procedure BnRun(N : LongInt; Nm : String);
+Var K, T, TS, TD, Sum : LongInt;
+Begin
+  TS := 0; TD := 0; Sum := 0;
+  For K := 1 To N Do
+  Begin
+    T := NowMs;
+    FlowStep;
+    TS := TS + NowMs - T;
+    T := NowMs;
+    FlowDraw;
+    TD := TD + NowMs - T;
+    Sum := Sum * 7 + FbSum;
+  End;
+  BnStep := BnStep + TS; BnDraw := BnDraw + TD;
+  BnSumAll := BnSumAll * 13 + Sum;
+  Log('BENCH ' + Nm + ' : simulation ' + IStr(TS) + ' ms, dessin ' + IStr(TD) + ' ms, empreinte ' + HexL(Sum));
+End;
+
+Procedure RunBench(N : LongInt);
+Var K, T, TAll : LongInt;
+Begin
+  TAll := NowMs;
+  Log('LES JEUX D''HIVER /BENCH (graine ' + IStr(Seed) + ', ' + IStr(N) + ' pas par partie)');
+  LoadFont;
+  T := NowMs;
+  FlakesInit;
+  MakeSprites;
+  Log('BENCH preparation : ' + IStr(NowMs - T) + ' ms');
+  BnStep := 0; BnDraw := 0; BnSumAll := 0;
+  AutoAll := 1; NHum := 0; NCpu := 8; CmpMode := M_ALL;
+  For K := 0 To NEV - 1 Do EvSel[K] := 1;
+  BuildCompetitors;
+  ClearResults;
+  EvCount := NEV;
+  For K := 0 To NEV - 1 Do EvList[K] := K;
+  EvPos := 0; InComp := 1; ShowRet := 0;
+  Mode := GM_CEREM; ModeT := 0; Started := 1;
+  CeremInit;
+  BnRun(N, 'ceremonie');
+  For K := 0 To NEV - 1 Do
+  Begin
+    EvPos := K;
+    PrepareEvent;
+    StartAttempt;
+    BnRun(N, EvShort[K]);
+  End;
+  Log('BENCH total : simulation ' + IStr(BnStep) + ' ms, dessin ' + IStr(BnDraw) + ' ms, empreinte ' + HexL(BnSumAll));
+  Log('LES JEUX D''HIVER /BENCH : total ' + IStr(NowMs - TAll) + ' ms');
+End;
+
+Var
+  Flg, ScW, ScH, FrW, FrH, M, K, E, X, Y, StartEv, BenchN : LongInt;
+  SeedArg : Boolean;
   Dt : Array[0..15] Of Byte;
   Rc : Array[0..3] Of LongInt;
   S : String;
@@ -13185,7 +13381,7 @@ BEGIN
   MenuUp := 0; MenuStale := 0; WasActive := 1; CW := CWant; CH := CHWant; MusKind := MU_NONE; MusEnd := 0;
   MdmFn := 0; FontH := 0; GmId := -1; GmMod := 0; FnGmStart := 0; FnGmEnd := 0; FnGmAward := 0; Reported := 1;
   PadOk := 0; GpMod := 0; PadUse := 1; PadVib := 1; PadConn := 0; PadPrev := 0; RumbleT := 0;
-  Mode := GM_TITLE; Paused := 0; TSel := 0; BgKind := 0; StartEv := -1; Diff := 1; InComp := 0; ShowRet := 0;
+  Mode := GM_TITLE; Paused := 0; TSel := 0; BgKind := 0; StartEv := -1; BenchN := 0; SeedArg := False; Diff := 1; InComp := 0; ShowRet := 0;
   NHum := 1; NCpu := 7; CmpMode := M_ALL; Demo := 0; MsgT := 0; BigT := 0; NeedDraw := 1; FpsT := 0; FpsN := 0; Fps := 0;
   SprTop := 0; Headless := 0; SkTileOk := 0; EvBgK := 0; GsTileOk := 0; BoMapOk := 0; JpOk := 0; CuTileOk := 0;
   For K := 0 To 7 Do
@@ -13199,7 +13395,11 @@ BEGIN
   Begin
     S := ParamStr(K);
     For E := 1 To Length(S) Do S[E] := UpCase(S[E]);
-    If (Length(S) > 6) And (Copy(S, 1, 6) = '/SEED:') Then Val(Copy(S, 7, 20), Seed, E);
+    If (Length(S) > 6) And (Copy(S, 1, 6) = '/SEED:') Then
+    Begin
+      Val(Copy(S, 7, 20), Seed, E);
+      SeedArg := True;
+    End;
     If (Length(S) > 7) And (Copy(S, 1, 7) = '/EVENT:') Then
     Begin
       Val(Copy(S, 8, 20), StartEv, E);
@@ -13208,9 +13408,17 @@ BEGIN
     If S = '/AUTO' Then AutoAll := 1;
     If S = '/NOSOUND' Then SoundOn := 0;
     If S = '/TEST' Then TestMode := 1;
+    If S = '/BENCH' Then BenchN := 150;
+    If (Length(S) > 7) And (Copy(S, 1, 7) = '/BENCH:') Then
+    Begin
+      Val(Copy(S, 8, 20), BenchN, E);
+      If (E <> 0) Or (BenchN < 1) Then BenchN := 150;
+    End;
   End;
+  If (BenchN > 0) And Not SeedArg Then Seed := 12345;
   VSeed := Seed;
   InitSin;
+  InitSqrt;
   InitPalette;
   ApplyPal;
   IniPathSet;
@@ -13219,6 +13427,12 @@ BEGIN
   Begin
     SoundOn := 0;
     RunTests;
+    Halt(0);
+  End;
+  If BenchN > 0 Then
+  Begin
+    SoundOn := 0; MusicOn := 0;
+    RunBench(BenchN);
     Halt(0);
   End;
   For K := 1 To ParamCount Do
